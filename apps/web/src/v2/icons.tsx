@@ -56,6 +56,8 @@ const SHAPES = {
   'c-bw': <><path d="M12 2l8.7 5v10L12 22l-8.7-5V7z" /></>,
   'c-ln': <><path d="M12 1.5l6.5 10.5L12 22.5 5.5 12z" /></>,
   'c-sp': <><circle cx="12" cy="12" r="8" /></>,
+  /* Interim mark for the physical season's warships (Faz 4 replaces it): a plain square, outside the cycle's four shapes. */
+  'c-ph': <><path d="M5 5h14v14H5z" /></>,
   'm-capital': <><path d="M12 2.5l6 9.5-6 9.5-6-9.5z" /><path d="M12 8.5l2.2 3.5-2.2 3.5-2.2-3.5z" fill="currentColor" /></>,
   'm-colony': <><path d="M12 4l8.5 15.5h-17z" /></>,
   'm-neutral': <><circle cx="12" cy="13" r="7" /><path d="M10 2.5v2.5M14 2.5v2.5" /></>,

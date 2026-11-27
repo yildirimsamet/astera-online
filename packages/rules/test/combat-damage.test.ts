@@ -1,10 +1,11 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
-  ALL_HULLS, HULLS, MOBILE_HULLS, fleetEntries, mulberry32, normalizeLots,
+  HULLS, fleetEntries, mulberry32, normalizeLots,
   resolveBattle, resolveCombat, resolveJointCombat,
   type DamageLot, type Fleet, type HullId, type JointAttackerStack,
 } from '../src/index.js';
+import { LIVE_HULLS, LIVE_MOBILE_HULLS } from './fixtures/liveLine.js';
 
 const NO_TECH = { attacker: { tech: {} }, defender: { tech: {} } };
 const lot = (hull: HullId, count: number, damageBp: number): DamageLot => ({ hull, count, damageBp });
@@ -68,7 +69,7 @@ const tally = (lots: readonly DamageLot[]): Fleet => {
 describe('damage properties', () => {
   it('random fire can wound several survivors, all wounds belong to living ships', () => {
     fc.assert(fc.property(
-      arbFleet(MOBILE_HULLS), arbFleet(ALL_HULLS), fc.integer({ min: 1, max: 1_000_000 }),
+      arbFleet(LIVE_MOBILE_HULLS), arbFleet(LIVE_HULLS), fc.integer({ min: 1, max: 1_000_000 }),
       (attacker, defender, seed) => {
         const result = resolveCombat(attacker, defender, 0, mulberry32(seed), NO_TECH);
         for (const [side, lots, survivors] of [
@@ -90,7 +91,7 @@ describe('damage properties', () => {
   });
 
   it('with prior damage: every ship is accounted for and no damaged survivor heals', () => {
-    const arbStack = arbFleet(MOBILE_HULLS).chain((fleet) => {
+    const arbStack = arbFleet(LIVE_MOBILE_HULLS).chain((fleet) => {
       const entries = fleetEntries(fleet);
       return fc.tuple(
         fc.constant(fleet),
@@ -111,7 +112,7 @@ describe('damage properties', () => {
       );
     });
     fc.assert(fc.property(
-      fc.array(arbStack, { minLength: 1, maxLength: 3 }), arbFleet(ALL_HULLS), fc.integer({ min: 1, max: 1_000_000 }),
+      fc.array(arbStack, { minLength: 1, maxLength: 3 }), arbFleet(LIVE_HULLS), fc.integer({ min: 1, max: 1_000_000 }),
       (waves, defender, seed) => {
         const stacks: JointAttackerStack[] = waves.map(([fleet, damage], i) => ({
           contributionId: `c${String(i)}`, playerId: `p${String(i)}`, fleet, tech: { tech: {} }, damage,
@@ -121,7 +122,7 @@ describe('damage properties', () => {
         result.contributions.forEach((row, i) => {
           const before = tally(waves[i]![1]);
           const after = tally(row.survivorDamage);
-          for (const hull of ALL_HULLS) {
+          for (const hull of LIVE_HULLS) {
             const sent = row.sent[hull] ?? 0;
             const survived = row.survivors[hull] ?? 0;
             const lost = row.losses[hull] ?? 0;

@@ -7,6 +7,7 @@ import {
   researchAvailable,
   type ResearchProjectId,
   type TechLevels,
+  researchOfferedInRuleset,
   researchPrerequisiteMet,
   shipDamageApplies,
 } from '@astera/rules';
@@ -219,7 +220,9 @@ export function buildResearchView(
     && (id !== 'RADIATION_SHIELDING' || monumentRadiationStart({ rulesetVersion: planet.rulesetVersion,
       startsAt: planet.seasonStart, monumentRadiationStartsAt: planet.monumentRadiationStartsAt }) !== undefined)
     // Ay S7: Lunar Capture opens a moon, and only a galaxy with moons has one to open.
-    && (id !== 'LUNAR_CAPTURE' || moonsEnabled(planet, { role: planet.silentSpace ? 'WAITING' : 'MAIN' })));
+    && (id !== 'LUNAR_CAPTURE' || moonsEnabled(planet, { role: planet.silentSpace ? 'WAITING' : 'MAIN' }))
+    // The physical season does not sell the legacy combat projects (step 2.1 K6/K7).
+    && researchOfferedInRuleset(id, planet.rulesetVersion));
   return offered.map((id) => {
     const project = RESEARCH_PROJECTS[id];
     const level = held.get(id) ?? 0;

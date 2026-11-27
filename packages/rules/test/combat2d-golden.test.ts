@@ -80,12 +80,14 @@ const GOLDEN_SIM: Record<string, { hash: string; tick: number }> = {
   stealthAndTaunt: { hash: '099be773', tick: 228 },
   turtleOverheat: { hash: 'c9580d47', tick: 1997 },
 };
+/** Re-recorded at step 2.1: the ground guns took their live catalog price, so the three
+ *  scenarios with guns carry different values in the summary; every battle hash above held. */
 const GOLDEN_REPLAY: Record<string, string> = {
   epic200v200: 'fcf2b3b6',
-  multiOwnerJoint: 'ae4b449d',
+  multiOwnerJoint: '0005cfb3',
   retreatAndWounds: 'a5025c13',
-  siegeAegisTurrets: 'bccaa341',
-  stealthAndTaunt: '28cbca42',
+  siegeAegisTurrets: '2819d450',
+  stealthAndTaunt: 'ddeb3499',
   turtleOverheat: '5e0cc29c',
 };
 

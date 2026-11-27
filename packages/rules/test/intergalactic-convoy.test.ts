@@ -5,7 +5,6 @@ import {
   GALAXY_EVENTS,
   HULLS,
   INTERGALACTIC_CONVOY,
-  MOBILE_HULLS,
   TRAVEL,
   alloyRate,
   combatValue,
@@ -39,6 +38,7 @@ import {
   type Rng,
   type Vec3,
 } from '../src/index.js';
+import { LIVE_MOBILE_HULLS } from './fixtures/liveLine.js';
 
 const effect: IntergalacticConvoyEffect =
   GALAXY_EVENTS.definitions.INTERGALACTIC_CONVOY.windows[0]?.effect
@@ -143,8 +143,8 @@ describe('the authored convoy formation', () => {
       [9, 'GARBAGE_COLLECTOR'], [9, 'CATACLYSM'], [10, 'CORSAIR'], [10, 'CITADEL'],
       [11, 'PALADIN'], [11, 'ARGOSY'],
     ]);
-    expect(new Set(slots.map(({ hull }) => hull)).size).toBe(MOBILE_HULLS.length);
-    expect([...new Set(slots.map(({ hull }) => hull))].sort()).toEqual([...MOBILE_HULLS].sort());
+    expect(new Set(slots.map(({ hull }) => hull)).size).toBe(LIVE_MOBILE_HULLS.length);
+    expect([...new Set(slots.map(({ hull }) => hull))].sort()).toEqual([...LIVE_MOBILE_HULLS].sort());
     expect(slots[0]?.localPosition.z).toBeGreaterThan(slots[20]?.localPosition.z ?? Infinity);
     expect(slots[0]!.localPosition.z).toBeCloseTo(-slots[20]!.localPosition.z, 12);
     expect(intergalacticConvoyRewardPool(1)).toEqual([

@@ -1,4 +1,5 @@
-import { MOBILE_HULLS, RESEARCH_PROJECT_IDS } from '@astera/rules';
+import { RESEARCH_PROJECT_IDS } from '@astera/rules';
+import { LIVE_MOBILE_HULLS } from './liveLine.js';
 import { HULL_ART } from '../src/ui/assets.js';
 import { existsSync } from 'node:fs';
 import { fireEvent, render } from '@testing-library/react';
@@ -14,7 +15,7 @@ describe('complete scene artwork', () => {
     for (const src of scenes) expect(existsSync(`public${src}`), src).toBe(true);
   });
   it('gives every mobile hull and the Prospector its own served foreground spacecraft scene', () => {
-    const scenes = [...MOBILE_HULLS, 'PROSPECTOR' as const].map(id => {
+    const scenes = [...LIVE_MOBILE_HULLS, 'PROSPECTOR' as const].map(id => {
       const original = HULL_ART[id];
       const scene = cardScene(original);
       expect(scene, id).toBeDefined();

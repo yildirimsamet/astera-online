@@ -358,6 +358,10 @@ export const planet = {
         label: "スペシャリスト船体",
         note: "目に見える問題に対する限定的な回答。彼らのプレミアムは間違ったターゲットに対して無駄にされています。",
       },
+      PHYSICAL: {
+        label: "軍艦",
+        note: "位置・射程・陣形で互いに釣り合う8つの役割。クラス補正はありません。",
+      },
     },
     frontierBand: "フロンティア研究",
     frontierNote:

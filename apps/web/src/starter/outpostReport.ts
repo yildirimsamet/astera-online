@@ -26,7 +26,7 @@ function guardClass(fleet: Fleet): CombatClass | null {
   const counts = new Map<CombatClass, number>();
   for (const [hull, count] of armed(fleet)) {
     const cls = HULLS[hull].cls;
-    if (cls !== 'SUPPORT') counts.set(cls, (counts.get(cls) ?? 0) + count);
+    if (cls !== 'SUPPORT' && cls !== 'PHYSICAL') counts.set(cls, (counts.get(cls) ?? 0) + count);
   }
   const [first, second] = COMBAT_CLASSES.flatMap(cls => counts.has(cls) ? [[cls, counts.get(cls) ?? 0] as const] : []).toSorted((a, b) => b[1] - a[1]);
   return first && first[1] !== second?.[1] ? first[0] : null;

@@ -14,7 +14,8 @@ export function lossReason(losses: Fleet): { lost: CombatClass; by: CombatClass;
   for (const hull of ALL_HULLS) {
     const count = losses[hull] ?? 0;
     const cls = HULLS[hull].cls;
-    if (count <= 0 || cls === 'SUPPORT') continue;
+    // The physical warships are outside the counter cycle, so they name no reason.
+    if (count <= 0 || cls === 'SUPPORT' || cls === 'PHYSICAL') continue;
     byClass.set(cls, (byClass.get(cls) ?? 0) + count);
   }
   const most = Math.max(0, ...byClass.values());

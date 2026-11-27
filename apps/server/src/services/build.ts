@@ -312,7 +312,7 @@ export async function placeUnitBuild(
   const context = await buildQueueContext(tx, planet, 'YARD');
   const spec = HULLS[hull];
   const tech = asTech(context.projected.research);
-  assertHullProductionAccess(hull, context.projected.buildings.SHIPYARD, tech);
+  assertHullProductionAccess(hull, context.projected.buildings.SHIPYARD, tech, planet.rulesetVersion);
     /**
      * A DRILL IS A CRAFT, AND THE SHIPYARD BUILDS CRAFT. D25.
      *

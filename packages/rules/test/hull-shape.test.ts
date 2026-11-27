@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ALL_HULLS, HULLS, PLANET_START, hullFuelMass, hullRoundTrip, missionFuel,
+  HULLS, PLANET_START, hullFuelMass, hullRoundTrip, missionFuel,
   type HullId,
 } from '../src/index.js';
 import { resourceValue } from '../src/valuation.js';
+import { LIVE_HULLS } from './fixtures/liveLine.js';
 
-const combat = ALL_HULLS.filter((id) => {
+const combat = LIVE_HULLS.filter((id) => {
   const h = HULLS[id];
   return !h.ground && h.cls !== 'SUPPORT' && id !== 'PROSPECTOR';
 });

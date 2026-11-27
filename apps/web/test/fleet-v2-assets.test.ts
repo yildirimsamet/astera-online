@@ -2,6 +2,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { resolve } from 'node:path';
 import { FLEET_V2_HULLS } from '@astera/rules';
+import { LIVE_MOBILE_HULLS } from './liveLine.js';
 import { describe, expect, it } from 'vitest';
 import { render } from '@testing-library/react';
 import { createElement } from 'react';
@@ -24,9 +25,11 @@ interface FleetAsset {
   readonly trail: { readonly color: string; readonly width: number };
 }
 
-const manifest = (assets as unknown as {
+const fullManifest = (assets as unknown as {
   FLEET_V2_ASSET_MANIFEST?: Record<string, FleetAsset>;
 }).FLEET_V2_ASSET_MANIFEST;
+const liveIds = new Set<string>(LIVE_MOBILE_HULLS);
+const manifest = fullManifest && Object.fromEntries(Object.entries(fullManifest).filter(([id]) => liveIds.has(id)));
 
 const served = (url: string): string =>
   resolve(process.cwd(), 'public', url.replace(/^\//, '').replace(/\?.*$/, ''));
@@ -78,7 +81,9 @@ describe('Fleet V2 canonical assets', () => {
 
   it('declares one exhaustive entry for each craftable mobile hull', () => {
     expect(manifest).toBeDefined();
-    expect(Object.keys(manifest ?? {}).sort()).toEqual([...FLEET_V2_HULLS].sort());
+    expect(Object.keys(manifest ?? {}).sort()).toEqual([...LIVE_MOBILE_HULLS].sort());
+    // Every hull, the physical line included, still has an entry to draw.
+    expect(Object.keys(fullManifest ?? {}).sort()).toEqual([...FLEET_V2_HULLS].sort());
   });
 
   it('uses unique canonical runtime URLs rather than staging spellings', () => {
@@ -240,7 +245,7 @@ describe('Fleet V2 canonical assets', () => {
   });
 
   it('uses each canonical icon in compact manifest surfaces', () => {
-    for (const id of FLEET_V2_HULLS) {
+    for (const id of LIVE_MOBILE_HULLS) {
       const view = render(createElement(HullMark, { hull: id, className: 'size-6' }));
       expect(view.container.querySelector('img')).toHaveAttribute('src', manifest?.[id]?.icon);
       expect(view.container.querySelector('svg')).toBeNull();

@@ -1,4 +1,5 @@
-import { HULLS, MOBILE_HULLS, type MobileHullId } from '@astera/rules';
+import { HULLS, type MobileHullId } from '@astera/rules';
+import { LIVE_MOBILE_HULLS } from './liveLine.js';
 import { describe, expect, it } from 'vitest';
 import { FLEET_FAMILY_ORDER, familyGroups } from '../src/lib/roster.js';
 
@@ -19,12 +20,12 @@ describe('the roster families every ship list is grouped by', () => {
   });
 
   it('places every mobile hull in exactly one family', () => {
-    const placed = familyGroups(MOBILE_HULLS).flatMap((group) => group.hulls);
-    expect([...placed].sort()).toEqual([...MOBILE_HULLS].sort());
+    const placed = familyGroups(LIVE_MOBILE_HULLS).flatMap((group) => group.hulls);
+    expect([...placed].sort()).toEqual([...LIVE_MOBILE_HULLS].sort());
   });
 
   it('keeps rows tier-ascending inside a family, so a tactic reads cheap to dear', () => {
-    for (const { hulls } of familyGroups(MOBILE_HULLS)) {
+    for (const { hulls } of familyGroups(LIVE_MOBILE_HULLS)) {
       const tiers = hulls.map((id) => HULLS[id].tier ?? 0);
       expect([...tiers].sort((a, b) => a - b)).toEqual(tiers);
     }

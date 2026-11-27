@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { FLEET_V2_HULLS, HULLS, MOBILE_HULLS } from '@astera/rules';
+import { HULLS } from '@astera/rules';
+import { LIVE_MOBILE_HULLS } from './liveLine.js';
 import { rankLayout, rankRow, STAR } from '../src/galaxy/rank.js';
 
 /**
@@ -43,7 +44,7 @@ describe('the rank a hull wears in the galaxy', () => {
   });
 
   it('states a row for every hull that flies with a tier, and only those', () => {
-    for (const hull of MOBILE_HULLS) {
+    for (const hull of LIVE_MOBILE_HULLS) {
       const row = rankRow(hull);
       const tier = HULLS[hull].tier;
       if (tier === null) {
@@ -57,7 +58,7 @@ describe('the rank a hull wears in the galaxy', () => {
   });
 
   it('covers the whole Fleet V2 catalogue with no hull left unbadged', () => {
-    for (const hull of FLEET_V2_HULLS) expect(rankRow(hull).length).toBeGreaterThan(0);
+    for (const hull of LIVE_MOBILE_HULLS) expect(rankRow(hull).length).toBeGreaterThan(0);
   });
 });
 

@@ -1,3 +1,4 @@
+import { HULLS } from '../hulls.js';
 import type {
   FleetCounts,
   FleetStackInput,
@@ -294,7 +295,7 @@ export const DEFAULT_SHIP_BLUEPRINTS: Record<ShipTypeId, ShipBlueprint> = {
     id: 'THORN',
     code: 'D1',
     name: 'Kirpi Taret',
-    cost: 100,
+    cost: 90,
     spawnCount: 1,
     radius: 0.36,
     isGround: true,
@@ -321,7 +322,7 @@ export const DEFAULT_SHIP_BLUEPRINTS: Record<ShipTypeId, ShipBlueprint> = {
     id: 'HARPOON',
     code: 'Z1',
     name: 'Zıpkın Topu',
-    cost: 150,
+    cost: 180,
     spawnCount: 1,
     radius: 0.42,
     isGround: true,
@@ -348,7 +349,7 @@ export const DEFAULT_SHIP_BLUEPRINTS: Record<ShipTypeId, ShipBlueprint> = {
     id: 'BASTION',
     code: 'T1',
     name: 'Tabya Kulesi',
-    cost: 300,
+    cost: 360,
     spawnCount: 1,
     radius: 0.56,
     isGround: true,
@@ -374,20 +375,28 @@ export const DEFAULT_SHIP_BLUEPRINTS: Record<ShipTypeId, ShipBlueprint> = {
 };
 
 /**
- * Exact unified Astera recipes: Value = A + 2C + 32D = cost × 10.
+ * Prices come from the game catalog (`HULLS`), the one source every season and every
+ * screen reads (plan §8.3). The ground guns keep the live price the legacy seasons pay.
  */
+const catalogEconomy = (id: ShipTypeId): ShipEconomyMeta => ({
+  alloy: HULLS[id].alloy,
+  crystal: HULLS[id].crystal,
+  deuterium: HULLS[id].deuterium,
+  shipyardLevel: HULLS[id].minShipyard,
+});
+
 export const SHIP_ECONOMY: Record<ShipTypeId, ShipEconomyMeta> = {
-  SHIELD: { alloy: 1040, crystal: 320, deuterium: 10, shipyardLevel: 1 },
-  SNIPER: { alloy: 520, crystal: 240, deuterium: 0, shipyardLevel: 1 },
-  ASSASSIN: { alloy: 460, crystal: 190, deuterium: 5, shipyardLevel: 2 },
-  SWARM: { alloy: 840, crystal: 80, deuterium: 0, shipyardLevel: 1 },
-  BOMBER: { alloy: 520, crystal: 160, deuterium: 5, shipyardLevel: 2 },
-  REPAIR: { alloy: 300, crystal: 270, deuterium: 5, shipyardLevel: 3 },
-  VORTEX: { alloy: 220, crystal: 230, deuterium: 10, shipyardLevel: 4 },
-  EMP: { alloy: 200, crystal: 240, deuterium: 10, shipyardLevel: 4 },
-  THORN: { alloy: 700, crystal: 150, deuterium: 0, shipyardLevel: 0 }, // 700 + 300 = 1000 (100p)
-  HARPOON: { alloy: 960, crystal: 270, deuterium: 0, shipyardLevel: 1 }, // 960 + 540 = 1500 (150p)
-  BASTION: { alloy: 1800, crystal: 600, deuterium: 0, shipyardLevel: 1 }, // 1800 + 1200 = 3000 (300p)
+  SHIELD: catalogEconomy('SHIELD'),
+  SNIPER: catalogEconomy('SNIPER'),
+  ASSASSIN: catalogEconomy('ASSASSIN'),
+  SWARM: catalogEconomy('SWARM'),
+  BOMBER: catalogEconomy('BOMBER'),
+  REPAIR: catalogEconomy('REPAIR'),
+  VORTEX: catalogEconomy('VORTEX'),
+  EMP: catalogEconomy('EMP'),
+  THORN: catalogEconomy('THORN'),
+  HARPOON: catalogEconomy('HARPOON'),
+  BASTION: catalogEconomy('BASTION'),
 };
 
 export const SHIP_MILESTONES: Record<ShipTypeId, ShipMilestoneMeta> = {

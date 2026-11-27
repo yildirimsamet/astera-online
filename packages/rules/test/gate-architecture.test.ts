@@ -77,7 +77,7 @@ describe('one role-relevant doctrine opens a hull', () => {
   it('asks for exactly one doctrine, and asks for it at the opening rung', () => {
     for (const hull of mobile()) {
       if ((hull.tier ?? 0) < 3) continue;
-      if (hull.family === 'SPECIALIST' || hull.family === 'PRESERVED') continue;
+      if (hull.family === 'SPECIALIST' || hull.family === 'PRESERVED' || hull.family === 'PHYSICAL') continue;
       const doctrines = hull.requiredResearch.filter((r) => r.project !== 'STARSHIP_ENGINEERING');
       expect(doctrines, hull.id).toHaveLength(1);
       expect(doctrines[0]!.project, hull.id).toBe(DOCTRINE_OF_FAMILY[hull.family]);

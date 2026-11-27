@@ -12,15 +12,11 @@ import { summarizeCombatSim } from './summary.js';
 import type { AegisInput, FleetCounts, FleetStackInput, ShipTypeId, TeamId } from './types.js';
 
 /**
- * 200-500 Ship & Drone Scale Cap (B4):
- * Counting physical entities (SWARM = 5 drones -> 5 entities) keeps worst-case CPU
- * strictly bounded (`<= 4.3 ms/tick` even at full late-game scale!) while keeping
- * top commanders cleanly in the 200-500 individual-ship band.
+ * ESCAPE thresholds. How many ships a world holds is the live Hangar's rule alone (owner,
+ * 2026-11-27): room per body is `PHYSICAL_BERTH` in `economy-profile.ts`, so a Swarm's five
+ * drones take five berths. `fleetEntityCount` below stays for the per-battle CPU cap.
  */
 export const COMBAT2D_SCALE_CAPS = {
-  baseHangarEntities: 40,
-  entitiesPerHangarLevel: 32,
-  maxMobileEntitiesPerPlanet: 500,
   escapeRatio: 3,
   escapeMinCombatShips: 5,
   /** Value equivalent of 1 Aegis HP point for ESCAPE economic ratio comparison. */
@@ -29,15 +25,6 @@ export const COMBAT2D_SCALE_CAPS = {
 
 export const RETREAT_RECOVERY_MINUTES = 60;
 export const RETREAT_RECOVERY_MS = RETREAT_RECOVERY_MINUTES * 60 * 1000;
-
-export function hangarEntityCapacity(hangarLevel: number): number {
-  const safeLv = Number.isFinite(hangarLevel) ? hangarLevel : 1;
-  const lv = Math.max(1, Math.floor(safeLv));
-  const raw =
-    COMBAT2D_SCALE_CAPS.baseHangarEntities +
-    (lv - 1) * COMBAT2D_SCALE_CAPS.entitiesPerHangarLevel;
-  return Math.min(COMBAT2D_SCALE_CAPS.maxMobileEntitiesPerPlanet, raw);
-}
 
 export function unitEntityWeight(type: ShipTypeId, level = 1): number {
   const bp = resolveBlueprintForLevel(DEFAULT_SHIP_BLUEPRINTS[type], level);
@@ -56,28 +43,6 @@ export function fleetEntityCount(
     total += n * unitEntityWeight(type, levels?.[type] ?? 1);
   }
   return total;
-}
-
-export interface FleetCapacityCheck {
-  ok: boolean;
-  usedEntities: number;
-  capEntities: number;
-  overflowEntities: number;
-}
-
-export function validateFleetCapacity(
-  counts: FleetCounts,
-  hangarLevel: number,
-  levels?: Partial<Record<ShipTypeId, number>>,
-): FleetCapacityCheck {
-  const usedEntities = fleetEntityCount(counts, levels);
-  const capEntities = hangarEntityCapacity(hangarLevel);
-  return {
-    ok: usedEntities <= capEntities,
-    usedEntities,
-    capEntities,
-    overflowEntities: Math.max(0, usedEntities - capEntities),
-  };
 }
 
 /**

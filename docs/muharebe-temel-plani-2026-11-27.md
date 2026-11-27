@@ -190,16 +190,25 @@ Tüm ölçümler `blindspace-combat-v6` (`feat/combat-2d-core`) üzerinde `@aste
 - Ölçülmeyenler: M8 (canlı savaş başına gemi sayısı), VPS'te CPU süresi.
 
 ### 8.2 Owner kararları (2026-11-27, Faz 2 öncesi)
-1. **Tek kapasite kuralı: canlı HANGAR bulk'u.** Çekirdekteki ayrı `hangarEntityCapacity` (40 + 32/seviye) kalkar. Yeni gemilerin odası Hangar 10 ≈ 500 gemi olacak şekilde ayarlanır; Sürü 5 dron = 5 kat oda.
+1. **Tek kapasite kuralı: canlı HANGAR bulk'u.** Çekirdekteki ayrı `hangarEntityCapacity` (40 + 32/seviye) kalkar. Yeni gemilerin odası Hangar 10 ≈ 500 gemi olacak şekilde ayarlanır (5. maddeyle ~200'e düzeltildi); Sürü 5 dron = 5 kat oda.
 2. **Canlıda salt-okuma ölçümü onaylandı** (M8, en güçlü filoların değeri, Hangar seviyeleri) — yalnız SELECT, `default_transaction_read_only = on`. Fiyat ölçeği buna göre seçilir.
 3. **Galaksi hızı/kargo/yakıt: mevcut 4 gidiş-dönüş süresine eşleme** (şimdilik; ileride kalibre edilecek): Suikastçı + Sürü 15 dk · Tamir 18 dk · Nişancı, Bombacı, Bozucu, Girdap 20 dk · Kalkan 25 dk.
 4. Her doğrulanmış adım `feat/combat-2d-core` dalında ayrı yerel commit; push yok.
+5. **Dünya başına ~200 gemi** (Hangar 10 ≈ 200; "daha sonra kalibre edicez").
+6. **Fiyat:** karar devralana bırakıldı → plan fiyatı ×1 (100p = 1.000 `A+2C+32D`). Gerekçe: güçlü oyuncunun sınırını Hangar çiziyor; ×2 yalnız oyun başındaki filoyu 1–2 gemiye düşürür.
+7. **Savaş araştırmaları Sürüm 1'de kapalı** ("temel yapı otursun, araştırmaya sonra bakarız").
+
+**M8 ölçümü (canlı, salt-okuma, 2026-11-27, EU-1/EU-2 sezonun 30. günü):** iki tarafın savaş gemisi toplamı savaş başına p50 32 · p90 200 · p99 515 · en çok 563. Saldıran p50 18 · p95 140 · en çok 302; savunan p50 6 · p95 242 · en çok 466. En güçlü 6 insan 210–521 gemi tutuyor (1,4M–4,3M değer); medyan insan 6 gemi (~3.000). 236 insan dünyasının 171'i Hangar 1; Hangar 10 yalnız 3 dünyada.
 
 ### 8.3 Devralanın kendi kararları
 - Yeni motor canlı `BattleResult` sözleşmesini döndüren bir adaptörle bağlanır; yağma, Dominion, Onur, arıza, sadakat ve rapor zinciri değişmeden okur.
 - Motor yeni bir ruleset sürümü (22) ile yalnız yeni sezonda açılır; eski sezonlar ve `apps/web/src/arena` dokunulmaz. Sezonlar arası yalnız kayıt ve kozmetik taşındığı için (`game-design.md` "record and cosmetics only") eski filo dönüştürülmez.
 - Kargo gemileri canlı kuralı korur: hattın arkasında uçar, kendi tarafında savaş gemisi kaldıkça ateş almaz.
-- Fiyatın tek kaynağı canlı `HULLS`/`profileHull` olur; combat2d `SHIP_ECONOMY` ile çift fiyat tutulmaz (BASTION/HARPOON/THORN bugün iki farklı fiyatla duruyor).
+- Fiyatın tek kaynağı canlı `HULLS`/`profileHull` olur; combat2d `SHIP_ECONOMY` ile çift fiyat tutulmaz (BASTION/HARPOON/THORN bugün iki farklı fiyatla duruyor). Yer toplarının canlı fiyatı (eski sezonlar onunla oynuyor) korunur; combat2d onları okur.
+- Yeni gemi kimlikleri combat2d'dekilerle aynıdır (`SHIELD`, `SNIPER`, …): adaptörde eşleme tablosu olmaz.
+- Yeni gemilerin sınıfı `PHYSICAL`: eski ×1,6 karşı-sınıf mantığını okuyan her yer (forecast, sonda sınıf okuması, `CounterMark` vb.) derleyicide görünür ve bu gemiler için karşı-sınıf göstermez. Seyahat süresi ayrı bir alandır.
+- Ruleset 22'de sunulmayan araştırmalar: `STARSHIP_ENGINEERING` (yalnız eski T3/T4 kilidi), `SHIP_POWER`, `SHIP_ARMOR`, `SHIP_SHIELDS`, `EMPLACEMENT_DOCTRINE`. Ödenip hiçbir şey vermeyen proje bırakılmaz.
+- Hangar odası gemi başına sabittir (değerden türemez): T4 "oda değerden türer" kuralı bu 8 gemi için owner kararıyla değişir (sayı tavanı + CPU).
 
 ### 8.4 Faz 2 adımları
 | Adım | İş | Doğrulama |
@@ -215,7 +224,37 @@ Tüm ölçümler `blindspace-combat-v6` (`feat/combat-2d-core`) üzerinde `@aste
 | 2.8 | CPU: worker thread + savaş başına varlık tavanı | süre ölçümü |
 | 2.9 | Migration | migration testleri |
 
+### 8.4.1 Adım 2.1 kabul ölçütleri (her biri bir test)
+- K1. `HULLS`'ta 8 `PHYSICAL` gemi; A/C/D plan fiyatı, değer = maliyet(p) × 10.
+- K2. combat2d `SHIP_ECONOMY` 11 türün fiyatını `HULLS`'tan okur; yer toplarının fiyatı eski sezonlardakiyle aynı kalır.
+- K3. Hız/kargo/yakıt gidiş-dönüş eşlemesinden: Suikastçı+Sürü 15 · Tamir 18 · Nişancı/Bombacı/Bozucu/Girdap 20 · Kalkan 25 (`hullRoundTrip`).
+- K4. Oda: tek varlıklık gemi Hangar 10'a ~200 sığar; Sürü 5 kat oda. Yakıt odadan değil değerden türer (Sürü 5 kat yakmaz).
+- K5. `hullOfferedInRuleset`: ruleset ≥ 22 → 8 yeni + lojistik + 3 yer topu; eski 17 savaş gemisi yok. < 22 → 8 yeni yok.
+- K6. `researchOfferedInRuleset`: ruleset ≥ 22 → yukarıdaki 5 proje yok.
+- K7. Sunucu: sunulmayan gemiyi kurma ve sunulmayan projeyi araştırma reddedilir; klan yardımı sunulmayan gemiyi teklif etmez.
+- K8. combat2d'deki ikinci kapasite kuralı (`hangarEntityCapacity`, `validateFleetCapacity`) kalkar; varlık sayımı (2.8 CPU tavanı için) kalır.
+- K9. `PHYSICAL` sınıfı için `counterMult` = 1; sınıf okuyan yüzeyler bu gemilere karşı-sınıf göstermez. Silahsız Destek'e (kargo) karşı her silahlı sınıf gibi ×1,6 vurur: eski tablonun "Destek herkesin avı" kuralı korunur.
+
 ### 8.5 İlerleme
 | Adım | Durum | Commit | Not |
 | :--- | :--- | :--- | :--- |
-| 2.0 | ✅ | (bu commit) | lint 70 → 0; golden test eklendi; `someInRadius` |
+| 2.0 | ✅ | ffe82ed2 | lint 70 → 0; golden test eklendi; `someInRadius` |
+| 2.1 | ✅ | (bu commit) | 8 gemi katalogda; ruleset 22 kapısı (kurma, klan hediyesi, araştırma listesi); taret fiyatı `HULLS`'tan (replay hash'leri yeniden kaydedildi, sim hash'leri aynı); 6 dilde metin; geçici sanat/işaret. rules 1 kırmızı (HEAD'deki bilinen `economy-adjustment`), web 2 kırmızı (HEAD'de de var), ilgili sunucu testleri yeşil |
+
+### 8.6 Adım 2.1 notları ve sonraki adımlara devredilenler
+**Owner kararları (2026-11-27):** `SHIELD` oyuncuya **Öncü / Vanguard**, `REPAIR` **Şifacı / Medic** adıyla görünür ("Kalkan" gemi kalkanı ve Aegis ile, "Tamir" Tamirhane ile çakışıyordu). Kimlikler değişmedi. Diğer adlar: Nişancı/Sniper, Suikastçı/Assassin, Sürü/Swarm, Bombacı/Bomber, Girdap/Vortex, Bozucu/Disruptor.
+
+**Geçici olanlar (Faz 4 değiştirir; ruleset 22 sezon açılmadan oyuncu görmez, çünkü her sezon `MULTI_WORLD.rulesetVersion` ile kuruluyor):**
+- Sanat: 8 gemi en yakın eski gemiden ödünç alır (`apps/web/src/ui/fleet-v2-assets.ts`: Öncü←Rampart, Nişancı←Pike, Suikastçı←Viper, Sürü←Dart, Bombacı←Talon, Şifacı←Warden, Girdap←Sentinel, Bozucu←Nullifier).
+- Sınıf işareti: `PHYSICAL` düz kare (`c-ph`, `class_physical`, `PhysicalIcon`). Rütbe rozeti yok (tier yok).
+- Tersane bandı: `HULLS_BY_FAMILY.PHYSICAL` var ama `FLEET_FAMILY_ORDER`'da yok; tersane ve fırlatma listesi bu gemileri henüz göstermez.
+- Testler: katalog genelindeki sanat/poz/tersane/fiyat merdiveni/tempo/rastgele savaş testleri canlı hatla sınırlandı (`apps/web/test/liveLine.ts`, `packages/rules/test/fixtures/liveLine.ts`). Fiziksel hattın kuralları `combat2d-catalog.test.ts`'te. Faz 4 sanat gelince web testlerini bütün kataloğa geri genişletir.
+- Galaksiler arası konvoy dizilimi (`intergalactic-convoy`) fiziksel gemiler için yuva taşımıyor.
+
+**2.3'e:** Eski çözücü (`randomBattle.ts` sınıf havuzları) `PHYSICAL` gemi alırsa çöker. Kapı bu gemileri eski sezona sokmuyor; 2.3'teki yönlendirme ruleset 22 savaşını combat2d'ye vermeli ve eski çözücüye fiziksel gemi gelirse açık bir hata fırlatmalı.
+
+**Faz 3'e — eski gemi ruleset 22 sezonuna sızmasın:** korsan filoları, başlangıç paketleri, donanma paketleri, ele geçirilen gemi, galaksiler arası konvoy, komutan taşıma (`commanderTransfer.ts`), botların tersane kararları (bugün eski gemi seçer → ruleset 22'de `HULL_NOT_IN_SEASON` alır). Sonda ruleset 22'de gemi türü istihbaratını okumalı (bugün `classReading` `PHYSICAL`'ı atlıyor).
+
+**Faz 5 kalibrasyonuna:** taret fiyatı canlı fiyata geçti (THORN 90p, HARPOON 180p, BASTION 360p); §7.4'teki karma savunma artık 1.350p, oradaki denge iddiaları yeniden ölçülmeli. Oda 36/gemi ile Hangar 1 = 2 gemi, L3 = 13, L5 = 43, L8 = 122, L10 = 201: oyun başı filosu küçük. Çekilmede gizli 0,88 katsayısı var (2.7'de bakılacak). Simülasyon DB işlemi içinde koşacak (CPU riski, 2.8).
+
+**HEAD'den kalan, dokunulmayanlar (bildirildi):** `de/data.ts` Destek adı `'-Unterstützung'` (baştaki tire); web `type-scale` (wiki CSS) ve `v2/icons` (`i-clan` sembolü yok) kırmızıları; rules `economy-adjustment` kırmızısı.

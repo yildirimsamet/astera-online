@@ -2,7 +2,6 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
   MONUMENT_CAPACITY,
-  MOBILE_HULLS,
   hangarCapacity,
   hullBulk,
   recallMonumentShips,
@@ -10,6 +9,7 @@ import {
   type MobileHullId,
   type MonumentShipLot,
 } from '../src/index.js';
+import { LIVE_MOBILE_HULLS } from './fixtures/liveLine.js';
 
 const lot = (id: string, playerId: string, hull: MobileHullId, count: number, over: Partial<MonumentShipLot> = {}): MonumentShipLot => ({
   id, playerId, waveId: `${playerId}-wave`, hull, count,
@@ -143,7 +143,7 @@ describe('monument HOLD capacity', () => {
 
   it('conserves every ship and never leaves room for a remaining ship after deterministic selection', () => {
     fc.assert(fc.property(
-      fc.array(fc.record({ hull: fc.constantFrom(...MOBILE_HULLS), count: fc.integer({ min: 1, max: 100 }), owner: fc.integer({ min: 0, max: 4 }), damage: fc.integer({ min: 0, max: 9999 }) }), { maxLength: 25 }),
+      fc.array(fc.record({ hull: fc.constantFrom(...LIVE_MOBILE_HULLS), count: fc.integer({ min: 1, max: 100 }), owner: fc.integer({ min: 0, max: 4 }), damage: fc.integer({ min: 0, max: 9999 }) }), { maxLength: 25 }),
       fc.integer({ min: 0, max: MONUMENT_CAPACITY }),
       (generated, capacity) => {
         const lots = generated.map((row, i) => lot(String(i), String(row.owner), row.hull, row.count, { damageBp: row.damage }));

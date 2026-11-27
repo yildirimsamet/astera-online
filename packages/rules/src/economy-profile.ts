@@ -1,5 +1,5 @@
 /** Shared executable economy. No I/O, clock, mutable selection or runtime dependencies. */
-import type { BuildingId, GroundHullId, Hull, ResearchProjectId, Resources } from './types.js';
+import type { BuildingId, GroundHullId, Hull, PhysicalHullId, ResearchProjectId, Resources } from './types.js';
 import { ECONOMY_ADJUSTMENT } from './tempo.js';
 import { resourceValue } from './valuation.js';
 
@@ -531,10 +531,61 @@ const PIVOT_ROUND_TRIP = 20;
  */
 const ESCORT_ROUND_TRIP = 18;
 
+/**
+ * THE PHYSICAL WARSHIPS FLY THE LIVE TRIPS. Owner decision 2026-11-27: "şimdilik mevcut 4
+ * süreyle eşle", calibrated later. The Raider's 15, the Escort's 18, the Striker's 20 and the
+ * Fortress's 25, so the galaxy's tempo, pursuit and holds stay where D206/D207 put them.
+ */
+export const PHYSICAL_ROUND_TRIP: Readonly<Record<PhysicalHullId, number>> = {
+  ASSASSIN: 15, SWARM: 15, REPAIR: 18, SNIPER: 20, BOMBER: 20, EMP: 20, VORTEX: 20, SHIELD: 25,
+};
+
+/**
+ * HANGAR ROOM IS COUNTED IN BODIES, NOT IN WORTH. Owner decisions 2026-11-27: one capacity
+ * rule (the live Hangar) and roughly 200 ships per world at Hangar 10.
+ *
+ * T4's "room priced off worth" is deliberately not used for these eight: the cap is a ship
+ * count and the 2D engine's cost is per body. A Swarm pack is five drones and takes five
+ * berths. `PHYSICAL_BODIES` mirrors `DEFAULT_SHIP_BLUEPRINTS[id].spawnCount` (combat2d cannot
+ * be imported here without a cycle); `test/combat2d-catalog.test.ts` holds them equal.
+ */
+export const PHYSICAL_BERTH = 36;
+export const PHYSICAL_BODIES: Readonly<Record<PhysicalHullId, number>> = {
+  SHIELD: 1, SNIPER: 1, ASSASSIN: 1, SWARM: 5, BOMBER: 1, REPAIR: 1, VORTEX: 1, EMP: 1,
+};
+
+/** The tier-2 combat hold, tilted by the trip like every warship's (`COMBAT_HOLD`). */
+const PHYSICAL_HOLD = 85;
+/** Yard minutes per 1,000 of value: a tier-2 hull's five minutes, scaled by price. */
+const PHYSICAL_WORK_PER_1000 = 5;
+
+/**
+ * Prices, trip, hold, room and build time for a physical warship. Its fighting stats live in
+ * the 2D engine's blueprints; `atk`/`hp` here are only the value-proportional reading that
+ * catalogue-wide estimates (power ranges, probes) take, on the live tier-1 curve.
+ */
+function profilePhysicalHull(live: Hull): ProfileHull {
+  const id = live.id as PhysicalHullId;
+  const roundTrip = PHYSICAL_ROUND_TRIP[id];
+  const value = resourceValue(live);
+  const power = Math.sqrt(21 * 77) * (value / 420);
+  return {
+    ...live,
+    atk: Math.round(power * 0.52),
+    hp: Math.round(power / 0.52),
+    speed: profileFlightSpeed(roundTrip) * FLEET_SPEED_FACTOR,
+    cargo: Math.round((PHYSICAL_HOLD * roundTrip) / PIVOT_ROUND_TRIP),
+    bulk: PHYSICAL_BERTH * PHYSICAL_BODIES[id],
+    workMinutes: (PHYSICAL_WORK_PER_1000 * value) / 1000,
+    referenceRoundTrip: roundTrip,
+  };
+}
+
 /** Hangar room a collector occupies, by tier. Hand-set like its price; owner decision 2026-09-22. */
 const COLLECTOR_BULK = [8, 17, 40, 86] as const;
 
 export function profileHull(live: Hull): ProfileHull {
+  if (live.family === 'PHYSICAL') return profilePhysicalHull(live);
   const id = live.id, tier = live.tier ?? 1;
   const steps = [1, 2.5, 6, 15], base = [300, 750, 1800, 4500];
   const c = [60, 180, 450, 1200], d = [0, 2, 6, 20];

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { HULLS } from '../src/hulls.js';
 
 import type { HullId } from '../src/types.js';
+import { LIVE_HULLS } from './fixtures/liveLine.js';
 
 /** D208 prices build isotope at A + 2C + 32D; tier 1 remains buildable without it.
  * Viper joins every other tier-2 hull on this chain (the reversal of D170).
@@ -54,7 +55,7 @@ describe('the deuterium a hull costs to build', () => {
   it('charges one isotope figure per tier inside a family, rising with the tier', () => {
     for (const family of ['OFFENSIVE', 'DEFENSIVE', 'CARGO'] as const) {
       const byTier = new Map<number, Set<number>>();
-      for (const id of Object.keys(HULLS) as HullId[]) {
+      for (const id of LIVE_HULLS) {
         const hull = HULLS[id];
         if (hull.family !== family || hull.tier === null || hull.ground) continue;
         byTier.set(hull.tier, (byTier.get(hull.tier) ?? new Set()).add(hull.deuterium));
@@ -73,7 +74,7 @@ describe('the deuterium a hull costs to build', () => {
 
   /** Nothing else grew a deuterium price while the rest were being cut. */
   it('leaves no hull charging deuterium outside the two lists', () => {
-    const charging = (Object.keys(HULLS) as HullId[])
+    const charging = LIVE_HULLS
       .filter((id) => HULLS[id].deuterium > 0)
       .sort();
     expect(charging).toEqual([...CALIBRATED, ...ADDED_AT_D196].sort());
@@ -87,14 +88,14 @@ describe('the deuterium a hull costs to build', () => {
    * table so a future hull added at this tier cannot quietly arrive free.
    */
   it('charges every tier-2 hull for deuterium, with no exception left', () => {
-    const freeAtTierTwo = (Object.keys(HULLS) as HullId[])
+    const freeAtTierTwo = LIVE_HULLS
       .filter((id) => HULLS[id].tier === 2 && HULLS[id].deuterium === 0);
     expect(freeAtTierTwo).toEqual([]);
   });
 
   /** And the entry tier still charges none, which is the half of D170 that stands. */
   it('leaves the entry tier free of it', () => {
-    const chargingAtTierOne = (Object.keys(HULLS) as HullId[])
+    const chargingAtTierOne = LIVE_HULLS
       .filter((id) => HULLS[id].tier === 1 && HULLS[id].deuterium > 0);
     expect(chargingAtTierOne).toEqual([]);
   });

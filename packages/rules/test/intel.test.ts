@@ -257,7 +257,7 @@ describe('a probe reading the shape of a wall', () => {
     const value = { SKIRMISHER: 0, BULWARK: 0, LANCE: 0 };
     for (const [id, n] of Object.entries(fleet) as [keyof typeof HULLS, number][]) {
       const h = HULLS[id];
-      if (h.atk > 0 && h.cls !== 'SUPPORT') value[h.cls] += n * (h.alloy + h.crystal + h.deuterium);
+      if (h.atk > 0 && h.cls !== 'SUPPORT' && h.cls !== 'PHYSICAL') value[h.cls] += n * (h.alloy + h.crystal + h.deuterium);
     }
     const total = value.SKIRMISHER + value.BULWARK + value.LANCE;
     return { SKIRMISHER: 100 * value.SKIRMISHER / total, BULWARK: 100 * value.BULWARK / total, LANCE: 100 * value.LANCE / total };

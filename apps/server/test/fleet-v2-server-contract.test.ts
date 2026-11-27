@@ -1,4 +1,5 @@
 import {
+  COMBAT2D_RULESET_VERSION,
   HULLS,
   FLEET_V2_HULLS,
   MULTI_WORLD,
@@ -10,7 +11,7 @@ import {
   mobileFleetSchema,
   onboardingIntentSchema,
 } from '../src/schemas/fleet.js';
-import { assertHullProductionAccess } from '../src/services/hullAccess.js';
+import { assertHullProductionAccess, hullProductionAccessible } from '../src/services/hullAccess.js';
 import { launchAttack } from '../src/services/mission.js';
 import { settlementFleet } from '../src/services/movement.js';
 
@@ -43,6 +44,7 @@ describe('Fleet V2 server boundary', () => {
 });
 
 describe('authoritative Fleet V2 production access', () => {
+  const LEGACY_RS = COMBAT2D_RULESET_VERSION - 1;
   /**
    * BUILT FROM THE CATALOGUE, NOT FROM REMEMBERED RUNGS. The gate redesign (plan 2B.2) narrowed
    * tier 4 to one role-relevant doctrine, and a hand-written tech fixture turned that into a red
@@ -63,20 +65,36 @@ describe('authoritative Fleet V2 production access', () => {
   };
 
   it('requires both the authoritative Shipyard and every research rung', () => {
-    expect(accessError(() => { assertHullProductionAccess('CATACLYSM', 6, cataclysmTech); }))
+    expect(accessError(() => { assertHullProductionAccess('CATACLYSM', 6, cataclysmTech, LEGACY_RS); }))
       .toBeNull();
-    expect(accessError(() => { assertHullProductionAccess('CATACLYSM', 5, cataclysmTech); }))
+    expect(accessError(() => { assertHullProductionAccess('CATACLYSM', 5, cataclysmTech, LEGACY_RS); }))
       .toBe('SHIPYARD_TOO_LOW');
     // One rung short on ANY requirement the hull names is still a refusal.
     for (const { project, level } of HULLS.CATACLYSM.requiredResearch) {
       expect(accessError(() => {
-        assertHullProductionAccess('CATACLYSM', 6, { ...cataclysmTech, [project]: level - 1 });
+        assertHullProductionAccess('CATACLYSM', 6, { ...cataclysmTech, [project]: level - 1 }, LEGACY_RS);
       }), project).toBe('NEEDS_HULL_RESEARCH');
     }
   });
 
   it('keeps level-one hulls available without research', () => {
-    expect(accessError(() => { assertHullProductionAccess('DART', 0, {}); })).toBeNull();
+    expect(accessError(() => { assertHullProductionAccess('DART', 0, {}, LEGACY_RS); })).toBeNull();
+  });
+
+  /** Step 2.1 K7 (docs/muharebe-temel-plani-2026-11-27.md §8.4.1): the season decides the line. */
+  it('builds only the warship line the season was dealt', () => {
+    const RS = COMBAT2D_RULESET_VERSION;
+    expect(accessError(() => { assertHullProductionAccess('SNIPER', 1, {}, RS); })).toBeNull();
+    expect(accessError(() => { assertHullProductionAccess('SNIPER', 1, {}, RS - 1); })).toBe('HULL_NOT_IN_SEASON');
+    expect(accessError(() => { assertHullProductionAccess('DART', 1, {}, RS); })).toBe('HULL_NOT_IN_SEASON');
+    // The season gate speaks before the yard: no Shipyard level would make a Dart buildable here.
+    expect(accessError(() => { assertHullProductionAccess('DART', 0, {}, RS); })).toBe('HULL_NOT_IN_SEASON');
+    expect(accessError(() => { assertHullProductionAccess('COURIER', 1, {}, RS); })).toBeNull();
+    expect(accessError(() => { assertHullProductionAccess('THORN', 1, {}, RS); })).toBeNull();
+    expect(accessError(() => { assertHullProductionAccess('EMP', 3, {}, RS); })).toBe('SHIPYARD_TOO_LOW');
+    expect(hullProductionAccessible('SNIPER', 1, {}, RS)).toBe(true);
+    expect(hullProductionAccessible('SNIPER', 1, {}, RS - 1)).toBe(false);
+    expect(hullProductionAccessible('DART', 1, {}, RS)).toBe(false);
   });
 });
 

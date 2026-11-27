@@ -358,6 +358,10 @@ export const planet = {
         label: "Vaisseaux spécialisés",
         note: "Ils apportent une réponse précise à un problème visible ; contre la mauvaise cible, le coût de leur spécialisation est gaspillé.",
       },
+      PHYSICAL: {
+        label: "Vaisseaux de guerre",
+        note: "Huit rôles qui s’équilibrent par la position, la portée et la formation. Aucun bonus de classe.",
+      },
     },
     frontierBand: "Recherches de pointe",
     frontierNote:

@@ -48,6 +48,7 @@ const CLASS_MARK: Record<HullClass, { glyph: GlyphId; plate: string }> = {
   LANCE: { glyph: 'class_lance', plate: ' gk-emblem--lance' },
   BULWARK: { glyph: 'class_bulwark', plate: ' gk-emblem--bulwark' },
   SUPPORT: { glyph: 'class_support', plate: '' },
+  PHYSICAL: { glyph: 'class_physical', plate: '' },
 };
 
 /**

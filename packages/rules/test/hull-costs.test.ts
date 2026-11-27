@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { HULLS, MOBILE_HULLS, GROUND_HULLS, combatValue, fleetValue } from '../src/hulls.js';
+import { HULLS, GROUND_HULLS, combatValue, fleetValue } from '../src/hulls.js';
 import { COMBAT } from '../src/constants.js';
 import type { HullId } from '../src/types.js';
 import { resourceValue } from '../src/valuation.js';
 import { profileHull } from '../src/economy-profile.js';
 import { ECONOMY_ADJUSTMENT } from '../src/tempo.js';
+import { LIVE_HULLS, LIVE_MOBILE_HULLS } from './fixtures/liveLine.js';
 
 /**
  * WHAT THE HULL TABLE IS PRICED ON. Economy v2.
@@ -35,12 +36,12 @@ describe('monthly crystal recipes', () => {
     expect(HULLS.DART.crystal).toBe(121);
     expect(HULLS.COURIER.crystal).toBe(302);
     expect(HULLS.ATLAS.crystal).toBe(1690);
-    for (const hull of Object.values(HULLS)) expect(hull.crystal).toBeGreaterThan(0);
+    for (const hull of LIVE_HULLS.map((id) => HULLS[id])) expect(hull.crystal).toBeGreaterThan(0);
   });
 
   it('shifts alloy into crystal with a smaller increase at each higher tier, preserving economic value', () => {
     const increase = [1.55, 1.40, 1.30, 1.25] as const;
-    for (const id of MOBILE_HULLS) {
+    for (const id of LIVE_MOBILE_HULLS) {
       const live = HULLS[id];
       if (id === 'GARBAGE_COLLECTOR') continue; // Its existing 2:1 recipe already matches income.
       const before = profileHull(live);
@@ -170,7 +171,7 @@ describe('the hull table is priced on equal-budget power', () => {
 
   /** Every price is a whole resource, and nothing is free. */
   it('prices every hull in whole units, and none at nothing', () => {
-    for (const id of Object.keys(HULLS) as HullId[]) {
+    for (const id of LIVE_HULLS) {
       expect(Number.isInteger(HULLS[id].alloy), id).toBe(true);
       expect(Number.isInteger(HULLS[id].crystal), id).toBe(true);
       expect(Number.isInteger(HULLS[id].deuterium), id).toBe(true);
@@ -185,7 +186,7 @@ describe('the hull table is priced on equal-budget power', () => {
    * slow one.
    */
   it('keeps the attack fleet ordered fastest-cheapest to slowest-dearest', () => {
-    const flying = MOBILE_HULLS.filter((id) => HULLS[id].atk > 0);
+    const flying = LIVE_MOBILE_HULLS.filter((id) => HULLS[id].atk > 0);
     for (const id of flying) {
       expect(HULLS[id].speed, id).toBeGreaterThan(0);
     }
@@ -204,7 +205,7 @@ describe('the hull table is priced on equal-budget power', () => {
    */
   it('flies every Escort faster than its tier\'s Fortress and below its Raider', () => {
     const at = (profile: string, tier: number) =>
-      MOBILE_HULLS.map((id) => HULLS[id]).find((h) => h.profile === profile && h.tier === tier)!;
+      LIVE_MOBILE_HULLS.map((id) => HULLS[id]).find((h) => h.profile === profile && h.tier === tier)!;
     for (const tier of [1, 2, 3, 4]) {
       const escort = at('ESCORT', tier), fortress = at('FORTRESS', tier), raider = at('RAIDER', tier);
       expect(escort.speed, escort.id).toBeGreaterThan(fortress.speed);

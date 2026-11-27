@@ -34,4 +34,13 @@ export const PIRATE_ADMISSION_PRICES: Readonly<Record<HullId, Readonly<Resources
   HARPOON: { alloy: 1200, crystal: 300, deuterium: 0 },
   THORN: { alloy: 600, crystal: 150, deuterium: 0 },
   PROSPECTOR: { alloy: 600, crystal: 180, deuterium: 0 },
+  // The physical season's warships at their own catalog recipe; pirates field them from Faz 3.
+  SHIELD: { alloy: 1040, crystal: 320, deuterium: 10 },
+  SNIPER: { alloy: 520, crystal: 240, deuterium: 0 },
+  ASSASSIN: { alloy: 460, crystal: 190, deuterium: 5 },
+  SWARM: { alloy: 840, crystal: 80, deuterium: 0 },
+  BOMBER: { alloy: 520, crystal: 160, deuterium: 5 },
+  REPAIR: { alloy: 300, crystal: 270, deuterium: 5 },
+  VORTEX: { alloy: 220, crystal: 230, deuterium: 10 },
+  EMP: { alloy: 200, crystal: 240, deuterium: 10 },
 };

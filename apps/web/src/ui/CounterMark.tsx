@@ -14,6 +14,7 @@ import { Emblem, Glyph as KitGlyph } from '../game-ui/index.js';
 import {
   BulwarkIcon,
   LanceIcon,
+  PhysicalIcon,
   SkirmisherIcon,
   SupportIcon,
 } from './icons/index.js';
@@ -52,6 +53,7 @@ const GLYPH: Record<HullClass, (props: { className?: string }) => React.ReactNod
   BULWARK: BulwarkIcon,
   LANCE: LanceIcon,
   SUPPORT: SupportIcon,
+  PHYSICAL: PhysicalIcon,
 };
 
 /** The class a hull fights as: a shape and a word, and no colour of its own. */

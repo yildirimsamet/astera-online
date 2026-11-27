@@ -1,7 +1,6 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
-  MOBILE_HULLS,
   RESEARCH_TECH,
   activeBattleFleet,
   createBattleRecording,
@@ -19,6 +18,7 @@ import {
   type Rng,
   type TechLevels,
 } from '../src/index.js';
+import { LIVE_MOBILE_HULLS } from './fixtures/liveLine.js';
 
 const flat = (): Rng => () => 0.5;
 const attacker = (fleet: Fleet, id = 'attacker', damage?: HpDamageLots, tech: TechLevels = {}): JointAttackerStack => ({
@@ -203,7 +203,7 @@ describe('monument battle carries every owner’s HP damage', () => {
 
   it('conserves all owner fleets, losses and damage on seeded battles', () => {
     fc.assert(fc.property(
-      fc.array(fc.record({ hull: fc.constantFrom(...MOBILE_HULLS), count: fc.integer({ min: 1, max: 25 }), damageBp: fc.integer({ min: 0, max: 9500 }), armor: fc.integer({ min: 0, max: RESEARCH_TECH.weaponMaxLevel }) }), { minLength: 2, maxLength: 8 }),
+      fc.array(fc.record({ hull: fc.constantFrom(...LIVE_MOBILE_HULLS), count: fc.integer({ min: 1, max: 25 }), damageBp: fc.integer({ min: 0, max: 9500 }), armor: fc.integer({ min: 0, max: RESEARCH_TECH.weaponMaxLevel }) }), { minLength: 2, maxLength: 8 }),
       fc.integer({ min: 0, max: 1_000_000 }),
       (rows, seed) => {
         const split = Math.ceil(rows.length / 2);

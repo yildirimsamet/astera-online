@@ -7,6 +7,7 @@ const EMBLEM: Record<HullClass, IconId> = {
   BULWARK: 'c-bw',
   LANCE: 'c-ln',
   SUPPORT: 'c-sp',
+  PHYSICAL: 'c-ph',
 };
 
 /** The icon a combat class is drawn with: ▲ Skirmisher, ⬢ Bulwark, ◆ Lance, ● Support. */

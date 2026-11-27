@@ -1128,6 +1128,15 @@ export function SupportIcon(props: IconProps) {
   );
 }
 
+/** Interim (Faz 4 replaces it): the physical season's warships, outside the cycle — a plain square. */
+export function PhysicalIcon(props: IconProps) {
+  return (
+    <Glyph {...props}>
+      <path d="M5.5 5.5h13v13h-13Z" />
+    </Glyph>
+  );
+}
+
 /* ── Donate ──────────────────────────────────────────────────────
    A plain heart, not a coin or a crest — this is the one screen in the game
    with nothing to sell. `docs/visual-design.md`'s law still applies: shape

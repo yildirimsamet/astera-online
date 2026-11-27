@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  COMBAT2D_SCALE_CAPS,
   RETREAT_RECOVERY_MS,
   classifyTargetClass,
   computeBountyAccrual,
@@ -11,7 +10,6 @@ import {
   emptyFleetCounts,
   evaluateCombat2DEscape,
   extractCombat2DDamageLots,
-  hangarEntityCapacity,
   isFleetRecovering,
   partitionEligibleCombat2DFleet,
   resolveCombat2DGrade,
@@ -19,7 +17,7 @@ import {
   runCombatSim,
   summarizeCombatSim,
   targetClassLootMultiplier,
-  validateFleetCapacity,
+  fleetEntityCount,
   type FleetCounts,
 } from '../src/combat2d/index.js';
 
@@ -220,19 +218,9 @@ describe('Astera Combat 2D — Faz 0d / Sürüm 1 Core Rules (Grade, O5 Loot, O6
   });
 
   it('S1-5 (Scale 200-500 Cap, ESCAPE 3× & 60m Recovery): enforces entity/drone cap, economic 3× ESCAPE with dry-run, and 60-minute recovery window', () => {
-    // 1. Hangar progression lands top players cleanly in 200-500 entities (counting Swarm drones!)
-    expect(hangarEntityCapacity(1)).toBeGreaterThanOrEqual(30);
-    expect(hangarEntityCapacity(10)).toBeGreaterThanOrEqual(200);
-    expect(hangarEntityCapacity(20)).toBeLessThanOrEqual(COMBAT2D_SCALE_CAPS.maxMobileEntitiesPerPlanet);
-
-    const okCheck = validateFleetCapacity(fleet({ SHIELD: 20, SNIPER: 30, SWARM: 10 }), 5); // 20 + 30 + 50 = 100 entities
-    expect(okCheck.usedEntities).toBe(100);
-    expect(okCheck.ok).toBe(true);
-
-    // 200 Swarm packages = 1,000 physical drones -> REJECTED by hard 500-entity cap (prevents CPU bomb B4!)
-    const bombCheck = validateFleetCapacity(fleet({ SWARM: 200 }), 20);
-    expect(bombCheck.usedEntities).toBe(1000);
-    expect(bombCheck.ok).toBe(false);
+    // 1. Bodies are counted with Swarm drones (the Hangar's own room does the capping, step 2.1 K4).
+    expect(fleetEntityCount(fleet({ SHIELD: 20, SNIPER: 30, SWARM: 10 }))).toBe(100);
+    expect(fleetEntityCount(fleet({ SWARM: 200, THORN: 4 }))).toBe(1000);
 
     // 2. ESCAPE (3× economic ratio + DECISIVE dry-run + fuel check)
     const escYes = evaluateCombat2DEscape({

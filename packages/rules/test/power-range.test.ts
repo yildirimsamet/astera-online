@@ -1,7 +1,6 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
-  ALL_HULLS,
   COMBAT_RESEARCH_PROJECTS,
   HULLS,
   INTEL,
@@ -18,6 +17,7 @@ import {
   type Fleet,
   type TechLevels,
 } from '../src/index.js';
+import { LIVE_HULLS } from './fixtures/liveLine.js';
 
 /**
  * GÖRECELİ GÜÇ ARALIĞI — combat v3, owner 2026-10-25 (docs/combat-v3-plan-2026-10-25.md §4).
@@ -25,7 +25,7 @@ import {
  * A probe reads a wall as ranges; the attack sheet shows what those ranges allow against the
  * wing being packed: the best and the worst matchup, never one guessed figure.
  */
-const FIRING = ALL_HULLS.filter((id) => HULLS[id].atk > 0 && HULLS[id].cls !== 'SUPPORT');
+const FIRING = LIVE_HULLS.filter((id) => HULLS[id].atk > 0 && HULLS[id].cls !== 'SUPPORT');
 const WINGS: Fleet[] = [{ DART: 40 }, { PIKE: 30, SENTINEL: 10 }, { CORSAIR: 8, CATACLYSM: 4, PALADIN: 4 }, { NULLIFIER: 6, CITADEL: 3 }];
 
 const wallArb = fc.array(fc.tuple(fc.constantFrom(...FIRING), fc.integer({ min: 1, max: 40 })), { minLength: 1, maxLength: 5 })
