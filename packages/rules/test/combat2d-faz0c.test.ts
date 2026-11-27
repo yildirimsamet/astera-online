@@ -9,7 +9,7 @@ import {
   emptyFleetCounts,
   getAegisGeometry,
   isInsideAegisDome,
-  recordCombatReplay,
+  simulateBattle,
   runCombatSim,
   sampleReplayAtTime,
   stepCombatSim,
@@ -197,10 +197,10 @@ describe('Astera Combat 2D — Faz 0c (2-Way Aegis Wall, 3 Ground Turrets & 5 Hz
     const epicA = fleet({ SHIELD: 25, SNIPER: 30, ASSASSIN: 25, SWARM: 50, BOMBER: 25, REPAIR: 15, VORTEX: 15, EMP: 15 });
     const epicB = fleet({ SHIELD: 22, SNIPER: 32, ASSASSIN: 28, SWARM: 50, BOMBER: 24, REPAIR: 16, VORTEX: 14, EMP: 14 });
 
-    const replay = recordCombatReplay({
+    const { result, replay } = simulateBattle({
       stacks: [createStackInput('A', 'pA', 'sA', epicA), createStackInput('B', 'pB', 'sB', epicB)],
       aegis: { B: { maxShield: 3000 } },
-    });
+    }, { record: true });
 
     expect(replay.schemaVersion).toBe(2);
     expect(replay.sampleHz).toBe(5);
@@ -214,26 +214,26 @@ describe('Astera Combat 2D — Faz 0c (2-Way Aegis Wall, 3 Ground Turrets & 5 Hz
 
     // 60 FPS interpolation at start, mid-battle fractional timestamp, and final instant-skip timestamp
     const fStart = sampleReplayAtTime(replay, 0);
-    const fMid = sampleReplayAtTime(replay, replay.summary.durationSec * 0.43);
-    const fEnd = sampleReplayAtTime(replay, replay.summary.durationSec + 5);
+    const fMid = sampleReplayAtTime(replay, replay.durationSec * 0.43);
+    const fEnd = sampleReplayAtTime(replay, replay.durationSec + 5);
 
     expect(fStart.ships.length).toBe(400);
     expect(fMid.ships.length).toBe(400);
     expect(fEnd.ships.length).toBe(400);
     const endAliveA = fEnd.ships.filter((s) => s.team === 'A' && (s.alive || s.escaped)).length;
     const endAliveB = fEnd.ships.filter((s) => s.team === 'B' && (s.alive || s.escaped)).length;
-    expect(endAliveA).toBe(replay.summary.teams.A.unitsSurvived);
-    expect(endAliveB).toBe(replay.summary.teams.B.unitsSurvived);
+    expect(endAliveA).toBe(result.summary.teams.A.unitsSurvived);
+    expect(endAliveB).toBe(result.summary.teams.B.unitsSurvived);
 
     // Server-side redaction for INSUFFICIENT_FORCE (`attackerVisible: false`) hides defender details cleanly
-    const redacted = recordCombatReplay(
+    const { replay: redacted } = simulateBattle(
       {
         stacks: [
           createStackInput('A', 'weak', 'sA', fleet({ SWARM: 5 })),
           createStackInput('B', 'strong', 'sB', fleet({ SHIELD: 10, HARPOON: 5 })),
         ],
       },
-      { attackerVisible: false },
+      { record: true, attackerVisible: false },
     );
     expect(redacted.redacted).toBe(true);
     expect(redacted.keyframes.length).toBe(0);

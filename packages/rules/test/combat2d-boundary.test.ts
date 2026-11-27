@@ -190,4 +190,40 @@ describe('combat2d boundary (step 2.1b)', () => {
       expect('extractCombat2DDamageLots' in combat2d).toBe(false);
     });
   });
+
+  describe('2.1b-8: one entry runs the battle once and, when asked, records it on the way', () => {
+    const fleet = (partial: Partial<FleetCounts>): FleetCounts => ({ ...emptyFleetCounts(), ...partial });
+    const config = () => ({
+      stacks: [
+        createStackInput('A', 'a', 'sa', fleet({ SHIELD: 3, SNIPER: 4, EMP: 2 })),
+        createStackInput('B', 'b', 'sb', fleet({ SHIELD: 2, BOMBER: 4, THORN: 2 })),
+      ],
+      aegis: { B: { maxShield: 400 } },
+    });
+
+    it('recording never changes the battle', () => {
+      const plain = combat2d.simulateBattle(config());
+      const recorded = combat2d.simulateBattle(config(), { record: true });
+      expect(plain.replay).toBeUndefined();
+      expect(recorded.replay).toBeDefined();
+      expect(recorded.result).toEqual(plain.result);
+    });
+
+    it('the replay carries what playback needs, not a second copy of the result', () => {
+      const { result, replay } = combat2d.simulateBattle(config(), { record: true });
+      expect('summary' in replay).toBe(false);
+      expect(replay.durationSec).toBe(result.summary.durationSec);
+      expect(replay.roster.length).toBeGreaterThan(0);
+      expect(result.stacks.map((o) => o.stackId)).toEqual(['sa', 'sb']);
+    });
+
+    it('a redacted replay holds no ships, frames or events', () => {
+      const { replay } = combat2d.simulateBattle(config(), { record: true, attackerVisible: false });
+      expect(replay).toMatchObject({ redacted: true, roster: [], keyframes: [], events: [] });
+    });
+
+    it('carries no second way to run a recorded battle', () => {
+      expect('recordCombatReplay' in combat2d).toBe(false);
+    });
+  });
 });

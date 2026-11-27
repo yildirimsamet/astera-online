@@ -4,8 +4,8 @@ import {
   createStackInput,
   emptyFleetCounts,
   hashSimState,
-  recordCombatReplay,
   runCombatSim,
+  simulateBattle,
   type CombatSimConfig,
   type FleetCounts,
 } from '../src/combat2d/index.js';
@@ -80,17 +80,18 @@ const GOLDEN_SIM: Record<string, { hash: string; tick: number }> = {
 };
 /** Re-recorded at step 2.1 (ground guns took their live catalog price, so the summary moved),
  *  at step 2.1b-1 (the roster no longer carries a ship `level`) and at step 2.1b-6 (the same
- *  two battles as above). */
+ *  two battles as above). At step 2.1b-8 the replay dropped its copy of the summary for
+ *  `durationSec`; rebuilt in the old shape it hashed to the old value, so frames and events held. */
 const GOLDEN_REPLAY: Record<string, string> = {
-  epic200v200: '07b63772',
-  multiOwnerJoint: 'c0faf8d4',
-  retreatAndWounds: '99dc20aa',
-  siegeAegisTurrets: 'a7674cc1',
-  stealthAndTaunt: '625ca7fb',
-  turtleOverheat: '6491061e',
+  epic200v200: '5b9fc3cd',
+  multiOwnerJoint: 'db71e50e',
+  retreatAndWounds: 'cfd15b39',
+  siegeAegisTurrets: '478c7db0',
+  stealthAndTaunt: 'ee938b62',
+  turtleOverheat: '7bff0c3e',
 };
 
-/** FNV-1a over the replay's JSON: keyframes, events, roster and summary together. */
+/** FNV-1a over the replay's JSON: keyframes, events, roster and duration together. */
 function hashText(text: string): string {
   let h = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) {
@@ -113,7 +114,7 @@ describe('combat2d golden outcomes', () => {
   it('every fixed battle records the same replay bytes', () => {
     const got: Record<string, string> = {};
     for (const [name, build] of Object.entries(SCENARIOS)) {
-      got[name] = hashText(JSON.stringify(recordCombatReplay(build())));
+      got[name] = hashText(JSON.stringify(simulateBattle(build(), { record: true }).replay));
     }
     expect(got).toEqual(GOLDEN_REPLAY);
   });

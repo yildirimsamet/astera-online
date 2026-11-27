@@ -4,10 +4,11 @@ import {
   REPLAY_EVENT_KIND,
   createStackInput,
   emptyFleetCounts,
-  recordCombatReplay,
   sampleReplayAtTime,
+  simulateBattle,
   type CombatReplayV2,
   type CombatSimConfig,
+  type CombatSimSummary,
   type FleetCounts,
 } from '@astera/rules/combat2d';
 import { renderCombat2DReplayFrame, type ReplayCamera } from './replayRenderer.js';
@@ -73,7 +74,7 @@ const REPLAY_PRESETS: readonly ReplayPreset[] = [
   },
 ];
 
-function buildCaption(replay: CombatReplayV2, timeSec: number): string {
+function buildCaption(replay: CombatReplayV2, summary: CombatSimSummary, timeSec: number): string {
   const curTick = timeSec * COMBAT2D_CONSTANTS.tickRate;
   for (let i = replay.events.length - 1; i >= 0; i--) {
     const ev = replay.events[i]!;
@@ -89,18 +90,17 @@ function buildCaption(replay: CombatReplayV2, timeSec: number): string {
     if (kind === REPLAY_EVENT_KIND.VORTEX) return `🌀 ${teamLabel} Girdap açtı — hedefler merkeze çekiliyor.`;
   }
   if (timeSec <= 0.1) return 'Savaş başlıyor — filolar temas hattında.';
-  if (timeSec >= replay.summary.durationSec - 0.05) {
-    return replay.summary.winner === 'A'
+  if (timeSec >= replay.durationSec - 0.05) {
+    return summary.winner === 'A'
       ? '🔵 Saldıran kazandı.'
-      : replay.summary.winner === 'B'
+      : summary.winner === 'B'
         ? '🔴 Savunan püskürttü.'
         : '⚖️ Karşılıklı beraberlik.';
   }
   return 'Aktif çatışma — 5 Hz hibrit kayıt 60 FPS oynatılıyor.';
 }
 
-function buildWhatHappened(replay: CombatReplayV2): string[] {
-  const s = replay.summary;
+function buildWhatHappened(s: CombatSimSummary): string[] {
   const lines: string[] = [];
   if (s.teams.B.aegisMaxShield > 0) {
     lines.push(
@@ -140,10 +140,10 @@ export function Combat2DReplayLab() {
     [presetId],
   );
 
-  const { replay, payloadKb } = useMemo(() => {
-    const rec = recordCombatReplay(preset.config);
+  const { replay, summary, payloadKb } = useMemo(() => {
+    const { result, replay: rec } = simulateBattle(preset.config, { record: true });
     const rawBytes = new TextEncoder().encode(JSON.stringify(rec)).length;
-    return { replay: rec, payloadKb: Math.round(rawBytes / 1024) };
+    return { replay: rec, summary: result.summary, payloadKb: Math.round(rawBytes / 1024) };
   }, [preset]);
 
   // Reset playback cleanly on preset switch
@@ -171,10 +171,10 @@ export function Combat2DReplayLab() {
       prev = now;
       setTimeSec((cur) => {
         const next = cur + dt * speed;
-        if (next >= replay.summary.durationSec) {
+        if (next >= replay.durationSec) {
           setPlaying(false);
           setShowSummary(true);
-          return replay.summary.durationSec;
+          return replay.durationSec;
         }
         return next;
       });
@@ -182,11 +182,11 @@ export function Combat2DReplayLab() {
     };
     rafId = requestAnimationFrame(tick);
     return () => { cancelAnimationFrame(rafId); };
-  }, [playing, speed, replay.summary.durationSec]);
+  }, [playing, speed, replay.durationSec]);
 
   const frame = useMemo(() => sampleReplayAtTime(replay, timeSec), [replay, timeSec]);
-  const caption = useMemo(() => buildCaption(replay, timeSec), [replay, timeSec]);
-  const whatHappened = useMemo(() => buildWhatHappened(replay), [replay]);
+  const caption = useMemo(() => buildCaption(replay, summary, timeSec), [replay, summary, timeSec]);
+  const whatHappened = useMemo(() => buildWhatHappened(summary), [summary]);
 
   // Corridor & team counters (top/mid/bot live ship counts for 350px instant readability!)
   const hud = useMemo(() => {
@@ -331,7 +331,7 @@ export function Combat2DReplayLab() {
           <input
             type="range"
             min={0}
-            max={Math.max(0.1, replay.summary.durationSec)}
+            max={Math.max(0.1, replay.durationSec)}
             step={0.05}
             value={timeSec}
             onChange={(e) => {
@@ -339,14 +339,14 @@ export function Combat2DReplayLab() {
               setTimeSec(Number(e.target.value));
             }}
           />
-          <span className="c2d-time">{replay.summary.durationSec.toFixed(1)}s</span>
+          <span className="c2d-time">{replay.durationSec.toFixed(1)}s</span>
         </div>
         <div className="c2d-btn-row">
           <button
             type="button"
             className="c2d-btn is-primary"
             onClick={() => {
-              if (timeSec >= replay.summary.durationSec - 0.05) setTimeSec(0);
+              if (timeSec >= replay.durationSec - 0.05) setTimeSec(0);
               setShowSummary(false);
               setPlaying((p) => !p);
             }}
@@ -365,7 +365,7 @@ export function Combat2DReplayLab() {
             className="c2d-btn"
             onClick={() => {
               setPlaying(false);
-              setTimeSec(replay.summary.durationSec);
+              setTimeSec(replay.durationSec);
               setShowSummary(true);
             }}
           >
@@ -379,9 +379,9 @@ export function Combat2DReplayLab() {
           <div className="c2d-modal" onClick={(e) => { e.stopPropagation(); }}>
             <div className="c2d-modal-head">
               <h3>
-                {replay.summary.winner === 'A'
+                {summary.winner === 'A'
                   ? '🔵 SALDIRAN KAZANDI'
-                  : replay.summary.winner === 'B'
+                  : summary.winner === 'B'
                     ? '🔴 SAVUNAN PÜSKÜRTTÜ'
                     : '⚖️ BERABERLİK'}
               </h3>
@@ -390,7 +390,7 @@ export function Combat2DReplayLab() {
               </button>
             </div>
             <p className="c2d-modal-meta">
-              Süre: {replay.summary.durationSec} sn · {replay.keyframes.length} kare ({replay.sampleHz} Hz) ·{' '}
+              Süre: {replay.durationSec} sn · {replay.keyframes.length} kare ({replay.sampleHz} Hz) ·{' '}
               {replay.events.length} olay
             </p>
             <div className="c2d-what-happened">
@@ -405,22 +405,22 @@ export function Combat2DReplayLab() {
               <div className="c2d-card">
                 <strong style={{ color: '#7dd3fc' }}>🔵 Saldıran</strong>
                 <div>
-                  Sağ: {replay.summary.teams.A.unitsSurvived}/{replay.summary.teams.A.unitsInitial}
+                  Sağ: {summary.teams.A.unitsSurvived}/{summary.teams.A.unitsInitial}
                 </div>
                 <div>
-                  Kayıp: ⚙️{replay.summary.teams.A.resourcesLost.alloy} 💎{replay.summary.teams.A.resourcesLost.crystal}{' '}
-                  ⛽{replay.summary.teams.A.resourcesLost.deuterium}
+                  Kayıp: ⚙️{summary.teams.A.resourcesLost.alloy} 💎{summary.teams.A.resourcesLost.crystal}{' '}
+                  ⛽{summary.teams.A.resourcesLost.deuterium}
                 </div>
               </div>
               <div className="c2d-card">
                 <strong style={{ color: '#fda4af' }}>🔴 Savunan</strong>
                 <div>
-                  Sağ: {replay.summary.teams.B.unitsSurvived}/{replay.summary.teams.B.unitsInitial} (🚀
-                  {replay.summary.teams.B.unitsEscaped})
+                  Sağ: {summary.teams.B.unitsSurvived}/{summary.teams.B.unitsInitial} (🚀
+                  {summary.teams.B.unitsEscaped})
                 </div>
                 <div>
-                  Kayıp: ⚙️{replay.summary.teams.B.resourcesLost.alloy} 💎{replay.summary.teams.B.resourcesLost.crystal}{' '}
-                  ⛽{replay.summary.teams.B.resourcesLost.deuterium}
+                  Kayıp: ⚙️{summary.teams.B.resourcesLost.alloy} 💎{summary.teams.B.resourcesLost.crystal}{' '}
+                  ⛽{summary.teams.B.resourcesLost.deuterium}
                 </div>
               </div>
             </div>

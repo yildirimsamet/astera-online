@@ -9,7 +9,7 @@ import {
   emptyFleetCounts,
   evaluateCombat2DEscape,
   getAegisGeometry,
-  recordCombatReplay,
+  simulateBattle,
   resolveCombat2DGrade,
   runCombatSim,
   sampleReplayAtTime,
@@ -143,13 +143,13 @@ describe('Astera Combat 2D — Adversarial Code Review Regression Suite (13 Conf
   });
 
   it('R7 (HIGH): sampleReplayAtTime guards NaN and FIRE events encode exact projectile flightTicks for visual impact sync', () => {
-    const replay = recordCombatReplay({
+    const { replay } = simulateBattle({
       stacks: [
         createStackInput('A', 'raider', 'atk', fleet({ EMP: 3, BOMBER: 2, SNIPER: 2 })),
         createStackInput('B', 'def', 'def', fleet({ SHIELD: 1, THORN: 2 })),
       ],
       aegis: { B: { maxShield: 1000 } },
-    });
+    }, { record: true });
 
     const nanFrame = sampleReplayAtTime(replay, Number.NaN);
     expect(Number.isFinite(nanFrame.aegisB)).toBe(true);

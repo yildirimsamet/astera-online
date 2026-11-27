@@ -1,11 +1,7 @@
 import { COMBAT2D_CONSTANTS } from './constants.js';
-import { createCombatSim, stepCombatSim } from './engine.js';
-import { summarizeCombatSim } from './summary.js';
 import { shipBp } from './targeting.js';
 import type {
-  CombatSimConfig,
   CombatSimState,
-  CombatSimSummary,
   ShipTypeId,
   SimEvent,
   TeamId,
@@ -70,7 +66,8 @@ export interface CombatReplayV2 {
   roster: ReplayRosterEntry[];
   keyframes: ReplayKeyframe[];
   events: CompactReplayEvent[];
-  summary: CombatSimSummary;
+  /** Playback length; the battle's outcome lives in the battle result, not here. */
+  durationSec: number;
 }
 
 export interface SampledReplayShip {
@@ -99,11 +96,6 @@ export interface SampledReplayFrame {
   aegisA: number;
   aegisB: number;
   ships: SampledReplayShip[];
-}
-
-export interface RecordReplayOptions {
-  /** Mirrors live `battleReplay.ts` INSUFFICIENT_FORCE redaction rule. */
-  attackerVisible?: boolean;
 }
 
 // Pure JS base64 encode/decode (works identically in Node, Chrome, Safari, Android with zero runtime deps!)
@@ -185,7 +177,6 @@ function encodeKeyframe(state: CombatSimState): ReplayKeyframe {
   };
 }
 
-const hasFinished = (state: CombatSimState): boolean => state.finished;
 
 function compactEvents(events: readonly SimEvent[], largeBattle: boolean): CompactReplayEvent[] {
   const out: CompactReplayEvent[] = [];
@@ -251,76 +242,68 @@ function compactEvents(events: readonly SimEvent[], largeBattle: boolean): Compa
   return out;
 }
 
-/**
- * Server-authoritative Hybrid 5 Hz Keyframe + Event Stream Replay recorder (fixes B3!).
- * Runs once on the server, outputs a compact ~50-100 KB gzipped packet that plays at 60 FPS
- * on any client without cross-engine float determinism risk or shipping old engine versions.
- */
-export function recordCombatReplay(
-  config: CombatSimConfig,
-  options: RecordReplayOptions = {},
-): CombatReplayV2 {
-  const attackerVisible = options.attackerVisible ?? true;
-  const state = createCombatSim({ ...config, recordEvents: attackerVisible });
+const durationSec = (state: CombatSimState): number => +(state.tick / COMBAT2D_CONSTANTS.tickRate).toFixed(2);
 
-  const keyframes: ReplayKeyframe[] = [];
-  if (attackerVisible) {
-    keyframes.push(encodeKeyframe(state));
-  }
+/** Records a battle while it runs: call `frame` after every tick, `finish` once it is over. */
+export interface ReplayRecorder {
+  frame(state: CombatSimState): void;
+  finish(state: CombatSimState): CombatReplayV2;
+}
 
-  while (!state.finished) {
-    stepCombatSim(state);
-    // `stepCombatSim` may finish the battle; read the flag fresh rather than the loop's narrowing.
-    if (attackerVisible && (state.tick % REPLAY_TICK_STRIDE === 0 || hasFinished(state))) {
-      keyframes.push(encodeKeyframe(state));
-    }
-  }
+/** Starts recording at tick 0. The battle must have been created with `recordEvents: true`. */
+export function startReplay(initial: CombatSimState): ReplayRecorder {
+  const keyframes: ReplayKeyframe[] = [encodeKeyframe(initial)];
+  return {
+    frame(state) {
+      if (state.tick % REPLAY_TICK_STRIDE === 0 || state.finished) keyframes.push(encodeKeyframe(state));
+    },
+    finish(state) {
+      const roster: ReplayRosterEntry[] = state.ships.map((s) => {
+        const bp = shipBp(s);
+        return {
+          idx: s.idx,
+          team: s.team,
+          ownerId: s.ownerId,
+          stackId: s.stackId,
+          type: s.type,
+          maxHp: s.maxHp,
+          maxShield: s.maxShield,
+          radius: bp.radius,
+          isGround: Boolean(bp.isGround),
+        };
+      });
+      const largeBattle = state.ships.length > COMBAT2D_CONSTANTS.largeBattleUnitThreshold;
+      return {
+        schemaVersion: 2,
+        redacted: false,
+        sampleHz: REPLAY_SAMPLE_HZ,
+        arenaWidth: state.arenaWidth,
+        arenaHeight: state.arenaHeight,
+        aegisMaxA: state.aegis.A.maxShield,
+        aegisMaxB: state.aegis.B.maxShield,
+        roster,
+        keyframes,
+        events: compactEvents(state.events, largeBattle),
+        durationSec: durationSec(state),
+      };
+    },
+  };
+}
 
-  const summary = summarizeCombatSim(state);
-  if (!attackerVisible) {
-    return {
-      schemaVersion: 2,
-      redacted: true,
-      sampleHz: REPLAY_SAMPLE_HZ,
-      arenaWidth: state.arenaWidth,
-      arenaHeight: state.arenaHeight,
-      aegisMaxA: state.aegis.A.maxShield,
-      aegisMaxB: state.aegis.B.maxShield,
-      roster: [],
-      keyframes: [],
-      events: [],
-      summary,
-    };
-  }
-
-  const roster: ReplayRosterEntry[] = state.ships.map((s) => {
-    const bp = shipBp(s);
-    return {
-      idx: s.idx,
-      team: s.team,
-      ownerId: s.ownerId,
-      stackId: s.stackId,
-      type: s.type,
-      maxHp: s.maxHp,
-      maxShield: s.maxShield,
-      radius: bp.radius,
-      isGround: Boolean(bp.isGround),
-    };
-  });
-
-  const largeBattle = state.ships.length > COMBAT2D_CONSTANTS.largeBattleUnitThreshold;
+/** The replay a side that may not watch receives (mirrors live `battleReplay.ts` INSUFFICIENT_FORCE). */
+export function redactedReplay(state: CombatSimState): CombatReplayV2 {
   return {
     schemaVersion: 2,
-    redacted: false,
+    redacted: true,
     sampleHz: REPLAY_SAMPLE_HZ,
     arenaWidth: state.arenaWidth,
     arenaHeight: state.arenaHeight,
     aegisMaxA: state.aegis.A.maxShield,
     aegisMaxB: state.aegis.B.maxShield,
-    roster,
-    keyframes,
-    events: compactEvents(state.events, largeBattle),
-    summary,
+    roster: [],
+    keyframes: [],
+    events: [],
+    durationSec: durationSec(state),
   };
 }
 

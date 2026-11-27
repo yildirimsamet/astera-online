@@ -11,3 +11,4 @@ export * from './outcome.js';
 export * from './bounty.js';
 export * from './stackOutcome.js';
 export * from './scaleAndEscape.js';
+export * from './battle.js';
