@@ -120,8 +120,8 @@ export function createCombatSim(config: CombatSimConfig): CombatSimState {
     projectiles: [],
     vortexZones: [],
     aegis: {
-      A: { maxShield: maxAegisA, shield: maxAegisA, absorbed: 0, empBurned: 0 },
-      B: { maxShield: maxAegisB, shield: maxAegisB, absorbed: 0, empBurned: 0 },
+      A: { maxShield: maxAegisA, shield: maxAegisA, absorbed: 0, absorbedWhileArmed: 0, armedStanding: false, empBurned: 0 },
+      B: { maxShield: maxAegisB, shield: maxAegisB, absorbed: 0, absorbedWhileArmed: 0, armedStanding: false, empBurned: 0 },
     },
     events: [],
     ctx: createSimContext(ships.length),
@@ -170,6 +170,9 @@ export function stepCombatSim(state: CombatSimState): void {
   // ── 0. RESET ISOLATED PER-SIM CONTEXT ────────────────────────────
   resetTickContext(ctx, nShips);
   advanceTimersAndOverheat(state);
+  state.aegis.A.armedStanding = false;
+  state.aegis.B.armedStanding = false;
+  for (const s of ships) if (s.alive && !s.isRetreating) state.aegis[s.team].armedStanding = true;
   rebuildSpatialGrid(ctx.grid, ships, state.arenaWidth, state.arenaHeight);
   advanceVortexZones(state);
   revealStealthedShips(state);

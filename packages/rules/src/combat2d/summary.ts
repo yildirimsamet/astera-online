@@ -34,6 +34,7 @@ export function summarizeCombatSim(state: CombatSimState): CombatSimSummary {
       aegisMaxShield: ag.maxShield,
       aegisRemaining: Math.round(ag.shield),
       aegisAbsorbed: Math.round(ag.absorbed),
+      aegisAbsorbedWhileArmed: Math.round(ag.absorbedWhileArmed),
       aegisEmpBurned: Math.round(ag.empBurned),
       byType: {
         SHIELD: b('SHIELD'), SNIPER: b('SNIPER'), ASSASSIN: b('ASSASSIN'), SWARM: b('SWARM'),

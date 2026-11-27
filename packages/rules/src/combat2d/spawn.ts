@@ -271,6 +271,7 @@ export function spawnTeam(
       targetIdx: -1,
       healTargetIdx: -1,
       damageDealt: 0,
+      hullDamageDealt: 0,
       damageTaken: 0,
       shieldAbsorbed: 0,
       shieldBypassed: 0,

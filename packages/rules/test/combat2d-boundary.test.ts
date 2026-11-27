@@ -293,4 +293,40 @@ describe('combat2d boundary (step 2.1b)', () => {
       expect(oncu!.targetIdx).toBe(-1);
     });
   });
+
+  describe('2.2a: the statistics the live settlement reads (hull damage per stack, Aegis cover while armed)', () => {
+    const fleet = (partial: Partial<FleetCounts>): FleetCounts => ({ ...emptyFleetCounts(), ...partial });
+
+    it('a stack hullDamage is the hull HP it took off enemy ships — not shields, not the dome', () => {
+      const sim = runCombatSim(combat2d.createCombatSim({
+        stacks: [
+          createStackInput('A', 'a1', 's1', fleet({ SNIPER: 4 })),
+          createStackInput('A', 'a2', 's2', fleet({ BOMBER: 3, EMP: 1 })),
+          createStackInput('B', 'd', 'd', fleet({ SNIPER: 5, SHIELD: 1 })),
+        ],
+        aegis: { B: { maxShield: 300 } },
+      }));
+      const out = stackOutcomes(sim);
+      const defenderHullLost = sim.ships.filter((x) => x.team === 'B').reduce((n, x) => n + (x.initialHp - x.hp), 0);
+      const attackerHull = out.filter((o) => o.team === 'A').reduce((n, o) => n + o.hullDamage, 0);
+      expect(attackerHull).toBeCloseTo(defenderHullLost, 6);
+      expect(out[0]!.hullDamage).toBeGreaterThan(0);
+      expect(out[1]!.hullDamage).toBeGreaterThan(0);
+    });
+
+    it('the dome counts as armed cover only while a defending ship stands', () => {
+      const bare = combat2d.simulateBattle({
+        stacks: [createStackInput('A', 'a', 'sa', fleet({ SNIPER: 4 })), createStackInput('B', 'd', 'sd', fleet({}))],
+        aegis: { B: { maxShield: 500 } },
+      }).result.summary.teams.B;
+      expect(bare.aegisAbsorbed).toBeGreaterThan(0);
+      expect(bare.aegisAbsorbedWhileArmed).toBe(0);
+      const guarded = combat2d.simulateBattle({
+        stacks: [createStackInput('A', 'a', 'sa', fleet({ SNIPER: 6, EMP: 2 })), createStackInput('B', 'd', 'sd', fleet({ SHIELD: 2, THORN: 2 }))],
+        aegis: { B: { maxShield: 500 } },
+      }).result.summary.teams.B;
+      expect(guarded.aegisAbsorbedWhileArmed).toBeGreaterThan(0);
+      expect(guarded.aegisAbsorbedWhileArmed).toBeLessThanOrEqual(guarded.aegisAbsorbed);
+    });
+  });
 });

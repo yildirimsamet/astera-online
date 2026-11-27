@@ -163,11 +163,11 @@ export function resolveProjectiles(state: CombatSimState): void {
             state,
             p.targetAegisTeam,
             p.sourceIdx,
-            p.empShieldBurn * COMBAT2D_CONSTANTS.empAegisMultiplier + p.damage,
-            true,
+            p.damage,
+            p.empShieldBurn * COMBAT2D_CONSTANTS.empAegisMultiplier,
           );
         } else {
-          applyAegisDomeHit(state, p.targetAegisTeam, p.sourceIdx, p.damage, false);
+          applyAegisDomeHit(state, p.targetAegisTeam, p.sourceIdx, p.damage, 0);
         }
       }
       continue;

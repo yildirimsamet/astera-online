@@ -129,9 +129,13 @@ export function applyAegisDomeHit(
   state: CombatSimState,
   defenderTeam: TeamId,
   sourceIdx: number,
-  rawDamage: number,
-  isEmp: boolean,
+  /** The shot's own damage. */
+  normalDamage: number,
+  /** An EMP's extra dome burn (already multiplied); 0 for any other shot. */
+  empBonus: number,
 ): number {
+  const rawDamage = normalDamage + empBonus;
+  const isEmp = empBonus > 0;
   const aegis = state.aegis[defenderTeam];
   if (aegis.shield <= 0 || rawDamage <= 0) return 0;
   const prev = aegis.shield;
@@ -139,6 +143,8 @@ export function applyAegisDomeHit(
   aegis.shield = Math.max(0, prev - hit);
   aegis.absorbed += hit;
   if (isEmp) aegis.empBurned += hit;
+  // Honor's Aegis share counts normal fire only, never an EMP's bonus burn (live: the Nullifier bonus).
+  if (aegis.armedStanding) aegis.absorbedWhileArmed += Math.min(hit, normalDamage);
 
   const src = sourceIdx >= 0 && sourceIdx < state.ships.length ? state.ships[sourceIdx] : undefined;
   if (src) {

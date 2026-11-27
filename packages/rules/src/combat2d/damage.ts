@@ -52,6 +52,7 @@ export function applyDamageToShip(
     const aegisHit = Math.min(prevAegis, remaining);
     aegis.shield = Math.max(0, prevAegis - aegisHit);
     aegis.absorbed += aegisHit;
+    if (aegis.armedStanding) aegis.absorbedWhileArmed += aegisHit;
     remaining -= aegisHit;
     if (src) src.damageDealt += aegisHit;
     emitEvent(state, {
@@ -117,6 +118,7 @@ export function applyDamageToShip(
   target.damageTaken += totalLanded;
   if (src) {
     src.damageDealt += totalLanded;
+    src.hullDamageDealt += landedHull;
     src.overkillWasted += overkill;
   }
 

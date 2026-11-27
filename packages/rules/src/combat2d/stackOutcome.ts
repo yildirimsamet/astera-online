@@ -25,6 +25,8 @@ export interface Combat2DStackOutcome {
   survivorDamage: HpDamageLot[];
   /** When the stack's retreat order fired, in battle seconds; null if it never did. */
   retreatTriggeredSec: number | null;
+  /** Hull HP its ships took off enemy ships (the live `hullDamage`; no shield, dome or overkill). */
+  hullDamage: number;
 }
 
 const add = (fleet: Fleet, type: ShipTypeId): void => {
@@ -44,12 +46,14 @@ export function stackOutcomes(state: CombatSimState): Combat2DStackOutcome[] {
     losses: {},
     survivorDamage: [],
     retreatTriggeredSec: st.retreatTriggeredSec,
+    hullDamage: 0,
   }));
   const wounds = state.stacks.map(() => new Map<ShipTypeId, Map<number, number>>());
 
   for (const s of state.ships) {
     const o = out[s.stackIdx]!;
     add(o.sent, s.type);
+    o.hullDamage += s.hullDamageDealt;
     if (!s.alive && !s.escaped) {
       add(o.losses, s.type);
       continue;

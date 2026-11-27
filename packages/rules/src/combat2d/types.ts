@@ -180,6 +180,8 @@ export interface SimShip {
   targetIdx: number;
   healTargetIdx: number;
   damageDealt: number;
+  /** Hull HP this ship took off enemy ships (no shield, no dome, no overkill): the live `hullDamage`. */
+  hullDamageDealt: number;
   damageTaken: number;
   shieldAbsorbed: number;
   shieldBypassed: number;
@@ -245,6 +247,10 @@ export interface SimAegisState {
   maxShield: number;
   shield: number;
   absorbed: number;
+  /** Normal fire the dome absorbed while a defending ship of its side stood (Honor's Aegis share). */
+  absorbedWhileArmed: number;
+  /** Whether a ship of this side stands (alive, not retreating) at the start of the tick. */
+  armedStanding: boolean;
   empBurned: number;
 }
 
@@ -370,6 +376,7 @@ export interface TeamSummary {
   aegisMaxShield: number;
   aegisRemaining: number;
   aegisAbsorbed: number;
+  aegisAbsorbedWhileArmed: number;
   aegisEmpBurned: number;
   byType: Record<ShipTypeId, TypeBreakdown>;
 }
