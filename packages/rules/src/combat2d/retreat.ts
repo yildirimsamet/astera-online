@@ -1,17 +1,20 @@
 import { COMBAT2D_CONSTANTS, SHIP_VALUE, fastDist } from './constants.js';
 import { emitEvent } from './damage.js';
-import { otherTeam, selectRepairAllyUnified, selectTargetUnified, shipBp } from './targeting.js';
+import { selectRepairAllyUnified, shipBp } from './targeting.js';
 import { canonicalAngleDiff, type ShipTurn } from './turn.js';
 import type { CombatSimState } from './types.js';
 
 // Per-stack retreat: the threshold check, the retreating ship's steering, and committed escapes.
 
-/** Per-stack retreat threshold check (multi-owner). Returns, per stack, whether a non-taunting ship is still escaping. */
-export function checkRetreatThresholds(state: CombatSimState): Uint8Array {
+/**
+ * Per-stack retreat threshold check (multi-owner). A stack retreats once it has lost the share
+ * of its strength its commander set: the worth of its dead ships plus, for every survivor, the
+ * same share of its worth as the HP and shield it has lost (plan §4.7; no hidden weights).
+ */
+export function checkRetreatThresholds(state: CombatSimState): void {
   const { ships, stacks } = state;
   const nShips = state.ships.length;
 
-  const stackEscapingNonShield = new Uint8Array(stacks.length);
   const stackEffLost = new Float64Array(stacks.length);
   let anyRetreatTracking = false;
   for (const stack of stacks) {
@@ -33,8 +36,7 @@ export function checkRetreatThresholds(state: CombatSimState): Uint8Array {
         const startEhp = Math.max(1, s.initialHp + s.maxShield);
         const lostEhp = Math.max(0, s.initialHp - s.hp) + Math.max(0, s.maxShield - s.shield);
         const missingFrac = Math.max(0, Math.min(1, lostEhp / startEhp));
-        stackEffLost[s.stackIdx] = stackEffLost[s.stackIdx]! + uVal * missingFrac * 0.88;
-        if (bp.defense.tauntRadius <= 0) stackEscapingNonShield[s.stackIdx] = 1;
+        stackEffLost[s.stackIdx] = stackEffLost[s.stackIdx]! + uVal * missingFrac;
       }
     }
     for (let k = 0; k < stacks.length; k++) {
@@ -58,46 +60,17 @@ export function checkRetreatThresholds(state: CombatSimState): Uint8Array {
       }
     }
   }
-  return stackEscapingNonShield;
 }
 
-/** A retreating mobile ship: the Öncü rearguard holds and fires, everyone else runs for the edge. */
-export function steerRetreatingShip(state: CombatSimState, turn: ShipTurn, stackEscapingNonShield: Uint8Array): void {
+/** A retreating mobile ship runs for its own edge (a Şifacı still mends on the way). */
+export function steerRetreatingShip(state: CombatSimState, turn: ShipTurn): void {
   const dt = COMBAT2D_CONSTANTS.dt;
   const { ships, ctx } = state;
   const arenaW = state.arenaWidth;
 
-  const { i, s, bp, st, td, dir, effectiveSpeed } = turn;
+  const { i, s, bp, td, dir, effectiveSpeed } = turn;
   const escapeX = s.team === 'A' ? 0.6 : arenaW - 0.6;
   const distToEdge = s.team === 'A' ? s.x - 0.55 : arenaW - 0.55 - s.x;
-  const alliesStillEscaping = stackEscapingNonShield[s.stackIdx] === 1;
-  const retreatElapsed = state.tick / COMBAT2D_CONSTANTS.tickRate - (st.retreatTriggeredSec ?? 0);
-  const isRearguard =
-    bp.defense.tauntRadius > 0 && alliesStillEscaping && s.hp > s.maxHp * 0.45 && retreatElapsed < 1.25;
-
-  if (isRearguard) {
-    const rearEnemyTeam = otherTeam(s.team);
-    const rearEnemyAegisUp = state.aegis[rearEnemyTeam].shield > 0;
-    const targetIdx = rearEnemyAegisUp ? -1 : selectTargetUnified(state, i, s, bp, td);
-    s.targetIdx = targetIdx;
-    const threat = targetIdx !== -1 ? ships[targetIdx]! : null;
-    const faceAngle = threat ? Math.atan2(threat.y - s.y, threat.x - s.x) : s.team === 'A' ? 0 : Math.PI;
-    const angDiff = canonicalAngleDiff(faceAngle, s.angle);
-    const maxTurn = bp.mobility.turnRate * dt;
-    ctx.nextAngle[i] = s.angle + Math.max(-maxTurn, Math.min(maxTurn, angDiff));
-    ctx.nextVx[i] = s.vx + (-dir * effectiveSpeed * 1.15 - s.vx) * Math.min(1, dt * 7.5);
-    ctx.nextVy[i] = s.vy * Math.max(0, 1 - dt * 6);
-
-    if (threat && state.tick < state.maxTicks) {
-      const dist = fastDist(threat.x - s.x, threat.y - s.y);
-      const effR = bp.weapon.range + shipBp(threat).radius;
-      if (dist <= effR && Math.abs(angDiff) - maxTurn <= 0.35 && s.fireCooldown <= 0) {
-        s.fireCooldown = bp.weapon.cooldown;
-        ctx.pendingShots.push({ sourceIdx: i, targetIdx, isCrit: false, bp });
-      }
-    }
-    return;
-  }
 
   s.targetIdx = -1;
   s.burstRemaining = 0;

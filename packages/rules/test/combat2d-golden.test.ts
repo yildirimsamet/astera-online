@@ -69,11 +69,13 @@ const SCENARIOS: Record<string, () => CombatSimConfig> = {
 
 /** Re-recorded at step 2.1b-6 for two battles only: multiOwnerJoint (a side now spawns as one
  *  fleet, B10) and stealthAndTaunt (one spawn order for every formation, B11). The four
- *  single-stack STANDARD battles held, so the STANDARD layout moved to data unchanged. */
+ *  single-stack STANDARD battles held, so the STANDARD layout moved to data unchanged.
+ *  Re-recorded at step 2.1b-10 for the two battles with a retreat (multiOwnerJoint,
+ *  retreatAndWounds): the three hidden retreat rules are gone. */
 const GOLDEN_SIM: Record<string, { hash: string; tick: number }> = {
   epic200v200: { hash: '1703f235', tick: 561 },
-  multiOwnerJoint: { hash: 'd0b57664', tick: 335 },
-  retreatAndWounds: { hash: '49c81049', tick: 214 },
+  multiOwnerJoint: { hash: '0c0209f9', tick: 314 },
+  retreatAndWounds: { hash: 'ae701501', tick: 179 },
   siegeAegisTurrets: { hash: '2f33285c', tick: 532 },
   stealthAndTaunt: { hash: '26193129', tick: 228 },
   turtleOverheat: { hash: 'c9580d47', tick: 1997 },
@@ -81,11 +83,12 @@ const GOLDEN_SIM: Record<string, { hash: string; tick: number }> = {
 /** Re-recorded at step 2.1 (ground guns took their live catalog price, so the summary moved),
  *  at step 2.1b-1 (the roster no longer carries a ship `level`) and at step 2.1b-6 (the same
  *  two battles as above). At step 2.1b-8 the replay dropped its copy of the summary for
- *  `durationSec`; rebuilt in the old shape it hashed to the old value, so frames and events held. */
+ *  `durationSec`; rebuilt in the old shape it hashed to the old value, so frames and events held.
+ *  At step 2.1b-10 the same two battles as above. */
 const GOLDEN_REPLAY: Record<string, string> = {
   epic200v200: '5b9fc3cd',
-  multiOwnerJoint: 'db71e50e',
-  retreatAndWounds: 'cfd15b39',
+  multiOwnerJoint: '2483e48f',
+  retreatAndWounds: '1aeac0d2',
   siegeAegisTurrets: '478c7db0',
   stealthAndTaunt: 'ee938b62',
   turtleOverheat: '7bff0c3e',

@@ -174,7 +174,7 @@ export function stepCombatSim(state: CombatSimState): void {
   advanceVortexZones(state);
   revealStealthedShips(state);
   const prep = prepareTickSpatialData(state);
-  const stackEscapingNonShield = checkRetreatThresholds(state);
+  checkRetreatThresholds(state);
 
   // ── PHASE 1: FROZEN READ-ONLY DECISIONS FOR ALL ALIVE SHIPS (B2!) ─
   for (let i = 0; i < nShips; i++) {
@@ -200,7 +200,7 @@ export function stepCombatSim(state: CombatSimState): void {
 
     const turn: ShipTurn = { i, s, bp, st, td, dir, effectiveSpeed };
     if (st.retreating && !bp.isGround) {
-      steerRetreatingShip(state, turn, stackEscapingNonShield);
+      steerRetreatingShip(state, turn);
       continue;
     }
     if (steerSupportShip(state, turn)) continue;

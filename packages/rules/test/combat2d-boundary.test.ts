@@ -239,4 +239,58 @@ describe('combat2d boundary (step 2.1b)', () => {
     }
     expect('byStack' in result.summary).toBe(false); // the stacks are `result.stacks` (2.1b-7)
   });
+
+  describe('2.1b-10: retreat follows the rule the player sets, with no hidden modifiers (measured, plan §8.5)', () => {
+    const fleet = (partial: Partial<FleetCounts>): FleetCounts => ({ ...emptyFleetCounts(), ...partial });
+
+    it('carries none of the three hidden retreat constants', () => {
+      for (const gone of ['retreatDamageMult', 'retreatDamageMultInVortex', 'retreatWoundWeight', 'rearguardMinHpFrac', 'rearguardSec']) {
+        expect(gone in combat2d.COMBAT2D_CONSTANTS, gone).toBe(false);
+      }
+    });
+
+    it('a retreating ship takes the same damage as one that stands', () => {
+      const sim = combat2d.createCombatSim({
+        stacks: [createStackInput('A', 'a', 'sa', fleet({ SNIPER: 2 })), createStackInput('B', 'b', 'sb', fleet({ SNIPER: 1 }))],
+      });
+      const [running, standing] = sim.ships.filter((x) => x.team === 'A');
+      running!.isRetreating = true;
+      combat2d.applyDamageToShip(sim, -1, running!, 10, running!.x + 5, running!.y, false, 'B');
+      combat2d.applyDamageToShip(sim, -1, standing!, 10, standing!.x + 5, standing!.y, false, 'B');
+      expect(running!.hp).toBe(standing!.hp);
+    });
+
+    it('a 50% threshold fires when the stack has lost exactly half its strength, wounds counted in full', () => {
+      const sim = combat2d.createCombatSim({
+        stacks: [
+          createStackInput('A', 'a', 'sa', fleet({ SWARM: 4 }), { retreatThreshold: 0.5 }),
+          createStackInput('B', 'b', 'sb', fleet({ SNIPER: 1 })),
+        ],
+      });
+      for (const drone of sim.ships.filter((x) => x.team === 'A')) drone.hp = drone.maxHp / 2;
+      combat2d.stepCombatSim(sim);
+      expect(sim.stacks[0]!.retreating).toBe(true);
+    });
+
+    it('every ship of a retreating stack runs: an Öncü does not stay behind to fire', () => {
+      const sim = combat2d.createCombatSim({
+        stacks: [
+          createStackInput('A', 'a', 'sa', fleet({ SHIELD: 1, SNIPER: 4 }), { retreatThreshold: 0.5 }),
+          createStackInput('B', 'b', 'sb', fleet({ SNIPER: 1 })),
+        ],
+      });
+      const [oncu] = sim.ships.filter((x) => x.type === 'SHIELD');
+      const enemy = sim.ships.find((x) => x.team === 'B')!;
+      enemy.x = oncu!.x + 1;
+      enemy.y = oncu!.y;
+      // Three of four Snipers lost: half the stack's worth gone, one Sniper still running beside the Öncü.
+      for (const x of sim.ships.filter((y) => y.team === 'A' && y.type === 'SNIPER').slice(0, 3)) {
+        x.alive = false;
+        x.hp = 0;
+      }
+      combat2d.stepCombatSim(sim);
+      expect(sim.stacks[0]!.retreating).toBe(true);
+      expect(oncu!.targetIdx).toBe(-1);
+    });
+  });
 });

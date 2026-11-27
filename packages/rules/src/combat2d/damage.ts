@@ -21,7 +21,6 @@ export function overheatArmorFactor(state: CombatSimState): number {
 
 /**
  * Applies layered physical damage to a ship:
- *   Layer 0: Retreat Warp Evasive Field (0.5×, 0.7× in Vortex)
  *   Layer 0.5: Planetary Aegis Dome
  *   Layer 1: Directional Energy Shield (200° front arc → 360° Lv 10)
  *            NOTE (E10 fix): `originX/Y` is the projectile's launch origin for frontal mortars
@@ -45,11 +44,6 @@ export function applyDamageToShip(
   let remaining = rawDamage;
   let shieldHit = 0;
   let shieldBypassedHit = false;
-
-  // Layer 0: Emergency Retreat Evasive Warp Field
-  if (target.isRetreating) {
-    remaining *= target.vortexSlowActive > 0 ? 0.7 : 0.5;
-  }
 
   // Layer 0.5: Planetary Aegis Shield Dome
   const aegis = state.aegis[target.team];
