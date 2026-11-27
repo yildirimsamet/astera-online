@@ -1,0 +1,355 @@
+.c2d-root {
+  position: fixed;
+  inset: 0;
+  background: #040812;
+  color: #e2e8f0;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.c2d-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  background: rgba(15, 23, 42, 0.94);
+  border-bottom: 1px solid rgba(148, 163, 184, 0.22);
+  flex-wrap: wrap;
+}
+
+.c2d-brand {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+}
+
+.c2d-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #38bdf8;
+}
+
+.c2d-badge {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: rgba(56, 189, 248, 0.16);
+  color: #bae6fd;
+  white-space: nowrap;
+}
+
+.c2d-presets {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.c2d-chip {
+  appearance: none;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(15, 23, 42, 0.85);
+  color: #cbd5e1;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 5px 8px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.c2d-chip.is-active {
+  border-color: #38bdf8;
+  background: rgba(56, 189, 248, 0.24);
+  color: #f8fafc;
+}
+
+.c2d-hud-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 10px;
+  background: rgba(7, 13, 27, 0.95);
+  border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+  font-size: 11px;
+}
+
+.c2d-team-pill {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.c2d-team-pill.is-a {
+  color: #7dd3fc;
+}
+
+.c2d-team-pill.is-b {
+  color: #fda4af;
+}
+
+.c2d-lanes {
+  display: flex;
+  gap: 4px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px;
+}
+
+.c2d-lane-chip {
+  padding: 2px 5px;
+  border-radius: 4px;
+  background: rgba(30, 41, 59, 0.85);
+  color: #e2e8f0;
+  white-space: nowrap;
+}
+
+.c2d-lane-chip em {
+  font-style: normal;
+  color: #94a3b8;
+  margin-right: 2px;
+}
+
+.c2d-aegis-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
+  background: rgba(8, 47, 73, 0.45);
+  border-bottom: 1px solid rgba(34, 211, 238, 0.3);
+  font-size: 10.5px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: #a5f3fc;
+}
+
+.c2d-aegis-track {
+  flex: 1;
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(15, 23, 42, 0.9);
+  overflow: hidden;
+}
+
+.c2d-aegis-fill {
+  height: 100%;
+  background: #22d3ee;
+}
+
+.c2d-stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  overflow: hidden;
+}
+
+.c2d-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+}
+
+.c2d-canvas:active {
+  cursor: grabbing;
+}
+
+.c2d-zoom-ctrl {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: flex;
+  gap: 3px;
+}
+
+.c2d-zoom-ctrl button {
+  appearance: none;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  background: rgba(15, 23, 42, 0.86);
+  color: #e2e8f0;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4px 7px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.c2d-caption {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: rgba(7, 13, 27, 0.88);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  font-size: 11.5px;
+  text-align: center;
+  color: #f1f5f9;
+  pointer-events: none;
+}
+
+.c2d-controls {
+  padding: 8px 10px;
+  background: rgba(15, 23, 42, 0.96);
+  border-top: 1px solid rgba(148, 163, 184, 0.22);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.c2d-scrub-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.c2d-scrub-row input[type="range"] {
+  flex: 1;
+  accent-color: #38bdf8;
+  cursor: pointer;
+}
+
+.c2d-time {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  color: #94a3b8;
+  min-width: 34px;
+}
+
+.c2d-btn-row {
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+}
+
+.c2d-btn {
+  appearance: none;
+  border: 1px solid rgba(148, 163, 184, 0.32);
+  background: rgba(30, 41, 59, 0.9);
+  color: #f8fafc;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 8px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  min-height: 36px;
+}
+
+.c2d-btn.is-primary {
+  border-color: #38bdf8;
+  background: #0284c7;
+}
+
+.c2d-modal-bg {
+  position: fixed;
+  inset: 0;
+  background: rgba(2, 6, 23, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  z-index: 40;
+}
+
+.c2d-modal {
+  width: min(480px, 100%);
+  max-height: calc(100vh - 24px);
+  overflow-y: auto;
+  background: #0b1325;
+  border: 1px solid rgba(56, 189, 248, 0.36);
+  border-radius: 12px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.c2d-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.c2d-modal-head h3 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.c2d-modal-meta {
+  margin: 0;
+  font-size: 11px;
+  color: #94a3b8;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.c2d-what-happened {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.88);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  font-size: 12px;
+}
+
+.c2d-what-happened ul {
+  margin: 6px 0 0 16px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.c2d-modal-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.c2d-card {
+  padding: 8px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  font-size: 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.c2d-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+@media (max-width: 480px) {
+  .c2d-topbar {
+    padding: 6px 8px;
+    gap: 5px;
+  }
+  .c2d-badge {
+    font-size: 9px;
+    padding: 1px 4px;
+  }
+  .c2d-chip {
+    font-size: 10px;
+    padding: 4px 6px;
+  }
+  .c2d-hud-strip {
+    padding: 5px 6px;
+    font-size: 10px;
+  }
+  .c2d-team-pill span {
+    display: none;
+  }
+  .c2d-modal-grid {
+    grid-template-columns: 1fr;
+  }
+}
