@@ -1,5 +1,7 @@
 # Astera Online — Muharebe Sistemi Temel Mimari ve Uygulama Planı (v3 — Kesinleşti ✅)
 
+> **Bağlam sıkıştırıldıktan sonra ve her adımdan önce önce §8'i (Faz 2 Defteri) oku.** Bulgular, kararlar ve açık işler bulunduğu anda oraya yazılır (owner, 2026-11-28: "şuanda aklında olanlar != her zaman aklında olacak").
+
 > **Durum:** **Owner Onaylı & Bağımsız Teknik İncelemeden Geçti (2026-11-27)**  
 > **İnceleme Kaynağı:** [muharebe-temel-plani-incelemesi-2026-11-27.md](file:///home/yildirim/Desktop/Coding/MyProjects/blindspace-combat-v4/docs/muharebe-temel-plani-incelemesi-2026-11-27.md) (11 deney, `B1–B5`, `E1–E11` bulgularının tamamı plana işlendi).  
 > **Tek Kaynak Adımı (Faz 0a):** Uygulama `master`'dan açılacak **temiz bir worktree** üzerinde yürütülecek ve bu plan reponun `docs/` dizinine tek kaynak olarak taşınacaktır.
@@ -18,7 +20,7 @@
 | **Birimler** | **8 fiziksel savaş gemisi** (net rol adları) + **3 (seviyesiz) sabit yer topu (`THORN / HARPOON / BASTION`)** + Kargo/Madenci/Hurdacı | **`Lv 1–10` gemi gelişimi & kilometre taşları (`360° Kalkan` vb.)** + yer topu seviyeleri + Flagship |
 | **Savunma & Aegis** | **İki yönlü geçilmez fiziksel Aegis duvarı** (savunan içeriden ateş edebilir, iki taraf da geçemez) | Kalibre edilmiş ileri Aegis etkileşimleri |
 | **Taktik & Mobil UX** | **Yalnız 4–5 hazır düzen** (`350px` portre uyumlu, bot=insan kilitli kuralına %100 uyumlu!) | Özel `3×3` sürükle/bırak dizilim tahtası |
-| **Gece Koruması & Makro PvP** | **En sade çekilme eşiği (`%25/%50/∞`) + `60 dk` toparlanma + mevcut `ESCAPE`** · V5 `O5` (hedef sınıfı yağma) + `O6` (Zorba Kellesi) · **Tek değer ölçüsü (`A+2C+32D`)** | Gerekirse koşullu Ev Gezegeni Hangar Kurtarması (`%25/%40`, `%50` onarım) |
+| **Gece Koruması & Makro PvP** | **En sade çekilme eşiği (`%25/%50/∞`) + `60 dk` toparlanma** (~~mevcut `ESCAPE`~~ → Sürüm 2, owner 2026-11-28) · V5 `O5` (hedef sınıfı yağma) + `O6` (Zorba Kellesi) · **Tek değer ölçüsü (`A+2C+32D`)** | Gerekirse koşullu Ev Gezegeni Hangar Kurtarması (`%25/%40`, `%50` onarım) |
 
 ```mermaid
 flowchart TD
@@ -215,10 +217,11 @@ Tüm ölçümler `blindspace-combat-v6` (`feat/combat-2d-core`) üzerinde `@aste
 | :--- | :--- | :--- |
 | 2.0 | Lint temizliği, golden test, Faz 0 commit | lint 0 · typecheck 0 · golden aynı |
 | 2.1 | Katalog: 8 gemi `HullId`, ruleset 22 kapısı, tek fiyat kaynağı, Hangar odası, M8 ölçümü | katalog testleri, eski ruleset'lerde yeni gemi kurulamaz |
+| 2.1b | Çekirdek sınırını yeniden çiz (§8.8) | §8.8 tablosu |
 | 2.2 | Adaptör: `Fleet`/`HpDamageLots` ↔ combat2d, `BattleResult` üretimi | sözleşme testleri, kargo kuralı, hasar lotları gidiş-dönüş |
 | 2.3 | Sunucu: ruleset'e göre yönlendirme, replay v2 kaydı | sunucu entegrasyon testleri (kendi `_test` DB) |
 | 2.4 | Çok sahiplilik: klan desteği + ortak saldırı | yığın başına sonuç testleri |
-| 2.5 | ESCAPE (3×) | kaçış testleri |
+| 2.5 | ~~ESCAPE (3×)~~ → Sürüm 2 (owner 2026-11-28); ruleset 22 kaçışı kabul etmez | 2.3 testlerinde |
 | 2.6 | O5 yağma çarpanı + O6 Kelle | yağma/Kelle testleri, sıfır kaynak basma |
 | 2.7 | Çekilme eşiği (DB + API) + 60 dk toparlanma | API ve kural testleri |
 | 2.8 | CPU: worker thread + savaş başına varlık tavanı | süre ölçümü |
@@ -239,7 +242,7 @@ Tüm ölçümler `blindspace-combat-v6` (`feat/combat-2d-core`) üzerinde `@aste
 | Adım | Durum | Commit | Not |
 | :--- | :--- | :--- | :--- |
 | 2.0 | ✅ | ffe82ed2 | lint 70 → 0; golden test eklendi; `someInRadius` |
-| 2.1 | ✅ | (bu commit) | 8 gemi katalogda; ruleset 22 kapısı (kurma, klan hediyesi, araştırma listesi); taret fiyatı `HULLS`'tan (replay hash'leri yeniden kaydedildi, sim hash'leri aynı); 6 dilde metin; geçici sanat/işaret. rules 1 kırmızı (HEAD'deki bilinen `economy-adjustment`), web 2 kırmızı (HEAD'de de var), ilgili sunucu testleri yeşil |
+| 2.1 | ✅ | a8e6abbd | 8 gemi katalogda; ruleset 22 kapısı (kurma, klan hediyesi, araştırma listesi); taret fiyatı `HULLS`'tan (replay hash'leri yeniden kaydedildi, sim hash'leri aynı); 6 dilde metin; geçici sanat/işaret. rules 1 kırmızı (HEAD'deki bilinen `economy-adjustment`), web 2 kırmızı (HEAD'de de var), ilgili sunucu testleri yeşil |
 
 ### 8.6 Adım 2.1 notları ve sonraki adımlara devredilenler
 **Owner kararları (2026-11-27):** `SHIELD` oyuncuya **Öncü / Vanguard**, `REPAIR` **Şifacı / Medic** adıyla görünür ("Kalkan" gemi kalkanı ve Aegis ile, "Tamir" Tamirhane ile çakışıyordu). Kimlikler değişmedi. Diğer adlar: Nişancı/Sniper, Suikastçı/Assassin, Sürü/Swarm, Bombacı/Bomber, Girdap/Vortex, Bozucu/Disruptor.
@@ -258,3 +261,66 @@ Tüm ölçümler `blindspace-combat-v6` (`feat/combat-2d-core`) üzerinde `@aste
 **Faz 5 kalibrasyonuna:** taret fiyatı canlı fiyata geçti (THORN 90p, HARPOON 180p, BASTION 360p); §7.4'teki karma savunma artık 1.350p, oradaki denge iddiaları yeniden ölçülmeli. Oda 36/gemi ile Hangar 1 = 2 gemi, L3 = 13, L5 = 43, L8 = 122, L10 = 201: oyun başı filosu küçük. Çekilmede gizli 0,88 katsayısı var (2.7'de bakılacak). Simülasyon DB işlemi içinde koşacak (CPU riski, 2.8).
 
 **HEAD'den kalan, dokunulmayanlar (bildirildi):** `de/data.ts` Destek adı `'-Unterstützung'` (baştaki tire); web `type-scale` (wiki CSS) ve `v2/icons` (`i-clan` sembolü yok) kırmızıları; rules `economy-adjustment` kırmızısı.
+
+### 8.7 Adım 2.1b — çekirdek sınırını yeniden çiz (owner onayı 2026-11-28: "baştan kurmamız gereken her şeyi baştan kurmalıyız")
+**Hedef yapı:** motor = yalnız fizik simülasyonu. Girdi: canlıdaki gibi lot bazlı hasar. Çıktı: oyuncu (yığın) × gemi türü bazında gönderilen / kalan / kaçan / kaybedilen ve kalanların hasar lotları. Not (grade), yağma, kaçış, taret hurda iadesi, değerleme tek yerde: canlı hesap zinciri. O5/O6 oraya eklenir. Tek savaş girişi sezon kuralına göre motoru seçer; çağıranlara `rs >= 22` dağılmaz. Aynı sözleşme testleri iki motorda koşar.
+
+**Bulgular (2026-11-28, kodda doğrulandı):**
+- B1 Kopya kurallar: `combat2d/outcome.ts` (grade, sınıf yağması, `computeCombat2DLoot`), `scaleAndEscape.ts` (`evaluateCombat2DEscape`), `TeamSummary.defenceSalvage` (%70 taret iadesi), `resourcesInitial/Lost` değerlemesi motorun içinde. Canlıda karşılıkları var → silinecek/taşınacak.
+- B2 Yara ortalaması: `damageLots.ts` `partitionEligibleCombat2DFleet` tür başına ağırlıklı ortalama HP (`initialHpFraction`) üretiyor; 5×%10 + 5×tam → 10×%55. Yanlış. Motor girdisi lot bazlı başlangıç HP almalı.
+- B3 Eksik çıktı: `StackSummary` yalnız toplam adet/değer; yığın × tür kayıp ve hasar lotu yok. Motor `stackOutcomes` gibi bir çıktıyı kendisi üretmeli.
+- B4 (benim 2.1) `profilePhysicalHull` atk/hp değer vekili sahte sayı; eski kodda okuyanlar (güç tahmini, sonda güç aralığı `power-range`, bot gücü, `combatValue`?) ruleset 22'de anlamsız sonuç verir. 2.2'de gerçek ölçüyle değiştirilecek; okuyanların listesi çıkarılacak.
+
+**Denetim ilerlemesi (modül modül):** types · constants · grid · engine · targeting · damage · aegis · replay · summary · damageLots · outcome · scaleAndEscape · bounty · index — durum aşağıda tutulur.
+
+
+**Denetim — types.ts + constants.ts (2026-11-28):**
+- B5 **Gemi seviye sistemi Sürüm 1'de yok ama motora bağlı.** Plan §1 tablosu ve §5: "`Lv 1–10` gemi gelişimi & kilometre taşları" **Sürüm 2**. Kodda: `levels` her yığında, `resolveBlueprintForLevel`/`resolveStackBlueprints`/`defaultShipLevels`, `SHIP_MILESTONES` (Türkçe metin), `unitEntityWeight(type, level)` (Lv10 Sürü 6 dron), replay'de `level`. → Sürüm 1'den çıkarılmalı (silme için owner'a madde madde sorulacak; bkz. "silmeden önce sor" kuralı).
+- B6 Motorda sunum/ekonomi: blueprint `name` (Türkçe "Kalkan", "Tamir" — artık i18n'de Öncü/Şifacı), `code`, `cost` (HULLS değerinin kopyası); `fleetResourceCost` + kendi `resourceValue`'su (rules'taki `resourceValue`'nun kopyası); `groundSalvageFrac 0.7` (canlı `defenceSalvage` kopyası). → motordan çıkar, tek kaynaktan oku.
+- B7 `ShipTypeId`/`MobileShipTypeId`/`GroundTurretTypeId` kendi birleşimleri; 2.1'den beri `PhysicalHullId | GroundHullId` var. → takma ad yap, iki tanım kaymasın. `FleetCounts` 11 alanlı yoğun kayıt; canlı `Fleet` seyrek. Adaptör tek yerde çevirir.
+- B8 `FormationPresetId 'CUSTOM'` + `slots` geçersiz kılma: özel 3×3 tahta Sürüm 2. Sürüm 1 yalnız hazır düzen alır → giriş yalnız preset id.
+- B9 `createStackInput` içinde `{} as Record<...>` cast'i (CLAUDE.md: cast yasak).
+- **Plan maddesi, adım listesinde yok:** §3.1/§6.7 "tek değer ölçüsü A+2C+32D'ye geçiş" (Onur, Dominion, derece, hedef sınıfı). Hangi adımda ve yalnız ruleset 22'de mi? → 2.2 öncesi karar.
+- **Plan maddesi, açık tasarım:** §3.1 "Sürü'de ölü dronlar ucuza diriltilmez" — Sürü paketi (5 dron) kısmi kayıpta envanterde ne olur? Hasar lotu tasarımında (2.1b) çözülecek.
+
+**Denetim — engine.ts (2026-11-28):**
+- B10 **Çok sahipli doğum hatası (deneyle doğrulandı):** `spawnStackShips` her yığını kendi adedinden bağımsız yerleştiriyor. Aynı taraftaki 2 yığın (ev sahibi + klan desteği, 6'şar gemi) → ikinci yığının 6 gemisinin 6'sı birincinin tam üstünde doğuyor (STANDARD ve WING_PINCER). Aynı 12 gemi tek yığında 12 ayrı noktada. Klan destekli savaş, aynı gemilerle tek filodan fiziksel olarak farklı oynuyor. Plan §4: "destekçiler ev sahibinin hazır düzenine yerleşir" → **doğum takım bazında yapılmalı** (takımın tüm yığınları birlikte dizilir, gemi sahibini taşır). Deney betiği: scratchpad `overlap.ts` (geçici).
+- B11 İki ayrı doğum yolu: STANDARD için elle yazılmış rol yerleşimi, diğer 4 düzen için "3×3 sektör" yolu. Tek yol olmalı (düzen = tür başına derinlik/şerit tablosu).
+- B12 Plan §2.1/4 motoru `movement / weapons / retreat` modüllerine bölmeyi istiyordu; yapılmamış: `stepCombatSim` ~1.050 satır tek fonksiyon (hareket, destek, kuşatma, ateş, kaçış, çarpışma, mermi çözümü). Golden test korumasında davranış değiştirmeden bölünecek.
+- B13 `seed` hiçbir yerde kullanılmıyor (motorda rastgelelik yok; deterministik). Alan ölü → kaldır ya da belgele.
+- B14 Performans (2.8'e): mermi dizisinden döngü içinde `splice` (çok mermide O(P²)); her tick 2–3 kez `rebuildSpatialGrid`.
+- İyi olanlar (korunur): iki fazlı tick, `SimContext` (modül durumu yok), olayların kanonik sıralanması, aşırı ısınmayla kesin bitiş, iki yönlü Aegis duvarı, kazanan = kalan değer → efektif HP → Aegis.
+
+**Denetim — damage · summary · damageLots · outcome · scaleAndEscape · bounty · replay (2026-11-28):**
+- B15 **Sürü dronları diriliyor (plan §3.1'e aykırı):** çıkışta 5 dronun 3'ü kalan paket "1 paket, %40 hasar" olur (`extractCombat2DDamageLots`); sonraki savaşa girişte bu paket **5 dron × %60 can** olarak doğar (`initialHpFraction` tür ortalaması). Ölü 2 dron yeniden ateş eder, yeniden hedef olur. Onarım da canlı `shipRepairInvoice` ile hasar payı × `pct` öder → ölü dron tam bedelini ödemez. **Owner kararı gerek:** envanter birimi dron mu (her dron normal gemi; paket yalnız satın alma birimi) yoksa paket mi (ölü dron sayısı ayrı tutulur)? Öneri: dron. Bütün `spawnCount` özel durumları (oda ×5, varlık ağırlığı, özet, paketleme) kalkar.
+- B16 `Combat2DDamageLot {type,count,damageBp}` canlı `DamageLot {hull,count,damageBp}` (+ `HpDamageLot.remainderBp`) ile aynı şeyin kopyası. Tek tip: canlı `HpDamageLot`.
+- B17 **Not (grade) iki kural:** canlı `combat.ts:778` (DECISIVE = savunan hattı 0 gemi ve kalkan 0; PARTIAL = `COMBAT.partialThreshold` 0,42; değer `fleetValue` = A+C+D) ↔ `outcome.ts` (`partialLineLossThreshold` 0,42 kopyası; değer A+2C+32D; çekilen savunan "temizlendi" sayılır (O1); saldıranın ayakta gemisi yoksa yağma yok; ayakta tek taret varsa DECISIVE yok). Tek not fonksiyonu olmalı; farklar owner kararıyla seçilir (O1 onaylı). Sadakat 30/15 de `outcome.ts`'te kopya.
+- B18 **Kaçış kuralı owner kararına aykırı:** `evaluateCombat2DEscape` saldıran değeri ≥ 3 × savunan *kaynak değeri* bakıyor (+ Aegis'i `aegisValuePerHp` uydurma katsayısıyla değere çeviriyor). Canlı `ESCAPE` (constants.ts:2463, owner K3 2026-10-25): "3× **eşleşme gücü**, kaynak değeri değil — karşı-sınıf duvarını aşırı güçlü sayıyordu". Ruleset 22'de karşı-sınıf yok; "eşleşme gücü" fiziksel gemiler için tanımlı değil (bkz. B4). Kuru deneme (dry-run) simülasyonu DECISIVE bekçisi olarak kalabilir ama CPU'yu 2 katına çıkarır (2.8). **Owner kararı gerek (2.5'ten önce).**
+- B19 `recordCombatReplay` kendi simülasyonunu kurup koşuyor ve yalnız replay döndürüyor; sunucu sonucu için durumu da istiyor → ya iki kez koşar ya özetle yetinir (eksik, B3). Tek giriş: `simulateBattle(config, { record })` → `{ sonuç, replay? }`. Replay `summary` olarak motor özetini gömüyor (rapor formatı motor iç yapısına bağlanıyor) ve `level` taşıyor (B5).
+- B20 `bounty.ts` (O6, owner onaylı) ekonomi kuralı; motor klasöründe duruyor. Kaynak basmama özenli yazılmış, mantığı korunur → `packages/rules/src/` üst düzeyine, canlı yağma zincirinin yanına taşınır. `classifyTargetClass` Onur iç değerine sihirli sayıyla bağlı (`gainFactor === 500_000`) → Onur'dan adlandırılmış bir değerle okunmalı.
+- B21 Gizli kurallar (oyuncu görmüyor, plan belgesinde yok; owner'a gösterilecek): çekilen gemi **%50 hasar alır** (Girdap'ta %70) (`damage.ts` "Retreat Warp Field"); çekilme eşiği hesabında yaralı gemi kaybı **×0,88** sayılır; Öncü "artçı" kuralı (canı %45'ten fazlaysa 1,25 sn geride kalıp ateş eder); kazanan = kalan değer → efektif HP → Aegis.
+- targeting · aegis · grid: fizik, mantık olarak korunur; 2.1b bölme sırasında yeniden okunur.
+
+**2.1b için owner'a sorulacaklar (toplu):** (1) Sürüm 1'den silinecekler, madde madde: gemi seviyesi sistemi (B5), `CUSTOM` düzen (B8), motor içi not/yağma/kaçış/iade/değerleme kopyaları (B1, B17, B18), `Combat2DDamageLot` (B16), `seed` (B13). (2) Sürü envanter birimi (B15). (3) Ruleset 22 kaçış kuralı (B18). (4) Not farkları (B17). (5) Gizli kurallar korunsun mu, oyuncuya gösterilsin mi (B21). (6) Tek değer ölçüsü geçişi hangi adımda (§3.1).
+
+**Owner cevapları (2026-11-28):**
+1. **Sürü: envanter birimi dron.** Her dron normal gemi gibi yaşar, hasar alır, ölür. Tersane 5'li paket satar; Hangar/filo "15 dron" yazar. `spawnCount` ve paket hesabı kalkar. (Oda 36/dron → 5'li paket 180, bugünkü ile aynı; fiyat ve yakıt dron başına 1/5.)
+2. **ESCAPE Sürüm 2'ye bırakıldı.** Ruleset 22'de kaçış yok; eski sezonlarda canlı ESCAPE aynen sürer. → 2.5 adımı Sürüm 1'den çıktı. 2.3: sunucu ruleset 22'de kaçış duruşunu yok sayar/kabul etmez. Faz 4: ruleset 22'de kaçış seçeneği gösterilmez. `evaluateCombat2DEscape` silinir (Sürüm 2 sıfırdan, owner K3 "eşleşme gücü" ilkesiyle tasarlanır).
+3. **Gizli kurallar (çekilme %50 hasar, Öncü artçısı, ×0,88): "sen ölç biç tart ve karar ver".** → 2.1b-10'da ölçülüp karar verilir; karar ve ölçüm buraya yazılır.
+4. **"Gereksizleri sil, gerekli olanlar Sürüm 2'ye bırakalım."** Yorumum (geri alınabilir): kopyalar ve ölü alanlar silinir; Sürüm 2'de gerekecek olanlar (Lv 1–10 + kilometre taşları, `CUSTOM` düzen) Sürüm 1 motorundan çıkarılır, ölü kod olarak bekletilmez; asıl uygulamaları git'te durur → **Sürüm 2 arşivi: commit `ffe82ed2`, `packages/rules/src/combat2d/constants.ts` (`resolveBlueprintForLevel`, `SHIP_MILESTONES`, `defaultShipLevels`) ve `createStackInput` `slots`/`CUSTOM`.** Sürüm 2 bunları oradan geri alır.
+5. Tek değer ölçüsü (A+2C+32D) geçişi: **yalnız ruleset 22** (O4: süren sezonun kuralı değişmez). Benim kararım; 2.2'de uygulanır.
+
+### 8.8 Adım 2.1b alt adımları (her biri test → kod → test → commit)
+| Alt adım | İş | Doğrulama |
+| :--- | :--- | :--- |
+| 2.1b-1 | Sürüm 1 dışı olanları çıkar: Lv sistemi, `CUSTOM`/`slots`, `seed`, blueprint `name/code/cost` | golden sim hash'leri aynı (hepsi Lv1, hazır düzen) |
+| 2.1b-2 | `stepCombatSim`'i modüllere böl (doğum, çekilme, destek, hareket, ateş, mermi, ayrışma) | golden sim + replay hash'leri aynı |
+| 2.1b-3 | Tipleri birleştir: `ShipTypeId` = `PhysicalHullId \| GroundHullId`; hasar = canlı `HpDamageLot` | typecheck, golden aynı |
+| 2.1b-4 | Sürü = dron (katalog, oda, fiyat, yakıt, motor) | katalog testleri (K1–K4 güncellenir), golden yeniden kaydı + açıklama |
+| 2.1b-5 | Lot bazlı yara girişi (ortalama yok) | 5×%10 + 5×tam testi; ≤%5 savaş dışı |
+| 2.1b-6 | Takım bazlı tek doğum yolu (B10, B11) | çok yığın = tek yığın yerleşim testi; golden yeniden kaydı |
+| 2.1b-7 | Motor çıktısı: yığın × gemi gönderilen/kalan/çekilen/kaybedilen + kalanların `HpDamageLot`'u; ekonomi özetten çıkar | korunum testleri (hiç gemi kaybolmaz/doğmaz) |
+| 2.1b-8 | Tek giriş `simulateBattle(config, { record })` → `{ sonuç, replay? }`; replay'den `level` ve motor özeti çıkar | replay testleri |
+| 2.1b-9 | Kopyaları sil (`outcome.ts` not/yağma, kaçış, iade, değerleme, `damageLots.ts`); O5 + O6 (`bounty.ts`) rules üst düzeyine taşınır, Onur'a adlı değerle bağlanır | O5/O6 testleri taşınır ve geçer |
+| 2.1b-10 | Gizli kuralları ölç ve karar ver (B21) | ölçüm tablosu buraya |
+| 2.1b-11 | Laboratuvar (`?combat2d=1`) yeni yapıyla çalışır | görsel kontrol |
