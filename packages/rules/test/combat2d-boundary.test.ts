@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, expectTypeOf, it } from 'vitest';
+import type { GroundHullId, PhysicalHullId } from '../src/types.js';
 import * as combat2d from '../src/combat2d/index.js';
-import { DEFAULT_SHIP_BLUEPRINTS, createStackInput, emptyFleetCounts } from '../src/combat2d/index.js';
+import { DEFAULT_SHIP_BLUEPRINTS, createStackInput, emptyFleetCounts, type ShipTypeId } from '../src/combat2d/index.js';
 
 /**
  * STEP 2.1b — THE ENGINE'S BOUNDARY (docs/muharebe-temel-plani-2026-11-27.md §8.7–8.8).
@@ -23,5 +24,9 @@ describe('combat2d boundary (step 2.1b)', () => {
       expect('code' in bp, bp.id).toBe(false);
       expect('cost' in bp, bp.id).toBe(false);
     }
+  });
+
+  it('2.1b-3: the engine names ships with the catalogue ids, not a second list', () => {
+    expectTypeOf<ShipTypeId>().toEqualTypeOf<PhysicalHullId | GroundHullId>();
   });
 });

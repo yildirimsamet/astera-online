@@ -3,19 +3,14 @@
  * Zero DOM, zero React, zero Canvas, zero particle/emoji presentation state (MP-05).
  */
 
+import type { GroundHullId, PhysicalHullId } from '../types.js';
+
 export type TeamId = 'A' | 'B';
 
-export type MobileShipTypeId =
-  | 'SHIELD'
-  | 'SNIPER'
-  | 'ASSASSIN'
-  | 'SWARM'
-  | 'BOMBER'
-  | 'REPAIR'
-  | 'VORTEX'
-  | 'EMP';
-
-export type GroundTurretTypeId = 'THORN' | 'HARPOON' | 'BASTION';
+/** The catalogue's ids, not a second list (step 2.1b-3): the eight physical warships… */
+export type MobileShipTypeId = PhysicalHullId;
+/** …and the three ground guns. */
+export type GroundTurretTypeId = GroundHullId;
 
 export type ShipTypeId = MobileShipTypeId | GroundTurretTypeId;
 
