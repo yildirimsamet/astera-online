@@ -52,7 +52,7 @@ export function resolveCombat2DGrade(
       atkStandingUnits += 1;
     } else {
       defStandingUnits += 1;
-      const bp = shipBp(state, s);
+      const bp = shipBp(s);
       const eco = SHIP_ECONOMY[s.type];
       defStandingValue += resourceValue(eco.alloy, eco.crystal, eco.deuterium) / Math.max(1, bp.spawnCount);
     }

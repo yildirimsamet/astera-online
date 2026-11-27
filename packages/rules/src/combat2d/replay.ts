@@ -294,7 +294,7 @@ export function recordCombatReplay(
   }
 
   const roster: ReplayRosterEntry[] = state.ships.map((s) => {
-    const bp = shipBp(state, s);
+    const bp = shipBp(s);
     return {
       idx: s.idx,
       team: s.team,

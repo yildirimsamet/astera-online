@@ -94,7 +94,7 @@ export function summarizeCombatSim(state: CombatSimState): CombatSimSummary {
   const teams: Record<TeamId, TeamSummary> = { A: makeTeam('A'), B: makeTeam('B') };
 
   for (const s of state.ships) {
-    const bp = shipBp(state, s);
+    const bp = shipBp(s);
     const unitFrac = 1 / Math.max(1, bp.spawnCount);
     const eco = SHIP_ECONOMY[s.type];
     const uVal = resourceValue(eco.alloy, eco.crystal, eco.deuterium) * unitFrac;

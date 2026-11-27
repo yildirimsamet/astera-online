@@ -23,7 +23,8 @@ export interface PreparedTickData {
 
 const TIE_EPS = 1e-9;
 
-export function shipBp(_state: CombatSimState, s: SimShip): ShipBlueprint {
+/** A ship's blueprint. Sürüm 1 has one blueprint per type (no levels; plan §1). */
+export function shipBp(s: SimShip): ShipBlueprint {
   return DEFAULT_SHIP_BLUEPRINTS[s.type];
 }
 
@@ -92,7 +93,7 @@ export function prepareTickSpatialData(state: CombatSimState): PreparedTickData 
   for (let i = 0; i < nShips; i++) {
     const s = ships[i]!;
     if (!s.alive) continue;
-    const bp = shipBp(state, s);
+    const bp = shipBp(s);
     const isA = s.team === 'A';
     if (isA) aliveA++;
     else aliveB++;
@@ -166,7 +167,7 @@ export function prepareTickSpatialData(state: CombatSimState): PreparedTickData 
       forEachInRadius(ctx.grid, p.targetX, p.targetY, p.empRadius + 0.5, (eIdx) => {
         const e = ships[eIdx]!;
         if (!e.alive || e.team === p.team || e.stealthed) return;
-        const lim = p.empRadius + shipBp(state, e).radius;
+        const lim = p.empRadius + shipBp(e).radius;
         const dx = e.x - p.targetX;
         const dy = e.y - p.targetY;
         if (dx * dx + dy * dy <= lim * lim) {
@@ -177,7 +178,7 @@ export function prepareTickSpatialData(state: CombatSimState): PreparedTickData 
       forEachInRadius(ctx.grid, p.targetX, p.targetY, p.vortexRadius + 0.5, (eIdx) => {
         const e = ships[eIdx]!;
         if (!e.alive || e.team === p.team || e.stealthed) return;
-        const lim = p.vortexRadius + shipBp(state, e).radius;
+        const lim = p.vortexRadius + shipBp(e).radius;
         const dx = e.x - p.targetX;
         const dy = e.y - p.targetY;
         if (dx * dx + dy * dy <= lim * lim) {
@@ -196,7 +197,7 @@ export function prepareTickSpatialData(state: CombatSimState): PreparedTickData 
         const guarded = someInRadius(ctx.grid, b.x, b.y, 4.8, (tIdx) => {
           const t = ships[tIdx]!;
           if (!t.alive || t.team !== b.team || t.stealthed) return false;
-          const tr = shipBp(state, t).defense.tauntRadius;
+          const tr = shipBp(t).defense.tauntRadius;
           if (tr <= 0) return false;
           const lim = tr + 0.6;
           const dx = t.x - b.x;
@@ -293,7 +294,7 @@ export function prepareTickSpatialData(state: CombatSimState): PreparedTickData 
       forEachInRadius(ctx.grid, e.x, e.y, maxR, (oIdx) => {
         const o = ships[oIdx]!;
         if (!o.alive || o.team !== e.team || o.stealthed) return;
-        const oBp = shipBp(state, o);
+        const oBp = shipBp(o);
         const d = fastDist(o.x - e.x, o.y - e.y);
         if (bomberR > 0 && d <= bomberR + oBp.radius) {
           bSc += oBp.spawnCount > 1 ? 1.15 : 1.0;
@@ -380,7 +381,7 @@ export function selectTargetUnified(
     forEachInRadius(ctx.grid, ship.x, ship.y, 4.6, (eIdx) => {
       const e = ships[eIdx]!;
       if (!e.alive || e.team === ship.team || e.stealthed) return;
-      const eBp = shipBp(state, e);
+      const eBp = shipBp(e);
       if (eBp.defense.tauntRadius <= 0) return;
       const d = fastDist(e.x - ship.x, e.y - ship.y);
       if (d <= eBp.defense.tauntRadius + bp.radius && isBetterMin(d, bestTauntDist, e, bestTauntIdx, ships)) {
@@ -408,7 +409,7 @@ export function selectTargetUnified(
       const e = ships[eIdx]!;
       if (!e.alive || e.team === ship.team || e.stealthed) return;
       const d = fastDist(e.x - ship.x, e.y - ship.y);
-      if (d > bp.weapon.range + shipBp(state, e).radius) return;
+      if (d > bp.weapon.range + shipBp(e).radius) return;
       const empVal = ctx.empScore[eIdx]!;
       if (empVal <= 0) return;
       const sticky = curValidIdx === eIdx ? 18 : 0;
@@ -461,7 +462,7 @@ export function selectTargetUnified(
       const e = ships[eIdx]!;
       if (!e.alive || e.team === ship.team || e.stealthed) return;
       const d = fastDist(e.x - ship.x, e.y - ship.y);
-      if (d > bp.weapon.range + shipBp(state, e).radius) return;
+      if (d > bp.weapon.range + shipBp(e).radius) return;
       const sticky = curValidIdx === eIdx ? 1.8 : 0;
       const score = scoreArr[eIdx]! * 10 - d * 0.45 + sticky;
       if (isBetterMax(score, bestInScore, e, bestInIdx, ships)) {
@@ -533,7 +534,7 @@ export function selectTargetUnified(
       const e = ships[eIdx]!;
       if (!e.alive || e.team === ship.team || e.stealthed) return;
       const d = fastDist(e.x - ship.x, e.y - ship.y);
-      if (d > bp.weapon.range + shipBp(state, e).radius) return;
+      if (d > bp.weapon.range + shipBp(e).radius) return;
       if (eIdx === curValidIdx) curInRangeIdx = eIdx;
       const w = e.maxHp + e.maxShield;
       if (w > maxWIn) maxWIn = w;
@@ -599,7 +600,7 @@ export function selectTargetUnified(
 
   const evalCandidate = (eIdx: number) => {
     const e = ships[eIdx]!;
-    const eBp = shipBp(state, e);
+    const eBp = shipBp(e);
     const dx = e.x - ship.x;
     const dy = e.y - ship.y;
     const dSq = dx * dx + dy * dy;
@@ -662,7 +663,7 @@ export function selectRepairAllyUnified(
       const d = fastDist(a.x - healer.x, a.y - healer.y);
       const hpFrac = a.hp / a.maxHp;
       const shFrac = a.maxShield > 0 ? a.shield / a.maxShield : 1;
-      const tankBonus = shipBp(state, a).defense.tauntRadius > 0 ? -0.25 : 0;
+      const tankBonus = shipBp(a).defense.tauntRadius > 0 ? -0.25 : 0;
       const sticky = healer.healTargetIdx === aIdx ? -0.18 : 0;
       const score = hpFrac * 1.45 + shFrac * 0.45 + d * 0.14 + tankBonus + sticky;
       if (isBetterMin(score, bestScore, a, bestIdx, ships)) {
@@ -680,7 +681,7 @@ export function selectRepairAllyUnified(
   for (const aIdx of allies) {
     const a = ships[aIdx]!;
     const d = fastDist(a.x - healer.x, a.y - healer.y);
-    const tankBonus = shipBp(state, a).defense.tauntRadius > 0 ? -1.4 : 0;
+    const tankBonus = shipBp(a).defense.tauntRadius > 0 ? -1.4 : 0;
     const score = d + tankBonus;
     if (isBetterMin(score, bestScore, a, bestIdx, ships)) {
       bestScore = score;

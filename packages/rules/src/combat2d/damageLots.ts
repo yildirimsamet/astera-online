@@ -90,7 +90,7 @@ export function extractCombat2DDamageLots(state: CombatSimState, stackId: string
   for (const s of state.ships) {
     if (s.stackId !== stackId) continue;
     if (!s.alive && !s.escaped) continue;
-    const bp = shipBp(state, s);
+    const bp = shipBp(s);
     if (bp.isGround) {
       survivingCounts[s.type] += 1;
       continue;

@@ -40,7 +40,7 @@ export function applyDamageToShip(
   isCrit: boolean,
   attackerTeam: TeamId,
 ): void {
-  const targetBp = shipBp(state, target);
+  const targetBp = shipBp(target);
   const src = sourceIdx >= 0 && sourceIdx < state.ships.length ? state.ships[sourceIdx] : undefined;
   let remaining = rawDamage;
   let shieldHit = 0;
