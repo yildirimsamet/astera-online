@@ -1,5 +1,5 @@
 import { closestPointOnAegisDome, getAegisGeometry } from './aegis.js';
-import { COMBAT2D_CONSTANTS, fastDist, isBacklineClass } from './constants.js';
+import { COMBAT2D_CONSTANTS, FORMATION_PRESETS, fastDist, isBacklineClass } from './constants.js';
 import { forEachInRadius } from './grid.js';
 import { otherTeam, selectTargetUnified, shipBp } from './targeting.js';
 import { canonicalAngleDiff, type ShipTurn } from './turn.js';
@@ -14,7 +14,7 @@ export function steerCombatShip(state: CombatSimState, turn: ShipTurn): void {
   const arenaW = state.arenaWidth;
   const arenaH = state.arenaHeight;
 
-  const { i, s, bp, st, td, dir, effectiveSpeed } = turn;
+  const { i, s, bp, td, dir, effectiveSpeed } = turn;
   const enemyTeam = otherTeam(s.team);
   const enemyAegisUp = state.aegis[enemyTeam].shield > 0;
 
@@ -179,7 +179,7 @@ export function steerCombatShip(state: CombatSimState, turn: ShipTurn): void {
     } else {
       const holdBackGuard =
         bp.defense.tauntRadius > 0 &&
-        st.slots[s.type].depth === 'BACK' &&
+        FORMATION_PRESETS[state.formations[s.team]][s.type].depth === 'BACK' &&
         dist > bp.defense.tauntRadius + 2.4 &&
         td.combatAllies.length > td.ownTaunterCount;
       if (holdBackGuard) {

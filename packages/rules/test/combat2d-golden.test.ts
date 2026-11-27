@@ -35,9 +35,10 @@ const SCENARIOS: Record<string, () => CombatSimConfig> = {
     aegis: { B: { maxShield: 1200 } },
   }),
   stealthAndTaunt: () => ({
+    formations: { A: 'WING_PINCER', B: 'BACK_GUARD' },
     stacks: [
-      createStackInput('A', 'a', 'a', fleet({ ASSASSIN: 12, SWARM: 30 }), { formation: 'WING_PINCER' }),
-      createStackInput('B', 'b', 'b', fleet({ SHIELD: 4, SNIPER: 6, REPAIR: 3, THORN: 2 }), { formation: 'BACK_GUARD' }),
+      createStackInput('A', 'a', 'a', fleet({ ASSASSIN: 12, SWARM: 30 })),
+      createStackInput('B', 'b', 'b', fleet({ SHIELD: 4, SNIPER: 6, REPAIR: 3, THORN: 2 })),
     ],
   }),
   retreatAndWounds: () => ({
@@ -66,22 +67,26 @@ const SCENARIOS: Record<string, () => CombatSimConfig> = {
   }),
 };
 
+/** Re-recorded at step 2.1b-6 for two battles only: multiOwnerJoint (a side now spawns as one
+ *  fleet, B10) and stealthAndTaunt (one spawn order for every formation, B11). The four
+ *  single-stack STANDARD battles held, so the STANDARD layout moved to data unchanged. */
 const GOLDEN_SIM: Record<string, { hash: string; tick: number }> = {
   epic200v200: { hash: '1703f235', tick: 561 },
-  multiOwnerJoint: { hash: '12a6cd40', tick: 335 },
+  multiOwnerJoint: { hash: 'd0b57664', tick: 335 },
   retreatAndWounds: { hash: '49c81049', tick: 214 },
   siegeAegisTurrets: { hash: '2f33285c', tick: 532 },
-  stealthAndTaunt: { hash: '099be773', tick: 228 },
+  stealthAndTaunt: { hash: '26193129', tick: 228 },
   turtleOverheat: { hash: 'c9580d47', tick: 1997 },
 };
-/** Re-recorded at step 2.1 (ground guns took their live catalog price, so the summary moved) and
- *  at step 2.1b-1 (the roster no longer carries a ship `level`). Every battle hash above held. */
+/** Re-recorded at step 2.1 (ground guns took their live catalog price, so the summary moved),
+ *  at step 2.1b-1 (the roster no longer carries a ship `level`) and at step 2.1b-6 (the same
+ *  two battles as above). */
 const GOLDEN_REPLAY: Record<string, string> = {
   epic200v200: '07b63772',
-  multiOwnerJoint: 'db980c59',
+  multiOwnerJoint: 'c0faf8d4',
   retreatAndWounds: '99dc20aa',
   siegeAegisTurrets: 'a7674cc1',
-  stealthAndTaunt: 'f3658ffc',
+  stealthAndTaunt: '625ca7fb',
   turtleOverheat: '6491061e',
 };
 

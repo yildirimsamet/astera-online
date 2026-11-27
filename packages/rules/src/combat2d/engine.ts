@@ -1,17 +1,17 @@
 import { clampInsideAegisDome, getAegisGeometry } from './aegis.js';
-import { COMBAT2D_CONSTANTS, DEFAULT_SHIP_BLUEPRINTS, FORMATION_PRESETS, SHIP_ECONOMY, SHIP_TYPE_ORDER, computeArenaDimensions, resourceValue } from './constants.js';
+import { COMBAT2D_CONSTANTS, DEFAULT_SHIP_BLUEPRINTS, SHIP_ECONOMY, SHIP_TYPE_ORDER, computeArenaDimensions, resourceValue } from './constants.js';
 import { commitPendingDeaths } from './damage.js';
 import { advanceTimersAndOverheat, advanceVortexZones, revealStealthedShips } from './field.js';
 import { createSimContext, rebuildSpatialGrid, resetTickContext } from './grid.js';
 import { integrateMovement } from './movement.js';
 import { launchPendingShots, resolveProjectiles } from './projectiles.js';
 import { applyPendingEscapes, checkRetreatThresholds, steerRetreatingShip } from './retreat.js';
-import { spawnStackShips } from './spawn.js';
+import { seatStack, spawnTeam } from './spawn.js';
 import { applyPendingHeals, steerSupportShip } from './support.js';
 import { steerCombatShip } from './engage.js';
 import { prepareTickSpatialData, shipBp, type TeamTickData } from './targeting.js';
 import type { ShipTurn } from './turn.js';
-import type { CombatSimConfig, CombatSimState, SimShip, StackRuntime, TeamId } from './types.js';
+import type { CombatSimConfig, CombatSimState, FormationPresetId, SimShip, StackRuntime, TeamId } from './types.js';
 
 export function createCombatSim(config: CombatSimConfig): CombatSimState {
   const bps = DEFAULT_SHIP_BLUEPRINTS;
@@ -38,8 +38,6 @@ export function createCombatSim(config: CombatSimConfig): CombatSimState {
       team: s.team,
       ownerId: s.ownerId,
       stackId: s.stackId,
-      formation: s.formation,
-      slots: FORMATION_PRESETS[s.formation],
       retreatThreshold: s.retreatThreshold,
       initialValue,
       retreating: false,
@@ -52,8 +50,16 @@ export function createCombatSim(config: CombatSimConfig): CombatSimState {
   const ships: SimShip[] = [];
   const teamLocalOrderRef: Record<TeamId, number> = { A: 0, B: 0 };
 
-  for (let i = 0; i < config.stacks.length; i++) {
-    spawnStackShips(config.stacks[i]!, stacks[i]!, arena.width, arena.height, arena.scale, teamLocalOrderRef, ships);
+  const formations: Record<TeamId, FormationPresetId> = {
+    A: config.formations?.A ?? 'STANDARD',
+    B: config.formations?.B ?? 'STANDARD',
+  };
+  // A side spawns as one fleet; the side of the first stack spawns first.
+  const seats = config.stacks.map((input, i) => seatStack(input, stacks[i]!));
+  const teamOrder = [...new Set(config.stacks.map((s) => s.team))];
+  for (const team of teamOrder) {
+    const own = seats.filter((seat) => seat.input.team === team);
+    spawnTeam(team, formations[team], own, arena.width, arena.height, arena.scale, teamLocalOrderRef, ships);
   }
 
   const maxAegisA = Math.max(0, config.aegis?.A?.maxShield ?? 0);
@@ -97,6 +103,7 @@ export function createCombatSim(config: CombatSimConfig): CombatSimState {
         : 'A';
 
   return {
+    formations,
     tick: 0,
     maxTicks,
     firstShotTick: null,

@@ -119,7 +119,6 @@ export interface FleetStackInput {
   ownerId: string;
   stackId: string;
   counts: FleetCounts;
-  formation: FormationPresetId;
   retreatThreshold: RetreatThreshold;
   /**
    * The stack's wounded ships, ship by ship, as the live season stores them. Every lot must be
@@ -134,6 +133,8 @@ export interface AegisInput {
 
 export interface CombatSimConfig {
   stacks: readonly FleetStackInput[];
+  /** Each side's formation, chosen by its leader (its first stack); supporters take their seats in it. Default STANDARD. */
+  formations?: Partial<Record<TeamId, FormationPresetId>>;
   aegis?: Partial<Record<TeamId, AegisInput>>;
   /** Set true when capturing replay/presentation events; false skips allocation for headless speed. */
   recordEvents?: boolean;
@@ -146,9 +147,6 @@ export interface StackRuntime {
   team: TeamId;
   ownerId: string;
   stackId: string;
-  formation: FormationPresetId;
-  /** The preset's depth and lane per type (`FORMATION_PRESETS[formation]`). */
-  slots: Record<ShipTypeId, TacticalSlot>;
   retreatThreshold: RetreatThreshold;
   initialValue: number;
   retreating: boolean;
@@ -337,6 +335,8 @@ export interface SimContext {
 }
 
 export interface CombatSimState {
+  /** Each side's formation (`CombatSimConfig.formations`). */
+  formations: Record<TeamId, FormationPresetId>;
   tick: number;
   maxTicks: number;
   firstShotTick: number | null;

@@ -6,7 +6,9 @@ import {
   createStackInput,
   emptyFleetCounts,
   extractCombat2DDamageLots,
+  FORMATION_PRESETS,
   type FleetCounts,
+  type FormationPresetId,
   type ShipTypeId,
 } from '../src/combat2d/index.js';
 import type { HpDamageLot } from '../src/radiationHp.js';
@@ -20,8 +22,8 @@ describe('combat2d boundary (step 2.1b)', () => {
     for (const gone of ['defaultShipLevels', 'resolveBlueprintForLevel', 'resolveStackBlueprints', 'SHIP_MILESTONES']) {
       expect(gone in combat2d, gone).toBe(false);
     }
-    const stack = createStackInput('A', 'p', 's', emptyFleetCounts(), { formation: 'WING_PINCER' });
-    expect(Object.keys(stack).sort()).toEqual(['counts', 'formation', 'ownerId', 'retreatThreshold', 'stackId', 'team', 'wounds'].sort());
+    const stack = createStackInput('A', 'p', 's', emptyFleetCounts(), { retreatThreshold: 0.5 });
+    expect(Object.keys(stack).sort()).toEqual(['counts', 'ownerId', 'retreatThreshold', 'stackId', 'team', 'wounds'].sort());
     const sim = combat2d.createCombatSim({ stacks: [stack] });
     expect('seed' in sim).toBe(false);
   });
@@ -87,5 +89,36 @@ describe('combat2d boundary (step 2.1b)', () => {
     it('carries no second partition of the live combat rule', () => {
       expect('partitionEligibleCombat2DFleet' in combat2d).toBe(false);
     });
+  });
+
+  describe('2.1b-6: a side spawns as one fleet in its leader\'s formation (plan §4: supporters join the host\'s formation)', () => {
+    const fleet = (partial: Partial<FleetCounts>): FleetCounts => ({ ...emptyFleetCounts(), ...partial });
+    const everyType = fleet({ SHIELD: 6, SNIPER: 6, ASSASSIN: 6, SWARM: 6, BOMBER: 6, REPAIR: 6, VORTEX: 6, EMP: 6 });
+    const seats = (sim: ReturnType<typeof combat2d.createCombatSim>) =>
+      sim.ships.filter((x) => x.team === 'A').map((x) => `${x.type}@${x.x.toFixed(6)},${x.y.toFixed(6)}`).sort();
+
+    for (const formation of Object.keys(FORMATION_PRESETS) as FormationPresetId[]) {
+      it(`${formation}: host + supporter take exactly the seats one fleet of the same ships would`, () => {
+        const joint = combat2d.createCombatSim({
+          formations: { A: formation },
+          stacks: [
+            createStackInput('A', 'host', 'h', everyType),
+            createStackInput('A', 'ally', 'a', everyType),
+            createStackInput('B', 'def', 'd', fleet({ SNIPER: 1 })),
+          ],
+        });
+        const doubled = Object.fromEntries(Object.entries(everyType).map(([k, v]) => [k, v * 2])) as FleetCounts;
+        const single = combat2d.createCombatSim({
+          formations: { A: formation },
+          stacks: [createStackInput('A', 'host', 'h', doubled), createStackInput('B', 'def', 'd', fleet({ SNIPER: 1 }))],
+        });
+        expect(seats(joint)).toEqual(seats(single));
+        // No two ships of a side are born on one spot.
+        expect(new Set(seats(joint)).size).toBe(joint.ships.filter((x) => x.team === 'A').length);
+        // Each ship still belongs to its own commander and stack.
+        expect(joint.ships.filter((x) => x.stackId === 'a').every((x) => x.ownerId === 'ally')).toBe(true);
+        expect(joint.ships.filter((x) => x.stackId === 'a')).toHaveLength(48);
+      });
+    }
   });
 });

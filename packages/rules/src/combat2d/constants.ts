@@ -474,7 +474,6 @@ export function createStackInput(
   stackId: string,
   counts: FleetCounts,
   options?: {
-    formation?: FormationPresetId;
     retreatThreshold?: RetreatThreshold;
     wounds?: readonly HpDamageLot[];
   },
@@ -484,7 +483,6 @@ export function createStackInput(
     ownerId,
     stackId,
     counts: { ...counts },
-    formation: options?.formation ?? 'STANDARD',
     retreatThreshold: options?.retreatThreshold ?? 1,
     wounds: options?.wounds ?? [],
   };

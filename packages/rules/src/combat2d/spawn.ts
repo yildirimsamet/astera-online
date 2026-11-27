@@ -1,10 +1,20 @@
 import { SHIP_DAMAGE } from '../constants.js';
 import type { HullId } from '../types.js';
 import { shipCanFight } from '../shipMaintenance.js';
-import { COMBAT2D_CONSTANTS, DEFAULT_SHIP_BLUEPRINTS, SHIP_TYPE_ORDER } from './constants.js';
-import type { FleetStackInput, FormationDepth, FormationLane, ShipTypeId, SimShip, StackRuntime, TeamId } from './types.js';
+import { COMBAT2D_CONSTANTS, DEFAULT_SHIP_BLUEPRINTS, FORMATION_PRESETS } from './constants.js';
+import type { FleetStackInput, FormationDepth, FormationLane, FormationPresetId, ShipTypeId, SimShip, StackRuntime, TeamId } from './types.js';
 
-// Deterministic symmetric spawning.
+/*
+ * DETERMINISTIC SYMMETRIC SPAWNING, ONE PATH (step 2.1b-6).
+ *
+ * A side spawns as one fleet: every stack of the side (host, clan supporters, joint attackers)
+ * is seated in the side leader's formation as if their ships were one fleet (plan §4:
+ * "destekçiler ev sahibinin hazır düzenine yerleşir"). Each ship keeps its own commander and
+ * stack. Team B is the exact mirror (`arenaWidth - x`) of Team A, with no jitter.
+ *
+ * A formation is data: for each type, one or two bands (`Band`). STANDARD's bands are the
+ * hand-tuned role layout; the other presets read depth and lane from `FORMATION_PRESETS`.
+ */
 
 const isShipType = (hull: HullId): hull is ShipTypeId => Object.hasOwn(DEFAULT_SHIP_BLUEPRINTS, hull);
 
@@ -32,36 +42,185 @@ function woundQueues(stack: FleetStackInput): Map<ShipTypeId, number[]> {
   return queues;
 }
 
+/** A stack's seat in its side's spawn: its input, runtime and the wounds still to hand out. */
+export interface StackSeat {
+  input: FleetStackInput;
+  rt: StackRuntime;
+  wounds: Map<ShipTypeId, number[]>;
+}
+
+export const seatStack = (input: FleetStackInput, rt: StackRuntime): StackSeat => ({ input, rt, wounds: woundQueues(input) });
+
+/** One order for every formation: the front line first, the assassins' flanks last. */
+const SPAWN_ORDER: readonly ShipTypeId[] = [
+  'SHIELD', 'SWARM', 'REPAIR', 'EMP', 'VORTEX', 'BOMBER', 'SNIPER', 'BASTION', 'THORN', 'HARPOON', 'ASSASSIN',
+];
+
+type Wing = -1 | 0 | 1;
+
+/** Ships stacked in columns that step back from `x`, each column centred on `ySum / 2`. */
+interface ColumnBand {
+  kind: 'COLUMNS';
+  x: number;
+  colStep: number;
+  maxYStep: number;
+  span: number;
+  ySum: number;
+  perCol: (n: number) => number;
+  wing: Wing;
+}
+
+/** Ships laid in rows from `y0` toward the middle (`dirY`), each row stepping back from `x`. */
+interface RowBand {
+  kind: 'ROWS';
+  x: number;
+  slotStep: number;
+  rowStep: number;
+  y0: number;
+  dirY: 1 | -1;
+  perRow: number;
+  wing: Wing;
+}
+
+type Band = ColumnBand | RowBand;
+
+interface Arena {
+  width: number;
+  height: number;
+  scale: number;
+  frontX: number;
+  midX: number;
+}
+
+/** STANDARD: the hand-tuned role layout (Shield wall, Swarm cloud ahead, Assassins on both flanks). */
+function standardBands(type: ShipTypeId, a: Arena): Band[] {
+  const small = a.scale <= 1.001;
+  if (type === 'SWARM') {
+    const span = Math.max(2.5, a.height - 1.5);
+    return [{
+      kind: 'COLUMNS', x: a.frontX + 1.2, colStep: 0.55, maxYStep: 0.85, span, ySum: a.height, wing: 0,
+      perCol: (n) => small
+        ? Math.min(18, Math.max(8, Math.ceil(Math.sqrt(n * 3.2))))
+        : Math.min(Math.floor(span / 0.58), Math.max(12, Math.ceil(Math.sqrt(n * 3.8)))),
+    }];
+  }
+  if (type === 'ASSASSIN') {
+    const x = a.frontX - 0.9;
+    const perRow = small ? 4 : Math.max(5, Math.floor((a.frontX - 1.2) / 0.92));
+    return [
+      { kind: 'ROWS', x, slotStep: 0.9, rowStep: 0.85, y0: 1.35, dirY: 1, perRow, wing: -1 },
+      { kind: 'ROWS', x, slotStep: 0.9, rowStep: 0.85, y0: a.height - 1.35, dirY: -1, perRow, wing: 1 },
+    ];
+  }
+  const [dx, colStep, maxYStep, pad] = STANDARD_GRID[type];
+  const span = Math.max(2.0, a.height - pad);
+  const maxFit = Math.max(4, Math.floor(span / Math.max(0.55, maxYStep * 0.82)) + 1);
+  return [{
+    kind: 'COLUMNS', x: a.frontX - dx, colStep, maxYStep, span, ySum: a.height, wing: 0,
+    perCol: (n) => small
+      ? Math.min(12, Math.max(4, Math.ceil(Math.sqrt(n * 2.1))))
+      : Math.min(maxFit, Math.max(6, Math.ceil(Math.sqrt(n * 2.4)))),
+  }];
+}
+
+/** STANDARD column grid per type: [distance behind the front, column step, max row step, vertical padding]. */
+const STANDARD_GRID: Record<Exclude<ShipTypeId, 'SWARM' | 'ASSASSIN'>, readonly [number, number, number, number]> = {
+  SHIELD: [0, 1.2, 1.35, 3.0],
+  REPAIR: [1.7, 0.9, 1.15, 3.2],
+  EMP: [1.2, 0.95, 1.2, 2.8],
+  VORTEX: [2.0, 0.95, 1.18, 2.8],
+  BOMBER: [2.55, 0.95, 1.12, 2.8],
+  SNIPER: [3.25, 0.9, 1.05, 2.6],
+  BASTION: [0.55, 1.4, 1.75, 3.0],
+  THORN: [1.7, 1.1, 1.35, 2.6],
+  HARPOON: [3.35, 1.15, 1.45, 2.6],
+};
+
+/** Role nudge inside a depth row for the sector presets. */
+const ROLE_MICRO: Record<ShipTypeId, number> = {
+  SWARM: -0.75, SHIELD: -0.45, BASTION: 0.6, EMP: -0.15, REPAIR: 0.05, VORTEX: 0.25,
+  BOMBER: 0.45, THORN: 0.0, HARPOON: 0.15, SNIPER: 0.65, ASSASSIN: 0.1,
+};
+
+/** The other presets: a depth row and a lane (top, centre, bottom, or split over both edges). */
+function sectorBands(formation: FormationPresetId, type: ShipTypeId, a: Arena): Band[] {
+  const slot = FORMATION_PRESETS[formation][type];
+  const bp = DEFAULT_SHIP_BLUEPRINTS[type];
+  const depthOffset = (depth: FormationDepth): number => (depth === 'FRONT' ? 0 : depth === 'MID' ? 1.85 : 3.25);
+  const x = Math.max(1.1, Math.min(a.midX - 1.2, a.frontX - (depthOffset(slot.depth) + ROLE_MICRO[type])));
+  const colStep = bp.drone ? 0.55 : bp.radius * 2.4;
+  const maxYStep = bp.drone ? 0.72 : Math.max(0.85, bp.radius * 2.75);
+  const flanker = bp.mobility.behavior === 'FLANK';
+  const band = (lane: Exclude<FormationLane, 'SPLIT'>, wing: Wing): Band => {
+    const [yMin, yMax] = lane === 'TOP'
+      ? [1.1, a.height * 0.31]
+      : lane === 'BOTTOM'
+        ? [a.height * 0.69, a.height - 1.1]
+        : [a.height * 0.33, a.height * 0.67];
+    const span = Math.max(1.2, yMax - yMin);
+    const fit = Math.max(3, Math.floor(span / Math.max(0.45, maxYStep * 0.78)) + 1);
+    return {
+      kind: 'COLUMNS', x, colStep, maxYStep, span, ySum: yMin + yMax, wing,
+      perCol: (n) => Math.min(fit, Math.max(3, Math.ceil(Math.sqrt(n * 2.2)))),
+    };
+  };
+  if (slot.lane === 'SPLIT') return [band('TOP', flanker ? -1 : 0), band('BOTTOM', flanker ? 1 : 0)];
+  const wing: Wing = flanker ? (slot.lane === 'TOP' ? -1 : slot.lane === 'BOTTOM' ? 1 : 0) : 0;
+  return [band(slot.lane, wing)];
+}
+
+/** Canonical (team-A) positions for `n` ships in a band. */
+function bandSeats(band: Band, n: number): { x: number; y: number }[] {
+  const out: { x: number; y: number }[] = [];
+  if (band.kind === 'ROWS') {
+    for (let i = 0; i < n; i++) {
+      const row = Math.floor(i / band.perRow);
+      const x = band.x - (i % band.perRow) * band.slotStep;
+      out.push({ x, y: band.dirY === 1 ? band.y0 + row * band.rowStep : band.y0 - row * band.rowStep });
+    }
+    return out;
+  }
+  const perCol = band.perCol(n);
+  for (let i = 0; i < n; i++) {
+    const col = Math.floor(i / perCol);
+    const inCol = i % perCol;
+    const nInCol = Math.min(perCol, n - col * perCol);
+    const yStep = nInCol > 1 ? Math.min(band.maxYStep, band.span / (nInCol - 1)) : 0;
+    const yStart = (band.ySum - yStep * (nInCol - 1)) * 0.5;
+    out.push({ x: band.x - col * band.colStep, y: yStart + inCol * yStep });
+  }
+  return out;
+}
+
 /**
- * Deterministic symmetric spawner: Team B coordinates are exact mirror reflections
- * (`arenaWidth - localX`) of Team A coordinates with ZERO random jitter (fixes B2!).
+ * Spawns one side. `seats` are the side's stacks in input order; the first is its leader, whose
+ * ships take the first places of every band, then each supporter's in turn.
  */
-export function spawnStackShips(
-  stack: FleetStackInput,
-  stackRt: StackRuntime,
+export function spawnTeam(
+  team: TeamId,
+  formation: FormationPresetId,
+  seats: readonly StackSeat[],
   arenaWidth: number,
   arenaHeight: number,
   arenaScale: number,
   teamLocalOrderRef: Record<TeamId, number>,
   ships: SimShip[],
 ): void {
-  const team = stack.team;
   const bps = DEFAULT_SHIP_BLUEPRINTS;
-  const wounds = woundQueues(stack);
   const midX = arenaWidth * 0.5;
   const halfGap = arenaScale <= 1.001 ? 5.8 : Math.min(9.6, 5.8 * Math.sqrt(arenaScale));
-  const canonicalFrontX = midX - halfGap;
+  const arena: Arena = { width: arenaWidth, height: arenaHeight, scale: arenaScale, frontX: midX - halfGap, midX };
 
   const mirrorX = (canonicalX: number): number => {
     const clamped = Math.max(0.65, Math.min(midX - 0.65, canonicalX));
     return team === 'A' ? clamped : arenaWidth - clamped;
   };
 
-  const makeShip = (type: ShipTypeId, canonicalX: number, y: number, flankWing: -1 | 0 | 1): SimShip => {
+  const makeShip = (seat: StackSeat, type: ShipTypeId, canonicalX: number, y: number, flankWing: Wing): SimShip => {
     const bp = bps[type];
     const localOrder = teamLocalOrderRef[team]++;
     const idx = ships.length;
-    const hpFrac = wounds.get(type)?.shift() ?? 1;
+    const hpFrac = seat.wounds.get(type)?.shift() ?? 1;
     const maxHp = bp.defense.maxHp;
     const maxShield = bp.defense.maxShield;
     const maxEnergy = bp.support ? bp.support.maxEnergy : 0;
@@ -73,11 +232,11 @@ export function spawnStackShips(
 
     return {
       idx,
-      id: `${team}_${stackRt.stackIdx}_${type}_${localOrder}`,
+      id: `${team}_${seat.rt.stackIdx}_${type}_${localOrder}`,
       team,
-      ownerId: stack.ownerId,
-      stackId: stack.stackId,
-      stackIdx: stackRt.stackIdx,
+      ownerId: seat.input.ownerId,
+      stackId: seat.input.stackId,
+      stackIdx: seat.rt.stackIdx,
       localOrder,
       type,
       x: mirrorX(canonicalX),
@@ -127,162 +286,23 @@ export function spawnStackShips(
     };
   };
 
-  // Custom / Tactical 3×3 Sector Spawner
-  if (stack.formation !== 'STANDARD') {
-    const depthCanonicalX = (depth: FormationDepth, type: ShipTypeId): number => {
-      const baseDepthOffset = depth === 'FRONT' ? 0 : depth === 'MID' ? 1.85 : 3.25;
-      const roleMicro =
-        type === 'SWARM'
-          ? -0.75
-          : type === 'SHIELD'
-            ? -0.45
-            : type === 'BASTION'
-              ? 0.6
-              : type === 'EMP'
-                ? -0.15
-                : type === 'REPAIR'
-                  ? 0.05
-                  : type === 'VORTEX'
-                    ? 0.25
-                    : type === 'BOMBER'
-                      ? 0.45
-                      : type === 'THORN'
-                        ? 0.0
-                        : type === 'HARPOON'
-                          ? 0.15
-                          : type === 'SNIPER'
-                            ? 0.65
-                            : 0.1;
-      return Math.max(1.1, Math.min(midX - 1.2, canonicalFrontX - (baseDepthOffset + roleMicro)));
-    };
-
-    const spawnBand = (
-      type: ShipTypeId,
-      unitCount: number,
-      baseCanonicalX: number,
-      yMin: number,
-      yMax: number,
-      wing: -1 | 0 | 1,
-    ) => {
-      if (unitCount <= 0) return;
-      const bp = bps[type];
-      const isSwarm = bp.drone;
-      const colStep = isSwarm ? 0.55 : bp.radius * 2.4;
-      const yStepMax = isSwarm ? 0.72 : Math.max(0.85, bp.radius * 2.75);
-      const bandH = Math.max(1.2, yMax - yMin);
-      const fitPerCol = Math.max(3, Math.floor(bandH / Math.max(0.45, yStepMax * 0.78)) + 1);
-      const maxPerCol = Math.min(fitPerCol, Math.max(3, Math.ceil(Math.sqrt(unitCount * 2.2))));
-      for (let i = 0; i < unitCount; i++) {
-        const col = Math.floor(i / maxPerCol);
-        const inCol = i % maxPerCol;
-        const nInCol = Math.min(maxPerCol, unitCount - col * maxPerCol);
-        const yStep = nInCol > 1 ? Math.min(yStepMax, bandH / (nInCol - 1)) : 0;
-        const yStart = (yMin + yMax - yStep * (nInCol - 1)) * 0.5;
-        ships.push(makeShip(type, baseCanonicalX - col * colStep, yStart + inCol * yStep, wing));
+  for (const type of SPAWN_ORDER) {
+    // The side's ships of this type, leader first: one entry per ship, naming its stack.
+    const owners: StackSeat[] = [];
+    for (const seat of seats) {
+      const n = Math.max(0, Math.floor(seat.input.counts[type]));
+      for (let k = 0; k < n; k++) owners.push(seat);
+    }
+    if (owners.length === 0) continue;
+    const bands = formation === 'STANDARD' ? standardBands(type, arena) : sectorBands(formation, type, arena);
+    // Two bands split the ships: the first takes the larger half.
+    const shares = bands.length === 1 ? [owners.length] : [Math.ceil(owners.length / 2), Math.floor(owners.length / 2)];
+    let next = 0;
+    bands.forEach((band, b) => {
+      const n = shares[b]!;
+      for (const seat of bandSeats(band, n)) {
+        ships.push(makeShip(owners[next++]!, type, seat.x, seat.y, band.wing));
       }
-    };
-
-    const laneBand = (lane: Exclude<FormationLane, 'SPLIT'>): [number, number] => {
-      if (lane === 'TOP') return [1.1, arenaHeight * 0.31];
-      if (lane === 'BOTTOM') return [arenaHeight * 0.69, arenaHeight - 1.1];
-      return [arenaHeight * 0.33, arenaHeight * 0.67];
-    };
-
-    for (const type of SHIP_TYPE_ORDER) {
-      const totalUnits = Math.max(0, Math.floor(stack.counts[type]));
-      if (totalUnits <= 0) continue;
-      const slot = stackRt.slots[type];
-      const baseCanonicalX = depthCanonicalX(slot.depth, type);
-      const isFlanker = bps[type].mobility.behavior === 'FLANK';
-      if (slot.lane === 'SPLIT') {
-        const topN = Math.ceil(totalUnits / 2);
-        const botN = totalUnits - topN;
-        const [tMin, tMax] = laneBand('TOP');
-        const [bMin, bMax] = laneBand('BOTTOM');
-        spawnBand(type, topN, baseCanonicalX, tMin, tMax, isFlanker ? -1 : 0);
-        spawnBand(type, botN, baseCanonicalX, bMin, bMax, isFlanker ? 1 : 0);
-      } else {
-        const [yMin, yMax] = laneBand(slot.lane);
-        const wing: -1 | 0 | 1 = isFlanker ? (slot.lane === 'TOP' ? -1 : slot.lane === 'BOTTOM' ? 1 : 0) : 0;
-        spawnBand(type, totalUnits, baseCanonicalX, yMin, yMax, wing);
-      }
-    }
-    return;
-  }
-
-  // STANDARD role-aware symmetric spawner
-  const spawnGrid = (
-    type: ShipTypeId,
-    totalUnits: number,
-    baseCanonicalX: number,
-    colSpacing: number,
-    maxYStep: number,
-    usablePad: number,
-  ) => {
-    if (totalUnits <= 0) return;
-    const usableH = Math.max(2.0, arenaHeight - usablePad);
-    const maxFitPerCol = Math.max(4, Math.floor(usableH / Math.max(0.55, maxYStep * 0.82)) + 1);
-    const maxPerCol =
-      arenaScale <= 1.001
-        ? Math.min(12, Math.max(4, Math.ceil(Math.sqrt(totalUnits * 2.1))))
-        : Math.min(maxFitPerCol, Math.max(6, Math.ceil(Math.sqrt(totalUnits * 2.4))));
-    for (let i = 0; i < totalUnits; i++) {
-      const col = Math.floor(i / maxPerCol);
-      const inCol = i % maxPerCol;
-      const nInCol = Math.min(maxPerCol, totalUnits - col * maxPerCol);
-      const yStep = nInCol > 1 ? Math.min(maxYStep, usableH / (nInCol - 1)) : 0;
-      const yStart = (arenaHeight - yStep * (nInCol - 1)) * 0.5;
-      ships.push(makeShip(type, baseCanonicalX - col * colSpacing, yStart + inCol * yStep, 0));
-    }
-  };
-
-  spawnGrid('SHIELD', Math.max(0, Math.floor(stack.counts.SHIELD)), canonicalFrontX, 1.2, 1.35, 3.0);
-
-  const swarmUnits = Math.max(0, Math.floor(stack.counts.SWARM));
-  if (swarmUnits > 0) {
-    const baseCanonicalX = canonicalFrontX + 1.2;
-    const usableH = Math.max(2.5, arenaHeight - 1.5);
-    const maxPerCol =
-      arenaScale <= 1.001
-        ? Math.min(18, Math.max(8, Math.ceil(Math.sqrt(swarmUnits * 3.2))))
-        : Math.min(Math.floor(usableH / 0.58), Math.max(12, Math.ceil(Math.sqrt(swarmUnits * 3.8))));
-    for (let i = 0; i < swarmUnits; i++) {
-      const col = Math.floor(i / maxPerCol);
-      const inCol = i % maxPerCol;
-      const nInCol = Math.min(maxPerCol, swarmUnits - col * maxPerCol);
-      const yStep = nInCol > 1 ? Math.min(0.85, usableH / (nInCol - 1)) : 0;
-      const yStart = (arenaHeight - yStep * (nInCol - 1)) * 0.5;
-      ships.push(makeShip('SWARM', baseCanonicalX - col * 0.55, yStart + inCol * yStep, 0));
-    }
-  }
-
-  spawnGrid('REPAIR', Math.max(0, Math.floor(stack.counts.REPAIR)), canonicalFrontX - 1.7, 0.9, 1.15, 3.2);
-  spawnGrid('EMP', Math.max(0, Math.floor(stack.counts.EMP)), canonicalFrontX - 1.2, 0.95, 1.2, 2.8);
-  spawnGrid('VORTEX', Math.max(0, Math.floor(stack.counts.VORTEX)), canonicalFrontX - 2.0, 0.95, 1.18, 2.8);
-  spawnGrid('BOMBER', Math.max(0, Math.floor(stack.counts.BOMBER)), canonicalFrontX - 2.55, 0.95, 1.12, 2.8);
-  spawnGrid('SNIPER', Math.max(0, Math.floor(stack.counts.SNIPER)), canonicalFrontX - 3.25, 0.9, 1.05, 2.6);
-
-  // 3 Fixed Ground Defense Turrets (positioned cleanly inside home Aegis dome!)
-  spawnGrid('BASTION', Math.max(0, Math.floor(stack.counts.BASTION)), canonicalFrontX - 0.55, 1.4, 1.75, 3.0);
-  spawnGrid('THORN', Math.max(0, Math.floor(stack.counts.THORN)), canonicalFrontX - 1.7, 1.1, 1.35, 2.6);
-  spawnGrid('HARPOON', Math.max(0, Math.floor(stack.counts.HARPOON)), canonicalFrontX - 3.35, 1.15, 1.45, 2.6);
-
-  const assassinUnits = Math.max(0, Math.floor(stack.counts.ASSASSIN));
-  if (assassinUnits > 0) {
-    const baseCanonicalX = canonicalFrontX - 0.9;
-    // Use canonicalFrontX (symmetric for BOTH A and B!)
-    const perRow = arenaScale <= 1.001 ? 4 : Math.max(5, Math.floor((canonicalFrontX - 1.2) / 0.92));
-    const topCount = Math.ceil(assassinUnits / 2);
-    const botCount = assassinUnits - topCount;
-    for (let i = 0; i < topCount; i++) {
-      const row = Math.floor(i / perRow);
-      const slot = i % perRow;
-      ships.push(makeShip('ASSASSIN', baseCanonicalX - slot * 0.9, 1.35 + row * 0.85, -1));
-    }
-    for (let i = 0; i < botCount; i++) {
-      const row = Math.floor(i / perRow);
-      const slot = i % perRow;
-      ships.push(makeShip('ASSASSIN', baseCanonicalX - slot * 0.9, arenaHeight - 1.35 - row * 0.85, 1));
-    }
+    });
   }
 }
