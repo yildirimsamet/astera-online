@@ -5,7 +5,8 @@ import {
   DEFAULT_SHIP_BLUEPRINTS,
   createStackInput,
   emptyFleetCounts,
-  extractCombat2DDamageLots,
+  runCombatSim,
+  stackOutcomes,
   FORMATION_PRESETS,
   type FleetCounts,
   type FormationPresetId,
@@ -80,10 +81,10 @@ describe('combat2d boundary (step 2.1b)', () => {
         { hull: 'SWARM', count: 3, damageBp: 1234, remainderBp: 0.25 },
       ];
       const sim = spawn(fleet({ SHIELD: 3, SWARM: 5 }), wounds);
-      const out = extractCombat2DDamageLots(sim, 's');
-      expect(out.survivingCounts).toMatchObject({ SHIELD: 3, SWARM: 5 });
+      const out = stackOutcomes(sim)[0]!;
+      expect(out.survivors).toEqual({ SHIELD: 3, SWARM: 5 });
       const sortLots = (l: readonly HpDamageLot[]) => [...l].sort((a, b) => a.hull.localeCompare(b.hull));
-      expect(sortLots(out.lots).map((l) => ({ ...l, remainderBp: +(l.remainderBp ?? 0).toFixed(9) }))).toEqual(sortLots(wounds));
+      expect(sortLots(out.survivorDamage).map((l) => ({ ...l, remainderBp: +(l.remainderBp ?? 0).toFixed(9) }))).toEqual(sortLots(wounds));
     });
 
     it('carries no second partition of the live combat rule', () => {
@@ -120,5 +121,73 @@ describe('combat2d boundary (step 2.1b)', () => {
         expect(joint.ships.filter((x) => x.stackId === 'a')).toHaveLength(48);
       });
     }
+  });
+
+  describe('2.1b-7: the engine reports each stack ship by ship, in the live outcome shape', () => {
+    const fleet = (partial: Partial<FleetCounts>): FleetCounts => ({ ...emptyFleetCounts(), ...partial });
+    const battle = () => runCombatSim(combat2d.createCombatSim({
+      stacks: [
+        createStackInput('A', 'raider1', 'r1', fleet({ SWARM: 40, ASSASSIN: 4, SHIELD: 3 }), {
+          wounds: [{ hull: 'SHIELD', count: 2, damageBp: 3000 }],
+        }),
+        createStackInput('A', 'raider2', 'r2', fleet({ SNIPER: 6, EMP: 2 }), { retreatThreshold: 0.5 }),
+        createStackInput('B', 'host', 'host', fleet({ SHIELD: 3, BOMBER: 4, BASTION: 1, THORN: 2 })),
+        createStackInput('B', 'ally', 'ally', fleet({ REPAIR: 3, SNIPER: 3 }), { retreatThreshold: 0.25 }),
+      ],
+      aegis: { B: { maxShield: 600 } },
+    }));
+    const sum = (f: Partial<Record<string, number>>) => Object.values(f).reduce<number>((a, b) => a + (b ?? 0), 0);
+
+    it('conserves every ship: sent = survivors + losses, retreated within survivors, wounds within survivors', () => {
+      const sim = battle();
+      const out = stackOutcomes(sim);
+      expect(out.map((o) => [o.stackId, o.ownerId, o.team])).toEqual([
+        ['r1', 'raider1', 'A'], ['r2', 'raider2', 'A'], ['host', 'host', 'B'], ['ally', 'ally', 'B'],
+      ]);
+      expect(out[0]!.sent).toEqual({ SWARM: 40, ASSASSIN: 4, SHIELD: 3 });
+      expect(out[2]!.sent).toEqual({ SHIELD: 3, BOMBER: 4, BASTION: 1, THORN: 2 });
+      for (const o of out) {
+        const hulls = new Set([...Object.keys(o.sent), ...Object.keys(o.survivors), ...Object.keys(o.losses)]);
+        for (const h of hulls) {
+          const hull = h as keyof typeof o.sent;
+          expect((o.survivors[hull] ?? 0) + (o.losses[hull] ?? 0), `${o.stackId} ${h}`).toBe(o.sent[hull] ?? 0);
+          expect(o.retreated[hull] ?? 0).toBeLessThanOrEqual(o.survivors[hull] ?? 0);
+        }
+        // Sparse, like a live Fleet: no zero entries.
+        for (const f of [o.sent, o.survivors, o.losses, o.retreated]) expect(Object.values(f).every((n) => n > 0)).toBe(true);
+        for (const lot of o.survivorDamage) {
+          expect(combat2d.GROUND_TURRET_TYPES).not.toContain(lot.hull);
+          expect(lot.damageBp).toBeGreaterThanOrEqual(0);
+          expect(lot.damageBp).toBeLessThan(10_000);
+          expect(lot.remainderBp ?? 0).toBeGreaterThanOrEqual(0);
+          expect(lot.remainderBp ?? 0).toBeLessThan(1);
+        }
+        const woundedByHull: Record<string, number> = {};
+        for (const lot of o.survivorDamage) woundedByHull[lot.hull] = (woundedByHull[lot.hull] ?? 0) + lot.count;
+        for (const [h, n] of Object.entries(woundedByHull)) expect(n).toBeLessThanOrEqual(o.survivors[h as keyof typeof o.survivors] ?? 0);
+      }
+      // Nothing is lost between the engine's ships and the report.
+      expect(sum(Object.fromEntries(out.flatMap((o) => Object.entries(o.sent))))).toBeGreaterThan(0);
+      expect(out.reduce((n, o) => n + sum(o.sent), 0)).toBe(sim.ships.length);
+      expect(out.reduce((n, o) => n + sum(o.losses), 0)).toBe(sim.ships.filter((x) => !x.alive && !x.escaped).length);
+      expect(out.reduce((n, o) => n + sum(o.retreated), 0)).toBe(sim.ships.filter((x) => x.escaped).length);
+    });
+
+    it('a ship that escaped is a survivor and retreated; a dead one is a loss', () => {
+      const sim = combat2d.createCombatSim({
+        stacks: [createStackInput('A', 'p', 's', fleet({ SNIPER: 3 })), createStackInput('B', 'q', 't', fleet({ SNIPER: 1 }))],
+      });
+      const [a, b] = sim.ships.filter((x) => x.stackId === 's');
+      a!.alive = false;
+      a!.escaped = true;
+      b!.alive = false;
+      b!.hp = 0;
+      const out = stackOutcomes(sim)[0]!;
+      expect(out).toMatchObject({ sent: { SNIPER: 3 }, survivors: { SNIPER: 2 }, retreated: { SNIPER: 1 }, losses: { SNIPER: 1 } });
+    });
+
+    it('carries no second extraction', () => {
+      expect('extractCombat2DDamageLots' in combat2d).toBe(false);
+    });
   });
 });

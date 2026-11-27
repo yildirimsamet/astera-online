@@ -9,7 +9,6 @@ import {
   createStackInput,
   emptyFleetCounts,
   evaluateCombat2DEscape,
-  extractCombat2DDamageLots,
   isFleetRecovering,
   resolveCombat2DGrade,
   resourceValue,
@@ -18,6 +17,7 @@ import {
   targetClassLootMultiplier,
   fleetEntityCount,
   type FleetCounts,
+  stackOutcomes,
 } from '../src/combat2d/index.js';
 
 function fleet(partial: Partial<FleetCounts>): FleetCounts {
@@ -198,13 +198,14 @@ describe('Astera Combat 2D — Faz 0d / Sürüm 1 Core Rules (Grade, O5 Loot, O6
     swarmA[2]!.hp = swarmA[2]!.maxHp / 2;
     sim.ships.find((s) => s.team === 'A' && s.type === 'THORN')!.hp = 50;
 
-    const extracted = extractCombat2DDamageLots(sim, 'sA');
-    expect(extracted.survivingCounts.SHIELD).toBe(2);
-    expect(extracted.survivingCounts.SWARM).toBe(8); // a drone is a ship: the 2 dead are lost, not folded into a pack
-    expect(extracted.lots.some((l) => l.hull === 'THORN')).toBe(false); // ground never listed!
-    const shieldLot = extracted.lots.find((l) => l.hull === 'SHIELD');
+    const extracted = stackOutcomes(sim).find((o) => o.stackId === 'sA')!;
+    expect(extracted.survivors.SHIELD).toBe(2);
+    expect(extracted.survivors.SWARM).toBe(8);
+    expect(extracted.losses.SWARM).toBe(2); // a drone is a ship: the 2 dead are lost, not folded into a pack
+    expect(extracted.survivorDamage.some((l) => l.hull === 'THORN')).toBe(false); // ground never listed!
+    const shieldLot = extracted.survivorDamage.find((l) => l.hull === 'SHIELD');
     expect(shieldLot?.damageBp).toBe(5000);
-    const swarmLots = extracted.lots.filter((l) => l.hull === 'SWARM');
+    const swarmLots = extracted.survivorDamage.filter((l) => l.hull === 'SWARM');
     expect(swarmLots).toEqual([{ hull: 'SWARM', count: 1, damageBp: 5000, remainderBp: 0 }]); // only the wounded drone
   });
 

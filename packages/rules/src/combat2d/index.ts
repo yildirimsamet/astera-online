@@ -9,5 +9,5 @@ export * from './summary.js';
 export * from './replay.js';
 export * from './outcome.js';
 export * from './bounty.js';
-export * from './damageLots.js';
+export * from './stackOutcome.js';
 export * from './scaleAndEscape.js';
