@@ -3,7 +3,6 @@ import { computeLoot, NO_LOOT, type Loot } from '../loot.js';
 import { pvpBalanceForTier, type PvpBalance } from '../pvpBalance.js';
 import type { Grade, Resources } from '../types.js';
 import { SHIP_ECONOMY, resourceValue } from './constants.js';
-import { shipBp } from './targeting.js';
 import type { CombatSimState, CombatSimSummary } from './types.js';
 
 export type TargetClass = 'WEAK' | 'EASY' | 'PEER' | 'STRONG' | 'NPC';
@@ -52,9 +51,8 @@ export function resolveCombat2DGrade(
       atkStandingUnits += 1;
     } else {
       defStandingUnits += 1;
-      const bp = shipBp(s);
       const eco = SHIP_ECONOMY[s.type];
-      defStandingValue += resourceValue(eco.alloy, eco.crystal, eco.deuterium) / Math.max(1, bp.spawnCount);
+      defStandingValue += resourceValue(eco.alloy, eco.crystal, eco.deuterium);
     }
   }
 

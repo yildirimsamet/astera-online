@@ -136,7 +136,7 @@ export function spawnStackShips(
     ) => {
       if (unitCount <= 0) return;
       const bp = bps[type];
-      const isSwarm = bp.spawnCount > 1;
+      const isSwarm = bp.drone;
       const colStep = isSwarm ? 0.55 : bp.radius * 2.4;
       const yStepMax = isSwarm ? 0.72 : Math.max(0.85, bp.radius * 2.75);
       const bandH = Math.max(1.2, yMax - yMin);
@@ -159,7 +159,7 @@ export function spawnStackShips(
     };
 
     for (const type of SHIP_TYPE_ORDER) {
-      const totalUnits = Math.max(0, Math.floor(stack.counts[type])) * Math.max(1, bps[type].spawnCount);
+      const totalUnits = Math.max(0, Math.floor(stack.counts[type]));
       if (totalUnits <= 0) continue;
       const slot = stackRt.slots[type];
       const baseCanonicalX = depthCanonicalX(slot.depth, type);
@@ -206,9 +206,9 @@ export function spawnStackShips(
     }
   };
 
-  spawnGrid('SHIELD', Math.max(0, Math.floor(stack.counts.SHIELD)) * Math.max(1, bps.SHIELD.spawnCount), canonicalFrontX, 1.2, 1.35, 3.0);
+  spawnGrid('SHIELD', Math.max(0, Math.floor(stack.counts.SHIELD)), canonicalFrontX, 1.2, 1.35, 3.0);
 
-  const swarmUnits = Math.max(0, Math.floor(stack.counts.SWARM)) * Math.max(1, bps.SWARM.spawnCount);
+  const swarmUnits = Math.max(0, Math.floor(stack.counts.SWARM));
   if (swarmUnits > 0) {
     const baseCanonicalX = canonicalFrontX + 1.2;
     const usableH = Math.max(2.5, arenaHeight - 1.5);
@@ -226,18 +226,18 @@ export function spawnStackShips(
     }
   }
 
-  spawnGrid('REPAIR', Math.max(0, Math.floor(stack.counts.REPAIR)) * Math.max(1, bps.REPAIR.spawnCount), canonicalFrontX - 1.7, 0.9, 1.15, 3.2);
-  spawnGrid('EMP', Math.max(0, Math.floor(stack.counts.EMP)) * Math.max(1, bps.EMP.spawnCount), canonicalFrontX - 1.2, 0.95, 1.2, 2.8);
-  spawnGrid('VORTEX', Math.max(0, Math.floor(stack.counts.VORTEX)) * Math.max(1, bps.VORTEX.spawnCount), canonicalFrontX - 2.0, 0.95, 1.18, 2.8);
-  spawnGrid('BOMBER', Math.max(0, Math.floor(stack.counts.BOMBER)) * Math.max(1, bps.BOMBER.spawnCount), canonicalFrontX - 2.55, 0.95, 1.12, 2.8);
-  spawnGrid('SNIPER', Math.max(0, Math.floor(stack.counts.SNIPER)) * Math.max(1, bps.SNIPER.spawnCount), canonicalFrontX - 3.25, 0.9, 1.05, 2.6);
+  spawnGrid('REPAIR', Math.max(0, Math.floor(stack.counts.REPAIR)), canonicalFrontX - 1.7, 0.9, 1.15, 3.2);
+  spawnGrid('EMP', Math.max(0, Math.floor(stack.counts.EMP)), canonicalFrontX - 1.2, 0.95, 1.2, 2.8);
+  spawnGrid('VORTEX', Math.max(0, Math.floor(stack.counts.VORTEX)), canonicalFrontX - 2.0, 0.95, 1.18, 2.8);
+  spawnGrid('BOMBER', Math.max(0, Math.floor(stack.counts.BOMBER)), canonicalFrontX - 2.55, 0.95, 1.12, 2.8);
+  spawnGrid('SNIPER', Math.max(0, Math.floor(stack.counts.SNIPER)), canonicalFrontX - 3.25, 0.9, 1.05, 2.6);
 
   // 3 Fixed Ground Defense Turrets (positioned cleanly inside home Aegis dome!)
   spawnGrid('BASTION', Math.max(0, Math.floor(stack.counts.BASTION)), canonicalFrontX - 0.55, 1.4, 1.75, 3.0);
   spawnGrid('THORN', Math.max(0, Math.floor(stack.counts.THORN)), canonicalFrontX - 1.7, 1.1, 1.35, 2.6);
   spawnGrid('HARPOON', Math.max(0, Math.floor(stack.counts.HARPOON)), canonicalFrontX - 3.35, 1.15, 1.45, 2.6);
 
-  const assassinUnits = Math.max(0, Math.floor(stack.counts.ASSASSIN)) * Math.max(1, bps.ASSASSIN.spawnCount);
+  const assassinUnits = Math.max(0, Math.floor(stack.counts.ASSASSIN));
   if (assassinUnits > 0) {
     const baseCanonicalX = canonicalFrontX - 0.9;
     // Use canonicalFrontX (symmetric for BOTH A and B!)

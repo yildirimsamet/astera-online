@@ -30,9 +30,8 @@ export function createCombatSim(config: CombatSimConfig): CombatSimState {
       if (!bps[type].isGround) {
         initialValue += count * resourceValue(eco.alloy, eco.crystal, eco.deuterium);
       }
-      const spawned = count * Math.max(1, bps[type].spawnCount);
-      if (s.team === 'A') unitsA += spawned;
-      else unitsB += spawned;
+      if (s.team === 'A') unitsA += count;
+      else unitsB += count;
     }
     stacks.push({
       stackIdx: i,
@@ -130,9 +129,8 @@ function decideWinner(state: CombatSimState): TeamId | 'DRAW' {
   let ehpB = 0;
   for (const s of state.ships) {
     if (!s.alive) continue;
-    const bp = shipBp(s);
     const eco = SHIP_ECONOMY[s.type];
-    const unitVal = resourceValue(eco.alloy, eco.crystal, eco.deuterium) / Math.max(1, bp.spawnCount);
+    const unitVal = resourceValue(eco.alloy, eco.crystal, eco.deuterium);
     if (s.team === 'A') {
       aliveValA += unitVal;
       ehpA += s.hp + s.shield;

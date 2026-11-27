@@ -27,7 +27,7 @@ export function checkRetreatThresholds(state: CombatSimState): Uint8Array {
       // Ground turrets NEVER count toward mobile retreat threshold and NEVER retreat!
       if (bp.isGround) continue;
       const eco = SHIP_ECONOMY[s.type];
-      const uVal = resourceValue(eco.alloy, eco.crystal, eco.deuterium) / Math.max(1, bp.spawnCount);
+      const uVal = resourceValue(eco.alloy, eco.crystal, eco.deuterium);
       if (!s.alive && !s.escaped) {
         stackEffLost[s.stackIdx] = stackEffLost[s.stackIdx]! + uVal;
       } else if (s.alive) {

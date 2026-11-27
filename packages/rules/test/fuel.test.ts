@@ -21,6 +21,7 @@ import {
   type Fleet,
   type MobileHullId,
 } from '../src/index.js';
+import { LIVE_MOBILE_HULLS } from './fixtures/liveLine.js';
 
 /** A neighbourhood raid: the tempo the hull speeds were set against. */
 const NEIGHBOUR = 600;
@@ -270,7 +271,8 @@ describe('D195 fuel by hull value', () => {
   it('leaves the cheapest warship the least fuel-efficient one', () => {
     const power = (id: MobileHullId): number =>
       Math.sqrt(HULLS[id].atk * HULLS[id].hp) / hullFuelMass(id);
-    const warships = MOBILE_HULLS.filter((id) => HULLS[id].atk > 0);
+    // The legacy line: a physical hull's atk/hp are only a value reading, not its fight.
+    const warships = LIVE_MOBILE_HULLS.filter((id) => HULLS[id].atk > 0);
     for (const id of warships) {
       if (id === 'DART') continue;
       expect(power(id), id).toBeGreaterThan(power('DART'));

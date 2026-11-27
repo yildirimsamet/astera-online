@@ -26,9 +26,7 @@ export const RETREAT_RECOVERY_MINUTES = 60;
 export const RETREAT_RECOVERY_MS = RETREAT_RECOVERY_MINUTES * 60 * 1000;
 
 export function unitEntityWeight(type: ShipTypeId): number {
-  const bp = DEFAULT_SHIP_BLUEPRINTS[type];
-  if (bp.isGround) return 0;
-  return Math.max(1, bp.spawnCount);
+  return DEFAULT_SHIP_BLUEPRINTS[type].isGround ? 0 : 1;
 }
 
 export function fleetEntityCount(counts: FleetCounts): number {

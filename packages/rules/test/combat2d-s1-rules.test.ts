@@ -60,7 +60,7 @@ describe('Astera Combat 2D — Faz 0d / Sürüm 1 Core Rules (Grade, O5 Loot, O6
     const aegisHoldSim = runCombatSim(
       createCombatSim({
         stacks: [
-          createStackInput('A', 'atk', 'sA', fleet({ SWARM: 4 })),
+          createStackInput('A', 'atk', 'sA', fleet({ SWARM: 20 })),
           createStackInput('B', 'def', 'sB', fleet({ SHIELD: 2, THORN: 3 })),
         ],
         aegis: { B: { maxShield: 3000 } },
@@ -194,33 +194,34 @@ describe('Astera Combat 2D — Faz 0d / Sürüm 1 Core Rules (Grade, O5 Loot, O6
     // Extract damage lots after battle: wounded survivors get damageBp > 0, ground turrets NEVER listed!
     const sim = createCombatSim({
       stacks: [
-        createStackInput('A', 'pA', 'sA', fleet({ SHIELD: 2, SWARM: 2, THORN: 2 })),
+        createStackInput('A', 'pA', 'sA', fleet({ SHIELD: 2, SWARM: 10, THORN: 2 })),
         createStackInput('B', 'pB', 'sB', fleet({ SNIPER: 1 })),
       ],
     });
-    // Manually wound 1 Kalkan to 50% HP, kill 2 of 10 Swarm drones (8 left = 1 full + 3/5 partial), wound 1 THORN
+    // Manually wound 1 Kalkan to 50% HP, kill 2 of 10 Swarm drones and wound a third, wound 1 THORN
     sim.ships.find((s) => s.team === 'A' && s.type === 'SHIELD')!.hp = 160;
     const swarmA = sim.ships.filter((s) => s.team === 'A' && s.type === 'SWARM');
     swarmA[0]!.alive = false;
     swarmA[0]!.hp = 0;
     swarmA[1]!.alive = false;
     swarmA[1]!.hp = 0;
+    swarmA[2]!.hp = swarmA[2]!.maxHp / 2;
     sim.ships.find((s) => s.team === 'A' && s.type === 'THORN')!.hp = 50;
 
     const extracted = extractCombat2DDamageLots(sim, 'sA');
     expect(extracted.survivingCounts.SHIELD).toBe(2);
-    expect(extracted.survivingCounts.SWARM).toBe(2); // 1 healthy pkg + 1 damaged (3/5 drones -> 4000 bp)
+    expect(extracted.survivingCounts.SWARM).toBe(8); // a drone is a ship: the 2 dead are lost, not folded into a pack
     expect(extracted.lots.some((l) => l.type === 'THORN')).toBe(false); // ground never listed!
     const shieldLot = extracted.lots.find((l) => l.type === 'SHIELD');
     expect(shieldLot?.damageBp).toBe(5000);
-    const swarmLot = extracted.lots.find((l) => l.type === 'SWARM');
-    expect(swarmLot?.damageBp).toBe(4000); // exact 2/5 missing drones = 40% damageBp (no free resurrection!)
+    const swarmLots = extracted.lots.filter((l) => l.type === 'SWARM');
+    expect(swarmLots).toEqual([{ type: 'SWARM', count: 1, damageBp: 5000 }]); // only the wounded drone
   });
 
   it('S1-5 (Scale 200-500 Cap, ESCAPE 3× & 60m Recovery): enforces entity/drone cap, economic 3× ESCAPE with dry-run, and 60-minute recovery window', () => {
     // 1. Bodies are counted with Swarm drones (the Hangar's own room does the capping, step 2.1 K4).
-    expect(fleetEntityCount(fleet({ SHIELD: 20, SNIPER: 30, SWARM: 10 }))).toBe(100);
-    expect(fleetEntityCount(fleet({ SWARM: 200, THORN: 4 }))).toBe(1000);
+    expect(fleetEntityCount(fleet({ SHIELD: 20, SNIPER: 30, SWARM: 50 }))).toBe(100);
+    expect(fleetEntityCount(fleet({ SWARM: 1000, THORN: 4 }))).toBe(1000);
 
     // 2. ESCAPE (3× economic ratio + DECISIVE dry-run + fuel check)
     const escYes = evaluateCombat2DEscape({

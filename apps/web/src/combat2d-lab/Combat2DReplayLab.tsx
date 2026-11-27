@@ -65,8 +65,8 @@ const REPLAY_PRESETS: readonly ReplayPreset[] = [
     desc: '400 bireysel gemi + 3.000 Aegis: sunucuda 5 Hz kaydedilip mobilde/masaüstünde 60 FPS interpolasyonla oynatılır.',
     config: {
       stacks: [
-        createStackInput('A', 'pA', 'sA', fleet({ SHIELD: 25, SNIPER: 30, ASSASSIN: 25, SWARM: 10, BOMBER: 25, REPAIR: 15, VORTEX: 15, EMP: 15 })),
-        createStackInput('B', 'pB', 'sB', fleet({ SHIELD: 22, SNIPER: 32, ASSASSIN: 28, SWARM: 10, BOMBER: 24, REPAIR: 16, VORTEX: 14, EMP: 14 })),
+        createStackInput('A', 'pA', 'sA', fleet({ SHIELD: 25, SNIPER: 30, ASSASSIN: 25, SWARM: 50, BOMBER: 25, REPAIR: 15, VORTEX: 15, EMP: 15 })),
+        createStackInput('B', 'pB', 'sB', fleet({ SHIELD: 22, SNIPER: 32, ASSASSIN: 28, SWARM: 50, BOMBER: 24, REPAIR: 16, VORTEX: 14, EMP: 14 })),
       ],
       aegis: { B: { maxShield: 3000 } },
     },

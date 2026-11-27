@@ -76,79 +76,36 @@ export interface ExtractedStackDamage {
 }
 
 /**
- * Extracts surviving fleet counts and permanent `HpDamageLots` for a given `stackId` after combat:
- * - Ground turrets (`isGround`) are NEVER emitted as damage lots (they use 70% free `defenceSalvage`).
- * - Swarm (`spawnCount > 1`): dead drones are NEVER cheaply resurrected — partial packages carry
- *   exact missing drone HP as `damageBp` (`e.g., 3/5 drones alive -> 4000 bp`), billed linearly on repair.
+ * Extracts surviving fleet counts and permanent `HpDamageLots` for a given `stackId` after combat.
+ * Every body is one ship, a Swarm drone too (owner, 2026-11-28), so a dead drone is simply lost.
+ * Ground turrets (`isGround`) are NEVER emitted as damage lots (they use 70% free `defenceSalvage`).
  */
 export function extractCombat2DDamageLots(state: CombatSimState, stackId: string): ExtractedStackDamage {
   const survivingCounts = emptyFleetCounts();
-  const lots: Combat2DDamageLot[] = [];
-
-  const byType = new Map<ShipTypeId, { spawnCount: number; maxHp: number; hps: number[] }>();
+  const buckets = new Map<ShipTypeId, Map<number, number>>();
 
   for (const s of state.ships) {
     if (s.stackId !== stackId) continue;
     if (!s.alive && !s.escaped) continue;
-    const bp = shipBp(s);
-    if (bp.isGround) {
-      survivingCounts[s.type] += 1;
-      continue;
+    survivingCounts[s.type] += 1;
+    if (shipBp(s).isGround) continue;
+    const hp = Math.max(0, Math.min(s.maxHp, s.hp));
+    const dmgBp = Math.min(
+      COMBAT2D_DESTROYED_BP - 1,
+      Math.max(0, Math.round((1 - hp / s.maxHp) * COMBAT2D_DESTROYED_BP)),
+    );
+    if (dmgBp <= 0) continue;
+    let byBp = buckets.get(s.type);
+    if (!byBp) {
+      byBp = new Map();
+      buckets.set(s.type, byBp);
     }
-    let entry = byType.get(s.type);
-    if (!entry) {
-      entry = { spawnCount: Math.max(1, bp.spawnCount), maxHp: s.maxHp, hps: [] };
-      byType.set(s.type, entry);
-    }
-    entry.hps.push(Math.max(0, Math.min(s.maxHp, s.hp)));
+    byBp.set(dmgBp, (byBp.get(dmgBp) ?? 0) + 1);
   }
 
+  const lots: Combat2DDamageLot[] = [];
   for (const type of SHIP_TYPE_ORDER) {
-    const entry = byType.get(type);
-    if (!entry || entry.hps.length === 0) continue;
-
-    if (entry.spawnCount === 1) {
-      survivingCounts[type] = entry.hps.length;
-      const bpBuckets = new Map<number, number>();
-      for (const hp of entry.hps) {
-        const dmgBp = Math.min(
-          COMBAT2D_DESTROYED_BP - 1,
-          Math.max(0, Math.round((1 - hp / entry.maxHp) * COMBAT2D_DESTROYED_BP)),
-        );
-        if (dmgBp > 0) {
-          bpBuckets.set(dmgBp, (bpBuckets.get(dmgBp) ?? 0) + 1);
-        }
-      }
-      for (const [damageBp, count] of bpBuckets.entries()) {
-        lots.push({ type, count, damageBp });
-      }
-    } else {
-      // Swarm packages: sort highest HP first so full packages stay clean and partial losses concentrate honestly!
-      entry.hps.sort((a, b) => b - a);
-      const pkgSize = entry.spawnCount;
-      const pkgMaxHp = pkgSize * entry.maxHp;
-      const totalPackages = Math.ceil(entry.hps.length / pkgSize);
-      survivingCounts[type] = totalPackages;
-
-      const bpBuckets = new Map<number, number>();
-      for (let p = 0; p < totalPackages; p++) {
-        let pkgHp = 0;
-        const start = p * pkgSize;
-        const end = Math.min(entry.hps.length, start + pkgSize);
-        for (let k = start; k < end; k++) pkgHp += entry.hps[k]!;
-        const dmgBp = Math.min(
-          COMBAT2D_DESTROYED_BP - 1,
-          Math.max(0, Math.round((1 - pkgHp / pkgMaxHp) * COMBAT2D_DESTROYED_BP)),
-        );
-        if (dmgBp > 0) {
-          bpBuckets.set(dmgBp, (bpBuckets.get(dmgBp) ?? 0) + 1);
-        }
-      }
-      for (const [damageBp, count] of bpBuckets.entries()) {
-        lots.push({ type, count, damageBp });
-      }
-    }
+    for (const [damageBp, count] of buckets.get(type) ?? []) lots.push({ type, count, damageBp });
   }
-
   return { survivingCounts, lots };
 }

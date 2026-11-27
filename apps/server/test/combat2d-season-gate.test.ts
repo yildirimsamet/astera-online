@@ -47,6 +47,14 @@ describe('the physical season gate', () => {
     await buildUnits(f.db, mine, 'COURIER', 1, f.clock);
   });
 
+  it('sells Swarm drones in packs of five (owner 2026-11-28)', async () => {
+    await ruleset(RS);
+    await setLevel(f.db, mine, 'HANGAR', 10);
+    await expect(buildUnits(f.db, mine, 'SWARM', 3, f.clock))
+      .rejects.toMatchObject({ code: 'BUILD_PACK' });
+    await buildUnits(f.db, mine, 'SWARM', 10, f.clock);
+  });
+
   it('refuses a physical warship in a season dealt before it', async () => {
     await ruleset(RS - 1);
     await expect(buildUnits(f.db, mine, 'SNIPER', 1, f.clock))

@@ -1,5 +1,4 @@
 import { COMBAT2D_CONSTANTS, SHIP_ECONOMY, SHIP_TYPE_ORDER, resourceValue } from './constants.js';
-import { shipBp } from './targeting.js';
 import type {
   CombatSimState,
   CombatSimSummary,
@@ -15,11 +14,11 @@ function zeroRes(): ResourceCost {
   return { alloy: 0, crystal: 0, deuterium: 0, value: 0 };
 }
 
-function addUnitRes(target: ResourceCost, type: ShipTypeId, unitFraction: number): void {
+function addUnitRes(target: ResourceCost, type: ShipTypeId): void {
   const eco = SHIP_ECONOMY[type];
-  target.alloy += eco.alloy * unitFraction;
-  target.crystal += eco.crystal * unitFraction;
-  target.deuterium += eco.deuterium * unitFraction;
+  target.alloy += eco.alloy;
+  target.crystal += eco.crystal;
+  target.deuterium += eco.deuterium;
 }
 
 function finalizeRes(r: ResourceCost): ResourceCost {
@@ -94,10 +93,8 @@ export function summarizeCombatSim(state: CombatSimState): CombatSimSummary {
   const teams: Record<TeamId, TeamSummary> = { A: makeTeam('A'), B: makeTeam('B') };
 
   for (const s of state.ships) {
-    const bp = shipBp(s);
-    const unitFrac = 1 / Math.max(1, bp.spawnCount);
     const eco = SHIP_ECONOMY[s.type];
-    const uVal = resourceValue(eco.alloy, eco.crystal, eco.deuterium) * unitFrac;
+    const uVal = resourceValue(eco.alloy, eco.crystal, eco.deuterium);
     const survived = s.alive || s.escaped;
 
     const tm = teams[s.team];
@@ -106,7 +103,7 @@ export function summarizeCombatSim(state: CombatSimState): CombatSimSummary {
 
     tm.unitsInitial += 1;
     tm.valueInitial += uVal;
-    addUnitRes(tm.resourcesInitial, s.type, unitFrac);
+    addUnitRes(tm.resourcesInitial, s.type);
 
     stSum.unitsInitial += 1;
     stSum.valueInitial += uVal;
@@ -126,7 +123,7 @@ export function summarizeCombatSim(state: CombatSimState): CombatSimSummary {
     } else {
       tm.unitsDestroyed += 1;
       tm.valueLost += uVal;
-      addUnitRes(tm.resourcesLost, s.type, unitFrac);
+      addUnitRes(tm.resourcesLost, s.type);
       stSum.unitsDestroyed += 1;
       stSum.valueLost += uVal;
       row.destroyed += 1;

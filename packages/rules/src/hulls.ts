@@ -1,4 +1,4 @@
-import { profileHull } from './economy-profile.js';
+import { SWARM_PACK, profileHull } from './economy-profile.js';
 import { COMBAT, PROSPECTOR } from './constants.js';
 import { cargoMult, hullTech } from './tech.js';
 import type { TechLevels } from './tech.js';
@@ -166,7 +166,7 @@ export const HULLS: Record<HullId, Hull> = {
   SHIELD: { id: 'SHIELD', name: 'Shield', tier: null, family: 'PHYSICAL', profile: 'PHYSICAL', cls: 'PHYSICAL', atk: 0, hp: 0, speed: 0, cargo: 0, alloy: 1040, crystal: 320, deuterium: 10, minShipyard: 1, requiredResearch: [], ground: false },
   SNIPER: { id: 'SNIPER', name: 'Sniper', tier: null, family: 'PHYSICAL', profile: 'PHYSICAL', cls: 'PHYSICAL', atk: 0, hp: 0, speed: 0, cargo: 0, alloy: 520, crystal: 240, deuterium: 0, minShipyard: 1, requiredResearch: [], ground: false },
   ASSASSIN: { id: 'ASSASSIN', name: 'Assassin', tier: null, family: 'PHYSICAL', profile: 'PHYSICAL', cls: 'PHYSICAL', atk: 0, hp: 0, speed: 0, cargo: 0, alloy: 460, crystal: 190, deuterium: 5, minShipyard: 2, requiredResearch: [], ground: false },
-  SWARM: { id: 'SWARM', name: 'Swarm', tier: null, family: 'PHYSICAL', profile: 'PHYSICAL', cls: 'PHYSICAL', atk: 0, hp: 0, speed: 0, cargo: 0, alloy: 840, crystal: 80, deuterium: 0, minShipyard: 1, requiredResearch: [], ground: false },
+  SWARM: { id: 'SWARM', name: 'Swarm', tier: null, family: 'PHYSICAL', profile: 'PHYSICAL', cls: 'PHYSICAL', atk: 0, hp: 0, speed: 0, cargo: 0, alloy: 168, crystal: 16, deuterium: 0, minShipyard: 1, requiredResearch: [], ground: false },
   BOMBER: { id: 'BOMBER', name: 'Bomber', tier: null, family: 'PHYSICAL', profile: 'PHYSICAL', cls: 'PHYSICAL', atk: 0, hp: 0, speed: 0, cargo: 0, alloy: 520, crystal: 160, deuterium: 5, minShipyard: 2, requiredResearch: [], ground: false },
   REPAIR: { id: 'REPAIR', name: 'Repair', tier: null, family: 'PHYSICAL', profile: 'PHYSICAL', cls: 'PHYSICAL', atk: 0, hp: 0, speed: 0, cargo: 0, alloy: 300, crystal: 270, deuterium: 5, minShipyard: 3, requiredResearch: [], ground: false },
   VORTEX: { id: 'VORTEX', name: 'Vortex', tier: null, family: 'PHYSICAL', profile: 'PHYSICAL', cls: 'PHYSICAL', atk: 0, hp: 0, speed: 0, cargo: 0, alloy: 220, crystal: 230, deuterium: 10, minShipyard: 4, requiredResearch: [], ground: false },
@@ -199,6 +199,8 @@ export const FLEET_V2_HULLS: readonly MobileHullId[] = MOBILE_HULLS;
 export const PHYSICAL_HULLS: readonly PhysicalHullId[] = ALL_HULLS.filter(
   (id): id is PhysicalHullId => HULLS[id].family === 'PHYSICAL',
 );
+/** How many the yard builds per order step: a Swarm is sold in packs of five drones. */
+export const hullBuildBatch = (id: HullId): number => (id === 'SWARM' ? SWARM_PACK : 1);
 export const COMBAT_HULLS: readonly MobileHullId[] = MOBILE_HULLS.filter(
   (id) => HULLS[id].cls !== 'SUPPORT',
 );

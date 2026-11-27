@@ -6,8 +6,10 @@ import {
   HULLS,
   PHYSICAL_HULLS,
   RESEARCH_PROJECT_IDS,
+  SWARM_PACK,
   counterMult,
   hangarCapacity,
+  hullBuildBatch,
   hullBulk,
   hullFuelMass,
   hullOfferedInRuleset,
@@ -18,7 +20,6 @@ import {
 } from '../src/index.js';
 import * as combat2d from '../src/combat2d/index.js';
 import {
-  DEFAULT_SHIP_BLUEPRINTS,
   MOBILE_SHIP_TYPES,
   SHIP_ECONOMY,
   SHIP_TYPE_ORDER,
@@ -35,7 +36,8 @@ const LEGACY_COMBAT: readonly HullId[] = [
 const LOGISTICS: readonly HullId[] = ['COURIER', 'WAYFARER', 'ATLAS', 'ARGOSY', 'GARBAGE_COLLECTOR', 'PROSPECTOR'];
 const GROUND: readonly HullId[] = ['THORN', 'HARPOON', 'BASTION'];
 
-/** The plan's ×1 recipes (owner decision 6, 2026-11-27): 100p = 1,000 A+2C+32D. */
+/** The plan's ×1 recipes (owner decision 6, 2026-11-27): 100p = 1,000 A+2C+32D. The Swarm row is
+ *  the five-drone pack the yard sells; the catalogue prices one drone (owner, 2026-11-28). */
 const PLAN_RECIPES = {
   SHIELD: { yard: 1, alloy: 1040, crystal: 320, deuterium: 10, p: 200 },
   SNIPER: { yard: 1, alloy: 520, crystal: 240, deuterium: 0, p: 100 },
@@ -57,9 +59,10 @@ describe('combat2d catalog (step 2.1)', () => {
       expect(hull.family).toBe('PHYSICAL');
       expect(hull.cls).toBe('PHYSICAL');
       expect(hull.ground).toBe(false);
-      expect({ alloy: hull.alloy, crystal: hull.crystal, deuterium: hull.deuterium })
+      const pack = hullBuildBatch(id);
+      expect({ alloy: hull.alloy * pack, crystal: hull.crystal * pack, deuterium: hull.deuterium * pack })
         .toEqual({ alloy: recipe.alloy, crystal: recipe.crystal, deuterium: recipe.deuterium });
-      expect(resourceValue(hull)).toBe(recipe.p * 10);
+      expect(resourceValue(hull) * pack).toBe(recipe.p * 10);
       expect(hull.requiredResearch).toEqual([]);
       expect(hull.minShipyard).toBe(recipe.yard);
     }
@@ -92,17 +95,21 @@ describe('combat2d catalog (step 2.1)', () => {
     for (const id of PHYSICAL_HULLS) expect(HULLS[id].cargo).toBeGreaterThan(0);
   });
 
-  it('K4: one Hangar rule — about 200 single ships fit a Hangar 10, a Swarm takes five berths, fuel ignores berths', () => {
+  it('K4: one Hangar rule — every body, a drone too, takes one berth; about 200 fit a Hangar 10', () => {
     const fit = (id: HullId) => Math.floor(hangarCapacity(10) / hullBulk(id));
-    for (const id of PHYSICAL_HULLS) {
-      const drones = DEFAULT_SHIP_BLUEPRINTS[id].spawnCount;
-      expect(hullBulk(id)).toBe(hullBulk('SNIPER') * drones);
-    }
+    for (const id of PHYSICAL_HULLS) expect(hullBulk(id)).toBe(hullBulk('SNIPER'));
     expect(fit('SNIPER')).toBeGreaterThanOrEqual(190);
     expect(fit('SNIPER')).toBeLessThanOrEqual(210);
-    expect(fit('SWARM')).toBe(Math.floor(hangarCapacity(10) / (hullBulk('SNIPER') * 5)));
-    // Fuel is priced off value and trip: a Swarm (same value, same trip as an Assassin) burns the same.
-    expect(hullFuelMass('SWARM')).toBe(hullFuelMass('ASSASSIN'));
+    // A pack of five drones (same value, same trip as an Assassin) burns and carries what one Assassin does.
+    const packFuel = hullFuelMass('SWARM') * SWARM_PACK;
+    expect(packFuel).toBeGreaterThanOrEqual(hullFuelMass('ASSASSIN'));
+    expect(packFuel).toBeLessThanOrEqual(hullFuelMass('ASSASSIN') + SWARM_PACK - 1);
+    expect(Math.abs(HULLS.SWARM.cargo * SWARM_PACK - HULLS.ASSASSIN.cargo)).toBeLessThanOrEqual(SWARM_PACK);
+  });
+
+  it('K4b: the yard sells the Swarm in packs of five and every other hull one by one', () => {
+    expect(SWARM_PACK).toBe(5);
+    for (const id of ALL_HULLS) expect(hullBuildBatch(id)).toBe(id === 'SWARM' ? SWARM_PACK : 1);
   });
 
   it('K5: a season offers either the physical line or the legacy line, never both', () => {
@@ -134,7 +141,7 @@ describe('combat2d catalog (step 2.1)', () => {
   it('K8: the engine carries no second capacity rule, only the entity count the CPU cap needs', () => {
     expect('hangarEntityCapacity' in combat2d).toBe(false);
     expect('validateFleetCapacity' in combat2d).toBe(false);
-    expect(combat2d.unitEntityWeight('SWARM')).toBe(5);
+    expect(combat2d.unitEntityWeight('SWARM')).toBe(1);
     expect(combat2d.unitEntityWeight('THORN')).toBe(0);
   });
 

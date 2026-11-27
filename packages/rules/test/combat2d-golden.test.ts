@@ -23,8 +23,8 @@ function fleet(partial: Partial<FleetCounts>): FleetCounts {
 const SCENARIOS: Record<string, () => CombatSimConfig> = {
   epic200v200: () => ({
     stacks: [
-      createStackInput('A', 'pA', 'sA', fleet({ SHIELD: 25, SNIPER: 30, ASSASSIN: 25, SWARM: 10, BOMBER: 25, REPAIR: 15, VORTEX: 15, EMP: 15 })),
-      createStackInput('B', 'pB', 'sB', fleet({ SHIELD: 22, SNIPER: 32, ASSASSIN: 28, SWARM: 10, BOMBER: 24, REPAIR: 16, VORTEX: 14, EMP: 14 })),
+      createStackInput('A', 'pA', 'sA', fleet({ SHIELD: 25, SNIPER: 30, ASSASSIN: 25, SWARM: 50, BOMBER: 25, REPAIR: 15, VORTEX: 15, EMP: 15 })),
+      createStackInput('B', 'pB', 'sB', fleet({ SHIELD: 22, SNIPER: 32, ASSASSIN: 28, SWARM: 50, BOMBER: 24, REPAIR: 16, VORTEX: 14, EMP: 14 })),
     ],
   }),
   siegeAegisTurrets: () => ({
@@ -36,7 +36,7 @@ const SCENARIOS: Record<string, () => CombatSimConfig> = {
   }),
   stealthAndTaunt: () => ({
     stacks: [
-      createStackInput('A', 'a', 'a', fleet({ ASSASSIN: 12, SWARM: 6 }), { formation: 'WING_PINCER' }),
+      createStackInput('A', 'a', 'a', fleet({ ASSASSIN: 12, SWARM: 30 }), { formation: 'WING_PINCER' }),
       createStackInput('B', 'b', 'b', fleet({ SHIELD: 4, SNIPER: 6, REPAIR: 3, THORN: 2 }), { formation: 'BACK_GUARD' }),
     ],
   }),
@@ -51,7 +51,7 @@ const SCENARIOS: Record<string, () => CombatSimConfig> = {
   }),
   multiOwnerJoint: () => ({
     stacks: [
-      createStackInput('A', 'raider1', 'r1', fleet({ SWARM: 8, ASSASSIN: 4 })),
+      createStackInput('A', 'raider1', 'r1', fleet({ SWARM: 40, ASSASSIN: 4 })),
       createStackInput('A', 'raider2', 'r2', fleet({ SNIPER: 6, EMP: 2 }), { retreatThreshold: 0.5 }),
       createStackInput('B', 'host', 'host', fleet({ SHIELD: 3, BOMBER: 4, BASTION: 1 })),
       createStackInput('B', 'ally', 'ally', fleet({ REPAIR: 3, SNIPER: 3 })),

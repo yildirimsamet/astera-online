@@ -110,7 +110,7 @@ export function prepareTickSpatialData(state: CombatSimState): PreparedTickData 
       if (isA) assassinsA.push(i);
       else assassinsB.push(i);
     }
-    if (bp.spawnCount > 1) {
+    if (bp.drone) {
       if (isA) swarmA.push(i);
       else swarmB.push(i);
     }
@@ -297,10 +297,10 @@ export function prepareTickSpatialData(state: CombatSimState): PreparedTickData 
         const oBp = shipBp(o);
         const d = fastDist(o.x - e.x, o.y - e.y);
         if (bomberR > 0 && d <= bomberR + oBp.radius) {
-          bSc += oBp.spawnCount > 1 ? 1.15 : 1.0;
+          bSc += oBp.drone ? 1.15 : 1.0;
         }
         if (vortexR > 0 && d <= vortexR + oBp.radius) {
-          const w = oBp.defense.tauntRadius > 0 ? 1.35 : oBp.spawnCount > 1 ? 0.55 : 1.15;
+          const w = oBp.defense.tauntRadius > 0 ? 1.35 : oBp.drone ? 0.55 : 1.15;
           vSc += ctx.coveredVortex[oIdx] ? w * 0.28 : w;
         }
         if (empR > 0 && d <= empR + oBp.radius) {
@@ -588,7 +588,7 @@ export function selectTargetUnified(
 
   // 6. NEAREST (Shield frontline discipline + Swarm 10-per-tank saturation) — UNIFIED SpatialGrid-first path!
   const isShield = bp.defense.tauntRadius > 0;
-  const isSwarm = bp.spawnCount > 1 && td.enemyHasNonTaunt;
+  const isSwarm = bp.drone && td.enemyHasNonTaunt;
   const shieldFlankRange = bp.defense.tauntRadius + 1.5;
 
   let bestIdx = -1;

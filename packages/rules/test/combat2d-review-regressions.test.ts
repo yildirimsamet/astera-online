@@ -125,8 +125,8 @@ describe('Astera Combat 2D — Adversarial Code Review Regression Suite (13 Conf
   it('R6 (HIGH): REPAIR ships never bypass intact enemy Aegis dome to target defender ships directly', () => {
     const sim = createCombatSim({
       stacks: [
-        createStackInput('A', 'pA', 'sA', fleet({ SWARM: 1, REPAIR: 3 })),
-        createStackInput('B', 'pB', 'sB', fleet({ SHIELD: 3, SWARM: 2 })),
+        createStackInput('A', 'pA', 'sA', fleet({ SWARM: 5, REPAIR: 3 })),
+        createStackInput('B', 'pB', 'sB', fleet({ SHIELD: 3, SWARM: 10 })),
       ],
       aegis: { B: { maxShield: 3000 } },
     });
@@ -188,7 +188,7 @@ describe('Astera Combat 2D — Adversarial Code Review Regression Suite (13 Conf
       createCombatSim({
         stacks: [
           createStackInput('A', 'a', 'sa', fleet({ SNIPER: 5 })),
-          createStackInput('B', 'b', 'sb', fleet({ SWARM: 1 })),
+          createStackInput('B', 'b', 'sb', fleet({ SWARM: 5 })),
         ],
       }),
     );
@@ -196,7 +196,7 @@ describe('Astera Combat 2D — Adversarial Code Review Regression Suite (13 Conf
       createCombatSim({
         stacks: [
           createStackInput('A', 'a', 'sa', fleet({ SNIPER: 5 })),
-          createStackInput('B', 'b', 'sb', fleet({ SWARM: 1 })),
+          createStackInput('B', 'b', 'sb', fleet({ SWARM: 5 })),
         ],
         maxTicks: base.tick,
       }),

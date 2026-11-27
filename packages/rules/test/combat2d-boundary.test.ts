@@ -29,4 +29,13 @@ describe('combat2d boundary (step 2.1b)', () => {
   it('2.1b-3: the engine names ships with the catalogue ids, not a second list', () => {
     expectTypeOf<ShipTypeId>().toEqualTypeOf<PhysicalHullId | GroundHullId>();
   });
+
+  it('2.1b-4: a Swarm drone is one ship — the engine spawns exactly the drones it is given', () => {
+    for (const bp of Object.values(DEFAULT_SHIP_BLUEPRINTS)) expect('spawnCount' in bp, bp.id).toBe(false);
+    const sim = combat2d.createCombatSim({
+      stacks: [createStackInput('A', 'p', 's', { ...emptyFleetCounts(), SWARM: 7, SNIPER: 2 })],
+    });
+    expect(sim.ships.filter((s) => s.type === 'SWARM')).toHaveLength(7);
+    expect(sim.ships).toHaveLength(9);
+  });
 });

@@ -61,7 +61,8 @@ export interface ShipEconomyMeta {
 
 export interface ShipBlueprint {
   id: ShipTypeId;
-  spawnCount: number;
+  /** A Swarm drone: one small body of a crowd (targeting and spawn spacing treat it so). */
+  drone: boolean;
   radius: number;
   /** Stationary planetary defense turret (speed=0, Vortex-immune, never retreats, 70% free salvage). */
   isGround?: boolean;

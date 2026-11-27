@@ -74,7 +74,7 @@ const NO_SPECIAL = {
 export const DEFAULT_SHIP_BLUEPRINTS: Record<ShipTypeId, ShipBlueprint> = {
   SHIELD: {
     id: 'SHIELD',
-    spawnCount: 1,
+    drone: false,
     radius: 0.45,
     defense: { maxHp: 320, maxShield: 170, shieldArcDeg: 200, armor: 7, tauntRadius: 2.7 },
     weapon: {
@@ -97,7 +97,7 @@ export const DEFAULT_SHIP_BLUEPRINTS: Record<ShipTypeId, ShipBlueprint> = {
   },
   SNIPER: {
     id: 'SNIPER',
-    spawnCount: 1,
+    drone: false,
     radius: 0.3,
     defense: { maxHp: 86, maxShield: 0, shieldArcDeg: 0, armor: 0, tauntRadius: 0 },
     weapon: {
@@ -120,7 +120,7 @@ export const DEFAULT_SHIP_BLUEPRINTS: Record<ShipTypeId, ShipBlueprint> = {
   },
   ASSASSIN: {
     id: 'ASSASSIN',
-    spawnCount: 1,
+    drone: false,
     radius: 0.31,
     defense: { maxHp: 92, maxShield: 0, shieldArcDeg: 0, armor: 1, tauntRadius: 0 },
     weapon: {
@@ -143,7 +143,7 @@ export const DEFAULT_SHIP_BLUEPRINTS: Record<ShipTypeId, ShipBlueprint> = {
   },
   SWARM: {
     id: 'SWARM',
-    spawnCount: 5,
+    drone: true,
     radius: 0.16,
     defense: { maxHp: 28, maxShield: 0, shieldArcDeg: 0, armor: 0, tauntRadius: 0 },
     weapon: {
@@ -166,7 +166,7 @@ export const DEFAULT_SHIP_BLUEPRINTS: Record<ShipTypeId, ShipBlueprint> = {
   },
   BOMBER: {
     id: 'BOMBER',
-    spawnCount: 1,
+    drone: false,
     radius: 0.34,
     defense: { maxHp: 76, maxShield: 0, shieldArcDeg: 0, armor: 0, tauntRadius: 0 },
     weapon: {
@@ -189,7 +189,7 @@ export const DEFAULT_SHIP_BLUEPRINTS: Record<ShipTypeId, ShipBlueprint> = {
   },
   REPAIR: {
     id: 'REPAIR',
-    spawnCount: 1,
+    drone: false,
     radius: 0.31,
     defense: { maxHp: 84, maxShield: 0, shieldArcDeg: 0, armor: 0, tauntRadius: 0 },
     weapon: {
@@ -212,7 +212,7 @@ export const DEFAULT_SHIP_BLUEPRINTS: Record<ShipTypeId, ShipBlueprint> = {
   },
   VORTEX: {
     id: 'VORTEX',
-    spawnCount: 1,
+    drone: false,
     radius: 0.32,
     defense: { maxHp: 74, maxShield: 0, shieldArcDeg: 0, armor: 0, tauntRadius: 0 },
     weapon: {
@@ -239,7 +239,7 @@ export const DEFAULT_SHIP_BLUEPRINTS: Record<ShipTypeId, ShipBlueprint> = {
   },
   EMP: {
     id: 'EMP',
-    spawnCount: 1,
+    drone: false,
     radius: 0.31,
     defense: { maxHp: 74, maxShield: 0, shieldArcDeg: 0, armor: 0, tauntRadius: 0 },
     weapon: {
@@ -268,7 +268,7 @@ export const DEFAULT_SHIP_BLUEPRINTS: Record<ShipTypeId, ShipBlueprint> = {
   // ── 3 FIXED PLANETARY GROUND TURRETS (speed = 0, Vortex-immune, 70% free salvage, ~1.35×-1.45× stationary premium) ──
   THORN: {
     id: 'THORN',
-    spawnCount: 1,
+    drone: false,
     radius: 0.36,
     isGround: true,
     defense: { maxHp: 195, maxShield: 0, shieldArcDeg: 0, armor: 1, tauntRadius: 0, stealthRadarRadius: 3.3 },
@@ -292,7 +292,7 @@ export const DEFAULT_SHIP_BLUEPRINTS: Record<ShipTypeId, ShipBlueprint> = {
   },
   HARPOON: {
     id: 'HARPOON',
-    spawnCount: 1,
+    drone: false,
     radius: 0.42,
     isGround: true,
     defense: { maxHp: 165, maxShield: 0, shieldArcDeg: 0, armor: 1, tauntRadius: 0 },
@@ -316,7 +316,7 @@ export const DEFAULT_SHIP_BLUEPRINTS: Record<ShipTypeId, ShipBlueprint> = {
   },
   BASTION: {
     id: 'BASTION',
-    spawnCount: 1,
+    drone: false,
     radius: 0.56,
     isGround: true,
     defense: { maxHp: 640, maxShield: 320, shieldArcDeg: 220, armor: 8, tauntRadius: 3.5 },

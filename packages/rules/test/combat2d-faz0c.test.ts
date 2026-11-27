@@ -25,7 +25,7 @@ describe('Astera Combat 2D — Faz 0c (2-Way Aegis Wall, 3 Ground Turrets & 5 Hz
   it('C1 (B5): Aegis is a 2-way impassable physical wall — attackers fire at dome, defenders fire out with 0 Aegis drain, wall lifts on break', () => {
     const sim = createCombatSim({
       stacks: [
-        createStackInput('A', 'raider', 'atk', fleet({ ASSASSIN: 4, SWARM: 2, EMP: 2, SNIPER: 2 })),
+        createStackInput('A', 'raider', 'atk', fleet({ ASSASSIN: 4, SWARM: 10, EMP: 2, SNIPER: 2 })),
         createStackInput('B', 'defender', 'def', fleet({ SHIELD: 2, SNIPER: 3, ASSASSIN: 2 })),
       ],
       aegis: { B: { maxShield: 1400 } },
@@ -168,14 +168,14 @@ describe('Astera Combat 2D — Faz 0c (2-Way Aegis Wall, 3 Ground Turrets & 5 Hz
     //    - 1,000p THORN crushes 1,200p SWARM & ASSASSIN raids
     const thornVsSwarm = runCombatSim(
       createCombatSim({
-        stacks: [createStackInput('A', 'a', 'sa', fleet({ SWARM: 12 })), createStackInput('B', 'b', 'sb', fleet({ THORN: 10 }))],
+        stacks: [createStackInput('A', 'a', 'sa', fleet({ SWARM: 60 })), createStackInput('B', 'b', 'sb', fleet({ THORN: 10 }))],
       }),
     );
     expect(summarizeCombatSim(thornVsSwarm).winner).toBe('B');
 
     //    - 1,200p mixed ground turrets (3 THORN + 4 HARPOON + 1 BASTION = 1,200p) hold off 1,400p generic raid
     const mixedTurrets = fleet({ THORN: 3, HARPOON: 4, BASTION: 1 }); // 300 + 600 + 300 = 1,200p
-    const blindRaid = fleet({ SHIELD: 2, SNIPER: 4, ASSASSIN: 3, SWARM: 3 }); // 400 + 400 + 300 + 300 = 1,400p
+    const blindRaid = fleet({ SHIELD: 2, SNIPER: 4, ASSASSIN: 3, SWARM: 15 }); // 400 + 400 + 300 + 300 = 1,400p
     const holdSim = runCombatSim(
       createCombatSim({
         stacks: [createStackInput('A', 'a', 'sa', blindRaid), createStackInput('B', 'b', 'sb', mixedTurrets)],
@@ -194,8 +194,8 @@ describe('Astera Combat 2D — Faz 0c (2-Way Aegis Wall, 3 Ground Turrets & 5 Hz
   });
 
   it('C4 (B3): 5 Hz Hybrid Keyframe Replay records 200v200 cleanly (< 150 KB gzip), interpolates at 60 FPS, and supports attackerVisible redaction', () => {
-    const epicA = fleet({ SHIELD: 25, SNIPER: 30, ASSASSIN: 25, SWARM: 10, BOMBER: 25, REPAIR: 15, VORTEX: 15, EMP: 15 });
-    const epicB = fleet({ SHIELD: 22, SNIPER: 32, ASSASSIN: 28, SWARM: 10, BOMBER: 24, REPAIR: 16, VORTEX: 14, EMP: 14 });
+    const epicA = fleet({ SHIELD: 25, SNIPER: 30, ASSASSIN: 25, SWARM: 50, BOMBER: 25, REPAIR: 15, VORTEX: 15, EMP: 15 });
+    const epicB = fleet({ SHIELD: 22, SNIPER: 32, ASSASSIN: 28, SWARM: 50, BOMBER: 24, REPAIR: 16, VORTEX: 14, EMP: 14 });
 
     const replay = recordCombatReplay({
       stacks: [createStackInput('A', 'pA', 'sA', epicA), createStackInput('B', 'pB', 'sB', epicB)],
@@ -229,7 +229,7 @@ describe('Astera Combat 2D — Faz 0c (2-Way Aegis Wall, 3 Ground Turrets & 5 Hz
     const redacted = recordCombatReplay(
       {
         stacks: [
-          createStackInput('A', 'weak', 'sA', fleet({ SWARM: 1 })),
+          createStackInput('A', 'weak', 'sA', fleet({ SWARM: 5 })),
           createStackInput('B', 'strong', 'sB', fleet({ SHIELD: 10, HARPOON: 5 })),
         ],
       },

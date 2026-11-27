@@ -140,6 +140,8 @@ export const errors = {
   ASTEROID_UNAVAILABLE: "この小惑星は現在の視界から見えません。",
   AT_MAX_LEVEL: "{{instrument}} は最高レベルです。これ以上得るものは何もありません。",
   BAD_COUNT: "カウントは正の整数である必要があります",
+  BUILD_PACK: "スウォームのドローンは{{batch}}機単位で建造します",
+  HULL_NOT_IN_SEASON: "このシーズンではその艦は使えません",
   BAD_COUNT_craft: "船を1隻以上選んでください。",
   BAD_COUNT_prospector: "プロスペクターを1隻以上選んでください。",
   BAD_CARGO: "貨物量は整数である必要があり、負の値は指定できません",

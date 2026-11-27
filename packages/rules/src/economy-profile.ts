@@ -545,14 +545,19 @@ export const PHYSICAL_ROUND_TRIP: Readonly<Record<PhysicalHullId, number>> = {
  * rule (the live Hangar) and roughly 200 ships per world at Hangar 10.
  *
  * T4's "room priced off worth" is deliberately not used for these eight: the cap is a ship
- * count and the 2D engine's cost is per body. A Swarm pack is five drones and takes five
- * berths. `PHYSICAL_BODIES` mirrors `DEFAULT_SHIP_BLUEPRINTS[id].spawnCount` (combat2d cannot
- * be imported here without a cycle); `test/combat2d-catalog.test.ts` holds them equal.
+ * count and the 2D engine's cost is per body. Every body takes one berth, a Swarm drone too.
  */
 export const PHYSICAL_BERTH = 36;
-export const PHYSICAL_BODIES: Readonly<Record<PhysicalHullId, number>> = {
-  SHIELD: 1, SNIPER: 1, ASSASSIN: 1, SWARM: 5, BOMBER: 1, REPAIR: 1, VORTEX: 1, EMP: 1,
-};
+
+const isPhysicalHullId = (id: Hull['id']): id is PhysicalHullId => Object.hasOwn(PHYSICAL_ROUND_TRIP, id);
+
+/**
+ * A SWARM DRONE IS ONE SHIP (owner, 2026-11-28). It lives, takes damage and dies on its own,
+ * so the catalogue, the Hangar and every fleet count drones. The yard sells them in packs of
+ * five (`hullBuildBatch`); the catalogue prices one drone, a fifth of the pack, and a drone
+ * carries a fifth of a hull's hold.
+ */
+export const SWARM_PACK = 5;
 
 /** The tier-2 combat hold, tilted by the trip like every warship's (`COMBAT_HOLD`). */
 const PHYSICAL_HOLD = 85;
@@ -564,8 +569,7 @@ const PHYSICAL_WORK_PER_1000 = 5;
  * the 2D engine's blueprints; `atk`/`hp` here are only the value-proportional reading that
  * catalogue-wide estimates (power ranges, probes) take, on the live tier-1 curve.
  */
-function profilePhysicalHull(live: Hull): ProfileHull {
-  const id = live.id as PhysicalHullId;
+function profilePhysicalHull(live: Hull, id: PhysicalHullId): ProfileHull {
   const roundTrip = PHYSICAL_ROUND_TRIP[id];
   const value = resourceValue(live);
   const power = Math.sqrt(21 * 77) * (value / 420);
@@ -574,8 +578,8 @@ function profilePhysicalHull(live: Hull): ProfileHull {
     atk: Math.round(power * 0.52),
     hp: Math.round(power / 0.52),
     speed: profileFlightSpeed(roundTrip) * FLEET_SPEED_FACTOR,
-    cargo: Math.round((PHYSICAL_HOLD * roundTrip) / PIVOT_ROUND_TRIP),
-    bulk: PHYSICAL_BERTH * PHYSICAL_BODIES[id],
+    cargo: Math.round((PHYSICAL_HOLD * roundTrip) / PIVOT_ROUND_TRIP / (id === 'SWARM' ? SWARM_PACK : 1)),
+    bulk: PHYSICAL_BERTH,
     workMinutes: (PHYSICAL_WORK_PER_1000 * value) / 1000,
     referenceRoundTrip: roundTrip,
   };
@@ -585,7 +589,7 @@ function profilePhysicalHull(live: Hull): ProfileHull {
 const COLLECTOR_BULK = [8, 17, 40, 86] as const;
 
 export function profileHull(live: Hull): ProfileHull {
-  if (live.family === 'PHYSICAL') return profilePhysicalHull(live);
+  if (isPhysicalHullId(live.id)) return profilePhysicalHull(live, live.id);
   const id = live.id, tier = live.tier ?? 1;
   const steps = [1, 2.5, 6, 15], base = [300, 750, 1800, 4500];
   const c = [60, 180, 450, 1200], d = [0, 2, 6, 20];
