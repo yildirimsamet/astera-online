@@ -226,4 +226,17 @@ describe('combat2d boundary (step 2.1b)', () => {
       expect('recordCombatReplay' in combat2d).toBe(false);
     });
   });
+
+  it('2.1b-9: carries no copy of the live grade, escape, valuation or salvage', () => {
+    for (const gone of ['resolveCombat2DGrade', 'COMBAT2D_GRADE_RULES', 'evaluateCombat2DEscape', 'fleetResourceCost', 'resourceValue', 'SHIP_ECONOMY']) {
+      expect(gone in combat2d, gone).toBe(false);
+    }
+    const { result } = combat2d.simulateBattle({
+      stacks: [createStackInput('A', 'a', 'sa', { ...emptyFleetCounts(), SNIPER: 2 }), createStackInput('B', 'b', 'sb', { ...emptyFleetCounts(), THORN: 1 })],
+    });
+    for (const gone of ['valueInitial', 'valueSurvived', 'valueLost', 'resourcesInitial', 'resourcesLost', 'defenceSalvage']) {
+      expect(gone in result.summary.teams.A, gone).toBe(false);
+    }
+    expect('byStack' in result.summary).toBe(false); // the stacks are `result.stacks` (2.1b-7)
+  });
 });

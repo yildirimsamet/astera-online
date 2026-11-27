@@ -3,26 +3,24 @@ import {
   REPLAY_EVENT_KIND,
   aegisNormalizedRadius,
   clampOutsideAegisDome,
-  classifyTargetClass,
   createCombatSim,
   createStackInput,
   emptyFleetCounts,
-  evaluateCombat2DEscape,
   getAegisGeometry,
   simulateBattle,
-  resolveCombat2DGrade,
   runCombatSim,
   sampleReplayAtTime,
   stepCombatSim,
   summarizeCombatSim,
   type FleetCounts,
 } from '../src/combat2d/index.js';
+import { classifyTargetClass } from '../src/index.js';
 
 function fleet(partial: Partial<FleetCounts>): FleetCounts {
   return { ...emptyFleetCounts(), ...partial };
 }
 
-describe('Astera Combat 2D — Adversarial Code Review Regression Suite (13 Confirmed Bugs)', () => {
+describe('Astera Combat 2D — Adversarial Code Review Regression Suite (engine regressions; grade/escape/salvage moved out at step 2.1b-9)', () => {
   it('R1 (CRITICAL): clampOutsideAegisDome never leaks attackers inside dome near top/bottom arena edges', () => {
     for (const [w, h] of [
       [22, 13],
@@ -73,35 +71,9 @@ describe('Astera Combat 2D — Adversarial Code Review Regression Suite (13 Conf
       }),
     );
     const sum = summarizeCombatSim(sim);
-    const grade = resolveCombat2DGrade(sim, sum);
     expect(sim.tick).toBeGreaterThan(0);
     expect(sum.teams.B.aegisRemaining).toBe(0);
     expect(sum.winner).toBe('A');
-    expect(grade.grade).toBe('DECISIVE');
-    expect(grade.canLoot).toBe(true);
-  });
-
-  it('R4 (HIGH): 0v0 empty battle and 0-survivor attacker never earn DECISIVE or 30 loyalty loss', () => {
-    const emptySim = runCombatSim(createCombatSim({ stacks: [] }));
-    const emptyGrade = resolveCombat2DGrade(emptySim, summarizeCombatSim(emptySim));
-    expect(emptyGrade.grade).toBe('REPELLED');
-    expect(emptyGrade.loyaltyLoss).toBe(0);
-    expect(emptyGrade.canLoot).toBe(false);
-
-    // Exact mutual annihilation mirror: attacker has 0 standing ships -> NEVER DECISIVE!
-    const mutualSim = runCombatSim(
-      createCombatSim({
-        stacks: [
-          createStackInput('A', 'pA', 'sA', fleet({ SNIPER: 2 })),
-          createStackInput('B', 'pB', 'sB', fleet({ SNIPER: 2 })),
-        ],
-      }),
-    );
-    const mutualSum = summarizeCombatSim(mutualSim);
-    expect(mutualSum.winner).toBe('DRAW');
-    const mutualGrade = resolveCombat2DGrade(mutualSim, mutualSum);
-    expect(mutualGrade.grade).not.toBe('DECISIVE');
-    expect(mutualGrade.canLoot).toBe(false);
   });
 
   it('R5 (HIGH): classifyTargetClass classifies 1:1 same-tier and lower-tier equal navy as PEER, and ownNavy=0 vs enemy as STRONG', () => {
@@ -164,25 +136,6 @@ describe('Astera Combat 2D — Adversarial Code Review Regression Suite (13 Conf
     }
   });
 
-  it('R9 (MEDIUM): defenceSalvage uses Math.floor (matching live combat.ts) to prevent 1-turret infinite free rebuild exploit', () => {
-    const sim = runCombatSim(
-      createCombatSim({
-        stacks: [
-          createStackInput('A', 'atk', 'sA', fleet({ SNIPER: 10, EMP: 3 })),
-          createStackInput('B', 'def', 'sB', fleet({ BASTION: 1, THORN: 1, HARPOON: 1 })),
-        ],
-      }),
-    );
-    const sum = summarizeCombatSim(sim);
-    expect(sum.teams.B.byType.BASTION.destroyed).toBe(1);
-    expect(sum.teams.B.byType.THORN.destroyed).toBe(1);
-    expect(sum.teams.B.byType.HARPOON.destroyed).toBe(1);
-    // Math.floor(1 * 0.7) === 0 (never 100% free immortal single turret!)
-    expect(sum.teams.B.defenceSalvage.BASTION).toBe(0);
-    expect(sum.teams.B.defenceSalvage.THORN).toBe(0);
-    expect(sum.teams.B.defenceSalvage.HARPOON).toBe(0);
-  });
-
   it('R10 (MEDIUM): natural victory on exact maxTicks is NOT flagged as timedOut', () => {
     const base = runCombatSim(
       createCombatSim({
@@ -204,16 +157,5 @@ describe('Astera Combat 2D — Adversarial Code Review Regression Suite (13 Conf
     const sum = summarizeCombatSim(exact);
     expect(sum.winner).toBe('A');
     expect(sum.timedOut).toBe(false);
-  });
-
-  it('R11 (MEDIUM): evaluateCombat2DEscape rejects negative fuel without printing negative fuelSpent', () => {
-    const res = evaluateCombat2DEscape({
-      attackers: [createStackInput('A', 'r', 'a', fleet({ SNIPER: 30 }))],
-      defenders: [createStackInput('B', 'd', 'b', fleet({ SHIELD: 2, SNIPER: 3 }))],
-      escapeAllowed: true,
-      availableFuel: -10,
-      requiredFuel: -20,
-    });
-    expect(res.fuelSpent).toBeGreaterThanOrEqual(0);
   });
 });

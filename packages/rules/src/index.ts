@@ -30,6 +30,8 @@ export * from './pvpBalance.js';
 export * from './rng.js';
 export * from './hulls.js';
 export * from './combat2dRuleset.js';
+export * from './targetClass.js';
+export * from './bounty.js';
 export * from './cosmetics.js';
 export * from './countries.js';
 export * from './economy.js';

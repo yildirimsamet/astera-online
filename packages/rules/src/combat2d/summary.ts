@@ -1,32 +1,5 @@
-import { COMBAT2D_CONSTANTS, SHIP_ECONOMY, SHIP_TYPE_ORDER, resourceValue } from './constants.js';
-import type {
-  CombatSimState,
-  CombatSimSummary,
-  ResourceCost,
-  ShipTypeId,
-  StackSummary,
-  TeamId,
-  TeamSummary,
-  TypeBreakdown,
-} from './types.js';
-
-function zeroRes(): ResourceCost {
-  return { alloy: 0, crystal: 0, deuterium: 0, value: 0 };
-}
-
-function addUnitRes(target: ResourceCost, type: ShipTypeId): void {
-  const eco = SHIP_ECONOMY[type];
-  target.alloy += eco.alloy;
-  target.crystal += eco.crystal;
-  target.deuterium += eco.deuterium;
-}
-
-function finalizeRes(r: ResourceCost): ResourceCost {
-  const alloy = Math.round(r.alloy);
-  const crystal = Math.round(r.crystal);
-  const deuterium = Math.round(r.deuterium);
-  return { alloy, crystal, deuterium, value: resourceValue(alloy, crystal, deuterium) };
-}
+import { COMBAT2D_CONSTANTS, SHIP_TYPE_ORDER } from './constants.js';
+import type { CombatSimState, CombatSimSummary, ShipTypeId, TeamId, TeamSummary, TypeBreakdown } from './types.js';
 
 function makeEmptyBreakdown(type: ShipTypeId): TypeBreakdown {
   return {
@@ -49,83 +22,45 @@ function makeEmptyBreakdown(type: ShipTypeId): TypeBreakdown {
 }
 
 export function summarizeCombatSim(state: CombatSimState): CombatSimSummary {
-  const byStack: Record<string, StackSummary> = {};
-  for (const st of state.stacks) {
-    byStack[st.stackId] = {
-      stackId: st.stackId,
-      ownerId: st.ownerId,
-      team: st.team,
-      unitsInitial: 0,
-      unitsSurvived: 0,
-      unitsEscaped: 0,
-      unitsDestroyed: 0,
-      valueInitial: 0,
-      valueSurvived: 0,
-      valueLost: 0,
-      retreatTriggeredSec: st.retreatTriggeredSec,
-    };
-  }
-
   const makeTeam = (team: TeamId): TeamSummary => {
-    const byType = {} as Record<ShipTypeId, TypeBreakdown>;
-    for (const t of SHIP_TYPE_ORDER) byType[t] = makeEmptyBreakdown(t);
     const ag = state.aegis[team];
+    const b = makeEmptyBreakdown;
     return {
       team,
       unitsInitial: 0,
       unitsSurvived: 0,
       unitsEscaped: 0,
       unitsDestroyed: 0,
-      valueInitial: 0,
-      valueSurvived: 0,
-      valueLost: 0,
-      resourcesInitial: zeroRes(),
-      resourcesLost: zeroRes(),
       aegisMaxShield: ag.maxShield,
       aegisRemaining: Math.round(ag.shield),
       aegisAbsorbed: Math.round(ag.absorbed),
       aegisEmpBurned: Math.round(ag.empBurned),
-      defenceSalvage: { THORN: 0, HARPOON: 0, BASTION: 0 },
-      byType,
+      byType: {
+        SHIELD: b('SHIELD'), SNIPER: b('SNIPER'), ASSASSIN: b('ASSASSIN'), SWARM: b('SWARM'),
+        BOMBER: b('BOMBER'), REPAIR: b('REPAIR'), VORTEX: b('VORTEX'), EMP: b('EMP'),
+        THORN: b('THORN'), HARPOON: b('HARPOON'), BASTION: b('BASTION'),
+      },
     };
   };
 
   const teams: Record<TeamId, TeamSummary> = { A: makeTeam('A'), B: makeTeam('B') };
 
   for (const s of state.ships) {
-    const eco = SHIP_ECONOMY[s.type];
-    const uVal = resourceValue(eco.alloy, eco.crystal, eco.deuterium);
     const survived = s.alive || s.escaped;
-
     const tm = teams[s.team];
     const row = tm.byType[s.type];
-    const stSum = byStack[s.stackId]!;
 
     tm.unitsInitial += 1;
-    tm.valueInitial += uVal;
-    addUnitRes(tm.resourcesInitial, s.type);
-
-    stSum.unitsInitial += 1;
-    stSum.valueInitial += uVal;
-
     row.initial += 1;
     if (survived) {
       tm.unitsSurvived += 1;
-      tm.valueSurvived += uVal;
-      stSum.unitsSurvived += 1;
-      stSum.valueSurvived += uVal;
       row.survived += 1;
       if (s.escaped) {
         tm.unitsEscaped += 1;
-        stSum.unitsEscaped += 1;
         row.escaped += 1;
       }
     } else {
       tm.unitsDestroyed += 1;
-      tm.valueLost += uVal;
-      addUnitRes(tm.resourcesLost, s.type);
-      stSum.unitsDestroyed += 1;
-      stSum.valueLost += uVal;
       row.destroyed += 1;
     }
 
@@ -142,19 +77,8 @@ export function summarizeCombatSim(state: CombatSimState): CombatSimSummary {
   }
 
   for (const team of ['A', 'B'] as const) {
-    const tm = teams[team];
-    tm.valueInitial = Math.round(tm.valueInitial);
-    tm.valueSurvived = Math.round(tm.valueSurvived);
-    tm.valueLost = Math.round(tm.valueLost);
-    tm.resourcesInitial = finalizeRes(tm.resourcesInitial);
-    tm.resourcesLost = finalizeRes(tm.resourcesLost);
-    tm.defenceSalvage = {
-      THORN: Math.floor(tm.byType.THORN.destroyed * COMBAT2D_CONSTANTS.groundSalvageFrac),
-      HARPOON: Math.floor(tm.byType.HARPOON.destroyed * COMBAT2D_CONSTANTS.groundSalvageFrac),
-      BASTION: Math.floor(tm.byType.BASTION.destroyed * COMBAT2D_CONSTANTS.groundSalvageFrac),
-    };
     for (const type of SHIP_TYPE_ORDER) {
-      const r = tm.byType[type];
+      const r = teams[team].byType[type];
       r.damageDealt = Math.round(r.damageDealt);
       r.damageTaken = Math.round(r.damageTaken);
       r.shieldAbsorbed = Math.round(r.shieldAbsorbed);
@@ -167,13 +91,6 @@ export function summarizeCombatSim(state: CombatSimState): CombatSimSummary {
     }
   }
 
-  for (const key of Object.keys(byStack)) {
-    const st = byStack[key]!;
-    st.valueInitial = Math.round(st.valueInitial);
-    st.valueSurvived = Math.round(st.valueSurvived);
-    st.valueLost = Math.round(st.valueLost);
-  }
-
   return {
     winner: state.winner ?? 'DRAW',
     ticks: state.tick,
@@ -182,7 +99,6 @@ export function summarizeCombatSim(state: CombatSimState): CombatSimSummary {
     timedOut: state.timedOut,
     overheatTriggered: state.overheatStarted,
     teams,
-    byStack,
   };
 }
 

@@ -21,7 +21,7 @@ import {
 import * as combat2d from '../src/combat2d/index.js';
 import {
   MOBILE_SHIP_TYPES,
-  SHIP_ECONOMY,
+  SHIP_VALUE,
   SHIP_TYPE_ORDER,
 } from '../src/combat2d/index.js';
 
@@ -71,7 +71,7 @@ describe('combat2d catalog (step 2.1)', () => {
   it('K2: combat2d reads every price from the catalog, and the ground guns keep their live price', () => {
     for (const id of SHIP_TYPE_ORDER) {
       const hull = HULLS[id];
-      expect(SHIP_ECONOMY[id]).toMatchObject({ alloy: hull.alloy, crystal: hull.crystal, deuterium: hull.deuterium });
+      expect(SHIP_VALUE[id]).toBe(resourceValue(hull));
     }
     // The live seasons already pay these; the new engine must not reprice them.
     expect(resourceValue(HULLS.THORN)).toBe(900);

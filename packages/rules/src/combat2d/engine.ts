@@ -1,5 +1,5 @@
 import { clampInsideAegisDome, getAegisGeometry } from './aegis.js';
-import { COMBAT2D_CONSTANTS, DEFAULT_SHIP_BLUEPRINTS, SHIP_ECONOMY, SHIP_TYPE_ORDER, computeArenaDimensions, resourceValue } from './constants.js';
+import { COMBAT2D_CONSTANTS, DEFAULT_SHIP_BLUEPRINTS, SHIP_TYPE_ORDER, SHIP_VALUE, computeArenaDimensions } from './constants.js';
 import { commitPendingDeaths } from './damage.js';
 import { advanceTimersAndOverheat, advanceVortexZones, revealStealthedShips } from './field.js';
 import { createSimContext, rebuildSpatialGrid, resetTickContext } from './grid.js';
@@ -25,10 +25,9 @@ export function createCombatSim(config: CombatSimConfig): CombatSimState {
     for (const type of SHIP_TYPE_ORDER) {
       const count = Math.max(0, Math.floor(s.counts[type]));
       if (count <= 0) continue;
-      const eco = SHIP_ECONOMY[type];
       // Retreat threshold tracks MOBILE fleet value only (ground turrets never retreat!)
       if (!bps[type].isGround) {
-        initialValue += count * resourceValue(eco.alloy, eco.crystal, eco.deuterium);
+        initialValue += count * SHIP_VALUE[type];
       }
       if (s.team === 'A') unitsA += count;
       else unitsB += count;
@@ -136,8 +135,7 @@ function decideWinner(state: CombatSimState): TeamId | 'DRAW' {
   let ehpB = 0;
   for (const s of state.ships) {
     if (!s.alive) continue;
-    const eco = SHIP_ECONOMY[s.type];
-    const unitVal = resourceValue(eco.alloy, eco.crystal, eco.deuterium);
+    const unitVal = SHIP_VALUE[s.type];
     if (s.team === 'A') {
       aliveValA += unitVal;
       ehpA += s.hp + s.shield;

@@ -45,21 +45,6 @@ export interface TacticalSlot {
 
 export type FleetCounts = Record<ShipTypeId, number>;
 
-export interface ResourceCost {
-  alloy: number;
-  crystal: number;
-  deuterium: number;
-  /** Unified Astera economic value: A + 2C + 32D (100p = 1,000 value). */
-  value: number;
-}
-
-export interface ShipEconomyMeta {
-  alloy: number;
-  crystal: number;
-  deuterium: number;
-  shipyardLevel: number;
-}
-
 export interface ShipBlueprint {
   id: ShipTypeId;
   /** A Swarm drone: one small body of a crowd (targeting and spawn spacing treat it so). */
@@ -376,37 +361,16 @@ export interface TypeBreakdown {
   vortexControlSec: number;
 }
 
-export interface StackSummary {
-  stackId: string;
-  ownerId: string;
-  team: TeamId;
-  unitsInitial: number;
-  unitsSurvived: number;
-  unitsEscaped: number;
-  unitsDestroyed: number;
-  valueInitial: number;
-  valueSurvived: number;
-  valueLost: number;
-  retreatTriggeredSec: number | null;
-}
-
 export interface TeamSummary {
   team: TeamId;
   unitsInitial: number;
   unitsSurvived: number;
   unitsEscaped: number;
   unitsDestroyed: number;
-  valueInitial: number;
-  valueSurvived: number;
-  valueLost: number;
-  resourcesInitial: ResourceCost;
-  resourcesLost: ResourceCost;
   aegisMaxShield: number;
   aegisRemaining: number;
   aegisAbsorbed: number;
   aegisEmpBurned: number;
-  /** Free 70% post-battle rebuild salvage for destroyed ground turrets (Astera `defenceSalvage`). */
-  defenceSalvage: Record<GroundTurretTypeId, number>;
   byType: Record<ShipTypeId, TypeBreakdown>;
 }
 
@@ -418,5 +382,4 @@ export interface CombatSimSummary {
   timedOut: boolean;
   overheatTriggered: boolean;
   teams: Record<TeamId, TeamSummary>;
-  byStack: Record<string, StackSummary>;
 }

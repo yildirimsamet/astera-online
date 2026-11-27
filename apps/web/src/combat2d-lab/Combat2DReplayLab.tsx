@@ -112,13 +112,8 @@ function buildWhatHappened(s: CombatSimSummary): string[] {
   if (s.teams.B.unitsEscaped > 0) {
     lines.push(`Savunan filodan ${s.teams.B.unitsEscaped} gemi çekilme eşiğiyle kaçıp kurtuldu.`);
   }
-  const salvaged =
-    s.teams.B.defenceSalvage.THORN + s.teams.B.defenceSalvage.HARPOON + s.teams.B.defenceSalvage.BASTION;
-  if (salvaged > 0) {
-    lines.push(`Yıkılan yer toplarının ${salvaged} adedi %70 ücretsiz enkaz onarımıyla geri kuruldu.`);
-  }
   lines.push(
-    `Net değer kaybı — Saldıran: ${s.teams.A.valueLost.toLocaleString('tr-TR')} · Savunan: ${s.teams.B.valueLost.toLocaleString('tr-TR')}.`,
+    `Kayıp gemi — Saldıran: ${s.teams.A.unitsDestroyed} · Savunan: ${s.teams.B.unitsDestroyed}.`,
   );
   return lines.slice(0, 4);
 }
@@ -408,8 +403,7 @@ export function Combat2DReplayLab() {
                   Sağ: {summary.teams.A.unitsSurvived}/{summary.teams.A.unitsInitial}
                 </div>
                 <div>
-                  Kayıp: ⚙️{summary.teams.A.resourcesLost.alloy} 💎{summary.teams.A.resourcesLost.crystal}{' '}
-                  ⛽{summary.teams.A.resourcesLost.deuterium}
+                  Kayıp: {summary.teams.A.unitsDestroyed} gemi
                 </div>
               </div>
               <div className="c2d-card">
@@ -419,8 +413,7 @@ export function Combat2DReplayLab() {
                   {summary.teams.B.unitsEscaped})
                 </div>
                 <div>
-                  Kayıp: ⚙️{summary.teams.B.resourcesLost.alloy} 💎{summary.teams.B.resourcesLost.crystal}{' '}
-                  ⛽{summary.teams.B.resourcesLost.deuterium}
+                  Kayıp: {summary.teams.B.unitsDestroyed} gemi
                 </div>
               </div>
             </div>

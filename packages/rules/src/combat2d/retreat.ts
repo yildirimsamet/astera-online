@@ -1,4 +1,4 @@
-import { COMBAT2D_CONSTANTS, SHIP_ECONOMY, fastDist, resourceValue } from './constants.js';
+import { COMBAT2D_CONSTANTS, SHIP_VALUE, fastDist } from './constants.js';
 import { emitEvent } from './damage.js';
 import { otherTeam, selectRepairAllyUnified, selectTargetUnified, shipBp } from './targeting.js';
 import { canonicalAngleDiff, type ShipTurn } from './turn.js';
@@ -26,8 +26,7 @@ export function checkRetreatThresholds(state: CombatSimState): Uint8Array {
       const bp = shipBp(s);
       // Ground turrets NEVER count toward mobile retreat threshold and NEVER retreat!
       if (bp.isGround) continue;
-      const eco = SHIP_ECONOMY[s.type];
-      const uVal = resourceValue(eco.alloy, eco.crystal, eco.deuterium);
+      const uVal = SHIP_VALUE[s.type];
       if (!s.alive && !s.escaped) {
         stackEffLost[s.stackIdx] = stackEffLost[s.stackIdx]! + uVal;
       } else if (s.alive) {

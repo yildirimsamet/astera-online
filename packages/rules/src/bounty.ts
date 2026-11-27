@@ -1,6 +1,14 @@
-import type { Grade, Resources } from '../types.js';
-import { resourceValue } from './constants.js';
-import type { TargetClass } from './outcome.js';
+/**
+ * V5 O6 — THE BULLY BOUNTY (owner-approved, plan §3). Moved out of the combat engine at step
+ * 2.1b-9 (B20); it is an economy rule next to the live loot chain, and never prints resources.
+ */
+import type { TargetClass } from './targetClass.js';
+import type { Grade, Resources } from './types.js';
+import { resourceValue as worth } from './valuation.js';
+
+/** A pile's worth, A+2C+32D rounded to a whole unit, as the bounty ledger stores it. */
+const resourceValue = (alloy: number, crystal: number, deuterium: number): number =>
+  Math.round(worth({ alloy, crystal, deuterium }));
 
 export const BOUNTY_CONSTANTS = {
   /** V5 O6: 15% of harm (loot + permanent defender loss) accrues on WEAK/EASY victories. */

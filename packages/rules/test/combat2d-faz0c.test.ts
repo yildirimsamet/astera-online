@@ -151,18 +151,7 @@ describe('Astera Combat 2D — Faz 0c (2-Way Aegis Wall, 3 Ground Turrets & 5 Hz
     const tSum = summarizeCombatSim(turretSim);
     // Mobile defending ships retreated, turrets stayed and fought!
     expect(tSum.teams.B.unitsEscaped).toBeGreaterThan(0);
-    // Destroyed ground turrets generate 70% free defenceSalvage!
-    const destroyedTurrets =
-      tSum.teams.B.byType.THORN.destroyed +
-      tSum.teams.B.byType.HARPOON.destroyed +
-      tSum.teams.B.byType.BASTION.destroyed;
-    if (destroyedTurrets > 0) {
-      const salvagedTotal =
-        tSum.teams.B.defenceSalvage.THORN +
-        tSum.teams.B.defenceSalvage.HARPOON +
-        tSum.teams.B.defenceSalvage.BASTION;
-      expect(salvagedTotal).toBeGreaterThan(0);
-    }
+    // Turret salvage is the live rule's (`COMBAT.defenceSalvage`), applied by the adapter.
 
     // 3. Physical turret role counters & stationary premium calibration:
     //    - 1,000p THORN crushes 1,200p SWARM & ASSASSIN raids

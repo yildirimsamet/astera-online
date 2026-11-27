@@ -1,4 +1,5 @@
 import { HULLS } from '../hulls.js';
+import { resourceValue } from '../valuation.js';
 import type { HpDamageLot } from '../radiationHp.js';
 import type {
   FleetCounts,
@@ -6,10 +7,8 @@ import type {
   FormationPresetId,
   GroundTurretTypeId,
   MobileShipTypeId,
-  ResourceCost,
   RetreatThreshold,
   ShipBlueprint,
-  ShipEconomyMeta,
   ShipTypeId,
   TacticalSlot,
   TeamId,
@@ -36,7 +35,6 @@ export const COMBAT2D_CONSTANTS = {
   empAegisMultiplier: 3,
   aegisRadiusXFrac: 0.34,
   aegisRadiusYFrac: 0.62,
-  groundSalvageFrac: 0.7,
   vortexPullCap: 2.65,
   vortexMaxSlow: 0.55,
   spatialGridCellSize: 3.0,
@@ -342,28 +340,23 @@ export const DEFAULT_SHIP_BLUEPRINTS: Record<ShipTypeId, ShipBlueprint> = {
 };
 
 /**
- * Prices come from the game catalog (`HULLS`), the one source every season and every
- * screen reads (plan §8.3). The ground guns keep the live price the legacy seasons pay.
+ * A ship's worth to the engine (the retreat threshold, the winner on time-out): A+2C+32D of
+ * the game catalog's price (`HULLS`, plan §8.3) through the rules' own `resourceValue`.
  */
-const catalogEconomy = (id: ShipTypeId): ShipEconomyMeta => ({
-  alloy: HULLS[id].alloy,
-  crystal: HULLS[id].crystal,
-  deuterium: HULLS[id].deuterium,
-  shipyardLevel: HULLS[id].minShipyard,
-});
+const catalogValue = (id: ShipTypeId): number => resourceValue(HULLS[id]);
 
-export const SHIP_ECONOMY: Record<ShipTypeId, ShipEconomyMeta> = {
-  SHIELD: catalogEconomy('SHIELD'),
-  SNIPER: catalogEconomy('SNIPER'),
-  ASSASSIN: catalogEconomy('ASSASSIN'),
-  SWARM: catalogEconomy('SWARM'),
-  BOMBER: catalogEconomy('BOMBER'),
-  REPAIR: catalogEconomy('REPAIR'),
-  VORTEX: catalogEconomy('VORTEX'),
-  EMP: catalogEconomy('EMP'),
-  THORN: catalogEconomy('THORN'),
-  HARPOON: catalogEconomy('HARPOON'),
-  BASTION: catalogEconomy('BASTION'),
+export const SHIP_VALUE: Readonly<Record<ShipTypeId, number>> = {
+  SHIELD: catalogValue('SHIELD'),
+  SNIPER: catalogValue('SNIPER'),
+  ASSASSIN: catalogValue('ASSASSIN'),
+  SWARM: catalogValue('SWARM'),
+  BOMBER: catalogValue('BOMBER'),
+  REPAIR: catalogValue('REPAIR'),
+  VORTEX: catalogValue('VORTEX'),
+  EMP: catalogValue('EMP'),
+  THORN: catalogValue('THORN'),
+  HARPOON: catalogValue('HARPOON'),
+  BASTION: catalogValue('BASTION'),
 };
 
 const GROUND_DEFAULT_SLOTS = {
@@ -447,25 +440,6 @@ export function emptyFleetCounts(): FleetCounts {
     HARPOON: 0,
     BASTION: 0,
   };
-}
-
-export function resourceValue(alloy: number, crystal: number, deuterium: number): number {
-  return Math.round(alloy + 2 * crystal + 32 * deuterium);
-}
-
-export function fleetResourceCost(counts: FleetCounts): ResourceCost {
-  let alloy = 0;
-  let crystal = 0;
-  let deuterium = 0;
-  for (const id of SHIP_TYPE_ORDER) {
-    const n = Math.max(0, Math.floor(counts[id]));
-    if (n <= 0) continue;
-    const eco = SHIP_ECONOMY[id];
-    alloy += eco.alloy * n;
-    crystal += eco.crystal * n;
-    deuterium += eco.deuterium * n;
-  }
-  return { alloy, crystal, deuterium, value: resourceValue(alloy, crystal, deuterium) };
 }
 
 export function createStackInput(

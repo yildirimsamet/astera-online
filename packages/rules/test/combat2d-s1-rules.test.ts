@@ -1,88 +1,28 @@
 import { describe, expect, it } from 'vitest';
 import {
   RETREAT_RECOVERY_MS,
+  createStackInput,
+  emptyFleetCounts,
+  isFleetRecovering,
+  fleetEntityCount,
+  type FleetCounts,
+  stackOutcomes,
+  createCombatSim,
+} from '../src/combat2d/index.js';
+import {
   classifyTargetClass,
   computeBountyAccrual,
   computeBountyPayout,
   computeCombat2DLoot,
-  createCombatSim,
-  createStackInput,
-  emptyFleetCounts,
-  evaluateCombat2DEscape,
-  isFleetRecovering,
-  resolveCombat2DGrade,
   resourceValue,
-  runCombatSim,
-  summarizeCombatSim,
   targetClassLootMultiplier,
-  fleetEntityCount,
-  type FleetCounts,
-  stackOutcomes,
-} from '../src/combat2d/index.js';
+} from '../src/index.js';
 
 function fleet(partial: Partial<FleetCounts>): FleetCounts {
   return { ...emptyFleetCounts(), ...partial };
 }
 
-describe('Astera Combat 2D — Faz 0d / Sürüm 1 Core Rules (Grade, O5 Loot, O6 Bounty, Escape, DamageLots, Scale)', () => {
-  it('S1-1 (Grade & Loyalty): enforces DECISIVE/PARTIAL/REPELLED, Aegis DECISIVE guard, retreated-counts-as-line-loss, and attacker retreat = 0 loot', () => {
-    // 1. Clean wipe with 0 Aegis -> DECISIVE (-30 loyalty, canLoot = true)
-    const wipeSim = runCombatSim(
-      createCombatSim({
-        stacks: [
-          createStackInput('A', 'atk', 'sA', fleet({ SNIPER: 10 })),
-          createStackInput('B', 'def', 'sB', fleet({ SHIELD: 5 })),
-        ],
-      }),
-    );
-    const wipeGrade = resolveCombat2DGrade(wipeSim, summarizeCombatSim(wipeSim));
-    expect(wipeGrade.grade).toBe('DECISIVE');
-    expect(wipeGrade.loyaltyLoss).toBe(30);
-    expect(wipeGrade.canLoot).toBe(true);
-
-    // 2. Defending fleet retreats at 25% with no turrets/Aegis -> line cleared -> DECISIVE (fleet saved, depot exposed!)
-    const retreatSim = runCombatSim(
-      createCombatSim({
-        stacks: [
-          createStackInput('A', 'atk', 'sA', fleet({ SNIPER: 8, EMP: 2, SHIELD: 2 })),
-          createStackInput('B', 'def', 'sB', fleet({ SHIELD: 2, SNIPER: 3, REPAIR: 1 }), { retreatThreshold: 0.25 }),
-        ],
-      }),
-    );
-    const retSum = summarizeCombatSim(retreatSim);
-    const retGrade = resolveCombat2DGrade(retreatSim, retSum);
-    expect(retSum.teams.B.unitsEscaped).toBeGreaterThan(0);
-    expect(retGrade.grade).toBe('DECISIVE');
-    expect(retGrade.canLoot).toBe(true);
-
-    // 3. Aegis > 0 remaining -> NEVER DECISIVE (C13!)
-    const aegisHoldSim = runCombatSim(
-      createCombatSim({
-        stacks: [
-          createStackInput('A', 'atk', 'sA', fleet({ SWARM: 20 })),
-          createStackInput('B', 'def', 'sB', fleet({ SHIELD: 2, THORN: 3 })),
-        ],
-        aegis: { B: { maxShield: 3000 } },
-      }),
-    );
-    const aegisGrade = resolveCombat2DGrade(aegisHoldSim, summarizeCombatSim(aegisHoldSim));
-    expect(aegisGrade.grade).toBe('REPELLED');
-    expect(aegisGrade.loyaltyLoss).toBe(0);
-    expect(aegisGrade.canLoot).toBe(false);
-
-    // 4. Attacker retreats early -> canLoot MUST be false even if defender lost >= 42% (C7!)
-    const atkRetreatSim = runCombatSim(
-      createCombatSim({
-        stacks: [
-          createStackInput('A', 'atk', 'sA', fleet({ SHIELD: 2, SNIPER: 4 }), { retreatThreshold: 0.25 }),
-          createStackInput('B', 'def', 'sB', fleet({ SHIELD: 2, SNIPER: 4 }), { retreatThreshold: 1 }),
-        ],
-      }),
-    );
-    const atkRetGrade = resolveCombat2DGrade(atkRetreatSim, summarizeCombatSim(atkRetreatSim));
-    expect(atkRetGrade.canLoot).toBe(false);
-  });
-
+describe('Astera Combat 2D — Faz 0d / Sürüm 1 Core Rules (O5 Loot, O6 Bounty, DamageLots, Scale)', () => {
   it('S1-2 (V5 O5 Target-Class Loot): enforces exact 0.25 / 0.60 / 1.00 / 1.25 loot table across tiers and keeps NPCs classless', () => {
     expect(targetClassLootMultiplier('WEAK')).toBe(0.25);
     expect(targetClassLootMultiplier('EASY')).toBe(0.6);
@@ -136,8 +76,8 @@ describe('Astera Combat 2D — Faz 0d / Sürüm 1 Core Rules (Grade, O5 Loot, O6
     expect(accrual.wreckDeductedValue).toBe(3_000); // capped at available wreck (no printing!)
     expect(accrual.bountyAddedValue).toBe(5_100);
     // Strict conservation: netLoot + lootDeducted === original loot, netWreck + wreckDeducted === original wreck
-    expect(resourceValue(accrual.netLoot.alloy, accrual.netLoot.crystal, accrual.netLoot.deuterium) + accrual.lootDeductedValue).toBe(14_000);
-    expect(resourceValue(accrual.netWreck.alloy, accrual.netWreck.crystal, accrual.netWreck.deuterium) + accrual.wreckDeductedValue).toBe(3_000);
+    expect(resourceValue(accrual.netLoot) + accrual.lootDeductedValue).toBe(14_000);
+    expect(resourceValue(accrual.netWreck) + accrual.wreckDeductedValue).toBe(3_000);
 
     // PEER or related fights accrue ZERO bounty
     expect(
@@ -209,46 +149,10 @@ describe('Astera Combat 2D — Faz 0d / Sürüm 1 Core Rules (Grade, O5 Loot, O6
     expect(swarmLots).toEqual([{ hull: 'SWARM', count: 1, damageBp: 5000, remainderBp: 0 }]); // only the wounded drone
   });
 
-  it('S1-5 (Scale 200-500 Cap, ESCAPE 3× & 60m Recovery): enforces entity/drone cap, economic 3× ESCAPE with dry-run, and 60-minute recovery window', () => {
+  it('S1-5 (Scale cap & 60m Recovery): counts drones for the CPU cap and keeps the 60-minute recovery window (ESCAPE is Sürüm 2)', () => {
     // 1. Bodies are counted with Swarm drones (the Hangar's own room does the capping, step 2.1 K4).
     expect(fleetEntityCount(fleet({ SHIELD: 20, SNIPER: 30, SWARM: 50 }))).toBe(100);
     expect(fleetEntityCount(fleet({ SWARM: 1000, THORN: 4 }))).toBe(1000);
-
-    // 2. ESCAPE (3× economic ratio + DECISIVE dry-run + fuel check)
-    const escYes = evaluateCombat2DEscape({
-      attackers: [createStackInput('A', 'raider', 'atk', fleet({ SNIPER: 25, EMP: 10 }))], // 35,000 value
-      defenders: [createStackInput('B', 'def', 'def', fleet({ SHIELD: 2, SNIPER: 3, THORN: 1 }))], // 8,000 value (>3×!)
-      escapeAllowed: true,
-      availableFuel: 500,
-      requiredFuel: 120,
-    });
-    expect(escYes.escaped).toBe(true);
-    expect(escYes.fuelSpent).toBe(120);
-    expect(escYes.escapedMobileFleet.SHIELD).toBe(2);
-    expect(escYes.escapedMobileFleet.SNIPER).toBe(3);
-    expect(escYes.escapedMobileFleet.THORN).toBe(0); // ground turrets NEVER escape!
-
-    // Insufficient fuel -> cannot escape!
-    const escNoFuel = evaluateCombat2DEscape({
-      attackers: [createStackInput('A', 'raider', 'atk', fleet({ SNIPER: 25, EMP: 10 }))],
-      defenders: [createStackInput('B', 'def', 'def', fleet({ SHIELD: 2, SNIPER: 3 }))],
-      escapeAllowed: true,
-      availableFuel: 50,
-      requiredFuel: 120,
-    });
-    expect(escNoFuel.escaped).toBe(false);
-    expect(escNoFuel.reason).toBe('NO_FUEL');
-
-    // < 3× ratio -> stands and fights!
-    const escTooClose = evaluateCombat2DEscape({
-      attackers: [createStackInput('A', 'raider', 'atk', fleet({ SNIPER: 10 }))],
-      defenders: [createStackInput('B', 'def', 'def', fleet({ SHIELD: 3, SNIPER: 2 }))],
-      escapeAllowed: true,
-      availableFuel: 500,
-      requiredFuel: 50,
-    });
-    expect(escTooClose.escaped).toBe(false);
-    expect(escTooClose.reason).toBe('UNDER_RATIO');
 
     // 3. 60-minute retreat recovery window (C5)
     const t0 = 1_700_000_000_000;

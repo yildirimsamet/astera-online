@@ -9,6 +9,7 @@ import {
   stepCombatSim,
   summarizeCombatSim,
   type FleetCounts,
+  stackOutcomes,
 } from '../src/combat2d/index.js';
 
 function fleet(partial: Partial<FleetCounts>): FleetCounts {
@@ -89,8 +90,6 @@ describe('Astera Combat 2D Core — Faz 0b (Determinism, Symmetry & Hardening)',
       expect(sumBA.ticks).toBe(sumAB.ticks);
       expect(sumBA.teams.A.unitsSurvived).toBe(sumAB.teams.B.unitsSurvived);
       expect(sumBA.teams.B.unitsSurvived).toBe(sumAB.teams.A.unitsSurvived);
-      expect(sumBA.teams.A.valueSurvived).toBe(sumAB.teams.B.valueSurvived);
-      expect(sumBA.teams.B.valueSurvived).toBe(sumAB.teams.A.valueSurvived);
 
       // Exact mirror fleets must end in a perfect symmetric DRAW!
       if (idx < 4) {
@@ -360,11 +359,11 @@ describe('Astera Combat 2D Core — Faz 0b (Determinism, Symmetry & Hardening)',
       recordEvents: true,
     });
     runCombatSim(multiSim);
-    const multiSum = summarizeCombatSim(multiSim);
-    expect(multiSum.byStack.defHost).toBeDefined();
-    expect(multiSum.byStack.defAlly).toBeDefined();
-    expect(multiSum.byStack.defAlly!.retreatTriggeredSec).not.toBeNull();
-    expect(multiSum.byStack.defHost!.retreatTriggeredSec).toBeNull();
+    const [, defHost, defAlly] = stackOutcomes(multiSim);
+    expect(defHost?.stackId).toBe('defHost');
+    expect(defAlly?.stackId).toBe('defAlly');
+    expect(defAlly!.retreatTriggeredSec).not.toBeNull();
+    expect(defHost!.retreatTriggeredSec).toBeNull();
     expect(multiSim.events.some((e) => e.kind === 'FIRE')).toBe(true);
     expect(multiSim.events.some((e) => e.kind === 'DEATH')).toBe(true);
 
