@@ -1,4 +1,5 @@
 import { HULLS } from '../hulls.js';
+import type { HpDamageLot } from '../radiationHp.js';
 import type {
   FleetCounts,
   FleetStackInput,
@@ -475,7 +476,7 @@ export function createStackInput(
   options?: {
     formation?: FormationPresetId;
     retreatThreshold?: RetreatThreshold;
-    initialHpFraction?: Partial<Record<ShipTypeId, number>>;
+    wounds?: readonly HpDamageLot[];
   },
 ): FleetStackInput {
   return {
@@ -485,7 +486,7 @@ export function createStackInput(
     counts: { ...counts },
     formation: options?.formation ?? 'STANDARD',
     retreatThreshold: options?.retreatThreshold ?? 1,
-    initialHpFraction: options?.initialHpFraction,
+    wounds: options?.wounds ?? [],
   };
 }
 

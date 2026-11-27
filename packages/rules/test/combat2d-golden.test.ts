@@ -45,7 +45,7 @@ const SCENARIOS: Record<string, () => CombatSimConfig> = {
       createStackInput('A', 'a', 'a', fleet({ SHIELD: 6, BOMBER: 8, VORTEX: 3 }), { retreatThreshold: 0.5 }),
       createStackInput('B', 'b', 'b', fleet({ SNIPER: 10, REPAIR: 4, EMP: 2 }), {
         retreatThreshold: 0.25,
-        initialHpFraction: { SNIPER: 0.6, REPAIR: 0.8 },
+        wounds: [{ hull: 'SNIPER', count: 10, damageBp: 4000 }, { hull: 'REPAIR', count: 4, damageBp: 2000 }],
       }),
     ],
   }),

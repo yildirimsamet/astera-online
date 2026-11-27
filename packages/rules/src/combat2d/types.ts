@@ -3,6 +3,7 @@
  * Zero DOM, zero React, zero Canvas, zero particle/emoji presentation state (MP-05).
  */
 
+import type { HpDamageLot } from '../radiationHp.js';
 import type { GroundHullId, PhysicalHullId } from '../types.js';
 
 export type TeamId = 'A' | 'B';
@@ -120,8 +121,11 @@ export interface FleetStackInput {
   counts: FleetCounts;
   formation: FormationPresetId;
   retreatThreshold: RetreatThreshold;
-  /** Optional initial HP fraction per ship type (0.05..1) for wounded Astera fleets. */
-  initialHpFraction?: Partial<Record<ShipTypeId, number>>;
+  /**
+   * The stack's wounded ships, ship by ship, as the live season stores them. Every lot must be
+   * able to fight (`shipCanFight`): the caller leaves the rest home with `partitionCombatFleet`.
+   */
+  wounds: readonly HpDamageLot[];
 }
 
 export interface AegisInput {

@@ -1,7 +1,36 @@
+import { SHIP_DAMAGE } from '../constants.js';
+import type { HullId } from '../types.js';
+import { shipCanFight } from '../shipMaintenance.js';
 import { COMBAT2D_CONSTANTS, DEFAULT_SHIP_BLUEPRINTS, SHIP_TYPE_ORDER } from './constants.js';
 import type { FleetStackInput, FormationDepth, FormationLane, ShipTypeId, SimShip, StackRuntime, TeamId } from './types.js';
 
 // Deterministic symmetric spawning.
+
+const isShipType = (hull: HullId): hull is ShipTypeId => Object.hasOwn(DEFAULT_SHIP_BLUEPRINTS, hull);
+
+/**
+ * Each type's starting HP fractions, most wounded first; ships past the list spawn whole. The
+ * spawner hands them out in its own deterministic order, the same rule for both sides.
+ */
+function woundQueues(stack: FleetStackInput): Map<ShipTypeId, number[]> {
+  const queues = new Map<ShipTypeId, number[]>();
+  for (const lot of stack.wounds) {
+    if (!isShipType(lot.hull)) throw new RangeError(`wound for ${lot.hull}, which no 2D battle fields`);
+    if (!Number.isSafeInteger(lot.count) || lot.count < 0) throw new RangeError('bad wound count');
+    if (!shipCanFight(lot)) throw new RangeError(`a ${lot.hull} at ${String(lot.damageBp)} bp cannot fight`);
+    const frac = 1 - (lot.damageBp + (lot.remainderBp ?? 0)) / SHIP_DAMAGE.destroyedBp;
+    const queue = queues.get(lot.hull) ?? [];
+    for (let k = 0; k < lot.count; k++) queue.push(frac);
+    queues.set(lot.hull, queue);
+  }
+  for (const [type, queue] of queues) {
+    if (queue.length > Math.max(0, Math.floor(stack.counts[type]))) {
+      throw new RangeError(`${String(queue.length)} wounded ${type} but only ${String(stack.counts[type])} in the stack`);
+    }
+    queue.sort((a, b) => a - b);
+  }
+  return queues;
+}
 
 /**
  * Deterministic symmetric spawner: Team B coordinates are exact mirror reflections
@@ -18,6 +47,7 @@ export function spawnStackShips(
 ): void {
   const team = stack.team;
   const bps = DEFAULT_SHIP_BLUEPRINTS;
+  const wounds = woundQueues(stack);
   const midX = arenaWidth * 0.5;
   const halfGap = arenaScale <= 1.001 ? 5.8 : Math.min(9.6, 5.8 * Math.sqrt(arenaScale));
   const canonicalFrontX = midX - halfGap;
@@ -31,7 +61,7 @@ export function spawnStackShips(
     const bp = bps[type];
     const localOrder = teamLocalOrderRef[team]++;
     const idx = ships.length;
-    const hpFrac = Math.max(0.05, Math.min(1, stack.initialHpFraction?.[type] ?? 1));
+    const hpFrac = wounds.get(type)?.shift() ?? 1;
     const maxHp = bp.defense.maxHp;
     const maxShield = bp.defense.maxShield;
     const maxEnergy = bp.support ? bp.support.maxEnergy : 0;

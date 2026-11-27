@@ -49,7 +49,7 @@ describe('Astera Combat 2D — Adversarial Code Review Regression Suite (13 Conf
       stacks: [
         createStackInput('A', 'pA', 'sA', fleet({ SHIELD: 5, SNIPER: 5 }), {
           retreatThreshold: 0.25,
-          initialHpFraction: { SHIELD: 0.6, SNIPER: 0.6 },
+          wounds: [{ hull: 'SHIELD', count: 5, damageBp: 4000 }, { hull: 'SNIPER', count: 5, damageBp: 4000 }],
         }),
         createStackInput('B', 'pB', 'sB', fleet({ SNIPER: 1 })),
       ],

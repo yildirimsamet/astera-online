@@ -11,7 +11,6 @@ import {
   evaluateCombat2DEscape,
   extractCombat2DDamageLots,
   isFleetRecovering,
-  partitionEligibleCombat2DFleet,
   resolveCombat2DGrade,
   resourceValue,
   runCombatSim,
@@ -180,17 +179,8 @@ describe('Astera Combat 2D — Faz 0d / Sürüm 1 Core Rules (Grade, O5 Loot, O6
     ).toBe(0);
   });
 
-  it('S1-4 (HpDamageLots): excludes <=5% HP ships from combat, preserves wounds, never resurrects dead Swarm drones, and excludes ground turrets', () => {
-    const counts = fleet({ SHIELD: 3, SNIPER: 2, THORN: 2 });
-    const part = partitionEligibleCombat2DFleet(counts, [
-      { type: 'SHIELD', count: 1, damageBp: 9600 }, // 4% HP -> EXCLUDED!
-      { type: 'SHIELD', count: 1, damageBp: 4000 }, // 60% HP -> ELIGIBLE!
-    ]);
-    expect(part.eligible.SHIELD).toBe(2);
-    expect(part.excluded.SHIELD).toBe(1);
-    expect(part.eligible.THORN).toBe(2);
-    expect(part.initialHpFraction.SHIELD).toBeCloseTo(0.8, 3); // avg of 1.0 and 0.6!
-
+  it('S1-4 (HpDamageLots): preserves wounds, never resurrects dead Swarm drones, and excludes ground turrets', () => {
+    // Who may fight is the live rule (`partitionCombatFleet`, shipMaintenance.ts); the engine has no copy.
     // Extract damage lots after battle: wounded survivors get damageBp > 0, ground turrets NEVER listed!
     const sim = createCombatSim({
       stacks: [
@@ -211,11 +201,11 @@ describe('Astera Combat 2D — Faz 0d / Sürüm 1 Core Rules (Grade, O5 Loot, O6
     const extracted = extractCombat2DDamageLots(sim, 'sA');
     expect(extracted.survivingCounts.SHIELD).toBe(2);
     expect(extracted.survivingCounts.SWARM).toBe(8); // a drone is a ship: the 2 dead are lost, not folded into a pack
-    expect(extracted.lots.some((l) => l.type === 'THORN')).toBe(false); // ground never listed!
-    const shieldLot = extracted.lots.find((l) => l.type === 'SHIELD');
+    expect(extracted.lots.some((l) => l.hull === 'THORN')).toBe(false); // ground never listed!
+    const shieldLot = extracted.lots.find((l) => l.hull === 'SHIELD');
     expect(shieldLot?.damageBp).toBe(5000);
-    const swarmLots = extracted.lots.filter((l) => l.type === 'SWARM');
-    expect(swarmLots).toEqual([{ type: 'SWARM', count: 1, damageBp: 5000 }]); // only the wounded drone
+    const swarmLots = extracted.lots.filter((l) => l.hull === 'SWARM');
+    expect(swarmLots).toEqual([{ hull: 'SWARM', count: 1, damageBp: 5000, remainderBp: 0 }]); // only the wounded drone
   });
 
   it('S1-5 (Scale 200-500 Cap, ESCAPE 3× & 60m Recovery): enforces entity/drone cap, economic 3× ESCAPE with dry-run, and 60-minute recovery window', () => {
