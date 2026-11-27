@@ -1,15 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   COMBAT2D_CONSTANTS,
-  DEFAULT_SHIP_BLUEPRINTS,
-  SHIP_ECONOMY,
-  SHIP_TYPE_ORDER,
   createCombatSim,
   createStackInput,
   emptyFleetCounts,
   hashSimState,
-  resolveBlueprintForLevel,
-  resourceValue,
   runCombatSim,
   stepCombatSim,
   summarizeCombatSim,
@@ -27,7 +22,6 @@ describe('Astera Combat 2D Core — Faz 0b (Determinism, Symmetry & Hardening)',
 
     const run1 = createCombatSim({
       stacks: [createStackInput('A', 'pA', 'sA', epicA), createStackInput('B', 'pB', 'sB', epicB)],
-      seed: 1337,
     });
     runCombatSim(run1);
     const hash1 = hashSimState(run1);
@@ -35,7 +29,6 @@ describe('Astera Combat 2D Core — Faz 0b (Determinism, Symmetry & Hardening)',
 
     const run2 = createCombatSim({
       stacks: [createStackInput('A', 'pA', 'sA', epicA), createStackInput('B', 'pB', 'sB', epicB)],
-      seed: 1337,
     });
     runCombatSim(run2);
     expect(hashSimState(run2)).toBe(hash1);
@@ -44,14 +37,12 @@ describe('Astera Combat 2D Core — Faz 0b (Determinism, Symmetry & Hardening)',
     // Interleaved tick-by-tick execution of two different battles must NEVER leak SimContext state!
     const interA = createCombatSim({
       stacks: [createStackInput('A', 'pA', 'sA', epicA), createStackInput('B', 'pB', 'sB', epicB)],
-      seed: 1337,
     });
     const decoy = createCombatSim({
       stacks: [
         createStackInput('A', 'dA', 'dsA', fleet({ EMP: 8, VORTEX: 8, BOMBER: 10, SWARM: 12 })),
         createStackInput('B', 'dB', 'dsB', fleet({ SHIELD: 15, REPAIR: 10, SNIPER: 10 })),
       ],
-      seed: 9999,
     });
     while (!interA.finished || !decoy.finished) {
       if (!interA.finished) stepCombatSim(interA);
@@ -80,18 +71,15 @@ describe('Astera Combat 2D Core — Faz 0b (Determinism, Symmetry & Hardening)',
 
     for (let idx = 0; idx < pairs.length; idx++) {
       const [f1, f2] = pairs[idx]!;
-      const seed = 100 + idx * 17;
 
       const simAB = createCombatSim({
         stacks: [createStackInput('A', 'p1', 's1', f1), createStackInput('B', 'p2', 's2', f2)],
-        seed,
       });
       runCombatSim(simAB);
       const sumAB = summarizeCombatSim(simAB);
 
       const simBA = createCombatSim({
         stacks: [createStackInput('A', 'p2', 's2', f2), createStackInput('B', 'p1', 's1', f1)],
-        seed,
       });
       runCombatSim(simBA);
       const sumBA = summarizeCombatSim(simBA);
@@ -118,7 +106,6 @@ describe('Astera Combat 2D Core — Faz 0b (Determinism, Symmetry & Hardening)',
         createStackInput('A', 'pA', 'sA', fleet({ SHIELD: 1 })),
         createStackInput('B', 'pB', 'sB', fleet({ BOMBER: 1 })),
       ],
-      seed: 42,
     });
     const kalkan = sim.ships.find((s) => s.team === 'A')!;
     const bomber = sim.ships.find((s) => s.team === 'B')!;
@@ -147,7 +134,6 @@ describe('Astera Combat 2D Core — Faz 0b (Determinism, Symmetry & Hardening)',
         createStackInput('A', 'pA', 'sA', fleet({ SHIELD: 1 })),
         createStackInput('B', 'pB', 'sB', fleet({ BOMBER: 1 })),
       ],
-      seed: 42,
     });
     const kRear = simRear.ships.find((s) => s.team === 'A')!;
     const bRear = simRear.ships.find((s) => s.team === 'B')!;
@@ -196,38 +182,6 @@ describe('Astera Combat 2D Core — Faz 0b (Determinism, Symmetry & Hardening)',
     expect(kRear.shieldBypassed).toBeGreaterThan(0);
   });
 
-  it('T4 (E11): per-stack upgraded blueprints (Lv 5 Taunt 3.15 & AoE radii) are actually enforced in targeting', () => {
-    const lv5KalkanBp = resolveBlueprintForLevel(DEFAULT_SHIP_BLUEPRINTS.SHIELD, 5);
-    expect(lv5KalkanBp.defense.tauntRadius).toBeCloseTo(3.15, 2);
-
-    const sim = createCombatSim({
-      stacks: [
-        createStackInput('A', 'pA', 'sA', fleet({ SHIELD: 1, SNIPER: 1 }), { levels: { SHIELD: 5 } }),
-        createStackInput('B', 'pB', 'sB', fleet({ ASSASSIN: 1 })),
-      ],
-      seed: 7,
-    });
-    const kalkan = sim.ships.find((s) => s.type === 'SHIELD')!;
-    const sniper = sim.ships.find((s) => s.type === 'SNIPER')!;
-    const assassin = sim.ships.find((s) => s.type === 'ASSASSIN')!;
-
-    // Place Assassin at distance 3.05 from Kalkan (> base 2.7, <= Lv 5 3.15) and Sniper right next to Assassin!
-    kalkan.x = 8;
-    kalkan.y = 6.5;
-    kalkan.fireCooldown = 10;
-    sniper.x = 12.2;
-    sniper.y = 6.5;
-    sniper.fireCooldown = 10;
-    assassin.x = 11.05; // dist to Kalkan = 3.05 (<= 3.15 + 0.31), dist to Sniper = 1.15
-    assassin.y = 6.5;
-    assassin.stealthed = false;
-    assassin.flankCommitted = true;
-
-    stepCombatSim(sim);
-    // Lv 5 Kalkan's 3.15 Taunt MUST pull Assassin onto Kalkan, NOT Sniper!
-    expect(assassin.targetIdx).toBe(kalkan.idx);
-  });
-
   it('T5 (O(N) Stealth, In-Flight Projectile & Repair Anti-Stalemate)', () => {
     // 1. All-stealth battle resolves without stalling
     const stealthSim = createCombatSim({
@@ -235,7 +189,6 @@ describe('Astera Combat 2D Core — Faz 0b (Determinism, Symmetry & Hardening)',
         createStackInput('A', 'pA', 'sA', fleet({ ASSASSIN: 5 })),
         createStackInput('B', 'pB', 'sB', fleet({ ASSASSIN: 5 })),
       ],
-      seed: 13,
     });
     runCombatSim(stealthSim);
     expect(stealthSim.tick).toBeLessThan(COMBAT2D_CONSTANTS.maxTicksNormal);
@@ -246,7 +199,6 @@ describe('Astera Combat 2D Core — Faz 0b (Determinism, Symmetry & Hardening)',
         createStackInput('A', 'pA', 'sA', fleet({ SHIELD: 2, REPAIR: 4 })),
         createStackInput('B', 'pB', 'sB', fleet({ SHIELD: 2, REPAIR: 3, SNIPER: 1 })),
       ],
-      seed: 21,
     });
     runCombatSim(repSim);
     expect(repSim.tick).toBeLessThan(COMBAT2D_CONSTANTS.maxTicksNormal);
@@ -258,7 +210,6 @@ describe('Astera Combat 2D Core — Faz 0b (Determinism, Symmetry & Hardening)',
         createStackInput('A', 'pA', 'sA', fleet({ SNIPER: 1 })),
         createStackInput('B', 'pB', 'sB', fleet({ SNIPER: 1 })),
       ],
-      seed: 5,
     });
     const a = flightSim.ships[0]!;
     const b = flightSim.ships[1]!;
@@ -346,7 +297,6 @@ describe('Astera Combat 2D Core — Faz 0b (Determinism, Symmetry & Hardening)',
         createStackInput('A', 'pA', 'sA', fleet({ SHIELD: 15, REPAIR: 15 })),
         createStackInput('B', 'pB', 'sB', fleet({ SHIELD: 15, REPAIR: 15 })),
       ],
-      seed: 1337,
     });
     runCombatSim(heavyMirror);
     expect(heavyMirror.tick).toBeLessThan(COMBAT2D_CONSTANTS.maxTicksNormal);
@@ -357,7 +307,6 @@ describe('Astera Combat 2D Core — Faz 0b (Determinism, Symmetry & Hardening)',
     const checkWin = (a: FleetCounts, b: FleetCounts, expected: 'A' | 'B') => {
       const sim = createCombatSim({
         stacks: [createStackInput('A', 'pA', 'sA', a), createStackInput('B', 'pB', 'sB', b)],
-        seed: 1337,
       });
       runCombatSim(sim);
       expect(summarizeCombatSim(sim).winner).toBe(expected);
@@ -385,7 +334,6 @@ describe('Astera Combat 2D Core — Faz 0b (Determinism, Symmetry & Hardening)',
         createStackInput('A', 'pA', 'sA', fleet({ SHIELD: 2, SNIPER: 4, REPAIR: 2 })),
         createStackInput('B', 'pB', 'sB', fleet({ SHIELD: 2, SNIPER: 4, REPAIR: 2 })),
       ],
-      seed: 1337,
     });
     runCombatSim(base);
     const boosted = createCombatSim({
@@ -393,7 +341,6 @@ describe('Astera Combat 2D Core — Faz 0b (Determinism, Symmetry & Hardening)',
         createStackInput('A', 'pA', 'sA', fleet({ SHIELD: 2, SNIPER: 5, REPAIR: 2 })),
         createStackInput('B', 'pB', 'sB', fleet({ SHIELD: 2, SNIPER: 4, REPAIR: 2 })),
       ],
-      seed: 1337,
     });
     runCombatSim(boosted);
     expect(summarizeCombatSim(base).winner).toBe('DRAW');
@@ -402,10 +349,6 @@ describe('Astera Combat 2D Core — Faz 0b (Determinism, Symmetry & Hardening)',
 
   it('T8 (Scale, Unified Value A+2C+32D, Multi-Owner Stacks & Pure Event Stream)', () => {
     // Unified Astera economy parity: A + 2C + 32D === cost * 10
-    for (const id of SHIP_TYPE_ORDER) {
-      const eco = SHIP_ECONOMY[id];
-      expect(resourceValue(eco.alloy, eco.crystal, eco.deuterium)).toBe(DEFAULT_SHIP_BLUEPRINTS[id].cost * 10);
-    }
 
     // Multi-owner clan support battle tracks per-owner survival & retreat independently
     const multiSim = createCombatSim({
@@ -414,7 +357,6 @@ describe('Astera Combat 2D Core — Faz 0b (Determinism, Symmetry & Hardening)',
         createStackInput('B', 'host', 'defHost', fleet({ SHIELD: 2, SNIPER: 2 }), { retreatThreshold: 1 }),
         createStackInput('B', 'ally', 'defAlly', fleet({ SHIELD: 2, REPAIR: 2 }), { retreatThreshold: 0.25 }),
       ],
-      seed: 77,
       recordEvents: true,
     });
     runCombatSim(multiSim);
@@ -432,7 +374,6 @@ describe('Astera Combat 2D Core — Faz 0b (Determinism, Symmetry & Hardening)',
     const t0 = performance.now();
     const epicSim = createCombatSim({
       stacks: [createStackInput('A', 'pA', 'sA', epicA), createStackInput('B', 'pB', 'sB', epicB)],
-      seed: 1337,
     });
     runCombatSim(epicSim);
     const elapsedMs = performance.now() - t0;

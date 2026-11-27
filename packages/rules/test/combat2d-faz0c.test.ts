@@ -4,15 +4,12 @@ import {
   COMBAT2D_CONSTANTS,
   DEFAULT_SHIP_BLUEPRINTS,
   GROUND_TURRET_TYPES,
-  SHIP_ECONOMY,
-  SHIP_TYPE_ORDER,
   createCombatSim,
   createStackInput,
   emptyFleetCounts,
   getAegisGeometry,
   isInsideAegisDome,
   recordCombatReplay,
-  resourceValue,
   runCombatSim,
   sampleReplayAtTime,
   stepCombatSim,
@@ -32,7 +29,6 @@ describe('Astera Combat 2D — Faz 0c (2-Way Aegis Wall, 3 Ground Turrets & 5 Hz
         createStackInput('B', 'defender', 'def', fleet({ SHIELD: 2, SNIPER: 3, ASSASSIN: 2 })),
       ],
       aegis: { B: { maxShield: 1400 } },
-      seed: 1337,
       recordEvents: true,
     });
 
@@ -87,7 +83,6 @@ describe('Astera Combat 2D — Faz 0c (2-Way Aegis Wall, 3 Ground Turrets & 5 Hz
         createStackInput('B', 'def', 'def', fleet({ HARPOON: 3, BASTION: 1 })),
       ],
       aegis: { B: { maxShield: 1200 } },
-      seed: 1337,
     });
     const geom = getAegisGeometry('B', sim.arenaWidth, sim.arenaHeight);
     const domeFrontX = geom.cx - geom.rx;
@@ -107,7 +102,6 @@ describe('Astera Combat 2D — Faz 0c (2-Way Aegis Wall, 3 Ground Turrets & 5 Hz
         createStackInput('B', 'def', 'def', fleet({ SHIELD: 2, SNIPER: 2 })),
       ],
       aegis: { B: { maxShield: 1000 } },
-      seed: 1337,
     });
     runCombatSim(noEmpSim);
     expect(noEmpSim.aegis.B.shield).toBe(0);
@@ -120,7 +114,6 @@ describe('Astera Combat 2D — Faz 0c (2-Way Aegis Wall, 3 Ground Turrets & 5 Hz
         createStackInput('B', 'def', 'def', fleet({ SHIELD: 2, REPAIR: 2 })),
       ],
       aegis: { B: { maxShield: 15000 } },
-      seed: 1337,
     });
     runCombatSim(hugeAegis);
     expect(hugeAegis.finished).toBe(true);
@@ -128,12 +121,8 @@ describe('Astera Combat 2D — Faz 0c (2-Way Aegis Wall, 3 Ground Turrets & 5 Hz
   });
 
   it('C3 (Ground Turrets): THORN, HARPOON, BASTION are immobile, Vortex-immune, never retreat, get 70% salvage, and hit physical counter + premium calibration', () => {
-    // 1. Exact A + 2C + 32D economy parity for all 3 turrets
+    // 1. The three turrets (their prices are the catalogue's: combat2d-catalog.test.ts K2)
     expect(GROUND_TURRET_TYPES).toEqual(['THORN', 'HARPOON', 'BASTION']);
-    for (const id of SHIP_TYPE_ORDER) {
-      const eco = SHIP_ECONOMY[id];
-      expect(resourceValue(eco.alloy, eco.crystal, eco.deuterium)).toBe(DEFAULT_SHIP_BLUEPRINTS[id].cost * 10);
-    }
 
     // 2. Stationary + Vortex immunity + Never retreat while fleet retreats at 25%
     const turretSim = createCombatSim({
@@ -143,7 +132,6 @@ describe('Astera Combat 2D — Faz 0c (2-Way Aegis Wall, 3 Ground Turrets & 5 Hz
           retreatThreshold: 0.25,
         }),
       ],
-      seed: 1337,
     });
     const initialTurretPos = turretSim.ships
       .filter((s) => DEFAULT_SHIP_BLUEPRINTS[s.type].isGround)
@@ -212,7 +200,6 @@ describe('Astera Combat 2D — Faz 0c (2-Way Aegis Wall, 3 Ground Turrets & 5 Hz
     const replay = recordCombatReplay({
       stacks: [createStackInput('A', 'pA', 'sA', epicA), createStackInput('B', 'pB', 'sB', epicB)],
       aegis: { B: { maxShield: 3000 } },
-      seed: 1337,
     });
 
     expect(replay.schemaVersion).toBe(2);
@@ -245,7 +232,6 @@ describe('Astera Combat 2D — Faz 0c (2-Way Aegis Wall, 3 Ground Turrets & 5 Hz
           createStackInput('A', 'weak', 'sA', fleet({ SWARM: 1 })),
           createStackInput('B', 'strong', 'sB', fleet({ SHIELD: 10, HARPOON: 5 })),
         ],
-        seed: 1337,
       },
       { attackerVisible: false },
     );
@@ -262,14 +248,12 @@ describe('Astera Combat 2D — Faz 0c (2-Way Aegis Wall, 3 Ground Turrets & 5 Hz
       createCombatSim({
         stacks: [createStackInput('A', 'p1', 's1', f1), createStackInput('B', 'p2', 's2', f2)],
         aegis: { A: { maxShield: 900 }, B: { maxShield: 1100 } },
-        seed: 1337,
       }),
     );
     const simBA = runCombatSim(
       createCombatSim({
         stacks: [createStackInput('A', 'p2', 's2', f2), createStackInput('B', 'p1', 's1', f1)],
         aegis: { A: { maxShield: 1100 }, B: { maxShield: 900 } },
-        seed: 1337,
       }),
     );
     const sumAB = summarizeCombatSim(simAB);

@@ -3,7 +3,6 @@ import {
   SHIP_ECONOMY,
   SHIP_TYPE_ORDER,
   emptyFleetCounts,
-  resolveBlueprintForLevel,
   resourceValue,
 } from './constants.js';
 import { createCombatSim, runCombatSim } from './engine.js';
@@ -26,21 +25,18 @@ export const COMBAT2D_SCALE_CAPS = {
 export const RETREAT_RECOVERY_MINUTES = 60;
 export const RETREAT_RECOVERY_MS = RETREAT_RECOVERY_MINUTES * 60 * 1000;
 
-export function unitEntityWeight(type: ShipTypeId, level = 1): number {
-  const bp = resolveBlueprintForLevel(DEFAULT_SHIP_BLUEPRINTS[type], level);
+export function unitEntityWeight(type: ShipTypeId): number {
+  const bp = DEFAULT_SHIP_BLUEPRINTS[type];
   if (bp.isGround) return 0;
   return Math.max(1, bp.spawnCount);
 }
 
-export function fleetEntityCount(
-  counts: FleetCounts,
-  levels?: Partial<Record<ShipTypeId, number>>,
-): number {
+export function fleetEntityCount(counts: FleetCounts): number {
   let total = 0;
   for (const type of SHIP_TYPE_ORDER) {
     const n = Math.max(0, Math.floor(counts[type]));
     if (n <= 0) continue;
-    total += n * unitEntityWeight(type, levels?.[type] ?? 1);
+    total += n * unitEntityWeight(type);
   }
   return total;
 }
@@ -63,7 +59,6 @@ export interface Combat2DEscapeInput {
   escapeAllowed: boolean;
   availableFuel: number;
   requiredFuel: number;
-  seed?: number;
 }
 
 export type Combat2DEscapeReason =
@@ -144,7 +139,6 @@ export function evaluateCombat2DEscape(input: Combat2DEscapeInput): Combat2DEsca
     createCombatSim({
       stacks: dryStacks,
       aegis: input.aegis,
-      seed: input.seed ?? 1337,
       recordEvents: false,
     }),
   );

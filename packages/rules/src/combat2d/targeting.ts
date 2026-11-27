@@ -1,4 +1,4 @@
-import { fastDist, isBacklineClass } from './constants.js';
+import { DEFAULT_SHIP_BLUEPRINTS, fastDist, isBacklineClass } from './constants.js';
 import { forEachInRadius, someInRadius } from './grid.js';
 import type { CombatSimState, ShipBlueprint, SimShip, TeamId } from './types.js';
 
@@ -23,8 +23,8 @@ export interface PreparedTickData {
 
 const TIE_EPS = 1e-9;
 
-export function shipBp(state: CombatSimState, s: SimShip): ShipBlueprint {
-  return state.stacks[s.stackIdx]!.blueprints[s.type];
+export function shipBp(_state: CombatSimState, s: SimShip): ShipBlueprint {
+  return DEFAULT_SHIP_BLUEPRINTS[s.type];
 }
 
 /**

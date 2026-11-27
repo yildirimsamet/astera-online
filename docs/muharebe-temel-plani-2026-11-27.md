@@ -243,6 +243,7 @@ Tüm ölçümler `blindspace-combat-v6` (`feat/combat-2d-core`) üzerinde `@aste
 | :--- | :--- | :--- | :--- |
 | 2.0 | ✅ | ffe82ed2 | lint 70 → 0; golden test eklendi; `someInRadius` |
 | 2.1 | ✅ | a8e6abbd | 8 gemi katalogda; ruleset 22 kapısı (kurma, klan hediyesi, araştırma listesi); taret fiyatı `HULLS`'tan (replay hash'leri yeniden kaydedildi, sim hash'leri aynı); 6 dilde metin; geçici sanat/işaret. rules 1 kırmızı (HEAD'deki bilinen `economy-adjustment`), web 2 kırmızı (HEAD'de de var), ilgili sunucu testleri yeşil |
+| 2.1b-1 | ✅ | (bu commit) | Lv sistemi, `CUSTOM`/`slots`, `seed`, `baseBlueprints`, blueprint `name/code/cost` çıktı; sim hash'leri aynı, replay hash'leri yeniden kaydedildi (roster'da `level` yok). Not: `shipBp(_state, s)` artık durumu okumuyor; 2.1b-2 bölmesinde doğrudan tabloya bağlanacak |
 
 ### 8.6 Adım 2.1 notları ve sonraki adımlara devredilenler
 **Owner kararları (2026-11-27):** `SHIELD` oyuncuya **Öncü / Vanguard**, `REPAIR` **Şifacı / Medic** adıyla görünür ("Kalkan" gemi kalkanı ve Aegis ile, "Tamir" Tamirhane ile çakışıyordu). Kimlikler değişmedi. Diğer adlar: Nişancı/Sniper, Suikastçı/Assassin, Sürü/Swarm, Bombacı/Bomber, Girdap/Vortex, Bozucu/Disruptor.

@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  DEFAULT_SHIP_BLUEPRINTS,
   REPLAY_EVENT_KIND,
-  SHIP_MILESTONES,
   aegisNormalizedRadius,
   clampOutsideAegisDome,
   classifyTargetClass,
@@ -12,7 +10,6 @@ import {
   evaluateCombat2DEscape,
   getAegisGeometry,
   recordCombatReplay,
-  resolveBlueprintForLevel,
   resolveCombat2DGrade,
   runCombatSim,
   sampleReplayAtTime,
@@ -152,7 +149,6 @@ describe('Astera Combat 2D — Adversarial Code Review Regression Suite (13 Conf
         createStackInput('B', 'def', 'def', fleet({ SHIELD: 1, THORN: 2 })),
       ],
       aegis: { B: { maxShield: 1000 } },
-      seed: 1337,
     });
 
     const nanFrame = sampleReplayAtTime(replay, Number.NaN);
@@ -166,24 +162,6 @@ describe('Astera Combat 2D — Adversarial Code Review Regression Suite (13 Conf
       const flightTicks = ev[7] >> 1;
       expect(flightTicks).toBeGreaterThanOrEqual(2);
     }
-  });
-
-  it('R8 (MEDIUM): ground turrets THORN/HARPOON/BASTION apply documented Lv5 & Lv10 milestones cleanly', () => {
-    const thornLv5 = resolveBlueprintForLevel(DEFAULT_SHIP_BLUEPRINTS.THORN, 5);
-    const thornLv10 = resolveBlueprintForLevel(DEFAULT_SHIP_BLUEPRINTS.THORN, 10);
-    expect(thornLv5.defense.stealthRadarRadius).toBeCloseTo(3.8, 2);
-    expect(thornLv10.weapon.splashRadius).toBeCloseTo(1.05, 2);
-
-    const harpoonLv5 = resolveBlueprintForLevel(DEFAULT_SHIP_BLUEPRINTS.HARPOON, 5);
-    const harpoonLv10 = resolveBlueprintForLevel(DEFAULT_SHIP_BLUEPRINTS.HARPOON, 10);
-    expect(harpoonLv5.weapon.range).toBeCloseTo(8.7, 2);
-    expect(harpoonLv10.weapon.projectileSpeed).toBeCloseTo(35, 1);
-    expect(SHIP_MILESTONES.HARPOON.lv5).toContain('8.7');
-
-    const bastionLv5 = resolveBlueprintForLevel(DEFAULT_SHIP_BLUEPRINTS.BASTION, 5);
-    const bastionLv10 = resolveBlueprintForLevel(DEFAULT_SHIP_BLUEPRINTS.BASTION, 10);
-    expect(bastionLv5.defense.tauntRadius).toBeCloseTo(3.9, 2);
-    expect(bastionLv10.defense.shieldArcDeg).toBe(360);
   });
 
   it('R9 (MEDIUM): defenceSalvage uses Math.floor (matching live combat.ts) to prevent 1-turret infinite free rebuild exploit', () => {

@@ -26,14 +26,12 @@ const SCENARIOS: Record<string, () => CombatSimConfig> = {
       createStackInput('A', 'pA', 'sA', fleet({ SHIELD: 25, SNIPER: 30, ASSASSIN: 25, SWARM: 10, BOMBER: 25, REPAIR: 15, VORTEX: 15, EMP: 15 })),
       createStackInput('B', 'pB', 'sB', fleet({ SHIELD: 22, SNIPER: 32, ASSASSIN: 28, SWARM: 10, BOMBER: 24, REPAIR: 16, VORTEX: 14, EMP: 14 })),
     ],
-    seed: 1337,
   }),
   siegeAegisTurrets: () => ({
     stacks: [
       createStackInput('A', 'att', 'att', fleet({ EMP: 3, BOMBER: 5, SNIPER: 4, SHIELD: 2 })),
       createStackInput('B', 'def', 'def', fleet({ SHIELD: 2, SNIPER: 3, THORN: 3, HARPOON: 4, BASTION: 1 })),
     ],
-    seed: 42,
     aegis: { B: { maxShield: 1200 } },
   }),
   stealthAndTaunt: () => ({
@@ -41,7 +39,6 @@ const SCENARIOS: Record<string, () => CombatSimConfig> = {
       createStackInput('A', 'a', 'a', fleet({ ASSASSIN: 12, SWARM: 6 }), { formation: 'WING_PINCER' }),
       createStackInput('B', 'b', 'b', fleet({ SHIELD: 4, SNIPER: 6, REPAIR: 3, THORN: 2 }), { formation: 'BACK_GUARD' }),
     ],
-    seed: 7,
   }),
   retreatAndWounds: () => ({
     stacks: [
@@ -51,7 +48,6 @@ const SCENARIOS: Record<string, () => CombatSimConfig> = {
         initialHpFraction: { SNIPER: 0.6, REPAIR: 0.8 },
       }),
     ],
-    seed: 99,
   }),
   multiOwnerJoint: () => ({
     stacks: [
@@ -60,7 +56,6 @@ const SCENARIOS: Record<string, () => CombatSimConfig> = {
       createStackInput('B', 'host', 'host', fleet({ SHIELD: 3, BOMBER: 4, BASTION: 1 })),
       createStackInput('B', 'ally', 'ally', fleet({ REPAIR: 3, SNIPER: 3 })),
     ],
-    seed: 2024,
     aegis: { B: { maxShield: 600 } },
   }),
   turtleOverheat: () => ({
@@ -68,7 +63,6 @@ const SCENARIOS: Record<string, () => CombatSimConfig> = {
       createStackInput('A', 'a', 'a', fleet({ SHIELD: 10, REPAIR: 8 })),
       createStackInput('B', 'b', 'b', fleet({ SHIELD: 10, REPAIR: 8 })),
     ],
-    seed: 5,
   }),
 };
 
@@ -80,15 +74,15 @@ const GOLDEN_SIM: Record<string, { hash: string; tick: number }> = {
   stealthAndTaunt: { hash: '099be773', tick: 228 },
   turtleOverheat: { hash: 'c9580d47', tick: 1997 },
 };
-/** Re-recorded at step 2.1: the ground guns took their live catalog price, so the three
- *  scenarios with guns carry different values in the summary; every battle hash above held. */
+/** Re-recorded at step 2.1 (ground guns took their live catalog price, so the summary moved) and
+ *  at step 2.1b-1 (the roster no longer carries a ship `level`). Every battle hash above held. */
 const GOLDEN_REPLAY: Record<string, string> = {
-  epic200v200: 'fcf2b3b6',
-  multiOwnerJoint: '0005cfb3',
-  retreatAndWounds: 'a5025c13',
-  siegeAegisTurrets: '2819d450',
-  stealthAndTaunt: 'ddeb3499',
-  turtleOverheat: '5e0cc29c',
+  epic200v200: '07b63772',
+  multiOwnerJoint: 'db980c59',
+  retreatAndWounds: '99dc20aa',
+  siegeAegisTurrets: 'a7674cc1',
+  stealthAndTaunt: 'f3658ffc',
+  turtleOverheat: '6491061e',
 };
 
 /** FNV-1a over the replay's JSON: keyframes, events, roster and summary together. */

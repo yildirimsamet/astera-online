@@ -38,8 +38,7 @@ export type FormationPresetId =
   | 'CENTER_FORTRESS'
   | 'WING_PINCER'
   | 'TOP_HOOK'
-  | 'BACK_GUARD'
-  | 'CUSTOM';
+  | 'BACK_GUARD';
 
 export type RetreatThreshold = 0.25 | 0.5 | 1;
 
@@ -65,16 +64,8 @@ export interface ShipEconomyMeta {
   shipyardLevel: number;
 }
 
-export interface ShipMilestoneMeta {
-  lv5: string;
-  lv10: string;
-}
-
 export interface ShipBlueprint {
   id: ShipTypeId;
-  code: string;
-  name: string;
-  cost: number;
   spawnCount: number;
   radius: number;
   /** Stationary planetary defense turret (speed=0, Vortex-immune, never retreats, 70% free salvage). */
@@ -132,9 +123,7 @@ export interface FleetStackInput {
   stackId: string;
   counts: FleetCounts;
   formation: FormationPresetId;
-  slots: Record<ShipTypeId, TacticalSlot>;
   retreatThreshold: RetreatThreshold;
-  levels: Record<ShipTypeId, number>;
   /** Optional initial HP fraction per ship type (0.05..1) for wounded Astera fleets. */
   initialHpFraction?: Partial<Record<ShipTypeId, number>>;
 }
@@ -145,9 +134,7 @@ export interface AegisInput {
 
 export interface CombatSimConfig {
   stacks: readonly FleetStackInput[];
-  seed?: number;
   aegis?: Partial<Record<TeamId, AegisInput>>;
-  baseBlueprints?: Record<ShipTypeId, ShipBlueprint>;
   /** Set true when capturing replay/presentation events; false skips allocation for headless speed. */
   recordEvents?: boolean;
   /** Optional custom tick limit (defaults to 2700 normal / 3600 large battle). */
@@ -160,10 +147,9 @@ export interface StackRuntime {
   ownerId: string;
   stackId: string;
   formation: FormationPresetId;
+  /** The preset's depth and lane per type (`FORMATION_PRESETS[formation]`). */
   slots: Record<ShipTypeId, TacticalSlot>;
   retreatThreshold: RetreatThreshold;
-  levels: Record<ShipTypeId, number>;
-  blueprints: Record<ShipTypeId, ShipBlueprint>;
   initialValue: number;
   retreating: boolean;
   retreatTriggeredSec: number | null;
@@ -179,7 +165,6 @@ export interface SimShip {
   /** Canonical team-local deterministic spawn index (0..N-1 within team) for zero-bias tie-breaking. */
   localOrder: number;
   type: ShipTypeId;
-  level: number;
   x: number;
   y: number;
   vx: number;
@@ -352,7 +337,6 @@ export interface SimContext {
 }
 
 export interface CombatSimState {
-  seed: number;
   tick: number;
   maxTicks: number;
   firstShotTick: number | null;
@@ -365,7 +349,6 @@ export interface CombatSimState {
   arenaScale: number;
   recordEvents: boolean;
   nextId: number;
-  baseBlueprints: Record<ShipTypeId, ShipBlueprint>;
   stacks: StackRuntime[];
   ships: SimShip[];
   projectiles: SimProjectile[];

@@ -229,7 +229,6 @@ describe('Astera Combat 2D — Faz 0d / Sürüm 1 Core Rules (Grade, O5 Loot, O6
       escapeAllowed: true,
       availableFuel: 500,
       requiredFuel: 120,
-      seed: 1337,
     });
     expect(escYes.escaped).toBe(true);
     expect(escYes.fuelSpent).toBe(120);
@@ -244,7 +243,6 @@ describe('Astera Combat 2D — Faz 0d / Sürüm 1 Core Rules (Grade, O5 Loot, O6
       escapeAllowed: true,
       availableFuel: 50,
       requiredFuel: 120,
-      seed: 1337,
     });
     expect(escNoFuel.escaped).toBe(false);
     expect(escNoFuel.reason).toBe('NO_FUEL');
@@ -256,7 +254,6 @@ describe('Astera Combat 2D — Faz 0d / Sürüm 1 Core Rules (Grade, O5 Loot, O6
       escapeAllowed: true,
       availableFuel: 500,
       requiredFuel: 50,
-      seed: 1337,
     });
     expect(escTooClose.escaped).toBe(false);
     expect(escTooClose.reason).toBe('UNDER_RATIO');

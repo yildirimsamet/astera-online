@@ -9,7 +9,6 @@ import type {
   RetreatThreshold,
   ShipBlueprint,
   ShipEconomyMeta,
-  ShipMilestoneMeta,
   ShipTypeId,
   TacticalSlot,
   TeamId,
@@ -75,9 +74,6 @@ const NO_SPECIAL = {
 export const DEFAULT_SHIP_BLUEPRINTS: Record<ShipTypeId, ShipBlueprint> = {
   SHIELD: {
     id: 'SHIELD',
-    code: 'K',
-    name: 'Kalkan',
-    cost: 200,
     spawnCount: 1,
     radius: 0.45,
     defense: { maxHp: 320, maxShield: 170, shieldArcDeg: 200, armor: 7, tauntRadius: 2.7 },
@@ -101,9 +97,6 @@ export const DEFAULT_SHIP_BLUEPRINTS: Record<ShipTypeId, ShipBlueprint> = {
   },
   SNIPER: {
     id: 'SNIPER',
-    code: 'N',
-    name: 'Nişancı',
-    cost: 100,
     spawnCount: 1,
     radius: 0.3,
     defense: { maxHp: 86, maxShield: 0, shieldArcDeg: 0, armor: 0, tauntRadius: 0 },
@@ -127,9 +120,6 @@ export const DEFAULT_SHIP_BLUEPRINTS: Record<ShipTypeId, ShipBlueprint> = {
   },
   ASSASSIN: {
     id: 'ASSASSIN',
-    code: 'S',
-    name: 'Suikastçı',
-    cost: 100,
     spawnCount: 1,
     radius: 0.31,
     defense: { maxHp: 92, maxShield: 0, shieldArcDeg: 0, armor: 1, tauntRadius: 0 },
@@ -153,9 +143,6 @@ export const DEFAULT_SHIP_BLUEPRINTS: Record<ShipTypeId, ShipBlueprint> = {
   },
   SWARM: {
     id: 'SWARM',
-    code: 'D',
-    name: 'Sürü',
-    cost: 100,
     spawnCount: 5,
     radius: 0.16,
     defense: { maxHp: 28, maxShield: 0, shieldArcDeg: 0, armor: 0, tauntRadius: 0 },
@@ -179,9 +166,6 @@ export const DEFAULT_SHIP_BLUEPRINTS: Record<ShipTypeId, ShipBlueprint> = {
   },
   BOMBER: {
     id: 'BOMBER',
-    code: 'B',
-    name: 'Bombacı',
-    cost: 100,
     spawnCount: 1,
     radius: 0.34,
     defense: { maxHp: 76, maxShield: 0, shieldArcDeg: 0, armor: 0, tauntRadius: 0 },
@@ -205,9 +189,6 @@ export const DEFAULT_SHIP_BLUEPRINTS: Record<ShipTypeId, ShipBlueprint> = {
   },
   REPAIR: {
     id: 'REPAIR',
-    code: 'T',
-    name: 'Tamir',
-    cost: 100,
     spawnCount: 1,
     radius: 0.31,
     defense: { maxHp: 84, maxShield: 0, shieldArcDeg: 0, armor: 0, tauntRadius: 0 },
@@ -231,9 +212,6 @@ export const DEFAULT_SHIP_BLUEPRINTS: Record<ShipTypeId, ShipBlueprint> = {
   },
   VORTEX: {
     id: 'VORTEX',
-    code: 'G',
-    name: 'Girdap',
-    cost: 100,
     spawnCount: 1,
     radius: 0.32,
     defense: { maxHp: 74, maxShield: 0, shieldArcDeg: 0, armor: 0, tauntRadius: 0 },
@@ -261,9 +239,6 @@ export const DEFAULT_SHIP_BLUEPRINTS: Record<ShipTypeId, ShipBlueprint> = {
   },
   EMP: {
     id: 'EMP',
-    code: 'E',
-    name: 'Bozucu',
-    cost: 100,
     spawnCount: 1,
     radius: 0.31,
     defense: { maxHp: 74, maxShield: 0, shieldArcDeg: 0, armor: 0, tauntRadius: 0 },
@@ -293,9 +268,6 @@ export const DEFAULT_SHIP_BLUEPRINTS: Record<ShipTypeId, ShipBlueprint> = {
   // ── 3 FIXED PLANETARY GROUND TURRETS (speed = 0, Vortex-immune, 70% free salvage, ~1.35×-1.45× stationary premium) ──
   THORN: {
     id: 'THORN',
-    code: 'D1',
-    name: 'Kirpi Taret',
-    cost: 90,
     spawnCount: 1,
     radius: 0.36,
     isGround: true,
@@ -320,9 +292,6 @@ export const DEFAULT_SHIP_BLUEPRINTS: Record<ShipTypeId, ShipBlueprint> = {
   },
   HARPOON: {
     id: 'HARPOON',
-    code: 'Z1',
-    name: 'Zıpkın Topu',
-    cost: 180,
     spawnCount: 1,
     radius: 0.42,
     isGround: true,
@@ -347,9 +316,6 @@ export const DEFAULT_SHIP_BLUEPRINTS: Record<ShipTypeId, ShipBlueprint> = {
   },
   BASTION: {
     id: 'BASTION',
-    code: 'T1',
-    name: 'Tabya Kulesi',
-    cost: 360,
     spawnCount: 1,
     radius: 0.56,
     isGround: true,
@@ -399,20 +365,6 @@ export const SHIP_ECONOMY: Record<ShipTypeId, ShipEconomyMeta> = {
   BASTION: catalogEconomy('BASTION'),
 };
 
-export const SHIP_MILESTONES: Record<ShipTypeId, ShipMilestoneMeta> = {
-  SHIELD: { lv5: '+0.45 Radar & Taunt (3.15)', lv10: '360° Tam Küre Kalkan' },
-  SNIPER: { lv5: '+0.5 Menzil (8.3)', lv10: '+0.5 Menzil · +%25 Mermi Hızı' },
-  ASSASSIN: { lv5: '+0.30 Hız (4.15)', lv10: '×2.05 İlk Kritik' },
-  SWARM: { lv5: '+2 Dron Canı (30 HP)', lv10: '+1 Ekstra Dron / Paket (6×)' },
-  BOMBER: { lv5: '+0.30 Alan Yarıçapı (2.3)', lv10: 'Kenar %74 Hasar' },
-  REPAIR: { lv5: '+100 Kapasitör (420)', lv10: '+18 Kalkan Şarjı · +0.5 Menzil' },
-  VORTEX: { lv5: '+0.40 Girdap Yarıçapı (3.45)', lv10: '3.1 sn · 2.70 Çekim' },
-  EMP: { lv5: '+0.45 EMP Yarıçapı (3.05)', lv10: '%100 Zırh Kırma · 2.6 sn Kesme' },
-  THORN: { lv5: '+0.5 Radar (3.8)', lv10: '+0.3 Flak Yarıçapı' },
-  HARPOON: { lv5: '+0.5 Menzil (8.7)', lv10: '+%25 Ray Hızı' },
-  BASTION: { lv5: '+0.4 Taunt (3.9)', lv10: '360° Kalkan Kulesi' },
-};
-
 const GROUND_DEFAULT_SLOTS = {
   BASTION: { depth: 'FRONT', lane: 'CENTER' },
   THORN: { depth: 'MID', lane: 'CENTER' },
@@ -420,7 +372,7 @@ const GROUND_DEFAULT_SLOTS = {
 } as const;
 
 export const FORMATION_PRESETS: Record<
-  Exclude<FormationPresetId, 'CUSTOM'>,
+  FormationPresetId,
   Record<ShipTypeId, TacticalSlot>
 > = {
   STANDARD: {
@@ -496,23 +448,6 @@ export function emptyFleetCounts(): FleetCounts {
   };
 }
 
-export function defaultShipLevels(level = 1): Record<ShipTypeId, number> {
-  const lv = Math.max(1, Math.min(10, Math.round(level)));
-  return {
-    SHIELD: lv,
-    SNIPER: lv,
-    ASSASSIN: lv,
-    SWARM: lv,
-    BOMBER: lv,
-    REPAIR: lv,
-    VORTEX: lv,
-    EMP: lv,
-    THORN: lv,
-    HARPOON: lv,
-    BASTION: lv,
-  };
-}
-
 export function resourceValue(alloy: number, crystal: number, deuterium: number): number {
   return Math.round(alloy + 2 * crystal + 32 * deuterium);
 }
@@ -538,130 +473,20 @@ export function createStackInput(
   stackId: string,
   counts: FleetCounts,
   options?: {
-    formation?: Exclude<FormationPresetId, 'CUSTOM'>;
-    slots?: Partial<Record<ShipTypeId, TacticalSlot>>;
+    formation?: FormationPresetId;
     retreatThreshold?: RetreatThreshold;
-    levels?: Partial<Record<ShipTypeId, number>>;
     initialHpFraction?: Partial<Record<ShipTypeId, number>>;
   },
 ): FleetStackInput {
-  const formation = options?.formation ?? 'STANDARD';
-  const baseSlots = FORMATION_PRESETS[formation];
-  const slots = {} as Record<ShipTypeId, TacticalSlot>;
-  for (const id of SHIP_TYPE_ORDER) {
-    slots[id] = { ...(options?.slots?.[id] ?? baseSlots[id]) };
-  }
   return {
     team,
     ownerId,
     stackId,
     counts: { ...counts },
-    formation: options?.slots ? 'CUSTOM' : formation,
-    slots,
+    formation: options?.formation ?? 'STANDARD',
     retreatThreshold: options?.retreatThreshold ?? 1,
-    levels: { ...defaultShipLevels(1), ...options?.levels },
     initialHpFraction: options?.initialHpFraction,
   };
-}
-
-export function resolveBlueprintForLevel(base: ShipBlueprint, rawLevel: number): ShipBlueprint {
-  const level = Math.max(1, Math.min(10, Math.round(rawLevel)));
-  if (level <= 1) return base;
-
-  const delta = level - 1;
-  const hpMult = 1 + delta * 0.008;
-  const outMult = 1 + delta * 0.008;
-
-  const bp: ShipBlueprint = {
-    ...base,
-    defense: {
-      ...base.defense,
-      maxHp: Math.round(base.defense.maxHp * hpMult),
-      maxShield: Math.round(base.defense.maxShield * hpMult),
-    },
-    weapon: {
-      ...base.weapon,
-      damage: +(base.weapon.damage * outMult).toFixed(2),
-      empShieldBurn: Math.round(base.weapon.empShieldBurn * outMult),
-    },
-    mobility: { ...base.mobility },
-    support: base.support
-      ? {
-          ...base.support,
-          healAmount: +(base.support.healAmount * outMult).toFixed(2),
-          shieldRestore: +(base.support.shieldRestore * outMult).toFixed(2),
-        }
-      : null,
-  };
-
-  if (level >= 5) {
-    if (bp.id === 'SHIELD') {
-      bp.defense.tauntRadius = +(bp.defense.tauntRadius + 0.45).toFixed(2);
-    } else if (bp.id === 'SNIPER') {
-      bp.weapon.range = +(bp.weapon.range + 0.5).toFixed(2);
-    } else if (bp.id === 'ASSASSIN') {
-      bp.mobility.speed = +(bp.mobility.speed + 0.3).toFixed(2);
-    } else if (bp.id === 'SWARM') {
-      bp.defense.maxHp += 2;
-    } else if (bp.id === 'BOMBER') {
-      bp.weapon.splashRadius = +(bp.weapon.splashRadius + 0.3).toFixed(2);
-    } else if (bp.id === 'REPAIR' && bp.support) {
-      bp.support.maxEnergy += 100;
-    } else if (bp.id === 'VORTEX') {
-      bp.weapon.vortexRadius = +(bp.weapon.vortexRadius + 0.4).toFixed(2);
-    } else if (bp.id === 'EMP') {
-      bp.weapon.empRadius = +(bp.weapon.empRadius + 0.45).toFixed(2);
-    } else if (bp.id === 'THORN') {
-      bp.defense.stealthRadarRadius = +((bp.defense.stealthRadarRadius ?? 0) + 0.5).toFixed(2);
-    } else if (bp.id === 'HARPOON') {
-      bp.weapon.range = +(bp.weapon.range + 0.5).toFixed(2);
-    } else if (bp.id === 'BASTION') {
-      bp.defense.tauntRadius = +(bp.defense.tauntRadius + 0.4).toFixed(2);
-    }
-  }
-
-  if (level >= 10) {
-    if (bp.id === 'SHIELD') {
-      bp.defense.shieldArcDeg = 360;
-    } else if (bp.id === 'SNIPER') {
-      bp.weapon.range = +(bp.weapon.range + 0.5).toFixed(2);
-      bp.weapon.projectileSpeed = +(bp.weapon.projectileSpeed * 1.25).toFixed(1);
-    } else if (bp.id === 'ASSASSIN') {
-      bp.weapon.firstStrikeMult = 2.05;
-    } else if (bp.id === 'SWARM') {
-      bp.spawnCount += 1;
-    } else if (bp.id === 'BOMBER') {
-      bp.weapon.splashFalloff = 0.74;
-    } else if (bp.id === 'REPAIR' && bp.support) {
-      bp.support.shieldRestore = Math.max(bp.support.shieldRestore, 18);
-      bp.support.range = +(bp.support.range + 0.5).toFixed(2);
-    } else if (bp.id === 'VORTEX') {
-      bp.weapon.vortexDuration = 3.1;
-      bp.weapon.vortexPull = 2.7;
-    } else if (bp.id === 'EMP') {
-      bp.weapon.empArmorBreakFrac = 1.0;
-      bp.weapon.empJamDuration = 2.6;
-    } else if (bp.id === 'THORN') {
-      bp.weapon.splashRadius = +(bp.weapon.splashRadius + 0.3).toFixed(2);
-    } else if (bp.id === 'HARPOON') {
-      bp.weapon.projectileSpeed = +(bp.weapon.projectileSpeed * 1.25).toFixed(1);
-    } else if (bp.id === 'BASTION') {
-      bp.defense.shieldArcDeg = 360;
-    }
-  }
-
-  return bp;
-}
-
-export function resolveStackBlueprints(
-  base: Record<ShipTypeId, ShipBlueprint>,
-  levels: Record<ShipTypeId, number>,
-): Record<ShipTypeId, ShipBlueprint> {
-  const out = {} as Record<ShipTypeId, ShipBlueprint>;
-  for (const id of SHIP_TYPE_ORDER) {
-    out[id] = resolveBlueprintForLevel(base[id], levels[id]);
-  }
-  return out;
 }
 
 export function resolveArmorDamage(

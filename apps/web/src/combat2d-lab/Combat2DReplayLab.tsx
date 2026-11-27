@@ -37,7 +37,6 @@ const REPLAY_PRESETS: readonly ReplayPreset[] = [
         createStackInput('B', 'defender', 'def', fleet({ SHIELD: 1, SNIPER: 2, REPAIR: 1, THORN: 2, HARPOON: 2, BASTION: 1 })),
       ],
       aegis: { B: { maxShield: 1000 } },
-      seed: 1337,
     },
   },
   {
@@ -57,7 +56,6 @@ const REPLAY_PRESETS: readonly ReplayPreset[] = [
         ),
       ],
       aegis: { B: { maxShield: 600 } },
-      seed: 1337,
     },
   },
   {
@@ -71,7 +69,6 @@ const REPLAY_PRESETS: readonly ReplayPreset[] = [
         createStackInput('B', 'pB', 'sB', fleet({ SHIELD: 22, SNIPER: 32, ASSASSIN: 28, SWARM: 10, BOMBER: 24, REPAIR: 16, VORTEX: 14, EMP: 14 })),
       ],
       aegis: { B: { maxShield: 3000 } },
-      seed: 1337,
     },
   },
 ];

@@ -8,12 +8,12 @@ import {
 import {
   COMBAT2D_CONSTANTS,
   DEFAULT_SHIP_BLUEPRINTS,
+  FORMATION_PRESETS,
   SHIP_ECONOMY,
   SHIP_TYPE_ORDER,
   computeArenaDimensions,
   fastDist,
   isBacklineClass,
-  resolveStackBlueprints,
   resourceValue,
 } from './constants.js';
 import { applyDamageToShip, commitPendingDeaths, emitEvent } from './damage.js';
@@ -61,7 +61,7 @@ function spawnStackShips(
   ships: SimShip[],
 ): void {
   const team = stack.team;
-  const bps = stackRt.blueprints;
+  const bps = DEFAULT_SHIP_BLUEPRINTS;
   const midX = arenaWidth * 0.5;
   const halfGap = arenaScale <= 1.001 ? 5.8 : Math.min(9.6, 5.8 * Math.sqrt(arenaScale));
   const canonicalFrontX = midX - halfGap;
@@ -94,7 +94,6 @@ function spawnStackShips(
       stackIdx: stackRt.stackIdx,
       localOrder,
       type,
-      level: stack.levels[type],
       x: mirrorX(canonicalX),
       y: Math.max(0.65, Math.min(arenaHeight - 0.65, y)),
       vx: 0,
@@ -206,7 +205,7 @@ function spawnStackShips(
     for (const type of SHIP_TYPE_ORDER) {
       const totalUnits = Math.max(0, Math.floor(stack.counts[type])) * Math.max(1, bps[type].spawnCount);
       if (totalUnits <= 0) continue;
-      const slot = stack.slots[type];
+      const slot = stackRt.slots[type];
       const baseCanonicalX = depthCanonicalX(slot.depth, type);
       const isFlanker = bps[type].mobility.behavior === 'FLANK';
       if (slot.lane === 'SPLIT') {
@@ -303,14 +302,13 @@ function spawnStackShips(
 }
 
 export function createCombatSim(config: CombatSimConfig): CombatSimState {
-  const baseBlueprints = config.baseBlueprints ?? DEFAULT_SHIP_BLUEPRINTS;
+  const bps = DEFAULT_SHIP_BLUEPRINTS;
   const stacks: StackRuntime[] = [];
   let unitsA = 0;
   let unitsB = 0;
 
   for (let i = 0; i < config.stacks.length; i++) {
     const s = config.stacks[i]!;
-    const bps = resolveStackBlueprints(baseBlueprints, s.levels);
     let initialValue = 0;
     for (const type of SHIP_TYPE_ORDER) {
       const count = Math.max(0, Math.floor(s.counts[type]));
@@ -330,10 +328,8 @@ export function createCombatSim(config: CombatSimConfig): CombatSimState {
       ownerId: s.ownerId,
       stackId: s.stackId,
       formation: s.formation,
-      slots: s.slots,
+      slots: FORMATION_PRESETS[s.formation],
       retreatThreshold: s.retreatThreshold,
-      levels: { ...s.levels },
-      blueprints: bps,
       initialValue,
       retreating: false,
       retreatTriggeredSec: null,
@@ -357,7 +353,7 @@ export function createCombatSim(config: CombatSimConfig): CombatSimState {
     const geomA = maxAegisA > 0 ? getAegisGeometry('A', arena.width, arena.height) : null;
     const geomB = maxAegisB > 0 ? getAegisGeometry('B', arena.width, arena.height) : null;
     for (const s of ships) {
-      const r = stacks[s.stackIdx]!.blueprints[s.type].radius;
+      const r = bps[s.type].radius;
       if (s.team === 'A' && geomA) {
         const clamped = clampInsideAegisDome(s.x, s.y, r, geomA, arena.width, arena.height);
         s.x = clamped.x;
@@ -390,7 +386,6 @@ export function createCombatSim(config: CombatSimConfig): CombatSimState {
         : 'A';
 
   return {
-    seed: config.seed ?? 1337,
     tick: 0,
     maxTicks,
     firstShotTick: null,
@@ -403,7 +398,6 @@ export function createCombatSim(config: CombatSimConfig): CombatSimState {
     arenaScale: arena.scale,
     recordEvents: config.recordEvents ?? false,
     nextId: 1,
-    baseBlueprints,
     stacks,
     ships,
     projectiles: [],

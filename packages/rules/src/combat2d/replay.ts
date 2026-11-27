@@ -29,7 +29,6 @@ export interface ReplayRosterEntry {
   ownerId: string;
   stackId: string;
   type: ShipTypeId;
-  level: number;
   maxHp: number;
   maxShield: number;
   radius: number;
@@ -302,7 +301,6 @@ export function recordCombatReplay(
       ownerId: s.ownerId,
       stackId: s.stackId,
       type: s.type,
-      level: s.level,
       maxHp: s.maxHp,
       maxShield: s.maxShield,
       radius: bp.radius,
