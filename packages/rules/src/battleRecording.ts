@@ -2,6 +2,7 @@ import { COMBAT } from './constants.js';
 import type { Fleet, Grade, HullClass, HullId } from './types.js';
 import type { TechLevels } from './tech.js';
 import type { VesselHull } from './starter/look.js';
+import type { CombatReplayV2 } from './combat2d/replay.js';
 
 export type BattleSide = 'ATTACK' | 'DEFENCE';
 export type BattleShipStatus = 'ACTIVE' | 'DESTROYED' | 'RETREATED';
@@ -120,6 +121,20 @@ export interface BattleReplayData {
    * replay carries the host's ships alone, so a raider's replay says nothing of who stood beside them.
    */
   escape: { kind: 'ESCAPED' | 'STRANDED'; ships: Fleet; support?: readonly { ships: Fleet }[] } | null;
+  control: 'ATTACKER' | 'DEFENDER' | 'EMPTY' | null;
+}
+/**
+ * A PHYSICAL SEASON'S STORED REPLAY (ruleset 22, plan §8.10). The v2 replay with its roster's
+ * player and stack ids replaced by the same aliases as `owners`; the battle facts beside it
+ * mirror `BattleReplayData`. Sürüm 1 has no escape, so there is none to show.
+ */
+export interface PhysicalReplayData {
+  replay: CombatReplayV2;
+  owners: BattleReplayOwner[];
+  result: { grade: Grade; defenceSalvage: Fleet };
+  environment: BattleEnvironment;
+  aegisCapacity: number;
+  defenceOffline: boolean;
   control: 'ATTACKER' | 'DEFENDER' | 'EMPTY' | null;
 }
 export type BattleReplayStatus = 'AVAILABLE' | 'NOT_RECORDED' | 'INSUFFICIENT_FORCE' | 'TOO_LARGE';
