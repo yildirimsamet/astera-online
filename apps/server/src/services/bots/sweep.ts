@@ -15,6 +15,7 @@ import {
 } from './population.js';
 import { isPerson, peopleIn } from '../people.js';
 import { runBotTurn, type BotSeat } from './brain.js';
+import { creditBotDailyQuests } from './dailyQuestHonor.js';
 import { guardPlayerIds, guardWindow, planRosterSessions } from './guardPolicy.js';
 
 /**
@@ -368,6 +369,8 @@ export async function runBotSweep(
   await reconcileSessions(db, now, floors.awake);
   const bots = await seatedBots(db);
   if (bots.length === 0) return { seated, awake: 0, turns: 0 };
+
+  await creditBotDailyQuests(db, bots, now, log);
 
   const awake = awakeAcross(bots, now);
 
