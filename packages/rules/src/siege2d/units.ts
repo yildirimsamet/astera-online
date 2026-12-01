@@ -149,6 +149,7 @@ function releaseGarrisons(state: SiegeState): void {
     const near = state.units.some((u) => u.alive && u.team === 'ATTACK' && (u.x - b.cx) * (u.x - b.cx) + (u.y - b.cy) * (u.y - b.cy) <= RELEASE * RELEASE);
     if (b.alive && !near) continue;
     g.released = true;
+    g.firstDrop = state.released;
     for (const ship of g.ships) deployShip(state, { ...ship, x: b.cx, y: b.cy, team: 'DEFENSE' });
   }
 }

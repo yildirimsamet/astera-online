@@ -1,7 +1,7 @@
-import { eq, sql } from 'drizzle-orm';
+import { asc, eq, inArray, sql } from 'drizzle-orm';
 import { commandCenterLevel, settleDoc, starterBase, type BaseDoc } from '@astera/rules/base2d';
 import type { Clock } from '../../clock.js';
-import type { Db, Queryable } from '../../db/client.js';
+import type { Db, Queryable, Tx } from '../../db/client.js';
 import { v2Bases, v2GemLedger } from '../../db/schema.js';
 import { GameError } from '../planet.js';
 
@@ -12,6 +12,10 @@ import { GameError } from '../planet.js';
  */
 export type BaseRow = typeof v2Bases.$inferSelect;
 const SECTORS = 8;
+
+/** Lock base rows in one order (account id ascending) so two-base transactions never deadlock (plan §6.2). */
+export const lockBases = (tx: Tx, ids: string[]) =>
+  tx.select().from(v2Bases).where(inArray(v2Bases.accountId, ids)).orderBy(asc(v2Bases.accountId)).for('update');
 
 export interface BaseView {
   km: number;

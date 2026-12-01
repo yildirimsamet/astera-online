@@ -23,7 +23,7 @@ import {
   uuid,
   type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
-import type { ArmyShip, BaseDoc, LayoutItem } from '@astera/rules/base2d';
+import type { ArmyShip, BaseDoc, LayoutItem, LootTable, StoredResource } from '@astera/rules/base2d';
 import type { DropCommand } from '@astera/rules/siege2d';
 import type { AppliedCapsule, AsteroidSpec, CapsuleId, FleetSizeClass, HpDamageLots, MigrationCargo, MoonRarity, PirateSpec, StarterBattleRecord, WorldBody } from '@astera/rules';
 import type {
@@ -6416,12 +6416,21 @@ export const v2GemLedger = pgTable('v2_gem_ledger', {
 
 export type V2RaidStatus = 'IN_FLIGHT' | 'ORBIT_READY' | 'SCOUTING' | 'ACTIVE' | 'RESOLVED' | 'RETURNING' | 'COMPLETED' | 'ABORTED';
 /** What the siege was fought on, frozen at commit: the defender's layout and held ships. */
-export interface V2RaidSnapshot { layout: LayoutItem[]; garrisons: { buildingId: string; ships: ArmyShip[] }[] }
+export interface V2RaidSnapshot { layout: LayoutItem[]; garrisons: { buildingId: string; ships: ArmyShip[] }[]; loot: LootTable }
 /** How a raid ended: turned home before a fight (`aborted`), or the fight's outcome (step 3.7). */
 export interface V2RaidResult {
   aborted?: 'SHIELDED' | 'RECALLED' | 'EXPIRED';
   /** Ships flying home, with their wounds; absent = the whole fleet. */
   survivors?: ArmyShip[];
+  stars?: number;
+  percent?: number;
+  commandCenterDestroyed?: boolean;
+  /** Loot flying home with the fleet (CoC: it is the attacker's whatever ships survive). */
+  loot?: Record<StoredResource, number>;
+  /** Trophy change: the attacker's and the defender's. */
+  trophies?: number;
+  defenderTrophies?: number;
+  ticks?: number;
 }
 
 /** A live raid (plan §4.3): flight → orbit → scout → live drop → result → flight home. */

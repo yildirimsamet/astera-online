@@ -1,0 +1,187 @@
+import { eq } from 'drizzle-orm';
+import { pino } from 'pino';
+import { z } from 'zod';
+import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { deployMask, settleDoc, type ArmyShip, type BaseDoc, type LayoutItem } from '@astera/rules/base2d';
+import { createSiege, queueDrops, sampleKm5Base, sampleKm5Garrisons, siegeResult, stepSiege, validateDrops } from '@astera/rules/siege2d';
+import { v2Bases, v2Raids } from '../src/db/schema.js';
+import { EventWorker } from '../src/worker/loop.js';
+import { baseViewSchema } from '../../web/src/api/v2Schemas.js';
+import { testDb } from './helpers.js';
+import { v2App } from './v2helpers.js';
+
+afterAll(async () => { await (await testDb()).close(); });
+
+/**
+ * v2 STEP 3.7 (plan §4.3 edge rules 4, 5, 7; EN-21). Scout (no traps, no hidden pylon, no held
+ * ships), commit with the first drop (the base's secrets open), checkpoints, finish — and the
+ * server fights the siege again from the stored inputs and settles it: loot, trophies, shield,
+ * the defender's lost and wounded ships, the survivors flying home. A force-quit resolves itself.
+ */
+const SEC = 1000;
+const MIN = 60 * SEC;
+const ship = z.object({ ship: z.string(), level: z.number(), hpLost: z.number() });
+const raidSchema = z.object({ id: z.string(), status: z.string(), aborted: z.string().nullable() }).passthrough();
+const scoutSchema = raidSchema.extend({
+  base: z.object({ layout: z.array(z.object({ id: z.string(), kind: z.string(), type: z.string(), x: z.number(), y: z.number(), level: z.number() }).passthrough()),
+    loot: z.object({ ALLOY: z.number(), CRYSTAL: z.number(), DEUTERIUM: z.number() }) }),
+});
+const battleSchema = raidSchema.extend({
+  seed: z.number(),
+  base: z.object({ layout: z.array(z.object({ kind: z.string() }).passthrough()), garrisons: z.array(z.object({ buildingId: z.string(), ships: z.array(ship) })) }),
+});
+const resultSchema = raidSchema.extend({
+  result: z.object({ stars: z.number(), percent: z.number(), loot: z.object({ ALLOY: z.number(), CRYSTAL: z.number(), DEUTERIUM: z.number() }),
+    trophies: z.number(), survivors: z.array(ship) }).passthrough(),
+});
+
+/** The sample KM 5 base as a document, rich, with its garrison and clan ships. */
+function km5Doc(base: BaseDoc): BaseDoc {
+  const items = sampleKm5Base();
+  const held = sampleKm5Garrisons();
+  return {
+    ...base,
+    econ: { ...base.econ, buildings: items.filter((i) => i.kind !== 'OBSTACLE').map((i) => ({ id: i.id, type: i.type, level: i.level })),
+      resources: { ALLOY: 150_000, CRYSTAL: 150_000, DEUTERIUM: 0 } },
+    placed: Object.fromEntries(items.map((i) => [i.id, { x: i.x, y: i.y }])),
+    obstacles: [],
+    garrison: held.find((g) => g.buildingId === 'gb')!.ships,
+    clanHangar: held.find((g) => g.buildingId === 'ch')!.ships,
+  };
+}
+const ARMY: ArmyShip[] = [
+  ...Array.from({ length: 4 }, () => ({ ship: 'SHIELD' as const, level: 2, hpLost: 0 })),
+  ...Array.from({ length: 8 }, () => ({ ship: 'SNIPER' as const, level: 2, hpLost: 0 })),
+  ...Array.from({ length: 3 }, () => ({ ship: 'BOMBER' as const, level: 2, hpLost: 0 })),
+];
+
+describe('v2 live raid: scout, commit, finish, resolve', () => {
+  let t: Awaited<ReturnType<typeof v2App>>;
+  type Commander = Awaited<ReturnType<Awaited<ReturnType<typeof v2App>>['commander']>>;
+  let atk: Commander;
+  let def: Commander;
+  let raidId: string;
+  const row = async (who: Commander) => (await t.db.select().from(v2Bases).where(eq(v2Bases.accountId, who.id)))[0]!;
+  const post = (who: Commander, path: string, body?: object) => who.call('POST', `/api/v2/raids/${raidId}/${path}`, body);
+
+  beforeEach(async () => {
+    t = await v2App();
+    atk = await t.commander('Raider');
+    def = await t.commander('Keeper');
+    await atk.call('GET', '/api/v2/base');
+    await def.call('GET', '/api/v2/base');
+    await t.db.update(v2Bases).set({ doc: km5Doc((await row(def)).doc), km: 5 }).where(eq(v2Bases.accountId, def.id));
+    await t.db.update(v2Bases).set({ doc: { ...(await row(atk)).doc, army: ARMY } }).where(eq(v2Bases.accountId, atk.id));
+    const launched = await atk.call('POST', '/api/v2/raids/launch', { targetId: def.id, ships: { SHIELD: 4, SNIPER: 8, BOMBER: 3 } });
+    expect(launched.statusCode, launched.body).toBe(200);
+    raidId = raidSchema.parse(launched.json()).id;
+    t.later(3 * MIN);
+  });
+  afterEach(async () => { await t.close(); });
+
+  const SHIELDS = [0, 1, 2, 3].map((i) => ({ tick: i * 3, ship: 'SHIELD', x: 1, y: 17 + i * 2 }));
+  const SNIPERS = Array.from({ length: 8 }, (_, i) => ({ tick: 90 + i * 3, ship: 'SNIPER', x: 12 + i * 2, y: 40.5 }));
+  const BOMBERS = [0, 1, 2].map((i) => ({ tick: 150 + i * 3, ship: 'BOMBER', x: 40.5, y: 18 + i * 2 }));
+
+  it('scouting shows the base without traps, the hidden pylon or held ships, and locks the defender', async () => {
+    const r = await post(atk, 'scout');
+    expect(r.statusCode, r.body).toBe(200);
+    const scout = scoutSchema.parse(r.json());
+    expect(scout.status).toBe('SCOUTING');
+    expect(scout.base.layout.some((i) => i.kind === 'TRAP')).toBe(false);
+    expect(scout.base.layout.some((i) => i.type === 'ARC_PYLON')).toBe(false);
+    expect(scout.base.layout.find((i) => i.id === 'cc')).toMatchObject({ type: 'COMMAND_CENTER', level: 5 });
+    expect(JSON.stringify(scout)).not.toContain('garrison');
+    expect(scout.base.loot.ALLOY).toBeGreaterThan(0);
+    expect((await def.call('POST', '/api/v2/base/collect', { id: 'r1' })).json()).toMatchObject({ error: 'UNDER_ATTACK' });
+    expect((await post(atk, 'scout')).json()).toMatchObject({ error: 'NOT_IN_ORBIT' });
+  });
+
+  it('a scout with no drop for 45 s turns the fleet home and frees the defender', async () => {
+    await post(atk, 'scout');
+    t.later(45 * SEC);
+    const raids = z.array(raidSchema).parse((await atk.call('GET', '/api/v2/raids')).json());
+    expect(raids[0]).toMatchObject({ status: 'RETURNING', aborted: 'EXPIRED' });
+    expect((await row(def)).underAttackRaidId).toBeNull();
+  });
+
+  it('the first drop commits: bad drops are refused, a good one opens the traps and held ships', async () => {
+    await post(atk, 'scout');
+    expect((await post(atk, 'commit', { drops: [{ tick: 0, ship: 'SHIELD', x: 21, y: 21 }] })).json()).toMatchObject({ error: 'BAD_DROPS', params: { code: 'RED_ZONE', index: 0 } });
+    expect((await post(atk, 'commit', { drops: [{ tick: 200, ship: 'SHIELD', x: 1, y: 17 }] })).json()).toMatchObject({ error: 'BAD_DROPS', params: { code: 'FUTURE' } });
+    expect((await post(atk, 'commit', { drops: [] })).statusCode).toBe(400);
+    const r = await post(atk, 'commit', { drops: SHIELDS });
+    expect(r.statusCode, r.body).toBe(200);
+    const battle = battleSchema.parse(r.json());
+    expect(battle.status).toBe('ACTIVE');
+    expect(battle.base.layout.some((i) => i.kind === 'TRAP')).toBe(true);
+    expect(battle.base.garrisons.map((g) => g.buildingId).sort()).toEqual(['ch', 'gb']);
+  });
+
+  it('checkpoints add drops in order and not ahead of the clock; finish resolves exactly as a replay of the stored inputs', async () => {
+    await post(atk, 'scout');
+    await post(atk, 'commit', { drops: SHIELDS });
+    t.later(4 * SEC);
+    expect((await post(atk, 'checkpoint', { drops: SNIPERS })).statusCode).toBe(200);
+    expect((await post(atk, 'checkpoint', { drops: [{ tick: 10, ship: 'BOMBER', x: 40.5, y: 18 }] })).json()).toMatchObject({ error: 'BAD_DROPS', params: { code: 'OUT_OF_ORDER' } });
+    t.later(2 * SEC);
+    const before = { atk: await row(atk), def: await row(def) };
+    const done = await post(atk, 'finish', { drops: BOMBERS });
+    expect(done.statusCode, done.body).toBe(200);
+    const out = resultSchema.parse(done.json());
+    expect(out.status).toBe('RETURNING');
+
+    const [raid] = await t.db.select().from(v2Raids).where(eq(v2Raids.id, raidId));
+    const layout: LayoutItem[] = raid!.snapshot!.layout;
+    const v = validateDrops(raid!.commands, raid!.fleet, deployMask(layout));
+    if (!v.ok) throw new Error(v.code);
+    const s = createSiege({ layout, seed: raid!.seed, reserve: raid!.fleet.length, garrisons: raid!.snapshot!.garrisons });
+    queueDrops(s, v.drops);
+    while (!s.finished) stepSiege(s);
+    const replay = siegeResult(s);
+    expect(out.result).toMatchObject({ stars: replay.stars, percent: replay.percent });
+
+    const after = { atk: await row(atk), def: await row(def) };
+    expect(after.def.underAttackRaidId).toBeNull();
+    expect(after.atk.trophies - before.atk.trophies).toBe(out.result.trophies);
+    expect(after.def.doc.econ.resources.ALLOY).toBeLessThanOrEqual(before.def.doc.econ.resources.ALLOY);
+    if (replay.percent >= 50 || replay.commandCenterDestroyed) expect(after.def.shieldUntil).not.toBeNull();
+    const held = (d: BaseDoc) => d.garrison.length + d.clanHangar.length;
+    expect(held(after.def.doc)).toBe(replay.defenders.filter((x) => x.alive).length + (held(before.def.doc) - replay.defenders.length));
+
+    t.later(3 * MIN);
+    const home = baseViewSchema.parse((await atk.call('GET', '/api/v2/base')).json());
+    expect(home.doc.army.length).toBe(out.result.survivors.length);
+    const start = settleDoc(before.atk.doc, t.clock.now().getTime()).econ.resources;
+    expect(home.doc.econ.resources.ALLOY).toBeGreaterThanOrEqual(start.ALLOY);
+  });
+
+  it('a commander who vanishes mid-battle is resolved 30 s after the last word, by the worker', async () => {
+    await post(atk, 'scout');
+    await post(atk, 'commit', { drops: SHIELDS });
+    t.later(29 * SEC);
+    const opts = { pollMs: 1000, batch: 100, staleMinutes: 5, engineMode: 'v2' as const };
+    await new EventWorker(t.db, t.clock, opts, pino({ level: 'silent' })).tick();
+    expect((await t.db.select().from(v2Raids))[0]!.status).toBe('ACTIVE');
+    t.later(1 * SEC);
+    await new EventWorker(t.db, t.clock, opts, pino({ level: 'silent' })).tick();
+    expect((await t.db.select().from(v2Raids))[0]!.status).toBe('RETURNING');
+    expect((await post(atk, 'checkpoint', { drops: SNIPERS })).json()).toMatchObject({ error: 'NOT_ACTIVE' });
+  });
+
+  it('two racing finishes settle once', async () => {
+    await post(atk, 'scout');
+    await post(atk, 'commit', { drops: SHIELDS });
+    t.later(10 * SEC);
+    const [a, b] = await Promise.all([post(atk, 'finish', { drops: [] }), post(atk, 'finish', { drops: [] })]);
+    expect([a.statusCode, b.statusCode].sort()).toEqual([200, 409]);
+  });
+
+  it('surrender at a tick: the server stops the battle there', async () => {
+    await post(atk, 'scout');
+    await post(atk, 'commit', { drops: SHIELDS });
+    t.later(5 * SEC);
+    const out = resultSchema.parse((await post(atk, 'finish', { drops: [], endTick: 120 })).json());
+    expect(out.result).toMatchObject({ ticks: 120 });
+  });
+});

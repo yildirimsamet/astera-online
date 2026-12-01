@@ -97,7 +97,8 @@ export interface SiegeState {
   drops: number;
   reserve: number;
   /** The defender's held ships (Garrison Bay, Clan Hangar): out once an attacker is near or the building falls. */
-  garrisons: { buildingIdx: number; ships: FleetShip[]; released: boolean }[];
+  /** `firstDrop`: the defenders' drop number of this bay's first ship once it opens (-1 before). */
+  garrisons: { buildingIdx: number; ships: FleetShip[]; released: boolean; firstDrop: number }[];
   /** Defending ships let out so far (their drop numbers). */
   released: number;
   surrendered: boolean;

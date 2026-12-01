@@ -1,0 +1,37 @@
+import type { DropCommand, FleetShip } from './drops.js';
+import type { SiegeResult } from './result.js';
+import type { SiegeState } from './types.js';
+
+/**
+ * AFTER THE SIEGE (plan §4.3-7; owner 2026-12-02: wounds persist). Who lived, with what wounds.
+ * Drop k took the first unused fleet ship of its type (as `validateDrops` chose); a ship whose
+ * drop never landed — the battle ended first — comes home as it left. Garrison ships are told
+ * apart by their bay; a bay never opened keeps every ship untouched.
+ */
+export function fleetAfter(fleet: readonly FleetShip[], cmds: readonly DropCommand[], result: SiegeResult): FleetShip[] {
+  const outcome = new Map<number, SiegeResult['ships'][number]>();
+  const used = new Array<boolean>(fleet.length).fill(false);
+  cmds.forEach((c, k) => {
+    const slot = fleet.findIndex((f, i) => !used[i] && f.ship === c.ship);
+    if (slot < 0) return;
+    used[slot] = true;
+    const o = result.ships[k];
+    if (o) outcome.set(slot, o);
+  });
+  return fleet.flatMap((f, i) => {
+    const o = outcome.get(i);
+    if (!o) return [{ ...f }];
+    return o.alive ? [{ ...f, hpLost: o.hpLost }] : [];
+  });
+}
+
+export function garrisonsAfter(state: SiegeState, result: SiegeResult): { buildingId: string; ships: FleetShip[] }[] {
+  return state.garrisons.map((g) => ({
+    buildingId: state.buildings[g.buildingIdx]!.id,
+    ships: g.ships.flatMap((ship, i) => {
+      if (!g.released) return [{ ...ship }];
+      const o = result.defenders[g.firstDrop + i];
+      return o?.alive ? [{ ...ship, hpLost: o.hpLost }] : [];
+    }),
+  }));
+}

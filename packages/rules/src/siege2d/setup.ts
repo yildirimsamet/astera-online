@@ -45,7 +45,7 @@ export function createSiege(input: {
   }
   const garrisons = (input.garrisons ?? []).flatMap((g) => {
     const b = buildings.find((x) => x.id === g.buildingId);
-    return b ? [{ buildingIdx: b.idx, ships: [...g.ships], released: false }] : [];
+    return b ? [{ buildingIdx: b.idx, ships: [...g.ships], released: false, firstDrop: -1 }] : [];
   });
   return { seed: input.seed, tick: 0, finished: false, buildings, walls, wallMaxHp, traps, units: [], countedBuildings: buildings.length, pending: [], firstDropTick: null, drops: 0, reserve: input.reserve ?? 0, garrisons, released: 0, surrendered: false, fields: new Map(), stale: new Set(), rebuildsLeft: 2 };
 }

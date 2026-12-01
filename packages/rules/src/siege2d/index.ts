@@ -9,3 +9,4 @@ export * from './drops.js';
 export * from './result.js';
 export * from './hash.js';
 export * from './samples.js';
+export * from './aftermath.js';
