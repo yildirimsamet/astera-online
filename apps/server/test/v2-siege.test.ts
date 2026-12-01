@@ -184,4 +184,26 @@ describe('v2 live raid: scout, commit, finish, resolve', () => {
     const out = resultSchema.parse((await post(atk, 'finish', { drops: [], endTick: 120 })).json());
     expect(out.result).toMatchObject({ ticks: 120 });
   });
+
+  it('both sides can fetch the replay once the battle is live; it re-fights to the stored result; a stranger cannot; an old engine gives only the summary', async () => {
+    const replaySchema = z.object({ engineVersion: z.string(), replayable: z.boolean(), seed: z.number().optional(),
+      layout: z.array(z.object({ kind: z.string() }).passthrough()).optional(), commands: z.array(z.object({ tick: z.number() }).passthrough()).optional() }).passthrough();
+    await post(atk, 'scout');
+    expect((await atk.call('GET', `/api/v2/raids/${raidId}/replay`)).json()).toMatchObject({ error: 'NOT_STARTED' });
+    await post(atk, 'commit', { drops: SHIELDS });
+    const live = replaySchema.parse((await def.call('GET', `/api/v2/raids/${raidId}/replay`)).json());
+    expect(live).toMatchObject({ replayable: true, status: 'ACTIVE' });
+    expect(live.commands).toHaveLength(4);
+    t.later(5 * SEC);
+    await post(atk, 'finish', { drops: [] });
+    const a = replaySchema.parse((await atk.call('GET', `/api/v2/raids/${raidId}/replay`)).json());
+    const d = replaySchema.parse((await def.call('GET', `/api/v2/raids/${raidId}/replay`)).json());
+    expect(d).toEqual(a);
+    const stranger = await t.commander('Stranger');
+    expect((await stranger.call('GET', `/api/v2/raids/${raidId}/replay`)).statusCode).toBe(404);
+    await t.db.update(v2Raids).set({ engineVersion: 'v2.0' }).where(eq(v2Raids.id, raidId));
+    const old = replaySchema.parse((await atk.call('GET', `/api/v2/raids/${raidId}/replay`)).json());
+    expect(old).toMatchObject({ replayable: false, engineVersion: 'v2.0' });
+    expect(old.commands).toBeUndefined();
+  });
 });

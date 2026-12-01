@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { SHIP_TYPES } from '@astera/rules/base2d';
 import { abortRaid, launchRaid, myRaids, raidTargets } from '../../services/v2/raids.js';
-import { checkpointRaid, commitRaid, finishRaid, scoutRaid } from '../../services/v2/siege.js';
+import { checkpointRaid, commitRaid, finishRaid, raidReplay, scoutRaid } from '../../services/v2/siege.js';
 import { requireAuth } from '../auth.js';
 
 const launchBody = z.object({
@@ -23,6 +23,8 @@ export function registerV2RaidRoutes(app: FastifyInstance): void {
   app.post('/api/v2/raids/launch', { preHandler: requireAuth }, async (req) => launchRaid(app.db, req.accountId!, launchBody.parse(req.body), app.clock));
   app.post('/api/v2/raids/:id/abort', { preHandler: requireAuth }, async (req) =>
     abortRaid(app.db, req.accountId!, raidParams.parse(req.params).id, app.clock));
+  app.get('/api/v2/raids/:id/replay', { preHandler: requireAuth }, async (req) =>
+    raidReplay(app.db, req.accountId!, raidParams.parse(req.params).id));
   app.post('/api/v2/raids/:id/scout', { preHandler: requireAuth }, async (req) =>
     scoutRaid(app.db, req.accountId!, raidParams.parse(req.params).id, app.clock));
   app.post('/api/v2/raids/:id/commit', { preHandler: requireAuth }, async (req) =>

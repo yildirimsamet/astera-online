@@ -121,3 +121,32 @@ export async function finishRaid(db: Db, accountId: string, raidId: string, inpu
     return raidView(await resolveRaid(tx, saved ?? raid, now, input.endTick ?? null), accountId);
   });
 }
+
+/** The siege rules this server fights with; a replay saved under another cannot be re-fought (plan §4.3-8). */
+export const V2_ENGINE_VERSION = 'v2.1';
+
+export interface ReplayView {
+  engineVersion: string;
+  replayable: boolean;
+  status: string;
+  result: RaidView['result'];
+  seed?: number;
+  layout?: LayoutItem[];
+  garrisons?: { buildingId: string; ships: unknown[] }[];
+  fleet?: unknown[];
+  commands?: DropCommand[];
+}
+
+/**
+ * Everything a client needs to fight the siege again, for either side, from the first drop on —
+ * live (the defender's "watch", plan §4.3-6) and after. Before the drop it would give the traps
+ * away, so it is refused.
+ */
+export async function raidReplay(db: Db, accountId: string, raidId: string): Promise<ReplayView> {
+  const [r] = await db.select().from(v2Raids).where(eq(v2Raids.id, raidId));
+  if (!r || (r.attackerAccountId !== accountId && r.defenderAccountId !== accountId)) throw new GameError('NOT_FOUND', 'No such raid', 404);
+  if (!r.committedAt || !r.snapshot) throw new GameError('NOT_STARTED', 'The battle has not started', 409);
+  const summary = { engineVersion: r.engineVersion, status: r.status, result: r.resolvedAt ? r.result : null };
+  if (r.engineVersion !== V2_ENGINE_VERSION) return { ...summary, replayable: false };
+  return { ...summary, replayable: true, seed: r.seed, layout: r.snapshot.layout, garrisons: r.snapshot.garrisons, fleet: r.fleet, commands: r.commands };
+}
