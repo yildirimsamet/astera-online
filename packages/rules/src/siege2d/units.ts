@@ -2,6 +2,7 @@ import { COC_TROOP_COMBAT, COC_TROOPS } from '../base2d/cocData.generated.js';
 import { SHIPS, type ShipType } from '../base2d/ships.js';
 import { actDefenses } from './defenses.js';
 import { flowField, invalidateFields, nextStep } from './flow.js';
+import { actTraps } from './traps.js';
 import { SIEGE } from './setup.js';
 import type { SiegeBuilding, SiegeState, SiegeTeam, SiegeUnit } from './types.js';
 
@@ -101,10 +102,11 @@ function actAttacker(state: SiegeState, u: SiegeUnit): void {
   moveToward(u, step.x + 0.5, step.y + 0.5);
 }
 
-/** Advance the siege one tick: ships act in drop order. */
+/** Advance the siege one tick: ships act in drop order, then traps, then defenses. */
 export function stepSiege(state: SiegeState): void {
   if (state.finished) return;
   for (const u of state.units) if (u.alive && u.team === 'ATTACK') actAttacker(state, u);
+  actTraps(state);
   actDefenses(state);
   state.tick++;
 }

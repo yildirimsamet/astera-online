@@ -1,0 +1,40 @@
+import { COC_TRAPS } from '../base2d/cocData.generated.js';
+import { SHIPS } from '../base2d/ships.js';
+import { hurtUnit, killUnit } from './defenses.js';
+import type { SiegeState, SiegeTrap, SiegeUnit } from './types.js';
+
+/**
+ * TRAPS (v2 §10.2e; CoC traps). One shot each, set off by the first attacking ship inside the
+ * trigger radius. Blast traps hit every attacker in the damage radius; the Pulse Spring throws
+ * the heaviest ships in its eject radius off the field (lost, K3) up to its housing limit and
+ * blasts the rest there with its damage (none at level 1).
+ */
+const sq = (v: number): number => v * v;
+const dSq = (t: SiegeTrap, u: SiegeUnit): number => sq(u.x - t.cx) + sq(u.y - t.cy);
+/** Housing one body takes: a Swarm drone is 1 of the Swarm's 5. */
+const bodyHousing = (u: SiegeUnit): number => (u.ship === 'SWARM' ? 1 : SHIPS[u.ship].housing);
+
+function fire(t: SiegeTrap, attackers: readonly SiegeUnit[]): void {
+  const data = COC_TRAPS[t.type];
+  const level = data.levels[t.level - 1]!;
+  t.armed = false;
+  if (level.ejectHousing) {
+    let room = level.ejectHousing;
+    const near = attackers.filter((u) => dSq(t, u) <= sq(data.combat.ejectRadius / 100))
+      .sort((a, b) => bodyHousing(b) - bodyHousing(a) || a.idx - b.idx);
+    for (const u of near) if (bodyHousing(u) <= room) { room -= bodyHousing(u); killUnit(u); }
+    for (const u of near) if (u.alive) hurtUnit(u, level.trapDamage ?? 0);
+    return;
+  }
+  const r = sq(data.combat.damageRadius / 100);
+  for (const u of attackers) if (dSq(t, u) <= r) hurtUnit(u, level.trapDamage ?? 0);
+}
+
+export function actTraps(state: SiegeState): void {
+  const attackers = state.units.filter((u) => u.alive && u.team === 'ATTACK');
+  for (const t of state.traps) {
+    if (!t.armed) continue;
+    const trigger = sq(COC_TRAPS[t.type].combat.trigger / 100);
+    if (attackers.some((u) => u.alive && dSq(t, u) <= trigger)) fire(t, attackers.filter((u) => u.alive));
+  }
+}

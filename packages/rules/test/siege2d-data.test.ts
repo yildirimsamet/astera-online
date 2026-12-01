@@ -26,12 +26,14 @@ describe('siege2d CoC combat data', () => {
   });
 
   it('gives the traps CoC damage, radii and the spring’s lift limit', () => {
-    expect(COC_TRAPS.PLASMA_MINE.combat).toEqual({ damageRadius: 300, trigger: 150 });
+    expect(COC_TRAPS.PLASMA_MINE.combat).toEqual({ damageRadius: 300, trigger: 150, ejectRadius: 0 });
     expect(COC_TRAPS.PLASMA_MINE.levels[0]).toMatchObject({ trapDamage: 20 });
-    expect(COC_TRAPS.EMP_TRAP.combat).toEqual({ damageRadius: 300, trigger: 200 });
+    expect(COC_TRAPS.EMP_TRAP.combat).toEqual({ damageRadius: 300, trigger: 200, ejectRadius: 0 });
     expect(COC_TRAPS.EMP_TRAP.levels[0]).toMatchObject({ trapDamage: 175 });
-    expect(COC_TRAPS.PULSE_SPRING.combat).toEqual({ damageRadius: 0, trigger: 100 });
+    expect(COC_TRAPS.PULSE_SPRING.combat).toEqual({ damageRadius: 0, trigger: 100, ejectRadius: 200 });
     expect(COC_TRAPS.PULSE_SPRING.levels[0]).toMatchObject({ ejectHousing: 10 });
+    expect(COC_TRAPS.PULSE_SPRING.levels[1]).toMatchObject({ ejectHousing: 12, trapDamage: 250 });
+    expect(COC_TRAPS.EMP_TRAP.levels[0]!.ejectHousing).toBeUndefined();
   });
 
   it('gives each archetype its movement and weapon', () => {

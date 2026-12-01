@@ -14,13 +14,14 @@ export interface CocLevel {
   housing?: number; altResource?: CocResource;
   /** Defenses: damage per second at this level. */
   dps?: number;
-  /** Traps: blast damage; the spring: the most housing it throws out. */
+  /** Traps: blast damage (the spring: damage to what it cannot throw off); the spring: the most housing it throws off. */
   trapDamage?: number; ejectHousing?: number;
 }
 export interface CocEntry { coc: string; footprint: number; levels: readonly CocLevel[] }
 /** A defense's weapon in CoC units (1 tile = 100): reach, dead zone, reload ms, splash radius, the trigger that reveals a hidden one. */
 export interface CocDefenseCombat { range: number; minRange: number; attackMs: number; splash: number; trigger: number; hidden: boolean }
-export interface CocTrapCombat { damageRadius: number; trigger: number }
+/** `ejectRadius`: the spring's reach for ships it throws off (0 for blast traps). */
+export interface CocTrapCombat { damageRadius: number; trigger: number; ejectRadius: number }
 export interface CocBuildingEntry extends CocEntry { combat?: CocDefenseCombat }
 export interface CocTrapEntry extends CocEntry { combat: CocTrapCombat }
 
@@ -235,7 +236,7 @@ export const COC_BUILDINGS: Readonly<Record<CocBuildingId, CocBuildingEntry>> = 
 };
 
 export const COC_TRAPS: Readonly<Record<CocTrapId, CocTrapEntry>> = {
-  PLASMA_MINE: { coc: "Bomb", footprint: 1, combat: {"damageRadius": 300, "trigger": 150}, levels: [
+  PLASMA_MINE: { coc: "Bomb", footprint: 1, combat: {"damageRadius": 300, "trigger": 150, "ejectRadius": 0}, levels: [
     {"level": 1, "km": 1, "cost": 400, "resource": "ALLOY", "seconds": 0, "trapDamage": 20},
     {"level": 2, "km": 3, "cost": 1000, "resource": "ALLOY", "seconds": 60, "trapDamage": 24},
     {"level": 3, "km": 5, "cost": 10000, "resource": "ALLOY", "seconds": 300, "trapDamage": 29},
@@ -244,18 +245,18 @@ export const COC_TRAPS: Readonly<Record<CocTrapId, CocTrapEntry>> = {
     {"level": 6, "km": 9, "cost": 230000, "resource": "ALLOY", "seconds": 7200, "trapDamage": 54},
     {"level": 7, "km": 10, "cost": 330000, "resource": "ALLOY", "seconds": 10800, "trapDamage": 72},
   ] },
-  PULSE_SPRING: { coc: "Spring Trap", footprint: 1, combat: {"damageRadius": 0, "trigger": 100}, levels: [
+  PULSE_SPRING: { coc: "Spring Trap", footprint: 1, combat: {"damageRadius": 0, "trigger": 100, "ejectRadius": 200}, levels: [
     {"level": 1, "km": 1, "cost": 2000, "resource": "ALLOY", "seconds": 0, "ejectHousing": 10},
     {"level": 2, "km": 7, "cost": 130000, "resource": "ALLOY", "seconds": 3600, "trapDamage": 250, "ejectHousing": 12},
     {"level": 3, "km": 8, "cost": 240000, "resource": "ALLOY", "seconds": 7200, "trapDamage": 300, "ejectHousing": 14},
     {"level": 4, "km": 9, "cost": 350000, "resource": "ALLOY", "seconds": 10800, "trapDamage": 350, "ejectHousing": 16},
     {"level": 5, "km": 10, "cost": 800000, "resource": "ALLOY", "seconds": 14400, "trapDamage": 400, "ejectHousing": 18},
   ] },
-  EMP_TRAP: { coc: "Giant Bomb", footprint: 2, combat: {"damageRadius": 300, "trigger": 200}, levels: [
-    {"level": 1, "km": 1, "cost": 12500, "resource": "ALLOY", "seconds": 0, "trapDamage": 175, "ejectHousing": 30},
-    {"level": 2, "km": 6, "cost": 75000, "resource": "ALLOY", "seconds": 3600, "trapDamage": 200, "ejectHousing": 30},
-    {"level": 3, "km": 8, "cost": 220000, "resource": "ALLOY", "seconds": 10800, "trapDamage": 225, "ejectHousing": 30},
-    {"level": 4, "km": 10, "cost": 750000, "resource": "ALLOY", "seconds": 14400, "trapDamage": 250, "ejectHousing": 30},
+  EMP_TRAP: { coc: "Giant Bomb", footprint: 2, combat: {"damageRadius": 300, "trigger": 200, "ejectRadius": 0}, levels: [
+    {"level": 1, "km": 1, "cost": 12500, "resource": "ALLOY", "seconds": 0, "trapDamage": 175},
+    {"level": 2, "km": 6, "cost": 75000, "resource": "ALLOY", "seconds": 3600, "trapDamage": 200},
+    {"level": 3, "km": 8, "cost": 220000, "resource": "ALLOY", "seconds": 10800, "trapDamage": 225},
+    {"level": 4, "km": 10, "cost": 750000, "resource": "ALLOY", "seconds": 14400, "trapDamage": 250},
   ] },
 };
 
