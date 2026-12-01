@@ -1,6 +1,6 @@
-import { STARTING_GEMS } from './gems.js';
+import { STARTING_GEMS, nextDockPrice } from './gems.js';
 import { isTrap, validateLayout, type BaseItemType, type LayoutError, type PlacedItem } from './grid.js';
-import { commandCenterLevel, startUpgrade, type BaseBuilding, type BaseState, type UpgradeRefusal } from './settle.js';
+import { commandCenterLevel, idleBuilders, settleBaseAt, startUpgrade, type BaseBuilding, type BaseState, type StoredResource, type UpgradeRefusal } from './settle.js';
 import type { ShipType } from './ships.js';
 import { COC_GLOBALS } from './cocData.generated.js';
 
@@ -9,7 +9,24 @@ import { COC_GLOBALS } from './cocData.generated.js';
  * stands, the debris, the army. The server keeps it as one row and runs these functions on it;
  * the client runs the same ones to predict (EN-21). Nothing here mutates its input.
  */
-export interface BaseObstacle { id: string; type: string; x: number; y: number; size: number }
+export interface BaseObstacle { id: string; type: string; x: number; y: number; size: number; clearEndsAt?: number }
+
+/**
+ * Debris kinds, each a CoC home-village obstacle's numbers (obstacles.csv 18.350.7): footprint,
+ * clearing cost and time. A cleared one pays gems from `OBSTACLE_GEMS` in turn.
+ */
+export const OBSTACLES: Readonly<Record<string, { coc: string; size: number; resource: StoredResource; cost: number; seconds: number }>> = {
+  DEBRIS: { coc: 'Small Stone', size: 2, resource: 'ALLOY', cost: 500, seconds: 10 },
+  WRECK: { coc: 'Tree Trunk', size: 2, resource: 'CRYSTAL', cost: 1000, seconds: 10 },
+  ICE_SHARD: { coc: 'Pine Tree', size: 2, resource: 'CRYSTAL', cost: 2000, seconds: 10 },
+  SPORE: { coc: 'Mushrooms', size: 2, resource: 'CRYSTAL', cost: 100, seconds: 10 },
+  ASTEROID: { coc: 'Large Stone', size: 3, resource: 'ALLOY', cost: 20000, seconds: 15 },
+};
+/**
+ * Gems per cleared obstacle, in turn. CoC's client sequence as commonly cited (6, 0, 4, 5, …; 46
+ * gems per 20) — NOT checked against a primary source (the wiki refuses automated reads).
+ */
+export const OBSTACLE_GEMS: readonly number[] = [6, 0, 4, 5, 1, 3, 2, 0, 1, 5, 0, 3, 4, 2, 0, 1, 0, 5, 3, 1];
 /** A trained ship, with the damage it still carries (owner 2026-12-02: wounds persist). */
 export interface ArmyShip { ship: ShipType; level: number; hpLost: number }
 export interface BaseDoc {
@@ -20,6 +37,8 @@ export interface BaseDoc {
   army: ArmyShip[];
   /** The next id number to hand out (`n<k>`). */
   nextId: number;
+  /** Obstacles cleared so far: where the gem cycle stands. */
+  obstaclesCleared: number;
 }
 export type LayoutItem = PlacedItem & { level: number };
 export type PlaceRefusal = UpgradeRefusal | 'BAD_PLACE';
@@ -31,7 +50,7 @@ const START: readonly { id: string; type: BaseItemType; x: number; y: number }[]
   { id: 'ref1', type: 'ALLOY_REFINERY', x: 24, y: 16 },
   { id: 'ext1', type: 'CRYSTAL_EXTRACTOR', x: 24, y: 22 },
 ];
-const DEBRIS: readonly [number, number, number][] = [[5, 6, 2], [33, 8, 2], [8, 31, 1], [30, 33, 2], [12, 14, 1], [28, 27, 1], [4, 20, 2], [36, 24, 1]];
+const DEBRIS: readonly [number, number, string][] = [[5, 6, 'DEBRIS'], [33, 8, 'WRECK'], [8, 31, 'ICE_SHARD'], [30, 33, 'DEBRIS'], [12, 14, 'SPORE'], [28, 27, 'WRECK'], [4, 20, 'ASTEROID'], [35, 24, 'DEBRIS']];
 
 /** A new commander's base: Clash of Clans' starting village (CoC start resources, our 500 gems). */
 export function starterBase(now: number): BaseDoc {
@@ -44,9 +63,10 @@ export function starterBase(now: number): BaseDoc {
       settledAt: now,
     },
     placed: Object.fromEntries(START.map((s) => [s.id, { x: s.x, y: s.y }])),
-    obstacles: DEBRIS.map(([x, y, size], i) => ({ id: `ob${String(i + 1)}`, type: 'DEBRIS', x, y, size })),
+    obstacles: DEBRIS.map(([x, y, type], i) => ({ id: `ob${String(i + 1)}`, type, x, y, size: OBSTACLES[type]?.size ?? 2 })),
     army: [],
     nextId: 1,
+    obstaclesCleared: 0,
   };
 }
 
@@ -70,13 +90,14 @@ export function layoutOf(doc: BaseDoc): LayoutItem[] {
 
 /** Put up a new thing at (x, y): the layout must allow it, then its first level starts like any upgrade. */
 export function placeNew(doc: BaseDoc, type: BaseItemType, x: number, y: number, now: number): Placed {
-  const id = `n${String(doc.nextId)}`;
-  const layout = [...layoutOf(doc), itemOf({ id, type, level: 0 }, { x, y })];
-  const legal = validateLayout(layout, commandCenterLevel(doc.econ));
+  const s = settleDoc(doc, now);
+  const id = `n${String(s.nextId)}`;
+  const layout = [...layoutOf(s), itemOf({ id, type, level: 0 }, { x, y })];
+  const legal = validateLayout(layout, commandCenterLevel(s.econ));
   if (!legal.ok) return { ok: false, code: 'BAD_PLACE', errors: legal.errors };
-  const started = startUpgrade({ ...doc.econ, buildings: [...doc.econ.buildings, { id, type, level: 0 }] }, id, now);
+  const started = startUpgrade({ ...s.econ, buildings: [...s.econ.buildings, { id, type, level: 0 }] }, id, now);
   if (!started.ok) return { ok: false, code: started.code };
-  return { ok: true, id, doc: { ...doc, econ: started.state, placed: { ...doc.placed, [id]: { x, y } }, nextId: doc.nextId + 1 } };
+  return { ok: true, id, doc: { ...s, econ: started.state, placed: { ...s.placed, [id]: { x, y } }, nextId: s.nextId + 1 } };
 }
 
 /** Move a building, wall or trap; obstacles stay where they fell (CoC). */
@@ -86,4 +107,57 @@ export function moveItem(doc: BaseDoc, id: string, x: number, y: number): { ok: 
   const legal = validateLayout(layout, commandCenterLevel(doc.econ));
   if (!legal.ok) return { ok: false, code: 'BAD_PLACE', errors: legal.errors };
   return { ok: true, doc: { ...doc, placed: { ...doc.placed, [id]: { x, y } } } };
+}
+
+/** The document at `now`: production and upgrades (`settleBaseAt`), and debris whose clearing is done, paid in gems. */
+export function settleDoc(doc: BaseDoc, now: number): BaseDoc {
+  const econ = settleBaseAt(doc.econ, now);
+  const done = doc.obstacles.filter((o) => o.clearEndsAt !== undefined && o.clearEndsAt <= now)
+    .sort((a, b) => (a.clearEndsAt ?? 0) - (b.clearEndsAt ?? 0) || (a.id < b.id ? -1 : 1));
+  if (done.length === 0) return { ...doc, econ };
+  const gone = new Set(done.map((o) => o.id));
+  let gems = econ.gems;
+  done.forEach((_, i) => { gems += OBSTACLE_GEMS[(doc.obstaclesCleared + i) % OBSTACLE_GEMS.length]!; });
+  return {
+    ...doc,
+    econ: { ...econ, gems, otherJobs: (econ.otherJobs ?? []).filter((j) => !gone.has(j.id)) },
+    obstacles: doc.obstacles.filter((o) => !gone.has(o.id)),
+    obstaclesCleared: doc.obstaclesCleared + done.length,
+  };
+}
+
+/** Send a builder to clear a piece of debris (CoC: costs, takes time, needs an idle builder). */
+export function clearObstacle(doc: BaseDoc, id: string, now: number): { ok: true; doc: BaseDoc } | { ok: false; code: 'NO_SUCH_ITEM' | 'BUSY' | 'NO_BUILDER' | 'NOT_ENOUGH' } {
+  const s = settleDoc(doc, now);
+  const ob = s.obstacles.find((o) => o.id === id);
+  const kind = ob ? OBSTACLES[ob.type] : undefined;
+  if (!ob || !kind) return { ok: false, code: 'NO_SUCH_ITEM' };
+  if (ob.clearEndsAt !== undefined) return { ok: false, code: 'BUSY' };
+  if (idleBuilders(s.econ, now) === 0) return { ok: false, code: 'NO_BUILDER' };
+  if (s.econ.resources[kind.resource] < kind.cost) return { ok: false, code: 'NOT_ENOUGH' };
+  const endsAt = now + kind.seconds * 1000;
+  return { ok: true, doc: {
+    ...s,
+    econ: { ...s.econ, resources: { ...s.econ.resources, [kind.resource]: s.econ.resources[kind.resource] - kind.cost },
+      otherJobs: [...(s.econ.otherJobs ?? []), { id, endsAt }] },
+    obstacles: s.obstacles.map((o) => o.id === id ? { ...o, clearEndsAt: endsAt } : o),
+  } };
+}
+
+/** Buy the next builder dock with gems (CoC prices 0/250/500/1000/2000) and put it at (x, y), ready at once. */
+export function buyDock(doc: BaseDoc, x: number, y: number, now: number):
+  { ok: true; doc: BaseDoc; id: string } | { ok: false; code: 'NO_MORE_DOCKS' } | { ok: false; code: 'NOT_ENOUGH_GEMS'; price: number } | { ok: false; code: 'BAD_PLACE'; errors: LayoutError[] } {
+  const s = settleDoc(doc, now);
+  const price = nextDockPrice(s.econ.buildings.filter((b) => b.type === 'BUILDER_DOCK').length);
+  if (price === null) return { ok: false, code: 'NO_MORE_DOCKS' };
+  const id = `n${String(s.nextId)}`;
+  const legal = validateLayout([...layoutOf(s), itemOf({ id, type: 'BUILDER_DOCK', level: 1 }, { x, y })], commandCenterLevel(s.econ));
+  if (!legal.ok) return { ok: false, code: 'BAD_PLACE', errors: legal.errors };
+  if (s.econ.gems < price) return { ok: false, code: 'NOT_ENOUGH_GEMS', price };
+  return { ok: true, id, doc: {
+    ...s,
+    econ: { ...s.econ, gems: s.econ.gems - price, buildings: [...s.econ.buildings, { id, type: 'BUILDER_DOCK', level: 1 }] },
+    placed: { ...s.placed, [id]: { x, y } },
+    nextId: s.nextId + 1,
+  } };
 }

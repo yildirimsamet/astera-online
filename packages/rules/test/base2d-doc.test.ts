@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { commandCenterLevel, layoutOf, moveItem, placeNew, starterBase, validateLayout, type BaseDoc } from '../src/base2d/index.js';
+import { OBSTACLES, OBSTACLE_GEMS, buyDock, clearObstacle, commandCenterLevel, layoutOf, moveItem, placeNew, settleDoc, starterBase, validateLayout, type BaseDoc } from '../src/base2d/index.js';
 import { createSiege } from '../src/siege2d/index.js';
 
 /**
@@ -89,4 +89,46 @@ describe('base2d document', () => {
     const ids = b.doc.econ.buildings.map((x) => x.id);
     expect(new Set(ids).size).toBe(ids.length);
   });
+
+  it('buys the next builder dock for gems at the CoC price, placed where the layout allows, built at once', () => {
+    const doc = starterBase(T0);
+    const r = buyDock(doc, 9, 4, NOW);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.doc.econ.gems).toBe(250);
+    expect(r.doc.econ.buildings.filter((b) => b.type === 'BUILDER_DOCK').map((b) => b.level)).toEqual([1, 1]);
+    expect(buyDock(r.doc, 12, 4, NOW)).toEqual({ ok: false, code: 'NOT_ENOUGH_GEMS', price: 500 });
+    expect(buyDock(doc, 19, 19, NOW)).toMatchObject({ ok: false, code: 'BAD_PLACE' });
+    let rich: BaseDoc = { ...doc, econ: { ...doc.econ, gems: 10_000 } };
+    for (const x of [9, 12, 30, 33]) { const next = buyDock(rich, x, 36, NOW); if (!next.ok) throw new Error(next.code); rich = next.doc; }
+    expect(buyDock(rich, 6, 36, NOW)).toEqual({ ok: false, code: 'NO_MORE_DOCKS' });
+  });
+
+  it('clears debris with a builder for its CoC cost and time; it goes when the time is up and pays gems from a fixed cycle', () => {
+    const doc = starterBase(T0);
+    const ob = doc.obstacles[0]!;
+    const kind = OBSTACLES[ob.type]!;
+    const r = clearObstacle(doc, ob.id, NOW);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.doc.econ.resources[kind.resource]).toBe(doc.econ.resources[kind.resource] - kind.cost);
+    expect(r.doc.obstacles.find((o) => o.id === ob.id)?.clearEndsAt).toBe(NOW + kind.seconds * 1000);
+    expect(placeNew(r.doc, 'BASTION', 10, 10, NOW)).toMatchObject({ ok: false, code: 'NO_BUILDER' });
+    expect(clearObstacle(r.doc, ob.id, NOW)).toEqual({ ok: false, code: 'BUSY' });
+    const before = settleDoc(r.doc, NOW + kind.seconds * 1000 - 1);
+    expect(before.obstacles.some((o) => o.id === ob.id)).toBe(true);
+    const after = settleDoc(r.doc, NOW + kind.seconds * 1000);
+    expect(after.obstacles.some((o) => o.id === ob.id)).toBe(false);
+    expect(after.econ.gems).toBe(500 + OBSTACLE_GEMS[0]!);
+    expect(after.obstaclesCleared).toBe(1);
+    expect(settleDoc(after, NOW + 999_999)).toEqual({ ...after, econ: settleDoc(after, NOW + 999_999).econ });
+    expect(clearObstacle(doc, 'nope', NOW)).toEqual({ ok: false, code: 'NO_SUCH_ITEM' });
+    const poor: BaseDoc = { ...doc, econ: { ...doc.econ, resources: { ALLOY: 0, CRYSTAL: 0, DEUTERIUM: 0 } } };
+    expect(clearObstacle(poor, ob.id, NOW)).toEqual({ ok: false, code: 'NOT_ENOUGH' });
+  });
+
+  it('every starter obstacle is a known kind with the CoC footprint', () => {
+    for (const o of starterBase(T0).obstacles) expect(o.size).toBe(OBSTACLES[o.type]?.size);
+  });
 });
+

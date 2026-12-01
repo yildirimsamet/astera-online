@@ -11,11 +11,13 @@ const building = z.object({
   stockUnits: z.number().optional(),
 });
 export const baseDocSchema = z.object({
-  econ: z.object({ buildings: z.array(building), resources, gems: z.number(), boostUntil: z.number(), settledAt: z.number() }),
+  econ: z.object({ buildings: z.array(building), resources, gems: z.number(), boostUntil: z.number(), settledAt: z.number(),
+    otherJobs: z.array(z.object({ id: z.string(), endsAt: z.number() })).optional() }),
   placed: z.record(z.string(), z.object({ x: z.number(), y: z.number() })),
-  obstacles: z.array(z.object({ id: z.string(), type: z.string(), x: z.number(), y: z.number(), size: z.number() })),
+  obstacles: z.array(z.object({ id: z.string(), type: z.string(), x: z.number(), y: z.number(), size: z.number(), clearEndsAt: z.number().optional() })),
   army: z.array(z.object({ ship: z.enum(SHIP_TYPES), level: z.number(), hpLost: z.number() })),
   nextId: z.number(),
+  obstaclesCleared: z.number(),
 });
 export const baseViewSchema = z.object({
   km: z.number(),

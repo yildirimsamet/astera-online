@@ -1,8 +1,9 @@
 import { eq, sql } from 'drizzle-orm';
-import { settleBaseAt, starterBase, type BaseDoc } from '@astera/rules/base2d';
+import { commandCenterLevel, settleDoc, starterBase, type BaseDoc } from '@astera/rules/base2d';
 import type { Clock } from '../../clock.js';
 import type { Db, Queryable } from '../../db/client.js';
-import { v2Bases } from '../../db/schema.js';
+import { v2Bases, v2GemLedger } from '../../db/schema.js';
+import { GameError } from '../planet.js';
 
 /**
  * A COMMANDER'S v2 BASE (plan §6.2, notebook §10.2f). The first read builds it — CoC's starting
@@ -58,6 +59,38 @@ export function baseView(row: BaseRow, now: number): BaseView {
     sector: { x: row.sectorX, y: row.sectorY },
     version: row.version,
     serverNow: now,
-    doc: { ...row.doc, econ: settleBaseAt(row.doc.econ, now) },
+    doc: settleDoc(row.doc, now),
   };
+}
+
+export type BaseOp = (doc: BaseDoc, now: number) =>
+  | { ok: true; doc: BaseDoc }
+  | { ok: false; code: string; params?: Record<string, string | number> };
+
+/**
+ * One change to a base (plan §6.2): lock the row, refuse while a raid is landing on it (§4.3-6),
+ * settle to now, run the rules `op`, write the document back. Every gem that moved is a ledger
+ * line — the debris paid on settling (`OBSTACLE`), then the change itself (`reason`).
+ */
+export async function mutateBase(db: Db, accountId: string, clock: Clock, reason: string, op: BaseOp): Promise<BaseView> {
+  await openBase(db, accountId, clock);
+  return db.transaction(async (tx) => {
+    const [row] = await tx.select().from(v2Bases).where(eq(v2Bases.accountId, accountId)).for('update');
+    if (!row) throw new Error('v2 base vanished under lock');
+    if (row.underAttackRaidId) throw new GameError('UNDER_ATTACK', 'Your base is under attack', 409);
+    const now = clock.now();
+    const settled = settleDoc(row.doc, now.getTime());
+    const r = op(settled, now.getTime());
+    if (!r.ok) throw new GameError(r.code, `Refused: ${r.code}`, 409, r.params);
+    const lines = [
+      { delta: settled.econ.gems - row.doc.econ.gems, balance: settled.econ.gems, reason: 'OBSTACLE' },
+      { delta: r.doc.econ.gems - settled.econ.gems, balance: r.doc.econ.gems, reason },
+    ].filter((l) => l.delta !== 0);
+    if (lines.length > 0) await tx.insert(v2GemLedger).values(lines.map((l) => ({ ...l, accountId, at: now })));
+    const [saved] = await tx.update(v2Bases)
+      .set({ doc: r.doc, km: Math.max(1, commandCenterLevel(r.doc.econ)), version: row.version + 1, updatedAt: now })
+      .where(eq(v2Bases.accountId, accountId)).returning();
+    if (!saved) throw new Error('v2 base vanished on write');
+    return baseView(saved, now.getTime());
+  });
 }

@@ -27,6 +27,8 @@ export interface BaseState {
   /** Production runs ×2 until this time (the defender's comeback boost, plan §3.6). */
   boostUntil: number;
   settledAt: number;
+  /** Builder work that is not a building's level, e.g. clearing debris (`doc.ts`). */
+  otherJobs?: readonly { id: string; endsAt: number }[];
 }
 export type UpgradeRefusal = 'NO_SUCH_BUILDING' | 'MAX_LEVEL' | 'BUSY' | 'WRONG_RESOURCE' | 'BUY_WITH_GEMS' | 'KM_TOO_LOW' | 'NO_BUILDER' | 'NOT_ENOUGH';
 type Result<C extends string> = { ok: true; state: BaseState } | { ok: false; code: C };
@@ -99,9 +101,10 @@ export function collect(state: BaseState, id: string): BaseState {
   };
 }
 
-const busyDocks = (state: BaseState, now: number): number => freeBuilders(
+/** Builders with nothing to do at `now`. */
+export const idleBuilders = (state: BaseState, now: number): number => freeBuilders(
   state.buildings.filter((b) => b.type === 'BUILDER_DOCK' && b.level > 0).length,
-  state.buildings.flatMap((b) => b.upgradeEndsAt === undefined ? [] : [{ endsAt: b.upgradeEndsAt }]), now);
+  [...state.buildings.flatMap((b) => b.upgradeEndsAt === undefined ? [] : [{ endsAt: b.upgradeEndsAt }]), ...(state.otherJobs ?? [])], now);
 
 /**
  * Start building or upgrading `id` to its next level, paid in its resource (or, where CoC allows,
@@ -118,7 +121,7 @@ export function startUpgrade(state: BaseState, id: string, now: number, pay?: St
   const resource = pay ?? next.resource;
   if (resource !== next.resource && resource !== next.altResource) return { ok: false, code: 'WRONG_RESOURCE' };
   if (next.km > commandCenterLevel(s)) return { ok: false, code: 'KM_TOO_LOW' };
-  if (busyDocks(s, now) === 0) return { ok: false, code: 'NO_BUILDER' };
+  if (idleBuilders(s, now) === 0) return { ok: false, code: 'NO_BUILDER' };
   if (COLLECTS[b.type] !== undefined) s = collect(s, id);
   if (s.resources[resource] < next.cost) return { ok: false, code: 'NOT_ENOUGH' };
   s = {

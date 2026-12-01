@@ -1,0 +1,108 @@
+import { asc, eq } from 'drizzle-orm';
+import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { OBSTACLE_GEMS, speedUpGems } from '@astera/rules/base2d';
+import { v2Bases, v2GemLedger } from '../src/db/schema.js';
+import { baseViewSchema } from '../../web/src/api/v2Schemas.js';
+import { testDb } from './helpers.js';
+import { v2App } from './v2helpers.js';
+
+afterAll(async () => { await (await testDb()).close(); });
+
+/**
+ * v2 STEP 3.4 (plan §6.2). The base economy over the wire: every mutation locks the base row,
+ * settles it to now, runs the same rules function the client runs, writes the document back and
+ * answers with the new view. Gems are money: each change is a ledger line.
+ */
+describe('v2 base economy', () => {
+  let t: Awaited<ReturnType<typeof v2App>>;
+  let me: Awaited<ReturnType<Awaited<ReturnType<typeof v2App>>['commander']>>;
+  beforeEach(async () => {
+    t = await v2App();
+    me = await t.commander('Builder');
+    await me.call('GET', '/api/v2/base');
+  });
+  afterEach(async () => { await t.close(); });
+
+  const view = async (method: 'GET' | 'POST', url: string, body?: object) => {
+    const r = await me.call(method, url, body);
+    expect(r.statusCode, r.body).toBe(200);
+    return baseViewSchema.parse(r.json());
+  };
+  const refused = async (url: string, body: object | undefined, code: string) => {
+    const r = await me.call('POST', url, body);
+    expect(r.statusCode, r.body).toBe(409);
+    expect(r.json()).toMatchObject({ error: code });
+  };
+  const ledger = () => t.db.select().from(v2GemLedger).where(eq(v2GemLedger.accountId, me.id)).orderBy(asc(v2GemLedger.id));
+
+  it('places a building: paid, under construction, version bumped', async () => {
+    const v = await view('POST', '/api/v2/base/place', { type: 'BASTION', x: 10, y: 10 });
+    expect(v.doc.econ.buildings.find((b) => b.type === 'BASTION')).toMatchObject({ level: 0 });
+    expect(v.doc.econ.resources.ALLOY).toBe(500);
+    expect(v.version).toBe(1);
+    t.later(5_000);
+    expect((await view('GET', '/api/v2/base')).doc.econ.buildings.find((b) => b.type === 'BASTION')?.level).toBe(1);
+  });
+
+  it('refuses what the rules refuse, with their code, and a malformed body as 400', async () => {
+    await refused('/api/v2/base/place', { type: 'BASTION', x: 19, y: 19 }, 'BAD_PLACE');
+    await refused('/api/v2/base/place', { type: 'MORTAR', x: 10, y: 10 }, 'BAD_PLACE');
+    await refused('/api/v2/base/finish', { id: 'cc' }, 'NOT_UPGRADING');
+    await refused('/api/v2/base/move', { id: 'nope', x: 5, y: 5 }, 'NO_SUCH_ITEM');
+    expect((await me.call('POST', '/api/v2/base/place', { type: 'NUKE', x: 10, y: 10 })).statusCode).toBe(400);
+    expect((await me.call('POST', '/api/v2/base/place', { type: 'BASTION', x: 10.5, y: 10 })).statusCode).toBe(400);
+    expect((await view('GET', '/api/v2/base')).version).toBe(0);
+  });
+
+  it('finishes an upgrade now for gems and writes the ledger line', async () => {
+    await view('POST', '/api/v2/base/place', { type: 'BASTION', x: 10, y: 10 });
+    const id = (await view('GET', '/api/v2/base')).doc.econ.buildings.find((b) => b.type === 'BASTION')!.id;
+    t.later(1_000);
+    const v = await view('POST', '/api/v2/base/finish', { id });
+    const price = speedUpGems(4);
+    expect(v.doc.econ.gems).toBe(500 - price);
+    expect(v.doc.econ.buildings.find((b) => b.id === id)?.level).toBe(1);
+    expect((await ledger()).map((l) => [l.delta, l.balance, l.reason])).toEqual([[-price, 500 - price, 'FINISH_NOW']]);
+  });
+
+  it('collects a refinery into storage', async () => {
+    t.later(3_600_000);
+    const v = await view('POST', '/api/v2/base/collect', { id: 'ref1' });
+    expect(v.doc.econ.resources.ALLOY).toBe(950);
+  });
+
+  it('buys a builder dock for gems and moves a building', async () => {
+    const v = await view('POST', '/api/v2/base/builders/buy', { x: 9, y: 4 });
+    expect(v.doc.econ.gems).toBe(250);
+    expect((await ledger()).map((l) => [l.delta, l.balance, l.reason])).toEqual([[-250, 250, 'BUILDER_DOCK']]);
+    const moved = await view('POST', '/api/v2/base/move', { id: 'ref1', x: 12, y: 30 });
+    expect(moved.doc.placed.ref1).toEqual({ x: 12, y: 30 });
+  });
+
+  it('clears debris; its gems land in the document and on the ledger at the next write', async () => {
+    const v = await view('POST', '/api/v2/base/obstacles/ob1/clear');
+    expect(v.doc.obstacles.find((o) => o.id === 'ob1')?.clearEndsAt).toBeDefined();
+    t.later(10_000);
+    expect((await view('GET', '/api/v2/base')).doc.obstacles.some((o) => o.id === 'ob1')).toBe(false);
+    await view('POST', '/api/v2/base/collect', { id: 'ref1' });
+    expect((await ledger()).map((l) => [l.delta, l.reason])).toEqual(OBSTACLE_GEMS[0]! > 0 ? [[OBSTACLE_GEMS[0]!, 'OBSTACLE']] : []);
+  });
+
+  it('with one builder, two racing builds get one yes and one NO_BUILDER, paid once', async () => {
+    const [a, b] = await Promise.all([
+      me.call('POST', '/api/v2/base/place', { type: 'BASTION', x: 10, y: 10 }),
+      me.call('POST', '/api/v2/base/place', { type: 'ALLOY_STORAGE', x: 30, y: 28 }),
+    ]);
+    expect([a.statusCode, b.statusCode].sort()).toEqual([200, 409]);
+    expect([a, b].find((r) => r.statusCode === 409)?.json()).toMatchObject({ error: 'NO_BUILDER' });
+    const v = await view('GET', '/api/v2/base');
+    expect(v.version).toBe(1);
+    expect(v.doc.econ.buildings).toHaveLength(5);
+  });
+
+  it('refuses every change while a raid is landing on the base', async () => {
+    await t.db.update(v2Bases).set({ underAttackRaidId: '00000000-0000-0000-0000-000000000001' }).where(eq(v2Bases.accountId, me.id));
+    await refused('/api/v2/base/place', { type: 'BASTION', x: 10, y: 10 }, 'UNDER_ATTACK');
+    await refused('/api/v2/base/collect', { id: 'ref1' }, 'UNDER_ATTACK');
+  });
+});
