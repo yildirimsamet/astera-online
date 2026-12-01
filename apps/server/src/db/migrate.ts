@@ -3,15 +3,17 @@ import { sql } from 'drizzle-orm';
 import { fileURLToPath } from 'node:url';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { ENGINE_FEATURE_FLAGS, type EngineMode } from '@astera/rules';
 import type { Db } from './client.js';
 
 // Both this file and the bundle (`dist/server/index.mjs`) lie two levels below the server's root.
 const HERE = dirname(fileURLToPath(import.meta.url));
 const FOLDER = join(HERE, '../../drizzle');
 
-export async function runMigrations(db: Db): Promise<void> {
+export async function runMigrations(db: Db, options: { engineMode?: EngineMode } = {}): Promise<void> {
   await migrate(db, { migrationsFolder: FOLDER });
-  await armEstablishedFaultColonies(db);
+  // Astera v2 has no colonies and no faults (v2 plan §8/3): nothing to arm.
+  if (ENGINE_FEATURE_FLAGS[options.engineMode ?? 'v1'].FAULTS_ENABLED) await armEstablishedFaultColonies(db);
 }
 
 /**

@@ -14,7 +14,9 @@ import { sweepStarterRetention } from '../services/starter/retention.js';
 import { sweepShipBots } from '../services/starter/shipBots.js';
 import { sweepStarterWorld } from '../services/starter/sites.js';
 import { BOTS } from '../services/bots/personas.js';
-import { claimDue, complete, fail, nextDueAt, reap } from './queue.js';
+import type { EngineMode } from '@astera/rules';
+import { claimDue, complete, fail, nextDueAt, reap, type EventRow } from './queue.js';
+import { V2_EVENT_KINDS } from './engineMode.js';
 import { STARTER_HANDLERS } from './starterHandlers.js';
 import { claimDueStarter, completeStarter, failStarter, nextDueStarterAt, reapStarter } from './starterQueue.js';
 import { performance } from 'node:perf_hooks';
@@ -54,6 +56,8 @@ export interface WorkerOptions {
   /** Shared private upload directory; API replicas never run this worker task. */
   mediaDirectory?: string;
   erasureSecret?: string;
+  /** v2 plan §5.1: `v2` resolves only `V2_EVENT_KINDS` and runs none of the live game's sweeps. Default `v1`. */
+  engineMode?: EngineMode;
 }
 
 export interface TickResult {
@@ -199,6 +203,10 @@ export class EventWorker {
     private readonly log: FastifyBaseLogger,
   ) {}
 
+  /** Astera v2: the live game's queue kinds and sweeps are off (v2 plan §5.1). */
+  private get v2(): boolean { return this.opts.engineMode === 'v2'; }
+  private get kinds(): readonly EventRow['kind'][] | undefined { return this.v2 ? V2_EVENT_KINDS : undefined; }
+
   /** Maintenance, then the queue, in that order: what tests step through. */
   async tick(): Promise<TickResult> {
     return this.measured(async () => {
@@ -242,9 +250,15 @@ export class EventWorker {
    * them before its claim, so a test can step through both in order.
    */
   private async maintain(now: Date): Promise<Maintained> {
-    const reaped = await reap(this.db, this.opts.staleMinutes, now) + await this.reapStarterQueue(now);
+    const reaped = await reap(this.db, this.opts.staleMinutes, now) + (this.v2 ? 0 : await this.reapStarterQueue(now));
     if (reaped > 0) {
       this.log.warn({ reaped }, 'returned abandoned events to the queue');
+    }
+    // Astera v2 has no seasons, colonies, starter galaxy or v1 commanders to sweep.
+    if (this.v2) {
+      this.startBackgroundMaintenance(now);
+      this.maintainedAt = new Date();
+      return { reaped, stranded: 0, botTurns: 0 };
     }
 
     /**
@@ -373,7 +387,7 @@ export class EventWorker {
     // Read the clock at the queue, not at the pass start: everything due by now is claimed.
     const cutoff = this.clock.now();
     const claimedAt = performance.now();
-    const due = await claimDue(this.db, this.opts.batch, cutoff);
+    const due = await claimDue(this.db, this.opts.batch, cutoff, this.kinds);
     let processed = 0;
     let failed = 0;
     let abandoned = 0;
@@ -458,7 +472,7 @@ export class EventWorker {
     }
 
     // `failed` stays the main queue's alone: it is what sets the main queue's retry pace.
-    const starter = await this.drainStarter(cutoff);
+    const starter = this.v2 ? { claimed: 0, processed: 0 } : await this.drainStarter(cutoff);
     return { claimed: due.length + starter.claimed, processed: processed + starter.processed, failed, abandoned, cutoff };
   }
 
@@ -513,7 +527,7 @@ export class EventWorker {
 
   private startBackgroundMaintenance(now: Date): void {
     // A separate promise owns maintenance: fleet resolution never awaits a move.
-    if (this.opts.silentSpaceEnabled && !this.stopped && this.silentSpaceTask === null
+    if (this.opts.silentSpaceEnabled && !this.v2 && !this.stopped && this.silentSpaceTask === null
       && now.getTime() - this.silentSpaceAt >= SILENT_SPACE_INTERVAL_MS) {
       this.silentSpaceAt = now.getTime();
       this.silentSpaceTask = runSilentSpaceSweep(this.db, this.clock, {
@@ -675,8 +689,8 @@ export class EventWorker {
     let next: Date | null;
     try {
       const before = new Date(cutoff.getTime() + this.opts.pollMs);
-      const main = await nextDueAt(this.db, cutoff, before);
-      const starter = await this.nextStarterDue(cutoff, before);
+      const main = await nextDueAt(this.db, cutoff, before, this.kinds);
+      const starter = this.v2 ? null : await this.nextStarterDue(cutoff, before);
       next = main && starter ? (main < starter ? main : starter) : main ?? starter;
     } catch (err) {
       this.log.error({ err }, 'next-due lookup failed; the poll carries on');

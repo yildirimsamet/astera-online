@@ -44,14 +44,18 @@ async function main(): Promise<void> {
    * which one.
    */
   await assertSchemaCurrent(db);
-  const honorOpened = await ensureMainHonorRankings(db, systemClock, {
-    upgradeBenefits: env.ROLE === 'worker' || env.ROLE === 'both',
-  });
-  if (honorOpened > 0) log.info({ honorOpened }, 'Honor rankings initialized');
-  const adminCapitals = await provisionAdminCapitals(db, new Set(env.ADMIN_USERNAMES), systemClock);
-  if (adminCapitals > 0) log.info({ adminCapitals }, 'provisioned hidden admin capitals');
+  // Astera v2 (plan §5.1) has no Honor, seasons, galaxy events, asteroids, neutral worlds or v1 capitals.
+  const v1 = env.ASTERA_ENGINE_MODE === 'v1';
+  if (v1) {
+    const honorOpened = await ensureMainHonorRankings(db, systemClock, {
+      upgradeBenefits: env.ROLE === 'worker' || env.ROLE === 'both',
+    });
+    if (honorOpened > 0) log.info({ honorOpened }, 'Honor rankings initialized');
+    const adminCapitals = await provisionAdminCapitals(db, new Set(env.ADMIN_USERNAMES), systemClock);
+    if (adminCapitals > 0) log.info({ adminCapitals }, 'provisioned hidden admin capitals');
+  }
 
-  if (env.ROLE === 'worker' || env.ROLE === 'both') {
+  if (v1 && (env.ROLE === 'worker' || env.ROLE === 'both')) {
     const actsScheduled = await ensureSeasonActs(db);
     if (actsScheduled > 0) {
       log.info({ actsScheduled }, 'scheduled missing season acts');
@@ -68,6 +72,8 @@ async function main(): Promise<void> {
     if (neutralCensusesScheduled > 0) {
       log.info({ neutralCensusesScheduled }, 'scheduled missing neutral censuses');
     }
+  }
+  if (env.ROLE === 'worker' || env.ROLE === 'both') {
     if (env.FCM_SERVICE_ACCOUNT) {
       setPushTransport(fcmTransport(env.FCM_SERVICE_ACCOUNT, {
         onError: (err: unknown) => { log.error({ err }, 'Bildirim Merkezi push failed'); },

@@ -19,7 +19,7 @@ const { db, close } = createDb(env.DATABASE_URL);
 try {
   const before = await pendingMigrations(db);
   console.log(`pending before: ${String(before)}`);
-  await runMigrations(db);
+  await runMigrations(db, { engineMode: env.ASTERA_ENGINE_MODE });
   console.log(`pending after:  ${String(await pendingMigrations(db))}`);
 } finally {
   await close();

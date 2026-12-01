@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, lt, lte, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, lt, lte, sql } from 'drizzle-orm';
 import type { Db, Queryable } from '../db/client.js';
 import { scheduledEvents } from '../db/schema.js';
 
@@ -23,7 +23,10 @@ const ts = (d: Date): string => d.toISOString();
  * which an event is chosen but unmarked. Drizzle's builder cannot express
  * `FOR UPDATE SKIP LOCKED` inside a subquery, which is why this one is raw.
  */
-export async function claimDue(db: Db, batch: number, now: Date): Promise<EventRow[]> {
+/** `kinds`: claim only these (an Astera v2 worker, `V2_EVENT_KINDS`); absent, every kind. */
+export async function claimDue(db: Db, batch: number, now: Date, kinds?: readonly EventRow['kind'][]): Promise<EventRow[]> {
+  if (kinds?.length === 0) return [];
+  const only = kinds ? sql`AND kind IN (${sql.join(kinds.map((kind) => sql`${kind}`), sql`, `)})` : sql``;
   const rows = await db.execute<EventRow>(sql`
     UPDATE scheduled_events
        SET status = 'processing',
@@ -33,6 +36,7 @@ export async function claimDue(db: Db, batch: number, now: Date): Promise<EventR
        SELECT id FROM scheduled_events
         WHERE status = 'pending'
           AND resolve_at <= ${ts(now)}::timestamptz
+          ${only}
         ORDER BY resolve_at, ref_id, id
           FOR UPDATE SKIP LOCKED
         LIMIT ${batch}
@@ -59,12 +63,13 @@ export async function claimDue(db: Db, batch: number, now: Date): Promise<EventR
  * (locked by another worker) or has just failed back to pending, and a wake for it
  * would fire at once and spin. The poll and the retry pace own those.
  */
-export async function nextDueAt(db: Db, after: Date, before: Date): Promise<Date | null> {
+export async function nextDueAt(db: Db, after: Date, before: Date, kinds?: readonly EventRow['kind'][]): Promise<Date | null> {
+  if (kinds?.length === 0) return null;
   const [row] = await db
     .select({ resolveAt: scheduledEvents.resolveAt })
     .from(scheduledEvents)
     .where(and(eq(scheduledEvents.status, 'pending'), gt(scheduledEvents.resolveAt, after),
-      lte(scheduledEvents.resolveAt, before)))
+      lte(scheduledEvents.resolveAt, before), kinds ? inArray(scheduledEvents.kind, [...kinds]) : undefined))
     .orderBy(asc(scheduledEvents.resolveAt))
     .limit(1);
   return row?.resolveAt ?? null;

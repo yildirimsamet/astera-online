@@ -281,6 +281,7 @@ export function buildApp(opts: BuildAppOptions): BuiltApp {
       adminUsernames: new Set(opts.env.ADMIN_USERNAMES),
       mediaDirectory: opts.env.CHAT_MEDIA_DIR,
       erasureSecret: opts.env.JWT_SECRET,
+      engineMode: opts.env.ASTERA_ENGINE_MODE,
     },
     log,
   );

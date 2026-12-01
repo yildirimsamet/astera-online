@@ -1,6 +1,6 @@
 import { dirname, join } from 'node:path';
 import { z } from 'zod';
-import { COSMETIC_IDS, EXTRA_COSMETIC_IDS, cosmeticById, MULTI_WORLD } from '@astera/rules';
+import { COSMETIC_IDS, ENGINE_MODES, EXTRA_COSMETIC_IDS, cosmeticById, MULTI_WORLD } from '@astera/rules';
 import { ARENA_MAX_SEATS } from '@astera/rules/arena';
 import { BOTS } from './services/bots/personas.js';
 import { parseServiceAccount, type ServiceAccount } from './services/fcm.js';
@@ -57,6 +57,8 @@ const schema = z.object({
   /** Bundled apps below this versionCode must update (426 UPDATE_REQUIRED); 0 gates nothing. */
   MIN_NATIVE_BUILD: z.coerce.number().int().min(0).default(0),
   /** Enable at the coordinated season cutover; older gameplay clients receive 426. */
+  /** v2 plan §5.1: `v2` runs Astera v2 and none of the live seasonal game's timed systems. */
+  ASTERA_ENGINE_MODE: z.enum(ENGINE_MODES).default('v1'),
   REQUIRE_CURRENT_RULES: z.enum(['true', 'false']).default('false').transform(value => value === 'true'),
   /** Opens new colony ships. Off, a new account takes the main-galaxy path; ships already flying keep flying. */
   STARTER_GALAXY_ENABLED: z.enum(['true', 'false']).default('false').transform(value => value === 'true'),
