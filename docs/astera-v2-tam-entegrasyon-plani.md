@@ -371,7 +371,7 @@ Son mevcut migration `0275_rift_hour.sql`'dir. Eski tablolara yıkıcı `DROP` u
 ### 10.5 Faz 2 adımları (TDD; her adım commit)
 | # | İş | Doğrulama | Durum |
 |---|---|---|---|
-| 2.1 | Üreticiye CoC savaş verisi: 5 kule + 3 tuzak (hasar, menzil, min menzil, saldırı hızı, sıçrama, tetik yarıçapı, gizli, itme sınırı) ve arketip birlik (hız, menzil, saldırı hızı, sıçrama, hedef tercihi) | veri testleri | ⏳ |
+| 2.1 | Üretilmiş veriye savaş: kule `combat {range, minRange, attackMs, splash, trigger, hidden}` + seviye `dps` (CoC `buildings.csv` `DPS` kolonu; atış hasarı = DPS × attackMs/1000), tuzak `combat {damageRadius, trigger}` + seviye `trapDamage`/`ejectHousing`, `COC_TROOP_COMBAT` (hız, menzil, attackMs, sıçrama, `prefersDefense`, `jumper`, `flying`). CoC birimi: 1 karo = 100. **Varsayım:** CoC `Speed` = birim/sn → karo/sn = Speed/100 (Barbar 2.2, Dev 1.5, Domuz 3.0); oyun testinde ayarlanır. Ham dosyalara `projectiles/weapons/building_classes.csv` eklendi (hasar orada değilmiş) | `test/siege2d-data.test.ts` 4/4 | ✅ |
 | 2.2 | `siege2d` durum kurulumu: düzen → binalar (HP), duvar ızgarası, gizli tuzaklar; 42 karo; tick 30 Hz | testler | ⏳ |
 | 2.3 | Akış alanı (flow field): duvar maliyeti, bina engel, hedef sınıfına göre; yıkımda yeniden hesap | testler + süre | ⏳ |
 | 2.4 | Birlik davranışı: hedef seçimi (CoC tercihi), yürüme, vurma, yol duvarla kapalıysa duvarı vurma | testler | ⏳ |

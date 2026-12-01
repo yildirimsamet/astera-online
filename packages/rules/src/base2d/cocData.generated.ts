@@ -12,13 +12,22 @@ export interface CocLevel {
   level: number; km: number; cost: number; resource: CocResource; seconds: number; hp?: number;
   storage?: Partial<Record<'ALLOY' | 'CRYSTAL' | 'DEUTERIUM', number>>; perHour?: number; collectorMax?: number;
   housing?: number; altResource?: CocResource;
+  /** Defenses: damage per second at this level. */
+  dps?: number;
+  /** Traps: blast damage; the spring: the most housing it throws out. */
+  trapDamage?: number; ejectHousing?: number;
 }
 export interface CocEntry { coc: string; footprint: number; levels: readonly CocLevel[] }
+/** A defense's weapon in CoC units (1 tile = 100): reach, dead zone, reload ms, splash radius, the trigger that reveals a hidden one. */
+export interface CocDefenseCombat { range: number; minRange: number; attackMs: number; splash: number; trigger: number; hidden: boolean }
+export interface CocTrapCombat { damageRadius: number; trigger: number }
+export interface CocBuildingEntry extends CocEntry { combat?: CocDefenseCombat }
+export interface CocTrapEntry extends CocEntry { combat: CocTrapCombat }
 
 export type CocBuildingId = 'COMMAND_CENTER' | 'ALLOY_REFINERY' | 'CRYSTAL_EXTRACTOR' | 'DEUTERIUM_DRILL' | 'ALLOY_STORAGE' | 'CRYSTAL_STORAGE' | 'DEUTERIUM_STORAGE' | 'SHIPYARD' | 'FLEET_HANGAR' | 'CLAN_HANGAR' | 'RESEARCH_LAB' | 'BUILDER_DOCK' | 'ENERGY_WALL' | 'BASTION' | 'HARPOON' | 'MORTAR' | 'THORN' | 'ARC_PYLON';
 export type CocTrapId = 'PLASMA_MINE' | 'PULSE_SPRING' | 'EMP_TRAP';
 
-export const COC_BUILDINGS: Readonly<Record<CocBuildingId, CocEntry>> = {
+export const COC_BUILDINGS: Readonly<Record<CocBuildingId, CocBuildingEntry>> = {
   COMMAND_CENTER: { coc: "Town Hall", footprint: 4, levels: [
     {"level": 1, "km": 0, "cost": 0, "resource": "ALLOY", "seconds": 0, "hp": 400, "storage": {"ALLOY": 1000, "CRYSTAL": 1000}},
     {"level": 2, "km": 1, "cost": 1000, "resource": "ALLOY", "seconds": 10, "hp": 800, "storage": {"ALLOY": 2500, "CRYSTAL": 2500}},
@@ -162,91 +171,91 @@ export const COC_BUILDINGS: Readonly<Record<CocBuildingId, CocEntry>> = {
     {"level": 10, "km": 9, "cost": 200000, "resource": "ALLOY", "seconds": 0, "hp": 4000, "altResource": "CRYSTAL"},
     {"level": 11, "km": 10, "cost": 500000, "resource": "ALLOY", "seconds": 0, "hp": 5000, "altResource": "CRYSTAL"},
   ] },
-  BASTION: { coc: "Cannon", footprint: 3, levels: [
-    {"level": 1, "km": 1, "cost": 250, "resource": "ALLOY", "seconds": 5, "hp": 300},
-    {"level": 2, "km": 2, "cost": 1000, "resource": "ALLOY", "seconds": 30, "hp": 360},
-    {"level": 3, "km": 2, "cost": 4000, "resource": "ALLOY", "seconds": 120, "hp": 420},
-    {"level": 4, "km": 3, "cost": 16000, "resource": "ALLOY", "seconds": 1200, "hp": 500},
-    {"level": 5, "km": 4, "cost": 50000, "resource": "ALLOY", "seconds": 1800, "hp": 600},
-    {"level": 6, "km": 5, "cost": 60000, "resource": "ALLOY", "seconds": 3600, "hp": 660},
-    {"level": 7, "km": 6, "cost": 100000, "resource": "ALLOY", "seconds": 7200, "hp": 730},
-    {"level": 8, "km": 7, "cost": 160000, "resource": "ALLOY", "seconds": 10800, "hp": 800},
-    {"level": 9, "km": 8, "cost": 250000, "resource": "ALLOY", "seconds": 12600, "hp": 880},
-    {"level": 10, "km": 8, "cost": 330000, "resource": "ALLOY", "seconds": 14400, "hp": 960},
-    {"level": 11, "km": 9, "cost": 500000, "resource": "ALLOY", "seconds": 16200, "hp": 1060},
-    {"level": 12, "km": 10, "cost": 600000, "resource": "ALLOY", "seconds": 18000, "hp": 1160},
-    {"level": 13, "km": 10, "cost": 660000, "resource": "ALLOY", "seconds": 21600, "hp": 1260},
+  BASTION: { coc: "Cannon", footprint: 3, combat: {"range": 900, "minRange": 0, "attackMs": 800, "splash": 0, "trigger": 0, "hidden": false}, levels: [
+    {"level": 1, "km": 1, "cost": 250, "resource": "ALLOY", "seconds": 5, "hp": 300, "dps": 7},
+    {"level": 2, "km": 2, "cost": 1000, "resource": "ALLOY", "seconds": 30, "hp": 360, "dps": 10},
+    {"level": 3, "km": 2, "cost": 4000, "resource": "ALLOY", "seconds": 120, "hp": 420, "dps": 13},
+    {"level": 4, "km": 3, "cost": 16000, "resource": "ALLOY", "seconds": 1200, "hp": 500, "dps": 17},
+    {"level": 5, "km": 4, "cost": 50000, "resource": "ALLOY", "seconds": 1800, "hp": 600, "dps": 23},
+    {"level": 6, "km": 5, "cost": 60000, "resource": "ALLOY", "seconds": 3600, "hp": 660, "dps": 30},
+    {"level": 7, "km": 6, "cost": 100000, "resource": "ALLOY", "seconds": 7200, "hp": 730, "dps": 40},
+    {"level": 8, "km": 7, "cost": 160000, "resource": "ALLOY", "seconds": 10800, "hp": 800, "dps": 48},
+    {"level": 9, "km": 8, "cost": 250000, "resource": "ALLOY", "seconds": 12600, "hp": 880, "dps": 56},
+    {"level": 10, "km": 8, "cost": 330000, "resource": "ALLOY", "seconds": 14400, "hp": 960, "dps": 64},
+    {"level": 11, "km": 9, "cost": 500000, "resource": "ALLOY", "seconds": 16200, "hp": 1060, "dps": 74},
+    {"level": 12, "km": 10, "cost": 600000, "resource": "ALLOY", "seconds": 18000, "hp": 1160, "dps": 85},
+    {"level": 13, "km": 10, "cost": 660000, "resource": "ALLOY", "seconds": 21600, "hp": 1260, "dps": 95},
   ] },
-  HARPOON: { coc: "Archer Tower", footprint: 3, levels: [
-    {"level": 1, "km": 2, "cost": 1000, "resource": "ALLOY", "seconds": 15, "hp": 380},
-    {"level": 2, "km": 2, "cost": 2000, "resource": "ALLOY", "seconds": 120, "hp": 420},
-    {"level": 3, "km": 3, "cost": 5000, "resource": "ALLOY", "seconds": 1200, "hp": 460},
-    {"level": 4, "km": 4, "cost": 20000, "resource": "ALLOY", "seconds": 3600, "hp": 500},
-    {"level": 5, "km": 5, "cost": 70000, "resource": "ALLOY", "seconds": 5400, "hp": 540},
-    {"level": 6, "km": 5, "cost": 80000, "resource": "ALLOY", "seconds": 7200, "hp": 580},
-    {"level": 7, "km": 6, "cost": 150000, "resource": "ALLOY", "seconds": 10800, "hp": 630},
-    {"level": 8, "km": 7, "cost": 200000, "resource": "ALLOY", "seconds": 14400, "hp": 690},
-    {"level": 9, "km": 8, "cost": 400000, "resource": "ALLOY", "seconds": 18000, "hp": 750},
-    {"level": 10, "km": 8, "cost": 460000, "resource": "ALLOY", "seconds": 21600, "hp": 810},
-    {"level": 11, "km": 9, "cost": 600000, "resource": "ALLOY", "seconds": 25200, "hp": 890},
-    {"level": 12, "km": 10, "cost": 700000, "resource": "ALLOY", "seconds": 28800, "hp": 970},
-    {"level": 13, "km": 10, "cost": 1000000, "resource": "ALLOY", "seconds": 36000, "hp": 1050},
+  HARPOON: { coc: "Archer Tower", footprint: 3, combat: {"range": 1000, "minRange": 0, "attackMs": 500, "splash": 0, "trigger": 0, "hidden": false}, levels: [
+    {"level": 1, "km": 2, "cost": 1000, "resource": "ALLOY", "seconds": 15, "hp": 380, "dps": 11},
+    {"level": 2, "km": 2, "cost": 2000, "resource": "ALLOY", "seconds": 120, "hp": 420, "dps": 15},
+    {"level": 3, "km": 3, "cost": 5000, "resource": "ALLOY", "seconds": 1200, "hp": 460, "dps": 19},
+    {"level": 4, "km": 4, "cost": 20000, "resource": "ALLOY", "seconds": 3600, "hp": 500, "dps": 25},
+    {"level": 5, "km": 5, "cost": 70000, "resource": "ALLOY", "seconds": 5400, "hp": 540, "dps": 30},
+    {"level": 6, "km": 5, "cost": 80000, "resource": "ALLOY", "seconds": 7200, "hp": 580, "dps": 35},
+    {"level": 7, "km": 6, "cost": 150000, "resource": "ALLOY", "seconds": 10800, "hp": 630, "dps": 42},
+    {"level": 8, "km": 7, "cost": 200000, "resource": "ALLOY", "seconds": 14400, "hp": 690, "dps": 48},
+    {"level": 9, "km": 8, "cost": 400000, "resource": "ALLOY", "seconds": 18000, "hp": 750, "dps": 56},
+    {"level": 10, "km": 8, "cost": 460000, "resource": "ALLOY", "seconds": 21600, "hp": 810, "dps": 63},
+    {"level": 11, "km": 9, "cost": 600000, "resource": "ALLOY", "seconds": 25200, "hp": 890, "dps": 70},
+    {"level": 12, "km": 10, "cost": 700000, "resource": "ALLOY", "seconds": 28800, "hp": 970, "dps": 74},
+    {"level": 13, "km": 10, "cost": 1000000, "resource": "ALLOY", "seconds": 36000, "hp": 1050, "dps": 78},
   ] },
-  MORTAR: { coc: "Mortar", footprint: 3, levels: [
-    {"level": 1, "km": 3, "cost": 5000, "resource": "ALLOY", "seconds": 1800, "hp": 400},
-    {"level": 2, "km": 4, "cost": 25000, "resource": "ALLOY", "seconds": 3600, "hp": 450},
-    {"level": 3, "km": 5, "cost": 90000, "resource": "ALLOY", "seconds": 7200, "hp": 500},
-    {"level": 4, "km": 6, "cost": 180000, "resource": "ALLOY", "seconds": 10800, "hp": 550},
-    {"level": 5, "km": 7, "cost": 300000, "resource": "ALLOY", "seconds": 21600, "hp": 600},
-    {"level": 6, "km": 8, "cost": 500000, "resource": "ALLOY", "seconds": 28800, "hp": 650},
-    {"level": 7, "km": 9, "cost": 900000, "resource": "ALLOY", "seconds": 43200, "hp": 700},
-    {"level": 8, "km": 10, "cost": 1200000, "resource": "ALLOY", "seconds": 64800, "hp": 800},
+  MORTAR: { coc: "Mortar", footprint: 3, combat: {"range": 1100, "minRange": 400, "attackMs": 5000, "splash": 150, "trigger": 0, "hidden": false}, levels: [
+    {"level": 1, "km": 3, "cost": 5000, "resource": "ALLOY", "seconds": 1800, "hp": 400, "dps": 4},
+    {"level": 2, "km": 4, "cost": 25000, "resource": "ALLOY", "seconds": 3600, "hp": 450, "dps": 5},
+    {"level": 3, "km": 5, "cost": 90000, "resource": "ALLOY", "seconds": 7200, "hp": 500, "dps": 6},
+    {"level": 4, "km": 6, "cost": 180000, "resource": "ALLOY", "seconds": 10800, "hp": 550, "dps": 7},
+    {"level": 5, "km": 7, "cost": 300000, "resource": "ALLOY", "seconds": 21600, "hp": 600, "dps": 9},
+    {"level": 6, "km": 8, "cost": 500000, "resource": "ALLOY", "seconds": 28800, "hp": 650, "dps": 11},
+    {"level": 7, "km": 9, "cost": 900000, "resource": "ALLOY", "seconds": 43200, "hp": 700, "dps": 15},
+    {"level": 8, "km": 10, "cost": 1200000, "resource": "ALLOY", "seconds": 64800, "hp": 800, "dps": 20},
   ] },
-  THORN: { coc: "Wizard Tower", footprint: 3, levels: [
-    {"level": 1, "km": 5, "cost": 100000, "resource": "ALLOY", "seconds": 3600, "hp": 620},
-    {"level": 2, "km": 5, "cost": 150000, "resource": "ALLOY", "seconds": 5400, "hp": 650},
-    {"level": 3, "km": 6, "cost": 250000, "resource": "ALLOY", "seconds": 14400, "hp": 680},
-    {"level": 4, "km": 7, "cost": 400000, "resource": "ALLOY", "seconds": 28800, "hp": 730},
-    {"level": 5, "km": 8, "cost": 550000, "resource": "ALLOY", "seconds": 36000, "hp": 840},
-    {"level": 6, "km": 8, "cost": 660000, "resource": "ALLOY", "seconds": 43200, "hp": 960},
-    {"level": 7, "km": 9, "cost": 1000000, "resource": "ALLOY", "seconds": 64800, "hp": 1200},
-    {"level": 8, "km": 10, "cost": 1100000, "resource": "ALLOY", "seconds": 72000, "hp": 1440},
-    {"level": 9, "km": 10, "cost": 1300000, "resource": "ALLOY", "seconds": 86400, "hp": 1600},
+  THORN: { coc: "Wizard Tower", footprint: 3, combat: {"range": 700, "minRange": 0, "attackMs": 1300, "splash": 100, "trigger": 0, "hidden": false}, levels: [
+    {"level": 1, "km": 5, "cost": 100000, "resource": "ALLOY", "seconds": 3600, "hp": 620, "dps": 11},
+    {"level": 2, "km": 5, "cost": 150000, "resource": "ALLOY", "seconds": 5400, "hp": 650, "dps": 13},
+    {"level": 3, "km": 6, "cost": 250000, "resource": "ALLOY", "seconds": 14400, "hp": 680, "dps": 16},
+    {"level": 4, "km": 7, "cost": 400000, "resource": "ALLOY", "seconds": 28800, "hp": 730, "dps": 20},
+    {"level": 5, "km": 8, "cost": 550000, "resource": "ALLOY", "seconds": 36000, "hp": 840, "dps": 24},
+    {"level": 6, "km": 8, "cost": 660000, "resource": "ALLOY", "seconds": 43200, "hp": 960, "dps": 32},
+    {"level": 7, "km": 9, "cost": 1000000, "resource": "ALLOY", "seconds": 64800, "hp": 1200, "dps": 40},
+    {"level": 8, "km": 10, "cost": 1100000, "resource": "ALLOY", "seconds": 72000, "hp": 1440, "dps": 45},
+    {"level": 9, "km": 10, "cost": 1300000, "resource": "ALLOY", "seconds": 86400, "hp": 1600, "dps": 50},
   ] },
-  ARC_PYLON: { coc: "Hidden Tesla", footprint: 2, levels: [
-    {"level": 1, "km": 7, "cost": 250000, "resource": "ALLOY", "seconds": 7200, "hp": 600},
-    {"level": 2, "km": 7, "cost": 350000, "resource": "ALLOY", "seconds": 10800, "hp": 630},
-    {"level": 3, "km": 7, "cost": 500000, "resource": "ALLOY", "seconds": 14400, "hp": 660},
-    {"level": 4, "km": 8, "cost": 600000, "resource": "ALLOY", "seconds": 21600, "hp": 690},
-    {"level": 5, "km": 8, "cost": 800000, "resource": "ALLOY", "seconds": 43200, "hp": 730},
-    {"level": 6, "km": 8, "cost": 1200000, "resource": "ALLOY", "seconds": 86400, "hp": 770},
-    {"level": 7, "km": 9, "cost": 1400000, "resource": "ALLOY", "seconds": 108000, "hp": 810},
-    {"level": 8, "km": 10, "cost": 1600000, "resource": "ALLOY", "seconds": 129600, "hp": 850},
+  ARC_PYLON: { coc: "Hidden Tesla", footprint: 2, combat: {"range": 700, "minRange": 0, "attackMs": 600, "splash": 0, "trigger": 600, "hidden": true}, levels: [
+    {"level": 1, "km": 7, "cost": 250000, "resource": "ALLOY", "seconds": 7200, "hp": 600, "dps": 34},
+    {"level": 2, "km": 7, "cost": 350000, "resource": "ALLOY", "seconds": 10800, "hp": 630, "dps": 40},
+    {"level": 3, "km": 7, "cost": 500000, "resource": "ALLOY", "seconds": 14400, "hp": 660, "dps": 48},
+    {"level": 4, "km": 8, "cost": 600000, "resource": "ALLOY", "seconds": 21600, "hp": 690, "dps": 55},
+    {"level": 5, "km": 8, "cost": 800000, "resource": "ALLOY", "seconds": 43200, "hp": 730, "dps": 64},
+    {"level": 6, "km": 8, "cost": 1200000, "resource": "ALLOY", "seconds": 86400, "hp": 770, "dps": 75},
+    {"level": 7, "km": 9, "cost": 1400000, "resource": "ALLOY", "seconds": 108000, "hp": 810, "dps": 87},
+    {"level": 8, "km": 10, "cost": 1600000, "resource": "ALLOY", "seconds": 129600, "hp": 850, "dps": 99},
   ] },
 };
 
-export const COC_TRAPS: Readonly<Record<CocTrapId, CocEntry>> = {
-  PLASMA_MINE: { coc: "Bomb", footprint: 1, levels: [
-    {"level": 1, "km": 1, "cost": 400, "resource": "ALLOY", "seconds": 0},
-    {"level": 2, "km": 3, "cost": 1000, "resource": "ALLOY", "seconds": 60},
-    {"level": 3, "km": 5, "cost": 10000, "resource": "ALLOY", "seconds": 300},
-    {"level": 4, "km": 7, "cost": 40000, "resource": "ALLOY", "seconds": 1800},
-    {"level": 5, "km": 8, "cost": 100000, "resource": "ALLOY", "seconds": 3600},
-    {"level": 6, "km": 9, "cost": 230000, "resource": "ALLOY", "seconds": 7200},
-    {"level": 7, "km": 10, "cost": 330000, "resource": "ALLOY", "seconds": 10800},
+export const COC_TRAPS: Readonly<Record<CocTrapId, CocTrapEntry>> = {
+  PLASMA_MINE: { coc: "Bomb", footprint: 1, combat: {"damageRadius": 300, "trigger": 150}, levels: [
+    {"level": 1, "km": 1, "cost": 400, "resource": "ALLOY", "seconds": 0, "trapDamage": 20},
+    {"level": 2, "km": 3, "cost": 1000, "resource": "ALLOY", "seconds": 60, "trapDamage": 24},
+    {"level": 3, "km": 5, "cost": 10000, "resource": "ALLOY", "seconds": 300, "trapDamage": 29},
+    {"level": 4, "km": 7, "cost": 40000, "resource": "ALLOY", "seconds": 1800, "trapDamage": 35},
+    {"level": 5, "km": 8, "cost": 100000, "resource": "ALLOY", "seconds": 3600, "trapDamage": 42},
+    {"level": 6, "km": 9, "cost": 230000, "resource": "ALLOY", "seconds": 7200, "trapDamage": 54},
+    {"level": 7, "km": 10, "cost": 330000, "resource": "ALLOY", "seconds": 10800, "trapDamage": 72},
   ] },
-  PULSE_SPRING: { coc: "Spring Trap", footprint: 1, levels: [
-    {"level": 1, "km": 1, "cost": 2000, "resource": "ALLOY", "seconds": 0},
-    {"level": 2, "km": 7, "cost": 130000, "resource": "ALLOY", "seconds": 3600},
-    {"level": 3, "km": 8, "cost": 240000, "resource": "ALLOY", "seconds": 7200},
-    {"level": 4, "km": 9, "cost": 350000, "resource": "ALLOY", "seconds": 10800},
-    {"level": 5, "km": 10, "cost": 800000, "resource": "ALLOY", "seconds": 14400},
+  PULSE_SPRING: { coc: "Spring Trap", footprint: 1, combat: {"damageRadius": 0, "trigger": 100}, levels: [
+    {"level": 1, "km": 1, "cost": 2000, "resource": "ALLOY", "seconds": 0, "ejectHousing": 10},
+    {"level": 2, "km": 7, "cost": 130000, "resource": "ALLOY", "seconds": 3600, "trapDamage": 250, "ejectHousing": 12},
+    {"level": 3, "km": 8, "cost": 240000, "resource": "ALLOY", "seconds": 7200, "trapDamage": 300, "ejectHousing": 14},
+    {"level": 4, "km": 9, "cost": 350000, "resource": "ALLOY", "seconds": 10800, "trapDamage": 350, "ejectHousing": 16},
+    {"level": 5, "km": 10, "cost": 800000, "resource": "ALLOY", "seconds": 14400, "trapDamage": 400, "ejectHousing": 18},
   ] },
-  EMP_TRAP: { coc: "Giant Bomb", footprint: 2, levels: [
-    {"level": 1, "km": 1, "cost": 12500, "resource": "ALLOY", "seconds": 0},
-    {"level": 2, "km": 6, "cost": 75000, "resource": "ALLOY", "seconds": 3600},
-    {"level": 3, "km": 8, "cost": 220000, "resource": "ALLOY", "seconds": 10800},
-    {"level": 4, "km": 10, "cost": 750000, "resource": "ALLOY", "seconds": 14400},
+  EMP_TRAP: { coc: "Giant Bomb", footprint: 2, combat: {"damageRadius": 300, "trigger": 200}, levels: [
+    {"level": 1, "km": 1, "cost": 12500, "resource": "ALLOY", "seconds": 0, "trapDamage": 175, "ejectHousing": 30},
+    {"level": 2, "km": 6, "cost": 75000, "resource": "ALLOY", "seconds": 3600, "trapDamage": 200, "ejectHousing": 30},
+    {"level": 3, "km": 8, "cost": 220000, "resource": "ALLOY", "seconds": 10800, "trapDamage": 225, "ejectHousing": 30},
+    {"level": 4, "km": 10, "cost": 750000, "resource": "ALLOY", "seconds": 14400, "trapDamage": 250, "ejectHousing": 30},
   ] },
 };
 
@@ -427,4 +436,15 @@ export const COC_TROOPS: Readonly<Record<string, readonly { level: number; lab: 
     {"level": 11, "lab": 14, "hp": 2600, "dps": 238, "researchCost": 340000, "researchResource": "DEUTERIUM", "researchSeconds": 1209600},
     {"level": 12, "lab": 15, "hp": 2900, "dps": 255, "researchCost": 0, "researchResource": "DEUTERIUM", "researchSeconds": 0},
   ],
+};
+
+/** Each archetype's movement and weapon in CoC units: speed, reach, reload ms, splash, whether it goes for defenses first, jumps walls, flies. */
+export const COC_TROOP_COMBAT: Readonly<Record<string, { speed: number; range: number; attackMs: number; splash: number; prefersDefense: boolean; jumper: boolean; flying: boolean }>> = {
+  "Barbarian": {"speed": 220, "range": 40, "attackMs": 1000, "splash": 0, "prefersDefense": false, "jumper": false, "flying": false},
+  "Archer": {"speed": 300, "range": 350, "attackMs": 1000, "splash": 0, "prefersDefense": false, "jumper": false, "flying": false},
+  "Giant": {"speed": 150, "range": 100, "attackMs": 2000, "splash": 0, "prefersDefense": true, "jumper": false, "flying": false},
+  "Wizard": {"speed": 200, "range": 300, "attackMs": 1500, "splash": 30, "prefersDefense": false, "jumper": false, "flying": false},
+  "Healer": {"speed": 200, "range": 450, "attackMs": 700, "splash": 150, "prefersDefense": false, "jumper": false, "flying": true},
+  "Hog Rider": {"speed": 300, "range": 60, "attackMs": 1000, "splash": 0, "prefersDefense": true, "jumper": true, "flying": false},
+  "Valkyrie": {"speed": 300, "range": 50, "attackMs": 1800, "splash": 100, "prefersDefense": false, "jumper": false, "flying": false},
 };
