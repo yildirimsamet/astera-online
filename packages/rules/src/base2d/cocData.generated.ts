@@ -285,3 +285,33 @@ export const COC_GLOBALS = {
   STAR_BONUS_STAR_COUNT: 5,
   REVENGE_EXPIRE_TIME_MINUTES: 720,
 } as const;
+
+/** Trophy leagues (CoC `leagues.csv`), lowest first: where each starts, its per-win league bonus and its daily star-bonus chest. */
+export const COC_LEAGUES: readonly { id: string; from: number; winBonus: Record<'ALLOY' | 'CRYSTAL' | 'DEUTERIUM', number>; starBonus: Record<'ALLOY' | 'CRYSTAL' | 'DEUTERIUM', number> }[] = [
+  {"id": "UNRANKED", "from": 0, "winBonus": {"ALLOY": 0, "CRYSTAL": 0, "DEUTERIUM": 0}, "starBonus": {"ALLOY": 50000, "CRYSTAL": 50000, "DEUTERIUM": 0}},
+  {"id": "BRONZE_3", "from": 400, "winBonus": {"ALLOY": 700, "CRYSTAL": 700, "DEUTERIUM": 0}, "starBonus": {"ALLOY": 100000, "CRYSTAL": 100000, "DEUTERIUM": 250}},
+  {"id": "BRONZE_2", "from": 500, "winBonus": {"ALLOY": 1000, "CRYSTAL": 1000, "DEUTERIUM": 0}, "starBonus": {"ALLOY": 150000, "CRYSTAL": 150000, "DEUTERIUM": 500}},
+  {"id": "BRONZE_1", "from": 600, "winBonus": {"ALLOY": 1300, "CRYSTAL": 1300, "DEUTERIUM": 0}, "starBonus": {"ALLOY": 200000, "CRYSTAL": 200000, "DEUTERIUM": 750}},
+  {"id": "SILVER_3", "from": 800, "winBonus": {"ALLOY": 2600, "CRYSTAL": 2600, "DEUTERIUM": 100}, "starBonus": {"ALLOY": 250000, "CRYSTAL": 250000, "DEUTERIUM": 1000}},
+  {"id": "SILVER_2", "from": 1000, "winBonus": {"ALLOY": 3700, "CRYSTAL": 3700, "DEUTERIUM": 125}, "starBonus": {"ALLOY": 300000, "CRYSTAL": 300000, "DEUTERIUM": 1250}},
+  {"id": "SILVER_1", "from": 1200, "winBonus": {"ALLOY": 4800, "CRYSTAL": 4800, "DEUTERIUM": 150}, "starBonus": {"ALLOY": 350000, "CRYSTAL": 350000, "DEUTERIUM": 1500}},
+  {"id": "GOLD_3", "from": 1400, "winBonus": {"ALLOY": 10000, "CRYSTAL": 10000, "DEUTERIUM": 200}, "starBonus": {"ALLOY": 400000, "CRYSTAL": 400000, "DEUTERIUM": 1750}},
+  {"id": "GOLD_2", "from": 1600, "winBonus": {"ALLOY": 13500, "CRYSTAL": 13500, "DEUTERIUM": 250}, "starBonus": {"ALLOY": 450000, "CRYSTAL": 450000, "DEUTERIUM": 2000}},
+  {"id": "GOLD_1", "from": 1800, "winBonus": {"ALLOY": 17000, "CRYSTAL": 17000, "DEUTERIUM": 300}, "starBonus": {"ALLOY": 500000, "CRYSTAL": 500000, "DEUTERIUM": 2250}},
+  {"id": "CRYSTAL_3", "from": 2000, "winBonus": {"ALLOY": 40000, "CRYSTAL": 40000, "DEUTERIUM": 500}, "starBonus": {"ALLOY": 550000, "CRYSTAL": 550000, "DEUTERIUM": 2500}},
+  {"id": "CRYSTAL_2", "from": 2200, "winBonus": {"ALLOY": 55000, "CRYSTAL": 55000, "DEUTERIUM": 600}, "starBonus": {"ALLOY": 600000, "CRYSTAL": 600000, "DEUTERIUM": 2750}},
+  {"id": "CRYSTAL_1", "from": 2400, "winBonus": {"ALLOY": 70000, "CRYSTAL": 70000, "DEUTERIUM": 700}, "starBonus": {"ALLOY": 650000, "CRYSTAL": 650000, "DEUTERIUM": 3000}},
+  {"id": "MASTERS_3", "from": 2600, "winBonus": {"ALLOY": 110000, "CRYSTAL": 110000, "DEUTERIUM": 900}, "starBonus": {"ALLOY": 700000, "CRYSTAL": 700000, "DEUTERIUM": 3250}},
+  {"id": "MASTERS_2", "from": 2800, "winBonus": {"ALLOY": 135000, "CRYSTAL": 135000, "DEUTERIUM": 1000}, "starBonus": {"ALLOY": 750000, "CRYSTAL": 750000, "DEUTERIUM": 3500}},
+  {"id": "MASTERS_1", "from": 3000, "winBonus": {"ALLOY": 160000, "CRYSTAL": 160000, "DEUTERIUM": 1100}, "starBonus": {"ALLOY": 800000, "CRYSTAL": 800000, "DEUTERIUM": 3750}},
+  {"id": "CHAMPION_3", "from": 3200, "winBonus": {"ALLOY": 200000, "CRYSTAL": 200000, "DEUTERIUM": 1400}, "starBonus": {"ALLOY": 850000, "CRYSTAL": 850000, "DEUTERIUM": 4000}},
+  {"id": "CHAMPION_2", "from": 3500, "winBonus": {"ALLOY": 225000, "CRYSTAL": 225000, "DEUTERIUM": 1550}, "starBonus": {"ALLOY": 900000, "CRYSTAL": 900000, "DEUTERIUM": 4250}},
+  {"id": "CHAMPION_1", "from": 3800, "winBonus": {"ALLOY": 250000, "CRYSTAL": 250000, "DEUTERIUM": 1700}, "starBonus": {"ALLOY": 940000, "CRYSTAL": 940000, "DEUTERIUM": 4500}},
+  {"id": "HERO_3", "from": 4100, "winBonus": {"ALLOY": 280000, "CRYSTAL": 280000, "DEUTERIUM": 2000}, "starBonus": {"ALLOY": 980000, "CRYSTAL": 980000, "DEUTERIUM": 4750}},
+  {"id": "HERO_2", "from": 4400, "winBonus": {"ALLOY": 300000, "CRYSTAL": 300000, "DEUTERIUM": 2150}, "starBonus": {"ALLOY": 1020000, "CRYSTAL": 1020000, "DEUTERIUM": 5000}},
+  {"id": "HERO_1", "from": 4700, "winBonus": {"ALLOY": 320000, "CRYSTAL": 320000, "DEUTERIUM": 2300}, "starBonus": {"ALLOY": 1060000, "CRYSTAL": 1060000, "DEUTERIUM": 5250}},
+  {"id": "LEGENDARY", "from": 5000, "winBonus": {"ALLOY": 340000, "CRYSTAL": 340000, "DEUTERIUM": 2400}, "starBonus": {"ALLOY": 1100000, "CRYSTAL": 1100000, "DEUTERIUM": 5500}},
+];
+
+/** Shield hours lost by attacking from under a shield: 1st, 2nd, 3rd, 4th-and-later attack (CoC `ATTACK_SHIELD_REDUCE_HOURS`). */
+export const COC_ATTACK_SHIELD_REDUCE_HOURS: readonly number[] = [3, 4, 5, 6];
