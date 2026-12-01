@@ -1,7 +1,7 @@
 import { COC_TROOP_COMBAT, COC_TROOPS } from '../base2d/cocData.generated.js';
 import { SHIPS, type ShipType } from '../base2d/ships.js';
 import { actDefenses, hurtUnit } from './defenses.js';
-import { flowField, invalidateFields, nextStep } from './flow.js';
+import { beginTick, flowField, invalidateFields, nextStep } from './flow.js';
 import { actTraps } from './traps.js';
 import { SIEGE } from './setup.js';
 import type { SiegeBuilding, SiegeState, SiegeTeam, SiegeUnit } from './types.js';
@@ -220,6 +220,7 @@ function actAttacker(state: SiegeState, u: SiegeUnit): void {
 export function stepSiege(state: SiegeState): void {
   if (state.finished) return;
   if (state.surrendered) { state.finished = true; return; }
+  beginTick(state);
   let landed = 0;
   while (landed < state.pending.length && state.pending[landed]!.tick <= state.tick) {
     const drop = state.pending[landed++]!;

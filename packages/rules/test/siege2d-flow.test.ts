@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SIEGE, createSiege, flowField, invalidateFields, nextStep, wallCost, type SiegeLayoutItem } from '../src/siege2d/index.js';
+import { SIEGE, beginTick, createSiege, flowField, invalidateFields, nextStep, wallCost, type SiegeLayoutItem } from '../src/siege2d/index.js';
 
 /**
  * v2 STEP 2.3 (plan §4.2, LD-06). One distance field per target building, shared by every ship
@@ -48,6 +48,18 @@ describe('siege2d flow field', () => {
     expect(nextStep(f, 30.5, 30.5)).toEqual({ x: 29, y: 29 });
   });
 
+  it('after a fall, rebuilds at most two stale fields a tick and keeps using the old ones meanwhile', () => {
+    const layout = [cannon(4, 4, 'a'), cannon(12, 4, 'b'), cannon(20, 4, 'c'), cannon(28, 4, 'd')];
+    const s = createSiege({ layout, seed: 1 });
+    const before = [0, 1, 2, 3].map((i) => flowField(s, i, false));
+    invalidateFields(s);
+    beginTick(s);
+    const after = [0, 1, 2, 3].map((i) => flowField(s, i, false));
+    expect(after.map((f, i) => f !== before[i])).toEqual([true, true, false, false]);
+    beginTick(s);
+    expect([2, 3].map((i) => flowField(s, i, false) !== before[i])).toEqual([true, true]);
+  });
+
   it('is cached until a wall or building falls', () => {
     const layout = [cannon(20, 20), wall(21, 23)];
     const s = createSiege({ layout, seed: 1 });
@@ -55,6 +67,7 @@ describe('siege2d flow field', () => {
     expect(flowField(s, 0, false)).toBe(f1);
     s.walls[23 * N + 21] = 0;
     invalidateFields(s);
+    beginTick(s);
     const f2 = flowField(s, 0, false);
     expect(f2).not.toBe(f1);
     expect(at(f2, 21, 23)).toBe(1);

@@ -103,4 +103,7 @@ export interface SiegeState {
   surrendered: boolean;
   /** Distance fields by `targetIdx:ignoreWalls`, dropped whenever a wall or building falls (flow.ts). */
   fields: Map<string, Float64Array>;
+  /** Fields made stale by a fall, rebuilt a few a tick (`rebuildsLeft`) so one fall never stalls a frame. */
+  stale: Set<string>;
+  rebuildsLeft: number;
 }

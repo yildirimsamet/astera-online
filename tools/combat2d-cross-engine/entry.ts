@@ -1,6 +1,9 @@
 import { createCombatSim, simulateBattle, stepCombatSim } from '../../packages/rules/src/combat2d/index.js';
 import { detAtan2 } from '../../packages/rules/src/combat2d/detMath.js';
 import { SCENARIOS } from '../../packages/rules/test/fixtures/combat2dScenarios.js';
+import { deployMask } from '../../packages/rules/src/base2d/grid.js';
+import { createSiege, hashSiege, queueDrops, stepSiege, validateDrops } from '../../packages/rules/src/siege2d/index.js';
+import { SIEGE_SCENARIOS } from '../../packages/rules/test/fixtures/siegeScenarios.js';
 
 /**
  * EVERY TICK, EVERY BIT. Hashes the exact IEEE 754 bits of each ship's position, velocity,
@@ -23,6 +26,20 @@ function trace(): Record<string, string> {
     const replay = JSON.stringify(simulateBattle(build(), { record: true }).replay);
     for (let i = 0; i < replay.length; i++) mix(replay.charCodeAt(i));
     out[name] = `${(h >>> 0).toString(16).padStart(8, '0')}@${String(state.tick)}`;
+  }
+  // v2 base sieges: the exact bits of the whole field after every tick (siege2d/hash.ts).
+  for (const [name, build] of Object.entries(SIEGE_SCENARIOS)) {
+    const sc = build();
+    const drops = validateDrops(sc.drops, sc.fleet, deployMask(sc.layout));
+    if (!drops.ok) throw new Error(`${name}: ${drops.code}`);
+    const state = createSiege({ layout: sc.layout, garrisons: sc.garrisons, seed: 7, reserve: drops.drops.length });
+    queueDrops(state, drops.drops);
+    let h = 0x811c9dc5;
+    while (!state.finished) {
+      stepSiege(state);
+      h = Math.imul(h ^ Number.parseInt(hashSiege(state), 16), 0x01000193);
+    }
+    out[`siege ${name}`] = `${(h >>> 0).toString(16).padStart(8, '0')}@${String(state.tick)}`;
   }
   // The raw Math.atan2 of these same inputs differs across the four engines (measured 2026-12-02).
   let seed = 12345, h = 0x811c9dc5;

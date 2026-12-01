@@ -83,17 +83,34 @@ function build(state: SiegeState, targetIdx: number, ignoreWalls: boolean): Floa
   return dist;
 }
 
-/** The distance field toward building `targetIdx` (cached until `invalidateFields`). */
+/** Stale fields rebuilt per tick at most; the rest keep serving until their turn (EN-19). */
+const REBUILDS_PER_TICK = 2;
+
+/**
+ * The distance field toward building `targetIdx`. A missing one is always built; a stale one
+ * (after a fall) is rebuilt while this tick's budget lasts, else the old one serves — it still
+ * leads to the target, at worst round a wall that is gone.
+ */
 export function flowField(state: SiegeState, targetIdx: number, ignoreWalls: boolean): Float64Array {
   const key = `${String(targetIdx)}:${ignoreWalls ? 1 : 0}`;
   let field = state.fields.get(key);
+  if (field && state.stale.has(key) && state.rebuildsLeft > 0) {
+    state.rebuildsLeft--;
+    state.stale.delete(key);
+    field = undefined;
+  }
   if (!field) { field = build(state, targetIdx, ignoreWalls); state.fields.set(key, field); }
   return field;
 }
 
-/** Call whenever a wall or building falls. */
+/** Call whenever a wall or building falls or a hidden one shows: every field goes stale. */
 export function invalidateFields(state: SiegeState): void {
-  state.fields.clear();
+  for (const key of state.fields.keys()) state.stale.add(key);
+}
+
+/** Start of a tick: refill the rebuild budget. */
+export function beginTick(state: SiegeState): void {
+  state.rebuildsLeft = REBUILDS_PER_TICK;
 }
 
 /** The neighbouring tile that gets a ship at (x, y) closest, or null once it is on 0 or boxed in. */
