@@ -322,7 +322,7 @@ Son mevcut migration `0275_rift_hour.sql`'dir. Eski tablolara yıkıcı `DROP` u
 - `feat/combat-2d-core` (combat-v6) Faz 2'si **2.3c'de (283811ee) durdu**: 2.2–2.3 v1 sezonu içindi (adaptör `physicalBattle.ts`, ruleset 22 yönlendirmesi, Onur/kaçış). v2'ye yalnız `packages/rules/src/combat2d/*` + testleri gelir, v1 `HULLS`/yara/bakım bağımlılıkları koparılarak.
 - **Belirlilik önce kanıtlanır (Faz 0 denemesi):** `+ − × ÷` ve `sqrt` IEEE gereği her motorda aynıdır; fark `sin/cos/atan2/exp/pow`'dan doğar. Kendi `sin/cos/atan2`'mizle aynı savaşın hash'i Node + Chromium + WebKit + Firefox'ta karşılaştırılır. Birebir aynıysa double kalır; değilse §4.1 tam `Int32`.
 - **Lab gemi seviyeleri** (§3.5) yeniden eklenir: çekirdeğin dışında, kural seviyesinde stat çarpanı (eski Lv sistemi 2.1b-1'de silinmişti).
-- **Sağ dönen gemi yarasız döner** (plan sessiz; CoC'de yara yok, v2'de tamirhane binası yok). Owner'a bildirilecek.
+- **Yaralar kalıcı (owner 2026-12-02):** saldıranın sağ dönen gemileri yaralı döner; savunanın hayatta kalan yaralı gemileri yaralı kalır; **Tamirhane mantığı (`dockDamaged`, Repair Station) korunur.** Motorun `HpDamageLot` yara girişi/çıkışı ve `shipCanFight` (≤%5 savaş dışı) v2'de aynen kullanılır.
 
 ### 10.3 Faz 0 alt adımları
 | # | İş | Doğrulama | Durum |
