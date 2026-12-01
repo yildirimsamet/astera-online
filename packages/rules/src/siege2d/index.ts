@@ -8,3 +8,4 @@ export * from './traps.js';
 export * from './drops.js';
 export * from './result.js';
 export * from './hash.js';
+export * from './samples.js';

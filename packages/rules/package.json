@@ -10,7 +10,8 @@
     "./arena": "./src/arena/index.ts",
     "./arena/ui": "./src/arena/ui.ts",
     "./combat2d": "./src/combat2d/index.ts",
-    "./base2d": "./src/base2d/index.ts"
+    "./base2d": "./src/base2d/index.ts",
+    "./siege2d": "./src/siege2d/index.ts"
   },
   "scripts": {
     "typecheck": "node ../../tools/heavy.mjs --heap 3072 tsc --noEmit",
