@@ -51,6 +51,16 @@ export interface SiegeUnit {
   hp: number;
   maxHp: number;
   alive: boolean;
+  /** Tiles a second, reach in tiles (to the target's edge), ticks between blows, damage a blow, splash radius in tiles. */
+  speed: number;
+  range: number;
+  attackTicks: number;
+  hitDamage: number;
+  splash: number;
+  /** Walks over walls instead of breaking them. */
+  jumper: boolean;
+  /** Goes for defenses before anything else. */
+  prefersDefense: boolean;
   cooldown: number;
   /** What it is going for: a building index, a wall tile (y·size + x), a unit, or nothing. */
   target: { kind: 'BUILDING' | 'WALL' | 'UNIT'; idx: number } | null;
