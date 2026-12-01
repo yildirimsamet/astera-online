@@ -136,6 +136,8 @@
   ASTEROID_UNAVAILABLE: 'Cet astéroïde est hors de portée de tes capteurs',
   AT_MAX_LEVEL: '{{instrument}} est déjà au niveau maximal',
   BAD_COUNT: 'La quantité doit être un entier positif',
+  BUILD_PACK: "Les drones Essaim se construisent par paquets de {{batch}}",
+  HULL_NOT_IN_SEASON: "Cette saison n'aligne pas ce vaisseau",
   BAD_COUNT_craft: 'Envoie au moins un appareil',
   BAD_COUNT_prospector: 'Envoie au moins un Prospecteur',
   BAD_CARGO: 'Les quantités de cargaison doivent être des nombres entiers et ne peuvent pas être négatives',

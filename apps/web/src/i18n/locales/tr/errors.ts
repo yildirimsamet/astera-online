@@ -136,6 +136,8 @@ export const errors = {
   ASTEROID_UNAVAILABLE: 'Bu asteroit sensörlerinin erişiminde değil',
   AT_MAX_LEVEL: '{{instrument}} zaten en üst seviyede',
   BAD_COUNT: 'Adet pozitif bir tam sayı olmalı',
+  BUILD_PACK: "Sürü dronları {{batch}}'li paketlerle üretilir",
+  HULL_NOT_IN_SEASON: "Bu sezon bu gemiyi sahaya sürmüyor",
   BAD_COUNT_craft: 'En az bir araç gönder',
   BAD_COUNT_prospector: 'En az bir Kazıcı gönder',
   BAD_CARGO: 'Yük miktarları tam sayı olmalı ve eksi olamaz',

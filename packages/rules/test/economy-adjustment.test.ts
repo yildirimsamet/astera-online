@@ -8,11 +8,14 @@ import {
   producerOutputMult, profileBuilding, profileHull, profileIncome, profileResearch, researchMinutes,
   rewardPurse, robotSpeedMult, satelliteCost, satelliteMinutes, shipMinutes,
   yardSpeedMult, yardThroughput,
-  type HullId, type TechLevels,
+  type HullId, type PhysicalHullId, type TechLevels,
 } from '../src/index.js';
 
+/** The physical season's warships postdate both experiments and are priced by their own table. */
+const experimentHulls = ALL_HULLS.filter((id): id is Exclude<HullId, PhysicalHullId> => HULLS[id].family !== 'PHYSICAL');
+
 /** Component prices at the reviewed 147deca checkpoint, before either owner economy experiment. */
-const checkpointPrices: Record<HullId, readonly [number, number, number]> = {
+const checkpointPrices: Record<Exclude<HullId, PhysicalHullId>, readonly [number, number, number]> = {
   DART: [300, 60, 0], PIKE: [300, 60, 0], RAMPART: [375, 75, 0], WARDEN: [375, 75, 0],
   COURIER: [600, 150, 0], VIPER: [750, 180, 2], TALON: [750, 180, 2],
   STRONGHOLD: [938, 225, 3], SENTINEL: [938, 225, 3], WAYFARER: [1500, 400, 12],
@@ -29,8 +32,8 @@ const sum = (cost: { alloy: number; crystal: number; deuterium: number }) =>
 
 describe('owner 30% economy experiment against the checkpoint', () => {
   it('raises every flying hull metal invoice once, keeps D and combat hardware unchanged', () => {
-    expect(ALL_HULLS.length).toBe(Object.keys(checkpointPrices).length);
-    for (const id of ALL_HULLS) {
+    expect(experimentHulls.length).toBe(Object.keys(checkpointPrices).length);
+    for (const id of experimentHulls) {
       const hull = HULLS[id], baseline = checkpointPrices[id];
       const multiplier = hull.ground ? 1 : 1.30;
       const oldAlloy = Math.ceil(baseline[0] * multiplier);

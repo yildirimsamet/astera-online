@@ -324,10 +324,15 @@ Son mevcut migration `0275_rift_hour.sql`'dir. Eski tablolara yıkıcı `DROP` u
 - **Lab gemi seviyeleri** (§3.5) yeniden eklenir: çekirdeğin dışında, kural seviyesinde stat çarpanı (eski Lv sistemi 2.1b-1'de silinmişti).
 - **Yaralar kalıcı (owner 2026-12-02):** saldıranın sağ dönen gemileri yaralı döner; savunanın hayatta kalan yaralı gemileri yaralı kalır; **Tamirhane mantığı (`dockDamaged`, Repair Station) korunur.** Motorun `HpDamageLot` yara girişi/çıkışı ve `shipCanFight` (≤%5 savaş dışı) v2'de aynen kullanılır.
 
+### 10.2b Birleştirmeyle gelen v1'e özgü parçalar (Faz 3'te v2 savaş sonucu yazılınca kaldırılacak; §5.2 SİLİNİR/YERİNİ ALIR onayı kapsamında)
+- `packages/rules/src/physicalBattle.ts` (v1 `BattleResult` adaptörü), `escape.ts` `RaidInput.physical`, `combat.ts` fiziksel gemi koruması, `clanSupport.escapeAllowed` ruleset 22 dalı, `combat2dRuleset.ts` (ruleset 22 kapısı, `hullOfferedInRuleset`), sunucu `battleReplay.buildPhysicalReplay` (takma ad mantığı v2 replay'inde yeniden kullanılabilir).
+- combat-v6'da commit'lenmemiş `apps/server/test/combat2d-world-battle.test.ts` (2.3d) bilinçli olarak taşınmadı.
+- combat-v6'nın defteri `docs/muharebe-temel-plani-2026-11-27.md` geçmiş olarak geldi; motor kararlarının gerekçesi orada (§8.5–8.10).
+
 ### 10.3 Faz 0 alt adımları
 | # | İş | Doğrulama | Durum |
 | :-- | :-- | :-- | :-- |
 | 0.1 | Worktree `blindspace-astera-v2` (`feat/astera-v2` @ `1fcab49d`), plan `docs/` altında, bu defter | commit | ✅ |
-| 0.2 | `combat2d` çekirdeği + testleri v2'ye; v1 bağımlılıkları koparılır | combat2d testleri yeşil, typecheck 0 | ⏳ |
+| 0.2 | `feat/combat-2d-core` (283811ee) v2 dalına **birleştirildi** (çakışmasız; ortak taban 96a0b978). Neden kopyalama değil: 8 gemi v1 `HULLS`/`HullId`'de (`PHYSICAL` ailesi) durunca yara (`HpDamageLot`), `shipCanFight`, Tamirhane ve `units` tablosu değişmeden çalışır (owner: yaralar + Tamirhane kalır) | typecheck rules/server/web 0; combat2d + adaptör testleri 9 dosya 77/77 | ✅ |
 | 0.3 | Belirlilik denemesi (4 motor hash) | aynı hash ya da Int32 kararı | ⏳ |
 | 0.4 | `V2_FEATURE_FLAGS` + `ASTERA_ENGINE_MODE=v2` worker/migrate kapısı (§5.1, §8/3) | testler | ⏳ |

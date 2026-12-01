@@ -1,4 +1,4 @@
-import type { MobileHullId } from '@astera/rules';
+import type { MobileHullId, PhysicalHullId } from '@astera/rules';
 import type { CraftPose, Facing } from '../galaxy/model.js';
 import dartVersions from './dart-model-versions.json';
 
@@ -66,7 +66,7 @@ const cargo = (facing: Facing, scale: number, width: number): Presentation => ({
  * network requests. Presentation metadata sits beside the model it describes so
  * a later scene cannot silently give every silhouette the same visual weight.
  */
-export const FLEET_V2_ASSET_MANIFEST = {
+const LEGACY_FLEET_ASSETS = {
   DART: {
     ...asset('dart', offensive('-x', 0.7, '#35d9e5', 0.72), calibrated(0, 0, 0, 0.12)),
     // Content versions replace the old hull even behind the immutable /assets cache.
@@ -126,4 +126,22 @@ export const FLEET_V2_ASSET_MANIFEST = {
   CITADEL: asset('citadel', defensive('-z', 2.5, '#3BB9F1', 1.18), calibrated(-13, 180, 0, 0.21)),
   PALADIN: asset('paladin', defensive('-x', 2.6, '#AD78ED', 1.1), calibrated(0, 0, 0, 0.13)),
   ARGOSY: asset('argosy', cargo('-x', 2.4, 1.14), calibrated(0, 0, 0, 0.12)),
+} as const satisfies Record<Exclude<MobileHullId, PhysicalHullId>, FleetV2Asset>;
+
+export const FLEET_V2_ASSET_MANIFEST = {
+  ...LEGACY_FLEET_ASSETS,
+  /*
+    INTERIM (Faz 4, docs/muharebe-temel-plani-2026-11-27.md §8.6): the physical season's
+    warships borrow the legacy hull closest to their role until their own art lands. No
+    player can meet these yet: every season is dealt at `MULTI_WORLD.rulesetVersion`, which
+    stays below `COMBAT2D_RULESET_VERSION` until the release.
+  */
+  SHIELD: LEGACY_FLEET_ASSETS.RAMPART,
+  SNIPER: LEGACY_FLEET_ASSETS.PIKE,
+  ASSASSIN: LEGACY_FLEET_ASSETS.VIPER,
+  SWARM: LEGACY_FLEET_ASSETS.DART,
+  BOMBER: LEGACY_FLEET_ASSETS.TALON,
+  REPAIR: LEGACY_FLEET_ASSETS.WARDEN,
+  VORTEX: LEGACY_FLEET_ASSETS.SENTINEL,
+  EMP: LEGACY_FLEET_ASSETS.NULLIFIER,
 } as const satisfies Record<MobileHullId, FleetV2Asset>;

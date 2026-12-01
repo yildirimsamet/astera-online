@@ -14,6 +14,7 @@ import {
   HANGAR,
   hangarCapacity,
   hangarLoad,
+  hullBuildBatch,
   hullBulk,
   plantCeiling,
   productionMult,
@@ -304,6 +305,11 @@ export async function placeUnitBuild(
   if (!Number.isInteger(count) || count < 1) {
     throw new GameError('BAD_COUNT', 'Count must be a positive integer');
   }
+  // A Swarm drone is one ship, sold in packs of five (owner, 2026-11-28).
+  const batch = hullBuildBatch(hull);
+  if (count % batch !== 0) {
+    throw new GameError('BUILD_PACK', `This ship is built in packs of ${batch}`, 400, { batch });
+  }
 
   assertWorldOperational(planet);
   if (hull === 'PROSPECTOR') {
@@ -312,7 +318,7 @@ export async function placeUnitBuild(
   const context = await buildQueueContext(tx, planet, 'YARD');
   const spec = HULLS[hull];
   const tech = asTech(context.projected.research);
-  assertHullProductionAccess(hull, context.projected.buildings.SHIPYARD, tech);
+  assertHullProductionAccess(hull, context.projected.buildings.SHIPYARD, tech, planet.rulesetVersion);
     /**
      * A DRILL IS A CRAFT, AND THE SHIPYARD BUILDS CRAFT. D25.
      *

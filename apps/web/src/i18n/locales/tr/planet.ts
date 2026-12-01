@@ -356,6 +356,10 @@ export const planet = {
         label: "Özel gemiler",
         note: "Görünür bir soruna dar cevap verir; yanlış hedefte uzmanlık bedeli boşa gider.",
       },
+      PHYSICAL: {
+        label: "Savaş gemileri",
+        note: "Birbirini konum, menzil ve dizilimle dengeleyen sekiz rol. Sınıf bonusu yoktur.",
+      },
     },
     frontierBand: "Ufuk araştırmaları",
     frontierNote:

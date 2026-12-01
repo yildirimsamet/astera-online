@@ -232,11 +232,20 @@ async function payloadCanLand(
   targetPlanetId: string,
   fleet: Fleet,
 ): Promise<boolean> {
-  const [yard, research] = await Promise.all([
+  const [yard, rulesetVersion, research] = await Promise.all([
     db.select({ level: buildings.level }).from(buildings).where(and(
       eq(buildings.planetId, targetPlanetId),
       eq(buildings.type, 'SHIPYARD'),
     )).then((rows) => rows[0]?.level ?? 0),
+    // The recipient's season decides which warship line may land (step 2.1 K7).
+    db.select({ version: seasons.rulesetVersion }).from(planets)
+      .innerJoin(seasons, eq(seasons.id, planets.seasonId))
+      .where(eq(planets.id, targetPlanetId))
+      .then((rows) => {
+        const row = rows[0];
+        if (!row) throw new Error(`clan aid target ${targetPlanetId} has no season`);
+        return row.version;
+      }),
     /*
       THE RECIPIENT COMMANDER'S RESEARCH, reached through the world being sent to.
       T7 moved research off the planet, and a hull gate asks whether the person
@@ -250,7 +259,7 @@ async function payloadCanLand(
   const tech = Object.fromEntries(research.map((row) => [row.projectId, row.level]));
   for (const [hull, quantity] of Object.entries(fleet) as [HullId, number][]) {
     if (quantity <= 0) continue;
-    if (!hullProductionAccessible(hull, yard, tech)) return false;
+    if (!hullProductionAccessible(hull, yard, tech, rulesetVersion)) return false;
   }
   /*
     THE SAME LANDING RULE A TRANSFER READS. T4.

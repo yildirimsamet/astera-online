@@ -3,13 +3,14 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import {
-  BUILDING_IDS, ESCAPE, FLEET_V2_HULLS, HULLS, INSTRUMENT_IDS, INSTRUMENT_MAX_LEVEL, MULTI_WORLD,
+  BUILDING_IDS, ESCAPE, HULLS, INSTRUMENT_IDS, INSTRUMENT_MAX_LEVEL, MULTI_WORLD,
   RESEARCH_PROJECT_IDS, SATELLITES, SATELLITE_IDS, satelliteSlots,
 } from '@astera/rules';
 import { PlanetScreen } from '../src/screens/PlanetScreen.js';
 import { ToastProvider } from '../src/ui/Toast.js';
 import type { PlanetView } from '../src/api/schemas.js';
 import { openAllBands, planetView } from './fixtures.js';
+import { LIVE_HULL_IDS, LIVE_MOBILE_HULLS } from './liveLine.js';
 
 /**
  * THE ORBIT SURFACE — TWO KINDS OF HARDWARE, AND THE DIFFERENCE IS THE POINT. D25.
@@ -381,13 +382,13 @@ describe('the reach surface', () => {
     expect(cargo).toBeGreaterThan(specialist);
     expect(mining).toBeGreaterThan(cargo);
 
-    for (const id of FLEET_V2_HULLS) {
+    for (const id of LIVE_MOBILE_HULLS) {
       const item = document.querySelector(`[data-hull-id="${id}"]`);
       expect(item, id).not.toBeNull();
       expect(item).toHaveAttribute('data-hull-family', HULLS[id].family);
       expect(item).toHaveAttribute('data-hull-tier', String(HULLS[id].tier));
     }
-    expect(document.querySelectorAll('[data-hull-id]')).toHaveLength(FLEET_V2_HULLS.length);
+    expect(document.querySelectorAll('[data-hull-id]')).toHaveLength(LIVE_MOBILE_HULLS.length);
 
     const dart = screen.getByText('Dart');
     const prospector = screen.getByText('Prospector');
@@ -448,7 +449,7 @@ describe('the reach surface', () => {
     const user = userEvent.setup();
     show({ buildings: { CORE: 9, REFINERY: 3, EXTRACTOR: 3, VAULT: 1, SHIPYARD: 6 } }, 'reach');
     await openAllBands(screen, user);
-    for (const id of FLEET_V2_HULLS) {
+    for (const id of LIVE_MOBILE_HULLS) {
       const row = document.querySelector(`[data-hull-id="${id}"]`);
       if (!(row instanceof HTMLElement)) throw new Error(`${id} row must render`);
       expect(within(row).getByRole('heading')).toHaveTextContent(/./);
@@ -714,7 +715,7 @@ describe('nothing is sold without a control', () => {
 
   it('gives every hull a row', async () => {
     const rendered = await rowsAcrossEveryTab();
-    const missing = Object.keys(HULLS).filter((id) => !rendered.has(id));
+    const missing = LIVE_HULL_IDS.filter((id) => !rendered.has(id));
     expect(missing).toEqual([]);
   });
 

@@ -140,6 +140,8 @@ export const errors = {
   ASTEROID_UNAVAILABLE: 'That asteroid is not available to your sensors',
   AT_MAX_LEVEL: 'Your {{instrument}} is at its highest level. There is nothing further to gain.',
   BAD_COUNT: 'Count must be a positive integer',
+  BUILD_PACK: "Swarm drones are built in packs of {{batch}}",
+  HULL_NOT_IN_SEASON: "This season does not field that ship",
   BAD_COUNT_craft: 'Send at least one craft',
   BAD_COUNT_prospector: 'Send at least one Prospector',
   BAD_CARGO: 'Cargo amounts must be whole numbers and cannot be negative',

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ALL_HULLS, ANTI_STRATEGIC, BUILD, BUILDING_IDS, DEATH_STAR, ECON, FAULT, GALAXY,
-  GROUND_HULLS, HULLS, INSTRUMENT_IDS, MOBILE_HULLS, PIRATE, PROBE, PROSPECTOR,
+  ANTI_STRATEGIC, BUILD, BUILDING_IDS, DEATH_STAR, ECON, FAULT, GALAXY,
+  GROUND_HULLS, HULLS, INSTRUMENT_IDS, PIRATE, PROBE, PROSPECTOR,
   RESEARCH_PROJECT_IDS, RESEARCH_PROJECTS, SATELLITE_IDS, SETTLEMENT_CLAIM_MINUTES,
   SUPPORT_ROUND_TRIP, TRADE, TRANSPORT_SPEED_MULT, TRAVEL, UNAIDED,
   advanceEconomy, alloyLift, alloyRate, buildMinutes, buildingMinutes, collect,
@@ -14,6 +14,7 @@ import {
   yardSpeedMult, yardThroughput,
   type PlanetEconomyState, type Resources, type TechLevels,
 } from '../src/index.js';
+import { LIVE_HULLS, LIVE_MOBILE_HULLS } from './fixtures/liveLine.js';
 
 const OLD_BUILD_TIME = 0.975;
 // The original slowdown plus the new 60-day overlay. The historical pre-cutover
@@ -38,7 +39,7 @@ const capacityCases = [
 
 describe('owner tempo overlays through the sixty-day season', () => {
   it('composes flight slowdowns while retaining each role and cargo rung', () => {
-    for (const id of MOBILE_HULLS) {
+    for (const id of LIVE_MOBILE_HULLS) {
       const hull = HULLS[id];
       const roundTrip = hull.profile === 'TRANSPORT' ? SUPPORT_ROUND_TRIP[hull.tier! - 1]!
         : hull.profile === 'COLLECTOR' ? 20
@@ -140,7 +141,7 @@ describe('owner tempo overlays through the sixty-day season', () => {
   });
 
   it('slows all hull batches, ground defence and repairs through the same work rate', () => {
-    for (const id of ALL_HULLS) {
+    for (const id of LIVE_HULLS) {
       for (const tech of technologies) {
         for (const count of [1, 3, 100]) {
           const oldMinutes = profileHull(HULLS[id]).workMinutes * count / (1 + 0.12 * 6)
@@ -188,7 +189,7 @@ describe('owner tempo overlays through the sixty-day season', () => {
   });
 
   it('retains moving-target leads and the fixed colony claim window', () => {
-    for (const id of MOBILE_HULLS.filter((hull) => HULLS[hull].profile === 'TRANSPORT')) {
+    for (const id of LIVE_MOBILE_HULLS.filter((hull) => HULLS[hull].profile === 'TRANSPORT')) {
       expect(HULLS[id].speed / TRAVEL.distanceFactor, id).toBeGreaterThan(TRADE.speed);
     }
     expect(PROSPECTOR.speed / TRAVEL.distanceFactor).toBeGreaterThan(GALAXY.asteroidSpeedMax);

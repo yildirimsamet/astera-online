@@ -7,7 +7,19 @@ export type HullId =
   | 'GARBAGE_COLLECTOR'
   | 'CATACLYSM' | 'CORSAIR' | 'CITADEL' | 'PALADIN' | 'ARGOSY'
   | 'BASTION' | 'HARPOON' | 'THORN'
-  | 'PROSPECTOR';
+  | 'PROSPECTOR'
+  | PhysicalHullId;
+
+/**
+ * THE EIGHT WARSHIPS OF THE PHYSICAL COMBAT SEASON. Owner plan 2026-11-27
+ * (`docs/muharebe-temel-plani-2026-11-27.md`).
+ *
+ * Same ids as `@astera/rules/combat2d`, so a fleet row is an engine stack without a
+ * mapping table. A season offers either these or the legacy warships, never both
+ * (`hullOfferedInRuleset`).
+ */
+export type PhysicalHullId =
+  | 'SHIELD' | 'SNIPER' | 'ASSASSIN' | 'SWARM' | 'BOMBER' | 'REPAIR' | 'VORTEX' | 'EMP';
 
 /**
  * Never leaves the planet. One emplacement for every combat-counter class.
@@ -29,7 +41,11 @@ export type GroundHullId = 'BASTION' | 'HARPOON' | 'THORN';
 export type MiningHullId = 'PROSPECTOR';
 
 export type MobileHullId = Exclude<HullId, GroundHullId | MiningHullId>;
-export type HullClass = 'SKIRMISHER' | 'LANCE' | 'BULWARK' | 'SUPPORT';
+/**
+ * `PHYSICAL` is outside the counter cycle: those ships counter each other through the
+ * 2D engine's geometry, never through a class multiplier.
+ */
+export type HullClass = 'SKIRMISHER' | 'LANCE' | 'BULWARK' | 'SUPPORT' | 'PHYSICAL';
 /**
  * The three classes that are IN the counter cycle.
  *
@@ -38,14 +54,16 @@ export type HullClass = 'SKIRMISHER' | 'LANCE' | 'BULWARK' | 'SUPPORT';
  * appear as one of its corners. `COUNTERS` and `COMBAT_CLASSES` in `hulls.ts` are
  * keyed by this for exactly that reason.
  */
-export type CombatClass = Exclude<HullClass, 'SUPPORT'>;
+export type CombatClass = 'SKIRMISHER' | 'LANCE' | 'BULWARK';
 export type ShipTier = 1 | 2 | 3 | 4;
-export type HullFamily = 'OFFENSIVE' | 'DEFENSIVE' | 'CARGO' | 'SPECIALIST' | 'PRESERVED';
+export type HullFamily = 'OFFENSIVE' | 'DEFENSIVE' | 'CARGO' | 'SPECIALIST' | 'PRESERVED' | 'PHYSICAL';
 export type HullProfile =
   | 'RAIDER' | 'STRIKER' | 'FORTRESS' | 'ESCORT' | 'TRANSPORT' | 'SHIELD_BREAKER'
   /** Lifts a share of its own battle's wreck on the way home. D200. */
   | 'COLLECTOR'
-  | 'EMPLACEMENT' | 'MINER';
+  | 'EMPLACEMENT' | 'MINER'
+  /** A warship of the physical combat season; its trip is `PHYSICAL_ROUND_TRIP`. */
+  | 'PHYSICAL';
 
 /**
  * The five structures on the surface.

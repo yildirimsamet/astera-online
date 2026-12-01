@@ -26,6 +26,7 @@ import {
 import type { AppliedCapsule, AsteroidSpec, CapsuleId, FleetSizeClass, HpDamageLots, MigrationCargo, MoonRarity, PirateSpec, StarterBattleRecord, WorldBody } from '@astera/rules';
 import type {
   BattleReplayData,
+  PhysicalReplayData,
   CombatRound,
   PvpBalance,
   BuildQueueId,
@@ -5621,7 +5622,7 @@ export const battleReplays = pgTable('battle_replays', {
   /** Server-only owner lookup; the public packet contains only per-battle aliases. */
   participants: jsonb('participants').$type<{ playerId: string; alias: string }[]>().notNull().default([]),
   status: text('status').$type<'AVAILABLE' | 'TOO_LARGE' | 'NOT_RECORDED'>().notNull(),
-  data: jsonb('data').$type<BattleReplayData>(),
+  data: jsonb('data').$type<BattleReplayData | PhysicalReplayData>(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
 }, t => [
   uniqueIndex('battle_replays_report_idx').on(t.battleReportId),

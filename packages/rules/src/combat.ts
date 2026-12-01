@@ -301,6 +301,30 @@ export interface JointAttackerStack {
   damage?: HpDamageLots;
 }
 
+
+/**
+ * THE GRADE OF A DEFENCE. D173. `lineValueBefore` is the defending line's value as the battle
+ * began, `standing` what of it still stands, `shieldLeft` the world's shield after the battle.
+ * The share of the line destroyed decides PARTIAL; no line is a complete walkover. An attack
+ * that could not fight at all is REPELLED. One rule for every engine (step 2.1b-9).
+ */
+export function gradeDefence(
+  lineValueBefore: number,
+  standing: Fleet,
+  shieldLeft: number,
+  unableToFight = false,
+): { grade: Grade; lossRatio: number } {
+  const lossRatio = lineValueBefore > 0 ? 1 - fleetValue(standing) / lineValueBefore : unableToFight ? 0 : 1;
+  const grade: Grade = unableToFight
+    ? 'REPELLED'
+    : fleetCount(standing) === 0 && (lineValueBefore === 0 || shieldLeft <= 0)
+      ? 'DECISIVE'
+      : lossRatio >= COMBAT.partialThreshold
+        ? 'PARTIAL'
+        : 'REPELLED';
+  return { grade, lossRatio };
+}
+
 /** What one contribution did and what it cost, once the board is settled. */
 export interface JointContributionOutcome {
   retreated?: Fleet;
@@ -774,14 +798,7 @@ export function resolveJointCombat(
     if (back > 0) defenceSalvage[id] = back;
   }
 
-  /** The share of the defending LINE destroyed; no line means a complete walkover. D173. */
-  const lossRatio = defValueBefore > 0 ? 1 - fleetValue(D) / defValueBefore : 1;
-  const grade: Grade =
-    fleetCount(D) === 0 && (defValueBefore === 0 || shieldLeft <= 0)
-      ? 'DECISIVE'
-      : lossRatio >= COMBAT.partialThreshold
-        ? 'PARTIAL'
-        : 'REPELLED';
+  const { grade, lossRatio } = gradeDefence(defValueBefore, D, shieldLeft);
 
   const atkStart: Fleet = {};
   const attackerSurvivors: Fleet = {};
@@ -1050,6 +1067,10 @@ export function resolveBattle(
   /** The starter galaxy fights slower (K10). Absent, the main game's `COMBAT.tempo`. */
   tempo?: number,
 ): BattleResult {
+  // A physical season fights in the 2D engine (`resolvePhysicalBattle`); this solver has no class pool for its ships.
+  for (const stack of [...stacks, ...defendingLine]) for (const [hull] of fleetEntries(stack.fleet)) {
+    if (HULLS[hull].family === 'PHYSICAL') throw new RangeError(`${hull} is a physical warship: resolvePhysicalBattle fights it`);
+  }
   const monument = context === 'MONUMENT';
   const precise = context !== 'PLANET' || maintenance;
   const defenders = maintenance && !monument ? defendingLine.map((stack) => {
@@ -1234,14 +1255,7 @@ export function resolveBattle(
   const defStart = mergedFleet(dStarts);
   const unableToFight = maintenance && aFireStart.every(fleet =>
     !COMBAT_HULLS.some(hull => (fleet[hull] ?? 0) > 0));
-  const lossRatio = defValueBefore > 0 ? 1 - fleetValue(D) / defValueBefore : unableToFight ? 0 : 1;
-  const grade: Grade =
-    unableToFight ? 'REPELLED'
-      : fleetCount(D) === 0 && (defValueBefore === 0 || shieldLeft <= 0)
-      ? 'DECISIVE'
-      : lossRatio >= COMBAT.partialThreshold
-        ? 'PARTIAL'
-        : 'REPELLED';
+  const { grade, lossRatio } = gradeDefence(defValueBefore, D, shieldLeft, unableToFight);
 
   const atkStart = mergedFleet(starts);
   const attackerSurvivors = mergedFleet(live);

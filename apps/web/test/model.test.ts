@@ -11,7 +11,8 @@ import {
   turnOnto,
   unitModel,
 } from '../src/galaxy/model.js';
-import { COSMETICS, MOBILE_HULLS } from '@astera/rules';
+import { COSMETICS } from '@astera/rules';
+import { LIVE_MOBILE_HULLS } from './liveLine.js';
 import {
   CRAFT_MODELS,
   HULL_MODEL,
@@ -388,7 +389,7 @@ describe('the facing table', () => {
       rotation: [-13, 180, 0],
       height: 0.21 / 2.5,
     });
-    expect(Object.keys(MODEL_POSE)).toHaveLength(MOBILE_HULLS.length);
+    expect(Object.keys(MODEL_POSE)).toHaveLength(LIVE_MOBILE_HULLS.length);
   });
 
   /**

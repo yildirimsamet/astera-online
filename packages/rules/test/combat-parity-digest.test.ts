@@ -1,8 +1,6 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {
-  ALL_HULLS,
-  MOBILE_HULLS,
   mulberry32,
   resolveCombat,
   resolveJointCombat,
@@ -13,6 +11,7 @@ import {
   type JointCombatResult,
   type TechLevels,
 } from '../src/index.js';
+import { LIVE_HULLS, LIVE_MOBILE_HULLS } from './fixtures/liveLine.js';
 
 /**
  * THE BATTLE ARITHMETIC, PINNED BIT FOR BIT. Kalıcı gemi hasarı, `plan.md` F1.
@@ -80,8 +79,8 @@ const legacyJoint = (result: JointCombatResult) => ({
 function battles(): unknown[] {
   const out: unknown[] = [];
   for (let i = 0; i < 260; i++) {
-    const attacker = fleetFrom(MOBILE_HULLS, int(1, 4), int(1, 300));
-    const defender = random() < 0.15 ? {} : fleetFrom(ALL_HULLS, int(1, 4), int(1, 300));
+    const attacker = fleetFrom(LIVE_MOBILE_HULLS, int(1, 4), int(1, 300));
+    const defender = random() < 0.15 ? {} : fleetFrom(LIVE_HULLS, int(1, 4), int(1, 300));
     const shield = random() < 0.5 ? 0 : int(0, 60_000);
     const result = resolveCombat(attacker, defender, shield, mulberry32(int(1, 1_000_000)), {
       attacker: { tech: techFor(), shipShields: false },
@@ -92,9 +91,9 @@ function battles(): unknown[] {
   for (let i = 0; i < 90; i++) {
     const stacks: JointAttackerStack[] = [];
     // A shared hull across waves forms one casualty cohort; that path must be pinned too.
-    const shared = pick(MOBILE_HULLS);
+    const shared = pick(LIVE_MOBILE_HULLS);
     for (let s = 0, n = int(2, 3); s < n; s++) {
-      const fleet = fleetFrom(MOBILE_HULLS, int(1, 3), int(1, 200));
+      const fleet = fleetFrom(LIVE_MOBILE_HULLS, int(1, 3), int(1, 200));
       fleet[shared] = (fleet[shared] ?? 0) + int(1, 50);
       stacks.push({
         contributionId: `c${String(s)}`,
@@ -103,7 +102,7 @@ function battles(): unknown[] {
         tech: { tech: random() < 0.5 ? {} : techFor(), shipShields: false },
       });
     }
-    const defender = fleetFrom(ALL_HULLS, int(1, 4), int(1, 400));
+    const defender = fleetFrom(LIVE_HULLS, int(1, 4), int(1, 400));
     const shield = random() < 0.5 ? 0 : int(0, 80_000);
     out.push(legacyJoint(resolveJointCombat(stacks, defender, shield, mulberry32(int(1, 1_000_000)), {
       tech: techFor(), shipShields: false,

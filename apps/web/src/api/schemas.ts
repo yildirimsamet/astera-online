@@ -105,6 +105,7 @@ export const hullId = z.enum([
   'GARBAGE_COLLECTOR',
   'CATACLYSM', 'CORSAIR', 'CITADEL', 'PALADIN', 'ARGOSY',
   'BASTION', 'HARPOON', 'THORN', 'PROSPECTOR',
+  'SHIELD', 'SNIPER', 'ASSASSIN', 'SWARM', 'BOMBER', 'REPAIR', 'VORTEX', 'EMP',
 ]);
 export const buildingId = z.enum([
   'CORE', 'REFINERY', 'EXTRACTOR', 'VAULT', 'SHIPYARD', 'DEUTERIUM_PLANT', 'HANGAR',

@@ -358,6 +358,10 @@ export const planet = {
         label: "Cascos especializados",
         note: "Respuestas estrechas a un problema visible; su prima se desperdicia contra el objetivo equivocado.",
       },
+      PHYSICAL: {
+        label: "Naves de guerra",
+        note: "Ocho roles que se equilibran por posición, alcance y formación. Sin bonificación de clase.",
+      },
     },
     frontierBand: "Investigación de fronteras",
     frontierNote:

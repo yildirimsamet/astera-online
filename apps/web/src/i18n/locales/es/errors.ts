@@ -140,6 +140,8 @@ export const errors = {
   ASTEROID_UNAVAILABLE: 'Ese asteroide no está disponible para tus sensores',
   AT_MAX_LEVEL: 'Tu {{instrument}} está en su nivel más alto. No hay nada más que ganar.',
   BAD_COUNT: 'El recuento debe ser un número entero positivo',
+  BUILD_PACK: "Los drones de Enjambre se fabrican en paquetes de {{batch}}",
+  HULL_NOT_IN_SEASON: "Esta temporada no incluye esa nave",
   BAD_COUNT_craft: 'Enviar al menos una nave',
   BAD_COUNT_prospector: 'Enviar al menos un prospector',
   BAD_CARGO: 'Los montos de carga deben ser números enteros y no pueden ser negativos.',

@@ -400,7 +400,8 @@ export function classReading(line: Fleet, accuracy: number, rng: Rng): ClassRead
   let total = 0;
   for (const [id, n] of fleetEntries(line)) {
     const h = HULLS[id];
-    if (h.atk <= 0 || h.cls === 'SUPPORT') continue;
+    // Physical warships are outside the counter cycle: a counter-class window cannot describe them.
+    if (h.atk <= 0 || h.cls === 'SUPPORT' || h.cls === 'PHYSICAL') continue;
     const v = n * (h.alloy + h.crystal + h.deuterium);
     value[h.cls] += v;
     total += v;

@@ -1,11 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   UNAIDED,
-  ALL_HULLS,
   COMBAT,
   GROUND_HULLS,
   HULLS,
-  MOBILE_HULLS,
   MULTI_WORLD,
   NON_COMBATANT_HULLS,
   OPENING_BONUS,
@@ -23,6 +21,7 @@ import {
   transferCargoCapacity,
   buildingCost,
 } from '../src/index.js';
+import { LIVE_HULLS, LIVE_MOBILE_HULLS } from './fixtures/liveLine.js';
 
 const fleetV2 = [
   { id: 'DART', tier: 1, family: 'OFFENSIVE', profile: 'RAIDER', cls: 'SKIRMISHER' },
@@ -155,9 +154,8 @@ const runtimeProperty = (value: object, property: string): unknown =>
 
 describe('Fleet V2 catalog contract — D148', () => {
   it('replaces every retired ordinary hull with all twenty-two supplied craft', () => {
-    expect([...Object.keys(HULLS)].sort()).toEqual([...fleetV2Ids, ...preservedIds].sort());
-    expect([...ALL_HULLS].sort()).toEqual([...fleetV2Ids, ...preservedIds].sort());
-    expect([...MOBILE_HULLS].sort()).toEqual([...fleetV2Ids].sort());
+    expect([...LIVE_HULLS].sort()).toEqual([...fleetV2Ids, ...preservedIds].sort());
+    expect([...LIVE_MOBILE_HULLS].sort()).toEqual([...fleetV2Ids].sort());
     expect(GROUND_HULLS).toEqual(['BASTION', 'HARPOON', 'THORN']);
     expect(NON_COMBATANT_HULLS).toEqual(['PROSPECTOR']);
 

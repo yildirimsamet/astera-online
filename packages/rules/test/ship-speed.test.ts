@@ -4,7 +4,6 @@ import {
   FLEET_SPEED_FACTOR,
   GROUND_HULLS,
   HULLS,
-  MOBILE_HULLS,
   PROBE,
   PROSPECTOR,
   RESEARCH_MAX_LEVEL,
@@ -22,12 +21,13 @@ import {
   researchEffectAt,
 } from '../src/index.js';
 import type { HullId } from '../src/index.js';
+import { LIVE_MOBILE_HULLS } from './fixtures/liveLine.js';
 
 /** Base round trips at 1250 units include the ten-second engagement. No research or Beacon. */
 describe('monthly fleet tempo', () => {
   it('reduces every fleet hull another 10% for the sixty-day season', () => {
     expect(FLEET_SPEED_FACTOR).toBe(0.54);
-    for (const id of MOBILE_HULLS) {
+    for (const id of LIVE_MOBILE_HULLS) {
       const hull = HULLS[id];
       const authoredRoundTrip = hull.profile === 'TRANSPORT'
         ? SUPPORT_ROUND_TRIP[hull.tier! - 1]!
@@ -46,7 +46,7 @@ describe('monthly fleet tempo', () => {
    * a doctrine — and `the cargo ladder` below is where that contract is held.
    */
   it('gives each combat role its accepted unresearched round trip', () => {
-    for (const id of MOBILE_HULLS) {
+    for (const id of LIVE_MOBILE_HULLS) {
       const hull = HULLS[id];
       if (hull.cls === 'SUPPORT') continue;
       // D207: the Escort reads its profile, not its class — it is the faster Bulwark.
@@ -104,7 +104,7 @@ describe('D152 Ship Propulsion ladder', () => {
   });
 
   it.each(ladder)('multiplies speed by the stated factor at rung %i', (level, factor) => {
-    for (const id of MOBILE_HULLS) {
+    for (const id of LIVE_MOBILE_HULLS) {
       expect(hullTech({ SHIP_PROPULSION: level }, id).speed, `${id} L${String(level)}`)
         .toBeCloseTo(factor, 12);
     }
@@ -119,7 +119,7 @@ describe('D152 Ship Propulsion ladder', () => {
 
   /** Speed is not a combat statistic: the product ceiling stays where D137 put it. */
   it('never touches attack, hull strength or a preserved craft', () => {
-    for (const id of MOBILE_HULLS) {
+    for (const id of LIVE_MOBILE_HULLS) {
       expect(hullTech({ SHIP_PROPULSION: 4 }, id)).toMatchObject({ atk: 1, hp: 1 });
     }
     for (const id of ['BASTION', 'HARPOON', 'THORN', 'PROSPECTOR'] as const satisfies readonly HullId[]) {
@@ -179,7 +179,7 @@ describe('D153 probe speed', () => {
 
   it('still outruns every hull in the game, and the drill', () => {
     expect(PROBE.speed).toBeGreaterThan(PROSPECTOR.speed);
-    for (const id of MOBILE_HULLS) {
+    for (const id of LIVE_MOBILE_HULLS) {
       expect(PROBE.speed, `a ${HULLS[id].name} outruns a probe`)
         .toBeGreaterThan(HULLS[id].speed);
     }

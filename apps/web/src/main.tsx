@@ -38,6 +38,19 @@ import { readShellBuild } from './platform/updateGate.js';
 import './styles.css';
 
 function start(): void {
+  if (import.meta.env.DEV && new URLSearchParams(window.location.search).get('combat2d') === '1') {
+    const labRoot = document.getElementById('root');
+    if (labRoot) {
+      void import('./combat2d-lab/Combat2DReplayLab.js').then(({ Combat2DReplayLab }) => {
+        createRoot(labRoot).render(
+          <StrictMode>
+            <Combat2DReplayLab />
+          </StrictMode>,
+        );
+      });
+      return;
+    }
+  }
   /**
    * Crash reports first, so a throw anywhere below is seen (plan 2026-11-13, owner §10.7-1). Errors
    * only, nothing about the player, and only from a production build on the game's own hosts or app.

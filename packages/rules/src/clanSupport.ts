@@ -1,4 +1,5 @@
 import { clanAidTravelMinutes } from './clan.js';
+import { combat2dApplies } from './combat2dRuleset.js';
 import { MULTI_WORLD } from './constants.js';
 import { hangarCapacity } from './economy.js';
 import { fleetEscapeApplies } from './escape.js';
@@ -87,7 +88,8 @@ export const legacyPosture = (posture: DefencePosture): LegacyDefencePosture =>
  * ruleset 15 only a world with the retreat toggle on runs.
  */
 export function escapeAllowed(rulesetVersion: number, posture: DefencePosture): boolean {
-  if (!fleetEscapeApplies(rulesetVersion)) return false;
+  // Sürüm 1 of the physical season has no escape (owner, 2026-11-28: ESCAPE moves to Sürüm 2).
+  if (!fleetEscapeApplies(rulesetVersion) || combat2dApplies(rulesetVersion)) return false;
   if (!clanDefenseApplies(rulesetVersion)) return true;
   return togglesOf(posture).escape;
 }

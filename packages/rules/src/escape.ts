@@ -14,6 +14,8 @@ import type { Fleet, Rng } from './types.js';
 import type { HpDamageLots } from './radiationHp.js';
 import { partitionCombatFleet } from './shipMaintenance.js';
 import { createBattleRecording, type BattleRecording } from './battleRecording.js';
+import type { CombatReplayV2 } from './combat2d/index.js';
+import { resolvePhysicalBattle, type PhysicalBattleOptions } from './physicalBattle.js';
 
 /**
  * TAKTİK GERİ ÇEKİLME — THE FLEET ESCAPE. Owner decision, 2026-09-23.
@@ -127,6 +129,8 @@ export interface RaidResolution {
   result: BattleResult;
   /** Null when the rule never came into it: off, nothing to lift, or not outmatched and wiped. */
   escape: EscapeOutcome | null;
+  /** A physical season's replay, when `physical.record` asked for it. */
+  replayV2?: CombatReplayV2;
 }
 
 export interface RaidInput {
@@ -159,6 +163,11 @@ export interface RaidInput {
   hostPlayerId?: string;
   /** New HP seasons preserve radiation fractions through both standing and escaped resolutions. */
   preciseDamage?: boolean;
+  /**
+   * PRESENT IN A PHYSICAL SEASON (ruleset 22, `combat2dApplies`): the battle fights in the 2D
+   * engine. Sürüm 1 has no escape and the replay is v2, so `escape` and `recording` are refused.
+   */
+  physical?: PhysicalBattleOptions;
 }
 
 /** Whole drops only, and a tank the row cannot vouch for is empty. */
@@ -174,6 +183,11 @@ export function resolveRaid(input: RaidInput): RaidResolution {
     ({ stackId: 'host', playerId: input.hostPlayerId ?? '', fleet, tech: input.defender,
       ...(partition ? { damage: partition.damage.filter((lot) => (fleet[lot.hull] ?? 0) > 0) } : {}) });
   const support = input.support ?? [];
+  if (input.physical) {
+    if (input.escape || input.recording) throw new RangeError('a physical battle has no escape and records a v2 replay');
+    const { result, replay } = resolvePhysicalBattle(input.stacks, [host(line), ...support], input.shield, input.physical);
+    return replay ? { result, escape: null, replayV2: replay } : { result, escape: null };
+  }
   const trial = input.recording && input.escape ? createBattleRecording({ hitLimit: input.recording.hitLimit }) : input.recording;
   const standing = resolveBattle(input.stacks, [host(line), ...support], input.shield, input.rng(), context, input.maintenance, trial);
   const keepStanding = (escape: EscapeOutcome | null): RaidResolution => {

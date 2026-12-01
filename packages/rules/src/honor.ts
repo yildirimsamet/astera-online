@@ -62,9 +62,12 @@ export interface HonorComparison {
   enemyNavy: number;
 }
 
+/** An Honor win's return per million: none, half (an easy target) or full. */
+export const HONOR_GAIN_FACTOR = { NONE: 0, HALF: 500_000, FULL: 1_000_000 } as const;
+
 export interface HonorChallenge {
   kind: 'WEAK' | 'PEER' | 'UPPER';
-  gainFactor: 0 | 500_000 | 1_000_000;
+  gainFactor: (typeof HONOR_GAIN_FACTOR)[keyof typeof HONOR_GAIN_FACTOR];
   tierNumerator: 4 | 5;
 }
 

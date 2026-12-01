@@ -405,7 +405,7 @@ async function soloOpeningPlan(
       .filter(([hull]) => !HULLS[hull].ground && HULLS[hull].atk > 0));
     base.COURIER = 2;
     const candidates = ALL_HULLS.filter((hull) => !HULLS[hull].ground && HULLS[hull].atk > 0
-      && hullProductionAccessible(hull, current.buildings.SHIPYARD, {}));
+      && hullProductionAccessible(hull, current.buildings.SHIPYARD, {}, MULTI_WORLD.rulesetVersion));
     const rewards = await rewardsView(f.db, id, f.clock);
     const shipRewards = rewards.chains.find((chain) => chain.id === 'SHIPS')?.tiers ?? [];
     const plans: { orders: [HullId, number][]; netAlloy: number; minutes: number }[] = [];

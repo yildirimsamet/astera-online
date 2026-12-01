@@ -358,6 +358,10 @@ export const planet = {
         label: "Spezialrümpfe",
         note: "Enge Antworten auf ein sichtbares Problem; gegen das falsche Ziel ist ihr Aufpreis verschwendet.",
       },
+      PHYSICAL: {
+        label: "Kriegsschiffe",
+        note: "Acht Rollen, die sich über Position, Reichweite und Formation ausgleichen. Kein Klassenbonus.",
+      },
     },
     frontierBand: "Grenzforschung",
     frontierNote:

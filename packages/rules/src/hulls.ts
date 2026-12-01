@@ -1,4 +1,4 @@
-import { profileHull } from './economy-profile.js';
+import { SWARM_PACK, profileHull } from './economy-profile.js';
 import { COMBAT, PROSPECTOR } from './constants.js';
 import { cargoMult, hullTech } from './tech.js';
 import type { TechLevels } from './tech.js';
@@ -12,6 +12,7 @@ import type {
   HullFamily,
   HullId,
   MobileHullId,
+  PhysicalHullId,
   ResearchProjectId,
 } from './types.js';
 
@@ -155,6 +156,21 @@ export const HULLS: Record<HullId, Hull> = {
    * run, which is where mining's real exposure lives.
    */
   PROSPECTOR: { id: 'PROSPECTOR', name: 'Prospector', tier: null, family: 'PRESERVED', profile: 'MINER', cls: 'SUPPORT', atk: 0, hp: 150, speed: PROSPECTOR.speed, cargo: PROSPECTOR.hold, alloy: scalePrice(650, ECONOMY_TEMPO.hullPrice), crystal: scalePrice(200, ECONOMY_TEMPO.hullCrystalPrice), deuterium: 0, minShipyard: 1, requiredResearch: [], ground: false },
+
+  /*
+    THE PHYSICAL COMBAT SEASON'S WARSHIPS. Owner plan 2026-11-27 (docs/muharebe-temel-plani-2026-11-27.md).
+    The plan's recipes at x1 (100p = 1,000 of A + 2C + 32D) and its Shipyard gates; no research.
+    `profileHull` derives trip, hold, room and build time, and `atk`/`hp` as a value reading only:
+    the fighting stats are the 2D engine's blueprints. Never offered beside the legacy warships.
+  */
+  SHIELD: { id: 'SHIELD', name: 'Shield', tier: null, family: 'PHYSICAL', profile: 'PHYSICAL', cls: 'PHYSICAL', atk: 0, hp: 0, speed: 0, cargo: 0, alloy: 1040, crystal: 320, deuterium: 10, minShipyard: 1, requiredResearch: [], ground: false },
+  SNIPER: { id: 'SNIPER', name: 'Sniper', tier: null, family: 'PHYSICAL', profile: 'PHYSICAL', cls: 'PHYSICAL', atk: 0, hp: 0, speed: 0, cargo: 0, alloy: 520, crystal: 240, deuterium: 0, minShipyard: 1, requiredResearch: [], ground: false },
+  ASSASSIN: { id: 'ASSASSIN', name: 'Assassin', tier: null, family: 'PHYSICAL', profile: 'PHYSICAL', cls: 'PHYSICAL', atk: 0, hp: 0, speed: 0, cargo: 0, alloy: 460, crystal: 190, deuterium: 5, minShipyard: 2, requiredResearch: [], ground: false },
+  SWARM: { id: 'SWARM', name: 'Swarm', tier: null, family: 'PHYSICAL', profile: 'PHYSICAL', cls: 'PHYSICAL', atk: 0, hp: 0, speed: 0, cargo: 0, alloy: 168, crystal: 16, deuterium: 0, minShipyard: 1, requiredResearch: [], ground: false },
+  BOMBER: { id: 'BOMBER', name: 'Bomber', tier: null, family: 'PHYSICAL', profile: 'PHYSICAL', cls: 'PHYSICAL', atk: 0, hp: 0, speed: 0, cargo: 0, alloy: 520, crystal: 160, deuterium: 5, minShipyard: 2, requiredResearch: [], ground: false },
+  REPAIR: { id: 'REPAIR', name: 'Repair', tier: null, family: 'PHYSICAL', profile: 'PHYSICAL', cls: 'PHYSICAL', atk: 0, hp: 0, speed: 0, cargo: 0, alloy: 300, crystal: 270, deuterium: 5, minShipyard: 3, requiredResearch: [], ground: false },
+  VORTEX: { id: 'VORTEX', name: 'Vortex', tier: null, family: 'PHYSICAL', profile: 'PHYSICAL', cls: 'PHYSICAL', atk: 0, hp: 0, speed: 0, cargo: 0, alloy: 220, crystal: 230, deuterium: 10, minShipyard: 4, requiredResearch: [], ground: false },
+  EMP: { id: 'EMP', name: 'EMP', tier: null, family: 'PHYSICAL', profile: 'PHYSICAL', cls: 'PHYSICAL', atk: 0, hp: 0, speed: 0, cargo: 0, alloy: 200, crystal: 240, deuterium: 10, minShipyard: 4, requiredResearch: [], ground: false },
 };
 
 /** What may be put in an attack fleet. A Prospector is deliberately not here. */
@@ -162,7 +178,8 @@ export const ALL_HULLS: readonly HullId[] = Object.keys(HULLS) as HullId[];
 // Derive hardware first; prices do not change attack, armour, work or cargo.
 for (const id of ALL_HULLS) {
   const hull = profileHull(HULLS[id]);
-  if (hull.ground) { HULLS[id] = hull; continue; }
+  // The ground guns and the physical warships are priced by their own tables, not the live adjustment.
+  if (hull.ground || hull.family === 'PHYSICAL') { HULLS[id] = hull; continue; }
   const alloy = Math.ceil(hull.alloy * ECONOMY_ADJUSTMENT.hullMetalPrice);
   const crystal = Math.ceil(hull.crystal * ECONOMY_ADJUSTMENT.hullMetalPrice);
   // The Collector is already at the 2:1 production mix. The mining craft has
@@ -178,6 +195,12 @@ export const MOBILE_HULLS: readonly MobileHullId[] = ALL_HULLS.filter(
   (id): id is MobileHullId => !HULLS[id].ground && id !== 'PROSPECTOR',
 );
 export const FLEET_V2_HULLS: readonly MobileHullId[] = MOBILE_HULLS;
+/** The eight warships of the physical combat season (`combat2dRuleset.ts`). */
+export const PHYSICAL_HULLS: readonly PhysicalHullId[] = ALL_HULLS.filter(
+  (id): id is PhysicalHullId => HULLS[id].family === 'PHYSICAL',
+);
+/** How many the yard builds per order step: a Swarm is sold in packs of five drones. */
+export const hullBuildBatch = (id: HullId): number => (id === 'SWARM' ? SWARM_PACK : 1);
 export const COMBAT_HULLS: readonly MobileHullId[] = MOBILE_HULLS.filter(
   (id) => HULLS[id].cls !== 'SUPPORT',
 );
@@ -411,6 +434,8 @@ export function counteredBy(cls: HullClass): CombatClass | null {
 export function counterMult(attacker: HullClass, defender: HullClass): number {
   if (attacker === 'SUPPORT') return 0;
   if (defender === 'SUPPORT') return COMBAT.strongMult;
+  // Physical warships counter through the 2D engine's geometry, never through a class multiplier.
+  if (attacker === 'PHYSICAL' || defender === 'PHYSICAL') return 1;
   if (COUNTERS[attacker] === defender) return COMBAT.strongMult;
   if (COUNTERS[defender] === attacker) return COMBAT.weakMult;
   return 1;
@@ -513,7 +538,7 @@ export function unarmedCount(fleet: Fleet): number {
  */
 export function classShares(fleet: Fleet): Readonly<Record<HullClass, number>> {
   const byClass: Record<HullClass, number> = {
-    SKIRMISHER: 0, LANCE: 0, BULWARK: 0, SUPPORT: 0,
+    SKIRMISHER: 0, LANCE: 0, BULWARK: 0, SUPPORT: 0, PHYSICAL: 0,
   };
   let total = 0;
   for (const [id, n] of fleetEntries(fleet)) {

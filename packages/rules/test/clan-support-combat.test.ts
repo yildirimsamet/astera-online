@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  MOBILE_HULLS,
   fleetEntries,
   fleetValue,
   mulberry32,
@@ -14,6 +13,7 @@ import {
   type Rng,
   type TechLevels,
 } from '../src/index.js';
+import { LIVE_MOBILE_HULLS } from './fixtures/liveLine.js';
 
 /**
  * KLAN SAVUNMA DESTEĞİ — the defending line that belongs to several commanders
@@ -74,9 +74,9 @@ const techFor = (): TechLevels => ({ SHIP_POWER: int(0, 4), SHIP_ARMOR: int(0, 4
 describe('resolveBattle — one defending stack is the resolver it always was', () => {
   it('matches resolveJointCombat bit for bit over a seeded corpus', () => {
     for (let n = 0; n < 120; n++) {
-      const line = merge([fleetFrom(MOBILE_HULLS, int(0, 4), 30), fleetFrom(GUNS, int(0, 2), 12)]);
+      const line = merge([fleetFrom(LIVE_MOBILE_HULLS, int(0, 4), 30), fleetFrom(GUNS, int(0, 2), 12)]);
       const attackers = Array.from({ length: int(1, 3) }, (_, i) =>
-        attacker(fleetFrom(MOBILE_HULLS, int(1, 4), 40), `c${String(i)}`, `p${String(i)}`, techFor()));
+        attacker(fleetFrom(LIVE_MOBILE_HULLS, int(1, 4), 40), `c${String(i)}`, `p${String(i)}`, techFor()));
       const shield = pick([0, 0, 500, 5000]);
       const hostTech = techFor();
       const seed = 1000 + n;
@@ -197,12 +197,12 @@ describe('resolveBattle — several commanders hold one line', () => {
   it('adds every stack back up to the aggregate the report stores', () => {
     for (let n = 0; n < 60; n++) {
       const defenders: DefenderStack[] = [
-        host(merge([fleetFrom(MOBILE_HULLS, int(0, 3), 20), fleetFrom(GUNS, int(0, 2), 8)]), techFor()),
+        host(merge([fleetFrom(LIVE_MOBILE_HULLS, int(0, 3), 20), fleetFrom(GUNS, int(0, 2), 8)]), techFor()),
         ...Array.from({ length: int(1, 3) }, (_, i) =>
-          supporter(fleetFrom(MOBILE_HULLS, int(1, 3), 20), `w${String(i)}`, `s${String(i)}`, techFor())),
+          supporter(fleetFrom(LIVE_MOBILE_HULLS, int(1, 3), 20), `w${String(i)}`, `s${String(i)}`, techFor())),
       ];
       const attackers = Array.from({ length: int(1, 3) }, (_, i) =>
-        attacker(fleetFrom(MOBILE_HULLS, int(1, 4), 40), `c${String(i)}`, `p${String(i)}`, techFor()));
+        attacker(fleetFrom(LIVE_MOBILE_HULLS, int(1, 4), 40), `c${String(i)}`, `p${String(i)}`, techFor()));
       const result = resolveBattle(attackers, defenders, pick([0, 800]), mulberry32(500 + n));
 
       expect(compact(merge(result.defenders.map((row) => row.sent))))
@@ -223,11 +223,11 @@ describe('resolveBattle — several commanders hold one line', () => {
 
   it('fights an equal-research line split in two the way it fights it whole', () => {
     for (let n = 0; n < 60; n++) {
-      const a = fleetFrom(MOBILE_HULLS, int(0, 3), 20);
-      const b = fleetFrom(MOBILE_HULLS, int(1, 3), 20);
+      const a = fleetFrom(LIVE_MOBILE_HULLS, int(0, 3), 20);
+      const b = fleetFrom(LIVE_MOBILE_HULLS, int(1, 3), 20);
       const guns = fleetFrom(GUNS, int(0, 2), 8);
       const tech = techFor();
-      const attackers = [attacker(fleetFrom(MOBILE_HULLS, int(1, 4), 40), 'c0', 'p0', techFor())];
+      const attackers = [attacker(fleetFrom(LIVE_MOBILE_HULLS, int(1, 4), 40), 'c0', 'p0', techFor())];
       const whole = resolveJointCombat(attackers, merge([a, b, guns]), 0, flat(), { tech });
       const split = resolveBattle(attackers, [host(merge([a, guns]), tech), supporter(b, 'w1', 's1', tech)], 0, flat());
       for (const hull of new Set([...Object.keys(whole.defenderLosses), ...Object.keys(split.defenderLosses)]) as Set<HullId>) {

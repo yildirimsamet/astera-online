@@ -1,7 +1,7 @@
 import { pino } from 'pino';
 import { and, eq, inArray } from 'drizzle-orm';
 import { afterAll, describe, expect, it } from 'vitest';
-import { CLAN, HULLS, MULTI_WORLD, SEASON, distance, hangarCapacity, hullBulk, missionFuel } from '@astera/rules';
+import { CLAN, COMBAT2D_RULESET_VERSION, HULLS, MULTI_WORLD, SEASON, distance, hangarCapacity, hullBulk, missionFuel } from '@astera/rules';
 import { addRadiationSource } from '../src/services/radiation.js';
 import {
   attackCommitments,
@@ -881,6 +881,31 @@ describe('ruleset-v3 clans', () => {
     await giveResearch(f.db, f.planetIds[1]!, 'SHIP_PROPULSION', 2);
     await expect(quoteClanAid(f.db, { ...payload, now: f.clock.now() }))
       .resolves.toMatchObject({ canLand: true });
+  });
+
+  /** Step 2.1 K7: a gift lands only if the recipient's season fields that warship line. */
+  it('refuses a gift the recipient season does not field', async () => {
+    const f = await setup(3);
+    const { result } = await foundClan(f);
+    await joinClan(f, result.clanId, 0, 1);
+    f.clock.advance(CLAN.adaptationMinutes);
+    await giveUnits(f.db, f.planetIds[0]!, { SNIPER: 1, DART: 1 });
+    const gift = (fleet: { SNIPER: number } | { DART: number }) => ({
+      senderPlayerId: f.playerIds[0]!,
+      originPlanetId: f.planetIds[0]!,
+      recipientPlayerId: f.playerIds[1]!,
+      targetPlanetId: f.planetIds[1]!,
+      fleet,
+      cargo: { alloy: 0, crystal: 0, deuterium: 0 },
+      now: f.clock.now(),
+    });
+
+    await expect(quoteClanAid(f.db, gift({ SNIPER: 1 }))).resolves.toMatchObject({ canLand: false });
+    await expect(quoteClanAid(f.db, gift({ DART: 1 }))).resolves.toMatchObject({ canLand: true });
+    await f.db.update(seasons).set({ rulesetVersion: COMBAT2D_RULESET_VERSION })
+      .where(eq(seasons.id, f.seasonId));
+    await expect(quoteClanAid(f.db, gift({ SNIPER: 1 }))).resolves.toMatchObject({ canLand: true });
+    await expect(quoteClanAid(f.db, gift({ DART: 1 }))).resolves.toMatchObject({ canLand: false });
   });
 
   /** The destination filled while the gift flew: it turns round, and nothing is lost. */

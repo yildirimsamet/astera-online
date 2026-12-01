@@ -43,6 +43,8 @@ const FAMILY_GLYPH: Record<HullFamily, RankGlyph | null> = {
   CARGO: 'crate',
   SPECIALIST: 'sword',
   PRESERVED: null,
+  // The physical warships carry no tier, so no rank badge either.
+  PHYSICAL: null,
 };
 
 /**

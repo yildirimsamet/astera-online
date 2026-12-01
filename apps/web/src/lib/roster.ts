@@ -55,6 +55,8 @@ export const HULLS_BY_FAMILY: Readonly<Record<FleetFamily, readonly MobileHullId
   DEFENSIVE: of('DEFENSIVE'),
   SPECIALIST: of('SPECIALIST'),
   CARGO: of('CARGO'),
+  // Not in FLEET_FAMILY_ORDER yet: no season offers these until the physical release (Faz 4 builds its shipyard).
+  PHYSICAL: of('PHYSICAL'),
 };
 
 /** One band: what these hulls are for, and which of them the caller is showing. */

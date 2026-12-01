@@ -358,6 +358,10 @@ export const planet = {
         label: "Specialist hulls",
         note: "Narrow answers to a visible problem; their premium is wasted against the wrong target.",
       },
+      PHYSICAL: {
+        label: "Warships",
+        note: "Eight roles that counter each other through position, range and formation. No class bonus.",
+      },
     },
     frontierBand: "Frontier research",
     frontierNote:
