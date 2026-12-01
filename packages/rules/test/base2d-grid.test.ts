@@ -1,0 +1,85 @@
+import { describe, expect, it } from 'vitest';
+import { GRID, canDeployAt, deployMask, footprintOf, validateLayout, type PlacedItem } from '../src/base2d/grid.js';
+
+/**
+ * v2 STEP 1.3 (plan §3.1, §10.4). The 42×42 field: a 36×36 build area inside a 3-tile deploy strip.
+ * Nothing overlaps or leaves the build area, a Command Center level allows only so many of each
+ * thing, and the attacker may not drop a ship within one tile of a building or a wall.
+ */
+const cc = (x = 19, y = 19): PlacedItem => ({ id: 'cc', kind: 'BUILDING', type: 'COMMAND_CENTER', x, y });
+
+describe('base2d grid', () => {
+  it('has a 42-tile field with a 3-tile strip, so building runs over tiles 3..38', () => {
+    expect(GRID).toEqual({ size: 42, strip: 3, buildMin: 3, buildMax: 38 });
+  });
+
+  it('takes footprints from the CoC data and the plan', () => {
+    expect(footprintOf('COMMAND_CENTER')).toBe(4);
+    expect(footprintOf('BASTION')).toBe(3);
+    expect(footprintOf('BUILDER_DOCK')).toBe(2);
+    expect(footprintOf('ENERGY_WALL')).toBe(1);
+    expect(footprintOf('PLASMA_MINE')).toBe(1);
+    expect(footprintOf('EMP_TRAP')).toBe(2);
+    expect(footprintOf('GARRISON_BAY')).toBe(3);
+  });
+
+  it('accepts a legal layout', () => {
+    const layout: PlacedItem[] = [cc(), { id: 'c1', kind: 'BUILDING', type: 'BASTION', x: 3, y: 3 },
+      { id: 'w1', kind: 'WALL', type: 'ENERGY_WALL', x: 23, y: 19 }, { id: 't1', kind: 'TRAP', type: 'PLASMA_MINE', x: 10, y: 10 }];
+    expect(validateLayout(layout, 3)).toEqual({ ok: true });
+  });
+
+  it('refuses anything outside the build area or off the whole-tile grid', () => {
+    for (const [x, y] of [[2, 10], [10, 2], [37, 10], [10, 37], [3.5, 10]] as const) {
+      const r = validateLayout([cc(), { id: 'c1', kind: 'BUILDING', type: 'BASTION', x, y }], 1);
+      expect(r.ok, `${String(x)},${String(y)}`).toBe(false);
+      if (!r.ok) expect(r.errors[0]).toMatchObject({ code: 'OUT_OF_BOUNDS', id: 'c1' });
+    }
+    expect(validateLayout([cc(35, 35)], 1)).toEqual({ ok: true });   // 35..38: the last tiles of the build area
+    expect(validateLayout([cc(), { id: 'c1', kind: 'BUILDING', type: 'BASTION', x: 36, y: 36 }], 1)).toEqual({ ok: true });
+    expect(validateLayout([cc(36, 36)], 1).ok).toBe(false);
+  });
+
+  it('refuses overlaps between any two things, traps and walls included', () => {
+    const r = validateLayout([cc(), { id: 'w1', kind: 'WALL', type: 'ENERGY_WALL', x: 22, y: 22 },
+      { id: 't1', kind: 'TRAP', type: 'PLASMA_MINE', x: 22, y: 22 }], 3);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.errors.map((e) => e.code)).toEqual(['OVERLAP', 'OVERLAP']);
+  });
+
+  it('refuses more of a type than the Command Center level allows, and a type it has not unlocked', () => {
+    const cannons = (n: number): PlacedItem[] => Array.from({ length: n }, (_, i) => ({ id: `c${String(i)}`, kind: 'BUILDING', type: 'BASTION', x: 3 + i * 3, y: 3 }));
+    expect(validateLayout([cc(), ...cannons(2)], 2)).toEqual({ ok: true });
+    const r = validateLayout([cc(), ...cannons(3)], 2);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.errors).toEqual([{ code: 'OVER_LIMIT', id: 'c2', type: 'BASTION', limit: 2 }]);
+    const mortar = validateLayout([cc(), { id: 'm', kind: 'BUILDING', type: 'MORTAR', x: 3, y: 3 }], 2);
+    expect(mortar.ok).toBe(false);
+    expect(validateLayout([{ id: 'c0', kind: 'BUILDING', type: 'BASTION', x: 3, y: 3 }], 1)).toMatchObject({ ok: false, errors: [{ code: 'NO_COMMAND_CENTER' }] });
+  });
+
+  it('marks one tile around buildings and walls as no-deploy, but not around traps or obstacles', () => {
+    const mask = deployMask([cc(19, 19), { id: 'w1', kind: 'WALL', type: 'ENERGY_WALL', x: 5, y: 5 },
+      { id: 't1', kind: 'TRAP', type: 'PLASMA_MINE', x: 30, y: 30 }, { id: 'o1', kind: 'OBSTACLE', type: 'DEBRIS', x: 10, y: 30, size: 2 }]);
+    expect(canDeployAt(mask, 18.5, 18.5)).toBe(false);   // the ring around the 4×4 at 19..22
+    expect(canDeployAt(mask, 23.9, 20)).toBe(false);
+    expect(canDeployAt(mask, 24.0, 20)).toBe(true);
+    expect(canDeployAt(mask, 20, 20)).toBe(false);       // on the building itself
+    expect(canDeployAt(mask, 4, 4)).toBe(false);         // ring around the wall
+    expect(canDeployAt(mask, 30.5, 30.5)).toBe(true);    // a hidden trap gives nothing away
+    expect(canDeployAt(mask, 10.5, 30.5)).toBe(true);    // nor does an obstacle
+    expect(canDeployAt(mask, 0, 0)).toBe(true);
+    expect(canDeployAt(mask, -0.1, 5)).toBe(false);      // off the field
+    expect(canDeployAt(mask, 42, 5)).toBe(false);
+  });
+
+  it('lets a ring reach into the deploy strip, and leaves a 2×2 gap inside a walled base open', () => {
+    const edge = deployMask([{ id: 'c', kind: 'BUILDING', type: 'BASTION', x: 3, y: 3 }]);
+    expect(canDeployAt(edge, 2.5, 4)).toBe(false);
+    expect(canDeployAt(edge, 1.5, 4)).toBe(true);
+    // Cannons on 3..5 and 11..13: their rings end at 6 and start at 10, so 7..9 stays open.
+    const gap = deployMask([{ id: 'a', kind: 'BUILDING', type: 'BASTION', x: 3, y: 10 }, { id: 'b', kind: 'BUILDING', type: 'BASTION', x: 11, y: 10 }]);
+    expect(canDeployAt(gap, 8, 11)).toBe(true);
+    expect(canDeployAt(gap, 6.5, 11)).toBe(false);
+  });
+});
