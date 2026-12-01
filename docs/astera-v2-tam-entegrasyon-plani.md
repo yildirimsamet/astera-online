@@ -1,0 +1,333 @@
+# Astera v2 — Tam Entegrasyon Planı *(Rev 3 — Tam Devir / Handoff Sürümü)*
+**Yarı-Cosy Uzay Üssü · Clash of Clans Grid & Ekonomi · 1–3–5 dk Galaksi Uçuşu + Canlı 2D Drop + Filo vs Filo Muharebe**
+
+> [!IMPORTANT]
+> **Bu belge tamamen kendi kendine yeten tek kaynak devir (handoff) dokümanıdır.** Önceki sohbetleri hiç görmemiş bir geliştirici veya soğuk bir agent, yalnızca bu belgeyi ve referans verilen repo kurallarını okuyarak Astera v2'nin amacına, tüm kesinleşmiş tasarım kararlarına, Clash of Clans'tan birebir alınacak vs Astera'ya uyarlanacak mekaniklere, teknik mimariye, kritik tuzaklara ve Faz 0–7 uygulama sırasına eksiksiz hâkim olabilir.
+
+---
+
+## 0. Soğuk Agent / Geliştirici İçin Hızlı Devir Brifingi
+
+### 0.1 Vizyon ve Amaç (60 Saniyelik Özet)
+Mevcut **Astera Online** (`master @ 1fcab49d`), sezonluk sıfırlanan, çoklu kolonili, 25 gemili RPS (`×1.6`) döngüsüne, Savaş Gücü hesaplayıcısına ve yüksek stresli OGame benzeri mekaniklere (Aegis, Ay patlatma, Radyasyon, Koloni Arızaları, Sadakat Fethi) sahip bir uzay strateji oyunudur.
+
+**Astera v2'nin amacı**, oyunu **yarı-cosy ama rekabetçi** bir çizgiye taşımaktır:
+1. **Tek Kalıcı Ana Gezegen Grid Üssü:** Oyuncu Clash of Clans gibi yerleştirilebilir, duvarlı, yükseltilebilir tek ana üssünü kurar; üssü asla fethedilmez ve sezon sonunda **sıfırlanmaz**.
+2. **Savaş Gücü Yok:** `matchupPower / powerRange` kalıcı olarak kaldırılır. Oyuncu rakibe "kazanır mıyım" rakamıyla değil, **üssün düzenini gözle okuyarak** karar verir.
+3. **Clash of Clans Ekonomisi & Kilit Ağacı:** Depo, rafineri, üretim hızları, bina yükseltme süreleri, Komuta Merkezi (= Town Hall) kilit açılımı, Kışla/Hangar barınma alanı, `1→5` İnşaat Dronu (Elmas/Zümrüt ile), ganimet tavanları ve KM farkı cezası doğrudan **Clash of Clans Wiki** modelinden alınır.
+4. **Bizim 2D Fiziksel Savaş Motorumuz — Çift Mod:**
+   - **`BASE_SIEGE` (`Filo vs Filo + Üs`):** `1–3–5 dk` kısa galaksi uçuşu → yörüngeye varınca `2–3 dk` **gerçek zamanlı canlı parmakla gemi bırakma (CoC Drop)** → 8 öz uzay gemimiz + üs binaları + enerji duvarları + 5 kule + 3 gizli tuzak + **savunanın üs garnizon filosu** gerçek 2D fiziksel motorla çarpışır!
+   - **`FLEET_VS_FLEET` (Açık Uzay):** Anıt savaşları, korsan filoları ve açık uzay çatışmaları için saf 2D filo savaşı aynı motor çekirdeğinde hazırdır.
+5. **Yarı-Cosy Kayıp & Geri Dönüş Dengesi:** Üs binaları, kuleler, duvarlar ve tuzaklar savaş sonrası **ücretsiz otomatik onarılır**; ancak **hem saldıranın hem savunanın savaşta ölen gemileri gerçek kayıptır (yeniden üretilir)**. Savunan ağır hasarda **8 saat Kalkan + 6 saat `×2` Üretim Boost'u**, hafif-orta hasarda **4 saat Kalkan** kazanarak güvenle toparlanır.
+
+### 0.2 Çalışma Alanı, İzolasyon ve Mevcut Varlık Haritası
+> [!CAUTION]
+> **Mevcut canlı Astera reposuna (`/home/yildirim/Desktop/Coding/MyProjects/blindspace`, dal `master`) TEK SATIR DOKUNULMAZ!** Tüm Astera v2 çalışması temiz izole bir worktree ve ayrı geliştirme/staging veritabanında yürütülür; gerekirse eski canlı oyundan sıfır kayıpla devam edilebilir.
+
+| Kaynak / Yol | Rolü | Ne Yapılacak? |
+| :--- | :--- | :--- |
+| `/home/yildirim/Desktop/Coding/MyProjects/blindspace` (`master @ 1fcab49d`) | Canlı Astera v1 (son migration: `0275_rift_hour.sql`) | **Salt okunur referans.** Faz 0'da buradan yeni worktree açılır: `git worktree add ../blindspace-astera-v2 -b feat/astera-v2 master`. |
+| `/home/yildirim/Desktop/Coding/MyProjects/blindspace-combat-v6` (`feat/combat-2d-core`) | Hazır ve doğrulanmış saf 2D filo motoru (`packages/rules/src/combat2d/*`, `169/169` test yeşil, `0` tip hatası) + `?combat2d=1` web replay laboratuvarı | **Motor başlangıç noktası.** `packages/rules/src/combat2d/*` (8 gemi rolü, 2 fazlı simetrik tick, `SpatialGrid`, `SimContext`, yönlü kalkan, EMP/Girdap/Bombacı/Tamir/Suikastçı fiziği) `blindspace-astera-v2`'ye aktarılıp `Int32` sabit-noktalı + `BASE_SIEGE` yetenekleriyle genişletilir. *(Not: eski `scaleAndEscape.ts`'teki yapay `200-500` sınırı ve `aegis.ts` v2'de kullanılmaz.)* |
+| `/home/yildirim/Desktop/Coding/MyProjects/blindspace/CLAUDE.md` ve `apps/web/CLAUDE.md` | Zorunlu mühendislik & tasarım kuralları | **Her fazda zorunlu:** TDD (§3), `tools/heavy.mjs` sıralı çalıştırma, Node heap ≤ `3 GiB` (lint ≤ `5 GiB`), `any` yasak + Zod doğrulama, `350px` mobil-öncelikli, `src/game-ui/` UI kiti zorunlu, 3 satırlık VFX briefi (glow/hale yasak), **botların oyuncu gibi görünmesi kilitli kuralı (§1)**. |
+| `~/Desktop/Coding/MyProjects/game-dev-handbook/` | Oyun tasarım & mühendislik el kitabı (`CLAUDE.md §4.1`) | Kullanılan ilkeler: `DF-01, DF-03, DF-04, DF-05, DF-06, DF-09, DF-12` · `PE-01, PE-02, PE-06, PE-08, PE-09, PE-10` · `LD-06, LD-11, LD-12` · `MP-01, MP-05, MP-06, MP-07` · `ML-05`. |
+| `~/Desktop/Coding/MyProjects/game-assets/AGENTS.md` | Ortak hazır GUI, ikon, VFX, ses kütüphanesi | Efekt/ikon çizerken önce `python3 -I tools/find.py` ile buradan aranır, oyun içine kopyalanıp lisans kaydı yazılır. |
+
+---
+
+## 1. Kesinleşen Tüm Owner Kararları (Sıfır Belirsizlik)
+
+| # | Konu | Kesinleşen Karar |
+| :-: | :--- | :--- |
+| **1** | **İzolasyon** | Ayrı git worktree (`blindspace-astera-v2`, `feat/astera-v2`) + ayrı staging DB. Eski canlı Astera hiç bozulmaz. |
+| **2** | **Gezegen / Koloni / Ay** | Sadece **1 Ana Gezegen (grid üssü)**, asla fethedilmez. Çoklu koloni ve Ay şimdilik **kapalı**. |
+| **3** | **Savaş Tipi** | **Gerçek Zamanlı Canlı CoC Drop (`2–3 dk`):** Saldırı ekranında üs açılır, oyuncu parmağıyla grid kenarından gemileri dalga dalga bırakır; bizim **2D fiziksel motorumuz** anlık akar. |
+| **4** | **Saldırı Başlatma** | **Kısa süreli `1–3–5 dk` galaksi uçuşları** ile başlar → yörüngeye varınca `10 dk` canlı başlatma penceresi açılır (bölüm `4.3`'te tam durum makinesi). |
+| **5** | **Kayıp Kuralı** | **Üs yer birimleri (binalar, kuleler, duvarlar, tuzaklar) ücretsiz otomatik tamir olur**; **hem saldıranın hem savunanın savaşta ölen gemileri ölür** (gerçek kaynakla yeniden üretilir). |
+| **6** | **Kalkan & Üretim Boost** | Hafif–orta hasar (`%25–49`) → **4 saat Kalkan** · Orta–ağır hasar (`≥ %50` veya Komuta Merkezi yıkımı) → **8 saat Kalkan + 6 saat `×2` Üretim Boost'u** (+ 1 saat Muhafız). |
+| **7** | **Duvarlar & Aegis** | **`1×1` Enerji Duvarları** var (standart gemiler kırmadan geçemez; Bombacı/EMP kırar; Suikastçı/Sürü aşar/sızar). **Aegis Kubbesi** şimdilik **kapalı**. |
+| **8** | **Galibiyet & Yağma** | **CoC 1–2–3 Yıldız** (`%50` = 1★, `Komuta Merkezi` = 1★, `%100` = 3★) + **Fiziksel Depo/Rafineri Yağması** (bina vuruldukça anlık ganimet akar). |
+| **9** | **Çift Savaş Modu & Hangar** | **`Filo vs Filo + Üs`** (gezegen baskını) ve **`Filo vs Filo`** (Anıtlar / açık uzay) hazır olacak. **Yapay 200 tavanı YOK:** Kışla, Filo Hangarı (`Army Camp`), Klan Hangarı (`Clan Castle`), Savunma Garnizonu ve gemi barınma alanları doğrudan **Clash of Clans** sisteminden örnek alınır. |
+| **10** | **Kalıcı İlerleme** | **Sıfırlama yok (Saf CoC):** Üs, binalar ve gemiler kalıcıdır; CoC Wiki yükseltme süreleri ve kilit açılımı esas alınır. Aylık **Kupa Ligleri** ile rekabet döner. |
+| **11** | **İnşaat Dronları & Elmas/Zümrüt** | Birebir **CoC Builder's Hut** modeli: `1.` ücretsiz, `2.` `250`, `3.` `500`, `4.` `1.000`, `5.` `2.000` **Elmas/Zümrüt** (`v2_gems`). Başlangıç eğitimi, gezegen engeli (enkaz/kristal kaya) temizleme ve başarım ödülleriyle ücretsiz biriktirilebilir. |
+| **12** | **Savaş Gücü & İstihbarat** | **Savaş Gücü kalıcı silinir.** Savaş Gücü kalktıktan sonraki saldırı öncesi istihbarat/görüş kuralı tüm mekanikler oturunca **Faz 6 Karar Kapısı**nda değerlendirilir (o zamana dek standart CoC açık üs önizlemesi kullanılır). |
+
+> **Değiştirilen Eski Kilitli Kararlar (`CLAUDE.md §2`):** `feat/astera-v2` dalında Savaş Gücü (`2026-10-25`), sezonluk sıfırlama ve Aegis/Koloni/Ay/Radyasyon/Arıza sistemleri owner onayıyla kaldırılır/kapatılır. **Bot gizliliği (`owner, 2026-10-28`) %100 korunur.**
+
+---
+
+## 2. Clash of Clans → Astera v2 Çeviri Matrisi (Soğuk Agent Pusulası)
+
+Bir agent kod yazarken **"Bunu CoC Wiki'den mi almalıyım, yoksa Astera'ya özgü mü yazmalıyım?"** sorusunun kesin cevabı:
+
+| Alan | Birebir CoC Wiki'den Alınacaklar | Astera v2'ye Özgü Uyarlama / Entegrasyon |
+| :--- | :--- | :--- |
+| **Grid & Yerleştirme** | Bina ayak izleri (`4×4`, `3×3`, `2×2`, `1×1`), dış bırakma şeridi (`3` kare), her bina/duvar etrafında `1`-kare kırmızı yasak bırakma sınırı, gizli tuzakların kırmızı alan yaratmaması, duvarların `%` yıkıma dâhil olmaması. | `36×36` inşa + `3` kare kenar = `42×42` üstten **2D/2.5D taktik grid** (`350px` mobil okunabilirliği + 2D motorumuzla `1:1` piksel eşleşmesi). |
+| **Ekonomi & Kilit Ağacı** | 3 kaynak eşlemesi (`⚙️ Alaşım = Gold`, `💎 Kristal = Elixir`, `⛽ Döteryum = Dark Elixir`), `KM 1→8` (`9–10+` yol haritası) bina/kule/duvar/Tersane/Hangar/Lab kilit tablosu, saatlik üretim, depo kapasiteleri, yükseltme maliyet/süreleri, anlık duvar yükseltme (`Lv5+` çift kaynak). | Mevcut `player_asterium` dokunulmadan v2'ye temiz **`Elmas/Zümrüt` (`v2_gems`)** eklenir. Tüm süreler tek `V2_ECONOMY.buildTimeScale` (varsayılan `1.0`) sabitinden geçer. |
+| **Ordu & Hangar (`Army Camp`)** | CoC Army Camp barınma alanı eğrisi (`20 → 30 → 70 → 80 → 135 → 150 → 200 → 220 → 240+`, yapay 200 tavanı yok!), CoC birlik barınma alanları (`1/2/4/5/8/14`), tek birleşik Tersane (modern CoC Barracks) sırayla gemi açılımı, Clan Castle (`10 → 35` alan) bağış sistemi. | **8 Öz Uzay Gemimiz** (`SWARM, SNIPER, SHIELD, BOMBER, REPAIR, ASSASSIN, VORTEX, EMP`) CoC barınma alanlarına oturtulur. Savunan ayrıca kendi **Savunma Garnizon Hangarı**'ndan (`CoC Clan Castle + Hero eşdeğeri` ölçeğinde) savunmaya filo sokar. |
+| **İnşaatçı & Elmas/Zümrüt** | Builder's Hut `1→5` (`Free / 250 / 500 / 1.000 / 2.000`), başlangıç `500` Elmas (`250` ile 2. dron alınır), haritada beliren enkaz/kaya temizleyince rastgele `0–6` Elmas, Kupa/Lig başarımlarıyla büyük Elmas ödülleri (`450 / 1.000 / 2.000`). | Uzay temasında engeller **Gezegen Enkazı / Meteor Krateri / Kristal Kümesi** olarak görünür. P2W olmayan adil çizgi korunur (`ML-05`). |
+| **Muharebe Motoru** | `30 sn` önizleme + `180 sn` canlı drop süresi, 1–2–3 Yıldız (`%50`, `KM`, `%100`), Depo/Rafineri vuruldukça anlık ganimet akışı, savunmaların öncelikli hedeflenmesi, gizli tuzak tetiklenmesi, Klan Hangarı `10` kare tetikleme çemberi. | CoC'un basit stat savaşı yerine **bizim 2D fiziksel motorumuz (`Int32` sabit-noktalı)**: yönlü ön kalkan (`200°`), düz zırh + EMP zırh kırma/kilitleme, Girdap çekimi, Bombacı `×4` duvar kırma, Suikastçı gizli duvar aşma, Tamir ışını + ayrıca **`FLEET_VS_FLEET`** açık uzay modu! |
+| **Saldırı Akışı & Koruma** | Yağma tavanları (`%20→%12`, toplayıcı `%50/%75`), KM farkı ganimet cezası (`%100→%5`), Elo Kupa (`0–59`), Aylık Kupa Ligleri, Günlük 5★ Yıldız Bonusu, Kalkan altında saldırınca `-3s / -4s / -5s` kesinti. | **Anlık eşleştirme yerine `1–3–5 dk` kısa galaksi uçuşları** → yörüngede `10 dk` canlı başlatma penceresi! **Kayıp kuralı:** Yer birimleri ücretsiz onarılır, **savunan ve saldıran ölen gemiler ölür**; savunana **4s Kalkan** (hafif-orta) veya **8s Kalkan + 6s `×2` Üretim Boost** (orta-ağır) verilir! |
+
+---
+
+## 3. CoC Wiki Referanslı Grid, Ekonomi, Hangar & İnşaatçı Spesifikasyonu (`@astera/rules/base2d`)
+
+### 3.1 Saha Geometrisi & Bina Ayak İzleri (`LD-12`)
+- **Toplam Saha:** `42 × 42` kare (`1` kare = `1000` sabit-noktalı `Int32` birim).
+  - `[3..38, 3..38]` = **`36 × 36` inşa edilebilir üs alanı**.
+  - `[0..2]` ve `[39..41]` = **`3` karelik dış bırakma (deploy) şeridi**.
+- **Kırmızı Yasak Alan:** Her bina ve duvarın etrafındaki `1` kare saldıran için bırakma yasaktır (`2×2` veya daha büyük iç boşluklara gemi bırakılabilir). Gizli tuzaklar kırmızı alan oluşturmaz.
+
+| Kategori | Bina ID | Türkçe Adı | Ayak İzi | Savaş Rolü |
+| :--- | :--- | :--- | :---: | :--- |
+| **Merkez** | `COMMAND_CENTER` | Komuta Merkezi *(TH)* | `4×4` | Yıkılınca **+1★**; dâhili depo tutar. |
+| **Üretim** | `ALLOY_REFINERY` | Alaşım Rafinerisi | `3×3` | Saatlik ⚙️ üretir; toplanmamış stokun **`%50`'si** yağmalanır. |
+| **Üretim** | `CRYSTAL_EXTRACTOR` | Kristal Çıkarıcı | `3×3` | Saatlik 💎 üretir; toplanmamış stokun **`%50`'si** yağmalanır. |
+| **Üretim** | `DEUTERIUM_DRILL` | Döteryum Sondajı | `3×3` | KM 7+; toplanmamış stokun **`%75`'i** yağmalanır. |
+| **Depo** | `ALLOY_STORAGE` | Alaşım Deposu | `3×3` | Yüksek HP; hasar aldıkça KM tavanlı ⚙️ akar. |
+| **Depo** | `CRYSTAL_STORAGE` | Kristal Deposu | `3×3` | Yüksek HP; hasar aldıkça KM tavanlı 💎 akar. |
+| **Depo** | `DEUTERIUM_STORAGE` | Döteryum Deposu | `3×3` | KM 7+; yüksek HP, öncelikli ganimet hedefi. |
+| **Ordu** | `SHIPYARD` | Tersane *(Barracks)* | `3×3` | Tek birleşik Tersane; seviye arttıkça 8 gemi sırayla açılır. |
+| **Ordu** | `FLEET_HANGAR` | Filo Hangarı *(Army Camp)* | `3×3` | Saldırı ordusu barınma alanı sağlar (`1→4` adet). |
+| **Ordu** | `GARRISON_BAY` | Savunma Hangarı *(Üs Garnizonu)* | `3×3` | Savunanın üs savunmasına atadığı kendi filosunu tutar (`10` kare tetik). |
+| **Ordu** | `RESEARCH_LAB` | Araştırma Laboratuvarı | `3×3` | 8 geminin savaş seviyesini yükseltir. |
+| **Klan** | `CLAN_HANGAR` | Klan Destek Hangarı *(Clan Castle)* | `3×3` | Klan bağış gemilerini (`10 → 35` alan) taşır (`10` kare tetik). |
+| **Altyapı** | `BUILDER_DOCK` | İnşaat Dronu İstasyonu *(Builder's Hut)* | `2×2` | `1 → 5` adet (Elmas/Zümrüt ile açılır); yıkım `%`'sine dâhil. |
+| **Duvar** | `ENERGY_WALL` | Enerji Bariyeri *(Wall)* | `1×1` | Yıkım `%`'sine dâhil değildir. Standart gemileri bloklar. |
+| **Savunma** | `BASTION` | Tabya Kulesi *(Cannon)* | `3×3` | Menzil `9` kare · Tek hedef yüksek HP + ön zırh + `3.5` kare taunt. |
+| **Savunma** | `HARPOON` | Zıpkın Kulesi *(Archer Tower)* | `3×3` | Menzil `10` kare · Uzun menzil tek hedef (duvar aşanlar dâhil). |
+| **Savunma** | `MORTAR` | Plazma Havanı *(Mortar)* | `3×3` | Menzil `4–11` kare (`4` kare kör nokta!) · Ağır alan hasarı. |
+| **Savunma** | `THORN` | Kirpi Flak *(Wizard Tower)* | `3×3` | Menzil `7` kare · Seri alan hasarı + `5.5` kare gizli radar. |
+| **Savunma** | `ARC_PYLON` | Gizli Ark Kulesi *(Hidden Tesla)* | `2×2` | KM 7+ · `6` kareye girilince çıkar, yüksek tek-hedef enerji hasarı. |
+| **Tuzak** | `PLASMA_MINE` / `EMP_TRAP` / `PULSE_SPRING` | Plazma Mayını / EMP Tuzağı / İtici Tuzak | `1×1` / `2×2` / `1×1` | Gizli · Yalnız savaşta görünür; ücretsiz otomatik yeniden kurulur. |
+
+### 3.2 Komuta Merkezi (`KM 1 → KM 8` İlk Çıkış · `KM 9–10+` Doğal Devam) Kilit Ağacı
+*Her kademede **`Sonraki KM Maliyeti ≤ (Max Depo × Max Kapasite) + KM Dâhili Depo`** değişmezi matematiksel olarak doğrulanmıştır. Yapay 200 barınma tavanı yoktur; CoC Army Camp + Clan Castle eğrisi birebir izlenir:*
+
+| KM | KM Maliyet (⚙️ / Süre) | KM Dâhili Depo (⚙️/💎/⛽) | Max Depo (Adet × Max Lv → Toplam) | Max Üretim Binası | CoC Filo Hangarı *(Army Camp)* | Savunma Garnizonu *(Kendi + Klan)* | Max Duvar (Max Lv) | Açılan Yeni Savunma & Tesisler |
+| :-: | :---: | :---: | :---: | :---: | :---: | :---: | :-: | :--- |
+| **1** | Başlangıç | `1k / 1k / 0` | `1` × Lv1 → **`2.5k`** | `1 / 1` (Lv2) | `20` *(1×Lv1)* | `0` | `0` | `1× BASTION`, Tersane Lv1 (`SWARM`), 1. Dron *(Eğitimde 2. Dron = 250 Elmas)* |
+| **2** | `1.000` / `10 sn` | `2.5k / 2.5k / 0` | `1` × Lv3 → **`8.5k`** | `2 / 2` (Lv4) | `30` *(1×Lv2)* | `5` + `0` | `25` (Lv2) | `+1 BASTION`, `1× HARPOON`, `GARRISON_BAY`, Tersane Lv2 (`SNIPER`) |
+| **3** | `4.000` / `2 sa` | `10k / 10k / 0` | `2` × Lv6 → **`100k`** | `3 / 3` (Lv6) | `70` *(2×Lv3)* | `10` + `10` | `50` (Lv3) | `1× MORTAR`, `CLAN_HANGAR`, `LAB`, `2× Mayın`, Tersane Lv3 (`SHIELD`) |
+| **4** | `25.000` / `1 gün` | `50k / 50k / 0` | `2` × Lv8 → **`500k`** | `4 / 4` (Lv8) | `80` *(2×Lv4)* | `15` + `15` | `75` (Lv4) | `+1 HARPOON`, `1× THORN`, `2× İtici`, Tersane Lv4 (`BOMBER`) |
+| **5** | `150.000` / `2 gün` | `100k / 100k / 0` | `2` × Lv9 → **`1.0M`** | `5 / 5` (Lv10) | `135` *(3×Lv5)* | `20` + `15` | `100` (Lv5) | `+1 BASTION`, `+1 HARPOON`, `+1 THORN`, `1× EMP Tuzağı`, Tersane Lv5 (`REPAIR`) |
+| **6** | `750.000` / `4 gün` | `300k / 300k / 0` | `2` × Lv10 → **`2.0M`** | `6 / 6` (Lv10) | `150` *(3×Lv6)* | `25` + `20` | `125` (Lv6) | `+1 MORTAR`, `+1 THORN`, `+1 EMP Tuzağı`, Tersane Lv6 (`ASSASSIN`) |
+| **7** | `1.500.000` / `5 gün` | `500k / 500k / 2.5k` | `2` × Lv11 → **`4.0M`** | `6 / 6` (Lv11) + **`1× ⛽`** | `200` *(4×Lv6)* | `30` + `20` | `175` (Lv7) | `2× ARC_PYLON`, `+1 BASTION`, `+1 HARPOON`, `⛽ Depo`, Tersane Lv7 (`VORTEX`) |
+| **8** | `3.000.000` / `6 gün` | `750k / 750k / 5k` | `3` × Lv11 → **`6.0M`** | `6 / 6` (Lv12) + **`2× ⛽`** | `200` *(4×Lv6)* | `35` + `25` | `225` (Lv8) | `+1 MORTAR`, `+1 THORN`, `+1 ARC_PYLON`, Tersane Lv8 (`EMP`) |
+| *9* | *5.000.000 / 7 gün* | *1M / 1M / 10k* | *4 × Lv11 → 8.0M* | *6 / 6 + 3× ⛽* | *`220` (4×Lv7)* | *`40` + `30`* | *250 (Lv10)* | *İçerik yaması: Ağır Ray Kulesi (X-Bow), üst gemi seviyeleri* |
+| *10* | *7.000.000 / 8 gün* | *1.5M / 1.5M / 20k* | *4 × Lv11 → 8.5M* | *6 / 6 + 4× ⛽* | *`240` (4×Lv8)* | *`45` + `35`* | *275–300* | *İçerik yaması: Işın Kulesi (Inferno), Komutan Gemisi / Hero inişi* |
+
+### 3.3 CoC Wiki Birebir Üretim, Depo, Tesis, Savunma & Duvar Tabloları
+- **Rafineri & Çıkarıcı (`Lv 1 → Lv 12`):** Üretim `200 / 400 / 600 / 800 / 1.000 / 1.300 / 1.600 / 1.900 / 2.200 / 2.500 / 3.000 / 4.200` /sa · Bina içi kap. `500 → 200.000` · Maliyet `150 → 170.000` · Süre `10 sn → 4 gün` · HP `400 → 800`.
+- **Döteryum Sondajı (`Lv 1 → Lv 3` @ KM 7–8):** `20 / 30 / 45` ⛽/sa · kap. `160 / 300 / 450` · maliyet `250k / 500k / 1M 💎` · süre `8 sa / 2 gün / 3 gün`.
+- **Alaşım & Kristal Depoları (`Lv 1 → Lv 11`):** Kapasite `1.5k / 3k / 6k / 12k / 25k / 45k / 100k / 225k / 450k / 850k / 1.75M` · Maliyet `300 → 500k` · Süre `10 sn → 16 sa` · HP `400 → 2.100`.
+- **Döteryum Deposu (`Lv 1 → Lv 4` @ KM 7–8):** Kapasite `10k / 17.5k / 40k / 75k` · Maliyet `250k / 500k / 1M / 1.5M 💎` · Süre `8 sa / 16 sa / 1 gün / 1.5 gün`.
+- **Tersane (`Lv 1 → Lv 8`):** Maliyet `200 / 1k / 2.5k / 5k / 20k / 80k / 120k / 270k 💎` · Süre `Anlık / 10 dk / 2 sa / 4 sa / 10 sa / 1 gün / 2 gün / 4 gün`.
+- **Filo Hangarı (`Lv 1 → Lv 8`):** Kapasite/adet `20 / 30 / 35 / 40 / 45 / 50 / 55 / 60` · Maliyet `Free / 2k / 20k / 150k / 500k / 1.2M / 2.2M / 3.0M 💎` · Süre `Anlık / 15 dk / 2 sa / 5 sa / 12 sa / 2 gün / 2.5 gün / 4 gün`.
+- **Savunma Hangarı (`GARRISON_BAY`, `Lv 1 → Lv 7` @ KM 2–8):** Garnizon alanı `5 / 10 / 15 / 20 / 25 / 30 / 35` · Maliyet `500 / 8k / 45k / 150k / 450k / 900k / 1.5M ⚙️` · Süre `1 dk / 1 sa / 4 sa / 8 sa / 16 sa / 1 gün / 1.5 gün`.
+- **Klan Hangarı (`CLAN_HANGAR`, `Lv 1 → Lv 6`):** Kapasite `10 / 15 / 20 / 25 / 30 / 35` · Maliyet `10k / 100k / 800k / 1.8M / 2.5M / 4.2M ⚙️` · Süre `Anlık / 8 sa / 12 sa / 1 gün / 2 gün / 4 gün`.
+- **Laboratuvar (`Lv 1 → Lv 6` @ KM 3–8):** Maliyet `25k / 50k / 90k / 270k / 540k / 1.08M 💎` · Süre `30 dk / 5 sa / 12 sa / 1 gün / 2 gün / 4 gün`.
+- **Enerji Duvarları (`Lv 1 → Lv 8`):** HP `300 / 500 / 800 / 1.2k / 1.8k / 2.3k / 3.0k / 4.0k` · Maliyet `0 / 1k / 5k / 10k / 25k / 50k / 100k / 200k` (`Lv 5+` ⚙️ veya 💎, **anlık yükselir**).
+- **Savunma Kuleleri Max Lv (`KM 1..8`):**
+  - `BASTION` *(Cannon)*: `1 / 3 / 4 / 5 / 6 / 7 / 8 / 10` (`250 → 1.0M ⚙️`, `10 sn → 2 gün`)
+  - `HARPOON` *(Archer)*: `— / 2 / 3 / 4 / 6 / 7 / 8 / 10` (`1k → 1.2M ⚙️`, `10 sn → 2 gün`)
+  - `MORTAR` *(Mortar)*: `— / — / 1 / 2 / 3 / 4 / 5 / 6` (`8k → 1.6M ⚙️`, `2 sa → 2 gün`)
+  - `THORN` *(Wizard/Flak)*: `— / — / — / 1 / 2 / 3 / 4 / 6` (`120k → 2.0M ⚙️`, `2 sa → 3 gün`)
+  - `ARC_PYLON` *(Tesla)*: `— / — / — / — / — / — / 3 / 6` (`500k → 2.2M ⚙️`, `12 sa → 3 gün`)
+
+### 3.4 İnşaat Dronları (`Builder's Hut 1→5`) & Elmas/Zümrüt (`v2_gems`) Ekonomisi — Birebir CoC!
+- **İnşaat Dronu Maliyetleri (`1 → 5`):**
+  1. **1. İnşaat Dronu:** Ücretsiz (oyun başlangıcı, KM 1)
+  2. **2. İnşaat Dronu:** **`250` Elmas/Zümrüt** *(Oyuncu `500` Elmas ile başlar; KM 1→2 eğitiminde `250` ile 2. dronu alır, `250` cebinde kalır!)*
+  3. **3. İnşaat Dronu:** **`500` Elmas/Zümrüt**
+  4. **4. İnşaat Dronu:** **`1.000` Elmas/Zümrüt**
+  5. **5. İnşaat Dronu:** **`2.000` Elmas/Zümrüt** *(Toplam 5 dron = `3.750` Elmas/Zümrüt; başlangıç `500` dahil F2P tamamen kazanılabilir!)*
+- **Ücretsiz Elmas/Zümrüt Kaynakları (CoC Wiki Modeli):**
+  - **Gezegen Engelleri (Obstacles):** Üssün dış çevresinde her `8 saatte` bir uzay enkazı / meteor taşı / kristal kümesi belirir (max `45` engel). Bir İnşaat Dronu ile `10–30 sn`'de temizlenince CoC'un deterministik ödül döngüsüne benzer ortalama `2` (0–6) Elmas/Zümrüt verir + haftalık **Elmas Sandığı (`25` Elmas)**!
+  - **Başarımlar (Achievements):**
+    - *Kupa Yükselişi ("Zafer Yolu"):* `450 Kupa → 5`, `750 Kupa → 10`, **`1.250 Kupa → 450` Elmas** (3. Dronu anında açar!).
+    - *Lig Yıldızı ("Lig Efsanesi"):* **Kristal Ligi (`2.000`) → `250`**, **Usta Ligi (`2.600`) → `1.000`** (4. Dron!), **Yıldız Ligi (`3.200`) → `2.000`** (5. Dron!).
+    - *Üs / Yıkım / Bağış Başarımları:* Toplam `~1.500+` ek ücretsiz Elmas.
+- **Mevcut `player_asterium` ile Çakışma Kuralı:** `player_asterium` v1 Ay/Sentez kapsül sistemine aittir; v2'de **dokunulmaz** ve yeni Elmas/Zümrüt bakiyesi tamamen temiz **`v2_bases.gems`** kolonunda (+ denetim kaydı `v2_gem_ledger`) tutulur!
+
+### 3.5 "Az ve Öz" 8 Gemi — Birebir CoC Barınma Alanı (Housing Space) & Üretim Dengesi
+*Not: Her geminin barınma alanı CoC karşılığına (`Barbarian 1, Archer 1-2, Wall Breaker/Wizard 4, Giant 5, Hog Rider 5, Valkyrie 8, Healer 14`) göre sabitlenmiştir. Tam bir ordunun üretim maliyeti aynı KM'deki ortalama baskın ganimetinin **`%18–%28`'i** bandındadır.*
+
+| Gemi | CoC Arketipi | Açılış (KM) | Barınma Alanı | Üretim Maliyeti (`Lv1→Lv5`) | Üretim Süresi | Lab Max Lv | Üs & Duvar Özel Rolü |
+| :--- | :--- | :-: | :-: | :---: | :---: | :-: | :--- |
+| **`SWARM`** *(5 dron)* | `5×` Barbarian (`1`) | KM 1 | **`5`** *(dron=1)* | `200 → 600 💎` | `20 sn` | `1→5` | Duvar aşar/sızar, dış binaları temizler (`THORN / MORTAR` zayıf). |
+| **`SNIPER`** | Archer / Keskin | KM 2 | **`2`** | `180 → 520 💎` | `15 sn` | `1→5` | `7.8` kare menzille duvar arkasındaki binaları/taretleri vurur. |
+| **`SHIELD`** | Giant (`5`) | KM 3 | **`5`** | `900 → 2.600 💎` | `35 sn` | `1→5` | **Savunma kulelerine** öncelikli yürür; ön kalkan (`200°`) + zırh tankı. |
+| **`BOMBER`** | Wall Breaker + Wizard | KM 4 | **`4`** | `850 → 2.400 💎` | `30 sn` | `1→5` | **Duvarlara `×4` hasar** + bitişik binalara alan sıçraması. |
+| **`REPAIR`** | Healer (`14`) | KM 5 | **`14`** | `5.000 → 10.000 💎` | `1.5 dk` | `1→3` | Arkadan Kalkan/Nişancı iyileştirir (`HARPOON / EMP Tuzağı` zayıf). |
+| **`ASSASSIN`** | Hog Rider (`5`) | KM 6 | **`5`** | `35 → 80 ⛽` | `35 sn` | `1→4` | Gizli sızma + duvar aşma; **Depo & arka kule** avcısı (`THORN` açığa çıkarır). |
+| **`VORTEX`** | Valkyrie (`8`) | KM 7 | **`8`** | `65 → 140 ⛽` | `50 sn` | `1→3` | Savunma garnizonunu merkeze çekip kule ateş hızını yavaşlatır. |
+| **`EMP`** | Stratejik Bozucu (`8`) | KM 8 | **`8`** | `75 → 160 ⛽` | `50 sn` | `1→3` | `2.6` kare alanda kuleleri **2 sn kilitler**, zırh kırar, **duvara `×3`** vurur. |
+
+### 3.6 Yağma, Kupa, Kalkan & Geri Dönüş Boost Formülleri (`PE-02, PE-06, PE-09`)
+- **Yağma Tavanı:** Depo + KM: `KM 1–6: %20 (500..200k)`, `KM 7: %18 (250k)`, `KM 8: %16 (300k)` · Rafineri/Çıkarıcı: **`%50` (tavansız)** · Döteryum Sondajı: **`%75` (tavansız)** · KM farkı cezası: `≤0: %100 · +1: %80 · +2: %50 · +3: %25 · ≥+4: %5`.
+- **Elo Kupa & Aylık Ligler:** Teklif aralığı `+0..+59` / `-0..-39` (eşit kupada `+30 / -20`); `1★ = 1/3`, `2★ = 2/3`, `3★ = 3/3`. Ligler: `Bronz (400+) → Gümüş (800+) → Altın (1.400+) → Kristal (2.000+) → Usta (2.600+) → Yıldız (3.200+)`. Günlük **`5★` Yıldız Bonusu** sandığı!
+- **Kademeli Kalkan & `×2` Üretim Boost'u (Owner Kararı):**
+  - `%25–49` yıkım (hafif–orta hasar) → **4 saat Kalkan**
+  - `≥ %50` yıkım veya `KM yıkımı` (orta–ağır hasar) → **8 saat Kalkan + 1 saat Muhafız + 6 saat `×2` Üretim Boost'u**
+  - Kalkan altından saldırınca Kalkan'dan `-3 sa / -4 sa / -5 sa` düşülür (Muhafız bozulmaz).
+  - `×2` Üretim Boost'u cron olmadan `collectResources(lastTick, now, boostUntil, boostMult)` aralık kesişimiyle deterministik hesaplanır.
+
+---
+
+## 4. Çift Modlu `Int32` 2D Muharebe Motoru & `1–3–5 dk` Uçuş + Canlı Drop Mimarisi
+
+### 4.1 Cross-Engine `%100` Determinizm: `Int32` Sabit Noktalı Çekirdek (`MP-05`)
+- `packages/rules/src/combat2d/fixed.ts`: `FIXED_SCALE = 1000` (`42×42` saha = `0..42_000`). Tüm konum, hız, mesafe (tam sayı `isqrt`), açı (`1024`-girdili `SIN_LUT / COS_LUT / atan2Fixed`), hasar, yağma ve yıkım `%` hesabı **saf tam sayı**dır (`Math.sin / Math.cos / Math.atan2 / Math.sqrt` yasak!).
+- **Garanti:** iOS Safari (JSC), Android WebView/Chrome (V8), Firefox ve Node.js sunucusunda **5.400 tick boyunca 0 ULP fark** — istemcide görülen sonuç sunucuda bit-birebir aynı çıkar!
+
+### 4.2 `42×42` Paylaşımlı Flow-Field / NavGrid (`LD-06`)
+- Her gemi her tick A* koşmaz!
+- Ortak `BaseNavField` önbelleği: duvar hücresi maliyeti `10 + wallHp / 25`, açık hücre `1`, bina engel. Yalnız **bir duvar veya bina yıkıldığında** (3 dk'da en fazla `~50–70` kez) hedef sınıfına göre (`DEFENSE_FIRST`, `ANY_BUILDING`, `STORAGE_FIRST`) `42×42` Dijkstra/Flow-Field güncellenir (`< 0.3 ms/tick` amortize maliyet).
+- `SWARM` & `ASSASSIN` duvar maliyetini yok sayarak üstünden/boşluktan sızar; diğerleri açık kapıya veya en ince duvar segmentine yönelip kırar!
+
+### 4.3 `1–3–5 dk` Uçuş + Canlı Drop Durum Makinesi (`BASE_SIEGE`) & Tüm Uç Durumlar
+
+```mermaid
+stateDiagram-v2
+  [*] --> IN_FLIGHT: "Saldırı Başlat (1 / 3 / 5 dk uçuş)\nGemiler kilitlenir · Savunana uyarı gider"
+  IN_FLIGHT --> RETURNING: "Saldıran iptal etti VEYA\nhedefte kalkan açıldı (0 kayıp)"
+  IN_FLIGHT --> ORBIT_READY: "Varış (10 dk canlı başlatma penceresi)\nPush bildirim + HUD çağrısı"
+  ORBIT_READY --> RETURNING: "10 dk doldu veya vazgeçildi (0 kayıp)"
+  ORBIT_READY --> SCOUTING: "Saldıran 'Saldırıyı Aç' bastı\n(30 sn · Tuzaksız görünüm · 45 sn kilit)"
+  SCOUTING --> RETURNING: "'Geri Çekil' (ilk gemi bırakılmadı, 0 kayıp)"
+  SCOUTING --> ACTIVE: "İlk gemi bırakıldı (COMMIT)\nKilitli · Tuzak & Garnizon açılır · 180 sn canlı"
+  ACTIVE --> RESOLVED: "180 sn / %100 / Gemiler bitti / TTL 225 sn\nSunucu Int32 doğrulama (~50 ms)"
+  RESOLVED --> RETURNING: "Sağ kalan gemiler + ganimet 1-3-5 dk döner"
+  RETURNING --> [*]: "Üsse iniş"
+```
+
+**Kritik Uç Durum Kuralları (Asla Atlanmayacak):**
+1. **Mesafe → Uçuş Süresi:** Aynı sektör = **`1 dk`**, orta sektör = **`3 dk`**, uzak sektör = **`5 dk`**.
+2. **Savunan Erken Uyarısı & Garnizon Duruşu:** `IN_FLIGHT` başladığında savunana *"Gelen filo — 3 dk!"* uyarısı düşer. Savunan çevrimiçiyse `GARRISON_BAY` duruşunu (**Savunmaya Katıl / Hangarda Bekle**) değiştirebilir veya klandan acil bağış isteyebilir! *(Çünkü `K3` gereği savunmaya çıkan ve ölen garnizon gemileri gerçek kayıptır!)*
+3. **Çakışan Baskın / Kalkan Yarışı:** A oyuncusu uçarken C oyuncusu B'ye saldırıp Kalkan açarsa, A'nın filosu varışta `ABORTED_SHIELDED → RETURNING` ile güvenli geri döner (0 kayıp).
+4. **Tuzak Sızıntısı Önleme (`SCOUTING` vs `ACTIVE`):** `SCOUTING` yanıtında tuzak ve garnizon içeriği **ASLA gönderilmez**. İlk gemi bırakıldığı anda `POST /api/v2/raids/:id/commit` çağrılır, saldırı geri dönülmez biçimde kilitlenir ve gizli yük (`hidden_payload_jsonb`) o an simülasyona açılır.
+5. **Force-Quit & Bağlantı Kopması Koruması:** `ACTIVE` iken istemci her `10 sn`'de `checkpoint` (yeni `DropCommand[]`) yollar. Bağlantı `30 sn` kesilirse veya `ttl_at = committed_at + 225s` dolarsa sunucu v2 worker'ı son gönderilen komutlarla savaşı otomatik çözer — harcanan gemiler düşer, kupa ve kalkan işlenir.
+6. **Savunan Saldırı Altındayken Oyuna Girerse:** `under_attack_raid_id` kilidi savunanın bina taşımasını/kaynak harcamasını engeller ve savunana *"Üssün saldırı altında — Canlı İzle"* ekranını açar.
+7. **Savaş Sonrası Kayıp İşleme (`K3`):**
+   - Savunanın tüm yer binaları, kuleleri, duvarları, tuzakları **ücretsiz tam onarılır**.
+   - Savunanın `GARRISON_BAY` ve `CLAN_HANGAR`'dan çıkıp **ölen gemileri envanterden kalıcı silinir** (sağ kalanlar yerlerinde kalır).
+   - Saldıranın **ölen gemileri kalıcı silinir**; **sağ kalan gemileri + çalınan ganimet** `RETURNING` (`1–3–5 dk`) uçuşuyla ana üsse döner!
+8. **Replay Sürümleme:** Her `v2_live_raids` satırı `engine_version` (`"v2.1"`) taşır; denge yaması sonrası eski sürüm replay'leri bozuk oynatılmaz, *"Önceki sürüm — Savaş özeti mevcut"* olarak gösterilir.
+
+### 4.4 `FLEET_VS_FLEET` Modu (Anıtlar & Açık Uzay)
+- Aynı `Int32` sabit-noktalı `combat2d` motoru `mode: 'FLEET_VS_FLEET'` parametresiyle üssüz/duvarsız açık uzayda (Anıt savaşları, Korsan filo çatışmaları) çalışır; hazır düzenlerle (`STANDARD / WING_PINCER / BACK_GUARD`) çözülür ve `5 Hz` hibrit veya komut-tabanlı replay üretir.
+
+---
+
+## 5. Mevcut Astera Kod Tabanı Etki Haritası & Worker İzolasyonu
+
+### 5.1 `ASTERA_ENGINE_MODE=v2` ve Feature-Flag Kilidi
+- `packages/rules/src/featureFlags.ts` içine `ENGINE_MODE: 'v1' | 'v2'` + açık/kapalı bayraklar (`AEGIS_ENABLED`, `MULTI_PLANET_ENABLED`, `MOON_ENABLED`, `RADIATION_ENABLED`, `FAULTS_ENABLED`, `POWER_RANGE_ENABLED`, `HONOR_ENABLED`, `SYNTHESIS_ENABLED`, `SEASON_WIPE_ENABLED`) konur.
+- `apps/server/src/worker/loop.ts` v2 modunda **yalnız v2 worker işlerini** (`v2_flight_arrival`, `v2_raid_ttl_sweep`, `v2_return_arrival`, `v2_obstacle_spawn`, `v2_trophy_month_rollover`, `v2_bot_activity`, `monument_handlers`) çalıştırır; eski `fault_spawn`, `onSeasonRollover`, `radiationBombHandlers`, `moon*` ve eski `bots/brain.ts` tamamen kapalı kalır.
+- Kaynak üretimi, `×2` Üretim Boost, bina inşaatı, Tersane kuyruğu, Lab araştırması ve Kalkan/Muhafız süreleri cron'suz **lazy timestamp uzlaştırması (`settleBaseAt(now)`)** ile çözülür.
+
+### 5.2 Mevcut Modül Bazlı İşlem Tablosu
+
+| Mevcut Modül / Ekran | v2 Durumu | Somut Değişiklik |
+| :--- | :---: | :--- |
+| `matchupPower.ts`, `powerRange.ts`, `LaunchSheet` güç bandı | ❌ **SİLİNİR** | v2 API & UI'dan tamamen çıkarılır. |
+| `planetAegis*`, `moon*`, `radiation*`, `faults*`, `loyalty.ts` fetih, `SettlementSheet`, `ColonyAbandonment`, `synthesis*` | ⏸ **KAPALI** | `V2_FEATURE_FLAGS` ile route/worker/UI kapalı. *(Not: `db/migrate.ts` içindeki `armEstablishedFaultColonies` v2 modunda çağrılmaz!)* |
+| `hulls.ts`, `combat.ts`, `randomBattle.ts`, `escape.ts`, `honor*.ts`, `season.ts` wipe | 🔄 **YERİNİ ALIR** | `base2d` + `Int32 combat2d` + kalıcı üs + aylık Kupa Ligi + KM farkı ganimet cezası. |
+| `starter/*`, `newcomerScenario.ts`, `welcomeWeek.ts` | 🔄 **YENİLENİR** | 3 dk interaktif **KM 1 → KM 2 CoC Eğitimi** (`500` Elmas → `250` ile 2. İnşaat Dronu → 1 kule koy → Rafineri topla → 1 Korsan Üssüne canlı Sürü bırak → KM 2 + 25 Duvar). |
+| `apps/web/src/arena/` & `apps/server/src/arena/` | ⏸ **İZOLE/GİZLİ** | Dokunulmaz, v2 menüsünde gizli (KM 10 Hero adayı). |
+| `intel.ts`, `sight.ts`, `probeDefence.ts` | ⏳ **FAZ 6 KAPISI** | Mekanikler oturana kadar basit açık üs önizlemesi; Faz 6'da owner kararı. |
+| `clan*`, `chat*`, `monument*`, `pirates*`, `cosmeticCatalog.ts`, `services/bots/*`, `dailyQuests.ts` | ✅ **UYARLANIR** | Klan Destek Hangarı; Anıt `FLEET_VS_FLEET`; Korsan PvE üs haritaları; `4 .glb` skin → 8 gemi; Botlara KM 1–8 hazır üs şablonları (`CLAUDE.md §1` gizlilik %100); Günlük 5★ Yıldız Bonusu. |
+
+---
+
+## 6. Veritabanı Şeması (`0276_astera_v2_core.sql`) & API Sözleşmesi
+
+Son mevcut migration `0275_rift_hour.sql`'dir. Eski tablolara yıkıcı `DROP` uygulanmaz; tüm v2 verileri temiz `v2_` tablolarında yaşar:
+
+### 6.1 Yeni Tablolar (`apps/server/src/db/schema.ts` + `0276_astera_v2_core.sql`)
+- **`v2_bases`:** `planet_id (PK)`, `player_id (UNIQUE)`, `command_center_level (1..10)`, `active_slot (1..3)`, `builder_count (1..5)`, `gems`, `alloy`, `crystal`, `deuterium`, `garrison_posture ('DEFEND' | 'HOLD')`, `shield_until`, `guard_until`, `boost_until`, `boost_mult`, `shield_attacks_used`, `scout_lock_until`, `under_attack_raid_id`, `last_settled_at`.
+- **`v2_base_buildings`:** `id (PK)`, `planet_id`, `slot (1..3)`, `building_type`, `level`, `grid_x`, `grid_y`, `stored_resource`, `last_tick_at`, `upgrading_until`.
+- **`v2_base_wall_maps`:** `planet_id`, `slot` (PK), `walls_jsonb` (`Array<[x, y, level]>`).
+- **`v2_base_traps`:** `id (PK)`, `planet_id`, `slot`, `trap_type`, `level`, `grid_x`, `grid_y`.
+- **`v2_base_obstacles`:** `id (PK)`, `planet_id`, `kind`, `grid_x`, `grid_y`, `clearing_until` *(CoC engel temizleme → Elmas/Zümrüt kaynağı!)*.
+- **`v2_builder_jobs`:** `id (PK)`, `planet_id`, `target_kind ('BUILDING' | 'OBSTACLE')`, `target_id`, `target_level`, `started_at`, `finish_at`.
+- **`v2_ship_inventory`:** `(planet_id, unit_type, role ('ATTACK' | 'GARRISON'))` PK, `count` · **`v2_training_queue`** · **`v2_research_state`** *(Lab gemi seviyeleri)*.
+- **`v2_clan_hangar_garrison`:** `id (PK)`, `planet_id`, `donor_player_id`, `unit_type`, `level`, `count`.
+- **`v2_live_raids`:** `id (PK)`, `engine_version`, `attacker_player_id`, `attacker_planet_id`, `defender_player_id`, `defender_planet_id`, `status ('IN_FLIGHT' | 'ORBIT_READY' | 'SCOUTING' | 'ACTIVE' | 'RESOLVED' | 'RETURNING' | 'COMPLETED' | 'ABORTED')`, `flight_sec (60 | 180 | 300)`, `arrives_at`, `orbit_expires_at`, `return_arrives_at`, `seed`, `base_snapshot_jsonb`, `hidden_payload_jsonb`, `attacker_fleet_jsonb`, `commands_jsonb`, `stars`, `destruction_pct`, `loot_jsonb`, `attacker_losses_jsonb`, `defender_losses_jsonb`, `trophy_delta`, `shield_granted_hours`, `boost_granted_hours`, `ttl_at`, `last_heartbeat_at`, `created_at`, `resolved_at`.
+- **`v2_trophy_leagues`**, **`v2_star_bonus`**, **`v2_achievements`**, **`v2_gem_ledger`** *(her Elmas/Zümrüt giriş-çıkışı denetlenebilir muhasebe kaydı!)*.
+
+### 6.2 Deadlock Önleme & API Yüzeyi (`apps/server/src/routes/v2/`)
+- **Kilit Sırası (`battleSettlement.ts` geleneği):** İki gezegene dokunan her transaction (`raids/finish`, `clan/donate`) `v2_bases` satırlarını daima **`ORDER BY planet_id ASC FOR UPDATE`** ile kilitler → sıfır deadlock!
+- **Endpoint'ler (Zod doğrulamalı, mutasyonlar güncel `BaseView` döner):**
+  - Üs & Ekonomi: `GET /api/v2/base` · `POST /api/v2/base/collect` · `POST /api/v2/base/place` · `PUT /api/v2/base/layout/:slot` · `POST /api/v2/base/upgrade` · `POST /api/v2/base/builders/buy` · `POST /api/v2/base/obstacles/:id/clear`
+  - Ordu & Lab & Garnizon: `POST /api/v2/shipyard/train` · `DELETE /api/v2/shipyard/queue/:id` · `POST /api/v2/garrison/assign` · `POST /api/v2/garrison/posture` · `POST /api/v2/lab/research`
+  - Uçuş & Canlı Baskın: `GET /api/v2/raids/targets` *(galaksi/band hedefleri)* · `POST /api/v2/raids/launch` *(1–3–5 dk uçuş)* · `POST /api/v2/raids/:id/abort` · `POST /api/v2/raids/:id/scout` *(30 sn tuzaksız)* · `POST /api/v2/raids/:id/commit` *(ilk gemi, kilit+tuzaklar)* · `POST /api/v2/raids/:id/checkpoint` · `POST /api/v2/raids/:id/finish` · `GET /api/v2/raids/:id/replay`
+
+---
+
+## 7. `350px` Mobil UX, Görsel Strateji & Faz 6 İstihbarat Kapısı (`apps/web/CLAUDE.md`)
+
+- **Görsel Asset Yolu (`Akıl Hocası`):**
+  1. **Önerilen ($0):** Mevcut 3D `.glb` gemi ve bina modellerimizden tek açılı (`55°` tepeden) `256×256` WebP sprite üretimi + `~/Desktop/Coding/MyProjects/game-assets/` VFX/ses efektleri (her efekt 3 satırlık **VFX briefi** ile, yumuşak glow/hale yasak).
+  2. **Hızlı Prototip Alternatifi:** Faz 2–4 boyunca temiz vektör/CC0 [Kenney Sci-Fi RTS](https://kenney.nl/assets/sci-fi-rts), Faz 5'te pre-rendered `.glb` / ticari sci-fi paket cila.
+- **Zorunlu Ekranlar (`src/game-ui/` Kiti ile):**
+  - `BaseScreen` (pinch-zoom `36×36` grid, kaynak + Elmas/Zümrüt + İnşaat Dronu + Kalkan/Boost barı, engel temizleme dokunuşu, akıllı duvar çizimi, kule menzil çemberi, gelen filo alarm bandı).
+  - `LiveRaidScreen` (üstte geri sayım + `%`/3★ + canlı akan ganimet; ortada `42×42` saha + kırmızı yasak alan + ses/titreşimli iniş halkası; altta 8 gemilik başparmak `TroopTray`).
+  - `ReplayViewerV2` (komut-günlüğü 60 FPS oynatıcı + `1×/2×/4×` + özet kartı).
+- **Faz 6 İstihbarat & Görüş Kapısı (Owner 7. Kararı):** Faz 5 sonunda tüm v2 akışı canlı oynanabilir hâle gelince owner ile *"Savaş Gücü olmadan, `1–3–5 dk` uçuş öncesi ve `30 sn` yörünge önizlemesinde üssün ne kadarı görünmeli?"* kararı playtest ile kilitlenir.
+
+---
+
+## 8. Soğuk Agent İçin 10 Kritik Tuzak (Mutlaka Dikkat Edilecekler!)
+
+1. **`Math.sin / Math.atan2 / Math.sqrt` Yasağı (`combat2d`):** Canlı drop + sunucu doğrulamada tek 1 float çağrısı bile iOS Safari ile Node arasında yıldız uyuşmazlığı doğurur → **yalnız `fixed.ts` `Int32` fonksiyonları!**
+2. **Tuzakları & Garnizonu `SCOUTING`'de Gönderme:** Sadece `POST /raids/:id/commit` sonrası aç! Aksi hâlde DevTools ile hile yapılır.
+3. **Mevcut `db/migrate.ts` Post-Migrate Kancası:** `armEstablishedFaultColonies(db)` eski `buildings`/`scheduled_events` üstünde `fault_spawn` yazar; `ASTERA_ENGINE_MODE=v2` iken mutlaka atla!
+4. **Drizzle `pendingMigrations` Boot Kilidi (`D47`):** Sunucu, bekleyen migration varsa bilerek açılmaz; her yeni `.sql` dosyası `drizzle/meta/_journal.json` ile uyumlu olmalı ve test öncesi `_test` DB'ye uygulanmalıdır.
+5. **`tools/heavy.mjs` Çift Sarma Tuzağı:** `pnpm run typecheck` ve `pnpm test` zaten içten `tools/heavy.mjs` kullanır — dıştan tekrar `node tools/heavy.mjs pnpm run typecheck` diye sarma (kilit bekler!). Yalnız doğrudan `npx vitest` / `npx tsc` çağırırken başına ekle; paralel test/typecheck/lint koşma.
+6. **Node Bellek Sınırları (`CLAUDE.md §5`):** Typecheck/test ≤ `3 GiB` (worker başına `1024 MiB`), lint ≤ `5 GiB`. Uzun ekonomi simülasyonu/snowball audit'leri **yalnız owner açıkça isterse** koşulur.
+7. **`Math.floor` vs `Math.round` Ekonomi Açıkları:** Yağma, kupa bölümü ve ganimet kesintilerinde asla kaynak basma (`PE-09`) — daima `Math.floor` + stok korunumu değişmez testi yaz!
+8. **Vite Başlatma Komutu (`apps/web`):** `@astera/rules` ESM import'u yüzünden çıplak `npx vite` hata verir; daima `npx vite --configLoader runner --port ...` kullan!
+9. **Bot Gizliliği (`CLAUDE.md §1` Kilitli Karar):** Bot üsleri, bot saldırıları, UI metinleri, API yanıtları veya Wiki'de hiçbir dilde "bot" kelimesi ya da `isBot` flag'i client'a sızamaz.
+10. **Zorunlu TDD (`CLAUDE.md §3`):** Her kural/API/motor değişikliğinde önce başarısız test (`RED`) görülür, sonra en sade implementasyonla yeşile (`GREEN`) çekilir.
+
+---
+
+## 9. Adım Adım TDD Uygulama Yol Haritası (`Faz 0 → Faz 7`)
+
+| Faz | Kapsam & Dosyalar | "Bitti" Tanımı (Definition of Done) |
+| :-: | :--- | :--- |
+| **Faz 0** | **İzole Worktree (`blindspace-astera-v2`), `combat2d` Aktarımı & Feature-Flag Kilidi** | `master @ 1fcab49d`'dan `feat/astera-v2` açıldı; bu plan `docs/astera-v2-tam-entegrasyon-plani.md` olarak eklendi; `combat2d` taşındı (`169/169` yeşil); `V2_FEATURE_FLAGS` & `ASTERA_ENGINE_MODE=v2` worker/migrate kapısı test edildi. |
+| **Faz 1** | **CoC Ekonomi, KM 1–8 Kilit Ağacı, Elmas/İnşaatçı & Grid Kuralları (`packages/rules/src/base2d/*`)** | Tüm CoC Wiki tabloları, depo sığma değişmez testleri, `36×36` yerleştirme/kırmızı alan/çakışma doğrulayıcısı, `1→5` İnşaat Dronu + Elmas/Zümrüt, Kupa Elo & lazy `4s/8s` Kalkan + `×2` Üretim Boost testleri `%100` yeşil. |
+| **Faz 2** | **`Int32` Sabit-Noktalı Çift Modlu Motor (`BASE_SIEGE` + `FLEET_VS_FLEET`) & Canlı Prototip** | `fixed.ts` (`0` ULP cross-engine fark), `BaseNavField` paylaşımlı Flow-Field, duvar kırma/aşma, 5 kule + 3 tuzak, `GARRISON_BAY` + `CLAN_HANGAR` tetikleyici, fiziksel yağma, 1–3★, `DropCommand` doğrulama + tarayıcıda **parmakla canlı gemi bırakılan `?raid2d=1` prototipi (`DF-09`)** (`< 4 ms/tick`). |
+| **Faz 3** | **Sunucu & DB (`0276_astera_v2_core.sql` + `1–3–5 dk` Uçuş + Güvenli Canlı Raid)** | `v2_*` şeması, lazy kaynak/inşaat/Tersane/Lab/engel temizleme, `IN_FLIGHT → ORBIT_READY → SCOUTING → ACTIVE → RESOLVED → RETURNING` tam durum makinesi, anti-cheat & TTL/force-quit & kalkan yarışı testleri, deadlock'suz kilit sırası. **Kapı:** İzole `_test` PG DB'de tüm API & eşzamanlılık testleri yeşil. |
+| **Faz 4** | **`350px` Mobil Üs Editörü, Canlı 3 dk Drop Ekranı & KM 1→2 İnteraktif Eğitimi (`apps/web`)** | `BaseScreen` (grid + akıllı duvar çizimi + menzil çemberi + engel temizleme + gelen filo alarmı), `ShopSheet`, `ShipyardSheet`, `LiveRaidScreen`, `ReplayViewerV2`, 3 dk KM 1→2 eğitimi. **Kapı:** `350×740` mobil & `1440×900` masaüstü canlı tarayıcı playtest'i, `0` konsol/overflow hatası, `src/game-ui/` uyumu. |
+| **Faz 5** | **Sosyal, PvE, Bot Üs Şablonları & Görsel Cila** | Klan Destek Hangarı bağış/savunma, Anıt `FLEET_VS_FLEET`, Korsan PvE üs haritaları, KM 1–8 Bot üs şablonları (bot gizliliği %100), 4 `.glb` skin → 8 gemi, `.glb → 2D sprite` + `game-assets` VFX/ses (her efekt 3 satırlık VFX briefli). |
+| **Faz 6** | **İstihbarat & Görüş Karar Kapısı (12. Madde!) + Canlı Denge Kalibrasyonu** | Owner ile Savaş Gücü olmadan keşif/görüş kesinleştirilir; canlı playtest ile 8 gemi + 5 kule + duvar + garnizon HP/DPS son kez kalibre edilir. |
+| **Faz 7** | **Tam Doğrulama & Ayrı Staging Çıkışı** | `pnpm verify` (0 type, 0 lint, tüm testler yeşil), `node tools/visual.mjs` mobil görsel kontrolü, anti-cheat & yük denetimi, ayrı staging ortamında uçtan uca playtest. |
+
+---
+
+## 10. Defter — Uygulayıcının Notları *(her bulgu/karar anında yazılır; her sıkıştırmadan sonra ilk okunan yer)*
+
+### 10.1 Owner cevapları (2026-12-02, bağlayıcı)
+- **Hedef kuralı** ("kupa bandı veya KM, sen karar ver") → uygulayıcı kararı: hedef listesi = saldıranın **kupa bandındaki** üsler **ve** `KM ≥ kendi KM − 2`; uçuş süresi galaksi uzaklığından (1/3/5 dk); §3.6 KM farkı yağma cezası aynen.
+- **Elmas/Zümrüt:** gerçek parayla **satılır + hızlandırma** (CoC modeli, "monetizasyon gerekli"). `ML-05` tablosundakiler yine yazılı onaysız yapılmaz.
+- **CoC sayıları:** şimdilik **birebir** ("Amerika'yı yeniden keşfetmeye gerek yok"); gereken yerler sonra değişir. Play taklit-uygulama ve hukuki risk owner'a bildirildi, kabul edildi. Ad, sanat, tema bizim.
+- **Çıkış:** v2 **v1'in yerini alır**, herkes KM1'den başlar; hesap, klan, kozmetik korunur; v1 son sezonunu bitirince kapanır; aynı uygulama, OTA.
+- **Ertelenen:** üs görünümü (2D / 2.5D izometrik / 3D) → Faz 4 öncesi örneklerle sorulacak. İstihbarat → Faz 6 (owner).
+
+### 10.2 Uygulayıcı kararları
+- `feat/combat-2d-core` (combat-v6) Faz 2'si **2.3c'de (283811ee) durdu**: 2.2–2.3 v1 sezonu içindi (adaptör `physicalBattle.ts`, ruleset 22 yönlendirmesi, Onur/kaçış). v2'ye yalnız `packages/rules/src/combat2d/*` + testleri gelir, v1 `HULLS`/yara/bakım bağımlılıkları koparılarak.
+- **Belirlilik önce kanıtlanır (Faz 0 denemesi):** `+ − × ÷` ve `sqrt` IEEE gereği her motorda aynıdır; fark `sin/cos/atan2/exp/pow`'dan doğar. Kendi `sin/cos/atan2`'mizle aynı savaşın hash'i Node + Chromium + WebKit + Firefox'ta karşılaştırılır. Birebir aynıysa double kalır; değilse §4.1 tam `Int32`.
+- **Lab gemi seviyeleri** (§3.5) yeniden eklenir: çekirdeğin dışında, kural seviyesinde stat çarpanı (eski Lv sistemi 2.1b-1'de silinmişti).
+- **Sağ dönen gemi yarasız döner** (plan sessiz; CoC'de yara yok, v2'de tamirhane binası yok). Owner'a bildirilecek.
+
+### 10.3 Faz 0 alt adımları
+| # | İş | Doğrulama | Durum |
+| :-- | :-- | :-- | :-- |
+| 0.1 | Worktree `blindspace-astera-v2` (`feat/astera-v2` @ `1fcab49d`), plan `docs/` altında, bu defter | commit | ✅ |
+| 0.2 | `combat2d` çekirdeği + testleri v2'ye; v1 bağımlılıkları koparılır | combat2d testleri yeşil, typecheck 0 | ⏳ |
+| 0.3 | Belirlilik denemesi (4 motor hash) | aynı hash ya da Int32 kararı | ⏳ |
+| 0.4 | `V2_FEATURE_FLAGS` + `ASTERA_ENGINE_MODE=v2` worker/migrate kapısı (§5.1, §8/3) | testler | ⏳ |
