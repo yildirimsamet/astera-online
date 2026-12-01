@@ -68,4 +68,6 @@ export interface SiegeState {
   units: SiegeUnit[];
   /** Buildings that count toward destruction % (walls and traps never do). */
   countedBuildings: number;
+  /** Distance fields by `targetIdx:ignoreWalls`, dropped whenever a wall or building falls (flow.ts). */
+  fields: Map<string, Float64Array>;
 }

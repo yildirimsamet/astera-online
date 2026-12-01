@@ -1,0 +1,62 @@
+import { describe, expect, it } from 'vitest';
+import { SIEGE, createSiege, flowField, invalidateFields, nextStep, wallCost, type SiegeLayoutItem } from '../src/siege2d/index.js';
+
+/**
+ * v2 STEP 2.3 (plan §4.2, LD-06). One distance field per target building, shared by every ship
+ * going for it: footprint tiles 0, other buildings closed, a wall costs `10 + hp/25`, wall-jumpers
+ * ignore walls. A field is rebuilt only after a wall or building falls.
+ */
+const N = SIEGE.size;
+const at = (f: Float64Array, x: number, y: number): number => f[y * N + x]!;
+const cannon = (x: number, y: number, id = 'c'): SiegeLayoutItem => ({ id, kind: 'BUILDING', type: 'BASTION', level: 1, x, y });
+const wall = (x: number, y: number): SiegeLayoutItem => ({ id: `w${String(x)}_${String(y)}`, kind: 'WALL', type: 'ENERGY_WALL', level: 1, x, y });
+
+describe('siege2d flow field', () => {
+  it('is 0 on the target and grows by 1 a tile in the open', () => {
+    const s = createSiege({ layout: [cannon(20, 20)], seed: 1 });
+    const f = flowField(s, 0, false);
+    expect(at(f, 21, 21)).toBe(0);
+    expect(at(f, 23, 21)).toBe(1);
+    expect(at(f, 26, 21)).toBe(4);
+    expect(at(f, 23, 23)).toBeCloseTo(Math.SQRT2, 12);
+  });
+
+  it('never routes through another building', () => {
+    const s = createSiege({ layout: [cannon(20, 20, 'a'), cannon(24, 20, 'b')], seed: 1 });
+    const f = flowField(s, 0, false);
+    expect(at(f, 25, 21)).toBe(Number.POSITIVE_INFINITY);
+  });
+
+  it('prices a wall at 10 + hp/25 and goes round it when that is cheaper', () => {
+    expect(wallCost(100)).toBe(14);
+    const ring: SiegeLayoutItem[] = [cannon(20, 20)];
+    for (let i = 19; i <= 23; i++) ring.push(wall(i, 19), wall(i, 23));
+    for (let i = 20; i <= 22; i++) ring.push(wall(19, i), wall(23, i));
+    const closed = flowField(createSiege({ layout: ring, seed: 1 }), 0, false);
+    expect(at(closed, 21, 24)).toBe(1 + 14);                        // straight through the wall below
+    const open = flowField(createSiege({ layout: ring.filter((w) => w.id !== 'w21_23'), seed: 1 }), 0, false);
+    expect(at(open, 21, 24)).toBe(2);                               // through the gap
+    const jumper = flowField(createSiege({ layout: ring, seed: 1 }), 0, true);
+    expect(at(jumper, 21, 24)).toBe(2);
+  });
+
+  it('steps toward the target, the same way every time', () => {
+    const s = createSiege({ layout: [cannon(20, 20)], seed: 1 });
+    const f = flowField(s, 0, false);
+    expect(nextStep(f, 30.5, 21.5)).toEqual({ x: 29, y: 21 });
+    expect(nextStep(f, 21.5, 21.5)).toBeNull();                     // already there
+    expect(nextStep(f, 30.5, 30.5)).toEqual({ x: 29, y: 29 });
+  });
+
+  it('is cached until a wall or building falls', () => {
+    const layout = [cannon(20, 20), wall(21, 23)];
+    const s = createSiege({ layout, seed: 1 });
+    const f1 = flowField(s, 0, false);
+    expect(flowField(s, 0, false)).toBe(f1);
+    s.walls[23 * N + 21] = 0;
+    invalidateFields(s);
+    const f2 = flowField(s, 0, false);
+    expect(f2).not.toBe(f1);
+    expect(at(f2, 21, 23)).toBe(1);
+  });
+});
