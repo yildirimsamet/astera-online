@@ -1,0 +1,73 @@
+import { describe, expect, it } from 'vitest';
+import type { BaseBuildingType } from '../src/base2d/grid.js';
+import { createSiege, deployShip, queueDrops, siegeResult, stepSiege, surrender, type PlannedDrop, type SiegeLayoutItem, type SiegeState } from '../src/siege2d/index.js';
+
+/**
+ * v2 STEP 2.8 (plan §4.3). A siege ends at 180 s, at 100 %, when every ship is down with none
+ * left to drop, or when the attacker calls it off. The result: destruction % (walls never
+ * count), stars, how much of each building fell (loot, `lootTaken`), and every dropped ship's
+ * fate — a Swarm lives while one drone does, its wound shared over its five drones.
+ */
+const B = (id: string, type: BaseBuildingType, x: number, y: number, level = 1): SiegeLayoutItem => ({ id, kind: 'BUILDING', type, level, x, y });
+const drop = (tick: number, ship: PlannedDrop['ship'], x: number, y: number, hpLost = 0): PlannedDrop => ({ tick, ship, x, y, level: 1, hpLost });
+const until = (s: SiegeState, max = 6000): void => { for (let i = 0; i < max && !s.finished; i++) stepSiege(s); };
+
+describe('siege2d end and result', () => {
+  it('stops at 180 s and stays stopped', () => {
+    const s = createSiege({ layout: [B('st', 'ALLOY_STORAGE', 30, 30)], seed: 1, reserve: 1 });
+    until(s);
+    expect(s.tick).toBe(5400);
+    expect(s.finished).toBe(true);
+    stepSiege(s);
+    expect(s.tick).toBe(5400);
+  });
+
+  it('stops the moment everything is down', () => {
+    const s = createSiege({ layout: [B('st', 'ALLOY_STORAGE', 5, 5), { id: 'w', kind: 'WALL', type: 'ENERGY_WALL', level: 1, x: 30, y: 30 }], seed: 1 });
+    queueDrops(s, [drop(0, 'SHIELD', 1.5, 6.5)]);
+    until(s);
+    expect(s.finished).toBe(true);
+    expect(s.tick).toBeLessThan(5400);
+    expect(siegeResult(s)).toMatchObject({ percent: 100, stars: 2 });               // 100 % and 50 %; no Command Center here
+  });
+
+  it('stops when every dropped ship is down and none is left; not while one is still to come', () => {
+    const layout = [B('c', 'BASTION', 20, 20, 4)];
+    const s = createSiege({ layout, seed: 1, reserve: 1 });
+    queueDrops(s, [drop(0, 'SNIPER', 21.5, 31.5)]);
+    until(s);
+    expect(s.finished).toBe(true);
+    expect(s.tick).toBeLessThan(5400);
+    const t = createSiege({ layout, seed: 1, reserve: 2 });
+    queueDrops(t, [drop(0, 'SNIPER', 21.5, 31.5)]);
+    for (let i = 0; i < 2000; i++) stepSiege(t);
+    expect(t.units.every((u) => !u.alive)).toBe(true);
+    expect(t.finished).toBe(false);
+  });
+
+  it('stops when the attacker calls it off', () => {
+    const s = createSiege({ layout: [B('st', 'ALLOY_STORAGE', 30, 30)], seed: 1, reserve: 3 });
+    surrender(s);
+    stepSiege(s);
+    expect(s).toMatchObject({ finished: true, tick: 0 });
+  });
+
+  it('reports destruction, the Command Center star, how much of each building fell, and each ship', () => {
+    const s = createSiege({ layout: [B('cc', 'COMMAND_CENTER', 30, 30), B('st', 'ALLOY_STORAGE', 5, 5), B('c2', 'CRYSTAL_STORAGE', 10, 5)], seed: 1 });
+    s.buildings[0]!.alive = false; s.buildings[0]!.hp = 0;
+    s.buildings[1]!.hp = 50;                                                          // 150 → 50: two thirds fell
+    deployShip(s, { ship: 'SHIELD', level: 1, x: 1, y: 1, hpLost: 40 });
+    deployShip(s, { ship: 'SWARM', level: 1, x: 1, y: 1 });
+    s.units[0]!.hp = 300;
+    for (const [i, hp] of [[1, 0], [2, 0], [3, 45], [4, 20], [5, 5]] as const) { s.units[i]!.hp = hp; s.units[i]!.alive = hp > 0; }
+    const r = siegeResult(s);
+    expect(r.percent).toBe(33);
+    expect(r.commandCenterDestroyed).toBe(true);
+    expect(r.stars).toBe(1);
+    expect(r.destroyed).toEqual({ cc: 1, st: 2 / 3, c2: 0 });
+    expect(r.ships).toEqual([
+      { drop: 0, ship: 'SHIELD', level: 1, alive: true, hpLost: 100 },
+      { drop: 1, ship: 'SWARM', level: 1, alive: true, hpLost: (5 * 45 - 70) / 5 },
+    ]);
+  });
+});

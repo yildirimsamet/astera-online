@@ -47,6 +47,8 @@ export interface SiegeUnit {
   team: SiegeTeam;
   ship: ShipType;
   level: number;
+  /** Which drop put it here (0, 1, …): a Swarm's five drones share one. */
+  drop: number;
   x: number;
   y: number;
   hp: number;
@@ -82,6 +84,10 @@ export interface SiegeState {
   /** Drops not yet on the field, in order; and the tick of the first one (the commit), null before. */
   pending: PlannedDrop[];
   firstDropTick: number | null;
+  /** Drops made so far, and ships the attacker still holds back (the battle ends when none is left and all are down). */
+  drops: number;
+  reserve: number;
+  surrendered: boolean;
   /** Distance fields by `targetIdx:ignoreWalls`, dropped whenever a wall or building falls (flow.ts). */
   fields: Map<string, Float64Array>;
 }

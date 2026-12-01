@@ -19,9 +19,10 @@ export function deployShip(state: SiegeState, drop: { ship: ShipType; level: num
   const row = COC_TROOPS[archetype]![drop.level - 1]!;
   const c = COC_TROOP_COMBAT[archetype]!;
   const attackTicks = Math.round((c.attackMs * SIEGE.tickRate) / 1000);
+  const dropIdx = state.drops++;
   for (let i = 0; i < (BODIES[drop.ship] ?? 1); i++) {
     state.units.push({
-      idx: state.units.length, team: drop.team ?? 'ATTACK', ship: drop.ship, level: drop.level, x: drop.x, y: drop.y,
+      idx: state.units.length, team: drop.team ?? 'ATTACK', ship: drop.ship, level: drop.level, drop: dropIdx, x: drop.x, y: drop.y,
       hp: Math.max(1, row.hp - (drop.hpLost ?? 0)), maxHp: row.hp, alive: true,
       speed: c.speed / 100, range: c.range / 100, attackTicks, hitDamage: (row.dps * c.attackMs) / 1000, splash: c.splash / 100,
       jumper: c.jumper, prefersDefense: c.prefersDefense, cooldown: 0, target: null,
@@ -105,10 +106,12 @@ function actAttacker(state: SiegeState, u: SiegeUnit): void {
 /** Advance the siege one tick: due drops land, ships act in drop order, then traps, then defenses. */
 export function stepSiege(state: SiegeState): void {
   if (state.finished) return;
+  if (state.surrendered) { state.finished = true; return; }
   let landed = 0;
   while (landed < state.pending.length && state.pending[landed]!.tick <= state.tick) {
     const drop = state.pending[landed++]!;
     deployShip(state, drop);
+    state.reserve = Math.max(0, state.reserve - 1);
     state.firstDropTick ??= state.tick;
   }
   if (landed > 0) state.pending.splice(0, landed);
@@ -116,4 +119,13 @@ export function stepSiege(state: SiegeState): void {
   actTraps(state);
   actDefenses(state);
   state.tick++;
+  const allDown = state.countedBuildings > 0 && state.buildings.every((b) => !b.alive);
+  const spent = state.firstDropTick !== null && state.pending.length === 0 && state.reserve === 0
+    && !state.units.some((u) => u.alive && u.team === 'ATTACK');
+  if (state.tick >= SIEGE.maxTicks || allDown || spent) state.finished = true;
+}
+
+/** The attacker calls it off; the battle ends on the next step. */
+export function surrender(state: SiegeState): void {
+  state.surrendered = true;
 }

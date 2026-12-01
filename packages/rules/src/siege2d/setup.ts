@@ -8,7 +8,7 @@ export const SIEGE = { tickRate: 30, dt: 1 / 30, maxTicks: 180 * 30, size: GRID.
 const isDefense = (b: SiegeLayoutItem): boolean => b.kind === 'BUILDING' && b.type !== 'GARRISON_BAY' && COC_BUILDINGS[b.type].combat !== undefined;
 
 /** The battlefield at tick 0 from a layout the server has already validated (`validateLayout`). */
-export function createSiege(input: { layout: readonly SiegeLayoutItem[]; seed: number }): SiegeState {
+export function createSiege(input: { layout: readonly SiegeLayoutItem[]; seed: number; reserve?: number }): SiegeState {
   const walls = new Float64Array(SIEGE.size * SIEGE.size);
   const wallMaxHp = new Float64Array(SIEGE.size * SIEGE.size);
   const buildings: SiegeBuilding[] = [];
@@ -36,7 +36,7 @@ export function createSiege(input: { layout: readonly SiegeLayoutItem[]; seed: n
       cooldown: 0, targetIdx: -1, revealed: !hidden,
     });
   }
-  return { seed: input.seed, tick: 0, finished: false, buildings, walls, wallMaxHp, traps, units: [], countedBuildings: buildings.length, pending: [], firstDropTick: null, fields: new Map() };
+  return { seed: input.seed, tick: 0, finished: false, buildings, walls, wallMaxHp, traps, units: [], countedBuildings: buildings.length, pending: [], firstDropTick: null, drops: 0, reserve: input.reserve ?? 0, surrendered: false, fields: new Map() };
 }
 
 /** Wall hit points on a tile (0 when there is none or the tile is off the field). */

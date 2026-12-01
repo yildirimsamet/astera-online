@@ -77,7 +77,8 @@ describe('siege2d ships', () => {
     const s = go();
     expect(s.buildings.slice(0, 2).every((b) => !b.alive)).toBe(true);
     expect(JSON.stringify(go().units)).toBe(JSON.stringify(s.units));
-    expect(s.tick).toBe(60 * 30);
+    expect(s.finished).toBe(true);                                                 // 100 %: the battle stops (2.8)
+    expect(s.tick).toBeLessThan(60 * 30);
     expect(SIEGE.maxTicks).toBe(5400);
   });
 });

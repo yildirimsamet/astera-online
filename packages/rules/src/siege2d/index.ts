@@ -6,3 +6,4 @@ export * from './units.js';
 export * from './defenses.js';
 export * from './traps.js';
 export * from './drops.js';
+export * from './result.js';
