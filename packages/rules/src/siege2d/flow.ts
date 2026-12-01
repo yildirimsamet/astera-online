@@ -17,7 +17,7 @@ export const wallCost = (hp: number): number => 10 + hp / 25;
 function closedTiles(state: SiegeState, targetIdx: number): Uint8Array {
   const closed = new Uint8Array(N * N);
   for (const b of state.buildings) {
-    if (!b.alive || b.idx === targetIdx) continue;
+    if (!b.alive || !b.revealed || b.idx === targetIdx) continue;   // a hidden one must not bend a path
     for (let y = b.y; y < b.y + b.size; y++) for (let x = b.x; x < b.x + b.size; x++) closed[y * N + x] = 1;
   }
   return closed;

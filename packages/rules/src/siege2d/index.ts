@@ -3,3 +3,4 @@ export * from './types.js';
 export * from './setup.js';
 export * from './flow.js';
 export * from './units.js';
+export * from './defenses.js';

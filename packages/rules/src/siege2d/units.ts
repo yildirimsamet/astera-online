@@ -1,5 +1,6 @@
 import { COC_TROOP_COMBAT, COC_TROOPS } from '../base2d/cocData.generated.js';
 import { SHIPS, type ShipType } from '../base2d/ships.js';
+import { actDefenses } from './defenses.js';
 import { flowField, invalidateFields, nextStep } from './flow.js';
 import { SIEGE } from './setup.js';
 import type { SiegeBuilding, SiegeState, SiegeTeam, SiegeUnit } from './types.js';
@@ -39,7 +40,7 @@ const centreDistSq = (u: SiegeUnit, b: SiegeBuilding): number => (b.cx - u.x) * 
 /** The nearest standing building it can reach (defenses first for those that prefer them); ties by index. */
 function chooseBuilding(state: SiegeState, u: SiegeUnit): number {
   const pick = (defenseOnly: boolean): number => {
-    const order = state.buildings.filter((b) => b.alive && (!defenseOnly || b.isDefense))
+    const order = state.buildings.filter((b) => b.alive && b.revealed && (!defenseOnly || b.isDefense))
       .sort((a, b) => centreDistSq(u, a) - centreDistSq(u, b) || a.idx - b.idx);
     for (const b of order) {
       if (flowField(state, b.idx, u.jumper)[Math.floor(u.y) * N + Math.floor(u.x)]! < Number.POSITIVE_INFINITY) return b.idx;
@@ -104,5 +105,6 @@ function actAttacker(state: SiegeState, u: SiegeUnit): void {
 export function stepSiege(state: SiegeState): void {
   if (state.finished) return;
   for (const u of state.units) if (u.alive && u.team === 'ATTACK') actAttacker(state, u);
+  actDefenses(state);
   state.tick++;
 }
