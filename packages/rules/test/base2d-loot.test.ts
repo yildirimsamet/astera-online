@@ -1,0 +1,68 @@
+import { describe, expect, it } from 'vitest';
+import { applyLootLoss, kmPenaltyPercent, lootTable, lootTaken } from '../src/base2d/loot.js';
+import { settleBaseAt, stockOf, type BaseBuilding, type BaseState } from '../src/base2d/settle.js';
+
+/**
+ * v2 STEP 1.6 (plan §3.6; CoC 18.350.7 `townhall_levels.csv`). What an attacker can take:
+ * a share of the stored pool (Command Center + storages, by the defender's KM, capped), half of
+ * a refinery or extractor's stock and three quarters of a drill's (uncapped), all cut when the
+ * attacker's Command Center is higher. Whole units only; the defender loses exactly what the
+ * attacker gains.
+ */
+const H = 3_600_000;
+const T0 = 1_000_000_000_000;
+const base = (cc: number, buildings: BaseBuilding[], resources: BaseState['resources']): BaseState => ({
+  buildings: [{ id: 'cc', type: 'COMMAND_CENTER', level: cc }, ...buildings], resources, gems: 0, boostUntil: 0, settledAt: T0,
+});
+
+describe('base2d loot', () => {
+  it('cuts loot when the attacker’s Command Center is higher: 100 / 80 / 50 / 25 / 5 %', () => {
+    expect([[5, 5], [5, 7], [6, 5], [7, 5], [8, 5], [9, 5], [10, 1]].map(([a, d]) => kmPenaltyPercent(a!, d!)))
+      .toEqual([100, 100, 80, 50, 25, 5, 5]);
+  });
+
+  it('splits the stored pool over the Command Center and storages by capacity and offers the KM share of each', () => {
+    const t = lootTable(base(1, [{ id: 'gs', type: 'ALLOY_STORAGE', level: 1 }], { ALLOY: 1000, CRYSTAL: 500, DEUTERIUM: 0 }), 1);
+    expect(t.perBuilding.cc).toEqual({ ALLOY: 80, CRYSTAL: 100 });   // 400 of 1000 alloy, all 500 crystal; 20 %
+    expect(t.perBuilding.gs).toEqual({ ALLOY: 120 });
+    expect(t.total).toEqual({ ALLOY: 200, CRYSTAL: 100, DEUTERIUM: 0 });
+  });
+
+  it('caps the stored share at the KM cap, and leaves collector stock uncapped', () => {
+    const storages: BaseBuilding[] = [1, 2, 3, 4].map((i) => ({ id: `gs${String(i)}`, type: 'ALLOY_STORAGE', level: 11 }));
+    const t = lootTable(base(10, storages, { ALLOY: 8_000_000, CRYSTAL: 0, DEUTERIUM: 0 }), 10);
+    expect(t.total.ALLOY).toBeLessThanOrEqual(t.cap.ALLOY);
+    expect(t.total.ALLOY).toBeGreaterThan(t.cap.ALLOY - 5);          // floors lose at most one unit per container
+  });
+
+  it('offers 50 % of a refinery’s stock and 75 % of a drill’s', () => {
+    const s = settleBaseAt(base(7, [{ id: 'm', type: 'ALLOY_REFINERY', level: 1 }, { id: 'd', type: 'DEUTERIUM_DRILL', level: 1 }],
+      { ALLOY: 0, CRYSTAL: 0, DEUTERIUM: 0 }), T0 + 3 * H);
+    expect(stockOf(s.buildings[1]!)).toBe(600);
+    expect(stockOf(s.buildings[2]!)).toBe(60);
+    const t = lootTable(s, 7);
+    expect(t.perBuilding.m).toEqual({ ALLOY: 300 });
+    expect(t.perBuilding.d).toEqual({ DEUTERIUM: 45 });
+  });
+
+  it('applies the KM penalty to every share', () => {
+    const s = base(1, [{ id: 'gs', type: 'ALLOY_STORAGE', level: 1 }], { ALLOY: 1000, CRYSTAL: 0, DEUTERIUM: 0 });
+    expect(lootTable(s, 3).total.ALLOY).toBe(100);                    // +2 KM → 50 %
+  });
+
+  it('takes loot in proportion to the damage done, and the defender loses exactly that', () => {
+    const s = settleBaseAt(base(2, [{ id: 'gs', type: 'ALLOY_STORAGE', level: 1 }, { id: 'm', type: 'ALLOY_REFINERY', level: 1 }],
+      { ALLOY: 3000, CRYSTAL: 0, DEUTERIUM: 0 }), T0 + H);
+    const t = lootTable(s, 2);
+    const taken = lootTaken(t, { gs: 1, m: 0.5, cc: 0 });
+    expect(taken.perBuilding.gs?.ALLOY).toBe(t.perBuilding.gs?.ALLOY);
+    expect(taken.perBuilding.m?.ALLOY).toBe(50);
+    expect(taken.perBuilding.cc).toBeUndefined();
+    const after = applyLootLoss(s, taken);
+    const before = s.resources.ALLOY + stockOf(s.buildings[2]!);
+    const left = after.resources.ALLOY + stockOf(after.buildings[2]!);
+    expect(before - left).toBe(taken.total.ALLOY);
+    expect(lootTaken(t, { gs: 7, m: -1 }).perBuilding.gs).toEqual(t.perBuilding.gs);   // fractions clamp to 0..1
+    expect(lootTaken(t, { gs: 7, m: -1 }).perBuilding.m).toBeUndefined();
+  });
+});
