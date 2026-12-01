@@ -9,6 +9,8 @@ export const GRID = { size: 42, strip: 3, buildMin: 3, buildMax: 38 } as const;
 
 /** Astera's own buildings, beside the Clash of Clans ones (plan §3.1). */
 export type BaseBuildingType = CocBuildingId | 'GARRISON_BAY';
+/** Anything a builder puts up and levels: a building, a wall, a trap. */
+export type BaseItemType = BaseBuildingType | CocTrapId;
 
 export type PlacedItem =
   | { id: string; kind: 'BUILDING'; type: BaseBuildingType; x: number; y: number }
@@ -23,9 +25,9 @@ export type LayoutError =
   | { code: 'OVER_LIMIT'; id: string; type: string; limit: number }
   | { code: 'NO_COMMAND_CENTER' };
 
-const isTrap = (type: BaseBuildingType | CocTrapId): type is CocTrapId => Object.hasOwn(COC_TRAPS, type);
+export const isTrap = (type: BaseItemType): type is CocTrapId => Object.hasOwn(COC_TRAPS, type);
 
-export function footprintOf(type: BaseBuildingType | CocTrapId): number {
+export function footprintOf(type: BaseItemType): number {
   if (isTrap(type)) return COC_TRAPS[type].footprint;
   if (type === 'GARRISON_BAY') return GARRISON_BAY_FOOTPRINT;
   return COC_BUILDINGS[type].footprint;
@@ -34,7 +36,7 @@ export function footprintOf(type: BaseBuildingType | CocTrapId): number {
 const sizeOf = (item: PlacedItem): number => item.kind === 'OBSTACLE' ? item.size : footprintOf(item.type);
 
 /** How many of a type a Command Center level allows (0 before it unlocks). */
-export function limitAt(type: BaseBuildingType | CocTrapId, km: number): number {
+export function limitAt(type: BaseItemType, km: number): number {
   if (type === 'GARRISON_BAY') return km >= GARRISON_BAY_LEVELS[0]!.km ? 1 : 0;
   return COC_COUNTS_PER_KM[km]?.[type] ?? 0;
 }

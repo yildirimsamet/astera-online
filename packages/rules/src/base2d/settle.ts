@@ -1,7 +1,7 @@
-import { COC_BUILDINGS, type CocLevel } from './cocData.generated.js';
+import { COC_BUILDINGS, COC_TRAPS, type CocLevel } from './cocData.generated.js';
 import { GARRISON_BAY_LEVELS } from './asteraBuildings.js';
 import { freeBuilders, speedUpGems } from './gems.js';
-import type { BaseBuildingType } from './grid.js';
+import { isTrap, type BaseItemType } from './grid.js';
 
 /**
  * LAZY BASE SETTLEMENT (v2 plan §3.6, PE-09). No cron ticks a base: `settleBaseAt` works out
@@ -12,7 +12,7 @@ import type { BaseBuildingType } from './grid.js';
 export type StoredResource = 'ALLOY' | 'CRYSTAL' | 'DEUTERIUM';
 export interface BaseBuilding {
   id: string;
-  type: BaseBuildingType;
+  type: BaseItemType;
   /** 0 = placed, not yet built. */
   level: number;
   /** While upgrading: when the next level is done. The old level keeps working until then, a collector excepted. */
@@ -33,11 +33,12 @@ type Result<C extends string> = { ok: true; state: BaseState } | { ok: false; co
 
 const HOUR = 3_600_000;
 const BOOST = 2;
-const COLLECTS: Partial<Record<BaseBuildingType, StoredResource>> = {
+const COLLECTS: Partial<Record<BaseItemType, StoredResource>> = {
   ALLOY_REFINERY: 'ALLOY', CRYSTAL_EXTRACTOR: 'CRYSTAL', DEUTERIUM_DRILL: 'DEUTERIUM',
 };
 
-export function levelsOf(type: BaseBuildingType): readonly CocLevel[] {
+export function levelsOf(type: BaseItemType): readonly CocLevel[] {
+  if (isTrap(type)) return COC_TRAPS[type].levels;
   return type === 'GARRISON_BAY' ? GARRISON_BAY_LEVELS : COC_BUILDINGS[type].levels;
 }
 const at = (b: BaseBuilding, level = b.level): CocLevel | undefined => levelsOf(b.type)[level - 1];
