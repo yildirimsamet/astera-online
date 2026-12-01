@@ -1,6 +1,6 @@
 import type { ShipType } from '../base2d/ships.js';
 import { destructionPercent, starsOf } from '../base2d/trophies.js';
-import type { SiegeState } from './types.js';
+import type { SiegeState, SiegeTeam } from './types.js';
 
 /**
  * THE OUTCOME (v2 plan §4.3 rule 7). Destruction counts buildings (never walls or traps); each
@@ -15,7 +15,21 @@ export interface SiegeResult {
   stars: number;
   destroyed: Record<string, number>;
   ships: SiegeShipOutcome[];
+  /** The defender's ships that came out (garrison and clan), by release order. */
+  defenders: SiegeShipOutcome[];
   ticks: number;
+}
+
+function outcomes(state: SiegeState, team: SiegeTeam): SiegeShipOutcome[] {
+  const out: SiegeShipOutcome[] = [];
+  for (const u of state.units) {
+    if (u.team !== team) continue;
+    const bodies = state.units.filter((x) => x.drop === u.drop && x.team === team);
+    if (bodies[0] !== u) continue;
+    const left = bodies.reduce((n, x) => n + (x.alive ? x.hp : 0), 0);
+    out.push({ drop: u.drop, ship: u.ship, level: u.level, alive: bodies.some((x) => x.alive), hpLost: (bodies.length * u.maxHp - left) / bodies.length });
+  }
+  return out;
 }
 
 export function siegeResult(state: SiegeState): SiegeResult {
@@ -24,13 +38,8 @@ export function siegeResult(state: SiegeState): SiegeResult {
   const commandCenterDestroyed = state.buildings.some((b) => b.type === 'COMMAND_CENTER' && !b.alive);
   const destroyed: Record<string, number> = {};
   for (const b of state.buildings) destroyed[b.id] = b.alive ? (b.maxHp - b.hp) / b.maxHp : 1;
-  const ships: SiegeShipOutcome[] = [];
-  for (const u of state.units) {
-    if (u.team !== 'ATTACK') continue;
-    const bodies = state.units.filter((x) => x.drop === u.drop && x.team === 'ATTACK');
-    if (bodies[0] !== u) continue;
-    const left = bodies.reduce((n, x) => n + (x.alive ? x.hp : 0), 0);
-    ships.push({ drop: u.drop, ship: u.ship, level: u.level, alive: bodies.some((x) => x.alive), hpLost: (bodies.length * u.maxHp - left) / bodies.length });
-  }
-  return { percent, commandCenterDestroyed, stars: starsOf(percent, commandCenterDestroyed), destroyed, ships, ticks: state.tick };
+  return {
+    percent, commandCenterDestroyed, stars: starsOf(percent, commandCenterDestroyed), destroyed,
+    ships: outcomes(state, 'ATTACK'), defenders: outcomes(state, 'DEFENSE'), ticks: state.tick,
+  };
 }

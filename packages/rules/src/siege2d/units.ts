@@ -1,6 +1,6 @@
 import { COC_TROOP_COMBAT, COC_TROOPS } from '../base2d/cocData.generated.js';
 import { SHIPS, type ShipType } from '../base2d/ships.js';
-import { actDefenses } from './defenses.js';
+import { actDefenses, hurtUnit } from './defenses.js';
 import { flowField, invalidateFields, nextStep } from './flow.js';
 import { actTraps } from './traps.js';
 import { SIEGE } from './setup.js';
@@ -11,6 +11,12 @@ import type { SiegeBuilding, SiegeState, SiegeTeam, SiegeUnit } from './types.js
  * points and DPS by level; speed and reach in CoC units (÷100 = tiles); a blow every `attackMs`.
  */
 const N = SIEGE.size;
+/** Body radius: units strike one another from reach + this. */
+const BODY = 0.5;
+/** An attacker turns on a defending ship this close (CoC `CHAR_VS_CHAR_RADIUS_FOR_ATTACKER`). */
+const RETALIATE = 7;
+/** A Garrison Bay or Clan Hangar lets its ships out when an attacker is this close (plan §3.1). */
+const RELEASE = 10;
 /** Ships a drop puts on the field: a Swarm is five drones (plan §3.5). */
 const BODIES: Partial<Record<ShipType, number>> = { SWARM: 5 };
 
@@ -19,7 +25,7 @@ export function deployShip(state: SiegeState, drop: { ship: ShipType; level: num
   const row = COC_TROOPS[archetype]![drop.level - 1]!;
   const c = COC_TROOP_COMBAT[archetype]!;
   const attackTicks = Math.round((c.attackMs * SIEGE.tickRate) / 1000);
-  const dropIdx = state.drops++;
+  const dropIdx = (drop.team ?? 'ATTACK') === 'ATTACK' ? state.drops++ : state.released++;
   for (let i = 0; i < (BODIES[drop.ship] ?? 1); i++) {
     state.units.push({
       idx: state.units.length, team: drop.team ?? 'ATTACK', ship: drop.ship, level: drop.level, drop: dropIdx, x: drop.x, y: drop.y,
@@ -74,9 +80,59 @@ function moveToward(u: SiegeUnit, tx: number, ty: number): void {
   u.y += (dy / d) * step;
 }
 
+const unitDistSq = (a: SiegeUnit, b: SiegeUnit): number => (a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y);
+
+function nearestFoe(state: SiegeState, u: SiegeUnit, within: number): SiegeUnit | undefined {
+  let best: SiegeUnit | undefined;
+  for (const o of state.units) {
+    if (!o.alive || o.team === u.team) continue;
+    const d = unitDistSq(u, o);
+    if (d <= within * within && (!best || d < unitDistSq(u, best))) best = o;
+  }
+  return best;
+}
+
+/** Fight a ship: strike from reach + body (splashing its side), else close in. */
+function fightUnit(state: SiegeState, u: SiegeUnit, foe: SiegeUnit): void {
+  const reach = u.range + BODY;
+  if (unitDistSq(u, foe) > reach * reach) { moveToward(u, foe.x, foe.y); return; }
+  if (u.cooldown > 0) return;
+  u.cooldown = u.attackTicks;
+  if (u.splash <= 0) { hurtUnit(foe, u.hitDamage); return; }
+  const fx = foe.x, fy = foe.y, r = u.splash * u.splash;
+  for (const o of state.units) if (o.alive && o.team === foe.team && (o.x - fx) * (o.x - fx) + (o.y - fy) * (o.y - fy) <= r) hurtUnit(o, u.hitDamage);
+}
+
+/** A defending ship hunts the nearest attacker, wherever it is. */
+function actDefender(state: SiegeState, u: SiegeUnit): void {
+  if (u.cooldown > 0) u.cooldown--;
+  const kept = u.target?.kind === 'UNIT' ? state.units[u.target.idx] : undefined;
+  const foe = kept?.alive ? kept : nearestFoe(state, u, Number.POSITIVE_INFINITY);
+  u.target = foe ? { kind: 'UNIT', idx: foe.idx } : null;
+  if (foe && u.hitDamage > 0) fightUnit(state, u, foe);
+}
+
+/** Held ships come out at their building once an attacker is near or the building has fallen. */
+function releaseGarrisons(state: SiegeState): void {
+  for (const g of state.garrisons) {
+    if (g.released) continue;
+    const b = state.buildings[g.buildingIdx]!;
+    const near = state.units.some((u) => u.alive && u.team === 'ATTACK' && (u.x - b.cx) * (u.x - b.cx) + (u.y - b.cy) * (u.y - b.cy) <= RELEASE * RELEASE);
+    if (b.alive && !near) continue;
+    g.released = true;
+    for (const ship of g.ships) deployShip(state, { ...ship, x: b.cx, y: b.cy, team: 'DEFENSE' });
+  }
+}
+
 /** One tick of an attacking ship: (re)target, then hit if in reach, else walk the shared path. */
 function actAttacker(state: SiegeState, u: SiegeUnit): void {
   if (u.cooldown > 0) u.cooldown--;
+  if (u.hitDamage > 0) {
+    const kept = u.target?.kind === 'UNIT' ? state.units[u.target.idx] : undefined;
+    const foe = kept?.alive ? kept : nearestFoe(state, u, RETALIATE);
+    if (foe) { u.target = { kind: 'UNIT', idx: foe.idx }; fightUnit(state, u, foe); return; }
+    if (u.target?.kind === 'UNIT') u.target = null;
+  }
   const t = u.target;
   if (!t || (t.kind === 'BUILDING' && !state.buildings[t.idx]!.alive) || (t.kind === 'WALL' && state.walls[t.idx]! <= 0)) {
     const idx = chooseBuilding(state, u);
@@ -115,7 +171,12 @@ export function stepSiege(state: SiegeState): void {
     state.firstDropTick ??= state.tick;
   }
   if (landed > 0) state.pending.splice(0, landed);
-  for (const u of state.units) if (u.alive && u.team === 'ATTACK') actAttacker(state, u);
+  releaseGarrisons(state);
+  for (const u of state.units) {
+    if (!u.alive) continue;
+    if (u.team === 'ATTACK') actAttacker(state, u);
+    else actDefender(state, u);
+  }
   actTraps(state);
   actDefenses(state);
   state.tick++;

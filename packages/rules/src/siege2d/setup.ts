@@ -1,6 +1,7 @@
 import { COC_BUILDINGS, COC_TRAPS } from '../base2d/cocData.generated.js';
 import { footprintOf, GRID } from '../base2d/grid.js';
 import { levelsOf } from '../base2d/settle.js';
+import type { FleetShip } from './drops.js';
 import type { SiegeBuilding, SiegeLayoutItem, SiegeState, SiegeTrap } from './types.js';
 
 export const SIEGE = { tickRate: 30, dt: 1 / 30, maxTicks: 180 * 30, size: GRID.size } as const;
@@ -8,7 +9,13 @@ export const SIEGE = { tickRate: 30, dt: 1 / 30, maxTicks: 180 * 30, size: GRID.
 const isDefense = (b: SiegeLayoutItem): boolean => b.kind === 'BUILDING' && b.type !== 'GARRISON_BAY' && COC_BUILDINGS[b.type].combat !== undefined;
 
 /** The battlefield at tick 0 from a layout the server has already validated (`validateLayout`). */
-export function createSiege(input: { layout: readonly SiegeLayoutItem[]; seed: number; reserve?: number }): SiegeState {
+export function createSiege(input: {
+  layout: readonly SiegeLayoutItem[];
+  seed: number;
+  reserve?: number;
+  /** Ships held in a Garrison Bay or Clan Hangar of the layout, by building id. */
+  garrisons?: readonly { buildingId: string; ships: readonly FleetShip[] }[];
+}): SiegeState {
   const walls = new Float64Array(SIEGE.size * SIEGE.size);
   const wallMaxHp = new Float64Array(SIEGE.size * SIEGE.size);
   const buildings: SiegeBuilding[] = [];
@@ -36,7 +43,11 @@ export function createSiege(input: { layout: readonly SiegeLayoutItem[]; seed: n
       cooldown: 0, targetIdx: -1, revealed: !hidden,
     });
   }
-  return { seed: input.seed, tick: 0, finished: false, buildings, walls, wallMaxHp, traps, units: [], countedBuildings: buildings.length, pending: [], firstDropTick: null, drops: 0, reserve: input.reserve ?? 0, surrendered: false, fields: new Map() };
+  const garrisons = (input.garrisons ?? []).flatMap((g) => {
+    const b = buildings.find((x) => x.id === g.buildingId);
+    return b ? [{ buildingIdx: b.idx, ships: [...g.ships], released: false }] : [];
+  });
+  return { seed: input.seed, tick: 0, finished: false, buildings, walls, wallMaxHp, traps, units: [], countedBuildings: buildings.length, pending: [], firstDropTick: null, drops: 0, reserve: input.reserve ?? 0, garrisons, released: 0, surrendered: false, fields: new Map() };
 }
 
 /** Wall hit points on a tile (0 when there is none or the tile is off the field). */

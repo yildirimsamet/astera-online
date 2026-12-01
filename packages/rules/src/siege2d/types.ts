@@ -1,7 +1,7 @@
 import type { BaseBuildingType, PlacedItem } from '../base2d/grid.js';
 import type { CocTrapId } from '../base2d/cocData.generated.js';
 import type { ShipType } from '../base2d/ships.js';
-import type { PlannedDrop } from './drops.js';
+import type { FleetShip, PlannedDrop } from './drops.js';
 
 /**
  * BASE SIEGE (v2 plan §4, §10.2e): a CoC-model attack on a 42×42 tile base. Pure data; one
@@ -87,6 +87,10 @@ export interface SiegeState {
   /** Drops made so far, and ships the attacker still holds back (the battle ends when none is left and all are down). */
   drops: number;
   reserve: number;
+  /** The defender's held ships (Garrison Bay, Clan Hangar): out once an attacker is near or the building falls. */
+  garrisons: { buildingIdx: number; ships: FleetShip[]; released: boolean }[];
+  /** Defending ships let out so far (their drop numbers). */
+  released: number;
   surrendered: boolean;
   /** Distance fields by `targetIdx:ignoreWalls`, dropped whenever a wall or building falls (flow.ts). */
   fields: Map<string, Float64Array>;
