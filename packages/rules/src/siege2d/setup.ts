@@ -36,7 +36,7 @@ export function createSiege(input: { layout: readonly SiegeLayoutItem[]; seed: n
       cooldown: 0, targetIdx: -1, revealed: !hidden,
     });
   }
-  return { seed: input.seed, tick: 0, finished: false, buildings, walls, wallMaxHp, traps, units: [], countedBuildings: buildings.length, fields: new Map() };
+  return { seed: input.seed, tick: 0, finished: false, buildings, walls, wallMaxHp, traps, units: [], countedBuildings: buildings.length, pending: [], firstDropTick: null, fields: new Map() };
 }
 
 /** Wall hit points on a tile (0 when there is none or the tile is off the field). */

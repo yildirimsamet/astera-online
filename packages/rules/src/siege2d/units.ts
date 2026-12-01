@@ -102,9 +102,16 @@ function actAttacker(state: SiegeState, u: SiegeUnit): void {
   moveToward(u, step.x + 0.5, step.y + 0.5);
 }
 
-/** Advance the siege one tick: ships act in drop order, then traps, then defenses. */
+/** Advance the siege one tick: due drops land, ships act in drop order, then traps, then defenses. */
 export function stepSiege(state: SiegeState): void {
   if (state.finished) return;
+  let landed = 0;
+  while (landed < state.pending.length && state.pending[landed]!.tick <= state.tick) {
+    const drop = state.pending[landed++]!;
+    deployShip(state, drop);
+    state.firstDropTick ??= state.tick;
+  }
+  if (landed > 0) state.pending.splice(0, landed);
   for (const u of state.units) if (u.alive && u.team === 'ATTACK') actAttacker(state, u);
   actTraps(state);
   actDefenses(state);

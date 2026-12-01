@@ -1,6 +1,7 @@
 import type { BaseBuildingType, PlacedItem } from '../base2d/grid.js';
 import type { CocTrapId } from '../base2d/cocData.generated.js';
 import type { ShipType } from '../base2d/ships.js';
+import type { PlannedDrop } from './drops.js';
 
 /**
  * BASE SIEGE (v2 plan §4, §10.2e): a CoC-model attack on a 42×42 tile base. Pure data; one
@@ -78,6 +79,9 @@ export interface SiegeState {
   units: SiegeUnit[];
   /** Buildings that count toward destruction % (walls and traps never do). */
   countedBuildings: number;
+  /** Drops not yet on the field, in order; and the tick of the first one (the commit), null before. */
+  pending: PlannedDrop[];
+  firstDropTick: number | null;
   /** Distance fields by `targetIdx:ignoreWalls`, dropped whenever a wall or building falls (flow.ts). */
   fields: Map<string, Float64Array>;
 }
