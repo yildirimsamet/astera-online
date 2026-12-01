@@ -1,0 +1,38 @@
+import { createCombatSim, simulateBattle, stepCombatSim } from '../../packages/rules/src/combat2d/index.js';
+import { detAtan2 } from '../../packages/rules/src/combat2d/detMath.js';
+import { SCENARIOS } from '../../packages/rules/test/fixtures/combat2dScenarios.js';
+
+/**
+ * EVERY TICK, EVERY BIT. Hashes the exact IEEE 754 bits of each ship's position, velocity,
+ * heading, hull and shield and both domes after every tick, plus the recorded replay bytes.
+ * Runs unchanged in Node and in each browser; the tool compares the outputs.
+ */
+const view = new DataView(new ArrayBuffer(8));
+function trace(): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [name, build] of Object.entries(SCENARIOS)) {
+    let h = 0x811c9dc5;
+    const mix = (n: number): void => { h = Math.imul(h ^ n, 0x01000193); };
+    const bits = (v: number): void => { view.setFloat64(0, v); mix(view.getUint32(0)); mix(view.getUint32(4)); };
+    const state = createCombatSim(build());
+    while (!state.finished) {
+      stepCombatSim(state);
+      bits(state.aegis.A.shield); bits(state.aegis.B.shield);
+      for (const s of state.ships) { bits(s.x); bits(s.y); bits(s.vx); bits(s.vy); bits(s.angle); bits(s.hp); bits(s.shield); mix(s.alive ? 1 : 0); }
+    }
+    const replay = JSON.stringify(simulateBattle(build(), { record: true }).replay);
+    for (let i = 0; i < replay.length; i++) mix(replay.charCodeAt(i));
+    out[name] = `${(h >>> 0).toString(16).padStart(8, '0')}@${String(state.tick)}`;
+  }
+  // The raw Math.atan2 of these same inputs differs across the four engines (measured 2026-12-02).
+  let seed = 12345, h = 0x811c9dc5;
+  const next = (): number => { seed = (Math.imul(seed, 1103515245) + 12345) >>> 0; return (seed / 4294967296) * 2000 - 1000; };
+  for (let i = 0; i < 200_000; i++) {
+    view.setFloat64(0, detAtan2(next(), next()));
+    h = Math.imul(h ^ view.getUint32(0), 0x01000193);
+    h = Math.imul(h ^ view.getUint32(4), 0x01000193);
+  }
+  out['detAtan2 200k'] = (h >>> 0).toString(16).padStart(8, '0');
+  return out;
+}
+(globalThis as { __combat2dTrace?: () => Record<string, string> }).__combat2dTrace = trace;

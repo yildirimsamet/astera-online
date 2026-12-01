@@ -1,14 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-  createCombatSim,
-  createStackInput,
-  emptyFleetCounts,
-  hashSimState,
-  runCombatSim,
-  simulateBattle,
-  type CombatSimConfig,
-  type FleetCounts,
-} from '../src/combat2d/index.js';
+import { createCombatSim, hashSimState, runCombatSim, simulateBattle } from '../src/combat2d/index.js';
+import { SCENARIOS } from './fixtures/combat2dScenarios.js';
 
 /**
  * GOLDEN OUTCOMES. These hashes pin the exact result of fixed battles so a refactor
@@ -16,57 +8,6 @@ import {
  * deliberate balance or rule change WILL move them: re-record them in the same
  * commit and say so in its message.
  */
-function fleet(partial: Partial<FleetCounts>): FleetCounts {
-  return { ...emptyFleetCounts(), ...partial };
-}
-
-const SCENARIOS: Record<string, () => CombatSimConfig> = {
-  epic200v200: () => ({
-    stacks: [
-      createStackInput('A', 'pA', 'sA', fleet({ SHIELD: 25, SNIPER: 30, ASSASSIN: 25, SWARM: 50, BOMBER: 25, REPAIR: 15, VORTEX: 15, EMP: 15 })),
-      createStackInput('B', 'pB', 'sB', fleet({ SHIELD: 22, SNIPER: 32, ASSASSIN: 28, SWARM: 50, BOMBER: 24, REPAIR: 16, VORTEX: 14, EMP: 14 })),
-    ],
-  }),
-  siegeAegisTurrets: () => ({
-    stacks: [
-      createStackInput('A', 'att', 'att', fleet({ EMP: 3, BOMBER: 5, SNIPER: 4, SHIELD: 2 })),
-      createStackInput('B', 'def', 'def', fleet({ SHIELD: 2, SNIPER: 3, THORN: 3, HARPOON: 4, BASTION: 1 })),
-    ],
-    aegis: { B: { maxShield: 1200 } },
-  }),
-  stealthAndTaunt: () => ({
-    formations: { A: 'WING_PINCER', B: 'BACK_GUARD' },
-    stacks: [
-      createStackInput('A', 'a', 'a', fleet({ ASSASSIN: 12, SWARM: 30 })),
-      createStackInput('B', 'b', 'b', fleet({ SHIELD: 4, SNIPER: 6, REPAIR: 3, THORN: 2 })),
-    ],
-  }),
-  retreatAndWounds: () => ({
-    stacks: [
-      createStackInput('A', 'a', 'a', fleet({ SHIELD: 6, BOMBER: 8, VORTEX: 3 }), { retreatThreshold: 0.5 }),
-      createStackInput('B', 'b', 'b', fleet({ SNIPER: 10, REPAIR: 4, EMP: 2 }), {
-        retreatThreshold: 0.25,
-        wounds: [{ hull: 'SNIPER', count: 10, damageBp: 4000 }, { hull: 'REPAIR', count: 4, damageBp: 2000 }],
-      }),
-    ],
-  }),
-  multiOwnerJoint: () => ({
-    stacks: [
-      createStackInput('A', 'raider1', 'r1', fleet({ SWARM: 40, ASSASSIN: 4 })),
-      createStackInput('A', 'raider2', 'r2', fleet({ SNIPER: 6, EMP: 2 }), { retreatThreshold: 0.5 }),
-      createStackInput('B', 'host', 'host', fleet({ SHIELD: 3, BOMBER: 4, BASTION: 1 })),
-      createStackInput('B', 'ally', 'ally', fleet({ REPAIR: 3, SNIPER: 3 })),
-    ],
-    aegis: { B: { maxShield: 600 } },
-  }),
-  turtleOverheat: () => ({
-    stacks: [
-      createStackInput('A', 'a', 'a', fleet({ SHIELD: 10, REPAIR: 8 })),
-      createStackInput('B', 'b', 'b', fleet({ SHIELD: 10, REPAIR: 8 })),
-    ],
-  }),
-};
-
 /** Re-recorded at step 2.1b-6 for two battles only: multiOwnerJoint (a side now spawns as one
  *  fleet, B10) and stealthAndTaunt (one spawn order for every formation, B11). The four
  *  single-stack STANDARD battles held, so the STANDARD layout moved to data unchanged.

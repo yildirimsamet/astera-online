@@ -5,6 +5,7 @@ import { forEachInRadius } from './grid.js';
 import { otherTeam, selectRepairAllyUnified, shipBp } from './targeting.js';
 import { canonicalAngleDiff, type ShipTurn } from './turn.js';
 import type { CombatSimState } from './types.js';
+import { detAtan2 } from './detMath.js';
 
 // Support role (Şifacı): its steering and the committed heals.
 
@@ -63,7 +64,7 @@ export function steerSupportShip(state: CombatSimState, turn: ShipTurn): boolean
         ctx.nextVy[i] = s.vy * Math.max(0, 1 - dt * 8.5);
       }
 
-      const faceAngle = Math.atan2(ally.y - s.y, ally.x - s.x);
+      const faceAngle = detAtan2(ally.y - s.y, ally.x - s.x);
       const angDiff = canonicalAngleDiff(faceAngle, s.angle);
       const maxTurn = bp.mobility.turnRate * dt;
       ctx.nextAngle[i] = s.angle + Math.max(-maxTurn, Math.min(maxTurn, angDiff));

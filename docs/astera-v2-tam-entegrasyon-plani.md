@@ -329,10 +329,15 @@ Son mevcut migration `0275_rift_hour.sql`'dir. Eski tablolara yıkıcı `DROP` u
 - combat-v6'da commit'lenmemiş `apps/server/test/combat2d-world-battle.test.ts` (2.3d) bilinçli olarak taşınmadı.
 - combat-v6'nın defteri `docs/muharebe-temel-plani-2026-11-27.md` geçmiş olarak geldi; motor kararlarının gerekçesi orada (§8.5–8.10).
 
+### 10.2c Belirlilik kuralları (kalıcı; Faz 2 `BASE_SIEGE` kodu da uyar)
+- Savaş koduna `Math.atan2/sin/cos/tan/exp/log/pow/hypot/cbrt/…`, `**` ve `Math.random` girmez; gerekirse `detMath.ts`'e aritmetikle yazılır. Tarama testi şimdilik yalnız `src/combat2d/`'yi tarar → Faz 2'de yeni savaş klasörleri (ör. üs yol bulma) taramaya **eklenecek**.
+- `sqrt`, `+ − × ÷`, `Math.round/floor/ceil/min/max/abs/sign/imul` serbest (IEEE ile kesin; JS FMA birleştirmesi yapmaz).
+- Her motor değişikliğinden sonra `node tools/combat2d-cross-engine.mjs` (Playwright WebKit+Firefox `~/.cache/ms-playwright`'a kurulu). **Faz 7'ye:** gerçek cihazda (S22 Android + bir iPhone) aynı hash.
+
 ### 10.3 Faz 0 alt adımları
 | # | İş | Doğrulama | Durum |
 | :-- | :-- | :-- | :-- |
 | 0.1 | Worktree `blindspace-astera-v2` (`feat/astera-v2` @ `1fcab49d`), plan `docs/` altında, bu defter | commit | ✅ |
 | 0.2 | `feat/combat-2d-core` (283811ee) v2 dalına **birleştirildi** (çakışmasız; ortak taban 96a0b978). Neden kopyalama değil: 8 gemi v1 `HULLS`/`HullId`'de (`PHYSICAL` ailesi) durunca yara (`HpDamageLot`), `shipCanFight`, Tamirhane ve `units` tablosu değişmeden çalışır (owner: yaralar + Tamirhane kalır) | typecheck rules/server/web 0; combat2d + adaptör testleri 9 dosya 77/77 | ✅ |
-| 0.3 | Belirlilik denemesi (4 motor hash) | aynı hash ya da Int32 kararı | ⏳ |
+| 0.3 | **Belirlilik kanıtlandı → motor double kalır, §4.1 Int32 yeniden yazımı YAPILMAZ.** Motorun tek belirsiz çağrısı `Math.atan2`'ydi (6 yer; sin/cos/exp/pow yok). Yerine `combat2d/detMath.ts` `detAtan2` (fdlibm, yalnız aritmetik). Ölçüm: ham `Math.atan2/sin/exp` aynı 200k girdide Node, Chromium, WebKit, Firefox'ta **farklı** sonuç veriyor (Node ≠ Chromium bile); `detAtan2` dördünde aynı (`71b9f778`, fdlibm ile bit bit aynı). 6 golden savaş her tick'te (konum/hız/açı/can/kalkan bitleri + replay baytları) dört motorda aynı. Golden hash'ler değişmedi | `test/combat2d-determinism.test.ts` (sapma <1e-15, eksenler/±0 birebir, motor kaynağında yasaklı `Math.*`/`**` taraması); `node tools/combat2d-cross-engine.mjs` → ALL ENGINES AGREE | ✅ |
 | 0.4 | `V2_FEATURE_FLAGS` + `ASTERA_ENGINE_MODE=v2` worker/migrate kapısı (§5.1, §8/3) | testler | ⏳ |

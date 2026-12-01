@@ -1,6 +1,7 @@
 import { COMBAT2D_CONSTANTS, isInsideShieldArc, resolveArmorDamage } from './constants.js';
 import { shipBp } from './targeting.js';
 import type { CombatSimState, SimEvent, SimShip, TeamId } from './types.js';
+import { detAtan2 } from './detMath.js';
 
 export function emitEvent(state: CombatSimState, event: SimEvent): void {
   if (state.recordEvents) {
@@ -71,7 +72,7 @@ export function applyDamageToShip(
 
   // Layer 1: Directional Energy Shield
   if (target.shield > 0 && remaining > 0) {
-    const incomingAngle = Math.atan2(originY - target.y, originX - target.x);
+    const incomingAngle = detAtan2(originY - target.y, originX - target.x);
     const hitsShield = isInsideShieldArc(target.angle, incomingAngle, targetBp.defense.shieldArcDeg);
     if (hitsShield) {
       const prevShield = target.shield;

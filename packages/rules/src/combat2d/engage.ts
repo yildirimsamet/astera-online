@@ -4,6 +4,7 @@ import { forEachInRadius } from './grid.js';
 import { otherTeam, selectTargetUnified, shipBp } from './targeting.js';
 import { canonicalAngleDiff, type ShipTurn } from './turn.js';
 import type { CombatSimState } from './types.js';
+import { detAtan2 } from './detMath.js';
 
 // Combat and control roles: siege an intact Aegis dome, or pick a target, close in and fire.
 
@@ -25,7 +26,7 @@ export function steerCombatShip(state: CombatSimState, turn: ShipTurn): void {
     const ddx = domePt.x - s.x;
     const ddy = domePt.y - s.y;
     const dDist = fastDist(ddx, ddy) || 0.001;
-    const aimAngle = Math.atan2(ddy, ddx);
+    const aimAngle = detAtan2(ddy, ddx);
     const angDiff = canonicalAngleDiff(aimAngle, s.angle);
     const maxTurn = bp.mobility.turnRate * dt;
     ctx.nextAngle[i] = s.angle + Math.max(-maxTurn, Math.min(maxTurn, angDiff));
@@ -101,7 +102,7 @@ export function steerCombatShip(state: CombatSimState, turn: ShipTurn): void {
       const pd = fastDist(pdx, pdy) || 0.001;
       ctx.nextVx[i] = s.vx + ((pdx / pd) * effectiveSpeed - s.vx) * Math.min(1, dt * 7.5);
       ctx.nextVy[i] = s.vy + ((pdy / pd) * effectiveSpeed - s.vy) * Math.min(1, dt * 7.5);
-      ctx.nextAngle[i] = Math.atan2(pdy, pdx);
+      ctx.nextAngle[i] = detAtan2(pdy, pdx);
     } else if (td.enemyAliveCount > 0 && bp.mobility.behavior === 'CHARGE') {
       const holdX = arenaW * 0.5 - dir * 1.4;
       const dxCenter = holdX - s.x;
@@ -166,7 +167,7 @@ export function steerCombatShip(state: CombatSimState, turn: ShipTurn): void {
   const mdx = moveX - s.x;
   const mdy = moveY - s.y;
   const mDist = fastDist(mdx, mdy) || 0.001;
-  const aimAngle = dist <= effectiveRange ? Math.atan2(dy, dx) : Math.atan2(mdy, mdx);
+  const aimAngle = dist <= effectiveRange ? detAtan2(dy, dx) : detAtan2(mdy, mdx);
   const angDiff = canonicalAngleDiff(aimAngle, s.angle);
   const maxTurn = bp.mobility.turnRate * dt;
   ctx.nextAngle[i] = s.angle + Math.max(-maxTurn, Math.min(maxTurn, angDiff));
