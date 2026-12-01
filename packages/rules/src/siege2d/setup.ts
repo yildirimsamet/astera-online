@@ -40,7 +40,7 @@ export function createSiege(input: {
     buildings.push({
       idx: buildings.length, id: item.id, type: item.type, level: item.level, x: item.x, y: item.y, size,
       cx: item.x + size / 2, cy: item.y + size / 2, hp, maxHp: hp, alive: true, isDefense: isDefense(item),
-      cooldown: 0, targetIdx: -1, revealed: !hidden,
+      cooldown: 0, targetIdx: -1, revealed: !hidden, locked: 0, slowed: 0,
     });
   }
   const garrisons = (input.garrisons ?? []).flatMap((g) => {

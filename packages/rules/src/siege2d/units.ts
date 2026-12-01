@@ -19,19 +19,36 @@ const RETALIATE = 7;
 const RELEASE = 10;
 /** Ships a drop puts on the field: a Swarm is five drones (plan §3.5). */
 const BODIES: Partial<Record<ShipType, number>> = { SWARM: 5 };
+/**
+ * PLAN §3.5 ROLES on top of the archetype. SNIPER keeps the Archer's CoC reach (3.5), not the
+ * plan's 7.8, and SHIELD has no extra front shield here: CoC numbers win (owner 2026-12-02).
+ */
+const ROLE: Partial<Record<ShipType, { jumper?: true; wallMult?: number; stealth?: number; blowEffect?: 'EMP' | 'VORTEX' }>> = {
+  SWARM: { jumper: true },
+  BOMBER: { wallMult: 4 },
+  ASSASSIN: { stealth: 5 * 30 },
+  VORTEX: { blowEffect: 'VORTEX' },
+  EMP: { wallMult: 3, blowEffect: 'EMP' },
+};
+/** An EMP blow locks defenses within 2.6 tiles for 2 s; a Vortex blow halves the reload of those within 2 tiles for 3 s. */
+const EMP_LOCK = { radius: 2.6, ticks: 2 * 30 };
+const VORTEX_SLOW = { radius: 2, ticks: 3 * 30 };
 
 export function deployShip(state: SiegeState, drop: { ship: ShipType; level: number; x: number; y: number; hpLost?: number; team?: SiegeTeam }): void {
   const archetype = SHIPS[drop.ship].archetype;
   const row = COC_TROOPS[archetype]![drop.level - 1]!;
   const c = COC_TROOP_COMBAT[archetype]!;
   const attackTicks = Math.round((c.attackMs * SIEGE.tickRate) / 1000);
+  const role = ROLE[drop.ship] ?? {};
   const dropIdx = (drop.team ?? 'ATTACK') === 'ATTACK' ? state.drops++ : state.released++;
   for (let i = 0; i < (BODIES[drop.ship] ?? 1); i++) {
     state.units.push({
       idx: state.units.length, team: drop.team ?? 'ATTACK', ship: drop.ship, level: drop.level, drop: dropIdx, x: drop.x, y: drop.y,
       hp: Math.max(1, row.hp - (drop.hpLost ?? 0)), maxHp: row.hp, alive: true,
       speed: c.speed / 100, range: c.range / 100, attackTicks, hitDamage: (row.dps * c.attackMs) / 1000, splash: c.splash / 100,
-      jumper: c.jumper, prefersDefense: c.prefersDefense, cooldown: 0, target: null,
+      jumper: c.jumper || role.jumper === true, prefersDefense: c.prefersDefense,
+      wallMult: role.wallMult ?? 1, healer: row.dps < 0, stealth: role.stealth ?? 0, blowEffect: role.blowEffect ?? null,
+      cooldown: 0, target: null,
     });
   }
 }
@@ -63,6 +80,17 @@ function damageBuilding(state: SiegeState, b: SiegeBuilding, amount: number): vo
   if (!b.alive) return;
   b.hp -= amount;
   if (b.hp <= 0) { b.hp = 0; b.alive = false; invalidateFields(state); }
+}
+
+/** What a blow does to defenses around the striker (EMP lock, Vortex slow). */
+function blowAftermath(state: SiegeState, u: SiegeUnit): void {
+  if (!u.blowEffect) return;
+  const effect = u.blowEffect === 'EMP' ? EMP_LOCK : VORTEX_SLOW;
+  for (const b of state.buildings) {
+    if (!b.alive || !b.isDefense || edgeDistSq(u.x, u.y, b.x, b.y, b.size, b.size) > effect.radius * effect.radius) continue;
+    if (u.blowEffect === 'EMP') b.locked = Math.max(b.locked, effect.ticks);
+    else b.slowed = Math.max(b.slowed, effect.ticks);
+  }
 }
 
 function damageWall(state: SiegeState, tile: number, amount: number): void {
@@ -98,6 +126,7 @@ function fightUnit(state: SiegeState, u: SiegeUnit, foe: SiegeUnit): void {
   if (unitDistSq(u, foe) > reach * reach) { moveToward(u, foe.x, foe.y); return; }
   if (u.cooldown > 0) return;
   u.cooldown = u.attackTicks;
+  blowAftermath(state, u);
   if (u.splash <= 0) { hurtUnit(foe, u.hitDamage); return; }
   const fx = foe.x, fy = foe.y, r = u.splash * u.splash;
   for (const o of state.units) if (o.alive && o.team === foe.team && (o.x - fx) * (o.x - fx) + (o.y - fy) * (o.y - fy) <= r) hurtUnit(o, u.hitDamage);
@@ -124,8 +153,36 @@ function releaseGarrisons(state: SiegeState): void {
   }
 }
 
+/**
+ * A Repair ship (CoC Healer): goes to the nearest hurt ship of its side (else the nearest one) and,
+ * in reach, restores |DPS| × reload to every ship of its side within its splash of that one. It
+ * never heals another Repair ship and never strikes.
+ */
+function actHealer(state: SiegeState, u: SiegeUnit): void {
+  if (u.cooldown > 0) u.cooldown--;
+  let best: SiegeUnit | undefined;
+  let hurt = false;
+  for (const o of state.units) {
+    if (!o.alive || o.team !== u.team || o.healer) continue;
+    const isHurt = o.hp < o.maxHp;
+    if (!best || (isHurt && !hurt) || (isHurt === hurt && unitDistSq(u, o) < unitDistSq(u, best))) { best = o; hurt = isHurt; }
+  }
+  u.target = best ? { kind: 'UNIT', idx: best.idx } : null;
+  if (!best) return;
+  const reach = u.range + BODY;
+  if (unitDistSq(u, best) > reach * reach) { moveToward(u, best.x, best.y); return; }
+  if (!hurt || u.cooldown > 0) return;
+  u.cooldown = u.attackTicks;
+  const r = u.splash * u.splash, bx = best.x, by = best.y;
+  for (const o of state.units) {
+    if (o.alive && o.team === u.team && !o.healer && (o.x - bx) * (o.x - bx) + (o.y - by) * (o.y - by) <= r) o.hp = Math.min(o.maxHp, o.hp - u.hitDamage);
+  }
+}
+
 /** One tick of an attacking ship: (re)target, then hit if in reach, else walk the shared path. */
 function actAttacker(state: SiegeState, u: SiegeUnit): void {
+  if (u.stealth > 0) u.stealth--;
+  if (u.healer) { actHealer(state, u); return; }
   if (u.cooldown > 0) u.cooldown--;
   if (u.hitDamage > 0) {
     const kept = u.target?.kind === 'UNIT' ? state.units[u.target.idx] : undefined;
@@ -143,13 +200,13 @@ function actAttacker(state: SiegeState, u: SiegeUnit): void {
   if (u.target.kind === 'WALL') {
     const wx = u.target.idx % N, wy = (u.target.idx - wx) / N;
     if (edgeDistSq(u.x, u.y, wx, wy, 1, 1) <= reach) {
-      if (u.cooldown === 0) { damageWall(state, u.target.idx, u.hitDamage); u.cooldown = u.attackTicks; }
+      if (u.cooldown === 0) { damageWall(state, u.target.idx, u.hitDamage * u.wallMult); u.cooldown = u.attackTicks; blowAftermath(state, u); }
     } else moveToward(u, wx + 0.5, wy + 0.5);
     return;
   }
   const b = state.buildings[u.target.idx]!;
   if (edgeDistSq(u.x, u.y, b.x, b.y, b.size, b.size) <= reach) {
-    if (u.cooldown === 0) { damageBuilding(state, b, u.hitDamage); u.cooldown = u.attackTicks; }
+    if (u.cooldown === 0) { damageBuilding(state, b, u.hitDamage); u.cooldown = u.attackTicks; blowAftermath(state, u); }
     return;
   }
   const step = nextStep(flowField(state, b.idx, u.jumper), u.x, u.y);
@@ -182,7 +239,7 @@ export function stepSiege(state: SiegeState): void {
   state.tick++;
   const allDown = state.countedBuildings > 0 && state.buildings.every((b) => !b.alive);
   const spent = state.firstDropTick !== null && state.pending.length === 0 && state.reserve === 0
-    && !state.units.some((u) => u.alive && u.team === 'ATTACK');
+    && !state.units.some((u) => u.alive && u.team === 'ATTACK' && !u.healer);
   if (state.tick >= SIEGE.maxTicks || allDown || spent) state.finished = true;
 }
 

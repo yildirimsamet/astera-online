@@ -8,7 +8,8 @@ import type { SiegeBuilding, SiegeState, SiegeUnit } from './types.js';
  * ship while that ship stays alive and inside, else takes the nearest one (ties by drop order).
  * A blow lands at once (the shell's flight is the client's picture) for DPS × reload, splashing
  * every attacker within the splash radius of the mark. A hidden one wakes when a ship comes
- * within its trigger radius.
+ * within its trigger radius. An EMP-locked defense waits; a Vortex-slowed one reloads at half speed;
+ * an Assassin in its first 5 s is seen only by the Thorn.
  */
 const sq = (v: number): number => v * v;
 const distSq = (b: SiegeBuilding, u: SiegeUnit): number => (u.x - b.cx) * (u.x - b.cx) + (u.y - b.cy) * (u.y - b.cy);
@@ -36,10 +37,13 @@ function actDefense(state: SiegeState, b: SiegeBuilding): void {
     b.revealed = true;
     invalidateFields(state);
   }
+  if (b.locked > 0) { b.locked--; return; }
+  if (b.slowed > 0) b.slowed--;
   const max = sq(weapon.range / 100);
   const min = sq(weapon.minRange / 100);
-  const fits = (u: SiegeUnit): boolean => { const d = distSq(b, u); return d <= max && d >= min; };
-  if (b.cooldown > 0) b.cooldown--;
+  const seesStealth = b.type === 'THORN';
+  const fits = (u: SiegeUnit): boolean => { const d = distSq(b, u); return d <= max && d >= min && (u.stealth === 0 || seesStealth); };
+  if (b.cooldown > 0 && (b.slowed === 0 || state.tick % 2 === 0)) b.cooldown--;
   const kept = b.targetIdx >= 0 ? state.units[b.targetIdx] : undefined;
   if (!kept?.alive || !fits(kept)) {
     let best: SiegeUnit | undefined;

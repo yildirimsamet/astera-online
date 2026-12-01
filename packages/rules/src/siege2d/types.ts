@@ -28,6 +28,9 @@ export interface SiegeBuilding {
   targetIdx: number;
   /** A hidden defense (Arc Pylon) shows itself and fights only once revealed. */
   revealed: boolean;
+  /** Ticks an EMP blow keeps it from firing; ticks a Vortex blow halves its reload. */
+  locked: number;
+  slowed: number;
 }
 
 export interface SiegeTrap {
@@ -64,6 +67,12 @@ export interface SiegeUnit {
   jumper: boolean;
   /** Goes for defenses before anything else. */
   prefersDefense: boolean;
+  /** Plan §3.5 roles: wall damage multiplier; heals instead of fighting; ticks unseen by defenses (the Thorn sees);
+   *  what its blows do to defenses nearby. */
+  wallMult: number;
+  healer: boolean;
+  stealth: number;
+  blowEffect: 'EMP' | 'VORTEX' | null;
   cooldown: number;
   /** What it is going for: a building index, a wall tile (y·size + x), a unit, or nothing. */
   target: { kind: 'BUILDING' | 'WALL' | 'UNIT'; idx: number } | null;
