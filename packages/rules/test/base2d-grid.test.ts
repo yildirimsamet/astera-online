@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GRID, canDeployAt, deployMask, footprintOf, validateLayout, type PlacedItem } from '../src/base2d/grid.js';
+import { GRID, canDeployAt, deployMask, footprintOf, isBaseItemType, validateLayout, type PlacedItem } from '../src/base2d/grid.js';
 
 /**
  * v2 STEP 1.3 (plan §3.1, §10.4). The 42×42 field: a 36×36 build area inside a 3-tile deploy strip.
@@ -21,6 +21,11 @@ describe('base2d grid', () => {
     expect(footprintOf('PLASMA_MINE')).toBe(1);
     expect(footprintOf('EMP_TRAP')).toBe(2);
     expect(footprintOf('GARRISON_BAY')).toBe(3);
+  });
+
+  it('tells a known building, wall or trap type from any other string (for parsing what the wire brings)', () => {
+    for (const t of ['COMMAND_CENTER', 'ENERGY_WALL', 'PLASMA_MINE', 'GARRISON_BAY']) expect(isBaseItemType(t)).toBe(true);
+    for (const t of ['', 'DEBRIS', 'command_center', 'toString', '__proto__']) expect(isBaseItemType(t)).toBe(false);
   });
 
   it('accepts a legal layout', () => {

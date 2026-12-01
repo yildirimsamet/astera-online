@@ -85,6 +85,7 @@ import { registerCosmeticRoutes } from './routes/cosmetics.js';
 import { registerPaddleRoutes } from './routes/paddle.js';
 import { registerPolarRoutes } from './routes/polar.js';
 import { registerShopierRoutes } from './routes/shopier.js';
+import { registerV2BaseRoutes } from './routes/v2/base.js';
 import { Presence } from './services/presence.js';
 import { Projections } from './services/projections.js';
 import { RateLimitBackend } from './services/rateLimitBackend.js';
@@ -627,6 +628,7 @@ export function buildApp(opts: BuildAppOptions): BuiltApp {
     registerPaddleRoutes(app, opts.env);
     registerPolarRoutes(app, opts.env);
     registerShopierRoutes(app, opts.env);
+    if (opts.env.ASTERA_ENGINE_MODE === 'v2') registerV2BaseRoutes(app);
   });
 
   return {

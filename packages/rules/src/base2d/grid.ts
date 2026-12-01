@@ -27,6 +27,10 @@ export type LayoutError =
 
 export const isTrap = (type: BaseItemType): type is CocTrapId => Object.hasOwn(COC_TRAPS, type);
 
+/** A known building, wall or trap type — for parsing what comes over the wire. */
+export const isBaseItemType = (v: string): v is BaseItemType =>
+  v === 'GARRISON_BAY' || Object.hasOwn(COC_BUILDINGS, v) || Object.hasOwn(COC_TRAPS, v);
+
 export function footprintOf(type: BaseItemType): number {
   if (isTrap(type)) return COC_TRAPS[type].footprint;
   if (type === 'GARRISON_BAY') return GARRISON_BAY_FOOTPRINT;

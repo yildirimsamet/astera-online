@@ -1,0 +1,30 @@
+import { z } from 'zod';
+import { SHIP_TYPES, isBaseItemType } from '@astera/rules/base2d';
+
+/** The v2 base as the server sends it (`GET /api/v2/base` and every base mutation, plan §6.2). */
+const resources = z.object({ ALLOY: z.number(), CRYSTAL: z.number(), DEUTERIUM: z.number() });
+const building = z.object({
+  id: z.string(),
+  type: z.string().refine(isBaseItemType),
+  level: z.number().int().nonnegative(),
+  upgradeEndsAt: z.number().optional(),
+  stockUnits: z.number().optional(),
+});
+export const baseDocSchema = z.object({
+  econ: z.object({ buildings: z.array(building), resources, gems: z.number(), boostUntil: z.number(), settledAt: z.number() }),
+  placed: z.record(z.string(), z.object({ x: z.number(), y: z.number() })),
+  obstacles: z.array(z.object({ id: z.string(), type: z.string(), x: z.number(), y: z.number(), size: z.number() })),
+  army: z.array(z.object({ ship: z.enum(SHIP_TYPES), level: z.number(), hpLost: z.number() })),
+  nextId: z.number(),
+});
+export const baseViewSchema = z.object({
+  km: z.number(),
+  trophies: z.number(),
+  shieldUntil: z.string().nullable(),
+  guardUntil: z.string().nullable(),
+  sector: z.object({ x: z.number(), y: z.number() }),
+  version: z.number(),
+  serverNow: z.number(),
+  doc: baseDocSchema,
+});
+export type BaseViewWire = z.infer<typeof baseViewSchema>;
