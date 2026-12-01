@@ -23,6 +23,8 @@ import {
   uuid,
   type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
+import type { ArmyShip, BaseDoc, LayoutItem } from '@astera/rules/base2d';
+import type { DropCommand } from '@astera/rules/siege2d';
 import type { AppliedCapsule, AsteroidSpec, CapsuleId, FleetSizeClass, HpDamageLots, MigrationCargo, MoonRarity, PirateSpec, StarterBattleRecord, WorldBody } from '@astera/rules';
 import type {
   BattleReplayData,
@@ -6368,4 +6370,81 @@ export const moonScans = pgTable('moon_scans', {
 }, (t) => [
   index('moon_scans_scanner_idx').on(t.scannerPlayerId, t.scannedAt.desc()),
   index('moon_scans_scanner_planet_idx').on(t.scannerPlanetId, t.scannedAt.desc()),
+]);
+
+/**
+ * ASTERA v2 (plan §6.1, notebook §10.2f). One permanent base per account: the whole base is one
+ * document the rules functions read and write under this row's lock; beside it only what other
+ * players' searches read (KM, trophies, shield, sector) and the raid that is landing on it now.
+ */
+export const v2Bases = pgTable('v2_bases', {
+  accountId: uuid('account_id').primaryKey().references(() => accounts.id, { onDelete: 'cascade' }),
+  doc: jsonb('doc').$type<BaseDoc>().notNull(),
+  km: integer('km').notNull().default(1),
+  trophies: integer('trophies').notNull().default(0),
+  shieldUntil: timestamp('shield_until', { withTimezone: true }),
+  guardUntil: timestamp('guard_until', { withTimezone: true }),
+  /** Where the base sits on the 8×8 sector grid; flight time comes from the distance (plan §4.3-1). */
+  sectorX: integer('sector_x').notNull(),
+  sectorY: integer('sector_y').notNull(),
+  underAttackRaidId: uuid('under_attack_raid_id'),
+  /** Bumped on every write, so a client can tell a stale view. */
+  version: integer('version').notNull().default(0),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  check('v2_bases_km', sql`${t.km} between 1 and 10`),
+  check('v2_bases_trophies', sql`${t.trophies} >= 0`),
+  check('v2_bases_sector', sql`${t.sectorX} between 0 and 7 and ${t.sectorY} between 0 and 7`),
+  index('v2_bases_trophies_idx').on(t.trophies),
+  index('v2_bases_sector_idx').on(t.sectorX, t.sectorY),
+]);
+
+/** Every gem in or out (gems are sold for money, owner 2026-12-02): the balance after each line. */
+export const v2GemLedger = pgTable('v2_gem_ledger', {
+  id: bigserial('id', { mode: 'number' }).primaryKey(),
+  accountId: uuid('account_id').notNull().references(() => accounts.id, { onDelete: 'cascade' }),
+  delta: integer('delta').notNull(),
+  balance: integer('balance').notNull(),
+  reason: text('reason').notNull(),
+  ref: text('ref'),
+  at: timestamp('at', { withTimezone: true }).notNull(),
+}, (t) => [
+  check('v2_gem_ledger_balance', sql`${t.balance} >= 0`),
+  index('v2_gem_ledger_account_idx').on(t.accountId, t.at),
+]);
+
+export type V2RaidStatus = 'IN_FLIGHT' | 'ORBIT_READY' | 'SCOUTING' | 'ACTIVE' | 'RESOLVED' | 'RETURNING' | 'COMPLETED' | 'ABORTED';
+/** What the siege was fought on, frozen at commit: the defender's layout and held ships. */
+export interface V2RaidSnapshot { layout: LayoutItem[]; garrisons: { buildingId: string; ships: ArmyShip[] }[] }
+
+/** A live raid (plan §4.3): flight → orbit → scout → live drop → result → flight home. */
+export const v2Raids = pgTable('v2_raids', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  engineVersion: text('engine_version').notNull().default('v2.1'),
+  attackerAccountId: uuid('attacker_account_id').notNull().references(() => accounts.id, { onDelete: 'cascade' }),
+  defenderAccountId: uuid('defender_account_id').notNull().references(() => accounts.id, { onDelete: 'cascade' }),
+  status: text('status').$type<V2RaidStatus>().notNull(),
+  flightSec: integer('flight_sec').notNull(),
+  seed: integer('seed').notNull(),
+  fleet: jsonb('fleet').$type<ArmyShip[]>().notNull(),
+  launchedAt: timestamp('launched_at', { withTimezone: true }).notNull(),
+  arrivesAt: timestamp('arrives_at', { withTimezone: true }).notNull(),
+  orbitExpiresAt: timestamp('orbit_expires_at', { withTimezone: true }),
+  scoutedAt: timestamp('scouted_at', { withTimezone: true }),
+  committedAt: timestamp('committed_at', { withTimezone: true }),
+  ttlAt: timestamp('ttl_at', { withTimezone: true }),
+  lastHeartbeatAt: timestamp('last_heartbeat_at', { withTimezone: true }),
+  resolvedAt: timestamp('resolved_at', { withTimezone: true }),
+  returnArrivesAt: timestamp('return_arrives_at', { withTimezone: true }),
+  snapshot: jsonb('snapshot').$type<V2RaidSnapshot>(),
+  commands: jsonb('commands').$type<DropCommand[]>().notNull().default([]),
+  result: jsonb('result').$type<Record<string, unknown>>(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  check('v2_raids_status', sql`${t.status} in ('IN_FLIGHT','ORBIT_READY','SCOUTING','ACTIVE','RESOLVED','RETURNING','COMPLETED','ABORTED')`),
+  check('v2_raids_flight', sql`${t.flightSec} in (60, 180, 300)`),
+  index('v2_raids_attacker_idx').on(t.attackerAccountId, t.status),
+  index('v2_raids_defender_idx').on(t.defenderAccountId, t.status),
+  index('v2_raids_due_idx').on(t.status, t.arrivesAt),
 ]);
