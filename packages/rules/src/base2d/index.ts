@@ -1,0 +1,9 @@
+/** v2 base rules (plan §3): the CoC-model base, its economy, loot, trophies and ships. */
+export * from './cocData.generated.js';
+export * from './asteraBuildings.js';
+export * from './grid.js';
+export * from './gems.js';
+export * from './settle.js';
+export * from './loot.js';
+export * from './trophies.js';
+export { SHIP_TYPES, SHIPS, researchStep, shipStatMultipliers, housingOf, armyCapacity, clanHangarCapacity, garrisonCapacity, type ShipType, type ShipSpec } from './ships.js';
