@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { SHIP_TYPES, cancelTraining, moveToArmy, moveToGarrison, startRepair, startResearch, trainShips } from '@astera/rules/base2d';
 import { mutateBase, type BaseOp } from '../../services/v2/base.js';
+import { settleMyRaids } from '../../services/v2/raids.js';
 import { requireAuth } from '../auth.js';
 
 const ship = z.enum(SHIP_TYPES);
@@ -14,7 +15,10 @@ const postureBody = z.object({ posture: z.enum(['DEFEND', 'HOLD']) });
 
 /** v2 army routes (plan §6.2): Shipyard, Lab, repair dock, Garrison Bay. Every one answers with the new base view. */
 export function registerV2ArmyRoutes(app: FastifyInstance): void {
-  const change = (accountId: string, reason: string, op: BaseOp) => mutateBase(app.db, accountId, app.clock, reason, op);
+  const change = async (accountId: string, reason: string, op: BaseOp) => {
+    await settleMyRaids(app.db, accountId, app.clock);
+    return mutateBase(app.db, accountId, app.clock, reason, op);
+  };
 
   app.post('/api/v2/shipyard/train', { preHandler: requireAuth }, async (req) => {
     const body = trainBody.parse(req.body);

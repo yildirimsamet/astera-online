@@ -391,6 +391,8 @@ El kitabı (Faz 2): MP-05 (belirlilik), EN-16 (sabit adım), EN-17 (tohumlu rast
 - **Elmas:** belgede (`econ.gems`); her giriş/çıkış `v2_gem_ledger` satırı (gerçek para → denetlenebilir).
 - **Uzaklık:** üs açılışta bir sektöre (`sector_x/y`, 8×8 ızgara) konur; aynı sektör 1 dk, Chebyshev ≤ 2 → 3 dk, ötesi 5 dk (plan §4.3-1).
 - **v2 rotaları yalnız `ASTERA_ENGINE_MODE=v2`'de** kaydolur; testler `testEnv({ ASTERA_ENGINE_MODE: 'v2' })`.
+- **Baskın kuyruğu = `v2_raids` tablosunun kendisi** (`scheduled_events` değil: o tablo `season_id NOT NULL` ister, v2'de sezon yok). Durum + zaman sütunları; `advanceRaid` vadesi gelen geçişleri (varış → yörünge / kalkanlıysa dönüş, yörünge 10 dk doldu → dönüş, dönüş inişi → ordu) **hem worker süpürmesinde (`maintain` v2 dalı) hem okumada** yapar (Anlık ilkesi: worker gecikse de oyuncu doğru durumu görür). Kilit sırası: baskın satırı → üs satırları (`account_id` artan).
+- **Hedef listesi tek doğruluk kaynağı:** `launch` hedefi ancak o anki `raidTargets` listesindeyse kabul eder (bant atlatılamaz). Bant: saldıranın kupası ±200, boşsa ±400, ±800, sonra sınırsız; KM ≥ kendi − 2; kalkan/muhafız/saldırı altında olan yok; en yakın kupa, en çok 10. Bir saldıran aynı anda tek çözülmemiş baskın.
 
 ### 10.6 Faz 3 adımları (TDD; her adım commit; sunucu testleri kendi `_test` DB'sinde, `srvtest.sh`)
 | # | İş | Doğrulama | Durum |

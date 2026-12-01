@@ -6417,6 +6417,12 @@ export const v2GemLedger = pgTable('v2_gem_ledger', {
 export type V2RaidStatus = 'IN_FLIGHT' | 'ORBIT_READY' | 'SCOUTING' | 'ACTIVE' | 'RESOLVED' | 'RETURNING' | 'COMPLETED' | 'ABORTED';
 /** What the siege was fought on, frozen at commit: the defender's layout and held ships. */
 export interface V2RaidSnapshot { layout: LayoutItem[]; garrisons: { buildingId: string; ships: ArmyShip[] }[] }
+/** How a raid ended: turned home before a fight (`aborted`), or the fight's outcome (step 3.7). */
+export interface V2RaidResult {
+  aborted?: 'SHIELDED' | 'RECALLED' | 'EXPIRED';
+  /** Ships flying home, with their wounds; absent = the whole fleet. */
+  survivors?: ArmyShip[];
+}
 
 /** A live raid (plan §4.3): flight → orbit → scout → live drop → result → flight home. */
 export const v2Raids = pgTable('v2_raids', {
@@ -6439,7 +6445,7 @@ export const v2Raids = pgTable('v2_raids', {
   returnArrivesAt: timestamp('return_arrives_at', { withTimezone: true }),
   snapshot: jsonb('snapshot').$type<V2RaidSnapshot>(),
   commands: jsonb('commands').$type<DropCommand[]>().notNull().default([]),
-  result: jsonb('result').$type<Record<string, unknown>>(),
+  result: jsonb('result').$type<V2RaidResult>(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
   check('v2_raids_status', sql`${t.status} in ('IN_FLIGHT','ORBIT_READY','SCOUTING','ACTIVE','RESOLVED','RETURNING','COMPLETED','ABORTED')`),

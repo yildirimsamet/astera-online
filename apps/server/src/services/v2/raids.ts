@@ -1,0 +1,214 @@
+import { randomInt } from 'node:crypto';
+import { and, asc, eq, inArray, lte, ne, or, sql } from 'drizzle-orm';
+import { SHIP_TYPES, landFleet, settleDoc, shipCanFight, type ArmyShip, type ShipType } from '@astera/rules/base2d';
+import type { Clock } from '../../clock.js';
+import type { Db, Tx } from '../../db/client.js';
+import { accounts, v2Bases, v2Raids, type V2RaidStatus } from '../../db/schema.js';
+import { GameError } from '../planet.js';
+import { openBase } from './base.js';
+
+/**
+ * v2 RAIDS, FLIGHT PART (plan §4.3; notebook §10.2f). Targets in the attacker's trophy band; a
+ * launch that locks the chosen ships into a 1/3/5-minute flight; a 10-minute orbit window; the
+ * flight home. The raid row is its own queue: `advanceRaid` moves it on when its time is due,
+ * from a read and from the worker sweep alike. Locks: raid row first, then base rows by id.
+ */
+export type RaidRow = typeof v2Raids.$inferSelect;
+const MIN = 60_000;
+const ORBIT_MS = 10 * MIN;
+const BANDS = [200, 400, 800, Number.POSITIVE_INFINITY];
+const MAX_TARGETS = 10;
+/** Raids that still hold the attacker: one at a time. */
+const UNRESOLVED: V2RaidStatus[] = ['IN_FLIGHT', 'ORBIT_READY', 'SCOUTING', 'ACTIVE'];
+const OPEN: V2RaidStatus[] = [...UNRESOLVED, 'RESOLVED', 'RETURNING'];
+
+/** Plan §4.3-1: the same sector 1 minute, up to two sectors away 3, further 5. */
+export function flightSeconds(a: { sectorX: number; sectorY: number }, b: { sectorX: number; sectorY: number }): 60 | 180 | 300 {
+  const d = Math.max(Math.abs(a.sectorX - b.sectorX), Math.abs(a.sectorY - b.sectorY));
+  return d === 0 ? 60 : d <= 2 ? 180 : 300;
+}
+
+export interface RaidTarget { id: string; name: string; km: number; trophies: number; flightSec: number }
+
+/** Bases the attacker may raid now, nearest trophies first; the band widens only while it is empty. */
+export async function raidTargets(db: Db, accountId: string, clock: Clock): Promise<RaidTarget[]> {
+  const me = await openBase(db, accountId, clock);
+  const now = clock.now();
+  const open = and(
+    ne(v2Bases.accountId, accountId),
+    sql`${v2Bases.km} >= ${me.km - 2}`,
+    sql`(${v2Bases.shieldUntil} is null or ${v2Bases.shieldUntil} <= ${now.toISOString()}::timestamptz)`,
+    sql`(${v2Bases.guardUntil} is null or ${v2Bases.guardUntil} <= ${now.toISOString()}::timestamptz)`,
+    sql`${v2Bases.underAttackRaidId} is null`,
+  );
+  for (const band of BANDS) {
+    const near = Number.isFinite(band) ? sql`abs(${v2Bases.trophies} - ${me.trophies}) <= ${band}` : sql`true`;
+    const rows = await db.select({ id: v2Bases.accountId, name: accounts.displayName, km: v2Bases.km, trophies: v2Bases.trophies,
+      sectorX: v2Bases.sectorX, sectorY: v2Bases.sectorY })
+      .from(v2Bases).innerJoin(accounts, eq(accounts.id, v2Bases.accountId))
+      .where(and(open, near))
+      .orderBy(sql`abs(${v2Bases.trophies} - ${me.trophies})`, asc(v2Bases.accountId))
+      .limit(MAX_TARGETS);
+    if (rows.length > 0) return rows.map((r) => ({ id: r.id, name: r.name, km: r.km, trophies: r.trophies, flightSec: flightSeconds(me, r) }));
+  }
+  return [];
+}
+
+export interface RaidView {
+  id: string;
+  role: 'ATTACKER' | 'DEFENDER';
+  status: V2RaidStatus;
+  flightSec: number;
+  launchedAt: string;
+  arrivesAt: string;
+  orbitExpiresAt: string | null;
+  returnArrivesAt: string | null;
+  aborted: string | null;
+  /** The attacker's own ships; a defender is not told what is coming (intel is Faz 6). */
+  fleet?: ArmyShip[];
+}
+
+export function raidView(row: RaidRow, viewer: string): RaidView {
+  const attacker = row.attackerAccountId === viewer;
+  return {
+    id: row.id,
+    role: attacker ? 'ATTACKER' : 'DEFENDER',
+    status: row.status,
+    flightSec: row.flightSec,
+    launchedAt: row.launchedAt.toISOString(),
+    arrivesAt: row.arrivesAt.toISOString(),
+    orbitExpiresAt: row.orbitExpiresAt?.toISOString() ?? null,
+    returnArrivesAt: row.returnArrivesAt?.toISOString() ?? null,
+    aborted: row.result?.aborted ?? null,
+    ...(attacker ? { fleet: row.fleet } : {}),
+  };
+}
+
+/** The ships asked for, from those that can fight, least wounded first; null if there are not enough. */
+function pickShips(army: readonly ArmyShip[], want: Partial<Record<ShipType, number>>): { fleet: ArmyShip[]; left: ArmyShip[] } | null {
+  const taken = new Set<number>();
+  for (const ship of SHIP_TYPES) {
+    const n = want[ship] ?? 0;
+    const ready = army.map((s, i) => ({ s, i })).filter(({ s }) => s.ship === ship && shipCanFight(s))
+      .sort((a, b) => a.s.hpLost - b.s.hpLost || a.i - b.i);
+    if (ready.length < n) return null;
+    for (const { i } of ready.slice(0, n)) taken.add(i);
+  }
+  return { fleet: army.filter((_, i) => taken.has(i)), left: army.filter((_, i) => !taken.has(i)) };
+}
+
+const lockBases = (tx: Tx, ids: string[]) =>
+  tx.select().from(v2Bases).where(inArray(v2Bases.accountId, ids)).orderBy(asc(v2Bases.accountId)).for('update');
+const protectedAt = (base: typeof v2Bases.$inferSelect, at: Date): boolean =>
+  (base.shieldUntil !== null && base.shieldUntil > at) || (base.guardUntil !== null && base.guardUntil > at);
+
+export async function launchRaid(db: Db, accountId: string, input: { targetId: string; ships: Partial<Record<ShipType, number>> }, clock: Clock): Promise<RaidView> {
+  if (!(await raidTargets(db, accountId, clock)).some((x) => x.id === input.targetId)) throw new GameError('NOT_A_TARGET', 'That base cannot be raided now', 409);
+  return db.transaction(async (tx) => {
+    const now = clock.now();
+    const rows = await lockBases(tx, [accountId, input.targetId]);
+    const me = rows.find((r) => r.accountId === accountId);
+    const them = rows.find((r) => r.accountId === input.targetId);
+    if (!me || !them || protectedAt(them, now) || them.underAttackRaidId) throw new GameError('NOT_A_TARGET', 'That base cannot be raided now', 409);
+    const busy = await tx.select({ id: v2Raids.id }).from(v2Raids)
+      .where(and(eq(v2Raids.attackerAccountId, accountId), inArray(v2Raids.status, UNRESOLVED))).limit(1);
+    if (busy.length > 0) throw new GameError('RAID_IN_PROGRESS', 'Your last raid is not over yet', 409);
+    const doc = settleDoc(me.doc, now.getTime());
+    const picked = pickShips(doc.army, input.ships);
+    if (!picked || picked.fleet.length === 0) throw new GameError('NOT_ENOUGH_SHIPS', 'Not enough ships ready to fight', 409);
+    await tx.update(v2Bases).set({ doc: { ...doc, army: picked.left }, version: me.version + 1, updatedAt: now })
+      .where(eq(v2Bases.accountId, accountId));
+    const flightSec = flightSeconds(me, them);
+    const [row] = await tx.insert(v2Raids).values({
+      attackerAccountId: accountId, defenderAccountId: input.targetId, status: 'IN_FLIGHT', flightSec,
+      seed: randomInt(0, 2 ** 31 - 1), fleet: picked.fleet, launchedAt: now, arrivesAt: new Date(now.getTime() + flightSec * 1000),
+    }).returning();
+    if (!row) throw new Error('raid insert returned nothing');
+    return raidView(row, accountId);
+  });
+}
+
+/** Move a locked raid row on through every transition already due at `now`; returns the new row. */
+export async function advanceRaid(tx: Tx, raid: RaidRow, now: Date): Promise<RaidRow> {
+  let r = raid;
+  const flightMs = r.flightSec * 1000;
+  for (;;) {
+    let set: Partial<typeof v2Raids.$inferInsert> | null = null;
+    if (r.status === 'IN_FLIGHT' && r.arrivesAt <= now) {
+      const [them] = await tx.select().from(v2Bases).where(eq(v2Bases.accountId, r.defenderAccountId));
+      set = them && protectedAt(them, r.arrivesAt)
+        ? { status: 'RETURNING', returnArrivesAt: new Date(r.arrivesAt.getTime() + flightMs), result: { aborted: 'SHIELDED' } }
+        : { status: 'ORBIT_READY', orbitExpiresAt: new Date(r.arrivesAt.getTime() + ORBIT_MS) };
+    } else if (r.status === 'ORBIT_READY' && r.orbitExpiresAt && r.orbitExpiresAt <= now) {
+      set = { status: 'RETURNING', returnArrivesAt: new Date(r.orbitExpiresAt.getTime() + flightMs), result: { aborted: 'EXPIRED' } };
+    } else if (r.status === 'RETURNING' && r.returnArrivesAt && r.returnArrivesAt <= now) {
+      const [home] = await lockBases(tx, [r.attackerAccountId]);
+      if (home) {
+        const doc = landFleet(settleDoc(home.doc, now.getTime()), r.result?.survivors ?? r.fleet);
+        await tx.update(v2Bases).set({ doc, version: home.version + 1, updatedAt: now }).where(eq(v2Bases.accountId, r.attackerAccountId));
+      }
+      set = { status: 'COMPLETED' };
+    }
+    if (!set) return r;
+    const [next] = await tx.update(v2Raids).set(set).where(eq(v2Raids.id, r.id)).returning();
+    if (!next) return r;
+    r = next;
+  }
+}
+
+const due = (now: Date) => or(
+  and(eq(v2Raids.status, 'IN_FLIGHT'), lte(v2Raids.arrivesAt, now)),
+  and(eq(v2Raids.status, 'ORBIT_READY'), lte(v2Raids.orbitExpiresAt, now)),
+  and(eq(v2Raids.status, 'RETURNING'), lte(v2Raids.returnArrivesAt, now)),
+);
+
+/** One raid moved on under its row lock; another worker or reader holding it is skipped. */
+async function advanceById(db: Db, id: string, now: Date): Promise<RaidRow | null> {
+  return db.transaction(async (tx) => {
+    const [row] = await tx.select().from(v2Raids).where(eq(v2Raids.id, id)).for('update', { skipLocked: true });
+    return row ? advanceRaid(tx, row, now) : null;
+  });
+}
+
+/** The worker's sweep: every raid whose next step is due. Returns how many moved. */
+export async function sweepV2Raids(db: Db, clock: Clock, batch = 100): Promise<number> {
+  const now = clock.now();
+  const ids = await db.select({ id: v2Raids.id }).from(v2Raids).where(due(now)).orderBy(asc(v2Raids.arrivesAt)).limit(batch);
+  let moved = 0;
+  for (const { id } of ids) if (await advanceById(db, id, now)) moved++;
+  return moved;
+}
+
+const mineBothWays = (accountId: string) => or(eq(v2Raids.attackerAccountId, accountId), eq(v2Raids.defenderAccountId, accountId));
+
+/** Move on every due raid that touches the commander, so a base read shows ships that are home. */
+export async function settleMyRaids(db: Db, accountId: string, clock: Clock): Promise<void> {
+  const now = clock.now();
+  const dueIds = await db.select({ id: v2Raids.id }).from(v2Raids).where(and(mineBothWays(accountId), due(now)));
+  for (const { id } of dueIds) await advanceById(db, id, now);
+}
+
+/** The commander's open raids, both ways, each moved on to now first. */
+export async function myRaids(db: Db, accountId: string, clock: Clock): Promise<RaidView[]> {
+  await settleMyRaids(db, accountId, clock);
+  const mine = mineBothWays(accountId);
+  const rows = await db.select().from(v2Raids).where(and(mine, inArray(v2Raids.status, OPEN))).orderBy(asc(v2Raids.launchedAt));
+  return rows.map((r) => raidView(r, accountId));
+}
+
+/** Turn back before the fight (plan §4.3): from the flight it takes as long as was flown, from orbit or scouting a full flight. */
+export async function abortRaid(db: Db, accountId: string, raidId: string, clock: Clock): Promise<RaidView> {
+  return db.transaction(async (tx) => {
+    const now = clock.now();
+    const [found] = await tx.select().from(v2Raids).where(and(eq(v2Raids.id, raidId), eq(v2Raids.attackerAccountId, accountId))).for('update');
+    if (!found) throw new GameError('NOT_FOUND', 'No such raid', 404);
+    const row = await advanceRaid(tx, found, now);
+    const back = row.status === 'IN_FLIGHT' ? now.getTime() - row.launchedAt.getTime()
+      : row.status === 'ORBIT_READY' || row.status === 'SCOUTING' ? row.flightSec * 1000 : null;
+    if (back === null) throw new GameError('TOO_LATE', 'This raid can no longer turn back', 409);
+    const [next] = await tx.update(v2Raids).set({ status: 'RETURNING', returnArrivesAt: new Date(now.getTime() + back), result: { aborted: 'RECALLED' } })
+      .where(eq(v2Raids.id, raidId)).returning();
+    if (!next) throw new Error('raid vanished under lock');
+    return raidView(next, accountId);
+  });
+}

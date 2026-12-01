@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { buyDock, clearObstacle, collect, finishNow, isBaseItemType, moveItem, placeNew, startUpgrade, type BaseDoc, type LayoutError } from '@astera/rules/base2d';
 import { baseView, mutateBase, openBase, type BaseOp } from '../../services/v2/base.js';
+import { settleMyRaids } from '../../services/v2/raids.js';
 import { requireAuth } from '../auth.js';
 
 const tile = z.number().int().min(0).max(41);
@@ -22,9 +23,13 @@ const withEcon = (doc: BaseDoc, econ: BaseDoc['econ']): BaseDoc => ({ ...doc, ec
 
 /** v2 base routes (plan §6.2); registered only on a v2 server. Every mutation answers with the new view. */
 export function registerV2BaseRoutes(app: FastifyInstance): void {
-  const change = (accountId: string, reason: string, op: BaseOp) => mutateBase(app.db, accountId, app.clock, reason, op);
+  const change = async (accountId: string, reason: string, op: BaseOp) => {
+    await settleMyRaids(app.db, accountId, app.clock);
+    return mutateBase(app.db, accountId, app.clock, reason, op);
+  };
 
   app.get('/api/v2/base', { preHandler: requireAuth }, async (req) => {
+    await settleMyRaids(app.db, req.accountId!, app.clock);
     const row = await openBase(app.db, req.accountId!, app.clock);
     return baseView(row, app.clock.now().getTime());
   });

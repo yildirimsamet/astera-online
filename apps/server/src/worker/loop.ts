@@ -17,6 +17,7 @@ import { BOTS } from '../services/bots/personas.js';
 import type { EngineMode } from '@astera/rules';
 import { claimDue, complete, fail, nextDueAt, reap, type EventRow } from './queue.js';
 import { V2_EVENT_KINDS } from './engineMode.js';
+import { sweepV2Raids } from '../services/v2/raids.js';
 import { STARTER_HANDLERS } from './starterHandlers.js';
 import { claimDueStarter, completeStarter, failStarter, nextDueStarterAt, reapStarter } from './starterQueue.js';
 import { performance } from 'node:perf_hooks';
@@ -256,6 +257,12 @@ export class EventWorker {
     }
     // Astera v2 has no seasons, colonies, starter galaxy or v1 commanders to sweep.
     if (this.v2) {
+      // The v2 raid rows are their own queue (notebook §10.2f): flights land, orbits close, fleets come home.
+      try {
+        await sweepV2Raids(this.db, this.clock);
+      } catch (err) {
+        this.log.error({ err }, 'v2 raid sweep failed; the next tick tries again');
+      }
       this.startBackgroundMaintenance(now);
       this.maintainedAt = new Date();
       return { reaped, stranded: 0, botTurns: 0 };
