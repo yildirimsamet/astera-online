@@ -1,5 +1,5 @@
-import { COC_BUILDINGS, COC_GLOBALS, COC_LOOT_PER_KM } from './cocData.generated.js';
-import { commandCenterLevel, stockOf, type BaseState, type StoredResource } from './settle.js';
+import { COC_GLOBALS, COC_LOOT_PER_KM } from './cocData.generated.js';
+import { commandCenterLevel, levelsOf, stockOf, type BaseState, type StoredResource } from './settle.js';
 
 /**
  * LOOT (v2 plan §3.6; CoC 18.350.7). The stored pool is split over the Command Center and the
@@ -40,7 +40,7 @@ export function lootTable(defender: BaseState, attackerKm: number): LootTable {
   const perBuilding: Record<string, ResourceAmounts> = {};
   for (const r of RESOURCES) {
     const holders = defender.buildings.flatMap((b) => {
-      const held = b.type === 'GARRISON_BAY' ? undefined : COC_BUILDINGS[b.type].levels[b.level - 1]?.storage?.[r];
+      const held = levelsOf(b.type)[b.level - 1]?.storage?.[r];
       return held ? [{ id: b.id, held }] : [];
     });
     const room = holders.reduce((n, h) => n + h.held, 0);

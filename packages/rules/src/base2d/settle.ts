@@ -1,4 +1,5 @@
 import { COC_BUILDINGS, type CocLevel } from './cocData.generated.js';
+import { GARRISON_BAY_LEVELS } from './asteraBuildings.js';
 import { freeBuilders, speedUpGems } from './gems.js';
 import type { BaseBuildingType } from './grid.js';
 
@@ -36,9 +37,8 @@ const COLLECTS: Partial<Record<BaseBuildingType, StoredResource>> = {
   ALLOY_REFINERY: 'ALLOY', CRYSTAL_EXTRACTOR: 'CRYSTAL', DEUTERIUM_DRILL: 'DEUTERIUM',
 };
 
-/** Level data; Astera-only buildings get theirs in step 1.8. */
-function levelsOf(type: BaseBuildingType): readonly CocLevel[] {
-  return type === 'GARRISON_BAY' ? [] : COC_BUILDINGS[type].levels;
+export function levelsOf(type: BaseBuildingType): readonly CocLevel[] {
+  return type === 'GARRISON_BAY' ? GARRISON_BAY_LEVELS : COC_BUILDINGS[type].levels;
 }
 const at = (b: BaseBuilding, level = b.level): CocLevel | undefined => levelsOf(b.type)[level - 1];
 
