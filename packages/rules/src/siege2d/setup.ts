@@ -1,0 +1,46 @@
+import { COC_BUILDINGS, COC_TRAPS } from '../base2d/cocData.generated.js';
+import { footprintOf, GRID } from '../base2d/grid.js';
+import { levelsOf } from '../base2d/settle.js';
+import type { SiegeBuilding, SiegeLayoutItem, SiegeState, SiegeTrap } from './types.js';
+
+export const SIEGE = { tickRate: 30, dt: 1 / 30, maxTicks: 180 * 30, size: GRID.size } as const;
+
+const isDefense = (b: SiegeLayoutItem): boolean => b.kind === 'BUILDING' && b.type !== 'GARRISON_BAY' && COC_BUILDINGS[b.type].combat !== undefined;
+
+/** The battlefield at tick 0 from a layout the server has already validated (`validateLayout`). */
+export function createSiege(input: { layout: readonly SiegeLayoutItem[]; seed: number }): SiegeState {
+  const walls = new Float64Array(SIEGE.size * SIEGE.size);
+  const wallMaxHp = new Float64Array(SIEGE.size * SIEGE.size);
+  const buildings: SiegeBuilding[] = [];
+  const traps: SiegeTrap[] = [];
+  for (const item of input.layout) {
+    if (item.kind === 'OBSTACLE' || item.level < 1) continue;
+    if (item.kind === 'WALL') {
+      const hp = COC_BUILDINGS.ENERGY_WALL.levels[item.level - 1]?.hp ?? 0;
+      walls[item.y * SIEGE.size + item.x] = hp;
+      wallMaxHp[item.y * SIEGE.size + item.x] = hp;
+      continue;
+    }
+    const size = footprintOf(item.type);
+    if (item.kind === 'TRAP') {
+      if (COC_TRAPS[item.type].levels[item.level - 1]) {
+        traps.push({ idx: traps.length, id: item.id, type: item.type, level: item.level, cx: item.x + size / 2, cy: item.y + size / 2, armed: true });
+      }
+      continue;
+    }
+    const hp = levelsOf(item.type)[item.level - 1]?.hp ?? 0;
+    const hidden = item.type !== 'GARRISON_BAY' && COC_BUILDINGS[item.type].combat?.hidden === true;
+    buildings.push({
+      idx: buildings.length, id: item.id, type: item.type, level: item.level, x: item.x, y: item.y, size,
+      cx: item.x + size / 2, cy: item.y + size / 2, hp, maxHp: hp, alive: true, isDefense: isDefense(item),
+      cooldown: 0, targetIdx: -1, revealed: !hidden,
+    });
+  }
+  return { seed: input.seed, tick: 0, finished: false, buildings, walls, wallMaxHp, traps, units: [], countedBuildings: buildings.length };
+}
+
+/** Wall hit points on a tile (0 when there is none or the tile is off the field). */
+export function wallAt(state: SiegeState, x: number, y: number): number {
+  if (x < 0 || y < 0 || x >= SIEGE.size || y >= SIEGE.size) return 0;
+  return state.walls[y * SIEGE.size + x]!;
+}

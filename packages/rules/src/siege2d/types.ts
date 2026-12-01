@@ -1,0 +1,71 @@
+import type { BaseBuildingType, PlacedItem } from '../base2d/grid.js';
+import type { CocTrapId } from '../base2d/cocData.generated.js';
+import type { ShipType } from '../base2d/ships.js';
+
+/**
+ * BASE SIEGE (v2 plan §4, §10.2e): a CoC-model attack on a 42×42 tile base. Pure data; one
+ * engine unit = one tile; positions are tile coordinates with (0,0) the field's top-left corner.
+ */
+export type SiegeLayoutItem = PlacedItem & { level: number };
+
+export interface SiegeBuilding {
+  idx: number;
+  id: string;
+  type: BaseBuildingType;
+  level: number;
+  x: number;
+  y: number;
+  size: number;
+  cx: number;
+  cy: number;
+  hp: number;
+  maxHp: number;
+  alive: boolean;
+  isDefense: boolean;
+  /** Defenses: ticks until it may fire again, and the unit it aims at (−1 none). */
+  cooldown: number;
+  targetIdx: number;
+  /** A hidden defense (Arc Pylon) shows itself and fights only once revealed. */
+  revealed: boolean;
+}
+
+export interface SiegeTrap {
+  idx: number;
+  id: string;
+  type: CocTrapId;
+  level: number;
+  cx: number;
+  cy: number;
+  armed: boolean;
+}
+
+export type SiegeTeam = 'ATTACK' | 'DEFENSE';
+
+export interface SiegeUnit {
+  idx: number;
+  team: SiegeTeam;
+  ship: ShipType;
+  level: number;
+  x: number;
+  y: number;
+  hp: number;
+  maxHp: number;
+  alive: boolean;
+  cooldown: number;
+  /** What it is going for: a building index, a wall tile (y·size + x), a unit, or nothing. */
+  target: { kind: 'BUILDING' | 'WALL' | 'UNIT'; idx: number } | null;
+}
+
+export interface SiegeState {
+  seed: number;
+  tick: number;
+  finished: boolean;
+  buildings: SiegeBuilding[];
+  /** Wall hit points by tile (y·42 + x), 0 = no wall. */
+  walls: Float64Array;
+  wallMaxHp: Float64Array;
+  traps: SiegeTrap[];
+  units: SiegeUnit[];
+  /** Buildings that count toward destruction % (walls and traps never do). */
+  countedBuildings: number;
+}

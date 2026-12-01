@@ -10,7 +10,8 @@ import { detAtan2 } from '../src/combat2d/detMath.js';
  * each engine's libm and differ (JavaScriptCore on iOS uses Apple's). The engine therefore
  * computes them itself, from arithmetic alone.
  */
-const SRC = join(import.meta.dirname, '../src/combat2d');
+/** Every battle folder: the fleet engine and the base siege (v2 §10.2c). */
+const SRCS = ['../src/combat2d', '../src/siege2d'].map((d) => join(import.meta.dirname, d));
 
 describe('combat2d determinism', () => {
   it('detAtan2 agrees with Math.atan2 to within one ulp-scale error everywhere', () => {
@@ -36,8 +37,8 @@ describe('combat2d determinism', () => {
 
   it('the engine calls no engine-defined Math function and no ** operator', () => {
     const banned = /Math\.(atan2|atan|asin|acos|sin|cos|tan|exp|expm1|log|log1p|log2|log10|pow|hypot|cbrt|sinh|cosh|tanh|random)\b|\*\*(?!\/)/;
-    const offenders = readdirSync(SRC).filter((f) => f.endsWith('.ts') && f !== 'detMath.ts')
-      .flatMap((f) => readFileSync(join(SRC, f), 'utf8').split('\n')
+    const offenders = SRCS.flatMap((src) => readdirSync(src).filter((f) => f.endsWith('.ts') && f !== 'detMath.ts').map((f) => join(src, f)))
+      .flatMap((f) => readFileSync(f, 'utf8').split('\n')
         .map((line, i) => ({ f, i: i + 1, line: line.replace(/\/\/.*$/, '').replace(/^\s*\/?\*.*$/, '') }))
         .filter(({ line }) => banned.test(line)).map(({ f, i }) => `${f}:${String(i)}`));
     expect(offenders).toEqual([]);
