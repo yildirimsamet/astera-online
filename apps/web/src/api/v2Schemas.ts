@@ -2,6 +2,8 @@ import { z } from 'zod';
 import { SHIP_TYPES, isBaseItemType } from '@astera/rules/base2d';
 
 /** The v2 base as the server sends it (`GET /api/v2/base` and every base mutation, plan §6.2). */
+const ship = z.enum(SHIP_TYPES);
+const armyShip = z.object({ ship, level: z.number(), hpLost: z.number() });
 const resources = z.object({ ALLOY: z.number(), CRYSTAL: z.number(), DEUTERIUM: z.number() });
 const building = z.object({
   id: z.string(),
@@ -15,9 +17,16 @@ export const baseDocSchema = z.object({
     otherJobs: z.array(z.object({ id: z.string(), endsAt: z.number() })).optional() }),
   placed: z.record(z.string(), z.object({ x: z.number(), y: z.number() })),
   obstacles: z.array(z.object({ id: z.string(), type: z.string(), x: z.number(), y: z.number(), size: z.number(), clearEndsAt: z.number().optional() })),
-  army: z.array(z.object({ ship: z.enum(SHIP_TYPES), level: z.number(), hpLost: z.number() })),
+  army: z.array(armyShip),
   nextId: z.number(),
   obstaclesCleared: z.number(),
+  training: z.array(z.object({ ship, paid: z.number(), seconds: z.number(), readyAt: z.number() })),
+  research: z.record(ship, z.number()),
+  researching: z.object({ ship, toLevel: z.number(), endsAt: z.number() }).nullable(),
+  repair: z.object({ endsAt: z.number(), ships: z.array(armyShip) }).nullable(),
+  garrison: z.array(armyShip),
+  garrisonPosture: z.enum(['DEFEND', 'HOLD']),
+  clanHangar: z.array(armyShip),
 });
 export const baseViewSchema = z.object({
   km: z.number(),

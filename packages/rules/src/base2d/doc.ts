@@ -2,6 +2,7 @@ import { STARTING_GEMS, nextDockPrice } from './gems.js';
 import { isTrap, validateLayout, type BaseItemType, type LayoutError, type PlacedItem } from './grid.js';
 import { commandCenterLevel, idleBuilders, settleBaseAt, startUpgrade, type BaseBuilding, type BaseState, type StoredResource, type UpgradeRefusal } from './settle.js';
 import type { ShipType } from './ships.js';
+import { settleArmy, type Posture, type Repairing, type Researching, type TrainingItem } from './army.js';
 import { COC_GLOBALS } from './cocData.generated.js';
 
 /**
@@ -39,6 +40,16 @@ export interface BaseDoc {
   nextId: number;
   /** Obstacles cleared so far: where the gem cycle stands. */
   obstaclesCleared: number;
+  training: TrainingItem[];
+  /** Research level per ship type (1 when absent). */
+  research: Partial<Record<ShipType, number>>;
+  researching: Researching | null;
+  repair: Repairing | null;
+  /** The defender's own ships in the Garrison Bay, and whether they come out (DEFEND) or stay in (HOLD). */
+  garrison: ArmyShip[];
+  garrisonPosture: Posture;
+  /** Ships clan-mates sent to the Clan Hangar. */
+  clanHangar: ArmyShip[];
 }
 export type LayoutItem = PlacedItem & { level: number };
 export type PlaceRefusal = UpgradeRefusal | 'BAD_PLACE';
@@ -67,6 +78,13 @@ export function starterBase(now: number): BaseDoc {
     army: [],
     nextId: 1,
     obstaclesCleared: 0,
+    training: [],
+    research: {},
+    researching: null,
+    repair: null,
+    garrison: [],
+    garrisonPosture: 'DEFEND',
+    clanHangar: [],
   };
 }
 
@@ -110,7 +128,8 @@ export function moveItem(doc: BaseDoc, id: string, x: number, y: number): { ok: 
 }
 
 /** The document at `now`: production and upgrades (`settleBaseAt`), and debris whose clearing is done, paid in gems. */
-export function settleDoc(doc: BaseDoc, now: number): BaseDoc {
+export function settleDoc(input: BaseDoc, now: number): BaseDoc {
+  const doc = settleArmy(input, now);
   const econ = settleBaseAt(doc.econ, now);
   const done = doc.obstacles.filter((o) => o.clearEndsAt !== undefined && o.clearEndsAt <= now)
     .sort((a, b) => (a.clearEndsAt ?? 0) - (b.clearEndsAt ?? 0) || (a.id < b.id ? -1 : 1));

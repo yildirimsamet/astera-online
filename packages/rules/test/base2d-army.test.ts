@@ -1,0 +1,118 @@
+import { describe, expect, it } from 'vitest';
+import {
+  SHIPS, cancelTraining, landFleet, moveToArmy, moveToGarrison, researchStep, settleDoc, shipCanFight, shipMaxHp, startRepair,
+  startResearch, starterBase, trainShips, type BaseDoc, type BaseBuilding,
+} from '../src/base2d/index.js';
+
+/**
+ * v2 STEP 3.5 (plan §3.5, §4.3-7; owner 2026-12-02: wounds persist, the repair dock stays). The
+ * army lives in the base document: the Shipyard trains one ship after another into the Fleet
+ * Hangars' room, the Lab raises a ship type's level, ships home from a raid land wounded, light
+ * wounds mend on landing (v1's 20 %), heavier ones go to the repair dock for a share of their price.
+ */
+const T0 = 1_000_000;
+function base(extra: BaseBuilding[] = [], km = 1): BaseDoc {
+  const doc = starterBase(T0);
+  return {
+    ...doc,
+    econ: {
+      ...doc.econ,
+      buildings: [...doc.econ.buildings.map((b) => b.type === 'COMMAND_CENTER' ? { ...b, level: km } : b),
+        { id: 'sy', type: 'SHIPYARD', level: 1 }, { id: 'fh', type: 'FLEET_HANGAR', level: 1 }, ...extra],
+      resources: { ALLOY: 1e6, CRYSTAL: 1e6, DEUTERIUM: 1e6 },
+    },
+  };
+}
+const isOk = <T extends { ok: boolean }>(r: T): r is Extract<T, { ok: true }> => r.ok;
+function ok<T extends { ok: boolean }>(r: T): Extract<T, { ok: true }> {
+  if (isOk(r)) return r;
+  throw new Error(JSON.stringify(r));
+}
+
+describe('base2d army', () => {
+  it('trains ships one after another into the hangar room, paid up front', () => {
+    const r = ok(trainShips(base(), 'SWARM', 2, T0));
+    expect(r.doc.econ.resources.CRYSTAL).toBe(1e6 - 2 * SHIPS.SWARM.trainCost[0]!);
+    expect(r.doc.training.map((q) => q.readyAt)).toEqual([T0 + 20_000, T0 + 40_000]);
+    expect(trainShips(r.doc, 'SWARM', 3, T0)).toEqual({ ok: false, code: 'NO_ROOM' });   // 20 room, 5 each
+    expect(trainShips(base(), 'SNIPER', 1, T0)).toEqual({ ok: false, code: 'LOCKED' });   // needs Shipyard 2
+    expect(trainShips(starterBase(T0), 'SWARM', 1, T0)).toEqual({ ok: false, code: 'LOCKED' });
+    expect(trainShips({ ...base(), econ: { ...base().econ, resources: { ALLOY: 0, CRYSTAL: 0, DEUTERIUM: 0 } } }, 'SWARM', 1, T0)).toEqual({ ok: false, code: 'NOT_ENOUGH' });
+    expect(trainShips(base(), 'SWARM', 0, T0)).toEqual({ ok: false, code: 'BAD_COUNT' });
+  });
+
+  it('a trained ship joins the army when its time is up, at the type\'s research level', () => {
+    const r = ok(trainShips(base(), 'SWARM', 2, T0));
+    const mid = settleDoc(r.doc, T0 + 25_000);
+    expect(mid.army).toEqual([{ ship: 'SWARM', level: 1, hpLost: 0 }]);
+    expect(mid.training).toHaveLength(1);
+    expect(settleDoc(r.doc, T0 + 40_000).army).toHaveLength(2);
+  });
+
+  it('cancelling a queued ship refunds it and pulls the later ones forward', () => {
+    const r = ok(trainShips(base(), 'SWARM', 3, T0));
+    const c = ok(cancelTraining(r.doc, 0, T0 + 5_000));
+    expect(c.doc.econ.resources.CRYSTAL).toBe(1e6 - 2 * SHIPS.SWARM.trainCost[0]!);
+    expect(c.doc.training.map((q) => q.readyAt)).toEqual([T0 + 25_000, T0 + 45_000]);
+    expect(cancelTraining(r.doc, 7, T0)).toEqual({ ok: false, code: 'NO_SUCH_ITEM' });
+  });
+
+  it('research needs the Lab level, runs one at a time, and lifts the ships already trained', () => {
+    const step = researchStep('SWARM', 1)!;
+    const lab = (level: number) => base([{ id: 'lab', type: 'RESEARCH_LAB', level }], 3);
+    expect(startResearch(base(), 'SWARM', T0)).toEqual({ ok: false, code: 'NO_LAB' });
+    const withArmy = { ...lab(step.lab), army: [{ ship: 'SWARM' as const, level: 1, hpLost: 3 }] };
+    const r = ok(startResearch(withArmy, 'SWARM', T0));
+    expect(r.doc.econ.resources[step.resource === 'GEMS' ? 'CRYSTAL' : step.resource]).toBe(1e6 - step.cost);
+    expect(startResearch(r.doc, 'SNIPER', T0)).toEqual({ ok: false, code: 'BUSY' });
+    const done = settleDoc(r.doc, T0 + step.seconds * 1000);
+    expect(done.research.SWARM).toBe(2);
+    expect(done.researching).toBeNull();
+    expect(done.army).toEqual([{ ship: 'SWARM', level: 2, hpLost: 3 }]);
+    const maxed = { ...lab(10), research: { SWARM: SHIPS.SWARM.maxLevel } };
+    expect(startResearch(maxed, 'SWARM', T0)).toEqual({ ok: false, code: 'MAX_LEVEL' });
+  });
+
+  it('lands raid survivors: light wounds (≤ 20 %) mend, heavier ones stay', () => {
+    const max = shipMaxHp('SHIELD', 1);
+    const doc = landFleet(base(), [
+      { ship: 'SHIELD', level: 1, hpLost: Math.floor(max * 0.2) },
+      { ship: 'SHIELD', level: 1, hpLost: Math.floor(max * 0.5) },
+    ]);
+    expect(doc.army.map((s) => s.hpLost)).toEqual([0, Math.floor(max * 0.5)]);
+  });
+
+  it('the repair dock mends every wounded ship for its share of the price and time, out of the army meanwhile', () => {
+    const max = shipMaxHp('SHIELD', 1);
+    const doc = { ...base(), army: [{ ship: 'SHIELD' as const, level: 1, hpLost: max / 2 }, { ship: 'SWARM' as const, level: 1, hpLost: 0 }] };
+    const r = ok(startRepair(doc, T0));
+    expect(r.doc.econ.resources.CRYSTAL).toBe(1e6 - Math.ceil(SHIPS.SHIELD.trainCost[0]! / 2));
+    expect(r.doc.army).toEqual([{ ship: 'SWARM', level: 1, hpLost: 0 }]);
+    expect(r.doc.repair?.endsAt).toBe(T0 + Math.ceil(SHIPS.SHIELD.trainSeconds / 2) * 1000);
+    expect(startRepair(r.doc, T0)).toEqual({ ok: false, code: 'BUSY' });
+    const healed = settleDoc(r.doc, r.doc.repair!.endsAt);
+    expect(healed.army).toEqual([{ ship: 'SWARM', level: 1, hpLost: 0 }, { ship: 'SHIELD', level: 1, hpLost: 0 }]);
+    expect(healed.repair).toBeNull();
+    expect(startRepair(base(), T0)).toEqual({ ok: false, code: 'NOTHING_TO_REPAIR' });
+  });
+
+  it('a ship at 5 % HP or less cannot fight (v1 rule kept)', () => {
+    const max = shipMaxHp('SHIELD', 1);
+    expect(shipCanFight({ ship: 'SHIELD', level: 1, hpLost: max * 0.94 })).toBe(true);
+    expect(shipCanFight({ ship: 'SHIELD', level: 1, hpLost: max * 0.95 })).toBe(false);
+  });
+
+  it('moves ships between the army and the Garrison Bay within its room; posture is the base\'s', () => {
+    const doc = { ...base([{ id: 'gb', type: 'GARRISON_BAY', level: 1 }], 2), army: [
+      { ship: 'SWARM' as const, level: 1, hpLost: 0 }, { ship: 'SWARM' as const, level: 1, hpLost: 0 }] };
+    const g = ok(moveToGarrison(doc, 'SWARM', 1));
+    expect(g.doc.garrison).toHaveLength(1);
+    expect(g.doc.army).toHaveLength(1);
+    expect(moveToGarrison(g.doc, 'SWARM', 1)).toEqual({ ok: false, code: 'NO_ROOM' });   // bay level 1 holds 5
+    expect(moveToGarrison(g.doc, 'SNIPER', 1)).toEqual({ ok: false, code: 'NOT_ENOUGH_SHIPS' });
+    const back = ok(moveToArmy(g.doc, 'SWARM', 1));
+    expect(back.doc.army).toHaveLength(2);
+    expect(back.doc.garrison).toEqual([]);
+    expect(starterBase(T0).garrisonPosture).toBe('DEFEND');
+  });
+});
