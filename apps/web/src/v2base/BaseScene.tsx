@@ -1,13 +1,13 @@
-import { MapControls, OrthographicCamera } from '@react-three/drei';
 import { Canvas, useFrame, useLoader, useThree, type ThreeEvent } from '@react-three/fiber';
-import { Suspense, useLayoutEffect, useMemo, useRef, type ComponentRef, type ReactNode } from 'react';
+import { Suspense, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
 import * as THREE from 'three';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { GRID } from '@astera/rules/base2d';
 import { groupByNode, reachOf, worldToTile, type SceneItem } from './baseView.js';
+import { CameraRig } from './CameraRig.js';
 import { KIT_FX, envNode } from './kitModels.js';
-import { TERRAIN_HALF, borderProps, viewClamp, viewHalf, zoomRange, type EnvProp } from './terrain.js';
+import { TERRAIN_HALF, borderProps, type EnvProp } from './terrain.js';
 
 /**
  * THE 3D BASE (owner 2026-12-02: tilted orthographic camera, Synty kit). The camera looks down
@@ -18,10 +18,6 @@ const KIT = '/assets/v2base/base-kit.glb';
 const LAND = '/assets/v2base/env-kit.glb';
 const ATLAS = { worlds: '/assets/v2base/atlas-worlds.webp', space: '/assets/v2base/atlas-space.webp' } as const;
 const meshopt = (loader: GLTFLoader): void => { loader.setMeshoptDecoder(MeshoptDecoder); };
-/** Isometric: 45° round, the true-isometric 35.26° down. */
-const YAW = Math.PI / 4;
-const PITCH = Math.atan(1 / Math.SQRT2);
-const DISTANCE = 80;
 const TAP_SLOP_PX = 8;
 /** One land for every base for now; a base's own seed later (each its own corner of the planet). */
 const LAND_SEED = 7;
@@ -54,7 +50,7 @@ export function BaseScene({ items, selected = null, ghost = null, busy, onTapTil
   const selectedReach = selected ? reachOf(selected.type) : null;
   return (
     <Canvas dpr={[1, 2]} gl={{ antialias: true, alpha: true }} style={{ touchAction: 'none' }}>
-      <Rig />
+      <CameraRig />
       {/* Daylight on a planet: a pale sky over green ground, a warm sun from the upper left. */}
       <hemisphereLight args={['#d8ecff', '#3d5a34', 1.25]} />
       <directionalLight position={[-18, 30, 10]} intensity={2.3} color="#fff4e0" />
@@ -71,38 +67,6 @@ export function BaseScene({ items, selected = null, ghost = null, busy, onTapTil
       </Suspense>
       {children}
     </Canvas>
-  );
-}
-
-function Rig() {
-  const size = useThree((s) => s.size);
-  const zoom = zoomRange(size.width, size.height);
-  const controls = useRef<ComponentRef<typeof MapControls>>(null);
-  const offset = new THREE.Vector3(Math.sin(YAW) * Math.cos(PITCH), Math.sin(PITCH), Math.cos(YAW) * Math.cos(PITCH)).multiplyScalar(DISTANCE);
-  return (
-    <>
-      <OrthographicCamera makeDefault position={offset} zoom={zoom.start} near={1} far={600} />
-      <MapControls
-        ref={controls}
-        makeDefault
-        enableRotate={false}
-        screenSpacePanning={false}
-        minZoom={zoom.min}
-        maxZoom={zoom.max}
-        enableDamping
-        dampingFactor={0.12}
-        onChange={() => {
-          // CoC: the camera roams over the base, and what it shows never leaves the land.
-          const c = controls.current;
-          if (!c || !(c.object instanceof THREE.OrthographicCamera)) return;
-          const { x, z } = viewClamp(c.target.x, c.target.z, viewHalf(size.width, size.height, c.object.zoom));
-          if (x === c.target.x && z === c.target.z) return;
-          c.object.position.x += x - c.target.x;
-          c.object.position.z += z - c.target.z;
-          c.target.set(x, 0, z);
-        }}
-      />
-    </>
   );
 }
 
@@ -268,6 +232,15 @@ function Ground({ onTapTile, ghost, onGhostDrag }: Pick<Props, 'onTapTile' | 'gh
   const hold = (on: boolean) => {
     dragging.current = on;
     if (controls && 'enabled' in controls) controls.enabled = !on;
+    // Let go over the HUD, or lost to the system, the canvas never hears it: the window does.
+    if (!on) return;
+    const free = () => {
+      window.removeEventListener('pointerup', free);
+      window.removeEventListener('pointercancel', free);
+      hold(false);
+    };
+    window.addEventListener('pointerup', free);
+    window.addEventListener('pointercancel', free);
   };
   const press = (e: ThreeEvent<PointerEvent>) => {
     down.current = { x: e.nativeEvent.clientX, y: e.nativeEvent.clientY };
