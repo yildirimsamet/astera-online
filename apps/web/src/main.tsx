@@ -38,6 +38,19 @@ import { readShellBuild } from './platform/updateGate.js';
 import './styles.css';
 
 function start(): void {
+  if (import.meta.env.DEV && new URLSearchParams(window.location.search).get('v2base') === '1') {
+    const labRoot = document.getElementById('root');
+    if (labRoot) {
+      void import('./v2base/V2BaseLab.js').then(({ V2BaseLab }) => {
+        createRoot(labRoot).render(
+          <StrictMode>
+            <V2BaseLab />
+          </StrictMode>,
+        );
+      });
+      return;
+    }
+  }
   if (import.meta.env.DEV && new URLSearchParams(window.location.search).get('raid2d') === '1') {
     const labRoot = document.getElementById('root');
     if (labRoot) {

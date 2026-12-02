@@ -1,0 +1,169 @@
+import { MapControls, OrthographicCamera } from '@react-three/drei';
+import { Canvas, useLoader, useThree, type ThreeEvent } from '@react-three/fiber';
+import { Suspense, useLayoutEffect, useMemo, useRef, type ComponentRef } from 'react';
+import * as THREE from 'three';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { GRID } from '@astera/rules/base2d';
+import { clampTarget, groupByNode, worldToTile, zoomLimits, type SceneItem } from './baseView.js';
+
+/**
+ * THE 3D BASE (owner 2026-12-02: tilted orthographic camera, Synty kit). The camera looks down
+ * the field's diagonal at the isometric angle; one finger pans over the ground, two pinch.
+ * Every kit node is one instanced draw. A tap (a press that barely moved) reports its tile.
+ */
+const KIT = '/assets/v2base/base-kit.glb';
+const ATLAS = { worlds: '/assets/v2base/atlas-worlds.webp', space: '/assets/v2base/atlas-space.webp' } as const;
+const meshopt = (loader: GLTFLoader): void => { loader.setMeshoptDecoder(MeshoptDecoder); };
+/** Isometric: 45° round, the true-isometric 35.26° down. */
+const YAW = Math.PI / 4;
+const PITCH = Math.atan(1 / Math.SQRT2);
+const DISTANCE = 80;
+const TAP_SLOP_PX = 8;
+
+const SPACE = '#070d18';
+
+interface Props { items: readonly SceneItem[]; onTapTile?: (tile: { tx: number; ty: number }) => void }
+
+export function BaseScene({ items, onTapTile }: Props) {
+  return (
+    <Canvas dpr={[1, 2]} gl={{ antialias: true }} style={{ touchAction: 'none' }}>
+      <color attach="background" args={[SPACE]} />
+      <Rig />
+      <hemisphereLight args={['#cfe2ff', '#1b2233', 1.4]} />
+      <directionalLight position={[-18, 30, 10]} intensity={2.1} />
+      <Ground onTapTile={onTapTile} />
+      <Suspense fallback={null}>
+        <Kit items={items} />
+      </Suspense>
+    </Canvas>
+  );
+}
+
+function Rig() {
+  const width = useThree((s) => s.size.width);
+  const zoom = zoomLimits(width);
+  const controls = useRef<ComponentRef<typeof MapControls>>(null);
+  const offset = new THREE.Vector3(Math.sin(YAW) * Math.cos(PITCH), Math.sin(PITCH), Math.cos(YAW) * Math.cos(PITCH)).multiplyScalar(DISTANCE);
+  return (
+    <>
+      <OrthographicCamera makeDefault position={offset} zoom={zoom.start} near={1} far={400} />
+      <MapControls
+        ref={controls}
+        enableRotate={false}
+        screenSpacePanning={false}
+        minZoom={zoom.min}
+        maxZoom={zoom.max}
+        enableDamping
+        dampingFactor={0.12}
+        onChange={() => {
+          const c = controls.current;
+          if (!c) return;
+          const { x, z } = clampTarget(c.target.x, c.target.z);
+          if (x === c.target.x && z === c.target.z) return;
+          c.object.position.x += x - c.target.x;
+          c.object.position.z += z - c.target.z;
+          c.target.set(x, 0, z);
+        }}
+      />
+    </>
+  );
+}
+
+/** The deck: a plated build area inside a darker deploy strip, one line per tile. */
+function deckTexture(): THREE.CanvasTexture {
+  const px = 48;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = GRID.size * px;
+  const g = canvas.getContext('2d');
+  if (g) {
+    g.fillStyle = '#121b29';
+    g.fillRect(0, 0, canvas.width, canvas.height);
+    const inner = GRID.buildMin * px;
+    const span = (GRID.buildMax - GRID.buildMin + 1) * px;
+    g.fillStyle = '#223046';
+    g.fillRect(inner, inner, span, span);
+    g.strokeStyle = 'rgba(160, 190, 230, 0.10)';
+    g.lineWidth = 2;
+    for (let i = 0; i <= GRID.size; i++) {
+      g.beginPath(); g.moveTo(i * px, 0); g.lineTo(i * px, canvas.height); g.stroke();
+      g.beginPath(); g.moveTo(0, i * px); g.lineTo(canvas.width, i * px); g.stroke();
+    }
+    g.strokeStyle = 'rgba(160, 190, 230, 0.35)';
+    g.lineWidth = 3;
+    g.strokeRect(inner, inner, span, span);
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
+  return texture;
+}
+
+function Ground({ onTapTile }: Pick<Props, 'onTapTile'>) {
+  const texture = useMemo(deckTexture, []);
+  const down = useRef<{ x: number; y: number } | null>(null);
+  useLayoutEffect(() => () => { texture.dispose(); }, [texture]);
+  const up = (e: ThreeEvent<PointerEvent>) => {
+    const start = down.current;
+    down.current = null;
+    if (!start || !onTapTile) return;
+    if (Math.hypot(e.nativeEvent.clientX - start.x, e.nativeEvent.clientY - start.y) > TAP_SLOP_PX) return;
+    const tile = worldToTile(e.point.x, e.point.z);
+    if (tile) onTapTile(tile);
+  };
+  return (
+    <mesh rotation-x={-Math.PI / 2} onPointerDown={(e) => { down.current = { x: e.nativeEvent.clientX, y: e.nativeEvent.clientY }; }} onPointerUp={up}>
+      <planeGeometry args={[GRID.size, GRID.size]} />
+      <meshStandardMaterial map={texture} roughness={0.9} metalness={0.15} />
+    </mesh>
+  );
+}
+
+function Kit({ items }: { items: readonly SceneItem[] }) {
+  const gltf = useLoader(GLTFLoader, KIT, meshopt);
+  const [worlds, space] = useLoader(THREE.TextureLoader, [ATLAS.worlds, ATLAS.space]);
+  const materials = useMemo(() => {
+    const make = (map: THREE.Texture | undefined) => {
+      if (map) { map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4; }
+      return new THREE.MeshStandardMaterial({ map: map ?? null, roughness: 0.72, metalness: 0.25 });
+    };
+    return { worlds: make(worlds), space: make(space) };
+  }, [worlds, space]);
+  const meshes = useMemo(() => {
+    const out = new Map<string, THREE.Mesh>();
+    gltf.scene.updateMatrixWorld(true);
+    gltf.scene.traverse((o) => { if (isMesh(o)) out.set(o.name, o); });
+    return out;
+  }, [gltf]);
+  const groups = useMemo(() => groupByNode(items), [items]);
+  return (
+    <>
+      {[...groups].map(([node, list]) => {
+        const mesh = meshes.get(node);
+        if (!mesh) return null;
+        const material = materialName(mesh) === 'space' ? materials.space : materials.worlds;
+        return <NodeInstances key={`${node}:${String(list.length)}`} mesh={mesh} material={material} items={list} />;
+      })}
+    </>
+  );
+}
+
+const isMesh = (o: THREE.Object3D): o is THREE.Mesh => o instanceof THREE.Mesh;
+const materialName = (mesh: THREE.Mesh): string => (Array.isArray(mesh.material) ? '' : mesh.material.name);
+
+function NodeInstances({ mesh, material, items }: { mesh: THREE.Mesh; material: THREE.Material; items: readonly SceneItem[] }) {
+  const ref = useRef<THREE.InstancedMesh>(null);
+  useLayoutEffect(() => {
+    const instanced = ref.current;
+    if (!instanced) return;
+    const place = new THREE.Matrix4();
+    const turn = new THREE.Matrix4();
+    items.forEach((item, i) => {
+      place.makeTranslation(item.wx, 0, item.wz).multiply(turn.makeRotationY(item.yaw)).multiply(mesh.matrixWorld);
+      instanced.setMatrixAt(i, place);
+    });
+    instanced.instanceMatrix.needsUpdate = true;
+    instanced.computeBoundingSphere();
+  }, [items, mesh]);
+  return <instancedMesh ref={ref} args={[mesh.geometry, material, items.length]} />;
+}
