@@ -66,3 +66,20 @@ export function workMotion(type: BaseItemType, state: MachineState | null, t: nu
   if (type === 'BASTION' && state !== 'BUILDING') return { yaw: Math.sin(t * 0.45) * 0.7, stretch: 1 };
   return null;
 }
+
+/** What reached a new level between two looks at the same base (a thing only just read is not a moment). */
+export function raisedSince(before: BaseDoc, after: BaseDoc): { id: string; type: BaseItemType; level: number }[] {
+  const was = new Map(before.econ.buildings.map((b) => [b.id, b.level]));
+  return after.econ.buildings.flatMap((b) => {
+    const level = was.get(b.id);
+    return level !== undefined && b.level > level ? [{ id: b.id, type: b.type, level: b.level }] : [];
+  });
+}
+
+/** A raised building's pop: up, a little under, and still, in 0.7 s. `ms` since it was raised. */
+const POP_MS = 700;
+export function popStretch(ms: number): number {
+  if (ms < 0 || ms >= POP_MS) return 1;
+  const k = ms / POP_MS;
+  return 1 + Math.sin(k * Math.PI * 2.5) * 0.22 * (1 - k);
+}

@@ -7,7 +7,11 @@ export const base2 = {
   loading: "Deine Basis lädt",
   unreachable: "Deine Basis ist nicht erreichbar",
   retry: "Erneut versuchen",
-  site: { collect: "{{amount}} {{resource}} einsammeln", full: "Voll", storageFull: "Lager voll", building: "Ausbau", working: "In Arbeit" },
+  info: {
+    open: "Info", next: "Stufe {{level}}", unlocks: "Neu mit Stufe {{level}}", tiles: "{{n}} Felder",
+    stats: { hp: "Haltbarkeit", dps: "Schaden pro Sekunde", damage: "Explosionsschaden", range: "Reichweite", deadZone: "Toter Bereich", splash: "Wirkungsbereich", perHour: "Produktion pro Stunde", holds: "Fasst", housing: "Schiffsplätze", storage: { ALLOY: "Legierungskapazität", CRYSTAL: "Kristallkapazität", DEUTERIUM: "Deuteriumkapazität" } },
+  },
+  site: { raised: "Stufe {{level}}!", collect: "{{amount}} {{resource}} einsammeln", full: "Voll", storageFull: "Lager voll", building: "Ausbau", working: "In Arbeit" },
   items: {
     COMMAND_CENTER: "Kommandozentrale",
     ALLOY_REFINERY: "Legierungsraffinerie",
@@ -39,7 +43,7 @@ export const base2 = {
   },
   card: {
     level: "Stufe {{level}}",
-    upgrade: "Auf Stufe {{level}} ausbauen",
+    upgrade: "Ausbauen",
     finish: "Sofort fertig",
     collect: "Einsammeln",
     clear: "Räumen",

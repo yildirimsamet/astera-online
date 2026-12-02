@@ -7,7 +7,11 @@ export const base2 = {
   loading: "Üs yükleniyor",
   unreachable: "Üsse ulaşılamadı",
   retry: "Tekrar dene",
-  site: { collect: "Topla: {{amount}} {{resource}}", full: "Dolu", storageFull: "Depo dolu", building: "Yükseltiliyor", working: "Çalışıyor" },
+  info: {
+    open: "Bilgi", next: "Seviye {{level}}", unlocks: "Seviye {{level}} ile gelenler", tiles: "{{n}} kare",
+    stats: { hp: "Dayanıklılık", dps: "Saniyede hasar", damage: "Patlama hasarı", range: "Menzil", deadZone: "Kör alan", splash: "Etki alanı", perHour: "Saatlik üretim", holds: "İç depo", housing: "Gemi yeri", storage: { ALLOY: "Alaşım kapasitesi", CRYSTAL: "Kristal kapasitesi", DEUTERIUM: "Döteryum kapasitesi" } },
+  },
+  site: { raised: "Seviye {{level}}!", collect: "Topla: {{amount}} {{resource}}", full: "Dolu", storageFull: "Depo dolu", building: "Yükseltiliyor", working: "Çalışıyor" },
   items: {
     COMMAND_CENTER: "Komuta Merkezi",
     ALLOY_REFINERY: "Alaşım Rafinerisi",
@@ -39,7 +43,7 @@ export const base2 = {
   },
   card: {
     level: "Seviye {{level}}",
-    upgrade: "Yükselt: seviye {{level}}",
+    upgrade: "Yükselt",
     finish: "Hemen bitir",
     collect: "Topla",
     clear: "Temizle",

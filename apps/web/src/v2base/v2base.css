@@ -83,3 +83,16 @@
 
 .v2-fly { position: fixed; left: 0; top: 0; z-index: 60; width: 24px; height: 24px; object-fit: contain; pointer-events: none; }
 .v2-tag { width: max-content; transform: translate(-50%, -100%); pointer-events: none; }
+.v2-tag--raised { animation: v2-raised 2.4s cubic-bezier(0.2, 0.9, 0.3, 1) both; }
+@keyframes v2-raised {
+  0% { transform: translate(-50%, 0) scale(0.5); opacity: 0; }
+  14% { transform: translate(-50%, -120%) scale(1.25); opacity: 1; }
+  24% { transform: translate(-50%, -110%) scale(1); }
+  80% { transform: translate(-50%, -125%) scale(1); opacity: 1; }
+  100% { transform: translate(-50%, -190%) scale(1); opacity: 0; }
+}
+.v2-info__next { color: var(--gk-good); font-size: var(--gk-t-floor); }
+.v2-info__new { display: grid; justify-items: center; gap: 2px; text-align: center; }
+.v2-info__new .gk-label { font-size: var(--gk-t-tag); letter-spacing: 0; }
+.v2-info__new img { width: 52px; height: 52px; object-fit: contain; }
+.v2-info__new .gk-num { color: var(--gk-good); }

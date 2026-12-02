@@ -31,8 +31,10 @@ import { itemAt, reachOf, sceneItems, type SceneItem } from './baseView.js';
 import { cardOf } from './cardModel.js';
 import { refusalKey } from './names.js';
 import { useBaseCommand, type Refusal } from './useBaseCommand.js';
+import { InfoSheet } from './InfoSheet.js';
 import { MachineLayer } from './MachineLayer.js';
-import { machinesOf, workMotion } from './machines.js';
+import { useRaised } from './useRaised.js';
+import { machinesOf, popStretch, workMotion } from './machines.js';
 import { flyResource } from './flyResource.js';
 import { busyIds, hudOf, layoutMoment, serverClock } from './hudModel.js';
 import './v2base.css';
@@ -73,6 +75,7 @@ export function V2Shell() {
   const [shopOpen, setShopOpen] = useState(false);
   const [armyTab, setArmyTab] = useState<ArmyTab | null>(null);
   const [placing, setPlacing] = useState<{ type: BaseItemType; x: number; y: number; moving?: string; level: number; prev?: { x: number; y: number } } | null>(null);
+  const [info, setInfo] = useState<{ type: string; level: number } | null>(null);
   const [raidOpen, setRaidOpen] = useState(false);
   const [fighting, setFighting] = useState(false);
   const [logOpen, setLogOpen] = useState(false);
@@ -108,6 +111,7 @@ export function V2Shell() {
     setRefusal(r);
   }, []);
   const send = useBaseCommand(onRefused);
+  const raised = useRaised(data?.doc, moment);
   useEffect(() => {
     if (!refusal) return;
     const timer = window.setTimeout(() => { setRefusal(null); }, 2600);
@@ -128,7 +132,12 @@ export function V2Shell() {
   const settled = settleDoc(data.doc, Math.max(now, data.doc.econ.settledAt));
   const machines = machinesOf(settled, now);
   const stateOf = new Map(machines.map((m) => [m.id, m.state]));
-  const motion = (item: SceneItem, seconds: number) => (isBaseItemType(item.type) ? workMotion(item.type, stateOf.get(item.id) ?? null, seconds) : null);
+  const motion = (item: SceneItem, seconds: number) => {
+    if (!isBaseItemType(item.type)) return null;
+    const work = workMotion(item.type, stateOf.get(item.id) ?? null, seconds);
+    const up = raised.find((r) => r.id === item.id);
+    return up ? { yaw: work?.yaw ?? 0, stretch: popStretch(performance.now() - up.at) } : work;
+  };
   /** Pressed over the roof: the stock is the commander's at once, and it is seen going there. */
   const collect = (id: string, from: DOMRect) => {
     const made = machines.find((m) => m.id === id)?.collect;
@@ -199,7 +208,7 @@ export function V2Shell() {
         if (hit) { playSound('tap'); haptic('tap'); }
         setSelectedId(hit?.id ?? null);
       }}>
-        {!ghost && <Suspense fallback={null}><MachineLayer machines={machines} items={items} now={now} onCollect={collect} /></Suspense>}
+        {!ghost && <Suspense fallback={null}><MachineLayer raised={raised} machines={machines} items={items} now={now} onCollect={collect} /></Suspense>}
       </BaseScene>
       <header className="gk-hudbar v2-shell__bar">
         <div className="min-w-0 flex-1"><ResourceHud items={pills} /></div>
@@ -266,6 +275,7 @@ export function V2Shell() {
           <GameButton tone="action" glyph="crate" onPress={() => { setShopOpen(true); }}>{t('base2.shop.open')}</GameButton>
         </div>
       )}
+      {info && isBaseItemType(info.type) && <InfoSheet type={info.type} level={info.level} onClose={() => { setInfo(null); }} />}
       {shopOpen && <ShopSheet doc={settled} held={have} onChoose={choose} onClose={() => { setShopOpen(false); }} />}
       {card && !placing && (
         <div className="v2-shell__card">
@@ -274,6 +284,7 @@ export function V2Shell() {
             onCommand={(cmd) => {
               if (send(cmd) && cmd.kind === 'COLLECT') { playSound('cargo'); learn({ collected: true }); }
             }}
+            onInfo={card.level > 0 && isBaseItemType(card.type) ? () => { setInfo({ type: card.type, level: card.level }); } : undefined}
             onMove={() => {
               const item = items.find((i) => i.id === card.id);
               if (item && isBaseItemType(item.type)) setPlacing({ type: item.type, x: item.x, y: item.y, moving: item.id, level: item.level });

@@ -1,0 +1,43 @@
+import { useTranslation } from 'react-i18next';
+import type { BaseItemType, StoredResource } from '@astera/rules/base2d';
+import { SectionTag, StatPlaque, type GlyphId } from '../game-ui/index.js';
+import { full } from '../lib/format.js';
+import { RESOURCE_ART } from '../ui/assets.js';
+import { Sheet } from '../v2/kit/Sheet.js';
+import { infoOf, type Stat, type StatId } from './infoModel.js';
+
+/** A BUILDING'S INFORMATION (notebook 5.6): its picture, each number with what the next level makes of it, and what a Command Center level brings. */
+const ART: Record<StoredResource, string> = { ALLOY: RESOURCE_ART.alloy, CRYSTAL: RESOURCE_ART.crystal, DEUTERIUM: RESOURCE_ART.deuterium };
+const GLYPH: Partial<Record<StatId, GlyphId>> = { hp: 'shield', dps: 'attack', damage: 'attack', range: 'target', deadZone: 'target', splash: 'target', housing: 'bay' };
+const TILES: readonly StatId[] = ['range', 'deadZone', 'splash'];
+
+export function InfoSheet({ type, level, onClose }: { type: BaseItemType; level: number; onClose: () => void }) {
+  const { t } = useTranslation();
+  const info = infoOf(type, level);
+  const figure = (s: Stat, n: number) => (TILES.includes(s.id) ? t('base2.info.tiles', { n }) : full(n));
+  return (
+    <Sheet kit={{ tone: 'self', art: `/assets/v2base/icons/${type}.webp`, meta: t('base2.card.level', { level }) }} title={t(`base2.items.${type}`)} detents={['fit']} placement="page" onClose={onClose}>
+      <div className="grid gap-3">
+        <div className="grid grid-cols-2 gap-2">
+          {info.stats.map((s) => (
+            <StatPlaque key={s.id} label={t(`base2.info.stats.${s.id}`)} value={figure(s, s.now)}
+              {...(s.resource ? { art: ART[s.resource] } : { glyph: GLYPH[s.id] ?? 'shield' })}
+              {...(s.next !== null && info.nextLevel !== null
+                ? { sub: <span className="v2-info__next gk-num">{`+${full(s.next - s.now)} (${t('base2.info.next', { level: info.nextLevel })})`}</span> } : {})} />
+          ))}
+        </div>
+        {info.unlocks.length > 0 && info.nextLevel !== null && (
+          <>
+            <SectionTag>{t('base2.info.unlocks', { level: info.nextLevel })}</SectionTag>
+            <div className="grid grid-cols-4 gap-2">
+              {info.unlocks.map((u) => (
+                <div key={u.type} className="v2-info__new"><img src={`/assets/v2base/icons/${u.type}.webp`} alt="" draggable={false} />
+                  <span className="gk-label">{t(`base2.items.${u.type}`)}</span><span className="gk-num">{`+${String(u.more)}`}</span></div>
+              ))}
+            </div>
+          </>
+        )}
+      </div>
+    </Sheet>
+  );
+}

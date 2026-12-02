@@ -7,7 +7,11 @@ export const base2 = {
   loading: "基地を読み込み中",
   unreachable: "基地に接続できません",
   retry: "再試行",
-  site: { collect: "{{resource}}を{{amount}}回収", full: "満杯", storageFull: "倉庫満杯", building: "強化中", working: "稼働中" },
+  info: {
+    open: "情報", next: "レベル{{level}}", unlocks: "レベル{{level}}で解放", tiles: "{{n}}マス",
+    stats: { hp: "耐久力", dps: "毎秒ダメージ", damage: "爆発ダメージ", range: "射程", deadZone: "死角", splash: "効果範囲", perHour: "毎時生産量", holds: "貯蔵量", housing: "艦船枠", storage: { ALLOY: "合金容量", CRYSTAL: "クリスタル容量", DEUTERIUM: "重水素容量" } },
+  },
+  site: { raised: "レベル{{level}}!", collect: "{{resource}}を{{amount}}回収", full: "満杯", storageFull: "倉庫満杯", building: "強化中", working: "稼働中" },
   items: {
     COMMAND_CENTER: "司令センター",
     ALLOY_REFINERY: "合金精錬所",
@@ -39,7 +43,7 @@ export const base2 = {
   },
   card: {
     level: "レベル{{level}}",
-    upgrade: "レベル{{level}}に強化",
+    upgrade: "強化",
     finish: "今すぐ完了",
     collect: "回収",
     clear: "撤去",

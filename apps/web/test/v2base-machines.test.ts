@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { levelsOf, settleDoc, starterBase, type BaseDoc, type BaseItemType } from '@astera/rules/base2d';
-import { machinesOf, workMotion, type MachineState } from '../src/v2base/machines.js';
+import { machinesOf, popStretch, raisedSince, workMotion, type MachineState } from '../src/v2base/machines.js';
 
 /**
  * WHAT EVERY MACHINE IS DOING, READ AT A GLANCE (owner 2026-12-02: "çalışıyor mu? dolu mu? durdu
@@ -94,5 +94,26 @@ describe('v2 base motion: what moves says what works', () => {
       const m = workMotion('ALLOY_REFINERY', 'RUNNING', t);
       expect(Math.abs((m?.stretch ?? 1) - 1)).toBeLessThanOrEqual(0.05);
     }
+  });
+});
+
+describe('v2 base upgrade moment', () => {
+  it('names what reached a new level between two looks at the base, and nothing that was merely placed', () => {
+    const d = base();
+    const raise = (id: string, level: number): BaseDoc => ({ ...d, econ: { ...d.econ, buildings: d.econ.buildings.map((b) => (b.id === id ? { ...b, level } : b)) } });
+    expect(raisedSince(d, d)).toEqual([]);
+    expect(raisedSince(d, raise('ref1', 2))).toEqual([{ id: 'ref1', type: 'ALLOY_REFINERY', level: 2 }]);
+    const placed: BaseDoc = { ...d, econ: { ...d.econ, buildings: [...d.econ.buildings, { id: 'new', type: 'BASTION', level: 0 }] } };
+    expect(raisedSince(d, placed)).toEqual([]);
+    const built: BaseDoc = { ...d, econ: { ...d.econ, buildings: [...d.econ.buildings, { id: 'new', type: 'BASTION', level: 1 }] } };
+    expect(raisedSince(placed, built)).toEqual([{ id: 'new', type: 'BASTION', level: 1 }]);
+    expect(raisedSince(d, built), 'a base read again after a while away is not a moment').toEqual([]);
+  });
+
+  it('the pop rises, settles within its time and ends where the building stands', () => {
+    expect(popStretch(0)).toBeCloseTo(1);
+    expect(Math.max(...Array.from({ length: 70 }, (_, i) => popStretch(i * 10)))).toBeGreaterThan(1.12);
+    expect(popStretch(700)).toBe(1);
+    expect(popStretch(5000)).toBe(1);
   });
 });

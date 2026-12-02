@@ -25,12 +25,14 @@ interface Props {
   onCommand: (cmd: BaseCommand) => void;
   /** Pick it up to put it somewhere else (not debris: it stays where it fell). */
   onMove: () => void;
+  /** What it does and what the next level changes; debris and a site not yet built have none. */
+  onInfo?: (() => void) | undefined;
   /** The screen this building runs (the Shipyard's army shelf), when it has one. */
   open?: { label: string; onPress: () => void } | undefined;
   onClose: () => void;
 }
 
-export function BuildingCard({ card, now, held, gems, onCommand, onMove, open, onClose }: Props) {
+export function BuildingCard({ card, now, held, gems, onCommand, onMove, onInfo, open, onClose }: Props) {
   const { t } = useTranslation();
   const have = { alloy: held.ALLOY, crystal: held.CRYSTAL, deuterium: held.DEUTERIUM, gem: gems };
   const why = (code: string | null, km?: number) => (code === null ? null : t(`base2.refuse.${refusalKey(code)}`, { km: km ?? '' }));
@@ -53,7 +55,7 @@ export function BuildingCard({ card, now, held, gems, onCommand, onMove, open, o
       {card.next && (
         <GameButton tone={card.collect ? 'steel' : 'action'} heavy onPress={() => { onCommand({ kind: 'UPGRADE', id: card.id }); }}
           cost={<CostLine cost={costOf(card.next.resource, card.next.cost)} held={have} time={<span className="gk-num">{countdown(card.next.seconds * 1000)}</span>} />}
-          disabledReason={lock(card.next.refusal, card.next.km)}>{t('base2.card.upgrade', { level: card.next.level })}</GameButton>
+          disabledReason={lock(card.next.refusal, card.next.km)}>{t('base2.card.upgrade')}</GameButton>
       )}
       {card.clear && (
         <GameButton tone="action" heavy onPress={() => { onCommand({ kind: 'CLEAR', id: card.id }); }}
@@ -73,7 +75,12 @@ export function BuildingCard({ card, now, held, gems, onCommand, onMove, open, o
       {...(title === undefined ? {} : { title })}
       {...(card.upgrading ? { timer: { remaining: card.upgrading.endsAt - now, total: card.upgrading.totalMs, text: countdown(card.upgrading.endsAt - now) } } : {})}
       actions={actions}
-      {...(card.kind === 'OBSTACLE' ? {} : { tools: <RoundButton small glyph="move" label={t('base2.place.move')} onPress={onMove} /> })}
+      {...(card.kind === 'OBSTACLE' ? {} : { tools: (
+        <>
+          {onInfo && <RoundButton small glyph="help" label={t('base2.info.open')} onPress={onInfo} />}
+          <RoundButton small glyph="move" label={t('base2.place.move')} onPress={onMove} />
+        </>
+      ) })}
       onDismiss={onClose}
       dismissLabel={t('base2.card.close')}
     />

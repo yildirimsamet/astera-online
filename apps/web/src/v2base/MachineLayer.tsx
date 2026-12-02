@@ -9,6 +9,7 @@ import { full } from '../lib/format.js';
 import { phaseOf, type SceneItem } from './baseView.js';
 import { KIT_FX } from './kitModels.js';
 import type { Machine } from './machines.js';
+import type { Raised } from './useRaised.js';
 import { useKitMesh } from './useKitMesh.js';
 
 /**
@@ -19,32 +20,46 @@ import { useKitMesh } from './useKitMesh.js';
  * 2. Extractor: the crystal it draws floats over its mouth, growing as it fills; still when full.
  *    Synty `env-floating-crystal-01`, in the crystal's own blue.
  * 3. Drill: the bit turns and plunges while it draws. Synty `prop-drill-02`.
+ * 4. A level reached: the building pops up and settles (`popStretch`) and its new level rises over the
+ *    roof with the rank-up sound. The slab, the model and the words only: nothing burns or explodes there.
  * Over the roof, a `SiteTag`: what a press would collect, "full", or a job and its clock.
  */
 const SMOKE = '/assets/vfx/library/sck-smoke-8x8.webp';
 const FRAMES = 64;
 const moving = (m: Machine): boolean => m.state === 'RUNNING';
 
-export function MachineLayer({ machines, items, now, onCollect }: {
+export function MachineLayer({ machines, raised, items, now, onCollect }: {
   machines: readonly Machine[];
+  /** Just reached a new level: its name stands over the roof for a moment. */
+  raised: readonly Raised[];
   items: readonly SceneItem[];
   now: number;
   onCollect: (id: string, from: DOMRect) => void;
 }) {
+  const { t } = useTranslation();
   const at = new Map(items.map((i) => [i.id, i]));
   return (
     <>
       {machines.map((m) => {
         const item = at.get(m.id);
         if (!item) return null;
+        const up = raised.some((r) => r.id === m.id);
         return (
           <group key={m.id} position={[item.wx, 0, item.wz]}>
             {m.type === 'ALLOY_REFINERY' && moving(m) && <Puff at={[-0.2, 1.9, -0.5]} phase={phaseOf(item)} />}
             {m.type === 'CRYSTAL_EXTRACTOR' && <Extractor on={moving(m)} fill={m.fill} phase={phaseOf(item)} />}
             {m.type === 'DEUTERIUM_DRILL' && <Drill on={moving(m)} phase={phaseOf(item)} />}
-            <Tag machine={m} height={item.size * 0.9 + 0.4} now={now} onCollect={onCollect} />
+            {!up && <Tag machine={m} height={item.size * 0.9 + 0.4} now={now} onCollect={onCollect} />}
           </group>
         );
+      })}
+      {raised.map((r) => {
+        const item = at.get(r.id);
+        return item ? (
+          <Html key={`${r.id}:${String(r.level)}`} position={[item.wx, item.size * 0.9 + 0.4, item.wz]} zIndexRange={[2, 1]}>
+            <div className="v2-tag v2-tag--raised"><SiteTag kind="note" text={t('base2.site.raised', { level: r.level })} /></div>
+          </Html>
+        ) : null;
       })}
     </>
   );

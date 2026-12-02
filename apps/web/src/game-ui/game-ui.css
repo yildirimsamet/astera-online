@@ -2470,6 +2470,8 @@ button.gk-trow:focus-visible {
   text-decoration: underline dotted 1.5px;
   text-underline-offset: 3px;
 }
+/* On the amber press the warning yellow would vanish: the deep red of the hostile lip instead. */
+.gk-btn--action .gk-cost__part[data-short] { color: var(--gk-hostile-lip); text-shadow: none; }
 .gk-cost__time {
   display: inline-flex;
   align-items: center;

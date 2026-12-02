@@ -7,7 +7,11 @@ export const base2 = {
   loading: "Chargement de ta base",
   unreachable: "Impossible de joindre ta base",
   retry: "Réessayer",
-  site: { collect: "Récolter {{amount}} {{resource}}", full: "Plein", storageFull: "Réserve pleine", building: "Amélioration", working: "En cours" },
+  info: {
+    open: "Infos", next: "Niveau {{level}}", unlocks: "Nouveautés du niveau {{level}}", tiles: "{{n}} cases",
+    stats: { hp: "Résistance", dps: "Dégâts par seconde", damage: "Dégâts d'explosion", range: "Portée", deadZone: "Zone aveugle", splash: "Zone d'effet", perHour: "Production par heure", holds: "Contient", housing: "Places de vaisseaux", storage: { ALLOY: "Capacité d'alliage", CRYSTAL: "Capacité de cristal", DEUTERIUM: "Capacité de deutérium" } },
+  },
+  site: { raised: "Niveau {{level}} !", collect: "Récolter {{amount}} {{resource}}", full: "Plein", storageFull: "Réserve pleine", building: "Amélioration", working: "En cours" },
   items: {
     COMMAND_CENTER: "Centre de commandement",
     ALLOY_REFINERY: "Raffinerie d’alliage",
@@ -39,7 +43,7 @@ export const base2 = {
   },
   card: {
     level: "Niveau {{level}}",
-    upgrade: "Améliorer au niveau {{level}}",
+    upgrade: "Améliorer",
     finish: "Terminer maintenant",
     collect: "Récolter",
     clear: "Dégager",

@@ -8,7 +8,11 @@ export const base2 = {
   loading: "Loading your base",
   unreachable: "Could not reach your base",
   retry: "Try again",
-  site: { collect: "Collect {{amount}} {{resource}}", full: "Full", storageFull: "Storage full", building: "Upgrading", working: "Working" },
+  info: {
+    open: "Info", next: "Level {{level}}", unlocks: "New at level {{level}}", tiles: "{{n}} tiles",
+    stats: { hp: "Hit points", dps: "Damage per second", damage: "Blast damage", range: "Range", deadZone: "Blind area", splash: "Blast area", perHour: "Output per hour", holds: "Holds", housing: "Ship space", storage: { ALLOY: "Alloy capacity", CRYSTAL: "Crystal capacity", DEUTERIUM: "Deuterium capacity" } },
+  },
+  site: { raised: "Level {{level}}!", collect: "Collect {{amount}} {{resource}}", full: "Full", storageFull: "Storage full", building: "Upgrading", working: "Working" },
   items: {
     COMMAND_CENTER: "Command Center",
     ALLOY_REFINERY: "Alloy Refinery",
@@ -40,7 +44,7 @@ export const base2 = {
   },
   card: {
     level: "Level {{level}}",
-    upgrade: "Upgrade to level {{level}}",
+    upgrade: "Upgrade",
     finish: "Finish now",
     collect: "Collect",
     clear: "Clear",

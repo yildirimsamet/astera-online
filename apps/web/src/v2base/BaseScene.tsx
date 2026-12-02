@@ -356,7 +356,7 @@ function NodeInstances({ mesh, material, items, motion }: { mesh: THREE.Mesh; ma
  */
 function Selection({ item }: { item: SceneItem }) {
   const half = item.size / 2;
-  const edge = 0.09;
+  const edge = 0.16;
   return (
     <mesh position={[item.wx, 0.03, item.wz]} rotation={[-Math.PI / 2, 0, Math.PI / 4]}>
       <ringGeometry args={[half * Math.SQRT2, (half + edge) * Math.SQRT2, 4, 1]} />
