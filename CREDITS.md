@@ -52,3 +52,43 @@ was rendered in the game's light as two images, body and lid, cropped alike and 
 |---|---|---|---|---|---|
 | `honor-m3.webp` | Honor Tier −3 badge (−150) | `spr-militarycombat-badge-shield-02-background.png`, `spr-militarycombat-badge-shield-02-silver.png`, `spr-militarycombat-badge-wreath-02-silver.png`, `spr-militarycombat-badge-element-skullandcrossbones-01-silver.png` | Interface - Military Combat HUD (v1.0.0) | Synty Studios | Synty (Unity Asset Store) |
 | `honor-m4.webp` | Honor Tier −4 badge (−200) | `spr-militarycombat-badge-shield-02-background.png`, `spr-militarycombat-badge-shield-02-gold.png`, `spr-militarycombat-badge-wings-02-gold.png`, `spr-militarycombat-badge-element-snakeskull-01-silver.png` | Interface - Military Combat HUD (v1.0.0) | Synty Studios | Synty (Unity Asset Store) |
+
+## v2 base kit (`apps/web/public/assets/v2base/`)
+
+From the owner's asset library (`packs.json`, licence confirmed by the owner on 2026-11-12). `tools/v2-base-assets.mjs`
+merges each model into one mesh, scales it to its footprint (one tile = one unit), stands it on the ground and
+packs all of them into `base-kit.glb` (meshopt). `atlas-worlds.webp` and `atlas-space.webp` are the packs' colour
+atlases (`PolygonSciFiWorlds_01_A`, `PolygonSciFiSpace_Texture_01_A`) at 1024 px.
+
+| Kit node | Source | Pack | Author | Licence |
+|---|---|---|---|---|
+| `COMMAND_CENTER` | `SM_BLD_POD_HUB_02` | POLYGON Sci-Fi Worlds (v1.12.0) | Synty Studios | Synty Studios (Unity Asset Store) |
+| `ALLOY_REFINERY` | `SM_BLD_SCAV_REFINERY_01` | POLYGON Sci-Fi Worlds (v1.12.0) | Synty Studios | Synty Studios (Unity Asset Store) |
+| `CRYSTAL_EXTRACTOR` | `SM_BLD_CORP_CONTAINMENT_01` | POLYGON Sci-Fi Worlds (v1.12.0) | Synty Studios | Synty Studios (Unity Asset Store) |
+| `DEUTERIUM_DRILL` | `SM_BLD_SCAV_REFINERY_PUMP_01` | POLYGON Sci-Fi Worlds (v1.12.0) | Synty Studios | Synty Studios (Unity Asset Store) |
+| `ALLOY_STORAGE` | `SM_BLD_SCAV_REFINERY_SILO_01` | POLYGON Sci-Fi Worlds (v1.12.0) | Synty Studios | Synty Studios (Unity Asset Store) |
+| `CRYSTAL_STORAGE` | `SM_BLD_POD_SILO_01` | POLYGON Sci-Fi Worlds (v1.12.0) | Synty Studios | Synty Studios (Unity Asset Store) |
+| `DEUTERIUM_STORAGE` | `SM_BLD_WATERTANK_01` | POLYGON Sci-Fi Worlds (v1.12.0) | Synty Studios | Synty Studios (Unity Asset Store) |
+| `SHIPYARD` | `SM_BLD_SCAV_GARAGE_02` | POLYGON Sci-Fi Worlds (v1.12.0) | Synty Studios | Synty Studios (Unity Asset Store) |
+| `FLEET_HANGAR` | `SM_BLD_POD_PAD_01` | POLYGON Sci-Fi Worlds (v1.12.0) | Synty Studios | Synty Studios (Unity Asset Store) |
+| `CLAN_HANGAR` | `SM_BLD_CORP_LANDINGPAD_02` | POLYGON Sci-Fi Worlds (v1.12.0) | Synty Studios | Synty Studios (Unity Asset Store) |
+| `RESEARCH_LAB` | `SM_BLD_POD_RESEARCH_05` | POLYGON Sci-Fi Worlds (v1.12.0) | Synty Studios | Synty Studios (Unity Asset Store) |
+| `BUILDER_DOCK` | `SM_BLD_POD_HAB_SMALL_01` | POLYGON Sci-Fi Worlds (v1.12.0) | Synty Studios | Synty Studios (Unity Asset Store) |
+| `GARRISON_BAY` | `SM_BLD_CORP_BARRACKS_01` | POLYGON Sci-Fi Worlds (v1.12.0) | Synty Studios | Synty Studios (Unity Asset Store) |
+| `ENERGY_WALL` | `SM_BLD_CORP_WALL_01_HALF_01` | POLYGON Sci-Fi Worlds (v1.12.0) | Synty Studios | Synty Studios (Unity Asset Store) |
+| `BASTION_1` | `SM_PROP_TURRET_BASE_SINGLE_01` | POLYGON Sci-Fi Space (v1.13.1) | Synty Studios | Synty Studios (Unity Asset Store) |
+| `BASTION_4` | `SM_PROP_TURRET_BASE_SINGLE_03` | POLYGON Sci-Fi Space (v1.13.1) | Synty Studios | Synty Studios (Unity Asset Store) |
+| `BASTION_7` | `SM_PROP_TURRET_BASE_DOUBLE_01` | POLYGON Sci-Fi Space (v1.13.1) | Synty Studios | Synty Studios (Unity Asset Store) |
+| `BASTION_10` | `SM_PROP_TURRET_BASE_DOUBLE_05` | POLYGON Sci-Fi Space (v1.13.1) | Synty Studios | Synty Studios (Unity Asset Store) |
+| `HARPOON` | `SM_BLD_CORP_WALL_TOWER_01` | POLYGON Sci-Fi Worlds (v1.12.0) | Synty Studios | Synty Studios (Unity Asset Store) |
+| `MORTAR` | `SM_BLD_PLANETARY_CANNON_01` | POLYGON Sci-Fi Worlds (v1.12.0) | Synty Studios | Synty Studios (Unity Asset Store) |
+| `THORN` | `SM_BLD_CORP_RADAR_01` | POLYGON Sci-Fi Worlds (v1.12.0) | Synty Studios | Synty Studios (Unity Asset Store) |
+| `ARC_PYLON` | `SM_BLD_TOWER_MONITORS_01` | POLYGON Sci-Fi Worlds (v1.12.0) | Synty Studios | Synty Studios (Unity Asset Store) |
+| `PLASMA_MINE` | `SM_PROP_MISSILE_01` | POLYGON Sci-Fi Space (v1.13.1) | Synty Studios | Synty Studios (Unity Asset Store) |
+| `PULSE_SPRING` | `SM_VEH_BEACON_01` | POLYGON Sci-Fi Space (v1.13.1) | Synty Studios | Synty Studios (Unity Asset Store) |
+| `EMP_TRAP` | `SM_BLD_CORP_GENERATOR_01` | POLYGON Sci-Fi Worlds (v1.12.0) | Synty Studios | Synty Studios (Unity Asset Store) |
+| `OB_DEBRIS` | `SM_ENV_RUBBLE_PILE_01` | POLYGON Sci-Fi Space (v1.13.1) | Synty Studios | Synty Studios (Unity Asset Store) |
+| `OB_WRECK` | `SM_BLD_SCAV_WRECKAGE_01` | POLYGON Sci-Fi Worlds (v1.12.0) | Synty Studios | Synty Studios (Unity Asset Store) |
+| `OB_ICE_SHARD` | `SM_ENV_DEBRIS_SHELL_01` | POLYGON Sci-Fi Space (v1.13.1) | Synty Studios | Synty Studios (Unity Asset Store) |
+| `OB_SPORE` | `SM_BLD_SCAV_SCRAP_01` | POLYGON Sci-Fi Worlds (v1.12.0) | Synty Studios | Synty Studios (Unity Asset Store) |
+| `OB_ASTEROID` | `SM_ENV_ASTROID_02` | POLYGON Sci-Fi Space (v1.13.1) | Synty Studios | Synty Studios (Unity Asset Store) |
