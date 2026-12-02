@@ -36,7 +36,7 @@ export function flightSeconds(a: { sectorX: number; sectorY: number }, b: { sect
 
 export interface RaidTarget { id: string; name: string; km: number; trophies: number; flightSec: number }
 
-/** Bases the attacker may raid now, nearest trophies first; the band widens only while it is empty. */
+/** Bases the attacker may raid now, nearest trophies first; the band widens only while it is empty. Ties break per attacker. */
 export async function raidTargets(db: Db, accountId: string, clock: Clock): Promise<RaidTarget[]> {
   const me = await openBase(db, accountId, clock);
   const now = clock.now();
@@ -53,7 +53,9 @@ export async function raidTargets(db: Db, accountId: string, clock: Clock): Prom
       sectorX: v2Bases.sectorX, sectorY: v2Bases.sectorY })
       .from(v2Bases).innerJoin(accounts, eq(accounts.id, v2Bases.accountId))
       .where(and(open, near))
-      .orderBy(sql`abs(${v2Bases.trophies} - ${me.trophies})`, asc(v2Bases.accountId))
+      // Ties (every new base sits at 0) break by a hash of attacker and target: each commander sees
+      // their own ten, the same ten each time they look.
+      .orderBy(sql`abs(${v2Bases.trophies} - ${me.trophies})`, sql`md5(${accountId}::text || ${v2Bases.accountId}::text)`)
       .limit(MAX_TARGETS);
     if (rows.length > 0) return rows.map((r) => ({ id: r.id, name: r.name, km: r.km, trophies: r.trophies, flightSec: flightSeconds(me, r) }));
   }

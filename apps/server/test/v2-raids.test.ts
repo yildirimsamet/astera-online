@@ -76,6 +76,20 @@ describe('v2 raids: targets, launch, flight', () => {
     expect((await targets(atk)).map((x) => x.id)).toEqual([def.id, far.id]);
   });
 
+  it('breaks trophy ties per attacker, so commanders do not all see the same ten bases', async () => {
+    const other = await t.commander('Other');
+    await other.call('GET', '/api/v2/base');
+    for (let i = 0; i < 14; i++) await (await t.commander(`Base${String(i)}`)).call('GET', '/api/v2/base');
+    const mine = (await targets(atk)).map((x) => x.id);
+    const theirs = (await targets(other)).map((x) => x.id);
+    expect(mine).toHaveLength(10);
+    expect(theirs).toHaveLength(10);
+    // The pool both draw from (neither attacker): the old account-id order gave both the same first picks.
+    const pool = (ids: string[]) => ids.filter((id) => id !== atk.id && id !== other.id).slice(0, 8);
+    expect(pool(mine)).not.toEqual(pool(theirs));
+    expect((await targets(atk)).map((x) => x.id)).toEqual(mine);
+  });
+
   it('launch takes the chosen ships out of the army into a flight timed by sector distance', async () => {
     await setBase(def, { sectorX: 0, sectorY: 0 });
     const r = await launch(atk, def.id, { SWARM: 2 });
