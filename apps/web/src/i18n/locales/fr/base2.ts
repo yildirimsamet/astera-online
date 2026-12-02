@@ -202,4 +202,15 @@ export const base2 = {
     replay: "Rediffusion",
     ago: "il y a {{time}}",
   },
+  tutorial: {
+    DOCK: "Dans la boutique, prends un deuxième drone de construction : deux chantiers à la fois",
+    TOWER: "Dans la boutique, construis un bastion : il tire sur les vaisseaux qui attaquent ta base",
+    COLLECT: "Touche la raffinerie marquée pour récolter l’alliage : ton entrepôt se remplit",
+    PRACTICE: "Lâche des essaims sur l’avant-poste pirate : apprends à attaquer ici",
+    KM2: "Touche le centre de commandement marqué et améliore-le : nouveaux bâtiments et murs",
+    skip: "Passer",
+    step: "{{n}}/5",
+    practice: "Avant-poste pirate",
+    go: "Attaquer",
+  },
 };

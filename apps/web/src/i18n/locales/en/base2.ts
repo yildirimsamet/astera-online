@@ -203,4 +203,15 @@ export const base2 = {
     replay: "Replay",
     ago: "{{time}} ago",
   },
+  tutorial: {
+    DOCK: "From the Shop, get a second builder drone: two jobs run at once",
+    TOWER: "From the Shop, build a Bastion: it shoots ships that raid your base",
+    COLLECT: "Tap the marked refinery to collect alloy: your store fills",
+    PRACTICE: "Drop Swarms on the pirate outpost: learn to attack here",
+    KM2: "Tap the marked Command Center and upgrade it: new buildings and walls open",
+    skip: "Skip",
+    step: "{{n}}/5",
+    practice: "Pirate outpost",
+    go: "Attack",
+  },
 };

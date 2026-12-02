@@ -99,7 +99,7 @@ export function takeOutbox(s: LiveRaid): DropCommand[] {
 /** Run the battle for `ms` of real time; returns the ticks stepped. */
 export function advanceLive(s: LiveRaid, ms: number): number {
   const siege = s.siege;
-  if (s.phase !== 'LIVE' || !siege) return 0;
+  if (s.phase !== 'LIVE' || !siege || s.drops.length === 0) return 0;
   s.carry += ms * 30;
   let steps = 0;
   while (s.carry >= 1000 && steps < MAX_STEPS_PER_CALL && !ended(siege)) {

@@ -202,4 +202,15 @@ export const base2 = {
     replay: "Repetición",
     ago: "hace {{time}}",
   },
+  tutorial: {
+    DOCK: "En la tienda, consigue un segundo dron constructor: dos obras a la vez",
+    TOWER: "En la tienda, construye un bastión: dispara a las naves que atacan tu base",
+    COLLECT: "Toca la refinería marcada y recoge aleación: tu almacén se llena",
+    PRACTICE: "Suelta enjambres en el puesto pirata: aprende a atacar aquí",
+    KM2: "Toca el Centro de Mando marcado y mejóralo: se abren edificios nuevos y muros",
+    skip: "Saltar",
+    step: "{{n}}/5",
+    practice: "Puesto pirata",
+    go: "Atacar",
+  },
 };

@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { footprintOf, isBaseItemType, layoutOf, settleDoc, type BaseCommand, type BaseItemType } from '@astera/rules/base2d';
 import { useApi } from '../api/context.js';
 import { keys } from '../api/keys.js';
-import { Banner, GameButton, ResourceHud, RoundButton, StatusChip, TimerPlate, type HudResource } from '../game-ui/index.js';
+import { Banner, Chip, GameButton, ResourceHud, RoundButton, StatusChip, TimerPlate, type HudResource } from '../game-ui/index.js';
 import { haptic } from '../lib/haptics.js';
 import { playSound } from '../lib/sound.js';
 import { full, stock as figure } from '../lib/format.js';
@@ -20,6 +20,8 @@ import { RaidSheet } from './RaidSheet.js';
 import { LiveRaidScreen } from './LiveRaidScreen.js';
 import { BattleLogSheet } from './BattleLogSheet.js';
 import { ReplayScreen } from './ReplayScreen.js';
+import { PracticeRaidScreen } from './PracticeRaidScreen.js';
+import { readFlags, tutorialStep, writeFlags, type TutorialFlags, type TutorialStep } from './tutorial.js';
 import { incomingAlarm, myRaid, nextRefresh, raidStatus } from './raidModel.js';
 import { PlacementBar } from './PlacementBar.js';
 import { fitsAt, freeSpot, ghostOrigin } from './shopModel.js';
@@ -42,6 +44,10 @@ const PILL = {
   CRYSTAL: { art: RESOURCE_ART.crystal, tone: 'crystal', label: 'statusBar.crystalLabel' },
   DEUTERIUM: { art: RESOURCE_ART.deuterium, tone: 'deut', label: 'statusBar.deuteriumLabel' },
 } as const;
+
+const LESSONS: readonly TutorialStep[] = ['DOCK', 'TOWER', 'COLLECT', 'PRACTICE', 'KM2'];
+/** The building a lesson asks the commander to tap, marked on the base. */
+const LESSON_MARK: Readonly<Record<TutorialStep, string | null>> = { DOCK: null, TOWER: null, COLLECT: 'ALLOY_REFINERY', PRACTICE: null, KM2: 'COMMAND_CENTER' };
 
 /** The army shelf a building opens from its card. */
 const OPENS: Partial<Record<string, ArmyTab>> = { SHIPYARD: 'SHIPYARD', RESEARCH_LAB: 'LAB', GARRISON_BAY: 'GARRISON', FLEET_HANGAR: 'REPAIR' };
@@ -68,6 +74,11 @@ export function V2Shell() {
   const [fighting, setFighting] = useState(false);
   const [logOpen, setLogOpen] = useState(false);
   const [watching, setWatching] = useState<string | null>(null);
+  const [flags, setFlags] = useState<TutorialFlags>(readFlags);
+  const [practicing, setPracticing] = useState(false);
+  const learn = useCallback((more: TutorialFlags) => {
+    setFlags((was) => { const next = { ...was, ...more }; writeFlags(next); return next; });
+  }, []);
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   const client = useQueryClient();
   const raidsQuery = useQuery({ queryKey: keys.v2Raids, queryFn: () => api.v2Raids(), refetchInterval: 30_000 });
@@ -142,11 +153,15 @@ export function V2Shell() {
   };
   const mine = myRaid(raids);
   const mineStatus = mine && raidStatus(mine, now);
+  if (practicing) return <PracticeRaidScreen onRefused={onRefused} onDone={() => { setPracticing(false); learn({ practiced: true }); }} />;
   if (watching) return <ReplayScreen raidId={watching} onClose={() => { setWatching(null); }} />;
   if (fighting && mine) {
     return <LiveRaidScreen raid={mine} onRefused={onRefused} onDone={() => { setFighting(false); }} />;
   }
+  const lesson = tutorialStep(settled, flags);
   const calm = !placing && !card && !armyTab && !shopOpen && !raidOpen && !logOpen;
+  const markType = calm && lesson ? LESSON_MARK[lesson] : null;
+  const marked = markType ? items.find((i) => i.type === markType) ?? null : null;
   const have = { alloy: settled.econ.resources.ALLOY, crystal: settled.econ.resources.CRYSTAL, deuterium: settled.econ.resources.DEUTERIUM, gem: settled.econ.gems };
   const pills: HudResource[] = [
     ...hud.resources.map((r): HudResource => ({
@@ -158,7 +173,7 @@ export function V2Shell() {
   ];
   return (
     <div className="v2-shell">
-      <BaseScene items={shown} selected={selected} ghost={ghost} onGhostDrag={dragTo} onTapTile={({ tx, ty }) => {
+      <BaseScene items={shown} selected={selected ?? marked} ghost={ghost} onGhostDrag={dragTo} onTapTile={({ tx, ty }) => {
         if (placing) { dragTo({ tx, ty }); return; }
         const hit = itemAt(items, tx, ty);
         if (hit) { playSound('tap'); haptic('tap'); }
@@ -195,6 +210,15 @@ export function V2Shell() {
             {...(alarm.phase === 'FIGHTING' ? { action: <GameButton tone="danger" glyph="history" onPress={() => { setWatching(alarm.id); }}>{t('base2.log.watch')}</GameButton> } : {})} />
         </div>
       )}
+      {calm && !alarm && lesson && (
+        <div className="v2-shell__alarm">
+          <Banner variant="strip" tone="info" glyph="help" title={t(`base2.tutorial.${lesson}`)}
+            body={<span className="gk-num">{t('base2.tutorial.step', { n: LESSONS.indexOf(lesson) + 1 })}</span>}
+            action={lesson === 'PRACTICE'
+              ? <GameButton tone="action" glyph="attack" onPress={() => { setPracticing(true); }}>{t('base2.tutorial.go')}</GameButton>
+              : <Chip label={t('base2.tutorial.skip')} onPress={() => { learn({ skipped: true }); }}>{t('base2.tutorial.skip')}</Chip>} />
+        </div>
+      )}
       {calm && mine && mineStatus && (
         <div className="v2-shell__raid">
           <TimerPlate tone="hostile" glyph="attack" remaining={mineStatus.endsAt === null ? 0 : Math.max(0, mineStatus.endsAt - now)} total={mineStatus.totalMs}
@@ -226,7 +250,7 @@ export function V2Shell() {
           <BuildingCard card={card} now={now} held={settled.econ.resources} gems={settled.econ.gems}
             open={card.level > 0 && OPENS[card.type] !== undefined ? { label: t(`base2.army.tabs.${OPENS[card.type] ?? 'SHIPYARD'}`), onPress: () => { setArmyTab(OPENS[card.type] ?? 'SHIPYARD'); } } : undefined}
             onCommand={(cmd) => {
-              if (send(cmd) && cmd.kind === 'COLLECT') playSound('cargo');
+              if (send(cmd) && cmd.kind === 'COLLECT') { playSound('cargo'); learn({ collected: true }); }
             }}
             onMove={() => {
               const item = items.find((i) => i.id === card.id);

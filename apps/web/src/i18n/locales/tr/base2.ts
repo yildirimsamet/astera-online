@@ -202,4 +202,15 @@ export const base2 = {
     replay: "Tekrar",
     ago: "{{time}} önce",
   },
+  tutorial: {
+    DOCK: "Mağaza’dan ikinci inşaat dronunu al: iki iş aynı anda yürür",
+    TOWER: "Mağaza’dan bir Bastion kur: üssüne gelen gemileri vurur",
+    COLLECT: "İşaretli rafineriye dokun, alaşımı topla: depon dolar",
+    PRACTICE: "Korsan karakoluna Sürü bırak: saldırmayı burada öğren",
+    KM2: "İşaretli Komuta Merkezi’ne dokun ve yükselt: yeni binalar ve duvar açılır",
+    skip: "Geç",
+    step: "{{n}}/5",
+    practice: "Korsan karakolu",
+    go: "Saldır",
+  },
 };

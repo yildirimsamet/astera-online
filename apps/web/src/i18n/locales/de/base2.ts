@@ -202,4 +202,15 @@ export const base2 = {
     replay: "Wiederholung",
     ago: "vor {{time}}",
   },
+  tutorial: {
+    DOCK: "Hol dir im Shop eine zweite Baudrohne: zwei Aufträge laufen gleichzeitig",
+    TOWER: "Bau im Shop eine Bastion: sie beschießt Schiffe, die deine Basis angreifen",
+    COLLECT: "Tippe auf die markierte Raffinerie und sammle Legierung: dein Lager füllt sich",
+    PRACTICE: "Setz Schwärme auf dem Piratenposten ab: hier lernst du angreifen",
+    KM2: "Tippe auf die markierte Kommandozentrale und verbessere sie: neue Gebäude und Mauern",
+    skip: "Überspringen",
+    step: "{{n}}/5",
+    practice: "Piratenposten",
+    go: "Angreifen",
+  },
 };
