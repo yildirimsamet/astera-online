@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { footprintOf, isBaseItemType, layoutOf, settleDoc, type BaseCommand, type BaseItemType } from '@astera/rules/base2d';
+import { applyCommand, footprintOf, isBaseItemType, layoutOf, settleDoc, type BaseCommand, type BaseItemType } from '@astera/rules/base2d';
 import { useApi } from '../api/context.js';
 import { keys } from '../api/keys.js';
 import { Banner, Chip, GameButton, ResourceHud, RoundButton, StatusChip, TimerPlate, type HudResource } from '../game-ui/index.js';
@@ -24,7 +24,7 @@ import { PracticeRaidScreen } from './PracticeRaidScreen.js';
 import { readFlags, tutorialOn, tutorialStep, writeFlags, type TutorialFlags, type TutorialStep } from './tutorial.js';
 import { incomingAlarm, myRaid, nextRefresh, raidStatus } from './raidModel.js';
 import { PlacementBar } from './PlacementBar.js';
-import { fitsAt, freeSpot, ghostOrigin } from './shopModel.js';
+import { fitsAt, freeSpot, ghostOrigin, nextWallSpot } from './shopModel.js';
 import { modelNode } from './kitModels.js';
 import type { Ghost } from './BaseScene.js';
 import { itemAt, reachOf, sceneItems } from './baseView.js';
@@ -69,7 +69,7 @@ export function V2Shell() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [shopOpen, setShopOpen] = useState(false);
   const [armyTab, setArmyTab] = useState<ArmyTab | null>(null);
-  const [placing, setPlacing] = useState<{ type: BaseItemType; x: number; y: number; moving?: string; level: number } | null>(null);
+  const [placing, setPlacing] = useState<{ type: BaseItemType; x: number; y: number; moving?: string; level: number; prev?: { x: number; y: number } } | null>(null);
   const [raidOpen, setRaidOpen] = useState(false);
   const [fighting, setFighting] = useState(false);
   const [logOpen, setLogOpen] = useState(false);
@@ -149,7 +149,12 @@ export function V2Shell() {
     const cmd: BaseCommand = placing.moving ? { kind: 'MOVE', id: placing.moving, x: placing.x, y: placing.y }
       : placing.type === 'BUILDER_DOCK' ? { kind: 'BUY_DOCK', x: placing.x, y: placing.y }
         : { kind: 'PLACE', type: placing.type, x: placing.x, y: placing.y };
-    if (send(cmd)) { playSound('weld'); setPlacing(null); }
+    if (!send(cmd)) return;
+    playSound('weld');
+    // CoC's wall chain: the next wall waits on the same line until the commander stops.
+    const placed = cmd.kind === 'PLACE' && cmd.type === 'ENERGY_WALL' ? applyCommand(settled, cmd, now) : null;
+    const next = placed?.ok ? nextWallSpot(placed.doc, { x: placing.x, y: placing.y }, placing.prev) : null;
+    setPlacing(next ? { type: 'ENERGY_WALL', ...next, level: 1, prev: { x: placing.x, y: placing.y } } : null);
   };
   const mine = myRaid(raids);
   const mineStatus = mine && raidStatus(mine, now);

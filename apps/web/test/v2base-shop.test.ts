@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyCommand, layoutOf, limitAt, settleDoc, starterBase, validateLayout, commandCenterLevel, footprintOf, type BaseDoc, type PlacedItem } from '@astera/rules/base2d';
-import { SHOP_TABS, fitsAt, freeSpot, ghostOrigin, shopEntries } from '../src/v2base/shopModel.js';
+import { SHOP_TABS, fitsAt, freeSpot, ghostOrigin, nextWallSpot, shopEntries } from '../src/v2base/shopModel.js';
 
 /**
  * v2 STEP 4.4c (notebook §10.7). The shop lists what the Command Center allows: how many are up
@@ -63,3 +63,34 @@ describe('v2 shop', () => {
     expect(ghostOrigin(0, 41, 3)).toEqual({ x: 3, y: 36 });
   });
 });
+
+describe('v2 wall chain (CoC)', () => {
+  /** Command Center 2 (walls open), rich, with walls placed at the given tiles. */
+  function walled(tiles: readonly [number, number][]): BaseDoc {
+    const d = base();
+    let doc: BaseDoc = { ...d, econ: { ...d.econ, resources: { ALLOY: 1e6, CRYSTAL: 1e6, DEUTERIUM: 0 },
+      buildings: d.econ.buildings.map((b) => (b.type === 'COMMAND_CENTER' ? { ...b, level: 2 } : b)) } };
+    for (const [x, y] of tiles) {
+      const r = applyCommand(doc, { kind: 'PLACE', type: 'ENERGY_WALL', x, y }, T0);
+      if (!r.ok) throw new Error(r.code);
+      doc = r.doc;
+    }
+    return doc;
+  }
+
+  it('offers the next wall on in the direction the last two went', () => {
+    expect(nextWallSpot(walled([[9, 10], [10, 10]]), { x: 10, y: 10 }, { x: 9, y: 10 })).toEqual({ x: 11, y: 10 });
+    expect(nextWallSpot(walled([[10, 9], [10, 10]]), { x: 10, y: 10 }, { x: 10, y: 9 })).toEqual({ x: 10, y: 11 });
+  });
+
+  it('turns to a free side when the way on is taken, and starts east after a first wall', () => {
+    expect(nextWallSpot(walled([[10, 10]]), { x: 10, y: 10 })).toEqual({ x: 11, y: 10 });
+    expect(nextWallSpot(walled([[9, 10], [10, 10], [11, 10]]), { x: 10, y: 10 }, { x: 9, y: 10 })).toEqual({ x: 10, y: 11 });
+  });
+
+  it('stops when no more walls are allowed', () => {
+    const tiles = Array.from({ length: limitAt('ENERGY_WALL', 2) }, (_, i): [number, number] => [4 + i, 10]);
+    expect(nextWallSpot(walled(tiles), { x: 4 + tiles.length - 1, y: 10 }, { x: 4 + tiles.length - 2, y: 10 })).toBeNull();
+  });
+});
+

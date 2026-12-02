@@ -76,3 +76,19 @@ export function ghostOrigin(tx: number, ty: number, size: number): { x: number; 
   const clamp = (v: number) => Math.min(GRID.buildMax - size + 1, Math.max(GRID.buildMin, v));
   return { x: clamp(tx - Math.floor(size / 2)), y: clamp(ty - Math.floor(size / 2)) };
 }
+
+/**
+ * The next wall's spot after one is placed (CoC's wall chain): on in the direction the last two
+ * went, else a free side (east, south, west, north); null when none fits or no more are allowed.
+ */
+export function nextWallSpot(doc: BaseDoc, last: { x: number; y: number }, prev?: { x: number; y: number }): { x: number; y: number } | null {
+  const dx = prev ? Math.sign(last.x - prev.x) : 1;
+  const dy = prev ? Math.sign(last.y - prev.y) : 0;
+  const ways: [number, number][] = [[dx, dy], [-dy, dx], [dy, -dx], [-dx, -dy], [1, 0], [0, 1], [-1, 0], [0, -1]];
+  for (const [wx, wy] of ways) {
+    if (wx === 0 && wy === 0) continue;
+    const spot = { x: last.x + wx, y: last.y + wy };
+    if (fitsAt(doc, 'ENERGY_WALL', spot.x, spot.y)) return spot;
+  }
+  return null;
+}
