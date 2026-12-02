@@ -16,6 +16,7 @@ import { syncDocumentLanguage } from './i18n/document.js';
 import { captureMessage, init as startSentry } from '@sentry/react';
 import { startAnalytics } from './lib/analytics.js';
 import { crashRootHooks, droppedRowWarning, startCrashReports } from './lib/crashReports.js';
+import { installChunkReload } from './lib/chunkReload.js';
 import { onDroppedListItem } from './api/tolerantList.js';
 import { startPlayerAnalytics } from './lib/playerAnalytics/runtime.js';
 import { configureH5Ads } from './lib/h5.js';
@@ -48,6 +49,8 @@ function start(): void {
     production: import.meta.env.PROD,
     release: import.meta.env.VITE_ASTERA_RELEASE ?? '',
   }, startSentry);
+  // Storage can be refused outright (blocked site data); the crash floor still offers its reload.
+  try { installChunkReload(window, window.sessionStorage, () => { window.location.reload(); }); } catch { /* no storage, no auto-reload */ }
   if (crashes) onDroppedListItem(droppedRowWarning(captureMessage));
   syncDocumentLanguage();
   // A page translator rewrites React's text nodes; an update must not crash on them (Sentry WEB-4).

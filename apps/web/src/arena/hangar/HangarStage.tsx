@@ -11,6 +11,7 @@
  */
 import { Component, Suspense, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject, type WheelEvent as ReactWheelEvent } from 'react';
 import { Canvas, useFrame, useLoader, useThree } from '@react-three/fiber';
+import { ComposerGuard } from '../../galaxy/ComposerGuard.js';
 import { useGLTF } from '@react-three/drei';
 import { Bloom, EffectComposer, Vignette } from '@react-three/postprocessing';
 import * as THREE from 'three';
@@ -270,10 +271,10 @@ export default function HangarStage({ ship, pulse, refs, onLost }: { ship: ShipC
     {floor !== null && model && <ShipBoundary key={ship}><Suspense fallback={null}>
       <Ship model={model} ship={ship} floor={floor} turn={turn} />
     </Suspense></ShipBoundary>}
-    {post && <EffectComposer enableNormalPass={false} multisampling={preset.multisampling}>
+    {post && <ComposerGuard><EffectComposer enableNormalPass={false} multisampling={preset.multisampling}>
       <Bloom ref={guardBloomRef} intensity={0.75} luminanceThreshold={0.82} luminanceSmoothing={0.2} mipmapBlur radius={0.7} levels={6} />
       <Vignette eskil={false} offset={0.26} darkness={0.7} />
-    </EffectComposer>}
+    </EffectComposer></ComposerGuard>}
   </Canvas>
   {/* The vignette, drawn by the page when the pass is off: free. */}
   {!post && <i aria-hidden className="hp-vignette" />}

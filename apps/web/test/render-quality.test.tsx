@@ -151,7 +151,8 @@ describe('the canvas spends what the preset says', () => {
    */
   it('replaces the composer when the resolution ceiling changes', () => {
     const source = readFileSync('src/galaxy/GalaxyPostprocessing.tsx', 'utf8');
-    const composer = source.slice(source.indexOf('<EffectComposer'));
+    // The key sits on `ComposerGuard`, which wraps the composer and remounts it with the key (Sentry WEB-8).
+    const composer = source.slice(source.indexOf('<ComposerGuard'));
     /*
       THE CEILING IS IN THE KEY; IT IS NO LONGER THE WHOLE KEY. A lost WebGL
       context is the second thing that has to rebuild this composer — a phone

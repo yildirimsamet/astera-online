@@ -21,3 +21,23 @@ it('does not prevent server shutdown when optional database work never settles',
   expect(finished).toHaveBeenCalledOnce(); expect(failed).toHaveBeenCalledOnce();
   await stopping;
 });
+it('runs the 30-day recovery scan at most once a minute, however many commands wake it (Sentry API lock timeouts)', async () => {
+  vi.useFakeTimers();
+  const recover = vi.fn(() => Promise.resolve()), recorder = new AnalyticsRecorder(recover, vi.fn(), 60_000);
+  recorder.wake(); await vi.advanceTimersByTimeAsync(0);
+  for (let i = 0; i < 50; i++) { recorder.wake(); await vi.advanceTimersByTimeAsync(1000); }
+  expect(recover).toHaveBeenCalledTimes(1);
+  await vi.advanceTimersByTimeAsync(10_000);
+  recorder.wake(); await vi.advanceTimersByTimeAsync(0);
+  expect(recover).toHaveBeenCalledTimes(2);
+  await vi.advanceTimersByTimeAsync(5 * 60_000);
+  expect(recover.mock.calls.length).toBeLessThanOrEqual(7);
+  await recorder.close();
+});
+it('flushes as soon as woken when no gap is asked for (the in-memory server facts)', async () => {
+  vi.useFakeTimers();
+  const recover = vi.fn(() => Promise.resolve()), recorder = new AnalyticsRecorder(recover, vi.fn());
+  for (let i = 0; i < 3; i++) { recorder.wake(); await vi.advanceTimersByTimeAsync(0); }
+  expect(recover).toHaveBeenCalledTimes(3);
+  await recorder.close();
+});

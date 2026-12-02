@@ -1,6 +1,7 @@
 /** One live-game hull and its live-game engine, without selection rings or other actors. */
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, type ComponentRef } from 'react';
 import { Canvas, useThree } from '@react-three/fiber';
+import { ComposerGuard } from './ComposerGuard.js';
 import { OrbitControls, useGLTF } from '@react-three/drei';
 import { Bloom, EffectComposer, Vignette } from '@react-three/postprocessing';
 import * as THREE from 'three';
@@ -91,11 +92,11 @@ export function PremiumShipInspector({ craft, angle, engines, engineId, reset, o
     <Suspense fallback={null}>
       <InspectionModel craft={craft} engines={engines} engineId={engineId} onReady={onReady} />
     </Suspense>
-    <EffectComposer enableNormalPass={false} multisampling={preset.multisampling}>
+    <ComposerGuard><EffectComposer enableNormalPass={false} multisampling={preset.multisampling}>
       <FiniteSceneGuard />
       <Bloom ref={guardBloomRef} intensity={0.62} luminanceThreshold={0.78} luminanceSmoothing={0.22} mipmapBlur radius={0.72} levels={6} />
       <Vignette eskil={false} offset={0.24} darkness={0.62} />
-    </EffectComposer>
+    </EffectComposer></ComposerGuard>
   </Canvas>;
 }
 

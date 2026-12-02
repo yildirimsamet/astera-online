@@ -231,7 +231,7 @@ export function buildApp(opts: BuildAppOptions): BuiltApp {
   installCommandOrigin(app, opts.env.ANALYTICS_ENABLED);
   const closeServerAnalytics = opts.env.ANALYTICS_ENABLED ? installServerAnalytics(app) : null;
   const analyticsRecorder = opts.env.ANALYTICS_ENABLED && (opts.env.ROLE === 'api' || opts.env.ROLE === 'both')
-    ? new AnalyticsRecorder(() => recoverAnalyticsCommands(db, clock), error => { log.warn({ err: error }, 'Analytics command recovery failed'); }) : null;
+    ? new AnalyticsRecorder(() => recoverAnalyticsCommands(db, clock), error => { log.warn({ err: error }, 'Analytics command recovery failed'); }, 60_000) : null;
   app.addHook('onResponse', (req, reply, done) => {
     queueResponseCommand(app, req, reply.statusCode);
     if (req.method === 'POST' && reply.statusCode < 400 && !req.url.startsWith('/api/analytics/')) analyticsRecorder?.wake();

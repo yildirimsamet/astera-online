@@ -11,6 +11,7 @@ import {
   ilike,
   inArray,
   isNull,
+  lt,
   lte,
   ne,
   or,
@@ -1517,7 +1518,7 @@ export async function readClanEvents(
     eq(clanEvents.clanId, membership.clanId),
     gte(clanEvents.occurredAt, membership.matureAt),
     cursor ? or(
-      sql`${clanEvents.occurredAt} < ${cursor.occurredAt}`,
+      lt(clanEvents.occurredAt, cursor.occurredAt),
       and(eq(clanEvents.occurredAt, cursor.occurredAt), sql`${clanEvents.id} < ${cursor.id}`),
     ) : undefined,
   )).orderBy(desc(clanEvents.occurredAt), desc(clanEvents.id)).limit(input.limit + 1);
