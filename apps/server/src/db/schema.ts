@@ -1692,6 +1692,11 @@ export const neutralPlanetState = pgTable('neutral_planet_state', {
   claimPriorityUntil: timestamp('claim_priority_until', { withTimezone: true }),
   nextReinforcementAt: timestamp('next_reinforcement_at', { withTimezone: true }),
   economyAnchorAt: timestamp('economy_anchor_at', { withTimezone: true }).notNull(),
+  /**
+   * A COMMANDER GAVE THIS WORLD UP (owner, 2026-12-02). Its next settler opens it on the stock it holds
+   * then, never on the tier's `captureStock`: otherwise abandon → reclaim paid a fresh store every time.
+   */
+  abandoned: boolean('abandoned').notNull().default(false),
 }, (t) => [
   check('neutral_planet_tier_check', sql`${t.tier} BETWEEN 1 AND 3`),
   // F1.8 N6: deleting the row this points at (reclaim) checks this key by index, not by a table scan.
@@ -2620,6 +2625,11 @@ export const monumentWaves = pgTable('monument_waves', {
   resolvedAt: timestamp('resolved_at', { withTimezone: true }),
   radiationSettledAt: timestamp('radiation_settled_at', { withTimezone: true }).notNull(),
   generation: integer('generation').notNull().default(0),
+  /**
+   * CAPSULES PRESSED ONTO THIS WAVE AT LAUNCH (owner, 2026-12-02). They veil it until it first stands at the
+   * monument (`heldAt`); a partial recall's fragment inherits them, as a turned raid keeps its own.
+   */
+  appliedCapsules: jsonb('applied_capsules').$type<AppliedCapsule[]>().notNull().default(sql`'[]'::jsonb`),
 }, (t) => [
   index('monument_waves_analytics_order_idx').on(t.orderedAt).where(sql`${t.commandSource} = 'manual_http' AND ${t.analyticsVisitHash} IS NOT NULL`),
   index('monument_waves_analytics_visit_idx').on(t.analyticsVisitHash).where(sql`${t.analyticsVisitHash} IS NOT NULL`),

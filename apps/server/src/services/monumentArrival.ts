@@ -19,6 +19,7 @@ import {
   type Fleet,
   type HpDamageLot,
   type MonumentShipLot,
+  missionSuppressesRadarWarning,
 } from '@astera/rules';
 import type { Queryable, Tx } from '../db/client.js';
 import { accounts, clans, clanScoreEvents, honorSeasons, monumentBattles, monumentBattleParticipants, monumentProbes, monuments, monumentWaves, players, type planets } from '../db/schema.js';
@@ -148,8 +149,10 @@ async function chooseHold(tx: Tx, locked: LockedMonument, homes: ReadonlyMap<str
   // original hostile launch; the unique notice key preserves existing warnings.
   // Any purpose counts: a reinforcement whose side lost the target fights on arrival.
   const holders = new Set(locked.waves.filter((wave) => wave.status === 'HOLD').map((wave) => wave.playerId));
+  // Sessiz İtki: a silent wave is never announced, to the holder it was aimed at or to a new one.
   for (const pending of locked.waves.filter((wave) => wave.status === 'OUTBOUND'
-    && wave.arriveAt !== null && wave.arriveAt > at && !friendly(locked, wave))) {
+    && wave.arriveAt !== null && wave.arriveAt > at && !friendly(locked, wave)
+    && !missionSuppressesRadarWarning(wave.appliedCapsules))) {
     for (const playerId of holders) await notify(tx, { playerId, kind: 'monument_inbound', at, refId: pending.id,
       payload: { targetKind: 'MONUMENT', monumentId: locked.monument.id, monumentOrdinal: locked.monument.ordinal,
         waveId: pending.id, arriveAt: pending.arriveAt!.toISOString() } });

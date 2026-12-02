@@ -224,6 +224,8 @@ export async function beginMonumentReturn(tx: Tx, locked: LockedMonument, wave: 
       unitLocation: `monument:${id}`, purpose: wave.purpose,
       sentFleet: fleet, tech: wave.tech, route, fuelPaid: 0, status: 'RETURNING', returnReason: reason,
       sentAt: wave.sentAt, heldAt: wave.heldAt, arriveAt, radiationSettledAt: at,
+      // Ships turned home mid-flight keep the veil they flew out under (owner 2026-12-02).
+      appliedCapsules: wave.appliedCapsules,
     }).returning();
     if (!fragment) throw new Error('monument return fragment insert returned no row');
     returning = fragment;

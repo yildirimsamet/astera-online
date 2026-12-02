@@ -1,8 +1,9 @@
+import { randomUUID } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 import { pino } from 'pino';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
-import type { AppliedCapsule } from '@astera/rules';
-import { clanMemberships, clans, missions, notifications, paidAlerts, scheduledEvents } from '../src/db/schema.js';
+import { MONUMENT_CAPACITY, MULTI_WORLD, type AppliedCapsule } from '@astera/rules';
+import { clanMemberships, clans, missions, monuments, monumentShipLots, monumentWaves, notifications, paidAlerts, scheduledEvents, seasons, units } from '../src/db/schema.js';
 import { wakeInboundRadarWarnings } from '../src/services/radar.js';
 import { pendingThreads } from '../src/services/session.js';
 import { galaxyTraffic } from '../src/services/traffic.js';
@@ -136,5 +137,46 @@ describe('S12 both capsules at once', () => {
     await f.db.insert(scheduledEvents).values({ seasonId: f.seasonId, kind: 'radar_warning', refId: both, resolveAt: f.clock.now() });
     await new EventWorker(f.db, f.clock, { pollMs: 1, batch: 100, staleMinutes: 5 }, silent).tick();
     expect(await f.db.select().from(notifications)).toHaveLength(0);
+  });
+});
+
+/*
+  Owner 2026-12-02: a monument wave may wear Optik Örtü too. Off every foreign map while it is on its
+  way (a mid-flight recall keeps it, like a raid's); once it has stood at the monument it is seen again.
+*/
+describe('Optik Örtü on a monument wave', () => {
+  const wave = async (appliedCapsules: AppliedCapsule[], over: Partial<typeof monumentWaves.$inferInsert> = {}): Promise<string> => {
+    await f.db.update(seasons).set({ rulesetVersion: MULTI_WORLD.monumentRulesetVersion }).where(eq(seasons.id, f.seasonId));
+    const [monument] = await f.db.insert(monuments).values({ seasonId: f.seasonId, ordinal: 1, x: 400, y: 0, z: 0,
+      capacity: MONUMENT_CAPACITY, productionPerMinute: 60, settledAt: f.clock.now() }).returning();
+    const now = f.clock.now().getTime();
+    const id = randomUUID();
+    await f.db.insert(monumentWaves).values({ id, seasonId: f.seasonId, monumentId: monument!.id, playerId: attacker,
+      originPlanetId: f.planetIds[0]!, unitLocation: `monument:${id}`, purpose: 'ATTACK', sentFleet: { DART: 10 }, tech: {},
+      route: [{ from: { x: 0, y: 0, z: 0 }, to: { x: 240, y: 0, z: 0 }, startMs: now - 600_000, endMs: now + 600_000 }],
+      fuelPaid: 0, status: 'OUTBOUND', sentAt: new Date(now - 600_000), arriveAt: new Date(now + 600_000),
+      radiationSettledAt: new Date(now - 600_000), appliedCapsules, ...over });
+    await f.db.insert(monumentShipLots).values({ waveId: id, hull: 'DART', count: 10, damageBp: 0, remainderBp: 0, deuterium: 0 });
+    await f.db.insert(units).values({ planetId: f.planetIds[0]!, ownerPlayerId: attacker, hull: 'DART', count: 10, location: `monument:${id}` });
+    return id;
+  };
+
+  it('control: a plain wave is on a stranger’s map', async () => {
+    const plain = await wave([]);
+    expect(await sees(3, plain)).toBeDefined();
+  });
+
+  it('is seen by the owner’s clan alone while on its way, a recalled one included', async () => {
+    const veiled = await wave(VEIL);
+    expect(await sees(1, veiled)).toBeDefined();
+    expect(await sees(2, veiled)).toBeUndefined();
+    expect(await sees(3, veiled)).toBeUndefined();
+    await f.db.update(monumentWaves).set({ status: 'RETURNING', returnReason: 'RECALLED' }).where(eq(monumentWaves.id, veiled));
+    expect(await sees(3, veiled)).toBeUndefined();
+  });
+
+  it('is seen again on its way home once it has stood at the monument', async () => {
+    const held = await wave(VEIL, { status: 'RETURNING', returnReason: 'RECALLED', heldAt: new Date(f.clock.now().getTime() - 300_000) });
+    expect(await sees(3, held)).toBeDefined();
   });
 });

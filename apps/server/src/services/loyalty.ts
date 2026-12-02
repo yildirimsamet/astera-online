@@ -237,7 +237,8 @@ export async function secedeColony(
       waiting in its Repair Station are LOST with it. Neglecting a colony is a risk the
       commander can see coming (the loyalty gauge warns them), so it carries a price.
     · ABANDONED — the commander let it go on purpose. The fleet comes home exactly as
-      before: giving a world up is a decision, never a punishment.
+      before: giving a world up is a decision, never a punishment. Its Prospectors alone
+      are lost with it (owner, 2026-12-02; the sheet says so before the hold).
 
     Either way the guns are bolted to the ground and stay as the caretaker's garrison, and
     ONLY standing rows are touched. A fleet in the air is stored against its origin with its
@@ -247,8 +248,8 @@ export async function secedeColony(
   // Both bodies: a fleet standing on the world's moon shares the planet fleet's fate (§6.16).
   const standing = await tx.select().from(units)
     .where(and(eq(units.planetId, planetId), inArray(units.location, [PLANET_LOCATION, MOON_LOCATION])));
-  const mobile = standing.filter((row) => !HULLS[row.hull].ground && row.count > 0);
-  const docked = await tx.select().from(units)
+  let mobile = standing.filter((row) => !HULLS[row.hull].ground && row.count > 0);
+  let docked = await tx.select().from(units)
     .where(and(eq(units.planetId, planetId), like(units.location, dockLocation('%'))));
   const lost: Fleet = {};
   if (cause === 'SECESSION') {
@@ -270,6 +271,22 @@ export async function secedeColony(
     await tx.delete(shipDamageLots).where(eq(shipDamageLots.planetId, planetId));
     await recordShipLoss(tx, { seasonId: world.seasonId, playerId: owner, sourcePlanetId: planetId, fleet: lost, now });
   } else {
+    /*
+      THE PROSPECTORS ARE LOST WITH THE WORLD (owner, 2026-12-02). Every other ship still comes home;
+      a mining craft belongs to the world it was built for, and flying it home let a commander stack
+      craft past their capital's ceiling by building them on colonies and letting the colonies go.
+      Mining blocks abandonment, so none is away: these are the ones standing, on the moon or docked.
+    */
+    const prospectors = await tx.delete(units)
+      .where(and(eq(units.planetId, planetId), eq(units.hull, 'PROSPECTOR')))
+      .returning({ count: units.count });
+    await tx.delete(shipDamageLots)
+      .where(and(eq(shipDamageLots.planetId, planetId), eq(shipDamageLots.hull, 'PROSPECTOR')));
+    const prospectorsLost = prospectors.reduce((sum, row) => sum + row.count, 0);
+    await recordShipLoss(tx, { seasonId: world.seasonId, playerId: owner, sourcePlanetId: planetId,
+      fleet: { PROSPECTOR: prospectorsLost }, now });
+    mobile = mobile.filter((row) => row.hull !== 'PROSPECTOR');
+    docked = docked.filter((row) => row.hull !== 'PROSPECTOR');
     if (mobile.length > 0) {
       /*
         THE CAPITAL, READ HERE RATHER THAN THROUGH `ownership.capitalPlanet`.
@@ -355,6 +372,7 @@ export async function secedeColony(
     profileSeed: hashSeed('secession', planetId) % 2_147_483_647,
     nextReinforcementAt,
     economyAnchorAt: now,
+    abandoned: cause === 'ABANDONED',
   }).onConflictDoNothing();
   if (nextReinforcementAt) {
     await schedule(tx, {

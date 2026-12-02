@@ -740,6 +740,8 @@ export async function loadTrafficSnapshot(
       radiation, missionCohorts: cohorts, physicalFleets: physical,
       monumentTraffic, bombRows, signalRows,
       missionRows,
+      // No world in flight, but a monument wave may be, and its veil holds here too.
+      veiled: await veiledViewers(db, monumentTraffic?.flights ?? []),
       clanFleetByMission,
       miningRows,
       pirateRaidRows,
@@ -784,7 +786,7 @@ export async function loadTrafficSnapshot(
     radiation, missionCohorts: cohorts, physicalFleets: physical,
     monumentTraffic, bombRows, signalRows,
     missionRows,
-    veiled: await veiledViewers(db, missionRows.map(({ mission }) => mission)),
+    veiled: await veiledViewers(db, [...missionRows.map(({ mission }) => mission), ...(monumentTraffic?.flights ?? [])]),
     clanFleetByMission,
     miningRows,
     pirateRaidRows,
@@ -1284,6 +1286,8 @@ export function projectGalaxyTraffic(
   if (snapshot.monumentTraffic && now.getTime() < snapshot.monumentTraffic.endsAt) {
     for (const flight of snapshot.monumentTraffic.flights) {
       if (ownPlayerId === flight.ownerPlayerId || (ownPlayerId === null && ownedPlanets.has(flight.originPlanetId))) continue;
+      // Optik Örtü on a monument wave (owner 2026-12-02): off this map unless the caller shares its clan.
+      if (hiddenByVeil(snapshot.veiled, flight.id, ownPlayerId)) continue;
       const leg = flight.route.find(segment => segment.startMs <= now.getTime() && now.getTime() < segment.endMs);
       if (!leg) continue;
       const slice = windowOf(leg.from, leg.to, new Date(leg.startMs), new Date(leg.endMs), now);

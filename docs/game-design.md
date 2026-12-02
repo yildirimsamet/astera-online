@@ -165,7 +165,8 @@ model parameters, not live constants.
 One commander per galaxy, with one uncapturable **capital** and up to three captured
 **colonies**. Colony slots open at the capital's Command Core 9, 13 and 16, and only the capital's
 Core counts (D209). Every caretaker world is guarded; a settled world opens on its tier's fixed
-capture stock, never on what the caretaker held (D209). A decisive raid on a caretaker world opens a public
+capture stock, never on what the caretaker held (D209) — except a world its commander abandoned, which opens
+on the stock and works it holds at the claim (owner, 2026-12-02: abandon → reclaim must not pay a fresh store). A decisive raid on a caretaker world opens a public
 90-minute claim; its first 60 minutes belong to the raider who opened it — if they hold a free
 colony slot — and only their Couriers may land in that hour (owner, 2026-10-07). Every controlled world is named, fixed in 3D and runs the complete planetary
 economy. Ordinary raids are structurally non-destructive; only a Death Star can apply the
@@ -179,7 +180,8 @@ second-impact transfer and D167's temporary release deadline.
 Voluntary abandonment (owner, 2026-10-09) frees one colony slot after explicit
 confirmation. The colony becomes neutral with its buildings, satellites, resources
 and ground defences intact; mobile ships at home or in repair move to the capital
-with their damage. Paid construction, production and repair orders are cancelled
+with their damage, except Prospectors, which are lost with the colony (owner, 2026-12-02).
+Whoever settles it next opens it on what it holds then, not on the tier's capture stock. Paid construction, production and repair orders are cancelled
 without a refund. This uses the existing loyalty secession teardown and does not
 restore the planet's initial template. A capital cannot be abandoned.
 Any connected active flight, including an undetected arrival, blocks abandonment.
@@ -505,7 +507,7 @@ colony and every ship in its Repair Station are destroyed with it; clanmates' su
 standing there are lost and their senders told. Ground guns stay as the caretaker's garrison.
 Fleets in the air are untouched and land at the owner's nearest still-held world through
 `safeHomePlanet` (V22). The loss scores no Dominion or Honor but shows in the season record.
-Voluntary abandonment keeps the old rule: the fleet and the dock move to the capital.
+Voluntary abandonment keeps the old rule: the fleet and the dock move to the capital (Prospectors excepted, 2026-12-02).
 
 Starting any building upgrade protects only that colony against all new faults for
 at least 12 hours, including attack-induced faults. Each accepted building order
@@ -1017,10 +1019,12 @@ Asteryum is a commander's own strategic stock: it cannot be looted, carried, tra
 - **Synthesis Lab:** Command Core 10, the capital's Tactical tab. One batch at a time, 1–20 capsules,
   made one by one (Optik Örtü 30 min, Sessiz İtki 60 min each). A cancel returns half of the unmade share.
 - **Capsules on a launch:** one per 500 hangar bulk of the fleet that leaves.
-  - **Optik Örtü** (attack, clan war, transfer, settlement): the flight leaves every map except its owner's
+  - **Optik Örtü** (attack, clan war, transfer, settlement, monument attack or reinforcement): the flight leaves every map except its owner's
     and the owner's clan's. No Telescope, Radar or Gözcü sees it, a Legendary moon included. No counter yet.
-  - **Sessiz İtki** (attack, clan war): the flight stays on the map, but the target gets no radar warning,
-    clan alarm, paid alert, strip line or inbound mark.
+  - **Sessiz İtki** (attack, clan war, monument attack): the flight stays on the map, but the target gets no radar warning,
+    clan alarm, paid alert, strip line or inbound mark; a monument's holders get no `monument_inbound`, at launch or on capture.
+  - Monument waves (owner, 2026-12-02): the veil holds until the wave first stands at the monument; a mid-flight recall,
+    whole or partial, keeps it. Clan-war monument strikes take no capsules yet.
   - Both may ride one raid. A recall keeps them (same leg); the return after a battle wears none.
   - The battle lifts the veil: both sides' reports name the capsules.
 - **Clan war:** the leader pays for the whole combined fleet.

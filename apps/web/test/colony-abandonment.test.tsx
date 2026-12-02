@@ -136,11 +136,21 @@ describe('colony abandonment confirmation', () => {
     expect(within(sheet).getByText('Haven')).toBeInTheDocument();
     expect(within(sheet).getByText(/buildings, satellites, resources and ground defences stay/i)).toBeInTheDocument();
     expect(within(sheet).getByText(/ready death stars and interceptor charges also stay/i)).toBeInTheDocument();
-    expect(within(sheet).getByText(/ships at home and in repair move to your capital/i)).toBeInTheDocument();
+    expect(within(sheet).getByText(/except Prospectors, ships at home and in repair move to your capital/i)).toBeInTheDocument();
     expect(within(sheet).getByText(/cancelled without a refund/i)).toBeInTheDocument();
     expect(within(sheet).getByText(/cannot undo/i)).toBeInTheDocument();
     await waitFor(() => { expect(confirm()).toBeEnabled(); });
     expect(posts()).toHaveLength(0);
+  });
+
+  /* Owner 2026-12-02: the colony's Prospectors are lost with it; the sheet counts them before the hold. */
+  it('counts the Prospectors that are lost with the colony, and says nothing when there are none', async () => {
+    const { rerender, tree } = renderDoor(planetView({ fleet: { DART: 4, PROSPECTOR: 2 } }, { id: colonyId, name: 'Haven', kind: 'COLONY' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Abandon colony' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Abandon colony' });
+    expect(within(sheet).getByText(/the 2 Prospectors here are lost with the colony/i)).toBeInTheDocument();
+    rerender(tree(colony));
+    expect(screen.queryByText(/Prospectors here are lost/i)).toBeNull();
   });
 
   it('asks for the final 1.5 s hold, so a tap abandons nothing', async () => {

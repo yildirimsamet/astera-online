@@ -321,6 +321,8 @@ export interface MonumentSendInput {
   acknowledgeRadiationLoss?: boolean;
   /** The commander ship escorts the wave out (Y9). */
   admiral?: boolean;
+  /** Sentez capsules pressed onto the wave (owner 2026-12-02). */
+  capsules?: CapsuleIdView[];
 }
 export interface MonumentRecallSelection { lotId: string; count: number }
 export type FlightRecallInput =

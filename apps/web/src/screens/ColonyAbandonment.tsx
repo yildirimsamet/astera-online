@@ -44,6 +44,8 @@ function AbandonColonySheet({ planet, onClose }: { planet: PlanetView; onClose: 
   const [refusal, setRefusal] = useState<Reason | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const checking = eligibility.isPending || eligibility.isFetching;
+  // Owner 2026-12-02: the colony's Prospectors do not come home; counted here, before the hold.
+  const prospectors = planet.fleet.PROSPECTOR ?? 0;
   const reasons = [...new Set([...(eligibility.data?.reasons ?? []), ...(refusal ? [refusal] : [])])];
   const allowed = eligibility.isSuccess && !checking && eligibility.data.allowed && reasons.length === 0 && !failure;
   const close = () => { if (!submitting.current) onClose(); };
@@ -92,6 +94,8 @@ function AbandonColonySheet({ planet, onClose }: { planet: PlanetView; onClose: 
       <ul className="grid gap-2">
         <li className="gk-inote"><span className="gk-tone-good"><Glyph id="crate" /></span><span>{t('planet.abandon.keeps')}</span></li>
         <li className="gk-inote"><span className="gk-tone-self"><Glyph id="recall" /></span><span>{t('planet.abandon.ships')}</span></li>
+        {prospectors > 0 && <li className="gk-inote"><span className="gk-tone-hostile"><Glyph id="mine" /></span>
+          <span>{t('planet.abandon.prospectors', { count: prospectors })}</span></li>}
         <li className="gk-inote"><span className="gk-tone-hostile"><Glyph id="close" /></span><span>{t('planet.abandon.queue')}</span></li>
       </ul>
       <p className="gk-sub">{t('planet.abandon.rule')}</p>

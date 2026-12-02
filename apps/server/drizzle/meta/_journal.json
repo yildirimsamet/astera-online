@@ -1933,6 +1933,13 @@
       "when": 1795741451467,
       "tag": "0275_rift_hour",
       "breakpoints": true
+    },
+    {
+      "idx": 276,
+      "version": "7",
+      "when": 1796209052158,
+      "tag": "0276_abandon_reclaim_monument_capsules",
+      "breakpoints": true
     }
   ]
 }

@@ -7,6 +7,7 @@ import {
   capsulesForLaunch,
   missionHidesFromGalaxy,
   missionSuppressesRadarWarning,
+  monumentCapsuleKind,
   moonAsteriumPerDay,
   requiredCapsules,
   synthesisCancelRefund,
@@ -64,6 +65,16 @@ describe('R2 validateMissionCapsules', () => {
     expect(validateMissionCapsules('settlement', ['OPTIC_VEIL']).ok).toBe(true);
     expect(validateMissionCapsules('transfer', ['SILENT_THRUST'])).toEqual({ ok: false, code: 'CAPSULE_MISSION_FORBIDDEN' });
     expect(validateMissionCapsules('settlement', ['SILENT_THRUST'])).toEqual({ ok: false, code: 'CAPSULE_MISSION_FORBIDDEN' });
+  });
+
+  /* Owner 2026-12-02: a monument wave may wear both; a reinforcement warns nobody, so only the veil rides it. */
+  it('lets a monument attack wear both capsules and a monument reinforcement only the veil', () => {
+    expect(monumentCapsuleKind('ATTACK')).toBe('monument_attack');
+    expect(monumentCapsuleKind('REINFORCE')).toBe('monument_reinforce');
+    expect(validateMissionCapsules('monument_attack', ['SILENT_THRUST', 'OPTIC_VEIL']))
+      .toEqual({ ok: true, ids: ['OPTIC_VEIL', 'SILENT_THRUST'] });
+    expect(validateMissionCapsules('monument_reinforce', ['OPTIC_VEIL']).ok).toBe(true);
+    expect(validateMissionCapsules('monument_reinforce', ['SILENT_THRUST'])).toEqual({ ok: false, code: 'CAPSULE_MISSION_FORBIDDEN' });
   });
 
   it('refuses every capsule on probes, Death Stars, returns and clan transfers', () => {

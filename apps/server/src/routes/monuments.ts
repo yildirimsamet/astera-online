@@ -2,7 +2,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { and, eq } from 'drizzle-orm';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { MOBILE_HULLS } from '@astera/rules';
+import { CAPSULE_IDS, MOBILE_HULLS } from '@astera/rules';
 import { monumentProbes, monumentWaves } from '../db/schema.js';
 import { commanderForAccount } from '../services/ownership.js';
 import { idempotentMutation } from '../services/idempotency.js';
@@ -23,6 +23,8 @@ const sendBody = z.object({ originPlanetId: z.string().uuid(), purpose: z.enum([
   acknowledgeShieldLoss: z.boolean().default(false), acknowledgeRadiationLoss: z.boolean().default(false),
   /** The commander ship escorts the wave (Y9). */
   admiral: z.boolean().default(false),
+  /** Sentez capsules pressed onto the wave (owner 2026-12-02); the service checks which may ride. */
+  capsules: z.array(z.enum(CAPSULE_IDS)).max(CAPSULE_IDS.length).optional(),
 }).strict();
 const recallBody = z.object({ selections: z.array(z.object({ lotId: z.string().uuid(), count: z.number().int().positive().max(2_147_483_647) }).strict()).nonempty().max(10_000) }).strict();
 const recallCommand = z.union([recallBody, z.object({ all: z.literal(true) }).strict()]);

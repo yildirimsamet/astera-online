@@ -35,6 +35,9 @@ import {
   coreTier,
   monumentTierEligible,
   settleMonumentHold,
+  missionSuppressesRadarWarning,
+  monumentCapsuleKind,
+  type CapsuleId,
   type HpRadiationSource,
   type HpDoseOutcome,
   type MonumentHoldSettlement,
@@ -65,6 +68,7 @@ import { hpSourcesForSeason } from './radiationSources.js';
 import { assertOutsideSilentSpace, markProgress } from './waitingRoom.js';
 import { peakCoreLevels } from './player.js';
 import { attachAdmiral, prepareAdmiral, previewAdmiral } from './admiral.js';
+import { assertMissionCapsules, consumeCapsulesForMission } from './synthesis.js';
 export { hpSourcesForSeason } from './radiationSources.js';
 
 type MonumentRow = typeof monuments.$inferSelect;
@@ -435,6 +439,8 @@ export interface MonumentSendInput {
   acknowledgeRadiationLoss?: boolean;
   /** The commander ship escorts the wave out (Y9); a quote previews it and reserves nothing. */
   admiral?: boolean;
+  /** Sentez capsules pressed onto the wave (owner 2026-12-02); priced from its fleet, taken at launch. */
+  capsules?: readonly CapsuleId[];
   adminUsernames?: ReadonlySet<string>;
   clock: Clock;
 }
@@ -650,6 +656,8 @@ export async function quoteMonument(tx: Tx, input: MonumentSendInput): Promise<M
 
 /** A physical dispatch, fuel, warning and native event are committed together. */
 export async function sendMonument(tx: Tx, input: MonumentSendInput): Promise<{ wave: WaveRow; quote: MonumentQuote }> {
+  const kind = monumentCapsuleKind(input.purpose);
+  assertMissionCapsules(kind, input.capsules ?? []);
   const context = await gatherMonumentSend(tx, input);
   const { origin, fleet, locked } = context;
   const carriedDamage = await takeHomeHealth(tx, origin.planetId, fleet, origin.now, true);
@@ -657,6 +665,9 @@ export async function sendMonument(tx: Tx, input: MonumentSendInput): Promise<{ 
     throw new GameError('RADIATION_LETHAL', 'Radiation on this route would destroy ships', 409, { count: context.quote.outboundForecast.destroyed });
   }
   await assertOwnShieldLoss(tx, { attackerPlayerId: input.senderPlayerId, now: origin.now, acknowledgeShieldLoss: input.acknowledgeShieldLoss ?? false });
+  const appliedCapsules = await consumeCapsulesForMission(tx, {
+    playerId: input.senderPlayerId, seasonId: origin.seasonId, kind, fleet, capsules: input.capsules ?? [], now: origin.now,
+  });
   const [wave] = await tx.insert(monumentWaves).values({
         ...dispatchProvenance(origin.now, origin.playerId, origin.seasonId),
     seasonId: origin.seasonId, monumentId: locked.monument.id, playerId: input.senderPlayerId, originPlanetId: origin.planetId,
@@ -664,7 +675,7 @@ export async function sendMonument(tx: Tx, input: MonumentSendInput): Promise<{ 
     ...newWaveIdentity(), purpose: input.purpose, sentFleet: fleet, tech: context.tech,
     route: [{ from: { x: origin.x, y: origin.y, z: origin.z }, to: context.targetAt, startMs: origin.now.getTime(), endMs: context.arriveAt.getTime() }],
     reservedBulk: input.purpose === 'REINFORCE' ? context.bulk : 0, fuelPaid: context.fuel, fuelPct: context.fuelPct,
-    sentAt: origin.now, arriveAt: context.arriveAt, radiationSettledAt: origin.now,
+    sentAt: origin.now, arriveAt: context.arriveAt, radiationSettledAt: origin.now, appliedCapsules,
   }).returning();
   if (!wave) throw new Error('monument dispatch insert returned no row');
   await attachAdmiral(tx, context.admiralId, 'monument', wave.id);
@@ -685,7 +696,8 @@ export async function sendMonument(tx: Tx, input: MonumentSendInput): Promise<{ 
     dedupeKey: `monument-arrival:${wave.id}:0`, payload: { generation: 0 }, resolveAt: context.arriveAt });
   await scheduleFlightBoundary(tx, wave, manifest.map((lot) => ({ ...lot, playerId: wave.playerId, tech: wave.tech })),
     await hpSourcesForSeason(tx, wave.seasonId, { targets: [], from: origin.now, until: locked.season.endsAt }), locked.season.endsAt);
-  if (context.pvp) {
+  // Sessiz İtki: no holder is told the wave is coming; they learn of it from the battle report.
+  if (context.pvp && !missionSuppressesRadarWarning(appliedCapsules)) {
     const holders = new Set(locked.waves.filter((row) => row.status === 'HOLD').map((row) => row.playerId));
     for (const playerId of holders) await notify(tx, { playerId, kind: 'monument_inbound', at: origin.now, refId: wave.id,
       payload: { targetKind: 'MONUMENT', monumentId: locked.monument.id, monumentOrdinal: locked.monument.ordinal, waveId: wave.id, arriveAt: context.arriveAt.toISOString() } });

@@ -33,7 +33,8 @@ const held = { id: waveId, monumentId: id, playerId: 'self', originPlanetId: 'ho
     deuterium: 300, lostDeuterium: 0, lots: [cargoLot] } };
 
 function show(view: unknown = catalog, quoteDelay = 0, locked = false, onClanTarget?: (monumentId: string) => void,
-  pricing: { send?: unknown; recall?: unknown; origin?: ReturnType<typeof planetView>; honorSoloCredit?: boolean; ship?: unknown } = {}) {
+  pricing: { send?: unknown; recall?: unknown; origin?: ReturnType<typeof planetView>; honorSoloCredit?: boolean; ship?: unknown;
+    capsules?: { OPTIC_VEIL: number; SILENT_THRUST: number } } = {}) {
   const requests: { path: string; body: string; key: string | null }[] = [];
   const fetch: typeof globalThis.fetch = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
     const path = typeof url === 'string' ? url : url instanceof URL ? url.pathname : url.url;
@@ -52,7 +53,9 @@ function show(view: unknown = catalog, quoteDelay = 0, locked = false, onClanTar
   });
   const api = new Api({ fetch });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-  client.setQueryData(['season'], { honorSoloCredit: pricing.honorSoloCredit ?? false });
+  client.setQueryData(['season'], { honorSoloCredit: pricing.honorSoloCredit ?? false, features: { synthesis: pricing.capsules !== undefined } });
+  if (pricing.capsules) client.setQueryData(['synthesis'], { enabled: true, requiredCore: 10, coreLevel: 10, unlocked: true, asterium: 0,
+    perDay: 0, moons: [], capsules: pricing.capsules, job: null, storm: null });
   const origin = pricing.origin ?? planetView({ fleet: { CITADEL: 2, ARGOSY: 2, PROSPECTOR: 3 } }, { id: 'home', deuterium: 1000 });
   const surface = (isLocked: boolean) => <QueryClientProvider client={client}><ApiProvider api={api}>
     <SeasonLockProvider locked={isLocked}><MonumentSheet monumentId={id} origin={origin} playerId="self" clanId={null} onClose={vi.fn()} onClanTarget={onClanTarget} /></SeasonLockProvider>
@@ -205,6 +208,27 @@ describe('monument decision surface, through the real client and cache', () => {
     await waitFor(() => expect(send()).toBeEnabled());
     hold(send());
     await waitFor(() => { expect(requests.find(request => request.path.endsWith('/send'))?.body).toContain('"admiral":true'); });
+  });
+
+  /* Owner 2026-12-02: a monument wave may wear Sentez capsules; a reinforcement warns nobody, so only the veil. */
+  it('offers both capsules on an attack and sends the chosen one with the wave', async () => {
+    const { requests } = show(catalog, 0, false, undefined, { capsules: { OPTIC_VEIL: 2, SILENT_THRUST: 2 },
+      send: { ...quote, shieldWouldDrop: false, outboundForecast: { ...quote.outboundForecast, destroyed: 0 } } });
+    fireEvent.change(await screen.findByRole('textbox', { name: /citadel.*quantity/i }), { target: { value: '1' } });
+    expect(await screen.findByRole('switch', { name: /Optic Veil/ })).toBeVisible();
+    await userEvent.setup().click(screen.getByRole('switch', { name: /Silent Thrust/ }));
+    await waitFor(() => expect(send()).toBeEnabled());
+    hold(send());
+    await waitFor(() => { expect(requests.find(request => request.path.endsWith('/send'))?.body).toContain('"capsules":["SILENT_THRUST"]'); });
+  });
+
+  it('offers only the veil on a reinforcement', async () => {
+    show({ ...catalog, monuments: [{ ...monument, controller: { kind: 'PLAYER', playerId: 'self', name: 'Me' } }] }, 0, false, undefined,
+      { capsules: { OPTIC_VEIL: 2, SILENT_THRUST: 2 } });
+    await toPage('Reinforce');
+    fireEvent.change(await screen.findByRole('textbox', { name: /citadel.*quantity/i }), { target: { value: '1' } });
+    expect(await screen.findByRole('switch', { name: /Optic Veil/ })).toBeVisible();
+    expect(screen.queryByRole('switch', { name: /Silent Thrust/ })).toBeNull();
   });
 
   it('explains Easy tier access before selection and disables new dispatch for an ineligible commander', async () => {

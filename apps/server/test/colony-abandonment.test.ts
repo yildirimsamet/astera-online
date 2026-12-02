@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import { pino } from 'pino';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MONUMENT_CAPACITY, dockLocation } from '@astera/rules';
+import { MONUMENT_CAPACITY, MULTI_WORLD, dockLocation } from '@astera/rules';
 import { buildApp } from '../src/app.js';
 import { TokenService } from '../src/auth/tokens.js';
 import {
@@ -12,9 +12,12 @@ import {
   scheduledEvents, seasons, shipDamageLots, strategicAssets, strategicInterceptions, tradeRuns, units,
 } from '../src/db/schema.js';
 import { launchAttack } from '../src/services/mission.js';
+import { launchSettlement } from '../src/services/movement.js';
+import { neutralStanding } from '../src/services/neutral.js';
+import { EventWorker } from '../src/worker/loop.js';
 import { loadLocked, recomputePlayerWealth } from '../src/services/planet.js';
 import type { StreamEvent } from '../src/stream/bus.js';
-import { giveUnits, seedWorld, setLevel, testDb, testEnv, type Fixture } from './helpers.js';
+import { giveUnits, grant, seedWorld, setLevel, testDb, testEnv, type Fixture } from './helpers.js';
 
 let f: Fixture;
 let built: ReturnType<typeof buildApp>;
@@ -213,6 +216,63 @@ describe('confirmed colony abandonment', () => {
     await f.db.update(seasons).set({ status: 'frozen' }).where(eq(seasons.id, f.seasonId));
     expect((await drop()).statusCode).toBe(409);
     expect((await world()).kind).toBe('COLONY');
+  });
+
+  /* Owner 2026-12-02: the colony's Prospectors are lost with it; every other ship still comes home. */
+  it('loses the colony’s Prospectors, docked ones and their damage included, while other ships go home', async () => {
+    await giveUnits(f.db, colony, { DART: 3, PROSPECTOR: 2 });
+    const [lot] = await f.db.insert(shipDamageLots).values({ planetId: colony, hull: 'PROSPECTOR', damageBp: 4000,
+      remainderBp: 0, createdAt: f.clock.now() }).returning();
+    await f.db.insert(units).values({ planetId: colony, ownerPlayerId: f.playerIds[0]!, hull: 'PROSPECTOR',
+      count: 1, location: dockLocation(lot!.id) });
+    const prospectorsAt = async (planetId: string) => (await f.db.select().from(units)
+      .where(and(eq(units.planetId, planetId), eq(units.hull, 'PROSPECTOR')))).reduce((sum, row) => sum + row.count, 0);
+    const homeProspectors = await prospectorsAt(capital);
+    const homeDarts = (await f.db.select().from(units).where(and(eq(units.planetId, capital), eq(units.hull, 'DART'), eq(units.location, 'home'))))[0]?.count ?? 0;
+
+    expect((await drop()).statusCode).toBe(200);
+
+    expect(await prospectorsAt(colony)).toBe(0);
+    expect(await prospectorsAt(capital)).toBe(homeProspectors);
+    expect(await f.db.select().from(shipDamageLots).where(eq(shipDamageLots.id, lot!.id))).toEqual([]);
+    expect((await f.db.select().from(units).where(and(eq(units.planetId, capital), eq(units.hull, 'DART'), eq(units.location, 'home'))))[0]?.count)
+      .toBe(homeDarts + 3);
+  });
+});
+
+/*
+  Owner 2026-12-02: a world its commander gave up opens on whatever it holds when it is claimed again —
+  never on the caretaker template's capture stock, which made abandon → reclaim a free income.
+*/
+describe('reclaiming an abandoned world', () => {
+  it('opens on the stock and works the world holds at the claim, and spends the founding charge', async () => {
+    const me = f.playerIds[0]!;
+    await setLevel(f.db, colony, 'CORE', 12);
+    await f.db.update(planets).set({ alloy: 123, crystal: 45, deuterium: 6, bufferAlloy: 7, bufferCrystal: 8, bufferDeuterium: 9 })
+      .where(eq(planets.id, colony));
+    expect((await drop()).statusCode).toBe(200);
+    expect((await f.db.select().from(neutralPlanetState).where(eq(neutralPlanetState.planetId, colony)))[0]?.abandoned).toBe(true);
+
+    // The caretaker's guard is another test's fight; here the claim is open and the road clear.
+    await f.db.delete(units).where(and(eq(units.planetId, colony), isNull(units.ownerPlayerId)));
+    await f.db.update(neutralPlanetState).set({ claimUntil: new Date(f.clock.now().getTime() + 30 * 60_000) })
+      .where(eq(neutralPlanetState.planetId, colony));
+    await setLevel(f.db, capital, 'CORE', Math.max(MULTI_WORLD.colonyCoreThresholds[0], 12));
+    await giveUnits(f.db, capital, { COURIER: MULTI_WORLD.settlement.transports });
+    await grant(f.db, capital, 50_000, 50_000);
+    const launched = await launchSettlement(f.db, me, capital, colony, f.clock);
+    f.clock.set(launched.arriveAt);
+    const standing = await f.db.transaction(async tx => neutralStanding(tx, await world(), f.clock.now()));
+    await new EventWorker(f.db, f.clock, { pollMs: 1, batch: 100, staleMinutes: 5 }, silent).tick();
+
+    const reclaimed = await world();
+    expect(reclaimed).toMatchObject({ kind: 'COLONY', controllerPlayerId: me, bufferAlloy: 7, bufferCrystal: 8, bufferDeuterium: 9 });
+    // Stored as `real`: equal to the float's precision, not to the last bit of a double.
+    expect(reclaimed.alloy).toBeCloseTo(standing.alloy, 3);
+    expect(reclaimed.crystal).toBeCloseTo(standing.crystal, 3);
+    expect(reclaimed.deuterium).toBeCloseTo(standing.deuterium, 3);
+    expect(reclaimed.alloy).toBeLessThan(MULTI_WORLD.neutral[2].captureStock.alloy);
+    expect(reclaimed.deuterium).toBeLessThan(MULTI_WORLD.neutral[2].captureStock.deuterium);
   });
 });
 

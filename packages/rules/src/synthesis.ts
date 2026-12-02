@@ -16,8 +16,15 @@ import type { Fleet, MissionKind } from './types.js';
 export const CAPSULE_IDS = ['OPTIC_VEIL', 'SILENT_THRUST'] as const;
 export type CapsuleId = (typeof CAPSULE_IDS)[number];
 
-/** Every launch a capsule could be asked for; `clan_war` is the joint strike its leader fires. */
-export type CapsuleMissionKind = MissionKind | 'clan_war';
+/**
+ * Every launch a capsule could be asked for; `clan_war` is the joint strike its leader fires, and the two
+ * monument kinds are a wave flown at a monument (owner 2026-12-02) — an attack, or a reinforcement that warns nobody.
+ */
+export type CapsuleMissionKind = MissionKind | 'clan_war' | 'monument_attack' | 'monument_reinforce';
+
+/** The capsule kind of a monument wave, from its purpose. */
+export const monumentCapsuleKind = (purpose: 'ATTACK' | 'REINFORCE'): CapsuleMissionKind =>
+  purpose === 'ATTACK' ? 'monument_attack' : 'monument_reinforce';
 
 /** What one capsule (or a batch of them) costs. Asteryum rides beside the three resources. */
 export interface SynthesisCost {
@@ -67,7 +74,7 @@ export const CAPSULE_CATALOG: Readonly<Record<CapsuleId, CapsuleDefinition>> = O
   OPTIC_VEIL: Object.freeze({
     id: 'OPTIC_VEIL',
     stackGroup: 'FLEET_SIGHT',
-    allowedMissions: Object.freeze(['attack', 'clan_war', 'transfer', 'settlement'] as const),
+    allowedMissions: Object.freeze(['attack', 'clan_war', 'transfer', 'settlement', 'monument_attack', 'monument_reinforce'] as const),
     cost: Object.freeze({ alloy: 2_000, crystal: 3_000, deuterium: 250, asterium: 4 }),
     craftMinutes: 30,
   }),
@@ -78,7 +85,7 @@ export const CAPSULE_CATALOG: Readonly<Record<CapsuleId, CapsuleDefinition>> = O
   SILENT_THRUST: Object.freeze({
     id: 'SILENT_THRUST',
     stackGroup: 'FLEET_WARNING',
-    allowedMissions: Object.freeze(['attack', 'clan_war'] as const),
+    allowedMissions: Object.freeze(['attack', 'clan_war', 'monument_attack'] as const),
     cost: Object.freeze({ alloy: 4_000, crystal: 2_000, deuterium: 350, asterium: 6 }),
     craftMinutes: 60,
   }),
