@@ -20,17 +20,19 @@ import type { Refusal } from './useBaseCommand.js';
  * be raided now, then the fleet to send (ships that can still fight). With one under way: its leg,
  * its clock and, while the fleet has not fought, the recall.
  */
-export function RaidSheet({ doc, raid, now, onRefused, onClose }: {
+export function RaidSheet({ doc, raid, now, onRefused, onAttack, onClose }: {
   doc: BaseDoc;
   raid: RaidView | null;
   now: number;
   onRefused: (r: Refusal) => void;
+  /** The fleet waits in orbit: open the live raid. */
+  onAttack: () => void;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
   return (
     <Sheet kit={{ tone: 'hostile' }} title={t('base2.raid.title')} detents={['fit']} placement="page" onClose={onClose}>
-      {raid ? <Under raid={raid} now={now} onRefused={onRefused} /> : <Launch doc={doc} onRefused={onRefused} onClose={onClose} />}
+      {raid ? <Under raid={raid} now={now} onRefused={onRefused} onAttack={onAttack} /> : <Launch doc={doc} onRefused={onRefused} onClose={onClose} />}
     </Sheet>
   );
 }
@@ -92,7 +94,7 @@ function Launch({ doc, onRefused, onClose }: { doc: BaseDoc; onRefused: (r: Refu
   );
 }
 
-function Under({ raid, now, onRefused }: { raid: RaidView; now: number; onRefused: (r: Refusal) => void }) {
+function Under({ raid, now, onRefused, onAttack }: { raid: RaidView; now: number; onRefused: (r: Refusal) => void; onAttack: () => void }) {
   const { t } = useTranslation();
   const api = useApi();
   const client = useQueryClient();
@@ -125,6 +127,9 @@ function Under({ raid, now, onRefused }: { raid: RaidView; now: number; onRefuse
           );
         })}
       </div>
+      {status.canAttack && (
+        <GameButton tone="action" heavy glyph="attack" onPress={onAttack}>{t('base2.live.attack')}</GameButton>
+      )}
       {status.canAbort && (
         <GameButton tone="danger" glyph="back" onPress={() => { if (!abort.isPending) abort.mutate(); }}>{t('base2.raid.abort')}</GameButton>
       )}

@@ -1,6 +1,6 @@
 import { MapControls, OrthographicCamera } from '@react-three/drei';
 import { Canvas, useLoader, useThree, type ThreeEvent } from '@react-three/fiber';
-import { Suspense, useLayoutEffect, useMemo, useRef, type ComponentRef } from 'react';
+import { Suspense, useLayoutEffect, useMemo, useRef, type ComponentRef, type ReactNode } from 'react';
 import * as THREE from 'three';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -38,9 +38,11 @@ interface Props {
   onTapTile?: (tile: Tile) => void;
   /** A finger that pressed on the ghost drags it: each tile it crosses. */
   onGhostDrag?: (tile: Tile) => void;
+  /** More of the world drawn with the base (the live raid's ships and effects). */
+  children?: ReactNode;
 }
 
-export function BaseScene({ items, selected = null, ghost = null, onTapTile, onGhostDrag }: Props) {
+export function BaseScene({ items, selected = null, ghost = null, onTapTile, onGhostDrag, children }: Props) {
   return (
     <Canvas dpr={[1, 2]} gl={{ antialias: true }} style={{ touchAction: 'none' }}>
       <color attach="background" args={[SPACE]} />
@@ -52,6 +54,7 @@ export function BaseScene({ items, selected = null, ghost = null, onTapTile, onG
       <Suspense fallback={null}>
         <Kit items={items} ghost={ghost} />
       </Suspense>
+      {children}
     </Canvas>
   );
 }

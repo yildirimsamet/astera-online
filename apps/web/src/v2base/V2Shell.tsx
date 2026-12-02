@@ -17,6 +17,7 @@ import { ShopSheet } from './ShopSheet.js';
 import { ArmySheet, type ArmyTab } from './ArmySheet.js';
 import { armyView } from './armyModel.js';
 import { RaidSheet } from './RaidSheet.js';
+import { LiveRaidScreen } from './LiveRaidScreen.js';
 import { incomingAlarm, myRaid, nextRefresh, raidStatus } from './raidModel.js';
 import { PlacementBar } from './PlacementBar.js';
 import { fitsAt, freeSpot, ghostOrigin } from './shopModel.js';
@@ -62,6 +63,7 @@ export function V2Shell() {
   const [armyTab, setArmyTab] = useState<ArmyTab | null>(null);
   const [placing, setPlacing] = useState<{ type: BaseItemType; x: number; y: number; moving?: string; level: number } | null>(null);
   const [raidOpen, setRaidOpen] = useState(false);
+  const [fighting, setFighting] = useState(false);
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   const client = useQueryClient();
   const raidsQuery = useQuery({ queryKey: keys.v2Raids, queryFn: () => api.v2Raids(), refetchInterval: 30_000 });
@@ -136,6 +138,9 @@ export function V2Shell() {
   };
   const mine = myRaid(raids);
   const mineStatus = mine && raidStatus(mine, now);
+  if (fighting && mine) {
+    return <LiveRaidScreen raid={mine} onRefused={onRefused} onDone={() => { setFighting(false); }} />;
+  }
   const calm = !placing && !card && !armyTab && !shopOpen && !raidOpen;
   const have = { alloy: settled.econ.resources.ALLOY, crystal: settled.econ.resources.CRYSTAL, deuterium: settled.econ.resources.DEUTERIUM, gem: settled.econ.gems };
   const pills: HudResource[] = [
@@ -197,7 +202,7 @@ export function V2Shell() {
           <RoundButton glyph="rocket" label={t('base2.army.open')} onPress={() => { setArmyTab('SHIPYARD'); }} />
         </div>
       )}
-      {raidOpen && <RaidSheet doc={settled} raid={mine} now={now} onRefused={onRefused} onClose={() => { setRaidOpen(false); }} />}
+      {raidOpen && <RaidSheet doc={settled} raid={mine} now={now} onRefused={onRefused} onAttack={() => { setRaidOpen(false); setFighting(true); }} onClose={() => { setRaidOpen(false); }} />}
       {armyTab && (
         <ArmySheet view={armyView(settled, now)} now={now} tab={armyTab} held={have} onTab={setArmyTab}
           onCommand={(cmd) => { if (send(cmd) && cmd.kind === 'TRAIN') playSound('weld'); }} onClose={() => { setArmyTab(null); }} />
