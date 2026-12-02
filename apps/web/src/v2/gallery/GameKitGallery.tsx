@@ -11,7 +11,7 @@ import '../../game-ui/game-ui.css';
 import type { HonorBenefitTier, HullClass } from '@astera/rules';
 import { useEffect, useState, type ReactNode } from 'react';
 import {
-  Banner, BottomNav, CLAN_LEVEL_ART, MenuTile, ShopTile, TileGrid, CargoBar, Chip, ClanEmblem, ClanLevelBadge, CoachMark, ContextCard, ContextStrip, CostLine, CountBadge, CutPlate, DropGroup, DropPanel, PickRow, Tally, NewsList, NewsRow, Dialog, Dot, Emblem, EmptyState, GameButton, GameHold,
+  Banner, BottomNav, CLAN_LEVEL_ART, MenuTile, ShopTile, SiteTag, TileGrid, CargoBar, Chip, ClanEmblem, ClanLevelBadge, CoachMark, ContextCard, ContextStrip, CostLine, CountBadge, CutPlate, DropGroup, DropPanel, PickRow, Tally, NewsList, NewsRow, Dialog, Dot, Emblem, EmptyState, GameButton, GameHold,
   FLAG_IDS, FreeSlot, GameTabs, Glyph, HonorBadge, InfoPeek, LanguagePicker, LevelBadge, Lever, ListRow, LockBadge, Medallion, MultiplierBadge, Plate, ProgressBar, QueueSlot, RangeBars,
   ResourceHud, RewardPod, RoundButton, SectionTag, StatusChip, SheetFrame, Slider, SpendBar, StatPlaque, StoreGauge, TextField, Timer, TimerPlate, TimerRow, Toggle, UnitBay, UnitCard,
   Well, ART_ICONS, ArtIcon, DOCK_ART, GLYPH_IDS, artIconSrc, type FlagId, type HudResource,
@@ -473,6 +473,10 @@ function MenuParts() {
       </TileGrid>
       {/* v2 base shop (4.4c): a tile to buy, and one the Command Center has not unlocked. */}
       <TileGrid>
+        <SiteTag kind="collect" resource="alloy" label="Topla: 500 alaşım" onPress={noop} />
+        <SiteTag kind="collect" resource="crystal" full="Dolu" label="Topla: 1.000 kristal" onPress={noop} />
+        <SiteTag kind="note" text="Dolu" />
+        <SiteTag kind="job" progress={0.4} time="12 sn" label="Yükseltiliyor" />
         <ShopTile tile="ALLOY_STORAGE" art="/assets/v2base/icons/ALLOY_STORAGE.webp" name="Alaşım Deposu" count="0/1"
           cost={<CostLine cost={{ alloy: 300, crystal: 0 }} />} onPress={noop} />
         <ShopTile tile="MORTAR" art="/assets/v2base/icons/MORTAR.webp" name="Plazma Havanı" count="0/0"

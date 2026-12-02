@@ -671,3 +671,34 @@ export function ListRow({
     </button>
   );
 }
+
+type SiteTagProps =
+  | { kind: 'collect'; resource: keyof typeof COST_ART; label: string; full?: string | undefined; onPress: () => void }
+  | { kind: 'job'; progress: number; time: string; label: string }
+  | { kind: 'note'; text: string };
+
+/**
+ * OVER A BUILDING'S ROOF, in the world: what waits to be collected (a press brings it in), or a job
+ * and its clock. A full one says so in words. The press stays here: the ground under it never hears it.
+ */
+export function SiteTag(props: SiteTagProps) {
+  if (props.kind === 'note') return <span className="gk-site gk-site--note gk-label">{props.text}</span>;
+  if (props.kind === 'job') {
+    const percent = Math.round(Math.min(1, Math.max(0, props.progress)) * 100);
+    return (
+      <span className="gk-site gk-site--job">
+        <span className="gk-num">{props.time}</span>
+        <span className="gk-site__track" role="progressbar" aria-label={props.label} aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}>
+          <span style={{ width: `${String(percent)}%` }} />
+        </span>
+      </span>
+    );
+  }
+  return (
+    <button type="button" className="gk-site gk-site--collect" aria-label={props.label} {...(props.full ? { 'data-full': '' } : {})}
+      onPointerDown={(e) => { e.stopPropagation(); }} onClick={props.onPress}>
+      <img src={COST_ART[props.resource]} alt="" draggable={false} />
+      {props.full && <span className="gk-label">{props.full}</span>}
+    </button>
+  );
+}

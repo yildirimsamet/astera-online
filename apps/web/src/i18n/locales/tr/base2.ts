@@ -7,6 +7,7 @@ export const base2 = {
   loading: "Üs yükleniyor",
   unreachable: "Üsse ulaşılamadı",
   retry: "Tekrar dene",
+  site: { collect: "Topla: {{amount}} {{resource}}", full: "Dolu", storageFull: "Depo dolu", building: "Yükseltiliyor", working: "Çalışıyor" },
   items: {
     COMMAND_CENTER: "Komuta Merkezi",
     ALLOY_REFINERY: "Alaşım Rafinerisi",

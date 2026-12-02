@@ -80,3 +80,6 @@
   overflow-x: auto;
 }
 .v2-live__bays > * { flex: 0 0 auto; }
+
+.v2-fly { position: fixed; left: 0; top: 0; z-index: 60; width: 24px; height: 24px; object-fit: contain; pointer-events: none; }
+.v2-tag { width: max-content; transform: translate(-50%, -100%); pointer-events: none; }

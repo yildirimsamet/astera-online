@@ -79,3 +79,6 @@ export function reachOf(type: string): { max: number; min: number } | null {
   const combat = Object.hasOwn(COC_BUILDINGS, type) ? Object.entries(COC_BUILDINGS).find(([id]) => id === type)?.[1].combat : undefined;
   return combat ? { max: combat.range / 100, min: combat.minRange / 100 } : null;
 }
+
+/** Each thing's own beat, so a row of the same machine never moves as one. */
+export const phaseOf = (item: Pick<SceneItem, 'wx' | 'wz'>): number => Math.abs(item.wx * 7 + item.wz * 13) % (Math.PI * 2);

@@ -7,6 +7,7 @@ export const base2 = {
   loading: "基地を読み込み中",
   unreachable: "基地に接続できません",
   retry: "再試行",
+  site: { collect: "{{resource}}を{{amount}}回収", full: "満杯", storageFull: "倉庫満杯", building: "強化中", working: "稼働中" },
   items: {
     COMMAND_CENTER: "司令センター",
     ALLOY_REFINERY: "合金精錬所",

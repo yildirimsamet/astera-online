@@ -2,8 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { z } from 'zod';
 import { OBSTACLES, footprintOf, isBaseItemType } from '@astera/rules/base2d';
-import { KIT_ENV, KIT_FX, KIT_MODELS, KIT_OBSTACLES, envNode, modelNode } from '../src/v2base/kitModels.js';
-import { ENV_KINDS } from '../src/v2base/terrain.js';
+import { KIT_FX, KIT_MODELS, KIT_OBSTACLES, modelNode } from '../src/v2base/kitModels.js';
 
 /**
  * v2 STEP 4.1 (notebook §10.7). Every building, wall, trap and debris kind has a model in the base
@@ -78,19 +77,5 @@ describe('v2 base kit', () => {
     for (const [kind, m] of Object.entries(KIT_OBSTACLES)) check(m.node, OBSTACLES[kind]!.size);
     // The construction pieces are one tile: the scene scales the frame to the footprint and flies the drone above it.
     for (const m of Object.values(KIT_FX)) check(m.node, 1);
-  });
-
-  it('the land kit holds every variant of every kind that grows round the field, one tile wide, on the ground', () => {
-    const kit = readGlb('public/assets/v2base/env-kit.glb');
-    const tolerance = 2 / 32767 * 2;
-    for (const [kind, spec] of Object.entries(ENV_KINDS)) {
-      for (let v = 0; v < spec.variants; v++) {
-        const node = envNode(kind, v);
-        expect(KIT_ENV[node], node).toBeDefined();
-        const { min, max } = worldBounds(kit, node);
-        expect(Math.abs(min[1]!), `${node} stands on the ground`).toBeLessThan(0.01);
-        expect(Math.max(max[0]! - min[0]!, max[2]! - min[2]!), `${node} width`).toBeLessThanOrEqual(1 + tolerance);
-      }
-    }
   });
 });

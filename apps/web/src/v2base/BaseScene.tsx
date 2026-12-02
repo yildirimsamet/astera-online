@@ -1,33 +1,38 @@
 import { Canvas, useFrame, useLoader, useThree, type ThreeEvent } from '@react-three/fiber';
 import { Suspense, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
 import * as THREE from 'three';
-import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { GRID } from '@astera/rules/base2d';
-import { groupByNode, reachOf, worldToTile, type SceneItem } from './baseView.js';
+import { groupByNode, phaseOf, reachOf, worldToTile, type SceneItem } from './baseView.js';
 import { CameraRig } from './CameraRig.js';
-import { KIT_FX, envNode } from './kitModels.js';
-import { TERRAIN_HALF, borderProps, type EnvProp } from './terrain.js';
+import { KIT_FX } from './kitModels.js';
+import type { Motion } from './machines.js';
+import { TERRAIN_HALF, borderRocks, rockQuads } from './terrain.js';
+import { ATLAS, BASE_KIT, isMesh, meshopt } from './useKitMesh.js';
 
 /**
  * THE 3D BASE (owner 2026-12-02: tilted orthographic camera, Synty kit). The camera looks down
  * the field's diagonal at the isometric angle; one finger pans over the ground, two pinch.
  * Every kit node is one instanced draw. A tap (a press that barely moved) reports its tile.
  */
-const KIT = '/assets/v2base/base-kit.glb';
-const LAND = '/assets/v2base/env-kit.glb';
-const ATLAS = { worlds: '/assets/v2base/atlas-worlds.webp', space: '/assets/v2base/atlas-space.webp' } as const;
-const meshopt = (loader: GLTFLoader): void => { loader.setMeshoptDecoder(MeshoptDecoder); };
+const ROCKS = '/assets/v2base/moon-rocks.webp';
+const DUST = '/assets/v2base/moon-ground.webp';
+/** Tiles one picture of the dust covers. */
+const DUST_SPAN = 20;
 const TAP_SLOP_PX = 8;
 /** One land for every base for now; a base's own seed later (each its own corner of the planet). */
 const LAND_SEED = 7;
 
+/** The land's own colours, against the machines': pale dust, dark slabs. */
+const GROUND_TINT = '#eef0f4';
+const ROCK_TINT = '#d5d8de';
+const SLAB = '#4a505c';
 /** `--gk-self`: what is yours and chosen. */
 const SELF = '#2ee6c8';
 /** `--gk-good` / `--gk-hostile`: fits here, or not. */
 const FITS = '#7be05a';
 const BLOCKED = '#ff5a5a';
-/** The range circle: a pale line, as CoC draws it. */
+/** The range circle: a pale line. */
 const REACH = '#e8f1ff';
 
 /** A thing being placed or moved: where its footprint would go and whether it fits there. */
@@ -42,35 +47,38 @@ interface Props {
   onGhostDrag?: (tile: Tile) => void;
   /** Sites a builder drone is working (upgrades, clearing): framed, with the drone above. */
   busy?: ReadonlySet<string>;
+  /** How a thing moves by itself this instant (its work, its aim); null while it stands still. */
+  motion?: (item: SceneItem, seconds: number) => Motion | null;
   /** More of the world drawn with the base (the live raid's ships and effects). */
   children?: ReactNode;
 }
 
-export function BaseScene({ items, selected = null, ghost = null, busy, onTapTile, onGhostDrag, children }: Props) {
+export function BaseScene({ items, selected = null, ghost = null, busy, motion, onTapTile, onGhostDrag, children }: Props) {
   const selectedReach = selected ? reachOf(selected.type) : null;
   return (
-    <Canvas dpr={[1, 2]} gl={{ antialias: true, alpha: true }} style={{ touchAction: 'none' }}>
+    <Canvas shadows="percentage" dpr={[1, 2]} gl={{ antialias: true, alpha: true }} style={{ touchAction: 'none' }}>
       <CameraRig />
-      {/* Daylight on a planet: a pale sky over green ground, a warm sun from the upper left. */}
-      <hemisphereLight args={['#d8ecff', '#3d5a34', 1.25]} />
-      <directionalLight position={[-18, 30, 10]} intensity={2.3} color="#fff4e0" />
-      <Ground onTapTile={onTapTile} ghost={ghost} onGhostDrag={onGhostDrag} />
+      {/* An airless moon: a hard sun from the upper left, the dust's own light coming back up. */}
+      <hemisphereLight args={['#d3def5', '#9aa0ab', 1.35]} />
+      <Sun />
+      <Suspense fallback={null}><Ground onTapTile={onTapTile} ghost={ghost} onGhostDrag={onGhostDrag} /></Suspense>
       {ghost && <GridLines />}
       <Suspense fallback={null}>
         <Land seed={LAND_SEED} />
       </Suspense>
+      <Slabs items={items} />
       {selected && !ghost && <Selection item={selected} />}
       {selected && !ghost && selectedReach && <Reach x={selected.wx} z={selected.wz} reach={selectedReach} />}
       {ghost?.reach && <Reach x={ghost.x + ghost.size / 2 - GRID.size / 2} z={ghost.y + ghost.size / 2 - GRID.size / 2} reach={ghost.reach} />}
       <Suspense fallback={null}>
-        <Kit items={items} ghost={ghost} busy={busy} />
+        <Kit items={items} ghost={ghost} busy={busy} motion={motion} />
       </Suspense>
       {children}
     </Canvas>
   );
 }
 
-/** Smooth value noise in [0, 1] from a hashed lattice: the planet ground's patches. */
+/** Smooth value noise in [0, 1] from a hashed lattice: the ground's patches. */
 function noise2(x: number, y: number): number {
   const hash = (i: number, j: number) => {
     const h = Math.sin(i * 127.1 + j * 311.7) * 43758.5453;
@@ -83,12 +91,9 @@ function noise2(x: number, y: number): number {
   return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
 }
 
-/**
- * THE PLANET'S GROUND, painted once (CoC's meadow, on an alien world): mossy green with darker
- * and drier patches, the field a touch lighter where it is kept trimmed, darker toward the far land.
- */
-function groundTexture(): THREE.CanvasTexture {
-  const px = 1024;
+/** Wide, soft patches over the repeated dust, so the land never looks tiled: darker seas, and dusk toward the far land. */
+function patchTexture(): THREE.CanvasTexture {
+  const px = 512;
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = px;
   const g = canvas.getContext('2d');
@@ -100,51 +105,23 @@ function groundTexture(): THREE.CanvasTexture {
       for (let pxx = 0; pxx < px; pxx++) {
         const x = (pxx / px) * span - TERRAIN_HALF;
         const z = (py / px) * span - TERRAIN_HALF;
-        const n = noise2(x / 14, z / 14) * 0.6 + noise2(x / 5, z / 5) * 0.3 + noise2(x / 1.7, z / 1.7) * 0.1;
-        const dry = Math.max(0, noise2(x / 22 + 40, z / 22 + 40) - 0.62) * 2.6;
+        const n = noise2(x / 16, z / 16) * 0.65 + noise2(x / 5, z / 5) * 0.35;
         const edge = Math.max(Math.abs(x), Math.abs(z));
-        const trimmed = Math.min(1, Math.max(0, (field + 2 - edge) / 3));
-        const far = Math.min(1, Math.max(0, (edge - field - 20) / 70));
-        let r = 70 + n * 38, gr = 112 + n * 42, b = 62 + n * 22;
-        r += dry * 46; gr += dry * 18; b += dry * 4;
-        r += trimmed * 10; gr += trimmed * 14; b += trimmed * 6;
-        r *= 1 - far * 0.28; gr *= 1 - far * 0.22; b *= 1 - far * 0.18;
+        const out = Math.min(1, Math.max(0, (edge - field) / 4));
+        const far = Math.min(1, Math.max(0, (edge - field - 8) / 70));
         const o = (py * px + pxx) * 4;
-        img.data[o] = r; img.data[o + 1] = gr; img.data[o + 2] = b; img.data[o + 3] = 255;
+        img.data[o] = 22; img.data[o + 1] = 26; img.data[o + 2] = 36;
+        img.data[o + 3] = 255 * Math.min(0.75, Math.max(0, n - 0.42) * 0.5 + out * 0.12 + far * 0.42);
       }
     }
     g.putImageData(img, 0, 0);
   }
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 4;
   return texture;
 }
 
-/** Close-up grain over the ground: light and dark flecks, tiled. */
-function grainTexture(): THREE.CanvasTexture {
-  const px = 256;
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = px;
-  const g = canvas.getContext('2d');
-  if (g) {
-    let seed = 11;
-    const rand = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-    for (let i = 0; i < 900; i++) {
-      const light = rand() < 0.45;
-      g.fillStyle = light ? `rgba(220, 240, 190, ${String(0.10 + rand() * 0.12)})` : `rgba(20, 40, 20, ${String(0.10 + rand() * 0.16)})`;
-      const w = 1 + rand() * 3;
-      g.fillRect(rand() * px, rand() * px, w, w * (0.4 + rand()));
-    }
-  }
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-  texture.repeat.set(TERRAIN_HALF / 2, TERRAIN_HALF / 2);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  return texture;
-}
-
-/** The tile grid, shown only while placing or moving (CoC). */
+/** The tile grid, shown only while placing or moving. */
 function gridTexture(): THREE.CanvasTexture {
   const px = 32;
   const canvas = document.createElement('canvas');
@@ -179,56 +156,74 @@ function GridLines() {
   );
 }
 
-/** What grows round the field: each kind's variant one instanced draw, scaled to its footprint. */
+/** The moon round the field: painted rocks, craters and mountains, all in one draw (`terrain.ts`). */
 function Land({ seed }: { seed: number }) {
-  const gltf = useLoader(GLTFLoader, LAND, meshopt);
-  const atlas = useLoader(THREE.TextureLoader, ATLAS.worlds);
-  const material = useMemo(() => {
-    atlas.colorSpace = THREE.SRGBColorSpace;
-    return new THREE.MeshStandardMaterial({ map: atlas, roughness: 0.85, metalness: 0.05 });
-  }, [atlas]);
-  const groups = useMemo(() => {
-    const meshes = new Map<string, THREE.Mesh>();
-    gltf.scene.updateMatrixWorld(true);
-    gltf.scene.traverse((o) => { if (isMesh(o)) meshes.set(o.name, o); });
-    const byNode = new Map<string, EnvProp[]>();
-    for (const p of borderProps(seed)) {
-      const node = envNode(p.kind, p.variant);
-      byNode.set(node, [...(byNode.get(node) ?? []), p]);
-    }
-    return [...byNode].flatMap(([node, props]) => { const mesh = meshes.get(node); return mesh ? [{ node, mesh, props }] : []; });
-  }, [gltf, seed]);
-  useLayoutEffect(() => () => { material.dispose(); }, [material]);
-  return <>{groups.map((g) => <LandInstances key={g.node} mesh={g.mesh} material={material} props={g.props} />)}</>;
+  const atlas = useLoader(THREE.TextureLoader, ROCKS);
+  const geometry = useMemo(() => {
+    const quads = rockQuads(borderRocks(seed));
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(quads.position, 3));
+    g.setAttribute('uv', new THREE.BufferAttribute(quads.uv, 2));
+    g.setIndex(new THREE.BufferAttribute(quads.index, 1));
+    return g;
+  }, [seed]);
+  useLayoutEffect(() => { atlas.colorSpace = THREE.SRGBColorSpace; atlas.needsUpdate = true; }, [atlas]);
+  useLayoutEffect(() => () => { geometry.dispose(); }, [geometry]);
+  return (
+    <mesh geometry={geometry} frustumCulled={false} raycast={() => undefined}>
+      <meshBasicMaterial map={atlas} color={ROCK_TINT} transparent depthWrite={false} toneMapped={false} />
+    </mesh>
+  );
 }
 
-function LandInstances({ mesh, material, props }: { mesh: THREE.Mesh; material: THREE.Material; props: readonly EnvProp[] }) {
+/** Under every building a dark landing slab: it tells the machine from the pale dust, and shows the tiles it holds. */
+function Slabs({ items }: { items: readonly SceneItem[] }) {
   const ref = useRef<THREE.InstancedMesh>(null);
+  const list = useMemo(() => items.filter((i) => i.kind === 'BUILDING'), [items]);
   useLayoutEffect(() => {
     const im = ref.current;
     if (!im) return;
     const m = new THREE.Matrix4();
-    const q = new THREE.Quaternion();
-    const up = new THREE.Vector3(0, 1, 0);
-    props.forEach((p, i) => {
-      const k = p.radius * 2;
-      m.compose(new THREE.Vector3(p.x, 0, p.z), q.setFromAxisAngle(up, p.yaw), new THREE.Vector3(k, k, k));
-      im.setMatrixAt(i, m.multiply(mesh.matrixWorld));
-    });
+    list.forEach((item, i) => { im.setMatrixAt(i, m.makeScale(item.size * 0.96, 1, item.size * 0.96).setPosition(item.wx, 0.02, item.wz)); });
     im.instanceMatrix.needsUpdate = true;
     im.computeBoundingSphere();
-  }, [mesh, props]);
-  return <instancedMesh ref={ref} args={[mesh.geometry, material, props.length]} raycast={() => undefined} />;
+  }, [list]);
+  return (
+    <instancedMesh key={list.length} ref={ref} args={[undefined, undefined, list.length]} receiveShadow raycast={() => undefined}>
+      <boxGeometry args={[1, 0.05, 1]} />
+      <meshStandardMaterial color={SLAB} roughness={0.9} metalness={0.1} />
+    </instancedMesh>
+  );
+}
+
+/** The sun, low from the upper left. Its shadows are drawn again only when something standing changes (`NodeInstances`). */
+function Sun() {
+  const gl = useThree((s) => s.gl);
+  useLayoutEffect(() => { gl.shadowMap.autoUpdate = false; gl.shadowMap.needsUpdate = true; }, [gl]);
+  return (
+    <directionalLight position={[-16, 34, 24]} intensity={2.6} color="#fff6e8" castShadow
+      shadow-mapSize={[2048, 2048]} shadow-bias={-0.0006} shadow-normalBias={0.04}>
+      <orthographicCamera attach="shadow-camera" args={[-32, 32, 32, -32, 1, 110]} />
+    </directionalLight>
+  );
 }
 
 function Ground({ onTapTile, ghost, onGhostDrag }: Pick<Props, 'onTapTile' | 'ghost' | 'onGhostDrag'>) {
-  const texture = useMemo(groundTexture, []);
-  const grain = useMemo(grainTexture, []);
-  useLayoutEffect(() => () => { grain.dispose(); }, [grain]);
+  const source = useLoader(THREE.TextureLoader, DUST);
+  const dust = useMemo(() => {
+    const t = source.clone();
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set((TERRAIN_HALF * 2) / DUST_SPAN, (TERRAIN_HALF * 2) / DUST_SPAN);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 4;
+    t.needsUpdate = true;
+    return t;
+  }, [source]);
+  const patches = useMemo(patchTexture, []);
+  useLayoutEffect(() => () => { dust.dispose(); patches.dispose(); }, [dust, patches]);
   const down = useRef<{ x: number; y: number } | null>(null);
   const dragging = useRef(false);
   const controls = useThree((state) => state.controls);
-  useLayoutEffect(() => () => { texture.dispose(); }, [texture]);
   const hold = (on: boolean) => {
     dragging.current = on;
     if (controls && 'enabled' in controls) controls.enabled = !on;
@@ -264,20 +259,20 @@ function Ground({ onTapTile, ghost, onGhostDrag }: Pick<Props, 'onTapTile' | 'gh
   };
   return (
     <>
-      <mesh rotation-x={-Math.PI / 2} onPointerDown={press} onPointerMove={move} onPointerUp={up} onPointerLeave={() => { hold(false); }}>
+      <mesh receiveShadow rotation-x={-Math.PI / 2} onPointerDown={press} onPointerMove={move} onPointerUp={up} onPointerLeave={() => { hold(false); }}>
         <planeGeometry args={[TERRAIN_HALF * 2, TERRAIN_HALF * 2]} />
-        <meshStandardMaterial map={texture} roughness={0.95} metalness={0} />
+        <meshStandardMaterial map={dust} color={GROUND_TINT} roughness={1} metalness={0} />
       </mesh>
       <mesh position-y={0.006} rotation-x={-Math.PI / 2} raycast={() => undefined}>
         <planeGeometry args={[TERRAIN_HALF * 2, TERRAIN_HALF * 2]} />
-        <meshBasicMaterial map={grain} transparent depthWrite={false} />
+        <meshBasicMaterial map={patches} transparent depthWrite={false} />
       </mesh>
     </>
   );
 }
 
-function Kit({ items, ghost, busy }: { items: readonly SceneItem[]; ghost: Ghost | null; busy: ReadonlySet<string> | undefined }) {
-  const gltf = useLoader(GLTFLoader, KIT, meshopt);
+function Kit({ items, ghost, busy, motion }: { items: readonly SceneItem[]; ghost: Ghost | null; busy: ReadonlySet<string> | undefined; motion: Props['motion'] }) {
+  const gltf = useLoader(GLTFLoader, BASE_KIT, meshopt);
   const [worlds, space] = useLoader(THREE.TextureLoader, [ATLAS.worlds, ATLAS.space]);
   const materials = useMemo(() => {
     const make = (map: THREE.Texture | undefined) => {
@@ -302,7 +297,7 @@ function Kit({ items, ghost, busy }: { items: readonly SceneItem[]; ghost: Ghost
         const mesh = meshes.get(node);
         if (!mesh) return null;
         const material = materialName(mesh) === 'space' ? materials.space : materials.worlds;
-        return <NodeInstances key={`${node}:${String(list.length)}`} mesh={mesh} material={material} items={list} />;
+        return <NodeInstances key={`${node}:${String(list.length)}`} mesh={mesh} material={material} items={list} motion={motion} />;
       })}
       {ghost && ghostMesh && <GhostModel ghost={ghost} mesh={ghostMesh} map={materialName(ghostMesh) === 'space' ? space : worlds} />}
       {frame && drone && busy && items.filter((i) => busy.has(i.id)).map((i) => (
@@ -314,11 +309,15 @@ function Kit({ items, ghost, busy }: { items: readonly SceneItem[]; ghost: Ghost
   );
 }
 
-const isMesh = (o: THREE.Object3D): o is THREE.Mesh => o instanceof THREE.Mesh;
 const materialName = (mesh: THREE.Mesh): string => (Array.isArray(mesh.material) ? '' : mesh.material.name);
 
-function NodeInstances({ mesh, material, items }: { mesh: THREE.Mesh; material: THREE.Material; items: readonly SceneItem[] }) {
+const MOVE = new THREE.Matrix4();
+const STRETCH = new THREE.Vector3();
+
+function NodeInstances({ mesh, material, items, motion }: { mesh: THREE.Mesh; material: THREE.Material; items: readonly SceneItem[]; motion: Props['motion'] }) {
   const ref = useRef<THREE.InstancedMesh>(null);
+  const gl = useThree((s) => s.gl);
+  useLayoutEffect(() => () => { gl.shadowMap.needsUpdate = true; }, [gl]);
   useLayoutEffect(() => {
     const instanced = ref.current;
     if (!instanced) return;
@@ -330,8 +329,25 @@ function NodeInstances({ mesh, material, items }: { mesh: THREE.Mesh; material: 
     });
     instanced.instanceMatrix.needsUpdate = true;
     instanced.computeBoundingSphere();
-  }, [items, mesh]);
-  return <instancedMesh ref={ref} args={[mesh.geometry, material, items.length]} />;
+    gl.shadowMap.needsUpdate = true;
+  }, [gl, items, mesh]);
+  /** Which instances moved last frame: one that stops is put back where it stands. */
+  const moved = useRef(new Set<number>());
+  useFrame(({ clock }) => {
+    const im = ref.current;
+    if (!im || !motion) return;
+    let changed = false;
+    for (const [i, item] of items.entries()) {
+      const m = motion(item, clock.elapsedTime + phaseOf(item));
+      if (!m && !moved.current.delete(i)) continue;
+      if (m) moved.current.add(i);
+      MOVE.makeRotationY(item.yaw + (m?.yaw ?? 0)).scale(STRETCH.set(1, m?.stretch ?? 1, 1)).setPosition(item.wx, 0, item.wz).multiply(mesh.matrixWorld);
+      im.setMatrixAt(i, MOVE);
+      changed = true;
+    }
+    if (changed) im.instanceMatrix.needsUpdate = true;
+  });
+  return <instancedMesh ref={ref} args={[mesh.geometry, material, items.length]} castShadow receiveShadow />;
 }
 
 /**
@@ -349,7 +365,7 @@ function Selection({ item }: { item: SceneItem }) {
   );
 }
 
-/** Where a defense reaches (CoC's range circle): a faint disc with an edge, and the Mortar's blind ring inside. */
+/** Where a defense reaches: a faint disc with an edge, and the Mortar's blind ring inside. */
 function Reach({ x, z, reach }: { x: number; z: number; reach: { max: number; min: number } }) {
   const line = 0.08;
   return (
@@ -393,7 +409,7 @@ function GhostModel({ ghost, mesh, map }: { ghost: Ghost; mesh: THREE.Mesh; map:
  * A SITE AT WORK (VFX brief, notebook 4.13): a frame around the building — Synty
  * `SM_Bld_Crate_Building_Frame_01` — and a builder drone — `SM_Veh_Drone_Repair_01` — hovering
  * over it, bobbing and turning slowly. It says which buildings are busy and that a drone is spent
- * there (CoC's builder at work). No glow, no sparks.
+ * there. No glow, no sparks.
  */
 function Construction({ item, frame, drone, frameMaterial, droneMaterial }: {
   item: SceneItem; frame: THREE.Mesh; drone: THREE.Mesh; frameMaterial: THREE.Material; droneMaterial: THREE.Material;

@@ -59,29 +59,10 @@ const P = (stem: string) => `ships/polygon-scifi-space::models--sm-${stem}`;
 export const KIT_FX = {
   FRAME: { node: 'FX_FRAME', from: 0, source: W('bld-crate-building-frame-01') },
   DRONE: { node: 'FX_DRONE', from: 0, source: P('veh-drone-repair-01') },
+  // What moves on a working machine (notebook 5.5): the extractor's crystal, the drill's bit.
+  CRYSTAL: { node: 'FX_CRYSTAL', from: 0, source: 'environment/polygon-scifi-worlds::polygonscifiworlds--models--sm-env-floating-crystal-01' },
+  DRILL: { node: 'FX_DRILL', from: 0, source: 'props/polygon-scifi-worlds::polygonscifiworlds--models--sm-prop-drill-02' },
 } as const satisfies Record<string, KitModel>;
-
-/**
- * THE LAND ROUND THE FIELD (notebook 5.4): Synty POLYGON Sci-Fi Worlds' alien plants, stones, rocks
- * and cliffs, one node per variant (`<KIND>_<n>`, kinds in `terrain.ts`), each built one tile
- * wide; the scene scales it to the prop's footprint. Kept in `env-kit.glb`, apart from the base kit.
- */
-const E = (stem: string) => `environment/polygon-scifi-worlds::polygonscifiworlds--models--sm-${stem}`;
-const ENV_SOURCES: Readonly<Record<string, readonly string[]>> = {
-  GRASS: ['env-grass-01', 'env-grass-02', 'env-grass-03', 'env-grass-04', 'env-grass-05'],
-  PLANT: ['env-plant-small-01', 'env-plant-small-02', 'env-plant-small-03'],
-  STONES: ['generic-small-rocks-01', 'generic-small-rocks-02', 'generic-small-rocks-03', 'generic-small-rocks-04', 'generic-small-rocks-05'],
-  FLOWER: ['env-plant-flower-01', 'env-plant-flower-02', 'env-plant-flower-03'],
-  ROCK: ['env-rock-01', 'env-rock-02', 'env-rock-03', 'env-rock-04', 'env-rock-05', 'env-rock-06', 'env-rock-07', 'env-rock-08'],
-  TREE: ['generic-tree-01', 'generic-tree-02', 'generic-tree-03', 'generic-tree-04'],
-  BALLOON: ['env-plant-balloon-group-01', 'env-plant-balloon-group-02', 'env-plant-balloon-group-03'],
-  BOULDER: ['env-rock-large-01', 'env-rock-large-02', 'env-rock-large-03', 'env-rock-large-04'],
-  CLIFF: ['env-cliff-rough-01', 'env-cliff-rough-02', 'env-cliff-flat-01', 'env-cliff-curved-01', 'env-cliff-curved-large-01'],
-};
-export const envNode = (kind: string, variant: number): string => `ENV_${kind}_${String(variant)}`;
-export const KIT_ENV: Readonly<Record<string, string>> = Object.fromEntries(
-  Object.entries(ENV_SOURCES).flatMap(([kind, stems]) => stems.map((stem, i) => [envNode(kind, i), E(stem)])),
-);
 
 /** The node a thing at `level` wears (a level-0 site wears its level-1 look). */
 export function modelNode(type: BaseItemType, level: number): string {

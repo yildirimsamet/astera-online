@@ -32,7 +32,7 @@ export const CameraRig = memo(function CameraRig() {
   }, [get]);
   return (
     <>
-      <OrthographicCamera makeDefault position={OFFSET} zoom={opening} near={1} far={600} />
+      <OrthographicCamera makeDefault position={OFFSET} zoom={opening} near={-300} far={600} />
       <MapControls ref={controls} makeDefault enableRotate={false} screenSpacePanning={false}
         minZoom={zoom.min} maxZoom={zoom.max} enableDamping dampingFactor={0.12} onChange={hold} />
     </>

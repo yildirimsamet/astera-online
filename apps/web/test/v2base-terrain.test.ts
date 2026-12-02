@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { GRID } from '@astera/rules/base2d';
-import { TERRAIN_HALF, borderProps, viewClamp, viewHalf, zoomRange } from '../src/v2base/terrain.js';
+import { ROCK_KINDS, TERRAIN_HALF, borderRocks, rockQuads, spriteOf, viewClamp, viewHalf, zoomRange } from '../src/v2base/terrain.js';
 
 /**
  * v2 STEP 5.4 (notebook 10.8; owner 2026-12-02 "uzay boşluğunda duruyor gibi olmamalı… alanın
  * kendisi kaymamalı"). The base stands on a planet's ground that runs past the screen in every
  * direction: the camera can roam over the base, but what it shows never leaves the land (CoC),
- * and the land round the field is closed with rocks, plants and cliffs, never on the field.
+ * and the land round the field is closed with moon rocks, craters and mountains (owner: no plants),
+ * painted pictures in one draw call, never over the field.
  */
 const FIELD = GRID.size / 2;
 /** Does the whole visible ground lie on the land? (u: across the screen, v: into it; the land is |x|,|z| ≤ TERRAIN_HALF.) */
@@ -50,23 +51,49 @@ describe('v2 base terrain: the camera stays over land', () => {
 });
 
 describe('v2 base terrain: the land round the field', () => {
-  const props = borderProps(7);
+  const rocks = borderRocks(7);
 
-  it('puts nothing on the field or its one-tile margin, and everything on the land', () => {
-    expect(props.length).toBeGreaterThan(200);
-    for (const p of props) {
-      expect(Math.max(Math.abs(p.x), Math.abs(p.z)) - p.radius, `${p.kind} at ${p.x.toFixed(1)},${p.z.toFixed(1)}`).toBeGreaterThanOrEqual(FIELD + 1);
-      expect(Math.max(Math.abs(p.x), Math.abs(p.z)) + p.radius).toBeLessThanOrEqual(TERRAIN_HALF);
+  it('is moon rock only: no plant, no tree', () => {
+    expect(Object.keys(ROCK_KINDS).sort()).toEqual(['BOULDER', 'CLUSTER', 'CRATER', 'MOUNTAIN', 'SPIRE']);
+    expect(new Set(rocks.map((r) => r.kind)).size).toBe(5);
+  });
+
+  it('never draws over the field, even the tall ones in front of it, and stays on the land', () => {
+    expect(rocks.length).toBeGreaterThan(150);
+    for (const r of rocks) {
+      const [, , w, h] = spriteOf(r);
+      const tall = (r.width * h) / w;
+      // On screen (tiles): u across, y up; the field is the diamond |u| + √3·|y| ≤ FIELD·√2.
+      const u = (r.x - r.z) / Math.SQRT2;
+      const y = -(r.x + r.z) / Math.SQRT2 / Math.sqrt(3);
+      const nearU = Math.min(u + r.width / 2, Math.max(u - r.width / 2, 0));
+      const nearY = Math.min(y + tall, Math.max(y, 0));
+      expect(Math.abs(nearU) + Math.sqrt(3) * Math.abs(nearY), `${r.kind} at ${r.x.toFixed(1)},${r.z.toFixed(1)}`).toBeGreaterThanOrEqual(FIELD * Math.SQRT2 + 1);
+      expect(Math.max(Math.abs(r.x), Math.abs(r.z)) + r.width / 2).toBeLessThanOrEqual(TERRAIN_HALF);
     }
   });
 
-  it('is denser near the field than far out, and grows the same from the same seed', () => {
-    const near = props.filter((p) => Math.max(Math.abs(p.x), Math.abs(p.z)) < FIELD + 12).length;
-    const nearArea = (2 * (FIELD + 12)) ** 2 - (2 * (FIELD + 1)) ** 2;
-    const far = props.filter((p) => Math.max(Math.abs(p.x), Math.abs(p.z)) >= FIELD + 12).length;
-    const farArea = (2 * TERRAIN_HALF) ** 2 - (2 * (FIELD + 12)) ** 2;
-    expect(near / nearArea).toBeGreaterThan(far / farArea);
-    expect(borderProps(7)).toEqual(props);
-    expect(borderProps(8)).not.toEqual(props);
+  it('grows the same from the same seed', () => {
+    expect(borderRocks(7)).toEqual(rocks);
+    expect(borderRocks(8)).not.toEqual(rocks);
+  });
+
+  it('is one sheet of pictures, two triangles each, the far ones painted first, inside its atlas', () => {
+    const quads = rockQuads(rocks);
+    expect(quads.position.length).toBe(rocks.length * 4 * 3);
+    expect(quads.index.length).toBe(rocks.length * 6);
+    for (const uv of quads.uv) { expect(uv).toBeGreaterThanOrEqual(0); expect(uv).toBeLessThanOrEqual(1); }
+    let last = -Infinity;
+    for (let i = 0; i < rocks.length; i++) {
+      // The quad's foot: its first corner and its second, both on the ground.
+      const at = (k: number) => [quads.position[i * 12 + k * 3]!, quads.position[i * 12 + k * 3 + 1]!, quads.position[i * 12 + k * 3 + 2]!] as const;
+      const [ax, ay, az] = at(0);
+      const [bx, by, bz] = at(1);
+      expect(ay).toBeCloseTo(0.02, 5);
+      expect(by).toBeCloseTo(0.02, 5);
+      const v = (ax + az + bx + bz) / 2;
+      expect(v).toBeGreaterThanOrEqual(last - 1e-3);
+      last = v;
+    }
   });
 });

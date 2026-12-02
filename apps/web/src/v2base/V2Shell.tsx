@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { applyCommand, footprintOf, isBaseItemType, layoutOf, settleDoc, type BaseCommand, type BaseItemType } from '@astera/rules/base2d';
 import { useApi } from '../api/context.js';
@@ -27,10 +27,13 @@ import { PlacementBar } from './PlacementBar.js';
 import { fitsAt, freeSpot, ghostOrigin, nextWallSpot } from './shopModel.js';
 import { modelNode } from './kitModels.js';
 import type { Ghost } from './BaseScene.js';
-import { itemAt, reachOf, sceneItems } from './baseView.js';
+import { itemAt, reachOf, sceneItems, type SceneItem } from './baseView.js';
 import { cardOf } from './cardModel.js';
 import { refusalKey } from './names.js';
 import { useBaseCommand, type Refusal } from './useBaseCommand.js';
+import { MachineLayer } from './MachineLayer.js';
+import { machinesOf, workMotion } from './machines.js';
+import { flyResource } from './flyResource.js';
 import { busyIds, hudOf, layoutMoment, serverClock } from './hudModel.js';
 import './v2base.css';
 
@@ -123,6 +126,18 @@ export function V2Shell() {
 
   const hud = hudOf(data, now);
   const settled = settleDoc(data.doc, Math.max(now, data.doc.econ.settledAt));
+  const machines = machinesOf(settled, now);
+  const stateOf = new Map(machines.map((m) => [m.id, m.state]));
+  const motion = (item: SceneItem, seconds: number) => (isBaseItemType(item.type) ? workMotion(item.type, stateOf.get(item.id) ?? null, seconds) : null);
+  /** Pressed over the roof: the stock is the commander's at once, and it is seen going there. */
+  const collect = (id: string, from: DOMRect) => {
+    const made = machines.find((m) => m.id === id)?.collect;
+    if (!made || !send({ kind: 'COLLECT', id })) return;
+    playSound('cargo');
+    haptic('tap');
+    learn({ collected: true });
+    flyResource(made.resource === 'ALLOY' ? 'alloy' : made.resource === 'CRYSTAL' ? 'crystal' : 'deuterium', from);
+  };
   const card = selectedId === null ? null : cardOf(settled, selectedId, now);
   const selected = card ? items.find((i) => i.id === card.id) ?? null : null;
   const ghost: Ghost | null = placing && {
@@ -178,12 +193,14 @@ export function V2Shell() {
   ];
   return (
     <div className="v2-shell">
-      <BaseScene items={shown} busy={busyIds(settled, now)} selected={selected ?? marked} ghost={ghost} onGhostDrag={dragTo} onTapTile={({ tx, ty }) => {
+      <BaseScene items={shown} busy={busyIds(settled, now)} motion={motion} selected={selected ?? marked} ghost={ghost} onGhostDrag={dragTo} onTapTile={({ tx, ty }) => {
         if (placing) { dragTo({ tx, ty }); return; }
         const hit = itemAt(items, tx, ty);
         if (hit) { playSound('tap'); haptic('tap'); }
         setSelectedId(hit?.id ?? null);
-      }} />
+      }}>
+        {!ghost && <Suspense fallback={null}><MachineLayer machines={machines} items={items} now={now} onCollect={collect} /></Suspense>}
+      </BaseScene>
       <header className="gk-hudbar v2-shell__bar">
         <div className="min-w-0 flex-1"><ResourceHud items={pills} /></div>
       </header>

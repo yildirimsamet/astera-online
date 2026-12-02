@@ -7,6 +7,7 @@ export const base2 = {
   loading: "Cargando tu base",
   unreachable: "No se pudo llegar a tu base",
   retry: "Reintentar",
+  site: { collect: "Recoger {{amount}} de {{resource}}", full: "Lleno", storageFull: "Almacén lleno", building: "Mejorando", working: "En marcha" },
   items: {
     COMMAND_CENTER: "Centro de Mando",
     ALLOY_REFINERY: "Refinería de aleación",
