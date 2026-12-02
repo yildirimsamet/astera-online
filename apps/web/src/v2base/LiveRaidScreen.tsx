@@ -48,6 +48,13 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
   const [result, setResult] = useState<RaidView | null>(null);
   const [gone, setGone] = useState<string | null>(null);
   const [clock, setClock] = useState(() => Date.now());
+  /** CoC: the red zone shows while choosing the first drop, and flashes when a drop lands in it. */
+  const [flash, setFlash] = useState(false);
+  useEffect(() => {
+    if (!flash) return;
+    const id = setTimeout(() => { setFlash(false); }, 1500);
+    return () => { clearTimeout(id); };
+  }, [flash]);
   const redraw = useCallback(() => { setFrame((n) => n + 1); }, []);
   const lastDraw = useRef(0);
 
@@ -136,7 +143,7 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
     const s = live.current;
     if (!s || (phase !== 'SCOUT' && phase !== 'LIVE')) return;
     const answer = dropAt(s, tx + 0.5, ty + 0.5);
-    if (!answer.ok) { onRefused({ code: answer.code }); return; }
+    if (!answer.ok) { setFlash(true); onRefused({ code: answer.code }); return; }
     playSound('launch');
     haptic('tap');
     redraw();
@@ -164,7 +171,7 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
   return (
     <div className="v2-shell">
       <BaseScene items={items} onTapTile={tap}>
-        {s && (phase === 'SCOUT' || phase === 'LIVE') && s.selected && <RedZone mask={s.mask} />}
+        {s && ((phase === 'SCOUT' && s.selected !== null) || (phase === 'LIVE' && flash)) && <RedZone mask={s.mask} />}
         {s?.siege && (
           <Suspense fallback={null}>
             <SiegeLayer live={s} onFrame={onFrame} />

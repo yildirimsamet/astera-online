@@ -17,8 +17,8 @@ import { SiegeWatcher, buildingBars, unitSprites, type SiegeMoment } from './sie
  * 3. A trap goes off: the trap shows and a small burst of the same smoke plays on it. Shows where it hid.
  * 4. A ship strikes (notebook 10.8): a short bolt flies from the ship to what it hits in 100 ms.
  *    Library: the same laserbeam, tinted the attacker's cyan and smaller. Shows which ship is breaking what.
- * 5. A building at half health or less: dark smoke rises from it, looping, until it falls.
- *    Library: the same smoke flipbook, darkened. Says it is about to fall (CoC's burning building).
+ * 5. A building at half health or less: grey smoke rises from its roof, looping, until it falls.
+ *    Library: the same smoke flipbook, light grey to read on the dark deck. Says it is about to fall (CoC's burning building).
  * The health bars over hurt buildings and ships are HUD, not effects: shown once something is hit, as in CoC.
  */
 const TRACER = '/assets/vfx/library/tracer-laserbeam.webp';
@@ -35,7 +35,7 @@ const ALLY = new THREE.Color('#6fe3ff');
 const ALLY_BAR = new THREE.Color('#5fe08a');
 const FOE_BAR = new THREE.Color('#ff6f4f');
 const BAR_BACK = new THREE.Color('#0b121c');
-const SMOKE_TINT = new THREE.Color('#5a5f66');
+const SMOKE_TINT = new THREE.Color('#c3c8cf');
 /** A bar: the dark back and the fill, both anchored at their left end so the fill shrinks to the left. */
 interface Bar { back: THREE.Sprite; fill: THREE.Sprite; width: number }
 interface Plume { sprite: THREE.Sprite; texture: THREE.Texture; age: number }
@@ -94,7 +94,8 @@ export function SiegeLayer({ live, speed = 1, onFrame }: {
       bar.back.material.opacity = 0.85;
       bars.current.set(key, bar);
     }
-    const h = width * 0.11;
+    // Thick enough to read on a phone at the base's zoom (about 4 px), as CoC's are.
+    const h = 0.4;
     bar.back.scale.set(width, h, 1);
     bar.fill.scale.set(Math.max(0.001, width * health), h * 0.7, 1);
     bar.back.position.set(at.x - width / 2, at.y, at.z);
@@ -161,22 +162,23 @@ export function SiegeLayer({ live, speed = 1, onFrame }: {
       sprite.material.opacity = u.faded ? 0.45 : 1;
       if (u.health < 1) {
         const key = `u${String(u.idx)}`;
-        barAt(key, world(u.x, u.y, SHIP_Y + SHIP_SIZE[u.ship] * 0.45), Math.min(1.4, SHIP_SIZE[u.ship] * 0.6), u.health, u.team === 'ATTACK' ? ALLY_BAR : FOE_BAR);
+        barAt(key, world(u.x, u.y, SHIP_Y + SHIP_SIZE[u.ship] * 0.45), 1.3, u.health, u.team === 'ATTACK' ? ALLY_BAR : FOE_BAR);
         hurt.add(key);
       }
     }
     for (const b of buildingBars(siege)) {
       const key = `b${b.id}`;
-      barAt(key, world(b.x, b.y, b.size * 1.5 + 0.4), Math.max(1.2, b.size * 0.7), b.health, FOE_BAR);
+      barAt(key, world(b.x, b.y, b.size * 0.95 + 0.4), Math.max(1.8, b.size * 0.85), b.health, FOE_BAR);
       hurt.add(key);
       if (b.smoking && smoke && !plumes.current.has(b.id)) {
         const texture = smoke.clone();
         texture.repeat.set(1 / 8, 1 / 8);
         texture.needsUpdate = true;
-        const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, color: SMOKE_TINT, depthWrite: false, transparent: true, opacity: 0.75 }));
-        const size = b.size * 0.9;
+        const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, color: SMOKE_TINT, depthWrite: false, transparent: true, opacity: 0.85 }));
+        const size = b.size * 0.95;
         sprite.scale.set(size, size * 1.4, 1);
-        sprite.position.copy(world(b.x, b.y, b.size * 0.9 + size * 0.6));
+        // Rising out of the roof: the plume's foot sits on the model's top.
+        sprite.position.copy(world(b.x, b.y, b.size * 0.55 + size * 0.55));
         root.add(sprite);
         plumes.current.set(b.id, { sprite, texture, age: (b.x * 7 + b.y * 3) % 1 });
       }
