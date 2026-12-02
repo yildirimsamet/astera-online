@@ -29,3 +29,9 @@
   top: calc(env(safe-area-inset-top, 0px) + 96px);
   pointer-events: none;
 }
+.v2-shell__actions {
+  position: absolute;
+  z-index: 3;
+  right: var(--gk-gutter);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + var(--gk-s3));
+}

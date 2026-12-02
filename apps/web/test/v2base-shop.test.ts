@@ -1,0 +1,65 @@
+import { describe, expect, it } from 'vitest';
+import { applyCommand, layoutOf, limitAt, settleDoc, starterBase, validateLayout, commandCenterLevel, footprintOf, type BaseDoc, type PlacedItem } from '@astera/rules/base2d';
+import { SHOP_TABS, fitsAt, freeSpot, ghostOrigin, shopEntries } from '../src/v2base/shopModel.js';
+
+/**
+ * v2 STEP 4.4c (notebook §10.7). The shop lists what the Command Center allows: how many are up
+ * of how many, the first level's price and time, and for a thing not yet allowed the Command
+ * Center level that brings it (CoC). Choosing one finds it a free spot near the centre; the
+ * ghost then fits or not by the same layout rule the server checks.
+ */
+const T0 = Date.UTC(2026, 11, 2);
+const base = (): BaseDoc => settleDoc(starterBase(T0), T0);
+
+describe('v2 shop', () => {
+  it('sorts every building and trap into exactly one tab', () => {
+    const all = Object.values(SHOP_TABS).flat();
+    expect(new Set(all).size).toBe(all.length);
+    expect(all).toContain('ALLOY_STORAGE');
+    expect(all).toContain('PLASMA_MINE');
+    expect(all).not.toContain('COMMAND_CENTER');
+  });
+
+  it('counts what stands against the limit, and prices the first level', () => {
+    const storage = shopEntries(base(), 'RESOURCES').find((e) => e.type === 'ALLOY_STORAGE');
+    expect(storage).toMatchObject({ built: 0, limit: limitAt('ALLOY_STORAGE', 1), unlockKm: null });
+    expect(storage?.cost).toBeGreaterThan(0);
+    const refinery = shopEntries(base(), 'RESOURCES').find((e) => e.type === 'ALLOY_REFINERY');
+    expect(refinery?.built).toBe(1);
+  });
+
+  it('names the Command Center level that unlocks a locked thing', () => {
+    const mortar = shopEntries(base(), 'DEFENSE').find((e) => e.type === 'MORTAR');
+    expect(mortar?.limit).toBe(0);
+    expect(mortar?.unlockKm).toBe(3);
+  });
+
+  it('prices the next builder drone dock in gems', () => {
+    const dock = shopEntries(base(), 'RESOURCES').find((e) => e.type === 'BUILDER_DOCK');
+    expect(dock).toMatchObject({ built: 1, resource: 'GEMS', cost: 250 });
+  });
+
+  it('finds a legal free spot near the centre, and checks a ghost with the layout rule', () => {
+    const doc = base();
+    const spot = freeSpot(doc, 'ALLOY_STORAGE');
+    expect(spot).not.toBeNull();
+    if (!spot) return;
+    expect(fitsAt(doc, 'ALLOY_STORAGE', spot.x, spot.y)).toBe(true);
+    expect(fitsAt(doc, 'ALLOY_STORAGE', 19, 19)).toBe(false);
+    const item: PlacedItem = { id: 'x', kind: 'BUILDING', type: 'ALLOY_STORAGE', x: spot.x, y: spot.y };
+    expect(validateLayout([...layoutOf(doc), item], commandCenterLevel(doc.econ)).ok).toBe(true);
+    expect(Math.hypot(spot.x + footprintOf('ALLOY_STORAGE') / 2 - 21, spot.y + footprintOf('ALLOY_STORAGE') / 2 - 21)).toBeLessThan(10);
+    expect(applyCommand(doc, { kind: 'PLACE', type: 'ALLOY_STORAGE', ...spot }, T0).ok).toBe(true);
+  });
+
+  it('a moved thing does not collide with itself', () => {
+    expect(fitsAt(base(), 'ALLOY_REFINERY', 25, 16, 'ref1')).toBe(true);
+  });
+
+  it('centres a dragged ghost on the finger, kept inside the build area', () => {
+    expect(ghostOrigin(20, 20, 3)).toEqual({ x: 19, y: 19 });
+    expect(ghostOrigin(20, 20, 4)).toEqual({ x: 18, y: 18 });
+    expect(ghostOrigin(20, 20, 1)).toEqual({ x: 20, y: 20 });
+    expect(ghostOrigin(0, 41, 3)).toEqual({ x: 3, y: 36 });
+  });
+});

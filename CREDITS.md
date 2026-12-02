@@ -59,6 +59,7 @@ From the owner's asset library (`packs.json`, licence confirmed by the owner on 
 merges each model into one mesh, scales it to its footprint (one tile = one unit), stands it on the ground and
 packs all of them into `base-kit.glb` (meshopt). `atlas-worlds.webp` and `atlas-space.webp` are the packs' colour
 atlases (`PolygonSciFiWorlds_01_A`, `PolygonSciFiSpace_Texture_01_A`) at 1024 px.
+`icons/<TYPE>.webp` are the same kit models rendered at the base's angle by `tools/v2-base-icons.mjs` (128 px), for the shop.
 
 | Kit node | Source | Pack | Author | Licence |
 |---|---|---|---|---|

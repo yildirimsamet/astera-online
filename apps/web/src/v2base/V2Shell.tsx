@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { layoutOf, settleDoc } from '@astera/rules/base2d';
+import { footprintOf, isBaseItemType, layoutOf, settleDoc, type BaseCommand, type BaseItemType } from '@astera/rules/base2d';
 import { useApi } from '../api/context.js';
 import { keys } from '../api/keys.js';
 import { Banner, GameButton, ResourceHud, StatusChip, type HudResource } from '../game-ui/index.js';
@@ -13,6 +13,11 @@ import { LoadingScreen } from '../shell/LoadingScreen.js';
 import { RESOURCE_ART, V2_ART } from '../ui/assets.js';
 import { BaseScene } from './BaseScene.js';
 import { BuildingCard } from './BuildingCard.js';
+import { ShopSheet } from './ShopSheet.js';
+import { PlacementBar } from './PlacementBar.js';
+import { fitsAt, freeSpot, ghostOrigin } from './shopModel.js';
+import { modelNode } from './kitModels.js';
+import type { Ghost } from './BaseScene.js';
 import { itemAt, sceneItems } from './baseView.js';
 import { cardOf } from './cardModel.js';
 import { refusalKey } from './names.js';
@@ -46,6 +51,8 @@ export function V2Shell() {
   const moment = data ? layoutMoment(data.doc, now) : 0;
   const items = useMemo(() => (data ? sceneItems(layoutOf(settleDoc(data.doc, moment))) : []), [data, moment]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [shopOpen, setShopOpen] = useState(false);
+  const [placing, setPlacing] = useState<{ type: BaseItemType; x: number; y: number; moving?: string; level: number } | null>(null);
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   const onRefused = useCallback((r: Refusal) => {
     playSound('refuse');
@@ -73,6 +80,33 @@ export function V2Shell() {
   const settled = settleDoc(data.doc, Math.max(now, data.doc.econ.settledAt));
   const card = selectedId === null ? null : cardOf(settled, selectedId, now);
   const selected = card ? items.find((i) => i.id === card.id) ?? null : null;
+  const ghost: Ghost | null = placing && {
+    node: modelNode(placing.type, placing.level), x: placing.x, y: placing.y, size: footprintOf(placing.type),
+    fits: fitsAt(settled, placing.type, placing.x, placing.y, placing.moving),
+  };
+  const shown = placing?.moving ? items.filter((i) => i.id !== placing.moving) : items;
+  const dragTo = ({ tx, ty }: { tx: number; ty: number }) => {
+    if (!placing) return;
+    const at = ghostOrigin(tx, ty, footprintOf(placing.type));
+    if (at.x === placing.x && at.y === placing.y) return;
+    haptic('tap');
+    setPlacing({ ...placing, ...at });
+  };
+  const choose = (type: BaseItemType) => {
+    setShopOpen(false);
+    const spot = freeSpot(settled, type);
+    if (!spot) { onRefused({ code: 'BAD_PLACE' }); return; }
+    setSelectedId(null);
+    setPlacing({ type, ...spot, level: 1 });
+  };
+  const confirm = () => {
+    if (!placing) return;
+    const cmd: BaseCommand = placing.moving ? { kind: 'MOVE', id: placing.moving, x: placing.x, y: placing.y }
+      : placing.type === 'BUILDER_DOCK' ? { kind: 'BUY_DOCK', x: placing.x, y: placing.y }
+        : { kind: 'PLACE', type: placing.type, x: placing.x, y: placing.y };
+    if (send(cmd)) { playSound('weld'); setPlacing(null); }
+  };
+  const have = { alloy: settled.econ.resources.ALLOY, crystal: settled.econ.resources.CRYSTAL, deuterium: settled.econ.resources.DEUTERIUM, gem: settled.econ.gems };
   const pills: HudResource[] = [
     ...hud.resources.map((r): HudResource => ({
       id: r.id, art: PILL[r.id].art, amount: figure(r.amount), tone: PILL[r.id].tone,
@@ -83,7 +117,8 @@ export function V2Shell() {
   ];
   return (
     <div className="v2-shell">
-      <BaseScene items={items} selected={selected} onTapTile={({ tx, ty }) => {
+      <BaseScene items={shown} selected={selected} ghost={ghost} onGhostDrag={dragTo} onTapTile={({ tx, ty }) => {
+        if (placing) { dragTo({ tx, ty }); return; }
         const hit = itemAt(items, tx, ty);
         if (hit) { playSound('tap'); haptic('tap'); }
         setSelectedId(hit?.id ?? null);
@@ -105,11 +140,28 @@ export function V2Shell() {
           <Banner variant="toast" tone="warn" glyph="warn" title={t(`base2.refuse.${refusalKey(refusal.code)}`, { km: refusal.params?.km ?? '' })} />
         </div>
       )}
-      {card && (
+      {placing && (
+        <div className="v2-shell__card">
+          <PlacementBar type={placing.type} moving={placing.moving !== undefined} fits={ghost?.fits ?? false} held={have}
+            docks={settled.econ.buildings.filter((b) => b.type === 'BUILDER_DOCK').length}
+            onConfirm={confirm} onCancel={() => { setPlacing(null); }} />
+        </div>
+      )}
+      {!placing && !card && (
+        <div className="v2-shell__actions">
+          <GameButton tone="action" glyph="crate" onPress={() => { setShopOpen(true); }}>{t('base2.shop.open')}</GameButton>
+        </div>
+      )}
+      {shopOpen && <ShopSheet doc={settled} held={have} onChoose={choose} onClose={() => { setShopOpen(false); }} />}
+      {card && !placing && (
         <div className="v2-shell__card">
           <BuildingCard card={card} now={now} held={settled.econ.resources} gems={settled.econ.gems}
             onCommand={(cmd) => {
               if (send(cmd) && cmd.kind === 'COLLECT') playSound('cargo');
+            }}
+            onMove={() => {
+              const item = items.find((i) => i.id === card.id);
+              if (item && isBaseItemType(item.type)) setPlacing({ type: item.type, x: item.x, y: item.y, moving: item.id, level: item.level });
             }}
             onClose={() => { setSelectedId(null); }} />
         </div>

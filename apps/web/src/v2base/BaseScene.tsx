@@ -24,20 +24,33 @@ const TAP_SLOP_PX = 8;
 const SPACE = '#070d18';
 /** `--gk-self`: what is yours and chosen. */
 const SELF = '#2ee6c8';
+/** `--gk-good` / `--gk-hostile`: fits here, or not. */
+const FITS = '#7be05a';
+const BLOCKED = '#ff5a5a';
 
-interface Props { items: readonly SceneItem[]; selected?: SceneItem | null; onTapTile?: (tile: { tx: number; ty: number }) => void }
+/** A thing being placed or moved: where its footprint would go and whether it fits there. */
+export interface Ghost { node: string; x: number; y: number; size: number; fits: boolean }
+interface Tile { tx: number; ty: number }
+interface Props {
+  items: readonly SceneItem[];
+  selected?: SceneItem | null;
+  ghost?: Ghost | null;
+  onTapTile?: (tile: Tile) => void;
+  /** A finger that pressed on the ghost drags it: each tile it crosses. */
+  onGhostDrag?: (tile: Tile) => void;
+}
 
-export function BaseScene({ items, selected = null, onTapTile }: Props) {
+export function BaseScene({ items, selected = null, ghost = null, onTapTile, onGhostDrag }: Props) {
   return (
     <Canvas dpr={[1, 2]} gl={{ antialias: true }} style={{ touchAction: 'none' }}>
       <color attach="background" args={[SPACE]} />
       <Rig />
       <hemisphereLight args={['#cfe2ff', '#1b2233', 1.4]} />
       <directionalLight position={[-18, 30, 10]} intensity={2.1} />
-      <Ground onTapTile={onTapTile} />
-      {selected && <Selection item={selected} />}
+      <Ground onTapTile={onTapTile} ghost={ghost} onGhostDrag={onGhostDrag} />
+      {selected && !ghost && <Selection item={selected} />}
       <Suspense fallback={null}>
-        <Kit items={items} />
+        <Kit items={items} ghost={ghost} />
       </Suspense>
     </Canvas>
   );
@@ -53,6 +66,7 @@ function Rig() {
       <OrthographicCamera makeDefault position={offset} zoom={zoom.start} near={1} far={400} />
       <MapControls
         ref={controls}
+        makeDefault
         enableRotate={false}
         screenSpacePanning={false}
         minZoom={zoom.min}
@@ -102,27 +116,45 @@ function deckTexture(): THREE.CanvasTexture {
   return texture;
 }
 
-function Ground({ onTapTile }: Pick<Props, 'onTapTile'>) {
+function Ground({ onTapTile, ghost, onGhostDrag }: Pick<Props, 'onTapTile' | 'ghost' | 'onGhostDrag'>) {
   const texture = useMemo(deckTexture, []);
   const down = useRef<{ x: number; y: number } | null>(null);
+  const dragging = useRef(false);
+  const controls = useThree((state) => state.controls);
   useLayoutEffect(() => () => { texture.dispose(); }, [texture]);
+  const hold = (on: boolean) => {
+    dragging.current = on;
+    if (controls && 'enabled' in controls) controls.enabled = !on;
+  };
+  const press = (e: ThreeEvent<PointerEvent>) => {
+    down.current = { x: e.nativeEvent.clientX, y: e.nativeEvent.clientY };
+    const tile = worldToTile(e.point.x, e.point.z);
+    if (ghost && tile && tile.tx >= ghost.x && tile.tx < ghost.x + ghost.size && tile.ty >= ghost.y && tile.ty < ghost.y + ghost.size) hold(true);
+  };
+  const move = (e: ThreeEvent<PointerEvent>) => {
+    if (!dragging.current || !onGhostDrag) return;
+    const tile = worldToTile(e.point.x, e.point.z);
+    if (tile) onGhostDrag(tile);
+  };
   const up = (e: ThreeEvent<PointerEvent>) => {
     const start = down.current;
+    const dragged = dragging.current;
     down.current = null;
-    if (!start || !onTapTile) return;
+    hold(false);
+    if (dragged || !start || !onTapTile) return;
     if (Math.hypot(e.nativeEvent.clientX - start.x, e.nativeEvent.clientY - start.y) > TAP_SLOP_PX) return;
     const tile = worldToTile(e.point.x, e.point.z);
     if (tile) onTapTile(tile);
   };
   return (
-    <mesh rotation-x={-Math.PI / 2} onPointerDown={(e) => { down.current = { x: e.nativeEvent.clientX, y: e.nativeEvent.clientY }; }} onPointerUp={up}>
+    <mesh rotation-x={-Math.PI / 2} onPointerDown={press} onPointerMove={move} onPointerUp={up} onPointerLeave={() => { hold(false); }}>
       <planeGeometry args={[GRID.size, GRID.size]} />
       <meshStandardMaterial map={texture} roughness={0.9} metalness={0.15} />
     </mesh>
   );
 }
 
-function Kit({ items }: { items: readonly SceneItem[] }) {
+function Kit({ items, ghost }: { items: readonly SceneItem[]; ghost: Ghost | null }) {
   const gltf = useLoader(GLTFLoader, KIT, meshopt);
   const [worlds, space] = useLoader(THREE.TextureLoader, [ATLAS.worlds, ATLAS.space]);
   const materials = useMemo(() => {
@@ -139,6 +171,7 @@ function Kit({ items }: { items: readonly SceneItem[] }) {
     return out;
   }, [gltf]);
   const groups = useMemo(() => groupByNode(items), [items]);
+  const ghostMesh = ghost ? meshes.get(ghost.node) : undefined;
   return (
     <>
       {[...groups].map(([node, list]) => {
@@ -147,6 +180,7 @@ function Kit({ items }: { items: readonly SceneItem[] }) {
         const material = materialName(mesh) === 'space' ? materials.space : materials.worlds;
         return <NodeInstances key={`${node}:${String(list.length)}`} mesh={mesh} material={material} items={list} />;
       })}
+      {ghost && ghostMesh && <GhostModel ghost={ghost} mesh={ghostMesh} map={materialName(ghostMesh) === 'space' ? space : worlds} />}
     </>
   );
 }
@@ -183,5 +217,22 @@ function Selection({ item }: { item: SceneItem }) {
       <ringGeometry args={[half * Math.SQRT2, (half + edge) * Math.SQRT2, 4, 1]} />
       <meshBasicMaterial color={SELF} transparent opacity={0.9} depthWrite={false} />
     </mesh>
+  );
+}
+
+/** The thing being placed: its model, a little see-through, over its footprint in green (fits) or red. */
+function GhostModel({ ghost, mesh, map }: { ghost: Ghost; mesh: THREE.Mesh; map: THREE.Texture | undefined }) {
+  const material = useMemo(() => new THREE.MeshStandardMaterial({ map: map ?? null, roughness: 0.72, metalness: 0.25, transparent: true, opacity: 0.8 }), [map]);
+  useLayoutEffect(() => () => { material.dispose(); }, [material]);
+  const wx = ghost.x + ghost.size / 2 - GRID.size / 2;
+  const wz = ghost.y + ghost.size / 2 - GRID.size / 2;
+  return (
+    <group position={[wx, 0, wz]}>
+      <mesh position={[0, 0.025, 0]} rotation-x={-Math.PI / 2}>
+        <planeGeometry args={[ghost.size, ghost.size]} />
+        <meshBasicMaterial color={ghost.fits ? FITS : BLOCKED} transparent opacity={0.4} depthWrite={false} />
+      </mesh>
+      <mesh geometry={mesh.geometry} material={material} matrixAutoUpdate={false} matrix={mesh.matrixWorld} />
+    </group>
   );
 }

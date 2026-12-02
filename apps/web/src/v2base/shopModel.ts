@@ -1,0 +1,78 @@
+import {
+  GRID, commandCenterLevel, footprintOf, isTrap, layoutOf, levelsOf, limitAt, nextDockPrice, validateLayout,
+  type BaseDoc, type BaseItemType, type PlacedItem,
+} from '@astera/rules/base2d';
+
+/**
+ * THE SHOP (notebook §10.7, step 4.4c; CoC). What the Command Center allows, counted against what
+ * stands, with the first level's price; a thing not allowed yet names the level that brings it.
+ */
+export const SHOP_TABS = {
+  RESOURCES: ['ALLOY_REFINERY', 'CRYSTAL_EXTRACTOR', 'DEUTERIUM_DRILL', 'ALLOY_STORAGE', 'CRYSTAL_STORAGE', 'DEUTERIUM_STORAGE', 'BUILDER_DOCK'],
+  DEFENSE: ['BASTION', 'HARPOON', 'MORTAR', 'THORN', 'ARC_PYLON', 'ENERGY_WALL'],
+  ARMY: ['SHIPYARD', 'FLEET_HANGAR', 'RESEARCH_LAB', 'GARRISON_BAY', 'CLAN_HANGAR'],
+  TRAPS: ['PLASMA_MINE', 'PULSE_SPRING', 'EMP_TRAP'],
+} as const satisfies Record<string, readonly BaseItemType[]>;
+export type ShopTab = keyof typeof SHOP_TABS;
+
+export interface ShopEntry {
+  type: BaseItemType;
+  built: number;
+  limit: number;
+  /** When none more may stand now: the Command Center level that allows one more (null when none ever does). */
+  unlockKm: number | null;
+  cost: number;
+  resource: string;
+  seconds: number;
+}
+
+const MAX_KM = 10;
+
+export function shopEntries(doc: BaseDoc, tab: ShopTab): ShopEntry[] {
+  const km = commandCenterLevel(doc.econ);
+  return SHOP_TABS[tab].map((type) => {
+    const built = doc.econ.buildings.filter((b) => b.type === type).length;
+    const limit = limitAt(type, km);
+    let unlockKm: number | null = null;
+    if (built >= limit) for (let k = km + 1; k <= MAX_KM && unlockKm === null; k++) if (limitAt(type, k) > built) unlockKm = k;
+    if (type === 'BUILDER_DOCK') return { type, built, limit, unlockKm, cost: nextDockPrice(built) ?? 0, resource: 'GEMS', seconds: 0 };
+    const first = levelsOf(type)[0];
+    return { type, built, limit, unlockKm, cost: first?.cost ?? 0, resource: first?.resource ?? 'ALLOY', seconds: first?.seconds ?? 0 };
+  });
+}
+
+function placedOf(id: string, type: BaseItemType, x: number, y: number): PlacedItem {
+  if (isTrap(type)) return { id, kind: 'TRAP', type, x, y };
+  if (type === 'ENERGY_WALL') return { id, kind: 'WALL', type, x, y };
+  return { id, kind: 'BUILDING', type, x, y };
+}
+
+/**
+ * Whether `type` fits with its top-left at (x, y) by the server's layout rule (bounds, overlap,
+ * counts). `moving` names a thing being moved, which leaves its old place.
+ */
+export function fitsAt(doc: BaseDoc, type: BaseItemType, x: number, y: number, moving?: string): boolean {
+  const others = layoutOf(doc).filter((item) => item.id !== moving);
+  return validateLayout([...others, placedOf(moving ?? '__ghost', type, x, y)], commandCenterLevel(doc.econ)).ok;
+}
+
+/** The legal spot nearest the field's centre for a new `type`, or null when none is left. */
+export function freeSpot(doc: BaseDoc, type: BaseItemType): { x: number; y: number } | null {
+  const size = footprintOf(type);
+  const centre = GRID.size / 2 - size / 2;
+  let best: { x: number; y: number; d: number } | null = null;
+  for (let y = GRID.buildMin; y + size - 1 <= GRID.buildMax; y++) {
+    for (let x = GRID.buildMin; x + size - 1 <= GRID.buildMax; x++) {
+      const d = (x - centre) ** 2 + (y - centre) ** 2;
+      if (best && d >= best.d) continue;
+      if (fitsAt(doc, type, x, y)) best = { x, y, d };
+    }
+  }
+  return best && { x: best.x, y: best.y };
+}
+
+/** The top-left of a `size` footprint centred on the tile under the finger, kept inside the build area. */
+export function ghostOrigin(tx: number, ty: number, size: number): { x: number; y: number } {
+  const clamp = (v: number) => Math.min(GRID.buildMax - size + 1, Math.max(GRID.buildMin, v));
+  return { x: clamp(tx - Math.floor(size / 2)), y: clamp(ty - Math.floor(size / 2)) };
+}

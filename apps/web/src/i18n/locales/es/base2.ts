@@ -59,4 +59,22 @@ export const base2 = {
     NETWORK: "Sin conexión, reintentando",
     OTHER: "No ha funcionado",
   },
+  shop: {
+    title: "Tienda",
+    open: "Tienda",
+    needsKm: "Centro de Mando {{km}}",
+    allBuilt: "Todo construido",
+    tabs: {
+      RESOURCES: "Recursos",
+      DEFENSE: "Defensa",
+      ARMY: "Ejército",
+      TRAPS: "Trampas",
+    },
+  },
+  place: {
+    confirm: "Colocar",
+    cancel: "Cancelar",
+    move: "Mover",
+    hint: "Arrástralo y colócalo",
+  },
 };

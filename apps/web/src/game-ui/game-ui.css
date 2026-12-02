@@ -18275,3 +18275,24 @@ html[data-hud-stage="2"] [data-dock] {
 }
 .gk-moonportrait[data-closed] .gk-moonportrait__surface { filter: grayscale(1) brightness(0.55); animation-play-state: paused; }
 @keyframes gk-moon-turn { to { transform: translateX(-136px); } }
+
+/* v2 base shop tile (step 4.4c): the model's picture over its name, the count in the corner, the price (or the lock) along the foot. */
+.gk-bshop {
+  position: relative;
+  display: grid;
+  grid-template-rows: 64px auto auto;
+  gap: var(--gk-s1);
+  width: 100%;
+  padding: var(--gk-s2) var(--gk-s2) var(--gk-s3);
+  text-align: left;
+  color: var(--gk-ink);
+  background: linear-gradient(180deg, var(--gk-metal-3), var(--gk-glass-2));
+  -webkit-tap-highlight-color: transparent;
+  transition: transform var(--gk-quick) var(--gk-ease), filter var(--gk-quick) var(--gk-ease);
+}
+.gk-bshop:active { transform: scale(0.97); }
+.gk-bshop[data-locked] { filter: saturate(0.35) brightness(0.8); }
+.gk-bshop__art { justify-self: center; width: 64px; height: 64px; object-fit: contain; }
+.gk-bshop__count { position: absolute; top: var(--gk-s2); right: var(--gk-s2); font-size: var(--gk-t-floor); color: var(--gk-ink-2); }
+.gk-bshop__name { font-size: var(--gk-t-small); font-weight: 600; line-height: 1.15; }
+.gk-bshop__price { min-height: 18px; font-size: var(--gk-t-small); }

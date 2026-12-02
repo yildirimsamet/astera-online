@@ -59,4 +59,22 @@ export const base2 = {
     NETWORK: "接続が切れました。再試行中",
     OTHER: "うまくいきませんでした",
   },
+  shop: {
+    title: "ショップ",
+    open: "ショップ",
+    needsKm: "司令センター{{km}}",
+    allBuilt: "すべて建設済み",
+    tabs: {
+      RESOURCES: "資源",
+      DEFENSE: "防衛",
+      ARMY: "軍",
+      TRAPS: "罠",
+    },
+  },
+  place: {
+    confirm: "配置",
+    cancel: "キャンセル",
+    move: "移動",
+    hint: "ドラッグして配置",
+  },
 };

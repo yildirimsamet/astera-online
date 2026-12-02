@@ -60,4 +60,22 @@ export const base2 = {
     NETWORK: "Connection lost, trying again",
     OTHER: "That did not work",
   },
+  shop: {
+    title: "Shop",
+    open: "Shop",
+    needsKm: "Command Center {{km}}",
+    allBuilt: "All built",
+    tabs: {
+      RESOURCES: "Resources",
+      DEFENSE: "Defence",
+      ARMY: "Army",
+      TRAPS: "Traps",
+    },
+  },
+  place: {
+    confirm: "Place",
+    cancel: "Cancel",
+    move: "Move",
+    hint: "Drag it, then place",
+  },
 };

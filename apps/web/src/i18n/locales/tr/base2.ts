@@ -59,4 +59,22 @@ export const base2 = {
     NETWORK: "Bağlantı koptu, yeniden deneniyor",
     OTHER: "Şu an olmadı",
   },
+  shop: {
+    title: "Mağaza",
+    open: "Mağaza",
+    needsKm: "Komuta Merkezi {{km}}",
+    allBuilt: "Hepsi kurulu",
+    tabs: {
+      RESOURCES: "Kaynak",
+      DEFENSE: "Savunma",
+      ARMY: "Ordu",
+      TRAPS: "Tuzak",
+    },
+  },
+  place: {
+    confirm: "Yerleştir",
+    cancel: "Vazgeç",
+    move: "Taşı",
+    hint: "Sürükle, sonra yerleştir",
+  },
 };

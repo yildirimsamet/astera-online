@@ -3,7 +3,7 @@ import { haptic } from '../lib/haptics.js';
 import { OWN_SOUND, playSound } from '../lib/sound.js';
 import { useOwnPress } from '../ui/kit/useOwnPress.js';
 import { Glyph, type GlyphId } from './icons.js';
-import { Dot } from './readouts.js';
+import { Dot, LockBadge } from './readouts.js';
 
 /**
  * THE MENU'S ONE KIND OF THING (G1-f2, 2026-11-14): every place the commander's menu opens is a
@@ -65,4 +65,45 @@ export function MenuTile({ tile, glyph, label, hint, art, artAt, news, badge, st
 /** Tiles two by two; an odd last one goes across the row rather than leave half of it empty. */
 export function TileGrid({ label, children }: { label?: string; children: ReactNode }) {
   return <div role="group" className="gk-tiles" {...(label === undefined ? {} : { 'aria-label': label })}>{children}</div>;
+}
+
+/**
+ * A THING TO BUY ON THE BASE (v2 step 4.4c). Its picture, name, how many stand of how many, and
+ * its price. A tile that cannot be bought yet shows its reason where the price goes, reads as
+ * disabled and does not act; the reason is also in its name for a reader.
+ */
+export function ShopTile({ tile, art, name, count, cost, locked = null, onPress }: {
+  tile: string;
+  art: string;
+  name: string;
+  /** "1/2": how many stand of how many the Command Center allows. */
+  count: string;
+  cost: ReactNode;
+  locked?: string | null;
+  onPress: () => void;
+}) {
+  const own = useOwnPress(() => {
+    if (locked !== null) return;
+    playSound('tap');
+    haptic('tap');
+    onPress();
+  });
+  return (
+    <button
+      type="button"
+      {...OWN_SOUND}
+      aria-label={[name, count, ...(locked === null ? [] : [locked])].join('. ')}
+      aria-disabled={locked !== null}
+      className="gk-bshop gk-cut"
+      data-tile={tile}
+      {...(locked === null ? {} : { 'data-locked': '' })}
+      onPointerDown={own.onPointerDown}
+      onClick={own.onClick}
+    >
+      <img className="gk-bshop__art" src={art} alt="" draggable={false} />
+      <span className="gk-bshop__count gk-num">{count}</span>
+      <span className="gk-bshop__name">{name}</span>
+      <span className="gk-bshop__price">{locked === null ? cost : <LockBadge reason={locked} />}</span>
+    </button>
+  );
 }

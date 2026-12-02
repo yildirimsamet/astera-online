@@ -1,8 +1,9 @@
 import { useTranslation } from 'react-i18next';
 import type { BaseCommand, StoredResource } from '@astera/rules/base2d';
-import { ContextCard, CostLine, GameButton, type GlyphId } from '../game-ui/index.js';
+import { ContextCard, CostLine, GameButton, RoundButton, type GlyphId } from '../game-ui/index.js';
 import { countdown } from '../lib/time.js';
 import type { Card } from './cardModel.js';
+import { costOf } from './cost.js';
 import { itemKey, refusalKey } from './names.js';
 
 /**
@@ -10,17 +11,6 @@ import { itemKey, refusalKey } from './names.js';
  * upgrade, and the one or two presses that matter now: collect, upgrade, finish with gems, clear.
  * A press the rules would refuse says why on its face (`disabledReason`).
  */
-/** A price in one resource as the kit's cost line reads it. */
-function costOf(resource: string, amount: number): { alloy: number; crystal: number; deuterium?: number; gem?: number } {
-  switch (resource) {
-    case 'ALLOY': return { alloy: amount, crystal: 0 };
-    case 'CRYSTAL': return { alloy: 0, crystal: amount };
-    case 'DEUTERIUM': return { alloy: 0, crystal: 0, deuterium: amount };
-    case 'GEMS': return { alloy: 0, crystal: 0, gem: amount };
-    default: return { alloy: 0, crystal: 0 };
-  }
-}
-
 const GLYPH: Partial<Record<string, GlyphId>> = {
   COMMAND_CENTER: 'home', ENERGY_WALL: 'shield', BASTION: 'target', HARPOON: 'target', MORTAR: 'target', THORN: 'target', ARC_PYLON: 'target',
   PLASMA_MINE: 'mine', PULSE_SPRING: 'mine', EMP_TRAP: 'mine', SHIPYARD: 'rocket', FLEET_HANGAR: 'bay', GARRISON_BAY: 'bay', CLAN_HANGAR: 'bay',
@@ -33,10 +23,12 @@ interface Props {
   held: Record<StoredResource, number>;
   gems: number;
   onCommand: (cmd: BaseCommand) => void;
+  /** Pick it up to put it somewhere else (not debris: it stays where it fell). */
+  onMove: () => void;
   onClose: () => void;
 }
 
-export function BuildingCard({ card, now, held, gems, onCommand, onClose }: Props) {
+export function BuildingCard({ card, now, held, gems, onCommand, onMove, onClose }: Props) {
   const { t } = useTranslation();
   const have = { alloy: held.ALLOY, crystal: held.CRYSTAL, deuterium: held.DEUTERIUM, gem: gems };
   const why = (code: string | null, km?: number) => (code === null ? null : t(`base2.refuse.${refusalKey(code)}`, { km: km ?? '' }));
@@ -78,6 +70,7 @@ export function BuildingCard({ card, now, held, gems, onCommand, onClose }: Prop
       {...(title === undefined ? {} : { title })}
       {...(card.upgrading ? { timer: { remaining: card.upgrading.endsAt - now, total: card.upgrading.totalMs, text: countdown(card.upgrading.endsAt - now) } } : {})}
       actions={actions}
+      {...(card.kind === 'OBSTACLE' ? {} : { tools: <RoundButton small glyph="move" label={t('base2.place.move')} onPress={onMove} /> })}
       onDismiss={onClose}
       dismissLabel={t('base2.card.close')}
     />
