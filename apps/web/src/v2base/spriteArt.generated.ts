@@ -7,10 +7,10 @@ export interface SpriteSheet {
   foot: readonly [number, number];
   /** Pixels from the footprint's centre to its left or right corner (a loose thing: pixels a half-diagonal of a tile). */
   half: number;
-  frames: Readonly<Record<string, readonly [number, number]>>;
+  frames: Readonly<Record<string, readonly [number, number, number]>>;
 }
 export const SPRITES = {
-  COMMAND_CENTER: {"sheet": [1552, 342], "cell": [388, 342], "foot": [194, 220], "half": 200, "frames": {"T1": [0, 0], "T2": [388, 0], "T3": [776, 0], "RUIN": [1164, 0]}},
-  ALLOY_REFINERY: {"sheet": [1168, 248], "cell": [292, 248], "foot": [146, 153], "half": 150, "frames": {"T1": [0, 0], "T2": [292, 0], "T3": [584, 0], "RUIN": [876, 0]}},
-  CRYSTAL_EXTRACTOR: {"sheet": [1168, 252], "cell": [292, 252], "foot": [146, 158], "half": 150, "frames": {"T1": [0, 0], "T2": [292, 0], "T3": [584, 0], "RUIN": [876, 0]}},
+  COMMAND_CENTER: {"sheet": [1552, 342], "cell": [388, 342], "foot": [194, 220], "half": 200, "frames": {"T1": [0, 0, 152], "T2": [388, 0, 188], "T3": [776, 0, 216], "RUIN": [1164, 0, 137]}},
+  ALLOY_REFINERY: {"sheet": [1168, 248], "cell": [292, 248], "foot": [146, 153], "half": 150, "frames": {"T1": [0, 0, 128], "T2": [292, 0, 149], "T3": [584, 0, 143], "RUIN": [876, 0, 103]}},
+  CRYSTAL_EXTRACTOR: {"sheet": [1168, 252], "cell": [292, 252], "foot": [146, 158], "half": 150, "frames": {"T1": [0, 0, 135], "T2": [292, 0, 153], "T3": [584, 0, 141], "RUIN": [876, 0, 88]}},
 } as const satisfies Record<string, SpriteSheet>;

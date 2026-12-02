@@ -36,4 +36,39 @@ describe('SiteTag', () => {
     render(<SiteTag kind="note" text="Dolu" />);
     expect(screen.getByText('Dolu')).toBeTruthy();
   });
+
+  it('a stock draws how full the collector is round its coin', () => {
+    const { container } = render(<SiteTag kind="collect" resource="alloy" fill={0.4} label="Topla" onPress={() => undefined} />);
+    expect(container.querySelector<HTMLElement>('.gk-site--collect')?.style.getPropertyValue('--fill')).toBe('0.4');
+  });
+
+  it('a blocked one says why, and is no press: the building under it takes the tap', () => {
+    render(<SiteTag kind="blocked" resource="alloy" text="Depo dolu" />);
+    expect(screen.getByText('Depo dolu')).toBeTruthy();
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('an idle yard and a full store say it in words beside their mark', () => {
+    const { container } = render(<><SiteTag kind="idle" glyph="rocket" text="Boşta" /><SiteTag kind="alert" text="Dolu" /></>);
+    expect(screen.getByText('Boşta')).toBeTruthy();
+    expect(screen.getByText('Dolu')).toBeTruthy();
+    expect(container.querySelectorAll('svg').length).toBe(2);
+  });
+
+  it('the chosen thing’s name and level', () => {
+    render(<SiteTag kind="title" name="Tabya Kulesi" level="Seviye 4" />);
+    expect(screen.getByText('Tabya Kulesi')).toBeTruthy();
+    expect(screen.getByText('Seviye 4')).toBeTruthy();
+  });
+
+  it('a job about to end is marked', () => {
+    const { container } = render(<SiteTag kind="job" progress={0.98} time="4 sn" label="Yükseltiliyor" soon art="/x.webp" />);
+    expect(container.querySelector('[data-soon]')).not.toBeNull();
+    expect(container.querySelector('img')?.getAttribute('src')).toBe('/x.webp');
+  });
+
+  it('what can be raised now wears an arrow, read aloud', () => {
+    render(<SiteTag kind="up" label="Yükseltilebilir" />);
+    expect(screen.getByRole('img', { name: 'Yükseltilebilir' })).toBeTruthy();
+  });
 });

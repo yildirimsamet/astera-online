@@ -672,33 +672,106 @@ export function ListRow({
   );
 }
 
+/**
+ * A BUILDING IN A LIST (the builders' sheet): its picture, what it is, its clock's bar or its price; a press
+ * goes to it on the base. The action beside it is a press of its own.
+ */
+export function SiteRow({ art, title, sub, count = 1, progress, time, price, action, dim = false, onPress }: {
+  art: string;
+  title: string;
+  sub?: string;
+  /** This many stand at the same level. */
+  count?: number;
+  /** A running job: how far it is (0–1) and the time left. */
+  progress?: number;
+  time?: string;
+  /** What raising it costs. */
+  price?: ReactNode;
+  action?: ReactNode;
+  /** Out of reach for now. */
+  dim?: boolean;
+  onPress: () => void;
+}) {
+  const own = useOwnPress(() => { playSound('tap'); haptic('tap'); onPress(); });
+  const percent = progress === undefined ? null : Math.round(Math.min(1, Math.max(0, progress)) * 100);
+  return (
+    <div className="gk-srow gk-well" {...(dim ? { 'data-dim': '' } : {})}>
+      <button type="button" {...OWN_SOUND} className="gk-srow__go" onPointerDown={own.onPointerDown} onClick={own.onClick}>
+        <span className="gk-srow__art"><img src={art} alt="" draggable={false} />{count > 1 && <span className="gk-srow__count gk-num">×{count}</span>}</span>
+        <span className="gk-srow__text">
+          <span className="gk-srow__title">{title}</span>
+          {sub !== undefined && <span className="gk-sub gk-num">{sub}</span>}
+          {percent !== null && (
+            <span className="gk-srow__clock">
+              <span className="gk-site__track" role="progressbar" aria-label={title} aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}><span style={{ width: `${String(percent)}%` }} /></span>
+              {time !== undefined && <span className="gk-num">{time}</span>}
+            </span>
+          )}
+          {price}
+        </span>
+      </button>
+      {action}
+    </div>
+  );
+}
+
 type SiteTagProps =
-  | { kind: 'collect'; resource: keyof typeof COST_ART; label: string; full?: string | undefined; onPress: () => void }
-  | { kind: 'job'; progress: number; time: string; label: string }
+  | { kind: 'collect'; resource: keyof typeof COST_ART; label: string; fill?: number; full?: string | undefined; onPress: () => void }
+  | { kind: 'blocked'; resource: keyof typeof COST_ART; text: string }
+  | { kind: 'alert'; text: string }
+  | { kind: 'idle'; glyph: GlyphId; text: string }
+  | { kind: 'job'; progress: number; time: string; label: string; art?: string | undefined; soon?: boolean }
+  | { kind: 'title'; name: string; level?: string | undefined }
+  | { kind: 'up'; label: string }
   | { kind: 'note'; text: string };
 
 /**
- * OVER A BUILDING'S ROOF, in the world: what waits to be collected (a press brings it in), or a job
- * and its clock. A full one says so in words. The press stays here: the ground under it never hears it.
+ * OVER A BUILDING'S ROOF, in the world: what waits to be collected (a press brings it in; the ring round
+ * its coin is how full the collector is), stock with nowhere to go, a full store, a yard with nothing to
+ * do, a job and its clock, the chosen thing's name. Colour never says it alone. A press stays here: the
+ * ground under it never hears it; what is no press lets the tap through.
  */
 export function SiteTag(props: SiteTagProps) {
-  if (props.kind === 'note') return <span className="gk-site gk-site--note gk-label">{props.text}</span>;
-  if (props.kind === 'job') {
-    const percent = Math.round(Math.min(1, Math.max(0, props.progress)) * 100);
-    return (
-      <span className="gk-site gk-site--job">
-        <span className="gk-num">{props.time}</span>
-        <span className="gk-site__track" role="progressbar" aria-label={props.label} aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}>
-          <span style={{ width: `${String(percent)}%` }} />
+  switch (props.kind) {
+    case 'note': return <span className="gk-site gk-site--note gk-label">{props.text}</span>;
+    case 'up': return <span className="gk-site gk-site--up" role="img" aria-label={props.label}><Glyph id="up" /></span>;
+    case 'alert': return <span className="gk-site gk-site--alert gk-label"><Glyph id="warn" />{props.text}</span>;
+    case 'idle': return <span className="gk-site gk-site--idle gk-label"><Glyph id={props.glyph} />{props.text}</span>;
+    case 'title':
+      return (
+        <span className="gk-site gk-site--title">
+          <span className="gk-display gk-outlined">{props.name}</span>
+          {props.level !== undefined && <span className="gk-site__level gk-num gk-outlined">{props.level}</span>}
         </span>
-      </span>
-    );
+      );
+    case 'blocked':
+      return (
+        <span className="gk-site gk-site--blocked">
+          <span className="gk-site__coin"><img src={COST_ART[props.resource]} alt="" draggable={false} /><Glyph id="block" className="gk-site__bar" /></span>
+          <span className="gk-label">{props.text}</span>
+        </span>
+      );
+    case 'job': {
+      const percent = Math.round(Math.min(1, Math.max(0, props.progress)) * 100);
+      return (
+        <span className="gk-site gk-site--job" {...(props.soon ? { 'data-soon': '' } : {})}>
+          {props.art !== undefined && <img className="gk-site__art" src={props.art} alt="" draggable={false} />}
+          <span className="gk-num">{props.time}</span>
+          <span className="gk-site__track" role="progressbar" aria-label={props.label} aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}>
+            <span style={{ width: `${String(percent)}%` }} />
+          </span>
+        </span>
+      );
+    }
+    case 'collect': {
+      const fill: CssVars = { '--fill': Math.round(Math.min(1, Math.max(0, props.fill ?? 1)) * 100) / 100 };
+      return (
+        <button type="button" className="gk-site gk-site--collect" aria-label={props.label} style={fill} {...(props.full ? { 'data-full': '' } : {})} data-resource={props.resource}
+          onPointerDown={(e) => { e.stopPropagation(); }} onClick={props.onPress}>
+          <span className="gk-site__coin"><img src={COST_ART[props.resource]} alt="" draggable={false} /></span>
+          {props.full && <span className="gk-label">{props.full}</span>}
+        </button>
+      );
+    }
   }
-  return (
-    <button type="button" className="gk-site gk-site--collect" aria-label={props.label} {...(props.full ? { 'data-full': '' } : {})}
-      onPointerDown={(e) => { e.stopPropagation(); }} onClick={props.onPress}>
-      <img src={COST_ART[props.resource]} alt="" draggable={false} />
-      {props.full && <span className="gk-label">{props.full}</span>}
-    </button>
-  );
 }

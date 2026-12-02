@@ -3,35 +3,41 @@ import { useFrame, useLoader } from '@react-three/fiber';
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import * as THREE from 'three';
+import type { StoredResource } from '@astera/rules/base2d';
 import { SiteTag } from '../game-ui/index.js';
 import { countdown } from '../lib/time.js';
 import { full } from '../lib/format.js';
 import { phaseOf, type SceneItem } from './baseView.js';
-import { KIT_FX } from './kitModels.js';
+import { shipArt } from './kitModels.js';
 import type { Machine } from './machines.js';
+import { roofOf } from './spriteModel.js';
+import type { SiteMark } from './siteModel.js';
 import type { Raised } from './useRaised.js';
-import { useKitMesh } from './useKitMesh.js';
 
 /**
- * THE MACHINES AT WORK (notebook 5.5; owner 2026-12-02: "çalışıyor mu, dolu mu, durdu mu — ilk
- * bakışta belli olmalı"). VFX brief:
- * 1. Refinery: it pumps (`workMotion`) and its stack puffs; both stop when it is full or being raised.
- *    Space Combat Kit smoke (`sck-smoke-8x8`).
- * 2. Extractor: the crystal it draws floats over its mouth, growing as it fills; still when full.
- *    Synty `env-floating-crystal-01`, in the crystal's own blue.
- * 3. Drill: the bit turns and plunges while it draws. Synty `prop-drill-02`.
- * 4. A level reached: the building pops up and settles (`popStretch`) and its new level rises over the
- *    roof with the rank-up sound. The slab, the model and the words only: nothing burns or explodes there.
- * Over the roof, a `SiteTag`: what a press would collect, "full", or a job and its clock.
+ * THE BASE AT A GLANCE (docs/v2-ux-karsilastirma-2026-12-03.md; owner 2026-12-03): over each roof the one
+ * mark that matters there (`siteModel`), scaled with the camera. VFX brief: a refinery at work vents its
+ * furnace (Space Combat Kit smoke `sck-smoke-8x8`); it stops when the refinery is full or being raised.
  */
 const SMOKE = '/assets/vfx/library/sck-smoke-8x8.webp';
 const FRAMES = 64;
-const moving = (m: Machine): boolean => m.state === 'RUNNING';
+const NAMES = { ALLOY: 'alloy', CRYSTAL: 'crystal', DEUTERIUM: 'deuterium' } as const satisfies Record<StoredResource, string>;
+/** A job's last stretch. */
+const SOON_MS = 10_000;
+/** drei's box sits beside the tag it holds (the tag is moved up and left of it): it must let taps through. */
+const UNTOUCHED = { pointerEvents: 'none' } as const;
 
-export function MachineLayer({ machines, raised, items, now, onCollect }: {
+export interface TitleMark { item: SceneItem; name: string; level: string | null }
+
+export function MachineLayer({ machines, marks, raised, ready, title, items, now, onCollect }: {
   machines: readonly Machine[];
+  marks: ReadonlyMap<string, SiteMark>;
   /** Just reached a new level: its name stands over the roof for a moment. */
   raised: readonly Raised[];
+  /** What can be raised now and is worth it: an arrow. */
+  ready: ReadonlySet<string>;
+  /** The chosen thing's name, over its roof. */
+  title: TitleMark | null;
   items: readonly SceneItem[];
   now: number;
   onCollect: (id: string, from: DOMRect) => void;
@@ -42,93 +48,56 @@ export function MachineLayer({ machines, raised, items, now, onCollect }: {
     <>
       {machines.map((m) => {
         const item = at.get(m.id);
-        if (!item) return null;
-        const up = raised.some((r) => r.id === m.id);
-        return (
-          <group key={m.id} position={[item.wx, 0, item.wz]}>
-            {m.type === 'ALLOY_REFINERY' && moving(m) && <Puff at={[-0.2, 1.9, -0.5]} phase={phaseOf(item)} />}
-            {m.type === 'CRYSTAL_EXTRACTOR' && <Extractor on={moving(m)} fill={m.fill} phase={phaseOf(item)} />}
-            {m.type === 'DEUTERIUM_DRILL' && <Drill on={moving(m)} phase={phaseOf(item)} />}
-            {!up && <Tag machine={m} height={item.size * 0.9 + 0.4} now={now} onCollect={onCollect} />}
-          </group>
-        );
+        return item && m.type === 'ALLOY_REFINERY' && m.state === 'RUNNING'
+          ? <Puff key={m.id} at={[item.wx, roofOf(item) * 0.86, item.wz]} phase={phaseOf(item)} /> : null;
       })}
-      {raised.map((r) => {
-        const item = at.get(r.id);
-        return item ? (
-          <Html key={`${r.id}:${String(r.level)}`} position={[item.wx, item.size * 0.9 + 0.4, item.wz]} zIndexRange={[2, 1]}>
-            <div className="v2-tag v2-tag--raised"><SiteTag kind="note" text={t('base2.site.raised', { level: r.level })} /></div>
+      {items.map((item) => {
+        const up = raised.find((r) => r.id === item.id);
+        const mark = marks.get(item.id);
+        const named = title?.item.id === item.id ? title : null;
+        if (!up && !mark && !named && !ready.has(item.id)) return null;
+        return (
+          <Html key={item.id} pointerEvents="none" style={UNTOUCHED} position={[item.wx, roofOf(item), item.wz]} zIndexRange={named ? [4, 3] : up ? [3, 2] : [1, 0]}>
+            <div className={`v2-tag${up ? ' v2-tag--raised' : ''}`}>
+              {up ? <SiteTag kind="note" text={t('base2.site.raised', { level: up.level })} />
+                : (
+                  <>
+                    {named && <SiteTag kind="title" name={named.name} level={named.level ?? undefined} />}
+                    {mark ? <Mark mark={mark} now={now} onCollect={(box) => { onCollect(item.id, box); }} />
+                      : !named && ready.has(item.id) && <SiteTag kind="up" label={t('base2.site.ready')} />}
+                  </>
+                )}
+            </div>
           </Html>
-        ) : null;
+        );
       })}
     </>
   );
 }
 
-function Tag({ machine: m, height, now, onCollect }: { machine: Machine; height: number; now: number; onCollect: (id: string, from: DOMRect) => void }) {
+function Mark({ mark, now, onCollect }: { mark: SiteMark; now: number; onCollect: (from: DOMRect) => void }) {
   const { t } = useTranslation();
   const box = useRef<HTMLDivElement>(null);
-  if (m.state === 'BUILDING' || (m.state === 'WORKING' && m.endsAt > now)) {
-    const left = Math.max(0, m.endsAt - now);
-    return (
-      <Html position={[0, height, 0]} zIndexRange={[1, 0]}>
-        <div className="v2-tag"><SiteTag kind="job" progress={m.totalMs > 0 ? 1 - left / m.totalMs : 0} time={countdown(left)}
-          label={t(m.state === 'BUILDING' ? 'base2.site.building' : 'base2.site.working')} /></div>
-      </Html>
-    );
+  switch (mark.kind) {
+    case 'collect':
+      return (
+        <div ref={box}>
+          <SiteTag kind="collect" resource={NAMES[mark.resource]} fill={mark.fill} full={mark.full ? t('base2.site.full') : undefined}
+            label={t('base2.site.collect', { amount: full(mark.amount), resource: t(`vocabulary.resource.${NAMES[mark.resource]}`) })}
+            onPress={() => { if (box.current) onCollect(box.current.getBoundingClientRect()); }} />
+        </div>
+      );
+    case 'blocked': return <SiteTag kind="blocked" resource={NAMES[mark.resource]} text={t('base2.site.storageFull')} />;
+    case 'full': return <SiteTag kind="alert" text={t('base2.site.full')} />;
+    case 'idle': return <SiteTag kind="idle" glyph={mark.what === 'SHIPYARD' ? 'rocket' : 'flask'} text={t('base2.site.idle')} />;
+    case 'job': {
+      const left = Math.max(0, mark.endsAt - now);
+      return (
+        <SiteTag kind="job" progress={mark.totalMs > 0 ? 1 - left / mark.totalMs : 0} time={countdown(left)} soon={left <= SOON_MS} art={mark.ship ? shipArt(mark.ship) : undefined}
+          label={t(mark.what === 'UPGRADE' ? 'base2.site.building' : mark.what === 'CLEAR' ? 'base2.site.clearing' : 'base2.site.working')} />
+      );
+    }
   }
-  if (!m.collect) {
-    if (m.state !== 'FULL') return null;
-    return <Html position={[0, height, 0]} zIndexRange={[1, 0]}><div className="v2-tag"><SiteTag kind="note" text={t('base2.site.full')} /></div></Html>;
-  }
-  const { resource, amount } = m.collect;
-  const names = { ALLOY: 'alloy', CRYSTAL: 'crystal', DEUTERIUM: 'deuterium' } as const;
-  return (
-    <Html position={[0, height, 0]} zIndexRange={[1, 0]}>
-      <div ref={box} className="v2-tag">
-        <SiteTag kind="collect" resource={names[resource]} full={m.state === 'FULL' ? t('base2.site.full') : undefined}
-          label={t('base2.site.collect', { amount: full(amount), resource: t(`vocabulary.resource.${names[resource]}`) })}
-          onPress={() => { if (box.current) onCollect(m.id, box.current.getBoundingClientRect()); }} />
-      </div>
-    </Html>
-  );
-}
-
-function Part({ node, scale, paint }: { node: string; scale: number; paint?: THREE.Material }) {
-  const kit = useKitMesh(node);
-  if (!kit) return null;
-  return (
-    <group scale={scale}>
-      <mesh geometry={kit.mesh.geometry} material={paint ?? kit.material} matrixAutoUpdate={false} matrix={kit.mesh.matrixWorld} raycast={() => undefined} />
-    </group>
-  );
-}
-
-/** The crystal's own blue (`--gk-crystal`): cut facets, no glow. */
-const CRYSTAL = new THREE.MeshStandardMaterial({ color: '#7fd0ff', roughness: 0.25, metalness: 0.1, flatShading: true });
-
-function Extractor({ on, fill, phase }: { on: boolean; fill: number; phase: number }) {
-  const ref = useRef<THREE.Group>(null);
-  useFrame(({ clock }) => {
-    const g = ref.current;
-    if (!g) return;
-    const t = clock.elapsedTime + phase;
-    g.position.y = 2.9 + (on ? Math.sin(t * 1.8) * 0.12 : 0);
-    if (on) g.rotation.y = t * 0.9;
-  });
-  return <group ref={ref}><Part node={KIT_FX.CRYSTAL.node} scale={0.45 + fill * 0.55} paint={CRYSTAL} /></group>;
-}
-
-function Drill({ on, phase }: { on: boolean; phase: number }) {
-  const ref = useRef<THREE.Group>(null);
-  useFrame(({ clock }) => {
-    const g = ref.current;
-    if (!g || !on) return;
-    const t = clock.elapsedTime + phase;
-    g.rotation.y = t * 5;
-    g.position.y = 0.15 + Math.abs(Math.sin(t * 1.6)) * 0.3;
-  });
-  return <group ref={ref} position={[0.9, 0.15, 0.9]}><Part node={KIT_FX.DRILL.node} scale={0.8} /></group>;
 }
 
 /** The stack's puff: the smoke flipbook, rising and starting again. */
@@ -149,8 +118,8 @@ function Puff({ at, phase }: { at: [number, number, number]; phase: number }) {
     const frame = Math.floor(age * FRAMES);
     texture.offset.set((frame % 8) / 8, 1 - (Math.floor(frame / 8) + 1) / 8);
     s.position.y = at[1] + age * 0.9;
-    const k = 0.7 + age * 0.8;
+    const k = 0.6 + age * 0.8;
     s.scale.set(k, k, 1);
   });
-  return <sprite ref={sprite} position={at} raycast={() => undefined}><spriteMaterial map={texture} color="#5b6068" transparent opacity={0.75} depthWrite={false} /></sprite>;
+  return <sprite ref={sprite} position={at} raycast={() => undefined}><spriteMaterial map={texture} color="#5b6068" transparent opacity={0.7} depthWrite={false} /></sprite>;
 }

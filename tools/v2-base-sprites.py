@@ -148,7 +148,8 @@ def pack(name, frames, cols, half, ax, ay, w, h):
     for i, (f, p) in enumerate(frames.items()):
         x, y = (i % cols) * w, (i // cols) * h
         sheet[y:y + h, x:x + w] = bleed(p)
-        where[f] = [x, y]
+        rows_seen = np.nonzero(p[..., 3].max(axis=1) > 60)[0]
+        where[f] = [x, y, int(ay - rows_seen.min())]
     os.makedirs(OUT, exist_ok=True)
     Image.fromarray(np.clip(sheet + 0.5, 0, 255).astype(np.uint8), 'RGBA').save(os.path.join(OUT, name + '.webp'), quality=88, method=6, alpha_quality=95, exact=True)
     return {'sheet': [cols * w, rows * h], 'cell': [w, h], 'foot': [ax, ay], 'half': half, 'frames': where}
@@ -215,7 +216,7 @@ def icons(out):
         else:
             continue
         for icon, f in frames.items():
-            x, y = s['frames'][f]
+            x, y, _ = s['frames'][f]
             pic = sheet.crop((x, y, x + s['cell'][0], y + s['cell'][1]))
             pic = pic.crop(pic.getchannel('A').point(lambda v: 255 if v > 30 else 0).getbbox())
             side = int(max(pic.size) * 1.04)
@@ -269,7 +270,7 @@ def main():
              '  sheet: readonly [number, number];', '  cell: readonly [number, number];',
              '  /** The ground centre inside a frame. */', '  foot: readonly [number, number];',
              '  /** Pixels from the footprint\'s centre to its left or right corner (a loose thing: pixels a half-diagonal of a tile). */',
-             '  half: number;', '  frames: Readonly<Record<string, readonly [number, number]>>;', '}',
+             '  half: number;', '  frames: Readonly<Record<string, readonly [number, number, number]>>;', '}',
              'export const SPRITES = {']
     for n, s in out.items():
         lines.append(f'  {n}: {json.dumps(s)},')

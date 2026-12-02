@@ -1,0 +1,46 @@
+# v2 üs ekranı: bir bakışta durum — CoC, Whiteout Survival, Boom Beach karşılaştırması (2026-12-03)
+
+Kaynak: kendi CoC incelememiz (`docs/coc-study/`, commit edilmez), Supercell'in 2026-10 arayüz yazısı, Game Developer CoC–Rival Kingdoms yazısı, Boom Beach ve Whiteout Survival rehber sayfaları, tür bilgim. Whiteout/Boom Beach ayrıntılarının bir kısmı yazılı kaynakta yok; "tür bilgisi" diye işaretli, kanıt değil. Yalnız işlev dersi alınır; görünüm ve düzen Astera'nındır.
+
+Durum: ✅ var · ◐ eksik · ✗ yok → Yapılacak: ne ve nasıl.
+
+## 1. Bir bakışta üs durumu
+| # | Soru (oyuncu) | CoC | Whiteout | Boom Beach | Astera v2 (şimdi) | Yapılacak |
+|---|---|---|---|---|---|---|
+| 1 | Toplayıcım çalışıyor mu? | Model hareketli | Duman/ışık (tür bilgisi) | Model hareketli | ◐ nabız + duman | Boyalı binanın parlayan yeri nabız atar, durunca söner (5.8a) ✅ |
+| 2 | Toplanacak var mı? | Üstünde balon, doldukça belirgin | Balon; dokununca aynı türün hepsi | Balon | ◐ etiket var, tek tek | Balon doluluk halkası taşır; dokununca **aynı kaynağın hepsi** toplanır |
+| 3 | Dolu mu, durdu mu? | Balon rengi değişir | Ünlem | Sandal dolunca durur | ◐ yazı "DOLU" | Balon kırmızı + dolu halka, bina ışığı sönük |
+| 4 | Depom ne kadar dolu? | Deponun modeli dolar | Üst çubuk | Üst sayaç, dokununca ayrıntı | ◐ HUD çubuğu | Depo resmi boş/yarım/dolu; HUD çubuğu %90'da amber, doluda kırmızı "DOLU" |
+| 5 | Toplama tıkalı mı? | "Depo dolu" uyarısı | Kırmızı üst çubuk | Üst sayaç | ✗ etiket kaybolur | Toplayıcı balonu gri-kırmızı "tıkalı" simgesi; deponun üstünde kırmızı DOLU |
+| 6 | Kaç işçim boş, kim ne yapıyor? | Üstte işçi sayacı → liste: sürenler (kısa süre üstte), önerilenler; karta dokununca kamera binaya gider | Solda inşaat kuyruğu + süre | Tek işçi | ◐ yalnız 5/5 rozeti | Rozete dokununca **İnşaat paneli**: sürenler (resim, seviye, süre, çubuk, bitir), boş dronlar, önerilen yükseltmeler; satıra dokununca kamera gider ve seçilir |
+| 7 | Hangi bina gelişiyor, ne kadar kaldı? | Bina üstünde süre + çubuk, iskele, işçi çekiç vurur | Çubuk + süre | Çubuk + süre | ◐ çubuk + 3D iskele | Boyalı iskele + uçan dron + kaynak kıvılcımı; süre etiketi; son 10 sn vurgulu |
+| 8 | Neyi yükseltebilirim? | Panelde önerilenler | Bina üstünde yukarı ok | "Upgrade" işareti | ✗ | Boş dron varken en iyi 3 öneride küçük yeşil ok; panelde hepsi |
+| 9 | Tersane/Laboratuvar boş mu? | Üstünde "zzz" | Boş kuyruk simgesi | – | ✗ | "Boşta" etiketi; çalışırken süre çubuğu + gemi/araştırma resmi |
+| 10 | Ordum hazır mı? | Kamplarda asker görünür | Yürüyüş kuyruğu | Çıkarma gemileri dolu/boş | ✗ | Hangar pistinde gemi resmi; SALDIR düğmesinde ordu doluluğu (40/80) |
+| 11 | Kalkan/saldırı altında mıyım? | Kalkan sayacı | – | – | ✅ rozet + alarm | – |
+| 12 | Mağazada alabileceğim var mı? | Sayılı rozet | Kırmızı nokta | Kırmızı nokta | ✗ | MAĞAZA düğmesinde kurulabilir bina sayısı |
+| 13 | Ben yokken ne oldu? | Savunma günlüğü rozeti | Posta | Harita | ✗ | Günlük düğmesinde okunmamış savunma sayısı |
+
+## 2. Binaya dokunma
+| # | Konu | Üç oyun | Astera v2 | Yapılacak |
+|---|---|---|---|---|
+| 14 | Seçim tepkisi | Zıplar, çerçeve, ses | ◐ çerçeve | Zıplama + beyaz kontur + ayak izi + oklar |
+| 15 | Ad ve seviye | Binanın üstünde | ◐ yalnız kartta | Seçili binanın üstünde ad + seviye |
+| 16 | Ne açılır | Alt eylem çubuğu: bilgi, yükselt, özel iş | ✅ kart | Kartta resim + **sonraki seviyenin farkı** (üretim 200 → 250) tek satır |
+| 17 | Yükseltme onayı | Ayrı panel, fark listesi | ◐ tek basış | Fark kartta görünür; büyük harcamalar (KM) bilgi sayfasından |
+| 18 | Menzil | Dokununca; tümü için ayrı ayrı (eleştirilen nokta) | ✅ | Savunma seçiliyken tek menzil; yerleştirirken de |
+| 19 | Taşıma | Basılı tut, sürükle, ✓/✗ | ◐ kart → taşı | Seçiliyi parmakla sürükle (5.8a) ✅, bırakınca ✓/✗ **binanın yanında** |
+| 20 | Düzen modu | Toplu düzenleme, kaydet | ✗ | Sonraki adım |
+| 21 | Duvar sırası | Sıra seç, toplu yükselt | ✗ | Sonraki adım |
+| 22 | Kaynak sayacına dokunma | Boom Beach: saatlik, kapasite, korunan | ✗ | Kaynak sayfası: saatlik üretim, kapasite, dolma süresi, bekleyen stok, "Tümünü topla" |
+
+## 3. Sunum
+| # | Konu | Üç oyun | Astera v2 | Yapılacak |
+|---|---|---|---|---|
+| 23 | Zoom'da simgeler | Dünyayla ölçeklenir, alt sınır var | ✗ sabit piksel, uzakta üst üste | Etiketler zoom'la 0,68–1,1 arası ölçeklenir |
+| 24 | Bina tanıma | Siluet + renk | ✗ (4/10) | Boyalı binalar (5.8) |
+| 25 | Zemin | Desenli, net sınır | ◐ | Koyu sıcak plakalı zemin (owner örneği), kenarda kaya + kristal + sandık |
+| 26 | Yükseltme bitti | Patlama + seviye + ses | ◐ zıplama + yazı | Kıvılcım halkası + toz (VFX briefi) + açılanlar |
+| 27 | Toplama | Kaynak HUD'a uçar, sayaç artar | ✅ | Çoklu toplamada sıralı uçuş |
+| 28 | Kamera odak | Listeden binaya gider | ✗ | `focus(x,z)` yumuşak kayma |
+| 29 | Hasarlı bina (savaş) | Alev + kırık | ◐ duman | Kararma + alev (Realistic Fire flipbook), yıkıkta boyalı enkaz |

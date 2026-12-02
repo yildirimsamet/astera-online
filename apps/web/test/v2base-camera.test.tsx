@@ -13,6 +13,7 @@ const get = vi.hoisted(() => () => ({ size: screen.size }));
 vi.mock('@react-three/fiber', async () => {
   const { useSyncExternalStore } = await import('react');
   return {
+    useFrame: () => undefined,
     useThree: (pick: (s: unknown) => unknown) => {
       const size = useSyncExternalStore((cb) => { screen.tell.add(cb); return () => screen.tell.delete(cb); }, () => screen.size);
       return pick({ size, get });

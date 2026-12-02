@@ -11,7 +11,9 @@ export const base2 = {
     open: "Info", next: "Nivel {{level}}", unlocks: "Novedades del nivel {{level}}", tiles: "{{n}} casillas",
     stats: { hp: "Resistencia", dps: "Daño por segundo", damage: "Daño de explosión", range: "Alcance", deadZone: "Zona ciega", splash: "Área de efecto", perHour: "Producción por hora", holds: "Almacena", housing: "Espacio de naves", storage: { ALLOY: "Capacidad de aleación", CRYSTAL: "Capacidad de cristal", DEUTERIUM: "Capacidad de deuterio" } },
   },
-  site: { raised: "¡Nivel {{level}}!", collect: "Recoger {{amount}} de {{resource}}", full: "Lleno", storageFull: "Almacén lleno", building: "Mejorando", working: "En marcha" },
+  site: { ready: "Se puede mejorar", idle: "Libre", clearing: "Despejando", raised: "¡Nivel {{level}}!", collect: "Recoger {{amount}} de {{resource}}", full: "Lleno", storageFull: "Almacén lleno", building: "Mejorando", working: "En marcha" },
+  builder: { title: "Construcción", working: "Drones trabajando", allIdle: "Todos los drones están libres", to: "Nivel {{from}} → {{to}}", first: "En construcción", finish: "Terminar", next: "¿Qué sigue?" },
+  resource: { fullIn: "Lleno en", waiting: "Esperando en recolectores", collectors: "Recolectores", stopped: "{{count}} detenidos", nothing: "Nada que recoger", collectAll: "Recoger todo" },
   items: {
     COMMAND_CENTER: "Centro de Mando",
     ALLOY_REFINERY: "Refinería de aleación",
@@ -82,6 +84,7 @@ export const base2 = {
     OTHER: "No ha funcionado",
   },
   shop: {
+    news: "{{count}} por construir",
     title: "Tienda",
     open: "Tienda",
     needsKm: "Centro de Mando {{km}}",

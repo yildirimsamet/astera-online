@@ -33,6 +33,16 @@ export function zoomRange(widthPx: number, heightPx: number): { min: number; sta
   return { min, start: Math.min(max * 0.8, Math.max(min * 1.2, widthPx / ACROSS.opening)), max: Math.min(max, 110) };
 }
 
+/** How large the marks over the roofs are drawn at `zoom`: they follow the camera, inside what can be read and pressed. */
+export const tagScale = (zoom: number, opening: number): number => Math.min(1.15, Math.max(0.72, Math.sqrt(zoom / opening)));
+
+/** A step of the camera's glide to where it was sent; null once it is there. */
+export function glide(from: { x: number; z: number }, to: { x: number; z: number }, seconds: number): { x: number; z: number } | null {
+  if (Math.hypot(to.x - from.x, to.z - from.z) < 0.03) return null;
+  const k = 1 - Math.exp(-7 * seconds);
+  return { x: from.x + (to.x - from.x) * k, z: from.z + (to.z - from.z) * k };
+}
+
 /**
  * Where the camera may look: its centre over the base field, and the whole view on the land (the
  * view's corners reach |u| + |v| ≤ TERRAIN_HALF·√2 when the centre sits inside that diamond less the
@@ -169,10 +179,10 @@ export function borderRocks(seed: number): Rock[] {
 /** A rock's paint: the dust's own grey, rusty on iron, dark on basalt, blue-white on ice. */
 export function rockTint(r: Pick<Rock, 'x' | 'z'>): [number, number, number] {
   const { iron, basalt, ice } = mineralsAt(r.x, r.z);
-  const tint: [number, number, number] = [0.84, 0.85, 0.88];
+  const tint: [number, number, number] = [0.8, 0.74, 0.7];
   const to = (want: readonly [number, number, number], k: number) => { for (let c = 0; c < 3; c++) tint[c] = tint[c]! + (want[c]! - tint[c]!) * k; };
-  to([0.95, 0.66, 0.5], iron);
-  to([0.46, 0.5, 0.64], basalt);
+  to([0.92, 0.66, 0.46], iron);
+  to([0.5, 0.48, 0.52], basalt);
   to([0.74, 0.92, 1.05], ice);
   return tint;
 }

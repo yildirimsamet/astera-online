@@ -16,6 +16,7 @@
   top: calc(env(safe-area-inset-top, 0px) + 52px);
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: var(--gk-s2);
   pointer-events: none;
 }
@@ -88,7 +89,7 @@
 .v2-live__bays > * { flex: 0 0 auto; }
 
 .v2-fly { position: fixed; left: 0; top: 0; z-index: 60; width: 24px; height: 24px; object-fit: contain; pointer-events: none; }
-.v2-tag { width: max-content; transform: translate(-50%, -100%); pointer-events: none; }
+.v2-tag { display: grid; justify-items: center; gap: 2px; width: max-content; transform: translate(-50%, -100%) scale(var(--v2-tag, 1)); transform-origin: 50% 100%; pointer-events: none; }
 .v2-tag--raised { animation: v2-raised 2.4s cubic-bezier(0.2, 0.9, 0.3, 1) both; }
 @keyframes v2-raised {
   0% { transform: translate(-50%, 0) scale(0.5); opacity: 0; }

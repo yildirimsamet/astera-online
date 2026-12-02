@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GRID } from '@astera/rules/base2d';
-import { ROCK_KINDS, TERRAIN_HALF, borderRocks, mineralsAt, rockQuads, rockTint, spriteOf, viewClamp, viewHalf, zoomRange } from '../src/v2base/terrain.js';
+import { ROCK_KINDS, TERRAIN_HALF, borderRocks, mineralsAt, rockQuads, rockTint, spriteOf, viewClamp, viewHalf, zoomRange, glide, tagScale } from '../src/v2base/terrain.js';
 
 /**
  * v2 STEP 5.4 (notebook 10.8; owner 2026-12-02 "uzay boşluğunda duruyor gibi olmamalı… alanın
@@ -129,5 +129,22 @@ describe('v2 land: more than one grey (owner 2026-12-03)', () => {
     expect(red).toBeGreaterThan(rocks.length * 0.06);
     expect(blue).toBeGreaterThan(rocks.length * 0.06);
     expect(rockQuads(rocks).color.length).toBe(rocks.length * 12);
+  });
+});
+
+describe('v2 marks scale with the camera (owner 2026-12-03)', () => {
+  it('as painted at the opening zoom, smaller far out and a little larger close, never unreadable', () => {
+    expect(tagScale(14, 14)).toBe(1);
+    expect(tagScale(9, 14)).toBeLessThan(1);
+    expect(tagScale(2, 14)).toBe(0.72);
+    expect(tagScale(30, 14)).toBeGreaterThan(1);
+    expect(tagScale(99, 14)).toBe(1.15);
+  });
+
+  it('the camera glides to what it is sent to and stops there', () => {
+    let at = { x: -8, z: 6 };
+    for (let i = 0; i < 90; i++) at = glide(at, { x: 3, z: 2 }, 1 / 60) ?? at;
+    expect(Math.hypot(at.x - 3, at.z - 2)).toBeLessThan(0.05);
+    expect(glide({ x: 3, z: 2 }, { x: 3, z: 2 }, 1 / 60)).toBeNull();
   });
 });

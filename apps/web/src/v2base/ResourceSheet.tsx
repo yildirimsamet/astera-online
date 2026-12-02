@@ -1,0 +1,43 @@
+import { useTranslation } from 'react-i18next';
+import type { BaseDoc, StoredResource } from '@astera/rules/base2d';
+import { GameButton, ProgressBar, StatPlaque } from '../game-ui/index.js';
+import { full } from '../lib/format.js';
+import { countdown } from '../lib/time.js';
+import { RESOURCE_ART } from '../ui/assets.js';
+import { Sheet } from '../v2/kit/Sheet.js';
+import type { Machine } from './machines.js';
+import { collectableIds, resourceView } from './resourceModel.js';
+
+/** A RESOURCE'S WHOLE STORY (docs/v2-ux-karsilastirma-2026-12-03.md, row 22): what is held, made, waiting, and when the stores are full. */
+const NAME = { ALLOY: 'alloy', CRYSTAL: 'crystal', DEUTERIUM: 'deuterium' } as const;
+const TONE = { ALLOY: 'alloy', CRYSTAL: 'crystal', DEUTERIUM: 'deut' } as const;
+
+export function ResourceSheet({ resource, doc, machines, onCollect, onClose }: {
+  resource: StoredResource;
+  doc: BaseDoc;
+  machines: readonly Machine[];
+  onCollect: () => void;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  const v = resourceView(doc, machines, resource);
+  const art = RESOURCE_ART[NAME[resource]];
+  const ready = collectableIds(machines, resource).length > 0;
+  return (
+    <Sheet kit={{ tone: 'self', art }} title={t(`vocabulary.resource.${NAME[resource]}`)} detents={['fit']} placement="page" onClose={onClose}>
+      <div className="grid gap-3">
+        <ProgressBar value={v.held} max={Math.max(1, v.cap)} tone={TONE[resource]} text={`${full(v.held)} / ${full(v.cap)}`}
+          label={t('meter.reading', { resource: t(`vocabulary.resource.${NAME[resource]}`), value: full(v.held), cap: full(v.cap) })} />
+        <div className="grid grid-cols-2 gap-2">
+          <StatPlaque art={art} label={t('base2.info.stats.perHour')} value={`+${full(v.perHour)}`} />
+          <StatPlaque glyph="clock" label={t('base2.resource.fullIn')} value={v.fullInMs === null ? '—' : countdown(v.fullInMs)}
+            {...(v.held >= v.cap ? { tone: 'hostile' as const, sub: t('base2.site.storageFull') } : {})} />
+          <StatPlaque glyph="crate" label={t('base2.resource.waiting')} value={full(v.waiting)} />
+          <StatPlaque glyph="mine" label={t('base2.resource.collectors')} value={String(v.collectors)}
+            {...(v.stopped > 0 ? { tone: 'hostile' as const, sub: t('base2.resource.stopped', { count: v.stopped }) } : {})} />
+        </div>
+        <GameButton tone="action" wide heavy glyph="crate" onPress={onCollect} disabledReason={ready ? null : t('base2.resource.nothing')}>{t('base2.resource.collectAll')}</GameButton>
+      </div>
+    </Sheet>
+  );
+}

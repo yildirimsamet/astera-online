@@ -42,6 +42,16 @@ export function shopEntries(doc: BaseDoc, tab: ShopTab): ShopEntry[] {
   });
 }
 
+/** How many more things the Command Center lets the commander put up: the shop's news. Walls and docks are bought by the dozen or for gems: not news. */
+export function shopNews(doc: BaseDoc): number {
+  const km = commandCenterLevel(doc.econ);
+  return Object.values(SHOP_TABS).flat().reduce((n, type) => {
+    const first = levelsOf(type)[0];
+    if (type === 'ENERGY_WALL' || type === 'BUILDER_DOCK' || !first || first.km > km) return n;
+    return n + Math.max(0, limitAt(type, km) - doc.econ.buildings.filter((b) => b.type === type).length);
+  }, 0);
+}
+
 function placedOf(id: string, type: BaseItemType, x: number, y: number): PlacedItem {
   if (isTrap(type)) return { id, kind: 'TRAP', type, x, y };
   if (type === 'ENERGY_WALL') return { id, kind: 'WALL', type, x, y };

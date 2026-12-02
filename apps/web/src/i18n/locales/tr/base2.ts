@@ -11,7 +11,9 @@ export const base2 = {
     open: "Bilgi", next: "Seviye {{level}}", unlocks: "Seviye {{level}} ile gelenler", tiles: "{{n}} kare",
     stats: { hp: "Dayanıklılık", dps: "Saniyede hasar", damage: "Patlama hasarı", range: "Menzil", deadZone: "Kör alan", splash: "Etki alanı", perHour: "Saatlik üretim", holds: "İç depo", housing: "Gemi yeri", storage: { ALLOY: "Alaşım kapasitesi", CRYSTAL: "Kristal kapasitesi", DEUTERIUM: "Döteryum kapasitesi" } },
   },
-  site: { raised: "Seviye {{level}}!", collect: "Topla: {{amount}} {{resource}}", full: "Dolu", storageFull: "Depo dolu", building: "Yükseltiliyor", working: "Çalışıyor" },
+  site: { ready: "Yükseltilebilir", idle: "Boşta", clearing: "Temizleniyor", raised: "Seviye {{level}}!", collect: "Topla: {{amount}} {{resource}}", full: "Dolu", storageFull: "Depo dolu", building: "Yükseltiliyor", working: "Çalışıyor" },
+  builder: { title: "İnşaat", working: "Çalışan dronlar", allIdle: "Bütün dronlar boşta", to: "Seviye {{from}} → {{to}}", first: "Kuruluyor", finish: "Bitir", next: "Sırada ne var?" },
+  resource: { fullIn: "Dolmasına", waiting: "Toplayıcılarda bekleyen", collectors: "Toplayıcı", stopped: "{{count}} tanesi durdu", nothing: "Toplanacak bir şey yok", collectAll: "Hepsini topla" },
   items: {
     COMMAND_CENTER: "Komuta Merkezi",
     ALLOY_REFINERY: "Alaşım Rafinerisi",
@@ -82,6 +84,7 @@ export const base2 = {
     OTHER: "Şu an olmadı",
   },
   shop: {
+    news: "{{count}} kurulabilir",
     title: "Mağaza",
     open: "Mağaza",
     needsKm: "Komuta Merkezi {{km}}",

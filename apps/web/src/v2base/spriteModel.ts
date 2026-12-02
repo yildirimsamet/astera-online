@@ -87,6 +87,14 @@ export function rectOf(item: SceneItem, live: Live = {}): { left: number; right:
   return { left, right: left + sheet.cell[0] * k, top, bottom: top - sheet.cell[1] * k, look };
 }
 
+/** How high over the ground a thing's picture reaches, in world units (its marks stand there). */
+export function roofOf(item: SceneItem, live: Live = {}): number {
+  const look = lookOf(item, live);
+  const top = look && sheetOf(look.sheet)?.frames[look.frame]?.[2];
+  // A unit of height is √(2/3) of a unit on the screen.
+  return look && top !== undefined && top !== null ? (top * UNIT * look.scale) / Math.sqrt(2 / 3) : item.size * 0.9 + 0.4;
+}
+
 /** How solid a sheet's frame is (0–1) at a fraction of its cell, from its top left. */
 export type MaskOf = (sheet: string, frame: string, x: number, y: number) => number;
 

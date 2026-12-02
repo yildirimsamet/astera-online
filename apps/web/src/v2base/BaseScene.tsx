@@ -3,13 +3,13 @@ import { Suspense, useLayoutEffect, useMemo, useRef, type ReactNode } from 'reac
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { groupByNode, nearestTile, phaseOf, reachOf, worldToTile, type SceneItem } from './baseView.js';
-import { CameraRig } from './CameraRig.js';
+import { CameraRig, type Focus } from './CameraRig.js';
 import { KIT_FX } from './kitModels.js';
 import { Footprint, MARK, Reach } from './FlatMarks.js';
-import { GridLines, GroundPlane, LAYER } from './Ground.js';
+import { FieldPlates, GridLines, GroundPlane, LAYER } from './Ground.js';
 import type { Motion } from './machines.js';
 import { SpriteLayer, maskAt, type SpriteLive } from './SpriteLayer.js';
-import { lookOf, pickItem } from './spriteModel.js';
+import { lookOf, pickItem, roofOf } from './spriteModel.js';
 import { borderRocks, rockQuads } from './terrain.js';
 import { ATLAS, BASE_KIT, isMesh, meshopt } from './useKitMesh.js';
 
@@ -46,11 +46,13 @@ interface Props {
   busy?: ReadonlySet<string>;
   /** How a thing moves by itself this instant (its work, its aim); null while it stands still. */
   motion?: (item: SceneItem, seconds: number) => Motion | null;
+  /** Where the camera glides to (a new object, a new glide). */
+  focus?: Focus | null;
   /** More of the world drawn with the base (the live raid's ships and effects). */
   children?: ReactNode;
 }
 
-export function BaseScene({ items, selected = null, ghost = null, busy, live, motion, onTapTile, edgeTaps = false, onGhostDrag, onGrab, children }: Props) {
+export function BaseScene({ items, selected = null, ghost = null, busy, live, motion, onTapTile, edgeTaps = false, onGhostDrag, onGrab, focus = null, children }: Props) {
   const selectedReach = selected ? reachOf(selected.type) : null;
   const held = ghost?.item ?? null;
   // What is painted, and what still stands as a model until its painting is made.
@@ -58,11 +60,12 @@ export function BaseScene({ items, selected = null, ghost = null, busy, live, mo
   const lifted = useMemo(() => (held && lookOf(held) ? [held] : []), [held]);
   return (
     <Canvas shadows="percentage" dpr={[1, 2]} gl={{ antialias: true, alpha: false }} style={{ touchAction: 'none' }}>
-      <CameraRig />
+      <CameraRig focus={focus} />
       {/* An airless moon: a hard sun from the upper left, the dust's own light coming back up. */}
       <hemisphereLight args={['#d3def5', '#9aa0ab', 1.35]} />
       <Sun />
       <Suspense fallback={null}><Ground onTapTile={onTapTile} edgeTaps={edgeTaps} ghost={ghost} selected={selected} onGhostDrag={onGhostDrag} onGrab={onGrab} /></Suspense>
+      <FieldPlates />
       {held && <GridLines />}
       <Suspense fallback={null}>
         <Land seed={LAND_SEED} />
@@ -279,35 +282,64 @@ function GhostModel({ ghost, mesh, map }: { ghost: SceneItem; mesh: THREE.Mesh; 
 }
 
 /**
- * A SITE AT WORK (VFX brief, notebook 4.13): a frame around the building — Synty
- * `SM_Bld_Crate_Building_Frame_01` — and a builder drone — `SM_Veh_Drone_Repair_01` — hovering
- * over it, bobbing and turning slowly. It says which buildings are busy and that a drone is spent
- * there. No glow, no sparks.
+ * A SITE AT WORK (VFX brief, notebook 4.13; 5.8): a builder drone — Synty `SM_Veh_Drone_Repair_01` —
+ * hovers at the building's front, high on it, bobbing and drifting along it, and welds: a small burst of
+ * sparks where its tool meets the wall every 0.8 s (Unique Projectiles `t-impact02` 3×3, warm white). It says which buildings
+ * are busy and that a drone is spent there. A model also wears a site frame round it; a painting will wear
+ * its painted scaffold.
  */
+const SPARK = '/assets/vfx/library/impact-spark-3x3.webp';
+const SPARK_EVERY = 0.8;
+const SPARK_FOR = 0.32;
+
 function Construction({ item, frame, drone, frameMaterial, droneMaterial }: {
   item: SceneItem; frame: THREE.Mesh; drone: THREE.Mesh; frameMaterial: THREE.Material; droneMaterial: THREE.Material;
 }) {
   const hover = useRef<THREE.Group>(null);
+  const spark = useRef<THREE.Sprite>(null);
+  const source = useLoader(THREE.TextureLoader, SPARK);
+  const texture = useMemo(() => { const t = source.clone(); t.repeat.set(1 / 3, 1 / 3); t.needsUpdate = true; return t; }, [source]);
+  useLayoutEffect(() => () => { texture.dispose(); }, [texture]);
+  const painted = lookOf(item) !== null;
   const span = item.size * 1.04;
   const tall = Math.min(item.size, 2.2);
-  // Above the tallest a model may stand (1.5 footprints, the kit's rule).
-  const top = item.size * 1.5 + 1.1;
-  const phase = (item.wx * 7 + item.wz * 13) % (Math.PI * 2);
+  const roof = roofOf(item);
+  // In front of the building (towards the camera), two thirds up it: seen on it, not floating behind it.
+  const front = item.size * 0.42;
+  const top = Math.max(1.2, roof * 0.62);
+  const phase = phaseOf(item);
   useFrame(({ clock }) => {
     const g = hover.current;
-    if (!g) return;
+    const s = spark.current;
     const t = clock.elapsedTime + phase;
-    g.position.y = top + Math.sin(t * 2.1) * 0.18;
-    g.rotation.y = t * 0.6;
+    if (g) {
+      const along = Math.sin(t * 0.7) * item.size * 0.2;
+      g.position.set(front + along, top + Math.sin(t * 2.1) * 0.12, front - along);
+      g.rotation.y = Math.PI * 1.25 + Math.sin(t * 0.5) * 0.4;
+    }
+    if (s) {
+      const age = (t % SPARK_EVERY) / SPARK_FOR;
+      s.visible = age < 1;
+      if (age < 1) {
+        const f = Math.min(8, Math.floor(age * 9));
+        texture.offset.set((f % 3) / 3, 1 - (Math.floor(f / 3) + 1) / 3);
+        s.position.set((g?.position.x ?? 0) - 0.35, top - 0.35, (g?.position.z ?? 0) - 0.35);
+      }
+    }
   });
   return (
     <group position={[item.wx, 0, item.wz]}>
-      <group scale={[span, tall, span]}>
-        <mesh geometry={frame.geometry} material={frameMaterial} matrixAutoUpdate={false} matrix={frame.matrixWorld} />
-      </group>
-      <group ref={hover} position-y={top} scale={1.8}>
+      {!painted && (
+        <group scale={[span, tall, span]}>
+          <mesh geometry={frame.geometry} material={frameMaterial} matrixAutoUpdate={false} matrix={frame.matrixWorld} />
+        </group>
+      )}
+      <group ref={hover} position={[front, top, front]} scale={1.9}>
         <mesh geometry={drone.geometry} material={droneMaterial} matrixAutoUpdate={false} matrix={drone.matrixWorld} />
       </group>
+      <sprite ref={spark} scale={1.1} raycast={() => undefined}>
+        <spriteMaterial map={texture} color="#ffd9a6" blending={THREE.AdditiveBlending} transparent depthWrite={false} toneMapped={false} />
+      </sprite>
     </group>
   );
 }

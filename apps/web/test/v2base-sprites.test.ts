@@ -5,7 +5,7 @@ import { sceneItems, type SceneItem } from '../src/v2base/baseView.js';
 import { SPRITES, type SpriteSheet } from '../src/v2base/spriteArt.generated.js';
 import { machinesOf } from '../src/v2base/machines.js';
 import { spriteLive } from '../src/v2base/spriteLive.js';
-import { PX_PER_HALF_TILE, gunView, lookOf, pickItem, rectOf, tierOf, type MaskOf } from '../src/v2base/spriteModel.js';
+import { PX_PER_HALF_TILE, gunView, lookOf, pickItem, rectOf, roofOf, tierOf, type MaskOf } from '../src/v2base/spriteModel.js';
 
 /**
  * NOTEBOOK §10.9 (owner 2026-12-03). Every thing on the base is a painted picture squared up on its
@@ -74,6 +74,15 @@ describe('v2 sprites: which frame', () => {
       expect(sheet.foot[0], name).toBe(sheet.cell[0] / 2);
       expect(sheet.cell[0] / 2, name).toBeGreaterThanOrEqual(sheet.half * 0.95);
     }
+  });
+});
+
+describe('v2 sprites: the roof', () => {
+  it('a painted thing’s roof is where its own frame ends: a wreck lower than what it was', () => {
+    const cc = item({ type: 'COMMAND_CENTER', size: 4, level: 8 });
+    expect(roofOf(cc)).toBeGreaterThan(2);
+    expect(roofOf({ ...cc, ruin: true })).toBeLessThan(roofOf(cc));
+    expect(roofOf(item({ type: 'NOT_PAINTED', size: 3 }))).toBeCloseTo(3.1);
   });
 });
 

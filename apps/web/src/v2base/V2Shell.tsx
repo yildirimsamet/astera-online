@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { applyCommand, footprintOf, isBaseItemType, layoutOf, settleDoc, type BaseCommand, type BaseItemType } from '@astera/rules/base2d';
+import { applyCommand, footprintOf, isBaseItemType, isTrap, layoutOf, settleDoc, type BaseCommand, type BaseItemType, type StoredResource } from '@astera/rules/base2d';
 import { useApi } from '../api/context.js';
 import { keys } from '../api/keys.js';
 import { Banner, Chip, GameButton, ResourceHud, RoundButton, StatusChip, TimerPlate, type HudResource } from '../game-ui/index.js';
@@ -24,14 +24,20 @@ import { PracticeRaidScreen } from './PracticeRaidScreen.js';
 import { readFlags, tutorialOn, tutorialStep, writeFlags, type TutorialFlags, type TutorialStep } from './tutorial.js';
 import { incomingAlarm, myRaid, nextRefresh, raidStatus } from './raidModel.js';
 import { PlacementBar } from './PlacementBar.js';
-import { fitsAt, freeSpot, ghostItem, ghostOrigin, nextWallSpot } from './shopModel.js';
+import { fitsAt, freeSpot, ghostItem, ghostOrigin, shopNews, nextWallSpot } from './shopModel.js';
 import { pickItem } from './spriteModel.js';
 import { maskAt } from './SpriteLayer.js';
 import { spriteLive } from './spriteLive.js';
 import type { Ghost } from './BaseScene.js';
 import { reachOf, sceneItems, type SceneItem } from './baseView.js';
 import { cardOf } from './cardModel.js';
-import { refusalKey } from './names.js';
+import { itemKey, refusalKey } from './names.js';
+import { BuilderSheet } from './BuilderSheet.js';
+import { suggestionsOf } from './buildersModel.js';
+import type { Focus } from './CameraRig.js';
+import { ResourceSheet } from './ResourceSheet.js';
+import { collectableIds } from './resourceModel.js';
+import { marksOf } from './siteModel.js';
 import { useBaseCommand, type Refusal } from './useBaseCommand.js';
 import { InfoSheet } from './InfoSheet.js';
 import { MachineLayer } from './MachineLayer.js';
@@ -51,6 +57,10 @@ const PILL = {
   CRYSTAL: { art: RESOURCE_ART.crystal, tone: 'crystal', label: 'statusBar.crystalLabel' },
   DEUTERIUM: { art: RESOURCE_ART.deuterium, tone: 'deut', label: 'statusBar.deuteriumLabel' },
 } as const;
+
+const RESOURCE_NAME = { ALLOY: 'alloy', CRYSTAL: 'crystal', DEUTERIUM: 'deuterium' } as const;
+/** How many things worth raising wear an arrow at once. */
+const ARROWS = 3;
 
 const LESSONS: readonly TutorialStep[] = ['DOCK', 'TOWER', 'COLLECT', 'PRACTICE', 'KM2'];
 /** The building a lesson asks the commander to tap, marked on the base. */
@@ -77,6 +87,9 @@ export function V2Shell() {
   const [shopOpen, setShopOpen] = useState(false);
   const [armyTab, setArmyTab] = useState<ArmyTab | null>(null);
   const [placing, setPlacing] = useState<{ type: BaseItemType; x: number; y: number; moving?: string; level: number; prev?: { x: number; y: number } } | null>(null);
+  const [buildersOpen, setBuildersOpen] = useState(false);
+  const [story, setStory] = useState<StoredResource | null>(null);
+  const [focus, setFocus] = useState<Focus | null>(null);
   const [info, setInfo] = useState<{ type: string; level: number } | null>(null);
   const [raidOpen, setRaidOpen] = useState(false);
   const [fighting, setFighting] = useState(false);
@@ -133,19 +146,35 @@ export function V2Shell() {
   const hud = hudOf(data, now);
   const settled = settleDoc(data.doc, Math.max(now, data.doc.econ.settledAt));
   const machines = machinesOf(settled, now);
+  const marks = new Map(marksOf(settled, machines, now).map((m) => [m.id, m.mark]));
+  const news = shopNews(settled);
+  const ready = new Set(hud.builders.idle > 0 ? suggestionsOf(settled, now).filter((s) => s.ready && !marks.has(s.id) && !isTrap(s.type) && s.type !== 'ENERGY_WALL').slice(0, ARROWS).map((s) => s.id) : []);
   const stateOf = new Map(machines.map((m) => [m.id, m.state]));
   const motion = (item: SceneItem, seconds: number) => {
     const up = raised.find((r) => r.id === item.id);
     return up ? { stretch: popStretch(performance.now() - up.at) } : workMotion(stateOf.get(item.id) ?? null, seconds);
   };
-  /** Pressed over the roof: the stock is the commander's at once, and it is seen going there. */
-  const collect = (id: string, from: DOMRect) => {
-    const made = machines.find((m) => m.id === id)?.collect;
-    if (!made || !send({ kind: 'COLLECT', id })) return;
+  /** The stock is the commander's at once, and it is seen going there. */
+  const collectAll = (resource: StoredResource, from: DOMRect) => {
+    let sent = 0;
+    for (const id of collectableIds(machines, resource)) if (send({ kind: 'COLLECT', id })) sent++;
+    if (sent === 0) return;
     playSound('cargo');
     haptic('tap');
     learn({ collected: true });
-    flyResource(made.resource === 'ALLOY' ? 'alloy' : made.resource === 'CRYSTAL' ? 'crystal' : 'deuterium', from);
+    flyResource(RESOURCE_NAME[resource], from);
+  };
+  /** Over one roof a press brings in every collector of that resource: one press, not one a machine. */
+  const collect = (id: string, from: DOMRect) => {
+    const made = machines.find((m) => m.id === id)?.collect;
+    if (made) collectAll(made.resource, from);
+  };
+  const go = (id: string) => {
+    const item = items.find((i) => i.id === id);
+    if (!item) return;
+    setBuildersOpen(false);
+    setSelectedId(id);
+    setFocus({ x: item.wx, z: item.wz });
   };
   const card = selectedId === null ? null : cardOf(settled, selectedId, now);
   const selected = card ? items.find((i) => i.id === card.id) ?? null : null;
@@ -192,7 +221,7 @@ export function V2Shell() {
     return <LiveRaidScreen raid={mine} onRefused={onRefused} onDone={() => { setFighting(false); }} />;
   }
   const lesson = tutorialOn() ? tutorialStep(settled, flags) : null;
-  const calm = !placing && !card && !armyTab && !shopOpen && !raidOpen && !logOpen;
+  const calm = !placing && !card && !armyTab && !shopOpen && !raidOpen && !logOpen && !buildersOpen && !story;
   const markType = calm && lesson ? LESSON_MARK[lesson] : null;
   const marked = markType ? items.find((i) => i.type === markType) ?? null : null;
   const have = { alloy: settled.econ.resources.ALLOY, crystal: settled.econ.resources.CRYSTAL, deuterium: settled.econ.resources.DEUTERIUM, gem: settled.econ.gems };
@@ -201,19 +230,21 @@ export function V2Shell() {
       id: r.id, art: PILL[r.id].art, amount: figure(r.amount), tone: PILL[r.id].tone,
       store: r.cap > 0 ? Math.min(1, r.amount / r.cap) : 0,
       label: t(r.amount >= r.cap ? 'meter.full' : 'meter.reading', { resource: t(PILL[r.id].label), value: full(r.amount), cap: full(r.cap) }),
+      onPress: () => { setStory(r.id); },
     })),
     { id: 'GEMS', art: V2_ART.gem, amount: full(hud.gems), tone: 'gem', label: t('base2.gems', { value: full(hud.gems) }) },
   ];
   return (
     <div className="v2-shell">
-      <BaseScene items={shown} busy={busyIds(settled, now)} live={live} motion={motion} selected={selected ?? marked} ghost={ghost} onGhostDrag={dragTo}
+      <BaseScene items={shown} focus={focus} busy={busyIds(settled, now)} live={live} motion={motion} selected={selected ?? marked} ghost={ghost} onGhostDrag={dragTo}
         onGrab={selected && selected.kind !== 'OBSTACLE' ? () => { pickUp(selected); } : undefined} onTapTile={(tile, at) => {
         if (placing) { dragTo(tile); return; }
         const hit = pickItem(items, at.wx, at.wz, maskAt);
         if (hit) { playSound('tap'); haptic('tap'); }
         setSelectedId(hit?.id ?? null);
       }}>
-        {!ghost && <Suspense fallback={null}><MachineLayer raised={raised} machines={machines} items={items} now={now} onCollect={collect} /></Suspense>}
+        {!ghost && <Suspense fallback={null}><MachineLayer raised={raised} machines={machines} marks={marks} ready={ready} items={items} now={now} onCollect={collect}
+          title={selected ? { item: selected, name: t(`base2.items.${itemKey(selected.type)}`), level: selected.level > 0 ? t('base2.card.level', { level: selected.level }) : null } : null} /></Suspense>}
       </BaseScene>
       <header className="gk-hudbar v2-shell__bar">
         <div className="min-w-0 flex-1"><ResourceHud items={pills} /></div>
@@ -222,7 +253,8 @@ export function V2Shell() {
         <StatusChip glyph="home" tone="self" label={t('base2.km', { level: hud.km })} value={String(hud.km)} />
         <StatusChip glyph="star" tone="info" label={t('base2.trophies', { value: full(hud.trophies) })} value={full(hud.trophies)} />
         <StatusChip glyph="repair" tone={hud.builders.idle > 0 ? 'good' : 'warn'}
-          label={t('base2.builders', { idle: hud.builders.idle, total: hud.builders.total })} value={`${String(hud.builders.idle)}/${String(hud.builders.total)}`} />
+          label={t('base2.builders', { idle: hud.builders.idle, total: hud.builders.total })} value={`${String(hud.builders.idle)}/${String(hud.builders.total)}`}
+          drop onPress={() => { setBuildersOpen(true); }} />
         {hud.shieldLeftMs > 0 && (
           <StatusChip glyph="shield" tone="good" label={t('base2.shield', { time: countdown(hud.shieldLeftMs) })} value={countdown(hud.shieldLeftMs)} />
         )}
@@ -277,10 +309,14 @@ export function V2Shell() {
       )}
       {calm && (
         <div className="v2-shell__actions">
-          <GameButton tone="action" glyph="crate" onPress={() => { setShopOpen(true); }}>{t('base2.shop.open')}</GameButton>
+          <GameButton tone="action" glyph="crate" onPress={() => { setShopOpen(true); }}
+            detail={news > 0 ? t('base2.shop.news', { count: news }) : undefined}>{t('base2.shop.open')}</GameButton>
         </div>
       )}
       {info && isBaseItemType(info.type) && <InfoSheet type={info.type} level={info.level} onClose={() => { setInfo(null); }} />}
+      {buildersOpen && <BuilderSheet doc={settled} now={now} idle={hud.builders.idle} held={have} gems={settled.econ.gems} onCommand={send} onGo={go} onClose={() => { setBuildersOpen(false); }} />}
+      {story && <ResourceSheet resource={story} doc={settled} machines={machines} onClose={() => { setStory(null); }}
+        onCollect={() => { const from = document.querySelector(`[data-pill="${story}"]`)?.getBoundingClientRect(); setStory(null); if (from) collectAll(story, from); }} />}
       {shopOpen && <ShopSheet doc={settled} held={have} onChoose={choose} onClose={() => { setShopOpen(false); }} />}
       {card && !placing && (
         <div className="v2-shell__card">

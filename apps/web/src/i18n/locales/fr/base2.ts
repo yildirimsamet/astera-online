@@ -11,7 +11,9 @@ export const base2 = {
     open: "Infos", next: "Niveau {{level}}", unlocks: "Nouveautés du niveau {{level}}", tiles: "{{n}} cases",
     stats: { hp: "Résistance", dps: "Dégâts par seconde", damage: "Dégâts d'explosion", range: "Portée", deadZone: "Zone aveugle", splash: "Zone d'effet", perHour: "Production par heure", holds: "Contient", housing: "Places de vaisseaux", storage: { ALLOY: "Capacité d'alliage", CRYSTAL: "Capacité de cristal", DEUTERIUM: "Capacité de deutérium" } },
   },
-  site: { raised: "Niveau {{level}} !", collect: "Récolter {{amount}} {{resource}}", full: "Plein", storageFull: "Réserve pleine", building: "Amélioration", working: "En cours" },
+  site: { ready: "Amélioration possible", idle: "Libre", clearing: "Dégagement", raised: "Niveau {{level}} !", collect: "Récolter {{amount}} {{resource}}", full: "Plein", storageFull: "Réserve pleine", building: "Amélioration", working: "En cours" },
+  builder: { title: "Construction", working: "Drones au travail", allIdle: "Tous les drones sont libres", to: "Niveau {{from}} → {{to}}", first: "En construction", finish: "Terminer", next: "Et ensuite ?" },
+  resource: { fullIn: "Plein dans", waiting: "En attente dans les collecteurs", collectors: "Collecteurs", stopped: "{{count}} à l’arrêt", nothing: "Rien à récolter", collectAll: "Tout récolter" },
   items: {
     COMMAND_CENTER: "Centre de commandement",
     ALLOY_REFINERY: "Raffinerie d’alliage",
@@ -82,6 +84,7 @@ export const base2 = {
     OTHER: "Ça n’a pas marché",
   },
   shop: {
+    news: "{{count}} à construire",
     title: "Boutique",
     open: "Boutique",
     needsKm: "Centre de commandement {{km}}",
