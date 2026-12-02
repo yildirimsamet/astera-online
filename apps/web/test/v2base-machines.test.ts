@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { levelsOf, settleDoc, starterBase, type BaseDoc, type BaseItemType } from '@astera/rules/base2d';
+import { levelsOf, settleDoc, starterBase, type BaseDoc } from '@astera/rules/base2d';
 import { machinesOf, popStretch, raisedSince, workMotion, type MachineState } from '../src/v2base/machines.js';
 
 /**
@@ -66,32 +66,20 @@ describe('v2 base machines', () => {
 
 describe('v2 base motion: what moves says what works', () => {
   const samples = Array.from({ length: 40 }, (_, i) => i * 0.1);
-  const moves = (type: BaseItemType, state: MachineState | null): boolean => {
-    const seen = samples.map((t) => JSON.stringify(workMotion(type, state, t)));
+  const moves = (state: MachineState | null): boolean => {
+    const seen = samples.map((t) => JSON.stringify(workMotion(state, t)));
     return new Set(seen).size > 1;
   };
 
-  it('a running collector and a working yard or lab pump; stopped, idle and building ones stand still', () => {
-    for (const type of ['ALLOY_REFINERY', 'CRYSTAL_EXTRACTOR', 'DEUTERIUM_DRILL'] as const) {
-      expect(moves(type, 'RUNNING'), type).toBe(true);
-      expect(moves(type, 'FULL'), type).toBe(false);
-      expect(moves(type, 'BUILDING'), type).toBe(false);
-    }
-    expect(moves('SHIPYARD', 'WORKING')).toBe(true);
-    expect(moves('SHIPYARD', 'IDLE')).toBe(false);
-    expect(moves('RESEARCH_LAB', 'WORKING')).toBe(true);
-  });
-
-  it('a Bastion on guard sweeps its gun, other buildings do not move', () => {
-    expect(moves('BASTION', null)).toBe(true);
-    expect(moves('BASTION', 'BUILDING')).toBe(false);
-    expect(moves('ALLOY_STORAGE', null)).toBe(false);
-    expect(moves('ENERGY_WALL', null)).toBe(false);
+  it('a running collector and a working yard or lab pump; stopped, idle and building ones, and everything else, stand still', () => {
+    expect(moves('RUNNING')).toBe(true);
+    expect(moves('WORKING')).toBe(true);
+    for (const state of ['FULL', 'BUILDING', 'IDLE', null] as const) expect(moves(state), String(state)).toBe(false);
   });
 
   it('a pump never leaves its size: at most a twentieth taller or shorter', () => {
     for (const t of samples) {
-      const m = workMotion('ALLOY_REFINERY', 'RUNNING', t);
+      const m = workMotion('RUNNING', t);
       expect(Math.abs((m?.stretch ?? 1) - 1)).toBeLessThanOrEqual(0.05);
     }
   });

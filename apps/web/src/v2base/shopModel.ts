@@ -2,6 +2,7 @@ import {
   GRID, commandCenterLevel, footprintOf, isTrap, layoutOf, levelsOf, limitAt, nextDockPrice, validateLayout,
   type BaseDoc, type BaseItemType, type PlacedItem,
 } from '@astera/rules/base2d';
+import { sceneItems, type SceneItem } from './baseView.js';
 
 /**
  * THE SHOP (notebook §10.7, step 4.4c; CoC). What the Command Center allows, counted against what
@@ -45,6 +46,11 @@ function placedOf(id: string, type: BaseItemType, x: number, y: number): PlacedI
   if (isTrap(type)) return { id, kind: 'TRAP', type, x, y };
   if (type === 'ENERGY_WALL') return { id, kind: 'WALL', type, x, y };
   return { id, kind: 'BUILDING', type, x, y };
+}
+
+/** The thing as the scene draws it, at (x, y). */
+export function ghostItem(type: BaseItemType, level: number, x: number, y: number): SceneItem | null {
+  return sceneItems([{ ...placedOf('__ghost', type, x, y), level }])[0] ?? null;
 }
 
 /**

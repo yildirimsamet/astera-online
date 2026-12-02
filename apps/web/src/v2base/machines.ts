@@ -57,14 +57,12 @@ export function machinesOf(doc: BaseDoc, now: number): Machine[] {
   });
 }
 
-/** Where a working thing stands this instant: turned by `yaw`, stretched up by `stretch`. Null: it stands still. */
-export interface Motion { yaw: number; stretch: number }
+/** How a thing moves this instant: stretched up by `stretch`, its gun pointing at `heading`. Null: it stands still. */
+export interface Motion { stretch: number; heading?: number }
 
-/** Pumps at work, a Bastion's gun sweeping on guard. `t` in seconds, each building's own phase added in. */
-export function workMotion(type: BaseItemType, state: MachineState | null, t: number): Motion | null {
-  if (state === 'RUNNING' || state === 'WORKING') return { yaw: 0, stretch: 1 + Math.sin(t * 4.2) * 0.035 };
-  if (type === 'BASTION' && state !== 'BUILDING') return { yaw: Math.sin(t * 0.45) * 0.7, stretch: 1 };
-  return null;
+/** Pumps and yards at work. `t` in seconds, each building's own phase added in. */
+export function workMotion(state: MachineState | null, t: number): Motion | null {
+  return state === 'RUNNING' || state === 'WORKING' ? { stretch: 1 + Math.sin(t * 4.2) * 0.02 } : null;
 }
 
 /** What reached a new level between two looks at the same base (a thing only just read is not a moment). */

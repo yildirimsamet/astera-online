@@ -1,0 +1,105 @@
+import { isBaseItemType, isTrap } from '@astera/rules/base2d';
+import { itemAt, worldToTile, type SceneItem } from './baseView.js';
+import { SPRITES, type SpriteSheet } from './spriteArt.generated.js';
+
+/**
+ * THE PAINTED BASE (notebook §10.9; owner 2026-12-03: every building known at a glance). Each thing is
+ * one picture facing the camera, squared up on its footprint by `tools/v2-base-sprites.py`. This reads
+ * which frame it shows; `SpriteLayer` draws it.
+ */
+const SHEETS: Readonly<Record<string, SpriteSheet>> = SPRITES;
+export const sheetOf = (name: string): SpriteSheet | null => (Object.hasOwn(SHEETS, name) ? SHEETS[name] ?? null : null);
+
+/** Half a tile's diagonal in the paintings' pixels; on the ground it is 1/√2 of a unit. */
+export const PX_PER_HALF_TILE = 50;
+export const UNIT = Math.SQRT1_2 / PX_PER_HALF_TILE;
+
+export type Tier = 1 | 2 | 3;
+/** The levels from which a thing wears its second and third painting. */
+const TIER_FROM: Readonly<Record<string, readonly [number, number]>> = { COMMAND_CENTER: [3, 6] };
+export function tierOf(type: string, level: number): Tier {
+  const [second, third] = TIER_FROM[type] ?? [4, 8];
+  return level >= third ? 3 : level >= second ? 2 : 1;
+}
+
+/** The painted directions round the left half, each an eighth of a turn from the last; the right half is them mirrored. */
+const ROUND: readonly (readonly [string, boolean])[] = [['DL', false], ['D', false], ['DL', true], ['L', true], ['UL', true], ['U', false], ['UL', false], ['L', false]];
+
+/** Which painted direction a gun at `yaw` (0 = down +z, +x a quarter turn on) shows, of those its sheet has. */
+export function gunView(yaw: number, dirs: readonly string[]): { dir: string; flip: boolean } {
+  const turn = (((yaw / (Math.PI / 4)) % 8) + 8) % 8;
+  let best: { dir: string; flip: boolean; off: number } | null = null;
+  for (const [k, [dir, flip]] of ROUND.entries()) {
+    if (!dirs.includes(dir)) continue;
+    const gap = Math.abs(turn - k);
+    const off = Math.min(gap, 8 - gap);
+    if (!best || off < best.off - 1e-9) best = { dir, flip, off };
+  }
+  return { dir: best?.dir ?? 'DL', flip: best?.flip ?? false };
+}
+
+/** What a thing is doing that its picture shows. */
+export interface Live { fill?: number; heading?: number; away?: boolean }
+export interface Look { sheet: string; frame: string; flip: boolean; scale: number }
+
+const DIRS = ['D', 'DL', 'L', 'UL', 'U'] as const;
+const fillName = (fill: number): string => (fill >= 0.85 ? 'FULL' : fill >= 0.2 ? 'HALF' : 'EMPTY');
+
+/** The painting a thing shows; null while it has none. */
+export function lookOf(item: SceneItem, live: Live = {}): Look | null {
+  if (item.kind === 'OBSTACLE') {
+    const sheet = sheetOf('OBSTACLES');
+    return sheet && { sheet: 'OBSTACLES', frame: Object.hasOwn(sheet.frames, item.type) ? item.type : 'DEBRIS', flip: false, scale: 1 };
+  }
+  if (isBaseItemType(item.type) && isTrap(item.type)) {
+    return sheetOf('TRAPS') && { sheet: 'TRAPS', frame: item.ruin ? 'SPENT' : item.type, flip: false, scale: item.size };
+  }
+  const sheet = sheetOf(item.type);
+  if (!sheet) return null;
+  const look = (frame: string, flip = false): Look => ({ sheet: item.type, frame, flip, scale: 1 });
+  if (item.ruin) return look('RUIN');
+  const tier = `T${String(tierOf(item.type, item.level))}`;
+  if (item.type === 'BUILDER_DOCK') return look(live.away ? 'AWAY' : 'HOME');
+  if (Object.hasOwn(sheet.frames, `${tier}_EMPTY`)) return look(`${tier}_${fillName(live.fill ?? 0)}`);
+  const dirs = DIRS.filter((d) => Object.hasOwn(sheet.frames, `${tier}_${d}`));
+  if (dirs.length > 0) {
+    const { dir, flip } = gunView(live.heading ?? outward(item), dirs);
+    return look(`${tier}_${dir}`, flip);
+  }
+  return look(tier);
+}
+
+/** A gun at rest looks out from the base. */
+export const outward = (item: Pick<SceneItem, 'wx' | 'wz'>): number => (item.wx === 0 && item.wz === 0 ? 0 : Math.atan2(item.wx, item.wz));
+
+/** A ground point's place on the screen, in tiles: across, and up. */
+export const onScreen = (wx: number, wz: number): { u: number; v: number } => ({ u: (wx - wz) / Math.SQRT2, v: -(wx + wz) / Math.sqrt(6) });
+
+/** The picture's box on the screen. */
+export function rectOf(item: SceneItem, live: Live = {}): { left: number; right: number; top: number; bottom: number; look: Look } | null {
+  const look = lookOf(item, live);
+  const sheet = look && sheetOf(look.sheet);
+  if (!sheet) return null;
+  const { u, v } = onScreen(item.wx, item.wz);
+  const k = UNIT * look.scale;
+  const left = u - sheet.foot[0] * k;
+  const top = v + sheet.foot[1] * k;
+  return { left, right: left + sheet.cell[0] * k, top, bottom: top - sheet.cell[1] * k, look };
+}
+
+/** How solid a sheet's frame is (0–1) at a fraction of its cell, from its top left. */
+export type MaskOf = (sheet: string, frame: string, x: number, y: number) => number;
+
+/** The thing seen under a ground point: the nearest picture solid there, else whatever holds the tile. */
+export function pickItem(items: readonly SceneItem[], wx: number, wz: number, mask: MaskOf): SceneItem | null {
+  const { u, v } = onScreen(wx, wz);
+  const nearFirst = [...items].sort((a, b) => b.wx + b.wz - (a.wx + a.wz));
+  for (const item of nearFirst) {
+    const r = rectOf(item);
+    if (!r || u < r.left || u > r.right || v > r.top || v < r.bottom) continue;
+    const x = (u - r.left) / (r.right - r.left);
+    if (mask(r.look.sheet, r.look.frame, r.look.flip ? 1 - x : x, (r.top - v) / (r.top - r.bottom)) > 0.5) return item;
+  }
+  const tile = worldToTile(wx, wz);
+  return tile && itemAt(items, tile.tx, tile.ty);
+}

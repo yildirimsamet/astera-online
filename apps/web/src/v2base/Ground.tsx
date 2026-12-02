@@ -1,0 +1,148 @@
+import { useFrame, useLoader, useThree, type ThreeEvent } from '@react-three/fiber';
+import { useLayoutEffect, useMemo, useRef } from 'react';
+import * as THREE from 'three';
+import { GRID } from '@astera/rules/base2d';
+import { TERRAIN_HALF, mineralsAt, noise2, octaves, ramp } from './terrain.js';
+
+/**
+ * THE MOON'S GROUND, AND WHAT LIES FLAT ON IT. Nothing flat reads or writes depth: it is drawn first,
+ * in `LAYER` order, and everything that stands is drawn after it. (Two planes a hair apart fought
+ * over the same depth on a phone and the land flashed while it moved: owner's video, 2026-12-03.)
+ */
+export const LAYER = { ground: -100, worn: -90, mark: -80, slab: -70, grid: -60, reach: -50, foot: -40, shade: -30 } as const;
+
+/** A flat mark: blended, in the first queue, without depth. */
+export const FLAT = {
+  transparent: false, depthTest: false, depthWrite: false, toneMapped: false,
+  blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation,
+} as const;
+
+const DUST = '/assets/v2base/moon-ground.webp';
+/** Tiles one picture of the dust covers. */
+const DUST_SPAN = 16;
+const FIELD = GRID.size / 2;
+
+type Rgb = readonly [number, number, number];
+/** The moon's minerals: grey dust everywhere, iron plains, dark basalt seas and ice, as a real moon's false-colour map. */
+const REGOLITH: Rgb = [116, 121, 132];
+const FIELD_DUST: Rgb = [122, 118, 117];
+const IRON: Rgb = [150, 96, 70];
+const BASALT: Rgb = [64, 70, 92];
+const ICE: Rgb = [136, 176, 198];
+
+function mineralMap(): THREE.CanvasTexture {
+  const px = 1024;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = px;
+  const g = canvas.getContext('2d');
+  if (g) {
+    const img = g.createImageData(px, px);
+    for (let py = 0; py < px; py++) {
+      for (let pxx = 0; pxx < px; pxx++) {
+        const x = (pxx / px) * TERRAIN_HALF * 2 - TERRAIN_HALF;
+        const z = (py / px) * TERRAIN_HALF * 2 - TERRAIN_HALF;
+        const edge = Math.max(Math.abs(x), Math.abs(z)) + (noise2(x / 3, z / 3) - 0.5) * 3;
+        const out = ramp(FIELD - 1, FIELD + 5, edge);
+        const { iron, basalt, ice } = mineralsAt(x, z);
+        const tone = 0.9 + octaves(x / 5 + 3, z / 5 + 1) * 0.2;
+        const far = ramp(FIELD + 20, TERRAIN_HALF, edge);
+        const o = (py * px + pxx) * 4;
+        for (let k = 0; k < 3; k++) {
+          let v = FIELD_DUST[k]! + (REGOLITH[k]! - FIELD_DUST[k]!) * out;
+          v += (IRON[k]! - v) * iron * 0.8;
+          v += (BASALT[k]! - v) * basalt * 0.85;
+          v += (ICE[k]! - v) * ice * 0.8;
+          img.data[o + k] = v * tone * (1 - far * 0.28);
+        }
+        img.data[o + 3] = 255;
+      }
+    }
+    g.putImageData(img, 0, 0);
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
+  return texture;
+}
+
+/** The land: the mineral map under the repeated dust, one draw. While the base is being laid out it dims, so the grid reads. */
+export function GroundPlane({ dim, ...handlers }: {
+  dim: boolean;
+  onPointerDown?: (e: ThreeEvent<PointerEvent>) => void;
+  onPointerMove?: (e: ThreeEvent<PointerEvent>) => void;
+  onPointerUp?: (e: ThreeEvent<PointerEvent>) => void;
+  onPointerLeave?: () => void;
+}) {
+  const source = useLoader(THREE.TextureLoader, DUST);
+  const level = useRef({ value: 0 });
+  const gl = useThree((s) => s.gl);
+  const material = useMemo(() => {
+    const dust = source.clone();
+    dust.wrapS = dust.wrapT = THREE.RepeatWrapping;
+    dust.anisotropy = gl.capabilities.getMaxAnisotropy();
+    dust.needsUpdate = true;
+    const m = new THREE.MeshLambertMaterial({ map: mineralMap(), depthWrite: false, depthTest: false });
+    m.onBeforeCompile = (shader) => {
+      shader.uniforms.uDust = { value: dust };
+      shader.uniforms.uDim = level.current;
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nuniform sampler2D uDust;\nuniform float uDim;')
+        .replace('#include <map_fragment>', `#include <map_fragment>
+          vec2 dustUv = vMapUv * ${((TERRAIN_HALF * 2) / DUST_SPAN).toFixed(3)};
+          float dust = texture2D(uDust, dustUv).g * 0.6 + texture2D(uDust, dustUv * 0.37 + 0.3).g * 0.4;
+          diffuseColor.rgb *= 1.0 + (dust - 0.69) * 2.6;`)
+        .replace('#include <opaque_fragment>', `outgoingLight = mix(outgoingLight, outgoingLight * vec3(0.30, 0.36, 0.50), uDim);
+          #include <opaque_fragment>`);
+    };
+    return m;
+  }, [source, gl]);
+  useLayoutEffect(() => () => { material.map?.dispose(); material.dispose(); }, [material]);
+  useFrame((_, dt) => {
+    const want = dim ? 1 : 0;
+    const now = level.current.value;
+    if (now !== want) level.current.value = Math.abs(want - now) < 0.01 ? want : now + (want - now) * (1 - Math.exp(-dt * 12));
+  });
+  return (
+    <mesh receiveShadow renderOrder={LAYER.ground} rotation-x={-Math.PI / 2} material={material} {...handlers}>
+      <planeGeometry args={[TERRAIN_HALF * 2, TERRAIN_HALF * 2]} />
+    </mesh>
+  );
+}
+
+/** The tile grid, bright on the dimmed land, the buildable part framed. Only while placing or moving. */
+function gridTexture(): THREE.CanvasTexture {
+  const px = 48;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = GRID.size * px;
+  const g = canvas.getContext('2d');
+  if (g) {
+    const inner = GRID.buildMin * px;
+    const span = (GRID.buildMax - GRID.buildMin + 1) * px;
+    g.fillStyle = 'rgba(120, 170, 255, 0.10)';
+    g.fillRect(inner, inner, span, span);
+    g.strokeStyle = 'rgba(190, 216, 255, 0.50)';
+    g.lineWidth = 2.5;
+    for (let i = GRID.buildMin; i <= GRID.buildMax + 1; i++) {
+      g.beginPath(); g.moveTo(i * px, inner); g.lineTo(i * px, inner + span); g.stroke();
+      g.beginPath(); g.moveTo(inner, i * px); g.lineTo(inner + span, i * px); g.stroke();
+    }
+    g.strokeStyle = 'rgba(255, 180, 60, 0.95)';
+    g.lineWidth = 7;
+    g.strokeRect(inner, inner, span, span);
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 8;
+  return texture;
+}
+
+export function GridLines() {
+  const texture = useMemo(gridTexture, []);
+  useLayoutEffect(() => () => { texture.dispose(); }, [texture]);
+  return (
+    <mesh renderOrder={LAYER.grid} rotation-x={-Math.PI / 2} raycast={() => undefined}>
+      <planeGeometry args={[GRID.size, GRID.size]} />
+      <meshBasicMaterial map={texture} {...FLAT} />
+    </mesh>
+  );
+}

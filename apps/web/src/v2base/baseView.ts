@@ -25,6 +25,8 @@ export interface SceneItem {
   yaw: number;
   /** Drawn this many times its model's size (rubble spreads over what fell). */
   scale?: number;
+  /** It has fallen: its wreck is drawn. */
+  ruin?: boolean;
 }
 
 export function tileCentre(x: number, y: number, size: number): { wx: number; wz: number } {

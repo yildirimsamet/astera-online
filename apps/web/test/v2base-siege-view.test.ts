@@ -28,7 +28,7 @@ describe('v2 live raid field', () => {
     const wallTile = s.walls.findIndex((hp) => hp > 0);
     s.walls[wallTile] = 0;
     const items = fieldItems(layout, s);
-    expect(items.find((i) => i.id === b.id)).toMatchObject({ node: RUBBLE, scale: b.size / 2 });
+    expect(items.find((i) => i.id === b.id)).toMatchObject({ ruin: true, node: RUBBLE, scale: b.size / 2 });
     const wallId = layout.find((i) => i.kind === 'WALL' && i.y * 42 + i.x === wallTile)!.id;
     expect(items.some((i) => i.id === wallId)).toBe(false);
   });
@@ -197,11 +197,12 @@ describe('v2 live raid: what turns and what is hit (5.7)', () => {
 });
 
 describe('v2 live raid: how a building moves in battle (5.7)', () => {
-  it('a Bastion swings to its target, a tower stays; one struck dips and comes back', () => {
+  it('a Bastion and a Harpoon swing to their target, a Mortar stays; one struck dips and comes back', () => {
     const s = fresh();
     const items = fieldItems(layout, s);
     const bastion = items.find((i) => i.type === 'BASTION')!;
-    const tower = items.find((i) => i.type === 'HARPOON')!;
+    const tower = items.find((i) => i.type === 'MORTAR')!;
+    const harpoon = items.find((i) => i.type === 'HARPOON')!;
     s.units.push({ idx: 0, team: 'ATTACK', ship: 'SWARM', level: 1, drop: 0, x: 3, y: 4, hp: 10, maxHp: 10, alive: true, speed: 1, range: 1,
       attackTicks: 30, hitDamage: 1, splash: 0, jumper: false, prefersDefense: false, wallMult: 1, healer: false, stealth: 0, blowEffect: null, cooldown: 0, target: null });
     for (const b of s.buildings) if (b.isDefense) b.targetIdx = 0;
@@ -209,7 +210,8 @@ describe('v2 live raid: how a building moves in battle (5.7)', () => {
     let at = null;
     for (let t = 0; t < 2; t += 0.02) at = m.of(s)(bastion, t, 0);
     const gun = s.buildings.find((b) => b.id === bastion.id)!;
-    expect(at?.yaw).toBeCloseTo(Math.atan2(3 - gun.cx, 4 - gun.cy), 1);
+    expect(at?.heading).toBeCloseTo(Math.atan2(3 - gun.cx, 4 - gun.cy), 1);
+    expect(m.of(s)(harpoon, 1, 0)?.heading).toBeDefined();
     expect(m.of(s)(tower, 1, 0)).toBeNull();
     m.hit(tower.id, 1000);
     expect(m.of(s)(tower, 1, 1030)?.stretch).toBeLessThan(1);

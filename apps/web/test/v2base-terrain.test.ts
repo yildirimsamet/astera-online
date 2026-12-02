@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GRID } from '@astera/rules/base2d';
-import { ROCK_KINDS, TERRAIN_HALF, borderRocks, rockQuads, spriteOf, viewClamp, viewHalf, zoomRange } from '../src/v2base/terrain.js';
+import { ROCK_KINDS, TERRAIN_HALF, borderRocks, mineralsAt, rockQuads, rockTint, spriteOf, viewClamp, viewHalf, zoomRange } from '../src/v2base/terrain.js';
 
 /**
  * v2 STEP 5.4 (notebook 10.8; owner 2026-12-02 "uzay boşluğunda duruyor gibi olmamalı… alanın
@@ -23,15 +23,19 @@ function viewOnLand(x: number, z: number, half: { across: number; deep: number }
 }
 
 describe('v2 base terrain: the camera stays over land', () => {
-  it('zooms out far enough to see the whole field across a phone, never so far the land ends', () => {
-    for (const [w, h] of [[350, 740], [390, 844], [1440, 900], [768, 1024]] as const) {
+  it('zooms out to a base still worth looking at, never to a speck or past the land (owner 2026-12-03: "fazla zoom-out olmasın")', () => {
+    for (const [w, h] of [[350, 740], [390, 844], [412, 915], [1440, 900], [768, 1024]] as const) {
       const zoom = zoomRange(w, h);
+      const name = `${String(w)}×${String(h)}`;
       const wide = viewHalf(w, h, zoom.min);
-      expect(wide.across, `${String(w)}×${String(h)} sees the field across`).toBeGreaterThanOrEqual(FIELD * Math.SQRT2 * 0.98);
-      expect(viewOnLand(0, 0, wide), `${String(w)}×${String(h)} at its widest`).toBe(true);
+      // A 3-tile building is never under 34 px wide on screen.
+      expect(zoom.min * 3 * Math.SQRT2, `${name} building at its smallest`).toBeGreaterThanOrEqual(34);
+      expect(viewOnLand(0, 0, wide), `${name} at its widest`).toBe(true);
       expect(zoom.start).toBeGreaterThan(zoom.min);
       expect(zoom.max).toBeGreaterThan(zoom.start);
     }
+    // A desk sees the whole field at once.
+    expect(viewHalf(1440, 900, zoomRange(1440, 900).min).deep).toBeGreaterThanOrEqual(FIELD * Math.SQRT2 * 0.98);
   });
 
   it('holds the view on the land wherever the finger drags it, at any zoom', () => {
@@ -95,5 +99,35 @@ describe('v2 base terrain: the land round the field', () => {
       expect(v).toBeGreaterThanOrEqual(last - 1e-3);
       last = v;
     }
+  });
+});
+
+describe('v2 land: more than one grey (owner 2026-12-03)', () => {
+  it('the field is plain dust; outside it iron, basalt and ice each cover a fair share and the rest stays dust', () => {
+    for (const [x, z] of [[0, 0], [15, -15], [-18, 18]] as const) expect(mineralsAt(x, z)).toEqual({ iron: 0, basalt: 0, ice: 0 });
+    const share = { iron: 0, basalt: 0, ice: 0, dust: 0 };
+    let n = 0;
+    for (let x = -60; x <= 60; x += 2) for (let z = -60; z <= 60; z += 2) {
+      if (Math.max(Math.abs(x), Math.abs(z)) < 28) continue;
+      const m = mineralsAt(x, z);
+      n++;
+      if (m.iron > 0.5) share.iron++;
+      else if (m.basalt > 0.5) share.basalt++;
+      else if (m.ice > 0.5) share.ice++;
+      else share.dust++;
+    }
+    for (const k of ['iron', 'basalt', 'ice'] as const) expect(share[k] / n, k).toBeGreaterThan(0.07);
+    expect(share.dust / n).toBeGreaterThan(0.2);
+  });
+
+  it('a rock wears the colour of the ground it stands on', () => {
+    const rocks = borderRocks(7);
+    const tints = rocks.map((r) => rockTint(r));
+    for (const t of tints) for (const c of t) { expect(c).toBeGreaterThan(0.2); expect(c).toBeLessThanOrEqual(1.1); }
+    const red = tints.filter((t) => t[0] > t[2] * 1.15).length;
+    const blue = tints.filter((t) => t[2] > t[0] * 1.08).length;
+    expect(red).toBeGreaterThan(rocks.length * 0.06);
+    expect(blue).toBeGreaterThan(rocks.length * 0.06);
+    expect(rockQuads(rocks).color.length).toBe(rocks.length * 12);
   });
 });

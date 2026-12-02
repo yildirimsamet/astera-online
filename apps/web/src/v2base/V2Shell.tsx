@@ -24,10 +24,12 @@ import { PracticeRaidScreen } from './PracticeRaidScreen.js';
 import { readFlags, tutorialOn, tutorialStep, writeFlags, type TutorialFlags, type TutorialStep } from './tutorial.js';
 import { incomingAlarm, myRaid, nextRefresh, raidStatus } from './raidModel.js';
 import { PlacementBar } from './PlacementBar.js';
-import { fitsAt, freeSpot, ghostOrigin, nextWallSpot } from './shopModel.js';
-import { modelNode } from './kitModels.js';
+import { fitsAt, freeSpot, ghostItem, ghostOrigin, nextWallSpot } from './shopModel.js';
+import { pickItem } from './spriteModel.js';
+import { maskAt } from './SpriteLayer.js';
+import { spriteLive } from './spriteLive.js';
 import type { Ghost } from './BaseScene.js';
-import { itemAt, reachOf, sceneItems, type SceneItem } from './baseView.js';
+import { reachOf, sceneItems, type SceneItem } from './baseView.js';
 import { cardOf } from './cardModel.js';
 import { refusalKey } from './names.js';
 import { useBaseCommand, type Refusal } from './useBaseCommand.js';
@@ -133,10 +135,8 @@ export function V2Shell() {
   const machines = machinesOf(settled, now);
   const stateOf = new Map(machines.map((m) => [m.id, m.state]));
   const motion = (item: SceneItem, seconds: number) => {
-    if (!isBaseItemType(item.type)) return null;
-    const work = workMotion(item.type, stateOf.get(item.id) ?? null, seconds);
     const up = raised.find((r) => r.id === item.id);
-    return up ? { yaw: work?.yaw ?? 0, stretch: popStretch(performance.now() - up.at) } : work;
+    return up ? { stretch: popStretch(performance.now() - up.at) } : workMotion(stateOf.get(item.id) ?? null, seconds);
   };
   /** Pressed over the roof: the stock is the commander's at once, and it is seen going there. */
   const collect = (id: string, from: DOMRect) => {
@@ -149,10 +149,14 @@ export function V2Shell() {
   };
   const card = selectedId === null ? null : cardOf(settled, selectedId, now);
   const selected = card ? items.find((i) => i.id === card.id) ?? null : null;
-  const ghost: Ghost | null = placing && {
-    node: modelNode(placing.type, placing.level), x: placing.x, y: placing.y, size: footprintOf(placing.type),
-    fits: fitsAt(settled, placing.type, placing.x, placing.y, placing.moving), reach: reachOf(placing.type),
+  const held = placing && ghostItem(placing.type, placing.level, placing.x, placing.y);
+  const ghost: Ghost | null = placing && held && { item: held, fits: fitsAt(settled, placing.type, placing.x, placing.y, placing.moving), reach: reachOf(placing.type) };
+  const pickUp = (item: SceneItem) => {
+    if (!isBaseItemType(item.type)) return;
+    haptic('tap');
+    setPlacing({ type: item.type, x: item.x, y: item.y, moving: item.id, level: item.level });
   };
+  const live = spriteLive(settled, machines, now);
   const shown = placing?.moving ? items.filter((i) => i.id !== placing.moving) : items;
   const dragTo = ({ tx, ty }: { tx: number; ty: number }) => {
     if (!placing) return;
@@ -202,9 +206,10 @@ export function V2Shell() {
   ];
   return (
     <div className="v2-shell">
-      <BaseScene items={shown} busy={busyIds(settled, now)} motion={motion} selected={selected ?? marked} ghost={ghost} onGhostDrag={dragTo} onTapTile={({ tx, ty }) => {
-        if (placing) { dragTo({ tx, ty }); return; }
-        const hit = itemAt(items, tx, ty);
+      <BaseScene items={shown} busy={busyIds(settled, now)} live={live} motion={motion} selected={selected ?? marked} ghost={ghost} onGhostDrag={dragTo}
+        onGrab={selected && selected.kind !== 'OBSTACLE' ? () => { pickUp(selected); } : undefined} onTapTile={(tile, at) => {
+        if (placing) { dragTo(tile); return; }
+        const hit = pickItem(items, at.wx, at.wz, maskAt);
         if (hit) { playSound('tap'); haptic('tap'); }
         setSelectedId(hit?.id ?? null);
       }}>
@@ -287,7 +292,7 @@ export function V2Shell() {
             onInfo={card.level > 0 && isBaseItemType(card.type) ? () => { setInfo({ type: card.type, level: card.level }); } : undefined}
             onMove={() => {
               const item = items.find((i) => i.id === card.id);
-              if (item && isBaseItemType(item.type)) setPlacing({ type: item.type, x: item.x, y: item.y, moving: item.id, level: item.level });
+              if (item) pickUp(item);
             }}
             onClose={() => { setSelectedId(null); }} />
         </div>
