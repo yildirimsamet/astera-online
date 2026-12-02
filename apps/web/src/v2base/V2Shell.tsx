@@ -1,10 +1,10 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { footprintOf, isBaseItemType, layoutOf, settleDoc, type BaseCommand, type BaseItemType } from '@astera/rules/base2d';
 import { useApi } from '../api/context.js';
 import { keys } from '../api/keys.js';
-import { Banner, GameButton, ResourceHud, StatusChip, type HudResource } from '../game-ui/index.js';
+import { Banner, GameButton, ResourceHud, RoundButton, StatusChip, TimerPlate, type HudResource } from '../game-ui/index.js';
 import { haptic } from '../lib/haptics.js';
 import { playSound } from '../lib/sound.js';
 import { full, stock as figure } from '../lib/format.js';
@@ -16,6 +16,8 @@ import { BuildingCard } from './BuildingCard.js';
 import { ShopSheet } from './ShopSheet.js';
 import { ArmySheet, type ArmyTab } from './ArmySheet.js';
 import { armyView } from './armyModel.js';
+import { RaidSheet } from './RaidSheet.js';
+import { incomingAlarm, myRaid, nextRefresh, raidStatus } from './raidModel.js';
 import { PlacementBar } from './PlacementBar.js';
 import { fitsAt, freeSpot, ghostOrigin } from './shopModel.js';
 import { modelNode } from './kitModels.js';
@@ -59,7 +61,27 @@ export function V2Shell() {
   const [shopOpen, setShopOpen] = useState(false);
   const [armyTab, setArmyTab] = useState<ArmyTab | null>(null);
   const [placing, setPlacing] = useState<{ type: BaseItemType; x: number; y: number; moving?: string; level: number } | null>(null);
+  const [raidOpen, setRaidOpen] = useState(false);
   const [refusal, setRefusal] = useState<Refusal | null>(null);
+  const client = useQueryClient();
+  const raidsQuery = useQuery({ queryKey: keys.v2Raids, queryFn: () => api.v2Raids(), refetchInterval: 30_000 });
+  const raids = raidsQuery.data ?? [];
+  const nextLeg = clock ? nextRefresh(raids, now) : null;
+  useEffect(() => {
+    if (nextLeg === null || !clock) return;
+    const timer = window.setTimeout(() => {
+      void client.invalidateQueries({ queryKey: keys.v2Raids });
+      void client.invalidateQueries({ queryKey: keys.v2Base });
+    }, Math.max(0, nextLeg - clock(Date.now())) + 400);
+    return () => { window.clearTimeout(timer); };
+  }, [nextLeg, clock, client]);
+  const alarm = incomingAlarm(raids, now);
+  const alarmId = alarm?.id ?? null;
+  useEffect(() => {
+    if (alarmId === null) return;
+    playSound('alert');
+    haptic('warn');
+  }, [alarmId]);
   const onRefused = useCallback((r: Refusal) => {
     playSound('refuse');
     haptic('warn');
@@ -112,6 +134,9 @@ export function V2Shell() {
         : { kind: 'PLACE', type: placing.type, x: placing.x, y: placing.y };
     if (send(cmd)) { playSound('weld'); setPlacing(null); }
   };
+  const mine = myRaid(raids);
+  const mineStatus = mine && raidStatus(mine, now);
+  const calm = !placing && !card && !armyTab && !shopOpen && !raidOpen;
   const have = { alloy: settled.econ.resources.ALLOY, crystal: settled.econ.resources.CRYSTAL, deuterium: settled.econ.resources.DEUTERIUM, gem: settled.econ.gems };
   const pills: HudResource[] = [
     ...hud.resources.map((r): HudResource => ({
@@ -153,16 +178,31 @@ export function V2Shell() {
             onConfirm={confirm} onCancel={() => { setPlacing(null); }} />
         </div>
       )}
-      {!placing && !card && !armyTab && !shopOpen && (
-        <div className="v2-shell__actions v2-shell__actions--left">
-          <GameButton tone="steel" glyph="rocket" onPress={() => { setArmyTab('SHIPYARD'); }}>{t('base2.army.open')}</GameButton>
+      {alarm && (
+        <div className="v2-shell__alarm">
+          <Banner variant="strip" tone="hostile" glyph="attack" role="alert" title={t(`base2.raid.incoming.${alarm.phase}`)}
+            {...(alarm.endsAt !== null ? { body: <span className="gk-num">{countdown(Math.max(0, alarm.endsAt - now))}</span> } : {})} />
         </div>
       )}
+      {calm && mine && mineStatus && (
+        <div className="v2-shell__raid">
+          <TimerPlate tone="hostile" glyph="attack" remaining={mineStatus.endsAt === null ? 0 : Math.max(0, mineStatus.endsAt - now)} total={mineStatus.totalMs}
+            time={mineStatus.endsAt === null ? '' : countdown(Math.max(0, mineStatus.endsAt - now))} title={t(`base2.raid.phase.${mineStatus.phase}`)}
+            label={t('base2.raid.status')} onPress={() => { setRaidOpen(true); }} />
+        </div>
+      )}
+      {calm && (
+        <div className="v2-shell__actions v2-shell__actions--left">
+          <GameButton tone="danger" glyph="attack" onPress={() => { setRaidOpen(true); }}>{t('base2.raid.open')}</GameButton>
+          <RoundButton glyph="rocket" label={t('base2.army.open')} onPress={() => { setArmyTab('SHIPYARD'); }} />
+        </div>
+      )}
+      {raidOpen && <RaidSheet doc={settled} raid={mine} now={now} onRefused={onRefused} onClose={() => { setRaidOpen(false); }} />}
       {armyTab && (
         <ArmySheet view={armyView(settled, now)} now={now} tab={armyTab} held={have} onTab={setArmyTab}
           onCommand={(cmd) => { if (send(cmd) && cmd.kind === 'TRAIN') playSound('weld'); }} onClose={() => { setArmyTab(null); }} />
       )}
-      {!placing && !card && !armyTab && !shopOpen && (
+      {calm && (
         <div className="v2-shell__actions">
           <GameButton tone="action" glyph="crate" onPress={() => { setShopOpen(true); }}>{t('base2.shop.open')}</GameButton>
         </div>

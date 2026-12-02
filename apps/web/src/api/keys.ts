@@ -19,6 +19,8 @@ export const keys = {
   returnStatus: ['return-status'],
   servers: ['servers'],
   v2Base: ['v2', 'base'],
+  v2Raids: ['v2', 'raids'],
+  v2RaidTargets: ['v2', 'raids', 'targets'],
   season: ['season'],
   planets: ['planets'],
   mainSky: ['main-sky'],

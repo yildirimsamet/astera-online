@@ -35,4 +35,17 @@
   right: var(--gk-gutter);
   bottom: calc(env(safe-area-inset-bottom, 0px) + var(--gk-s3));
 }
-.v2-shell__actions--left { right: auto; left: var(--gk-gutter); }
+.v2-shell__actions--left { right: auto; left: var(--gk-gutter); display: flex; align-items: center; gap: var(--gk-s2); }
+.v2-shell__alarm {
+  position: absolute;
+  z-index: 4;
+  top: calc(env(safe-area-inset-top, 0px) + 96px);
+  right: var(--gk-gutter);
+  left: var(--gk-gutter);
+}
+.v2-shell__raid {
+  position: absolute;
+  z-index: 3;
+  left: var(--gk-gutter);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + var(--gk-s3) + 56px);
+}

@@ -40,3 +40,35 @@ export const baseViewSchema = z.object({
   doc: baseDocSchema,
 });
 export type BaseViewWire = z.infer<typeof baseViewSchema>;
+
+/** Bases the commander may raid now (`GET /api/v2/raids/targets`). */
+export const raidTargetsSchema = z.array(z.object({ id: z.string(), name: z.string(), km: z.number(), trophies: z.number(), flightSec: z.number() }));
+export type RaidTarget = z.infer<typeof raidTargetsSchema>[number];
+
+const raidResource = z.object({ ALLOY: z.number(), CRYSTAL: z.number(), DEUTERIUM: z.number() });
+/** One raid as either side sees it (`apps/server/src/services/v2/raids.ts` `raidView`); the defender is not sent the fleet. */
+export const raidViewSchema = z.object({
+  id: z.string(),
+  role: z.enum(['ATTACKER', 'DEFENDER']),
+  status: z.enum(['IN_FLIGHT', 'ORBIT_READY', 'SCOUTING', 'ACTIVE', 'RESOLVED', 'RETURNING', 'COMPLETED', 'ABORTED']),
+  flightSec: z.number(),
+  launchedAt: z.string(),
+  arrivesAt: z.string(),
+  orbitExpiresAt: z.string().nullable(),
+  returnArrivesAt: z.string().nullable(),
+  aborted: z.enum(['SHIELDED', 'RECALLED', 'EXPIRED']).nullable(),
+  result: z.object({
+    aborted: z.enum(['SHIELDED', 'RECALLED', 'EXPIRED']).optional(),
+    survivors: z.array(armyShip).optional(),
+    stars: z.number().optional(),
+    percent: z.number().optional(),
+    commandCenterDestroyed: z.boolean().optional(),
+    loot: raidResource.optional(),
+    trophies: z.number().optional(),
+    defenderTrophies: z.number().optional(),
+    ticks: z.number().optional(),
+  }).nullable(),
+  fleet: z.array(armyShip).optional(),
+});
+export type RaidView = z.infer<typeof raidViewSchema>;
+export const raidListSchema = z.array(raidViewSchema);

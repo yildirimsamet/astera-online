@@ -46,9 +46,9 @@ import { createNativeAuthTransport, isSessionPath, type AuthTransport } from '..
 import { CHAT_MEDIA } from '@astera/rules';
 import { adminChatScopesSchema, adminPlayersSchema, adminMuteSchema, adminMaskSchema, type AdminMuteInput, type AdminMaskInput } from './adminSchemas.js';
 import { authCapabilitiesSchema } from './starterSchemas.js';
-import { baseViewSchema } from './v2Schemas.js';
+import { baseViewSchema, raidListSchema, raidTargetsSchema, raidViewSchema } from './v2Schemas.js';
 import { commandRequest } from './v2Commands.js';
-import type { BaseCommand } from '@astera/rules/base2d';
+import type { BaseCommand, ShipType } from '@astera/rules/base2d';
 import { adminDeletionQueueSchema, adminDeletionCompletedSchema, adminDeletionMediaSchema, adminStarterSchema } from './adminSchemas.js';
 import {
   tradeRecallSchema,
@@ -704,6 +704,11 @@ export class Api {
 
   commanderShip = () => this.send('/api/commander-ship', commanderShipSchema);
   /** v2 (plan §6.2): the commander's base, opened on first call. A v1 server answers 404. */
+  v2RaidTargets = () => this.send('/api/v2/raids/targets', raidTargetsSchema);
+  v2Raids = () => this.send('/api/v2/raids', raidListSchema);
+  v2LaunchRaid = (targetId: string, ships: Partial<Record<ShipType, number>>) =>
+    this.send('/api/v2/raids/launch', raidViewSchema, { method: 'POST', body: { targetId, ships } });
+  v2AbortRaid = (id: string) => this.send(`/api/v2/raids/${encodeURIComponent(id)}/abort`, raidViewSchema, { method: 'POST', body: {} });
   v2Base = () => this.send('/api/v2/base', baseViewSchema);
 
   /** v2: one base command (place, move, upgrade, finish, collect, buy a dock, clear); answers with the new base. */
