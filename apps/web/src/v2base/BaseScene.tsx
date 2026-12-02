@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { GRID } from '@astera/rules/base2d';
-import { clampTarget, groupByNode, worldToTile, zoomLimits, type SceneItem } from './baseView.js';
+import { clampTarget, groupByNode, reachOf, worldToTile, zoomLimits, type SceneItem } from './baseView.js';
 
 /**
  * THE 3D BASE (owner 2026-12-02: tilted orthographic camera, Synty kit). The camera looks down
@@ -27,9 +27,11 @@ const SELF = '#2ee6c8';
 /** `--gk-good` / `--gk-hostile`: fits here, or not. */
 const FITS = '#7be05a';
 const BLOCKED = '#ff5a5a';
+/** The range circle: a pale line, as CoC draws it. */
+const REACH = '#e8f1ff';
 
 /** A thing being placed or moved: where its footprint would go and whether it fits there. */
-export interface Ghost { node: string; x: number; y: number; size: number; fits: boolean }
+export interface Ghost { node: string; x: number; y: number; size: number; fits: boolean; reach?: { max: number; min: number } | null }
 interface Tile { tx: number; ty: number }
 interface Props {
   items: readonly SceneItem[];
@@ -43,6 +45,7 @@ interface Props {
 }
 
 export function BaseScene({ items, selected = null, ghost = null, onTapTile, onGhostDrag, children }: Props) {
+  const selectedReach = selected ? reachOf(selected.type) : null;
   return (
     <Canvas dpr={[1, 2]} gl={{ antialias: true }} style={{ touchAction: 'none' }}>
       <color attach="background" args={[SPACE]} />
@@ -51,6 +54,8 @@ export function BaseScene({ items, selected = null, ghost = null, onTapTile, onG
       <directionalLight position={[-18, 30, 10]} intensity={2.1} />
       <Ground onTapTile={onTapTile} ghost={ghost} onGhostDrag={onGhostDrag} />
       {selected && !ghost && <Selection item={selected} />}
+      {selected && !ghost && selectedReach && <Reach x={selected.wx} z={selected.wz} reach={selectedReach} />}
+      {ghost?.reach && <Reach x={ghost.x + ghost.size / 2 - GRID.size / 2} z={ghost.y + ghost.size / 2 - GRID.size / 2} reach={ghost.reach} />}
       <Suspense fallback={null}>
         <Kit items={items} ghost={ghost} />
       </Suspense>
@@ -220,6 +225,29 @@ function Selection({ item }: { item: SceneItem }) {
       <ringGeometry args={[half * Math.SQRT2, (half + edge) * Math.SQRT2, 4, 1]} />
       <meshBasicMaterial color={SELF} transparent opacity={0.9} depthWrite={false} />
     </mesh>
+  );
+}
+
+/** Where a defense reaches (CoC's range circle): a faint disc with an edge, and the Mortar's blind ring inside. */
+function Reach({ x, z, reach }: { x: number; z: number; reach: { max: number; min: number } }) {
+  const line = 0.08;
+  return (
+    <group position={[x, 0.035, z]} rotation-x={-Math.PI / 2}>
+      <mesh>
+        <circleGeometry args={[reach.max, 64]} />
+        <meshBasicMaterial color={REACH} transparent opacity={0.08} depthWrite={false} />
+      </mesh>
+      <mesh>
+        <ringGeometry args={[reach.max - line, reach.max, 96]} />
+        <meshBasicMaterial color={REACH} transparent opacity={0.7} depthWrite={false} />
+      </mesh>
+      {reach.min > 0 && (
+        <mesh>
+          <ringGeometry args={[reach.min - line, reach.min, 64]} />
+          <meshBasicMaterial color={BLOCKED} transparent opacity={0.6} depthWrite={false} />
+        </mesh>
+      )}
+    </group>
   );
 }
 

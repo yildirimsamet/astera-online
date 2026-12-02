@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { layoutOf, starterBase, type LayoutItem } from '@astera/rules/base2d';
 import { sampleKm5Base } from '@astera/rules/siege2d';
-import { clampTarget, groupByNode, itemAt, sceneItems, tileCentre, worldToTile, zoomLimits } from '../src/v2base/baseView.js';
+import { clampTarget, groupByNode, itemAt, reachOf, sceneItems, tileCentre, worldToTile, zoomLimits } from '../src/v2base/baseView.js';
 
 /**
  * v2 STEP 4.2 (notebook §10.7). The 3D base: field tile (x, y) maps to world (x, z) with the
@@ -75,3 +75,14 @@ describe('v2 base view', () => {
     expect(clampTarget(3, 4)).toEqual({ x: 3, z: 4 });
   });
 });
+
+describe('v2 defense reach', () => {
+  it('reads how far a defense shoots, in tiles from its centre, as the siege measures it', () => {
+    expect(reachOf('BASTION')).toEqual({ max: 9, min: 0 });
+    expect(reachOf('MORTAR')).toEqual({ max: 11, min: 4 });
+    expect(reachOf('ARC_PYLON')).toEqual({ max: 7, min: 0 });
+    expect(reachOf('ALLOY_STORAGE')).toBeNull();
+    expect(reachOf('PLASMA_MINE')).toBeNull();
+  });
+});
+

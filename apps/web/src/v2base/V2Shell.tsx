@@ -27,7 +27,7 @@ import { PlacementBar } from './PlacementBar.js';
 import { fitsAt, freeSpot, ghostOrigin } from './shopModel.js';
 import { modelNode } from './kitModels.js';
 import type { Ghost } from './BaseScene.js';
-import { itemAt, sceneItems } from './baseView.js';
+import { itemAt, reachOf, sceneItems } from './baseView.js';
 import { cardOf } from './cardModel.js';
 import { refusalKey } from './names.js';
 import { useBaseCommand, type Refusal } from './useBaseCommand.js';
@@ -127,7 +127,7 @@ export function V2Shell() {
   const selected = card ? items.find((i) => i.id === card.id) ?? null : null;
   const ghost: Ghost | null = placing && {
     node: modelNode(placing.type, placing.level), x: placing.x, y: placing.y, size: footprintOf(placing.type),
-    fits: fitsAt(settled, placing.type, placing.x, placing.y, placing.moving),
+    fits: fitsAt(settled, placing.type, placing.x, placing.y, placing.moving), reach: reachOf(placing.type),
   };
   const shown = placing?.moving ? items.filter((i) => i.id !== placing.moving) : items;
   const dragTo = ({ tx, ty }: { tx: number; ty: number }) => {

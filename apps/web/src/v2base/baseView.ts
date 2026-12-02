@@ -1,4 +1,4 @@
-import { GRID, footprintOf, isBaseItemType, type LayoutItem } from '@astera/rules/base2d';
+import { COC_BUILDINGS, GRID, footprintOf, isBaseItemType, type LayoutItem } from '@astera/rules/base2d';
 import { KIT_OBSTACLES, modelNode } from './kitModels.js';
 
 /**
@@ -87,4 +87,10 @@ export function zoomLimits(widthPx: number): { min: number; start: number; max: 
 export function clampTarget(x: number, z: number): { x: number; z: number } {
   const clamp = (v: number) => Math.min(HALF, Math.max(-HALF, v));
   return { x: clamp(x), z: clamp(z) };
+}
+
+/** How far a defense shoots, in tiles from its centre (the siege's measure); null for anything that does not. */
+export function reachOf(type: string): { max: number; min: number } | null {
+  const combat = Object.hasOwn(COC_BUILDINGS, type) ? Object.entries(COC_BUILDINGS).find(([id]) => id === type)?.[1].combat : undefined;
+  return combat ? { max: combat.range / 100, min: combat.minRange / 100 } : null;
 }
