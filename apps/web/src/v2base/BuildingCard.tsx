@@ -1,0 +1,85 @@
+import { useTranslation } from 'react-i18next';
+import type { BaseCommand, StoredResource } from '@astera/rules/base2d';
+import { ContextCard, CostLine, GameButton, type GlyphId } from '../game-ui/index.js';
+import { countdown } from '../lib/time.js';
+import type { Card } from './cardModel.js';
+import { itemKey, refusalKey } from './names.js';
+
+/**
+ * THE TAPPED THING'S CARD (notebook §10.7, step 4.4). Its name and level, the clock of a running
+ * upgrade, and the one or two presses that matter now: collect, upgrade, finish with gems, clear.
+ * A press the rules would refuse says why on its face (`disabledReason`).
+ */
+/** A price in one resource as the kit's cost line reads it. */
+function costOf(resource: string, amount: number): { alloy: number; crystal: number; deuterium?: number; gem?: number } {
+  switch (resource) {
+    case 'ALLOY': return { alloy: amount, crystal: 0 };
+    case 'CRYSTAL': return { alloy: 0, crystal: amount };
+    case 'DEUTERIUM': return { alloy: 0, crystal: 0, deuterium: amount };
+    case 'GEMS': return { alloy: 0, crystal: 0, gem: amount };
+    default: return { alloy: 0, crystal: 0 };
+  }
+}
+
+const GLYPH: Partial<Record<string, GlyphId>> = {
+  COMMAND_CENTER: 'home', ENERGY_WALL: 'shield', BASTION: 'target', HARPOON: 'target', MORTAR: 'target', THORN: 'target', ARC_PYLON: 'target',
+  PLASMA_MINE: 'mine', PULSE_SPRING: 'mine', EMP_TRAP: 'mine', SHIPYARD: 'rocket', FLEET_HANGAR: 'bay', GARRISON_BAY: 'bay', CLAN_HANGAR: 'bay',
+  RESEARCH_LAB: 'flask', BUILDER_DOCK: 'repair', ASTEROID: 'asteroid',
+};
+
+interface Props {
+  card: Card;
+  now: number;
+  held: Record<StoredResource, number>;
+  gems: number;
+  onCommand: (cmd: BaseCommand) => void;
+  onClose: () => void;
+}
+
+export function BuildingCard({ card, now, held, gems, onCommand, onClose }: Props) {
+  const { t } = useTranslation();
+  const have = { alloy: held.ALLOY, crystal: held.CRYSTAL, deuterium: held.DEUTERIUM, gem: gems };
+  const why = (code: string | null, km?: number) => (code === null ? null : t(`base2.refuse.${refusalKey(code)}`, { km: km ?? '' }));
+  /** A price the stores cannot pay yet stays on the face (marked short); the press says why. */
+  const lock = (code: string | null, km?: number) => (code === 'NOT_ENOUGH' ? null : why(code, km));
+  const glyph = GLYPH[card.type] ?? (card.kind === 'OBSTACLE' ? 'debris' : 'hull');
+  const clearing = card.kind === 'OBSTACLE' && card.clear === null;
+  const actions = (
+    <>
+      {card.collect && (
+        <GameButton tone="action" onPress={() => { onCommand({ kind: 'COLLECT', id: card.id }); }}
+          cost={<CostLine cost={costOf(card.collect.resource, card.collect.amount)} />}>{t('base2.card.collect')}</GameButton>
+      )}
+      {card.upgrading && (
+        <GameButton tone="self" heavy onPress={() => { onCommand({ kind: 'FINISH', id: card.id }); }}
+          cost={<CostLine cost={costOf('GEMS', card.upgrading.finishGems)} held={have} />}
+          disabledReason={gems < card.upgrading.finishGems ? why('NOT_ENOUGH_GEMS') : null}>{t('base2.card.finish')}</GameButton>
+      )}
+      {card.next && (
+        <GameButton tone={card.collect ? 'steel' : 'action'} heavy onPress={() => { onCommand({ kind: 'UPGRADE', id: card.id }); }}
+          cost={<CostLine cost={costOf(card.next.resource, card.next.cost)} held={have} time={<span className="gk-num">{countdown(card.next.seconds * 1000)}</span>} />}
+          disabledReason={lock(card.next.refusal, card.next.km)}>{t('base2.card.upgrade', { level: card.next.level })}</GameButton>
+      )}
+      {card.clear && (
+        <GameButton tone="action" heavy onPress={() => { onCommand({ kind: 'CLEAR', id: card.id }); }}
+          cost={<CostLine cost={costOf(card.clear.resource, card.clear.cost)} held={have} time={<span className="gk-num">{countdown(card.clear.seconds * 1000)}</span>} />}
+          disabledReason={lock(card.clear.refusal)}>{t('base2.card.clear')}</GameButton>
+      )}
+    </>
+  );
+  const title = card.kind === 'OBSTACLE' ? (clearing ? t('base2.card.clearing') : undefined)
+    : card.next === null && card.upgrading === null ? `${t('base2.card.level', { level: card.level })} · ${t('base2.card.maxed')}`
+      : t('base2.card.level', { level: card.level });
+  return (
+    <ContextCard
+      tone={card.upgrading ? 'warn' : 'self'}
+      glyph={glyph}
+      eyebrow={t(`base2.items.${itemKey(card.type)}`)}
+      {...(title === undefined ? {} : { title })}
+      {...(card.upgrading ? { timer: { remaining: card.upgrading.endsAt - now, total: card.upgrading.totalMs, text: countdown(card.upgrading.endsAt - now) } } : {})}
+      actions={actions}
+      onDismiss={onClose}
+      dismissLabel={t('base2.card.close')}
+    />
+  );
+}

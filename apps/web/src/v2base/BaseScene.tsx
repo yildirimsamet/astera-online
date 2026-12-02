@@ -22,10 +22,12 @@ const DISTANCE = 80;
 const TAP_SLOP_PX = 8;
 
 const SPACE = '#070d18';
+/** `--gk-self`: what is yours and chosen. */
+const SELF = '#2ee6c8';
 
-interface Props { items: readonly SceneItem[]; onTapTile?: (tile: { tx: number; ty: number }) => void }
+interface Props { items: readonly SceneItem[]; selected?: SceneItem | null; onTapTile?: (tile: { tx: number; ty: number }) => void }
 
-export function BaseScene({ items, onTapTile }: Props) {
+export function BaseScene({ items, selected = null, onTapTile }: Props) {
   return (
     <Canvas dpr={[1, 2]} gl={{ antialias: true }} style={{ touchAction: 'none' }}>
       <color attach="background" args={[SPACE]} />
@@ -33,6 +35,7 @@ export function BaseScene({ items, onTapTile }: Props) {
       <hemisphereLight args={['#cfe2ff', '#1b2233', 1.4]} />
       <directionalLight position={[-18, 30, 10]} intensity={2.1} />
       <Ground onTapTile={onTapTile} />
+      {selected && <Selection item={selected} />}
       <Suspense fallback={null}>
         <Kit items={items} />
       </Suspense>
@@ -166,4 +169,19 @@ function NodeInstances({ mesh, material, items }: { mesh: THREE.Mesh; material: 
     instanced.computeBoundingSphere();
   }, [items, mesh]);
   return <instancedMesh ref={ref} args={[mesh.geometry, material, items.length]} />;
+}
+
+/**
+ * The chosen thing's footprint: a thin square frame on the deck in the "yours" colour. A ring of
+ * four segments turned 45° is that square; it lies flat, so it never glows or hides the model.
+ */
+function Selection({ item }: { item: SceneItem }) {
+  const half = item.size / 2;
+  const edge = 0.09;
+  return (
+    <mesh position={[item.wx, 0.03, item.wz]} rotation={[-Math.PI / 2, 0, Math.PI / 4]}>
+      <ringGeometry args={[half * Math.SQRT2, (half + edge) * Math.SQRT2, 4, 1]} />
+      <meshBasicMaterial color={SELF} transparent opacity={0.9} depthWrite={false} />
+    </mesh>
+  );
 }

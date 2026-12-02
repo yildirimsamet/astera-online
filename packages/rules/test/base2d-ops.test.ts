@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyCommand, settleDoc, starterBase, type BaseDoc } from '../src/base2d/index.js';
+import { applyCommand, collectorResource, settleDoc, starterBase, type BaseDoc } from '../src/base2d/index.js';
 
 /**
  * v2 STEP 4.4 (notebook §10.7, EN-21). One command table for the base: the server applies it
@@ -54,5 +54,12 @@ describe('base2d commands', () => {
     const target = doc.obstacles[0]!;
     const r = applyCommand(doc, { kind: 'CLEAR', id: target.id }, T0);
     expect(r.ok && r.doc.obstacles.find((o) => o.id === target.id)?.clearEndsAt).toBeGreaterThan(T0);
+  });
+
+  it('says what a collector makes, and nothing for any other building', () => {
+    expect(collectorResource('ALLOY_REFINERY')).toBe('ALLOY');
+    expect(collectorResource('CRYSTAL_EXTRACTOR')).toBe('CRYSTAL');
+    expect(collectorResource('DEUTERIUM_DRILL')).toBe('DEUTERIUM');
+    expect(collectorResource('ALLOY_STORAGE')).toBeUndefined();
   });
 });

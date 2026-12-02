@@ -46,6 +46,8 @@ export function levelsOf(type: BaseItemType): readonly CocLevel[] {
 const at = (b: BaseBuilding, level = b.level): CocLevel | undefined => levelsOf(b.type)[level - 1];
 
 /** A collector's stock in whole resource units. */
+/** What a collector makes (undefined for every other building). */
+export const collectorResource = (type: BaseItemType): StoredResource | undefined => COLLECTS[type];
 export const stockOf = (b: BaseBuilding): number => Math.floor((b.stockUnits ?? 0) / HOUR);
 
 export function commandCenterLevel(state: BaseState): number {

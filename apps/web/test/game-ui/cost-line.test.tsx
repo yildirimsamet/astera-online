@@ -44,6 +44,14 @@ describe('the cost line', () => {
     expect(parts(container).map((part) => part.hasAttribute('data-short'))).toEqual([false, false, false, true]);
   });
 
+  // v2 (notebook §10.7, 4.4): a gem price — finishing now, a builder drone — prints the gem with its own picture.
+  it('prints gems last with their own picture, and marks them short like the rest', () => {
+    const { container } = render(<CostLine cost={{ alloy: 0, crystal: 0, gem: 12 }} held={{ alloy: 0, crystal: 0, gem: 5 }} />);
+    expect(parts(container).map((part) => part.textContent)).toEqual(['12']);
+    expect(container.querySelector('.gk-cost__part img')?.getAttribute('src')).toBe('/assets/images/resources/gem.webp');
+    expect(parts(container)[0]?.hasAttribute('data-short')).toBe(true);
+  });
+
   it('carries the time an order takes at the end of the line', () => {
     const { container } = render(<CostLine cost={{ alloy: 30, crystal: 30 }} time={<span data-time="">3 dk</span>} />);
     expect(container.querySelector('.gk-cost')?.lastElementChild).toHaveAttribute('data-time');

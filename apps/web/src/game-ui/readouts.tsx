@@ -5,7 +5,7 @@ import { combatClassLabel } from '../i18n/names.js';
 import { compact, factor } from '../lib/format.js';
 import { haptic } from '../lib/haptics.js';
 import { OWN_SOUND, playSound } from '../lib/sound.js';
-import { RESOURCE_ART } from '../ui/assets.js';
+import { RESOURCE_ART, V2_ART } from '../ui/assets.js';
 import { useOwnPress } from '../ui/kit/useOwnPress.js';
 import { Glyph, type GlyphId } from './icons.js';
 import { cargoFit, rangeGeometry, ringFraction, type Span } from './logic.js';
@@ -554,9 +554,10 @@ export function TimerRow({ tone, glyph, remaining, total, title, detail, time, a
     : <button type="button" {...OWN_SOUND} className="gk-trow" data-tone={tone} onPointerDown={own.onPointerDown} onClick={own.onClick}>{body}</button>;
 }
 
-interface Cost { alloy: number; crystal: number; deuterium?: number; asterium?: number }
+interface Cost { alloy: number; crystal: number; deuterium?: number; asterium?: number; gem?: number }
 
-const COST_PARTS = ['alloy', 'crystal', 'deuterium', 'asterium'] as const;
+const COST_PARTS = ['alloy', 'crystal', 'deuterium', 'asterium', 'gem'] as const;
+const COST_ART = { ...RESOURCE_ART, gem: V2_ART.gem } as const;
 
 /**
  * WHAT A THING COSTS, in one line: each resource as its picture and a short figure. What
@@ -572,7 +573,7 @@ export function CostLine({ cost, held, time }: { cost: Cost; held?: Cost; time?:
         const short = held !== undefined && amount > (held[resource] ?? 0);
         return (
           <span key={resource} className="gk-cost__part gk-num" {...(short ? { 'data-short': '' } : {})}>
-            <img src={RESOURCE_ART[resource]} alt="" draggable={false} />
+            <img src={COST_ART[resource]} alt="" draggable={false} />
             {compact(amount)}
           </span>
         );

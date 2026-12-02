@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { SHIP_TYPES, isBaseItemType } from '@astera/rules/base2d';
+import { SHIP_TYPES, isBaseItemType, type BaseDoc } from '@astera/rules/base2d';
 
 /** The v2 base as the server sends it (`GET /api/v2/base` and every base mutation, plan §6.2). */
 const ship = z.enum(SHIP_TYPES);
@@ -12,7 +12,8 @@ const building = z.object({
   upgradeEndsAt: z.number().optional(),
   stockUnits: z.number().optional(),
 });
-export const baseDocSchema = z.object({
+/** Typed as the rules' `BaseDoc`, so what the wire brings goes straight into the rules (and back). */
+export const baseDocSchema: z.ZodType<BaseDoc, z.ZodTypeDef, unknown> = z.object({
   econ: z.object({ buildings: z.array(building), resources, gems: z.number(), boostUntil: z.number(), settledAt: z.number(),
     otherJobs: z.array(z.object({ id: z.string(), endsAt: z.number() })).optional() }),
   placed: z.record(z.string(), z.object({ x: z.number(), y: z.number() })),

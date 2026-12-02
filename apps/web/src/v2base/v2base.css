@@ -14,3 +14,18 @@
   pointer-events: none;
 }
 .v2-shell__chips > * { pointer-events: auto; }
+.v2-shell__card {
+  position: absolute;
+  z-index: 3;
+  left: var(--gk-gutter);
+  right: var(--gk-gutter);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + var(--gk-s3));
+}
+.v2-shell__toast {
+  position: absolute;
+  z-index: 4;
+  left: var(--gk-gutter);
+  right: var(--gk-gutter);
+  top: calc(env(safe-area-inset-top, 0px) + 96px);
+  pointer-events: none;
+}

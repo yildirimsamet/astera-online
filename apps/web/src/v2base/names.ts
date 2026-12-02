@@ -1,0 +1,12 @@
+import { isBaseItemType, type BaseItemType } from '@astera/rules/base2d';
+
+/** The keys `base2.items` and `base2.refuse` hold, so a code from the wire maps to a known line. */
+const OBSTACLE_KINDS = ['DEBRIS', 'WRECK', 'ICE_SHARD', 'SPORE', 'ASTEROID'] as const;
+const REFUSALS = ['NOT_ENOUGH', 'NOT_ENOUGH_GEMS', 'NO_BUILDER', 'KM_TOO_LOW', 'MAX_LEVEL', 'BUSY', 'BAD_PLACE', 'NO_MORE_DOCKS', 'NETWORK', 'OTHER'] as const;
+
+export type ItemKey = BaseItemType | (typeof OBSTACLE_KINDS)[number];
+export type RefusalKey = (typeof REFUSALS)[number];
+
+/** An unknown thing reads as debris rather than as a raw code. */
+export const itemKey = (type: string): ItemKey => (isBaseItemType(type) ? type : OBSTACLE_KINDS.find((k) => k === type) ?? 'DEBRIS');
+export const refusalKey = (code: string): RefusalKey => REFUSALS.find((r) => r === code) ?? 'OTHER';

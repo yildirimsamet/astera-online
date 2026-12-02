@@ -1,0 +1,60 @@
+import { describe, expect, it } from 'vitest';
+import { applyCommand, settleDoc, speedUpGems, starterBase, type BaseDoc } from '@astera/rules/base2d';
+import { commandRequest } from '../src/api/v2Commands.js';
+import { cardOf } from '../src/v2base/cardModel.js';
+
+/**
+ * v2 STEP 4.4 (notebook §10.7). Tapping a thing opens its card: what it is, its level, what the
+ * next level costs and takes, why it cannot start yet (the same rules the server runs), the gems
+ * to finish a running upgrade, and what a collector holds.
+ */
+const T0 = Date.UTC(2026, 11, 2);
+const base = (): BaseDoc => settleDoc(starterBase(T0), T0);
+const rich = (): BaseDoc => ({ ...base(), econ: { ...base().econ, resources: { ALLOY: 5000, CRYSTAL: 5000, DEUTERIUM: 0 } } });
+
+describe('v2 building card', () => {
+  it('names the next level of the Command Center, its price and time, and the refusal the rules give', () => {
+    const card = cardOf(base(), 'cc', T0);
+    expect(card).toMatchObject({ type: 'COMMAND_CENTER', kind: 'BUILDING', level: 1, upgrading: null });
+    expect(card?.next).toMatchObject({ level: 2, cost: 1000, resource: 'ALLOY', seconds: 10, refusal: 'NOT_ENOUGH' });
+    expect(cardOf(rich(), 'cc', T0)?.next?.refusal).toBeNull();
+  });
+
+  it('tells a level the Command Center has not unlocked yet', () => {
+    expect(cardOf(base(), 'ref1', T0)?.next).toMatchObject({ refusal: 'KM_TOO_LOW', km: 2 });
+  });
+
+  it('while upgrading: the end, the whole time, and the gems to finish now', () => {
+    const up = applyCommand(rich(), { kind: 'UPGRADE', id: 'cc' }, T0);
+    if (!up.ok) throw new Error(up.code);
+    const card = cardOf(up.doc, 'cc', T0 + 4_000);
+    expect(card?.upgrading).toEqual({ endsAt: T0 + 10_000, totalMs: 10_000, finishGems: speedUpGems(6) });
+  });
+
+  it('shows what a collector holds once it has made some', () => {
+    const later = settleDoc(base(), T0 + 3_600_000);
+    expect(cardOf(later, 'ref1', T0 + 3_600_000)?.collect).toMatchObject({ resource: 'ALLOY' });
+    expect(cardOf(later, 'ref1', T0 + 3_600_000)?.collect?.amount).toBeGreaterThan(0);
+    expect(cardOf(base(), 'cc', T0)?.collect).toBeNull();
+  });
+
+  it('a debris card gives the clearing price and time, and no level', () => {
+    const doc = base();
+    const card = cardOf(doc, doc.obstacles[0]!.id, T0);
+    expect(card).toMatchObject({ kind: 'OBSTACLE', next: null });
+    expect(card?.clear?.cost).toBeGreaterThan(0);
+    expect(card?.clear?.refusal).toBeNull();
+  });
+
+  it('nothing for an id the base does not hold', () => {
+    expect(cardOf(base(), 'nope', T0)).toBeNull();
+  });
+
+  it('turns each command into its route and body', () => {
+    expect(commandRequest({ kind: 'PLACE', type: 'BASTION', x: 4, y: 5 })).toEqual({ path: '/api/v2/base/place', body: { type: 'BASTION', x: 4, y: 5 } });
+    expect(commandRequest({ kind: 'UPGRADE', id: 'cc' })).toEqual({ path: '/api/v2/base/upgrade', body: { id: 'cc' } });
+    expect(commandRequest({ kind: 'FINISH', id: 'cc' })).toEqual({ path: '/api/v2/base/finish', body: { id: 'cc' } });
+    expect(commandRequest({ kind: 'BUY_DOCK', x: 1, y: 2 })).toEqual({ path: '/api/v2/base/builders/buy', body: { x: 1, y: 2 } });
+    expect(commandRequest({ kind: 'CLEAR', id: 'o/1' })).toEqual({ path: '/api/v2/base/obstacles/o%2F1/clear', body: {} });
+  });
+});
