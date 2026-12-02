@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createSiege, sampleKm5Base, type SiegeState } from '@astera/rules/siege2d';
 import { sceneItems } from '../src/v2base/baseView.js';
 import { KIT_OBSTACLES } from '../src/v2base/kitModels.js';
-import { SiegeWatcher, fieldItems, liveScore, unitSprites } from '../src/v2base/siegeView.js';
+import { SiegeWatcher, buildingBars, fieldItems, liveScore, unitSprites } from '../src/v2base/siegeView.js';
 
 /**
  * v2 STEP 4.7b (notebook §10.7). What the live raid draws from the siege each frame: standing
@@ -73,6 +73,46 @@ describe('v2 live raid moments', () => {
       attackTicks: 30, hitDamage: 1, splash: 0, jumper: false, prefersDefense: false, wallMult: 1, healer: false, stealth: 0, blowEffect: null, cooldown: 0, target: null });
     s.units.push({ ...s.units[0]!, idx: 1, alive: false });
     expect(unitSprites(s)).toEqual([{ idx: 0, ship: 'SNIPER', team: 'DEFENSE', x: 5, y: 6, health: 0.5, faded: false }]);
+  });
+});
+
+describe('v2 live raid: who hits what, and what is hurt (notebook 10.8)', () => {
+  const ship = (over: Partial<SiegeState['units'][number]>): SiegeState['units'][number] => ({
+    idx: 0, team: 'ATTACK', ship: 'SWARM', level: 1, drop: 0, x: 10, y: 11, hp: 10, maxHp: 10, alive: true, speed: 1, range: 1,
+    attackTicks: 30, hitDamage: 1, splash: 0, jumper: false, prefersDefense: false, wallMult: 1, healer: false, stealth: 0, blowEffect: null,
+    cooldown: 0, target: null, ...over,
+  });
+
+  it('tells each ship blow from the ship to what it strikes: a building, a wall tile, a ship', () => {
+    const s = fresh();
+    const b = s.buildings.find((x) => !x.isDefense)!;
+    s.units.push(ship({ idx: 0, target: { kind: 'BUILDING', idx: b.idx } }));
+    s.units.push(ship({ idx: 1, x: 4, y: 4, target: { kind: 'WALL', idx: 12 * 42 + 7 } }));
+    s.units.push(ship({ idx: 2, x: 6, y: 6, team: 'DEFENSE', target: { kind: 'UNIT', idx: 0 } }));
+    s.units.push(ship({ idx: 3, x: 8, y: 8, healer: true, target: { kind: 'UNIT', idx: 0 } }));
+    const w = new SiegeWatcher();
+    expect(w.observe(s)).toEqual([]);
+    for (const u of s.units) u.cooldown = 30;
+    expect(w.observe(s)).toEqual([
+      { kind: 'BLOW', x0: 10, y0: 11, x1: b.cx, y1: b.cy },
+      { kind: 'BLOW', x0: 4, y0: 4, x1: 7.5, y1: 12.5 },
+      { kind: 'SHOT', x0: 6, y0: 6, x1: 10, y1: 11 },
+    ]);
+    expect(w.observe(s)).toEqual([]);
+  });
+
+  it('bars only the hurt buildings still standing, and smokes those at half health or less', () => {
+    const s = fresh();
+    expect(buildingBars(s)).toEqual([]);
+    const [a, b, c] = s.buildings.filter((x) => x.revealed);
+    a!.hp = a!.maxHp * 0.75;
+    b!.hp = b!.maxHp * 0.5;
+    c!.hp = 0;
+    c!.alive = false;
+    expect(buildingBars(s)).toEqual([
+      { id: a!.id, x: a!.cx, y: a!.cy, size: a!.size, health: 0.75, smoking: false },
+      { id: b!.id, x: b!.cx, y: b!.cy, size: b!.size, health: 0.5, smoking: true },
+    ]);
   });
 });
 

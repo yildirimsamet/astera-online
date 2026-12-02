@@ -28,11 +28,13 @@ export function fieldItems(layout: readonly LayoutItem[], siege: SiegeState | nu
   });
 }
 
-export interface SiegeMoment { kind: 'SHOT' | 'TRAP' | 'FALL'; x0: number; y0: number; x1: number; y1: number }
+/** SHOT: a defense (or a defending ship) fires; BLOW: an attacking ship strikes; TRAP: a trap goes off; FALL: a building falls. */
+export interface SiegeMoment { kind: 'SHOT' | 'BLOW' | 'TRAP' | 'FALL'; x0: number; y0: number; x1: number; y1: number }
 
 /** Compares each frame with the last: a defense that just fired, a trap that just went off, a building that just fell. */
 export class SiegeWatcher {
   private cooldown: number[] = [];
+  private unitCooldown: number[] = [];
   private armed: boolean[] = [];
   private alive: boolean[] = [];
 
@@ -42,6 +44,11 @@ export class SiegeWatcher {
       const target = s.units[b.targetIdx];
       if (b.isDefense && b.cooldown > (this.cooldown[b.idx] ?? 0) && target) out.push({ kind: 'SHOT', x0: b.cx, y0: b.cy, x1: target.x, y1: target.y });
       this.cooldown[b.idx] = b.cooldown;
+    }
+    for (const u of s.units) {
+      const at = u.alive && !u.healer && u.cooldown > (this.unitCooldown[u.idx] ?? 0) ? aimOf(s, u.target) : null;
+      if (at) out.push({ kind: u.team === 'ATTACK' ? 'BLOW' : 'SHOT', x0: u.x, y0: u.y, x1: at.x, y1: at.y });
+      this.unitCooldown[u.idx] = u.cooldown;
     }
     for (const t of s.traps) {
       if ((this.armed[t.idx] ?? true) && !t.armed) out.push({ kind: 'TRAP', x0: t.cx, y0: t.cy, x1: t.cx, y1: t.cy });
@@ -53,6 +60,25 @@ export class SiegeWatcher {
     }
     return out;
   }
+}
+
+/** Where a ship's target stands: a building's centre, a wall tile's centre, a ship. */
+function aimOf(s: SiegeState, target: SiegeState['units'][number]['target']): { x: number; y: number } | null {
+  if (!target) return null;
+  if (target.kind === 'BUILDING') { const b = s.buildings[target.idx]; return b ? { x: b.cx, y: b.cy } : null; }
+  if (target.kind === 'WALL') return { x: (target.idx % N) + 0.5, y: Math.floor(target.idx / N) + 0.5 };
+  const u = s.units[target.idx];
+  return u ? { x: u.x, y: u.y } : null;
+}
+
+/** A hurt building still standing (CoC shows its bar only once it is hit); at half health or less it smokes. */
+export interface BuildingBar { id: string; x: number; y: number; size: number; health: number; smoking: boolean }
+
+export function buildingBars(s: SiegeState): BuildingBar[] {
+  return s.buildings.filter((b) => b.alive && b.revealed && b.hp < b.maxHp).map((b) => {
+    const health = b.maxHp > 0 ? b.hp / b.maxHp : 0;
+    return { id: b.id, x: b.cx, y: b.cy, size: b.size, health, smoking: health <= 0.5 };
+  });
 }
 
 export interface UnitSprite { idx: number; ship: ShipType; team: 'ATTACK' | 'DEFENSE'; x: number; y: number; health: number; faded: boolean }

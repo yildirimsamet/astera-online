@@ -449,4 +449,7 @@ Koda bakarak CoC'ye karşı durum. ✅ tamam · ◐ eksik parça var · ✗ yok.
 | Gemiler | ◐ | v1 2D gövde çizimleri sprite olarak; yön/hareket animasyonu yok; v2'ye özel çizim backlog |
 | Ortam | ◐ | Var: Synty gökyüzü (4.14), ışık. Eksik: zemin düz lacivert ızgara (CoC: dokulu zemin, ızgara yalnız düzenlerken), kenar süsleri, KK kahraman boyu |
 | S22 FPS | ◐ | Telefon adb'de değil; bağlanınca |
+
+| 5.2 | Saldırı okunurluğu: `SiegeWatcher` saldıran geminin vuruşunu `BLOW` (gemiden hedefe: bina merkezi / duvar karosu / gemi; şifacı yok; savunan gemi `SHOT`) + `buildingBars` (vurulmuş ayakta bina; ≤ %50 duman) + `SiegeLayer`: camgöbeği vuruş izi, bina/gemi HP çubukları (saldıran yeşil, düşman kırmızı), hasarlı binada döngülü koyu duman. VFX briefi SiegeLayer başlığı 4–5 | `v2base-siege-view` 8/8 RED→GREEN; tip + lint 0. **Görsel kontrol açık** (raid akışı uçuş beklerken zaman aşımı) | ◐ |
+
 **Sıra (owner'ın listesi):** (1) saldırı okunurluğu: HP çubukları, hasar dumanı, saldıran atışları, kule dönüşü → (2) üs: topla balonu + kaynak uçuşu, bilgi paneli, yükseltme anı → (3) ortam: zemin dokusu + ızgara yalnız düzenlerken + kenar → (4) düzenleme modu + duvar sırası → (5) gemi görünümü. Her efekt 3 satırlık VFX briefli.
