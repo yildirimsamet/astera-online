@@ -14,6 +14,8 @@ import { RESOURCE_ART, V2_ART } from '../ui/assets.js';
 import { BaseScene } from './BaseScene.js';
 import { BuildingCard } from './BuildingCard.js';
 import { ShopSheet } from './ShopSheet.js';
+import { ArmySheet, type ArmyTab } from './ArmySheet.js';
+import { armyView } from './armyModel.js';
 import { PlacementBar } from './PlacementBar.js';
 import { fitsAt, freeSpot, ghostOrigin } from './shopModel.js';
 import { modelNode } from './kitModels.js';
@@ -36,6 +38,9 @@ const PILL = {
   DEUTERIUM: { art: RESOURCE_ART.deuterium, tone: 'deut', label: 'statusBar.deuteriumLabel' },
 } as const;
 
+/** The army shelf a building opens from its card. */
+const OPENS: Partial<Record<string, ArmyTab>> = { SHIPYARD: 'SHIPYARD', RESEARCH_LAB: 'LAB', GARRISON_BAY: 'GARRISON', FLEET_HANGAR: 'REPAIR' };
+
 export function V2Shell() {
   const api = useApi();
   const { t } = useTranslation();
@@ -52,6 +57,7 @@ export function V2Shell() {
   const items = useMemo(() => (data ? sceneItems(layoutOf(settleDoc(data.doc, moment))) : []), [data, moment]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [shopOpen, setShopOpen] = useState(false);
+  const [armyTab, setArmyTab] = useState<ArmyTab | null>(null);
   const [placing, setPlacing] = useState<{ type: BaseItemType; x: number; y: number; moving?: string; level: number } | null>(null);
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   const onRefused = useCallback((r: Refusal) => {
@@ -147,7 +153,16 @@ export function V2Shell() {
             onConfirm={confirm} onCancel={() => { setPlacing(null); }} />
         </div>
       )}
-      {!placing && !card && (
+      {!placing && !card && !armyTab && !shopOpen && (
+        <div className="v2-shell__actions v2-shell__actions--left">
+          <GameButton tone="steel" glyph="rocket" onPress={() => { setArmyTab('SHIPYARD'); }}>{t('base2.army.open')}</GameButton>
+        </div>
+      )}
+      {armyTab && (
+        <ArmySheet view={armyView(settled, now)} now={now} tab={armyTab} held={have} onTab={setArmyTab}
+          onCommand={(cmd) => { if (send(cmd) && cmd.kind === 'TRAIN') playSound('weld'); }} onClose={() => { setArmyTab(null); }} />
+      )}
+      {!placing && !card && !armyTab && !shopOpen && (
         <div className="v2-shell__actions">
           <GameButton tone="action" glyph="crate" onPress={() => { setShopOpen(true); }}>{t('base2.shop.open')}</GameButton>
         </div>
@@ -156,6 +171,7 @@ export function V2Shell() {
       {card && !placing && (
         <div className="v2-shell__card">
           <BuildingCard card={card} now={now} held={settled.econ.resources} gems={settled.econ.gems}
+            open={card.level > 0 && OPENS[card.type] !== undefined ? { label: t(`base2.army.tabs.${OPENS[card.type] ?? 'SHIPYARD'}`), onPress: () => { setArmyTab(OPENS[card.type] ?? 'SHIPYARD'); } } : undefined}
             onCommand={(cmd) => {
               if (send(cmd) && cmd.kind === 'COLLECT') playSound('cargo');
             }}

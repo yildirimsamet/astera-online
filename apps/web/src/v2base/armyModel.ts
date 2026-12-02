@@ -1,0 +1,70 @@
+import {
+  SHIPS, SHIP_TYPES, applyCommand, armyCapacity, garrisonCapacity, researchLevel, researchStep,
+  type BaseCommand, type BaseDoc, type ShipType,
+} from '@astera/rules/base2d';
+
+/**
+ * THE ARMY SCREEN'S NUMBERS (notebook §10.7, step 4.5). Shipyard, Lab, Garrison and the repair dock
+ * read from one settled base; every refusal is the answer the same command gets from the rules.
+ */
+export interface ShipRow {
+  ship: ShipType;
+  level: number;
+  housing: number;
+  cost: number;
+  resource: string;
+  seconds: number;
+  /** The Shipyard level that trains it, while the Shipyard is below it. */
+  locked: number | null;
+  /** Why one more cannot be trained now. */
+  refusal: string | null;
+  inArmy: number;
+  inGarrison: number;
+  wounded: number;
+}
+export interface LabRow { ship: ShipType; level: number; next: { cost: number; resource: string; seconds: number; lab: number } | null; refusal: string | null }
+export interface ArmyView {
+  room: { used: number; cap: number };
+  queue: { ship: ShipType; readyAt: number }[];
+  ships: ShipRow[];
+  lab: { researching: { ship: ShipType; toLevel: number; endsAt: number } | null; rows: LabRow[] };
+  garrison: { used: number; cap: number; posture: 'DEFEND' | 'HOLD' };
+  repair: { wounded: number; endsAt: number | null; refusal: string | null };
+}
+
+const refusalOf = (doc: BaseDoc, cmd: BaseCommand, now: number): string | null => {
+  const r = applyCommand(doc, cmd, now);
+  return r.ok ? null : r.code;
+};
+const housingOf = (ships: readonly { ship: ShipType }[]): number => ships.reduce((n, s) => n + SHIPS[s.ship].housing, 0);
+const shipyardLevel = (doc: BaseDoc): number => Math.max(0, ...doc.econ.buildings.filter((b) => b.type === 'SHIPYARD').map((b) => b.level));
+
+/** `doc` must be settled to `now`. */
+export function armyView(doc: BaseDoc, now: number): ArmyView {
+  const yard = shipyardLevel(doc);
+  const ships = SHIP_TYPES.map((ship): ShipRow => {
+    const spec = SHIPS[ship];
+    const level = researchLevel(doc, ship);
+    return {
+      ship, level, housing: spec.housing, cost: spec.trainCost[level - 1] ?? 0, resource: spec.trainResource, seconds: spec.trainSeconds,
+      locked: yard < spec.shipyardLevel ? spec.shipyardLevel : null,
+      refusal: refusalOf(doc, { kind: 'TRAIN', ship, count: 1 }, now),
+      inArmy: doc.army.filter((s) => s.ship === ship).length,
+      inGarrison: doc.garrison.filter((s) => s.ship === ship).length,
+      wounded: doc.army.filter((s) => s.ship === ship && s.hpLost > 0).length,
+    };
+  });
+  const lab = SHIP_TYPES.map((ship): LabRow => {
+    const level = researchLevel(doc, ship);
+    const step = researchStep(ship, level);
+    return { ship, level, next: step && { cost: step.cost, resource: step.resource, seconds: step.seconds, lab: step.lab }, refusal: refusalOf(doc, { kind: 'RESEARCH', ship }, now) };
+  });
+  return {
+    room: { used: housingOf(doc.army) + housingOf(doc.training) + housingOf(doc.repair?.ships ?? []), cap: armyCapacity(doc.econ.buildings) },
+    queue: doc.training.map((q) => ({ ship: q.ship, readyAt: q.readyAt })),
+    ships,
+    lab: { researching: doc.researching, rows: lab },
+    garrison: { used: housingOf(doc.garrison), cap: garrisonCapacity(doc.econ.buildings), posture: doc.garrisonPosture },
+    repair: { wounded: doc.army.filter((s) => s.hpLost > 0).length, endsAt: doc.repair?.endsAt ?? null, refusal: refusalOf(doc, { kind: 'REPAIR' }, now) },
+  };
+}

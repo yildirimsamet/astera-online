@@ -2,7 +2,8 @@ import { isBaseItemType, type BaseItemType } from '@astera/rules/base2d';
 
 /** The keys `base2.items` and `base2.refuse` hold, so a code from the wire maps to a known line. */
 const OBSTACLE_KINDS = ['DEBRIS', 'WRECK', 'ICE_SHARD', 'SPORE', 'ASTEROID'] as const;
-const REFUSALS = ['NOT_ENOUGH', 'NOT_ENOUGH_GEMS', 'NO_BUILDER', 'KM_TOO_LOW', 'MAX_LEVEL', 'BUSY', 'BAD_PLACE', 'NO_MORE_DOCKS', 'NETWORK', 'OTHER'] as const;
+const REFUSALS = ['NOT_ENOUGH', 'NOT_ENOUGH_GEMS', 'NO_BUILDER', 'KM_TOO_LOW', 'MAX_LEVEL', 'BUSY', 'BAD_PLACE', 'NO_MORE_DOCKS', 'NETWORK',
+  'LOCKED', 'NO_ROOM', 'NO_LAB', 'LAB_TOO_LOW', 'NOTHING_TO_REPAIR', 'NOT_ENOUGH_SHIPS', 'OTHER'] as const;
 
 export type ItemKey = BaseItemType | (typeof OBSTACLE_KINDS)[number];
 export type RefusalKey = (typeof REFUSALS)[number];

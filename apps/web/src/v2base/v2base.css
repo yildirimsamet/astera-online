@@ -35,3 +35,4 @@
   right: var(--gk-gutter);
   bottom: calc(env(safe-area-inset-bottom, 0px) + var(--gk-s3));
 }
+.v2-shell__actions--left { right: auto; left: var(--gk-gutter); }

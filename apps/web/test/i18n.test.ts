@@ -308,6 +308,7 @@ const RESEARCH_DETAIL_KEYS = {
  * that matches its English counterpart is an untranslated string.
  */
 const IDENTICAL_ON_PURPOSE = new Set([
+  'base2.ships.EMP', // EMP is the weapon's abbreviation in Turkish as in English.
   'synthesis.moon.title', // Asteryum is the resource's proper name in every language.
   'leaderboard.honorTarget.fold', // "{{kind}} · {{value}}": only the joint, every word inside it is translated.
   'starter.jump.scene.fall', // Only the galaxy's name, which is a name in every language.

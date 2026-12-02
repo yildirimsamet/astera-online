@@ -25,10 +25,12 @@ interface Props {
   onCommand: (cmd: BaseCommand) => void;
   /** Pick it up to put it somewhere else (not debris: it stays where it fell). */
   onMove: () => void;
+  /** The screen this building runs (the Shipyard's army shelf), when it has one. */
+  open?: { label: string; onPress: () => void } | undefined;
   onClose: () => void;
 }
 
-export function BuildingCard({ card, now, held, gems, onCommand, onMove, onClose }: Props) {
+export function BuildingCard({ card, now, held, gems, onCommand, onMove, open, onClose }: Props) {
   const { t } = useTranslation();
   const have = { alloy: held.ALLOY, crystal: held.CRYSTAL, deuterium: held.DEUTERIUM, gem: gems };
   const why = (code: string | null, km?: number) => (code === null ? null : t(`base2.refuse.${refusalKey(code)}`, { km: km ?? '' }));
@@ -38,6 +40,7 @@ export function BuildingCard({ card, now, held, gems, onCommand, onMove, onClose
   const clearing = card.kind === 'OBSTACLE' && card.clear === null;
   const actions = (
     <>
+      {open && <GameButton tone="self" onPress={open.onPress}>{open.label}</GameButton>}
       {card.collect && (
         <GameButton tone="action" onPress={() => { onCommand({ kind: 'COLLECT', id: card.id }); }}
           cost={<CostLine cost={costOf(card.collect.resource, card.collect.amount)} />}>{t('base2.card.collect')}</GameButton>

@@ -1,6 +1,8 @@
 import { buyDock, clearObstacle, moveItem, placeNew, type BaseDoc } from './doc.js';
 import type { BaseItemType, LayoutError } from './grid.js';
+import { cancelTraining, moveToArmy, moveToGarrison, startRepair, startResearch, trainShips } from './army.js';
 import { collect, finishNow, startUpgrade } from './settle.js';
+import type { ShipType } from './ships.js';
 import type { StoredResource } from './settle.js';
 
 /**
@@ -15,7 +17,13 @@ export type BaseCommand =
   | { kind: 'FINISH'; id: string }
   | { kind: 'COLLECT'; id: string }
   | { kind: 'BUY_DOCK'; x: number; y: number }
-  | { kind: 'CLEAR'; id: string };
+  | { kind: 'CLEAR'; id: string }
+  | { kind: 'TRAIN'; ship: ShipType; count: number }
+  | { kind: 'CANCEL_TRAIN'; index: number }
+  | { kind: 'RESEARCH'; ship: ShipType }
+  | { kind: 'REPAIR' }
+  | { kind: 'GARRISON'; ship: ShipType; count: number; to: 'GARRISON' | 'ARMY' }
+  | { kind: 'POSTURE'; posture: 'DEFEND' | 'HOLD' };
 
 export type CommandResult = { ok: true; doc: BaseDoc } | { ok: false; code: string; params?: Record<string, string | number> };
 
@@ -56,5 +64,17 @@ export function applyCommand(doc: BaseDoc, cmd: BaseCommand, now: number): Comma
     }
     case 'CLEAR':
       return clearObstacle(doc, cmd.id, now);
+    case 'TRAIN':
+      return trainShips(doc, cmd.ship, cmd.count, now);
+    case 'CANCEL_TRAIN':
+      return cancelTraining(doc, cmd.index, now);
+    case 'RESEARCH':
+      return startResearch(doc, cmd.ship, now);
+    case 'REPAIR':
+      return startRepair(doc, now);
+    case 'GARRISON':
+      return cmd.to === 'GARRISON' ? moveToGarrison(doc, cmd.ship, cmd.count) : moveToArmy(doc, cmd.ship, cmd.count);
+    case 'POSTURE':
+      return { ok: true, doc: { ...doc, garrisonPosture: cmd.posture } };
   }
 }

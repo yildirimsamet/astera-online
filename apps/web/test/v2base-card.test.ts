@@ -50,11 +50,17 @@ describe('v2 building card', () => {
     expect(cardOf(base(), 'nope', T0)).toBeNull();
   });
 
-  it('turns each command into its route and body', () => {
-    expect(commandRequest({ kind: 'PLACE', type: 'BASTION', x: 4, y: 5 })).toEqual({ path: '/api/v2/base/place', body: { type: 'BASTION', x: 4, y: 5 } });
-    expect(commandRequest({ kind: 'UPGRADE', id: 'cc' })).toEqual({ path: '/api/v2/base/upgrade', body: { id: 'cc' } });
-    expect(commandRequest({ kind: 'FINISH', id: 'cc' })).toEqual({ path: '/api/v2/base/finish', body: { id: 'cc' } });
-    expect(commandRequest({ kind: 'BUY_DOCK', x: 1, y: 2 })).toEqual({ path: '/api/v2/base/builders/buy', body: { x: 1, y: 2 } });
-    expect(commandRequest({ kind: 'CLEAR', id: 'o/1' })).toEqual({ path: '/api/v2/base/obstacles/o%2F1/clear', body: {} });
+  it('turns each command into its method, route and body', () => {
+    expect(commandRequest({ kind: 'PLACE', type: 'BASTION', x: 4, y: 5 })).toEqual({ method: 'POST', path: '/api/v2/base/place', body: { type: 'BASTION', x: 4, y: 5 } });
+    expect(commandRequest({ kind: 'UPGRADE', id: 'cc' })).toEqual({ method: 'POST', path: '/api/v2/base/upgrade', body: { id: 'cc' } });
+    expect(commandRequest({ kind: 'FINISH', id: 'cc' })).toEqual({ method: 'POST', path: '/api/v2/base/finish', body: { id: 'cc' } });
+    expect(commandRequest({ kind: 'BUY_DOCK', x: 1, y: 2 })).toEqual({ method: 'POST', path: '/api/v2/base/builders/buy', body: { x: 1, y: 2 } });
+    expect(commandRequest({ kind: 'CLEAR', id: 'o/1' })).toEqual({ method: 'POST', path: '/api/v2/base/obstacles/o%2F1/clear', body: {} });
+    expect(commandRequest({ kind: 'TRAIN', ship: 'SWARM', count: 3 })).toEqual({ method: 'POST', path: '/api/v2/shipyard/train', body: { ship: 'SWARM', count: 3 } });
+    expect(commandRequest({ kind: 'CANCEL_TRAIN', index: 2 })).toEqual({ method: 'DELETE', path: '/api/v2/shipyard/queue/2' });
+    expect(commandRequest({ kind: 'RESEARCH', ship: 'SNIPER' })).toEqual({ method: 'POST', path: '/api/v2/lab/research', body: { ship: 'SNIPER' } });
+    expect(commandRequest({ kind: 'REPAIR' })).toEqual({ method: 'POST', path: '/api/v2/dock/repair', body: {} });
+    expect(commandRequest({ kind: 'GARRISON', ship: 'SHIELD', count: 1, to: 'ARMY' })).toEqual({ method: 'POST', path: '/api/v2/garrison/move', body: { ship: 'SHIELD', count: 1, to: 'ARMY' } });
+    expect(commandRequest({ kind: 'POSTURE', posture: 'HOLD' })).toEqual({ method: 'POST', path: '/api/v2/garrison/posture', body: { posture: 'HOLD' } });
   });
 });

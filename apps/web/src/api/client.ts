@@ -708,8 +708,10 @@ export class Api {
 
   /** v2: one base command (place, move, upgrade, finish, collect, buy a dock, clear); answers with the new base. */
   v2Command = (cmd: BaseCommand) => {
-    const { path, body } = commandRequest(cmd);
-    return this.send(path, baseViewSchema, { method: 'POST', body });
+    const request = commandRequest(cmd);
+    return request.method === 'DELETE'
+      ? this.send(request.path, baseViewSchema, { method: 'DELETE' })
+      : this.send(request.path, baseViewSchema, { method: 'POST', body: request.body });
   };
 
   acceptCommunityPolicy = (consent: CommunityPolicyConsent) => this.send('/api/community/policy', communityPolicyStatusSchema, { method: 'POST', body: consent });
