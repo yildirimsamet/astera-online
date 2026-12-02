@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { z } from 'zod';
 import { OBSTACLES, footprintOf, isBaseItemType } from '@astera/rules/base2d';
-import { KIT_MODELS, KIT_OBSTACLES, modelNode } from '../src/v2base/kitModels.js';
+import { KIT_FX, KIT_MODELS, KIT_OBSTACLES, modelNode } from '../src/v2base/kitModels.js';
 
 /**
  * v2 STEP 4.1 (notebook §10.7). Every building, wall, trap and debris kind has a model in the base
@@ -75,5 +75,7 @@ describe('v2 base kit', () => {
     };
     for (const type of Object.keys(KIT_MODELS).filter(isBaseItemType)) for (const m of KIT_MODELS[type]) check(m.node, footprintOf(type));
     for (const [kind, m] of Object.entries(KIT_OBSTACLES)) check(m.node, OBSTACLES[kind]!.size);
+    // The construction pieces are one tile: the scene scales the frame to the footprint and flies the drone above it.
+    for (const m of Object.values(KIT_FX)) check(m.node, 1);
   });
 });

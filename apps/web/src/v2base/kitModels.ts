@@ -51,6 +51,16 @@ export const KIT_OBSTACLES: Readonly<Record<string, KitModel>> = {
   ASTEROID: { node: 'OB_ASTEROID', from: 0, source: S('env-astroid-02') },
 };
 
+/**
+ * Construction (VFX brief, notebook 4.13): a frame around the site and a builder drone over it.
+ * Both are built one tile wide; the scene scales the frame to the footprint.
+ */
+const P = (stem: string) => `ships/polygon-scifi-space::models--sm-${stem}`;
+export const KIT_FX = {
+  FRAME: { node: 'FX_FRAME', from: 0, source: W('bld-crate-building-frame-01') },
+  DRONE: { node: 'FX_DRONE', from: 0, source: P('veh-drone-repair-01') },
+} as const satisfies Record<string, KitModel>;
+
 /** The node a thing at `level` wears (a level-0 site wears its level-1 look). */
 export function modelNode(type: BaseItemType, level: number): string {
   let pick = KIT_MODELS[type][0]!.node;

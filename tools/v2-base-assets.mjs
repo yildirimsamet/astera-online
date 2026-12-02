@@ -16,7 +16,7 @@ import * as T from '../apps/web/node_modules/three/build/three.module.js';
 import { FBXLoader } from '../apps/web/node_modules/three/examples/jsm/loaders/FBXLoader.js';
 import { GLTFExporter } from '../apps/web/node_modules/three/examples/jsm/exporters/GLTFExporter.js';
 import { mergeGeometries, mergeVertices } from '../apps/web/node_modules/three/examples/jsm/utils/BufferGeometryUtils.js';
-import { KIT_MODELS, KIT_OBSTACLES } from '../apps/web/src/v2base/kitModels.ts';
+import { KIT_FX, KIT_MODELS, KIT_OBSTACLES } from '../apps/web/src/v2base/kitModels.ts';
 import { OBSTACLES, footprintOf } from '../packages/rules/src/base2d/index.ts';
 
 /** sharp is a dependency of the ui-audit package; gltf-transform and meshoptimizer come with its CLI. */
@@ -85,6 +85,10 @@ for (const [type, models] of Object.entries(KIT_MODELS)) {
     scene.add(await build(m.node, m.source, footprintOf(type), type === 'ENERGY_WALL' ? FILL.WALL : FILL.OTHER));
     sources.push([m.node, m.source]);
   }
+}
+for (const m of Object.values(KIT_FX)) {
+  scene.add(await build(m.node, m.source, 1, FILL.WALL));
+  sources.push([m.node, m.source]);
 }
 for (const [kind, m] of Object.entries(KIT_OBSTACLES)) {
   scene.add(await build(m.node, m.source, OBSTACLES[kind].size, FILL.OTHER));

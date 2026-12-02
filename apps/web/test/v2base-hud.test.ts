@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { starterBase, type BaseDoc } from '@astera/rules/base2d';
+import { settleDoc, starterBase, type BaseDoc } from '@astera/rules/base2d';
 import { baseViewSchema, type BaseViewWire } from '../src/api/v2Schemas.js';
-import { hudOf, layoutMoment, serverClock } from '../src/v2base/hudModel.js';
+import { hudOf, layoutMoment, serverClock, busyIds } from '../src/v2base/hudModel.js';
 
 /**
  * v2 STEP 4.3 (notebook §10.7, EN-21). The base HUD reads the base the server sent, settled on
@@ -55,3 +55,17 @@ describe('v2 base HUD', () => {
     expect(layoutMoment(busy, T0 + 90_000)).toBe(T0 + 60_000);
   });
 });
+
+describe('v2 busy sites', () => {
+  it('names the buildings being upgraded and the debris being cleared, until their clocks run out', () => {
+    const d = settleDoc(starterBase(Date.UTC(2026, 11, 2)), Date.UTC(2026, 11, 2));
+    const now = d.econ.settledAt;
+    const doc = { ...d,
+      econ: { ...d.econ, buildings: d.econ.buildings.map((b) => (b.id === 'cc' ? { ...b, upgradeEndsAt: now + 10_000 } : b)) },
+      obstacles: d.obstacles.map((o, i) => (i === 0 ? { ...o, clearEndsAt: now + 5_000 } : o)) };
+    expect([...busyIds(doc, now)].sort()).toEqual(['cc', d.obstacles[0]!.id].sort());
+    expect([...busyIds(doc, now + 6_000)]).toEqual(['cc']);
+    expect(busyIds(doc, now + 20_000).size).toBe(0);
+  });
+});
+

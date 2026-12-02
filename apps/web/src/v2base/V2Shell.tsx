@@ -31,7 +31,7 @@ import { itemAt, reachOf, sceneItems } from './baseView.js';
 import { cardOf } from './cardModel.js';
 import { refusalKey } from './names.js';
 import { useBaseCommand, type Refusal } from './useBaseCommand.js';
-import { hudOf, layoutMoment, serverClock } from './hudModel.js';
+import { busyIds, hudOf, layoutMoment, serverClock } from './hudModel.js';
 import './v2base.css';
 
 /**
@@ -178,7 +178,7 @@ export function V2Shell() {
   ];
   return (
     <div className="v2-shell">
-      <BaseScene items={shown} selected={selected ?? marked} ghost={ghost} onGhostDrag={dragTo} onTapTile={({ tx, ty }) => {
+      <BaseScene items={shown} busy={busyIds(settled, now)} selected={selected ?? marked} ghost={ghost} onGhostDrag={dragTo} onTapTile={({ tx, ty }) => {
         if (placing) { dragTo({ tx, ty }); return; }
         const hit = itemAt(items, tx, ty);
         if (hit) { playSound('tap'); haptic('tap'); }

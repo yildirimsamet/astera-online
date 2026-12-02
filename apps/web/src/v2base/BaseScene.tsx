@@ -1,11 +1,12 @@
 import { MapControls, OrthographicCamera } from '@react-three/drei';
-import { Canvas, useLoader, useThree, type ThreeEvent } from '@react-three/fiber';
+import { Canvas, useFrame, useLoader, useThree, type ThreeEvent } from '@react-three/fiber';
 import { Suspense, useLayoutEffect, useMemo, useRef, type ComponentRef, type ReactNode } from 'react';
 import * as THREE from 'three';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { GRID } from '@astera/rules/base2d';
 import { clampTarget, groupByNode, reachOf, worldToTile, zoomLimits, type SceneItem } from './baseView.js';
+import { KIT_FX } from './kitModels.js';
 
 /**
  * THE 3D BASE (owner 2026-12-02: tilted orthographic camera, Synty kit). The camera looks down
@@ -40,11 +41,13 @@ interface Props {
   onTapTile?: (tile: Tile) => void;
   /** A finger that pressed on the ghost drags it: each tile it crosses. */
   onGhostDrag?: (tile: Tile) => void;
+  /** Sites a builder drone is working (upgrades, clearing): framed, with the drone above. */
+  busy?: ReadonlySet<string>;
   /** More of the world drawn with the base (the live raid's ships and effects). */
   children?: ReactNode;
 }
 
-export function BaseScene({ items, selected = null, ghost = null, onTapTile, onGhostDrag, children }: Props) {
+export function BaseScene({ items, selected = null, ghost = null, busy, onTapTile, onGhostDrag, children }: Props) {
   const selectedReach = selected ? reachOf(selected.type) : null;
   return (
     <Canvas dpr={[1, 2]} gl={{ antialias: true }} style={{ touchAction: 'none' }}>
@@ -57,7 +60,7 @@ export function BaseScene({ items, selected = null, ghost = null, onTapTile, onG
       {selected && !ghost && selectedReach && <Reach x={selected.wx} z={selected.wz} reach={selectedReach} />}
       {ghost?.reach && <Reach x={ghost.x + ghost.size / 2 - GRID.size / 2} z={ghost.y + ghost.size / 2 - GRID.size / 2} reach={ghost.reach} />}
       <Suspense fallback={null}>
-        <Kit items={items} ghost={ghost} />
+        <Kit items={items} ghost={ghost} busy={busy} />
       </Suspense>
       {children}
     </Canvas>
@@ -162,7 +165,7 @@ function Ground({ onTapTile, ghost, onGhostDrag }: Pick<Props, 'onTapTile' | 'gh
   );
 }
 
-function Kit({ items, ghost }: { items: readonly SceneItem[]; ghost: Ghost | null }) {
+function Kit({ items, ghost, busy }: { items: readonly SceneItem[]; ghost: Ghost | null; busy: ReadonlySet<string> | undefined }) {
   const gltf = useLoader(GLTFLoader, KIT, meshopt);
   const [worlds, space] = useLoader(THREE.TextureLoader, [ATLAS.worlds, ATLAS.space]);
   const materials = useMemo(() => {
@@ -180,6 +183,8 @@ function Kit({ items, ghost }: { items: readonly SceneItem[]; ghost: Ghost | nul
   }, [gltf]);
   const groups = useMemo(() => groupByNode(items), [items]);
   const ghostMesh = ghost ? meshes.get(ghost.node) : undefined;
+  const frame = meshes.get(KIT_FX.FRAME.node);
+  const drone = meshes.get(KIT_FX.DRONE.node);
   return (
     <>
       {[...groups].map(([node, list]) => {
@@ -189,6 +194,11 @@ function Kit({ items, ghost }: { items: readonly SceneItem[]; ghost: Ghost | nul
         return <NodeInstances key={`${node}:${String(list.length)}`} mesh={mesh} material={material} items={list} />;
       })}
       {ghost && ghostMesh && <GhostModel ghost={ghost} mesh={ghostMesh} map={materialName(ghostMesh) === 'space' ? space : worlds} />}
+      {frame && drone && busy && items.filter((i) => busy.has(i.id)).map((i) => (
+        <Construction key={i.id} item={i} frame={frame} drone={drone}
+          frameMaterial={materialName(frame) === 'space' ? materials.space : materials.worlds}
+          droneMaterial={materialName(drone) === 'space' ? materials.space : materials.worlds} />
+      ))}
     </>
   );
 }
@@ -264,6 +274,40 @@ function GhostModel({ ghost, mesh, map }: { ghost: Ghost; mesh: THREE.Mesh; map:
         <meshBasicMaterial color={ghost.fits ? FITS : BLOCKED} transparent opacity={0.4} depthWrite={false} />
       </mesh>
       <mesh geometry={mesh.geometry} material={material} matrixAutoUpdate={false} matrix={mesh.matrixWorld} />
+    </group>
+  );
+}
+
+/**
+ * A SITE AT WORK (VFX brief, notebook 4.13): a frame around the building — Synty
+ * `SM_Bld_Crate_Building_Frame_01` — and a builder drone — `SM_Veh_Drone_Repair_01` — hovering
+ * over it, bobbing and turning slowly. It says which buildings are busy and that a drone is spent
+ * there (CoC's builder at work). No glow, no sparks.
+ */
+function Construction({ item, frame, drone, frameMaterial, droneMaterial }: {
+  item: SceneItem; frame: THREE.Mesh; drone: THREE.Mesh; frameMaterial: THREE.Material; droneMaterial: THREE.Material;
+}) {
+  const hover = useRef<THREE.Group>(null);
+  const span = item.size * 1.04;
+  const tall = Math.min(item.size, 2.2);
+  // Above the tallest a model may stand (1.5 footprints, the kit's rule).
+  const top = item.size * 1.5 + 1.1;
+  const phase = (item.wx * 7 + item.wz * 13) % (Math.PI * 2);
+  useFrame(({ clock }) => {
+    const g = hover.current;
+    if (!g) return;
+    const t = clock.elapsedTime + phase;
+    g.position.y = top + Math.sin(t * 2.1) * 0.18;
+    g.rotation.y = t * 0.6;
+  });
+  return (
+    <group position={[item.wx, 0, item.wz]}>
+      <group scale={[span, tall, span]}>
+        <mesh geometry={frame.geometry} material={frameMaterial} matrixAutoUpdate={false} matrix={frame.matrixWorld} />
+      </group>
+      <group ref={hover} position-y={top} scale={1.8}>
+        <mesh geometry={drone.geometry} material={droneMaterial} matrixAutoUpdate={false} matrix={drone.matrixWorld} />
+      </group>
     </group>
   );
 }

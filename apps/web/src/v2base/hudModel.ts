@@ -44,3 +44,11 @@ export function layoutMoment(doc: BaseDoc, now: number): number {
   const ends = [...doc.econ.buildings.flatMap((b) => (b.upgradeEndsAt === undefined ? [] : [b.upgradeEndsAt])), ...(doc.econ.otherJobs ?? []).map((j) => j.endsAt)];
   return ends.reduce((at, end) => (end <= now && end > at ? end : at), doc.econ.settledAt);
 }
+
+/** Sites a builder drone is working at `now`: buildings being raised and debris being cleared. */
+export function busyIds(doc: BaseDoc, now: number): Set<string> {
+  const out = new Set<string>();
+  for (const b of doc.econ.buildings) if (b.upgradeEndsAt !== undefined && b.upgradeEndsAt > now) out.add(b.id);
+  for (const o of doc.obstacles) if (o.clearEndsAt !== undefined && o.clearEndsAt > now) out.add(o.id);
+  return out;
+}
