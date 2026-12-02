@@ -1,0 +1,16 @@
+/* v2 base shell (step 4.3): the scene fills the screen; the bar and the chip line ride over it. */
+.v2-shell { position: fixed; inset: 0; overflow: hidden; }
+.v2-shell--message { display: grid; place-items: center; padding: var(--gk-gutter); }
+.v2-shell__bar { position: absolute; inset: 0 0 auto 0; z-index: 2; }
+.v2-shell__chips {
+  position: absolute;
+  z-index: 2;
+  left: var(--gk-gutter);
+  right: var(--gk-gutter);
+  top: calc(env(safe-area-inset-top, 0px) + 52px);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gk-s2);
+  pointer-events: none;
+}
+.v2-shell__chips > * { pointer-events: auto; }

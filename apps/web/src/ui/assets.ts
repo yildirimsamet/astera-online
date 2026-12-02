@@ -57,6 +57,11 @@ export const RESOURCE_ART = {
   asterium: `${BASE}/resources/asterium.webp`,
 } as const;
 
+/** v2 base art outside the v1 resources: gems (Elmas) are Layer Lab's green diamond (CREDITS.md). */
+export const V2_ART = {
+  gem: `${BASE}/resources/gem.webp`,
+} as const;
+
 /** Owner-supplied renders for the two strategic decisions. */
 export const STRATEGIC_ART = {
   interceptor: `${BASE}/general/anti-strategic-battery.png`,

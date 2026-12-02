@@ -35,6 +35,7 @@ import { academy } from './academy.js';
 import { convoy } from './convoy.js';
 import { starter } from './starter.js';
 import { away, outline, baseSwitch, bell, roomBar, dock, fleetPage, handle, hold, lane, meter, now, reportScene, repairStation, researchMap, ruler, slot, topBar, view } from './v2.js';
+import { base2 } from './base2.js';
 
 /**
  * ENGLISH, AND IT IS THE SHAPE EVERY OTHER LANGUAGE IS CHECKED AGAINST.
@@ -135,6 +136,7 @@ export const en = {
   now,
   bell,
   topBar,
+  base2,
   view,
   slot,
   fleetPage,

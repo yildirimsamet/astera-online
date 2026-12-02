@@ -46,6 +46,7 @@ import { createNativeAuthTransport, isSessionPath, type AuthTransport } from '..
 import { CHAT_MEDIA } from '@astera/rules';
 import { adminChatScopesSchema, adminPlayersSchema, adminMuteSchema, adminMaskSchema, type AdminMuteInput, type AdminMaskInput } from './adminSchemas.js';
 import { authCapabilitiesSchema } from './starterSchemas.js';
+import { baseViewSchema } from './v2Schemas.js';
 import { adminDeletionQueueSchema, adminDeletionCompletedSchema, adminDeletionMediaSchema, adminStarterSchema } from './adminSchemas.js';
 import {
   tradeRecallSchema,
@@ -700,6 +701,9 @@ export class Api {
   galaxyShipModels = () => this.send('/arena/galaxy-ships', galaxyShipModelsSchema);
 
   commanderShip = () => this.send('/api/commander-ship', commanderShipSchema);
+  /** v2 (plan §6.2): the commander's base, opened on first call. A v1 server answers 404. */
+  v2Base = () => this.send('/api/v2/base', baseViewSchema);
+
   acceptCommunityPolicy = (consent: CommunityPolicyConsent) => this.send('/api/community/policy', communityPolicyStatusSchema, { method: 'POST', body: consent });
   communityBlocks = () => this.send('/api/community/blocks', communityBlocksSchema);
   blockCommunityPlayer = (targetPlayerId: string) => this.send('/api/community/blocks', communityBlockResultSchema, { method: 'POST', body: { targetPlayerId } });

@@ -1,0 +1,57 @@
+import { describe, expect, it } from 'vitest';
+import { starterBase, type BaseDoc } from '@astera/rules/base2d';
+import { baseViewSchema, type BaseViewWire } from '../src/api/v2Schemas.js';
+import { hudOf, layoutMoment, serverClock } from '../src/v2base/hudModel.js';
+
+/**
+ * v2 STEP 4.3 (notebook §10.7, EN-21). The base HUD reads the base the server sent, settled on
+ * the phone to the server's "now" each second: collectors fill, builders free up and the shield
+ * runs down without a round trip; the next server answer replaces the guess.
+ */
+const T0 = Date.UTC(2026, 11, 2);
+function view(doc: BaseDoc, extra: Partial<BaseViewWire> = {}): BaseViewWire {
+  return baseViewSchema.parse({ km: 1, trophies: 0, shieldUntil: null, guardUntil: null, sector: { x: 0, y: 0 }, version: 1, serverNow: T0, doc, ...extra });
+}
+
+describe('v2 base HUD', () => {
+  it('shows the starter base: three stores with their caps, gems, one free builder, no shield', () => {
+    const hud = hudOf(view(starterBase(T0)), T0);
+    expect(hud.resources.map((r) => r.id)).toEqual(['ALLOY', 'CRYSTAL', 'DEUTERIUM']);
+    expect(hud.resources[0]).toMatchObject({ amount: 750 });
+    expect(hud.resources[0]!.cap).toBeGreaterThan(0);
+    expect(hud.gems).toBe(500);
+    expect(hud.builders).toEqual({ idle: 1, total: 1 });
+    expect(hud.shieldLeftMs).toBe(0);
+    expect(hud.km).toBe(1);
+  });
+
+  it('counts a builder busy while an upgrade runs, and free again once its time has passed', () => {
+    const doc = starterBase(T0);
+    const busy: BaseDoc = { ...doc, econ: { ...doc.econ, buildings: doc.econ.buildings.map((b) => (b.type === 'ALLOY_REFINERY' ? { ...b, upgradeEndsAt: T0 + 60_000 } : b)) } };
+    expect(hudOf(view(busy), T0).builders).toEqual({ idle: 0, total: 1 });
+    expect(hudOf(view(busy), T0 + 61_000).builders).toEqual({ idle: 1, total: 1 });
+  });
+
+  it('runs the shield down to zero, never below', () => {
+    const v = view(starterBase(T0), { shieldUntil: new Date(T0 + 3_600_000).toISOString() });
+    expect(hudOf(v, T0).shieldLeftMs).toBe(3_600_000);
+    expect(hudOf(v, T0 + 3_000_000).shieldLeftMs).toBe(600_000);
+    expect(hudOf(v, T0 + 4_000_000).shieldLeftMs).toBe(0);
+  });
+
+  it('maps the phone clock onto the server clock from the moment the answer arrived', () => {
+    const clock = serverClock(T0, 1_000);
+    expect(clock(1_000)).toBe(T0);
+    expect(clock(6_000)).toBe(T0 + 5_000);
+  });
+
+  it('moves the drawn base only when an upgrade or clearing finishes, not every second', () => {
+    const doc = starterBase(T0);
+    const busy: BaseDoc = { ...doc, econ: { ...doc.econ, buildings: doc.econ.buildings.map((b) => (b.type === 'ALLOY_REFINERY' ? { ...b, upgradeEndsAt: T0 + 60_000 } : b)),
+      otherJobs: [{ id: 'o1', endsAt: T0 + 30_000 }] } };
+    expect(layoutMoment(busy, T0 + 10_000)).toBe(T0);
+    expect(layoutMoment(busy, T0 + 20_000)).toBe(T0);
+    expect(layoutMoment(busy, T0 + 31_000)).toBe(T0 + 30_000);
+    expect(layoutMoment(busy, T0 + 90_000)).toBe(T0 + 60_000);
+  });
+});

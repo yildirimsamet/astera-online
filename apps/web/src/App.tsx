@@ -1,5 +1,5 @@
 import { TrainingDoor } from './onboarding/TrainingDoor.js';
-import { onlineManager } from '@tanstack/react-query';
+import { onlineManager, useQuery } from '@tanstack/react-query';
 import { gameCovered, sceneOwnsSession, useJump, useJumpPressed } from './starter/jump.js';
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { useAnalyticsScreen } from './lib/playerAnalytics/useAnalyticsScreen.js';
@@ -14,11 +14,15 @@ import { arenaCredential, useArenaAccess } from './arena/access.js';
 import { arenaDoor, pageStorage, takeArenaDoor } from './arena/freshEntry.js';
 import { roomyRenderer } from './arena/room.js';
 import { useApi } from './api/context.js';
+import { ApiError } from './api/client.js';
+import { keys } from './api/keys.js';
+import { gateOf } from './v2base/gate.js';
 import { LandingScreen } from './screens/LandingScreen.jsx';
 const StarterPreview = lazy(() => import('./starter/StarterPreview.js'));
 const BattleSimulator = lazy(() => import('./battle-simulator/BattleSimulator.js').then(module => ({ default: module.BattleSimulator })));
 const ServersScreen = lazy(() => import('./screens/ServersScreen.jsx').then(module => ({ default: module.ServersScreen })));
 import type { Panel, PanelStop } from './screens/GalaxyView.jsx';
+const V2Shell = lazy(() => import('./v2base/V2Shell.js').then(module => ({ default: module.V2Shell })));
 const GalaxyView = lazy(() => import('./screens/GalaxyView.jsx').then(module => ({ default: module.GalaxyView })));
 import { LoadingScreen } from './shell/LoadingScreen.js';
 import { LiveUpdateGate, UpdateReadyCard } from './shell/LiveUpdate.js';
@@ -111,6 +115,13 @@ function SessionApp() {
   const [door] = useState(() => takeArenaDoor(pageStorage()));
   const [arenaOpen, setArenaOpen] = useState(door === 'enter');
   const api = useApi();
+  /** v2 (notebook §10.7, 4.3): signed in, ask for the v2 base; a v1 server's 404 keeps the v1 game. */
+  const signedIn = session.phase === 'servers' || session.phase === 'ready';
+  const v2Probe = useQuery({
+    queryKey: keys.v2Base, queryFn: () => api.v2Base(), enabled: signedIn,
+    retry: (count, error) => !(error instanceof ApiError && error.status === 404) && count < 2,
+  });
+  const gate = gateOf({ enabled: signedIn, hasData: v2Probe.data !== undefined, error: v2Probe.error });
   const arenaAllowed = useArenaAccess(api, ready);
 
   /**
@@ -238,6 +249,9 @@ function SessionApp() {
       />
     );
   }
+
+  if (gate === 'pending') return <LoadingScreen caption={t('loading.contact')} />;
+  if (gate === 'v2') return <Suspense fallback={<LoadingScreen caption={t('base2.loading')} />}><V2Shell /></Suspense>;
 
   if (session.phase === 'servers') {
     return (

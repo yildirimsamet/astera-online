@@ -35,6 +35,7 @@ import { academy } from './academy.js';
 import { convoy } from './convoy.js';
 import { starter } from './starter.js';
 import { away, outline, baseSwitch, bell, roomBar, dock, fleetPage, handle, hold, lane, meter, now, reportScene, repairStation, researchMap, ruler, slot, topBar, view } from './v2.js';
+import { base2 } from './base2.js';
 import type { Resources } from '../en/index.js';
 
 /** French resources share the source language's structure and interpolation contract. */
@@ -121,6 +122,7 @@ export const fr: Resources = {
   now,
   bell,
   topBar,
+  base2,
   view,
   slot,
   fleetPage,

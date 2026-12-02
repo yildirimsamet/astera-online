@@ -1,0 +1,46 @@
+import { commandCenterLevel, idleBuilders, settleDoc, storageCapacity, type BaseDoc, type StoredResource } from '@astera/rules/base2d';
+import type { BaseViewWire } from '../api/v2Schemas.js';
+
+/**
+ * THE BASE HUD'S NUMBERS (notebook §10.7, step 4.3; EN-21). The phone settles the base the
+ * server sent to the server's "now" with the same rules, so collectors fill and builders free up
+ * between answers; the next answer replaces the guess.
+ */
+export interface V2Hud {
+  resources: { id: StoredResource; amount: number; cap: number }[];
+  gems: number;
+  builders: { idle: number; total: number };
+  shieldLeftMs: number;
+  trophies: number;
+  km: number;
+}
+
+const STORED: readonly StoredResource[] = ['ALLOY', 'CRYSTAL', 'DEUTERIUM'];
+
+export function hudOf(view: BaseViewWire, now: number): V2Hud {
+  const doc = settleDoc(view.doc, Math.max(now, view.doc.econ.settledAt));
+  const cap = storageCapacity(doc.econ);
+  const shieldUntil = view.shieldUntil === null ? 0 : Date.parse(view.shieldUntil);
+  return {
+    resources: STORED.map((id) => ({ id, amount: doc.econ.resources[id], cap: cap[id] })),
+    gems: doc.econ.gems,
+    builders: { idle: idleBuilders(doc.econ, now), total: doc.econ.buildings.filter((b) => b.type === 'BUILDER_DOCK' && b.level > 0).length },
+    shieldLeftMs: Math.max(0, shieldUntil - now),
+    trophies: view.trophies,
+    km: commandCenterLevel(doc.econ),
+  };
+}
+
+/** The server's time for a phone time, anchored when an answer stamped `serverNow` arrived at `localAt`. */
+export function serverClock(serverNow: number, localAt: number): (local: number) => number {
+  return (local) => serverNow + (local - localAt);
+}
+
+/**
+ * The time to draw the base at: the last moment by `now` when something on it changed shape (an
+ * upgrade or a clearing finished), so the scene rebuilds then and not on every clock tick.
+ */
+export function layoutMoment(doc: BaseDoc, now: number): number {
+  const ends = [...doc.econ.buildings.flatMap((b) => (b.upgradeEndsAt === undefined ? [] : [b.upgradeEndsAt])), ...(doc.econ.otherJobs ?? []).map((j) => j.endsAt)];
+  return ends.reduce((at, end) => (end <= now && end > at ? end : at), doc.econ.settledAt);
+}

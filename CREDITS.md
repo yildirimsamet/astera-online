@@ -92,3 +92,9 @@ atlases (`PolygonSciFiWorlds_01_A`, `PolygonSciFiSpace_Texture_01_A`) at 1024 px
 | `OB_ICE_SHARD` | `SM_ENV_DEBRIS_SHELL_01` | POLYGON Sci-Fi Space (v1.13.1) | Synty Studios | Synty Studios (Unity Asset Store) |
 | `OB_SPORE` | `SM_BLD_SCAV_SCRAP_01` | POLYGON Sci-Fi Worlds (v1.12.0) | Synty Studios | Synty Studios (Unity Asset Store) |
 | `OB_ASTEROID` | `SM_ENV_ASTROID_02` | POLYGON Sci-Fi Space (v1.13.1) | Synty Studios | Synty Studios (Unity Asset Store) |
+
+## v2 gem (`apps/web/public/assets/images/resources/gem.webp`)
+
+| File | Used for | Source | Pack | Author | Licence |
+|---|---|---|---|---|---|
+| `gem.webp` | v2 gems in the base HUD (128 px WebP) | `icon-gem03-diamond-green.png` | GUI Pro - Casual Game | Layer Lab | Layer Lab licence (owner: confirmed 2026-11-12) |

@@ -1,4 +1,4 @@
-.r2d { min-height: 100dvh; background: #04080f; color: #dfe8f2; font-family: 'Saira Variable', 'Arial Narrow', system-ui, sans-serif;
+.r2d { min-height: var(--app-h, 100dvh); background: #04080f; color: #dfe8f2; font-family: 'Saira Variable', 'Arial Narrow', system-ui, sans-serif;
   display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 6px 4px 10px; box-sizing: border-box; user-select: none; }
 .r2d-hud { width: 100%; max-width: 560px; display: flex; justify-content: space-between; align-items: center; font-weight: 700; font-size: 15px; }
 .r2d-clock { font-variant-numeric: tabular-nums; min-width: 48px; }

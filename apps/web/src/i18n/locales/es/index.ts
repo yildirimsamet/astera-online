@@ -35,6 +35,7 @@ import { academy } from './academy.js';
 import { convoy } from './convoy.js';
 import { starter } from './starter.js';
 import { away, outline, baseSwitch, bell, roomBar, dock, fleetPage, handle, hold, lane, meter, now, reportScene, repairStation, researchMap, ruler, slot, topBar, view } from './v2.js';
+import { base2 } from './base2.js';
 import type { Resources } from '../en/index.js';
 
 /** ES — translated from the English resource tree. */
@@ -54,5 +55,5 @@ export const es: Resources = {
   focus, pirate, worlds, planet, faults, capacity, spend, rangeBand, flightBar, counter,
   itemSheet, upgradeRow, action, planetHero, launch, transfer, intel, reports, clarity, dossier,
   vocabulary, gains, directives, notifications, units, errors, onboarding, country, research, rewards,
-  skins, seasonRecap, chronicle, clan, clanWar, clanSupport, community, trade, synthesis, convoy, starter, universe: {"open": "Ver el universo", "back": "Volver", "main": "Galaxia principal", "you": "Tú", "starter": "Inicio {{number}}", "ships_one": "{{count}} nave", "ships_other": "{{count}} naves"}, hold, lane, meter, roomBar, away, outline, ruler, handle, dock, now, bell, topBar, view, slot, fleetPage, reportScene, repairStation, baseSwitch, researchMap,
+  skins, seasonRecap, chronicle, clan, clanWar, clanSupport, community, trade, synthesis, convoy, starter, universe: {"open": "Ver el universo", "back": "Volver", "main": "Galaxia principal", "you": "Tú", "starter": "Inicio {{number}}", "ships_one": "{{count}} nave", "ships_other": "{{count}} naves"}, hold, lane, meter, roomBar, away, outline, ruler, handle, dock, now, bell, topBar, base2, view, slot, fleetPage, reportScene, repairStation, baseSwitch, researchMap,
 };

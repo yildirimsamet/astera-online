@@ -214,7 +214,7 @@ export interface HudResource {
   hidden?: boolean;
   /** A new value for each collection that lands: the art flies in and the figure bumps. */
   flight?: number;
-  tone: 'alloy' | 'crystal' | 'deut';
+  tone: 'alloy' | 'crystal' | 'deut' | 'gem';
   /** The whole name: what it holds — and, on a press, what the press does. */
   label: string;
   /** Makes the pill one press. */

@@ -18,6 +18,7 @@ export const keys = {
   notificationCenter: ['notification-center'],
   returnStatus: ['return-status'],
   servers: ['servers'],
+  v2Base: ['v2', 'base'],
   season: ['season'],
   planets: ['planets'],
   mainSky: ['main-sky'],
