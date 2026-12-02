@@ -45,6 +45,18 @@ export function layoutMoment(doc: BaseDoc, now: number): number {
   return ends.reduce((at, end) => (end <= now && end > at ? end : at), doc.econ.settledAt);
 }
 
+/** A running timer's time to show: the last part-second still counts as one, so it never reads zero. */
+export function timeLeft(ms: number): number {
+  return ms <= 0 ? 0 : Math.ceil(ms / 1000) * 1000;
+}
+
+/** The next moment after `now` a job ends (an upgrade, another job, a clearing): the clock wakes then. */
+export function nextChange(doc: BaseDoc, now: number): number | null {
+  const ends = [...doc.econ.buildings.flatMap((b) => (b.upgradeEndsAt === undefined ? [] : [b.upgradeEndsAt])),
+    ...(doc.econ.otherJobs ?? []).map((j) => j.endsAt), ...doc.obstacles.flatMap((o) => (o.clearEndsAt === undefined ? [] : [o.clearEndsAt]))];
+  return ends.reduce<number | null>((at, end) => (end > now && (at === null || end < at) ? end : at), null);
+}
+
 /** Sites a builder drone is working at `now`: buildings being raised and debris being cleared. */
 export function busyIds(doc: BaseDoc, now: number): Set<string> {
   const out = new Set<string>();

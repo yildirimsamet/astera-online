@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { COC_BUILDINGS, isBaseItemType, levelsOf, limitAt } from '@astera/rules/base2d';
-import { infoOf } from '../src/v2base/infoModel.js';
+import { infoOf, headlineOf } from '../src/v2base/infoModel.js';
 
 /**
  * v2 STEP 5.6: a building's information panel. What it does now, what the next level changes, and
@@ -52,5 +52,22 @@ describe('v2 building info', () => {
     for (const u of unlocks) expect(u.more).toBe(limitAt(u.type, 2) - limitAt(u.type, 1));
     expect(unlocks.every((u) => u.more > 0)).toBe(true);
     expect(infoOf('BASTION', 1).unlocks).toEqual([]);
+  });
+});
+
+describe('v2 the card’s one line of what the next level brings (docs/v2-ux-karsilastirma row 16)', () => {
+  it('names the number that matters most for the building, now and next', () => {
+    const refinery = headlineOf('ALLOY_REFINERY', 1);
+    expect(refinery).toMatchObject({ id: 'perHour', resource: 'ALLOY' });
+    expect(refinery?.next).toBeGreaterThan(refinery?.now ?? 0);
+    expect(headlineOf('BASTION', 1)?.id).toBe('dps');
+    expect(headlineOf('ALLOY_STORAGE', 1)?.id).toBe('storage.ALLOY');
+    expect(headlineOf('FLEET_HANGAR', 1)?.id).toBe('housing');
+    expect(headlineOf('ENERGY_WALL', 1)?.id).toBe('hp');
+  });
+
+  it('none at the last level', () => {
+    const last = levelsOf('ALLOY_REFINERY').length;
+    expect(headlineOf('ALLOY_REFINERY', last)).toBeNull();
   });
 });

@@ -192,6 +192,29 @@ def loose(name, cells, width, cols=4, foot=0.16):
     return pack(name, {f: resample(c, cx, cy, s, s, w, h, ax, ay) for f, (c, cx, cy, s) in cut.items()}, cols, PX, ax, ay, w, h)
 
 
+def rock_obstacles():
+    """Until the debris is painted: the land's own painted rocks, each in its mineral's colour."""
+    atlas = np.asarray(Image.open(os.path.join(WEB, 'public', 'assets', 'v2base', 'moon-rocks.webp')).convert('RGBA')).astype(np.float32)
+    pick = {  # [x, y, w, h] in the atlas (`ROCK_KINDS`), the colour it is multiplied by, its width (px)
+        'DEBRIS': ([625, 704, 177, 154], (0.86, 0.72, 0.62), 150),
+        'WRECK': ([821, 704, 193, 154], (0.62, 0.6, 0.62), 150),
+        'ICE_SHARD': ([452, 866, 116, 154], (0.74, 0.95, 1.12), 110),
+        'SPORE': ([10, 866, 184, 154], (0.9, 0.7, 1.0), 150),
+        'ASTEROID': ([4, 707, 196, 151], (0.78, 0.66, 0.58), 230),
+    }
+    cut, W, H, up = {}, 0, 0, 0
+    for f, ((x, y, w, h), tint, wide) in pick.items():
+        c = atlas[y:y + h, x:x + w].copy()
+        c[..., :3] *= np.array(tint)
+        s = wide / w
+        cut[f] = (c, w / 2, h - 6, s)
+        W = max(W, wide + 8)
+        up = max(up, h * s)
+    w, ax, ay = int(W) // 2 * 2, int(W) // 4 * 2, int(np.ceil(up)) + 4
+    hh = int(ay + 12) // 2 * 2
+    return pack('OBSTACLES', {f: resample(c, cx, cy, s, s, w, hh, ax, ay) for f, (c, cx, cy, s) in cut.items()}, 3, PX, ax, ay, w, hh)
+
+
 def have(*sheets):
     missing = [s for s in sheets if not os.path.exists(os.path.join(ART, 'raw', s + '.jpg'))]
     if missing:
@@ -260,6 +283,8 @@ def main():
         out['TRAPS'] = loose('TRAPS', {f: ('TRAPS', i) for i, f in enumerate(('PLASMA_MINE', 'PULSE_SPRING', 'EMP_TRAP', 'SPENT'))}, 96, foot=0.3)
     if have('WALL_POSTS'):
         out['ENERGY_WALL'] = loose('ENERGY_WALL', {f: ('WALL_POSTS', i) for i, f in enumerate(tiers)}, 84, foot=0.28)
+    if not os.path.exists(os.path.join(ART, 'raw', 'OBSTACLES_1.jpg')):
+        out['OBSTACLES'] = rock_obstacles()
     if have('OBSTACLES_1', 'OBSTACLES_2'):
         out['OBSTACLES'] = loose('OBSTACLES', {'DEBRIS': ('OBSTACLES_1', 0), 'WRECK': ('OBSTACLES_1', 1), 'ICE_SHARD': ('OBSTACLES_1', 2), 'SPORE': ('OBSTACLES_1', 3), 'ASTEROID': ('OBSTACLES_2', 0), 'STONES': ('OBSTACLES_2', 3)},
                                  {'DEBRIS': 180, 'WRECK': 190, 'ICE_SHARD': 170, 'SPORE': 170, 'ASTEROID': 270, 'STONES': 180}, cols=3, foot=0.24)

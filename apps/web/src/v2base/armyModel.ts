@@ -37,6 +37,11 @@ const refusalOf = (doc: BaseDoc, cmd: BaseCommand, now: number): string | null =
   return r.ok ? null : r.code;
 };
 const housingOf = (ships: readonly { ship: ShipType }[]): number => ships.reduce((n, s) => n + SHIPS[s.ship].housing, 0);
+
+/** The army that can fly now, against the hangar room: trained ships only (not queued, not in the dock). */
+export function readyArmy(doc: BaseDoc): { used: number; cap: number } {
+  return { used: housingOf(doc.army), cap: armyCapacity(doc.econ.buildings) };
+}
 const shipyardLevel = (doc: BaseDoc): number => Math.max(0, ...doc.econ.buildings.filter((b) => b.type === 'SHIPYARD').map((b) => b.level));
 
 /** `doc` must be settled to `now`. */

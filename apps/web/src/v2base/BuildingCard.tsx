@@ -1,9 +1,13 @@
 import { useTranslation } from 'react-i18next';
-import type { BaseCommand, StoredResource } from '@astera/rules/base2d';
-import { ContextCard, CostLine, GameButton, RoundButton, type GlyphId } from '../game-ui/index.js';
+import { isBaseItemType, type BaseCommand, type StoredResource } from '@astera/rules/base2d';
+import { ContextCard, CostLine, GameButton, Glyph, RoundButton, type GlyphId } from '../game-ui/index.js';
 import { countdown } from '../lib/time.js';
 import type { Card } from './cardModel.js';
 import { costOf } from './cost.js';
+import { timeLeft } from './hudModel.js';
+import { headlineOf } from './infoModel.js';
+import { full } from '../lib/format.js';
+import { RESOURCE_ART } from '../ui/assets.js';
 import { itemKey, refusalKey } from './names.js';
 
 /**
@@ -16,6 +20,8 @@ const GLYPH: Partial<Record<string, GlyphId>> = {
   PLASMA_MINE: 'mine', PULSE_SPRING: 'mine', EMP_TRAP: 'mine', SHIPYARD: 'rocket', FLEET_HANGAR: 'bay', GARRISON_BAY: 'bay', CLAN_HANGAR: 'bay',
   RESEARCH_LAB: 'flask', BUILDER_DOCK: 'repair', ASTEROID: 'asteroid',
 };
+
+const NAMES = { ALLOY: 'alloy', CRYSTAL: 'crystal', DEUTERIUM: 'deuterium' } as const;
 
 interface Props {
   card: Card;
@@ -64,6 +70,17 @@ export function BuildingCard({ card, now, held, gems, onCommand, onMove, onInfo,
       )}
     </>
   );
+  const gain = card.next && !card.upgrading && isBaseItemType(card.type) ? headlineOf(card.type, card.level) : null;
+  const next = gain?.next ?? null;
+  const line = gain && next !== null && (
+    <p className="v2-card__gain">
+      {gain.resource ? <img src={RESOURCE_ART[NAMES[gain.resource]]} alt="" /> : <Glyph id={gain.id === 'hp' ? 'shield' : gain.id === 'housing' ? 'bay' : 'attack'} />}
+      <span>{t(`base2.info.stats.${gain.id}`)}</span>
+      <span className="gk-num">{full(gain.now)}</span>
+      <Glyph id="next" />
+      <span className="gk-num v2-card__next">{full(next)}</span>
+    </p>
+  );
   const title = card.kind === 'OBSTACLE' ? (clearing ? t('base2.card.clearing') : undefined)
     : card.next === null && card.upgrading === null ? `${t('base2.card.level', { level: card.level })} · ${t('base2.card.maxed')}`
       : t('base2.card.level', { level: card.level });
@@ -73,7 +90,8 @@ export function BuildingCard({ card, now, held, gems, onCommand, onMove, onInfo,
       glyph={glyph}
       eyebrow={t(`base2.items.${itemKey(card.type)}`)}
       {...(title === undefined ? {} : { title })}
-      {...(card.upgrading ? { timer: { remaining: card.upgrading.endsAt - now, total: card.upgrading.totalMs, text: countdown(card.upgrading.endsAt - now) } } : {})}
+      {...(card.upgrading ? { timer: { remaining: card.upgrading.endsAt - now, total: card.upgrading.totalMs, text: countdown(timeLeft(card.upgrading.endsAt - now)) } } : {})}
+      {...(line ? { children: line } : {})}
       actions={actions}
       {...(card.kind === 'OBSTACLE' ? {} : { tools: (
         <>

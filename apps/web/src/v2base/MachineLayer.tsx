@@ -8,6 +8,7 @@ import { SiteTag } from '../game-ui/index.js';
 import { countdown } from '../lib/time.js';
 import { full } from '../lib/format.js';
 import { phaseOf, type SceneItem } from './baseView.js';
+import { timeLeft } from './hudModel.js';
 import { shipArt } from './kitModels.js';
 import type { Machine } from './machines.js';
 import { roofOf } from './spriteModel.js';
@@ -16,8 +17,13 @@ import type { Raised } from './useRaised.js';
 
 /**
  * THE BASE AT A GLANCE (docs/v2-ux-karsilastirma-2026-12-03.md; owner 2026-12-03): over each roof the one
- * mark that matters there (`siteModel`), scaled with the camera. VFX brief: a refinery at work vents its
- * furnace (Space Combat Kit smoke `sck-smoke-8x8`); it stops when the refinery is full or being raised.
+ * mark that matters there (`siteModel`), scaled with the camera. VFX briefs:
+ * 1. A refinery at work vents its furnace (Space Combat Kit smoke `sck-smoke-8x8`); it stops when the
+ *    refinery is full or being raised.
+ * 2. A level reached: the drone's work is done, so the dust it shook loose rolls off the plate on every
+ *    side (the same smoke, dust-coloured, low and wide) and a last burst of weld sparks flies off the
+ *    roof (Unique Projectiles `t-impact02`, three at once); with the building's pop and its new level
+ *    over it. It says: this one is finished, now.
  */
 const SMOKE = '/assets/vfx/library/sck-smoke-8x8.webp';
 const FRAMES = 64;
@@ -50,6 +56,10 @@ export function MachineLayer({ machines, marks, raised, ready, title, items, now
         const item = at.get(m.id);
         return item && m.type === 'ALLOY_REFINERY' && m.state === 'RUNNING'
           ? <Puff key={m.id} at={[item.wx, roofOf(item) * 0.86, item.wz]} phase={phaseOf(item)} /> : null;
+      })}
+      {raised.map((r) => {
+        const item = at.get(r.id);
+        return item ? <Done key={`${r.id}:${String(r.level)}`} item={item} since={r.at} /> : null;
       })}
       {items.map((item) => {
         const up = raised.find((r) => r.id === item.id);
@@ -93,7 +103,7 @@ function Mark({ mark, now, onCollect }: { mark: SiteMark; now: number; onCollect
     case 'job': {
       const left = Math.max(0, mark.endsAt - now);
       return (
-        <SiteTag kind="job" progress={mark.totalMs > 0 ? 1 - left / mark.totalMs : 0} time={countdown(left)} soon={left <= SOON_MS} art={mark.ship ? shipArt(mark.ship) : undefined}
+        <SiteTag kind="job" progress={mark.totalMs > 0 ? 1 - left / mark.totalMs : 0} time={countdown(timeLeft(left))} soon={left <= SOON_MS} art={mark.ship ? shipArt(mark.ship) : undefined}
           label={t(mark.what === 'UPGRADE' ? 'base2.site.building' : mark.what === 'CLEAR' ? 'base2.site.clearing' : 'base2.site.working')} />
       );
     }
@@ -122,4 +132,63 @@ function Puff({ at, phase }: { at: [number, number, number]; phase: number }) {
     s.scale.set(k, k, 1);
   });
   return <sprite ref={sprite} position={at} raycast={() => undefined}><spriteMaterial map={texture} color="#5b6068" transparent opacity={0.7} depthWrite={false} /></sprite>;
+}
+
+const SPARK = '/assets/vfx/library/impact-spark-3x3.webp';
+const DONE_S = 0.9;
+// Loaded with the base, not at the moment a level is reached: a late texture would miss the moment.
+useLoader.preload(THREE.TextureLoader, SPARK);
+
+/** A level reached: dust rolling off the plate and sparks off the roof, once. */
+function Done({ item, since }: { item: SceneItem; since: number }) {
+  const smoke = useLoader(THREE.TextureLoader, SMOKE);
+  const spark = useLoader(THREE.TextureLoader, SPARK);
+  const dust = useRef<THREE.Sprite[]>([]);
+  const sparks = useRef<THREE.Sprite[]>([]);
+  const textures = useMemo(() => {
+    const make = (t: THREE.Texture, n: number) => { const c = t.clone(); c.repeat.set(1 / n, 1 / n); c.needsUpdate = true; return c; };
+    return { dust: make(smoke, 8), spark: make(spark, 3) };
+  }, [smoke, spark]);
+  useLayoutEffect(() => () => { textures.dust.dispose(); textures.spark.dispose(); }, [textures]);
+  const roof = roofOf(item);
+  // The plate's three corners the camera sees (front, left, right) and its two front edges: the dust
+  // rolls off there; the back is behind the building anyway.
+  const ways = [[1, 1], [1, -1], [-1, 1], [1, 0], [0, 1]] as const;
+  useFrame(() => {
+    const age = (performance.now() - since) / 1000 / DONE_S;
+    // The sheet's first frames are a tight core: the dust starts already rolling.
+    const f = Math.min(FRAMES - 1, 14 + Math.floor(age * (FRAMES - 14)));
+    textures.dust.offset.set((f % 8) / 8, 1 - (Math.floor(f / 8) + 1) / 8);
+    const g = Math.min(8, Math.floor(age * 2.2 * 9));
+    textures.spark.offset.set((g % 3) / 3, 1 - (Math.floor(g / 3) + 1) / 3);
+    dust.current.forEach((s, i) => {
+      const [dx, dz] = ways[i] ?? [0, 0];
+      const out = item.size * (0.5 + age * 0.3);
+      s.visible = age < 1;
+      s.position.set(dx * out, 0.25 + age * 0.45, dz * out);
+      const k = item.size * (0.55 + age * 0.5);
+      s.scale.set(k, k * 0.65, 1);
+      s.material.opacity = (1 - age) ** 1.3;
+    });
+    sparks.current.forEach((s, i) => {
+      s.visible = age < 0.45;
+      // In front of the roof (towards the camera, +x +z), so the building does not hide its own sparks.
+      const front = item.size * 0.3;
+      s.position.set(front + (i - 1) * item.size * 0.22, roof * (0.7 + i * 0.1), front - (i - 1) * item.size * 0.22);
+    });
+  });
+  return (
+    <group position={[item.wx, 0, item.wz]}>
+      {ways.map((_, i) => (
+        <sprite key={`d${String(i)}`} ref={(s) => { if (s) dust.current[i] = s; }} raycast={() => undefined}>
+          <spriteMaterial map={textures.dust} color="#e6dccd" transparent depthWrite={false} />
+        </sprite>
+      ))}
+      {[0, 1, 2].map((i) => (
+        <sprite key={`s${String(i)}`} ref={(s) => { if (s) sparks.current[i] = s; }} scale={1.6} renderOrder={5} raycast={() => undefined}>
+          <spriteMaterial map={textures.spark} color="#ffe2b0" blending={THREE.AdditiveBlending} transparent depthTest={false} depthWrite={false} toneMapped={false} />
+        </sprite>
+      ))}
+    </group>
+  );
 }

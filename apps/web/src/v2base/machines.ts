@@ -81,3 +81,10 @@ export function popStretch(ms: number): number {
   const k = ms / POP_MS;
   return 1 + Math.sin(k * Math.PI * 2.5) * 0.22 * (1 - k);
 }
+
+/** A tapped building's hop: up a little and back in 0.22 s. `ms` since the tap. */
+const HOP_MS = 220;
+export function selectHop(ms: number): number {
+  if (ms <= 0 || ms >= HOP_MS) return 1;
+  return 1 + Math.sin((ms / HOP_MS) * Math.PI) * 0.08;
+}

@@ -44,3 +44,16 @@ export function infoOf(type: BaseItemType, level: number): Info {
     : [];
   return { level, nextLevel: next ? level + 1 : null, stats, unlocks };
 }
+
+/** The number a building is raised for, in order: what it makes, keeps, houses, hurts, then how much it takes. */
+const HEADLINE: readonly StatId[] = ['perHour', 'storage.ALLOY', 'storage.CRYSTAL', 'storage.DEUTERIUM', 'housing', 'dps', 'damage', 'hp'];
+
+/** The card's one line: that number now and at the next level; null when the next level changes none of them. */
+export function headlineOf(type: BaseItemType, level: number): Stat | null {
+  const { stats } = infoOf(type, level);
+  for (const id of HEADLINE) {
+    const s = stats.find((x) => x.id === id && x.next !== null);
+    if (s) return s;
+  }
+  return null;
+}

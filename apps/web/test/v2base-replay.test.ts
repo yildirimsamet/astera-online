@@ -6,7 +6,7 @@ import {
 } from '@astera/rules/siege2d';
 import { raidLogSchema, replaySchema } from '../src/api/v2Schemas.js';
 import { advanceLive } from '../src/v2base/liveRaid.js';
-import { logOutcome, replaySession } from '../src/v2base/replay.js';
+import { logOutcome, readLogSeen, replaySession, unseenDefences, writeLogSeen } from '../src/v2base/replay.js';
 
 /**
  * v2 STEP 4.8 (notebook §10.7; plan §4.3 rule 8). A fought raid plays again from what the server
@@ -64,3 +64,25 @@ describe('v2 battle log outcome', () => {
   });
 });
 
+
+describe('v2 unread defences (comparison row 13)', () => {
+  const row = (role: 'ATTACKER' | 'DEFENDER', at: string) => ({ role, resolvedAt: at });
+  const rows = [row('DEFENDER', '2026-12-03T01:00:00Z'), row('ATTACKER', '2026-12-03T02:00:00Z'), row('DEFENDER', '2026-12-03T03:00:00Z')];
+  it('counts the defences fought since the log was last opened; own attacks are never news', () => {
+    expect(unseenDefences(rows, Date.parse('2026-12-03T00:00:00Z'))).toBe(2);
+    expect(unseenDefences(rows, Date.parse('2026-12-03T01:00:00Z'))).toBe(1);
+    expect(unseenDefences(rows, Date.parse('2026-12-03T03:00:00Z'))).toBe(0);
+  });
+  it('remembers when the log was last opened on this phone; a broken entry reads as never', () => {
+    localStorage.removeItem('astera.v2.logSeenAt');
+    expect(readLogSeen()).toBeNull();
+    writeLogSeen(1796253790234);
+    expect(readLogSeen()).toBe(1796253790234);
+    localStorage.setItem('astera.v2.logSeenAt', 'garbage');
+    expect(readLogSeen()).toBeNull();
+  });
+  it('a log never opened counts every defence in it', () => {
+    expect(unseenDefences(rows, null)).toBe(2);
+    expect(unseenDefences([], null)).toBe(0);
+  });
+});

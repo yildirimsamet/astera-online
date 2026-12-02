@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { settleDoc, starterBase, type BaseDoc } from '@astera/rules/base2d';
 import { baseViewSchema, type BaseViewWire } from '../src/api/v2Schemas.js';
-import { hudOf, layoutMoment, serverClock, busyIds } from '../src/v2base/hudModel.js';
+import { hudOf, layoutMoment, serverClock, busyIds, nextChange, timeLeft } from '../src/v2base/hudModel.js';
 
 /**
  * v2 STEP 4.3 (notebook §10.7, EN-21). The base HUD reads the base the server sent, settled on
@@ -69,3 +69,26 @@ describe('v2 busy sites', () => {
   });
 });
 
+
+describe('v2 timers end on time', () => {
+  it('a running timer never reads zero: the last part-second still counts as a second', () => {
+    expect(timeLeft(800)).toBe(1000);
+    expect(timeLeft(1000)).toBe(1000);
+    expect(timeLeft(1001)).toBe(2000);
+    expect(timeLeft(0)).toBe(0);
+    expect(timeLeft(-50)).toBe(0);
+  });
+
+  it('wakes the clock at the next job end (upgrade, other job or clearing), not at the next whole second', () => {
+    const d = settleDoc(starterBase(T0), T0);
+    const now = d.econ.settledAt;
+    expect(nextChange(d, now)).toBeNull();
+    const doc: BaseDoc = { ...d,
+      econ: { ...d.econ, buildings: d.econ.buildings.map((b) => (b.id === 'cc' ? { ...b, upgradeEndsAt: now + 10_400 } : b)), otherJobs: [{ id: 'o1', endsAt: now + 30_000 }] },
+      obstacles: d.obstacles.map((o, i) => (i === 0 ? { ...o, clearEndsAt: now + 5_250 } : o)) };
+    expect(nextChange(doc, now)).toBe(now + 5_250);
+    expect(nextChange(doc, now + 5_250)).toBe(now + 10_400);
+    expect(nextChange(doc, now + 10_400)).toBe(now + 30_000);
+    expect(nextChange(doc, now + 30_000)).toBeNull();
+  });
+});

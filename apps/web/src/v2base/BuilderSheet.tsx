@@ -6,6 +6,7 @@ import { Sheet } from '../v2/kit/Sheet.js';
 import { itemArt } from './art.js';
 import { jobsOf, suggestionsOf } from './buildersModel.js';
 import { costOf } from './cost.js';
+import { timeLeft } from './hudModel.js';
 import { itemKey } from './names.js';
 
 /**
@@ -37,7 +38,7 @@ export function BuilderSheet({ doc, now, idle, held, gems, onCommand, onGo, onCl
           {jobs.map((j) => (
             <SiteRow key={j.id} art={itemArt(j.type, j.toLevel)} title={name(j.type)}
               sub={j.toLevel > 1 ? t('base2.builder.to', { from: j.toLevel - 1, to: j.toLevel }) : t(j.toLevel === 1 ? 'base2.builder.first' : 'base2.card.clearing')}
-              progress={j.totalMs > 0 ? 1 - (j.endsAt - now) / j.totalMs : 0} time={countdown(j.endsAt - now)}
+              progress={j.totalMs > 0 ? 1 - (j.endsAt - now) / j.totalMs : 0} time={countdown(timeLeft(j.endsAt - now))}
               action={j.toLevel > 0 ? (
                 <GameButton tone="self" size="sm" heavy onPress={() => { onCommand({ kind: 'FINISH', id: j.id }); }} cost={<CostLine cost={costOf('GEMS', j.finishGems)} held={held} />}
                   disabledReason={gems < j.finishGems ? t('base2.refuse.NOT_ENOUGH_GEMS') : null} spoken={`${t('base2.card.finish')}: ${name(j.type)}`}>{t('base2.builder.finish')}</GameButton>

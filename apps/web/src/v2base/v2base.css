@@ -107,3 +107,8 @@
   position: absolute; z-index: 3; right: var(--gk-gutter); top: calc(env(safe-area-inset-top, 0px) + 48px);
   display: grid; gap: 2px; justify-items: end; padding: 5px 9px;
 }
+
+.v2-card__gain { display: flex; align-items: center; gap: 6px; margin: 0; font-size: var(--gk-t-body); color: var(--gk-ink-2); }
+.v2-card__gain img, .v2-card__gain .gk-glyph { width: 18px; height: 18px; object-fit: contain; }
+.v2-card__gain .gk-num { color: var(--gk-ink); font-weight: 700; }
+.v2-card__gain .v2-card__next { color: var(--gk-good); }

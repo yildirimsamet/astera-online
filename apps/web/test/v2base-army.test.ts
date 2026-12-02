@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SHIPS, applyCommand, settleDoc, starterBase, type BaseDoc } from '@astera/rules/base2d';
-import { armyView } from '../src/v2base/armyModel.js';
+import { armyView, readyArmy } from '../src/v2base/armyModel.js';
 
 /**
  * v2 STEP 4.5 (notebook §10.7). One army screen with four shelves — Shipyard, Lab, Garrison,
@@ -49,5 +49,17 @@ describe('v2 army view', () => {
     expect(v.ships.find((s) => s.ship === 'SWARM')).toMatchObject({ inArmy: 2, wounded: 1 });
     expect(v.ships.find((s) => s.ship === 'SNIPER')?.inGarrison).toBe(1);
     expect(v.garrison.posture).toBe('DEFEND');
+  });
+});
+
+describe('v2 army ready to fly (comparison row 10)', () => {
+  it('counts only trained ships against the hangar room: queued and wounded ones cannot fly yet', () => {
+    const r = applyCommand(armed(), { kind: 'TRAIN', ship: 'SWARM', count: 3 }, T0);
+    if (!r.ok) throw new Error(r.code);
+    const queued = readyArmy(r.doc);
+    expect(queued.used).toBe(0);
+    expect(queued.cap).toBe(armyView(r.doc, T0).room.cap);
+    const trained: BaseDoc = { ...r.doc, army: [...r.doc.army, ...r.doc.training.map((q) => ({ ship: q.ship, level: 1, hpLost: 0 }))], training: [] };
+    expect(readyArmy(trained).used).toBe(3 * SHIPS.SWARM.housing);
   });
 });

@@ -144,6 +144,7 @@ export const base2 = {
     },
   },
   raid: {
+    army: "艦隊 {{used}}/{{cap}}",
     open: "攻撃",
     title: "襲撃",
     targets: "目標",

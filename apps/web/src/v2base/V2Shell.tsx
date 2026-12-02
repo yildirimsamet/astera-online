@@ -15,7 +15,8 @@ import { BaseScene } from './BaseScene.js';
 import { BuildingCard } from './BuildingCard.js';
 import { ShopSheet } from './ShopSheet.js';
 import { ArmySheet, type ArmyTab } from './ArmySheet.js';
-import { armyView } from './armyModel.js';
+import { armyView, readyArmy } from './armyModel.js';
+import { readLogSeen, unseenDefences, writeLogSeen } from './replay.js';
 import { RaidSheet } from './RaidSheet.js';
 import { LiveRaidScreen } from './LiveRaidScreen.js';
 import { BattleLogSheet } from './BattleLogSheet.js';
@@ -42,9 +43,9 @@ import { useBaseCommand, type Refusal } from './useBaseCommand.js';
 import { InfoSheet } from './InfoSheet.js';
 import { MachineLayer } from './MachineLayer.js';
 import { useRaised } from './useRaised.js';
-import { machinesOf, popStretch, workMotion } from './machines.js';
+import { machinesOf, popStretch, selectHop, workMotion } from './machines.js';
 import { flyResource } from './flyResource.js';
-import { busyIds, hudOf, layoutMoment, serverClock } from './hudModel.js';
+import { busyIds, hudOf, layoutMoment, nextChange, serverClock } from './hudModel.js';
 import './v2base.css';
 
 /**
@@ -81,9 +82,18 @@ export function V2Shell() {
     return () => { window.clearInterval(timer); };
   }, []);
   const now = clock ? clock(local) : 0;
+  // A job ends on its own second, not on the next whole tick after it: the timer never sits at its end.
+  const wake = data ? nextChange(data.doc, now) : null;
+  useEffect(() => {
+    if (wake === null) return;
+    const timer = window.setTimeout(() => { setLocal(Date.now()); }, wake - now + 20);
+    return () => { window.clearTimeout(timer); };
+  }, [wake, now]);
   const moment = data ? layoutMoment(data.doc, now) : 0;
   const items = useMemo(() => (data ? sceneItems(layoutOf(settleDoc(data.doc, moment))) : []), [data, moment]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  /** The thing just tapped, and when: it hops. */
+  const [picked, setPicked] = useState<{ id: string; at: number } | null>(null);
   const [shopOpen, setShopOpen] = useState(false);
   const [armyTab, setArmyTab] = useState<ArmyTab | null>(null);
   const [placing, setPlacing] = useState<{ type: BaseItemType; x: number; y: number; moving?: string; level: number; prev?: { x: number; y: number } } | null>(null);
@@ -110,9 +120,15 @@ export function V2Shell() {
     const timer = window.setTimeout(() => {
       void client.invalidateQueries({ queryKey: keys.v2Raids });
       void client.invalidateQueries({ queryKey: keys.v2Base });
+      void client.invalidateQueries({ queryKey: keys.v2RaidLog });
     }, Math.max(0, nextLeg - clock(Date.now())) + 400);
     return () => { window.clearTimeout(timer); };
   }, [nextLeg, clock, client]);
+  /** Defences fought since the log was last opened: news on its button (comparison row 13). */
+  const logQuery = useQuery({ queryKey: keys.v2RaidLog, queryFn: () => api.v2RaidLog(), refetchInterval: 60_000 });
+  const [logSeen, setLogSeen] = useState(readLogSeen);
+  const unseen = unseenDefences(logQuery.data ?? [], logSeen);
+  const openLog = () => { setLogOpen(true); setLogSeen(now); writeLogSeen(now); };
   const alarm = incomingAlarm(raids, now);
   const alarmId = alarm?.id ?? null;
   useEffect(() => {
@@ -152,7 +168,9 @@ export function V2Shell() {
   const stateOf = new Map(machines.map((m) => [m.id, m.state]));
   const motion = (item: SceneItem, seconds: number) => {
     const up = raised.find((r) => r.id === item.id);
-    return up ? { stretch: popStretch(performance.now() - up.at) } : workMotion(stateOf.get(item.id) ?? null, seconds);
+    if (up) return { stretch: popStretch(performance.now() - up.at) };
+    if (picked?.id === item.id && performance.now() - picked.at < 300) return { stretch: selectHop(performance.now() - picked.at) };
+    return workMotion(stateOf.get(item.id) ?? null, seconds);
   };
   /** The stock is the commander's at once, and it is seen going there. */
   const collectAll = (resource: StoredResource, from: DOMRect) => {
@@ -221,6 +239,7 @@ export function V2Shell() {
     return <LiveRaidScreen raid={mine} onRefused={onRefused} onDone={() => { setFighting(false); }} />;
   }
   const lesson = tutorialOn() ? tutorialStep(settled, flags) : null;
+  const flyable = readyArmy(settled);
   const calm = !placing && !card && !armyTab && !shopOpen && !raidOpen && !logOpen && !buildersOpen && !story;
   const markType = calm && lesson ? LESSON_MARK[lesson] : null;
   const marked = markType ? items.find((i) => i.type === markType) ?? null : null;
@@ -240,7 +259,7 @@ export function V2Shell() {
         onGrab={selected && selected.kind !== 'OBSTACLE' ? () => { pickUp(selected); } : undefined} onTapTile={(tile, at) => {
         if (placing) { dragTo(tile); return; }
         const hit = pickItem(items, at.wx, at.wz, maskAt);
-        if (hit) { playSound('tap'); haptic('tap'); }
+        if (hit) { playSound('tap'); haptic('tap'); setPicked({ id: hit.id, at: performance.now() }); }
         setSelectedId(hit?.id ?? null);
       }}>
         {!ghost && <Suspense fallback={null}><MachineLayer raised={raised} machines={machines} marks={marks} ready={ready} items={items} now={now} onCollect={collect}
@@ -296,9 +315,9 @@ export function V2Shell() {
       )}
       {calm && (
         <div className="v2-shell__actions v2-shell__actions--left">
-          <GameButton tone="danger" glyph="attack" onPress={() => { setRaidOpen(true); }}>{t('base2.raid.open')}</GameButton>
+          <GameButton tone="danger" glyph="attack" detail={t('base2.raid.army', flyable)} onPress={() => { setRaidOpen(true); }}>{t('base2.raid.open')}</GameButton>
           <RoundButton glyph="rocket" label={t('base2.army.open')} onPress={() => { setArmyTab('SHIPYARD'); }} />
-          <RoundButton glyph="history" label={t('base2.log.open')} onPress={() => { setLogOpen(true); }} />
+          <RoundButton glyph="history" label={t('base2.log.open')} count={unseen} onPress={openLog} />
         </div>
       )}
       {logOpen && <BattleLogSheet now={now} onWatch={(id) => { setLogOpen(false); setWatching(id); }} onClose={() => { setLogOpen(false); }} />}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { levelsOf, settleDoc, starterBase, type BaseDoc } from '@astera/rules/base2d';
-import { machinesOf, popStretch, raisedSince, workMotion, type MachineState } from '../src/v2base/machines.js';
+import { machinesOf, popStretch, raisedSince, selectHop, workMotion, type MachineState } from '../src/v2base/machines.js';
 
 /**
  * WHAT EVERY MACHINE IS DOING, READ AT A GLANCE (owner 2026-12-02: "çalışıyor mu? dolu mu? durdu
@@ -103,5 +103,16 @@ describe('v2 base upgrade moment', () => {
     expect(Math.max(...Array.from({ length: 70 }, (_, i) => popStretch(i * 10)))).toBeGreaterThan(1.12);
     expect(popStretch(700)).toBe(1);
     expect(popStretch(5000)).toBe(1);
+  });
+});
+
+describe('v2 a tapped building answers (docs/v2-ux-karsilastirma row 14)', () => {
+  it('hops: up a little and back in a fifth of a second, then stands', () => {
+    expect(selectHop(-1)).toBe(1);
+    expect(selectHop(0)).toBe(1);
+    expect(selectHop(110)).toBeGreaterThan(1.05);
+    expect(selectHop(110)).toBeLessThanOrEqual(1.1);
+    expect(selectHop(220)).toBe(1);
+    expect(selectHop(5000)).toBe(1);
   });
 });

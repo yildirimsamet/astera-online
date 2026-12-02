@@ -144,6 +144,7 @@ export const base2 = {
     },
   },
   raid: {
+    army: "Armée {{used}}/{{cap}}",
     open: "Attaquer",
     title: "Raid",
     targets: "Cibles",

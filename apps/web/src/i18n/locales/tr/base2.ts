@@ -144,6 +144,7 @@ export const base2 = {
     },
   },
   raid: {
+    army: "Ordu {{used}}/{{cap}}",
     open: "Saldır",
     title: "Baskın",
     targets: "Hedefler",

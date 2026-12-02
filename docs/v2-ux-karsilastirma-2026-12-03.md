@@ -16,17 +16,17 @@ Durum: ✅ var · ◐ eksik · ✗ yok → Yapılacak: ne ve nasıl.
 | 7 | Hangi bina gelişiyor, ne kadar kaldı? | Bina üstünde süre + çubuk, iskele, işçi çekiç vurur | Çubuk + süre | Çubuk + süre | ◐ çubuk + 3D iskele | Boyalı iskele + uçan dron + kaynak kıvılcımı; süre etiketi; son 10 sn vurgulu |
 | 8 | Neyi yükseltebilirim? | Panelde önerilenler | Bina üstünde yukarı ok | "Upgrade" işareti | ✗ | Boş dron varken en iyi 3 öneride küçük yeşil ok; panelde hepsi |
 | 9 | Tersane/Laboratuvar boş mu? | Üstünde "zzz" | Boş kuyruk simgesi | – | ✗ | "Boşta" etiketi; çalışırken süre çubuğu + gemi/araştırma resmi |
-| 10 | Ordum hazır mı? | Kamplarda asker görünür | Yürüyüş kuyruğu | Çıkarma gemileri dolu/boş | ✗ | Hangar pistinde gemi resmi; SALDIR düğmesinde ordu doluluğu (40/80) |
+| 10 | Ordum hazır mı? | Kamplarda asker görünür | Yürüyüş kuyruğu | Çıkarma gemileri dolu/boş | ◐ SALDIR'da "Ordu 40/135" (5.8c) | Hangar pistinde gemi resmi; SALDIR düğmesinde ordu doluluğu (40/80) |
 | 11 | Kalkan/saldırı altında mıyım? | Kalkan sayacı | – | – | ✅ rozet + alarm | – |
 | 12 | Mağazada alabileceğim var mı? | Sayılı rozet | Kırmızı nokta | Kırmızı nokta | ✗ | MAĞAZA düğmesinde kurulabilir bina sayısı |
-| 13 | Ben yokken ne oldu? | Savunma günlüğü rozeti | Posta | Harita | ✗ | Günlük düğmesinde okunmamış savunma sayısı |
+| 13 | Ben yokken ne oldu? | Savunma günlüğü rozeti | Posta | Harita | ✅ okunmamış savunma sayısı (5.8c) | Günlük düğmesinde okunmamış savunma sayısı |
 
 ## 2. Binaya dokunma
 | # | Konu | Üç oyun | Astera v2 | Yapılacak |
 |---|---|---|---|---|
-| 14 | Seçim tepkisi | Zıplar, çerçeve, ses | ◐ çerçeve | Zıplama + beyaz kontur + ayak izi + oklar |
+| 14 | Seçim tepkisi | Zıplar, çerçeve, ses | ✅ zıplama + kontur + ses (5.8c) | Zıplama + beyaz kontur + ayak izi + oklar |
 | 15 | Ad ve seviye | Binanın üstünde | ◐ yalnız kartta | Seçili binanın üstünde ad + seviye |
-| 16 | Ne açılır | Alt eylem çubuğu: bilgi, yükselt, özel iş | ✅ kart | Kartta resim + **sonraki seviyenin farkı** (üretim 200 → 250) tek satır |
+| 16 | Ne açılır | Alt eylem çubuğu: bilgi, yükselt, özel iş | ✅ kart + sonraki seviye farkı (5.8c) | Kartta resim + **sonraki seviyenin farkı** (üretim 200 → 250) tek satır |
 | 17 | Yükseltme onayı | Ayrı panel, fark listesi | ◐ tek basış | Fark kartta görünür; büyük harcamalar (KM) bilgi sayfasından |
 | 18 | Menzil | Dokununca; tümü için ayrı ayrı (eleştirilen nokta) | ✅ | Savunma seçiliyken tek menzil; yerleştirirken de |
 | 19 | Taşıma | Basılı tut, sürükle, ✓/✗ | ◐ kart → taşı | Seçiliyi parmakla sürükle (5.8a) ✅, bırakınca ✓/✗ **binanın yanında** |
@@ -40,7 +40,7 @@ Durum: ✅ var · ◐ eksik · ✗ yok → Yapılacak: ne ve nasıl.
 | 23 | Zoom'da simgeler | Dünyayla ölçeklenir, alt sınır var | ✗ sabit piksel, uzakta üst üste | Etiketler zoom'la 0,68–1,1 arası ölçeklenir |
 | 24 | Bina tanıma | Siluet + renk | ✗ (4/10) | Boyalı binalar (5.8) |
 | 25 | Zemin | Desenli, net sınır | ◐ | Koyu sıcak plakalı zemin (owner örneği), kenarda kaya + kristal + sandık |
-| 26 | Yükseltme bitti | Patlama + seviye + ses | ◐ zıplama + yazı | Kıvılcım halkası + toz (VFX briefi) + açılanlar |
+| 26 | Yükseltme bitti | Patlama + seviye + ses | ✅ toz + kıvılcım + zıplama + seviye + ses (5.8c) | Kıvılcım halkası + toz (VFX briefi) + açılanlar |
 | 27 | Toplama | Kaynak HUD'a uçar, sayaç artar | ✅ | Çoklu toplamada sıralı uçuş |
 | 28 | Kamera odak | Listeden binaya gider | ✗ | `focus(x,z)` yumuşak kayma |
 | 29 | Hasarlı bina (savaş) | Alev + kırık | ◐ duman | Kararma + alev (Realistic Fire flipbook), yıkıkta boyalı enkaz |
