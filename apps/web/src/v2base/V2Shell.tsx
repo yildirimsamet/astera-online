@@ -21,7 +21,7 @@ import { LiveRaidScreen } from './LiveRaidScreen.js';
 import { BattleLogSheet } from './BattleLogSheet.js';
 import { ReplayScreen } from './ReplayScreen.js';
 import { PracticeRaidScreen } from './PracticeRaidScreen.js';
-import { readFlags, tutorialStep, writeFlags, type TutorialFlags, type TutorialStep } from './tutorial.js';
+import { readFlags, tutorialOn, tutorialStep, writeFlags, type TutorialFlags, type TutorialStep } from './tutorial.js';
 import { incomingAlarm, myRaid, nextRefresh, raidStatus } from './raidModel.js';
 import { PlacementBar } from './PlacementBar.js';
 import { fitsAt, freeSpot, ghostOrigin } from './shopModel.js';
@@ -45,8 +45,6 @@ const PILL = {
   DEUTERIUM: { art: RESOURCE_ART.deuterium, tone: 'deut', label: 'statusBar.deuteriumLabel' },
 } as const;
 
-/** Owner 2026-12-02: the tutorial waits until the buildings, play, economy, mechanics and setting are done (notebook 4.9). */
-const TUTORIAL_ON: boolean = false;
 const LESSONS: readonly TutorialStep[] = ['DOCK', 'TOWER', 'COLLECT', 'PRACTICE', 'KM2'];
 /** The building a lesson asks the commander to tap, marked on the base. */
 const LESSON_MARK: Readonly<Record<TutorialStep, string | null>> = { DOCK: null, TOWER: null, COLLECT: 'ALLOY_REFINERY', PRACTICE: null, KM2: 'COMMAND_CENTER' };
@@ -160,7 +158,7 @@ export function V2Shell() {
   if (fighting && mine) {
     return <LiveRaidScreen raid={mine} onRefused={onRefused} onDone={() => { setFighting(false); }} />;
   }
-  const lesson = TUTORIAL_ON ? tutorialStep(settled, flags) : null;
+  const lesson = tutorialOn() ? tutorialStep(settled, flags) : null;
   const calm = !placing && !card && !armyTab && !shopOpen && !raidOpen && !logOpen;
   const markType = calm && lesson ? LESSON_MARK[lesson] : null;
   const marked = markType ? items.find((i) => i.type === markType) ?? null : null;

@@ -10,6 +10,11 @@ import { beginBattle, scoutSession, type LiveRaid } from './liveRaid.js';
  * pirate outpost (five lent Swarms, no reward — the reward is an open owner question), Command
  * Center 2. Collecting and the practice leave no mark on the base, so the phone remembers them.
  */
+/** Owner 2026-12-02: the tutorial waits until the buildings, play, economy, mechanics and setting are done (notebook 4.9). */
+export function tutorialOn(): boolean {
+  return false;
+}
+
 export type TutorialStep = 'DOCK' | 'TOWER' | 'COLLECT' | 'PRACTICE' | 'KM2';
 export interface TutorialFlags { collected?: boolean; practiced?: boolean; skipped?: boolean }
 
