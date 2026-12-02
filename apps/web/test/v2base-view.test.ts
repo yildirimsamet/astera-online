@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { layoutOf, starterBase, type LayoutItem } from '@astera/rules/base2d';
 import { sampleKm5Base } from '@astera/rules/siege2d';
-import { clampTarget, groupByNode, itemAt, reachOf, sceneItems, tileCentre, worldToTile, zoomLimits } from '../src/v2base/baseView.js';
+import { groupByNode, itemAt, reachOf, sceneItems, tileCentre, worldToTile } from '../src/v2base/baseView.js';
 
 /**
  * v2 STEP 4.2 (notebook §10.7). The 3D base: field tile (x, y) maps to world (x, z) with the
@@ -61,18 +61,6 @@ describe('v2 base view', () => {
     expect(itemAt(items, 22, 22)?.id).toBe('cc');
     expect(itemAt(items, 23, 23)?.id).toBe('cs2');
     expect(itemAt(items, 1, 1)).toBeNull();
-  });
-
-  it('zooms from the whole field to about ten tiles across the screen, and opens on the heart of the base', () => {
-    const z = zoomLimits(350);
-    expect(z.min).toBeCloseTo(350 / (42 * Math.SQRT2));
-    expect(z.start).toBeCloseTo(350 / (28 * Math.SQRT2));
-    expect(z.max).toBeCloseTo(35);
-  });
-
-  it('keeps the camera target over the field', () => {
-    expect(clampTarget(30, -50)).toEqual({ x: 21, z: -21 });
-    expect(clampTarget(3, 4)).toEqual({ x: 3, z: 4 });
   });
 });
 

@@ -74,21 +74,6 @@ export function itemAt(items: readonly SceneItem[], tx: number, ty: number): Sce
   return items.find((i) => tx >= i.x && tx < i.x + i.size && ty >= i.y && ty < i.y + i.size) ?? null;
 }
 
-/**
- * Orthographic zoom in screen pixels per world unit. The camera looks down a diagonal, so a field
- * of n tiles spans n·√2 across: fully out shows the whole field, the start shows the heart of the
- * base (28 tiles; a phone is narrow), fully in shows about ten tiles.
- */
-export function zoomLimits(widthPx: number): { min: number; start: number; max: number } {
-  const across = (tiles: number) => widthPx / (tiles * Math.SQRT2);
-  return { min: across(GRID.size), start: across(28), max: widthPx / 10 };
-}
-
-export function clampTarget(x: number, z: number): { x: number; z: number } {
-  const clamp = (v: number) => Math.min(HALF, Math.max(-HALF, v));
-  return { x: clamp(x), z: clamp(z) };
-}
-
 /** How far a defense shoots, in tiles from its centre (the siege's measure); null for anything that does not. */
 export function reachOf(type: string): { max: number; min: number } | null {
   const combat = Object.hasOwn(COC_BUILDINGS, type) ? Object.entries(COC_BUILDINGS).find(([id]) => id === type)?.[1].combat : undefined;

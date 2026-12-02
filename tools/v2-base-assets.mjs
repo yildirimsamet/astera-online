@@ -16,7 +16,7 @@ import * as T from '../apps/web/node_modules/three/build/three.module.js';
 import { FBXLoader } from '../apps/web/node_modules/three/examples/jsm/loaders/FBXLoader.js';
 import { GLTFExporter } from '../apps/web/node_modules/three/examples/jsm/exporters/GLTFExporter.js';
 import { mergeGeometries, mergeVertices } from '../apps/web/node_modules/three/examples/jsm/utils/BufferGeometryUtils.js';
-import { KIT_FX, KIT_MODELS, KIT_OBSTACLES } from '../apps/web/src/v2base/kitModels.ts';
+import { KIT_ENV, KIT_FX, KIT_MODELS, KIT_OBSTACLES } from '../apps/web/src/v2base/kitModels.ts';
 import { OBSTACLES, footprintOf } from '../packages/rules/src/base2d/index.ts';
 
 /** sharp is a dependency of the ui-audit package; gltf-transform and meshoptimizer come with its CLI. */
@@ -49,7 +49,7 @@ const MAX_HEIGHT = 1.5;
 
 const materials = { worlds: new T.MeshStandardMaterial({ name: 'worlds' }), space: new T.MeshStandardMaterial({ name: 'space' }) };
 
-async function build(node, source, footprint, fill) {
+async function build(node, source, footprint, fill, maxHeight = MAX_HEIGHT) {
   const [folder, stem] = source.split('::');
   const buf = await readFile(resolve(library, folder, `${stem}.fbx`));
   const obj = new FBXLoader().parse(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength), '');
@@ -69,7 +69,7 @@ async function build(node, source, footprint, fill) {
   geometry.computeBoundingBox();
   const box = geometry.boundingBox;
   const size = box.getSize(new T.Vector3());
-  const k = Math.min(footprint * fill / Math.max(size.x, size.z), footprint * MAX_HEIGHT / size.y);
+  const k = Math.min(footprint * fill / Math.max(size.x, size.z), footprint * maxHeight / size.y);
   const c = box.getCenter(new T.Vector3());
   geometry.translate(-c.x, -box.min.y, -c.z);
   geometry.scale(k, k, k);
@@ -96,14 +96,25 @@ for (const [kind, m] of Object.entries(KIT_OBSTACLES)) {
 }
 
 await mkdir(out, { recursive: true });
-const raw = await new GLTFExporter().parseAsync(scene, { binary: true });
 // Meshopt (EXT_meshopt_compression + quantisation): the web already decodes it (`facing.ts`).
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS)
   .registerDependencies({ 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder });
-const doc = await io.readBinary(new Uint8Array(raw));
-await doc.transform(meshopt({ encoder: MeshoptEncoder, level: 'medium' }));
-const glb = await io.writeBinary(doc);
-await writeFile(resolve(out, 'base-kit.glb'), glb);
+async function writeKit(root, file) {
+  const raw = await new GLTFExporter().parseAsync(root, { binary: true });
+  const doc = await io.readBinary(new Uint8Array(raw));
+  await doc.transform(meshopt({ encoder: MeshoptEncoder, level: 'medium' }));
+  const bytes = await io.writeBinary(doc);
+  await writeFile(resolve(out, file), bytes);
+  return bytes.byteLength;
+}
+const glb = { byteLength: await writeKit(scene, 'base-kit.glb') };
+// The land round the field: one tile wide, as tall as the model is (a cliff stands high).
+const land = new T.Scene();
+for (const [node, source] of Object.entries(KIT_ENV)) {
+  land.add(await build(node, source, 1, 1, Number.POSITIVE_INFINITY));
+  sources.push([node, source]);
+}
+console.log(`env-kit.glb ${String(await writeKit(land, 'env-kit.glb'))} bytes`);
 for (const [name, path] of Object.entries(ATLAS)) {
   await sharp(resolve(library, path)).resize(1024, 1024).webp({ quality: 88 }).toFile(resolve(out, `atlas-${name}.webp`));
 }
