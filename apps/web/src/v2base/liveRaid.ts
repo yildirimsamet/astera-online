@@ -1,4 +1,4 @@
-import { SHIP_TYPES, deployMask, type ShipType } from '@astera/rules/base2d';
+import { SHIP_TYPES, deployMask, type LootTable, type ShipType, type StoredResource } from '@astera/rules/base2d';
 import {
   createSiege, queueDrops, stepSiege, surrender, validateDrops,
   type DropCommand, type DropRefusal, type FleetShip, type SiegeLayoutItem, type SiegeState,
@@ -23,6 +23,9 @@ export interface LiveRaid {
   /** How many of `drops` the server has been sent. */
   sent: number;
   selected: ShipType | null;
+  /** What the base holds to be taken: the whole of it while scouting, each building's share once committed. */
+  offer: Record<StoredResource, number> | null;
+  loot: LootTable | null;
   /** Elapsed time not yet turned into ticks, in ms × 30. */
   carry: number;
 }
@@ -30,10 +33,10 @@ export interface LiveRaid {
 /** At most a second of catch-up per call, so a stalled tab does not freeze the page on return. */
 const MAX_STEPS_PER_CALL = 30;
 
-export function scoutSession(input: { raidId: string; layout: SiegeLayoutItem[]; fleet: FleetShip[] }): LiveRaid {
+export function scoutSession(input: { raidId: string; layout: SiegeLayoutItem[]; fleet: FleetShip[]; offer?: Record<StoredResource, number> }): LiveRaid {
   return {
     raidId: input.raidId, phase: 'SCOUT', layout: input.layout, mask: deployMask(input.layout), fleet: input.fleet.map((f) => ({ ...f })),
-    siege: null, drops: [], sent: 0, selected: null, carry: 0,
+    siege: null, drops: [], sent: 0, selected: null, carry: 0, offer: input.offer ?? null, loot: null,
   };
 }
 
@@ -80,7 +83,8 @@ export function commitRefused(s: LiveRaid): void {
 }
 
 /** The server's answer to the commit: the whole base (traps and all) and the seed; the siege starts. */
-export function beginBattle(s: LiveRaid, battle: { seed: number; layout: SiegeLayoutItem[]; garrisons: { buildingId: string; ships: FleetShip[] }[] }): void {
+export function beginBattle(s: LiveRaid, battle: { seed: number; layout: SiegeLayoutItem[]; garrisons: { buildingId: string; ships: FleetShip[] }[]; loot?: LootTable }): void {
+  s.loot = battle.loot ?? null;
   s.layout = battle.layout;
   s.mask = deployMask(battle.layout);
   s.siege = createSiege({ layout: battle.layout, seed: battle.seed, reserve: s.fleet.length, garrisons: battle.garrisons });

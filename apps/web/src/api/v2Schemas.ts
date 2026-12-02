@@ -90,7 +90,11 @@ export const scoutViewSchema = raidViewSchema.extend({
 /** `POST /api/v2/raids/:id/commit`: the whole base and the seed, to fight the server's own siege. */
 export const battleViewSchema = raidViewSchema.extend({
   seed: z.number(),
-  base: z.object({ layout: z.array(layoutItemSchema), garrisons: z.array(z.object({ buildingId: z.string(), ships: z.array(armyShip) })) }),
+  base: z.object({
+    layout: z.array(layoutItemSchema),
+    garrisons: z.array(z.object({ buildingId: z.string(), ships: z.array(armyShip) })),
+    loot: z.object({ perBuilding: z.record(z.string(), raidResource.partial()), total: raidResource, cap: raidResource }),
+  }),
 });
 
 const dropSchema = z.object({ tick: z.number(), ship, x: z.number(), y: z.number() });

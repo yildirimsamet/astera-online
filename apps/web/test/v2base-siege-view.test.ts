@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { createSiege, sampleKm5Base, type SiegeState } from '@astera/rules/siege2d';
+import { lootTaken } from '@astera/rules/base2d';
+import { createSiege, sampleKm5Base, siegeResult, type SiegeState } from '@astera/rules/siege2d';
 import { sceneItems } from '../src/v2base/baseView.js';
 import { KIT_OBSTACLES } from '../src/v2base/kitModels.js';
-import { SiegeWatcher, buildingBars, fieldItems, liveScore, unitSprites } from '../src/v2base/siegeView.js';
+import { Headings, SiegeMotion, SiegeWatcher, buildingBars, fieldItems, fieldKey, gunAims, liveLoot, liveScore, unitSprites } from '../src/v2base/siegeView.js';
 
 /**
  * v2 STEP 4.7b (notebook §10.7). What the live raid draws from the siege each frame: standing
@@ -27,7 +28,7 @@ describe('v2 live raid field', () => {
     const wallTile = s.walls.findIndex((hp) => hp > 0);
     s.walls[wallTile] = 0;
     const items = fieldItems(layout, s);
-    expect(items.find((i) => i.id === b.id)?.node).toBe(RUBBLE);
+    expect(items.find((i) => i.id === b.id)).toMatchObject({ node: RUBBLE, scale: b.size / 2 });
     const wallId = layout.find((i) => i.kind === 'WALL' && i.y * 42 + i.x === wallTile)!.id;
     expect(items.some((i) => i.id === wallId)).toBe(false);
   });
@@ -127,3 +128,107 @@ describe('v2 live raid score', () => {
   });
 });
 
+
+describe('v2 live raid: what turns and what is hit (5.7)', () => {
+  const ship = (over: Partial<SiegeState['units'][number]> = {}): SiegeState['units'][number] => ({
+    idx: 0, team: 'ATTACK', ship: 'SWARM', level: 1, drop: 0, x: 10, y: 10, hp: 10, maxHp: 10, alive: true, speed: 1, range: 1,
+    attackTicks: 30, hitDamage: 1, splash: 0, jumper: false, prefersDefense: false, wallMult: 1, healer: false, stealth: 0, blowEffect: null, cooldown: 0, target: null, ...over,
+  });
+
+  it('a ship faces the way it flies, then what it strikes, the short way round', () => {
+    const s = fresh();
+    const u = ship();
+    s.units.push(u);
+    const h = new Headings();
+    h.observe(s, 1);
+    u.x += 1; // +x is yaw 90° (the kit's noses point down +z)
+    h.observe(s, 1);
+    expect(h.yaw(0)).toBeCloseTo(Math.PI / 2, 2);
+    u.target = { kind: 'BUILDING', idx: 0 };
+    const b = s.buildings[0]!;
+    h.observe(s, 1);
+    expect(h.yaw(0)).toBeCloseTo(Math.atan2(b.cx - u.x, b.cy - u.y), 2);
+  });
+
+  it('turns over time, never in one jump', () => {
+    const s = fresh();
+    const u = ship();
+    s.units.push(u);
+    const h = new Headings();
+    h.observe(s, 1);
+    u.y += 1;
+    h.observe(s, 1);
+    u.x += 1;
+    h.observe(s, 0.03);
+    expect(h.yaw(0)).toBeGreaterThan(0);
+    expect(h.yaw(0)).toBeLessThan(Math.PI / 2 - 0.2);
+  });
+
+  it('a revealed standing defense with a target aims at it; one with none keeps its guard', () => {
+    const s = fresh();
+    s.units.push(ship({ x: 3, y: 4 }));
+    const gun = s.buildings.find((b) => b.isDefense && b.revealed)!;
+    expect(gunAims(s).size).toBe(0);
+    gun.targetIdx = 0;
+    expect(gunAims(s).get(gun.id)).toBeCloseTo(Math.atan2(3 - gun.cx, 4 - gun.cy), 5);
+    s.units[0]!.alive = false;
+    expect(gunAims(s).size).toBe(0);
+  });
+
+  it('tells each building struck since the last look', () => {
+    const s = fresh();
+    const w = new SiegeWatcher();
+    w.observe(s);
+    const b = s.buildings[0]!;
+    b.hp -= 5;
+    expect(w.observe(s)).toEqual([{ kind: 'HIT', id: b.id, x0: b.cx, y0: b.cy, x1: b.cx, y1: b.cy }]);
+    expect(w.observe(s)).toEqual([]);
+  });
+
+  it('counts the loot taken as buildings break, the way the server will', () => {
+    const s = fresh();
+    const b = s.buildings[0]!;
+    const table = { perBuilding: { [b.id]: { ALLOY: 1000 } }, total: { ALLOY: 1000, CRYSTAL: 0, DEUTERIUM: 0 }, cap: { ALLOY: 0, CRYSTAL: 0, DEUTERIUM: 0 } };
+    expect(liveLoot(s, table)).toEqual({ ALLOY: 0, CRYSTAL: 0, DEUTERIUM: 0 });
+    b.hp = b.maxHp / 2;
+    expect(liveLoot(s, table).ALLOY).toBe(lootTaken(table, siegeResult(s).destroyed).total.ALLOY);
+    expect(liveLoot(s, table).ALLOY).toBe(500);
+  });
+});
+
+describe('v2 live raid: how a building moves in battle (5.7)', () => {
+  it('a Bastion swings to its target, a tower stays; one struck dips and comes back', () => {
+    const s = fresh();
+    const items = fieldItems(layout, s);
+    const bastion = items.find((i) => i.type === 'BASTION')!;
+    const tower = items.find((i) => i.type === 'HARPOON')!;
+    s.units.push({ idx: 0, team: 'ATTACK', ship: 'SWARM', level: 1, drop: 0, x: 3, y: 4, hp: 10, maxHp: 10, alive: true, speed: 1, range: 1,
+      attackTicks: 30, hitDamage: 1, splash: 0, jumper: false, prefersDefense: false, wallMult: 1, healer: false, stealth: 0, blowEffect: null, cooldown: 0, target: null });
+    for (const b of s.buildings) if (b.isDefense) b.targetIdx = 0;
+    const m = new SiegeMotion();
+    let at = null;
+    for (let t = 0; t < 2; t += 0.02) at = m.of(s)(bastion, t, 0);
+    const gun = s.buildings.find((b) => b.id === bastion.id)!;
+    expect(at?.yaw).toBeCloseTo(Math.atan2(3 - gun.cx, 4 - gun.cy), 1);
+    expect(m.of(s)(tower, 1, 0)).toBeNull();
+    m.hit(tower.id, 1000);
+    expect(m.of(s)(tower, 1, 1030)?.stretch).toBeLessThan(1);
+    expect(m.of(s)(tower, 1, 1400)).toBeNull();
+  });
+});
+
+describe('v2 live raid: when the field is drawn again', () => {
+  it('the field key changes with a fall, a broken wall, a sprung trap or a revealed gun, and with nothing else', () => {
+    const s = fresh();
+    const first = fieldKey(s);
+    s.buildings[0]!.hp -= 1;
+    expect(fieldKey(s)).toBe(first);
+    const seen = new Set([first]);
+    const next = () => { const k = fieldKey(s); expect(seen.has(k)).toBe(false); seen.add(k); };
+    s.buildings[0]!.alive = false; next();
+    s.walls[s.walls.findIndex((hp) => hp > 0)] = 0; next();
+    s.traps[0]!.armed = false; next();
+    const hidden = s.buildings.find((b) => !b.revealed);
+    if (hidden) { hidden.revealed = true; next(); }
+  });
+});

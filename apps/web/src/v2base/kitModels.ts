@@ -1,4 +1,4 @@
-import type { BaseItemType } from '@astera/rules/base2d';
+import type { BaseItemType, ShipType } from '@astera/rules/base2d';
 
 /**
  * WHICH MODEL STANDS FOR WHAT ON THE v2 BASE (owner 2026-12-02: 3D, tilted orthographic camera,
@@ -63,6 +63,24 @@ export const KIT_FX = {
   CRYSTAL: { node: 'FX_CRYSTAL', from: 0, source: 'environment/polygon-scifi-worlds::polygonscifiworlds--models--sm-env-floating-crystal-01' },
   DRILL: { node: 'FX_DRILL', from: 0, source: 'props/polygon-scifi-worlds::polygonscifiworlds--models--sm-prop-drill-02' },
 } as const satisfies Record<string, KitModel>;
+
+/**
+ * THE FLEET (notebook 5.7): one Synty POLYGON Sci-Fi Space ship for each type, noses down +z, one
+ * tile wide, in `fleet-kit.glb`; the battle scales them by `SHIP_SIZE`. Their pictures are
+ * rendered from the same models (`shipArt`).
+ */
+const F = (type: ShipType, stem: string): KitModel => ({ node: `SHIP_${type}`, from: 0, source: P(stem) });
+export const KIT_SHIPS: Readonly<Record<ShipType, KitModel>> = {
+  SWARM: F('SWARM', 'veh-drone-attach-01'),
+  SNIPER: F('SNIPER', 'ship-fighter-03'),
+  SHIELD: F('SHIELD', 'ship-fighter-heavy-04'),
+  BOMBER: F('BOMBER', 'ship-bomber-02'),
+  REPAIR: F('REPAIR', 'ship-transport-01'),
+  ASSASSIN: F('ASSASSIN', 'ship-stealth-05'),
+  VORTEX: F('VORTEX', 'ship-fighter-heavy-02'),
+  EMP: F('EMP', 'ship-stealth-04'),
+};
+export const shipArt = (type: ShipType): string => `/assets/v2base/icons/SHIP_${type}.webp`;
 
 /** The node a thing at `level` wears (a level-0 site wears its level-1 look). */
 export function modelNode(type: BaseItemType, level: number): string {

@@ -3,7 +3,7 @@ import { Suspense, useLayoutEffect, useMemo, useRef, type ReactNode } from 'reac
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { GRID } from '@astera/rules/base2d';
-import { groupByNode, phaseOf, reachOf, worldToTile, type SceneItem } from './baseView.js';
+import { groupByNode, nearestTile, phaseOf, reachOf, worldToTile, type SceneItem } from './baseView.js';
 import { CameraRig } from './CameraRig.js';
 import { KIT_FX } from './kitModels.js';
 import type { Motion } from './machines.js';
@@ -43,6 +43,8 @@ interface Props {
   selected?: SceneItem | null;
   ghost?: Ghost | null;
   onTapTile?: (tile: Tile) => void;
+  /** A tap past the field counts on the nearest edge tile (dropping ships), instead of nowhere. */
+  edgeTaps?: boolean;
   /** A finger that pressed on the ghost drags it: each tile it crosses. */
   onGhostDrag?: (tile: Tile) => void;
   /** Sites a builder drone is working (upgrades, clearing): framed, with the drone above. */
@@ -53,7 +55,7 @@ interface Props {
   children?: ReactNode;
 }
 
-export function BaseScene({ items, selected = null, ghost = null, busy, motion, onTapTile, onGhostDrag, children }: Props) {
+export function BaseScene({ items, selected = null, ghost = null, busy, motion, onTapTile, edgeTaps = false, onGhostDrag, children }: Props) {
   const selectedReach = selected ? reachOf(selected.type) : null;
   return (
     <Canvas shadows="percentage" dpr={[1, 2]} gl={{ antialias: true, alpha: true }} style={{ touchAction: 'none' }}>
@@ -61,7 +63,7 @@ export function BaseScene({ items, selected = null, ghost = null, busy, motion, 
       {/* An airless moon: a hard sun from the upper left, the dust's own light coming back up. */}
       <hemisphereLight args={['#d3def5', '#9aa0ab', 1.35]} />
       <Sun />
-      <Suspense fallback={null}><Ground onTapTile={onTapTile} ghost={ghost} onGhostDrag={onGhostDrag} /></Suspense>
+      <Suspense fallback={null}><Ground onTapTile={onTapTile} edgeTaps={edgeTaps} ghost={ghost} onGhostDrag={onGhostDrag} /></Suspense>
       {ghost && <GridLines />}
       <Suspense fallback={null}>
         <Land seed={LAND_SEED} />
@@ -208,7 +210,7 @@ function Sun() {
   );
 }
 
-function Ground({ onTapTile, ghost, onGhostDrag }: Pick<Props, 'onTapTile' | 'ghost' | 'onGhostDrag'>) {
+function Ground({ onTapTile, edgeTaps, ghost, onGhostDrag }: Pick<Props, 'onTapTile' | 'edgeTaps' | 'ghost' | 'onGhostDrag'>) {
   const source = useLoader(THREE.TextureLoader, DUST);
   const dust = useMemo(() => {
     const t = source.clone();
@@ -254,7 +256,7 @@ function Ground({ onTapTile, ghost, onGhostDrag }: Pick<Props, 'onTapTile' | 'gh
     hold(false);
     if (dragged || !start || !onTapTile) return;
     if (Math.hypot(e.nativeEvent.clientX - start.x, e.nativeEvent.clientY - start.y) > TAP_SLOP_PX) return;
-    const tile = worldToTile(e.point.x, e.point.z);
+    const tile = edgeTaps ? nearestTile(e.point.x, e.point.z) : worldToTile(e.point.x, e.point.z);
     if (tile) onTapTile(tile);
   };
   return (
@@ -324,7 +326,8 @@ function NodeInstances({ mesh, material, items, motion }: { mesh: THREE.Mesh; ma
     const place = new THREE.Matrix4();
     const turn = new THREE.Matrix4();
     items.forEach((item, i) => {
-      place.makeTranslation(item.wx, 0, item.wz).multiply(turn.makeRotationY(item.yaw)).multiply(mesh.matrixWorld);
+      const k = item.scale ?? 1;
+      place.makeTranslation(item.wx, 0, item.wz).multiply(turn.makeRotationY(item.yaw)).scale(STRETCH.set(k, k, k)).multiply(mesh.matrixWorld);
       instanced.setMatrixAt(i, place);
     });
     instanced.instanceMatrix.needsUpdate = true;

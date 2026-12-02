@@ -116,6 +116,10 @@ describe('v2 live raid: scout, commit, finish, resolve', () => {
     expect(battle.status).toBe('ACTIVE');
     expect(battle.base.layout.some((i) => i.kind === 'TRAP')).toBe(true);
     expect(battle.base.garrisons.map((g) => g.buildingId).sort()).toEqual(['ch', 'gb']);
+    const loot = r.json<{ base: { loot: { perBuilding: Record<string, Record<string, number>>; total: Record<string, number> } } }>().base.loot;
+    const sum = Object.values(loot.perBuilding).reduce((n, a) => n + (a.ALLOY ?? 0), 0);
+    expect(sum, 'what each building holds, to count the loot as it breaks').toBe(loot.total.ALLOY);
+    expect(sum).toBeGreaterThan(0);
   });
 
   it('checkpoints add drops in order and not ahead of the clock; finish resolves exactly as a replay of the stored inputs', async () => {

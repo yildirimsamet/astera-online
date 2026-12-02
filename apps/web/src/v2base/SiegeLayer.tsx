@@ -1,41 +1,51 @@
 import { useFrame, useLoader, useThree } from '@react-three/fiber';
-import { useLayoutEffect, useMemo, useRef } from 'react';
+import { useImperativeHandle, useLayoutEffect, useMemo, useRef, type Ref } from 'react';
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { GRID, SHIP_TYPES, type ShipType } from '@astera/rules/base2d';
 import { playSound } from '../lib/sound.js';
-import { HULL_ART } from '../ui/assets.js';
 import { advanceLive, type LiveRaid } from './liveRaid.js';
-import { SiegeWatcher, buildingBars, unitSprites, type SiegeMoment } from './siegeView.js';
+import { KIT_OBSTACLES, KIT_SHIPS } from './kitModels.js';
+import { Headings, SiegeWatcher, buildingBars, unitSprites, type SiegeMoment, type SiegeMotion, type UnitSprite } from './siegeView.js';
+import { ATLAS, isMesh, meshopt, useKitMesh } from './useKitMesh.js';
 
 /**
- * THE LIVE SIEGE IN THE 3D BASE (notebook §10.7, step 4.7b). Runs the battle each frame and draws
+ * THE LIVE SIEGE IN THE 3D BASE (notebook §10.7, step 4.7b; 5.7). Runs the battle each frame and draws
  * what is on the field. VFX brief (CLAUDE.md §4):
- * 1. A defense fires: a laser streak flies from the defense to its target in 120 ms.
+ * 1. A defense fires: an orange bolt flies from the defense to its target in 120 ms.
  *    Library: Unique Projectiles `laserbeam02` (`tracer-laserbeam.webp`). Shows who hits whom.
- * 2. A building falls: one smoke burst at it, then the kit's rubble pile stays where it stood.
- *    Library: Space Combat Kit smoke flipbook (`sck-smoke-8x8.webp`). The destruction reads on the field.
- * 3. A trap goes off: the trap shows and a small burst of the same smoke plays on it. Shows where it hid.
- * 4. A ship strikes (notebook 10.8): a short bolt flies from the ship to what it hits in 100 ms.
- *    Library: the same laserbeam, tinted the attacker's cyan and smaller. Shows which ship is breaking what.
- * 5. A building at half health or less: grey smoke rises from its roof, looping, until it falls.
- *    Library: the same smoke flipbook, light grey to read on the dark deck. Says it is about to fall (CoC's burning building).
- * The health bars over hurt buildings and ships are HUD, not effects: shown once something is hit, as in CoC.
+ * 2. A building falls: dust rolls up and pieces of it fly off in the moon's low pull, then the rubble
+ *    pile stays. Library: Space Combat Kit smoke (`sck-smoke-8x8.webp`), Synty `env-rubble-pile-01`.
+ * 3. A trap goes off: the trap shows and a small burst of the same dust plays on it. Shows where it hid.
+ * 4. A ship strikes: a short blue bolt flies from the ship to what it hits in 100 ms; what it hit dips
+ *    (`SiegeMotion`). Library: the same laserbeam, smaller. Shows which ship is breaking what.
+ * 5. A building at half health or less: dark smoke rises from its roof, looping, until it falls.
+ *    Library: the same smoke. Says it is about to fall.
+ * The ships are Synty POLYGON Sci-Fi Space models (`fleet-kit.glb`), nose first, hovering over their
+ * shadows; defending ships wear a warm tint. Health bars are HUD: shown once something is hit.
  */
 const TRACER = '/assets/vfx/library/tracer-laserbeam.webp';
 const SMOKE = '/assets/vfx/library/sck-smoke-8x8.webp';
 const HALF = GRID.size / 2;
-const SHIP_Y = 1.1;
-/** Ship sprite size in tiles: a Swarm drone is small, a Repairer or a Vortex fills a building's width. */
+const SHIP_Y = 1.5;
+const FLEET = '/assets/v2base/fleet-kit.glb';
+/** More than a full army's bodies of one kind (a Swarm is five drones). */
+const MOST = 260;
+const CHUNKS = 60;
+const CHUNK_S = 1.1;
+/** Ship size in tiles: a Swarm drone is small, a Repairer or a Vortex fills a building's width. */
 const SHIP_SIZE: Readonly<Record<ShipType, number>> = { SWARM: 1.4, SNIPER: 2.0, SHIELD: 2.6, BOMBER: 2.4, REPAIR: 3.0, ASSASSIN: 2.4, VORTEX: 2.8, EMP: 2.8 };
-const ENEMY = new THREE.Color('#ff9a7a');
+const ENEMY = '#ff8f6a';
 const SHOT_S = 0.12;
 const BLOW_S = 0.1;
 /** The attacker's bolt and bar colour; buildings and defending ships wear the hostile one. */
-const ALLY = new THREE.Color('#6fe3ff');
+const ALLY = new THREE.Color('#1f9dff');
+const FOE = new THREE.Color('#ff5a1f');
 const ALLY_BAR = new THREE.Color('#5fe08a');
 const FOE_BAR = new THREE.Color('#ff6f4f');
 const BAR_BACK = new THREE.Color('#0b121c');
-const SMOKE_TINT = new THREE.Color('#c3c8cf');
+const SMOKE_TINT = new THREE.Color('#4a4f59');
+const DUST_TINT = new THREE.Color('#7b8089');
 /** A bar: the dark back and the fill, both anchored at their left end so the fill shrinks to the left. */
 interface Bar { back: THREE.Sprite; fill: THREE.Sprite; width: number }
 interface Plume { sprite: THREE.Sprite; texture: THREE.Texture; age: number }
@@ -45,33 +55,27 @@ interface Effect { sprite: THREE.Sprite; age: number; life: number; moment: Sieg
 
 const world = (x: number, y: number, h: number): THREE.Vector3 => new THREE.Vector3(x - HALF, h, y - HALF);
 
-export function SiegeLayer({ live, speed = 1, onFrame }: {
+export function SiegeLayer({ live, motion, speed = 1, onFrame }: {
   live: LiveRaid;
+  /** Told of every hit, so what is struck dips. */
+  motion: SiegeMotion;
   /** A replay plays at 1×, 2× or 4×. */
   speed?: number;
   /** After each frame that moved the battle: the ticks stepped and what happened. */
   onFrame: (moments: readonly SiegeMoment[]) => void;
 }) {
   const camera = useThree((s) => s.camera);
-  const hulls = useLoader(THREE.TextureLoader, SHIP_TYPES.map((s) => HULL_ART[s] ?? TRACER));
   const [tracer, smoke] = useLoader(THREE.TextureLoader, [TRACER, SMOKE]);
-  const art = useMemo(() => {
-    const out = new Map<ShipType, THREE.Texture>();
-    SHIP_TYPES.forEach((s, i) => {
-      const t = hulls[i];
-      if (t) { t.colorSpace = THREE.SRGBColorSpace; out.set(s, t); }
-    });
-    return out;
-  }, [hulls]);
   const group = useRef<THREE.Group>(null);
-  const ships = useRef(new Map<number, THREE.Sprite>());
+  const headings = useMemo(() => new Headings(), []);
+  const fleet = useRef<FleetHandle>(null);
+  const chunks = useRef<ChunksHandle>(null);
   const effects = useRef<Effect[]>([]);
   const bars = useRef(new Map<string, Bar>());
   const plumes = useRef(new Map<string, Plume>());
   const watcher = useMemo(() => new SiegeWatcher(), []);
 
   useLayoutEffect(() => () => {
-    for (const sprite of ships.current.values()) sprite.material.dispose();
     for (const e of effects.current) { e.sprite.material.dispose(); e.texture?.dispose(); }
     for (const b of bars.current.values()) { b.back.material.dispose(); b.fill.material.dispose(); }
     for (const p of plumes.current.values()) { p.sprite.material.dispose(); p.texture.dispose(); }
@@ -94,7 +98,7 @@ export function SiegeLayer({ live, speed = 1, onFrame }: {
       bar.back.material.opacity = 0.85;
       bars.current.set(key, bar);
     }
-    // Thick enough to read on a phone at the base's zoom (about 4 px), as CoC's are.
+    // Thick enough to read on a phone at the base's zoom (about 4 px).
     const h = 0.4;
     bar.back.scale.set(width, h, 1);
     bar.fill.scale.set(Math.max(0.001, width * health), h * 0.7, 1);
@@ -116,16 +120,17 @@ export function SiegeLayer({ live, speed = 1, onFrame }: {
     if (!root) return;
     if (m.kind === 'SHOT' || m.kind === 'BLOW') {
       const blow = m.kind === 'BLOW';
-      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tracer, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
-      if (blow) sprite.material.color = ALLY;
-      sprite.scale.set(blow ? 1.0 : 1.6, blow ? 0.16 : 0.22, 1);
+      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tracer, color: blow ? ALLY : FOE, depthWrite: false, transparent: true, toneMapped: false }));
+      sprite.scale.set(blow ? 1.1 : 1.8, blow ? 0.24 : 0.34, 1);
       root.add(sprite);
       effects.current.push({ sprite, age: 0, life: blow ? BLOW_S : SHOT_S, moment: m });
       return;
     }
+    if (m.kind === 'HIT') { if (m.id) motion.hit(m.id, performance.now()); return; }
+    if (m.kind === 'FALL') chunks.current?.burst(m.x0 - HALF, m.y0 - HALF);
     const texture = smoke?.clone();
     if (texture) { texture.repeat.set(1 / 8, 1 / 8); texture.needsUpdate = true; }
-    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture ?? null, depthWrite: false, transparent: true }));
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture ?? null, color: DUST_TINT, depthWrite: false, transparent: true }));
     const size = m.kind === 'FALL' ? 3.4 : 1.8;
     sprite.scale.set(size, size, 1);
     sprite.position.copy(world(m.x0, m.y0, size * 0.45));
@@ -133,7 +138,7 @@ export function SiegeLayer({ live, speed = 1, onFrame }: {
     effects.current.push({ sprite, age: 0, life: m.kind === 'FALL' ? 0.9 : 0.6, moment: m, ...(texture ? { texture } : {}) });
   };
 
-  useFrame((_, delta) => {
+  useFrame(({ clock }, delta) => {
     const siege = live.siege;
     const root = group.current;
     if (!siege || !root) return;
@@ -145,26 +150,16 @@ export function SiegeLayer({ live, speed = 1, onFrame }: {
       else if (moments.some((m) => m.kind === 'SHOT' || m.kind === 'BLOW')) playSound('weapon');
       onFrame(moments);
     }
-    const seen = new Set<number>();
     const hurt = new Set<string>();
     const smoky = new Set<string>();
-    for (const u of unitSprites(siege)) {
-      seen.add(u.idx);
-      let sprite = ships.current.get(u.idx);
-      if (!sprite) {
-        sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: art.get(u.ship) ?? null, transparent: true, depthWrite: false }));
-        if (u.team === 'DEFENSE') sprite.material.color = ENEMY;
-        sprite.scale.set(SHIP_SIZE[u.ship], SHIP_SIZE[u.ship], 1);
-        ships.current.set(u.idx, sprite);
-        root.add(sprite);
-      }
-      sprite.position.copy(world(u.x, u.y, SHIP_Y));
-      sprite.material.opacity = u.faded ? 0.45 : 1;
-      if (u.health < 1) {
-        const key = `u${String(u.idx)}`;
-        barAt(key, world(u.x, u.y, SHIP_Y + SHIP_SIZE[u.ship] * 0.45), 1.3, u.health, u.team === 'ATTACK' ? ALLY_BAR : FOE_BAR);
-        hurt.add(key);
-      }
+    headings.observe(siege, delta * speed);
+    const units = unitSprites(siege);
+    fleet.current?.draw(units, headings, clock.elapsedTime);
+    for (const u of units) {
+      if (u.health >= 1) continue;
+      const key = `u${String(u.idx)}`;
+      barAt(key, world(u.x, u.y, SHIP_Y + SHIP_SIZE[u.ship] * 0.45), 1.3, u.health, u.team === 'ATTACK' ? ALLY_BAR : FOE_BAR);
+      hurt.add(key);
     }
     for (const b of buildingBars(siege)) {
       const key = `b${b.id}`;
@@ -191,12 +186,6 @@ export function SiegeLayer({ live, speed = 1, onFrame }: {
       const frame = Math.floor(p.age * SMOKE_FRAMES);
       p.texture.offset.set((frame % 8) / 8, 1 - (Math.floor(frame / 8) + 1) / 8);
     }
-    for (const [idx, sprite] of ships.current) {
-      if (seen.has(idx)) continue;
-      root.remove(sprite);
-      sprite.material.dispose();
-      ships.current.delete(idx);
-    }
     const a = new THREE.Vector3();
     const b = new THREE.Vector3();
     effects.current = effects.current.filter((e) => {
@@ -221,7 +210,112 @@ export function SiegeLayer({ live, speed = 1, onFrame }: {
     });
   });
 
-  return <group ref={group} />;
+  return (
+    <>
+      <group ref={group} />
+      <Fleet ref={fleet} />
+      <Chunks ref={chunks} />
+    </>
+  );
+}
+
+interface FleetHandle { draw: (units: readonly UnitSprite[], headings: Headings, seconds: number) => void }
+interface ChunksHandle { burst: (x: number, z: number) => void }
+
+const PLACE = new THREE.Matrix4();
+const AT = new THREE.Vector3();
+const TURN = new THREE.Quaternion();
+const LEAN = new THREE.Euler();
+const SIZE = new THREE.Vector3();
+
+/** Every ship on the field: one instanced draw for each type and side, and one for their shadows. */
+function Fleet({ ref }: { ref: Ref<FleetHandle> }) {
+  const gltf = useLoader(GLTFLoader, FLEET, meshopt);
+  const atlas = useLoader(THREE.TextureLoader, ATLAS.space);
+  const kinds = useMemo(() => {
+    gltf.scene.updateMatrixWorld(true);
+    atlas.colorSpace = THREE.SRGBColorSpace;
+    const paint = (color: string) => new THREE.MeshStandardMaterial({ map: atlas, color, flatShading: true, roughness: 0.6, metalness: 0.2 });
+    const side = { ATTACK: paint('#ffffff'), DEFENSE: paint(ENEMY) } as const;
+    return SHIP_TYPES.flatMap((ship) => {
+      const mesh = gltf.scene.getObjectByName(KIT_SHIPS[ship].node);
+      if (!mesh || !isMesh(mesh)) return [];
+      return (['ATTACK', 'DEFENSE'] as const).map((team) => {
+        const im = new THREE.InstancedMesh(mesh.geometry, side[team], MOST);
+        im.count = 0;
+        im.frustumCulled = false;
+        im.raycast = () => undefined;
+        return { key: `${ship}:${team}`, mesh, im };
+      });
+    });
+  }, [gltf, atlas]);
+  const shade = useRef<THREE.InstancedMesh>(null);
+  useLayoutEffect(() => () => { for (const k of kinds) k.im.dispose(); }, [kinds]);
+  useImperativeHandle(ref, () => ({
+    draw: (units, headings, seconds) => {
+      const count = new Map<string, number>();
+      const byKey = new Map(kinds.map((k) => [k.key, k]));
+      let n = 0;
+      for (const u of units) {
+        const kind = byKey.get(`${u.ship}:${u.team}`);
+        const i = count.get(`${u.ship}:${u.team}`) ?? 0;
+        if (!kind || i >= MOST) continue;
+        const size = SHIP_SIZE[u.ship] * (u.faded ? 0.85 : 1);
+        const bob = Math.sin(seconds * 2.4 + u.idx * 1.7) * 0.1;
+        TURN.setFromEuler(LEAN.set(0, headings.yaw(u.idx), Math.sin(seconds * 1.6 + u.idx) * 0.06));
+        PLACE.compose(AT.set(u.x - HALF, SHIP_Y + bob, u.y - HALF), TURN, SIZE.set(size, size, size)).multiply(kind.mesh.matrixWorld);
+        kind.im.setMatrixAt(i, PLACE);
+        count.set(kind.key, i + 1);
+        if (shade.current && n < MOST) {
+          PLACE.makeRotationX(-Math.PI / 2).scale(SIZE.set(size * 0.42, size * 0.42, 1)).setPosition(u.x - HALF + 0.5, 0.06, u.y - HALF - 0.4);
+          shade.current.setMatrixAt(n++, PLACE);
+        }
+      }
+      for (const k of kinds) { k.im.count = count.get(k.key) ?? 0; k.im.instanceMatrix.needsUpdate = true; }
+      if (shade.current) { shade.current.count = n; shade.current.instanceMatrix.needsUpdate = true; }
+    },
+  }), [kinds]);
+  return (
+    <>
+      {kinds.map((k) => <primitive key={k.key} object={k.im} />)}
+      <instancedMesh ref={shade} args={[undefined, undefined, MOST]} count={0} frustumCulled={false} raycast={() => undefined}>
+        <circleGeometry args={[1, 14]} />
+        <meshBasicMaterial color="#10141d" transparent opacity={0.32} depthWrite={false} />
+      </instancedMesh>
+    </>
+  );
+}
+
+/** Pieces of a fallen building: thrown up and out, falling slowly, gone where they land. */
+function Chunks({ ref }: { ref: Ref<ChunksHandle> }) {
+  const kit = useKitMesh(KIT_OBSTACLES.DEBRIS?.node ?? '');
+  const im = useRef<THREE.InstancedMesh>(null);
+  const flying = useRef<{ x: number; z: number; vx: number; vy: number; vz: number; spin: number; size: number; age: number }[]>([]);
+  useImperativeHandle(ref, () => ({
+    burst: (x, z) => {
+      for (let i = 0; i < 8; i++) {
+        const way = (i / 8) * Math.PI * 2 + x;
+        const out = 1.6 + ((i * 37) % 10) / 6;
+        flying.current.push({ x, z, vx: Math.cos(way) * out, vz: Math.sin(way) * out, vy: 4 + ((i * 53) % 10) / 4, spin: 3 + i, size: 0.3 + ((i * 29) % 10) / 40, age: 0 });
+      }
+      flying.current = flying.current.slice(-CHUNKS);
+    },
+  }), []);
+  useFrame((_, delta) => {
+    const mesh = im.current;
+    if (!mesh || !kit) return;
+    flying.current = flying.current.filter((c) => { c.age += delta; return c.age < CHUNK_S; });
+    flying.current.forEach((c, i) => {
+      const t = c.age;
+      TURN.setFromEuler(LEAN.set(c.spin * t, c.spin * t * 0.7, 0));
+      PLACE.compose(AT.set(c.x + c.vx * t, Math.max(0.05, 0.8 + c.vy * t - 4.6 * t * t), c.z + c.vz * t), TURN, SIZE.set(c.size, c.size, c.size)).multiply(kit.mesh.matrixWorld);
+      mesh.setMatrixAt(i, PLACE);
+    });
+    mesh.count = flying.current.length;
+    mesh.instanceMatrix.needsUpdate = true;
+  });
+  if (!kit) return null;
+  return <instancedMesh ref={im} args={[kit.mesh.geometry, kit.material, CHUNKS]} count={0} frustumCulled={false} raycast={() => undefined} />;
 }
 
 /** Where a ship may not land: a faint red over every tile next to a building or wall. */

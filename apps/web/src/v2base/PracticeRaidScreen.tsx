@@ -5,11 +5,12 @@ import { ContextCard, GameButton, StatusChip, UnitBay } from '../game-ui/index.j
 import { haptic } from '../lib/haptics.js';
 import { playSound } from '../lib/sound.js';
 import { countdown } from '../lib/time.js';
-import { HULL_ART } from '../ui/assets.js';
 import { BaseScene } from './BaseScene.js';
+import type { SceneItem } from './baseView.js';
 import { dropAt, endBattle, selectShip, trayOf } from './liveRaid.js';
+import { shipArt } from './kitModels.js';
 import { RedZone, SiegeLayer } from './SiegeLayer.js';
-import { fieldItems, liveScore, type SiegeMoment } from './siegeView.js';
+import { SiegeMotion, fieldItems, fieldKey, liveScore, type SiegeMoment } from './siegeView.js';
 import { practiceSession } from './tutorial.js';
 import type { Refusal } from './useBaseCommand.js';
 
@@ -20,13 +21,19 @@ import type { Refusal } from './useBaseCommand.js';
 export function PracticeRaidScreen({ onRefused, onDone }: { onRefused: (r: Refusal) => void; onDone: () => void }) {
   const { t } = useTranslation();
   const live = useMemo(() => practiceSession(), []);
-  const [frame, setFrame] = useState(0);
+  const [, setFrame] = useState(0);
   const [over, setOver] = useState(false);
   const siege = live.siege;
-  const items = useMemo(() => fieldItems(live.layout, siege), [live, siege, frame]);
+  const siegeMotion = useMemo(() => new SiegeMotion(), []);
+  const move = useMemo(() => {
+    const of = siegeMotion.of(siege);
+    return (item: SceneItem, seconds: number) => of(item, seconds, performance.now());
+  }, [siegeMotion, siege]);
+  const fieldState = siege ? fieldKey(siege) : '';
+  const items = useMemo(() => fieldItems(live.layout, siege), [live, siege, fieldState]);
   const onFrame = useCallback((moments: readonly SiegeMoment[]) => {
     if (siege?.finished) { setOver(true); playSound('rankup'); return; }
-    if (moments.length > 0 || (siege?.tick ?? 0) % 8 === 0) setFrame((n) => n + 1);
+    if (moments.some((m) => m.kind === 'FALL') || (siege?.tick ?? 0) % 8 === 0) setFrame((n) => n + 1);
   }, [siege]);
   const tap = ({ tx, ty }: { tx: number; ty: number }) => {
     if (over) return;
@@ -42,11 +49,11 @@ export function PracticeRaidScreen({ onRefused, onDone }: { onRefused: (r: Refus
 
   return (
     <div className="v2-shell">
-      <BaseScene items={items} onTapTile={tap}>
+      <BaseScene items={items} motion={move} onTapTile={tap} edgeTaps>
         {!over && live.selected && <RedZone mask={live.mask} />}
         {!over && (
           <Suspense fallback={null}>
-            <SiegeLayer live={live} onFrame={onFrame} />
+            <SiegeLayer motion={siegeMotion} live={live} onFrame={onFrame} />
           </Suspense>
         )}
       </BaseScene>
@@ -60,7 +67,7 @@ export function PracticeRaidScreen({ onRefused, onDone }: { onRefused: (r: Refus
         <div className="v2-live__tray">
           <div className="v2-live__bays">
             {trayOf(live).map((b) => (
-              <UnitBay key={b.ship} name={t(`base2.ships.${b.ship}`)} art={HULL_ART[b.ship] ?? ''} cls="PHYSICAL" multiplier={null}
+              <UnitBay key={b.ship} name={t(`base2.ships.${b.ship}`)} art={shipArt(b.ship)} multiplier={null}
                 home={live.fleet.filter((f) => f.ship === b.ship).length} chosen={b.left} selected={live.selected === b.ship}
                 onSelect={() => { choose(b.ship); }} />
             ))}

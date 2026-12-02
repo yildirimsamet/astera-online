@@ -16,7 +16,8 @@ export interface UnitCardProps {
   /** The painted ship; null draws `mark` (a hull with no painting yet) in its place. */
   art: string | null;
   mark?: ReactNode;
-  cls: HullClass;
+  /** None: no class mark (a v2 ship). */
+  cls?: HullClass;
   /** How this ship meets the target's main class (a multiplier or a matchup mark); none when it does not fight. */
   badge?: ReactNode;
   home: number;
@@ -68,7 +69,7 @@ export function UnitCard({ name, art, mark, cls, badge, home, max = home, chosen
     <div {...data} className={`gk-unit gk-plate${chosen > 0 ? ' gk-edge-self' : ''}`} {...OWN_SOUND}
       {...(full && !dead ? { 'data-full': '' } : {})} {...(chosen > 0 ? { 'data-chosen': '' } : {})} {...(dead ? { 'data-dead': '' } : {})}>
       <div className="gk-unit__head">
-        <Emblem cls={cls} />
+        {cls && <Emblem cls={cls} />}
         <span className="gk-unit__name gk-display gk-outlined">{name}</span>
         <span className="gk-unit__home gk-display gk-num"><Glyph id="home" /><span aria-hidden="true">{home}</span>
           <span className="sr-only">{t('launch.atHome', { count: home })}</span></span>
@@ -112,7 +113,8 @@ export function UnitBay({
 }: {
   name: string;
   art: string;
-  cls: HullClass;
+  /** None: no class mark (a v2 ship). */
+  cls?: HullClass;
   multiplier: number | null;
   home: number;
   chosen: number;
@@ -128,7 +130,7 @@ export function UnitBay({
       </span>
       <span className="gk-bay__ship">
         <img className="gk-bay__art" src={art} alt="" />
-        <Emblem cls={cls} />
+        {cls && <Emblem cls={cls} />}
       </span>
       <span className="gk-bay__tally">
         <span className={`gk-bay__count gk-display gk-num gk-outlined${chosen > 0 ? ' gk-tone-self' : ''}`}>{chosen}</span>

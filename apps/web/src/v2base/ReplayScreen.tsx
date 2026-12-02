@@ -7,10 +7,11 @@ import { Choices, ContextCard, GameButton, RoundButton, StatusChip } from '../ga
 import { countdown } from '../lib/time.js';
 import { LoadingScreen } from '../shell/LoadingScreen.js';
 import { BaseScene } from './BaseScene.js';
+import type { SceneItem } from './baseView.js';
 import type { LiveRaid } from './liveRaid.js';
 import { replaySession } from './replay.js';
 import { SiegeLayer } from './SiegeLayer.js';
-import { fieldItems, liveScore, type SiegeMoment } from './siegeView.js';
+import { SiegeMotion, fieldItems, fieldKey, liveScore, type SiegeMoment } from './siegeView.js';
 
 /**
  * WATCHING A RAID AGAIN (notebook §10.7, step 4.8; plan §4.3 rule 8). The stored battle plays on
@@ -38,17 +39,23 @@ export function ReplayScreen({ raidId, onClose }: { raidId: string; onClose: () 
 function Playback({ raidId, replay, onClose }: { raidId: string; replay: ReplayView; onClose: () => void }) {
   const { t } = useTranslation();
   const [speed, setSpeed] = useState<Speed>('1');
-  const [frame, setFrame] = useState(0);
+  const [, setFrame] = useState(0);
   const [done, setDone] = useState(false);
   const live = useMemo<LiveRaid | null>(() => {
     if (!replay.replayable || replay.seed === undefined || !replay.layout || !replay.fleet || !replay.commands) return null;
     return replaySession({ raidId, seed: replay.seed, layout: replay.layout, garrisons: replay.garrisons ?? [], fleet: replay.fleet, commands: replay.commands });
   }, [raidId, replay]);
   const siege = live?.siege ?? null;
-  const items = useMemo(() => (live ? fieldItems(live.layout, siege) : []), [live, siege, frame]);
+  const siegeMotion = useMemo(() => new SiegeMotion(), []);
+  const move = useMemo(() => {
+    const of = siegeMotion.of(siege);
+    return (item: SceneItem, seconds: number) => of(item, seconds, performance.now());
+  }, [siegeMotion, siege]);
+  const fieldState = siege ? fieldKey(siege) : '';
+  const items = useMemo(() => (live ? fieldItems(live.layout, siege) : []), [live, siege, fieldState]);
   const onFrame = useCallback((moments: readonly SiegeMoment[]) => {
     if (siege?.finished) setDone(true);
-    if (moments.length > 0 || (siege?.tick ?? 0) % 8 === 0) setFrame((n) => n + 1);
+    if (moments.some((m) => m.kind === 'FALL') || (siege?.tick ?? 0) % 8 === 0) setFrame((n) => n + 1);
   }, [siege]);
   const score = siege ? liveScore(siege) : null;
   const r = replay.result;
@@ -56,10 +63,10 @@ function Playback({ raidId, replay, onClose }: { raidId: string; replay: ReplayV
 
   return (
     <div className="v2-shell">
-      <BaseScene items={items}>
+      <BaseScene items={items} motion={move}>
         {live && !done && (
           <Suspense fallback={null}>
-            <SiegeLayer live={live} speed={Number(speed)} onFrame={onFrame} />
+            <SiegeLayer motion={siegeMotion} live={live} speed={Number(speed)} onFrame={onFrame} />
           </Suspense>
         )}
       </BaseScene>

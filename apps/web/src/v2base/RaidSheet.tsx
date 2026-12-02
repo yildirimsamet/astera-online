@@ -10,7 +10,7 @@ import { GameButton, PickRow, SectionTag, UnitCard } from '../game-ui/index.js';
 import { full } from '../lib/format.js';
 import { playSound } from '../lib/sound.js';
 import { countdown } from '../lib/time.js';
-import { HULL_ART } from '../ui/assets.js';
+import { shipArt } from './kitModels.js';
 import { Sheet } from '../v2/kit/Sheet.js';
 import { raidStatus, readyShips } from './raidModel.js';
 import type { Refusal } from './useBaseCommand.js';
@@ -83,7 +83,7 @@ function Launch({ doc, onRefused, onClose }: { doc: BaseDoc; onRefused: (r: Refu
       <PickRow glyph="target" tone="hostile" index="01" title={target.name} detail={sub(target)} onPress={() => { setTarget(null); }} />
       <SectionTag>{t('base2.raid.pickFleet')}</SectionTag>
       {types.length === 0 ? <p>{t('base2.raid.noShips')}</p> : types.map((s) => (
-        <UnitCard key={s} name={t(`base2.ships.${s}`)} art={HULL_ART[s] ?? null} cls="PHYSICAL" home={ready[s] ?? 0}
+        <UnitCard key={s} name={t(`base2.ships.${s}`)} art={shipArt(s)} home={ready[s] ?? 0}
           chosen={chosen[s] ?? 0} onChange={(n) => { setChosen({ ...chosen, [s]: n }); }} />
       ))}
       <GameButton tone="action" heavy glyph="attack" disabledReason={picked === 0 ? t('base2.raid.pickFleet') : null}
@@ -121,7 +121,7 @@ function Under({ raid, now, onRefused, onAttack }: { raid: RaidView; now: number
           const n = (raid.result?.survivors ?? raid.fleet ?? []).filter((x) => x.ship === s).length;
           return n > 0 && (
             <span key={s} className="flex items-center gap-1">
-              <img src={HULL_ART[s] ?? ''} alt="" className="size-8 object-contain" />
+              <img src={shipArt(s)} alt="" className="size-8 object-contain" />
               <span className="gk-num">{`${t(`base2.ships.${s}`)} ×${String(n)}`}</span>
             </span>
           );

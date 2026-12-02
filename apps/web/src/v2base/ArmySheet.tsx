@@ -4,7 +4,7 @@ import {
   Choices, CostLine, GameButton, GameTabs, ProgressBar, QueueSlot, RoundButton, SectionTag, ShopTile, TileGrid,
 } from '../game-ui/index.js';
 import { countdown } from '../lib/time.js';
-import { HULL_ART } from '../ui/assets.js';
+import { shipArt } from './kitModels.js';
 import { Sheet } from '../v2/kit/Sheet.js';
 import type { ArmyView } from './armyModel.js';
 import { costOf } from './cost.js';
@@ -17,7 +17,7 @@ import { refusalKey } from './names.js';
  */
 export type ArmyTab = 'SHIPYARD' | 'LAB' | 'GARRISON' | 'REPAIR';
 const TABS: readonly ArmyTab[] = ['SHIPYARD', 'LAB', 'GARRISON', 'REPAIR'];
-const artOf = (ship: ShipType): string => HULL_ART[ship] ?? '';
+const artOf = (ship: ShipType): string => shipArt(ship);
 
 export function ArmySheet({ view, now, tab, held, onTab, onCommand, onClose }: {
   view: ArmyView;

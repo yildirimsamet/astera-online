@@ -23,6 +23,8 @@ export interface SceneItem {
   wz: number;
   /** Turn about the vertical axis, radians. */
   yaw: number;
+  /** Drawn this many times its model's size (rubble spreads over what fell). */
+  scale?: number;
 }
 
 export function tileCentre(x: number, y: number, size: number): { wx: number; wz: number } {
@@ -82,3 +84,9 @@ export function reachOf(type: string): { max: number; min: number } | null {
 
 /** Each thing's own beat, so a row of the same machine never moves as one. */
 export const phaseOf = (item: Pick<SceneItem, 'wx' | 'wz'>): number => Math.abs(item.wx * 7 + item.wz * 13) % (Math.PI * 2);
+
+/** The field's tile nearest to a world point: a ship dropped past the field's edge lands on it. */
+export function nearestTile(x: number, z: number): { tx: number; ty: number } {
+  const clamp = (v: number) => Math.min(GRID.size - 1, Math.max(0, Math.floor(v + GRID.size / 2)));
+  return { tx: clamp(x), ty: clamp(z) };
+}

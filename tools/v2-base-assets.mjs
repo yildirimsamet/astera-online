@@ -16,7 +16,7 @@ import * as T from '../apps/web/node_modules/three/build/three.module.js';
 import { FBXLoader } from '../apps/web/node_modules/three/examples/jsm/loaders/FBXLoader.js';
 import { GLTFExporter } from '../apps/web/node_modules/three/examples/jsm/exporters/GLTFExporter.js';
 import { mergeGeometries, mergeVertices } from '../apps/web/node_modules/three/examples/jsm/utils/BufferGeometryUtils.js';
-import { KIT_FX, KIT_MODELS, KIT_OBSTACLES } from '../apps/web/src/v2base/kitModels.ts';
+import { KIT_FX, KIT_SHIPS, KIT_MODELS, KIT_OBSTACLES } from '../apps/web/src/v2base/kitModels.ts';
 import { OBSTACLES, footprintOf } from '../packages/rules/src/base2d/index.ts';
 
 /** sharp is a dependency of the ui-audit package; gltf-transform and meshoptimizer come with its CLI. */
@@ -24,8 +24,8 @@ const sharp = createRequire(new URL('../packages/ui-audit/package.json', import.
 const gltfRequire = createRequire(realpathSync(new URL('../node_modules/@gltf-transform/cli/package.json', import.meta.url)));
 const { NodeIO } = gltfRequire('@gltf-transform/core');
 const { ALL_EXTENSIONS } = gltfRequire('@gltf-transform/extensions');
-const { meshopt } = gltfRequire('@gltf-transform/functions');
-const { MeshoptDecoder, MeshoptEncoder } = gltfRequire('meshoptimizer');
+const { meshopt, simplify, weld } = gltfRequire('@gltf-transform/functions');
+const { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } = gltfRequire('meshoptimizer');
 
 /** FBXLoader touches `document` only to make texture images; textures are not loaded here. */
 const ignore = () => undefined;
@@ -49,7 +49,7 @@ const MAX_HEIGHT = 1.5;
 
 const materials = { worlds: new T.MeshStandardMaterial({ name: 'worlds' }), space: new T.MeshStandardMaterial({ name: 'space' }) };
 
-async function build(node, source, footprint, fill) {
+async function build(node, source, footprint, fill, keep = ['position', 'normal', 'uv']) {
   const [folder, stem] = source.split('::');
   const buf = await readFile(resolve(library, folder, `${stem}.fbx`));
   const obj = new FBXLoader().parse(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength), '');
@@ -58,13 +58,13 @@ async function build(node, source, footprint, fill) {
   obj.traverse((n) => {
     if (!n.isMesh) return;
     const g = n.geometry.clone().applyMatrix4(n.matrixWorld);
-    for (const name of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(name)) g.deleteAttribute(name);
+    for (const name of Object.keys(g.attributes)) if (!keep.includes(name)) g.deleteAttribute(name);
     g.clearGroups();
     parts.push(g.index ? g.toNonIndexed() : g);
   });
   const merged = mergeGeometries(parts);
   if (!merged) throw new Error(`${node}: meshes do not merge`);
-  merged.normalizeNormals();
+  if (keep.includes('normal')) merged.normalizeNormals();
   const geometry = mergeVertices(merged, 1e-4);
   geometry.computeBoundingBox();
   const box = geometry.boundingBox;
@@ -99,15 +99,25 @@ await mkdir(out, { recursive: true });
 // Meshopt (EXT_meshopt_compression + quantisation): the web already decodes it (`facing.ts`).
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS)
   .registerDependencies({ 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder });
-async function writeKit(root, file) {
+async function writeKit(root, file, ratio = 1) {
   const raw = await new GLTFExporter().parseAsync(root, { binary: true });
   const doc = await io.readBinary(new Uint8Array(raw));
+  if (ratio < 1) await doc.transform(weld(), simplify({ simplifier: MeshoptSimplifier, ratio, error: 0.04 }));
   await doc.transform(meshopt({ encoder: MeshoptEncoder, level: 'medium' }));
   const bytes = await io.writeBinary(doc);
   await writeFile(resolve(out, file), bytes);
   return bytes.byteLength;
 }
 const glb = { byteLength: await writeKit(scene, 'base-kit.glb') };
+// The battle's ships: a hundred may be on the field, so a third of their triangles. They are shaded
+// flat from their faces, so no normals: that lets neighbouring faces share corners and be simplified.
+const fleet = new T.Scene();
+for (const m of Object.values(KIT_SHIPS)) {
+  fleet.add(await build(m.node, m.source, 1, 1, ['position', 'uv']));
+  sources.push([m.node, m.source]);
+}
+await MeshoptSimplifier.ready;
+console.log(`fleet-kit.glb ${String(await writeKit(fleet, 'fleet-kit.glb', 0.3))} bytes`);
 for (const [name, path] of Object.entries(ATLAS)) {
   await sharp(resolve(library, path)).resize(1024, 1024).webp({ quality: 88 }).toFile(resolve(out, `atlas-${name}.webp`));
 }

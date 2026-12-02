@@ -178,6 +178,7 @@ export const base2 = {
     },
   },
   live: {
+    offer: "Up for grabs",
     attack: "Attack",
     scout: "Scout",
     scoutHint: "Choose a ship, then tap anywhere not red",

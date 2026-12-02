@@ -136,3 +136,13 @@ describe('the ship bay', () => {
     expect(container.querySelector<HTMLElement>('.gk-bay__share')?.style.getPropertyValue('--share')).toBe('60%');
   });
 });
+
+describe('a ship with no class', () => {
+  it('wears no class mark on its card or its bay (v2 ships have none)', () => {
+    const { container } = render(<>
+      <UnitCard name="Dart" art="/dart.webp" home={4} chosen={0} onChange={() => undefined} />
+      <UnitBay name="Dart" art="/dart.webp" multiplier={null} home={4} chosen={0} selected={false} onSelect={() => undefined} />
+    </>);
+    expect(container.querySelectorAll('.gk-emblem').length).toBe(0);
+  });
+});

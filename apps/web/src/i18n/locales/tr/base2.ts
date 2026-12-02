@@ -177,6 +177,7 @@ export const base2 = {
     },
   },
   live: {
+    offer: "Alınabilecek",
     attack: "Saldır",
     scout: "Keşif",
     scoutHint: "Bir gemi seç, kırmızı olmayan bir yere dokun",

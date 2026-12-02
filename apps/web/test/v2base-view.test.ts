@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { layoutOf, starterBase, type LayoutItem } from '@astera/rules/base2d';
 import { sampleKm5Base } from '@astera/rules/siege2d';
-import { groupByNode, itemAt, reachOf, sceneItems, tileCentre, worldToTile } from '../src/v2base/baseView.js';
+import { groupByNode, itemAt, reachOf, sceneItems, tileCentre, nearestTile, worldToTile } from '../src/v2base/baseView.js';
 
 /**
  * v2 STEP 4.2 (notebook §10.7). The 3D base: field tile (x, y) maps to world (x, z) with the
@@ -74,3 +74,11 @@ describe('v2 defense reach', () => {
   });
 });
 
+
+describe('v2 base view: a tap past the field', () => {
+  it('lands on the nearest tile of its edge', () => {
+    expect(nearestTile(0.2, 0.2)).toEqual({ tx: 21, ty: 21 });
+    expect(nearestTile(40, -40)).toEqual({ tx: 41, ty: 0 });
+    expect(nearestTile(-21.5, 3.2)).toEqual({ tx: 0, ty: 24 });
+  });
+});

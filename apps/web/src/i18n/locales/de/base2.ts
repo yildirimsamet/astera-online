@@ -177,6 +177,7 @@ export const base2 = {
     },
   },
   live: {
+    offer: "Zu holen",
     attack: "Angreifen",
     scout: "Erkunden",
     scoutHint: "Wähle ein Schiff, dann tippe auf eine nicht rote Stelle",

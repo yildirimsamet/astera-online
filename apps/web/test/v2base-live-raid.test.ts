@@ -111,13 +111,13 @@ describe('v2 live raid wire', () => {
   it('reads the scouted base and the battle the commit opens, with every kind of layout item', () => {
     const scout = scoutViewSchema.parse({ ...raid, base: { layout: layout.filter((i) => i.kind !== 'TRAP'), loot: { ALLOY: 1, CRYSTAL: 2, DEUTERIUM: 0 } } });
     expect(scout.base?.layout.length).toBe(layout.filter((i) => i.kind !== 'TRAP').length);
-    const fight = battleViewSchema.parse({ ...raid, status: 'ACTIVE', seed: 11, base: { layout, garrisons: sampleKm5Garrisons() } });
+    const fight = battleViewSchema.parse({ ...raid, status: 'ACTIVE', seed: 11, base: { layout, garrisons: sampleKm5Garrisons(), loot: { perBuilding: { a: { ALLOY: 5 } }, total: { ALLOY: 5, CRYSTAL: 0, DEUTERIUM: 0 }, cap: { ALLOY: 9, CRYSTAL: 9, DEUTERIUM: 9 } } } });
     expect(fight.base.layout).toEqual(layout);
     expect(scoutViewSchema.parse({ ...raid, status: 'RETURNING' }).base).toBeUndefined();
   });
 
   it('refuses a layout item of a type the game does not have', () => {
-    expect(() => battleViewSchema.parse({ ...raid, seed: 1, base: { layout: [{ id: 'x', kind: 'BUILDING', type: 'DEATH_STAR', x: 1, y: 1, level: 1 }], garrisons: [] } })).toThrow();
+    expect(() => battleViewSchema.parse({ ...raid, seed: 1, base: { layout: [{ id: 'x', kind: 'BUILDING', type: 'DEATH_STAR', x: 1, y: 1, level: 1 }], garrisons: [], loot: { perBuilding: {}, total: { ALLOY: 0, CRYSTAL: 0, DEUTERIUM: 0 }, cap: { ALLOY: 0, CRYSTAL: 0, DEUTERIUM: 0 } } } })).toThrow();
   });
 });
 

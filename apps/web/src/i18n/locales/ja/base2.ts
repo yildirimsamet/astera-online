@@ -177,6 +177,7 @@ export const base2 = {
     },
   },
   live: {
+    offer: "獲得可能",
     attack: "攻撃",
     scout: "偵察",
     scoutHint: "艦を選び、赤くない場所をタップ",

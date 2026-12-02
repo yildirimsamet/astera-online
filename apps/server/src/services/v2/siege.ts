@@ -1,5 +1,5 @@
 import { and, eq } from 'drizzle-orm';
-import { COC_BUILDINGS, deployMask, layoutOf, lootTable, settleDoc, shieldAfterOwnAttack, type LayoutItem } from '@astera/rules/base2d';
+import { COC_BUILDINGS, deployMask, layoutOf, lootTable, settleDoc, shieldAfterOwnAttack, type LayoutItem, type LootTable } from '@astera/rules/base2d';
 import { validateDrops, type DropCommand } from '@astera/rules/siege2d';
 import type { Clock } from '../../clock.js';
 import type { Db, Tx } from '../../db/client.js';
@@ -21,7 +21,7 @@ const SLACK_TICKS = 60;
 const TTL_MS = 225_000;
 
 export interface ScoutView extends RaidView { base?: { layout: LayoutItem[]; loot: Record<'ALLOY' | 'CRYSTAL' | 'DEUTERIUM', number> } }
-export interface BattleView extends RaidView { seed: number; base: { layout: LayoutItem[]; garrisons: { buildingId: string; ships: unknown[] }[] } }
+export interface BattleView extends RaidView { seed: number; base: { layout: LayoutItem[]; garrisons: { buildingId: string; ships: unknown[] }[]; loot: LootTable } }
 
 const hidden = (i: LayoutItem): boolean =>
   i.kind === 'TRAP' || (i.kind === 'BUILDING' && i.type !== 'GARRISON_BAY' && COC_BUILDINGS[i.type].combat?.hidden === true);
@@ -91,7 +91,7 @@ export async function commitRaid(db: Db, accountId: string, raidId: string, drop
     const [next] = await tx.update(v2Raids).set({ status: 'ACTIVE', committedAt: now, ttlAt: new Date(now.getTime() + TTL_MS), lastHeartbeatAt: now, commands })
       .where(eq(v2Raids.id, raid.id)).returning();
     if (!next?.snapshot) throw new Error('raid vanished under lock');
-    return { ...raidView(next, accountId), seed: next.seed, base: { layout: next.snapshot.layout, garrisons: next.snapshot.garrisons } };
+    return { ...raidView(next, accountId), seed: next.seed, base: { layout: next.snapshot.layout, garrisons: next.snapshot.garrisons, loot: next.snapshot.loot } };
   });
 }
 

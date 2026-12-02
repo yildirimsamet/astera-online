@@ -12,13 +12,14 @@ import { full } from '../lib/format.js';
 import { playSound } from '../lib/sound.js';
 import { countdown } from '../lib/time.js';
 import { LoadingScreen } from '../shell/LoadingScreen.js';
-import { HULL_ART } from '../ui/assets.js';
 import { BaseScene } from './BaseScene.js';
+import type { SceneItem } from './baseView.js';
 import {
   beginBattle, commitRefused, dropAt, endBattle, scoutSession, selectShip, takeOutbox, trayOf, type LiveRaid,
 } from './liveRaid.js';
+import { shipArt } from './kitModels.js';
 import { RedZone, SiegeLayer } from './SiegeLayer.js';
-import { fieldItems, liveScore, type SiegeMoment } from './siegeView.js';
+import { SiegeMotion, fieldItems, fieldKey, liveLoot, liveScore, type SiegeMoment } from './siegeView.js';
 import type { Refusal } from './useBaseCommand.js';
 
 /**
@@ -44,7 +45,7 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
   const lastSent = useRef(0);
   const scoutAt = useRef(0);
   const [phase, setPhase] = useState<Phase>('LOADING');
-  const [frame, setFrame] = useState(0);
+  const [, setFrame] = useState(0);
   const [result, setResult] = useState<RaidView | null>(null);
   const [gone, setGone] = useState<string | null>(null);
   const [clock, setClock] = useState(() => Date.now());
@@ -73,7 +74,7 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
         refresh();
         return;
       }
-      live.current = scoutSession({ raidId: raid.id, layout: view.base.layout, fleet: raid.fleet ?? [] });
+      live.current = scoutSession({ raidId: raid.id, layout: view.base.layout, fleet: raid.fleet ?? [], offer: view.base.loot });
       scoutAt.current = Date.now();
       setPhase('SCOUT');
     }).catch((error: unknown) => {
@@ -150,7 +151,7 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
     if (!answer.commit) return;
     setPhase('COMMITTING');
     api.v2CommitRaid(raid.id, [answer.commit]).then((battle) => {
-      beginBattle(s, { seed: battle.seed, layout: battle.base.layout, garrisons: battle.base.garrisons });
+      beginBattle(s, { seed: battle.seed, layout: battle.base.layout, garrisons: battle.base.garrisons, loot: battle.base.loot });
       setPhase('LIVE');
     }).catch((error: unknown) => {
       commitRefused(s);
@@ -163,18 +164,25 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
   const layout = s?.layout;
   const siege = s?.siege ?? null;
   // The siege changes in place: `frame` (a few times a second, and at every fall) re-reads it.
-  const items = useMemo(() => (layout ? fieldItems(layout, siege) : []), [layout, siege, frame]);
+  const siegeMotion = useMemo(() => new SiegeMotion(), []);
+  const move = useMemo(() => {
+    const of = siegeMotion.of(siege);
+    return (item: SceneItem, seconds: number) => of(item, seconds, performance.now());
+  }, [siegeMotion, siege]);
+  const fieldState = siege ? fieldKey(siege) : '';
+  const items = useMemo(() => (layout ? fieldItems(layout, siege) : []), [layout, siege, fieldState]);
   if (phase === 'LOADING') return <LoadingScreen caption={t('base2.live.scout')} />;
   const score = s?.siege ? liveScore(s.siege) : null;
+  const loot = !s || phase === 'RESULT' || phase === 'GONE' ? null : s.siege && s.loot ? liveLoot(s.siege, s.loot) : s.offer;
   const choose = (ship: ShipType) => { if (s) { selectShip(s, ship); redraw(); } };
 
   return (
     <div className="v2-shell">
-      <BaseScene items={items} onTapTile={tap}>
+      <BaseScene items={items} motion={move} onTapTile={tap} edgeTaps>
         {s && ((phase === 'SCOUT' && s.selected !== null) || (phase === 'LIVE' && flash)) && <RedZone mask={s.mask} />}
         {s?.siege && (
           <Suspense fallback={null}>
-            <SiegeLayer live={s} onFrame={onFrame} />
+            <SiegeLayer motion={siegeMotion} live={s} onFrame={onFrame} />
           </Suspense>
         )}
       </BaseScene>
@@ -184,12 +192,18 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
         {score && <StatusChip glyph="star" tone="info" label={t('base2.live.destroyed', { percent: score.percent })}
           value={`${'★'.repeat(score.stars)}${'☆'.repeat(3 - score.stars)} ${String(score.percent)}%`} />}
       </div>
+      {loot && (
+        <div className="v2-live__loot gk-well">
+          <span className="gk-label">{t(s?.siege ? 'base2.live.loot' : 'base2.live.offer')}</span>
+          <CostLine cost={{ alloy: loot.ALLOY, crystal: loot.CRYSTAL, deuterium: loot.DEUTERIUM }} />
+        </div>
+      )}
       {phase === 'SCOUT' && <p className="v2-live__hint gk-label">{t('base2.live.scoutHint')}</p>}
       {s && (phase === 'SCOUT' || phase === 'COMMITTING' || phase === 'LIVE') && (
         <div className="v2-live__tray">
           <div className="v2-live__bays">
             {trayOf(s).map((b) => (
-              <UnitBay key={b.ship} name={t(`base2.ships.${b.ship}`)} art={HULL_ART[b.ship] ?? ''} cls="PHYSICAL" multiplier={null}
+              <UnitBay key={b.ship} name={t(`base2.ships.${b.ship}`)} art={shipArt(b.ship)} multiplier={null}
                 home={s.fleet.filter((f) => f.ship === b.ship).length} chosen={b.left} selected={s.selected === b.ship}
                 onSelect={() => { choose(b.ship); }} />
             ))}
