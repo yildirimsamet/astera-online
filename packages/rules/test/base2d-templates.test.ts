@@ -1,0 +1,78 @@
+import { describe, expect, it } from 'vitest';
+import {
+  COC_BUILDINGS, COC_COUNTS_PER_KM, footprintOf, isBaseItemType, levelsOf, limitAt, templateBase, validateLayout,
+  type BaseItemType, type LayoutItem,
+} from '../src/base2d/index.js';
+
+/**
+ * v2 STEP 5.1 (notebook §10.7; plan Faz 5 "KM 1–8 hazır üs şablonları"). A ready base for any
+ * Command Center level, grown from a seed: legal by the same layout rule a player's base meets,
+ * every building, wall and trap the level allows, each at a level that Command Center allows, the
+ * Command Center and storages inside some defense's reach. The same seed gives the same base.
+ */
+const KMS = [1, 2, 3, 4, 5, 6, 7, 8];
+const SEEDS = [1, 7, 42, 9001];
+
+/** The highest level of a type a Command Center at `km` allows. */
+function maxLevel(type: BaseItemType, km: number): number {
+  if (type === 'COMMAND_CENTER') return km;
+  let top = 0;
+  levelsOf(type).forEach((l, i) => { if (l.km <= km) top = i + 1; });
+  return top;
+}
+const centre = (i: LayoutItem) => { const s = i.kind === 'OBSTACLE' ? i.size : footprintOf(i.type); return { x: i.x + s / 2, y: i.y + s / 2 }; };
+
+describe('v2 base templates', () => {
+  it('is a legal base at every Command Center level, for any seed', () => {
+    for (const km of KMS) for (const seed of SEEDS) {
+      const base = templateBase(km, seed);
+      expect(validateLayout(base, km), `km ${String(km)} seed ${String(seed)}`).toEqual({ ok: true });
+    }
+  });
+
+  it('holds everything the level allows, each at a level it allows', () => {
+    for (const km of KMS) {
+      const base = templateBase(km, 3);
+      for (const type of Object.keys(COC_COUNTS_PER_KM[km] ?? {}).filter(isBaseItemType)) {
+        // A type whose first level the Command Center does not yet allow cannot stand (CoC's Clan Castle at TH1).
+        expect(base.filter((i) => i.type === type).length, `km ${String(km)} ${type}`).toBe(maxLevel(type, km) > 0 ? limitAt(type, km) : 0);
+      }
+      expect(base.filter((i) => i.type === 'GARRISON_BAY').length).toBe(limitAt('GARRISON_BAY', km));
+      for (const i of base) {
+        if (i.kind === 'OBSTACLE') continue;
+        expect(i.level, `${i.type} at km ${String(km)}`).toBeGreaterThanOrEqual(1);
+        expect(i.level, `${i.type} at km ${String(km)}`).toBeLessThanOrEqual(maxLevel(i.type, km));
+      }
+      expect(base.find((i) => i.type === 'COMMAND_CENTER')?.level).toBe(km);
+    }
+  });
+
+  it('grows the same base from the same seed, another from another', () => {
+    expect(templateBase(5, 11)).toEqual(templateBase(5, 11));
+    expect(templateBase(5, 11)).not.toEqual(templateBase(5, 12));
+  });
+
+  it('keeps the Command Center and every storage inside some defense reach', () => {
+    for (const km of KMS) for (const seed of SEEDS) {
+      const base = templateBase(km, seed);
+      const guns = base.flatMap((i) => {
+        const combat = i.kind === 'BUILDING' && i.type !== 'GARRISON_BAY' ? COC_BUILDINGS[i.type].combat : undefined;
+        return combat ? [{ at: centre(i), max: combat.range / 100, min: combat.minRange / 100 }] : [];
+      });
+      for (const kept of base.filter((i) => i.type === 'COMMAND_CENTER' || i.type.endsWith('_STORAGE'))) {
+        const c = centre(kept);
+        const covered = guns.some((g) => { const d = Math.hypot(g.at.x - c.x, g.at.y - c.y); return d <= g.max && d >= g.min; });
+        expect(covered, `${kept.type} at km ${String(km)} seed ${String(seed)}`).toBe(true);
+      }
+    }
+  });
+
+  it('lays its walls as lines, not scattered blocks', () => {
+    for (const km of KMS.filter((k) => maxLevel('ENERGY_WALL', k) > 0 && limitAt('ENERGY_WALL', k) > 0)) {
+      const walls = templateBase(km, 5).filter((i) => i.kind === 'WALL');
+      const at = new Set(walls.map((w) => `${String(w.x)},${String(w.y)}`));
+      const alone = walls.filter((w) => ![[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => at.has(`${String(w.x + dx!)},${String(w.y + dy!)}`)));
+      expect(alone.length, `km ${String(km)}`).toBe(0);
+    }
+  });
+});

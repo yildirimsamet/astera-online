@@ -10,3 +10,4 @@ export { SHIP_TYPES, SHIPS, researchStep, shipStatMultipliers, housingOf, armyCa
 export * from './doc.js';
 export * from './army.js';
 export * from './ops.js';
+export * from './templates.js';
