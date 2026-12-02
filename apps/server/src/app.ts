@@ -585,7 +585,7 @@ export function buildApp(opts: BuildAppOptions): BuiltApp {
     registerAuthRoutes(app, opts.env.FIRST_GAME_SHIELD_ENABLED);
     registerPlayerAnalyticsRoutes(app, opts.env.ANALYTICS_ENABLED);
     if (opts.env.ANALYTICS_ADMIN_ENABLED) registerAnalyticsAdmin(app);
-    if (opts.env.NATIVE_AUTH_ENABLED) registerNativeAuthRoutes(app, opts.env.FIRST_GAME_SHIELD_ENABLED);
+    if (opts.env.NATIVE_AUTH_ENABLED) registerNativeAuthRoutes(app, opts.env.FIRST_GAME_SHIELD_ENABLED, opts.env.ASTERA_ENGINE_MODE);
     registerAccountSecurityRoutes(app, opts.env);
     registerAccountDeletionRoutes(app, opts.env.CHAT_MEDIA_DIR, opts.env.JWT_SECRET);
     registerContentReportRoutes(app, opts.env.CHAT_MEDIA_DIR);
@@ -594,7 +594,7 @@ export function buildApp(opts: BuildAppOptions): BuiltApp {
     registerServerRoutes(app);
     registerMaintenanceRoutes(app);
     registerPreviewRoutes(app);
-    registerOnboardingRoutes(app, opts.env.FIRST_GAME_SHIELD_ENABLED);
+    registerOnboardingRoutes(app, opts.env.FIRST_GAME_SHIELD_ENABLED, undefined, undefined, opts.env.ASTERA_ENGINE_MODE);
     registerStarterRoutes(app);
     registerSeasonRoutes(app);
     registerLegacyRoutes(app);

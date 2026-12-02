@@ -875,7 +875,8 @@ export class Api {
       retryOnExpiry: false,
     });
     this.adoptSession(claimed, generation);
-    if (claimed.placement !== null || claimed.vessel) return claimed;
+    // A planet, a ship, or (v2) neither on purpose: only an old shell's missing ship is asked for again.
+    if (claimed.placement !== null || claimed.vessel !== undefined) return claimed;
     // An older app shell dropped the ship (see `nativeClaimSchema`). A failure here is retried by
     // claiming again, which the server answers with the same account.
     const { vessel } = await this.send('/api/starter/vessel', vesselAnswerSchema);

@@ -4257,7 +4257,15 @@ const shipClaimSchema = claimSessionSchema.extend({
   vessel: vesselSchema,
 });
 
-export const claimSchema = z.union([planetClaimSchema, shipClaimSchema]);
+/** A v2 server's claim (notebook 5.3): the account and its session only — no seat, no ship. */
+const v2ClaimSchema = claimSessionSchema.extend({
+  placement: z.null(),
+  applied: z.array(appliedSchema),
+  planet: z.null(),
+  vessel: z.null(),
+});
+
+export const claimSchema = z.union([planetClaimSchema, shipClaimSchema, v2ClaimSchema]);
 /**
  * What an app claim may also be. Android shells up to versionCode 18 pass on only `placement`,
  * `planet` and `applied`, so a new commander's ship never crosses the bridge (2026-11-28).

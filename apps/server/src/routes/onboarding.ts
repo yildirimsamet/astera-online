@@ -1,3 +1,4 @@
+import type { EngineMode } from '@astera/rules';
 import { and, eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
@@ -68,7 +69,7 @@ type Applied =
   | { kind: Intent['kind']; ok: true }
   | { kind: Intent['kind']; ok: false; error: string; params?: Record<string, string | number> };
 
-export function registerOnboardingRoutes(app: FastifyInstance, firstGameShieldEnabled = true, sessionOpener: typeof openSession = openSession, path = '/api/onboarding/claim'): void {
+export function registerOnboardingRoutes(app: FastifyInstance, firstGameShieldEnabled = true, sessionOpener: typeof openSession = openSession, path = '/api/onboarding/claim', engineMode: EngineMode = 'v1'): void {
   /**
    * THE ONE UNAUTHENTICATED ROUTE THAT SPENDS A SCARCE THING.
    *
@@ -86,6 +87,14 @@ export function registerOnboardingRoutes(app: FastifyInstance, firstGameShieldEn
     const { account, created } = await claimAccount(app, body.username, body.password, body.countryCode, firstGameShieldEnabled,
       { version: policyVersion, locale: body.communityPolicyLocale ?? 'en' });
     queueServerAnalytics(app, req, { accountId: account.id, name: created ? 'account_created' : 'authenticated_existing' });
+
+    /**
+     * A v2 SERVER HAS NO SEATS AND NO STARTER SHIP (notebook 5.3): the account and its session are
+     * the whole claim; the base is founded on the first `/api/v2/base` read.
+     */
+    if (engineMode === 'v2') {
+      return { ...await sessionOpener(app, reply, account), starterGuideOff: account.starterGuideOff, placement: null, applied: [], planet: null, vessel: null };
+    }
 
     /**
      * A NEW ACCOUNT CLAIMS A SHIP, built from the constant. Nothing the browser says about its own

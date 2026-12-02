@@ -404,6 +404,8 @@ export function useSession({ autoTraining = false }: { autoTraining?: boolean } 
         setSession({ phase: 'ready', me: aboard, standing: { shard: galaxy.id, shardName: '', planetName: name } });
         return;
       }
+      // A v2 claim (no seat, no ship) is settled by `claim` through `settle`, never here.
+      if (result.placement === null) return;
       queries.setQueryData(keys.planet, result.planet);
       const me: Me = {
         ...account,
@@ -453,9 +455,16 @@ export function useSession({ autoTraining = false }: { autoTraining?: boolean } 
       // The other door. A commander who played the rehearsal first and is only now
       // becoming an account — the conversion this whole onboarding exists for.
       track('sign_up', { method: 'rehearsal' });
+      // A v2 server seats nobody: the new account settles as a sign-in does, and the v2 gate opens its base.
+      if (result.placement === null && !result.vessel) {
+        const me = await api.me();
+        if (startedAt !== revision.current) return;
+        await settle(me);
+        return;
+      }
       settleClaim(result);
     },
-    [api, settleClaim],
+    [api, settle, settleClaim],
   );
 
   const updateCountry = useCallback(async (country: CountryCode): Promise<void> => {

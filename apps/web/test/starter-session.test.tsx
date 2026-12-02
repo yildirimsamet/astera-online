@@ -80,6 +80,18 @@ describe('claiming the prologue', () => {
     expect(body).toMatchObject({ vesselHull: 'WEDGE' });
   });
 
+  it('on a v2 server (no seat, no ship) settles the new account as a sign-in does, asking for no ship', async () => {
+    const v2Claim = { ...session, placement: null, applied: [], planet: null, vessel: null };
+    expect(claimSchema.parse(v2Claim).vessel).toBeNull();
+    const fetch = claiming(() => json(v2Claim));
+    const { result } = open(fetch);
+    await waitFor(() => { expect(['landing', 'servers']).toContain(result.current.session.phase); });
+    await act(async () => { await result.current.claim('new', 'fixture-password-123', 0, undefined, proof); });
+    expect(result.current.session.phase).toBe('servers');
+    expect(isStarterMode()).toBe(false);
+    expect(fetch.mock.calls.some(([input]) => String(input instanceof Request ? input.url : input).includes('/api/starter/vessel'))).toBe(false);
+  });
+
   it('remembers the ship for a page restore', async () => {
     const { result } = open(claiming(() => json(shipClaim)));
     await waitFor(() => { expect(['landing', 'servers']).toContain(result.current.session.phase); });

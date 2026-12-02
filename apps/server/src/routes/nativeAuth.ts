@@ -1,3 +1,4 @@
+import type { EngineMode } from '@astera/rules';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { loginBody, registerBody } from '../auth/credentials.js';
@@ -10,7 +11,7 @@ const session = z.object({ sessionId: z.string().uuid(), refreshToken: credentia
 const rotation = session.extend({ nextRefreshToken: credential }).strict()
   .refine(body => body.refreshToken !== body.nextRefreshToken, 'Rotation must use a fresh credential');
 
-export function registerNativeAuthRoutes(app: FastifyInstance, firstGameShieldEnabled: boolean): void {
+export function registerNativeAuthRoutes(app: FastifyInstance, firstGameShieldEnabled: boolean, engineMode: EngineMode = 'v1'): void {
   app.addHook('onSend', (req, reply, payload, done) => {
     if (req.url.startsWith('/api/native/')) void reply.header('Cache-Control', 'no-store');
     done(null, payload);
@@ -33,6 +34,6 @@ export function registerNativeAuthRoutes(app: FastifyInstance, firstGameShieldEn
     return { ok: true };
   });
   registerOnboardingRoutes(app, firstGameShieldEnabled,
-    (_app, _reply, account) => app.nativeSessions.open({ ...account, authVersion: account.authVersion ?? 0 }), '/api/native/onboarding/claim');
+    (_app, _reply, account) => app.nativeSessions.open({ ...account, authVersion: account.authVersion ?? 0 }), '/api/native/onboarding/claim', engineMode);
 }
 import { requireCurrentCommunityPolicy } from '../services/communityPolicy.js';
