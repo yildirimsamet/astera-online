@@ -21,3 +21,4 @@ vi.mock('../../../web/src/api/starterSchemas.js', async (load: () => Promise<Rec
 vi.mock('../../../web/src/api/journeySchemas.js', async (load: () => Promise<Record<string, unknown>>) => wrap('journeySchemas', load));
 vi.mock('../../../web/src/api/analyticsSchemas.js', async (load: () => Promise<Record<string, unknown>>) => wrap('analyticsSchemas', load));
 vi.mock('../../../web/src/api/analyticsAdminSchemas.js', async (load: () => Promise<Record<string, unknown>>) => wrap('analyticsAdminSchemas', load));
+vi.mock('../../../web/src/api/v2Schemas.js', async (load: () => Promise<Record<string, unknown>>) => wrap('v2Schemas', load));
