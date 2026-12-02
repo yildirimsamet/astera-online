@@ -1,3 +1,19 @@
+
+#### 10.8 Çekirdek denetimi (owner 2026-12-02: "bu konular bitmeden bot'lara, korsanlara geçmek yok"; botlar = yaşayan bot, sayı ve korsan PvE = sonra)
+Koda bakarak CoC'ye karşı durum. ✅ tamam · ◐ eksik parça var · ✗ yok.
+| Alan | Durum | Ne var / ne eksik |
+| :--- | :-: | :--- |
+| Ekonomi sayıları (maliyet, süre, saatlik üretim, depo, KM kilitleri, KM başına adet) | ✅ | Supercell CSV 18.350.7'den üretildi, Faz 1 testleri; sunucu ve telefon aynı `applyCommand` |
+| Ordu / araştırma / tersane kilitleri | ✅ | Tersane seviyesi → gemi, Lab → araştırma, hangar yeri; Ordu sayfası kilidi söyler |
+| Savaş mantığı, yıldız, %, ganimet, kupa | ✅ | `siege2d` (CoC sayıları, akış alanı, tuzak, garnizon), 50 % / KK / 100 % yıldız, sunucu yeniden oynatır |
+| Grid, yerleştir/taşı, duvar zinciri, menzil çemberi | ◐ | Eksik: düzen düzenleme modu (serbest kaydır, takas), duvar sırası seçip toplu yükseltme |
+| Bina kartı / modallar | ◐ | Var: seviye, sonraki bedel/süre, topla, hızlandır, temizle. Eksik: **Bilgi paneli** (saatlik üretim, kapasite, HP, DPS, menzil, sonraki seviye farkı) |
+| Üs canlılığı | ◐ | Var: inşaat iskeleti + dron (4.13). Eksik: **toplayıcı üstünde topla balonu**, toplayınca kaynağın HUD'a uçması, yükseltme bitiş anı, depo dolu işareti |
+| Saldırıda hasar/yıkım görünümü | ◐ | Var: yıkılınca duman + moloz, savunma atışı izi. Eksik: **HP çubukları** (bina + gemi), **hasarlı bina dumanı** (< %50), **saldıran geminin atışı görünmüyor**, kuleler hedefe dönmüyor |
+| Gemiler | ◐ | v1 2D gövde çizimleri sprite olarak; yön/hareket animasyonu yok; v2'ye özel çizim backlog |
+| Ortam | ◐ | Var: Synty gökyüzü (4.14), ışık. Eksik: zemin düz lacivert ızgara (CoC: dokulu zemin, ızgara yalnız düzenlerken), kenar süsleri, KK kahraman boyu |
+| S22 FPS | ◐ | Telefon adb'de değil; bağlanınca |
+**Sıra (owner'ın listesi):** (1) saldırı okunurluğu: HP çubukları, hasar dumanı, saldıran atışları, kule dönüşü → (2) üs: topla balonu + kaynak uçuşu, bilgi paneli, yükseltme anı → (3) ortam: zemin dokusu + ızgara yalnız düzenlerken + kenar → (4) düzenleme modu + duvar sırası → (5) gemi görünümü. Her efekt 3 satırlık VFX briefli.
 # Astera v2 — Tam Entegrasyon Planı *(Rev 3 — Tam Devir / Handoff Sürümü)*
 **Yarı-Cosy Uzay Üssü · Clash of Clans Grid & Ekonomi · 1–3–5 dk Galaksi Uçuşu + Canlı 2D Drop + Filo vs Filo Muharebe**
 
