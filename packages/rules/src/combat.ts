@@ -1067,9 +1067,9 @@ export function resolveBattle(
   /** The starter galaxy fights slower (K10). Absent, the main game's `COMBAT.tempo`. */
   tempo?: number,
 ): BattleResult {
-  // A physical season fights in the 2D engine (`resolvePhysicalBattle`); this solver has no class pool for its ships.
+  // A physical warship (ruleset 22, never live) has no class pool in this solver.
   for (const stack of [...stacks, ...defendingLine]) for (const [hull] of fleetEntries(stack.fleet)) {
-    if (HULLS[hull].family === 'PHYSICAL') throw new RangeError(`${hull} is a physical warship: resolvePhysicalBattle fights it`);
+    if (HULLS[hull].family === 'PHYSICAL') throw new RangeError(`${hull} is a physical warship: this solver cannot fight it`);
   }
   const monument = context === 'MONUMENT';
   const precise = context !== 'PLANET' || maintenance;

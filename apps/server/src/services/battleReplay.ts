@@ -4,7 +4,6 @@ import {
   type BattleReplayStatus, type CombatResult, type DefenderStack, type EscapeOutcome, type JointAttackerStack,
   type PhysicalReplayData, type VesselHull,
 } from '@astera/rules';
-import type { CombatReplayV2 } from '@astera/rules/combat2d';
 import { and, eq, inArray } from 'drizzle-orm';
 import type { Db, Queryable, Tx } from '../db/client.js';
 import { battleReplays, battleReports, clanWarParticipantResults, clanSupportBattleResults, monumentBattles, monumentBattleParticipants } from '../db/schema.js';
@@ -28,8 +27,7 @@ const ready = (stack: ReplayStack) => 'maintenanceExempt' in stack && stack.main
 
 /** Freeze eligibility and combat research before settlement mutates any live inventory. */
 export function prepareBattleReplay(attackers: readonly JointAttackerStack[], defenders: readonly DefenderStack[],
-  /** `physical`: a ruleset-22 battle; the engine records its own v2 replay, so no legacy recording is made. */
-  options: { wingIds?: ReadonlyMap<string, string>; physical?: boolean } = {}): BattleReplayCapture {
+  options: { wingIds?: ReadonlyMap<string, string> } = {}): BattleReplayCapture {
   const power = (stacks: readonly ReplayStack[]) => stacks.reduce((sum, stack) => sum + combatValue(ready(stack)), 0);
   const attackerVisible = power(attackers) * 2 >= power(defenders);
   const total = [...attackers, ...defenders].reduce((sum, stack) => sum + fleetCount(stack.fleet), 0);
@@ -54,7 +52,7 @@ export function prepareBattleReplay(attackers: readonly JointAttackerStack[], de
     }
   }
   return { attackerVisible, owners, participants, aliases, reason,
-    recording: reason === null && !options.physical ? createBattleRecording({ hitLimit: BATTLE_REPLAY_LIMITS.hits }) : undefined };
+    recording: reason === null ? createBattleRecording({ hitLimit: BATTLE_REPLAY_LIMITS.hits }) : undefined };
 }
 
 export interface BattleReplayContext {
@@ -95,21 +93,6 @@ export function buildBattleReplay(capture: BattleReplayCapture, result: Pick<Com
   };
 }
 
-/** The v2 replay under the capture's aliases: no player or stack id reaches the client. */
-export function buildPhysicalReplay(capture: BattleReplayCapture, replay: CombatReplayV2, result: Pick<CombatResult, 'grade' | 'defenceSalvage'>,
-  context: Pick<BattleReplayContext, 'environment' | 'aegisCapacity' | 'defenceOffline' | 'control'>): PhysicalReplayData {
-  const used = new Set<string>();
-  const roster = replay.roster.map((ship) => {
-    const alias = capture.aliases.get(stackKey(ship.team === 'A' ? 'ATTACK' : 'DEFENCE', ship.stackId));
-    if (!alias) throw new Error('battle replay contains an unknown owner');
-    used.add(alias.stackId);
-    return { ...ship, ownerId: alias.playerId, stackId: alias.stackId };
-  });
-  return { replay: { ...replay, roster }, owners: capture.owners.filter((owner) => used.has(owner.stackId)),
-    result: { grade: result.grade, defenceSalvage: result.defenceSalvage },
-    environment: context.environment, aegisCapacity: context.aegisCapacity, defenceOffline: context.defenceOffline, control: context.control };
-}
-
 export interface BattleReplaySource { kind: 'BATTLE' | 'MONUMENT'; id: string }
 interface ReplayMetadata {
   status: 'AVAILABLE' | 'TOO_LARGE' | 'NOT_RECORDED';
@@ -138,12 +121,8 @@ export async function readBattleReplayMetadata(db: Queryable, kind: BattleReplay
 export async function persistBattleReplay(tx: Tx, input: {
   source: BattleReplaySource; seasonId: string; capture: BattleReplayCapture;
   result: Pick<CombatResult, 'grade' | 'defenceSalvage'>; context: BattleReplayContext; at: Date;
-  /** A physical season's v2 replay (`resolveRaid().replayV2`); absent when it was not recorded. */
-  physical?: CombatReplayV2;
 }): Promise<void> {
-  let data: BattleReplayData | PhysicalReplayData | null = input.physical && input.capture.reason === null
-    ? buildPhysicalReplay(input.capture, input.physical, input.result, input.context)
-    : buildBattleReplay(input.capture, input.result, input.context);
+  let data: BattleReplayData | null = buildBattleReplay(input.capture, input.result, input.context);
   const tooLarge = input.capture.recording?.truncated ?? (data !== null && Buffer.byteLength(JSON.stringify(data)) > BATTLE_REPLAY_LIMITS.bytes);
   if (tooLarge) data = null;
   await tx.insert(battleReplays).values({
