@@ -189,4 +189,17 @@ export const base2 = {
     shielded: "Hedef kalkan açtı: filo dönüyor",
     settling: "Sonuç bekleniyor",
   },
+  log: {
+    title: "Savaş kayıtları",
+    open: "Kayıtlar",
+    empty: "Henüz savaş yok",
+    attacked: "{{name}} üssüne saldırdın",
+    defended: "{{name}} sana saldırdı",
+    outcome: "{{stars}} yıldız · %{{percent}} · kupa {{trophies}}",
+    watch: "İzle",
+    oldEngine: "Önceki sürüm: yalnız savaş özeti var",
+    speed: "Hız",
+    replay: "Tekrar",
+    ago: "{{time}} önce",
+  },
 };

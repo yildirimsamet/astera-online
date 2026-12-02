@@ -30,8 +30,10 @@ interface Effect { sprite: THREE.Sprite; age: number; life: number; moment: Sieg
 
 const world = (x: number, y: number, h: number): THREE.Vector3 => new THREE.Vector3(x - HALF, h, y - HALF);
 
-export function SiegeLayer({ live, onFrame }: {
+export function SiegeLayer({ live, speed = 1, onFrame }: {
   live: LiveRaid;
+  /** A replay plays at 1×, 2× or 4×. */
+  speed?: number;
   /** After each frame that moved the battle: the ticks stepped and what happened. */
   onFrame: (moments: readonly SiegeMoment[]) => void;
 }) {
@@ -80,7 +82,7 @@ export function SiegeLayer({ live, onFrame }: {
     const siege = live.siege;
     const root = group.current;
     if (!siege || !root) return;
-    const steps = advanceLive(live, Math.min(delta, 0.25) * 1000);
+    const steps = advanceLive(live, Math.min(delta, 0.25) * 1000 * speed);
     if (steps > 0) {
       const moments = watcher.observe(siege);
       for (const m of moments) spawn(m);

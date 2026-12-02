@@ -189,4 +189,17 @@ export const base2 = {
     shielded: "El objetivo activó un escudo: la flota vuelve",
     settling: "Esperando el resultado",
   },
+  log: {
+    title: "Registro de batallas",
+    open: "Registro",
+    empty: "Aún no hay batallas",
+    attacked: "Atacaste a {{name}}",
+    defended: "{{name}} te atacó",
+    outcome: "{{stars}} estrellas · {{percent}} % · trofeos {{trophies}}",
+    watch: "Ver",
+    oldEngine: "Versión anterior: solo queda el resumen",
+    speed: "Velocidad",
+    replay: "Repetición",
+    ago: "hace {{time}}",
+  },
 };

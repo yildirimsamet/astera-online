@@ -189,4 +189,17 @@ export const base2 = {
     shielded: "Das Ziel hat einen Schild aktiviert: die Flotte kehrt heim",
     settling: "Ergebnis wird erwartet",
   },
+  log: {
+    title: "Kampfprotokoll",
+    open: "Protokoll",
+    empty: "Noch keine Kämpfe",
+    attacked: "Du hast {{name}} angegriffen",
+    defended: "{{name}} hat dich angegriffen",
+    outcome: "{{stars}} Sterne · {{percent}} % · Trophäen {{trophies}}",
+    watch: "Ansehen",
+    oldEngine: "Ältere Version: nur die Zusammenfassung ist da",
+    speed: "Tempo",
+    replay: "Wiederholung",
+    ago: "vor {{time}}",
+  },
 };

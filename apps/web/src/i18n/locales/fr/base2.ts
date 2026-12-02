@@ -189,4 +189,17 @@ export const base2 = {
     shielded: "La cible a levé un bouclier : la flotte rentre",
     settling: "Résultat en attente",
   },
+  log: {
+    title: "Journal des combats",
+    open: "Journal",
+    empty: "Aucun combat pour l’instant",
+    attacked: "Tu as attaqué {{name}}",
+    defended: "{{name}} t’a attaqué",
+    outcome: "{{stars}} étoiles · {{percent}} % · trophées {{trophies}}",
+    watch: "Regarder",
+    oldEngine: "Ancienne version : seul le résumé reste",
+    speed: "Vitesse",
+    replay: "Rediffusion",
+    ago: "il y a {{time}}",
+  },
 };

@@ -190,4 +190,17 @@ export const base2 = {
     shielded: "The target raised a shield: the fleet turns home",
     settling: "Waiting for the result",
   },
+  log: {
+    title: "Battle log",
+    open: "Log",
+    empty: "No battles yet",
+    attacked: "You attacked {{name}}",
+    defended: "{{name}} attacked you",
+    outcome: "{{stars}} stars · {{percent}}% · trophies {{trophies}}",
+    watch: "Watch",
+    oldEngine: "Older version: only the summary remains",
+    speed: "Speed",
+    replay: "Replay",
+    ago: "{{time}} ago",
+  },
 };

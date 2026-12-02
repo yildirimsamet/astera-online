@@ -46,7 +46,7 @@ import { createNativeAuthTransport, isSessionPath, type AuthTransport } from '..
 import { CHAT_MEDIA } from '@astera/rules';
 import { adminChatScopesSchema, adminPlayersSchema, adminMuteSchema, adminMaskSchema, type AdminMuteInput, type AdminMaskInput } from './adminSchemas.js';
 import { authCapabilitiesSchema } from './starterSchemas.js';
-import { baseViewSchema, battleViewSchema, raidListSchema, raidTargetsSchema, raidViewSchema, scoutViewSchema } from './v2Schemas.js';
+import { baseViewSchema, battleViewSchema, raidListSchema, raidLogSchema, raidTargetsSchema, raidViewSchema, replaySchema, scoutViewSchema } from './v2Schemas.js';
 import { commandRequest } from './v2Commands.js';
 import type { BaseCommand, ShipType } from '@astera/rules/base2d';
 import type { DropCommand } from '@astera/rules/siege2d';
@@ -717,6 +717,8 @@ export class Api {
     this.send(`/api/v2/raids/${encodeURIComponent(id)}/checkpoint`, raidViewSchema, { method: 'POST', body: { drops } });
   v2FinishRaid = (id: string, end: { drops: DropCommand[]; endTick?: number }) =>
     this.send(`/api/v2/raids/${encodeURIComponent(id)}/finish`, raidViewSchema, { method: 'POST', body: end });
+  v2RaidLog = () => this.send('/api/v2/raids/log', raidLogSchema);
+  v2Replay = (id: string) => this.send(`/api/v2/raids/${encodeURIComponent(id)}/replay`, replaySchema);
   v2Base = () => this.send('/api/v2/base', baseViewSchema);
 
   /** v2: one base command (place, move, upgrade, finish, collect, buy a dock, clear); answers with the new base. */

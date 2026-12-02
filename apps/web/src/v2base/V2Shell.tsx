@@ -18,6 +18,8 @@ import { ArmySheet, type ArmyTab } from './ArmySheet.js';
 import { armyView } from './armyModel.js';
 import { RaidSheet } from './RaidSheet.js';
 import { LiveRaidScreen } from './LiveRaidScreen.js';
+import { BattleLogSheet } from './BattleLogSheet.js';
+import { ReplayScreen } from './ReplayScreen.js';
 import { incomingAlarm, myRaid, nextRefresh, raidStatus } from './raidModel.js';
 import { PlacementBar } from './PlacementBar.js';
 import { fitsAt, freeSpot, ghostOrigin } from './shopModel.js';
@@ -64,6 +66,8 @@ export function V2Shell() {
   const [placing, setPlacing] = useState<{ type: BaseItemType; x: number; y: number; moving?: string; level: number } | null>(null);
   const [raidOpen, setRaidOpen] = useState(false);
   const [fighting, setFighting] = useState(false);
+  const [logOpen, setLogOpen] = useState(false);
+  const [watching, setWatching] = useState<string | null>(null);
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   const client = useQueryClient();
   const raidsQuery = useQuery({ queryKey: keys.v2Raids, queryFn: () => api.v2Raids(), refetchInterval: 30_000 });
@@ -138,10 +142,11 @@ export function V2Shell() {
   };
   const mine = myRaid(raids);
   const mineStatus = mine && raidStatus(mine, now);
+  if (watching) return <ReplayScreen raidId={watching} onClose={() => { setWatching(null); }} />;
   if (fighting && mine) {
     return <LiveRaidScreen raid={mine} onRefused={onRefused} onDone={() => { setFighting(false); }} />;
   }
-  const calm = !placing && !card && !armyTab && !shopOpen && !raidOpen;
+  const calm = !placing && !card && !armyTab && !shopOpen && !raidOpen && !logOpen;
   const have = { alloy: settled.econ.resources.ALLOY, crystal: settled.econ.resources.CRYSTAL, deuterium: settled.econ.resources.DEUTERIUM, gem: settled.econ.gems };
   const pills: HudResource[] = [
     ...hud.resources.map((r): HudResource => ({
@@ -186,7 +191,8 @@ export function V2Shell() {
       {alarm && (
         <div className="v2-shell__alarm">
           <Banner variant="strip" tone="hostile" glyph="attack" role="alert" title={t(`base2.raid.incoming.${alarm.phase}`)}
-            {...(alarm.endsAt !== null ? { body: <span className="gk-num">{countdown(Math.max(0, alarm.endsAt - now))}</span> } : {})} />
+            {...(alarm.endsAt !== null ? { body: <span className="gk-num">{countdown(Math.max(0, alarm.endsAt - now))}</span> } : {})}
+            {...(alarm.phase === 'FIGHTING' ? { action: <GameButton tone="danger" glyph="history" onPress={() => { setWatching(alarm.id); }}>{t('base2.log.watch')}</GameButton> } : {})} />
         </div>
       )}
       {calm && mine && mineStatus && (
@@ -200,8 +206,10 @@ export function V2Shell() {
         <div className="v2-shell__actions v2-shell__actions--left">
           <GameButton tone="danger" glyph="attack" onPress={() => { setRaidOpen(true); }}>{t('base2.raid.open')}</GameButton>
           <RoundButton glyph="rocket" label={t('base2.army.open')} onPress={() => { setArmyTab('SHIPYARD'); }} />
+          <RoundButton glyph="history" label={t('base2.log.open')} onPress={() => { setLogOpen(true); }} />
         </div>
       )}
+      {logOpen && <BattleLogSheet now={now} onWatch={(id) => { setLogOpen(false); setWatching(id); }} onClose={() => { setLogOpen(false); }} />}
       {raidOpen && <RaidSheet doc={settled} raid={mine} now={now} onRefused={onRefused} onAttack={() => { setRaidOpen(false); setFighting(true); }} onClose={() => { setRaidOpen(false); }} />}
       {armyTab && (
         <ArmySheet view={armyView(settled, now)} now={now} tab={armyTab} held={have} onTab={setArmyTab}

@@ -189,4 +189,17 @@ export const base2 = {
     shielded: "目標がシールドを張った：艦隊は帰還",
     settling: "結果を待っています",
   },
+  log: {
+    title: "戦闘記録",
+    open: "記録",
+    empty: "まだ戦闘はありません",
+    attacked: "{{name}}を攻撃した",
+    defended: "{{name}}に攻撃された",
+    outcome: "星{{stars}} · {{percent}}% · トロフィー{{trophies}}",
+    watch: "観る",
+    oldEngine: "旧バージョン：概要のみ残っています",
+    speed: "速度",
+    replay: "リプレイ",
+    ago: "{{time}}前",
+  },
 };

@@ -92,3 +92,21 @@ export const battleViewSchema = raidViewSchema.extend({
   seed: z.number(),
   base: z.object({ layout: z.array(layoutItemSchema), garrisons: z.array(z.object({ buildingId: z.string(), ships: z.array(armyShip) })) }),
 });
+
+const dropSchema = z.object({ tick: z.number(), ship, x: z.number(), y: z.number() });
+/** `GET /api/v2/raids/:id/replay`: the stored inputs, or only the summary for an older engine. */
+export const replaySchema = z.object({
+  engineVersion: z.string(),
+  replayable: z.boolean(),
+  status: z.string(),
+  result: raidViewSchema.shape.result,
+  seed: z.number().optional(),
+  layout: z.array(layoutItemSchema).optional(),
+  garrisons: z.array(z.object({ buildingId: z.string(), ships: z.array(armyShip) })).optional(),
+  fleet: z.array(armyShip).optional(),
+  commands: z.array(dropSchema).optional(),
+});
+export type ReplayView = z.infer<typeof replaySchema>;
+/** `GET /api/v2/raids/log`: fought raids both ways, newest first. */
+export const raidLogSchema = z.array(raidViewSchema.omit({ fleet: true }).extend({ opponent: z.string(), resolvedAt: z.string() }));
+export type RaidLogEntry = z.infer<typeof raidLogSchema>[number];

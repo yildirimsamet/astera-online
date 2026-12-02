@@ -1,5 +1,5 @@
 import { randomInt } from 'node:crypto';
-import { and, asc, eq, inArray, lte, ne, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, lte, ne, or, sql } from 'drizzle-orm';
 import { SHIP_TYPES, landFleet, settleDoc, shipCanFight, storageCapacity, type ArmyShip, type BaseDoc, type ShipType } from '@astera/rules/base2d';
 import type { Clock } from '../../clock.js';
 import type { Db, Tx } from '../../db/client.js';
@@ -245,5 +245,23 @@ export async function abortRaid(db: Db, accountId: string, raidId: string, clock
       .where(eq(v2Raids.id, raidId)).returning();
     if (!next) throw new Error('raid vanished under lock');
     return raidView(next, accountId);
+  });
+}
+
+export interface RaidLogEntry extends Omit<RaidView, 'fleet'> { opponent: string; resolvedAt: string }
+const LOG_SIZE = 20;
+
+/** The battle log (CoC's attack and defence log): every fought raid touching the commander, newest first. */
+export async function raidLog(db: Db, accountId: string, clock: Clock): Promise<RaidLogEntry[]> {
+  await settleMyRaids(db, accountId, clock);
+  const rows = await db.select().from(v2Raids).where(and(mineBothWays(accountId), isNotNull(v2Raids.resolvedAt)))
+    .orderBy(desc(v2Raids.resolvedAt)).limit(LOG_SIZE);
+  const others = [...new Set(rows.map((r) => (r.attackerAccountId === accountId ? r.defenderAccountId : r.attackerAccountId)))];
+  const names = others.length === 0 ? [] : await db.select({ id: accounts.id, name: accounts.displayName }).from(accounts).where(inArray(accounts.id, others));
+  const nameOf = new Map(names.map((n) => [n.id, n.name]));
+  return rows.map((r) => {
+    const { fleet: _fleet, ...view } = raidView(r, accountId);
+    const other = r.attackerAccountId === accountId ? r.defenderAccountId : r.attackerAccountId;
+    return { ...view, opponent: nameOf.get(other) ?? '', resolvedAt: r.resolvedAt!.toISOString() };
   });
 }

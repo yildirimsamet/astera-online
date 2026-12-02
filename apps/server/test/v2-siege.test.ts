@@ -206,4 +206,25 @@ describe('v2 live raid: scout, commit, finish, resolve', () => {
     expect(old).toMatchObject({ replayable: false, engineVersion: 'v2.0' });
     expect(old.commands).toBeUndefined();
   });
+
+  it('the battle log lists fought raids both ways, newest first, with the other side and the outcome, after the fleet is home too', async () => {
+    const logSchema = z.array(raidSchema.extend({ role: z.string(), opponent: z.string(), resolvedAt: z.string() }));
+    await post(atk, 'scout');
+    await post(atk, 'commit', { drops: SHIELDS });
+    t.later(5 * SEC);
+    await post(atk, 'finish', { drops: [] });
+    t.later(10 * MIN);
+    await atk.call('GET', '/api/v2/raids');
+    const mine = logSchema.parse((await atk.call('GET', '/api/v2/raids/log')).json());
+    const theirs = logSchema.parse((await def.call('GET', '/api/v2/raids/log')).json());
+    expect(mine).toHaveLength(1);
+    expect(mine[0]).toMatchObject({ id: raidId, role: 'ATTACKER', status: 'COMPLETED' });
+    expect(mine[0]!.opponent).toContain('Keeper');
+    expect(theirs[0]).toMatchObject({ id: raidId, role: 'DEFENDER' });
+    expect(theirs[0]!.opponent).toContain('Raider');
+    expect(theirs[0]!.result).toEqual(mine[0]!.result);
+    expect(JSON.stringify(theirs[0])).not.toContain('"fleet"');
+    const stranger = await t.commander('Stranger');
+    expect((await stranger.call('GET', '/api/v2/raids/log')).json()).toEqual([]);
+  });
 });

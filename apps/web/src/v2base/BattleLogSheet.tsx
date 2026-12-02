@@ -1,0 +1,41 @@
+import { useQuery } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
+import { useApi } from '../api/context.js';
+import { keys } from '../api/keys.js';
+import { NewsList, NewsRow } from '../game-ui/index.js';
+import { full } from '../lib/format.js';
+import { countdown } from '../lib/time.js';
+import { Sheet } from '../v2/kit/Sheet.js';
+import { logOutcome } from './replay.js';
+
+/**
+ * THE BATTLE LOG (notebook §10.7, step 4.8; CoC's attack and defence log). Every fought raid both
+ * ways, newest first: who, how it went (stars, destruction, trophies) and a press to watch it again.
+ */
+export function BattleLogSheet({ now, onWatch, onClose }: { now: number; onWatch: (id: string) => void; onClose: () => void }) {
+  const { t } = useTranslation();
+  const api = useApi();
+  const log = useQuery({ queryKey: keys.v2RaidLog, queryFn: () => api.v2RaidLog() });
+  const rows = log.data ?? [];
+  return (
+    <Sheet kit={{ tone: 'self' }} title={t('base2.log.title')} detents={['fit']} placement="page" onClose={onClose}>
+      {log.isPending ? <p className="gk-label">{t('base2.loading')}</p> : rows.length === 0 ? <p>{t('base2.log.empty')}</p> : (
+        <NewsList label={t('base2.log.title')}>
+          {rows.map((e) => {
+            const shown = (e.role === 'ATTACKER' ? e.result?.trophies : e.result?.defenderTrophies) ?? 0;
+            return (
+              <li key={e.id}>
+                <NewsRow glyph={e.role === 'ATTACKER' ? 'attack' : 'shield'} tone={e.role === 'ATTACKER' ? 'info' : 'hostile'} outcome={logOutcome(e)}
+                  age={t('base2.log.ago', { time: countdown(Math.max(0, now - Date.parse(e.resolvedAt))) })}
+                  detail={t('base2.log.outcome', { stars: e.result?.stars ?? 0, percent: e.result?.percent ?? 0, trophies: `${shown >= 0 ? '+' : ''}${full(shown)}` })}
+                  open={{ label: t('base2.log.watch'), shown: true, onPress: () => { onWatch(e.id); } }}>
+                  {t(e.role === 'ATTACKER' ? 'base2.log.attacked' : 'base2.log.defended', { name: e.opponent })}
+                </NewsRow>
+              </li>
+            );
+          })}
+        </NewsList>
+      )}
+    </Sheet>
+  );
+}

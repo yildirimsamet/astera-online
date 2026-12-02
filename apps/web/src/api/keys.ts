@@ -21,6 +21,7 @@ export const keys = {
   v2Base: ['v2', 'base'],
   v2Raids: ['v2', 'raids'],
   v2RaidTargets: ['v2', 'raids', 'targets'],
+  v2RaidLog: ['v2', 'raids', 'log'],
   season: ['season'],
   planets: ['planets'],
   mainSky: ['main-sky'],
