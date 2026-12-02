@@ -22,7 +22,6 @@ const PITCH = Math.atan(1 / Math.SQRT2);
 const DISTANCE = 80;
 const TAP_SLOP_PX = 8;
 
-const SPACE = '#070d18';
 /** `--gk-self`: what is yours and chosen. */
 const SELF = '#2ee6c8';
 /** `--gk-good` / `--gk-hostile`: fits here, or not. */
@@ -50,8 +49,7 @@ interface Props {
 export function BaseScene({ items, selected = null, ghost = null, busy, onTapTile, onGhostDrag, children }: Props) {
   const selectedReach = selected ? reachOf(selected.type) : null;
   return (
-    <Canvas dpr={[1, 2]} gl={{ antialias: true }} style={{ touchAction: 'none' }}>
-      <color attach="background" args={[SPACE]} />
+    <Canvas dpr={[1, 2]} gl={{ antialias: true, alpha: true }} style={{ touchAction: 'none' }}>
       <Rig />
       <hemisphereLight args={['#cfe2ff', '#1b2233', 1.4]} />
       <directionalLight position={[-18, 30, 10]} intensity={2.1} />

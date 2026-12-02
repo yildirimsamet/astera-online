@@ -60,6 +60,8 @@ merges each model into one mesh, scales it to its footprint (one tile = one unit
 packs all of them into `base-kit.glb` (meshopt). `atlas-worlds.webp` and `atlas-space.webp` are the packs' colour
 atlases (`PolygonSciFiWorlds_01_A`, `PolygonSciFiSpace_Texture_01_A`) at 1024 px.
 `icons/<TYPE>.webp` are the same kit models rendered at the base's angle by `tools/v2-base-icons.mjs` (128 px), for the shop.
+`sky.webp` is the front face of POLYGON Sci-Fi Space's `PolygonSciFiSpace_Skybox_02` (Synty Studios, Unity Asset Store licence), 1536 px, the base's backdrop.
+The construction pieces `FX_FRAME` (`SM_Bld_Crate_Building_Frame_01`, POLYGON Sci-Fi Worlds) and `FX_DRONE` (`SM_Veh_Drone_Repair_01`, POLYGON Sci-Fi Space) are in the kit, Synty Studios.
 
 | Kit node | Source | Pack | Author | Licence |
 |---|---|---|---|---|

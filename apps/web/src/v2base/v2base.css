@@ -1,5 +1,11 @@
 /* v2 base shell (step 4.3): the scene fills the screen; the bar and the chip line ride over it. */
-.v2-shell { position: fixed; inset: 0; overflow: hidden; }
+.v2-shell {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  /* Space at infinity: the camera is orthographic, so the sky stays put as the base pans (Synty skybox 02, CREDITS.md). */
+  background: linear-gradient(rgb(7 13 24 / 30%), rgb(7 13 24 / 30%)), url('/assets/v2base/sky.webp') center / cover, #070d18;
+}
 .v2-shell--message { display: grid; place-items: center; padding: var(--gk-gutter); }
 .v2-shell__bar { position: absolute; inset: 0 0 auto 0; z-index: 2; }
 .v2-shell__chips {
