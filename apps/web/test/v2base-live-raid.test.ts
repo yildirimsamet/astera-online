@@ -1,0 +1,123 @@
+import { describe, expect, it } from 'vitest';
+import { deployMask } from '@astera/rules/base2d';
+import {
+  createSiege, queueDrops, sampleKm5Base, sampleKm5Garrisons, sampleShips, siegeResult, stepSiege, surrender, validateDrops,
+  type DropCommand, type FleetShip,
+} from '@astera/rules/siege2d';
+import { battleViewSchema, scoutViewSchema } from '../src/api/v2Schemas.js';
+import {
+  advanceLive, beginBattle, dropAt, endBattle, scoutSession, selectShip, takeOutbox, trayOf, type LiveRaid,
+} from '../src/v2base/liveRaid.js';
+
+/**
+ * v2 STEP 4.7a (notebook §10.7; plan §4.3 rules 4, 5, 7). The phone fights the same siege the
+ * server will: it scouts the base without its secrets, the first drop commits (the server answers
+ * with the seed and the whole base), every drop is checked as the server checks it, drops go up in
+ * checkpoints, and the end names the tick the attacker gave up.
+ */
+const FLEET: FleetShip[] = [...sampleShips('SWARM', 1, 2), ...sampleShips('SNIPER', 1, 2), ...sampleShips('SHIELD', 1, 1)];
+const layout = sampleKm5Base();
+const free = (): { x: number; y: number } => {
+  const mask = deployMask(layout);
+  for (let y = 0; y < 42; y++) for (let x = 0; x < 42; x++) if (mask[y * 42 + x] === 0) return { x: x + 0.5, y: y + 0.5 };
+  throw new Error('no free tile');
+};
+const RED = { x: 21.5, y: 21.5 };
+function scouted(): LiveRaid {
+  return scoutSession({ raidId: 'r1', layout: layout.filter((i) => i.kind !== 'TRAP'), fleet: FLEET });
+}
+function battle(s: LiveRaid): void {
+  beginBattle(s, { seed: 11, layout, garrisons: sampleKm5Garrisons() });
+}
+
+describe('v2 live raid session', () => {
+  it('lists the fleet by type in the tray and starts nothing while scouting', () => {
+    const s = scouted();
+    expect(trayOf(s)).toEqual([{ ship: 'SWARM', left: 2, level: 1 }, { ship: 'SNIPER', left: 2, level: 1 }, { ship: 'SHIELD', left: 1, level: 1 }]);
+    expect(s.phase).toBe('SCOUT');
+    expect(advanceLive(s, 1000)).toBe(0);
+  });
+
+  it('turns the first drop into the commit, and refuses a drop with no ship chosen or in the red zone', () => {
+    const s = scouted();
+    expect(dropAt(s, free().x, free().y)).toEqual({ ok: false, code: 'NO_SHIP_CHOSEN' });
+    selectShip(s, 'SWARM');
+    expect(dropAt(s, RED.x, RED.y)).toEqual({ ok: false, code: 'RED_ZONE' });
+    const first = dropAt(s, free().x, free().y);
+    expect(first).toEqual({ ok: true, commit: { tick: 0, ship: 'SWARM', x: free().x, y: free().y } });
+    expect(s.phase).toBe('COMMITTING');
+    expect(dropAt(s, free().x, free().y)).toEqual({ ok: false, code: 'WAIT' });
+  });
+
+  it('fights once the server answers: the clock runs, later drops queue for the next checkpoint', () => {
+    const s = scouted();
+    selectShip(s, 'SWARM');
+    dropAt(s, free().x, free().y);
+    battle(s);
+    expect(s.phase).toBe('LIVE');
+    expect(advanceLive(s, 500)).toBe(15);
+    selectShip(s, 'SNIPER');
+    expect(dropAt(s, free().x, free().y)).toEqual({ ok: true });
+    expect(takeOutbox(s)).toEqual([{ tick: 15, ship: 'SNIPER', x: free().x, y: free().y }]);
+    expect(takeOutbox(s)).toEqual([]);
+    expect(trayOf(s).find((t) => t.ship === 'SNIPER')?.left).toBe(1);
+  });
+
+  it('ends where the attacker gave up, with what the server has not heard yet', () => {
+    const s = scouted();
+    selectShip(s, 'SWARM');
+    dropAt(s, free().x, free().y);
+    battle(s);
+    advanceLive(s, 1000);
+    selectShip(s, 'SHIELD');
+    dropAt(s, free().x, free().y);
+    expect(endBattle(s)).toEqual({ drops: [{ tick: 30, ship: 'SHIELD', x: free().x, y: free().y }], endTick: 30 });
+    expect(s.phase).toBe('OVER');
+  });
+
+  it('comes to the same outcome as the server fighting the same drops again', () => {
+    const s = scouted();
+    const at = free();
+    selectShip(s, 'SWARM');
+    dropAt(s, at.x, at.y);
+    battle(s);
+    const all: DropCommand[] = [{ tick: 0, ship: 'SWARM', x: at.x, y: at.y }];
+    for (const ship of ['SNIPER', 'SHIELD', 'SWARM', 'SNIPER'] as const) {
+      advanceLive(s, 700);
+      selectShip(s, ship);
+      expect(dropAt(s, at.x, at.y)).toEqual({ ok: true });
+      all.push({ tick: s.siege!.tick, ship, x: at.x, y: at.y });
+    }
+    for (let i = 0; i < 400 && !s.siege!.finished; i++) advanceLive(s, 1000);
+    const end = endBattle(s);
+
+    const checked = validateDrops(all, FLEET, deployMask(layout));
+    if (!checked.ok) throw new Error(checked.code);
+    const server = createSiege({ layout, seed: 11, reserve: checked.drops.length, garrisons: sampleKm5Garrisons() });
+    queueDrops(server, checked.drops);
+    while (!server.finished) {
+      if (end.endTick !== undefined && server.tick >= end.endTick) surrender(server);
+      stepSiege(server);
+    }
+    const mine = siegeResult(s.siege!);
+    const theirs = siegeResult(server);
+    expect({ stars: mine.stars, percent: mine.percent, destroyed: mine.destroyed }).toEqual({ stars: theirs.stars, percent: theirs.percent, destroyed: theirs.destroyed });
+  });
+});
+
+describe('v2 live raid wire', () => {
+  const raid = { id: 'r1', role: 'ATTACKER', status: 'SCOUTING', flightSec: 60, launchedAt: '2026-12-02T12:00:00.000Z', arrivesAt: '2026-12-02T12:01:00.000Z',
+    orbitExpiresAt: '2026-12-02T12:11:00.000Z', returnArrivesAt: null, aborted: null, result: null, fleet: FLEET };
+  it('reads the scouted base and the battle the commit opens, with every kind of layout item', () => {
+    const scout = scoutViewSchema.parse({ ...raid, base: { layout: layout.filter((i) => i.kind !== 'TRAP'), loot: { ALLOY: 1, CRYSTAL: 2, DEUTERIUM: 0 } } });
+    expect(scout.base?.layout.length).toBe(layout.filter((i) => i.kind !== 'TRAP').length);
+    const fight = battleViewSchema.parse({ ...raid, status: 'ACTIVE', seed: 11, base: { layout, garrisons: sampleKm5Garrisons() } });
+    expect(fight.base.layout).toEqual(layout);
+    expect(scoutViewSchema.parse({ ...raid, status: 'RETURNING' }).base).toBeUndefined();
+  });
+
+  it('refuses a layout item of a type the game does not have', () => {
+    expect(() => battleViewSchema.parse({ ...raid, seed: 1, base: { layout: [{ id: 'x', kind: 'BUILDING', type: 'DEATH_STAR', x: 1, y: 1, level: 1 }], garrisons: [] } })).toThrow();
+  });
+});
+

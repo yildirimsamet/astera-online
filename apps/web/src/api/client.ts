@@ -46,9 +46,10 @@ import { createNativeAuthTransport, isSessionPath, type AuthTransport } from '..
 import { CHAT_MEDIA } from '@astera/rules';
 import { adminChatScopesSchema, adminPlayersSchema, adminMuteSchema, adminMaskSchema, type AdminMuteInput, type AdminMaskInput } from './adminSchemas.js';
 import { authCapabilitiesSchema } from './starterSchemas.js';
-import { baseViewSchema, raidListSchema, raidTargetsSchema, raidViewSchema } from './v2Schemas.js';
+import { baseViewSchema, battleViewSchema, raidListSchema, raidTargetsSchema, raidViewSchema, scoutViewSchema } from './v2Schemas.js';
 import { commandRequest } from './v2Commands.js';
 import type { BaseCommand, ShipType } from '@astera/rules/base2d';
+import type { DropCommand } from '@astera/rules/siege2d';
 import { adminDeletionQueueSchema, adminDeletionCompletedSchema, adminDeletionMediaSchema, adminStarterSchema } from './adminSchemas.js';
 import {
   tradeRecallSchema,
@@ -709,6 +710,13 @@ export class Api {
   v2LaunchRaid = (targetId: string, ships: Partial<Record<ShipType, number>>) =>
     this.send('/api/v2/raids/launch', raidViewSchema, { method: 'POST', body: { targetId, ships } });
   v2AbortRaid = (id: string) => this.send(`/api/v2/raids/${encodeURIComponent(id)}/abort`, raidViewSchema, { method: 'POST', body: {} });
+  v2ScoutRaid = (id: string) => this.send(`/api/v2/raids/${encodeURIComponent(id)}/scout`, scoutViewSchema, { method: 'POST', body: {} });
+  v2CommitRaid = (id: string, drops: DropCommand[]) =>
+    this.send(`/api/v2/raids/${encodeURIComponent(id)}/commit`, battleViewSchema, { method: 'POST', body: { drops } });
+  v2CheckpointRaid = (id: string, drops: DropCommand[]) =>
+    this.send(`/api/v2/raids/${encodeURIComponent(id)}/checkpoint`, raidViewSchema, { method: 'POST', body: { drops } });
+  v2FinishRaid = (id: string, end: { drops: DropCommand[]; endTick?: number }) =>
+    this.send(`/api/v2/raids/${encodeURIComponent(id)}/finish`, raidViewSchema, { method: 'POST', body: end });
   v2Base = () => this.send('/api/v2/base', baseViewSchema);
 
   /** v2: one base command (place, move, upgrade, finish, collect, buy a dock, clear); answers with the new base. */

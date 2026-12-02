@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { SHIP_TYPES, isBaseItemType, type BaseDoc } from '@astera/rules/base2d';
+import { SHIP_TYPES, isBaseItemType, isTrap, type BaseBuildingType, type BaseDoc, type CocTrapId, type LayoutItem } from '@astera/rules/base2d';
 
 /** The v2 base as the server sends it (`GET /api/v2/base` and every base mutation, plan §6.2). */
 const ship = z.enum(SHIP_TYPES);
@@ -72,3 +72,23 @@ export const raidViewSchema = z.object({
 });
 export type RaidView = z.infer<typeof raidViewSchema>;
 export const raidListSchema = z.array(raidViewSchema);
+
+const isBuildingType = (v: string): v is BaseBuildingType => isBaseItemType(v) && !isTrap(v);
+const isTrapType = (v: string): v is CocTrapId => isBaseItemType(v) && isTrap(v);
+const at = { id: z.string(), x: z.number(), y: z.number(), level: z.number() };
+/** A base item as a siege is fought on it (`LayoutItem`). */
+const layoutItemSchema: z.ZodType<LayoutItem, z.ZodTypeDef, unknown> = z.discriminatedUnion('kind', [
+  z.object({ ...at, kind: z.literal('BUILDING'), type: z.string().refine(isBuildingType) }),
+  z.object({ ...at, kind: z.literal('WALL'), type: z.literal('ENERGY_WALL') }),
+  z.object({ ...at, kind: z.literal('TRAP'), type: z.string().refine(isTrapType) }),
+  z.object({ ...at, kind: z.literal('OBSTACLE'), type: z.string(), size: z.number() }),
+]);
+/** `POST /api/v2/raids/:id/scout`: the base without its secrets (absent when the target turned out shielded). */
+export const scoutViewSchema = raidViewSchema.extend({
+  base: z.object({ layout: z.array(layoutItemSchema), loot: raidResource }).optional(),
+});
+/** `POST /api/v2/raids/:id/commit`: the whole base and the seed, to fight the server's own siege. */
+export const battleViewSchema = raidViewSchema.extend({
+  seed: z.number(),
+  base: z.object({ layout: z.array(layoutItemSchema), garrisons: z.array(z.object({ buildingId: z.string(), ships: z.array(armyShip) })) }),
+});
