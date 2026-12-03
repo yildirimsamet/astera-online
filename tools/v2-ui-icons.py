@@ -33,32 +33,12 @@ SHEETS = {
 }
 
 
-# One set for the whole game's HUD (owner 2026-12-04, K5): the buildings' own armour, gunmetal and lamps. <art dir>/../icons2.
-HUD_SHEETS = {
-    'HUD_A': grid(['attack', 'build', 'log', 'clan', 'base', 'galaxy', 'universe', 'army', 'layout'], 3, 3, 0.004),
-    'HUD_B': grid(['intel', 'shop', 'rewards', 'daily', 'signals', 'chat', 'home', 'view', 'rift'], 3, 3, 0.004),
+# The old galaxy icons' hand for the base too (owner 2026-12-04, K5: "galaxy ekranı iconları -> her yere"), <art dir>/../icons3.
+# Each writes over the semi-cosy icon of its name. The row's box starts under a speck on the sheet.
+HOUSE_SHEETS = {
+    'HOUSE_A': grid(['attack', 'build', 'log', 'layout', 'universe', 'info', 'upgrade', 'finish', 'clear'], 3, 3, 0.004),
+    'HOUSE_B': {**grid(['row', 'repair', 'weapons', 'ramp'], 2, 2, 0.004), 'row': (0.004, 0.05, 0.496, 0.496)},
 }
-
-
-def freed(sheet, box):
-    """An icon cut off its flat ground: what is purely ground-coloured, and the soft edge round it."""
-    w, h = sheet.size
-    tile = np.asarray(sheet.crop((int(box[0] * w), int(box[1] * h), int(box[2] * w), int(box[3] * h))).convert('RGB')).astype(np.float32)
-    ground = np.median(np.concatenate([tile[:4].reshape(-1, 3), tile[-4:].reshape(-1, 3)]), axis=0)
-    off = np.sqrt(((tile - ground) ** 2).sum(axis=-1))
-    # The pure ground, grown into its own soft edge: a green gem on green is never pure, so it stays.
-    bg = off < 60
-    for _ in range(5):
-        bg = np.asarray(Image.fromarray((bg * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(3))) > 0
-        bg &= off < 150
-    alpha = Image.fromarray((~bg * 255).astype(np.uint8)).filter(ImageFilter.MinFilter(3)).filter(ImageFilter.GaussianBlur(0.8))
-    # The rim's leftover ground colour is pulled down to the other channels.
-    near = np.asarray(alpha.filter(ImageFilter.MinFilter(9))).astype(np.float32) / 255
-    keyed = ground > 128
-    top = tile[..., keyed].min(axis=-1) - tile[..., ~keyed].max(axis=-1)
-    spill = np.clip(top, 0, None) * (1 - near)
-    rgb = tile - spill[..., None] * keyed
-    return rgb.clip(0, 255).astype(np.uint8), alpha
 
 
 def cut(sheet, box):
@@ -101,10 +81,10 @@ def main():
             path = OUT / f'{icon}.webp'
             cut(sheet, box).save(path, quality=88, method=6)
             print(path.name, path.stat().st_size // 1024, 'KB')
-    for name, boxes in HUD_SHEETS.items():
-        sheet = Image.open(art.parent.parent / 'icons2' / 'raw' / f'{name}.jpg')
+    for name, boxes in HOUSE_SHEETS.items():
+        sheet = Image.open(art.parent.parent / 'icons3' / 'raw' / f'{name}.jpeg')
         for icon, box in boxes.items():
-            framed(*freed(sheet, box)).save(OUT / f'hud-{icon}.webp', quality=88, method=6)
+            cut(sheet, box).save(OUT / f'{icon}.webp', quality=88, method=6)
 
 
 main()

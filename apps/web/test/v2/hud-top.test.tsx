@@ -7,6 +7,7 @@ import { ToastProvider } from '../../src/ui/Toast.js';
 import { SchoolPresentationContext } from '../../src/onboarding/flightSchool/presentation.js';
 import { HudTop } from '../../src/v2/shell/HudTop.js';
 import type { RaidView } from '../../src/api/v2Schemas.js';
+import type { V2Hud } from '../../src/v2base/hudModel.js';
 import { BaseGameContext } from '../../src/v2base/baseGame.js';
 import { planetView } from '../fixtures.js';
 
@@ -27,6 +28,8 @@ let shieldUntil: Date | null = null;
 let claimable = 0;
 let maintenance: { startsAt: Date; endsAt: Date } | null = null;
 const mutate = vi.fn();
+let baseHud: V2Hud | null = null;
+vi.mock('../../src/v2base/useBaseHud.js', () => ({ useBaseHud: () => baseHud }));
 
 vi.mock('../../src/api/queries.js', async () => {
   const actual = await vi.importActual<Record<string, unknown>>('../../src/api/queries.js');
@@ -225,17 +228,29 @@ describe('the wired top of the shell', () => {
   /** v2 G5: a base world has no works; its collectors are in the base, and the bar says only what is stored. */
   it('a base world shows no works pool under its stores', () => {
     planet = planetView({}, { bufferAlloy: 400, bufferCrystal: 30 });
-    const game = { raids: [], attack: vi.fn(), abort: vi.fn(), aborting: null, watch: vi.fn(), openBase: vi.fn() };
+    const game = { raids: [], attack: vi.fn(), abort: vi.fn(), aborting: null, watch: vi.fn(), openBase: vi.fn(), toGalaxy: vi.fn(), onBase: false, openStore: vi.fn(), handsOn: false };
     render(<BaseGameContext.Provider value={game}><HudTop commander="Samet" {...handlers()} /></BaseGameContext.Provider>, { wrapper: ToastProvider });
     expect(screen.getByRole('button', { name: /^Alloy: 500 of 2,000/ })).not.toHaveAccessibleName(/in the Works/);
     expect(screen.queryByText('+400')).toBeNull();
+  });
+
+  /** K5: one bar on the galaxy and on the base, reading the base's own stores and gems. */
+  it('reads the base’s stores and gems, and a store opens its own page on the base', async () => {
+    const game = { raids: [], attack: vi.fn(), abort: vi.fn(), aborting: null, watch: vi.fn(), openBase: vi.fn(), toGalaxy: vi.fn(), onBase: true, openStore: vi.fn(), handsOn: false };
+    baseHud = { resources: [{ id: 'ALLOY', amount: 750, cap: 1000 }], gems: 321, builders: { idle: 1, total: 1 }, shieldLeftMs: 0, empLeftMs: 0, trophies: 0, km: 1 };
+    const { container } = render(<BaseGameContext.Provider value={game}><HudTop commander="Samet" onBase {...handlers()} /></BaseGameContext.Provider>, { wrapper: ToastProvider });
+    expect(screen.getByRole('group', { name: /321/ })).toBeInTheDocument();
+    expect(container.querySelector('[data-now-float]')).toHaveAttribute('hidden');
+    await userEvent.click(screen.getByRole('button', { name: /^Alloy: 750 of 1,000/ }));
+    expect(game.openStore).toHaveBeenCalledWith('ALLOY');
+    baseHud = null;
   });
 
   /** v2 H1: on the galaxy the fleet over its target has its own card; the Now line does not say the same clock twice. */
   it('leaves the fleet over its target to its card on the galaxy, and says it on a page', () => {
     const raid: RaidView = { id: 'r1', missionId: 'm1', role: 'ATTACKER', status: 'ORBIT_READY', planetId: 'p9', opponent: 'Vega',
       arrivesAt: new Date(Date.now() - 1000).toISOString(), orbitExpiresAt: new Date(Date.now() + 200_000).toISOString(), busy: false, aborted: null, result: null };
-    const game = { raids: [raid], attack: vi.fn(), abort: vi.fn(), aborting: null, watch: vi.fn(), openBase: vi.fn() };
+    const game = { raids: [raid], attack: vi.fn(), abort: vi.fn(), aborting: null, watch: vi.fn(), openBase: vi.fn(), toGalaxy: vi.fn(), onBase: false, openStore: vi.fn(), handsOn: false };
     const top = (galaxy: boolean) => <BaseGameContext.Provider value={game}><HudTop commander="Samet" galaxy={galaxy} {...handlers()} /></BaseGameContext.Provider>;
     const { container, rerender } = render(top(true), { wrapper: ToastProvider });
     expect(container.querySelector('[data-now-line]')).toBeNull();

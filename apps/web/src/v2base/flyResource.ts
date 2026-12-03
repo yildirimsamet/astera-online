@@ -3,7 +3,7 @@ import { RESOURCE_ART, V2_ART } from '../ui/assets.js';
 /** Collected: a handful of the resource flies from the building to its place in the top bar, and the place takes the knock. */
 export function flyResource(resource: 'alloy' | 'crystal' | 'deuterium' | 'gem', from: DOMRect, count = 6): void {
   const art = resource === 'gem' ? V2_ART.gem : RESOURCE_ART[resource];
-  const slot = [...document.querySelectorAll<HTMLImageElement>('.v2-base__bar img')].find((img) => img.src.endsWith(art));
+  const slot = [...document.querySelectorAll<HTMLImageElement>('.gk-hudbar [data-pill] img')].find((img) => img.src.endsWith(art));
   if (!slot) return;
   const to = slot.getBoundingClientRect();
   const x0 = from.left + from.width / 2;

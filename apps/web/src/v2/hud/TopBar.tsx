@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Medallion, ResourceHud, type HudResource } from '../../game-ui/index.js';
 import { WORKS_RESOURCES, type CollectState, type WorksResource } from '../../lib/collect.js';
 import { compact, full, stock as figure } from '../../lib/format.js';
-import { RESOURCE_ART } from '../../ui/assets.js';
+import { RESOURCE_ART, V2_ART } from '../../ui/assets.js';
 
 type Resource = WorksResource;
 export interface CollectionTransfer { id: number; each: Record<Resource, { from: number; to: number }> }
@@ -19,6 +19,8 @@ export interface WorksPress {
 export interface TopBarProps {
   /** Each store on the active world, and the part of it the Vault keeps from a raid (`safe`). */
   stock: Record<Resource, { value: number; cap: number; safe?: number }>;
+  /** The fourth pill, where the server sells with them (v2). */
+  gems?: number;
   /** Not in use yet, aboard a colony ship. Its place stays, so the others do not move. */
   hidden?: readonly Resource[];
   /** The works under the stores (owner, 2026-09-25); absent until the world is read. */
@@ -58,7 +60,7 @@ const TONE = { alloy: 'alloy', crystal: 'crystal', deuterium: 'deut' } as const 
  * THE MEDALLION ENDS THE BAR (owner, 2026-11-14): the menu took the bell's place there, and
  * the bell came down to the galaxy beside the chat, where a thumb reaches it.
  */
-export function TopBar({ stock, hidden = [], works, transfer = null, commander, onResource, onCommander, tabs }: TopBarProps) {
+export function TopBar({ stock, gems, hidden = [], works, transfer = null, commander, onResource, onCommander, tabs }: TopBarProps) {
   const { t } = useTranslation();
   const state = works?.state;
   const waiting = state ? WORKS_RESOURCES.filter((resource) => state.each[resource] >= 1) : [];
@@ -105,7 +107,7 @@ export function TopBar({ stock, hidden = [], works, transfer = null, commander, 
     <header className="gk-hudbar">
       {/* On a desk the pills keep a phone's reach; a 600 px bar would read no better than 160. */}
       <div data-works-line="" data-guide="works" className={`min-w-0 flex-1 ${tabs === undefined ? '' : 'max-w-[34rem]'}`}>
-        <ResourceHud items={items} />
+        <ResourceHud items={gems === undefined ? items : [...items, { id: 'gem', art: V2_ART.gem, amount: figure(gems), tone: 'gem', label: t('base2.gems', { value: full(gems) }) }]} />
       </div>
       {tabs !== undefined && <div className="ml-auto flex h-full shrink-0">{tabs}</div>}
       <Medallion initials={commander.initials} label={t('statusBar.menuHint', { name: commander.name })} onPress={onCommander} />

@@ -1,4 +1,5 @@
 import { useBaseGame } from '../v2base/baseGame.js';
+import { useBaseFocus } from '../v2base/useBaseFocus.js';
 import { OrbitCall, OrbitPill, orbitCall } from '../v2base/OrbitCall.js';
 import { raidStatus } from '../v2base/raidModel.js';
 import { raidPhase } from '../lib/nowLine.js';
@@ -499,6 +500,8 @@ export function GalaxyView({
   /** On a v2 server the world's page is its base, a screen of its own over this one (`BaseGame.tsx`). */
   const game = useBaseGame();
   const baseGame = game !== null;
+  /** The commander stands on the base: of the galaxy's own furniture only the tools both share are drawn (K5). */
+  const onBase = game?.onBase === true;
   const ship = planet.data?.vessel;
   const gate = gateOf(ship);
   // A ship has no main-galaxy seat to come back to, so this is the main game's question only.
@@ -1389,6 +1392,7 @@ export function GalaxyView({
     setStrikingConvoy(false);
     setSettlingTargetId(null);
   };
+  useBaseFocus(focusIdentity(focus), close);
   // The guide puts the report's card away with this same close (owner 2026-11-18, item 12).
   useEffect(() => lendFocusClose(close));
 
@@ -1654,7 +1658,7 @@ export function GalaxyView({
 
   return (
     <SeasonLockProvider locked={season.data?.status === 'frozen'} vacation={Boolean(planet.data?.vacationUntil && planet.data.vacationUntil.getTime() > now)}>
-    <div className="absolute inset-0 overflow-hidden">
+    <div data-galaxy-view="" className="absolute inset-0 overflow-hidden">
       <GalaxyCanvas
         universe={{ view: universe, open: universeOpen, onLimit: reachUniverseLimit, onOpen: openUniverse, onClose: closeUniverse }}
         watched={watched}
@@ -1742,7 +1746,7 @@ export function GalaxyView({
         one chip at top right, which the Academy hides with the sensor switches
         until its Telescope exercise (`data-sensor-toggles`).
       */}
-      <div data-galaxy-top-corners="" style={{ paddingTop: 'var(--v2-float-h, 0px)' }} className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start justify-between px-[var(--gk-gutter)] pb-2">
+      <div data-galaxy-top-corners="" style={{ paddingTop: 'var(--v2-float-h, 0px)' }} className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start justify-between px-[var(--gk-gutter)] pb-2" {...(onBase ? { 'data-on-base': game.handsOn ? 'busy' : '' } : {})}>
         {/* Under the status column the top bar's float hangs on the left (H1): the events stack below it. */}
         <div data-hud-tour="status" style={{ marginTop: 'calc(var(--v2-badges-h, 0px) + 2px)' }} className="gk-hudcol pointer-events-none flex min-w-0 flex-col items-start gap-1">
           <UnknownSignalHud data={signalData} planet={planet.data} worlds={worlds}
@@ -1791,23 +1795,23 @@ export function GalaxyView({
         */}
         <div className="pointer-events-none flex flex-col items-end gap-1">
           {/* What is out there, at a glance (owner, 2026-09-24): back at the top right, first (H1). */}
-          {showGuidance && hudStage >= 1 && (!ship || gate.open('fleet')) && <GalaxyReadout census={Boolean(ship)} {...galaxyReadout} targets={findableTargets} onFocusTarget={onFocus} />}
+          {!onBase && showGuidance && hudStage >= 1 && (!ship || gate.open('fleet')) && <GalaxyReadout census={Boolean(ship)} {...galaxyReadout} targets={findableTargets} onFocusTarget={onFocus} />}
           {/* Under the finds, the round keys in two columns (H1, owner 2026-11-16). */}
           {hudStage >= 2 && (
             <div data-hud-tour="tools" className="pointer-events-none flex flex-col items-end gap-1">
               <HudTools label={t('view.tools')}>
                 {/* Owner 2026-11-16: "Telescope-Gezegen, Mağaza-Ödül, Alarm" — two to a row, the bell under them. */}
-                {gate.open('telescope') && <div data-sensor-toggles className="pointer-events-none">
+                {!onBase && gate.open('telescope') && <div data-sensor-toggles className="pointer-events-none">
                   <ViewChip layersOn={(!baseGame && showTelescopeReach) || (hasRadar && showRadarReach)} onOpen={() => { setViewOpen(true); }} />
                 </div>}
-                {showGuidance && <HomeChip onHome={homeKey} aboard={gate.aboard} />}
+                {!onBase && showGuidance && <HomeChip onHome={homeKey} aboard={gate.aboard} />}
                 {!ship && showGuidance && capabilities().webCheckout && <ShopChip onOpen={() => { onPanel('skin-shop'); }} />}
                 {showGuidance && <GiftChip waiting={rewardsWaiting} onOpen={() => { onPanel('rewards'); }} />}
                 {showGuidance && !ship && dailyKey && <DailyChip {...dailyKey} onOpen={() => { setRewardsTab('daily'); onPanel('rewards'); }} />}
                 {!ship && bellButton}
               </HudTools>
               {/* Below the telescope (owner, 2026-11-09): the way out to the universe and back. */}
-              {showGuidance && <UniverseChip open={universeOpen} atLimit={atUniverseLimit} available={universeAvailable} onOpen={openUniverse} onClose={closeUniverse} />}
+              {!onBase && showGuidance && <UniverseChip open={universeOpen} atLimit={atUniverseLimit} available={universeAvailable} onOpen={openUniverse} onClose={closeUniverse} />}
             </div>
           )}
         </div>

@@ -17,6 +17,7 @@ import { useApi } from './api/context.js';
 import { ApiError } from './api/client.js';
 import { keys } from './api/keys.js';
 import { gateOf } from './v2base/gate.js';
+import { atGalaxy, opened, shownPanel, type Place } from './v2base/place.js';
 import { LandingScreen } from './screens/LandingScreen.jsx';
 const StarterPreview = lazy(() => import('./starter/StarterPreview.js'));
 const BattleSimulator = lazy(() => import('./battle-simulator/BattleSimulator.js').then(module => ({ default: module.BattleSimulator })));
@@ -149,18 +150,20 @@ function SessionApp() {
   useEffect(() => {
     if (!flyingHere) return;
     // The sheet the press was made in steps aside: the flight is the galaxy view itself.
-    setPanel(null);
+    setPlace(atGalaxy());
     onlineManager.setOnline(false);
     return () => { onlineManager.setOnline(true); };
   }, [flyingHere]);
   useEffect(() => {
     if (jump?.stage !== 'reveal' || jump.replay || session.phase !== 'ready' || !session.me.vessel) return;
-    setPanel(null);
+    setPlace(atGalaxy());
     rollover();
   }, [jump?.stage, jump?.replay, rollover, session]);
   useLiveAlerts(ready && !academyReplay);
 
-  const [panel, setPanel] = useState<Panel>(door === 'leave' ? 'ship' : null);
+  const [place, setPlace] = useState<Place>({ panel: door === 'leave' ? 'ship' : null, base: false });
+  const panel = shownPanel(place);
+  const toGalaxy = useCallback(() => { setPlace(atGalaxy()); }, []);
   const analyticsToken = useCallback(() => api.accessToken, [api]);
   const analyticsSceneReady = useAnalyticsScreen(arenaOpen ? 'arena' : session.phase, 'me' in session ? session.me.accountId : null, analyticsToken, panel, academyReplay);
   const [galaxyDrawn, setGalaxyDrawn] = useState(false);
@@ -190,13 +193,13 @@ function SessionApp() {
     dismissProfile();
     setPanelStop((current) => nextPanelStop(current, stop, reportMissionId));
     setPanelFocus((current) => nextPanelFocus(current, focus));
-    setPanel(next);
+    setPlace((current) => opened(current, next, gate === 'v2'));
   };
   const [planetFocus, setPlanetFocus] = useState<{ planetId: string; request: number; dossier?: boolean; select?: boolean } | null>(null);
   const [craftFocus, setCraftFocus] = useState<{ focus: StripFocus; request: number } | null>(null);
   const focusPlanet = (planetId: string, options?: { dossier?: boolean; select?: boolean }): void => {
     dismissProfile();
-    setPanel(null);
+    toGalaxy();
     setPlanetFocus((current) => ({
       planetId,
       request: (current?.request ?? 0) + 1,
@@ -279,7 +282,7 @@ function SessionApp() {
     onSignIn={() => { setAcademyReplay(false); }} onLeave={() => { setAcademyReplay(false); }} />;
 
   const through = (way: 'enter' | 'leave'): 'page' | 'reload' => arenaDoor(way, { roomy: roomyRenderer(), storage: pageStorage(), reload: () => { location.reload(); } });
-  if (arenaOpen) return <ArenaGate credential={() => arenaCredential(api)} onLeave={() => { if (through('leave') === 'page') { setArenaOpen(false); setPanel('ship'); } }} />;
+  if (arenaOpen) return <ArenaGate credential={() => arenaCredential(api)} onLeave={() => { if (through('leave') === 'page') { setArenaOpen(false); setPlace({ panel: 'ship', base: false }); } }} />;
 
   /*
     THE GÖZLEMEVİ SHELL (docs/ui-v2/gozlemevi.md, F2): top bar and Now line above
@@ -298,7 +301,7 @@ function SessionApp() {
       onFocusPlanet={focusPlanet}
       onFocusCraft={(focus) => {
         dismissProfile();
-        setPanel(null);
+        toGalaxy();
         setCraftFocus((current) => ({ focus, request: (current?.request ?? 0) + 1 }));
       }}
       galaxy={({ homeRequest, worldsRequest, centerRequest, clearRequest, onPanel, onOpenChat, onOpenBell }) => (
@@ -320,10 +323,10 @@ function SessionApp() {
           }}
           onCountryChange={updateCountry}
           onPlacementLost={rollover}
-          onReplayAcademy={() => { setPanel(null); setAcademyReplay(true); }}
-          {...(session.me.vessel && session.me.starterGuideOff ? { onGuideOn: () => { setPanel(null); void setStarterGuide(false); } } : {})}
+          onReplayAcademy={() => { toGalaxy(); setAcademyReplay(true); }}
+          {...(session.me.vessel && session.me.starterGuideOff ? { onGuideOn: () => { toGalaxy(); void setStarterGuide(false); } } : {})}
           onEnterArena={!session.me.vessel && canEnterArena(import.meta.env, arenaAllowed)
-            ? () => { if (through('enter') === 'page') { setPanel(null); setArenaOpen(true); } } : undefined}
+            ? () => { if (through('enter') === 'page') { toGalaxy(); setArenaOpen(true); } } : undefined}
           homeRequest={homeRequest}
           worldsRequest={worldsRequest}
           centerRequest={centerRequest}
@@ -333,7 +336,7 @@ function SessionApp() {
         />
         {!session.me.vessel && <ArrivalHost onPanel={onPanel} onFocusContact={(id) => {
           // The first hunt on the map: the pirate's own rail, with its attack (plan 2026-11-13 §4.7).
-          setPanel(null);
+          toGalaxy();
           setCraftFocus((current) => ({ focus: { kind: 'contact', id }, request: (current?.request ?? 0) + 1 }));
         }} />}
         {!session.me.vessel && <NewcomerScenarioLock />}
@@ -350,7 +353,7 @@ function SessionApp() {
       <PushOpenRoute onOpen={(to) => { openPanel(to.panel, to.stop, undefined, { planetId: to.planetId }); }} />
       {gate === 'v2' ? (
         <Suspense fallback={<LoadingScreen caption={t('base2.loading')} />}>
-          <BaseGameHost warm={galaxyDrawn} open={panel === 'planet' && !profileOpen} onOpen={() => { openPanel('planet'); }} onClose={() => { setPanel(null); }}>{shell}</BaseGameHost>
+          <BaseGameHost warm={galaxyDrawn} open={place.base} onOpen={() => { openPanel('planet'); }} onClose={toGalaxy}>{shell}</BaseGameHost>
         </Suspense>
       ) : shell}
     </WorldProvider>

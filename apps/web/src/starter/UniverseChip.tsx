@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
-import { haptic } from '../lib/haptics.js';
-import { Icon } from '../v2/icons.js';
+import { RoundButton, artIconSrc } from '../game-ui/index.js';
+import { V2_ART } from '../ui/assets.js';
 
 /**
  * THE WAY INTO THE UNIVERSE VIEW, AND OUT. Zooming out a little more opens it too; this says it is
@@ -16,16 +16,9 @@ export function UniverseChip({ open, atLimit, available, onOpen, onClose }: {
   const { t } = useTranslation();
   if (!open && !(atLimit && available)) return null;
   return (
-    <button
-      type="button"
-      data-universe-chip=""
-      onClick={() => { haptic('tap'); if (open) onClose(); else onOpen(); }}
-      aria-label={t(open ? 'universe.back' : 'universe.open')}
-      title={t(open ? 'universe.back' : 'universe.open')}
-      // Round and wordless, under the telescope, as its neighbours are (owner, 2026-11-09).
-      className={`pointer-events-auto grid size-9 place-items-center rounded-full border bg-v2-panel/60 ${open ? 'border-v2-self/60 text-v2-self' : 'border-v2-line-hi text-v2-ink-2'}`}
-    >
-      <Icon id={open ? 'i-back' : 'i-universe'} className="size-4" />
-    </button>
+    // Among the galaxy's round keys, in their painted hand (K5); on the way back it wears the galaxy.
+    <span data-universe-chip="" className="pointer-events-auto">
+      <RoundButton art={open ? artIconSrc('nav-galaxy') : V2_ART.universe} label={t(open ? 'universe.back' : 'universe.open')} onPress={open ? onClose : onOpen} />
+    </span>
   );
 }

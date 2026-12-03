@@ -24,6 +24,8 @@ import { useNow } from '../../lib/time.js';
 import { describe, useToast } from '../../ui/Toast.js';
 import { NowLine } from '../hud/NowLine.js';
 import { useBaseGame } from '../../v2base/baseGame.js';
+import { STORE, baseStock } from '../../v2base/hudModel.js';
+import { useBaseHud } from '../../v2base/useBaseHud.js';
 import { orbitCall } from '../../v2base/OrbitCall.js';
 import { StatusLine } from '../hud/StatusLine.js';
 import { TopBar, type CollectionTransfer } from '../hud/TopBar.js';
@@ -55,6 +57,8 @@ export interface HudTopProps {
   tabs?: ReactNode;
   /** The galaxy itself is on screen, with the card of a fleet over its target at its foot. */
   galaxy?: boolean;
+  /** The base stands under the bar (v2): it tells its own clocks, so the Now line and the marks stand aside. */
+  onBase?: boolean;
 }
 
 /**
@@ -65,7 +69,7 @@ export interface HudTopProps {
  * presentational pieces never fetch. The stores are projected so the meters move
  * between fetches the way the old header's did.
  */
-export function HudTop({ commander, onCommander, onWorlds, onEconomy, nowOpen, onNow, onFocusCraft, tabs, galaxy = false }: HudTopProps) {
+export function HudTop({ commander, onCommander, onWorlds, onEconomy, nowOpen, onNow, onFocusCraft, tabs, galaxy = false, onBase = false }: HudTopProps) {
   const { t, i18n } = useTranslation();
   const now = useNow(1_000);
   const school = useSchoolPresentation();
@@ -115,6 +119,7 @@ export function HudTop({ commander, onCommander, onWorlds, onEconomy, nowOpen, o
   const maintenance = useMaintenanceNotice();
   const contacts = useTraffic().data?.contacts ?? [];
   const game = useBaseGame();
+  const base = useBaseHud(game !== null);
   const raids = game?.raids;
 
   const data = planet.data;
@@ -191,7 +196,8 @@ export function HudTop({ commander, onCommander, onWorlds, onEconomy, nowOpen, o
       */}
       <TopBar
         {...(gateOf(data?.vessel).open('deuterium') ? {} : { hidden: ['deuterium'] as const })}
-        stock={{
+        {...(base ? { gems: base.gems } : {})}
+        stock={base ? baseStock(base) : {
           alloy: { value: held.alloy, cap: data?.planet.alloyCap ?? 0, safe: data?.planet.vaultProtected.alloy ?? 0 },
           crystal: { value: held.crystal, cap: data?.planet.crystalCap ?? 0, safe: data?.planet.vaultProtected.crystal ?? 0 },
           deuterium: { value: held.deuterium, cap: data?.planet.deuteriumCap ?? 0, safe: data?.planet.vaultProtected.deuterium ?? 0 },
@@ -199,7 +205,7 @@ export function HudTop({ commander, onCommander, onWorlds, onEconomy, nowOpen, o
         {...(works ? { works } : {})}
         transfer={transfer?.planetId === data?.planet.id ? transfer : null}
         commander={{ initials: initials(commander, i18n.language), name: commander }}
-        onResource={onEconomy}
+        onResource={game ? (resource) => { game.openStore(STORE[resource]); } : onEconomy}
         onCommander={onCommander}
         {...(tabs === undefined ? {} : { tabs })}
       />
@@ -207,7 +213,7 @@ export function HudTop({ commander, onCommander, onWorlds, onEconomy, nowOpen, o
         Over the galaxy, under the bar (H1, owner 2026-11-16): the timers first and full width,
         then what holds over your worlds in a tight column on the left. It costs the scene no row.
       */}
-      <div ref={float} data-now-float="" className="pointer-events-none absolute inset-x-0 top-full z-20 pt-1">
+      <div ref={float} data-now-float="" hidden={onBase} className="pointer-events-none absolute inset-x-0 top-full z-20 pt-1">
         <NowLine
           entries={entries}
           sheet={sheet}

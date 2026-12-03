@@ -18534,45 +18534,49 @@ html[data-hud-stage="2"] [data-dock] {
 .gk-acts__row { display: flex; justify-content: center; gap: 6px; min-height: 66px; margin-top: 7px; }
 .gk-acts__row > * { pointer-events: auto; }
 .gk-act {
-  --face-hi: var(--gk-steel-hi);
-  --face: var(--gk-steel);
-  --face-lo: var(--gk-steel-lo);
-  --lip: var(--gk-steel-lip);
+  /* A metal plate with two corners cut (the kit's button shape) and an edge lit in the press's colour; the world shows through, only just (owner 2026-12-04). */
+  --edge: var(--gk-plate-edge);
+  --wash: var(--gk-plate-edge);
+  --cut: 9px;
+  --see: 88%;
   position: relative;
+  isolation: isolate;
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto;
   justify-items: center;
   gap: 1px;
   width: 64px;
   height: 66px;
-  padding: 9px 3px 5px;
-  border: 1px solid color-mix(in srgb, var(--face-hi) 60%, transparent);
-  border-radius: var(--gk-r-lg);
+  padding: 8px 3px 7px;
+  border: 0;
   color: var(--gk-ink);
-  /* The world shows through, only just (owner 2026-12-04). */
-  --see: 84%;
-  background: linear-gradient(180deg, color-mix(in srgb, color-mix(in srgb, var(--face-hi) 35%, var(--face)) var(--see), transparent), color-mix(in srgb, var(--face) var(--see), transparent) 42%, color-mix(in srgb, var(--face-lo) var(--see), transparent));
-  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--gk-ink) 22%, transparent), 0 3px 0 color-mix(in srgb, var(--lip) var(--see), transparent), 0 4px 7px var(--gk-metal-shadow);
+  background: none;
+  filter: drop-shadow(0 3px 2px var(--gk-metal-shadow));
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
-  transition: transform var(--gk-press) linear, box-shadow var(--gk-press) linear;
+  transition: transform var(--gk-press) linear, filter var(--gk-press) linear;
 }
-.gk-act:active { transform: translateY(3px); box-shadow: inset 0 2px 4px var(--gk-metal-shadow), 0 0 0 var(--lip); }
+.gk-act::before, .gk-act::after { content: ''; position: absolute; z-index: -1; pointer-events: none;
+  clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut)); }
+.gk-act::before { inset: 0; background: linear-gradient(180deg, var(--edge), color-mix(in srgb, var(--edge) 35%, var(--gk-outline)) 55%, var(--edge)); }
+.gk-act::after { inset: 1.5px 1.5px 4px; background:
+  linear-gradient(180deg, color-mix(in srgb, color-mix(in srgb, var(--wash) 38%, var(--gk-plate-hi)) var(--see), transparent), color-mix(in srgb, color-mix(in srgb, var(--wash) 14%, var(--gk-plate)) var(--see), transparent) 60%, color-mix(in srgb, color-mix(in srgb, var(--wash) 8%, var(--gk-plate-lo)) var(--see), transparent)); }
+.gk-act:active { transform: translateY(3px); filter: none; }
 .gk-act:focus-visible { outline: 2px solid var(--gk-self); outline-offset: 2px; }
-.gk-act[data-tone='action'] { --face-hi: var(--gk-action-hi); --face: var(--gk-action); --face-lo: var(--gk-action-lo); --lip: var(--gk-action-lip); color: var(--gk-action-ink); }
-.gk-act[data-tone='self'], .gk-act[aria-pressed='true'] { --face-hi: var(--gk-self-hi); --face: var(--gk-self); --face-lo: var(--gk-self-lo); --lip: var(--gk-self-lip); color: var(--gk-outline); }
-.gk-act[data-tone='good'] { --face-hi: var(--gk-good-hi); --face: var(--gk-good); --face-lo: var(--gk-good-lo); --lip: var(--gk-good-lip); color: var(--gk-outline); }
-.gk-act[data-tone='danger'] { --face-hi: var(--gk-hostile-hi); --face: color-mix(in srgb, var(--gk-hostile) 55%, var(--gk-hostile-lo)); --face-lo: var(--gk-hostile-lo); --lip: var(--gk-hostile-lip); }
+.gk-act[data-tone='action'] { --edge: var(--gk-action); --wash: var(--gk-action); }
+.gk-act[data-tone='self'], .gk-act[aria-pressed='true'] { --edge: var(--gk-self); --wash: var(--gk-self); }
+.gk-act[data-tone='good'] { --edge: var(--gk-good); --wash: var(--gk-good); }
+.gk-act[data-tone='danger'] { --edge: var(--gk-hostile); --wash: var(--gk-hostile); }
 .gk-act__face { display: grid; place-items: center; min-height: 0; }
 .gk-act__face .gk-glyph { width: 25px; height: 25px; }
 .gk-act__face img { width: 38px; height: 38px; object-fit: contain; }
-.gk-act__name { display: grid; align-items: center; min-height: 12px; font-size: var(--gk-t-floor); font-weight: 700; line-height: 1.05; text-align: center; text-wrap: balance; }
+.gk-act__name { display: grid; align-items: center; min-height: 12px; font-family: var(--gk-font-display); font-weight: var(--gk-display-weight); font-stretch: var(--gk-display-stretch); font-size: var(--gk-t-floor); line-height: 1.05; letter-spacing: 0.03em; text-transform: uppercase; text-align: center; text-wrap: balance; }
 .gk-act__cost { position: absolute; left: 50%; top: -8px; width: max-content; padding: 0 5px; border-radius: var(--gk-r-sm); white-space: nowrap; background: var(--gk-outline); transform: translateX(-50%); }
 .gk-act__cost .gk-cost { flex-wrap: nowrap; gap: 4px; font-size: var(--gk-t-floor); }
 .gk-act__cost .gk-cost__part img { width: 12px; height: 12px; }
-.gk-act__news { position: absolute; top: -5px; right: -5px; }
-.gk-act--big { width: 76px; height: 74px; padding-top: 4px; }
-.gk-act--big .gk-act__face img { width: 48px; height: 48px; }
+.gk-act__news { position: absolute; top: -3px; right: -3px; }
+.gk-act--big { width: 84px; height: 82px; padding-top: 4px; --cut: 13px; }
+.gk-act--big .gk-act__face img { width: 56px; height: 56px; }
 .gk-act--big .gk-act__face .gk-glyph { width: 32px; height: 32px; }
 .gk-act--big .gk-act__name { font-size: var(--gk-t-small); }
 

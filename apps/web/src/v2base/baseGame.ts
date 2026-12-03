@@ -1,6 +1,6 @@
-import { createContext, useContext } from 'react';
+import { createContext, useContext, type ReactNode } from 'react';
 import { DEATH_STAR } from '@astera/rules';
-import { BASE_EMP_MINUTES } from '@astera/rules/base2d';
+import { BASE_EMP_MINUTES, type StoredResource } from '@astera/rules/base2d';
 import type { RaidView } from '../api/v2Schemas.js';
 
 /** The base game over the old galaxy (`BaseGame.tsx`); null on a v1 server, where the old game is untouched. */
@@ -13,7 +13,17 @@ export interface BaseGame {
   aborting: string | null;
   watch: (raidId: string) => void;
   openBase: () => void;
+  /** Leave the base, and any page over it, for the galaxy. */
+  toGalaxy: () => void;
+  /** The base is where the commander stands (a page may lie over it). */
+  onBase: boolean;
+  /** A store's own page, on the base: what fills it and what it keeps. */
+  openStore: (resource: StoredResource) => void;
+  /** The base's own hands are busy (placing, moving, editing): the dock and the tools stand aside. */
+  handsOn: boolean;
 }
+/** The base's screen, for the shell to lay over the galaxy and under its pages and dock. */
+export const BaseScreenContext = createContext<ReactNode>(null);
 export const BaseGameContext = createContext<BaseGame | null>(null);
 /** How long a Death Star's EMP lasts in this game: over a base (owner 2026-12-03), or over an old world. */
 export const useEmpMinutes = (): number => (useContext(BaseGameContext) ? BASE_EMP_MINUTES : DEATH_STAR.empMinutes);

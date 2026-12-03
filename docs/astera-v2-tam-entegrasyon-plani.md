@@ -623,7 +623,7 @@ Hepsi: yarı-cosy yarı-agresif, premium sci-fi tarzında.
 | K2 | Seçili binanın altındaki düğmeler (bu düğme tipi genel olarak) çok hafif saydam olsun | ✅ `ActionTile` yüzü %84 (`--see`) |
 | K3 | Depo dolu olduğunda rafineri etiketi gri değil kırmızımsı olsun | ✅ `--gk-bubble-blocked` kırmızı |
 | K4 | Menü içindeki kartlarda (gemi, araştırma…) hiç bilgi yok | ✅ `ShopTile facts/info`, `ShipInfoSheet`, `shipProfile` (kurallar), bina kartlarında ilk sayılar + bilgi |
-| K5 | **En önemlisi:** tasarım bütünlüğü yok; evren, galaksi, üs, yarık ayrı oyunlar gibi. İkon, düğme vb. tek bütün olarak tasarlanıp güncellenmeli | — |
+| K5 | **En önemlisi:** tasarım bütünlüğü yok; evren, galaksi, üs, yarık ayrı oyunlar gibi. İkon, düğme vb. tek bütün olarak tasarlanıp güncellenmeli | ✅ üs artık kabuğun içinde bir **yer** (`v2base/place.ts`): üst çubuk, alt 5 sekme ve sağ üst araçlar galaksiyle ortak; sayfalar üssün üstüne açılır, kapanınca üsse döner; galakside bir şey seçtiren sayfa üsten çıkarır (`useBaseFocus`); yapı koyarken/düzenlerken çubuk ve araçlar çekilir. `ActionTile` metal levha. 13 ikon owner'ın ürettiği `icons3/raw/HOUSE_A/B.jpeg`'den (`tools/v2-ui-icons.py`). Evren tuşu ikonlu. Yarık göstergeleri aynı metal (`arena.css`) |
 
 **Owner cevapları 2026-12-04 (bağlayıcı):**
 - Komutan Hangarı + kahraman **ilk sürümden sonra** (G7d sıradan çıktı). Korsanlar **sonra**. Klan Hangarı brief'e göre ertelendi → mağazadan kalkar.

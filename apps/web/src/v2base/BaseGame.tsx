@@ -15,7 +15,8 @@ import { LoadingScreen } from '../shell/LoadingScreen.js';
 import { LiveRaidScreen } from './LiveRaidScreen.js';
 import { ReplayScreen } from './ReplayScreen.js';
 import { refusalKey } from './names.js';
-import { BaseGameContext, type BaseGame } from './baseGame.js';
+import type { StoredResource } from '@astera/rules/base2d';
+import { BaseGameContext, BaseScreenContext, type BaseGame } from './baseGame.js';
 import { orbitCall } from './OrbitCall.js';
 import { nextRefresh } from './raidModel.js';
 import type { Refusal } from './useBaseCommand.js';
@@ -84,7 +85,16 @@ export function BaseGameHost({ open, warm = false, onOpen, onClose, children }: 
   const attack = useCallback((raid: RaidView) => { setFighting(raid); }, []);
   const watch = useCallback((id: string) => { setWatching(id); }, []);
   const abort = useCallback((raid: RaidView) => { turn(raid); }, [turn]);
-  const value = useMemo<BaseGame>(() => ({ raids, attack, abort, aborting, watch, openBase: () => { opener.current(); } }), [raids, attack, abort, aborting, watch]);
+  const closer = useRef(onClose);
+  closer.current = onClose;
+  const [story, setStory] = useState<StoredResource | null>(null);
+  const [handsOn, setHandsOn] = useState(false);
+  const value = useMemo<BaseGame>(() => ({
+    raids, attack, abort, aborting, watch, onBase: open, handsOn: open && handsOn,
+    openBase: () => { opener.current(); },
+    toGalaxy: () => { closer.current(); },
+    openStore: (resource) => { opener.current(); setStory(resource); },
+  }), [raids, attack, abort, aborting, watch, open, handsOn]);
   const covered = fighting !== null || watching !== null;
   const hidden = open || covered;
   // Built once, then kept: rebuilding it (a new GPU context, its programs and pictures) froze a slow phone for 1.7 s.
@@ -95,14 +105,21 @@ export function BaseGameHost({ open, warm = false, onOpen, onClose, children }: 
     return whenIdle(() => { setBuilt(true); });
   }, [warm, built]);
   useEffect(() => (hidden ? coverGalaxy('whole') : undefined), [hidden]);
+  // Not under a battle: that holds a GPU context of its own.
+  const base = built && !covered && (
+    <Suspense fallback={open ? <div className="v2-base"><LoadingScreen caption={t('base2.loading')} /></div> : null}>
+      <V2Shell shown={open} story={story} onStory={setStory} onGalaxy={onClose} onHands={setHandsOn} />
+    </Suspense>
+  );
   return (
     <BaseGameContext.Provider value={value}>
-      {/* Kept mounted (its scene is dear to rebuild), but not painted, not drawn and not reachable. */}
-      <div className="v2-under" {...(hidden ? { 'data-covered': covered ? 'battle' : 'base' } : {})}>{children}</div>
-      {/* A boundary of its own: the galaxy under it never waits for the base's pictures. */}
-      <Suspense fallback={open || covered ? <div className="v2-base"><LoadingScreen caption={t('base2.loading')} /></div> : null}>
-        {/* Not under a battle: that holds a GPU context of its own. */}
-        {built && !covered && <V2Shell shown={open} onGalaxy={onClose} />}
+      {/* The base lies inside the shell, over the galaxy and under its dock and pages (owner 2026-12-04, K5). */}
+      <BaseScreenContext.Provider value={base}>
+        {/* Kept mounted (its scene is dear to rebuild); under a battle not painted, not drawn and not reachable. */}
+        <div className="v2-under" {...(hidden ? { 'data-covered': covered ? 'battle' : 'base' } : {})}>{children}</div>
+      </BaseScreenContext.Provider>
+      {/* A boundary of its own: the game under it never waits for a battle's pictures. */}
+      <Suspense fallback={covered ? <div className="v2-base"><LoadingScreen caption={t('base2.loading')} /></div> : null}>
         {watching !== null && <ReplayScreen raidId={watching} onClose={() => { setWatching(null); }} />}
         {fighting && <LiveRaidScreen raid={fighting} onRefused={onRefused} onDone={() => { setFighting(null); }} />}
       </Suspense>

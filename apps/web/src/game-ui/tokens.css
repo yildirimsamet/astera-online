@@ -65,6 +65,11 @@
   --gk-good-lip: #1c5a12;
   --gk-warn: #ffcc4d;
   --gk-info: #6fb7ff;
+  /* a press's metal plate over the world (the HUD tiles): worn gunmetal, as the painted icons */
+  --gk-plate-edge: #8ea0bd;
+  --gk-plate-hi: #3a4458;
+  --gk-plate: #181e2b;
+  --gk-plate-lo: #0e121c;
   --gk-steel-hi: #50628a;
   --gk-steel: #2a3a5e;
   --gk-steel-lo: #18233d;

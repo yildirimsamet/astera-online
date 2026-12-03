@@ -1,9 +1,10 @@
 /* Komutan Gemisi · Savaş Alanı. Portrait first (350×812), two thumbs, glass over deep space. */
 .arena-root {
-  --glass: color-mix(in srgb, #050a13 66%, transparent);
-  --glass-hi: color-mix(in srgb, #0a1424 80%, transparent);
-  --edge: color-mix(in srgb, #9fd8ff 16%, transparent);
-  --edge-hi: color-mix(in srgb, #9fd8ff 30%, transparent);
+  /* The instruments are the game's own metal plates (owner 2026-12-04, K5), see-through enough to fly by. */
+  --glass: linear-gradient(180deg, color-mix(in srgb, var(--gk-plate-hi) 72%, transparent), color-mix(in srgb, var(--gk-plate-lo) 80%, transparent));
+  --glass-hi: linear-gradient(180deg, color-mix(in srgb, var(--gk-plate-hi) 86%, transparent), color-mix(in srgb, var(--gk-plate-lo) 92%, transparent));
+  --edge: color-mix(in srgb, var(--gk-plate-edge) 45%, transparent);
+  --edge-hi: color-mix(in srgb, var(--gk-plate-edge) 70%, transparent);
   --self: var(--gk-self);
   --hostile: var(--gk-hostile-hi);
   --crystal: var(--gk-crystal);
@@ -46,7 +47,7 @@
 .ah-root { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
 .ah-top { position: absolute; top: calc(7px + var(--safe-top)); left: 9px; right: 9px; display: grid; grid-template-columns: 1fr 1fr 1fr 44px; gap: 5px; align-items: center; }
 .ah-gauge { --fill: 1; position: relative; display: grid; grid-template-columns: 13px 1fr; align-items: center; column-gap: 5px; height: 36px;
-  padding: 0 7px 4px; border-radius: 8px; background: var(--glass); border: 1px solid var(--edge); overflow: hidden;
+  padding: 0 7px 4px; border-radius: 3px; background: var(--glass); border: 1px solid var(--edge); overflow: hidden;
   }
 .ah-gauge-icon { width: 13px; height: 13px; color: var(--tone); }
 .ah-gauge-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -54,7 +55,7 @@
 .ah-gauge i { position: absolute; left: 7px; right: 7px; bottom: 5px; height: 2px; border-radius: 2px; background: color-mix(in srgb, var(--tone) 14%, transparent); }
 .ah-gauge i b { display: block; height: 100%; width: calc(var(--fill) * 100%); border-radius: 2px; background: var(--tone); box-shadow: 0 0 8px var(--tone); transition: width .2s; }
 .ah-gauge.is-alert { border-color: color-mix(in srgb, var(--hostile) 55%, transparent); animation: ah-alert 1s ease-in-out infinite; }
-@keyframes ah-alert { 50% { background: color-mix(in srgb, var(--hostile) 18%, var(--glass)); } }
+@keyframes ah-alert { 50% { background: color-mix(in srgb, var(--hostile) 24%, var(--gk-plate-lo)); } }
 .ah-menu { pointer-events: auto; width: 44px; height: 44px; border-radius: 50% !important; display: grid; place-items: center;
   background: linear-gradient(180deg, var(--gk-metal-1), var(--gk-metal-2)) !important; border: 1px solid var(--gk-metal-edge) !important;
   box-shadow: 0 4px 12px rgba(0,0,0,.4), inset 0 1px 0 var(--gk-metal-hi); transition: transform var(--gk-quick) var(--gk-pop); }
@@ -65,7 +66,7 @@
 .ah-instruments { position: absolute; top: calc(56px + var(--safe-top)); left: 9px; right: 9px; display: grid; grid-template-columns: 59px 1fr 52px; gap: 5px; align-items: stretch; }
 /* The band between the radar and the speed: the hold's counts at its head (under the hold), then the link line, then the storm. */
 .ah-band { grid-column: 2; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
-.ah-radar { width: 59px; height: 59px; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, #0b2030 70%, transparent), var(--glass) 72%);
+.ah-radar { width: 59px; height: 59px; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, #0b2030 70%, transparent), color-mix(in srgb, var(--gk-plate-lo) 76%, transparent) 72%);
   border: 1px solid var(--edge); position: relative; overflow: hidden; transition: transform var(--gk-quick) var(--gk-pop); }
 .ah-radar:active { transform: scale(.94); }
 .ah-radar canvas { width: 100%; height: 100%; }
@@ -84,7 +85,7 @@
    While it is open the HUD rises over the controls (z 6): the Kalk and ability keys drew over the map (F21). */
 .ah-root:has(.ah-map) { z-index: 7; }
 .ah-map { pointer-events: auto; position: absolute; z-index: 6; top: calc(117px + var(--safe-top)); left: 9px; right: 47px; padding: 7px 9px 8px;
-  border-radius: 14px; border: 1px solid var(--edge-hi); background: color-mix(in srgb, #040912 88%, transparent);
+  border-radius: 3px; border: 1px solid var(--edge-hi); background: color-mix(in srgb, var(--gk-plate-lo) 92%, transparent);
   box-shadow: 0 18px 40px rgba(0,0,0,.55), inset 0 1px 0 color-mix(in srgb, #9fd8ff 10%, transparent); animation: ah-map-in .18s ease-out; }
 @keyframes ah-map-in { from { opacity: 0; translate: 0 -5px; scale: .98; } }
 .ah-map header { display: flex; align-items: center; gap: 7px; }
@@ -149,7 +150,7 @@
 .ah-map footer li i.is-belt { width: 10px; height: 10px; border-radius: 50%; background: radial-gradient(circle, rgba(109,140,255,.75), rgba(109,140,255,0) 72%); }
 .ah-map footer li i.is-dust { width: 10px; height: 10px; border-radius: 50%; background: radial-gradient(circle, rgba(201,164,110,.8), rgba(201,164,110,.2) 70%, transparent 72%); }
 .ah-map footer p { margin: 5px 0 0; font: var(--gk-t-floor)/1.3 var(--font-v2-ui); color: var(--color-v2-ink-2); }
-.ah-speed { grid-column: 3; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 10px; background: var(--glass); border: 1px solid var(--edge); }
+.ah-speed { grid-column: 3; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 3px; background: var(--glass); border: 1px solid var(--edge); }
 .ah-speed strong { font: 700 20px var(--font-v2-mono); font-stretch: var(--gk-display-stretch); font-variant-numeric: tabular-nums; line-height: 1; }
 .ah-speed small { font: var(--gk-t-floor) var(--font-v2-mono); letter-spacing: .06em; color: var(--color-v2-ink-2); margin-top: 2px; }
 .ah-speed em { margin-top: 4px; font: normal 700 var(--gk-t-floor) var(--font-v2-mono); letter-spacing: .06em; text-transform: uppercase; padding: 2px 5px; border-radius: 4px;
@@ -171,13 +172,13 @@
 .ah-storm i { flex: none; width: 7px; height: 7px; transform: rotate(45deg); background: var(--color-v2-asterium); animation: ah-storm-turn 2.4s ease-in-out infinite; }
 @keyframes ah-storm-turn { 50% { transform: rotate(135deg) scale(.8); } }
 .ah-link.is-online span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.ah-link.is-failed { position: absolute; max-width: none; pointer-events: auto; top: 40%; left: 14px; right: 14px; padding: 13px; flex-wrap: wrap; border-radius: 10px; background: var(--glass-hi); border: 1px solid var(--edge); }
+.ah-link.is-failed { position: absolute; max-width: none; pointer-events: auto; top: 40%; left: 14px; right: 14px; padding: 13px; flex-wrap: wrap; border-radius: 3px; background: var(--glass-hi); border: 1px solid var(--edge); }
 .ah-link.is-failed span { width: 100%; }
-.ah-link.is-failed button { min-height: 36px; padding: 0 13px; border-radius: 8px; border: 1px solid var(--self) !important; color: var(--self); }
+.ah-link.is-failed button { min-height: 36px; padding: 0 13px; border-radius: 3px; border: 1px solid var(--self) !important; color: var(--self); }
 .ah-link.is-reconnecting { color: var(--warn); }
 
 .ah-note { --tone: var(--self); position: absolute; top: calc(132px + var(--safe-top)); left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 29px);
-  display: grid; justify-items: center; gap: 2px; padding: 6px 13px 7px; border-radius: 10px; background: var(--glass-hi);
+  display: grid; justify-items: center; gap: 2px; padding: 6px 13px 7px; border-radius: 3px; background: var(--glass-hi);
   border: 1px solid color-mix(in srgb, var(--tone) 38%, transparent); box-shadow: 0 0 22px color-mix(in srgb, var(--tone) 14%, transparent);
   animation: ah-in .25s ease-out; text-align: center; }
 @keyframes ah-in { from { opacity: 0; transform: translate(-50%, -4px); } }
@@ -405,8 +406,8 @@
   color: var(--crystal); white-space: nowrap; line-height: 0; text-indent: -36px; letter-spacing: .04em; text-shadow: var(--ah-outline); text-transform: uppercase; }
 .ac-rail em[data-land] { background: var(--crystal); width: 7px; }
 .ac-action { --charge: 0; position: absolute; pointer-events: auto; touch-action: none; border-radius: 50% !important; display: grid; place-items: center;
-  background: radial-gradient(circle at 50% 35%, color-mix(in srgb, #12253a 82%, transparent), color-mix(in srgb, #050b14 85%, transparent)) !important;
-  border: 1px solid var(--edge-hi) !important; box-shadow: 0 6px 18px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.08);
+  background: radial-gradient(circle, var(--key, var(--gk-plate)) 54%, var(--gk-outline) 56%, color-mix(in srgb, var(--gk-plate-edge) 55%, var(--gk-plate)) 59% 64%, var(--gk-plate-hi) 66%, var(--gk-plate-lo)) !important;
+  border: 1px solid var(--gk-outline) !important; box-shadow: 0 3px 0 var(--gk-metal-shadow), inset 0 1px 0 color-mix(in srgb, var(--gk-ink) 22%, transparent);
   transition: transform .06s, box-shadow .15s; }
 .ac-action:active:not(:disabled) { transform: scale(.94); }
 /* FIRE and TURBO take their touches through the shared zone below them (one thumb, both keys). */
@@ -440,8 +441,7 @@
 .ac-action:disabled small { color: var(--warn); }
 /* Owner 2026-10-22: FIRE's centre at the stick's height (116 px up), where the right thumb lands without looking. */
 .ac-fire { right: 7px; bottom: calc(67px + var(--safe-bottom)); width: 76px; height: 76px;
-  background: radial-gradient(circle at 50% 35%, color-mix(in srgb, #4a1a1c 85%, transparent), color-mix(in srgb, #1a0607 90%, transparent)) !important;
-  border-color: color-mix(in srgb, var(--hostile) 55%, transparent) !important; color: #ffd7cf; box-shadow: 0 0 22px color-mix(in srgb, var(--hostile) 25%, transparent), inset 0 1px 0 rgba(255,255,255,.1); }
+  --key: color-mix(in srgb, var(--gk-hostile-lo) 55%, var(--gk-plate-lo)); color: #ffd7cf; }
 /* FIRE's ring is the magazine: full round a full load, it empties as the rounds go (owner 2026-10-21). */
 .ac-fire .ac-ring circle { stroke: #ffb4a4; stroke-width: 2.5; opacity: .85; filter: drop-shadow(0 0 3px var(--hostile)); }
 .ac-fire.is-locked { border-color: var(--self) !important; color: #dffff9; box-shadow: 0 0 26px color-mix(in srgb, var(--self) 45%, transparent); }
@@ -469,7 +469,7 @@
  * pilot first, then the nearest friends, each with its hull. The bar under the title runs the window down.
  */
 .ac-aim-tray { --sig: #7cf0a8; position: absolute; right: 52px; bottom: calc(209px + var(--safe-bottom)); width: 158px; pointer-events: auto; touch-action: none;
-  display: grid; gap: 4px; padding: 7px; border-radius: 12px; background: color-mix(in srgb, #050b14 88%, transparent);
+  display: grid; gap: 4px; padding: 7px; border-radius: 3px; background: color-mix(in srgb, var(--gk-plate-lo) 92%, transparent);
   border: 1px solid color-mix(in srgb, var(--sig) 45%, transparent); box-shadow: 0 10px 26px rgba(0,0,0,.45), 0 0 18px color-mix(in srgb, var(--sig) 16%, transparent);
   animation: ah-in .16s ease-out; }
 .ac-aim-tray[data-ship='muhafiz'] { --sig: #7fd7ff; }
@@ -485,7 +485,7 @@
   background: rgba(255,255,255,.05); border: 1px solid var(--edge); }
 .ac-aim-close svg { width: 9px; height: 9px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
 .ac-aim-chip { --hp: 1; position: relative; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 6px; min-height: 32px;
-  padding: 0 8px 3px 6px; border-radius: 9px; overflow: hidden; text-align: left; color: var(--color-v2-ink);
+  padding: 0 8px 3px 6px; border-radius: 3px; overflow: hidden; text-align: left; color: var(--color-v2-ink);
   background: rgba(255,255,255,.045); border: 1px solid var(--edge); }
 .ac-aim-chip:active { transform: scale(.97); background: color-mix(in srgb, var(--sig) 16%, transparent); }
 .ac-aim-chip.is-self { border-color: color-mix(in srgb, var(--sig) 50%, transparent); background: color-mix(in srgb, var(--sig) 10%, transparent); }
@@ -537,7 +537,7 @@
   .ab-keys dd { margin: 0; font-size: 11px; color: var(--color-v2-ink-2); }
 }
 .ac-land { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(218px + var(--safe-bottom)); pointer-events: auto; min-width: 67px; height: 32px; padding: 0 13px;
-  border-radius: 19px !important; font: 700 11px var(--font-v2-ui) !important; letter-spacing: .08em; text-transform: uppercase;
+  border-radius: 3px !important; font: 700 11px var(--font-v2-mono) !important; letter-spacing: .08em; text-transform: uppercase;
   background: color-mix(in srgb, var(--crystal) 18%, #061220) !important; border: 1px solid color-mix(in srgb, var(--crystal) 60%, transparent) !important;
   color: #dff4ff !important; box-shadow: 0 0 18px color-mix(in srgb, var(--crystal) 30%, transparent); animation: ah-in .2s ease-out; }
 .ac-land.is-takeoff { position: absolute; overflow: hidden; background: color-mix(in srgb, var(--self) 14%, #061220) !important; border-color: color-mix(in srgb, var(--self) 60%, transparent) !important; }

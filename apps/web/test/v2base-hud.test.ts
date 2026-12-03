@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { settleDoc, starterBase, type BaseDoc } from '@astera/rules/base2d';
 import { baseViewSchema, type BaseViewWire } from '../src/api/v2Schemas.js';
-import { hudOf, layoutMoment, serverClock, busyIds, nextChange, timeLeft } from '../src/v2base/hudModel.js';
+import { baseStock, hudOf, layoutMoment, serverClock, busyIds, nextChange, timeLeft } from '../src/v2base/hudModel.js';
 
 /**
  * v2 STEP 4.3 (notebook §10.7, EN-21). The base HUD reads the base the server sent, settled on
@@ -24,6 +24,14 @@ describe('v2 base HUD', () => {
     expect(hud.builders).toEqual({ idle: 1, total: 1 });
     expect(hud.shieldLeftMs).toBe(0);
     expect(hud.km).toBe(1);
+  });
+
+  it('gives the shell’s one top bar its stores: the same bar on the galaxy and on the base (K5)', () => {
+    const stock = baseStock(hudOf(view(starterBase(T0)), T0));
+    expect(Object.keys(stock)).toEqual(['alloy', 'crystal', 'deuterium']);
+    expect(stock.alloy.value).toBe(750);
+    expect(stock.alloy.cap).toBeGreaterThan(0);
+    expect(baseStock({ ...hudOf(view(starterBase(T0)), T0), resources: [] }).deuterium).toEqual({ value: 0, cap: 0 });
   });
 
   it('a resource the base can neither hold nor has stays out of the bar until its storage stands', () => {

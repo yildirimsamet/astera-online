@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Panel } from '../../src/screens/GalaxyView.js';
 import type { StarterTutorial } from '../../src/starter/tutorial/useStarterTutorial.js';
+import { BaseGameContext, BaseScreenContext, type BaseGame } from '../../src/v2base/baseGame.js';
 import { GameShell } from '../../src/v2/shell/GameShell.js';
 
 /**
@@ -315,6 +316,25 @@ describe('the v2 shell', () => {
     panel = null;
     await userEvent.click(screen.getByRole('button', { name: 'tab galaxy' }));
     expect(screen.getByText('home 1 worlds 0')).toBeInTheDocument();
+  });
+
+  /** K5 (owner 2026-12-04): the base is a place in this shell, so its dock stands there too. */
+  it('draws the base under its dock, leaves it for the galaxy by the tab, and steps aside for hands on the field', async () => {
+    const game: BaseGame = { raids: [], attack: vi.fn(), abort: vi.fn(), aborting: null, watch: vi.fn(), openBase: vi.fn(), toGalaxy: vi.fn(), onBase: true, openStore: vi.fn(), handsOn: false };
+    const on = (value: BaseGame) => (
+      <BaseGameContext.Provider value={value}>
+        <BaseScreenContext.Provider value={<p>the base</p>}>
+          <GameShell commander="Samet" panel="planet" onPanel={onPanel} onFocusPlanet={vi.fn()} onFocusCraft={vi.fn()} galaxy={() => null} />
+        </BaseScreenContext.Provider>
+      </BaseGameContext.Provider>
+    );
+    const { rerender } = render(on(game));
+    expect(screen.getByText('the base')).toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: 'dock base' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'tab galaxy' }));
+    expect(game.toGalaxy).toHaveBeenCalledTimes(1);
+    rerender(on({ ...game, handsOn: true }));
+    expect(screen.queryByRole('navigation')).toBeNull();
   });
 
   it('opens the fleet page from the dock and lights Fleet', async () => {

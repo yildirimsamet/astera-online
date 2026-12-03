@@ -35,6 +35,18 @@ export function hudOf(view: BaseViewWire, now: number): V2Hud {
   };
 }
 
+/** The top bar's stores, by the name the bar gives them (v1's `WorksResource`). */
+export const STORE = { alloy: 'ALLOY', crystal: 'CRYSTAL', deuterium: 'DEUTERIUM' } as const satisfies Record<string, StoredResource>;
+
+/** The base's stores as the shell's top bar reads them. */
+export function baseStock(hud: Pick<V2Hud, 'resources'>): Record<keyof typeof STORE, { value: number; cap: number }> {
+  const of = (id: StoredResource) => {
+    const held = hud.resources.find((r) => r.id === id);
+    return { value: held?.amount ?? 0, cap: held?.cap ?? 0 };
+  };
+  return { alloy: of('ALLOY'), crystal: of('CRYSTAL'), deuterium: of('DEUTERIUM') };
+}
+
 /** What each store has room for now. */
 export function roomOf(view: BaseViewWire, now: number): Record<StoredResource, number> {
   const doc = settleDoc(view.doc, Math.max(now, view.doc.econ.settledAt));

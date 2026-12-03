@@ -1,18 +1,19 @@
 import { useQuery } from '@tanstack/react-query';
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { GRID, applyCommand, footprintOf, isBaseItemType, layoutOf, levelsOf, nextDockPrice, settleDoc, type BaseCommand, type BaseItemType, type StoredResource } from '@astera/rules/base2d';
 import { useApi } from '../api/context.js';
 import { usePending } from '../api/queries.js';
 import { keys } from '../api/keys.js';
-import { ActionRow, ActionTile, Banner, Chip, ContextCard, CostLine, Dialog, GameButton, ResourceHud, RoundButton, StatusChip, TimerPlate, type HudResource } from '../game-ui/index.js';
+import { ActionRow, ActionTile, Banner, Chip, ContextCard, CostLine, Dialog, GameButton, RoundButton, StatusChip, TimerPlate } from '../game-ui/index.js';
 import { haptic } from '../lib/haptics.js';
 import { playSound } from '../lib/sound.js';
-import { full, stock as figure } from '../lib/format.js';
+import { full } from '../lib/format.js';
 import { countdown } from '../lib/time.js';
 import { useAppScreen } from '../lib/appHeight.js';
 import { LoadingScreen } from '../shell/LoadingScreen.js';
-import { RESOURCE_ART, V2_ART } from '../ui/assets.js';
+import { V2_ART } from '../ui/assets.js';
 import { BaseScene } from './BaseScene.js';
 import { BuildingActions } from './BuildingActions.js';
 import type { ActionId } from './actionModel.js';
@@ -61,16 +62,9 @@ import { busyIds, hudOf, layoutMoment, nextChange, serverClock, timeLeft } from 
 import './v2base.css';
 
 /**
- * THE v2 GAME (notebook §10.7, step 4.3). The commander's base fills the screen; the bar above
- * holds the three stores and gems, and the line under it the Command Center, trophies, free
- * builder drones and the shield. The phone settles the base each second (EN-21).
+ * THE v2 GAME (notebook §10.7, step 4.3). The commander's base fills the screen under the shell's own bar, tools and
+ * dock (K5); the line under the bar holds the Command Center, trophies, free builder drones and the shield. The phone settles the base each second (EN-21).
  */
-const PILL = {
-  ALLOY: { art: RESOURCE_ART.alloy, tone: 'alloy', label: 'statusBar.alloyLabel' },
-  CRYSTAL: { art: RESOURCE_ART.crystal, tone: 'crystal', label: 'statusBar.crystalLabel' },
-  DEUTERIUM: { art: RESOURCE_ART.deuterium, tone: 'deut', label: 'statusBar.deuteriumLabel' },
-} as const;
-
 const RESOURCE_NAME = { ALLOY: 'alloy', CRYSTAL: 'crystal', DEUTERIUM: 'deuterium' } as const;
 
 const LESSONS: readonly TutorialStep[] = ['DOCK', 'TOWER', 'COLLECT', 'PRACTICE', 'KM2'];
@@ -90,9 +84,14 @@ const ARMS = {
 } as const;
 const isArms = (type: string): type is keyof typeof ARMS => Object.hasOwn(ARMS, type);
 
-export function V2Shell({ shown, onGalaxy }: {
+export function V2Shell({ shown, story, onStory, onGalaxy, onHands }: {
   /** On screen; else kept ready behind the galaxy. */
   shown: boolean;
+  /** The store whose page is open, asked for on the top bar. */
+  story: StoredResource | null;
+  onStory: (story: StoredResource | null) => void;
+  /** Placing, carrying or editing: the hands are on the field and the shell's dock stands aside. */
+  onHands: (busy: boolean) => void;
   onGalaxy: () => void;
 }) {
   useAppScreen();
@@ -138,7 +137,6 @@ export function V2Shell({ shown, onGalaxy }: {
   const [raising, setRaising] = useState<string | null>(null);
   const [finishing, setFinishing] = useState<string | null>(null);
   const [buildersOpen, setBuildersOpen] = useState(false);
-  const [story, setStory] = useState<StoredResource | null>(null);
   const [focus, setFocus] = useState<Focus | null>(null);
   const [info, setInfo] = useState<{ type: string; level: number } | null>(null);
   const [raidOpen, setRaidOpen] = useState(false);
@@ -179,14 +177,16 @@ export function V2Shell({ shown, onGalaxy }: {
     if (shown) { if (!came.current) void refetch(); came.current = true; return; }
     came.current = false;
     carried.current = null;
-    for (const clear of [setSelectedId, setPicked, setRow, setDraft, setArmyTab, setArming, setPlacing, setCarried, setRaising, setFinishing, setStory, setFocus, setInfo, setRefusal]) clear(null);
+    for (const clear of [setSelectedId, setPicked, setRow, setDraft, setArmyTab, setArming, setPlacing, setCarried, setRaising, setFinishing, onStory, setFocus, setInfo, setRefusal]) clear(null);
     for (const close of [setShopOpen, setBuildersOpen, setRaidOpen, setLogOpen, setPracticing]) close(false);
-  }, [shown, refetch]);
+  }, [shown, refetch, onStory]);
   useEffect(() => {
     if (!refusal) return;
     const timer = window.setTimeout(() => { setRefusal(null); }, 2600);
     return () => { window.clearTimeout(timer); };
   }, [refusal]);
+  const busyHands = placing !== null || carry !== null || draft !== null;
+  useEffect(() => { onHands(busyHands); }, [onHands, busyHands]);
 
   if (!data) {
     if (!shown) return null;
@@ -397,7 +397,8 @@ export function V2Shell({ shown, onGalaxy }: {
   const ending = finishing === null ? null : cardOf(settled, finishing, now);
   const mine = myRaids(raids)[0] ?? null;
   const mineStatus = mine && raidStatus(mine, now);
-  if (practicing) return <PracticeRaidScreen onDone={() => { setPracticing(false); learn({ practiced: true }); }} />;
+  // A battle's screen of its own, over the shell's bar and dock.
+  if (practicing) return createPortal(<PracticeRaidScreen onDone={() => { setPracticing(false); learn({ practiced: true }); }} />, document.body);
   const lesson = tutorialOn() ? tutorialStep(settled, flags) : null;
   const flyable = readyArmy(settled);
   const parked = parkedShips(standing, settled.army, flyable);
@@ -405,20 +406,6 @@ export function V2Shell({ shown, onGalaxy }: {
   const markType = calm && lesson ? LESSON_MARK[lesson] : null;
   const marked = markType ? items.find((i) => i.type === markType) ?? null : null;
   const have = { alloy: settled.econ.resources.ALLOY, crystal: settled.econ.resources.CRYSTAL, deuterium: settled.econ.resources.DEUTERIUM, gem: settled.econ.gems };
-  const pills: HudResource[] = [
-    ...hud.resources.map((r): HudResource => ({
-      id: r.id, art: PILL[r.id].art, amount: figure(r.amount), tone: PILL[r.id].tone,
-      store: r.cap > 0 ? Math.min(1, r.amount / r.cap) : 0,
-      label: t(r.amount >= r.cap ? 'meter.full' : 'meter.reading', { resource: t(PILL[r.id].label), value: full(r.amount), cap: full(r.cap) }),
-      onPress: () => { setStory(r.id); },
-    })),
-    { id: 'GEMS', art: V2_ART.gem, amount: full(hud.gems), tone: 'gem', label: t('base2.gems', { value: full(hud.gems) }) },
-  ];
-  const barOf = (items: readonly HudResource[]) => (
-    <header className="gk-hudbar v2-base__bar" data-slim="">
-      <div className="min-w-0 flex-1"><ResourceHud items={items} /></div>
-    </header>
-  );
   const toast = refusal && (
     <div className="v2-base__toast">
       <Banner variant="toast" tone="warn" glyph="warn" title={t(`base2.refuse.${refusalKey(refusal.code)}`, { km: refusal.params?.km ?? '' })} />
@@ -443,7 +430,7 @@ export function V2Shell({ shown, onGalaxy }: {
   );
   const orders = raidOpen && mine && <RaidSheet raid={mine} now={now} onRefused={onRefused} onAttack={() => { setRaidOpen(false); game?.attack(mine); }} onClose={() => { setRaidOpen(false); }} />;
   return (
-    <div className="v2-base" data-away={!shown}>
+    <div className="v2-base" data-away={!shown} data-hands={busyHands}>
       <BaseScene awake={shown} items={standing} focus={focus} busy={busyIds(settled, now)} live={live} motion={motion} selected={selected ?? marked} alsoSelected={rowItems} movable={chosen.length > 0}
         flagged={trouble ? items.filter((i) => trouble.has(i.id) && !carriedIds.has(i.id)) : []} ghost={ghost} grid={ghost !== null || draft !== null} hands={hands}>
         {parked.length > 0 && <Suspense fallback={null}><ParkedFleet parked={parked} /></Suspense>}
@@ -451,7 +438,6 @@ export function V2Shell({ shown, onGalaxy }: {
         {!ghost && !draft && <Suspense fallback={null}><MachineLayer raised={raised} cleared={cleared} machines={machines} marks={marks} items={items} now={now} onCollect={collect} chosen={selected?.id} /></Suspense>}
       </BaseScene>
       <ArrivalCurtain />
-      {barOf(pills)}
       <div className="v2-base__chips">
         <StatusChip glyph="home" tone="self" label={t('base2.km', { level: hud.km })} value={String(hud.km)} />
         <StatusChip glyph="star" art={V2_ART.trophy} tone="info" label={t('base2.trophies', { value: full(hud.trophies) })} value={full(hud.trophies)} />
@@ -484,7 +470,6 @@ export function V2Shell({ shown, onGalaxy }: {
       )}
       {calm && (
         <div className="v2-base__left">
-          <RoundButton art={V2_ART.galaxy} label={t('base2.galaxy.open')} onPress={leave} />
           <RoundButton art={V2_ART.log} label={t('base2.log.open')} count={unseen} onPress={openLog} />
           <RoundButton art={V2_ART.army} label={t('base2.army.open')} onPress={() => { setArmyTab('SHIPYARD'); }} />
           <ActionTile big art={V2_ART.attack} tone="danger" label={t('base2.raid.open')} spoken={`${t('base2.raid.open')} · ${t('base2.raid.army', flyable)}`}
@@ -506,14 +491,14 @@ export function V2Shell({ shown, onGalaxy }: {
             if (layoutLocked(raids)) { onRefused({ code: 'ENEMY_IN_ORBIT' }); return; }
             setSelectedId(null); setDraft({});
           }} />
-          <ActionTile big art={V2_ART.build} tone="self" label={t('base2.shop.open')} news={news}
+          <ActionTile big art={V2_ART.build} tone="action" label={t('base2.shop.open')} news={news}
             {...(news > 0 ? { spoken: `${t('base2.shop.open')} · ${t('base2.shop.news', { count: news })}` } : {})} onPress={() => { setShopOpen(true); }} />
         </div>
       )}
       {info && isBaseItemType(info.type) && <InfoSheet type={info.type} level={info.level} onClose={() => { setInfo(null); }} />}
       {buildersOpen && <BuilderSheet doc={settled} now={now} idle={hud.builders.idle} held={have} gems={settled.econ.gems} onCommand={send} onGo={go} onClose={() => { setBuildersOpen(false); }} />}
-      {story && <ResourceSheet resource={story} doc={settled} machines={machines} onClose={() => { setStory(null); }}
-        onCollect={() => { const from = document.querySelector(`[data-pill="${story}"]`)?.getBoundingClientRect(); setStory(null); if (from) collectAll(story, from); }} />}
+      {story && <ResourceSheet resource={story} doc={settled} machines={machines} onClose={() => { onStory(null); }}
+        onCollect={() => { const from = document.querySelector(`[data-pill="${RESOURCE_NAME[story]}"]`)?.getBoundingClientRect(); onStory(null); if (from) collectAll(story, from); }} />}
       {shopOpen && <ShopSheet doc={settled} held={have} onChoose={choose} onClose={() => { setShopOpen(false); }} />}
       {draft && !placing && (
         <div className="v2-base__card">

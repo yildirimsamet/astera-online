@@ -59,13 +59,14 @@ export const RESOURCE_ART = {
 } as const;
 
 const ui = (name: string): string => `/assets/v2base/ui/${name}.webp`;
-/** The v2 interface's painted icons, one hand (agy, 2026-12-03): what a press does, what a battle earned, where to go. */
+const house = (name: string): string => `/assets/ui/icons/${name}.webp`;
+/** The v2 interface's painted icons: what a press does, what a battle earned, where to go. A place the galaxy already draws wears its icon (K5). */
 export const V2_ART = {
   gem: ui('gem'), trophy: ui('trophy'),
   info: ui('info'), upgrade: ui('upgrade'), finish: ui('finish'), clear: ui('clear'), row: ui('row'),
-  army: ui('army'), research: ui('research'), garrison: ui('garrison'), repair: ui('repair'), weapons: ui('weapons'), ramp: ui('ramp'),
-  attack: ui('attack'), build: ui('build'), log: ui('log'), layout: ui('layout'), clan: ui('clan'),
-  base: ui('base'), galaxy: ui('galaxy'), universe: ui('universe'),
+  army: house('cos-ship'), research: house('nav-research'), garrison: ui('garrison'), repair: ui('repair'), weapons: ui('weapons'), ramp: ui('ramp'),
+  attack: ui('attack'), build: ui('build'), log: ui('log'), layout: ui('layout'),
+  universe: ui('universe'),
   star: ui('star'), starEmpty: ui('star-empty'), victory: ui('victory'), defeat: ui('defeat'),
 } as const;
 

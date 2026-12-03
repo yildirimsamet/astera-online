@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { DockTab } from '../../lib/dock.js';
 import { DESK_QUERY, useMedia } from '../../lib/media.js';
 import { shortcutOf } from '../../lib/shortcuts.js';
@@ -28,6 +28,7 @@ import { OutlineHost } from './OutlineHost.js';
 import { RecallHost } from '../../brand/RecallHost.js';
 import { useAttentionBusy } from '../../shell/attention/store.js';
 import { useAppScreen } from '../../lib/appHeight.js';
+import { BaseScreenContext, useBaseGame } from '../../v2base/baseGame.js';
 
 /** Open a page: the panel, its shelf, the report, the row — as the app's router takes it. */
 export type ShellRoute = (
@@ -108,6 +109,8 @@ export function GameShell({ accountId, commander, panel, onPanel, onFocusPlanet,
   const gate = useStarterGate();
   useVesselMilestones();
   const say = useToast();
+  const game = useBaseGame();
+  const baseScreen = useContext(BaseScreenContext);
   const desk = useMedia(DESK_QUERY);
   const top = useRef<HTMLDivElement>(null);
   const [topHeight, setTopHeight] = useState<number | null>(null);
@@ -235,6 +238,8 @@ export function GameShell({ accountId, commander, panel, onPanel, onFocusPlanet,
         return;
       case 'galaxy':
         clearPages();
+        // On a v2 server the base is a place, not a page: closing pages alone would land back on it.
+        game?.toGalaxy();
         return;
       case 'fleet':
         clearPages();
@@ -276,7 +281,7 @@ export function GameShell({ accountId, commander, panel, onPanel, onFocusPlanet,
       className="v2-shell relative z-10 flex h-dvh flex-col overflow-hidden bg-v2-void"
       {...(topHeight === null ? {} : { style: { '--v2-top-h': `${String(topHeight)}px` } as CSSProperties })}
     >
-      <div ref={top} className="shrink-0">
+      <div ref={top} className={`shrink-0${game?.onBase ? ' relative z-[36]' : ''}`}>
       <HudTop
         commander={commander}
         onCommander={() => { route('menu'); }}
@@ -289,6 +294,7 @@ export function GameShell({ accountId, commander, panel, onPanel, onFocusPlanet,
         onNow={setNowOpen}
         onFocusCraft={onFocusCraft}
         galaxy={panel === null && !bell && !chatOpen && !fleetOpen}
+        onBase={game?.onBase === true}
         {...(desk ? { tabs: dock } : {})}
       />
       </div>
@@ -314,7 +320,9 @@ export function GameShell({ accountId, commander, panel, onPanel, onFocusPlanet,
         )}
         <main className="relative min-w-0 flex-1">
           {galaxy({ homeRequest, worldsRequest, centerRequest, clearRequest, onPanel: route, onOpenChat: openChat, onOpenBell: () => { openBell('signals'); } })}
-          {!desk && <div className="absolute inset-x-0 bottom-0 z-50">{dock}</div>}
+          {baseScreen}
+          {/* The hands on the base's field need the foot of it: the dock stands aside. */}
+          {!desk && game?.handsOn !== true && <div className="absolute inset-x-0 bottom-0 z-50">{dock}</div>}
         </main>
       </div>
 
