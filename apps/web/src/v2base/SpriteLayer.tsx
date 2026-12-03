@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { phaseOf, type SceneItem } from './baseView.js';
 import { FLAT, LAYER } from './Ground.js';
 import type { Motion } from './machines.js';
+import type { SpriteSheet } from './spriteArt.generated.js';
 import { UNIT, bySheet, lookOf, sheetOf, type Live, type Look, type MaskOf } from './spriteModel.js';
 
 /**
@@ -111,6 +112,20 @@ const FRAGMENT = /* glsl */`
 
 /** `--gk-self`: the chosen thing's outline. */
 const CHOSEN = '#e9fffb';
+
+/**
+ * One sheet's paint. Both faces: a gun facing right is its left-facing painting mirrored, and a mirrored
+ * quad's corners run the other way round, so dropping back faces would drop every right-facing gun.
+ */
+export function sheetMaterial(map: THREE.Texture, spec: SpriteSheet | undefined, time: { value: number }): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    vertexShader: VERTEX, fragmentShader: FRAGMENT, alphaToCoverage: true, side: THREE.DoubleSide,
+    uniforms: {
+      uMap: { value: map }, uTime: time, uUnit: { value: UNIT }, uChosen: { value: new THREE.Color(CHOSEN) },
+      uSheet: { value: new THREE.Vector2(...(spec?.sheet ?? [1, 1])) }, uCell: { value: new THREE.Vector2(...(spec?.cell ?? [1, 1])) }, uFoot: { value: new THREE.Vector2(...(spec?.foot ?? [0, 0])) },
+    },
+  });
+}
 const MODE = { still: 0, on: 1, off: 2 } as const;
 
 export function SpriteLayer({ items, ...rest }: Props) {
@@ -154,14 +169,7 @@ function Sheet({ name, items, live, selectedId = null, lifted = false, motion }:
     const at = attr('aAt', 3);
     items.forEach((item, i) => { at.setXYZ(i, item.wx, 0, item.wz); });
     g.instanceCount = items.length;
-    const m = new THREE.ShaderMaterial({
-      vertexShader: VERTEX, fragmentShader: FRAGMENT, alphaToCoverage: true,
-      uniforms: {
-        uMap: { value: map }, uTime: time.current, uUnit: { value: UNIT }, uChosen: { value: new THREE.Color(CHOSEN) },
-        uSheet: { value: new THREE.Vector2(...(spec?.sheet ?? [1, 1])) }, uCell: { value: new THREE.Vector2(...(spec?.cell ?? [1, 1])) }, uFoot: { value: new THREE.Vector2(...(spec?.foot ?? [0, 0])) },
-      },
-    });
-    return { geometry: g, material: m, frame: attr('aFrame', 2), form: attr('aForm', 4), mood: attr('aMood', 4) };
+    return { geometry: g, material: sheetMaterial(map, spec, time.current), frame: attr('aFrame', 2), form: attr('aForm', 4), mood: attr('aMood', 4) };
   }, [items, map, spec]);
   useLayoutEffect(() => () => { geometry.dispose(); material.dispose(); }, [geometry, material]);
   useLayoutEffect(() => { const image: unknown = map.image; if (image instanceof HTMLImageElement || image instanceof ImageBitmap) keepMask(name, image); }, [map, name]);

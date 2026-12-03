@@ -2,7 +2,9 @@ import { existsSync } from 'node:fs';
 import { itemArt } from '../src/v2base/art.js';
 import { describe, expect, it } from 'vitest';
 import { footprintOf, isBaseItemType, levelsOf, settleDoc, starterBase, storageCapacity, type BaseDoc } from '@astera/rules/base2d';
+import * as THREE from 'three';
 import { sceneItems, type SceneItem } from '../src/v2base/baseView.js';
+import { sheetMaterial } from '../src/v2base/SpriteLayer.js';
 import { SPRITES, type SpriteSheet } from '../src/v2base/spriteArt.generated.js';
 import { machinesOf } from '../src/v2base/machines.js';
 import { spriteLive } from '../src/v2base/spriteLive.js';
@@ -75,6 +77,14 @@ describe('v2 sprites: which frame', () => {
       expect(sheet.foot[0], name).toBe(sheet.cell[0] / 2);
       expect(sheet.cell[0] / 2, name).toBeGreaterThanOrEqual(sheet.half * 0.95);
     }
+  });
+});
+
+describe('v2 sprites: a mirrored painting is drawn', () => {
+  // A gun facing right is its left-facing painting mirrored: the quad's corners run the other way round,
+  // so a material that drops back faces would drop every right-facing gun (found 2026-12-03: Zıpkın, Tabya).
+  it('draws both faces of its quad', () => {
+    expect(sheetMaterial(new THREE.Texture(), ART.HARPOON, { value: 0 }).side).toBe(THREE.DoubleSide);
   });
 });
 
