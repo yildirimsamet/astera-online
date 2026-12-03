@@ -79,6 +79,14 @@ describe('v2 base kit', () => {
     for (const m of Object.values(KIT_FX)) check(m.node, 1);
   });
 
+  it('a wall is a slim post (the field between posts is drawn by the scene)', () => {
+    expect(KIT_MODELS.ENERGY_WALL[0]?.source).toContain('platform-barrier-pillar-01');
+    const { min, max } = worldBounds(readGlb(KIT), 'ENERGY_WALL');
+    expect(Math.max(max[0]! - min[0]!, max[2]! - min[2]!)).toBeLessThanOrEqual(0.34);
+    expect(max[1]! - min[1]!).toBeGreaterThan(0.8);
+    expect(max[1]! - min[1]!).toBeLessThan(1);
+  });
+
   it('the fleet kit holds every ship, one tile long at most, light enough for a hundred on the field', () => {
     const kit = readGlb('public/assets/v2base/fleet-kit.glb');
     for (const type of SHIP_TYPES) {

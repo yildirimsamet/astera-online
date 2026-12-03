@@ -12,6 +12,7 @@ import { SpriteLayer, maskAt, type SpriteLive } from './SpriteLayer.js';
 import { lookOf, pickItem, roofOf } from './spriteModel.js';
 import { borderRocks, rockQuads } from './terrain.js';
 import { ATLAS, BASE_KIT, isMesh, meshopt } from './useKitMesh.js';
+import { WallField } from './WallField.js';
 
 /**
  * THE 3D BASE (owner 2026-12-02: tilted orthographic camera, Synty kit). The camera looks down
@@ -75,6 +76,7 @@ export function BaseScene({ items, selected = null, alsoSelected = [], flagged =
         <Land seed={LAND_SEED} />
       </Suspense>
       <Slabs items={models} />
+      <WallField items={items} />
       {selected && !held && <Footprint x={selected.wx} z={selected.wz} size={selected.size} color={MARK.self} fill={0.22} arrows={onGrab !== undefined} />}
       {!held && alsoSelected.map((a) => <Footprint key={a.id} x={a.wx} z={a.wz} size={a.size} color={MARK.self} fill={0.22} />)}
       {flagged.map((a) => <Footprint key={`bad:${a.id}`} x={a.wx} z={a.wz} size={a.size} color={MARK.bad} fill={0.45} />)}

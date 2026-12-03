@@ -43,8 +43,9 @@ const ATLAS = {
   worlds: 'textures/polygon-scifi-worlds/polygonscifiworlds--textures--alts--polygonscifiworlds-01-a.png',
   space: 'textures/polygon-scifi-space/textures--polygonscifispace-texture-01-a.png',
 };
-/** How much of its footprint a model may cover, and how tall it may stand (in footprints). */
-const FILL = { WALL: 1, OTHER: 0.86 };
+/** How much of its footprint a model may cover, and how tall it may stand (in footprints). A wall is a
+ * slim post: the scene draws the field between two posts (`WallField`). */
+const FILL = { WALL: 1, POST: 0.32, OTHER: 0.86 };
 const MAX_HEIGHT = 1.5;
 
 const materials = { worlds: new T.MeshStandardMaterial({ name: 'worlds' }), space: new T.MeshStandardMaterial({ name: 'space' }) };
@@ -82,7 +83,7 @@ const scene = new T.Scene();
 const sources = [];
 for (const [type, models] of Object.entries(KIT_MODELS)) {
   for (const m of models) {
-    scene.add(await build(m.node, m.source, footprintOf(type), type === 'ENERGY_WALL' ? FILL.WALL : FILL.OTHER));
+    scene.add(await build(m.node, m.source, footprintOf(type), type === 'ENERGY_WALL' ? FILL.POST : FILL.OTHER));
     sources.push([m.node, m.source]);
   }
 }

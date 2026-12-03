@@ -26,7 +26,7 @@ export const KIT_MODELS: Readonly<Record<BaseItemType, readonly KitModel[]>> = {
   RESEARCH_LAB: one('RESEARCH_LAB', W('bld-pod-research-05')),
   BUILDER_DOCK: one('BUILDER_DOCK', W('bld-pod-hab-small-01')),
   GARRISON_BAY: one('GARRISON_BAY', W('bld-corp-barracks-01')),
-  ENERGY_WALL: one('ENERGY_WALL', W('bld-corp-wall-01-half-01')),
+  ENERGY_WALL: one('ENERGY_WALL', W('bld-platform-barrier-pillar-01')),
   BASTION: [
     { node: 'BASTION_1', from: 0, source: S('prop-turret-base-single-01') },
     { node: 'BASTION_4', from: 4, source: S('prop-turret-base-single-03') },
