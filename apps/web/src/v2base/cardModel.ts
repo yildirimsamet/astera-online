@@ -18,6 +18,8 @@ export interface Card {
   next: { level: number; km: number; cost: number; resource: string; seconds: number; refusal: string | null } | null;
   collect: { resource: StoredResource; amount: number } | null;
   clear: { cost: number; resource: StoredResource; seconds: number; refusal: string | null } | null;
+  /** A whole row of walls chosen at once: their ids, in line order. */
+  row?: readonly string[];
 }
 
 const refusalOf = (doc: BaseDoc, cmd: BaseCommand, now: number): string | null => {
@@ -52,4 +54,46 @@ export function cardOf(doc: BaseDoc, id: string, now: number): Card | null {
     collect: resource !== undefined && held > 0 ? { resource, amount: held } : null,
     clear: null,
   };
+}
+
+type Axis = 'x' | 'y';
+
+/**
+ * A ROW OF WALLS (comparison row 21; CoC's "select row"): the unbroken line of walls of the tapped
+ * one's level through it, along `axis`, or along the longer line when `axis` is null (x on a tie).
+ */
+export function wallRow(doc: BaseDoc, id: string, axis: Axis | null): { ids: string[]; axis: Axis } | null {
+  const wall = doc.econ.buildings.find((b) => b.id === id && b.type === 'ENERGY_WALL');
+  const at = doc.placed[id];
+  if (!wall || !at) return null;
+  const same = new Map<string, string>();
+  for (const b of doc.econ.buildings) {
+    const p = doc.placed[b.id];
+    if (b.type === 'ENERGY_WALL' && b.level === wall.level && p) same.set(`${String(p.x)},${String(p.y)}`, b.id);
+  }
+  const line = (dx: number, dy: number): string[] => {
+    const out = [id];
+    for (const step of [-1, 1]) {
+      for (let k = 1; ; k++) {
+        const next = same.get(`${String(at.x + dx * k * step)},${String(at.y + dy * k * step)}`);
+        if (next === undefined) break;
+        if (step < 0) out.unshift(next); else out.push(next);
+      }
+    }
+    return out;
+  };
+  const xs = line(1, 0);
+  const ys = line(0, 1);
+  const pick = axis ?? (ys.length > xs.length ? 'y' : 'x');
+  return { ids: pick === 'x' ? xs : ys, axis: pick };
+}
+
+/** The card of a chosen row: its walls' level, the whole row's price, and what the rules say of it. */
+export function rowCardOf(doc: BaseDoc, tapped: string, ids: readonly string[], now: number): Card | null {
+  const first = cardOf(doc, tapped, now);
+  if (first?.kind !== 'WALL') return null;
+  const next = first.next && {
+    ...first.next, cost: first.next.cost * ids.length, refusal: refusalOf(doc, { kind: 'UPGRADE_ROW', ids }, now),
+  };
+  return { ...first, next, row: ids };
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { levelsOf, settleDoc, starterBase, type BaseDoc } from '@astera/rules/base2d';
-import { machinesOf, popStretch, raisedSince, selectHop, workMotion, type MachineState } from '../src/v2base/machines.js';
+import { machinesOf, type MachineState, noteOnce, popStretch, raisedSince, selectHop, workMotion } from '../src/v2base/machines.js';
 
 /**
  * WHAT EVERY MACHINE IS DOING, READ AT A GLANCE (owner 2026-12-02: "çalışıyor mu? dolu mu? durdu
@@ -114,5 +114,17 @@ describe('v2 a tapped building answers (docs/v2-ux-karsilastirma row 14)', () =>
     expect(selectHop(110)).toBeLessThanOrEqual(1.1);
     expect(selectHop(220)).toBe(1);
     expect(selectHop(5000)).toBe(1);
+  });
+});
+
+describe('v2 level notes (a row of walls raised at once)', () => {
+  it('every building says its level; walls raised in one moment say it once, over the middle one', () => {
+    const r = (id: string, type: string, at: number) => ({ id, type, at });
+    // w1..w3 stand in a line at x 0, 4, 2 (out of order in the list): x 2 is the middle one.
+    const where = new Map([['w1', { x: 0, z: 0 }], ['w2', { x: 4, z: 0 }], ['w3', { x: 2, z: 0 }], ['w9', { x: 9, z: 9 }]]);
+    const said = noteOnce([r('cc', 'COMMAND_CENTER', 5), r('w1', 'ENERGY_WALL', 9), r('w2', 'ENERGY_WALL', 9), r('w3', 'ENERGY_WALL', 9), r('w9', 'ENERGY_WALL', 12)], (id) => where.get(id));
+    expect([...said].sort()).toEqual(['cc', 'w3', 'w9']);
+    // The wall the commander tapped says it, when it is one of them.
+    expect([...noteOnce([r('w1', 'ENERGY_WALL', 9), r('w2', 'ENERGY_WALL', 9), r('w3', 'ENERGY_WALL', 9)], (id) => where.get(id), 'w1')]).toEqual(['w1']);
   });
 });

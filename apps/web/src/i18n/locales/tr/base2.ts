@@ -44,6 +44,8 @@ export const base2 = {
     ASTEROID: "Asteroit",
   },
   card: {
+    row: "Sırayı seç",
+    rowTitle: "{{count}} parça · {{title}}",
     level: "Seviye {{level}}",
     upgrade: "Yükselt",
     finish: "Hemen bitir",

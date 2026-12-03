@@ -48,11 +48,13 @@ interface Props {
   motion?: (item: SceneItem, seconds: number) => Motion | null;
   /** Where the camera glides to (a new object, a new glide). */
   focus?: Focus | null;
+  /** More things chosen with the selected one (a row of walls): each footprint drawn. */
+  alsoSelected?: readonly SceneItem[];
   /** More of the world drawn with the base (the live raid's ships and effects). */
   children?: ReactNode;
 }
 
-export function BaseScene({ items, selected = null, ghost = null, busy, live, motion, onTapTile, edgeTaps = false, onGhostDrag, onGrab, focus = null, children }: Props) {
+export function BaseScene({ items, selected = null, alsoSelected = [], ghost = null, busy, live, motion, onTapTile, edgeTaps = false, onGhostDrag, onGrab, focus = null, children }: Props) {
   const selectedReach = selected ? reachOf(selected.type) : null;
   const held = ghost?.item ?? null;
   // What is painted, and what still stands as a model until its painting is made.
@@ -72,6 +74,7 @@ export function BaseScene({ items, selected = null, ghost = null, busy, live, mo
       </Suspense>
       <Slabs items={models} />
       {selected && !held && <Footprint x={selected.wx} z={selected.wz} size={selected.size} color={MARK.self} fill={0.22} arrows={onGrab !== undefined} />}
+      {!held && alsoSelected.map((a) => <Footprint key={a.id} x={a.wx} z={a.wz} size={a.size} color={MARK.self} fill={0.22} />)}
       {selected && !held && selectedReach && <Reach x={selected.wx} z={selected.wz} reach={selectedReach} />}
       {held && <Footprint x={held.wx} z={held.wz} size={held.size} color={ghost?.fits ? MARK.good : MARK.bad} fill={0.55} arrows />}
       {held && ghost?.reach && <Reach x={held.wx} z={held.wz} reach={ghost.reach} />}

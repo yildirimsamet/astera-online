@@ -31,7 +31,7 @@ import { maskAt } from './SpriteLayer.js';
 import { spriteLive } from './spriteLive.js';
 import type { Ghost } from './BaseScene.js';
 import { reachOf, sceneItems, type SceneItem } from './baseView.js';
-import { cardOf } from './cardModel.js';
+import { cardOf, rowCardOf, wallRow } from './cardModel.js';
 import { itemKey, refusalKey } from './names.js';
 import { BuilderSheet } from './BuilderSheet.js';
 import { suggestionsOf } from './buildersModel.js';
@@ -94,6 +94,7 @@ export function V2Shell() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   /** The thing just tapped, and when: it hops. */
   const [picked, setPicked] = useState<{ id: string; at: number } | null>(null);
+  const [row, setRow] = useState<{ of: string; ids: string[]; axis: 'x' | 'y' } | null>(null);
   const [shopOpen, setShopOpen] = useState(false);
   const [armyTab, setArmyTab] = useState<ArmyTab | null>(null);
   const [placing, setPlacing] = useState<{ type: BaseItemType; x: number; y: number; moving?: string; level: number; prev?: { x: number; y: number } } | null>(null);
@@ -194,7 +195,17 @@ export function V2Shell() {
     setSelectedId(id);
     setFocus({ x: item.wx, z: item.wz });
   };
-  const card = selectedId === null ? null : cardOf(settled, selectedId, now);
+  // A row of walls chosen from the tapped wall's card: it stands while that wall stays chosen.
+  const rowNow = row?.of === selectedId ? row : null;
+  const card = selectedId === null ? null : rowNow ? rowCardOf(settled, selectedId, rowNow.ids, now) : cardOf(settled, selectedId, now);
+  const rowItems = rowNow ? items.filter((i) => rowNow.ids.includes(i.id) && i.id !== selectedId) : [];
+  // A lone wall has no row; a row turns only onto a line longer than the wall itself.
+  const lineOf = selectedId === null ? null : wallRow(settled, selectedId, null);
+  const chooseRow = () => {
+    if (selectedId === null) return;
+    const next = wallRow(settled, selectedId, rowNow ? (rowNow.axis === 'x' ? 'y' : 'x') : null);
+    if (next && next.ids.length > 1) { haptic('tap'); setRow({ of: selectedId, ...next }); }
+  };
   const selected = card ? items.find((i) => i.id === card.id) ?? null : null;
   const held = placing && ghostItem(placing.type, placing.level, placing.x, placing.y);
   const ghost: Ghost | null = placing && held && { item: held, fits: fitsAt(settled, placing.type, placing.x, placing.y, placing.moving), reach: reachOf(placing.type) };
@@ -255,7 +266,7 @@ export function V2Shell() {
   ];
   return (
     <div className="v2-shell">
-      <BaseScene items={shown} focus={focus} busy={busyIds(settled, now)} live={live} motion={motion} selected={selected ?? marked} ghost={ghost} onGhostDrag={dragTo}
+      <BaseScene items={shown} focus={focus} busy={busyIds(settled, now)} live={live} motion={motion} selected={selected ?? marked} alsoSelected={rowItems} ghost={ghost} onGhostDrag={dragTo}
         onGrab={selected && selected.kind !== 'OBSTACLE' ? () => { pickUp(selected); } : undefined} onTapTile={(tile, at) => {
         if (placing) { dragTo(tile); return; }
         const hit = pickItem(items, at.wx, at.wz, maskAt);
@@ -349,6 +360,7 @@ export function V2Shell() {
               const item = items.find((i) => i.id === card.id);
               if (item) pickUp(item);
             }}
+            onRow={card.kind === 'WALL' && lineOf && lineOf.ids.length > 1 ? chooseRow : undefined}
             onClose={() => { setSelectedId(null); }} />
         </div>
       )}

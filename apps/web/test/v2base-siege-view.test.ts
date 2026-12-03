@@ -102,17 +102,19 @@ describe('v2 live raid: who hits what, and what is hurt (notebook 10.8)', () => 
     expect(w.observe(s)).toEqual([]);
   });
 
-  it('bars only the hurt buildings still standing, and smokes those at half health or less', () => {
+  it('bars only the hurt buildings still standing, smokes those at half health or less, burns those at a quarter', () => {
     const s = fresh();
     expect(buildingBars(s)).toEqual([]);
-    const [a, b, c] = s.buildings.filter((x) => x.revealed);
+    const [a, b, c, d] = s.buildings.filter((x) => x.revealed);
     a!.hp = a!.maxHp * 0.75;
     b!.hp = b!.maxHp * 0.5;
     c!.hp = 0;
     c!.alive = false;
+    d!.hp = d!.maxHp * 0.25;
     expect(buildingBars(s)).toEqual([
-      { id: a!.id, x: a!.cx, y: a!.cy, size: a!.size, health: 0.75, smoking: false },
-      { id: b!.id, x: b!.cx, y: b!.cy, size: b!.size, health: 0.5, smoking: true },
+      { id: a!.id, x: a!.cx, y: a!.cy, size: a!.size, health: 0.75, smoking: false, burning: false },
+      { id: b!.id, x: b!.cx, y: b!.cy, size: b!.size, health: 0.5, smoking: true, burning: false },
+      { id: d!.id, x: d!.cx, y: d!.cy, size: d!.size, health: 0.25, smoking: true, burning: true },
     ]);
   });
 });

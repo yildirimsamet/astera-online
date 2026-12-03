@@ -6,7 +6,7 @@ import type { Card } from './cardModel.js';
 import { costOf } from './cost.js';
 import { timeLeft } from './hudModel.js';
 import { headlineOf } from './infoModel.js';
-import { full } from '../lib/format.js';
+import { compact, full } from '../lib/format.js';
 import { RESOURCE_ART } from '../ui/assets.js';
 import { itemKey, refusalKey } from './names.js';
 
@@ -35,10 +35,12 @@ interface Props {
   onInfo?: (() => void) | undefined;
   /** The screen this building runs (the Shipyard's army shelf), when it has one. */
   open?: { label: string; onPress: () => void } | undefined;
+  /** A wall: choose its whole row (again: the other row through it). */
+  onRow?: (() => void) | undefined;
   onClose: () => void;
 }
 
-export function BuildingCard({ card, now, held, gems, onCommand, onMove, onInfo, open, onClose }: Props) {
+export function BuildingCard({ card, now, held, gems, onCommand, onMove, onInfo, open, onRow, onClose }: Props) {
   const { t } = useTranslation();
   const have = { alloy: held.ALLOY, crystal: held.CRYSTAL, deuterium: held.DEUTERIUM, gem: gems };
   const why = (code: string | null, km?: number) => (code === null ? null : t(`base2.refuse.${refusalKey(code)}`, { km: km ?? '' }));
@@ -59,8 +61,8 @@ export function BuildingCard({ card, now, held, gems, onCommand, onMove, onInfo,
           disabledReason={gems < card.upgrading.finishGems ? why('NOT_ENOUGH_GEMS') : null}>{t('base2.card.finish')}</GameButton>
       )}
       {card.next && (
-        <GameButton tone={card.collect ? 'steel' : 'action'} heavy onPress={() => { onCommand({ kind: 'UPGRADE', id: card.id }); }}
-          cost={<CostLine cost={costOf(card.next.resource, card.next.cost)} held={have} time={<span className="gk-num">{countdown(card.next.seconds * 1000)}</span>} />}
+        <GameButton tone={card.collect ? 'steel' : 'action'} heavy onPress={() => { onCommand(card.row ? { kind: 'UPGRADE_ROW', ids: card.row } : { kind: 'UPGRADE', id: card.id }); }}
+          cost={<CostLine cost={costOf(card.next.resource, card.next.cost)} held={have} {...(card.next.seconds > 0 ? { time: <span className="gk-num">{countdown(card.next.seconds * 1000)}</span> } : {})} />}
           disabledReason={lock(card.next.refusal, card.next.km)}>{t('base2.card.upgrade')}</GameButton>
       )}
       {card.clear && (
@@ -73,28 +75,30 @@ export function BuildingCard({ card, now, held, gems, onCommand, onMove, onInfo,
   const gain = card.next && !card.upgrading && isBaseItemType(card.type) ? headlineOf(card.type, card.level) : null;
   const next = gain?.next ?? null;
   const line = gain && next !== null && (
-    <p className="v2-card__gain">
+    // Beside the press there is room for the numbers, not the stat's name: the picture names it.
+    <p className="v2-card__gain" aria-label={`${t(`base2.info.stats.${gain.id}`)} ${full(gain.now)} → ${full(next)}`} title={t(`base2.info.stats.${gain.id}`)}>
       {gain.resource ? <img src={RESOURCE_ART[NAMES[gain.resource]]} alt="" /> : <Glyph id={gain.id === 'hp' ? 'shield' : gain.id === 'housing' ? 'bay' : 'attack'} />}
-      <span>{t(`base2.info.stats.${gain.id}`)}</span>
-      <span className="gk-num">{full(gain.now)}</span>
+      <span className="gk-num">{compact(gain.now)}</span>
       <Glyph id="next" />
-      <span className="gk-num v2-card__next">{full(next)}</span>
+      <span className="gk-num v2-card__next">{compact(next)}</span>
     </p>
   );
   const title = card.kind === 'OBSTACLE' ? (clearing ? t('base2.card.clearing') : undefined)
     : card.next === null && card.upgrading === null ? `${t('base2.card.level', { level: card.level })} · ${t('base2.card.maxed')}`
       : t('base2.card.level', { level: card.level });
+  const named = card.row ? t('base2.card.rowTitle', { count: card.row.length, title }) : title;
   return (
     <ContextCard
       tone={card.upgrading ? 'warn' : 'self'}
       glyph={glyph}
       eyebrow={t(`base2.items.${itemKey(card.type)}`)}
-      {...(title === undefined ? {} : { title })}
+      {...(named === undefined ? {} : { title: named })}
       {...(card.upgrading ? { timer: { remaining: card.upgrading.endsAt - now, total: card.upgrading.totalMs, text: countdown(timeLeft(card.upgrading.endsAt - now)) } } : {})}
       {...(line ? { children: line } : {})}
       actions={actions}
       {...(card.kind === 'OBSTACLE' ? {} : { tools: (
         <>
+          {onRow && <RoundButton small glyph="row" label={t('base2.card.row')} lit={card.row !== undefined} onPress={onRow} />}
           {onInfo && <RoundButton small glyph="help" label={t('base2.info.open')} onPress={onInfo} />}
           <RoundButton small glyph="move" label={t('base2.place.move')} onPress={onMove} />
         </>

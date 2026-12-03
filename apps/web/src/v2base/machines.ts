@@ -88,3 +88,29 @@ export function selectHop(ms: number): number {
   if (ms <= 0 || ms >= HOP_MS) return 1;
   return 1 + Math.sin((ms / HOP_MS) * Math.PI) * 0.08;
 }
+
+/**
+ * The raised ids that say their level: every building, and of the walls raised in one moment only
+ * the one the commander tapped (`prefer`) or else the one nearest the middle of where they stand
+ * (`where`), so a row says it once.
+ */
+export function noteOnce(raised: readonly { id: string; type: string; at: number }[], where: (id: string) => { x: number; z: number } | undefined, prefer?: string | null): Set<string> {
+  const walls = new Map<number, string[]>();
+  const out = new Set<string>();
+  for (const r of raised) {
+    if (r.type !== 'ENERGY_WALL') { out.add(r.id); continue; }
+    walls.set(r.at, [...(walls.get(r.at) ?? []), r.id]);
+  }
+  for (const ids of walls.values()) {
+    if (prefer != null && ids.includes(prefer)) { out.add(prefer); continue; }
+    const spots = ids.flatMap((id) => { const p = where(id); return p ? [{ id, ...p }] : []; });
+    const mx = spots.reduce((n, p) => n + p.x, 0) / Math.max(1, spots.length);
+    const mz = spots.reduce((n, p) => n + p.z, 0) / Math.max(1, spots.length);
+    const middle = spots.reduce<{ id: string; d: number } | null>((best, p) => {
+      const d = (p.x - mx) ** 2 + (p.z - mz) ** 2;
+      return best === null || d < best.d ? { id: p.id, d } : best;
+    }, null);
+    if (middle) out.add(middle.id);
+  }
+  return out;
+}

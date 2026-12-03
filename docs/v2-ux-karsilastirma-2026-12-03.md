@@ -31,7 +31,7 @@ Durum: ✅ var · ◐ eksik · ✗ yok → Yapılacak: ne ve nasıl.
 | 18 | Menzil | Dokununca; tümü için ayrı ayrı (eleştirilen nokta) | ✅ | Savunma seçiliyken tek menzil; yerleştirirken de |
 | 19 | Taşıma | Basılı tut, sürükle, ✓/✗ | ◐ kart → taşı | Seçiliyi parmakla sürükle (5.8a) ✅, bırakınca ✓/✗ **binanın yanında** |
 | 20 | Düzen modu | Toplu düzenleme, kaydet | ✗ | Sonraki adım |
-| 21 | Duvar sırası | Sıra seç, toplu yükselt | ✗ | Sonraki adım |
+| 21 | Duvar sırası | Sıra seç, toplu yükselt | ✅ (5.8d) | Sırayı seç → toplu fiyat → tek istekte yükselt; ikinci basış diğer yön |
 | 22 | Kaynak sayacına dokunma | Boom Beach: saatlik, kapasite, korunan | ✗ | Kaynak sayfası: saatlik üretim, kapasite, dolma süresi, bekleyen stok, "Tümünü topla" |
 
 ## 3. Sunum
@@ -43,4 +43,4 @@ Durum: ✅ var · ◐ eksik · ✗ yok → Yapılacak: ne ve nasıl.
 | 26 | Yükseltme bitti | Patlama + seviye + ses | ✅ toz + kıvılcım + zıplama + seviye + ses (5.8c) | Kıvılcım halkası + toz (VFX briefi) + açılanlar |
 | 27 | Toplama | Kaynak HUD'a uçar, sayaç artar | ✅ | Çoklu toplamada sıralı uçuş |
 | 28 | Kamera odak | Listeden binaya gider | ✗ | `focus(x,z)` yumuşak kayma |
-| 29 | Hasarlı bina (savaş) | Alev + kırık | ◐ duman | Kararma + alev (Realistic Fire flipbook), yıkıkta boyalı enkaz |
+| 29 | Hasarlı bina (savaş) | Alev + kırık | ✅ duman (½) + alev (¼) + boyalı enkaz (5.8d) | Kararma + alev (Realistic Fire flipbook), yıkıkta boyalı enkaz |

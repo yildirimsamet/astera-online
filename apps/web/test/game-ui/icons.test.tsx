@@ -141,6 +141,10 @@ describe('the kit glyphs', () => {
     expect(new Set(ids).size).toBe(2);
   });
 
+  it('has a row of walls for choosing a whole line at once (v2 comparison row 21)', () => {
+    expect(GLYPH_IDS).toContain('row');
+  });
+
   it('shows every glyph in the catalogue', () => {
     render(<GameKitGallery view="ui-kit" />);
     const sheet = screen.getByRole('group', { name: 'Glifler' });

@@ -44,6 +44,8 @@ export const base2 = {
     ASTEROID: "小惑星",
   },
   card: {
+    row: "列を選択",
+    rowTitle: "{{count}}個 · {{title}}",
     level: "レベル{{level}}",
     upgrade: "強化",
     finish: "今すぐ完了",

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyCommand, settleDoc, speedUpGems, starterBase, type BaseDoc } from '@astera/rules/base2d';
 import { commandRequest } from '../src/api/v2Commands.js';
-import { cardOf } from '../src/v2base/cardModel.js';
+import { cardOf, rowCardOf, wallRow } from '../src/v2base/cardModel.js';
 
 /**
  * v2 STEP 4.4 (notebook §10.7). Tapping a thing opens its card: what it is, its level, what the
@@ -53,6 +53,7 @@ describe('v2 building card', () => {
   it('turns each command into its method, route and body', () => {
     expect(commandRequest({ kind: 'PLACE', type: 'BASTION', x: 4, y: 5 })).toEqual({ method: 'POST', path: '/api/v2/base/place', body: { type: 'BASTION', x: 4, y: 5 } });
     expect(commandRequest({ kind: 'UPGRADE', id: 'cc' })).toEqual({ method: 'POST', path: '/api/v2/base/upgrade', body: { id: 'cc' } });
+    expect(commandRequest({ kind: 'UPGRADE_ROW', ids: ['w1', 'w2'] })).toEqual({ method: 'POST', path: '/api/v2/base/upgrade-row', body: { ids: ['w1', 'w2'] } });
     expect(commandRequest({ kind: 'FINISH', id: 'cc' })).toEqual({ method: 'POST', path: '/api/v2/base/finish', body: { id: 'cc' } });
     expect(commandRequest({ kind: 'BUY_DOCK', x: 1, y: 2 })).toEqual({ method: 'POST', path: '/api/v2/base/builders/buy', body: { x: 1, y: 2 } });
     expect(commandRequest({ kind: 'CLEAR', id: 'o/1' })).toEqual({ method: 'POST', path: '/api/v2/base/obstacles/o%2F1/clear', body: {} });
@@ -62,5 +63,43 @@ describe('v2 building card', () => {
     expect(commandRequest({ kind: 'REPAIR' })).toEqual({ method: 'POST', path: '/api/v2/dock/repair', body: {} });
     expect(commandRequest({ kind: 'GARRISON', ship: 'SHIELD', count: 1, to: 'ARMY' })).toEqual({ method: 'POST', path: '/api/v2/garrison/move', body: { ship: 'SHIELD', count: 1, to: 'ARMY' } });
     expect(commandRequest({ kind: 'POSTURE', posture: 'HOLD' })).toEqual({ method: 'POST', path: '/api/v2/garrison/posture', body: { posture: 'HOLD' } });
+  });
+});
+
+describe('v2 wall row (comparison row 21)', () => {
+  /**
+   * An L of level-1 walls: four along x at y=2 (x 2..5) and three more down from (2,2) at x=2
+   * (y 3..5); a level-2 wall at (6,2) ends the x run; Command Center 2, alloy for three walls.
+   */
+  const walled = (): BaseDoc => {
+    const d = rich();
+    const spots: [string, number, number, number][] = [['a', 2, 2, 1], ['b', 3, 2, 1], ['c', 4, 2, 1], ['d', 5, 2, 1], ['e', 6, 2, 2], ['f', 2, 3, 1], ['g', 2, 4, 1], ['h', 2, 5, 1]];
+    return { ...d,
+      econ: { ...d.econ, resources: { ALLOY: 3000, CRYSTAL: 0, DEUTERIUM: 0 },
+        buildings: [...d.econ.buildings.map((b) => (b.id === 'cc' ? { ...b, level: 3 } : b)), ...spots.map(([id, , , level]) => ({ id, type: 'ENERGY_WALL' as const, level }))] },
+      placed: { ...d.placed, ...Object.fromEntries(spots.map(([id, x, y]) => [id, { x, y }])) } };
+  };
+
+  it('picks the longer line of same-level walls through the tapped one; a different level ends it', () => {
+    expect(wallRow(walled(), 'a', null)).toEqual({ ids: ['a', 'b', 'c', 'd'], axis: 'x' });
+    expect(wallRow(walled(), 'c', null)).toEqual({ ids: ['a', 'b', 'c', 'd'], axis: 'x' });
+    expect(wallRow(walled(), 'g', null)).toEqual({ ids: ['a', 'f', 'g', 'h'], axis: 'y' });
+  });
+
+  it('turns to the other line on the next press', () => {
+    expect(wallRow(walled(), 'a', 'y')).toEqual({ ids: ['a', 'f', 'g', 'h'], axis: 'y' });
+    expect(wallRow(walled(), 'b', 'y')).toEqual({ ids: ['b'], axis: 'y' });
+  });
+
+  it('is no row for anything but a wall', () => {
+    expect(wallRow(walled(), 'cc', null)).toBeNull();
+    expect(wallRow(walled(), 'nope', null)).toBeNull();
+  });
+
+  it('prices the whole row and asks the rules about all of it at once', () => {
+    const row = rowCardOf(walled(), 'b', ['a', 'b', 'c'], T0);
+    // The card stays the tapped wall's (its name stands over it), priced for the row.
+    expect(row).toMatchObject({ id: 'b', kind: 'WALL', level: 1, row: ['a', 'b', 'c'], next: { level: 2, cost: 3000, resource: 'ALLOY', refusal: null } });
+    expect(rowCardOf(walled(), 'a', ['a', 'b', 'c', 'd'], T0)?.next).toMatchObject({ cost: 4000, refusal: 'NOT_ENOUGH' });
   });
 });

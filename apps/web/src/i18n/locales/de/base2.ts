@@ -44,6 +44,8 @@ export const base2 = {
     ASTEROID: "Asteroid",
   },
   card: {
+    row: "Reihe wählen",
+    rowTitle: "{{count}} Stück · {{title}}",
     level: "Stufe {{level}}",
     upgrade: "Ausbauen",
     finish: "Sofort fertig",

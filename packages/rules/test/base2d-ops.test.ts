@@ -80,3 +80,34 @@ describe('base2d commands', () => {
     expect(held.ok && held.doc.garrisonPosture).toBe('HOLD');
   });
 });
+
+describe('base2d wall row (comparison row 21)', () => {
+  /** Command Center 2 and a row of three level-1 walls along x. */
+  const walled = (alloy = 5000): BaseDoc => {
+    const d = base();
+    const walls = [0, 1, 2].map((i) => ({ id: `w${String(i)}`, type: 'ENERGY_WALL' as const, level: 1 }));
+    return { ...d,
+      econ: { ...d.econ, resources: { ALLOY: alloy, CRYSTAL: 5000, DEUTERIUM: 0 }, buildings: [...d.econ.buildings.map((b) => (b.id === 'cc' ? { ...b, level: 2 } : b)), ...walls] },
+      placed: { ...d.placed, w0: { x: 2, y: 2 }, w1: { x: 3, y: 2 }, w2: { x: 4, y: 2 } } };
+  };
+  const levels = (d: BaseDoc) => d.econ.buildings.filter((b) => b.type === 'ENERGY_WALL').map((b) => b.level);
+
+  it('raises a whole row at once for the sum of its prices', () => {
+    const r = applyCommand(walled(), { kind: 'UPGRADE_ROW', ids: ['w0', 'w1', 'w2'] }, T0);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(levels(r.doc)).toEqual([2, 2, 2]);
+    expect(r.doc.econ.resources.ALLOY).toBe(5000 - 3 * 1000);
+  });
+
+  it('raises none when the purse cannot pay for every wall in it', () => {
+    expect(applyCommand(walled(2500), { kind: 'UPGRADE_ROW', ids: ['w0', 'w1', 'w2'] }, T0)).toMatchObject({ ok: false, code: 'NOT_ENOUGH' });
+  });
+
+  it('takes walls only, each once, and at least one', () => {
+    expect(applyCommand(walled(), { kind: 'UPGRADE_ROW', ids: ['w0', 'cc'] }, T0)).toMatchObject({ ok: false, code: 'NOT_A_WALL' });
+    expect(applyCommand(walled(), { kind: 'UPGRADE_ROW', ids: ['w0', 'w0'] }, T0)).toMatchObject({ ok: false, code: 'BAD_ROW' });
+    expect(applyCommand(walled(), { kind: 'UPGRADE_ROW', ids: [] }, T0)).toMatchObject({ ok: false, code: 'BAD_ROW' });
+    expect(applyCommand(walled(), { kind: 'UPGRADE_ROW', ids: ['w0', 'nope'] }, T0)).toMatchObject({ ok: false, code: 'NO_SUCH_BUILDING' });
+  });
+});

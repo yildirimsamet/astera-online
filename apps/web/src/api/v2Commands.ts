@@ -2,16 +2,17 @@ import type { BaseCommand } from '@astera/rules/base2d';
 
 /** The method, route and body that carry a command to the server (`apps/server/src/routes/v2/{base,army}.ts`). */
 export type CommandRequest =
-  | { method: 'POST'; path: string; body: Record<string, string | number> }
+  | { method: 'POST'; path: string; body: Record<string, string | number | readonly string[]> }
   | { method: 'DELETE'; path: string };
 
-const post = (path: string, body: Record<string, string | number> = {}): CommandRequest => ({ method: 'POST', path, body });
+const post = (path: string, body: Record<string, string | number | readonly string[]> = {}): CommandRequest => ({ method: 'POST', path, body });
 
 export function commandRequest(cmd: BaseCommand): CommandRequest {
   switch (cmd.kind) {
     case 'PLACE': return post('/api/v2/base/place', { type: cmd.type, x: cmd.x, y: cmd.y });
     case 'MOVE': return post('/api/v2/base/move', { id: cmd.id, x: cmd.x, y: cmd.y });
     case 'UPGRADE': return post('/api/v2/base/upgrade', cmd.pay === undefined ? { id: cmd.id } : { id: cmd.id, pay: cmd.pay });
+    case 'UPGRADE_ROW': return post('/api/v2/base/upgrade-row', { ids: cmd.ids });
     case 'FINISH': return post('/api/v2/base/finish', { id: cmd.id });
     case 'COLLECT': return post('/api/v2/base/collect', { id: cmd.id });
     case 'BUY_DOCK': return post('/api/v2/base/builders/buy', { x: cmd.x, y: cmd.y });

@@ -21,11 +21,16 @@ import { ATLAS, isMesh, meshopt, useKitMesh } from './useKitMesh.js';
  *    (`SiegeMotion`). Library: the same laserbeam, smaller. Shows which ship is breaking what.
  * 5. A building at half health or less: dark smoke rises from its roof, looping, until it falls.
  *    Library: the same smoke. Says it is about to fall.
+ * 6. A building at a quarter of its health or less is burning: flames lick out of its roof under the
+ *    smoke, looping, until it falls. Library: `flame-3-6x6.webp` (the fire flipbook the fleet's burning
+ *    ships use). Says one more hit and it is gone.
  * The ships are Synty POLYGON Sci-Fi Space models (`fleet-kit.glb`), nose first, hovering over their
  * shadows; defending ships wear a warm tint. Health bars are HUD: shown once something is hit.
  */
 const TRACER = '/assets/vfx/library/tracer-laserbeam.webp';
 const SMOKE = '/assets/vfx/library/sck-smoke-8x8.webp';
+const FIRE = '/assets/vfx/library/flame-3-6x6.webp';
+const FIRE_FRAMES = 36;
 const HALF = GRID.size / 2;
 const SHIP_Y = 1.5;
 const FLEET = '/assets/v2base/fleet-kit.glb';
@@ -73,12 +78,14 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame }: {
   const effects = useRef<Effect[]>([]);
   const bars = useRef(new Map<string, Bar>());
   const plumes = useRef(new Map<string, Plume>());
+  const fire = useLoader(THREE.TextureLoader, FIRE);
+  const fires = useRef(new Map<string, Plume>());
   const watcher = useMemo(() => new SiegeWatcher(), []);
 
   useLayoutEffect(() => () => {
     for (const e of effects.current) { e.sprite.material.dispose(); e.texture?.dispose(); }
     for (const b of bars.current.values()) { b.back.material.dispose(); b.fill.material.dispose(); }
-    for (const p of plumes.current.values()) { p.sprite.material.dispose(); p.texture.dispose(); }
+    for (const p of [...plumes.current.values(), ...fires.current.values()]) { p.sprite.material.dispose(); p.texture.dispose(); }
   }, []);
 
   /** A bar's two sprites, kept by key, placed at `at` and filled to `health`; drawn over everything near it. */
@@ -152,6 +159,7 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame }: {
     }
     const hurt = new Set<string>();
     const smoky = new Set<string>();
+    const burning = new Set<string>();
     headings.observe(siege, delta * speed);
     const units = unitSprites(siege);
     fleet.current?.draw(units, headings, clock.elapsedTime);
@@ -178,6 +186,21 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame }: {
         plumes.current.set(b.id, { sprite, texture, age: (b.x * 7 + b.y * 3) % 1 });
       }
       smoky.add(b.id);
+      if (b.burning && !fires.current.has(b.id)) {
+        const texture = fire.clone();
+        texture.repeat.set(1 / 6, 1 / 6);
+        texture.needsUpdate = true;
+        // Drawn over the building's own picture (it stands at the same depth), like the bar.
+        const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false, transparent: true, toneMapped: false }));
+        sprite.renderOrder = 4;
+        const size = b.size * 0.7;
+        sprite.scale.set(size, size * 1.25, 1);
+        // Out of the roof, under the plume that rises above it.
+        sprite.position.copy(world(b.x, b.y, b.size * 0.5 + size * 0.35));
+        root.add(sprite);
+        fires.current.set(b.id, { sprite, texture, age: (b.x * 3 + b.y * 7) % 1 });
+      }
+      if (b.burning) burning.add(b.id);
     }
     dropBars(hurt);
     for (const [id, p] of plumes.current) {
@@ -185,6 +208,12 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame }: {
       p.age = (p.age + delta / 1.6) % 1;
       const frame = Math.floor(p.age * SMOKE_FRAMES);
       p.texture.offset.set((frame % 8) / 8, 1 - (Math.floor(frame / 8) + 1) / 8);
+    }
+    for (const [id, p] of fires.current) {
+      if (!burning.has(id)) { root.remove(p.sprite); p.sprite.material.dispose(); p.texture.dispose(); fires.current.delete(id); continue; }
+      p.age = (p.age + delta / 0.9) % 1;
+      const frame = Math.floor(p.age * FIRE_FRAMES);
+      p.texture.offset.set((frame % 6) / 6, 1 - (Math.floor(frame / 6) + 1) / 6);
     }
     const a = new THREE.Vector3();
     const b = new THREE.Vector3();

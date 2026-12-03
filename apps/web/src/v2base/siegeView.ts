@@ -75,13 +75,13 @@ function aimOf(s: SiegeState, target: SiegeState['units'][number]['target']): { 
   return u ? { x: u.x, y: u.y } : null;
 }
 
-/** A hurt building still standing (CoC shows its bar only once it is hit); at half health or less it smokes. */
-export interface BuildingBar { id: string; x: number; y: number; size: number; health: number; smoking: boolean }
+/** A hurt building still standing (CoC shows its bar only once it is hit); at half health or less it smokes, at a quarter it burns. */
+export interface BuildingBar { id: string; x: number; y: number; size: number; health: number; smoking: boolean; burning: boolean }
 
 export function buildingBars(s: SiegeState): BuildingBar[] {
   return s.buildings.filter((b) => b.alive && b.revealed && b.hp < b.maxHp).map((b) => {
     const health = b.maxHp > 0 ? b.hp / b.maxHp : 0;
-    return { id: b.id, x: b.cx, y: b.cy, size: b.size, health, smoking: health <= 0.5 };
+    return { id: b.id, x: b.cx, y: b.cy, size: b.size, health, smoking: health <= 0.5, burning: health <= 0.25 };
   });
 }
 

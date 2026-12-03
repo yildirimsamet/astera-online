@@ -10,7 +10,7 @@ import { full } from '../lib/format.js';
 import { phaseOf, type SceneItem } from './baseView.js';
 import { timeLeft } from './hudModel.js';
 import { shipArt } from './kitModels.js';
-import type { Machine } from './machines.js';
+import { noteOnce, type Machine } from './machines.js';
 import { roofOf } from './spriteModel.js';
 import type { SiteMark } from './siteModel.js';
 import type { Raised } from './useRaised.js';
@@ -50,6 +50,8 @@ export function MachineLayer({ machines, marks, raised, ready, title, items, now
 }) {
   const { t } = useTranslation();
   const at = new Map(items.map((i) => [i.id, i]));
+  // A row of walls raised at once says its new level once, over its middle wall, not over each.
+  const said = noteOnce(raised, (id) => { const i = at.get(id); return i && { x: i.wx, z: i.wz }; }, title?.item.id);
   return (
     <>
       {machines.map((m) => {
@@ -62,7 +64,7 @@ export function MachineLayer({ machines, marks, raised, ready, title, items, now
         return item ? <Done key={`${r.id}:${String(r.level)}`} item={item} since={r.at} /> : null;
       })}
       {items.map((item) => {
-        const up = raised.find((r) => r.id === item.id);
+        const up = raised.find((r) => r.id === item.id && said.has(r.id));
         const mark = marks.get(item.id);
         const named = title?.item.id === item.id ? title : null;
         if (!up && !mark && !named && !ready.has(item.id)) return null;

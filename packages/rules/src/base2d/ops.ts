@@ -14,6 +14,8 @@ export type BaseCommand =
   | { kind: 'PLACE'; type: BaseItemType; x: number; y: number }
   | { kind: 'MOVE'; id: string; x: number; y: number }
   | { kind: 'UPGRADE'; id: string; pay?: StoredResource }
+  /** A row of walls raised at once, all or none (walls take no time; CoC's "select row"). */
+  | { kind: 'UPGRADE_ROW'; ids: readonly string[] }
   | { kind: 'FINISH'; id: string }
   | { kind: 'COLLECT'; id: string }
   | { kind: 'BUY_DOCK'; x: number; y: number }
@@ -49,6 +51,19 @@ export function applyCommand(doc: BaseDoc, cmd: BaseCommand, now: number): Comma
     case 'UPGRADE': {
       const r = startUpgrade(doc.econ, cmd.id, now, cmd.pay);
       return r.ok ? { ok: true, doc: withEcon(doc, r.state) } : r;
+    }
+    case 'UPGRADE_ROW': {
+      if (cmd.ids.length === 0 || new Set(cmd.ids).size !== cmd.ids.length) return { ok: false, code: 'BAD_ROW' };
+      let econ = doc.econ;
+      for (const id of cmd.ids) {
+        const b = econ.buildings.find((x) => x.id === id);
+        if (!b) return { ok: false, code: 'NO_SUCH_BUILDING' };
+        if (b.type !== 'ENERGY_WALL') return { ok: false, code: 'NOT_A_WALL' };
+        const r = startUpgrade(econ, id, now);
+        if (!r.ok) return r;
+        econ = r.state;
+      }
+      return { ok: true, doc: withEcon(doc, econ) };
     }
     case 'FINISH': {
       const r = finishNow(doc.econ, cmd.id, now);
