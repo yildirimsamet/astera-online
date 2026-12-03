@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { phaseOf, type SceneItem } from './baseView.js';
 import { FLAT, LAYER } from './Ground.js';
 import type { Motion } from './machines.js';
-import { UNIT, lookOf, sheetOf, type Live, type Look, type MaskOf } from './spriteModel.js';
+import { UNIT, bySheet, lookOf, sheetOf, type Live, type Look, type MaskOf } from './spriteModel.js';
 
 /**
  * THE PAINTED BASE, DRAWN. One instanced draw for each sheet: a quad facing the camera, as deep as its
@@ -114,20 +114,19 @@ const CHOSEN = '#e9fffb';
 const MODE = { still: 0, on: 1, off: 2 } as const;
 
 export function SpriteLayer({ items, ...rest }: Props) {
-  const bySheet = useMemo(() => {
-    const out = new Map<string, SceneItem[]>();
-    for (const item of items) {
-      const look = lookOf(item);
-      if (!look) continue;
-      const list = out.get(look.sheet);
-      if (list) list.push(item); else out.set(look.sheet, [item]);
-    }
-    return out;
-  }, [items]);
+  // Regroup only when the things or a site's stage change, not on every new map of live states.
+  const sites = items.map((i) => rest.live?.get(i.id)?.site ?? '').join();
+  const sheets = useMemo(() => {
+    const stage = sites.split(',');
+    return bySheet(items, new Map(items.flatMap((item, n): [string, Live][] => {
+      const site = stage[n];
+      return site === 'START' || site === 'FRAME' ? [[item.id, { site }]] : [];
+    })));
+  }, [items, sites]);
   return (
     <>
       <Shades items={items} lifted={rest.lifted ?? false} />
-      {[...bySheet].map(([sheet, list]) => (
+      {[...sheets].map(([sheet, list]) => (
         <Suspense key={`${sheet}:${String(list.length)}`} fallback={null}><Sheet name={sheet} items={list} {...rest} /></Suspense>
       ))}
     </>

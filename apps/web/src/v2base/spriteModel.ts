@@ -38,8 +38,10 @@ export function gunView(yaw: number, dirs: readonly string[]): { dir: string; fl
   return { dir: best?.dir ?? 'DL', flip: best?.flip ?? false };
 }
 
-/** What a thing is doing that its picture shows. */
-export interface Live { fill?: number; heading?: number; away?: boolean }
+/** What a thing is doing that its picture shows; `site`: a new building still being built, shown as its site. */
+export interface Live { fill?: number; heading?: number; away?: boolean; site?: 'START' | 'FRAME' }
+/** The painted site is squared to a footprint this wide (`tools/v2-base-sprites.py`, `SITE`). */
+const SITE_SIZE = 3;
 export interface Look { sheet: string; frame: string; flip: boolean; scale: number }
 
 const DIRS = ['D', 'DL', 'L', 'UL', 'U'] as const;
@@ -54,6 +56,7 @@ export function lookOf(item: SceneItem, live: Live = {}): Look | null {
   if (isBaseItemType(item.type) && isTrap(item.type)) {
     return sheetOf('TRAPS') && { sheet: 'TRAPS', frame: item.ruin ? 'SPENT' : item.type, flip: false, scale: item.size };
   }
+  if (live.site && sheetOf('SITE')) return { sheet: 'SITE', frame: live.site, flip: false, scale: item.size / SITE_SIZE };
   const sheet = sheetOf(item.type);
   if (!sheet) return null;
   const look = (frame: string, flip = false): Look => ({ sheet: item.type, frame, flip, scale: 1 });
@@ -67,6 +70,18 @@ export function lookOf(item: SceneItem, live: Live = {}): Look | null {
     return look(`${tier}_${dir}`, flip);
   }
   return look(tier);
+}
+
+/** The painted things by the sheet each is drawn from (a site from the site sheet); unpainted ones are left out. */
+export function bySheet(items: readonly SceneItem[], live: ReadonlyMap<string, Live>): Map<string, SceneItem[]> {
+  const out = new Map<string, SceneItem[]>();
+  for (const item of items) {
+    const look = lookOf(item, live.get(item.id));
+    if (!look) continue;
+    const list = out.get(look.sheet);
+    if (list) list.push(item); else out.set(look.sheet, [item]);
+  }
+  return out;
 }
 
 /** A gun at rest looks out from the base. */

@@ -6,7 +6,7 @@ import { sceneItems, type SceneItem } from '../src/v2base/baseView.js';
 import { SPRITES, type SpriteSheet } from '../src/v2base/spriteArt.generated.js';
 import { machinesOf } from '../src/v2base/machines.js';
 import { spriteLive } from '../src/v2base/spriteLive.js';
-import { PX_PER_HALF_TILE, gunView, lookOf, pickItem, rectOf, roofOf, tierOf, type MaskOf } from '../src/v2base/spriteModel.js';
+import { PX_PER_HALF_TILE, bySheet, gunView, lookOf, pickItem, rectOf, roofOf, tierOf, type MaskOf } from '../src/v2base/spriteModel.js';
 
 /**
  * NOTEBOOK §10.9 (owner 2026-12-03). Every thing on the base is a painted picture squared up on its
@@ -147,6 +147,37 @@ describe('v2 sprites: what a picture shows of its work (owner 2026-12-03: every 
     expect(at(0)).toBe(0);
     expect(at(cap / 2)).toBeCloseTo(0.5, 2);
     expect(at(cap)).toBe(1);
+  });
+
+  it('a new building is a site: its foundation for the first half of the build, its frame after', () => {
+    const seconds = levelsOf('ALLOY_STORAGE')[0]!.seconds;
+    const site = (left: number) => {
+      const d: BaseDoc = { ...doc, econ: { ...doc.econ, buildings: [...doc.econ.buildings, { id: 'new', type: 'ALLOY_STORAGE', level: 0, upgradeEndsAt: T0 + left }] } };
+      return of(d, 'new')?.site;
+    };
+    expect(site(seconds * 1000)).toBe('START');
+    expect(site(seconds * 600)).toBe('START');
+    expect(site(seconds * 400)).toBe('FRAME');
+    expect(site(1000)).toBe('FRAME');
+    const raised: BaseDoc = { ...doc, econ: { ...doc.econ, buildings: doc.econ.buildings.map((b) => (b.id === 'ref1' ? { ...b, upgradeEndsAt: T0 + 60_000 } : b)) } };
+    expect(of(raised, 'ref1')?.site).toBeUndefined();
+  });
+
+  it('draws each painted thing from its own sheet, a site from the site sheet', () => {
+    const a = item({ id: 'a', type: 'ALLOY_REFINERY' });
+    const b = item({ id: 'b', type: 'ALLOY_REFINERY', level: 0 });
+    const none = item({ id: 'n', type: 'NOT_A_THING' });
+    const plain = bySheet([a, b, none], new Map());
+    expect([...plain.keys()]).toEqual(['ALLOY_REFINERY']);
+    expect(plain.get('ALLOY_REFINERY')?.map((i) => i.id)).toEqual(['a', 'b']);
+    const building = bySheet([a, b], new Map([['b', { site: 'FRAME' as const }]]));
+    expect(building.get('ALLOY_REFINERY')?.map((i) => i.id)).toEqual(Object.hasOwn(ART, 'SITE') ? ['a'] : ['a', 'b']);
+    if (Object.hasOwn(ART, 'SITE')) expect(building.get('SITE')?.map((i) => i.id)).toEqual(['b']);
+  });
+
+  it.runIf(Object.hasOwn(ART, 'SITE'))('a site wears the painted site squared to its footprint', () => {
+    expect(lookOf(item({ type: 'ALLOY_STORAGE', level: 0, size: 3 }), { site: 'FRAME' })).toMatchObject({ sheet: 'SITE', frame: 'FRAME', scale: 1 });
+    expect(lookOf(item({ type: 'COMMAND_CENTER', level: 0, size: 4 }), { site: 'START' })).toMatchObject({ sheet: 'SITE', frame: 'START', scale: 4 / 3 });
   });
 
   it('as many docks stand empty as drones are out working', () => {
