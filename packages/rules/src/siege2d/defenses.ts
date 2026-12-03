@@ -1,4 +1,5 @@
 import { COC_BUILDINGS } from '../base2d/cocData.generated.js';
+import { isAsteraBuilding } from '../base2d/asteraBuildings.js';
 import { invalidateFields } from './flow.js';
 import { SIEGE } from './setup.js';
 import type { SiegeBuilding, SiegeState, SiegeUnit } from './types.js';
@@ -26,7 +27,7 @@ export function hurtUnit(u: SiegeUnit, amount: number): void {
 }
 
 function actDefense(state: SiegeState, b: SiegeBuilding): void {
-  if (b.type === 'GARRISON_BAY') return;
+  if (isAsteraBuilding(b.type)) return;
   const weapon = COC_BUILDINGS[b.type].combat;
   const level = COC_BUILDINGS[b.type].levels[b.level - 1];
   if (!weapon || !level?.dps) return;

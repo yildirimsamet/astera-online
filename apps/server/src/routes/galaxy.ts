@@ -3,7 +3,7 @@ import { and, asc, desc, eq, gt, inArray, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { applyHonorPodium } from '../services/honorPodium.js';
 import { readHonorBenefits } from '../services/honorBenefits.js';
-import { honorSoloCredit, isSupportedHonorVersion, coreTier, distance, planetSkinById, honorRankRewards, honorResourceValue, clanTagTier, sensorZone } from '@astera/rules';
+import { honorSoloCredit, isSupportedHonorVersion, coreTier, distance, planetSkinById, honorRankRewards, honorResourceValue, clanTagTier, sensorZone, sightIsPublic } from '@astera/rules';
 import type { FastifyInstance } from 'fastify';
 import {
   accounts,
@@ -18,7 +18,7 @@ import {
   planets,
   players,
 } from '../db/schema.js';
-import { readTelescopes } from '../services/intel.js';
+import { fleetTruthFor, readTelescopes } from '../services/intel.js';
 import { adminPlayerIdsInSeason } from '../services/admin.js';
 import { locationIsKnown } from '../services/locationSight.js';
 import {
@@ -85,6 +85,25 @@ export function registerGalaxyRoutes(app: FastifyInstance): void {
     const mineSet = new Set(self.planetIds);
     const faultyMine = new Set(ownFaultRows.map((row) => row.planetId));
     const byTarget = new Map(watching.map((w) => [w.targetPlanetId, w]));
+    /*
+      THE TELESCOPE IS CLOSED IN A BASE SEASON (owner 2026-12-03): whether a world's fleet is home is public, read
+      true for every commander, as a watch at full clarity read it.
+    */
+    const publicSight = sightIsPublic(facts.season.rulesetVersion);
+    const publicFleets = publicSight
+      ? await fleetTruthFor(app.db, worlds.filter((world) => !mineSet.has(world.id) && world.controller.kind === 'PLAYER').map((world) => world.id), now)
+      : null;
+    const fleetReading = (id: string) => {
+      const watch = byTarget.get(id);
+      if (watch) {
+        return { status: watch.reading.status, staleMinutes: Math.round(watch.reading.staleMinutes), etaMinutes: watch.reading.etaMinutes, clarity: watch.reading.state };
+      }
+      const truth = publicFleets?.get(id);
+      return truth ? {
+        status: truth.status, staleMinutes: 0, clarity: 'FULL' as const,
+        etaMinutes: truth.expectedHomeAt ? Math.max(0, Math.round((truth.expectedHomeAt.getTime() - now.getTime()) / 60_000)) : null,
+      } : null;
+    };
     /**
      * THE RAIDER'S FIRST HOUR, TOLD TO THE RAIDER ALONE. Owner decision, 2026-10-07.
      *
@@ -212,7 +231,7 @@ export function registerGalaxyRoutes(app: FastifyInstance): void {
               !hiddenAdminPlayerIds.has(member.playerId)),
           },
       planets: worlds.map((world) => {
-        const watch = byTarget.get(world.id);
+        const fleet = fleetReading(world.id);
 
         /**
          * AN UNKNOWN WORLD IS A POINT, AND NOTHING ELSE IS IN THE PAYLOAD. D127.
@@ -363,16 +382,7 @@ export function registerGalaxyRoutes(app: FastifyInstance): void {
           ...priorityFlag(world.id),
           // Present only where earned. Absent is not "unknown" — it is "you are
           // not looking at this planet".
-          ...(watch
-            ? {
-                fleet: {
-                  status: watch.reading.status,
-                  staleMinutes: Math.round(watch.reading.staleMinutes),
-                  etaMinutes: watch.reading.etaMinutes,
-                  clarity: watch.reading.state,
-                },
-              }
-            : {}),
+          ...(fleet ? { fleet } : {}),
         };
       }),
     };

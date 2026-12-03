@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm';
-import { COC_BUILDINGS, deployMask, defenders, layoutOf, lootTable, shieldAfterOwnAttack, type LayoutItem, type LootTable } from '@astera/rules/base2d';
+import { COC_BUILDINGS, deployMask, defenders, isAsteraBuilding, layoutOf, lootTable, shieldAfterOwnAttack, type LayoutItem, type LootTable } from '@astera/rules/base2d';
 import { validateDrops, type DropCommand } from '@astera/rules/siege2d';
 import type { Clock } from '../../clock.js';
 import type { Db, Tx } from '../../db/client.js';
@@ -25,7 +25,7 @@ export interface ScoutView extends RaidView { base?: { layout: LayoutItem[]; loo
 export interface BattleView extends RaidView { seed: number; base: { layout: LayoutItem[]; garrisons: { buildingId: string; ships: unknown[] }[]; loot: LootTable } }
 
 const hidden = (i: LayoutItem): boolean =>
-  i.kind === 'TRAP' || (i.kind === 'BUILDING' && i.type !== 'GARRISON_BAY' && COC_BUILDINGS[i.type].combat?.hidden === true);
+  i.kind === 'TRAP' || (i.kind === 'BUILDING' && !isAsteraBuilding(i.type) && COC_BUILDINGS[i.type].combat?.hidden === true);
 
 async function lockMine(tx: Tx, accountId: string, raidId: string, now: Date): Promise<LockedRaid> {
   const locked = await lockRaid(tx, raidId, now);

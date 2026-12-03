@@ -105,6 +105,25 @@ export async function installProbeBattery(db: Db, planetId: string, clock: Clock
   }).then(buildPlanetResult);
 }
 
+/**
+ * A base season's Probe Battery building (owner 2026-12-03) standing at `level`: built full, and a level up adds its
+ * new charges, as the old battery's own upgrade did.
+ */
+export async function setProbeBatteryLevel(tx: Tx, planetId: string, level: number, now: Date): Promise<void> {
+  if (level < 1) return;
+  const [row] = await tx.select().from(probeBatteries).where(eq(probeBatteries.planetId, planetId)).for('update');
+  if (!row) {
+    await tx.insert(probeBatteries).values({ planetId, startedAt: now, readyAt: now, level, charges: probeBatteryLevel(level).capacity, chargedAt: now });
+    return;
+  }
+  const settled = settledOf(row, now);
+  if (settled.level >= level) return;
+  const held = probeBatteryCharges(settled.stock, now.getTime(), settled.level).charges;
+  const added = Math.max(0, probeBatteryLevel(level).capacity - probeBatteryLevel(settled.level).capacity);
+  await tx.update(probeBatteries).set({ level, charges: held + added, chargedAt: now, upgradeLevel: null, upgradeStartedAt: null, upgradeReadyAt: null })
+    .where(eq(probeBatteries.planetId, planetId));
+}
+
 export interface BatteryAtShot {
   row: Battery;
   /** The level working at that instant, an upgrade that had finished included. */

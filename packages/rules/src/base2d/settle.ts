@@ -1,5 +1,5 @@
 import { COC_BUILDINGS, COC_TRAPS, type CocLevel } from './cocData.generated.js';
-import { COMMAND_CENTER_LEVELS, DEUTERIUM_DRILL_LEVELS, GARRISON_BAY_LEVELS } from './asteraBuildings.js';
+import { ASTERA_BUILDINGS, COMMAND_CENTER_LEVELS, DEUTERIUM_DRILL_LEVELS, isAsteraBuilding, needsFor } from './asteraBuildings.js';
 import { freeBuilders, speedUpGems } from './gems.js';
 import { isTrap, type BaseItemType } from './grid.js';
 
@@ -30,7 +30,7 @@ export interface BaseState {
   /** Builder work that is not a building's level, e.g. clearing debris (`doc.ts`). */
   otherJobs?: readonly { id: string; endsAt: number }[];
 }
-export type UpgradeRefusal = 'NO_SUCH_BUILDING' | 'MAX_LEVEL' | 'BUSY' | 'WRONG_RESOURCE' | 'BUY_WITH_GEMS' | 'KM_TOO_LOW' | 'NO_BUILDER' | 'NOT_ENOUGH';
+export type UpgradeRefusal = 'NO_SUCH_BUILDING' | 'MAX_LEVEL' | 'BUSY' | 'WRONG_RESOURCE' | 'BUY_WITH_GEMS' | 'KM_TOO_LOW' | 'NEEDS_BUILDING' | 'NO_BUILDER' | 'NOT_ENOUGH';
 type Result<C extends string> = { ok: true; state: BaseState } | { ok: false; code: C };
 
 const HOUR = 3_600_000;
@@ -41,7 +41,7 @@ const COLLECTS: Partial<Record<BaseItemType, StoredResource>> = {
 
 export function levelsOf(type: BaseItemType): readonly CocLevel[] {
   if (isTrap(type)) return COC_TRAPS[type].levels;
-  if (type === 'GARRISON_BAY') return GARRISON_BAY_LEVELS;
+  if (isAsteraBuilding(type)) return ASTERA_BUILDINGS[type].levels;
   if (type === 'COMMAND_CENTER') return COMMAND_CENTER_LEVELS;
   return type === 'DEUTERIUM_DRILL' ? DEUTERIUM_DRILL_LEVELS : COC_BUILDINGS[type].levels;
 }
@@ -125,6 +125,8 @@ export function startUpgrade(state: BaseState, id: string, now: number, pay?: St
   const resource = pay ?? next.resource;
   if (resource !== next.resource && resource !== next.altResource) return { ok: false, code: 'WRONG_RESOURCE' };
   if (next.km > commandCenterLevel(s)) return { ok: false, code: 'KM_TOO_LOW' };
+  const needs = needsFor(b.type, b.level + 1);
+  if (needs && !s.buildings.some((x) => x.type === needs.type && x.level >= needs.level)) return { ok: false, code: 'NEEDS_BUILDING' };
   if (idleBuilders(s, now) === 0) return { ok: false, code: 'NO_BUILDER' };
   if (COLLECTS[b.type] !== undefined) s = collect(s, id);
   if (s.resources[resource] < next.cost) return { ok: false, code: 'NOT_ENOUGH' };

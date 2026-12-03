@@ -73,7 +73,7 @@ import { dockEndsAt, tradeReturnPoint, tradeReturnDepartAt, tradeReturnHome } fr
 import { minutesSince } from '../clock.js';
 import { sensorHistoryForPlayer } from './sensorHistory.js';
 import { loadMonumentTraffic, monumentTrafficFleet, type NativeMonumentTraffic } from './monumentTraffic.js';
-import { baseApplies, fleetCount, missionSuppressesRadarWarning } from '@astera/rules';
+import { baseApplies, fleetCount, missionSuppressesRadarWarning, sightIsPublic } from '@astera/rules';
 import { liveRadiationFor, type FlightRadiation } from './radiation.js';
 import { missionCohorts, missionFlightPath, physicalFleets, projectHpFlight, survivingFleet, type FlightCohort } from './flightProjection.js';
 import { flightSegment } from './specialFlightRadiation.js';
@@ -1036,8 +1036,9 @@ export async function sensorPosts(
   if (planetIds.length === 0) return [];
   const [rows, levels, blinded] = await Promise.all([
     db
-      .select({ id: planets.id, x: planets.x, y: planets.y, z: planets.z })
+      .select({ id: planets.id, x: planets.x, y: planets.y, z: planets.z, rulesetVersion: seasons.rulesetVersion })
       .from(planets)
+      .innerJoin(seasons, eq(seasons.id, planets.seasonId))
       .where(inArray(planets.id, [...planetIds])),
     instrumentLevels(db, planetIds),
     /*
@@ -1066,6 +1067,8 @@ export async function sensorPosts(
   return rows.map((world) => {
     const telescope = dark.has(world.id) ? 0 : levelOf(levels, world.id, 'TELESCOPE');
     const radar = levelOf(levels, world.id, 'RADAR');
+    // The telescope is closed in a base season (owner 2026-12-03): every world sees what it showed, everywhere.
+    const open = sightIsPublic(world.rulesetVersion);
     return {
       // `sensorSphere` is the ONE place a level becomes a radius. Everything below
       // is a disclosure flag, which is a different kind of fact and stays here.
@@ -1074,9 +1077,10 @@ export async function sensorPosts(
         telescope,
         radar,
         world.id,
+        { public: open },
       ),
       planetId: world.id,
-      telescope: telescope > 0,
+      telescope: open || telescope > 0,
       warn: radarRange(radar),
       revealsSize: radarRevealsSize(radar),
       revealsKind: radarRevealsComposition(radar),

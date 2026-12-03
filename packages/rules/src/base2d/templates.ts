@@ -10,7 +10,7 @@ import type { LayoutItem } from './doc.js';
  * between them where there is room. Every building, wall and trap the level allows is placed,
  * each at the top level it allows or one below.
  */
-const CORE: readonly BaseItemType[] = ['ALLOY_STORAGE', 'CRYSTAL_STORAGE', 'DEUTERIUM_STORAGE', 'MORTAR', 'THORN', 'ARC_PYLON', 'CLAN_HANGAR', 'GARRISON_BAY'];
+const CORE: readonly BaseItemType[] = ['ALLOY_STORAGE', 'CRYSTAL_STORAGE', 'DEUTERIUM_STORAGE', 'MORTAR', 'THORN', 'ARC_PYLON', 'CLAN_HANGAR', 'GARRISON_BAY', 'RADAR_STATION', 'PROBE_BATTERY'];
 const RIM: readonly BaseItemType[] = ['BASTION', 'HARPOON'];
 const OUTSKIRTS: readonly BaseItemType[] = ['FLEET_HANGAR', 'SHIPYARD', 'RESEARCH_LAB', 'ALLOY_REFINERY', 'CRYSTAL_EXTRACTOR', 'DEUTERIUM_DRILL', 'BUILDER_DOCK'];
 const TRAPS: readonly BaseItemType[] = ['PLASMA_MINE', 'PULSE_SPRING', 'EMP_TRAP'];

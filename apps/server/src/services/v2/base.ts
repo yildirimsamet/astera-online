@@ -5,7 +5,9 @@ import type { Db, Tx } from '../../db/client.js';
 import { planets, scheduledEvents, v2Bases, v2GemLedger } from '../../db/schema.js';
 import { publish } from '../../stream/bus.js';
 import { schedule } from '../../worker/queue.js';
+import { writeInstalled } from '../buildQueue.js';
 import { GameError, setBuildingLevel } from '../planet.js';
+import { setProbeBatteryLevel } from '../probeDefence.js';
 import { enemyInOrbit } from './raidRules.js';
 import { seatCommander } from './seat.js';
 import { hydrate, readHome, storedDoc, writeHome, type Home } from './world.js';
@@ -103,10 +105,28 @@ export async function saveBase(tx: Tx, row: BaseRow, doc: BaseDoc, now: Date, se
     .where(eq(v2Bases.accountId, row.accountId)).returning();
   if (!saved) throw new Error('v2 base vanished on write');
   if (km !== row.km) await setBuildingLevel(tx, row.planetId, 'CORE', km);
+  await writeSensors(tx, row, doc, now);
   await tx.delete(scheduledEvents).where(and(eq(scheduledEvents.refId, row.planetId), eq(scheduledEvents.kind, 'base_due'), eq(scheduledEvents.status, 'pending')));
   const due = baseDueAt(doc);
   if (due !== null) await schedule(tx, { seasonId: row.home.seasonId, kind: 'base_due', refId: row.planetId, resolveAt: new Date(due) });
   return { ...saved, home: await readHome(tx, row.planetId) };
+}
+
+const topLevel = (buildings: BaseDoc['econ']['buildings'], type: string): number =>
+  Math.max(0, ...buildings.filter((b) => b.type === type).map((b) => b.level));
+
+/**
+ * THE OLD INSTRUMENTS ARE BASE BUILDINGS (owner 2026-12-03). A Radar Station's level is the world's radar and a Probe
+ * Battery's its battery: written where the galaxy reads them when a level is done, and the owner's sight refreshed.
+ */
+async function writeSensors(tx: Tx, row: BaseRow, doc: BaseDoc, now: Date): Promise<void> {
+  const radar = topLevel(doc.econ.buildings, 'RADAR_STATION');
+  if (radar > 0 && radar !== topLevel(row.doc.econ.buildings, 'RADAR_STATION')) {
+    await writeInstalled(tx, row.planetId, 'RADAR', radar);
+    await publish(tx, row.home.playerId, 'private:sensors');
+  }
+  const battery = topLevel(doc.econ.buildings, 'PROBE_BATTERY');
+  if (battery !== topLevel(row.doc.econ.buildings, 'PROBE_BATTERY')) await setProbeBatteryLevel(tx, row.planetId, battery, now);
 }
 
 /** `base_due`: something on the base is done; write it, so the galaxy holds it from this moment. */

@@ -1,6 +1,8 @@
 import { distance } from './travel.js';
 import { radarContactRange, sensorReach } from './intel.js';
 import type { Vec3 } from './types.js';
+import { baseApplies } from './baseRuleset.js';
+import { PROBE } from './constants.js';
 
 /**
  * SIGHT — the one place that answers "can this commander see that craft, and how
@@ -75,16 +77,29 @@ export interface SensorSphere {
  * every test build their spheres through this, so a table change moves every
  * surface at once and none of them can be left behind.
  */
+/**
+ * THE TELESCOPE IS CLOSED IN A BASE SEASON (owner 2026-12-03): everything it showed is public, so every world
+ * identifies across the whole galaxy. Finite, so it can be stored as a reach; far beyond the widest galaxy.
+ */
+export const PUBLIC_SIGHT_REACH = 1_000_000;
+export const sightIsPublic = (rulesetVersion: number): boolean => baseApplies(rulesetVersion);
+
+/** Owner 2026-12-03: one probe at a world a minute in a base season, so looks cannot be rained on it. */
+export const BASE_PROBE_RETARGET_MINUTES = 1;
+export const probeRetargetMinutes = (rulesetVersion: number): number =>
+  (baseApplies(rulesetVersion) ? BASE_PROBE_RETARGET_MINUTES : PROBE.retargetCooldownMinutes);
+
 export function sensorSphere(
   at: Vec3,
   telescopeLevel: number,
   radarLevel: number,
   planetId?: string,
+  opts: { public?: boolean } = {},
 ): SensorSphere {
   return {
     ...(planetId === undefined ? {} : { planetId }),
     at,
-    identify: sensorReach(telescopeLevel),
+    identify: opts.public === true ? PUBLIC_SIGHT_REACH : sensorReach(telescopeLevel),
     detect: radarContactRange(radarLevel),
   };
 }

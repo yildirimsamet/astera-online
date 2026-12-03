@@ -1,5 +1,5 @@
 import { COC_BUILDINGS, COC_COUNTS_PER_KM, COC_TRAPS, type CocBuildingId, type CocTrapId } from './cocData.generated.js';
-import { DEUTERIUM_DRILL_FROM_KM, GARRISON_BAY_FOOTPRINT, GARRISON_BAY_LEVELS } from './asteraBuildings.js';
+import { ASTERA_BUILDINGS, DEUTERIUM_DRILL_FROM_KM, isAsteraBuilding, type AsteraBuildingId } from './asteraBuildings.js';
 
 /**
  * THE BASE FIELD (v2 plan §3.1). 42×42 whole tiles: a 36×36 build area on tiles 3..38 inside a
@@ -7,8 +7,8 @@ import { DEUTERIUM_DRILL_FROM_KM, GARRISON_BAY_FOOTPRINT, GARRISON_BAY_LEVELS } 
  */
 export const GRID = { size: 42, strip: 3, buildMin: 3, buildMax: 38 } as const;
 
-/** Astera's own buildings, beside the Clash of Clans ones (plan §3.1). */
-export type BaseBuildingType = CocBuildingId | 'GARRISON_BAY';
+/** Astera's own buildings, beside the Clash of Clans ones (plan §3.1, `ASTERA_BUILDINGS`). */
+export type BaseBuildingType = CocBuildingId | AsteraBuildingId;
 /** Anything a builder puts up and levels: a building, a wall, a trap. */
 export type BaseItemType = BaseBuildingType | CocTrapId;
 
@@ -29,11 +29,11 @@ export const isTrap = (type: BaseItemType): type is CocTrapId => Object.hasOwn(C
 
 /** A known building, wall or trap type — for parsing what comes over the wire. */
 export const isBaseItemType = (v: string): v is BaseItemType =>
-  v === 'GARRISON_BAY' || Object.hasOwn(COC_BUILDINGS, v) || Object.hasOwn(COC_TRAPS, v);
+  isAsteraBuilding(v) || Object.hasOwn(COC_BUILDINGS, v) || Object.hasOwn(COC_TRAPS, v);
 
 export function footprintOf(type: BaseItemType): number {
   if (isTrap(type)) return COC_TRAPS[type].footprint;
-  if (type === 'GARRISON_BAY') return GARRISON_BAY_FOOTPRINT;
+  if (isAsteraBuilding(type)) return ASTERA_BUILDINGS[type].footprint;
   return COC_BUILDINGS[type].footprint;
 }
 
@@ -41,7 +41,7 @@ const sizeOf = (item: PlacedItem): number => item.kind === 'OBSTACLE' ? item.siz
 
 /** How many of a type a Command Center level allows (0 before it unlocks). */
 export function limitAt(type: BaseItemType, km: number): number {
-  if (type === 'GARRISON_BAY') return km >= GARRISON_BAY_LEVELS[0]!.km ? 1 : 0;
+  if (isAsteraBuilding(type)) return km >= ASTERA_BUILDINGS[type].levels[0]!.km ? 1 : 0;
   const allowed = COC_COUNTS_PER_KM[km]?.[type] ?? 0;
   return type === 'DEUTERIUM_DRILL' && km >= DEUTERIUM_DRILL_FROM_KM ? Math.max(1, allowed) : allowed;
 }

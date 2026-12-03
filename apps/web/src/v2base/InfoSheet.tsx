@@ -21,9 +21,19 @@ export function InfoSheet({ type, level, onClose }: { type: BaseItemType; level:
             <StatPlaque key={s.id} label={t(`base2.info.stats.${s.id}`)} value={figureOf(s.id, s.now, t)}
               {...(s.resource ? { art: ART[s.resource] } : { glyph: STAT_GLYPH[s.id] ?? 'shield' })}
               {...(s.next !== null && info.nextLevel !== null
-                ? { sub: <span className="v2-info__next gk-num">{`+${full(s.next - s.now)} (${t('base2.info.next', { level: info.nextLevel })})`}</span> } : {})} />
+                ? { sub: <span className="v2-info__next gk-num">{`${s.next > s.now ? '+' : ''}${full(s.next - s.now)} (${t('base2.info.next', { level: info.nextLevel })})`}</span> } : {})} />
           ))}
         </div>
+        {info.notes.length > 0 && (
+          <div className="grid gap-1">
+            {info.notes.map((n) => (
+              <p key={n.key} className="gk-sub" {...(n.level !== undefined ? { 'data-soon': '' } : {})}>
+                {n.level !== undefined && <span className="gk-label">{`${t('base2.info.from', { level: n.level })} · `}</span>}
+                {t(`base2.info.notes.${n.key}`, n.params ?? {})}
+              </p>
+            ))}
+          </div>
+        )}
         {info.unlocks.length > 0 && info.nextLevel !== null && (
           <>
             <SectionTag>{t('base2.info.unlocks', { level: info.nextLevel })}</SectionTag>

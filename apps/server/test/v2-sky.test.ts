@@ -55,7 +55,7 @@ describe('v2 a fleet over a base, in the galaxy', () => {
     expect(over?.recallable).toBeUndefined();
   });
 
-  // The warning before it (the radar) is G6: a base season's worlds carry no sensors yet.
+  // The warning before it is the base's Radar Station (v2-radar.test.ts).
   it('the defender’s warning ends when the fleet is overhead: its raid says the rest', async () => {
     t.clock.set(new Date(arriveAt.getTime() + 1));
     expect((await threads(def)).filter((x) => x.kind === 'incoming')).toEqual([]);

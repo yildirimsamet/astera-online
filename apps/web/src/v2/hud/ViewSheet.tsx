@@ -25,8 +25,9 @@ export function ViewChip({ layersOn, onOpen }: { layersOn: boolean; onOpen: () =
 export interface ViewSheetProps {
   /** The galaxy's short code. */
   shard: string;
-  telescope: boolean;
-  onToggleTelescope: () => void;
+  /** Absent in a base season (owner 2026-12-03): the telescope is closed, what it showed is public. */
+  telescope?: boolean;
+  onToggleTelescope?: () => void;
   /** Absent until the active world runs a Radar: no dead switch. */
   radar?: boolean;
   onToggleRadar?: () => void;
@@ -108,13 +109,15 @@ export function ViewSheet({
           offers no close button, is never left under a sheet.
         */}
         <div className="gk-switches gk-view__layers">
-          <Layer
-            id="telescope"
-            label={t('view.telescope')}
-            detail={t('view.telescopeDetail')}
-            on={telescope}
-            onPress={() => { onToggleTelescope(); onClose(); }}
-          />
+          {telescope !== undefined && onToggleTelescope !== undefined && (
+            <Layer
+              id="telescope"
+              label={t('view.telescope')}
+              detail={t('view.telescopeDetail')}
+              on={telescope}
+              onPress={() => { onToggleTelescope(); onClose(); }}
+            />
+          )}
           {radar !== undefined && onToggleRadar !== undefined && (
             <Layer
               id="radar"

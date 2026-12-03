@@ -253,6 +253,8 @@ export interface DossierInput {
   ownPeakCore?: number | null;
   /** Epoch millis. Passed in so this stays pure. */
   now: number;
+  /** A base season (owner 2026-12-03): the telescope is closed and whether a fleet is home is public. */
+  publicSight?: boolean;
 }
 
 /**
@@ -262,7 +264,7 @@ export interface DossierInput {
  * arrives with no `fleet` key at all, and probe bands are stored pre-fuzzed. This
  * only ARRANGES what came back; it never infers a value the payload withheld.
  */
-export function dossier({ target, planet, intel, reports, rival, ownPeakCore = null, now }: DossierInput): Dossier {
+export function dossier({ target, planet, intel, reports, rival, ownPeakCore = null, now, publicSight = false }: DossierInput): Dossier {
   const facts: Fact[] = [];
   const gaps: Gap[] = [];
   const range = distance(planet.planet.position, target.position);
@@ -378,7 +380,7 @@ export function dossier({ target, planet, intel, reports, rival, ownPeakCore = n
         : away
           ? i18n.t('dossier.fleetAway')
           : i18n.t('dossier.fleetHome'),
-      source: 'telescope',
+      source: publicSight ? 'public' : 'telescope',
       ageMinutes: unreadable ? null : target.fleet.staleMinutes,
       opportunity: away,
       note: unreadable
@@ -389,7 +391,7 @@ export function dossier({ target, planet, intel, reports, rival, ownPeakCore = n
             : i18n.t('dossier.fleetAwayNote')
           : i18n.t('dossier.fleetHomeNote'),
     });
-  } else {
+  } else if (!publicSight) {
     // Aboard, the ship's own ladder: the main game's first Telescope would cover nearly this whole galaxy.
     const shipReach = planet.vessel ? vesselSphere(planet.planet.position, telescope, 0).identify : null;
     const outOfRange = telescope > 0 && (shipReach === null ? !withinTelescopeRange(telescope, range) : range > shipReach);

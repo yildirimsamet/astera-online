@@ -1,0 +1,73 @@
+import { eq } from 'drizzle-orm';
+import { z } from 'zod';
+import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { PROBE_DEFENCE, radarContactRange } from '@astera/rules';
+import type { ArmyShip, BaseDoc } from '@astera/rules/base2d';
+import { planets, probeBatteries } from '../src/db/schema.js';
+import { testDb } from './helpers.js';
+import { v2App } from './v2helpers.js';
+
+afterAll(async () => { await (await testDb()).close(); });
+
+/**
+ * v2 G6 (owner 2026-12-03): the radar and the probe battery are base buildings, levelled there. The Radar Station's
+ * level is the world's radar (no Uplink in a base season); the Probe Battery's is the world's battery, full when built.
+ */
+const ARMY: ArmyShip[] = Array.from({ length: 4 }, () => ({ ship: 'SWARM' as const, level: 1, hpLost: 0 }));
+const pendingSchema = z.object({ pending: z.array(z.object({ kind: z.string() }).passthrough()) });
+const galaxySchema = z.object({ sensors: z.array(z.object({ planetId: z.string(), detect: z.number() }).passthrough()) });
+
+const withSensors = (radar: number, battery: number) => (doc: BaseDoc): BaseDoc => ({ ...doc,
+  econ: { ...doc.econ, buildings: [...doc.econ.buildings.filter((b) => b.type !== 'RADAR_STATION' && b.type !== 'PROBE_BATTERY')
+    .map((b) => b.type === 'COMMAND_CENTER' ? { ...b, level: 7 } : b),
+  { id: 'rs', type: 'RADAR_STATION', level: radar }, { id: 'pb', type: 'PROBE_BATTERY', level: battery }] },
+  placed: { ...doc.placed, rs: { x: 30, y: 4 }, pb: { x: 30, y: 9 } } });
+
+describe('v2 radar station and probe battery', () => {
+  let t: Awaited<ReturnType<typeof v2App>>;
+  type Commander = Awaited<ReturnType<Awaited<ReturnType<typeof v2App>>['commander']>>;
+  let atk: Commander;
+  let def: Commander;
+  let defPlanet: string;
+
+  beforeEach(async () => {
+    t = await v2App();
+    atk = await t.commander('Raider');
+    def = await t.commander('Keeper');
+    await atk.call('GET', '/api/v2/base');
+    await def.call('GET', '/api/v2/base');
+    await t.setHome(atk, { army: ARMY, resources: { DEUTERIUM: 200 } });
+    defPlanet = (await t.row(def)).planetId;
+    await t.db.update(planets).set({ x: 0, y: 0, z: 0 }).where(eq(planets.id, (await t.row(atk)).planetId));
+    await t.db.update(planets).set({ x: 2_000, y: 0, z: 0 }).where(eq(planets.id, defPlanet));
+  });
+  afterEach(async () => { await t.close(); });
+
+  const sensor = async () => galaxySchema.parse((await def.call('GET', '/api/galaxy')).json()).sensors.find((s) => s.planetId === defPlanet);
+  const battery = async () => (await t.db.select().from(probeBatteries).where(eq(probeBatteries.planetId, defPlanet)))[0];
+
+  it('the Radar Station’s level is the world’s radar, with no uplink', async () => {
+    expect((await sensor())?.detect).toBe(0);
+    await t.setHome(def, { doc: withSensors(3, 0) });
+    expect((await sensor())?.detect).toBe(radarContactRange(3));
+    await t.setHome(def, { doc: withSensors(5, 0) });
+    expect((await sensor())?.detect).toBe(radarContactRange(5));
+  });
+
+  it('the Probe Battery stands at its level, full; a level up adds its new charges', async () => {
+    await t.setHome(def, { doc: withSensors(3, 0) });
+    expect(await battery()).toBeUndefined();
+    await t.setHome(def, { doc: withSensors(3, 1) });
+    expect(await battery()).toMatchObject({ level: 1, charges: PROBE_DEFENCE.levels[0].capacity });
+    await t.setHome(def, { doc: withSensors(4, 2) });
+    expect(await battery()).toMatchObject({ level: 2, charges: PROBE_DEFENCE.levels[1].capacity });
+  });
+
+  it('a base with a radar is warned of a fleet coming for it', async () => {
+    await t.setHome(def, { doc: withSensors(3, 0) });
+    const launched = await atk.call('POST', '/api/fleet/launch', { targetPlanetId: defPlanet, fleet: { SWARM: 4 } });
+    expect(launched.statusCode, launched.body).toBe(200);
+    const pending = pendingSchema.parse((await def.call('GET', '/api/session/pending')).json()).pending;
+    expect(pending.filter((p) => p.kind === 'incoming')).toHaveLength(1);
+  });
+});

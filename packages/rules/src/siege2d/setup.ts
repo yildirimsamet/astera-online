@@ -1,12 +1,13 @@
 import { COC_BUILDINGS, COC_TRAPS } from '../base2d/cocData.generated.js';
 import { footprintOf, GRID } from '../base2d/grid.js';
 import { levelsOf } from '../base2d/settle.js';
+import { isAsteraBuilding } from '../base2d/asteraBuildings.js';
 import type { FleetShip } from './drops.js';
 import type { SiegeBuilding, SiegeLayoutItem, SiegeState, SiegeTrap } from './types.js';
 
 export const SIEGE = { tickRate: 30, dt: 1 / 30, maxTicks: 180 * 30, size: GRID.size } as const;
 
-const isDefense = (b: SiegeLayoutItem): boolean => b.kind === 'BUILDING' && b.type !== 'GARRISON_BAY' && COC_BUILDINGS[b.type].combat !== undefined;
+const isDefense = (b: SiegeLayoutItem): boolean => b.kind === 'BUILDING' && !isAsteraBuilding(b.type) && COC_BUILDINGS[b.type].combat !== undefined;
 
 /** The battlefield at tick 0 from a layout the server has already validated (`validateLayout`). */
 export function createSiege(input: {
@@ -36,7 +37,7 @@ export function createSiege(input: {
       continue;
     }
     const hp = levelsOf(item.type)[item.level - 1]?.hp ?? 0;
-    const hidden = item.type !== 'GARRISON_BAY' && COC_BUILDINGS[item.type].combat?.hidden === true;
+    const hidden = !isAsteraBuilding(item.type) && COC_BUILDINGS[item.type].combat?.hidden === true;
     buildings.push({
       idx: buildings.length, id: item.id, type: item.type, level: item.level, x: item.x, y: item.y, size,
       cx: item.x + size / 2, cy: item.y + size / 2, hp, maxHp: hp, alive: true, isDefense: isDefense(item),

@@ -8,6 +8,7 @@ import { onScenarioPlanetProbed } from './newcomerScenario.js';
 import { isNull, and, desc, eq, gt, inArray, isNotNull, ne, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import {
+  baseApplies,
   COMBAT_RESEARCH_PROJECTS,
   FEATURE_FLAGS,
   PROBE,
@@ -57,6 +58,8 @@ import {
   centerStatus,
   type CenterReading,
   supportAccepted,
+  probeRetargetMinutes,
+  BASE_PROBE_RETARGET_MINUTES,
 } from '@astera/rules';
 import { clanLevelOf } from './clanPerks.js';
 import { addMinutes, minutesSince, type Clock } from '../clock.js';
@@ -118,12 +121,16 @@ export async function instrumentLevels(
 ): Promise<Map<string, InstrumentLevels>> {
   const out = new Map<string, InstrumentLevels>();
   if (planetIds.length === 0) return out;
-  const [rows, coreRows] = await Promise.all([
+  const [rows, coreRows, baseRows] = await Promise.all([
     tx.select().from(satellites).where(inArray(satellites.planetId, [...planetIds])),
     tx.select({ planetId: buildings.planetId, level: buildings.level })
       .from(buildings)
       .where(and(inArray(buildings.planetId, [...planetIds]), eq(buildings.type, 'CORE'))),
+    tx.select({ planetId: planets.id, rulesetVersion: seasons.rulesetVersion }).from(planets)
+      .innerJoin(seasons, eq(seasons.id, planets.seasonId)).where(inArray(planets.id, [...planetIds])),
   ]);
+  // A base season has no Uplink: its Radar Station stands on its own (owner 2026-12-03).
+  const baseWorlds = new Set(baseRows.filter((row) => baseApplies(row.rulesetVersion)).map((row) => row.planetId));
   const coreByPlanet = new Map(coreRows.map((row) => [row.planetId, row.level]));
   const activeUplink = new Set<string>();
   for (const planetId of planetIds) {
@@ -137,7 +144,7 @@ export async function instrumentLevels(
     if (!KNOWN_INSTRUMENTS.has(r.type)) continue;
     const entry = out.get(r.planetId) ?? {};
     const core = coreByPlanet.get(r.planetId) ?? 0;
-    const gated = (r.type === 'TELESCOPE' || r.type === 'RADAR') && !activeUplink.has(r.planetId);
+    const gated = (r.type === 'TELESCOPE' || r.type === 'RADAR') && !activeUplink.has(r.planetId) && !baseWorlds.has(r.planetId);
     entry[r.type as InstrumentId] = gated ? 0 : Math.min(r.level, core);
     out.set(r.planetId, entry);
   }
@@ -680,7 +687,8 @@ export async function launchProbe(
      * for a look the game itself failed to deliver would make a server fault cost
      * the player their turn.
      */
-    const cooldownFrom = addMinutes(origin.now, -PROBE.retargetCooldownMinutes);
+    const retarget = probeRetargetMinutes(origin.rulesetVersion);
+    const cooldownFrom = addMinutes(origin.now, -retarget);
     const [recent] = await tx
       .select({ departAt: missions.departAt })
       .from(missions)
@@ -697,7 +705,7 @@ export async function launchProbe(
       .orderBy(desc(missions.departAt))
       .limit(1);
     if (recent) {
-      const readyAt = addMinutes(recent.departAt, PROBE.retargetCooldownMinutes);
+      const readyAt = addMinutes(recent.departAt, retarget);
       throw new GameError(
         'PROBE_COOLDOWN',
         'That world was probed too recently',
@@ -1571,23 +1579,26 @@ export async function readProbeCooldowns(
   playerId: string,
   now: Date,
 ): Promise<{ targetPlanetId: string; readyAt: Date }[]> {
+  // The widest wait any season has bounds the read; each row's own season says how long it is.
   const rows = await db
-    .select({ targetPlanetId: missions.targetPlanetId, departAt: missions.departAt })
+    .select({ targetPlanetId: missions.targetPlanetId, departAt: missions.departAt, rulesetVersion: seasons.rulesetVersion })
     .from(missions)
+    .innerJoin(seasons, eq(seasons.id, missions.seasonId))
     .where(
       and(
         eq(missions.kind, 'probe'),
         isNull(missions.parentMissionId),
         eq(missions.ownerPlayerId, playerId),
         inArray(missions.status, ['in_flight', 'resolved']),
-        gt(missions.departAt, addMinutes(now, -PROBE.retargetCooldownMinutes)),
+        gt(missions.departAt, addMinutes(now, -Math.max(PROBE.retargetCooldownMinutes, BASE_PROBE_RETARGET_MINUTES))),
       ),
     );
 
   // Keep one row per world and let the newest launch decide its ready instant.
   const latest = new Map<string, Date>();
   for (const row of rows) {
-    const readyAt = addMinutes(row.departAt, PROBE.retargetCooldownMinutes);
+    const readyAt = addMinutes(row.departAt, probeRetargetMinutes(row.rulesetVersion));
+    if (readyAt <= now) continue;
     const held = latest.get(row.targetPlanetId);
     if (!held || readyAt > held) latest.set(row.targetPlanetId, readyAt);
   }

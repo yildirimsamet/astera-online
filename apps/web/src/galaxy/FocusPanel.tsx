@@ -679,7 +679,7 @@ export function PlanetFocus({
     );
   }
 
-  const read = dossier({ target, planet, intel, reports, ...(rival ? { rival } : {}), ownPeakCore, now });
+  const read = dossier({ target, planet, intel, reports, ...(rival ? { rival } : {}), ownPeakCore, now, publicSight: baseGame });
   /** What the dossier page above does not already draw (M2: never the page read twice). */
   const others = beyondDossier(read.facts);
   const away = target.fleet?.status === 'AWAY';

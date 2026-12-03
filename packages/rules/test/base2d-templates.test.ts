@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  isAsteraBuilding,
   COC_BUILDINGS, COC_COUNTS_PER_KM, footprintOf, isBaseItemType, levelsOf, limitAt, templateBase, validateLayout,
   type BaseItemType, type LayoutItem,
 } from '../src/base2d/index.js';
@@ -56,7 +57,7 @@ describe('v2 base templates', () => {
     for (const km of KMS) for (const seed of SEEDS) {
       const base = templateBase(km, seed);
       const guns = base.flatMap((i) => {
-        const combat = i.kind === 'BUILDING' && i.type !== 'GARRISON_BAY' ? COC_BUILDINGS[i.type].combat : undefined;
+        const combat = i.kind === 'BUILDING' && !isAsteraBuilding(i.type) ? COC_BUILDINGS[i.type].combat : undefined;
         return combat ? [{ at: centre(i), max: combat.range / 100, min: combat.minRange / 100 }] : [];
       });
       for (const kept of base.filter((i) => i.type === 'COMMAND_CENTER' || i.type.endsWith('_STORAGE'))) {

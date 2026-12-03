@@ -1690,7 +1690,7 @@ export function GalaxyView({
         {...(galaxy.data?.radiation ? { radiation: galaxy.data.radiation } : {})}
         {...(galaxy.data?.hpRadiation ? { hpRadiation: galaxy.data.hpRadiation } : {})}
         {...(galaxy.data?.monuments ? { monuments: galaxy.data.monuments } : {})}
-        showTelescopeReach={showTelescopeReach || sight === 'telescope' || radarLesson !== null}
+        showTelescopeReach={!baseGame && (showTelescopeReach || sight === 'telescope' || radarLesson !== null)}
         showRadarReach={radarLesson === null ? showRadarReach : radarLessonShowsRadar(radarLesson)}
         {...(activeWorldPosition ? { homePosition: activeWorldPosition } : { homePosition: undefined })}
         activePlanetId={activePlanetId}
@@ -1786,7 +1786,7 @@ export function GalaxyView({
               <HudTools label={t('view.tools')}>
                 {/* Owner 2026-11-16: "Telescope-Gezegen, Mağaza-Ödül, Alarm" — two to a row, the bell under them. */}
                 {gate.open('telescope') && <div data-sensor-toggles className="pointer-events-none">
-                  <ViewChip layersOn={showTelescopeReach || (hasRadar && showRadarReach)} onOpen={() => { setViewOpen(true); }} />
+                  <ViewChip layersOn={(!baseGame && showTelescopeReach) || (hasRadar && showRadarReach)} onOpen={() => { setViewOpen(true); }} />
                 </div>}
                 {showGuidance && <HomeChip onHome={homeKey} aboard={gate.aboard} />}
                 {!ship && showGuidance && capabilities().webCheckout && <ShopChip onOpen={() => { onPanel('skin-shop'); }} />}
@@ -1804,8 +1804,7 @@ export function GalaxyView({
       {viewOpen && (
         <ViewSheet
           shard={season.data?.shard ?? ''}
-          telescope={showTelescopeReach}
-          onToggleTelescope={() => { setShowTelescopeReach((on) => !on); }}
+          {...(baseGame ? {} : { telescope: showTelescopeReach, onToggleTelescope: () => { setShowTelescopeReach((on) => !on); } })}
           {...(hasRadar
             ? { radar: showRadarReach, onToggleRadar: () => { setShowRadarReach((on) => !on); } }
             : {})}

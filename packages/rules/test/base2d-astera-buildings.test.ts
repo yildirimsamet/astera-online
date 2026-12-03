@@ -1,0 +1,67 @@
+import { describe, expect, it } from 'vitest';
+import { INTEL, PROBE_DEFENCE } from '../src/index.js';
+import { ASTERA_BUILDINGS, footprintOf, isAsteraBuilding, isBaseItemType, levelsOf, limitAt, needsFor, startUpgrade, templateBase, topLevelAt, type BaseState } from '../src/base2d/index.js';
+import { createSiege } from '../src/siege2d/index.js';
+
+/**
+ * v2 G6 (owner 2026-12-03): the old game's parts become base buildings, levelled there. Astera's own buildings sit in
+ * one table beside the CoC ones: one of each per base, from the Command Center level their first level asks.
+ */
+describe('Astera buildings', () => {
+  it('are one table, each a known base item, one per base once unlocked', () => {
+    for (const type of ['GARRISON_BAY', 'RADAR_STATION', 'PROBE_BATTERY'] as const) {
+      expect(isAsteraBuilding(type)).toBe(true);
+      expect(isBaseItemType(type)).toBe(true);
+      const first = levelsOf(type)[0]!.km;
+      expect(limitAt(type, first - 1)).toBe(0);
+      expect(limitAt(type, first)).toBe(1);
+      expect(limitAt(type, 15)).toBe(1);
+      expect(footprintOf(type)).toBe(ASTERA_BUILDINGS[type].footprint);
+    }
+    expect(isAsteraBuilding('BASTION')).toBe(false);
+  });
+
+  it('the Radar Station is the old radar’s ladder, a level a Command Center level, from KM 2', () => {
+    const levels = levelsOf('RADAR_STATION');
+    expect(levels.length).toBe(INTEL.radarRange.length - 1);
+    levels.forEach((l, i) => {
+      expect(l.level).toBe(i + 1);
+      expect(l.km).toBe(i + 2);
+      expect(l.hp).toBeGreaterThan(0);
+      if (i > 0) { expect(l.cost).toBeGreaterThan(levels[i - 1]!.cost); expect(l.seconds).toBeGreaterThan(levels[i - 1]!.seconds); }
+    });
+  });
+
+  it('the Probe Battery is the old battery’s four levels, each standing where the radar it needs can', () => {
+    const levels = levelsOf('PROBE_BATTERY');
+    expect(levels.length).toBe(PROBE_DEFENCE.levels.length);
+    levels.forEach((l, i) => {
+      expect(topLevelAt('RADAR_STATION', l.km)).toBeGreaterThanOrEqual(PROBE_DEFENCE.levels[i]!.requiredRadar);
+      expect(l.hp).toBeGreaterThan(0);
+    });
+  });
+
+  it('a ready base holds them, and the battle reads them as buildings to break, not guns', () => {
+    const base = templateBase(9, 7);
+    for (const type of ['RADAR_STATION', 'PROBE_BATTERY'] as const) expect(base.filter((i) => i.type === type).length).toBe(1);
+    const siege = createSiege({ layout: base, seed: 1 });
+    const radar = siege.buildings.find((b) => b.type === 'RADAR_STATION');
+    expect(radar?.isDefense).toBe(false);
+    expect(radar?.hp).toBeGreaterThan(0);
+  });
+});
+
+describe('the Probe Battery asks for its radar', () => {
+  const state = (radar: number): BaseState => ({
+    buildings: [{ id: 'cc', type: 'COMMAND_CENTER', level: 7 }, { id: 'bd', type: 'BUILDER_DOCK', level: 1 },
+      { id: 'rs', type: 'RADAR_STATION', level: radar }, { id: 'pb', type: 'PROBE_BATTERY', level: 0 }],
+    resources: { ALLOY: 1_000_000, CRYSTAL: 1_000_000, DEUTERIUM: 0 }, gems: 0, boostUntil: 0, settledAt: 0,
+  });
+
+  it('a level stands only over the Radar Station level the old battery needed', () => {
+    expect(needsFor('PROBE_BATTERY', 1)).toEqual({ type: 'RADAR_STATION', level: PROBE_DEFENCE.levels[0].requiredRadar });
+    expect(needsFor('RADAR_STATION', 1)).toBeNull();
+    expect(startUpgrade(state(2), 'pb', 0)).toEqual({ ok: false, code: 'NEEDS_BUILDING' });
+    expect(startUpgrade(state(3), 'pb', 0).ok).toBe(true);
+  });
+});

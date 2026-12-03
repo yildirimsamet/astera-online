@@ -112,6 +112,10 @@ export const UNLOCK_COPY: Record<Unlockable, { title: string; body: string }> = 
  * gets the right answer.
  */
 export async function currentUnlocks(db: Queryable, playerId: string): Promise<Unlockable[]> {
+  // A base season (owner 2026-12-03) has no telescope, veil or uplink to hand out, and its radar is a building.
+  const [season] = await db.select({ rulesetVersion: seasons.rulesetVersion }).from(players)
+    .innerJoin(seasons, eq(seasons.id, players.seasonId)).where(eq(players.id, playerId));
+  if (season && baseApplies(season.rulesetVersion)) return [];
   const [battles, scans, watching] = await Promise.all([
     db
       .select({ n: sql<number>`count(*)::int`, asDefender: sql<number>`

@@ -20,6 +20,7 @@ import { MoonProbeSection } from '../../screens/MoonControls.js';
 import { combatClassLabel } from '../../i18n/names.js';
 import { rivalColour } from '../../galaxy/PlanetField.js';
 import { dossier, sourceLabel } from '../../lib/dossier.js';
+import { useBaseGame } from '../../v2base/baseGame.js';
 import { compact, percent } from '../../lib/format.js';
 import { lootEstimate } from '../../lib/lootEstimate.js';
 import { flightModifiers, reachMinutes } from '../../lib/navigation.js';
@@ -105,7 +106,8 @@ export function TargetDossier({ target, planet, intel, reports, rivalSlot, now, 
     rulesetVersion: 0,
     aboard: planet.vessel !== undefined,
   });
-  const read = dossier({ target, planet, intel, reports, ownPeakCore, now });
+  const publicSight = useBaseGame() !== null;
+  const read = dossier({ target, planet, intel, reports, ownPeakCore, now, publicSight });
   /*
     THE BAND AT A GLANCE (D168, owner report 2026-10-01). The dossier's development row
     carries a note only when it is set against the caller's own tier — another

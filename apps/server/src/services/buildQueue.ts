@@ -843,7 +843,7 @@ async function applyOrderEffect(tx: Tx, planet: LockedPlanet, order: BuildOrder)
 }
 
 /** Instruments and satellites share storage; a new thing takes the next physical slot. */
-async function writeInstalled(
+export async function writeInstalled(
   tx: Tx,
   planetId: string,
   type: string,

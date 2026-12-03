@@ -1,7 +1,8 @@
+import { PROBE_DEFENCE } from '../constants.js';
 import { COC_BUILDINGS, type CocLevel } from './cocData.generated.js';
 
 /**
- * Astera's own building beside the CoC ones: the Garrison Bay (Savunma Hangarı), which holds the
+ * The Garrison Bay (Savunma Hangarı), which holds the
  * defender's own garrison fleet. No CoC counterpart; plan §3.3: 3×3, one per base, 7 levels at
  * KM 2–8. Hit points come with the battle work (Faz 3).
  */
@@ -27,3 +28,38 @@ const EARLY_DRILL: readonly CocLevel[] = [
 export const DEUTERIUM_DRILL_LEVELS: readonly CocLevel[] = [
   ...EARLY_DRILL, ...COC_BUILDINGS.DEUTERIUM_DRILL.levels.map((l) => ({ ...l, level: l.level + EARLY_DRILL.length })),
 ];
+
+/**
+ * THE RADAR STATION (owner 2026-12-03: the old game's parts become base buildings, levelled there). Its level is the
+ * world's radar: how early an incoming fleet is warned of, its size at 4, where it came from and what it is at 5
+ * (`INTEL.radarRange`). One level a Command Center level, from KM 2. Numbers to be calibrated in play.
+ */
+export const RADAR_STATION_LEVELS: readonly CocLevel[] = [
+  [1_000, 300], [10_000, 3_600], [40_000, 10_800], [120_000, 21_600], [350_000, 43_200], [700_000, 64_800], [1_200_000, 86_400], [2_000_000, 129_600],
+].map(([cost, seconds], i) => ({ level: i + 1, km: i + 2, cost: cost!, resource: 'CRYSTAL', seconds: seconds!, hp: 500 + 100 * i }));
+
+/**
+ * THE PROBE BATTERY (owner 2026-12-03: a defence building of its own). The old battery's four levels
+ * (`PROBE_DEFENCE.levels`: charges and refill); each stands at the Command Center level where the Radar Station can
+ * already reach the radar it asks for.
+ */
+export const PROBE_BATTERY_LEVELS: readonly CocLevel[] = [
+  [25_000, 7_200], [100_000, 21_600], [300_000, 43_200], [700_000, 86_400],
+].map(([cost, seconds], i) => ({ level: i + 1, km: i + 4, cost: cost!, resource: 'ALLOY', seconds: seconds!, hp: 600 + 100 * i }));
+
+/** Astera's own buildings beside the CoC ones: one of each per base, from the Command Center level of its first level. */
+export interface AsteraBuilding { footprint: number; levels: readonly CocLevel[] }
+export const ASTERA_BUILDINGS = {
+  GARRISON_BAY: { footprint: GARRISON_BAY_FOOTPRINT, levels: GARRISON_BAY_LEVELS },
+  RADAR_STATION: { footprint: 3, levels: RADAR_STATION_LEVELS },
+  PROBE_BATTERY: { footprint: 2, levels: PROBE_BATTERY_LEVELS },
+} as const satisfies Record<string, AsteraBuilding>;
+export type AsteraBuildingId = keyof typeof ASTERA_BUILDINGS;
+export const isAsteraBuilding = (type: string): type is AsteraBuildingId => Object.hasOwn(ASTERA_BUILDINGS, type);
+
+/** Another building a level stands over: a Probe Battery level over the Radar Station level the old battery needed. */
+export function needsFor(type: string, level: number): { type: AsteraBuildingId; level: number } | null {
+  if (type !== 'PROBE_BATTERY') return null;
+  const spec = PROBE_DEFENCE.levels[level - 1];
+  return spec ? { type: 'RADAR_STATION', level: spec.requiredRadar } : null;
+}
