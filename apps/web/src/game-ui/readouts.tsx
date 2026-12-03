@@ -729,19 +729,27 @@ type SiteTagProps =
   | { kind: 'idle'; glyph: GlyphId; text: string }
   | { kind: 'job'; progress: number; time: string; label: string; art?: string | undefined; glyph?: GlyphId; soon?: boolean }
   | { kind: 'title'; name: string; level?: string | undefined }
-  | { kind: 'note'; text: string };
+  | { kind: 'note'; text: string }
+  | { kind: 'gain'; resource: keyof typeof COST_ART; amount: string; label: string };
 
 /**
  * OVER A BUILDING'S ROOF, in the world (owner 2026-12-03: as few words as possible; seen, never glaring):
  * what waits to be collected is a pin in the ground's own tone with only the resource in it (a press
  * brings it in; a full collector's pin is amber and larger); stock with nowhere to go is a faded
- * pin; a full store is the one written tag, small on smoked glass; a yard with nothing to do is its
+ * pin; what was just won is its picture and its number, large; a full store is the one written tag, small on smoked glass; a yard with nothing to do is its
  * tool alone; a job is its tool, its clock and a thin bar. Every wordless mark is read aloud. A press
  * stays here: the ground under it never hears it; what is no press lets the tap through.
  */
 export function SiteTag(props: SiteTagProps) {
   switch (props.kind) {
     case 'note': return <span className="gk-site gk-site--note gk-label">{props.text}</span>;
+    case 'gain':
+      return (
+        <span className="gk-site gk-site--gain" role="img" aria-label={props.label}>
+          <img src={COST_ART[props.resource]} alt="" draggable={false} />
+          <span className="gk-num gk-display gk-outlined">{props.amount}</span>
+        </span>
+      );
     case 'alert': return <span className="gk-site gk-site--alert gk-label">{props.text}</span>;
     case 'idle': return <span className="gk-site gk-site--idle" role="img" aria-label={props.text}><Glyph id={props.glyph} /></span>;
     case 'title':

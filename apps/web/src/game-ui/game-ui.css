@@ -18384,6 +18384,9 @@ html[data-hud-stage="2"] [data-dock] {
   background: var(--gk-tag-smoke); color: var(--gk-ink-2);
 }
 .gk-site--idle .gk-glyph { width: 11px; height: 11px; }
+/* What was just won on the spot: the picture and its number, read at arm's length. */
+.gk-site--gain { gap: 3px; pointer-events: none; font-size: var(--gk-t-title); line-height: 1; color: var(--gk-good); }
+.gk-site--gain img { width: 26px; height: 26px; object-fit: contain; filter: drop-shadow(0 1px 1px var(--gk-outline)); }
 .gk-site--title { flex-direction: column; font-size: var(--gk-t-body); line-height: 1.1; pointer-events: none; }
 .gk-site__level { font-size: var(--gk-t-floor); color: var(--gk-self); }
 .gk-srow { display: flex; align-items: center; gap: var(--gk-s2); padding: 5px 8px 5px 5px; }

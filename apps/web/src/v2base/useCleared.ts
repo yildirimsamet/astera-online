@@ -1,0 +1,28 @@
+import { useEffect, useRef, useState } from 'react';
+import { settleDoc, type BaseDoc } from '@astera/rules/base2d';
+import { haptic } from '../lib/haptics.js';
+import { playSound } from '../lib/sound.js';
+import { clearedSince, type Cleared } from './machines.js';
+
+export interface ClearedNow extends Cleared { at: number }
+/** How long what it paid stands where it was. */
+const SHOW_MS = 2200;
+
+/** THE MOMENT DEBRIS IS CLEARED, seen on this screen (owner 2026-12-03; CoC): what it paid stands where it was. */
+export function useCleared(doc: BaseDoc | undefined, moment: number): readonly ClearedNow[] {
+  const before = useRef<BaseDoc | null>(null);
+  const [cleared, setCleared] = useState<readonly ClearedNow[]>([]);
+  useEffect(() => {
+    if (!doc) return;
+    const now = settleDoc(doc, Math.max(moment, doc.econ.settledAt));
+    const fresh = before.current ? clearedSince(before.current, now) : [];
+    before.current = now;
+    if (fresh.length === 0) return;
+    playSound(fresh.some((c) => c.gems > 0) ? 'cargo' : 'weld');
+    haptic('commit');
+    const at = performance.now();
+    setCleared((was) => [...was, ...fresh.map((c) => ({ ...c, at }))]);
+    window.setTimeout(() => { setCleared((was) => was.filter((c) => c.at !== at)); }, SHOW_MS);
+  }, [doc, moment]);
+  return cleared;
+}

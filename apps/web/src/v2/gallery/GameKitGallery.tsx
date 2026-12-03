@@ -480,6 +480,7 @@ function MenuParts() {
         <SiteTag kind="collect" resource="alloy" label="Topla: 500 alaşım" onPress={noop} />
         <SiteTag kind="collect" resource="crystal" full label="Topla: 1.000 kristal, Dolu" onPress={noop} />
         <SiteTag kind="note" text="Seviye 5!" />
+        <SiteTag kind="gain" resource="gem" amount="+3" label="+3 elmas" />
         <SiteTag kind="blocked" resource="alloy" text="Depo dolu" />
         <SiteTag kind="alert" text="Dolu" />
         <SiteTag kind="idle" glyph="rocket" text="Boşta" />

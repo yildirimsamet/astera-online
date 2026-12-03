@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { levelsOf, settleDoc, starterBase, type BaseDoc } from '@astera/rules/base2d';
-import { machinesOf, type MachineState, noteOnce, popStretch, raisedSince, selectHop, workMotion } from '../src/v2base/machines.js';
+import { OBSTACLE_GEMS, clearObstacle, levelsOf, settleDoc, starterBase, type BaseDoc } from '@astera/rules/base2d';
+import { clearedSince, machinesOf, type MachineState, noteOnce, popStretch, raisedSince, selectHop, workMotion } from '../src/v2base/machines.js';
 
 /**
  * WHAT EVERY MACHINE IS DOING, READ AT A GLANCE (owner 2026-12-02: "çalışıyor mu? dolu mu? durdu
@@ -126,5 +126,42 @@ describe('v2 level notes (a row of walls raised at once)', () => {
     expect([...said].sort()).toEqual(['cc', 'w3', 'w9']);
     // The wall the commander tapped says it, when it is one of them.
     expect([...noteOnce([r('w1', 'ENERGY_WALL', 9), r('w2', 'ENERGY_WALL', 9), r('w3', 'ENERGY_WALL', 9)], (id) => where.get(id), 'w1')]).toEqual(['w1']);
+  });
+});
+
+/** H2 (owner 2026-12-03: "zümrüt mü kazandım, kaç tane, belli olmuyor"): what each cleared piece paid, as the base's count says. */
+describe('v2 debris cleared', () => {
+  const clearing = (id: string, at: number, d: BaseDoc): BaseDoc => {
+    const sent = clearObstacle(d, id, at);
+    if (!sent.ok) throw new Error(sent.code);
+    return sent.doc;
+  };
+
+  it('names each piece that was being cleared and is gone, where it stood, with the gems it paid', () => {
+    const d = base();
+    const [one] = d.obstacles;
+    if (!one) throw new Error('no debris on a starter base');
+    const sent = clearing(one.id, T0, d);
+    expect(clearedSince(sent, sent)).toEqual([]);
+    const after = settleDoc(sent, T0 + HOUR);
+    expect(clearedSince(sent, after)).toEqual([{ id: one.id, x: one.x, y: one.y, size: one.size, gems: OBSTACLE_GEMS[sent.obstaclesCleared % OBSTACLE_GEMS.length] }]);
+    expect(after.econ.gems - sent.econ.gems).toBe(OBSTACLE_GEMS[sent.obstaclesCleared % OBSTACLE_GEMS.length]);
+  });
+
+  it('several done between two looks are paid in the order they were done, to the gem', () => {
+    const d = { ...base(), econ: { ...base().econ, resources: { ALLOY: 1e6, CRYSTAL: 1e6, DEUTERIUM: 1e6 } } };
+    const [one, two] = d.obstacles;
+    if (!one || !two) throw new Error('too little debris');
+    const withDock: BaseDoc = { ...d, econ: { ...d.econ, buildings: [...d.econ.buildings, { id: 'bd2', type: 'BUILDER_DOCK', level: 1 }] } };
+    const sent = clearing(one.id, T0 + 50, clearing(two.id, T0, withDock));
+    const after = settleDoc(sent, T0 + HOUR);
+    const cleared = clearedSince(sent, after);
+    expect(cleared.map((c) => c.id).sort()).toEqual([one.id, two.id].sort());
+    expect(cleared.reduce((n, c) => n + c.gems, 0)).toBe(after.econ.gems - sent.econ.gems);
+  });
+
+  it('a piece gone with no clearing under way pays nothing here', () => {
+    const d = base();
+    expect(clearedSince(d, { ...d, obstacles: d.obstacles.slice(1) })).toEqual([]);
   });
 });

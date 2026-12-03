@@ -13,7 +13,7 @@ export const base2 = {
     stats: { hp: "Hit points", dps: "Damage per second", damage: "Blast damage", range: "Range", deadZone: "Blind area", splash: "Blast area", perHour: "Output per hour", holds: "Holds", housing: "Ship space", radarRange: "Warning range", charges: "Shots", refill: "Refill time", miners: "Prospectors", storage: { ALLOY: "Alloy capacity", CRYSTAL: "Crystal capacity", DEUTERIUM: "Deuterium capacity" } },
     notes: { radarWarns: "Warns you when a fleet coming for you enters its range", radarSize: "Tells how big an incoming fleet is", radarOrigin: "Tells where a fleet comes from and which ships it carries", batteryNeeds: "Level {{for}} needs Radar Station {{level}}", dockDerrick: "Prospectors carry twice the ore and fly half again as fast" },
   },
-  site: { idle: "Idle", clearing: "Clearing", raised: "Level {{level}}!", collect: "Collect {{amount}} {{resource}}", full: "Full", storageFull: "Storage full", building: "Upgrading", working: "Working" },
+  site: { cleared: "Cleared", won: "+{{count}} gems", idle: "Idle", clearing: "Clearing", raised: "Level {{level}}!", collect: "Collect {{amount}} {{resource}}", full: "Full", storageFull: "Storage full", building: "Upgrading", working: "Working" },
   builder: { title: "Builders", working: "Drones at work", allIdle: "Every drone is free", to: "Level {{from}} → {{to}}", first: "Being built", finish: "Finish", next: "What next?" },
   resource: { fullIn: "Full in", waiting: "Waiting in collectors", collectors: "Collectors", stopped: "{{count}} stopped", nothing: "Nothing to collect", collectAll: "Collect all" },
   items: {
@@ -66,6 +66,7 @@ export const base2 = {
     upgrade: "Upgrade",
     finish: "Finish now",
     clear: "Clear",
+    clearPays: "May hold gems (up to {{most}})",
     clearing: "Clearing",
     maxed: "Top level",
   },

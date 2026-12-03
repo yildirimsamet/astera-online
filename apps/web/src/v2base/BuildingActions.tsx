@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import type { StoredResource } from '@astera/rules/base2d';
+import { OBSTACLE_GEMS, type StoredResource } from '@astera/rules/base2d';
 import { ActionRow, ActionTile, CostLine } from '../game-ui/index.js';
 import { V2_ART } from '../ui/assets.js';
 import { countdown } from '../lib/time.js';
@@ -35,7 +35,7 @@ export function BuildingActions({ card, now, held, gems, open, row, onAction }: 
   const title = card.row ? t('base2.card.rowTitle', { count: card.row.length, title: named }) : named;
   const locked = card.next?.refusal;
   // What the Command Center or the last level says is worth a line; a price short is on the tile, marked.
-  const note = card.kind === 'OBSTACLE' ? (card.clear === null ? t('base2.card.clearing') : undefined)
+  const note = card.kind === 'OBSTACLE' ? (card.clear === null ? t('base2.card.clearing') : t('base2.card.clearPays', { most: Math.max(...OBSTACLE_GEMS) }))
     : locked === 'KM_TOO_LOW' ? t(`base2.refuse.${refusalKey(locked)}`, { km: card.next?.km ?? '' })
       : built && card.next === null && card.upgrading === null ? t('base2.card.maxed') : undefined;
   return (

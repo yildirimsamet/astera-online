@@ -1,20 +1,20 @@
-import { RESOURCE_ART } from '../ui/assets.js';
+import { RESOURCE_ART, V2_ART } from '../ui/assets.js';
 
 /** Collected: a handful of the resource flies from the building to its place in the top bar, and the place takes the knock. */
-export function flyResource(resource: 'alloy' | 'crystal' | 'deuterium', from: DOMRect): void {
-  const art = RESOURCE_ART[resource];
+export function flyResource(resource: 'alloy' | 'crystal' | 'deuterium' | 'gem', from: DOMRect, count = 6): void {
+  const art = resource === 'gem' ? V2_ART.gem : RESOURCE_ART[resource];
   const slot = [...document.querySelectorAll<HTMLImageElement>('.v2-base__bar img')].find((img) => img.src.endsWith(art));
   if (!slot) return;
   const to = slot.getBoundingClientRect();
   const x0 = from.left + from.width / 2;
   const y0 = from.top + from.height / 2;
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < count; i++) {
     const img = document.createElement('img');
     img.src = art;
     img.alt = '';
     img.className = 'v2-fly';
     document.body.append(img);
-    const out = (i / 6) * Math.PI * 2;
+    const out = (i / count) * Math.PI * 2 - Math.PI / 2;
     const [bx, by] = [x0 + Math.cos(out) * 34, y0 + Math.sin(out) * 26];
     const [tx, ty] = [to.left + to.width / 2, to.top + to.height / 2];
     const move = (x: number, y: number, k: number) => `translate(${String(x)}px, ${String(y)}px) translate(-50%, -50%) scale(${String(k)})`;
@@ -24,7 +24,7 @@ export function flyResource(resource: 'alloy' | 'crystal' | 'deuterium', from: D
       { transform: move(tx, ty, 0.7) },
     ], { duration: 620 + i * 50, fill: 'forwards' }).onfinish = () => {
       img.remove();
-      if (i === 5) slot.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.25)' }, { transform: 'scale(1)' }], { duration: 220 });
+      if (i === count - 1) slot.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.25)' }, { transform: 'scale(1)' }], { duration: 220 });
     };
   }
 }

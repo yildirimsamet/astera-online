@@ -12,7 +12,7 @@ export const base2 = {
     stats: { hp: "耐久力", dps: "毎秒ダメージ", damage: "爆発ダメージ", range: "射程", deadZone: "死角", splash: "効果範囲", perHour: "毎時生産量", holds: "貯蔵量", housing: "艦船枠", radarRange: "警戒範囲", charges: "迎撃回数", refill: "再装填時間", miners: "プロスペクター数", storage: { ALLOY: "合金容量", CRYSTAL: "クリスタル容量", DEUTERIUM: "重水素容量" } },
     notes: { radarWarns: "あなたに向かう艦隊が範囲に入ると知らせる", radarSize: "接近する艦隊の規模がわかる", radarOrigin: "艦隊の出発地と艦の編成がわかる", batteryNeeds: "レベル{{for}}にはレーダー基地{{level}}が必要", dockDerrick: "プロスペクターの積載量が2倍、速度が1.5倍になる" },
   },
-  site: { idle: "待機中", clearing: "撤去中", raised: "レベル{{level}}!", collect: "{{resource}}を{{amount}}回収", full: "満杯", storageFull: "倉庫満杯", building: "強化中", working: "稼働中" },
+  site: { cleared: "撤去完了", won: "ジェム +{{count}}", idle: "待機中", clearing: "撤去中", raised: "レベル{{level}}!", collect: "{{resource}}を{{amount}}回収", full: "満杯", storageFull: "倉庫満杯", building: "強化中", working: "稼働中" },
   builder: { title: "建設", working: "作業中のドローン", allIdle: "すべてのドローンが待機中", to: "レベル{{from}} → {{to}}", first: "建設中", finish: "完了する", next: "次は？" },
   resource: { fullIn: "満杯まで", waiting: "採取施設の待機量", collectors: "採取施設", stopped: "{{count}}基が停止中", nothing: "回収できるものはありません", collectAll: "すべて回収" },
   items: {
@@ -65,6 +65,7 @@ export const base2 = {
     upgrade: "強化",
     finish: "今すぐ完了",
     clear: "撤去",
+    clearPays: "ジェムが見つかることがある（最大{{most}}個）",
     clearing: "撤去中",
     maxed: "最大レベル",
   },

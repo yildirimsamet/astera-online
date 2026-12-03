@@ -1,18 +1,21 @@
 import { Html } from '@react-three/drei';
 import { useFrame, useLoader } from '@react-three/fiber';
-import { useLayoutEffect, useMemo, useRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import * as THREE from 'three';
-import type { StoredResource } from '@astera/rules/base2d';
+import { GRID, type StoredResource } from '@astera/rules/base2d';
 import { SiteTag } from '../game-ui/index.js';
+import { haptic } from '../lib/haptics.js';
 import { countdown } from '../lib/time.js';
 import { full } from '../lib/format.js';
 import { phaseOf, type SceneItem } from './baseView.js';
+import { flyResource } from './flyResource.js';
 import { timeLeft } from './hudModel.js';
 import { shipArt } from './kitModels.js';
 import { noteOnce, type Machine } from './machines.js';
 import { chimneysOf, roofOf } from './spriteModel.js';
 import type { SiteMark } from './siteModel.js';
+import type { ClearedNow } from './useCleared.js';
 import type { Raised } from './useRaised.js';
 
 /**
@@ -24,6 +27,8 @@ import type { Raised } from './useRaised.js';
  *    side (the same smoke, dust-coloured, low and wide) and a last burst of weld sparks flies off the
  *    roof (Unique Projectiles `t-impact02`, three at once); with the building's pop and its new level
  *    over it. It says: this one is finished, now.
+ * 3. Debris cleared: the drone hauled it off, so only its dust rolls away (the same smoke) and what was in it is
+ *    seen: its gems, counted, on their way to the bar.
  */
 const SMOKE = '/assets/vfx/library/sck-smoke-8x8.webp';
 const FRAMES = 64;
@@ -33,11 +38,13 @@ const SOON_MS = 10_000;
 /** drei's box sits beside the tag it holds (the tag is moved up and left of it): it must let taps through. */
 const UNTOUCHED = { pointerEvents: 'none' } as const;
 
-export function MachineLayer({ machines, marks, raised, chosen, items, now, onCollect }: {
+export function MachineLayer({ machines, marks, raised, cleared, chosen, items, now, onCollect }: {
   machines: readonly Machine[];
   marks: ReadonlyMap<string, SiteMark>;
   /** Just reached a new level: its name stands over the roof for a moment. */
   raised: readonly Raised[];
+  /** Debris just cleared: the dust of it, what it paid, and the gems on their way to the bar. */
+  cleared: readonly ClearedNow[];
   /** The chosen thing: its card is open, and its mark stands before its neighbours'. */
   chosen: string | undefined;
   items: readonly SceneItem[];
@@ -59,6 +66,7 @@ export function MachineLayer({ machines, marks, raised, chosen, items, now, onCo
         const item = at.get(r.id);
         return item ? <Done key={`${r.id}:${String(r.level)}`} item={item} since={r.at} /> : null;
       })}
+      {cleared.map((c) => <Won key={c.id} cleared={c} />)}
       {items.map((item) => {
         const up = raised.find((r) => r.id === item.id && said.has(r.id));
         const mark = marks.get(item.id);
@@ -72,6 +80,34 @@ export function MachineLayer({ machines, marks, raised, chosen, items, now, onCo
           </Html>
         );
       })}
+    </>
+  );
+}
+
+/** Debris gone (handbook UI-06: burst, hover, fly to the counter): the dust rolls off, its gems spring out, hang a moment and go to the bar. */
+const HOVER_MS = 650;
+function Won({ cleared }: { cleared: ClearedNow }) {
+  const { t } = useTranslation();
+  const tag = useRef<HTMLDivElement>(null);
+  const { gems, size } = cleared;
+  useEffect(() => {
+    if (gems === 0) return;
+    const timer = window.setTimeout(() => {
+      if (tag.current) { flyResource('gem', tag.current.getBoundingClientRect(), gems); haptic('tap'); }
+    }, HOVER_MS);
+    return () => { window.clearTimeout(timer); };
+  }, [gems]);
+  const wx = cleared.x + size / 2 - GRID.size / 2;
+  const wz = cleared.y + size / 2 - GRID.size / 2;
+  return (
+    <>
+      <Dust wx={wx} wz={wz} size={size} since={cleared.at} />
+      <Html pointerEvents="none" style={UNTOUCHED} position={[wx, 0.6, wz]} zIndexRange={[4, 3]}>
+        <div ref={tag} className="v2-tag v2-tag--raised">
+          {gems > 0 ? <SiteTag kind="gain" resource="gem" amount={`+${String(gems)}`} label={t('base2.site.won', { count: gems })} />
+            : <SiteTag kind="note" text={t('base2.site.cleared')} />}
+        </div>
+      </Html>
     </>
   );
 }
@@ -131,37 +167,52 @@ const DONE_S = 0.9;
 // Loaded with the base, not at the moment a level is reached: a late texture would miss the moment.
 useLoader.preload(THREE.TextureLoader, SPARK);
 
-/** A level reached: dust rolling off the plate and sparks off the roof, once. */
-function Done({ item, since }: { item: SceneItem; since: number }) {
+/** The dust off the plate's corners the camera sees (the back is behind the building anyway), once. */
+const WAYS = [[1, 1], [1, -1], [-1, 1], [1, 0], [0, 1]] as const;
+function Dust({ wx, wz, size, since }: { wx: number; wz: number; size: number; since: number }) {
   const smoke = useLoader(THREE.TextureLoader, SMOKE);
-  const spark = useLoader(THREE.TextureLoader, SPARK);
   const dust = useRef<THREE.Sprite[]>([]);
-  const sparks = useRef<THREE.Sprite[]>([]);
-  const textures = useMemo(() => {
-    const make = (t: THREE.Texture, n: number) => { const c = t.clone(); c.repeat.set(1 / n, 1 / n); c.needsUpdate = true; return c; };
-    return { dust: make(smoke, 8), spark: make(spark, 3) };
-  }, [smoke, spark]);
-  useLayoutEffect(() => () => { textures.dust.dispose(); textures.spark.dispose(); }, [textures]);
-  const roof = roofOf(item);
-  // The plate's three corners the camera sees (front, left, right) and its two front edges: the dust
-  // rolls off there; the back is behind the building anyway.
-  const ways = [[1, 1], [1, -1], [-1, 1], [1, 0], [0, 1]] as const;
+  const texture = useMemo(() => sheetOf(smoke, 8), [smoke]);
+  useLayoutEffect(() => () => { texture.dispose(); }, [texture]);
   useFrame(() => {
     const age = (performance.now() - since) / 1000 / DONE_S;
     // The sheet's first frames are a tight core: the dust starts already rolling.
     const f = Math.min(FRAMES - 1, 14 + Math.floor(age * (FRAMES - 14)));
-    textures.dust.offset.set((f % 8) / 8, 1 - (Math.floor(f / 8) + 1) / 8);
-    const g = Math.min(8, Math.floor(age * 2.2 * 9));
-    textures.spark.offset.set((g % 3) / 3, 1 - (Math.floor(g / 3) + 1) / 3);
+    texture.offset.set((f % 8) / 8, 1 - (Math.floor(f / 8) + 1) / 8);
     dust.current.forEach((s, i) => {
-      const [dx, dz] = ways[i] ?? [0, 0];
-      const out = item.size * (0.5 + age * 0.3);
+      const [dx, dz] = WAYS[i] ?? [0, 0];
+      const out = size * (0.5 + age * 0.3);
       s.visible = age < 1;
       s.position.set(dx * out, 0.25 + age * 0.45, dz * out);
-      const k = item.size * (0.55 + age * 0.5);
+      const k = size * (0.55 + age * 0.5);
       s.scale.set(k, k * 0.65, 1);
       s.material.opacity = (1 - age) ** 1.3;
     });
+  });
+  return (
+    <group position={[wx, 0, wz]}>
+      {WAYS.map((_, i) => (
+        <sprite key={String(i)} ref={(s) => { if (s) dust.current[i] = s; }} raycast={() => undefined}>
+          <spriteMaterial map={texture} color="#e6dccd" transparent depthWrite={false} />
+        </sprite>
+      ))}
+    </group>
+  );
+}
+
+const sheetOf = (t: THREE.Texture, n: number): THREE.Texture => { const c = t.clone(); c.repeat.set(1 / n, 1 / n); c.needsUpdate = true; return c; };
+
+/** A level reached: dust rolling off the plate and sparks off the roof, once. */
+function Done({ item, since }: { item: SceneItem; since: number }) {
+  const spark = useLoader(THREE.TextureLoader, SPARK);
+  const sparks = useRef<THREE.Sprite[]>([]);
+  const texture = useMemo(() => sheetOf(spark, 3), [spark]);
+  useLayoutEffect(() => () => { texture.dispose(); }, [texture]);
+  const roof = roofOf(item);
+  useFrame(() => {
+    const age = (performance.now() - since) / 1000 / DONE_S;
+    const g = Math.min(8, Math.floor(age * 2.2 * 9));
+    texture.offset.set((g % 3) / 3, 1 - (Math.floor(g / 3) + 1) / 3);
     sparks.current.forEach((s, i) => {
       s.visible = age < 0.45;
       // In front of the roof (towards the camera, +x +z), so the building does not hide its own sparks.
@@ -170,17 +221,15 @@ function Done({ item, since }: { item: SceneItem; since: number }) {
     });
   });
   return (
-    <group position={[item.wx, 0, item.wz]}>
-      {ways.map((_, i) => (
-        <sprite key={`d${String(i)}`} ref={(s) => { if (s) dust.current[i] = s; }} raycast={() => undefined}>
-          <spriteMaterial map={textures.dust} color="#e6dccd" transparent depthWrite={false} />
-        </sprite>
-      ))}
-      {[0, 1, 2].map((i) => (
-        <sprite key={`s${String(i)}`} ref={(s) => { if (s) sparks.current[i] = s; }} scale={1.6} renderOrder={5} raycast={() => undefined}>
-          <spriteMaterial map={textures.spark} color="#ffe2b0" blending={THREE.AdditiveBlending} transparent depthTest={false} depthWrite={false} toneMapped={false} />
-        </sprite>
-      ))}
-    </group>
+    <>
+      <Dust wx={item.wx} wz={item.wz} size={item.size} since={since} />
+      <group position={[item.wx, 0, item.wz]}>
+        {[0, 1, 2].map((i) => (
+          <sprite key={String(i)} ref={(s) => { if (s) sparks.current[i] = s; }} scale={1.6} renderOrder={5} raycast={() => undefined}>
+            <spriteMaterial map={texture} color="#ffe2b0" blending={THREE.AdditiveBlending} transparent depthTest={false} depthWrite={false} toneMapped={false} />
+          </sprite>
+        ))}
+      </group>
+    </>
   );
 }

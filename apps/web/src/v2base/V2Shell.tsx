@@ -50,6 +50,7 @@ import { InfoSheet } from './InfoSheet.js';
 import { MachineLayer } from './MachineLayer.js';
 import { ParkedFleet } from './ParkedFleet.js';
 import { parkedShips } from './parkedModel.js';
+import { useCleared } from './useCleared.js';
 import { useRaised } from './useRaised.js';
 import { machinesOf, popStretch, selectHop, workMotion } from './machines.js';
 import { flyResource } from './flyResource.js';
@@ -152,6 +153,7 @@ export function V2Shell({ onGalaxy }: { onGalaxy: () => void }) {
   }, []);
   const send = useBaseCommand(onRefused);
   const raised = useRaised(data?.doc, moment);
+  const cleared = useCleared(data?.doc, moment);
   useEffect(() => {
     if (!refusal) return;
     const timer = window.setTimeout(() => { setRefusal(null); }, 2600);
@@ -408,7 +410,7 @@ export function V2Shell({ onGalaxy }: { onGalaxy: () => void }) {
         flagged={trouble ? items.filter((i) => trouble.has(i.id) && !carriedIds.has(i.id)) : []} ghost={ghost} grid={ghost !== null || draft !== null} hands={hands}>
         {parked.length > 0 && <Suspense fallback={null}><ParkedFleet parked={parked} /></Suspense>}
         {placing && held[0] && <PlaceMarks item={held[0]} fits={ghost?.fits ?? false} onConfirm={confirm} onCancel={() => { setPlacing(null); }} />}
-        {!ghost && !draft && <Suspense fallback={null}><MachineLayer raised={raised} machines={machines} marks={marks} items={items} now={now} onCollect={collect} chosen={selected?.id} /></Suspense>}
+        {!ghost && !draft && <Suspense fallback={null}><MachineLayer raised={raised} cleared={cleared} machines={machines} marks={marks} items={items} now={now} onCollect={collect} chosen={selected?.id} /></Suspense>}
       </BaseScene>
       <ArrivalCurtain />
       {barOf(pills)}

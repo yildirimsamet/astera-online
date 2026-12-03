@@ -12,7 +12,7 @@ export const base2 = {
     stats: { hp: "Résistance", dps: "Dégâts par seconde", damage: "Dégâts d'explosion", range: "Portée", deadZone: "Zone aveugle", splash: "Zone d'effet", perHour: "Production par heure", holds: "Contient", housing: "Places de vaisseaux", radarRange: "Portée d’alerte", charges: "Tirs", refill: "Recharge", miners: "Prospecteurs", storage: { ALLOY: "Capacité d'alliage", CRYSTAL: "Capacité de cristal", DEUTERIUM: "Capacité de deutérium" } },
     notes: { radarWarns: "T’avertit quand une flotte qui vient vers toi entre dans sa portée", radarSize: "Indique la taille d’une flotte en approche", radarOrigin: "Indique d’où vient une flotte et quels vaisseaux elle transporte", batteryNeeds: "Le niveau {{for}} demande la station radar {{level}}", dockDerrick: "Les prospecteurs portent deux fois plus de minerai et volent une fois et demie plus vite" },
   },
-  site: { idle: "Libre", clearing: "Dégagement", raised: "Niveau {{level}} !", collect: "Récolter {{amount}} {{resource}}", full: "Plein", storageFull: "Réserve pleine", building: "Amélioration", working: "En cours" },
+  site: { cleared: "Dégagé", won: "+{{count}} gemmes", idle: "Libre", clearing: "Dégagement", raised: "Niveau {{level}} !", collect: "Récolter {{amount}} {{resource}}", full: "Plein", storageFull: "Réserve pleine", building: "Amélioration", working: "En cours" },
   builder: { title: "Construction", working: "Drones au travail", allIdle: "Tous les drones sont libres", to: "Niveau {{from}} → {{to}}", first: "En construction", finish: "Terminer", next: "Et ensuite ?" },
   resource: { fullIn: "Plein dans", waiting: "En attente dans les collecteurs", collectors: "Collecteurs", stopped: "{{count}} à l’arrêt", nothing: "Rien à récolter", collectAll: "Tout récolter" },
   items: {
@@ -65,6 +65,7 @@ export const base2 = {
     upgrade: "Améliorer",
     finish: "Terminer maintenant",
     clear: "Dégager",
+    clearPays: "Peut contenir des gemmes (jusqu’à {{most}})",
     clearing: "Dégagement en cours",
     maxed: "Niveau maximum",
   },

@@ -37,6 +37,12 @@ describe('SiteTag', () => {
     expect(screen.getByRole('progressbar', { name: 'Yükseltiliyor' }).getAttribute('aria-valuenow')).toBe('25');
   });
 
+  it('what was just won is its picture and its number, read aloud as one thing', () => {
+    const { container } = render(<SiteTag kind="gain" resource="gem" amount="+3" label="+3 elmas" />);
+    expect(screen.getByRole('img', { name: '+3 elmas' }).textContent).toBe('+3');
+    expect(container.querySelectorAll('img')).toHaveLength(1);
+  });
+
   it('a note is words on the same plate', () => {
     render(<SiteTag kind="note" text="Dolu" />);
     expect(screen.getByText('Dolu')).toBeTruthy();

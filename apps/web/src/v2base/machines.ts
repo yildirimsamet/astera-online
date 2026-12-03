@@ -1,5 +1,5 @@
 import {
-  collectorResource, levelsOf, stockOf, storageCapacity,
+  OBSTACLE_GEMS, collectorResource, levelsOf, stockOf, storageCapacity,
   type BaseDoc, type BaseItemType, type StoredResource,
 } from '@astera/rules/base2d';
 
@@ -72,6 +72,15 @@ export function raisedSince(before: BaseDoc, after: BaseDoc): { id: string; type
     const level = was.get(b.id);
     return level !== undefined && b.level > level ? [{ id: b.id, type: b.type, level: b.level }] : [];
   });
+}
+
+export interface Cleared { id: string; x: number; y: number; size: number; gems: number }
+/** The debris cleared between two looks, where it stood, and the gems each piece paid (`settleDoc`'s order). */
+export function clearedSince(before: BaseDoc, after: BaseDoc): Cleared[] {
+  const left = new Set(after.obstacles.map((o) => o.id));
+  return before.obstacles.filter((o) => o.clearEndsAt !== undefined && !left.has(o.id))
+    .sort((a, b) => (a.clearEndsAt ?? 0) - (b.clearEndsAt ?? 0) || (a.id < b.id ? -1 : 1))
+    .map(({ id, x, y, size }, i) => ({ id, x, y, size, gems: OBSTACLE_GEMS[(before.obstaclesCleared + i) % OBSTACLE_GEMS.length] ?? 0 }));
 }
 
 /** A raised building's pop: up, a little under, and still, in 0.7 s. `ms` since it was raised. */
