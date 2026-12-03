@@ -1,4 +1,5 @@
 import { cleanup, render } from '@testing-library/react';
+import { RESOURCE_ART } from '../../src/ui/assets.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ARENA_ECONOMY, ARENA_LAYOUT, ARENA_PROTOCOL, CLASS_STATS, createSandboxWorld, shipStats, type Pilot, type ShipClass } from '@astera/rules/arena';
 import i18n from '../../src/i18n/index.js';
@@ -195,7 +196,7 @@ describe('the sortie summary', () => {
     expect([...solo.querySelectorAll('[data-haul="landed"] li')].map(li => li.textContent)).toEqual(['+20 Alaşım', '+4 Asteryum']);
     // Each resource by its picture, never by its colour alone (gozlemevi.md; owner 2026-11-25: Asteryum's icon).
     expect([...solo.querySelectorAll('[data-haul="landed"] li img')].map(img => img.getAttribute('src')))
-      .toEqual(['/assets/images/resources/alloy.png', '/assets/images/resources/asterium.webp']);
+      .toEqual([RESOURCE_ART.alloy, RESOURCE_ART.asterium]);
     cleanup();
     const team = render(<SortieSummary c={arenaCopy()} now={NOW} hold={[10, 0, 0, 3]} report={{ outcome: 'extracted',
       teamId: '00000000-0000-4000-8000-000000000001', deposit: zero, overflow: zero, readyAt: null, readyReason: null, asterium: 3,

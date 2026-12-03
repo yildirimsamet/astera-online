@@ -20,7 +20,7 @@ import type { Language } from '../../i18n/languages.js';
 import { haptic } from '../../lib/haptics.js';
 import { playSound } from '../../lib/sound.js';
 import { shipArt } from '../../v2base/kitModels.js';
-import { BUILDING_ART, HULL_ART, RESOURCE_ART, planetArt } from '../../ui/assets.js';
+import { BUILDING_ART, HULL_ART, RESOURCE_ART, V2_ART, planetArt } from '../../ui/assets.js';
 import { ATMOSPHERE } from '../../ui/atmosphere.js';
 import type { BuildOrderView } from '../../api/schemas.js';
 import { Outline } from '../hud/Outline.js';
@@ -489,10 +489,15 @@ function MenuParts() {
         <ShopTile tile="ALLOY_STORAGE" art="/assets/v2base/icons/ALLOY_STORAGE.webp" name="Alaşım Deposu" count="0/1"
           cost={<CostLine cost={{ alloy: 300, crystal: 0 }} />} onPress={noop} />
         <ActionRow title="Tershane (5. seviye)">
-          <ActionTile glyph="help" label="Bilgi" onPress={noop} />
-          <ActionTile glyph="up" tone="action" label="Yükselt" cost={<CostLine cost={{ alloy: 250000, crystal: 0 }} />} onPress={noop} />
-          <ActionTile glyph="rocket" tone="self" label="Ordu" news={2} onPress={noop} />
+          <ActionTile art={V2_ART.info} label="Bilgi" onPress={noop} />
+          <ActionTile art={V2_ART.upgrade} label="Yükselt" cost={<CostLine cost={{ alloy: 250000, crystal: 0 }} />} onPress={noop} />
+          <ActionTile art={V2_ART.army} label="Ordu" news={2} onPress={noop} />
         </ActionRow>
+        <div className="flex gap-2">
+          <ActionTile big art={V2_ART.attack} tone="danger" label="Saldır" onPress={noop} />
+          <ActionTile big art={V2_ART.build} tone="self" label="İnşa Et" news={7} onPress={noop} />
+          <StatusChip glyph="star" art={V2_ART.trophy} tone="info" label="Kupa" value="1.240" />
+        </div>
         <ActionRow title="Tabya Kulesi (2. seviye)" note="Komuta Merkezi 3 gerekir" timer={{ remaining: 40, total: 100, text: '4 sa 10 dk' }}>
           <ActionTile glyph="speed" tone="good" label="Bitir" cost={<CostLine cost={{ alloy: 0, crystal: 0, gem: 42 }} />} onPress={noop} />
           <ActionTile glyph="row" label="Sırayı seç" lit onPress={noop} />

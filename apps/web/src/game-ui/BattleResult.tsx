@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { haptic } from '../lib/haptics.js';
 import { playSound } from '../lib/sound.js';
+import { V2_ART } from '../ui/assets.js';
 import { GameButton } from './buttons.js';
 import { Glyph, type GlyphId } from './icons.js';
 
@@ -52,11 +53,13 @@ export function BattleResult({ tone, title, stars, starsLabel, detail, rows, shi
   return (
     <div className="gk-result" role="dialog" aria-modal="true" aria-label={title} data-tone={tone}>
       <section className="gk-result__panel gk-cut">
+        <img className="gk-result__crest" src={tone === 'win' ? V2_ART.victory : V2_ART.defeat} alt="" draggable={false} />
         <h2 className="gk-result__title gk-display">{title}</h2>
         <div className="gk-result__stars" role="img" aria-label={starsLabel}>
           {[0, 1, 2].map((i) => (
-            <span key={i} className="gk-result__star" data-earned={i < earned} style={{ animationDelay: `${String(250 + i * STAR_STEP_MS)}ms` }}>
-              <span className="gk-result__gem" />
+            <span key={i} className="gk-result__star" data-earned={i < earned}>
+              <img src={V2_ART.starEmpty} alt="" draggable={false} />
+              {i < earned && <img className="gk-result__won" src={V2_ART.star} alt="" draggable={false} style={{ animationDelay: `${String(250 + i * STAR_STEP_MS)}ms` }} />}
             </span>
           ))}
         </div>

@@ -101,8 +101,8 @@ The construction pieces `FX_FRAME` (`SM_Bld_Crate_Building_Frame_01`, POLYGON Sc
 | `OB_SPORE` | `SM_BLD_SCAV_SCRAP_01` | POLYGON Sci-Fi Worlds (v1.12.0) | Synty Studios | Synty Studios (Unity Asset Store) |
 | `OB_ASTEROID` | `SM_ENV_ASTROID_02` | POLYGON Sci-Fi Space (v1.13.1) | Synty Studios | Synty Studios (Unity Asset Store) |
 
-## v2 gem (`apps/web/public/assets/images/resources/gem.webp`)
+## v2 interface icons (`apps/web/public/assets/v2base/ui/*.webp`)
 
-| File | Used for | Source | Pack | Author | Licence |
-|---|---|---|---|---|---|
-| `gem.webp` | v2 gems in the base HUD (128 px WebP) | `icon-gem03-diamond-green.png` | GUI Pro - Casual Game | Layer Lab | Layer Lab licence (owner: confirmed 2026-11-12) |
+| File | Used for | Source | Author | Licence |
+|---|---|---|---|---|
+| all 26 | resources, gems, HUD presses, action tiles, battle stars and crests (160 px WebP, cut by `tools/v2-ui-icons.py`) | painted to order, 2026-12-03 | agy (Antigravity, Gemini image model) on the owner's account | the project's own |

@@ -5773,6 +5773,7 @@ html:lang(ja) .gk-tab {
   background: linear-gradient(180deg, var(--tone), var(--tone-lo));
   box-shadow: 0 0 0 1.5px var(--gk-outline), inset 0 1px 0 color-mix(in srgb, var(--gk-ink) 45%, transparent);
 }
+.gk-status__art { width: 24px; height: 24px; margin: -2px; object-fit: contain; }
 .gk-status__value {
   font-family: var(--gk-font-display);
   font-stretch: var(--gk-display-stretch);
@@ -18409,13 +18410,13 @@ html[data-hud-stage="2"] [data-dock] {
   color: var(--gk-self);
 }
 .gk-result[data-tone='loss'] .gk-result__title { color: var(--gk-hostile); }
+.gk-result__crest { width: 92px; height: 92px; margin: -58px 0 -14px; object-fit: contain; filter: drop-shadow(0 3px 0 var(--gk-outline)); }
 .gk-result__stars { display: flex; align-items: flex-end; gap: 6px; }
+.gk-result__star { position: relative; display: block; width: 50px; height: 50px; }
+.gk-result__star:nth-child(2) { width: 68px; height: 68px; }
+.gk-result__star img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.gk-result__won { transform: scale(0); animation: gk-result-star 360ms var(--gk-pop) both; }
 /* A star cut from metal: ten flat facets, light and dark by turns, on a dark edge. */
-.gk-result__gem { display: block; position: relative; width: 48px; height: 48px; background: var(--gk-outline); clip-path: var(--star); --star: polygon(50% 0, 62% 34%, 98% 35%, 69% 56%, 80% 91%, 50% 70%, 20% 91%, 31% 56%, 2% 35%, 38% 34%); }
-.gk-result__gem::after { content: ''; position: absolute; inset: 4px; clip-path: var(--star); background: repeating-conic-gradient(from 0deg at 50% 53%, color-mix(in srgb, var(--gk-gold) 62%, var(--gk-outline)) 0 36deg, color-mix(in srgb, var(--gk-gold) 70%, white) 36deg 72deg); }
-.gk-result__star:nth-child(2) .gk-result__gem { width: 66px; height: 66px; }
-.gk-result__star[data-earned='false'] { opacity: 0.22; filter: grayscale(1); }
-.gk-result__star[data-earned='true'] { color: var(--gk-gold); transform: scale(0); animation: gk-result-star 360ms var(--gk-pop) both; }
 .gk-result__detail { margin: 0; font-size: var(--gk-t-lead); color: var(--gk-ink); }
 .gk-result__rows { list-style: none; margin: 2px 0 4px; padding: 0; width: 100%; display: grid; gap: 4px; }
 .gk-result__row {
@@ -18522,6 +18523,10 @@ html[data-hud-stage="2"] [data-dock] {
 .gk-act__cost .gk-cost { flex-wrap: nowrap; gap: 4px; font-size: var(--gk-t-floor); }
 .gk-act__cost .gk-cost__part img { width: 12px; height: 12px; }
 .gk-act__news { position: absolute; top: -5px; right: -5px; }
+.gk-act--big { width: 76px; height: 74px; padding-top: 4px; }
+.gk-act--big .gk-act__face img { width: 48px; height: 48px; }
+.gk-act--big .gk-act__face .gk-glyph { width: 32px; height: 32px; }
+.gk-act--big .gk-act__name { font-size: var(--gk-t-small); }
 
 /* ── GainStat (v2): what a level adds, as a figure and on a bar ── */
 .gk-gain { display: grid; grid-template-columns: 26px minmax(0, 1fr); align-items: center; gap: 0 7px; padding: 5px 8px 7px 6px; }
@@ -18572,12 +18577,8 @@ html[data-hud-stage="2"] [data-dock] {
 .gk-score__caption { font-size: var(--gk-t-floor); color: var(--gk-ink-2); }
 .gk-score__percent { font-size: var(--gk-t-head); line-height: 1; }
 .gk-score__stars { display: flex; gap: 3px; margin-top: 4px; }
-.gk-score__star {
-  width: 18px; height: 18px;
-  background: var(--gk-steel);
-  clip-path: polygon(50% 2%, 62% 36%, 98% 37%, 69% 58%, 80% 93%, 50% 72%, 20% 93%, 31% 58%, 2% 37%, 38% 36%);
-}
-.gk-score__star[data-earned='true'] { background: linear-gradient(180deg, var(--gk-action-hi), var(--gk-gold) 45%, var(--gk-gold-lo)); animation: gk-score-star 420ms var(--gk-pop) both; }
+.gk-score__star { width: 22px; height: 22px; object-fit: contain; }
+.gk-score__star[data-earned='true'] { animation: gk-score-star 420ms var(--gk-pop) both; }
 @keyframes gk-score-star { 0% { transform: scale(2.4) rotate(-30deg); opacity: 0; } 60% { transform: scale(0.9); opacity: 1; } 100% { transform: none; } }
 
 .gk-haul { display: grid; gap: 2px; justify-items: start; color: var(--gk-ink); }

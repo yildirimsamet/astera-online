@@ -1,6 +1,7 @@
 import { render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { CostLine } from '../../src/game-ui/index.js';
+import { V2_ART } from '../../src/ui/assets.js';
 
 /**
  * WHAT A THING COSTS (stage 4.1, the building card). Each resource it takes as its
@@ -48,7 +49,7 @@ describe('the cost line', () => {
   it('prints gems last with their own picture, and marks them short like the rest', () => {
     const { container } = render(<CostLine cost={{ alloy: 0, crystal: 0, gem: 12 }} held={{ alloy: 0, crystal: 0, gem: 5 }} />);
     expect(parts(container).map((part) => part.textContent)).toEqual(['12']);
-    expect(container.querySelector('.gk-cost__part img')?.getAttribute('src')).toBe('/assets/images/resources/gem.webp');
+    expect(container.querySelector('.gk-cost__part img')?.getAttribute('src')).toBe(V2_ART.gem);
     expect(parts(container)[0]?.hasAttribute('data-short')).toBe(true);
   });
 

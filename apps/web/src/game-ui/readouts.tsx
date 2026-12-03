@@ -403,8 +403,10 @@ export type StatusTone = 'good' | 'hostile' | 'warn' | 'info' | 'self';
  * change, and the time it has left. Green helps you, red hurts you, yellow is a risk you can
  * still dodge. The name is for a screen reader; on screen the mark carries it.
  */
-export function StatusChip({ glyph, tone, label, value, until, drop = false, named = false, onPress }: {
+export function StatusChip({ glyph, art, tone, label, value, until, drop = false, named = false, onPress }: {
   glyph: GlyphId;
+  /** A painting in place of the mark. */
+  art?: string;
   tone: StatusTone;
   label: string;
   value: string;
@@ -423,7 +425,7 @@ export function StatusChip({ glyph, tone, label, value, until, drop = false, nam
   });
   const chip = (
     <span className="gk-status" data-tone={tone}>
-      <span className="gk-status__coin"><Glyph id={glyph} /></span>
+      {art === undefined ? <span className="gk-status__coin"><Glyph id={glyph} /></span> : <img className="gk-status__art" src={art} alt="" draggable={false} />}
       {onPress === undefined && <span className="sr-only">{label}</span>}
       <span className="gk-status__value gk-num">{value}</span>
       {until !== undefined && <span className="gk-status__until gk-num">{until}</span>}

@@ -24,8 +24,6 @@
   pointer-events: none;
 }
 .v2-base__chips > * { pointer-events: auto; }
-/* The layout editor's door: at the right end of the chips' row (the bottom bar has no room at 350 px). */
-.v2-base__edit { margin-left: auto; }
 .v2-base__card {
   position: absolute;
   z-index: 3;
@@ -54,25 +52,22 @@
   top: calc(env(safe-area-inset-top, 0px) + 96px);
   pointer-events: none;
 }
-.v2-base__actions {
+/* Attack under the left thumb, Build under the right; what each side also opens stands over it. */
+.v2-base__left, .v2-base__right {
   position: absolute;
   z-index: 3;
-  right: var(--gk-gutter);
-  bottom: calc(env(safe-area-inset-bottom, 0px) + var(--gk-s3));
+  bottom: calc(env(safe-area-inset-bottom, 0px) + var(--gk-s3) + 3px);
+  display: grid;
+  gap: var(--gk-s2);
 }
-.v2-base__actions--left { right: auto; left: var(--gk-gutter); display: flex; align-items: center; gap: var(--gk-s2); }
+.v2-base__left { left: var(--gk-gutter); justify-items: start; }
+.v2-base__right { right: var(--gk-gutter); justify-items: end; }
 .v2-base__alarm {
   position: absolute;
   z-index: 4;
   top: calc(env(safe-area-inset-top, 0px) + 96px);
   right: var(--gk-gutter);
   left: var(--gk-gutter);
-}
-.v2-base__raid {
-  position: absolute;
-  z-index: 3;
-  left: var(--gk-gutter);
-  bottom: calc(env(safe-area-inset-bottom, 0px) + var(--gk-s3) + 56px);
 }
 .v2-live__hint { max-width: 190px; margin: 0 0 0 auto; padding: 5px 9px; border-radius: var(--gk-r-lg); font-size: var(--gk-t-small); line-height: 1.25; background: var(--gk-scrim); color: var(--gk-ink); }
 /* The battle's screen: what is read at its edges, the field between them free for fingers. */

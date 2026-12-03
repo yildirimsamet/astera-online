@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import type { StoredResource } from '@astera/rules/base2d';
 import { ActionRow, ActionTile, CostLine } from '../game-ui/index.js';
+import { V2_ART } from '../ui/assets.js';
 import { countdown } from '../lib/time.js';
 import { actionsOf, type ActionId } from './actionModel.js';
 import type { Card } from './cardModel.js';
@@ -19,7 +20,7 @@ interface Props {
   held: Record<StoredResource, number>;
   gems: number;
   /** The screen this building runs (the Shipyard's army shelf), when it has one. */
-  open?: { label: string; glyph: 'rocket' | 'flask' | 'bay' | 'repair' } | undefined;
+  open?: { label: string; art: string } | undefined;
   /** It is a wall with a line through it; `lit` once the line is chosen. */
   row: boolean;
   onAction: (action: ActionId) => void;
@@ -43,19 +44,19 @@ export function BuildingActions({ card, now, held, gems, open, row, onAction }: 
       {actionsOf(card, { open: open !== undefined, row }).map((id) => {
         const press = () => { onAction(id); };
         switch (id) {
-          case 'info': return <ActionTile key={id} glyph="help" label={t('base2.info.open')} onPress={press} />;
+          case 'info': return <ActionTile key={id} art={V2_ART.info} label={t('base2.info.open')} onPress={press} />;
           case 'upgrade': return card.next && (
-            <ActionTile key={id} glyph="up" tone={locked === 'KM_TOO_LOW' ? 'steel' : 'action'} label={t('base2.card.upgrade')} onPress={press}
+            <ActionTile key={id} art={V2_ART.upgrade} label={t('base2.card.upgrade')} onPress={press}
               cost={<CostLine cost={costOf(card.next.resource, card.next.cost)} held={have} />} />
           );
           case 'finish': return card.upgrading && (
-            <ActionTile key={id} glyph="speed" tone="good" label={t('base2.card.finish')} onPress={press} cost={<CostLine cost={costOf('GEMS', card.upgrading.finishGems)} held={have} />} />
+            <ActionTile key={id} art={V2_ART.finish} tone="good" label={t('base2.card.finish')} onPress={press} cost={<CostLine cost={costOf('GEMS', card.upgrading.finishGems)} held={have} />} />
           );
           case 'clear': return card.clear && (
-            <ActionTile key={id} glyph="mine" tone="action" label={t('base2.card.clear')} onPress={press} cost={<CostLine cost={costOf(card.clear.resource, card.clear.cost)} held={have} />} />
+            <ActionTile key={id} art={V2_ART.clear} label={t('base2.card.clear')} onPress={press} cost={<CostLine cost={costOf(card.clear.resource, card.clear.cost)} held={have} />} />
           );
-          case 'open': return open && <ActionTile key={id} glyph={open.glyph} tone="self" label={open.label} onPress={press} />;
-          case 'row': return <ActionTile key={id} glyph="row" label={t('base2.card.row')} lit={card.row !== undefined} onPress={press} />;
+          case 'open': return open && <ActionTile key={id} art={open.art} label={open.label} onPress={press} />;
+          case 'row': return <ActionTile key={id} art={V2_ART.row} label={t('base2.card.row')} lit={card.row !== undefined} onPress={press} />;
         }
       })}
     </ActionRow>

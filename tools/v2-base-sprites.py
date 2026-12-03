@@ -28,7 +28,8 @@ PLATE = 0.95
 
 # Cells whose see-through parts (smoke, glass) took the key's colour inside, not only on the outline:
 # they are cleaned all over. Never a cell whose own art is violet or pink (the Clan Hangar's pennants).
-SPILL_INSIDE = {('BUILDER_DOCK', 3), ('CRYSTAL_STORAGE_1', 3), ('DEUTERIUM_STORAGE_1', 0), ('DEUTERIUM_STORAGE_1', 1), ('DEUTERIUM_STORAGE_1', 2)}
+SPILL_INSIDE = {('BUILDER_DOCK', 3), *((f'CRYSTAL_STORAGE_{t}', n) for t in (2, 3) for n in range(4)), *((f'DEUTERIUM_STORAGE_{t}', n) for t in (2, 3) for n in range(4)),
+                ('CRYSTAL_STORAGE_1', 3), ('DEUTERIUM_STORAGE_1', 0), ('DEUTERIUM_STORAGE_1', 1), ('DEUTERIUM_STORAGE_1', 2)}
 # Sheets whose light was painted with a soft halo over the key: cut to the thing itself (no halo in the game).
 HALO = {'OBSTACLES_1', 'OBSTACLES_2', 'RESEARCH_LAB', 'ARC_PYLON', 'LAND_ROCKS'}
 

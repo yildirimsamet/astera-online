@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { GRID, applyCommand, footprintOf, isBaseItemType, layoutOf, levelsOf, nextDockPrice, settleDoc, type BaseCommand, type BaseItemType, type StoredResource } from '@astera/rules/base2d';
 import { useApi } from '../api/context.js';
 import { keys } from '../api/keys.js';
-import { ActionRow, Banner, Chip, ContextCard, CostLine, Dialog, GameButton, ResourceHud, RoundButton, StatusChip, TimerPlate, type HudResource } from '../game-ui/index.js';
+import { ActionRow, ActionTile, Banner, Chip, ContextCard, CostLine, Dialog, GameButton, ResourceHud, RoundButton, StatusChip, TimerPlate, type HudResource } from '../game-ui/index.js';
 import { haptic } from '../lib/haptics.js';
 import { playSound } from '../lib/sound.js';
 import { full, stock as figure } from '../lib/format.js';
@@ -72,9 +72,9 @@ const LESSONS: readonly TutorialStep[] = ['DOCK', 'TOWER', 'COLLECT', 'PRACTICE'
 const LESSON_MARK: Readonly<Record<TutorialStep, string | null>> = { DOCK: null, TOWER: null, COLLECT: 'ALLOY_REFINERY', PRACTICE: null, KM2: 'COMMAND_CENTER' };
 
 /** The army shelf a building opens from its card. */
-const OPENS: Partial<Record<string, { tab: ArmyTab; glyph: 'rocket' | 'flask' | 'bay' | 'repair' }>> = {
-  SHIPYARD: { tab: 'SHIPYARD', glyph: 'rocket' }, RESEARCH_LAB: { tab: 'LAB', glyph: 'flask' },
-  GARRISON_BAY: { tab: 'GARRISON', glyph: 'bay' }, FLEET_HANGAR: { tab: 'REPAIR', glyph: 'repair' },
+const OPENS: Partial<Record<string, { tab: ArmyTab; art: string }>> = {
+  SHIPYARD: { tab: 'SHIPYARD', art: V2_ART.army }, RESEARCH_LAB: { tab: 'LAB', art: V2_ART.research },
+  GARRISON_BAY: { tab: 'GARRISON', art: V2_ART.garrison }, FLEET_HANGAR: { tab: 'REPAIR', art: V2_ART.repair },
 };
 
 export function V2Shell() {
@@ -398,17 +398,12 @@ export function V2Shell() {
       </header>
       <div className="v2-base__chips">
         <StatusChip glyph="home" tone="self" label={t('base2.km', { level: hud.km })} value={String(hud.km)} />
-        <StatusChip glyph="star" tone="info" label={t('base2.trophies', { value: full(hud.trophies) })} value={full(hud.trophies)} />
+        <StatusChip glyph="star" art={V2_ART.trophy} tone="info" label={t('base2.trophies', { value: full(hud.trophies) })} value={full(hud.trophies)} />
         <StatusChip glyph="repair" tone={hud.builders.idle > 0 ? 'good' : 'warn'}
           label={t('base2.builders', { idle: hud.builders.idle, total: hud.builders.total })} value={`${String(hud.builders.idle)}/${String(hud.builders.total)}`}
           drop onPress={() => { setBuildersOpen(true); }} />
         {hud.shieldLeftMs > 0 && (
           <StatusChip glyph="shield" tone="good" label={t('base2.shield', { time: countdown(hud.shieldLeftMs) })} value={countdown(hud.shieldLeftMs)} />
-        )}
-        {calm && (
-          <span className="v2-base__edit">
-            <RoundButton small glyph="move" label={t('base2.edit.open')} onPress={() => { setSelectedId(null); setDraft({}); }} />
-          </span>
         )}
       </div>
       {refusal && (
@@ -437,18 +432,17 @@ export function V2Shell() {
               : <Chip label={t('base2.tutorial.skip')} onPress={() => { learn({ skipped: true }); }}>{t('base2.tutorial.skip')}</Chip>} />
         </div>
       )}
-      {calm && mine && mineStatus && (
-        <div className="v2-base__raid">
-          <TimerPlate tone="hostile" glyph="attack" remaining={mineStatus.endsAt === null ? 0 : Math.max(0, mineStatus.endsAt - now)} total={mineStatus.totalMs}
-            time={mineStatus.endsAt === null ? '' : countdown(Math.max(0, mineStatus.endsAt - now))} title={t(`base2.raid.phase.${mineStatus.phase}`)}
-            label={t('base2.raid.status')} onPress={() => { setRaidOpen(true); }} />
-        </div>
-      )}
       {calm && (
-        <div className="v2-base__actions v2-base__actions--left">
-          <GameButton tone="danger" glyph="attack" detail={t('base2.raid.army', flyable)} onPress={() => { setRaidOpen(true); }}>{t('base2.raid.open')}</GameButton>
-          <RoundButton glyph="rocket" label={t('base2.army.open')} onPress={() => { setArmyTab('SHIPYARD'); }} />
-          <RoundButton glyph="history" label={t('base2.log.open')} count={unseen} onPress={openLog} />
+        <div className="v2-base__left">
+          {mine && mineStatus && (
+            <TimerPlate tone="hostile" glyph="attack" remaining={mineStatus.endsAt === null ? 0 : Math.max(0, mineStatus.endsAt - now)} total={mineStatus.totalMs}
+            time={mineStatus.endsAt === null ? '' : countdown(Math.max(0, mineStatus.endsAt - now))} title={t(`base2.raid.phase.${mineStatus.phase}`)}
+              label={t('base2.raid.status')} onPress={() => { setRaidOpen(true); }} />
+          )}
+          <RoundButton art={V2_ART.log} label={t('base2.log.open')} count={unseen} onPress={openLog} />
+          <RoundButton art={V2_ART.army} label={t('base2.army.open')} onPress={() => { setArmyTab('SHIPYARD'); }} />
+          <ActionTile big art={V2_ART.attack} tone="danger" label={t('base2.raid.open')} spoken={`${t('base2.raid.open')} · ${t('base2.raid.army', flyable)}`}
+            onPress={() => { setRaidOpen(true); }} />
         </div>
       )}
       {logOpen && <BattleLogSheet now={now} onWatch={(id) => { setLogOpen(false); setWatching(id); }} onClose={() => { setLogOpen(false); }} />}
@@ -458,9 +452,10 @@ export function V2Shell() {
           onCommand={(cmd) => { if (send(cmd) && cmd.kind === 'TRAIN') playSound('weld'); }} onClose={() => { setArmyTab(null); }} />
       )}
       {calm && (
-        <div className="v2-base__actions">
-          <GameButton tone="action" glyph="crate" onPress={() => { setShopOpen(true); }}
-            detail={news > 0 ? t('base2.shop.news', { count: news }) : undefined}>{t('base2.shop.open')}</GameButton>
+        <div className="v2-base__right">
+          <RoundButton art={V2_ART.layout} label={t('base2.edit.open')} onPress={() => { setSelectedId(null); setDraft({}); }} />
+          <ActionTile big art={V2_ART.build} tone="self" label={t('base2.shop.open')} news={news}
+            {...(news > 0 ? { spoken: `${t('base2.shop.open')} · ${t('base2.shop.news', { count: news })}` } : {})} onPress={() => { setShopOpen(true); }} />
         </div>
       )}
       {info && isBaseItemType(info.type) && <InfoSheet type={info.type} level={info.level} onClose={() => { setInfo(null); }} />}
@@ -485,7 +480,7 @@ export function V2Shell() {
         <div className="v2-base__acts">
           {carry ? <ActionRow title={card.level > 0 ? t('base2.card.named', { name: t(`base2.items.${itemKey(card.type)}`), level: card.level }) : t(`base2.items.${itemKey(card.type)}`)}>{null}</ActionRow>
             : <BuildingActions card={card} now={now} held={settled.econ.resources} gems={settled.econ.gems} row={card.kind === 'WALL' && (lineOf?.ids.length ?? 0) > 1}
-                open={opens ? { label: t(`base2.army.tabs.${opens.tab}`), glyph: opens.glyph } : undefined} onAction={act} />}
+                open={opens ? { label: t(`base2.army.tabs.${opens.tab}`), art: opens.art } : undefined} onAction={act} />}
         </div>
       )}
       {lifting && isBaseItemType(lifting.type) && (

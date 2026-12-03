@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { haptic } from '../lib/haptics.js';
 import { OWN_SOUND, playSound } from '../lib/sound.js';
+import { V2_ART } from '../ui/assets.js';
 import { useOwnPress } from '../ui/kit/useOwnPress.js';
 
 /**
@@ -37,7 +38,7 @@ export function BattleScore({ percent, stars, label, caption }: { percent: numbe
       <span className="gk-score__caption">{caption}</span>
       <span className="gk-score__percent gk-display gk-num">{percent}%</span>
       <span className="gk-score__stars">
-        {[0, 1, 2].map((i) => <span key={i} className="gk-score__star" data-earned={i < stars} />)}
+        {[0, 1, 2].map((i) => <img key={i} className="gk-score__star" data-earned={i < stars} src={i < stars ? V2_ART.star : V2_ART.starEmpty} alt="" draggable={false} />)}
       </span>
     </div>
   );

@@ -50,16 +50,23 @@ export const artTier = (level: number, max: number | null): 1 | 2 | 3 => {
 };
 
 export const RESOURCE_ART = {
-  alloy: `${BASE}/resources/alloy.png`,
-  crystal: `${BASE}/resources/crystal.png`,
-  deuterium: `${BASE}/resources/deuterium.png`,
+  // The owner's semi-cosy set (2026-12-03, 1.2; agy, cut by `tools/v2-ui-icons.py`).
+  alloy: '/assets/v2base/ui/alloy.webp',
+  crystal: '/assets/v2base/ui/crystal.webp',
+  deuterium: '/assets/v2base/ui/deuterium.webp',
   /** Asteryum (owner 2026-11-25): the fourth resource's picture, in the same render language (agy, a lavender geode). */
   asterium: `${BASE}/resources/asterium.webp`,
 } as const;
 
-/** v2 base art outside the v1 resources: gems (Elmas) are Layer Lab's green diamond (CREDITS.md). */
+const ui = (name: string): string => `/assets/v2base/ui/${name}.webp`;
+/** The v2 interface's painted icons, one hand (agy, 2026-12-03): what a press does, what a battle earned, where to go. */
 export const V2_ART = {
-  gem: `${BASE}/resources/gem.webp`,
+  gem: ui('gem'), trophy: ui('trophy'),
+  info: ui('info'), upgrade: ui('upgrade'), finish: ui('finish'), clear: ui('clear'), row: ui('row'),
+  army: ui('army'), research: ui('research'), garrison: ui('garrison'), repair: ui('repair'),
+  attack: ui('attack'), build: ui('build'), log: ui('log'), layout: ui('layout'), clan: ui('clan'),
+  base: ui('base'), galaxy: ui('galaxy'), universe: ui('universe'),
+  star: ui('star'), starEmpty: ui('star-empty'), victory: ui('victory'), defeat: ui('defeat'),
 } as const;
 
 /** Owner-supplied renders for the two strategic decisions. */
