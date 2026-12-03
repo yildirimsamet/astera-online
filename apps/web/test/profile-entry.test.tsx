@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { App } from '../src/App.js';
 import { openProfile } from '../src/shell/profileRoute.js';
+import { withQueries } from './v1Server.js';
 
 const state = vi.hoisted(() => ({ ready: true, shellMounted: vi.fn(), shellUnmounted: vi.fn() }));
 vi.mock('../src/session/useSession.js', () => ({ useSession: () => ({
@@ -16,7 +17,11 @@ vi.mock('../src/starter/NewcomerScenarioHost.js', () => ({ NewcomerScenarioLock:
 vi.mock('../src/session/useEventStream.js', () => ({ useEventStream: vi.fn() }));
 vi.mock('../src/session/useLiveAlerts.js', () => ({ useLiveAlerts: vi.fn() }));
 vi.mock('../src/lib/music.js', () => ({ useAmbientMusic: vi.fn() }));
-vi.mock('../src/api/context.js', () => ({ useApi: () => ({}) }));
+vi.mock('../src/api/context.js', async () => {
+  const { ApiError } = await import('../src/api/client.js');
+  // A v1 server answers the app's v2 probe with 404, which keeps the v1 game (notebook 4.3).
+  return { useApi: () => ({ v2Base: () => Promise.reject(new ApiError('NOT_FOUND', 'Not found', 404)) }) };
+});
 vi.mock('../src/api/world.js', () => ({ WorldProvider: ({ children }: { children: ReactNode }) => children }));
 vi.mock('../src/shell/LocalAlertSync.js', () => ({ LocalAlertSync: () => null }));
 vi.mock('../src/shell/PushOpenRoute.js', () => ({ PushOpenRoute: () => null }));
@@ -40,14 +45,14 @@ afterEach(() => { history.replaceState(null, '', '/'); });
 it('requires a session for a direct profile visit', async () => {
   state.ready = false;
   history.replaceState(null, '', '/profile');
-  render(<App />);
+  render(withQueries(<App />));
   expect(await screen.findByText('Sign in')).toBeVisible();
   expect(screen.queryByText('Profile for Orion')).toBeNull();
 });
 
 it('restores the authenticated profile from its URL and returns to the game', async () => {
   history.replaceState(null, '', '/profile');
-  render(<App />);
+  render(withQueries(<App />));
   expect(await screen.findByText('Profile for Orion')).toBeVisible();
   expect(screen.getByText('Top bar')).toBeVisible();
   expect(screen.getByText('Live galaxy')).toBeVisible();
@@ -67,7 +72,7 @@ it('restores the authenticated profile from its URL and returns to the game', as
 
 it('closes the profile URL when another game page is selected', async () => {
   history.replaceState(null, '', '/profile');
-  render(<App />);
+  render(withQueries(<App />));
   await screen.findByText('Profile for Orion');
   fireEvent.click(screen.getByRole('button', { name: 'Open base' }));
   expect(location.pathname).toBe('/');

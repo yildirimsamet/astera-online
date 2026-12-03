@@ -35,6 +35,8 @@ function show() {
     const path = typeof input === 'string' ? input : input instanceof URL ? input.pathname : input.url;
     if (path.endsWith('/api/auth/refresh')) return refresh;
     if (path.endsWith('/api/auth/me')) return Promise.resolve(Response.json(me));
+    // A v1 server has no v2 base: the app's probe gets 404 and keeps the v1 game (notebook 4.3).
+    if (path.endsWith('/api/v2/base')) return Promise.resolve(Response.json({ code: 'NOT_FOUND', message: 'Not found' }, { status: 404 }));
     return Promise.resolve(Response.json({ servers: [] }));
   });
   const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });

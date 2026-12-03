@@ -2,6 +2,7 @@ import { useEffect, type ReactNode } from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../src/App.js';
+import { withQueries } from '../v1Server.js';
 import { useSession } from '../../src/session/useSession.js';
 import { useEventStream } from '../../src/session/useEventStream.js';
 import { useLiveAlerts } from '../../src/session/useLiveAlerts.js';
@@ -15,7 +16,11 @@ vi.mock('../../src/starter/ArrivalHost.js', () => ({ ArrivalHost: () => null }))
 vi.mock('../../src/starter/NewcomerScenarioHost.js', () => ({ NewcomerScenarioLock: () => null }));
 vi.mock('../../src/session/useEventStream.js', () => ({ useEventStream: vi.fn() }));
 vi.mock('../../src/session/useLiveAlerts.js', () => ({ useLiveAlerts: vi.fn() }));
-vi.mock('../../src/api/context.js', () => ({ useApi: () => ({ accessToken: null, restore: () => Promise.resolve(false) }) }));
+vi.mock('../../src/api/context.js', async () => {
+  const { ApiError } = await import('../../src/api/client.js');
+  // A v1 server answers the app's v2 probe with 404, which keeps the v1 game (notebook 4.3).
+  return { useApi: () => ({ accessToken: null, restore: () => Promise.resolve(false), v2Base: () => Promise.reject(new ApiError('NOT_FOUND', 'Not found', 404)) }) };
+});
 vi.mock('../../src/lib/music.js', () => ({ useAmbientMusic: vi.fn() }));
 vi.mock('../../src/shell/LocalAlertSync.js', () => ({ LocalAlertSync: () => null }));
 vi.mock('../../src/shell/PushOpenRoute.js', () => ({ PushOpenRoute: () => null }));
@@ -37,7 +42,7 @@ describe('a flight replaces the galaxy canvas while the session stays alive', ()
   it('unmounts the galaxy, keeps alerts and SSE on, then remounts on return', async () => {
     lifecycle.mounted = 0;
     lifecycle.unmounted = 0;
-    render(<App />);
+    render(withQueries(<App />));
     // The game branch is lazy: the public page renders first, the session after it loads.
     fireEvent.click(await screen.findByRole('button', { name: 'Enter flight' }, { timeout: 10_000 }));
     expect(screen.getByTestId('arena')).toBeInTheDocument();
@@ -53,7 +58,7 @@ describe('a flight replaces the galaxy canvas while the session stays alive', ()
     history.replaceState(null, '', '/?arena=sandbox');
     const before = vi.mocked(useSession).mock.calls.length;
     const streams = vi.mocked(useEventStream).mock.calls.length;
-    render(<App />);
+    render(withQueries(<App />));
     expect(screen.getByTestId('arena')).toBeInTheDocument();
     expect(vi.mocked(useSession).mock.calls.length).toBe(before);
     expect(vi.mocked(useEventStream).mock.calls.length).toBe(streams);
@@ -62,7 +67,7 @@ describe('a flight replaces the galaxy canvas while the session stays alive', ()
   it('ignores an unauthenticated sandbox URL in the ordinary production build', () => {
     vi.stubEnv('DEV', false);
     history.replaceState(null, '', '/?arena=sandbox');
-    render(<App />);
+    render(withQueries(<App />));
     expect(screen.queryByTestId('arena')).not.toBeInTheDocument();
   });
 });
