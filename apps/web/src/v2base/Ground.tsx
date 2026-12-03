@@ -3,7 +3,7 @@ import { useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { GRID } from '@astera/rules/base2d';
 import { GROUNDS } from './spriteArt.generated.js';
-import { TERRAIN_HALF, mineralsAt, noise2, octaves, ramp } from './terrain.js';
+import { TERRAIN_HALF, mineralsAt, noise2, octaves, ramp, rimFade } from './terrain.js';
 
 /**
  * THE MOON'S GROUND, AND WHAT LIES FLAT ON IT. Nothing flat reads or writes depth: it is drawn first,
@@ -197,12 +197,9 @@ function platesTexture(): THREE.CanvasTexture {
       }
     }
     // The plates fade into the dust at the field's rim.
-    const fade = g.createRadialGradient(canvas.width / 2, canvas.height / 2, canvas.width * 0.42, canvas.width / 2, canvas.height / 2, canvas.width * 0.72);
-    fade.addColorStop(0, 'rgba(0,0,0,1)');
-    fade.addColorStop(1, 'rgba(0,0,0,0)');
-    g.globalCompositeOperation = 'destination-in';
-    g.fillStyle = fade;
-    g.fillRect(0, 0, canvas.width, canvas.height);
+    const img = g.getImageData(0, 0, canvas.width, canvas.height);
+    paintFade(img, 0.9, 1.25, (o, k) => { img.data[o + 3] = img.data[o + 3]! * k; });
+    g.putImageData(img, 0, 0);
   }
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
@@ -219,17 +216,23 @@ export function FieldPlates() {
 const FIELD_SPAN = 14;
 const FIELD_ART = '/assets/v2base/art/GROUND_FIELD.webp';
 
-/** A round fade, opaque over the field, gone a few tiles past it: the painted floor melts into the dust. */
+/** Each pixel of `img` told how much of the floor shows there (`rimFade`, from the picture's middle). */
+function paintFade(img: ImageData, inner: number, outer: number, put: (offset: number, shown: number) => void): void {
+  const { width, height } = img;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) put((y * width + x) * 4, rimFade(((x + 0.5) / width) * 2 - 1, ((y + 0.5) / height) * 2 - 1, inner, outer));
+  }
+}
+
+/** Opaque over the field and its corners, gone a few tiles past it: the painted floor melts into the dust. */
 function fieldFade(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 256;
   const g = canvas.getContext('2d');
   if (g) {
-    const fade = g.createRadialGradient(128, 128, 128 * 0.62, 128, 128, 128);
-    fade.addColorStop(0, '#fff');
-    fade.addColorStop(1, '#000');
-    g.fillStyle = fade;
-    g.fillRect(0, 0, 256, 256);
+    const img = g.createImageData(256, 256);
+    paintFade(img, 0.88, 1, (o, k) => { img.data[o] = img.data[o + 1] = img.data[o + 2] = k * 255; img.data[o + 3] = 255; });
+    g.putImageData(img, 0, 0);
   }
   return new THREE.CanvasTexture(canvas);
 }

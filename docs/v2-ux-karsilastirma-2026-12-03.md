@@ -39,7 +39,7 @@ Durum: ✅ var · ◐ eksik · ✗ yok → Yapılacak: ne ve nasıl.
 |---|---|---|---|---|
 | 23 | Zoom'da simgeler | Dünyayla ölçeklenir, alt sınır var | ✅ zoom ile 0,72–1,15 (5.8b) | Etiketler zoom'la 0,68–1,1 arası ölçeklenir |
 | 24 | Bina tanıma | Siluet + renk | ✗ (4/10) | Boyalı binalar (5.8) |
-| 25 | Zemin | Desenli, net sınır | ◐ sıcak plakalı zemin + kahverengi kayalar (5.8b); boyalı zemin kuyrukta, gelince kendiliğinden açılır (5.8h) | Koyu sıcak plakalı zemin (owner örneği), kenarda kaya + kristal + sandık |
+| 25 | Zemin | Desenli, net sınır | ✅ boyalı sıcak plakalı saha zemini, kare kenarla toza karışır (5.8l); kenar kaya + kristal + sandık resimleri kuyrukta | Koyu sıcak plakalı zemin (owner örneği), kenarda kaya + kristal + sandık |
 | 26 | Yükseltme bitti | Patlama + seviye + ses | ✅ toz + kıvılcım + zıplama + seviye + ses (5.8c) | Kıvılcım halkası + toz (VFX briefi) + açılanlar |
 | 27 | Toplama | Kaynak HUD'a uçar, sayaç artar | ✅ | Çoklu toplamada sıralı uçuş |
 | 28 | Kamera odak | Listeden binaya gider | ✅ İnşaat panelinden binaya kayar (5.8b) | `focus(x,z)` yumuşak kayma |

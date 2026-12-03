@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GRID } from '@astera/rules/base2d';
-import { ROCK_KINDS, TERRAIN_HALF, borderRocks, mineralsAt, rockQuads, rockTint, spriteOf, viewClamp, viewHalf, zoomRange, glide, tagScale } from '../src/v2base/terrain.js';
+import { ROCK_KINDS, TERRAIN_HALF, borderRocks, mineralsAt, rimFade, rockQuads, rockTint, spriteOf, viewClamp, viewHalf, zoomRange, glide, tagScale } from '../src/v2base/terrain.js';
 
 /**
  * v2 STEP 5.4 (notebook 10.8; owner 2026-12-02 "uzay boşluğunda duruyor gibi olmamalı… alanın
@@ -146,5 +146,25 @@ describe('v2 marks scale with the camera (owner 2026-12-03)', () => {
     for (let i = 0; i < 90; i++) at = glide(at, { x: 3, z: 2 }, 1 / 60) ?? at;
     expect(Math.hypot(at.x - 3, at.z - 2)).toBeLessThan(0.05);
     expect(glide({ x: 3, z: 2 }, { x: 3, z: 2 }, 1 / 60)).toBeNull();
+  });
+});
+
+describe('v2 field floor: it melts into the dust at a square rim', () => {
+  // The field is square: its floor stays whole out to its corners, then fades over a band past them.
+  const fade = (u: number, v: number) => rimFade(u, v, 0.88, 1);
+  it('is whole inside and gone past the outer edge', () => {
+    expect(fade(0, 0)).toBe(1);
+    expect(fade(0.7, 0.7)).toBe(1);
+    expect(fade(1, 0)).toBe(0);
+    expect(fade(0, -1.2)).toBe(0);
+  });
+  it('fades steadily across the band', () => {
+    const along = [0.88, 0.91, 0.94, 0.97, 1].map((u) => fade(u, 0));
+    for (let i = 1; i < along.length; i++) expect(along[i]!).toBeLessThan(along[i - 1]!);
+  });
+  it('keeps a square field’s corner whole where a round fade would have eaten it', () => {
+    const corner = 0.66;
+    expect(fade(corner, corner)).toBe(1);
+    expect(Math.hypot(corner, corner)).toBeGreaterThan(0.88);
   });
 });

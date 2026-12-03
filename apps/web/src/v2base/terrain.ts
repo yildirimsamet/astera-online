@@ -78,6 +78,14 @@ export function noise2(x: number, y: number): number {
 }
 export const octaves = (x: number, y: number): number => noise2(x, y) * 0.55 + noise2(x * 2.1 + 9, y * 2.1 + 4) * 0.3 + noise2(x * 4.7 + 2, y * 4.7 + 7) * 0.15;
 export const ramp = (from: number, to: number, v: number): number => { const t = Math.min(1, Math.max(0, (v - from) / (to - from))); return t * t * (3 - 2 * t); };
+/**
+ * How much of a square floor shows at (u, v), -1…1 from its middle: whole out to `inner`, gone at `outer`,
+ * measured along a rounded square (a superellipse) so a square field keeps its corners.
+ */
+export function rimFade(u: number, v: number, inner: number, outer: number): number {
+  const d = (Math.abs(u) ** 6 + Math.abs(v) ** 6) ** (1 / 6);
+  return 1 - ramp(inner, outer, d);
+}
 
 /**
  * What lies on the ground there, 0–1 each: rusty iron plains, dark basalt seas, pale ice. The field itself is

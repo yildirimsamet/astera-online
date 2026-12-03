@@ -16,4 +16,4 @@ export const SPRITES = {
   OBSTACLES: {"sheet": [714, 388], "cell": [238, 194], "foot": [118, 182], "half": 50, "frames": {"DEBRIS": [0, 0, 126], "WRECK": [238, 0, 115], "ICE_SHARD": [476, 0, 141], "SPORE": [0, 194, 121], "ASTEROID": [238, 194, 170]}},
 } as const satisfies Record<string, SpriteSheet>;
 /** The painted floors made so far (`art/<name>.webp`). */
-export const GROUNDS: readonly string[] = [];
+export const GROUNDS: readonly string[] = ["GROUND_FIELD"];
