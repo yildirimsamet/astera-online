@@ -8,7 +8,7 @@ import { useBaseGame } from '../src/v2base/baseGame.js';
 const api = vi.hoisted(() => ({ v2Raids: vi.fn(), v2RaidLog: vi.fn() }));
 vi.mock('../src/api/context.js', () => ({ useApi: () => api }));
 vi.mock('../src/ui/Toast.js', () => ({ useToast: () => () => undefined }));
-vi.mock('../src/v2base/V2Shell.js', () => ({ V2Shell: ({ onGalaxy }: { onGalaxy: () => void }) => <button type="button" onClick={onGalaxy}>base screen</button> }));
+vi.mock('../src/v2base/V2Shell.js', () => ({ V2Shell: ({ shown, onGalaxy }: { shown: boolean; onGalaxy: () => void }) => <button type="button" data-shown={shown} onClick={onGalaxy}>base screen</button> }));
 vi.mock('../src/v2base/LiveRaidScreen.js', () => ({ LiveRaidScreen: ({ raid, onDone }: { raid: RaidView; onDone: () => void }) => <button type="button" onClick={onDone}>{`battle ${raid.id}`}</button> }));
 vi.mock('../src/v2base/ReplayScreen.js', () => ({ ReplayScreen: ({ raidId }: { raidId: string }) => <div>{`replay ${raidId}`}</div> }));
 const { BaseGameHost } = await import('../src/v2base/BaseGame.js');
@@ -31,9 +31,9 @@ function Galaxy() {
     </div>
   );
 }
-const host = (open: boolean, over: { onOpen?: () => void; onClose?: () => void } = {}) => (
-  <QueryClientProvider client={new QueryClient()}>
-    <BaseGameHost open={open} onOpen={over.onOpen ?? (() => undefined)} onClose={over.onClose ?? (() => undefined)}><Galaxy /></BaseGameHost>
+const host = (open: boolean, over: { onOpen?: () => void; onClose?: () => void; warm?: boolean; client?: QueryClient } = {}) => (
+  <QueryClientProvider client={over.client ?? new QueryClient()}>
+    <BaseGameHost open={open} warm={over.warm ?? false} onOpen={over.onOpen ?? (() => undefined)} onClose={over.onClose ?? (() => undefined)}><Galaxy /></BaseGameHost>
   </QueryClientProvider>
 );
 
@@ -61,6 +61,32 @@ describe('v2 base over the galaxy', () => {
     expect(screen.getByText(/^galaxy/).closest('[data-covered]')).not.toBeNull();
     act(() => { base.click(); });
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it('once the galaxy is drawn the base is made ready behind it, not shown (H4)', async () => {
+    const client = new QueryClient();
+    const view = render(host(false, { client }));
+    await screen.findByText('galaxy 1');
+    expect(screen.queryByText('base screen')).toBeNull();
+    view.rerender(host(false, { client, warm: true }));
+    const base = await screen.findByText('base screen', {}, { timeout: 4000 });
+    expect(base.dataset.shown).toBe('false');
+    expect(galaxyCover()).toBeNull();
+  });
+
+  it('a base opened once is kept: closing and opening it again rebuilds nothing (H4)', async () => {
+    const client = new QueryClient();
+    const view = render(host(true, { client }));
+    const base = await screen.findByText('base screen');
+    expect(base.dataset.shown).toBe('true');
+    view.rerender(host(false, { client }));
+    expect(screen.getByText('base screen')).toBe(base);
+    expect(base.dataset.shown).toBe('false');
+    expect(galaxyCover()).toBeNull();
+    expect(screen.getByText(/^galaxy/).closest('[data-covered]')).toBeNull();
+    view.rerender(host(true, { client }));
+    expect(screen.getByText('base screen')).toBe(base);
+    expect(base.dataset.shown).toBe('true');
   });
 
   it('a battle covers both and ends where the commander stood', async () => {

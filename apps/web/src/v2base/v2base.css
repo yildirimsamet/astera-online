@@ -1,6 +1,12 @@
 /* v2 base shell (step 4.3): the scene fills the screen; the bar and the chip line ride over it. */
 /* The galaxy under the base: nothing of it is painted or pressed while the base covers it (`BaseGame.tsx`). */
-.v2-under[data-covered] { visibility: hidden; }
+/* Diving to the base and rising from it is the compositor's work alone: the galaxy's last picture grows past the
+   screen as the base comes up over it, and the other way round; no frame of either scene is waited for (H4). */
+.v2-under { opacity: 1; transition: opacity 0.34s ease-out; }
+.v2-under canvas { transform-origin: 50% 45%; transition: transform 0.42s cubic-bezier(0.22, 0.7, 0.2, 1); }
+.v2-under[data-covered] { visibility: hidden; pointer-events: none; }
+.v2-under[data-covered='base'] { opacity: 0; transition: opacity 0.34s ease-in, visibility 0s 0.42s; }
+.v2-under[data-covered='base'] canvas { transform: scale(1.9); transition-timing-function: cubic-bezier(0.5, 0, 0.8, 0.4); }
 
 .v2-base {
   z-index: 20;
@@ -12,9 +18,12 @@
   /* The height the page has on screen: the browser's bars never lie over the foot (owner 2026-12-03, B3). */
   height: var(--app-h, 100dvh);
   overflow: hidden;
+  opacity: 1;
+  transition: opacity 0.3s ease-out 0.08s;
   /* Space at infinity: the camera is orthographic, so the sky stays put as the base pans (Synty skybox 02, CREDITS.md). */
   background: linear-gradient(rgb(7 13 24 / 30%), rgb(7 13 24 / 30%)), url('/assets/v2base/sky.webp') center / cover, #070d18;
 }
+.v2-base[data-away='true'] { visibility: hidden; opacity: 0; pointer-events: none; transition: opacity 0.26s ease-out, visibility 0s 0.26s; }
 .v2-base--message { display: grid; place-items: center; padding: var(--gk-gutter); }
 .v2-base__bar { position: absolute; inset: 0 0 auto 0; z-index: 2; }
 .v2-base__chips {

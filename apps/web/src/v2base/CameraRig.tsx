@@ -13,6 +13,8 @@ const OFFSET = new THREE.Vector3(Math.sin(YAW) * Math.cos(PITCH), Math.sin(PITCH
 /** A flung base keeps going and slows like something heavy on ice (per second). */
 const FRICTION = 4.2;
 const STILL_PX_S = 24;
+/** The camera's way down as the base comes on screen. */
+const LANDING_MS = 620;
 
 export interface Focus { x: number; z: number }
 /** A place on the ground, and where on the screen the finger is. */
@@ -39,10 +41,12 @@ export interface Hands {
  * a roof), two pinch about their middle, a flung base glides on; what it shows never leaves the land. One reader
  * owns every pointer (`Gestures`), so a second finger can never make the view leap.
  */
-export const CameraRig = memo(function CameraRig({ focus = null, hands }: {
+export const CameraRig = memo(function CameraRig({ focus = null, hands, awake = true }: {
   /** Glide there once (a new object, a new glide); a finger on the base ends it. */
   focus?: Focus | null;
   hands: { current: Hands };
+  /** On screen. Coming there, the camera comes down from its furthest view. */
+  awake?: boolean;
 }) {
   const size = useThree((s) => s.size);
   const get = useThree((s) => s.get);
@@ -52,6 +56,7 @@ export const CameraRig = memo(function CameraRig({ focus = null, hands }: {
   const goal = useRef<Focus | null>(null);
   const fling = useRef({ vx: 0, vy: 0 });
   const pull = useRef(1);
+  const landing = useRef<{ to: number; from: number; at: number } | null>(null);
 
   /** The view put on the camera, held to the land; false when the land's edge stopped it. */
   const show = useCallback((next: View): boolean => {
@@ -70,6 +75,15 @@ export const CameraRig = memo(function CameraRig({ focus = null, hands }: {
   }, [get]);
 
   useLayoutEffect(() => { show(view.current); }, [show, size]);
+  useLayoutEffect(() => {
+    if (!awake) return;
+    const { width, height } = get().size;
+    const { min, start } = zoomRange(width, height);
+    const to = Math.max(view.current.zoom, start);
+    landing.current = { from: min, to, at: performance.now() };
+    show({ ...view.current, zoom: min });
+    return () => { if (landing.current) { show({ ...view.current, zoom: landing.current.to }); landing.current = null; } };
+  }, [awake, get, show]);
   useEffect(() => { goal.current = focus; fling.current = { vx: 0, vy: 0 }; }, [focus]);
 
   const local = useCallback((x: number, y: number) => {
@@ -121,6 +135,7 @@ export const CameraRig = memo(function CameraRig({ focus = null, hands }: {
       goal.current = null;
       fling.current = { vx: 0, vy: 0 };
       pull.current = 1;
+      landing.current = null;
       act(gestures.down(e.pointerId, e.clientX, e.clientY, e.timeStamp, e.target instanceof Element && e.target.closest('button') !== null));
     };
     const move = (e: PointerEvent) => { act(gestures.move(e.pointerId, e.clientX, e.clientY, e.timeStamp)); };
@@ -129,6 +144,7 @@ export const CameraRig = memo(function CameraRig({ focus = null, hands }: {
     const wheel = (e: WheelEvent) => {
       e.preventDefault();
       goal.current = null;
+      landing.current = null;
       act([{ kind: 'pinch', factor: Math.exp(-e.deltaY * 0.0016), x: e.clientX, y: e.clientY, dx: 0, dy: 0 }]);
     };
     const menu = (e: Event) => { e.preventDefault(); };
@@ -151,6 +167,12 @@ export const CameraRig = memo(function CameraRig({ focus = null, hands }: {
   useFrame((_, dt) => {
     act(gestures.tick(performance.now()));
     const seconds = Math.min(dt, 0.1);
+    const down = landing.current;
+    if (down) {
+      const t = Math.min(1, (performance.now() - down.at) / LANDING_MS);
+      show({ ...view.current, zoom: down.from + (down.to - down.from) * (1 - (1 - t) ** 3) });
+      if (t === 1) landing.current = null;
+    }
     const { vx, vy } = fling.current;
     if (Math.hypot(vx, vy) > STILL_PX_S) {
       const slow = Math.exp(-FRICTION * seconds);

@@ -80,7 +80,11 @@ const OPENS: Partial<Record<string, { tab: ArmyTab; art: string }>> = {
   GARRISON_BAY: { tab: 'GARRISON', art: V2_ART.garrison }, FLEET_HANGAR: { tab: 'REPAIR', art: V2_ART.repair },
 };
 
-export function V2Shell({ onGalaxy }: { onGalaxy: () => void }) {
+export function V2Shell({ shown, onGalaxy }: {
+  /** On screen; else kept ready behind the galaxy. */
+  shown: boolean;
+  onGalaxy: () => void;
+}) {
   useAppScreen();
   const api = useApi();
   const { t } = useTranslation();
@@ -89,17 +93,19 @@ export function V2Shell({ onGalaxy }: { onGalaxy: () => void }) {
   const clock = useMemo(() => (data ? serverClock(data.serverNow, dataUpdatedAt) : null), [data, dataUpdatedAt]);
   const [local, setLocal] = useState(() => Date.now());
   useEffect(() => {
+    if (!shown) return;
+    setLocal(Date.now());
     const timer = window.setInterval(() => { setLocal(Date.now()); }, 1000);
     return () => { window.clearInterval(timer); };
-  }, []);
+  }, [shown]);
   const now = clock ? clock(local) : 0;
   // A job ends on its own second, not on the next whole tick after it: the timer never sits at its end.
   const wake = data ? nextChange(data.doc, now) : null;
   useEffect(() => {
-    if (wake === null) return;
+    if (!shown || wake === null) return;
     const timer = window.setTimeout(() => { setLocal(Date.now()); }, wake - now + 20);
     return () => { window.clearTimeout(timer); };
-  }, [wake, now]);
+  }, [shown, wake, now]);
   const moment = data ? layoutMoment(data.doc, now) : 0;
   const baseItems = useMemo(() => (data ? sceneItems(layoutOf(settleDoc(data.doc, moment))) : []), [data, moment]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -142,18 +148,28 @@ export function V2Shell({ onGalaxy }: { onGalaxy: () => void }) {
   const alarm = baseAlarm(raids, (incoming ?? []).flatMap((f) => (f.kind === 'incoming' ? [{ arriveAt: f.arriveAt.getTime() }] : [])), now);
   const alarmOf = alarm && `${alarm.phase}:${alarm.raidId ?? ''}`;
   useEffect(() => {
-    if (alarmOf === null) return;
+    if (!shown || alarmOf === null) return;
     playSound('alert');
     haptic('warn');
-  }, [alarmOf]);
+  }, [shown, alarmOf]);
   const onRefused = useCallback((r: Refusal) => {
     playSound('refuse');
     haptic('warn');
     setRefusal(r);
   }, []);
   const send = useBaseCommand(onRefused);
-  const raised = useRaised(data?.doc, moment);
-  const cleared = useCleared(data?.doc, moment);
+  const raised = useRaised(shown ? data?.doc : undefined, moment);
+  const cleared = useCleared(shown ? data?.doc : undefined, moment);
+  // Away, nothing stays open or in hand; coming back, the base is asked for anew.
+  const { refetch } = query;
+  const came = useRef(shown);
+  useEffect(() => {
+    if (shown) { if (!came.current) void refetch(); came.current = true; return; }
+    came.current = false;
+    carried.current = null;
+    for (const clear of [setSelectedId, setPicked, setRow, setDraft, setArmyTab, setPlacing, setCarried, setRaising, setFinishing, setStory, setFocus, setInfo, setRefusal]) clear(null);
+    for (const close of [setShopOpen, setBuildersOpen, setRaidOpen, setLogOpen, setPracticing]) close(false);
+  }, [shown, refetch]);
   useEffect(() => {
     if (!refusal) return;
     const timer = window.setTimeout(() => { setRefusal(null); }, 2600);
@@ -161,6 +177,7 @@ export function V2Shell({ onGalaxy }: { onGalaxy: () => void }) {
   }, [refusal]);
 
   if (!data) {
+    if (!shown) return null;
     if (!query.isError) return <LoadingScreen caption={t('base2.loading')} />;
     return (
       <div className="v2-base v2-base--message">
@@ -232,7 +249,7 @@ export function V2Shell({ onGalaxy }: { onGalaxy: () => void }) {
     reach: held.length === 1 ? reachOf(held[0].type) : null,
     left: items.filter((i) => carriedIds.has(i.id)),
   } : null;
-  const shown = carry ? items.filter((i) => !carriedIds.has(i.id)) : items;
+  const standing = carry ? items.filter((i) => !carriedIds.has(i.id)) : items;
   const leave = () => { haptic('warp'); playSound('warp'); setSelectedId(null); onGalaxy(); };
   const tileOf = (at: Point) => nearestTile(at.wx, at.wz);
   /** A finger on one of these: on its picture, or (a thing of one tile) within reach of it. */
@@ -362,7 +379,7 @@ export function V2Shell({ onGalaxy }: { onGalaxy: () => void }) {
   if (practicing) return <PracticeRaidScreen onDone={() => { setPracticing(false); learn({ practiced: true }); }} />;
   const lesson = tutorialOn() ? tutorialStep(settled, flags) : null;
   const flyable = readyArmy(settled);
-  const parked = parkedShips(shown, settled.army, flyable);
+  const parked = parkedShips(standing, settled.army, flyable);
   const calm = !draft && !placing && !carry && !card && !armyTab && !shopOpen && !raidOpen && !logOpen && !buildersOpen && !story;
   const markType = calm && lesson ? LESSON_MARK[lesson] : null;
   const marked = markType ? items.find((i) => i.type === markType) ?? null : null;
@@ -405,8 +422,8 @@ export function V2Shell({ onGalaxy }: { onGalaxy: () => void }) {
   );
   const orders = raidOpen && mine && <RaidSheet raid={mine} now={now} onRefused={onRefused} onAttack={() => { setRaidOpen(false); game?.attack(mine); }} onClose={() => { setRaidOpen(false); }} />;
   return (
-    <div className="v2-base">
-      <BaseScene items={shown} focus={focus} busy={busyIds(settled, now)} live={live} motion={motion} selected={selected ?? marked} alsoSelected={rowItems} movable={chosen.length > 0}
+    <div className="v2-base" data-away={!shown}>
+      <BaseScene awake={shown} items={standing} focus={focus} busy={busyIds(settled, now)} live={live} motion={motion} selected={selected ?? marked} alsoSelected={rowItems} movable={chosen.length > 0}
         flagged={trouble ? items.filter((i) => trouble.has(i.id) && !carriedIds.has(i.id)) : []} ghost={ghost} grid={ghost !== null || draft !== null} hands={hands}>
         {parked.length > 0 && <Suspense fallback={null}><ParkedFleet parked={parked} /></Suspense>}
         {placing && held[0] && <PlaceMarks item={held[0]} fits={ghost?.fits ?? false} onConfirm={confirm} onCancel={() => { setPlacing(null); }} />}

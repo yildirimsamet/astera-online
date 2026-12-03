@@ -3,7 +3,7 @@ import { useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { GRID } from '@astera/rules/base2d';
 import { GROUNDS } from './spriteArt.generated.js';
-import { TERRAIN_HALF, edgeLamps, mineralsAt, noise2, octaves, ramp, rimFade } from './terrain.js';
+import { TERRAIN_HALF, edgeLamps, rimFade } from './terrain.js';
 
 /**
  * THE MOON'S GROUND, AND WHAT LIES FLAT ON IT. Nothing flat reads or writes depth: it is drawn first,
@@ -19,63 +19,25 @@ export const FLAT = {
 } as const;
 
 const DUST = '/assets/v2base/art/GROUND_WILD.webp';
+const MINERALS = '/assets/v2base/art/GROUND_MINERAL.webp';
 /** Tiles one picture of the dust covers. */
 const DUST_SPAN = 16;
-const FIELD = GRID.size / 2;
-
-type Rgb = readonly [number, number, number];
-/** The planet's minerals: slate dust everywhere, rusty iron plains, dark basalt seas and ice, as a real moon's false-colour map. */
-const REGOLITH: Rgb = [84, 90, 104];
-const FIELD_DUST: Rgb = [80, 86, 100];
-const IRON: Rgb = [112, 82, 72];
-const BASALT: Rgb = [52, 55, 68];
-const ICE: Rgb = [92, 112, 136];
-
-function mineralMap(): THREE.CanvasTexture {
-  const px = 1024;
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = px;
-  const g = canvas.getContext('2d');
-  if (g) {
-    const img = g.createImageData(px, px);
-    for (let py = 0; py < px; py++) {
-      for (let pxx = 0; pxx < px; pxx++) {
-        const x = (pxx / px) * TERRAIN_HALF * 2 - TERRAIN_HALF;
-        const z = (py / px) * TERRAIN_HALF * 2 - TERRAIN_HALF;
-        const edge = Math.max(Math.abs(x), Math.abs(z)) + (noise2(x / 3, z / 3) - 0.5) * 3;
-        const out = ramp(FIELD - 1, FIELD + 5, edge);
-        const { iron, basalt, ice } = mineralsAt(x, z);
-        const tone = 0.9 + octaves(x / 5 + 3, z / 5 + 1) * 0.2;
-        const far = ramp(FIELD + 20, TERRAIN_HALF, edge);
-        const o = (py * px + pxx) * 4;
-        for (let k = 0; k < 3; k++) {
-          let v = FIELD_DUST[k]! + (REGOLITH[k]! - FIELD_DUST[k]!) * out;
-          v += (IRON[k]! - v) * iron * 0.75;
-          v += (BASALT[k]! - v) * basalt * 0.85;
-          v += (ICE[k]! - v) * ice * 0.6;
-          img.data[o + k] = v * tone * (1 - far * 0.28);
-        }
-        img.data[o + 3] = 255;
-      }
-    }
-    g.putImageData(img, 0, 0);
-  }
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 4;
-  return texture;
-}
 
 /** The land: the mineral map under the repeated dust, one draw. */
 export function GroundPlane() {
   const source = useLoader(THREE.TextureLoader, DUST);
+  const minerals = useLoader(THREE.TextureLoader, MINERALS);
   const gl = useThree((s) => s.gl);
   const material = useMemo(() => {
     const dust = source.clone();
     dust.wrapS = dust.wrapT = THREE.RepeatWrapping;
     dust.anisotropy = gl.capabilities.getMaxAnisotropy();
     dust.needsUpdate = true;
-    const m = new THREE.MeshLambertMaterial({ map: mineralMap(), depthWrite: false, depthTest: false });
+    const map = minerals.clone();
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.anisotropy = 4;
+    map.needsUpdate = true;
+    const m = new THREE.MeshLambertMaterial({ map, depthWrite: false, depthTest: false });
     m.onBeforeCompile = (shader) => {
       shader.uniforms.uDust = { value: dust };
       shader.fragmentShader = shader.fragmentShader
@@ -86,7 +48,7 @@ export function GroundPlane() {
           diffuseColor.rgb *= 1.0 + (dust - 0.5) * 1.5;`);
     };
     return m;
-  }, [source, gl]);
+  }, [source, minerals, gl]);
   useLayoutEffect(() => () => { material.map?.dispose(); material.dispose(); }, [material]);
   return (
     <mesh receiveShadow renderOrder={LAYER.ground} rotation-x={-Math.PI / 2} material={material} raycast={() => undefined}>

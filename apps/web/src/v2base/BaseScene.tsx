@@ -1,7 +1,10 @@
+import { useProgress } from '@react-three/drei';
 import { Canvas, useFrame, useLoader, useThree } from '@react-three/fiber';
-import { Suspense, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { whenIdle } from '../lib/idle.js';
+import { texturesOf } from './warm.js';
 import { groupByNode, phaseOf, reachOf, type SceneItem } from './baseView.js';
 import { CameraRig, type Focus, type Hands } from './CameraRig.js';
 import { KIT_FX } from './kitModels.js';
@@ -49,6 +52,8 @@ interface Props {
   alsoSelected?: readonly SceneItem[];
   /** Things in the wrong place (the layout editor's overlaps): each footprint drawn red. */
   flagged?: readonly SceneItem[];
+  /** On screen: kept but not drawn while it is not. */
+  awake?: boolean;
   /** More of the world drawn with the base (the live raid's ships and effects). */
   children?: ReactNode;
 }
@@ -56,7 +61,7 @@ interface Props {
 const NO_HANDS: Hands = {};
 const NOTHING: readonly SceneItem[] = [];
 
-export function BaseScene({ items, selected = null, alsoSelected = [], flagged = [], ghost = null, busy, live, motion, hands = NO_HANDS, movable = false, grid, focus = null, children }: Props) {
+export function BaseScene({ items, selected = null, alsoSelected = [], flagged = [], ghost = null, busy, live, motion, hands = NO_HANDS, movable = false, grid, focus = null, awake = true, children }: Props) {
   const selectedReach = selected ? reachOf(selected.type) : null;
   const held = ghost?.items ?? NOTHING;
   // Read at the moment of a gesture, so the camera never re-renders for it.
@@ -71,8 +76,9 @@ export function BaseScene({ items, selected = null, alsoSelected = [], flagged =
   }, [items, selected?.id]);
   const [lifted, modelsHeld] = useMemo(() => [held.filter((i) => lookOf(i)), held.filter((i) => !lookOf(i))], [held]);
   return (
-    <Canvas shadows="percentage" dpr={[1, 2]} gl={{ antialias: true, alpha: false }} style={{ touchAction: 'none' }}>
-      <CameraRig focus={focus} hands={hand} />
+    <Canvas frameloop={awake ? 'always' : 'never'} shadows="percentage" dpr={[1, 2]} gl={{ antialias: true, alpha: false }} style={{ touchAction: 'none' }}>
+      <CameraRig focus={focus} hands={hand} awake={awake} />
+      {!awake && <Warm />}
       {/* An airless moon: a hard sun from the upper left, the dust's own light coming back up. */}
       <hemisphereLight args={['#d3def5', '#9aa0ab', 1.35]} />
       <Sun />
@@ -100,6 +106,28 @@ export function BaseScene({ items, selected = null, alsoSelected = [], flagged =
       {children}
     </Canvas>
   );
+}
+
+/** Kept ready unseen: whenever something new stands in it, it is drawn once, so nothing is left to load or compile when it is shown. */
+function Warm() {
+  const get = useThree((s) => s.get);
+  const active = useProgress((s) => s.active);
+  useEffect(() => {
+    if (active) return;
+    let timer = 0;
+    let left: () => void = () => undefined;
+    const { gl, scene, camera } = get();
+    const waiting = texturesOf(scene);
+    // One picture at a time, so the galaxy in front never misses a frame for it.
+    const next = (): void => {
+      const texture = waiting.pop();
+      if (texture) { gl.initTexture(texture); left = whenIdle(next); return; }
+      gl.compileAsync(scene, camera).then(() => { timer = requestAnimationFrame(() => { get().advance(0); }); }, () => undefined);
+    };
+    left = whenIdle(next);
+    return () => { left(); cancelAnimationFrame(timer); };
+  }, [active, get]);
+  return null;
 }
 
 /** The moon round the field: painted rocks, craters and mountains, all in one draw (`terrain.ts`). */

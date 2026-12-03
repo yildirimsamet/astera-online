@@ -163,6 +163,8 @@ function SessionApp() {
   const [panel, setPanel] = useState<Panel>(door === 'leave' ? 'ship' : null);
   const analyticsToken = useCallback(() => api.accessToken, [api]);
   const analyticsSceneReady = useAnalyticsScreen(arenaOpen ? 'arena' : session.phase, 'me' in session ? session.me.accountId : null, analyticsToken, panel, academyReplay);
+  const [galaxyDrawn, setGalaxyDrawn] = useState(false);
+  const sceneReady = useCallback(() => { setGalaxyDrawn(true); analyticsSceneReady(); }, [analyticsSceneReady]);
   /**
    * WHICH SHELF THE PANEL OPENS ON, WHEN THE CALLER KNOWS. D121.
    *
@@ -302,7 +304,7 @@ function SessionApp() {
       galaxy={({ homeRequest, worldsRequest, centerRequest, clearRequest, onPanel, onOpenChat, onOpenBell }) => (
         <>
         <GalaxyView
-          onSceneReady={analyticsSceneReady}
+          onSceneReady={sceneReady}
           panel={profileOpen ? 'profile' : panel}
           onPanel={onPanel}
           panelStop={panelStop}
@@ -348,7 +350,7 @@ function SessionApp() {
       <PushOpenRoute onOpen={(to) => { openPanel(to.panel, to.stop, undefined, { planetId: to.planetId }); }} />
       {gate === 'v2' ? (
         <Suspense fallback={<LoadingScreen caption={t('base2.loading')} />}>
-          <BaseGameHost open={panel === 'planet' && !profileOpen} onOpen={() => { openPanel('planet'); }} onClose={() => { setPanel(null); }}>{shell}</BaseGameHost>
+          <BaseGameHost warm={galaxyDrawn} open={panel === 'planet' && !profileOpen} onOpen={() => { openPanel('planet'); }} onClose={() => { setPanel(null); }}>{shell}</BaseGameHost>
         </Suspense>
       ) : shell}
     </WorldProvider>

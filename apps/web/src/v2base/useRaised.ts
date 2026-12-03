@@ -13,7 +13,7 @@ export function useRaised(doc: BaseDoc | undefined, moment: number): readonly Ra
   const before = useRef<BaseDoc | null>(null);
   const [raised, setRaised] = useState<readonly Raised[]>([]);
   useEffect(() => {
-    if (!doc) return;
+    if (!doc) { before.current = null; return; }
     const now = settleDoc(doc, Math.max(moment, doc.econ.settledAt));
     const fresh = before.current ? raisedSince(before.current, now) : [];
     before.current = now;

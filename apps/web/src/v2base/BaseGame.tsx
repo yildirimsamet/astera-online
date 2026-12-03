@@ -6,6 +6,7 @@ import { useApi } from '../api/context.js';
 import { keys } from '../api/keys.js';
 import type { RaidView } from '../api/v2Schemas.js';
 import { serverNow } from '../lib/clock.js';
+import { whenIdle } from '../lib/idle.js';
 import { coverGalaxy } from '../lib/galaxyCover.js';
 import { haptic } from '../lib/haptics.js';
 import { playSound } from '../lib/sound.js';
@@ -23,11 +24,13 @@ import { V2Shell } from './V2Shell.js';
 /**
  * THE BASE GAME OVER THE OLD GALAXY (owner 2026-12-03: "evren → galaksi → üs"). On a v2 server the galaxy, its
  * flights and its pages are the old ones; the commander's base is a third screen over them, and a battle or its
- * replay covers both.
+ * replay covers both. The base is built once, behind the galaxy, and kept: going there and back is only seen (H4).
  */
-export function BaseGameHost({ open, onOpen, onClose, children }: {
+export function BaseGameHost({ open, warm = false, onOpen, onClose, children }: {
   /** The base is on screen. */
   open: boolean;
+  /** The galaxy is drawn: the base may be made ready behind it. */
+  warm?: boolean;
   onOpen: () => void;
   onClose: () => void;
   children: ReactNode;
@@ -84,14 +87,22 @@ export function BaseGameHost({ open, onOpen, onClose, children }: {
   const value = useMemo<BaseGame>(() => ({ raids, attack, abort, aborting, watch, openBase: () => { opener.current(); } }), [raids, attack, abort, aborting, watch]);
   const covered = fighting !== null || watching !== null;
   const hidden = open || covered;
+  // Built once, then kept: rebuilding it (a new GPU context, its programs and pictures) froze a slow phone for 1.7 s.
+  const [built, setBuilt] = useState(open);
+  if (open && !built) setBuilt(true);
+  useEffect(() => {
+    if (!warm || built) return;
+    return whenIdle(() => { setBuilt(true); });
+  }, [warm, built]);
   useEffect(() => (hidden ? coverGalaxy('whole') : undefined), [hidden]);
   return (
     <BaseGameContext.Provider value={value}>
       {/* Kept mounted (its scene is dear to rebuild), but not painted, not drawn and not reachable. */}
-      <div className="v2-under" {...(hidden ? { 'data-covered': '' } : {})}>{children}</div>
+      <div className="v2-under" {...(hidden ? { 'data-covered': covered ? 'battle' : 'base' } : {})}>{children}</div>
       {/* A boundary of its own: the galaxy under it never waits for the base's pictures. */}
-      <Suspense fallback={<div className="v2-base"><LoadingScreen caption={t('base2.loading')} /></div>}>
-        {open && !covered && <V2Shell onGalaxy={onClose} />}
+      <Suspense fallback={open || covered ? <div className="v2-base"><LoadingScreen caption={t('base2.loading')} /></div> : null}>
+        {/* Not under a battle: that holds a GPU context of its own. */}
+        {built && !covered && <V2Shell shown={open} onGalaxy={onClose} />}
         {watching !== null && <ReplayScreen raidId={watching} onClose={() => { setWatching(null); }} />}
         {fighting && <LiveRaidScreen raid={fighting} onRefused={onRefused} onDone={() => { setFighting(null); }} />}
       </Suspense>

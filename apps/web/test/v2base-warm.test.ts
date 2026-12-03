@@ -1,0 +1,23 @@
+import { describe, expect, it } from 'vitest';
+import * as THREE from 'three';
+import { texturesOf } from '../src/v2base/warm.js';
+
+/** v2 H4: the base's pictures go to the graphics chip one at a time before it is shown. */
+describe('v2 base kept ready', () => {
+  const picture = (image: object | null): THREE.Texture => { const t = new THREE.Texture(); t.image = image; return t; };
+
+  it('finds each loaded picture of the scene once: maps, shader pictures, several materials', () => {
+    const map = picture({ width: 4, height: 4 });
+    const sheet = picture({ width: 8, height: 8 });
+    const late = picture(null);
+    const scene = new THREE.Scene();
+    const box = new THREE.BoxGeometry();
+    scene.add(new THREE.Mesh(box, new THREE.MeshBasicMaterial({ map })));
+    scene.add(new THREE.Mesh(box, [new THREE.MeshBasicMaterial({ map }), new THREE.MeshBasicMaterial({ map: late })]));
+    const held = new THREE.Group();
+    held.add(new THREE.Mesh(box, new THREE.ShaderMaterial({ uniforms: { uSheet: { value: sheet }, uTime: { value: 0 } } })));
+    scene.add(held);
+    expect(new Set(texturesOf(scene))).toEqual(new Set([map, sheet]));
+    expect(texturesOf(scene)).toHaveLength(2);
+  });
+});

@@ -13,7 +13,7 @@ export function useCleared(doc: BaseDoc | undefined, moment: number): readonly C
   const before = useRef<BaseDoc | null>(null);
   const [cleared, setCleared] = useState<readonly ClearedNow[]>([]);
   useEffect(() => {
-    if (!doc) return;
+    if (!doc) { before.current = null; return; }
     const now = settleDoc(doc, Math.max(moment, doc.econ.settledAt));
     const fresh = before.current ? clearedSince(before.current, now) : [];
     before.current = now;
