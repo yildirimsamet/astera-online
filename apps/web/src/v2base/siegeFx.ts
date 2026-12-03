@@ -47,7 +47,8 @@ export interface Mote {
   fade: readonly [number, number];
 }
 
-const SHIP_H = 1.5;
+/** How high a ship hovers. */
+export const SHIP_H = 1;
 /** How long a dropped ship takes to come down. */
 export const LANDING_S = 0.42;
 const COLD: Readonly<Record<ShipType, string>> = {

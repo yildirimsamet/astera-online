@@ -545,3 +545,18 @@ Koda bakarak CoC'ye karşı durum (2026-12-03'te 5.8j'ye göre güncellendi). �
 - **B1** Savaşta gemiler "beyazlar içinde" görünüyor; gölgeleri çirkin (düz siyah, gemiden kopuk yuvarlaklar).
 - **B2** Üstteki durum çubuğu dikeyde biraz daha ince, compact; depo doluluk çizgileri dikeyde biraz daha kalın (CoC'nin altın/iksir çubuğu gibi).
 - **B3** Telefon tarayıcısında en alt kısım kesiliyor, tarayıcının alt çubuğunun altında kalıyor.
+
+### YÖN DÜZELTMESİ — owner 2026-12-03 (bağlayıcı; plan onaylanana kadar kod YOK)
+Owner durdurdu: üs ve savaş istediği gibi; **galaksi ve öteki v1 mekanikleri böyle baştan yazılmamalıydı**. İstenen: üs = üçüncü ekran; galaksi **eski hâliyle (yuvarlak)**, filo / sonda / kazıcı eskisi gibi galakside uçar ve başkalarınca görülür; **istihbarat değerli kalır** ("filosu kalktı, şimdi saldır"; "üs ve filo savunması ne durumda, sonda ile öğreneyim"); hız ve yakıt ne oldu diye sordu; 3–5 dk = **v1 uçuşunun kısalmış hâli** (mesafe/hız), sabit 1/3/5 değil. Yeni üs/savaşla **çakışan** mekanikler geçici kapatılır, tek tek konuşulup uyarlanır / güncellenir / kaldırılır.
+Ölçülen gerçekler: v1 galaksisi R 4500 **küre** (başkentler dış %35 kabukta); 5.9d'deki disk (`GALAXY_DISC`, 8×8 sektör) bizim icadımız. v1 süresi = mesafe / hız × 1,2: en yakın komşu (512) 3,1 dk @200, 4,3 dk @144, 11 dk @56; ortanca gezegen (5478) 33 / 46 / 117 dk; en uzak (8950) 54 / 75 / 192 dk. v2'de hız ve yakıt yok. v2 worker'ı izin listesi boş (`V2_EVENT_KINDS`), `V2Shell` `GameShell`'in yerini alıyor: kazıcı, radar, teleskop, ayrıntılı sonda, korsan, göktaşı, tüccar, anıt v2'de yok. Hazırda: 8 gemi v1 kataloğunda `PHYSICAL` hull olarak var (hız 0).
+Çakışmalar: evdeki ordu savunmuyor (yalnız `doc.garrison`), o yüzden "filosu kalktı" bugün değersiz; döteryum KM 7'de açılıyor (yakıt?); v1 galaksisi sezonlu, üs kalıcı; 3–5 dk uçuş istihbarat penceresini daraltır.
+
+**Owner kararları — 2026-12-03 (2. cevap, bağlayıcı):**
+1. Galaksi eski **küre** hâline döner; üs eski galaksiye **bağlanır** (kalıcı yol bu).
+2. En uzak komşuya uçuş kabaca **15–25 dk'ya kadar** çıkabilir; çok uğraşma, sonra kalibre edilir. Uçuş sayıları bende ("sen karar ver").
+3. **Döteryum kalkmaz**; yakıt, hız eskisi gibi kalır, sayılar kalibre edilir. Ek seçenek: filoyu **1.25× / 1.5× hızla** yolla (ek döteryum). Döteryum rafinerisi (sondaj) **çok daha erken** açılır, yoksa savaş yapılamaz.
+4. **Evdeki filo da savunur**; ölen savunma gemileri tamirhanede **yarı fiyatına ve 2× hızla** geri döner ("bir sabah kalktım filom yok oldu" yumuşar). Savunma Hangarı nedir diye sordu (açıklanacak; ikisi birlikte mi, tek mi → sorulacak).
+5. Mekanik listesi: kalır / güncellenir / kapanır, **kolaydan zora**; zor olanlar geçici kapanabilir, canlıdan sonra açılabilir. **Kazıcı, Ölüm Yıldızı, radyasyon bombası** mümkünse kalsın.
+6. Yarım kalanlar (B1–B3) bitsin, sonra başlansın.
+7. **Çalışma biçimi (bütün oturum):** önemli her kararda owner'a sor — "X şeklinde mi, Y şeklinde mi, bedelleri şunlar" — birlikte karar ver. Önemsizleri sorma.
+

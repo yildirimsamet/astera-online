@@ -1534,6 +1534,26 @@ html:lang(ja) .gk-medal__face { font-size: var(--gk-t-floor); letter-spacing: 0;
   background: var(--gk-warn);
 }
 
+/* The slim bar (v2 base, owner 2026-12-03, B2): a lower bar with a thicker store line under the figure, as a tank
+   seen from the side. A press still has the whole 44 px: it reaches past the pill, above and below. */
+.gk-hudbar[data-slim] { min-height: calc(38px + env(safe-area-inset-top, 0px)); }
+.gk-hudbar[data-slim] .gk-hud { padding-block: 3px; }
+.gk-hudbar[data-slim] .gk-res { height: 32px; align-content: start; padding: 1px 4px 0 22px; }
+.gk-hudbar[data-slim] .gk-res:not(:has(.gk-res__store)) { align-content: center; padding-top: 0; }
+.gk-hudbar[data-slim] .gk-res--press::after { content: ''; position: absolute; inset: -6px 0; }
+.gk-hudbar[data-slim] .gk-res__amount { line-height: 1.2; }
+.gk-hudbar[data-slim] .gk-res__store {
+  left: 20px;
+  right: 5px;
+  bottom: 3px;
+  height: 7px;
+  overflow: hidden;
+  border-radius: 2px;
+  border: 1px solid var(--gk-outline);
+  background: color-mix(in srgb, var(--gk-ink) 12%, var(--gk-deep));
+}
+.gk-hudbar[data-slim] .gk-res__fill { box-shadow: inset 0 2px 0 color-mix(in srgb, var(--gk-ink) 38%, transparent); }
+
 /* A timer ring with its time beside it. */
 .gk-timer {
   display: inline-flex;
@@ -4687,7 +4707,8 @@ button:active > .gk-sheet__grab {
 
 .gk-scrim {
   position: fixed;
-  inset: 0;
+  inset: 0 0 auto;
+  height: var(--app-h, 100dvh);
   z-index: 70;
   display: grid;
   place-items: center;
@@ -18382,7 +18403,8 @@ html[data-hud-stage="2"] [data-dock] {
    counting up in rows, one press home. Owner 2026-12-03: the end of a raid is its reward moment. ── */
 .gk-result {
   position: fixed;
-  inset: 0;
+  inset: 0 0 auto;
+  height: var(--app-h, 100dvh);
   z-index: 40;
   display: grid;
   place-items: center;

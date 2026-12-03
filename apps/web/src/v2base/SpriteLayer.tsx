@@ -88,7 +88,8 @@ const FRAGMENT = /* glsl */`
   void main() {
     vec4 t = texture2D(uMap, vUv);
     float a = clamp((t.a - 0.5) / max(fwidth(t.a), 1e-4) + 0.5, 0.0, 1.0);
-    vec3 c = t.rgb;
+    // The painting's cut edge keeps a pale fringe of what it was cut from: the edge is dark, as the ships' is.
+    vec3 c = t.rgb * smoothstep(0.45, 0.97, t.a);
     float hi = max(c.r, max(c.g, c.b));
     float lo = min(c.r, min(c.g, c.b));
     float lit = smoothstep(0.62, 0.9, (hi - lo) / max(hi, 1e-3)) * smoothstep(0.30, 0.62, hi);

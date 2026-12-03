@@ -9,6 +9,7 @@ import { haptic } from '../lib/haptics.js';
 import { playSound } from '../lib/sound.js';
 import { full, stock as figure } from '../lib/format.js';
 import { countdown } from '../lib/time.js';
+import { useAppScreen } from '../lib/appHeight.js';
 import { LoadingScreen } from '../shell/LoadingScreen.js';
 import { RESOURCE_ART, V2_ART } from '../ui/assets.js';
 import { BaseScene } from './BaseScene.js';
@@ -80,6 +81,7 @@ const OPENS: Partial<Record<string, { tab: ArmyTab; art: string }>> = {
 };
 
 export function V2Shell() {
+  useAppScreen();
   const api = useApi();
   const { t } = useTranslation();
   const query = useQuery({ queryKey: keys.v2Base, queryFn: () => api.v2Base() });
@@ -393,7 +395,7 @@ export function V2Shell() {
     { id: 'GEMS', art: V2_ART.gem, amount: full(hud.gems), tone: 'gem', label: t('base2.gems', { value: full(hud.gems) }) },
   ];
   const barOf = (items: readonly HudResource[]) => (
-    <header className="gk-hudbar v2-base__bar">
+    <header className="gk-hudbar v2-base__bar" data-slim="">
       <div className="min-w-0 flex-1"><ResourceHud items={items} /></div>
     </header>
   );

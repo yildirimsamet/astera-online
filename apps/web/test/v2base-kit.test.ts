@@ -94,12 +94,14 @@ describe('v2 base kit', () => {
     for (const hull of hulls) expect(Object.keys(FLEET_V2_ASSET_MANIFEST)).toContain(hull);
   });
 
-  it('the fleet sheet holds every ship at every heading, a row for each type', () => {
+  it('the fleet sheet holds every ship at every heading, two rows for each type', () => {
     const buf = readFileSync('public/assets/v2base/fleet-sheet.webp');
     // VP8X: the canvas is 24-bit little-endian, less one, at bytes 24 and 27.
     expect(buf.toString('latin1', 12, 16)).toBe('VP8X');
-    expect([buf.readUIntLE(24, 3) + 1, buf.readUIntLE(27, 3) + 1]).toEqual([FLEET_SHEET.turns * FLEET_SHEET.cell, SHIP_TYPES.length * FLEET_SHEET.cell]);
-    expect(buf.length).toBeLessThan(900_000);
+    expect([buf.readUIntLE(24, 3) + 1, buf.readUIntLE(27, 3) + 1]).toEqual([FLEET_SHEET.across * FLEET_SHEET.cell, ((SHIP_TYPES.length * FLEET_SHEET.turns) / FLEET_SHEET.across) * FLEET_SHEET.cell]);
+    // A phone's texture is 4096 across at most.
+    expect(FLEET_SHEET.across * FLEET_SHEET.cell).toBeLessThanOrEqual(4096);
+    expect(buf.length).toBeLessThan(1_300_000);
   });
 
   it('a heading picks the nearest frame, all the way round', () => {

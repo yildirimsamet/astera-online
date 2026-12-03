@@ -120,7 +120,7 @@ export function buildingBars(s: SiegeState): BuildingBar[] {
   });
 }
 
-export interface UnitSprite { idx: number; ship: ShipType; team: 'ATTACK' | 'DEFENSE'; x: number; y: number; health: number; faded: boolean; /** 1 high above, 0 down. */ fall?: number; /** 1 just struck, 0 not. */ flash?: number }
+export interface UnitSprite { idx: number; ship: ShipType; team: 'ATTACK' | 'DEFENSE'; x: number; y: number; health: number; faded: boolean; /** 1 high above, 0 down. */ fall?: number; }
 
 export function unitSprites(s: SiegeState): UnitSprite[] {
   return s.units.filter((u) => u.alive).map((u) => ({

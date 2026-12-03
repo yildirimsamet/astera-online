@@ -14,12 +14,13 @@ from mathutils import Vector
 ARGS = sys.argv[sys.argv.index('--') + 1:]
 DIR = Path(ARGS[0])
 ONLY = ARGS[1] if len(ARGS) > 1 else None
-TURNS, CELL, FRAME = 24, 176, 1.06
+TURNS, CELL, FRAME = 24, 384, 1.06
+SHAPES = 128
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
 scene.render.engine = 'CYCLES'
-scene.cycles.samples = 96
+scene.cycles.samples = 48
 scene.cycles.use_denoising = True
 scene.render.film_transparent = True
 scene.render.resolution_x = scene.render.resolution_y = CELL
@@ -27,7 +28,7 @@ scene.render.image_settings.file_format = 'PNG'
 scene.render.image_settings.color_mode = 'RGBA'
 scene.view_settings.view_transform = 'Standard'
 scene.view_settings.look = 'None'
-scene.view_settings.exposure = 0.35
+scene.view_settings.exposure = 0.2
 
 world = bpy.data.worlds.new('sky')
 scene.world = world
@@ -47,7 +48,7 @@ nt.links.new(coord.outputs['Generated'], mapping.inputs['Vector'])
 nt.links.new(mapping.outputs['Vector'], grad.inputs['Vector'])
 nt.links.new(grad.outputs['Fac'], ramp.inputs['Fac'])
 nt.links.new(ramp.outputs['Color'], bg.inputs['Color'])
-bg.inputs['Strength'].default_value = 1.15
+bg.inputs['Strength'].default_value = 0.8
 
 
 def sun(way, strength, color, size):
@@ -104,8 +105,8 @@ def glow(material):
     links.new(color, shader.inputs['Emission Color'])
     links.new(power.outputs[0], shader.inputs['Emission Strength'])
     lift = nodes.new('ShaderNodeHueSaturation')
-    lift.inputs['Value'].default_value = 1.7
-    lift.inputs['Saturation'].default_value = 1.1
+    lift.inputs['Value'].default_value = 1.15
+    lift.inputs['Saturation'].default_value = 1.35
     links.new(color, lift.inputs['Color'])
     links.new(lift.outputs['Color'], shader.inputs['Base Color'])
     # Satin, not mirror: a mirror's sparks at fifty pixels are noise.
@@ -133,6 +134,10 @@ for glb in sorted(DIR.glob('*.glb')):
     for o in made:
         if o.parent is None:
             o.parent = pivot
+    # What is finer than a pixel on the phone only glitters there: the paint keeps its large shapes.
+    for image in bpy.data.images:
+        if image.size[0] > SHAPES:
+            image.scale(SHAPES, SHAPES)
     for m in {s.material for o in made if o.type == 'MESH' for s in o.material_slots if s.material}:
         glow(m)
     for k in range(TURNS):

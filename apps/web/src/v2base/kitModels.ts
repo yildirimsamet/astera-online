@@ -76,8 +76,8 @@ export const KIT_SHIPS: Readonly<Record<ShipType, MobileHullId>> = {
   SWARM: 'DART', SNIPER: 'TALON', SHIELD: 'CITADEL', BOMBER: 'VIPER', REPAIR: 'GARBAGE_COLLECTOR', ASSASSIN: 'PIKE', VORTEX: 'WARDEN', EMP: 'SENTINEL',
 };
 export const shipArt = (type: ShipType): string => FLEET_V2_ASSET_MANIFEST[KIT_SHIPS[type]].icon;
-/** A row for each of `SHIP_TYPES`; across it the headings, from nose-down-+z round. A ship's circle is this much of its cell. */
-export const FLEET_SHEET = { turns: 24, cell: 128, body: 1 / 1.06 } as const;
+/** Two rows for each of `SHIP_TYPES`: its headings, from nose-down-+z round. A ship's circle is this much of its cell. */
+export const FLEET_SHEET = { turns: 24, across: 12, cell: 160, body: 1 / 1.06 } as const;
 export const headingFrame = (yaw: number): number => {
   const n = Math.round((yaw / (Math.PI * 2)) * FLEET_SHEET.turns) % FLEET_SHEET.turns;
   return n < 0 ? n + FLEET_SHEET.turns : n;

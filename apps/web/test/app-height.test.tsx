@@ -57,6 +57,17 @@ describe('the stylesheets', () => {
     }
   });
 
+  /** Owner 2026-12-03 (B3): the v2 base's foot lay under Brave's bottom bar. A fixed layer pinned to every side is as
+      tall as the page with the bars hidden, so what carries buttons takes its height from the measured one. */
+  it('end every v2 layer that carries buttons above the browser\'s bar, and hold the page still', () => {
+    for (const [file, rule] of [['v2base/v2base.css', '.v2-base'], ['game-ui/game-ui.css', '.gk-scrim'], ['game-ui/game-ui.css', '.gk-result']] as const) {
+      const css = `\n${read(file)}`.split(`\n${rule} {`)[1]!.split('}')[0]!;
+      expect({ rule, sized: css.includes('height: var(--app-h, 100dvh);') }).toEqual({ rule, sized: true });
+      expect({ rule, pinned: css.includes('inset: 0;') }).toEqual({ rule, pinned: false });
+    }
+    expect(read('v2base/V2Shell.tsx')).toContain('useAppScreen();');
+  });
+
   it('size every part of a screen from it too: no other dvh is left outside the galleries', () => {
     const left: string[] = [];
     const walk = (dir: string): void => {

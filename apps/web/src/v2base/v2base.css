@@ -1,10 +1,12 @@
 /* v2 base shell (step 4.3): the scene fills the screen; the bar and the chip line ride over it. */
 .v2-base {
   /* Its own root: v1's `.v2-shell` publishes a dock this base does not have (sheets stopped 62 px above the foot). */
-  --v2-top-h: calc(52px + env(safe-area-inset-top, 0px));
+  --v2-top-h: calc(40px + env(safe-area-inset-top, 0px));
   --v2-dock-h: 0px;
   position: fixed;
-  inset: 0;
+  inset: 0 0 auto;
+  /* The height the page has on screen: the browser's bars never lie over the foot (owner 2026-12-03, B3). */
+  height: var(--app-h, 100dvh);
   overflow: hidden;
   /* Space at infinity: the camera is orthographic, so the sky stays put as the base pans (Synty skybox 02, CREDITS.md). */
   background: linear-gradient(rgb(7 13 24 / 30%), rgb(7 13 24 / 30%)), url('/assets/v2base/sky.webp') center / cover, #070d18;
@@ -16,7 +18,7 @@
   z-index: 2;
   left: var(--gk-gutter);
   right: var(--gk-gutter);
-  top: calc(env(safe-area-inset-top, 0px) + 52px);
+  top: calc(var(--v2-top-h) + 4px);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -49,7 +51,7 @@
   z-index: 4;
   left: var(--gk-gutter);
   right: var(--gk-gutter);
-  top: calc(env(safe-area-inset-top, 0px) + 96px);
+  top: calc(var(--v2-top-h) + 44px);
   pointer-events: none;
 }
 /* Attack under the left thumb, Build under the right; what each side also opens stands over it. */
@@ -65,7 +67,7 @@
 .v2-base__alarm {
   position: absolute;
   z-index: 4;
-  top: calc(env(safe-area-inset-top, 0px) + 96px);
+  top: calc(var(--v2-top-h) + 44px);
   right: var(--gk-gutter);
   left: var(--gk-gutter);
 }
@@ -128,8 +130,8 @@
 .v2-base .gk-sheet__body { padding-bottom: calc(var(--gk-s6) + env(safe-area-inset-bottom, 0px)); }
 
 /* My fleet's clock, under the chips (and under an attack's alarm). */
-.v2-base__raid { position: absolute; z-index: 3; left: var(--gk-gutter); top: calc(env(safe-area-inset-top, 0px) + 92px); }
-.v2-base__raid[data-under='true'] { top: calc(env(safe-area-inset-top, 0px) + 152px); }
+.v2-base__raid { position: absolute; z-index: 3; left: var(--gk-gutter); top: calc(var(--v2-top-h) + 42px); }
+.v2-base__raid[data-under='true'] { top: calc(var(--v2-top-h) + 102px); }
 
 /* The galaxy over the base: its own dark until the canvas has drawn. */
 .v2-galaxy { background: #04060c; }
@@ -137,6 +139,6 @@
 .v2-galaxy__cover[data-open='true'] { opacity: 0; visibility: hidden; pointer-events: none; }
 .v2-galaxy__card { position: absolute; inset: auto var(--gk-gutter) calc(env(safe-area-inset-bottom, 0px) + var(--gk-s3)); max-width: 460px; margin-inline: auto; }
 .v2-galaxy__next { position: absolute; z-index: 1; right: 4px; bottom: calc(100% + 8px); }
-.v2-galaxy__raid { position: absolute; left: var(--gk-gutter); top: calc(env(safe-area-inset-top, 0px) + 60px); }
+.v2-galaxy__raid { position: absolute; left: var(--gk-gutter); top: calc(var(--v2-top-h) + 8px); }
 /* The galaxy's own names (drei's, at 10) never cross what is pressed or read. */
 .v2-galaxy .v2-base__bar, .v2-galaxy .v2-base__left, .v2-galaxy .v2-base__right, .v2-galaxy__card, .v2-galaxy__raid, .v2-galaxy .v2-base__alarm, .v2-galaxy .v2-base__toast { z-index: 12; }

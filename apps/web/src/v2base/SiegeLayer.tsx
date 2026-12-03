@@ -5,11 +5,11 @@ import { GRID } from '@astera/rules/base2d';
 import { haptic } from '../lib/haptics.js';
 import { playSound } from '../lib/sound.js';
 import { advanceLive, type LiveRaid } from './liveRaid.js';
-import { Fleet, SHIP_Y, type FleetHandle } from './Fleet.js';
+import { Fleet, type FleetHandle } from './Fleet.js';
 import { KIT_OBSTACLES } from './kitModels.js';
 import { Crowd, SHIP_BODY, type CrowdBlock } from './crowd.js';
 import { SiegeFx, type FxHandle } from './SiegeFx.js';
-import { LANDING_S, motesOf, shakeOf } from './siegeFx.js';
+import { LANDING_S, motesOf, shakeOf, SHIP_H } from './siegeFx.js';
 import { Headings, SiegeWatcher, buildingBars, incomingSprites, unitSprites, type SiegeMoment, type SiegeMotion, type UnitSprite } from './siegeView.js';
 import { useKitMesh } from './useKitMesh.js';
 
@@ -23,7 +23,7 @@ import { useKitMesh } from './useKitMesh.js';
  *    fleet's burning ships use.
  * 3. As it falls pieces of it fly off in the moon's low pull (Synty `env-rubble-pile-01`).
  * The ships are Astera's own hulls (`Fleet`), nose first, hovering over their shadows; one just dropped comes down on
- * its engines, one just hit flashes. Health bars are HUD: shown once something is hit.
+ * its engines. Health bars are HUD: shown once something is hit.
  */
 const SMOKE = '/assets/vfx/library/sck-smoke-8x8.webp';
 const FIRE = '/assets/vfx/library/flame-3-6x6.webp';
@@ -31,8 +31,6 @@ const FIRE_FRAMES = 36;
 const HALF = GRID.size / 2;
 const CHUNKS = 60;
 const CHUNK_S = 1.1;
-/** A struck ship is bright this long. */
-const FLASH_S = 0.12;
 /** The attacker's bar colour; buildings and defending ships wear the hostile one. */
 const ALLY_BAR = new THREE.Color('#5fe08a');
 const FOE_BAR = new THREE.Color('#ff6f4f');
@@ -149,7 +147,6 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame }: {
       shake.current = Math.max(shake.current, shakeOf(m));
       if (m.kind === 'HIT' && m.id) motion.hit(m.id, performance.now());
       if (m.kind === 'FALL') chunks.current?.burst(m.x0 - HALF, m.y0 - HALF);
-      if (m.kind === 'HURT' && m.from !== undefined) landings.struck(m.from);
     }
     fx.current?.step(delta * speed);
     knock(delta);
@@ -169,7 +166,7 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame }: {
       if (u.health >= 1) continue;
       const key = `u${String(u.idx)}`;
       // Clear of the hull: half its length as the camera sees it lying, and a gap.
-      barAt(key, world(u.x, u.y, SHIP_Y + SHIP_BODY[u.ship] * 0.9 + 0.5), 1.1, u.health, u.team === 'ATTACK' ? ALLY_BAR : FOE_BAR);
+      barAt(key, world(u.x, u.y, SHIP_H + SHIP_BODY[u.ship] * 0.9 + 0.5), 1.1, u.health, u.team === 'ATTACK' ? ALLY_BAR : FOE_BAR);
       hurt.add(key);
     }
     for (const b of buildingBars(siege)) {
@@ -230,23 +227,16 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame }: {
   );
 }
 
-/** How each ship comes down when dropped (the battle has it on the ground at once) and flashes when struck. */
+/** How each ship comes down when dropped (the battle has it on the ground at once). */
 class Landings {
   private age = new Map<number, number>();
-  private hit = new Map<number, number>();
-
-  struck(idx: number): void {
-    this.hit.set(idx, 0);
-  }
 
   over(units: readonly UnitSprite[], seconds: number): UnitSprite[] {
     return units.map((u) => {
       const age = (this.age.get(u.idx) ?? -seconds) + seconds;
       this.age.set(u.idx, age);
-      const hit = this.hit.get(u.idx);
-      if (hit !== undefined) this.hit.set(u.idx, hit + seconds);
       const down = u.team === 'ATTACK' ? Math.min(1, age / LANDING_S) : 1;
-      return { ...u, fall: (1 - down) * (1 - down), flash: hit === undefined ? 0 : Math.max(0, 1 - hit / FLASH_S) };
+      return { ...u, fall: (1 - down) * (1 - down) };
     });
   }
 }
