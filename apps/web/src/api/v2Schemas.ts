@@ -1,6 +1,5 @@
 import { z } from 'zod';
 import { SHIP_TYPES, isBaseItemType, isTrap, type BaseBuildingType, type BaseDoc, type CocTrapId, type LayoutItem } from '@astera/rules/base2d';
-import { countryCode } from './schemas.js';
 
 /** The v2 base as the server sends it (`GET /api/v2/base` and every base mutation, plan §6.2). */
 const ship = z.enum(SHIP_TYPES);
@@ -47,21 +46,20 @@ export const baseViewSchema = z.object({
 });
 export type BaseViewWire = z.infer<typeof baseViewSchema>;
 
-/** Bases the commander may raid now (`GET /api/v2/raids/targets`). */
-export const raidTargetsSchema = z.array(z.object({ id: z.string(), name: z.string(), km: z.number(), trophies: z.number(), flightSec: z.number() }));
-export type RaidTarget = z.infer<typeof raidTargetsSchema>[number];
-
 const raidResource = z.object({ ALLOY: z.number(), CRYSTAL: z.number(), DEUTERIUM: z.number() });
 /** One raid as either side sees it (`apps/server/src/services/v2/raids.ts` `raidView`); the defender is not sent the fleet. */
 export const raidViewSchema = z.object({
   id: z.string(),
   role: z.enum(['ATTACKER', 'DEFENDER']),
-  status: z.enum(['IN_FLIGHT', 'ORBIT_READY', 'SCOUTING', 'ACTIVE', 'RESOLVED', 'RETURNING', 'COMPLETED', 'ABORTED']),
-  flightSec: z.number(),
-  launchedAt: z.string(),
+  status: z.enum(['ORBIT_READY', 'SCOUTING', 'ACTIVE', 'RESOLVED', 'TURNED']),
+  missionId: z.string(),
+  /** The world the fleet is over. */
+  planetId: z.string(),
+  opponent: z.string(),
   arrivesAt: z.string(),
-  orbitExpiresAt: z.string().nullable(),
-  returnArrivesAt: z.string().nullable(),
+  orbitExpiresAt: z.string(),
+  /** Someone else is fighting over this base: the clock stands still. */
+  busy: z.boolean(),
   aborted: z.enum(['SHIELDED', 'RECALLED', 'EXPIRED']).nullable(),
   result: z.object({
     aborted: z.enum(['SHIELDED', 'RECALLED', 'EXPIRED']).optional(),
@@ -78,33 +76,6 @@ export const raidViewSchema = z.object({
 });
 export type RaidView = z.infer<typeof raidViewSchema>;
 export const raidListSchema = z.array(raidViewSchema);
-
-const shipTally = z.record(ship, z.number());
-/** One of the commander's probes: in flight, or the last report it brought (`POST /api/v2/probes`). */
-export const probeViewSchema = z.object({
-  target: z.string(), startAt: z.string(), arrivesAt: z.string(), flying: z.boolean(),
-  report: z.object({
-    km: z.number(), loot: raidResource, at: z.string(),
-    guns: z.array(z.object({ type: z.string().refine(isBaseItemType), level: z.number(), count: z.number() })),
-  }).nullable(),
-});
-export type ProbeView = z.infer<typeof probeViewSchema>;
-/** `GET /api/v2/galaxy`: the commander's galaxy, what flies in it, their probes, and every galaxy there is. */
-export const galaxyViewSchema = z.object({
-  serverNow: z.number(), me: z.string(), ordinal: z.number(),
-  worlds: z.array(z.object({
-    id: z.string(), name: z.string(), country: countryCode.optional().catch(undefined), km: z.number(), trophies: z.number(), sector: z.object({ x: z.number(), y: z.number() }),
-    flightSec: z.number(), block: z.enum(['SELF', 'LOW', 'SHIELD', 'BESIEGED']).nullable(),
-  })),
-  flights: z.array(z.object({
-    id: z.string(), home: z.string(), target: z.string(), leg: z.enum(['OUT', 'HOME']), share: z.number(),
-    startAt: z.string(), endAt: z.string(), fleet: shipTally.nullable(),
-  })),
-  probes: z.array(probeViewSchema),
-  galaxies: z.array(z.object({ ordinal: z.number(), bases: z.number() })),
-});
-export type GalaxyViewWire = z.infer<typeof galaxyViewSchema>;
-export type GalaxyWorld = GalaxyViewWire['worlds'][number];
 
 const isBuildingType = (v: string): v is BaseBuildingType => isBaseItemType(v) && !isTrap(v);
 const isTrapType = (v: string): v is CocTrapId => isBaseItemType(v) && isTrap(v);
@@ -145,5 +116,5 @@ export const replaySchema = z.object({
 });
 export type ReplayView = z.infer<typeof replaySchema>;
 /** `GET /api/v2/raids/log`: fought raids both ways, newest first. */
-export const raidLogSchema = z.array(raidViewSchema.omit({ fleet: true }).extend({ opponent: z.string(), resolvedAt: z.string() }));
+export const raidLogSchema = z.array(raidViewSchema.omit({ fleet: true }).extend({ resolvedAt: z.string() }));
 export type RaidLogEntry = z.infer<typeof raidLogSchema>[number];

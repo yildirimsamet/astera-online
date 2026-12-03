@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SHIPS, applyCommand, settleDoc, starterBase, type BaseDoc } from '@astera/rules/base2d';
+import { SHIPS, applyCommand, rebuildCost, settleDoc, starterBase, type BaseDoc } from '@astera/rules/base2d';
 import { armyView, readyArmy } from '../src/v2base/armyModel.js';
 
 /**
@@ -49,6 +49,32 @@ describe('v2 army view', () => {
     expect(v.ships.find((s) => s.ship === 'SWARM')).toMatchObject({ inArmy: 2, wounded: 1 });
     expect(v.ships.find((s) => s.ship === 'SNIPER')?.inGarrison).toBe(1);
     expect(v.garrison.posture).toBe('DEFEND');
+  });
+});
+
+/** v2 G4/G5 (owner 2026-12-03): ships shot down defending the base come back from the dock at half price, twice as fast. */
+describe('v2 army wrecks', () => {
+  const wrecked = (): BaseDoc => ({ ...armed(), wrecks: { SWARM: 3, SNIPER: 0 } });
+
+  it('lists each kind of wreck with its rebuild price, and nothing for a kind with none', () => {
+    const v = armyView(wrecked(), T0);
+    expect(v.rebuild.wrecks).toEqual([{ ship: 'SWARM', count: 3, cost: rebuildCost(wrecked(), 'SWARM'), resource: SHIPS.SWARM.trainResource, refusal: null }]);
+    expect(v.rebuild.queue).toEqual([]);
+  });
+
+  it('a rebuild under way stands in its line and takes hangar room; a flying fleet takes room too', () => {
+    const r = applyCommand(wrecked(), { kind: 'REBUILD', ship: 'SWARM', count: 2 }, T0);
+    if (!r.ok) throw new Error(r.code);
+    const v = armyView({ ...r.doc, away: { SNIPER: 2 } }, T0);
+    expect(v.rebuild.queue.map((q) => q.ship)).toEqual(['SWARM', 'SWARM']);
+    expect(v.rebuild.wrecks[0]?.count).toBe(1);
+    expect(v.room.used).toBe(2 * SHIPS.SWARM.housing + 2 * SHIPS.SNIPER.housing);
+  });
+
+  it('says why a rebuild cannot start: no room, or not enough to pay', () => {
+    const poor = wrecked();
+    const v = armyView({ ...poor, econ: { ...poor.econ, resources: { ALLOY: 0, CRYSTAL: 0, DEUTERIUM: 0 } } }, T0);
+    expect(v.rebuild.wrecks[0]?.refusal).toBe('NOT_ENOUGH');
   });
 });
 

@@ -1,8 +1,9 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { GRID, applyCommand, footprintOf, isBaseItemType, layoutOf, levelsOf, nextDockPrice, settleDoc, type BaseCommand, type BaseItemType, type StoredResource } from '@astera/rules/base2d';
 import { useApi } from '../api/context.js';
+import { usePending } from '../api/queries.js';
 import { keys } from '../api/keys.js';
 import { ActionRow, ActionTile, Banner, Chip, ContextCard, CostLine, Dialog, GameButton, ResourceHud, RoundButton, StatusChip, TimerPlate, type HudResource } from '../game-ui/index.js';
 import { haptic } from '../lib/haptics.js';
@@ -24,14 +25,12 @@ import { ArmySheet, type ArmyTab } from './ArmySheet.js';
 import { armyView, readyArmy } from './armyModel.js';
 import { readLogSeen, unseenDefences, writeLogSeen } from './replay.js';
 import { RaidSheet } from './RaidSheet.js';
-import { V2GalaxyScreen } from './V2GalaxyScreen.js';
 import { ArrivalCurtain } from './sceneReady.js';
-import { LiveRaidScreen } from './LiveRaidScreen.js';
 import { BattleLogSheet } from './BattleLogSheet.js';
-import { ReplayScreen } from './ReplayScreen.js';
 import { PracticeRaidScreen } from './PracticeRaidScreen.js';
 import { readFlags, tutorialOn, tutorialStep, writeFlags, type TutorialFlags, type TutorialStep } from './tutorial.js';
-import { incomingAlarm, myRaid, nextRefresh, raidStatus } from './raidModel.js';
+import { useBaseGame } from './baseGame.js';
+import { baseAlarm, layoutLocked, myRaids, raidStatus } from './raidModel.js';
 import { clampOrigin, fitsAt, freeSpot, ghostItem, shopNews, nextWallSpot } from './shopModel.js';
 import { pickItem } from './spriteModel.js';
 import { maskAt } from './SpriteLayer.js';
@@ -80,7 +79,7 @@ const OPENS: Partial<Record<string, { tab: ArmyTab; art: string }>> = {
   GARRISON_BAY: { tab: 'GARRISON', art: V2_ART.garrison }, FLEET_HANGAR: { tab: 'REPAIR', art: V2_ART.repair },
 };
 
-export function V2Shell() {
+export function V2Shell({ onGalaxy }: { onGalaxy: () => void }) {
   useAppScreen();
   const api = useApi();
   const { t } = useTranslation();
@@ -123,44 +122,29 @@ export function V2Shell() {
   const [story, setStory] = useState<StoredResource | null>(null);
   const [focus, setFocus] = useState<Focus | null>(null);
   const [info, setInfo] = useState<{ type: string; level: number } | null>(null);
-  /** The galaxy over the base (owner 2026-12-03, 5); `seek`: opened to find a target. */
-  const [galaxy, setGalaxy] = useState<{ seek: boolean } | null>(null);
   const [raidOpen, setRaidOpen] = useState(false);
-  const [fighting, setFighting] = useState(false);
   const [logOpen, setLogOpen] = useState(false);
-  const [watching, setWatching] = useState<string | null>(null);
   const [flags, setFlags] = useState<TutorialFlags>(readFlags);
   const [practicing, setPracticing] = useState(false);
   const learn = useCallback((more: TutorialFlags) => {
     setFlags((was) => { const next = { ...was, ...more }; writeFlags(next); return next; });
   }, []);
   const [refusal, setRefusal] = useState<Refusal | null>(null);
-  const client = useQueryClient();
-  const raidsQuery = useQuery({ queryKey: keys.v2Raids, queryFn: () => api.v2Raids(), refetchInterval: 30_000 });
-  const raids = raidsQuery.data ?? [];
-  const nextLeg = clock ? nextRefresh(raids, now) : null;
-  useEffect(() => {
-    if (nextLeg === null || !clock) return;
-    const timer = window.setTimeout(() => {
-      void client.invalidateQueries({ queryKey: keys.v2Raids });
-      void client.invalidateQueries({ queryKey: keys.v2Galaxy });
-      void client.invalidateQueries({ queryKey: keys.v2Base });
-      void client.invalidateQueries({ queryKey: keys.v2RaidLog });
-    }, Math.max(0, nextLeg - clock(Date.now())) + 400);
-    return () => { window.clearTimeout(timer); };
-  }, [nextLeg, clock, client]);
+  const game = useBaseGame();
+  const raids = game?.raids ?? [];
+  const incoming = usePending().data?.pending;
   /** Defences fought since the log was last opened: news on its button (comparison row 13). */
   const logQuery = useQuery({ queryKey: keys.v2RaidLog, queryFn: () => api.v2RaidLog(), refetchInterval: 60_000 });
   const [logSeen, setLogSeen] = useState(readLogSeen);
   const unseen = unseenDefences(logQuery.data ?? [], logSeen);
   const openLog = () => { setLogOpen(true); setLogSeen(now); writeLogSeen(now); };
-  const alarm = incomingAlarm(raids, now);
-  const alarmId = alarm?.id ?? null;
+  const alarm = baseAlarm(raids, (incoming ?? []).flatMap((f) => (f.kind === 'incoming' ? [{ arriveAt: f.arriveAt.getTime() }] : [])), now);
+  const alarmOf = alarm && `${alarm.phase}:${alarm.raidId ?? ''}`;
   useEffect(() => {
-    if (alarmId === null) return;
+    if (alarmOf === null) return;
     playSound('alert');
     haptic('warn');
-  }, [alarmId]);
+  }, [alarmOf]);
   const onRefused = useCallback((r: Refusal) => {
     playSound('refuse');
     haptic('warn');
@@ -247,14 +231,14 @@ export function V2Shell() {
     left: items.filter((i) => carriedIds.has(i.id)),
   } : null;
   const shown = carry ? items.filter((i) => !carriedIds.has(i.id)) : items;
-  const leave = (seek: boolean) => { haptic('warp'); playSound('warp'); setSelectedId(null); setGalaxy({ seek }); };
+  const leave = () => { haptic('warp'); playSound('warp'); setSelectedId(null); onGalaxy(); };
   const tileOf = (at: Point) => nearestTile(at.wx, at.wz);
   /** A finger on one of these: on its picture, or (a thing of one tile) within reach of it. */
   const onAny = (list: readonly SceneItem[], at: Point): boolean =>
     pickItem(list, at.wx, at.wz, maskAt) !== null || list.some((i) => Math.hypot(at.wx - i.wx, at.wz - i.wz) < Math.max(1.1, i.size * 0.55));
   const chosen = selected ? [selected, ...rowItems].filter((i) => i.kind !== 'OBSTACLE') : [];
   const hands: Hands = {
-    ...(placing || carry || draft ? {} : { away: () => { leave(false); } }),
+    ...(placing || carry || draft ? {} : { away: leave }),
     tap: (at) => {
       if (placing) return;
       // Let go where it does not fit and left: a tap elsewhere puts it back.
@@ -371,13 +355,9 @@ export function V2Shell() {
   const opens = card ? OPENS[card.type] : undefined;
   const lifting = raising === null ? null : cardOf(settled, raising, now);
   const ending = finishing === null ? null : cardOf(settled, finishing, now);
-  const mine = myRaid(raids);
+  const mine = myRaids(raids)[0] ?? null;
   const mineStatus = mine && raidStatus(mine, now);
   if (practicing) return <PracticeRaidScreen onDone={() => { setPracticing(false); learn({ practiced: true }); }} />;
-  if (watching) return <ReplayScreen raidId={watching} onClose={() => { setWatching(null); }} />;
-  if (fighting && mine) {
-    return <LiveRaidScreen raid={mine} onRefused={onRefused} onDone={() => { setFighting(false); }} />;
-  }
   const lesson = tutorialOn() ? tutorialStep(settled, flags) : null;
   const flyable = readyArmy(settled);
   const parked = parkedShips(shown, settled.army, flyable);
@@ -407,28 +387,21 @@ export function V2Shell() {
   const siren = alarm && (
     <div className="v2-base__alarm">
       <Banner variant="strip" tone="hostile" glyph="attack" role="alert" title={t(`base2.raid.incoming.${alarm.phase}`)}
-        {...(alarm.endsAt !== null ? { body: <span className="gk-num">{countdown(Math.max(0, alarm.endsAt - now))}</span> } : {})}
-        {...(alarm.phase === 'FIGHTING' ? { action: <GameButton tone="danger" glyph="history" onPress={() => { setWatching(alarm.id); }}>{t('base2.log.watch')}</GameButton> } : {})} />
+        {...(alarm.endsAt !== null || alarm.phase !== 'FLYING' ? { body: (
+          <span>
+            {alarm.endsAt !== null && <span className="gk-num">{countdown(Math.max(0, alarm.endsAt - now))}</span>}
+            {alarm.phase !== 'FLYING' && <span>{alarm.endsAt !== null ? ' · ' : ''}{t('base2.raid.layoutLocked')}</span>}
+          </span>
+        ) } : {})}
+        {...(alarm.phase === 'FIGHTING' && alarm.raidId !== null ? { action: <GameButton tone="danger" glyph="history" onPress={() => { if (alarm.raidId !== null) game?.watch(alarm.raidId); }}>{t('base2.log.watch')}</GameButton> } : {})} />
     </div>
   );
   const raidClock = mine && mineStatus && (
-    <TimerPlate tone={mineStatus.phase === 'FLYING' || mineStatus.phase === 'RETURNING' ? 'self' : 'hostile'} glyph={mineStatus.phase === 'RETURNING' ? 'home' : 'attack'} remaining={mineStatus.endsAt === null ? 0 : Math.max(0, mineStatus.endsAt - now)} total={mineStatus.totalMs}
-      time={mineStatus.endsAt === null ? '' : countdown(Math.max(0, mineStatus.endsAt - now))} title={t(`base2.raid.phase.${mineStatus.phase}`)}
+    <TimerPlate tone="hostile" glyph="attack" remaining={mineStatus.endsAt === null ? 0 : Math.max(0, mineStatus.endsAt - now)} total={mineStatus.totalMs}
+      time={mineStatus.endsAt === null ? '' : countdown(Math.max(0, mineStatus.endsAt - now))} title={t(mineStatus.waiting ? 'base2.raid.waiting' : `base2.raid.phase.${mineStatus.phase}`)}
       label={t('base2.raid.status')} onPress={() => { setRaidOpen(true); }} />
   );
-  const orders = raidOpen && mine && <RaidSheet raid={mine} now={now} onRefused={onRefused} onAttack={() => { setRaidOpen(false); setGalaxy(null); setFighting(true); }} onClose={() => { setRaidOpen(false); }} />;
-  if (galaxy) {
-    return (
-      <V2GalaxyScreen doc={settled} km={hud.km} now={now} held={have} seek={galaxy.seek} busy={mine !== null} onRefused={onRefused}
-        onRaid={() => { if (mine) setRaidOpen(true); }} onHome={() => { haptic('warp'); playSound('warp'); setGalaxy(null); }}>
-        {barOf(pills.map((p) => ({ ...p, onPress: undefined })))}
-        {toast}
-        {siren}
-        {raidClock && <div className="v2-galaxy__raid">{raidClock}</div>}
-        {orders}
-      </V2GalaxyScreen>
-    );
-  }
+  const orders = raidOpen && mine && <RaidSheet raid={mine} now={now} onRefused={onRefused} onAttack={() => { setRaidOpen(false); game?.attack(mine); }} onClose={() => { setRaidOpen(false); }} />;
   return (
     <div className="v2-base">
       <BaseScene items={shown} focus={focus} busy={busyIds(settled, now)} live={live} motion={motion} selected={selected ?? marked} alsoSelected={rowItems} movable={chosen.length > 0}
@@ -468,14 +441,14 @@ export function V2Shell() {
       )}
       {calm && (
         <div className="v2-base__left">
-          <RoundButton art={V2_ART.galaxy} label={t('base2.galaxy.open')} onPress={() => { leave(false); }} />
+          <RoundButton art={V2_ART.galaxy} label={t('base2.galaxy.open')} onPress={leave} />
           <RoundButton art={V2_ART.log} label={t('base2.log.open')} count={unseen} onPress={openLog} />
           <RoundButton art={V2_ART.army} label={t('base2.army.open')} onPress={() => { setArmyTab('SHIPYARD'); }} />
           <ActionTile big art={V2_ART.attack} tone="danger" label={t('base2.raid.open')} spoken={`${t('base2.raid.open')} · ${t('base2.raid.army', flyable)}`}
-            onPress={() => { if (mine) setRaidOpen(true); else leave(true); }} />
+            onPress={() => { if (mine) setRaidOpen(true); else leave(); }} />
         </div>
       )}
-      {logOpen && <BattleLogSheet now={now} onWatch={(id) => { setLogOpen(false); setWatching(id); }} onClose={() => { setLogOpen(false); }} />}
+      {logOpen && <BattleLogSheet now={now} onWatch={(id) => { setLogOpen(false); game?.watch(id); }} onClose={() => { setLogOpen(false); }} />}
       {orders}
       {armyTab && (
         <ArmySheet view={armyView(settled, now)} now={now} tab={armyTab} held={have} onTab={setArmyTab}
@@ -483,7 +456,11 @@ export function V2Shell() {
       )}
       {calm && (
         <div className="v2-base__right">
-          <RoundButton art={V2_ART.layout} label={t('base2.edit.open')} onPress={() => { setSelectedId(null); setDraft({}); }} />
+          <RoundButton art={V2_ART.layout} label={t('base2.edit.open')} onPress={() => {
+            // Owner 2026-12-03: an enemy in orbit locks the layout; the base says so at the press, not at the save.
+            if (layoutLocked(raids)) { onRefused({ code: 'ENEMY_IN_ORBIT' }); return; }
+            setSelectedId(null); setDraft({});
+          }} />
           <ActionTile big art={V2_ART.build} tone="self" label={t('base2.shop.open')} news={news}
             {...(news > 0 ? { spoken: `${t('base2.shop.open')} · ${t('base2.shop.news', { count: news })}` } : {})} onPress={() => { setShopOpen(true); }} />
         </div>

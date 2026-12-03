@@ -1,7 +1,7 @@
 import { and, eq } from 'drizzle-orm';
 import { pino } from 'pino';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { SHIPS, shipMaxHp, type ArmyShip } from '@astera/rules/base2d';
+import { SHIPS, shipMaxHp, storageCapacity, type ArmyShip } from '@astera/rules/base2d';
 import { buildings, missions, planets, players, scheduledEvents, seasons, shards, units, v2Bases } from '../src/db/schema.js';
 import { EventWorker } from '../src/worker/loop.js';
 import { baseViewSchema } from '../../web/src/api/v2Schemas.js';
@@ -174,5 +174,28 @@ describe('v2 base on a galaxy world', () => {
     t.later(60_000);
     await tick();
     expect(await core()).toBe(2);
+  });
+
+  /** Owner 2026-12-03: "evren → galaksi → üs". Signed in, the old galaxy opens on the commander's own world. */
+  it('signing in seats a new commander in the galaxy, so the old screens open on their own world', async () => {
+    const me = await t.commander('Ada');
+    const [first, second] = await Promise.all([me.call('GET', '/api/auth/me'), me.call('GET', '/api/auth/me')]);
+    expect(first.statusCode, first.body).toBe(200);
+    const placed = first.json<{ placement: { shard: string; planetName: string } | null; starterEligible: boolean }>();
+    expect(placed.placement?.planetName).toBe((await worldOf(me)).planet.name);
+    expect(placed.starterEligible).toBe(false);
+    expect(second.json<{ placement: unknown }>().placement).toEqual(placed.placement);
+    expect(await t.db.select().from(v2Bases)).toHaveLength(1);
+  });
+
+  it('the world’s view shows the base’s stock against the base’s storages, its ships and nothing made by works it does not have', async () => {
+    const me = await t.commander('Ada');
+    const view = await base(me);
+    await t.setHome(me, { army: [{ ship: 'SWARM', level: 1, hpLost: 0 }] });
+    const seen = (await me.call('GET', '/api/planet')).json<{ planet: Record<string, unknown>; fleet: Record<string, number> }>();
+    const cap = storageCapacity(view.doc.econ);
+    expect(seen.planet).toMatchObject({ alloy: 750, crystal: 750, deuterium: 50, alloyCap: cap.ALLOY, crystalCap: cap.CRYSTAL, deuteriumCap: cap.DEUTERIUM,
+      alloyPerHour: 0, crystalPerHour: 0, deuteriumPerHour: 0, vaultFloor: 0 });
+    expect(seen.fleet).toMatchObject({ SWARM: 1 });
   });
 });

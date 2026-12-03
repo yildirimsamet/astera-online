@@ -7,6 +7,7 @@ import { ApiProvider } from '../src/api/context.js';
 import type { GalaxyPlanet, IntelView, PlanetView } from '../src/api/schemas.js';
 import { PlanetFocus } from '../src/galaxy/FocusPanel.js';
 import { ToastProvider } from '../src/ui/Toast.js';
+import { BaseGameContext } from '../src/v2base/baseGame.js';
 import { planetView } from './fixtures.js';
 
 /** Before a race opens the colony route sits behind its ⓘ (owner 2026-11-17); a race keeps it open. */
@@ -71,6 +72,22 @@ describe('a foreign world’s commitments on the kit', () => {
     expect(probe).toHaveAttribute('data-guide', 'probe');
     expect(probe.querySelector('.gk-cost')).not.toBeNull();
     expect(screen.getByTestId('peek-value').querySelector('.gk-label')).not.toBeNull();
+  });
+
+  /** v2 G5: the battle at a base is fought by hand; a wing's v1 power against its defence says nothing about it. */
+  it('in the base game the card weighs no power: the attack and the probe stand alone', () => {
+    const Wrapper = harness();
+    const game = { raids: [], attack: vi.fn(), abort: vi.fn(), aborting: null, watch: vi.fn(), openBase: vi.fn() };
+    render(
+      <Wrapper>
+        <BaseGameContext.Provider value={game}>
+          <PlanetFocus target={world()} planet={mine} intel={intel} reports={[]} now={0}
+            onClose={vi.fn()} onAttack={vi.fn()} onInstallTelescope={vi.fn()} onLaunched={vi.fn()} open={false} onToggle={vi.fn()} />
+        </BaseGameContext.Provider>
+      </Wrapper>,
+    );
+    expect(screen.queryByTestId('peek-value')).toBeNull();
+    expect(rail().querySelector('[data-attack]')).not.toBeNull();
   });
 
   it('open, keeps the strip at the foot on the kit', () => {

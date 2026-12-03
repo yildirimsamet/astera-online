@@ -363,6 +363,8 @@ const IDENTICAL_ON_PURPOSE = new Set([
   'counter.compareRecord',
   'units.plus',
   'units.minus',
+  // A speed over full (1.25×, 1.5×): the figure and the sign; no word. v2 G5.
+  'units.times',
   // Nothing but placeholders and separators — no words of their own.
   'planet.queue.segment',
   'notifications.composition',

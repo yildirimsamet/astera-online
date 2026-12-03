@@ -38,6 +38,7 @@ import {
   scanPierces,
   scanRange,
   shieldHp,
+  baseApplies,
   storageCap,
   vaultProtects,
   SILENT_SPACE,
@@ -50,7 +51,8 @@ import {
 import type { Clock } from '../clock.js';
 import type { Tx } from '../db/client.js';
 import { batchReads } from '../db/readBatch.js';
-import { buildOrders, galaxyEventOccurrences, intergalacticConvoyRuns, moonMoves, moons, players, probeBatteries, probeShots, strategicAssets } from '../db/schema.js';
+import { storageCapacity } from '@astera/rules/base2d';
+import { buildOrders, galaxyEventOccurrences, intergalacticConvoyRuns, moonMoves, moons, players, probeBatteries, probeShots, strategicAssets, v2Bases } from '../db/schema.js';
 import { baysFor } from './flight.js';
 import { loadPlanetViewStates, type LockedPlanet } from './planet.js';
 import { asTech, buildResearchView, loadResearchViewData, type ResearchInsight } from './researchState.js';
@@ -181,7 +183,7 @@ export async function loadPlanetViewsData(tx: Tx, planetIds: readonly string[], 
   const head = states[0]!.planet;
   const ids = states.map(state => state.planet.planetId);
   const rows = <T extends { planetId: string }>(all: readonly T[], id: string) => all.filter(row => row.planetId === id);
-  const [commander, assets, queued, active, spent, dockLots, flight, clanSupport, workshop, moonRows, pendingMoonMoves, batteries] = await Promise.all([
+  const [commander, assets, queued, active, spent, dockLots, flight, clanSupport, workshop, moonRows, pendingMoonMoves, batteries, bases] = await Promise.all([
     loadCommanderViewData(tx, head, options.insight),
     tx.select().from(strategicAssets).where(and(inArray(strategicAssets.planetId, ids), PAD_HARDWARE))
       .orderBy(desc(strategicAssets.startedAt), desc(strategicAssets.id)),
@@ -215,6 +217,7 @@ export async function loadPlanetViewsData(tx: Tx, planetIds: readonly string[], 
       recentShots: sql<number>`(select count(*)::int from ${probeShots} where ${probeShots.targetPlanetId} = ${probeBatteries.planetId}
         and ${probeShots.shotAt} > ${new Date(now.getTime() - PROBE_DEFENCE.noticeWindowMinutes * 60_000).toISOString()}::timestamptz)`,
     }).from(probeBatteries).where(inArray(probeBatteries.planetId, ids)),
+    baseApplies(head.rulesetVersion) ? tx.select({ planetId: v2Bases.planetId, doc: v2Bases.doc }).from(v2Bases).where(inArray(v2Bases.planetId, ids)) : [],
   ]);
   const moonByPlanet = new Map(moonRows.map((row) => [row.planetId, row]));
   return states.map(({ planet: p, unitRows, faultRows }) => ({
@@ -230,6 +233,8 @@ export async function loadPlanetViewsData(tx: Tx, planetIds: readonly string[], 
     moonRow: moonByPlanet.get(p.planetId) ?? null,
     moonMoveRows: pendingMoonMoves.filter((m) => m.fromPlanetId === p.planetId || m.toPlanetId === p.planetId),
     probeBattery: batteries.find((battery) => battery.row.planetId === p.planetId) ?? null,
+    /** What the base standing on this world holds at most (`baseApplies`): its storages are the world's. */
+    baseStores: bases.filter((base) => base.planetId === p.planetId).map((base) => storageCapacity(base.doc.econ))[0] ?? null,
   }));
 }
 
@@ -256,7 +261,7 @@ export function buildPlanetResult<T extends { planet: PlanetViewData }>(result: 
 /** No queries or writes: safe to run after the capturing transaction commits. */
 export function buildPlanetView(data: PlanetViewData) {
   const { p, commander, assets, queued, activeConvoy, spentConvoy, unitRows, faultRows,
-    dockLots, flight, clanSupport, workshopIrradiated, moonRow, moonMoveRows, probeBattery } = data;
+    dockLots, flight, clanSupport, workshopIrradiated, moonRow, moonMoveRows, probeBattery, baseStores } = data;
   const { player, researchData, researchQueue, colonies, hasMembership, queuedResearch, benefits, honorTacticalCredit } = commander;
   const pad = assets.filter(row => row.type === 'DEATH_STAR').toSorted(padOrder);
   const interceptors = assets.filter(row => row.type === 'INTERCEPTOR').toSorted(padOrder);
@@ -358,7 +363,7 @@ export function buildPlanetView(data: PlanetViewData) {
   const perHourCrystal = hasFault(p.faults, 'EXTRACTOR_OUTAGE') ? 0 : nominalPerHourCrystal * pace;
   const perHourDeuterium = hasFault(p.faults, 'PLANT_OUTAGE') ? 0 : nominalPerHourDeuterium * pace;
 
-  const vaultCapacity = vaultProtects(
+  const vaultCapacity = baseStores ? { alloy: 0, crystal: 0, deuterium: 0 } : vaultProtects(
     p.buildings.VAULT,
     p.buildings.REFINERY,
     p.buildings.EXTRACTOR,
@@ -388,9 +393,9 @@ export function buildPlanetView(data: PlanetViewData) {
       alloy: Math.floor(p.alloy),
       crystal: Math.floor(p.crystal),
       deuterium: Math.floor(p.deuterium),
-      alloyCap: storageCap(nominalPerHourAlloy, p.buildings.VAULT),
-      crystalCap: storageCap(nominalPerHourCrystal, p.buildings.VAULT),
-      deuteriumCap: deuteriumStorageCap(
+      alloyCap: baseStores?.ALLOY ?? storageCap(nominalPerHourAlloy, p.buildings.VAULT),
+      crystalCap: baseStores?.CRYSTAL ?? storageCap(nominalPerHourCrystal, p.buildings.VAULT),
+      deuteriumCap: baseStores?.DEUTERIUM ?? deuteriumStorageCap(
         nominalPerHourDeuterium,
         nominalPerHourCrystal,
         p.buildings.VAULT,

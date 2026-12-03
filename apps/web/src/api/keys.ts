@@ -20,8 +20,6 @@ export const keys = {
   servers: ['servers'],
   v2Base: ['v2', 'base'],
   v2Raids: ['v2', 'raids'],
-  v2RaidTargets: ['v2', 'raids', 'targets'],
-  v2Galaxy: ['v2', 'galaxy'],
   v2RaidLog: ['v2', 'raids', 'log'],
   season: ['season'],
   planets: ['planets'],

@@ -1,5 +1,5 @@
 import {
-  SHIPS, SHIP_TYPES, applyCommand, armyCapacity, garrisonCapacity, researchLevel, researchStep,
+  SHIPS, SHIP_TYPES, applyCommand, armyCapacity, garrisonCapacity, rebuildCost, researchLevel, researchStep,
   type BaseCommand, type BaseDoc, type ShipType,
 } from '@astera/rules/base2d';
 
@@ -30,7 +30,10 @@ export interface ArmyView {
   lab: { researching: { ship: ShipType; toLevel: number; endsAt: number } | null; rows: LabRow[] };
   garrison: { used: number; cap: number; posture: 'DEFEND' | 'HOLD' };
   repair: { wounded: number; endsAt: number | null; refusal: string | null };
+  /** Ships shot down defending the base (owner 2026-12-03): rebuilt in the dock at half price, twice as fast. */
+  rebuild: { wrecks: WreckRow[]; queue: { ship: ShipType; readyAt: number }[] };
 }
+export interface WreckRow { ship: ShipType; count: number; cost: number; resource: string; refusal: string | null }
 
 const refusalOf = (doc: BaseDoc, cmd: BaseCommand, now: number): string | null => {
   const r = applyCommand(doc, cmd, now);
@@ -65,11 +68,22 @@ export function armyView(doc: BaseDoc, now: number): ArmyView {
     return { ship, level, next: step && { cost: step.cost, resource: step.resource, seconds: step.seconds, lab: step.lab }, refusal: refusalOf(doc, { kind: 'RESEARCH', ship }, now) };
   });
   return {
-    room: { used: housingOf(doc.army) + housingOf(doc.training) + housingOf(doc.repair?.ships ?? []), cap: armyCapacity(doc.econ.buildings) },
+    room: {
+      used: housingOf(doc.army) + housingOf(doc.training) + housingOf(doc.repair?.ships ?? []) + housingOf(doc.rebuild ?? [])
+        + SHIP_TYPES.reduce((n, ship) => n + (doc.away?.[ship] ?? 0) * SHIPS[ship].housing, 0),
+      cap: armyCapacity(doc.econ.buildings),
+    },
     queue: doc.training.map((q) => ({ ship: q.ship, readyAt: q.readyAt })),
     ships,
     lab: { researching: doc.researching, rows: lab },
     garrison: { used: housingOf(doc.garrison), cap: garrisonCapacity(doc.econ.buildings), posture: doc.garrisonPosture },
     repair: { wounded: doc.army.filter((s) => s.hpLost > 0).length, endsAt: doc.repair?.endsAt ?? null, refusal: refusalOf(doc, { kind: 'REPAIR' }, now) },
+    rebuild: {
+      wrecks: SHIP_TYPES.flatMap((ship) => {
+        const count = doc.wrecks?.[ship] ?? 0;
+        return count > 0 ? [{ ship, count, cost: rebuildCost(doc, ship), resource: SHIPS[ship].trainResource, refusal: refusalOf(doc, { kind: 'REBUILD', ship, count: 1 }, now) }] : [];
+      }),
+      queue: (doc.rebuild ?? []).map((q) => ({ ship: q.ship, readyAt: q.readyAt })),
+    },
   };
 }

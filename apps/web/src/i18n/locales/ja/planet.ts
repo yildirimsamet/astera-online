@@ -701,6 +701,8 @@ export const launch = {
   paceFuelValue: "重水素{{amount}}",
   paceSaved: "重水素{{amount}}を節約",
   paceDelay: "{{duration}}遅く到着",
+  paceExtra: "重水素を{{amount}}多く使う",
+  paceSooner: "{{duration}}早く着く",
   paceRounding: "燃料の切り上げにより、この艦隊では節約できません。",
   paceReset: "選択した速度では飛行時間の上限を超えるため、この艦隊は最高速度で飛行します。",
   /* The five reasons this commitment can be refused, each stated on the button. */

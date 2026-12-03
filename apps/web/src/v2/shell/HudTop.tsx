@@ -23,6 +23,7 @@ import { useProjected } from '../../lib/projection.js';
 import { useNow } from '../../lib/time.js';
 import { describe, useToast } from '../../ui/Toast.js';
 import { NowLine } from '../hud/NowLine.js';
+import { useBaseGame } from '../../v2base/baseGame.js';
 import { StatusLine } from '../hud/StatusLine.js';
 import { TopBar, type CollectionTransfer } from '../hud/TopBar.js';
 import { useSchoolPresentation } from '../../onboarding/flightSchool/presentation.js';
@@ -110,6 +111,8 @@ export function HudTop({ commander, onCommander, onWorlds, onEconomy, nowOpen, o
   const events = useGalaxyEvents().data?.events ?? [];
   const maintenance = useMaintenanceNotice();
   const contacts = useTraffic().data?.contacts ?? [];
+  const game = useBaseGame();
+  const raids = game?.raids;
 
   const data = planet.data;
   const active = worlds.find((world) => world.planet.id === activePlanetId) ?? null;
@@ -121,7 +124,8 @@ export function HudTop({ commander, onCommander, onWorlds, onEconomy, nowOpen, o
     THE WORKS, ON THE TOP BAR (owner, 2026-09-25): the same reading, request and toast the
     collect bubble and the Base's pool used — both gone, this is where the works are read.
   */
-  const world = data?.planet;
+  // A base world has no works (v2 G5): its collectors stand in the base.
+  const world = game ? undefined : data?.planet;
   const works = world ? {
     state: collectState({
       caps: { alloy: world.bufferAlloyCap, crystal: world.bufferCrystalCap, deuterium: world.bufferDeuteriumCap },
@@ -169,6 +173,7 @@ export function HudTop({ commander, onCommander, onWorlds, onEconomy, nowOpen, o
     // D212: one figure per commander, published on every world's view.
     silentSpaceAt: data?.silentSpaceAt ?? null,
     maintenance: maintenance.data?.window ?? null,
+    ...(raids ? { raids } : {}),
   };
   const entries = nowEntries(timers);
   // The sheet under the line lists the whole work queue (owner, 2026-10-06).

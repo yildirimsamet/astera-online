@@ -108,17 +108,41 @@ export function ArmySheet({ view, now, tab, held, onTab, onCommand, onClose }: {
           </>
         )}
         {tab === 'REPAIR' && (
-          view.repair.endsAt !== null ? (
-            <Running title={t('base2.army.repairing')} left={countdown(view.repair.endsAt - now)} />
-          ) : (
-            view.repair.wounded === 0 ? <EmptyState art={shipArt('REPAIR')} title={t('base2.army.noWounded')} body="" /> : (
-              <div className="grid gap-2">
-                <p>{t('base2.army.wounded', { count: view.repair.wounded })}</p>
-                <GameButton tone="action" heavy glyph="repair" disabledReason={why(view.repair.refusal)}
-                  onPress={() => { onCommand({ kind: 'REPAIR' }); }}>{t('base2.army.repairAll')}</GameButton>
-              </div>
-            )
-          )
+          <>
+            {view.repair.endsAt !== null ? (
+              <Running title={t('base2.army.repairing')} left={countdown(view.repair.endsAt - now)} />
+            ) : (
+              view.repair.wounded === 0 ? (
+                // Beside wrecks to rebuild the empty dock is one quiet line, not the page.
+                view.rebuild.wrecks.length + view.rebuild.queue.length > 0
+                  ? <p className="gk-label">{t('base2.army.noWounded')}</p>
+                  : <EmptyState art={shipArt('REPAIR')} title={t('base2.army.noWounded')} body="" />
+              ) : (
+                <div className="grid gap-2">
+                  <p>{t('base2.army.wounded', { count: view.repair.wounded })}</p>
+                  <GameButton tone="action" heavy glyph="repair" disabledReason={why(view.repair.refusal)}
+                    onPress={() => { onCommand({ kind: 'REPAIR' }); }}>{t('base2.army.repairAll')}</GameButton>
+                </div>
+              )
+            )}
+            {/* Owner 2026-12-03: what was shot down defending comes back at half price, twice as fast, on its own line. */}
+            {(view.rebuild.wrecks.length > 0 || view.rebuild.queue.length > 0) && (
+              <>
+                <SectionTag>{t('base2.army.rebuild')}</SectionTag>
+                {view.rebuild.queue[0] && (
+                  <Running title={`${t('base2.army.rebuilding')}: ${name(view.rebuild.queue[0].ship)}${view.rebuild.queue.length > 1 ? ` +${String(view.rebuild.queue.length - 1)}` : ''}`}
+                    left={countdown(Math.max(0, view.rebuild.queue[0].readyAt - now))} />
+                )}
+                <TileGrid>
+                  {view.rebuild.wrecks.map((w) => (
+                    <ShopTile key={w.ship} tile={`wreck-${w.ship}`} art={artOf(w.ship)} name={name(w.ship)} count={t('base2.army.wrecks', { count: w.count })}
+                      locked={why(w.refusal)} cost={<CostLine cost={costOf(w.resource, w.cost)} held={held} />}
+                      onPress={() => { onCommand({ kind: 'REBUILD', ship: w.ship, count: 1 }); }} />
+                  ))}
+                </TileGrid>
+              </>
+            )}
+          </>
         )}
       </div>
     </Sheet>

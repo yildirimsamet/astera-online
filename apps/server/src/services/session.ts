@@ -25,6 +25,7 @@ import {
   SILENT_SPACE,
   missionSuppressesRadarWarning,
   missionHidesFromGalaxy,
+  baseApplies,
 } from '@astera/rules';
 import type { Clock } from '../clock.js';
 import { batchReads } from '../db/readBatch.js';
@@ -188,6 +189,8 @@ export interface PendingThread {
   admiral?: AdmiralSnapshot;
   /** Optik Örtü rides on this leg (G17): the owner sees its craft drawn cloaked. Your own craft only. */
   veiled?: true;
+  /** v2 G5: your own raid on a base; once there it waits in orbit for your order (`/api/v2/raids`). */
+  overBase?: true;
   /**
    * Set only on an outbound transfer or raid that may still be turned around — the same facts
    * `recallFlight` checks. Owner decisions 2026-09-21 (transfers) and 2026-09-23 (raids, K8).
@@ -669,8 +672,10 @@ export async function pendingThreads(
         clanWarTag: clanWarOperations.clanTag,
         // F2: a clan dealt before the levels flies its first legs on the ×1.1 lane, not the corridor.
         clanLevel: clanLevelColumn(commander),
+        rulesetVersion: seasons.rulesetVersion,
       })
       .from(missions)
+      .innerJoin(seasons, eq(seasons.id, missions.seasonId))
       .innerJoin(originPlanet, eq(missions.originPlanetId, originPlanet.id))
       .innerJoin(targetPlanet, eq(missions.targetPlanetId, targetPlanet.id))
       .leftJoin(
@@ -783,7 +788,11 @@ export async function pendingThreads(
      * caller genuinely owns. So the same mission was drawn twice on one disc, in two
      * different places, from two payloads that disagreed about what it was.
      */
+    // v2 G5: an attack in a base season ends in orbit over a base, where it waits for its commander's order.
+    const overBase = m.kind === 'attack' && baseApplies(row.rulesetVersion);
     if (!playerId || m.ownerPlayerId !== playerId) {
+      // Overhead, the raid says the rest (its orbit, scouting and battle): the warning has done its work.
+      if (overBase && m.arriveAt.getTime() <= now.getTime()) continue;
       /**
        * SOMEBODY ELSE'S LEG. The only thing this payload may ever say about one is
        * that a raid is coming, and only once the radar has actually caught it.
@@ -915,6 +924,7 @@ export async function pendingThreads(
         `recallFlight` checks, and a client that guessed would offer a button the server then
         refuses — on the one screen a commander reaches for while a raid is inbound.
       */
+      ...(overBase && m.recalledAt === null ? { overBase: true as const } : {}),
       ...((m.kind === 'transfer' || m.kind === 'attack')
         && m.recalledAt === null
         && m.parentMissionId === null

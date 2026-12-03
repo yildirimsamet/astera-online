@@ -1,12 +1,11 @@
-import { shipCanFight, type BaseDoc, type ShipType } from '@astera/rules/base2d';
 import type { RaidView } from '../api/v2Schemas.js';
 
 /**
- * A RAID'S CLOCK ON THE PHONE (notebook §10.7, step 4.6; plan §4.3). Flight → orbit (10 min to
- * attack) → scout and live fight → flight home. Each leg is timed from the server's own times; a leg
- * whose clock has run out is `due`, and the phone asks the server again (it moves raids on read).
+ * A RAID'S CLOCK ON THE PHONE (notebook §11 G5). The flights are the galaxy's; a raid starts when the fleet is over
+ * its target: orbit (a few minutes to attack), scout, battle. The server moves it on read, so an orbit whose clock
+ * has run out is `due`. While someone else fights over the base the clock stands still (`waiting`).
  */
-export type RaidPhase = 'FLYING' | 'ORBIT' | 'SCOUTING' | 'FIGHTING' | 'RESOLVED' | 'RETURNING' | 'DONE';
+export type RaidPhase = 'ORBIT' | 'SCOUTING' | 'FIGHTING' | 'DONE';
 export interface RaidStatus {
   id: string;
   role: RaidView['role'];
@@ -14,59 +13,60 @@ export interface RaidStatus {
   endsAt: number | null;
   totalMs: number;
   due: boolean;
+  waiting: boolean;
   canAbort: boolean;
   canAttack: boolean;
 }
 
-/** Plan §4.3-2: the fleet waits 10 minutes in orbit for the order. */
-const ORBIT_MS = 10 * 60_000;
-const at = (s: string | null): number | null => (s === null ? null : Date.parse(s));
+const PHASE: Readonly<Record<RaidView['status'], RaidPhase>> = { ORBIT_READY: 'ORBIT', SCOUTING: 'SCOUTING', ACTIVE: 'FIGHTING', RESOLVED: 'DONE', TURNED: 'DONE' };
 
 export function raidStatus(raid: RaidView, now: number): RaidStatus {
-  const flight = raid.flightSec * 1000;
+  const phase = PHASE[raid.status];
   const mine = raid.role === 'ATTACKER';
-  const leg = ((): Pick<RaidStatus, 'phase' | 'endsAt' | 'totalMs'> => {
-    switch (raid.status) {
-      case 'IN_FLIGHT': return { phase: 'FLYING', endsAt: at(raid.arrivesAt), totalMs: flight };
-      case 'ORBIT_READY': return { phase: 'ORBIT', endsAt: at(raid.orbitExpiresAt), totalMs: ORBIT_MS };
-      case 'SCOUTING': return { phase: 'SCOUTING', endsAt: null, totalMs: 0 };
-      case 'ACTIVE': return { phase: 'FIGHTING', endsAt: null, totalMs: 0 };
-      case 'RESOLVED': return { phase: 'RESOLVED', endsAt: null, totalMs: 0 };
-      case 'RETURNING': return { phase: 'RETURNING', endsAt: at(raid.returnArrivesAt), totalMs: flight };
-      case 'COMPLETED':
-      case 'ABORTED': return { phase: 'DONE', endsAt: null, totalMs: 0 };
-    }
-  })();
+  const waiting = phase === 'ORBIT' && raid.busy;
+  const endsAt = phase === 'ORBIT' && !waiting ? Date.parse(raid.orbitExpiresAt) : null;
   return {
-    id: raid.id, role: raid.role, ...leg,
-    due: leg.endsAt !== null && now >= leg.endsAt,
-    canAbort: mine && (leg.phase === 'FLYING' || leg.phase === 'ORBIT' || leg.phase === 'SCOUTING'),
-    canAttack: mine && leg.phase === 'ORBIT',
+    id: raid.id, role: raid.role, phase, endsAt, waiting,
+    totalMs: Date.parse(raid.orbitExpiresAt) - Date.parse(raid.arrivesAt),
+    due: endsAt !== null && now >= endsAt,
+    canAbort: mine && (phase === 'ORBIT' || phase === 'SCOUTING'),
+    canAttack: mine && phase === 'ORBIT' && !waiting,
   };
 }
 
-/** When to ask the server again: the soonest leg end still ahead. */
+/** When to ask the server again: the soonest orbit end still ahead. */
 export function nextRefresh(raids: readonly RaidView[], now: number): number | null {
   const ends = raids.map((r) => raidStatus(r, now).endsAt).filter((e): e is number => e !== null && e > now);
   return ends.length > 0 ? Math.min(...ends) : null;
 }
 
-/** The commander's own raid still under way (one at a time). */
-export function myRaid(raids: readonly RaidView[]): RaidView | null {
-  return raids.find((r) => r.role === 'ATTACKER' && r.status !== 'COMPLETED' && r.status !== 'ABORTED') ?? null;
+const open = (r: RaidView): boolean => PHASE[r.status] !== 'DONE';
+
+/** The commander's own fleets over targets, the one that must leave first in front. */
+export function myRaids(raids: readonly RaidView[]): RaidView[] {
+  return raids.filter((r) => r.role === 'ATTACKER' && open(r)).sort((a, b) => Date.parse(a.orbitExpiresAt) - Date.parse(b.orbitExpiresAt));
 }
 
-const COMING: readonly RaidView['status'][] = ['IN_FLIGHT', 'ORBIT_READY', 'SCOUTING', 'ACTIVE'];
+const WORST: readonly RaidPhase[] = ['FIGHTING', 'SCOUTING', 'ORBIT'];
 
-/** The first fleet on its way to or over the commander's base. */
-export function incomingAlarm(raids: readonly RaidView[], now: number): RaidStatus | null {
-  const r = raids.find((x) => x.role === 'DEFENDER' && COMING.includes(x.status));
-  return r ? raidStatus(r, now) : null;
+/** The worst raid over the commander's own base. */
+export function overMe(raids: readonly RaidView[]): RaidView | null {
+  const over = raids.filter((r) => r.role === 'DEFENDER' && open(r));
+  return over.sort((a, b) => WORST.indexOf(PHASE[a.status]) - WORST.indexOf(PHASE[b.status]))[0] ?? null;
 }
 
-/** How many of each type stand in the army able to fight (a ship at 95 % lost stays home). */
-export function readyShips(doc: BaseDoc): Partial<Record<ShipType, number>> {
-  const out: Partial<Record<ShipType, number>> = {};
-  for (const s of doc.army) if (shipCanFight(s)) out[s.ship] = (out[s.ship] ?? 0) + 1;
-  return out;
+/** An enemy over the base locks its layout (owner 2026-12-03); upgrading, collecting and spending stay free. */
+export const layoutLocked = (raids: readonly RaidView[]): boolean => overMe(raids) !== null;
+
+export interface BaseAlarm { phase: RaidPhase | 'FLYING'; endsAt: number | null; raidId: string | null }
+
+/** The base's siren: what is over it, else the soonest fleet flying at it. */
+export function baseAlarm(raids: readonly RaidView[], incoming: readonly { arriveAt: number }[], now: number): BaseAlarm | null {
+  const over = overMe(raids);
+  if (over) {
+    const status = raidStatus(over, now);
+    return { phase: status.phase, endsAt: status.endsAt, raidId: over.id };
+  }
+  const soonest = incoming.map((f) => f.arriveAt).filter((at) => at > now).sort((a, b) => a - b)[0];
+  return soonest === undefined ? null : { phase: 'FLYING', endsAt: soonest, raidId: null };
 }

@@ -1,3 +1,5 @@
+import { useBaseGame } from '../v2base/baseGame.js';
+import { raidPhase } from '../lib/nowLine.js';
 import { useStarterGoal, useStarterLesson } from '../starter/tutorial/visualGoal.js';
 import { rocksHeld, rockSheetStaysOpen, sightLesson, useTelescopeReveal } from '../starter/tutorial/sightLesson.js';
 import { useSheetWait } from '../starter/tutorial/sheetWait.js';
@@ -254,6 +256,7 @@ const NO_CONTACTS: readonly Contact[] = [];
 /** A focus that follows a flight is watched, not acted on. */
 const WATCHING: ReadonlySet<Focus['kind']> = new Set(['run', 'thread', 'interception', 'interceptionImpact']);
 
+const BaseLaunchSheet = lazy(async () => ({ default: (await import('../v2base/BaseLaunchSheet.js')).BaseLaunchSheet }));
 const ClanScreen = lazy(async () => {
   const module = await import('./ClanScreen.jsx');
   return { default: module.ClanScreen };
@@ -491,6 +494,9 @@ export function GalaxyView({
   }, [panel]);
   const [shopSelection, setShopSelection] = useState<CosmeticId | undefined>();
   const planet = usePlanet();
+  /** On a v2 server the world's page is its base, a screen of its own over this one (`BaseGame.tsx`). */
+  const game = useBaseGame();
+  const baseGame = game !== null;
   const ship = planet.data?.vessel;
   const gate = gateOf(ship);
   // A ship has no main-galaxy seat to come back to, so this is the main game's question only.
@@ -2093,8 +2099,19 @@ export function GalaxyView({
           // The thread landed between the tap and the render. Dropping the
           // selection is honest — there is nothing there any more.
           if (!thread) return null;
+          // v2 G5: over a base, the fleet's flight is spent and the orbit's clock is the one that counts.
+          const over = thread.overBase ? game?.raids.find((r) => r.missionId === thread.id && r.role === 'ATTACKER') : undefined;
+          const phase = over ? raidPhase(over.status) : null;
+          const orbit = over && phase && game ? {
+            phase,
+            waiting: phase === 'ORBIT' && over.busy,
+            endsAt: phase === 'ORBIT' && !over.busy ? Date.parse(over.orbitExpiresAt) : null,
+            ...(phase === 'ORBIT' && !over.busy ? { onAttack: () => { close(); game.attack(over); } } : {}),
+            ...(phase !== 'FIGHTING' ? { onRecall: () => { game.abort(over); }, recalling: game.aborting === over.id } : {}),
+          } : null;
           return (
             <ThreadFocus
+              {...(orbit ? { orbit } : {})}
               above={nextStep}
               onFocusMonument={(id) => { setFocus({ kind: 'monument', id }); setDetail(true); setAttacking(false); }}
               thread={thread}
@@ -2292,7 +2309,7 @@ export function GalaxyView({
             {...(requestedItem ? { focusItem: requestedItem } : {})} />
         </V2Sheet>
       )}
-      {panel === 'planet' && planet.data && !planet.data.vessel && (
+      {panel === 'planet' && planet.data && !planet.data.vessel && !baseGame && (
         <V2Sheet
           bleed
           detents={['full']}
@@ -2774,7 +2791,12 @@ export function GalaxyView({
         // so sealing it would trap the player inside the commitment they were
         // told to make.
         <div data-launch-sheet>
-        <LaunchSheet
+        {baseGame ? (
+          <Suspense fallback={null}>
+            <BaseLaunchSheet planet={planet.data} target={selected} title={selected.intel === 'UNKNOWN' ? t('focus.planet.unsurveyedTitle') : selected.name}
+              onClose={() => { setAttacking(false); }} onLaunched={() => { close(); }} />
+          </Suspense>
+        ) : <LaunchSheet
           target={{ kind: 'world', world: selected }}
           planet={planet.data}
           intel={intel.data}
@@ -2785,7 +2807,7 @@ export function GalaxyView({
           onLaunched={() => {
             close();
           }}
-        />
+        />}
         </div>
       )}
 

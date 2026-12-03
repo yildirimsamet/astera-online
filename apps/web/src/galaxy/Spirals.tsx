@@ -33,7 +33,7 @@ const FRAGMENT = /* glsl */`
   varying vec3 vColor;
   void main() {
     float d = length(gl_PointCoord - 0.5) * 2.0;
-    float a = smoothstep(1.0, 0.25, d);
+    float a = 1.0 - smoothstep(0.25, 1.0, d);
     gl_FragColor = vec4(vColor * a * uFade, 1.0);
     #include <colorspace_fragment>
   }`;

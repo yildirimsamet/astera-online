@@ -53,6 +53,8 @@ import {
   radiationBombFlights,
   tradeRuns,
   units,
+  seasons,
+  v2Raids,
 } from '../db/schema.js';
 import { isHostileMission, legBelongsTo } from './flight.js';
 import { hiddenByVeil, veiledViewers, type VeiledViewers } from './capsuleSight.js';
@@ -71,7 +73,7 @@ import { dockEndsAt, tradeReturnPoint, tradeReturnDepartAt, tradeReturnHome } fr
 import { minutesSince } from '../clock.js';
 import { sensorHistoryForPlayer } from './sensorHistory.js';
 import { loadMonumentTraffic, monumentTrafficFleet, type NativeMonumentTraffic } from './monumentTraffic.js';
-import { fleetCount, missionSuppressesRadarWarning } from '@astera/rules';
+import { baseApplies, fleetCount, missionSuppressesRadarWarning } from '@astera/rules';
 import { liveRadiationFor, type FlightRadiation } from './radiation.js';
 import { missionCohorts, missionFlightPath, physicalFleets, projectHpFlight, survivingFleet, type FlightCohort } from './flightProjection.js';
 import { flightSegment } from './specialFlightRadiation.js';
@@ -528,6 +530,11 @@ export function windowOf(
  * column — a sentinel string is a 500 from the driver, which is how this was found.
  */
 export interface TrafficSnapshot {
+  /**
+   * A BASE SEASON'S RAIDS (v2 G5, notebook §11), by their mission. A raid's fleet waits in orbit until its commander
+   * attacks: nothing is fired at its arrival, and the battle is the galaxy's to see from the attack to its end.
+   */
+  baseRaids?: ReadonlyMap<string, BaseRaidSight>;
   escorts?: ReadonlyMap<string, AdmiralSnapshot>;
   signalRows?: readonly (typeof unknownSignals.$inferSelect)[];
   bombRows?: readonly (typeof radiationBombFlights.$inferSelect)[];
@@ -583,6 +590,19 @@ export interface TrafficSnapshot {
    * standoff off a tier is now the wrong distance for eight levels out of nine.
    */
   coreLevels: ReadonlyMap<string, number>;
+}
+
+/** What the galaxy may see of a base raid: whether, and from when to when, it is being fought. */
+export interface BaseRaidSight { status: string; committedAt: Date | null; ttlAt: Date | null }
+
+/** The base season's raids over the attacks in the air, or none in an old season. */
+async function loadBaseRaids(db: Queryable, seasonId: string, missionRows: readonly { mission: typeof missions.$inferSelect }[]): Promise<Map<string, BaseRaidSight> | undefined> {
+  const [season] = await db.select({ rulesetVersion: seasons.rulesetVersion }).from(seasons).where(eq(seasons.id, seasonId));
+  if (!season || !baseApplies(season.rulesetVersion)) return undefined;
+  const ids = missionRows.flatMap(({ mission }) => (mission.kind === 'attack' && mission.status === 'in_flight' ? [mission.id] : []));
+  const rows = ids.length === 0 ? [] : await db.select({ missionId: v2Raids.missionId, status: v2Raids.status, committedAt: v2Raids.committedAt, ttlAt: v2Raids.ttlAt })
+    .from(v2Raids).where(inArray(v2Raids.missionId, ids));
+  return new Map(rows.map(({ missionId, ...sight }) => [missionId, sight]));
 }
 
 /**
@@ -735,8 +755,10 @@ export async function loadTrafficSnapshot(
   }
 
   const landedDeathStarMissionIds = new Set(impactRows.map((row) => row.missionId));
+  const baseRaids = await loadBaseRaids(db, seasonId, missionRows);
   if (ids.size === 0) {
     return {
+      ...(baseRaids ? { baseRaids } : {}),
       radiation, missionCohorts: cohorts, physicalFleets: physical,
       monumentTraffic, bombRows, signalRows,
       missionRows,
@@ -781,6 +803,7 @@ export async function loadTrafficSnapshot(
     coreRows.map((row) => [row.planetId, row.level]),
   );
   const snapshot: TrafficSnapshot = {
+    ...(baseRaids ? { baseRaids } : {}),
     radiation, missionCohorts: cohorts, physicalFleets: physical,
     monumentTraffic, bombRows, signalRows,
     missionRows,
@@ -1383,18 +1406,25 @@ export function projectGalaxyTraffic(
      * whole engagement, and that is exactly the ten seconds worth watching. It
      * used to blink out at `arriveAt` for everybody except the attacker.
      */
-    const engaging = isHostileMission(
-      mission,
-      clanFleetByMission.has(mission.id) ? 'COMBINED_ATTACK' : null,
-    ) && now.getTime() >= arrive && now.getTime() < engagementEndsAt(arrive);
+    /*
+      OVER A BASE (v2 G5) the fleet waits in orbit for its commander: it holds there, drawn, and is fought only from
+      the attack to the battle's end. An attack still in the air in a base season is always at a base.
+    */
+    const overBase = snapshot.baseRaids !== undefined && mission.kind === 'attack';
+    const raid = overBase ? snapshot.baseRaids?.get(mission.id) : undefined;
+    const battle = raid?.status === 'ACTIVE' && raid.committedAt && raid.ttlAt ? { from: raid.committedAt, to: raid.ttlAt } : null;
+    const engaging = overBase
+      ? battle !== null && now.getTime() >= battle.from.getTime() && now.getTime() < battle.to.getTime()
+      : isHostileMission(
+        mission,
+        clanFleetByMission.has(mission.id) ? 'COMBINED_ATTACK' : null,
+      ) && now.getTime() >= arrive && now.getTime() < engagementEndsAt(arrive);
+    const holding = overBase && !engaging && now.getTime() >= arrive;
 
-    if (engaging) {
-      const endsAt = new Date(engagementEndsAt(arrive));
-      const engagement = {
-        arriveAt: mission.arriveAt,
-        endsAt,
-        target: centres.target,
-      };
+    if (engaging || holding) {
+      const endsAt = battle && engaging ? battle.to : new Date(engagementEndsAt(arrive));
+      const fought = { arriveAt: battle && engaging ? battle.from : mission.arriveAt, endsAt, target: centres.target };
+      const engagement = engaging ? { engagement: fought } : {};
 
       /**
        * THE MOMENT BYPASSES THE HORIZON; THE SQUADRON DOES NOT. D52/D123.
@@ -1404,6 +1434,8 @@ export function projectGalaxyTraffic(
        * the same current-position rule every other contact answers to.
        */
       const zone = zoneAt(target);
+      // A fleet merely waiting is seen only by a sensor that reaches it: it has no public moment.
+      if (zone === 'NONE' && holding) continue;
       if (zone === 'NONE') {
         out.push({
           id: mission.id,
@@ -1416,7 +1448,7 @@ export function projectGalaxyTraffic(
           endAt: endsAt,
           landing: true,
           effectOnly: true,
-          engagement,
+          ...engagement,
         });
         continue;
       }
@@ -1446,7 +1478,7 @@ export function projectGalaxyTraffic(
           kind: 'unknown',
           ...sight,
           ...inbound,
-          engagement,
+          ...engagement,
           ...(reveal.size ? { mass: massClass(mission.fleet) } : {}),
           ...(reveal.kind ? { silhouette: 'fleet' as const } : {}),
         });
@@ -1458,7 +1490,7 @@ export function projectGalaxyTraffic(
         kind: 'fleet',
         ...sight,
         ...inbound,
-        engagement,
+        ...engagement,
         mass: massClass(mission.fleet),
         fleet: mission.fleet,
         ...(clanFleetByMission.has(mission.id)

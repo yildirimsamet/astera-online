@@ -46,9 +46,9 @@ import { createNativeAuthTransport, isSessionPath, type AuthTransport } from '..
 import { CHAT_MEDIA } from '@astera/rules';
 import { adminChatScopesSchema, adminPlayersSchema, adminMuteSchema, adminMaskSchema, type AdminMuteInput, type AdminMaskInput } from './adminSchemas.js';
 import { authCapabilitiesSchema } from './starterSchemas.js';
-import { baseViewSchema, battleViewSchema, galaxyViewSchema, probeViewSchema, raidListSchema, raidLogSchema, raidTargetsSchema, raidViewSchema, replaySchema, scoutViewSchema } from './v2Schemas.js';
+import { baseViewSchema, battleViewSchema, raidListSchema, raidLogSchema, raidViewSchema, replaySchema, scoutViewSchema } from './v2Schemas.js';
 import { commandRequest } from './v2Commands.js';
-import type { BaseCommand, ShipType } from '@astera/rules/base2d';
+import type { BaseCommand } from '@astera/rules/base2d';
 import type { DropCommand } from '@astera/rules/siege2d';
 import { adminDeletionQueueSchema, adminDeletionCompletedSchema, adminDeletionMediaSchema, adminStarterSchema } from './adminSchemas.js';
 import {
@@ -705,12 +705,7 @@ export class Api {
 
   commanderShip = () => this.send('/api/commander-ship', commanderShipSchema);
   /** v2 (plan §6.2): the commander's base, opened on first call. A v1 server answers 404. */
-  v2Galaxy = () => this.send('/api/v2/galaxy', galaxyViewSchema);
-  v2SendProbe = (targetId: string) => this.send('/api/v2/probes', probeViewSchema, { method: 'POST', body: { targetId } });
-  v2RaidTargets = () => this.send('/api/v2/raids/targets', raidTargetsSchema);
   v2Raids = () => this.send('/api/v2/raids', raidListSchema);
-  v2LaunchRaid = (targetId: string, ships: Partial<Record<ShipType, number>>) =>
-    this.send('/api/v2/raids/launch', raidViewSchema, { method: 'POST', body: { targetId, ships } });
   v2AbortRaid = (id: string) => this.send(`/api/v2/raids/${encodeURIComponent(id)}/abort`, raidViewSchema, { method: 'POST', body: {} });
   v2ScoutRaid = (id: string) => this.send(`/api/v2/raids/${encodeURIComponent(id)}/scout`, scoutViewSchema, { method: 'POST', body: {} });
   v2CommitRaid = (id: string, drops: DropCommand[]) =>

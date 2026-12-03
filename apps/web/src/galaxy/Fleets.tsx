@@ -1038,8 +1038,9 @@ function Flight({
   const slots = formation.slots;
   const formationScale = formation.scale;
 
+  // Over a base (v2 G5) the fleet waits in orbit for its commander; the battle is fought on its own screen.
   const engaging = useEngagement(
-    path ? path.arriveAt.getTime() : null,
+    path && thread.overBase !== true ? path.arriveAt.getTime() : null,
     thread.kind === 'intergalactic_convoy' ? thread.engagementEndsAt?.getTime() : undefined,
   );
   /**

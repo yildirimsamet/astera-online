@@ -11,5 +11,6 @@ export * from './doc.js';
 export * from './army.js';
 export * from './defence.js';
 export * from './ops.js';
+export * from './orbit.js';
 export * from './probe.js';
 export * from './templates.js';

@@ -675,6 +675,8 @@ export const launch = {
   paceFuelValue: "{{amount}} döteryum",
   paceSaved: "{{amount}} döteryum tasarruf",
   paceDelay: "{{duration}} daha geç",
+  paceExtra: "{{amount}} döteryum fazla",
+  paceSooner: "{{duration}} daha erken",
   paceRounding: "Yakıt yuvarlaması nedeniyle bu filoda tasarruf oluşmuyor.",
   paceReset: "Seçilen hız uçuş süresi sınırını aştığı için bu filo tam hızla uçacak.",
   /* Bu taahhüdün reddedilme sebepleri; her biri butonun üzerinde yazılı. */

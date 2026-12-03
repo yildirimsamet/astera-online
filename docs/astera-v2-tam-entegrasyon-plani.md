@@ -568,14 +568,23 @@ Owner durdurdu: üs ve savaş istediği gibi; **galaksi ve öteki v1 mekanikleri
 **Mimari (benim kararım):** v1 tabloları gerçek kaynaktır, v2 belgesi onlardan beslenir. Kaynaklar `planets.alloy/crystal/deuterium`, gemiler `units` (8 `PHYSICAL` gövde) → v1'in uçuş, yakıt, radar, görüş, kazı, tüccar kodu değişmeden çalışır. `v2_bases` gezegene bağlanır (`planet_id`); v2 okurken kaynak + orduyu oradan alır, yazarken oraya yazar. Üs binaları v1 `buildings` satırlarına yansır (Çekirdek ← KM, Radar, Teleskop…), v1 üretim binaları 0. Kilit sırası: önce `planets` (`lockWorlds`), sonra `v2_bases`. Bitmeyen tek sezon, yeni ruleset. v2 worker izin listesine v1 uçuş olayları eklenir.
 | Adım | İş | Durum |
 | :-- | :-- | :-- |
-| G1 | Sunucu: hesap → kalıcı sezonda oyuncu + küre gezegen; `v2_bases.planet_id`; kaynak/ordu beslemesi; bina yansıması | ⏳ |
-| G2 | Sunucu: saldırı v1 `missions` ile uçar; varış → yörünge (5 dk) → canlı çıkarma → v1 dönüş; yörünge kuralları | ⏳ |
-| G3 | Kurallar: 8 geminin hızı, `distanceFactor` 0,3, 1,25×/1,5×, yakıt, erken döteryum | ⏳ |
-| G4 | Sunucu: evdeki bütün filo savunur; Tamirhane (ölenler yarı fiyat, 2× hız) | ⏳ |
-| G5 | İstemci: Evren → v1 Galaksi → Üs; v1 gezegen kartı ve fırlatma sayfası; v2 diski, `PlanetCard`, `FleetSheet`, basit sonda kalkar | ⏳ |
+| G1 | Sunucu: hesap → kalıcı sezonda oyuncu + küre gezegen; `v2_bases.planet_id`; kaynak/ordu beslemesi; bina yansıması | ✅ |
+| G2 | Sunucu: saldırı v1 `missions` ile uçar; varış → yörünge (5 dk) → canlı çıkarma → v1 dönüş; yörünge kuralları | ✅ |
+| G3 | Kurallar: 8 geminin hızı, `distanceFactor` 0,3, 1,25×/1,5×, yakıt, erken döteryum | ✅ |
+| G4 | Sunucu: evdeki bütün filo savunur; Tamirhane (ölenler yarı fiyat, 2× hız) | ✅ |
+| G5 | İstemci: Evren → v1 Galaksi → Üs; v1 gezegen kartı ve fırlatma sayfası; v2 diski, `PlanetCard`, `FleetSheet`, basit sonda kalkar | 🔶 |
 | **Deneme** | Küre galakside filo uçar, başkası görür, çıkarma açılır → owner oynar | ⏳ |
 | G6 | İstihbarat: radar + teleskop üs binası; sonda raporu üsse göre | ⏳ |
 | G7 | Kazıcı, göktaşı, tüccar, sinyal | ⏳ |
 | G8 | Nötr gezegenler: hazır üslü PvE | ⏳ |
 | G9 | Araştırma (laboratuvar 2. sekme), enkaz, kalkan, klan, görevler, Ölüm Yıldızı, radyasyon bombası | ⏳ |
+
+**G5 not defteri (2026-12-03):**
+- Bitti: `BaseGameHost` (üs v1 galaksinin üstünde üçüncü ekran), `BaseLaunchSheet` + `launchPlan.ts` (8 gemi, `allowedPaces`, 1,25×/1,5× `PaceRow`'da, yakıt `missionFuel`), `ORBIT_MS` kurallara taşındı (`base2d/orbit.ts`).
+- Bitti: sunucu `pending` kendi saldırına `overBase` koyar; yörüngedeyken v1 geri çağırma kalkar (yerine `/api/v2/raids/:id/abort`); savunanın `incoming` uyarısı varışta biter. `traffic`: üs sezonunda varışta bombardıman yok; filo yörüngede tutulur (yalnız sensör görürse); savaş `committedAt → ttlAt` arası herkese görünür (`test/v2-sky.test.ts`).
+- Bitti: Now line yörünge sayacı (`kind: 'raid'`, savunan için kırmızı, tier 1); galaksi filo kartında yörünge sayacı + Saldır + Geri çağır; `raid` olayı `v2` sorgularını yeniler.
+- Bulgu: üs sezonunda savunanın radar uyarısı hiç yok (gezegende RADAR uydusu yok) → G6.
+- Bulgu: gemi adları iki yerde farklı: galaksi kartı v1 adları (Öncü, Şifacı), üs/fırlatma v2 adları (Kalkan, Tamirci) → tek ad seçilecek (öneri: üs sezonunda v2 adları).
+- **Owner isteği 2026-12-03 (G5 sonrası ilk iş):** (1) Radar, Ölüm Yıldızı, radyasyon bombası, kazıcı gibi v1 parçaları üste **model (bina) olarak** eklenecek, geliştirmeleri oradan yapılacak; eksik kalan başka neler var, envanter çıkarılıp sunulacak. (2) **Teleskop mantığı kapanır:** teleskopun verdiği bütün bilgi herkese açık olur; **radar kalır.**
+- Kalan G5: üs ekranında "düşman yörüngede, düzen kilitli" HUD'u; Ordu sayfasında enkaz + yeniden yapım (REBUILD); varıştan 1 dk önce bildirim; v1 gezegen kartındaki v1 güç satırı; üst çubuktaki "+0" oranları.
 

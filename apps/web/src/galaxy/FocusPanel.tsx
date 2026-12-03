@@ -98,6 +98,7 @@ import {
   type Headline as HeadlineKind,
 } from '../lib/dossier.js';
 import { countdown, duration, staleness, useNow } from '../lib/time.js';
+import { useBaseGame } from '../v2base/baseGame.js';
 import { flightModifiers, reachMinutes, techOf } from '../lib/navigation.js';
 import { rateAnchor } from '../lib/trade.js';
 import type { TradeShipEvent } from '../lib/trade.js';
@@ -586,6 +587,8 @@ export function PlanetFocus({
   const say = useToast();
   const school = useSchoolPresentation();
   const galaxy = useGalaxy();
+  /** A base is fought by hand (v2 G5): the card weighs no power. */
+  const baseGame = useBaseGame() !== null;
   const targetMoonEntry = galaxy.data?.moons?.list.find((m) => m.planetId === target.id) ?? null;
   const targetMoonRarity = galaxy.data?.moons?.rarity[target.id];
   const targetMoonInfo = targetMoonEntry
@@ -1018,11 +1021,13 @@ export function PlanetFocus({
       peek={target.clanmate ? undefined : (
         <>
           {outpostLines}
-          {/* The ships' price, not the dossier's power range: one name, one measure (player test B-04). */}
-          <p data-testid="peek-value" className="gk-focus__value">
-            <span className="gk-label">{t('dossier.page.value')}</span>
-            <span className="gk-num">{peekPower}</span>
-          </p>
+          {/* The ships' price, not the dossier's power range: one name, one measure (player test B-04). A base is fought by hand (v2 G5): no power to weigh. */}
+          {!baseGame && (
+            <p data-testid="peek-value" className="gk-focus__value">
+              <span className="gk-label">{t('dossier.page.value')}</span>
+              <span className="gk-num">{peekPower}</span>
+            </p>
+          )}
           {probeControl && <ProbeBatteryHint targetId={target.id} intel={intel} now={now} />}
           <div className="gk-focus__pair">
             {probeControl}
@@ -3283,9 +3288,15 @@ export function ThreadFocus({
   recalling = false,
   targetMoon = false,
   above,
+  orbit,
 }: {
   thread: PendingThread;
   minutesRemaining: number;
+  /**
+   * v2 G5: the fleet is over a base and its flight is spent. The orbit's clock (none while another commander fights
+   * there), the attack, and the way home without a loss.
+   */
+  orbit?: { phase: 'ORBIT' | 'SCOUTING' | 'FIGHTING'; endsAt: number | null; waiting: boolean; onAttack?: () => void; onRecall?: () => void; recalling?: boolean };
   onClose: () => void;
   open: boolean;
   onToggle: () => void;
@@ -3309,6 +3320,33 @@ export function ThreadFocus({
   const currentBody: WorldBody = thread.targetBody ?? 'PLANET';
   const titleBase = thread.kind === 'trade' ? t('trade.title') : thread.targetName;
   const titleText = thread.targetBody === 'MOON' ? `${titleBase} · ${tMoon('body.MOON')}` : titleBase;
+
+  if (orbit) {
+    const said = t(orbit.waiting ? 'base2.raid.waiting' : `base2.raid.phase.${orbit.phase}`);
+    const left = orbit.endsAt === null ? said : countdown(Math.max(0, orbit.endsAt - now));
+    return (
+      <Shell above={above} glyph="attack" tone="self" eyebrow={said} title={titleText} open={open} onToggle={onToggle} onClose={onClose}
+        summary={<span>{left}</span>}
+        actions={(
+          <div className="gk-focus__wide flex flex-col gap-2">
+            {orbit.onAttack && <GameButton tone="action" heavy wide glyph="attack" onPress={orbit.onAttack}>{t('base2.live.attack')}</GameButton>}
+            {orbit.onRecall && (
+              <GameHold weight="reversible" size="md" tone="steel" glyph="recall" label={t('base2.raid.abort')}
+                disabledReason={orbit.recalling ? t('pendingStrip.recallingFleet') : null} onCommit={orbit.onRecall} />
+            )}
+          </div>
+        )}>
+        <div className="gk-fbody">
+          <div className="gk-well gk-figures gk-figures--well gk-figures--two">
+            <Figure label={t('base2.raid.orbitLeft')} value={left} />
+            <Figure label={t('focus.thread.craft')} value={String(fleetCount(thread.fleet ?? {}))} />
+          </div>
+          {thread.fleet && <CrewChips entries={fleetEntries(thread.fleet)} />}
+          <p className="gk-sub">{t('base2.raid.orbitRule')}</p>
+        </div>
+      </Shell>
+    );
+  }
 
   return (
     <Shell

@@ -143,14 +143,14 @@ describe('v2 live raid session', () => {
 });
 
 describe('v2 live raid wire', () => {
-  const raid = { id: 'r1', role: 'ATTACKER', status: 'SCOUTING', flightSec: 60, launchedAt: '2026-12-02T12:00:00.000Z', arrivesAt: '2026-12-02T12:01:00.000Z',
-    orbitExpiresAt: '2026-12-02T12:11:00.000Z', returnArrivesAt: null, aborted: null, result: null, fleet: FLEET };
+  const raid = { id: 'r1', missionId: 'm1', role: 'ATTACKER', status: 'SCOUTING', planetId: 'p1', opponent: 'Vega', arrivesAt: '2026-12-02T12:01:00.000Z',
+    orbitExpiresAt: '2026-12-02T12:06:00.000Z', busy: false, aborted: null, result: null, fleet: FLEET };
   it('reads the scouted base and the battle the commit opens, with every kind of layout item', () => {
     const scout = scoutViewSchema.parse({ ...raid, base: { layout: layout.filter((i) => i.kind !== 'TRAP'), loot: { ALLOY: 1, CRYSTAL: 2, DEUTERIUM: 0 } } });
     expect(scout.base?.layout.length).toBe(layout.filter((i) => i.kind !== 'TRAP').length);
     const fight = battleViewSchema.parse({ ...raid, status: 'ACTIVE', seed: 11, base: { layout, garrisons: sampleKm5Garrisons(), loot: { perBuilding: { a: { ALLOY: 5 } }, total: { ALLOY: 5, CRYSTAL: 0, DEUTERIUM: 0 }, cap: { ALLOY: 9, CRYSTAL: 9, DEUTERIUM: 9 } } } });
     expect(fight.base.layout).toEqual(layout);
-    expect(scoutViewSchema.parse({ ...raid, status: 'RETURNING' }).base).toBeUndefined();
+    expect(scoutViewSchema.parse({ ...raid, status: 'TURNED' }).base).toBeUndefined();
   });
 
   it('refuses a layout item of a type the game does not have', () => {

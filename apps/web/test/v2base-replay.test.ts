@@ -42,12 +42,12 @@ describe('v2 replay', () => {
   });
 
   it('reads the replay and the battle log as the server sends them', () => {
-    const replay = replaySchema.parse({ engineVersion: 'v2.1', replayable: true, status: 'COMPLETED', result: null, seed: 5, layout,
+    const replay = replaySchema.parse({ engineVersion: 'v2.1', replayable: true, status: 'RESOLVED', result: null, seed: 5, layout,
       garrisons: sampleKm5Garrisons(), fleet, commands });
     expect(replay.commands).toHaveLength(5);
-    expect(replaySchema.parse({ engineVersion: 'v2.0', replayable: false, status: 'COMPLETED', result: { stars: 1 } }).layout).toBeUndefined();
-    const log = raidLogSchema.parse([{ id: 'r', role: 'DEFENDER', status: 'COMPLETED', flightSec: 60, launchedAt: 'a', arrivesAt: 'b', orbitExpiresAt: null,
-      returnArrivesAt: null, aborted: null, result: { stars: 2, percent: 60, trophies: -10 }, opponent: 'Vega', resolvedAt: '2026-12-02T12:00:00.000Z' }]);
+    expect(replaySchema.parse({ engineVersion: 'v2.0', replayable: false, status: 'RESOLVED', result: { stars: 1 } }).layout).toBeUndefined();
+    const log = raidLogSchema.parse([{ id: 'r', missionId: 'm', role: 'DEFENDER', status: 'RESOLVED', planetId: 'p', arrivesAt: 'b', orbitExpiresAt: 'c',
+      busy: false, aborted: null, result: { stars: 2, percent: 60, trophies: -10 }, opponent: 'Vega', resolvedAt: '2026-12-02T12:00:00.000Z' }]);
     expect(log[0]).toMatchObject({ opponent: 'Vega', role: 'DEFENDER' });
   });
 });

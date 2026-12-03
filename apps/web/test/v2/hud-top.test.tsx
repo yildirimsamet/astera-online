@@ -6,6 +6,7 @@ import { monumentsSchema, type Monuments, type NotificationView, type PendingThr
 import { ToastProvider } from '../../src/ui/Toast.js';
 import { SchoolPresentationContext } from '../../src/onboarding/flightSchool/presentation.js';
 import { HudTop } from '../../src/v2/shell/HudTop.js';
+import { BaseGameContext } from '../../src/v2base/baseGame.js';
 import { planetView } from '../fixtures.js';
 
 /**
@@ -218,6 +219,15 @@ describe('the wired top of the shell', () => {
     render(<HudTop commander="Samet" {...handlers()} />, { wrapper: ToastProvider });
     await userEvent.click(screen.getByRole('button', { name: /^Alloy: 500 of 2,000 · 400 in the Works · Collect$/ }));
     expect(mutate).toHaveBeenCalledTimes(1);
+  });
+
+  /** v2 G5: a base world has no works; its collectors are in the base, and the bar says only what is stored. */
+  it('a base world shows no works pool under its stores', () => {
+    planet = planetView({}, { bufferAlloy: 400, bufferCrystal: 30 });
+    const game = { raids: [], attack: vi.fn(), abort: vi.fn(), aborting: null, watch: vi.fn(), openBase: vi.fn() };
+    render(<BaseGameContext.Provider value={game}><HudTop commander="Samet" {...handlers()} /></BaseGameContext.Provider>, { wrapper: ToastProvider });
+    expect(screen.getByRole('button', { name: /^Alloy: 500 of 2,000/ })).not.toHaveAccessibleName(/in the Works/);
+    expect(screen.queryByText('+400')).toBeNull();
   });
 
   it('says what came in', async () => {

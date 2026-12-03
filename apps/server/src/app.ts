@@ -582,7 +582,7 @@ export function buildApp(opts: BuildAppOptions): BuiltApp {
     // an accidental fourth public API replica merely because metrics need a port.
     if (opts.env.ROLE === 'arena') { registerArena(app, opts.env); return; }
     if (opts.env.ROLE === 'worker') return;
-    registerAuthRoutes(app, opts.env.FIRST_GAME_SHIELD_ENABLED);
+    registerAuthRoutes(app, opts.env.FIRST_GAME_SHIELD_ENABLED, opts.env.ASTERA_ENGINE_MODE);
     registerPlayerAnalyticsRoutes(app, opts.env.ANALYTICS_ENABLED);
     if (opts.env.ANALYTICS_ADMIN_ENABLED) registerAnalyticsAdmin(app);
     if (opts.env.NATIVE_AUTH_ENABLED) registerNativeAuthRoutes(app, opts.env.FIRST_GAME_SHIELD_ENABLED, opts.env.ASTERA_ENGINE_MODE);

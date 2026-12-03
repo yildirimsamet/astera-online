@@ -169,8 +169,11 @@ export function useEventStream(enabled: boolean, onRollover?: () => void): void 
      * reconnection says "something may have happened to you and nobody could tell
      * you about it".
      */
+    /** The base and the raids over it, on a server that has them (a v1 server answers 404). */
+    const baseReads = (): readonly (readonly string[])[] =>
+      client.getQueryData(keys.v2Raids) !== undefined ? [keys.v2Base, keys.v2Raids, keys.v2RaidLog] : [];
     const resync = (): void => {
-      for (const key of LIVE_READS) void refreshQueries(client, { queryKey: key });
+      for (const key of [...LIVE_READS, ...baseReads()]) void refreshQueries(client, { queryKey: key });
     };
 
     // Browsers throttle timers and can suspend the event stream while a tab is in
@@ -349,7 +352,7 @@ export function useEventStream(enabled: boolean, onRollover?: () => void): void 
        *
        * An omission here does not fail loudly. It renders a stopped world.
        */
-      for (const key of LIVE_READS) refreshForEvent(client, key);
+      for (const key of [...LIVE_READS, ...baseReads()]) refreshForEvent(client, key);
     };
 
     /** Resolves early on abort, so a 30-second backoff cannot outlive the tab. */

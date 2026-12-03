@@ -701,6 +701,8 @@ export const launch = {
   paceFuelValue: "{{amount}} deuterium",
   paceSaved: "{{amount}} deuterium saved",
   paceDelay: "{{duration}} later",
+  paceExtra: "{{amount}} deuterium more",
+  paceSooner: "{{duration}} sooner",
   paceRounding: "Fuel rounding leaves no fuel savings for this fleet.",
   paceReset: "This fleet uses full speed because the selected speed exceeds the flight time limit.",
   /* The five reasons this commitment can be refused, each stated on the button. */

@@ -10,13 +10,14 @@ import { hudOf, layoutMoment, serverClock, busyIds, nextChange, timeLeft } from 
  */
 const T0 = Date.UTC(2026, 11, 2);
 function view(doc: BaseDoc, extra: Partial<BaseViewWire> = {}): BaseViewWire {
-  return baseViewSchema.parse({ km: 1, trophies: 0, shieldUntil: null, guardUntil: null, sector: { x: 0, y: 0 }, version: 1, serverNow: T0, doc, ...extra });
+  return baseViewSchema.parse({ km: 1, trophies: 0, shieldUntil: null, guardUntil: null, planetId: 'p1', version: 1, serverNow: T0, doc, ...extra });
 }
 
 describe('v2 base HUD', () => {
-  it('shows the starter base: the two stores it has with their caps, gems, one free builder, no shield', () => {
+  // A new base holds fuel for its first flights (owner 2026-12-03: deuterium early), so all three stores show.
+  it('shows the starter base: its stores with their caps, gems, one free builder, no shield', () => {
     const hud = hudOf(view(starterBase(T0)), T0);
-    expect(hud.resources.map((r) => r.id)).toEqual(['ALLOY', 'CRYSTAL']);
+    expect(hud.resources.map((r) => r.id)).toEqual(['ALLOY', 'CRYSTAL', 'DEUTERIUM']);
     expect(hud.resources[0]).toMatchObject({ amount: 750 });
     expect(hud.resources[0]!.cap).toBeGreaterThan(0);
     expect(hud.gems).toBe(500);

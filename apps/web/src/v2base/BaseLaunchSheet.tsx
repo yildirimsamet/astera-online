@@ -1,0 +1,91 @@
+import { useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { HULLS, fleetCount, hullFuelRate, partitionCombatFleet, type Fleet, type MissionPace, type Vec3 } from '@astera/rules';
+import { ORBIT_MS, SHIP_TYPES } from '@astera/rules/base2d';
+import type { PlanetView } from '../api/schemas.js';
+import { useLaunch } from '../api/queries.js';
+import { EmptyState, GameHold, Glyph, InfoPeek, UnitCard } from '../game-ui/index.js';
+import { serverNow } from '../lib/clock.js';
+import { compact, decimal } from '../lib/format.js';
+import { flightModifiers } from '../lib/navigation.js';
+import { clockTime, duration, durationPrecise } from '../lib/time.js';
+import { PaceRow } from '../ui/PaceRow.js';
+import { SpendBar } from '../ui/SpendBar.js';
+import { describe, useToast } from '../ui/Toast.js';
+import { Figure, Figures } from '../v2/kit/Figure.js';
+import { Sheet } from '../v2/kit/Sheet.js';
+import { itemArt } from './art.js';
+import { shipArt } from './kitModels.js';
+import { baseLaunchPlan, wholeFleet } from './launchPlan.js';
+
+/**
+ * THE FLEET LEAVES FOR A BASE (owner 2026-12-03: "uçuşlar eskisi gibi"; notebook §11 G5). The ships, how fast, the
+ * fuel, when it arrives and is home; then one held press. What it meets is not weighed here: the battle is fought by
+ * hand from orbit.
+ */
+export function BaseLaunchSheet({ planet, target, title, onLaunched, onClose }: {
+  planet: PlanetView;
+  target: { id: string; position: Vec3 };
+  title: string;
+  onLaunched: () => void;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  const say = useToast();
+  const launch = useLaunch();
+  const ready = planet.fleetCombatReady ?? partitionCombatFleet(planet.fleet, planet.fleetDamage).eligible;
+  const [sending, setSending] = useState<Fleet>(() => wholeFleet(ready));
+  const [wanted, setWanted] = useState<MissionPace>(1);
+  const mods = useMemo(() => flightModifiers(planet), [planet]);
+  const plan = baseLaunchPlan({ position: planet.planet.position, ready, deuterium: planet.planet.deuterium, baysFree: planet.flight.total - planet.flight.used, mods },
+    target.position, sending, wanted);
+  const types = SHIP_TYPES.filter((s) => (ready[s] ?? 0) > 0);
+  const total = fleetCount(sending);
+  const stays = types.reduce((n, s) => n + (ready[s] ?? 0), 0) - total;
+  const flying = plan.minutes > 0;
+  const at = (minutes: number) => clockTime(new Date(serverNow() + minutes * 60_000));
+  const commit = () => {
+    launch.mutate({ targetPlanetId: target.id, fleet: sending, pace: plan.pace, ...(planet.honorBenefits ? { expectedHonorTier: planet.honorBenefits.tier } : {}) }, {
+      onSuccess: () => { say(t('base2.launch.sent', { time: duration(plan.minutes) })); onLaunched(); },
+      onError: (error) => { say(describe(error), 'error'); },
+    });
+  };
+  return (
+    <Sheet detents={['full']} kit={{ tone: 'hostile' }} title={title} onClose={onClose}
+      eyebrow={[t('base2.launch.title'), planet.planet.name, t('launch.range', { d: plan.distance.toFixed(0) })].join(' · ')}
+      footer={(
+        <div className="gk gk-launch__commit">
+          <div className="gk-launch__price">
+            <InfoPeek about={t('base2.launch.about')} lead={<Glyph id="clock" />} fact={<span>{t('base2.launch.orbit', { minutes: ORBIT_MS / 60_000 })}</span>}
+              rule={<p className="gk-sub">{t('base2.launch.recall')}</p>} />
+          </div>
+          <SpendBar inline stock={planet.planet.deuterium} spend={plan.fuel} tone="deuterium" label={t('launch.fuel')} />
+          <GameHold weight="spends" glyph="attack" commitSound="impact" label={t('base2.launch.send', { count: total })}
+            disabledReason={launch.isPending ? t('launch.launching') : plan.refusal && t(`base2.launch.${plan.refusal}`)} onCommit={commit} />
+        </div>
+      )}>
+      <div className="gk gk-launch">
+        {types.length === 0 ? <EmptyState art={itemArt('SHIPYARD', 1)} title={t('base2.raid.noShips')} body="" /> : (
+          <div className="gk-unitgrid">
+            {types.map((s) => (
+              <UnitCard key={s} name={t(`base2.ships.${s}`)} art={shipArt(s)} home={ready[s] ?? 0} chosen={sending[s] ?? 0}
+                onChange={(n) => { setSending((was) => ({ ...was, [s]: n })); }}
+                stats={[
+                  { id: 'speed', glyph: 'speed', label: t('action.statSpeed'), value: compact(HULLS[s].speed) },
+                  { id: 'fuel', glyph: 'fuel', label: t('action.statFuelPer'), value: decimal(hullFuelRate(s)) },
+                ]} />
+            ))}
+          </div>
+        )}
+        <PaceRow paces={plan.paces} pace={plan.pace} onChange={setWanted}
+          {...(flying ? { comparison: { fuel: plan.fuel, fullFuel: plan.full.fuel, minutes: plan.minutes, fullMinutes: plan.full.minutes } } : {})} />
+        <Figures>
+          <Figure label={t('launch.arrive')} value={flying ? durationPrecise(plan.minutes) : t('launch.oneWayUnknown')} {...(flying ? { sub: t('now.at', { time: at(plan.minutes) }) } : {})} />
+          <Figure label={t('launch.homeLabel')} value={flying ? at(plan.minutes * 2) : t('launch.oneWayUnknown')} {...(flying ? { sub: t('launch.exposedShort', { duration: duration(plan.minutes * 2) }) } : {})} />
+          <Figure label={t('launch.bay')} value={`${String(planet.flight.used)} / ${String(planet.flight.total)}`} {...(planet.flight.used >= planet.flight.total ? { tone: 'threat' as const } : {})} />
+        </Figures>
+        <p className="gk-sub">{stays > 0 ? t('base2.launch.home', { count: stays }) : t('base2.launch.homeNone')}</p>
+      </div>
+    </Sheet>
+  );
+}

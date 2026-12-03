@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MISSION_PACES } from '@astera/rules';
+import { BOOST_PACES, MISSION_PACES } from '@astera/rules';
 import { describe, expect, it, vi } from 'vitest';
 import { durationPrecise } from '../src/lib/time.js';
 import { PaceRow } from '../src/ui/PaceRow.js';
@@ -50,6 +50,27 @@ describe('personal-flight speed decision', () => {
       comparison={{ fuel: 1_500, fullFuel: 2_000, minutes: 80, fullMinutes: 40 }} />);
     expect(view.container.querySelector('[data-pace-saving]')).toHaveTextContent('500 deuterium saved');
     expect(view.container.querySelector('[data-pace-delay]')).toHaveTextContent(`${durationPrecise(40)} later`);
+  });
+
+  /** Owner 2026-12-03: a base's warships may pay for 1.25× and 1.5×. */
+  it('a flight that may go faster than full shows both stops, and says what the hurry costs and gains', async () => {
+    const onChange = vi.fn();
+    const paces = [...BOOST_PACES, ...MISSION_PACES];
+    const view = render(<PaceRow paces={paces} pace={1.5} onChange={onChange} comparison={{ fuel: 2_300, fullFuel: 1_000, minutes: 8, fullMinutes: 12 }} />);
+    expect(screen.getAllByRole('radio')).toHaveLength(7);
+    expect(screen.getByRole('radio', { name: '1.5×' })).toBeChecked();
+    expect(view.container.querySelector('[data-pace-extra]')).toHaveTextContent('+1,300');
+    expect(view.container.querySelector('[data-pace-sooner]')).toHaveTextContent(`−${durationPrecise(4)}`);
+    expect(view.container.querySelector('[data-pace-saving]')).toBeNull();
+    expect(view.container.querySelector('[data-pace-delay]')).toBeNull();
+    expect(view.container.querySelector('[data-pace-throttle]')).toHaveAttribute('data-flat-out');
+    await userEvent.setup().click(screen.getByRole('radio', { name: '1.25×' }));
+    expect(onChange).toHaveBeenCalledWith(1.25);
+  });
+
+  it('a flight with no faster stop keeps the bar it always had', () => {
+    render(<PaceRow paces={MISSION_PACES} pace={1} onChange={vi.fn()} />);
+    expect(screen.getAllByRole('radio')).toHaveLength(5);
   });
 
   it('keeps the shared clan control free of personal-flight discounts', () => {

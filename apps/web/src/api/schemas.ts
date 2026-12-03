@@ -3013,6 +3013,8 @@ const pendingThread = z.object({
   admiral: z.object({ ship: z.enum(SHIP_CLASSES), level: z.number().int().min(1) }).optional(),
   /** G17: Optik Örtü rides on this leg of your own craft; drawn cloaked. */
   veiled: z.literal(true).optional(),
+  /** v2 G5: your own raid on a base; once there it waits in orbit for your order. */
+  overBase: z.literal(true).optional(),
   /**
    * The mission's own id. YOUR OWN CRAFT ONLY — an inbound thread has none.
    *

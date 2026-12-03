@@ -736,6 +736,7 @@ export const units = {
   thousands: "{{value}}K",
   millions: "{{value}}M",
   percent: "{{value}}%",
+  times: '{{value}}×',
   rangeJoin: "–",
   plus: "+",
   minus: "−",

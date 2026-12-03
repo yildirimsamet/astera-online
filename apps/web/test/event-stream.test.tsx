@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReactNode } from 'react';
 import type { Api } from '../src/api/client.js';
 import { ApiProvider } from '../src/api/context.js';
+import { keys } from '../src/api/keys.js';
 import {
   RECONNECT_RESYNC_MAX_MS,
   RESUME_RESYNC_MS,
@@ -281,6 +282,22 @@ describe('the event stream', () => {
     expect(asked).toContain('notifications');
     expect(asked).toContain('traffic');
     expect(asked.length).toBeGreaterThan(6);
+  });
+
+  /** v2 G5: a fleet reaching a base, or one reaching yours, moves the raids; the base reads them on a v2 server only. */
+  it('reads the raids and the base when something happens to a commander who has them', () => {
+    client.setQueryData(keys.v2Raids, []);
+    mountCaughtUp();
+    fire('raid');
+    // The base, its raids and its log all sit under `v2`.
+    expect(asked.filter((k) => k === 'v2')).toHaveLength(3);
+    expect(asked).toContain('pending');
+  });
+
+  it('a commander on the old game asks for no raids', () => {
+    mountCaughtUp();
+    fire('raid');
+    expect(asked).not.toContain('v2');
   });
 
   /**

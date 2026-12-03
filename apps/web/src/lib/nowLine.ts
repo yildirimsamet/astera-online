@@ -7,6 +7,7 @@ import type {
   PendingThread,
   ResearchQueueOrderView,
 } from '../api/schemas.js';
+import type { RaidView } from '../api/v2Schemas.js';
 import type { GlyphId } from '../game-ui/icons.js';
 import i18n from '../i18n/index.js';
 import { researchName } from '../i18n/names.js';
@@ -33,8 +34,20 @@ export const MAINTENANCE_NEAR_MS = 3 * 60 * MINUTE;
 /** Kinds of your own thread that end in a fight at the far end. */
 const STRIKES: ReadonlySet<PendingThread['kind']> = new Set(['fleet', 'pirate', 'death_star']);
 
+/** A raid over a base (v2 G5): your fleet in orbit, scouting or fighting, or an enemy's over yours. */
+export interface NowRaid {
+  view: RaidView;
+  phase: 'ORBIT' | 'SCOUTING' | 'FIGHTING';
+  /** Someone else is fighting over the base: the orbit's clock stands. */
+  waiting: boolean;
+  /** Your own flight there, which names it. */
+  thread?: PendingThread;
+}
+
 export type NowEntry =
   | { tier: 1; kind: 'incoming'; at: number; thread: PendingThread; focus?: FlightFocus }
+  /** `at` is the orbit's end, or now while there is no clock to read (scouting, fighting, waiting). */
+  | { tier: 1 | 2; kind: 'raid'; at: number; raid: NowRaid; focus?: FlightFocus }
   | { tier: 2; kind: 'strike'; at: number; thread: PendingThread; focus?: FlightFocus }
   /** Losing the galaxy outranks every own timer; only an enemy landing comes first. D212. */
   | { tier: 2; kind: 'silentSpace'; at: number }
@@ -63,7 +76,13 @@ export interface NowInput {
   silentSpaceAt?: Date | null;
   /** The next planned maintenance window, from the public notice. F0.9. */
   maintenance?: { startsAt: Date; endsAt: Date } | null;
+  /** v2 G5: the raids over bases, yours and the ones over you. */
+  raids?: readonly RaidView[];
 }
+
+/** A raid's phase while it is not over; null once it is. */
+export const raidPhase = (status: RaidView['status']): NowRaid['phase'] | null =>
+  status === 'ORBIT_READY' ? 'ORBIT' : status === 'SCOUTING' ? 'SCOUTING' : status === 'ACTIVE' ? 'FIGHTING' : null;
 
 /**
  * EVERY TIMER THE NOW LINE MAY SHOW, MOST URGENT FIRST. Spec B2.
@@ -87,11 +106,29 @@ export function nowEntries(input: NowInput, scope: 'line' | 'sheet' = 'line'): N
     order.startedAt !== undefined && order.startedAt.getTime() > now;
   const entries: NowEntry[] = [];
 
+  /*
+    OVERHEAD, THE ORBIT'S CLOCK IS THE ONE THAT COUNTS (v2 G5): a fleet over a base has spent its flight, and the
+    minutes left to attack stand in its place. An enemy over your own base outranks everything.
+  */
+  const overhead = new Map<string, NowRaid & { at: number }>();
+  for (const view of input.raids ?? []) {
+    const phase = raidPhase(view.status);
+    if (!phase) continue;
+    const waiting = phase === 'ORBIT' && view.busy;
+    const raid: NowRaid & { at: number } = { view, phase, waiting, at: phase === 'ORBIT' && !waiting ? Date.parse(view.orbitExpiresAt) : now };
+    if (view.role === 'DEFENDER') entries.push({ tier: 1, kind: 'raid', at: raid.at, raid });
+    else overhead.set(view.missionId, raid);
+  }
   for (const [index, thread] of input.threads.entries()) {
     const at = thread.arriveAt.getTime();
     const focus = flightFocus(thread, index, input.contacts ?? []);
     const target = focus ? { focus } : {};
-    if (thread.kind === 'incoming') {
+    const over = thread.id === undefined ? undefined : overhead.get(thread.id);
+    if (over) {
+      overhead.delete(thread.id ?? '');
+      const { at: until, ...raid } = over;
+      entries.push({ tier: 2, kind: 'raid', at: until, raid: { ...raid, thread }, ...target });
+    } else if (thread.kind === 'incoming') {
       entries.push({ tier: 1, kind: 'incoming', at, thread, ...target });
     } else if (STRIKES.has(thread.kind) && thread.leg !== 'return' && at - now <= STRIKE_WINDOW_MS) {
       entries.push({ tier: 2, kind: 'strike', at, thread, ...target });
@@ -99,6 +136,7 @@ export function nowEntries(input: NowInput, scope: 'line' | 'sheet' = 'line'): N
       entries.push({ tier: 3, kind: 'flight', at, thread, ...target });
     }
   }
+  for (const { at, ...raid } of overhead.values()) entries.push({ tier: 2, kind: 'raid', at, raid });
   for (const run of input.runs) {
     if (run.status !== 'done') entries.push({ tier: 3, kind: 'run', at: runArrival(run), run, focus: { kind: 'run', id: run.id } });
   }
@@ -157,6 +195,11 @@ export function describeNow(
   switch (entry.kind) {
     case 'incoming':
       return { title: flightTitle(entry.thread), detail: incomingDetail(entry.thread, contactFor(entry.thread, contacts)) };
+    case 'raid': {
+      const { view, phase, waiting, thread } = entry.raid;
+      if (view.role === 'DEFENDER') return { title: i18n.t(`base2.raid.incoming.${phase}`), detail: view.opponent };
+      return { title: thread ? flightTitle(thread) : view.opponent, detail: i18n.t(waiting ? 'base2.raid.waiting' : `base2.raid.phase.${phase}`) };
+    }
     case 'strike':
     case 'flight':
       return {
@@ -192,7 +235,7 @@ export function describeNow(
 export type NowTone = 'self' | 'hostile' | 'warn';
 
 export function nowTone(entry: NowEntry): NowTone {
-  if (entry.kind === 'incoming') return 'hostile';
+  if (entry.kind === 'incoming' || (entry.kind === 'raid' && entry.raid.view.role === 'DEFENDER')) return 'hostile';
   // D212: leaving the galaxy is a warning, never an enemy. F0.9: so is a maintenance window.
   if (entry.kind === 'silentSpace' || entry.kind === 'maintenance') return 'warn';
   return 'self';
@@ -215,6 +258,8 @@ export function nowSpan(entry: NowEntry, contacts: readonly Contact[] = []): { f
     case 'strike':
     case 'flight':
       return entry.thread.path ? { from: entry.thread.path.departAt.getTime(), to: entry.at } : null;
+    case 'raid':
+      return entry.raid.phase === 'ORBIT' && !entry.raid.waiting ? { from: Date.parse(entry.raid.view.arrivesAt), to: entry.at } : null;
     case 'run':
       // Home from where it turned: its recall, or the rock it reached.
       return entry.run.status === 'returning'
@@ -261,6 +306,8 @@ export function nowGlyph(entry: NowEntry): GlyphId {
   switch (entry.kind) {
     case 'incoming':
       return 'siren';
+    case 'raid':
+      return entry.raid.view.role === 'DEFENDER' ? 'siren' : 'attack';
     case 'strike':
       return 'attack';
     case 'flight': {

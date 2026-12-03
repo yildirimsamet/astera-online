@@ -22,7 +22,7 @@ const StarterPreview = lazy(() => import('./starter/StarterPreview.js'));
 const BattleSimulator = lazy(() => import('./battle-simulator/BattleSimulator.js').then(module => ({ default: module.BattleSimulator })));
 const ServersScreen = lazy(() => import('./screens/ServersScreen.jsx').then(module => ({ default: module.ServersScreen })));
 import type { Panel, PanelStop } from './screens/GalaxyView.jsx';
-const V2Shell = lazy(() => import('./v2base/V2Shell.js').then(module => ({ default: module.V2Shell })));
+const BaseGameHost = lazy(() => import('./v2base/BaseGame.js').then(module => ({ default: module.BaseGameHost })));
 const GalaxyView = lazy(() => import('./screens/GalaxyView.jsx').then(module => ({ default: module.GalaxyView })));
 import { LoadingScreen } from './shell/LoadingScreen.js';
 import { LiveUpdateGate, UpdateReadyCard } from './shell/LiveUpdate.js';
@@ -122,7 +122,7 @@ function SessionApp() {
     retry: (count, error) => !(error instanceof ApiError && error.status === 404) && count < 2,
   });
   const gate = gateOf({ enabled: signedIn, hasData: v2Probe.data !== undefined, error: v2Probe.error });
-  const arenaAllowed = useArenaAccess(api, ready);
+  const arenaAllowed = useArenaAccess(api, ready && gate === 'v1');
 
   /**
    * ABOVE EVERY EARLY RETURN IN THIS COMPONENT, and it has to be.
@@ -251,7 +251,6 @@ function SessionApp() {
   }
 
   if (gate === 'pending') return <LoadingScreen caption={t('loading.contact')} />;
-  if (gate === 'v2') return <Suspense fallback={<LoadingScreen caption={t('base2.loading')} />}><V2Shell /></Suspense>;
 
   if (session.phase === 'servers') {
     return (
@@ -280,71 +279,78 @@ function SessionApp() {
   const through = (way: 'enter' | 'leave'): 'page' | 'reload' => arenaDoor(way, { roomy: roomyRenderer(), storage: pageStorage(), reload: () => { location.reload(); } });
   if (arenaOpen) return <ArenaGate credential={() => arenaCredential(api)} onLeave={() => { if (through('leave') === 'page') { setArenaOpen(false); setPanel('ship'); } }} />;
 
+  /*
+    THE GÖZLEMEVİ SHELL (docs/ui-v2/gozlemevi.md, F2): top bar and Now line above
+    the galaxy, the dock below it, the bell and the Fleet page on top. It replaced
+    `StatusBar` and `PendingStrip` here; the rehearsal still draws those until F2.6.
+  */
+  const shell = (
+    <GameShell
+      isAdmin={session.me.isAdmin}
+      accountId={session.me.accountId}
+      commander={session.me.displayName}
+      guideOff={session.me.starterGuideOff}
+      onGuideOff={() => { void setStarterGuide(true); }}
+      panel={profileOpen ? 'profile' : panel}
+      onPanel={openPanel}
+      onFocusPlanet={focusPlanet}
+      onFocusCraft={(focus) => {
+        dismissProfile();
+        setPanel(null);
+        setCraftFocus((current) => ({ focus, request: (current?.request ?? 0) + 1 }));
+      }}
+      galaxy={({ homeRequest, worldsRequest, centerRequest, clearRequest, onPanel, onOpenChat, onOpenBell }) => (
+        <>
+        <GalaxyView
+          onSceneReady={analyticsSceneReady}
+          panel={profileOpen ? 'profile' : panel}
+          onPanel={onPanel}
+          panelStop={panelStop}
+          panelFocus={panelFocus}
+          focusRequest={planetFocus}
+          craftFocusRequest={craftFocus}
+          commander={session.me.displayName}
+          country={session.me.country}
+          isAdmin={session.me.isAdmin}
+          pastResult={session.me.latestResult}
+          onSignOut={() => {
+            void signOut();
+          }}
+          onCountryChange={updateCountry}
+          onPlacementLost={rollover}
+          onReplayAcademy={() => { setPanel(null); setAcademyReplay(true); }}
+          {...(session.me.vessel && session.me.starterGuideOff ? { onGuideOn: () => { setPanel(null); void setStarterGuide(false); } } : {})}
+          onEnterArena={!session.me.vessel && canEnterArena(import.meta.env, arenaAllowed)
+            ? () => { if (through('enter') === 'page') { setPanel(null); setArenaOpen(true); } } : undefined}
+          homeRequest={homeRequest}
+          worldsRequest={worldsRequest}
+          centerRequest={centerRequest}
+          clearRequest={clearRequest}
+          onOpenChat={onOpenChat}
+          onOpenBell={onOpenBell}
+        />
+        {!session.me.vessel && <ArrivalHost onPanel={onPanel} onFocusContact={(id) => {
+          // The first hunt on the map: the pirate's own rail, with its attack (plan 2026-11-13 §4.7).
+          setPanel(null);
+          setCraftFocus((current) => ({ focus: { kind: 'contact', id }, request: (current?.request ?? 0) + 1 }));
+        }} />}
+        {!session.me.vessel && <NewcomerScenarioLock />}
+        {profileOpen && <ProfileHost name={session.me.displayName} country={session.me.country} onCountryChange={updateCountry}
+          onSignOut={() => { dismissProfile(); void signOut(); }} onBack={leaveProfile} />}
+        </>
+      )}
+    />
+  );
   return (
     <WorldProvider>
       <LocalAlertSync />
       <PushDeviceSync />
       <PushOpenRoute onOpen={(to) => { openPanel(to.panel, to.stop, undefined, { planetId: to.planetId }); }} />
-      {/*
-        THE GÖZLEMEVİ SHELL (docs/ui-v2/gozlemevi.md, F2): top bar and Now line above
-        the galaxy, the dock below it, the bell and the Fleet page on top. It replaced
-        `StatusBar` and `PendingStrip` here; the rehearsal still draws those until F2.6.
-      */}
-      <GameShell
-        isAdmin={session.me.isAdmin}
-        accountId={session.me.accountId}
-        commander={session.me.displayName}
-        guideOff={session.me.starterGuideOff}
-        onGuideOff={() => { void setStarterGuide(true); }}
-        panel={profileOpen ? 'profile' : panel}
-        onPanel={openPanel}
-        onFocusPlanet={focusPlanet}
-        onFocusCraft={(focus) => {
-          dismissProfile();
-          setPanel(null);
-          setCraftFocus((current) => ({ focus, request: (current?.request ?? 0) + 1 }));
-        }}
-        galaxy={({ homeRequest, worldsRequest, centerRequest, clearRequest, onPanel, onOpenChat, onOpenBell }) => (
-          <>
-          <GalaxyView
-            onSceneReady={analyticsSceneReady}
-            panel={profileOpen ? 'profile' : panel}
-            onPanel={onPanel}
-            panelStop={panelStop}
-            panelFocus={panelFocus}
-            focusRequest={planetFocus}
-            craftFocusRequest={craftFocus}
-            commander={session.me.displayName}
-            country={session.me.country}
-            isAdmin={session.me.isAdmin}
-            pastResult={session.me.latestResult}
-            onSignOut={() => {
-              void signOut();
-            }}
-            onCountryChange={updateCountry}
-            onPlacementLost={rollover}
-            onReplayAcademy={() => { setPanel(null); setAcademyReplay(true); }}
-            {...(session.me.vessel && session.me.starterGuideOff ? { onGuideOn: () => { setPanel(null); void setStarterGuide(false); } } : {})}
-            onEnterArena={!session.me.vessel && canEnterArena(import.meta.env, arenaAllowed)
-              ? () => { if (through('enter') === 'page') { setPanel(null); setArenaOpen(true); } } : undefined}
-            homeRequest={homeRequest}
-            worldsRequest={worldsRequest}
-            centerRequest={centerRequest}
-            clearRequest={clearRequest}
-            onOpenChat={onOpenChat}
-            onOpenBell={onOpenBell}
-          />
-          {!session.me.vessel && <ArrivalHost onPanel={onPanel} onFocusContact={(id) => {
-            // The first hunt on the map: the pirate's own rail, with its attack (plan 2026-11-13 §4.7).
-            setPanel(null);
-            setCraftFocus((current) => ({ focus: { kind: 'contact', id }, request: (current?.request ?? 0) + 1 }));
-          }} />}
-          {!session.me.vessel && <NewcomerScenarioLock />}
-          {profileOpen && <ProfileHost name={session.me.displayName} country={session.me.country} onCountryChange={updateCountry}
-            onSignOut={() => { dismissProfile(); void signOut(); }} onBack={leaveProfile} />}
-          </>
-        )}
-      />
+      {gate === 'v2' ? (
+        <Suspense fallback={<LoadingScreen caption={t('base2.loading')} />}>
+          <BaseGameHost open={panel === 'planet' && !profileOpen} onOpen={() => { openPanel('planet'); }} onClose={() => { setPanel(null); }}>{shell}</BaseGameHost>
+        </Suspense>
+      ) : shell}
     </WorldProvider>
   );
 }

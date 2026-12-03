@@ -42,4 +42,15 @@ describe('v2 army sheet', () => {
     expect(within(tile).getAllByText(/Lab \d/)).toHaveLength(1);
     expect(tile.textContent).not.toContain('too low');
   });
+
+  /** Owner 2026-12-03: ships shot down defending come back from the dock at half price, twice as fast. */
+  it('the repair dock lists the wrecks and rebuilds one at a press, beside the wounded', () => {
+    const doc = { ...base(), wrecks: { SNIPER: 2 } };
+    const onCommand = open('REPAIR', { ...doc, econ: { ...doc.econ, resources: { ALLOY: 9_000, CRYSTAL: 9_000, DEUTERIUM: 0 },
+      buildings: [...doc.econ.buildings, { id: 'fh', type: 'FLEET_HANGAR', level: 3 }] } });
+    expect(screen.getByText('No wounded ships')).toBeInTheDocument();
+    expect(screen.getByText(/Shot down · 2/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Sniper/ }));
+    expect(onCommand).toHaveBeenLastCalledWith({ kind: 'REBUILD', ship: 'SNIPER', count: 1 });
+  });
 });

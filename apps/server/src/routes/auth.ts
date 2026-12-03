@@ -9,10 +9,11 @@ import { latestSeasonResult } from '../services/season.js';
 import { GameError } from '../services/planet.js';
 import { isAdminAccount } from '../services/admin.js';
 import { starterStanding } from '../services/starter/enlist.js';
+import { openBase } from '../services/v2/base.js';
 import { dismissNewcomerScenarioForAccount } from '../services/newcomerScenario.js';
 import { accounts } from '../db/schema.js';
 import { eq, sql } from 'drizzle-orm';
-import type { CountryCode } from '@astera/rules';
+import type { CountryCode, EngineMode } from '@astera/rules';
 
 const REFRESH_COOKIE = 'bs_refresh';
 
@@ -74,7 +75,7 @@ export async function openSession(
  * Short access token in memory, long refresh token in an httpOnly cookie.
  * Account versions fence credential changes without a per-device session store.
  */
-export function registerAuthRoutes(app: FastifyInstance, firstGameShieldEnabled = true): void {
+export function registerAuthRoutes(app: FastifyInstance, firstGameShieldEnabled = true, engineMode: EngineMode = 'v1'): void {
   /**
    * REGISTERING IS RATE-LIMITED AS A SIGNUP, NOT AS A LOGIN.
    *
@@ -152,6 +153,8 @@ export function registerAuthRoutes(app: FastifyInstance, firstGameShieldEnabled 
     const account = await findAccount(app.db, req.accountId!);
     if (!account) throw new GameError('BAD_SESSION', 'Session is invalid', 401);
 
+    // A v2 server founds a commander's base, on its world in the galaxy, the first time they sign in.
+    if (engineMode === 'v2') await openBase(app.db, account.id, app.clock);
     const [placement, latestResult, isAdmin, starter] = await Promise.all([
       currentPlacement(app.db, account.id),
       latestSeasonResult(app.db, account.id),
@@ -174,7 +177,7 @@ export function registerAuthRoutes(app: FastifyInstance, firstGameShieldEnabled 
         : null,
       latestResult,
       vessel: starter.vessel,
-      starterEligible: starter.eligible,
+      starterEligible: engineMode === 'v1' && starter.eligible,
     };
   });
 

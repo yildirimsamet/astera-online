@@ -1,7 +1,7 @@
 import { randomInt } from 'node:crypto';
 import { alias } from 'drizzle-orm/pg-core';
 import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, lte, ne, or, sql } from 'drizzle-orm';
-import { SHIP_TYPES, type ArmyShip } from '@astera/rules/base2d';
+import { ORBIT_MS, SHIP_TYPES, type ArmyShip } from '@astera/rules/base2d';
 import type { Clock } from '../../clock.js';
 import type { Db, Queryable, Tx } from '../../db/client.js';
 import { accounts, missions, v2Bases, v2Raids, type V2RaidResult, type V2RaidStatus } from '../../db/schema.js';
@@ -21,8 +21,6 @@ import { armyOf } from './world.js';
  * rows, then the raid row.
  */
 export type RaidRow = typeof v2Raids.$inferSelect;
-/** How long a fleet waits over its target (owner asked 3, agreed to be tuned in play). */
-export const ORBIT_MS = 5 * 60_000;
 /** Plan §4.3: 30 s to look, 15 s grace, then the fleet turns home unspent. */
 export const SCOUT_MS = 45_000;
 /** Plan §4.3-5: a live battle is resolved 30 s after the attacker's last word, or 225 s after the first drop. */

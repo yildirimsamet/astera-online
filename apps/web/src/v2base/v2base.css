@@ -1,5 +1,9 @@
 /* v2 base shell (step 4.3): the scene fills the screen; the bar and the chip line ride over it. */
+/* The galaxy under the base: nothing of it is painted or pressed while the base covers it (`BaseGame.tsx`). */
+.v2-under[data-covered] { visibility: hidden; }
+
 .v2-base {
+  z-index: 20;
   /* Its own root: v1's `.v2-shell` publishes a dock this base does not have (sheets stopped 62 px above the foot). */
   --v2-top-h: calc(40px + env(safe-area-inset-top, 0px));
   --v2-dock-h: 0px;

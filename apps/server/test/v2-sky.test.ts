@@ -1,0 +1,84 @@
+import { eq } from 'drizzle-orm';
+import { z } from 'zod';
+import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { ArmyShip } from '@astera/rules/base2d';
+import { planets, v2Raids } from '../src/db/schema.js';
+import { galaxyTraffic } from '../src/services/traffic.js';
+import { testDb } from './helpers.js';
+import { v2App } from './v2helpers.js';
+
+afterAll(async () => { await (await testDb()).close(); });
+
+/**
+ * v2 G5 (notebook §11): A FLEET OVER A BASE, AS THE GALAXY SHOWS IT. The old galaxy fought for ten seconds at the moment
+ * of arrival; a base's attacker waits in orbit, so nothing is fired until its commander attacks, and then the battle is
+ * the galaxy's to see for as long as it is fought.
+ */
+const ARMY: ArmyShip[] = Array.from({ length: 4 }, () => ({ ship: 'SWARM' as const, level: 1, hpLost: 0 }));
+const pendingSchema = z.object({ pending: z.array(z.object({ id: z.string().optional(), kind: z.string(), overBase: z.boolean().optional(), recallable: z.boolean().optional() }).passthrough()) });
+
+describe('v2 a fleet over a base, in the galaxy', () => {
+  let t: Awaited<ReturnType<typeof v2App>>;
+  type Commander = Awaited<ReturnType<Awaited<ReturnType<typeof v2App>>['commander']>>;
+  let atk: Commander;
+  let def: Commander;
+  let seasonId: string;
+  let arriveAt: Date;
+
+  beforeEach(async () => {
+    t = await v2App();
+    atk = await t.commander('Raider');
+    def = await t.commander('Keeper');
+    await atk.call('GET', '/api/v2/base');
+    await def.call('GET', '/api/v2/base');
+    await t.setHome(atk, { army: ARMY, resources: { DEUTERIUM: 100 } });
+    const home = (await t.row(atk)).planetId;
+    const target = (await t.row(def)).planetId;
+    await t.db.update(planets).set({ x: 0, y: 0, z: 0 }).where(eq(planets.id, home));
+    await t.db.update(planets).set({ x: 900, y: 0, z: 0 }).where(eq(planets.id, target));
+    seasonId = (await t.db.select({ id: planets.seasonId }).from(planets).where(eq(planets.id, home)))[0]!.id;
+    const launched = await atk.call('POST', '/api/fleet/launch', { targetPlanetId: target, fleet: { SWARM: 4 } });
+    expect(launched.statusCode, launched.body).toBe(200);
+    arriveAt = new Date(launched.json<{ arriveAt: string }>().arriveAt);
+  });
+  afterEach(async () => { await t.close(); });
+
+  const threads = async (who: Commander) => pendingSchema.parse((await who.call('GET', '/api/session/pending')).json()).pending;
+  const contacts = async () => galaxyTraffic(t.db, seasonId, null, t.clock.now());
+
+  it('the attacker’s own flight says it ends over a base, on the way and in orbit', async () => {
+    expect((await threads(atk))[0]).toMatchObject({ kind: 'fleet', overBase: true, recallable: true });
+    t.clock.set(new Date(arriveAt.getTime() + 1));
+    await t.tick();
+    const [over] = await threads(atk);
+    expect(over).toMatchObject({ kind: 'fleet', overBase: true });
+    expect(over?.recallable).toBeUndefined();
+  });
+
+  // The warning before it (the radar) is G6: a base season's worlds carry no sensors yet.
+  it('the defender’s warning ends when the fleet is overhead: its raid says the rest', async () => {
+    t.clock.set(new Date(arriveAt.getTime() + 1));
+    expect((await threads(def)).filter((x) => x.kind === 'incoming')).toEqual([]);
+  });
+
+  it('nothing is fired on arrival, before or after the orbit opens', async () => {
+    t.clock.set(new Date(arriveAt.getTime() + 1));
+    expect((await contacts()).some((c) => c.engagement)).toBe(false);
+    await t.tick();
+    t.clock.set(new Date(arriveAt.getTime() + 3000));
+    expect((await contacts()).some((c) => c.engagement)).toBe(false);
+  });
+
+  it('a battle under way is fought over the target for everyone, as long as it lasts', async () => {
+    t.clock.set(arriveAt);
+    await t.tick();
+    const from = new Date(arriveAt.getTime() + 60_000);
+    const to = new Date(from.getTime() + 180_000);
+    await t.db.update(v2Raids).set({ status: 'ACTIVE', committedAt: from, ttlAt: to, lastHeartbeatAt: from });
+    t.clock.set(new Date(from.getTime() + 5000));
+    const [fight] = (await contacts()).filter((c) => c.engagement);
+    expect(fight?.engagement).toMatchObject({ arriveAt: from, endsAt: to });
+    await t.db.update(v2Raids).set({ status: 'SCOUTING', committedAt: null });
+    expect((await contacts()).some((c) => c.engagement)).toBe(false);
+  });
+});

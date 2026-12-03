@@ -1,0 +1,92 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { ApiError } from '../api/client.js';
+import { useApi } from '../api/context.js';
+import { keys } from '../api/keys.js';
+import type { RaidView } from '../api/v2Schemas.js';
+import { serverNow } from '../lib/clock.js';
+import { coverGalaxy } from '../lib/galaxyCover.js';
+import { haptic } from '../lib/haptics.js';
+import { playSound } from '../lib/sound.js';
+import { useToast } from '../ui/Toast.js';
+import { LoadingScreen } from '../shell/LoadingScreen.js';
+import { LiveRaidScreen } from './LiveRaidScreen.js';
+import { ReplayScreen } from './ReplayScreen.js';
+import { refusalKey } from './names.js';
+import { BaseGameContext, type BaseGame } from './baseGame.js';
+import { nextRefresh } from './raidModel.js';
+import type { Refusal } from './useBaseCommand.js';
+import { V2Shell } from './V2Shell.js';
+
+/**
+ * THE BASE GAME OVER THE OLD GALAXY (owner 2026-12-03: "evren → galaksi → üs"). On a v2 server the galaxy, its
+ * flights and its pages are the old ones; the commander's base is a third screen over them, and a battle or its
+ * replay covers both.
+ */
+export function BaseGameHost({ open, onOpen, onClose, children }: {
+  /** The base is on screen. */
+  open: boolean;
+  onOpen: () => void;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  const { t } = useTranslation();
+  const say = useToast();
+  const api = useApi();
+  const client = useQueryClient();
+  const raidsQuery = useQuery({ queryKey: keys.v2Raids, queryFn: () => api.v2Raids(), refetchInterval: 30_000 });
+  const raids = useMemo(() => raidsQuery.data ?? [], [raidsQuery.data]);
+  const [fighting, setFighting] = useState<RaidView | null>(null);
+  const [watching, setWatching] = useState<string | null>(null);
+  // An orbit ends on its own second: ask again then, for the raids and for what the fleet's going home changes.
+  const now = serverNow();
+  const next = nextRefresh(raids, now);
+  useEffect(() => {
+    if (next === null) return;
+    const timer = window.setTimeout(() => {
+      for (const queryKey of [keys.v2Raids, keys.v2Base, keys.v2RaidLog, keys.pending, keys.planet]) void client.invalidateQueries({ queryKey });
+    }, Math.max(0, next - serverNow()) + 400);
+    return () => { window.clearTimeout(timer); };
+  }, [next, client]);
+  const opener = useRef(onOpen);
+  opener.current = onOpen;
+  const onRefused = useCallback((r: Refusal) => {
+    playSound('refuse');
+    haptic('warn');
+    say(t(`base2.refuse.${refusalKey(r.code)}`, { km: r.params?.km ?? '' }), 'warn');
+  }, [say, t]);
+  const turning = useMutation({
+    mutationFn: (raid: RaidView) => api.v2AbortRaid(raid.id),
+    onSuccess: (view) => {
+      playSound('warp');
+      client.setQueryData<RaidView[]>(keys.v2Raids, (list) => (list ?? []).map((r) => (r.id === view.id ? view : r)));
+      void client.invalidateQueries({ queryKey: keys.pending });
+    },
+    onError: (error) => {
+      onRefused({ code: error instanceof ApiError ? error.code : 'NETWORK' });
+      void client.invalidateQueries({ queryKey: keys.v2Raids });
+    },
+  });
+  const { mutate: turn } = turning;
+  const aborting = turning.isPending ? turning.variables.id : null;
+  const attack = useCallback((raid: RaidView) => { setFighting(raid); }, []);
+  const watch = useCallback((id: string) => { setWatching(id); }, []);
+  const abort = useCallback((raid: RaidView) => { turn(raid); }, [turn]);
+  const value = useMemo<BaseGame>(() => ({ raids, attack, abort, aborting, watch, openBase: () => { opener.current(); } }), [raids, attack, abort, aborting, watch]);
+  const covered = fighting !== null || watching !== null;
+  const hidden = open || covered;
+  useEffect(() => (hidden ? coverGalaxy('whole') : undefined), [hidden]);
+  return (
+    <BaseGameContext.Provider value={value}>
+      {/* Kept mounted (its scene is dear to rebuild), but not painted, not drawn and not reachable. */}
+      <div className="v2-under" {...(hidden ? { 'data-covered': '' } : {})}>{children}</div>
+      {/* A boundary of its own: the galaxy under it never waits for the base's pictures. */}
+      <Suspense fallback={<div className="v2-base"><LoadingScreen caption={t('base2.loading')} /></div>}>
+        {open && !covered && <V2Shell onGalaxy={onClose} />}
+        {watching !== null && <ReplayScreen raidId={watching} onClose={() => { setWatching(null); }} />}
+        {fighting && <LiveRaidScreen raid={fighting} onRefused={onRefused} onDone={() => { setFighting(null); }} />}
+      </Suspense>
+    </BaseGameContext.Provider>
+  );
+}

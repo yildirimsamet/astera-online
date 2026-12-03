@@ -1,0 +1,44 @@
+import { describe, expect, it } from 'vitest';
+import { fleetTravelExact, missionFuel, type Fleet } from '@astera/rules';
+import { baseLaunchPlan, wholeFleet, type LaunchOrigin } from '../src/v2base/launchPlan.js';
+
+/**
+ * A FLEET SENT AT A BASE (owner 2026-12-03: the flights as before, fuel and all, with a paid 1.25× and 1.5×). The
+ * sheet's figures are the galaxy's own rules, the ones the server charges and flies by.
+ */
+const MODS = { boost: 1, tech: {} };
+const origin = (over: Partial<LaunchOrigin> = {}): LaunchOrigin => ({
+  position: { x: 0, y: 0, z: 0 }, ready: { SWARM: 10, SNIPER: 4 }, deuterium: 200, baysFree: 2, mods: MODS, ...over,
+});
+const TARGET = { x: 3000, y: 0, z: 0 };
+const plan = (sending: Fleet, wanted: 1 | 0.5 | 1.25 | 1.5 = 1, over: Partial<LaunchOrigin> = {}) => baseLaunchPlan(origin(over), TARGET, sending, wanted);
+
+describe('v2 launch plan', () => {
+  it('starts with every ship that can fight', () => {
+    expect(wholeFleet({ SWARM: 10, SNIPER: 4, DART: 3, SHIELD: 0 })).toEqual({ SWARM: 10, SNIPER: 4 });
+  });
+
+  it('flies at the slowest ship’s pace, pays the galaxy’s fuel both ways and comes home as slowly', () => {
+    const p = plan({ SWARM: 10, SNIPER: 4 });
+    expect(p.minutes).toBe(fleetTravelExact(3000, { SWARM: 10, SNIPER: 4 }, { ...MODS, pace: 1 }));
+    expect(p.minutes).toBeGreaterThan(plan({ SWARM: 10 }).minutes);
+    expect(p.fuel).toBe(missionFuel({ SWARM: 10, SNIPER: 4 }, 3000, 2, 'HOSTILE', 1));
+    expect(p.refusal).toBeNull();
+  });
+
+  it('faster costs more and arrives sooner; a pace the flight may not take falls back to full speed', () => {
+    const full = plan({ SNIPER: 4 });
+    const fast = plan({ SNIPER: 4 }, 1.5);
+    expect(fast.pace).toBe(1.5);
+    expect(fast.minutes).toBeCloseTo(full.minutes / 1.5);
+    expect(fast.fuel).toBeGreaterThan(full.fuel);
+    expect(fast.full).toEqual({ minutes: full.minutes, fuel: full.fuel });
+    expect(plan({}, 1.5).pace).toBe(1);
+  });
+
+  it('says why it cannot go: nothing chosen, no bay, no fuel', () => {
+    expect(plan({}).refusal).toBe('EMPTY');
+    expect(plan({ SWARM: 1 }, 1, { baysFree: 0 }).refusal).toBe('NO_BAY');
+    expect(plan({ SNIPER: 4 }, 1, { deuterium: 0 }).refusal).toBe('NO_FUEL');
+  });
+});

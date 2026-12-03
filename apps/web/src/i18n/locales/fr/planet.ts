@@ -672,6 +672,8 @@ export const launch = {
   paceFuelValue: "{{amount}} deutérium",
   paceSaved: "{{amount}} de deutérium économisé",
   paceDelay: "{{duration}} plus tard",
+  paceExtra: "{{amount}} deutérium de plus",
+  paceSooner: "{{duration}} plus tôt",
   paceRounding: "L’arrondi du carburant empêche toute économie pour cette flotte.",
   paceReset: "Cette flotte vole à vitesse maximale, car la vitesse choisie dépasse la limite de durée du trajet.",
   /* Raisons pour lesquelles cet engagement peut être refusé ; chacune apparaît sur le bouton. */
