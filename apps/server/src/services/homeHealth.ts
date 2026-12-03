@@ -1,9 +1,10 @@
 import { bodyLocation } from './unitLocation.js';
-import { and, eq, inArray, lte, ne, or, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, lte, ne, or, sql } from 'drizzle-orm';
 import { normalizeHpDamage, splitHealthFleet, type Fleet, type HpDamageLot, type HpDamageLots, type WorldBody } from '@astera/rules';
 import type { Queryable, Tx } from '../db/client.js';
-import { clanWarMissions, missions, planets, units } from '../db/schema.js';
+import { clanWarMissions, missions, planets, units, v2Raids } from '../db/schema.js';
 import { GameError } from './planet.js';
+import { assertNotUnderAttack } from './v2/raidRules.js';
 
 /** units remains the population authority; damage annotates a subset of each standing row. */
 export async function readHomeHealth(
@@ -49,7 +50,10 @@ export async function arrivalPending(tx: Queryable, planetId: string, now: Date,
   const [due] = await tx.select({ id: missions.id }).from(missions)
     .innerJoin(planets, eq(planets.id, missions.targetPlanetId))
     .leftJoin(clanWarMissions, eq(clanWarMissions.missionId, missions.id))
+    // A fleet waiting in orbit over a base has not begun its battle; `assertNotUnderAttack` holds the ships when it has.
+    .leftJoin(v2Raids, eq(v2Raids.missionId, missions.id))
     .where(and(
+      isNull(v2Raids.id),
       eq(missions.targetPlanetId, planetId),
       eq(missions.targetBody, body),
       eq(missions.status, 'in_flight'),
@@ -68,6 +72,7 @@ export async function arrivalPending(tx: Queryable, planetId: string, now: Date,
 export async function takeHomeHealth(
   tx: Tx, planetId: string, fleet: Fleet, now: Date, combatOnly = false, body: WorldBody = 'PLANET',
 ): Promise<HpDamageLot[]> {
+  await assertNotUnderAttack(tx, planetId);
   await assertNoArrivalPending(tx, planetId, now, body);
   const home = await readHomeHealth(tx, planetId, body);
   const selected = selectHomeDispatch(home.fleet, home.damage, fleet, combatOnly);

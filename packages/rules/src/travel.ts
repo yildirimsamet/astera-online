@@ -1,5 +1,5 @@
 import { TRAVEL } from './constants.js';
-import { fleetSpeed } from './hulls.js';
+import { PHYSICAL_HULLS, fleetSpeed } from './hulls.js';
 import type { TechLevels } from './tech.js';
 import type { Fleet, Vec3 } from './types.js';
 
@@ -93,10 +93,17 @@ export interface FlightModifiers {
  */
 export const MISSION_PACES = [1, 0.75, 0.5, 0.25, 0.1] as const;
 
-export type MissionPace = typeof MISSION_PACES[number];
+/** Faster than full, for the base season's warships (owner, 2026-12-03); `FUEL.boostShare` is what each burns. */
+export const BOOST_PACES = [1.5, 1.25] as const;
+
+export type BoostPace = typeof BOOST_PACES[number];
+export type MissionPace = typeof MISSION_PACES[number] | BoostPace;
+
+export const isBoostPace = (value: number): value is BoostPace =>
+  (BOOST_PACES as readonly number[]).includes(value);
 
 export const isMissionPace = (value: number): value is MissionPace =>
-  (MISSION_PACES as readonly number[]).includes(value);
+  isBoostPace(value) || (MISSION_PACES as readonly number[]).includes(value);
 
 /**
  * A STORED PACE READ BACK AS A RUNG. `missions.pace` is a plain number column; a value that is not
@@ -159,10 +166,11 @@ export const allowedPaces = (
   mods: FlightModifiers,
 ): readonly MissionPace[] => {
   if (!Number.isFinite(fleetTravelExact(dist, fleet, { ...mods, pace: 1 }))) return [];
-  return MISSION_PACES.filter(
+  const boosts: readonly MissionPace[] = PHYSICAL_HULLS.some((hull) => (fleet[hull] ?? 0) > 0) ? BOOST_PACES : [];
+  return [...boosts, ...MISSION_PACES.filter(
     (pace) => pace === 1
       || fleetTravelExact(dist, fleet, { ...mods, pace }) <= TRAVEL.pacedFlightCapMinutes,
-  );
+  )];
 };
 
 /**

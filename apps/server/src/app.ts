@@ -87,7 +87,6 @@ import { registerPolarRoutes } from './routes/polar.js';
 import { registerShopierRoutes } from './routes/shopier.js';
 import { registerV2ArmyRoutes } from './routes/v2/army.js';
 import { registerV2BaseRoutes } from './routes/v2/base.js';
-import { registerV2GalaxyRoutes } from './routes/v2/galaxy.js';
 import { registerV2RaidRoutes } from './routes/v2/raids.js';
 import { Presence } from './services/presence.js';
 import { Projections } from './services/projections.js';
@@ -631,7 +630,7 @@ export function buildApp(opts: BuildAppOptions): BuiltApp {
     registerPaddleRoutes(app, opts.env);
     registerPolarRoutes(app, opts.env);
     registerShopierRoutes(app, opts.env);
-    if (opts.env.ASTERA_ENGINE_MODE === 'v2') { registerV2BaseRoutes(app); registerV2ArmyRoutes(app); registerV2RaidRoutes(app); registerV2GalaxyRoutes(app); }
+    if (opts.env.ASTERA_ENGINE_MODE === 'v2') { registerV2BaseRoutes(app); registerV2ArmyRoutes(app); registerV2RaidRoutes(app); }
   });
 
   return {

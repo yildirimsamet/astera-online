@@ -1,67 +1,70 @@
-import { asc, count, eq, inArray, sql } from 'drizzle-orm';
-import { commandCenterLevel, settleDoc, starterBase, type BaseDoc } from '@astera/rules/base2d';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { baseDueAt, commandCenterLevel, settleDoc, starterBase, type BaseDoc } from '@astera/rules/base2d';
 import type { Clock } from '../../clock.js';
-import type { Db, Queryable, Tx } from '../../db/client.js';
-import { v2Bases, v2GemLedger } from '../../db/schema.js';
-import { GameError } from '../planet.js';
+import type { Db, Tx } from '../../db/client.js';
+import { planets, scheduledEvents, v2Bases, v2GemLedger } from '../../db/schema.js';
+import { publish } from '../../stream/bus.js';
+import { schedule } from '../../worker/queue.js';
+import { GameError, setBuildingLevel } from '../planet.js';
+import { enemyInOrbit } from './raidRules.js';
+import { seatCommander } from './seat.js';
+import { hydrate, readHome, storedDoc, writeHome, type Home } from './world.js';
 
 /**
- * A COMMANDER'S v2 BASE (plan §6.2, notebook §10.2f). The first read builds it — CoC's starting
- * village in the least crowded of the 64 sectors — and every read shows it settled to now. Reads
- * never write: production is worked out from `settledAt` the moment it is asked for (PE-09).
+ * A COMMANDER'S v2 BASE (plan §6.2, notebook §10.2f, §11 G1). The first read seats it on a world of the round
+ * galaxy (CoC's starting village), and every read shows it settled to now. Reads never write: production is
+ * worked out from `settledAt` the moment it is asked for (PE-09); what finishes by itself is written by the
+ * worker at its moment (`base_due`), so the galaxy knows a new ship at once.
  */
-export type BaseRow = typeof v2Bases.$inferSelect;
-const SECTORS = 8;
+export type BaseRow = typeof v2Bases.$inferSelect & { home: Home };
 
-/** Lock base rows in one order (account id ascending) so two-base transactions never deadlock (plan §6.2). */
-export const lockBases = (tx: Tx, ids: string[]) =>
-  tx.select().from(v2Bases).where(inArray(v2Bases.accountId, ids)).orderBy(asc(v2Bases.accountId)).for('update');
+/** Lock bases to change them: their worlds first (the galaxy's own order), then their rows, so two never deadlock (plan §6.2). */
+export async function lockBases(tx: Tx, accountIds: string[]): Promise<BaseRow[]> {
+  const worlds = await tx.select({ planetId: v2Bases.planetId }).from(v2Bases).where(inArray(v2Bases.accountId, accountIds)).orderBy(asc(v2Bases.planetId));
+  for (const { planetId } of worlds) await tx.select({ id: planets.id }).from(planets).where(eq(planets.id, planetId)).for('update');
+  const rows = await tx.select().from(v2Bases).where(inArray(v2Bases.accountId, accountIds)).orderBy(asc(v2Bases.accountId)).for('update');
+  const out: BaseRow[] = [];
+  for (const row of rows) out.push({ ...row, home: await readHome(tx, row.planetId) });
+  return out;
+}
+
+/** The whole base as the rules know it, at the moment the row was read. */
+export const docOf = (row: BaseRow): BaseDoc => hydrate(row.doc, row.home);
 
 export interface BaseView {
   km: number;
   trophies: number;
   shieldUntil: string | null;
   guardUntil: string | null;
-  sector: { x: number; y: number };
+  planetId: string;
   version: number;
   serverNow: number;
   doc: BaseDoc;
 }
 
-/** Bases a galaxy holds (a thousand commanders); the next one opens when every one is full. */
-export const GALAXY_SEATS = 1000;
-
-/** The first galaxy with room, and the emptiest sector of it (lowest index, y × 8 + x, on a tie). */
-async function quietSeat(q: Queryable): Promise<{ galaxy: number; sectorX: number; sectorY: number }> {
-  const held = await galaxiesOf(q);
-  const galaxy = held.find((g) => g.bases < GALAXY_SEATS)?.ordinal ?? (held.at(-1)?.ordinal ?? 0) + 1;
-  const rows = await q.select({ x: v2Bases.sectorX, y: v2Bases.sectorY, n: count() })
-    .from(v2Bases).where(eq(v2Bases.galaxy, galaxy)).groupBy(v2Bases.sectorX, v2Bases.sectorY);
-  const taken = new Map(rows.map((r) => [r.y * SECTORS + r.x, r.n]));
-  let best = 0;
-  for (let i = 1; i < SECTORS * SECTORS; i++) if ((taken.get(i) ?? 0) < (taken.get(best) ?? 0)) best = i;
-  return { galaxy, sectorX: best % SECTORS, sectorY: Math.floor(best / SECTORS) };
-}
-
-/** Every galaxy, and how many bases stand in it. */
-export async function galaxiesOf(q: Queryable): Promise<{ ordinal: number; bases: number }[]> {
-  return q.select({ ordinal: v2Bases.galaxy, bases: count() }).from(v2Bases).groupBy(v2Bases.galaxy).orderBy(asc(v2Bases.galaxy));
-}
-
-/** The commander's base row, built on first use; racing first reads all get the one row. */
+/** The commander's base, built on first use; racing first reads all get the one row. */
 export async function openBase(db: Db, accountId: string, clock: Clock): Promise<BaseRow> {
-  const found = await db.select().from(v2Bases).where(eq(v2Bases.accountId, accountId)).limit(1);
-  if (found[0]) return found[0];
-  return db.transaction(async (tx) => {
-    // One builder at a time picks a sector, so two new bases never count the same emptiest one.
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('v2_bases_sector'))`);
-    const seat = await quietSeat(tx);
-    await tx.insert(v2Bases).values({ accountId, doc: starterBase(clock.now().getTime()), ...seat })
-      .onConflictDoNothing();
-    const [row] = await tx.select().from(v2Bases).where(eq(v2Bases.accountId, accountId));
+  return await readBase(db, accountId) ?? db.transaction(async (tx) => {
+    // One builder at a time, so two new bases never take the same seat.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('v2_base'))`);
+    const found = await tx.select().from(v2Bases).where(eq(v2Bases.accountId, accountId));
+    if (found.length === 0) {
+      const now = clock.now();
+      const planetId = await seatCommander(tx, accountId, now);
+      await tx.insert(v2Bases).values({ accountId, planetId, doc: storedDoc(starterBase(now.getTime())) });
+    }
+    const [row] = await lockBases(tx, [accountId]);
     if (!row) throw new Error('v2 base vanished after insert');
     return row;
   });
+}
+
+/** One look at a base and its world at one instant, without locking either. */
+async function readBase(db: Db, accountId: string): Promise<BaseRow | null> {
+  return db.transaction(async (tx) => {
+    const [row] = await tx.select().from(v2Bases).where(eq(v2Bases.accountId, accountId));
+    return row ? { ...row, home: await readHome(tx, row.planetId) } : null;
+  }, { isolationLevel: 'repeatable read', accessMode: 'read only' });
 }
 
 export function baseView(row: BaseRow, now: number): BaseView {
@@ -70,10 +73,10 @@ export function baseView(row: BaseRow, now: number): BaseView {
     trophies: row.trophies,
     shieldUntil: row.shieldUntil?.toISOString() ?? null,
     guardUntil: row.guardUntil?.toISOString() ?? null,
-    sector: { x: row.sectorX, y: row.sectorY },
+    planetId: row.planetId,
     version: row.version,
     serverNow: now,
-    doc: settleDoc(row.doc, now),
+    doc: settleDoc(docOf(row), now),
   };
 }
 
@@ -83,33 +86,59 @@ export type BaseOp = (doc: BaseDoc, now: number) =>
 
 /** A locked base settled to now; the gems its cleared debris paid are a ledger line. */
 export async function settleRow(tx: Tx, row: BaseRow, now: Date): Promise<BaseDoc> {
-  const doc = settleDoc(row.doc, now.getTime());
+  const doc = settleDoc(docOf(row), now.getTime());
   const paid = doc.econ.gems - row.doc.econ.gems;
   if (paid !== 0) await tx.insert(v2GemLedger).values({ accountId: row.accountId, delta: paid, balance: doc.econ.gems, reason: 'OBSTACLE', at: now });
   return doc;
 }
 
 /**
- * One change to a base (plan §6.2): lock the row, refuse while a raid is landing on it (§4.3-6),
- * settle to now, run the rules `op`, write the document back. Every gem that moved is a ledger
- * line — the debris paid on settling (`OBSTACLE`), then the change itself (`reason`).
+ * Write a locked base back: the document to its row, resources and ships to its world, the Command Center's level
+ * to the world's Core, and the next moment something is done by itself to the queue.
  */
-export async function mutateBase(db: Db, accountId: string, clock: Clock, reason: string, op: BaseOp): Promise<BaseView> {
+export async function saveBase(tx: Tx, row: BaseRow, doc: BaseDoc, now: Date, set: Partial<typeof v2Bases.$inferInsert> = {}): Promise<BaseRow> {
+  const km = Math.max(1, commandCenterLevel(doc.econ));
+  await writeHome(tx, row.home, doc);
+  const [saved] = await tx.update(v2Bases).set({ ...set, doc: storedDoc(doc), km, version: row.version + 1, updatedAt: now })
+    .where(eq(v2Bases.accountId, row.accountId)).returning();
+  if (!saved) throw new Error('v2 base vanished on write');
+  if (km !== row.km) await setBuildingLevel(tx, row.planetId, 'CORE', km);
+  await tx.delete(scheduledEvents).where(and(eq(scheduledEvents.refId, row.planetId), eq(scheduledEvents.kind, 'base_due'), eq(scheduledEvents.status, 'pending')));
+  const due = baseDueAt(doc);
+  if (due !== null) await schedule(tx, { seasonId: row.home.seasonId, kind: 'base_due', refId: row.planetId, resolveAt: new Date(due) });
+  return { ...saved, home: await readHome(tx, row.planetId) };
+}
+
+/** `base_due`: something on the base is done; write it, so the galaxy holds it from this moment. */
+export async function settleBaseAt(db: Db, planetId: string, clock: Clock): Promise<void> {
+  await db.transaction(async (tx) => {
+    const [found] = await tx.select({ accountId: v2Bases.accountId }).from(v2Bases).where(eq(v2Bases.planetId, planetId));
+    const [row] = found ? await lockBases(tx, [found.accountId]) : [];
+    if (!row) return;
+    const now = clock.now();
+    await saveBase(tx, row, await settleRow(tx, row, now), now);
+    await publish(tx, row.home.playerId, 'build_complete');
+  });
+}
+
+/**
+ * One change to a base (plan §6.2): lock it, refuse while it is fought over (§4.3-6) — and a change of its layout while
+ * an enemy waits in orbit — settle to now, run the rules `op`, write it back. Every gem that moved is a ledger line — the debris paid on settling (`OBSTACLE`), then
+ * the change itself (`reason`).
+ */
+export async function mutateBase(db: Db, accountId: string, clock: Clock, reason: string, op: BaseOp, opts: { movesLayout?: boolean } = {}): Promise<BaseView> {
   await openBase(db, accountId, clock);
   return db.transaction(async (tx) => {
-    const [row] = await tx.select().from(v2Bases).where(eq(v2Bases.accountId, accountId)).for('update');
+    const [row] = await lockBases(tx, [accountId]);
     if (!row) throw new Error('v2 base vanished under lock');
     if (row.underAttackRaidId) throw new GameError('UNDER_ATTACK', 'Your base is under attack', 409);
+    if (opts.movesLayout && await enemyInOrbit(tx, accountId)) throw new GameError('ENEMY_IN_ORBIT', 'An enemy fleet is in orbit: the layout stays as it is', 409);
     const now = clock.now();
     const settled = await settleRow(tx, row, now);
     const r = op(settled, now.getTime());
     if (!r.ok) throw new GameError(r.code, `Refused: ${r.code}`, 409, r.params);
     const delta = r.doc.econ.gems - settled.econ.gems;
     if (delta !== 0) await tx.insert(v2GemLedger).values({ accountId, delta, balance: r.doc.econ.gems, reason, at: now });
-    const [saved] = await tx.update(v2Bases)
-      .set({ doc: r.doc, km: Math.max(1, commandCenterLevel(r.doc.econ)), version: row.version + 1, updatedAt: now })
-      .where(eq(v2Bases.accountId, accountId)).returning();
-    if (!saved) throw new Error('v2 base vanished on write');
-    return baseView(saved, now.getTime());
+    return baseView(await saveBase(tx, row, r.doc, now), now.getTime());
   });
 }

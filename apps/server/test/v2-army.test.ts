@@ -1,7 +1,5 @@
-import { eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { SHIPS, shipMaxHp } from '@astera/rules/base2d';
-import { v2Bases } from '../src/db/schema.js';
 import { baseViewSchema } from '../../web/src/api/v2Schemas.js';
 import { testDb } from './helpers.js';
 import { v2App } from './v2helpers.js';
@@ -20,15 +18,14 @@ describe('v2 army routes', () => {
     t = await v2App();
     me = await t.commander('Admiral');
     await me.call('GET', '/api/v2/base');
-    const [row] = await t.db.select().from(v2Bases).where(eq(v2Bases.accountId, me.id));
-    const doc = row!.doc;
-    await t.db.update(v2Bases).set({ doc: { ...doc,
-      econ: { ...doc.econ, resources: { ALLOY: 50_000, CRYSTAL: 50_000, DEUTERIUM: 0 },
-        buildings: [...doc.econ.buildings.map((b) => b.type === 'COMMAND_CENTER' ? { ...b, level: 2 } : b),
-          { id: 'sy', type: 'SHIPYARD', level: 1 }, { id: 'fh', type: 'FLEET_HANGAR', level: 1 }, { id: 'gb', type: 'GARRISON_BAY', level: 1 }] },
-      placed: { ...doc.placed, sy: { x: 9, y: 4 }, fh: { x: 12, y: 30 }, gb: { x: 30, y: 4 } },
+    await t.setHome(me, {
+      resources: { ALLOY: 50_000, CRYSTAL: 50_000 },
       army: [{ ship: 'SHIELD', level: 1, hpLost: shipMaxHp('SHIELD', 1) / 2 }, { ship: 'SWARM', level: 1, hpLost: 0 }],
-    } }).where(eq(v2Bases.accountId, me.id));
+      doc: (doc) => ({ ...doc,
+        econ: { ...doc.econ, buildings: [...doc.econ.buildings.map((b) => b.type === 'COMMAND_CENTER' ? { ...b, level: 2 } : b),
+          { id: 'sy', type: 'SHIPYARD', level: 1 }, { id: 'fh', type: 'FLEET_HANGAR', level: 1 }, { id: 'gb', type: 'GARRISON_BAY', level: 1 }] },
+        placed: { ...doc.placed, sy: { x: 9, y: 4 }, fh: { x: 12, y: 30 }, gb: { x: 30, y: 4 } } }),
+    });
   });
   afterEach(async () => { await t.close(); });
 

@@ -1,59 +1,59 @@
 import { eq, sql } from 'drizzle-orm';
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
-import { starterBase } from '@astera/rules/base2d';
-import { accounts, v2Bases, v2GemLedger, v2Raids } from '../src/db/schema.js';
-import { makeAccount, testDb, truncateAll } from './helpers.js';
+import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { accounts, missions, v2Bases, v2GemLedger, v2Raids } from '../src/db/schema.js';
+import { makeAccount, testDb } from './helpers.js';
+import { v2App } from './v2helpers.js';
 
 afterAll(async () => { await (await testDb()).close(); });
 
 /**
- * v2 STEP 3.2 (plan §6.1, notebook §10.2f). Migration 0276: one permanent base per account (the
- * whole base as a document, plus the columns other players' searches read), a gem ledger and the
- * raid row. The database itself refuses impossible values.
+ * v2 STEP 3.2 (plan §6.1) and the binding to the galaxy (notebook §11). One permanent base per account and per
+ * world, a gem ledger and the raid row of an attack. The database itself refuses impossible values.
  */
 describe('v2 core schema', () => {
-  beforeEach(async () => { await truncateAll((await testDb()).db); });
+  let t: Awaited<ReturnType<typeof v2App>>;
+  beforeEach(async () => { t = await v2App(); });
+  afterEach(async () => { await t.close(); });
+  const founded = async (name: string) => {
+    const who = await t.commander(name);
+    await who.call('GET', '/api/v2/base');
+    return { who, row: await t.row(who) };
+  };
 
-  const base = async (accountId: string) => (await testDb()).db.insert(v2Bases).values({
-    accountId, doc: starterBase(0), sectorX: 3, sectorY: 4,
-  }).returning();
-
-  it('keeps one base per account with KM 1, 0 trophies, no shield by default, and the document intact', async () => {
-    const { db } = await testDb();
-    const a = await makeAccount(db, 'Base');
-    const [row] = await base(a.id);
+  it('keeps one base per account and per world, with KM 1, 0 trophies and no shield by default', async () => {
+    const { row } = await founded('Base');
     expect(row).toMatchObject({ km: 1, trophies: 0, shieldUntil: null, guardUntil: null, underAttackRaidId: null, version: 0 });
-    expect(row!.doc).toEqual(starterBase(0));
-    await expect(base(a.id)).rejects.toThrow();
+    const other = await makeAccount(t.db, 'Other');
+    await expect(t.db.insert(v2Bases).values({ accountId: row.accountId, planetId: row.planetId, doc: row.doc })).rejects.toThrow();
+    await expect(t.db.insert(v2Bases).values({ accountId: other.id, planetId: row.planetId, doc: row.doc })).rejects.toThrow();
   });
 
-  it('refuses an impossible KM, a negative trophy count, a sector off the grid', async () => {
-    const { db } = await testDb();
-    const a = await makeAccount(db, 'Bad');
-    await base(a.id);
-    for (const set of [{ km: 0 }, { km: 11 }, { trophies: -1 }, { sectorX: 8 }, { sectorY: -1 }]) {
-      await expect(db.update(v2Bases).set(set).where(eq(v2Bases.accountId, a.id))).rejects.toThrow();
+  it('refuses an impossible KM and a negative trophy count', async () => {
+    const { row } = await founded('Bad');
+    for (const set of [{ km: 0 }, { km: 11 }, { trophies: -1 }]) {
+      await expect(t.db.update(v2Bases).set(set).where(eq(v2Bases.accountId, row.accountId))).rejects.toThrow();
     }
   });
 
-  it('a raid row takes only the known states and flight times; its base and ledger go with the account', async () => {
-    const { db } = await testDb();
-    const atk = await makeAccount(db, 'Atk');
-    const def = await makeAccount(db, 'Def');
-    await base(atk.id);
-    await base(def.id);
-    const raid = (over: Partial<typeof v2Raids.$inferInsert>) => db.insert(v2Raids).values({
-      attackerAccountId: atk.id, defenderAccountId: def.id, status: 'IN_FLIGHT', flightSec: 60, seed: 1,
-      launchedAt: new Date(0), arrivesAt: new Date(60_000), fleet: [], ...over,
+  it('a raid row belongs to one attack and takes only the known states', async () => {
+    const [atk, def] = [await founded('Atk'), await founded('Def')];
+    const { home } = { home: (await t.db.execute<{ player_id: string; season_id: string }>(sql`select player_id, season_id from planets where id = ${atk.row.planetId}`))[0]! };
+    const [mission] = await t.db.insert(missions).values({ seasonId: home.season_id, kind: 'attack', ownerPlayerId: home.player_id, originPlanetId: atk.row.planetId,
+      targetPlanetId: def.row.planetId, fleet: { SWARM: 1 }, distance: 1, fuelPaid: 0, departAt: new Date(0), arriveAt: new Date(60_000) }).returning();
+    const raid = () => t.db.insert(v2Raids).values({
+      missionId: mission!.id, attackerAccountId: atk.row.accountId, defenderAccountId: def.row.accountId, status: 'ORBIT_READY', seed: 1,
+      arrivesAt: new Date(60_000), orbitExpiresAt: new Date(120_000), fleet: [],
     }).returning();
-    const [ok] = await raid({});
-    expect(ok).toMatchObject({ engineVersion: 'v2.1', status: 'IN_FLIGHT', commands: [] });
-    await expect(raid({ flightSec: 120 })).rejects.toThrow();
-    await expect(db.execute(sql`update v2_raids set status = 'LOST' where id = ${ok!.id}`)).rejects.toThrow();
-    await db.insert(v2GemLedger).values({ accountId: atk.id, delta: -250, balance: 250, reason: 'BUILDER_DOCK', at: new Date(0) });
-    await db.delete(accounts).where(eq(accounts.id, atk.id));
-    expect(await db.select().from(v2Bases).where(eq(v2Bases.accountId, atk.id))).toEqual([]);
-    expect(await db.select().from(v2GemLedger)).toEqual([]);
-    expect(await db.select().from(v2Raids)).toEqual([]);
+    const [ok] = await raid();
+    expect(ok).toMatchObject({ engineVersion: 'v2.1', status: 'ORBIT_READY', commands: [] });
+    await expect(raid()).rejects.toThrow();
+    await expect(t.db.execute(sql`update v2_raids set status = 'IN_FLIGHT' where id = ${ok!.id}`)).rejects.toThrow();
+  });
+
+  it('a commander’s gem ledger goes with the account', async () => {
+    const a = await makeAccount(t.db, 'Gone');
+    await t.db.insert(v2GemLedger).values({ accountId: a.id, delta: -250, balance: 250, reason: 'BUILDER_DOCK', at: new Date(0) });
+    await t.db.delete(accounts).where(eq(accounts.id, a.id));
+    expect(await t.db.select().from(v2GemLedger)).toEqual([]);
   });
 });

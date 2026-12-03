@@ -1,7 +1,13 @@
+import { eq } from 'drizzle-orm';
 import { pino } from 'pino';
+import type { ArmyShip, BaseDoc, StoredResource } from '@astera/rules/base2d';
 import { buildApp } from '../src/app.js';
 import { TokenService } from '../src/auth/tokens.js';
 import { FixedClock } from '../src/clock.js';
+import { v2Bases } from '../src/db/schema.js';
+import { lockBases, saveBase, settleRow } from '../src/services/v2/base.js';
+import { EventWorker } from '../src/worker/loop.js';
+import { baseViewSchema } from '../../web/src/api/v2Schemas.js';
 import { makeAccount, testDb, testEnv, truncateAll } from './helpers.js';
 
 /** A v2 server on an emptied test database, a fixed clock, and accounts to call it as. */
@@ -20,5 +26,24 @@ export async function v2App(start = new Date('2026-12-02T00:00:00.000Z')) {
     return { id: account.id, call };
   };
   const later = (ms: number) => { clock.set(new Date(clock.now().getTime() + ms)); };
-  return { db, clock, app: built.app, close: built.close, commander, later };
+  /** Put a commander's base in a given state, through the same door every order uses. */
+  const setHome = async (who: { id: string }, to: { doc?: (doc: BaseDoc) => BaseDoc; army?: ArmyShip[]; resources?: Partial<Record<StoredResource, number>> }) => {
+    await db.transaction(async (tx) => {
+      const [row] = await lockBases(tx, [who.id]);
+      if (!row) throw new Error('no base yet');
+      const doc = await settleRow(tx, row, clock.now());
+      const next = to.doc?.(doc) ?? doc;
+      await saveBase(tx, row, { ...next, army: to.army ?? next.army, econ: { ...next.econ, resources: { ...next.econ.resources, ...to.resources } } }, clock.now());
+    });
+  };
+  type Commander = Awaited<ReturnType<typeof commander>>;
+  const row = async (who: { id: string }) => {
+    const [found] = await db.select().from(v2Bases).where(eq(v2Bases.accountId, who.id));
+    if (!found) throw new Error('no base yet');
+    return found;
+  };
+  const view = async (who: Commander) => baseViewSchema.parse((await who.call('GET', '/api/v2/base')).json());
+  /** One worker pass: everything due now is done. */
+  const tick = () => new EventWorker(db, clock, { pollMs: 1000, batch: 100, staleMinutes: 5, engineMode: 'v2' }, pino({ level: 'silent' })).tick();
+  return { db, clock, setHome, row, view, tick, app: built.app, close: built.close, commander, later };
 }

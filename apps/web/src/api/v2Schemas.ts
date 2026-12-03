@@ -29,13 +29,15 @@ export const baseDocSchema: z.ZodType<BaseDoc, z.ZodTypeDef, unknown> = z.object
   garrison: z.array(armyShip),
   garrisonPosture: z.enum(['DEFEND', 'HOLD']),
   clanHangar: z.array(armyShip),
+  away: z.record(ship, z.number()).optional(),
 });
 export const baseViewSchema = z.object({
   km: z.number(),
   trophies: z.number(),
   shieldUntil: z.string().nullable(),
   guardUntil: z.string().nullable(),
-  sector: z.object({ x: z.number(), y: z.number() }),
+  /** The world it stands on. */
+  planetId: z.string(),
   version: z.number(),
   serverNow: z.number(),
   doc: baseDocSchema,

@@ -1,3 +1,6 @@
+import { landOnBase } from '../services/v2/homecoming.js';
+import { openOrbit } from '../services/v2/raids.js';
+import { settleBaseAt } from '../services/v2/base.js';
 import { z } from 'zod';
 import { MOON_LOCATION, PLANET_LOCATION } from '../services/unitLocation.js';
 import { prepareBattleReplay, persistBattleReplay } from '../services/battleReplay.js';
@@ -7,6 +10,7 @@ import { commanderPvpBalance } from '../services/pvpBalance.js';
 import { and, asc, eq, inArray, isNotNull, isNull, lte, ne, sql } from 'drizzle-orm';
 import {
   activeBattleFleet,
+  baseApplies,
   FAULT,
   PROBE,
   defendedTransfer,
@@ -354,6 +358,8 @@ export const onMissionArrival: Handler = async ({ db, clock, adminUsernames = ne
 
   await db.transaction(async (tx) => {
     const season = await lockSeason(tx, event.seasonId);
+    // An attack on a base is not fought on arrival: the fleet takes up orbit and stays a flight until it is.
+    if (baseApplies(season.rulesetVersion) && await openOrbit(tx, missionId, event.resolveAt)) return;
     const mission = await claimMission(tx, missionId, event.resolveAt);
     if (!mission) return; // already resolved, or this queue row was superseded
 
@@ -1910,10 +1916,11 @@ async function settleReturn(
     AY S34: HOME TO THE BODY IT LEFT. A wing that left from the moon lands back on it while the moon stands,
     its dock has room and the world is still the commander's; anything else comes down on the planet.
   */
-  const toMoon = landingBodyOf(mission) === 'MOON' && destinationPlanetId === homePlanetId
+  const onBase = baseApplies(rulesetVersion);
+  const toMoon = !onBase && landingBodyOf(mission) === 'MOON' && destinationPlanetId === homePlanetId
     && await landOnMoon(tx, { planetId: destinationPlanetId, ownerPlayerId: mission.ownerPlayerId, fleet: returning, damage: flown.damage, at });
   // The Repair Station judges whatever the wing carried out of its battle. Kalıcı gemi hasarı.
-  const dockReport = toMoon ? { autoRepaired: [], docked: [] } : await landShips(tx, {
+  const dockReport = toMoon || onBase ? { autoRepaired: [], docked: [] } : await landShips(tx, {
     planetId: destinationPlanetId,
     ownerPlayerId: mission.ownerPlayerId,
     fleet: returning,
@@ -1922,7 +1929,8 @@ async function settleReturn(
     radiationAt: mission.arriveAt,
   });
 
-  const landedLoot = carried.loot ? await allocateClanLoot(tx, { ...flown, loot: carried.loot }, at) : null;
+  const landedLoot = onBase ? await landOnBase(tx, destinationPlanetId, returning, flown.damage, carried.loot, at)
+    : carried.loot ? await allocateClanLoot(tx, { ...flown, loot: carried.loot }, at) : null;
   /**
    * AND THE WRECK THE COLLECTORS LIFTED, WHOLE. D200.
    *
@@ -1931,7 +1939,7 @@ async function settleReturn(
    * the flying commander's and lands in their store beside the loot.
    */
   const salvage = carried.salvage;
-  if (landedLoot || salvage) {
+  if (!onBase && (landedLoot || salvage)) {
     await tx
       .update(planets)
       .set({
@@ -3378,6 +3386,10 @@ export const HANDLERS: Partial<Record<EventRow['kind'], Handler>> = {
   unknown_signal_return: async ({ db, clock }, event) => {
     if (!event.refId) throw new Error('unknown_signal_return without signal');
     await db.transaction(tx => resolveUnknownSignalReturn(tx, event.refId!, clock));
+  },
+  base_due: async ({ db, clock }, event) => {
+    if (!event.refId) throw new Error('base_due without a world');
+    await settleBaseAt(db, event.refId, clock);
   },
   radiation_bomb_arrival: onRadiationBombArrival,
   radiation_bomb_intercept: onRadiationBombIntercept,

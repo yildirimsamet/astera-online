@@ -15,15 +15,6 @@ export interface ProbeReport {
   loot: Record<StoredResource, number>;
   guns: { type: BaseItemType; level: number; count: number }[];
 }
-/** Alloy, by the sender's Command Center: CoC's price for a look at a village (`townhall_levels.csv` AttackCost, 18.350.7). */
-const COST: readonly number[] = [5, 10, 50, 100, 150, 250, 350, 550, 750, 900];
-/** Probes one commander may have on their way at once. */
-export const PROBE_LIMIT = 3;
-
-export const probeCost = (km: number): number => COST[Math.min(COST.length, Math.max(1, km)) - 1]!;
-/** Twice as fast as a fleet. */
-export const probeSeconds = (flightSec: number): number => flightSec / 2;
-
 const GUNS: ReadonlySet<string> = new Set(Object.entries(COC_BUILDINGS).flatMap(([type, b]) => (b.combat && !b.combat.hidden ? [type] : [])));
 
 export function probeReport(doc: BaseDoc, senderKm: number): ProbeReport {

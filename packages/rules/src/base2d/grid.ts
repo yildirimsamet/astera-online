@@ -1,5 +1,5 @@
 import { COC_BUILDINGS, COC_COUNTS_PER_KM, COC_TRAPS, type CocBuildingId, type CocTrapId } from './cocData.generated.js';
-import { GARRISON_BAY_FOOTPRINT, GARRISON_BAY_LEVELS } from './asteraBuildings.js';
+import { DEUTERIUM_DRILL_FROM_KM, GARRISON_BAY_FOOTPRINT, GARRISON_BAY_LEVELS } from './asteraBuildings.js';
 
 /**
  * THE BASE FIELD (v2 plan §3.1). 42×42 whole tiles: a 36×36 build area on tiles 3..38 inside a
@@ -42,7 +42,8 @@ const sizeOf = (item: PlacedItem): number => item.kind === 'OBSTACLE' ? item.siz
 /** How many of a type a Command Center level allows (0 before it unlocks). */
 export function limitAt(type: BaseItemType, km: number): number {
   if (type === 'GARRISON_BAY') return km >= GARRISON_BAY_LEVELS[0]!.km ? 1 : 0;
-  return COC_COUNTS_PER_KM[km]?.[type] ?? 0;
+  const allowed = COC_COUNTS_PER_KM[km]?.[type] ?? 0;
+  return type === 'DEUTERIUM_DRILL' && km >= DEUTERIUM_DRILL_FROM_KM ? Math.max(1, allowed) : allowed;
 }
 
 /**

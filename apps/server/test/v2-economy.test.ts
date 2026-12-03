@@ -101,14 +101,10 @@ describe('v2 base economy', () => {
   });
 
   it('raises a row of walls in one call, all or none (comparison row 21)', async () => {
-    const [row] = await t.db.select().from(v2Bases).where(eq(v2Bases.accountId, me.id));
-    const doc = row!.doc;
-    await t.db.update(v2Bases).set({ doc: { ...doc,
-      econ: { ...doc.econ, resources: { ALLOY: 2_500, CRYSTAL: 0, DEUTERIUM: 0 },
-        buildings: [...doc.econ.buildings.map((b) => b.type === 'COMMAND_CENTER' ? { ...b, level: 2 } : b),
-          { id: 'w1', type: 'ENERGY_WALL', level: 1 }, { id: 'w2', type: 'ENERGY_WALL', level: 1 }] },
-      placed: { ...doc.placed, w1: { x: 2, y: 2 }, w2: { x: 3, y: 2 } },
-    } }).where(eq(v2Bases.accountId, me.id));
+    await t.setHome(me, { resources: { ALLOY: 2_500, CRYSTAL: 0 }, doc: (doc) => ({ ...doc,
+      econ: { ...doc.econ, buildings: [...doc.econ.buildings.map((b) => b.type === 'COMMAND_CENTER' ? { ...b, level: 2 } : b),
+        { id: 'w1', type: 'ENERGY_WALL', level: 1 }, { id: 'w2', type: 'ENERGY_WALL', level: 1 }] },
+      placed: { ...doc.placed, w1: { x: 2, y: 2 }, w2: { x: 3, y: 2 } } }) });
     await refused('/api/v2/base/upgrade-row', { ids: ['w1', 'cc'] }, 'NOT_A_WALL');
     expect((await me.call('POST', '/api/v2/base/upgrade-row', { ids: [] })).statusCode).toBe(400);
     expect((await me.call('POST', '/api/v2/base/upgrade-row', { ids: Array.from({ length: 43 }, (_, i) => `w${String(i)}`) })).statusCode).toBe(400);

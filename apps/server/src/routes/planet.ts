@@ -10,6 +10,7 @@ import {
   SHIP_DAMAGE,
   FEATURE_FLAGS,
   type HullId,
+  BOOST_PACES,
 } from '@astera/rules';
 import { and, eq } from 'drizzle-orm';
 import { planets, players } from '../db/schema.js';
@@ -123,7 +124,7 @@ const launchBody = z.object({
    * have to be kept in step with it and would give the same answer for "not a rung" and "too slow
    * for this distance".
    */
-  pace: z.number().positive().max(1).optional(),
+  pace: z.number().positive().max(BOOST_PACES[0]).optional(),
   expectedHonorTier: z.union([z.literal(-4), z.literal(-3), z.literal(-2), z.literal(-1), z.literal(0), z.literal(1), z.literal(2)]).optional(),
 }).strict();
 

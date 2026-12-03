@@ -50,6 +50,8 @@ export interface BaseDoc {
   garrisonPosture: Posture;
   /** Ships clan-mates sent to the Clan Hangar. */
   clanHangar: ArmyShip[];
+  /** Ships out flying: they keep their place in the hangars. Read from the galaxy, never stored. */
+  away?: Partial<Record<ShipType, number>>;
 }
 export type LayoutItem = PlacedItem & { level: number };
 export type PlaceRefusal = UpgradeRefusal | 'BAD_PLACE';
@@ -63,12 +65,14 @@ const START: readonly { id: string; type: BaseItemType; x: number; y: number }[]
 ];
 const DEBRIS: readonly [number, number, string][] = [[5, 6, 'DEBRIS'], [33, 8, 'WRECK'], [8, 31, 'ICE_SHARD'], [30, 33, 'DEBRIS'], [12, 14, 'SPORE'], [28, 27, 'WRECK'], [4, 20, 'ASTEROID'], [35, 24, 'DEBRIS']];
 
-/** A new commander's base: Clash of Clans' starting village (CoC start resources, our 500 gems). */
+/** Fuel for a new commander's first raids (owner 2026-12-03: flights burn deuterium). */
+const STARTING_DEUTERIUM = 50;
+/** A new commander's base: Clash of Clans' starting village (CoC start resources, our 500 gems and fuel). */
 export function starterBase(now: number): BaseDoc {
   return {
     econ: {
       buildings: START.map((s) => ({ id: s.id, type: s.type, level: 1 })),
-      resources: { ALLOY: COC_GLOBALS.STARTING_GOLD, CRYSTAL: COC_GLOBALS.STARTING_ELIXIR, DEUTERIUM: 0 },
+      resources: { ALLOY: COC_GLOBALS.STARTING_GOLD, CRYSTAL: COC_GLOBALS.STARTING_ELIXIR, DEUTERIUM: STARTING_DEUTERIUM },
       gems: STARTING_GEMS,
       boostUntil: 0,
       settledAt: now,
@@ -157,6 +161,15 @@ export function settleDoc(input: BaseDoc, now: number): BaseDoc {
     obstacles: doc.obstacles.filter((o) => !gone.has(o.id)),
     obstaclesCleared: doc.obstaclesCleared + done.length,
   };
+}
+
+/** The next moment something on a settled base is done by itself; null when nothing is under way. */
+export function baseDueAt(doc: BaseDoc): number | null {
+  const at = [
+    ...doc.econ.buildings.map((b) => b.upgradeEndsAt), ...doc.training.map((q) => q.readyAt),
+    doc.researching?.endsAt, doc.repair?.endsAt,
+  ].filter((v) => v !== undefined);
+  return at.length === 0 ? null : Math.min(...at);
 }
 
 /** Send a builder to clear a piece of debris (CoC: costs, takes time, needs an idle builder). */

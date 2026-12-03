@@ -62,7 +62,7 @@ describe('base2d settle', () => {
   });
 
   it('storage holds what the Command Center and the storages hold; collecting fills it and keeps the rest', () => {
-    expect(storageCapacity(base())).toEqual({ ALLOY: 2500, CRYSTAL: 1000, DEUTERIUM: 0 });
+    expect(storageCapacity(base())).toEqual({ ALLOY: 2500, CRYSTAL: 1000, DEUTERIUM: 100 });
     const full = settleBaseAt(base([], { resources: { ALLOY: 2000, CRYSTAL: 0, DEUTERIUM: 0 } }), T0 + 4 * H);
     const after = collect(full, 'm1');
     expect(after.resources.ALLOY).toBe(2500);

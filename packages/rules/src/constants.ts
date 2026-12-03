@@ -2023,6 +2023,8 @@ export const FUEL = {
   laneShare: { HOSTILE: 1, HOMEWARD: 0.5 } as const,
   /** Owner, 2026-10-11: save half the speed reduction; 50% speed saves 25% before leg rounding. */
   paceDiscountShare: 0.5,
+  /** What a hurried fleet burns (owner, 2026-12-03: "ek döteryum tüketen seçenekler"); to be calibrated in play. */
+  boostShare: { 1.25: 1.6, 1.5: 2.3 } as const,
   /**
    * WHAT A UNIT OF HULL VALUE COSTS TO MOVE. D195, owner instruction, replacing
    * D153's tier ladder outright.

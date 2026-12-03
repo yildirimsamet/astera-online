@@ -20,9 +20,9 @@ const obstacleParams = z.object({ id });
 
 /** v2 base routes (plan §6.2); registered only on a v2 server. Every mutation answers with the new view. */
 export function registerV2BaseRoutes(app: FastifyInstance): void {
-  const change = async (accountId: string, reason: string, op: BaseOp) => {
+  const change = async (accountId: string, reason: string, op: BaseOp, opts: { movesLayout?: boolean }) => {
     await settleMyRaids(app.db, accountId, app.clock);
-    return mutateBase(app.db, accountId, app.clock, reason, op);
+    return mutateBase(app.db, accountId, app.clock, reason, op, opts);
   };
 
   app.get('/api/v2/base', { preHandler: requireAuth }, async (req) => {
@@ -34,7 +34,7 @@ export function registerV2BaseRoutes(app: FastifyInstance): void {
   const command = (url: string, reason: string, parse: (req: FastifyRequest) => BaseCommand) => {
     app.post(url, { preHandler: requireAuth }, async (req) => {
       const cmd = parse(req);
-      return change(req.accountId!, reason, (doc, now) => applyCommand(doc, cmd, now));
+      return change(req.accountId!, reason, (doc, now) => applyCommand(doc, cmd, now), { movesLayout: cmd.kind === 'MOVE' || cmd.kind === 'LAYOUT' });
     });
   };
   command('/api/v2/base/place', 'PLACE', (req) => ({ kind: 'PLACE', ...placeBody.parse(req.body) }));

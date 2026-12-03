@@ -541,6 +541,14 @@ export const PHYSICAL_ROUND_TRIP: Readonly<Record<PhysicalHullId, number>> = {
 };
 
 /**
+ * HOW FAST THE EIGHT FLY (owner 2026-12-03: the farthest world 15–25 minutes away). The slowest, across the whole
+ * galaxy, takes 22; the swiftest 12; a neighbour is about a minute. To be calibrated in play.
+ */
+export const PHYSICAL_SPEED: Readonly<Record<PhysicalHullId, number>> = {
+  SWARM: 920, ASSASSIN: 860, SNIPER: 680, BOMBER: 640, EMP: 620, VORTEX: 580, REPAIR: 560, SHIELD: 480,
+};
+
+/**
  * HANGAR ROOM IS COUNTED IN BODIES, NOT IN WORTH. Owner decisions 2026-11-27: one capacity
  * rule (the live Hangar) and roughly 200 ships per world at Hangar 10.
  *
@@ -577,7 +585,7 @@ function profilePhysicalHull(live: Hull, id: PhysicalHullId): ProfileHull {
     ...live,
     atk: Math.round(power * 0.52),
     hp: Math.round(power / 0.52),
-    speed: profileFlightSpeed(roundTrip) * FLEET_SPEED_FACTOR,
+    speed: PHYSICAL_SPEED[id],
     cargo: Math.round((PHYSICAL_HOLD * roundTrip) / PIVOT_ROUND_TRIP / (id === 'SWARM' ? SWARM_PACK : 1)),
     bulk: PHYSICAL_BERTH,
     workMinutes: (PHYSICAL_WORK_PER_1000 * value) / 1000,

@@ -1,3 +1,4 @@
+import { assertBaseRaid } from './v2/raidRules.js';
 import { bodyLocation } from './unitLocation.js';
 import { dispatchProvenance } from './commandOrigin.js';
 import { and, eq, gt, sql } from 'drizzle-orm';
@@ -27,6 +28,7 @@ import {
   missionSuppressesRadarWarning,
   type CapsuleId,
   type WorldBody,
+  baseApplies,
 } from '@astera/rules';
 import { addMinutes, type Clock } from '../clock.js';
 import type { Db, Tx } from '../db/client.js';
@@ -306,7 +308,9 @@ export async function launchAttack(
      * none to charge — a caretaker world is scenery with a garrison, and settling
      * is not the reaching-out this rule is about.
      */
-    await assertAttackProtections(tx, {
+    const onBase = baseApplies(origin.rulesetVersion);
+    if (onBase) await assertBaseRaid(tx, originPlanetId, targetPlanetId, origin.now);
+    else await assertAttackProtections(tx, {
       attackerPlayerId: me.id,
       defenderPlayerId: target.kind === 'NEUTRAL' ? null : (them?.id ?? null),
       now: origin.now,
@@ -340,7 +344,7 @@ export async function launchAttack(
      * `lib/band.ts` disables the launch when the disc already proves the refusal.
      */
     let preparedClanAttack: Awaited<ReturnType<typeof prepareClanAttack>> | null = null;
-    if (target.kind !== 'NEUTRAL' && them) {
+    if (!onBase && target.kind !== 'NEUTRAL' && them) {
       const { attackerPeak, defenderPeak } = await assertTierBand(tx, me.id, them.id);
       await assertPersonalRaidAvailable(tx, {
         attackerPlayerId: me.id, defenderPlayerId: them.id,
@@ -443,7 +447,8 @@ export async function launchAttack(
     const arriveAt = addMinutes(origin.now, oneWay);
     // Nothing hostile lands in a planned maintenance window (F0.9, K7).
     await assertLandsOutsideMaintenance(tx, [arriveAt]);
-    const resolveAt = new Date(engagementEndsAt(arriveAt.getTime()));
+    // A fleet takes up orbit over a base the moment it arrives; any other raid is settled after its engagement.
+    const resolveAt = onBase ? arriveAt : new Date(engagementEndsAt(arriveAt.getTime()));
     // Home at the same pace it went out (owner, 2026-10-06): the round trip is two equal legs.
     const homeward = fleetTravelExact(dist, requested, { ...mods, pace: chosenPace }) * escortTime;
     const homeAt = addMinutes(resolveAt, homeward);

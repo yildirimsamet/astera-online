@@ -1,5 +1,5 @@
 import { COC_BUILDINGS, COC_TRAPS, type CocLevel } from './cocData.generated.js';
-import { GARRISON_BAY_LEVELS } from './asteraBuildings.js';
+import { COMMAND_CENTER_LEVELS, DEUTERIUM_DRILL_LEVELS, GARRISON_BAY_LEVELS } from './asteraBuildings.js';
 import { freeBuilders, speedUpGems } from './gems.js';
 import { isTrap, type BaseItemType } from './grid.js';
 
@@ -41,7 +41,9 @@ const COLLECTS: Partial<Record<BaseItemType, StoredResource>> = {
 
 export function levelsOf(type: BaseItemType): readonly CocLevel[] {
   if (isTrap(type)) return COC_TRAPS[type].levels;
-  return type === 'GARRISON_BAY' ? GARRISON_BAY_LEVELS : COC_BUILDINGS[type].levels;
+  if (type === 'GARRISON_BAY') return GARRISON_BAY_LEVELS;
+  if (type === 'COMMAND_CENTER') return COMMAND_CENTER_LEVELS;
+  return type === 'DEUTERIUM_DRILL' ? DEUTERIUM_DRILL_LEVELS : COC_BUILDINGS[type].levels;
 }
 const at = (b: BaseBuilding, level = b.level): CocLevel | undefined => levelsOf(b.type)[level - 1];
 

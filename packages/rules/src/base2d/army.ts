@@ -1,5 +1,5 @@
 import { COC_TROOPS } from './cocData.generated.js';
-import { SHIPS, armyCapacity, garrisonCapacity, researchStep, type ShipType } from './ships.js';
+import { SHIPS, armyCapacity, housingOf, garrisonCapacity, researchStep, type ShipType } from './ships.js';
 import type { BaseBuildingType } from './grid.js';
 import type { BaseState, StoredResource } from './settle.js';
 import type { ArmyShip, BaseDoc } from './doc.js';
@@ -30,9 +30,9 @@ export const researchLevel = (doc: BaseDoc, ship: ShipType): number => doc.resea
 const builtLevel = (econ: BaseState, type: BaseBuildingType): number =>
   Math.max(0, ...econ.buildings.filter((b) => b.type === type).map((b) => b.level));
 const housing = (ships: readonly { ship: ShipType }[]): number => ships.reduce((n, s) => n + SHIPS[s.ship].housing, 0);
-/** Room the Fleet Hangars still have: trained, queued and docked ships all live there. */
+/** Room the Fleet Hangars still have: trained, flying, queued and docked ships all live there. */
 const armyRoom = (doc: BaseDoc): number =>
-  armyCapacity(doc.econ.buildings) - housing(doc.army) - housing(doc.training) - housing(doc.repair?.ships ?? []);
+  armyCapacity(doc.econ.buildings) - housing(doc.army) - housingOf(doc.away ?? {}) - housing(doc.training) - housing(doc.repair?.ships ?? []);
 const pay = (econ: BaseState, resource: StoredResource, amount: number): BaseState =>
   ({ ...econ, resources: { ...econ.resources, [resource]: econ.resources[resource] - amount } });
 

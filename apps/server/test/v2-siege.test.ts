@@ -1,12 +1,9 @@
-import { eq } from 'drizzle-orm';
-import { pino } from 'pino';
+import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { deployMask, settleDoc, type ArmyShip, type BaseDoc, type LayoutItem } from '@astera/rules/base2d';
+import { deployMask, storageCapacity, type ArmyShip, type BaseDoc, type LayoutItem } from '@astera/rules/base2d';
 import { createSiege, queueDrops, sampleKm5Base, sampleKm5Garrisons, siegeResult, stepSiege, validateDrops } from '@astera/rules/siege2d';
-import { v2Bases, v2Raids } from '../src/db/schema.js';
-import { EventWorker } from '../src/worker/loop.js';
-import { baseViewSchema } from '../../web/src/api/v2Schemas.js';
+import { missions, planets, v2Raids } from '../src/db/schema.js';
 import { testDb } from './helpers.js';
 import { v2App } from './v2helpers.js';
 
@@ -41,8 +38,7 @@ function km5Doc(base: BaseDoc): BaseDoc {
   const held = sampleKm5Garrisons();
   return {
     ...base,
-    econ: { ...base.econ, buildings: items.filter((i) => i.kind !== 'OBSTACLE').map((i) => ({ id: i.id, type: i.type, level: i.level })),
-      resources: { ALLOY: 150_000, CRYSTAL: 150_000, DEUTERIUM: 0 } },
+    econ: { ...base.econ, buildings: items.filter((i) => i.kind !== 'OBSTACLE').map((i) => ({ id: i.id, type: i.type, level: i.level })) },
     placed: Object.fromEntries(items.map((i) => [i.id, { x: i.x, y: i.y }])),
     obstacles: [],
     garrison: held.find((g) => g.buildingId === 'gb')!.ships,
@@ -61,7 +57,6 @@ describe('v2 live raid: scout, commit, finish, resolve', () => {
   let atk: Commander;
   let def: Commander;
   let raidId: string;
-  const row = async (who: Commander) => (await t.db.select().from(v2Bases).where(eq(v2Bases.accountId, who.id)))[0]!;
   const post = (who: Commander, path: string, body?: object) => who.call('POST', `/api/v2/raids/${raidId}/${path}`, body);
 
   beforeEach(async () => {
@@ -70,15 +65,20 @@ describe('v2 live raid: scout, commit, finish, resolve', () => {
     def = await t.commander('Keeper');
     await atk.call('GET', '/api/v2/base');
     await def.call('GET', '/api/v2/base');
-    await t.db.update(v2Bases).set({ doc: km5Doc((await row(def)).doc), km: 5 }).where(eq(v2Bases.accountId, def.id));
-    await t.db.update(v2Bases).set({ doc: { ...(await row(atk)).doc, army: ARMY } }).where(eq(v2Bases.accountId, atk.id));
-    const launched = await atk.call('POST', '/api/v2/raids/launch', { targetId: def.id, ships: { SHIELD: 4, SNIPER: 8, BOMBER: 3 } });
+    await t.setHome(def, { doc: km5Doc, resources: { ALLOY: 150_000, CRYSTAL: 150_000 } });
+    await t.setHome(atk, { doc: (doc) => ({ ...doc, research: { SHIELD: 2, SNIPER: 2, BOMBER: 2 } }), army: ARMY, resources: { DEUTERIUM: 100 } });
+    await t.db.update(planets).set({ x: 0, y: 0, z: 0 }).where(eq(planets.id, (await t.row(atk)).planetId));
+    await t.db.update(planets).set({ x: 900, y: 0, z: 0 }).where(eq(planets.id, (await t.row(def)).planetId));
+    const launched = await atk.call('POST', '/api/fleet/launch', { targetPlanetId: (await t.row(def)).planetId, fleet: { SHIELD: 4, SNIPER: 8, BOMBER: 3 } });
     expect(launched.statusCode, launched.body).toBe(200);
-    raidId = raidSchema.parse(launched.json()).id;
-    t.later(3 * MIN);
+    t.clock.set(new Date(launched.json<{ arriveAt: string }>().arriveAt));
+    await t.tick();
+    raidId = z.array(raidSchema).parse((await atk.call('GET', '/api/v2/raids')).json())[0]!.id;
   });
   afterEach(async () => { await t.close(); });
 
+  const stored = async () => (await t.db.select().from(v2Raids).where(eq(v2Raids.id, raidId)))[0]!;
+  const homeward = async () => (await t.db.select().from(missions).where(and(eq(missions.kind, 'return'), eq(missions.status, 'in_flight'))))[0];
   const SHIELDS = [0, 1, 2, 3].map((i) => ({ tick: i * 3, ship: 'SHIELD', x: 1, y: 17 + i * 2 }));
   const SNIPERS = Array.from({ length: 8 }, (_, i) => ({ tick: 90 + i * 3, ship: 'SNIPER', x: 12 + i * 2, y: 40.5 }));
   const BOMBERS = [0, 1, 2].map((i) => ({ tick: 150 + i * 3, ship: 'BOMBER', x: 40.5, y: 18 + i * 2 }));
@@ -100,9 +100,9 @@ describe('v2 live raid: scout, commit, finish, resolve', () => {
   it('a scout with no drop for 45 s turns the fleet home and frees the defender', async () => {
     await post(atk, 'scout');
     t.later(45 * SEC);
-    const raids = z.array(raidSchema).parse((await atk.call('GET', '/api/v2/raids')).json());
-    expect(raids[0]).toMatchObject({ status: 'RETURNING', aborted: 'EXPIRED' });
-    expect((await row(def)).underAttackRaidId).toBeNull();
+    expect((await atk.call('GET', '/api/v2/raids')).json()).toEqual([]);
+    expect((await stored()).status).toBe('TURNED');
+    expect((await t.row(def)).underAttackRaidId).toBeNull();
   });
 
   it('the first drop commits: bad drops are refused, a good one opens the traps and held ships', async () => {
@@ -129,48 +129,83 @@ describe('v2 live raid: scout, commit, finish, resolve', () => {
     expect((await post(atk, 'checkpoint', { drops: SNIPERS })).statusCode).toBe(200);
     expect((await post(atk, 'checkpoint', { drops: [{ tick: 10, ship: 'BOMBER', x: 40.5, y: 18 }] })).json()).toMatchObject({ error: 'BAD_DROPS', params: { code: 'OUT_OF_ORDER' } });
     t.later(2 * SEC);
-    const before = { atk: await row(atk), def: await row(def) };
+    const before = { atk: await t.view(atk), def: await t.view(def) };
     const done = await post(atk, 'finish', { drops: BOMBERS });
     expect(done.statusCode, done.body).toBe(200);
     const out = resultSchema.parse(done.json());
-    expect(out.status).toBe('RETURNING');
+    expect(out.status).toBe('RESOLVED');
 
-    const [raid] = await t.db.select().from(v2Raids).where(eq(v2Raids.id, raidId));
-    const layout: LayoutItem[] = raid!.snapshot!.layout;
-    const v = validateDrops(raid!.commands, raid!.fleet, deployMask(layout));
+    const raid = await stored();
+    const layout: LayoutItem[] = raid.snapshot!.layout;
+    const v = validateDrops(raid.commands, raid.fleet, deployMask(layout));
     if (!v.ok) throw new Error(v.code);
-    const s = createSiege({ layout, seed: raid!.seed, reserve: raid!.fleet.length, garrisons: raid!.snapshot!.garrisons });
+    const s = createSiege({ layout, seed: raid.seed, reserve: raid.fleet.length, garrisons: raid.snapshot!.garrisons });
     queueDrops(s, v.drops);
     while (!s.finished) stepSiege(s);
     const replay = siegeResult(s);
     expect(out.result).toMatchObject({ stars: replay.stars, percent: replay.percent });
 
-    const after = { atk: await row(atk), def: await row(def) };
-    expect(after.def.underAttackRaidId).toBeNull();
+    const after = { atk: await t.view(atk), def: await t.view(def) };
+    expect((await t.row(def)).underAttackRaidId).toBeNull();
     expect(after.atk.trophies - before.atk.trophies).toBe(out.result.trophies);
-    expect(after.def.doc.econ.resources.ALLOY).toBeLessThanOrEqual(before.def.doc.econ.resources.ALLOY);
+    expect(before.def.doc.econ.resources.ALLOY - after.def.doc.econ.resources.ALLOY).toBeGreaterThanOrEqual(0);
     if (replay.percent >= 50 || replay.commandCenterDestroyed) expect(after.def.shieldUntil).not.toBeNull();
     const held = (d: BaseDoc) => d.garrison.length + d.clanHangar.length;
     expect(held(after.def.doc)).toBe(replay.defenders.filter((x) => x.alive).length + (held(before.def.doc) - replay.defenders.length));
 
-    t.later(3 * MIN);
-    const home = baseViewSchema.parse((await atk.call('GET', '/api/v2/base')).json());
-    expect(home.doc.army.length).toBe(out.result.survivors.length);
-    const start = settleDoc(before.atk.doc, t.clock.now().getTime()).econ.resources;
-    expect(home.doc.econ.resources.ALLOY).toBeGreaterThanOrEqual(start.ALLOY);
+    const home = (await homeward())!;
+    expect(Object.values(home.fleet).reduce((n, c) => n + c, 0)).toBe(out.result.survivors.length);
+    expect(home.loot).toEqual({ alloy: out.result.loot.ALLOY, crystal: out.result.loot.CRYSTAL, deuterium: out.result.loot.DEUTERIUM });
+    t.clock.set(home.arriveAt);
+    await t.tick();
+    const landed = await t.view(atk);
+    expect(landed.doc.army).toHaveLength(out.result.survivors.length);
+    // The storages take what they have room for (a KM 1 base has little).
+    const cap = storageCapacity(landed.doc.econ);
+    expect(landed.doc.econ.resources.ALLOY).toBe(Math.min(cap.ALLOY, before.atk.doc.econ.resources.ALLOY + out.result.loot.ALLOY));
   });
 
   it('a commander who vanishes mid-battle is resolved 30 s after the last word, by the worker', async () => {
     await post(atk, 'scout');
     await post(atk, 'commit', { drops: SHIELDS });
     t.later(29 * SEC);
-    const opts = { pollMs: 1000, batch: 100, staleMinutes: 5, engineMode: 'v2' as const };
-    await new EventWorker(t.db, t.clock, opts, pino({ level: 'silent' })).tick();
-    expect((await t.db.select().from(v2Raids))[0]!.status).toBe('ACTIVE');
+    await t.tick();
+    expect((await stored()).status).toBe('ACTIVE');
     t.later(1 * SEC);
-    await new EventWorker(t.db, t.clock, opts, pino({ level: 'silent' })).tick();
-    expect((await t.db.select().from(v2Raids))[0]!.status).toBe('RETURNING');
+    await t.tick();
+    expect((await stored()).status).toBe('RESOLVED');
     expect((await post(atk, 'checkpoint', { drops: SNIPERS })).json()).toMatchObject({ error: 'NOT_ACTIVE' });
+  });
+
+  /** A base that the battle leaves under a shield or a guard: nobody else may land on it, so the sky over it clears. */
+  it('a fought base clears its sky: a fleet waiting over it and one still flying at it turn home, nothing lost', async () => {
+    const [waiter, flier] = [await t.commander('Waiter'), await t.commander('Flier')];
+    const home: Record<string, number> = {};
+    for (const [who, x] of [[waiter, 1300], [flier, 4500]] as const) {
+      await who.call('GET', '/api/v2/base');
+      await t.db.update(planets).set({ x, y: 0, z: 0 }).where(eq(planets.id, (await t.row(who)).planetId));
+      await t.setHome(who, { army: [{ ship: 'SWARM', level: 1, hpLost: 0 }], resources: { DEUTERIUM: 100 } });
+      const r = await who.call('POST', '/api/fleet/launch', { targetPlanetId: (await t.row(def)).planetId, fleet: { SWARM: 1 } });
+      expect(r.statusCode, r.body).toBe(200);
+      home[who.id] = Date.parse(r.json<{ arriveAt: string }>().arriveAt);
+    }
+    t.clock.set(new Date(home[waiter.id]!));
+    await t.tick();
+    expect(z.array(raidSchema).parse((await waiter.call('GET', '/api/v2/raids')).json())).toHaveLength(1);
+    // A base with nothing to fight back: the raid razes it.
+    await t.setHome(def, { doc: (doc) => ({ ...doc, garrison: [], clanHangar: [], econ: { ...doc.econ, buildings: doc.econ.buildings.filter((b) => b.type === 'COMMAND_CENTER' || b.type === 'ALLOY_STORAGE') } }) });
+    await post(atk, 'scout');
+    await post(atk, 'commit', { drops: SHIELDS });
+    t.later(10 * SEC);
+    await post(atk, 'finish', { drops: [...SNIPERS, ...BOMBERS] });
+    expect((await t.view(def)).shieldUntil).not.toBeNull();
+    const [turned] = await t.db.select().from(v2Raids).where(eq(v2Raids.attackerAccountId, waiter.id));
+    expect(turned).toMatchObject({ status: 'TURNED', result: { aborted: 'SHIELDED' } });
+    const [recalled] = await t.db.select().from(missions).where(and(eq(missions.kind, 'attack'), eq(missions.status, 'in_flight')));
+    expect(recalled?.recalledAt).not.toBeNull();
+    t.later(20 * MIN);
+    await t.tick();
+    for (const who of [waiter, flier]) expect((await t.view(who)).doc.army).toHaveLength(1);
   });
 
   it('two racing finishes settle once', async () => {
@@ -211,7 +246,7 @@ describe('v2 live raid: scout, commit, finish, resolve', () => {
     expect(old.commands).toBeUndefined();
   });
 
-  it('the battle log lists fought raids both ways, newest first, with the other side and the outcome, after the fleet is home too', async () => {
+  it('the battle log lists fought raids both ways, newest first, with the other side and the outcome', async () => {
     const logSchema = z.array(raidSchema.extend({ role: z.string(), opponent: z.string(), resolvedAt: z.string() }));
     await post(atk, 'scout');
     await post(atk, 'commit', { drops: SHIELDS });
@@ -222,7 +257,7 @@ describe('v2 live raid: scout, commit, finish, resolve', () => {
     const mine = logSchema.parse((await atk.call('GET', '/api/v2/raids/log')).json());
     const theirs = logSchema.parse((await def.call('GET', '/api/v2/raids/log')).json());
     expect(mine).toHaveLength(1);
-    expect(mine[0]).toMatchObject({ id: raidId, role: 'ATTACKER', status: 'COMPLETED' });
+    expect(mine[0]).toMatchObject({ id: raidId, role: 'ATTACKER', status: 'RESOLVED' });
     expect(mine[0]!.opponent).toContain('Keeper');
     expect(theirs[0]).toMatchObject({ id: raidId, role: 'DEFENDER' });
     expect(theirs[0]!.opponent).toContain('Raider');

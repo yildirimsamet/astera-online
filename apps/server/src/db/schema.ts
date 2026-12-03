@@ -23,7 +23,7 @@ import {
   uuid,
   type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
-import type { ArmyShip, BaseDoc, LayoutItem, LootTable, ProbeReport, StoredResource } from '@astera/rules/base2d';
+import type { ArmyShip, BaseDoc, LayoutItem, LootTable, StoredResource } from '@astera/rules/base2d';
 import type { DropCommand } from '@astera/rules/siege2d';
 import type { AppliedCapsule, AsteroidSpec, CapsuleId, FleetSizeClass, HpDamageLots, MigrationCargo, MoonRarity, PirateSpec, StarterBattleRecord, WorldBody } from '@astera/rules';
 import type {
@@ -202,6 +202,8 @@ export const eventKind = pgEnum('event_kind', [
   'honor_penalty_sync',
   /** The last capsule of a Sentez Laboratuvarı batch is made (plan 2026-11-24 §3.4). */
   'synthesis_complete',
+  /** Something on a v2 base is done by itself: a ship, an upgrade, a repair (notebook §11 G1). */
+  'base_due',
 ]);
 /**
  * APPEND-ONLY, AND THE ORDER IS THE ENUM'S PHYSICAL IDENTITY.
@@ -1526,8 +1528,8 @@ export const planets = pgTable('planets', {
   x: real('x').notNull(),
   y: real('y').notNull(),
   z: real('z').notNull(),
-  alloy: real('alloy').notNull().default(500),
-  crystal: real('crystal').notNull().default(120),
+  alloy: doublePrecision('alloy').notNull().default(500),
+  crystal: doublePrecision('crystal').notNull().default(120),
   /** Incoming physical monument cargo retains its fraction in the home economy. */
   deuterium: doublePrecision('deuterium').notNull().default(0),
   /**
@@ -6379,16 +6381,13 @@ export const moonScans = pgTable('moon_scans', {
  */
 export const v2Bases = pgTable('v2_bases', {
   accountId: uuid('account_id').primaryKey().references(() => accounts.id, { onDelete: 'cascade' }),
+  /** The galaxy world it stands on: resources and ships live there (`services/v2/world.ts`). */
+  planetId: uuid('planet_id').notNull().unique().references(() => planets.id, { onDelete: 'cascade' }),
   doc: jsonb('doc').$type<BaseDoc>().notNull(),
   km: integer('km').notNull().default(1),
   trophies: integer('trophies').notNull().default(0),
   shieldUntil: timestamp('shield_until', { withTimezone: true }),
   guardUntil: timestamp('guard_until', { withTimezone: true }),
-  /** The galaxy it lives in; a raid or a probe never leaves one (`GALAXY_SEATS`). */
-  galaxy: integer('galaxy').notNull().default(1),
-  /** Where the base sits on its galaxy's 8×8 sector grid; flight time comes from the distance (plan §4.3-1). */
-  sectorX: integer('sector_x').notNull(),
-  sectorY: integer('sector_y').notNull(),
   underAttackRaidId: uuid('under_attack_raid_id'),
   /** Bumped on every write, so a client can tell a stale view. */
   version: integer('version').notNull().default(0),
@@ -6397,24 +6396,7 @@ export const v2Bases = pgTable('v2_bases', {
 }, (t) => [
   check('v2_bases_km', sql`${t.km} between 1 and 10`),
   check('v2_bases_trophies', sql`${t.trophies} >= 0`),
-  check('v2_bases_sector', sql`${t.sectorX} between 0 and 7 and ${t.sectorY} between 0 and 7`),
   index('v2_bases_trophies_idx').on(t.trophies),
-  index('v2_bases_sector_idx').on(t.galaxy, t.sectorX, t.sectorY),
-  check('v2_bases_galaxy', sql`${t.galaxy} >= 1`),
-]);
-
-/** A commander's probe at one planet (owner 2026-12-03, item 5): the one in flight, and the last report it brought. */
-export const v2Probes = pgTable('v2_probes', {
-  accountId: uuid('account_id').notNull().references(() => accounts.id, { onDelete: 'cascade' }),
-  targetAccountId: uuid('target_account_id').notNull().references(() => accounts.id, { onDelete: 'cascade' }),
-  launchedAt: timestamp('launched_at', { withTimezone: true }).notNull(),
-  arrivesAt: timestamp('arrives_at', { withTimezone: true }).notNull(),
-  flying: boolean('flying').notNull().default(true),
-  report: jsonb('report').$type<ProbeReport>(),
-  reportedAt: timestamp('reported_at', { withTimezone: true }),
-}, (t) => [
-  primaryKey({ columns: [t.accountId, t.targetAccountId] }),
-  index('v2_probes_due_idx').on(t.arrivesAt).where(sql`${t.flying}`),
 ]);
 
 /** Every gem in or out (gems are sold for money, owner 2026-12-02): the balance after each line. */
@@ -6431,7 +6413,8 @@ export const v2GemLedger = pgTable('v2_gem_ledger', {
   index('v2_gem_ledger_account_idx').on(t.accountId, t.at),
 ]);
 
-export type V2RaidStatus = 'IN_FLIGHT' | 'ORBIT_READY' | 'SCOUTING' | 'ACTIVE' | 'RESOLVED' | 'RETURNING' | 'COMPLETED' | 'ABORTED';
+/** Over the target (`ORBIT_READY`), looking (`SCOUTING`), fighting (`ACTIVE`); fought (`RESOLVED`) or sent home unfought (`TURNED`). The flights either side are `missions`. */
+export type V2RaidStatus = 'ORBIT_READY' | 'SCOUTING' | 'ACTIVE' | 'RESOLVED' | 'TURNED';
 /** What the siege was fought on, frozen at commit: the defender's layout and held ships. */
 export interface V2RaidSnapshot { layout: LayoutItem[]; garrisons: { buildingId: string; ships: ArmyShip[] }[]; loot: LootTable }
 /** How a raid ended: turned home before a fight (`aborted`), or the fight's outcome (step 3.7). */
@@ -6454,29 +6437,27 @@ export interface V2RaidResult {
 export const v2Raids = pgTable('v2_raids', {
   id: uuid('id').primaryKey().defaultRandom(),
   engineVersion: text('engine_version').notNull().default('v2.1'),
+  /** The attack that brought the fleet; it stays `in_flight` while the fleet is over the target. */
+  missionId: uuid('mission_id').notNull().unique().references(() => missions.id, { onDelete: 'cascade' }),
   attackerAccountId: uuid('attacker_account_id').notNull().references(() => accounts.id, { onDelete: 'cascade' }),
   defenderAccountId: uuid('defender_account_id').notNull().references(() => accounts.id, { onDelete: 'cascade' }),
   status: text('status').$type<V2RaidStatus>().notNull(),
-  flightSec: integer('flight_sec').notNull(),
   seed: integer('seed').notNull(),
   fleet: jsonb('fleet').$type<ArmyShip[]>().notNull(),
-  launchedAt: timestamp('launched_at', { withTimezone: true }).notNull(),
   arrivesAt: timestamp('arrives_at', { withTimezone: true }).notNull(),
-  orbitExpiresAt: timestamp('orbit_expires_at', { withTimezone: true }),
+  orbitExpiresAt: timestamp('orbit_expires_at', { withTimezone: true }).notNull(),
   scoutedAt: timestamp('scouted_at', { withTimezone: true }),
   committedAt: timestamp('committed_at', { withTimezone: true }),
   ttlAt: timestamp('ttl_at', { withTimezone: true }),
   lastHeartbeatAt: timestamp('last_heartbeat_at', { withTimezone: true }),
   resolvedAt: timestamp('resolved_at', { withTimezone: true }),
-  returnArrivesAt: timestamp('return_arrives_at', { withTimezone: true }),
   snapshot: jsonb('snapshot').$type<V2RaidSnapshot>(),
   commands: jsonb('commands').$type<DropCommand[]>().notNull().default([]),
   result: jsonb('result').$type<V2RaidResult>(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
-  check('v2_raids_status', sql`${t.status} in ('IN_FLIGHT','ORBIT_READY','SCOUTING','ACTIVE','RESOLVED','RETURNING','COMPLETED','ABORTED')`),
-  check('v2_raids_flight', sql`${t.flightSec} in (60, 180, 300)`),
+  check('v2_raids_status', sql`${t.status} in ('ORBIT_READY','SCOUTING','ACTIVE','RESOLVED','TURNED')`),
   index('v2_raids_attacker_idx').on(t.attackerAccountId, t.status),
   index('v2_raids_defender_idx').on(t.defenderAccountId, t.status),
-  index('v2_raids_due_idx').on(t.status, t.arrivesAt),
+  index('v2_raids_status_idx').on(t.status),
 ]);

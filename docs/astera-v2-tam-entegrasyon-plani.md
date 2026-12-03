@@ -560,3 +560,22 @@ Owner durdurdu: üs ve savaş istediği gibi; **galaksi ve öteki v1 mekanikleri
 6. Yarım kalanlar (B1–B3) bitsin, sonra başlansın.
 7. **Çalışma biçimi (bütün oturum):** önemli her kararda owner'a sor — "X şeklinde mi, Y şeklinde mi, bedelleri şunlar" — birlikte karar ver. Önemsizleri sorma.
 
+**Owner kararları — 2026-12-03 (3. cevap):** (a) Savunma: şimdilik **evdeki bütün filo** savunur ("savunan çok güçlü olacak ama öteki türlü istihbaratın anlamı kalmıyor; buna sonra çözüm düşünelim"). (b) Zor grup **hepsi kapalı** başlar. (c) Nötr gezegenler **hazır üslü PvE hedef**. (d) Yörünge süresi cevaplanmadı; owner sordu: filo yörüngede beklerken ve savaş sürerken başka filo gelirse ne olur; savunan ne zaman düzenini değiştirebilir; ne zaman dışarı filo yollayabilir → kural seti öneri olarak sorulacak. Mekanik listesi: `docs/astera-v2-mekanik-listesi-2026-12-03.md`. B1–B3 `46f3b5e9`.
+
+**Owner kararları — 2026-12-03 (4. cevap, savaş durumu kuralları):** Düşman yörüngeye girince savunan bina/bariyer **taşıyamaz** (yükseltme, toplama, harcama serbest); savunan **filo yollayabilir** (savaş açılana kadar: kaçır / karşı saldır); birden çok saldırgan → **ilk "Saldır" diyen**, ötekilerin süresi o savaş boyunca durur; keşif + savaşta her şey kilitli; kalkan açılırsa yoldaki/yörüngedeki herkes kayıpsız döner. Yörünge süresi: owner "3 dk yeter gibi, sen ne düşünüyorsun?" → **5 dk** (benim önerim; dolunca kayıpsız döner) + varıştan 1 dk önce bildirim; tek sabit, denemede ayarlanır.
+
+## 11. Faz G — üssü v1 galaksisine bağlama (2026-12-03)
+**Mimari (benim kararım):** v1 tabloları gerçek kaynaktır, v2 belgesi onlardan beslenir. Kaynaklar `planets.alloy/crystal/deuterium`, gemiler `units` (8 `PHYSICAL` gövde) → v1'in uçuş, yakıt, radar, görüş, kazı, tüccar kodu değişmeden çalışır. `v2_bases` gezegene bağlanır (`planet_id`); v2 okurken kaynak + orduyu oradan alır, yazarken oraya yazar. Üs binaları v1 `buildings` satırlarına yansır (Çekirdek ← KM, Radar, Teleskop…), v1 üretim binaları 0. Kilit sırası: önce `planets` (`lockWorlds`), sonra `v2_bases`. Bitmeyen tek sezon, yeni ruleset. v2 worker izin listesine v1 uçuş olayları eklenir.
+| Adım | İş | Durum |
+| :-- | :-- | :-- |
+| G1 | Sunucu: hesap → kalıcı sezonda oyuncu + küre gezegen; `v2_bases.planet_id`; kaynak/ordu beslemesi; bina yansıması | ⏳ |
+| G2 | Sunucu: saldırı v1 `missions` ile uçar; varış → yörünge (5 dk) → canlı çıkarma → v1 dönüş; yörünge kuralları | ⏳ |
+| G3 | Kurallar: 8 geminin hızı, `distanceFactor` 0,3, 1,25×/1,5×, yakıt, erken döteryum | ⏳ |
+| G4 | Sunucu: evdeki bütün filo savunur; Tamirhane (ölenler yarı fiyat, 2× hız) | ⏳ |
+| G5 | İstemci: Evren → v1 Galaksi → Üs; v1 gezegen kartı ve fırlatma sayfası; v2 diski, `PlanetCard`, `FleetSheet`, basit sonda kalkar | ⏳ |
+| **Deneme** | Küre galakside filo uçar, başkası görür, çıkarma açılır → owner oynar | ⏳ |
+| G6 | İstihbarat: radar + teleskop üs binası; sonda raporu üsse göre | ⏳ |
+| G7 | Kazıcı, göktaşı, tüccar, sinyal | ⏳ |
+| G8 | Nötr gezegenler: hazır üslü PvE | ⏳ |
+| G9 | Araştırma (laboratuvar 2. sekme), enkaz, kalkan, klan, görevler, Ölüm Yıldızı, radyasyon bombası | ⏳ |
+

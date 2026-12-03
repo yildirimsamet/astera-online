@@ -1,6 +1,6 @@
 import { FUEL, SALVAGE } from './constants.js';
 import { HULLS, fleetEntries, hullRoundTrip } from './hulls.js';
-import { isMissionPace } from './travel.js';
+import { isBoostPace, isMissionPace } from './travel.js';
 import type { Fleet, HullId } from './types.js';
 import { resourceValue } from './valuation.js';
 
@@ -102,7 +102,7 @@ export function missionFuel(
   pace = 1,
 ): number {
   if (!isMissionPace(pace)) throw new RangeError('fuel pace must be a supported mission speed');
-  const paceShare = 1 - FUEL.paceDiscountShare * (1 - pace);
+  const paceShare = isBoostPace(pace) ? FUEL.boostShare[pace] : 1 - FUEL.paceDiscountShare * (1 - pace);
   const mass = fuelMass(fleet);
   if (mass <= 0) return 0;
   const span = Math.max(0, distance);

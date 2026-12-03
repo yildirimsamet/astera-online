@@ -36,7 +36,7 @@ describe('base2d loot', () => {
   });
 
   it('offers 50 % of a refinery’s stock and 75 % of a drill’s', () => {
-    const s = settleBaseAt(base(7, [{ id: 'm', type: 'ALLOY_REFINERY', level: 1 }, { id: 'd', type: 'DEUTERIUM_DRILL', level: 1 }],
+    const s = settleBaseAt(base(7, [{ id: 'm', type: 'ALLOY_REFINERY', level: 1 }, { id: 'd', type: 'DEUTERIUM_DRILL', level: 4 }],
       { ALLOY: 0, CRYSTAL: 0, DEUTERIUM: 0 }), T0 + 3 * H);
     expect(stockOf(s.buildings[1]!)).toBe(600);
     expect(stockOf(s.buildings[2]!)).toBe(60);

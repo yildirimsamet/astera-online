@@ -16,7 +16,7 @@ describe('base2d document', () => {
     expect(commandCenterLevel(doc.econ)).toBe(1);
     expect(doc.econ.buildings.map((b) => [b.type, b.level]).sort()).toEqual([
       ['ALLOY_REFINERY', 1], ['BUILDER_DOCK', 1], ['COMMAND_CENTER', 1], ['CRYSTAL_EXTRACTOR', 1]]);
-    expect(doc.econ.resources).toEqual({ ALLOY: 750, CRYSTAL: 750, DEUTERIUM: 0 });
+    expect(doc.econ.resources).toEqual({ ALLOY: 750, CRYSTAL: 750, DEUTERIUM: 50 });
     expect(doc.econ.gems).toBe(500);
     expect(doc.econ.settledAt).toBe(T0);
     expect(doc.obstacles.length).toBeGreaterThanOrEqual(6);

@@ -79,16 +79,11 @@ describe('combat2d catalog (step 2.1)', () => {
     expect(resourceValue(HULLS.BASTION)).toBe(3600);
   });
 
-  it('K3: speed, cargo and fuel follow the four live round trips', () => {
+  it('K3: cargo and fuel follow the four live round trips (speed is the base season’s own, base-flight.test.ts)', () => {
     const trips: Record<(typeof MOBILE_SHIP_TYPES)[number], number> = {
       ASSASSIN: 15, SWARM: 15, REPAIR: 18, SNIPER: 20, BOMBER: 20, EMP: 20, VORTEX: 20, SHIELD: 25,
     };
     for (const id of PHYSICAL_HULLS) expect(hullRoundTrip(id)).toBe(trips[id]);
-    // Same trip, same galaxy speed as the live hull that flies it.
-    expect(HULLS.ASSASSIN.speed).toBe(HULLS.DART.speed);
-    expect(HULLS.SNIPER.speed).toBe(HULLS.PIKE.speed);
-    expect(HULLS.SHIELD.speed).toBe(HULLS.RAMPART.speed);
-    expect(HULLS.REPAIR.speed).toBe(HULLS.WARDEN.speed);
     // Fast ships carry less and drink more per value, like every live warship.
     expect(HULLS.ASSASSIN.cargo).toBeLessThan(HULLS.SNIPER.cargo);
     expect(HULLS.SNIPER.cargo).toBeLessThan(HULLS.SHIELD.cargo);
