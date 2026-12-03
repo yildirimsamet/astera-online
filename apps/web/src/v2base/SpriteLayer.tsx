@@ -117,7 +117,7 @@ const CHOSEN = '#e9fffb';
  * One sheet's paint. Both faces: a gun facing right is its left-facing painting mirrored, and a mirrored
  * quad's corners run the other way round, so dropping back faces would drop every right-facing gun.
  */
-export function sheetMaterial(map: THREE.Texture, spec: SpriteSheet | undefined, time: { value: number }): THREE.ShaderMaterial {
+export function sheetMaterial(map: THREE.Texture, spec: SpriteSheet | null | undefined, time: { value: number }): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     vertexShader: VERTEX, fragmentShader: FRAGMENT, alphaToCoverage: true, side: THREE.DoubleSide,
     uniforms: {
