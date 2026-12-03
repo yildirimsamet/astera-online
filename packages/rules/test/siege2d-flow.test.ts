@@ -43,9 +43,17 @@ describe('siege2d flow field', () => {
   it('steps toward the target, the same way every time', () => {
     const s = createSiege({ layout: [cannon(20, 20)], seed: 1 });
     const f = flowField(s, 0, false);
-    expect(nextStep(f, 30.5, 21.5)).toEqual({ x: 29, y: 21 });
-    expect(nextStep(f, 21.5, 21.5)).toBeNull();                     // already there
-    expect(nextStep(f, 30.5, 30.5)).toEqual({ x: 29, y: 29 });
+    expect(nextStep(s, f, 30.5, 21.5)).toEqual({ x: 29, y: 21 });
+    expect(nextStep(s, f, 21.5, 21.5)).toBeNull();                     // already there
+    expect(nextStep(s, f, 30.5, 30.5)).toEqual({ x: 29, y: 29 });
+  });
+
+  it('never cuts a corner past a wall: the step it takes is one the field allows', () => {
+    const s = createSiege({ layout: [cannon(20, 20), wall(24, 23), wall(23, 24)], seed: 1 });
+    const step = nextStep(s, flowField(s, 0, false), 24.5, 24.5)!;
+    expect(step).not.toEqual({ x: 23, y: 23 });
+    const over = createSiege({ layout: [cannon(20, 20), wall(24, 23), wall(23, 24)], seed: 1 });
+    expect(nextStep(over, flowField(over, 0, true), 24.5, 24.5, true)).toEqual({ x: 23, y: 23 });
   });
 
   it('after a fall, rebuilds at most two stale fields a tick and keeps using the old ones meanwhile', () => {

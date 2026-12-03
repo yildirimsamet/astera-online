@@ -74,7 +74,7 @@ export async function commitRaid(db: Db, accountId: string, raidId: string, drop
       await tx.update(v2Bases).set({ shieldUntil: new Date(shieldAfterOwnAttack(atk.shieldUntil.getTime(), now.getTime(), 0)) })
         .where(eq(v2Bases.accountId, accountId));
     }
-    const [next] = await tx.update(v2Raids).set({ status: 'ACTIVE', committedAt: now, ttlAt: new Date(now.getTime() + TTL_MS), lastHeartbeatAt: now, commands })
+    const [next] = await tx.update(v2Raids).set({ status: 'ACTIVE', committedAt: now, engineVersion: V2_ENGINE_VERSION, ttlAt: new Date(now.getTime() + TTL_MS), lastHeartbeatAt: now, commands })
       .where(eq(v2Raids.id, raid.id)).returning();
     if (!next?.snapshot) throw new Error('raid vanished under lock');
     return { ...await raidView(tx, next.id, accountId), seed: next.seed, base: { layout: next.snapshot.layout, garrisons: next.snapshot.garrisons, loot: next.snapshot.loot } };
@@ -111,7 +111,7 @@ export async function finishRaid(db: Db, accountId: string, raidId: string, inpu
 }
 
 /** The siege rules this server fights with; a replay saved under another cannot be re-fought (plan §4.3-8). */
-export const V2_ENGINE_VERSION = 'v2.1';
+export const V2_ENGINE_VERSION = 'v2.2';
 
 export interface ReplayView {
   engineVersion: string;

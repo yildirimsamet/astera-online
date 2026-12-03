@@ -75,7 +75,7 @@ describe('siege2d ship specials', () => {
   });
 
   it('an EMP blow locks defenses within 2.6 tiles for 2 s', () => {
-    const s = createSiege({ layout: [B('c', 'BASTION', 20, 20), B('m', 'MORTAR', 24, 20)], seed: 1 });
+    const s = createSiege({ layout: [B('c', 'BASTION', 20, 20), B('m', 'MORTAR', 23, 20)], seed: 1 });
     deployShip(s, { ship: 'EMP', level: 1, x: 21.5, y: 25.5 });
     let t = 0;
     while (s.buildings.every((b) => b.locked === 0) && t++ < 600) stepSiege(s);

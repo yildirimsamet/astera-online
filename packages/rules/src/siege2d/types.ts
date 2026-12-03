@@ -74,6 +74,14 @@ export interface SiegeUnit {
   stealth: number;
   blowEffect: 'EMP' | 'VORTEX' | null;
   cooldown: number;
+  /** Its own way (ways.ts): where in a tile it flies, its pace against its speed, how far into its reach it stops;
+   *  ticks left to aim, and the target it is in its place for (−1 none). */
+  laneX: number;
+  laneY: number;
+  pace: number;
+  stand: number;
+  aim: number;
+  placedFor: number;
   /** What it is going for: a building index, a wall tile (y·size + x), a unit, or nothing. */
   target: { kind: 'BUILDING' | 'WALL' | 'UNIT'; idx: number } | null;
 }

@@ -14,7 +14,8 @@ const STEPS: readonly (readonly [number, number])[] = [[-1, 0], [1, 0], [0, -1],
 
 export const wallCost = (hp: number): number => 10 + hp / 25;
 
-function closedTiles(state: SiegeState, targetIdx: number): Uint8Array {
+/** Tiles under a standing building other than `targetIdx`. */
+export function closedTiles(state: SiegeState, targetIdx: number): Uint8Array {
   const closed = new Uint8Array(N * N);
   for (const b of state.buildings) {
     if (!b.alive || !b.revealed || b.idx === targetIdx) continue;   // a hidden one must not bend a path
@@ -113,17 +114,22 @@ export function beginTick(state: SiegeState): void {
   state.rebuildsLeft = REBUILDS_PER_TICK;
 }
 
-/** The neighbouring tile that gets a ship at (x, y) closest, or null once it is on 0 or boxed in. */
-export function nextStep(field: Float64Array, x: number, y: number): { x: number; y: number } | null {
+/** The neighbouring tile that gets a ship at (x, y) closest by a step the field allows, or null once it is on 0 or boxed in. */
+export function nextStep(state: SiegeState, field: Float64Array, x: number, y: number, ignoreWalls = false): { x: number; y: number } | null {
   const tx = Math.floor(x), ty = Math.floor(y);
+  const barred = (i: number): boolean => field[i] === Number.POSITIVE_INFINITY || (!ignoreWalls && state.walls[i]! > 0);
   let best = field[ty * N + tx] ?? Number.POSITIVE_INFINITY;
   if (best === 0) return null;
   let out: { x: number; y: number } | null = null;
   for (const [dx, dy] of STEPS) {
     const nx = tx + dx, ny = ty + dy;
     if (nx < 0 || ny < 0 || nx >= N || ny >= N) continue;
-    const d = field[ny * N + nx]!;
-    if (d < best) { best = d; out = { x: nx, y: ny }; }
+    const n = ny * N + nx;
+    const d = field[n]!;
+    if (d >= best) continue;
+    if (dx !== 0 && dy !== 0 && (barred(n) || barred(ty * N + nx) || barred(ny * N + tx))) continue;
+    best = d;
+    out = { x: nx, y: ny };
   }
   return out;
 }

@@ -3,7 +3,7 @@ import { lootTaken } from '@astera/rules/base2d';
 import { createSiege, sampleKm5Base, siegeResult, type SiegeState } from '@astera/rules/siege2d';
 import { sceneItems } from '../src/v2base/baseView.js';
 import { KIT_OBSTACLES } from '../src/v2base/kitModels.js';
-import { Headings, SiegeMotion, SiegeWatcher, buildingBars, fieldItems, fieldKey, gunAims, liveLoot, liveScore, unitSprites } from '../src/v2base/siegeView.js';
+import { Headings, SiegeMotion, SiegeWatcher, buildingBars, fieldItems, fieldKey, gunAims, liveLoot, liveScore, strikeSpot, unitSprites } from '../src/v2base/siegeView.js';
 
 /**
  * v2 STEP 4.7b (notebook §10.7). What the live raid draws from the siege each frame: standing
@@ -81,7 +81,7 @@ describe('v2 live raid: who hits what, and what is hurt (notebook 10.8)', () => 
   const ship = (over: Partial<SiegeState['units'][number]>): SiegeState['units'][number] => ({
     idx: 0, team: 'ATTACK', ship: 'SWARM', level: 1, drop: 0, x: 10, y: 11, hp: 10, maxHp: 10, alive: true, speed: 1, range: 1,
     attackTicks: 30, hitDamage: 1, splash: 0, jumper: false, prefersDefense: false, wallMult: 1, healer: false, stealth: 0, blowEffect: null,
-    cooldown: 0, target: null, ...over,
+    cooldown: 0, target: null, laneX: 0, laneY: 0, pace: 1, stand: 1, aim: 0, placedFor: -1, ...over,
   });
 
   it('tells each ship blow from the ship to what it strikes: a building, a wall tile, a ship', () => {
@@ -95,12 +95,20 @@ describe('v2 live raid: who hits what, and what is hurt (notebook 10.8)', () => 
     w.observe(s);
     for (const u of s.units) u.cooldown = 30;
     expect(w.observe(s)).toEqual([
-      { kind: 'BLOW', by: 'SWARM', from: 0, x0: 10, y0: 11, x1: b.cx, y1: b.cy },
+      { kind: 'BLOW', by: 'SWARM', from: 0, x0: 10, y0: 11, ...strikeSpot(b, 0) },
       { kind: 'BLOW', by: 'SWARM', from: 1, x0: 4, y0: 4, x1: 7.5, y1: 12.5 },
       { kind: 'SHOT', by: 'SWARM', from: 2, to: 0, x0: 6, y0: 6, x1: 10, y1: 11 },
       { kind: 'HEAL', by: 'SWARM', from: 3, to: 0, x0: 8, y0: 8, x1: 10, y1: 11 },
     ]);
     expect(w.observe(s)).toEqual([]);
+  });
+
+  it('ships strike one building in different places, all on its body, each always in its own (H3)', () => {
+    const b = { cx: 20, cy: 10, size: 3 };
+    const spots = Array.from({ length: 8 }, (_, i) => strikeSpot(b, i));
+    for (const s of spots) expect(Math.hypot(s.x1 - 20, s.y1 - 10)).toBeLessThanOrEqual(3 * 0.34);
+    for (let i = 1; i < 8; i++) expect(Math.hypot(spots[i]!.x1 - spots[i - 1]!.x1, spots[i]!.y1 - spots[i - 1]!.y1)).toBeGreaterThan(0.3);
+    expect(strikeSpot(b, 3)).toEqual(spots[3]);
   });
 
   it('tells a ship landing, a garrison ship coming out, a ship hurt and a ship lost, once each', () => {
@@ -178,7 +186,13 @@ describe('v2 live raid: what turns and what is hit (5.7)', () => {
     u.target = { kind: 'BUILDING', idx: 0 };
     const b = s.buildings[0]!;
     h.observe(s, 1);
-    expect(h.yaw(0)).toBeCloseTo(Math.atan2(b.cx - u.x, b.cy - u.y), 2);
+    const at = strikeSpot(b, 0);
+    expect(h.yaw(0)).toBeCloseTo(Math.atan2(at.x1 - u.x, at.y1 - u.y), 2);
+    // Making room beside its target it slides, and keeps its guns on it.
+    u.placedFor = 0;
+    u.x -= 0.3;
+    h.observe(s, 1);
+    expect(h.yaw(0)).toBeCloseTo(Math.atan2(at.x1 - u.x, at.y1 - u.y), 2);
   });
 
   it('turns over time, never in one jump', () => {
@@ -235,7 +249,8 @@ describe('v2 live raid: how a building moves in battle (5.7)', () => {
     const tower = items.find((i) => i.type === 'MORTAR')!;
     const harpoon = items.find((i) => i.type === 'HARPOON')!;
     s.units.push({ idx: 0, team: 'ATTACK', ship: 'SWARM', level: 1, drop: 0, x: 3, y: 4, hp: 10, maxHp: 10, alive: true, speed: 1, range: 1,
-      attackTicks: 30, hitDamage: 1, splash: 0, jumper: false, prefersDefense: false, wallMult: 1, healer: false, stealth: 0, blowEffect: null, cooldown: 0, target: null });
+      attackTicks: 30, hitDamage: 1, splash: 0, jumper: false, prefersDefense: false, wallMult: 1, healer: false, stealth: 0, blowEffect: null, cooldown: 0, target: null,
+      laneX: 0, laneY: 0, pace: 1, stand: 1, aim: 0, placedFor: -1 });
     for (const b of s.buildings) if (b.isDefense) b.targetIdx = 0;
     const m = new SiegeMotion();
     let at = null;

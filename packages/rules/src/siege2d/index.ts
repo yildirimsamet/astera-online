@@ -3,6 +3,7 @@ export * from './types.js';
 export * from './setup.js';
 export * from './flow.js';
 export * from './units.js';
+export { placed } from './ways.js';
 export * from './defenses.js';
 export * from './traps.js';
 export * from './drops.js';

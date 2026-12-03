@@ -4,6 +4,7 @@ import { actDefenses, hurtUnit } from './defenses.js';
 import { beginTick, flowField, invalidateFields, nextStep } from './flow.js';
 import { actTraps } from './traps.js';
 import { SIEGE } from './setup.js';
+import { dropPlace, ownWay, placed, spreadOut, takePlace } from './ways.js';
 import type { SiegeBuilding, SiegeState, SiegeTeam, SiegeUnit } from './types.js';
 
 /**
@@ -42,14 +43,16 @@ export function deployShip(state: SiegeState, drop: { ship: ShipType; level: num
   const attackTicks = Math.round((c.attackMs * SIEGE.tickRate) / 1000);
   const role = ROLE[drop.ship] ?? {};
   const dropIdx = (drop.team ?? 'ATTACK') === 'ATTACK' ? state.drops++ : state.released++;
-  for (let i = 0; i < bodiesOf(drop.ship); i++) {
+  const bodies = bodiesOf(drop.ship);
+  for (let i = 0; i < bodies; i++) {
+    const at = dropPlace(drop.x, drop.y, i, bodies);
     state.units.push({
-      idx: state.units.length, team: drop.team ?? 'ATTACK', ship: drop.ship, level: drop.level, drop: dropIdx, x: drop.x, y: drop.y,
+      idx: state.units.length, team: drop.team ?? 'ATTACK', ship: drop.ship, level: drop.level, drop: dropIdx, x: at.x, y: at.y,
       hp: Math.max(1, row.hp - (drop.hpLost ?? 0)), maxHp: row.hp, alive: true,
       speed: c.speed / 100, range: c.range / 100, attackTicks, hitDamage: (row.dps * c.attackMs) / 1000, splash: c.splash / 100,
       jumper: c.jumper || role.jumper === true, prefersDefense: c.prefersDefense,
       wallMult: role.wallMult ?? 1, healer: row.dps < 0, stealth: role.stealth ?? 0, blowEffect: role.blowEffect ?? null,
-      cooldown: 0, target: null,
+      cooldown: 0, target: null, ...ownWay(state, state.units.length, c.range / 100), aim: 0, placedFor: -1,
     });
   }
 }
@@ -103,7 +106,7 @@ function damageWall(state: SiegeState, tile: number, amount: number): void {
 function moveToward(u: SiegeUnit, tx: number, ty: number): void {
   const dx = tx - u.x, dy = ty - u.y;
   const d = Math.sqrt(dx * dx + dy * dy);
-  const step = u.speed * SIEGE.dt;
+  const step = u.speed * u.pace * SIEGE.dt;
   if (d <= step) { u.x = tx; u.y = ty; return; }
   u.x += (dx / d) * step;
   u.y += (dy / d) * step;
@@ -121,11 +124,17 @@ function nearestFoe(state: SiegeState, u: SiegeUnit, within: number): SiegeUnit 
   return best;
 }
 
+function wait(u: SiegeUnit): void {
+  if (u.cooldown > 0) u.cooldown--;
+  if (u.aim > 0) u.aim--;
+}
+
 /** Fight a ship: strike from reach + body (splashing its side), else close in. */
 function fightUnit(state: SiegeState, u: SiegeUnit, foe: SiegeUnit): void {
   const reach = u.range + BODY;
   if (unitDistSq(u, foe) > reach * reach) { moveToward(u, foe.x, foe.y); return; }
-  if (u.cooldown > 0) return;
+  takePlace(state, u);
+  if (u.cooldown > 0 || u.aim > 0) return;
   u.cooldown = u.attackTicks;
   blowAftermath(state, u);
   if (u.splash <= 0) { hurtUnit(foe, u.hitDamage); return; }
@@ -135,7 +144,7 @@ function fightUnit(state: SiegeState, u: SiegeUnit, foe: SiegeUnit): void {
 
 /** A defending ship hunts the nearest attacker, wherever it is. */
 function actDefender(state: SiegeState, u: SiegeUnit): void {
-  if (u.cooldown > 0) u.cooldown--;
+  wait(u);
   const kept = u.target?.kind === 'UNIT' ? state.units[u.target.idx] : undefined;
   const foe = kept?.alive ? kept : nearestFoe(state, u, Number.POSITIVE_INFINITY);
   u.target = foe ? { kind: 'UNIT', idx: foe.idx } : null;
@@ -161,7 +170,7 @@ function releaseGarrisons(state: SiegeState): void {
  * never heals another Repair ship and never strikes.
  */
 function actHealer(state: SiegeState, u: SiegeUnit): void {
-  if (u.cooldown > 0) u.cooldown--;
+  wait(u);
   let best: SiegeUnit | undefined;
   let hurt = false;
   for (const o of state.units) {
@@ -185,7 +194,7 @@ function actHealer(state: SiegeState, u: SiegeUnit): void {
 function actAttacker(state: SiegeState, u: SiegeUnit): void {
   if (u.stealth > 0) u.stealth--;
   if (u.healer) { actHealer(state, u); return; }
-  if (u.cooldown > 0) u.cooldown--;
+  wait(u);
   if (u.hitDamage > 0) {
     const kept = u.target?.kind === 'UNIT' ? state.units[u.target.idx] : undefined;
     const foe = kept?.alive ? kept : nearestFoe(state, u, RETALIATE);
@@ -198,27 +207,49 @@ function actAttacker(state: SiegeState, u: SiegeUnit): void {
     u.target = idx >= 0 ? { kind: 'BUILDING', idx } : null;
   }
   if (!u.target || u.hitDamage <= 0) return;
-  const reach = u.range * u.range;
   if (u.target.kind === 'WALL') {
     const wx = u.target.idx % N, wy = (u.target.idx - wx) / N;
-    if (edgeDistSq(u.x, u.y, wx, wy, 1, 1) <= reach) {
-      if (u.cooldown === 0) { damageWall(state, u.target.idx, u.hitDamage * u.wallMult); u.cooldown = u.attackTicks; blowAftermath(state, u); }
+    if (inReach(state, u, u.x, u.y)) {
+      takePlace(state, u);
+      if (u.cooldown === 0 && u.aim === 0) { damageWall(state, u.target.idx, u.hitDamage * u.wallMult); u.cooldown = u.attackTicks; blowAftermath(state, u); }
     } else moveToward(u, wx + 0.5, wy + 0.5);
     return;
   }
   const b = state.buildings[u.target.idx]!;
-  if (edgeDistSq(u.x, u.y, b.x, b.y, b.size, b.size) <= reach) {
-    if (u.cooldown === 0) { damageBuilding(state, b, u.hitDamage); u.cooldown = u.attackTicks; blowAftermath(state, u); }
+  const near = edgeDistSq(u.x, u.y, b.x, b.y, b.size, b.size);
+  const within = near <= u.range * u.range;
+  const step = within && placed(u) ? null : nextStep(state, flowField(state, b.idx, u.jumper), u.x, u.y, u.jumper);
+  const barred = step !== null && !u.jumper && state.walls[step.y * N + step.x]! > 0;
+  // In reach it comes on to its own distance, unless a wall or a way round would cost it that.
+  const deep = near <= u.range * u.stand * u.range * u.stand;
+  if (within && (placed(u) || deep || !step || barred || edgeDistSq(step.x + 0.5, step.y + 0.5, b.x, b.y, b.size, b.size) > near)) {
+    takePlace(state, u);
+    if (u.cooldown === 0 && u.aim === 0) { damageBuilding(state, b, u.hitDamage); u.cooldown = u.attackTicks; blowAftermath(state, u); }
     return;
   }
-  const step = nextStep(flowField(state, b.idx, u.jumper), u.x, u.y);
   if (!step) return;
-  const tile = step.y * N + step.x;
-  if (!u.jumper && state.walls[tile]! > 0) { u.target = { kind: 'WALL', idx: tile }; return; }
-  moveToward(u, step.x + 0.5, step.y + 0.5);
+  if (barred) { u.target = { kind: 'WALL', idx: step.y * N + step.x }; return; }
+  moveToward(u, step.x + 0.5 + u.laneX, step.y + 0.5 + u.laneY);
 }
 
-/** Advance the siege one tick: due drops land, ships act in drop order, then traps, then defenses. */
+/** Would the ship have its target within reach from (x, y)? */
+function inReach(state: SiegeState, u: SiegeUnit, x: number, y: number): boolean {
+  const t = u.target;
+  if (!t) return false;
+  if (t.kind === 'UNIT') {
+    const foe = state.units[t.idx]!;
+    const reach = u.range + BODY;
+    return (foe.x - x) * (foe.x - x) + (foe.y - y) * (foe.y - y) <= reach * reach;
+  }
+  if (t.kind === 'WALL') {
+    const wx = t.idx % N;
+    return edgeDistSq(x, y, wx, (t.idx - wx) / N, 1, 1) <= u.range * u.range;
+  }
+  const b = state.buildings[t.idx]!;
+  return edgeDistSq(x, y, b.x, b.y, b.size, b.size) <= u.range * u.range;
+}
+
+/** Advance the siege one tick: due drops land, ships act in drop order and make room, then traps, then defenses. */
 export function stepSiege(state: SiegeState): void {
   if (state.finished) return;
   if (state.surrendered) { state.finished = true; return; }
@@ -237,6 +268,7 @@ export function stepSiege(state: SiegeState): void {
     if (u.team === 'ATTACK') actAttacker(state, u);
     else actDefender(state, u);
   }
+  spreadOut(state, (u, x, y) => inReach(state, u, x, y));
   actTraps(state);
   actDefenses(state);
   state.tick++;

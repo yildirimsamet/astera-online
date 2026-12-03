@@ -1,5 +1,5 @@
 import { destructionPercent, lootTaken, starsOf, type LayoutItem, type LootTable, type ShipType, type StoredResource } from '@astera/rules/base2d';
-import { SIEGE, bodiesOf, siegeResult, type SiegeState } from '@astera/rules/siege2d';
+import { SIEGE, bodiesOf, placed, siegeResult, type SiegeState } from '@astera/rules/siege2d';
 import { sceneItems, type SceneItem } from './baseView.js';
 import type { LiveRaid } from './liveRaid.js';
 import { KIT_OBSTACLES } from './kitModels.js';
@@ -70,7 +70,7 @@ export class SiegeWatcher {
       this.cooldown[b.idx] = b.cooldown;
     }
     for (const u of s.units) {
-      const at = u.alive && u.cooldown > (this.unitCooldown[u.idx] ?? 0) ? aimOf(s, u.target) : null;
+      const at = u.alive && u.cooldown > (this.unitCooldown[u.idx] ?? 0) ? aimOf(s, u) : null;
       if (at) {
         out.push({
           kind: u.healer ? 'HEAL' : u.team === 'ATTACK' ? 'BLOW' : 'SHOT', by: u.ship, from: u.idx,
@@ -101,10 +101,22 @@ export class SiegeWatcher {
   }
 }
 
-/** Where a ship's target stands: a building's centre, a wall tile's centre, a ship. */
-function aimOf(s: SiegeState, target: SiegeState['units'][number]['target']): { x: number; y: number } | null {
+/** Where on a building's body a ship strikes: each in its own place, spread by the golden angle. */
+export function strikeSpot(b: { cx: number; cy: number; size: number }, idx: number): { x1: number; y1: number } {
+  const turn = idx * 2.399963;
+  const out = b.size * 0.34 * Math.sqrt(((idx * 0.618034) % 1) * 0.85 + 0.15);
+  return { x1: b.cx + Math.cos(turn) * out, y1: b.cy + Math.sin(turn) * out };
+}
+
+/** Where what a ship is after stands: its spot on a building, a wall tile's centre, a ship. */
+function aimOf(s: SiegeState, { idx, target }: Pick<SiegeState['units'][number], 'idx' | 'target'>): { x: number; y: number } | null {
   if (!target) return null;
-  if (target.kind === 'BUILDING') { const b = s.buildings[target.idx]; return b ? { x: b.cx, y: b.cy } : null; }
+  if (target.kind === 'BUILDING') {
+    const b = s.buildings[target.idx];
+    if (!b) return null;
+    const spot = strikeSpot(b, idx);
+    return { x: spot.x1, y: spot.y1 };
+  }
   if (target.kind === 'WALL') return { x: (target.idx % N) + 0.5, y: Math.floor(target.idx / N) + 0.5 };
   const u = s.units[target.idx];
   return u ? { x: u.x, y: u.y } : null;
@@ -157,8 +169,8 @@ export class Headings {
       const was = this.at.get(u.idx);
       const dx = u.x - (was?.x ?? u.x);
       const dy = u.y - (was?.y ?? u.y);
-      const aim = aimOf(s, u.target);
-      const moving = Math.hypot(dx, dy) > 0.002;
+      const aim = aimOf(s, u);
+      const moving = Math.hypot(dx, dy) > 0.002 && !placed(u);
       const want = moving ? Math.atan2(dx, dy) : aim ? Math.atan2(aim.x - u.x, aim.y - u.y) : was?.yaw ?? Math.PI;
       const turn = was ? Math.atan2(Math.sin(want - was.yaw), Math.cos(want - was.yaw)) * k : 0;
       const yaw = was ? (seconds >= 1 ? want : was.yaw + turn) : want;

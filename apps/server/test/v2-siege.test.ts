@@ -258,7 +258,7 @@ describe('v2 live raid: scout, commit, finish, resolve', () => {
     expect((await atk.call('GET', `/api/v2/raids/${raidId}/replay`)).json()).toMatchObject({ error: 'NOT_STARTED' });
     await post(atk, 'commit', { drops: SHIELDS });
     const live = replaySchema.parse((await def.call('GET', `/api/v2/raids/${raidId}/replay`)).json());
-    expect(live).toMatchObject({ replayable: true, status: 'ACTIVE' });
+    expect(live).toMatchObject({ engineVersion: 'v2.2', replayable: true, status: 'ACTIVE' });
     expect(live.commands).toHaveLength(4);
     t.later(5 * SEC);
     await post(atk, 'finish', { drops: [] });
