@@ -1940,6 +1940,13 @@
       "when": 1796166767934,
       "tag": "0276_astera_v2_core",
       "breakpoints": true
+    },
+    {
+      "idx": 277,
+      "version": "7",
+      "when": 1796290558971,
+      "tag": "0277_v2_galaxy",
+      "breakpoints": true
     }
   ]
 }

@@ -1,11 +1,11 @@
 import { randomInt } from 'node:crypto';
 import { and, asc, desc, eq, inArray, isNotNull, lte, ne, or, sql } from 'drizzle-orm';
-import { SHIP_TYPES, landFleet, settleDoc, shipCanFight, storageCapacity, type ArmyShip, type BaseDoc, type ShipType } from '@astera/rules/base2d';
+import { SHIP_TYPES, landFleet, shipCanFight, storageCapacity, type ArmyShip, type BaseDoc, type ShipType } from '@astera/rules/base2d';
 import type { Clock } from '../../clock.js';
 import type { Db, Tx } from '../../db/client.js';
 import { accounts, v2Bases, v2Raids, type V2RaidResult, type V2RaidStatus } from '../../db/schema.js';
 import { GameError } from '../planet.js';
-import { lockBases, openBase } from './base.js';
+import { lockBases, openBase, settleRow, type BaseRow } from './base.js';
 import { resolveRaid } from './resolve.js';
 
 /**
@@ -24,9 +24,11 @@ export const SCOUT_MS = 45_000;
 export const SILENCE_MS = 30_000;
 const BANDS = [200, 400, 800, Number.POSITIVE_INFINITY];
 const MAX_TARGETS = 10;
+/** A base whose Command Center is more than this many levels under the attacker's is left alone. */
+const KM_REACH = 2;
 /** Raids that still hold the attacker: one at a time. */
 const UNRESOLVED: V2RaidStatus[] = ['IN_FLIGHT', 'ORBIT_READY', 'SCOUTING', 'ACTIVE'];
-const OPEN: V2RaidStatus[] = [...UNRESOLVED, 'RESOLVED', 'RETURNING'];
+export const OPEN: V2RaidStatus[] = [...UNRESOLVED, 'RESOLVED', 'RETURNING'];
 
 /** Plan §4.3-1: the same sector 1 minute, up to two sectors away 3, further 5. */
 export function flightSeconds(a: { sectorX: number; sectorY: number }, b: { sectorX: number; sectorY: number }): 60 | 180 | 300 {
@@ -41,8 +43,9 @@ export async function raidTargets(db: Db, accountId: string, clock: Clock): Prom
   const me = await openBase(db, accountId, clock);
   const now = clock.now();
   const open = and(
+    eq(v2Bases.galaxy, me.galaxy),
     ne(v2Bases.accountId, accountId),
-    sql`${v2Bases.km} >= ${me.km - 2}`,
+    sql`${v2Bases.km} >= ${me.km - KM_REACH}`,
     sql`(${v2Bases.shieldUntil} is null or ${v2Bases.shieldUntil} <= ${now.toISOString()}::timestamptz)`,
     sql`(${v2Bases.guardUntil} is null or ${v2Bases.guardUntil} <= ${now.toISOString()}::timestamptz)`,
     sql`${v2Bases.underAttackRaidId} is null`,
@@ -108,21 +111,33 @@ function pickShips(army: readonly ArmyShip[], want: Partial<Record<ShipType, num
   return { fleet: army.filter((_, i) => taken.has(i)), left: army.filter((_, i) => !taken.has(i)) };
 }
 
-export const protectedAt = (base: typeof v2Bases.$inferSelect, at: Date): boolean =>
+export const protectedAt = (base: Pick<BaseRow, 'shieldUntil' | 'guardUntil'>, at: Date): boolean =>
   (base.shieldUntil !== null && base.shieldUntil > at) || (base.guardUntil !== null && base.guardUntil > at);
 
+export type RaidBlock = 'SELF' | 'LOW' | 'SHIELD' | 'BESIEGED';
+/** Why a base of the same galaxy cannot be raided by this commander now; null if it can. Trophies only choose the suggested ones. */
+export function raidBlock(me: Pick<BaseRow, 'accountId' | 'km'>, them: Pick<BaseRow, 'accountId' | 'km' | 'shieldUntil' | 'guardUntil' | 'underAttackRaidId'>, now: Date): RaidBlock | null {
+  if (me.accountId === them.accountId) return 'SELF';
+  if (them.km < me.km - KM_REACH) return 'LOW';
+  if (protectedAt(them, now)) return 'SHIELD';
+  return them.underAttackRaidId ? 'BESIEGED' : null;
+}
+const REFUSED: Readonly<Record<RaidBlock, string>> = { SELF: 'NOT_A_TARGET', LOW: 'TARGET_LOW', SHIELD: 'TARGET_SHIELDED', BESIEGED: 'TARGET_BESIEGED' };
+
 export async function launchRaid(db: Db, accountId: string, input: { targetId: string; ships: Partial<Record<ShipType, number>> }, clock: Clock): Promise<RaidView> {
-  if (!(await raidTargets(db, accountId, clock)).some((x) => x.id === input.targetId)) throw new GameError('NOT_A_TARGET', 'That base cannot be raided now', 409);
+  await openBase(db, accountId, clock);
   return db.transaction(async (tx) => {
     const now = clock.now();
     const rows = await lockBases(tx, [accountId, input.targetId]);
     const me = rows.find((r) => r.accountId === accountId);
     const them = rows.find((r) => r.accountId === input.targetId);
-    if (!me || !them || protectedAt(them, now) || them.underAttackRaidId) throw new GameError('NOT_A_TARGET', 'That base cannot be raided now', 409);
+    if (!me || me.galaxy !== them?.galaxy) throw new GameError('NOT_A_TARGET', 'That base cannot be raided now', 409);
+    const block = raidBlock(me, them, now);
+    if (block) throw new GameError(REFUSED[block], 'That base cannot be raided now', 409);
     const busy = await tx.select({ id: v2Raids.id }).from(v2Raids)
       .where(and(eq(v2Raids.attackerAccountId, accountId), inArray(v2Raids.status, UNRESOLVED))).limit(1);
     if (busy.length > 0) throw new GameError('RAID_IN_PROGRESS', 'Your last raid is not over yet', 409);
-    const doc = settleDoc(me.doc, now.getTime());
+    const doc = await settleRow(tx, me, now);
     const picked = pickShips(doc.army, input.ships);
     if (!picked || picked.fleet.length === 0) throw new GameError('NOT_ENOUGH_SHIPS', 'Not enough ships ready to fight', 409);
     await tx.update(v2Bases).set({ doc: { ...doc, army: picked.left }, version: me.version + 1, updatedAt: now })
@@ -160,7 +175,7 @@ export async function advanceRaid(tx: Tx, raid: RaidRow, now: Date): Promise<Rai
     } else if (r.status === 'RETURNING' && r.returnArrivesAt && r.returnArrivesAt <= now) {
       const [home] = await lockBases(tx, [r.attackerAccountId]);
       if (home) {
-        const doc = withLoot(landFleet(settleDoc(home.doc, now.getTime()), r.result?.survivors ?? r.fleet), r.result?.loot);
+        const doc = withLoot(landFleet(await settleRow(tx, home, now), r.result?.survivors ?? r.fleet), r.result?.loot);
         await tx.update(v2Bases).set({ doc, version: home.version + 1, updatedAt: now }).where(eq(v2Bases.accountId, r.attackerAccountId));
       }
       set = { status: 'COMPLETED' };

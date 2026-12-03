@@ -528,3 +528,13 @@ Koda bakarak CoC'ye karşı durum (2026-12-03'te 5.8j'ye göre güncellendi). �
 | Ganimet | Sol üstte "Mevcut Ganimet" listesi, düştükçe azalır | Sağ üst küçük | Sol üst, adla |
 | Sonuç | Harcanan birlikler sırası + tekrar/eve dön | Harcanan filo yok | "Kaybedilen/harcanan" sırası |
 | Yürüyen hayat | Köylüler, inşaatçılar, hayvanlar geziyor | Dronlar yalnız işte | Devriye/taşıyıcı dronlar (ucuz) |
+
+**5.9a** `95516370` ve **5.9b** `35f23b6f` bitti: madde 1, 1.3, 1.4, 1.5, 2, 3, 4, 6, 7, 8, 9, 10. Kararlar: gemilerin ayrışması yalnız görseldir (`crowd.ts`, motor aynı); filo, gemilerin Blender'da çizilmiş kareleridir (`fleet-sheet.webp`); savaş HUD'ı üç ekranda ortak (`BattleHud`).
+
+**5.9c (madde 5, F) — sunucu bitti, istemci sırada.** Kararlarım (owner'a raporda söylenecek):
+- `GET /api/v2/galaxy`: galaksideki her üs bir gezegen (sektör, KM, kupa, ülke, uçuş süresi, `block` = SELF/LOW/SHIELD/BESIEGED), uçan her filo (içi yalnız sahibine), kendi sondaları, galaksi listesi. Bot işareti yok (test `.strict()`).
+- Galaksi başına 1000 üs (`GALAXY_SEATS`, `v2_bases.galaxy`, migration `0277_v2_galaxy`); baskın ve sonda galaksiden çıkmaz.
+- Fırlatma artık 10'luk listeye bağlı değil: engeli olmayan her gezegene filo gider (KM farkı en çok 2 alt). Kupa bandı yalnız **önerilen** hedefleri seçer. Red kodları TARGET_LOW / TARGET_SHIELDED / TARGET_BESIEGED (istemci metinleri eklenecek).
+- Sonda (`POST /api/v2/probes`): filo yolunun yarı süresi (30/90/150 sn), bedeli CoC eşleşme ücreti (KM'ye göre 5…900 alaşım), aynı anda en çok 3, gezegen başına son rapor kalır; rapor = KM + bu gönderenin bulacağı ganimet + silahlar (tuzak, garnizon, klan hangarı gizli). Faz 6 istihbarat kararına açık.
+- Ödenen enkaz elması artık fırlatma, iniş, sonda ve çözümde de defter satırı (`settleRow`).
+- İstemci planı: `galaxyModel.ts` (sektör + kimlikten kararlı 3B yer, kareden diske; `GalaxyPlanet`/`Contact`/`PendingThread` uyarlaması) → `V2GalaxyScreen` (`GalaxyCanvas`, odak kartı: Saldır / Sonda / rapor; kendi gezegeni → Üsse gir; "Hedef bul" önerilenleri sırayla gezer) → Evren (`universe` prop'u) → üs HUD'ında Galaksi düğmesi, Saldır galaksiyi açar, uzaklaştırma sınırında galaksiye geçiş; tek canlı sahne + perde. `RaidSheet` filo seçimi hedefle açılır.

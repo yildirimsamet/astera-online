@@ -1,11 +1,11 @@
 import { eq } from 'drizzle-orm';
 import {
-  applyLootLoss, commandCenterLevel, deployMask, lootTaken, protectionAfterDefence, settleDoc, trophyOffer, trophyResult, type BaseDoc,
+  applyLootLoss, commandCenterLevel, deployMask, lootTaken, protectionAfterDefence, trophyOffer, trophyResult, type BaseDoc,
 } from '@astera/rules/base2d';
 import { createSiege, fleetAfter, garrisonsAfter, queueDrops, siegeResult, stepSiege, surrender, validateDrops } from '@astera/rules/siege2d';
 import type { Tx } from '../../db/client.js';
 import { v2Bases, v2Raids } from '../../db/schema.js';
-import { lockBases } from './base.js';
+import { lockBases, settleRow } from './base.js';
 
 /**
  * THE SERVER FIGHTS THE SIEGE AGAIN (plan §4.3-7, EN-21). From the stored inputs only — the
@@ -44,7 +44,7 @@ export async function resolveRaid(tx: Tx, r: RaidRow, now: Date, endTick: number
   const defTrophies = Math.max(0, def.trophies + delta.defender);
   const guard = protectionAfterDefence(nowMs, fought.percent, fought.commandCenterDestroyed);
 
-  const settled = settleDoc(def.doc, nowMs);
+  const settled = await settleRow(tx, def, now);
   const typeOf = (id: string) => settled.econ.buildings.find((b) => b.id === id)?.type;
   let doc: BaseDoc = { ...settled, econ: { ...applyLootLoss(settled.econ, taken), boostUntil: Math.max(settled.econ.boostUntil, guard.boostUntil ?? 0) } };
   for (const g of held) {

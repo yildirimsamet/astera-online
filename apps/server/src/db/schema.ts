@@ -23,7 +23,7 @@ import {
   uuid,
   type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
-import type { ArmyShip, BaseDoc, LayoutItem, LootTable, StoredResource } from '@astera/rules/base2d';
+import type { ArmyShip, BaseDoc, LayoutItem, LootTable, ProbeReport, StoredResource } from '@astera/rules/base2d';
 import type { DropCommand } from '@astera/rules/siege2d';
 import type { AppliedCapsule, AsteroidSpec, CapsuleId, FleetSizeClass, HpDamageLots, MigrationCargo, MoonRarity, PirateSpec, StarterBattleRecord, WorldBody } from '@astera/rules';
 import type {
@@ -6384,7 +6384,9 @@ export const v2Bases = pgTable('v2_bases', {
   trophies: integer('trophies').notNull().default(0),
   shieldUntil: timestamp('shield_until', { withTimezone: true }),
   guardUntil: timestamp('guard_until', { withTimezone: true }),
-  /** Where the base sits on the 8×8 sector grid; flight time comes from the distance (plan §4.3-1). */
+  /** The galaxy it lives in; a raid or a probe never leaves one (`GALAXY_SEATS`). */
+  galaxy: integer('galaxy').notNull().default(1),
+  /** Where the base sits on its galaxy's 8×8 sector grid; flight time comes from the distance (plan §4.3-1). */
   sectorX: integer('sector_x').notNull(),
   sectorY: integer('sector_y').notNull(),
   underAttackRaidId: uuid('under_attack_raid_id'),
@@ -6397,7 +6399,22 @@ export const v2Bases = pgTable('v2_bases', {
   check('v2_bases_trophies', sql`${t.trophies} >= 0`),
   check('v2_bases_sector', sql`${t.sectorX} between 0 and 7 and ${t.sectorY} between 0 and 7`),
   index('v2_bases_trophies_idx').on(t.trophies),
-  index('v2_bases_sector_idx').on(t.sectorX, t.sectorY),
+  index('v2_bases_sector_idx').on(t.galaxy, t.sectorX, t.sectorY),
+  check('v2_bases_galaxy', sql`${t.galaxy} >= 1`),
+]);
+
+/** A commander's probe at one planet (owner 2026-12-03, item 5): the one in flight, and the last report it brought. */
+export const v2Probes = pgTable('v2_probes', {
+  accountId: uuid('account_id').notNull().references(() => accounts.id, { onDelete: 'cascade' }),
+  targetAccountId: uuid('target_account_id').notNull().references(() => accounts.id, { onDelete: 'cascade' }),
+  launchedAt: timestamp('launched_at', { withTimezone: true }).notNull(),
+  arrivesAt: timestamp('arrives_at', { withTimezone: true }).notNull(),
+  flying: boolean('flying').notNull().default(true),
+  report: jsonb('report').$type<ProbeReport>(),
+  reportedAt: timestamp('reported_at', { withTimezone: true }),
+}, (t) => [
+  primaryKey({ columns: [t.accountId, t.targetAccountId] }),
+  index('v2_probes_due_idx').on(t.arrivesAt).where(sql`${t.flying}`),
 ]);
 
 /** Every gem in or out (gems are sold for money, owner 2026-12-02): the balance after each line. */
