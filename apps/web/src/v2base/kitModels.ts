@@ -1,4 +1,6 @@
+import type { MobileHullId } from '@astera/rules';
 import type { BaseItemType, ShipType } from '@astera/rules/base2d';
+import { FLEET_V2_ASSET_MANIFEST } from '../ui/fleet-v2-assets.js';
 
 /**
  * WHICH MODEL STANDS FOR WHAT ON THE v2 BASE (owner 2026-12-02: 3D, tilted orthographic camera,
@@ -65,22 +67,21 @@ export const KIT_FX = {
 } as const satisfies Record<string, KitModel>;
 
 /**
- * THE FLEET (notebook 5.7): one Synty POLYGON Sci-Fi Space ship for each type, noses down +z, one
- * tile wide, in `fleet-kit.glb`; the battle scales them by `SHIP_SIZE`. Their pictures are
- * rendered from the same models (`shipArt`).
+ * THE FLEET (owner 2026-12-03, item 8: the game's own ships, not the kit's): one of Astera's hulls for each type,
+ * picked by its shape and colour so a role reads at a glance (Talon's long barrel snipes, Citadel's lit plates
+ * shield, Warden's rings pull, the collector's arms repair). Drawn as pictures like the base around them: each hull
+ * rendered whole from its own model at every heading (`tools/v2-base-fleet.mjs` → `fleet-sheet.webp`).
  */
-const F = (type: ShipType, stem: string): KitModel => ({ node: `SHIP_${type}`, from: 0, source: P(stem) });
-export const KIT_SHIPS: Readonly<Record<ShipType, KitModel>> = {
-  SWARM: F('SWARM', 'veh-drone-attach-01'),
-  SNIPER: F('SNIPER', 'ship-fighter-03'),
-  SHIELD: F('SHIELD', 'ship-fighter-heavy-04'),
-  BOMBER: F('BOMBER', 'ship-bomber-02'),
-  REPAIR: F('REPAIR', 'ship-transport-01'),
-  ASSASSIN: F('ASSASSIN', 'ship-stealth-05'),
-  VORTEX: F('VORTEX', 'ship-fighter-heavy-02'),
-  EMP: F('EMP', 'ship-stealth-04'),
+export const KIT_SHIPS: Readonly<Record<ShipType, MobileHullId>> = {
+  SWARM: 'DART', SNIPER: 'TALON', SHIELD: 'CITADEL', BOMBER: 'VIPER', REPAIR: 'GARBAGE_COLLECTOR', ASSASSIN: 'PIKE', VORTEX: 'WARDEN', EMP: 'SENTINEL',
 };
-export const shipArt = (type: ShipType): string => `/assets/v2base/icons/SHIP_${type}.webp`;
+export const shipArt = (type: ShipType): string => FLEET_V2_ASSET_MANIFEST[KIT_SHIPS[type]].icon;
+/** A row for each of `SHIP_TYPES`; across it the headings, from nose-down-+z round. A ship's circle is this much of its cell. */
+export const FLEET_SHEET = { turns: 24, cell: 128, body: 1 / 1.06 } as const;
+export const headingFrame = (yaw: number): number => {
+  const n = Math.round((yaw / (Math.PI * 2)) * FLEET_SHEET.turns) % FLEET_SHEET.turns;
+  return n < 0 ? n + FLEET_SHEET.turns : n;
+};
 
 /** The node a thing at `level` wears (a level-0 site wears its level-1 look). */
 export function modelNode(type: BaseItemType, level: number): string {

@@ -1,0 +1,78 @@
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import type { ShipType, StoredResource } from '@astera/rules/base2d';
+import { BattleScore, Dialog, FloatWord, GameButton, HaulList, TroopCard } from '../game-ui/index.js';
+import { full } from '../lib/format.js';
+import { RESOURCE_ART } from '../ui/assets.js';
+import { shipArt } from './kitModels.js';
+
+/**
+ * THE BATTLE'S SCREEN, one layout for the live raid, the practice and the replay (owner 2026-12-03, 7): the haul top
+ * left, the clock top centre, and over the rack the way out on the left and the score on the right. The field is the
+ * rest: nothing lies over the middle of it but a word that says why a finger did nothing.
+ */
+export interface BattleHudProps {
+  clock: { label: string; value: string } | null;
+  score: { percent: number; stars: number } | null;
+  haul: { title: string; amounts: Readonly<Record<StoredResource, number>> } | null;
+  tray: readonly { ship: ShipType; left: number; level: number }[];
+  selected: ShipType | null;
+  onSelect: (ship: ShipType) => void;
+  word: { id: number; text: string } | null;
+  hint: string | null;
+  /** The way out; `ask` makes sure first (a battle under way). */
+  out: { label: string; ask: boolean; onOut: () => void } | null;
+}
+
+const RESOURCES = [
+  { id: 'ALLOY', art: RESOURCE_ART.alloy, label: 'statusBar.alloyLabel' },
+  { id: 'CRYSTAL', art: RESOURCE_ART.crystal, label: 'statusBar.crystalLabel' },
+  { id: 'DEUTERIUM', art: RESOURCE_ART.deuterium, label: 'statusBar.deuteriumLabel' },
+] as const;
+
+export function BattleHud({ clock, score, haul, tray, selected, onSelect, word, hint, out }: BattleHudProps) {
+  const { t } = useTranslation();
+  const [asking, setAsking] = useState(false);
+  return (
+    <>
+      <div className="v2-battle__top">
+        {haul && <HaulList title={haul.title} rows={RESOURCES.map((r) => ({ art: r.art, label: t(r.label), value: full(haul.amounts[r.id]) }))} />}
+        {clock && (
+          <div className="v2-battle__clock">
+            <span className="gk-display">{clock.label}</span>
+            <b className="gk-display gk-num">{clock.value}</b>
+          </div>
+        )}
+      </div>
+      <div className="v2-battle__word">
+        <FloatWord word={word} />
+      </div>
+      <div className="v2-battle__foot">
+        <div className="v2-battle__row">
+          {out && (
+            <GameButton size="sm" tone="danger" onPress={() => { if (out.ask) setAsking(true); else out.onOut(); }}>{out.label}</GameButton>
+          )}
+          {hint !== null && <p className="v2-live__hint">{hint}</p>}
+          {score && <BattleScore percent={score.percent} stars={score.stars} caption={t('base2.live.damage')} label={t('base2.live.scoreOf', { ...score })} />}
+        </div>
+        {tray.length > 0 && (
+          <div className="v2-live__bays">
+            {tray.map((b) => (
+              <TroopCard key={b.ship} name={t(`base2.ships.${b.ship}`)} art={shipArt(b.ship)} left={b.left} level={b.level}
+                levelLabel={t('base2.card.level', { level: b.level })} selected={selected === b.ship} onSelect={() => { onSelect(b.ship); }} />
+            ))}
+          </div>
+        )}
+      </div>
+      {asking && out && (
+        <Dialog ribbon={t('base2.live.endAsk')} tone="hostile" onBack={() => { setAsking(false); }}
+          actions={<>
+            <GameButton tone="ghost" onPress={() => { setAsking(false); }}>{t('base2.live.resume')}</GameButton>
+            <GameButton tone="danger" onPress={() => { setAsking(false); out.onOut(); }}>{out.label}</GameButton>
+          </>}>
+          <p>{t('base2.live.endNote')}</p>
+        </Dialog>
+      )}
+    </>
+  );
+}

@@ -1,4 +1,4 @@
-import type { StoredResource } from '@astera/rules/base2d';
+import { SHIP_TYPES, type ShipType, type StoredResource } from '@astera/rules/base2d';
 
 export interface Outcome {
   win: boolean;
@@ -24,4 +24,15 @@ export function outcomeOf(result: { stars?: number | undefined; percent?: number
     }),
     trophies: result?.trophies ?? 0,
   };
+}
+
+/** Each kind sent into the field: how many, and how many did not come back (`survivors` is the whole fleet that did). */
+export function fleetReport(
+  fleet: readonly { ship: ShipType }[], drops: readonly { ship: ShipType }[], survivors: readonly { ship: ShipType }[],
+): { ship: ShipType; used: number; lost: number }[] {
+  const count = (list: readonly { ship: ShipType }[], ship: ShipType) => list.filter((s) => s.ship === ship).length;
+  return SHIP_TYPES.flatMap((ship) => {
+    const used = count(drops, ship);
+    return used === 0 ? [] : [{ ship, used, lost: Math.max(0, count(fleet, ship) - count(survivors, ship)) }];
+  });
 }

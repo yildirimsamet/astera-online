@@ -42,6 +42,8 @@ export function gunView(yaw: number, dirs: readonly string[]): { dir: string; fl
 export interface Live { fill?: number; heading?: number; away?: boolean; site?: 'START' | 'FRAME' }
 /** The painted site is squared to a footprint this wide (`tools/v2-base-sprites.py`, `SITE`). */
 const SITE_SIZE = 3;
+/** A barrier's post stands taller than it was painted: an emitter mast, its field between its collars. */
+const MAST = 1.35;
 export interface Look { sheet: string; frame: string; flip: boolean; scale: number }
 
 const DIRS = ['D', 'DL', 'L', 'UL', 'U'] as const;
@@ -59,7 +61,7 @@ export function lookOf(item: SceneItem, live: Live = {}): Look | null {
   if (live.site && sheetOf('SITE')) return { sheet: 'SITE', frame: live.site, flip: false, scale: item.size / SITE_SIZE };
   const sheet = sheetOf(item.type);
   if (!sheet) return null;
-  const look = (frame: string, flip = false): Look => ({ sheet: item.type, frame, flip, scale: 1 });
+  const look = (frame: string, flip = false): Look => ({ sheet: item.type, frame, flip, scale: item.type === 'ENERGY_WALL' && !item.ruin ? MAST : 1 });
   if (item.ruin) return look('RUIN');
   const tier = `T${String(tierOf(item.type, item.level))}`;
   if (item.type === 'BUILDER_DOCK') return look(live.away ? 'AWAY' : 'HOME');
@@ -108,6 +110,23 @@ export function roofOf(item: SceneItem, live: Live = {}): number {
   const top = look && sheetOf(look.sheet)?.frames[look.frame]?.[2];
   // A unit of height is √(2/3) of a unit on the screen.
   return look && top !== undefined && top !== null ? (top * UNIT * look.scale) / Math.sqrt(2 / 3) : item.size * 0.9 + 0.4;
+}
+
+/** Where each chimney ends in the paintings, pixels right of and above the ground centre (read off the sheets). */
+const CHIMNEYS: Readonly<Record<string, Readonly<Record<string, readonly (readonly [number, number])[]>>>> = {
+  ALLOY_REFINERY: { T1: [[44, 123]], T2: [[15, 141], [53, 121]], T3: [[6, 135], [38, 120], [70, 105]] },
+};
+
+/** The mouths of a thing's chimneys, in the world. */
+export function chimneysOf(item: SceneItem): [number, number, number][] {
+  const look = lookOf(item);
+  const mouths = look && CHIMNEYS[look.sheet]?.[look.frame];
+  if (!look || !mouths) return [];
+  const k = UNIT * look.scale;
+  return mouths.map(([right, up]) => {
+    const side = right * k * Math.SQRT1_2;
+    return [item.wx + side, (up * k) / Math.sqrt(2 / 3), item.wz - side];
+  });
 }
 
 /** How solid a sheet's frame is (0–1) at a fraction of its cell, from its top left. */

@@ -54,6 +54,8 @@ Değerlerin kaynağı `tokens.css`'tir. Aşağıdaki özet 2026-11-26 tarihlidir
 | MAX, filtre | `Chip` |
 | Geri alınamayan veya harcayan taahhüt | `GameHold` (`weight` ile) |
 | Menünün kapısı | `Medallion` |
+| Seçilen şeyin eylemleri | `ActionRow` + `ActionTile` (kare resimli düğme, fiyat üst kenarda); sayının artışı `GainStat` |
+| Savaş alanı | `TroopCard` raf kartı, `BattleScore` yıkım + yıldız, `HaulList` ganimet, `FloatWord` neden olmadığını söyleyen kırmızı yazı, `BattleResult` sonuç |
 
 **Seçmek ve ayarlamak**
 

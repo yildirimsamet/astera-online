@@ -1,0 +1,93 @@
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import '../src/i18n/index.js';
+import { BattleHud, type BattleHudProps } from '../src/v2base/BattleHud.js';
+import { Hush } from '../src/v2base/dropFeel.js';
+import { dropPoint } from '../src/v2base/baseView.js';
+import { fleetReport } from '../src/v2base/outcome.js';
+
+/**
+ * THE BATTLE'S SCREEN (owner 2026-12-03, 7). One layout for the live raid, the practice and the replay: the haul top
+ * left, the clock top centre, the score above the rack on the right, the way out above it on the left.
+ */
+const base: BattleHudProps = {
+  clock: { label: 'Savaş bitişi', value: '2 dk 57 sn' }, score: { percent: 16, stars: 0 }, haul: { title: 'Ganimet', amounts: { ALLOY: 1200, CRYSTAL: 0, DEUTERIUM: 5 } },
+  tray: [{ ship: 'SWARM', left: 2, level: 1 }, { ship: 'SHIELD', left: 0, level: 3 }], selected: 'SWARM', onSelect: () => undefined,
+  word: null, hint: null, out: { label: 'Savaşı bitir', ask: true, onOut: () => undefined },
+};
+
+describe('the battle screen', () => {
+  it('shows the rack with the chosen card, the score and the haul', () => {
+    render(<BattleHud {...base} />);
+    expect(screen.getByRole('button', { name: /Swarm/ })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: /Shield/ })).toHaveAttribute('data-spent', 'true');
+    expect(screen.getByRole('img', { name: /16/ })).toBeInTheDocument();
+    expect(within(screen.getByRole('list', { name: 'Ganimet' })).getAllByRole('listitem')).toHaveLength(3);
+    expect(screen.getByText('2 dk 57 sn')).toBeInTheDocument();
+  });
+
+  it('asks before it ends a battle under way, and goes on when told no', () => {
+    const out = vi.fn();
+    render(<BattleHud {...base} out={{ label: 'Savaşı bitir', ask: true, onOut: out }} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Savaşı bitir' }));
+    expect(out).not.toHaveBeenCalled();
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Keep fighting' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Savaşı bitir' }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Savaşı bitir' }));
+    expect(out).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves at once while nothing has been dropped', () => {
+    const out = vi.fn();
+    render(<BattleHud {...base} score={null} out={{ label: 'Geri çekil', ask: false, onOut: out }} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Geri çekil' }));
+    expect(out).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('where a finger drops', () => {
+  it('is where it touched, not a tile’s middle, so a held finger lays a line', () => {
+    expect(dropPoint(-20.75, 3.2)).toEqual({ x: 0.25, y: 24.2 });
+  });
+
+  it('past the field’s edge it is the edge', () => {
+    const p = dropPoint(-40, 40);
+    expect(p.x).toBeGreaterThanOrEqual(0);
+    expect(p.y).toBeLessThan(42);
+  });
+});
+
+describe('a held finger over a wrong place', () => {
+  it('is told why once, again when the reason changes or after a while', () => {
+    const hush = new Hush();
+    expect(hush.heard('RED_ZONE', 0)).toBe(true);
+    expect(hush.heard('RED_ZONE', 130)).toBe(false);
+    expect(hush.heard('RED_ZONE', 260)).toBe(false);
+    expect(hush.heard('NO_SHIP_LEFT', 390)).toBe(true);
+    expect(hush.heard('NO_SHIP_LEFT', 520)).toBe(false);
+    expect(hush.heard('NO_SHIP_LEFT', 3000)).toBe(true);
+  });
+
+  it('and again at once when it lifts and presses anew', () => {
+    const hush = new Hush();
+    hush.heard('RED_ZONE', 0);
+    expect(hush.heard('RED_ZONE', 700)).toBe(true);
+  });
+});
+
+describe('what the fleet cost', () => {
+  const ship = (s: 'SWARM' | 'SHIELD') => ({ ship: s, level: 1, hpLost: 0 });
+  const drop = (s: 'SWARM' | 'SHIELD') => ({ tick: 0, ship: s, x: 1, y: 1 });
+
+  it('counts each kind sent in and those that did not come back', () => {
+    const fleet = [ship('SWARM'), ship('SWARM'), ship('SWARM'), ship('SHIELD')];
+    expect(fleetReport(fleet, [drop('SWARM'), drop('SWARM'), drop('SHIELD')], [ship('SWARM'), ship('SWARM'), ship('SHIELD')])).toEqual([
+      { ship: 'SWARM', used: 2, lost: 1 }, { ship: 'SHIELD', used: 1, lost: 0 },
+    ]);
+  });
+
+  it('names no kind that never flew', () => {
+    expect(fleetReport([ship('SWARM'), ship('SHIELD')], [drop('SWARM')], [ship('SWARM'), ship('SHIELD')])).toEqual([{ ship: 'SWARM', used: 1, lost: 0 }]);
+  });
+});

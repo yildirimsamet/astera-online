@@ -13,6 +13,7 @@ import { lookOf, roofOf } from './spriteModel.js';
 import { borderRocks, rockQuads } from './terrain.js';
 import { ATLAS, BASE_KIT, isMesh, meshopt } from './useKitMesh.js';
 import { WallField } from './WallField.js';
+import { wallPosts } from './wallModel.js';
 
 /**
  * THE 3D BASE (owner 2026-12-02: tilted orthographic camera, Synty kit). The camera looks down
@@ -62,7 +63,12 @@ export function BaseScene({ items, selected = null, alsoSelected = [], flagged =
   const hand = useRef(hands);
   useLayoutEffect(() => { hand.current = hands; }, [hands]);
   // What is painted, and what still stands as a model until its painting is made.
-  const [painted, models] = useMemo(() => [items.filter((i) => lookOf(i)), items.filter((i) => !lookOf(i))], [items]);
+  // A line of walls stands on the posts at its ends; a chosen piece shows its own.
+  const [painted, models] = useMemo(() => {
+    const posts = wallPosts(items);
+    const bare = (i: SceneItem) => i.kind === 'WALL' && !i.ruin && !posts.has(i.id) && i.id !== selected?.id;
+    return [items.filter((i) => lookOf(i) && !bare(i)), items.filter((i) => !lookOf(i))];
+  }, [items, selected?.id]);
   const [lifted, modelsHeld] = useMemo(() => [held.filter((i) => lookOf(i)), held.filter((i) => !lookOf(i))], [held]);
   return (
     <Canvas shadows="percentage" dpr={[1, 2]} gl={{ antialias: true, alpha: false }} style={{ touchAction: 'none' }}>

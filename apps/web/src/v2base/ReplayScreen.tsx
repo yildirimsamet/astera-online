@@ -3,10 +3,11 @@ import { Suspense, useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useApi } from '../api/context.js';
 import type { ReplayView } from '../api/v2Schemas.js';
-import { Choices, ContextCard, GameButton, RoundButton, StatusChip } from '../game-ui/index.js';
+import { Choices, ContextCard, GameButton, RoundButton } from '../game-ui/index.js';
 import { countdown } from '../lib/time.js';
 import { LoadingScreen } from '../shell/LoadingScreen.js';
 import { BaseScene } from './BaseScene.js';
+import { BattleHud } from './BattleHud.js';
 import type { SceneItem } from './baseView.js';
 import type { LiveRaid } from './liveRaid.js';
 import { replaySession } from './replay.js';
@@ -70,12 +71,11 @@ function Playback({ raidId, replay, onClose }: { raidId: string; replay: ReplayV
           </Suspense>
         )}
       </BaseScene>
-      <div className="v2-base__chips">
-        <RoundButton small glyph="close" label={t('base2.live.home')} onPress={onClose} />
-        {score && <StatusChip glyph="history" tone="info" label={t('base2.log.replay')} value={countdown(score.secondsLeft * 1000)} />}
-        {score && <StatusChip glyph="star" tone="info" label={t('base2.live.destroyed', { percent: score.percent })}
-          value={`${'★'.repeat(score.stars)}${'☆'.repeat(3 - score.stars)} ${String(score.percent)}%`} />}
-      </div>
+      <div className="v2-base__close"><RoundButton small glyph="close" label={t('base2.live.home')} onPress={onClose} /></div>
+      {score && !done && (
+        <BattleHud tray={[]} selected={null} onSelect={() => undefined} word={null} hint={null} out={null} haul={null} score={score}
+          clock={{ label: t('base2.log.replay'), value: countdown(score.secondsLeft * 1000) }} />
+      )}
       {live && !done && (
         <div className="v2-live__tray">
           <Choices label={t('base2.log.speed')} value={speed} onChange={setSpeed}

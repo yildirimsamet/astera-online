@@ -8,7 +8,7 @@ import { sheetMaterial } from '../src/v2base/SpriteLayer.js';
 import { SPRITES, type SpriteSheet } from '../src/v2base/spriteArt.generated.js';
 import { machinesOf } from '../src/v2base/machines.js';
 import { spriteLive } from '../src/v2base/spriteLive.js';
-import { PX_PER_HALF_TILE, bySheet, gunView, lookOf, pickItem, rectOf, roofOf, tierOf, type MaskOf } from '../src/v2base/spriteModel.js';
+import { chimneysOf, PX_PER_HALF_TILE, bySheet, gunView, lookOf, pickItem, rectOf, roofOf, tierOf, type MaskOf } from '../src/v2base/spriteModel.js';
 
 /**
  * NOTEBOOK §10.9 (owner 2026-12-03). Every thing on the base is a painted picture squared up on its
@@ -204,5 +204,25 @@ describe('v2 item pictures (shop, cards, lists)', () => {
     expect(itemArt('ALLOY_REFINERY', 1)).toBe('/assets/v2base/icons/ALLOY_REFINERY_1.webp');
     expect(itemArt('COMMAND_CENTER', 9)).toBe(`/assets/v2base/icons/COMMAND_CENTER_${String(tierOf('COMMAND_CENTER', 9))}.webp`);
     expect(itemArt('PLASMA_MINE', 1)).toBe('/assets/v2base/icons/PLASMA_MINE.webp');
+  });
+});
+
+describe('a refinery’s smoke', () => {
+  const refinery = (level: number) => sceneItems([{ id: 'r', kind: 'BUILDING', type: 'ALLOY_REFINERY', level, x: 10, y: 10 }])[0]!;
+  it('leaves each painted chimney’s mouth: to the right of the furnace, under the roof’s top (owner 2026-12-03, 1.3)', () => {
+    for (const [level, count] of [[1, 1], [5, 2], [9, 3]] as const) {
+      const item = refinery(level);
+      const mouths = chimneysOf(item);
+      expect(mouths).toHaveLength(count);
+      for (const [x, y, z] of mouths) {
+        expect(x).toBeGreaterThan(item.wx);
+        expect(z).toBeLessThan(item.wz);
+        expect(y).toBeGreaterThan(roofOf(item) * 0.6);
+        expect(y).toBeLessThanOrEqual(roofOf(item));
+      }
+    }
+  });
+  it('a building without a painted chimney has none', () => {
+    expect(chimneysOf(sceneItems([{ id: 'c', kind: 'BUILDING', type: 'COMMAND_CENTER', level: 1, x: 10, y: 10 }])[0]!)).toEqual([]);
   });
 });

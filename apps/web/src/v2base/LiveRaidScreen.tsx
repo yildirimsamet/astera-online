@@ -6,25 +6,22 @@ import { ApiError } from '../api/client.js';
 import { useApi } from '../api/context.js';
 import { keys } from '../api/keys.js';
 import type { RaidView } from '../api/v2Schemas.js';
-import { ContextCard, CostLine, GameButton, StatusChip, UnitBay } from '../game-ui/index.js';
+import { ContextCard, GameButton } from '../game-ui/index.js';
 import { ArrivalCurtain } from './sceneReady.js';
-import { haptic } from '../lib/haptics.js';
-import { full } from '../lib/format.js';
 import { playSound } from '../lib/sound.js';
 import { countdown } from '../lib/time.js';
 import { LoadingScreen } from '../shell/LoadingScreen.js';
 import { BaseScene } from './BaseScene.js';
-import { nearestTile, type SceneItem } from './baseView.js';
-import type { Point } from './CameraRig.js';
+import { BattleHud } from './BattleHud.js';
+import type { SceneItem } from './baseView.js';
 import {
-  beginBattle, commitRefused, dropAt, endBattle, scoutSession, selectShip, takeOutbox, trayOf, type LiveRaid,
+  beginBattle, commitRefused, endBattle, scoutSession, selectShip, takeOutbox, trayOf, type LiveRaid,
 } from './liveRaid.js';
-import { shipArt } from './kitModels.js';
-import { outcomeOf } from './outcome.js';
+import { fleetReport, outcomeOf } from './outcome.js';
 import { RaidEnd } from './RaidEnd.js';
 import { RedZone } from './FlatMarks.js';
 import { SiegeLayer } from './SiegeLayer.js';
-import { useFlash } from './useFlash.js';
+import { useDrops } from './useDrops.js';
 import { SiegeMotion, fieldItems, fieldKey, liveLoot, liveScore, type SiegeMoment } from './siegeView.js';
 import type { Refusal } from './useBaseCommand.js';
 
@@ -58,8 +55,6 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
   const [gone, setGone] = useState<string | null>(null);
   const [clock, setClock] = useState(() => Date.now());
   const seen = useCallback(() => { seenAt.current = Date.now(); setClock(seenAt.current); }, []);
-  /** CoC: the red zone shows while choosing the first drop, and flashes when a drop lands in it. */
-  const [flash, showRed] = useFlash(1500);
   const redraw = useCallback(() => { setFrame((n) => n + 1); }, []);
   const lastDraw = useRef(0);
 
@@ -79,6 +74,8 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
         return;
       }
       live.current = scoutSession({ raidId: raid.id, layout: view.base.layout, fleet: raid.fleet ?? [], offer: view.base.loot });
+      const first = trayOf(live.current)[0];
+      if (first) selectShip(live.current, first.ship);
       scoutAt.current = Date.now();
       setPhase('SCOUT');
     }).catch((error: unknown) => {
@@ -139,21 +136,15 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
     const now = performance.now();
     if (moments.some((m) => m.kind === 'FALL') || now - lastDraw.current > 250) {
       lastDraw.current = now;
-      if (moments.some((m) => m.kind === 'FALL')) haptic('tap');
       redraw();
     }
   }, [finish, redraw]);
 
-  const drop = (at: Point) => {
-    const { tx, ty } = nearestTile(at.wx, at.wz);
-    const s = live.current;
-    if (!s || (phase !== 'SCOUT' && phase !== 'LIVE')) return;
-    const answer = dropAt(s, tx + 0.5, ty + 0.5);
-    if (!answer.ok) { showRed(); onRefused({ code: answer.code }); return; }
-    playSound('launch');
-    haptic('tap');
+  const open = phase === 'SCOUT' || phase === 'COMMITTING' || phase === 'LIVE';
+  const { drop, word, say, red } = useDrops(() => (open ? live.current : null), (answer) => {
     redraw();
-    if (!answer.commit) return;
+    const s = live.current;
+    if (!answer.commit || !s) return;
     setPhase('COMMITTING');
     api.v2CommitRaid(raid.id, [answer.commit]).then((battle) => {
       beginBattle(s, { seed: battle.seed, layout: battle.base.layout, garrisons: battle.base.garrisons, loot: battle.base.loot });
@@ -161,9 +152,9 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
     }).catch((error: unknown) => {
       commitRefused(s);
       setPhase('SCOUT');
-      onRefused({ code: codeOf(error) });
+      say(codeOf(error));
     });
-  };
+  });
 
   const s = live.current;
   const layout = s?.layout;
@@ -180,79 +171,48 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
   const score = s?.siege ? liveScore(s.siege) : null;
   const loot = !s || phase === 'RESULT' || phase === 'GONE' ? null : s.siege && s.loot ? liveLoot(s.siege, s.loot) : s.offer;
   const choose = (ship: ShipType) => { if (s) { selectShip(s, ship); redraw(); } };
+  const retreat = () => {
+    api.v2AbortRaid(raid.id).catch((error: unknown) => { onRefused({ code: codeOf(error) }); }).finally(() => { refresh(); onDone(); });
+  };
 
   return (
     <div className="v2-base">
       <BaseScene items={items} motion={move} hands={{ tap: drop, stream: drop }}>
-        {s && ((phase === 'SCOUT' && s.selected !== null) || (phase === 'LIVE' && flash)) && <RedZone mask={s.mask} />}
-        {s?.siege && (
+        {s && ((phase === 'SCOUT' && s.selected !== null) || (open && red)) && <RedZone mask={s.mask} />}
+        {s && open && (
           <Suspense fallback={null}>
             <SiegeLayer motion={siegeMotion} live={s} onFrame={onFrame} />
           </Suspense>
         )}
       </BaseScene>
-      <div className="v2-base__chips">
-        <StatusChip glyph="attack" tone="hostile" label={t(phase === 'SCOUT' ? 'base2.live.scout' : 'base2.live.battle')}
-          value={phase === 'SCOUT' ? countdown(scoutLeft * 1000) : score ? countdown(score.secondsLeft * 1000) : '…'} />
-        {score && <StatusChip glyph="star" tone="info" label={t('base2.live.destroyed', { percent: score.percent })}
-          value={`${'★'.repeat(score.stars)}${'☆'.repeat(3 - score.stars)} ${String(score.percent)}%`} />}
-      </div>
-      {loot && (
-        <div className="v2-live__loot gk-well">
-          <span className="gk-label">{t(s?.siege ? 'base2.live.loot' : 'base2.live.offer')}</span>
-          <CostLine cost={{ alloy: loot.ALLOY, crystal: loot.CRYSTAL, deuterium: loot.DEUTERIUM }} />
-        </div>
-      )}
-      {phase === 'SCOUT' && <p className="v2-live__hint gk-label">{t('base2.live.scoutHint')}</p>}
-      {s && (phase === 'SCOUT' || phase === 'COMMITTING' || phase === 'LIVE') && (
-        <div className="v2-live__tray">
-          <div className="v2-live__bays">
-            {trayOf(s).map((b) => (
-              <UnitBay key={b.ship} name={t(`base2.ships.${b.ship}`)} art={shipArt(b.ship)} multiplier={null}
-                home={s.fleet.filter((f) => f.ship === b.ship).length} chosen={b.left} selected={s.selected === b.ship}
-                onSelect={() => { choose(b.ship); }} />
-            ))}
-          </div>
-          {phase === 'SCOUT' ? (
-            <GameButton tone="ghost" glyph="back" onPress={() => {
-              api.v2AbortRaid(raid.id).catch((error: unknown) => { onRefused({ code: codeOf(error) }); }).finally(() => { refresh(); onDone(); });
-            }}>{t('base2.live.retreat')}</GameButton>
-          ) : (
-            <GameButton tone="danger" glyph="close" disabledReason={phase === 'COMMITTING' ? t('base2.live.committing') : null}
-              onPress={() => { void finish(); }}>{t('base2.live.end')}</GameButton>
-          )}
-        </div>
+      {s && open && (
+        <BattleHud tray={trayOf(s)} selected={s.selected} onSelect={choose} word={word}
+          clock={{ label: t(phase === 'SCOUT' ? 'base2.live.starts' : 'base2.live.ends'),
+            value: phase === 'SCOUT' ? countdown(scoutLeft * 1000) : score ? countdown(score.secondsLeft * 1000) : '…' }}
+          score={score} haul={loot ? { title: t(s.siege ? 'base2.live.loot' : 'base2.live.offer'), amounts: loot } : null}
+          hint={phase === 'SCOUT' ? t('base2.live.scoutHint') : null}
+          out={phase === 'SCOUT' ? { label: t('base2.live.retreat'), ask: false, onOut: retreat }
+            : phase === 'LIVE' ? { label: t('base2.live.end'), ask: true, onOut: () => { void finish(); } } : null} />
       )}
       <ArrivalCurtain onReady={seen} />
-      {phase === 'RESULT' && result?.result && <RaidEnd outcome={outcomeOf(result.result)} onDone={onDone} />}
+      {phase === 'RESULT' && result?.result && <RaidEnd outcome={outcomeOf(result.result)} fleet={s ? fleetReport(s.fleet, s.drops, result.result.survivors ?? s.fleet) : []} onDone={onDone} />}
       {(phase === 'SETTLING' || phase === 'GONE' || (phase === 'RESULT' && !result?.result)) && (
         <div className="v2-base__card">
-          <Outcome phase={phase} result={result} gone={gone} onDone={onDone} />
+          <Outcome phase={phase} gone={gone} onDone={onDone} />
         </div>
       )}
     </div>
   );
 }
 
-function Outcome({ phase, result, gone, onDone }: { phase: Phase; result: RaidView | null; gone: string | null; onDone: () => void }) {
+function Outcome({ phase, gone, onDone }: { phase: Phase; gone: string | null; onDone: () => void }) {
   const { t } = useTranslation();
-  const r = result?.result ?? null;
-  const stars = r?.stars ?? 0;
-  const loot = r?.loot;
   return (
-    <ContextCard tone={stars > 0 ? 'self' : 'hostile'} glyph="attack"
-      eyebrow={phase === 'GONE' ? t('base2.raid.title') : phase === 'SETTLING' ? t('base2.live.settling') : t(stars > 0 ? 'base2.live.victory' : 'base2.live.defeat')}
-      {...(r ? { title: `${'★'.repeat(stars)}${'☆'.repeat(3 - stars)} · ${t('base2.live.destroyed', { percent: r.percent ?? 0 })}` } : {})}
+    <ContextCard tone="hostile" glyph="attack"
+      eyebrow={phase === 'GONE' ? t('base2.raid.title') : phase === 'SETTLING' ? t('base2.live.settling') : t('base2.live.defeat')}
       onDismiss={onDone} dismissLabel={t('base2.live.home')}
       actions={<GameButton tone="action" heavy glyph="home" disabledReason={phase === 'SETTLING' ? t('base2.live.settling') : null} onPress={onDone}>{t('base2.live.home')}</GameButton>}>
       {gone && <p>{gone}</p>}
-      {loot && (
-        <div className="grid gap-1">
-          <span className="gk-label">{t('base2.live.loot')}</span>
-          <CostLine cost={{ alloy: loot.ALLOY, crystal: loot.CRYSTAL, deuterium: loot.DEUTERIUM }} />
-        </div>
-      )}
-      {r?.trophies !== undefined && <p className="gk-num">{t('base2.live.trophies', { value: `${r.trophies >= 0 ? '+' : ''}${full(r.trophies)}` })}</p>}
     </ContextCard>
   );
 }

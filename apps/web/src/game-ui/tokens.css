@@ -24,10 +24,10 @@
   --gk-dust-deep: #1a1612;
   /* Marks over the base's roofs (owner 2026-12-03): the collect pin in the ground's own slate, amber when
      its collector is full; the rare written tag and the clock on smoked glass. */
-  --gk-bubble: #9aa4b3;
-  --gk-bubble-edge: #1b2029;
-  --gk-bubble-full: #e89a35;
-  --gk-tag-smoke: #0a0d1499;
+  --gk-bubble: #9aa4b3c4;
+  --gk-bubble-edge: #1b2029a8;
+  --gk-bubble-full: #e89a35dd;
+  --gk-tag-smoke: #0a0d1466;
 
   /* navy metal and glass (owner 2026-11-14, "Gözlemevi", in place of 2026-11-12's graphite):
      the v2 ground carried onto the plates, so a panel on the kit and a v2 page under it are

@@ -52,7 +52,7 @@ describe('v2 live raid moments', () => {
     s.units.push({ idx: 0, team: 'ATTACK', ship: 'SWARM', level: 1, drop: 0, x: 10, y: 11, hp: 10, maxHp: 10, alive: true, speed: 1, range: 1,
       attackTicks: 30, hitDamage: 1, splash: 0, jumper: false, prefersDefense: false, wallMult: 1, healer: false, stealth: 0, blowEffect: null, cooldown: 0, target: null });
     const w = new SiegeWatcher();
-    expect(w.observe(s)).toEqual([]);
+    w.observe(s);
     const gun = s.buildings.find((b) => b.isDefense && b.revealed)!;
     gun.cooldown = 20;
     gun.targetIdx = 0;
@@ -61,9 +61,9 @@ describe('v2 live raid moments', () => {
     const b = s.buildings.find((x) => !x.isDefense)!;
     b.alive = false;
     expect(w.observe(s)).toEqual([
-      { kind: 'SHOT', x0: gun.cx, y0: gun.cy, x1: 10, y1: 11 },
-      { kind: 'TRAP', x0: trap.cx, y0: trap.cy, x1: trap.cx, y1: trap.cy },
-      { kind: 'FALL', x0: b.cx, y0: b.cy, x1: b.cx, y1: b.cy },
+      { kind: 'SHOT', by: gun.type, id: gun.id, to: 0, x0: gun.cx, y0: gun.cy, x1: 10, y1: 11 },
+      { kind: 'TRAP', by: trap.type, x0: trap.cx, y0: trap.cy, x1: trap.cx, y1: trap.cy },
+      { kind: 'FALL', size: b.size, id: b.id, by: b.type, x0: b.cx, y0: b.cy, x1: b.cx, y1: b.cy },
     ]);
     expect(w.observe(s)).toEqual([]);
   });
@@ -92,13 +92,42 @@ describe('v2 live raid: who hits what, and what is hurt (notebook 10.8)', () => 
     s.units.push(ship({ idx: 2, x: 6, y: 6, team: 'DEFENSE', target: { kind: 'UNIT', idx: 0 } }));
     s.units.push(ship({ idx: 3, x: 8, y: 8, healer: true, target: { kind: 'UNIT', idx: 0 } }));
     const w = new SiegeWatcher();
-    expect(w.observe(s)).toEqual([]);
+    w.observe(s);
     for (const u of s.units) u.cooldown = 30;
     expect(w.observe(s)).toEqual([
-      { kind: 'BLOW', x0: 10, y0: 11, x1: b.cx, y1: b.cy },
-      { kind: 'BLOW', x0: 4, y0: 4, x1: 7.5, y1: 12.5 },
-      { kind: 'SHOT', x0: 6, y0: 6, x1: 10, y1: 11 },
+      { kind: 'BLOW', by: 'SWARM', from: 0, x0: 10, y0: 11, x1: b.cx, y1: b.cy },
+      { kind: 'BLOW', by: 'SWARM', from: 1, x0: 4, y0: 4, x1: 7.5, y1: 12.5 },
+      { kind: 'SHOT', by: 'SWARM', from: 2, to: 0, x0: 6, y0: 6, x1: 10, y1: 11 },
+      { kind: 'HEAL', by: 'SWARM', from: 3, to: 0, x0: 8, y0: 8, x1: 10, y1: 11 },
     ]);
+    expect(w.observe(s)).toEqual([]);
+  });
+
+  it('tells a ship landing, a garrison ship coming out, a ship hurt and a ship lost, once each', () => {
+    const s = fresh();
+    const w = new SiegeWatcher();
+    expect(w.observe(s)).toEqual([]);
+    s.units.push(ship({ idx: 0 }), ship({ idx: 1, team: 'DEFENSE', ship: 'SNIPER', x: 20, y: 21 }));
+    expect(w.observe(s)).toEqual([
+      { kind: 'LAND', by: 'SWARM', from: 0, x0: 10, y0: 11, x1: 10, y1: 11 },
+      { kind: 'OUT', by: 'SNIPER', from: 1, x0: 20, y0: 21, x1: 20, y1: 21 },
+    ]);
+    expect(w.observe(s)).toEqual([]);
+    s.units[0]!.hp = 4;
+    expect(w.observe(s)).toEqual([{ kind: 'HURT', by: 'SWARM', from: 0, x0: 10, y0: 11, x1: 10, y1: 11 }]);
+    s.units[0]!.hp = 0;
+    s.units[0]!.alive = false;
+    expect(w.observe(s)).toEqual([{ kind: 'LOSS', by: 'SWARM', from: 0, x0: 10, y0: 11, x1: 10, y1: 11 }]);
+    expect(w.observe(s)).toEqual([]);
+  });
+
+  it('tells a wall piece broken, where it stood', () => {
+    const s = fresh();
+    const w = new SiegeWatcher();
+    w.observe(s);
+    const tile = s.walls.findIndex((hp) => hp > 0);
+    s.walls[tile] = 0;
+    expect(w.observe(s)).toEqual([{ kind: 'BREAK', x0: (tile % 42) + 0.5, y0: Math.floor(tile / 42) + 0.5, x1: (tile % 42) + 0.5, y1: Math.floor(tile / 42) + 0.5 }]);
     expect(w.observe(s)).toEqual([]);
   });
 
@@ -183,7 +212,7 @@ describe('v2 live raid: what turns and what is hit (5.7)', () => {
     w.observe(s);
     const b = s.buildings[0]!;
     b.hp -= 5;
-    expect(w.observe(s)).toEqual([{ kind: 'HIT', id: b.id, x0: b.cx, y0: b.cy, x1: b.cx, y1: b.cy }]);
+    expect(w.observe(s)).toEqual([{ kind: 'HIT', id: b.id, by: b.type, x0: b.cx, y0: b.cy, x1: b.cx, y1: b.cy }]);
     expect(w.observe(s)).toEqual([]);
   });
 

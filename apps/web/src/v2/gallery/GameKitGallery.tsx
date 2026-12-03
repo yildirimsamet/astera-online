@@ -13,12 +13,13 @@ import { useEffect, useState, type ReactNode } from 'react';
 import {
   ActionRow, ActionTile, Banner, BottomNav, CLAN_LEVEL_ART, MenuTile, ShopTile, SiteRow, SiteTag, TileGrid, CargoBar, Chip, ClanEmblem, ClanLevelBadge, CoachMark, ContextCard, ContextStrip, CostLine, CountBadge, CutPlate, DropGroup, DropPanel, PickRow, Tally, NewsList, NewsRow, Dialog, Dot, Emblem, EmptyState, GainStat, GameButton, GameHold,
   FLAG_IDS, FreeSlot, GameTabs, Glyph, HonorBadge, InfoPeek, LanguagePicker, LevelBadge, Lever, ListRow, LockBadge, Medallion, MultiplierBadge, Plate, ProgressBar, QueueSlot, RangeBars,
-  BattleResult, DustCurtain, ResourceHud, RewardPod, RoundButton, SectionTag, StatusChip, SheetFrame, Slider, SpendBar, StatPlaque, StoreGauge, TextField, Timer, TimerPlate, TimerRow, Toggle, UnitBay, UnitCard,
+  BattleResult, BattleScore, DustCurtain, FloatWord, HaulList, TroopCard, ResourceHud, RewardPod, RoundButton, SectionTag, StatusChip, SheetFrame, Slider, SpendBar, StatPlaque, StoreGauge, TextField, Timer, TimerPlate, TimerRow, Toggle, UnitBay, UnitCard,
   Well, ART_ICONS, ArtIcon, DOCK_ART, GLYPH_IDS, artIconSrc, type FlagId, type HudResource,
 } from '../../game-ui/index.js';
 import type { Language } from '../../i18n/languages.js';
 import { haptic } from '../../lib/haptics.js';
 import { playSound } from '../../lib/sound.js';
+import { shipArt } from '../../v2base/kitModels.js';
 import { BUILDING_ART, HULL_ART, RESOURCE_ART, planetArt } from '../../ui/assets.js';
 import { ATMOSPHERE } from '../../ui/atmosphere.js';
 import type { BuildOrderView } from '../../api/schemas.js';
@@ -496,6 +497,7 @@ function MenuParts() {
           <ActionTile glyph="speed" tone="good" label="Bitir" cost={<CostLine cost={{ alloy: 0, crystal: 0, gem: 42 }} />} onPress={noop} />
           <ActionTile glyph="row" label="Sırayı seç" lit onPress={noop} />
         </ActionRow>
+        <BattleDemo />
         <GainStat glyph="shield" label="Dayanıklılık" now="4.600" gain="+900" from={0.45} to={0.55} />
         <ShopTile tile="MORTAR" art="/assets/v2base/icons/MORTAR.webp" name="Plazma Havanı" count="0/0"
           cost={<CostLine cost={{ alloy: 8000, crystal: 0 }} />} locked="Komuta Merkezi 3" onPress={noop} />
@@ -704,6 +706,27 @@ function CurtainDemo() {
   );
 }
 
+/** The battle's readouts: the rack (one spent), the score, the haul, and the word that says why not. */
+function BattleDemo() {
+  const [chosen, setChosen] = useState(0);
+  const [word, setWord] = useState<{ id: number; text: string } | null>(null);
+  return (
+    <div className="gk-well grid gap-2 p-2">
+      <div className="flex items-start justify-between">
+        <HaulList title="Alınabilecek" rows={[{ art: RESOURCE_ART.alloy, label: 'Alaşım', value: '128.400' }, { art: RESOURCE_ART.crystal, label: 'Kristal', value: '96.250' }]} />
+        <BattleScore percent={66} stars={2} caption="Yıkım" label="%66 yıkım, 3 yıldızdan 2" />
+      </div>
+      <FloatWord word={word} />
+      <div className="flex gap-2 pt-2">
+        {['Sürü', 'Kalkan', 'EMP'].map((name, i) => (
+          <TroopCard key={name} name={name} art={shipArt('SWARM')} left={i === 2 ? 0 : 12 - i * 8} level={i + 1} levelLabel={`Seviye ${String(i + 1)}`} selected={chosen === i}
+            onSelect={() => { setChosen(i); setWord((w) => ({ id: (w?.id ?? 0) + 1, text: 'Binaya bu kadar yakına inilmez' })); }} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
 /** The end of a battle, held inside a box (its own transform keeps the fixed overlay in it); press to replay. */
 function ResultDemo() {
   const [round, setRound] = useState(0);
@@ -719,6 +742,7 @@ function ResultDemo() {
             { art: RESOURCE_ART.crystal, label: 'Kristal', value: 96_250, format: tr },
             { glyph: 'star', label: 'Kupa', value: 14, format: (n) => `+${String(n)}`, tone: 'good' },
           ] : [{ glyph: 'star', label: 'Kupa', value: 9, format: (n) => `−${String(n)}`, tone: 'bad' }]}
+          ships={{ title: 'Filo', list: [{ art: shipArt('SWARM'), label: 'Sürü: 12 gönderildi, 5 kayıp', used: 12, lost: 5 }, { art: shipArt('SNIPER'), label: 'Nişancı: 4 gönderildi, 0 kayıp', used: 4, lost: 0 }] }}
           action={{ label: 'Üsse dön', onPress: () => { setRound((n) => n + 1); } }} />
       </div>
       <div className="flex justify-center gap-2">

@@ -6,8 +6,8 @@ import { wallLinks } from './wallModel.js';
 
 /**
  * THE ELECTROMAGNETIC BARRIER (owner 2026-12-03: "uzay oyunuyuz, sur ne alaka"). VFX brief:
- * - In the world: two emitter posts hold a charged field between them; arcs crawl through its cells and current
- *   runs along its top and bottom edges.
+ * - In the world: two emitter masts hold a charged field between them, however long the line; arcs crawl through
+ *   its cells and current runs along its top and bottom edges.
  * - Library: Unique Shields & Barriers Vol. 1, `vfx_SciFiShield09` (two pillars and a field): its own shader
  *   rebuilt (electric noise less a hexagon grid, plus the edge, over a smoked pane), `T_Noise08` and
  *   `T_HexagonGrid02` packed in `em-barrier-rgb.webp`.
@@ -16,8 +16,8 @@ import { wallLinks } from './wallModel.js';
  * The arcs are read along the world, so they run on through a whole line of posts.
  */
 const ART = '/assets/vfx/library/em-barrier-rgb.webp';
-const FIELD = { bottom: 0.1, top: 0.74, gap: 0.12 } as const;
-const RAIL = { height: 0.07, width: 0.2, color: '#39414e' } as const;
+const FIELD = { bottom: 0.06, top: 1.06, gap: 0.2 } as const;
+const RAIL = { height: 0.05, width: 0.14, color: '#39414e' } as const;
 /** The field's colour by strength. */
 const TONES = ['#2f86ff', '#22d0ff', '#a75cff'] as const;
 
@@ -49,7 +49,7 @@ const FRAGMENT = /* glsl */`
     float light = power * 0.85 + (1.0 - cells) * 0.07 + edge * 0.10 + rim * 0.8;
     vec3 c = tone * light + vec3(1.0) * smoothstep(0.7, 1.15, light) * 0.4;
     // Premultiplied: the light adds itself, the smoked pane darkens what is behind.
-    gl_FragColor = vec4(c + tone * 0.03, 0.22 + 0.3 * clamp(light, 0.0, 1.0));
+    gl_FragColor = vec4(c + tone * 0.06, 0.12 + 0.3 * clamp(light, 0.0, 1.0));
     #include <colorspace_fragment>
   }`;
 
@@ -60,7 +60,7 @@ export function WallField({ items }: { items: readonly SceneItem[] }) {
   const fields = useRef<THREE.InstancedMesh>(null);
   const rail = useMemo(() => new THREE.BoxGeometry(1, RAIL.height, RAIL.width), []);
   const pane = useMemo(() => {
-    const g = new THREE.PlaneGeometry(1 - FIELD.gap * 2, 1);
+    const g = new THREE.PlaneGeometry(1, 1);
     g.setAttribute('aTier', new THREE.InstancedBufferAttribute(new Float32Array(links.map((l) => l.tier)), 1));
     return g;
   }, [links]);
@@ -80,11 +80,17 @@ export function WallField({ items }: { items: readonly SceneItem[] }) {
   useLayoutEffect(() => {
     const m = new THREE.Matrix4();
     const turn = new THREE.Matrix4();
-    const size = new THREE.Vector3(1, FIELD.top - FIELD.bottom, 1);
+    const size = new THREE.Vector3();
     links.forEach((l, i) => {
       turn.makeRotationY(l.along === 'x' ? 0 : -Math.PI / 2);
       rails.current?.setMatrixAt(i, m.makeTranslation(l.wx, RAIL.height / 2, l.wz).multiply(turn));
-      fields.current?.setMatrixAt(i, m.makeTranslation(l.wx, (FIELD.top + FIELD.bottom) / 2, l.wz).multiply(turn).scale(size));
+      // Cut back only where a post stands; between them the field runs on without a seam.
+      const a = l.postA ? FIELD.gap : 0;
+      const b = l.postB ? FIELD.gap : 0;
+      const shift = (a - b) / 2;
+      size.set(1 - a - b, FIELD.top - FIELD.bottom, 1);
+      m.makeTranslation(l.wx + (l.along === 'x' ? shift : 0), (FIELD.top + FIELD.bottom) / 2, l.wz + (l.along === 'z' ? shift : 0));
+      fields.current?.setMatrixAt(i, m.multiply(turn).scale(size));
     });
     for (const mesh of [rails.current, fields.current]) {
       if (!mesh) continue;

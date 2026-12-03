@@ -1,6 +1,7 @@
 import { destructionPercent, lootTaken, starsOf, type LayoutItem, type LootTable, type ShipType, type StoredResource } from '@astera/rules/base2d';
-import { SIEGE, siegeResult, type SiegeState } from '@astera/rules/siege2d';
+import { SIEGE, bodiesOf, siegeResult, type SiegeState } from '@astera/rules/siege2d';
 import { sceneItems, type SceneItem } from './baseView.js';
+import type { LiveRaid } from './liveRaid.js';
 import { KIT_OBSTACLES } from './kitModels.js';
 import type { Motion } from './machines.js';
 
@@ -29,38 +30,72 @@ export function fieldItems(layout: readonly LayoutItem[], siege: SiegeState | nu
   });
 }
 
-/** SHOT: a defense (or a defending ship) fires; BLOW: an attacking ship strikes; HIT: a building (`id`) loses health; TRAP: a trap goes off; FALL: a building falls. */
-export interface SiegeMoment { kind: 'SHOT' | 'BLOW' | 'HIT' | 'TRAP' | 'FALL'; id?: string; x0: number; y0: number; x1: number; y1: number }
+/**
+ * SHOT: a defense (or a defending ship) fires; BLOW: an attacking ship strikes; HEAL: a Repair ship mends; HIT: a
+ * building (`id`) loses health; TRAP: a trap goes off; FALL: a building falls; BREAK: a wall piece goes; LAND: a ship
+ * is dropped; OUT: a garrison ship comes out; HURT, LOSS: a ship is hit, or lost. `by` is the type that acts, `from`
+ * and `to` the ships it is between (their drawn places are the crowd's).
+ */
+export interface SiegeMoment {
+  kind: 'SHOT' | 'BLOW' | 'HEAL' | 'HIT' | 'TRAP' | 'FALL' | 'BREAK' | 'LAND' | 'OUT' | 'HURT' | 'LOSS';
+  id?: string; by?: string; from?: number; to?: number;
+  /** A building's side in tiles. */
+  size?: number;
+  x0: number; y0: number; x1: number; y1: number;
+}
 
-/** Compares each frame with the last: a defense that just fired, a trap that just went off, a building that just fell. */
+/** Compares each frame with the last: who just fired, landed, fell, broke or was lost. */
 export class SiegeWatcher {
   private cooldown: number[] = [];
   private unitCooldown: number[] = [];
+  private unitHp: number[] = [];
   private armed: boolean[] = [];
   private alive: boolean[] = [];
   private hp: number[] = [];
+  private walls: Uint8Array | null = null;
 
   observe(s: SiegeState): SiegeMoment[] {
     const out: SiegeMoment[] = [];
+    for (const u of s.units) {
+      const at = { by: u.ship, from: u.idx, x0: u.x, y0: u.y, x1: u.x, y1: u.y };
+      const was = this.unitHp[u.idx];
+      if (was === undefined) out.push({ kind: u.team === 'ATTACK' ? 'LAND' : 'OUT', ...at });
+      else if (was > 0 && !u.alive) out.push({ kind: 'LOSS', ...at });
+      else if (u.alive && u.hp < was) out.push({ kind: 'HURT', ...at });
+      this.unitHp[u.idx] = u.alive ? u.hp : 0;
+    }
     for (const b of s.buildings) {
       const target = s.units[b.targetIdx];
-      if (b.isDefense && b.cooldown > (this.cooldown[b.idx] ?? 0) && target) out.push({ kind: 'SHOT', x0: b.cx, y0: b.cy, x1: target.x, y1: target.y });
+      if (b.isDefense && b.cooldown > (this.cooldown[b.idx] ?? 0) && target) out.push({ kind: 'SHOT', by: b.type, id: b.id, to: target.idx, x0: b.cx, y0: b.cy, x1: target.x, y1: target.y });
       this.cooldown[b.idx] = b.cooldown;
     }
     for (const u of s.units) {
-      const at = u.alive && !u.healer && u.cooldown > (this.unitCooldown[u.idx] ?? 0) ? aimOf(s, u.target) : null;
-      if (at) out.push({ kind: u.team === 'ATTACK' ? 'BLOW' : 'SHOT', x0: u.x, y0: u.y, x1: at.x, y1: at.y });
+      const at = u.alive && u.cooldown > (this.unitCooldown[u.idx] ?? 0) ? aimOf(s, u.target) : null;
+      if (at) {
+        out.push({
+          kind: u.healer ? 'HEAL' : u.team === 'ATTACK' ? 'BLOW' : 'SHOT', by: u.ship, from: u.idx,
+          ...(u.target?.kind === 'UNIT' ? { to: u.target.idx } : {}), x0: u.x, y0: u.y, x1: at.x, y1: at.y,
+        });
+      }
       this.unitCooldown[u.idx] = u.cooldown;
     }
     for (const t of s.traps) {
-      if ((this.armed[t.idx] ?? true) && !t.armed) out.push({ kind: 'TRAP', x0: t.cx, y0: t.cy, x1: t.cx, y1: t.cy });
+      if ((this.armed[t.idx] ?? true) && !t.armed) out.push({ kind: 'TRAP', by: t.type, x0: t.cx, y0: t.cy, x1: t.cx, y1: t.cy });
       this.armed[t.idx] = t.armed;
     }
     for (const b of s.buildings) {
-      if (b.alive && b.hp < (this.hp[b.idx] ?? b.hp)) out.push({ kind: 'HIT', id: b.id, x0: b.cx, y0: b.cy, x1: b.cx, y1: b.cy });
+      const at = { id: b.id, by: b.type, x0: b.cx, y0: b.cy, x1: b.cx, y1: b.cy };
+      if (b.alive && b.hp < (this.hp[b.idx] ?? b.hp)) out.push({ kind: 'HIT', ...at });
       this.hp[b.idx] = b.hp;
-      if ((this.alive[b.idx] ?? true) && !b.alive) out.push({ kind: 'FALL', x0: b.cx, y0: b.cy, x1: b.cx, y1: b.cy });
+      if ((this.alive[b.idx] ?? true) && !b.alive) out.push({ kind: 'FALL', size: b.size, ...at });
       this.alive[b.idx] = b.alive;
+    }
+    const walls = this.walls ??= Uint8Array.from(s.walls, (hp) => (hp > 0 ? 1 : 0));
+    for (let i = 0; i < walls.length; i++) {
+      if (!walls[i] || s.walls[i]! > 0) continue;
+      walls[i] = 0;
+      const x = (i % N) + 0.5, y = Math.floor(i / N) + 0.5;
+      out.push({ kind: 'BREAK', x0: x, y0: y, x1: x, y1: y });
     }
     return out;
   }
@@ -85,12 +120,20 @@ export function buildingBars(s: SiegeState): BuildingBar[] {
   });
 }
 
-export interface UnitSprite { idx: number; ship: ShipType; team: 'ATTACK' | 'DEFENSE'; x: number; y: number; health: number; faded: boolean }
+export interface UnitSprite { idx: number; ship: ShipType; team: 'ATTACK' | 'DEFENSE'; x: number; y: number; health: number; faded: boolean; /** 1 high above, 0 down. */ fall?: number; /** 1 just struck, 0 not. */ flash?: number }
 
 export function unitSprites(s: SiegeState): UnitSprite[] {
   return s.units.filter((u) => u.alive).map((u) => ({
     idx: u.idx, ship: u.ship, team: u.team, x: u.x, y: u.y, health: u.maxHp > 0 ? u.hp / u.maxHp : 0, faded: u.stealth > 0,
   }));
+}
+
+/** Ships dropped before the battle's first tick: on their way down where the finger put them, under the numbers the battle will give them. */
+export function incomingSprites(live: Pick<LiveRaid, 'siege' | 'drops'>): UnitSprite[] {
+  if (live.siege && live.siege.tick > 0) return [];
+  let idx = 0;
+  return live.drops.filter((d) => d.tick === 0).flatMap((d) =>
+    Array.from({ length: bodiesOf(d.ship) }, (): UnitSprite => ({ idx: idx++, ship: d.ship, team: 'ATTACK', x: d.x, y: d.y, health: 1, faded: false })));
 }
 
 /** The live score: destruction, stars, and the battle's seconds left (3 minutes from the first drop). */

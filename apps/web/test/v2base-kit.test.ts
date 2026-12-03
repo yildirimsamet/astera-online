@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { z } from 'zod';
 import { SHIP_TYPES, OBSTACLES, footprintOf, isBaseItemType } from '@astera/rules/base2d';
-import { KIT_FX, KIT_MODELS, KIT_OBSTACLES, KIT_SHIPS, modelNode } from '../src/v2base/kitModels.js';
+import { FLEET_V2_ASSET_MANIFEST } from '../src/ui/fleet-v2-assets.js';
+import { FLEET_SHEET, KIT_FX, KIT_MODELS, KIT_OBSTACLES, KIT_SHIPS, headingFrame, modelNode } from '../src/v2base/kitModels.js';
 
 /**
  * v2 STEP 4.1 (notebook §10.7). Every building, wall, trap and debris kind has a model in the base
@@ -15,8 +16,8 @@ const KIT = 'public/assets/v2base/base-kit.glb';
 const vec3 = z.tuple([z.number(), z.number(), z.number()]);
 const gltf = z.object({
   nodes: z.array(z.object({ name: z.string(), mesh: z.number().optional(), translation: vec3.optional(), scale: vec3.optional(), rotation: z.array(z.number()).optional() })),
-  meshes: z.array(z.object({ primitives: z.array(z.object({ attributes: z.object({ POSITION: z.number() }) })) })),
-  accessors: z.array(z.object({ min: vec3.optional(), max: vec3.optional(), componentType: z.number(), normalized: z.boolean().optional() })),
+  meshes: z.array(z.object({ primitives: z.array(z.object({ attributes: z.object({ POSITION: z.number(), NORMAL: z.number().optional(), TEXCOORD_0: z.number().optional() }), indices: z.number().optional() })) })),
+  accessors: z.array(z.object({ count: z.number(), min: vec3.optional(), max: vec3.optional(), componentType: z.number(), normalized: z.boolean().optional() })),
 });
 type Gltf = z.infer<typeof gltf>;
 
@@ -87,12 +88,26 @@ describe('v2 base kit', () => {
     expect(max[1]! - min[1]!).toBeLessThan(1);
   });
 
-  it('the fleet kit holds every ship, one tile long at most, light enough for a hundred on the field', () => {
-    const kit = readGlb('public/assets/v2base/fleet-kit.glb');
-    for (const type of SHIP_TYPES) {
-      const { min, max } = worldBounds(kit, KIT_SHIPS[type].node);
-      expect(Math.max(max[0]! - min[0]!, max[2]! - min[2]!), type).toBeLessThanOrEqual(1.001);
-      expect(Math.max(max[0]! - min[0]!, max[2]! - min[2]!), type).toBeGreaterThan(0.95);
-    }
+  it('the fleet is the game’s own ships (owner 2026-12-03), a different hull for each type', () => {
+    const hulls = SHIP_TYPES.map((t) => KIT_SHIPS[t]);
+    expect(new Set(hulls).size).toBe(hulls.length);
+    for (const hull of hulls) expect(Object.keys(FLEET_V2_ASSET_MANIFEST)).toContain(hull);
+  });
+
+  it('the fleet sheet holds every ship at every heading, a row for each type', () => {
+    const buf = readFileSync('public/assets/v2base/fleet-sheet.webp');
+    // VP8X: the canvas is 24-bit little-endian, less one, at bytes 24 and 27.
+    expect(buf.toString('latin1', 12, 16)).toBe('VP8X');
+    expect([buf.readUIntLE(24, 3) + 1, buf.readUIntLE(27, 3) + 1]).toEqual([FLEET_SHEET.turns * FLEET_SHEET.cell, SHIP_TYPES.length * FLEET_SHEET.cell]);
+    expect(buf.length).toBeLessThan(900_000);
+  });
+
+  it('a heading picks the nearest frame, all the way round', () => {
+    const step = (Math.PI * 2) / FLEET_SHEET.turns;
+    expect(headingFrame(0)).toBe(0);
+    expect(headingFrame(step * 0.6)).toBe(1);
+    expect(headingFrame(-step)).toBe(FLEET_SHEET.turns - 1);
+    expect(headingFrame(Math.PI * 2)).toBe(0);
+    expect(headingFrame(Math.PI * 7)).toBe(FLEET_SHEET.turns / 2);
   });
 });

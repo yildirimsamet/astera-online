@@ -11,7 +11,7 @@ import { phaseOf, type SceneItem } from './baseView.js';
 import { timeLeft } from './hudModel.js';
 import { shipArt } from './kitModels.js';
 import { noteOnce, type Machine } from './machines.js';
-import { roofOf } from './spriteModel.js';
+import { chimneysOf, roofOf } from './spriteModel.js';
 import type { SiteMark } from './siteModel.js';
 import type { Raised } from './useRaised.js';
 
@@ -53,7 +53,7 @@ export function MachineLayer({ machines, marks, raised, chosen, items, now, onCo
       {machines.map((m) => {
         const item = at.get(m.id);
         return item && m.type === 'ALLOY_REFINERY' && m.state === 'RUNNING'
-          ? <Puff key={m.id} at={[item.wx, roofOf(item) * 0.86, item.wz]} phase={phaseOf(item)} /> : null;
+          ? chimneysOf(item).map((at, i) => <Puff key={`${m.id}:${String(i)}`} at={at} phase={phaseOf(item) + i * 0.7} />) : null;
       })}
       {raised.map((r) => {
         const item = at.get(r.id);
@@ -119,11 +119,11 @@ function Puff({ at, phase }: { at: [number, number, number]; phase: number }) {
     const age = ((clock.elapsedTime + phase) / 2.2) % 1;
     const frame = Math.floor(age * FRAMES);
     texture.offset.set((frame % 8) / 8, 1 - (Math.floor(frame / 8) + 1) / 8);
-    s.position.y = at[1] + age * 0.9;
-    const k = 0.6 + age * 0.8;
+    const k = 0.22 + age * 0.6;
+    s.position.y = at[1] + k * 0.35 + age * 0.75;
     s.scale.set(k, k, 1);
   });
-  return <sprite ref={sprite} position={at} raycast={() => undefined}><spriteMaterial map={texture} color="#5b6068" transparent opacity={0.7} depthWrite={false} /></sprite>;
+  return <sprite ref={sprite} position={at} raycast={() => undefined}><spriteMaterial map={texture} color="#a3a8b2" transparent opacity={0.6} depthWrite={false} /></sprite>;
 }
 
 const SPARK = '/assets/vfx/library/impact-spark-3x3.webp';

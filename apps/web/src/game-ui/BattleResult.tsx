@@ -19,6 +19,9 @@ export interface BattleResultRow {
   tone?: 'good' | 'bad';
 }
 
+/** A kind of ship sent in: how many, how many did not come back; `label` says both. */
+export interface BattleResultShip { art: string; label: string; used: number; lost: number }
+
 export interface BattleResultProps {
   tone: 'win' | 'loss';
   title: string;
@@ -29,6 +32,7 @@ export interface BattleResultProps {
   /** One line under the stars (the destruction). */
   detail?: string;
   rows: readonly BattleResultRow[];
+  ships?: { title: string; list: readonly BattleResultShip[] };
   action: { label: string; onPress: () => void };
 }
 
@@ -37,7 +41,7 @@ export interface BattleResultProps {
  * the outcome is named, the earned stars pop in one by one with a tick and a buzz each, then what was
  * won counts up. The reader hears the full figures at once; one press goes home.
  */
-export function BattleResult({ tone, title, stars, starsLabel, detail, rows, action }: BattleResultProps) {
+export function BattleResult({ tone, title, stars, starsLabel, detail, rows, ships, action }: BattleResultProps) {
   const earned = Math.max(0, Math.min(3, Math.round(stars)));
   const counted = useCountUp(earned * STAR_STEP_MS + 200);
   useEffect(() => {
@@ -67,6 +71,20 @@ export function BattleResult({ tone, title, stars, starsLabel, detail, rows, act
               </li>
             ))}
           </ul>
+        )}
+        {ships && ships.list.length > 0 && (
+          <div className="gk-result__fleet">
+            <span className="gk-label">{ships.title}</span>
+            <ul aria-label={ships.title}>
+              {ships.list.map((s) => (
+                <li key={s.label} aria-label={s.label}>
+                  <img src={s.art} alt="" draggable={false} />
+                  <span className="gk-result__used gk-display gk-num" aria-hidden="true">×{s.used}</span>
+                  {s.lost > 0 && <span className="gk-result__lost gk-display gk-num" aria-hidden="true">−{s.lost}</span>}
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
         <GameButton tone="action" heavy glyph="home" wide onPress={action.onPress}>{action.label}</GameButton>
       </section>

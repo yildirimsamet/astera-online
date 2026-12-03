@@ -19,6 +19,7 @@ const RETALIATE = 7;
 const RELEASE = 10;
 /** Ships a drop puts on the field: a Swarm is five drones (plan §3.5). */
 const BODIES: Partial<Record<ShipType, number>> = { SWARM: 5 };
+export const bodiesOf = (ship: ShipType): number => BODIES[ship] ?? 1;
 /**
  * PLAN §3.5 ROLES on top of the archetype. SNIPER keeps the Archer's CoC reach (3.5), not the
  * plan's 7.8, and SHIELD has no extra front shield here: CoC numbers win (owner 2026-12-02).
@@ -41,7 +42,7 @@ export function deployShip(state: SiegeState, drop: { ship: ShipType; level: num
   const attackTicks = Math.round((c.attackMs * SIEGE.tickRate) / 1000);
   const role = ROLE[drop.ship] ?? {};
   const dropIdx = (drop.team ?? 'ATTACK') === 'ATTACK' ? state.drops++ : state.released++;
-  for (let i = 0; i < (BODIES[drop.ship] ?? 1); i++) {
+  for (let i = 0; i < bodiesOf(drop.ship); i++) {
     state.units.push({
       idx: state.units.length, team: drop.team ?? 'ATTACK', ship: drop.ship, level: drop.level, drop: dropIdx, x: drop.x, y: drop.y,
       hp: Math.max(1, row.hp - (drop.hpLost ?? 0)), maxHp: row.hp, alive: true,

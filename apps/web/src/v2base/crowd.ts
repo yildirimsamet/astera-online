@@ -1,0 +1,111 @@
+import type { ShipType } from '@astera/rules/base2d';
+
+/**
+ * WHERE SHIPS ARE DRAWN (owner 2026-12-03, 6). The battle lets any number stand on one spot; on the screen each
+ * body takes its room: every frame each ship is carried with its place in the battle, drawn back towards it, and
+ * pushed out of the ships and buildings it would touch. Nothing here is read by the battle.
+ */
+/** Half the room a ship takes, in tiles. */
+export const SHIP_BODY: Readonly<Record<ShipType, number>> = { SWARM: 0.6, SNIPER: 0.85, SHIELD: 1.1, BOMBER: 0.95, REPAIR: 1.0, ASSASSIN: 0.92, VORTEX: 1.0, EMP: 1.05 };
+
+export interface CrowdUnit { idx: number; ship: ShipType; x: number; y: number }
+/** A building still standing, by its tiles. */
+export interface CrowdBlock { x: number; y: number; size: number }
+interface Body { x: number; y: number; ex: number; ey: number; r: number; seen: number }
+
+/** How fast a ship is drawn back to its place (per second), and the passes that push bodies apart. */
+const PULL = 2.4;
+const PASSES = 4;
+const CELL = 2;
+
+export class Crowd {
+  private bodies = new Map<number, Body>();
+  private turn = 0;
+
+  at(idx: number): { x: number; y: number } | undefined {
+    return this.bodies.get(idx);
+  }
+
+  step(units: readonly CrowdUnit[], blocks: readonly CrowdBlock[], seconds: number): void {
+    this.turn++;
+    const pull = 1 - Math.exp(-PULL * seconds);
+    const list: Body[] = [];
+    for (const u of units) {
+      let b = this.bodies.get(u.idx);
+      if (!b) {
+        // Too little to see, enough to tell two dropped on one spot which way to part.
+        const turn = u.idx * 2.399963;
+        b = { x: u.x + Math.cos(turn) * 1e-3, y: u.y + Math.sin(turn) * 1e-3, ex: u.x, ey: u.y, r: SHIP_BODY[u.ship], seen: this.turn };
+        this.bodies.set(u.idx, b);
+      } else {
+        b.x += u.x - b.ex;
+        b.y += u.y - b.ey;
+        b.x += (u.x - b.x) * pull;
+        b.y += (u.y - b.y) * pull;
+        b.ex = u.x;
+        b.ey = u.y;
+        b.seen = this.turn;
+      }
+      list.push(b);
+    }
+    for (const [idx, b] of this.bodies) if (b.seen !== this.turn) this.bodies.delete(idx);
+    for (let pass = 0; pass < PASSES; pass++) {
+      this.part(list);
+      for (const b of list) keepOut(b, blocks);
+    }
+  }
+
+  /** Every two bodies too close are pushed apart, half each, found through a coarse grid. */
+  private part(list: readonly Body[]): void {
+    const grid = new Map<number, Body[]>();
+    const key = (cx: number, cy: number) => (cy + 64) * 512 + cx + 64;
+    for (const b of list) {
+      const k = key(Math.floor(b.x / CELL), Math.floor(b.y / CELL));
+      const cell = grid.get(k);
+      if (cell) cell.push(b); else grid.set(k, [b]);
+    }
+    for (const [k, cell] of grid) {
+      const cx = (k % 512) - 64, cy = Math.floor(k / 512) - 64;
+      for (const [ox, oy] of NEAR) {
+        const other = ox === 0 && oy === 0 ? cell : grid.get(key(cx + ox, cy + oy));
+        if (!other) continue;
+        for (let i = 0; i < cell.length; i++) {
+          for (let j = other === cell ? i + 1 : 0; j < other.length; j++) push(cell[i]!, other[j]!);
+        }
+      }
+    }
+  }
+}
+
+/** Each pair of cells once. */
+const NEAR = [[0, 0], [1, 0], [0, 1], [1, 1], [-1, 1]] as const;
+
+function push(a: Body, b: Body): void {
+  const dx = b.x - a.x, dy = b.y - a.y;
+  const room = a.r + b.r;
+  const d2 = dx * dx + dy * dy;
+  if (d2 >= room * room) return;
+  const d = Math.sqrt(d2);
+  const ux = d > 1e-9 ? dx / d : 1;
+  const uy = d > 1e-9 ? dy / d : 0;
+  // The heavier of two gives way less: a tank is not elbowed about by drones.
+  const share = b.r / room;
+  const gap = room - d;
+  a.x -= ux * gap * share;
+  a.y -= uy * gap * share;
+  b.x += ux * gap * (1 - share);
+  b.y += uy * gap * (1 - share);
+}
+
+/** Over a standing building a ship is set out through its nearest side. */
+function keepOut(b: Body, blocks: readonly CrowdBlock[]): void {
+  for (const k of blocks) {
+    const west = b.x - k.x, east = k.x + k.size - b.x, north = b.y - k.y, south = k.y + k.size - b.y;
+    const near = Math.min(west, east, north, south);
+    if (near <= 0) continue;
+    if (near === west) b.x = k.x;
+    else if (near === east) b.x = k.x + k.size;
+    else if (near === north) b.y = k.y;
+    else b.y = k.y + k.size;
+  }
+}

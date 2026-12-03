@@ -364,7 +364,7 @@ export function V2Shell() {
   const ending = finishing === null ? null : cardOf(settled, finishing, now);
   const mine = myRaid(raids);
   const mineStatus = mine && raidStatus(mine, now);
-  if (practicing) return <PracticeRaidScreen onRefused={onRefused} onDone={() => { setPracticing(false); learn({ practiced: true }); }} />;
+  if (practicing) return <PracticeRaidScreen onDone={() => { setPracticing(false); learn({ practiced: true }); }} />;
   if (watching) return <ReplayScreen raidId={watching} onClose={() => { setWatching(null); }} />;
   if (fighting && mine) {
     return <LiveRaidScreen raid={mine} onRefused={onRefused} onDone={() => { setFighting(false); }} />;

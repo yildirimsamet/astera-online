@@ -92,3 +92,9 @@ export function nearestTile(x: number, z: number): { tx: number; ty: number } {
   const clamp = (v: number) => Math.min(GRID.size - 1, Math.max(0, Math.floor(v + GRID.size / 2)));
   return { tx: clamp(x), ty: clamp(z) };
 }
+
+/** Where a ship dropped at a world point lands, in tiles; past the field's edge, on the edge. */
+export function dropPoint(x: number, z: number): { x: number; y: number } {
+  const at = (v: number) => Math.round(Math.min(GRID.size - 0.5, Math.max(0.2, v + GRID.size / 2)) * 100) / 100;
+  return { x: at(x), y: at(z) };
+}

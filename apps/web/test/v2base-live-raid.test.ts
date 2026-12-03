@@ -8,6 +8,7 @@ import { battleViewSchema, scoutViewSchema } from '../src/api/v2Schemas.js';
 import {
   advanceLive, beginBattle, dropAt, endBattle, scoutSession, selectShip, takeOutbox, trayOf, type LiveRaid,
 } from '../src/v2base/liveRaid.js';
+import { incomingSprites } from '../src/v2base/siegeView.js';
 
 /**
  * v2 STEP 4.7a (notebook §10.7; plan §4.3 rules 4, 5, 7). The phone fights the same siege the
@@ -46,7 +47,43 @@ describe('v2 live raid session', () => {
     const first = dropAt(s, free().x, free().y);
     expect(first).toEqual({ ok: true, commit: { tick: 0, ship: 'SWARM', x: free().x, y: free().y } });
     expect(s.phase).toBe('COMMITTING');
-    expect(dropAt(s, free().x, free().y)).toEqual({ ok: false, code: 'WAIT' });
+  });
+
+  it('keeps taking ships while the server answers the first: they fight from the start and go with the next checkpoint', () => {
+    const s = scouted();
+    selectShip(s, 'SWARM');
+    dropAt(s, free().x, free().y);
+    expect(dropAt(s, free().x, free().y)).toEqual({ ok: true });
+    selectShip(s, 'SHIELD');
+    expect(dropAt(s, free().x, free().y)).toEqual({ ok: true });
+    expect(dropAt(s, free().x, free().y)).toEqual({ ok: false, code: 'NO_SHIP_LEFT' });
+    expect(incomingSprites(s).map((u) => [u.idx, u.ship])).toEqual([
+      ...[0, 1, 2, 3, 4].map((i) => [i, 'SWARM']), ...[5, 6, 7, 8, 9].map((i) => [i, 'SWARM']), [10, 'SHIELD'],
+    ]);
+    battle(s);
+    expect(incomingSprites(s)).toHaveLength(11);
+    advanceLive(s, 50);
+    expect(incomingSprites(s)).toEqual([]);
+    expect(s.siege!.units.map((u) => [u.idx, u.ship])).toEqual([...Array.from({ length: 10 }, (_, i) => [i, 'SWARM']), [10, 'SHIELD']]);
+    expect(takeOutbox(s)).toHaveLength(2);
+  });
+
+  it('a predicted ship that turns out to stand on a hidden gun’s ground goes back to the tray; the rest fight', () => {
+    const s = scouted();
+    const spot = free();
+    selectShip(s, 'SWARM');
+    dropAt(s, spot.x, spot.y);
+    // Found only once committed: this gun's ground is closed.
+    const gun = { id: 'late', kind: 'BUILDING' as const, type: 'ARC_PYLON' as const, level: 1, x: 0, y: 39 };
+    selectShip(s, 'SHIELD');
+    expect(dropAt(s, 0.5, 39.5)).toEqual({ ok: true });
+    selectShip(s, 'SNIPER');
+    expect(dropAt(s, spot.x, spot.y)).toEqual({ ok: true });
+    beginBattle(s, { seed: 11, layout: [...layout, gun], garrisons: [] });
+    advanceLive(s, 50);
+    expect(s.siege!.units.filter((u) => u.team === 'ATTACK').map((u) => u.ship)).toEqual(['SWARM', 'SWARM', 'SWARM', 'SWARM', 'SWARM', 'SNIPER']);
+    expect(trayOf(s).find((b) => b.ship === 'SHIELD')?.left).toBe(1);
+    expect(takeOutbox(s).map((d) => d.ship)).toEqual(['SNIPER']);
   });
 
   it('fights once the server answers: the clock runs, later drops queue for the next checkpoint', () => {

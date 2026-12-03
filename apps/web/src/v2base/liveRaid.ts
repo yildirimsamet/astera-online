@@ -55,12 +55,14 @@ export function selectShip(s: LiveRaid, ship: ShipType): void {
 
 export type DropAnswer =
   | { ok: true; commit?: DropCommand }
-  | { ok: false; code: DropRefusal | 'NO_SHIP_CHOSEN' | 'WAIT' | 'FINISHED' };
+  | { ok: false; code: DropRefusal | 'NO_SHIP_CHOSEN' | 'FINISHED' };
 
-/** Drop the chosen ship at a field point (tiles). While scouting it is the commit, sent at once. */
+/**
+ * Drop the chosen ship at a field point (tiles). While scouting it is the commit, sent at once; while the server
+ * answers, ships keep coming down and fight from the battle's start.
+ */
 export function dropAt(s: LiveRaid, x: number, y: number): DropAnswer {
   if (s.phase === 'OVER' || s.siege?.finished) return { ok: false, code: 'FINISHED' };
-  if (s.phase === 'COMMITTING') return { ok: false, code: 'WAIT' };
   if (!s.selected) return { ok: false, code: 'NO_SHIP_CHOSEN' };
   const cmd: DropCommand = { tick: s.siege?.tick ?? 0, ship: s.selected, x, y };
   const checked = validateDrops([...s.drops, cmd], s.fleet, s.mask);
@@ -71,11 +73,11 @@ export function dropAt(s: LiveRaid, x: number, y: number): DropAnswer {
     s.sent = s.drops.length;
     return { ok: true, commit: cmd };
   }
-  queueDrops(s.siege!, [checked.drops[checked.drops.length - 1]!]);
+  if (s.siege) queueDrops(s.siege, [checked.drops[checked.drops.length - 1]!]);
   return { ok: true };
 }
 
-/** The commit was refused: back to scouting, the drop undone. */
+/** The commit was refused: back to scouting, every drop undone. */
 export function commitRefused(s: LiveRaid): void {
   s.drops = [];
   s.sent = 0;
@@ -88,8 +90,13 @@ export function beginBattle(s: LiveRaid, battle: { seed: number; layout: SiegeLa
   s.layout = battle.layout;
   s.mask = deployMask(battle.layout);
   s.siege = createSiege({ layout: battle.layout, seed: battle.seed, reserve: s.fleet.length, garrisons: battle.garrisons });
-  const checked = validateDrops(s.drops, s.fleet, s.mask);
-  if (checked.ok) queueDrops(s.siege, checked.drops);
+  // One put down while the base's hidden guns were still unseen may stand on their ground: it goes back to the tray.
+  let checked = validateDrops(s.drops, s.fleet, s.mask);
+  while (!checked.ok) {
+    s.drops.splice(checked.index, 1);
+    checked = validateDrops(s.drops, s.fleet, s.mask);
+  }
+  queueDrops(s.siege, checked.drops);
   s.phase = 'LIVE';
 }
 
