@@ -1,4 +1,5 @@
 import { existsSync } from 'node:fs';
+import { itemArt } from '../src/v2base/art.js';
 import { describe, expect, it } from 'vitest';
 import { footprintOf, isBaseItemType, levelsOf, settleDoc, starterBase, storageCapacity, type BaseDoc } from '@astera/rules/base2d';
 import { sceneItems, type SceneItem } from '../src/v2base/baseView.js';
@@ -154,5 +155,13 @@ describe('v2 sprites: what a picture shows of its work (owner 2026-12-03: every 
     expect(away(doc)).toBe(0);
     const busy: BaseDoc = { ...doc, econ: { ...doc.econ, buildings: doc.econ.buildings.map((b) => (b.id === 'ref1' ? { ...b, upgradeEndsAt: T0 + 60_000 } : b)) } };
     expect(away(busy)).toBe(Math.min(1, docks.length));
+  });
+});
+
+describe('v2 item pictures (shop, cards, lists)', () => {
+  it('a painted building shows the painting of its look at that level; an unpainted thing keeps its plain icon', () => {
+    expect(itemArt('ALLOY_REFINERY', 1)).toBe('/assets/v2base/icons/ALLOY_REFINERY_1.webp');
+    expect(itemArt('COMMAND_CENTER', 9)).toBe(`/assets/v2base/icons/COMMAND_CENTER_${String(tierOf('COMMAND_CENTER', 9))}.webp`);
+    expect(itemArt('PLASMA_MINE', 1)).toBe('/assets/v2base/icons/PLASMA_MINE.webp');
   });
 });

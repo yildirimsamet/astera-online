@@ -32,7 +32,7 @@ export function ShopSheet({ doc, held, onChoose, onClose }: {
             const locked = e.built < e.limit ? null
               : e.unlockKm === null ? t('base2.shop.allBuilt') : t('base2.shop.needsKm', { km: e.unlockKm });
             return (
-              <ShopTile key={e.type} tile={e.type} art={`/assets/v2base/icons/${e.type}.webp`} name={t(`base2.items.${e.type}`)}
+              <ShopTile key={e.type} tile={e.type} art={e.art} name={t(`base2.items.${e.type}`)}
                 count={`${String(e.built)}/${String(e.limit)}`} locked={locked} onPress={() => { onChoose(e.type); }}
                 cost={<CostLine cost={costOf(e.resource, e.cost)} held={held} {...(e.seconds > 0 ? { time: <span className="gk-num">{countdown(e.seconds * 1000)}</span> } : {})} />} />
             );

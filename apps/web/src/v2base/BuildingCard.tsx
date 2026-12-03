@@ -48,6 +48,9 @@ export function BuildingCard({ card, now, held, gems, onCommand, onMove, onInfo,
   const lock = (code: string | null, km?: number) => (code === 'NOT_ENOUGH' ? null : why(code, km));
   const glyph = GLYPH[card.type] ?? (card.kind === 'OBSTACLE' ? 'debris' : 'hull');
   const clearing = card.kind === 'OBSTACLE' && card.clear === null;
+  // Beside Collect there is no room for a locked upgrade's reason: it goes up into the title instead.
+  const locked = card.next ? lock(card.next.refusal, card.next.km) : null;
+  const upgradeInTitle = card.collect !== null && locked !== null;
   const actions = (
     <>
       {open && <GameButton tone="self" onPress={open.onPress}>{open.label}</GameButton>}
@@ -60,7 +63,7 @@ export function BuildingCard({ card, now, held, gems, onCommand, onMove, onInfo,
           cost={<CostLine cost={costOf('GEMS', card.upgrading.finishGems)} held={have} />}
           disabledReason={gems < card.upgrading.finishGems ? why('NOT_ENOUGH_GEMS') : null}>{t('base2.card.finish')}</GameButton>
       )}
-      {card.next && (
+      {card.next && !upgradeInTitle && (
         <GameButton tone={card.collect ? 'steel' : 'action'} heavy onPress={() => { onCommand(card.row ? { kind: 'UPGRADE_ROW', ids: card.row } : { kind: 'UPGRADE', id: card.id }); }}
           cost={<CostLine cost={costOf(card.next.resource, card.next.cost)} held={have} {...(card.next.seconds > 0 ? { time: <span className="gk-num">{countdown(card.next.seconds * 1000)}</span> } : {})} />}
           disabledReason={lock(card.next.refusal, card.next.km)}>{t('base2.card.upgrade')}</GameButton>
@@ -86,7 +89,8 @@ export function BuildingCard({ card, now, held, gems, onCommand, onMove, onInfo,
   const title = card.kind === 'OBSTACLE' ? (clearing ? t('base2.card.clearing') : undefined)
     : card.next === null && card.upgrading === null ? `${t('base2.card.level', { level: card.level })} · ${t('base2.card.maxed')}`
       : t('base2.card.level', { level: card.level });
-  const named = card.row ? t('base2.card.rowTitle', { count: card.row.length, title }) : title;
+  const named = card.row ? t('base2.card.rowTitle', { count: card.row.length, title })
+    : upgradeInTitle && title !== undefined ? `${title} · ${locked}` : title;
   return (
     <ContextCard
       tone={card.upgrading ? 'warn' : 'self'}

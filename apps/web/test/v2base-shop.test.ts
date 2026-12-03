@@ -94,3 +94,10 @@ describe('v2 wall chain (CoC)', () => {
   });
 });
 
+
+describe('v2 shop pictures (owner 2026-12-03: the shop showed the old model of a painted building)', () => {
+  it('shows a painted building as its first look, the same picture the field shows', () => {
+    const refinery = shopEntries(base(), 'RESOURCES').find((e) => e.type === 'ALLOY_REFINERY');
+    expect(refinery?.art).toBe('/assets/v2base/icons/ALLOY_REFINERY_1.webp');
+  });
+});

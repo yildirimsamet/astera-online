@@ -2,6 +2,7 @@ import {
   GRID, commandCenterLevel, footprintOf, isTrap, layoutOf, levelsOf, limitAt, nextDockPrice, validateLayout,
   type BaseDoc, type BaseItemType, type PlacedItem,
 } from '@astera/rules/base2d';
+import { itemArt } from './art.js';
 import { sceneItems, type SceneItem } from './baseView.js';
 
 /**
@@ -25,6 +26,8 @@ export interface ShopEntry {
   cost: number;
   resource: string;
   seconds: number;
+  /** Its picture: a painted building's first look, or its plain icon. */
+  art: string;
 }
 
 const MAX_KM = 10;
@@ -36,9 +39,10 @@ export function shopEntries(doc: BaseDoc, tab: ShopTab): ShopEntry[] {
     const limit = limitAt(type, km);
     let unlockKm: number | null = null;
     if (built >= limit) for (let k = km + 1; k <= MAX_KM && unlockKm === null; k++) if (limitAt(type, k) > built) unlockKm = k;
-    if (type === 'BUILDER_DOCK') return { type, built, limit, unlockKm, cost: nextDockPrice(built) ?? 0, resource: 'GEMS', seconds: 0 };
+    const art = itemArt(type, 1);
+    if (type === 'BUILDER_DOCK') return { type, built, limit, unlockKm, cost: nextDockPrice(built) ?? 0, resource: 'GEMS', seconds: 0, art };
     const first = levelsOf(type)[0];
-    return { type, built, limit, unlockKm, cost: first?.cost ?? 0, resource: first?.resource ?? 'ALLOY', seconds: first?.seconds ?? 0 };
+    return { type, built, limit, unlockKm, cost: first?.cost ?? 0, resource: first?.resource ?? 'ALLOY', seconds: first?.seconds ?? 0, art };
   });
 }
 
