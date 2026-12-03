@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { BASE_EMP_MINUTES, BASE_WEAPONS, levelsOf, limitAt, shipMaxHp, starterBase, storageCapacity, templateBase, weaponsOf, woundFleet, type BaseDoc } from '../src/base2d/index.js';
+import { BASE_EMP_MINUTES, BASE_INTERCEPTOR, BASE_WEAPONS, levelsOf, limitAt, needsFor, rampCharges, shipMaxHp, starterBase, storageCapacity, templateBase, weaponsOf, woundFleet, type BaseDoc } from '../src/base2d/index.js';
+import { interceptionRange } from '../src/index.js';
 import { createSiege, deployShip, stepSiege, type SiegeLayoutItem } from '../src/siege2d/index.js';
 
 /**
@@ -47,6 +48,41 @@ describe('the Weapons Workshop', () => {
     expect(hit.doc.garrison[0]!.hpLost).toBe(Math.round(max * 0.35));
     expect(hit.doc.away).toEqual({ SHIELD: 2 });
     expect([1, 2, 3].map((l) => woundFleet(doc, l as 1 | 2 | 3).doc.army[0]!.hpLost / max)).toEqual([0.2, 0.35, 0.5]);
+  });
+});
+
+/**
+ * v2 G7c (owner 2026-12-03). The Interception Ramp is a defence building of its own: its level is how many charges the
+ * base may hold, each one shot at a Death Star or a bomb, over the radar that sees it come.
+ */
+describe('the Interception Ramp', () => {
+  it('stands from KM 5, a level a Command Center level, each over a radar that can fire it; one on a ready base', () => {
+    expect(limitAt('INTERCEPT_RAMP', 4)).toBe(0);
+    expect(limitAt('INTERCEPT_RAMP', 5)).toBe(1);
+    expect(levelsOf('INTERCEPT_RAMP').map((l) => l.km)).toEqual([5, 6, 7, 8]);
+    expect([1, 2, 3, 4].map((l) => needsFor('INTERCEPT_RAMP', l))).toEqual([3, 4, 5, 6].map((level) => ({ type: 'RADAR_STATION', level })));
+    for (const l of levelsOf('INTERCEPT_RAMP')) {
+      const radar = needsFor('INTERCEPT_RAMP', l.level)!;
+      expect(levelsOf('RADAR_STATION')[radar.level - 1]!.km).toBeLessThanOrEqual(l.km);
+      expect(interceptionRange(radar.level)).toBeGreaterThan(0);
+    }
+    expect(templateBase(9, 3).filter((i) => i.type === 'INTERCEPT_RAMP')).toHaveLength(1);
+  });
+
+  it('a level holds a charge more', () => {
+    expect([0, 1, 2, 3, 4].map(rampCharges)).toEqual([0, 1, 2, 3, 4]);
+  });
+
+  it('the first base that loads a charge can pay it, and it costs less than any weapon it stops', () => {
+    const base = templateBase(5, 5);
+    const caps = storageCapacity({ ...starterBase(0).econ, buildings: base.flatMap((b) => (b.kind === 'BUILDING' ? [{ id: b.id, type: b.type, level: b.level }] : [])) });
+    expect(BASE_INTERCEPTOR.cost.alloy).toBeLessThanOrEqual(caps.ALLOY);
+    expect(BASE_INTERCEPTOR.cost.crystal).toBeLessThanOrEqual(caps.CRYSTAL);
+    expect(BASE_INTERCEPTOR.cost.deuterium).toBeLessThanOrEqual(caps.DEUTERIUM);
+    for (const w of Object.values(BASE_WEAPONS)) {
+      expect(BASE_INTERCEPTOR.cost.alloy + BASE_INTERCEPTOR.cost.crystal).toBeLessThan(w.cost.alloy + w.cost.crystal);
+      expect(BASE_INTERCEPTOR.seconds).toBeLessThan(w.seconds);
+    }
   });
 });
 

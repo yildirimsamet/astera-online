@@ -1,8 +1,9 @@
 import type { TFunction } from 'i18next';
-import type { GlyphId } from '../game-ui/index.js';
+import type { GlyphId, TileFact } from '../game-ui/index.js';
 import { full } from '../lib/format.js';
+import { RESOURCE_ART } from '../ui/assets.js';
 import { PROBE_DEFENCE, radarRange, radarRevealsOrigin, radarRevealsSize } from '@astera/rules';
-import { ASTERA_BUILDINGS, COC_BUILDINGS, COC_TRAPS, collectorResource, isAsteraBuilding, isBaseItemType, isTrap, levelsOf, limitAt, miningDockCraft, miningDockDerrick, needsFor, weaponsOf, type BaseItemType, type StoredResource } from '@astera/rules/base2d';
+import { ASTERA_BUILDINGS, COC_BUILDINGS, COC_TRAPS, collectorResource, isAsteraBuilding, isBaseItemType, isTrap, levelsOf, limitAt, miningDockCraft, miningDockDerrick, needsFor, rampCharges, weaponsOf, type BaseItemType, type StoredResource } from '@astera/rules/base2d';
 
 /**
  * A BUILDING'S INFORMATION (notebook 5.6): what it does at this level, what the next one changes
@@ -13,7 +14,7 @@ export type StatId = 'hp' | 'dps' | 'damage' | 'range' | 'deadZone' | 'splash' |
 /** `max`: at the last level, for the bar it is drawn on. */
 export interface Stat { id: StatId; now: number; next: number | null; max: number; resource?: StoredResource }
 /** A line of what a level does that is not a number; `level`: the level that brings it, when this one has not yet. */
-export interface Note { key: 'radarWarns' | 'radarSize' | 'radarOrigin' | 'batteryNeeds' | 'dockDerrick' | 'makesBomb' | 'makesStar' | 'secondStar'; level?: number; params?: Record<string, number> }
+export interface Note { key: 'radarWarns' | 'radarSize' | 'radarOrigin' | 'batteryNeeds' | 'rampShoots' | 'dockDerrick' | 'makesBomb' | 'makesStar' | 'secondStar'; level?: number; params?: Record<string, number> }
 export interface Info { level: number; nextLevel: number | null; stats: Stat[]; notes: Note[]; unlocks: { type: BaseItemType; more: number }[] }
 
 const RESOURCES = ['ALLOY', 'CRYSTAL', 'DEUTERIUM'] as const;
@@ -62,6 +63,12 @@ export function infoOf(type: BaseItemType, level: number): Info {
     const needs = needsFor(type, next ? level + 1 : level);
     if (needs) notes.push({ key: 'batteryNeeds', params: { level: needs.level, for: next ? level + 1 : level } });
   }
+  if (type === 'INTERCEPT_RAMP') {
+    add('charges', rampCharges(level), next ? rampCharges(level + 1) : undefined, rampCharges(top));
+    notes.push({ key: 'rampShoots' });
+    const needs = next ? needsFor(type, level + 1) : null;
+    if (needs) notes.push({ key: 'batteryNeeds', params: { level: needs.level, for: level + 1 } });
+  }
   if (type === 'MINING_DOCK') {
     add('miners', miningDockCraft(level), next ? miningDockCraft(level + 1) : undefined, miningDockCraft(top));
     notes.push(miningDockDerrick(level) ? { key: 'dockDerrick' } : { key: 'dockDerrick', level: levels.findIndex((_, i) => miningDockDerrick(i + 1)) + 1 });
@@ -101,3 +108,11 @@ const TILES: readonly StatId[] = ['range', 'deadZone', 'splash'];
 /** A number as a player reads it: distances in tiles. */
 export const figureOf = (id: StatId, n: number, t: TFunction): string =>
   (TILES.includes(id) ? t('base2.info.tiles', { n }) : id === 'radarRange' ? t('base2.info.units', { n: full(n) }) : id === 'refill' ? t('base2.info.minutes', { n }) : full(n));
+
+const ART: Record<StoredResource, string> = { ALLOY: RESOURCE_ART.alloy, CRYSTAL: RESOURCE_ART.crystal, DEUTERIUM: RESOURCE_ART.deuterium };
+/** The figures on its card in the shop: what it does first, its hull last (a wall or a hangar is chosen by what it holds). */
+export function tileFacts(type: BaseItemType, t: TFunction): TileFact[] {
+  const { stats } = infoOf(type, 1);
+  const told = [...stats.filter((s) => s.id !== 'hp' && !TILES.includes(s.id)), ...stats.filter((s) => s.id === 'hp')].slice(0, 3);
+  return told.map((s) => ({ label: t(`base2.info.stats.${s.id}`), value: figureOf(s.id, s.now, t), ...(s.resource ? { art: ART[s.resource] } : { glyph: STAT_GLYPH[s.id] ?? 'shield' as const }) }));
+}

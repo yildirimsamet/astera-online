@@ -72,13 +72,20 @@ export function TileGrid({ label, children }: { label?: string; children: ReactN
  * its price. A tile that cannot be bought yet shows its reason where the price goes, reads as
  * disabled and does not act; the reason is also in its name for a reader.
  */
-export function ShopTile({ tile, art, name, count, cost, locked = null, onPress }: {
+/** A figure on a card: what it is, how much, and what the level on sale adds. */
+export interface TileFact { glyph?: GlyphId; art?: string; label: string; value: string; gain?: string }
+
+export function ShopTile({ tile, art, name, count, cost, facts = [], info, locked = null, onPress }: {
   tile: string;
   art: string;
   name: string;
   /** "1/2": how many stand of how many the Command Center allows. */
   count?: string;
   cost: ReactNode;
+  /** The two or three figures it is chosen by. */
+  facts?: readonly TileFact[];
+  /** Opens all there is to know about it, locked or not. */
+  info?: { label: string; onPress: () => void };
   locked?: string | null;
   onPress: () => void;
 }) {
@@ -88,22 +95,37 @@ export function ShopTile({ tile, art, name, count, cost, locked = null, onPress 
     haptic('tap');
     onPress();
   });
+  const spoken = facts.map((f) => [f.label, f.value, ...(f.gain === undefined ? [] : [f.gain])].join(' '));
   return (
-    <button
-      type="button"
-      {...OWN_SOUND}
-      aria-label={[name, ...(count === undefined ? [] : [count]), ...(locked === null ? [] : [locked])].join('. ')}
-      aria-disabled={locked !== null}
-      className="gk-bshop gk-cut"
-      data-tile={tile}
-      {...(locked === null ? {} : { 'data-locked': '' })}
-      onPointerDown={own.onPointerDown}
-      onClick={own.onClick}
-    >
-      <img className="gk-bshop__art" src={art} alt="" draggable={false} />
-      {count !== undefined && <span className="gk-bshop__count gk-num">{count}</span>}
-      <span className="gk-bshop__name">{name}</span>
-      <span className="gk-bshop__price">{locked === null ? cost : <LockBadge reason={locked} />}</span>
-    </button>
+    <div className="gk-bshop gk-cut" data-tile={tile} {...(locked === null ? {} : { 'data-locked': '' })}>
+      <button
+        type="button"
+        {...OWN_SOUND}
+        aria-label={[name, ...(count === undefined ? [] : [count]), ...spoken, ...(locked === null ? [] : [locked])].join('. ')}
+        aria-disabled={locked !== null}
+        className="gk-bshop__go"
+        onPointerDown={own.onPointerDown}
+        onClick={own.onClick}
+      >
+        <span className="gk-bshop__pic">
+          <img className="gk-bshop__art" src={art} alt="" draggable={false} />
+          {count !== undefined && <span className="gk-bshop__count gk-num">{count}</span>}
+        </span>
+        {facts.length > 0 && (
+          <span className="gk-bshop__facts" data-facts="">
+            {facts.map((f) => (
+              <span key={f.label} className="gk-bshop__fact">
+                {f.art !== undefined ? <img src={f.art} alt="" draggable={false} /> : f.glyph && <Glyph id={f.glyph} />}
+                <span className="gk-num">{f.value}</span>
+                {f.gain !== undefined && <span className="gk-bshop__gain gk-num">{f.gain}</span>}
+              </span>
+            ))}
+          </span>
+        )}
+        <span className="gk-bshop__name">{name}</span>
+        <span className="gk-bshop__price">{locked === null ? cost : <LockBadge reason={locked} />}</span>
+      </button>
+      {info && <button type="button" className="gk-bshop__info" aria-label={info.label} onClick={() => { playSound('tap'); haptic('tap'); info.onPress(); }}><Glyph id="help" /></button>}
+    </div>
   );
 }

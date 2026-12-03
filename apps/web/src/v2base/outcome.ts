@@ -1,11 +1,12 @@
 import { SHIP_TYPES, type ShipType, type StoredResource } from '@astera/rules/base2d';
 
+export interface Loot { resource: StoredResource; amount: number }
 export interface Outcome {
   win: boolean;
   stars: number;
   percent: number;
   /** What was taken, in store order; a resource with nothing taken is left out. */
-  loot: { resource: StoredResource; amount: number }[];
+  loot: Loot[];
   trophies: number;
 }
 
@@ -35,4 +36,9 @@ export function fleetReport(
     const used = count(drops, ship);
     return used === 0 ? [] : [{ ship, used, lost: Math.max(0, count(fleet, ship) - count(survivors, ship)) }];
   });
+}
+
+/** Of what was taken, how much the stores have room for now; only the resources some of which would be lost. */
+export function lootFit(loot: readonly Loot[], room: Readonly<Record<StoredResource, number>>): Partial<Record<StoredResource, number>> {
+  return Object.fromEntries(loot.flatMap((l) => (l.amount > room[l.resource] ? [[l.resource, Math.max(0, Math.floor(room[l.resource]))]] : [])));
 }

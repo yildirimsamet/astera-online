@@ -6431,6 +6431,8 @@ export interface V2RaidResult {
   commandCenterDestroyed?: boolean;
   /** Loot flying home with the fleet (CoC: it is the attacker's whatever ships survive). */
   loot?: Record<StoredResource, number>;
+  /** When the fleet lands home; absent when nothing flies back. */
+  homeAt?: string;
   /** Trophy change: the attacker's and the defender's. */
   trophies?: number;
   defenderTrophies?: number;

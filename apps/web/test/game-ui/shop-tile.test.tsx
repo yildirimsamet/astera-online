@@ -30,4 +30,25 @@ describe('the shop tile', () => {
     fireEvent.click(button);
     expect(onPress).not.toHaveBeenCalled();
   });
+
+  /** Owner 2026-12-04: the cards held no information. */
+  it('says what the thing does: its figures, what a level adds, and an information press of its own', () => {
+    const onPress = vi.fn();
+    const onInfo = vi.fn();
+    render(<ShopTile tile="SWARM" art="/s.webp" name="Sürü" cost={null} onPress={onPress}
+      facts={[{ glyph: 'shield', label: 'Dayanıklılık', value: '250', gain: '+40' }, { glyph: 'attack', label: 'Saniyede hasar', value: '50' }]}
+      info={{ label: 'Bilgi: Sürü', onPress: onInfo }} />);
+    expect(screen.getByRole('button', { name: /^Sürü\. Dayanıklılık 250 \+40\. Saniyede hasar 50/ })).toBeInTheDocument();
+    expect(screen.getByText('+40')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Bilgi: Sürü' }));
+    expect(onInfo).toHaveBeenCalledTimes(1);
+    expect(onPress).not.toHaveBeenCalled();
+  });
+
+  it('a locked thing can still be read about', () => {
+    const onInfo = vi.fn();
+    render(<ShopTile tile="EMP" art="/e.webp" name="EMP" cost={null} locked="Tersane 8" onPress={() => undefined} info={{ label: 'Bilgi', onPress: onInfo }} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Bilgi' }));
+    expect(onInfo).toHaveBeenCalledTimes(1);
+  });
 });

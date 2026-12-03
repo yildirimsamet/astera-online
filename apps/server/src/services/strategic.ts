@@ -19,7 +19,7 @@ import {
   type Resources,
   type WorldBody,
 } from '@astera/rules';
-import { BASE_EMP_MINUTES } from '@astera/rules/base2d';
+import { BASE_EMP_MINUTES, BASE_INTERCEPTOR } from '@astera/rules/base2d';
 import { addMinutes, type Clock } from '../clock.js';
 import type { Db, Tx } from '../db/client.js';
 import {
@@ -61,7 +61,7 @@ import { observeHonorOwner } from './honorReference.js';
 import { commitStrategicHonor, settleEmpHonor, settleMoonBreakHonor } from './honorStrategic.js';
 import { breakFaults, defenceOnline } from './faults.js';
 import { settleWorldMoonAsterium } from './synthesis.js';
-import { baseProtected, openBaseStrike, weaponPrice, workshopMakes } from './v2/strike.js';
+import { baseProtected, openBaseStrike, rampHolds, weaponPrice, workshopMakes } from './v2/strike.js';
 
 export async function buildDeathStar(db: Db, planetId: string, clock: Clock, expectedPlayerId?: string) {
   return db.transaction(async (tx) => {
@@ -166,6 +166,8 @@ export async function buildInterceptor(
   return db.transaction(async (tx) => {
     const planet = await loadLocked(tx, planetId, clock, { expectedPlayerId });
     assertWorldOperational(planet);
+    /** Over a base, the Interception Ramp's level is what opens it and what it holds (owner 2026-12-03). */
+    const ramp = baseApplies(planet.rulesetVersion) ? await rampHolds(tx, planetId) : null;
     /*
       THE RADAR RUNG IS A BUILD REQUIREMENT, NOT A RUNTIME SURPRISE.
 
@@ -182,12 +184,13 @@ export async function buildInterceptor(
       whose ring does not exist, which is the trap this requirement is for.
     */
     const radar = planet.effectiveInstruments.RADAR ?? 0;
-    if (interceptionRange(radar) <= 0) {
+    if (ramp === null && interceptionRange(radar) <= 0) {
       throw new GameError('INTERCEPTOR_LOCKED', 'Raise the Radar first', 403, {
         requiredRadar: ANTI_STRATEGIC.requiredRadar,
         radar,
       });
     }
+    if (ramp === 0) throw new GameError('INTERCEPTOR_LOCKED', 'Raise the Interception Ramp first', 403);
     const live = await tx
       .select({ id: strategicAssets.id })
       .from(strategicAssets)
@@ -197,7 +200,7 @@ export async function buildInterceptor(
         inArray(strategicAssets.status, ['BUILDING', 'PAUSED', 'READY']),
       ));
     /* Two per world, four once the commander holds the Grid (owner, 2026-10-01). */
-    const max = interceptorCapacity(
+    const max = ramp ?? interceptorCapacity(
       (await researchLevels(tx, planet.playerId)).get('INTERCEPTION_GRID') ?? 0,
     );
     if (live.length >= max) {
@@ -205,15 +208,16 @@ export async function buildInterceptor(
         max,
       });
     }
+    const { cost, seconds: durationSeconds } = ramp === null
+      ? { cost: ANTI_STRATEGIC.cost, seconds: Math.ceil(ANTI_STRATEGIC.buildMinutes * 60) } : BASE_INTERCEPTOR;
     if (
-      planet.alloy < ANTI_STRATEGIC.cost.alloy
-      || planet.crystal < ANTI_STRATEGIC.cost.crystal
-      || planet.deuterium < ANTI_STRATEGIC.cost.deuterium
+      planet.alloy < cost.alloy
+      || planet.crystal < cost.crystal
+      || planet.deuterium < cost.deuterium
     ) {
       throw new GameError('INSUFFICIENT_RESOURCES', 'Not enough resources');
     }
 
-    const durationSeconds = Math.ceil(ANTI_STRATEGIC.buildMinutes * 60);
     const readyAt = addMinutes(planet.now, durationSeconds / 60);
     if (readyAt >= planet.seasonEndsAt) {
       throw new GameError(
@@ -224,9 +228,9 @@ export async function buildInterceptor(
       );
     }
     await saveResources(tx, planetId, {
-      alloy: planet.alloy - ANTI_STRATEGIC.cost.alloy,
-      crystal: planet.crystal - ANTI_STRATEGIC.cost.crystal,
-      deuterium: planet.deuterium - ANTI_STRATEGIC.cost.deuterium,
+      alloy: planet.alloy - cost.alloy,
+      crystal: planet.crystal - cost.crystal,
+      deuterium: planet.deuterium - cost.deuterium,
     });
     const [asset] = await tx
       .insert(strategicAssets)
@@ -703,8 +707,10 @@ export async function abandonDeathStarBuild(
       .returning({ type: strategicAssets.type });
     if (!failed) return false;
     const bombLevel = radiationBombLevel(failed.type);
-    const paid = baseApplies(planet.rulesetVersion) && failed.type !== 'INTERCEPTOR'
-      ? weaponPrice(bombLevel === null ? 'DEATH_STAR' : RADIATION_BOMB.levels[bombLevel].type).cost : bombLevel === null
+    const paid = baseApplies(planet.rulesetVersion)
+      ? failed.type === 'INTERCEPTOR' ? BASE_INTERCEPTOR.cost
+        : weaponPrice(bombLevel === null ? 'DEATH_STAR' : RADIATION_BOMB.levels[bombLevel].type).cost
+      : bombLevel === null
       ? failed.type === 'INTERCEPTOR' ? ANTI_STRATEGIC.cost : DEATH_STAR.cost
       : RADIATION_BOMB.levels[bombLevel].cost;
     planet.alloy += paid.alloy;

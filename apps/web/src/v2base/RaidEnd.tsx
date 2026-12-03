@@ -1,27 +1,37 @@
 import { useTranslation } from 'react-i18next';
+import type { StoredResource } from '@astera/rules/base2d';
 import { BattleResult, type BattleResultRow } from '../game-ui/index.js';
 import { full } from '../lib/format.js';
-import { RESOURCE_ART } from '../ui/assets.js';
+import { countdown } from '../lib/time.js';
+import { RESOURCE_ART, V2_ART } from '../ui/assets.js';
 import { shipArt } from './kitModels.js';
-import type { Outcome, fleetReport } from './outcome.js';
+import { lootFit, type Outcome, type fleetReport } from './outcome.js';
 
 const ART = { ALLOY: RESOURCE_ART.alloy, CRYSTAL: RESOURCE_ART.crystal, DEUTERIUM: RESOURCE_ART.deuterium } as const;
 const LABEL = { ALLOY: 'statusBar.alloyLabel', CRYSTAL: 'statusBar.crystalLabel', DEUTERIUM: 'statusBar.deuteriumLabel' } as const;
 
 /** The end of a raid (live or practice): the kit's battle result with this raid's stars, loot and trophies. */
-export function RaidEnd({ outcome, trophies = true, fleet, onDone }: {
-  outcome: Outcome; trophies?: boolean; fleet: ReturnType<typeof fleetReport>; onDone: () => void;
+export function RaidEnd({ outcome, trophies = true, fleet, room, homeMs, onDone }: {
+  outcome: Outcome; trophies?: boolean; fleet: ReturnType<typeof fleetReport>;
+  /** What the commander's stores have room for; what does not fit is lost when the fleet lands (owner 2026-12-04). */
+  room?: Readonly<Record<StoredResource, number>> | undefined;
+  /** How long until the fleet lands with it. */
+  homeMs?: number | undefined;
+  onDone: () => void;
 }) {
   const { t } = useTranslation();
+  const fit = room ? lootFit(outcome.loot, room) : {};
+  const warn = (r: StoredResource) => { const n = fit[r]; return n === undefined ? {} : { warn: n === 0 ? t('base2.live.noRoom') : t('base2.live.fits', { amount: full(n) }) }; };
   const rows: BattleResultRow[] = [
-    ...outcome.loot.map((l): BattleResultRow => ({ art: ART[l.resource], label: t(LABEL[l.resource]), value: l.amount, format: (n) => `+${full(n)}`, tone: 'good' })),
-    ...(trophies ? [{ glyph: 'star' as const, label: t('base2.live.trophyRow'), value: Math.abs(outcome.trophies),
+    ...outcome.loot.map((l): BattleResultRow => ({ art: ART[l.resource], label: t(LABEL[l.resource]), value: l.amount, format: (n) => `+${full(n)}`, tone: 'good', ...warn(l.resource) })),
+    ...(trophies ? [{ art: V2_ART.trophy, label: t('base2.live.trophyRow'), value: Math.abs(outcome.trophies),
       format: (n: number) => `${outcome.trophies < 0 ? '−' : '+'}${full(n)}`, tone: outcome.trophies < 0 ? 'bad' as const : 'good' as const }] : []),
   ];
   return (
     <BattleResult tone={outcome.win ? 'win' : 'loss'} title={t(outcome.win ? 'base2.live.victory' : 'base2.live.defeat')}
       stars={outcome.stars} starsLabel={t('base2.live.starsOf', { stars: outcome.stars })}
       detail={t('base2.live.destroyed', { percent: outcome.percent })} rows={rows}
+      {...(homeMs === undefined ? {} : { note: t(homeMs > 0 ? 'base2.live.homeIn' : 'base2.live.homeNow', { time: countdown(homeMs) }) })}
       ships={{ title: t('base2.live.fleet'), list: fleet.map((f) => ({ art: shipArt(f.ship), used: f.used, lost: f.lost, label: t('base2.live.shipUsed', { name: t(`base2.ships.${f.ship}`), used: f.used, lost: f.lost }) })) }}
       action={{ label: t('base2.live.home'), onPress: onDone }} />
   );

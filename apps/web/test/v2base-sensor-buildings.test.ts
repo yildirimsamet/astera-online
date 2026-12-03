@@ -34,6 +34,16 @@ describe('the sensor buildings on the base', () => {
     expect(one.notes).toContainEqual({ key: 'batteryNeeds', params: { level: PROBE_DEFENCE.levels[1].requiredRadar, for: 2 } });
   });
 
+  it('the Interception Ramp is sold with them; its card gives its charges, what it shoots, and the radar it asks for', () => {
+    expect(SHOP_TABS.DEFENSE).toContain('INTERCEPT_RAMP');
+    expect(KIT_MODELS.INTERCEPT_RAMP[0]?.node).toBe('INTERCEPT_RAMP');
+    expect(i18n.t('base2.items.INTERCEPT_RAMP')).not.toContain('base2.');
+    const two = infoOf('INTERCEPT_RAMP', 2);
+    expect(two.stats.find((s) => s.id === 'charges')).toMatchObject({ now: 2, next: 3 });
+    expect(two.notes).toEqual([{ key: 'rampShoots' }, { key: 'batteryNeeds', params: { level: 5, for: 3 } }]);
+    expect(infoOf('INTERCEPT_RAMP', 4).notes).toEqual([{ key: 'rampShoots' }]);
+  });
+
   it('a level that needs the radar first says so', () => {
     expect(refusalKey('NEEDS_BUILDING')).toBe('NEEDS_BUILDING');
     expect(i18n.t('base2.refuse.NEEDS_BUILDING')).not.toContain('base2.');

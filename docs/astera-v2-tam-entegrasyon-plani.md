@@ -575,7 +575,7 @@ Owner durdurdu: üs ve savaş istediği gibi; **galaksi ve öteki v1 mekanikleri
 | G5 | İstemci: Evren → v1 Galaksi → Üs; v1 gezegen kartı ve fırlatma sayfası; v2 diski, `PlanetCard`, `FleetSheet`, basit sonda kalkar | ✅ `ba3b04d9` (kalan: varıştan 1 dk önce bildirim, gemi adları) |
 | **Deneme** | Küre galakside filo uçar, başkası görür, çıkarma açılır → owner oynar | ⏳ |
 | G6 | İstihbarat: teleskop kapanır, bilgisi herkese açık; Radar İstasyonu binası (Uplink şartı yok); Gizlenme kalkar; aynı hedefe sonda 1 dk; Sonda Bataryası savunma binası; sonda raporu üsse göre. Yeni binalar tek `ASTERA_BUILDINGS` tablosundan (GARRISON_BAY dahil) | ✅ G6a `c70b691d` (kamu görüşü, sonda 1 dk, Radar İstasyonu, Sonda Bataryası, `ASTERA_BUILDINGS`) + G6b (sonda raporu üssü okur: ganimet, kuleler, evdeki filo, batarya; kartta Aegis, GÜÇ, kademe bandı, savaş boşluğu, eski ÖY/radyasyon satırları ve İstihbarat'ın teleskop paneli üs oyununda kapalı) |
-| G7 (G7a ✅, G7b ✅) | Binalar: Kazı Rıhtımı (kazıcı + enkaz toplayıcı + Derrick etkisi), Silah Tezgâhı (ÖY + radyasyon), Önleme Rampası, Komutan Hangarı; göktaşı, tüccar, sinyal. G7b: komutan gemisi kahraman (saldırı + savunma) | ⏳ |
+| G7 (G7a ✅, G7b ✅, G7c ✅; G7d ilk sürümden sonra) | Binalar: Kazı Rıhtımı (kazıcı + enkaz toplayıcı + Derrick etkisi), Silah Tezgâhı (ÖY + radyasyon), Önleme Rampası, Komutan Hangarı; göktaşı, tüccar, sinyal. G7b: komutan gemisi kahraman (saldırı + savunma) | ⏳ |
 | G8 | Nötr gezegenler: hazır üslü PvE | ⏳ |
 | G9 | Araştırma (laboratuvar 2. sekme), enkaz, kalkan, klan, görevler, Ölüm Yıldızı, radyasyon bombası | ⏳ |
 
@@ -612,3 +612,24 @@ Hepsi: yarı-cosy yarı-agresif, premium sci-fi tarzında.
 **G7a notu:** Kazı Rıhtımı kazıcıyı ve Derrick'i v1 tablolarına yazar (`writeDock`); üs galaksisinde asteroit saati açık (`asteroidDynamicFrom`, `asteroid_hour`/`mining_*` v2 kuyruğunda), korsan şeridi kapalı; asteroit keşfi herkese açık (`sensorHistoryForPlayer`); cevher üssün deposuna iner (`landOnBase`). Sayılar v1'den: bir kazıcı 200 cevher, KM 5+ ekonomide küçük kalır → ayarlanacak. Üs savaşları henüz enkaz bırakmıyor.
 
 **G7b notu (Silah Tezgâhı):** Bina KM 6–9, 4 seviye (bomba L1 → L2 → Ölüm Yıldızı → bomba L3 + 2. Ölüm Yıldızı; `weaponsOf`). Üretim v1 yolları (`/death-star/build`, `/radiation-bombs/build`), üs sezonunda kapı = tezgâh seviyesi, fiyat/süre `BASE_WEAPONS` (benim, ayarlanacak). Fırlatış: hedefe baskın kuralları (kalkan, KM−2), savaş altındaki üsten çıkmaz, kendi kalkanını saldırı gibi kısaltır (`v2/strike.ts`). Ölüm Yıldızı → `empUntil` 15 dk; keşif o sırada açılırsa `snapshot.silenced` ve savaş sonuna kadar kuleler susar, bariyer direkleri karanlık durur (motor: `createSiege({silenced})`). Bomba → `woundFleet` %20/35/50 gövde, ölüm yok, bulut yok. Savaş sürerken düşen bombanın yarası, o savaşta uçan gemilerde savaşın sonucuyla ezilir (bilinen kenar). Bina resmi yeniden çizildi: ilk resim küreydi (v1'de Ölüm Yıldızı bir füze; küre ayrıca Star Wars'a benziyordu). Ad ("Ölüm Yıldızı / Death Star") telif açısından owner'a sorulacak. Düzeltilen hata: üs oyununda v1 gelişim bandı saldırı düğmesini kapatabiliyordu.
+
+**G7c notu (Önleme Rampası):** KM 5–8, 4 seviye = 1–4 füze (`rampCharges`), her seviye Radar İstasyonu 3–6 ister (`needsFor`); fiyat `BASE_INTERCEPTOR` 240K/140K/300, 1 sa (benim, ayarlanacak). Sunucuda `/interceptor/build` üs sezonunda rampa seviyesine bakar; önleme v1 kodu (yalnız radar; üs sezonunda teleskop kurulmaz). Radar seviyesi bitince yoldaki silah için önleme hemen uyandırılır (`writeSensors`). `RampSheet`, çizim INTERCEPT_RAMP, ikon `ui/ramp.webp`.
+
+#### 11.2 Owner listesi 2026-12-04 — sırada, unutma
+`docs/astera-v2-game-design-brief.md` **güncel vizyon belgesi** (owner 2026-12-04). Çelişkiler owner'a sorulur.
+| # | Owner'ın isteği | Durum |
+| :-- | :-- | :-- |
+| K1 | Savaş sonucu ekranı: üstteki arma kesik (tasarım kırık); gelen miktarlar gerçek mi mock mu belli değil | ✅ arma plakanın dışına alındı; satırda "depoya sığmaz" uyarısı, "filo ganimetle X sonra üste" (`result.homeAt`) |
+| K2 | Seçili binanın altındaki düğmeler (bu düğme tipi genel olarak) çok hafif saydam olsun | ✅ `ActionTile` yüzü %84 (`--see`) |
+| K3 | Depo dolu olduğunda rafineri etiketi gri değil kırmızımsı olsun | ✅ `--gk-bubble-blocked` kırmızı |
+| K4 | Menü içindeki kartlarda (gemi, araştırma…) hiç bilgi yok | ✅ `ShopTile facts/info`, `ShipInfoSheet`, `shipProfile` (kurallar), bina kartlarında ilk sayılar + bilgi |
+| K5 | **En önemlisi:** tasarım bütünlüğü yok; evren, galaksi, üs, yarık ayrı oyunlar gibi. İkon, düğme vb. tek bütün olarak tasarlanıp güncellenmeli | — |
+
+**Owner cevapları 2026-12-04 (bağlayıcı):**
+- Komutan Hangarı + kahraman **ilk sürümden sonra** (G7d sıradan çıktı). Korsanlar **sonra**. Klan Hangarı brief'e göre ertelendi → mağazadan kalkar.
+- Uçuş: **şu anki gibi kalır**, yalnız araştırmasız **en yakın komşu 2–3 dk** olsun (0,7–1,3 kısa geldi). Çözüm (benim): her uçuşa sabit ~1,5 dk kalkış/iniş payı; uzak uçuşlar neredeyse aynı kalır.
+- Ortak dil = **üs dili**, ama üs dilinin kendisi de düzeltilecek: Saldır / İnşa Et gibi düğmeler **çok cosy, çocuksu**. "Yarı-cosy yarı-agresif sci-fi" dengesi tutturulacak: *"Çocuk oyunu yapmıyoruz."* Önce taslak gösterilecek.
+- Savaş sonucu miktarları gerçek (kayıt = ekran); ganimet filoyla döner, **depoya sığmayan silinir** ve bunu hiçbir ekran söylemiyor → K1'de söylenecek.
+
+**Sıra:** G7c kaydı → K1–K4 → uçuş payı → brief'in kesin maddeleri (Garnizon kalkar, Klan Hangarı gizlenir, ayrı Tamirhane, `resourceGems` silinir) → K5 taslak → kule/ev filosu dengesi → galaksi etkinlikleri, PvE üsleri → araştırma ağacı (tasarımı sorulacak) → ekonomi → puan/klan → botlar → onboarding.
+

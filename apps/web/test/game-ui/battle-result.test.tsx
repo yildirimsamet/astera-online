@@ -35,4 +35,14 @@ describe('BattleResult', () => {
     expect(screen.getByRole('dialog').getAttribute('data-tone')).toBe('loss');
     expect(document.querySelectorAll('[data-earned="true"]')).toHaveLength(0);
   });
+
+  /** Owner 2026-12-04 (K1): the crest was cut by the plate, and what a full store loses was not said. */
+  it('keeps the crest off the plate that clips, and says what a row loses and where the rest is', () => {
+    const { container } = render(<BattleResult tone="win" title="Zafer" stars={3} starsLabel="x" note="Filo 2 dk sonra üste"
+      rows={[{ label: 'Alaşım', value: 520, format: String, tone: 'good', warn: 'Depo dolu, kaybolur' }]} action={{ label: 'Üsse dön', onPress: () => undefined }} />);
+    expect(container.querySelector('.gk-cut .gk-result__crest')).toBeNull();
+    expect(container.querySelector('.gk-result__crest')).not.toBeNull();
+    expect(screen.getByRole('listitem')).toHaveAccessibleName('Alaşım 520. Depo dolu, kaybolur');
+    expect(screen.getByText('Filo 2 dk sonra üste')).toBeInTheDocument();
+  });
 });

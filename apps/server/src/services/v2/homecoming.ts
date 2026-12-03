@@ -17,7 +17,7 @@ import { armyOf, tallyShips } from './world.js';
  */
 const LOOT = [['ALLOY', 'alloy'], ['CRYSTAL', 'crystal'], ['DEUTERIUM', 'deuterium']] as const;
 
-export async function flyHome(tx: Tx, missionId: string, ships: readonly ArmyShip[], at: Date, loot?: Record<StoredResource, number>): Promise<void> {
+export async function flyHome(tx: Tx, missionId: string, ships: readonly ArmyShip[], at: Date, loot?: Record<StoredResource, number>): Promise<Date | null> {
   const [out] = await tx.select().from(missions).where(eq(missions.id, missionId)).for('update');
   if (!out) throw new Error(`raid mission ${missionId} vanished`);
   await tx.update(missions).set({ status: 'resolved' }).where(eq(missions.id, missionId));
@@ -26,8 +26,9 @@ export async function flyHome(tx: Tx, missionId: string, ships: readonly ArmyShi
   const fleet: Fleet = Object.fromEntries([...tally].map(([ship, r]) => [ship, r.count]));
   const damage = [...tally.values()].flatMap((r) => r.damage);
   const carries = loot !== undefined && LOOT.some(([r]) => loot[r] > 0);
+  let arriveAt: Date | null = null;
   if (fleetCount(fleet) > 0 || carries) {
-    const arriveAt = new Date(at.getTime() + out.arriveAt.getTime() - out.departAt.getTime());
+    arriveAt = new Date(at.getTime() + out.arriveAt.getTime() - out.departAt.getTime());
     const [home] = await tx.insert(missions).values({
       fuelPaid: 0, seasonId: out.seasonId, kind: 'return', ownerPlayerId: out.ownerPlayerId, originPlanetId: out.targetPlanetId, targetPlanetId: out.originPlanetId,
       fleet, loot: loot ? { alloy: loot.ALLOY, crystal: loot.CRYSTAL, deuterium: loot.DEUTERIUM } : null, damage: damage.length > 0 ? damage : null,
@@ -38,6 +39,7 @@ export async function flyHome(tx: Tx, missionId: string, ships: readonly ArmyShi
     await schedule(tx, { seasonId: out.seasonId, kind: 'mission_arrival', refId: home.id, resolveAt: arriveAt });
   }
   await publishShard(tx, out.seasonId, 'launch');
+  return arriveAt;
 }
 
 /** What the storages have room for. */

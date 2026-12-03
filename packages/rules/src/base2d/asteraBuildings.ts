@@ -1,4 +1,4 @@
-import { PROBE_DEFENCE } from '../constants.js';
+import { ANTI_STRATEGIC, PROBE_DEFENCE } from '../constants.js';
 import { COC_BUILDINGS, type CocLevel } from './cocData.generated.js';
 
 /**
@@ -67,6 +67,16 @@ export const WEAPONS_WORKSHOP_LEVELS: readonly CocLevel[] = [
   [900_000, 43_200], [1_600_000, 86_400], [2_600_000, 129_600], [4_000_000, 172_800],
 ].map(([cost, seconds], i) => ({ level: i + 1, km: i + 6, cost: cost!, resource: 'ALLOY', seconds: seconds!, hp: 900 + 150 * i }));
 
+/**
+ * THE INTERCEPTION RAMP (owner 2026-12-03, G7c: a defence building of its own). Its level is how many interceptor
+ * charges the base may hold (`rampCharges`), each one shot at a Death Star or a bomb the radar sees come; a level
+ * stands over the radar that can fire that far. Numbers to be calibrated in play.
+ */
+export const INTERCEPT_RAMP_LEVELS: readonly CocLevel[] = [
+  [350_000, 28_800], [800_000, 57_600], [1_500_000, 86_400], [2_400_000, 129_600],
+].map(([cost, seconds], i) => ({ level: i + 1, km: i + 5, cost: cost!, resource: 'ALLOY', seconds: seconds!, hp: 800 + 150 * i }));
+export const rampCharges = (level: number): number => Math.max(0, Math.min(level, INTERCEPT_RAMP_LEVELS.length));
+
 /** Astera's own buildings beside the CoC ones: one of each per base, from the Command Center level of its first level. */
 export interface AsteraBuilding { footprint: number; levels: readonly CocLevel[] }
 export const ASTERA_BUILDINGS = {
@@ -75,13 +85,14 @@ export const ASTERA_BUILDINGS = {
   PROBE_BATTERY: { footprint: 2, levels: PROBE_BATTERY_LEVELS },
   MINING_DOCK: { footprint: 3, levels: MINING_DOCK_LEVELS },
   WEAPONS_WORKSHOP: { footprint: 3, levels: WEAPONS_WORKSHOP_LEVELS },
+  INTERCEPT_RAMP: { footprint: 3, levels: INTERCEPT_RAMP_LEVELS },
 } as const satisfies Record<string, AsteraBuilding>;
 export type AsteraBuildingId = keyof typeof ASTERA_BUILDINGS;
 export const isAsteraBuilding = (type: string): type is AsteraBuildingId => Object.hasOwn(ASTERA_BUILDINGS, type);
 
-/** Another building a level stands over: a Probe Battery level over the Radar Station level the old battery needed. */
+/** Another building a level stands over: the Radar Station level the old battery needed, and the one whose ring a ramp's level fires along. */
 export function needsFor(type: string, level: number): { type: AsteraBuildingId; level: number } | null {
-  if (type !== 'PROBE_BATTERY') return null;
-  const spec = PROBE_DEFENCE.levels[level - 1];
-  return spec ? { type: 'RADAR_STATION', level: spec.requiredRadar } : null;
+  const radar = type === 'PROBE_BATTERY' ? PROBE_DEFENCE.levels[level - 1]?.requiredRadar
+    : type === 'INTERCEPT_RAMP' && level >= 1 && level <= INTERCEPT_RAMP_LEVELS.length ? ANTI_STRATEGIC.requiredRadar + level - 1 : undefined;
+  return radar === undefined ? null : { type: 'RADAR_STATION', level: radar };
 }

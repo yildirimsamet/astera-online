@@ -155,6 +155,8 @@ describe('v2 live raid: scout, commit, finish, resolve', () => {
 
     const home = (await homeward())!;
     expect(Object.values(home.fleet).reduce((n, c) => n + c, 0)).toBe(out.result.survivors.length);
+    // Owner 2026-12-04 (K1): the result says when the fleet is home with what it took.
+    expect(out.result.homeAt).toBe(home.arriveAt.toISOString());
     expect(home.loot).toEqual({ alloy: out.result.loot.ALLOY, crystal: out.result.loot.CRYSTAL, deuterium: out.result.loot.DEUTERIUM });
     t.clock.set(home.arriveAt);
     await t.tick();

@@ -69,6 +69,7 @@ export const raidViewSchema = z.object({
     percent: z.number().optional(),
     commandCenterDestroyed: z.boolean().optional(),
     loot: raidResource.optional(),
+    homeAt: z.string().optional(),
     trophies: z.number().optional(),
     defenderTrophies: z.number().optional(),
     ticks: z.number().optional(),

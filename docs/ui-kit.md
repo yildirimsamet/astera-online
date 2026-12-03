@@ -54,9 +54,10 @@ Değerlerin kaynağı `tokens.css`'tir. Aşağıdaki özet 2026-11-26 tarihlidir
 | MAX, filtre | `Chip` |
 | Geri alınamayan veya harcayan taahhüt | `GameHold` (`weight` ile) |
 | Menünün kapısı | `Medallion` |
-| Seçilen şeyin eylemleri | `ActionRow` + `ActionTile` (kare resimli düğme, fiyat üst kenarda); sayının artışı `GainStat` |
+| Seçilen şeyin eylemleri | `ActionRow` + `ActionTile` (kare resimli düğme, fiyat üst kenarda); sayının artışı `GainStat`. Düğme yüzü hafif saydam (`--see`) |
+| Satın alma / eğitim / araştırma kartı | `ShopTile`: resim, `facts` (2–3 sayı, artış yeşil), `info` (ayrıntı düğmesi, kilitliyken de açılır), fiyat ya da kilit |
 | Galakside dokunulan gezegen | `WorldCard` (resim, sahibi, herkesin gördüğü bilgiler, sonda raporu, gönderilecekler) |
-| Savaş alanı | `TroopCard` raf kartı, `BattleScore` yıkım + yıldız, `HaulList` ganimet, `FloatWord` neden olmadığını söyleyen kırmızı yazı, `BattleResult` sonuç |
+| Savaş alanı | `TroopCard` raf kartı, `BattleScore` yıkım + yıldız, `HaulList` ganimet, `FloatWord` neden olmadığını söyleyen kırmızı yazı, `BattleResult` sonuç (`warn` satırda ters giden, `note` ganimetin yolu) |
 
 **Seçmek ve ayarlamak**
 

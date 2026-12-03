@@ -16,6 +16,9 @@ export const BASE_WEAPONS: Readonly<Record<BaseWeapon, { cost: { alloy: number; 
   DEATH_STAR: { cost: { alloy: 1_500_000, crystal: 1_000_000, deuterium: 4000 }, seconds: 12 * 3600 },
 };
 
+/** One charge on the Interception Ramp (G7c): one shot, at the first Death Star or bomb its radar sees come. */
+export const BASE_INTERCEPTOR = { cost: { alloy: 240_000, crystal: 140_000, deuterium: 300 }, seconds: 3600 } as const;
+
 /** What a workshop of that level makes: the heaviest bomb (0 none), and the Death Stars it may hold. */
 const MAKES = [{ bomb: 0, deathStars: 0 }, { bomb: 1, deathStars: 0 }, { bomb: 2, deathStars: 0 }, { bomb: 2, deathStars: 1 }, { bomb: 3, deathStars: 2 }] as const;
 export const weaponsOf = (level: number): { bomb: 0 | RadiationBombLevel; deathStars: number } => MAKES[Math.max(0, Math.min(level, MAKES.length - 1))]!;

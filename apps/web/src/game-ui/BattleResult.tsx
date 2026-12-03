@@ -18,6 +18,8 @@ export interface BattleResultRow {
   value: number;
   format: (value: number) => string;
   tone?: 'good' | 'bad';
+  /** What goes wrong with it (a store with no room for it). */
+  warn?: string;
 }
 
 /** A kind of ship sent in: how many, how many did not come back; `label` says both. */
@@ -33,6 +35,8 @@ export interface BattleResultProps {
   /** One line under the stars (the destruction). */
   detail?: string;
   rows: readonly BattleResultRow[];
+  /** Where the won things are now (the fleet carries them home). */
+  note?: string;
   ships?: { title: string; list: readonly BattleResultShip[] };
   action: { label: string; onPress: () => void };
 }
@@ -42,7 +46,7 @@ export interface BattleResultProps {
  * the outcome is named, the earned stars pop in one by one with a tick and a buzz each, then what was
  * won counts up. The reader hears the full figures at once; one press goes home.
  */
-export function BattleResult({ tone, title, stars, starsLabel, detail, rows, ships, action }: BattleResultProps) {
+export function BattleResult({ tone, title, stars, starsLabel, detail, rows, note, ships, action }: BattleResultProps) {
   const earned = Math.max(0, Math.min(3, Math.round(stars)));
   const counted = useCountUp(earned * STAR_STEP_MS + 200);
   useEffect(() => {
@@ -52,8 +56,10 @@ export function BattleResult({ tone, title, stars, starsLabel, detail, rows, shi
   }, [earned, tone]);
   return (
     <div className="gk-result" role="dialog" aria-modal="true" aria-label={title} data-tone={tone}>
-      <section className="gk-result__panel gk-cut">
-        <img className="gk-result__crest" src={tone === 'win' ? V2_ART.victory : V2_ART.defeat} alt="" draggable={false} />
+      <section className="gk-result__stage">
+      {/* Over the plate's edge: the plate's cut corners clip what is inside it. */}
+      <img className="gk-result__crest" src={tone === 'win' ? V2_ART.victory : V2_ART.defeat} alt="" draggable={false} />
+      <div className="gk-result__panel gk-cut">
         <h2 className="gk-result__title gk-display">{title}</h2>
         <div className="gk-result__stars" role="img" aria-label={starsLabel}>
           {[0, 1, 2].map((i) => (
@@ -67,14 +73,16 @@ export function BattleResult({ tone, title, stars, starsLabel, detail, rows, shi
         {rows.length > 0 && (
           <ul className="gk-result__rows">
             {rows.map((r) => (
-              <li key={r.label} className="gk-result__row" data-tone={r.tone} aria-label={`${r.label} ${r.format(r.value)}`}>
+              <li key={r.label} className="gk-result__row" data-tone={r.tone} aria-label={[`${r.label} ${r.format(r.value)}`, ...(r.warn === undefined ? [] : [r.warn])].join('. ')}>
                 {r.art !== undefined ? <img src={r.art} alt="" draggable={false} /> : r.glyph && <Glyph id={r.glyph} />}
                 <span className="gk-result__label" aria-hidden="true">{r.label}</span>
                 <span className="gk-result__value gk-num" aria-hidden="true">{r.format(Math.round(r.value * counted))}</span>
+                {r.warn !== undefined && <span className="gk-result__warn" aria-hidden="true"><Glyph id="warn" />{r.warn}</span>}
               </li>
             ))}
           </ul>
         )}
+        {note !== undefined && <p className="gk-result__note"><Glyph id="clock" />{note}</p>}
         {ships && ships.list.length > 0 && (
           <div className="gk-result__fleet">
             <span className="gk-label">{ships.title}</span>
@@ -90,6 +98,7 @@ export function BattleResult({ tone, title, stars, starsLabel, detail, rows, shi
           </div>
         )}
         <GameButton tone="action" heavy glyph="home" wide onPress={action.onPress}>{action.label}</GameButton>
+      </div>
       </section>
     </div>
   );

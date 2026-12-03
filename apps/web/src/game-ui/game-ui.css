@@ -18317,30 +18317,48 @@ html[data-hud-stage="2"] [data-dock] {
 .gk-moonportrait[data-closed] .gk-moonportrait__surface { filter: grayscale(1) brightness(0.55); animation-play-state: paused; }
 @keyframes gk-moon-turn { to { transform: translateX(-136px); } }
 
-/* v2 base shop tile (step 4.4c): the model's picture over its name, the count in the corner, the price (or the lock) along the foot. */
+/* v2 base shop tile (step 4.4c; facts and information 2026-12-04): the model's picture with the figures it is chosen
+   by beside it, its name, the price (or the lock) along the foot; the information press in the corner. */
 .gk-bshop {
   position: relative;
-  display: grid;
-  grid-template-rows: 64px auto auto;
-  gap: var(--gk-s1);
-  width: 100%;
-  padding: var(--gk-s2) var(--gk-s2) var(--gk-s3);
-  text-align: left;
   color: var(--gk-ink);
   background: linear-gradient(180deg, var(--gk-metal-3), var(--gk-glass-2));
-  -webkit-tap-highlight-color: transparent;
   transition: transform var(--gk-quick) var(--gk-ease), filter var(--gk-quick) var(--gk-ease);
 }
-.gk-bshop:active { transform: scale(0.97); }
-.gk-bshop[data-locked] { filter: saturate(0.35) brightness(0.8); }
-.gk-bshop__art { justify-self: center; width: 64px; height: 64px; object-fit: contain; }
-.gk-bshop__count { position: absolute; top: var(--gk-s2); right: var(--gk-s2); font-size: var(--gk-t-floor); color: var(--gk-ink-2); }
-.gk-bshop__name { font-size: var(--gk-t-small); font-weight: 600; line-height: 1.15; }
-.gk-bshop__price { min-height: 18px; font-size: var(--gk-t-small); }
+.gk-bshop:has(.gk-bshop__go:active) { transform: scale(0.97); }
+.gk-bshop[data-locked] .gk-bshop__go { filter: saturate(0.35) brightness(0.8); }
+.gk-bshop__go {
+  display: grid;
+  grid-template: 64px auto auto / auto minmax(0, 1fr);
+  gap: var(--gk-s1) var(--gk-s1);
+  width: 100%;
+  height: 100%;
+  padding: var(--gk-s2) var(--gk-s2) var(--gk-s3);
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  -webkit-tap-highlight-color: transparent;
+}
+.gk-bshop__pic { position: relative; width: 64px; height: 64px; }
+.gk-bshop__pic:only-of-type, .gk-bshop__go:not(:has(.gk-bshop__facts)) .gk-bshop__pic { grid-column: 1 / -1; justify-self: center; }
+.gk-bshop__art { width: 64px; height: 64px; object-fit: contain; }
+.gk-bshop__count { position: absolute; left: -2px; top: -3px; padding: 0 4px; border-radius: 3px; font-size: var(--gk-t-floor); color: var(--gk-ink); background: var(--gk-tag-smoke); }
+.gk-bshop__facts { display: grid; align-content: end; gap: 3px; min-width: 0; padding-bottom: 2px; }
+.gk-bshop__fact { display: flex; align-items: center; gap: 4px; min-width: 0; font-size: var(--gk-t-small); line-height: 1.1; }
+.gk-bshop__fact img, .gk-bshop__fact .gk-glyph { flex: 0 0 auto; width: 13px; height: 13px; object-fit: contain; }
+.gk-bshop__fact .gk-glyph { color: var(--gk-ink-2); }
+.gk-bshop__gain { color: var(--gk-good); }
+.gk-bshop__name { grid-column: 1 / -1; font-size: var(--gk-t-small); font-weight: 600; line-height: 1.15; }
+.gk-bshop__price { grid-column: 1 / -1; min-height: 18px; font-size: var(--gk-t-small); }
+/* A 26 px mark in a 44 px press. */
+.gk-bshop__info { position: absolute; right: -4px; top: -6px; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: var(--gk-ink); -webkit-tap-highlight-color: transparent; }
+.gk-bshop__info .gk-glyph { width: 20px; height: 20px; padding: 3px; border-radius: 4px; background: var(--gk-steel-lo); box-shadow: 0 0 0 1px var(--gk-glass-edge); }
+.gk-bshop__info:active .gk-glyph { transform: translateY(1px); }
 
 /* A building's roof tag (SiteTag), in the world over the base (owner 2026-12-03): few words, small, still,
    seen but never glaring; cut corners, not round ones. A collect pin is the ground's own tone and points at
-   its roof (a full collector's is amber and larger: never by colour alone); the rare written tag, the idle
+   its roof (a full collector's is amber and larger, one the stores have no room for is red: never by colour alone); the rare written tag, the idle
    tool and the clock sit on smoked glass. */
 .gk-site { display: inline-flex; align-items: center; justify-self: center; align-self: center; width: max-content; white-space: nowrap; user-select: none; }
 .gk-site__coin {
@@ -18362,8 +18380,8 @@ html[data-hud-stage="2"] [data-dock] {
 .gk-site--collect[data-full] .gk-site__coin { scale: 1; }
 .gk-site--collect[data-full] .gk-site__coin::before { background: var(--gk-bubble-full); }
 .gk-site--blocked { position: relative; justify-content: center; pointer-events: none; }
-.gk-site--blocked .gk-site__coin { opacity: 0.75; }
-.gk-site--blocked .gk-site__coin img { filter: grayscale(1) brightness(0.75); }
+.gk-site--blocked .gk-site__coin::before { background: var(--gk-bubble-blocked); }
+.gk-site--blocked .gk-site__coin img { filter: saturate(0.7) brightness(0.9); }
 .gk-site--job {
   position: relative; display: grid; grid-template-columns: auto auto; align-items: center; column-gap: 2px; row-gap: 1px;
   padding: 1px 4px 2px; border-radius: 2px; background: var(--gk-tag-smoke);
@@ -18415,16 +18433,16 @@ html[data-hud-stage="2"] [data-dock] {
   background: var(--gk-scrim);
   animation: gk-result-fade 220ms ease-out both;
 }
+.gk-result__stage { display: grid; justify-items: center; width: min(100%, 320px); animation: gk-result-rise 320ms var(--gk-pop) both; }
 .gk-result__panel {
   --cut: 14px;
-  width: min(100%, 320px);
+  width: 100%;
   display: grid;
   justify-items: center;
   gap: 8px;
-  padding: 14px 12px 12px;
+  padding: 44px 12px 12px;
   background: linear-gradient(180deg, var(--gk-glass), var(--gk-glass-2));
   border: 1px solid var(--gk-glass-edge);
-  animation: gk-result-rise 320ms var(--gk-pop) both;
 }
 .gk-result__title {
   margin: 0;
@@ -18435,7 +18453,7 @@ html[data-hud-stage="2"] [data-dock] {
   color: var(--gk-self);
 }
 .gk-result[data-tone='loss'] .gk-result__title { color: var(--gk-hostile); }
-.gk-result__crest { width: 92px; height: 92px; margin: -58px 0 -14px; object-fit: contain; filter: drop-shadow(0 3px 0 var(--gk-outline)); }
+.gk-result__crest { position: relative; z-index: 1; width: 104px; height: 104px; margin-bottom: -50px; object-fit: contain; filter: drop-shadow(0 3px 0 var(--gk-outline)); }
 .gk-result__stars { display: flex; align-items: flex-end; gap: 6px; }
 .gk-result__star { position: relative; display: block; width: 50px; height: 50px; }
 .gk-result__star:nth-child(2) { width: 68px; height: 68px; }
@@ -18454,6 +18472,9 @@ html[data-hud-stage="2"] [data-dock] {
   border: 1px solid var(--gk-glass-edge);
 }
 .gk-result__row img, .gk-result__row .gk-glyph { width: 22px; height: 22px; object-fit: contain; }
+.gk-result__warn { grid-column: 2 / -1; display: flex; align-items: center; gap: 4px; justify-content: flex-end; margin-top: -6px; font-size: var(--gk-t-small); color: var(--gk-warn); }
+.gk-result__row .gk-result__warn .gk-glyph, .gk-result__note .gk-glyph { width: 13px; height: 13px; }
+.gk-result__note { display: flex; align-items: center; gap: 5px; margin: 0; font-size: var(--gk-t-small); color: var(--gk-ink-2); }
 .gk-result__label { font-size: var(--gk-t-body); color: var(--gk-ink); }
 .gk-result__value { font-size: var(--gk-t-number); color: var(--gk-ink); }
 .gk-result__row[data-tone='good'] .gk-result__value { color: var(--gk-good); }
@@ -18528,8 +18549,10 @@ html[data-hud-stage="2"] [data-dock] {
   border: 1px solid color-mix(in srgb, var(--face-hi) 60%, transparent);
   border-radius: var(--gk-r-lg);
   color: var(--gk-ink);
-  background: linear-gradient(180deg, color-mix(in srgb, var(--face-hi) 35%, var(--face)), var(--face) 42%, var(--face-lo));
-  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--gk-ink) 22%, transparent), 0 3px 0 var(--lip), 0 4px 7px var(--gk-metal-shadow);
+  /* The world shows through, only just (owner 2026-12-04). */
+  --see: 84%;
+  background: linear-gradient(180deg, color-mix(in srgb, color-mix(in srgb, var(--face-hi) 35%, var(--face)) var(--see), transparent), color-mix(in srgb, var(--face) var(--see), transparent) 42%, color-mix(in srgb, var(--face-lo) var(--see), transparent));
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--gk-ink) 22%, transparent), 0 3px 0 color-mix(in srgb, var(--lip) var(--see), transparent), 0 4px 7px var(--gk-metal-shadow);
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
   transition: transform var(--gk-press) linear, box-shadow var(--gk-press) linear;

@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { BaseCommand, ShipType } from '@astera/rules/base2d';
 import {
@@ -11,6 +11,8 @@ import { Sheet } from '../v2/kit/Sheet.js';
 import type { ArmyView } from './armyModel.js';
 import { costOf } from './cost.js';
 import { refusalKey } from './names.js';
+import { shipFacts } from './shipInfo.js';
+import { ShipInfoSheet } from './ShipInfoSheet.js';
 
 /**
  * THE ARMY (notebook §10.7, step 4.5). Four shelves: the Shipyard trains (a tap queues one ship,
@@ -33,6 +35,9 @@ export function ArmySheet({ view, now, tab, held, onTab, onCommand, onClose }: {
   const { t } = useTranslation();
   const why = (code: string | null) => (code === null || code === 'NOT_ENOUGH' ? null : t(`base2.refuse.${refusalKey(code)}`));
   const name = (ship: ShipType) => t(`base2.ships.${ship}`);
+  /** The ship whose information is open over the shelf. */
+  const [about, setAbout] = useState<{ ship: ShipType; level: number } | null>(null);
+  const info = (ship: ShipType, level: number) => ({ label: t('base2.info.of', { name: name(ship) }), onPress: () => { setAbout({ ship, level }); } });
   /** How many of each the garrison was last asked to hold: a held press steps again before the base answers. */
   const asked = useRef(new Map<ShipType, number>());
   asked.current = new Map(view.ships.map((s) => [s.ship, s.inGarrison]));
@@ -42,6 +47,7 @@ export function ArmySheet({ view, now, tab, held, onTab, onCommand, onClose }: {
     asked.current.set(ship, want);
     onCommand({ kind: 'GARRISON', ship, count: Math.abs(step), to: step > 0 ? 'GARRISON' : 'ARMY' });
   };
+  if (about) return <ShipInfoSheet ship={about.ship} level={about.level} onClose={() => { setAbout(null); }} />;
   return (
     <Sheet kit={{ tone: 'self' }} title={t('base2.army.title')} detents={['fit']} placement="page" onClose={onClose}>
       <div className="grid gap-3">
@@ -66,7 +72,7 @@ export function ArmySheet({ view, now, tab, held, onTab, onCommand, onClose }: {
             <TileGrid>
               {view.ships.map((s) => (
                 <ShopTile key={s.ship} tile={s.ship} art={artOf(s.ship)} name={`${name(s.ship)} · ${t('base2.army.level', { level: s.level })}`}
-                  count={t('base2.army.inArmy', { count: s.inArmy })}
+                  count={t('base2.army.inArmy', { count: s.inArmy })} facts={shipFacts(s.ship, s.level, 'TRAIN', t)} info={info(s.ship, s.level)}
                   locked={s.locked !== null ? t('base2.army.yardNeeds', { level: s.locked }) : why(s.refusal)}
                   cost={<CostLine cost={costOf(s.resource, s.cost)} held={held} time={<span className="gk-num">{countdown(s.seconds * 1000)}</span>} />}
                   onPress={() => { onCommand({ kind: 'TRAIN', ship: s.ship, count: 1 }); }} />
@@ -83,7 +89,7 @@ export function ArmySheet({ view, now, tab, held, onTab, onCommand, onClose }: {
             {view.lab.rows.some((r) => r.refusal === 'NO_LAB') ? <EmptyState art={itemArt('RESEARCH_LAB', 1)} title={t('base2.refuse.NO_LAB')} body="" /> : (
             <TileGrid>
               {view.lab.rows.map((r) => (
-                <ShopTile key={r.ship} tile={`lab-${r.ship}`} art={artOf(r.ship)} name={`${name(r.ship)} · ${t('base2.army.level', { level: r.level })}`}
+                <ShopTile key={r.ship} tile={`lab-${r.ship}`} art={artOf(r.ship)} name={`${name(r.ship)} · ${t('base2.army.level', { level: r.level })}`} facts={shipFacts(r.ship, r.level, 'RESEARCH', t)} info={info(r.ship, r.level)}
                   locked={r.next === null ? t('base2.army.maxed') : r.refusal === 'LAB_TOO_LOW' ? t('base2.army.labNeeds', { level: r.next.lab }) : why(r.refusal)}
                   cost={r.next ? <CostLine cost={costOf(r.next.resource, r.next.cost)} held={held} time={<span className="gk-num">{countdown(r.next.seconds * 1000)}</span>} /> : null}
                   onPress={() => { onCommand({ kind: 'RESEARCH', ship: r.ship }); }} />

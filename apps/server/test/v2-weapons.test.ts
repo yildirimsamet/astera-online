@@ -2,8 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { BASE_WEAPONS, shipMaxHp, type ArmyShip, type BaseDoc } from '@astera/rules/base2d';
-import { hpRadiationSources, missions, notifications, planets, strategicAssets, v2Bases, v2Raids } from '../src/db/schema.js';
+import { BASE_INTERCEPTOR, BASE_WEAPONS, shipMaxHp, type ArmyShip, type BaseDoc } from '@astera/rules/base2d';
+import { hpRadiationSources, missions, notifications, planets, radiationBombFlights, satellites, strategicAssets, strategicInterceptions, v2Bases, v2Raids } from '../src/db/schema.js';
 import { abandonDeathStarBuild } from '../src/services/strategic.js';
 import { testDb } from './helpers.js';
 import { v2App } from './v2helpers.js';
@@ -184,5 +184,89 @@ describe('v2 weapons workshop', () => {
     t.clock.set(new Date(at.getTime() - 30 * SEC));
     for (let i = 0; i < 4; i++) await t.tick();
     expect(await t.db.select().from(notifications).where(eq(notifications.kind, 'strategic_incoming'))).toHaveLength(1);
+  });
+
+  /** G7c (owner 2026-12-03): the Interception Ramp, a defence building over the radar; its level is the charges held. */
+  describe('the interception ramp', () => {
+    const withRamp = (ramp: number, radar = 6) => (doc: BaseDoc): BaseDoc => ({ ...doc,
+      econ: { ...doc.econ, buildings: [...doc.econ.buildings.filter((b) => b.type !== 'INTERCEPT_RAMP' && b.type !== 'RADAR_STATION').map((b) => b.type === 'COMMAND_CENTER' ? { ...b, level: 9 } : b),
+        ...(radar > 0 ? [{ id: 'rs', type: 'RADAR_STATION' as const, level: radar }] : []), ...(ramp > 0 ? [{ id: 'ir', type: 'INTERCEPT_RAMP' as const, level: ramp }] : [])] },
+      placed: { ...doc.placed, rs: { x: 4, y: 4 }, ir: { x: 10, y: 4 } } });
+    const load = async (who: Commander) => who.call('POST', `/api/planets/${await home(who)}/interceptor/build`, {});
+    const charges = async (who: Commander, status: string) => (await assets(who)).filter((a) => a.type === 'INTERCEPTOR' && a.status === status).length;
+    /** One charge loaded and ready on the defender's base. */
+    const armed = async () => {
+      await t.setHome(def, { doc: withRamp(1), resources: RICH });
+      const r = await load(def);
+      expect(r.statusCode, r.body).toBe(200);
+      t.later(BASE_INTERCEPTOR.seconds * SEC);
+      await t.tick();
+      expect(await charges(def, 'READY')).toBe(1);
+    };
+
+    it('holds what its level allows, at the base’s own price and time', async () => {
+      expect((await load(def)).json()).toMatchObject({ error: 'INTERCEPTOR_LOCKED' });
+      await t.setHome(def, { doc: withRamp(2), resources: RICH });
+      const before = await world(def);
+      const r = await load(def);
+      expect(r.statusCode, r.body).toBe(200);
+      const after = await world(def);
+      expect(before.alloy - after.alloy).toBe(BASE_INTERCEPTOR.cost.alloy);
+      expect(before.crystal - after.crystal).toBe(BASE_INTERCEPTOR.cost.crystal);
+      expect(before.deuterium - after.deuterium).toBe(BASE_INTERCEPTOR.cost.deuterium);
+      expect((await assets(def))[0]!.readyAt!.getTime() - t.clock.now().getTime()).toBe(BASE_INTERCEPTOR.seconds * SEC);
+      expect((await load(def)).statusCode).toBe(200);
+      expect((await load(def)).json()).toMatchObject({ error: 'INTERCEPTOR_LOADED' });
+    });
+
+    it('gives back what was paid when a charge fails for good', async () => {
+      await t.setHome(def, { doc: withRamp(1), resources: RICH });
+      const before = await world(def);
+      await load(def);
+      await abandonDeathStarBuild(t.db, (await assets(def))[0]!.id, t.clock);
+      expect((await world(def)).alloy).toBe(before.alloy);
+      expect((await world(def)).deuterium).toBe(before.deuterium);
+    });
+
+    it('shoots a Death Star down at the radar’s edge, and the base is never silenced', async () => {
+      await armed();
+      const at = await send('ds');
+      for (let m = 30; m >= 0; m -= 0.5) { const when = at.getTime() - m * MIN; if (when > t.clock.now().getTime()) await land(new Date(when)); }
+      expect((await t.db.select().from(strategicInterceptions)).map((i) => i.trigger)).toEqual(['RADAR']);
+      expect(await charges(def, 'READY')).toBe(0);
+      expect((await world(def)).empUntil).toBeNull();
+      expect(await t.db.select().from(notifications).where(eq(notifications.kind, 'strategic_intercepted'))).toHaveLength(2);
+    });
+
+    it('shoots a bomb down too, and the fleet at home is whole', async () => {
+      await armed();
+      const at = await send(1);
+      for (let m = 30; m >= 0; m -= 0.5) { const when = at.getTime() - m * MIN; if (when > t.clock.now().getTime()) await land(new Date(when)); }
+      expect((await t.db.select().from(radiationBombFlights)).map((f) => [f.status, f.interception?.trigger])).toEqual([['INTERCEPTED', 'RADAR']]);
+      expect((await t.view(def)).doc.army.every((s) => s.hpLost === 0)).toBe(true);
+    });
+
+    it('a charge with no radar over it does not fire', async () => {
+      await armed();
+      await t.db.delete(satellites).where(and(eq(satellites.planetId, await home(def)), eq(satellites.type, 'RADAR')));
+      const at = await send('ds');
+      for (let m = 30; m >= 0; m -= 0.5) { const when = at.getTime() - m * MIN; if (when > t.clock.now().getTime()) await land(new Date(when)); }
+      expect(await charges(def, 'READY')).toBe(1);
+      expect((await world(def)).empUntil).not.toBeNull();
+    });
+
+    it('a radar raised while the weapon is already inside its ring fires at once', async () => {
+      await armed();
+      await t.db.delete(satellites).where(and(eq(satellites.planetId, await home(def)), eq(satellites.type, 'RADAR')));
+      await t.db.update(v2Bases).set({ doc: withRamp(1, 0)((await t.row(def)).doc) }).where(eq(v2Bases.accountId, def.id));
+      const at = await send('ds');
+      t.clock.set(new Date(at.getTime() - 20 * SEC));
+      await t.tick();
+      await t.setHome(def, { doc: withRamp(1) });
+      await t.tick();
+      await t.tick();
+      expect(await charges(def, 'READY')).toBe(0);
+      expect(await t.db.select().from(strategicInterceptions)).toHaveLength(1);
+    });
   });
 });

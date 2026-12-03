@@ -36,6 +36,24 @@ const ROLE: Partial<Record<ShipType, { jumper?: true; wallMult?: number; stealth
 const EMP_LOCK = { radius: 2.6, ticks: 2 * 30 };
 const VORTEX_SLOW = { radius: 2, ticks: 3 * 30 };
 
+/** What a ship is in a battle at that level, in tiles and seconds: the figures its card shows (owner 2026-12-04). */
+export interface ShipProfile {
+  bodies: number; hp: number; dps: number; heal: number; range: number; splash: number; speed: number;
+  prefersDefense: boolean; jumper: boolean; wallMult: number; stealthSeconds: number; effect: 'EMP' | 'VORTEX' | null;
+}
+export function shipProfile(ship: ShipType, level: number): ShipProfile {
+  const archetype = SHIPS[ship].archetype;
+  const row = COC_TROOPS[archetype]![level - 1]!;
+  const c = COC_TROOP_COMBAT[archetype]!;
+  const role = ROLE[ship] ?? {};
+  const bodies = bodiesOf(ship);
+  return {
+    bodies, hp: row.hp * bodies, dps: Math.max(0, row.dps) * bodies, heal: Math.max(0, -row.dps) * bodies,
+    range: c.range / 100, splash: c.splash / 100, speed: c.speed / 100, prefersDefense: c.prefersDefense,
+    jumper: c.jumper || role.jumper === true, wallMult: role.wallMult ?? 1, stealthSeconds: (role.stealth ?? 0) / SIEGE.tickRate, effect: role.blowEffect ?? null,
+  };
+}
+
 export function deployShip(state: SiegeState, drop: { ship: ShipType; level: number; x: number; y: number; hpLost?: number; team?: SiegeTeam }): void {
   const archetype = SHIPS[drop.ship].archetype;
   const row = COC_TROOPS[archetype]![drop.level - 1]!;

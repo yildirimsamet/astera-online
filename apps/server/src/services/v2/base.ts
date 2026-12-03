@@ -8,6 +8,7 @@ import { schedule } from '../../worker/queue.js';
 import { writeInstalled } from '../buildQueue.js';
 import { GameError, addUnits, setBuildingLevel, totalUnitsOf } from '../planet.js';
 import { setProbeBatteryLevel } from '../probeDefence.js';
+import { wakeStrategicInterceptions } from '../radar.js';
 import { enemyInOrbit } from './raidRules.js';
 import { seatCommander } from './seat.js';
 import { hydrate, readHome, storedDoc, writeHome, type Home } from './world.js';
@@ -127,6 +128,7 @@ async function writeSensors(tx: Tx, row: BaseRow, doc: BaseDoc, now: Date): Prom
   const radar = topLevel(doc.econ.buildings, 'RADAR_STATION');
   if (radar > 0 && radar !== topLevel(row.doc.econ.buildings, 'RADAR_STATION')) {
     await writeInstalled(tx, row.planetId, 'RADAR', radar);
+    await wakeStrategicInterceptions(tx, row.planetId, now);
     await publish(tx, row.home.playerId, 'private:sensors');
   }
   const battery = topLevel(doc.econ.buildings, 'PROBE_BATTERY');

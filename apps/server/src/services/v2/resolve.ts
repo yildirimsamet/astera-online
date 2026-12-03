@@ -48,11 +48,11 @@ export async function resolveRaid(tx: Tx, locked: LockedRaid, now: Date, endTick
   });
   await tx.update(v2Bases).set({ trophies: atkTrophies, updatedAt: now }).where(eq(v2Bases.accountId, atk.accountId));
 
-  await flyHome(tx, r.missionId, survivors, now, taken.total);
+  const homeAt = await flyHome(tx, r.missionId, survivors, now, taken.total);
   const [next] = await tx.update(v2Raids).set({
     status: 'RESOLVED', resolvedAt: now,
     result: { survivors, stars: fought.stars, percent: fought.percent, commandCenterDestroyed: fought.commandCenterDestroyed,
-      loot: taken.total, trophies: atkTrophies - atk.trophies, defenderTrophies: defTrophies - def.trophies, ticks: fought.ticks },
+      loot: taken.total, trophies: atkTrophies - atk.trophies, defenderTrophies: defTrophies - def.trophies, ticks: fought.ticks, ...(homeAt ? { homeAt: homeAt.toISOString() } : {}) },
   }).where(eq(v2Raids.id, r.id)).returning();
   if (!next) throw new Error(`raid ${r.id} vanished under lock`);
   if (guard.shieldUntil !== undefined || guard.guardUntil !== undefined) await clearTheSky(tx, def, now);

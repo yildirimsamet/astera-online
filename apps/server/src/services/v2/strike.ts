@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm';
-import { BASE_WEAPONS, shieldAfterOwnAttack, weaponsOf, woundFleet, type BaseWeapon } from '@astera/rules/base2d';
+import { BASE_WEAPONS, rampCharges, shieldAfterOwnAttack, weaponsOf, woundFleet, type BaseWeapon } from '@astera/rules/base2d';
 import type { RadiationBombLevel } from '@astera/rules';
 import type { Queryable, Tx } from '../../db/client.js';
 import { v2Bases } from '../../db/schema.js';
@@ -16,6 +16,12 @@ import { assertBaseRaid, assertNotUnderAttack, protectedAt } from './raidRules.j
 export async function workshopMakes(q: Queryable, planetId: string): Promise<ReturnType<typeof weaponsOf>> {
   const [base] = await q.select({ doc: v2Bases.doc }).from(v2Bases).where(eq(v2Bases.planetId, planetId));
   return weaponsOf(base ? topLevel(base.doc.econ.buildings, 'WEAPONS_WORKSHOP') : 0);
+}
+
+/** How many interceptor charges the ramp standing on this world may hold now. */
+export async function rampHolds(q: Queryable, planetId: string): Promise<number> {
+  const [base] = await q.select({ doc: v2Bases.doc }).from(v2Bases).where(eq(v2Bases.planetId, planetId));
+  return rampCharges(base ? topLevel(base.doc.econ.buildings, 'INTERCEPT_RAMP') : 0);
 }
 
 export const weaponPrice = (weapon: BaseWeapon) => BASE_WEAPONS[weapon];

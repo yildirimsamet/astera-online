@@ -1,4 +1,4 @@
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ShipType } from '@astera/rules/base2d';
@@ -8,12 +8,14 @@ import { keys } from '../api/keys.js';
 import type { RaidView } from '../api/v2Schemas.js';
 import { ContextCard, GameButton } from '../game-ui/index.js';
 import { ArrivalCurtain } from './sceneReady.js';
+import { serverNow } from '../lib/clock.js';
 import { playSound } from '../lib/sound.js';
 import { countdown } from '../lib/time.js';
 import { LoadingScreen } from '../shell/LoadingScreen.js';
 import { BaseScene } from './BaseScene.js';
 import { BattleHud } from './BattleHud.js';
 import type { SceneItem } from './baseView.js';
+import { roomOf } from './hudModel.js';
 import {
   beginBattle, commitRefused, endBattle, scoutSession, selectShip, takeOutbox, trayOf, type LiveRaid,
 } from './liveRaid.js';
@@ -156,6 +158,8 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
     });
   });
 
+  const base = useQuery({ queryKey: keys.v2Base, queryFn: () => api.v2Base() }).data;
+  const room = base && roomOf(base, serverNow());
   const s = live.current;
   const layout = s?.layout;
   const siege = s?.siege ?? null;
@@ -196,7 +200,8 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
             : phase === 'LIVE' ? { label: t('base2.live.end'), ask: true, onOut: () => { void finish(); } } : null} />
       )}
       <ArrivalCurtain onReady={seen} />
-      {phase === 'RESULT' && result?.result && <RaidEnd outcome={outcomeOf(result.result)} fleet={s ? fleetReport(s.fleet, s.drops, result.result.survivors ?? s.fleet) : []} onDone={onDone} />}
+      {phase === 'RESULT' && result?.result && <RaidEnd outcome={outcomeOf(result.result)} fleet={s ? fleetReport(s.fleet, s.drops, result.result.survivors ?? s.fleet) : []}
+        room={room} homeMs={result.result.homeAt === undefined ? undefined : Math.max(0, Date.parse(result.result.homeAt) - serverNow())} onDone={onDone} />}
       {(phase === 'SETTLING' || phase === 'GONE' || (phase === 'RESULT' && !result?.result)) && (
         <div className="v2-base__card">
           <Outcome phase={phase} gone={gone} onDone={onDone} />

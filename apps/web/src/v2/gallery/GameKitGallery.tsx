@@ -487,6 +487,8 @@ function MenuParts() {
         <SiteTag kind="title" name="Tabya Kulesi" level="Seviye 4" />
         <SiteTag kind="job" progress={0.4} time="5 sa 59 dk" label="Yükseltiliyor" />
         <SiteTag kind="job" progress={0.7} time="2 dk" label="Araştırılıyor" glyph="flask" />
+<ShopTile tile="SWARM" art={shipArt('SWARM')} name="Sürü · Sv 1" count="Orduda 5" facts={[{ glyph: 'shield', label: 'Dayanıklılık', value: '225', gain: '+45' }, { glyph: 'attack', label: 'Saniyede hasar', value: '45' }]}
+          info={{ label: 'Bilgi: Sürü', onPress: noop }} cost={<CostLine cost={{ alloy: 0, crystal: 200 }} />} onPress={noop} />
         <ShopTile tile="ALLOY_STORAGE" art="/assets/v2base/icons/ALLOY_STORAGE.webp" name="Alaşım Deposu" count="0/1"
           cost={<CostLine cost={{ alloy: 300, crystal: 0 }} />} onPress={noop} />
         <ActionRow title="Tershane (5. seviye)">
@@ -745,14 +747,15 @@ function ResultDemo() {
   const tr = (n: number) => n.toLocaleString('tr-TR');
   return (
     <div className="grid gap-2">
-      <div className="gk-well relative h-[420px] overflow-hidden" style={{ transform: 'translateZ(0)' }}>
+      <div className="gk-well relative h-[640px] overflow-hidden" style={{ transform: 'translateZ(0)' }}>
         <BattleResult key={round} tone={win ? 'win' : 'loss'} title={win ? 'Zafer' : 'Yenilgi'} stars={win ? 2 : 0} starsLabel={win ? '3 yıldızdan 2' : '3 yıldızdan 0'}
           detail={win ? '%66 yıkım' : '%31 yıkım'}
           rows={win ? [
-            { art: RESOURCE_ART.alloy, label: 'Alaşım', value: 128_400, format: tr },
+            { art: RESOURCE_ART.alloy, label: 'Alaşım', value: 128_400, format: tr, warn: 'Depoya 40.000 sığar, gerisi kaybolur' },
             { art: RESOURCE_ART.crystal, label: 'Kristal', value: 96_250, format: tr },
-            { glyph: 'star', label: 'Kupa', value: 14, format: (n) => `+${String(n)}`, tone: 'good' },
-          ] : [{ glyph: 'star', label: 'Kupa', value: 9, format: (n) => `−${String(n)}`, tone: 'bad' }]}
+            { art: V2_ART.trophy, label: 'Kupa', value: 14, format: (n) => `+${String(n)}`, tone: 'good' },
+          ] : [{ art: V2_ART.trophy, label: 'Kupa', value: 9, format: (n) => `−${String(n)}`, tone: 'bad' }]}
+          {...(win ? { note: 'Filo ganimetle 2 dk 10 sn sonra üste' } : {})}
           ships={{ title: 'Filo', list: [{ art: shipArt('SWARM'), label: 'Sürü: 12 gönderildi, 5 kayıp', used: 12, lost: 5 }, { art: shipArt('SNIPER'), label: 'Nişancı: 4 gönderildi, 0 kayıp', used: 4, lost: 0 }] }}
           action={{ label: 'Üsse dön', onPress: () => { setRound((n) => n + 1); } }} />
       </div>

@@ -35,6 +35,14 @@ export function hudOf(view: BaseViewWire, now: number): V2Hud {
   };
 }
 
+/** What each store has room for now. */
+export function roomOf(view: BaseViewWire, now: number): Record<StoredResource, number> {
+  const doc = settleDoc(view.doc, Math.max(now, view.doc.econ.settledAt));
+  const cap = storageCapacity(doc.econ);
+  const left = (r: StoredResource) => cap[r] - doc.econ.resources[r];
+  return { ALLOY: left('ALLOY'), CRYSTAL: left('CRYSTAL'), DEUTERIUM: left('DEUTERIUM') };
+}
+
 /** The server's time for a phone time, anchored when an answer stamped `serverNow` arrived at `localAt`. */
 export function serverClock(serverNow: number, localAt: number): (local: number) => number {
   return (local) => serverNow + (local - localAt);

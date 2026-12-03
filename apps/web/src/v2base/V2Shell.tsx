@@ -52,6 +52,7 @@ import { ParkedFleet } from './ParkedFleet.js';
 import { parkedShips } from './parkedModel.js';
 import { useCleared } from './useCleared.js';
 import { useRaised } from './useRaised.js';
+import { RampHost } from './RampSheet.js';
 import { WeaponsHost } from './WeaponsSheet.js';
 import { darkened } from './siegeView.js';
 import { machinesOf, popStretch, selectHop, workMotion } from './machines.js';
@@ -81,6 +82,13 @@ const OPENS: Partial<Record<string, { tab: ArmyTab; art: string }>> = {
   SHIPYARD: { tab: 'SHIPYARD', art: V2_ART.army }, RESEARCH_LAB: { tab: 'LAB', art: V2_ART.research },
   GARRISON_BAY: { tab: 'GARRISON', art: V2_ART.garrison }, FLEET_HANGAR: { tab: 'REPAIR', art: V2_ART.repair },
 };
+
+/** The weapon buildings: what opens each one's sheet. */
+const ARMS = {
+  WEAPONS_WORKSHOP: { label: 'base2.weapons.open', art: V2_ART.weapons },
+  INTERCEPT_RAMP: { label: 'base2.ramp.open', art: V2_ART.ramp },
+} as const;
+const isArms = (type: string): type is keyof typeof ARMS => Object.hasOwn(ARMS, type);
 
 export function V2Shell({ shown, onGalaxy }: {
   /** On screen; else kept ready behind the galaxy. */
@@ -118,8 +126,8 @@ export function V2Shell({ shown, onGalaxy }: {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [shopOpen, setShopOpen] = useState(false);
   const [armyTab, setArmyTab] = useState<ArmyTab | null>(null);
-  /** The Weapons Workshop's level while its sheet is open. */
-  const [arming, setArming] = useState<number | null>(null);
+  /** The Weapons Workshop or the Interception Ramp whose sheet is open, with its level. */
+  const [arming, setArming] = useState<{ type: keyof typeof ARMS; level: number } | null>(null);
   const [placing, setPlacing] = useState<{ type: BaseItemType; x: number; y: number; prev?: { x: number; y: number } } | null>(null);
   /** What the finger carries, or left standing where it does not fit. A gesture reads it before React draws it. */
   const [carry, setCarried] = useState<Carry | null>(null);
@@ -363,7 +371,7 @@ export function V2Shell({ shown, onGalaxy }: {
       case 'open': {
         const to = OPENS[card.type];
         if (to) setArmyTab(to.tab);
-        else if (card.type === 'WEAPONS_WORKSHOP') setArming(card.level);
+        else if (isArms(card.type)) setArming({ type: card.type, level: card.level });
         break;
       }
       case 'row': chooseRow(); break;
@@ -384,7 +392,7 @@ export function V2Shell({ shown, onGalaxy }: {
   };
   const shelf = card ? OPENS[card.type] : undefined;
   const opens = shelf ? { label: t(`base2.army.tabs.${shelf.tab}`), art: shelf.art }
-    : card?.type === 'WEAPONS_WORKSHOP' ? { label: t('base2.weapons.open'), art: V2_ART.weapons } : undefined;
+    : card && isArms(card.type) ? { label: t(ARMS[card.type].label), art: ARMS[card.type].art } : undefined;
   const lifting = raising === null ? null : cardOf(settled, raising, now);
   const ending = finishing === null ? null : cardOf(settled, finishing, now);
   const mine = myRaids(raids)[0] ?? null;
@@ -489,7 +497,8 @@ export function V2Shell({ shown, onGalaxy }: {
         <ArmySheet view={armyView(settled, now)} now={now} tab={armyTab} held={have} onTab={setArmyTab}
           onCommand={(cmd) => { if (send(cmd) && cmd.kind === 'TRAIN') playSound('weld'); }} onClose={() => { setArmyTab(null); }} />
       )}
-      {arming !== null && <WeaponsHost level={arming} planetId={data.planetId} held={have} now={now} onClose={() => { setArming(null); }} />}
+      {arming?.type === 'INTERCEPT_RAMP' && <RampHost level={arming.level} held={have} now={now} onClose={() => { setArming(null); }} />}
+      {arming?.type === 'WEAPONS_WORKSHOP' && <WeaponsHost level={arming.level} planetId={data.planetId} held={have} now={now} onClose={() => { setArming(null); }} />}
       {calm && (
         <div className="v2-base__right">
           <RoundButton art={V2_ART.layout} label={t('base2.edit.open')} onPress={() => {
