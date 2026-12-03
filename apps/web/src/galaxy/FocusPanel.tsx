@@ -46,6 +46,7 @@ import {
   siteCode,
   vesselHull,
 } from '@astera/rules';
+import { WEAPONS_WORKSHOP_LEVELS, weaponsOf } from '@astera/rules/base2d';
 import type {
   AsteroidView,
   Contact,
@@ -98,7 +99,7 @@ import {
   type Headline as HeadlineKind,
 } from '../lib/dossier.js';
 import { countdown, duration, staleness, useNow } from '../lib/time.js';
-import { useBaseGame } from '../v2base/baseGame.js';
+import { useBaseGame, useEmpMinutes } from '../v2base/baseGame.js';
 import { raidStatus } from '../v2base/raidModel.js';
 import { flightModifiers, reachMinutes, techOf } from '../lib/navigation.js';
 import { rateAnchor } from '../lib/trade.js';
@@ -605,7 +606,8 @@ export function PlanetFocus({
   // A ship opens these one by one, and it holds no marks: those belong to the main galaxy.
   const gate = gateOf(planet.vessel);
   // No tier in the starter galaxy, so no band to fall out of.
-  const outOfBand = !gate.aboard && outOfBandProp;
+  // Nor over a base: what it refuses is a Command Center far below, and only the server weighs that.
+  const outOfBand = !gate.aboard && !baseGame && outOfBandProp;
   /*
     The PROBE band leads: it is the section a commander opens this panel to read,
     and the one they paid alloy and a round trip for. Remembered per device.
@@ -1169,6 +1171,11 @@ export function PlanetFocus({
         phase={colonyPhase}
       />
       )}
+      {baseGame && target.state.kind === 'EMP' && (
+        <p data-base-silent="" className="gk-inote gk-inote--plate gk-focus__note" data-tone="self">
+          <Glyph id="target" /><span>{t('base2.weapons.silentNow')}</span><span className="gk-num">{duration((target.state.until.getTime() - now) / 60_000)}</span>
+        </p>
+      )}
       {away && (
         <p className="gk-inote gk-inote--plate gk-focus__note" data-tone="self">
           {t('focus.planet.windowOpen')}
@@ -1292,8 +1299,7 @@ export function PlanetFocus({
         Owner, 2026-11-16: it stands folded even before one exists, as the radiation strike does
         with "0 ready" — red beside the strike's yellow; opened, it says what building one takes.
       */}
-      {/* A base season's strikes come back as the Weapons Workshop (G7). */}
-      {!baseGame && onDeathStar && !target.clanmate && (
+      {onDeathStar && !target.clanmate && (
         <DeathStarSection
           target={target}
           origin={planet}
@@ -1305,7 +1311,7 @@ export function PlanetFocus({
           honorTarget={deathStarHonor.data}
         />
       )}
-      {!baseGame && planet.radiationBombsAvailable && !target.clanmate && <RadiationBombControl collapsible origin={planet}
+      {planet.radiationBombsAvailable && !target.clanmate && <RadiationBombControl collapsible origin={planet}
         target={{ kind: 'PLANET', id: target.id }} targetName={anonymous ? t('focus.planet.unsurveyedTitle') : target.name}
         position={target.position} onLaunched={onClose}
         hasMoon={targetMoonInfo !== null}
@@ -1319,6 +1325,9 @@ export function PlanetFocus({
     </Shell>
   );
 }
+
+/** The Weapons Workshop's level that first makes a Death Star. */
+const STAR_LEVEL = WEAPONS_WORKSHOP_LEVELS.find((l) => weaponsOf(l.level).deathStars > 0)?.level ?? 1;
 
 type ProbeReading = IntelView['probeReports'][number];
 
@@ -1337,6 +1346,8 @@ function StrikeDetails({ target, report, origin }: {
   origin?: PlanetView | undefined;
 }) {
   const { t } = useTranslation();
+  const onBase = useBaseGame() !== null;
+  const empMinutes = useEmpMinutes();
   /*
     THE TWO READINGS THIS HIT IS DECIDED BY, FROM THE LAST LOOK. Owner, 2026-10-01.
 
@@ -1363,7 +1374,7 @@ function StrikeDetails({ target, report, origin }: {
       )}
       <div className="gk-strike__fact">
         <dt className="gk-label">{t('focus.planet.strikeConfirm.outage')}</dt>
-        <dd className="gk-num">{duration(DEATH_STAR.empMinutes)}</dd>
+        <dd className="gk-num">{duration(empMinutes)}</dd>
       </div>
       {colony && (
         <div data-strike-loyalty className="gk-strike__fact" {...(hits === 1 ? { 'data-tone': 'hostile' } : {})}>
@@ -1395,14 +1406,14 @@ function StrikeDetails({ target, report, origin }: {
     )}
     {/* And what it does NOT do, because D179 took the teeth out and a commander
         about to spend twenty thousand alloy should know what they are buying. */}
-    <p className="gk-sub">{t('focus.planet.strikeConfirm.keeps')}</p>
+    <p className="gk-sub">{onBase ? t('base2.weapons.starEffect', { minutes: empMinutes }) : t('focus.planet.strikeConfirm.keeps')}</p>
     {colony && <p className="gk-sub">{t('focus.planet.strikeConfirm.keepsColony', { loss, hits: hitsToTakeLoyalColony })}</p>}
-    <WeaponHonor credit={origin?.honorTacticalCredit === true}>
+    {onBase ? <p className="gk-sub">{t('base2.weapons.ownShield')}</p> : <WeaponHonor credit={origin?.honorTacticalCredit === true}>
       {origin?.honorTacticalCredit ? <>
         <p className="gk-sub">{t('leaderboard.honorEmpGain')}</p>
         <p className="gk-sub">{t('leaderboard.honorEmpRisk')}</p>
       </> : <p className="gk-sub">{t('leaderboard.honorWeaponsInactive')}</p>}
-    </WeaponHonor>
+    </WeaponHonor>}
     </>
   );
 }
@@ -1444,6 +1455,7 @@ export function DeathStarSection({ target, origin, report, moon = null, now, dis
     setLastTargetId(target.id);
     setTargetBody('PLANET');
   }
+  const onBase = useBaseGame() !== null;
   const effectiveBody: WorldBody = moon ? targetBody : 'PLANET';
   const world = target.intel === 'UNKNOWN' ? t('focus.planet.unsurveyedTitle') : target.name;
   const ready = deathStarsOf(origin).filter((asset) => asset.status === 'READY').length;
@@ -1454,7 +1466,7 @@ export function DeathStarSection({ target, origin, report, moon = null, now, dis
     <StrikeFold data-strike-section="" data-weapon="death-star" glyph="target" title={t('focus.planet.deathStarSection.title')}
       target={t('planet.radiationBomb.target', { target: world })} ready={t('focus.planet.strikeReady', { ready })}>
       {deathStarsOf(origin).length === 0 && (
-        <p data-death-star-build className="gk-inote" data-tone="warn"><Glyph id="lock" />{t('planet.deathStar.none')} · {t('planet.deathStar.needs', {
+        <p data-death-star-build className="gk-inote" data-tone="warn"><Glyph id="lock" />{t('planet.deathStar.none')} · {onBase ? t('base2.weapons.needs', { level: STAR_LEVEL }) : t('planet.deathStar.needs', {
           need: `${t('planet.deathStar.needCore', { level: DEATH_STAR.requiredCore })}, ${t('planet.deathStar.needShipyard', { level: DEATH_STAR.requiredShipyard })}`,
         })}</p>
       )}

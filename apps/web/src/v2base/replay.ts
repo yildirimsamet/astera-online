@@ -14,11 +14,12 @@ export function replaySession(input: {
   garrisons: { buildingId: string; ships: FleetShip[] }[];
   fleet: FleetShip[];
   commands: DropCommand[];
+  silenced?: boolean;
 }): LiveRaid {
   const s = scoutSession({ raidId: input.raidId, layout: input.layout, fleet: input.fleet });
   s.drops = [...input.commands];
   s.sent = s.drops.length;
-  beginBattle(s, { seed: input.seed, layout: input.layout, garrisons: input.garrisons });
+  beginBattle(s, { seed: input.seed, layout: input.layout, garrisons: input.garrisons, silenced: input.silenced ?? false });
   if (s.siege) s.siege.reserve = input.commands.length;
   return s;
 }

@@ -31,6 +31,7 @@ export const KIT_MODELS: Readonly<Record<BaseItemType, readonly KitModel[]>> = {
   RADAR_STATION: one('RADAR_STATION', W('bld-scav-dish-01')),
   PROBE_BATTERY: one('PROBE_BATTERY', S('prop-turret-base-double-08')),
   MINING_DOCK: one('MINING_DOCK', W('bld-corp-loading-bay-01')),
+  WEAPONS_WORKSHOP: one('WEAPONS_WORKSHOP', W('bld-pod-silo-08')),
   ENERGY_WALL: one('ENERGY_WALL', W('bld-platform-barrier-pillar-01')),
   BASTION: [
     { node: 'BASTION_1', from: 0, source: S('prop-turret-base-single-01') },

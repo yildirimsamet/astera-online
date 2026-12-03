@@ -3,6 +3,7 @@ import { EmpStorm } from './EmpStorm.js';
 import { empStormStart } from './empSchedule.js';
 import { PLANET_SKIN_BODY_SCALE } from './planetSkinAttachments.js';
 import type { PlanetNode } from './scene.js';
+import { useEmpMinutes } from '../v2base/baseGame.js';
 import { SkinAssetBoundary } from './SkinAssetBoundary.js';
 
 export type EmpWorld = Pick<PlanetNode, 'id' | 'position' | 'radius' | 'state'>;
@@ -22,7 +23,7 @@ export function EmpStorms({ nodes }: { nodes: readonly EmpWorld[] }) {
 
 function Storm({ node, until }: { node: EmpWorld; until: number }) {
   // A later hit moves `since`: the storm fades out under that strike and back after it.
-  const since = empStormStart(until);
+  const since = empStormStart(until, useEmpMinutes());
   return (
     <SkinAssetBoundary fallback={null}>
       <Suspense fallback={null}>

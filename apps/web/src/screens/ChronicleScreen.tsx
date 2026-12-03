@@ -12,6 +12,7 @@ import { OWN_SOUND, playSound } from '../lib/sound.js';
 import { useNow } from '../lib/time.js';
 import { Unreachable, Waiting } from '../ui/kit/index.js';
 import { useOwnPress } from '../ui/kit/useOwnPress.js';
+import { useBaseGame, useEmpMinutes } from '../v2base/baseGame.js';
 import { ARENA_ECONOMY } from '@astera/rules/arena/ui';
 
 /** How a moment reads at a glance (C10): a blow, a rise, an opening, or something that ran out. */
@@ -30,6 +31,8 @@ export function ChronicleScreen({
 }) {
   const { t } = useTranslation();
   const tMoon = useMoonT();
+  const onBase = useBaseGame() !== null;
+  const empMinutes = useEmpMinutes();
   const chronicle = useChronicle();
   const now = useNow(30_000);
   /**
@@ -137,7 +140,8 @@ export function ChronicleScreen({
                 break;
               case 'death_star_impact':
                 title = t('chronicle.deathStarImpact', { planet: event.payload.planetName });
-                detail = t(`chronicle.deathStarOutcome.${
+                detail = onBase && event.payload.outcome === 'FIRST_STRIKE' ? t('base2.weapons.starHit', { minutes: empMinutes })
+                  : t(`chronicle.deathStarOutcome.${
                   event.payload.outcome === 'FIRST_STRIKE' && !event.payload.capturable
                     ? 'CAPITAL_STRIKE'
                     : event.payload.outcome

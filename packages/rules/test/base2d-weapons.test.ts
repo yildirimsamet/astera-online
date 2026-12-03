@@ -1,0 +1,70 @@
+import { describe, expect, it } from 'vitest';
+import { BASE_EMP_MINUTES, BASE_WEAPONS, levelsOf, limitAt, shipMaxHp, starterBase, storageCapacity, templateBase, weaponsOf, woundFleet, type BaseDoc } from '../src/base2d/index.js';
+import { createSiege, deployShip, stepSiege, type SiegeLayoutItem } from '../src/siege2d/index.js';
+
+/**
+ * v2 G7b (owner 2026-12-03). The Weapons Workshop holds the old game's two strategic weapons: the Death Star, which
+ * on a base is an EMP (guns and barrier silent 15 min), and the radiation bomb, which wounds the fleet at home and
+ * kills none of it. What it can make rises with its level.
+ */
+describe('the Weapons Workshop', () => {
+  it('stands from KM 6, a level a Command Center level; one on a ready base', () => {
+    expect(limitAt('WEAPONS_WORKSHOP', 5)).toBe(0);
+    expect(limitAt('WEAPONS_WORKSHOP', 6)).toBe(1);
+    expect(levelsOf('WEAPONS_WORKSHOP').map((l) => l.km)).toEqual([6, 7, 8, 9]);
+    expect(templateBase(9, 3).filter((i) => i.type === 'WEAPONS_WORKSHOP')).toHaveLength(1);
+  });
+
+  it('a level makes more: bombs of 1, then 2, then a Death Star, then bombs of 3 and a second Death Star', () => {
+    expect([0, 1, 2, 3, 4].map(weaponsOf)).toEqual([
+      { bomb: 0, deathStars: 0 }, { bomb: 1, deathStars: 0 }, { bomb: 2, deathStars: 0 }, { bomb: 2, deathStars: 1 }, { bomb: 3, deathStars: 2 },
+    ]);
+  });
+
+  it('every weapon can be paid from what the base that first makes it holds, and a heavier one costs more and takes longer', () => {
+    const order = ['RADIATION_BOMB_L1', 'RADIATION_BOMB_L2', 'DEATH_STAR', 'RADIATION_BOMB_L3'] as const;
+    for (const [i, km] of [[0, 6], [1, 7], [2, 8], [3, 9]] as const) {
+      const w = BASE_WEAPONS[order[i]];
+      const base = templateBase(km, 5);
+      const caps = storageCapacity({ ...starterBase(0).econ, buildings: base.flatMap((b) => (b.kind === 'BUILDING' ? [{ id: b.id, type: b.type, level: b.level }] : [])) });
+      expect(w.cost.alloy, order[i]).toBeLessThanOrEqual(caps.ALLOY);
+      expect(w.cost.crystal, order[i]).toBeLessThanOrEqual(caps.CRYSTAL);
+      expect(w.cost.deuterium, order[i]).toBeLessThanOrEqual(caps.DEUTERIUM);
+    }
+    expect(BASE_WEAPONS.RADIATION_BOMB_L2.cost.alloy).toBeGreaterThan(BASE_WEAPONS.RADIATION_BOMB_L1.cost.alloy);
+    expect(BASE_WEAPONS.RADIATION_BOMB_L3.seconds).toBeGreaterThan(BASE_WEAPONS.RADIATION_BOMB_L1.seconds);
+    expect(BASE_EMP_MINUTES).toBe(15);
+  });
+
+  it('a bomb wounds every ship at home by its share, kills none, and leaves those away alone', () => {
+    const max = shipMaxHp('SHIELD', 1);
+    const doc: BaseDoc = { ...starterBase(0), army: [{ ship: 'SHIELD', level: 1, hpLost: 0 }, { ship: 'SHIELD', level: 1, hpLost: max - 1 }],
+      garrison: [{ ship: 'SHIELD', level: 1, hpLost: 0 }], away: { SHIELD: 2 } };
+    const hit = woundFleet(doc, 2);
+    expect(hit.wounded).toBe(3);
+    expect(hit.doc.army[0]!.hpLost).toBe(Math.round(max * 0.35));
+    expect(hit.doc.army[1]!.hpLost).toBe(max - 1);
+    expect(hit.doc.garrison[0]!.hpLost).toBe(Math.round(max * 0.35));
+    expect(hit.doc.away).toEqual({ SHIELD: 2 });
+    expect([1, 2, 3].map((l) => woundFleet(doc, l as 1 | 2 | 3).doc.army[0]!.hpLost / max)).toEqual([0.2, 0.35, 0.5]);
+  });
+});
+
+describe('a battle over a base an EMP has silenced', () => {
+  const layout: SiegeLayoutItem[] = [
+    { id: 'c', kind: 'BUILDING', type: 'BASTION', level: 5, x: 20, y: 20 },
+    ...Array.from({ length: 9 }, (_, i): SiegeLayoutItem => ({ id: `w${String(i)}`, kind: 'WALL', type: 'ENERGY_WALL', level: 3, x: 17 + i, y: 25 })),
+  ];
+  it('its guns never fire and its barrier stands open; nothing else changes', () => {
+    const s = createSiege({ layout, seed: 1, silenced: true });
+    deployShip(s, { ship: 'SHIELD', level: 1, x: 21.5, y: 29.5 });
+    for (let i = 0; i < 900; i++) stepSiege(s);
+    expect(s.units[0]!.hp).toBe(s.units[0]!.maxHp);
+    expect(s.walls.every((hp) => hp === 0)).toBe(true);
+    expect(s.buildings[0]!.hp).toBeLessThan(s.buildings[0]!.maxHp);
+    const loud = createSiege({ layout, seed: 1 });
+    deployShip(loud, { ship: 'SHIELD', level: 1, x: 21.5, y: 29.5 });
+    for (let i = 0; i < 900; i++) stepSiege(loud);
+    expect(loud.units[0]!.hp).toBeLessThan(loud.units[0]!.maxHp);
+  });
+});

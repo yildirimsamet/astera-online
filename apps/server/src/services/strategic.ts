@@ -6,6 +6,7 @@ import {
   ANTI_STRATEGIC,
   DEATH_STAR,
   RADIATION_BOMB,
+  baseApplies,
   radiationBombLevel,
   interceptionRange,
   interceptorCapacity,
@@ -18,6 +19,7 @@ import {
   type Resources,
   type WorldBody,
 } from '@astera/rules';
+import { BASE_EMP_MINUTES } from '@astera/rules/base2d';
 import { addMinutes, type Clock } from '../clock.js';
 import type { Db, Tx } from '../db/client.js';
 import {
@@ -59,16 +61,19 @@ import { observeHonorOwner } from './honorReference.js';
 import { commitStrategicHonor, settleEmpHonor, settleMoonBreakHonor } from './honorStrategic.js';
 import { breakFaults, defenceOnline } from './faults.js';
 import { settleWorldMoonAsterium } from './synthesis.js';
+import { baseProtected, openBaseStrike, weaponPrice, workshopMakes } from './v2/strike.js';
 
 export async function buildDeathStar(db: Db, planetId: string, clock: Clock, expectedPlayerId?: string) {
   return db.transaction(async (tx) => {
     const planet = await loadLocked(tx, planetId, clock, { expectedPlayerId });
     assertWorldOperational(planet);
-    if (
+    /** Over a base, the Weapons Workshop's level is what opens it (owner 2026-12-03). */
+    const workshop = baseApplies(planet.rulesetVersion) ? await workshopMakes(tx, planetId) : null;
+    if (workshop ? workshop.deathStars === 0 : (
       planet.buildings.CORE < DEATH_STAR.requiredCore
       || planet.buildings.SHIPYARD < DEATH_STAR.requiredShipyard
-    ) {
-      throw new GameError('DEATH_STAR_LOCKED', 'Raise Core and Shipyard first', 403);
+    )) {
+      throw new GameError('DEATH_STAR_LOCKED', workshop ? 'Raise the Weapons Workshop first' : 'Raise Core and Shipyard first', 403);
     }
     /** Count under the planet row lock so two may exist, but a third cannot race in. */
     const live = await tx
@@ -80,9 +85,12 @@ export async function buildDeathStar(db: Db, planetId: string, clock: Clock, exp
         inArray(strategicAssets.status, ['BUILDING', 'PAUSED', 'READY']),
       ));
     /* One per world, two once the commander holds the Stockpile (owner, 2026-10-01). */
-    const allowed = strategicStockpile(
+    const allowed = workshop?.deathStars ?? strategicStockpile(
       (await researchLevels(tx, planet.playerId)).get('STRATEGIC_STOCKPILE') ?? 0,
     );
+    const { cost, seconds: durationSeconds } = workshop ? weaponPrice('DEATH_STAR')
+      // Same whole-second boundary as other work queues; remaining_seconds is an integer.
+      : { cost: DEATH_STAR.cost, seconds: Math.ceil(DEATH_STAR.buildMinutes * 60) };
     if (live.length >= allowed) {
       throw new GameError('DEATH_STAR_EXISTS', 'This world has reached its Death Star capacity', 409, {
         held: live.length,
@@ -90,9 +98,9 @@ export async function buildDeathStar(db: Db, planetId: string, clock: Clock, exp
       });
     }
     if (
-      planet.alloy < DEATH_STAR.cost.alloy
-      || planet.crystal < DEATH_STAR.cost.crystal
-      || planet.deuterium < DEATH_STAR.cost.deuterium
+      planet.alloy < cost.alloy
+      || planet.crystal < cost.crystal
+      || planet.deuterium < cost.deuterium
     ) {
       throw new GameError('INSUFFICIENT_RESOURCES', 'Not enough resources');
     }
@@ -102,8 +110,6 @@ export async function buildDeathStar(db: Db, planetId: string, clock: Clock, exp
       (latest, row) => (row.readyAt && row.readyAt > latest ? row.readyAt : latest),
       planet.now,
     );
-    // Same whole-second boundary as other work queues; remaining_seconds is an integer.
-    const durationSeconds = Math.ceil(DEATH_STAR.buildMinutes * 60);
     const readyAt = addMinutes(queueHead, durationSeconds / 60);
     if (readyAt >= planet.seasonEndsAt) {
       throw new GameError(
@@ -115,9 +121,9 @@ export async function buildDeathStar(db: Db, planetId: string, clock: Clock, exp
     }
 
     await saveResources(tx, planetId, {
-      alloy: planet.alloy - DEATH_STAR.cost.alloy,
-      crystal: planet.crystal - DEATH_STAR.cost.crystal,
-      deuterium: planet.deuterium - DEATH_STAR.cost.deuterium,
+      alloy: planet.alloy - cost.alloy,
+      crystal: planet.crystal - cost.crystal,
+      deuterium: planet.deuterium - cost.deuterium,
     });
     const [asset] = await tx
       .insert(strategicAssets)
@@ -313,7 +319,9 @@ export async function launchDeathStar(
      * A strike also SPENDS the attacker's shield, and for the same reason a raid
      * does: this is reaching out, and the galaxy may reach back.
      */
-    await assertAttackProtections(tx, {
+    const onBase = baseApplies(origin.rulesetVersion);
+    if (onBase) await openBaseStrike(tx, originPlanetId, targetPlanetId, origin.now);
+    else await assertAttackProtections(tx, {
       attackerPlayerId: origin.playerId,
       defenderPlayerId: target.controllerPlayerId,
       now: origin.now,
@@ -329,7 +337,7 @@ export async function launchDeathStar(
      * the shields, before the weapon is read, so a refusal spends nothing. A
      * neutral world has no commander to measure.
      */
-    if (target.controllerPlayerId) {
+    if (target.controllerPlayerId && !onBase) {
       await assertTierBand(tx, origin.playerId, target.controllerPlayerId);
     }
 
@@ -501,7 +509,7 @@ export async function applyDeathStarStrike(
   if (target.controllerPlayerId === mission.ownerPlayerId) {
     return ineffective(target.controllerPlayerId);
   }
-  if (target.protectedUntil !== null && target.protectedUntil > now) {
+  if ((target.protectedUntil !== null && target.protectedUntil > now) || await baseProtected(tx, target.id, now)) {
     return ineffective(target.controllerPlayerId);
   }
   if (mission.targetBody === 'MOON') {
@@ -546,7 +554,8 @@ export async function applyDeathStarStrike(
     ? await advanceNeutralEconomy(tx, target.id, now)
     : null;
   const shieldDestroyed = owned?.shield ?? neutral?.shield ?? target.shield;
-  const empUntil = addMinutes(now, DEATH_STAR.empMinutes);
+  const empMinutes = owned && baseApplies(owned.rulesetVersion) ? BASE_EMP_MINUTES : DEATH_STAR.empMinutes;
+  const empUntil = addMinutes(now, empMinutes);
   // The target row is locked: bursts from different launch worlds cannot lose increments.
   const empHits = target.empUntil !== null && target.empUntil > now
     ? Math.max(1, target.empHits) + 1 : 1;
@@ -567,7 +576,7 @@ export async function applyDeathStarStrike(
   const loyaltyAfter = remainingLoyalty !== null && remainingLoyalty <= DEATH_STAR.colonyLoyaltyZeroTolerance + 1e-6
     ? 0 : remainingLoyalty;
 
-  const duration = DEATH_STAR.empMinutes * 60000;
+  const duration = empMinutes * 60000;
   const added = Math.max(0, empUntil.getTime() - Math.max(now.getTime(), target.empUntil?.getTime() ?? now.getTime()));
   await settleEmpHonor(tx, { seasonId: mission.seasonId, id: mission.id, at: now,
     defender: target.controllerPlayerId, ground: owned?.ground ?? {},
@@ -694,7 +703,8 @@ export async function abandonDeathStarBuild(
       .returning({ type: strategicAssets.type });
     if (!failed) return false;
     const bombLevel = radiationBombLevel(failed.type);
-    const paid = bombLevel === null
+    const paid = baseApplies(planet.rulesetVersion) && failed.type !== 'INTERCEPTOR'
+      ? weaponPrice(bombLevel === null ? 'DEATH_STAR' : RADIATION_BOMB.levels[bombLevel].type).cost : bombLevel === null
       ? failed.type === 'INTERCEPTOR' ? ANTI_STRATEGIC.cost : DEATH_STAR.cost
       : RADIATION_BOMB.levels[bombLevel].cost;
     planet.alloy += paid.alloy;

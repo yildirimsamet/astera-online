@@ -62,8 +62,8 @@ const FULL_PX = 20;
  * When a world's storm begins: once the strike that caused it has finished playing. A hit sets the
  * EMP's end to the hit plus `empMinutes` (server `strategic.ts`), so the end names that strike.
  */
-export function empStormStart(until: number): number {
-  return until - DEATH_STAR.empMinutes * 60_000 + NUKE_SECONDS * 1_000;
+export function empStormStart(until: number, minutes: number = DEATH_STAR.empMinutes): number {
+  return until - minutes * 60_000 + NUKE_SECONDS * 1_000;
 }
 
 /** How strongly the storm shows now, 0..1: rising in from `start`, dying away before `until`. */

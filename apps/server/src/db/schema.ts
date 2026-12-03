@@ -6418,7 +6418,9 @@ export const v2GemLedger = pgTable('v2_gem_ledger', {
 /** Over the target (`ORBIT_READY`), looking (`SCOUTING`), fighting (`ACTIVE`); fought (`RESOLVED`) or sent home unfought (`TURNED`). The flights either side are `missions`. */
 export type V2RaidStatus = 'ORBIT_READY' | 'SCOUTING' | 'ACTIVE' | 'RESOLVED' | 'TURNED';
 /** What the siege was fought on, frozen at commit: the defender's layout and held ships. */
-export interface V2RaidSnapshot { layout: LayoutItem[]; garrisons: { buildingId: string; ships: ArmyShip[] }[]; loot: LootTable }
+export interface V2RaidSnapshot { layout: LayoutItem[]; garrisons: { buildingId: string; ships: ArmyShip[] }[]; loot: LootTable;
+  /** An EMP held the base when the battle opened (owner 2026-12-03): its guns and barrier are silent in it. */
+  silenced?: boolean }
 /** How a raid ended: turned home before a fight (`aborted`), or the fight's outcome (step 3.7). */
 export interface V2RaidResult {
   aborted?: 'SHIELDED' | 'RECALLED' | 'EXPIRED';

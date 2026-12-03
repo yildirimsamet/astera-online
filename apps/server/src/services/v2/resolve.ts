@@ -24,7 +24,7 @@ export async function resolveRaid(tx: Tx, locked: LockedRaid, now: Date, endTick
   if (!snap) throw new Error(`raid ${r.id} has no snapshot to fight on`);
   const checked = validateDrops(r.commands, r.fleet, deployMask(snap.layout));
   if (!checked.ok) throw new Error(`raid ${r.id} stored an invalid drop: ${checked.code}`);
-  const siege = createSiege({ layout: snap.layout, seed: r.seed, reserve: checked.drops.length, garrisons: snap.garrisons });
+  const siege = createSiege({ layout: snap.layout, seed: r.seed, reserve: checked.drops.length, garrisons: snap.garrisons, silenced: snap.silenced ?? false });
   queueDrops(siege, checked.drops);
   while (!siege.finished) {
     if (endTick !== null && siege.tick >= endTick) surrender(siege);

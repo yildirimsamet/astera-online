@@ -115,6 +115,31 @@ describe('a foreign world’s commitments on the kit', () => {
     expect(onAttack).not.toHaveBeenCalled();
   });
 
+  /** v2 G7b (owner 2026-12-03): the base's strategic weapons are launched from here, with what they do to a base. */
+  it('in the base game, the strikes say what they do to a base, and no development band closes the attack', () => {
+    const Wrapper = harness();
+    const game = { raids: [], attack: vi.fn(), abort: vi.fn(), aborting: null, watch: vi.fn(), openBase: vi.fn() };
+    const armed: PlanetView = { ...mine, radiationBombsAvailable: true, deathStars: [], radiationBombs: [{ id: 'b', level: 2, status: 'READY', readyAt: null, remainingSeconds: 0 }] };
+    const struck = world({ state: { kind: 'EMP', until: new Date(600_000), hits: 1 } });
+    render(
+      <Wrapper>
+        <BaseGameContext.Provider value={game}>
+          <PlanetFocus target={struck} planet={armed} intel={intel} reports={[]} now={0} outOfBand onDeathStar={vi.fn()}
+            onClose={vi.fn()} onAttack={vi.fn()} onInstallTelescope={vi.fn()} onLaunched={vi.fn()} open onToggle={vi.fn()} />
+        </BaseGameContext.Provider>
+      </Wrapper>,
+    );
+    expect(rail().querySelector('[data-attack]')).not.toHaveTextContent(i18n.t('focus.planet.attackOutOfBandShort'));
+    for (const weapon of ['death-star', 'radiation']) fireEvent.click(document.querySelector<HTMLElement>(`[data-weapon="${weapon}"] button`)!);
+    expect(document.body).toHaveTextContent(i18n.t('base2.weapons.silentNow'));
+    expect(document.body).toHaveTextContent(i18n.t('base2.weapons.starEffect', { minutes: 15 }));
+    expect(document.body).toHaveTextContent(i18n.t('base2.weapons.needs', { level: 3 }));
+    expect(document.body).toHaveTextContent(i18n.t('base2.weapons.bombEffect'));
+    expect(document.body).toHaveTextContent('35%');
+    expect(document.querySelector('[data-honor-weapon-rule]')).toBeNull();
+    expect(document.querySelector('[data-colony-payload]')).toBeNull();
+  });
+
   it('open, keeps the strip at the foot on the kit', () => {
     show({ open: true });
     expect(oldPaint(rail().querySelector('.gk-focus__acts')!)).toEqual([]);

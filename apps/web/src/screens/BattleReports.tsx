@@ -17,6 +17,7 @@ import i18n from '../i18n/index.js';
 import { moonT } from '../i18n/moon.js';
 import { buildingNameOf, hullLabel, hullName, instrumentName, monumentName, satelliteNameOf } from '../i18n/names.js';
 import { compact, decimal, full, signed } from '../lib/format.js';
+import { useBaseGame, useEmpMinutes } from '../v2base/baseGame.js';
 import { factorLabel } from '../lib/supportFactor.js';
 import { duration, staleness, useNow } from '../lib/time.js';
 import { HULL_ART, RESOURCE_ART, instrumentArt } from '../ui/assets.js';
@@ -561,6 +562,8 @@ export function StrategicReportSheet({
   onFocusPlanet?: (planetId: string) => void;
 }) {
   const { t } = useTranslation();
+  const onBase = useBaseGame() !== null;
+  const empMinutes = useEmpMinutes();
   const monument = report.radiation?.monumentOrdinal ? monumentName(report.radiation.monumentOrdinal) : null;
   const ownName = !report.attacking && monument ? monument : report.yourPlanet;
   const targetName = report.attacking && monument ? monument : report.opponentPlanet;
@@ -624,7 +627,7 @@ export function StrategicReportSheet({
               )}
             </>
           ) : emp ? (
-            <p className="gk-report__copy" data-strong="">{t('reports.strategicEmpEffect')}</p>
+            <p className="gk-report__copy" data-strong="">{onBase ? t('base2.weapons.starHit', { minutes: empMinutes }) : t('reports.strategicEmpEffect')}</p>
           ) : (
             <div className="gk-report__metrics" data-cols="2">
               <StrategicFigure label={t('reports.strategicTotalDamage')} value={report.damage} tone={figureTone} />

@@ -2,7 +2,7 @@ import type { TFunction } from 'i18next';
 import type { GlyphId } from '../game-ui/index.js';
 import { full } from '../lib/format.js';
 import { PROBE_DEFENCE, radarRange, radarRevealsOrigin, radarRevealsSize } from '@astera/rules';
-import { ASTERA_BUILDINGS, COC_BUILDINGS, COC_TRAPS, collectorResource, isAsteraBuilding, isBaseItemType, isTrap, levelsOf, limitAt, miningDockCraft, miningDockDerrick, needsFor, type BaseItemType, type StoredResource } from '@astera/rules/base2d';
+import { ASTERA_BUILDINGS, COC_BUILDINGS, COC_TRAPS, collectorResource, isAsteraBuilding, isBaseItemType, isTrap, levelsOf, limitAt, miningDockCraft, miningDockDerrick, needsFor, weaponsOf, type BaseItemType, type StoredResource } from '@astera/rules/base2d';
 
 /**
  * A BUILDING'S INFORMATION (notebook 5.6): what it does at this level, what the next one changes
@@ -13,7 +13,7 @@ export type StatId = 'hp' | 'dps' | 'damage' | 'range' | 'deadZone' | 'splash' |
 /** `max`: at the last level, for the bar it is drawn on. */
 export interface Stat { id: StatId; now: number; next: number | null; max: number; resource?: StoredResource }
 /** A line of what a level does that is not a number; `level`: the level that brings it, when this one has not yet. */
-export interface Note { key: 'radarWarns' | 'radarSize' | 'radarOrigin' | 'batteryNeeds' | 'dockDerrick'; level?: number; params?: Record<string, number> }
+export interface Note { key: 'radarWarns' | 'radarSize' | 'radarOrigin' | 'batteryNeeds' | 'dockDerrick' | 'makesBomb' | 'makesStar' | 'secondStar'; level?: number; params?: Record<string, number> }
 export interface Info { level: number; nextLevel: number | null; stats: Stat[]; notes: Note[]; unlocks: { type: BaseItemType; more: number }[] }
 
 const RESOURCES = ['ALLOY', 'CRYSTAL', 'DEUTERIUM'] as const;
@@ -65,6 +65,14 @@ export function infoOf(type: BaseItemType, level: number): Info {
   if (type === 'MINING_DOCK') {
     add('miners', miningDockCraft(level), next ? miningDockCraft(level + 1) : undefined, miningDockCraft(top));
     notes.push(miningDockDerrick(level) ? { key: 'dockDerrick' } : { key: 'dockDerrick', level: levels.findIndex((_, i) => miningDockDerrick(i + 1)) + 1 });
+  }
+  if (type === 'WEAPONS_WORKSHOP') {
+    levels.forEach((_, i) => {
+      const [was, now] = [weaponsOf(i), weaponsOf(i + 1)];
+      const at = i + 1 > level ? { level: i + 1 } : {};
+      if (now.bomb > was.bomb) notes.push({ key: 'makesBomb', ...at, params: { bomb: now.bomb } });
+      if (now.deathStars > was.deathStars) notes.push({ key: now.deathStars > 1 ? 'secondStar' : 'makesStar', ...at });
+    });
   }
   const unlocks = type === 'COMMAND_CENTER' && next
     ? Object.keys({ ...COC_BUILDINGS, ...COC_TRAPS, ...ASTERA_BUILDINGS }).filter(isBaseItemType)

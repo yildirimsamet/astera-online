@@ -29,7 +29,7 @@ async function openGalaxy(tx: Tx, ordinal: number, now: Date): Promise<{ season:
   const [shard] = await tx.insert(shards).values({ code: shardCodeFor(ordinal), name: shardNameFor(ordinal), ordinal, playerCap: SERVERS.capacity }).returning();
   if (!cycle || !shard) throw new Error('galaxy insert returned nothing');
   const [season] = await tx.insert(seasons).values({
-    shardId: shard.id, cycleId: cycle.id, seed: seedOf(ordinal), status: 'live', startsAt: now, endsAt: cycle.endsAt, tempoStartsAt: now, rulesetVersion: BASE_RULESET_VERSION, asteroidDynamicFrom: now,
+    shardId: shard.id, cycleId: cycle.id, seed: seedOf(ordinal), status: 'live', startsAt: now, endsAt: cycle.endsAt, tempoStartsAt: now, rulesetVersion: BASE_RULESET_VERSION, asteroidDynamicFrom: now, radiationBombStartsAt: now,
   }).returning();
   if (!season) throw new Error('season insert returned nothing');
   await scheduleAsteroidHour(tx, { seasonId: season.id, hourStartsAt: floorHour(now), resolveAt: now });

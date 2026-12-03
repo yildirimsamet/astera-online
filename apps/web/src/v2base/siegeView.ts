@@ -14,13 +14,17 @@ import type { Motion } from './machines.js';
 const RUBBLE = KIT_OBSTACLES.DEBRIS!.node;
 const N = 42;
 
-export function fieldItems(layout: readonly LayoutItem[], siege: SiegeState | null): SceneItem[] {
-  const items = sceneItems(layout);
+/** The barrier with its field out: the posts only. */
+export const darkened = (items: readonly SceneItem[]): SceneItem[] => items.map((i) => (i.kind === 'WALL' ? { ...i, dark: true } : i));
+
+/** `silenced`: an EMP holds the base; its posts stand dark, with no field, to the end. */
+export function fieldItems(layout: readonly LayoutItem[], siege: SiegeState | null, silenced = false): SceneItem[] {
+  const items = silenced ? darkened(sceneItems(layout)) : sceneItems(layout);
   if (!siege) return items;
   const byId = new Map(siege.buildings.map((b) => [b.id, b]));
   const traps = new Map(siege.traps.map((t) => [t.id, t]));
   return items.flatMap((item): SceneItem[] => {
-    if (item.kind === 'WALL') return siege.walls[item.y * N + item.x]! > 0 ? [item] : [];
+    if (item.kind === 'WALL') return silenced || siege.walls[item.y * N + item.x]! > 0 ? [item] : [];
     if (item.kind === 'TRAP') return traps.get(item.id)?.armed === false ? [{ ...item, ruin: true }] : [];
     if (item.kind !== 'BUILDING') return [item];
     const b = byId.get(item.id);

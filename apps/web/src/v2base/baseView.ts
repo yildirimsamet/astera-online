@@ -25,6 +25,8 @@ export interface SceneItem {
   yaw: number;
   /** Drawn this many times its model's size (rubble spreads over what fell). */
   scale?: number;
+  /** An EMP holds it (a wall): its post stands, its field is dead. */
+  dark?: boolean;
   /** It has fallen: its wreck is drawn. */
   ruin?: boolean;
 }

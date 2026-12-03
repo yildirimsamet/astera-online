@@ -73,7 +73,7 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
         refresh();
         return;
       }
-      live.current = scoutSession({ raidId: raid.id, layout: view.base.layout, fleet: raid.fleet ?? [], offer: view.base.loot });
+      live.current = scoutSession({ raidId: raid.id, layout: view.base.layout, fleet: raid.fleet ?? [], offer: view.base.loot, silenced: view.base.silenced });
       const first = trayOf(live.current)[0];
       if (first) selectShip(live.current, first.ship);
       scoutAt.current = Date.now();
@@ -147,7 +147,7 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
     if (!answer.commit || !s) return;
     setPhase('COMMITTING');
     api.v2CommitRaid(raid.id, [answer.commit]).then((battle) => {
-      beginBattle(s, { seed: battle.seed, layout: battle.base.layout, garrisons: battle.base.garrisons, loot: battle.base.loot });
+      beginBattle(s, { seed: battle.seed, layout: battle.base.layout, garrisons: battle.base.garrisons, loot: battle.base.loot, silenced: battle.base.silenced });
       setPhase('LIVE');
     }).catch((error: unknown) => {
       commitRefused(s);
@@ -166,7 +166,8 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
     return (item: SceneItem, seconds: number) => of(item, seconds, performance.now());
   }, [siegeMotion, siege]);
   const fieldState = siege ? fieldKey(siege) : '';
-  const items = useMemo(() => (layout ? fieldItems(layout, siege) : []), [layout, siege, fieldState]);
+  const silenced = s?.silenced ?? false;
+  const items = useMemo(() => (layout ? fieldItems(layout, siege, silenced) : []), [layout, siege, fieldState, silenced]);
   if (phase === 'LOADING') return <LoadingScreen caption={t('base2.live.scout')} />;
   const score = s?.siege ? liveScore(s.siege) : null;
   const loot = !s || phase === 'RESULT' || phase === 'GONE' ? null : s.siege && s.loot ? liveLoot(s.siege, s.loot) : s.offer;
@@ -190,7 +191,7 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
           clock={{ label: t(phase === 'SCOUT' ? 'base2.live.starts' : 'base2.live.ends'),
             value: phase === 'SCOUT' ? countdown(scoutLeft * 1000) : score ? countdown(score.secondsLeft * 1000) : '…' }}
           score={score} haul={loot ? { title: t(s.siege ? 'base2.live.loot' : 'base2.live.offer'), amounts: loot } : null}
-          hint={phase === 'SCOUT' ? t('base2.live.scoutHint') : null}
+          hint={phase !== 'SCOUT' ? null : t(s.silenced ? 'base2.live.silenced' : 'base2.live.scoutHint')}
           out={phase === 'SCOUT' ? { label: t('base2.live.retreat'), ask: false, onOut: retreat }
             : phase === 'LIVE' ? { label: t('base2.live.end'), ask: true, onOut: () => { void finish(); } } : null} />
       )}

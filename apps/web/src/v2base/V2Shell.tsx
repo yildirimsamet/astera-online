@@ -52,6 +52,8 @@ import { ParkedFleet } from './ParkedFleet.js';
 import { parkedShips } from './parkedModel.js';
 import { useCleared } from './useCleared.js';
 import { useRaised } from './useRaised.js';
+import { WeaponsHost } from './WeaponsSheet.js';
+import { darkened } from './siegeView.js';
 import { machinesOf, popStretch, selectHop, workMotion } from './machines.js';
 import { flyResource } from './flyResource.js';
 import { busyIds, hudOf, layoutMoment, nextChange, serverClock, timeLeft } from './hudModel.js';
@@ -116,6 +118,8 @@ export function V2Shell({ shown, onGalaxy }: {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [shopOpen, setShopOpen] = useState(false);
   const [armyTab, setArmyTab] = useState<ArmyTab | null>(null);
+  /** The Weapons Workshop's level while its sheet is open. */
+  const [arming, setArming] = useState<number | null>(null);
   const [placing, setPlacing] = useState<{ type: BaseItemType; x: number; y: number; prev?: { x: number; y: number } } | null>(null);
   /** What the finger carries, or left standing where it does not fit. A gesture reads it before React draws it. */
   const [carry, setCarried] = useState<Carry | null>(null);
@@ -167,7 +171,7 @@ export function V2Shell({ shown, onGalaxy }: {
     if (shown) { if (!came.current) void refetch(); came.current = true; return; }
     came.current = false;
     carried.current = null;
-    for (const clear of [setSelectedId, setPicked, setRow, setDraft, setArmyTab, setPlacing, setCarried, setRaising, setFinishing, setStory, setFocus, setInfo, setRefusal]) clear(null);
+    for (const clear of [setSelectedId, setPicked, setRow, setDraft, setArmyTab, setArming, setPlacing, setCarried, setRaising, setFinishing, setStory, setFocus, setInfo, setRefusal]) clear(null);
     for (const close of [setShopOpen, setBuildersOpen, setRaidOpen, setLogOpen, setPracticing]) close(false);
   }, [shown, refetch]);
   useEffect(() => {
@@ -191,7 +195,9 @@ export function V2Shell({ shown, onGalaxy }: {
   const settled = settleDoc(data.doc, Math.max(now, data.doc.econ.settledAt));
   // While editing, the field stands as the draft has it.
   const field = draft ? editedDoc(settled, draft) : settled;
-  const items = draft ? sceneItems(layoutOf(field)) : baseItems;
+  const drawn = draft ? sceneItems(layoutOf(field)) : baseItems;
+  // Under an EMP the barrier is out: its posts stand dark.
+  const items = hud.empLeftMs > 0 ? darkened(drawn) : drawn;
   const trouble = draft ? layoutTrouble(settled, draft) : null;
   const moved = draft ? draftMoves(settled, draft).length : 0;
   const machines = machinesOf(settled, now);
@@ -354,7 +360,12 @@ export function V2Shell({ shown, onGalaxy }: {
         break;
       case 'finish': setFinishing(card.id); break;
       case 'clear': if (send({ kind: 'CLEAR', id: card.id })) playSound('weld'); break;
-      case 'open': { const to = OPENS[card.type]; if (to) setArmyTab(to.tab); break; }
+      case 'open': {
+        const to = OPENS[card.type];
+        if (to) setArmyTab(to.tab);
+        else if (card.type === 'WEAPONS_WORKSHOP') setArming(card.level);
+        break;
+      }
       case 'row': chooseRow(); break;
     }
   };
@@ -371,7 +382,9 @@ export function V2Shell({ shown, onGalaxy }: {
     setDraft(null);
     setSelectedId(null);
   };
-  const opens = card ? OPENS[card.type] : undefined;
+  const shelf = card ? OPENS[card.type] : undefined;
+  const opens = shelf ? { label: t(`base2.army.tabs.${shelf.tab}`), art: shelf.art }
+    : card?.type === 'WEAPONS_WORKSHOP' ? { label: t('base2.weapons.open'), art: V2_ART.weapons } : undefined;
   const lifting = raising === null ? null : cardOf(settled, raising, now);
   const ending = finishing === null ? null : cardOf(settled, finishing, now);
   const mine = myRaids(raids)[0] ?? null;
@@ -380,7 +393,7 @@ export function V2Shell({ shown, onGalaxy }: {
   const lesson = tutorialOn() ? tutorialStep(settled, flags) : null;
   const flyable = readyArmy(settled);
   const parked = parkedShips(standing, settled.army, flyable);
-  const calm = !draft && !placing && !carry && !card && !armyTab && !shopOpen && !raidOpen && !logOpen && !buildersOpen && !story;
+  const calm = !draft && !placing && !carry && !card && !armyTab && arming === null && !shopOpen && !raidOpen && !logOpen && !buildersOpen && !story;
   const markType = calm && lesson ? LESSON_MARK[lesson] : null;
   const marked = markType ? items.find((i) => i.type === markType) ?? null : null;
   const have = { alloy: settled.econ.resources.ALLOY, crystal: settled.econ.resources.CRYSTAL, deuterium: settled.econ.resources.DEUTERIUM, gem: settled.econ.gems };
@@ -437,6 +450,9 @@ export function V2Shell({ shown, onGalaxy }: {
         <StatusChip glyph="repair" tone={hud.builders.idle > 0 ? 'good' : 'warn'}
           label={t('base2.builders', { idle: hud.builders.idle, total: hud.builders.total })} value={`${String(hud.builders.idle)}/${String(hud.builders.total)}`}
           drop onPress={() => { setBuildersOpen(true); }} />
+        {hud.empLeftMs > 0 && (
+          <StatusChip glyph="warn" tone="hostile" label={t('base2.weapons.emp', { time: countdown(hud.empLeftMs) })} value={`EMP ${countdown(hud.empLeftMs)}`} />
+        )}
         {hud.shieldLeftMs > 0 && (
           <StatusChip glyph="shield" tone="good" label={t('base2.shield', { time: countdown(hud.shieldLeftMs) })} value={countdown(hud.shieldLeftMs)} />
         )}
@@ -473,6 +489,7 @@ export function V2Shell({ shown, onGalaxy }: {
         <ArmySheet view={armyView(settled, now)} now={now} tab={armyTab} held={have} onTab={setArmyTab}
           onCommand={(cmd) => { if (send(cmd) && cmd.kind === 'TRAIN') playSound('weld'); }} onClose={() => { setArmyTab(null); }} />
       )}
+      {arming !== null && <WeaponsHost level={arming} planetId={data.planetId} held={have} now={now} onClose={() => { setArming(null); }} />}
       {calm && (
         <div className="v2-base__right">
           <RoundButton art={V2_ART.layout} label={t('base2.edit.open')} onPress={() => {
@@ -506,7 +523,7 @@ export function V2Shell({ shown, onGalaxy }: {
         <div className="v2-base__acts">
           {carry ? <ActionRow title={card.level > 0 ? t('base2.card.named', { name: t(`base2.items.${itemKey(card.type)}`), level: card.level }) : t(`base2.items.${itemKey(card.type)}`)}>{null}</ActionRow>
             : <BuildingActions card={card} now={now} held={settled.econ.resources} gems={settled.econ.gems} row={card.kind === 'WALL' && (lineOf?.ids.length ?? 0) > 1}
-                open={opens ? { label: t(`base2.army.tabs.${opens.tab}`), art: opens.art } : undefined} onAction={act} />}
+                open={opens} onAction={act} />}
         </div>
       )}
       {lifting && isBaseItemType(lifting.type) && (

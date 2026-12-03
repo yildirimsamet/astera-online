@@ -11,6 +11,8 @@ export interface V2Hud {
   gems: number;
   builders: { idle: number; total: number };
   shieldLeftMs: number;
+  /** A Death Star's EMP holds the base that long yet. */
+  empLeftMs: number;
   trophies: number;
   km: number;
 }
@@ -27,6 +29,7 @@ export function hudOf(view: BaseViewWire, now: number): V2Hud {
     gems: doc.econ.gems,
     builders: { idle: idleBuilders(doc.econ, now), total: doc.econ.buildings.filter((b) => b.type === 'BUILDER_DOCK' && b.level > 0).length },
     shieldLeftMs: Math.max(0, shieldUntil - now),
+    empLeftMs: Math.max(0, (view.empUntil === null ? 0 : Date.parse(view.empUntil)) - now),
     trophies: view.trophies,
     km: commandCenterLevel(doc.econ),
   };

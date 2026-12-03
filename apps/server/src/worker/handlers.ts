@@ -59,6 +59,7 @@ import {
   type Resources,
   missionSuppressesRadarWarning,
 } from '@astera/rules';
+import { BASE_EMP_MINUTES } from '@astera/rules/base2d';
 import { addMinutes, type Clock } from '../clock.js';
 import { attributeLegacyColonyLoss, recordPlayerLegacyFact, settleLegacyAttack } from '../services/legacyEvents.js';
 import { importLegacyArchive, preserveLegacySeasonEvents } from '../services/legacyArchive.js';
@@ -494,10 +495,11 @@ export const onMissionArrival: Handler = async ({ db, clock, adminUsernames = ne
       const loyalty = result.loyaltyBefore === null || result.loyaltyAfter === null
         ? {}
         : { loyalty: { before: result.loyaltyBefore, after: result.loyaltyAfter } };
+      const silence = baseApplies(season.rulesetVersion) ? { silentMinutes: BASE_EMP_MINUTES } : {};
       await notify(tx, {
         playerId: mission.ownerPlayerId,
         kind: 'death_star_result',
-        payload: { outcome, targetPlanetId: mission.targetPlanetId, ...loyalty },
+        payload: { outcome, targetPlanetId: mission.targetPlanetId, ...loyalty, ...silence },
         at: clock.now(),
         refId: mission.id,
       });
@@ -514,7 +516,7 @@ export const onMissionArrival: Handler = async ({ db, clock, adminUsernames = ne
         await notify(tx, {
           playerId: result.previousPlayerId,
           kind: outcome === 'CAPTURED' ? 'colony_lost' : 'death_star_result',
-          payload: { outcome, targetPlanetId: mission.targetPlanetId, ...loyalty },
+          payload: { outcome, targetPlanetId: mission.targetPlanetId, ...loyalty, ...silence },
           at: clock.now(),
           refId: mission.id,
         });

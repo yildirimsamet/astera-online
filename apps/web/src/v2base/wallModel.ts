@@ -6,7 +6,9 @@ import { tierOf, type Tier } from './spriteModel.js';
  * field between the posts at its ends (`wallPosts`); it is drawn a tile at a time, halfway between two tiles'
  * centres along `along` (world x or z), as strong as the weaker tile (`tier`).
  */
-export interface WallLink { a: string; b: string; wx: number; wz: number; along: 'x' | 'z'; tier: Tier; postA: boolean; postB: boolean }
+export interface WallLink { a: string; b: string; wx: number; wz: number; along: 'x' | 'z'; tier: Tier; postA: boolean; postB: boolean;
+  /** An EMP holds the base: the field is dead, its last current sputtering. */
+  dark: boolean }
 
 const weaker = (a: SceneItem, b: SceneItem): Tier => tierOf(a.type, Math.min(a.level, b.level));
 const key = (x: number, y: number) => `${String(x)},${String(y)}`;
@@ -34,7 +36,7 @@ export function wallLinks(items: readonly SceneItem[]): WallLink[] {
   for (const p of walls.values()) {
     const east = walls.get(key(p.x + 1, p.y));
     const south = walls.get(key(p.x, p.y + 1));
-    const of = (b: SceneItem) => ({ a: p.id, b: b.id, tier: weaker(p, b), postA: posts.has(p.id), postB: posts.has(b.id) });
+    const of = (b: SceneItem) => ({ a: p.id, b: b.id, tier: weaker(p, b), dark: p.dark === true, postA: posts.has(p.id), postB: posts.has(b.id) });
     if (east) out.push({ ...of(east), wx: (p.wx + east.wx) / 2, wz: p.wz, along: 'x' });
     if (south) out.push({ ...of(south), wx: p.wx, wz: (p.wz + south.wz) / 2, along: 'z' });
   }

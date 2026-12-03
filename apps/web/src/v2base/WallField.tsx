@@ -13,6 +13,8 @@ import { wallLinks } from './wallModel.js';
  *   `T_HexagonGrid02` packed in `em-barrier-rgb.webp`.
  * - Why: what stops a ship here is power, not stone: the field's colour says how strong it is, and a fallen post
  *   leaves a dark gap the eye finds at once.
+ * Under an EMP (owner 2026-12-03, G7b): the power is cut; the rail stays, and what charge is left spits out of a pane
+ * here and there and dies again (the same art, a moment of it). The line reads as a barrier that is not working.
  * The arcs are read along the world, so they run on through a whole line of posts.
  */
 const ART = '/assets/vfx/library/em-barrier-rgb.webp';
@@ -23,12 +25,15 @@ const TONES = ['#2f86ff', '#22d0ff', '#a75cff'] as const;
 
 const VERTEX = /* glsl */`
   attribute float aTier;
+  attribute float aDark;
   varying vec2 vAt;
   varying float vTier;
+  varying float vDark;
   void main() {
     vec4 world = instanceMatrix * vec4(position, 1.0);
     vAt = vec2(world.x + world.z, position.y);
     vTier = aTier;
+    vDark = aDark;
     gl_Position = projectionMatrix * viewMatrix * world;
   }`;
 const FRAGMENT = /* glsl */`
@@ -37,6 +42,7 @@ const FRAGMENT = /* glsl */`
   uniform vec3 uTones[3];
   varying vec2 vAt;
   varying float vTier;
+  varying float vDark;
   void main() {
     vec3 tone = vTier > 2.5 ? uTones[2] : vTier > 1.5 ? uTones[1] : uTones[0];
     float arcs = texture2D(uArt, vAt * vec2(0.21, 0.42) + uTime * vec2(0.055, 0.09)).r;
@@ -48,6 +54,13 @@ const FRAGMENT = /* glsl */`
     float power = smoothstep(0.50, 0.86, arcs - cells * 0.16);
     float light = power * 0.85 + (1.0 - cells) * 0.07 + edge * 0.10 + rim * 0.8;
     vec3 c = tone * light + vec3(1.0) * smoothstep(0.7, 1.15, light) * 0.4;
+    if (vDark > 0.5) {
+      float beat = fract(sin(floor(uTime * 7.0) * 12.9898 + floor(vAt.x * 0.5) * 78.233) * 43758.5453);
+      float spit = step(0.94, beat) * power;
+      gl_FragColor = vec4(tone * spit * 0.7, spit * 0.25);
+      #include <colorspace_fragment>
+      return;
+    }
     // Premultiplied: the light adds itself, the smoked pane darkens what is behind.
     gl_FragColor = vec4(c + tone * 0.06, 0.12 + 0.3 * clamp(light, 0.0, 1.0));
     #include <colorspace_fragment>
@@ -62,6 +75,7 @@ export function WallField({ items }: { items: readonly SceneItem[] }) {
   const pane = useMemo(() => {
     const g = new THREE.PlaneGeometry(1, 1);
     g.setAttribute('aTier', new THREE.InstancedBufferAttribute(new Float32Array(links.map((l) => l.tier)), 1));
+    g.setAttribute('aDark', new THREE.InstancedBufferAttribute(new Float32Array(links.map((l) => (l.dark ? 1 : 0))), 1));
     return g;
   }, [links]);
   const material = useMemo(() => {

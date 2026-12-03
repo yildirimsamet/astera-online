@@ -1,7 +1,7 @@
 import { planetRadiationPath } from './planetAegis.js';
 import { recordPlayerLegacyFact } from './legacyEvents.js';
 import { and, asc, eq, inArray } from 'drizzle-orm';
-import { RADIATION_BOMB, RADIATION_BOMB_VISUAL, RADIATION_LEVEL_HP_PER_MINUTE, radiationBombBuildSeconds,
+import { RADIATION_BOMB, baseApplies, RADIATION_BOMB_VISUAL, RADIATION_LEVEL_HP_PER_MINUTE, radiationBombBuildSeconds,
   distance, travelExact, visualLeg, worldRadius, monumentVisualScale, segmentsExposureHp, type FaultKind, type RadiationBombLevel, type Vec3, type WorldBody } from '@astera/rules';
 import { addMinutes, type Clock } from '../clock.js';
 import type { Db, Tx } from '../db/client.js';
@@ -29,6 +29,7 @@ import { commitStrategicHonor } from './honorStrategic.js';
 import { hpSourcesForTarget } from './radiationSources.js';
 import { breakFaultsWithEffects } from './faults.js';
 import { rescheduleLoyaltyWatch } from './loyalty.js';
+import { baseProtected, bombBase, openBaseStrike, weaponPrice, workshopMakes } from './v2/strike.js';
 
 /** One independent stock slot per level, including the bomb's entire outward flight. */
 export async function buildRadiationBomb(db: Db, planetId: string, level: RadiationBombLevel,
@@ -41,8 +42,10 @@ export async function buildRadiationBomb(db: Db, planetId: string, level: Radiat
     if (!season?.startsAt || season.startsAt > planet.now) {
       throw new GameError('RADIATION_BOMB_UNAVAILABLE', 'Radiation Bombs are not active in this season', 403);
     }
-    if (planet.buildings.CORE < RADIATION_BOMB.requiredCore || planet.buildings.SHIPYARD < RADIATION_BOMB.requiredShipyard) {
-      throw new GameError('RADIATION_BOMB_LOCKED', 'Raise Core and Shipyard first', 403);
+    const onBase = baseApplies(planet.rulesetVersion);
+    if (onBase ? (await workshopMakes(tx, planetId)).bomb < level
+      : planet.buildings.CORE < RADIATION_BOMB.requiredCore || planet.buildings.SHIPYARD < RADIATION_BOMB.requiredShipyard) {
+      throw new GameError('RADIATION_BOMB_LOCKED', onBase ? 'Raise the Weapons Workshop first' : 'Raise Core and Shipyard first', 403);
     }
     const product = RADIATION_BOMB.levels[level];
     const occupied = await tx.select({ id: strategicAssets.id }).from(strategicAssets).where(and(
@@ -52,11 +55,10 @@ export async function buildRadiationBomb(db: Db, planetId: string, level: Radiat
     if (occupied.length >= RADIATION_BOMB.stockPerLevel) {
       throw new GameError('RADIATION_BOMB_EXISTS', 'This level already occupies its stock slot', 409);
     }
-    const cost = product.cost;
+    const { cost, seconds: durationSeconds } = onBase ? weaponPrice(product.type) : { cost: product.cost, seconds: radiationBombBuildSeconds(level) };
     if (planet.alloy < cost.alloy || planet.crystal < cost.crystal || planet.deuterium < cost.deuterium) {
       throw new GameError('INSUFFICIENT_RESOURCES', 'Not enough resources');
     }
-    const durationSeconds = radiationBombBuildSeconds(level);
     const readyAt = addMinutes(planet.now, durationSeconds / 60);
     if (readyAt >= planet.seasonEndsAt) {
       throw new GameError('SEASON_ENDS_BEFORE_BUILD', 'That order cannot finish before the season ends', 409,
@@ -121,10 +123,12 @@ export async function launchRadiationBomb(db: Db, input: RadiationBombLaunch) {
         throw new GameError('OCCUPATION_PROTECTED', 'That world is protected', 409,
           { until: target.protectedUntil.toISOString() });
       }
-      await assertAttackProtections(tx, { attackerPlayerId: origin.playerId,
+      const onBase = baseApplies(origin.rulesetVersion);
+      if (onBase) await openBaseStrike(tx, origin.planetId, target.id, origin.now);
+      else await assertAttackProtections(tx, { attackerPlayerId: origin.playerId,
         defenderPlayerId: target.controllerPlayerId, now: origin.now,
         acknowledgeShieldLoss: input.acknowledgeShieldLoss ?? false });
-      if (target.controllerPlayerId) await assertTierBand(tx, origin.playerId, target.controllerPlayerId);
+      if (target.controllerPlayerId && !onBase) await assertTierBand(tx, origin.playerId, target.controllerPlayerId);
       targetPosition = { x: target.x, y: target.y, z: target.z };
       const [core] = await tx.select({ level: buildings.level }).from(buildings)
         .where(and(eq(buildings.planetId, target.id), eq(buildings.type, 'CORE')));
@@ -220,6 +224,7 @@ export async function resolveRadiationBombInTx(tx: Tx, flightId: string, clock: 
   const moonGone = onMoon && planet !== undefined
     && (await tx.select({ id: moons.planetId }).from(moons).where(eq(moons.planetId, planet.id))).length === 0;
   const ineffective = season.status !== 'live' || at >= season.endsAt || moonGone
+    || (planet !== undefined && await baseProtected(tx, planet.id, at))
     || (planet !== undefined && ((planet.protectedUntil !== null && planet.protectedUntil > at) || protection != null));
   if (monument && !ineffective) await settleLockedMonument(tx, monument, at, clock.now());
   if (planet && !ineffective) {
@@ -237,6 +242,18 @@ export async function resolveRadiationBombInTx(tx: Tx, flightId: string, clock: 
           defended: playerId === planet?.controllerPlayerId } });
       await publish(tx, playerId, 'fleet');
     }
+    await publishShard(tx, flight.seasonId, 'world');
+    return;
+  }
+  if (planet && baseApplies(season.rulesetVersion)) {
+    const wounded = await bombBase(tx, planet.id, flight.level, clock.now());
+    for (const playerId of new Set([flight.ownerPlayerId, ...(planet.controllerPlayerId ? [planet.controllerPlayerId] : [])])) {
+      await notify(tx, { playerId, kind: 'radiation_bomb_result', refId: flight.id, at,
+        payload: { outcome: 'HIT', level: flight.level, targetKind: flight.targetKind, targetId: planet.id, targetPlanetId: planet.id,
+          targetName: planet.name, defended: playerId === planet.controllerPlayerId, wounded } });
+      await publish(tx, playerId, 'fleet');
+    }
+    await publishShard(tx, flight.seasonId, 'impact');
     await publishShard(tx, flight.seasonId, 'world');
     return;
   }

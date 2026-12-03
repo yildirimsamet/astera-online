@@ -44,7 +44,7 @@ function Playback({ raidId, replay, onClose }: { raidId: string; replay: ReplayV
   const [done, setDone] = useState(false);
   const live = useMemo<LiveRaid | null>(() => {
     if (!replay.replayable || replay.seed === undefined || !replay.layout || !replay.fleet || !replay.commands) return null;
-    return replaySession({ raidId, seed: replay.seed, layout: replay.layout, garrisons: replay.garrisons ?? [], fleet: replay.fleet, commands: replay.commands });
+    return replaySession({ raidId, seed: replay.seed, layout: replay.layout, garrisons: replay.garrisons ?? [], fleet: replay.fleet, commands: replay.commands, silenced: replay.silenced });
   }, [raidId, replay]);
   const siege = live?.siege ?? null;
   const siegeMotion = useMemo(() => new SiegeMotion(), []);
@@ -53,7 +53,7 @@ function Playback({ raidId, replay, onClose }: { raidId: string; replay: ReplayV
     return (item: SceneItem, seconds: number) => of(item, seconds, performance.now());
   }, [siegeMotion, siege]);
   const fieldState = siege ? fieldKey(siege) : '';
-  const items = useMemo(() => (live ? fieldItems(live.layout, siege) : []), [live, siege, fieldState]);
+  const items = useMemo(() => (live ? fieldItems(live.layout, siege, live.silenced) : []), [live, siege, fieldState]);
   const onFrame = useCallback((moments: readonly SiegeMoment[]) => {
     if (siege?.finished) setDone(true);
     if (moments.some((m) => m.kind === 'FALL') || (siege?.tick ?? 0) % 8 === 0) setFrame((n) => n + 1);

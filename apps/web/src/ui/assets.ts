@@ -63,7 +63,7 @@ const ui = (name: string): string => `/assets/v2base/ui/${name}.webp`;
 export const V2_ART = {
   gem: ui('gem'), trophy: ui('trophy'),
   info: ui('info'), upgrade: ui('upgrade'), finish: ui('finish'), clear: ui('clear'), row: ui('row'),
-  army: ui('army'), research: ui('research'), garrison: ui('garrison'), repair: ui('repair'),
+  army: ui('army'), research: ui('research'), garrison: ui('garrison'), repair: ui('repair'), weapons: ui('weapons'),
   attack: ui('attack'), build: ui('build'), log: ui('log'), layout: ui('layout'), clan: ui('clan'),
   base: ui('base'), galaxy: ui('galaxy'), universe: ui('universe'),
   star: ui('star'), starEmpty: ui('star-empty'), victory: ui('victory'), defeat: ui('defeat'),

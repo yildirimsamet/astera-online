@@ -23,6 +23,7 @@ def grid(names, columns, rows, inset=0.012):
 SHEETS = {
     'RESOURCES': grid(['alloy', 'crystal', 'deuterium', 'gem'], 2, 2),
     'ACTIONS': grid(['info', 'upgrade', 'finish', 'clear', 'row', 'army', 'research', 'garrison', 'repair'], 3, 3),
+    'WEAPONS': {'weapons': (0, 0, 1, 1)},
     'VICTORY': grid(['star', 'star-empty', 'victory', 'defeat'], 2, 2),
     'HUD': {
         'attack': (0.015, 0.02, 0.25, 0.24), 'build': (0.385, 0.005, 0.71, 0.245), 'log': (0.76, 0.01, 0.99, 0.245),

@@ -23,7 +23,7 @@ export async function v2App(start = new Date('2026-12-02T00:00:00.000Z')) {
     const authorization = `Bearer ${await tokens.issueAccess(account.id)}`;
     const call = (method: 'GET' | 'POST' | 'PUT' | 'DELETE', url: string, payload?: object) =>
       built.app.inject({ method, url, headers: { authorization }, ...(payload ? { payload } : {}) });
-    return { id: account.id, call };
+    return { id: account.id, call, headers: { authorization } };
   };
   const later = (ms: number) => { clock.set(new Date(clock.now().getTime() + ms)); };
   /** Put a commander's base in a given state, through the same door every order uses. */

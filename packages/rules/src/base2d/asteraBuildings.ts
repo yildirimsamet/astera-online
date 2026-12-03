@@ -59,6 +59,14 @@ const DOCK_CRAFT = [0, 1, 2, 2, 3] as const;
 export const miningDockCraft = (level: number): number => DOCK_CRAFT[Math.max(0, Math.min(level, DOCK_CRAFT.length - 1))] ?? 0;
 export const miningDockDerrick = (level: number): boolean => level >= 3;
 
+/**
+ * THE WEAPONS WORKSHOP (owner 2026-12-03, G7b): the Death Star and the radiation bombs are made here; its level is
+ * what it can make (`weaponsOf`). Numbers to be calibrated in play.
+ */
+export const WEAPONS_WORKSHOP_LEVELS: readonly CocLevel[] = [
+  [900_000, 43_200], [1_600_000, 86_400], [2_600_000, 129_600], [4_000_000, 172_800],
+].map(([cost, seconds], i) => ({ level: i + 1, km: i + 6, cost: cost!, resource: 'ALLOY', seconds: seconds!, hp: 900 + 150 * i }));
+
 /** Astera's own buildings beside the CoC ones: one of each per base, from the Command Center level of its first level. */
 export interface AsteraBuilding { footprint: number; levels: readonly CocLevel[] }
 export const ASTERA_BUILDINGS = {
@@ -66,6 +74,7 @@ export const ASTERA_BUILDINGS = {
   RADAR_STATION: { footprint: 3, levels: RADAR_STATION_LEVELS },
   PROBE_BATTERY: { footprint: 2, levels: PROBE_BATTERY_LEVELS },
   MINING_DOCK: { footprint: 3, levels: MINING_DOCK_LEVELS },
+  WEAPONS_WORKSHOP: { footprint: 3, levels: WEAPONS_WORKSHOP_LEVELS },
 } as const satisfies Record<string, AsteraBuilding>;
 export type AsteraBuildingId = keyof typeof ASTERA_BUILDINGS;
 export const isAsteraBuilding = (type: string): type is AsteraBuildingId => Object.hasOwn(ASTERA_BUILDINGS, type);

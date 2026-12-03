@@ -3,6 +3,7 @@ import { ApiError } from '../api/client.js';
 import { en } from './locales/en/index.js';
 import { moon as enMoon } from './locales/en/moon.js';
 import { moonT } from './moon.js';
+import { refusalKey } from '../v2base/names.js';
 import { hullName, instrumentName } from './names.js';
 
 /**
@@ -84,6 +85,8 @@ export function describeError(err: unknown): string {
         to: new Intl.DateTimeFormat(i18n.language, { timeStyle: 'short' }).format(to),
       });
     }
+    // A base's own refusals (owner 2026-12-03), where an old order meets one: a weapon launched at a shield.
+    if (!isKnown(err.code) && refusalKey(err.code) !== 'OTHER') return i18n.t(`base2.refuse.${refusalKey(err.code)}`);
     if (isKnown(err.code)) {
       // `context` rides in with the params, so a code with two wordings — a
       // locked galaxy with or without a frontier to point at — resolves to

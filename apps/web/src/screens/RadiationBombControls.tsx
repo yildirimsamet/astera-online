@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RADIATION_BOMB, RADIATION_LEVEL_HP_PER_MINUTE, radiationBombBuildSeconds,
   distance, interceptMotion, travelExact, type MoonRarity, type RadiationBombLevel, type Vec3, type Resources, type WorldBody } from '@astera/rules';
+import { BOMB_WOUND } from '@astera/rules/base2d';
 import { createIdempotencyKey, ApiError } from '../api/client.js';
 import { useBuildRadiationBomb, useHonorTarget, useLaunchRadiationBomb } from '../api/queries.js';
 import type { HonorTarget, PlanetView, PublicMonument } from '../api/schemas.js';
@@ -10,7 +11,8 @@ import { describeError } from '../i18n/errors.js';
 import { useMoonT } from '../i18n/moon.js';
 import { TargetBodyPicker } from './MoonControls.js';
 import { countdown, useNow } from '../lib/time.js';
-import { decimal } from '../lib/format.js';
+import { decimal, percent } from '../lib/format.js';
+import { useBaseGame } from '../v2base/baseGame.js';
 import { useToast } from '../ui/Toast.js';
 import { useSeasonLocked } from '../session/seasonLock.js';
 import { ArmCard, ArmSpecs, ArmStatus, Cells, type Cell } from '../ui/ArmCard.js';
@@ -157,6 +159,8 @@ export function RadiationBombLaunchPanel({ origin, target, targetName, flightMs,
   const [level, setLevel] = useState<RadiationBombLevel>(() => origin.radiationBombs.find(asset => asset.status === 'READY')?.level ?? 1);
   const [targetBody, setTargetBody] = useState<WorldBody>('PLANET');
   const effectiveBody: WorldBody = target.kind === 'PLANET' && hasMoon ? targetBody : 'PLANET';
+  /** Over a base (owner 2026-12-03) a bomb wounds the fleet at home instead of leaving a cloud. */
+  const onBase = useBaseGame() !== null;
   const [shield, setShield] = useState(false);
   const asset = origin.radiationBombs.find(item => item.level === level && item.status === 'READY');
   const shieldRequired = error instanceof ApiError && error.code === 'SHIELD_WOULD_DROP';
@@ -182,12 +186,13 @@ export function RadiationBombLaunchPanel({ origin, target, targetName, flightMs,
       const stocked = origin.radiationBombs.find(item => item.level === value && item.status === 'READY');
       return <button key={value} type="button" role="radio" className="gk-strike__level" aria-checked={value === level} disabled={!stocked || pending}
         onClick={() => { if (value === level) return; playSound('tab'); haptic('tap'); setLevel(value); }}>
-        <b className="gk-num">L{value}</b><span className="gk-num">{t('planet.radiationBomb.rate', { rate: decimal(RADIATION_LEVEL_HP_PER_MINUTE[value]) })}</span>
+        <b className="gk-num">L{value}</b><span className="gk-num">{onBase ? percent(BOMB_WOUND[value]) : t('planet.radiationBomb.rate', { rate: decimal(RADIATION_LEVEL_HP_PER_MINUTE[value]) })}</span>
       </button>;
     })}</div>
-    <p className="gk-sub">{effectiveBody === 'MOON' ? tMoon('body.radiationMoonHint') : t('planet.radiationBomb.effect')}</p>
+    <p className="gk-sub">{effectiveBody === 'MOON' ? tMoon('body.radiationMoonHint') : t(onBase ? 'base2.weapons.bombEffect' : 'planet.radiationBomb.effect')}</p>
+    {onBase && <p className="gk-sub">{t('base2.weapons.ownShield')}</p>}
     {/* What a colony loses stays on the face; the rule behind it waits one press away. */}
-    {target.kind === 'PLANET' && effectiveBody === 'PLANET' && <InfoPeek about={t('itemSheet.howItWorks')} lead={<Glyph id="colony" />}
+    {!onBase && target.kind === 'PLANET' && effectiveBody === 'PLANET' && <InfoPeek about={t('itemSheet.howItWorks')} lead={<Glyph id="colony" />}
       fact={<span className="gk-tone-hostile" data-colony-payload>{t('planet.radiationBomb.colonyEffects', {
         loyalty: RADIATION_BOMB.levels[level].colonyLoyaltyLoss, faults: RADIATION_BOMB.levels[level].colonyFaults,
       })}</span>}
@@ -196,10 +201,10 @@ export function RadiationBombLaunchPanel({ origin, target, targetName, flightMs,
     <p className="gk-inote" data-tone="warn">{t('planet.radiationBomb.noRecall')}</p>
     {/* The same Honor box the Death Star's section carries (owner, 2026-10-16), on the season's policy. */}
     {honorTarget ? <HonorTargetCard value={honorTarget} /> : null}
-    <section data-honor-weapon-rule className="gk-well gk-honor" data-kind={origin.honorTacticalCredit ? 'credit' : 'none'}>
+    {!onBase && <section data-honor-weapon-rule className="gk-well gk-honor" data-kind={origin.honorTacticalCredit ? 'credit' : 'none'}>
       <p className="gk-label gk-honor__title"><Glyph id="ranking" />{t('leaderboard.honorTitle')}</p>
       <p className="gk-sub">{t(origin.honorTacticalCredit ? 'planet.radiationBomb.honor' : 'leaderboard.honorWeaponsInactive')}</p>
-    </section>
+    </section>}
     {shieldRequired && <Toggle checked={shield} onChange={setShield} label={t('monument.shield')} />}
     {error && <p role="alert" className="gk-inote" data-tone="warn">{describeError(error)}</p>}
     {/* A weapon fired is gone and cannot be called back: the kit's final weight, 1.5 s. */}

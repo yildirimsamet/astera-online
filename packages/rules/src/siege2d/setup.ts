@@ -16,6 +16,8 @@ export function createSiege(input: {
   reserve?: number;
   /** Ships held in a Garrison Bay or Clan Hangar of the layout, by building id. */
   garrisons?: readonly { buildingId: string; ships: readonly FleetShip[] }[];
+  /** An EMP holds the base (owner 2026-12-03): its guns stay silent and its barrier is down for the whole battle. */
+  silenced?: boolean;
 }): SiegeState {
   const walls = new Float64Array(SIEGE.size * SIEGE.size);
   const wallMaxHp = new Float64Array(SIEGE.size * SIEGE.size);
@@ -25,7 +27,7 @@ export function createSiege(input: {
     if (item.kind === 'OBSTACLE' || item.level < 1) continue;
     if (item.kind === 'WALL') {
       const hp = COC_BUILDINGS.ENERGY_WALL.levels[item.level - 1]?.hp ?? 0;
-      walls[item.y * SIEGE.size + item.x] = hp;
+      walls[item.y * SIEGE.size + item.x] = input.silenced ? 0 : hp;
       wallMaxHp[item.y * SIEGE.size + item.x] = hp;
       continue;
     }
@@ -41,7 +43,7 @@ export function createSiege(input: {
     buildings.push({
       idx: buildings.length, id: item.id, type: item.type, level: item.level, x: item.x, y: item.y, size,
       cx: item.x + size / 2, cy: item.y + size / 2, hp, maxHp: hp, alive: true, isDefense: isDefense(item),
-      cooldown: 0, targetIdx: -1, revealed: !hidden, locked: 0, slowed: 0,
+      cooldown: 0, targetIdx: -1, revealed: !hidden, locked: input.silenced ? SIEGE.maxTicks : 0, slowed: 0,
     });
   }
   const garrisons = (input.garrisons ?? []).flatMap((g) => {

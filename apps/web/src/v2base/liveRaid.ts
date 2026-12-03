@@ -26,6 +26,8 @@ export interface LiveRaid {
   /** What the base holds to be taken: the whole of it while scouting, each building's share once committed. */
   offer: Record<StoredResource, number> | null;
   loot: LootTable | null;
+  /** An EMP holds the base: its guns and barrier are out for the whole battle. */
+  silenced: boolean;
   /** Elapsed time not yet turned into ticks, in ms × 30. */
   carry: number;
 }
@@ -33,10 +35,10 @@ export interface LiveRaid {
 /** At most a second of catch-up per call, so a stalled tab does not freeze the page on return. */
 const MAX_STEPS_PER_CALL = 30;
 
-export function scoutSession(input: { raidId: string; layout: SiegeLayoutItem[]; fleet: FleetShip[]; offer?: Record<StoredResource, number> }): LiveRaid {
+export function scoutSession(input: { raidId: string; layout: SiegeLayoutItem[]; fleet: FleetShip[]; offer?: Record<StoredResource, number>; silenced?: boolean }): LiveRaid {
   return {
     raidId: input.raidId, phase: 'SCOUT', layout: input.layout, mask: deployMask(input.layout), fleet: input.fleet.map((f) => ({ ...f })),
-    siege: null, drops: [], sent: 0, selected: null, carry: 0, offer: input.offer ?? null, loot: null,
+    siege: null, drops: [], sent: 0, selected: null, carry: 0, offer: input.offer ?? null, loot: null, silenced: input.silenced ?? false,
   };
 }
 
@@ -85,11 +87,12 @@ export function commitRefused(s: LiveRaid): void {
 }
 
 /** The server's answer to the commit: the whole base (traps and all) and the seed; the siege starts. */
-export function beginBattle(s: LiveRaid, battle: { seed: number; layout: SiegeLayoutItem[]; garrisons: { buildingId: string; ships: FleetShip[] }[]; loot?: LootTable }): void {
+export function beginBattle(s: LiveRaid, battle: { seed: number; layout: SiegeLayoutItem[]; garrisons: { buildingId: string; ships: FleetShip[] }[]; loot?: LootTable; silenced?: boolean }): void {
+  s.silenced = battle.silenced ?? false;
   s.loot = battle.loot ?? null;
   s.layout = battle.layout;
   s.mask = deployMask(battle.layout);
-  s.siege = createSiege({ layout: battle.layout, seed: battle.seed, reserve: s.fleet.length, garrisons: battle.garrisons });
+  s.siege = createSiege({ layout: battle.layout, seed: battle.seed, reserve: s.fleet.length, garrisons: battle.garrisons, silenced: s.silenced });
   // One put down while the base's hidden guns were still unseen may stand on their ground: it goes back to the tray.
   let checked = validateDrops(s.drops, s.fleet, s.mask);
   while (!checked.ok) {

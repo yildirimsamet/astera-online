@@ -15,6 +15,8 @@ export interface Home {
   planetId: string;
   playerId: string;
   seasonId: string;
+  /** A Death Star's EMP holds the base until then. */
+  empUntil: Date | null;
   /** Exact: a planet may hold a fraction; the base is told whole units. */
   stock: Record<StoredResource, number>;
   ships: { ship: ShipType; count: number; damage: HpDamageLot[] }[];
@@ -26,7 +28,7 @@ const EMPTY: Record<StoredResource, number> = { ALLOY: 0, CRYSTAL: 0, DEUTERIUM:
 const isShip = (hull: string): hull is ShipType => (SHIP_TYPES as readonly string[]).includes(hull);
 
 export async function readHome(q: Queryable, planetId: string): Promise<Home> {
-  const [planet] = await q.select({ playerId: planets.controllerPlayerId, seasonId: planets.seasonId, alloy: planets.alloy, crystal: planets.crystal, deuterium: planets.deuterium })
+  const [planet] = await q.select({ playerId: planets.controllerPlayerId, seasonId: planets.seasonId, empUntil: planets.empUntil, alloy: planets.alloy, crystal: planets.crystal, deuterium: planets.deuterium })
     .from(planets).where(eq(planets.id, planetId));
   if (!planet?.playerId) throw new Error(`base world ${planetId} has no commander`);
   const rows = await q.select({ hull: units.hull, location: units.location, count: units.count, damage: units.damage }).from(units).where(eq(units.planetId, planetId));
@@ -37,7 +39,7 @@ export async function readHome(q: Queryable, planetId: string): Promise<Home> {
     if (location === PLANET_LOCATION) ships.push({ ship: hull, count, damage });
     else if (isAway(location)) away[hull] = (away[hull] ?? 0) + count;
   }
-  return { planetId, playerId: planet.playerId, seasonId: planet.seasonId, ships, away,
+  return { planetId, playerId: planet.playerId, seasonId: planet.seasonId, empUntil: planet.empUntil, ships, away,
     stock: { ALLOY: planet.alloy, CRYSTAL: planet.crystal, DEUTERIUM: planet.deuterium } };
 }
 

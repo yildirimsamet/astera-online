@@ -14,3 +14,4 @@ export * from './ops.js';
 export * from './orbit.js';
 export * from './probe.js';
 export * from './templates.js';
+export * from './weapons.js';

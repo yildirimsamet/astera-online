@@ -38,6 +38,8 @@ export interface BaseView {
   trophies: number;
   shieldUntil: string | null;
   guardUntil: string | null;
+  /** A Death Star's EMP holds the base until then: its guns and barrier are silent in a battle that opens meanwhile. */
+  empUntil: string | null;
   planetId: string;
   version: number;
   serverNow: number;
@@ -75,6 +77,7 @@ export function baseView(row: BaseRow, now: number): BaseView {
     trophies: row.trophies,
     shieldUntil: row.shieldUntil?.toISOString() ?? null,
     guardUntil: row.guardUntil?.toISOString() ?? null,
+    empUntil: row.home.empUntil?.toISOString() ?? null,
     planetId: row.planetId,
     version: row.version,
     serverNow: now,
@@ -113,7 +116,7 @@ export async function saveBase(tx: Tx, row: BaseRow, doc: BaseDoc, now: Date, se
   return { ...saved, home: await readHome(tx, row.planetId) };
 }
 
-const topLevel = (buildings: BaseDoc['econ']['buildings'], type: string): number =>
+export const topLevel = (buildings: BaseDoc['econ']['buildings'], type: string): number =>
   Math.max(0, ...buildings.filter((b) => b.type === type).map((b) => b.level));
 
 /**

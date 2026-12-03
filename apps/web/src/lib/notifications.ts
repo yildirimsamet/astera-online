@@ -112,6 +112,8 @@ const radiationBombResult = z.object({
   defended: z.boolean().optional(), repairsCancelled: z.number().nonnegative().optional(),
   loyalty: z.object({ before: z.number(), after: z.number() }).optional(),
   faults: z.array(z.enum(FAULT_KINDS)).optional(),
+  /** Over a base (owner 2026-12-03): how many ships at home it wounded. */
+  wounded: z.number().int().nonnegative().optional(),
 });
 
 /**
@@ -434,6 +436,8 @@ const strategicResult = z.object({
   targetPlanetId: z.string(),
   /** A colony's loyalty before and after the hit (owner, 2026-10-01); absent off a colony. */
   loyalty: z.object({ before: z.number(), after: z.number() }).optional(),
+  /** Over a base (owner 2026-12-03): how long its guns and barrier are silent. */
+  silentMinutes: z.number().optional(),
 });
 
 const colonyEvent = z.object({ targetPlanetId: z.string() });
@@ -1046,7 +1050,9 @@ export function describeNotification(notification: NotificationView, now: number
       const parsed = radiationBombResult.safeParse(notification.payload);
       if (!parsed.success) return i18n.t('planet.radiationBomb.impact');
       const target = parsed.data.targetKind === 'MONUMENT' ? monumentName(parsed.data.monumentOrdinal) : parsed.data.targetName;
-      const text = i18n.t(parsed.data.outcome === 'INEFFECTIVE' ? 'planet.radiationBomb.ineffective' : 'planet.radiationBomb.hit', { level: parsed.data.level });
+      const text = parsed.data.outcome === 'HIT' && parsed.data.wounded !== undefined
+        ? `L${String(parsed.data.level)}${JOIN()}${i18n.t('base2.weapons.hit', { count: parsed.data.wounded })}`
+        : i18n.t(parsed.data.outcome === 'INEFFECTIVE' ? 'planet.radiationBomb.ineffective' : 'planet.radiationBomb.hit', { level: parsed.data.level });
       const loyalty = parsed.data.outcome === 'HIT' ? parsed.data.loyalty : undefined;
       const colony = loyalty ? i18n.t(loyalty.after <= 0 ? 'planet.radiationBomb.colonySeceded' : 'planet.radiationBomb.colonyResult', {
         before: Math.ceil(loyalty.before), after: Math.ceil(loyalty.after),
@@ -1460,6 +1466,7 @@ export function describeNotification(notification: NotificationView, now: number
             after: Math.ceil(loyalty.after),
           });
       }
+      if (parsed.data.outcome === 'FIRST_STRIKE' && parsed.data.silentMinutes !== undefined) return i18n.t('base2.weapons.starHit', { minutes: parsed.data.silentMinutes });
       return i18n.t(`notifications.deathStar.${parsed.data.outcome}`);
     }
 

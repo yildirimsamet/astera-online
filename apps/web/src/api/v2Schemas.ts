@@ -38,6 +38,7 @@ export const baseViewSchema = z.object({
   trophies: z.number(),
   shieldUntil: z.string().nullable(),
   guardUntil: z.string().nullable(),
+  empUntil: z.string().nullable().default(null),
   /** The world it stands on. */
   planetId: z.string(),
   version: z.number(),
@@ -89,7 +90,7 @@ const layoutItemSchema: z.ZodType<LayoutItem, z.ZodTypeDef, unknown> = z.discrim
 ]);
 /** `POST /api/v2/raids/:id/scout`: the base without its secrets (absent when the target turned out shielded). */
 export const scoutViewSchema = raidViewSchema.extend({
-  base: z.object({ layout: z.array(layoutItemSchema), loot: raidResource }).optional(),
+  base: z.object({ layout: z.array(layoutItemSchema), loot: raidResource, silenced: z.boolean().default(false) }).optional(),
 });
 /** `POST /api/v2/raids/:id/commit`: the whole base and the seed, to fight the server's own siege. */
 export const battleViewSchema = raidViewSchema.extend({
@@ -98,6 +99,7 @@ export const battleViewSchema = raidViewSchema.extend({
     layout: z.array(layoutItemSchema),
     garrisons: z.array(z.object({ buildingId: z.string(), ships: z.array(armyShip) })),
     loot: z.object({ perBuilding: z.record(z.string(), raidResource.partial()), total: raidResource, cap: raidResource }),
+    silenced: z.boolean().default(false),
   }),
 });
 
@@ -112,6 +114,7 @@ export const replaySchema = z.object({
   layout: z.array(layoutItemSchema).optional(),
   garrisons: z.array(z.object({ buildingId: z.string(), ships: z.array(armyShip) })).optional(),
   fleet: z.array(armyShip).optional(),
+  silenced: z.boolean().default(false),
   commands: z.array(dropSchema).optional(),
 });
 export type ReplayView = z.infer<typeof replaySchema>;
