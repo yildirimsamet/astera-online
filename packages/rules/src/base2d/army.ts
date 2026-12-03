@@ -32,7 +32,7 @@ const builtLevel = (econ: BaseState, type: BaseBuildingType): number =>
 const housing = (ships: readonly { ship: ShipType }[]): number => ships.reduce((n, s) => n + SHIPS[s.ship].housing, 0);
 /** Room the Fleet Hangars still have: trained, flying, queued and docked ships all live there. */
 const armyRoom = (doc: BaseDoc): number =>
-  armyCapacity(doc.econ.buildings) - housing(doc.army) - housingOf(doc.away ?? {}) - housing(doc.training) - housing(doc.repair?.ships ?? []);
+  armyCapacity(doc.econ.buildings) - housing(doc.army) - housingOf(doc.away ?? {}) - housing(doc.training) - housing(doc.rebuild ?? []) - housing(doc.repair?.ships ?? []);
 const pay = (econ: BaseState, resource: StoredResource, amount: number): BaseState =>
   ({ ...econ, resources: { ...econ.resources, [resource]: econ.resources[resource] - amount } });
 
@@ -43,12 +43,34 @@ export function trainShips(doc: BaseDoc, ship: ShipType, count: number, now: num
   if (count * spec.housing > armyRoom(doc)) return { ok: false, code: 'NO_ROOM' };
   const each = spec.trainCost[researchLevel(doc, ship) - 1]!;
   if (doc.econ.resources[spec.trainResource] < each * count) return { ok: false, code: 'NOT_ENOUGH' };
-  const training = [...doc.training];
+  return { ok: true, doc: { ...doc, econ: pay(doc.econ, spec.trainResource, each * count), training: lineUp(doc.training, { ship, paid: each, seconds: spec.trainSeconds }, count, now) } };
+}
+
+/** `count` of one ship behind whatever the line already builds. */
+function lineUp(line: readonly TrainingItem[], item: Omit<TrainingItem, 'readyAt'>, count: number, now: number): TrainingItem[] {
+  const out = [...line];
   for (let i = 0; i < count; i++) {
-    const start = Math.max(now, training[training.length - 1]?.readyAt ?? now);
-    training.push({ ship, paid: each, seconds: spec.trainSeconds, readyAt: start + spec.trainSeconds * 1000 });
+    const start = Math.max(now, out[out.length - 1]?.readyAt ?? now);
+    out.push({ ...item, readyAt: start + item.seconds * 1000 });
   }
-  return { ok: true, doc: { ...doc, econ: pay(doc.econ, spec.trainResource, each * count), training } };
+  return out;
+}
+
+/** What a wreck costs to rebuild against a new ship, in price and time (owner 2026-12-03). */
+export const REBUILD_SHARE = 0.5;
+export const rebuildCost = (doc: BaseDoc, ship: ShipType): number => Math.ceil(SHIPS[ship].trainCost[researchLevel(doc, ship) - 1]! * REBUILD_SHARE);
+
+/** The dock rebuilds ships shot down defending the base, on a line of its own. */
+export function rebuildShips(doc: BaseDoc, ship: ShipType, count: number, now: number): Done | { ok: false; code: 'BAD_COUNT' | 'NO_WRECK' | 'NO_ROOM' | 'NOT_ENOUGH' } {
+  if (!Number.isInteger(count) || count < 1) return { ok: false, code: 'BAD_COUNT' };
+  const left = (doc.wrecks?.[ship] ?? 0) - count;
+  if (left < 0) return { ok: false, code: 'NO_WRECK' };
+  const spec = SHIPS[ship];
+  if (count * spec.housing > armyRoom(doc)) return { ok: false, code: 'NO_ROOM' };
+  const each = rebuildCost(doc, ship);
+  if (doc.econ.resources[spec.trainResource] < each * count) return { ok: false, code: 'NOT_ENOUGH' };
+  return { ok: true, doc: { ...doc, econ: pay(doc.econ, spec.trainResource, each * count), wrecks: { ...doc.wrecks, [ship]: left },
+    rebuild: lineUp(doc.rebuild ?? [], { ship, paid: each, seconds: spec.trainSeconds * REBUILD_SHARE }, count, now) } };
 }
 
 /** Take a ship out of the queue: its price back, the ones after it start sooner (CoC). */
@@ -128,10 +150,11 @@ export function settleArmy(doc: BaseDoc, now: number): BaseDoc {
     d = { ...d, research: { ...d.research, [r.ship]: r.toLevel }, researching: null, army: d.army.map(lift), garrison: d.garrison.map(lift),
       repair: d.repair ? { ...d.repair, ships: d.repair.ships.map(lift) } : null };
   }
-  const ready = d.training.filter((q) => q.readyAt <= now);
-  if (ready.length > 0) {
+  for (const line of ['training', 'rebuild'] as const) {
+    const ready = (d[line] ?? []).filter((q) => q.readyAt <= now);
+    if (ready.length === 0) continue;
     const dd = d;
-    d = { ...d, training: d.training.filter((q) => q.readyAt > now), army: [...d.army, ...ready.map((q) => ({ ship: q.ship, level: researchLevel(dd, q.ship), hpLost: 0 }))] };
+    d = { ...d, [line]: (d[line] ?? []).filter((q) => q.readyAt > now), army: [...d.army, ...ready.map((q) => ({ ship: q.ship, level: researchLevel(dd, q.ship), hpLost: 0 }))] };
   }
   if (d.repair && d.repair.endsAt <= now) d = { ...d, army: [...d.army, ...d.repair.ships.map((s) => ({ ...s, hpLost: 0 }))], repair: null };
   return d;

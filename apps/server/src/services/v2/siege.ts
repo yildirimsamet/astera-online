@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm';
-import { COC_BUILDINGS, deployMask, layoutOf, lootTable, shieldAfterOwnAttack, type LayoutItem, type LootTable } from '@astera/rules/base2d';
+import { COC_BUILDINGS, deployMask, defenders, layoutOf, lootTable, shieldAfterOwnAttack, type LayoutItem, type LootTable } from '@astera/rules/base2d';
 import { validateDrops, type DropCommand } from '@astera/rules/siege2d';
 import type { Clock } from '../../clock.js';
 import type { Db, Tx } from '../../db/client.js';
@@ -42,12 +42,7 @@ export async function scoutRaid(db: Db, accountId: string, raidId: string, clock
     if (raid.status !== 'ORBIT_READY') throw new GameError('NOT_IN_ORBIT', 'The fleet is not waiting in orbit', 409);
     if (def.underAttackRaidId) throw new GameError('TARGET_BUSY', 'Someone else is attacking that base', 409);
     const doc = await settleRow(tx, def, now);
-    const bay = doc.econ.buildings.find((b) => b.type === 'GARRISON_BAY' && b.level > 0);
-    const hangar = doc.econ.buildings.find((b) => b.type === 'CLAN_HANGAR' && b.level > 0);
-    const garrisons = [
-      ...(bay && doc.garrisonPosture === 'DEFEND' && doc.garrison.length > 0 ? [{ buildingId: bay.id, ships: doc.garrison }] : []),
-      ...(hangar && doc.clanHangar.length > 0 ? [{ buildingId: hangar.id, ships: doc.clanHangar }] : []),
-    ];
+    const garrisons = defenders(doc);
     const layout = layoutOf(doc);
     const loot = lootTable(doc.econ, atk.km);
     await saveBase(tx, def, doc, now, { underAttackRaidId: raid.id });

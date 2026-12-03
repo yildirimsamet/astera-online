@@ -50,6 +50,10 @@ export interface BaseDoc {
   garrisonPosture: Posture;
   /** Ships clan-mates sent to the Clan Hangar. */
   clanHangar: ArmyShip[];
+  /** The commander's own ships shot down defending the base, for the repair dock to rebuild. */
+  wrecks?: Partial<Record<ShipType, number>>;
+  /** The repair dock's line of wrecks being rebuilt. */
+  rebuild?: TrainingItem[];
   /** Ships out flying: they keep their place in the hangars. Read from the galaxy, never stored. */
   away?: Partial<Record<ShipType, number>>;
 }
@@ -166,7 +170,7 @@ export function settleDoc(input: BaseDoc, now: number): BaseDoc {
 /** The next moment something on a settled base is done by itself; null when nothing is under way. */
 export function baseDueAt(doc: BaseDoc): number | null {
   const at = [
-    ...doc.econ.buildings.map((b) => b.upgradeEndsAt), ...doc.training.map((q) => q.readyAt),
+    ...doc.econ.buildings.map((b) => b.upgradeEndsAt), ...[...doc.training, ...(doc.rebuild ?? [])].map((q) => q.readyAt),
     doc.researching?.endsAt, doc.repair?.endsAt,
   ].filter((v) => v !== undefined);
   return at.length === 0 ? null : Math.min(...at);

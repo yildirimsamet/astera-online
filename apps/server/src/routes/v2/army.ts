@@ -30,6 +30,7 @@ export function registerV2ArmyRoutes(app: FastifyInstance): void {
   command('DELETE', '/api/v2/shipyard/queue/:index', 'TRAIN_CANCEL', (req) => ({ kind: 'CANCEL_TRAIN', ...queueParams.parse(req.params) }));
   command('POST', '/api/v2/lab/research', 'RESEARCH', (req) => ({ kind: 'RESEARCH', ...researchBody.parse(req.body) }));
   command('POST', '/api/v2/dock/repair', 'REPAIR', () => ({ kind: 'REPAIR' }));
+  command('POST', '/api/v2/dock/rebuild', 'REBUILD', (req) => ({ kind: 'REBUILD', ...trainBody.parse(req.body) }));
   command('POST', '/api/v2/garrison/move', 'GARRISON', (req) => ({ kind: 'GARRISON', ...moveBody.parse(req.body) }));
   command('POST', '/api/v2/garrison/posture', 'POSTURE', (req) => ({ kind: 'POSTURE', ...postureBody.parse(req.body) }));
 }

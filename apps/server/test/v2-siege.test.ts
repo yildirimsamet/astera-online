@@ -208,6 +208,33 @@ describe('v2 live raid: scout, commit, finish, resolve', () => {
     for (const who of [waiter, flier]) expect((await t.view(who)).doc.army).toHaveLength(1);
   });
 
+  /** Owner 2026-12-03: every ship at home that can fight rises; the dead wait as wrecks for the repair dock. */
+  it('the fleet at home takes off against the raid, and the dead leave wrecks the dock rebuilds', async () => {
+    await t.setHome(def, { army: [...Array.from({ length: 6 }, () => ({ ship: 'SNIPER' as const, level: 1, hpLost: 0 })), { ship: 'SHIELD', level: 1, hpLost: 0 }] });
+    await post(atk, 'scout');
+    const raid0 = await stored();
+    const hangars = raid0.snapshot!.garrisons.filter((g) => g.buildingId !== 'gb' && g.buildingId !== 'ch');
+    expect(hangars.flatMap((g) => g.ships)).toHaveLength(7);
+    await post(atk, 'commit', { drops: SHIELDS });
+    t.later(10 * SEC);
+    await post(atk, 'finish', { drops: [...SNIPERS, ...BOMBERS] });
+    const raid = await stored();
+    const s = createSiege({ layout: raid.snapshot!.layout, seed: raid.seed, reserve: raid.fleet.length, garrisons: raid.snapshot!.garrisons });
+    const checked = validateDrops(raid.commands, raid.fleet, deployMask(raid.snapshot!.layout));
+    if (!checked.ok) throw new Error(checked.code);
+    queueDrops(s, checked.drops);
+    while (!s.finished) stepSiege(s);
+    const after = (await t.view(def)).doc;
+    const sent = raid.snapshot!.garrisons.flatMap((g) => (g.buildingId === 'ch' ? [] : g.ships)).length;
+    const dead = Object.values(after.wrecks ?? {}).reduce((n, c) => n + c, 0);
+    expect(after.army.length + after.garrison.length + dead).toBe(sent);
+    expect(dead).toBeGreaterThan(0);
+    const lost = (Object.entries(after.wrecks ?? {}) as [ArmyShip['ship'], number][]).find(([, n]) => n > 0)!;
+    const rebuilt = await def.call('POST', '/api/v2/dock/rebuild', { ship: lost[0], count: 1 });
+    expect(rebuilt.statusCode, rebuilt.body).toBe(200);
+    expect((await t.view(def)).doc.rebuild).toHaveLength(1);
+  });
+
   it('two racing finishes settle once', async () => {
     await post(atk, 'scout');
     await post(atk, 'commit', { drops: SHIELDS });

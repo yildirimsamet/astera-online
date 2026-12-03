@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm';
-import { applyLootLoss, deployMask, lootTaken, protectionAfterDefence, trophyOffer, trophyResult, type BaseDoc } from '@astera/rules/base2d';
+import { afterDefence, applyLootLoss, deployMask, lootTaken, protectionAfterDefence, trophyOffer, trophyResult, type BaseDoc } from '@astera/rules/base2d';
 import { createSiege, fleetAfter, garrisonsAfter, queueDrops, siegeResult, stepSiege, surrender, validateDrops } from '@astera/rules/siege2d';
 import type { Tx } from '../../db/client.js';
 import { v2Bases, v2Raids } from '../../db/schema.js';
@@ -12,7 +12,7 @@ import { clearTheSky, giveBackTime, type LockedRaid, type RaidRow } from './raid
  * layout frozen at the scout, the seed, the fleet, the validated drops — it runs the same
  * deterministic siege the client ran and settles what it says: loot out of the defender and
  * onto the fleet's flight home, trophies both ways, the defender's shield, guard and comeback
- * boost, the held ships that died or came back wounded, the attackers that live (wounded). A base
+ * boost, the home fleet's dead (wrecks for the dock) and wounded, the attackers that live (wounded). A base
  * that comes under a shield by it has its sky cleared: every other fleet bound for it turns home.
  * `endTick`: the attacker surrendered there; null = no more drops, the battle plays out.
  */
@@ -32,7 +32,6 @@ export async function resolveRaid(tx: Tx, locked: LockedRaid, now: Date, endTick
   }
   const fought = siegeResult(siege);
   const survivors = fleetAfter(r.fleet, r.commands, fought);
-  const held = garrisonsAfter(siege, fought);
   const taken = lootTaken(snap.loot, fought.destroyed);
 
   const nowMs = now.getTime();
@@ -42,12 +41,8 @@ export async function resolveRaid(tx: Tx, locked: LockedRaid, now: Date, endTick
   const guard = protectionAfterDefence(nowMs, fought.percent, fought.commandCenterDestroyed);
 
   const settled = await settleRow(tx, def, now);
-  const typeOf = (id: string) => settled.econ.buildings.find((b) => b.id === id)?.type;
-  let doc: BaseDoc = { ...settled, econ: { ...applyLootLoss(settled.econ, taken), boostUntil: Math.max(settled.econ.boostUntil, guard.boostUntil ?? 0) } };
-  for (const g of held) {
-    if (typeOf(g.buildingId) === 'GARRISON_BAY') doc = { ...doc, garrison: g.ships };
-    if (typeOf(g.buildingId) === 'CLAN_HANGAR') doc = { ...doc, clanHangar: g.ships };
-  }
+  const defended = afterDefence(settled, snap.garrisons, garrisonsAfter(siege, fought));
+  const doc: BaseDoc = { ...defended, econ: { ...applyLootLoss(settled.econ, taken), boostUntil: Math.max(settled.econ.boostUntil, guard.boostUntil ?? 0) } };
   await saveBase(tx, def, doc, now, {
     trophies: defTrophies, underAttackRaidId: null, shieldUntil: max(def.shieldUntil, guard.shieldUntil), guardUntil: max(def.guardUntil, guard.guardUntil),
   });

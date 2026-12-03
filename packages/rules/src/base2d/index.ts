@@ -9,6 +9,7 @@ export * from './trophies.js';
 export { SHIP_TYPES, SHIPS, researchStep, shipStatMultipliers, housingOf, armyCapacity, clanHangarCapacity, garrisonCapacity, type ShipType, type ShipSpec } from './ships.js';
 export * from './doc.js';
 export * from './army.js';
+export * from './defence.js';
 export * from './ops.js';
 export * from './probe.js';
 export * from './templates.js';
