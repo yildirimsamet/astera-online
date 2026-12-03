@@ -721,27 +721,29 @@ export function SiteRow({ art, title, sub, count = 1, progress, time, price, act
 }
 
 type SiteTagProps =
-  | { kind: 'collect'; resource: keyof typeof COST_ART; label: string; fill?: number; full?: string | undefined; onPress: () => void }
+  | { kind: 'collect'; resource: keyof typeof COST_ART; label: string; full?: boolean; onPress: () => void }
   | { kind: 'blocked'; resource: keyof typeof COST_ART; text: string }
   | { kind: 'alert'; text: string }
   | { kind: 'idle'; glyph: GlyphId; text: string }
-  | { kind: 'job'; progress: number; time: string; label: string; art?: string | undefined; soon?: boolean }
+  | { kind: 'job'; progress: number; time: string; label: string; art?: string | undefined; glyph?: GlyphId; soon?: boolean }
   | { kind: 'title'; name: string; level?: string | undefined }
   | { kind: 'up'; label: string }
   | { kind: 'note'; text: string };
 
 /**
- * OVER A BUILDING'S ROOF, in the world: what waits to be collected (a press brings it in; the ring round
- * its coin is how full the collector is), stock with nowhere to go, a full store, a yard with nothing to
- * do, a job and its clock, the chosen thing's name. Colour never says it alone. A press stays here: the
- * ground under it never hears it; what is no press lets the tap through.
+ * OVER A BUILDING'S ROOF, in the world (owner 2026-12-03: as few words as possible; seen, never glaring):
+ * what waits to be collected is a bubble in the ground's own tone with only the resource in it (a press
+ * brings it in; a full collector's bubble turns warm and bobs); stock with nowhere to go is a stopped
+ * bubble; a full store is the one written tag, small on smoked glass; a yard with nothing to do is its
+ * tool alone; a job is its tool, its clock and a thin bar. Every wordless mark is read aloud. A press
+ * stays here: the ground under it never hears it; what is no press lets the tap through.
  */
 export function SiteTag(props: SiteTagProps) {
   switch (props.kind) {
     case 'note': return <span className="gk-site gk-site--note gk-label">{props.text}</span>;
     case 'up': return <span className="gk-site gk-site--up" role="img" aria-label={props.label}><Glyph id="up" /></span>;
-    case 'alert': return <span className="gk-site gk-site--alert gk-label"><Glyph id="warn" />{props.text}</span>;
-    case 'idle': return <span className="gk-site gk-site--idle gk-label"><Glyph id={props.glyph} />{props.text}</span>;
+    case 'alert': return <span className="gk-site gk-site--alert gk-label">{props.text}</span>;
+    case 'idle': return <span className="gk-site gk-site--idle" role="img" aria-label={props.text}><Glyph id={props.glyph} /></span>;
     case 'title':
       return (
         <span className="gk-site gk-site--title">
@@ -751,16 +753,15 @@ export function SiteTag(props: SiteTagProps) {
       );
     case 'blocked':
       return (
-        <span className="gk-site gk-site--blocked">
-          <span className="gk-site__coin"><img src={COST_ART[props.resource]} alt="" draggable={false} /><Glyph id="block" className="gk-site__bar" /></span>
-          <span className="gk-label">{props.text}</span>
+        <span className="gk-site gk-site--blocked" role="img" aria-label={props.text}>
+          <span className="gk-site__coin"><img src={COST_ART[props.resource]} alt="" draggable={false} /></span>
         </span>
       );
     case 'job': {
       const percent = Math.round(Math.min(1, Math.max(0, props.progress)) * 100);
       return (
         <span className="gk-site gk-site--job" {...(props.soon ? { 'data-soon': '' } : {})}>
-          {props.art !== undefined && <img className="gk-site__art" src={props.art} alt="" draggable={false} />}
+          {props.art !== undefined ? <img className="gk-site__art" src={props.art} alt="" draggable={false} /> : <Glyph id={props.glyph ?? 'repair'} />}
           <span className="gk-num">{props.time}</span>
           <span className="gk-site__track" role="progressbar" aria-label={props.label} aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}>
             <span style={{ width: `${String(percent)}%` }} />
@@ -768,15 +769,12 @@ export function SiteTag(props: SiteTagProps) {
         </span>
       );
     }
-    case 'collect': {
-      const fill: CssVars = { '--fill': Math.round(Math.min(1, Math.max(0, props.fill ?? 1)) * 100) / 100 };
+    case 'collect':
       return (
-        <button type="button" className="gk-site gk-site--collect" aria-label={props.label} style={fill} {...(props.full ? { 'data-full': '' } : {})} data-resource={props.resource}
+        <button type="button" className="gk-site gk-site--collect" aria-label={props.label} {...(props.full ? { 'data-full': '' } : {})} data-resource={props.resource}
           onPointerDown={(e) => { e.stopPropagation(); }} onClick={props.onPress}>
           <span className="gk-site__coin"><img src={COST_ART[props.resource]} alt="" draggable={false} /></span>
-          {props.full && <span className="gk-label">{props.full}</span>}
         </button>
       );
-    }
   }
 }

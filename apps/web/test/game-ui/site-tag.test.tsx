@@ -21,14 +21,18 @@ describe('SiteTag', () => {
     expect(under).not.toHaveBeenCalled();
   });
 
-  it('a full one says so in words as well as colour', () => {
-    render(<SiteTag kind="collect" resource="alloy" full="Dolu" label="Topla" onPress={() => undefined} />);
-    expect(screen.getByText('Dolu')).toBeTruthy();
+  it('a bubble shows only the resource; a full one is marked and read aloud, never written (owner 2026-12-03)', () => {
+    const { container } = render(<SiteTag kind="collect" resource="alloy" full label="Topla: 500 alaşım, Dolu" onPress={() => undefined} />);
+    expect(container.textContent).toBe('');
+    expect(container.querySelectorAll('img')).toHaveLength(1);
+    expect(container.querySelector('[data-full]')).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Topla: 500 alaşım, Dolu' })).toBeTruthy();
   });
 
-  it('a job shows how far it is and the time left', () => {
-    render(<SiteTag kind="job" progress={0.25} time="12 sn" label="Yükseltiliyor" />);
-    expect(screen.getByText('12 sn')).toBeTruthy();
+  it('a job shows its tool, the time left and how far it is: no other words', () => {
+    const { container } = render(<SiteTag kind="job" progress={0.25} time="12 sn" label="Yükseltiliyor" />);
+    expect(container.textContent).toBe('12 sn');
+    expect(container.querySelectorAll('svg')).toHaveLength(1);
     expect(screen.getByRole('progressbar', { name: 'Yükseltiliyor' }).getAttribute('aria-valuenow')).toBe('25');
   });
 
@@ -37,22 +41,24 @@ describe('SiteTag', () => {
     expect(screen.getByText('Dolu')).toBeTruthy();
   });
 
-  it('a stock draws how full the collector is round its coin', () => {
-    const { container } = render(<SiteTag kind="collect" resource="alloy" fill={0.4} label="Topla" onPress={() => undefined} />);
-    expect(container.querySelector<HTMLElement>('.gk-site--collect')?.style.getPropertyValue('--fill')).toBe('0.4');
-  });
-
-  it('a blocked one says why, and is no press: the building under it takes the tap', () => {
-    render(<SiteTag kind="blocked" resource="alloy" text="Depo dolu" />);
-    expect(screen.getByText('Depo dolu')).toBeTruthy();
+  it('a blocked one is a stopped bubble read aloud, no words, and no press: the building under it takes the tap', () => {
+    const { container } = render(<SiteTag kind="blocked" resource="alloy" text="Depo dolu" />);
+    expect(container.textContent).toBe('');
+    expect(screen.getByRole('img', { name: 'Depo dolu' })).toBeTruthy();
     expect(screen.queryByRole('button')).toBeNull();
   });
 
-  it('an idle yard and a full store say it in words beside their mark', () => {
-    const { container } = render(<><SiteTag kind="idle" glyph="rocket" text="Boşta" /><SiteTag kind="alert" text="Dolu" /></>);
-    expect(screen.getByText('Boşta')).toBeTruthy();
-    expect(screen.getByText('Dolu')).toBeTruthy();
-    expect(container.querySelectorAll('svg').length).toBe(2);
+  it('an idle yard is its tool alone, read aloud', () => {
+    const { container } = render(<SiteTag kind="idle" glyph="rocket" text="Boşta" />);
+    expect(container.textContent).toBe('');
+    expect(screen.getByRole('img', { name: 'Boşta' })).toBeTruthy();
+    expect(container.querySelectorAll('svg')).toHaveLength(1);
+  });
+
+  it('a full store is the one written tag: a small word, no warning sign', () => {
+    const { container } = render(<SiteTag kind="alert" text="Dolu" />);
+    expect(container.textContent).toBe('Dolu');
+    expect(container.querySelector('svg')).toBeNull();
   });
 
   it('the chosen thing’s name and level', () => {
@@ -65,6 +71,12 @@ describe('SiteTag', () => {
     const { container } = render(<SiteTag kind="job" progress={0.98} time="4 sn" label="Yükseltiliyor" soon art="/x.webp" />);
     expect(container.querySelector('[data-soon]')).not.toBeNull();
     expect(container.querySelector('img')?.getAttribute('src')).toBe('/x.webp');
+    expect(container.querySelector('svg')).toBeNull();
+  });
+
+  it('a job names its own tool (the lab its flask)', () => {
+    const { container } = render(<SiteTag kind="job" progress={0.5} time="1 dk" label="Çalışıyor" glyph="flask" />);
+    expect(container.querySelector('svg')).not.toBeNull();
   });
 
   it('what can be raised now wears an arrow, read aloud', () => {

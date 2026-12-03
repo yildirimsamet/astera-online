@@ -94,8 +94,8 @@ function Mark({ mark, now, onCollect }: { mark: SiteMark; now: number; onCollect
     case 'collect':
       return (
         <div ref={box}>
-          <SiteTag kind="collect" resource={NAMES[mark.resource]} fill={mark.fill} full={mark.full ? t('base2.site.full') : undefined}
-            label={t('base2.site.collect', { amount: full(mark.amount), resource: t(`vocabulary.resource.${NAMES[mark.resource]}`) })}
+          <SiteTag kind="collect" resource={NAMES[mark.resource]} full={mark.full}
+            label={[t('base2.site.collect', { amount: full(mark.amount), resource: t(`vocabulary.resource.${NAMES[mark.resource]}`) }), ...(mark.full ? [t('base2.site.full')] : [])].join(', ')}
             onPress={() => { if (box.current) onCollect(box.current.getBoundingClientRect()); }} />
         </div>
       );
@@ -106,6 +106,7 @@ function Mark({ mark, now, onCollect }: { mark: SiteMark; now: number; onCollect
       const left = Math.max(0, mark.endsAt - now);
       return (
         <SiteTag kind="job" progress={mark.totalMs > 0 ? 1 - left / mark.totalMs : 0} time={countdown(timeLeft(left))} soon={left <= SOON_MS} art={mark.ship ? shipArt(mark.ship) : undefined}
+          glyph={mark.what === 'UPGRADE' || mark.what === 'CLEAR' ? 'repair' : 'flask'}
           label={t(mark.what === 'UPGRADE' ? 'base2.site.building' : mark.what === 'CLEAR' ? 'base2.site.clearing' : 'base2.site.working')} />
       );
     }

@@ -475,14 +475,15 @@ function MenuParts() {
       <TileGrid>
         <SiteRow art="/assets/v2base/icons/COMMAND_CENTER_1.webp" title="Komuta Merkezi" sub="Seviye 4 → 5" progress={0.4} time="2 sa 10 dk" action={<GameButton tone="self" size="sm" onPress={noop}>Bitir</GameButton>} onPress={noop} />
         <SiteRow art="/assets/v2base/icons/ALLOY_REFINERY_2.webp" title="Alaşım Rafinerisi" sub="Seviye 4 → 5" count={5} price={<CostLine cost={{ alloy: 0, crystal: 5000 }} />} onPress={noop} />
-        <SiteTag kind="collect" resource="alloy" fill={0.45} label="Topla: 500 alaşım" onPress={noop} />
-        <SiteTag kind="collect" resource="crystal" full="Dolu" label="Topla: 1.000 kristal" onPress={noop} />
+        <SiteTag kind="collect" resource="alloy" label="Topla: 500 alaşım" onPress={noop} />
+        <SiteTag kind="collect" resource="crystal" full label="Topla: 1.000 kristal, Dolu" onPress={noop} />
         <SiteTag kind="note" text="Seviye 5!" />
         <SiteTag kind="blocked" resource="alloy" text="Depo dolu" />
         <SiteTag kind="alert" text="Dolu" />
         <SiteTag kind="idle" glyph="rocket" text="Boşta" />
         <SiteTag kind="title" name="Tabya Kulesi" level="Seviye 4" />
-        <SiteTag kind="job" progress={0.4} time="12 sn" label="Yükseltiliyor" />
+        <SiteTag kind="job" progress={0.4} time="5 sa 59 dk" label="Yükseltiliyor" />
+        <SiteTag kind="job" progress={0.7} time="2 dk" label="Araştırılıyor" glyph="flask" />
         <ShopTile tile="ALLOY_STORAGE" art="/assets/v2base/icons/ALLOY_STORAGE.webp" name="Alaşım Deposu" count="0/1"
           cost={<CostLine cost={{ alloy: 300, crystal: 0 }} />} onPress={noop} />
         <ShopTile tile="MORTAR" art="/assets/v2base/icons/MORTAR.webp" name="Plazma Havanı" count="0/0"
