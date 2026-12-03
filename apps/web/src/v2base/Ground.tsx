@@ -2,6 +2,7 @@ import { useFrame, useLoader, useThree, type ThreeEvent } from '@react-three/fib
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { GRID } from '@astera/rules/base2d';
+import { GROUNDS } from './spriteArt.generated.js';
 import { TERRAIN_HALF, mineralsAt, noise2, octaves, ramp } from './terrain.js';
 
 /**
@@ -209,7 +210,52 @@ function platesTexture(): THREE.CanvasTexture {
   return texture;
 }
 
+/** The field's floor: the painted one once it is made (`GROUND_FIELD`), else the drawn plates. */
 export function FieldPlates() {
+  return GROUNDS.includes('GROUND_FIELD') ? <PaintedField /> : <DrawnPlates />;
+}
+
+/** Tiles one picture of the painted floor covers (mirrored at its edges, so no seam shows). */
+const FIELD_SPAN = 14;
+const FIELD_ART = '/assets/v2base/art/GROUND_FIELD.webp';
+
+/** A round fade, opaque over the field, gone a few tiles past it: the painted floor melts into the dust. */
+function fieldFade(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 256;
+  const g = canvas.getContext('2d');
+  if (g) {
+    const fade = g.createRadialGradient(128, 128, 128 * 0.62, 128, 128, 128);
+    fade.addColorStop(0, '#fff');
+    fade.addColorStop(1, '#000');
+    g.fillStyle = fade;
+    g.fillRect(0, 0, 256, 256);
+  }
+  return new THREE.CanvasTexture(canvas);
+}
+
+function PaintedField() {
+  const source = useLoader(THREE.TextureLoader, FIELD_ART);
+  const size = GRID.size + 12;
+  const [map, fade] = useMemo(() => {
+    const t = source.clone();
+    t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping;
+    t.repeat.set(size / FIELD_SPAN, size / FIELD_SPAN);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 8;
+    t.needsUpdate = true;
+    return [t, fieldFade()];
+  }, [source, size]);
+  useLayoutEffect(() => () => { map.dispose(); fade.dispose(); }, [map, fade]);
+  return (
+    <mesh renderOrder={LAYER.plates} rotation-x={-Math.PI / 2} raycast={() => undefined}>
+      <planeGeometry args={[size, size]} />
+      <meshLambertMaterial map={map} alphaMap={fade} {...FLAT} />
+    </mesh>
+  );
+}
+
+function DrawnPlates() {
   const texture = useMemo(platesTexture, []);
   useLayoutEffect(() => () => { texture.dispose(); }, [texture]);
   return (

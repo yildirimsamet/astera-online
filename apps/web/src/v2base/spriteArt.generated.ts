@@ -15,3 +15,5 @@ export const SPRITES = {
   CRYSTAL_EXTRACTOR: {"sheet": [1168, 252], "cell": [292, 252], "foot": [146, 158], "half": 150, "frames": {"T1": [0, 0, 135], "T2": [292, 0, 153], "T3": [584, 0, 141], "RUIN": [876, 0, 88]}},
   OBSTACLES: {"sheet": [714, 388], "cell": [238, 194], "foot": [118, 182], "half": 50, "frames": {"DEBRIS": [0, 0, 126], "WRECK": [238, 0, 115], "ICE_SHARD": [476, 0, 141], "SPORE": [0, 194, 121], "ASTEROID": [238, 194, 170]}},
 } as const satisfies Record<string, SpriteSheet>;
+/** The painted floors made so far (`art/<name>.webp`). */
+export const GROUNDS: readonly string[] = [];

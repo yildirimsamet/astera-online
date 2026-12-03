@@ -20,6 +20,8 @@
   --gk-ink-3: #95a3c1; /* 4.5:1 on the lit plate faces of the navy (kit audit, 2026-11-14) */
   --gk-outline: #02040a;
   --gk-scrim: #02040acc;
+  /* The moon's dust in shadow: the curtain over an arriving fleet (DustCurtain). */
+  --gk-dust-deep: #1a1612;
 
   /* navy metal and glass (owner 2026-11-14, "Gözlemevi", in place of 2026-11-12's graphite):
      the v2 ground carried onto the plates, so a panel on the kit and a v2 page under it are

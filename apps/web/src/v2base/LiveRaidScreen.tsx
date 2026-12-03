@@ -7,6 +7,7 @@ import { useApi } from '../api/context.js';
 import { keys } from '../api/keys.js';
 import type { RaidView } from '../api/v2Schemas.js';
 import { ContextCard, CostLine, GameButton, StatusChip, UnitBay } from '../game-ui/index.js';
+import { ArrivalCurtain } from './sceneReady.js';
 import { haptic } from '../lib/haptics.js';
 import { full } from '../lib/format.js';
 import { playSound } from '../lib/sound.js';
@@ -46,11 +47,14 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
   const started = useRef(false);
   const lastSent = useRef(0);
   const scoutAt = useRef(0);
+  /** When the curtain parted: the shown scout time starts here (the server's window, from `scoutAt`, is longer). */
+  const seenAt = useRef(0);
   const [phase, setPhase] = useState<Phase>('LOADING');
   const [, setFrame] = useState(0);
   const [result, setResult] = useState<RaidView | null>(null);
   const [gone, setGone] = useState<string | null>(null);
   const [clock, setClock] = useState(() => Date.now());
+  const seen = useCallback(() => { seenAt.current = Date.now(); setClock(seenAt.current); }, []);
   /** CoC: the red zone shows while choosing the first drop, and flashes when a drop lands in it. */
   const [flash, setFlash] = useState(false);
   useEffect(() => {
@@ -123,7 +127,7 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
     return () => { window.clearInterval(timer); };
   }, [phase, api, raid.id, onRefused, finish]);
 
-  const scoutLeft = Math.max(0, SCOUT_S - Math.floor((clock - scoutAt.current) / 1000));
+  const scoutLeft = seenAt.current === 0 ? SCOUT_S : Math.max(0, SCOUT_S - Math.floor((clock - seenAt.current) / 1000));
   useEffect(() => {
     if (phase !== 'SCOUT' || clock - scoutAt.current < SCOUT_GRACE_S * 1000) return;
     setGone(t('base2.live.expired'));
@@ -220,6 +224,7 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
           )}
         </div>
       )}
+      <ArrivalCurtain onReady={seen} />
       {phase === 'RESULT' && result?.result && <RaidEnd outcome={outcomeOf(result.result)} onDone={onDone} />}
       {(phase === 'SETTLING' || phase === 'GONE' || (phase === 'RESULT' && !result?.result)) && (
         <div className="v2-shell__card">

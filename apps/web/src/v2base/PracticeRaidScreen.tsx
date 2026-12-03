@@ -2,6 +2,7 @@ import { Suspense, useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ShipType } from '@astera/rules/base2d';
 import { GameButton, StatusChip, UnitBay } from '../game-ui/index.js';
+import { ArrivalCurtain } from './sceneReady.js';
 import { haptic } from '../lib/haptics.js';
 import { playSound } from '../lib/sound.js';
 import { countdown } from '../lib/time.js';
@@ -79,6 +80,7 @@ export function PracticeRaidScreen({ onRefused, onDone }: { onRefused: (r: Refus
           )}
         </div>
       )}
+      <ArrivalCurtain />
       {over && <RaidEnd outcome={outcomeOf({ stars, percent: score?.percent ?? 0 })} trophies={false} onDone={onDone} />}
     </div>
   );

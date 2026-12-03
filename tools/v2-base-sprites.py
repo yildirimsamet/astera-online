@@ -248,7 +248,29 @@ def icons(out):
             square.resize((192, 192), Image.LANCZOS).save(os.path.join(folder, icon + '.webp'), quality=88, method=6)
 
 
+def grounds():
+    """The painted floors (GROUND_FIELD: the levelled base floor; GROUND_WILD: the land around it): straight-down
+    textures, kept square, evened out so one tile of it does not show a bright corner when repeated."""
+    found = []
+    for name in ('GROUND_FIELD', 'GROUND_WILD'):
+        raw = os.path.join(ART, 'raw', f'{name}.jpg')
+        if not os.path.exists(raw):
+            continue
+        found.append(name)
+        img = Image.open(raw).convert('RGB')
+        side = min(img.size)
+        img = img.crop(((img.width - side) // 2, (img.height - side) // 2, (img.width + side) // 2, (img.height + side) // 2)).resize((1024, 1024), Image.LANCZOS)
+        a = np.asarray(img).astype(np.float32)
+        # Flatten the light: divide by a very blurred copy, keep the mean, so the repeat has no hot spot.
+        low = np.asarray(img.filter(ImageFilter.GaussianBlur(160))).astype(np.float32) + 1.0
+        a = a / low * low.mean(axis=(0, 1))
+        Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), 'RGB').save(os.path.join(OUT, name + '.webp'), quality=86, method=6)
+        print(name, os.path.getsize(os.path.join(OUT, name + '.webp')) // 1024, 'KB')
+    return found
+
+
 def main():
+    floors = grounds()
     out = {}
     tiers = ('T1', 'T2', 'T3', 'RUIN')
     for name, size in (('COMMAND_CENTER', 4), ('ALLOY_REFINERY', 3), ('CRYSTAL_EXTRACTOR', 3), ('DEUTERIUM_DRILL', 3), ('SHIPYARD', 3), ('FLEET_HANGAR', 4),
@@ -300,6 +322,8 @@ def main():
     for n, s in out.items():
         lines.append(f'  {n}: {json.dumps(s)},')
     lines.append('} as const satisfies Record<string, SpriteSheet>;')
+    lines.append('/** The painted floors made so far (`art/<name>.webp`). */')
+    lines.append(f'export const GROUNDS: readonly string[] = {json.dumps(floors)};')
     open(os.path.join(WEB, 'src', 'v2base', 'spriteArt.generated.ts'), 'w').write('\n'.join(lines) + '\n')
     for n, s in out.items():
         print(n, s['sheet'], s['cell'], s['foot'], os.path.getsize(os.path.join(OUT, n + '.webp')) // 1024, 'KB')
