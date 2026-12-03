@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { GRID } from '@astera/rules/base2d';
-import { ROCK_KINDS, TERRAIN_HALF, borderRocks, mineralsAt, rimFade, rockQuads, rockTint, spriteOf, viewClamp, viewHalf, zoomRange, glide, tagScale } from '../src/v2base/terrain.js';
+import { LAND_PX } from '../src/v2base/spriteArt.generated.js';
+import { ROCK_KINDS, TERRAIN_HALF, borderRocks, edgeLamps, isRockKind, mineralsAt, rimFade, rockQuads, rockTint, spriteOf, viewClamp, viewHalf, zoomRange, glide, tagScale } from '../src/v2base/terrain.js';
 
 /**
  * v2 STEP 5.4 (notebook 10.8; owner 2026-12-02 "uzay boşluğunda duruyor gibi olmamalı… alanın
@@ -57,9 +58,24 @@ describe('v2 base terrain: the camera stays over land', () => {
 describe('v2 base terrain: the land round the field', () => {
   const rocks = borderRocks(7);
 
-  it('is moon rock only: no plant, no tree', () => {
-    expect(Object.keys(ROCK_KINDS).sort()).toEqual(['BOULDER', 'CLUSTER', 'CRATER', 'MOUNTAIN', 'SPIRE']);
-    expect(new Set(rocks.map((r) => r.kind)).size).toBe(5);
+  it('is rock and crystal only: no plant, no tree', () => {
+    expect(Object.keys(ROCK_KINDS).sort()).toEqual(['BOULDER', 'CLUSTER', 'CRATER', 'CRYSTAL', 'MOUNTAIN', 'SPIRE']);
+    expect(new Set(rocks.map((r) => r.kind)).size).toBe(6);
+  });
+
+  it('crystals are rare, and keep their own light whatever ground they stand on (owner 2026-12-03: a sci-fi planet)', () => {
+    const crystals = rocks.filter((r) => r.kind === 'CRYSTAL');
+    expect(crystals.length).toBeGreaterThan(5);
+    expect(crystals.length).toBeLessThan(rocks.length * 0.12);
+    for (const r of crystals) expect(rockTint(r)).toEqual([1, 1, 1]);
+  });
+
+  it('every picture is inside the painted atlas', () => {
+    const [w, h] = LAND_PX;
+    for (const kind of Object.keys(ROCK_KINDS).filter(isRockKind)) for (let art = 0; art < ROCK_KINDS[kind].art.length; art++) {
+      const [x, y, pw, ph] = spriteOf({ kind, art });
+      expect(x >= 0 && y >= 0 && x + pw <= w && y + ph <= h, `${kind} ${String(art)}`).toBe(true);
+    }
   });
 
   it('never draws over the field, even the tall ones in front of it, and stays on the land', () => {
@@ -122,7 +138,7 @@ describe('v2 land: more than one grey (owner 2026-12-03)', () => {
 
   it('a rock wears the colour of the ground it stands on', () => {
     const rocks = borderRocks(7);
-    const tints = rocks.map((r) => rockTint(r));
+    const tints = rocks.filter((r) => r.kind !== 'CRYSTAL').map((r) => rockTint(r));
     for (const t of tints) for (const c of t) { expect(c).toBeGreaterThan(0.2); expect(c).toBeLessThanOrEqual(1.1); }
     const red = tints.filter((t) => t[0] > t[2] * 1.15).length;
     const blue = tints.filter((t) => t[2] > t[0] * 1.08).length;
@@ -166,5 +182,19 @@ describe('v2 field floor: it melts into the dust at a square rim', () => {
     const corner = 0.66;
     expect(fade(corner, corner)).toBe(1);
     expect(Math.hypot(corner, corner)).toBeGreaterThan(0.88);
+  });
+});
+
+describe('v2 edge lamps (owner 2026-12-03: small neons, a sci-fi planet)', () => {
+  it('stand on the outline of the land that can be built on, evenly, on every side', () => {
+    const lamps = edgeLamps();
+    const lo = GRID.buildMin - FIELD;
+    const hi = GRID.buildMax + 1 - FIELD;
+    for (const l of lamps) expect(l.along === 'x' ? [lo, hi] : [lo, hi], `${String(l.x)},${String(l.z)}`).toContain(l.along === 'x' ? l.z : l.x);
+    const side = (pick: (l: { x: number; z: number; along: 'x' | 'z' }) => boolean) => lamps.filter(pick).length;
+    const counts = [side((l) => l.along === 'x' && l.z === lo), side((l) => l.along === 'x' && l.z === hi), side((l) => l.along === 'z' && l.x === lo), side((l) => l.along === 'z' && l.x === hi)];
+    expect(new Set(counts).size).toBe(1);
+    expect(counts[0]).toBeGreaterThan(6);
+    expect(lamps.length).toBeLessThan(80);
   });
 });

@@ -6,7 +6,7 @@ import { groupByNode, nearestTile, phaseOf, reachOf, worldToTile, type SceneItem
 import { CameraRig, type Focus } from './CameraRig.js';
 import { KIT_FX } from './kitModels.js';
 import { Footprint, MARK, Reach } from './FlatMarks.js';
-import { FieldPlates, GridLines, GroundPlane, LAYER } from './Ground.js';
+import { EdgeLamps, FieldPlates, GridLines, GroundPlane, LAYER } from './Ground.js';
 import type { Motion } from './machines.js';
 import { SpriteLayer, maskAt, type SpriteLive } from './SpriteLayer.js';
 import { lookOf, pickItem, roofOf } from './spriteModel.js';
@@ -19,7 +19,7 @@ import { WallField } from './WallField.js';
  * the field's diagonal at the isometric angle; one finger pans over the ground, two pinch.
  * Every kit node is one instanced draw. A tap (a press that barely moved) reports its tile.
  */
-const ROCKS = '/assets/v2base/moon-rocks.webp';
+const ROCKS = '/assets/v2base/art/LAND.webp';
 const TAP_SLOP_PX = 8;
 /** One land for every base for now; a base's own seed later (each its own corner of the planet). */
 const LAND_SEED = 7;
@@ -71,12 +71,13 @@ export function BaseScene({ items, selected = null, alsoSelected = [], flagged =
       <Sun />
       <Suspense fallback={null}><Ground onTapTile={onTapTile} edgeTaps={edgeTaps} ghost={ghost} selected={selected} onGhostDrag={onGhostDrag} onGrab={onGrab} /></Suspense>
       <FieldPlates />
+      <EdgeLamps />
       {held && <GridLines />}
       <Suspense fallback={null}>
         <Land seed={LAND_SEED} />
       </Suspense>
       <Slabs items={models} />
-      <WallField items={items} />
+      <Suspense fallback={null}><WallField items={items} /></Suspense>
       {selected && !held && <Footprint x={selected.wx} z={selected.wz} size={selected.size} color={MARK.self} fill={0.22} arrows={onGrab !== undefined} />}
       {!held && alsoSelected.map((a) => <Footprint key={a.id} x={a.wx} z={a.wz} size={a.size} color={MARK.self} fill={0.22} />)}
       {flagged.map((a) => <Footprint key={`bad:${a.id}`} x={a.wx} z={a.wz} size={a.size} color={MARK.bad} fill={0.45} />)}

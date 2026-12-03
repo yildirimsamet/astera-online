@@ -22,12 +22,12 @@
   --gk-scrim: #02040acc;
   /* The moon's dust in shadow: the curtain over an arriving fleet (DustCurtain). */
   --gk-dust-deep: #1a1612;
-  /* Marks over the base's roofs (owner 2026-12-03): the collect bubble in the dust's own tone, warm when
+  /* Marks over the base's roofs (owner 2026-12-03): the collect pin in the ground's own slate, amber when
      its collector is full; the rare written tag and the clock on smoked glass. */
-  --gk-bubble: #c9bea9;
-  --gk-bubble-edge: #3d3329;
-  --gk-bubble-full: #e8a040;
-  --gk-tag-smoke: #120e0a99;
+  --gk-bubble: #9aa4b3;
+  --gk-bubble-edge: #1b2029;
+  --gk-bubble-full: #e89a35;
+  --gk-tag-smoke: #0a0d1499;
 
   /* navy metal and glass (owner 2026-11-14, "Gözlemevi", in place of 2026-11-12's graphite):
      the v2 ground carried onto the plates, so a panel on the kit and a v2 page under it are

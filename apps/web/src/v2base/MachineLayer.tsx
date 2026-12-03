@@ -35,13 +35,11 @@ const UNTOUCHED = { pointerEvents: 'none' } as const;
 
 export interface TitleMark { item: SceneItem; name: string; level: string | null }
 
-export function MachineLayer({ machines, marks, raised, ready, title, items, now, onCollect }: {
+export function MachineLayer({ machines, marks, raised, title, items, now, onCollect }: {
   machines: readonly Machine[];
   marks: ReadonlyMap<string, SiteMark>;
   /** Just reached a new level: its name stands over the roof for a moment. */
   raised: readonly Raised[];
-  /** What can be raised now and is worth it: an arrow. */
-  ready: ReadonlySet<string>;
   /** The chosen thing's name, over its roof. */
   title: TitleMark | null;
   items: readonly SceneItem[];
@@ -67,7 +65,7 @@ export function MachineLayer({ machines, marks, raised, ready, title, items, now
         const up = raised.find((r) => r.id === item.id && said.has(r.id));
         const mark = marks.get(item.id);
         const named = title?.item.id === item.id ? title : null;
-        if (!up && !mark && !named && !ready.has(item.id)) return null;
+        if (!up && !mark && !named) return null;
         return (
           <Html key={item.id} pointerEvents="none" style={UNTOUCHED} position={[item.wx, roofOf(item), item.wz]} zIndexRange={named ? [4, 3] : up ? [3, 2] : [1, 0]}>
             <div className={`v2-tag${up ? ' v2-tag--raised' : ''}`}>
@@ -75,8 +73,7 @@ export function MachineLayer({ machines, marks, raised, ready, title, items, now
                 : (
                   <>
                     {named && <SiteTag kind="title" name={named.name} level={named.level ?? undefined} />}
-                    {mark ? <Mark mark={mark} now={now} onCollect={(box) => { onCollect(item.id, box); }} />
-                      : !named && ready.has(item.id) && <SiteTag kind="up" label={t('base2.site.ready')} />}
+                    {mark && <Mark mark={mark} now={now} onCollect={(box) => { onCollect(item.id, box); }} />}
                   </>
                 )}
             </div>

@@ -11,7 +11,7 @@ export const base2 = {
     open: "Info", next: "Stufe {{level}}", unlocks: "Neu mit Stufe {{level}}", tiles: "{{n}} Felder",
     stats: { hp: "Haltbarkeit", dps: "Schaden pro Sekunde", damage: "Explosionsschaden", range: "Reichweite", deadZone: "Toter Bereich", splash: "Wirkungsbereich", perHour: "Produktion pro Stunde", holds: "Fasst", housing: "Schiffsplätze", storage: { ALLOY: "Legierungskapazität", CRYSTAL: "Kristallkapazität", DEUTERIUM: "Deuteriumkapazität" } },
   },
-  site: { ready: "Kann ausgebaut werden", idle: "Frei", clearing: "Wird geräumt", raised: "Stufe {{level}}!", collect: "{{amount}} {{resource}} einsammeln", full: "Voll", storageFull: "Lager voll", building: "Ausbau", working: "In Arbeit" },
+  site: { idle: "Frei", clearing: "Wird geräumt", raised: "Stufe {{level}}!", collect: "{{amount}} {{resource}} einsammeln", full: "Voll", storageFull: "Lager voll", building: "Ausbau", working: "In Arbeit" },
   builder: { title: "Bau", working: "Drohnen im Einsatz", allIdle: "Alle Drohnen sind frei", to: "Stufe {{from}} → {{to}}", first: "Wird gebaut", finish: "Fertigstellen", next: "Was kommt als Nächstes?" },
   resource: { fullIn: "Voll in", waiting: "Wartet in Sammlern", collectors: "Sammler", stopped: "{{count}} gestoppt", nothing: "Nichts zu sammeln", collectAll: "Alles sammeln" },
   items: {

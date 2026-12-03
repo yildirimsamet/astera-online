@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { applyCommand, footprintOf, isBaseItemType, isTrap, layoutOf, settleDoc, type BaseCommand, type BaseItemType, type StoredResource } from '@astera/rules/base2d';
+import { applyCommand, footprintOf, isBaseItemType, layoutOf, settleDoc, type BaseCommand, type BaseItemType, type StoredResource } from '@astera/rules/base2d';
 import { useApi } from '../api/context.js';
 import { keys } from '../api/keys.js';
 import { Banner, Chip, ContextCard, GameButton, ResourceHud, RoundButton, StatusChip, TimerPlate, type HudResource } from '../game-ui/index.js';
@@ -35,7 +35,6 @@ import { cardOf, rowCardOf, wallRow } from './cardModel.js';
 import { draftMoves, editedDoc, layoutTrouble, type Draft } from './editModel.js';
 import { itemKey, refusalKey } from './names.js';
 import { BuilderSheet } from './BuilderSheet.js';
-import { suggestionsOf } from './buildersModel.js';
 import type { Focus } from './CameraRig.js';
 import { ResourceSheet } from './ResourceSheet.js';
 import { collectableIds } from './resourceModel.js';
@@ -63,8 +62,6 @@ const PILL = {
 } as const;
 
 const RESOURCE_NAME = { ALLOY: 'alloy', CRYSTAL: 'crystal', DEUTERIUM: 'deuterium' } as const;
-/** How many things worth raising wear an arrow at once. */
-const ARROWS = 3;
 
 const LESSONS: readonly TutorialStep[] = ['DOCK', 'TOWER', 'COLLECT', 'PRACTICE', 'KM2'];
 /** The building a lesson asks the commander to tap, marked on the base. */
@@ -174,7 +171,6 @@ export function V2Shell() {
   const machines = machinesOf(settled, now);
   const marks = new Map(marksOf(settled, machines, now).map((m) => [m.id, m.mark]));
   const news = shopNews(settled);
-  const ready = new Set(hud.builders.idle > 0 ? suggestionsOf(settled, now).filter((s) => s.ready && !marks.has(s.id) && !isTrap(s.type) && s.type !== 'ENERGY_WALL').slice(0, ARROWS).map((s) => s.id) : []);
   const stateOf = new Map(machines.map((m) => [m.id, m.state]));
   const motion = (item: SceneItem, seconds: number) => {
     const up = raised.find((r) => r.id === item.id);
@@ -295,7 +291,7 @@ export function V2Shell() {
         setSelectedId(hit?.id ?? null);
       }}>
         {parked.length > 0 && <Suspense fallback={null}><ParkedFleet parked={parked} /></Suspense>}
-        {!ghost && !draft && <Suspense fallback={null}><MachineLayer raised={raised} machines={machines} marks={marks} ready={ready} items={items} now={now} onCollect={collect}
+        {!ghost && !draft && <Suspense fallback={null}><MachineLayer raised={raised} machines={machines} marks={marks} items={items} now={now} onCollect={collect}
           title={selected ? { item: selected, name: t(`base2.items.${itemKey(selected.type)}`), level: selected.level > 0 ? t('base2.card.level', { level: selected.level }) : null } : null} /></Suspense>}
       </BaseScene>
       <header className="gk-hudbar v2-shell__bar">

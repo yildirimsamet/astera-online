@@ -683,7 +683,7 @@ function CurtainDemo() {
   const [round, setRound] = useState(0);
   return (
     <div className="grid gap-2">
-      <div className="gk-well relative h-[240px] overflow-hidden" style={{ transform: 'translateZ(0)', background: 'url(/assets/v2base/moon-ground.webp) center / 240px' }}>
+      <div className="gk-well relative h-[240px] overflow-hidden" style={{ transform: 'translateZ(0)', background: 'url(/assets/v2base/art/GROUND_FIELD.webp) center / 240px' }}>
         <DustCurtain key={round} ready />
       </div>
       <div className="flex justify-center">

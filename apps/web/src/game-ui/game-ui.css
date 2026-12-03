@@ -5726,7 +5726,8 @@ html:lang(ja) .gk-tab {
   gap: 5px;
   height: 23px;
   padding: 0 8px 0 2px;
-  border-radius: 13px;
+  /* Half sharp, like the rest of the metal (owner 2026-12-03: "hatlar çok yuvarlak değil, yarı keskin"). */
+  border-radius: 4px;
   background: linear-gradient(180deg, var(--gk-metal-2), var(--gk-metal-3));
   box-shadow: 0 0 0 1.5px var(--gk-outline), inset 0 0 0 1px color-mix(in srgb, var(--tone) 45%, transparent);
   white-space: nowrap;
@@ -5754,10 +5755,10 @@ html:lang(ja) .gk-tab {
   place-items: center;
   width: 20px;
   height: 20px;
-  border-radius: 50%;
+  border-radius: 3px;
   font-size: 14px;
   color: var(--gk-ink);
-  background: radial-gradient(circle at 50% 30%, var(--tone), var(--tone-lo));
+  background: linear-gradient(180deg, var(--tone), var(--tone-lo));
   box-shadow: 0 0 0 1.5px var(--gk-outline), inset 0 1px 0 color-mix(in srgb, var(--gk-ink) 45%, transparent);
 }
 .gk-status__value {
@@ -18303,57 +18304,52 @@ html[data-hud-stage="2"] [data-dock] {
 .gk-bshop__name { font-size: var(--gk-t-small); font-weight: 600; line-height: 1.15; }
 .gk-bshop__price { min-height: 18px; font-size: var(--gk-t-small); }
 
-/* A building's roof tag (SiteTag), in the world over the base (owner 2026-12-03): few words, seen but never
-   glaring. A collect bubble is the dust's own tone with a tail to its roof; the rare written tag, the idle
-   tool and the clock sit on smoked glass; the arrow is small. */
+/* A building's roof tag (SiteTag), in the world over the base (owner 2026-12-03): few words, small, still,
+   seen but never glaring; cut corners, not round ones. A collect pin is the ground's own tone and points at
+   its roof (a full collector's is amber and larger: never by colour alone); the rare written tag, the idle
+   tool and the clock sit on smoked glass. */
 .gk-site { display: inline-flex; align-items: center; justify-self: center; align-self: center; width: max-content; white-space: nowrap; user-select: none; }
 .gk-site__coin {
-  position: relative; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%;
-  border: 2px solid var(--gk-bubble-edge); background: var(--gk-bubble); box-shadow: 0 2px 0 var(--gk-tag-smoke);
+  --pin: polygon(5px 0, calc(100% - 5px) 0, 100% 5px, 100% 19px, calc(100% - 5px) 24px, calc(50% + 4px) 24px, 50% 100%, calc(50% - 4px) 24px, 5px 24px, 0 19px, 0 5px);
+  position: relative; display: grid; justify-items: center; align-items: start; width: 26px; height: 29px; padding-top: 3.5px;
+  background: var(--gk-bubble-edge); clip-path: var(--pin);
 }
-.gk-site__coin::after {
-  content: ''; position: absolute; left: 50%; bottom: -5px; width: 7px; height: 7px; background: inherit;
-  border-right: 2px solid var(--gk-bubble-edge); border-bottom: 2px solid var(--gk-bubble-edge); transform: translateX(-50%) rotate(45deg);
+.gk-site__coin::before {
+  content: ''; position: absolute; inset: 1.5px 1.5px 2.5px; background: var(--gk-bubble);
+  clip-path: polygon(4px 0, calc(100% - 4px) 0, 100% 4px, 100% 17px, calc(100% - 4px) 21px, calc(50% + 3px) 21px, 50% 100%, calc(50% - 3px) 21px, 4px 21px, 0 17px, 0 4px);
 }
-.gk-site__coin img { position: relative; z-index: 1; width: 21px; height: 21px; object-fit: contain; }
+.gk-site__coin img { position: relative; width: 17px; height: 17px; object-fit: contain; }
 .gk-site--collect {
-  position: relative; min-width: 44px; min-height: 44px; padding: 0; justify-content: center;
+  position: relative; min-width: 44px; min-height: 44px; padding: 0; justify-content: center; align-items: flex-end;
   border: 0; background: none; pointer-events: auto;
 }
-.gk-site--collect:active .gk-site__coin { transform: translateY(2px); box-shadow: none; }
-.gk-site--collect[data-full] .gk-site__coin { background: var(--gk-bubble-full); }
-.gk-site--collect[data-full] { animation: gk-site-bob 1.6s ease-in-out infinite; }
+.gk-site--collect:active .gk-site__coin { transform: translateY(1px); }
+.gk-site--collect[data-full] .gk-site__coin { scale: 1.16; transform-origin: 50% 100%; }
+.gk-site--collect[data-full] .gk-site__coin::before { background: var(--gk-bubble-full); }
 .gk-site--blocked { position: relative; justify-content: center; pointer-events: none; }
-.gk-site--blocked .gk-site__coin { opacity: 0.8; }
+.gk-site--blocked .gk-site__coin { opacity: 0.75; }
 .gk-site--blocked .gk-site__coin img { filter: grayscale(1) brightness(0.75); }
 .gk-site--job {
-  position: relative; display: grid; grid-template-columns: auto auto; align-items: center; column-gap: 3px; row-gap: 2px;
-  padding: 2px 5px 3px; border-radius: 5px; background: var(--gk-tag-smoke);
-  color: var(--gk-ink); font-size: var(--gk-t-floor); font-weight: 700; line-height: 1.2; pointer-events: none;
+  position: relative; display: grid; grid-template-columns: auto auto; align-items: center; column-gap: 2px; row-gap: 1px;
+  padding: 1px 4px 2px; border-radius: 2px; background: var(--gk-tag-smoke);
+  color: var(--gk-ink); font-size: var(--gk-t-floor); font-weight: 700; line-height: 1.15; pointer-events: none;
 }
-.gk-site--job > .gk-glyph { width: 11px; height: 11px; color: var(--gk-ink-2); }
-.gk-site__art { position: absolute; left: -22px; top: 50%; width: 26px; height: 26px; object-fit: contain; transform: translateY(-50%); }
+.gk-site--job > .gk-glyph { width: 9px; height: 9px; color: var(--gk-ink-2); }
+.gk-site__art { position: absolute; left: -19px; top: 50%; width: 22px; height: 22px; object-fit: contain; transform: translateY(-50%); }
 .gk-site--job:has(.gk-site__art) { grid-template-columns: auto; }
-.gk-site__track { grid-column: 1 / -1; width: 100%; min-width: 46px; height: 3px; overflow: hidden; border-radius: 2px; background: var(--gk-tag-smoke); }
+.gk-site__track { grid-column: 1 / -1; width: 100%; min-width: 38px; height: 2px; overflow: hidden; background: var(--gk-tag-smoke); }
 .gk-site__track > span { display: block; height: 100%; background: var(--gk-good); }
 .gk-site--job[data-soon] .gk-site__track > span { background: var(--gk-good-hi); }
-.gk-site--note, .gk-site--alert {
-  padding: 1px 6px; border-radius: 4px; font-size: var(--gk-t-tag); line-height: 1.45; pointer-events: none;
-}
-.gk-site--note { color: var(--gk-action-ink); background: var(--gk-warn); border: 1px solid var(--gk-outline); }
-.gk-site--alert { color: var(--gk-ink); background: var(--gk-tag-smoke); font-size: var(--gk-t-floor); }
+.gk-site--note, .gk-site--alert { padding: 0 4px; border-radius: 2px; font-size: var(--gk-t-tag); line-height: 1.4; pointer-events: none; }
+.gk-site--note { color: var(--gk-action-ink); background: var(--gk-warn); }
+.gk-site--alert { color: var(--gk-ink); background: var(--gk-tag-smoke); }
 .gk-site--idle {
-  justify-content: center; width: 22px; height: 22px; border-radius: 50%; pointer-events: none;
-  background: var(--gk-tag-smoke); color: var(--gk-ink-2); animation: gk-site-bob 2.6s ease-in-out infinite;
+  justify-content: center; width: 18px; height: 18px; border-radius: 2px; pointer-events: none;
+  background: var(--gk-tag-smoke); color: var(--gk-ink-2);
 }
-.gk-site--idle .gk-glyph { width: 13px; height: 13px; }
-.gk-site--up {
-  justify-content: center; width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--gk-outline); pointer-events: none;
-  color: var(--gk-outline); background: var(--gk-good); opacity: 0.9; animation: gk-site-bob 1.6s ease-in-out infinite;
-}
-.gk-site--up .gk-glyph { width: 11px; height: 11px; }
-.gk-site--title { flex-direction: column; font-size: var(--gk-t-lead); line-height: 1.15; pointer-events: none; }
-.gk-site__level { font-size: var(--gk-t-small); color: var(--gk-self); }
+.gk-site--idle .gk-glyph { width: 11px; height: 11px; }
+.gk-site--title { flex-direction: column; font-size: var(--gk-t-body); line-height: 1.1; pointer-events: none; }
+.gk-site__level { font-size: var(--gk-t-floor); color: var(--gk-self); }
 .gk-srow { display: flex; align-items: center; gap: var(--gk-s2); padding: 5px 8px 5px 5px; }
 .gk-srow[data-dim] .gk-srow__art img { filter: grayscale(0.7) brightness(0.75); }
 .gk-srow__go { display: flex; align-items: center; gap: var(--gk-s2); flex: 1; min-width: 0; min-height: 52px; padding: 0; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; }
@@ -18365,7 +18361,6 @@ html[data-hud-stage="2"] [data-dock] {
 .gk-srow__title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--gk-t-body); font-weight: 600; }
 .gk-srow__clock { display: flex; align-items: center; gap: 6px; font-size: var(--gk-t-small); }
 .gk-srow__clock .gk-site__track { flex: 1; width: auto; }
-@keyframes gk-site-bob { 50% { transform: translateY(-4px); } }
 
 /* ── BattleResult (v2 battle end, UI-07/UI-08): the field darkens under a panel; the outcome in the display face,
    three stars that pop in one by one when earned (no glow: a hard scale pop and the gold paint), the wins

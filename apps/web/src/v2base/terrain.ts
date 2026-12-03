@@ -1,4 +1,5 @@
 import { GRID } from '@astera/rules/base2d';
+import { LAND_ART, LAND_PX } from './spriteArt.generated.js';
 
 /**
  * THE PLANET UNDER THE BASE (notebook 5.4; owner 2026-12-02: "gerçekten bir gezegende zemin gibi…
@@ -102,21 +103,21 @@ export function mineralsAt(x: number, z: number): { iron: number; basalt: number
 }
 
 /**
- * THE MOON ROUND THE FIELD (owner 2026-12-02: "ağaç değil… taşlar, kayalar, dağlar", and no crowd of
- * models in the outer ring). Painted rocks, craters and mountains cut from one atlas
- * (`moon-rocks.webp`, 1024²): the camera never turns, so a picture facing it looks solid, and the
- * whole land is one draw. Each picture is [x, y, w, h] in the atlas; `width` is in tiles; a kind lives in
- * its bands (0 by the field, 1 past it, 2 far out).
+ * THE LAND ROUND THE FIELD (owner 2026-12-02: "ağaç değil… taşlar, kayalar, dağlar"; 2026-12-03: "bir sci-fi gezegen
+ * üstünü andırmalı"). Painted rocks, craters, mountains and here and there a vein of crystal, cut into one atlas by
+ * `tools/v2-base-sprites.py` (`LAND`): the camera never turns, so a picture facing it looks solid, and the whole
+ * land is one draw. `width` is in tiles; a kind lives in its bands (0 by the field, 1 past it, 2 far out).
  */
-export const ROCK_ATLAS_PX = 1024;
 export const ROCK_KINDS = {
-  CLUSTER: { width: [1.6, 3.2], weight: [5, 2, 0], art: [[625, 704, 177, 154], [821, 704, 193, 154], [10, 866, 184, 154]] },
-  BOULDER: { width: [1.4, 4], weight: [4, 4, 1], art: [[4, 707, 196, 151], [229, 704, 153, 154], [427, 704, 165, 154]] },
-  SPIRE: { width: [2, 4.5], weight: [0, 4, 1], art: [[250, 866, 112, 154], [452, 866, 116, 154], [660, 866, 108, 154]] },
-  CRATER: { width: [4, 9], weight: [1, 3, 2], art: [[7, 544, 242, 152], [269, 544, 229, 152], [523, 544, 233, 152], [780, 544, 231, 152]] },
-  MOUNTAIN: { width: [13, 24], weight: [0, 1, 9], art: [[64, 4, 384, 262], [574, 4, 388, 262], [56, 274, 400, 262], [601, 274, 334, 262]] },
+  CLUSTER: { width: [1.6, 3.2], weight: [5, 2, 0], art: LAND_ART.CLUSTER },
+  BOULDER: { width: [2.4, 5], weight: [3, 4, 1], art: LAND_ART.BOULDER },
+  SPIRE: { width: [2, 4.5], weight: [1, 4, 1], art: LAND_ART.SPIRE },
+  CRYSTAL: { width: [2.2, 3.6], weight: [0.9, 0.8, 0.2], art: LAND_ART.CRYSTAL },
+  CRATER: { width: [4, 9], weight: [1, 3, 2], art: LAND_ART.CRATER },
+  MOUNTAIN: { width: [10, 19], weight: [0, 1, 9], art: LAND_ART.MOUNTAIN },
 } as const satisfies Record<string, { width: readonly [number, number]; weight: readonly [number, number, number]; art: readonly (readonly [number, number, number, number])[] }>;
 export type RockKind = keyof typeof ROCK_KINDS;
+export const isRockKind = (kind: string): kind is RockKind => Object.hasOwn(ROCK_KINDS, kind);
 
 /** A picture's foot stands at (x, z). */
 export interface Rock { kind: RockKind; art: number; x: number; z: number; width: number }
@@ -144,7 +145,7 @@ function rng(seed: number): () => number {
   };
 }
 
-const KINDS: readonly RockKind[] = ['CLUSTER', 'BOULDER', 'SPIRE', 'CRATER', 'MOUNTAIN'];
+const KINDS: readonly RockKind[] = ['CLUSTER', 'BOULDER', 'SPIRE', 'CRYSTAL', 'CRATER', 'MOUNTAIN'];
 
 /** Would this picture cover any of the field on screen? (u across, y up, in tiles; the field is the diamond |u| + √3·|y| ≤ FIELD·√2.) */
 function overField(x: number, z: number, width: number, tall: number): boolean {
@@ -184,15 +185,30 @@ export function borderRocks(seed: number): Rock[] {
   return out.sort((p, q) => p.x + p.z - (q.x + q.z));
 }
 
-/** A rock's paint: the dust's own grey, rusty on iron, dark on basalt, blue-white on ice. */
-export function rockTint(r: Pick<Rock, 'x' | 'z'>): [number, number, number] {
+/** A rock's paint: the dust's own slate, rusty on iron, dark on basalt, blue-white on ice. A crystal keeps its own light. */
+export function rockTint(r: Pick<Rock, 'kind' | 'x' | 'z'>): [number, number, number] {
+  if (r.kind === 'CRYSTAL') return [1, 1, 1];
   const { iron, basalt, ice } = mineralsAt(r.x, r.z);
-  const tint: [number, number, number] = [0.8, 0.74, 0.7];
+  const tint: [number, number, number] = [0.86, 0.9, 1];
   const to = (want: readonly [number, number, number], k: number) => { for (let c = 0; c < 3; c++) tint[c] = tint[c]! + (want[c]! - tint[c]!) * k; };
-  to([0.92, 0.66, 0.46], iron);
-  to([0.5, 0.48, 0.52], basalt);
-  to([0.74, 0.92, 1.05], ice);
+  to([1.05, 0.78, 0.62], iron);
+  to([0.6, 0.62, 0.72], basalt);
+  to([0.8, 0.98, 1.1], ice);
   return tint;
+}
+
+/** A lamp let into the ground, as long as a short dash lying along `along`. */
+export interface EdgeLamp { x: number; z: number; along: 'x' | 'z' }
+const LAMP_EVERY = 3;
+/** Where the lamps stand: on the outline of the land that can be built on, every few tiles, the same on each side. */
+export function edgeLamps(): EdgeLamp[] {
+  const lo = GRID.buildMin - FIELD;
+  const hi = GRID.buildMax + 1 - FIELD;
+  const out: EdgeLamp[] = [];
+  for (let t = lo + LAMP_EVERY / 2; t < hi; t += LAMP_EVERY) {
+    for (const edge of [lo, hi]) out.push({ x: t, z: edge, along: 'x' }, { x: edge, z: t, along: 'z' });
+  }
+  return out;
 }
 
 /** The rocks as one sheet of quads facing the camera, feet on the ground, the far ones first. */
@@ -208,6 +224,8 @@ export function rockQuads(rocks: readonly Rock[]): { position: Float32Array; uv:
     const [px, py, w, h] = spriteOf(r);
     const tall = (r.width * h) / w;
     const tint = rockTint(r);
+    // Half of them mirrored, so one painting does not read as the same rock twice.
+    const turned = (Math.floor(r.x * 7 + r.z * 13) & 1) === 0 ? 1 : -1;
     const corners = [[-0.5, 0], [0.5, 0], [0.5, 1], [-0.5, 1]] as const;
     corners.forEach(([cu, cy], c) => {
       for (let k = 0; k < 3; k++) {
@@ -215,8 +233,8 @@ export function rockQuads(rocks: readonly Rock[]): { position: Float32Array; uv:
         position[i * 12 + c * 3 + k] = foot + right[k]! * cu * r.width + up[k]! * cy * tall;
       }
       color.set(tint, i * 12 + c * 3);
-      uv[i * 8 + c * 2] = (px + (cu + 0.5) * w) / ROCK_ATLAS_PX;
-      uv[i * 8 + c * 2 + 1] = 1 - (py + (1 - cy) * h) / ROCK_ATLAS_PX;
+      uv[i * 8 + c * 2] = (px + (cu * turned + 0.5) * w) / LAND_PX[0];
+      uv[i * 8 + c * 2 + 1] = 1 - (py + (1 - cy) * h) / LAND_PX[1];
     });
     index.set([0, 1, 2, 0, 2, 3].map((n) => i * 4 + n), i * 6);
   });

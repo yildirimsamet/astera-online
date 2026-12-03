@@ -3,7 +3,7 @@ import { useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { GRID } from '@astera/rules/base2d';
 import { GROUNDS } from './spriteArt.generated.js';
-import { TERRAIN_HALF, mineralsAt, noise2, octaves, ramp, rimFade } from './terrain.js';
+import { TERRAIN_HALF, edgeLamps, mineralsAt, noise2, octaves, ramp, rimFade } from './terrain.js';
 
 /**
  * THE MOON'S GROUND, AND WHAT LIES FLAT ON IT. Nothing flat reads or writes depth: it is drawn first,
@@ -18,18 +18,18 @@ export const FLAT = {
   blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation,
 } as const;
 
-const DUST = '/assets/v2base/moon-ground.webp';
+const DUST = '/assets/v2base/art/GROUND_WILD.webp';
 /** Tiles one picture of the dust covers. */
 const DUST_SPAN = 16;
 const FIELD = GRID.size / 2;
 
 type Rgb = readonly [number, number, number];
-/** The moon's minerals: grey dust everywhere, iron plains, dark basalt seas and ice, as a real moon's false-colour map. */
-const REGOLITH: Rgb = [104, 96, 90];
-const FIELD_DUST: Rgb = [112, 102, 94];
-const IRON: Rgb = [140, 98, 66];
-const BASALT: Rgb = [62, 60, 66];
-const ICE: Rgb = [128, 150, 168];
+/** The planet's minerals: slate dust everywhere, rusty iron plains, dark basalt seas and ice, as a real moon's false-colour map. */
+const REGOLITH: Rgb = [84, 90, 104];
+const FIELD_DUST: Rgb = [80, 86, 100];
+const IRON: Rgb = [128, 84, 64];
+const BASALT: Rgb = [52, 55, 68];
+const ICE: Rgb = [104, 138, 164];
 
 function mineralMap(): THREE.CanvasTexture {
   const px = 1024;
@@ -90,8 +90,8 @@ export function GroundPlane({ dim, ...handlers }: {
         .replace('#include <common>', '#include <common>\nuniform sampler2D uDust;\nuniform float uDim;')
         .replace('#include <map_fragment>', `#include <map_fragment>
           vec2 dustUv = vMapUv * ${((TERRAIN_HALF * 2) / DUST_SPAN).toFixed(3)};
-          float dust = texture2D(uDust, dustUv).g * 0.6 + texture2D(uDust, dustUv * 0.37 + 0.3).g * 0.4;
-          diffuseColor.rgb *= 1.0 + (dust - 0.69) * 2.6;`)
+          float dust = texture2D(uDust, dustUv).g * 0.7 + texture2D(uDust, dustUv * 0.37 + 0.3).g * 0.3;
+          diffuseColor.rgb *= 1.0 + (dust - 0.5) * 1.5;`)
         .replace('#include <opaque_fragment>', `outgoingLight = mix(outgoingLight, outgoingLight * vec3(0.30, 0.36, 0.50), uDim);
           #include <opaque_fragment>`);
     };
@@ -267,4 +267,44 @@ function DrawnPlates() {
       <meshBasicMaterial map={texture} {...FLAT} />
     </mesh>
   );
+}
+
+/**
+ * THE EDGE LAMPS. VFX brief: in the world, landing lamps are let into the floor on the outline of the land that can
+ * be built on, and a pulse runs round them; drawn by hand (a hard-edged dash, no library picture is this plain, no
+ * halo); they say where the base ends and that its power is on.
+ */
+export function EdgeLamps() {
+  const lamps = useMemo(edgeLamps, []);
+  const geometry = useMemo(() => {
+    const g = new THREE.PlaneGeometry(0.62, 0.11).rotateX(-Math.PI / 2);
+    g.setAttribute('aTurn', new THREE.InstancedBufferAttribute(new Float32Array(lamps.map((l) => Math.atan2(l.z, l.x) / (Math.PI * 2) + 0.5)), 1));
+    return g;
+  }, [lamps]);
+  const material = useMemo(() => new THREE.ShaderMaterial({
+    ...FLAT, uniforms: { uTime: { value: 0 }, uLamp: { value: new THREE.Color('#28c8f0') } },
+    vertexShader: /* glsl */`
+      attribute float aTurn;
+      varying float vTurn;
+      void main() { vTurn = aTurn; gl_Position = projectionMatrix * viewMatrix * instanceMatrix * vec4(position, 1.0); }`,
+    fragmentShader: /* glsl */`
+      uniform float uTime;
+      uniform vec3 uLamp;
+      varying float vTurn;
+      void main() {
+        float behind = fract(uTime * 0.08 - vTurn);
+        float lit = 0.42 + 0.58 * smoothstep(0.0, 0.02, behind) * (1.0 - smoothstep(0.03, 0.14, behind));
+        gl_FragColor = vec4(uLamp * lit, 0.9);
+        #include <colorspace_fragment>
+      }`,
+  }), []);
+  const ref = useRef<THREE.InstancedMesh>(null);
+  useLayoutEffect(() => {
+    const m = new THREE.Matrix4();
+    lamps.forEach((l, i) => ref.current?.setMatrixAt(i, m.makeRotationY(l.along === 'x' ? 0 : Math.PI / 2).setPosition(l.x, 0, l.z)));
+    if (ref.current) ref.current.instanceMatrix.needsUpdate = true;
+  }, [lamps]);
+  useLayoutEffect(() => () => { geometry.dispose(); material.dispose(); }, [geometry, material]);
+  useFrame(({ clock }) => { material.uniforms.uTime!.value = clock.elapsedTime; });
+  return <instancedMesh ref={ref} args={[geometry, material, lamps.length]} renderOrder={LAYER.mark} frustumCulled={false} raycast={() => undefined} />;
 }

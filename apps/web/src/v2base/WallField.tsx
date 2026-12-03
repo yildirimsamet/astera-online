@@ -1,85 +1,105 @@
-import { useFrame } from '@react-three/fiber';
+import { useFrame, useLoader } from '@react-three/fiber';
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { SceneItem } from './baseView.js';
-import { wallLinks, type WallLink } from './wallModel.js';
+import { wallLinks } from './wallModel.js';
 
 /**
- * THE ENERGY WALL'S FIELD (owner 2026-12-03: "elektromanyetik neonlu duvar"). VFX brief:
- * - In the world: two posts hold a magnetic field between them; current runs along its beams from post to post.
- * - Library: the post is Sci-Fi Worlds `sm-bld-platform-barrier-pillar-01` (base kit); the beams follow
- *   Cyber City `sm-bld-wall-laser-01` / `sm-prop-laser-beam-01`: thin, hard-edged neon bars, no halo.
- * - Why: a line of walls reads as one live fence, and a fallen post leaves a dark gap the eye finds at once.
- * A low steel kerb gives the line its weight; one short bright stretch runs along each beam now and then.
+ * THE ELECTROMAGNETIC BARRIER (owner 2026-12-03: "uzay oyunuyuz, sur ne alaka"). VFX brief:
+ * - In the world: two emitter posts hold a charged field between them; arcs crawl through its cells and current
+ *   runs along its top and bottom edges.
+ * - Library: Unique Shields & Barriers Vol. 1, `vfx_SciFiShield09` (two pillars and a field): its own shader
+ *   rebuilt (electric noise less a hexagon grid, plus the edge, over a smoked pane), `T_Noise08` and
+ *   `T_HexagonGrid02` packed in `em-barrier-rgb.webp`.
+ * - Why: what stops a ship here is power, not stone: the field's colour says how strong it is, and a fallen post
+ *   leaves a dark gap the eye finds at once.
+ * The arcs are read along the world, so they run on through a whole line of posts.
  */
-const KERB = { height: 0.18, width: 0.26, color: '#3a3f49' };
-const BEAM_HEIGHTS = [0.32, 0.5, 0.68] as const;
-const BEAM_THICK = 0.045;
-const NEON = '#1bb8f0';
+const ART = '/assets/vfx/library/em-barrier-rgb.webp';
+const FIELD = { bottom: 0.1, top: 0.74, gap: 0.12 } as const;
+const RAIL = { height: 0.07, width: 0.2, color: '#39414e' } as const;
+/** The field's colour by strength. */
+const TONES = ['#2f86ff', '#22d0ff', '#a75cff'] as const;
 
 const VERTEX = /* glsl */`
-  varying float vU;
-  varying float vPhase;
+  attribute float aTier;
+  varying vec2 vAt;
+  varying float vTier;
   void main() {
-    vU = position.x + 0.5;
-    vec2 at = instanceMatrix[3].xz;
-    vPhase = fract(sin(dot(at, vec2(12.9898, 78.233))) * 43758.5453);
-    gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0);
-  }
-`;
+    vec4 world = instanceMatrix * vec4(position, 1.0);
+    vAt = vec2(world.x + world.z, position.y);
+    vTier = aTier;
+    gl_Position = projectionMatrix * viewMatrix * world;
+  }`;
 const FRAGMENT = /* glsl */`
-  uniform vec3 uColor;
+  uniform sampler2D uArt;
   uniform float uTime;
-  varying float vU;
-  varying float vPhase;
+  uniform vec3 uTones[3];
+  varying vec2 vAt;
+  varying float vTier;
   void main() {
-    // Every few seconds a short, hard-edged run of current crosses the beam (no fade, no halo).
-    float head = fract(uTime * 0.3 + vPhase) * 1.6 - 0.3;
-    float run = step(head, vU) * step(vU, head + 0.12);
-    gl_FragColor = vec4(uColor * (0.8 + 0.55 * run), 1.0);
+    vec3 tone = vTier > 2.5 ? uTones[2] : vTier > 1.5 ? uTones[1] : uTones[0];
+    float arcs = texture2D(uArt, vAt * vec2(0.21, 0.42) + uTime * vec2(0.055, 0.09)).r;
+    arcs = max(arcs, texture2D(uArt, vAt * vec2(0.33, 0.6) - uTime * vec2(0.09, 0.05)).r * 0.8);
+    float cells = texture2D(uArt, vAt * vec2(0.62, 1.2)).g;
+    float flow = texture2D(uArt, vec2(vAt.x * 0.4 - uTime * 0.25, 0.3)).b;
+    float edge = smoothstep(0.40, 0.5, abs(vAt.y));
+    float rim = smoothstep(0.455, 0.475, abs(vAt.y)) * (0.75 + 0.5 * flow);
+    float power = smoothstep(0.50, 0.86, arcs - cells * 0.16);
+    float light = power * 0.85 + (1.0 - cells) * 0.07 + edge * 0.10 + rim * 0.8;
+    vec3 c = tone * light + vec3(1.0) * smoothstep(0.7, 1.15, light) * 0.4;
+    // Premultiplied: the light adds itself, the smoked pane darkens what is behind.
+    gl_FragColor = vec4(c + tone * 0.03, 0.22 + 0.3 * clamp(light, 0.0, 1.0));
     #include <colorspace_fragment>
-  }
-`;
-
-/** One link's three beams, one unit long along x, centred on the link. */
-function beamGeometry(): THREE.BufferGeometry {
-  const bars = BEAM_HEIGHTS.map((y) => new THREE.BoxGeometry(1, BEAM_THICK, BEAM_THICK).translate(0, y, 0));
-  const merged = mergeGeometries(bars);
-  for (const b of bars) b.dispose();
-  return merged;
-}
-
-function place(mesh: THREE.InstancedMesh, links: readonly WallLink[], y: number) {
-  const m = new THREE.Matrix4();
-  const turn = new THREE.Matrix4();
-  links.forEach((l, i) => { mesh.setMatrixAt(i, m.makeTranslation(l.wx, y, l.wz).multiply(turn.makeRotationY(l.along === 'x' ? 0 : Math.PI / 2))); });
-  mesh.instanceMatrix.needsUpdate = true;
-  mesh.computeBoundingSphere();
-}
+  }`;
 
 export function WallField({ items }: { items: readonly SceneItem[] }) {
   const links = useMemo(() => wallLinks(items), [items]);
-  const kerbs = useRef<THREE.InstancedMesh>(null);
-  const beams = useRef<THREE.InstancedMesh>(null);
-  const geometry = useMemo(() => ({ kerb: new THREE.BoxGeometry(1, KERB.height, KERB.width), beam: beamGeometry() }), []);
-  const neon = useMemo(() => new THREE.ShaderMaterial({
-    vertexShader: VERTEX, fragmentShader: FRAGMENT, toneMapped: false,
-    uniforms: { uColor: { value: new THREE.Color(NEON) }, uTime: { value: 0 } },
-  }), []);
-  useLayoutEffect(() => () => { geometry.kerb.dispose(); geometry.beam.dispose(); neon.dispose(); }, [geometry, neon]);
-  useLayoutEffect(() => {
-    if (kerbs.current) place(kerbs.current, links, KERB.height / 2);
-    if (beams.current) place(beams.current, links, 0);
+  const art = useLoader(THREE.TextureLoader, ART);
+  const rails = useRef<THREE.InstancedMesh>(null);
+  const fields = useRef<THREE.InstancedMesh>(null);
+  const rail = useMemo(() => new THREE.BoxGeometry(1, RAIL.height, RAIL.width), []);
+  const pane = useMemo(() => {
+    const g = new THREE.PlaneGeometry(1 - FIELD.gap * 2, 1);
+    g.setAttribute('aTier', new THREE.InstancedBufferAttribute(new Float32Array(links.map((l) => l.tier)), 1));
+    return g;
   }, [links]);
-  useFrame(({ clock }) => { neon.uniforms.uTime!.value = clock.elapsedTime; });
+  const material = useMemo(() => {
+    const map = art.clone();
+    map.wrapS = map.wrapT = THREE.RepeatWrapping;
+    map.needsUpdate = true;
+    return new THREE.ShaderMaterial({
+      vertexShader: VERTEX, fragmentShader: FRAGMENT, side: THREE.DoubleSide, transparent: true, depthWrite: false, toneMapped: false,
+      blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+      uniforms: { uArt: { value: map }, uTime: { value: 0 }, uTones: { value: TONES.map((t) => new THREE.Color(t)) } },
+    });
+  }, [art]);
+  useLayoutEffect(() => () => { rail.dispose(); }, [rail]);
+  useLayoutEffect(() => () => { pane.dispose(); }, [pane]);
+  useLayoutEffect(() => () => { material.dispose(); }, [material]);
+  useLayoutEffect(() => {
+    const m = new THREE.Matrix4();
+    const turn = new THREE.Matrix4();
+    const size = new THREE.Vector3(1, FIELD.top - FIELD.bottom, 1);
+    links.forEach((l, i) => {
+      turn.makeRotationY(l.along === 'x' ? 0 : -Math.PI / 2);
+      rails.current?.setMatrixAt(i, m.makeTranslation(l.wx, RAIL.height / 2, l.wz).multiply(turn));
+      fields.current?.setMatrixAt(i, m.makeTranslation(l.wx, (FIELD.top + FIELD.bottom) / 2, l.wz).multiply(turn).scale(size));
+    });
+    for (const mesh of [rails.current, fields.current]) {
+      if (!mesh) continue;
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.computeBoundingSphere();
+    }
+  }, [links]);
+  useFrame(({ clock }) => { material.uniforms.uTime!.value = clock.elapsedTime; });
   if (links.length === 0) return null;
   return (
     <>
-      <instancedMesh key={`k${String(links.length)}`} ref={kerbs} args={[geometry.kerb, undefined, links.length]} castShadow receiveShadow raycast={() => undefined}>
-        <meshStandardMaterial color={KERB.color} roughness={0.7} metalness={0.3} />
+      <instancedMesh key={`r${String(links.length)}`} ref={rails} args={[rail, undefined, links.length]} receiveShadow raycast={() => undefined}>
+        <meshStandardMaterial color={RAIL.color} roughness={0.45} metalness={0.6} />
       </instancedMesh>
-      <instancedMesh key={`b${String(links.length)}`} ref={beams} args={[geometry.beam, neon, links.length]} raycast={() => undefined} />
+      <instancedMesh key={`f${String(links.length)}`} ref={fields} args={[pane, material, links.length]} raycast={() => undefined} />
     </>
   );
 }

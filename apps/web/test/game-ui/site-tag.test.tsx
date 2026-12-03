@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SiteTag } from '../../src/game-ui/index.js';
@@ -79,8 +80,12 @@ describe('SiteTag', () => {
     expect(container.querySelector('svg')).not.toBeNull();
   });
 
-  it('what can be raised now wears an arrow, read aloud', () => {
-    render(<SiteTag kind="up" label="Yükseltilebilir" />);
-    expect(screen.getByRole('img', { name: 'Yükseltilebilir' })).toBeTruthy();
+  it('stands still, and nothing over a roof says only "can be upgraded" (owner 2026-12-03)', () => {
+    const css = readFileSync('src/game-ui/game-ui.css', 'utf8');
+    const rules = css.split('}').filter((r) => r.includes('.gk-site'));
+    expect(rules.length).toBeGreaterThan(5);
+    for (const rule of rules) expect(rule).not.toMatch(/animation/);
+    expect(css).not.toMatch(/gk-site--up|gk-site-bob/);
+    expect(readFileSync('src/v2base/MachineLayer.tsx', 'utf8')).not.toMatch(/kind="up"/);
   });
 });

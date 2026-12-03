@@ -14,6 +14,8 @@ import sys
 import numpy as np
 from PIL import Image, ImageFilter
 
+from v2_base_metal import floor, metal, neon, step, stone
+
 ART = sys.argv[1]
 WEB = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'apps', 'web')
 OUT = os.path.join(WEB, 'public', 'assets', 'v2base', 'art')
@@ -26,7 +28,9 @@ PLATE = 0.95
 
 # Cells whose see-through parts (smoke, glass) took the key's colour inside, not only on the outline:
 # they are cleaned all over. Never a cell whose own art is violet or pink (the Clan Hangar's pennants).
-SPILL_INSIDE = {('BUILDER_DOCK', 3), ('CRYSTAL_STORAGE_1', 3)}
+SPILL_INSIDE = {('BUILDER_DOCK', 3), ('CRYSTAL_STORAGE_1', 3), ('DEUTERIUM_STORAGE_1', 0), ('DEUTERIUM_STORAGE_1', 1), ('DEUTERIUM_STORAGE_1', 2)}
+# Sheets whose light was painted with a soft halo over the key: cut to the thing itself (no halo in the game).
+HALO = {'OBSTACLES_1', 'OBSTACLES_2', 'RESEARCH_LAB', 'ARC_PYLON', 'LAND_ROCKS'}
 
 
 def key(img, inside=False):
@@ -90,6 +94,8 @@ def cell_of(sheet, n):
     img = Image.open(os.path.join(ART, 'raw', sheet + '.jpg'))
     w, h = img.width // 2, img.height // 2
     c = key(img.crop(((n % 2) * w, (n // 2) * h, (n % 2 + 1) * w, (n // 2 + 1) * h)), (sheet, n) in SPILL_INSIDE)
+    if sheet in HALO:
+        c[..., 3] = step(190, 245, c[..., 3]) * 255
     c[..., 3] *= biggest(c[..., 3])
     return c
 
@@ -162,7 +168,46 @@ def pack(name, frames, cols, half, ax, ay, w, h):
     return {'sheet': [cols * w, rows * h], 'cell': [w, h], 'foot': [ax, ay], 'half': half, 'frames': where}
 
 
-def plated(name, size, cells, cols=4):
+# The colour of a foundation plate's lamps: a refinery's own molten alloy, a tower's own shot.
+LAMPS = {
+    'COMMAND_CENTER': (40, 235, 210), 'ALLOY_REFINERY': (255, 130, 40), 'ALLOY_STORAGE': (255, 130, 40), 'CRYSTAL_EXTRACTOR': (40, 200, 255), 'CRYSTAL_STORAGE': (40, 200, 255),
+    'DEUTERIUM_DRILL': (80, 255, 90), 'DEUTERIUM_STORAGE': (80, 255, 90), 'SHIPYARD': (255, 190, 40), 'FLEET_HANGAR': (60, 150, 255), 'GARRISON_BAY': (60, 150, 255),
+    'RESEARCH_LAB': (190, 80, 255), 'CLAN_HANGAR': (190, 80, 255), 'BUILDER_DOCK': (255, 190, 40), 'BASTION': (60, 150, 255), 'HARPOON': (190, 80, 255),
+    'MORTAR': (255, 70, 120), 'THORN': (255, 60, 50), 'ARC_PYLON': (40, 200, 255),
+}
+
+
+def finish(name, f, p, ax, ay, half):
+    """A frame's last coat: steel and shine; a standing building's plate lamps. A wreck is dull and dark."""
+    if f == 'RUIN':
+        return metal(p, .45)
+    p = metal(p, .9, (.52, .66)) if name == 'SITE' else metal(p)
+    return neon(p, ax, ay, half, LAMPS[name]) if name in LAMPS else p
+
+
+def half_tank(frames):
+    """The half-full deuterium tank was painted as full as the full one: the full tank's liquid up to the middle, the empty glass over it."""
+    for t in (1, 2, 3):
+        if f'T{t}_FULL' not in frames:
+            continue
+        full, empty = frames[f'T{t}_FULL'], frames[f'T{t}_EMPTY']
+        h, w = full.shape[:2]
+        yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+        green = full[..., 1] - np.maximum(full[..., 0], full[..., 2]) > 45
+        ys, xs = np.nonzero(green & (full[..., 3] > 200) & (yy < h * .62))
+        cx, a, cy = (xs.min() + xs.max()) / 2, (xs.max() - xs.min()) / 2, (ys.min() + ys.max()) / 2
+        e = ((xx - cx) / a) ** 2
+        brim = cy + a * .30 * np.sqrt(np.clip(1 - e, 0, 1))
+        back = cy - a * .30 * np.sqrt(np.clip(1 - e, 0, 1))
+        half = full.copy()
+        over = green & (yy < brim)
+        half[over] = empty[over]
+        top = over & (yy > back)
+        half[top, :3] = full[top, :3] * .55 + np.array([150, 255, 160]) * .45
+        frames[f'T{t}_HALF'] = half
+
+
+def plated(name, size, cells, cols=4, mend=None):
     """`cells`: frame name → (sheet, cell). The plate's half width becomes size · PX · PLATE pixels."""
     half = size * PX * PLATE
     cut = {}
@@ -178,10 +223,13 @@ def plated(name, size, cells, cols=4):
     ax, ay = w // 2, int(np.ceil(up)) + 4
     h = int(ay + np.ceil(half * ISO) + 12) // 2 * 2
     frames = {f: resample(c, cx, cy, sx, sy, w, h, ax, ay) for f, (c, cx, cy, sx, sy) in cut.items()}
+    if mend:
+        mend(frames)
+    frames = {f: finish(name, f, p, ax, ay, half) for f, p in frames.items()}
     return pack(name, frames, cols, round(size * PX, 1), ax, ay, w, h)
 
 
-def loose(name, cells, width, cols=4, foot=0.16):
+def loose(name, cells, width, cols=4, foot=0.16, coat=lambda f, p: metal(p)):
     """Things with no plate: cropped, `width` pixels across, standing `foot` of their width above their lowest point. `width` may differ by frame."""
     cut, W, H, up = {}, 0, 0, 0
     for f, (sheet, n) in cells.items():
@@ -196,30 +244,33 @@ def loose(name, cells, width, cols=4, foot=0.16):
         H = max(H, low)
     w, ax, ay = int(W) // 2 * 2, int(W) // 4 * 2, int(np.ceil(up)) + 4
     h = int(ay + np.ceil(H) + 4) // 2 * 2
-    return pack(name, {f: resample(c, cx, cy, s, s, w, h, ax, ay) for f, (c, cx, cy, s) in cut.items()}, cols, PX, ax, ay, w, h)
+    return pack(name, {f: coat(f, resample(c, cx, cy, s, s, w, h, ax, ay)) for f, (c, cx, cy, s) in cut.items()}, cols, PX, ax, ay, w, h)
 
 
-def rock_obstacles():
-    """Until the debris is painted: the land's own painted rocks, each in its mineral's colour."""
-    atlas = np.asarray(Image.open(os.path.join(WEB, 'public', 'assets', 'v2base', 'moon-rocks.webp')).convert('RGBA')).astype(np.float32)
-    pick = {  # [x, y, w, h] in the atlas (`ROCK_KINDS`), the colour it is multiplied by, its width (px)
-        'DEBRIS': ([625, 704, 177, 154], (0.86, 0.72, 0.62), 150),
-        'WRECK': ([821, 704, 193, 154], (0.62, 0.6, 0.62), 150),
-        'ICE_SHARD': ([452, 866, 116, 154], (0.74, 0.95, 1.12), 110),
-        'SPORE': ([10, 866, 184, 154], (0.9, 0.7, 1.0), 150),
-        'ASTEROID': ([4, 707, 196, 151], (0.78, 0.66, 0.58), 230),
-    }
-    cut, W, H, up = {}, 0, 0, 0
-    for f, ((x, y, w, h), tint, wide) in pick.items():
-        c = atlas[y:y + h, x:x + w].copy()
-        c[..., :3] *= np.array(tint)
-        s = wide / w
-        cut[f] = (c, w / 2, h - 6, s)
-        W = max(W, wide + 8)
-        up = max(up, h * s)
-    w, ax, ay = int(W) // 2 * 2, int(W) // 4 * 2, int(np.ceil(up)) + 4
-    hh = int(ay + 12) // 2 * 2
-    return pack('OBSTACLES', {f: resample(c, cx, cy, s, s, w, hh, ax, ay) for f, (c, cx, cy, s) in cut.items()}, 3, PX, ax, ay, w, hh)
+# The land's painted rocks: kind → (sheet, cell). `LAND_PROPS` joins when it is painted.
+LAND = {'CLUSTER': [('LAND_ROCKS', 0), ('LAND_ROCKS_2', 1)], 'BOULDER': [('LAND_ROCKS', 0), ('LAND_ROCKS', 1)], 'SPIRE': [('LAND_ROCKS_2', 0)],
+        'CRYSTAL': [('LAND_ROCKS', 2), ('LAND_ROCKS', 3)], 'CRATER': [('LAND_ROCKS_2', 2)], 'MOUNTAIN': [('LAND_ROCKS_2', 3), ('LAND_ROCKS', 1), ('LAND_ROCKS_2', 0)]}
+LAND_CELL = 336
+
+
+def land():
+    """The rocks round the field in one atlas (`art/LAND.webp`); returns its size and where each kind's pictures are."""
+    cells = list(dict.fromkeys(c for kind in LAND.values() for c in kind))
+    cols = 3
+    sheet = np.zeros((-(-len(cells) // cols) * LAND_CELL, cols * LAND_CELL, 4), np.float32)
+    at = {}
+    for i, (name, n) in enumerate(cells):
+        c = cell_of(name, n)
+        x0, y0, x1, y1 = box_of(c, 60)
+        s = (LAND_CELL - 12) / max(x1 - x0, y1 - y0)
+        w, h = int(np.ceil((x1 - x0) * s)), int(np.ceil((y1 - y0) * s))
+        x, y = (i % cols) * LAND_CELL + 6, (i // cols) * LAND_CELL + 6
+        p = stone(resample(c, x0, y0, s, s, w, h, 0, 0), warm=(.9, .99))
+        sheet[y:y + h, x:x + w] = bleed(p)
+        at[(name, n)] = [x, y, w, h]
+    Image.fromarray(np.clip(sheet + 0.5, 0, 255).astype(np.uint8), 'RGBA').save(os.path.join(OUT, 'LAND.webp'), quality=86, method=6, alpha_quality=95, exact=True)
+    print('LAND', sheet.shape[1::-1], os.path.getsize(os.path.join(OUT, 'LAND.webp')) // 1024, 'KB')
+    return [sheet.shape[1], sheet.shape[0]], {kind: [at[c] for c in cs] for kind, cs in LAND.items()}
 
 
 def have(*sheets):
@@ -271,6 +322,11 @@ def grounds():
         # Flatten the light: divide by a very blurred copy, keep the mean, so the repeat has no hot spot.
         low = np.asarray(img.filter(ImageFilter.GaussianBlur(160))).astype(np.float32) + 1.0
         a = a / low * low.mean(axis=(0, 1))
+        if name == 'GROUND_FIELD':
+            a = floor(a)
+        else:  # the wild land's grain alone, even about the middle grey: the mineral map colours it
+            g = a @ np.array([.3, .59, .11], np.float32)
+            a = np.repeat((128 + (g - g.mean()) * 1.5)[..., None], 3, axis=2)
         Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), 'RGB').save(os.path.join(OUT, name + '.webp'), quality=86, method=6)
         print(name, os.path.getsize(os.path.join(OUT, name + '.webp')) // 1024, 'KB')
     return found
@@ -290,7 +346,7 @@ def main():
             print('missing', name)
             continue
         cells = {f'T{t}_{s}': (f'{name}_{t}', i) for t in painted for i, s in enumerate(('EMPTY', 'HALF', 'FULL'))}
-        out[name] = plated(name, 3, {**cells, 'RUIN': (f'{name}_{painted[-1]}', 3)}, cols=3)
+        out[name] = plated(name, 3, {**cells, 'RUIN': (f'{name}_{painted[-1]}', 3)}, cols=3, mend=half_tank if name == 'DEUTERIUM_STORAGE' else None)
         # A tier not painted yet wears the nearest one under it.
         for t in (1, 2, 3):
             if t not in painted:
@@ -311,13 +367,13 @@ def main():
     if have('TRAPS'):
         out['TRAPS'] = loose('TRAPS', {f: ('TRAPS', i) for i, f in enumerate(('PLASMA_MINE', 'PULSE_SPRING', 'EMP_TRAP', 'SPENT'))}, 96, foot=0.3)
     if have('WALL_POSTS'):
-        out['ENERGY_WALL'] = loose('ENERGY_WALL', {f: ('WALL_POSTS', i) for i, f in enumerate(tiers)}, 84, foot=0.28)
-    if not os.path.exists(os.path.join(ART, 'raw', 'OBSTACLES_1.jpg')):
-        out['OBSTACLES'] = rock_obstacles()
+        out['ENERGY_WALL'] = loose('ENERGY_WALL', {f: ('WALL_POSTS', i) for i, f in enumerate(tiers)}, {'T1': 24, 'T2': 29, 'T3': 40, 'RUIN': 27}, foot=0.28)
     if have('OBSTACLES_1', 'OBSTACLES_2'):
         out['OBSTACLES'] = loose('OBSTACLES', {'DEBRIS': ('OBSTACLES_1', 0), 'WRECK': ('OBSTACLES_1', 1), 'ICE_SHARD': ('OBSTACLES_1', 2), 'SPORE': ('OBSTACLES_1', 3), 'ASTEROID': ('OBSTACLES_2', 0), 'STONES': ('OBSTACLES_2', 3)},
-                                 {'DEBRIS': 180, 'WRECK': 190, 'ICE_SHARD': 170, 'SPORE': 170, 'ASTEROID': 270, 'STONES': 180}, cols=3, foot=0.24)
+                                 {'DEBRIS': 180, 'WRECK': 190, 'ICE_SHARD': 170, 'SPORE': 170, 'ASTEROID': 270, 'STONES': 180}, cols=3, foot=0.24,
+                                 coat=lambda f, p: metal(p * np.array([.8, .8, .84, 1], np.float32)) if f in ('DEBRIS', 'WRECK') else stone(p))
     icons(out)
+    land_px, land_art = land()
     lines = ['// Written by tools/v2-base-sprites.py: where each painted frame is in its sheet (px), and its ground centre in the cell.',
              'export interface SpriteSheet {',
              '  /** The whole picture, and one frame of it. */',
@@ -331,6 +387,9 @@ def main():
     lines.append('} as const satisfies Record<string, SpriteSheet>;')
     lines.append('/** The painted floors made so far (`art/<name>.webp`). */')
     lines.append(f'export const GROUNDS: readonly string[] = {json.dumps(floors)};')
+    lines.append('/** The land\'s rocks (`art/LAND.webp`): its size, and each kind\'s pictures, [x, y, w, h]. */')
+    lines.append(f'export const LAND_PX = {json.dumps(land_px)} as const;')
+    lines.append(f'export const LAND_ART = {json.dumps(land_art)} as const;')
     open(os.path.join(WEB, 'src', 'v2base', 'spriteArt.generated.ts'), 'w').write('\n'.join(lines) + '\n')
     for n, s in out.items():
         print(n, s['sheet'], s['cell'], s['foot'], os.path.getsize(os.path.join(OUT, n + '.webp')) // 1024, 'KB')

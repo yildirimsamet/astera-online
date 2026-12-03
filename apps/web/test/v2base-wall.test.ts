@@ -4,9 +4,9 @@ import { sceneItems } from '../src/v2base/baseView.js';
 import { wallLinks } from '../src/v2base/wallModel.js';
 
 /**
- * THE ENERGY WALL (owner 2026-12-03: "elektromanyetik neonlu duvar"). Every wall tile is a post;
- * two posts side by side hold a field between them (a steel kerb and three beams), so a line of
- * walls reads as one fence and a gap reads as a gap.
+ * THE ELECTROMAGNETIC BARRIER (owner 2026-12-03: "elektro manyetik bariyer… uzay oyunuyuz, sur ne alaka").
+ * Every wall tile is a post; two posts side by side hold a field between them, so a line of posts reads as
+ * one barrier and a gap reads as a gap.
  */
 const wall = (id: string, x: number, y: number, level = 1): LayoutItem => ({ id, kind: 'WALL', type: 'ENERGY_WALL', level, x, y });
 
@@ -45,7 +45,11 @@ describe('v2 energy wall links', () => {
     expect(wallLinks(items)).toEqual([]);
   });
 
-  it('joins walls of different levels too: a line is one fence', () => {
-    expect(wallLinks(sceneItems([wall('a', 4, 4, 1), wall('b', 5, 4, 6)]))).toHaveLength(1);
+  it('joins posts of different levels too, and its field is only as strong as the weaker one: the field’s colour says it', () => {
+    const tier = (a: number, b: number) => wallLinks(sceneItems([wall('a', 4, 4, a), wall('b', 5, 4, b)]))[0]?.tier;
+    expect(tier(1, 1)).toBe(1);
+    expect(tier(1, 9)).toBe(1);
+    expect(tier(9, 5)).toBe(2);
+    expect(tier(9, 10)).toBe(3);
   });
 });

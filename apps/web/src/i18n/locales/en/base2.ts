@@ -12,7 +12,7 @@ export const base2 = {
     open: "Info", next: "Level {{level}}", unlocks: "New at level {{level}}", tiles: "{{n}} tiles",
     stats: { hp: "Hit points", dps: "Damage per second", damage: "Blast damage", range: "Range", deadZone: "Blind area", splash: "Blast area", perHour: "Output per hour", holds: "Holds", housing: "Ship space", storage: { ALLOY: "Alloy capacity", CRYSTAL: "Crystal capacity", DEUTERIUM: "Deuterium capacity" } },
   },
-  site: { ready: "Can be upgraded", idle: "Idle", clearing: "Clearing", raised: "Level {{level}}!", collect: "Collect {{amount}} {{resource}}", full: "Full", storageFull: "Storage full", building: "Upgrading", working: "Working" },
+  site: { idle: "Idle", clearing: "Clearing", raised: "Level {{level}}!", collect: "Collect {{amount}} {{resource}}", full: "Full", storageFull: "Storage full", building: "Upgrading", working: "Working" },
   builder: { title: "Builders", working: "Drones at work", allIdle: "Every drone is free", to: "Level {{from}} → {{to}}", first: "Being built", finish: "Finish", next: "What next?" },
   resource: { fullIn: "Full in", waiting: "Waiting in collectors", collectors: "Collectors", stopped: "{{count}} stopped", nothing: "Nothing to collect", collectAll: "Collect all" },
   items: {

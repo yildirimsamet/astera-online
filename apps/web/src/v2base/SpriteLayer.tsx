@@ -94,6 +94,10 @@ const FRAGMENT = /* glsl */`
     float lit = smoothstep(0.62, 0.9, (hi - lo) / max(hi, 1e-3)) * smoothstep(0.30, 0.62, hi);
     if (vMood.x > 1.5) { c *= mix(0.86, 0.16, lit); }
     else if (vMood.x > 0.5) { c *= 1.0 + lit * (0.22 + 0.34 * sin(uTime * 3.4 + vMood.z)); }
+    // Polished steel: the sky's light lies in bands across the screen, so a metal face gleams as the base pans under it.
+    float steel = (1.0 - smoothstep(0.16, 0.45, (hi - lo) / max(hi, 1e-3))) * smoothstep(0.06, 0.34, hi);
+    float band = max(0.0, sin((gl_FragCoord.x + gl_FragCoord.y * 0.55) * 0.0115));
+    c += steel * band * band * band * band * band * band * 0.10;
     c = mix(c, c * vec3(0.42, 0.36, 0.36), vMood.w);
     if (vMood.y > 0.5) {
       float breathe = 0.5 + 0.5 * sin(uTime * 4.0);

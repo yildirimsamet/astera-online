@@ -34,6 +34,7 @@ From the owner's asset library, as recorded there (`packs.json`, licence confirm
 | `circles-outlines-2x2.webp` | Discovery scan: the reticle that locks on a newly known world | `t-circlesoutlines-2x2.png` | Unique Sci-Fi Pack Vol.1 (v1.3) | Gabriel Aguiar Productions | Gabriel Aguiar (Unity Asset Store) |
 | `tracer-laserbeam.webp` | Probe defence battery: the rounds it fires at a probe in orbit (colour dropped, shape kept in alpha) | `laserbeam02.png` | Unique Projectiles Vol.1 (v1.8.1) | Gabriel Aguiar Productions | Gabriel Aguiar (Unity Asset Store) |
 | `impact-spark-3x3.webp` | v2 base: a builder drone's welding sparks on the roof it works | `t-impact02-3x3.png` | Unique Projectiles Vol.1 (v1.8.1) | Gabriel Aguiar Productions | Gabriel Aguiar (Unity Asset Store) |
+| `em-barrier-rgb.webp` | v2 base: the electromagnetic barrier between two posts (arcs, cells, current in one picture's channels; its shader rebuilt from `vfx_SciFiShield09`) | `t-noise08.png`, `t-hexagongrid02.png`, `t-noise14.png` | Unique Shields & Barriers Vol.1 (v1.0) / Unique Sci-Fi Pack Vol.1 (v1.3) | Gabriel Aguiar Productions | Gabriel Aguiar (Unity Asset Store) |
 | `scanlines.webp` | Colony ship's new hull: the scan sheet sweeping tail to nose | `spr-fx-militarycombat-comms-scanlines-medium-01.png` | Interface - Military Combat HUD (v1.0.0) | Synty Studios | Synty (Unity Asset Store) |
 | `track-frame.webp` | Another commander's jump far off: the tracking frame locked on it (the bracket mirrored into a pair, the dot as the contact) | `spr-hud-militarycombat-reticle-bracket-medium-01.png`, `spr-hud-militarycombat-reticle-dot-small-01.png` | Interface - Military Combat HUD (v1.0.0) | Synty Studios | Synty (Unity Asset Store) |
 
@@ -62,7 +63,7 @@ packs all of them into `base-kit.glb` (meshopt). `atlas-worlds.webp` and `atlas-
 atlases (`PolygonSciFiWorlds_01_A`, `PolygonSciFiSpace_Texture_01_A`) at 1024 px.
 `icons/<TYPE>.webp` are the same kit models rendered at the base's angle by `tools/v2-base-icons.mjs` (128 px), for the shop.
 `fleet-kit.glb` holds the eight v2 ships: POLYGON Sci-Fi Space models (Synty Studios, the `KIT_SHIPS` list), simplified by us, same licence; the `icons/SHIP_*.webp` pictures are renders of them.
-`moon-ground.webp` and `moon-rocks.webp` are the moon round the base (notebook 5.5): pictures generated for Astera with Google Antigravity (`agy`, 2026-12-02) and cut into one atlas by us. `FX_CRYSTAL` and `FX_DRILL` in `base-kit.glb` are POLYGON Sci-Fi Worlds models (Synty Studios) under the pack's licence above.
+`art/LAND.webp`, `art/GROUND_FIELD.webp` and `art/GROUND_WILD.webp` are the land of the base: pictures generated for Astera with Google Antigravity (`agy`, 2026-12-03), cut and finished by us (`tools/v2-base-sprites.py`). `FX_CRYSTAL` and `FX_DRILL` in `base-kit.glb` are POLYGON Sci-Fi Worlds models (Synty Studios) under the pack's licence above.
 `sky.webp` is the front face of POLYGON Sci-Fi Space's `PolygonSciFiSpace_Skybox_02` (Synty Studios, Unity Asset Store licence), 1536 px, the base's backdrop.
 The construction pieces `FX_FRAME` (`SM_Bld_Crate_Building_Frame_01`, POLYGON Sci-Fi Worlds) and `FX_DRONE` (`SM_Veh_Drone_Repair_01`, POLYGON Sci-Fi Space) are in the kit, Synty Studios.
 
