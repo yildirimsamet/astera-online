@@ -27,7 +27,7 @@ export const KIT_MODELS: Readonly<Record<BaseItemType, readonly KitModel[]>> = {
   CLAN_HANGAR: one('CLAN_HANGAR', W('bld-corp-landingpad-02')),
   RESEARCH_LAB: one('RESEARCH_LAB', W('bld-pod-research-05')),
   BUILDER_DOCK: one('BUILDER_DOCK', W('bld-pod-hab-small-01')),
-  GARRISON_BAY: one('GARRISON_BAY', W('bld-corp-barracks-01')),
+  REPAIR_YARD: one('REPAIR_YARD', W('bld-corp-barracks-01')),
   RADAR_STATION: one('RADAR_STATION', W('bld-scav-dish-01')),
   PROBE_BATTERY: one('PROBE_BATTERY', S('prop-turret-base-double-08')),
   MINING_DOCK: one('MINING_DOCK', W('bld-corp-loading-bay-01')),

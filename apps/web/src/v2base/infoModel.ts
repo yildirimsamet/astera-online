@@ -3,14 +3,14 @@ import type { GlyphId, TileFact } from '../game-ui/index.js';
 import { full } from '../lib/format.js';
 import { RESOURCE_ART } from '../ui/assets.js';
 import { PROBE_DEFENCE, radarRange, radarRevealsOrigin, radarRevealsSize } from '@astera/rules';
-import { ASTERA_BUILDINGS, COC_BUILDINGS, COC_TRAPS, collectorResource, isAsteraBuilding, isBaseItemType, isTrap, levelsOf, limitAt, miningDockCraft, miningDockDerrick, needsFor, rampCharges, weaponsOf, type BaseItemType, type StoredResource } from '@astera/rules/base2d';
+import { ASTERA_BUILDINGS, COC_BUILDINGS, COC_TRAPS, collectorResource, isAsteraBuilding, isBaseItemType, isTrap, levelsOf, limitAt, miningDockCraft, miningDockDerrick, needsFor, rampCharges, repairSpeed, weaponsOf, type BaseItemType, type StoredResource } from '@astera/rules/base2d';
 
 /**
  * A BUILDING'S INFORMATION (notebook 5.6): what it does at this level, what the next one changes
  * (`next` null: nothing changes, or there is no next level), and what a Command Center level unlocks.
  * Distances are in tiles.
  */
-export type StatId = 'hp' | 'dps' | 'damage' | 'range' | 'deadZone' | 'splash' | 'perHour' | 'holds' | 'housing' | 'radarRange' | 'charges' | 'refill' | 'miners' | `storage.${StoredResource}`;
+export type StatId = 'hp' | 'dps' | 'damage' | 'range' | 'deadZone' | 'splash' | 'perHour' | 'holds' | 'housing' | 'radarRange' | 'charges' | 'refill' | 'miners' | 'mendSpeed' | `storage.${StoredResource}`;
 /** `max`: at the last level, for the bar it is drawn on. */
 export interface Stat { id: StatId; now: number; next: number | null; max: number; resource?: StoredResource }
 /** A line of what a level does that is not a number; `level`: the level that brings it, when this one has not yet. */
@@ -73,6 +73,10 @@ export function infoOf(type: BaseItemType, level: number): Info {
     add('miners', miningDockCraft(level), next ? miningDockCraft(level + 1) : undefined, miningDockCraft(top));
     notes.push(miningDockDerrick(level) ? { key: 'dockDerrick' } : { key: 'dockDerrick', level: levels.findIndex((_, i) => miningDockDerrick(i + 1)) + 1 });
   }
+  if (type === 'REPAIR_YARD') {
+    const speed = (l: number) => Math.round(repairSpeed(l) * 100);
+    add('mendSpeed', speed(level), next ? speed(level + 1) : undefined, speed(top));
+  }
   if (type === 'WEAPONS_WORKSHOP') {
     levels.forEach((_, i) => {
       const [was, now] = [weaponsOf(i), weaponsOf(i + 1)];
@@ -89,7 +93,7 @@ export function infoOf(type: BaseItemType, level: number): Info {
 }
 
 /** The number a building is raised for, in order: what it makes, keeps, houses, hurts, then how much it takes. */
-const HEADLINE: readonly StatId[] = ['perHour', 'storage.ALLOY', 'storage.CRYSTAL', 'storage.DEUTERIUM', 'housing', 'miners', 'dps', 'damage', 'hp'];
+const HEADLINE: readonly StatId[] = ['perHour', 'storage.ALLOY', 'storage.CRYSTAL', 'storage.DEUTERIUM', 'housing', 'miners', 'mendSpeed', 'dps', 'damage', 'hp'];
 
 /** The card's one line: that number now and at the next level; null when the next level changes none of them. */
 export function headlineOf(type: BaseItemType, level: number): Stat | null {
@@ -102,12 +106,12 @@ export function headlineOf(type: BaseItemType, level: number): Stat | null {
 }
 
 /** The mark a number wears when it is not a resource's. */
-export const STAT_GLYPH: Partial<Record<StatId, GlyphId>> = { hp: 'shield', dps: 'attack', damage: 'attack', range: 'target', deadZone: 'target', splash: 'target', housing: 'bay', radarRange: 'eye', charges: 'target', refill: 'clock', miners: 'bay' };
+export const STAT_GLYPH: Partial<Record<StatId, GlyphId>> = { hp: 'shield', dps: 'attack', damage: 'attack', range: 'target', deadZone: 'target', splash: 'target', housing: 'bay', radarRange: 'eye', charges: 'target', refill: 'clock', miners: 'bay', mendSpeed: 'repair' };
 const TILES: readonly StatId[] = ['range', 'deadZone', 'splash'];
 
 /** A number as a player reads it: distances in tiles. */
 export const figureOf = (id: StatId, n: number, t: TFunction): string =>
-  (TILES.includes(id) ? t('base2.info.tiles', { n }) : id === 'radarRange' ? t('base2.info.units', { n: full(n) }) : id === 'refill' ? t('base2.info.minutes', { n }) : full(n));
+  (TILES.includes(id) ? t('base2.info.tiles', { n }) : id === 'radarRange' ? t('base2.info.units', { n: full(n) }) : id === 'refill' ? t('base2.info.minutes', { n }) : id === 'mendSpeed' ? t('base2.info.percent', { n }) : full(n));
 
 const ART: Record<StoredResource, string> = { ALLOY: RESOURCE_ART.alloy, CRYSTAL: RESOURCE_ART.crystal, DEUTERIUM: RESOURCE_ART.deuterium };
 /** The figures on its card in the shop: what it does first, its hull last (a wall or a hangar is chosen by what it holds). */

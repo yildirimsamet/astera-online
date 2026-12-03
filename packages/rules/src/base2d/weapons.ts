@@ -36,5 +36,5 @@ export function woundFleet(doc: BaseDoc, level: RadiationBombLevel): { doc: Base
     wounded++;
     return { ...s, hpLost: Math.max(s.hpLost, Math.min(max - 1, s.hpLost + Math.round(max * BOMB_WOUND[level]))) };
   };
-  return { doc: { ...doc, army: doc.army.map(hurt), garrison: doc.garrison.map(hurt) }, wounded };
+  return { doc: { ...doc, army: doc.army.map(hurt) }, wounded };
 }

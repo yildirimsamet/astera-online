@@ -3,17 +3,17 @@ import type { BaseBuildingType } from '../src/base2d/grid.js';
 import { createSiege, deployShip, siegeResult, stepSiege, type SiegeLayoutItem, type SiegeState } from '../src/siege2d/index.js';
 
 /**
- * v2 STEP 2.9 (plan §3.3, §4.3 rules 2 and 7). The defender's Garrison Bay and Clan Hangar hold
+ * v2 STEP 2.9 (plan §3.3, §4.3 rules 2 and 7). A building of the defender's (a Fleet Hangar, the Clan Hangar) holds
  * ships that come out when an attacker gets within 10 tiles of them (or they fall). Out, they hunt
  * the nearest attacker; an attacker with one within 7 tiles (CoC `CHAR_VS_CHAR_RADIUS_FOR_ATTACKER`)
  * turns on it. Their fate is reported apart from the attacker's ships.
  */
 const B = (id: string, type: BaseBuildingType, x: number, y: number, level = 1): SiegeLayoutItem => ({ id, kind: 'BUILDING', type, level, x, y });
 const run = (s: SiegeState, n: number): void => { for (let i = 0; i < n && !s.finished; i++) stepSiege(s); };
-const layout = [B('bay', 'GARRISON_BAY', 20, 20), B('st', 'ALLOY_STORAGE', 4, 4)];
+const layout = [B('bay', 'REPAIR_YARD', 20, 20), B('st', 'ALLOY_STORAGE', 4, 4)];
 const garrisons = [{ buildingId: 'bay', ships: [{ ship: 'SHIELD' as const, level: 1, hpLost: 0 }, { ship: 'SWARM' as const, level: 1, hpLost: 0 }] }];
 
-describe('siege2d garrison and clan hangar', () => {
+describe('siege2d home fleet and clan hangar', () => {
   it('keeps its ships in until an attacker comes within 10 tiles, then lets them all out', () => {
     const s = createSiege({ layout, garrisons, seed: 1 });
     deployShip(s, { ship: 'SHIELD', level: 1, x: 21.5, y: 33.5 });             // 12 tiles from the bay's centre

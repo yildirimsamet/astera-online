@@ -633,5 +633,7 @@ Hepsi: yarı-cosy yarı-agresif, premium sci-fi tarzında.
 
 **Sıra:** G7c kaydı → K1–K4 → uçuş payı → brief'in kesin maddeleri (Garnizon kalkar, Klan Hangarı gizlenir, ayrı Tamirhane, `resourceGems` silinir) → K5 taslak → kule/ev filosu dengesi → galaksi etkinlikleri, PvE üsleri → araştırma ağacı (tasarımı sorulacak) → ekonomi → puan/klan → botlar → onboarding.
 
+**Brief'in kesin maddeleri ✅ (2026-12-04):** `GARRISON_BAY` ve garnizon komutları kalktı (tek filo). **Tamirhane** (`REPAIR_YARD`, 8 seviye, KM 1–8): onarım ve yarı fiyat yeniden yapım yalnız bu bina varken (`NO_YARD`), seviye süreyi 1×→2× hızlandırır (`repairSpeed`); Ordu sayfası üç sekme. Klan Hangarı mağazada yok. `resourceGems` silindi. Tamirhane çizimi geçici; asıl çizim için prompt: astera-art/v2base/PROMPT_REPAIR_YARD.md.
+
 **Owner cevapları 2026-12-04, K5 taslağı (bağlayıcı):** ikonlarda fikir değişti: **eski galaksi ikonlarının tarzı (koyu gunmetal, amber ışık, cyan dikiş; `public/assets/ui/icons`) korunur ve HER YERE uygulanır** (üs ikonları o tarzda yeniden çizilir; yeni zırh seti reddedildi). Alt 5 sekmeli çubuk **her ekranda** (üste de gelir, soldaki galaksi ikonu kalkar). Galaksinin sağ üst araçları (Mağaza, Ödüller, Günlük, Sinyaller, profil) **üste de aynı yerde**. Düğmeler: koyu metal, köşesi kesik, renkli kenar (taslaktaki; itiraz yok).
 

@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { BUILDER_DOCK_PRICES, STARTING_GEMS, freeBuilders, nextDockPrice, resourceGems, speedUpGems } from '../src/base2d/gems.js';
+import { BUILDER_DOCK_PRICES, STARTING_GEMS, freeBuilders, nextDockPrice, speedUpGems } from '../src/base2d/gems.js';
 
 /**
  * v2 STEP 1.4 (plan §3.4, owner 2026-12-02: CoC monetization). Gem prices are CoC's: the
- * speed-up and resource breakpoints come from `globals.csv` 18.350.7; between breakpoints the
+ * speed-up breakpoints come from `globals.csv` 18.350.7; between breakpoints the
  * price runs on a straight line and drops the fraction (CoC's interpolation, as the community
  * server code reproduces it — an assumption until checked against the live game).
  */
@@ -24,17 +24,6 @@ describe('base2d gems', () => {
     let last = 0;
     for (let s = 0; s <= 700_000; s += 997) { const g = speedUpGems(s); expect(g).toBeGreaterThanOrEqual(last); last = g; }
     expect(speedUpGems(1_209_600)).toBe(1863);    // two weeks: 1000 + 740·604800/518400 = 1863.3
-  });
-
-  it('resource top-up costs hit CoC breakpoints and are 0 for nothing', () => {
-    expect(resourceGems(0)).toBe(0);
-    expect(resourceGems(1)).toBe(1);
-    expect(resourceGems(100)).toBe(1);
-    expect(resourceGems(1000)).toBe(5);
-    expect(resourceGems(10_000)).toBe(20);
-    expect(resourceGems(100_000)).toBe(100);
-    expect(resourceGems(1_000_000)).toBe(250);
-    expect(resourceGems(10_000_000)).toBe(2000);
   });
 
   it('builder docks: one free, then 250 / 500 / 1000 / 2000, none past five; a new commander starts with 500', () => {

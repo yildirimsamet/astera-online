@@ -62,8 +62,6 @@ describe('v2 building card', () => {
     expect(commandRequest({ kind: 'CANCEL_TRAIN', index: 2 })).toEqual({ method: 'DELETE', path: '/api/v2/shipyard/queue/2' });
     expect(commandRequest({ kind: 'RESEARCH', ship: 'SNIPER' })).toEqual({ method: 'POST', path: '/api/v2/lab/research', body: { ship: 'SNIPER' } });
     expect(commandRequest({ kind: 'REPAIR' })).toEqual({ method: 'POST', path: '/api/v2/dock/repair', body: {} });
-    expect(commandRequest({ kind: 'GARRISON', ship: 'SHIELD', count: 1, to: 'ARMY' })).toEqual({ method: 'POST', path: '/api/v2/garrison/move', body: { ship: 'SHIELD', count: 1, to: 'ARMY' } });
-    expect(commandRequest({ kind: 'POSTURE', posture: 'HOLD' })).toEqual({ method: 'POST', path: '/api/v2/garrison/posture', body: { posture: 'HOLD' } });
   });
 });
 

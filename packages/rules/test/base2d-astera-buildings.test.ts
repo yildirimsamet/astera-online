@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { INTEL, PROBE_DEFENCE } from '../src/index.js';
-import { ASTERA_BUILDINGS, footprintOf, isAsteraBuilding, isBaseItemType, levelsOf, limitAt, miningDockCraft, miningDockDerrick, needsFor, startUpgrade, templateBase, topLevelAt, type BaseState } from '../src/base2d/index.js';
+import { ASTERA_BUILDINGS, footprintOf, isAsteraBuilding, isBaseItemType, levelsOf, limitAt, miningDockCraft, miningDockDerrick, needsFor, repairSpeed, startUpgrade, templateBase, topLevelAt, type BaseState } from '../src/base2d/index.js';
 import { createSiege } from '../src/siege2d/index.js';
 
 /**
@@ -9,7 +9,7 @@ import { createSiege } from '../src/siege2d/index.js';
  */
 describe('Astera buildings', () => {
   it('are one table, each a known base item, one per base once unlocked', () => {
-    for (const type of ['GARRISON_BAY', 'RADAR_STATION', 'PROBE_BATTERY'] as const) {
+    for (const type of ['REPAIR_YARD', 'RADAR_STATION', 'PROBE_BATTERY'] as const) {
       expect(isAsteraBuilding(type)).toBe(true);
       expect(isBaseItemType(type)).toBe(true);
       const first = levelsOf(type)[0]!.km;
@@ -19,6 +19,24 @@ describe('Astera buildings', () => {
       expect(footprintOf(type)).toBe(ASTERA_BUILDINGS[type].footprint);
     }
     expect(isAsteraBuilding('BASTION')).toBe(false);
+  });
+
+  it('the Garrison Bay is gone: the fleet at home defends by itself (owner 2026-12-04, the brief)', () => {
+    expect(isBaseItemType('GARRISON_BAY')).toBe(false);
+  });
+
+  it('the Repair Yard is a building of its own, from KM 1, a level a Command Center level; each level works faster', () => {
+    const levels = levelsOf('REPAIR_YARD');
+    expect(levels).toHaveLength(8);
+    levels.forEach((l, i) => {
+      expect(l.km).toBe(i + 1);
+      expect(l.hp).toBeGreaterThan(0);
+      if (i > 0) { expect(l.cost).toBeGreaterThan(levels[i - 1]!.cost); expect(l.seconds).toBeGreaterThan(levels[i - 1]!.seconds); }
+    });
+    expect(repairSpeed(0)).toBe(1);
+    expect(repairSpeed(1)).toBe(1);
+    for (let l = 2; l <= 8; l++) expect(repairSpeed(l)).toBeGreaterThan(repairSpeed(l - 1));
+    expect(repairSpeed(8)).toBe(2);
   });
 
   it('the Radar Station is the old radar’s ladder, a level a Command Center level, from KM 2', () => {

@@ -1,10 +1,10 @@
 import {
-  SHIPS, SHIP_TYPES, applyCommand, armyCapacity, garrisonCapacity, rebuildCost, researchLevel, researchStep,
+  SHIPS, SHIP_TYPES, applyCommand, armyCapacity, rebuildCost, researchLevel, researchStep,
   type BaseCommand, type BaseDoc, type ShipType,
 } from '@astera/rules/base2d';
 
 /**
- * THE ARMY SCREEN'S NUMBERS (notebook §10.7, step 4.5). Shipyard, Lab, Garrison and the repair dock
+ * THE ARMY SCREEN'S NUMBERS (notebook §10.7, step 4.5). Shipyard, Lab and the Repair Yard
  * read from one settled base; every refusal is the answer the same command gets from the rules.
  */
 export interface ShipRow {
@@ -19,7 +19,6 @@ export interface ShipRow {
   /** Why one more cannot be trained now. */
   refusal: string | null;
   inArmy: number;
-  inGarrison: number;
   wounded: number;
 }
 export interface LabRow { ship: ShipType; level: number; next: { cost: number; resource: string; seconds: number; lab: number } | null; refusal: string | null }
@@ -28,7 +27,6 @@ export interface ArmyView {
   queue: { ship: ShipType; readyAt: number }[];
   ships: ShipRow[];
   lab: { researching: { ship: ShipType; toLevel: number; endsAt: number } | null; rows: LabRow[] };
-  garrison: { used: number; cap: number; posture: 'DEFEND' | 'HOLD' };
   repair: { wounded: number; endsAt: number | null; refusal: string | null };
   /** Ships shot down defending the base (owner 2026-12-03): rebuilt in the dock at half price, twice as fast. */
   rebuild: { wrecks: WreckRow[]; queue: { ship: ShipType; readyAt: number }[] };
@@ -58,7 +56,6 @@ export function armyView(doc: BaseDoc, now: number): ArmyView {
       locked: yard < spec.shipyardLevel ? spec.shipyardLevel : null,
       refusal: refusalOf(doc, { kind: 'TRAIN', ship, count: 1 }, now),
       inArmy: doc.army.filter((s) => s.ship === ship).length,
-      inGarrison: doc.garrison.filter((s) => s.ship === ship).length,
       wounded: doc.army.filter((s) => s.ship === ship && s.hpLost > 0).length,
     };
   });
@@ -76,7 +73,6 @@ export function armyView(doc: BaseDoc, now: number): ArmyView {
     queue: doc.training.map((q) => ({ ship: q.ship, readyAt: q.readyAt })),
     ships,
     lab: { researching: doc.researching, rows: lab },
-    garrison: { used: housingOf(doc.garrison), cap: garrisonCapacity(doc.econ.buildings), posture: doc.garrisonPosture },
     repair: { wounded: doc.army.filter((s) => s.hpLost > 0).length, endsAt: doc.repair?.endsAt ?? null, refusal: refusalOf(doc, { kind: 'REPAIR' }, now) },
     rebuild: {
       wrecks: SHIP_TYPES.flatMap((ship) => {

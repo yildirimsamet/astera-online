@@ -38,7 +38,7 @@ describe('v2 base templates', () => {
         // A type whose first level the Command Center does not yet allow cannot stand (CoC's Clan Castle at TH1).
         expect(base.filter((i) => i.type === type).length, `km ${String(km)} ${type}`).toBe(maxLevel(type, km) > 0 ? limitAt(type, km) : 0);
       }
-      expect(base.filter((i) => i.type === 'GARRISON_BAY').length).toBe(limitAt('GARRISON_BAY', km));
+      expect(base.filter((i) => i.type === 'REPAIR_YARD').length).toBe(limitAt('REPAIR_YARD', km));
       for (const i of base) {
         if (i.kind === 'OBSTACLE') continue;
         expect(i.level, `${i.type} at km ${String(km)}`).toBeGreaterThanOrEqual(1);

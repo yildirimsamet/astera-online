@@ -10,10 +10,8 @@ const count = z.number().int().min(1).max(300);
 const trainBody = z.object({ ship, count });
 const queueParams = z.object({ index: z.coerce.number().int().min(0).max(1000) });
 const researchBody = z.object({ ship });
-const moveBody = z.object({ ship, count, to: z.enum(['GARRISON', 'ARMY']) });
-const postureBody = z.object({ posture: z.enum(['DEFEND', 'HOLD']) });
 
-/** v2 army routes (plan §6.2): Shipyard, Lab, repair dock, Garrison Bay. Every one answers with the new base view. */
+/** v2 army routes (plan §6.2): Shipyard, Lab, Repair Yard. Every one answers with the new base view. */
 export function registerV2ArmyRoutes(app: FastifyInstance): void {
   const change = async (accountId: string, reason: string, op: BaseOp) => {
     await settleMyRaids(app.db, accountId, app.clock);
@@ -31,6 +29,4 @@ export function registerV2ArmyRoutes(app: FastifyInstance): void {
   command('POST', '/api/v2/lab/research', 'RESEARCH', (req) => ({ kind: 'RESEARCH', ...researchBody.parse(req.body) }));
   command('POST', '/api/v2/dock/repair', 'REPAIR', () => ({ kind: 'REPAIR' }));
   command('POST', '/api/v2/dock/rebuild', 'REBUILD', (req) => ({ kind: 'REBUILD', ...trainBody.parse(req.body) }));
-  command('POST', '/api/v2/garrison/move', 'GARRISON', (req) => ({ kind: 'GARRISON', ...moveBody.parse(req.body) }));
-  command('POST', '/api/v2/garrison/posture', 'POSTURE', (req) => ({ kind: 'POSTURE', ...postureBody.parse(req.body) }));
 }

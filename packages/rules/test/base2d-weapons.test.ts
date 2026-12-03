@@ -39,13 +39,11 @@ describe('the Weapons Workshop', () => {
 
   it('a bomb wounds every ship at home by its share, kills none, and leaves those away alone', () => {
     const max = shipMaxHp('SHIELD', 1);
-    const doc: BaseDoc = { ...starterBase(0), army: [{ ship: 'SHIELD', level: 1, hpLost: 0 }, { ship: 'SHIELD', level: 1, hpLost: max - 1 }],
-      garrison: [{ ship: 'SHIELD', level: 1, hpLost: 0 }], away: { SHIELD: 2 } };
+    const doc: BaseDoc = { ...starterBase(0), army: [{ ship: 'SHIELD', level: 1, hpLost: 0 }, { ship: 'SHIELD', level: 1, hpLost: max - 1 }], away: { SHIELD: 2 } };
     const hit = woundFleet(doc, 2);
-    expect(hit.wounded).toBe(3);
+    expect(hit.wounded).toBe(2);
     expect(hit.doc.army[0]!.hpLost).toBe(Math.round(max * 0.35));
     expect(hit.doc.army[1]!.hpLost).toBe(max - 1);
-    expect(hit.doc.garrison[0]!.hpLost).toBe(Math.round(max * 0.35));
     expect(hit.doc.away).toEqual({ SHIELD: 2 });
     expect([1, 2, 3].map((l) => woundFleet(doc, l as 1 | 2 | 3).doc.army[0]!.hpLost / max)).toEqual([0.2, 0.35, 0.5]);
   });

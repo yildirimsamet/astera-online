@@ -1,16 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
-  GARRISON_BAY_LEVELS, SHIPS, SHIP_TYPES, armyCapacity, clanHangarCapacity, garrisonCapacity, housingOf, researchStep, shipStatMultipliers,
+  SHIPS, SHIP_TYPES, armyCapacity, clanHangarCapacity, housingOf, researchStep, shipStatMultipliers,
 } from '../src/base2d/ships.js';
 import type { BaseBuilding } from '../src/base2d/settle.js';
-import { limitAt } from '../src/base2d/grid.js';
 
 /**
  * v2 STEP 1.8 (plan §3.3, §3.5). The eight ships are Astera's: housing, unlock KM, training
  * cost/time and Lab maximum come from the plan (current CoC trains for free, and the owner keeps
  * dead ships a real loss). Research cost/time, the lab level a step needs and the stat growth
- * come from each ship's CoC archetype. Hangars hold what CoC's Army Camp / Clan Castle hold;
- * the Garrison Bay is the plan's.
+ * come from each ship's CoC archetype. Hangars hold what CoC's Army Camp / Clan Castle hold.
  */
 describe('base2d ships and hangars', () => {
   it('has the plan’s eight ships with plan housing and one new ship per KM', () => {
@@ -55,18 +53,9 @@ describe('base2d ships and hangars', () => {
     expect(housingOf({})).toBe(0);
     const b: BaseBuilding[] = [
       { id: 'a1', type: 'FLEET_HANGAR', level: 1 }, { id: 'a2', type: 'FLEET_HANGAR', level: 3 }, { id: 'a3', type: 'FLEET_HANGAR', level: 0 },
-      { id: 'cc', type: 'CLAN_HANGAR', level: 2 }, { id: 'g', type: 'GARRISON_BAY', level: 3 },
+      { id: 'cc', type: 'CLAN_HANGAR', level: 2 },
     ];
     expect(armyCapacity(b)).toBe(55);
     expect(clanHangarCapacity(b)).toBe(15);
-    expect(garrisonCapacity(b)).toBe(15);
-  });
-
-  it('the Garrison Bay follows plan §3.3: 7 levels, KM 2–8, 5..35 housing, one per base from KM 2', () => {
-    expect(GARRISON_BAY_LEVELS.map((l) => [l.km, l.housing, l.cost, l.seconds])).toEqual([
-      [2, 5, 500, 60], [3, 10, 8000, 3600], [4, 15, 45_000, 14_400], [5, 20, 150_000, 28_800],
-      [6, 25, 450_000, 57_600], [7, 30, 900_000, 86_400], [8, 35, 1_500_000, 129_600],
-    ]);
-    expect([limitAt('GARRISON_BAY', 1), limitAt('GARRISON_BAY', 2), limitAt('GARRISON_BAY', 8)]).toEqual([0, 1, 1]);
   });
 });

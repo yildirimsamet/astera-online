@@ -63,7 +63,7 @@ describe('base2d commands', () => {
     expect(collectorResource('ALLOY_STORAGE')).toBeUndefined();
   });
 
-  it('runs the army commands through the same table: train, cancel, posture, and their refusals', () => {
+  it('runs the army commands through the same table: train, cancel, and their refusals', () => {
     const r = rich();
     const doc: BaseDoc = { ...r, econ: { ...r.econ, buildings: [...r.econ.buildings,
       { id: 'sy', type: 'SHIPYARD', level: 1 }, { id: 'fh', type: 'FLEET_HANGAR', level: 1 }] } };
@@ -74,10 +74,7 @@ describe('base2d commands', () => {
     expect(cancelled.ok && cancelled.doc.training).toHaveLength(1);
     expect(applyCommand(doc, { kind: 'TRAIN', ship: 'EMP', count: 1 }, T0)).toMatchObject({ ok: false, code: 'LOCKED' });
     expect(applyCommand(doc, { kind: 'RESEARCH', ship: 'SWARM' }, T0)).toMatchObject({ ok: false, code: 'NO_LAB' });
-    expect(applyCommand(doc, { kind: 'REPAIR' }, T0)).toMatchObject({ ok: false, code: 'NOTHING_TO_REPAIR' });
-    expect(applyCommand(doc, { kind: 'GARRISON', ship: 'SWARM', count: 1, to: 'GARRISON' }, T0)).toMatchObject({ ok: false, code: 'NOT_ENOUGH_SHIPS' });
-    const held = applyCommand(doc, { kind: 'POSTURE', posture: 'HOLD' }, T0);
-    expect(held.ok && held.doc.garrisonPosture).toBe('HOLD');
+    expect(applyCommand(doc, { kind: 'REPAIR' }, T0)).toMatchObject({ ok: false, code: 'NO_YARD' });
   });
 });
 

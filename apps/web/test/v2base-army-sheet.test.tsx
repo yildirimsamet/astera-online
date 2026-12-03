@@ -5,15 +5,14 @@ import { ArmySheet, type ArmyTab } from '../src/v2base/ArmySheet.js';
 import { armyView } from '../src/v2base/armyModel.js';
 
 /**
- * THE ARMY SHEET (buyer's pass, owner 2026-12-03). The garrison is picked like a fleet: the kit's unit cards, each
- * change one order; a ship the Laboratory cannot raise yet says once which Laboratory it needs.
+ * THE ARMY SHEET (buyer's pass, owner 2026-12-03). A ship the Laboratory cannot raise yet says once which Laboratory it needs.
  */
 const T0 = Date.UTC(2026, 11, 3);
 afterEach(cleanup);
 
 function base(): BaseDoc {
   const doc = starterBase(T0);
-  return settleDoc({ ...doc, econ: { ...doc.econ, buildings: [...doc.econ.buildings, { id: 'gb', type: 'GARRISON_BAY', level: 4 }, { id: 'rl', type: 'RESEARCH_LAB', level: 1 }] },
+  return settleDoc({ ...doc, econ: { ...doc.econ, buildings: [...doc.econ.buildings, { id: 'ry', type: 'REPAIR_YARD', level: 1 }, { id: 'rl', type: 'RESEARCH_LAB', level: 1 }] },
     army: [0, 1, 2].map(() => ({ ship: 'SWARM' as const, level: 1, hpLost: 0 })) }, T0);
 }
 function open(tab: ArmyTab, doc = base()) {
@@ -23,17 +22,11 @@ function open(tab: ArmyTab, doc = base()) {
 }
 
 describe('v2 army sheet', () => {
-  it('moves ships into the garrison with the fleet picker, each change its own order', () => {
-    const onCommand = open('GARRISON');
-    fireEvent.click(screen.getByRole('button', { name: /more Swarm/i }), { detail: 0 });
-    expect(onCommand).toHaveBeenLastCalledWith({ kind: 'GARRISON', ship: 'SWARM', count: 1, to: 'GARRISON' });
-    const field = document.querySelector('input.gk-unit__count');
-    if (!(field instanceof HTMLInputElement)) throw new Error('no count field');
-    fireEvent.focus(field);
-    fireEvent.change(field, { target: { value: '3' } });
-    fireEvent.blur(field);
-    // One of the three is already on its way.
-    expect(onCommand).toHaveBeenLastCalledWith({ kind: 'GARRISON', ship: 'SWARM', count: 2, to: 'GARRISON' });
+  it('without a Repair Yard the wounded and the wrecks wait, and the shelf says what to build (owner 2026-12-04)', () => {
+    const doc = base();
+    open('REPAIR', { ...doc, wrecks: { SNIPER: 2 }, econ: { ...doc.econ, buildings: doc.econ.buildings.filter((x) => x.type !== 'REPAIR_YARD') } });
+    expect(screen.getByText('Build a Repair Yard first')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Sniper/ })).toBeNull();
   });
 
   it('a ship the Laboratory cannot raise yet names the Laboratory it needs, once', () => {
@@ -43,8 +36,8 @@ describe('v2 army sheet', () => {
     expect(tile.textContent).not.toContain('too low');
   });
 
-  /** Owner 2026-12-03: ships shot down defending come back from the dock at half price, twice as fast. */
-  it('the repair dock lists the wrecks and rebuilds one at a press, beside the wounded', () => {
+  /** Owner 2026-12-03: ships shot down defending come back from the Repair Yard at half price, twice as fast. */
+  it('the Repair Yard lists the wrecks and rebuilds one at a press, beside the wounded', () => {
     const doc = { ...base(), wrecks: { SNIPER: 2 } };
     const onCommand = open('REPAIR', { ...doc, econ: { ...doc.econ, resources: { ALLOY: 9_000, CRYSTAL: 9_000, DEUTERIUM: 0 },
       buildings: [...doc.econ.buildings, { id: 'fh', type: 'FLEET_HANGAR', level: 3 }] } });

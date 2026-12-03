@@ -12,7 +12,8 @@ import { sceneItems, type SceneItem } from './baseView.js';
 export const SHOP_TABS = {
   RESOURCES: ['ALLOY_REFINERY', 'CRYSTAL_EXTRACTOR', 'DEUTERIUM_DRILL', 'ALLOY_STORAGE', 'CRYSTAL_STORAGE', 'DEUTERIUM_STORAGE', 'MINING_DOCK', 'BUILDER_DOCK'],
   DEFENSE: ['BASTION', 'HARPOON', 'MORTAR', 'THORN', 'ARC_PYLON', 'RADAR_STATION', 'PROBE_BATTERY', 'INTERCEPT_RAMP', 'ENERGY_WALL'],
-  ARMY: ['SHIPYARD', 'FLEET_HANGAR', 'RESEARCH_LAB', 'GARRISON_BAY', 'CLAN_HANGAR', 'WEAPONS_WORKSHOP'],
+  // The Clan Hangar waits for after the first release (owner 2026-12-04): one that stands is kept, none is sold.
+  ARMY: ['SHIPYARD', 'FLEET_HANGAR', 'RESEARCH_LAB', 'REPAIR_YARD', 'WEAPONS_WORKSHOP'],
   TRAPS: ['PLASMA_MINE', 'PULSE_SPRING', 'EMP_TRAP'],
 } as const satisfies Record<string, readonly BaseItemType[]>;
 export type ShopTab = keyof typeof SHOP_TABS;

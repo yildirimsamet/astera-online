@@ -15,7 +15,7 @@ const base = (over: Partial<BaseDoc> = {}, hangars: number[] = [1]): BaseDoc => 
   return { ...start, ...over, econ: { ...start.econ, resources: { ALLOY: 1_000_000, CRYSTAL: 1_000_000, DEUTERIUM: 0 }, buildings: [...start.econ.buildings,
     { id: 'yard', type: 'SHIPYARD', level: 8 },
     ...hangars.map((level, i) => ({ id: `h${String(i + 1)}`, type: 'FLEET_HANGAR' as const, level })),
-    { id: 'bay', type: 'GARRISON_BAY', level: 1 }, { id: 'clan', type: 'CLAN_HANGAR', level: 1 }] } };
+    { id: 'ry', type: 'REPAIR_YARD', level: 1 }, { id: 'clan', type: 'CLAN_HANGAR', level: 1 }] } };
 };
 
 describe('base2d home defence', () => {
@@ -38,10 +38,9 @@ describe('base2d home defence', () => {
     expect(defenders(base({ repair: { endsAt: T0 + 1, ships: [ship('SHIELD', 10)] } }))).toEqual([]);
   });
 
-  it('the Garrison Bay’s ships (unless they hold) and the clan’s come out of their own buildings as before', () => {
-    const doc = base({ army: [ship('SNIPER')], garrison: [ship('SHIELD')], clanHangar: [ship('SWARM')] });
-    expect(defenders(doc).map((g) => g.buildingId)).toEqual(['h1', 'bay', 'clan']);
-    expect(defenders({ ...doc, garrisonPosture: 'HOLD' }).map((g) => g.buildingId)).toEqual(['h1', 'clan']);
+  it('the clan’s ships come out of their own building', () => {
+    const doc = base({ army: [ship('SNIPER')], clanHangar: [ship('SWARM')] });
+    expect(defenders(doc).map((g) => g.buildingId)).toEqual(['h1', 'clan']);
   });
 
   it('after the battle the dead are gone and wrecked, light wounds mend, heavy ones stay', () => {
@@ -64,12 +63,11 @@ describe('base2d home defence', () => {
     expect(after.wrecks).toEqual({ SNIPER: 4 });
   });
 
-  it('the Garrison Bay’s dead are wrecked too; the clan’s are the clan’s loss', () => {
-    const doc = base({ garrison: [ship('SHIELD'), ship('SHIELD')], clanHangar: [ship('SWARM')] });
-    const after = afterDefence(doc, defenders(doc), [{ buildingId: 'bay', ships: [ship('SHIELD', 9)] }, { buildingId: 'clan', ships: [] }]);
-    expect(after.garrison).toEqual([ship('SHIELD', 9)]);
+  it('the clan’s dead are the clan’s loss: they leave no wreck', () => {
+    const doc = base({ clanHangar: [ship('SWARM')] });
+    const after = afterDefence(doc, defenders(doc), [{ buildingId: 'clan', ships: [] }]);
     expect(after.clanHangar).toEqual([]);
-    expect(after.wrecks).toEqual({ SHIELD: 1 });
+    expect(after.wrecks ?? {}).toEqual({});
   });
 
   it('a wreck is rebuilt for half the price in half the time, on the dock’s own line, beside the Shipyard’s', () => {
@@ -89,6 +87,17 @@ describe('base2d home defence', () => {
     const done = settleDoc(trained.doc, T0 + half * 2);
     expect(done.army).toHaveLength(spec.trainSeconds * 1000 <= half * 2 ? 3 : 2);
     expect(done.rebuild).toEqual([]);
+  });
+
+  it('a wreck is rebuilt in the Repair Yard alone, sooner in a higher one', () => {
+    const spec = SHIPS.SNIPER;
+    const doc = base({ wrecks: { SNIPER: 2 } });
+    const without: BaseDoc = { ...doc, econ: { ...doc.econ, buildings: doc.econ.buildings.filter((b) => b.type !== 'REPAIR_YARD') } };
+    expect(applyCommand(without, { kind: 'REBUILD', ship: 'SNIPER', count: 1 }, T0)).toMatchObject({ ok: false, code: 'NO_YARD' });
+    const fast: BaseDoc = { ...doc, econ: { ...doc.econ, buildings: doc.econ.buildings.map((b) => (b.type === 'REPAIR_YARD' ? { ...b, level: 8 } : b)) } };
+    const r = applyCommand(fast, { kind: 'REBUILD', ship: 'SNIPER', count: 1 }, T0);
+    if (!r.ok) throw new Error(r.code);
+    expect(r.doc.rebuild?.[0]?.readyAt).toBe(T0 + (spec.trainSeconds * 1000) / 4);
   });
 
   it('refuses more than is wrecked, more than there is room or money for, and nothing at all', () => {

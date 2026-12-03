@@ -172,7 +172,7 @@ def pack(name, frames, cols, half, ax, ay, w, h):
 # The colour of a foundation plate's lamps: a refinery's own molten alloy, a tower's own shot.
 LAMPS = {
     'COMMAND_CENTER': (40, 235, 210), 'ALLOY_REFINERY': (255, 130, 40), 'ALLOY_STORAGE': (255, 130, 40), 'CRYSTAL_EXTRACTOR': (40, 200, 255), 'CRYSTAL_STORAGE': (40, 200, 255),
-    'DEUTERIUM_DRILL': (80, 255, 90), 'DEUTERIUM_STORAGE': (80, 255, 90), 'SHIPYARD': (255, 190, 40), 'FLEET_HANGAR': (60, 150, 255), 'GARRISON_BAY': (60, 150, 255),
+    'DEUTERIUM_DRILL': (80, 255, 90), 'DEUTERIUM_STORAGE': (80, 255, 90), 'SHIPYARD': (255, 190, 40), 'FLEET_HANGAR': (60, 150, 255), 'REPAIR_YARD': (255, 190, 40),
     'RESEARCH_LAB': (190, 80, 255), 'CLAN_HANGAR': (190, 80, 255), 'BUILDER_DOCK': (255, 190, 40), 'BASTION': (60, 150, 255), 'HARPOON': (190, 80, 255),
     'MORTAR': (255, 70, 120), 'THORN': (255, 60, 50), 'ARC_PYLON': (40, 200, 255),
     'RADAR_STATION': (40, 235, 210), 'PROBE_BATTERY': (190, 80, 255), 'MINING_DOCK': (255, 190, 40), 'WEAPONS_WORKSHOP': (255, 70, 60), 'INTERCEPT_RAMP': (90, 215, 255),
@@ -339,7 +339,7 @@ def main():
     out = {}
     tiers = ('T1', 'T2', 'T3', 'RUIN')
     for name, size in (('COMMAND_CENTER', 4), ('ALLOY_REFINERY', 3), ('CRYSTAL_EXTRACTOR', 3), ('DEUTERIUM_DRILL', 3), ('SHIPYARD', 3), ('FLEET_HANGAR', 4),
-                       ('RESEARCH_LAB', 3), ('CLAN_HANGAR', 3), ('GARRISON_BAY', 3), ('MORTAR', 3), ('THORN', 3), ('ARC_PYLON', 2),
+                       ('RESEARCH_LAB', 3), ('CLAN_HANGAR', 3), ('REPAIR_YARD', 3), ('MORTAR', 3), ('THORN', 3), ('ARC_PYLON', 2),
                        ('RADAR_STATION', 3), ('PROBE_BATTERY', 2), ('MINING_DOCK', 3), ('WEAPONS_WORKSHOP', 3), ('INTERCEPT_RAMP', 3)):
         if have(name):
             out[name] = plated(name, size, {f: (name, i) for i, f in enumerate(tiers)})

@@ -2,14 +2,14 @@ import { ANTI_STRATEGIC, PROBE_DEFENCE } from '../constants.js';
 import { COC_BUILDINGS, type CocLevel } from './cocData.generated.js';
 
 /**
- * The Garrison Bay (Savunma Hangarı), which holds the
- * defender's own garrison fleet. No CoC counterpart; plan §3.3: 3×3, one per base, 7 levels at
- * KM 2–8. Hit points come with the battle work (Faz 3).
+ * THE REPAIR YARD (owner 2026-12-04, the brief: "ayrı Tamirhane"). The wounded are mended and the wrecks of the home
+ * fleet rebuilt here; a level a Command Center level, from the first. Each level works faster (`repairSpeed`), twice
+ * as fast at the top. Numbers to be calibrated in play.
  */
-export const GARRISON_BAY_FOOTPRINT = 3;
-export const GARRISON_BAY_LEVELS: readonly CocLevel[] = [
-  [500, 60], [8000, 3600], [45_000, 14_400], [150_000, 28_800], [450_000, 57_600], [900_000, 86_400], [1_500_000, 129_600],
-].map(([cost, seconds], i) => ({ level: i + 1, km: i + 2, cost: cost!, resource: 'ALLOY', seconds: seconds!, housing: 5 * (i + 1) }));
+export const REPAIR_YARD_LEVELS: readonly CocLevel[] = [
+  [300, 60], [2_000, 600], [8_000, 3_600], [40_000, 14_400], [120_000, 28_800], [350_000, 57_600], [800_000, 86_400], [1_500_000, 129_600],
+].map(([cost, seconds], i) => ({ level: i + 1, km: i + 1, cost: cost!, resource: 'ALLOY', seconds: seconds!, hp: 400 + 100 * i }));
+export const repairSpeed = (level: number): number => 1 + Math.max(0, Math.min(level, REPAIR_YARD_LEVELS.length) - 1) / (REPAIR_YARD_LEVELS.length - 1);
 
 /**
  * DEUTERIUM EARLY (owner 2026-12-03). CoC keeps dark elixir for its seventh level; here it is what every raid flies
@@ -80,7 +80,7 @@ export const rampCharges = (level: number): number => Math.max(0, Math.min(level
 /** Astera's own buildings beside the CoC ones: one of each per base, from the Command Center level of its first level. */
 export interface AsteraBuilding { footprint: number; levels: readonly CocLevel[] }
 export const ASTERA_BUILDINGS = {
-  GARRISON_BAY: { footprint: GARRISON_BAY_FOOTPRINT, levels: GARRISON_BAY_LEVELS },
+  REPAIR_YARD: { footprint: 3, levels: REPAIR_YARD_LEVELS },
   RADAR_STATION: { footprint: 3, levels: RADAR_STATION_LEVELS },
   PROBE_BATTERY: { footprint: 2, levels: PROBE_BATTERY_LEVELS },
   MINING_DOCK: { footprint: 3, levels: MINING_DOCK_LEVELS },

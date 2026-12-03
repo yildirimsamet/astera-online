@@ -25,7 +25,5 @@ export function commandRequest(cmd: BaseCommand): CommandRequest {
     case 'RESEARCH': return post('/api/v2/lab/research', { ship: cmd.ship });
     case 'REPAIR': return post('/api/v2/dock/repair');
     case 'REBUILD': return post('/api/v2/dock/rebuild', { ship: cmd.ship, count: cmd.count });
-    case 'GARRISON': return post('/api/v2/garrison/move', { ship: cmd.ship, count: cmd.count, to: cmd.to });
-    case 'POSTURE': return post('/api/v2/garrison/posture', { posture: cmd.posture });
   }
 }

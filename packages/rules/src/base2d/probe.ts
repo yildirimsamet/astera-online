@@ -7,7 +7,7 @@ import { commandCenterLevel, type StoredResource } from './settle.js';
 
 /**
  * PROBES (owner 2026-12-03, item 5). A look at another base before a fleet is sent: what CoC's scouting
- * shows, the loot and the guns, as they stood when the probe arrived, and the fleet at home. Traps, the garrison
+ * shows, the loot and the guns, as they stood when the probe arrived, and the fleet at home. Traps
  * and the clan hangar stay hidden.
  */
 export interface ProbeReport {

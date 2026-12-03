@@ -3,7 +3,7 @@ import { isBaseItemType, type BaseItemType } from '@astera/rules/base2d';
 /** The keys `base2.items` and `base2.refuse` hold, so a code from the wire maps to a known line. */
 const OBSTACLE_KINDS = ['DEBRIS', 'WRECK', 'ICE_SHARD', 'SPORE', 'ASTEROID'] as const;
 const REFUSALS = ['NOT_ENOUGH', 'NOT_ENOUGH_GEMS', 'NO_BUILDER', 'KM_TOO_LOW', 'MAX_LEVEL', 'BUSY', 'BAD_PLACE', 'NO_MORE_DOCKS', 'NETWORK',
-  'LOCKED', 'NO_ROOM', 'NO_LAB', 'LAB_TOO_LOW', 'NOTHING_TO_REPAIR', 'NOT_ENOUGH_SHIPS',
+  'LOCKED', 'NO_ROOM', 'NO_LAB', 'LAB_TOO_LOW', 'NO_YARD', 'NOTHING_TO_REPAIR', 'NOT_ENOUGH_SHIPS',
   'NOT_A_TARGET', 'TARGET_LOW', 'TARGET_SHIELDED', 'TARGET_BESIEGED', 'PROBE_FLYING', 'PROBES_OUT', 'NO_TARGET', 'RAID_IN_PROGRESS', 'TOO_LATE',
   'RED_ZONE', 'NO_SHIP_CHOSEN', 'NO_SHIP_LEFT', 'NOT_IN_ORBIT', 'TARGET_BUSY', 'NOT_ACTIVE', 'BAD_DROPS',
   'ENEMY_IN_ORBIT', 'UNDER_ATTACK', 'NO_WRECK', 'NEEDS_BUILDING', 'OTHER'] as const;

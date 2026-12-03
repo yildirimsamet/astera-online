@@ -1,8 +1,8 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { BaseCommand, ShipType } from '@astera/rules/base2d';
 import {
-  Choices, CostLine, EmptyState, GameButton, GameTabs, ProgressBar, QueueSlot, SectionTag, ShopTile, TileGrid, UnitCard,
+  CostLine, EmptyState, GameButton, GameTabs, ProgressBar, QueueSlot, SectionTag, ShopTile, TileGrid,
 } from '../game-ui/index.js';
 import { countdown } from '../lib/time.js';
 import { itemArt } from './art.js';
@@ -16,11 +16,11 @@ import { ShipInfoSheet } from './ShipInfoSheet.js';
 
 /**
  * THE ARMY (notebook §10.7, step 4.5). Four shelves: the Shipyard trains (a tap queues one ship,
- * paid up front, into the hangars' room), the Lab raises a ship type, the Garrison holds the ships
- * that defend the base, the repair dock mends the wounded (owner 2026-12-02: wounds persist).
+ * paid up front, into the hangars' room), the Lab raises a ship type, the Repair Yard mends the
+ * wounded and rebuilds the wrecks (owner 2026-12-02: wounds persist).
  */
-export type ArmyTab = 'SHIPYARD' | 'LAB' | 'GARRISON' | 'REPAIR';
-const TABS: readonly ArmyTab[] = ['SHIPYARD', 'LAB', 'GARRISON', 'REPAIR'];
+export type ArmyTab = 'SHIPYARD' | 'LAB' | 'REPAIR';
+const TABS: readonly ArmyTab[] = ['SHIPYARD', 'LAB', 'REPAIR'];
 const artOf = (ship: ShipType): string => shipArt(ship);
 
 export function ArmySheet({ view, now, tab, held, onTab, onCommand, onClose }: {
@@ -38,15 +38,6 @@ export function ArmySheet({ view, now, tab, held, onTab, onCommand, onClose }: {
   /** The ship whose information is open over the shelf. */
   const [about, setAbout] = useState<{ ship: ShipType; level: number } | null>(null);
   const info = (ship: ShipType, level: number) => ({ label: t('base2.info.of', { name: name(ship) }), onPress: () => { setAbout({ ship, level }); } });
-  /** How many of each the garrison was last asked to hold: a held press steps again before the base answers. */
-  const asked = useRef(new Map<ShipType, number>());
-  asked.current = new Map(view.ships.map((s) => [s.ship, s.inGarrison]));
-  const post = (ship: ShipType, want: number) => {
-    const step = want - (asked.current.get(ship) ?? 0);
-    if (step === 0) return;
-    asked.current.set(ship, want);
-    onCommand({ kind: 'GARRISON', ship, count: Math.abs(step), to: step > 0 ? 'GARRISON' : 'ARMY' });
-  };
   if (about) return <ShipInfoSheet ship={about.ship} level={about.level} onClose={() => { setAbout(null); }} />;
   return (
     <Sheet kit={{ tone: 'self' }} title={t('base2.army.title')} detents={['fit']} placement="page" onClose={onClose}>
@@ -98,24 +89,9 @@ export function ArmySheet({ view, now, tab, held, onTab, onCommand, onClose }: {
             )}
           </>
         )}
-        {tab === 'GARRISON' && (
-          <>
-            <ProgressBar value={view.garrison.used} max={view.garrison.cap} label={t('base2.army.garrisonRoom')}
-              text={`${t('base2.army.garrisonRoom')} ${String(view.garrison.used)}/${String(view.garrison.cap)}`} />
-            <Choices label={t('base2.army.tabs.GARRISON')} value={view.garrison.posture}
-              options={(['DEFEND', 'HOLD'] as const).map((id) => ({ id, label: t(`base2.army.posture.${id}`) }))}
-              onChange={(posture) => { onCommand({ kind: 'POSTURE', posture }); }} />
-            <div className="gk-unitgrid">
-              {view.ships.filter((s) => s.inArmy + s.inGarrison > 0).map((s) => (
-                <UnitCard key={s.ship} name={name(s.ship)} art={artOf(s.ship)} home={s.inArmy + s.inGarrison} chosen={s.inGarrison}
-                  max={s.inGarrison + Math.floor(Math.max(0, view.garrison.cap - view.garrison.used) / s.housing)} onChange={(n) => { post(s.ship, n); }} />
-              ))}
-            </div>
-          </>
-        )}
         {tab === 'REPAIR' && (
           <>
-            {view.repair.endsAt !== null ? (
+            {view.repair.refusal === 'NO_YARD' ? <EmptyState art={itemArt('REPAIR_YARD', 1)} title={t('base2.refuse.NO_YARD')} body="" /> : view.repair.endsAt !== null ? (
               <Running title={t('base2.army.repairing')} left={countdown(view.repair.endsAt - now)} />
             ) : (
               view.repair.wounded === 0 ? (
@@ -132,7 +108,7 @@ export function ArmySheet({ view, now, tab, held, onTab, onCommand, onClose }: {
               )
             )}
             {/* Owner 2026-12-03: what was shot down defending comes back at half price, twice as fast, on its own line. */}
-            {(view.rebuild.wrecks.length > 0 || view.rebuild.queue.length > 0) && (
+            {view.repair.refusal !== 'NO_YARD' && (view.rebuild.wrecks.length > 0 || view.rebuild.queue.length > 0) && (
               <>
                 <SectionTag>{t('base2.army.rebuild')}</SectionTag>
                 {view.rebuild.queue[0] && (

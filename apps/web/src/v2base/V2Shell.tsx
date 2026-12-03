@@ -74,7 +74,7 @@ const LESSON_MARK: Readonly<Record<TutorialStep, string | null>> = { DOCK: null,
 /** The army shelf a building opens from its card. */
 const OPENS: Partial<Record<string, { tab: ArmyTab; art: string }>> = {
   SHIPYARD: { tab: 'SHIPYARD', art: V2_ART.army }, RESEARCH_LAB: { tab: 'LAB', art: V2_ART.research },
-  GARRISON_BAY: { tab: 'GARRISON', art: V2_ART.garrison }, FLEET_HANGAR: { tab: 'REPAIR', art: V2_ART.repair },
+  REPAIR_YARD: { tab: 'REPAIR', art: V2_ART.repair }, FLEET_HANGAR: { tab: 'SHIPYARD', art: V2_ART.army },
 };
 
 /** The weapon buildings: what opens each one's sheet. */

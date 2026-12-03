@@ -3,15 +3,15 @@ import { SHIPS, applyCommand, rebuildCost, settleDoc, starterBase, type BaseDoc 
 import { armyView, readyArmy } from '../src/v2base/armyModel.js';
 
 /**
- * v2 STEP 4.5 (notebook §10.7). One army screen with four shelves — Shipyard, Lab, Garrison,
- * repair dock (owner 2026-12-02: wounds persist, the dock stays). Each row says what a press
+ * v2 STEP 4.5 (notebook §10.7). One army screen with three shelves — Shipyard, Lab and the
+ * Repair Yard (owner 2026-12-02: wounds persist; 2026-12-04: a building of its own). Each row says what a press
  * costs and, by the same rules the server runs, why it cannot start yet.
  */
 const T0 = Date.UTC(2026, 11, 2);
 function armed(): BaseDoc {
   const d = settleDoc(starterBase(T0), T0);
   return { ...d, econ: { ...d.econ, resources: { ALLOY: 5000, CRYSTAL: 5000, DEUTERIUM: 0 },
-    buildings: [...d.econ.buildings, { id: 'sy', type: 'SHIPYARD', level: 1 }, { id: 'fh', type: 'FLEET_HANGAR', level: 1 }] } };
+    buildings: [...d.econ.buildings, { id: 'sy', type: 'SHIPYARD', level: 1 }, { id: 'fh', type: 'FLEET_HANGAR', level: 1 }, { id: 'ry', type: 'REPAIR_YARD', level: 1 }] } };
 }
 
 describe('v2 army view', () => {
@@ -40,19 +40,17 @@ describe('v2 army view', () => {
     expect(v.repair).toMatchObject({ wounded: 0, endsAt: null, refusal: 'NOTHING_TO_REPAIR' });
   });
 
-  it('counts wounded ships for the dock and what stands in the garrison', () => {
+  it('counts wounded ships for the Repair Yard', () => {
     const d = armed();
-    const hurt: BaseDoc = { ...d, army: [{ ship: 'SWARM', level: 1, hpLost: 10 }, { ship: 'SWARM', level: 1, hpLost: 0 }], garrison: [{ ship: 'SNIPER', level: 1, hpLost: 0 }] };
+    const hurt: BaseDoc = { ...d, army: [{ ship: 'SWARM', level: 1, hpLost: 10 }, { ship: 'SWARM', level: 1, hpLost: 0 }] };
     const v = armyView(hurt, T0);
     expect(v.repair.wounded).toBe(1);
     expect(v.repair.refusal).toBeNull();
     expect(v.ships.find((s) => s.ship === 'SWARM')).toMatchObject({ inArmy: 2, wounded: 1 });
-    expect(v.ships.find((s) => s.ship === 'SNIPER')?.inGarrison).toBe(1);
-    expect(v.garrison.posture).toBe('DEFEND');
   });
 });
 
-/** v2 G4/G5 (owner 2026-12-03): ships shot down defending the base come back from the dock at half price, twice as fast. */
+/** v2 G4/G5 (owner 2026-12-03): ships shot down defending the base come back from the Repair Yard at half price, twice as fast. */
 describe('v2 army wrecks', () => {
   const wrecked = (): BaseDoc => ({ ...armed(), wrecks: { SWARM: 3, SNIPER: 0 } });
 

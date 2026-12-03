@@ -2,7 +2,7 @@ import { STARTING_GEMS, nextDockPrice } from './gems.js';
 import { isTrap, validateLayout, type BaseItemType, type LayoutError, type PlacedItem } from './grid.js';
 import { commandCenterLevel, idleBuilders, settleBaseAt, startUpgrade, type BaseBuilding, type BaseState, type StoredResource, type UpgradeRefusal } from './settle.js';
 import type { ShipType } from './ships.js';
-import { settleArmy, type Posture, type Repairing, type Researching, type TrainingItem } from './army.js';
+import { settleArmy, type Repairing, type Researching, type TrainingItem } from './army.js';
 import { COC_GLOBALS } from './cocData.generated.js';
 
 /**
@@ -45,14 +45,11 @@ export interface BaseDoc {
   research: Partial<Record<ShipType, number>>;
   researching: Researching | null;
   repair: Repairing | null;
-  /** The defender's own ships in the Garrison Bay, and whether they come out (DEFEND) or stay in (HOLD). */
-  garrison: ArmyShip[];
-  garrisonPosture: Posture;
   /** Ships clan-mates sent to the Clan Hangar. */
   clanHangar: ArmyShip[];
-  /** The commander's own ships shot down defending the base, for the repair dock to rebuild. */
+  /** The commander's own ships shot down defending the base, for the Repair Yard to rebuild. */
   wrecks?: Partial<Record<ShipType, number>>;
-  /** The repair dock's line of wrecks being rebuilt. */
+  /** The Repair Yard's line of wrecks being rebuilt. */
   rebuild?: TrainingItem[];
   /** Ships out flying: they keep their place in the hangars. Read from the galaxy, never stored. */
   away?: Partial<Record<ShipType, number>>;
@@ -90,8 +87,6 @@ export function starterBase(now: number): BaseDoc {
     research: {},
     researching: null,
     repair: null,
-    garrison: [],
-    garrisonPosture: 'DEFEND',
     clanHangar: [],
   };
 }

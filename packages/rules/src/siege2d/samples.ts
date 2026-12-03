@@ -5,7 +5,7 @@ import type { FleetShip } from './drops.js';
 import type { SiegeLayoutItem } from './types.js';
 
 /**
- * A lawful sample KM 5 base (walled core, the five defense kinds, traps, a Garrison Bay and a
+ * A lawful sample KM 5 base (walled core, the five defense kinds, traps, a home fleet and a
  * Clan Hangar with ships in): the golden sieges and the `?raid2d=1` lab fight it.
  */
 const B = (id: string, type: BaseBuildingType, level: number, x: number, y: number): SiegeLayoutItem => ({ id, kind: 'BUILDING', type, level, x, y });
@@ -25,7 +25,7 @@ export function sampleKm5Base(): SiegeLayoutItem[] {
     B('e4', 'CRYSTAL_EXTRACTOR', 6, 35, 34), B('e5', 'CRYSTAL_EXTRACTOR', 6, 14, 35),
     B('sy', 'SHIPYARD', 5, 25, 35), B('lab', 'RESEARCH_LAB', 3, 35, 25),
     B('fh1', 'FLEET_HANGAR', 3, 9, 19), B('fh2', 'FLEET_HANGAR', 3, 29, 3),
-    B('gb', 'GARRISON_BAY', 3, 14, 10), B('ch', 'CLAN_HANGAR', 2, 26, 10),
+    B('ry', 'REPAIR_YARD', 3, 14, 10), B('ch', 'CLAN_HANGAR', 2, 26, 10),
     B('d1', 'BUILDER_DOCK', 1, 3, 9), B('d2', 'BUILDER_DOCK', 1, 37, 9),
     T('m1', 'PLASMA_MINE', 2, 13, 20), T('m2', 'PLASMA_MINE', 2, 28, 21), T('m3', 'PLASMA_MINE', 2, 20, 13), T('m4', 'PLASMA_MINE', 2, 21, 28),
     T('s1', 'PULSE_SPRING', 1, 12, 13), T('s2', 'PULSE_SPRING', 1, 28, 27),
@@ -43,7 +43,7 @@ export const sampleShips = (ship: ShipType, level: number, n: number, hpLost = 0
 /** The sample base's held ships. */
 export function sampleKm5Garrisons(): { buildingId: string; ships: FleetShip[] }[] {
   return [
-    { buildingId: 'gb', ships: [...sampleShips('SHIELD', 1, 1), ...sampleShips('SNIPER', 1, 3)] },
+    { buildingId: 'fh1', ships: [...sampleShips('SHIELD', 1, 1), ...sampleShips('SNIPER', 1, 3)] },
     { buildingId: 'ch', ships: sampleShips('BOMBER', 1, 2) },
   ];
 }

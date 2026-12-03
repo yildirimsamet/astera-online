@@ -4,8 +4,8 @@ import { SHIPS, SHIP_TYPES, type ShipType } from './ships.js';
 
 /**
  * THE HOME FLEET DEFENDS (owner 2026-12-03). Every ship at home that can fight takes off from the Fleet Hangars when
- * the enemy comes near one; the Garrison Bay's and the clan's come out of their own buildings. The commander's own
- * dead leave wrecks the repair dock rebuilds (`rebuildShips`).
+ * the enemy comes near one; the clan's come out of their own building. The commander's own dead leave wrecks the
+ * Repair Yard rebuilds (`rebuildShips`).
  */
 export interface Held { buildingId: string; ships: ArmyShip[] }
 
@@ -14,9 +14,8 @@ export function defenders(doc: BaseDoc): Held[] {
   const hangars = built('FLEET_HANGAR');
   const fit = doc.army.filter(shipCanFight).sort((a, b) => SHIPS[b.ship].housing - SHIPS[a.ship].housing || SHIP_TYPES.indexOf(a.ship) - SHIP_TYPES.indexOf(b.ship));
   const home = hangars.map((h, i): Held => ({ buildingId: h.id, ships: fit.filter((_, k) => k % hangars.length === i) }));
-  const bay = built('GARRISON_BAY').slice(0, 1).map((b): Held => ({ buildingId: b.id, ships: doc.garrisonPosture === 'DEFEND' ? doc.garrison : [] }));
   const clan = built('CLAN_HANGAR').slice(0, 1).map((b): Held => ({ buildingId: b.id, ships: doc.clanHangar }));
-  return [...home, ...bay, ...clan].filter((h) => h.ships.length > 0);
+  return [...home, ...clan].filter((h) => h.ships.length > 0);
 }
 
 const countOf = (ships: readonly ArmyShip[], ship: ShipType): number => ships.filter((s) => s.ship === ship).length;
@@ -36,7 +35,6 @@ export function afterDefence(doc: BaseDoc, sent: readonly Held[], lived: readonl
       const dead = countOf(ships, ship) - countOf(home, ship);
       if (dead > 0) wrecks[ship] = (wrecks[ship] ?? 0) + dead;
     }
-    if (of === 'GARRISON_BAY') { next = { ...next, garrison: home }; continue; }
     for (const s of ships) {
       // Its own entry, or (its level rose meanwhile) the first of its type.
       const same = army.findIndex((a) => a.ship === s.ship && a.hpLost === s.hpLost);

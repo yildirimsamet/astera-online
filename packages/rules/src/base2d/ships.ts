@@ -1,9 +1,6 @@
 import { COC_BUILDINGS, COC_TROOPS, type CocResource } from './cocData.generated.js';
-import { GARRISON_BAY_LEVELS } from './asteraBuildings.js';
 import { levelsOf, type BaseBuilding } from './settle.js';
 import type { BaseBuildingType } from './grid.js';
-
-export { GARRISON_BAY_LEVELS };
 
 /**
  * THE EIGHT v2 SHIPS (plan §3.5). Housing, unlock KM, training price/time and Lab maximum are the
@@ -83,5 +80,3 @@ const housingIn = (buildings: readonly BaseBuilding[], type: BaseBuildingType): 
 export const armyCapacity = (b: readonly BaseBuilding[]): number => housingIn(b, 'FLEET_HANGAR');
 /** Room for ships the clan donates (CoC Clan Castle). */
 export const clanHangarCapacity = (b: readonly BaseBuilding[]): number => housingIn(b, 'CLAN_HANGAR');
-/** Room for the defender's own garrison fleet. */
-export const garrisonCapacity = (b: readonly BaseBuilding[]): number => housingIn(b, 'GARRISON_BAY');

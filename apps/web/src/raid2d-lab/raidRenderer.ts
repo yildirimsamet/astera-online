@@ -19,7 +19,7 @@ const COLORS: Record<string, string> = {
   COMMAND_CENTER: '#d9b45a', ALLOY_STORAGE: '#c9833c', CRYSTAL_STORAGE: '#5bb6d8', DEUTERIUM_STORAGE: '#7a6ad8',
   ALLOY_REFINERY: '#a86a32', CRYSTAL_EXTRACTOR: '#3f8fb0', DEUTERIUM_DRILL: '#5b4fb0',
   BASTION: '#d0534f', HARPOON: '#e07a4a', MORTAR: '#b8463f', THORN: '#c75fa0', ARC_PYLON: '#e0d04a',
-  GARRISON_BAY: '#8b6ad0', CLAN_HANGAR: '#6a7ad0', SHIPYARD: '#6f8a9a', FLEET_HANGAR: '#56707e', RESEARCH_LAB: '#7d97a6', BUILDER_DOCK: '#8f9aa3',
+  REPAIR_YARD: '#8b6ad0', CLAN_HANGAR: '#6a7ad0', SHIPYARD: '#6f8a9a', FLEET_HANGAR: '#56707e', RESEARCH_LAB: '#7d97a6', BUILDER_DOCK: '#8f9aa3',
 };
 const SHIP_COLOR: Record<string, string> = {
   SWARM: '#9ef0ff', SNIPER: '#b6ffb0', SHIELD: '#7fb8ff', BOMBER: '#ffd27f', REPAIR: '#d0ffd8', ASSASSIN: '#e3a6ff', VORTEX: '#ffa6c9', EMP: '#fff59e',

@@ -22,19 +22,13 @@ def grid(names, columns, rows, inset=0.012):
 
 SHEETS = {
     'RESOURCES': grid(['alloy', 'crystal', 'deuterium', 'gem'], 2, 2),
-    'ACTIONS': grid(['info', 'upgrade', 'finish', 'clear', 'row', 'army', 'research', 'garrison', 'repair'], 3, 3),
-    'WEAPONS': {'weapons': (0, 0, 1, 1)}, 'RAMP': {'ramp': (0, 0, 1, 1)},
     'VICTORY': grid(['star', 'star-empty', 'victory', 'defeat'], 2, 2),
-    'HUD': {
-        'attack': (0.015, 0.02, 0.25, 0.24), 'build': (0.385, 0.005, 0.71, 0.245), 'log': (0.76, 0.01, 0.99, 0.245),
-        'clan': (0.04, 0.505, 0.225, 0.73), 'base': (0.28, 0.265, 0.485, 0.485), 'galaxy': (0.755, 0.27, 0.99, 0.48),
-        'universe': (0.005, 0.765, 0.25, 0.975), 'trophy': (0.515, 0.765, 0.74, 0.985), 'layout': (0.755, 0.76, 0.995, 0.985),
-    },
+    'HUD': {'trophy': (0.515, 0.765, 0.74, 0.985)},
 }
 
 
 # The old galaxy icons' hand for the base too (owner 2026-12-04, K5: "galaxy ekranı iconları -> her yere"), <art dir>/../icons3.
-# Each writes over the semi-cosy icon of its name. The row's box starts under a speck on the sheet.
+# The row's box starts under a speck on the sheet.
 HOUSE_SHEETS = {
     'HOUSE_A': grid(['attack', 'build', 'log', 'layout', 'universe', 'info', 'upgrade', 'finish', 'clear'], 3, 3, 0.004),
     'HOUSE_B': {**grid(['row', 'repair', 'weapons', 'ramp'], 2, 2, 0.004), 'row': (0.004, 0.05, 0.496, 0.496)},

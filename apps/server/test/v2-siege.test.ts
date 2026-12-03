@@ -32,7 +32,7 @@ const resultSchema = raidSchema.extend({
     trophies: z.number(), survivors: z.array(ship) }).passthrough(),
 });
 
-/** The sample KM 5 base as a document, rich, with its garrison and clan ships. */
+/** The sample KM 5 base as a document, rich, with its fleet at home and clan ships. */
 function km5Doc(base: BaseDoc): BaseDoc {
   const items = sampleKm5Base();
   const held = sampleKm5Garrisons();
@@ -41,7 +41,7 @@ function km5Doc(base: BaseDoc): BaseDoc {
     econ: { ...base.econ, buildings: items.filter((i) => i.kind !== 'OBSTACLE').map((i) => ({ id: i.id, type: i.type, level: i.level })) },
     placed: Object.fromEntries(items.map((i) => [i.id, { x: i.x, y: i.y }])),
     obstacles: [],
-    garrison: held.find((g) => g.buildingId === 'gb')!.ships,
+    army: held.find((g) => g.buildingId === 'fh1')!.ships,
     clanHangar: held.find((g) => g.buildingId === 'ch')!.ships,
   };
 }
@@ -115,7 +115,7 @@ describe('v2 live raid: scout, commit, finish, resolve', () => {
     const battle = battleSchema.parse(r.json());
     expect(battle.status).toBe('ACTIVE');
     expect(battle.base.layout.some((i) => i.kind === 'TRAP')).toBe(true);
-    expect(battle.base.garrisons.map((g) => g.buildingId).sort()).toEqual(['ch', 'gb']);
+    expect(battle.base.garrisons.map((g) => g.buildingId).sort()).toEqual(['ch', 'fh1', 'fh2']);
     const loot = r.json<{ base: { loot: { perBuilding: Record<string, Record<string, number>>; total: Record<string, number> } } }>().base.loot;
     const sum = Object.values(loot.perBuilding).reduce((n, a) => n + (a.ALLOY ?? 0), 0);
     expect(sum, 'what each building holds, to count the loot as it breaks').toBe(loot.total.ALLOY);
@@ -150,7 +150,7 @@ describe('v2 live raid: scout, commit, finish, resolve', () => {
     expect(after.atk.trophies - before.atk.trophies).toBe(out.result.trophies);
     expect(before.def.doc.econ.resources.ALLOY - after.def.doc.econ.resources.ALLOY).toBeGreaterThanOrEqual(0);
     if (replay.percent >= 50 || replay.commandCenterDestroyed) expect(after.def.shieldUntil).not.toBeNull();
-    const held = (d: BaseDoc) => d.garrison.length + d.clanHangar.length;
+    const held = (d: BaseDoc) => d.army.length + d.clanHangar.length;
     expect(held(after.def.doc)).toBe(replay.defenders.filter((x) => x.alive).length + (held(before.def.doc) - replay.defenders.length));
 
     const home = (await homeward())!;
@@ -195,7 +195,7 @@ describe('v2 live raid: scout, commit, finish, resolve', () => {
     await t.tick();
     expect(z.array(raidSchema).parse((await waiter.call('GET', '/api/v2/raids')).json())).toHaveLength(1);
     // A base with nothing to fight back: the raid razes it.
-    await t.setHome(def, { doc: (doc) => ({ ...doc, garrison: [], clanHangar: [], econ: { ...doc.econ, buildings: doc.econ.buildings.filter((b) => b.type === 'COMMAND_CENTER' || b.type === 'ALLOY_STORAGE') } }) });
+    await t.setHome(def, { doc: (doc) => ({ ...doc, army: [], clanHangar: [], econ: { ...doc.econ, buildings: doc.econ.buildings.filter((b) => b.type === 'COMMAND_CENTER' || b.type === 'ALLOY_STORAGE') } }) });
     await post(atk, 'scout');
     await post(atk, 'commit', { drops: SHIELDS });
     t.later(10 * SEC);
@@ -210,12 +210,12 @@ describe('v2 live raid: scout, commit, finish, resolve', () => {
     for (const who of [waiter, flier]) expect((await t.view(who)).doc.army).toHaveLength(1);
   });
 
-  /** Owner 2026-12-03: every ship at home that can fight rises; the dead wait as wrecks for the repair dock. */
+  /** Owner 2026-12-03: every ship at home that can fight rises; the dead wait as wrecks for the Repair Yard. */
   it('the fleet at home takes off against the raid, and the dead leave wrecks the dock rebuilds', async () => {
     await t.setHome(def, { army: [...Array.from({ length: 6 }, () => ({ ship: 'SNIPER' as const, level: 1, hpLost: 0 })), { ship: 'SHIELD', level: 1, hpLost: 0 }] });
     await post(atk, 'scout');
     const raid0 = await stored();
-    const hangars = raid0.snapshot!.garrisons.filter((g) => g.buildingId !== 'gb' && g.buildingId !== 'ch');
+    const hangars = raid0.snapshot!.garrisons.filter((g) => g.buildingId !== 'ch');
     expect(hangars.flatMap((g) => g.ships)).toHaveLength(7);
     await post(atk, 'commit', { drops: SHIELDS });
     t.later(10 * SEC);
@@ -229,7 +229,7 @@ describe('v2 live raid: scout, commit, finish, resolve', () => {
     const after = (await t.view(def)).doc;
     const sent = raid.snapshot!.garrisons.flatMap((g) => (g.buildingId === 'ch' ? [] : g.ships)).length;
     const dead = Object.values(after.wrecks ?? {}).reduce((n, c) => n + c, 0);
-    expect(after.army.length + after.garrison.length + dead).toBe(sent);
+    expect(after.army.length + dead).toBe(sent);
     expect(dead).toBeGreaterThan(0);
     const lost = (Object.entries(after.wrecks ?? {}) as [ArmyShip['ship'], number][]).find(([, n]) => n > 0)!;
     const rebuilt = await def.call('POST', '/api/v2/dock/rebuild', { ship: lost[0], count: 1 });

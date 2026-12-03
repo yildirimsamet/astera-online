@@ -7,8 +7,8 @@ import { v2App } from './v2helpers.js';
 afterAll(async () => { await (await testDb()).close(); });
 
 /**
- * v2 STEP 3.5 (plan §6.2). The army over the wire — Shipyard queue, Lab, repair dock, Garrison
- * Bay — on the same `mutateBase` path as the economy. The rules are tested in base2d-army; this
+ * v2 STEP 3.5 (plan §6.2). The army over the wire — Shipyard queue, Lab, Repair Yard —
+ * on the same `mutateBase` path as the economy. The rules are tested in base2d-army; this
  * proves each route reaches them and answers with the new view.
  */
 describe('v2 army routes', () => {
@@ -23,8 +23,8 @@ describe('v2 army routes', () => {
       army: [{ ship: 'SHIELD', level: 1, hpLost: shipMaxHp('SHIELD', 1) / 2 }, { ship: 'SWARM', level: 1, hpLost: 0 }],
       doc: (doc) => ({ ...doc,
         econ: { ...doc.econ, buildings: [...doc.econ.buildings.map((b) => b.type === 'COMMAND_CENTER' ? { ...b, level: 2 } : b),
-          { id: 'sy', type: 'SHIPYARD', level: 1 }, { id: 'fh', type: 'FLEET_HANGAR', level: 1 }, { id: 'gb', type: 'GARRISON_BAY', level: 1 }] },
-        placed: { ...doc.placed, sy: { x: 9, y: 4 }, fh: { x: 12, y: 30 }, gb: { x: 30, y: 4 } } }),
+          { id: 'sy', type: 'SHIPYARD', level: 1 }, { id: 'fh', type: 'FLEET_HANGAR', level: 1 }, { id: 'ry', type: 'REPAIR_YARD', level: 1 }] },
+        placed: { ...doc.placed, sy: { x: 9, y: 4 }, fh: { x: 12, y: 30 }, ry: { x: 30, y: 4 } } }),
     });
   });
   afterEach(async () => { await t.close(); });
@@ -51,12 +51,5 @@ describe('v2 army routes', () => {
     expect(v.doc.repair?.ships).toHaveLength(1);
     expect(v.doc.army).toEqual([{ ship: 'SWARM', level: 1, hpLost: 0 }]);
     expect((await me.call('POST', '/api/v2/lab/research', { ship: 'SWARM' })).json()).toMatchObject({ error: 'NO_LAB' });
-  });
-
-  it('moves ships into the Garrison Bay and back, and sets its posture', async () => {
-    expect((await view('POST', '/api/v2/garrison/move', { ship: 'SWARM', count: 1, to: 'GARRISON' })).doc.garrison).toHaveLength(1);
-    expect((await view('POST', '/api/v2/garrison/move', { ship: 'SWARM', count: 1, to: 'ARMY' })).doc.garrison).toEqual([]);
-    expect((await view('POST', '/api/v2/garrison/posture', { posture: 'HOLD' })).doc.garrisonPosture).toBe('HOLD');
-    expect((await me.call('POST', '/api/v2/garrison/posture', { posture: 'FLEE' })).statusCode).toBe(400);
   });
 });

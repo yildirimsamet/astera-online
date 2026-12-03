@@ -8,8 +8,8 @@ export const base2 = {
   unreachable: "Üsse ulaşılamadı",
   retry: "Tekrar dene",
   info: {
-    open: "Bilgi", of: "Bilgi: {{name}}", next: "Seviye {{level}}", unlocks: "Seviye {{level}} ile gelenler", tiles: "{{n}} kare", units: "{{n}} birim", minutes: "{{n}} dk", from: "Seviye {{level}}",
-    stats: { hp: "Dayanıklılık", dps: "Saniyede hasar", damage: "Patlama hasarı", range: "Menzil", deadZone: "Kör alan", splash: "Etki alanı", perHour: "Saatlik üretim", holds: "İç depo", housing: "Gemi yeri", radarRange: "Uyarı menzili", charges: "Atış hakkı", refill: "Dolum süresi", miners: "Kazıcı", storage: { ALLOY: "Alaşım kapasitesi", CRYSTAL: "Kristal kapasitesi", DEUTERIUM: "Döteryum kapasitesi" } },
+    open: "Bilgi", of: "Bilgi: {{name}}", next: "Seviye {{level}}", unlocks: "Seviye {{level}} ile gelenler", tiles: "{{n}} kare", units: "{{n}} birim", minutes: "{{n}} dk", percent: "%{{n}}", from: "Seviye {{level}}",
+    stats: { hp: "Dayanıklılık", dps: "Saniyede hasar", damage: "Patlama hasarı", range: "Menzil", deadZone: "Kör alan", splash: "Etki alanı", perHour: "Saatlik üretim", holds: "İç depo", housing: "Gemi yeri", radarRange: "Uyarı menzili", charges: "Atış hakkı", refill: "Dolum süresi", miners: "Kazıcı", mendSpeed: "Onarım hızı", storage: { ALLOY: "Alaşım kapasitesi", CRYSTAL: "Kristal kapasitesi", DEUTERIUM: "Döteryum kapasitesi" } },
     notes: { radarWarns: "Sana gelen filoyu menzile girince haber verir", radarSize: "Gelen filonun büyüklüğünü söyler", radarOrigin: "Filonun nereden geldiğini ve içindeki gemileri söyler", batteryNeeds: "Seviye {{for}} için Radar İstasyonu {{level}} gerekir", rampShoots: "Gelen Ölüm Yıldızını ve radyasyon bombasını vurur", dockDerrick: "Kazıcılar iki kat cevher taşır ve yarı yarıya daha hızlı uçar", makesBomb: "{{bomb}}. seviye radyasyon bombası üretir", makesStar: "Ölüm Yıldızı üretir", secondStar: "İki Ölüm Yıldızı tutar" },
   },
   site: { cleared: "Temizlendi", won: "+{{count}} elmas", idle: "Boşta", clearing: "Temizleniyor", raised: "Seviye {{level}}!", collect: "Topla: {{amount}} {{resource}}", full: "Dolu", storageFull: "Depo dolu", building: "Yükseltiliyor", working: "Çalışıyor" },
@@ -28,7 +28,7 @@ export const base2 = {
     CLAN_HANGAR: "Klan Destek Hangarı",
     RESEARCH_LAB: "Araştırma Laboratuvarı",
     BUILDER_DOCK: "İnşaat Dronu İstasyonu",
-    GARRISON_BAY: "Savunma Hangarı",
+    REPAIR_YARD: "Tamirhane",
     RADAR_STATION: "Radar İstasyonu",
     PROBE_BATTERY: "Sonda Bataryası",
     MINING_DOCK: "Kazı Rıhtımı",
@@ -84,6 +84,7 @@ export const base2 = {
     LOCKED: "Tersane seviyesi yetmiyor",
     NO_ROOM: "Hangarda yer yok",
     NO_LAB: "Önce Araştırma Laboratuvarı kur",
+    NO_YARD: "Önce Tamirhane kur",
     LAB_TOO_LOW: "Laboratuvar seviyesi yetmiyor",
     NOTHING_TO_REPAIR: "Yaralı gemi yok",
     NOT_ENOUGH_SHIPS: "O kadar gemi yok",
@@ -218,7 +219,6 @@ export const base2 = {
     yardNeeds: "Tersane {{level}}",
     labNeeds: "Laboratuvar {{level}}",
     maxed: "Son seviye",
-    garrisonRoom: "Garnizon yeri",
     repairAll: "Yaralıları onar",
     wounded: "{{count}} yaralı gemi",
     repairing: "Onarılıyor",
@@ -230,12 +230,7 @@ export const base2 = {
     tabs: {
       SHIPYARD: "Tersane",
       LAB: "Araştırma",
-      GARRISON: "Garnizon",
       REPAIR: "Tamirhane",
-    },
-    posture: {
-      DEFEND: "Savunmaya katıl",
-      HOLD: "Hangarda bekle",
     },
   },
   launch: {

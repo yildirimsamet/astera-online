@@ -34,6 +34,12 @@ describe('v2 building info', () => {
     expect(stat(info, 'range')?.max).toBe(stat(info, 'range')?.now);
   });
 
+  it('the Repair Yard: how fast it works, the number it is raised for', () => {
+    const info = infoOf('REPAIR_YARD', 1);
+    expect(stat(info, 'mendSpeed')).toMatchObject({ now: 100, next: 114, max: 200 });
+    expect(headlineOf('REPAIR_YARD', 1)?.id).toBe('mendSpeed');
+  });
+
   it('a storage: one line for each resource it keeps', () => {
     const info = infoOf('ALLOY_STORAGE', 1);
     expect(stat(info, 'storage.ALLOY')).toMatchObject({ now: at('ALLOY_STORAGE', 1).storage!.ALLOY, resource: 'ALLOY' });

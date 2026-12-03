@@ -6,7 +6,7 @@ import { probeReport } from '../src/base2d/probe.js';
 /**
  * A PROBE (owner 2026-12-03, item 5: "sonda, filo galaksiden gezegenlere tıklayarak… gönderilmeye devam
  * edecek"). Its flight and price are the galaxy's probe; over a base it reports what CoC's scouting shows: the loot
- * and the guns. Traps, the garrison and the clan hangar stay hidden.
+ * and the guns. Traps and the clan hangar stay hidden.
  */
 const T0 = 1_000_000_000_000;
 
@@ -19,7 +19,7 @@ describe('base2d probe', () => {
         { id: 'a', type: 'BASTION', level: 2 }, { id: 'b', type: 'BASTION', level: 3 }, { id: 'c', type: 'HARPOON', level: 1 },
         // Still being built, and nothing a look from orbit shows.
         { id: 'd', type: 'MORTAR', level: 0, upgradeEndsAt: T0 + 1 }, { id: 'e', type: 'PLASMA_MINE', level: 1 },
-        { id: 'f', type: 'ENERGY_WALL', level: 4 }, { id: 'g', type: 'GARRISON_BAY', level: 2 }] },
+        { id: 'f', type: 'ENERGY_WALL', level: 4 }, { id: 'g', type: 'REPAIR_YARD', level: 2 }] },
     };
     const report = probeReport(doc, 1);
     expect(report.km).toBe(1);

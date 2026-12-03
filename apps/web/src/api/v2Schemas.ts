@@ -28,8 +28,6 @@ export const baseDocSchema: z.ZodType<BaseDoc, z.ZodTypeDef, unknown> = z.object
   research: z.record(ship, z.number()),
   researching: z.object({ ship, toLevel: z.number(), endsAt: z.number() }).nullable(),
   repair: z.object({ endsAt: z.number(), ships: z.array(armyShip) }).nullable(),
-  garrison: z.array(armyShip),
-  garrisonPosture: z.enum(['DEFEND', 'HOLD']),
   clanHangar: z.array(armyShip),
   away: z.record(ship, z.number()).optional(),
 });
