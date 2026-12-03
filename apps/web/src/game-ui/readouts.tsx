@@ -223,6 +223,9 @@ export interface HudResource {
 
 const FLIGHT = [0, 1, 2] as const;
 
+/** From this share of its store a resource pill warns that it will soon stop filling. */
+const NEAR_FULL = 0.9;
+
 function HudPill({ item }: { item: HudResource }) {
   const own = useOwnPress(() => {
     playSound('tap');
@@ -258,7 +261,9 @@ function HudPill({ item }: { item: HudResource }) {
       })}
     </>
   );
-  const look = `gk-res${(item.store ?? 0) >= 1 ? ' gk-res--full' : ''}`;
+  // A store about to fill is a warning before it is a loss (comparison row 4): from 90 % the bar turns amber.
+  const store = item.store ?? 0;
+  const look = `gk-res${store >= 1 ? ' gk-res--full' : store >= NEAR_FULL ? ' gk-res--near' : ''}`;
   const colour = { color: `var(--gk-${item.tone})` };
   return item.onPress === undefined
     ? <div className={look} style={colour} data-pill={item.id} aria-label={item.label} role="group">{body}</div>

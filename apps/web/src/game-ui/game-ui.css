@@ -1522,6 +1522,10 @@ html:lang(ja) .gk-medal__face { font-size: var(--gk-t-floor); letter-spacing: 0;
 .gk-res--full .gk-res__amount {
   color: var(--gk-warn);
 }
+.gk-res--near .gk-res__fill,
+.gk-res--full .gk-res__fill {
+  background: var(--gk-warn);
+}
 
 /* A timer ring with its time beside it. */
 .gk-timer {

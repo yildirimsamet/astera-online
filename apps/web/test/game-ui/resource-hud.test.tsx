@@ -45,6 +45,21 @@ describe('the resource pill', () => {
     expect(container.querySelector('.gk-res')).toHaveAttribute('data-ripe');
   });
 
+  it('warns before the store is full and when it is, and stays plain below that', () => {
+    const level = (store: number): string | null => {
+      const { container, unmount } = render(<ResourceHud items={[{ ...alloy, store }]} />);
+      const pill = container.querySelector('.gk-res');
+      const out = pill?.classList.contains('gk-res--full') ? 'full' : pill?.classList.contains('gk-res--near') ? 'near' : null;
+      unmount();
+      return out;
+    };
+    expect(level(0.62)).toBeNull();
+    expect(level(0.89)).toBeNull();
+    expect(level(0.9)).toBe('near');
+    expect(level(0.99)).toBe('near');
+    expect(level(1)).toBe('full');
+  });
+
   it('marks on the store bar the share a raid cannot take', () => {
     const { container } = render(<ResourceHud items={[{ ...alloy, safe: 0.3 }]} />);
     expect(container.querySelector<HTMLElement>('[data-safe]')?.style.left).toBe('30%');
