@@ -25,6 +25,15 @@ describe('v2 building info', () => {
     expect(stat(infoOf('MORTAR', 1), 'deadZone')).toMatchObject({ now: COC_BUILDINGS.MORTAR.combat!.minRange / 100 });
   });
 
+  it('each number knows the last level’s, so a bar can show how far it has come', () => {
+    const info = infoOf('BASTION', 1);
+    const last = levelsOf('BASTION').at(-1)!;
+    expect(stat(info, 'hp')?.max).toBe(last.hp);
+    expect(stat(info, 'dps')?.max).toBe(last.dps);
+    // What no level changes is already at its most.
+    expect(stat(info, 'range')?.max).toBe(stat(info, 'range')?.now);
+  });
+
   it('a storage: one line for each resource it keeps', () => {
     const info = infoOf('ALLOY_STORAGE', 1);
     expect(stat(info, 'storage.ALLOY')).toMatchObject({ now: at('ALLOY_STORAGE', 1).storage!.ALLOY, resource: 'ALLOY' });

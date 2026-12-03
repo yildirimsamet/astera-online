@@ -45,7 +45,7 @@ export const base2 = {
   },
   edit: {
     title: "Düzen",
-    hint: "Bir yapıya dokun ve taşı; ikisi yer değiştirebilir",
+    hint: "Yapıları sürükle; ikisi yer değiştirebilir",
     trouble: "{{count}} yapı çakışıyor",
     fix: "Kırmızıları düzelt",
     save: "Kaydet ({{count}})",
@@ -53,17 +53,16 @@ export const base2 = {
     open: "Düzeni değiştir",
   },
   card: {
+    named: "{{name}} ({{level}}. seviye)",
+    finishAsk: "{{time}} kaldı. {{count}} elmasla hemen bitsin mi?",
     row: "Sırayı seç",
     rowTitle: "{{count}} parça · {{title}}",
     level: "Seviye {{level}}",
     upgrade: "Yükselt",
     finish: "Hemen bitir",
-    collect: "Topla",
     clear: "Temizle",
-    upgrading: "Yükseltiliyor",
     clearing: "Temizleniyor",
     maxed: "Son seviye",
-    close: "Kapat",
   },
   refuse: {
     NOT_ENOUGH: "Kaynak yetmiyor",
@@ -96,8 +95,8 @@ export const base2 = {
   },
   shop: {
     news: "{{count}} kurulabilir",
-    title: "Mağaza",
-    open: "Mağaza",
+    title: "İnşa Et",
+    open: "İnşa Et",
     needsKm: "Komuta Merkezi {{km}}",
     allBuilt: "Hepsi kurulu",
     tabs: {
@@ -110,8 +109,6 @@ export const base2 = {
   place: {
     confirm: "Yerleştir",
     cancel: "Vazgeç",
-    move: "Taşı",
-    hint: "Sürükle, sonra yerleştir",
   },
   ships: {
     SWARM: "Sürü",

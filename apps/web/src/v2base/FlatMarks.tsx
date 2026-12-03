@@ -1,7 +1,10 @@
 import { useFrame } from '@react-three/fiber';
-import { useMemo, useRef } from 'react';
+import { useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
+import { GRID, deployMask, isBaseItemType } from '@astera/rules/base2d';
+import type { SceneItem } from './baseView.js';
 import { FLAT, LAYER } from './Ground.js';
+import { placedOf } from './shopModel.js';
 
 /**
  * THE MARKS ON THE GROUND: a footprint and a defense's reach. Each is one flat quad whose shader draws
@@ -15,19 +18,19 @@ const VERTEX = /* glsl */`
     gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
   }`;
 
-/** `--gk-self`, `--gk-good`, `--gk-hostile`: yours and chosen, fits here, does not. */
-export const MARK = { self: '#2ee6c8', good: '#7bff4a', bad: '#ff4d5e', reach: '#ffd23c' } as const;
+/** `--gk-self`, `--gk-good`, `--gk-hostile`: yours and chosen, fits here, does not; `left`: where it stood before. */
+export const MARK = { self: '#2ee6c8', good: '#7bff4a', bad: '#ff4d5e', reach: '#ffd23c', left: '#0a0d14' } as const;
 const RIM = '#060b16';
 
 const FOOT_FRAGMENT = /* glsl */`
-  uniform float uSide, uFill, uArrows, uTime;
+  uniform float uSide, uFill, uArrows, uFaint, uTime;
   uniform vec3 uColor, uRim;
   varying vec2 vAt;
   float box(vec2 p, float h) { vec2 q = abs(p) - h; return max(q.x, q.y); }
   // A chevron pointing out along +y from the edge.
   float chevron(vec2 p, float shift) {
     p.y -= shift;
-    float tri = max(abs(p.x) + p.y - 0.42, -p.y);
+    float tri = max(abs(p.x) * 0.8 + p.y - 0.62, -p.y);
     return tri;
   }
   void main() {
@@ -41,12 +44,14 @@ const FOOT_FRAGMENT = /* glsl */`
       float lines = smoothstep(0.5 - 0.045, 0.5 - 0.015, max(cell.x, cell.y));
       c.a = uFill * (0.75 + 0.25 * breathe) + lines * uFill * 0.7;
     }
-    float edge = 1.0 - smoothstep(0.10, 0.10 + w, abs(d));
-    float rim = 1.0 - smoothstep(0.19, 0.19 + w, abs(d));
-    c = mix(c, vec4(uRim, 0.75), rim * (1.0 - edge));
+    // The painted pad hides its own tiles: what it says shows round it too.
+    if (d > 0.0 && d < 0.4 && uFill > 0.4) c.a = uFill * 0.9 * (1.0 - d / 0.4);
+    float edge = (1.0 - smoothstep(0.05, 0.05 + w, abs(d))) * (1.0 - uFaint);
+    float rim = (1.0 - smoothstep(0.11, 0.11 + w, abs(d))) * (1.0 - uFaint);
+    c = mix(c, vec4(uRim, 0.6), rim * (1.0 - edge));
     c = mix(c, vec4(uColor, 1.0), edge);
     if (uArrows > 0.5) {
-      float shift = h + 0.32 + breathe * 0.14;
+      float shift = h + 0.5 + breathe * 0.16;
       float a = min(min(chevron(vAt, shift), chevron(-vAt, shift)), min(chevron(vec2(vAt.y, vAt.x), shift), chevron(vec2(vAt.y, -vAt.x), shift)));
       float body = 1.0 - smoothstep(0.0, w, a);
       float shade = 1.0 - smoothstep(0.09, 0.09 + w, a);
@@ -59,22 +64,25 @@ const FOOT_FRAGMENT = /* glsl */`
   }`;
 
 /** The tiles a thing takes: filled, ruled and framed; arrows on its four sides when it can be dragged. */
-export function Footprint({ x, z, size, color, fill = 0.34, arrows = false }: {
+export function Footprint({ x, z, size, color, fill = 0.34, arrows = false, faint = false }: {
   x: number; z: number; size: number; color: string; fill?: number; arrows?: boolean;
+  /** Only its tiles, no frame. */
+  faint?: boolean;
 }) {
   const time = useRef({ value: 0 });
   const material = useMemo(() => new THREE.ShaderMaterial({
     ...FLAT, vertexShader: VERTEX, fragmentShader: FOOT_FRAGMENT,
     uniforms: {
-      uHalf: { value: 1 }, uSide: { value: 1 }, uFill: { value: 0 }, uArrows: { value: 0 }, uTime: time.current,
+      uHalf: { value: 1 }, uSide: { value: 1 }, uFill: { value: 0 }, uArrows: { value: 0 }, uFaint: { value: 0 }, uTime: time.current,
       uColor: { value: new THREE.Color() }, uRim: { value: new THREE.Color(RIM) },
     },
   }), []);
-  const span = size + 2.8;
+  const span = size + 3.4;
   material.uniforms.uHalf!.value = span / 2;
   material.uniforms.uSide!.value = size;
   material.uniforms.uFill!.value = fill;
   material.uniforms.uArrows!.value = arrows ? 1 : 0;
+  material.uniforms.uFaint!.value = faint ? 1 : 0;
   (material.uniforms.uColor!.value as THREE.Color).set(color);
   useFrame(({ clock }) => { time.current.value = clock.elapsedTime; });
   return (
@@ -126,6 +134,116 @@ export function Reach({ x, z, reach }: { x: number; z: number; reach: { max: num
   return (
     <mesh position={[x, 0, z]} rotation-x={-Math.PI / 2} scale={span} renderOrder={LAYER.reach} material={material} raycast={() => undefined}>
       <planeGeometry />
+    </mesh>
+  );
+}
+
+const ZONE_VERTEX = /* glsl */`
+  varying vec2 vUv;
+  void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
+/** `at` in tiles; `on(tile)` whether the zone holds it; `edge` how far inside it the point is from its border. */
+const ZONE_READ = /* glsl */`
+  uniform sampler2D uMask;
+  varying vec2 vUv;
+  float on(vec2 tile) { return texture2D(uMask, (tile + 0.5) / ${GRID.size.toFixed(1)}).a; }
+  float inside(vec2 at, vec2 tile) {
+    vec2 f = at - tile;
+    float edge = 1.0;
+    if (on(tile + vec2(1.0, 0.0)) < 0.5) edge = min(edge, 1.0 - f.x);
+    if (on(tile - vec2(1.0, 0.0)) < 0.5) edge = min(edge, f.x);
+    if (on(tile + vec2(0.0, 1.0)) < 0.5) edge = min(edge, 1.0 - f.y);
+    if (on(tile - vec2(0.0, 1.0)) < 0.5) edge = min(edge, f.y);
+    return edge;
+  }`;
+const RED_FRAGMENT = /* glsl */`
+  uniform vec3 uColor;
+  ${ZONE_READ}
+  void main() {
+    vec2 at = vUv * ${GRID.size.toFixed(1)};
+    vec2 tile = floor(at);
+    if (on(tile) < 0.5) discard;
+    float w = fwidth(at.x) + fwidth(at.y);
+    float line = 1.0 - smoothstep(0.08, 0.08 + w, inside(at, tile));
+    gl_FragColor = vec4(uColor, mix(0.10, 0.9, line));
+    #include <colorspace_fragment>
+  }`;
+const HOME_FRAGMENT = /* glsl */`
+  uniform float uShown;
+  ${ZONE_READ}
+  void main() {
+    vec2 at = vUv * ${GRID.size.toFixed(1)};
+    vec2 tile = floor(at);
+    vec2 w = fwidth(at);
+    bool land = min(tile.x, tile.y) >= ${GRID.buildMin.toFixed(1)} && max(tile.x, tile.y) <= ${GRID.buildMax.toFixed(1)};
+    float a = land ? 0.055 * mod(tile.x + tile.y, 2.0) : 0.0;
+    if (on(tile) > 0.5) {
+      float line = 1.0 - smoothstep(0.05, 0.05 + w.x + w.y, inside(at, tile));
+      a = max(a + 0.02, 0.5 * line);
+    }
+    a *= uShown;
+    if (a < 0.004) discard;
+    gl_FragColor = vec4(1.0, 1.0, 1.0, a);
+    #include <colorspace_fragment>
+  }`;
+
+/** A deploy mask as a picture the shaders read, one texel a tile. */
+function useMask(mask: Uint8Array): THREE.DataTexture {
+  const texture = useMemo(() => {
+    const data = new Uint8Array(GRID.size * GRID.size * 4);
+    for (let i = 0; i < mask.length; i++) if (mask[i]) data.set([255, 255, 255, 255], i * 4);
+    const t = new THREE.DataTexture(data, GRID.size, GRID.size);
+    t.magFilter = THREE.NearestFilter;
+    t.minFilter = THREE.NearestFilter;
+    t.flipY = false;
+    t.needsUpdate = true;
+    return t;
+  }, [mask]);
+  useLayoutEffect(() => () => { texture.dispose(); }, [texture]);
+  return texture;
+}
+
+/** Where a ship may not land: red on the ground under every tile next to a building or wall, its border drawn. */
+export function RedZone({ mask }: { mask: Uint8Array }) {
+  const texture = useMask(mask);
+  const uniforms = useMemo(() => ({ uMask: { value: texture }, uColor: { value: new THREE.Color(MARK.bad) } }), [texture]);
+  return (
+    <mesh rotation-x={-Math.PI / 2} scale={[1, -1, 1]} renderOrder={LAYER.reach} raycast={() => undefined}>
+      <planeGeometry args={[GRID.size, GRID.size]} />
+      <shaderMaterial {...FLAT} vertexShader={ZONE_VERTEX} fragmentShader={RED_FRAGMENT} uniforms={uniforms} />
+    </mesh>
+  );
+}
+
+/** Seconds the lines stay after a thing is let go, and take to fade. */
+const STAY_S = 1.6;
+const FADE_S = 1.2;
+
+/**
+ * THE HOME'S GRID (owner's reference, 2026-12-03): nothing most of the time. While a thing is carried, a faint
+ * checker over the land that can be built on and a thin line round what stands (where no one may land); let go,
+ * it stays a moment and fades.
+ */
+export function HomeGrid({ items, held, shown }: { items: readonly SceneItem[]; held: readonly SceneItem[]; shown: boolean }) {
+  const mask = useMemo(() => deployMask([...items, ...held].flatMap((i) => (isBaseItemType(i.type) ? [placedOf(i.id, i.type, i.x, i.y)] : []))), [items, held]);
+  const texture = useMask(mask);
+  const material = useMemo(() => new THREE.ShaderMaterial({
+    ...FLAT, vertexShader: ZONE_VERTEX, fragmentShader: HOME_FRAGMENT, uniforms: { uMask: { value: null }, uShown: { value: 0 } },
+  }), []);
+  useLayoutEffect(() => () => { material.dispose(); }, [material]);
+  useLayoutEffect(() => { material.uniforms.uMask!.value = texture; }, [material, texture]);
+  const mesh = useRef<THREE.Mesh>(null);
+  const level = useRef(0);
+  const rest = useRef(0);
+  useFrame((_, dt) => {
+    rest.current = shown ? STAY_S : Math.max(0, rest.current - dt);
+    const step = shown ? dt / 0.15 : rest.current > 0 ? 0 : -dt / FADE_S;
+    level.current = Math.min(1, Math.max(0, level.current + step));
+    material.uniforms.uShown!.value = level.current;
+    if (mesh.current) mesh.current.visible = level.current > 0;
+  });
+  return (
+    <mesh ref={mesh} rotation-x={-Math.PI / 2} scale={[1, -1, 1]} renderOrder={LAYER.grid} material={material} raycast={() => undefined}>
+      <planeGeometry args={[GRID.size, GRID.size]} />
     </mesh>
   );
 }

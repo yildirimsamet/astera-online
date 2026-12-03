@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { layoutOf, starterBase } from '@astera/rules/base2d';
 import { sampleKm5Base } from '@astera/rules/siege2d';
 import { BaseScene } from './BaseScene.js';
-import { itemAt, sceneItems } from './baseView.js';
+import { itemAt, nearestTile, sceneItems } from './baseView.js';
 import { PracticeRaidScreen } from './PracticeRaidScreen.js';
 import './v2base.css';
 
@@ -21,10 +21,11 @@ function SceneLab() {
   const [picked, setPicked] = useState<string>('');
   return (
     <div style={{ position: 'fixed', inset: 0 }}>
-      <BaseScene items={items} onTapTile={({ tx, ty }) => {
+      <BaseScene items={items} hands={{ tap: (at) => {
+        const { tx, ty } = nearestTile(at.wx, at.wz);
         const item = itemAt(items, tx, ty);
         setPicked(`${String(tx)},${String(ty)} ${item ? `${item.type} Lv${String(item.level)}` : '—'}`);
-      }} />
+      } }} />
       <div data-testid="v2base-pick" style={{ position: 'fixed', left: 8, top: 8, color: '#cfe', font: '12px sans-serif' }}>
         <button type="button" onClick={() => { setSample(sample === 'km5' ? 'starter' : 'km5'); }}>{sample}</button> {picked}
       </div>

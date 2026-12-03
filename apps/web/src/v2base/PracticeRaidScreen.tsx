@@ -7,10 +7,12 @@ import { haptic } from '../lib/haptics.js';
 import { playSound } from '../lib/sound.js';
 import { countdown } from '../lib/time.js';
 import { BaseScene } from './BaseScene.js';
-import type { SceneItem } from './baseView.js';
+import { nearestTile, type SceneItem } from './baseView.js';
+import type { Point } from './CameraRig.js';
 import { dropAt, endBattle, selectShip, trayOf } from './liveRaid.js';
 import { shipArt } from './kitModels.js';
-import { RedZone, SiegeLayer } from './SiegeLayer.js';
+import { RedZone } from './FlatMarks.js';
+import { SiegeLayer } from './SiegeLayer.js';
 import { useFlash } from './useFlash.js';
 import { SiegeMotion, fieldItems, fieldKey, liveScore, type SiegeMoment } from './siegeView.js';
 import { outcomeOf } from './outcome.js';
@@ -40,7 +42,8 @@ export function PracticeRaidScreen({ onRefused, onDone }: { onRefused: (r: Refus
     if (siege?.finished) { setOver(true); playSound('rankup'); return; }
     if (moments.some((m) => m.kind === 'FALL') || (siege?.tick ?? 0) % 8 === 0) setFrame((n) => n + 1);
   }, [siege]);
-  const tap = ({ tx, ty }: { tx: number; ty: number }) => {
+  const drop = (at: Point) => {
+    const { tx, ty } = nearestTile(at.wx, at.wz);
     if (over) return;
     const answer = dropAt(live, tx + 0.5, ty + 0.5);
     if (!answer.ok) { if (answer.code === 'RED_ZONE') showRed(); onRefused({ code: answer.code }); return; }
@@ -54,7 +57,7 @@ export function PracticeRaidScreen({ onRefused, onDone }: { onRefused: (r: Refus
 
   return (
     <div className="v2-base">
-      <BaseScene items={items} motion={move} onTapTile={tap} edgeTaps>
+      <BaseScene items={items} motion={move} hands={{ tap: drop, stream: drop }}>
         {!over && ((live.drops.length === 0 && live.selected !== null) || flash) && <RedZone mask={live.mask} />}
         {!over && (
           <Suspense fallback={null}>

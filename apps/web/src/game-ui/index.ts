@@ -4,6 +4,7 @@
  * is only a composition of them. Gallery: `v2-gallery.html?view=ui-kit`.
  */
 import './game-ui.css';
+export { ActionRow, ActionTile, GainStat } from './actions.js';
 export { Chip, GameButton, GameHold, Medallion, RoundButton, type ButtonTone, type GameButtonProps, type GameHoldProps, type HoldWeight } from './buttons.js';
 export {
   BottomNav, Choices, DoorRow, GameTabs, InfoPeek, LANGUAGE_FLAG, LanguagePicker, Lever, Picker, SettingLink, Slider, TextField, Toggle, type LeverOption, type NavItem, type TabItem,

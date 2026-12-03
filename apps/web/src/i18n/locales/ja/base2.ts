@@ -45,7 +45,7 @@ export const base2 = {
   },
   edit: {
     title: "配置",
-    hint: "建物をタップして動かす。2つを入れ替えられる",
+    hint: "建物をドラッグ。2つを入れ替えられる",
     trouble: "{{count}}個の建物が重なっています",
     fix: "赤を直す",
     save: "保存 ({{count}})",
@@ -53,17 +53,16 @@ export const base2 = {
     open: "配置を変更",
   },
   card: {
+    named: "{{name}}（レベル{{level}}）",
+    finishAsk: "残り{{time}}。ジェム{{count}}個ですぐに完了しますか？",
     row: "列を選択",
     rowTitle: "{{count}}個 · {{title}}",
     level: "レベル{{level}}",
     upgrade: "強化",
     finish: "今すぐ完了",
-    collect: "回収",
     clear: "撤去",
-    upgrading: "強化中",
     clearing: "撤去中",
     maxed: "最大レベル",
-    close: "閉じる",
   },
   refuse: {
     NOT_ENOUGH: "資源が足りません",
@@ -96,8 +95,8 @@ export const base2 = {
   },
   shop: {
     news: "建設可能 {{count}}",
-    title: "ショップ",
-    open: "ショップ",
+    title: "建設",
+    open: "建設",
     needsKm: "司令センター{{km}}",
     allBuilt: "すべて建設済み",
     tabs: {
@@ -110,8 +109,6 @@ export const base2 = {
   place: {
     confirm: "配置",
     cancel: "キャンセル",
-    move: "移動",
-    hint: "ドラッグして配置",
   },
   ships: {
     SWARM: "スウォーム",

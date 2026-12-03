@@ -1,0 +1,63 @@
+import { useTranslation } from 'react-i18next';
+import type { StoredResource } from '@astera/rules/base2d';
+import { ActionRow, ActionTile, CostLine } from '../game-ui/index.js';
+import { countdown } from '../lib/time.js';
+import { actionsOf, type ActionId } from './actionModel.js';
+import type { Card } from './cardModel.js';
+import { costOf } from './cost.js';
+import { timeLeft } from './hudModel.js';
+import { itemKey, refusalKey } from './names.js';
+
+/**
+ * THE CHOSEN THING'S ROW (owner 2026-12-03, item 10; measured on CoC). Its name and level over the world and the
+ * presses it has now (`actionsOf`); the numbers are in the sheets behind Information and Upgrade, so the base
+ * stays in sight and the thing can be dragged at once.
+ */
+interface Props {
+  card: Card;
+  now: number;
+  held: Record<StoredResource, number>;
+  gems: number;
+  /** The screen this building runs (the Shipyard's army shelf), when it has one. */
+  open?: { label: string; glyph: 'rocket' | 'flask' | 'bay' | 'repair' } | undefined;
+  /** It is a wall with a line through it; `lit` once the line is chosen. */
+  row: boolean;
+  onAction: (action: ActionId) => void;
+}
+
+export function BuildingActions({ card, now, held, gems, open, row, onAction }: Props) {
+  const { t } = useTranslation();
+  const have = { alloy: held.ALLOY, crystal: held.CRYSTAL, deuterium: held.DEUTERIUM, gem: gems };
+  const name = t(`base2.items.${itemKey(card.type)}`);
+  const built = card.level > 0;
+  const named = built ? t('base2.card.named', { name, level: card.level }) : name;
+  const title = card.row ? t('base2.card.rowTitle', { count: card.row.length, title: named }) : named;
+  const locked = card.next?.refusal;
+  // What the Command Center or the last level says is worth a line; a price short is on the tile, marked.
+  const note = card.kind === 'OBSTACLE' ? (card.clear === null ? t('base2.card.clearing') : undefined)
+    : locked === 'KM_TOO_LOW' ? t(`base2.refuse.${refusalKey(locked)}`, { km: card.next?.km ?? '' })
+      : built && card.next === null && card.upgrading === null ? t('base2.card.maxed') : undefined;
+  return (
+    <ActionRow title={title} {...(note === undefined ? {} : { note })}
+      {...(card.upgrading ? { timer: { remaining: card.upgrading.endsAt - now, total: card.upgrading.totalMs, text: countdown(timeLeft(card.upgrading.endsAt - now)) } } : {})}>
+      {actionsOf(card, { open: open !== undefined, row }).map((id) => {
+        const press = () => { onAction(id); };
+        switch (id) {
+          case 'info': return <ActionTile key={id} glyph="help" label={t('base2.info.open')} onPress={press} />;
+          case 'upgrade': return card.next && (
+            <ActionTile key={id} glyph="up" tone={locked === 'KM_TOO_LOW' ? 'steel' : 'action'} label={t('base2.card.upgrade')} onPress={press}
+              cost={<CostLine cost={costOf(card.next.resource, card.next.cost)} held={have} />} />
+          );
+          case 'finish': return card.upgrading && (
+            <ActionTile key={id} glyph="speed" tone="good" label={t('base2.card.finish')} onPress={press} cost={<CostLine cost={costOf('GEMS', card.upgrading.finishGems)} held={have} />} />
+          );
+          case 'clear': return card.clear && (
+            <ActionTile key={id} glyph="mine" tone="action" label={t('base2.card.clear')} onPress={press} cost={<CostLine cost={costOf(card.clear.resource, card.clear.cost)} held={have} />} />
+          );
+          case 'open': return open && <ActionTile key={id} glyph={open.glyph} tone="self" label={open.label} onPress={press} />;
+          case 'row': return <ActionTile key={id} glyph="row" label={t('base2.card.row')} lit={card.row !== undefined} onPress={press} />;
+        }
+      })}
+    </ActionRow>
+  );
+}

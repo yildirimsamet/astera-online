@@ -45,7 +45,7 @@ export const base2 = {
   },
   edit: {
     title: "Disposition",
-    hint: "Touche un bâtiment et déplace-le ; deux peuvent s’échanger",
+    hint: "Glisse les bâtiments ; deux peuvent s’échanger",
     trouble: "{{count}} bâtiments se chevauchent",
     fix: "Corrige les rouges",
     save: "Enregistrer ({{count}})",
@@ -53,17 +53,16 @@ export const base2 = {
     open: "Modifier la disposition",
   },
   card: {
+    named: "{{name}} (niveau {{level}})",
+    finishAsk: "Encore {{time}}. Terminer maintenant pour {{count}} gemmes ?",
     row: "Choisir la rangée",
     rowTitle: "{{count}} pièces · {{title}}",
     level: "Niveau {{level}}",
     upgrade: "Améliorer",
     finish: "Terminer maintenant",
-    collect: "Récolter",
     clear: "Dégager",
-    upgrading: "Amélioration en cours",
     clearing: "Dégagement en cours",
     maxed: "Niveau maximum",
-    close: "Fermer",
   },
   refuse: {
     NOT_ENOUGH: "Ressources insuffisantes",
@@ -96,8 +95,8 @@ export const base2 = {
   },
   shop: {
     news: "{{count}} à construire",
-    title: "Boutique",
-    open: "Boutique",
+    title: "Construire",
+    open: "Construire",
     needsKm: "Centre de commandement {{km}}",
     allBuilt: "Tout est construit",
     tabs: {
@@ -110,8 +109,6 @@ export const base2 = {
   place: {
     confirm: "Placer",
     cancel: "Annuler",
-    move: "Déplacer",
-    hint: "Fais-le glisser, puis place-le",
   },
   ships: {
     SWARM: "Essaim",

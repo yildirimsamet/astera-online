@@ -1,0 +1,50 @@
+import { describe, expect, it } from 'vitest';
+import { applyCommand, settleDoc, starterBase, type BaseDoc } from '@astera/rules/base2d';
+import { actionsOf } from '../src/v2base/actionModel.js';
+import { cardOf } from '../src/v2base/cardModel.js';
+
+/**
+ * WHICH PRESSES A CHOSEN THING HAS (owner 2026-12-03, item 10: "ne durumda hangi binalarda neler gösteriliyor").
+ * Only what can be done to it now: information always, its upgrade or the end of the one running, the screen it
+ * runs, a wall's row. Debris can only be cleared; a site not built yet has nothing to tell.
+ */
+const T0 = Date.UTC(2026, 11, 3);
+const base = (): BaseDoc => settleDoc(starterBase(T0), T0);
+const rich = (): BaseDoc => { const d = base(); return { ...d, econ: { ...d.econ, resources: { ALLOY: 1e6, CRYSTAL: 1e6, DEUTERIUM: 1e6 }, gems: 5000 } }; };
+const of = (doc: BaseDoc, id: string, can: Partial<Parameters<typeof actionsOf>[1]> = {}, now = T0) => actionsOf(cardOf(doc, id, now)!, { open: false, row: false, ...can });
+
+describe('v2 a chosen thing’s presses', () => {
+  it('a building at rest: information, then its upgrade', () => {
+    expect(of(base(), 'ref1')).toEqual(['info', 'upgrade']);
+  });
+
+  it('a building that runs a screen opens it', () => {
+    expect(of(base(), 'cc', { open: true })).toEqual(['info', 'upgrade', 'open']);
+  });
+
+  it('while it is raised: information and finishing it now, never a second upgrade', () => {
+    const r = applyCommand(rich(), { kind: 'UPGRADE', id: 'cc' }, T0);
+    if (!r.ok) throw new Error(r.code);
+    expect(of(r.doc, 'cc')).toEqual(['info', 'finish']);
+  });
+
+  it('debris can only be cleared, and while it is cleared there is nothing to press', () => {
+    expect(of(base(), 'ob1')).toEqual(['clear']);
+    const clearing = { ...cardOf(base(), 'ob1', T0)!, clear: null };
+    expect(actionsOf(clearing, { open: false, row: false })).toEqual([]);
+  });
+
+  it('a wall in a line offers the whole line', () => {
+    const wall = { ...cardOf(base(), 'ref1', T0)!, kind: 'WALL' as const, type: 'ENERGY_WALL' };
+    expect(actionsOf(wall, { open: false, row: true })).toEqual(['info', 'upgrade', 'row']);
+  });
+
+  it('a site not built yet tells nothing and runs nothing: only its end', () => {
+    const site = { ...cardOf(base(), 'ref1', T0)!, level: 0, next: null, upgrading: { endsAt: T0 + 1000, totalMs: 1000, finishGems: 1 } };
+    expect(actionsOf(site, { open: true, row: false })).toEqual(['finish']);
+  });
+
+  it('at the last level there is no upgrade', () => {
+    expect(actionsOf({ ...cardOf(base(), 'ref1', T0)!, next: null }, { open: false, row: false })).toEqual(['info']);
+  });
+});

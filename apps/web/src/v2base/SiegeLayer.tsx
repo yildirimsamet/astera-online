@@ -5,8 +5,6 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { GRID, SHIP_TYPES, type ShipType } from '@astera/rules/base2d';
 import { playSound } from '../lib/sound.js';
 import { advanceLive, type LiveRaid } from './liveRaid.js';
-import { MARK } from './FlatMarks.js';
-import { FLAT, LAYER } from './Ground.js';
 import { KIT_OBSTACLES, KIT_SHIPS } from './kitModels.js';
 import { Headings, SiegeWatcher, buildingBars, unitSprites, type SiegeMoment, type SiegeMotion, type UnitSprite } from './siegeView.js';
 import { ATLAS, isMesh, meshopt, useKitMesh } from './useKitMesh.js';
@@ -397,53 +395,4 @@ function Chunks({ ref }: { ref: Ref<ChunksHandle> }) {
   });
   if (!kit) return null;
   return <instancedMesh ref={im} args={[kit.mesh.geometry, kit.material, CHUNKS]} count={0} frustumCulled={false} raycast={() => undefined} />;
-}
-
-const ZONE_VERTEX = /* glsl */`
-  varying vec2 vUv;
-  void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
-const ZONE_FRAGMENT = /* glsl */`
-  uniform sampler2D uMask;
-  uniform vec3 uColor;
-  varying vec2 vUv;
-  float on(vec2 tile) { return texture2D(uMask, (tile + 0.5) / ${GRID.size.toFixed(1)}).a; }
-  void main() {
-    vec2 at = vUv * ${GRID.size.toFixed(1)};
-    vec2 tile = floor(at);
-    if (on(tile) < 0.5) discard;
-    vec2 f = at - tile;
-    float edge = 1.0;
-    if (on(tile + vec2(1.0, 0.0)) < 0.5) edge = min(edge, 1.0 - f.x);
-    if (on(tile - vec2(1.0, 0.0)) < 0.5) edge = min(edge, f.x);
-    if (on(tile + vec2(0.0, 1.0)) < 0.5) edge = min(edge, 1.0 - f.y);
-    if (on(tile - vec2(0.0, 1.0)) < 0.5) edge = min(edge, f.y);
-    float w = fwidth(at.x) + fwidth(at.y);
-    float line = 1.0 - smoothstep(0.14, 0.14 + w, edge);
-    gl_FragColor = vec4(uColor, mix(0.16, 0.9, line));
-    #include <colorspace_fragment>
-  }`;
-
-/** Where a ship may not land: red on the ground under every tile next to a building or wall, its border drawn. */
-export function RedZone({ mask }: { mask: Uint8Array }) {
-  const texture = useMemo(() => {
-    const data = new Uint8Array(GRID.size * GRID.size * 4);
-    for (let i = 0; i < mask.length; i++) {
-      if (!mask[i]) continue;
-      data.set([255, 255, 255, 255], i * 4);
-    }
-    const t = new THREE.DataTexture(data, GRID.size, GRID.size);
-    t.magFilter = THREE.NearestFilter;
-    t.minFilter = THREE.NearestFilter;
-    t.flipY = false;
-    t.needsUpdate = true;
-    return t;
-  }, [mask]);
-  useLayoutEffect(() => () => { texture.dispose(); }, [texture]);
-  const uniforms = useMemo(() => ({ uMask: { value: texture }, uColor: { value: new THREE.Color(MARK.bad) } }), [texture]);
-  return (
-    <mesh rotation-x={-Math.PI / 2} scale={[1, -1, 1]} renderOrder={LAYER.reach} raycast={() => undefined}>
-      <planeGeometry args={[GRID.size, GRID.size]} />
-      <shaderMaterial {...FLAT} vertexShader={ZONE_VERTEX} fragmentShader={ZONE_FRAGMENT} uniforms={uniforms} />
-    </mesh>
-  );
 }

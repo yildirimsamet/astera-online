@@ -1,61 +1,163 @@
-import { MapControls, OrthographicCamera } from '@react-three/drei';
+import { OrthographicCamera } from '@react-three/drei';
 import { useFrame, useThree } from '@react-three/fiber';
-import { memo, useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { groundAt, panned, pinched, type View } from './cameraView.js';
+import { Gestures, type Gesture } from './gestures.js';
 import { glide, tagScale, viewClamp, viewHalf, zoomRange } from './terrain.js';
 
 /** Isometric: 45° round, the true-isometric 35.26° down. One vector for good: a new one would put the camera back. */
 const YAW = Math.PI / 4;
 const PITCH = Math.atan(1 / Math.SQRT2);
 const OFFSET = new THREE.Vector3(Math.sin(YAW) * Math.cos(PITCH), Math.sin(PITCH), Math.cos(YAW) * Math.cos(PITCH)).multiplyScalar(80);
+/** A flung base keeps going and slows like something heavy on ice (per second). */
+const FRICTION = 4.2;
+const STILL_PX_S = 24;
+
+export interface Focus { x: number; z: number }
+/** A place on the ground, and where on the screen the finger is. */
+export interface Point { wx: number; wz: number; sx: number; sy: number }
+/** What the fingers do to the base (`gestures.ts`); the camera's own moves are kept here. */
+export interface Hands {
+  tap?: (at: Point) => void;
+  /** The chosen thing is under the finger: a drag moves it. */
+  grip?: (at: Point) => boolean;
+  grab?: (at: Point) => void;
+  /** Something a long press picks up is under the finger; true once it is in hand. */
+  liftable?: (at: Point) => boolean;
+  lift?: (at: Point) => void;
+  drag?: (at: Point) => void;
+  drop?: (at: Point) => void;
+  /** Ships are dropped here: each call is one more, while the finger is held. */
+  stream?: ((at: Point) => void) | undefined;
+}
 
 /**
- * THE BASE'S CAMERA. One finger pans, two pinch; what it shows never leaves the land. Everything it
- * hands drei is the same on every render: drei reconnects its controls when `onChange` changes, and
- * a finger down at that moment stays "down" for ever (no pan, no zoom after it).
+ * THE BASE'S CAMERA AND THE FINGERS ON IT. One finger pans from anywhere (the field, the land past it, a mark over
+ * a roof), two pinch about their middle, a flung base glides on; what it shows never leaves the land. One reader
+ * owns every pointer (`Gestures`), so a second finger can never make the view leap.
  */
-export interface Focus { x: number; z: number }
-
-export const CameraRig = memo(function CameraRig({ focus = null }: {
+export const CameraRig = memo(function CameraRig({ focus = null, hands }: {
   /** Glide there once (a new object, a new glide); a finger on the base ends it. */
   focus?: Focus | null;
+  hands: { current: Hands };
 }) {
   const size = useThree((s) => s.size);
   const get = useThree((s) => s.get);
-  const zoom = zoomRange(size.width, size.height);
-  const [opening] = useState(zoom.start);
-  const controls = useRef<ComponentRef<typeof MapControls>>(null);
-  const hold = useCallback(() => {
-    const c = controls.current;
-    if (!c || !(c.object instanceof THREE.OrthographicCamera)) return;
-    const { width, height } = get().size;
-    get().gl.domElement.parentElement?.style.setProperty('--v2-tag', String(tagScale(c.object.zoom, zoomRange(width, height).start)));
-    const { x, z } = viewClamp(c.target.x, c.target.z, viewHalf(width, height, c.object.zoom));
-    if (x === c.target.x && z === c.target.z) return;
-    c.object.position.x += x - c.target.x;
-    c.object.position.z += z - c.target.z;
-    c.target.set(x, 0, z);
-  }, [get]);
+  const [opening] = useState(() => zoomRange(size.width, size.height).start);
+  const camera = useRef<THREE.OrthographicCamera>(null);
+  const view = useRef<View>({ x: 0, z: 0, zoom: opening });
   const goal = useRef<Focus | null>(null);
-  useEffect(() => { goal.current = focus; }, [focus]);
+  const fling = useRef({ vx: 0, vy: 0 });
+
+  /** The view put on the camera, held to the land; false when the land's edge stopped it. */
+  const show = useCallback((next: View): boolean => {
+    const { width, height } = get().size;
+    const range = zoomRange(width, height);
+    const zoom = Math.min(range.max, Math.max(range.min, next.zoom));
+    const { x, z } = viewClamp(next.x, next.z, viewHalf(width, height, zoom));
+    view.current = { x, z, zoom };
+    const cam = camera.current;
+    if (cam) {
+      cam.position.set(OFFSET.x + x, OFFSET.y, OFFSET.z + z);
+      if (cam.zoom !== zoom) { cam.zoom = zoom; cam.updateProjectionMatrix(); }
+      get().gl.domElement.parentElement?.style.setProperty('--v2-tag', String(tagScale(zoom, range.start)));
+    }
+    return Math.hypot(next.x - x, next.z - z) < 1e-6;
+  }, [get]);
+
+  useLayoutEffect(() => { show(view.current); }, [show, size]);
+  useEffect(() => { goal.current = focus; fling.current = { vx: 0, vy: 0 }; }, [focus]);
+
+  const local = useCallback((x: number, y: number) => {
+    const r = get().gl.domElement.getBoundingClientRect();
+    return { x: x - r.left, y: y - r.top };
+  }, [get]);
+  const ground = useCallback((x: number, y: number): Point => {
+    const p = local(x, y);
+    return { ...groundAt(view.current, get().size, p.x, p.y), sx: x, sy: y };
+  }, [get, local]);
+
+  const gestures = useMemo(() => new Gestures({
+    grip: (x, y) => hands.current.grip?.(ground(x, y)) ?? false,
+    stream: () => hands.current.stream !== undefined,
+    lift: (x, y) => hands.current.liftable?.(ground(x, y)) ?? false,
+  }), [hands, ground]);
+
+  const act = useCallback((list: readonly Gesture[]) => {
+    const h = hands.current;
+    for (const g of list) {
+      switch (g.kind) {
+        case 'tap': h.tap?.(ground(g.x, g.y)); break;
+        case 'pan': show(panned(view.current, g.dx, g.dy)); break;
+        case 'fling': fling.current = { vx: g.vx, vy: g.vy }; break;
+        case 'pinch': {
+          const p = local(g.x, g.y);
+          const { width, height } = get().size;
+          show(pinched(view.current, { width, height }, zoomRange(width, height), { ...g, ...p }));
+          break;
+        }
+        case 'grab': h.grab?.(ground(g.x, g.y)); break;
+        case 'lift': h.lift?.(ground(g.x, g.y)); break;
+        case 'drag': h.drag?.(ground(g.x, g.y)); break;
+        case 'drop': h.drop?.(ground(g.x, g.y)); break;
+        case 'stream': h.stream?.(ground(g.x, g.y)); break;
+        case 'streamEnd': break;
+      }
+    }
+  }, [hands, ground, show, local, get]);
+
+  useEffect(() => {
+    const pane = get().gl.domElement.parentElement;
+    if (!pane) return;
+    const down = (e: PointerEvent) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      goal.current = null;
+      fling.current = { vx: 0, vy: 0 };
+      act(gestures.down(e.pointerId, e.clientX, e.clientY, e.timeStamp, e.target instanceof Element && e.target.closest('button') !== null));
+    };
+    const move = (e: PointerEvent) => { act(gestures.move(e.pointerId, e.clientX, e.clientY, e.timeStamp)); };
+    const up = (e: PointerEvent) => { act(gestures.up(e.pointerId, e.clientX, e.clientY, e.timeStamp)); };
+    const lost = (e: PointerEvent) => { act(gestures.cancel(e.pointerId)); };
+    const wheel = (e: WheelEvent) => {
+      e.preventDefault();
+      goal.current = null;
+      act([{ kind: 'pinch', factor: Math.exp(-e.deltaY * 0.0016), x: e.clientX, y: e.clientY, dx: 0, dy: 0 }]);
+    };
+    const menu = (e: Event) => { e.preventDefault(); };
+    pane.addEventListener('pointerdown', down);
+    pane.addEventListener('wheel', wheel, { passive: false });
+    pane.addEventListener('contextmenu', menu);
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', lost);
+    return () => {
+      pane.removeEventListener('pointerdown', down);
+      pane.removeEventListener('wheel', wheel);
+      pane.removeEventListener('contextmenu', menu);
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', lost);
+    };
+  }, [get, gestures, act]);
+
   useFrame((_, dt) => {
-    const c = controls.current;
-    if (!c || !goal.current) return;
-    const at = glide({ x: c.target.x, z: c.target.z }, goal.current, Math.min(dt, 0.1));
+    act(gestures.tick(performance.now()));
+    const seconds = Math.min(dt, 0.1);
+    const { vx, vy } = fling.current;
+    if (Math.hypot(vx, vy) > STILL_PX_S) {
+      const slow = Math.exp(-FRICTION * seconds);
+      fling.current = show(panned(view.current, vx * seconds, vy * seconds)) ? { vx: vx * slow, vy: vy * slow } : { vx: 0, vy: 0 };
+    }
+    if (!goal.current) return;
+    const at = glide({ x: view.current.x, z: view.current.z }, goal.current, seconds);
     if (!at) { goal.current = null; return; }
-    c.object.position.x += at.x - c.target.x;
-    c.object.position.z += at.z - c.target.z;
-    c.target.set(at.x, 0, at.z);
-    hold();
     // Held at the land's edge: as near as it may go.
-    if (Math.hypot(c.target.x - at.x, c.target.z - at.z) > 1e-6) goal.current = null;
+    if (!show({ ...view.current, ...at })) goal.current = null;
   });
-  const letGo = useCallback(() => { goal.current = null; }, []);
-  return (
-    <>
-      <OrthographicCamera makeDefault position={OFFSET} zoom={opening} near={-300} far={600} />
-      <MapControls ref={controls} makeDefault enableRotate={false} screenSpacePanning={false}
-        minZoom={zoom.min} maxZoom={zoom.max} enableDamping dampingFactor={0.12} onChange={hold} onStart={letGo} />
-    </>
-  );
+
+  return <OrthographicCamera ref={camera} makeDefault position={OFFSET} rotation={LOOK} zoom={opening} near={-300} far={600} />;
 });
+
+/** Looking down the field's diagonal. */
+const LOOK = new THREE.Euler().setFromRotationMatrix(new THREE.Matrix4().lookAt(OFFSET, new THREE.Vector3(), new THREE.Vector3(0, 1, 0)));

@@ -11,7 +11,7 @@ import '../../game-ui/game-ui.css';
 import type { HonorBenefitTier, HullClass } from '@astera/rules';
 import { useEffect, useState, type ReactNode } from 'react';
 import {
-  Banner, BottomNav, CLAN_LEVEL_ART, MenuTile, ShopTile, SiteRow, SiteTag, TileGrid, CargoBar, Chip, ClanEmblem, ClanLevelBadge, CoachMark, ContextCard, ContextStrip, CostLine, CountBadge, CutPlate, DropGroup, DropPanel, PickRow, Tally, NewsList, NewsRow, Dialog, Dot, Emblem, EmptyState, GameButton, GameHold,
+  ActionRow, ActionTile, Banner, BottomNav, CLAN_LEVEL_ART, MenuTile, ShopTile, SiteRow, SiteTag, TileGrid, CargoBar, Chip, ClanEmblem, ClanLevelBadge, CoachMark, ContextCard, ContextStrip, CostLine, CountBadge, CutPlate, DropGroup, DropPanel, PickRow, Tally, NewsList, NewsRow, Dialog, Dot, Emblem, EmptyState, GainStat, GameButton, GameHold,
   FLAG_IDS, FreeSlot, GameTabs, Glyph, HonorBadge, InfoPeek, LanguagePicker, LevelBadge, Lever, ListRow, LockBadge, Medallion, MultiplierBadge, Plate, ProgressBar, QueueSlot, RangeBars,
   BattleResult, DustCurtain, ResourceHud, RewardPod, RoundButton, SectionTag, StatusChip, SheetFrame, Slider, SpendBar, StatPlaque, StoreGauge, TextField, Timer, TimerPlate, TimerRow, Toggle, UnitBay, UnitCard,
   Well, ART_ICONS, ArtIcon, DOCK_ART, GLYPH_IDS, artIconSrc, type FlagId, type HudResource,
@@ -487,6 +487,16 @@ function MenuParts() {
         <SiteTag kind="job" progress={0.7} time="2 dk" label="Araştırılıyor" glyph="flask" />
         <ShopTile tile="ALLOY_STORAGE" art="/assets/v2base/icons/ALLOY_STORAGE.webp" name="Alaşım Deposu" count="0/1"
           cost={<CostLine cost={{ alloy: 300, crystal: 0 }} />} onPress={noop} />
+        <ActionRow title="Tershane (5. seviye)">
+          <ActionTile glyph="help" label="Bilgi" onPress={noop} />
+          <ActionTile glyph="up" tone="action" label="Yükselt" cost={<CostLine cost={{ alloy: 250000, crystal: 0 }} />} onPress={noop} />
+          <ActionTile glyph="rocket" tone="self" label="Ordu" news={2} onPress={noop} />
+        </ActionRow>
+        <ActionRow title="Tabya Kulesi (2. seviye)" note="Komuta Merkezi 3 gerekir" timer={{ remaining: 40, total: 100, text: '4 sa 10 dk' }}>
+          <ActionTile glyph="speed" tone="good" label="Bitir" cost={<CostLine cost={{ alloy: 0, crystal: 0, gem: 42 }} />} onPress={noop} />
+          <ActionTile glyph="row" label="Sırayı seç" lit onPress={noop} />
+        </ActionRow>
+        <GainStat glyph="shield" label="Dayanıklılık" now="4.600" gain="+900" from={0.45} to={0.55} />
         <ShopTile tile="MORTAR" art="/assets/v2base/icons/MORTAR.webp" name="Plazma Havanı" count="0/0"
           cost={<CostLine cost={{ alloy: 8000, crystal: 0 }} />} locked="Komuta Merkezi 3" onPress={noop} />
       </TileGrid>

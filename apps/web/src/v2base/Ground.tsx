@@ -1,4 +1,4 @@
-import { useFrame, useLoader, useThree, type ThreeEvent } from '@react-three/fiber';
+import { useFrame, useLoader, useThree } from '@react-three/fiber';
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { GRID } from '@astera/rules/base2d';
@@ -66,16 +66,9 @@ function mineralMap(): THREE.CanvasTexture {
   return texture;
 }
 
-/** The land: the mineral map under the repeated dust, one draw. While the base is being laid out it dims, so the grid reads. */
-export function GroundPlane({ dim, ...handlers }: {
-  dim: boolean;
-  onPointerDown?: (e: ThreeEvent<PointerEvent>) => void;
-  onPointerMove?: (e: ThreeEvent<PointerEvent>) => void;
-  onPointerUp?: (e: ThreeEvent<PointerEvent>) => void;
-  onPointerLeave?: () => void;
-}) {
+/** The land: the mineral map under the repeated dust, one draw. */
+export function GroundPlane() {
   const source = useLoader(THREE.TextureLoader, DUST);
-  const level = useRef({ value: 0 });
   const gl = useThree((s) => s.gl);
   const material = useMemo(() => {
     const dust = source.clone();
@@ -85,65 +78,19 @@ export function GroundPlane({ dim, ...handlers }: {
     const m = new THREE.MeshLambertMaterial({ map: mineralMap(), depthWrite: false, depthTest: false });
     m.onBeforeCompile = (shader) => {
       shader.uniforms.uDust = { value: dust };
-      shader.uniforms.uDim = level.current;
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform sampler2D uDust;\nuniform float uDim;')
+        .replace('#include <common>', '#include <common>\nuniform sampler2D uDust;')
         .replace('#include <map_fragment>', `#include <map_fragment>
           vec2 dustUv = vMapUv * ${((TERRAIN_HALF * 2) / DUST_SPAN).toFixed(3)};
           float dust = texture2D(uDust, dustUv).g * 0.7 + texture2D(uDust, dustUv * 0.37 + 0.3).g * 0.3;
-          diffuseColor.rgb *= 1.0 + (dust - 0.5) * 1.5;`)
-        .replace('#include <opaque_fragment>', `outgoingLight = mix(outgoingLight, outgoingLight * vec3(0.30, 0.36, 0.50), uDim);
-          #include <opaque_fragment>`);
+          diffuseColor.rgb *= 1.0 + (dust - 0.5) * 1.5;`);
     };
     return m;
   }, [source, gl]);
   useLayoutEffect(() => () => { material.map?.dispose(); material.dispose(); }, [material]);
-  useFrame((_, dt) => {
-    const want = dim ? 1 : 0;
-    const now = level.current.value;
-    if (now !== want) level.current.value = Math.abs(want - now) < 0.01 ? want : now + (want - now) * (1 - Math.exp(-dt * 12));
-  });
   return (
-    <mesh receiveShadow renderOrder={LAYER.ground} rotation-x={-Math.PI / 2} material={material} {...handlers}>
+    <mesh receiveShadow renderOrder={LAYER.ground} rotation-x={-Math.PI / 2} material={material} raycast={() => undefined}>
       <planeGeometry args={[TERRAIN_HALF * 2, TERRAIN_HALF * 2]} />
-    </mesh>
-  );
-}
-
-/** The tile grid, bright on the dimmed land, the buildable part framed. Only while placing or moving. */
-function gridTexture(): THREE.CanvasTexture {
-  const px = 48;
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = GRID.size * px;
-  const g = canvas.getContext('2d');
-  if (g) {
-    const inner = GRID.buildMin * px;
-    const span = (GRID.buildMax - GRID.buildMin + 1) * px;
-    g.fillStyle = 'rgba(120, 170, 255, 0.10)';
-    g.fillRect(inner, inner, span, span);
-    g.strokeStyle = 'rgba(190, 216, 255, 0.50)';
-    g.lineWidth = 2.5;
-    for (let i = GRID.buildMin; i <= GRID.buildMax + 1; i++) {
-      g.beginPath(); g.moveTo(i * px, inner); g.lineTo(i * px, inner + span); g.stroke();
-      g.beginPath(); g.moveTo(inner, i * px); g.lineTo(inner + span, i * px); g.stroke();
-    }
-    g.strokeStyle = 'rgba(255, 180, 60, 0.95)';
-    g.lineWidth = 7;
-    g.strokeRect(inner, inner, span, span);
-  }
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 8;
-  return texture;
-}
-
-export function GridLines() {
-  const texture = useMemo(gridTexture, []);
-  useLayoutEffect(() => () => { texture.dispose(); }, [texture]);
-  return (
-    <mesh renderOrder={LAYER.grid} rotation-x={-Math.PI / 2} raycast={() => undefined}>
-      <planeGeometry args={[GRID.size, GRID.size]} />
-      <meshBasicMaterial map={texture} {...FLAT} />
     </mesh>
   );
 }

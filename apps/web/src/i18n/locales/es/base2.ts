@@ -45,7 +45,7 @@ export const base2 = {
   },
   edit: {
     title: "Distribución",
-    hint: "Toca un edificio y muévelo; dos pueden cambiarse",
+    hint: "Arrastra edificios; dos pueden cambiarse",
     trouble: "{{count}} edificios se solapan",
     fix: "Arregla los rojos",
     save: "Guardar ({{count}})",
@@ -53,17 +53,16 @@ export const base2 = {
     open: "Editar distribución",
   },
   card: {
+    named: "{{name}} (nivel {{level}})",
+    finishAsk: "Quedan {{time}}. ¿Terminar ya por {{count}} gemas?",
     row: "Elegir fila",
     rowTitle: "{{count}} piezas · {{title}}",
     level: "Nivel {{level}}",
     upgrade: "Mejorar",
     finish: "Terminar ya",
-    collect: "Recoger",
     clear: "Despejar",
-    upgrading: "Mejorando",
     clearing: "Despejando",
     maxed: "Nivel máximo",
-    close: "Cerrar",
   },
   refuse: {
     NOT_ENOUGH: "Faltan recursos",
@@ -96,8 +95,8 @@ export const base2 = {
   },
   shop: {
     news: "{{count}} por construir",
-    title: "Tienda",
-    open: "Tienda",
+    title: "Construir",
+    open: "Construir",
     needsKm: "Centro de Mando {{km}}",
     allBuilt: "Todo construido",
     tabs: {
@@ -110,8 +109,6 @@ export const base2 = {
   place: {
     confirm: "Colocar",
     cancel: "Cancelar",
-    move: "Mover",
-    hint: "Arrástralo y colócalo",
   },
   ships: {
     SWARM: "Enjambre",

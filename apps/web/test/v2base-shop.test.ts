@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyCommand, layoutOf, limitAt, settleDoc, starterBase, validateLayout, commandCenterLevel, footprintOf, type BaseDoc, type PlacedItem } from '@astera/rules/base2d';
-import { SHOP_TABS, fitsAt, freeSpot, ghostOrigin, nextWallSpot, shopEntries } from '../src/v2base/shopModel.js';
+import { SHOP_TABS, fitsAt, freeSpot, clampOrigin, nextWallSpot, shopEntries } from '../src/v2base/shopModel.js';
 
 /**
  * v2 STEP 4.4c (notebook §10.7). The shop lists what the Command Center allows: how many are up
@@ -57,10 +57,9 @@ describe('v2 shop', () => {
   });
 
   it('centres a dragged ghost on the finger, kept inside the build area', () => {
-    expect(ghostOrigin(20, 20, 3)).toEqual({ x: 19, y: 19 });
-    expect(ghostOrigin(20, 20, 4)).toEqual({ x: 18, y: 18 });
-    expect(ghostOrigin(20, 20, 1)).toEqual({ x: 20, y: 20 });
-    expect(ghostOrigin(0, 41, 3)).toEqual({ x: 3, y: 36 });
+    expect(clampOrigin(20, 20, 3)).toEqual({ x: 20, y: 20 });
+    expect(clampOrigin(-4, 60, 3)).toEqual({ x: 3, y: 36 });
+    expect(clampOrigin(60, 1, 1)).toEqual({ x: 38, y: 3 });
   });
 });
 

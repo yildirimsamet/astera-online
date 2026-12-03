@@ -46,7 +46,7 @@ export const base2 = {
   },
   edit: {
     title: "Layout",
-    hint: "Tap a building and move it; two can trade places",
+    hint: "Drag buildings; two can trade places",
     trouble: "{{count}} buildings overlap",
     fix: "Fix the red ones",
     save: "Save ({{count}})",
@@ -54,17 +54,16 @@ export const base2 = {
     open: "Edit layout",
   },
   card: {
+    named: "{{name}} (level {{level}})",
+    finishAsk: "{{time}} left. Finish it now for {{count}} gems?",
     row: "Select row",
     rowTitle: "{{count}} pieces · {{title}}",
     level: "Level {{level}}",
     upgrade: "Upgrade",
     finish: "Finish now",
-    collect: "Collect",
     clear: "Clear",
-    upgrading: "Upgrading",
     clearing: "Clearing",
     maxed: "Top level",
-    close: "Close",
   },
   refuse: {
     NOT_ENOUGH: "Not enough resources",
@@ -97,8 +96,8 @@ export const base2 = {
   },
   shop: {
     news: "{{count}} to build",
-    title: "Shop",
-    open: "Shop",
+    title: "Build",
+    open: "Build",
     needsKm: "Command Center {{km}}",
     allBuilt: "All built",
     tabs: {
@@ -111,8 +110,6 @@ export const base2 = {
   place: {
     confirm: "Place",
     cancel: "Cancel",
-    move: "Move",
-    hint: "Drag it, then place",
   },
   ships: {
     SWARM: "Swarm",

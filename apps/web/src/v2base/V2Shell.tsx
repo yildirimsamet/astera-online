@@ -1,10 +1,10 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { applyCommand, footprintOf, isBaseItemType, layoutOf, settleDoc, type BaseCommand, type BaseItemType, type StoredResource } from '@astera/rules/base2d';
+import { GRID, applyCommand, footprintOf, isBaseItemType, layoutOf, levelsOf, nextDockPrice, settleDoc, type BaseCommand, type BaseItemType, type StoredResource } from '@astera/rules/base2d';
 import { useApi } from '../api/context.js';
 import { keys } from '../api/keys.js';
-import { Banner, Chip, ContextCard, GameButton, ResourceHud, RoundButton, StatusChip, TimerPlate, type HudResource } from '../game-ui/index.js';
+import { ActionRow, Banner, Chip, ContextCard, CostLine, Dialog, GameButton, ResourceHud, RoundButton, StatusChip, TimerPlate, type HudResource } from '../game-ui/index.js';
 import { haptic } from '../lib/haptics.js';
 import { playSound } from '../lib/sound.js';
 import { full, stock as figure } from '../lib/format.js';
@@ -12,7 +12,12 @@ import { countdown } from '../lib/time.js';
 import { LoadingScreen } from '../shell/LoadingScreen.js';
 import { RESOURCE_ART, V2_ART } from '../ui/assets.js';
 import { BaseScene } from './BaseScene.js';
-import { BuildingCard } from './BuildingCard.js';
+import { BuildingActions } from './BuildingActions.js';
+import type { ActionId } from './actionModel.js';
+import { beginCarry, carriedAt, carriedDoc, carryCommand, carryFits, carryTo, type Carry } from './carry.js';
+import { costOf } from './cost.js';
+import { PlaceMarks } from './PlaceMarks.js';
+import { UpgradeSheet } from './UpgradeSheet.js';
 import { ShopSheet } from './ShopSheet.js';
 import { ArmySheet, type ArmyTab } from './ArmySheet.js';
 import { armyView, readyArmy } from './armyModel.js';
@@ -24,18 +29,17 @@ import { ReplayScreen } from './ReplayScreen.js';
 import { PracticeRaidScreen } from './PracticeRaidScreen.js';
 import { readFlags, tutorialOn, tutorialStep, writeFlags, type TutorialFlags, type TutorialStep } from './tutorial.js';
 import { incomingAlarm, myRaid, nextRefresh, raidStatus } from './raidModel.js';
-import { PlacementBar } from './PlacementBar.js';
-import { fitsAt, freeSpot, ghostItem, ghostOrigin, shopNews, nextWallSpot } from './shopModel.js';
+import { clampOrigin, fitsAt, freeSpot, ghostItem, shopNews, nextWallSpot } from './shopModel.js';
 import { pickItem } from './spriteModel.js';
 import { maskAt } from './SpriteLayer.js';
 import { spriteLive } from './spriteLive.js';
 import type { Ghost } from './BaseScene.js';
-import { reachOf, sceneItems, type SceneItem } from './baseView.js';
+import { nearestTile, reachOf, sceneItems, type SceneItem } from './baseView.js';
 import { cardOf, rowCardOf, wallRow } from './cardModel.js';
 import { draftMoves, editedDoc, layoutTrouble, type Draft } from './editModel.js';
-import { refusalKey } from './names.js';
+import { itemKey, refusalKey } from './names.js';
 import { BuilderSheet } from './BuilderSheet.js';
-import type { Focus } from './CameraRig.js';
+import type { Focus, Hands, Point } from './CameraRig.js';
 import { ResourceSheet } from './ResourceSheet.js';
 import { collectableIds } from './resourceModel.js';
 import { marksOf } from './siteModel.js';
@@ -47,7 +51,7 @@ import { parkedShips } from './parkedModel.js';
 import { useRaised } from './useRaised.js';
 import { machinesOf, popStretch, selectHop, workMotion } from './machines.js';
 import { flyResource } from './flyResource.js';
-import { busyIds, hudOf, layoutMoment, nextChange, serverClock } from './hudModel.js';
+import { busyIds, hudOf, layoutMoment, nextChange, serverClock, timeLeft } from './hudModel.js';
 import './v2base.css';
 
 /**
@@ -68,7 +72,10 @@ const LESSONS: readonly TutorialStep[] = ['DOCK', 'TOWER', 'COLLECT', 'PRACTICE'
 const LESSON_MARK: Readonly<Record<TutorialStep, string | null>> = { DOCK: null, TOWER: null, COLLECT: 'ALLOY_REFINERY', PRACTICE: null, KM2: 'COMMAND_CENTER' };
 
 /** The army shelf a building opens from its card. */
-const OPENS: Partial<Record<string, ArmyTab>> = { SHIPYARD: 'SHIPYARD', RESEARCH_LAB: 'LAB', GARRISON_BAY: 'GARRISON', FLEET_HANGAR: 'REPAIR' };
+const OPENS: Partial<Record<string, { tab: ArmyTab; glyph: 'rocket' | 'flask' | 'bay' | 'repair' }>> = {
+  SHIPYARD: { tab: 'SHIPYARD', glyph: 'rocket' }, RESEARCH_LAB: { tab: 'LAB', glyph: 'flask' },
+  GARRISON_BAY: { tab: 'GARRISON', glyph: 'bay' }, FLEET_HANGAR: { tab: 'REPAIR', glyph: 'repair' },
+};
 
 export function V2Shell() {
   const api = useApi();
@@ -99,7 +106,15 @@ export function V2Shell() {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [shopOpen, setShopOpen] = useState(false);
   const [armyTab, setArmyTab] = useState<ArmyTab | null>(null);
-  const [placing, setPlacing] = useState<{ type: BaseItemType; x: number; y: number; moving?: string; level: number; prev?: { x: number; y: number } } | null>(null);
+  const [placing, setPlacing] = useState<{ type: BaseItemType; x: number; y: number; prev?: { x: number; y: number } } | null>(null);
+  /** What the finger carries, or left standing where it does not fit. A gesture reads it before React draws it. */
+  const [carry, setCarried] = useState<Carry | null>(null);
+  const carried = useRef<Carry | null>(null);
+  const setCarry = (next: Carry | null) => { carried.current = next; setCarried(next); };
+  /** Where the finger took a new building by, from its top-left. */
+  const taken = useRef({ dx: 0, dy: 0 });
+  const [raising, setRaising] = useState<string | null>(null);
+  const [finishing, setFinishing] = useState<string | null>(null);
   const [buildersOpen, setBuildersOpen] = useState(false);
   const [story, setStory] = useState<StoredResource | null>(null);
   const [focus, setFocus] = useState<Focus | null>(null);
@@ -213,42 +228,128 @@ export function V2Shell() {
     if (next && next.ids.length > 1) { haptic('tap'); setRow({ of: selectedId, ...next }); }
   };
   const selected = card ? items.find((i) => i.id === card.id) ?? null : null;
-  const held = placing && ghostItem(placing.type, placing.level, placing.x, placing.y);
-  const ghost: Ghost | null = placing && held && { item: held, fits: fitsAt(field, placing.type, placing.x, placing.y, placing.moving), reach: reachOf(placing.type) };
-  const pickUp = (item: SceneItem) => {
-    if (!isBaseItemType(item.type)) return;
-    haptic('tap');
-    setPlacing({ type: item.type, x: item.x, y: item.y, moving: item.id, level: item.level });
-  };
   const live = spriteLive(settled, machines, now);
-  const shown = placing?.moving ? items.filter((i) => i.id !== placing.moving) : items;
-  const dragTo = ({ tx, ty }: { tx: number; ty: number }) => {
-    if (!placing) return;
-    const at = ghostOrigin(tx, ty, footprintOf(placing.type));
-    if (at.x === placing.x && at.y === placing.y) return;
-    haptic('tap');
-    setPlacing({ ...placing, ...at });
+  const fitsNow = carry ? draft !== null || carryFits(field, carry) : true;
+  const carriedIds = new Set(carry?.ids ?? []);
+  const held = placing ? [ghostItem(placing.type, 1, placing.x, placing.y)].flatMap((i) => i ?? [])
+    : carry ? sceneItems(layoutOf(carriedDoc(field, carry))).filter((i) => carriedIds.has(i.id)) : [];
+  const ghost: Ghost | null = held[0] ? {
+    items: held,
+    fits: placing ? fitsAt(field, placing.type, placing.x, placing.y) : fitsNow,
+    reach: held.length === 1 ? reachOf(held[0].type) : null,
+    left: items.filter((i) => carriedIds.has(i.id)),
+  } : null;
+  const shown = carry ? items.filter((i) => !carriedIds.has(i.id)) : items;
+  const tileOf = (at: Point) => nearestTile(at.wx, at.wz);
+  /** A finger on one of these: on its picture, or (a thing of one tile) within reach of it. */
+  const onAny = (list: readonly SceneItem[], at: Point): boolean =>
+    pickItem(list, at.wx, at.wz, maskAt) !== null || list.some((i) => Math.hypot(at.wx - i.wx, at.wz - i.wz) < Math.max(1.1, i.size * 0.55));
+  const chosen = selected ? [selected, ...rowItems].filter((i) => i.kind !== 'OBSTACLE') : [];
+  const hands: Hands = {
+    tap: (at) => {
+      if (placing) return;
+      // Let go where it does not fit and left: a tap elsewhere puts it back.
+      if (carried.current) { setCarry(null); playSound('tap'); if (onAny(held, at)) return; }
+      const hit = pickItem(items, at.wx, at.wz, maskAt);
+      if (hit) {
+        playSound('tap');
+        haptic('tap');
+        setPicked({ id: hit.id, at: performance.now() });
+        const mark = draft ? undefined : marks.get(hit.id);
+        if (mark?.kind === 'collect') collectAll(mark.resource, new DOMRect(at.sx - 12, at.sy - 12, 24, 24));
+      }
+      setSelectedId(hit?.id ?? null);
+    },
+    grip: (at) => onAny(ghost ? ghost.items : chosen, at),
+    grab: (at) => {
+      haptic('tap');
+      const tile = tileOf(at);
+      if (placing) { taken.current = { dx: tile.tx - placing.x, dy: tile.ty - placing.y }; return; }
+      setCarry(beginCarry(carried.current?.ids ?? chosen.map((i) => i.id), tile, carried.current ?? undefined));
+    },
+    liftable: (at) => {
+      const hit = placing || carried.current ? null : pickItem(items, at.wx, at.wz, maskAt);
+      return hit !== null && hit.kind !== 'OBSTACLE';
+    },
+    lift: (at) => {
+      const hit = pickItem(items, at.wx, at.wz, maskAt);
+      if (!hit) return;
+      haptic('commit');
+      playSound('tap');
+      setSelectedId(hit.id);
+      setCarry(beginCarry([hit.id], tileOf(at)));
+    },
+    drag: (at) => {
+      const tile = tileOf(at);
+      if (placing) {
+        const next = clampOrigin(tile.tx - taken.current.dx, tile.ty - taken.current.dy, footprintOf(placing.type));
+        if (next.x !== placing.x || next.y !== placing.y) { haptic('tap'); playSound('tick'); setPlacing({ ...placing, ...next }); }
+        return;
+      }
+      const was = carried.current;
+      if (!was) return;
+      const next = carryTo(field, was, tile);
+      if (next.dx === was.dx && next.dy === was.dy) return;
+      haptic('tap');
+      playSound('tick');
+      setCarry(next);
+    },
+    drop: () => {
+      const c = carried.current;
+      if (placing || !c) return;
+      const landed = () => { const at = performance.now(); setPicked(c.ids[0] === undefined ? null : { id: c.ids[0], at }); };
+      if (draft) {
+        setDraft({ ...draft, ...Object.fromEntries(carriedAt(field, c).map((m) => [m.id, { x: m.x, y: m.y }])) });
+        setCarry(null);
+        landed();
+        return;
+      }
+      const cmd = carryCommand(field, c);
+      if (cmd) {
+        setCarry(null);
+        if (send(cmd)) { playSound('weld'); haptic('commit'); landed(); }
+      } else if (carryFits(field, c)) setCarry(null);
+      else { playSound('refuse'); haptic('warn'); }
+    },
   };
   const choose = (type: BaseItemType) => {
     setShopOpen(false);
     const spot = freeSpot(settled, type);
     if (!spot) { onRefused({ code: 'BAD_PLACE' }); return; }
     setSelectedId(null);
-    setPlacing({ type, ...spot, level: 1 });
+    setPlacing({ type, ...spot });
+    setFocus({ x: spot.x + footprintOf(type) / 2 - GRID.size / 2, z: spot.y + footprintOf(type) / 2 - GRID.size / 2 });
   };
   const confirm = () => {
     if (!placing) return;
-    // In the editor a move only goes into the draft; it may overlap until the whole layout is saved.
-    if (draft && placing.moving) { setDraft({ ...draft, [placing.moving]: { x: placing.x, y: placing.y } }); setPlacing(null); setSelectedId(null); return; }
-    const cmd: BaseCommand = placing.moving ? { kind: 'MOVE', id: placing.moving, x: placing.x, y: placing.y }
-      : placing.type === 'BUILDER_DOCK' ? { kind: 'BUY_DOCK', x: placing.x, y: placing.y }
-        : { kind: 'PLACE', type: placing.type, x: placing.x, y: placing.y };
+    if (!fitsAt(field, placing.type, placing.x, placing.y)) { onRefused({ code: 'BAD_PLACE' }); return; }
+    const cmd: BaseCommand = placing.type === 'BUILDER_DOCK' ? { kind: 'BUY_DOCK', x: placing.x, y: placing.y }
+      : { kind: 'PLACE', type: placing.type, x: placing.x, y: placing.y };
     if (!send(cmd)) return;
     playSound('weld');
     // CoC's wall chain: the next wall waits on the same line until the commander stops.
     const placed = cmd.kind === 'PLACE' && cmd.type === 'ENERGY_WALL' ? applyCommand(settled, cmd, now) : null;
     const next = placed?.ok ? nextWallSpot(placed.doc, { x: placing.x, y: placing.y }, placing.prev) : null;
-    setPlacing(next ? { type: 'ENERGY_WALL', ...next, level: 1, prev: { x: placing.x, y: placing.y } } : null);
+    setPlacing(next ? { type: 'ENERGY_WALL', ...next, prev: { x: placing.x, y: placing.y } } : null);
+  };
+  const act = (id: ActionId) => {
+    if (!card) return;
+    switch (id) {
+      case 'info': if (isBaseItemType(card.type)) setInfo({ type: card.type, level: card.level }); break;
+      case 'upgrade':
+        // A wall has nothing to read before its next level, and many of them go one after another.
+        if (card.kind === 'WALL') { if (send(card.row ? { kind: 'UPGRADE_ROW', ids: card.row } : { kind: 'UPGRADE', id: card.id })) playSound('weld'); } else setRaising(card.id);
+        break;
+      case 'finish': setFinishing(card.id); break;
+      case 'clear': if (send({ kind: 'CLEAR', id: card.id })) playSound('weld'); break;
+      case 'open': { const to = OPENS[card.type]; if (to) setArmyTab(to.tab); break; }
+      case 'row': chooseRow(); break;
+    }
+  };
+  const priceOf = (type: BaseItemType) => {
+    const first = levelsOf(type)[0];
+    if (type === 'BUILDER_DOCK') return costOf('GEMS', nextDockPrice(settled.econ.buildings.filter((b) => b.type === 'BUILDER_DOCK').length) ?? 0);
+    return first ? costOf(first.resource, first.cost) : null;
   };
   const saveLayout = () => {
     if (!draft) return;
@@ -258,6 +359,9 @@ export function V2Shell() {
     setDraft(null);
     setSelectedId(null);
   };
+  const opens = card ? OPENS[card.type] : undefined;
+  const lifting = raising === null ? null : cardOf(settled, raising, now);
+  const ending = finishing === null ? null : cardOf(settled, finishing, now);
   const mine = myRaid(raids);
   const mineStatus = mine && raidStatus(mine, now);
   if (practicing) return <PracticeRaidScreen onRefused={onRefused} onDone={() => { setPracticing(false); learn({ practiced: true }); }} />;
@@ -268,7 +372,7 @@ export function V2Shell() {
   const lesson = tutorialOn() ? tutorialStep(settled, flags) : null;
   const flyable = readyArmy(settled);
   const parked = parkedShips(shown, settled.army, flyable);
-  const calm = !draft && !placing && !card && !armyTab && !shopOpen && !raidOpen && !logOpen && !buildersOpen && !story;
+  const calm = !draft && !placing && !carry && !card && !armyTab && !shopOpen && !raidOpen && !logOpen && !buildersOpen && !story;
   const markType = calm && lesson ? LESSON_MARK[lesson] : null;
   const marked = markType ? items.find((i) => i.type === markType) ?? null : null;
   const have = { alloy: settled.econ.resources.ALLOY, crystal: settled.econ.resources.CRYSTAL, deuterium: settled.econ.resources.DEUTERIUM, gem: settled.econ.gems };
@@ -283,15 +387,10 @@ export function V2Shell() {
   ];
   return (
     <div className="v2-base">
-      <BaseScene items={shown} focus={focus} busy={busyIds(settled, now)} live={live} motion={motion} selected={draft ? null : selected ?? marked} alsoSelected={rowItems} flagged={trouble ? items.filter((i) => trouble.has(i.id)) : []} ghost={ghost} editing={draft !== null} onGhostDrag={dragTo}
-        onGrab={selected && selected.kind !== 'OBSTACLE' ? () => { pickUp(selected); } : undefined} onTapTile={(tile, at) => {
-        if (placing) { dragTo(tile); return; }
-        const hit = pickItem(items, at.wx, at.wz, maskAt);
-        if (draft) { if (hit && hit.kind !== 'OBSTACLE') { playSound('tap'); pickUp(hit); } return; }
-        if (hit) { playSound('tap'); haptic('tap'); setPicked({ id: hit.id, at: performance.now() }); }
-        setSelectedId(hit?.id ?? null);
-      }}>
+      <BaseScene items={shown} focus={focus} busy={busyIds(settled, now)} live={live} motion={motion} selected={selected ?? marked} alsoSelected={rowItems} movable={chosen.length > 0}
+        flagged={trouble ? items.filter((i) => trouble.has(i.id) && !carriedIds.has(i.id)) : []} ghost={ghost} grid={ghost !== null || draft !== null} hands={hands}>
         {parked.length > 0 && <Suspense fallback={null}><ParkedFleet parked={parked} /></Suspense>}
+        {placing && held[0] && <PlaceMarks item={held[0]} fits={ghost?.fits ?? false} onConfirm={confirm} onCancel={() => { setPlacing(null); }} />}
         {!ghost && !draft && <Suspense fallback={null}><MachineLayer raised={raised} machines={machines} marks={marks} items={items} now={now} onCollect={collect} chosen={selected?.id} /></Suspense>}
       </BaseScene>
       <header className="gk-hudbar v2-base__bar">
@@ -318,10 +417,8 @@ export function V2Shell() {
         </div>
       )}
       {placing && (
-        <div className="v2-base__card">
-          <PlacementBar type={placing.type} moving={placing.moving !== undefined} fits={draft ? true : ghost?.fits ?? false} held={have}
-            docks={settled.econ.buildings.filter((b) => b.type === 'BUILDER_DOCK').length}
-            onConfirm={confirm} onCancel={() => { setPlacing(null); }} />
+        <div className="v2-base__acts">
+          <ActionRow title={t(`base2.items.${itemKey(placing.type)}`)} {...(priceOf(placing.type) ? { note: <CostLine cost={priceOf(placing.type) ?? { alloy: 0, crystal: 0 }} held={have} /> } : {})}>{null}</ActionRow>
         </div>
       )}
       {alarm && (
@@ -385,20 +482,28 @@ export function V2Shell() {
         </div>
       )}
       {card && !placing && !draft && (
-        <div className="v2-base__card">
-          <BuildingCard card={card} now={now} held={settled.econ.resources} gems={settled.econ.gems}
-            open={card.level > 0 && OPENS[card.type] !== undefined ? { label: t(`base2.army.tabs.${OPENS[card.type] ?? 'SHIPYARD'}`), onPress: () => { setArmyTab(OPENS[card.type] ?? 'SHIPYARD'); } } : undefined}
-            onCommand={(cmd) => {
-              if (send(cmd) && cmd.kind === 'COLLECT') { playSound('cargo'); learn({ collected: true }); }
-            }}
-            onInfo={card.level > 0 && isBaseItemType(card.type) ? () => { setInfo({ type: card.type, level: card.level }); } : undefined}
-            onMove={() => {
-              const item = items.find((i) => i.id === card.id);
-              if (item) pickUp(item);
-            }}
-            onRow={card.kind === 'WALL' && lineOf && lineOf.ids.length > 1 ? chooseRow : undefined}
-            onClose={() => { setSelectedId(null); }} />
+        <div className="v2-base__acts">
+          {carry ? <ActionRow title={card.level > 0 ? t('base2.card.named', { name: t(`base2.items.${itemKey(card.type)}`), level: card.level }) : t(`base2.items.${itemKey(card.type)}`)}>{null}</ActionRow>
+            : <BuildingActions card={card} now={now} held={settled.econ.resources} gems={settled.econ.gems} row={card.kind === 'WALL' && (lineOf?.ids.length ?? 0) > 1}
+                open={opens ? { label: t(`base2.army.tabs.${opens.tab}`), glyph: opens.glyph } : undefined} onAction={act} />}
         </div>
+      )}
+      {lifting && isBaseItemType(lifting.type) && (
+        <UpgradeSheet type={lifting.type} card={lifting} held={settled.econ.resources} gems={settled.econ.gems} onClose={() => { setRaising(null); }}
+          onConfirm={() => { if (send({ kind: 'UPGRADE', id: lifting.id })) { playSound('weld'); setRaising(null); } }} />
+      )}
+      {ending?.upgrading && (
+        <Dialog ribbon={t('base2.card.finish')} onBack={() => { setFinishing(null); }}
+          actions={(
+            <>
+              <GameButton tone="action" wide heavy disabledReason={settled.econ.gems < ending.upgrading.finishGems ? t('base2.refuse.NOT_ENOUGH_GEMS') : null}
+                cost={<CostLine cost={costOf('GEMS', ending.upgrading.finishGems)} held={have} />}
+                onPress={() => { if (send({ kind: 'FINISH', id: ending.id })) playSound('weld'); setFinishing(null); }}>{t('base2.card.finish')}</GameButton>
+              <GameButton tone="ghost" wide onPress={() => { setFinishing(null); }}>{t('base2.place.cancel')}</GameButton>
+            </>
+          )}>
+          <p className="m-0 text-center">{t('base2.card.finishAsk', { count: ending.upgrading.finishGems, time: countdown(timeLeft(ending.upgrading.endsAt - now)) })}</p>
+        </Dialog>
       )}
     </div>
   );

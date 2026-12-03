@@ -1,0 +1,59 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { ActionRow, ActionTile, GainStat } from '../../src/game-ui/index.js';
+
+/**
+ * A CHOSEN THING'S PRESSES (owner 2026-12-03, item 10; the pattern players know from CoC): its name large, and a
+ * row of square presses under it, each a picture and a word, with a price on its top edge. Details live behind them.
+ */
+describe('the action row', () => {
+  it('names the thing and holds its presses', () => {
+    render(<ActionRow title="Tershane (5. seviye)"><ActionTile glyph="help" label="Bilgi" onPress={() => undefined} /></ActionRow>);
+    expect(screen.getByRole('region', { name: 'Tershane (5. seviye)' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Bilgi' })).toBeInTheDocument();
+  });
+
+  it('a running job shows its clock under the name', () => {
+    render(<ActionRow title="Tabya" timer={{ remaining: 5000, total: 10000, text: '5 sn' }}>{null}</ActionRow>);
+    const bar = screen.getByRole('progressbar');
+    expect(bar).toHaveAttribute('aria-valuenow', '50');
+    expect(screen.getByText('5 sn')).toBeInTheDocument();
+  });
+
+  it('says why a thing waits, in one line', () => {
+    render(<ActionRow title="Tabya" note="Komuta Merkezi 3 gerekir">{null}</ActionRow>);
+    expect(screen.getByText('Komuta Merkezi 3 gerekir')).toBeInTheDocument();
+  });
+});
+
+describe('the action tile', () => {
+  it('shows its price and acts once', () => {
+    const onPress = vi.fn();
+    const { container } = render(<ActionTile glyph="repair" label="Yükselt" spoken="Yükselt, 250 alaşım" cost={<span data-cost="">250</span>} onPress={onPress} />);
+    expect(container.querySelector('[data-cost]')).not.toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Yükselt, 250 alaşım' }));
+    expect(onPress).toHaveBeenCalledTimes(1);
+  });
+
+  it('a picture stands in for the glyph, and a lit tile says it is on', () => {
+    const { container } = render(<ActionTile art="/a.webp" label="Ordu" lit onPress={() => undefined} />);
+    expect(container.querySelector('img')?.getAttribute('src')).toBe('/a.webp');
+    expect(screen.getByRole('button')).toHaveAttribute('aria-pressed', 'true');
+  });
+});
+
+describe('what a level gives', () => {
+  it('shows the number now, what is gained, and both on one bar', () => {
+    const { container } = render(<GainStat glyph="shield" label="Dayanıklılık" now="4 600" gain="+900" from={0.5} to={0.6} />);
+    expect(screen.getByText('4 600')).toBeInTheDocument();
+    expect(screen.getByText('+900')).toBeInTheDocument();
+    const bar = container.querySelector('.gk-gain__bar');
+    expect(bar?.getAttribute('style')).toContain('--from: 50%');
+    expect(bar?.getAttribute('style')).toContain('--to: 60%');
+  });
+
+  it('a number the level leaves alone has no gain', () => {
+    const { container } = render(<GainStat glyph="target" label="Menzil" now="9 kare" from={1} to={1} />);
+    expect(container.querySelector('.gk-gain__more')).toBeNull();
+  });
+});

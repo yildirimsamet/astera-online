@@ -14,14 +14,16 @@ import { playSound } from '../lib/sound.js';
 import { countdown } from '../lib/time.js';
 import { LoadingScreen } from '../shell/LoadingScreen.js';
 import { BaseScene } from './BaseScene.js';
-import type { SceneItem } from './baseView.js';
+import { nearestTile, type SceneItem } from './baseView.js';
+import type { Point } from './CameraRig.js';
 import {
   beginBattle, commitRefused, dropAt, endBattle, scoutSession, selectShip, takeOutbox, trayOf, type LiveRaid,
 } from './liveRaid.js';
 import { shipArt } from './kitModels.js';
 import { outcomeOf } from './outcome.js';
 import { RaidEnd } from './RaidEnd.js';
-import { RedZone, SiegeLayer } from './SiegeLayer.js';
+import { RedZone } from './FlatMarks.js';
+import { SiegeLayer } from './SiegeLayer.js';
 import { useFlash } from './useFlash.js';
 import { SiegeMotion, fieldItems, fieldKey, liveLoot, liveScore, type SiegeMoment } from './siegeView.js';
 import type { Refusal } from './useBaseCommand.js';
@@ -142,7 +144,8 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
     }
   }, [finish, redraw]);
 
-  const tap = ({ tx, ty }: { tx: number; ty: number }) => {
+  const drop = (at: Point) => {
+    const { tx, ty } = nearestTile(at.wx, at.wz);
     const s = live.current;
     if (!s || (phase !== 'SCOUT' && phase !== 'LIVE')) return;
     const answer = dropAt(s, tx + 0.5, ty + 0.5);
@@ -180,7 +183,7 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
 
   return (
     <div className="v2-base">
-      <BaseScene items={items} motion={move} onTapTile={tap} edgeTaps>
+      <BaseScene items={items} motion={move} hands={{ tap: drop, stream: drop }}>
         {s && ((phase === 'SCOUT' && s.selected !== null) || (phase === 'LIVE' && flash)) && <RedZone mask={s.mask} />}
         {s?.siege && (
           <Suspense fallback={null}>

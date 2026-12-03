@@ -1,46 +1,41 @@
-import { Canvas, useFrame, useLoader, useThree, type ThreeEvent } from '@react-three/fiber';
+import { Canvas, useFrame, useLoader, useThree } from '@react-three/fiber';
 import { Suspense, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { groupByNode, nearestTile, phaseOf, reachOf, worldToTile, type SceneItem } from './baseView.js';
-import { CameraRig, type Focus } from './CameraRig.js';
+import { groupByNode, phaseOf, reachOf, type SceneItem } from './baseView.js';
+import { CameraRig, type Focus, type Hands } from './CameraRig.js';
 import { KIT_FX } from './kitModels.js';
-import { Footprint, MARK, Reach } from './FlatMarks.js';
-import { EdgeLamps, FieldPlates, GridLines, GroundPlane, LAYER } from './Ground.js';
+import { Footprint, HomeGrid, MARK, Reach } from './FlatMarks.js';
+import { EdgeLamps, FieldPlates, GroundPlane, LAYER } from './Ground.js';
 import type { Motion } from './machines.js';
-import { SpriteLayer, maskAt, type SpriteLive } from './SpriteLayer.js';
-import { lookOf, pickItem, roofOf } from './spriteModel.js';
+import { SpriteLayer, type SpriteLive } from './SpriteLayer.js';
+import { lookOf, roofOf } from './spriteModel.js';
 import { borderRocks, rockQuads } from './terrain.js';
 import { ATLAS, BASE_KIT, isMesh, meshopt } from './useKitMesh.js';
 import { WallField } from './WallField.js';
 
 /**
  * THE 3D BASE (owner 2026-12-02: tilted orthographic camera, Synty kit). The camera looks down
- * the field's diagonal at the isometric angle; one finger pans over the ground, two pinch.
- * Every kit node is one instanced draw. A tap (a press that barely moved) reports its tile.
+ * the field's diagonal at the isometric angle; what the fingers do to it is `Hands` (`CameraRig`).
+ * Every kit node is one instanced draw.
  */
 const ROCKS = '/assets/v2base/art/LAND.webp';
-const TAP_SLOP_PX = 8;
 /** One land for every base for now; a base's own seed later (each its own corner of the planet). */
 const LAND_SEED = 7;
 
 const SLAB = '#4a505c';
 
-/** A thing being placed or moved: where its footprint would go and whether it fits there. */
-export interface Ghost { item: SceneItem; fits: boolean; reach?: { max: number; min: number } | null }
-interface Tile { tx: number; ty: number }
-interface Point { wx: number; wz: number }
+/** What is being placed or carried: where it would stand, whether it fits there, and what it left behind. */
+export interface Ghost { items: readonly SceneItem[]; fits: boolean; reach?: { max: number; min: number } | null; left?: readonly SceneItem[] }
 interface Props {
   items: readonly SceneItem[];
   selected?: SceneItem | null;
   ghost?: Ghost | null;
-  onTapTile?: (tile: Tile, at: Point) => void;
-  /** A tap past the field counts on the nearest edge tile (dropping ships), instead of nowhere. */
-  edgeTaps?: boolean;
-  /** A finger that pressed on the ghost drags it: each tile it crosses. */
-  onGhostDrag?: (tile: Tile) => void;
-  /** The chosen thing, dragged by a finger that pressed on it: it is picked up from that moment. */
-  onGrab?: (() => void) | undefined;
+  hands?: Hands;
+  /** The chosen thing can be dragged: arrows on its sides. */
+  movable?: boolean;
+  /** The home's grid (`HomeGrid`): shown while something is carried; left out on a battlefield. */
+  grid?: boolean;
   /** What each thing's picture shows of its work (`SpriteLive`). */
   live?: ReadonlyMap<string, SpriteLive> | undefined;
   /** Sites a builder drone is working (upgrades, clearing): framed, with the drone above. */
@@ -51,46 +46,51 @@ interface Props {
   focus?: Focus | null;
   /** More things chosen with the selected one (a row of walls): each footprint drawn. */
   alsoSelected?: readonly SceneItem[];
-  /** The layout is being edited: the tiles are ruled, the land dimmed. */
-  editing?: boolean;
   /** Things in the wrong place (the layout editor's overlaps): each footprint drawn red. */
   flagged?: readonly SceneItem[];
   /** More of the world drawn with the base (the live raid's ships and effects). */
   children?: ReactNode;
 }
 
-export function BaseScene({ items, selected = null, alsoSelected = [], flagged = [], ghost = null, busy, live, motion, onTapTile, edgeTaps = false, editing = false, onGhostDrag, onGrab, focus = null, children }: Props) {
+const NO_HANDS: Hands = {};
+const NOTHING: readonly SceneItem[] = [];
+
+export function BaseScene({ items, selected = null, alsoSelected = [], flagged = [], ghost = null, busy, live, motion, hands = NO_HANDS, movable = false, grid, focus = null, children }: Props) {
   const selectedReach = selected ? reachOf(selected.type) : null;
-  const held = ghost?.item ?? null;
+  const held = ghost?.items ?? NOTHING;
+  // Read at the moment of a gesture, so the camera never re-renders for it.
+  const hand = useRef(hands);
+  useLayoutEffect(() => { hand.current = hands; }, [hands]);
   // What is painted, and what still stands as a model until its painting is made.
   const [painted, models] = useMemo(() => [items.filter((i) => lookOf(i)), items.filter((i) => !lookOf(i))], [items]);
-  const lifted = useMemo(() => (held && lookOf(held) ? [held] : []), [held]);
+  const [lifted, modelsHeld] = useMemo(() => [held.filter((i) => lookOf(i)), held.filter((i) => !lookOf(i))], [held]);
   return (
     <Canvas shadows="percentage" dpr={[1, 2]} gl={{ antialias: true, alpha: false }} style={{ touchAction: 'none' }}>
-      <CameraRig focus={focus} />
+      <CameraRig focus={focus} hands={hand} />
       {/* An airless moon: a hard sun from the upper left, the dust's own light coming back up. */}
       <hemisphereLight args={['#d3def5', '#9aa0ab', 1.35]} />
       <Sun />
-      <Suspense fallback={null}><Ground onTapTile={onTapTile} edgeTaps={edgeTaps} ghost={ghost} selected={selected} onGhostDrag={onGhostDrag} onGrab={onGrab} /></Suspense>
+      <Suspense fallback={null}><GroundPlane /></Suspense>
       <FieldPlates />
       <EdgeLamps />
-      {(held !== null || editing) && <GridLines />}
+      {grid !== undefined && <HomeGrid items={items} held={held} shown={grid} />}
       <Suspense fallback={null}>
         <Land seed={LAND_SEED} />
       </Suspense>
       <Slabs items={models} />
       <Suspense fallback={null}><WallField items={items} /></Suspense>
-      {selected && !held && <Footprint x={selected.wx} z={selected.wz} size={selected.size} color={MARK.self} fill={0.22} arrows={onGrab !== undefined} />}
-      {!held && alsoSelected.map((a) => <Footprint key={a.id} x={a.wx} z={a.wz} size={a.size} color={MARK.self} fill={0.22} />)}
+      {ghost?.left?.map((i) => <Footprint key={`left:${i.id}`} x={i.wx} z={i.wz} size={i.size} color={MARK.left} fill={0.3} faint />)}
+      {selected && held.length === 0 && <Footprint x={selected.wx} z={selected.wz} size={selected.size} color={MARK.self} fill={0.12} arrows={movable} />}
+      {held.length === 0 && alsoSelected.map((a) => <Footprint key={a.id} x={a.wx} z={a.wz} size={a.size} color={MARK.self} fill={0.12} />)}
       {flagged.map((a) => <Footprint key={`bad:${a.id}`} x={a.wx} z={a.wz} size={a.size} color={MARK.bad} fill={0.45} />)}
-      {selected && !held && selectedReach && <Reach x={selected.wx} z={selected.wz} reach={selectedReach} />}
-      {held && <Footprint x={held.wx} z={held.wz} size={held.size} color={ghost?.fits ? MARK.good : MARK.bad} fill={0.55} arrows />}
-      {held && ghost?.reach && <Reach x={held.wx} z={held.wz} reach={ghost.reach} />}
-      <SpriteLayer items={painted} live={live} selectedId={held ? null : selected?.id ?? null} motion={motion} />
+      {selected && held.length === 0 && selectedReach && <Reach x={selected.wx} z={selected.wz} reach={selectedReach} />}
+      {held.map((i) => <Footprint key={`held:${i.id}`} x={i.wx} z={i.wz} size={i.size} color={ghost?.fits ? MARK.good : MARK.bad} fill={0.55} arrows={held.length === 1} />)}
+      {held[0] && ghost?.reach && <Reach x={held[0].wx} z={held[0].wz} reach={ghost.reach} />}
+      <SpriteLayer items={painted} live={live} selectedId={held.length > 0 ? null : selected?.id ?? null} motion={motion} />
       <Suspense fallback={null}>
-        <Kit items={models} ghost={held && lifted.length === 0 ? held : null} busy={busy} sites={items} motion={motion} />
+        <Kit items={models} ghost={modelsHeld} busy={busy} sites={items} motion={motion} />
       </Suspense>
-      {held && lifted.length > 0 && <SpriteLayer items={lifted} lifted />}
+      {lifted.length > 0 && <SpriteLayer items={lifted} lifted />}
       {children}
     </Canvas>
   );
@@ -149,59 +149,8 @@ function Sun() {
   );
 }
 
-function Ground({ onTapTile, edgeTaps, ghost, selected, onGhostDrag, onGrab }: Pick<Props, 'onTapTile' | 'edgeTaps' | 'ghost' | 'selected' | 'onGhostDrag' | 'onGrab'>) {
-  const down = useRef<{ x: number; y: number } | null>(null);
-  /** The finger pressed on the chosen thing: its first move picks it up. */
-  const grip = useRef(false);
-  const dragging = useRef(false);
-  const controls = useThree((state) => state.controls);
-  const hold = (on: boolean) => {
-    dragging.current = on;
-    if (controls && 'enabled' in controls) controls.enabled = !on;
-    // Let go over the HUD, or lost to the system, the canvas never hears it: the window does.
-    if (!on) return;
-    const free = () => {
-      window.removeEventListener('pointerup', free);
-      window.removeEventListener('pointercancel', free);
-      hold(false);
-    };
-    window.addEventListener('pointerup', free);
-    window.addEventListener('pointercancel', free);
-  };
-  const press = (e: ThreeEvent<PointerEvent>) => {
-    down.current = { x: e.nativeEvent.clientX, y: e.nativeEvent.clientY };
-    const on = (item: SceneItem | null | undefined): boolean => Boolean(item && pickItem([item], e.point.x, e.point.z, maskAt));
-    if (ghost && on(ghost.item)) hold(true);
-    grip.current = !ghost && onGrab !== undefined && on(selected);
-    // The camera holds still under a finger that may be about to drag the thing.
-    if (grip.current) hold(true);
-  };
-  const move = (e: ThreeEvent<PointerEvent>) => {
-    if (!dragging.current) return;
-    if (grip.current && down.current && Math.hypot(e.nativeEvent.clientX - down.current.x, e.nativeEvent.clientY - down.current.y) > TAP_SLOP_PX) {
-      grip.current = false;
-      onGrab?.();
-    }
-    const tile = ghost && onGhostDrag ? worldToTile(e.point.x, e.point.z) : null;
-    if (tile) onGhostDrag?.(tile);
-  };
-  const up = (e: ThreeEvent<PointerEvent>) => {
-    const start = down.current;
-    const dragged = dragging.current && !grip.current;
-    down.current = null;
-    grip.current = false;
-    hold(false);
-    if (dragged || !start || !onTapTile) return;
-    if (Math.hypot(e.nativeEvent.clientX - start.x, e.nativeEvent.clientY - start.y) > TAP_SLOP_PX) return;
-    const tile = edgeTaps ? nearestTile(e.point.x, e.point.z) : worldToTile(e.point.x, e.point.z);
-    if (tile) onTapTile(tile, { wx: e.point.x, wz: e.point.z });
-  };
-  return (
-    <GroundPlane dim={Boolean(ghost)} onPointerDown={press} onPointerMove={move} onPointerUp={up} onPointerLeave={() => { hold(false); }} />
-  );
-}
 
-function Kit({ items, ghost, busy, sites, motion }: { items: readonly SceneItem[]; ghost: SceneItem | null; sites: readonly SceneItem[]; busy: ReadonlySet<string> | undefined; motion: Props['motion'] }) {
+function Kit({ items, ghost, busy, sites, motion }: { items: readonly SceneItem[]; ghost: readonly SceneItem[]; sites: readonly SceneItem[]; busy: ReadonlySet<string> | undefined; motion: Props['motion'] }) {
   const gltf = useLoader(GLTFLoader, BASE_KIT, meshopt);
   const [worlds, space] = useLoader(THREE.TextureLoader, [ATLAS.worlds, ATLAS.space]);
   const materials = useMemo(() => {
@@ -218,7 +167,6 @@ function Kit({ items, ghost, busy, sites, motion }: { items: readonly SceneItem[
     return out;
   }, [gltf]);
   const groups = useMemo(() => groupByNode(items), [items]);
-  const ghostMesh = ghost ? meshes.get(ghost.node) : undefined;
   const frame = meshes.get(KIT_FX.FRAME.node);
   const drone = meshes.get(KIT_FX.DRONE.node);
   return (
@@ -229,7 +177,10 @@ function Kit({ items, ghost, busy, sites, motion }: { items: readonly SceneItem[
         const material = materialName(mesh) === 'space' ? materials.space : materials.worlds;
         return <NodeInstances key={`${node}:${String(list.length)}`} mesh={mesh} material={material} items={list} motion={motion} />;
       })}
-      {ghost && ghostMesh && <GhostModel ghost={ghost} mesh={ghostMesh} map={materialName(ghostMesh) === 'space' ? space : worlds} />}
+      {ghost.map((g) => {
+        const mesh = meshes.get(g.node);
+        return mesh && <GhostModel key={g.id} ghost={g} mesh={mesh} map={materialName(mesh) === 'space' ? space : worlds} />;
+      })}
       {frame && drone && busy && sites.filter((i) => busy.has(i.id)).map((i) => (
         <Construction key={i.id} item={i} frame={frame} drone={drone}
           frameMaterial={materialName(frame) === 'space' ? materials.space : materials.worlds}

@@ -56,7 +56,7 @@ export function shopNews(doc: BaseDoc): number {
   }, 0);
 }
 
-function placedOf(id: string, type: BaseItemType, x: number, y: number): PlacedItem {
+export function placedOf(id: string, type: BaseItemType, x: number, y: number): PlacedItem {
   if (isTrap(type)) return { id, kind: 'TRAP', type, x, y };
   if (type === 'ENERGY_WALL') return { id, kind: 'WALL', type, x, y };
   return { id, kind: 'BUILDING', type, x, y };
@@ -91,10 +91,10 @@ export function freeSpot(doc: BaseDoc, type: BaseItemType): { x: number; y: numb
   return best && { x: best.x, y: best.y };
 }
 
-/** The top-left of a `size` footprint centred on the tile under the finger, kept inside the build area. */
-export function ghostOrigin(tx: number, ty: number, size: number): { x: number; y: number } {
+/** A `size` footprint's top-left kept inside the build area. */
+export function clampOrigin(x: number, y: number, size: number): { x: number; y: number } {
   const clamp = (v: number) => Math.min(GRID.buildMax - size + 1, Math.max(GRID.buildMin, v));
-  return { x: clamp(tx - Math.floor(size / 2)), y: clamp(ty - Math.floor(size / 2)) };
+  return { x: clamp(x), y: clamp(y) };
 }
 
 /**

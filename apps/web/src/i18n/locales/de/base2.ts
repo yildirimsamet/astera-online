@@ -45,7 +45,7 @@ export const base2 = {
   },
   edit: {
     title: "Anordnung",
-    hint: "Tippe ein Gebäude an und verschiebe es; zwei können tauschen",
+    hint: "Zieh Gebäude; zwei können tauschen",
     trouble: "{{count}} Gebäude überlappen",
     fix: "Rote richten",
     save: "Speichern ({{count}})",
@@ -53,17 +53,16 @@ export const base2 = {
     open: "Anordnung ändern",
   },
   card: {
+    named: "{{name}} (Stufe {{level}})",
+    finishAsk: "Noch {{time}}. Für {{count}} Edelsteine sofort fertig?",
     row: "Reihe wählen",
     rowTitle: "{{count}} Stück · {{title}}",
     level: "Stufe {{level}}",
     upgrade: "Ausbauen",
     finish: "Sofort fertig",
-    collect: "Einsammeln",
     clear: "Räumen",
-    upgrading: "Wird ausgebaut",
     clearing: "Wird geräumt",
     maxed: "Höchste Stufe",
-    close: "Schließen",
   },
   refuse: {
     NOT_ENOUGH: "Nicht genug Rohstoffe",
@@ -96,8 +95,8 @@ export const base2 = {
   },
   shop: {
     news: "{{count}} baubar",
-    title: "Shop",
-    open: "Shop",
+    title: "Bauen",
+    open: "Bauen",
     needsKm: "Kommandozentrale {{km}}",
     allBuilt: "Alle gebaut",
     tabs: {
@@ -110,8 +109,6 @@ export const base2 = {
   place: {
     confirm: "Platzieren",
     cancel: "Abbrechen",
-    move: "Verschieben",
-    hint: "Ziehen, dann platzieren",
   },
   ships: {
     SWARM: "Schwarm",

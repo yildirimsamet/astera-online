@@ -1,0 +1,167 @@
+import { describe, expect, it } from 'vitest';
+import { Gestures, type Gesture } from '../src/v2base/gestures.js';
+
+/**
+ * ONE OWNER OF THE FINGERS (owner 2026-12-03: "ikinci parmağı bastığımda ekran sekiyor", "üs dışından kaydıramıyorum",
+ * "basılı tutulabiliyor mu?"). Measured on CoC: a press that moves at once pans from anywhere, a still press held
+ * drops ships one after another and then along the finger's path, two fingers pinch without a jump, and a chosen
+ * building under the finger is dragged.
+ */
+const make = (over: Partial<ConstructorParameters<typeof Gestures>[0]> = {}) => new Gestures({ grip: () => false, stream: () => false, lift: () => false, ...over });
+const kinds = (list: readonly Gesture[]) => list.map((g) => g.kind);
+
+describe('v2 base gestures', () => {
+  it('a press that barely moves is a tap where it began', () => {
+    const g = make();
+    expect(g.down(1, 100, 100, 0)).toEqual([]);
+    expect(g.move(1, 103, 102, 40)).toEqual([]);
+    expect(g.up(1, 103, 102, 90)).toEqual([{ kind: 'tap', x: 100, y: 100 }]);
+  });
+
+  it('a press that moves pans by exactly what the finger moved after it is known to be a pan, with no leap of the slop', () => {
+    const g = make();
+    g.down(1, 100, 100, 0);
+    const first = g.move(1, 112, 100, 16);
+    expect(first).toEqual([{ kind: 'pan', dx: 0, dy: 0 }]);
+    expect(g.move(1, 120, 105, 32)).toEqual([{ kind: 'pan', dx: 8, dy: 5 }]);
+    expect(kinds(g.up(1, 120, 105, 40))).toEqual(['fling']);
+  });
+
+  it('a finger that stopped before it lifted does not fling', () => {
+    const g = make();
+    g.down(1, 0, 0, 0);
+    g.move(1, 40, 0, 16);
+    g.move(1, 80, 0, 32);
+    expect(g.up(1, 80, 0, 300)).toEqual([]);
+  });
+
+  it('a fling carries the speed of the last moments, in px per second', () => {
+    const g = make();
+    g.down(1, 0, 0, 0);
+    for (let i = 1; i <= 6; i++) g.move(1, i * 20, 0, i * 16);
+    const [fling] = g.up(1, 120, 0, 97);
+    expect(fling).toMatchObject({ kind: 'fling' });
+    if (fling?.kind !== 'fling') throw new Error('no fling');
+    expect(fling.vx).toBeGreaterThan(1000);
+    expect(fling.vx).toBeLessThan(1500);
+    expect(fling.vy).toBe(0);
+  });
+
+  it('a second finger turns a pan into a pinch without moving the view at that instant', () => {
+    const g = make();
+    g.down(1, 100, 100, 0);
+    g.move(1, 130, 100, 16);
+    expect(g.down(2, 230, 100, 30)).toEqual([]);
+    // Neither finger moved: nothing moves.
+    expect(g.move(2, 230, 100, 40)).toEqual([{ kind: 'pinch', factor: 1, x: 180, y: 100, dx: 0, dy: 0 }]);
+    // Spread evenly: twice as far apart, same middle.
+    expect(g.move(1, 80, 100, 50)).toEqual([{ kind: 'pinch', factor: 1.5, x: 180, y: 100, dx: -25, dy: 0 }]);
+    expect(g.move(2, 280, 100, 50)).toEqual([{ kind: 'pinch', factor: 200 / 150, x: 155, y: 100, dx: 25, dy: 0 }]);
+  });
+
+  it('a pinch reports how much farther apart the fingers are than a moment before, about their middle', () => {
+    const g = make();
+    g.down(1, 0, 0, 0);
+    g.down(2, 100, 0, 5);
+    const [p] = g.move(2, 200, 0, 20);
+    expect(p).toEqual({ kind: 'pinch', factor: 2, x: 50, y: 0, dx: 50, dy: 0 });
+  });
+
+  it('when one finger of a pinch lifts, the other pans on from where it is: no jump, no tap, no fling from the pinch', () => {
+    const g = make();
+    g.down(1, 0, 0, 0);
+    g.down(2, 100, 0, 5);
+    g.move(2, 160, 0, 20);
+    expect(g.up(1, 0, 0, 30)).toEqual([]);
+    expect(g.move(2, 170, 0, 40)).toEqual([{ kind: 'pan', dx: 10, dy: 0 }]);
+    expect(kinds(g.up(2, 170, 0, 400))).toEqual([]);
+  });
+
+  it('two taps with two fingers are no tap at all', () => {
+    const g = make();
+    g.down(1, 10, 10, 0);
+    g.down(2, 60, 10, 10);
+    expect(g.up(2, 60, 10, 60)).toEqual([]);
+    expect(g.up(1, 10, 10, 70)).toEqual([]);
+  });
+
+  it('a finger on the chosen thing drags it from its first real move and lets it go where it lifts; the view stays', () => {
+    const g = make({ grip: () => true });
+    g.down(1, 50, 50, 0);
+    expect(g.move(1, 52, 50, 16)).toEqual([]);
+    expect(g.move(1, 70, 50, 32)).toEqual([{ kind: 'grab', x: 50, y: 50 }, { kind: 'drag', x: 70, y: 50 }]);
+    expect(g.move(1, 90, 60, 48)).toEqual([{ kind: 'drag', x: 90, y: 60 }]);
+    expect(g.up(1, 90, 60, 60)).toEqual([{ kind: 'drop', x: 90, y: 60 }]);
+  });
+
+  it('a press on the chosen thing that never moves is still a tap', () => {
+    const g = make({ grip: () => true });
+    g.down(1, 50, 50, 0);
+    expect(g.up(1, 50, 50, 90)).toEqual([{ kind: 'tap', x: 50, y: 50 }]);
+  });
+
+  it('a second finger while a thing is dragged is not heard', () => {
+    const g = make({ grip: () => true });
+    g.down(1, 50, 50, 0);
+    g.move(1, 80, 50, 16);
+    expect(g.down(2, 200, 200, 20)).toEqual([]);
+    expect(g.move(2, 240, 200, 30)).toEqual([]);
+    expect(g.up(2, 240, 200, 40)).toEqual([]);
+    expect(g.move(1, 90, 50, 50)).toEqual([{ kind: 'drag', x: 90, y: 50 }]);
+  });
+
+  it('a thing that can be lifted is picked up by a long press, then follows the finger', () => {
+    const g = make({ lift: () => true });
+    g.down(1, 50, 50, 0);
+    expect(g.tick(300)).toEqual([]);
+    expect(g.tick(460)).toEqual([{ kind: 'lift', x: 50, y: 50 }]);
+    expect(g.move(1, 56, 50, 480)).toEqual([{ kind: 'drag', x: 56, y: 50 }]);
+    expect(g.up(1, 56, 50, 500)).toEqual([{ kind: 'drop', x: 56, y: 50 }]);
+  });
+
+  it('a held press streams: one at once when it is known to be held, then about eight a second, along the finger', () => {
+    const g = make({ stream: () => true });
+    g.down(1, 10, 10, 0);
+    expect(g.tick(200)).toEqual([]);
+    expect(g.tick(290)).toEqual([{ kind: 'stream', x: 10, y: 10 }]);
+    expect(g.tick(350)).toEqual([]);
+    expect(g.tick(420)).toEqual([{ kind: 'stream', x: 10, y: 10 }]);
+    expect(g.move(1, 60, 10, 430)).toEqual([]);
+    expect(g.tick(550)).toEqual([{ kind: 'stream', x: 60, y: 10 }]);
+    // The lift is neither a tap nor a fling.
+    expect(g.up(1, 60, 10, 560)).toEqual([{ kind: 'streamEnd' }]);
+  });
+
+  it('a late frame never pays a burst of missed ships', () => {
+    const g = make({ stream: () => true });
+    g.down(1, 10, 10, 0);
+    g.tick(290);
+    expect(g.tick(2000)).toHaveLength(1);
+    expect(g.tick(2010)).toEqual([]);
+  });
+
+  it('where ships are dropped, a press that moves at once still pans', () => {
+    const g = make({ stream: () => true });
+    g.down(1, 10, 10, 0);
+    expect(g.move(1, 40, 10, 60)).toEqual([{ kind: 'pan', dx: 0, dy: 0 }]);
+    expect(g.tick(400)).toEqual([]);
+  });
+
+  it('a lost pointer drops everything: nothing is left half done', () => {
+    const g = make({ grip: () => true });
+    g.down(1, 50, 50, 0);
+    g.move(1, 80, 50, 16);
+    expect(g.cancel(1)).toEqual([{ kind: 'drop', x: 80, y: 50 }]);
+    expect(g.move(1, 90, 50, 20)).toEqual([]);
+    expect(g.down(2, 0, 0, 30)).toEqual([]);
+    expect(kinds(g.up(2, 0, 0, 50))).toEqual(['tap']);
+  });
+
+  it('a press that began on a mark over a roof can pan the view but is never a tap on the ground', () => {
+    const g = make();
+    g.down(1, 10, 10, 0, true);
+    expect(g.up(1, 10, 10, 50)).toEqual([]);
+    g.down(1, 10, 10, 100, true);
+    expect(kinds(g.move(1, 60, 10, 120))).toEqual(['pan']);
+  });
+});

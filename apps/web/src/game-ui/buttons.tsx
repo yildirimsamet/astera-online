@@ -103,7 +103,7 @@ export function RoundButton({
 }: RoundFace & {
   label: string;
   onPress: () => void;
-  tone?: 'steel' | 'danger' | 'self';
+  tone?: 'steel' | 'danger' | 'self' | 'good';
   small?: boolean;
   /** News behind it, in the red of news; nothing at zero. */
   count?: number;
