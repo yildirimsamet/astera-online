@@ -13,7 +13,7 @@ Durum: ✅ var · ◐ eksik · ✗ yok → Yapılacak: ne ve nasıl.
 | 4 | Depom ne kadar dolu? | Deponun modeli dolar | Üst çubuk | Üst sayaç, dokununca ayrıntı | ✅ depo resmi boş/yarım/dolu (5.8m; deuteryum deposu resmi kuyrukta), HUD %90 amber + dolu uyarı rengi (5.8i) | Depo resmi boş/yarım/dolu; HUD çubuğu %90'da amber, doluda kırmızı "DOLU" |
 | 5 | Toplama tıkalı mı? | "Depo dolu" uyarısı | Kırmızı üst çubuk | Üst sayaç | ✅ toplayıcıda tıkalı işareti (5.8b) | Toplayıcı balonu gri-kırmızı "tıkalı" simgesi; deponun üstünde kırmızı DOLU |
 | 6 | Kaç işçim boş, kim ne yapıyor? | Üstte işçi sayacı → liste: sürenler (kısa süre üstte), önerilenler; karta dokununca kamera binaya gider | Solda inşaat kuyruğu + süre | Tek işçi | ✅ İnşaat paneli: çalışanlar + Bitir, önerilenler, kamera kayar (5.8b) | Rozete dokununca **İnşaat paneli**: sürenler (resim, seviye, süre, çubuk, bitir), boş dronlar, önerilen yükseltmeler; satıra dokununca kamera gider ve seçilir |
-| 7 | Hangi bina gelişiyor, ne kadar kaldı? | Bina üstünde süre + çubuk, iskele, işçi çekiç vurur | Çubuk + süre | Çubuk + süre | ◐ dron kaynak yapar + süre + son 10 sn (5.8b); boyalı iskele kuyrukta | Boyalı iskele + uçan dron + kaynak kıvılcımı; süre etiketi; son 10 sn vurgulu |
+| 7 | Hangi bina gelişiyor, ne kadar kaldı? | Bina üstünde süre + çubuk, iskele, işçi çekiç vurur | Çubuk + süre | Çubuk + süre | ✅ boyalı iskele + dron + süre + son 10 sn (5.8b, 5.8q) | Boyalı iskele + uçan dron + kaynak kıvılcımı; süre etiketi; son 10 sn vurgulu |
 | 8 | Neyi yükseltebilirim? | Panelde önerilenler | Bina üstünde yukarı ok | "Upgrade" işareti | ✅ en iyi 3 binada yeşil ok (5.8b) | Boş dron varken en iyi 3 öneride küçük yeşil ok; panelde hepsi |
 | 9 | Tersane/Laboratuvar boş mu? | Üstünde "zzz" | Boş kuyruk simgesi | – | ✅ "Boşta" işareti (5.8b) | "Boşta" etiketi; çalışırken süre çubuğu + gemi/araştırma resmi |
 | 10 | Ordum hazır mı? | Kamplarda asker görünür | Yürüyüş kuyruğu | Çıkarma gemileri dolu/boş | ✅ hangarın iniş çemberlerinde ordu doluluğu kadar gemi (5.8j); SALDIR'da "Ordu 67/135" (5.8c) | Hangar pistinde gemi resmi; SALDIR düğmesinde ordu doluluğu (40/80) |
@@ -38,8 +38,8 @@ Durum: ✅ var · ◐ eksik · ✗ yok → Yapılacak: ne ve nasıl.
 | # | Konu | Üç oyun | Astera v2 | Yapılacak |
 |---|---|---|---|---|
 | 23 | Zoom'da simgeler | Dünyayla ölçeklenir, alt sınır var | ✅ zoom ile 0,72–1,15 (5.8b) | Etiketler zoom'la 0,68–1,1 arası ölçeklenir |
-| 24 | Bina tanıma | Siluet + renk | ✗ (4/10) | Boyalı binalar (5.8) |
-| 25 | Zemin | Desenli, net sınır | ✅ boyalı sıcak plakalı saha zemini, kare kenarla toza karışır (5.8l); kenar kaya + kristal + sandık resimleri kuyrukta | Koyu sıcak plakalı zemin (owner örneği), kenarda kaya + kristal + sandık |
+| 24 | Bina tanıma | Siluet + renk | ✅ boyalı, metalik bitirme + neon (5.8q) | Boyalı binalar (5.8) |
+| 25 | Zemin | Desenli, net sınır | ✅ boyalı sıcak plakalı saha zemini, kare kenarla toza karışır (5.8l), soğuk arduvaz + boyalı kaya/krater/kristal/dağ (5.8q); sandık resimleri kuyrukta | Koyu sıcak plakalı zemin (owner örneği), kenarda kaya + kristal + sandık |
 | 26 | Yükseltme bitti | Patlama + seviye + ses | ✅ toz + kıvılcım + zıplama + seviye + ses (5.8c) | Kıvılcım halkası + toz (VFX briefi) + açılanlar |
 | 27 | Toplama | Kaynak HUD'a uçar, sayaç artar | ✅ | Çoklu toplamada sıralı uçuş |
 | 28 | Kamera odak | Listeden binaya gider | ✅ İnşaat panelinden binaya kayar (5.8b) | `focus(x,z)` yumuşak kayma |

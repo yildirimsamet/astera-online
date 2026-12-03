@@ -6,10 +6,11 @@ import { ApiError } from '../api/client.js';
 import { useApi } from '../api/context.js';
 import { keys } from '../api/keys.js';
 import type { RaidTarget, RaidView } from '../api/v2Schemas.js';
-import { GameButton, PickRow, SectionTag, UnitCard } from '../game-ui/index.js';
+import { EmptyState, GameButton, PickRow, SectionTag, UnitCard } from '../game-ui/index.js';
 import { full } from '../lib/format.js';
 import { playSound } from '../lib/sound.js';
 import { countdown } from '../lib/time.js';
+import { itemArt } from './art.js';
 import { shipArt } from './kitModels.js';
 import { Sheet } from '../v2/kit/Sheet.js';
 import { raidStatus, readyShips } from './raidModel.js';
@@ -69,9 +70,9 @@ function Launch({ doc, onRefused, onClose }: { doc: BaseDoc; onRefused: (r: Refu
       <div className="grid gap-2">
         <SectionTag>{t('base2.raid.targets')}</SectionTag>
         {targets.isPending ? <p className="gk-label">{t('base2.loading')}</p>
-          : list.length === 0 ? <p>{t('base2.raid.noTargets')}</p>
-            : list.map((x, i) => (
-              <PickRow key={x.id} glyph="target" tone="hostile" index={String(i + 1).padStart(2, '0')} title={x.name}
+          : list.length === 0 ? <EmptyState art={itemArt('COMMAND_CENTER', 1)} title={t('base2.raid.noTargets')} body="" />
+            : list.map((x) => (
+              <PickRow key={x.id} glyph="attack" tone="hostile" art={itemArt('COMMAND_CENTER', x.km)} title={x.name}
                 detail={sub(x)} onPress={() => { setTarget(x); }} />
             ))}
       </div>
@@ -80,12 +81,16 @@ function Launch({ doc, onRefused, onClose }: { doc: BaseDoc; onRefused: (r: Refu
   const picked = types.reduce((n, s) => n + (chosen[s] ?? 0), 0);
   return (
     <div className="grid gap-2">
-      <PickRow glyph="target" tone="hostile" index="01" title={target.name} detail={sub(target)} onPress={() => { setTarget(null); }} />
+      <PickRow glyph="back" tone="hostile" art={itemArt('COMMAND_CENTER', target.km)} title={target.name} detail={sub(target)} onPress={() => { setTarget(null); }} />
       <SectionTag>{t('base2.raid.pickFleet')}</SectionTag>
-      {types.length === 0 ? <p>{t('base2.raid.noShips')}</p> : types.map((s) => (
-        <UnitCard key={s} name={t(`base2.ships.${s}`)} art={shipArt(s)} home={ready[s] ?? 0}
-          chosen={chosen[s] ?? 0} onChange={(n) => { setChosen({ ...chosen, [s]: n }); }} />
-      ))}
+      {types.length === 0 ? <EmptyState art={itemArt('SHIPYARD', 1)} title={t('base2.raid.noShips')} body="" /> : (
+        <div className="gk-unitgrid">
+          {types.map((s) => (
+            <UnitCard key={s} name={t(`base2.ships.${s}`)} art={shipArt(s)} home={ready[s] ?? 0}
+              chosen={chosen[s] ?? 0} onChange={(n) => { setChosen({ ...chosen, [s]: n }); }} />
+          ))}
+        </div>
+      )}
       <GameButton tone="action" heavy glyph="attack" disabledReason={picked === 0 ? t('base2.raid.pickFleet') : null}
         onPress={() => { if (!launch.isPending) launch.mutate(target); }}>
         {t('base2.raid.launch')}

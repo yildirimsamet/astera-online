@@ -67,4 +67,11 @@ describe('the pirate mark', () => {
   it('is in the kit', () => {
     expect(GLYPH_IDS).toContain('pirate');
   });
+
+  it('a row that has a picture shows it in place of its number', () => {
+    const { container } = render(<PickRow glyph="attack" tone="hostile" art="/base.webp" title="Kaptan" detail="0 kupa" onPress={() => undefined} />);
+    expect(container.querySelector('img.gk-pick__art')).toHaveAttribute('src', '/base.webp');
+    expect(container.querySelector('.gk-pick__index')).toBeNull();
+    expect(screen.getByRole('button').textContent).toBe('Kaptan0 kupa');
+  });
 });

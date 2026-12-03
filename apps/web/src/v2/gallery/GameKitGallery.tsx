@@ -420,6 +420,7 @@ function FinderParts() {
         {open && (
           <DropPanel id="kit-finder" label="8 anıt" title="8 anıt" paint="deut">
             <li><DropGroup tone="hostile">Zor</DropGroup><PickRow glyph="target" tone="hostile" index="05" title="Kadim Gözlemevi" detail="4,0K uzaklık" onPress={noop} /></li>
+            <li><PickRow glyph="attack" tone="hostile" art="/assets/v2base/icons/COMMAND_CENTER_2.webp" title="Kaptan" detail="Komuta Merkezi 5 · 0 kupa" onPress={noop} /></li>
             <li><PickRow glyph="target" tone="hostile" index="07" title="Terk Edilmiş İstasyon" detail="6,2K uzaklık" onPress={noop} /></li>
             <li><DropGroup tone="self">Kolay</DropGroup><PickRow glyph="target" tone="self" index="01" title="Parçalanmış Dünya Gemisi" detail="2,1K uzaklık" onPress={noop} /></li>
           </DropPanel>

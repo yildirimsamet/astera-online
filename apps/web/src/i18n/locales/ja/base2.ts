@@ -136,8 +136,6 @@ export const base2 = {
     labNeeds: "研究所{{level}}",
     maxed: "最大レベル",
     garrisonRoom: "守備隊の空き",
-    toGarrison: "守備隊へ",
-    toArmy: "軍へ",
     repairAll: "負傷艦を修理",
     wounded: "負傷艦{{count}}隻",
     repairing: "修理中",

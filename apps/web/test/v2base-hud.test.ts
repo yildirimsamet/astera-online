@@ -14,15 +14,23 @@ function view(doc: BaseDoc, extra: Partial<BaseViewWire> = {}): BaseViewWire {
 }
 
 describe('v2 base HUD', () => {
-  it('shows the starter base: three stores with their caps, gems, one free builder, no shield', () => {
+  it('shows the starter base: the two stores it has with their caps, gems, one free builder, no shield', () => {
     const hud = hudOf(view(starterBase(T0)), T0);
-    expect(hud.resources.map((r) => r.id)).toEqual(['ALLOY', 'CRYSTAL', 'DEUTERIUM']);
+    expect(hud.resources.map((r) => r.id)).toEqual(['ALLOY', 'CRYSTAL']);
     expect(hud.resources[0]).toMatchObject({ amount: 750 });
     expect(hud.resources[0]!.cap).toBeGreaterThan(0);
     expect(hud.gems).toBe(500);
     expect(hud.builders).toEqual({ idle: 1, total: 1 });
     expect(hud.shieldLeftMs).toBe(0);
     expect(hud.km).toBe(1);
+  });
+
+  it('a resource the base can neither hold nor has stays out of the bar until its storage stands', () => {
+    const doc = starterBase(T0);
+    const tank: BaseDoc = { ...doc, econ: { ...doc.econ, buildings: [...doc.econ.buildings, { id: 'dt', type: 'DEUTERIUM_STORAGE', level: 1 }] } };
+    expect(hudOf(view(tank), T0).resources.map((r) => r.id)).toEqual(['ALLOY', 'CRYSTAL', 'DEUTERIUM']);
+    const looted: BaseDoc = { ...doc, econ: { ...doc.econ, resources: { ...doc.econ.resources, DEUTERIUM: 3 } } };
+    expect(hudOf(view(looted), T0).resources.map((r) => r.id)).toContain('DEUTERIUM');
   });
 
   it('counts a builder busy while an upgrade runs, and free again once its time has passed', () => {

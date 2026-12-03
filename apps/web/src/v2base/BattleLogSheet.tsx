@@ -2,10 +2,11 @@ import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useApi } from '../api/context.js';
 import { keys } from '../api/keys.js';
-import { NewsList, NewsRow } from '../game-ui/index.js';
+import { EmptyState, NewsList, NewsRow } from '../game-ui/index.js';
 import { full } from '../lib/format.js';
 import { countdown } from '../lib/time.js';
 import { Sheet } from '../v2/kit/Sheet.js';
+import { itemArt } from './art.js';
 import { logOutcome } from './replay.js';
 
 /**
@@ -19,7 +20,7 @@ export function BattleLogSheet({ now, onWatch, onClose }: { now: number; onWatch
   const rows = log.data ?? [];
   return (
     <Sheet kit={{ tone: 'self' }} title={t('base2.log.title')} detents={['fit']} placement="page" onClose={onClose}>
-      {log.isPending ? <p className="gk-label">{t('base2.loading')}</p> : rows.length === 0 ? <p>{t('base2.log.empty')}</p> : (
+      {log.isPending ? <p className="gk-label">{t('base2.loading')}</p> : rows.length === 0 ? <EmptyState art={itemArt('BASTION', 1)} title={t('base2.log.empty')} body="" /> : (
         <NewsList label={t('base2.log.title')}>
           {rows.map((e) => {
             const shown = (e.role === 'ATTACKER' ? e.result?.trophies : e.result?.defenderTrophies) ?? 0;

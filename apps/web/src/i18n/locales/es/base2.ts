@@ -136,8 +136,6 @@ export const base2 = {
     labNeeds: "Laboratorio {{level}}",
     maxed: "Nivel máximo",
     garrisonRoom: "Espacio de guarnición",
-    toGarrison: "A la guarnición",
-    toArmy: "Al ejército",
     repairAll: "Reparar los heridos",
     wounded: "{{count}} naves heridas",
     repairing: "Reparando",

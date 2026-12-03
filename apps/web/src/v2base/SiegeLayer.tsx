@@ -5,6 +5,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { GRID, SHIP_TYPES, type ShipType } from '@astera/rules/base2d';
 import { playSound } from '../lib/sound.js';
 import { advanceLive, type LiveRaid } from './liveRaid.js';
+import { MARK } from './FlatMarks.js';
+import { FLAT, LAYER } from './Ground.js';
 import { KIT_OBSTACLES, KIT_SHIPS } from './kitModels.js';
 import { Headings, SiegeWatcher, buildingBars, unitSprites, type SiegeMoment, type SiegeMotion, type UnitSprite } from './siegeView.js';
 import { ATLAS, isMesh, meshopt, useKitMesh } from './useKitMesh.js';
@@ -58,6 +60,23 @@ const SMOKE_FRAMES = 64;
 
 interface Effect { sprite: THREE.Sprite; age: number; life: number; moment: SiegeMoment; texture?: THREE.Texture }
 
+/** A ship's shadow: the darker of itself and the ground, so a swarm's shadows on one spot never pile up into a hole. */
+const SHADE = { color: '#262a33', transparent: true, depthWrite: false, toneMapped: false, blending: THREE.CustomBlending, blendEquation: THREE.MinEquation } as const;
+
+/** A ship's plating: the kit's paint lifted off the dark ground, its edges turned from the eye catching a cold light. */
+function hullMaterial(map: THREE.Texture, color: string): THREE.MeshStandardMaterial {
+  const m = new THREE.MeshStandardMaterial({ map, color, flatShading: true, roughness: 0.38, metalness: 0.1, emissive: color, emissiveMap: map, emissiveIntensity: 0.14 });
+  m.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
+      float rim = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 2.2);
+      outgoingLight = mix(vec3(dot(outgoingLight, vec3(0.3, 0.59, 0.11))), outgoingLight, 0.72);
+      outgoingLight = pow(outgoingLight * 1.75, vec3(1.15)) + vec3(0.42, 0.58, 0.82) * rim * 0.45;
+      #include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey = () => 'hull';
+  return m;
+}
+
 const world = (x: number, y: number, h: number): THREE.Vector3 => new THREE.Vector3(x - HALF, h, y - HALF);
 
 export function SiegeLayer({ live, motion, speed = 1, onFrame }: {
@@ -109,8 +128,10 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame }: {
     const h = 0.4;
     bar.back.scale.set(width, h, 1);
     bar.fill.scale.set(Math.max(0.001, width * health), h * 0.7, 1);
-    bar.back.position.set(at.x - width / 2, at.y, at.z);
-    bar.fill.position.set(at.x - width / 2, at.y, at.z);
+    // Half its width to the left as the (never turning) camera sees it.
+    const left = width / 2 * Math.SQRT1_2;
+    bar.back.position.set(at.x - left, at.y, at.z + left);
+    bar.fill.position.copy(bar.back.position);
   };
   const dropBars = (keep: ReadonlySet<string>) => {
     for (const [key, bar] of bars.current) {
@@ -264,11 +285,14 @@ const SIZE = new THREE.Vector3();
  */
 function drawNearer<M extends THREE.Material>(material: M, by: number): M {
   if (by === 0) return material;
-  material.onBeforeCompile = (shader) => {
+  const kind = material.customProgramCacheKey();
+  const before = material.onBeforeCompile.bind(material);
+  material.onBeforeCompile = (shader, gl) => {
+    before(shader, gl);
     shader.vertexShader = shader.vertexShader.replace('#include <project_vertex>',
       `#include <project_vertex>\n  mvPosition.z += ${by.toFixed(2)};\n  gl_Position = projectionMatrix * mvPosition;`);
   };
-  material.customProgramCacheKey = () => `nearer:${by.toFixed(2)}`;
+  material.customProgramCacheKey = () => `${kind}:nearer:${by.toFixed(2)}`;
   return material;
 }
 
@@ -286,7 +310,7 @@ export function Fleet({ ref, lift = SHIP_Y, scale = 1, largest = Infinity, neare
   const kinds = useMemo(() => {
     gltf.scene.updateMatrixWorld(true);
     atlas.colorSpace = THREE.SRGBColorSpace;
-    const paint = (color: string) => drawNearer(new THREE.MeshStandardMaterial({ map: atlas, color, flatShading: true, roughness: 0.6, metalness: 0.2 }), nearer);
+    const paint = (color: string) => drawNearer(hullMaterial(atlas, color), nearer);
     const side = { ATTACK: paint('#ffffff'), DEFENSE: paint(ENEMY) } as const;
     return SHIP_TYPES.flatMap((ship) => {
       const mesh = gltf.scene.getObjectByName(KIT_SHIPS[ship].node);
@@ -305,7 +329,7 @@ export function Fleet({ ref, lift = SHIP_Y, scale = 1, largest = Infinity, neare
     });
   }, [gltf, atlas, nearer]);
   const shade = useRef<THREE.InstancedMesh>(null);
-  const shadeMaterial = useMemo(() => drawNearer(new THREE.MeshBasicMaterial({ color: '#10141d', transparent: true, opacity: 0.32, depthWrite: false }), nearer), [nearer]);
+  const shadeMaterial = useMemo(() => drawNearer(new THREE.MeshBasicMaterial(SHADE), nearer), [nearer]);
   useLayoutEffect(() => () => { shadeMaterial.dispose(); }, [shadeMaterial]);
   useLayoutEffect(() => () => { for (const k of kinds) k.im.dispose(); }, [kinds]);
   useImperativeHandle(ref, () => ({
@@ -324,7 +348,7 @@ export function Fleet({ ref, lift = SHIP_Y, scale = 1, largest = Infinity, neare
         kind.im.setMatrixAt(i, PLACE);
         count.set(kind.key, i + 1);
         if (shade.current && n < MOST) {
-          PLACE.makeRotationX(-Math.PI / 2).scale(SIZE.set(size * 0.42, size * 0.42, 1)).setPosition(u.x - HALF + lift / 3, 0.06, u.y - HALF - lift / 3.75);
+          PLACE.makeRotationX(-Math.PI / 2).scale(SIZE.set(size * 0.34, size * 0.34, 1)).setPosition(u.x - HALF + lift / 3, 0.06, u.y - HALF - lift / 3.75);
           shade.current.setMatrixAt(n++, PLACE);
         }
       }
@@ -375,13 +399,37 @@ function Chunks({ ref }: { ref: Ref<ChunksHandle> }) {
   return <instancedMesh ref={im} args={[kit.mesh.geometry, kit.material, CHUNKS]} count={0} frustumCulled={false} raycast={() => undefined} />;
 }
 
-/** Where a ship may not land: a faint red over every tile next to a building or wall. */
+const ZONE_VERTEX = /* glsl */`
+  varying vec2 vUv;
+  void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
+const ZONE_FRAGMENT = /* glsl */`
+  uniform sampler2D uMask;
+  uniform vec3 uColor;
+  varying vec2 vUv;
+  float on(vec2 tile) { return texture2D(uMask, (tile + 0.5) / ${GRID.size.toFixed(1)}).a; }
+  void main() {
+    vec2 at = vUv * ${GRID.size.toFixed(1)};
+    vec2 tile = floor(at);
+    if (on(tile) < 0.5) discard;
+    vec2 f = at - tile;
+    float edge = 1.0;
+    if (on(tile + vec2(1.0, 0.0)) < 0.5) edge = min(edge, 1.0 - f.x);
+    if (on(tile - vec2(1.0, 0.0)) < 0.5) edge = min(edge, f.x);
+    if (on(tile + vec2(0.0, 1.0)) < 0.5) edge = min(edge, 1.0 - f.y);
+    if (on(tile - vec2(0.0, 1.0)) < 0.5) edge = min(edge, f.y);
+    float w = fwidth(at.x) + fwidth(at.y);
+    float line = 1.0 - smoothstep(0.14, 0.14 + w, edge);
+    gl_FragColor = vec4(uColor, mix(0.16, 0.9, line));
+    #include <colorspace_fragment>
+  }`;
+
+/** Where a ship may not land: red on the ground under every tile next to a building or wall, its border drawn. */
 export function RedZone({ mask }: { mask: Uint8Array }) {
   const texture = useMemo(() => {
     const data = new Uint8Array(GRID.size * GRID.size * 4);
     for (let i = 0; i < mask.length; i++) {
       if (!mask[i]) continue;
-      data.set([214, 64, 64, 70], i * 4);
+      data.set([255, 255, 255, 255], i * 4);
     }
     const t = new THREE.DataTexture(data, GRID.size, GRID.size);
     t.magFilter = THREE.NearestFilter;
@@ -391,10 +439,11 @@ export function RedZone({ mask }: { mask: Uint8Array }) {
     return t;
   }, [mask]);
   useLayoutEffect(() => () => { texture.dispose(); }, [texture]);
+  const uniforms = useMemo(() => ({ uMask: { value: texture }, uColor: { value: new THREE.Color(MARK.bad) } }), [texture]);
   return (
-    <mesh position={[0, 0.02, 0]} rotation-x={-Math.PI / 2} scale={[1, -1, 1]} raycast={() => undefined}>
+    <mesh rotation-x={-Math.PI / 2} scale={[1, -1, 1]} renderOrder={LAYER.reach} raycast={() => undefined}>
       <planeGeometry args={[GRID.size, GRID.size]} />
-      <meshBasicMaterial map={texture} transparent depthWrite={false} />
+      <shaderMaterial {...FLAT} vertexShader={ZONE_VERTEX} fragmentShader={ZONE_FRAGMENT} uniforms={uniforms} />
     </mesh>
   );
 }

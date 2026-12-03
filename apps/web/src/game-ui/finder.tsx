@@ -72,20 +72,22 @@ export function DropGroup({ tone, children }: { tone: 'self' | 'hostile'; childr
   return <h3 className="gk-label gk-drop__group" data-tone={tone}>{children}</h3>;
 }
 
-/** One thing out there: its place in the list, its name and clause, the mark of where it flies. */
-export function PickRow({ glyph, tone, index, title, detail, onPress }: {
+/** One thing out there: its picture or its place in the list, its name and clause, the mark of where it flies. */
+export function PickRow({ glyph, tone, index, art, title, detail, onPress }: {
   glyph: GlyphId;
   tone: 'self' | 'hostile';
   /** Its place ("05"): a monument's rank, or the order the list holds it in. */
-  index: string;
+  index?: string;
+  /** What it looks like, in place of its number. */
+  art?: string;
   title: string;
   detail?: string;
   onPress: () => void;
 }) {
   const own = useOwnPress(() => { playSound('tap'); haptic('tap'); onPress(); });
   return (
-    <button type="button" {...OWN_SOUND} className="gk-pick" data-tone={tone} onPointerDown={own.onPointerDown} onClick={own.onClick}>
-      <span className="gk-pick__index gk-display gk-num">{index}</span>
+    <button type="button" {...OWN_SOUND} className="gk-pick" data-tone={tone} data-art={art === undefined ? undefined : ''} onPointerDown={own.onPointerDown} onClick={own.onClick}>
+      {art === undefined ? <span className="gk-pick__index gk-display gk-num">{index}</span> : <img className="gk-pick__art" src={art} alt="" draggable={false} />}
       <span className="gk-pick__text">
         <span className="gk-pick__title">{title}</span>
         {detail !== undefined && <span className="gk-sub">{detail}</span>}

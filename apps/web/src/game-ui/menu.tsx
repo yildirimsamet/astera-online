@@ -77,7 +77,7 @@ export function ShopTile({ tile, art, name, count, cost, locked = null, onPress 
   art: string;
   name: string;
   /** "1/2": how many stand of how many the Command Center allows. */
-  count: string;
+  count?: string;
   cost: ReactNode;
   locked?: string | null;
   onPress: () => void;
@@ -92,7 +92,7 @@ export function ShopTile({ tile, art, name, count, cost, locked = null, onPress 
     <button
       type="button"
       {...OWN_SOUND}
-      aria-label={[name, count, ...(locked === null ? [] : [locked])].join('. ')}
+      aria-label={[name, ...(count === undefined ? [] : [count]), ...(locked === null ? [] : [locked])].join('. ')}
       aria-disabled={locked !== null}
       className="gk-bshop gk-cut"
       data-tile={tile}
@@ -101,7 +101,7 @@ export function ShopTile({ tile, art, name, count, cost, locked = null, onPress 
       onClick={own.onClick}
     >
       <img className="gk-bshop__art" src={art} alt="" draggable={false} />
-      <span className="gk-bshop__count gk-num">{count}</span>
+      {count !== undefined && <span className="gk-bshop__count gk-num">{count}</span>}
       <span className="gk-bshop__name">{name}</span>
       <span className="gk-bshop__price">{locked === null ? cost : <LockBadge reason={locked} />}</span>
     </button>

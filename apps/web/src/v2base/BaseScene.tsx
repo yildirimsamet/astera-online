@@ -51,13 +51,15 @@ interface Props {
   focus?: Focus | null;
   /** More things chosen with the selected one (a row of walls): each footprint drawn. */
   alsoSelected?: readonly SceneItem[];
+  /** The layout is being edited: the tiles are ruled, the land dimmed. */
+  editing?: boolean;
   /** Things in the wrong place (the layout editor's overlaps): each footprint drawn red. */
   flagged?: readonly SceneItem[];
   /** More of the world drawn with the base (the live raid's ships and effects). */
   children?: ReactNode;
 }
 
-export function BaseScene({ items, selected = null, alsoSelected = [], flagged = [], ghost = null, busy, live, motion, onTapTile, edgeTaps = false, onGhostDrag, onGrab, focus = null, children }: Props) {
+export function BaseScene({ items, selected = null, alsoSelected = [], flagged = [], ghost = null, busy, live, motion, onTapTile, edgeTaps = false, editing = false, onGhostDrag, onGrab, focus = null, children }: Props) {
   const selectedReach = selected ? reachOf(selected.type) : null;
   const held = ghost?.item ?? null;
   // What is painted, and what still stands as a model until its painting is made.
@@ -72,7 +74,7 @@ export function BaseScene({ items, selected = null, alsoSelected = [], flagged =
       <Suspense fallback={null}><Ground onTapTile={onTapTile} edgeTaps={edgeTaps} ghost={ghost} selected={selected} onGhostDrag={onGhostDrag} onGrab={onGrab} /></Suspense>
       <FieldPlates />
       <EdgeLamps />
-      {held && <GridLines />}
+      {(held !== null || editing) && <GridLines />}
       <Suspense fallback={null}>
         <Land seed={LAND_SEED} />
       </Suspense>

@@ -136,8 +136,6 @@ export const base2 = {
     labNeeds: "Laboratuvar {{level}}",
     maxed: "Son seviye",
     garrisonRoom: "Garnizon yeri",
-    toGarrison: "Garnizona",
-    toArmy: "Orduya",
     repairAll: "Yaralıları onar",
     wounded: "{{count}} yaralı gemi",
     repairing: "Onarılıyor",

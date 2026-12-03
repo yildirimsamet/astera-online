@@ -27,9 +27,9 @@ type Rgb = readonly [number, number, number];
 /** The planet's minerals: slate dust everywhere, rusty iron plains, dark basalt seas and ice, as a real moon's false-colour map. */
 const REGOLITH: Rgb = [84, 90, 104];
 const FIELD_DUST: Rgb = [80, 86, 100];
-const IRON: Rgb = [128, 84, 64];
+const IRON: Rgb = [112, 82, 72];
 const BASALT: Rgb = [52, 55, 68];
-const ICE: Rgb = [104, 138, 164];
+const ICE: Rgb = [92, 112, 136];
 
 function mineralMap(): THREE.CanvasTexture {
   const px = 1024;
@@ -50,9 +50,9 @@ function mineralMap(): THREE.CanvasTexture {
         const o = (py * px + pxx) * 4;
         for (let k = 0; k < 3; k++) {
           let v = FIELD_DUST[k]! + (REGOLITH[k]! - FIELD_DUST[k]!) * out;
-          v += (IRON[k]! - v) * iron * 0.8;
+          v += (IRON[k]! - v) * iron * 0.75;
           v += (BASALT[k]! - v) * basalt * 0.85;
-          v += (ICE[k]! - v) * ice * 0.8;
+          v += (ICE[k]! - v) * ice * 0.6;
           img.data[o + k] = v * tone * (1 - far * 0.28);
         }
         img.data[o + 3] = 255;

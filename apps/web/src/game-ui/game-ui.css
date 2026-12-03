@@ -2031,6 +2031,10 @@ button.gk-trow:focus-visible {
   outline: 2px solid var(--gk-self);
   outline-offset: -2px;
 }
+.gk-pick[data-art] { grid-template-columns: 44px minmax(0, 1fr) 24px; min-height: 52px; }
+.gk-pick__art { width: 44px; height: 44px; object-fit: contain; }
+.gk-pick[data-art] .gk-pick__title { font-size: var(--gk-t-body); }
+.gk-pick[data-art] .gk-pick__mark .gk-glyph { width: 18px; height: 18px; }
 .gk-pick__index {
   font-size: var(--gk-t-small);
   color: var(--gk-ink-3);
@@ -18396,8 +18400,10 @@ html[data-hud-stage="2"] [data-dock] {
 }
 .gk-result[data-tone='loss'] .gk-result__title { color: var(--gk-hostile); }
 .gk-result__stars { display: flex; align-items: flex-end; gap: 6px; }
-.gk-result__star .gk-glyph { width: 40px; height: 40px; }
-.gk-result__star:nth-child(2) .gk-glyph { width: 52px; height: 52px; }
+/* A star cut from metal: ten flat facets, light and dark by turns, on a dark edge. */
+.gk-result__gem { display: block; position: relative; width: 48px; height: 48px; background: var(--gk-outline); clip-path: var(--star); --star: polygon(50% 0, 62% 34%, 98% 35%, 69% 56%, 80% 91%, 50% 70%, 20% 91%, 31% 56%, 2% 35%, 38% 34%); }
+.gk-result__gem::after { content: ''; position: absolute; inset: 4px; clip-path: var(--star); background: repeating-conic-gradient(from 0deg at 50% 53%, color-mix(in srgb, var(--gk-gold) 62%, var(--gk-outline)) 0 36deg, color-mix(in srgb, var(--gk-gold) 70%, white) 36deg 72deg); }
+.gk-result__star:nth-child(2) .gk-result__gem { width: 66px; height: 66px; }
 .gk-result__star[data-earned='false'] { opacity: 0.22; filter: grayscale(1); }
 .gk-result__star[data-earned='true'] { color: var(--gk-gold); transform: scale(0); animation: gk-result-star 360ms var(--gk-pop) both; }
 .gk-result__detail { margin: 0; font-size: var(--gk-t-lead); color: var(--gk-ink); }

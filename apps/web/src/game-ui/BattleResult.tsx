@@ -52,7 +52,7 @@ export function BattleResult({ tone, title, stars, starsLabel, detail, rows, act
         <div className="gk-result__stars" role="img" aria-label={starsLabel}>
           {[0, 1, 2].map((i) => (
             <span key={i} className="gk-result__star" data-earned={i < earned} style={{ animationDelay: `${String(250 + i * STAR_STEP_MS)}ms` }}>
-              <Glyph id="star" />
+              <span className="gk-result__gem" />
             </span>
           ))}
         </div>

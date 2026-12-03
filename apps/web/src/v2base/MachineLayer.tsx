@@ -33,15 +33,13 @@ const SOON_MS = 10_000;
 /** drei's box sits beside the tag it holds (the tag is moved up and left of it): it must let taps through. */
 const UNTOUCHED = { pointerEvents: 'none' } as const;
 
-export interface TitleMark { item: SceneItem; name: string; level: string | null }
-
-export function MachineLayer({ machines, marks, raised, title, items, now, onCollect }: {
+export function MachineLayer({ machines, marks, raised, chosen, items, now, onCollect }: {
   machines: readonly Machine[];
   marks: ReadonlyMap<string, SiteMark>;
   /** Just reached a new level: its name stands over the roof for a moment. */
   raised: readonly Raised[];
-  /** The chosen thing's name, over its roof. */
-  title: TitleMark | null;
+  /** The chosen thing: its card is open, and its mark stands before its neighbours'. */
+  chosen: string | undefined;
   items: readonly SceneItem[];
   now: number;
   onCollect: (id: string, from: DOMRect) => void;
@@ -49,7 +47,7 @@ export function MachineLayer({ machines, marks, raised, title, items, now, onCol
   const { t } = useTranslation();
   const at = new Map(items.map((i) => [i.id, i]));
   // A row of walls raised at once says its new level once, over its middle wall, not over each.
-  const said = noteOnce(raised, (id) => { const i = at.get(id); return i && { x: i.wx, z: i.wz }; }, title?.item.id);
+  const said = noteOnce(raised, (id) => { const i = at.get(id); return i && { x: i.wx, z: i.wz }; }, chosen);
   return (
     <>
       {machines.map((m) => {
@@ -64,18 +62,12 @@ export function MachineLayer({ machines, marks, raised, title, items, now, onCol
       {items.map((item) => {
         const up = raised.find((r) => r.id === item.id && said.has(r.id));
         const mark = marks.get(item.id);
-        const named = title?.item.id === item.id ? title : null;
-        if (!up && !mark && !named) return null;
+        if (!up && !mark) return null;
         return (
-          <Html key={item.id} pointerEvents="none" style={UNTOUCHED} position={[item.wx, roofOf(item), item.wz]} zIndexRange={named ? [4, 3] : up ? [3, 2] : [1, 0]}>
+          <Html key={item.id} pointerEvents="none" style={UNTOUCHED} position={[item.wx, roofOf(item), item.wz]} zIndexRange={chosen === item.id ? [4, 3] : up ? [3, 2] : [1, 0]}>
             <div className={`v2-tag${up ? ' v2-tag--raised' : ''}`}>
               {up ? <SiteTag kind="note" text={t('base2.site.raised', { level: up.level })} />
-                : (
-                  <>
-                    {named && <SiteTag kind="title" name={named.name} level={named.level ?? undefined} />}
-                    {mark && <Mark mark={mark} now={now} onCollect={(box) => { onCollect(item.id, box); }} />}
-                  </>
-                )}
+                : mark && <Mark mark={mark} now={now} onCollect={(box) => { onCollect(item.id, box); }} />}
             </div>
           </Html>
         );

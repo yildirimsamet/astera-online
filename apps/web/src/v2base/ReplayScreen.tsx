@@ -28,7 +28,7 @@ export function ReplayScreen({ raidId, onClose }: { raidId: string; onClose: () 
   if (!replay.data) {
     if (!replay.isError) return <LoadingScreen caption={t('base2.log.replay')} />;
     return (
-      <div className="v2-shell v2-shell--message">
+      <div className="v2-base v2-base--message">
         <GameButton tone="action" glyph="back" onPress={onClose}>{t('base2.live.home')}</GameButton>
       </div>
     );
@@ -62,7 +62,7 @@ function Playback({ raidId, replay, onClose }: { raidId: string; replay: ReplayV
   const stars = r?.stars ?? score?.stars ?? 0;
 
   return (
-    <div className="v2-shell">
+    <div className="v2-base">
       <BaseScene items={items} motion={move}>
         {live && !done && (
           <Suspense fallback={null}>
@@ -70,7 +70,7 @@ function Playback({ raidId, replay, onClose }: { raidId: string; replay: ReplayV
           </Suspense>
         )}
       </BaseScene>
-      <div className="v2-shell__chips">
+      <div className="v2-base__chips">
         <RoundButton small glyph="close" label={t('base2.live.home')} onPress={onClose} />
         {score && <StatusChip glyph="history" tone="info" label={t('base2.log.replay')} value={countdown(score.secondsLeft * 1000)} />}
         {score && <StatusChip glyph="star" tone="info" label={t('base2.live.destroyed', { percent: score.percent })}
@@ -83,7 +83,7 @@ function Playback({ raidId, replay, onClose }: { raidId: string; replay: ReplayV
         </div>
       )}
       {(done || !live) && (
-        <div className="v2-shell__card">
+        <div className="v2-base__card">
           <ContextCard tone={stars > 0 ? 'self' : 'hostile'} glyph="history" eyebrow={t('base2.log.replay')}
             title={`${'★'.repeat(stars)}${'☆'.repeat(3 - stars)} · ${t('base2.live.destroyed', { percent: r?.percent ?? score?.percent ?? 0 })}`}
             onDismiss={onClose} dismissLabel={t('base2.live.home')}

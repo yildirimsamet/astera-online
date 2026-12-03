@@ -11,6 +11,7 @@ import type { SceneItem } from './baseView.js';
 import { dropAt, endBattle, selectShip, trayOf } from './liveRaid.js';
 import { shipArt } from './kitModels.js';
 import { RedZone, SiegeLayer } from './SiegeLayer.js';
+import { useFlash } from './useFlash.js';
 import { SiegeMotion, fieldItems, fieldKey, liveScore, type SiegeMoment } from './siegeView.js';
 import { outcomeOf } from './outcome.js';
 import { RaidEnd } from './RaidEnd.js';
@@ -26,6 +27,7 @@ export function PracticeRaidScreen({ onRefused, onDone }: { onRefused: (r: Refus
   const live = useMemo(() => practiceSession(), []);
   const [, setFrame] = useState(0);
   const [over, setOver] = useState(false);
+  const [flash, showRed] = useFlash(1500);
   const siege = live.siege;
   const siegeMotion = useMemo(() => new SiegeMotion(), []);
   const move = useMemo(() => {
@@ -41,7 +43,7 @@ export function PracticeRaidScreen({ onRefused, onDone }: { onRefused: (r: Refus
   const tap = ({ tx, ty }: { tx: number; ty: number }) => {
     if (over) return;
     const answer = dropAt(live, tx + 0.5, ty + 0.5);
-    if (!answer.ok) { onRefused({ code: answer.code }); return; }
+    if (!answer.ok) { if (answer.code === 'RED_ZONE') showRed(); onRefused({ code: answer.code }); return; }
     playSound('launch');
     haptic('tap');
     setFrame((n) => n + 1);
@@ -51,16 +53,16 @@ export function PracticeRaidScreen({ onRefused, onDone }: { onRefused: (r: Refus
   const stars = score?.stars ?? 0;
 
   return (
-    <div className="v2-shell">
+    <div className="v2-base">
       <BaseScene items={items} motion={move} onTapTile={tap} edgeTaps>
-        {!over && live.selected && <RedZone mask={live.mask} />}
+        {!over && ((live.drops.length === 0 && live.selected !== null) || flash) && <RedZone mask={live.mask} />}
         {!over && (
           <Suspense fallback={null}>
             <SiegeLayer motion={siegeMotion} live={live} onFrame={onFrame} />
           </Suspense>
         )}
       </BaseScene>
-      <div className="v2-shell__chips">
+      <div className="v2-base__chips">
         <StatusChip glyph="pirate" tone="hostile" label={t('base2.tutorial.practice')} value={score ? countdown(score.secondsLeft * 1000) : t('base2.tutorial.practice')} />
         {score && <StatusChip glyph="star" tone="info" label={t('base2.live.destroyed', { percent: score.percent })}
           value={`${'★'.repeat(score.stars)}${'☆'.repeat(3 - score.stars)} ${String(score.percent)}%`} />}

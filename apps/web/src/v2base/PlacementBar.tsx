@@ -27,13 +27,10 @@ export function PlacementBar({ type, moving, fits, held, docks = 0, onConfirm, o
     <ContextCard tone="self" glyph="move" eyebrow={t(`base2.items.${itemKey(type)}`)} title={t('base2.place.hint')}
       onDismiss={onCancel} dismissLabel={t('base2.place.cancel')}
       actions={(
-        <>
-          <GameButton tone="ghost" onPress={onCancel}>{t('base2.place.cancel')}</GameButton>
-          <GameButton tone="action" heavy onPress={onConfirm} disabledReason={fits ? null : t('base2.refuse.BAD_PLACE')}
-            {...(price ? { cost: <CostLine cost={price} held={held} /> } : {})}>
-            {moving ? t('base2.place.move') : t('base2.place.confirm')}
-          </GameButton>
-        </>
+        <GameButton tone="action" heavy onPress={onConfirm} disabledReason={fits ? null : t('base2.refuse.BAD_PLACE')}
+          {...(price ? { cost: <CostLine cost={price} held={held} /> } : {})}>
+          {moving ? t('base2.place.move') : t('base2.place.confirm')}
+        </GameButton>
       )} />
   );
 }

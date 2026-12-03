@@ -22,7 +22,8 @@ export function hudOf(view: BaseViewWire, now: number): V2Hud {
   const cap = storageCapacity(doc.econ);
   const shieldUntil = view.shieldUntil === null ? 0 : Date.parse(view.shieldUntil);
   return {
-    resources: STORED.map((id) => ({ id, amount: doc.econ.resources[id], cap: cap[id] })),
+    // Deuterium has no place in the bar before its storage stands.
+    resources: STORED.map((id) => ({ id, amount: doc.econ.resources[id], cap: cap[id] })).filter((r) => r.cap > 0 || r.amount > 0),
     gems: doc.econ.gems,
     builders: { idle: idleBuilders(doc.econ, now), total: doc.econ.buildings.filter((b) => b.type === 'BUILDER_DOCK' && b.level > 0).length },
     shieldLeftMs: Math.max(0, shieldUntil - now),

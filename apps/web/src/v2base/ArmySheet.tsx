@@ -1,9 +1,11 @@
+import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { BaseCommand, ShipType } from '@astera/rules/base2d';
 import {
-  Choices, CostLine, GameButton, GameTabs, ProgressBar, QueueSlot, RoundButton, SectionTag, ShopTile, TileGrid,
+  Choices, CostLine, EmptyState, GameButton, GameTabs, ProgressBar, QueueSlot, SectionTag, ShopTile, TileGrid, UnitCard,
 } from '../game-ui/index.js';
 import { countdown } from '../lib/time.js';
+import { itemArt } from './art.js';
 import { shipArt } from './kitModels.js';
 import { Sheet } from '../v2/kit/Sheet.js';
 import type { ArmyView } from './armyModel.js';
@@ -31,6 +33,15 @@ export function ArmySheet({ view, now, tab, held, onTab, onCommand, onClose }: {
   const { t } = useTranslation();
   const why = (code: string | null) => (code === null || code === 'NOT_ENOUGH' ? null : t(`base2.refuse.${refusalKey(code)}`));
   const name = (ship: ShipType) => t(`base2.ships.${ship}`);
+  /** How many of each the garrison was last asked to hold: a held press steps again before the base answers. */
+  const asked = useRef(new Map<ShipType, number>());
+  asked.current = new Map(view.ships.map((s) => [s.ship, s.inGarrison]));
+  const post = (ship: ShipType, want: number) => {
+    const step = want - (asked.current.get(ship) ?? 0);
+    if (step === 0) return;
+    asked.current.set(ship, want);
+    onCommand({ kind: 'GARRISON', ship, count: Math.abs(step), to: step > 0 ? 'GARRISON' : 'ARMY' });
+  };
   return (
     <Sheet kit={{ tone: 'self' }} title={t('base2.army.title')} detents={['fit']} placement="page" onClose={onClose}>
       <div className="grid gap-3">
@@ -69,12 +80,11 @@ export function ArmySheet({ view, now, tab, held, onTab, onCommand, onClose }: {
               <Running title={`${t('base2.army.researching')}: ${name(view.lab.researching.ship)} → ${t('base2.army.level', { level: view.lab.researching.toLevel })}`}
                 left={countdown(view.lab.researching.endsAt - now)} />
             )}
-            {view.lab.rows.some((r) => r.refusal === 'NO_LAB') ? <p>{t('base2.refuse.NO_LAB')}</p> : (
+            {view.lab.rows.some((r) => r.refusal === 'NO_LAB') ? <EmptyState art={itemArt('RESEARCH_LAB', 1)} title={t('base2.refuse.NO_LAB')} body="" /> : (
             <TileGrid>
               {view.lab.rows.map((r) => (
                 <ShopTile key={r.ship} tile={`lab-${r.ship}`} art={artOf(r.ship)} name={`${name(r.ship)} · ${t('base2.army.level', { level: r.level })}`}
-                  count={r.next ? t('base2.army.labNeeds', { level: r.next.lab }) : t('base2.army.maxed')}
-                  locked={r.next ? why(r.refusal) : t('base2.army.maxed')}
+                  locked={r.next === null ? t('base2.army.maxed') : r.refusal === 'LAB_TOO_LOW' ? t('base2.army.labNeeds', { level: r.next.lab }) : why(r.refusal)}
                   cost={r.next ? <CostLine cost={costOf(r.next.resource, r.next.cost)} held={held} time={<span className="gk-num">{countdown(r.next.seconds * 1000)}</span>} /> : null}
                   onPress={() => { onCommand({ kind: 'RESEARCH', ship: r.ship }); }} />
               ))}
@@ -89,15 +99,10 @@ export function ArmySheet({ view, now, tab, held, onTab, onCommand, onClose }: {
             <Choices label={t('base2.army.tabs.GARRISON')} value={view.garrison.posture}
               options={(['DEFEND', 'HOLD'] as const).map((id) => ({ id, label: t(`base2.army.posture.${id}`) }))}
               onChange={(posture) => { onCommand({ kind: 'POSTURE', posture }); }} />
-            <div className="grid gap-2">
+            <div className="gk-unitgrid">
               {view.ships.filter((s) => s.inArmy + s.inGarrison > 0).map((s) => (
-                <div key={s.ship} className="flex items-center gap-2">
-                  <img src={artOf(s.ship)} alt="" className="size-10 object-contain" />
-                  <span className="min-w-0 flex-1">{name(s.ship)}</span>
-                  <RoundButton small glyph="back" label={`${t('base2.army.toArmy')} · ${name(s.ship)}`} onPress={() => { onCommand({ kind: 'GARRISON', ship: s.ship, count: 1, to: 'ARMY' }); }} />
-                  <span className="gk-num">{s.inArmy} · {s.inGarrison}</span>
-                  <RoundButton small glyph="next" label={`${t('base2.army.toGarrison')} · ${name(s.ship)}`} onPress={() => { onCommand({ kind: 'GARRISON', ship: s.ship, count: 1, to: 'GARRISON' }); }} />
-                </div>
+                <UnitCard key={s.ship} name={name(s.ship)} art={artOf(s.ship)} home={s.inArmy + s.inGarrison} chosen={s.inGarrison}
+                  max={s.inGarrison + Math.floor(Math.max(0, view.garrison.cap - view.garrison.used) / s.housing)} onChange={(n) => { post(s.ship, n); }} />
               ))}
             </div>
           </>
@@ -106,7 +111,7 @@ export function ArmySheet({ view, now, tab, held, onTab, onCommand, onClose }: {
           view.repair.endsAt !== null ? (
             <Running title={t('base2.army.repairing')} left={countdown(view.repair.endsAt - now)} />
           ) : (
-            view.repair.wounded === 0 ? <p>{t('base2.army.noWounded')}</p> : (
+            view.repair.wounded === 0 ? <EmptyState art={shipArt('REPAIR')} title={t('base2.army.noWounded')} body="" /> : (
               <div className="grid gap-2">
                 <p>{t('base2.army.wounded', { count: view.repair.wounded })}</p>
                 <GameButton tone="action" heavy glyph="repair" disabledReason={why(view.repair.refusal)}

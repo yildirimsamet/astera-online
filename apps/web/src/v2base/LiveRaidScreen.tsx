@@ -22,6 +22,7 @@ import { shipArt } from './kitModels.js';
 import { outcomeOf } from './outcome.js';
 import { RaidEnd } from './RaidEnd.js';
 import { RedZone, SiegeLayer } from './SiegeLayer.js';
+import { useFlash } from './useFlash.js';
 import { SiegeMotion, fieldItems, fieldKey, liveLoot, liveScore, type SiegeMoment } from './siegeView.js';
 import type { Refusal } from './useBaseCommand.js';
 
@@ -56,12 +57,7 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
   const [clock, setClock] = useState(() => Date.now());
   const seen = useCallback(() => { seenAt.current = Date.now(); setClock(seenAt.current); }, []);
   /** CoC: the red zone shows while choosing the first drop, and flashes when a drop lands in it. */
-  const [flash, setFlash] = useState(false);
-  useEffect(() => {
-    if (!flash) return;
-    const id = setTimeout(() => { setFlash(false); }, 1500);
-    return () => { clearTimeout(id); };
-  }, [flash]);
+  const [flash, showRed] = useFlash(1500);
   const redraw = useCallback(() => { setFrame((n) => n + 1); }, []);
   const lastDraw = useRef(0);
 
@@ -150,7 +146,7 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
     const s = live.current;
     if (!s || (phase !== 'SCOUT' && phase !== 'LIVE')) return;
     const answer = dropAt(s, tx + 0.5, ty + 0.5);
-    if (!answer.ok) { setFlash(true); onRefused({ code: answer.code }); return; }
+    if (!answer.ok) { showRed(); onRefused({ code: answer.code }); return; }
     playSound('launch');
     haptic('tap');
     redraw();
@@ -183,7 +179,7 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
   const choose = (ship: ShipType) => { if (s) { selectShip(s, ship); redraw(); } };
 
   return (
-    <div className="v2-shell">
+    <div className="v2-base">
       <BaseScene items={items} motion={move} onTapTile={tap} edgeTaps>
         {s && ((phase === 'SCOUT' && s.selected !== null) || (phase === 'LIVE' && flash)) && <RedZone mask={s.mask} />}
         {s?.siege && (
@@ -192,7 +188,7 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
           </Suspense>
         )}
       </BaseScene>
-      <div className="v2-shell__chips">
+      <div className="v2-base__chips">
         <StatusChip glyph="attack" tone="hostile" label={t(phase === 'SCOUT' ? 'base2.live.scout' : 'base2.live.battle')}
           value={phase === 'SCOUT' ? countdown(scoutLeft * 1000) : score ? countdown(score.secondsLeft * 1000) : '…'} />
         {score && <StatusChip glyph="star" tone="info" label={t('base2.live.destroyed', { percent: score.percent })}
@@ -227,7 +223,7 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
       <ArrivalCurtain onReady={seen} />
       {phase === 'RESULT' && result?.result && <RaidEnd outcome={outcomeOf(result.result)} onDone={onDone} />}
       {(phase === 'SETTLING' || phase === 'GONE' || (phase === 'RESULT' && !result?.result)) && (
-        <div className="v2-shell__card">
+        <div className="v2-base__card">
           <Outcome phase={phase} result={result} gone={gone} onDone={onDone} />
         </div>
       )}

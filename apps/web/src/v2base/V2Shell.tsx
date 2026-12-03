@@ -33,7 +33,7 @@ import type { Ghost } from './BaseScene.js';
 import { reachOf, sceneItems, type SceneItem } from './baseView.js';
 import { cardOf, rowCardOf, wallRow } from './cardModel.js';
 import { draftMoves, editedDoc, layoutTrouble, type Draft } from './editModel.js';
-import { itemKey, refusalKey } from './names.js';
+import { refusalKey } from './names.js';
 import { BuilderSheet } from './BuilderSheet.js';
 import type { Focus } from './CameraRig.js';
 import { ResourceSheet } from './ResourceSheet.js';
@@ -155,7 +155,7 @@ export function V2Shell() {
   if (!data) {
     if (!query.isError) return <LoadingScreen caption={t('base2.loading')} />;
     return (
-      <div className="v2-shell v2-shell--message">
+      <div className="v2-base v2-base--message">
         <Banner tone="warn" glyph="warn" title={t('base2.unreachable')}
           action={<GameButton tone="action" onPress={() => { void query.refetch(); }}>{t('base2.retry')}</GameButton>} />
       </div>
@@ -168,6 +168,7 @@ export function V2Shell() {
   const field = draft ? editedDoc(settled, draft) : settled;
   const items = draft ? sceneItems(layoutOf(field)) : baseItems;
   const trouble = draft ? layoutTrouble(settled, draft) : null;
+  const moved = draft ? draftMoves(settled, draft).length : 0;
   const machines = machinesOf(settled, now);
   const marks = new Map(marksOf(settled, machines, now).map((m) => [m.id, m.mark]));
   const news = shopNews(settled);
@@ -281,8 +282,8 @@ export function V2Shell() {
     { id: 'GEMS', art: V2_ART.gem, amount: full(hud.gems), tone: 'gem', label: t('base2.gems', { value: full(hud.gems) }) },
   ];
   return (
-    <div className="v2-shell">
-      <BaseScene items={shown} focus={focus} busy={busyIds(settled, now)} live={live} motion={motion} selected={draft ? null : selected ?? marked} alsoSelected={rowItems} flagged={trouble ? items.filter((i) => trouble.has(i.id)) : []} ghost={ghost} onGhostDrag={dragTo}
+    <div className="v2-base">
+      <BaseScene items={shown} focus={focus} busy={busyIds(settled, now)} live={live} motion={motion} selected={draft ? null : selected ?? marked} alsoSelected={rowItems} flagged={trouble ? items.filter((i) => trouble.has(i.id)) : []} ghost={ghost} editing={draft !== null} onGhostDrag={dragTo}
         onGrab={selected && selected.kind !== 'OBSTACLE' ? () => { pickUp(selected); } : undefined} onTapTile={(tile, at) => {
         if (placing) { dragTo(tile); return; }
         const hit = pickItem(items, at.wx, at.wz, maskAt);
@@ -291,13 +292,12 @@ export function V2Shell() {
         setSelectedId(hit?.id ?? null);
       }}>
         {parked.length > 0 && <Suspense fallback={null}><ParkedFleet parked={parked} /></Suspense>}
-        {!ghost && !draft && <Suspense fallback={null}><MachineLayer raised={raised} machines={machines} marks={marks} items={items} now={now} onCollect={collect}
-          title={selected ? { item: selected, name: t(`base2.items.${itemKey(selected.type)}`), level: selected.level > 0 ? t('base2.card.level', { level: selected.level }) : null } : null} /></Suspense>}
+        {!ghost && !draft && <Suspense fallback={null}><MachineLayer raised={raised} machines={machines} marks={marks} items={items} now={now} onCollect={collect} chosen={selected?.id} /></Suspense>}
       </BaseScene>
-      <header className="gk-hudbar v2-shell__bar">
+      <header className="gk-hudbar v2-base__bar">
         <div className="min-w-0 flex-1"><ResourceHud items={pills} /></div>
       </header>
-      <div className="v2-shell__chips">
+      <div className="v2-base__chips">
         <StatusChip glyph="home" tone="self" label={t('base2.km', { level: hud.km })} value={String(hud.km)} />
         <StatusChip glyph="star" tone="info" label={t('base2.trophies', { value: full(hud.trophies) })} value={full(hud.trophies)} />
         <StatusChip glyph="repair" tone={hud.builders.idle > 0 ? 'good' : 'warn'}
@@ -307,32 +307,32 @@ export function V2Shell() {
           <StatusChip glyph="shield" tone="good" label={t('base2.shield', { time: countdown(hud.shieldLeftMs) })} value={countdown(hud.shieldLeftMs)} />
         )}
         {calm && (
-          <span className="v2-shell__edit">
+          <span className="v2-base__edit">
             <RoundButton small glyph="move" label={t('base2.edit.open')} onPress={() => { setSelectedId(null); setDraft({}); }} />
           </span>
         )}
       </div>
       {refusal && (
-        <div className="v2-shell__toast">
+        <div className="v2-base__toast">
           <Banner variant="toast" tone="warn" glyph="warn" title={t(`base2.refuse.${refusalKey(refusal.code)}`, { km: refusal.params?.km ?? '' })} />
         </div>
       )}
       {placing && (
-        <div className="v2-shell__card">
+        <div className="v2-base__card">
           <PlacementBar type={placing.type} moving={placing.moving !== undefined} fits={draft ? true : ghost?.fits ?? false} held={have}
             docks={settled.econ.buildings.filter((b) => b.type === 'BUILDER_DOCK').length}
             onConfirm={confirm} onCancel={() => { setPlacing(null); }} />
         </div>
       )}
       {alarm && (
-        <div className="v2-shell__alarm">
+        <div className="v2-base__alarm">
           <Banner variant="strip" tone="hostile" glyph="attack" role="alert" title={t(`base2.raid.incoming.${alarm.phase}`)}
             {...(alarm.endsAt !== null ? { body: <span className="gk-num">{countdown(Math.max(0, alarm.endsAt - now))}</span> } : {})}
             {...(alarm.phase === 'FIGHTING' ? { action: <GameButton tone="danger" glyph="history" onPress={() => { setWatching(alarm.id); }}>{t('base2.log.watch')}</GameButton> } : {})} />
         </div>
       )}
       {calm && !alarm && lesson && (
-        <div className="v2-shell__alarm">
+        <div className="v2-base__alarm">
           <Banner variant="strip" tone="info" glyph="help" title={t(`base2.tutorial.${lesson}`)}
             body={<span className="gk-num">{t('base2.tutorial.step', { n: LESSONS.indexOf(lesson) + 1 })}</span>}
             action={lesson === 'PRACTICE'
@@ -341,14 +341,14 @@ export function V2Shell() {
         </div>
       )}
       {calm && mine && mineStatus && (
-        <div className="v2-shell__raid">
+        <div className="v2-base__raid">
           <TimerPlate tone="hostile" glyph="attack" remaining={mineStatus.endsAt === null ? 0 : Math.max(0, mineStatus.endsAt - now)} total={mineStatus.totalMs}
             time={mineStatus.endsAt === null ? '' : countdown(Math.max(0, mineStatus.endsAt - now))} title={t(`base2.raid.phase.${mineStatus.phase}`)}
             label={t('base2.raid.status')} onPress={() => { setRaidOpen(true); }} />
         </div>
       )}
       {calm && (
-        <div className="v2-shell__actions v2-shell__actions--left">
+        <div className="v2-base__actions v2-base__actions--left">
           <GameButton tone="danger" glyph="attack" detail={t('base2.raid.army', flyable)} onPress={() => { setRaidOpen(true); }}>{t('base2.raid.open')}</GameButton>
           <RoundButton glyph="rocket" label={t('base2.army.open')} onPress={() => { setArmyTab('SHIPYARD'); }} />
           <RoundButton glyph="history" label={t('base2.log.open')} count={unseen} onPress={openLog} />
@@ -361,7 +361,7 @@ export function V2Shell() {
           onCommand={(cmd) => { if (send(cmd) && cmd.kind === 'TRAIN') playSound('weld'); }} onClose={() => { setArmyTab(null); }} />
       )}
       {calm && (
-        <div className="v2-shell__actions">
+        <div className="v2-base__actions">
           <GameButton tone="action" glyph="crate" onPress={() => { setShopOpen(true); }}
             detail={news > 0 ? t('base2.shop.news', { count: news }) : undefined}>{t('base2.shop.open')}</GameButton>
         </div>
@@ -372,22 +372,20 @@ export function V2Shell() {
         onCollect={() => { const from = document.querySelector(`[data-pill="${story}"]`)?.getBoundingClientRect(); setStory(null); if (from) collectAll(story, from); }} />}
       {shopOpen && <ShopSheet doc={settled} held={have} onChoose={choose} onClose={() => { setShopOpen(false); }} />}
       {draft && !placing && (
-        <div className="v2-shell__card">
+        <div className="v2-base__card">
           <ContextCard tone="self" glyph="move" eyebrow={t('base2.edit.title')}
             title={trouble && trouble.size > 0 ? t('base2.edit.trouble', { count: trouble.size }) : t('base2.edit.hint')}
-            actions={(
-              <>
-                <GameButton tone="steel" onPress={() => { setDraft(null); }}>{t('base2.edit.cancel')}</GameButton>
-                <GameButton tone="action" heavy onPress={saveLayout} disabledReason={trouble && trouble.size > 0 ? t('base2.edit.fix') : null}>
-                  {t('base2.edit.save', { count: draftMoves(settled, draft).length })}
-                </GameButton>
-              </>
-            )}
+            // Nothing moved yet: nothing to save.
+            {...(moved > 0 ? { actions: (
+              <GameButton tone="action" heavy onPress={saveLayout} disabledReason={trouble && trouble.size > 0 ? t('base2.edit.fix') : null}>
+                {t('base2.edit.save', { count: moved })}
+              </GameButton>
+            ) } : {})}
             onDismiss={() => { setDraft(null); }} dismissLabel={t('base2.edit.cancel')} />
         </div>
       )}
       {card && !placing && !draft && (
-        <div className="v2-shell__card">
+        <div className="v2-base__card">
           <BuildingCard card={card} now={now} held={settled.econ.resources} gems={settled.econ.gems}
             open={card.level > 0 && OPENS[card.type] !== undefined ? { label: t(`base2.army.tabs.${OPENS[card.type] ?? 'SHIPYARD'}`), onPress: () => { setArmyTab(OPENS[card.type] ?? 'SHIPYARD'); } } : undefined}
             onCommand={(cmd) => {

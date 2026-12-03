@@ -1,14 +1,17 @@
 /* v2 base shell (step 4.3): the scene fills the screen; the bar and the chip line ride over it. */
-.v2-shell {
+.v2-base {
+  /* Its own root: v1's `.v2-shell` publishes a dock this base does not have (sheets stopped 62 px above the foot). */
+  --v2-top-h: calc(52px + env(safe-area-inset-top, 0px));
+  --v2-dock-h: 0px;
   position: fixed;
   inset: 0;
   overflow: hidden;
   /* Space at infinity: the camera is orthographic, so the sky stays put as the base pans (Synty skybox 02, CREDITS.md). */
   background: linear-gradient(rgb(7 13 24 / 30%), rgb(7 13 24 / 30%)), url('/assets/v2base/sky.webp') center / cover, #070d18;
 }
-.v2-shell--message { display: grid; place-items: center; padding: var(--gk-gutter); }
-.v2-shell__bar { position: absolute; inset: 0 0 auto 0; z-index: 2; }
-.v2-shell__chips {
+.v2-base--message { display: grid; place-items: center; padding: var(--gk-gutter); }
+.v2-base__bar { position: absolute; inset: 0 0 auto 0; z-index: 2; }
+.v2-base__chips {
   position: absolute;
   z-index: 2;
   left: var(--gk-gutter);
@@ -20,17 +23,17 @@
   gap: var(--gk-s2);
   pointer-events: none;
 }
-.v2-shell__chips > * { pointer-events: auto; }
+.v2-base__chips > * { pointer-events: auto; }
 /* The layout editor's door: at the right end of the chips' row (the bottom bar has no room at 350 px). */
-.v2-shell__edit { margin-left: auto; }
-.v2-shell__card {
+.v2-base__edit { margin-left: auto; }
+.v2-base__card {
   position: absolute;
   z-index: 3;
   left: var(--gk-gutter);
   right: var(--gk-gutter);
   bottom: calc(env(safe-area-inset-bottom, 0px) + var(--gk-s3));
 }
-.v2-shell__toast {
+.v2-base__toast {
   position: absolute;
   z-index: 4;
   left: var(--gk-gutter);
@@ -38,21 +41,21 @@
   top: calc(env(safe-area-inset-top, 0px) + 96px);
   pointer-events: none;
 }
-.v2-shell__actions {
+.v2-base__actions {
   position: absolute;
   z-index: 3;
   right: var(--gk-gutter);
   bottom: calc(env(safe-area-inset-bottom, 0px) + var(--gk-s3));
 }
-.v2-shell__actions--left { right: auto; left: var(--gk-gutter); display: flex; align-items: center; gap: var(--gk-s2); }
-.v2-shell__alarm {
+.v2-base__actions--left { right: auto; left: var(--gk-gutter); display: flex; align-items: center; gap: var(--gk-s2); }
+.v2-base__alarm {
   position: absolute;
   z-index: 4;
   top: calc(env(safe-area-inset-top, 0px) + 96px);
   right: var(--gk-gutter);
   left: var(--gk-gutter);
 }
-.v2-shell__raid {
+.v2-base__raid {
   position: absolute;
   z-index: 3;
   left: var(--gk-gutter);
@@ -115,3 +118,10 @@
 .v2-card__gain .gk-glyph:not(:first-child) { width: 10px; height: 10px; }
 .v2-card__gain .gk-num { color: var(--gk-ink); font-weight: 700; }
 .v2-card__gain .v2-card__next { color: var(--gk-good); }
+
+/* The card of a chosen thing: what the next level gives beside its level, the presses across the whole foot. */
+.v2-base__card .gk-ccard { grid-template-areas: "head head head" ". title body" "actions actions actions"; }
+.v2-base__card .gk-ccard__body { justify-self: end; }
+.v2-base__card .gk-ccard__actions { margin: 4px 4px 0; }
+.v2-base__card .gk-ccard__actions > * { flex: 1 1 0; }
+.v2-base .gk-sheet__body { padding-bottom: calc(var(--gk-s6) + env(safe-area-inset-bottom, 0px)); }
