@@ -193,6 +193,8 @@ export const base2 = {
     },
   },
   live: {
+    starsOf: "{{stars}} of 3 stars",
+    trophyRow: "Trophies",
     offer: "Up for grabs",
     attack: "Attack",
     scout: "Scout",

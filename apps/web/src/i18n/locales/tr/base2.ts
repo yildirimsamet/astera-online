@@ -192,6 +192,8 @@ export const base2 = {
     },
   },
   live: {
+    starsOf: "3 yıldızdan {{stars}}",
+    trophyRow: "Kupa",
     offer: "Alınabilecek",
     attack: "Saldır",
     scout: "Keşif",

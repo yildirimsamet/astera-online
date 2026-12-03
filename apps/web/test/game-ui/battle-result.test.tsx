@@ -1,0 +1,38 @@
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { BattleResult } from '../../src/game-ui/index.js';
+
+/**
+ * The end of a battle (UI-07, UI-08): the field darkens, the outcome is named, the earned stars pop
+ * one by one, then what was won counts up; one press goes home.
+ */
+afterEach(cleanup);
+const rows = [
+  { art: '/alloy.webp', label: 'Alaşım', value: 12_000, format: (n: number) => n.toLocaleString('tr-TR') },
+  { glyph: 'star' as const, label: 'Kupa', value: 14, format: (n: number) => `+${String(n)}`, tone: 'good' as const },
+];
+
+describe('BattleResult', () => {
+  it('names the outcome, reads its stars aloud and lights only the earned ones', () => {
+    render(<BattleResult tone="win" title="Zafer" stars={2} starsLabel="3 yıldızdan 2" detail="%66 yıkım" rows={rows} action={{ label: 'Üsse dön', onPress: () => undefined }} />);
+    expect(screen.getByRole('heading', { name: 'Zafer' })).toBeTruthy();
+    expect(screen.getByRole('img', { name: '3 yıldızdan 2' })).toBeTruthy();
+    expect(document.querySelectorAll('[data-earned="true"]')).toHaveLength(2);
+    expect(screen.getByText('%66 yıkım')).toBeTruthy();
+  });
+
+  it('gives each win its full figure for the reader, and one press goes home', () => {
+    const home = vi.fn();
+    render(<BattleResult tone="win" title="Zafer" stars={1} starsLabel="3 yıldızdan 1" rows={rows} action={{ label: 'Üsse dön', onPress: home }} />);
+    expect(screen.getByLabelText('Alaşım 12.000')).toBeTruthy();
+    expect(screen.getByLabelText('Kupa +14')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Üsse dön' }));
+    expect(home).toHaveBeenCalledTimes(1);
+  });
+
+  it('a loss wears the hostile tone and lights no star', () => {
+    render(<BattleResult tone="loss" title="Yenilgi" stars={0} starsLabel="3 yıldızdan 0" rows={[]} action={{ label: 'Üsse dön', onPress: () => undefined }} />);
+    expect(screen.getByRole('dialog').getAttribute('data-tone')).toBe('loss');
+    expect(document.querySelectorAll('[data-earned="true"]')).toHaveLength(0);
+  });
+});

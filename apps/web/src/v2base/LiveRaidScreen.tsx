@@ -18,6 +18,8 @@ import {
   beginBattle, commitRefused, dropAt, endBattle, scoutSession, selectShip, takeOutbox, trayOf, type LiveRaid,
 } from './liveRaid.js';
 import { shipArt } from './kitModels.js';
+import { outcomeOf } from './outcome.js';
+import { RaidEnd } from './RaidEnd.js';
 import { RedZone, SiegeLayer } from './SiegeLayer.js';
 import { SiegeMotion, fieldItems, fieldKey, liveLoot, liveScore, type SiegeMoment } from './siegeView.js';
 import type { Refusal } from './useBaseCommand.js';
@@ -218,7 +220,8 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
           )}
         </div>
       )}
-      {(phase === 'SETTLING' || phase === 'RESULT' || phase === 'GONE') && (
+      {phase === 'RESULT' && result?.result && <RaidEnd outcome={outcomeOf(result.result)} onDone={onDone} />}
+      {(phase === 'SETTLING' || phase === 'GONE' || (phase === 'RESULT' && !result?.result)) && (
         <div className="v2-shell__card">
           <Outcome phase={phase} result={result} gone={gone} onDone={onDone} />
         </div>

@@ -18364,3 +18364,61 @@ html[data-hud-stage="2"] [data-dock] {
 .gk-srow__clock { display: flex; align-items: center; gap: 6px; font-size: var(--gk-t-small); }
 .gk-srow__clock .gk-site__track { flex: 1; width: auto; }
 @keyframes gk-site-bob { 50% { transform: translateY(-4px); } }
+
+/* ── BattleResult (v2 battle end, UI-07/UI-08): the field darkens under a panel; the outcome in the display face,
+   three stars that pop in one by one when earned (no glow: a hard scale pop and the gold paint), the wins
+   counting up in rows, one press home. Owner 2026-12-03: the end of a raid is its reward moment. ── */
+.gk-result {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: var(--gk-gutter);
+  background: var(--gk-scrim);
+  animation: gk-result-fade 220ms ease-out both;
+}
+.gk-result__panel {
+  --cut: 14px;
+  width: min(100%, 320px);
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 14px 12px 12px;
+  background: linear-gradient(180deg, var(--gk-glass), var(--gk-glass-2));
+  border: 1px solid var(--gk-glass-edge);
+  animation: gk-result-rise 320ms var(--gk-pop) both;
+}
+.gk-result__title {
+  margin: 0;
+  font-size: var(--gk-t-hero);
+  line-height: 1;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--gk-self);
+}
+.gk-result[data-tone='loss'] .gk-result__title { color: var(--gk-hostile); }
+.gk-result__stars { display: flex; align-items: flex-end; gap: 6px; }
+.gk-result__star .gk-glyph { width: 40px; height: 40px; }
+.gk-result__star:nth-child(2) .gk-glyph { width: 52px; height: 52px; }
+.gk-result__star[data-earned='false'] { opacity: 0.22; filter: grayscale(1); }
+.gk-result__star[data-earned='true'] { color: var(--gk-gold); transform: scale(0); animation: gk-result-star 360ms var(--gk-pop) both; }
+.gk-result__detail { margin: 0; font-size: var(--gk-t-lead); color: var(--gk-ink); }
+.gk-result__rows { list-style: none; margin: 2px 0 4px; padding: 0; width: 100%; display: grid; gap: 4px; }
+.gk-result__row {
+  display: grid;
+  grid-template-columns: 22px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  background: var(--gk-glass-2);
+  border: 1px solid var(--gk-glass-edge);
+}
+.gk-result__row img, .gk-result__row .gk-glyph { width: 22px; height: 22px; object-fit: contain; }
+.gk-result__label { font-size: var(--gk-t-body); color: var(--gk-ink); }
+.gk-result__value { font-size: var(--gk-t-number); color: var(--gk-ink); }
+.gk-result__row[data-tone='good'] .gk-result__value { color: var(--gk-good); }
+.gk-result__row[data-tone='bad'] .gk-result__value { color: var(--gk-hostile); }
+@keyframes gk-result-fade { from { opacity: 0; } }
+@keyframes gk-result-rise { from { transform: translateY(18px) scale(0.96); opacity: 0; } }
+@keyframes gk-result-star { 0% { transform: scale(0) rotate(-30deg); } 70% { transform: scale(1.25) rotate(6deg); } 100% { transform: scale(1) rotate(0); } }

@@ -192,6 +192,8 @@ export const base2 = {
     },
   },
   live: {
+    starsOf: "{{stars}} von 3 Sternen",
+    trophyRow: "Trophäen",
     offer: "Zu holen",
     attack: "Angreifen",
     scout: "Erkunden",

@@ -13,7 +13,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import {
   Banner, BottomNav, CLAN_LEVEL_ART, MenuTile, ShopTile, SiteRow, SiteTag, TileGrid, CargoBar, Chip, ClanEmblem, ClanLevelBadge, CoachMark, ContextCard, ContextStrip, CostLine, CountBadge, CutPlate, DropGroup, DropPanel, PickRow, Tally, NewsList, NewsRow, Dialog, Dot, Emblem, EmptyState, GameButton, GameHold,
   FLAG_IDS, FreeSlot, GameTabs, Glyph, HonorBadge, InfoPeek, LanguagePicker, LevelBadge, Lever, ListRow, LockBadge, Medallion, MultiplierBadge, Plate, ProgressBar, QueueSlot, RangeBars,
-  ResourceHud, RewardPod, RoundButton, SectionTag, StatusChip, SheetFrame, Slider, SpendBar, StatPlaque, StoreGauge, TextField, Timer, TimerPlate, TimerRow, Toggle, UnitBay, UnitCard,
+  BattleResult, ResourceHud, RewardPod, RoundButton, SectionTag, StatusChip, SheetFrame, Slider, SpendBar, StatPlaque, StoreGauge, TextField, Timer, TimerPlate, TimerRow, Toggle, UnitBay, UnitCard,
   Well, ART_ICONS, ArtIcon, DOCK_ART, GLYPH_IDS, artIconSrc, type FlagId, type HudResource,
 } from '../../game-ui/index.js';
 import type { Language } from '../../i18n/languages.js';
@@ -677,6 +677,31 @@ function Loot({ art: src, value, label }: { art: string; value: string; label: s
   );
 }
 
+/** The end of a battle, held inside a box (its own transform keeps the fixed overlay in it); press to replay. */
+function ResultDemo() {
+  const [round, setRound] = useState(0);
+  const [win, setWin] = useState(true);
+  const tr = (n: number) => n.toLocaleString('tr-TR');
+  return (
+    <div className="grid gap-2">
+      <div className="gk-well relative h-[420px] overflow-hidden" style={{ transform: 'translateZ(0)' }}>
+        <BattleResult key={round} tone={win ? 'win' : 'loss'} title={win ? 'Zafer' : 'Yenilgi'} stars={win ? 2 : 0} starsLabel={win ? '3 yıldızdan 2' : '3 yıldızdan 0'}
+          detail={win ? '%66 yıkım' : '%31 yıkım'}
+          rows={win ? [
+            { art: RESOURCE_ART.alloy, label: 'Alaşım', value: 128_400, format: tr },
+            { art: RESOURCE_ART.crystal, label: 'Kristal', value: 96_250, format: tr },
+            { glyph: 'star', label: 'Kupa', value: 14, format: (n) => `+${String(n)}`, tone: 'good' },
+          ] : [{ glyph: 'star', label: 'Kupa', value: 9, format: (n) => `−${String(n)}`, tone: 'bad' }]}
+          action={{ label: 'Üsse dön', onPress: () => { setRound((n) => n + 1); } }} />
+      </div>
+      <div className="flex justify-center gap-2">
+        <GameButton tone="steel" size="sm" glyph="refresh" onPress={() => { setRound((n) => n + 1); }}>Yeniden</GameButton>
+        <GameButton tone="steel" size="sm" onPress={() => { setWin(!win); setRound((n) => n + 1); }}>{win ? 'Yenilgi' : 'Zafer'}</GameButton>
+      </div>
+    </div>
+  );
+}
+
 /** The pod as a reward screen would hold it; "close again" plays the moment once more. */
 function PodDemo() {
   const [round, setRound] = useState(0);
@@ -888,6 +913,10 @@ function Catalog() {
 
         <Section title="Ödül kapsülü · dokun, aç">
           <PodDemo />
+        </Section>
+
+        <Section title="Savaş sonu · yıldızlar, kazanılanlar">
+          <ResultDemo />
         </Section>
 
         <Section title="Glifler · 32 px ve altı">

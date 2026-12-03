@@ -1,7 +1,7 @@
 import { Suspense, useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ShipType } from '@astera/rules/base2d';
-import { ContextCard, GameButton, StatusChip, UnitBay } from '../game-ui/index.js';
+import { GameButton, StatusChip, UnitBay } from '../game-ui/index.js';
 import { haptic } from '../lib/haptics.js';
 import { playSound } from '../lib/sound.js';
 import { countdown } from '../lib/time.js';
@@ -11,6 +11,8 @@ import { dropAt, endBattle, selectShip, trayOf } from './liveRaid.js';
 import { shipArt } from './kitModels.js';
 import { RedZone, SiegeLayer } from './SiegeLayer.js';
 import { SiegeMotion, fieldItems, fieldKey, liveScore, type SiegeMoment } from './siegeView.js';
+import { outcomeOf } from './outcome.js';
+import { RaidEnd } from './RaidEnd.js';
 import { practiceSession } from './tutorial.js';
 import type { Refusal } from './useBaseCommand.js';
 
@@ -77,14 +79,7 @@ export function PracticeRaidScreen({ onRefused, onDone }: { onRefused: (r: Refus
           )}
         </div>
       )}
-      {over && (
-        <div className="v2-shell__card">
-          <ContextCard tone={stars > 0 ? 'self' : 'hostile'} glyph="pirate" eyebrow={t('base2.tutorial.practice')}
-            title={`${t(stars > 0 ? 'base2.live.victory' : 'base2.live.defeat')} · ${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}`}
-            onDismiss={onDone} dismissLabel={t('base2.live.home')}
-            actions={<GameButton tone="action" heavy glyph="home" onPress={onDone}>{t('base2.live.home')}</GameButton>} />
-        </div>
-      )}
+      {over && <RaidEnd outcome={outcomeOf({ stars, percent: score?.percent ?? 0 })} trophies={false} onDone={onDone} />}
     </div>
   );
 }

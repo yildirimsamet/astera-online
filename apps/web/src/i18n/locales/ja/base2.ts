@@ -192,6 +192,8 @@ export const base2 = {
     },
   },
   live: {
+    starsOf: "3つ中{{stars}}つの星",
+    trophyRow: "トロフィー",
     offer: "獲得可能",
     attack: "攻撃",
     scout: "偵察",
