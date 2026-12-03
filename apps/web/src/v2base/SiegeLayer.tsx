@@ -248,7 +248,7 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame }: {
   );
 }
 
-interface FleetHandle { draw: (units: readonly UnitSprite[], headings: Headings, seconds: number) => void }
+export interface FleetHandle { draw: (units: readonly UnitSprite[], headings: { yaw: (idx: number) => number }, seconds: number) => void }
 interface ChunksHandle { burst: (x: number, z: number) => void }
 
 const PLACE = new THREE.Matrix4();
@@ -257,8 +257,11 @@ const TURN = new THREE.Quaternion();
 const LEAN = new THREE.Euler();
 const SIZE = new THREE.Vector3();
 
-/** Every ship on the field: one instanced draw for each type and side, and one for their shadows. */
-function Fleet({ ref }: { ref: Ref<FleetHandle> }) {
+/**
+ * Every ship on the field: one instanced draw for each type and side, and one for their shadows.
+ * `lift` is how high they hover, `scale` their size against a flying ship's (parked ships sit low and small).
+ */
+export function Fleet({ ref, lift = SHIP_Y, scale = 1 }: { ref: Ref<FleetHandle>; lift?: number; scale?: number }) {
   const gltf = useLoader(GLTFLoader, FLEET, meshopt);
   const atlas = useLoader(THREE.TextureLoader, ATLAS.space);
   const kinds = useMemo(() => {
@@ -289,14 +292,14 @@ function Fleet({ ref }: { ref: Ref<FleetHandle> }) {
         const kind = byKey.get(`${u.ship}:${u.team}`);
         const i = count.get(`${u.ship}:${u.team}`) ?? 0;
         if (!kind || i >= MOST) continue;
-        const size = SHIP_SIZE[u.ship] * (u.faded ? 0.85 : 1);
-        const bob = Math.sin(seconds * 2.4 + u.idx * 1.7) * 0.1;
+        const size = SHIP_SIZE[u.ship] * scale * (u.faded ? 0.85 : 1);
+        const bob = Math.sin(seconds * 2.4 + u.idx * 1.7) * 0.1 * scale;
         TURN.setFromEuler(LEAN.set(0, headings.yaw(u.idx), Math.sin(seconds * 1.6 + u.idx) * 0.06));
-        PLACE.compose(AT.set(u.x - HALF, SHIP_Y + bob, u.y - HALF), TURN, SIZE.set(size, size, size)).multiply(kind.mesh.matrixWorld);
+        PLACE.compose(AT.set(u.x - HALF, lift + bob, u.y - HALF), TURN, SIZE.set(size, size, size)).multiply(kind.mesh.matrixWorld);
         kind.im.setMatrixAt(i, PLACE);
         count.set(kind.key, i + 1);
         if (shade.current && n < MOST) {
-          PLACE.makeRotationX(-Math.PI / 2).scale(SIZE.set(size * 0.42, size * 0.42, 1)).setPosition(u.x - HALF + 0.5, 0.06, u.y - HALF - 0.4);
+          PLACE.makeRotationX(-Math.PI / 2).scale(SIZE.set(size * 0.42, size * 0.42, 1)).setPosition(u.x - HALF + lift / 3, 0.06, u.y - HALF - lift / 3.75);
           shade.current.setMatrixAt(n++, PLACE);
         }
       }

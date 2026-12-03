@@ -43,6 +43,8 @@ import { marksOf } from './siteModel.js';
 import { useBaseCommand, type Refusal } from './useBaseCommand.js';
 import { InfoSheet } from './InfoSheet.js';
 import { MachineLayer } from './MachineLayer.js';
+import { ParkedFleet } from './ParkedFleet.js';
+import { parkedShips } from './parkedModel.js';
 import { useRaised } from './useRaised.js';
 import { machinesOf, popStretch, selectHop, workMotion } from './machines.js';
 import { flyResource } from './flyResource.js';
@@ -268,6 +270,7 @@ export function V2Shell() {
   }
   const lesson = tutorialOn() ? tutorialStep(settled, flags) : null;
   const flyable = readyArmy(settled);
+  const parked = parkedShips(shown, settled.army, flyable);
   const calm = !draft && !placing && !card && !armyTab && !shopOpen && !raidOpen && !logOpen && !buildersOpen && !story;
   const markType = calm && lesson ? LESSON_MARK[lesson] : null;
   const marked = markType ? items.find((i) => i.type === markType) ?? null : null;
@@ -291,6 +294,7 @@ export function V2Shell() {
         if (hit) { playSound('tap'); haptic('tap'); setPicked({ id: hit.id, at: performance.now() }); }
         setSelectedId(hit?.id ?? null);
       }}>
+        {parked.length > 0 && <Suspense fallback={null}><ParkedFleet parked={parked} /></Suspense>}
         {!ghost && !draft && <Suspense fallback={null}><MachineLayer raised={raised} machines={machines} marks={marks} ready={ready} items={items} now={now} onCollect={collect}
           title={selected ? { item: selected, name: t(`base2.items.${itemKey(selected.type)}`), level: selected.level > 0 ? t('base2.card.level', { level: selected.level }) : null } : null} /></Suspense>}
       </BaseScene>

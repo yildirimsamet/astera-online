@@ -16,7 +16,7 @@ Durum: ✅ var · ◐ eksik · ✗ yok → Yapılacak: ne ve nasıl.
 | 7 | Hangi bina gelişiyor, ne kadar kaldı? | Bina üstünde süre + çubuk, iskele, işçi çekiç vurur | Çubuk + süre | Çubuk + süre | ◐ dron kaynak yapar + süre + son 10 sn (5.8b); boyalı iskele kuyrukta | Boyalı iskele + uçan dron + kaynak kıvılcımı; süre etiketi; son 10 sn vurgulu |
 | 8 | Neyi yükseltebilirim? | Panelde önerilenler | Bina üstünde yukarı ok | "Upgrade" işareti | ✅ en iyi 3 binada yeşil ok (5.8b) | Boş dron varken en iyi 3 öneride küçük yeşil ok; panelde hepsi |
 | 9 | Tersane/Laboratuvar boş mu? | Üstünde "zzz" | Boş kuyruk simgesi | – | ✅ "Boşta" işareti (5.8b) | "Boşta" etiketi; çalışırken süre çubuğu + gemi/araştırma resmi |
-| 10 | Ordum hazır mı? | Kamplarda asker görünür | Yürüyüş kuyruğu | Çıkarma gemileri dolu/boş | ◐ SALDIR'da "Ordu 40/135" (5.8c) | Hangar pistinde gemi resmi; SALDIR düğmesinde ordu doluluğu (40/80) |
+| 10 | Ordum hazır mı? | Kamplarda asker görünür | Yürüyüş kuyruğu | Çıkarma gemileri dolu/boş | ✅ hangarın iniş çemberlerinde ordu doluluğu kadar gemi (5.8j); SALDIR'da "Ordu 67/135" (5.8c) | Hangar pistinde gemi resmi; SALDIR düğmesinde ordu doluluğu (40/80) |
 | 11 | Kalkan/saldırı altında mıyım? | Kalkan sayacı | – | – | ✅ rozet + alarm | – |
 | 12 | Mağazada alabileceğim var mı? | Sayılı rozet | Kırmızı nokta | Kırmızı nokta | ✅ kurulabilir sayısı (5.8b) | MAĞAZA düğmesinde kurulabilir bina sayısı |
 | 13 | Ben yokken ne oldu? | Savunma günlüğü rozeti | Posta | Harita | ✅ okunmamış savunma sayısı (5.8c) | Günlük düğmesinde okunmamış savunma sayısı |
