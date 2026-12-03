@@ -64,16 +64,16 @@ async function main(): Promise<void> {
     if (galaxyEventMomentsScheduled > 0) {
       log.info({ galaxyEventMomentsScheduled }, 'scheduled missing galaxy-event moments');
     }
-    const asteroidHoursScheduled = await ensureAsteroidHourEvents(db, systemClock.now());
-    if (asteroidHoursScheduled > 0) {
-      log.info({ asteroidHoursScheduled }, 'scheduled missing asteroid hours');
-    }
     const neutralCensusesScheduled = await ensureNeutralCensusEvents(db, systemClock.now());
     if (neutralCensusesScheduled > 0) {
       log.info({ neutralCensusesScheduled }, 'scheduled missing neutral censuses');
     }
   }
   if (env.ROLE === 'worker' || env.ROLE === 'both') {
+    const asteroidHoursScheduled = await ensureAsteroidHourEvents(db, systemClock.now());
+    if (asteroidHoursScheduled > 0) {
+      log.info({ asteroidHoursScheduled }, 'scheduled missing asteroid hours');
+    }
     if (env.FCM_SERVICE_ACCOUNT) {
       setPushTransport(fcmTransport(env.FCM_SERVICE_ACCOUNT, {
         onError: (err: unknown) => { log.error({ err }, 'Bildirim Merkezi push failed'); },

@@ -9,8 +9,8 @@ export const base2 = {
   retry: "Tekrar dene",
   info: {
     open: "Bilgi", next: "Seviye {{level}}", unlocks: "Seviye {{level}} ile gelenler", tiles: "{{n}} kare", units: "{{n}} birim", minutes: "{{n}} dk", from: "Seviye {{level}}",
-    stats: { hp: "Dayanıklılık", dps: "Saniyede hasar", damage: "Patlama hasarı", range: "Menzil", deadZone: "Kör alan", splash: "Etki alanı", perHour: "Saatlik üretim", holds: "İç depo", housing: "Gemi yeri", radarRange: "Uyarı menzili", charges: "Atış hakkı", refill: "Dolum süresi", storage: { ALLOY: "Alaşım kapasitesi", CRYSTAL: "Kristal kapasitesi", DEUTERIUM: "Döteryum kapasitesi" } },
-    notes: { radarWarns: "Sana gelen filoyu menzile girince haber verir", radarSize: "Gelen filonun büyüklüğünü söyler", radarOrigin: "Filonun nereden geldiğini ve içindeki gemileri söyler", batteryNeeds: "Seviye {{for}} için Radar İstasyonu {{level}} gerekir" },
+    stats: { hp: "Dayanıklılık", dps: "Saniyede hasar", damage: "Patlama hasarı", range: "Menzil", deadZone: "Kör alan", splash: "Etki alanı", perHour: "Saatlik üretim", holds: "İç depo", housing: "Gemi yeri", radarRange: "Uyarı menzili", charges: "Atış hakkı", refill: "Dolum süresi", miners: "Kazıcı", storage: { ALLOY: "Alaşım kapasitesi", CRYSTAL: "Kristal kapasitesi", DEUTERIUM: "Döteryum kapasitesi" } },
+    notes: { radarWarns: "Sana gelen filoyu menzile girince haber verir", radarSize: "Gelen filonun büyüklüğünü söyler", radarOrigin: "Filonun nereden geldiğini ve içindeki gemileri söyler", batteryNeeds: "Seviye {{for}} için Radar İstasyonu {{level}} gerekir", dockDerrick: "Kazıcılar iki kat cevher taşır ve yarı yarıya daha hızlı uçar" },
   },
   site: { idle: "Boşta", clearing: "Temizleniyor", raised: "Seviye {{level}}!", collect: "Topla: {{amount}} {{resource}}", full: "Dolu", storageFull: "Depo dolu", building: "Yükseltiliyor", working: "Çalışıyor" },
   builder: { title: "İnşaat", working: "Çalışan dronlar", allIdle: "Bütün dronlar boşta", to: "Seviye {{from}} → {{to}}", first: "Kuruluyor", finish: "Bitir", next: "Sırada ne var?" },
@@ -31,6 +31,7 @@ export const base2 = {
     GARRISON_BAY: "Savunma Hangarı",
     RADAR_STATION: "Radar İstasyonu",
     PROBE_BATTERY: "Sonda Bataryası",
+    MINING_DOCK: "Kazı Rıhtımı",
     ENERGY_WALL: "Enerji Bariyeri",
     BASTION: "Tabya Kulesi",
     HARPOON: "Zıpkın Kulesi",

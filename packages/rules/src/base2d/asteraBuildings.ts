@@ -47,12 +47,25 @@ export const PROBE_BATTERY_LEVELS: readonly CocLevel[] = [
   [25_000, 7_200], [100_000, 21_600], [300_000, 43_200], [700_000, 86_400],
 ].map(([cost, seconds], i) => ({ level: i + 1, km: i + 4, cost: cost!, resource: 'ALLOY', seconds: seconds!, hp: 600 + 100 * i }));
 
+/**
+ * THE MINING DOCK (owner 2026-12-03: the miners and the collector in one dock, levelled there). Its level is how
+ * many Prospectors the world holds, and from its third level it does what the old Derrick satellite did (the
+ * Prospectors' hold ×2, their speed ×1.5). Numbers to be calibrated in play.
+ */
+export const MINING_DOCK_LEVELS: readonly CocLevel[] = [
+  [2_000, 600], [20_000, 3_600], [80_000, 14_400], [250_000, 36_000],
+].map(([cost, seconds], i) => ({ level: i + 1, km: i + 2, cost: cost!, resource: 'ALLOY', seconds: seconds!, hp: 600 + 100 * i }));
+const DOCK_CRAFT = [0, 1, 2, 2, 3] as const;
+export const miningDockCraft = (level: number): number => DOCK_CRAFT[Math.max(0, Math.min(level, DOCK_CRAFT.length - 1))] ?? 0;
+export const miningDockDerrick = (level: number): boolean => level >= 3;
+
 /** Astera's own buildings beside the CoC ones: one of each per base, from the Command Center level of its first level. */
 export interface AsteraBuilding { footprint: number; levels: readonly CocLevel[] }
 export const ASTERA_BUILDINGS = {
   GARRISON_BAY: { footprint: GARRISON_BAY_FOOTPRINT, levels: GARRISON_BAY_LEVELS },
   RADAR_STATION: { footprint: 3, levels: RADAR_STATION_LEVELS },
   PROBE_BATTERY: { footprint: 2, levels: PROBE_BATTERY_LEVELS },
+  MINING_DOCK: { footprint: 3, levels: MINING_DOCK_LEVELS },
 } as const satisfies Record<string, AsteraBuilding>;
 export type AsteraBuildingId = keyof typeof ASTERA_BUILDINGS;
 export const isAsteraBuilding = (type: string): type is AsteraBuildingId => Object.hasOwn(ASTERA_BUILDINGS, type);

@@ -4,6 +4,7 @@ import { and, asc, eq, gt, inArray, isNotNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import {
   asteroidActive,
+  baseApplies,
   claimOre,
   hasFault,
   interceptAsteroid,
@@ -29,6 +30,7 @@ import {
   visualLeg,
   worldRadius,
   type AsteroidSpec,
+  type Resources,
   type SatelliteSet,
   type Vec3,
   orbitDiscoveredAt,
@@ -41,6 +43,7 @@ import { applySpawnGate } from './spawnGateRead.js';
 import { assertFreeBay } from './flight.js';
 import { takeHomeHealth } from './homeHealth.js';
 import { landHpShips } from './shipDamage.js';
+import { landOnBase } from './v2/homecoming.js';
 import {
   assertSeasonOpenThrough,
   assertWorldOperational,
@@ -1064,6 +1067,69 @@ export async function landRunLocked(
 }
 
 /**
+ * ORE COMES HOME INTO THE WORKS, NOT INTO STORAGE. D31.
+ *
+ * Measured with the real interception solver, one Prospector returns 589/h and
+ * about eleven craft lift the galaxy's entire 6,393/h ore supply — with no
+ * exposure of any kind, because mining sets no fleet status and craft in flight
+ * cannot be raided. Income decoupled from the war economy is precisely what
+ * emptied OGame's PvP layer through expeditions, and it was doing the same here.
+ *
+ * Landing it in the works fixes three things at once, all with rules that already
+ * exist:
+ *
+ *   · THROUGHPUT RE-COUPLES TO THE PLANET. What you can absorb between
+ *     collections is `collectorCap`, which scales with the Refinery and the
+ *     Extractor — not with how many craft you own.
+ *   · MINED ORE BECOMES RAIDABLE at `COMBAT.lootBufferShare`, and the vault does
+ *     not cover the works at all. A miner is finally a target.
+ *   · IT HAS TO BE COLLECTED, so a miner takes the same discipline as everyone
+ *     else rather than banking straight to spendable stock.
+ *
+ * D19's race, D24's public mining runs and the telescope's fleet signal are all
+ * untouched.
+ *
+ * THE TWO CEILINGS ARE INDEPENDENT, deliberately. A single shared factor — the
+ * shape `computeLoot` uses for cargo — would throttle the alloy delivery because
+ * the CRYSTAL works were full, and a player whose alloy works were half empty
+ * cannot be told why they lost alloy. The crystal share of a rock runs as high as
+ * 0.65 while the crystal works are roughly a third the size of the alloy ones, so
+ * that case is common rather than exotic. Losing only the pile that had nowhere
+ * to go is both smaller and explainable.
+ */
+async function unloadIntoWorks(tx: Tx, planet: LockedPlanet, mined: Resources): Promise<Resources> {
+  const boost = productionMult(planet.orbit);
+  const roomAlloy = Math.max(
+    0,
+    collectorCap(alloyRate(planet.buildings.REFINERY) * boost) - planet.bufferAlloy,
+  );
+  const roomCrystal = Math.max(
+    0,
+    collectorCap(crystalRate(planet.buildings.EXTRACTOR) * boost) - planet.bufferCrystal,
+  );
+  const roomDeuterium = Math.max(
+    0,
+    deuteriumCollectorCap(
+      deuteriumRate(planet.buildings.DEUTERIUM_PLANT) * boost,
+      crystalRate(planet.buildings.EXTRACTOR) * boost,
+    )
+      - planet.bufferDeuterium,
+  );
+  const gotAlloy = Math.min(mined.alloy, roomAlloy);
+  const gotCrystal = Math.min(mined.crystal, roomCrystal);
+  const gotDeuterium = Math.min(mined.deuterium, roomDeuterium);
+  await saveResources(tx, planet.planetId, {
+    alloy: planet.alloy,
+    crystal: planet.crystal,
+    deuterium: planet.deuterium,
+    bufferAlloy: planet.bufferAlloy + gotAlloy,
+    bufferCrystal: planet.bufferCrystal + gotCrystal,
+    bufferDeuterium: planet.bufferDeuterium + gotDeuterium,
+  });
+  return { alloy: gotAlloy, crystal: gotCrystal, deuterium: gotDeuterium };
+}
+
+/**
  * The squadron gets home and unloads.
  *
  * Ore goes STRAIGHT INTO STORAGE, not into the works: it was mined, not produced,
@@ -1108,67 +1174,10 @@ export async function resolveMiningReturn(
     };
   }
   const planet = await loadLocked(tx, landing.planetId, clock);
-
-  /**
-   * ORE COMES HOME INTO THE WORKS, NOT INTO STORAGE. D31.
-   *
-   * Measured with the real interception solver, one Prospector returns 589/h and
-   * about eleven craft lift the galaxy's entire 6,393/h ore supply — with no
-   * exposure of any kind, because mining sets no fleet status and craft in flight
-   * cannot be raided. Income decoupled from the war economy is precisely what
-   * emptied OGame's PvP layer through expeditions, and it was doing the same here.
-   *
-   * Landing it in the works fixes three things at once, all with rules that already
-   * exist:
-   *
-   *   · THROUGHPUT RE-COUPLES TO THE PLANET. What you can absorb between
-   *     collections is `collectorCap`, which scales with the Refinery and the
-   *     Extractor — not with how many craft you own.
-   *   · MINED ORE BECOMES RAIDABLE at `COMBAT.lootBufferShare`, and the vault does
-   *     not cover the works at all. A miner is finally a target.
-   *   · IT HAS TO BE COLLECTED, so a miner takes the same discipline as everyone
-   *     else rather than banking straight to spendable stock.
-   *
-   * D19's race, D24's public mining runs and the telescope's fleet signal are all
-   * untouched.
-   *
-   * THE TWO CEILINGS ARE INDEPENDENT, deliberately. A single shared factor — the
-   * shape `computeLoot` uses for cargo — would throttle the alloy delivery because
-   * the CRYSTAL works were full, and a player whose alloy works were half empty
-   * cannot be told why they lost alloy. The crystal share of a rock runs as high as
-   * 0.65 while the crystal works are roughly a third the size of the alloy ones, so
-   * that case is common rather than exotic. Losing only the pile that had nowhere
-   * to go is both smaller and explainable.
-   */
-  const boost = productionMult(planet.orbit);
-  const roomAlloy = Math.max(
-    0,
-    collectorCap(alloyRate(planet.buildings.REFINERY) * boost) - planet.bufferAlloy,
-  );
-  const roomCrystal = Math.max(
-    0,
-    collectorCap(crystalRate(planet.buildings.EXTRACTOR) * boost) - planet.bufferCrystal,
-  );
-  const roomDeuterium = Math.max(
-    0,
-    deuteriumCollectorCap(
-      deuteriumRate(planet.buildings.DEUTERIUM_PLANT) * boost,
-      crystalRate(planet.buildings.EXTRACTOR) * boost,
-    )
-      - planet.bufferDeuterium,
-  );
-  const gotAlloy = Math.min(run.minedAlloy, roomAlloy);
-  const gotCrystal = Math.min(run.minedCrystal, roomCrystal);
-  const gotDeuterium = Math.min(run.minedDeuterium, roomDeuterium);
-
-  await saveResources(tx, landing.planetId, {
-    alloy: planet.alloy,
-    crystal: planet.crystal,
-    deuterium: planet.deuterium,
-    bufferAlloy: planet.bufferAlloy + gotAlloy,
-    bufferCrystal: planet.bufferCrystal + gotCrystal,
-    bufferDeuterium: planet.bufferDeuterium + gotDeuterium,
-  });
+  // On a base the storages take it at once (CoC: what has no room is lost); the old works are not running there.
+  const delivered = baseApplies(planet.rulesetVersion)
+    ? await landOnBase(tx, landing.planetId, {}, null, mined, planet.now)
+    : await unloadIntoWorks(tx, planet, mined);
 
   // The craft rejoin the garrison, and their in-flight row goes away. Read the
   // home count fresh rather than trusting the launch-time figure: other runs may
@@ -1186,11 +1195,11 @@ export async function resolveMiningReturn(
     craft: run.craft,
     planetId: landing.planetId,
     playerId: landing.playerId,
-    delivered: { alloy: gotAlloy, crystal: gotCrystal, deuterium: gotDeuterium },
+    delivered,
     wasted: {
-      alloy: run.minedAlloy - gotAlloy,
-      crystal: run.minedCrystal - gotCrystal,
-      deuterium: run.minedDeuterium - gotDeuterium,
+      alloy: mined.alloy - delivered.alloy,
+      crystal: mined.crystal - delivered.crystal,
+      deuterium: mined.deuterium - delivered.deuterium,
     },
   };
 }

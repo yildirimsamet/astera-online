@@ -152,6 +152,7 @@ export const fleetPage = {
   recallHome: "Daheim in {{time}}",
   recalling: "Kehrt um…",
   emptyAir: "Nichts in der Luft. Tippe in der Galaxie auf eine Welt, einen Felsen oder einen Piraten, um Schiffe zu senden.",
+  emptyAirBase: "Nichts in der Luft. Tippe in der Galaxie auf eine Welt oder einen Felsen, um Schiffe zu senden.",
   focusWorld: "{{world}} in der Galaxie zeigen",
   shipsHome_one: "{{count}} Schiff daheim",
   shipsHome_other: "{{count}} Schiffe daheim",

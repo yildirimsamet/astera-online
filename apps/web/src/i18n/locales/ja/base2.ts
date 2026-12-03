@@ -9,8 +9,8 @@ export const base2 = {
   retry: "再試行",
   info: {
     open: "情報", next: "レベル{{level}}", unlocks: "レベル{{level}}で解放", tiles: "{{n}}マス", units: "{{n}}ユニット", minutes: "{{n}}分", from: "レベル{{level}}",
-    stats: { hp: "耐久力", dps: "毎秒ダメージ", damage: "爆発ダメージ", range: "射程", deadZone: "死角", splash: "効果範囲", perHour: "毎時生産量", holds: "貯蔵量", housing: "艦船枠", radarRange: "警戒範囲", charges: "迎撃回数", refill: "再装填時間", storage: { ALLOY: "合金容量", CRYSTAL: "クリスタル容量", DEUTERIUM: "重水素容量" } },
-    notes: { radarWarns: "あなたに向かう艦隊が範囲に入ると知らせる", radarSize: "接近する艦隊の規模がわかる", radarOrigin: "艦隊の出発地と艦の編成がわかる", batteryNeeds: "レベル{{for}}にはレーダー基地{{level}}が必要" },
+    stats: { hp: "耐久力", dps: "毎秒ダメージ", damage: "爆発ダメージ", range: "射程", deadZone: "死角", splash: "効果範囲", perHour: "毎時生産量", holds: "貯蔵量", housing: "艦船枠", radarRange: "警戒範囲", charges: "迎撃回数", refill: "再装填時間", miners: "プロスペクター数", storage: { ALLOY: "合金容量", CRYSTAL: "クリスタル容量", DEUTERIUM: "重水素容量" } },
+    notes: { radarWarns: "あなたに向かう艦隊が範囲に入ると知らせる", radarSize: "接近する艦隊の規模がわかる", radarOrigin: "艦隊の出発地と艦の編成がわかる", batteryNeeds: "レベル{{for}}にはレーダー基地{{level}}が必要", dockDerrick: "プロスペクターの積載量が2倍、速度が1.5倍になる" },
   },
   site: { idle: "待機中", clearing: "撤去中", raised: "レベル{{level}}!", collect: "{{resource}}を{{amount}}回収", full: "満杯", storageFull: "倉庫満杯", building: "強化中", working: "稼働中" },
   builder: { title: "建設", working: "作業中のドローン", allIdle: "すべてのドローンが待機中", to: "レベル{{from}} → {{to}}", first: "建設中", finish: "完了する", next: "次は？" },
@@ -31,6 +31,7 @@ export const base2 = {
     GARRISON_BAY: "守備隊格納庫",
     RADAR_STATION: "レーダー基地",
     PROBE_BATTERY: "プローブ防衛砲台",
+    MINING_DOCK: "採掘ドック",
     ENERGY_WALL: "エネルギー障壁",
     BASTION: "砦タワー",
     HARPOON: "ハープーンタワー",

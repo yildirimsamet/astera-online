@@ -9,8 +9,8 @@ export const base2 = {
   retry: "Réessayer",
   info: {
     open: "Infos", next: "Niveau {{level}}", unlocks: "Nouveautés du niveau {{level}}", tiles: "{{n}} cases", units: "{{n}} unités", minutes: "{{n}} min", from: "Niveau {{level}}",
-    stats: { hp: "Résistance", dps: "Dégâts par seconde", damage: "Dégâts d'explosion", range: "Portée", deadZone: "Zone aveugle", splash: "Zone d'effet", perHour: "Production par heure", holds: "Contient", housing: "Places de vaisseaux", radarRange: "Portée d’alerte", charges: "Tirs", refill: "Recharge", storage: { ALLOY: "Capacité d'alliage", CRYSTAL: "Capacité de cristal", DEUTERIUM: "Capacité de deutérium" } },
-    notes: { radarWarns: "T’avertit quand une flotte qui vient vers toi entre dans sa portée", radarSize: "Indique la taille d’une flotte en approche", radarOrigin: "Indique d’où vient une flotte et quels vaisseaux elle transporte", batteryNeeds: "Le niveau {{for}} demande la station radar {{level}}" },
+    stats: { hp: "Résistance", dps: "Dégâts par seconde", damage: "Dégâts d'explosion", range: "Portée", deadZone: "Zone aveugle", splash: "Zone d'effet", perHour: "Production par heure", holds: "Contient", housing: "Places de vaisseaux", radarRange: "Portée d’alerte", charges: "Tirs", refill: "Recharge", miners: "Prospecteurs", storage: { ALLOY: "Capacité d'alliage", CRYSTAL: "Capacité de cristal", DEUTERIUM: "Capacité de deutérium" } },
+    notes: { radarWarns: "T’avertit quand une flotte qui vient vers toi entre dans sa portée", radarSize: "Indique la taille d’une flotte en approche", radarOrigin: "Indique d’où vient une flotte et quels vaisseaux elle transporte", batteryNeeds: "Le niveau {{for}} demande la station radar {{level}}", dockDerrick: "Les prospecteurs portent deux fois plus de minerai et volent une fois et demie plus vite" },
   },
   site: { idle: "Libre", clearing: "Dégagement", raised: "Niveau {{level}} !", collect: "Récolter {{amount}} {{resource}}", full: "Plein", storageFull: "Réserve pleine", building: "Amélioration", working: "En cours" },
   builder: { title: "Construction", working: "Drones au travail", allIdle: "Tous les drones sont libres", to: "Niveau {{from}} → {{to}}", first: "En construction", finish: "Terminer", next: "Et ensuite ?" },
@@ -31,6 +31,7 @@ export const base2 = {
     GARRISON_BAY: "Hangar de garnison",
     RADAR_STATION: "Station radar",
     PROBE_BATTERY: "Batterie anti-sondes",
+    MINING_DOCK: "Quai minier",
     ENERGY_WALL: "Barrière d’énergie",
     BASTION: "Tour bastion",
     HARPOON: "Tour harpon",

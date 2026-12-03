@@ -152,6 +152,7 @@ export const fleetPage = {
   recallHome: "Retour dans {{time}}",
   recalling: "Demi-tour…",
   emptyAir: "Rien en vol. Touche un monde, un astéroïde ou un pirate dans la galaxie pour envoyer des vaisseaux.",
+  emptyAirBase: "Rien en vol. Touche un monde ou un astéroïde dans la galaxie pour envoyer des vaisseaux.",
   focusWorld: "Afficher {{world}} dans la galaxie",
   shipsHome_one: "{{count}} vaisseau à quai",
   shipsHome_other: "{{count}} vaisseaux à quai",

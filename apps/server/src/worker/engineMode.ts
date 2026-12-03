@@ -5,4 +5,4 @@ import type { EventRow } from './queue.js';
  * a v1 kind added later can never start running under v2 by being forgotten. Each is added as its
  * mechanic is bound to the base (notebook §11). A v1 event left in the table is never claimed: it stays pending.
  */
-export const V2_EVENT_KINDS: readonly EventRow['kind'][] = ['base_due', 'mission_arrival', 'radar_warning'];
+export const V2_EVENT_KINDS: readonly EventRow['kind'][] = ['base_due', 'mission_arrival', 'radar_warning', 'asteroid_hour', 'mining_arrival', 'mining_return'];

@@ -1,12 +1,12 @@
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
-import { baseDueAt, commandCenterLevel, probeReport, settleDoc, starterBase, type BaseDoc, type ProbeReport } from '@astera/rules/base2d';
+import { baseDueAt, commandCenterLevel, miningDockCraft, miningDockDerrick, probeReport, settleDoc, starterBase, type BaseDoc, type ProbeReport } from '@astera/rules/base2d';
 import type { Clock } from '../../clock.js';
 import type { Db, Tx } from '../../db/client.js';
 import { planets, scheduledEvents, v2Bases, v2GemLedger } from '../../db/schema.js';
 import { publish } from '../../stream/bus.js';
 import { schedule } from '../../worker/queue.js';
 import { writeInstalled } from '../buildQueue.js';
-import { GameError, setBuildingLevel } from '../planet.js';
+import { GameError, addUnits, setBuildingLevel, totalUnitsOf } from '../planet.js';
 import { setProbeBatteryLevel } from '../probeDefence.js';
 import { enemyInOrbit } from './raidRules.js';
 import { seatCommander } from './seat.js';
@@ -106,6 +106,7 @@ export async function saveBase(tx: Tx, row: BaseRow, doc: BaseDoc, now: Date, se
   if (!saved) throw new Error('v2 base vanished on write');
   if (km !== row.km) await setBuildingLevel(tx, row.planetId, 'CORE', km);
   await writeSensors(tx, row, doc, now);
+  await writeDock(tx, row, doc);
   await tx.delete(scheduledEvents).where(and(eq(scheduledEvents.refId, row.planetId), eq(scheduledEvents.kind, 'base_due'), eq(scheduledEvents.status, 'pending')));
   const due = baseDueAt(doc);
   if (due !== null) await schedule(tx, { seasonId: row.home.seasonId, kind: 'base_due', refId: row.planetId, resolveAt: new Date(due) });
@@ -127,6 +128,15 @@ async function writeSensors(tx: Tx, row: BaseRow, doc: BaseDoc, now: Date): Prom
   }
   const battery = topLevel(doc.econ.buildings, 'PROBE_BATTERY');
   if (battery !== topLevel(row.doc.econ.buildings, 'PROBE_BATTERY')) await setProbeBatteryLevel(tx, row.planetId, battery, now);
+}
+
+/** The Mining Dock's craft, at home or away, are never fewer than its level holds; from level 3 its Derrick stands too. */
+async function writeDock(tx: Tx, row: BaseRow, doc: BaseDoc): Promise<void> {
+  const level = topLevel(doc.econ.buildings, 'MINING_DOCK');
+  if (level === topLevel(row.doc.econ.buildings, 'MINING_DOCK')) return;
+  const missing = miningDockCraft(level) - ((await totalUnitsOf(tx, row.planetId)).PROSPECTOR ?? 0);
+  if (missing > 0) await addUnits(tx, row.planetId, { PROSPECTOR: missing });
+  if (miningDockDerrick(level)) await writeInstalled(tx, row.planetId, 'DERRICK', 1);
 }
 
 /**

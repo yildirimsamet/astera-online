@@ -9,8 +9,8 @@ export const base2 = {
   retry: "Erneut versuchen",
   info: {
     open: "Info", next: "Stufe {{level}}", unlocks: "Neu mit Stufe {{level}}", tiles: "{{n}} Felder", units: "{{n}} Einheiten", minutes: "{{n}} Min.", from: "Stufe {{level}}",
-    stats: { hp: "Haltbarkeit", dps: "Schaden pro Sekunde", damage: "Explosionsschaden", range: "Reichweite", deadZone: "Toter Bereich", splash: "Wirkungsbereich", perHour: "Produktion pro Stunde", holds: "Fasst", housing: "Schiffsplätze", radarRange: "Warnreichweite", charges: "Schüsse", refill: "Nachladezeit", storage: { ALLOY: "Legierungskapazität", CRYSTAL: "Kristallkapazität", DEUTERIUM: "Deuteriumkapazität" } },
-    notes: { radarWarns: "Warnt dich, wenn eine Flotte auf dem Weg zu dir in Reichweite kommt", radarSize: "Zeigt, wie groß eine anrückende Flotte ist", radarOrigin: "Zeigt, woher eine Flotte kommt und welche Schiffe sie trägt", batteryNeeds: "Stufe {{for}} braucht Radarstation {{level}}" },
+    stats: { hp: "Haltbarkeit", dps: "Schaden pro Sekunde", damage: "Explosionsschaden", range: "Reichweite", deadZone: "Toter Bereich", splash: "Wirkungsbereich", perHour: "Produktion pro Stunde", holds: "Fasst", housing: "Schiffsplätze", radarRange: "Warnreichweite", charges: "Schüsse", refill: "Nachladezeit", miners: "Prospektoren", storage: { ALLOY: "Legierungskapazität", CRYSTAL: "Kristallkapazität", DEUTERIUM: "Deuteriumkapazität" } },
+    notes: { radarWarns: "Warnt dich, wenn eine Flotte auf dem Weg zu dir in Reichweite kommt", radarSize: "Zeigt, wie groß eine anrückende Flotte ist", radarOrigin: "Zeigt, woher eine Flotte kommt und welche Schiffe sie trägt", batteryNeeds: "Stufe {{for}} braucht Radarstation {{level}}", dockDerrick: "Prospektoren tragen doppelt so viel Erz und fliegen anderthalbmal so schnell" },
   },
   site: { idle: "Frei", clearing: "Wird geräumt", raised: "Stufe {{level}}!", collect: "{{amount}} {{resource}} einsammeln", full: "Voll", storageFull: "Lager voll", building: "Ausbau", working: "In Arbeit" },
   builder: { title: "Bau", working: "Drohnen im Einsatz", allIdle: "Alle Drohnen sind frei", to: "Stufe {{from}} → {{to}}", first: "Wird gebaut", finish: "Fertigstellen", next: "Was kommt als Nächstes?" },
@@ -31,6 +31,7 @@ export const base2 = {
     GARRISON_BAY: "Garnisonshangar",
     RADAR_STATION: "Radarstation",
     PROBE_BATTERY: "Sondenbatterie",
+    MINING_DOCK: "Bergbaudock",
     ENERGY_WALL: "Energiebarriere",
     BASTION: "Bastionsturm",
     HARPOON: "Harpunenturm",

@@ -152,6 +152,7 @@ export const fleetPage = {
   recallHome: "Eve dönüş {{time}}",
   recalling: "Dönüyor…",
   emptyAir: "Havada bir şey yok. Gemi göndermek için galakside bir dünyaya, kayaya ya da korsana dokun.",
+  emptyAirBase: "Havada bir şey yok. Gemi göndermek için galakside bir dünyaya ya da kayaya dokun.",
   focusWorld: "{{world}} gezegenini galakside göster",
   shipsHome_one: "Evde {{count}} gemi",
   shipsHome_other: "Evde {{count}} gemi",

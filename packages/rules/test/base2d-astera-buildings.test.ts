@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { INTEL, PROBE_DEFENCE } from '../src/index.js';
-import { ASTERA_BUILDINGS, footprintOf, isAsteraBuilding, isBaseItemType, levelsOf, limitAt, needsFor, startUpgrade, templateBase, topLevelAt, type BaseState } from '../src/base2d/index.js';
+import { ASTERA_BUILDINGS, footprintOf, isAsteraBuilding, isBaseItemType, levelsOf, limitAt, miningDockCraft, miningDockDerrick, needsFor, startUpgrade, templateBase, topLevelAt, type BaseState } from '../src/base2d/index.js';
 import { createSiege } from '../src/siege2d/index.js';
 
 /**
@@ -63,5 +63,25 @@ describe('the Probe Battery asks for its radar', () => {
     expect(needsFor('RADAR_STATION', 1)).toBeNull();
     expect(startUpgrade(state(2), 'pb', 0)).toEqual({ ok: false, code: 'NEEDS_BUILDING' });
     expect(startUpgrade(state(3), 'pb', 0).ok).toBe(true);
+  });
+});
+
+/**
+ * v2 G7a (owner 2026-12-03: miners and the collector in one dock). The Mining Dock holds the world's Prospectors and,
+ * from its third level, does what the old Derrick satellite did (its hold and its speed).
+ */
+describe('the Mining Dock', () => {
+  it('is an Astera building from KM 2, its craft rising with its level, the Derrick from level 3', () => {
+    expect(isAsteraBuilding('MINING_DOCK')).toBe(true);
+    expect(limitAt('MINING_DOCK', 1)).toBe(0);
+    expect(limitAt('MINING_DOCK', 2)).toBe(1);
+    expect(levelsOf('MINING_DOCK').map((l) => l.km)).toEqual([2, 3, 4, 5]);
+    expect([1, 2, 3, 4].map(miningDockCraft)).toEqual([1, 2, 2, 3]);
+    expect(miningDockCraft(0)).toBe(0);
+    expect([2, 3].map(miningDockDerrick)).toEqual([false, true]);
+  });
+
+  it('a ready base holds one', () => {
+    expect(templateBase(5, 3).filter((i) => i.type === 'MINING_DOCK')).toHaveLength(1);
   });
 });

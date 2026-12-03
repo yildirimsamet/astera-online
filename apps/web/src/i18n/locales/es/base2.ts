@@ -9,8 +9,8 @@ export const base2 = {
   retry: "Reintentar",
   info: {
     open: "Info", next: "Nivel {{level}}", unlocks: "Novedades del nivel {{level}}", tiles: "{{n}} casillas", units: "{{n}} unidades", minutes: "{{n}} min", from: "Nivel {{level}}",
-    stats: { hp: "Resistencia", dps: "Daño por segundo", damage: "Daño de explosión", range: "Alcance", deadZone: "Zona ciega", splash: "Área de efecto", perHour: "Producción por hora", holds: "Almacena", housing: "Espacio de naves", radarRange: "Alcance de alerta", charges: "Disparos", refill: "Recarga", storage: { ALLOY: "Capacidad de aleación", CRYSTAL: "Capacidad de cristal", DEUTERIUM: "Capacidad de deuterio" } },
-    notes: { radarWarns: "Te avisa cuando una flota que viene hacia ti entra en su alcance", radarSize: "Indica el tamaño de una flota que se acerca", radarOrigin: "Indica de dónde viene una flota y qué naves lleva", batteryNeeds: "El nivel {{for}} necesita la estación de radar {{level}}" },
+    stats: { hp: "Resistencia", dps: "Daño por segundo", damage: "Daño de explosión", range: "Alcance", deadZone: "Zona ciega", splash: "Área de efecto", perHour: "Producción por hora", holds: "Almacena", housing: "Espacio de naves", radarRange: "Alcance de alerta", charges: "Disparos", refill: "Recarga", miners: "Prospectores", storage: { ALLOY: "Capacidad de aleación", CRYSTAL: "Capacidad de cristal", DEUTERIUM: "Capacidad de deuterio" } },
+    notes: { radarWarns: "Te avisa cuando una flota que viene hacia ti entra en su alcance", radarSize: "Indica el tamaño de una flota que se acerca", radarOrigin: "Indica de dónde viene una flota y qué naves lleva", batteryNeeds: "El nivel {{for}} necesita la estación de radar {{level}}", dockDerrick: "Los prospectores llevan el doble de mineral y vuelan una vez y media más rápido" },
   },
   site: { idle: "Libre", clearing: "Despejando", raised: "¡Nivel {{level}}!", collect: "Recoger {{amount}} de {{resource}}", full: "Lleno", storageFull: "Almacén lleno", building: "Mejorando", working: "En marcha" },
   builder: { title: "Construcción", working: "Drones trabajando", allIdle: "Todos los drones están libres", to: "Nivel {{from}} → {{to}}", first: "En construcción", finish: "Terminar", next: "¿Qué sigue?" },
@@ -31,6 +31,7 @@ export const base2 = {
     GARRISON_BAY: "Hangar de guarnición",
     RADAR_STATION: "Estación de radar",
     PROBE_BATTERY: "Batería antisondas",
+    MINING_DOCK: "Muelle minero",
     ENERGY_WALL: "Barrera de energía",
     BASTION: "Torre bastión",
     HARPOON: "Torre arpón",

@@ -2,18 +2,18 @@ import type { TFunction } from 'i18next';
 import type { GlyphId } from '../game-ui/index.js';
 import { full } from '../lib/format.js';
 import { PROBE_DEFENCE, radarRange, radarRevealsOrigin, radarRevealsSize } from '@astera/rules';
-import { ASTERA_BUILDINGS, COC_BUILDINGS, COC_TRAPS, collectorResource, isAsteraBuilding, isBaseItemType, isTrap, levelsOf, limitAt, needsFor, type BaseItemType, type StoredResource } from '@astera/rules/base2d';
+import { ASTERA_BUILDINGS, COC_BUILDINGS, COC_TRAPS, collectorResource, isAsteraBuilding, isBaseItemType, isTrap, levelsOf, limitAt, miningDockCraft, miningDockDerrick, needsFor, type BaseItemType, type StoredResource } from '@astera/rules/base2d';
 
 /**
  * A BUILDING'S INFORMATION (notebook 5.6): what it does at this level, what the next one changes
  * (`next` null: nothing changes, or there is no next level), and what a Command Center level unlocks.
  * Distances are in tiles.
  */
-export type StatId = 'hp' | 'dps' | 'damage' | 'range' | 'deadZone' | 'splash' | 'perHour' | 'holds' | 'housing' | 'radarRange' | 'charges' | 'refill' | `storage.${StoredResource}`;
+export type StatId = 'hp' | 'dps' | 'damage' | 'range' | 'deadZone' | 'splash' | 'perHour' | 'holds' | 'housing' | 'radarRange' | 'charges' | 'refill' | 'miners' | `storage.${StoredResource}`;
 /** `max`: at the last level, for the bar it is drawn on. */
 export interface Stat { id: StatId; now: number; next: number | null; max: number; resource?: StoredResource }
 /** A line of what a level does that is not a number; `level`: the level that brings it, when this one has not yet. */
-export interface Note { key: 'radarWarns' | 'radarSize' | 'radarOrigin' | 'batteryNeeds'; level?: number; params?: Record<string, number> }
+export interface Note { key: 'radarWarns' | 'radarSize' | 'radarOrigin' | 'batteryNeeds' | 'dockDerrick'; level?: number; params?: Record<string, number> }
 export interface Info { level: number; nextLevel: number | null; stats: Stat[]; notes: Note[]; unlocks: { type: BaseItemType; more: number }[] }
 
 const RESOURCES = ['ALLOY', 'CRYSTAL', 'DEUTERIUM'] as const;
@@ -62,6 +62,10 @@ export function infoOf(type: BaseItemType, level: number): Info {
     const needs = needsFor(type, next ? level + 1 : level);
     if (needs) notes.push({ key: 'batteryNeeds', params: { level: needs.level, for: next ? level + 1 : level } });
   }
+  if (type === 'MINING_DOCK') {
+    add('miners', miningDockCraft(level), next ? miningDockCraft(level + 1) : undefined, miningDockCraft(top));
+    notes.push(miningDockDerrick(level) ? { key: 'dockDerrick' } : { key: 'dockDerrick', level: levels.findIndex((_, i) => miningDockDerrick(i + 1)) + 1 });
+  }
   const unlocks = type === 'COMMAND_CENTER' && next
     ? Object.keys({ ...COC_BUILDINGS, ...COC_TRAPS, ...ASTERA_BUILDINGS }).filter(isBaseItemType)
       .flatMap((t) => { const more = limitAt(t, level + 1) - limitAt(t, level); return more > 0 ? [{ type: t, more }] : []; })
@@ -70,7 +74,7 @@ export function infoOf(type: BaseItemType, level: number): Info {
 }
 
 /** The number a building is raised for, in order: what it makes, keeps, houses, hurts, then how much it takes. */
-const HEADLINE: readonly StatId[] = ['perHour', 'storage.ALLOY', 'storage.CRYSTAL', 'storage.DEUTERIUM', 'housing', 'dps', 'damage', 'hp'];
+const HEADLINE: readonly StatId[] = ['perHour', 'storage.ALLOY', 'storage.CRYSTAL', 'storage.DEUTERIUM', 'housing', 'miners', 'dps', 'damage', 'hp'];
 
 /** The card's one line: that number now and at the next level; null when the next level changes none of them. */
 export function headlineOf(type: BaseItemType, level: number): Stat | null {
@@ -83,7 +87,7 @@ export function headlineOf(type: BaseItemType, level: number): Stat | null {
 }
 
 /** The mark a number wears when it is not a resource's. */
-export const STAT_GLYPH: Partial<Record<StatId, GlyphId>> = { hp: 'shield', dps: 'attack', damage: 'attack', range: 'target', deadZone: 'target', splash: 'target', housing: 'bay', radarRange: 'eye', charges: 'target', refill: 'clock' };
+export const STAT_GLYPH: Partial<Record<StatId, GlyphId>> = { hp: 'shield', dps: 'attack', damage: 'attack', range: 'target', deadZone: 'target', splash: 'target', housing: 'bay', radarRange: 'eye', charges: 'target', refill: 'clock', miners: 'bay' };
 const TILES: readonly StatId[] = ['range', 'deadZone', 'splash'];
 
 /** A number as a player reads it: distances in tiles. */

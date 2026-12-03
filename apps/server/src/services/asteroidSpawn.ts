@@ -2,6 +2,7 @@ import { and, desc, eq, gt, gte, isNotNull, isNull, lt, lte, sql } from 'drizzle
 import { z } from 'zod';
 import {
   ASTEROID_DYNAMIC,
+  baseApplies,
   currentAsteroidGeneration,
   currentPirateGeneration,
   MULTI_WORLD,
@@ -270,7 +271,8 @@ export async function openAsteroidHour(
       active count, one row: a pirate hour can never disagree with its rock hour
       about who was playing. A season created earlier keeps its derived lane.
     */
-    const pirateLane = season.rulesetVersion >= MULTI_WORLD.dynamicPirateRulesetVersion
+    // Pirates are closed in a base galaxy (owner 2026-12-03) until a fleet battle is bound to them.
+    const pirateLane = season.rulesetVersion >= MULTI_WORLD.dynamicPirateRulesetVersion && !baseApplies(season.rulesetVersion)
       ? planPirateHour({
         activePlayers,
         hourStartsAtMinute: minutesSince(season.startsAt, hourStart),

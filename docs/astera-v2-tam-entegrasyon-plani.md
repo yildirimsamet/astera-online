@@ -575,7 +575,7 @@ Owner durdurdu: üs ve savaş istediği gibi; **galaksi ve öteki v1 mekanikleri
 | G5 | İstemci: Evren → v1 Galaksi → Üs; v1 gezegen kartı ve fırlatma sayfası; v2 diski, `PlanetCard`, `FleetSheet`, basit sonda kalkar | ✅ `ba3b04d9` (kalan: varıştan 1 dk önce bildirim, gemi adları) |
 | **Deneme** | Küre galakside filo uçar, başkası görür, çıkarma açılır → owner oynar | ⏳ |
 | G6 | İstihbarat: teleskop kapanır, bilgisi herkese açık; Radar İstasyonu binası (Uplink şartı yok); Gizlenme kalkar; aynı hedefe sonda 1 dk; Sonda Bataryası savunma binası; sonda raporu üsse göre. Yeni binalar tek `ASTERA_BUILDINGS` tablosundan (GARRISON_BAY dahil) | ✅ G6a `c70b691d` (kamu görüşü, sonda 1 dk, Radar İstasyonu, Sonda Bataryası, `ASTERA_BUILDINGS`) + G6b (sonda raporu üssü okur: ganimet, kuleler, evdeki filo, batarya; kartta Aegis, GÜÇ, kademe bandı, savaş boşluğu, eski ÖY/radyasyon satırları ve İstihbarat'ın teleskop paneli üs oyununda kapalı) |
-| G7 | Binalar: Kazı Rıhtımı (kazıcı + enkaz toplayıcı + Derrick etkisi), Silah Tezgâhı (ÖY + radyasyon), Önleme Rampası, Komutan Hangarı; göktaşı, tüccar, sinyal. G7b: komutan gemisi kahraman (saldırı + savunma) | ⏳ |
+| G7 (G7a ✅) | Binalar: Kazı Rıhtımı (kazıcı + enkaz toplayıcı + Derrick etkisi), Silah Tezgâhı (ÖY + radyasyon), Önleme Rampası, Komutan Hangarı; göktaşı, tüccar, sinyal. G7b: komutan gemisi kahraman (saldırı + savunma) | ⏳ |
 | G8 | Nötr gezegenler: hazır üslü PvE | ⏳ |
 | G9 | Araştırma (laboratuvar 2. sekme), enkaz, kalkan, klan, görevler, Ölüm Yıldızı, radyasyon bombası | ⏳ |
 
@@ -595,3 +595,18 @@ Owner durdurdu: üs ve savaş istediği gibi; **galaksi ve öteki v1 mekanikleri
 - Envanter (v1'de olup üste gelmeyen): Radar → Radar İstasyonu; Sonda Bataryası; Kazıcı (Prospector) + Derrick + Enkaz toplayıcı → Kazı Rıhtımı; ÖY + radyasyon bombası → Silah Tezgâhı; Önleme füzesi → Önleme Rampası; Komutan gemisi → Komutan Hangarı; araştırma ağacı + Beacon → Laboratuvar 2. sekme. Kalkar: Teleskop, Gizlenme, Aegis, Foundry, Uplink.
 - Kalan G5: üs ekranında "düşman yörüngede, düzen kilitli" HUD'u; Ordu sayfasında enkaz + yeniden yapım (REBUILD); varıştan 1 dk önce bildirim; v1 gezegen kartındaki v1 güç satırı; üst çubuktaki "+0" oranları.
 
+
+#### 11.1 Owner listesi 2026-12-03 (akşam) — kaldığın yeri unutma, müsait olunca yap
+Sıra (benim): G7a kaydı → H1–H7 → G7b'den devam.
+| # | Owner'ın isteği | Durum |
+| :-- | :-- | :-- |
+| H1 | Filo hedefin yörüngesinde emir beklerken **galaksi ekranında** savaşı başlatacak modal/düğme yok; üs ekranına geçmek gerekiyor | ⏳ |
+| H2 | Üste çer çöp temizlenince ne kazanıldı belli değil (zümrüt mü, kaç tane); **CoC örnek alınacak** | ⏳ |
+| H3 | Savaşta filolar hep beraber aynı anda hareket edip **aynı anda ateş ediyor**, hepsi aynı hedefe, sağa sola dağılma yok, robot gibi. CoC'nin bu mekaniği (hedef önceliği DEĞİL: dağılma + atış zamanı) incelenecek, gerekirse kodu | ⏳ |
+| H4 | Evren–galaksi–üs geçişleri son derece akıcı, en az takılma; nasıl olur, düşünülecek ve ölçülecek | ⏳ |
+| H5 | Gemi ateş efektleri daha premium; **her geminin kendi rengi, tarzı, ışını** | ⏳ |
+| H6 | Vuruş noktası patlaması (bina, gemi) daha kaliteli; **egzoz alevleri** | ⏳ |
+| H7 | Gemiler Z'de biraz daha yukarıda ya da öyle görünsün (şu an yer birliği gibi) | ⏳ |
+Hepsi: yarı-cosy yarı-agresif, premium sci-fi tarzında.
+
+**G7a notu:** Kazı Rıhtımı kazıcıyı ve Derrick'i v1 tablolarına yazar (`writeDock`); üs galaksisinde asteroit saati açık (`asteroidDynamicFrom`, `asteroid_hour`/`mining_*` v2 kuyruğunda), korsan şeridi kapalı; asteroit keşfi herkese açık (`sensorHistoryForPlayer`); cevher üssün deposuna iner (`landOnBase`). Sayılar v1'den: bir kazıcı 200 cevher, KM 5+ ekonomide küçük kalır → ayarlanacak. Üs savaşları henüz enkaz bırakmıyor.

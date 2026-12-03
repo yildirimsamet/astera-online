@@ -152,6 +152,7 @@ export const fleetPage = {
   recallHome: "En casa en {{time}}",
   recalling: "Volviendo…",
   emptyAir: "Nada en vuelo. Toca un mundo, una roca o un pirata en la galaxia para enviar naves.",
+  emptyAirBase: "Nada en vuelo. Toca un mundo o una roca en la galaxia para enviar naves.",
   focusWorld: "Mostrar {{world}} en la galaxia",
   shipsHome_one: "{{count}} nave en casa",
   shipsHome_other: "{{count}} naves en casa",

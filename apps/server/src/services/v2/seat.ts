@@ -4,6 +4,7 @@ import { starterBase } from '@astera/rules/base2d';
 import type { Tx } from '../../db/client.js';
 import { accounts, buildings, planets, players, seasonCycles, seasons, shards } from '../../db/schema.js';
 import { publishShard } from '../../stream/bus.js';
+import { floorHour, scheduleAsteroidHour } from '../asteroidSpawn.js';
 import { recomputeWealth } from '../planet.js';
 import { planetNameFor } from '../player.js';
 import { galaxyOf } from '../season.js';
@@ -28,9 +29,10 @@ async function openGalaxy(tx: Tx, ordinal: number, now: Date): Promise<{ season:
   const [shard] = await tx.insert(shards).values({ code: shardCodeFor(ordinal), name: shardNameFor(ordinal), ordinal, playerCap: SERVERS.capacity }).returning();
   if (!cycle || !shard) throw new Error('galaxy insert returned nothing');
   const [season] = await tx.insert(seasons).values({
-    shardId: shard.id, cycleId: cycle.id, seed: seedOf(ordinal), status: 'live', startsAt: now, endsAt: cycle.endsAt, tempoStartsAt: now, rulesetVersion: BASE_RULESET_VERSION,
+    shardId: shard.id, cycleId: cycle.id, seed: seedOf(ordinal), status: 'live', startsAt: now, endsAt: cycle.endsAt, tempoStartsAt: now, rulesetVersion: BASE_RULESET_VERSION, asteroidDynamicFrom: now,
   }).returning();
   if (!season) throw new Error('season insert returned nothing');
+  await scheduleAsteroidHour(tx, { seasonId: season.id, hourStartsAt: floorHour(now), resolveAt: now });
   return { season, shard };
 }
 

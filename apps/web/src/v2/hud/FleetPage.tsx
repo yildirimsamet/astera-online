@@ -20,6 +20,7 @@ import { ATMOSPHERE } from '../../ui/atmosphere.js';
 import { useOwnPress } from '../../ui/kit/useOwnPress.js';
 import { ShipHealthInventory } from '../../ui/ShipHealthInventory.js';
 import { Sheet } from '../kit/Sheet.js';
+import { useBaseGame } from '../../v2base/baseGame.js';
 import { FLIGHT_MARK } from './Outline.js';
 
 export type FleetTab = 'air' | 'home' | 'room';
@@ -465,6 +466,8 @@ export function FleetPage({
   aboard = false,
 }: FleetPageProps) {
   const { t } = useTranslation();
+  // In a base season ships stand in the base's Fleet Hangars; the old Hangar's room means nothing there.
+  const onBase = useBaseGame() !== null;
   const active = worlds.find((world) => world.active);
   const threats = flights.filter((item) => item.incoming).length;
   const holding = monuments ? monuments.view.waves.filter((wave) => wave.status === 'HOLD') : [];
@@ -495,7 +498,7 @@ export function FleetPage({
           tabs={[
             { id: 'air', label: flights.length > 0 ? `${t('fleetPage.air')} · ${String(flights.length)}` : t('fleetPage.air'), glyph: { id: 'rocket' } },
             { id: 'home', label: t('fleetPage.home'), glyph: { id: 'home' } },
-            { id: 'room', label: t('fleetPage.hangar'), glyph: { id: 'bay' } },
+            ...(onBase ? [] : [{ id: 'room' as const, label: t('fleetPage.hangar'), glyph: { id: 'bay' as const } }]),
           ]}
           value={tab}
           onChange={onTab}
@@ -504,11 +507,11 @@ export function FleetPage({
           <div className="gk-fleet__gauges">
             {/* Aboard only attacks and outpost raids take a bay; a probe or a Prospector does not (player test B-01). */}
             {bays && <Gauge kind="bays" label={t(aboard ? 'starter.fleetPage.bays' : 'fleetPage.bays')} used={bays.used} total={bays.total} />}
-            {hangar && <Gauge kind="hangar" label={t('fleetPage.hangar')} used={hangar.used} total={hangar.total} />}
+            {hangar && !onBase && <Gauge kind="hangar" label={t('fleetPage.hangar')} used={hangar.used} total={hangar.total} />}
           </div>
         )}
         {tab === 'air' && (flights.length === 0 ? (
-          <p className="gk-fleet__empty gk-well"><Glyph id="rocket" /><span>{t(aboard ? 'starter.fleetPage.emptyAir' : 'fleetPage.emptyAir')}</span></p>
+          <p className="gk-fleet__empty gk-well"><Glyph id="rocket" /><span>{t(onBase ? 'fleetPage.emptyAirBase' : aboard ? 'starter.fleetPage.emptyAir' : 'fleetPage.emptyAir')}</span></p>
         ) : (
           <ul className="gk-tlist">
             {flights.map((item) => (

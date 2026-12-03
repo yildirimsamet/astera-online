@@ -1,5 +1,5 @@
 import { and, eq, isNull } from 'drizzle-orm';
-import { sensorSphere, type SensorEpoch } from '@astera/rules';
+import { PUBLIC_SIGHT_REACH, sensorSphere, sightIsPublic, type SensorEpoch } from '@astera/rules';
 import type { Queryable } from '../db/client.js';
 import { minutesSince } from '../clock.js';
 import { planetFaults, planets, seasons, sensorEpochs } from '../db/schema.js';
@@ -92,6 +92,9 @@ export async function sensorHistoryForPlayer(
   seasonId: string,
   seasonStart?: Date,
 ): Promise<SensorEpoch[]> {
+  const [season] = await db.select({ rulesetVersion: seasons.rulesetVersion }).from(seasons).where(eq(seasons.id, seasonId));
+  // The telescope is closed in a base galaxy (owner 2026-12-03): everything it ever found is public.
+  if (season && sightIsPublic(season.rulesetVersion)) return [{ at: { x: 0, y: 0, z: 0 }, reach: PUBLIC_SIGHT_REACH, startsAt: 0, endsAt: null }];
   const rows = await db
     .select({
       x: sensorEpochs.x,

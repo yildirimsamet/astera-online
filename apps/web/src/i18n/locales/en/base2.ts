@@ -10,8 +10,8 @@ export const base2 = {
   retry: "Try again",
   info: {
     open: "Info", next: "Level {{level}}", unlocks: "New at level {{level}}", tiles: "{{n}} tiles", units: "{{n}} units", minutes: "{{n}} min", from: "Level {{level}}",
-    stats: { hp: "Hit points", dps: "Damage per second", damage: "Blast damage", range: "Range", deadZone: "Blind area", splash: "Blast area", perHour: "Output per hour", holds: "Holds", housing: "Ship space", radarRange: "Warning range", charges: "Shots", refill: "Refill time", storage: { ALLOY: "Alloy capacity", CRYSTAL: "Crystal capacity", DEUTERIUM: "Deuterium capacity" } },
-    notes: { radarWarns: "Warns you when a fleet coming for you enters its range", radarSize: "Tells how big an incoming fleet is", radarOrigin: "Tells where a fleet comes from and which ships it carries", batteryNeeds: "Level {{for}} needs Radar Station {{level}}" },
+    stats: { hp: "Hit points", dps: "Damage per second", damage: "Blast damage", range: "Range", deadZone: "Blind area", splash: "Blast area", perHour: "Output per hour", holds: "Holds", housing: "Ship space", radarRange: "Warning range", charges: "Shots", refill: "Refill time", miners: "Prospectors", storage: { ALLOY: "Alloy capacity", CRYSTAL: "Crystal capacity", DEUTERIUM: "Deuterium capacity" } },
+    notes: { radarWarns: "Warns you when a fleet coming for you enters its range", radarSize: "Tells how big an incoming fleet is", radarOrigin: "Tells where a fleet comes from and which ships it carries", batteryNeeds: "Level {{for}} needs Radar Station {{level}}", dockDerrick: "Prospectors carry twice the ore and fly half again as fast" },
   },
   site: { idle: "Idle", clearing: "Clearing", raised: "Level {{level}}!", collect: "Collect {{amount}} {{resource}}", full: "Full", storageFull: "Storage full", building: "Upgrading", working: "Working" },
   builder: { title: "Builders", working: "Drones at work", allIdle: "Every drone is free", to: "Level {{from}} → {{to}}", first: "Being built", finish: "Finish", next: "What next?" },
@@ -32,6 +32,7 @@ export const base2 = {
     GARRISON_BAY: "Garrison Hangar",
     RADAR_STATION: "Radar Station",
     PROBE_BATTERY: "Probe Battery",
+    MINING_DOCK: "Mining Dock",
     ENERGY_WALL: "Energy Barrier",
     BASTION: "Bastion Tower",
     HARPOON: "Harpoon Tower",
