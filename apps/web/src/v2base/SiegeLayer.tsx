@@ -258,30 +258,55 @@ const LEAN = new THREE.Euler();
 const SIZE = new THREE.Vector3();
 
 /**
- * Every ship on the field: one instanced draw for each type and side, and one for their shadows.
- * `lift` is how high they hover, `scale` their size against a flying ship's (parked ships sit low and small).
+ * Drawn `by` world units nearer the camera than it stands. A painting stands up as one plane through its
+ * footprint's middle, so a parked ship on the back half of its hangar's pad would be hidden by the pad;
+ * pulled nearer by less than a building's depth it beats its own pad and still hides behind the next building.
  */
-export function Fleet({ ref, lift = SHIP_Y, scale = 1 }: { ref: Ref<FleetHandle>; lift?: number; scale?: number }) {
+function drawNearer<M extends THREE.Material>(material: M, by: number): M {
+  if (by === 0) return material;
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace('#include <project_vertex>',
+      `#include <project_vertex>\n  mvPosition.z += ${by.toFixed(2)};\n  gl_Position = projectionMatrix * mvPosition;`);
+  };
+  material.customProgramCacheKey = () => `nearer:${by.toFixed(2)}`;
+  return material;
+}
+
+/**
+ * Every ship on the field: one instanced draw for each type and side, and one for their shadows.
+ * `lift` is how high they hover, `scale` their size against a flying ship's (parked ships sit low and small),
+ * `largest` the most tiles any one may span (a parked ship fits its circle), `nearer` how far they are drawn
+ * towards the camera (`drawNearer`).
+ */
+export function Fleet({ ref, lift = SHIP_Y, scale = 1, largest = Infinity, nearer = 0 }: {
+  ref: Ref<FleetHandle>; lift?: number; scale?: number; largest?: number; nearer?: number;
+}) {
   const gltf = useLoader(GLTFLoader, FLEET, meshopt);
   const atlas = useLoader(THREE.TextureLoader, ATLAS.space);
   const kinds = useMemo(() => {
     gltf.scene.updateMatrixWorld(true);
     atlas.colorSpace = THREE.SRGBColorSpace;
-    const paint = (color: string) => new THREE.MeshStandardMaterial({ map: atlas, color, flatShading: true, roughness: 0.6, metalness: 0.2 });
+    const paint = (color: string) => drawNearer(new THREE.MeshStandardMaterial({ map: atlas, color, flatShading: true, roughness: 0.6, metalness: 0.2 }), nearer);
     const side = { ATTACK: paint('#ffffff'), DEFENSE: paint(ENEMY) } as const;
     return SHIP_TYPES.flatMap((ship) => {
       const mesh = gltf.scene.getObjectByName(KIT_SHIPS[ship].node);
       if (!mesh || !isMesh(mesh)) return [];
+      // The kit's pivots sit off the hull: stand each ship's middle on its place (a parked one on its circle).
+      mesh.geometry.computeBoundingBox();
+      const middle = (mesh.geometry.boundingBox ?? new THREE.Box3()).getCenter(new THREE.Vector3()).applyMatrix4(mesh.matrixWorld);
+      const base = new THREE.Matrix4().makeTranslation(-middle.x, 0, -middle.z).multiply(mesh.matrixWorld);
       return (['ATTACK', 'DEFENSE'] as const).map((team) => {
         const im = new THREE.InstancedMesh(mesh.geometry, side[team], MOST);
         im.count = 0;
         im.frustumCulled = false;
         im.raycast = () => undefined;
-        return { key: `${ship}:${team}`, mesh, im };
+        return { key: `${ship}:${team}`, base, im };
       });
     });
-  }, [gltf, atlas]);
+  }, [gltf, atlas, nearer]);
   const shade = useRef<THREE.InstancedMesh>(null);
+  const shadeMaterial = useMemo(() => drawNearer(new THREE.MeshBasicMaterial({ color: '#10141d', transparent: true, opacity: 0.32, depthWrite: false }), nearer), [nearer]);
+  useLayoutEffect(() => () => { shadeMaterial.dispose(); }, [shadeMaterial]);
   useLayoutEffect(() => () => { for (const k of kinds) k.im.dispose(); }, [kinds]);
   useImperativeHandle(ref, () => ({
     draw: (units, headings, seconds) => {
@@ -292,10 +317,10 @@ export function Fleet({ ref, lift = SHIP_Y, scale = 1 }: { ref: Ref<FleetHandle>
         const kind = byKey.get(`${u.ship}:${u.team}`);
         const i = count.get(`${u.ship}:${u.team}`) ?? 0;
         if (!kind || i >= MOST) continue;
-        const size = SHIP_SIZE[u.ship] * scale * (u.faded ? 0.85 : 1);
+        const size = Math.min(SHIP_SIZE[u.ship] * scale, largest) * (u.faded ? 0.85 : 1);
         const bob = Math.sin(seconds * 2.4 + u.idx * 1.7) * 0.1 * scale;
         TURN.setFromEuler(LEAN.set(0, headings.yaw(u.idx), Math.sin(seconds * 1.6 + u.idx) * 0.06));
-        PLACE.compose(AT.set(u.x - HALF, lift + bob, u.y - HALF), TURN, SIZE.set(size, size, size)).multiply(kind.mesh.matrixWorld);
+        PLACE.compose(AT.set(u.x - HALF, lift + bob, u.y - HALF), TURN, SIZE.set(size, size, size)).multiply(kind.base);
         kind.im.setMatrixAt(i, PLACE);
         count.set(kind.key, i + 1);
         if (shade.current && n < MOST) {
@@ -312,7 +337,7 @@ export function Fleet({ ref, lift = SHIP_Y, scale = 1 }: { ref: Ref<FleetHandle>
       {kinds.map((k) => <primitive key={k.key} object={k.im} />)}
       <instancedMesh ref={shade} args={[undefined, undefined, MOST]} count={0} frustumCulled={false} raycast={() => undefined}>
         <circleGeometry args={[1, 14]} />
-        <meshBasicMaterial color="#10141d" transparent opacity={0.32} depthWrite={false} />
+        <primitive object={shadeMaterial} attach="material" />
       </instancedMesh>
     </>
   );

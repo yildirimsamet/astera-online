@@ -24,7 +24,12 @@ PX = 50
 PLATE = 0.95
 
 
-def key(img):
+# Cells whose see-through parts (smoke, glass) took the key's colour inside, not only on the outline:
+# they are cleaned all over. Never a cell whose own art is violet or pink (the Clan Hangar's pennants).
+SPILL_INSIDE = {('BUILDER_DOCK', 3), ('CRYSTAL_STORAGE_1', 3)}
+
+
+def key(img, inside=False):
     """The picture's own colour and its alpha, off the corner's key colour."""
     a = np.asarray(img.convert('RGB')).astype(np.float32)
     corner = np.median(a[2:14, 2:14].reshape(-1, 3), axis=0)
@@ -41,6 +46,8 @@ def key(img):
     back = np.clip((a - (1 - alpha[..., None]) * corner) / np.maximum(alpha[..., None], 0.08), 0, 255)
     # The key's light on the outline: taken out within a few pixels of the edge, left alone inside (violet art is violet).
     edge = np.asarray(Image.fromarray(((alpha < 0.9) * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(9))) > 0
+    if inside:
+        edge = np.ones_like(edge)
     if corner[1] < 128:
         m = np.clip(np.minimum(back[..., 0], back[..., 2]) - back[..., 1], 0, 255) * edge
         back[..., 0] -= m
@@ -82,7 +89,7 @@ def biggest(alpha, floor=60):
 def cell_of(sheet, n):
     img = Image.open(os.path.join(ART, 'raw', sheet + '.jpg'))
     w, h = img.width // 2, img.height // 2
-    c = key(img.crop(((n % 2) * w, (n // 2) * h, (n % 2 + 1) * w, (n // 2 + 1) * h)))
+    c = key(img.crop(((n % 2) * w, (n // 2) * h, (n % 2 + 1) * w, (n // 2 + 1) * h)), (sheet, n) in SPILL_INSIDE)
     c[..., 3] *= biggest(c[..., 3])
     return c
 
