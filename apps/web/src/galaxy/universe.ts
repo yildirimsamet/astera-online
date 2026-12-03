@@ -59,6 +59,8 @@ export interface UniverseFrame {
 
 /** About what the main galaxy's glow covers on the map, seen from any side. */
 const MAIN_DISC = 100;
+/** The main galaxy on its own still fills its view. */
+const MAIN_REACH = 140;
 const VIEW_ANGLES = 64;
 const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
 
@@ -90,7 +92,7 @@ function clearestAngle(balls: readonly UniverseBall[], centre: Vec3Tuple): Vec3T
 /** Around the main galaxy, far enough back to hold every ball in the narrower side of the screen. */
 export function universeFrame(balls: readonly UniverseBall[], offset: Vec3, aspect: number): UniverseFrame {
   const centre = toWorld(offset);
-  const reach = Math.max(...balls.map(({ position, size }) =>
+  const reach = Math.max(MAIN_REACH, ...balls.map(({ position, size }) =>
     Math.hypot(position[0] - centre[0], position[1] - centre[1], position[2] - centre[2]) + size / 2));
   const half = Math.atan(Math.tan((VERTICAL_FOV / 2) * Math.PI / 180) * Math.min(1, aspect));
   return { centre, distance: (reach * MARGIN) / Math.tan(half), direction: clearestAngle(balls, centre) };

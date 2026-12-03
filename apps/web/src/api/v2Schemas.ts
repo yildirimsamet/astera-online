@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { SHIP_TYPES, isBaseItemType, isTrap, type BaseBuildingType, type BaseDoc, type CocTrapId, type LayoutItem } from '@astera/rules/base2d';
+import { countryCode } from './schemas.js';
 
 /** The v2 base as the server sends it (`GET /api/v2/base` and every base mutation, plan §6.2). */
 const ship = z.enum(SHIP_TYPES);
@@ -72,6 +73,33 @@ export const raidViewSchema = z.object({
 });
 export type RaidView = z.infer<typeof raidViewSchema>;
 export const raidListSchema = z.array(raidViewSchema);
+
+const shipTally = z.record(ship, z.number());
+/** One of the commander's probes: in flight, or the last report it brought (`POST /api/v2/probes`). */
+export const probeViewSchema = z.object({
+  target: z.string(), startAt: z.string(), arrivesAt: z.string(), flying: z.boolean(),
+  report: z.object({
+    km: z.number(), loot: raidResource, at: z.string(),
+    guns: z.array(z.object({ type: z.string().refine(isBaseItemType), level: z.number(), count: z.number() })),
+  }).nullable(),
+});
+export type ProbeView = z.infer<typeof probeViewSchema>;
+/** `GET /api/v2/galaxy`: the commander's galaxy, what flies in it, their probes, and every galaxy there is. */
+export const galaxyViewSchema = z.object({
+  serverNow: z.number(), me: z.string(), ordinal: z.number(),
+  worlds: z.array(z.object({
+    id: z.string(), name: z.string(), country: countryCode.optional().catch(undefined), km: z.number(), trophies: z.number(), sector: z.object({ x: z.number(), y: z.number() }),
+    flightSec: z.number(), block: z.enum(['SELF', 'LOW', 'SHIELD', 'BESIEGED']).nullable(),
+  })),
+  flights: z.array(z.object({
+    id: z.string(), home: z.string(), target: z.string(), leg: z.enum(['OUT', 'HOME']), share: z.number(),
+    startAt: z.string(), endAt: z.string(), fleet: shipTally.nullable(),
+  })),
+  probes: z.array(probeViewSchema),
+  galaxies: z.array(z.object({ ordinal: z.number(), bases: z.number() })),
+});
+export type GalaxyViewWire = z.infer<typeof galaxyViewSchema>;
+export type GalaxyWorld = GalaxyViewWire['worlds'][number];
 
 const isBuildingType = (v: string): v is BaseBuildingType => isBaseItemType(v) && !isTrap(v);
 const isTrapType = (v: string): v is CocTrapId => isBaseItemType(v) && isTrap(v);

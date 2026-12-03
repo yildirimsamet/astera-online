@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { groundAt, panned, pinched, type View } from '../src/v2base/cameraView.js';
+import { AWAY_AT, groundAt, panned, pinched, type View, pullAway } from '../src/v2base/cameraView.js';
 
 /** The base's camera as numbers: the ground under a finger stays under that finger through pans and pinches. */
 const SIZE = { width: 350, height: 740 };
@@ -38,5 +38,20 @@ describe('v2 base view', () => {
     const next = pinched(view, SIZE, RANGE, { factor: 9, x: 90, y: 600, dx: 0, dy: 0 });
     expect(next.zoom).toBe(40);
     near(groundAt(next, SIZE, 90, 600), under);
+  });
+});
+
+/** Owner 2026-12-03, item 5: the galaxy lies past the base's furthest view. */
+describe('pulling out past the furthest view', () => {
+  it('counts only a pinch out that the zoom can no longer answer, and starts over when it can', () => {
+    let pull = pullAway(1, false, 0.5);
+    expect(pull).toBe(1);
+    pull = pullAway(pull, true, 0.9);
+    pull = pullAway(pull, true, 0.9);
+    expect(pull).toBeCloseTo(0.81);
+    expect(pull > AWAY_AT).toBe(true);
+    expect(pullAway(pull, true, 0.8) <= AWAY_AT).toBe(true);
+    expect(pullAway(pull, false, 1.1)).toBe(1);
+    expect(pullAway(pull, true, 1.05)).toBe(1);
   });
 });

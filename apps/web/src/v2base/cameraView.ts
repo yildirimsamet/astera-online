@@ -28,6 +28,11 @@ export function panned(view: View, dx: number, dy: number): View {
   return { ...view, x: view.x - s.wx, z: view.z - s.wz };
 }
 
+/** Pulled out this far past the furthest view, the base is left for the galaxy. */
+export const AWAY_AT = 0.7;
+/** How far two fingers have pulled out since the zoom stopped answering (1: not at all). */
+export const pullAway = (pull: number, stuck: boolean, factor: number): number => (factor >= 1 ? 1 : stuck ? pull * factor : pull);
+
 /** Two fingers: what was between them stays between them. */
 export function pinched(view: View, size: Size, range: { min: number; max: number }, by: { factor: number; x: number; y: number; dx: number; dy: number }): View {
   const zoom = Math.min(range.max, Math.max(range.min, view.zoom * by.factor));

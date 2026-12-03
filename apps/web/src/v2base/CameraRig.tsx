@@ -2,7 +2,7 @@ import { OrthographicCamera } from '@react-three/drei';
 import { useFrame, useThree } from '@react-three/fiber';
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { groundAt, panned, pinched, type View } from './cameraView.js';
+import { AWAY_AT, groundAt, panned, pinched, pullAway, type View } from './cameraView.js';
 import { Gestures, type Gesture } from './gestures.js';
 import { glide, tagScale, viewClamp, viewHalf, zoomRange } from './terrain.js';
 
@@ -28,6 +28,8 @@ export interface Hands {
   lift?: (at: Point) => void;
   drag?: (at: Point) => void;
   drop?: (at: Point) => void;
+  /** Pulled out past the furthest view: somewhere else is out there. */
+  away?: () => void;
   /** Ships are dropped here: each call is one more, while the finger is held. */
   stream?: ((at: Point) => void) | undefined;
 }
@@ -49,6 +51,7 @@ export const CameraRig = memo(function CameraRig({ focus = null, hands }: {
   const view = useRef<View>({ x: 0, z: 0, zoom: opening });
   const goal = useRef<Focus | null>(null);
   const fling = useRef({ vx: 0, vy: 0 });
+  const pull = useRef(1);
 
   /** The view put on the camera, held to the land; false when the land's edge stopped it. */
   const show = useCallback((next: View): boolean => {
@@ -94,7 +97,10 @@ export const CameraRig = memo(function CameraRig({ focus = null, hands }: {
         case 'pinch': {
           const p = local(g.x, g.y);
           const { width, height } = get().size;
-          show(pinched(view.current, { width, height }, zoomRange(width, height), { ...g, ...p }));
+          const range = zoomRange(width, height);
+          pull.current = pullAway(pull.current, view.current.zoom <= range.min * 1.001, g.factor);
+          if (pull.current <= AWAY_AT && h.away) { pull.current = 1; h.away(); break; }
+          show(pinched(view.current, { width, height }, range, { ...g, ...p }));
           break;
         }
         case 'grab': h.grab?.(ground(g.x, g.y)); break;
@@ -114,6 +120,7 @@ export const CameraRig = memo(function CameraRig({ focus = null, hands }: {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       goal.current = null;
       fling.current = { vx: 0, vy: 0 };
+      pull.current = 1;
       act(gestures.down(e.pointerId, e.clientX, e.clientY, e.timeStamp, e.target instanceof Element && e.target.closest('button') !== null));
     };
     const move = (e: PointerEvent) => { act(gestures.move(e.pointerId, e.clientX, e.clientY, e.timeStamp)); };

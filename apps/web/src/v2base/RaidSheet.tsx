@@ -1,29 +1,25 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SHIP_TYPES, type BaseDoc, type ShipType } from '@astera/rules/base2d';
 import { ApiError } from '../api/client.js';
 import { useApi } from '../api/context.js';
 import { keys } from '../api/keys.js';
-import type { RaidTarget, RaidView } from '../api/v2Schemas.js';
-import { EmptyState, GameButton, PickRow, SectionTag, UnitCard } from '../game-ui/index.js';
-import { full } from '../lib/format.js';
+import type { GalaxyWorld, RaidView } from '../api/v2Schemas.js';
+import { EmptyState, GameButton, SectionTag, UnitCard } from '../game-ui/index.js';
 import { playSound } from '../lib/sound.js';
-import { countdown } from '../lib/time.js';
+import { countdown, duration } from '../lib/time.js';
 import { itemArt } from './art.js';
 import { shipArt } from './kitModels.js';
 import { Sheet } from '../v2/kit/Sheet.js';
 import { raidStatus, readyShips } from './raidModel.js';
 import type { Refusal } from './useBaseCommand.js';
 
-/**
- * THE RAID SHEET (notebook §10.7, step 4.6; plan §4.3). With no raid under way: the bases that may
- * be raided now, then the fleet to send (ships that can still fight). With one under way: its leg,
- * its clock and, while the fleet has not fought, the recall.
- */
-export function RaidSheet({ doc, raid, now, onRefused, onAttack, onClose }: {
-  doc: BaseDoc;
-  raid: RaidView | null;
+const refusalOf = (error: unknown): Refusal => ({ code: error instanceof ApiError ? error.code : 'NETWORK' });
+
+/** A raid under way: its leg, its clock and, while the fleet has not fought, the recall (notebook §10.7, 4.6; plan §4.3). */
+export function RaidSheet({ raid, now, onRefused, onAttack, onClose }: {
+  raid: RaidView;
   now: number;
   onRefused: (r: Refusal) => void;
   /** The fleet waits in orbit: open the live raid. */
@@ -33,69 +29,58 @@ export function RaidSheet({ doc, raid, now, onRefused, onAttack, onClose }: {
   const { t } = useTranslation();
   return (
     <Sheet kit={{ tone: 'hostile' }} title={t('base2.raid.title')} detents={['fit']} placement="page" onClose={onClose}>
-      {raid ? <Under raid={raid} now={now} onRefused={onRefused} onAttack={onAttack} /> : <Launch doc={doc} onRefused={onRefused} onClose={onClose} />}
+      <Under raid={raid} now={now} onRefused={onRefused} onAttack={onAttack} />
     </Sheet>
   );
 }
 
-const refusalOf = (error: unknown): Refusal => ({ code: error instanceof ApiError ? error.code : 'NETWORK' });
-
-function Launch({ doc, onRefused, onClose }: { doc: BaseDoc; onRefused: (r: Refusal) => void; onClose: () => void }) {
+/** The fleet to send at a planet (from its card in the galaxy): ships that can still fight, then the order. */
+export function FleetSheet({ doc, target, onRefused, onLaunched, onClose }: {
+  doc: BaseDoc;
+  target: GalaxyWorld;
+  onRefused: (r: Refusal) => void;
+  onLaunched: (raidId: string) => void;
+  onClose: () => void;
+}) {
   const { t } = useTranslation();
   const api = useApi();
   const client = useQueryClient();
-  const targets = useQuery({ queryKey: keys.v2RaidTargets, queryFn: () => api.v2RaidTargets() });
-  const [target, setTarget] = useState<RaidTarget | null>(null);
-  const [chosen, setChosen] = useState<Partial<Record<ShipType, number>>>({});
   const ready = readyShips(doc);
+  // The whole army goes, as in CoC; a ship kept home is taken off its card.
+  const [chosen, setChosen] = useState<Partial<Record<ShipType, number>>>(ready);
   const types = SHIP_TYPES.filter((s) => (ready[s] ?? 0) > 0);
+  const picked = types.reduce((n, s) => n + (chosen[s] ?? 0), 0);
   const launch = useMutation({
-    mutationFn: (to: RaidTarget) => api.v2LaunchRaid(to.id, chosen),
+    mutationFn: () => api.v2LaunchRaid(target.id, chosen),
     onSuccess: (view) => {
       playSound('launch');
       client.setQueryData<RaidView[]>(keys.v2Raids, (list) => [...(list ?? []), view]);
       void client.invalidateQueries({ queryKey: keys.v2Base });
-      onClose();
+      onLaunched(view.id);
     },
     onError: (error) => {
       onRefused(refusalOf(error));
-      void client.invalidateQueries({ queryKey: keys.v2RaidTargets });
+      void client.invalidateQueries({ queryKey: keys.v2Galaxy });
     },
   });
-
-  const sub = (x: RaidTarget) => t('base2.raid.targetSub', { km: x.km, trophies: full(x.trophies), time: countdown(x.flightSec * 1000) });
-  if (!target) {
-    const list = targets.data ?? [];
-    return (
-      <div className="grid gap-2">
-        <SectionTag>{t('base2.raid.targets')}</SectionTag>
-        {targets.isPending ? <p className="gk-label">{t('base2.loading')}</p>
-          : list.length === 0 ? <EmptyState art={itemArt('COMMAND_CENTER', 1)} title={t('base2.raid.noTargets')} body="" />
-            : list.map((x) => (
-              <PickRow key={x.id} glyph="attack" tone="hostile" art={itemArt('COMMAND_CENTER', x.km)} title={x.name}
-                detail={sub(x)} onPress={() => { setTarget(x); }} />
-            ))}
-      </div>
-    );
-  }
-  const picked = types.reduce((n, s) => n + (chosen[s] ?? 0), 0);
   return (
-    <div className="grid gap-2">
-      <PickRow glyph="back" tone="hostile" art={itemArt('COMMAND_CENTER', target.km)} title={target.name} detail={sub(target)} onPress={() => { setTarget(null); }} />
-      <SectionTag>{t('base2.raid.pickFleet')}</SectionTag>
-      {types.length === 0 ? <EmptyState art={itemArt('SHIPYARD', 1)} title={t('base2.raid.noShips')} body="" /> : (
-        <div className="gk-unitgrid">
-          {types.map((s) => (
-            <UnitCard key={s} name={t(`base2.ships.${s}`)} art={shipArt(s)} home={ready[s] ?? 0}
-              chosen={chosen[s] ?? 0} onChange={(n) => { setChosen({ ...chosen, [s]: n }); }} />
-          ))}
-        </div>
-      )}
-      <GameButton tone="action" heavy glyph="attack" disabledReason={picked === 0 ? t('base2.raid.pickFleet') : null}
-        onPress={() => { if (!launch.isPending) launch.mutate(target); }}>
-        {t('base2.raid.launch')}
-      </GameButton>
-    </div>
+    <Sheet kit={{ tone: 'hostile' }} title={target.name} detents={['fit']} placement="page" onClose={onClose}>
+      <div className="grid gap-2">
+        <SectionTag>{t('base2.raid.pickFleet')}</SectionTag>
+        {types.length === 0 ? <EmptyState art={itemArt('SHIPYARD', 1)} title={t('base2.raid.noShips')} body="" /> : (
+          <div className="gk-unitgrid">
+            {types.map((s) => (
+              <UnitCard key={s} name={t(`base2.ships.${s}`)} art={shipArt(s)} home={ready[s] ?? 0}
+                chosen={chosen[s] ?? 0} onChange={(n) => { setChosen({ ...chosen, [s]: n }); }} />
+            ))}
+          </div>
+        )}
+        <GameButton tone="action" heavy glyph="attack" disabledReason={picked === 0 ? t('base2.raid.pickFleet') : null}
+          onPress={() => { if (!launch.isPending) launch.mutate(); }}>
+          {t('base2.raid.launchIn', { time: duration(target.flightSec / 60) })}
+        </GameButton>
+      </div>
+    </Sheet>
   );
 }
 

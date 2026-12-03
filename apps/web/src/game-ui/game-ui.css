@@ -18598,3 +18598,34 @@ html[data-hud-stage="2"] [data-dock] {
 .gk-result__fleet img { width: 42px; height: 36px; object-fit: contain; }
 .gk-result__used { position: absolute; top: 0; left: 3px; font-size: var(--gk-t-small); -webkit-text-stroke: 3px var(--gk-outline); paint-order: stroke fill; }
 .gk-result__lost { position: absolute; right: 3px; bottom: 0; font-size: var(--gk-t-small); color: var(--gk-hostile-hi); -webkit-text-stroke: 3px var(--gk-outline); paint-order: stroke fill; }
+
+/* ── WorldCard (v2, owner 2026-12-03 item 5): a tapped planet at the foot of the galaxy ── */
+.gk-world {
+  position: relative;
+  display: grid;
+  grid-template-columns: 74px minmax(0, 1fr) auto;
+  gap: 2px 8px;
+  align-items: center;
+  padding: 8px 9px 10px;
+  color: var(--gk-ink);
+  animation: gk-acts-in var(--gk-settle) var(--gk-pop) both;
+}
+.gk-world__art { width: 74px; height: 70px; object-fit: contain; filter: drop-shadow(0 3px 2px var(--gk-outline)); }
+.gk-world__head { display: grid; gap: 1px; min-width: 0; }
+.gk-world__title { display: flex; align-items: center; gap: 6px; min-width: 0; margin: 0; font-size: var(--gk-t-head); line-height: 1.1; }
+.gk-world__title > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gk-world__sub { margin: 0; }
+.gk-world__facts { display: flex; flex-wrap: wrap; gap: 2px 10px; margin: 3px 0 0; padding: 0; list-style: none; }
+.gk-world__facts li { display: flex; align-items: center; gap: 4px; font-size: var(--gk-t-body); }
+.gk-world__facts img { width: 20px; height: 20px; object-fit: contain; }
+.gk-world__facts .gk-glyph { width: 15px; height: 15px; color: var(--gk-ink-2); }
+.gk-world__close { align-self: start; }
+.gk-world__body { grid-column: 1 / -1; display: grid; gap: 5px; margin-top: 4px; padding: 6px 8px; border: 1px solid var(--gk-glass-edge); background: var(--gk-glass-2); font-size: var(--gk-t-small); }
+.gk-world__body p { margin: 0; color: var(--gk-ink-2); }
+.gk-world__actions { grid-column: 1 / -1; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; margin-top: 6px; }
+/* What a probe saw: the loot in one line, the guns in another. */
+.gk-seen { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 10px; }
+.gk-seen__when { margin-left: auto; color: var(--gk-ink-2); font-size: var(--gk-t-floor); }
+.gk-seen__thing { display: flex; align-items: center; gap: 4px; font-size: var(--gk-t-body); }
+.gk-seen__thing img { width: 22px; height: 22px; object-fit: contain; }
+.gk-seen__thing--gun img { width: 28px; height: 28px; }

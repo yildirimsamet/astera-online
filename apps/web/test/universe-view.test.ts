@@ -36,6 +36,13 @@ describe('the balls of the universe view', () => {
 describe('the frame of the universe view', () => {
   const phone = 350 / 670, desk = 1440 / 820;
 
+  it('holds the main galaxy itself when there is no other (v2: the first galaxy stands alone)', () => {
+    const alone = universeFrame([], { x: 0, y: 0, z: 0 }, 0.47);
+    expect(alone.distance).toBeGreaterThan(200);
+    expect(Number.isFinite(alone.distance)).toBe(true);
+    expect(Math.hypot(...alone.direction)).toBeCloseTo(1);
+  });
+
   it('turns around the main galaxy', () => {
     expect(universeFrame(universeBalls(galaxies, 1, mainOffsetOf(1)), mainOffsetOf(1), desk).centre).toEqual(toWorld(mainOffsetOf(1)));
   });

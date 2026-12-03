@@ -3,6 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { useMemo, useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import * as THREE from 'three';
+import { Spirals } from './Spirals.js';
 import { declutterLabels, type UniverseBall } from './universe.js';
 
 const FADE_SECONDS = 1.2;
@@ -62,15 +63,19 @@ function Glow({ at, size, color, opacity, order }: {
   );
 }
 
+/** What the galaxies are called where they are not the main one and its starter galaxies. */
+export interface UniverseWords { main: string; you: string; name: (ordinal: number) => string; count: (bases: number) => string }
+
 /**
  * THE VIEW PAST THE ZOOM LIMIT: the main galaxy in the middle and the starter galaxies around it as
  * balls of light, in the same 3D space as everything else. Only for looking at: nothing here is an
  * order, and a ball says only how many ships it holds.
  */
-export function UniverseBalls({ balls, main, mineIsMain }: {
+export function UniverseBalls({ balls, main, mineIsMain, words: called }: {
   balls: readonly UniverseBall[];
   main: readonly [number, number, number];
   mineIsMain: boolean;
+  words?: UniverseWords;
 }) {
   const { t } = useTranslation();
   const invalidate = useThree((state) => state.invalidate);
@@ -105,19 +110,23 @@ export function UniverseBalls({ balls, main, mineIsMain }: {
   });
   return (
     <group ref={group} name="universe">
-      <Glow at={main} size={MAIN_SIZE} color="#ffc48a" opacity={0.3} order={-71} />
-      <Glow at={main} size={MAIN_SIZE * 0.34} color="#fff0dc" opacity={0.75} order={-70} />
+      {called ? <Spirals balls={balls} main={main} /> : (
+        <>
+          <Glow at={main} size={MAIN_SIZE} color="#ffc48a" opacity={0.3} order={-71} />
+          <Glow at={main} size={MAIN_SIZE * 0.34} color="#fff0dc" opacity={0.75} order={-70} />
+        </>
+      )}
       <Word at={[main[0], main[1] + MAIN_SIZE * 0.2, main[2]]} onElement={keep(MAIN_LABEL)}>
-        <span className="font-semibold text-v2-ink">{t('universe.main')}</span>
-        {mineIsMain && <span className="block text-v2-self">{t('universe.you')}</span>}
+        <span className="font-semibold text-v2-ink">{called?.main ?? t('universe.main')}</span>
+        {mineIsMain && <span className="block text-v2-self">{called?.you ?? t('universe.you')}</span>}
       </Word>
       {balls.map((ball) => (
         <group key={ball.ordinal}>
-          <Glow at={ball.position} size={ball.size * 2.2} color={ball.own ? '#35e6c8' : '#8fb6ff'} opacity={ball.own ? 1 : 0.8} order={-69} />
-          <Glow at={ball.position} size={ball.size * 0.8} color={ball.own ? '#d8fff6' : '#e6efff'} opacity={0.7} order={-68} />
-          <Word at={[ball.position[0], ball.position[1] + ball.size * 0.72, ball.position[2]]} onElement={keep(ball.ordinal)}>
-            <span className={ball.own ? 'font-semibold text-v2-self' : 'text-v2-ink'}>{ball.own ? t('universe.you') : t('universe.starter', { number: ball.ordinal })}</span>
-            <span className="block font-v2-mono text-v2-ink-2">{t('universe.ships', { count: ball.ships })}</span>
+          {!called && <Glow at={ball.position} size={ball.size * 2.2} color={ball.own ? '#35e6c8' : '#8fb6ff'} opacity={ball.own ? 1 : 0.8} order={-69} />}
+          {!called && <Glow at={ball.position} size={ball.size * 0.8} color={ball.own ? '#d8fff6' : '#e6efff'} opacity={0.7} order={-68} />}
+          <Word at={[ball.position[0], ball.position[1] + ball.size * (called ? 1.15 : 0.72), ball.position[2]]} onElement={keep(ball.ordinal)}>
+            <span className={ball.own ? 'font-semibold text-v2-self' : 'text-v2-ink'}>{ball.own ? t('universe.you') : called?.name(ball.ordinal) ?? t('universe.starter', { number: ball.ordinal })}</span>
+            <span className="block font-v2-mono text-v2-ink-2">{called?.count(ball.ships) ?? t('universe.ships', { count: ball.ships })}</span>
           </Word>
         </group>
       ))}

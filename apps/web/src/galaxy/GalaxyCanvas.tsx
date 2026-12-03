@@ -11,7 +11,7 @@ import type { DepartureBeam } from './mainSky.js';
 import { VIEW, mainOffsetOf, motionPositionAt, type Vec3, type VesselHull, type VesselLook, type VesselModule, type VesselProgress, type VesselSystem } from '@astera/rules';
 import type { MainSky } from '../api/starterSchemas.js';
 import { MainGalaxySky } from './MainGalaxySky.js';
-import { UniverseBalls } from './UniverseBalls.js';
+import { UniverseBalls, type UniverseWords } from './UniverseBalls.js';
 import { OVERSCROLL_PER_PINCH_PIXEL, OVERSCROLL_PER_WHEEL_PIXEL, nextOverscroll, universeBalls, universeFrame, universeReturn, zoomedBackIn, type UniverseBall } from './universe.js';
 import type { UniverseView } from '../api/starterSchemas.js';
 import { STARTER_NAVIGATION_RADIUS, bayWorldPosition, isMainWorld, mainSkyNodes, neighbourShips, starterCameraFar, starterOpeningPose } from './mainSky.js';
@@ -257,7 +257,7 @@ const WHOLE_DISC_DISTANCE = DISC_RADIUS * WIDE_TILT;
 export interface GalaxyCanvasProps {
   /** Aboard a colony ship: its own small galaxy, with the main one hung in the sky (plan §5.7). */
   /** The view past the zoom limit. Absent where a script holds the camera. */
-  universe?: { view: UniverseView | undefined; open: boolean; onLimit: (at: boolean) => void; onOpen: () => void; onClose: () => void };
+  universe?: { view: UniverseView | undefined; open: boolean; onLimit: (at: boolean) => void; onOpen: () => void; onClose: () => void; words?: UniverseWords };
   /** Other commanders' jumps in the sky, in this galaxy's frame (owner, 2026-11-09). */
   watched?: readonly WatchedFlight[];
   /** This ship's own jump, flown here from where it stands (owner, 2026-11-09). The view hands it the camera. */
@@ -1338,7 +1338,7 @@ export function GalaxyCanvas({
         <CoachTap subject={subject} label={coachTap.label} onTap={coachTap.onTap} />
       )}
 
-      {universe?.open && <UniverseBalls balls={balls} main={toWorld(mainOffset ?? NO_OFFSET)} mineIsMain={universeView?.mine === null} />}
+      {universe?.open && <UniverseBalls balls={balls} main={toWorld(mainOffset ?? NO_OFFSET)} mineIsMain={universeView?.mine === null} {...(universe.words ? { words: universe.words } : {})} />}
       <DevBridge />
       {/* Every press of the home button lights this over the home world (owner review 2026-11-16). */}
       <HomeBeacon at={home} signal={homeSignal} />

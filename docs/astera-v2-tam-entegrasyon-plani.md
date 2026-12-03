@@ -538,3 +538,10 @@ Koda bakarak CoC'ye karşı durum (2026-12-03'te 5.8j'ye göre güncellendi). �
 - Sonda (`POST /api/v2/probes`): filo yolunun yarı süresi (30/90/150 sn), bedeli CoC eşleşme ücreti (KM'ye göre 5…900 alaşım), aynı anda en çok 3, gezegen başına son rapor kalır; rapor = KM + bu gönderenin bulacağı ganimet + silahlar (tuzak, garnizon, klan hangarı gizli). Faz 6 istihbarat kararına açık.
 - Ödenen enkaz elması artık fırlatma, iniş, sonda ve çözümde de defter satırı (`settleRow`).
 - İstemci planı: `galaxyModel.ts` (sektör + kimlikten kararlı 3B yer, kareden diske; `GalaxyPlanet`/`Contact`/`PendingThread` uyarlaması) → `V2GalaxyScreen` (`GalaxyCanvas`, odak kartı: Saldır / Sonda / rapor; kendi gezegeni → Üsse gir; "Hedef bul" önerilenleri sırayla gezer) → Evren (`universe` prop'u) → üs HUD'ında Galaksi düğmesi, Saldır galaksiyi açar, uzaklaştırma sınırında galaksiye geçiş; tek canlı sahne + perde. `RaidSheet` filo seçimi hedefle açılır.
+
+**1.2 ikonlar** `5abf0407` bitti. **5.9d (madde 5 istemcisi)** bitti: galaksi ekranı, gezegen kartı, sonda, filo, Evren, üsse dönüş perdesi. Yolda alınan kararlar: filo sayfası bütün orduyla açılır (CoC gibi; evde kalacak gemi kartından düşülür, "Hepsi" düğmesi kalktı); gönderilen filonun ardından kamera gider; Evren'de galaksiler yıldız noktalarından sarmal diskler (`spiral.ts`, `Spirals.tsx`; v1'in parlayan topları v2'de yok), uzakta kimsenin yaşamadığı 46 soluk galaksi; üs HUD'ında filo saati binaların üstünden rozetlerin altına alındı.
+
+### Owner bulguları — 2026-12-03 15:07 (sırada, unutma)
+- **B1** Savaşta gemiler "beyazlar içinde" görünüyor; gölgeleri çirkin (düz siyah, gemiden kopuk yuvarlaklar).
+- **B2** Üstteki durum çubuğu dikeyde biraz daha ince, compact; depo doluluk çizgileri dikeyde biraz daha kalın (CoC'nin altın/iksir çubuğu gibi).
+- **B3** Telefon tarayıcısında en alt kısım kesiliyor, tarayıcının alt çubuğunun altında kalıyor.

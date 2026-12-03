@@ -23,6 +23,8 @@ import { ArmySheet, type ArmyTab } from './ArmySheet.js';
 import { armyView, readyArmy } from './armyModel.js';
 import { readLogSeen, unseenDefences, writeLogSeen } from './replay.js';
 import { RaidSheet } from './RaidSheet.js';
+import { V2GalaxyScreen } from './V2GalaxyScreen.js';
+import { ArrivalCurtain } from './sceneReady.js';
 import { LiveRaidScreen } from './LiveRaidScreen.js';
 import { BattleLogSheet } from './BattleLogSheet.js';
 import { ReplayScreen } from './ReplayScreen.js';
@@ -119,6 +121,8 @@ export function V2Shell() {
   const [story, setStory] = useState<StoredResource | null>(null);
   const [focus, setFocus] = useState<Focus | null>(null);
   const [info, setInfo] = useState<{ type: string; level: number } | null>(null);
+  /** The galaxy over the base (owner 2026-12-03, 5); `seek`: opened to find a target. */
+  const [galaxy, setGalaxy] = useState<{ seek: boolean } | null>(null);
   const [raidOpen, setRaidOpen] = useState(false);
   const [fighting, setFighting] = useState(false);
   const [logOpen, setLogOpen] = useState(false);
@@ -137,6 +141,7 @@ export function V2Shell() {
     if (nextLeg === null || !clock) return;
     const timer = window.setTimeout(() => {
       void client.invalidateQueries({ queryKey: keys.v2Raids });
+      void client.invalidateQueries({ queryKey: keys.v2Galaxy });
       void client.invalidateQueries({ queryKey: keys.v2Base });
       void client.invalidateQueries({ queryKey: keys.v2RaidLog });
     }, Math.max(0, nextLeg - clock(Date.now())) + 400);
@@ -240,12 +245,14 @@ export function V2Shell() {
     left: items.filter((i) => carriedIds.has(i.id)),
   } : null;
   const shown = carry ? items.filter((i) => !carriedIds.has(i.id)) : items;
+  const leave = (seek: boolean) => { haptic('warp'); playSound('warp'); setSelectedId(null); setGalaxy({ seek }); };
   const tileOf = (at: Point) => nearestTile(at.wx, at.wz);
   /** A finger on one of these: on its picture, or (a thing of one tile) within reach of it. */
   const onAny = (list: readonly SceneItem[], at: Point): boolean =>
     pickItem(list, at.wx, at.wz, maskAt) !== null || list.some((i) => Math.hypot(at.wx - i.wx, at.wz - i.wz) < Math.max(1.1, i.size * 0.55));
   const chosen = selected ? [selected, ...rowItems].filter((i) => i.kind !== 'OBSTACLE') : [];
   const hands: Hands = {
+    ...(placing || carry || draft ? {} : { away: () => { leave(false); } }),
     tap: (at) => {
       if (placing) return;
       // Let go where it does not fit and left: a tap elsewhere puts it back.
@@ -385,6 +392,41 @@ export function V2Shell() {
     })),
     { id: 'GEMS', art: V2_ART.gem, amount: full(hud.gems), tone: 'gem', label: t('base2.gems', { value: full(hud.gems) }) },
   ];
+  const barOf = (items: readonly HudResource[]) => (
+    <header className="gk-hudbar v2-base__bar">
+      <div className="min-w-0 flex-1"><ResourceHud items={items} /></div>
+    </header>
+  );
+  const toast = refusal && (
+    <div className="v2-base__toast">
+      <Banner variant="toast" tone="warn" glyph="warn" title={t(`base2.refuse.${refusalKey(refusal.code)}`, { km: refusal.params?.km ?? '' })} />
+    </div>
+  );
+  const siren = alarm && (
+    <div className="v2-base__alarm">
+      <Banner variant="strip" tone="hostile" glyph="attack" role="alert" title={t(`base2.raid.incoming.${alarm.phase}`)}
+        {...(alarm.endsAt !== null ? { body: <span className="gk-num">{countdown(Math.max(0, alarm.endsAt - now))}</span> } : {})}
+        {...(alarm.phase === 'FIGHTING' ? { action: <GameButton tone="danger" glyph="history" onPress={() => { setWatching(alarm.id); }}>{t('base2.log.watch')}</GameButton> } : {})} />
+    </div>
+  );
+  const raidClock = mine && mineStatus && (
+    <TimerPlate tone={mineStatus.phase === 'FLYING' || mineStatus.phase === 'RETURNING' ? 'self' : 'hostile'} glyph={mineStatus.phase === 'RETURNING' ? 'home' : 'attack'} remaining={mineStatus.endsAt === null ? 0 : Math.max(0, mineStatus.endsAt - now)} total={mineStatus.totalMs}
+      time={mineStatus.endsAt === null ? '' : countdown(Math.max(0, mineStatus.endsAt - now))} title={t(`base2.raid.phase.${mineStatus.phase}`)}
+      label={t('base2.raid.status')} onPress={() => { setRaidOpen(true); }} />
+  );
+  const orders = raidOpen && mine && <RaidSheet raid={mine} now={now} onRefused={onRefused} onAttack={() => { setRaidOpen(false); setGalaxy(null); setFighting(true); }} onClose={() => { setRaidOpen(false); }} />;
+  if (galaxy) {
+    return (
+      <V2GalaxyScreen doc={settled} km={hud.km} now={now} held={have} seek={galaxy.seek} busy={mine !== null} onRefused={onRefused}
+        onRaid={() => { if (mine) setRaidOpen(true); }} onHome={() => { haptic('warp'); playSound('warp'); setGalaxy(null); }}>
+        {barOf(pills.map((p) => ({ ...p, onPress: undefined })))}
+        {toast}
+        {siren}
+        {raidClock && <div className="v2-galaxy__raid">{raidClock}</div>}
+        {orders}
+      </V2GalaxyScreen>
+    );
+  }
   return (
     <div className="v2-base">
       <BaseScene items={shown} focus={focus} busy={busyIds(settled, now)} live={live} motion={motion} selected={selected ?? marked} alsoSelected={rowItems} movable={chosen.length > 0}
@@ -393,9 +435,8 @@ export function V2Shell() {
         {placing && held[0] && <PlaceMarks item={held[0]} fits={ghost?.fits ?? false} onConfirm={confirm} onCancel={() => { setPlacing(null); }} />}
         {!ghost && !draft && <Suspense fallback={null}><MachineLayer raised={raised} machines={machines} marks={marks} items={items} now={now} onCollect={collect} chosen={selected?.id} /></Suspense>}
       </BaseScene>
-      <header className="gk-hudbar v2-base__bar">
-        <div className="min-w-0 flex-1"><ResourceHud items={pills} /></div>
-      </header>
+      <ArrivalCurtain />
+      {barOf(pills)}
       <div className="v2-base__chips">
         <StatusChip glyph="home" tone="self" label={t('base2.km', { level: hud.km })} value={String(hud.km)} />
         <StatusChip glyph="star" art={V2_ART.trophy} tone="info" label={t('base2.trophies', { value: full(hud.trophies) })} value={full(hud.trophies)} />
@@ -406,23 +447,14 @@ export function V2Shell() {
           <StatusChip glyph="shield" tone="good" label={t('base2.shield', { time: countdown(hud.shieldLeftMs) })} value={countdown(hud.shieldLeftMs)} />
         )}
       </div>
-      {refusal && (
-        <div className="v2-base__toast">
-          <Banner variant="toast" tone="warn" glyph="warn" title={t(`base2.refuse.${refusalKey(refusal.code)}`, { km: refusal.params?.km ?? '' })} />
-        </div>
-      )}
+      {toast}
       {placing && (
         <div className="v2-base__acts">
           <ActionRow title={t(`base2.items.${itemKey(placing.type)}`)} {...(priceOf(placing.type) ? { note: <CostLine cost={priceOf(placing.type) ?? { alloy: 0, crystal: 0 }} held={have} /> } : {})}>{null}</ActionRow>
         </div>
       )}
-      {alarm && (
-        <div className="v2-base__alarm">
-          <Banner variant="strip" tone="hostile" glyph="attack" role="alert" title={t(`base2.raid.incoming.${alarm.phase}`)}
-            {...(alarm.endsAt !== null ? { body: <span className="gk-num">{countdown(Math.max(0, alarm.endsAt - now))}</span> } : {})}
-            {...(alarm.phase === 'FIGHTING' ? { action: <GameButton tone="danger" glyph="history" onPress={() => { setWatching(alarm.id); }}>{t('base2.log.watch')}</GameButton> } : {})} />
-        </div>
-      )}
+      {siren}
+      {calm && raidClock && <div className="v2-base__raid" data-under={alarm !== null}>{raidClock}</div>}
       {calm && !alarm && lesson && (
         <div className="v2-base__alarm">
           <Banner variant="strip" tone="info" glyph="help" title={t(`base2.tutorial.${lesson}`)}
@@ -434,19 +466,15 @@ export function V2Shell() {
       )}
       {calm && (
         <div className="v2-base__left">
-          {mine && mineStatus && (
-            <TimerPlate tone="hostile" glyph="attack" remaining={mineStatus.endsAt === null ? 0 : Math.max(0, mineStatus.endsAt - now)} total={mineStatus.totalMs}
-            time={mineStatus.endsAt === null ? '' : countdown(Math.max(0, mineStatus.endsAt - now))} title={t(`base2.raid.phase.${mineStatus.phase}`)}
-              label={t('base2.raid.status')} onPress={() => { setRaidOpen(true); }} />
-          )}
+          <RoundButton art={V2_ART.galaxy} label={t('base2.galaxy.open')} onPress={() => { leave(false); }} />
           <RoundButton art={V2_ART.log} label={t('base2.log.open')} count={unseen} onPress={openLog} />
           <RoundButton art={V2_ART.army} label={t('base2.army.open')} onPress={() => { setArmyTab('SHIPYARD'); }} />
           <ActionTile big art={V2_ART.attack} tone="danger" label={t('base2.raid.open')} spoken={`${t('base2.raid.open')} · ${t('base2.raid.army', flyable)}`}
-            onPress={() => { setRaidOpen(true); }} />
+            onPress={() => { if (mine) setRaidOpen(true); else leave(true); }} />
         </div>
       )}
       {logOpen && <BattleLogSheet now={now} onWatch={(id) => { setLogOpen(false); setWatching(id); }} onClose={() => { setLogOpen(false); }} />}
-      {raidOpen && <RaidSheet doc={settled} raid={mine} now={now} onRefused={onRefused} onAttack={() => { setRaidOpen(false); setFighting(true); }} onClose={() => { setRaidOpen(false); }} />}
+      {orders}
       {armyTab && (
         <ArmySheet view={armyView(settled, now)} now={now} tab={armyTab} held={have} onTab={setArmyTab}
           onCommand={(cmd) => { if (send(cmd) && cmd.kind === 'TRAIN') playSound('weld'); }} onClose={() => { setArmyTab(null); }} />

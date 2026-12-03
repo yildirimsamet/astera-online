@@ -13,7 +13,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import {
   ActionRow, ActionTile, Banner, BottomNav, CLAN_LEVEL_ART, MenuTile, ShopTile, SiteRow, SiteTag, TileGrid, CargoBar, Chip, ClanEmblem, ClanLevelBadge, CoachMark, ContextCard, ContextStrip, CostLine, CountBadge, CutPlate, DropGroup, DropPanel, PickRow, Tally, NewsList, NewsRow, Dialog, Dot, Emblem, EmptyState, GainStat, GameButton, GameHold,
   FLAG_IDS, FreeSlot, GameTabs, Glyph, HonorBadge, InfoPeek, LanguagePicker, LevelBadge, Lever, ListRow, LockBadge, Medallion, MultiplierBadge, Plate, ProgressBar, QueueSlot, RangeBars,
-  BattleResult, BattleScore, DustCurtain, FloatWord, HaulList, TroopCard, ResourceHud, RewardPod, RoundButton, SectionTag, StatusChip, SheetFrame, Slider, SpendBar, StatPlaque, StoreGauge, TextField, Timer, TimerPlate, TimerRow, Toggle, UnitBay, UnitCard,
+  BattleResult, BattleScore, DustCurtain, FloatWord, HaulList, TroopCard, ResourceHud, RewardPod, RoundButton, SectionTag, StatusChip, SheetFrame, Slider, SpendBar, StatPlaque, StoreGauge, TextField, Timer, TimerPlate, TimerRow, Toggle, UnitBay, UnitCard, WorldCard,
   Well, ART_ICONS, ArtIcon, DOCK_ART, GLYPH_IDS, artIconSrc, type FlagId, type HudResource,
 } from '../../game-ui/index.js';
 import type { Language } from '../../i18n/languages.js';
@@ -502,6 +502,11 @@ function MenuParts() {
           <ActionTile glyph="speed" tone="good" label="Bitir" cost={<CostLine cost={{ alloy: 0, crystal: 0, gem: 42 }} />} onPress={noop} />
           <ActionTile glyph="row" label="Sırayı seç" lit onPress={noop} />
         </ActionRow>
+        <WorldCard tone="hostile" art="/assets/v2base/icons/COMMAND_CENTER.webp" title="Kestrel" sub="5. seviye üs" onDismiss={noop} dismissLabel="Kapat"
+          facts={[{ art: V2_ART.trophy, label: 'Kupa 1.240', value: '1.240' }, { glyph: 'clock', label: 'Uçuş 5 dk', value: '5 dk' }]}
+          actions={<><GameButton tone="steel" glyph="eye" onPress={noop}>Sonda</GameButton><GameButton tone="danger" heavy glyph="attack" onPress={noop}>Saldır</GameButton></>}>
+          <p>Sonda gönder: ganimetini ve silahlarını gör</p>
+        </WorldCard>
         <BattleDemo />
         <GainStat glyph="shield" label="Dayanıklılık" now="4.600" gain="+900" from={0.45} to={0.55} />
         <ShopTile tile="MORTAR" art="/assets/v2base/icons/MORTAR.webp" name="Plazma Havanı" count="0/0"
