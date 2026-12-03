@@ -572,10 +572,10 @@ Owner durdurdu: üs ve savaş istediği gibi; **galaksi ve öteki v1 mekanikleri
 | G2 | Sunucu: saldırı v1 `missions` ile uçar; varış → yörünge (5 dk) → canlı çıkarma → v1 dönüş; yörünge kuralları | ✅ |
 | G3 | Kurallar: 8 geminin hızı, `distanceFactor` 0,3, 1,25×/1,5×, yakıt, erken döteryum | ✅ |
 | G4 | Sunucu: evdeki bütün filo savunur; Tamirhane (ölenler yarı fiyat, 2× hız) | ✅ |
-| G5 | İstemci: Evren → v1 Galaksi → Üs; v1 gezegen kartı ve fırlatma sayfası; v2 diski, `PlanetCard`, `FleetSheet`, basit sonda kalkar | 🔶 |
+| G5 | İstemci: Evren → v1 Galaksi → Üs; v1 gezegen kartı ve fırlatma sayfası; v2 diski, `PlanetCard`, `FleetSheet`, basit sonda kalkar | ✅ `ba3b04d9` (kalan: varıştan 1 dk önce bildirim, gemi adları) |
 | **Deneme** | Küre galakside filo uçar, başkası görür, çıkarma açılır → owner oynar | ⏳ |
-| G6 | İstihbarat: radar + teleskop üs binası; sonda raporu üsse göre | ⏳ |
-| G7 | Kazıcı, göktaşı, tüccar, sinyal | ⏳ |
+| G6 | İstihbarat: teleskop kapanır, bilgisi herkese açık; Radar İstasyonu binası (Uplink şartı yok); Gizlenme kalkar; aynı hedefe sonda 1 dk; Sonda Bataryası savunma binası; sonda raporu üsse göre | ⏳ |
+| G7 | Binalar: Kazı Rıhtımı (kazıcılar + Derrick etkisi), ÖY Tezgâhı + Önleme Rampası, Radyasyon Silosu, Ticaret İskelesi, Komutan Hangarı; göktaşı, tüccar, sinyal | ⏳ |
 | G8 | Nötr gezegenler: hazır üslü PvE | ⏳ |
 | G9 | Araştırma (laboratuvar 2. sekme), enkaz, kalkan, klan, görevler, Ölüm Yıldızı, radyasyon bombası | ⏳ |
 
@@ -586,5 +586,7 @@ Owner durdurdu: üs ve savaş istediği gibi; **galaksi ve öteki v1 mekanikleri
 - Bulgu: üs sezonunda savunanın radar uyarısı hiç yok (gezegende RADAR uydusu yok) → G6.
 - Bulgu: gemi adları iki yerde farklı: galaksi kartı v1 adları (Öncü, Şifacı), üs/fırlatma v2 adları (Kalkan, Tamirci) → tek ad seçilecek (öneri: üs sezonunda v2 adları).
 - **Owner isteği 2026-12-03 (G5 sonrası ilk iş):** (1) Radar, Ölüm Yıldızı, radyasyon bombası, kazıcı gibi v1 parçaları üste **model (bina) olarak** eklenecek, geliştirmeleri oradan yapılacak; eksik kalan başka neler var, envanter çıkarılıp sunulacak. (2) **Teleskop mantığı kapanır:** teleskopun verdiği bütün bilgi herkese açık olur; **radar kalır.**
+- **Owner cevapları 2026-12-03 (bağlayıcı):** Gizlenme (Veil) **kalkar**; yerine **aynı hedefe sonda bekleme süresi 1 dk** (üst üste sonda yağdırma olmasın). Uydular **binalara dağıtılır, ekonomiyi bozmadan** (Derrick → Kazı Rıhtımı seviyeleri, Beacon → araştırma; Foundry ve Uplink kalkar). Kazıcılar **kendi binasında** (Kazı Rıhtımı: seviye = kazıcı sayısı, ambar, hız; ordu yeri yemez). Radar **yalnız uyarır** (kaç dk önce, L4 boyut, L5 kimden); yabancı filoların hedefi gizli kalır.
+- Sonuç: teleskop kapanınca bir üssün filosunun evde/dışarıda olduğu herkese açık (owner'a söylendi).
 - Kalan G5: üs ekranında "düşman yörüngede, düzen kilitli" HUD'u; Ordu sayfasında enkaz + yeniden yapım (REBUILD); varıştan 1 dk önce bildirim; v1 gezegen kartındaki v1 güç satırı; üst çubuktaki "+0" oranları.
 
