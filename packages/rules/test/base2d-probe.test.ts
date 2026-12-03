@@ -26,7 +26,14 @@ describe('base2d probe', () => {
     expect(report.loot).toEqual(lootTable(doc.econ, 1).total);
     expect(report.loot.ALLOY).toBeGreaterThan(0);
     expect(report.guns).toEqual([{ type: 'BASTION', level: 3, count: 2 }, { type: 'HARPOON', level: 1, count: 1 }]);
-    expect(Object.keys(report).sort()).toEqual(['guns', 'km', 'loot']);
+    expect(Object.keys(report).sort()).toEqual(['fleet', 'guns', 'km', 'loot']);
     expect(probeReport(doc, 4).loot.ALLOY).toBeLessThan(report.loot.ALLOY);
+  });
+
+  it('counts the fleet at home, which defends (G4), and not the ships away', () => {
+    const start = starterBase(T0);
+    const doc: BaseDoc = { ...start, army: [{ ship: 'SWARM', level: 1, hpLost: 0 }, { ship: 'SWARM', level: 2, hpLost: 5 }, { ship: 'SHIELD', level: 1, hpLost: 0 }] };
+    expect(probeReport(doc, 1).fleet).toEqual({ SWARM: 2, SHIELD: 1 });
+    expect(probeReport(start, 1).fleet).toEqual({});
   });
 });

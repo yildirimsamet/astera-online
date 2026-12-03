@@ -1143,7 +1143,7 @@ export function PlanetFocus({
         the guide long before that line, and the guide's own comment says as much.
         A commitment surface may state a rule or say nothing; it may not guess.
       */}
-      {!school && !gate.aboard && !target.clanmate && (!unsurveyed
+      {!baseGame && !school && !gate.aboard && !target.clanmate && (!unsurveyed
         || colonyPhase === 'NEUTRAL_RACE'
         || colonyPhase === 'SETTLEMENT_IN_FLIGHT') && (
       <StrategicWorldGuide
@@ -1285,7 +1285,8 @@ export function PlanetFocus({
         Owner, 2026-11-16: it stands folded even before one exists, as the radiation strike does
         with "0 ready" — red beside the strike's yellow; opened, it says what building one takes.
       */}
-      {onDeathStar && !target.clanmate && (
+      {/* A base season's strikes come back as the Weapons Workshop (G7). */}
+      {!baseGame && onDeathStar && !target.clanmate && (
         <DeathStarSection
           target={target}
           origin={planet}
@@ -1297,7 +1298,7 @@ export function PlanetFocus({
           honorTarget={deathStarHonor.data}
         />
       )}
-      {planet.radiationBombsAvailable && !target.clanmate && <RadiationBombControl collapsible origin={planet}
+      {!baseGame && planet.radiationBombsAvailable && !target.clanmate && <RadiationBombControl collapsible origin={planet}
         target={{ kind: 'PLANET', id: target.id }} targetName={anonymous ? t('focus.planet.unsurveyedTitle') : target.name}
         position={target.position} onLaunched={onClose}
         hasMoon={targetMoonInfo !== null}

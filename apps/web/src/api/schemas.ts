@@ -2890,6 +2890,13 @@ export const intelSchema = z.object({
        * way to hold it is to have flown there. Absent means never measured.
        */
       interceptors: z.number().int().nonnegative().optional(),
+      /** A base read as a base (v2 G6b): the loot this sender would find, the guns, the fleet at home. */
+      base: z.object({
+        km: z.number().int().nonnegative(),
+        loot: z.object({ ALLOY: z.number().nonnegative(), CRYSTAL: z.number().nonnegative(), DEUTERIUM: z.number().nonnegative() }),
+        guns: z.array(z.object({ type: z.string(), level: z.number().int().positive(), count: z.number().int().positive() })),
+        fleet: z.record(z.string(), z.number().int().nonnegative()),
+      }).optional(),
       /**
        * THE PROBE BATTERY AT THE LOOK (2026-11-24): ready charges of its capacity, exact;
        * null when that world had none built. Absent means never measured.

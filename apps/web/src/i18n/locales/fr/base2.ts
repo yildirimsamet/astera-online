@@ -30,7 +30,7 @@ export const base2 = {
     BUILDER_DOCK: "Dock des drones bâtisseurs",
     GARRISON_BAY: "Hangar de garnison",
     RADAR_STATION: "Station radar",
-    PROBE_BATTERY: "Batterie anti-sonde",
+    PROBE_BATTERY: "Batterie anti-sondes",
     ENERGY_WALL: "Barrière d’énergie",
     BASTION: "Tour bastion",
     HARPOON: "Tour harpon",

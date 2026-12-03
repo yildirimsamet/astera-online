@@ -51,3 +51,28 @@ describe('public sight on the galaxy screen', () => {
     expect(src('src/v2/hud/TargetDossier.tsx')).toMatch(/const publicSight = useBaseGame\(\) !== null;/);
   });
 });
+
+/**
+ * v2 G6b: what the base season closed stays out of a world's card: the Aegis capital rule, the firepower gauge, the
+ * development band against your own, the battle-composition gap, and the old strategic strikes (they come back as the
+ * Weapons Workshop, G7).
+ */
+describe('closed rules in a base world’s card', () => {
+  const src = (path: string) => readFileSync(path, 'utf8');
+  it('the dossier asks for no battle and draws no band against yours', () => {
+    const read = (publicSight: boolean) => dossier({ target: target(), planet: planetView(), intel, reports: [], now: NOW, publicSight, ownPeakCore: 4 });
+    expect(read(true).gaps.some((g) => g.key === 'composition')).toBe(false);
+    expect(read(false).gaps.some((g) => g.key === 'composition')).toBe(true);
+    expect(read(true).facts.find((f) => f.key === 'development')?.note).toBeUndefined();
+  });
+
+  it('the card leaves out the Aegis rule, the firepower gauge and the old strikes in a base game', () => {
+    const focus = src('src/galaxy/FocusPanel.tsx');
+    expect(focus).toMatch(/\{!baseGame && !school && !gate\.aboard && !target\.clanmate/);
+    expect(focus).toMatch(/\{!baseGame && onDeathStar && !target\.clanmate/);
+    expect(focus).toMatch(/\{!baseGame && planet\.radiationBombsAvailable/);
+    expect(src('src/v2/hud/TargetDossier.tsx')).toMatch(/\{!publicSight && \(\s*<div className="gk-dossier__part">\s*<ForceRuler/);
+    // The intel screen's watch shelf has no telescope in a base game.
+    expect(src('src/screens/IntelScreen.tsx')).toMatch(/\{!baseGame && \(\s*<TelescopeShelf/);
+  });
+});

@@ -706,6 +706,7 @@ export const dossier = {
   interceptorCountNote: "Cada carga destruye una Estrella de la Muerte. Si llegan {{needed}} a la vez, una pasa. Puede que hayan cargado más desde entonces.",
   interceptorEmpty: "Sin carga",
   interceptorEmptyNote: 'Nada aquí detiene un arma estratégica. Es posible que hayan cargado uno desde entonces.',
+  base: { lootLabel: "Botín a tomar", lootValue: "{{alloy}} aleación · {{crystal}} cristal · {{deuterium}} deuterio", lootNote: "Lo máximo que podrías llevarte si atacaras ahora.", gunsLabel: "Torres", noGuns: "No se ven torres", gun: "{{name}} {{level}} ×{{count}}", gunsNote: "Las torres ocultas y las trampas no aparecen ante una sonda.", fleetLabel: "Flota en casa", noFleet: "No hay naves en casa", ship: "{{name}} ×{{count}}", fleetNote: "Toda la flota en casa defiende." },
   probeBatteryLabel: "Batería antisondas",
   probeBatteryCount: "{{ready}}/{{capacity}} cargas listas",
   probeBatteryNone: "Ninguna",

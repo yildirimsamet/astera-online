@@ -129,6 +129,8 @@ export function registerIntelRoutes(app: FastifyInstance): void {
           ? {}
           : { probeBattery: r.report.silhouette.probeBattery }),
         // Bildirim Merkezi as read at the look (decision 8); absent on older reports and caretaker worlds.
+        // A base read as a base (G6b): the loot this sender would find, the guns, the fleet at home.
+        ...(r.report.silhouette?.base === undefined ? {} : { base: r.report.silhouette.base }),
         ...(r.report.silhouette?.notificationCenter === undefined
           ? {}
           : { notificationCenter: r.report.silhouette.notificationCenter }),

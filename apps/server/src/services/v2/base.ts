@@ -1,5 +1,5 @@
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
-import { baseDueAt, commandCenterLevel, settleDoc, starterBase, type BaseDoc } from '@astera/rules/base2d';
+import { baseDueAt, commandCenterLevel, probeReport, settleDoc, starterBase, type BaseDoc, type ProbeReport } from '@astera/rules/base2d';
 import type { Clock } from '../../clock.js';
 import type { Db, Tx } from '../../db/client.js';
 import { planets, scheduledEvents, v2Bases, v2GemLedger } from '../../db/schema.js';
@@ -127,6 +127,17 @@ async function writeSensors(tx: Tx, row: BaseRow, doc: BaseDoc, now: Date): Prom
   }
   const battery = topLevel(doc.econ.buildings, 'PROBE_BATTERY');
   if (battery !== topLevel(row.doc.econ.buildings, 'PROBE_BATTERY')) await setProbeBatteryLevel(tx, row.planetId, battery, now);
+}
+
+/**
+ * A PROBE OVER A BASE (G6b, owner 2026-12-03): what CoC's scouting shows this sender, the loot it would find, the
+ * guns and the fleet at home, as the base stood when the probe arrived. Undefined where the world holds no base.
+ */
+export async function probeBase(tx: Tx, targetPlanetId: string, originPlanetId: string, now: Date): Promise<ProbeReport | undefined> {
+  const [row] = await tx.select().from(v2Bases).where(eq(v2Bases.planetId, targetPlanetId));
+  if (!row) return undefined;
+  const [sender] = await tx.select({ km: v2Bases.km }).from(v2Bases).where(eq(v2Bases.planetId, originPlanetId));
+  return probeReport(settleDoc(hydrate(row.doc, await readHome(tx, targetPlanetId)), now.getTime()), sender?.km ?? 1);
 }
 
 /** `base_due`: something on the base is done; write it, so the galaxy holds it from this moment. */

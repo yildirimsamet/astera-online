@@ -30,7 +30,7 @@ export const base2 = {
     BUILDER_DOCK: "建設ドローン基地",
     GARRISON_BAY: "守備隊格納庫",
     RADAR_STATION: "レーダー基地",
-    PROBE_BATTERY: "探査機迎撃砲台",
+    PROBE_BATTERY: "プローブ防衛砲台",
     ENERGY_WALL: "エネルギー障壁",
     BASTION: "砦タワー",
     HARPOON: "ハープーンタワー",

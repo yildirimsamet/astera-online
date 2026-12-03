@@ -706,6 +706,7 @@ export const dossier = {
   interceptorCountNote: "Eine Ladung zerstört einen Todesstern. Kommen {{needed}} gleichzeitig an, kommt einer durch. Seitdem kann nachgeladen worden sein.",
   interceptorEmpty: "Keine Ladung",
   interceptorEmptyNote: 'Nichts hier hält eine strategische Waffe auf. Möglicherweise haben sie seitdem einen geladen.',
+  base: { lootLabel: "Mögliche Beute", lootValue: "{{alloy}} Legierung · {{crystal}} Kristall · {{deuterium}} Deuterium", lootNote: "Das meiste, was du bei einem Angriff jetzt holen könntest.", gunsLabel: "Türme", noGuns: "Keine Türme zu sehen", gun: "{{name}} {{level}} ×{{count}}", gunsNote: "Versteckte Türme und Fallen zeigt keine Sonde.", fleetLabel: "Flotte daheim", noFleet: "Keine Schiffe daheim", ship: "{{name}} ×{{count}}", fleetNote: "Die ganze Flotte daheim verteidigt." },
   probeBatteryLabel: "Sondenbatterie",
   probeBatteryCount: "{{ready}}/{{capacity}} Ladungen bereit",
   probeBatteryNone: "Keine",

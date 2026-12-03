@@ -112,6 +112,7 @@ import { lockWorlds } from './ownership.js';
 import { assertClanHostilityAllowed, lockClanPlayers } from './clanCombat.js';
 import { moonRarityOf, moonWatchStatus, probeMoon, seasonHasMoons, type MoonWatchStatus } from './moon.js';
 import { probeBatteryAt, shootDownProbe } from './probeDefence.js';
+import { probeBase } from './v2/base.js';
 
 /* ── satellite levels ───────────────────────────────────────── */
 
@@ -1322,9 +1323,12 @@ export async function resolveProbe(
   const moon = await seasonHasMoons(tx, target.seasonId)
     ? await probeMoon(tx, target.id, (count) => fuzzBand(count, accuracy, seededFrom(mission.id, 0x300_f1e)), now)
     : undefined;
+  // A base season's world is a base (G6b): the probe reads it as one.
+  const base = await probeBase(tx, target.id, mission.originPlanetId, now);
   const silhouette = outside
     ? {
       ...silhouetteOf(outside),
+      ...(base === undefined ? {} : { base }),
       ...(moon === undefined ? {} : { moon, moonRarity: moon.rarity }),
       ...(research === undefined ? {} : { research }),
       ...(owner === null ? {} : { interceptors: charges.length }),

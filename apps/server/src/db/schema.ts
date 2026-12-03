@@ -23,7 +23,7 @@ import {
   uuid,
   type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
-import type { ArmyShip, BaseDoc, LayoutItem, LootTable, StoredResource } from '@astera/rules/base2d';
+import type { ArmyShip, BaseDoc, LayoutItem, LootTable, ProbeReport, StoredResource } from '@astera/rules/base2d';
 import type { DropCommand } from '@astera/rules/siege2d';
 import type { AppliedCapsule, AsteroidSpec, CapsuleId, FleetSizeClass, HpDamageLots, MigrationCargo, MoonRarity, PirateSpec, StarterBattleRecord, WorldBody } from '@astera/rules';
 import type {
@@ -4008,6 +4008,8 @@ export const probeReports = pgTable('probe_reports', {
     satellites: string[];
     shielded: boolean;
     /** The moon at the look (S23, S53): its rarity exactly, its fleet as a band. Absent where there is none. */
+    /** A base season's world read as a base (G6b): the loot this sender would find, the guns, the fleet at home. */
+    base?: ProbeReport;
     moon?: ProbeMoonReading;
     /** The rarity the observer now remembers (S53); kept when the record becomes a world memory. */
     moonRarity?: MoonRarity;

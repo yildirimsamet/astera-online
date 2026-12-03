@@ -70,4 +70,26 @@ describe('v2 radar station and probe battery', () => {
     const pending = pendingSchema.parse((await def.call('GET', '/api/session/pending')).json()).pending;
     expect(pending.filter((p) => p.kind === 'incoming')).toHaveLength(1);
   });
+
+  it('a probe at a base reads it as a base: the loot it would find, the guns, the fleet at home', async () => {
+    await t.setHome(atk, { army: ARMY, resources: { ALLOY: 5_000, CRYSTAL: 5_000, DEUTERIUM: 200 } });
+    await t.setHome(def, { army: [{ ship: 'SHIELD', level: 1, hpLost: 0 }], resources: { ALLOY: 40_000, CRYSTAL: 30_000 },
+      doc: (doc) => ({ ...doc, econ: { ...doc.econ, buildings: [...doc.econ.buildings, { id: 'bs', type: 'BASTION', level: 2 }] }, placed: { ...doc.placed, bs: { x: 30, y: 14 } } }) });
+    const sent = await atk.call('POST', '/api/intel/probe', { targetPlanetId: defPlanet });
+    expect(sent.statusCode, sent.body).toBe(200);
+    // It reports when it is home again (the old probe's rule).
+    t.clock.set(new Date(new Date(sent.json<{ arriveAt: string }>().arriveAt).getTime() + 1_000));
+    await t.tick();
+    t.later(60 * 60_000);
+    await t.tick();
+    const intel = z.object({ probeReports: z.array(z.object({ base: z.object({
+      km: z.number(), loot: z.record(z.string(), z.number()), guns: z.array(z.object({ type: z.string(), level: z.number(), count: z.number() })),
+      fleet: z.record(z.string(), z.number()) }).optional() }).passthrough()) })
+      .parse((await atk.call('GET', '/api/intel')).json());
+    expect(intel.probeReports).toHaveLength(1);
+    const base = intel.probeReports[0]?.base;
+    expect(base?.guns).toContainEqual({ type: 'BASTION', level: 2, count: 1 });
+    expect(base?.fleet).toEqual({ SHIELD: 1 });
+    expect(base?.loot.ALLOY).toBeGreaterThan(0);
+  });
 });

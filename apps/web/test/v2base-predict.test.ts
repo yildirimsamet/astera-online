@@ -9,7 +9,7 @@ import { newer, predict } from '../src/v2base/commands.js';
  * command; the answer replaces the guess. A command the rules refuse is not sent.
  */
 const T0 = Date.UTC(2026, 11, 2);
-const view = baseViewSchema.parse({ km: 1, trophies: 0, shieldUntil: null, guardUntil: null, sector: { x: 0, y: 0 }, version: 3, serverNow: T0, doc: starterBase(T0) });
+const view = baseViewSchema.parse({ km: 1, trophies: 0, shieldUntil: null, guardUntil: null, planetId: 'p1', version: 3, serverNow: T0, doc: starterBase(T0) });
 
 describe('v2 predicted commands', () => {
   it('applies a command to the base as of now and stamps that now', () => {

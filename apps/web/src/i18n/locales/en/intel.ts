@@ -707,6 +707,7 @@ export const dossier = {
   interceptorCountNote: "One charge destroys one Death Star. {{needed}} arriving together would get one through. They may have loaded more since.",
   interceptorEmpty: 'No charge',
   interceptorEmptyNote: 'Nothing here stops a strategic weapon. They may have loaded one since.',
+  base: { lootLabel: "Loot to take", lootValue: "{{alloy}} alloy · {{crystal}} crystal · {{deuterium}} deuterium", lootNote: "The most you could take if you attacked now.", gunsLabel: "Towers", noGuns: "No towers in sight", gun: "{{name}} {{level}} ×{{count}}", gunsNote: "Hidden towers and traps do not show to a probe.", fleetLabel: "Fleet at home", noFleet: "No ships at home", ship: "{{name}} ×{{count}}", fleetNote: "The whole fleet at home defends." },
   probeBatteryLabel: "Probe battery",
   probeBatteryCount: "{{ready}}/{{capacity}} charges ready",
   probeBatteryNone: "None",

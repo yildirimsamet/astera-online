@@ -119,7 +119,8 @@ export function TargetDossier({ target, planet, intel, reports, rivalSlot, now, 
   const tierBand = development?.note === undefined ? null : { value: development.value, note: development.note };
   const range = Math.round(distance(planet.planet.position, target.position));
   const reach = fleetCount(wing) > 0 ? reachMinutes(planet.planet.position, target.position, wing, mods, 'combat') : null;
-  const loot = lootEstimate(reading.report, fleetCargo(wing, mods.tech));
+  // Over a base (v2 G6b) the probe's own loot line is the reading; the old haul estimate is not a base's.
+  const loot = reading.report?.base ? null : lootEstimate(reading.report, fleetCargo(wing, mods.tech));
   const band = (low: number, high: number): string =>
     low === high ? compact(low) : `${compact(low)}${t('units.rangeJoin')}${compact(high)}`;
   const report = reading.report;
@@ -213,15 +214,18 @@ export function TargetDossier({ target, planet, intel, reports, rivalSlot, now, 
         )}
       </div>
 
-      <div className="gk-dossier__part">
-        <ForceRuler
-          power={reading.power}
-          theirs={reading.opposing}
-          notes={reading.notes}
-          yoursLabel={t('dossier.page.wing')}
-          heading={t('dossier.page.power')}
-        />
-      </div>
+      {/* Firepower is the old game's measure; a base season has none (owner 2026-12-03). */}
+      {!publicSight && (
+        <div className="gk-dossier__part">
+          <ForceRuler
+            power={reading.power}
+            theirs={reading.opposing}
+            notes={reading.notes}
+            yoursLabel={t('dossier.page.wing')}
+            heading={t('dossier.page.power')}
+          />
+        </div>
+      )}
 
       {moon && (
         <section data-dossier-moon className="gk-dossier__part">

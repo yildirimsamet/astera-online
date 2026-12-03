@@ -706,6 +706,7 @@ export const dossier = {
   interceptorCountNote: "迎撃弾1発でデス・スター1基を破壊します。{{needed}}基が同時に到着すれば1基は突破できます。偵察後に迎撃弾が増えた可能性もあります。",
   interceptorEmpty: "迎撃弾なし",
   interceptorEmptyNote: "現時点で戦略兵器を迎撃する弾は確認されていません。偵察後に装填された可能性はあります。",
+  base: { lootLabel: "奪える資源", lootValue: "合金{{alloy}} · クリスタル{{crystal}} · 重水素{{deuterium}}", lootNote: "今攻撃した場合に奪える最大量。", gunsLabel: "防衛塔", noGuns: "見える防衛塔なし", gun: "{{name}} {{level}} ×{{count}}", gunsNote: "隠れた塔と罠は探査機に映らない。", fleetLabel: "基地の艦隊", noFleet: "基地に艦なし", ship: "{{name}} ×{{count}}", fleetNote: "基地にいる艦隊はすべて防衛する。" },
   probeBatteryLabel: "プローブ防衛砲台",
   probeBatteryCount: "弾 {{ready}}/{{capacity}} 準備済み",
   probeBatteryNone: "なし",

@@ -1,4 +1,5 @@
 import { useReadReportSignals } from '../session/useReadReportSignals.js';
+import { useBaseGame } from '../v2base/baseGame.js';
 import { GameActions } from '../session/seasonLock.js';
 import {
   GALAXY,
@@ -118,6 +119,7 @@ export function IntelScreen({
   const intel = useIntel();
   const planet = usePlanet();
   const galaxy = useGalaxy();
+  const baseGame = useBaseGame() !== null;
   const moonsActive = galaxy.data?.moons !== undefined;
   const now = useNow(30_000);
   const [shelf, setShelf] = useState<Shelf>(open?.stop ?? 'watch');
@@ -188,15 +190,18 @@ export function IntelScreen({
 
         {shelf === 'watch' && (
           <div role="tabpanel" id="intel-panel-watch" aria-labelledby="intel-shelf-watch" className="gk-intel__shelf">
-            <TelescopeShelf
-              telescope={telescope}
-              slots={slots}
-              mine={mine}
-              neighbours={neighbours}
-              radar={radar}
-              aboard={aboard}
-              {...(onOpenOrbit ? { onOpenOrbit } : {})}
-            />
+            {/* A base season has no telescope: what it showed is public (owner 2026-12-03). */}
+            {!baseGame && (
+              <TelescopeShelf
+                telescope={telescope}
+                slots={slots}
+                mine={mine}
+                neighbours={neighbours}
+                radar={radar}
+                aboard={aboard}
+                {...(onOpenOrbit ? { onOpenOrbit } : {})}
+              />
+            )}
             {!aboard && <Rivals rivals={rivals} {...(onFocusRival ? { onFocusRival } : {})} />}
             <Known watching={watching} probes={probeReports} now={now} aboard={aboard} onFocusPlanet={onOpenDossier} />
             {anyRadar && (

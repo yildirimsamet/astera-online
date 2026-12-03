@@ -22,12 +22,15 @@ import type {
   GalaxyPlanet,
   IntelView,
   PlanetView,
+  ProbeReport,
   Report,
   RivalSummary,
 } from '../api/schemas.js';
 import i18n from '../i18n/index.js';
 import { combatClassLabel, hullLabel, researchName, satelliteLabel } from '../i18n/names.js';
-import { decimal } from './format.js';
+import { compact as compactNumber, decimal } from './format.js';
+import { SHIP_TYPES } from '@astera/rules/base2d';
+import { itemKey } from '../v2base/names.js';
 
 /**
  * WHAT YOU KNOW, AND HOW YOU KNOW IT.
@@ -258,6 +261,63 @@ export interface DossierInput {
 }
 
 /**
+ * A PROBE OVER A BASE (v2 G6b, owner 2026-12-03): what CoC's scouting shows, the loot this sender would find, the
+ * guns and the fleet at home (all of it defends), and the battery. The old firepower and shape lines are not a base's.
+ */
+function baseFacts(report: ProbeReport, base: NonNullable<ProbeReport['base']>, age: number, facts: Fact[]): void {
+  const seen = report.detected ? i18n.t('dossier.stockCaught') : i18n.t('dossier.stockClean');
+  facts.push({
+    key: 'loot', label: i18n.t('dossier.base.lootLabel'), source: 'probe', ageMinutes: age,
+    value: i18n.t('dossier.base.lootValue', { alloy: compactNumber(base.loot.ALLOY), crystal: compactNumber(base.loot.CRYSTAL), deuterium: compactNumber(base.loot.DEUTERIUM) }),
+    note: `${i18n.t('dossier.base.lootNote')} ${seen}`,
+  });
+  facts.push({
+    key: 'guns', label: i18n.t('dossier.base.gunsLabel'), source: 'probe', ageMinutes: age,
+    value: base.guns.length === 0 ? i18n.t('dossier.base.noGuns')
+      : base.guns.map((g) => i18n.t('dossier.base.gun', { name: i18n.t(`base2.items.${itemKey(g.type)}`), level: g.level, count: g.count })).join(' · '),
+    note: i18n.t('dossier.base.gunsNote'),
+  });
+  const ships = SHIP_TYPES.flatMap((ship) => { const n = base.fleet[ship] ?? 0; return n > 0 ? [i18n.t('dossier.base.ship', { name: i18n.t(`base2.ships.${ship}`), count: n })] : []; });
+  facts.push({
+    key: 'homeFleet', label: i18n.t('dossier.base.fleetLabel'), source: 'probe', ageMinutes: age,
+    value: ships.length === 0 ? i18n.t('dossier.base.noFleet') : ships.join(' · '),
+    note: i18n.t('dossier.base.fleetNote'),
+  });
+  batteryFact(report, age, facts);
+}
+
+/** The probe battery a probe read, exact: the same line over a base and over an old world. */
+function batteryFact(report: ProbeReport, age: number, facts: Fact[]): void {
+  /*
+    THE PROBE BATTERY, EXACT (2026-11-24). While it holds a charge every probe meets its
+    higher catch chance and a caught one is shot down; the note turns the count into the
+    probes the next look must spend before one meets the world as if no battery stood
+    there. Charges refill, which the note says rather than hides.
+  */
+if (report.probeBattery !== undefined) {
+    const battery = report.probeBattery;
+    // The report says the capacity; the capacity says the level, and the level its refill pace.
+    const pace = new Intl.NumberFormat(i18n.language).format(
+      (PROBE_DEFENCE.levels.find((spec) => spec.capacity === battery?.capacity) ?? PROBE_DEFENCE.levels[0]).refillMinutes);
+    facts.push({
+      key: 'probeBattery',
+      label: i18n.t('dossier.probeBatteryLabel'),
+      value: battery === null
+        ? i18n.t('dossier.probeBatteryNone')
+        : i18n.t('dossier.probeBatteryCount', { ready: battery.ready, capacity: battery.capacity }),
+      source: 'probe',
+      ageMinutes: age,
+      note: battery === null
+        ? i18n.t('dossier.probeBatteryNoneNote')
+        : battery.ready > 0
+          ? i18n.t('dossier.probeBatteryCountNote', { count: battery.ready, minutes: pace })
+          : i18n.t('dossier.probeBatteryEmptyNote', { minutes: pace }),
+      opportunity: battery !== null && battery.ready === 0,
+    });
+  }
+}
+
+/**
  * Everything the player is entitled to know about another world, in one list.
  *
  * The server has already enforced the fog — a planet the caller does not watch
@@ -334,7 +394,8 @@ export function dossier({ target, planet, intel, reports, rival, ownPeakCore = n
    * the expectation and the launch confirms it.
    */
   if (target.intel !== 'UNKNOWN' && planet.vessel === undefined) {
-    const banded = ownPeakCore !== null && target.controller?.kind === 'PLAYER'
+    // The tier band is the old game's matchmaking; a base season has none (owner 2026-12-03).
+    const banded = !publicSight && ownPeakCore !== null && target.controller?.kind === 'PLAYER'
       && !target.isSelf && target.isOwned !== true;
     const reach = banded ? tierBandReach(ownPeakCore) : null;
     facts.push({
@@ -436,7 +497,9 @@ export function dossier({ target, planet, intel, reports, rival, ownPeakCore = n
   /* ── probe ──────────────────────────────────────────────── */
 
   const report = intel?.probeReports.find((r) => r.spatiallyCurrent !== false && r.targetPlanetId === target.id);
-  if (report) {
+  if (report?.base) {
+    baseFacts(report, report.base, (now - report.at.getTime()) / 60_000, facts);
+  } else if (report) {
     const age = (now - report.at.getTime()) / 60_000;
 
     facts.push({
@@ -676,33 +739,7 @@ export function dossier({ target, planet, intel, reports, rival, ownPeakCore = n
       });
     }
 
-    /*
-      THE PROBE BATTERY, EXACT (2026-11-24). While it holds a charge every probe meets its
-      higher catch chance and a caught one is shot down; the note turns the count into the
-      probes the next look must spend before one meets the world as if no battery stood
-      there. Charges refill, which the note says rather than hides.
-    */
-    if (report.probeBattery !== undefined) {
-      const battery = report.probeBattery;
-      // The report says the capacity; the capacity says the level, and the level its refill pace.
-      const pace = new Intl.NumberFormat(i18n.language).format(
-        (PROBE_DEFENCE.levels.find((spec) => spec.capacity === battery?.capacity) ?? PROBE_DEFENCE.levels[0]).refillMinutes);
-      facts.push({
-        key: 'probeBattery',
-        label: i18n.t('dossier.probeBatteryLabel'),
-        value: battery === null
-          ? i18n.t('dossier.probeBatteryNone')
-          : i18n.t('dossier.probeBatteryCount', { ready: battery.ready, capacity: battery.capacity }),
-        source: 'probe',
-        ageMinutes: age,
-        note: battery === null
-          ? i18n.t('dossier.probeBatteryNoneNote')
-          : battery.ready > 0
-            ? i18n.t('dossier.probeBatteryCountNote', { count: battery.ready, minutes: pace })
-            : i18n.t('dossier.probeBatteryEmptyNote', { minutes: pace }),
-        opportunity: battery !== null && battery.ready === 0,
-      });
-    }
+    batteryFact(report, age, facts);
 
     /*
       A COLONY'S LOYALTY, AS HITS. A Death Star takes `colonyLoyaltyLoss` and a colony at
@@ -793,7 +830,8 @@ export function dossier({ target, planet, intel, reports, rival, ownPeakCore = n
       ageMinutes: (now - fought.atMinutes) / 60_000,
       note: i18n.t('dossier.compositionNote'),
     });
-  } else {
+  } else if (!publicSight) {
+    // A base is fought on its own field and scouted from orbit (G5): no old battle report to wait for.
     gaps.push({
       key: 'composition',
       label: i18n.t('dossier.compositionGapLabel'),

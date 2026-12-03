@@ -365,6 +365,9 @@ const IDENTICAL_ON_PURPOSE = new Set([
   'units.minus',
   // A speed over full (1.25×, 1.5×): the figure and the sign; no word. v2 G5.
   'units.times',
+  // A name, a level and a count: no words of their own (v2 G6b).
+  'dossier.base.gun',
+  'dossier.base.ship',
   // Nothing but placeholders and separators — no words of their own.
   'planet.queue.segment',
   'notifications.composition',
