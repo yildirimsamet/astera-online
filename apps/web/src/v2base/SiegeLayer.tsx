@@ -5,6 +5,7 @@ import { GRID } from '@astera/rules/base2d';
 import { haptic } from '../lib/haptics.js';
 import { playSound } from '../lib/sound.js';
 import { advanceLive, type LiveRaid } from './liveRaid.js';
+import { Exhaust, type ExhaustHandle } from './Exhaust.js';
 import { Fleet, type FleetHandle } from './Fleet.js';
 import { KIT_OBSTACLES } from './kitModels.js';
 import { Crowd, SHIP_BODY, type CrowdBlock } from './crowd.js';
@@ -58,6 +59,7 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame }: {
   const group = useRef<THREE.Group>(null);
   const headings = useMemo(() => new Headings(), []);
   const fleet = useRef<FleetHandle>(null);
+  const exhaust = useRef<ExhaustHandle>(null);
   const chunks = useRef<ChunksHandle>(null);
   const fx = useRef<FxHandle>(null);
   const crowd = useMemo(() => new Crowd(), []);
@@ -157,6 +159,7 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame }: {
     }
     if (siege) headings.observe(siege, delta * speed);
     const drawn = landings.over([...units, ...coming], delta * speed).map((u) => ({ ...u, ...(crowd.at(u.idx) ?? {}) }));
+    exhaust.current?.draw(drawn, headings, clock.elapsedTime, delta);
     fleet.current?.draw(drawn, headings, clock.elapsedTime);
     if (!siege) return;
     const hurt = new Set<string>();
@@ -220,6 +223,7 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame }: {
   return (
     <>
       <group ref={group} />
+      <Exhaust ref={exhaust} />
       <Fleet ref={fleet} />
       <Chunks ref={chunks} />
       <SiegeFx ref={fx} />

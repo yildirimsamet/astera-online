@@ -2,17 +2,16 @@ import { useLoader } from '@react-three/fiber';
 import { useImperativeHandle, useLayoutEffect, useMemo, useRef, type Ref } from 'react';
 import * as THREE from 'three';
 import { GRID } from '@astera/rules/base2d';
-import { FX_ART, FX_PX } from './siegeFxArt.generated.js';
-import { moteAt, type Mote } from './siegeFx.js';
+import { FX_ART, FX_SIZE } from './siegeFxArt.generated.js';
+import { SIEGE_FX_SHEET, moteAt, type Mote } from './siegeFx.js';
 
 /**
  * THE BATTLE'S EFFECTS, DRAWN: every mote of `siegeFx` in two instanced draws (those on the ground under the ships,
  * the rest over everything), all from one sheet (`tools/v2-siege-fx.py`).
  */
-const SHEET = '/assets/v2base/siege-fx.webp';
 const HALF = GRID.size / 2;
 /** More than a full battle ever shows at once; past it the oldest go first. */
-const MOST = 512;
+const MOST = 1024;
 
 const VERTEX = /* glsl */`
   attribute vec3 aAt;
@@ -61,7 +60,7 @@ const FRAGMENT = /* glsl */`
     float lum = t.r;
     vec3 fire = lum < 0.55 ? mix(vec3(0.05, 0.045, 0.045), vColor.rgb, lum / 0.55) : mix(vColor.rgb, vec3(1.0, 0.96, 0.86), (lum - 0.55) / 0.45);
     // A lit mark's core is white-hot; its edge keeps its colour.
-    vec3 lit = mix(vColor.rgb, vec3(1.0), smoothstep(0.82, 1.0, t.a) * 0.7 * vKind.x);
+    vec3 lit = mix(vColor.rgb, vec3(1.0), smoothstep(0.82, 1.0, t.a) * 0.55 * vKind.x);
     vec3 c = mix(lit, fire, vKind.y);
     float a = t.a * vColor.a;
     if (a < 0.01) discard;
@@ -101,7 +100,7 @@ export interface FxHandle { spawn: (motes: readonly Mote[]) => void; step: (seco
 interface Flying { mote: Mote; age: number; tone: THREE.Color }
 
 export function SiegeFx({ ref }: { ref: Ref<FxHandle> }) {
-  const sheet = useLoader(THREE.TextureLoader, SHEET);
+  const sheet = useLoader(THREE.TextureLoader, SIEGE_FX_SHEET);
   const flying = useRef<Flying[]>([]);
   const batches = useMemo(() => {
     sheet.anisotropy = 2;
@@ -151,7 +150,7 @@ function write(b: Batch, { mote: m, age, tone }: Flying): void {
   b.shape.set([p.size * m.wide, p.size, m.turn + m.spin * age, m.ground ? 1 : SHAPE[m.reach]], i * 4);
   const frames = FX_ART[m.art];
   const [x, y, w, h] = frames[m.play ? Math.min(frames.length - 1, Math.floor(t * frames.length)) : 0] ?? frames[0];
-  b.frame.set([x / FX_PX, 1 - (y + h) / FX_PX, w / FX_PX, h / FX_PX], i * 4);
+  b.frame.set([x / FX_SIZE[0], 1 - (y + h) / FX_SIZE[1], w / FX_SIZE[0], h / FX_SIZE[1]], i * 4);
   b.color.set([tone.r, tone.g, tone.b, p.alpha], i * 4);
   b.kind.set([m.glow, m.heat ? 1 : 0], i * 2);
 }

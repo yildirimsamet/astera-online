@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { SHIP_TYPES } from '@astera/rules/base2d';
 import { FX_ART } from '../src/v2base/siegeFxArt.generated.js';
-import { motesOf, shakeOf, type Mote } from '../src/v2base/siegeFx.js';
+import { jetsOf } from '../src/v2base/exhaust.js';
+import { SHIP_H, motesOf, shakeOf, type Mote } from '../src/v2base/siegeFx.js';
 import type { SiegeMoment } from '../src/v2base/siegeView.js';
 
 /**
@@ -19,6 +20,43 @@ describe('v2 battle effects', () => {
     const looks = SHIP_TYPES.filter((s) => s !== 'REPAIR').map((by) => look(motesOf(moment({ by }), none)));
     expect(new Set(looks).size).toBe(looks.length);
     for (const l of looks) expect(l).not.toBe('');
+  });
+
+  it('each fires in its own colour, from its nose, and its hit is built of several layers as it lands (H5, H6)', () => {
+    const colours = new Set<string>();
+    for (const by of SHIP_TYPES.filter((t) => t !== 'REPAIR')) {
+      const motes = motesOf(moment({ by }), none);
+      const flight = motes.find((m) => m.to[0] === 13 && m.to[1] === 14 && m.from[0] !== 13)!;
+      expect(flight, by).toBeDefined();
+      colours.add(flight.color);
+      // Ahead of the hull's middle, towards the target.
+      expect(flight.from[0], by).toBeGreaterThan(10);
+      expect(flight.from[1], by).toBeGreaterThan(10);
+      const lands = flight.reach === 'BEAM' ? flight.delay : flight.delay + flight.life;
+      const hits = motes.filter((m) => m.from[0] === 13 && m.from[1] === 14);
+      expect(new Set(hits.map((m) => m.art)).size, by).toBeGreaterThanOrEqual(3);
+      expect(hits.some((m) => m.art === 'STREAK' && m.to[0] !== m.from[0]), `${by} throws bits off`).toBe(true);
+      for (const hit of hits) expect(hit.delay, by).toBeGreaterThanOrEqual(Math.min(lands, 0.3) - 0.2);
+      expect(motes.length, by).toBeLessThanOrEqual(14);
+    }
+    expect(colours.size).toBe(SHIP_TYPES.length - 1);
+  });
+
+  it('a ship flies clear over the walls, and one lost comes down burning (H6, H7)', () => {
+    expect(SHIP_H).toBeGreaterThan(1.8);
+    const motes = motesOf(moment({ kind: 'LOSS', by: 'SNIPER', from: 3 }), none);
+    expect(motes.some((m) => m.from[2] >= SHIP_H && m.to[2] < 0.5 && m.life > 0.3)).toBe(true);
+    expect(motes.some((m) => m.ground && m.art === 'DUST' && m.delay > 0.3)).toBe(true);
+  });
+
+  it('its engines burn behind it: longer the faster it goes, in its own colour, never still (H6)', () => {
+    const still = jetsOf({ idx: 0, ship: 'SWARM', x: 10, y: 10 }, 0, 0, 1);
+    const fast = jetsOf({ idx: 0, ship: 'SWARM', x: 10, y: 10 }, 0, 3, 1);
+    expect(still.length).toBeGreaterThan(0);
+    // Yaw 0 flies down +y: the flame is at its −y end.
+    for (const j of fast) { expect(j.y).toBeLessThan(10); expect(j.length).toBeGreaterThan(still[0]!.length); }
+    expect(jetsOf({ idx: 0, ship: 'SWARM', x: 10, y: 10 }, 0, 3, 1.03)[0]!.length).not.toBe(fast[0]!.length);
+    expect(new Set(SHIP_TYPES.map((ship) => jetsOf({ idx: 0, ship, x: 0, y: 0 }, 0, 1, 0)[0]!.color)).size).toBeGreaterThanOrEqual(6);
   });
 
   it('every defense fires with a look of its own', () => {
@@ -46,7 +84,7 @@ describe('v2 battle effects', () => {
   it('shoots from and at the ships where they are drawn, not where the battle stacks them', () => {
     const place = (idx: number) => (idx === 4 ? { x: 1, y: 2 } : idx === 7 ? { x: 20, y: 21 } : undefined);
     const motes = motesOf(moment({ kind: 'SHOT', by: 'SNIPER', from: 4, to: 7 }), place);
-    expect(motes.some((m) => m.from[0] === 1 && m.from[1] === 2)).toBe(true);
+    expect(motes.some((m) => Math.hypot(m.from[0] - 1, m.from[1] - 2) < 1)).toBe(true);
     expect(motes.some((m) => m.from[0] === 20 && m.from[1] === 21)).toBe(true);
   });
 

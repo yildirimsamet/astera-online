@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """THE SIEGE'S EFFECT SHEET (owner 2026-12-03, 7-8). Packs the library flipbooks and marks the battle draws into one
-picture, `apps/web/public/assets/v2base/siege-fx.webp` (10 x 10 cells), and writes their places to
+picture, `apps/web/public/assets/v2base/siege-fx.webp` (shelves of cells, each art its own size), and writes their places to
 `apps/web/src/v2base/siegeFxArt.generated.ts`. Red = brightness, alpha = shape; the colour is given when it is drawn.
 
     python3 -I tools/v2-siege-fx.py ~/Desktop/Coding/MyProjects/game-assets/library/vfx
@@ -15,29 +15,44 @@ from PIL import Image
 Image.MAX_IMAGE_PIXELS = None
 LIB = Path(sys.argv[1]).expanduser()
 ROOT = Path(__file__).resolve().parent.parent / 'apps/web'
-GRID, CELL, PAD = 10, 102, 3
+SIDE, PAD = 2048, 3
 F = 'flipbooks/'
 T = 'textures/'
-# name: (file, columns, rows, frames to keep, keep brightness)
+K = T + 'space-combat-kit/universalvehiclecombat--demoassets--effects--'
+# name: (file, columns, rows, frames to keep, keep brightness, pixels a frame)
 SHEETS = {
-    'SPARK': (F + 'unique-projectiles-v1/textures--spritesheets--t-impact02-3x3.png', 3, 3, range(9), False),
-    'FLAME': (F + 'unique-projectiles-v3/textures--spritesheets--impactflame01-3x3.png', 3, 3, range(9), False),
-    'RING': (F + 'unique-projectiles-v3/textures--spritesheets--impactring01-2x2.png', 2, 2, range(4), False),
-    'DUST': (F + 'unique-aoe-magic-v1/textures--spritesheets--whiteshockwave01-4x4.png', 4, 4, range(16), False),
-    'BOOM': (F + 'space-combat-kit/universalvehiclecombat--demoassets--effects--explosions--art--explosionanimated.png', 8, 7, range(0, 52, 3), True),
-    'SMOKE': (F + 'unique-magic-abilities-v2-urp/textures--spritesheets--t-smoke01-6x6.png', 6, 6, range(0, 36, 3), True),
-    'ELECTRIC': (F + 'unique-aoe-magic-v1/textures--spritesheets--electricline01-4x4.png', 4, 4, range(1, 13), False),
+    'SPARK': (F + 'unique-projectiles-v1/textures--spritesheets--t-impact02-3x3.png', 3, 3, range(9), False, 112),
+    'FLAME': (F + 'unique-projectiles-v3/textures--spritesheets--impactflame01-3x3.png', 3, 3, range(9), False, 112),
+    'RING': (F + 'unique-projectiles-v3/textures--spritesheets--impactring01-2x2.png', 2, 2, range(4), False, 144),
+    'DUST': (F + 'unique-aoe-magic-v1/textures--spritesheets--whiteshockwave01-4x4.png', 4, 4, range(16), False, 128),
+    'BOOM': (F + 'space-combat-kit/universalvehiclecombat--demoassets--effects--explosions--art--explosionanimated.png', 8, 7, range(0, 52, 3), True, 176),
+    'SMOKE': (F + 'unique-magic-abilities-v2-urp/textures--spritesheets--t-smoke01-6x6.png', 6, 6, range(0, 36, 3), True, 144),
+    'ELECTRIC': (F + 'unique-aoe-magic-v1/textures--spritesheets--electricline01-4x4.png', 4, 4, range(1, 13), False, 128),
+    'GLINT': (T + 'vfx-graph-hits-impacts-v2/textures--flash-3x2.png', 3, 2, range(6), False, 112),
+    'BURST': (F + 'unique-aoe-magic-v1/textures--spritesheets--circlewave02-5x5.png', 5, 5, range(0, 25, 2), False, 144),
+    'SPIKES': (T + 'vfx-graph-hits-impacts-v2/textures--t-impact-2x2.png', 2, 2, range(4), False, 128),
+    'TONGUE': (F + 'unique-aoe-magic-v1/textures--spritesheets--whiteflames01-3x3.png', 3, 3, range(9), False, 128),
 }
 ONES = {
     'BOLT': 'trails/unique-projectiles-v1/textures--trails--laserbeam02.png',
     'LINE': 'trails/unique-projectiles-v2/textures--trails--laserbeam06.png',
-    'WAVE': 'trails/unique-projectiles-v3/textures--trails--stylizedtrail09.png',
     'BLADE': T + 'unique-stylized-explosions-v1/textures--flare02.png',
     'CRESCENT': T + 'unique-stylized-explosions-v1/textures--flare01.png',
     'CRACK': T + 'unique-stylized-explosions-v1/textures--groundcracklarge01.png',
     'PLUS': T + 'vfx-graph-hits-impacts-v2/textures--t-heal-01.png',
     'VORTEX': T + 'vfx-graph-hits-impacts-v2/textures--t-vortex-1.png',
     'STAR': T + 'vfx-graph-hits-impacts-v2/textures--t-star02.png',
+    'PULSE': K + 'projectile-energy--projectile-energy.png',
+    'RAIL': K + 'weapons--beam-gun.png',
+    'PLASMA': K + 'weapons--beam.png',
+    'COMET': T + 'unique-projectiles-v1/textures--fireball.png',
+    'TEAR': T + 'unique-projectiles-v1/textures--trail01.png',
+    'STREAK': T + 'polygon-scifi-space/textures--fx--transparent-flash.png',
+    'PETALS': T + 'vfx-graph-hits-impacts-v2/textures--t-impact-03.png',
+    'SLASH': T + 'unique-projectiles-v2/textures--slash02.png',
+    'TWIST': T + 'unique-projectiles-v2/textures--trail06.png',
+    'TWIRL': T + 'unique-projectiles-v3/textures--twirl01.png',
+    'SHOCK': K + 'explosions--art--explosionshockwave.png',
     'SCORCH': T + 'unique-stylized-explosions-v1/textures--groundcracksmall01.png',
 }
 
@@ -54,58 +69,73 @@ def mask(im: Image.Image, bright: bool) -> np.ndarray:
     return out
 
 
-def trim_wide(im: Image.Image, least: int) -> Image.Image:
+def cut(im: Image.Image, least: int) -> Image.Image:
     """A streak fills its cell from end to end and is cut to its own height."""
     a = np.asarray(im)[..., 3]
     ys = np.where(a.max(axis=1) > least)[0]
-    return im.crop((0, ys[0], im.width, ys[-1] + 1)) if len(ys) else im
+    xs = np.where(a.max(axis=0) > least)[0]
+    return im.crop((xs[0], ys[0], xs[-1] + 1, ys[-1] + 1)) if len(ys) else im
+
+
+STREAKS = {'BOLT', 'LINE', 'PULSE', 'RAIL', 'PLASMA', 'COMET', 'TEAR', 'STREAK', 'TWIST'}
+LARGE = {'CRACK': 224, 'SHOCK': 176, 'RAIL': 256, 'PLASMA': 256, 'TWIST': 256, 'LINE': 256}
 
 
 def main() -> None:
-    atlas = Image.new('RGBA', (GRID * CELL, GRID * CELL))
-    art, n = {}, 0
-
-    def put(im: Image.Image) -> list[int]:
-        nonlocal n
-        inner = CELL - PAD * 2
-        x, y = (n % GRID) * CELL + PAD, (n // GRID) * CELL + PAD
-        atlas.paste(im.resize((inner, inner), Image.LANCZOS), (x, y))
-        n += 1
-        return [x, y, inner, inner]
-
-    for name, (file, cols, rows, keep, bright) in SHEETS.items():
+    cells: list[tuple[str, Image.Image]] = []
+    for name, (file, cols, rows, keep, bright, px) in SHEETS.items():
         im = Image.open(LIB / file).convert('RGBA')
         w, h = im.width // cols, im.height // rows
-        cells = []
         for k in keep:
             c = im.crop(((k % cols) * w, (k // cols) * h, (k % cols + 1) * w, (k // cols + 1) * h))
-            c.thumbnail((256, 256), Image.LANCZOS)
+            c.thumbnail((px * 2, px * 2), Image.LANCZOS)
             m = Image.fromarray(mask(c, bright))
             if name == 'ELECTRIC':
-                m = m.crop((0, m.height // 4, m.width, m.height * 3 // 4))
-                cells.append(put(m))
+                cells.append((name, m.crop((0, m.height // 4, m.width, m.height * 3 // 4)).resize((px, px // 2), Image.LANCZOS)))
                 continue
             # Cells are square whatever the flipbook's were.
             side = max(m.size)
             sq = Image.new('RGBA', (side, side))
             sq.paste(m, ((side - m.width) // 2, (side - m.height) // 2))
-            cells.append(put(sq))
-        art[name] = cells
+            cells.append((name, sq.resize((px, px), Image.LANCZOS)))
     for name, file in ONES.items():
         im = Image.open(LIB / file).convert('RGBA')
-        im.thumbnail((512, 512), Image.LANCZOS)
+        im.thumbnail((1024, 1024), Image.LANCZOS)
         m = Image.fromarray(mask(im, False))
-        art[name] = [put(trim_wide(m, 120 if name == 'LINE' else 8) if name in ('BOLT', 'LINE', 'WAVE') else m)]
-    if n > GRID * GRID:
-        raise SystemExit(f'{n} cells do not fit')
+        px = LARGE.get(name, 144)
+        if name in STREAKS:
+            m = cut(m, 120 if name == 'LINE' else 40)
+            cells.append((name, m.resize((px, max(24, min(px // 2, round(px * m.height / m.width)))), Image.LANCZOS)))
+        else:
+            cells.append((name, m.resize((px, px), Image.LANCZOS)))
+    # Tallest first, shelf by shelf; the frames of one art stay in their order.
+    order = sorted(range(len(cells)), key=lambda i: (-cells[i][1].height, i))
+    atlas = Image.new('RGBA', (SIDE, SIDE))
+    place: dict[int, list[int]] = {}
+    x = y = shelf = 0
+    for i in order:
+        im = cells[i][1]
+        if x + im.width + PAD * 2 > SIDE:
+            x, y, shelf = 0, y + shelf, 0
+        if y + im.height + PAD * 2 > SIDE:
+            raise SystemExit('the cells do not fit')
+        atlas.paste(im, (x + PAD, y + PAD))
+        place[i] = [x + PAD, y + PAD, im.width, im.height]
+        x += im.width + PAD * 2
+        shelf = max(shelf, im.height + PAD * 2)
+    high = y + shelf
+    art: dict[str, list[list[int]]] = {}
+    for i, (name, _) in enumerate(cells):
+        art.setdefault(name, []).append(place[i])
     out = ROOT / 'public/assets/v2base/siege-fx.webp'
-    atlas.save(out, quality=88, method=6, exact=True)
+    atlas = atlas.crop((0, 0, SIDE, high))
+    atlas.save(out, quality=86, method=6, exact=True)
     lines = [f"  {k}: {json.dumps(v)}," for k, v in art.items()]
     (ROOT / 'src/v2base/siegeFxArt.generated.ts').write_text(
         '// Written by tools/v2-siege-fx.py: each effect\'s frames in siege-fx.webp, [x, y, w, h] in pixels.\n'
-        f'export const FX_PX = {GRID * CELL};\n'
+        f'export const FX_SIZE = [{SIDE}, {high}] as const;\n'
         'export const FX_ART = {\n' + '\n'.join(lines) + '\n} as const;\nexport type FxArt = keyof typeof FX_ART;\n')
-    print(n, 'cells,', out.stat().st_size, 'bytes')
+    print(len(cells), 'cells,', atlas.size, out.stat().st_size, 'bytes')
 
 
 main()

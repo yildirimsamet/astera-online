@@ -16,15 +16,15 @@ import type { UnitSprite } from './siegeView.js';
 const SHEET = '/assets/v2base/fleet-sheet.webp';
 const HALF = GRID.size / 2;
 /** A dropped ship starts this high over its place. */
-const DROP_FROM = 9;
+export const DROP_FROM = 9;
 /** More than a full army's bodies (a Swarm is five drones). */
-const MOST = 420;
+export const MOST = 420;
 const ROW = new Map(SHIP_TYPES.map((s, i) => [s, i] as const));
 const CELLS = new THREE.Vector2(FLEET_SHEET.across, (SHIP_TYPES.length * FLEET_SHEET.turns) / FLEET_SHEET.across);
 const FOE_EDGE = '#ff3d2e';
 const EDGE = '#05080f';
 /** How dark a shadow is, and how far it falls to the lower right for each unit the ship hovers. */
-const SHADE = { dark: 0.52, cast: 0.3 } as const;
+const SHADE = { dark: 0.5, cast: 0.34 } as const;
 
 const VERTEX = /* glsl */`
   attribute vec3 aAt;
@@ -161,7 +161,7 @@ export function Fleet({ ref, lift = SHIP_H, scale = 1, largest = Infinity, neare
       const list = [...units].sort((a, b) => a.x + a.y - b.x - b.y).slice(0, MOST);
       list.forEach((u, i) => {
         const size = Math.min(SHIP_BODY[u.ship] * 2 * scale, largest);
-        const bob = Math.sin(seconds * 2.4 + u.idx * 1.7) * 0.08 * scale;
+        const bob = (Math.sin(seconds * 1.9 + u.idx * 1.7) * 0.1 + Math.sin(seconds * 3.1 + u.idx * 4.3) * 0.04) * scale;
         const fall = u.fall ?? 0;
         const height = lift + bob + fall * DROP_FROM;
         const at = (ROW.get(u.ship) ?? 0) * FLEET_SHEET.turns + headingFrame(headings.yaw(u.idx));

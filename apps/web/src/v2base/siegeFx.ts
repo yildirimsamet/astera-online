@@ -6,11 +6,15 @@ import type { SiegeMoment } from './siegeView.js';
  * THE BATTLE'S EFFECTS (owner 2026-12-03, 7–8). VFX briefs: what happens in the world, the library picture, why.
  * - LAND: a carrier lets a ship go; it falls in on its engines and its exhaust rolls the dust outward.
  *   `whiteshockwave01` laid on the ground, `impactwhite`-like jets left out. Says: yours, here, now.
- * - SWARM: pin-prick plasma bolts (`laserbeam02`, `t-impact02`); SNIPER: a rail shot, a hair-thin line there and gone
- *   (`laserbeam06`, `t-star02`); SHIELD: a slow heavy slug that rings on the hull (`laserbeam02`, `impactring01`);
- *   BOMBER: a dropped charge (`flare02`, `explosionanimated`); ASSASSIN: a blade of light across the target (`flare01`);
- *   VORTEX: a spun field that drags at the machines (`t-vortex-1`, `stylizedtrail09`); EMP: a discharge that crawls over
- *   the metal (`electricline01`); REPAIR: a tractor beam of nanites (`laserbeam06`, `t-heal-01`).
+ * - Ships, each in its hull's colour (H5), from its nose: SWARM two wing guns stitch short pulses (`projectile-energy`);
+ *   SNIPER a rail gun splits the air, a lance with the air torn round it, there and gone (`beam-gun`, `laserbeam06`,
+ *   `t-impact-03`); SHIELD a slow heavy slug that rings on the hull (`trail01`, `impactring01`); BOMBER a burning bomb
+ *   lobbed in (`fireball`, `explosionanimated`, `explosionshockwave`); ASSASSIN a pass and two cuts across the target
+ *   (`trail01`, `slash02`, `flare01`); VORTEX a twisted field that drags at the machines (`trail06`, `twirl01`,
+ *   `t-vortex-1`); EMP a discharge that crawls over the metal and a ring of it let go (`electricline01`,
+ *   `circlewave02`); REPAIR a steady welding beam of nanites (`beam`, `t-heal-01`).
+ * - Where a shot lands (H6): a white glint, the weapon's own mark, bits of hot metal thrown off it (`fx--transparent-flash`)
+ *   and, for the heavy ones, smoke. A ship lost bursts, and what is left of it falls burning and digs in (`fireball`).
  * - Guns: BASTION a shell with a muzzle flame (`impactflame01`); HARPOON a bolt of steel (`flare02`); MORTAR a lobbed
  *   charge (`explosionanimated`, `whiteshockwave01`); THORN a plasma lance (`laserbeam02`, `impactring01`); ARC_PYLON
  *   lightning (`electricline01`).
@@ -47,12 +51,13 @@ export interface Mote {
   fade: readonly [number, number];
 }
 
-/** How high a ship hovers. */
-export const SHIP_H = 1;
+export const SIEGE_FX_SHEET = '/assets/v2base/siege-fx.webp';
+/** How high a ship flies: over the walls and the low roofs, its shadow clear of it (owner 2026-12-03, H7). */
+export const SHIP_H = 2.3;
 /** How long a dropped ship takes to come down. */
 export const LANDING_S = 0.42;
 const COLD: Readonly<Record<ShipType, string>> = {
-  SWARM: '#4fd8ff', SNIPER: '#9fe9ff', SHIELD: '#3f9dff', BOMBER: '#ffb34a', REPAIR: '#62f0a0', ASSASSIN: '#c9a2ff', VORTEX: '#8f7bff', EMP: '#6df3ff',
+  SWARM: '#4fd8ff', SNIPER: '#b8ff5a', SHIELD: '#3f9dff', BOMBER: '#ffb34a', REPAIR: '#62f0a0', ASSASSIN: '#ff5a96', VORTEX: '#b06bff', EMP: '#7df0ff',
 };
 const WARM: Readonly<Record<string, string>> = { BASTION: '#ff9a3c', HARPOON: '#ffd48a', MORTAR: '#ff7a2c', THORN: '#ff5a4a', ARC_PYLON: '#ffe27a' };
 const HOSTILE = '#ff8a5a';
@@ -76,39 +81,79 @@ const isShip = (by: string | undefined): by is ShipType => by !== undefined && O
 /** A different turn for each, the same every time it is drawn. */
 const turnOf = (x: number, y: number): number => (x * 1.7 + y * 2.9) % 6.283;
 
+/** Bits of hot metal thrown off what is struck, falling. */
+const shards = (at: At, color: string, count: number, reach: number, delay: number, turn: number): Mote[] =>
+  Array.from({ length: count }, (_, i) => {
+    const way = turn + (i / count) * Math.PI * 2 + Math.sin(turn * 7 + i * 5) * 0.5;
+    const far = reach * (0.65 + 0.35 * Math.abs(Math.sin(turn * 3 + i * 2.3)));
+    return mote('STREAK', at, {
+      to: [at[0] + Math.cos(way) * far, at[1] + Math.sin(way) * far, Math.max(0.05, at[2] - 0.6)], color, delay, lob: 0.45,
+      life: 0.26 + 0.1 * Math.abs(Math.sin(turn + i)), size: [0.16, 0.05], wide: 3.4, reach: 'ALONG', play: false, fade: [0, 0.5],
+    });
+  });
+const glint = (at: At, size: number, delay: number, turn = 0): Mote =>
+  mote('GLINT', at, { color: '#ffffff', delay, life: 0.12, size: [size, size * 0.7], turn, fade: [0, 0.4] });
+const puff = (at: At, size: number, delay: number): Mote =>
+  mote('SMOKE', at, { to: [at[0], at[1], at[2] + 0.7], color: '#5c626c', glow: 0, heat: true, delay, life: 0.6, size: [size * 0.6, size], fade: [0.15, 0.5] });
+
 /** A ship's blow, from where it flies to what it strikes. */
-function strike(by: ShipType, a: At, b: At, color: string): Mote[] {
-  const turn = turnOf(b[0] + a[1], b[1] + a[0]);
+function strike(by: ShipType, middle: At, b: At, color: string): Mote[] {
+  const turn = turnOf(b[0] + middle[1], b[1] + middle[0]);
+  const dx = b[0] - middle[0], dy = b[1] - middle[1];
+  const d = Math.hypot(dx, dy) || 1;
+  const out = Math.min(d * 0.6, BULK[by] * 0.42);
+  const a: At = [middle[0] + (dx / d) * out, middle[1] + (dy / d) * out, middle[2]];
+  const beside = (p: At, side: number): At => [p[0] - (dy / d) * side, p[1] + (dx / d) * side, p[2]];
   switch (by) {
     case 'SWARM': return [
-      mote('BOLT', a, { to: b, color, life: 0.1, size: [0.26, 0.26], wide: 3.4, reach: 'ALONG', play: false, fade: [0, 0] }),
-      spark(b, color, 1.0, 0.1, turn),
+      ...[0, 1].flatMap((i) => {
+        const gun = beside(a, i === 0 ? 0.16 : -0.16);
+        return [
+          glint(gun, 0.5, i * 0.07, turn),
+          mote('PULSE', gun, { to: b, color, delay: i * 0.07, life: 0.12, size: [0.15, 0.15], wide: 4, reach: 'ALONG', play: false, fade: [0, 0] }),
+        ];
+      }),
+      spark(b, color, 1.0, 0.12, turn), glint(b, 0.55, 0.12, turn), ...shards(b, color, 3, 0.8, 0.12, turn),
     ];
     case 'SNIPER': return [
-      mote('LINE', a, { to: b, color, life: 0.2, size: [0.22, 0.04], reach: 'BEAM', play: false, fade: [0, 0.6] }),
-      mote('STAR', b, { color, life: 0.18, size: [1.3, 0.3], turn, play: false, fade: [0, 0.5] }),
+      mote('PETALS', a, { color, life: 0.14, size: [0.5, 0.9], turn, play: false, fade: [0, 0.5] }),
+      mote('RAIL', a, { to: b, color, life: 0.3, size: [0.62, 0.12], reach: 'BEAM', play: false, fade: [0, 0.75] }),
+      mote('LINE', a, { to: b, color: '#ffffff', life: 0.1, size: [0.12, 0.05], reach: 'BEAM', play: false, fade: [0, 0.5] }),
+      glint(b, 1.3, 0, 0.785), mote('PETALS', b, { color, life: 0.2, size: [0.7, 1.5], turn, spin: 2, play: false, fade: [0, 0.5] }),
+      ...shards(b, color, 5, 1.4, 0.02, turn),
     ];
     case 'SHIELD': return [
-      mote('BOLT', a, { to: b, color, life: 0.16, size: [0.5, 0.5], wide: 2.6, reach: 'ALONG', play: false, fade: [0, 0] }),
-      mote('RING', b, { color, delay: 0.16, life: 0.26, size: [1.2, 2.2], turn, fade: [0, 0.4] }),
-      spark(b, color, 1.5, 0.16, turn),
+      mote('SPIKES', a, { color, life: 0.14, size: [0.7, 1.1], turn, fade: [0, 0.4] }),
+      mote('TEAR', a, { to: b, color, life: 0.2, size: [0.5, 0.5], wide: 2.2, reach: 'ALONG', play: false, fade: [0, 0] }),
+      mote('RING', b, { color, delay: 0.2, life: 0.3, size: [1.1, 2.3], turn, fade: [0, 0.4] }),
+      spark(b, color, 1.6, 0.2, turn), glint(b, 0.9, 0.2, turn), ...shards(b, '#cfe6ff', 4, 1.2, 0.2, turn), puff(b, 1.1, 0.24),
     ];
     case 'BOMBER': return [
-      mote('BLADE', a, { to: b, color, life: 0.2, lob: 0.7, size: [0.3, 0.3], wide: 1.5, reach: 'ALONG', play: false, fade: [0, 0] }),
-      ...boom(b, 2.4, 0.2), dust(b, 2.6, 0.2, '#8f95a0'),
+      mote('COMET', a, { to: b, color, life: 0.26, lob: 1.1, size: [0.46, 0.5], wide: 2.1, reach: 'ALONG', play: false, fade: [0, 0] }),
+      glint(b, 1.5, 0.25, turn), ...boom(b, 2.6, 0.26),
+      mote('SHOCK', [b[0], b[1], 0.1], { ground: true, color: '#ffcf94', delay: 0.27, life: 0.3, size: [0.8, 3.2], turn, play: false, fade: [0, 0.6] }),
+      dust(b, 2.6, 0.27, '#8f95a0'), ...shards(b, '#ffd08a', 6, 1.7, 0.27, turn), puff(b, 1.5, 0.45),
+      mote('SCORCH', [b[0], b[1], 0.07], { ground: true, color: '#1c1410', glow: 0, delay: 0.3, life: 3.2, size: [1.8, 1.8], turn, play: false, fade: [0.02, 0.5] }),
     ];
     case 'ASSASSIN': return [
-      mote('CRESCENT', b, { color, life: 0.2, size: [2.3, 2.6], turn, spin: 5, play: false, fade: [0, 0.6] }),
-      mote('STAR', b, { color: '#ffffff', delay: 0.05, life: 0.16, size: [0.9, 0.2], turn, play: false, fade: [0, 0.5] }),
+      mote('TEAR', a, { to: b, color, life: 0.1, size: [0.3, 0.3], wide: 5, reach: 'ALONG', play: false, fade: [0, 0] }),
+      mote('SLASH', b, { color, delay: 0.07, life: 0.2, size: [1.2, 2.0], turn: turn + 0.8, play: false, fade: [0, 0.5] }),
+      mote('CRESCENT', b, { color: '#ffffff', delay: 0.1, life: 0.18, size: [1.7, 2.3], turn, spin: 7, play: false, fade: [0, 0.6] }),
+      glint(b, 0.9, 0.1, turn), ...shards(b, color, 4, 1.2, 0.1, turn),
     ];
     case 'VORTEX': return [
-      mote('WAVE', a, { to: b, color, life: 0.26, size: [0.5, 0.2], reach: 'BEAM', play: false, fade: [0.1, 0.5] }),
-      mote('VORTEX', b, { color, delay: 0.06, life: 0.5, size: [0.6, 2.4], turn, spin: -9, play: false, fade: [0.15, 0.5] }),
+      mote('TWIRL', a, { color, life: 0.26, size: [0.9, 0.3], turn, spin: 14, play: false, fade: [0, 0.4] }),
+      mote('TWIST', a, { to: b, color, life: 0.36, size: [0.9, 0.35], reach: 'BEAM', play: false, fade: [0.1, 0.5] }),
+      mote('TWIRL', b, { color, delay: 0.06, life: 0.5, size: [2.4, 1.1], turn, spin: -11, play: false, fade: [0.15, 0.4] }),
+      mote('VORTEX', b, { color: '#e2c8ff', delay: 0.1, life: 0.42, size: [0.5, 1.9], turn, spin: -9, play: false, fade: [0.15, 0.5] }),
+      ...shards(b, color, 4, 1.1, 0.16, turn),
     ];
     case 'EMP': return [
-      mote('ELECTRIC', a, { to: b, color, life: 0.26, size: [0.9, 0.9], reach: 'BEAM', fade: [0, 0.3] }),
-      mote('ELECTRIC', b, { color, delay: 0.04, life: 0.34, size: [2.2, 2.2], turn, fade: [0, 0.3] }),
-      mote('RING', b, { color, delay: 0.06, life: 0.3, size: [1.4, 2.6], turn, fade: [0, 0.4] }),
+      mote('ELECTRIC', a, { to: b, color, life: 0.26, size: [1.0, 1.0], reach: 'BEAM', fade: [0, 0.3] }),
+      mote('ELECTRIC', beside(a, 0.12), { to: b, color: '#ffffff', delay: 0.05, life: 0.2, size: [0.6, 0.6], reach: 'BEAM', fade: [0, 0.3] }),
+      mote('BURST', b, { color, delay: 0.05, life: 0.42, size: [0.8, 2.9], turn, fade: [0, 0.4] }),
+      mote('ELECTRIC', b, { color, delay: 0.1, life: 0.34, size: [2.2, 2.2], turn, fade: [0, 0.3] }),
+      glint(b, 1.0, 0.04, turn), ...shards(b, color, 4, 1.3, 0.08, turn),
     ];
     case 'REPAIR': return [spark(b, color, 0.8, 0, turn)];
   }
@@ -161,7 +206,7 @@ export function motesOf(m: SiegeMoment, place: (idx: number) => { x: number; y: 
       ? strike(ship, [x0, y0, SHIP_H], [x1, y1, SHIP_H], HOSTILE)
       : shot(m.by, [x0, y0, m.by === 'ARC_PYLON' ? 2.2 : 1.6], [x1, y1, SHIP_H]);
     case 'HEAL': return [
-      mote('LINE', [x0, y0, SHIP_H], { to: [x1, y1, SHIP_H], color: COLD.REPAIR, life: 0.4, size: [0.2, 0.1], reach: 'BEAM', play: false, fade: [0.2, 0.4] }),
+      mote('PLASMA', [x0, y0, SHIP_H], { to: [x1, y1, SHIP_H], color: COLD.REPAIR, life: 0.45, size: [0.4, 0.22], reach: 'BEAM', play: false, fade: [0.2, 0.4] }),
       ...[0, 1].map((i) => mote('PLUS', [x1 + i * 0.5 - 0.25, y1, SHIP_H + 0.3], {
         to: [x1 + i * 0.5 - 0.25, y1, SHIP_H + 1.5], color: COLD.REPAIR, delay: i * 0.12, life: 0.6, size: [0.34, 0.5], play: false, fade: [0.15, 0.4],
       })),
@@ -173,18 +218,31 @@ export function motesOf(m: SiegeMoment, place: (idx: number) => { x: number; y: 
     ];
     case 'OUT': return [dust([x0, y0, 0], bulk * 1.6, 0, '#b09a8c'), mote('RING', [x0, y0, 0.1], { ground: true, color: HOSTILE, life: 0.3, size: [bulk * 0.7, bulk * 1.7], turn, fade: [0, 0.5] })];
     case 'LOSS': return [
-      ...boom([x0, y0, SHIP_H], bulk * 2.1, 0),
+      glint([x0, y0, SHIP_H], bulk * 1.4, 0, turn),
+      ...boom([x0, y0, SHIP_H], bulk * 2.2, 0.02),
+      ...shards([x0, y0, SHIP_H], '#ffd9a0', 7, bulk * 1.5, 0.03, turn),
+      // What is left of it falls burning and digs in.
+      mote('COMET', [x0, y0, SHIP_H], {
+        to: [x0 + Math.cos(turn) * bulk * 0.8, y0 + Math.sin(turn) * bulk * 0.8, 0.1], color: '#ff8a3a', delay: 0.06, life: 0.42, lob: 0.3,
+        size: [bulk * 0.42, bulk * 0.3], wide: 2, reach: 'ALONG', play: false, fade: [0, 0.1],
+      }),
+      dust([x0 + Math.cos(turn) * bulk * 0.8, y0 + Math.sin(turn) * bulk * 0.8, 0], bulk * 1.5, 0.46, '#8f95a0'),
+      mote('SCORCH', [x0 + Math.cos(turn) * bulk * 0.8, y0 + Math.sin(turn) * bulk * 0.8, 0.07], { ground: true, color: '#1c1410', glow: 0, delay: 0.46, life: 4, size: [bulk * 1.3, bulk * 1.3], turn, play: false, fade: [0.02, 0.5] }),
       mote('RING', [x0, y0, SHIP_H], { color: '#ffd9a0', life: 0.24, size: [bulk, bulk * 2], turn, fade: [0, 0.5] }),
       mote('SMOKE', [x0, y0, SHIP_H], { to: [x0, y0, SHIP_H + 1.2], color: '#4a4f59', glow: 0, heat: true, delay: 0.2, life: 0.8, size: [bulk, bulk * 1.9], fade: [0.15, 0.5] }),
     ];
     case 'FALL': {
       const size = m.size ?? 3;
       return [
-        ...boom([x0, y0, size * 0.3], size * 1.7, 0),
+        glint([x0, y0, size * 0.4], size * 1.3, 0, turn),
+      ...boom([x0, y0, size * 0.3], size * 1.8, 0.02),
+      ...shards([x0, y0, size * 0.4], '#ffd9a0', 10, size * 1.3, 0.03, turn),
+      mote('SHOCK', [x0, y0, 0.1], { ground: true, color: '#ffd9a8', delay: 0.04, life: 0.42, size: [size, size * 3], turn, play: false, fade: [0, 0.6] }),
         ...boom([x0 + size * 0.22, y0 - size * 0.18, size * 0.2], size * 1.0, 0.12, '#ffc46a'),
         ...boom([x0 - size * 0.24, y0 + size * 0.16, size * 0.2], size * 0.9, 0.2, '#ff7a2c'),
         mote('RING', [x0, y0, size * 0.35], { color: '#ffe2b4', life: 0.26, size: [size * 0.8, size * 2], turn, fade: [0, 0.5] }),
         dust([x0, y0, 0], size * 2.1, 0.05, '#a4a8b0', 0.75),
+        mote('TONGUE', [x0, y0, size * 0.35], { color: '#ff9a3c', delay: 0.2, life: 0.9, size: [size * 0.7, size * 0.9], fade: [0.1, 0.4] }),
         mote('SMOKE', [x0, y0, size * 0.5], { to: [x0, y0, size * 0.5 + 2], color: '#565b64', glow: 0, heat: true, delay: 0.3, life: 1.3, size: [size, size * 1.7], fade: [0.2, 0.5] }),
         mote('CRACK', [x0, y0, 0.07], { ground: true, color: '#ff8a3a', glow: 0.5, life: 5, size: [size * 1.5, size * 1.5], turn, play: false, fade: [0, 0.85] }),
       ];
