@@ -21,6 +21,8 @@
   pointer-events: none;
 }
 .v2-shell__chips > * { pointer-events: auto; }
+/* The layout editor's door: at the right end of the chips' row (the bottom bar has no room at 350 px). */
+.v2-shell__edit { margin-left: auto; }
 .v2-shell__card {
   position: absolute;
   z-index: 3;

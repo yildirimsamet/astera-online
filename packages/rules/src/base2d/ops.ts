@@ -1,4 +1,4 @@
-import { buyDock, clearObstacle, moveItem, placeNew, type BaseDoc } from './doc.js';
+import { buyDock, clearObstacle, moveItem, moveMany, placeNew, type BaseDoc } from './doc.js';
 import type { BaseItemType, LayoutError } from './grid.js';
 import { cancelTraining, moveToArmy, moveToGarrison, startRepair, startResearch, trainShips } from './army.js';
 import { collect, finishNow, startUpgrade } from './settle.js';
@@ -13,6 +13,8 @@ import type { StoredResource } from './settle.js';
 export type BaseCommand =
   | { kind: 'PLACE'; type: BaseItemType; x: number; y: number }
   | { kind: 'MOVE'; id: string; x: number; y: number }
+  /** Many moves checked together (the layout editor), so two things can trade places. */
+  | { kind: 'LAYOUT'; moves: readonly { id: string; x: number; y: number }[] }
   | { kind: 'UPGRADE'; id: string; pay?: StoredResource }
   /** A row of walls raised at once, all or none (walls take no time; CoC's "select row"). */
   | { kind: 'UPGRADE_ROW'; ids: readonly string[] }
@@ -45,6 +47,11 @@ export function applyCommand(doc: BaseDoc, cmd: BaseCommand, now: number): Comma
     }
     case 'MOVE': {
       const r = moveItem(doc, cmd.id, cmd.x, cmd.y);
+      if (r.ok) return r;
+      return r.code === 'BAD_PLACE' ? { ok: false, code: r.code, params: firstError(r.errors) } : r;
+    }
+    case 'LAYOUT': {
+      const r = moveMany(doc, cmd.moves);
       if (r.ok) return r;
       return r.code === 'BAD_PLACE' ? { ok: false, code: r.code, params: firstError(r.errors) } : r;
     }

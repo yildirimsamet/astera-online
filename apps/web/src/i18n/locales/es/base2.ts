@@ -43,6 +43,15 @@ export const base2 = {
     SPORE: "Montón de chatarra",
     ASTEROID: "Asteroide",
   },
+  edit: {
+    title: "Distribución",
+    hint: "Toca un edificio y muévelo; dos pueden cambiarse",
+    trouble: "{{count}} edificios se solapan",
+    fix: "Arregla los rojos",
+    save: "Guardar ({{count}})",
+    cancel: "Cancelar",
+    open: "Editar distribución",
+  },
   card: {
     row: "Elegir fila",
     rowTitle: "{{count}} piezas · {{title}}",

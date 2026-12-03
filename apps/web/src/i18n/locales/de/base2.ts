@@ -43,6 +43,15 @@ export const base2 = {
     SPORE: "Schrotthaufen",
     ASTEROID: "Asteroid",
   },
+  edit: {
+    title: "Anordnung",
+    hint: "Tippe ein Gebäude an und verschiebe es; zwei können tauschen",
+    trouble: "{{count}} Gebäude überlappen",
+    fix: "Rote richten",
+    save: "Speichern ({{count}})",
+    cancel: "Abbrechen",
+    open: "Anordnung ändern",
+  },
   card: {
     row: "Reihe wählen",
     rowTitle: "{{count}} Stück · {{title}}",

@@ -30,7 +30,7 @@ Durum: ✅ var · ◐ eksik · ✗ yok → Yapılacak: ne ve nasıl.
 | 17 | Yükseltme onayı | Ayrı panel, fark listesi | ◐ tek basış | Fark kartta görünür; büyük harcamalar (KM) bilgi sayfasından |
 | 18 | Menzil | Dokununca; tümü için ayrı ayrı (eleştirilen nokta) | ✅ | Savunma seçiliyken tek menzil; yerleştirirken de |
 | 19 | Taşıma | Basılı tut, sürükle, ✓/✗ | ◐ kart → taşı | Seçiliyi parmakla sürükle (5.8a) ✅, bırakınca ✓/✗ **binanın yanında** |
-| 20 | Düzen modu | Toplu düzenleme, kaydet | ✗ | Sonraki adım |
+| 20 | Düzen modu | Toplu düzenleme, kaydet | ✅ (5.8f) | Taslakta taşı, çakışan kırmızı, tek istekte kaydet; iki yapı yer değiştirebilir |
 | 21 | Duvar sırası | Sıra seç, toplu yükselt | ✅ (5.8d) | Sırayı seç → toplu fiyat → tek istekte yükselt; ikinci basış diğer yön |
 | 22 | Kaynak sayacına dokunma | Boom Beach: saatlik, kapasite, korunan | ✗ | Kaynak sayfası: saatlik üretim, kapasite, dolma süresi, bekleyen stok, "Tümünü topla" |
 

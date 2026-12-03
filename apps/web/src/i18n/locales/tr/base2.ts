@@ -43,6 +43,15 @@ export const base2 = {
     SPORE: "Hurda Yığını",
     ASTEROID: "Asteroit",
   },
+  edit: {
+    title: "Düzen",
+    hint: "Bir yapıya dokun ve taşı; ikisi yer değiştirebilir",
+    trouble: "{{count}} yapı çakışıyor",
+    fix: "Kırmızıları düzelt",
+    save: "Kaydet ({{count}})",
+    cancel: "Vazgeç",
+    open: "Düzeni değiştir",
+  },
   card: {
     row: "Sırayı seç",
     rowTitle: "{{count}} parça · {{title}}",

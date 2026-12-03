@@ -43,6 +43,15 @@ export const base2 = {
     SPORE: "Tas de ferraille",
     ASTEROID: "Astéroïde",
   },
+  edit: {
+    title: "Disposition",
+    hint: "Touche un bâtiment et déplace-le ; deux peuvent s’échanger",
+    trouble: "{{count}} bâtiments se chevauchent",
+    fix: "Corrige les rouges",
+    save: "Enregistrer ({{count}})",
+    cancel: "Annuler",
+    open: "Modifier la disposition",
+  },
   card: {
     row: "Choisir la rangée",
     rowTitle: "{{count}} pièces · {{title}}",

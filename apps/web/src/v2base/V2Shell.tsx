@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { applyCommand, footprintOf, isBaseItemType, isTrap, layoutOf, settleDoc, type BaseCommand, type BaseItemType, type StoredResource } from '@astera/rules/base2d';
 import { useApi } from '../api/context.js';
 import { keys } from '../api/keys.js';
-import { Banner, Chip, GameButton, ResourceHud, RoundButton, StatusChip, TimerPlate, type HudResource } from '../game-ui/index.js';
+import { Banner, Chip, ContextCard, GameButton, ResourceHud, RoundButton, StatusChip, TimerPlate, type HudResource } from '../game-ui/index.js';
 import { haptic } from '../lib/haptics.js';
 import { playSound } from '../lib/sound.js';
 import { full, stock as figure } from '../lib/format.js';
@@ -32,6 +32,7 @@ import { spriteLive } from './spriteLive.js';
 import type { Ghost } from './BaseScene.js';
 import { reachOf, sceneItems, type SceneItem } from './baseView.js';
 import { cardOf, rowCardOf, wallRow } from './cardModel.js';
+import { draftMoves, editedDoc, layoutTrouble, type Draft } from './editModel.js';
 import { itemKey, refusalKey } from './names.js';
 import { BuilderSheet } from './BuilderSheet.js';
 import { suggestionsOf } from './buildersModel.js';
@@ -90,11 +91,13 @@ export function V2Shell() {
     return () => { window.clearTimeout(timer); };
   }, [wake, now]);
   const moment = data ? layoutMoment(data.doc, now) : 0;
-  const items = useMemo(() => (data ? sceneItems(layoutOf(settleDoc(data.doc, moment))) : []), [data, moment]);
+  const baseItems = useMemo(() => (data ? sceneItems(layoutOf(settleDoc(data.doc, moment))) : []), [data, moment]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   /** The thing just tapped, and when: it hops. */
   const [picked, setPicked] = useState<{ id: string; at: number } | null>(null);
   const [row, setRow] = useState<{ of: string; ids: string[]; axis: 'x' | 'y' } | null>(null);
+  /** The layout editor's moves, on the phone until saved; null while not editing (comparison row 20). */
+  const [draft, setDraft] = useState<Draft | null>(null);
   const [shopOpen, setShopOpen] = useState(false);
   const [armyTab, setArmyTab] = useState<ArmyTab | null>(null);
   const [placing, setPlacing] = useState<{ type: BaseItemType; x: number; y: number; moving?: string; level: number; prev?: { x: number; y: number } } | null>(null);
@@ -162,6 +165,10 @@ export function V2Shell() {
 
   const hud = hudOf(data, now);
   const settled = settleDoc(data.doc, Math.max(now, data.doc.econ.settledAt));
+  // While editing, the field stands as the draft has it.
+  const field = draft ? editedDoc(settled, draft) : settled;
+  const items = draft ? sceneItems(layoutOf(field)) : baseItems;
+  const trouble = draft ? layoutTrouble(settled, draft) : null;
   const machines = machinesOf(settled, now);
   const marks = new Map(marksOf(settled, machines, now).map((m) => [m.id, m.mark]));
   const news = shopNews(settled);
@@ -208,7 +215,7 @@ export function V2Shell() {
   };
   const selected = card ? items.find((i) => i.id === card.id) ?? null : null;
   const held = placing && ghostItem(placing.type, placing.level, placing.x, placing.y);
-  const ghost: Ghost | null = placing && held && { item: held, fits: fitsAt(settled, placing.type, placing.x, placing.y, placing.moving), reach: reachOf(placing.type) };
+  const ghost: Ghost | null = placing && held && { item: held, fits: fitsAt(field, placing.type, placing.x, placing.y, placing.moving), reach: reachOf(placing.type) };
   const pickUp = (item: SceneItem) => {
     if (!isBaseItemType(item.type)) return;
     haptic('tap');
@@ -232,6 +239,8 @@ export function V2Shell() {
   };
   const confirm = () => {
     if (!placing) return;
+    // In the editor a move only goes into the draft; it may overlap until the whole layout is saved.
+    if (draft && placing.moving) { setDraft({ ...draft, [placing.moving]: { x: placing.x, y: placing.y } }); setPlacing(null); setSelectedId(null); return; }
     const cmd: BaseCommand = placing.moving ? { kind: 'MOVE', id: placing.moving, x: placing.x, y: placing.y }
       : placing.type === 'BUILDER_DOCK' ? { kind: 'BUY_DOCK', x: placing.x, y: placing.y }
         : { kind: 'PLACE', type: placing.type, x: placing.x, y: placing.y };
@@ -242,6 +251,14 @@ export function V2Shell() {
     const next = placed?.ok ? nextWallSpot(placed.doc, { x: placing.x, y: placing.y }, placing.prev) : null;
     setPlacing(next ? { type: 'ENERGY_WALL', ...next, level: 1, prev: { x: placing.x, y: placing.y } } : null);
   };
+  const saveLayout = () => {
+    if (!draft) return;
+    const moves = draftMoves(settled, draft);
+    if (moves.length > 0 && !send({ kind: 'LAYOUT', moves })) return;
+    if (moves.length > 0) playSound('weld');
+    setDraft(null);
+    setSelectedId(null);
+  };
   const mine = myRaid(raids);
   const mineStatus = mine && raidStatus(mine, now);
   if (practicing) return <PracticeRaidScreen onRefused={onRefused} onDone={() => { setPracticing(false); learn({ practiced: true }); }} />;
@@ -251,7 +268,7 @@ export function V2Shell() {
   }
   const lesson = tutorialOn() ? tutorialStep(settled, flags) : null;
   const flyable = readyArmy(settled);
-  const calm = !placing && !card && !armyTab && !shopOpen && !raidOpen && !logOpen && !buildersOpen && !story;
+  const calm = !draft && !placing && !card && !armyTab && !shopOpen && !raidOpen && !logOpen && !buildersOpen && !story;
   const markType = calm && lesson ? LESSON_MARK[lesson] : null;
   const marked = markType ? items.find((i) => i.type === markType) ?? null : null;
   const have = { alloy: settled.econ.resources.ALLOY, crystal: settled.econ.resources.CRYSTAL, deuterium: settled.econ.resources.DEUTERIUM, gem: settled.econ.gems };
@@ -266,14 +283,15 @@ export function V2Shell() {
   ];
   return (
     <div className="v2-shell">
-      <BaseScene items={shown} focus={focus} busy={busyIds(settled, now)} live={live} motion={motion} selected={selected ?? marked} alsoSelected={rowItems} ghost={ghost} onGhostDrag={dragTo}
+      <BaseScene items={shown} focus={focus} busy={busyIds(settled, now)} live={live} motion={motion} selected={draft ? null : selected ?? marked} alsoSelected={rowItems} flagged={trouble ? items.filter((i) => trouble.has(i.id)) : []} ghost={ghost} onGhostDrag={dragTo}
         onGrab={selected && selected.kind !== 'OBSTACLE' ? () => { pickUp(selected); } : undefined} onTapTile={(tile, at) => {
         if (placing) { dragTo(tile); return; }
         const hit = pickItem(items, at.wx, at.wz, maskAt);
+        if (draft) { if (hit && hit.kind !== 'OBSTACLE') { playSound('tap'); pickUp(hit); } return; }
         if (hit) { playSound('tap'); haptic('tap'); setPicked({ id: hit.id, at: performance.now() }); }
         setSelectedId(hit?.id ?? null);
       }}>
-        {!ghost && <Suspense fallback={null}><MachineLayer raised={raised} machines={machines} marks={marks} ready={ready} items={items} now={now} onCollect={collect}
+        {!ghost && !draft && <Suspense fallback={null}><MachineLayer raised={raised} machines={machines} marks={marks} ready={ready} items={items} now={now} onCollect={collect}
           title={selected ? { item: selected, name: t(`base2.items.${itemKey(selected.type)}`), level: selected.level > 0 ? t('base2.card.level', { level: selected.level }) : null } : null} /></Suspense>}
       </BaseScene>
       <header className="gk-hudbar v2-shell__bar">
@@ -288,6 +306,11 @@ export function V2Shell() {
         {hud.shieldLeftMs > 0 && (
           <StatusChip glyph="shield" tone="good" label={t('base2.shield', { time: countdown(hud.shieldLeftMs) })} value={countdown(hud.shieldLeftMs)} />
         )}
+        {calm && (
+          <span className="v2-shell__edit">
+            <RoundButton small glyph="move" label={t('base2.edit.open')} onPress={() => { setSelectedId(null); setDraft({}); }} />
+          </span>
+        )}
       </div>
       {refusal && (
         <div className="v2-shell__toast">
@@ -296,7 +319,7 @@ export function V2Shell() {
       )}
       {placing && (
         <div className="v2-shell__card">
-          <PlacementBar type={placing.type} moving={placing.moving !== undefined} fits={ghost?.fits ?? false} held={have}
+          <PlacementBar type={placing.type} moving={placing.moving !== undefined} fits={draft ? true : ghost?.fits ?? false} held={have}
             docks={settled.econ.buildings.filter((b) => b.type === 'BUILDER_DOCK').length}
             onConfirm={confirm} onCancel={() => { setPlacing(null); }} />
         </div>
@@ -348,7 +371,22 @@ export function V2Shell() {
       {story && <ResourceSheet resource={story} doc={settled} machines={machines} onClose={() => { setStory(null); }}
         onCollect={() => { const from = document.querySelector(`[data-pill="${story}"]`)?.getBoundingClientRect(); setStory(null); if (from) collectAll(story, from); }} />}
       {shopOpen && <ShopSheet doc={settled} held={have} onChoose={choose} onClose={() => { setShopOpen(false); }} />}
-      {card && !placing && (
+      {draft && !placing && (
+        <div className="v2-shell__card">
+          <ContextCard tone="self" glyph="move" eyebrow={t('base2.edit.title')}
+            title={trouble && trouble.size > 0 ? t('base2.edit.trouble', { count: trouble.size }) : t('base2.edit.hint')}
+            actions={(
+              <>
+                <GameButton tone="steel" onPress={() => { setDraft(null); }}>{t('base2.edit.cancel')}</GameButton>
+                <GameButton tone="action" heavy onPress={saveLayout} disabledReason={trouble && trouble.size > 0 ? t('base2.edit.fix') : null}>
+                  {t('base2.edit.save', { count: draftMoves(settled, draft).length })}
+                </GameButton>
+              </>
+            )}
+            onDismiss={() => { setDraft(null); }} dismissLabel={t('base2.edit.cancel')} />
+        </div>
+      )}
+      {card && !placing && !draft && (
         <div className="v2-shell__card">
           <BuildingCard card={card} now={now} held={settled.econ.resources} gems={settled.econ.gems}
             open={card.level > 0 && OPENS[card.type] !== undefined ? { label: t(`base2.army.tabs.${OPENS[card.type] ?? 'SHIPYARD'}`), onPress: () => { setArmyTab(OPENS[card.type] ?? 'SHIPYARD'); } } : undefined}

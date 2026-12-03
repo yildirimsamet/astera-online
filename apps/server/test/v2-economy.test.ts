@@ -118,6 +118,16 @@ describe('v2 base economy', () => {
     await refused('/api/v2/base/upgrade-row', { ids: ['w1', 'w2'] }, 'KM_TOO_LOW');
   });
 
+  it('saves an edited layout in one call: two things trade places (comparison row 20)', async () => {
+    // The starter refinery (24,16) and crystal extractor (24,22) are both 3×3.
+    await refused('/api/v2/base/layout', { moves: [{ id: 'ref1', x: 24, y: 22 }] }, 'BAD_PLACE');
+    expect((await me.call('POST', '/api/v2/base/layout', { moves: [] })).statusCode).toBe(400);
+    expect((await me.call('POST', '/api/v2/base/layout', { moves: [{ id: 'ref1', x: 1.5, y: 3 }] })).statusCode).toBe(400);
+    const v = await view('POST', '/api/v2/base/layout', { moves: [{ id: 'ref1', x: 24, y: 22 }, { id: 'ext1', x: 24, y: 16 }] });
+    expect(v.doc.placed.ref1).toEqual({ x: 24, y: 22 });
+    expect(v.doc.placed.ext1).toEqual({ x: 24, y: 16 });
+  });
+
   it('refuses every change while a raid is landing on the base', async () => {
     await t.db.update(v2Bases).set({ underAttackRaidId: '00000000-0000-0000-0000-000000000001' }).where(eq(v2Bases.accountId, me.id));
     await refused('/api/v2/base/place', { type: 'BASTION', x: 10, y: 10 }, 'UNDER_ATTACK');

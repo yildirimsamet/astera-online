@@ -44,6 +44,15 @@ export const base2 = {
     SPORE: "Scrap Heap",
     ASTEROID: "Asteroid",
   },
+  edit: {
+    title: "Layout",
+    hint: "Tap a building and move it; two can trade places",
+    trouble: "{{count}} buildings overlap",
+    fix: "Fix the red ones",
+    save: "Save ({{count}})",
+    cancel: "Cancel",
+    open: "Edit layout",
+  },
   card: {
     row: "Select row",
     rowTitle: "{{count}} pieces · {{title}}",

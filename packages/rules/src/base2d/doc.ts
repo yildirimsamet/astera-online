@@ -127,6 +127,20 @@ export function moveItem(doc: BaseDoc, id: string, x: number, y: number): { ok: 
   return { ok: true, doc: { ...doc, placed: { ...doc.placed, [id]: { x, y } } } };
 }
 
+/**
+ * Move many things at once (the layout editor; CoC's "edit layout"): every id must stand on the base,
+ * each once; the layout is checked only when all have moved, so two can trade places.
+ */
+export function moveMany(doc: BaseDoc, moves: readonly { id: string; x: number; y: number }[]): { ok: true; doc: BaseDoc } | { ok: false; code: 'NO_SUCH_ITEM' | 'BAD_LAYOUT' } | { ok: false; code: 'BAD_PLACE'; errors: LayoutError[] } {
+  if (moves.length === 0 || new Set(moves.map((m) => m.id)).size !== moves.length) return { ok: false, code: 'BAD_LAYOUT' };
+  if (moves.some((m) => !doc.placed[m.id])) return { ok: false, code: 'NO_SUCH_ITEM' };
+  const to = new Map(moves.map((m) => [m.id, m]));
+  const layout = layoutOf(doc).map((i) => { const m = to.get(i.id); return m ? { ...i, x: m.x, y: m.y } : i; });
+  const legal = validateLayout(layout, commandCenterLevel(doc.econ));
+  if (!legal.ok) return { ok: false, code: 'BAD_PLACE', errors: legal.errors };
+  return { ok: true, doc: { ...doc, placed: { ...doc.placed, ...Object.fromEntries(moves.map((m) => [m.id, { x: m.x, y: m.y }])) } } };
+}
+
 /** The document at `now`: production and upgrades (`settleBaseAt`), and debris whose clearing is done, paid in gems. */
 export function settleDoc(input: BaseDoc, now: number): BaseDoc {
   const doc = settleArmy(input, now);

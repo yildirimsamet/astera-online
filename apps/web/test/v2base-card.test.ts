@@ -53,6 +53,7 @@ describe('v2 building card', () => {
   it('turns each command into its method, route and body', () => {
     expect(commandRequest({ kind: 'PLACE', type: 'BASTION', x: 4, y: 5 })).toEqual({ method: 'POST', path: '/api/v2/base/place', body: { type: 'BASTION', x: 4, y: 5 } });
     expect(commandRequest({ kind: 'UPGRADE', id: 'cc' })).toEqual({ method: 'POST', path: '/api/v2/base/upgrade', body: { id: 'cc' } });
+    expect(commandRequest({ kind: 'LAYOUT', moves: [{ id: 'a', x: 1, y: 2 }] })).toEqual({ method: 'POST', path: '/api/v2/base/layout', body: { moves: [{ id: 'a', x: 1, y: 2 }] } });
     expect(commandRequest({ kind: 'UPGRADE_ROW', ids: ['w1', 'w2'] })).toEqual({ method: 'POST', path: '/api/v2/base/upgrade-row', body: { ids: ['w1', 'w2'] } });
     expect(commandRequest({ kind: 'FINISH', id: 'cc' })).toEqual({ method: 'POST', path: '/api/v2/base/finish', body: { id: 'cc' } });
     expect(commandRequest({ kind: 'BUY_DOCK', x: 1, y: 2 })).toEqual({ method: 'POST', path: '/api/v2/base/builders/buy', body: { x: 1, y: 2 } });

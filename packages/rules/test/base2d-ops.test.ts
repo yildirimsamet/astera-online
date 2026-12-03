@@ -111,3 +111,35 @@ describe('base2d wall row (comparison row 21)', () => {
     expect(applyCommand(walled(), { kind: 'UPGRADE_ROW', ids: ['w0', 'nope'] }, T0)).toMatchObject({ ok: false, code: 'NO_SUCH_BUILDING' });
   });
 });
+
+describe('base2d layout edit (comparison row 20)', () => {
+  /** Two 3×3 things side by side: ref1 and a storage at its right. */
+  const twin = (): BaseDoc => {
+    const d = base();
+    const r = applyCommand(rich(), { kind: 'PLACE', type: 'ALLOY_STORAGE', x: 9, y: 4 }, T0);
+    if (!r.ok) throw new Error(r.code);
+    return { ...r.doc, placed: { ...r.doc.placed, ref1: { x: 12, y: 4 } }, econ: { ...r.doc.econ, resources: d.econ.resources } };
+  };
+  const storage = (d: BaseDoc) => d.econ.buildings.find((b) => b.type === 'ALLOY_STORAGE')!.id;
+
+  it('moves many things at once and checks the layout only at the end, so two can trade places', () => {
+    const d = twin();
+    const s = storage(d);
+    expect(applyCommand(d, { kind: 'MOVE', id: s, x: 12, y: 4 }, T0)).toMatchObject({ ok: false, code: 'BAD_PLACE' });
+    const r = applyCommand(d, { kind: 'LAYOUT', moves: [{ id: s, x: 12, y: 4 }, { id: 'ref1', x: 9, y: 4 }] }, T0);
+    expect(r.ok).toBe(true);
+    if (r.ok) expect([r.doc.placed[s], r.doc.placed.ref1]).toEqual([{ x: 12, y: 4 }, { x: 9, y: 4 }]);
+  });
+
+  it('refuses a layout that ends overlapping, naming the first problem; nothing moves', () => {
+    const d = twin();
+    expect(applyCommand(d, { kind: 'LAYOUT', moves: [{ id: storage(d), x: 12, y: 4 }] }, T0)).toMatchObject({ ok: false, code: 'BAD_PLACE', params: { reason: 'OVERLAP' } });
+  });
+
+  it('takes only things on the base, each once, and at least one', () => {
+    const d = twin();
+    expect(applyCommand(d, { kind: 'LAYOUT', moves: [{ id: 'nope', x: 20, y: 20 }] }, T0)).toMatchObject({ ok: false, code: 'NO_SUCH_ITEM' });
+    expect(applyCommand(d, { kind: 'LAYOUT', moves: [{ id: 'ref1', x: 20, y: 20 }, { id: 'ref1', x: 25, y: 25 }] }, T0)).toMatchObject({ ok: false, code: 'BAD_LAYOUT' });
+    expect(applyCommand(d, { kind: 'LAYOUT', moves: [] }, T0)).toMatchObject({ ok: false, code: 'BAD_LAYOUT' });
+  });
+});

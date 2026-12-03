@@ -43,6 +43,15 @@ export const base2 = {
     SPORE: "スクラップの山",
     ASTEROID: "小惑星",
   },
+  edit: {
+    title: "配置",
+    hint: "建物をタップして動かす。2つを入れ替えられる",
+    trouble: "{{count}}個の建物が重なっています",
+    fix: "赤を直す",
+    save: "保存 ({{count}})",
+    cancel: "キャンセル",
+    open: "配置を変更",
+  },
   card: {
     row: "列を選択",
     rowTitle: "{{count}}個 · {{title}}",
