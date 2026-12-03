@@ -436,18 +436,18 @@ Okunanlar: `apps/web/CLAUDE.md` (beş ilke + game feel), `docs/ui-kit.md` (kit z
 | 5.1 | Hazır üs şablonu `templateBase(km, seed)` (rules `base2d/templates.ts`): KK ortada; çekirdekte depolar + Havan/Thorn/Ark + Klan/Garnizon; çekirdeğe duvar halkası; Tabya/Zıpkın halka dışında (≤ 7,5 karo hedef, KK'ye erişir); kalan duvar 2. halka, sonra mevcut duvarların yanına; dışta toplayıcı + ordu binaları; tuzaklar halka çevresinde. ≤ 2 top varsa (KM1–) toplar KK'ye yapışır, depolar toplara toplanır. Seviye: KK = KM, duvar = tavan, diğerleri tavan ya da %25 bir alt. İlk seviyesi kilitli tür konmaz (KM1 Klan Hangarı). Mulberry32 tohum | `base2d-templates` 5 test (KM1–8 × 4 tohum: `validateLayout` ok; her tür sınırına kadar; seviye ≤ tavan; aynı tohum aynı, farklı farklı; KK + depolar bir savunmanın menzilinde; duvarlar tek başına değil) RED→GREEN; rules 140/140. ASCII bakış: KM5 CoC tabanı gibi; KM8 225 duvarın fazlası iç bölme + çift dış halka (sonra 3D'de bakılacak) | ✅ |
 
 #### 10.8 Çekirdek denetimi (owner 2026-12-02: "bu konular bitmeden bot'lara, korsanlara geçmek yok"; botlar = yaşayan bot, sayı ve korsan PvE = sonra)
-Koda bakarak CoC'ye karşı durum. ✅ tamam · ◐ eksik parça var · ✗ yok.
+Koda bakarak CoC'ye karşı durum (2026-12-03'te 5.8j'ye göre güncellendi). ✅ tamam · ◐ eksik parça var · ✗ yok.
 | Alan | Durum | Ne var / ne eksik |
 | :--- | :-: | :--- |
 | Ekonomi sayıları (maliyet, süre, saatlik üretim, depo, KM kilitleri, KM başına adet) | ✅ | Supercell CSV 18.350.7'den üretildi, Faz 1 testleri; sunucu ve telefon aynı `applyCommand` |
 | Ordu / araştırma / tersane kilitleri | ✅ | Tersane seviyesi → gemi, Lab → araştırma, hangar yeri; Ordu sayfası kilidi söyler |
 | Savaş mantığı, yıldız, %, ganimet, kupa | ✅ | `siege2d` (CoC sayıları, akış alanı, tuzak, garnizon), 50 % / KK / 100 % yıldız, sunucu yeniden oynatır |
-| Grid, yerleştir/taşı, duvar zinciri, menzil çemberi | ◐ | Eksik: düzen düzenleme modu (serbest kaydır, takas), duvar sırası seçip toplu yükseltme |
-| Bina kartı / modallar | ◐ | Var: seviye, sonraki bedel/süre, topla, hızlandır, temizle. Eksik: **Bilgi paneli** (saatlik üretim, kapasite, HP, DPS, menzil, sonraki seviye farkı) |
-| Üs canlılığı | ◐ | Var: inşaat iskeleti + dron (4.13). Eksik: **toplayıcı üstünde topla balonu**, toplayınca kaynağın HUD'a uçması, yükseltme bitiş anı, depo dolu işareti |
-| Saldırıda hasar/yıkım görünümü | ◐ | Var: yıkılınca duman + moloz, savunma atışı izi. Eksik: **HP çubukları** (bina + gemi), **hasarlı bina dumanı** (< %50), **saldıran geminin atışı görünmüyor**, kuleler hedefe dönmüyor |
-| Gemiler | ◐ | v1 2D gövde çizimleri sprite olarak; yön/hareket animasyonu yok; v2'ye özel çizim backlog |
-| Ortam | ◐ | Var: Synty gökyüzü (4.14), ışık. Eksik: zemin düz lacivert ızgara (CoC: dokulu zemin, ızgara yalnız düzenlerken), kenar süsleri, KK kahraman boyu |
+| Grid, yerleştir/taşı, duvar zinciri, menzil çemberi | ✅ | Düzen modu taslakta taşı/takas, tek istekte kaydet (5.8f); duvar sırası toplu yükseltme (5.8d); sürükleyerek taşıma (5.8a) |
+| Bina kartı / modallar | ✅ | Bilgi paneli (5.6), kartta sonraki seviyenin farkı (5.8c), boyalı resimler (5.8e), kaynak sayfası ve İnşaat paneli (5.8b) |
+| Üs canlılığı | ◐ | Var: topla balonu + doluluk halkası, HUD'a uçuş, tıkalı/dolu/boşta işaretleri (5.8b), bitiş anı toz + kıvılcım (5.8c), hangarda park eden ordu (5.8j), HUD %90 uyarısı (5.8i). Eksik: boyalı iskele ve depoların doluluk resimleri (resim kuyruğunda) |
+| Saldırıda hasar/yıkım görünümü | ✅ | HP çubukları, saldıran vuruşu, hasarlı duman (5.2), kuleler hedefe döner + yıkım parçaları (5.7), ¼ canda alev + boyalı enkaz (5.8d) |
+| Gemiler | ✅ | 3D Synty gemiler, yön + süzülme (5.7); üste park (5.8j) |
+| Ortam | ◐ | Var: gezegen zemini + sınırlı kamera (5.4), sıcak plakalı saha + kayalar (5.8a/b), ızgara yalnız düzenlerken. Eksik: boyalı saha zemini ve kenar süsleri (resim kuyruğunda; kod hazır, 5.8h) |
 | S22 FPS | ◐ | Telefon adb'de değil; bağlanınca |
 
 | 5.2 | Saldırı okunurluğu: `SiegeWatcher` saldıran geminin vuruşunu `BLOW` (gemiden hedefe: bina merkezi / duvar karosu / gemi; şifacı yok; savunan gemi `SHOT`) + `buildingBars` (vurulmuş ayakta bina; ≤ %50 duman) + `SiegeLayer`: camgöbeği vuruş izi, bina/gemi HP çubukları (saldıran yeşil, düşman kırmızı), hasarlı binada döngülü koyu duman. VFX briefi SiegeLayer başlığı 4–5 | `v2base-siege-view` 8/8 RED→GREEN; tip + lint 0. Görsel (KM5 şablon hedefe, 30 Sürü, 350×740): çubuklar okunmuyordu → kalınlık 0,4 birim, binanın hemen üstünde; kırmızı alan artık yalnız ilk bırakmaya kadar ve yasak dokunuşta 1,5 s (CoC) — savaş alanı temiz okunuyor; duman koyu tonda lacivertte kayboldu → açık gri (son görsel kontrol açık) | ◐ |
