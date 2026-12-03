@@ -136,12 +136,18 @@ export const UNAIDED: FlightModifiers = { boost: 1, tech: {} };
 export const fleetPace = (fleet: Fleet, mods: FlightModifiers): number =>
   fleetSpeed(fleet, mods.tech) * mods.boost * (mods.pace ?? 1);
 
+/**
+ * OFF THE GROUND AND DOWN AGAIN (owner 2026-12-04). A base's warships spend this on every leg whatever their speed or
+ * pace, so the nearest neighbour is 2–3 minutes away without research while the far side of the galaxy stays where it was.
+ */
+export const BASE_LAUNCH_MINUTES = 1.5;
+
 /** One-way flight time for a wing, unrounded. */
 export const fleetTravelExact = (
   dist: number,
   fleet: Fleet,
   mods: FlightModifiers,
-): number => travelExact(dist, fleetPace(fleet, mods));
+): number => travelExact(dist, fleetPace(fleet, mods)) + (PHYSICAL_HULLS.some((hull) => (fleet[hull] ?? 0) > 0) ? BASE_LAUNCH_MINUTES : 0);
 
 /** The same fleet trip rounded up for a human-facing whole-minute quote. */
 export const fleetTravelMinutes = (

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fleetTravelExact, missionFuel, type Fleet } from '@astera/rules';
+import { BASE_LAUNCH_MINUTES, fleetTravelExact, missionFuel, type Fleet } from '@astera/rules';
 import { baseLaunchPlan, wholeFleet, type LaunchOrigin } from '../src/v2base/launchPlan.js';
 
 /**
@@ -30,7 +30,7 @@ describe('v2 launch plan', () => {
     const full = plan({ SNIPER: 4 });
     const fast = plan({ SNIPER: 4 }, 1.5);
     expect(fast.pace).toBe(1.5);
-    expect(fast.minutes).toBeCloseTo(full.minutes / 1.5);
+    expect(fast.minutes - BASE_LAUNCH_MINUTES).toBeCloseTo((full.minutes - BASE_LAUNCH_MINUTES) / 1.5);
     expect(fast.fuel).toBeGreaterThan(full.fuel);
     expect(fast.full).toEqual({ minutes: full.minutes, fuel: full.fuel });
     expect(plan({}, 1.5).pace).toBe(1);

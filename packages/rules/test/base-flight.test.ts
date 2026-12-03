@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BOOST_PACES, GALAXY, MISSION_PACES, PHYSICAL_HULLS, UNAIDED, allowedPaces, fleetTravelExact, fuelMass, isMissionPace, missionFuel, pacesForMinutes, type Fleet } from '../src/index.js';
+import { BASE_LAUNCH_MINUTES, BOOST_PACES, GALAXY, MISSION_PACES, PHYSICAL_HULLS, UNAIDED, allowedPaces, fleetSpeed, fleetTravelExact, fuelMass, isMissionPace, missionFuel, pacesForMinutes, travelExact, type Fleet } from '../src/index.js';
 
 /**
  * FLIGHTS OF THE BASE SEASON (owner 2026-12-03, notebook §11 G3): the round galaxy and its v1 flights, but a
@@ -10,10 +10,14 @@ const across = GALAXY.radius * 2;
 const minutes = (dist: number, fleet: Fleet, pace: 1 | 1.25 | 1.5 = 1) => fleetTravelExact(dist, fleet, { ...UNAIDED, pace });
 
 describe('base season flights', () => {
-  it('a neighbour is about a minute away, the far side of the galaxy 11–25 minutes', () => {
+  /** Owner 2026-12-04: the flights stay, but a neighbour a minute off was too short: 2–3 minutes without research. */
+  it('a neighbour is 2–3 minutes away, the far side of the galaxy 12–25 minutes', () => {
     for (const hull of PHYSICAL_HULLS) {
-      expect(minutes(450, { [hull]: 1 }), hull).toBeLessThan(1.25);
-      expect(minutes(across, { [hull]: 1 }), hull).toBeGreaterThan(11);
+      for (const near of [450, 512]) {
+        expect(minutes(near, { [hull]: 1 }), hull).toBeGreaterThanOrEqual(2);
+        expect(minutes(near, { [hull]: 1 }), hull).toBeLessThanOrEqual(3);
+      }
+      expect(minutes(across, { [hull]: 1 }), hull).toBeGreaterThan(12);
       expect(minutes(across, { [hull]: 1 }), hull).toBeLessThanOrEqual(25);
     }
   });
@@ -30,11 +34,18 @@ describe('base season flights', () => {
     expect(BOOST_PACES).toEqual([1.5, 1.25]);
     for (const p of BOOST_PACES) expect(isMissionPace(p)).toBe(true);
     expect(allowedPaces(3000, fleet, UNAIDED)).toEqual([...BOOST_PACES, ...MISSION_PACES]);
-    expect(minutes(3000, fleet, 1.25)).toBeCloseTo(minutes(3000, fleet) / 1.25);
-    expect(minutes(3000, fleet, 1.5)).toBeCloseTo(minutes(3000, fleet) / 1.5);
+    // The way itself is hurried; getting off the ground and down again is not.
+    const way = (p: 1 | 1.25 | 1.5) => minutes(3000, fleet, p) - BASE_LAUNCH_MINUTES;
+    expect(way(1.25)).toBeCloseTo(way(1) / 1.25);
+    expect(way(1.5)).toBeCloseTo(way(1) / 1.5);
     const full = missionFuel(fleet, 3000, 2);
     expect(missionFuel(fleet, 3000, 2, 'HOSTILE', 1.25) / full).toBeCloseTo(1.6, 1);
     expect(missionFuel(fleet, 3000, 2, 'HOSTILE', 1.5) / full).toBeCloseTo(2.3, 1);
+  });
+
+  it('only a warship fleet has the launch share: a legacy wing, a probe or a miner flies as it did, and a wing that cannot move never arrives', () => {
+    expect(fleetTravelExact(512, { DART: 3 }, UNAIDED)).toBeCloseTo(travelExact(512, fleetSpeed({ DART: 3 }, {})));
+    expect(minutes(512, {})).toBe(Infinity);
   });
 
   it('the hurried paces are the warships’ alone: a legacy wing and a joint strike keep the old ladder', () => {
