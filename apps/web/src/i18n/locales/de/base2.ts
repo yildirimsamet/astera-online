@@ -211,6 +211,8 @@ export const base2 = {
     sent: "Die Flotte kommt in {{time}} an",
   },
   raid: {
+    begin: "Schlacht beginnen",
+    called: "Deine Flotte ist über dem Ziel",
     waiting: "Ein anderer greift an, warte",
     army: "Armee {{used}}/{{cap}}",
     open: "Angreifen",

@@ -211,6 +211,8 @@ export const base2 = {
     sent: "Filo {{time}} sonra hedefte",
   },
   raid: {
+    begin: "Savaşı başlat",
+    called: "Filon hedefin üstünde",
     waiting: "Başkası saldırıyor, sıra bekleniyor",
     army: "Ordu {{used}}/{{cap}}",
     open: "Saldır",

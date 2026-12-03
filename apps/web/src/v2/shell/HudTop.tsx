@@ -24,6 +24,7 @@ import { useNow } from '../../lib/time.js';
 import { describe, useToast } from '../../ui/Toast.js';
 import { NowLine } from '../hud/NowLine.js';
 import { useBaseGame } from '../../v2base/baseGame.js';
+import { orbitCall } from '../../v2base/OrbitCall.js';
 import { StatusLine } from '../hud/StatusLine.js';
 import { TopBar, type CollectionTransfer } from '../hud/TopBar.js';
 import { useSchoolPresentation } from '../../onboarding/flightSchool/presentation.js';
@@ -52,6 +53,8 @@ export interface HudTopProps {
   onFocusCraft: (focus: FlightFocus) => void;
   /** E11: the desk tab bar, drawn in the top bar (the shell decides when). */
   tabs?: ReactNode;
+  /** The galaxy itself is on screen, with the card of a fleet over its target at its foot. */
+  galaxy?: boolean;
 }
 
 /**
@@ -62,7 +65,7 @@ export interface HudTopProps {
  * presentational pieces never fetch. The stores are projected so the meters move
  * between fetches the way the old header's did.
  */
-export function HudTop({ commander, onCommander, onWorlds, onEconomy, nowOpen, onNow, onFocusCraft, tabs }: HudTopProps) {
+export function HudTop({ commander, onCommander, onWorlds, onEconomy, nowOpen, onNow, onFocusCraft, tabs, galaxy = false }: HudTopProps) {
   const { t, i18n } = useTranslation();
   const now = useNow(1_000);
   const school = useSchoolPresentation();
@@ -175,7 +178,8 @@ export function HudTop({ commander, onCommander, onWorlds, onEconomy, nowOpen, o
     maintenance: maintenance.data?.window ?? null,
     ...(raids ? { raids } : {}),
   };
-  const entries = nowEntries(timers);
+  const called = galaxy && raids ? orbitCall(raids)?.id : undefined;
+  const entries = nowEntries(timers).filter((entry) => called === undefined || entry.kind !== 'raid' || entry.raid.view.id !== called);
   // The sheet under the line lists the whole work queue (owner, 2026-10-06).
   const sheet = nowEntries(timers, 'sheet');
 

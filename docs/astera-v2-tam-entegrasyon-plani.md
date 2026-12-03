@@ -600,7 +600,7 @@ Owner durdurdu: üs ve savaş istediği gibi; **galaksi ve öteki v1 mekanikleri
 Sıra (benim): G7a kaydı → H1–H7 → G7b'den devam.
 | # | Owner'ın isteği | Durum |
 | :-- | :-- | :-- |
-| H1 | Filo hedefin yörüngesinde emir beklerken **galaksi ekranında** savaşı başlatacak modal/düğme yok; üs ekranına geçmek gerekiyor | ⏳ |
+| H1 | Filo hedefin yörüngesinde emir beklerken **galaksi ekranında** savaşı başlatacak modal/düğme yok; üs ekranına geçmek gerekiyor | ✅ galaksinin altında "Filon hedefin üstünde" kartı (tek basış), katlanınca şerit, seçim varken rozet; hedefin kartında Saldır = savaş |
 | H2 | Üste çer çöp temizlenince ne kazanıldı belli değil (zümrüt mü, kaç tane); **CoC örnek alınacak** | ⏳ |
 | H3 | Savaşta filolar hep beraber aynı anda hareket edip **aynı anda ateş ediyor**, hepsi aynı hedefe, sağa sola dağılma yok, robot gibi. CoC'nin bu mekaniği (hedef önceliği DEĞİL: dağılma + atış zamanı) incelenecek, gerekirse kodu | ⏳ |
 | H4 | Evren–galaksi–üs geçişleri son derece akıcı, en az takılma; nasıl olur, düşünülecek ve ölçülecek | ⏳ |

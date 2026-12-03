@@ -211,6 +211,8 @@ export const base2 = {
     sent: "艦隊は{{time}}後に到着",
   },
   raid: {
+    begin: "戦闘開始",
+    called: "艦隊が目標の上空に到着",
     waiting: "他の司令官が攻撃中、待機",
     army: "艦隊 {{used}}/{{cap}}",
     open: "攻撃",

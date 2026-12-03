@@ -158,6 +158,8 @@ export interface ContextSlotProps {
    * precedence over galaxy events / suggestions so there is never more than one card at the foot.
    */
   onboarding?: ReactNode;
+  /** A fleet of yours over its target (v2 H1): its card stands before every other; behind a selection it is a chip. */
+  orbit?: { card: ReactNode; pill: ReactNode };
 }
 
 /**
@@ -196,6 +198,7 @@ export function ContextSlot({
   onDismiss,
   corner,
   onboarding,
+  orbit,
 }: ContextSlotProps) {
   const { t } = useTranslation();
   const [lookingAtThreat, setLookingAtThreat] = useState(false);
@@ -229,10 +232,11 @@ export function ContextSlot({
   );
 
   if (slot.card === 'selected') {
-    if (slot.threatPill === 0) return null;
+    if (slot.threatPill === 0 && !orbit) return null;
     return (
-      <div className="pointer-events-none absolute left-[var(--gk-gutter)] top-[calc(var(--v2-float-h,0px)+0.25rem)] z-20 [&_button]:pointer-events-auto">
-        <StatusChip
+      <div className="pointer-events-none absolute left-[var(--gk-gutter)] top-[calc(var(--v2-float-h,0px)+0.25rem)] z-20 flex gap-2 [&_button]:pointer-events-auto">
+        {orbit?.pill}
+        {slot.threatPill > 0 && <StatusChip
           // The siren is an attack coming for you everywhere it is drawn (the Now line, the card).
           glyph="siren"
           tone="hostile"
@@ -242,10 +246,12 @@ export function ContextSlot({
             setLookingAtThreat(true);
             onClearSelection();
           }}
-        />
+        />}
       </div>
     );
   }
+
+  if (orbit) return foot(<div className="pointer-events-auto">{orbit.card}</div>);
 
   if (slot.card !== 'threat' && onboarding !== undefined && onboarding !== null) {
     return foot(<div className="pointer-events-auto">{onboarding}</div>);

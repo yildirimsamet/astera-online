@@ -6,6 +6,7 @@ import { monumentsSchema, type Monuments, type NotificationView, type PendingThr
 import { ToastProvider } from '../../src/ui/Toast.js';
 import { SchoolPresentationContext } from '../../src/onboarding/flightSchool/presentation.js';
 import { HudTop } from '../../src/v2/shell/HudTop.js';
+import type { RaidView } from '../../src/api/v2Schemas.js';
 import { BaseGameContext } from '../../src/v2base/baseGame.js';
 import { planetView } from '../fixtures.js';
 
@@ -228,6 +229,18 @@ describe('the wired top of the shell', () => {
     render(<BaseGameContext.Provider value={game}><HudTop commander="Samet" {...handlers()} /></BaseGameContext.Provider>, { wrapper: ToastProvider });
     expect(screen.getByRole('button', { name: /^Alloy: 500 of 2,000/ })).not.toHaveAccessibleName(/in the Works/);
     expect(screen.queryByText('+400')).toBeNull();
+  });
+
+  /** v2 H1: on the galaxy the fleet over its target has its own card; the Now line does not say the same clock twice. */
+  it('leaves the fleet over its target to its card on the galaxy, and says it on a page', () => {
+    const raid: RaidView = { id: 'r1', missionId: 'm1', role: 'ATTACKER', status: 'ORBIT_READY', planetId: 'p9', opponent: 'Vega',
+      arrivesAt: new Date(Date.now() - 1000).toISOString(), orbitExpiresAt: new Date(Date.now() + 200_000).toISOString(), busy: false, aborted: null, result: null };
+    const game = { raids: [raid], attack: vi.fn(), abort: vi.fn(), aborting: null, watch: vi.fn(), openBase: vi.fn() };
+    const top = (galaxy: boolean) => <BaseGameContext.Provider value={game}><HudTop commander="Samet" galaxy={galaxy} {...handlers()} /></BaseGameContext.Provider>;
+    const { container, rerender } = render(top(true), { wrapper: ToastProvider });
+    expect(container.querySelector('[data-now-line]')).toBeNull();
+    rerender(top(false));
+    expect(container.querySelector('[data-now-line]')).not.toBeNull();
   });
 
   it('says what came in', async () => {

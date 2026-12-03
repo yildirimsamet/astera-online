@@ -1,4 +1,7 @@
 import type { ReactNode } from 'react';
+import userEvent from '@testing-library/user-event';
+import i18n from '../src/i18n/index.js';
+import type { RaidView } from '../src/api/v2Schemas.js';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, expect, it, vi } from 'vitest';
@@ -88,6 +91,28 @@ describe('a foreign world’s commitments on the kit', () => {
     );
     expect(screen.queryByTestId('peek-value')).toBeNull();
     expect(rail().querySelector('[data-attack]')).not.toBeNull();
+  });
+
+  /** v2 H1 (owner 2026-12-03): over this very world a fleet already waits; the card starts the battle, not another flight. */
+  it('in the base game, with your fleet over the world, the attack starts the battle', async () => {
+    const Wrapper = harness();
+    const raid: RaidView = { id: 'r1', missionId: 'm1', role: 'ATTACKER', status: 'ORBIT_READY', planetId: world().id, opponent: 'Vega',
+      arrivesAt: new Date(0).toISOString(), orbitExpiresAt: new Date(300_000).toISOString(), busy: false, aborted: null, result: null };
+    const game = { raids: [raid], attack: vi.fn(), abort: vi.fn(), aborting: null, watch: vi.fn(), openBase: vi.fn() };
+    const onAttack = vi.fn();
+    render(
+      <Wrapper>
+        <BaseGameContext.Provider value={game}>
+          <PlanetFocus target={world()} planet={mine} intel={intel} reports={[]} now={0}
+            onClose={vi.fn()} onAttack={onAttack} onInstallTelescope={vi.fn()} onLaunched={vi.fn()} open={false} onToggle={vi.fn()} />
+        </BaseGameContext.Provider>
+      </Wrapper>,
+    );
+    const attack = rail().querySelector<HTMLElement>('[data-attack]')!;
+    expect(attack).toHaveTextContent(i18n.t('base2.raid.begin'));
+    await userEvent.click(attack);
+    expect(game.attack).toHaveBeenCalledWith(raid);
+    expect(onAttack).not.toHaveBeenCalled();
   });
 
   it('open, keeps the strip at the foot on the kit', () => {

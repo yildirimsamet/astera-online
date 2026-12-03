@@ -212,6 +212,8 @@ export const base2 = {
     sent: "The fleet arrives in {{time}}",
   },
   raid: {
+    begin: "Start the battle",
+    called: "Your fleet is over its target",
     waiting: "Someone else is attacking, waiting",
     army: "Army {{used}}/{{cap}}",
     open: "Attack",

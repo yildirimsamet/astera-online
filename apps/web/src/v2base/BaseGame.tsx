@@ -15,6 +15,7 @@ import { LiveRaidScreen } from './LiveRaidScreen.js';
 import { ReplayScreen } from './ReplayScreen.js';
 import { refusalKey } from './names.js';
 import { BaseGameContext, type BaseGame } from './baseGame.js';
+import { orbitCall } from './OrbitCall.js';
 import { nextRefresh } from './raidModel.js';
 import type { Refusal } from './useBaseCommand.js';
 import { V2Shell } from './V2Shell.js';
@@ -49,6 +50,13 @@ export function BaseGameHost({ open, onOpen, onClose, children }: {
     }, Math.max(0, next - serverNow()) + 400);
     return () => { window.clearTimeout(timer); };
   }, [next, client]);
+  // A fleet that has just come over its target says so, wherever the commander is.
+  const calledId = orbitCall(raids)?.id ?? null;
+  useEffect(() => {
+    if (calledId === null) return;
+    playSound('alert');
+    haptic('warn');
+  }, [calledId]);
   const opener = useRef(onOpen);
   opener.current = onOpen;
   const onRefused = useCallback((r: Refusal) => {

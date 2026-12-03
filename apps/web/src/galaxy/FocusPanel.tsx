@@ -99,6 +99,7 @@ import {
 } from '../lib/dossier.js';
 import { countdown, duration, staleness, useNow } from '../lib/time.js';
 import { useBaseGame } from '../v2base/baseGame.js';
+import { raidStatus } from '../v2base/raidModel.js';
 import { flightModifiers, reachMinutes, techOf } from '../lib/navigation.js';
 import { rateAnchor } from '../lib/trade.js';
 import type { TradeShipEvent } from '../lib/trade.js';
@@ -588,7 +589,10 @@ export function PlanetFocus({
   const school = useSchoolPresentation();
   const galaxy = useGalaxy();
   /** A base is fought by hand (v2 G5): the card weighs no power. */
-  const baseGame = useBaseGame() !== null;
+  const game = useBaseGame();
+  const baseGame = game !== null;
+  /** Your fleet waits over this very world: its card starts the battle, not another flight. */
+  const overTarget = game?.raids.find((raid) => raid.planetId === target.id && raidStatus(raid, now).canAttack);
   const targetMoonEntry = galaxy.data?.moons?.list.find((m) => m.planetId === target.id) ?? null;
   const targetMoonRarity = galaxy.data?.moons?.rarity[target.id];
   const targetMoonInfo = targetMoonEntry
@@ -911,7 +915,10 @@ export function PlanetFocus({
   */
   const outpostTarget = target.body === 'OUTPOST';
   /** THE COMMITMENT, drawn in the open dossier and on the closed card alike (the mock). */
-  const attackControl = !target.clanmate && (!gate.open(outpostTarget ? 'fleet' : 'attack')
+  const attackControl = overTarget && game ? (
+    <GameButton tone="action" heavy glyph="attack" size="sm" className="gk-focus__grow" marks={{ 'data-attack': '', 'data-primary': '' }}
+      onPress={() => { game.attack(overTarget); }}>{t('base2.raid.begin')}</GameButton>
+  ) : !target.clanmate && (!gate.open(outpostTarget ? 'fleet' : 'attack')
     // A closed attack says why and how it opens (player test A-05, owner K1 2026-11-05).
     ? <p data-testid="attack-locked" className="gk-inote gk-focus__wide gk-focus__locked"><Glyph id="lock" />{t(outpostTarget ? 'starter.outpostLocked' : 'starter.attackLocked')}</p>
     : (

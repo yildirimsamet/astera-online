@@ -1,4 +1,6 @@
 import { useBaseGame } from '../v2base/baseGame.js';
+import { OrbitCall, OrbitPill, orbitCall } from '../v2base/OrbitCall.js';
+import { raidStatus } from '../v2base/raidModel.js';
 import { raidPhase } from '../lib/nowLine.js';
 import { useStarterGoal, useStarterLesson } from '../starter/tutorial/visualGoal.js';
 import { rocksHeld, rockSheetStaysOpen, sightLesson, useTelescopeReveal } from '../starter/tutorial/sightLesson.js';
@@ -1583,6 +1585,16 @@ export function GalaxyView({
       ...(ship ? { ships: planets.filter(world => world.body === 'VESSEL').length, outposts: planets.filter(world => world.body === 'OUTPOST').length } : {}),
     },
   };
+  /** A fleet of yours over its target is called here (v2 H1). */
+  const called = game ? orbitCall(game.raids) : null;
+  const calledIndex = threads.findIndex((thread) => thread.id === called?.missionId);
+  const lookAtCalled = () => {
+    const index = calledIndex;
+    const thread = threads[index];
+    if (!thread) return;
+    setFocus({ kind: 'thread', key: threadKey(thread, index) });
+    setDetail(true);
+  };
   /** The context slot draws at the foot while the season is live and no page is open. */
   const slotShown = showGuidance && Boolean(planet.data) && panel === null && !cosmeticTrial && season.data?.status === 'live' && !ship;
   // A raid's result ends the watch of a flight, so the result is seen where the flight was (F4f).
@@ -2226,6 +2238,10 @@ export function GalaxyView({
 
       {slotShown && hudStage >= 3 && planet.data && season.data && (
         <ContextSlot
+          {...(called && game ? { orbit: {
+            card: <OrbitCall key={called.id} raid={called} world={threads[calledIndex]?.targetName} now={now} onAttack={() => { game.attack(called); }} onLook={lookAtCalled} />,
+            pill: raidStatus(called, now).canAttack ? <OrbitPill raid={called} now={now} onPress={() => { close(); game.attack(called); }} /> : null,
+          } } : {})}
           {...(cornerButtons ? { corner: cornerButtons } : {})}
           {...(showOnboarding ? { onboarding: <NewcomerScenarioCard /> } : {})}
           now={now}

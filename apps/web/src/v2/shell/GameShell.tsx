@@ -288,6 +288,7 @@ export function GameShell({ accountId, commander, panel, onPanel, onFocusPlanet,
         nowOpen={nowOpen}
         onNow={setNowOpen}
         onFocusCraft={onFocusCraft}
+        galaxy={panel === null && !bell && !chatOpen && !fleetOpen}
         {...(desk ? { tabs: dock } : {})}
       />
       </div>
