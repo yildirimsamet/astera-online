@@ -60,7 +60,7 @@ export function DropPanel({ id, label, title, paint, children }: {
   children: ReactNode;
 }) {
   return (
-    <div className="gk-drop gk-cut" data-paint={paint}>
+    <div className="gk-drop gk-cut gk-skin" data-paint={paint}>
       <p className="gk-label gk-drop__title" aria-hidden="true">{title}</p>
       <ul id={id} aria-label={label} className="gk-drop__list">{children}</ul>
     </div>

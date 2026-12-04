@@ -19527,3 +19527,12 @@ html[data-hud-stage="2"] [data-dock] {
 .gk-skin .gk-act[data-tone='self']::after,
 .gk-skin .gk-act[aria-pressed='true']::after { border: 0 solid transparent; border-image: url('/assets/v2base/kit/tile.webp') 140 / 15px stretch; }
 .gk-skin .gk-act__name { -webkit-text-stroke: 3px var(--gk-outline); paint-order: stroke fill; text-shadow: 0 2px 0 var(--gk-outline); }
+
+/* a finder's list over the galaxy (the rocks, the worlds): the painted card, not a flat cut plate */
+.gk-drop.gk-skin {
+  clip-path: none;
+  background: none;
+  border: 3px solid transparent;
+  border-image: url('/assets/v2base/kit/card.webp') 40 60 fill / 11px 16px stretch;
+}
+.gk-drop.gk-skin::before { display: none; }
