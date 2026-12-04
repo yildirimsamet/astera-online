@@ -59,6 +59,9 @@ export function SectionTag({ children, aside, as: Element = 'div' }: {
   );
 }
 
+/** A title longer than this steps down one size, so it fits instead of being cut (owner 2026-12-04). */
+const LONG_TITLE = 16;
+
 /**
  * THE SHEET AS A GAME DRAWS IT: a grab bar, a header plate with the subject's art,
  * a scrolling body, and a footer plate the primary move lives on (thumb reach).
@@ -92,7 +95,7 @@ export function SheetFrame({
               {meta !== undefined && <div className="gk-sheet__meta">{meta}</div>}
             </div>
           )}
-          <h2 id={titleId} className="gk-sheet__title gk-display gk-outlined">{title}</h2>
+          <h2 id={titleId} className="gk-sheet__title gk-display gk-outlined" {...(typeof title === 'string' && [...title].length > LONG_TITLE ? { 'data-long': '' } : {})}>{title}</h2>
         </div>
         {onClose ? <RoundButton glyph="close" label={t('sheet.close')} onPress={onClose} /> : <span />}
       </header>

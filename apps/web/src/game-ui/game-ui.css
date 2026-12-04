@@ -19153,6 +19153,7 @@ html[data-hud-stage="2"] [data-dock] {
 .gk-skin .gk-sheet__head::before { display: none; }
 .gk-skin .gk-sheet__grab { display: none; }
 .gk-skin .gk-sheet__title { font-size: var(--gk-t-head); line-height: 26px; }
+.gk-skin .gk-sheet__title[data-long] { font-size: var(--gk-t-title); line-height: 22px; }
 .gk-skin .gk-sheet__meta { font-size: var(--gk-t-lead); }
 .gk-skin .gk-sheet__head .gk-round { background: none; box-shadow: none; }
 .gk-skin .gk-sheet__head .gk-round::before,
@@ -19257,7 +19258,13 @@ html[data-hud-stage="2"] [data-dock] {
 
 /* the Lab's tiles wear the painted frame over their ground */
 .gk-skin .gk-portrait { clip-path: none; background: none; padding: 0; }
-.gk-skin .gk-portrait__go { clip-path: none; }
+.gk-skin .gk-portrait__go {
+  /* the ground stays inside the painted frame: inset from its rim and cut at its corners */
+  --tile-cut: 13px;
+  margin: 3px;
+  width: calc(100% - 6px);
+  clip-path: polygon(var(--tile-cut) 0, calc(100% - var(--tile-cut)) 0, 100% var(--tile-cut), 100% calc(100% - var(--tile-cut)), calc(100% - var(--tile-cut)) 100%, var(--tile-cut) 100%, 0 calc(100% - var(--tile-cut)), 0 var(--tile-cut));
+}
 .gk-skin .gk-portrait::after {
   content: '';
   position: absolute;
