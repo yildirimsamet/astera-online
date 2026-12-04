@@ -1,3 +1,4 @@
+import type { SiegeBoosts } from '@astera/rules/base2d';
 import type { DropCommand, FleetShip, SiegeLayoutItem } from '@astera/rules/siege2d';
 import type { NewsOutcome } from '../game-ui/index.js';
 import { beginBattle, scoutSession, type LiveRaid } from './liveRaid.js';
@@ -15,11 +16,12 @@ export function replaySession(input: {
   fleet: FleetShip[];
   commands: DropCommand[];
   silenced?: boolean;
+  boosts?: SiegeBoosts;
 }): LiveRaid {
   const s = scoutSession({ raidId: input.raidId, layout: input.layout, fleet: input.fleet });
   s.drops = [...input.commands];
   s.sent = s.drops.length;
-  beginBattle(s, { seed: input.seed, layout: input.layout, garrisons: input.garrisons, silenced: input.silenced ?? false });
+  beginBattle(s, { seed: input.seed, layout: input.layout, garrisons: input.garrisons, silenced: input.silenced ?? false, ...(input.boosts ? { boosts: input.boosts } : {}) });
   if (s.siege) s.siege.reserve = input.commands.length;
   return s;
 }

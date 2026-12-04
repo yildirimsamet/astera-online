@@ -2,10 +2,11 @@ import { COC_BUILDINGS, COC_TRAPS } from '../base2d/cocData.generated.js';
 import { footprintOf, GRID } from '../base2d/grid.js';
 import { levelsOf } from '../base2d/settle.js';
 import { isAsteraBuilding } from '../base2d/asteraBuildings.js';
+import type { SiegeBoosts } from '../base2d/tech.js';
 import type { FleetShip } from './drops.js';
 import type { SiegeBuilding, SiegeLayoutItem, SiegeState, SiegeTrap } from './types.js';
 
-export const SIEGE = { tickRate: 30, dt: 1 / 30, maxTicks: 180 * 30, size: GRID.size } as const;
+export const SIEGE = { tickRate: 30, dt: 1 / 30, maxTicks: 180 * 30, size: GRID.size, takeoffTicks: 30 } as const;
 
 const isDefense = (b: SiegeLayoutItem): boolean => b.kind === 'BUILDING' && !isAsteraBuilding(b.type) && COC_BUILDINGS[b.type].combat !== undefined;
 
@@ -18,16 +19,21 @@ export function createSiege(input: {
   garrisons?: readonly { buildingId: string; ships: readonly FleetShip[] }[];
   /** An EMP holds the base (owner 2026-12-03): its guns stay silent and its barrier is down for the whole battle. */
   silenced?: boolean;
+  /** Defender specialisation boosts (G2): defence hp, wall/gate hp, hangar takeoff ticks. */
+  boosts?: SiegeBoosts;
 }): SiegeState {
   const walls = new Float64Array(SIEGE.size * SIEGE.size);
   const wallMaxHp = new Float64Array(SIEGE.size * SIEGE.size);
   const gates = new Uint8Array(SIEGE.size * SIEGE.size);
   const buildings: SiegeBuilding[] = [];
   const traps: SiegeTrap[] = [];
+  const gunHp = input.boosts?.gunHp;
+  const wallHp = input.boosts?.wallHp;
   for (const item of input.layout) {
     if (item.kind === 'OBSTACLE' || item.level < 1) continue;
     if (item.kind === 'WALL') {
-      const hp = COC_BUILDINGS.ENERGY_WALL.levels[item.level - 1]?.hp ?? 0;
+      const raw = COC_BUILDINGS.ENERGY_WALL.levels[item.level - 1]?.hp ?? 0;
+      const hp = wallHp === undefined ? raw : Math.floor(raw * wallHp + 0.5);
       const tile = item.y * SIEGE.size + item.x;
       walls[tile] = input.silenced ? 0 : hp;
       wallMaxHp[tile] = hp;
@@ -41,11 +47,13 @@ export function createSiege(input: {
       }
       continue;
     }
-    const hp = levelsOf(item.type)[item.level - 1]?.hp ?? 0;
+    const defense = isDefense(item);
+    const raw = levelsOf(item.type)[item.level - 1]?.hp ?? 0;
+    const hp = defense && gunHp !== undefined ? Math.floor(raw * gunHp + 0.5) : raw;
     const hidden = !isAsteraBuilding(item.type) && COC_BUILDINGS[item.type].combat?.hidden === true;
     buildings.push({
       idx: buildings.length, id: item.id, type: item.type, level: item.level, x: item.x, y: item.y, size,
-      cx: item.x + size / 2, cy: item.y + size / 2, hp, maxHp: hp, alive: true, isDefense: isDefense(item),
+      cx: item.x + size / 2, cy: item.y + size / 2, hp, maxHp: hp, alive: true, isDefense: defense,
       cooldown: 0, targetIdx: -1, revealed: !hidden, locked: input.silenced ? SIEGE.maxTicks : 0, slowed: 0,
     });
   }
@@ -53,7 +61,8 @@ export function createSiege(input: {
     const b = buildings.find((x) => x.id === g.buildingId);
     return b ? [{ buildingIdx: b.idx, ships: [...g.ships], alarmed: false, launched: 0, nextTick: -1, drops: g.ships.map(() => -1) }] : [];
   });
-  return { seed: input.seed, tick: 0, finished: false, buildings, walls, wallMaxHp, gates, traps, units: [], countedBuildings: buildings.length, pending: [], firstDropTick: null, drops: 0, reserve: input.reserve ?? 0, garrisons, released: 0, surrendered: false, fields: new Map(), stale: new Set(), defenderFields: new Map(), rebuildsLeft: 2 };
+  const takeoffTicks = input.boosts?.takeoffTicks ?? SIEGE.takeoffTicks;
+  return { seed: input.seed, tick: 0, finished: false, buildings, walls, wallMaxHp, gates, traps, units: [], countedBuildings: buildings.length, pending: [], firstDropTick: null, drops: 0, reserve: input.reserve ?? 0, garrisons, released: 0, takeoffTicks, surrendered: false, fields: new Map(), stale: new Set(), defenderFields: new Map(), rebuildsLeft: 2 };
 }
 
 /** Wall hit points on a tile (0 when there is none or the tile is off the field). */

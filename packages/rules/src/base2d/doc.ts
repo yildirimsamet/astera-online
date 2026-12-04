@@ -2,6 +2,7 @@ import { STARTING_GEMS, nextDockPrice } from './gems.js';
 import { isTrap, validateLayout, type BaseItemType, type LayoutError, type PlacedItem } from './grid.js';
 import { commandCenterLevel, idleBuilders, settleBaseAt, startUpgrade, type BaseBuilding, type BaseState, type StoredResource, type UpgradeRefusal } from './settle.js';
 import type { ShipType } from './ships.js';
+import type { TechId } from './tech.js';
 import { settleArmy, type Repairing, type Researching, type TrainingItem } from './army.js';
 import { COC_GLOBALS } from './cocData.generated.js';
 
@@ -55,6 +56,8 @@ export interface BaseDoc {
   away?: Partial<Record<ShipType, number>>;
   /** Wall piece ids turned into gates: defending ships fly through, attackers still break them. */
   gates?: readonly string[];
+  /** Completed specialisation techs (G2). Absent on older documents. */
+  techs?: readonly TechId[];
 }
 export type LayoutItem = PlacedItem & { level: number };
 export type PlaceRefusal = UpgradeRefusal | 'BAD_PLACE';
@@ -147,10 +150,24 @@ export function moveMany(doc: BaseDoc, moves: readonly { id: string; x: number; 
   return { ok: true, doc: { ...doc, placed: { ...doc.placed, ...Object.fromEntries(moves.map((m) => [m.id, { x: m.x, y: m.y }])) } } };
 }
 
+/** Keep `econ.tech` in step with `doc.techs` (derived on the fly, never stored twice). */
+export function econWithTech(doc: BaseDoc): BaseState {
+  if (!doc.techs || doc.techs.length === 0) {
+    if (doc.econ.tech === undefined) return doc.econ;
+    const { tech: _tech, ...rest } = doc.econ;
+    return rest;
+  }
+  return doc.econ.tech === doc.techs ? doc.econ : { ...doc.econ, tech: doc.techs };
+}
+
 /** The document at `now`: production and upgrades (`settleBaseAt`), and debris whose clearing is done, paid in gems. */
 export function settleDoc(input: BaseDoc, now: number): BaseDoc {
-  const doc = settleArmy(input, now);
-  const econ = settleBaseAt(doc.econ, now);
+  // If a specialisation tech finishes before `now`, settle production up to `endsAt` at the old rate first.
+  const pre = input.researching && 'tech' in input.researching && input.researching.endsAt <= now && input.researching.endsAt > input.econ.settledAt
+    ? { ...input, econ: settleBaseAt(econWithTech(input), input.researching.endsAt) }
+    : { ...input, econ: econWithTech(input) };
+  const doc = settleArmy(pre, now);
+  const econ = settleBaseAt(econWithTech(doc), now);
   const done = doc.obstacles.filter((o) => o.clearEndsAt !== undefined && o.clearEndsAt <= now)
     .sort((a, b) => (a.clearEndsAt ?? 0) - (b.clearEndsAt ?? 0) || (a.id < b.id ? -1 : 1));
   if (done.length === 0) return { ...doc, econ };

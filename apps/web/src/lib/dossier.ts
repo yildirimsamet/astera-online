@@ -266,9 +266,14 @@ export interface DossierInput {
  */
 function baseFacts(report: ProbeReport, base: NonNullable<ProbeReport['base']>, age: number, facts: Fact[]): void {
   const seen = report.detected ? i18n.t('dossier.stockCaught') : i18n.t('dossier.stockClean');
+  const pre = base.blurred === true ? '~' : '';
   facts.push({
     key: 'loot', label: i18n.t('dossier.base.lootLabel'), source: 'probe', ageMinutes: age,
-    value: i18n.t('dossier.base.lootValue', { alloy: compactNumber(base.loot.ALLOY), crystal: compactNumber(base.loot.CRYSTAL), deuterium: compactNumber(base.loot.DEUTERIUM) }),
+    value: i18n.t('dossier.base.lootValue', {
+      alloy: `${pre}${compactNumber(base.loot.ALLOY)}`,
+      crystal: `${pre}${compactNumber(base.loot.CRYSTAL)}`,
+      deuterium: `${pre}${compactNumber(base.loot.DEUTERIUM)}`,
+    }),
     note: `${i18n.t('dossier.base.lootNote')} ${seen}`,
   });
   facts.push({
@@ -277,12 +282,22 @@ function baseFacts(report: ProbeReport, base: NonNullable<ProbeReport['base']>, 
       : base.guns.map((g) => i18n.t('dossier.base.gun', { name: i18n.t(`base2.items.${itemKey(g.type)}`), level: g.level, count: g.count })).join(' · '),
     note: i18n.t('dossier.base.gunsNote'),
   });
-  const ships = SHIP_TYPES.flatMap((ship) => { const n = base.fleet[ship] ?? 0; return n > 0 ? [i18n.t('dossier.base.ship', { name: i18n.t(`base2.ships.${ship}`), count: n })] : []; });
+  const ships = SHIP_TYPES.flatMap((ship) => {
+    const n = base.fleet[ship] ?? 0;
+    return n > 0 ? [i18n.t('dossier.base.ship', { name: i18n.t(`base2.ships.${ship}`), count: `${pre}${String(n)}` })] : [];
+  });
   facts.push({
     key: 'homeFleet', label: i18n.t('dossier.base.fleetLabel'), source: 'probe', ageMinutes: age,
     value: ships.length === 0 ? i18n.t('dossier.base.noFleet') : ships.join(' · '),
     note: i18n.t('dossier.base.fleetNote'),
   });
+  if (base.traps !== undefined || base.gates !== undefined) {
+    facts.push({
+      key: 'trapsGates', label: i18n.t('dossier.base.trapsGatesLabel'), source: 'probe', ageMinutes: age,
+      value: i18n.t('dossier.base.trapsGatesValue', { traps: base.traps ?? 0, gates: base.gates ?? 0 }),
+      note: i18n.t('dossier.base.trapsGatesNote'),
+    });
+  }
   batteryFact(report, age, facts);
 }
 

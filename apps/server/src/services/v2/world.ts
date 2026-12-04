@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { normalizeHpDamage, type HpDamageLot } from '@astera/rules';
-import { SHIP_TYPES, researchLevel, shipMaxHp, type ArmyShip, type BaseDoc, type ShipType, type StoredResource } from '@astera/rules/base2d';
+import { SHIP_TYPES, econWithTech, researchLevel, shipMaxHp, type ArmyShip, type BaseDoc, type ShipType, type StoredResource } from '@astera/rules/base2d';
 import type { Queryable, Tx } from '../../db/client.js';
 import { planets, units } from '../../db/schema.js';
 import { PLANET_LOCATION, isAway } from '../unitLocation.js';
@@ -64,9 +64,10 @@ export function armyOf(doc: BaseDoc, ships: Home['ships']): ArmyShip[] {
 }
 
 export function hydrate(doc: BaseDoc, home: Home): BaseDoc {
+  const econ = econWithTech(doc);
   return {
     ...doc,
-    econ: { ...doc.econ, resources: { ALLOY: Math.floor(home.stock.ALLOY), CRYSTAL: Math.floor(home.stock.CRYSTAL), DEUTERIUM: Math.floor(home.stock.DEUTERIUM) } },
+    econ: { ...econ, resources: { ALLOY: Math.floor(home.stock.ALLOY), CRYSTAL: Math.floor(home.stock.CRYSTAL), DEUTERIUM: Math.floor(home.stock.DEUTERIUM) } },
     army: armyOf(doc, home.ships),
     away: home.away,
   };
@@ -75,7 +76,8 @@ export function hydrate(doc: BaseDoc, home: Home): BaseDoc {
 /** The document as it is stored: without what the galaxy keeps. */
 export function storedDoc(doc: BaseDoc): BaseDoc {
   const { away: _away, ...rest } = doc;
-  return { ...rest, army: [], econ: { ...doc.econ, resources: EMPTY } };
+  const { tech: _tech, ...econ } = doc.econ;
+  return { ...rest, army: [], econ: { ...econ, resources: EMPTY } };
 }
 
 /** Ships one by one, as `units` rows: how many of each, and their wounds. */

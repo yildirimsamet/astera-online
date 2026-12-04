@@ -19,7 +19,7 @@ const RETALIATE = 7;
 /** A Fleet Hangar or Clan Hangar alarms when an attacker is this close (plan §3.1). */
 const RELEASE = 10;
 /** Ticks between ships taking off from an alarmed hangar (1 second at 30 ticks/s). */
-export const TAKEOFF_TICKS = 30;
+export const TAKEOFF_TICKS = SIEGE.takeoffTicks;
 /** Ships a drop puts on the field: a Swarm is five drones (plan §3.5). */
 const BODIES: Partial<Record<ShipType, number>> = { SWARM: 5 };
 export const bodiesOf = (ship: ShipType): number => BODIES[ship] ?? 1;
@@ -246,7 +246,7 @@ function releaseGarrisons(state: SiegeState): void {
     const i = g.launched++;
     g.drops[i] = state.released;
     deployShip(state, { ...g.ships[i]!, x: b.cx, y: b.cy, team: 'DEFENSE', homeIdx: g.buildingIdx });
-    g.nextTick = state.tick + TAKEOFF_TICKS;
+    g.nextTick = state.tick + state.takeoffTicks;
   }
 }
 

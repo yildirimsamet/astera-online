@@ -1,8 +1,10 @@
 import { COC_TROOPS } from './cocData.generated.js';
 import { SHIPS, armyCapacity, housingOf, researchStep, type ShipType } from './ships.js';
 import { repairSpeed } from './asteraBuildings.js';
+import { speedUpGems } from './gems.js';
 import type { BaseBuildingType } from './grid.js';
 import type { BaseState, StoredResource } from './settle.js';
+import { TECH_EFFECT, hasTech, hasTechId, techSpec, type TechId } from './tech.js';
 import type { ArmyShip, BaseDoc } from './doc.js';
 
 /**
@@ -14,7 +16,7 @@ import type { ArmyShip, BaseDoc } from './doc.js';
  * settled to `now` (`settleDoc`; the server's `mutateBase` does it).
  */
 export interface TrainingItem { ship: ShipType; paid: number; seconds: number; readyAt: number }
-export interface Researching { ship: ShipType; toLevel: number; endsAt: number }
+export type Researching = { ship: ShipType; toLevel: number; endsAt: number } | { tech: TechId; endsAt: number };
 export interface Repairing { endsAt: number; ships: ArmyShip[] }
 interface Done { ok: true; doc: BaseDoc }
 
@@ -36,6 +38,12 @@ const armyRoom = (doc: BaseDoc): number =>
 const pay = (econ: BaseState, resource: StoredResource, amount: number): BaseState =>
   ({ ...econ, resources: { ...econ.resources, [resource]: econ.resources[resource] - amount } });
 
+/** Training time in seconds for one `ship`, with SERIAL_YARD (−15 %) when researched (not rebuild/repair). */
+export function trainSeconds(ship: ShipType, techs?: readonly TechId[]): number {
+  const base = SHIPS[ship].trainSeconds;
+  return hasTechId(techs, 'SERIAL_YARD') ? Math.max(1, Math.floor((base * (100 - TECH_EFFECT.SERIAL_YARD_PCT)) / 100)) : base;
+}
+
 export function trainShips(doc: BaseDoc, ship: ShipType, count: number, now: number): Done | { ok: false; code: 'BAD_COUNT' | 'LOCKED' | 'NO_ROOM' | 'NOT_ENOUGH' } {
   if (!Number.isInteger(count) || count < 1) return { ok: false, code: 'BAD_COUNT' };
   const spec = SHIPS[ship];
@@ -43,7 +51,7 @@ export function trainShips(doc: BaseDoc, ship: ShipType, count: number, now: num
   if (count * spec.housing > armyRoom(doc)) return { ok: false, code: 'NO_ROOM' };
   const each = spec.trainCost[researchLevel(doc, ship) - 1]!;
   if (doc.econ.resources[spec.trainResource] < each * count) return { ok: false, code: 'NOT_ENOUGH' };
-  return { ok: true, doc: { ...doc, econ: pay(doc.econ, spec.trainResource, each * count), training: lineUp(doc.training, { ship, paid: each, seconds: spec.trainSeconds }, count, now) } };
+  return { ok: true, doc: { ...doc, econ: pay(doc.econ, spec.trainResource, each * count), training: lineUp(doc.training, { ship, paid: each, seconds: trainSeconds(ship, doc.techs) }, count, now) } };
 }
 
 /** `count` of one ship behind whatever the line already builds. */
@@ -96,9 +104,38 @@ export function startResearch(doc: BaseDoc, ship: ShipType, now: number): Done |
   return { ok: true, doc: { ...doc, econ: pay(doc.econ, resource, step.cost), researching: { ship, toLevel: step.toLevel, endsAt: now + step.seconds * 1000 } } };
 }
 
-/** Raid survivors come home: wounds of 20 % or less mend, heavier ones stay for the Repair Yard. */
+export function startTechResearch(doc: BaseDoc, tech: TechId, now: number):
+  | Done
+  | { ok: false; code: 'NO_LAB' | 'BUSY' | 'DONE' | 'STEP_LOCKED' | 'NOT_ENOUGH' }
+  | { ok: false; code: 'LAB_TOO_LOW'; level: number } {
+  const lab = builtLevel(doc.econ, 'RESEARCH_LAB');
+  if (lab === 0) return { ok: false, code: 'NO_LAB' };
+  if (doc.researching) return { ok: false, code: 'BUSY' };
+  if (hasTech(doc, tech)) return { ok: false, code: 'DONE' };
+  const spec = techSpec(tech);
+  if (spec.requires !== null && !hasTech(doc, spec.requires)) return { ok: false, code: 'STEP_LOCKED' };
+  if (lab < spec.lab) return { ok: false, code: 'LAB_TOO_LOW', level: spec.lab };
+  if (doc.econ.resources[spec.resource] < spec.cost) return { ok: false, code: 'NOT_ENOUGH' };
+  return { ok: true, doc: { ...doc, econ: pay(doc.econ, spec.resource, spec.cost), researching: { tech, endsAt: now + spec.seconds * 1000 } } };
+}
+
+/** Finish the running ship or tech research now for `speedUpGems(ceil(seconds left))`. */
+export function finishResearchNow(doc: BaseDoc, now: number):
+  | Done
+  | { ok: false; code: 'NOT_RESEARCHING' }
+  | { ok: false; code: 'NOT_ENOUGH_GEMS'; price: number } {
+  const r = doc.researching;
+  if (!r || r.endsAt <= now) return { ok: false, code: 'NOT_RESEARCHING' };
+  const price = speedUpGems(Math.ceil((r.endsAt - now) / 1000));
+  if (doc.econ.gems < price) return { ok: false, code: 'NOT_ENOUGH_GEMS', price };
+  const done = settleArmy({ ...doc, econ: { ...doc.econ, gems: doc.econ.gems - price }, researching: { ...r, endsAt: now } }, now);
+  return { ok: true, doc: done.techs && done.techs.length > 0 ? { ...done, econ: { ...done.econ, tech: done.techs } } : done };
+}
+
+/** Raid survivors come home: wounds up to 20 % (35 % with FIELD_REPAIR) mend, heavier ones stay for the Repair Yard. */
 export function landFleet(doc: BaseDoc, ships: readonly ArmyShip[]): BaseDoc {
-  const landed = ships.map((s) => s.hpLost <= shipMaxHp(s.ship, s.level) * AUTO_MEND ? { ...s, hpLost: 0 } : { ...s });
+  const mend = hasTech(doc, 'FIELD_REPAIR') ? TECH_EFFECT.FIELD_REPAIR_MEND : AUTO_MEND;
+  const landed = ships.map((s) => s.hpLost <= shipMaxHp(s.ship, s.level) * mend ? { ...s, hpLost: 0 } : { ...s });
   return { ...doc, army: [...doc.army, ...landed] };
 }
 
@@ -126,9 +163,14 @@ export function settleArmy(doc: BaseDoc, now: number): BaseDoc {
   let d = doc;
   const r = d.researching;
   if (r && r.endsAt <= now) {
-    const lift = (s: ArmyShip): ArmyShip => s.ship === r.ship ? { ...s, level: r.toLevel } : s;
-    d = { ...d, research: { ...d.research, [r.ship]: r.toLevel }, researching: null, army: d.army.map(lift),
-      repair: d.repair ? { ...d.repair, ships: d.repair.ships.map(lift) } : null };
+    if ('tech' in r) {
+      const techs = hasTech(d, r.tech) ? (d.techs ?? []) : [...(d.techs ?? []), r.tech];
+      d = { ...d, techs, researching: null };
+    } else {
+      const lift = (s: ArmyShip): ArmyShip => s.ship === r.ship ? { ...s, level: r.toLevel } : s;
+      d = { ...d, research: { ...d.research, [r.ship]: r.toLevel }, researching: null, army: d.army.map(lift),
+        repair: d.repair ? { ...d.repair, ships: d.repair.ships.map(lift) } : null };
+    }
   }
   for (const line of ['training', 'rebuild'] as const) {
     const ready = (d[line] ?? []).filter((q) => q.readyAt <= now);

@@ -1,8 +1,10 @@
 import { z } from 'zod';
-import { SHIP_TYPES, isBaseItemType, isTrap, type BaseBuildingType, type BaseDoc, type CocTrapId, type LayoutItem } from '@astera/rules/base2d';
+import { SHIP_TYPES, TECH_IDS, isBaseItemType, isTrap, type BaseBuildingType, type BaseDoc, type CocTrapId, type LayoutItem } from '@astera/rules/base2d';
 
 /** The v2 base as the server sends it (`GET /api/v2/base` and every base mutation, plan §6.2). */
 const ship = z.enum(SHIP_TYPES);
+const techId = z.enum(TECH_IDS);
+const boostsSchema = z.object({ gunHp: z.number().optional(), wallHp: z.number().optional(), takeoffTicks: z.number().int().positive().optional() });
 const armyShip = z.object({ ship, level: z.number(), hpLost: z.number() });
 const resources = z.object({ ALLOY: z.number(), CRYSTAL: z.number(), DEUTERIUM: z.number() });
 const building = z.object({
@@ -16,7 +18,8 @@ const training = z.object({ ship, paid: z.number(), seconds: z.number(), readyAt
 /** Typed as the rules' `BaseDoc`, so what the wire brings goes straight into the rules (and back). */
 export const baseDocSchema: z.ZodType<BaseDoc, z.ZodTypeDef, unknown> = z.object({
   econ: z.object({ buildings: z.array(building), resources, gems: z.number(), boostUntil: z.number(), settledAt: z.number(),
-    otherJobs: z.array(z.object({ id: z.string(), endsAt: z.number() })).optional() }),
+    otherJobs: z.array(z.object({ id: z.string(), endsAt: z.number() })).optional(),
+    tech: z.array(techId).optional() }),
   placed: z.record(z.string(), z.object({ x: z.number(), y: z.number() })),
   obstacles: z.array(z.object({ id: z.string(), type: z.string(), x: z.number(), y: z.number(), size: z.number(), clearEndsAt: z.number().optional() })),
   army: z.array(armyShip),
@@ -26,11 +29,15 @@ export const baseDocSchema: z.ZodType<BaseDoc, z.ZodTypeDef, unknown> = z.object
   wrecks: z.record(ship, z.number()).optional(),
   rebuild: z.array(training).optional(),
   research: z.record(ship, z.number()),
-  researching: z.object({ ship, toLevel: z.number(), endsAt: z.number() }).nullable(),
+  researching: z.union([
+    z.object({ ship, toLevel: z.number(), endsAt: z.number() }),
+    z.object({ tech: techId, endsAt: z.number() }),
+  ]).nullable(),
   repair: z.object({ endsAt: z.number(), ships: z.array(armyShip) }).nullable(),
   clanHangar: z.array(armyShip),
   away: z.record(ship, z.number()).optional(),
   gates: z.array(z.string()).optional(),
+  techs: z.array(techId).optional(),
 });
 export const baseViewSchema = z.object({
   km: z.number(),
@@ -100,6 +107,7 @@ export const battleViewSchema = raidViewSchema.extend({
     garrisons: z.array(z.object({ buildingId: z.string(), ships: z.array(armyShip) })),
     loot: z.object({ perBuilding: z.record(z.string(), raidResource.partial()), total: raidResource, cap: raidResource }),
     silenced: z.boolean().default(false),
+    boosts: boostsSchema.optional(),
   }),
 });
 
@@ -115,6 +123,7 @@ export const replaySchema = z.object({
   garrisons: z.array(z.object({ buildingId: z.string(), ships: z.array(armyShip) })).optional(),
   fleet: z.array(armyShip).optional(),
   silenced: z.boolean().default(false),
+  boosts: boostsSchema.optional(),
   commands: z.array(dropSchema).optional(),
 });
 export type ReplayView = z.infer<typeof replaySchema>;

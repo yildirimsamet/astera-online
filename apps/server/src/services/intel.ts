@@ -61,6 +61,7 @@ import {
   probeRetargetMinutes,
   BASE_PROBE_RETARGET_MINUTES,
 } from '@astera/rules';
+import { probeSpeedMult, settleDoc } from '@astera/rules/base2d';
 import { clanLevelOf } from './clanPerks.js';
 import { addMinutes, minutesSince, type Clock } from '../clock.js';
 import type { Db, Queryable, Tx } from '../db/client.js';
@@ -84,6 +85,7 @@ import {
   watches,
   type ProbeSupportReading,
   probeBatteries,
+  v2Bases,
 } from '../db/schema.js';
 import { standingSupportAt } from './clanSupportView.js';
 import { activeClanMembership } from './clanCombat.js';
@@ -721,8 +723,12 @@ export async function launchProbe(
       );
     }
 
+    const [originBase] = baseApplies(origin.rulesetVersion)
+      ? await tx.select({ doc: v2Bases.doc }).from(v2Bases).where(eq(v2Bases.planetId, originPlanetId))
+      : [];
+    const originTechs = originBase ? settleDoc(originBase.doc, origin.now.getTime()).techs : undefined;
     const dist = distance(origin, target);
-    const flightMinutes = travelExact(dist, PROBE.speed);
+    const flightMinutes = travelExact(dist, PROBE.speed * probeSpeedMult(originTechs));
     const arriveAt = addMinutes(origin.now, flightMinutes);
     assertSeasonOpenThrough(origin, addMinutes(arriveAt, flightMinutes));
 

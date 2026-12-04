@@ -125,6 +125,8 @@ export interface SiegeState {
   garrisons: SiegeGarrison[];
   /** Defending ships let out so far (their drop numbers). */
   released: number;
+  /** Ticks between ships taking off from an alarmed hangar (default 30 = 1 s; 21 with SWIFT_TAKEOFF). */
+  takeoffTicks: number;
   surrendered: boolean;
   /** Distance fields by `targetIdx:ignoreWalls`, dropped whenever a wall or building falls (flow.ts). */
   fields: Map<string, Float64Array>;

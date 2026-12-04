@@ -24,6 +24,8 @@ export function commandRequest(cmd: BaseCommand): CommandRequest {
     case 'TRAIN': return post('/api/v2/shipyard/train', { ship: cmd.ship, count: cmd.count });
     case 'CANCEL_TRAIN': return { method: 'DELETE', path: `/api/v2/shipyard/queue/${String(cmd.index)}` };
     case 'RESEARCH': return post('/api/v2/lab/research', { ship: cmd.ship });
+    case 'RESEARCH_TECH': return post('/api/v2/lab/tech', { tech: cmd.tech });
+    case 'FINISH_RESEARCH': return post('/api/v2/lab/finish');
     case 'REPAIR': return post('/api/v2/dock/repair');
     case 'REBUILD': return post('/api/v2/dock/rebuild', { ship: cmd.ship, count: cmd.count });
   }

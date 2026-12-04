@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import type { BaseItemType, StoredResource } from '@astera/rules/base2d';
+import type { BaseItemType, StoredResource, TechId } from '@astera/rules/base2d';
 import { CostLine, GainStat, GameButton, Glyph, SectionTag } from '../game-ui/index.js';
 import { countdown } from '../lib/time.js';
 import { RESOURCE_ART } from '../ui/assets.js';
@@ -17,16 +17,17 @@ import { refusalKey } from './names.js';
  */
 const ART: Record<StoredResource, string> = { ALLOY: RESOURCE_ART.alloy, CRYSTAL: RESOURCE_ART.crystal, DEUTERIUM: RESOURCE_ART.deuterium };
 
-export function UpgradeSheet({ type, card, held, gems, onConfirm, onClose }: {
+export function UpgradeSheet({ type, card, techs, held, gems, onConfirm, onClose }: {
   type: BaseItemType;
   card: Card;
+  techs?: readonly TechId[];
   held: Record<StoredResource, number>;
   gems: number;
   onConfirm: () => void;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
-  const info = infoOf(type, card.level);
+  const info = infoOf(type, card.level, techs);
   const next = card.next;
   if (!next) return null;
   // What changes first; what no level changes belongs to Information.

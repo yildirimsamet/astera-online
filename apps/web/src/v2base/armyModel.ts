@@ -1,6 +1,6 @@
 import {
-  SHIPS, SHIP_TYPES, applyCommand, armyCapacity, rebuildCost, researchLevel, researchStep,
-  type BaseCommand, type BaseDoc, type ShipType,
+  SHIPS, SHIP_TYPES, applyCommand, armyCapacity, rebuildCost, researchLevel, researchStep, speedUpGems, trainSeconds,
+  type BaseCommand, type BaseDoc, type Researching, type ShipType,
 } from '@astera/rules/base2d';
 
 /**
@@ -22,11 +22,12 @@ export interface ShipRow {
   wounded: number;
 }
 export interface LabRow { ship: ShipType; level: number; next: { cost: number; resource: string; seconds: number; lab: number } | null; refusal: string | null }
+export type RunningResearch = Researching & { finishGems: number };
 export interface ArmyView {
   room: { used: number; cap: number };
   queue: { ship: ShipType; readyAt: number }[];
   ships: ShipRow[];
-  lab: { researching: { ship: ShipType; toLevel: number; endsAt: number } | null; rows: LabRow[] };
+  lab: { researching: RunningResearch | null; rows: LabRow[] };
   repair: { wounded: number; endsAt: number | null; refusal: string | null };
   /** Ships shot down defending the base (owner 2026-12-03): rebuilt in the dock at half price, twice as fast. */
   rebuild: { wrecks: WreckRow[]; queue: { ship: ShipType; readyAt: number }[] };
@@ -52,7 +53,7 @@ export function armyView(doc: BaseDoc, now: number): ArmyView {
     const spec = SHIPS[ship];
     const level = researchLevel(doc, ship);
     return {
-      ship, level, housing: spec.housing, cost: spec.trainCost[level - 1] ?? 0, resource: spec.trainResource, seconds: spec.trainSeconds,
+      ship, level, housing: spec.housing, cost: spec.trainCost[level - 1] ?? 0, resource: spec.trainResource, seconds: trainSeconds(ship, doc.techs),
       locked: yard < spec.shipyardLevel ? spec.shipyardLevel : null,
       refusal: refusalOf(doc, { kind: 'TRAIN', ship, count: 1 }, now),
       inArmy: doc.army.filter((s) => s.ship === ship).length,
@@ -72,7 +73,10 @@ export function armyView(doc: BaseDoc, now: number): ArmyView {
     },
     queue: doc.training.map((q) => ({ ship: q.ship, readyAt: q.readyAt })),
     ships,
-    lab: { researching: doc.researching, rows: lab },
+    lab: {
+      researching: doc.researching ? { ...doc.researching, finishGems: speedUpGems(Math.ceil((doc.researching.endsAt - now) / 1000)) } : null,
+      rows: lab,
+    },
     repair: { wounded: doc.army.filter((s) => s.hpLost > 0).length, endsAt: doc.repair?.endsAt ?? null, refusal: refusalOf(doc, { kind: 'REPAIR' }, now) },
     rebuild: {
       wrecks: SHIP_TYPES.flatMap((ship) => {

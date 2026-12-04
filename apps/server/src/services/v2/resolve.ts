@@ -1,9 +1,9 @@
 import { eq } from 'drizzle-orm';
-import { afterDefence, applyLootLoss, deployMask, lootTaken, protectionAfterDefence, trophyOffer, trophyResult, type BaseDoc } from '@astera/rules/base2d';
+import { afterDefence, applyLootLoss, applyWideHold, deployMask, lootTaken, protectionAfterDefence, settleDoc, trophyOffer, trophyResult, type BaseDoc } from '@astera/rules/base2d';
 import { createSiege, fleetAfter, garrisonsAfter, queueDrops, siegeResult, stepSiege, surrender, validateDrops } from '@astera/rules/siege2d';
 import type { Tx } from '../../db/client.js';
 import { v2Bases, v2Raids } from '../../db/schema.js';
-import { saveBase, settleRow } from './base.js';
+import { docOf, saveBase, settleRow } from './base.js';
 import { flyHome } from './homecoming.js';
 import { clearTheSky, giveBackTime, type LockedRaid, type RaidRow } from './raids.js';
 
@@ -24,7 +24,7 @@ export async function resolveRaid(tx: Tx, locked: LockedRaid, now: Date, endTick
   if (!snap) throw new Error(`raid ${r.id} has no snapshot to fight on`);
   const checked = validateDrops(r.commands, r.fleet, deployMask(snap.layout));
   if (!checked.ok) throw new Error(`raid ${r.id} stored an invalid drop: ${checked.code}`);
-  const siege = createSiege({ layout: snap.layout, seed: r.seed, reserve: checked.drops.length, garrisons: snap.garrisons, silenced: snap.silenced ?? false });
+  const siege = createSiege({ layout: snap.layout, seed: r.seed, reserve: checked.drops.length, garrisons: snap.garrisons, silenced: snap.silenced ?? false, ...(snap.boosts ? { boosts: snap.boosts } : {}) });
   queueDrops(siege, checked.drops);
   while (!siege.finished) {
     if (endTick !== null && siege.tick >= endTick) surrender(siege);
@@ -48,11 +48,13 @@ export async function resolveRaid(tx: Tx, locked: LockedRaid, now: Date, endTick
   });
   await tx.update(v2Bases).set({ trophies: atkTrophies, updatedAt: now }).where(eq(v2Bases.accountId, atk.accountId));
 
-  const homeAt = await flyHome(tx, r.missionId, survivors, now, taken.total);
+  const atkSettled = settleDoc(docOf(atk), nowMs);
+  const payout = applyWideHold(taken.total, atkSettled.techs);
+  const homeAt = await flyHome(tx, r.missionId, survivors, now, payout);
   const [next] = await tx.update(v2Raids).set({
     status: 'RESOLVED', resolvedAt: now,
     result: { survivors, stars: fought.stars, percent: fought.percent, commandCenterDestroyed: fought.commandCenterDestroyed,
-      loot: taken.total, trophies: atkTrophies - atk.trophies, defenderTrophies: defTrophies - def.trophies, ticks: fought.ticks, ...(homeAt ? { homeAt: homeAt.toISOString() } : {}) },
+      loot: payout, trophies: atkTrophies - atk.trophies, defenderTrophies: defTrophies - def.trophies, ticks: fought.ticks, ...(homeAt ? { homeAt: homeAt.toISOString() } : {}) },
   }).where(eq(v2Raids.id, r.id)).returning();
   if (!next) throw new Error(`raid ${r.id} vanished under lock`);
   if (guard.shieldUntil !== undefined || guard.guardUntil !== undefined) await clearTheSky(tx, def, now);

@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm';
-import { COC_BUILDINGS, deployMask, defenders, isAsteraBuilding, layoutOf, lootTable, shieldAfterOwnAttack, type LayoutItem, type LootTable } from '@astera/rules/base2d';
+import { COC_BUILDINGS, deployMask, defenders, isAsteraBuilding, layoutOf, lootTable, shieldAfterOwnAttack, siegeBoosts, type LayoutItem, type LootTable, type SiegeBoosts } from '@astera/rules/base2d';
 import { validateDrops, type DropCommand } from '@astera/rules/siege2d';
 import type { Clock } from '../../clock.js';
 import type { Db, Tx } from '../../db/client.js';
@@ -22,7 +22,7 @@ const SLACK_TICKS = 60;
 const TTL_MS = 225_000;
 
 export interface ScoutView extends RaidView { base?: { layout: LayoutItem[]; loot: Record<'ALLOY' | 'CRYSTAL' | 'DEUTERIUM', number>; silenced: boolean } }
-export interface BattleView extends RaidView { seed: number; base: { layout: LayoutItem[]; garrisons: { buildingId: string; ships: unknown[] }[]; loot: LootTable; silenced: boolean } }
+export interface BattleView extends RaidView { seed: number; base: { layout: LayoutItem[]; garrisons: { buildingId: string; ships: unknown[] }[]; loot: LootTable; silenced: boolean; boosts?: SiegeBoosts } }
 
 const hidden = (i: LayoutItem): boolean =>
   i.kind === 'TRAP' || (i.kind === 'BUILDING' && !isAsteraBuilding(i.type) && COC_BUILDINGS[i.type].combat?.hidden === true);
@@ -46,8 +46,9 @@ export async function scoutRaid(db: Db, accountId: string, raidId: string, clock
     const layout = layoutOf(doc);
     const loot = lootTable(doc.econ, atk.km);
     const silenced = def.home.empUntil !== null && def.home.empUntil > now;
+    const boosts = siegeBoosts(doc);
     await saveBase(tx, def, doc, now, { underAttackRaidId: raid.id });
-    await tx.update(v2Raids).set({ status: 'SCOUTING', scoutedAt: now, snapshot: { layout, garrisons, loot, silenced } }).where(eq(v2Raids.id, raid.id));
+    await tx.update(v2Raids).set({ status: 'SCOUTING', scoutedAt: now, snapshot: { layout, garrisons, loot, silenced, ...(boosts ? { boosts } : {}) } }).where(eq(v2Raids.id, raid.id));
     await publish(tx, def.home.playerId, 'raid');
     return { ...await raidView(tx, raid.id, accountId), base: { layout: layout.filter((i) => !hidden(i)), loot: loot.total, silenced } };
   });
@@ -78,7 +79,7 @@ export async function commitRaid(db: Db, accountId: string, raidId: string, drop
     const [next] = await tx.update(v2Raids).set({ status: 'ACTIVE', committedAt: now, engineVersion: V2_ENGINE_VERSION, ttlAt: new Date(now.getTime() + TTL_MS), lastHeartbeatAt: now, commands })
       .where(eq(v2Raids.id, raid.id)).returning();
     if (!next?.snapshot) throw new Error('raid vanished under lock');
-    return { ...await raidView(tx, next.id, accountId), seed: next.seed, base: { layout: next.snapshot.layout, garrisons: next.snapshot.garrisons, loot: next.snapshot.loot, silenced: next.snapshot.silenced ?? false } };
+    return { ...await raidView(tx, next.id, accountId), seed: next.seed, base: { layout: next.snapshot.layout, garrisons: next.snapshot.garrisons, loot: next.snapshot.loot, silenced: next.snapshot.silenced ?? false, ...(next.snapshot.boosts ? { boosts: next.snapshot.boosts } : {}) } };
   });
 }
 
@@ -124,6 +125,7 @@ export interface ReplayView {
   garrisons?: { buildingId: string; ships: unknown[] }[];
   fleet?: unknown[];
   silenced?: boolean;
+  boosts?: SiegeBoosts;
   commands?: DropCommand[];
 }
 
@@ -138,5 +140,5 @@ export async function raidReplay(db: Db, accountId: string, raidId: string): Pro
   if (!r.committedAt || !r.snapshot) throw new GameError('NOT_STARTED', 'The battle has not started', 409);
   const summary = { engineVersion: r.engineVersion, status: r.status, result: r.resolvedAt ? r.result : null };
   if (r.engineVersion !== V2_ENGINE_VERSION) return { ...summary, replayable: false };
-  return { ...summary, replayable: true, seed: r.seed, layout: r.snapshot.layout, garrisons: r.snapshot.garrisons, fleet: r.fleet, silenced: r.snapshot.silenced ?? false, commands: r.commands };
+  return { ...summary, replayable: true, seed: r.seed, layout: r.snapshot.layout, garrisons: r.snapshot.garrisons, fleet: r.fleet, silenced: r.snapshot.silenced ?? false, ...(r.snapshot.boosts ? { boosts: r.snapshot.boosts } : {}), commands: r.commands };
 }

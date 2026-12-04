@@ -30,6 +30,7 @@ import {
   type WorldBody,
   baseApplies,
 } from '@astera/rules';
+import { TECH_EFFECT, raidFuelCost, raidSpeedMult, settleDoc } from '@astera/rules/base2d';
 import { addMinutes, type Clock } from '../clock.js';
 import type { Db, Tx } from '../db/client.js';
 import {
@@ -40,6 +41,7 @@ import {
   players,
   seasons,
   units,
+  v2Bases,
 } from '../db/schema.js';
 import { assertFreeBay } from './flight.js';
 import { assertFuel } from './fuel.js';
@@ -419,7 +421,9 @@ export async function launchAttack(
      * one source of truth. It runs ahead of `assertFuel` because an order that was never legal
      * should not come back as "you cannot afford it": the commander would go and buy deuterium.
      */
-    const mods = { boost: fleetSpeedMult(origin.orbit), tech: await techOf(tx, origin.playerId) };
+    const [originBase] = onBase ? await tx.select({ doc: v2Bases.doc }).from(v2Bases).where(eq(v2Bases.planetId, originPlanetId)) : [];
+    const originTechs = originBase ? settleDoc(originBase.doc, origin.now.getTime()).techs : undefined;
+    const mods = { boost: fleetSpeedMult(origin.orbit) * raidSpeedMult(originTechs), tech: await techOf(tx, origin.playerId) };
     const chosenPace = pace ?? 1;
     if (!isMissionPace(chosenPace)) {
       throw new GameError('BAD_PACE', 'that is not a flight speed this fleet can be set to', 400);
@@ -436,7 +440,7 @@ export async function launchAttack(
     const escort = await prepareAdmiral(tx, origin, admiral);
     const benefits = await readHonorBenefits(tx, origin.seasonId, origin.playerId);
     if (expectedHonorTier !== undefined) assertHonorBenefitsQuote(benefits, expectedHonorTier);
-    const plainFuel = missionFuel(requested, dist, 2, 'HOSTILE', chosenPace);
+    const plainFuel = raidFuelCost(missionFuel(requested, dist, 2, 'HOSTILE', chosenPace), originTechs);
     const fuel = honorLaunchFuel(plainFuel, benefits, escort?.bonuses.fuel ?? 1);
     // A raid carries no hold on the way out, so the whole store is the tank.
     assertFuel(fuel, origin.deuterium);
@@ -584,13 +588,14 @@ export async function launchAttack(
       .from(buildings)
       .where(and(eq(buildings.planetId, targetPlanetId), eq(buildings.type, 'CORE')))
       .limit(1);
-    const warnAt = addMinutes(arriveAt, -inboundRadarLead(maxRadarRange(), {
+    const maxLead = inboundRadarLead(maxRadarRange(), {
       from: origin,
       to: target,
       originCoreLevel: origin.buildings.CORE,
       targetCoreLevel: radarTargetCore?.level ?? 1,
       oneWayMinutes: oneWay,
-    }));
+    }) + (onBase ? TECH_EFFECT.EARLY_WARNING_MINUTES : 0);
+    const warnAt = addMinutes(arriveAt, -maxLead);
     // Sessiz İtki: no warning is ever booked, so nothing downstream can ring (plan §3.5, K8).
     if (!missionSuppressesRadarWarning(applied)) {
       await schedule(tx, {

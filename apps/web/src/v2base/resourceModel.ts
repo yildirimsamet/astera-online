@@ -1,4 +1,4 @@
-import { collectorResource, levelsOf, stockOf, storageCapacity, type BaseDoc, type StoredResource } from '@astera/rules/base2d';
+import { collectorPerHour, collectorResource, econWithTech, stockOf, storageCapacity, type BaseDoc, type StoredResource } from '@astera/rules/base2d';
 import type { Machine } from './machines.js';
 
 /** A RESOURCE'S WHOLE STORY (docs/v2-ux-karsilastirma-2026-12-03.md, row 22). `doc` must be settled. */
@@ -17,9 +17,9 @@ export interface ResourceView {
 
 export function resourceView(doc: BaseDoc, machines: readonly Machine[], resource: StoredResource): ResourceView {
   const mine = doc.econ.buildings.filter((b) => collectorResource(b.type) === resource);
-  const perHour = mine.reduce((n, b) => n + (b.upgradeEndsAt === undefined ? levelsOf(b.type)[b.level - 1]?.perHour ?? 0 : 0), 0);
+  const perHour = mine.reduce((n, b) => n + (b.upgradeEndsAt === undefined ? collectorPerHour(b.type, b.level, doc.techs) : 0), 0);
   const held = doc.econ.resources[resource];
-  const cap = storageCapacity(doc.econ)[resource];
+  const cap = storageCapacity(econWithTech(doc))[resource];
   const ids = new Set(mine.map((b) => b.id));
   return {
     held, cap, perHour,

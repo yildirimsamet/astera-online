@@ -1,5 +1,5 @@
 import {
-  OBSTACLES, applyCommand, collectorResource, commandCenterLevel, gateLimit, isTrap, levelsOf, speedUpGems, stockOf,
+  OBSTACLES, applyCommand, buildSeconds, collectorResource, commandCenterLevel, gateLimit, isTrap, levelsOf, speedUpGems, stockOf,
   type BaseCommand, type BaseDoc, type StoredResource,
 } from '@astera/rules/base2d';
 
@@ -43,8 +43,9 @@ export function cardOf(doc: BaseDoc, id: string, now: number): Card | null {
   const levels = levelsOf(b.type);
   const upcoming = levels[b.level];
   const kind = b.type === 'ENERGY_WALL' ? 'WALL' : isTrap(b.type) ? 'TRAP' : 'BUILDING';
+  const seconds = upcoming ? buildSeconds(b.type, b.level + 1, doc.techs) : 0;
   const upgrading = b.upgradeEndsAt !== undefined && b.upgradeEndsAt > now && upcoming
-    ? { endsAt: b.upgradeEndsAt, totalMs: upcoming.seconds * 1000, finishGems: speedUpGems(Math.ceil((b.upgradeEndsAt - now) / 1000)) }
+    ? { endsAt: b.upgradeEndsAt, totalMs: seconds * 1000, finishGems: speedUpGems(Math.ceil((b.upgradeEndsAt - now) / 1000)) }
     : null;
   const resource = collectorResource(b.type);
   const held = stockOf(b);
@@ -53,7 +54,7 @@ export function cardOf(doc: BaseDoc, id: string, now: number): Card | null {
   return {
     id, type: b.type, kind, level: b.level, upgrading,
     next: upcoming && !upgrading
-      ? { level: upcoming.level, km: upcoming.km, cost: upcoming.cost, resource: upcoming.resource, seconds: upcoming.seconds, refusal: refusalOf(doc, { kind: 'UPGRADE', id }, now) }
+      ? { level: upcoming.level, km: upcoming.km, cost: upcoming.cost, resource: upcoming.resource, seconds, refusal: refusalOf(doc, { kind: 'UPGRADE', id }, now) }
       : null,
     collect: resource !== undefined && held > 0 ? { resource, amount: held } : null,
     clear: null,

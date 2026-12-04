@@ -1,5 +1,6 @@
 import { COC_GLOBALS, COC_LOOT_PER_KM } from './cocData.generated.js';
-import { commandCenterLevel, levelsOf, stockOf, type BaseState, type StoredResource } from './settle.js';
+import { buildingStorage, commandCenterLevel, stockOf, type BaseState, type StoredResource } from './settle.js';
+import { TECH_EFFECT, hasTechId } from './tech.js';
 
 /**
  * LOOT (v2 plan §3.6; CoC 18.350.7). The stored pool is split over the Command Center and the
@@ -37,10 +38,12 @@ export function lootTable(defender: BaseState, attackerKm: number): LootTable {
   const cap = { ALLOY: rule.storageCap, CRYSTAL: rule.storageCap, DEUTERIUM: rule.deuteriumCap };
   const percent = { ALLOY: rule.storagePercent, CRYSTAL: rule.storagePercent, DEUTERIUM: rule.deuteriumPercent };
   const penalty = kmPenaltyPercent(attackerKm, km);
+  const keep = hasTechId(defender.tech, 'BURIED_VAULTS') ? 100 - TECH_EFFECT.BURIED_VAULTS_PCT : 100;
+  const cut = (n: number): number => (keep === 100 ? n : Math.floor((n * keep) / 100));
   const perBuilding: Record<string, ResourceAmounts> = {};
   for (const r of RESOURCES) {
     const holders = defender.buildings.flatMap((b) => {
-      const held = levelsOf(b.type)[b.level - 1]?.storage?.[r];
+      const held = buildingStorage(b.type, b.level, r, defender.tech);
       return held ? [{ id: b.id, held }] : [];
     });
     const room = holders.reduce((n, h) => n + h.held, 0);
@@ -49,12 +52,12 @@ export function lootTable(defender: BaseState, attackerKm: number): LootTable {
     const sum = offers.reduce((n, o) => n + o.n, 0);
     for (const o of offers) {
       const capped = sum > cap[r] ? Math.floor((o.n * cap[r]) / sum) : o.n;
-      add(perBuilding, o.id, r, Math.floor((capped * penalty) / 100));
+      add(perBuilding, o.id, r, cut(Math.floor((capped * penalty) / 100)));
     }
   }
   for (const b of defender.buildings) {
     const c = COLLECTOR[b.type];
-    if (c) add(perBuilding, b.id, c.resource, Math.floor((Math.floor((stockOf(b) * c.percent) / 100) * penalty) / 100));
+    if (c) add(perBuilding, b.id, c.resource, cut(Math.floor((Math.floor((stockOf(b) * c.percent) / 100) * penalty) / 100)));
   }
   return { perBuilding, total: totalOf(perBuilding), cap };
 }

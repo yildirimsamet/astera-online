@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { BaseCommand, ShipType } from '@astera/rules/base2d';
+import { TECH_EFFECT, type BaseCommand, type ShipType, type TechBranch, type TechId } from '@astera/rules/base2d';
 import {
-  CostLine, EmptyState, GameButton, GameTabs, ProgressBar, QueueSlot, SectionTag, ShopTile, TileGrid,
+  Choices, CostLine, EmptyState, GameButton, GameTabs, ProgressBar, QueueSlot, SectionTag, ShopTile, StatusChip, TileGrid,
+  type GlyphId,
 } from '../game-ui/index.js';
 import { countdown } from '../lib/time.js';
 import { itemArt } from './art.js';
@@ -10,21 +11,56 @@ import { shipArt } from './kitModels.js';
 import { Sheet } from '../v2/kit/Sheet.js';
 import type { ArmyView } from './armyModel.js';
 import { costOf } from './cost.js';
+import { timeLeft } from './hudModel.js';
 import { refusalKey } from './names.js';
 import { shipFacts } from './shipInfo.js';
 import { ShipInfoSheet } from './ShipInfoSheet.js';
+import type { TechBranchGroup } from './techModel.js';
 
 /**
  * THE ARMY (notebook §10.7, step 4.5). Four shelves: the Shipyard trains (a tap queues one ship,
- * paid up front, into the hangars' room), the Lab raises a ship type, the Repair Yard mends the
- * wounded and rebuilds the wrecks (owner 2026-12-02: wounds persist).
+ * paid up front, into the hangars' room), the Lab raises a ship type or specialisation tech, the
+ * Repair Yard mends the wounded and rebuilds the wrecks (owner 2026-12-02: wounds persist).
  */
 export type ArmyTab = 'SHIPYARD' | 'LAB' | 'REPAIR';
+type LabSegment = 'SHIPS' | 'TECH';
 const TABS: readonly ArmyTab[] = ['SHIPYARD', 'LAB', 'REPAIR'];
+const LAB_SEGMENTS: readonly LabSegment[] = ['SHIPS', 'TECH'];
 const artOf = (ship: ShipType): string => shipArt(ship);
+const BRANCH_ART: Readonly<Record<TechBranch, () => string>> = {
+  PRODUCER: () => itemArt('ALLOY_REFINERY', 1),
+  RAIDER: () => shipArt('BOMBER'),
+  DEFENDER: () => itemArt('BASTION', 1),
+  SCOUT: () => itemArt('RADAR_STATION', 1),
+};
+const BRANCH_GLYPH: Readonly<Record<TechBranch, GlyphId>> = {
+  PRODUCER: 'mine',
+  RAIDER: 'attack',
+  DEFENDER: 'shield',
+  SCOUT: 'eye',
+};
+const TECH_PARAMS: Readonly<Record<TechId, Record<string, number>>> = {
+  RICH_HEARTHS: { pct: TECH_EFFECT.RICH_HEARTHS_PCT },
+  DEEP_VAULTS: { pct: TECH_EFFECT.DEEP_VAULTS_PCT },
+  MASTER_DRONES: { pct: TECH_EFFECT.MASTER_DRONES_PCT },
+  SERIAL_YARD: { pct: TECH_EFFECT.SERIAL_YARD_PCT },
+  TUNED_ENGINES: { pct: TECH_EFFECT.TUNED_ENGINES_PCT },
+  FUEL_RECOVERY: { pct: TECH_EFFECT.FUEL_RECOVERY_PCT },
+  WIDE_HOLD: { pct: TECH_EFFECT.WIDE_HOLD_PCT },
+  FIELD_REPAIR: { pct: Math.round(TECH_EFFECT.FIELD_REPAIR_MEND * 100) },
+  ARMOURED_GUNS: { pct: TECH_EFFECT.ARMOURED_GUNS_PCT },
+  HARD_WALLS: { pct: TECH_EFFECT.HARD_WALLS_PCT },
+  SWIFT_TAKEOFF: { ticks: TECH_EFFECT.SWIFT_TAKEOFF_TICKS },
+  BURIED_VAULTS: { pct: TECH_EFFECT.BURIED_VAULTS_PCT },
+  FAST_PROBE: { pct: TECH_EFFECT.FAST_PROBE_PCT },
+  EARLY_WARNING: { minutes: TECH_EFFECT.EARLY_WARNING_MINUTES },
+  FOG: { step: TECH_EFFECT.FOG_SHIP_STEP },
+  KEEN_EYE: {},
+};
 
-export function ArmySheet({ view, now, tab, held, onTab, onCommand, onClose }: {
+export function ArmySheet({ view, tech = [], now, tab, held, onTab, onCommand, onClose }: {
   view: ArmyView;
+  tech?: readonly TechBranchGroup[];
   now: number;
   tab: ArmyTab;
   held: { alloy: number; crystal: number; deuterium: number; gem: number };
@@ -35,10 +71,19 @@ export function ArmySheet({ view, now, tab, held, onTab, onCommand, onClose }: {
   const { t } = useTranslation();
   const why = (code: string | null) => (code === null || code === 'NOT_ENOUGH' ? null : t(`base2.refuse.${refusalKey(code)}`));
   const name = (ship: ShipType) => t(`base2.ships.${ship}`);
+  const techName = (id: TechId) => t(`base2.tech.items.${id}.name`);
   /** The ship whose information is open over the shelf. */
   const [about, setAbout] = useState<{ ship: ShipType; level: number } | null>(null);
+  const [labSegment, setLabSegment] = useState<LabSegment>('SHIPS');
   const info = (ship: ShipType, level: number) => ({ label: t('base2.info.of', { name: name(ship) }), onPress: () => { setAbout({ ship, level }); } });
   if (about) return <ShipInfoSheet ship={about.ship} level={about.level} onClose={() => { setAbout(null); }} />;
+  const running = view.lab.researching;
+  const runningTitle = running
+    ? ('tech' in running
+      ? `${t('base2.army.researching')}: ${techName(running.tech)}`
+      : `${t('base2.army.researching')}: ${name(running.ship)} → ${t('base2.army.level', { level: running.toLevel })}`)
+    : null;
+  const noLab = view.lab.rows.some((r) => r.refusal === 'NO_LAB');
   return (
     <Sheet kit={{ tone: 'self' }} title={t('base2.army.title')} detents={['fit']} placement="page" onClose={onClose}>
       <div className="grid gap-3">
@@ -73,19 +118,62 @@ export function ArmySheet({ view, now, tab, held, onTab, onCommand, onClose }: {
         )}
         {tab === 'LAB' && (
           <>
-            {view.lab.researching && (
-              <Running title={`${t('base2.army.researching')}: ${name(view.lab.researching.ship)} → ${t('base2.army.level', { level: view.lab.researching.toLevel })}`}
-                left={countdown(view.lab.researching.endsAt - now)} />
+            {running && runningTitle !== null && (
+              <Running title={runningTitle} left={countdown(timeLeft(running.endsAt - now))} action={(
+                <GameButton tone="self" size="sm" heavy onPress={() => { onCommand({ kind: 'FINISH_RESEARCH' }); }}
+                  cost={<CostLine cost={costOf('GEMS', running.finishGems)} held={held} />}
+                  disabledReason={held.gem < running.finishGems ? t('base2.refuse.NOT_ENOUGH_GEMS') : null}
+                  spoken={`${t('base2.card.finish')}: ${runningTitle}`}>{t('base2.builder.finish')}</GameButton>
+              )} />
             )}
-            {view.lab.rows.some((r) => r.refusal === 'NO_LAB') ? <EmptyState art={itemArt('RESEARCH_LAB', 1)} title={t('base2.refuse.NO_LAB')} body="" /> : (
-            <TileGrid>
-              {view.lab.rows.map((r) => (
-                <ShopTile key={r.ship} tile={`lab-${r.ship}`} art={artOf(r.ship)} name={`${name(r.ship)} · ${t('base2.army.level', { level: r.level })}`} facts={shipFacts(r.ship, r.level, 'RESEARCH', t)} info={info(r.ship, r.level)}
-                  locked={r.next === null ? t('base2.army.maxed') : r.refusal === 'LAB_TOO_LOW' ? t('base2.army.labNeeds', { level: r.next.lab }) : why(r.refusal)}
-                  cost={r.next ? <CostLine cost={costOf(r.next.resource, r.next.cost)} held={held} time={<span className="gk-num">{countdown(r.next.seconds * 1000)}</span>} /> : null}
-                  onPress={() => { onCommand({ kind: 'RESEARCH', ship: r.ship }); }} />
-              ))}
-            </TileGrid>
+            {noLab ? <EmptyState art={itemArt('RESEARCH_LAB', 1)} title={t('base2.refuse.NO_LAB')} body="" /> : (
+              <>
+                <Choices label={t('base2.army.tabs.LAB')} value={labSegment} onChange={setLabSegment}
+                  options={LAB_SEGMENTS.map((id) => ({ id, label: t(`base2.tech.segments.${id}`) }))} />
+                {labSegment === 'SHIPS' ? (
+                  <TileGrid>
+                    {view.lab.rows.map((r) => (
+                      <ShopTile key={r.ship} tile={`lab-${r.ship}`} art={artOf(r.ship)} name={`${name(r.ship)} · ${t('base2.army.level', { level: r.level })}`} facts={shipFacts(r.ship, r.level, 'RESEARCH', t)} info={info(r.ship, r.level)}
+                        locked={r.next === null ? t('base2.army.maxed') : r.refusal === 'LAB_TOO_LOW' ? t('base2.army.labNeeds', { level: r.next.lab }) : why(r.refusal)}
+                        cost={r.next ? <CostLine cost={costOf(r.next.resource, r.next.cost)} held={held} time={<span className="gk-num">{countdown(r.next.seconds * 1000)}</span>} /> : null}
+                        onPress={() => { onCommand({ kind: 'RESEARCH', ship: r.ship }); }} />
+                    ))}
+                  </TileGrid>
+                ) : (
+                  <div className="grid gap-3">
+                    {tech.map((group) => (
+                      <section key={group.branch} className="grid gap-2">
+                        <div className="grid gap-0.5">
+                          <SectionTag>{t(`base2.tech.branches.${group.branch}.name`)}</SectionTag>
+                          <p className="gk-sub m-0">{t(`base2.tech.branches.${group.branch}.summary`)}</p>
+                        </div>
+                        <TileGrid>
+                          {group.steps.map((r) => {
+                            const locked = r.state === 'locked'
+                              ? (r.lockReason?.kind === 'prereq'
+                                ? t('base2.tech.prereq', { name: techName(r.lockReason.tech) })
+                                : t('base2.army.labNeeds', { level: r.lockReason?.level ?? r.lab }))
+                              : r.state === 'next' ? why(r.refusal) : null;
+                            const cost = r.state === 'done'
+                              ? <StatusChip tone="good" glyph="check" label={t('base2.tech.done')} value="✓" />
+                              : r.state === 'running'
+                                ? <StatusChip tone="info" glyph="clock" label={t('base2.army.researching')} value={countdown(timeLeft((r.endsAt ?? now) - now))} />
+                                : r.state === 'next'
+                                  ? <CostLine cost={costOf(r.resource, r.cost)} held={held} time={<span className="gk-num">{countdown(r.seconds * 1000)}</span>} />
+                                  : null;
+                            return (
+                              <ShopTile key={r.id} tile={`tech-${r.id}`} art={BRANCH_ART[r.branch]()} name={techName(r.id)}
+                                facts={[{ glyph: BRANCH_GLYPH[r.branch], label: t('base2.tech.effect'), value: t(`base2.tech.items.${r.id}.effect`, TECH_PARAMS[r.id]) }]}
+                                locked={locked} cost={cost}
+                                onPress={() => { if (r.state === 'next') onCommand({ kind: 'RESEARCH_TECH', tech: r.id }); }} />
+                            );
+                          })}
+                        </TileGrid>
+                      </section>
+                    ))}
+                  </div>
+                )}
+              </>
             )}
           </>
         )}
@@ -131,12 +219,15 @@ export function ArmySheet({ view, now, tab, held, onTab, onCommand, onClose }: {
   );
 }
 
-/** A job the base is running (a research, a repair): what it is and the time left. */
-function Running({ title, left }: { title: string; left: string }) {
+/** A job the base is running (a research, a repair): what it is, the time left, and an optional action. */
+function Running({ title, left, action }: { title: string; left: string; action?: ReactNode }) {
   return (
-    <div className="flex items-center justify-between gap-2">
+    <div className="flex flex-wrap items-center justify-between gap-2">
       <SectionTag>{title}</SectionTag>
-      <span className="gk-num">{left}</span>
+      <div className="flex items-center gap-2">
+        <span className="gk-num">{left}</span>
+        {action}
+      </div>
     </div>
   );
 }

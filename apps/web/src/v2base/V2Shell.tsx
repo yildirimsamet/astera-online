@@ -24,6 +24,7 @@ import { UpgradeSheet } from './UpgradeSheet.js';
 import { ShopSheet } from './ShopSheet.js';
 import { ArmySheet, type ArmyTab } from './ArmySheet.js';
 import { armyView, readyArmy } from './armyModel.js';
+import { techBranches } from './techModel.js';
 import { readLogSeen, unseenDefences, writeLogSeen } from './replay.js';
 import { RaidSheet } from './RaidSheet.js';
 import { ArrivalCurtain } from './sceneReady.js';
@@ -479,8 +480,8 @@ export function V2Shell({ shown, story, onStory, onGalaxy, onHands }: {
       {logOpen && <BattleLogSheet now={now} onWatch={(id) => { setLogOpen(false); game?.watch(id); }} onClose={() => { setLogOpen(false); }} />}
       {orders}
       {armyTab && (
-        <ArmySheet view={armyView(settled, now)} now={now} tab={armyTab} held={have} onTab={setArmyTab}
-          onCommand={(cmd) => { if (send(cmd) && cmd.kind === 'TRAIN') playSound('weld'); }} onClose={() => { setArmyTab(null); }} />
+        <ArmySheet view={armyView(settled, now)} tech={techBranches(settled, now)} now={now} tab={armyTab} held={have} onTab={setArmyTab}
+          onCommand={(cmd) => { if (send(cmd) && (cmd.kind === 'TRAIN' || cmd.kind === 'FINISH_RESEARCH')) playSound('weld'); }} onClose={() => { setArmyTab(null); }} />
       )}
       {arming?.type === 'INTERCEPT_RAMP' && <RampHost level={arming.level} held={have} now={now} onClose={() => { setArming(null); }} />}
       {arming?.type === 'WEAPONS_WORKSHOP' && <WeaponsHost level={arming.level} planetId={data.planetId} held={have} now={now} onClose={() => { setArming(null); }} />}
@@ -497,6 +498,7 @@ export function V2Shell({ shown, story, onStory, onGalaxy, onHands }: {
       )}
       {info && isBaseItemType(info.type) && (
         <InfoSheet type={info.type} level={info.level}
+          {...(settled.techs ? { techs: settled.techs } : {})}
           {...(info.type === 'FLEET_HANGAR' && !canLeave(layoutOf(settled), info.id) ? { warning: t('base2.info.noWayOut') } : {})}
           onClose={() => { setInfo(null); }} />
       )}
@@ -525,7 +527,7 @@ export function V2Shell({ shown, story, onStory, onGalaxy, onHands }: {
         </div>
       )}
       {lifting && isBaseItemType(lifting.type) && (
-        <UpgradeSheet type={lifting.type} card={lifting} held={settled.econ.resources} gems={settled.econ.gems} onClose={() => { setRaising(null); }}
+        <UpgradeSheet type={lifting.type} card={lifting} {...(settled.techs ? { techs: settled.techs } : {})} held={settled.econ.resources} gems={settled.econ.gems} onClose={() => { setRaising(null); }}
           onConfirm={() => { if (send({ kind: 'UPGRADE', id: lifting.id })) { playSound('weld'); setRaising(null); } }} />
       )}
       {ending?.upgrading && (

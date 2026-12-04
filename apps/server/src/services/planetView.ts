@@ -51,7 +51,7 @@ import {
 import type { Clock } from '../clock.js';
 import type { Tx } from '../db/client.js';
 import { batchReads } from '../db/readBatch.js';
-import { storageCapacity } from '@astera/rules/base2d';
+import { econWithTech, storageCapacity } from '@astera/rules/base2d';
 import { buildOrders, galaxyEventOccurrences, intergalacticConvoyRuns, moonMoves, moons, players, probeBatteries, probeShots, strategicAssets, v2Bases } from '../db/schema.js';
 import { baysFor } from './flight.js';
 import { loadPlanetViewStates, type LockedPlanet } from './planet.js';
@@ -234,7 +234,7 @@ export async function loadPlanetViewsData(tx: Tx, planetIds: readonly string[], 
     moonMoveRows: pendingMoonMoves.filter((m) => m.fromPlanetId === p.planetId || m.toPlanetId === p.planetId),
     probeBattery: batteries.find((battery) => battery.row.planetId === p.planetId) ?? null,
     /** What the base standing on this world holds at most (`baseApplies`): its storages are the world's. */
-    baseStores: bases.filter((base) => base.planetId === p.planetId).map((base) => storageCapacity(base.doc.econ))[0] ?? null,
+    baseStores: bases.filter((base) => base.planetId === p.planetId).map((base) => storageCapacity(econWithTech(base.doc)))[0] ?? null,
   }));
 }
 

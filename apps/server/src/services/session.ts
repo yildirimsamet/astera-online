@@ -1,6 +1,7 @@
 import { rewardFlightFleet } from './fleetTowing.js';
 import { and, desc, eq, gt, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import type { AdmiralSnapshot } from '@astera/rules/arena';
+import { earlyWarningMinutes, settleDoc } from '@astera/rules/base2d';
 import { alias } from 'drizzle-orm/pg-core';
 import {
   alloyRate,
@@ -51,6 +52,7 @@ import {
   seasons,
   tradeRuns,
   units,
+  v2Bases,
   watches,
 } from '../db/schema.js';
 import { pirateCallsign, pirateSpecAt } from './pirateField.js';
@@ -747,10 +749,12 @@ export async function pendingThreads(
     db.select().from(unknownSignals).where(and(
       eq(unknownSignals.playerId, commander), inArray(unknownSignals.status, ['outbound', 'returning', 'recalled']),
     )),
+    db.select({ planetId: v2Bases.planetId, doc: v2Bases.doc }).from(v2Bases).where(inArray(v2Bases.planetId, ownedIds)),
   ]);
-  const [inFlight, levels, raids, convoys, intergalacticRuns, bombs, signals] = await batchReads(readThreads);
+  const [inFlight, levels, raids, convoys, intergalacticRuns, bombs, signals, baseRows] = await batchReads(readThreads);
 
   const radarByPlanet = new Map(ownedIds.map((id) => [id, levelOf(levels, id, 'RADAR')]));
+  const earlyByPlanet = new Map(baseRows.map((b) => [b.planetId, earlyWarningMinutes(settleDoc(b.doc, now.getTime()).techs)]));
   const pending: PendingThread[] = [];
 
   const radiation = new Map<string, FlightRadiation>();
@@ -809,13 +813,14 @@ export async function pendingThreads(
       const radar = radarByPlanet.get(m.targetPlanetId) ?? 0;
       const reach = radarRange(radar);
       const oneWay = (m.arriveAt.getTime() - m.departAt.getTime()) / 60_000;
-      const lead = inboundRadarLead(reach, {
+      const baseLead = inboundRadarLead(reach, {
         from: { x: row.originX, y: row.originY, z: row.originZ },
         to: { x: row.targetX, y: row.targetY, z: row.targetZ },
         originCoreLevel: row.originCoreLevel ?? 1,
         targetCoreLevel: row.targetCoreLevel ?? 1,
         oneWayMinutes: oneWay,
       });
+      const lead = baseLead > 0 ? baseLead + (earlyByPlanet.get(m.targetPlanetId) ?? 0) : 0;
       // Measured unrounded: `minutes` is rounded for display and comparing a
       // rounded figure against an exact one puts the strip and the warning up to
       // thirty seconds out of step with each other.

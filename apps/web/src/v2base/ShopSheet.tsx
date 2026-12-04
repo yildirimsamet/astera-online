@@ -25,7 +25,7 @@ export function ShopSheet({ doc, held, onChoose, onClose }: {
   const { t } = useTranslation();
   const [tab, setTab] = useState<ShopTab>('RESOURCES');
   const [about, setAbout] = useState<BaseItemType | null>(null);
-  if (about) return <InfoSheet type={about} level={1} onClose={() => { setAbout(null); }} />;
+  if (about) return <InfoSheet type={about} level={1} {...(doc.techs ? { techs: doc.techs } : {})} onClose={() => { setAbout(null); }} />;
   return (
     <Sheet kit={{ tone: 'self' }} title={t('base2.shop.title')} detents={['fit']} placement="page" onClose={onClose}>
       <div className="grid gap-3">
@@ -37,7 +37,7 @@ export function ShopSheet({ doc, held, onChoose, onClose }: {
               : e.unlockKm === null ? t('base2.shop.allBuilt') : t('base2.shop.needsKm', { km: e.unlockKm });
             return (
               <ShopTile key={e.type} tile={e.type} art={e.art} name={t(`base2.items.${e.type}`)}
-                count={`${String(e.built)}/${String(e.limit)}`} locked={locked} facts={tileFacts(e.type, t)} info={{ label: t('base2.info.of', { name: t(`base2.items.${e.type}`) }), onPress: () => { setAbout(e.type); } }} onPress={() => { onChoose(e.type); }}
+                count={`${String(e.built)}/${String(e.limit)}`} locked={locked} facts={tileFacts(e.type, t, doc.techs)} info={{ label: t('base2.info.of', { name: t(`base2.items.${e.type}`) }), onPress: () => { setAbout(e.type); } }} onPress={() => { onChoose(e.type); }}
                 cost={<CostLine cost={costOf(e.resource, e.cost)} held={held} {...(e.seconds > 0 ? { time: <span className="gk-num">{countdown(e.seconds * 1000)}</span> } : {})} />} />
             );
           })}

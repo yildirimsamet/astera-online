@@ -1,9 +1,10 @@
-import { buyDock, clearObstacle, moveItem, moveMany, placeNew, type BaseDoc } from './doc.js';
+import { buyDock, clearObstacle, econWithTech, moveItem, moveMany, placeNew, type BaseDoc } from './doc.js';
 import { gateLimit, type BaseItemType, type LayoutError } from './grid.js';
-import { cancelTraining, rebuildShips, startRepair, startResearch, trainShips } from './army.js';
+import { cancelTraining, finishResearchNow, rebuildShips, startRepair, startResearch, startTechResearch, trainShips } from './army.js';
 import { collect, commandCenterLevel, finishNow, startUpgrade } from './settle.js';
 import type { ShipType } from './ships.js';
 import type { StoredResource } from './settle.js';
+import type { TechId } from './tech.js';
 
 /**
  * THE BASE'S COMMANDS (notebook §10.7, step 4.4; EN-21). The server applies one under its row lock;
@@ -27,6 +28,8 @@ export type BaseCommand =
   | { kind: 'TRAIN'; ship: ShipType; count: number }
   | { kind: 'CANCEL_TRAIN'; index: number }
   | { kind: 'RESEARCH'; ship: ShipType }
+  | { kind: 'RESEARCH_TECH'; tech: TechId }
+  | { kind: 'FINISH_RESEARCH' }
   | { kind: 'REPAIR' }
   | { kind: 'REBUILD'; ship: ShipType; count: number };
 
@@ -57,12 +60,12 @@ export function applyCommand(doc: BaseDoc, cmd: BaseCommand, now: number): Comma
       return r.code === 'BAD_PLACE' ? { ok: false, code: r.code, params: firstError(r.errors) } : r;
     }
     case 'UPGRADE': {
-      const r = startUpgrade(doc.econ, cmd.id, now, cmd.pay);
+      const r = startUpgrade(econWithTech(doc), cmd.id, now, cmd.pay);
       return r.ok ? { ok: true, doc: withEcon(doc, r.state) } : r;
     }
     case 'UPGRADE_ROW': {
       if (cmd.ids.length === 0 || new Set(cmd.ids).size !== cmd.ids.length) return { ok: false, code: 'BAD_ROW' };
-      let econ = doc.econ;
+      let econ = econWithTech(doc);
       for (const id of cmd.ids) {
         const b = econ.buildings.find((x) => x.id === id);
         if (!b) return { ok: false, code: 'NO_SUCH_BUILDING' };
@@ -88,11 +91,11 @@ export function applyCommand(doc: BaseDoc, cmd: BaseCommand, now: number): Comma
       return { ok: true, doc: { ...doc, gates: gates.filter((id) => id !== cmd.id) } };
     }
     case 'FINISH': {
-      const r = finishNow(doc.econ, cmd.id, now);
+      const r = finishNow(econWithTech(doc), cmd.id, now);
       return r.ok ? { ok: true, doc: withEcon(doc, r.state) } : r;
     }
     case 'COLLECT':
-      return { ok: true, doc: withEcon(doc, collect(doc.econ, cmd.id)) };
+      return { ok: true, doc: withEcon(doc, collect(econWithTech(doc), cmd.id)) };
     case 'BUY_DOCK': {
       const r = buyDock(doc, cmd.x, cmd.y, now);
       if (r.ok) return { ok: true, doc: r.doc };
@@ -107,6 +110,16 @@ export function applyCommand(doc: BaseDoc, cmd: BaseCommand, now: number): Comma
       return cancelTraining(doc, cmd.index, now);
     case 'RESEARCH':
       return startResearch(doc, cmd.ship, now);
+    case 'RESEARCH_TECH': {
+      const r = startTechResearch(doc, cmd.tech, now);
+      if (r.ok) return r;
+      return r.code === 'LAB_TOO_LOW' ? { ok: false, code: r.code, params: { level: r.level } } : r;
+    }
+    case 'FINISH_RESEARCH': {
+      const r = finishResearchNow(doc, now);
+      if (r.ok) return r;
+      return r.code === 'NOT_ENOUGH_GEMS' ? { ok: false, code: r.code, params: { price: r.price } } : r;
+    }
     case 'REPAIR':
       return startRepair(doc, now);
     case 'REBUILD':

@@ -39,7 +39,7 @@ export function marksOf(doc: BaseDoc, machines: readonly Machine[], now: number)
       return army.room.used < army.room.cap ? { kind: 'idle', what: 'SHIPYARD' } : null;
     }
     if (m.type === 'RESEARCH_LAB') {
-      if (doc.researching && m.state === 'WORKING') return { kind: 'job', what: 'RESEARCH', ship: doc.researching.ship, endsAt: m.endsAt, totalMs: m.totalMs };
+      if (doc.researching && m.state === 'WORKING') return { kind: 'job', what: 'RESEARCH', ...('ship' in doc.researching ? { ship: doc.researching.ship } : {}), endsAt: m.endsAt, totalMs: m.totalMs };
       return army.lab.rows.some((r) => r.next && r.refusal === null) ? { kind: 'idle', what: 'RESEARCH_LAB' } : null;
     }
     return null;

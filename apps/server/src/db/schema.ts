@@ -23,7 +23,7 @@ import {
   uuid,
   type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
-import type { ArmyShip, BaseDoc, LayoutItem, LootTable, ProbeReport, StoredResource } from '@astera/rules/base2d';
+import type { ArmyShip, BaseDoc, LayoutItem, LootTable, ProbeReport, SiegeBoosts, StoredResource } from '@astera/rules/base2d';
 import type { DropCommand } from '@astera/rules/siege2d';
 import type { AppliedCapsule, AsteroidSpec, CapsuleId, FleetSizeClass, HpDamageLots, MigrationCargo, MoonRarity, PirateSpec, StarterBattleRecord, WorldBody } from '@astera/rules';
 import type {
@@ -6420,7 +6420,9 @@ export type V2RaidStatus = 'ORBIT_READY' | 'SCOUTING' | 'ACTIVE' | 'RESOLVED' | 
 /** What the siege was fought on, frozen at commit: the defender's layout and held ships. */
 export interface V2RaidSnapshot { layout: LayoutItem[]; garrisons: { buildingId: string; ships: ArmyShip[] }[]; loot: LootTable;
   /** An EMP held the base when the battle opened (owner 2026-12-03): its guns and barrier are silent in it. */
-  silenced?: boolean }
+  silenced?: boolean;
+  /** Defender specialisation boosts frozen at scout (G2). */
+  boosts?: SiegeBoosts }
 /** How a raid ended: turned home before a fight (`aborted`), or the fight's outcome (step 3.7). */
 export interface V2RaidResult {
   aborted?: 'SHIELDED' | 'RECALLED' | 'EXPIRED';

@@ -1,7 +1,10 @@
+import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { HULLS, fleetCount, hullFuelRate, partitionCombatFleet, type Fleet, type MissionPace, type Vec3 } from '@astera/rules';
-import { ORBIT_MS, SHIP_TYPES } from '@astera/rules/base2d';
+import { ORBIT_MS, SHIP_TYPES, settleDoc } from '@astera/rules/base2d';
+import { useApi } from '../api/context.js';
+import { keys } from '../api/keys.js';
 import type { PlanetView } from '../api/schemas.js';
 import { useLaunch } from '../api/queries.js';
 import { EmptyState, GameHold, Glyph, InfoPeek, UnitCard } from '../game-ui/index.js';
@@ -32,13 +35,18 @@ export function BaseLaunchSheet({ planet, target, title, onLaunched, onClose }: 
 }) {
   const { t } = useTranslation();
   const say = useToast();
+  const api = useApi();
   const launch = useLaunch();
+  const base = useQuery({ queryKey: keys.v2Base, queryFn: () => api.v2Base() }).data;
+  const techs = base ? settleDoc(base.doc, Math.max(serverNow(), base.doc.econ.settledAt)).techs : undefined;
   const ready = planet.fleetCombatReady ?? partitionCombatFleet(planet.fleet, planet.fleetDamage).eligible;
   const [sending, setSending] = useState<Fleet>(() => wholeFleet(ready));
   const [wanted, setWanted] = useState<MissionPace>(1);
   const mods = useMemo(() => flightModifiers(planet), [planet]);
-  const plan = baseLaunchPlan({ position: planet.planet.position, ready, deuterium: planet.planet.deuterium, baysFree: planet.flight.total - planet.flight.used, mods },
-    target.position, sending, wanted);
+  const plan = baseLaunchPlan(
+    { position: planet.planet.position, ready, deuterium: planet.planet.deuterium, baysFree: planet.flight.total - planet.flight.used, mods, ...(techs ? { techs } : {}) },
+    target.position, sending, wanted,
+  );
   const types = SHIP_TYPES.filter((s) => (ready[s] ?? 0) > 0);
   const total = fleetCount(sending);
   const stays = types.reduce((n, s) => n + (ready[s] ?? 0), 0) - total;

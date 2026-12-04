@@ -2896,6 +2896,9 @@ export const intelSchema = z.object({
         loot: z.object({ ALLOY: z.number().nonnegative(), CRYSTAL: z.number().nonnegative(), DEUTERIUM: z.number().nonnegative() }),
         guns: z.array(z.object({ type: z.string(), level: z.number().int().positive(), count: z.number().int().positive() })),
         fleet: z.record(z.string(), z.number().int().nonnegative()),
+        blurred: z.boolean().optional(),
+        traps: z.number().int().nonnegative().optional(),
+        gates: z.number().int().nonnegative().optional(),
       }).optional(),
       /**
        * THE PROBE BATTERY AT THE LOOK (2026-11-24): ready charges of its capacity, exact;

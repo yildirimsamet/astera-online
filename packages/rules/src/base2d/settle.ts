@@ -2,6 +2,7 @@ import { COC_BUILDINGS, COC_TRAPS, type CocLevel } from './cocData.generated.js'
 import { ASTERA_BUILDINGS, COMMAND_CENTER_LEVELS, DEUTERIUM_DRILL_LEVELS, isAsteraBuilding, needsFor } from './asteraBuildings.js';
 import { freeBuilders, speedUpGems } from './gems.js';
 import { isTrap, type BaseItemType } from './grid.js';
+import { TECH_EFFECT, hasTechId, type TechId } from './tech.js';
 
 /**
  * LAZY BASE SETTLEMENT (v2 plan §3.6, PE-09). No cron ticks a base: `settleBaseAt` works out
@@ -29,6 +30,8 @@ export interface BaseState {
   settledAt: number;
   /** Builder work that is not a building's level, e.g. clearing debris (`doc.ts`). */
   otherJobs?: readonly { id: string; endsAt: number }[];
+  /** Specialisation techs active on this base (derived from `BaseDoc.techs`, never stored twice). */
+  tech?: readonly TechId[];
 }
 export type UpgradeRefusal = 'NO_SUCH_BUILDING' | 'MAX_LEVEL' | 'BUSY' | 'WRONG_RESOURCE' | 'BUY_WITH_GEMS' | 'KM_TOO_LOW' | 'NEEDS_BUILDING' | 'NO_BUILDER' | 'NOT_ENOUGH';
 type Result<C extends string> = { ok: true; state: BaseState } | { ok: false; code: C };
@@ -68,22 +71,41 @@ export function commandCenterLevel(state: BaseState): number {
   return state.buildings.find((b) => b.type === 'COMMAND_CENTER')?.level ?? 0;
 }
 
+/** Collector output per hour at `level`, with RICH_HEARTHS (+10 %) when researched. */
+export function collectorPerHour(type: BaseItemType, level: number, techs?: readonly TechId[]): number {
+  const base = levelsOf(type)[level - 1]?.perHour ?? 0;
+  return base > 0 && hasTechId(techs, 'RICH_HEARTHS') ? Math.round((base * (100 + TECH_EFFECT.RICH_HEARTHS_PCT)) / 100) : base;
+}
+
+/** One building's storage capacity for `resource` at `level`, with DEEP_VAULTS (+15 %) when researched. */
+export function buildingStorage(type: BaseItemType, level: number, resource: StoredResource, techs?: readonly TechId[]): number {
+  const base = levelsOf(type)[level - 1]?.storage?.[resource] ?? 0;
+  return base > 0 && hasTechId(techs, 'DEEP_VAULTS') ? Math.floor((base * (100 + TECH_EFFECT.DEEP_VAULTS_PCT)) / 100) : base;
+}
+
+/** Build or upgrade duration in seconds for `level`, with MASTER_DRONES (−10 %) when researched. */
+export function buildSeconds(type: BaseItemType, level: number, techs?: readonly TechId[]): number {
+  const base = levelsOf(type)[level - 1]?.seconds ?? 0;
+  return base > 0 && hasTechId(techs, 'MASTER_DRONES') ? Math.max(1, Math.floor((base * (100 - TECH_EFFECT.MASTER_DRONES_PCT)) / 100)) : base;
+}
+
 export function storageCapacity(state: BaseState): Record<StoredResource, number> {
   const cap = { ALLOY: 0, CRYSTAL: 0, DEUTERIUM: 0 };
   for (const b of state.buildings) {
-    const storage = at(b)?.storage;
-    if (storage) for (const r of ['ALLOY', 'CRYSTAL', 'DEUTERIUM'] as const) cap[r] += storage[r] ?? 0;
+    if (!at(b)?.storage) continue;
+    for (const r of ['ALLOY', 'CRYSTAL', 'DEUTERIUM'] as const) cap[r] += buildingStorage(b.type, b.level, r, state.tech);
   }
   return cap;
 }
 
 /** Units a collector at `level` makes over [from, to), ×2 for the part before `boostUntil`, capped. */
-function produce(b: BaseBuilding, level: number, from: number, to: number, boostUntil: number): number {
+function produce(b: BaseBuilding, level: number, from: number, to: number, boostUntil: number, techs?: readonly TechId[]): number {
   const data = at(b, level);
   const units = b.stockUnits ?? 0;
-  if (!data?.perHour || !data.collectorMax || to <= from) return units;
+  const perHour = collectorPerHour(b.type, level, techs);
+  if (!perHour || !data?.collectorMax || to <= from) return units;
   const boosted = Math.max(0, Math.min(to, boostUntil) - from);
-  return Math.min(data.collectorMax * HOUR, units + data.perHour * ((to - from) + (BOOST - 1) * boosted));
+  return Math.min(data.collectorMax * HOUR, units + perHour * ((to - from) + (BOOST - 1) * boosted));
 }
 
 export function settleBaseAt(state: BaseState, now: number): BaseState {
@@ -95,10 +117,10 @@ export function settleBaseAt(state: BaseState, now: number): BaseState {
     if (end !== undefined && end > now) return b;
     if (end !== undefined) {
       const done: BaseBuilding = { id: b.id, type: b.type, level: b.level + 1 };
-      if (collector) done.stockUnits = produce({ ...done, stockUnits: b.stockUnits ?? 0 }, done.level, Math.max(from, end), now, state.boostUntil);
+      if (collector) done.stockUnits = produce({ ...done, stockUnits: b.stockUnits ?? 0 }, done.level, Math.max(from, end), now, state.boostUntil, state.tech);
       return done;
     }
-    return collector ? { ...b, stockUnits: produce(b, b.level, from, now, state.boostUntil) } : b;
+    return collector ? { ...b, stockUnits: produce(b, b.level, from, now, state.boostUntil, state.tech) } : b;
   });
   return { ...state, buildings, settledAt: now };
 }
@@ -145,7 +167,7 @@ export function startUpgrade(state: BaseState, id: string, now: number, pay?: St
   s = {
     ...s,
     resources: { ...s.resources, [resource]: s.resources[resource] - next.cost },
-    buildings: s.buildings.map((x) => x.id === id ? { ...x, upgradeEndsAt: now + next.seconds * 1000 } : x),
+    buildings: s.buildings.map((x) => x.id === id ? { ...x, upgradeEndsAt: now + buildSeconds(b.type, b.level + 1, s.tech) * 1000 } : x),
   };
   return { ok: true, state: settleBaseAt(s, now) };
 }

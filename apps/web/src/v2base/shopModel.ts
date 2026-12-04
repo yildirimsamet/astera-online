@@ -1,5 +1,5 @@
 import {
-  GRID, commandCenterLevel, footprintOf, isTrap, layoutOf, levelsOf, limitAt, nextDockPrice, validateLayout,
+  GRID, buildSeconds, commandCenterLevel, footprintOf, isTrap, layoutOf, levelsOf, limitAt, nextDockPrice, validateLayout,
   type BaseDoc, type BaseItemType, type PlacedItem,
 } from '@astera/rules/base2d';
 import { itemArt } from './art.js';
@@ -43,7 +43,7 @@ export function shopEntries(doc: BaseDoc, tab: ShopTab): ShopEntry[] {
     const art = itemArt(type, 1);
     if (type === 'BUILDER_DOCK') return { type, built, limit, unlockKm, cost: nextDockPrice(built) ?? 0, resource: 'GEMS', seconds: 0, art };
     const first = levelsOf(type)[0];
-    return { type, built, limit, unlockKm, cost: first?.cost ?? 0, resource: first?.resource ?? 'ALLOY', seconds: first?.seconds ?? 0, art };
+    return { type, built, limit, unlockKm, cost: first?.cost ?? 0, resource: first?.resource ?? 'ALLOY', seconds: buildSeconds(type, 1, doc.techs), art };
   });
 }
 

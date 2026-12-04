@@ -44,7 +44,7 @@ function Playback({ raidId, replay, onClose }: { raidId: string; replay: ReplayV
   const [done, setDone] = useState(false);
   const live = useMemo<LiveRaid | null>(() => {
     if (!replay.replayable || replay.seed === undefined || !replay.layout || !replay.fleet || !replay.commands) return null;
-    return replaySession({ raidId, seed: replay.seed, layout: replay.layout, garrisons: replay.garrisons ?? [], fleet: replay.fleet, commands: replay.commands, silenced: replay.silenced });
+    return replaySession({ raidId, seed: replay.seed, layout: replay.layout, garrisons: replay.garrisons ?? [], fleet: replay.fleet, commands: replay.commands, silenced: replay.silenced, ...(replay.boosts ? { boosts: replay.boosts } : {}) });
   }, [raidId, replay]);
   const siege = live?.siege ?? null;
   const siegeMotion = useMemo(() => new SiegeMotion(), []);

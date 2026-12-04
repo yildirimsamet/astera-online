@@ -149,7 +149,7 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
     if (!answer.commit || !s) return;
     setPhase('COMMITTING');
     api.v2CommitRaid(raid.id, [answer.commit]).then((battle) => {
-      beginBattle(s, { seed: battle.seed, layout: battle.base.layout, garrisons: battle.base.garrisons, loot: battle.base.loot, silenced: battle.base.silenced });
+      beginBattle(s, { seed: battle.seed, layout: battle.base.layout, garrisons: battle.base.garrisons, loot: battle.base.loot, silenced: battle.base.silenced, ...(battle.base.boosts ? { boosts: battle.base.boosts } : {}) });
       setPhase('LIVE');
     }).catch((error: unknown) => {
       commitRefused(s);

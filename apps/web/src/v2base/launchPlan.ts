@@ -1,5 +1,5 @@
 import { allowedPaces, distance, fleetCount, fleetPace, fleetTravelExact, missionFuel, type Fleet, type FlightModifiers, type MissionPace, type Vec3 } from '@astera/rules';
-import { SHIP_TYPES } from '@astera/rules/base2d';
+import { SHIP_TYPES, raidFuelCost, raidSpeedMult, type TechId } from '@astera/rules/base2d';
 
 /**
  * A FLEET SENT AT A BASE (notebook §11 G5). The galaxy's own rules quote the flight and its fuel, as the server charges
@@ -12,6 +12,8 @@ export interface LaunchOrigin {
   deuterium: number;
   baysFree: number;
   mods: FlightModifiers;
+  /** Completed specialisation techs on this base (TUNED_ENGINES, FUEL_RECOVERY). */
+  techs?: readonly TechId[];
 }
 export type LaunchRefusal = 'EMPTY' | 'NO_BAY' | 'NO_FUEL';
 export interface BaseLaunch {
@@ -31,10 +33,13 @@ export const wholeFleet = (ready: Fleet): Fleet => Object.fromEntries(SHIP_TYPES
 
 export function baseLaunchPlan(origin: LaunchOrigin, target: Vec3, sending: Fleet, wanted: MissionPace): BaseLaunch {
   const span = distance(origin.position, target);
-  const any = fleetCount(sending) > 0 && fleetPace(sending, origin.mods) > 0;
-  const paces = any ? allowedPaces(span, sending, origin.mods) : [];
+  const mods: FlightModifiers = { ...origin.mods, boost: origin.mods.boost * raidSpeedMult(origin.techs) };
+  const any = fleetCount(sending) > 0 && fleetPace(sending, mods) > 0;
+  const paces = any ? allowedPaces(span, sending, mods) : [];
   const pace = paces.includes(wanted) ? wanted : 1;
-  const at = (p: MissionPace) => any ? { minutes: fleetTravelExact(span, sending, { ...origin.mods, pace: p }), fuel: missionFuel(sending, span, 2, 'HOSTILE', p) } : { minutes: 0, fuel: 0 };
+  const at = (p: MissionPace) => any
+    ? { minutes: fleetTravelExact(span, sending, { ...mods, pace: p }), fuel: raidFuelCost(missionFuel(sending, span, 2, 'HOSTILE', p), origin.techs) }
+    : { minutes: 0, fuel: 0 };
   const quote = at(pace);
   const refusal = !any ? 'EMPTY' : origin.baysFree <= 0 ? 'NO_BAY' : quote.fuel > origin.deuterium ? 'NO_FUEL' : null;
   return { distance: span, paces, pace, ...quote, full: at(1), refusal };

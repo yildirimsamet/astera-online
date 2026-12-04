@@ -1,5 +1,5 @@
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
-import { baseDueAt, commandCenterLevel, miningDockCraft, miningDockDerrick, probeReport, settleDoc, starterBase, type BaseDoc, type ProbeReport } from '@astera/rules/base2d';
+import { baseDueAt, commandCenterLevel, hasTech, miningDockCraft, miningDockDerrick, probeReport, settleDoc, starterBase, type BaseDoc, type ProbeReport } from '@astera/rules/base2d';
 import type { Clock } from '../../clock.js';
 import type { Db, Tx } from '../../db/client.js';
 import { planets, scheduledEvents, v2Bases, v2GemLedger } from '../../db/schema.js';
@@ -8,7 +8,7 @@ import { schedule } from '../../worker/queue.js';
 import { writeInstalled } from '../buildQueue.js';
 import { GameError, addUnits, setBuildingLevel, totalUnitsOf } from '../planet.js';
 import { setProbeBatteryLevel } from '../probeDefence.js';
-import { wakeStrategicInterceptions } from '../radar.js';
+import { wakeInboundRadarWarnings, wakeStrategicInterceptions } from '../radar.js';
 import { enemyInOrbit } from './raidRules.js';
 import { seatCommander } from './seat.js';
 import { hydrate, readHome, storedDoc, writeHome, type Home } from './world.js';
@@ -131,6 +131,9 @@ async function writeSensors(tx: Tx, row: BaseRow, doc: BaseDoc, now: Date): Prom
     await wakeStrategicInterceptions(tx, row.planetId, now);
     await publish(tx, row.home.playerId, 'private:sensors');
   }
+  if (hasTech(doc, 'EARLY_WARNING') && !hasTech(row.doc, 'EARLY_WARNING')) {
+    await wakeInboundRadarWarnings(tx, row.planetId, now);
+  }
   const battery = topLevel(doc.econ.buildings, 'PROBE_BATTERY');
   if (battery !== topLevel(row.doc.econ.buildings, 'PROBE_BATTERY')) await setProbeBatteryLevel(tx, row.planetId, battery, now);
 }
@@ -151,8 +154,9 @@ async function writeDock(tx: Tx, row: BaseRow, doc: BaseDoc): Promise<void> {
 export async function probeBase(tx: Tx, targetPlanetId: string, originPlanetId: string, now: Date): Promise<ProbeReport | undefined> {
   const [row] = await tx.select().from(v2Bases).where(eq(v2Bases.planetId, targetPlanetId));
   if (!row) return undefined;
-  const [sender] = await tx.select({ km: v2Bases.km }).from(v2Bases).where(eq(v2Bases.planetId, originPlanetId));
-  return probeReport(settleDoc(hydrate(row.doc, await readHome(tx, targetPlanetId)), now.getTime()), sender?.km ?? 1);
+  const [sender] = await tx.select({ km: v2Bases.km, doc: v2Bases.doc }).from(v2Bases).where(eq(v2Bases.planetId, originPlanetId));
+  const senderTechs = sender ? settleDoc(sender.doc, now.getTime()).techs : undefined;
+  return probeReport(settleDoc(hydrate(row.doc, await readHome(tx, targetPlanetId)), now.getTime()), sender?.km ?? 1, senderTechs);
 }
 
 /** `base_due`: something on the base is done; write it, so the galaxy holds it from this moment. */

@@ -1,4 +1,4 @@
-import { applyCommand, commandCenterLevel, isBaseItemType, levelsOf, speedUpGems, topLevelAt, type BaseDoc, type BaseItemType } from '@astera/rules/base2d';
+import { applyCommand, buildSeconds, commandCenterLevel, isBaseItemType, levelsOf, speedUpGems, topLevelAt, type BaseDoc, type BaseItemType } from '@astera/rules/base2d';
 
 /**
  * THE BUILDERS AT A GLANCE (docs/v2-ux-karsilastirma-2026-12-03.md, rows 6 and 8): every site a drone
@@ -11,7 +11,7 @@ export function jobsOf(doc: BaseDoc, now: number): BuilderJob[] {
   const gems = (endsAt: number): number => speedUpGems(Math.ceil((endsAt - now) / 1000));
   for (const b of doc.econ.buildings) {
     if (b.upgradeEndsAt === undefined || b.upgradeEndsAt <= now) continue;
-    out.push({ id: b.id, type: b.type, toLevel: b.level + 1, endsAt: b.upgradeEndsAt, totalMs: (levelsOf(b.type)[b.level]?.seconds ?? 0) * 1000, finishGems: gems(b.upgradeEndsAt) });
+    out.push({ id: b.id, type: b.type, toLevel: b.level + 1, endsAt: b.upgradeEndsAt, totalMs: buildSeconds(b.type, b.level + 1, doc.techs) * 1000, finishGems: gems(b.upgradeEndsAt) });
   }
   for (const o of doc.obstacles) {
     if (o.clearEndsAt !== undefined && o.clearEndsAt > now) out.push({ id: o.id, type: o.type, toLevel: 0, endsAt: o.clearEndsAt, totalMs: 0, finishGems: gems(o.clearEndsAt) });
@@ -41,7 +41,7 @@ export function suggestionsOf(doc: BaseDoc, now: number): Suggestion[] {
     const answer = applyCommand(doc, { kind: 'UPGRADE', id: b.id }, now);
     if (!answer.ok && answer.code !== 'NOT_ENOUGH' && answer.code !== 'NO_BUILDER') continue;
     const held = next.resource === 'ALLOY' || next.resource === 'CRYSTAL' || next.resource === 'DEUTERIUM' ? doc.econ.resources[next.resource] : doc.econ.gems;
-    lines.set(key, { id: b.id, type: b.type, level: b.level, count: 1, cost: next.cost, resource: next.resource, seconds: next.seconds,
+    lines.set(key, { id: b.id, type: b.type, level: b.level, count: 1, cost: next.cost, resource: next.resource, seconds: buildSeconds(b.type, b.level + 1, doc.techs),
       ready: held >= next.cost, behind: b.type === 'COMMAND_CENTER' ? 0.5 : b.level / Math.max(1, topLevelAt(b.type, km)) });
   }
   return [...lines.values()]

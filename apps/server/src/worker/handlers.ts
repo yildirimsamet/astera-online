@@ -59,7 +59,7 @@ import {
   type Resources,
   missionSuppressesRadarWarning,
 } from '@astera/rules';
-import { BASE_EMP_MINUTES } from '@astera/rules/base2d';
+import { BASE_EMP_MINUTES, earlyWarningMinutes, probeSpeedMult, settleDoc } from '@astera/rules/base2d';
 import { addMinutes, type Clock } from '../clock.js';
 import { attributeLegacyColonyLoss, recordPlayerLegacyFact, settleLegacyAttack } from '../services/legacyEvents.js';
 import { importLegacyArchive, preserveLegacySeasonEvents } from '../services/legacyArchive.js';
@@ -110,6 +110,7 @@ import {
   strategicImpacts,
   strategicInterceptions,
   synthesisJobs,
+  v2Bases,
   type SeasonStatsSnapshot,
 } from '../db/schema.js';
 import {
@@ -815,7 +816,9 @@ export const onMissionArrival: Handler = async ({ db, clock, adminUsernames = ne
       // The trip home. Symmetric, because a probe is the same craft going the
       // other way — and it is scheduled inside the same transaction as the
       // snapshot, so a report can never exist with no way to reach its owner.
-      const home = travelExact(mission.distance, PROBE.speed);
+      const [probeOriginBase] = await tx.select({ doc: v2Bases.doc }).from(v2Bases).where(eq(v2Bases.planetId, mission.originPlanetId));
+      const probeTechs = probeOriginBase ? settleDoc(probeOriginBase.doc, mission.departAt.getTime()).techs : undefined;
+      const home = travelExact(mission.distance, PROBE.speed * probeSpeedMult(probeTechs));
       const backAt = addMinutes(clock.now(), home);
       const [ret] = await tx
         .insert(missions)
@@ -2067,7 +2070,7 @@ export const onRadarWarning: Handler = async ({ db, clock }, event) => {
     const [target] = await tx.select().from(planets).where(eq(planets.id, mission.targetPlanetId));
     if (!target) return;
 
-    const [[origin], coreRows, levels] = await Promise.all([
+    const [[origin], coreRows, levels, [targetBase]] = await Promise.all([
       tx.select().from(planets).where(eq(planets.id, mission.originPlanetId)),
       tx.select({ planetId: buildings.planetId, level: buildings.level })
         .from(buildings)
@@ -2076,9 +2079,11 @@ export const onRadarWarning: Handler = async ({ db, clock }, event) => {
           eq(buildings.type, 'CORE'),
         )),
       instrumentLevels(tx, [target.id]),
+      tx.select({ doc: v2Bases.doc }).from(v2Bases).where(eq(v2Bases.planetId, target.id)),
     ]);
     if (!origin) return;
     const radarLevel = levelOf(levels, target.id, 'RADAR');
+    const early = earlyWarningMinutes(targetBase ? settleDoc(targetBase.doc, now.getTime()).techs : undefined);
     const coreByPlanet = new Map(coreRows.map((row) => [row.planetId, row.level]));
     /**
      * The whole leg, so a reach in units can be turned into minutes of notice.
@@ -2094,7 +2099,8 @@ export const onRadarWarning: Handler = async ({ db, clock }, event) => {
       targetCoreLevel: coreByPlanet.get(target.id) ?? 1,
       oneWayMinutes: oneWay,
     };
-    const lead = inboundRadarLead(radarRange(radarLevel), leg);
+    const baseLead = inboundRadarLead(radarRange(radarLevel), leg);
+    const lead = baseLead > 0 ? baseLead + early : 0;
 
     /**
      * Not yet — or never.
@@ -2106,13 +2112,13 @@ export const onRadarWarning: Handler = async ({ db, clock }, event) => {
      * and silently demotes a Radar 5 warning to the 8-minute rung.
      */
     if (lead <= 0 || remaining > lead + LEAD_TOLERANCE) {
-      const next = nextInboundRadarCheck(remaining, leg);
+      const next = nextInboundRadarCheck(remaining - early, leg);
       if (next !== null) {
         await schedule(tx, {
           seasonId: mission.seasonId,
           kind: 'radar_warning',
           refId: missionId,
-          resolveAt: addMinutes(mission.arriveAt, -inboundRadarLead(next, leg)),
+          resolveAt: addMinutes(mission.arriveAt, -(inboundRadarLead(next, leg) + early)),
         });
       }
       return;
