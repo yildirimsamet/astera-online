@@ -660,3 +660,35 @@ Hepsi: yarı-cosy yarı-agresif, premium sci-fi tarzında.
 **Owner ek notları 2026-12-04 gece (N1–N3):** N1 kontrast: CoC'nin yaptığı gibi (beyaz, kalın yazı + koyu kalın kontur + alt gölge; her zeminde okunur) bizde de uygulanacak. N2 ekranın iki yanına üst çubuk ile alt menüyü bağlayan bir çerçeve (dikey ray) — çizim gerekirse prompt. N3 alt menüde yazılar taşıyor ("CLAN" sağ köşe lambasına değiyor): ikon ve yazı azıcık küçülsün. Owner `UI_BANNERS` şeritlerini "tall" ve "short" olarak ekledi.
 L1 durumu: galaksi odak kartı `gk-skin` (kapalı = card, açık = window), savaş raporu `kit`; 5'li ikonlu sekmeler kelime bölmüyor. Kalan boyasız: galaksi köşesindeki kaya listesi açılır paneli.
 **L6–L9 sonuç (2026-12-04):** L6 filo dönüşü `v2Base`'i de yeniler `8cbd2e9a`. L7 seçili toplayıcıda "Topla" tuşu (miktarıyla, az da olsa) `eec67f8c`. L8 fiyatı yetmeyen düğme gri ama basılır (basınca eksik söylenir) `60fdf639`. L9 sur sayısı (KM 2–10): 35, 70, 100, 140, 170, 230, 300, 340, 370 (CoC 25…275'in %31–40 fazlası) — `grid.ts` `WALLS_AT`.
+
+**Owner listesi 2026-12-04 gece (P1–P3):** P1 Bilgi ekranında sonraki seviyenin kazancı görünmesin, yalnız yükseltmede (`c0703fd5`). P2 Yeni sur "sığmıyor" hatası → kod doğru; yerel API 13:24'te başlamış, L9 21:59'da gelmişti (tsx izlemiyor) → API yeniden başlatıldı, kural değişince API'yi yeniden başlat. P3 Replay eski görünümdeydi → savaş ekranının sırası (Çık + hız) ve kit sonuç kartı (`bd56c113`). N2 yan çerçeve: `UI_FRAMES_2` seçildi (`222c2840`).
+
+### 11.x Ganimet kapsülü (L10 kararı — owner 2026-12-04 gece; PLAN, kod yok)
+
+**Owner tasarımı (bağlayıcı):** Kapsül filoyla gider, savaşta hasar almaz. Savaş başlayınca düşman üssünde müsait bir yere iner, bekler. Gemi kaynak veren bir şeye ateş ettikçe çıkan küçük kaynak ikonları kapsüle uçar ve orada birikir. Kapsül seviye atlayan ayrı bir yapıdır ve üsse yerleşir. Filoda gemi kalırsa birlikte döner. Hiç gemi kalmazsa kapsül o ana kadar biriktirdiğiyle havalanıp eve döner. Üs ekranındayken iniş animasyonu oynar (Falcon 9 gibi rampasına dikey iniş; kalkış da öyle). Sonra ticaret gemisine yollamakta da kullanılabilir. Şimdilik havada vurulma yok. Sığayı ben belirliyorum.
+
+**Benim önerilerim (owner onayı bekleyenler ★):**
+- K1 Sığa, her kaynak için ayrı; eşit Komuta Merkezli dolu bir üsten alınabilecek ganimet tavanına göre (ölçüm `$SP/scripts/lootceil.ts`). Rampa seviyesi = açıldığı KM.
+
+  | Rampa | KM | Alaşım / Kristal (her biri) | Döteryum |
+  | --- | --- | --- | --- |
+  | 1 | 1 | 1.000 | 20 |
+  | 2 | 2 | 2.500 | 30 |
+  | 3 | 3 | 25.000 | 50 |
+  | 4 | 4 | 100.000 | 100 |
+  | 5 | 5 | 200.000 | 150 |
+  | 6 | 6 | 250.000 | 300 |
+  | 7 | 7 | 400.000 | 1.500 |
+  | 8 | 8 | 500.000 | 3.000 |
+  | 9 | 9 | 600.000 | 5.000 |
+  | 10 | 10 | 650.000 | 6.000 |
+
+  Ölçülen tavanlar (alaşım ya da kristal / döteryum): KM3 20.000/18, KM4 100.000/27, KM5–6 200.000/42–72, KM7 360.000/1.200, KM8 480.000/2.400, KM9 560.000/4.700, KM10 595.000/5.000. Toplayıcı ganimeti tavansızdır, onunla kapsül dolup taşabilir. Sığmayan ganimet savunanda kalır.
+- K2 Rampa başlangıç yapısıdır (Komuta Merkezi gibi hazır gelir), normal bina sayılır: canı var, yıkım yüzdesine girer, ganimeti yok.
+- K3 ★ Kapsül sayısı: tek kapsül. Kapsül dönmeden ikinci saldırı yok. Bu, saldırı temposunu değiştirir.
+- K4 ★ Ad çakışması: "kapsül" savaş kapsüllerinde (Kapsül Lab) kullanılıyor. Öneri: **Kargo Roketi** ve **Fırlatma Rampası**.
+- K5 Savaşta iniş: kırmızı bölgenin dışında, saldırının ilk dokunuşuna en yakın boş karoya. Savunma ona ateş etmez, yıkım yüzdesine girmez.
+- K6 Görsel: Falcon 9 benzeri, kendi yaptığımız stilize model (Blender'da: gövde, ızgara kanatlar, açılan 4 bacak, motor ağzı). İtici alevi ve toz/duman kütüphaneden (Gabriel Aguiar Thrusters flipbook'ları, smoke flipbook'ları). Ses: `scifi-sfx-50/rocket`, `spaceship-engine-*-loop`.
+- K7 Üste dönüş sahneleri: kapsülün inişi (yanma, bacaklar, toz halkası, yavaşlayarak rampaya oturma) ve dönen filonun girişi (yukarıdan hızlı gelip yavaşlayarak park yerine oturma). Ganimet sayacı iniş anında akar.
+
+**Taretler dönmüyor (owner 2026-12-04):** Ölçüm: yalnız BASTION ve HARPOON'un 2 boyalı yönü var (DL, UL; aynalanınca 4). Öteki silahların hiç yönü yok. Öneri: kafaları 3D modelden Blender'da 32 yönde render etmek (gemi atlasıyla aynı boru hattı: `tools/v2-base-fleet*.{mjs,py}`), ayağı boyalı sprite olarak bırakmak (owner'ın ajanı "kafasız ayak" çizer). Kaynaklar: Quaternius Turret Pack (CC0, ayak ve kafa ayrı, kütüphanede), Synty POLYGON Sci-Fi Space taretleri. Önce bir taret (BASTION) prototip, owner'a gösterilir.
