@@ -9,8 +9,8 @@ export const base2 = {
   retry: "再試行",
   info: {
     open: "情報", of: "情報：{{name}}", next: "レベル{{level}}", unlocks: "レベル{{level}}で解放", tiles: "{{n}}マス", units: "{{n}}ユニット", minutes: "{{n}}分", percent: "{{n}}%", from: "レベル{{level}}", noWayOut: "艦隊が出撃できません：壁が閉じています。壁をゲートにしてください。",
-    stats: { hp: "耐久力", dps: "毎秒ダメージ", damage: "爆発ダメージ", range: "射程", deadZone: "死角", splash: "効果範囲", perHour: "毎時生産量", holds: "貯蔵量", housing: "艦船枠", capsuleSlots: "カプセル枠", radarRange: "警戒範囲", charges: "迎撃回数", refill: "再装填時間", miners: "プロスペクター数", mendSpeed: "修理速度", storage: { ALLOY: "合金容量", CRYSTAL: "クリスタル容量", DEUTERIUM: "重水素容量" } },
-    notes: { radarWarns: "あなたに向かう艦隊が範囲に入ると知らせる", radarSize: "接近する艦隊の規模がわかる", radarOrigin: "艦隊の出発地と艦の編成がわかる", batteryNeeds: "レベル{{for}}にはレーダー基地{{level}}が必要", rampShoots: "接近するデス・スターや放射線爆弾を撃ち落とす", dockDerrick: "プロスペクターの積載量が2倍、速度が1.5倍になる", makesBomb: "レベル{{bomb}}の放射線爆弾を製造する", makesStar: "デス・スターを製造する", secondStar: "デス・スターを2基保有できる" },
+    stats: { hp: "耐久力", dps: "毎秒ダメージ", damage: "爆発ダメージ", range: "射程", deadZone: "死角", splash: "効果範囲", perHour: "毎時生産量", holds: "貯蔵量", housing: "艦船枠", capsuleSlots: "カプセル枠", radarRange: "警戒範囲", charges: "迎撃回数", refill: "再装填時間", miners: "プロスペクター数", mendSpeed: "修理速度", storage: { ALLOY: "合金容量", CRYSTAL: "クリスタル容量", DEUTERIUM: "重水素容量" }, cargo: { ALLOY: "積荷：合金", CRYSTAL: "積荷：クリスタル", DEUTERIUM: "積荷：重水素" } },
+    notes: { radarWarns: "あなたに向かう艦隊が範囲に入ると知らせる", radarSize: "接近する艦隊の規模がわかる", radarOrigin: "艦隊の出発地と艦の編成がわかる", batteryNeeds: "レベル{{for}}にはレーダー基地{{level}}が必要", rampShoots: "接近するデス・スターや放射線爆弾を撃ち落とす", dockDerrick: "プロスペクターの積載量が2倍、速度が1.5倍になる", makesBomb: "レベル{{bomb}}の放射線爆弾を製造する", makesStar: "デス・スターを製造する", secondStar: "デス・スターを2基保有できる", padCarries: "貨物ロケットの発射場。ロケットは攻撃に同行して戦利品を運ぶ。レベルで運べる量が決まる。" },
   },
   site: { cleared: "撤去完了", won: "ジェム +{{count}}", idle: "待機中", clearing: "撤去中", raised: "レベル{{level}}!", collect: "{{resource}}を{{amount}}回収", full: "満杯", storageFull: "倉庫満杯", building: "強化中", working: "稼働中" },
   builder: { title: "建設", working: "作業中のドローン", allIdle: "すべてのドローンが待機中", to: "レベル{{from}} → {{to}}", first: "建設中", finish: "完了する", next: "次は？" },
@@ -83,6 +83,8 @@ export const base2 = {
     NOT_ENOUGH: "資源が足りません",
     NOT_ENOUGH_GEMS: "ジェムが足りません",
     NO_BUILDER: "空いている建設ドローンがありません",
+    NO_PAD: "先に発射台を建てよう",
+    CAPSULE_AWAY: "貨物ロケットがまだ戻っていない",
     KM_TOO_LOW: "司令センター{{km}}が必要です",
     MAX_LEVEL: "すでに最大レベルです",
     BUSY: "すでに作業中です",
@@ -285,6 +287,8 @@ export const base2 = {
     EMPTY: "艦を選ぶ",
     NO_BAY: "空いている発進枠がありません",
     NO_FUEL: "燃料不足：重水素を集める",
+    NO_PAD: "先に発射台を建てよう",
+    CAPSULE_AWAY: "貨物ロケットがまだ戻っていない",
     sent: "艦隊は{{time}}後に到着",
   },
   raid: {
@@ -327,6 +331,9 @@ export const base2 = {
     },
   },
   live: {
+    cargo: "積荷",
+    cargoFull: "貨物ロケット満載",
+    cargoLeft: "貨物ロケットが満載になり、残りは置いてきた。",
     ends: "戦闘終了まで",
     starts: "戦闘開始まで",
     endAsk: "戦闘を終えますか？",

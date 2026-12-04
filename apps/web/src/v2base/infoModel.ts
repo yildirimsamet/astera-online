@@ -4,7 +4,7 @@ import { full } from '../lib/format.js';
 import { RESOURCE_ART } from '../ui/assets.js';
 import { PROBE_DEFENCE, radarRange, radarRevealsOrigin, radarRevealsSize } from '@astera/rules';
 import {
-  ASTERA_BUILDINGS, COC_BUILDINGS, COC_TRAPS, buildingStorage, capsuleSlots, collectorPerHour, collectorResource, isAsteraBuilding,
+  ASTERA_BUILDINGS, COC_BUILDINGS, COC_TRAPS, buildingStorage, capsuleSlots, cargoHold, collectorPerHour, collectorResource, isAsteraBuilding,
   isBaseItemType, isTrap, levelsOf, limitAt, miningDockCraft, miningDockDerrick, needsFor, rampCharges, repairSpeed,
   weaponsOf, type BaseItemType, type StoredResource, type TechId,
 } from '@astera/rules/base2d';
@@ -14,11 +14,11 @@ import {
  * (`next` null: nothing changes, or there is no next level), and what a Command Center level unlocks.
  * Distances are in tiles.
  */
-export type StatId = 'hp' | 'dps' | 'damage' | 'range' | 'deadZone' | 'splash' | 'perHour' | 'holds' | 'housing' | 'radarRange' | 'charges' | 'refill' | 'miners' | 'mendSpeed' | 'capsuleSlots' | `storage.${StoredResource}`;
+export type StatId = 'hp' | 'dps' | 'damage' | 'range' | 'deadZone' | 'splash' | 'perHour' | 'holds' | 'housing' | 'radarRange' | 'charges' | 'refill' | 'miners' | 'mendSpeed' | 'capsuleSlots' | `storage.${StoredResource}` | `cargo.${StoredResource}`;
 /** `max`: at the last level, for the bar it is drawn on. */
 export interface Stat { id: StatId; now: number; next: number | null; max: number; resource?: StoredResource }
 /** A line of what a level does that is not a number; `level`: the level that brings it, when this one has not yet. */
-export interface Note { key: 'radarWarns' | 'radarSize' | 'radarOrigin' | 'batteryNeeds' | 'rampShoots' | 'dockDerrick' | 'makesBomb' | 'makesStar' | 'secondStar'; level?: number; params?: Record<string, number> }
+export interface Note { key: 'radarWarns' | 'radarSize' | 'radarOrigin' | 'batteryNeeds' | 'rampShoots' | 'dockDerrick' | 'makesBomb' | 'makesStar' | 'secondStar' | 'padCarries'; level?: number; params?: Record<string, number> }
 export interface Info { level: number; nextLevel: number | null; stats: Stat[]; notes: Note[]; unlocks: { type: BaseItemType; more: number }[] }
 
 const RESOURCES = ['ALLOY', 'CRYSTAL', 'DEUTERIUM'] as const;
@@ -90,6 +90,11 @@ export function infoOf(type: BaseItemType, level: number, techs?: readonly TechI
       if (now.bomb > was.bomb) notes.push({ key: 'makesBomb', ...at, params: { bomb: now.bomb } });
       if (now.deathStars > was.deathStars) notes.push({ key: now.deathStars > 1 ? 'secondStar' : 'makesStar', ...at });
     });
+  }
+  if (type === 'LAUNCH_PAD') {
+    // What the cargo rocket carries home from a raid (owner 2026-12-04, L10).
+    for (const r of RESOURCES) add(`cargo.${r}`, cargoHold(level)[r], next ? cargoHold(level + 1)[r] : undefined, cargoHold(top)[r], r);
+    notes.push({ key: 'padCarries' });
   }
   if (type === 'CAPSULE_LAB') {
     add('capsuleSlots', capsuleSlots(level), next ? capsuleSlots(level + 1) : undefined, capsuleSlots(top));

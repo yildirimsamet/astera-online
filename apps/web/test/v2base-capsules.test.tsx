@@ -114,7 +114,9 @@ describe('BaseLaunchSheet includes capsules', () => {
       missionId: 'm1', arriveAt: new Date(T0 + 60_000).toISOString(), exposureMinutes: 2,
       homeDefenceAfter: 0, pending: [], planet: planetView(),
     });
-    const doc = labDoc(2, { capsules: { RAGE: 2, MEND: 1 } });
+    const lab = labDoc(2, { capsules: { RAGE: 2, MEND: 1 } });
+    // A raid leaves only from a base with a Launch Pad (owner 2026-12-04, L10).
+    const doc = { ...lab, econ: { ...lab.econ, buildings: [...lab.econ.buildings, { id: 'pad', type: 'LAUNCH_PAD' as const, level: 1 }] } };
     const baseView = {
       km: 8, trophies: 100, shieldUntil: null, guardUntil: null, empUntil: null,
       planetId: 'p1', version: 1, serverNow: T0, doc,

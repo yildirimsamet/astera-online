@@ -11,8 +11,10 @@ const ART = { ALLOY: RESOURCE_ART.alloy, CRYSTAL: RESOURCE_ART.crystal, DEUTERIU
 const LABEL = { ALLOY: 'statusBar.alloyLabel', CRYSTAL: 'statusBar.crystalLabel', DEUTERIUM: 'statusBar.deuteriumLabel' } as const;
 
 /** The end of a raid (live or practice): the kit's battle result with this raid's stars, loot and trophies. */
-export function RaidEnd({ outcome, trophies = true, fleet, room, homeMs, onDone }: {
+export function RaidEnd({ outcome, trophies = true, fleet, room, homeMs, full: filled = false, onDone }: {
   outcome: Outcome; trophies?: boolean; fleet: ReturnType<typeof fleetReport>;
+  /** The cargo rocket filled: what it could not hold stayed with the defender (owner 2026-12-04, L10). */
+  full?: boolean;
   /** What the commander's stores have room for; what does not fit is lost when the fleet lands (owner 2026-12-04). */
   room?: Readonly<Record<StoredResource, number>> | undefined;
   /** How long until the fleet lands with it. */
@@ -31,6 +33,7 @@ export function RaidEnd({ outcome, trophies = true, fleet, room, homeMs, onDone 
     <BattleResult tone={outcome.win ? 'win' : 'loss'} title={t(outcome.win ? 'base2.live.victory' : 'base2.live.defeat')}
       stars={outcome.stars} starsLabel={t('base2.live.starsOf', { stars: outcome.stars })}
       detail={t('base2.live.destroyed', { percent: outcome.percent })} rows={rows}
+      {...(filled ? { aside: t('base2.live.cargoLeft') } : {})}
       {...(homeMs === undefined ? {} : { note: t(homeMs > 0 ? 'base2.live.homeIn' : 'base2.live.homeNow', { time: countdown(homeMs) }) })}
       ships={{ title: t('base2.live.fleet'), list: fleet.map((f) => ({ art: shipArt(f.ship), used: f.used, lost: f.lost, label: t('base2.live.shipUsed', { name: t(`base2.ships.${f.ship}`), used: f.used, lost: f.lost }) })) }}
       action={{ label: t('base2.live.home'), onPress: onDone }} />

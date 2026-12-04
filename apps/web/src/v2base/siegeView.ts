@@ -198,9 +198,15 @@ export function gunAims(s: SiegeState): Map<string, number> {
 }
 
 /** What the attacker has taken so far: the server's own sum on the siege as it stands. */
-export function liveLoot(s: SiegeState, table: LootTable): Record<StoredResource, number> {
-  return lootTaken(table, siegeResult(s).destroyed).total;
+export function liveLoot(s: SiegeState, table: LootTable, hold?: Readonly<Record<StoredResource, number>>): Record<StoredResource, number> {
+  const taken = lootTaken(table, siegeResult(s).destroyed).total;
+  // The cargo rocket carries what its pad holds (owner 2026-12-04, L10): the count stops there.
+  return hold ? { ALLOY: Math.min(taken.ALLOY, hold.ALLOY), CRYSTAL: Math.min(taken.CRYSTAL, hold.CRYSTAL), DEUTERIUM: Math.min(taken.DEUTERIUM, hold.DEUTERIUM) } : taken;
 }
+
+/** The rocket is full: some resource taken has reached what it holds of it. */
+export const holdReached = (taken: Readonly<Record<StoredResource, number>>, hold: Readonly<Record<StoredResource, number>>): boolean =>
+  (['ALLOY', 'CRYSTAL', 'DEUTERIUM'] as const).some((r) => taken[r] > 0 && taken[r] >= hold[r]);
 
 /** Guns painted in several directions; the rest shoot up or all round. */
 const TURNS: readonly string[] = ['BASTION', 'HARPOON'];

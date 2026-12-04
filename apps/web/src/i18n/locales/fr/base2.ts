@@ -9,8 +9,8 @@ export const base2 = {
   retry: "Réessayer",
   info: {
     open: "Infos", of: "Infos : {{name}}", next: "Niveau {{level}}", unlocks: "Nouveautés du niveau {{level}}", tiles: "{{n}} cases", units: "{{n}} unités", minutes: "{{n}} min", percent: "{{n}} %", from: "Niveau {{level}}", noWayOut: "Flotte bloquée : le mur est fermé. Transforme un morceau de mur en porte.",
-    stats: { hp: "Résistance", dps: "Dégâts par seconde", damage: "Dégâts d'explosion", range: "Portée", deadZone: "Zone aveugle", splash: "Zone d'effet", perHour: "Production par heure", holds: "Contient", housing: "Places de vaisseaux", capsuleSlots: "Places de capsules", radarRange: "Portée d’alerte", charges: "Tirs", refill: "Recharge", miners: "Prospecteurs", mendSpeed: "Vitesse de réparation", storage: { ALLOY: "Capacité d'alliage", CRYSTAL: "Capacité de cristal", DEUTERIUM: "Capacité de deutérium" } },
-    notes: { radarWarns: "T’avertit quand une flotte qui vient vers toi entre dans sa portée", radarSize: "Indique la taille d’une flotte en approche", radarOrigin: "Indique d’où vient une flotte et quels vaisseaux elle transporte", batteryNeeds: "Le niveau {{for}} demande la station radar {{level}}", rampShoots: "Abat une Étoile de la Mort ou une bombe à radiations en approche", dockDerrick: "Les prospecteurs portent deux fois plus de minerai et volent une fois et demie plus vite", makesBomb: "Fabrique des bombes à radiation de niveau {{bomb}}", makesStar: "Fabrique l’Étoile de la Mort", secondStar: "Garde deux Étoiles de la Mort" },
+    stats: { hp: "Résistance", dps: "Dégâts par seconde", damage: "Dégâts d'explosion", range: "Portée", deadZone: "Zone aveugle", splash: "Zone d'effet", perHour: "Production par heure", holds: "Contient", housing: "Places de vaisseaux", capsuleSlots: "Places de capsules", radarRange: "Portée d’alerte", charges: "Tirs", refill: "Recharge", miners: "Prospecteurs", mendSpeed: "Vitesse de réparation", storage: { ALLOY: "Capacité d'alliage", CRYSTAL: "Capacité de cristal", DEUTERIUM: "Capacité de deutérium" }, cargo: { ALLOY: "Cargaison : Alliage", CRYSTAL: "Cargaison : Cristal", DEUTERIUM: "Cargaison : Deutérium" } },
+    notes: { radarWarns: "T’avertit quand une flotte qui vient vers toi entre dans sa portée", radarSize: "Indique la taille d’une flotte en approche", radarOrigin: "Indique d’où vient une flotte et quels vaisseaux elle transporte", batteryNeeds: "Le niveau {{for}} demande la station radar {{level}}", rampShoots: "Abat une Étoile de la Mort ou une bombe à radiations en approche", dockDerrick: "Les prospecteurs portent deux fois plus de minerai et volent une fois et demie plus vite", makesBomb: "Fabrique des bombes à radiation de niveau {{bomb}}", makesStar: "Fabrique l’Étoile de la Mort", secondStar: "Garde deux Étoiles de la Mort", padCarries: "Le foyer de la fusée cargo. Elle part avec chaque attaque et rapporte le butin ; son niveau fixe combien." },
   },
   site: { cleared: "Dégagé", won: "+{{count}} gemmes", idle: "Libre", clearing: "Dégagement", raised: "Niveau {{level}} !", collect: "Récolter {{amount}} {{resource}}", full: "Plein", storageFull: "Réserve pleine", building: "Amélioration", working: "En cours" },
   builder: { title: "Construction", working: "Drones au travail", allIdle: "Tous les drones sont libres", to: "Niveau {{from}} → {{to}}", first: "En construction", finish: "Terminer", next: "Et ensuite ?" },
@@ -83,6 +83,8 @@ export const base2 = {
     NOT_ENOUGH: "Ressources insuffisantes",
     NOT_ENOUGH_GEMS: "Pas assez de gemmes",
     NO_BUILDER: "Aucun drone bâtisseur libre",
+    NO_PAD: "Construis d'abord un Pas de tir",
+    CAPSULE_AWAY: "La fusée cargo n'est pas encore revenue",
     KM_TOO_LOW: "Centre de commandement {{km}} requis",
     MAX_LEVEL: "Déjà au niveau maximum",
     BUSY: "Déjà en cours",
@@ -285,6 +287,8 @@ export const base2 = {
     EMPTY: "Choisis des vaisseaux",
     NO_BAY: "Aucune baie de vol libre",
     NO_FUEL: "Carburant insuffisant : récolte du deutérium",
+    NO_PAD: "Construis d'abord un Pas de tir",
+    CAPSULE_AWAY: "La fusée cargo n'est pas encore revenue",
     sent: "La flotte arrive dans {{time}}",
   },
   raid: {
@@ -327,6 +331,9 @@ export const base2 = {
     },
   },
   live: {
+    cargo: "Cargaison",
+    cargoFull: "Fusée cargo pleine",
+    cargoLeft: "La fusée cargo était pleine ; le reste est resté là-bas.",
     ends: "Fin du combat dans",
     starts: "Début du combat dans",
     endAsk: "Terminer le combat ?",

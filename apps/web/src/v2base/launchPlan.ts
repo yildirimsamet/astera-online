@@ -14,8 +14,10 @@ export interface LaunchOrigin {
   mods: FlightModifiers;
   /** Completed specialisation techs on this base (TUNED_ENGINES, FUEL_RECOVERY). */
   techs?: readonly TechId[];
+  /** Why the cargo rocket cannot fly, when the client knows (owner 2026-12-04, L10): no pad, or it is still out. */
+  rocket?: 'NO_PAD' | 'CAPSULE_AWAY' | null;
 }
-export type LaunchRefusal = 'EMPTY' | 'NO_BAY' | 'NO_FUEL';
+export type LaunchRefusal = 'EMPTY' | 'NO_BAY' | 'NO_FUEL' | 'NO_PAD' | 'CAPSULE_AWAY';
 export interface BaseLaunch {
   distance: number;
   paces: readonly MissionPace[];
@@ -41,6 +43,6 @@ export function baseLaunchPlan(origin: LaunchOrigin, target: Vec3, sending: Flee
     ? { minutes: fleetTravelExact(span, sending, { ...mods, pace: p }), fuel: raidFuelCost(missionFuel(sending, span, 2, 'HOSTILE', p), origin.techs) }
     : { minutes: 0, fuel: 0 };
   const quote = at(pace);
-  const refusal = !any ? 'EMPTY' : origin.baysFree <= 0 ? 'NO_BAY' : quote.fuel > origin.deuterium ? 'NO_FUEL' : null;
+  const refusal = origin.rocket ?? (!any ? 'EMPTY' : origin.baysFree <= 0 ? 'NO_BAY' : quote.fuel > origin.deuterium ? 'NO_FUEL' : null);
   return { distance: span, paces, pace, ...quote, full: at(1), refusal };
 }

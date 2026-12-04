@@ -33,6 +33,8 @@ export interface LiveRaid {
   /** What the base holds to be taken: the whole of it while scouting, each building's share once committed. */
   offer: Record<StoredResource, number> | null;
   loot: LootTable | null;
+  /** What the cargo rocket carries home (owner 2026-12-04, L10); null when the server did not say. */
+  hold: Record<StoredResource, number> | null;
   /** An EMP holds the base: its guns and barrier are out for the whole battle. */
   silenced: boolean;
   /** Elapsed time not yet turned into ticks, in ms × 30. */
@@ -48,12 +50,13 @@ export function scoutSession(input: {
   fleet: FleetShip[];
   capsules?: CapsuleCounts;
   offer?: Record<StoredResource, number>;
+  hold?: Record<StoredResource, number>;
   silenced?: boolean;
 }): LiveRaid {
   return {
     raidId: input.raidId, phase: 'SCOUT', layout: input.layout, mask: deployMask(input.layout), fleet: input.fleet.map((f) => ({ ...f })),
     capsules: { ...input.capsules },
-    siege: null, drops: [], sent: 0, selected: null, selectedCapsule: null, carry: 0, offer: input.offer ?? null, loot: null, silenced: input.silenced ?? false,
+    siege: null, drops: [], sent: 0, selected: null, selectedCapsule: null, carry: 0, offer: input.offer ?? null, loot: null, hold: input.hold ?? null, silenced: input.silenced ?? false,
   };
 }
 
@@ -130,8 +133,9 @@ export function commitRefused(s: LiveRaid): void {
 }
 
 /** The server's answer to the commit: the whole base (traps and all) and the seed; the siege starts. */
-export function beginBattle(s: LiveRaid, battle: { seed: number; layout: SiegeLayoutItem[]; garrisons: { buildingId: string; ships: FleetShip[] }[]; loot?: LootTable; silenced?: boolean; boosts?: SiegeBoosts }): void {
+export function beginBattle(s: LiveRaid, battle: { seed: number; layout: SiegeLayoutItem[]; garrisons: { buildingId: string; ships: FleetShip[] }[]; loot?: LootTable; hold?: Record<StoredResource, number>; silenced?: boolean; boosts?: SiegeBoosts }): void {
   s.silenced = battle.silenced ?? false;
+  if (battle.hold) s.hold = battle.hold;
   s.loot = battle.loot ?? null;
   s.layout = battle.layout;
   s.mask = deployMask(battle.layout);

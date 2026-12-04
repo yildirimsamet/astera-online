@@ -9,8 +9,8 @@ export const base2 = {
   retry: "Reintentar",
   info: {
     open: "Info", of: "Información: {{name}}", next: "Nivel {{level}}", unlocks: "Novedades del nivel {{level}}", tiles: "{{n}} casillas", units: "{{n}} unidades", minutes: "{{n}} min", percent: "{{n}} %", from: "Nivel {{level}}", noWayOut: "La flota no puede salir: el muro está cerrado. Convierte un tramo en puerta.",
-    stats: { hp: "Resistencia", dps: "Daño por segundo", damage: "Daño de explosión", range: "Alcance", deadZone: "Zona ciega", splash: "Área de efecto", perHour: "Producción por hora", holds: "Almacena", housing: "Espacio de naves", capsuleSlots: "Espacio de cápsulas", radarRange: "Alcance de alerta", charges: "Disparos", refill: "Recarga", miners: "Prospectores", mendSpeed: "Velocidad de reparación", storage: { ALLOY: "Capacidad de aleación", CRYSTAL: "Capacidad de cristal", DEUTERIUM: "Capacidad de deuterio" } },
-    notes: { radarWarns: "Te avisa cuando una flota que viene hacia ti entra en su alcance", radarSize: "Indica el tamaño de una flota que se acerca", radarOrigin: "Indica de dónde viene una flota y qué naves lleva", batteryNeeds: "El nivel {{for}} necesita la estación de radar {{level}}", rampShoots: "Derriba una Estrella de la Muerte o una bomba de radiación que se acerca", dockDerrick: "Los prospectores llevan el doble de mineral y vuelan una vez y media más rápido", makesBomb: "Fabrica bombas de radiación de nivel {{bomb}}", makesStar: "Fabrica la Estrella de la Muerte", secondStar: "Guarda dos Estrellas de la Muerte" },
+    stats: { hp: "Resistencia", dps: "Daño por segundo", damage: "Daño de explosión", range: "Alcance", deadZone: "Zona ciega", splash: "Área de efecto", perHour: "Producción por hora", holds: "Almacena", housing: "Espacio de naves", capsuleSlots: "Espacio de cápsulas", radarRange: "Alcance de alerta", charges: "Disparos", refill: "Recarga", miners: "Prospectores", mendSpeed: "Velocidad de reparación", storage: { ALLOY: "Capacidad de aleación", CRYSTAL: "Capacidad de cristal", DEUTERIUM: "Capacidad de deuterio" }, cargo: { ALLOY: "Carga: Aleación", CRYSTAL: "Carga: Cristal", DEUTERIUM: "Carga: Deuterio" } },
+    notes: { radarWarns: "Te avisa cuando una flota que viene hacia ti entra en su alcance", radarSize: "Indica el tamaño de una flota que se acerca", radarOrigin: "Indica de dónde viene una flota y qué naves lleva", batteryNeeds: "El nivel {{for}} necesita la estación de radar {{level}}", rampShoots: "Derriba una Estrella de la Muerte o una bomba de radiación que se acerca", dockDerrick: "Los prospectores llevan el doble de mineral y vuelan una vez y media más rápido", makesBomb: "Fabrica bombas de radiación de nivel {{bomb}}", makesStar: "Fabrica la Estrella de la Muerte", secondStar: "Guarda dos Estrellas de la Muerte", padCarries: "Hogar del cohete de carga. Vuela con cada ataque y trae el botín; su nivel fija cuánto lleva." },
   },
   site: { cleared: "Despejado", won: "+{{count}} gemas", idle: "Libre", clearing: "Despejando", raised: "¡Nivel {{level}}!", collect: "Recoger {{amount}} de {{resource}}", full: "Lleno", storageFull: "Almacén lleno", building: "Mejorando", working: "En marcha" },
   builder: { title: "Construcción", working: "Drones trabajando", allIdle: "Todos los drones están libres", to: "Nivel {{from}} → {{to}}", first: "En construcción", finish: "Terminar", next: "¿Qué sigue?" },
@@ -83,6 +83,8 @@ export const base2 = {
     NOT_ENOUGH: "Faltan recursos",
     NOT_ENOUGH_GEMS: "Faltan gemas",
     NO_BUILDER: "No hay drones libres",
+    NO_PAD: "Primero construye una Plataforma de lanzamiento",
+    CAPSULE_AWAY: "El cohete de carga aún no ha vuelto",
     KM_TOO_LOW: "Requiere Centro de Mando {{km}}",
     MAX_LEVEL: "Ya está al máximo",
     BUSY: "Ya está en marcha",
@@ -285,6 +287,8 @@ export const base2 = {
     EMPTY: "Elige naves",
     NO_BAY: "No hay muelle de vuelo libre",
     NO_FUEL: "Falta combustible: recoge deuterio",
+    NO_PAD: "Primero construye una Plataforma de lanzamiento",
+    CAPSULE_AWAY: "El cohete de carga aún no ha vuelto",
     sent: "La flota llega en {{time}}",
   },
   raid: {
@@ -327,6 +331,9 @@ export const base2 = {
     },
   },
   live: {
+    cargo: "Carga",
+    cargoFull: "Cohete de carga lleno",
+    cargoLeft: "El cohete de carga se llenó; el resto se quedó allí.",
     ends: "La batalla acaba en",
     starts: "La batalla empieza en",
     endAsk: "¿Terminar la batalla?",

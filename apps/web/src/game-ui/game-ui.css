@@ -18646,6 +18646,7 @@ html[data-hud-stage="2"] [data-dock] {
 .gk-result__warn { grid-column: 2 / -1; display: flex; align-items: center; gap: 4px; justify-content: flex-end; margin-top: -6px; font-size: var(--gk-t-small); color: var(--gk-warn); }
 .gk-result__row .gk-result__warn .gk-glyph, .gk-result__note .gk-glyph { width: 13px; height: 13px; }
 .gk-result__note { display: flex; align-items: center; gap: 5px; margin: 0; font-size: var(--gk-t-small); color: var(--gk-ink-2); }
+.gk-result__note[data-warn] { color: var(--gk-warn); }
 .gk-result__label { font-size: var(--gk-t-body); color: var(--gk-ink); }
 .gk-result__value { font-size: var(--gk-t-number); color: var(--gk-ink); }
 .gk-result__row[data-tone='good'] .gk-result__value { color: var(--gk-good); }
@@ -19711,8 +19712,8 @@ html[data-hud-stage="2"] [data-dock] {
 .gk-skin .gk-nav:not([data-bar]) .gk-nav__item + .gk-nav__item::before {
   content: ''; position: absolute; left: -1px; top: 20%; bottom: 22%; width: 2px; pointer-events: none;
   background: linear-gradient(90deg, color-mix(in srgb, var(--gk-outline) 80%, transparent) 50%, color-mix(in srgb, var(--gk-tint) 34%, transparent) 50%);
-  -webkit-mask: linear-gradient(180deg, transparent, #000 25%, #000 75%, transparent);
-  mask: linear-gradient(180deg, transparent, #000 25%, #000 75%, transparent);
+  -webkit-mask: linear-gradient(180deg, transparent, var(--gk-outline) 25%, var(--gk-outline) 75%, transparent);
+  mask: linear-gradient(180deg, transparent, var(--gk-outline) 25%, var(--gk-outline) 75%, transparent);
 }
 /* no groove against the open place's own inset */
 .gk-skin .gk-nav:not([data-bar]) .gk-nav__item[aria-current='page']::before,

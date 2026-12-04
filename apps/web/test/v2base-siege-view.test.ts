@@ -3,7 +3,7 @@ import { lootTaken } from '@astera/rules/base2d';
 import { createSiege, sampleKm5Base, siegeResult, type SiegeState } from '@astera/rules/siege2d';
 import { sceneItems } from '../src/v2base/baseView.js';
 import { KIT_OBSTACLES } from '../src/v2base/kitModels.js';
-import { Headings, SiegeMotion, SiegeWatcher, buildingBars, fieldItems, fieldKey, gunAims, liveLoot, liveScore, strikeSpot, unitSprites } from '../src/v2base/siegeView.js';
+import { Headings, SiegeMotion, SiegeWatcher, buildingBars, fieldItems, fieldKey, gunAims, holdReached, liveLoot, liveScore, strikeSpot, unitSprites } from '../src/v2base/siegeView.js';
 
 /**
  * v2 STEP 4.7b (notebook §10.7). What the live raid draws from the siege each frame: standing
@@ -238,6 +238,23 @@ describe('v2 live raid: what turns and what is hit (5.7)', () => {
     b.hp = b.maxHp / 2;
     expect(liveLoot(s, table).ALLOY).toBe(lootTaken(table, siegeResult(s).destroyed).total.ALLOY);
     expect(liveLoot(s, table).ALLOY).toBe(500);
+  });
+
+  /** Owner 2026-12-04 (L10): the cargo rocket carries what its pad holds; the live count stops there. */
+  it('never counts more than the cargo rocket holds', () => {
+    const s = fresh();
+    const b = s.buildings[0]!;
+    const table = { perBuilding: { [b.id]: { ALLOY: 1000, CRYSTAL: 100 } }, total: { ALLOY: 1000, CRYSTAL: 100, DEUTERIUM: 0 }, cap: { ALLOY: 0, CRYSTAL: 0, DEUTERIUM: 0 } };
+    b.hp = 0;
+    expect(liveLoot(s, table, { ALLOY: 300, CRYSTAL: 300, DEUTERIUM: 20 })).toEqual({ ALLOY: 300, CRYSTAL: 100, DEUTERIUM: 0 });
+  });
+
+  it('says the rocket is full once a resource reaches its hold, not before', () => {
+    const hold = { ALLOY: 300, CRYSTAL: 300, DEUTERIUM: 20 };
+    expect(holdReached({ ALLOY: 299, CRYSTAL: 0, DEUTERIUM: 0 }, hold)).toBe(false);
+    expect(holdReached({ ALLOY: 0, CRYSTAL: 0, DEUTERIUM: 0 }, { ALLOY: 0, CRYSTAL: 0, DEUTERIUM: 0 })).toBe(false);
+    expect(holdReached({ ALLOY: 300, CRYSTAL: 0, DEUTERIUM: 0 }, hold)).toBe(true);
+    expect(holdReached({ ALLOY: 0, CRYSTAL: 0, DEUTERIUM: 25 }, hold)).toBe(true);
   });
 });
 

@@ -105,7 +105,8 @@ const layoutItemSchema: z.ZodType<LayoutItem, z.ZodTypeDef, unknown> = z.discrim
 ]);
 /** `POST /api/v2/raids/:id/scout`: the base without its secrets (absent when the target turned out shielded). */
 export const scoutViewSchema = raidViewSchema.extend({
-  base: z.object({ layout: z.array(layoutItemSchema), loot: raidResource, silenced: z.boolean().default(false) }).optional(),
+  // `hold`: what the attacker's cargo rocket carries home (owner 2026-12-04, L10); an older server sends none.
+  base: z.object({ layout: z.array(layoutItemSchema), loot: raidResource, hold: raidResource.optional(), silenced: z.boolean().default(false) }).optional(),
 });
 /** `POST /api/v2/raids/:id/commit`: the whole base and the seed, to fight the server's own siege. */
 export const battleViewSchema = raidViewSchema.extend({
@@ -114,6 +115,7 @@ export const battleViewSchema = raidViewSchema.extend({
     layout: z.array(layoutItemSchema),
     garrisons: z.array(z.object({ buildingId: z.string(), ships: z.array(armyShip) })),
     loot: z.object({ perBuilding: z.record(z.string(), raidResource.partial()), total: raidResource, cap: raidResource }),
+    hold: raidResource.optional(),
     silenced: z.boolean().default(false),
     boosts: boostsSchema.optional(),
   }),

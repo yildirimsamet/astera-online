@@ -9,8 +9,8 @@ export const base2 = {
   retry: "Erneut versuchen",
   info: {
     open: "Info", of: "Info: {{name}}", next: "Stufe {{level}}", unlocks: "Neu mit Stufe {{level}}", tiles: "{{n}} Felder", units: "{{n}} Einheiten", minutes: "{{n}} Min.", percent: "{{n}} %", from: "Stufe {{level}}", noWayOut: "Flotte kommt nicht raus: Mauer ist zu. Mach ein Mauerstück zum Tor.",
-    stats: { hp: "Haltbarkeit", dps: "Schaden pro Sekunde", damage: "Explosionsschaden", range: "Reichweite", deadZone: "Toter Bereich", splash: "Wirkungsbereich", perHour: "Produktion pro Stunde", holds: "Fasst", housing: "Schiffsplätze", capsuleSlots: "Kapselplätze", radarRange: "Warnreichweite", charges: "Schüsse", refill: "Nachladezeit", miners: "Prospektoren", mendSpeed: "Reparaturtempo", storage: { ALLOY: "Legierungskapazität", CRYSTAL: "Kristallkapazität", DEUTERIUM: "Deuteriumkapazität" } },
-    notes: { radarWarns: "Warnt dich, wenn eine Flotte auf dem Weg zu dir in Reichweite kommt", radarSize: "Zeigt, wie groß eine anrückende Flotte ist", radarOrigin: "Zeigt, woher eine Flotte kommt und welche Schiffe sie trägt", batteryNeeds: "Stufe {{for}} braucht Radarstation {{level}}", rampShoots: "Schießt einen anfliegenden Todesstern oder eine Strahlenbombe ab", dockDerrick: "Prospektoren tragen doppelt so viel Erz und fliegen anderthalbmal so schnell", makesBomb: "Baut Strahlenbomben der Stufe {{bomb}}", makesStar: "Baut den Todesstern", secondStar: "Fasst zwei Todessterne" },
+    stats: { hp: "Haltbarkeit", dps: "Schaden pro Sekunde", damage: "Explosionsschaden", range: "Reichweite", deadZone: "Toter Bereich", splash: "Wirkungsbereich", perHour: "Produktion pro Stunde", holds: "Fasst", housing: "Schiffsplätze", capsuleSlots: "Kapselplätze", radarRange: "Warnreichweite", charges: "Schüsse", refill: "Nachladezeit", miners: "Prospektoren", mendSpeed: "Reparaturtempo", storage: { ALLOY: "Legierungskapazität", CRYSTAL: "Kristallkapazität", DEUTERIUM: "Deuteriumkapazität" }, cargo: { ALLOY: "Fracht: Legierung", CRYSTAL: "Fracht: Kristall", DEUTERIUM: "Fracht: Deuterium" } },
+    notes: { radarWarns: "Warnt dich, wenn eine Flotte auf dem Weg zu dir in Reichweite kommt", radarSize: "Zeigt, wie groß eine anrückende Flotte ist", radarOrigin: "Zeigt, woher eine Flotte kommt und welche Schiffe sie trägt", batteryNeeds: "Stufe {{for}} braucht Radarstation {{level}}", rampShoots: "Schießt einen anfliegenden Todesstern oder eine Strahlenbombe ab", dockDerrick: "Prospektoren tragen doppelt so viel Erz und fliegen anderthalbmal so schnell", makesBomb: "Baut Strahlenbomben der Stufe {{bomb}}", makesStar: "Baut den Todesstern", secondStar: "Fasst zwei Todessterne", padCarries: "Heimat der Frachtrakete. Sie fliegt mit jedem Angriff und bringt die Beute heim; ihre Stufe bestimmt, wie viel." },
   },
   site: { cleared: "Geräumt", won: "+{{count}} Edelsteine", idle: "Frei", clearing: "Wird geräumt", raised: "Stufe {{level}}!", collect: "{{amount}} {{resource}} einsammeln", full: "Voll", storageFull: "Lager voll", building: "Ausbau", working: "In Arbeit" },
   builder: { title: "Bau", working: "Drohnen im Einsatz", allIdle: "Alle Drohnen sind frei", to: "Stufe {{from}} → {{to}}", first: "Wird gebaut", finish: "Fertigstellen", next: "Was kommt als Nächstes?" },
@@ -83,6 +83,8 @@ export const base2 = {
     NOT_ENOUGH: "Nicht genug Rohstoffe",
     NOT_ENOUGH_GEMS: "Nicht genug Edelsteine",
     NO_BUILDER: "Keine freie Baudrohne",
+    NO_PAD: "Bau zuerst eine Startrampe",
+    CAPSULE_AWAY: "Die Frachtrakete ist noch nicht zurück",
     KM_TOO_LOW: "Braucht Kommandozentrale {{km}}",
     MAX_LEVEL: "Schon auf höchster Stufe",
     BUSY: "Arbeitet bereits",
@@ -285,6 +287,8 @@ export const base2 = {
     EMPTY: "Wähle Schiffe",
     NO_BAY: "Kein freier Flugplatz",
     NO_FUEL: "Zu wenig Treibstoff: Sammle Deuterium",
+    NO_PAD: "Bau zuerst eine Startrampe",
+    CAPSULE_AWAY: "Die Frachtrakete ist noch nicht zurück",
     sent: "Die Flotte kommt in {{time}} an",
   },
   raid: {
@@ -327,6 +331,9 @@ export const base2 = {
     },
   },
   live: {
+    cargo: "Fracht",
+    cargoFull: "Frachtrakete voll",
+    cargoLeft: "Die Frachtrakete war voll; der Rest blieb zurück.",
     ends: "Kampf endet in",
     starts: "Kampf beginnt in",
     endAsk: "Kampf beenden?",

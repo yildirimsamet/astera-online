@@ -30,7 +30,7 @@ const BUILDING_HUE: Partial<Record<StatId, StatHue>> = {
   hp: 'hp', dps: 'dps', damage: 'dps', charges: 'dps', range: 'range', deadZone: 'range', radarRange: 'range', splash: 'splash',
   housing: 'housing', capsuleSlots: 'housing', miners: 'housing', refill: 'time', mendSpeed: 'heal', perHour: 'storage', holds: 'storage',
 };
-const hueOf = (id: StatId): StatHue => (id.startsWith('storage.') ? 'storage' : BUILDING_HUE[id] ?? 'hp');
+const hueOf = (id: StatId): StatHue => (id.startsWith('storage.') || id.startsWith('cargo.') ? 'storage' : BUILDING_HUE[id] ?? 'hp');
 
 export function buildingView(type: BaseItemType, level: number, techs: readonly TechId[] | undefined, t: TFunction, { ahead = false }: ViewOpts = {}): StatView {
   const info = infoOf(type, level, techs);

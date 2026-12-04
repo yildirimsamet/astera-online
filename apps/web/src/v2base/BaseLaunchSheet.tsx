@@ -48,8 +48,13 @@ export function BaseLaunchSheet({ planet, target, title, neutral = false, onLaun
   const [chosenCapsules, setChosenCapsules] = useState<CapsuleCounts>({});
   const [wanted, setWanted] = useState<MissionPace>(1);
   const mods = useMemo(() => flightModifiers(planet), [planet]);
+  // The cargo rocket (owner 2026-12-04, L10): no pad on the base, or a raid of ours standing over a target, is known here;
+  // a rocket still on its way out or home is the server's to refuse.
+  const raids = useQuery({ queryKey: keys.v2Raids, queryFn: () => api.v2Raids() }).data;
+  const rocket = settled && !settled.econ.buildings.some((b) => b.type === 'LAUNCH_PAD' && b.level > 0) ? 'NO_PAD' as const
+    : raids?.some((r) => r.role === 'ATTACKER' && r.status !== 'RESOLVED' && r.status !== 'TURNED') ? 'CAPSULE_AWAY' as const : null;
   const plan = baseLaunchPlan(
-    { position: planet.planet.position, ready, deuterium: planet.planet.deuterium, baysFree: planet.flight.total - planet.flight.used, mods, ...(techs ? { techs } : {}) },
+    { position: planet.planet.position, ready, deuterium: planet.planet.deuterium, baysFree: planet.flight.total - planet.flight.used, mods, rocket, ...(techs ? { techs } : {}) },
     target.position, sending, wanted,
   );
   const types = SHIP_TYPES.filter((s) => (ready[s] ?? 0) > 0);

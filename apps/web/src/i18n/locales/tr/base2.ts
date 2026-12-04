@@ -9,8 +9,8 @@ export const base2 = {
   retry: "Tekrar dene",
   info: {
     open: "Bilgi", of: "Bilgi: {{name}}", next: "Seviye {{level}}", unlocks: "Seviye {{level}} ile gelenler", tiles: "{{n}} kare", units: "{{n}} birim", minutes: "{{n}} dk", percent: "%{{n}}", from: "Seviye {{level}}", noWayOut: "Filo çıkamıyor: sur kapalı. Bir sur parçasını kapı yap.",
-    stats: { hp: "Dayanıklılık", dps: "Saniyede hasar", damage: "Patlama hasarı", range: "Menzil", deadZone: "Kör alan", splash: "Etki alanı", perHour: "Saatlik üretim", holds: "İç depo", housing: "Gemi yeri", capsuleSlots: "Kapsül yeri", radarRange: "Uyarı menzili", charges: "Atış hakkı", refill: "Dolum süresi", miners: "Kazıcı", mendSpeed: "Onarım hızı", storage: { ALLOY: "Alaşım kapasitesi", CRYSTAL: "Kristal kapasitesi", DEUTERIUM: "Döteryum kapasitesi" } },
-    notes: { radarWarns: "Sana gelen filoyu menzile girince haber verir", radarSize: "Gelen filonun büyüklüğünü söyler", radarOrigin: "Filonun nereden geldiğini ve içindeki gemileri söyler", batteryNeeds: "Seviye {{for}} için Radar İstasyonu {{level}} gerekir", rampShoots: "Gelen Ölüm Yıldızını ve radyasyon bombasını vurur", dockDerrick: "Kazıcılar iki kat cevher taşır ve yarı yarıya daha hızlı uçar", makesBomb: "{{bomb}}. seviye radyasyon bombası üretir", makesStar: "Ölüm Yıldızı üretir", secondStar: "İki Ölüm Yıldızı tutar" },
+    stats: { hp: "Dayanıklılık", dps: "Saniyede hasar", damage: "Patlama hasarı", range: "Menzil", deadZone: "Kör alan", splash: "Etki alanı", perHour: "Saatlik üretim", holds: "İç depo", housing: "Gemi yeri", capsuleSlots: "Kapsül yeri", radarRange: "Uyarı menzili", charges: "Atış hakkı", refill: "Dolum süresi", miners: "Kazıcı", mendSpeed: "Onarım hızı", storage: { ALLOY: "Alaşım kapasitesi", CRYSTAL: "Kristal kapasitesi", DEUTERIUM: "Döteryum kapasitesi" }, cargo: { ALLOY: "Kargo: Alaşım", CRYSTAL: "Kargo: Kristal", DEUTERIUM: "Kargo: Döteryum" } },
+    notes: { radarWarns: "Sana gelen filoyu menzile girince haber verir", radarSize: "Gelen filonun büyüklüğünü söyler", radarOrigin: "Filonun nereden geldiğini ve içindeki gemileri söyler", batteryNeeds: "Seviye {{for}} için Radar İstasyonu {{level}} gerekir", rampShoots: "Gelen Ölüm Yıldızını ve radyasyon bombasını vurur", dockDerrick: "Kazıcılar iki kat cevher taşır ve yarı yarıya daha hızlı uçar", makesBomb: "{{bomb}}. seviye radyasyon bombası üretir", makesStar: "Ölüm Yıldızı üretir", secondStar: "İki Ölüm Yıldızı tutar", padCarries: "Kargo roketinin evi. Roket saldırıya filoyla gider, ganimeti taşır; seviyesi taşıyabileceğini belirler." },
   },
   site: { cleared: "Temizlendi", won: "+{{count}} elmas", idle: "Boşta", clearing: "Temizleniyor", raised: "Seviye {{level}}!", collect: "Topla: {{amount}} {{resource}}", full: "Dolu", storageFull: "Depo dolu", building: "Yükseltiliyor", working: "Çalışıyor" },
   builder: { title: "İnşaat", working: "Çalışan dronlar", allIdle: "Bütün dronlar boşta", to: "Seviye {{from}} → {{to}}", first: "Kuruluyor", finish: "Bitir", next: "Sırada ne var?" },
@@ -83,6 +83,8 @@ export const base2 = {
     NOT_ENOUGH: "Kaynak yetmiyor",
     NOT_ENOUGH_GEMS: "Elmas yetmiyor",
     NO_BUILDER: "Boşta inşaat dronu yok",
+    NO_PAD: "Önce bir Fırlatma Rampası kur",
+    CAPSULE_AWAY: "Kargo roketi henüz dönmedi",
     KM_TOO_LOW: "Komuta Merkezi {{km}} gerekir",
     MAX_LEVEL: "Son seviyede",
     BUSY: "Zaten çalışıyor",
@@ -285,6 +287,8 @@ export const base2 = {
     EMPTY: "Gemi seç",
     NO_BAY: "Boş uçuş yuvan yok",
     NO_FUEL: "Yakıt yetmiyor: Döteryum topla",
+    NO_PAD: "Önce bir Fırlatma Rampası kur",
+    CAPSULE_AWAY: "Kargo roketi henüz dönmedi",
     sent: "Filo {{time}} sonra hedefte",
   },
   raid: {
@@ -327,6 +331,9 @@ export const base2 = {
     },
   },
   live: {
+    cargo: "Kargo",
+    cargoFull: "Kargo roketi dolu",
+    cargoLeft: "Kargo roketi doldu; kalanı orada kaldı.",
     ends: "Savaşın bitişi",
     starts: "Savaşın başlangıcı",
     endAsk: "Savaş bitsin mi?",

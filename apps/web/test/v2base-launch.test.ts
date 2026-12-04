@@ -14,6 +14,13 @@ const TARGET = { x: 3000, y: 0, z: 0 };
 const plan = (sending: Fleet, wanted: 1 | 0.5 | 1.25 | 1.5 = 1, over: Partial<LaunchOrigin> = {}) => baseLaunchPlan(origin(over), TARGET, sending, wanted);
 
 describe('v2 launch plan', () => {
+  /** Owner 2026-12-04 (L10): no raid leaves without a Launch Pad, nor while the cargo rocket is out; the key says so first. */
+  it('says before the press that the base has no Launch Pad, or that its rocket is still out', () => {
+    expect(plan({ SWARM: 10 }, 1, { rocket: 'NO_PAD' }).refusal).toBe('NO_PAD');
+    expect(plan({ SWARM: 10 }, 1, { rocket: 'CAPSULE_AWAY' }).refusal).toBe('CAPSULE_AWAY');
+    expect(plan({ SWARM: 10 }, 1, { rocket: null }).refusal).toBeNull();
+  });
+
   it('starts with every ship that can fight', () => {
     expect(wholeFleet({ SWARM: 10, SNIPER: 4, DART: 3, SHIELD: 0 })).toEqual({ SWARM: 10, SNIPER: 4 });
   });

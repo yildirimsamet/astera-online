@@ -10,8 +10,8 @@ export const base2 = {
   retry: "Try again",
   info: {
     open: "Info", of: "Information: {{name}}", next: "Level {{level}}", unlocks: "New at level {{level}}", tiles: "{{n}} tiles", units: "{{n}} units", minutes: "{{n}} min", percent: "{{n}}%", from: "Level {{level}}", noWayOut: "Fleet trapped: wall is closed. Turn a wall piece into a gate.",
-    stats: { hp: "Hit points", dps: "Damage per second", damage: "Blast damage", range: "Range", deadZone: "Blind area", splash: "Blast area", perHour: "Output per hour", holds: "Holds", housing: "Ship space", capsuleSlots: "Capsule space", radarRange: "Warning range", charges: "Shots", refill: "Refill time", miners: "Prospectors", mendSpeed: "Repair speed", storage: { ALLOY: "Alloy capacity", CRYSTAL: "Crystal capacity", DEUTERIUM: "Deuterium capacity" } },
-    notes: { radarWarns: "Warns you when a fleet coming for you enters its range", radarSize: "Tells how big an incoming fleet is", radarOrigin: "Tells where a fleet comes from and which ships it carries", batteryNeeds: "Level {{for}} needs Radar Station {{level}}", rampShoots: "Shoots down an incoming Death Star or radiation bomb", dockDerrick: "Prospectors carry twice the ore and fly half again as fast", makesBomb: "Makes radiation bombs of level {{bomb}}", makesStar: "Makes the Death Star", secondStar: "Holds two Death Stars" },
+    stats: { hp: "Hit points", dps: "Damage per second", damage: "Blast damage", range: "Range", deadZone: "Blind area", splash: "Blast area", perHour: "Output per hour", holds: "Holds", housing: "Ship space", capsuleSlots: "Capsule space", radarRange: "Warning range", charges: "Shots", refill: "Refill time", miners: "Prospectors", mendSpeed: "Repair speed", storage: { ALLOY: "Alloy capacity", CRYSTAL: "Crystal capacity", DEUTERIUM: "Deuterium capacity" }, cargo: { ALLOY: "Cargo: Alloy", CRYSTAL: "Cargo: Crystal", DEUTERIUM: "Cargo: Deuterium" } },
+    notes: { radarWarns: "Warns you when a fleet coming for you enters its range", radarSize: "Tells how big an incoming fleet is", radarOrigin: "Tells where a fleet comes from and which ships it carries", batteryNeeds: "Level {{for}} needs Radar Station {{level}}", rampShoots: "Shoots down an incoming Death Star or radiation bomb", dockDerrick: "Prospectors carry twice the ore and fly half again as fast", makesBomb: "Makes radiation bombs of level {{bomb}}", makesStar: "Makes the Death Star", secondStar: "Holds two Death Stars", padCarries: "Home of the cargo rocket. It flies with every raid and carries the loot home; its level sets how much." },
   },
   site: { cleared: "Cleared", won: "+{{count}} gems", idle: "Idle", clearing: "Clearing", raised: "Level {{level}}!", collect: "Collect {{amount}} {{resource}}", full: "Full", storageFull: "Storage full", building: "Upgrading", working: "Working" },
   builder: { title: "Builders", working: "Drones at work", allIdle: "Every drone is free", to: "Level {{from}} → {{to}}", first: "Being built", finish: "Finish", next: "What next?" },
@@ -84,6 +84,8 @@ export const base2 = {
     NOT_ENOUGH: "Not enough resources",
     NOT_ENOUGH_GEMS: "Not enough gems",
     NO_BUILDER: "No free builder drone",
+    NO_PAD: "Build a Launch Pad first",
+    CAPSULE_AWAY: "The cargo rocket is not back yet",
     KM_TOO_LOW: "Needs Command Center {{km}}",
     MAX_LEVEL: "Already at the top level",
     BUSY: "Already working",
@@ -286,6 +288,8 @@ export const base2 = {
     EMPTY: "Choose ships",
     NO_BAY: "No free flight bay",
     NO_FUEL: "Not enough fuel: collect deuterium",
+    NO_PAD: "Build a Launch Pad first",
+    CAPSULE_AWAY: "The cargo rocket is not back yet",
     sent: "The fleet arrives in {{time}}",
   },
   raid: {
@@ -328,6 +332,9 @@ export const base2 = {
     },
   },
   live: {
+    cargo: "Cargo",
+    cargoFull: "Cargo rocket full",
+    cargoLeft: "The cargo rocket filled up; the rest stayed behind.",
     ends: "Battle ends in",
     starts: "Battle starts in",
     endAsk: "End the battle?",

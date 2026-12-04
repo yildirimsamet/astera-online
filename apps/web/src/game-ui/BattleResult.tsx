@@ -35,6 +35,8 @@ export interface BattleResultProps {
   /** One line under the stars (the destruction). */
   detail?: string;
   rows: readonly BattleResultRow[];
+  /** A warning about what was won, under the rows (the cargo rocket filled: the rest stayed behind). */
+  aside?: string;
   /** Where the won things are now (the fleet carries them home). */
   note?: string;
   ships?: { title: string; list: readonly BattleResultShip[] };
@@ -46,7 +48,7 @@ export interface BattleResultProps {
  * the outcome is named, the earned stars pop in one by one with a tick and a buzz each, then what was
  * won counts up. The reader hears the full figures at once; one press goes home.
  */
-export function BattleResult({ tone, title, stars, starsLabel, detail, rows, note, ships, action }: BattleResultProps) {
+export function BattleResult({ tone, title, stars, starsLabel, detail, rows, aside, note, ships, action }: BattleResultProps) {
   const earned = Math.max(0, Math.min(3, Math.round(stars)));
   const counted = useCountUp(earned * STAR_STEP_MS + 200);
   useEffect(() => {
@@ -82,6 +84,7 @@ export function BattleResult({ tone, title, stars, starsLabel, detail, rows, not
             ))}
           </ul>
         )}
+        {aside !== undefined && <p className="gk-result__note" data-warn=""><Glyph id="warn" />{aside}</p>}
         {note !== undefined && <p className="gk-result__note"><Glyph id="clock" />{note}</p>}
         {ships && ships.list.length > 0 && (
           <div className="gk-result__fleet">
