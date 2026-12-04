@@ -12,7 +12,7 @@ export interface ResearchOffer { cost: ReactNode; refusal: string | null; onRese
 
 /**
  * A SHIP'S INFORMATION (owner 2026-12-04, K4 + D1): the ship big on its stage, what it is for, its hull and fire as
- * bars with what the next level adds, its fixed figures and traits as facts; from the Lab, the research on one press.
+ * bars (with what the next level adds only when the Lab offers the research), its fixed figures and traits as facts; from the Lab, the research on one press.
  */
 export function ShipInfoSheet({ ship, level, research, onClose }: { ship: ShipType; level: number; research?: ResearchOffer; onClose: () => void }) {
   const { t } = useTranslation();
@@ -29,7 +29,7 @@ export function ShipInfoSheet({ ship, level, research, onClose }: { ship: ShipTy
       <div className="grid gap-2">
         <UnitStage art={shipArt(ship)} label={name}><LevelBadge level={level} /></UnitStage>
         <p className="gk-sub m-0">{t(`base2.shipInfo.role.${ship}`)}</p>
-        <StatBlock view={shipView(ship, level, t)} />
+        <StatBlock view={shipView(ship, level, t, { ahead: research !== undefined })} />
       </div>
     </Sheet>
   );

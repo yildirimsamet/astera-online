@@ -15,6 +15,13 @@ export interface BarView { id: string; hue: StatHue; art: string; label: string;
 export interface FactView { id: string; label: string; value: string; art?: string; wide?: boolean }
 export interface StatView { bars: BarView[]; facts: FactView[] }
 
+/**
+ * Whether the sheet weighs the next level (owner 2026-12-04, P1): only an upgrade does. Elsewhere a bar shows where a
+ * thing stands: no gain and no next-level part (`next` is its own figure, or null at the top).
+ */
+export interface ViewOpts { ahead?: boolean }
+const nextOf = (now: number, next: number | null, ahead: boolean): number | null => (next === null || ahead ? next : now);
+
 const RESOURCE: Record<StoredResource, string> = { ALLOY: RESOURCE_ART.alloy, CRYSTAL: RESOURCE_ART.crystal, DEUTERIUM: RESOURCE_ART.deuterium };
 
 /** A building's figures that no level changes. */
@@ -25,7 +32,7 @@ const BUILDING_HUE: Partial<Record<StatId, StatHue>> = {
 };
 const hueOf = (id: StatId): StatHue => (id.startsWith('storage.') ? 'storage' : BUILDING_HUE[id] ?? 'hp');
 
-export function buildingView(type: BaseItemType, level: number, techs: readonly TechId[] | undefined, t: TFunction): StatView {
+export function buildingView(type: BaseItemType, level: number, techs: readonly TechId[] | undefined, t: TFunction, { ahead = false }: ViewOpts = {}): StatView {
   const info = infoOf(type, level, techs);
   const bars: BarView[] = [];
   const facts: FactView[] = [];
@@ -39,8 +46,8 @@ export function buildingView(type: BaseItemType, level: number, techs: readonly 
       continue;
     }
     bars.push({
-      id: s.id, hue, art, label, value, now: s.now, next: s.next, max: s.max,
-      ...(s.next !== null ? { gain: `+${figureOf(s.id, s.next - s.now, t)}` } : {}),
+      id: s.id, hue, art, label, value, now: s.now, next: nextOf(s.now, s.next, ahead), max: s.max,
+      ...(s.next !== null && ahead ? { gain: `+${figureOf(s.id, s.next - s.now, t)}` } : {}),
     });
   }
   return { bars, facts };
@@ -50,14 +57,14 @@ export function buildingView(type: BaseItemType, level: number, techs: readonly 
 const SHIP_GROWS: readonly ShipStat['id'][] = ['hp', 'dps', 'heal'];
 const SHIP_HUE: Record<ShipStat['id'], StatHue> = { hp: 'hp', dps: 'dps', heal: 'heal', range: 'range', splash: 'splash', speed: 'speed', housing: 'housing' };
 
-export function shipView(ship: ShipType, level: number, t: TFunction): StatView {
+export function shipView(ship: ShipType, level: number, t: TFunction, { ahead = false }: ViewOpts = {}): StatView {
   const figure = (s: ShipStat): string =>
     s.id === 'range' || s.id === 'splash' ? t('base2.info.tiles', { n: upTo(s.now, 1) })
       : s.id === 'speed' ? t('base2.shipInfo.perSecond', { n: upTo(s.now, 1) }) : full(s.now);
   const stats = shipStats(ship, level);
   const bars = stats.filter((s) => SHIP_GROWS.includes(s.id)).map((s): BarView => ({
     id: s.id, hue: SHIP_HUE[s.id], art: STAT_ART[SHIP_HUE[s.id]], label: t(`base2.shipInfo.stats.${s.id}`), value: full(s.now),
-    now: s.now, next: s.next, max: s.max, ...(s.next !== null ? { gain: `+${full(s.next - s.now)}` } : {}),
+    now: s.now, next: nextOf(s.now, s.next, ahead), max: s.max, ...(s.next !== null && ahead ? { gain: `+${full(s.next - s.now)}` } : {}),
   }));
   const facts: FactView[] = [
     ...stats.filter((s) => !SHIP_GROWS.includes(s.id)).map((s) => ({ id: s.id, label: t(`base2.shipInfo.stats.${s.id}`), value: figure(s), art: STAT_ART[SHIP_HUE[s.id]] })),

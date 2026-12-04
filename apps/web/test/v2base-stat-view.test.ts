@@ -14,7 +14,7 @@ const t = i18n.t.bind(i18n);
 
 describe('a building as bars and facts', () => {
   it('a defence: hit points and damage are bars with the next level’s gain, its reach is a fact', () => {
-    const view = buildingView('BASTION', 4, undefined, t);
+    const view = buildingView('BASTION', 4, undefined, t, { ahead: true });
     const info = infoOf('BASTION', 4);
     expect(view.bars.map((b) => b.id)).toEqual(['hp', 'dps']);
     const hp = view.bars[0]!;
@@ -40,7 +40,7 @@ describe('a building as bars and facts', () => {
 
 describe('a ship as bars and facts', () => {
   it('hull and fire grow; reach, splash, speed and room are facts with their icons; traits are wide facts', () => {
-    const view = shipView('BOMBER', 2, t);
+    const view = shipView('BOMBER', 2, t, { ahead: true });
     expect(view.bars.map((b) => b.id)).toEqual(['hp', 'dps']);
     const hp = shipStats('BOMBER', 2).find((s) => s.id === 'hp')!;
     expect(view.bars[0]).toMatchObject({ now: hp.now, next: hp.next, max: hp.max, gain: `+${String((hp.next ?? 0) - hp.now)}` });
@@ -51,5 +51,24 @@ describe('a ship as bars and facts', () => {
 
   it('a mender’s bar is what it mends', () => {
     expect(shipView('REPAIR', 1, t).bars.map((b) => b.id)).toEqual(['hp', 'heal']);
+  });
+});
+
+/** Owner 2026-12-04 (P1): the next level is weighed only on the upgrade screen; Information shows where a thing stands. */
+describe('information shows no next level', () => {
+  it('a building outside an upgrade: no gain, no next-level part of the bar', () => {
+    const view = buildingView('FLEET_HANGAR', 2, undefined, t);
+    expect(view.bars.length).toBeGreaterThan(0);
+    expect(view.bars.every((b) => b.gain === undefined && b.next === b.now)).toBe(true);
+  });
+
+  it('a ship outside the Lab: no gain, no next-level part of the bar', () => {
+    const view = shipView('BOMBER', 2, t);
+    expect(view.bars.every((b) => b.gain === undefined && b.next === b.now)).toBe(true);
+  });
+
+  it('a thing at its top still reads as at its top', () => {
+    const top = buildingView('BASTION', levelsOf('BASTION').length, undefined, t);
+    expect(top.bars.every((b) => b.next === null)).toBe(true);
   });
 });
