@@ -1,4 +1,5 @@
-import { applyCommand, buildSeconds, commandCenterLevel, isBaseItemType, levelsOf, speedUpGems, topLevelAt, type BaseDoc, type BaseItemType } from '@astera/rules/base2d';
+import { applyCommand, buildSeconds, commandCenterLevel, isBaseItemType, levelsOf, speedUpGems, topLevelAt, type BaseDoc, type BaseItemType, type StoredResource } from '@astera/rules/base2d';
+import { pickPayResource } from './cardModel.js';
 
 /**
  * THE BUILDERS AT A GLANCE (docs/v2-ux-karsilastirma-2026-12-03.md, rows 6 and 8): every site a drone
@@ -37,11 +38,15 @@ export function suggestionsOf(doc: BaseDoc, now: number): Suggestion[] {
     const key = `${b.type}:${String(b.level)}`;
     const line = lines.get(key);
     if (line) { line.count++; continue; }
+    const isStored = (r: string | undefined): r is StoredResource => r === 'ALLOY' || r === 'CRYSTAL' || r === 'DEUTERIUM';
+    const alt = isStored(next.altResource) ? next.altResource : undefined;
+    const pay = isStored(next.resource) ? pickPayResource(next.resource, alt, next.cost, doc.econ.resources) : undefined;
     // A busy drone does not make a line go away: what it says about the stores does.
-    const answer = applyCommand(doc, { kind: 'UPGRADE', id: b.id }, now);
+    const answer = applyCommand(doc, pay ? { kind: 'UPGRADE', id: b.id, pay } : { kind: 'UPGRADE', id: b.id }, now);
     if (!answer.ok && answer.code !== 'NOT_ENOUGH' && answer.code !== 'NO_BUILDER') continue;
-    const held = next.resource === 'ALLOY' || next.resource === 'CRYSTAL' || next.resource === 'DEUTERIUM' ? doc.econ.resources[next.resource] : doc.econ.gems;
-    lines.set(key, { id: b.id, type: b.type, level: b.level, count: 1, cost: next.cost, resource: next.resource, seconds: buildSeconds(b.type, b.level + 1, doc.techs),
+    const resource = pay ?? next.resource;
+    const held = pay ? doc.econ.resources[pay] : doc.econ.gems;
+    lines.set(key, { id: b.id, type: b.type, level: b.level, count: 1, cost: next.cost, resource, seconds: buildSeconds(b.type, b.level + 1, doc.techs),
       ready: held >= next.cost, behind: b.type === 'COMMAND_CENTER' ? 0.5 : b.level / Math.max(1, topLevelAt(b.type, km)) });
   }
   return [...lines.values()]

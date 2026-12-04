@@ -55,6 +55,7 @@ describe('v2 building card', () => {
     expect(commandRequest({ kind: 'UPGRADE', id: 'cc' })).toEqual({ method: 'POST', path: '/api/v2/base/upgrade', body: { id: 'cc' } });
     expect(commandRequest({ kind: 'LAYOUT', moves: [{ id: 'a', x: 1, y: 2 }] })).toEqual({ method: 'POST', path: '/api/v2/base/layout', body: { moves: [{ id: 'a', x: 1, y: 2 }] } });
     expect(commandRequest({ kind: 'UPGRADE_ROW', ids: ['w1', 'w2'] })).toEqual({ method: 'POST', path: '/api/v2/base/upgrade-row', body: { ids: ['w1', 'w2'] } });
+    expect(commandRequest({ kind: 'UPGRADE_ROW', ids: ['w1', 'w2'], pay: 'CRYSTAL' })).toEqual({ method: 'POST', path: '/api/v2/base/upgrade-row', body: { ids: ['w1', 'w2'], pay: 'CRYSTAL' } });
     expect(commandRequest({ kind: 'GATE', id: 'w1', on: true })).toEqual({ method: 'POST', path: '/api/v2/base/gate', body: { id: 'w1', on: true } });
     expect(commandRequest({ kind: 'FINISH', id: 'cc' })).toEqual({ method: 'POST', path: '/api/v2/base/finish', body: { id: 'cc' } });
     expect(commandRequest({ kind: 'BUY_DOCK', x: 1, y: 2 })).toEqual({ method: 'POST', path: '/api/v2/base/builders/buy', body: { x: 1, y: 2 } });
@@ -99,7 +100,24 @@ describe('v2 wall row (comparison row 21)', () => {
   it('prices the whole row and asks the rules about all of it at once', () => {
     const row = rowCardOf(walled(), 'b', ['a', 'b', 'c'], T0);
     // The card stays the tapped wall's (its name stands over it), priced for the row.
-    expect(row).toMatchObject({ id: 'b', kind: 'WALL', level: 1, row: ['a', 'b', 'c'], next: { level: 2, cost: 3000, resource: 'ALLOY', refusal: null } });
-    expect(rowCardOf(walled(), 'a', ['a', 'b', 'c', 'd'], T0)?.next).toMatchObject({ cost: 4000, refusal: 'NOT_ENOUGH' });
+    expect(row).toMatchObject({ id: 'b', kind: 'WALL', level: 1, row: ['a', 'b', 'c'], next: { level: 2, cost: 3000, resource: 'ALLOY', altResource: 'CRYSTAL', pay: 'ALLOY', refusal: null } });
+    expect(rowCardOf(walled(), 'a', ['a', 'b', 'c', 'd'], T0)?.next).toMatchObject({ cost: 4000, pay: 'ALLOY', refusal: 'NOT_ENOUGH' });
+  });
+
+  it('picks wall payment by fuller store relative to price (alloy if both suffice), for one wall and a row (G6)', () => {
+    const w = walled();
+    const withRes = (ALLOY: number, CRYSTAL: number): BaseDoc => ({ ...w, econ: { ...w.econ, resources: { ALLOY, CRYSTAL, DEUTERIUM: 0 } } });
+    // Both suffice for one wall (cost 1000) -> alloy; for 3-wall row (cost 3000) only crystal suffices -> crystal.
+    const mixed = withRes(1500, 4000);
+    expect(cardOf(mixed, 'a', T0)?.next).toMatchObject({ resource: 'ALLOY', altResource: 'CRYSTAL', pay: 'ALLOY', refusal: null });
+    expect(rowCardOf(mixed, 'a', ['a', 'b', 'c'], T0)?.next).toMatchObject({ cost: 3000, resource: 'ALLOY', altResource: 'CRYSTAL', pay: 'CRYSTAL', refusal: null });
+    // Neither suffices for 1 wall (cost 1000): crystal covers more -> crystal.
+    expect(cardOf(withRes(200, 800), 'a', T0)?.next).toMatchObject({ pay: 'CRYSTAL', refusal: 'NOT_ENOUGH' });
+    // Equal shortfall -> alloy.
+    expect(cardOf(withRes(500, 500), 'a', T0)?.next).toMatchObject({ pay: 'ALLOY', refusal: 'NOT_ENOUGH' });
+    // Gun: crystal only, no altResource.
+    const withGun: BaseDoc = { ...mixed, econ: { ...mixed.econ, buildings: [...mixed.econ.buildings, { id: 'g1', type: 'BASTION', level: 1 }] }, placed: { ...mixed.placed, g1: { x: 10, y: 10 } } };
+    expect(cardOf(withGun, 'g1', T0)?.next).toMatchObject({ resource: 'CRYSTAL', pay: 'CRYSTAL' });
+    expect(cardOf(withGun, 'g1', T0)?.next?.altResource).toBeUndefined();
   });
 });

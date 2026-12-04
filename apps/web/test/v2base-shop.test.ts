@@ -34,6 +34,13 @@ describe('v2 shop', () => {
     expect(mortar?.unlockKm).toBe(3);
   });
 
+  it('prices defence guns and traps in crystal (G6)', () => {
+    const bastion = shopEntries(base(), 'DEFENSE').find((e) => e.type === 'BASTION');
+    const mine = shopEntries(base(), 'TRAPS').find((e) => e.type === 'PLASMA_MINE');
+    expect(bastion?.resource).toBe('CRYSTAL');
+    expect(mine?.resource).toBe('CRYSTAL');
+  });
+
   it('prices the next builder drone dock in gems', () => {
     const dock = shopEntries(base(), 'RESOURCES').find((e) => e.type === 'BUILDER_DOCK');
     expect(dock).toMatchObject({ built: 1, resource: 'GEMS', cost: 250 });

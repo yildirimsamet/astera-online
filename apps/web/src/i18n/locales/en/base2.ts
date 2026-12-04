@@ -69,6 +69,8 @@ export const base2 = {
     gateNote: "Gates {{used}}/{{limit}}: your fleet flies through, enemies must break it",
     level: "Level {{level}}",
     upgrade: "Upgrade",
+    payAlloy: "With alloy",
+    payCrystal: "With crystal",
     finish: "Finish now",
     clear: "Clear",
     clearPays: "May hold gems (up to {{most}})",

@@ -68,6 +68,8 @@ export const base2 = {
     gateNote: "Tore {{used}}/{{limit}}: deine Flotte fliegt durch, Gegner müssen es zerstören",
     level: "Stufe {{level}}",
     upgrade: "Ausbauen",
+    payAlloy: "Mit Legierung",
+    payCrystal: "Mit Kristall",
     finish: "Sofort fertig",
     clear: "Räumen",
     clearPays: "Kann Edelsteine enthalten (bis zu {{most}})",

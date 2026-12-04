@@ -68,6 +68,8 @@ export const base2 = {
     gateNote: "ゲート {{used}}/{{limit}}：味方艦隊は通過でき、敵は破壊が必要",
     level: "レベル{{level}}",
     upgrade: "強化",
+    payAlloy: "合金で",
+    payCrystal: "クリスタルで",
     finish: "今すぐ完了",
     clear: "撤去",
     clearPays: "ジェムが見つかることがある（最大{{most}}個）",

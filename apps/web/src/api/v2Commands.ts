@@ -15,7 +15,7 @@ export function commandRequest(cmd: BaseCommand): CommandRequest {
     case 'MOVE': return post('/api/v2/base/move', { id: cmd.id, x: cmd.x, y: cmd.y });
     case 'LAYOUT': return post('/api/v2/base/layout', { moves: cmd.moves });
     case 'UPGRADE': return post('/api/v2/base/upgrade', cmd.pay === undefined ? { id: cmd.id } : { id: cmd.id, pay: cmd.pay });
-    case 'UPGRADE_ROW': return post('/api/v2/base/upgrade-row', { ids: cmd.ids });
+    case 'UPGRADE_ROW': return post('/api/v2/base/upgrade-row', cmd.pay === undefined ? { ids: cmd.ids } : { ids: cmd.ids, pay: cmd.pay });
     case 'GATE': return post('/api/v2/base/gate', { id: cmd.id, on: cmd.on });
     case 'FINISH': return post('/api/v2/base/finish', { id: cmd.id });
     case 'COLLECT': return post('/api/v2/base/collect', { id: cmd.id });

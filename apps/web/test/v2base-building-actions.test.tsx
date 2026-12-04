@@ -11,6 +11,8 @@ import { base2 as trBase2 } from '../src/i18n/locales/tr/base2.js';
 import { BuildingActions } from '../src/v2base/BuildingActions.js';
 import { cardOf } from '../src/v2base/cardModel.js';
 import { InfoSheet } from '../src/v2base/InfoSheet.js';
+import { UpgradeSheet } from '../src/v2base/UpgradeSheet.js';
+import { RESOURCE_ART } from '../src/ui/assets.js';
 
 afterEach(cleanup);
 const T0 = Date.UTC(2026, 11, 4);
@@ -71,5 +73,67 @@ describe('BuildingActions gate tile (G1)', () => {
     const warn = i18n.t('base2.info.noWayOut');
     render(<InfoSheet type="FLEET_HANGAR" level={1} warning={warn} onClose={() => undefined} />);
     expect(document.body.textContent).toContain(warn);
+  });
+});
+
+describe('dual-resource wall upgrade and crystal gun upgrade UI (G6)', () => {
+  it('shows two price buttons (alloy and crystal) in UpgradeSheet for a wall and calls onConfirm with the chosen resource', () => {
+    const onConfirm = vi.fn();
+    const doc = walled();
+    const card = cardOf(doc, 'w1', T0)!;
+    render(<UpgradeSheet type="ENERGY_WALL" card={card} held={HELD} gems={0} onConfirm={onConfirm} onClose={() => undefined} />);
+    const alloyBtn = screen.getByRole('button', { name: new RegExp(i18n.t('base2.card.payAlloy')) });
+    const crystalBtn = screen.getByRole('button', { name: new RegExp(i18n.t('base2.card.payCrystal')) });
+    expect(alloyBtn.querySelector(`img[src="${RESOURCE_ART.alloy}"]`)).not.toBeNull();
+    expect(crystalBtn.querySelector(`img[src="${RESOURCE_ART.crystal}"]`)).not.toBeNull();
+    fireEvent.click(alloyBtn);
+    expect(onConfirm).toHaveBeenCalledWith('ALLOY');
+    fireEvent.click(crystalBtn);
+    expect(onConfirm).toHaveBeenCalledWith('CRYSTAL');
+  });
+
+  it('shows one crystal price button in UpgradeSheet for a defence gun', () => {
+    const onConfirm = vi.fn();
+    const d = walled();
+    const withGun: BaseDoc = {
+      ...d,
+      econ: { ...d.econ, buildings: [...d.econ.buildings, { id: 'g1', type: 'BASTION', level: 1 }] },
+      placed: { ...d.placed, g1: { x: 10, y: 10 } },
+    };
+    const card = cardOf(withGun, 'g1', T0)!;
+    render(<UpgradeSheet type="BASTION" card={card} held={HELD} gems={0} onConfirm={onConfirm} onClose={() => undefined} />);
+    const btn = screen.getByRole('button', { name: new RegExp(i18n.t('base2.card.upgrade')) });
+    expect(btn.querySelector(`img[src="${RESOURCE_ART.crystal}"]`)).not.toBeNull();
+    expect(btn.querySelector(`img[src="${RESOURCE_ART.alloy}"]`)).toBeNull();
+    expect(screen.queryByRole('button', { name: new RegExp(i18n.t('base2.card.payAlloy')) })).toBeNull();
+    expect(screen.queryByRole('button', { name: new RegExp(i18n.t('base2.card.payCrystal')) })).toBeNull();
+    fireEvent.click(btn);
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the picked resource on the wall Upgrade ActionTile (crystal when alloy is short, alloy when both suffice)', () => {
+    const d = walled();
+    const crystalRich: BaseDoc = { ...d, econ: { ...d.econ, resources: { ALLOY: 200, CRYSTAL: 5000, DEUTERIUM: 0 } } };
+    const { rerender } = render(
+      <BuildingActions card={cardOf(crystalRich, 'w1', T0)!} now={T0} held={crystalRich.econ.resources} gems={0} row={false} onAction={() => undefined} />,
+    );
+    const tileCrystal = screen.getByRole('button', { name: new RegExp(i18n.t('base2.card.upgrade')) });
+    expect(tileCrystal.querySelector(`img[src="${RESOURCE_ART.crystal}"]`)).not.toBeNull();
+
+    const bothRich: BaseDoc = { ...d, econ: { ...d.econ, resources: { ALLOY: 5000, CRYSTAL: 9000, DEUTERIUM: 0 } } };
+    rerender(
+      <BuildingActions card={cardOf(bothRich, 'w1', T0)!} now={T0} held={bothRich.econ.resources} gems={0} row={false} onAction={() => undefined} />,
+    );
+    const tileAlloy = screen.getByRole('button', { name: new RegExp(i18n.t('base2.card.upgrade')) });
+    expect(tileAlloy.querySelector(`img[src="${RESOURCE_ART.alloy}"]`)).not.toBeNull();
+  });
+
+  it('has exact Turkish wall payment labels ("Alaşımla" / "Kristalle") and non-empty labels in all six locales', () => {
+    expect(trBase2.card.payAlloy).toBe('Alaşımla');
+    expect(trBase2.card.payCrystal).toBe('Kristalle');
+    for (const locale of [enBase2, trBase2, deBase2, esBase2, frBase2, jaBase2]) {
+      expect(locale.card.payAlloy.trim().length).toBeGreaterThan(0);
+      expect(locale.card.payCrystal.trim().length).toBeGreaterThan(0);
+    }
   });
 });

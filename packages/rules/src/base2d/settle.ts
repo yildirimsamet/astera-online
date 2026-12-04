@@ -45,19 +45,35 @@ const COLLECTS: Partial<Record<BaseItemType, StoredResource>> = {
 /** Soften defence buildings against CoC's raw numbers without editing cocData.generated.ts (G1 §4). */
 export const GUN_TUNE = { hp: 0.85, dps: 0.75 } as const;
 const GUN_TYPES = ['BASTION', 'HARPOON', 'MORTAR', 'THORN', 'ARC_PYLON'] as const;
+/** Defences and traps paid in crystal instead of alloy to balance the two sinks (G6). */
+const CRYSTAL_PAID: ReadonlySet<BaseItemType> = new Set<BaseItemType>([
+  ...GUN_TYPES, 'PLASMA_MINE', 'PULSE_SPRING', 'EMP_TRAP',
+]);
+/** Walls may be paid in either alloy or crystal at every level (G6). */
+const WALL_EITHER: readonly CocLevel[] = COC_BUILDINGS.ENERGY_WALL.levels.map((l): CocLevel => ({
+  ...l, resource: 'ALLOY', altResource: 'CRYSTAL',
+}));
 const TUNED_GUN_LEVELS: Partial<Record<BaseItemType, readonly CocLevel[]>> = Object.fromEntries(
   GUN_TYPES.map((type) => [type, COC_BUILDINGS[type].levels.map((l): CocLevel => ({
     ...l,
+    ...(CRYSTAL_PAID.has(type) ? { resource: 'CRYSTAL' as const } : {}),
     ...(l.hp === undefined ? {} : { hp: Math.round(l.hp * GUN_TUNE.hp) }),
     ...(l.dps === undefined ? {} : { dps: Math.round(l.dps * GUN_TUNE.dps * 10) / 10 }),
   }))]),
 );
+const TRAP_LEVELS: Partial<Record<BaseItemType, readonly CocLevel[]>> = Object.fromEntries(
+  (['PLASMA_MINE', 'PULSE_SPRING', 'EMP_TRAP'] as const).map((type) => [type, COC_TRAPS[type].levels.map((l): CocLevel => ({
+    ...l,
+    ...(CRYSTAL_PAID.has(type) ? { resource: 'CRYSTAL' as const } : {}),
+  }))]),
+);
 
 export function levelsOf(type: BaseItemType): readonly CocLevel[] {
-  if (isTrap(type)) return COC_TRAPS[type].levels;
+  if (isTrap(type)) return TRAP_LEVELS[type] ?? COC_TRAPS[type].levels;
   if (isAsteraBuilding(type)) return ASTERA_BUILDINGS[type].levels;
   if (type === 'COMMAND_CENTER') return COMMAND_CENTER_LEVELS;
   if (type === 'DEUTERIUM_DRILL') return DEUTERIUM_DRILL_LEVELS;
+  if (type === 'ENERGY_WALL') return WALL_EITHER;
   return TUNED_GUN_LEVELS[type] ?? COC_BUILDINGS[type].levels;
 }
 const at = (b: BaseBuilding, level = b.level): CocLevel | undefined => levelsOf(b.type)[level - 1];

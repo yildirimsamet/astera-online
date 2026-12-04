@@ -68,6 +68,8 @@ export const base2 = {
     gateNote: "Kapı {{used}}/{{limit}}: filon buradan çıkar, düşman kırmak zorunda",
     level: "Seviye {{level}}",
     upgrade: "Yükselt",
+    payAlloy: "Alaşımla",
+    payCrystal: "Kristalle",
     finish: "Hemen bitir",
     clear: "Temizle",
     clearPays: "İçinden elmas çıkabilir (en çok {{most}})",

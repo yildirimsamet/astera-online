@@ -68,6 +68,8 @@ export const base2 = {
     gateNote: "Puertas {{used}}/{{limit}}: tu flota sale por aquí, el enemigo debe romperla",
     level: "Nivel {{level}}",
     upgrade: "Mejorar",
+    payAlloy: "Con aleación",
+    payCrystal: "Con cristal",
     finish: "Terminar ya",
     clear: "Despejar",
     clearPays: "Puede contener gemas (hasta {{most}})",

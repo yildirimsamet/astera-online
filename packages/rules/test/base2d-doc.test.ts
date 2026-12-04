@@ -39,7 +39,8 @@ describe('base2d document', () => {
     const b = r.doc.econ.buildings.find((x) => x.type === 'BASTION')!;
     expect(b).toMatchObject({ level: 0, upgradeEndsAt: NOW + 5_000 });
     expect(r.doc.placed[b.id]).toEqual({ x: 10, y: 10 });
-    expect(r.doc.econ.resources.ALLOY).toBe(500);
+    expect(r.doc.econ.resources.CRYSTAL).toBe(500);
+    expect(r.doc.econ.resources.ALLOY).toBe(750);
     expect(r.id).toBe(b.id);
   });
 
@@ -63,7 +64,8 @@ describe('base2d document', () => {
     if (!r.ok) return;
     const mine = r.doc.econ.buildings.find((b) => b.type === 'PLASMA_MINE')!;
     expect(mine.level).toBe(1);          // CoC level 1 bomb builds instantly
-    expect(r.doc.econ.resources.ALLOY).toBe(4600);
+    expect(r.doc.econ.resources.CRYSTAL).toBe(350);
+    expect(r.doc.econ.resources.ALLOY).toBe(5000);
     expect(layoutOf(r.doc).find((i) => i.id === mine.id)).toMatchObject({ kind: 'TRAP', type: 'PLASMA_MINE', level: 1, x: 8, y: 30 });
   });
 

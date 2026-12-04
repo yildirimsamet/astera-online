@@ -18,7 +18,7 @@ export type BaseCommand =
   | { kind: 'LAYOUT'; moves: readonly { id: string; x: number; y: number }[] }
   | { kind: 'UPGRADE'; id: string; pay?: StoredResource }
   /** A row of walls raised at once, all or none (walls take no time; CoC's "select row"). */
-  | { kind: 'UPGRADE_ROW'; ids: readonly string[] }
+  | { kind: 'UPGRADE_ROW'; ids: readonly string[]; pay?: StoredResource }
   /** Turn a wall piece into a gate (or back): free and instant. */
   | { kind: 'GATE'; id: string; on: boolean }
   | { kind: 'FINISH'; id: string }
@@ -70,7 +70,7 @@ export function applyCommand(doc: BaseDoc, cmd: BaseCommand, now: number): Comma
         const b = econ.buildings.find((x) => x.id === id);
         if (!b) return { ok: false, code: 'NO_SUCH_BUILDING' };
         if (b.type !== 'ENERGY_WALL') return { ok: false, code: 'NOT_A_WALL' };
-        const r = startUpgrade(econ, id, now);
+        const r = startUpgrade(econ, id, now, cmd.pay);
         if (!r.ok) return r;
         econ = r.state;
       }

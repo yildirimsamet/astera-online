@@ -365,7 +365,13 @@ export function V2Shell({ shown, story, onStory, onGalaxy, onHands }: {
       case 'info': if (isBaseItemType(card.type)) setInfo({ id: card.id, type: card.type, level: card.level }); break;
       case 'upgrade':
         // A wall has nothing to read before its next level, and many of them go one after another.
-        if (card.kind === 'WALL') { if (send(card.row ? { kind: 'UPGRADE_ROW', ids: card.row } : { kind: 'UPGRADE', id: card.id })) playSound('weld'); } else setRaising(card.id);
+        if (card.kind === 'WALL') {
+          const pay = card.next?.pay;
+          const cmd: BaseCommand = card.row
+            ? (pay ? { kind: 'UPGRADE_ROW', ids: card.row, pay } : { kind: 'UPGRADE_ROW', ids: card.row })
+            : (pay ? { kind: 'UPGRADE', id: card.id, pay } : { kind: 'UPGRADE', id: card.id });
+          if (send(cmd)) playSound('weld');
+        } else setRaising(card.id);
         break;
       case 'finish': setFinishing(card.id); break;
       case 'clear': if (send({ kind: 'CLEAR', id: card.id })) playSound('weld'); break;
@@ -528,7 +534,12 @@ export function V2Shell({ shown, story, onStory, onGalaxy, onHands }: {
       )}
       {lifting && isBaseItemType(lifting.type) && (
         <UpgradeSheet type={lifting.type} card={lifting} {...(settled.techs ? { techs: settled.techs } : {})} held={settled.econ.resources} gems={settled.econ.gems} onClose={() => { setRaising(null); }}
-          onConfirm={() => { if (send({ kind: 'UPGRADE', id: lifting.id })) { playSound('weld'); setRaising(null); } }} />
+          onConfirm={(pay) => {
+            const cmd: BaseCommand = lifting.row
+              ? (pay ? { kind: 'UPGRADE_ROW', ids: lifting.row, pay } : { kind: 'UPGRADE_ROW', ids: lifting.row })
+              : (pay ? { kind: 'UPGRADE', id: lifting.id, pay } : { kind: 'UPGRADE', id: lifting.id });
+            if (send(cmd)) { playSound('weld'); setRaising(null); }
+          }} />
       )}
       {ending?.upgrading && (
         <Dialog ribbon={t('base2.card.finish')} onBack={() => { setFinishing(null); }}

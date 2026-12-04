@@ -101,6 +101,20 @@ describe('base2d wall row (comparison row 21)', () => {
     expect(applyCommand(walled(2500), { kind: 'UPGRADE_ROW', ids: ['w0', 'w1', 'w2'] }, T0)).toMatchObject({ ok: false, code: 'NOT_ENOUGH' });
   });
 
+  it('raises a row paid in crystal when asked, all or none, and refuses a wrong resource (G6)', () => {
+    const zeroAlloy = walled(0);
+    const r = applyCommand(zeroAlloy, { kind: 'UPGRADE_ROW', ids: ['w0', 'w1', 'w2'], pay: 'CRYSTAL' }, T0);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(levels(r.doc)).toEqual([2, 2, 2]);
+    expect(r.doc.econ.resources.CRYSTAL).toBe(5000 - 3 * 1000);
+    expect(r.doc.econ.resources.ALLOY).toBe(0);
+
+    const shortCrystal: BaseDoc = { ...zeroAlloy, econ: { ...zeroAlloy.econ, resources: { ALLOY: 5000, CRYSTAL: 2500, DEUTERIUM: 0 } } };
+    expect(applyCommand(shortCrystal, { kind: 'UPGRADE_ROW', ids: ['w0', 'w1', 'w2'], pay: 'CRYSTAL' }, T0)).toMatchObject({ ok: false, code: 'NOT_ENOUGH' });
+    expect(applyCommand(walled(), { kind: 'UPGRADE_ROW', ids: ['w0', 'w1'], pay: 'DEUTERIUM' }, T0)).toMatchObject({ ok: false, code: 'WRONG_RESOURCE' });
+  });
+
   it('takes walls only, each once, and at least one', () => {
     expect(applyCommand(walled(), { kind: 'UPGRADE_ROW', ids: ['w0', 'cc'] }, T0)).toMatchObject({ ok: false, code: 'NOT_A_WALL' });
     expect(applyCommand(walled(), { kind: 'UPGRADE_ROW', ids: ['w0', 'w0'] }, T0)).toMatchObject({ ok: false, code: 'BAD_ROW' });

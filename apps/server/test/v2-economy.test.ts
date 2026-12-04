@@ -38,7 +38,8 @@ describe('v2 base economy', () => {
   it('places a building: paid, under construction, version bumped', async () => {
     const v = await view('POST', '/api/v2/base/place', { type: 'BASTION', x: 10, y: 10 });
     expect(v.doc.econ.buildings.find((b) => b.type === 'BASTION')).toMatchObject({ level: 0 });
-    expect(v.doc.econ.resources.ALLOY).toBe(500);
+    expect(v.doc.econ.resources.CRYSTAL).toBe(500);
+    expect(v.doc.econ.resources.ALLOY).toBe(750);
     expect(v.version).toBe(1);
     t.later(5_000);
     expect((await view('GET', '/api/v2/base')).doc.econ.buildings.find((b) => b.type === 'BASTION')?.level).toBe(1);
@@ -112,6 +113,19 @@ describe('v2 base economy', () => {
     expect(v.doc.econ.buildings.filter((b) => b.type === 'ENERGY_WALL').map((b) => b.level)).toEqual([2, 2]);
     expect(v.doc.econ.resources.ALLOY).toBe(500);
     await refused('/api/v2/base/upgrade-row', { ids: ['w1', 'w2'] }, 'KM_TOO_LOW');
+  });
+
+  it('raises a row of walls paid in crystal and refuses wrong or invalid pay resources (G6)', async () => {
+    await t.setHome(me, { resources: { ALLOY: 0, CRYSTAL: 2_500 }, doc: (doc) => ({ ...doc,
+      econ: { ...doc.econ, buildings: [...doc.econ.buildings.map((b) => b.type === 'COMMAND_CENTER' ? { ...b, level: 2 } : b),
+        { id: 'w1', type: 'ENERGY_WALL', level: 1 }, { id: 'w2', type: 'ENERGY_WALL', level: 1 }] },
+      placed: { ...doc.placed, w1: { x: 2, y: 2 }, w2: { x: 3, y: 2 } } }) });
+    expect((await me.call('POST', '/api/v2/base/upgrade-row', { ids: ['w1', 'w2'], pay: 'GEMS' })).statusCode).toBe(400);
+    await refused('/api/v2/base/upgrade-row', { ids: ['w1', 'w2'], pay: 'DEUTERIUM' }, 'WRONG_RESOURCE');
+    const v = await view('POST', '/api/v2/base/upgrade-row', { ids: ['w1', 'w2'], pay: 'CRYSTAL' });
+    expect(v.doc.econ.buildings.filter((b) => b.type === 'ENERGY_WALL').map((b) => b.level)).toEqual([2, 2]);
+    expect(v.doc.econ.resources.CRYSTAL).toBe(500);
+    expect(v.doc.econ.resources.ALLOY).toBe(0);
   });
 
   it('toggles a wall into a gate and refuses past the KM gate limit (G1)', async () => {

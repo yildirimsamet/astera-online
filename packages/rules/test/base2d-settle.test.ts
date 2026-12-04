@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { COC_BUILDINGS, COC_TRAPS } from '../src/base2d/cocData.generated.js';
 import {
-  collect, commandCenterLevel, finishNow, settleBaseAt, startUpgrade, stockOf, storageCapacity,
+  collect, commandCenterLevel, finishNow, levelsOf, settleBaseAt, startUpgrade, stockOf, storageCapacity,
   type BaseBuilding, type BaseState,
 } from '../src/base2d/settle.js';
 import { speedUpGems } from '../src/base2d/gems.js';
@@ -100,15 +101,42 @@ describe('base2d settle', () => {
     expect(stockOf(mine(r.state))).toBe(0);
   });
 
-  it('a wall from level 5 may be paid in crystal instead of alloy, and not before', () => {
-    const cc5: BaseBuilding = { id: 'cc', type: 'COMMAND_CENTER', level: 5 };
-    const s = base([{ id: 'w', type: 'ENERGY_WALL', level: 4 }], { resources: { ALLOY: 0, CRYSTAL: 20_000, DEUTERIUM: 0 } });
-    s.buildings[0] = cc5;
-    const r = startUpgrade(s, 'w', T0, 'CRYSTAL');
-    expect(r.ok && r.state.resources.CRYSTAL).toBe(0);
-    expect(r.ok && r.state.buildings.find((b) => b.id === 'w')?.level).toBe(5);   // 0 s: done at once
-    const w2 = base([{ id: 'w', type: 'ENERGY_WALL', level: 1 }], { resources: { ALLOY: 0, CRYSTAL: 5000, DEUTERIUM: 0 } });
-    expect(startUpgrade(w2, 'w', T0, 'CRYSTAL')).toEqual({ ok: false, code: 'WRONG_RESOURCE' });
+  it('defences and traps are paid in crystal at every level with unchanged amounts; walls accept alloy or crystal at every level (G6)', () => {
+    for (const gun of ['BASTION', 'HARPOON', 'MORTAR', 'THORN', 'ARC_PYLON'] as const) {
+      const levels = levelsOf(gun);
+      expect(levels.map((l) => l.cost)).toEqual(COC_BUILDINGS[gun].levels.map((l) => l.cost));
+      expect(levels.every((l) => l.resource === 'CRYSTAL')).toBe(true);
+    }
+    for (const trap of ['PLASMA_MINE', 'PULSE_SPRING', 'EMP_TRAP'] as const) {
+      const levels = levelsOf(trap);
+      expect(levels.map((l) => l.cost)).toEqual(COC_TRAPS[trap].levels.map((l) => l.cost));
+      expect(levels.every((l) => l.resource === 'CRYSTAL')).toBe(true);
+    }
+    const walls = levelsOf('ENERGY_WALL');
+    expect(walls[0]).toMatchObject({ level: 1, resource: 'ALLOY', altResource: 'CRYSTAL' });
+    expect(walls[7]).toMatchObject({ level: 8, resource: 'ALLOY', altResource: 'CRYSTAL' });
+    expect(walls.every((l) => l.resource === 'ALLOY' && l.altResource === 'CRYSTAL')).toBe(true);
+  });
+
+  it('a wall at any level may be paid in alloy or crystal, and wrong resources are refused (G6)', () => {
+    const cc2: BaseBuilding = { id: 'cc', type: 'COMMAND_CENTER', level: 2 };
+    const w1 = base([{ id: 'w', type: 'ENERGY_WALL', level: 1 }], { resources: { ALLOY: 0, CRYSTAL: 5000, DEUTERIUM: 1000 } });
+    w1.buildings[0] = cc2;
+    const r1 = startUpgrade(w1, 'w', T0, 'CRYSTAL');
+    expect(r1.ok && r1.state.resources.CRYSTAL).toBe(4000);
+    expect(r1.ok && r1.state.buildings.find((b) => b.id === 'w')?.level).toBe(2);
+
+    const cc8: BaseBuilding = { id: 'cc', type: 'COMMAND_CENTER', level: 8 };
+    const w7 = base([{ id: 'w', type: 'ENERGY_WALL', level: 7 }], { resources: { ALLOY: 0, CRYSTAL: 75_000, DEUTERIUM: 1000 } });
+    w7.buildings[0] = cc8;
+    const r8 = startUpgrade(w7, 'w', T0, 'CRYSTAL');
+    expect(r8.ok && r8.state.resources.CRYSTAL).toBe(0);
+    expect(r8.ok && r8.state.buildings.find((b) => b.id === 'w')?.level).toBe(8);
+
+    expect(startUpgrade(w1, 'w', T0, 'DEUTERIUM')).toEqual({ ok: false, code: 'WRONG_RESOURCE' });
+    const gun = base([{ id: 'g', type: 'BASTION', level: 1 }], { resources: { ALLOY: 5000, CRYSTAL: 5000, DEUTERIUM: 0 } });
+    gun.buildings[0] = cc2;
+    expect(startUpgrade(gun, 'g', T0, 'ALLOY')).toEqual({ ok: false, code: 'WRONG_RESOURCE' });
   });
 
   it('a finished Command Center raises the level the base counts as', () => {

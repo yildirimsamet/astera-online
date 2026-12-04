@@ -48,7 +48,7 @@ export function BuildingActions({ card, now, held, gems, open, row, onAction }: 
           case 'info': return <ActionTile key={id} art={V2_ART.info} label={t('base2.info.open')} onPress={press} />;
           case 'upgrade': return card.next && (
             <ActionTile key={id} art={V2_ART.upgrade} label={t('base2.card.upgrade')} onPress={press}
-              cost={<CostLine cost={costOf(card.next.resource, card.next.cost)} held={have} />} />
+              cost={<CostLine cost={costOf(card.next.pay ?? card.next.resource, card.next.cost)} held={have} />} />
           );
           case 'finish': return card.upgrading && (
             <ActionTile key={id} art={V2_ART.finish} tone="good" label={t('base2.card.finish')} onPress={press} cost={<CostLine cost={costOf('GEMS', card.upgrading.finishGems)} held={have} />} />

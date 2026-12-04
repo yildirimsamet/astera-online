@@ -23,7 +23,7 @@ export function UpgradeSheet({ type, card, techs, held, gems, onConfirm, onClose
   techs?: readonly TechId[];
   held: Record<StoredResource, number>;
   gems: number;
-  onConfirm: () => void;
+  onConfirm: (pay?: StoredResource) => void;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
@@ -33,15 +33,24 @@ export function UpgradeSheet({ type, card, techs, held, gems, onConfirm, onClose
   // What changes first; what no level changes belongs to Information.
   const gains = info.stats.filter((s) => s.next !== null);
   const refusal = next.refusal === null || next.refusal === 'NOT_ENOUGH' ? null : t(`base2.refuse.${refusalKey(next.refusal)}`, { km: next.km });
+  const have = { alloy: held.ALLOY, crystal: held.CRYSTAL, deuterium: held.DEUTERIUM, gem: gems };
+  const time = next.seconds > 0
+    ? <span className="gk-cost__time"><Glyph id="clock" /><span className="gk-num">{countdown(next.seconds * 1000)}</span></span>
+    : undefined;
+  const priceLine = (resource: string) => <CostLine cost={costOf(resource, next.cost)} held={have} {...(time ? { time } : {})} />;
+  const primaryPay: StoredResource | undefined = next.resource === 'ALLOY' || next.resource === 'CRYSTAL' || next.resource === 'DEUTERIUM' ? next.resource : undefined;
+  const payLabel = (resource: string) => t(resource === 'CRYSTAL' ? 'base2.card.payCrystal' : 'base2.card.payAlloy');
+  const alt = next.altResource;
   return (
     <Sheet kit={{ tone: 'self', art: itemArt(type, card.level), meta: t('base2.builder.to', { from: card.level, to: next.level }) }}
       title={t(`base2.items.${type}`)} detents={['fit']} placement="page" onClose={onClose}
-      footer={(
-        <GameButton tone="action" size="lg" wide heavy onPress={onConfirm} disabledReason={refusal}
-          cost={(
-            <CostLine cost={costOf(next.resource, next.cost)} held={{ alloy: held.ALLOY, crystal: held.CRYSTAL, deuterium: held.DEUTERIUM, gem: gems }}
-              {...(next.seconds > 0 ? { time: <span className="gk-cost__time"><Glyph id="clock" /><span className="gk-num">{countdown(next.seconds * 1000)}</span></span> } : {})} />
-          )}>{t('base2.card.upgrade')}</GameButton>
+      footer={alt && refusal === null ? (
+        <div className="grid gap-2">
+          <GameButton tone="action" size="lg" wide heavy onPress={() => { onConfirm(primaryPay); }} cost={priceLine(next.resource)}>{payLabel(next.resource)}</GameButton>
+          <GameButton tone="self" size="lg" wide heavy onPress={() => { onConfirm(alt); }} cost={priceLine(alt)}>{payLabel(alt)}</GameButton>
+        </div>
+      ) : (
+        <GameButton tone="action" size="lg" wide heavy onPress={() => { onConfirm(); }} disabledReason={refusal} cost={priceLine(next.resource)}>{t('base2.card.upgrade')}</GameButton>
       )}>
       <div className="grid gap-3">
         <div className="v2-up__hero"><img src={itemArt(type, next.level)} alt="" draggable={false} /></div>

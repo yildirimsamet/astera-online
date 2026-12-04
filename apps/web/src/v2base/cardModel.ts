@@ -15,13 +15,30 @@ export interface Card {
   level: number;
   upgrading: { endsAt: number; totalMs: number; finishGems: number } | null;
   /** The next level; null at the last one (and for debris). */
-  next: { level: number; km: number; cost: number; resource: string; seconds: number; refusal: string | null } | null;
+  next: {
+    level: number; km: number; cost: number; resource: string; altResource?: StoredResource; pay?: StoredResource; seconds: number; refusal: string | null;
+  } | null;
   collect: { resource: StoredResource; amount: number } | null;
   clear: { cost: number; resource: StoredResource; seconds: number; refusal: string | null } | null;
   /** A whole row of walls chosen at once: their ids, in line order. */
   row?: readonly string[];
   /** A wall piece's gate state and the base's gate count against its Command Center limit. */
   gate?: { on: boolean; used: number; limit: number };
+}
+
+const isStored = (r: string | undefined): r is StoredResource => r === 'ALLOY' || r === 'CRYSTAL' || r === 'DEUTERIUM';
+
+/** Pick between a level's primary resource and its alternative: primary if both suffice, else whichever covers more of the price (G6). */
+export function pickPayResource(
+  primary: StoredResource,
+  alt: StoredResource | undefined,
+  cost: number,
+  held: Readonly<Record<StoredResource, number>>,
+): StoredResource {
+  if (alt === undefined) return primary;
+  if (held[primary] >= cost) return primary;
+  if (held[alt] >= cost) return alt;
+  return held[alt] > held[primary] ? alt : primary;
 }
 
 const refusalOf = (doc: BaseDoc, cmd: BaseCommand, now: number): string | null => {
@@ -51,10 +68,16 @@ export function cardOf(doc: BaseDoc, id: string, now: number): Card | null {
   const held = stockOf(b);
   const gates = doc.gates ?? [];
   const gate = kind === 'WALL' ? { on: gates.includes(id), used: gates.length, limit: gateLimit(commandCenterLevel(doc.econ)) } : undefined;
+  const altResource = upcoming && isStored(upcoming.altResource) ? upcoming.altResource : undefined;
+  const pay = upcoming && isStored(upcoming.resource) ? pickPayResource(upcoming.resource, altResource, upcoming.cost, doc.econ.resources) : undefined;
   return {
     id, type: b.type, kind, level: b.level, upgrading,
     next: upcoming && !upgrading
-      ? { level: upcoming.level, km: upcoming.km, cost: upcoming.cost, resource: upcoming.resource, seconds, refusal: refusalOf(doc, { kind: 'UPGRADE', id }, now) }
+      ? {
+          level: upcoming.level, km: upcoming.km, cost: upcoming.cost, resource: upcoming.resource,
+          ...(altResource ? { altResource } : {}), ...(pay ? { pay } : {}),
+          seconds, refusal: refusalOf(doc, pay ? { kind: 'UPGRADE', id, pay } : { kind: 'UPGRADE', id }, now),
+        }
       : null,
     collect: resource !== undefined && held > 0 ? { resource, amount: held } : null,
     clear: null,
@@ -98,8 +121,16 @@ export function wallRow(doc: BaseDoc, id: string, axis: Axis | null): { ids: str
 export function rowCardOf(doc: BaseDoc, tapped: string, ids: readonly string[], now: number): Card | null {
   const first = cardOf(doc, tapped, now);
   if (first?.kind !== 'WALL') return null;
-  const next = first.next && {
-    ...first.next, cost: first.next.cost * ids.length, refusal: refusalOf(doc, { kind: 'UPGRADE_ROW', ids }, now),
-  };
+  let next: Card['next'] = null;
+  if (first.next) {
+    const cost = first.next.cost * ids.length;
+    const pay = isStored(first.next.resource)
+      ? pickPayResource(first.next.resource, first.next.altResource, cost, doc.econ.resources)
+      : undefined;
+    next = {
+      ...first.next, cost, ...(pay ? { pay } : {}),
+      refusal: refusalOf(doc, pay ? { kind: 'UPGRADE_ROW', ids, pay } : { kind: 'UPGRADE_ROW', ids }, now),
+    };
+  }
   return { ...first, next, row: ids };
 }
