@@ -272,7 +272,7 @@ describe('reclaiming an abandoned world', () => {
     expect(reclaimed.crystal).toBeCloseTo(standing.crystal, 3);
     expect(reclaimed.deuterium).toBeCloseTo(standing.deuterium, 3);
     expect(reclaimed.alloy).toBeLessThan(MULTI_WORLD.neutral[2].captureStock.alloy);
-    expect(reclaimed.deuterium).toBeLessThan(MULTI_WORLD.neutral[2].captureStock.deuterium);
+    expect(reclaimed.deuterium).toBeGreaterThan(MULTI_WORLD.neutral[2].captureStock.deuterium);
   });
 });
 

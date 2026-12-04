@@ -3891,6 +3891,9 @@ export const MULTI_WORLD = {
    * the settler inherited whatever the caretaker was holding — full stores, a
    * season's worth of deuterium — plus the founding cargo on top. Now the stores are
    * SET to this on a successful landing and the founding charge is spent whole.
+   *
+   * Owner, 2026-12-04: alloy and crystal cut by 85 % and the deuterium removed. A colony that
+   * lapsed paid this grant again to whoever settled it next, which made it farmable.
    */
   neutral: {
     1: {
@@ -3902,7 +3905,7 @@ export const MULTI_WORLD = {
       deuteriumLootMultiplier: 0.30,
       /** Owner, 2026-11-27: T1 is left as it was; its stockpile only falls. */
       deuteriumPerHour: 0,
-      captureStock: { alloy: 1_000, crystal: 500, deuterium: 0 },
+      captureStock: { alloy: 150, crystal: 75, deuterium: 0 },
       reinforcementMinutes: null,
     },
     2: {
@@ -3919,7 +3922,7 @@ export const MULTI_WORLD = {
        * (`neutral-deuterium-trickle.test.ts`).
        */
       deuteriumPerHour: 24,
-      captureStock: { alloy: 5_000, crystal: 2_500, deuterium: 1_000 },
+      captureStock: { alloy: 750, crystal: 375, deuterium: 0 },
       reinforcementMinutes: 6 * 60,
     },
     3: {
@@ -3933,7 +3936,7 @@ export const MULTI_WORLD = {
       deuteriumLootMultiplier: 0.70,
       /** Owner, 2026-11-27: see tier 2; reference round-trip fuel here is about 350. */
       deuteriumPerHour: 34,
-      captureStock: { alloy: 15_000, crystal: 5_000, deuterium: 3_000 },
+      captureStock: { alloy: 2_250, crystal: 750, deuterium: 0 },
       reinforcementMinutes: 4 * 60,
     },
   },

@@ -165,7 +165,8 @@ model parameters, not live constants.
 One commander per galaxy, with one uncapturable **capital** and up to three captured
 **colonies**. Colony slots open at the capital's Command Core 9, 13 and 16, and only the capital's
 Core counts (D209). Every caretaker world is guarded; a settled world opens on its tier's fixed
-capture stock, never on what the caretaker held (D209) — except a world its commander abandoned, which opens
+capture stock, never on what the caretaker held (D209). The stock is small and holds no deuterium:
+150/75 (T1), 750/375 (T2), 2,250/750 (T3) alloy/crystal (owner, 2026-12-04) — except a world its commander abandoned, which opens
 on the stock and works it holds at the claim (owner, 2026-12-02: abandon → reclaim must not pay a fresh store). A decisive raid on a caretaker world opens a public
 90-minute claim; its first 60 minutes belong to the raider who opened it — if they hold a free
 colony slot — and only their Couriers may land in that hour (owner, 2026-10-07). Every controlled world is named, fixed in 3D and runs the complete planetary

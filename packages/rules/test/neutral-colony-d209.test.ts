@@ -107,10 +107,11 @@ describe('D209 neutral garrisons', () => {
 });
 
 describe('D209 capture stock', () => {
+  /* Owner, 2026-12-04: alloy and crystal cut by 85 %, no deuterium — a lapsed colony re-minted it. */
   it('opens a captured world on the owner-authored tier stock', () => {
-    expect(MULTI_WORLD.neutral[1].captureStock).toEqual({ alloy: 1_000, crystal: 500, deuterium: 0 });
-    expect(MULTI_WORLD.neutral[2].captureStock).toEqual({ alloy: 5_000, crystal: 2_500, deuterium: 1_000 });
-    expect(MULTI_WORLD.neutral[3].captureStock).toEqual({ alloy: 15_000, crystal: 5_000, deuterium: 3_000 });
+    expect(MULTI_WORLD.neutral[1].captureStock).toEqual({ alloy: 150, crystal: 75, deuterium: 0 });
+    expect(MULTI_WORLD.neutral[2].captureStock).toEqual({ alloy: 750, crystal: 375, deuterium: 0 });
+    expect(MULTI_WORLD.neutral[3].captureStock).toEqual({ alloy: 2_250, crystal: 750, deuterium: 0 });
   });
 });
 
