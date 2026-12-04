@@ -40,6 +40,18 @@ describe('the action tile', () => {
     expect(container.querySelector('img')?.getAttribute('src')).toBe('/a.webp');
     expect(screen.getByRole('button')).toHaveAttribute('aria-pressed', 'true');
   });
+
+  it('supports the compact corner size for base HUD tiles, with its tone and news badge', () => {
+    const onPress = vi.fn();
+    render(<ActionTile size="corner" art="/g.webp" tone="self" label="Galaksi" news={3} onPress={onPress} />);
+    const tile = screen.getByRole('button', { name: 'Galaksi' });
+    expect(tile).toHaveClass('gk-act--corner');
+    expect(tile).toHaveAttribute('data-size', 'corner');
+    expect(tile).toHaveAttribute('data-tone', 'self');
+    expect(tile.querySelector('.gk-dot')).toHaveTextContent('3');
+    fireEvent.click(tile);
+    expect(onPress).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('what a level gives', () => {

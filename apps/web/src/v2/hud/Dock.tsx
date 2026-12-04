@@ -34,6 +34,8 @@ export interface DockProps {
    * 2026-09-24: the dock lets the galaxy through and backs itself only then.
    */
   over?: boolean;
+  /** On the base screen: fully see-through while no sheet/page covers it. */
+  onBase?: boolean;
   /** E11 · K10: on a desk the dock is a tab bar in the top bar, with the key that opens each tab. */
   bar?: boolean;
 }
@@ -48,7 +50,7 @@ export interface DockProps {
  * filling toward your next own landing beside a quiet count of what is up, the
  * unseen reports on Intel and what the clan needs on Clan in the red of news.
  */
-export function Dock({ active, badges, onSelect, disabled = [], locked = {}, fresh = [], over = false, bar = false }: DockProps) {
+export function Dock({ active, badges, onSelect, disabled = [], locked = {}, fresh = [], over = false, onBase = false, bar = false }: DockProps) {
   const { t } = useTranslation();
 
   const items: NavItem[] = DOCK_TABS.map((tab, index) => {
@@ -86,9 +88,10 @@ export function Dock({ active, badges, onSelect, disabled = [], locked = {}, fre
     if (tab) onSelect(tab);
   };
 
+  const seeThroughBase = onBase && !over && !bar;
   return (
-    <div data-dock="" className={bar ? 'h-full' : ''}>
-      <BottomNav label={t('dock.label')} items={items} value={active} onChange={pick} onReselect={pick} clear={!over} bar={bar} />
+    <div data-dock="" className={bar ? 'h-full' : seeThroughBase ? 'pointer-events-none' : ''}>
+      <BottomNav label={t('dock.label')} items={items} value={active} onChange={pick} onReselect={pick} clear={!over} onBase={seeThroughBase} bar={bar} />
     </div>
   );
 }

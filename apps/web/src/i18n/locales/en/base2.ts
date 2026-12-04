@@ -257,8 +257,6 @@ export const base2 = {
     begin: "Start the battle",
     called: "Your fleet is over its target",
     waiting: "Someone else is attacking, waiting",
-    army: "Army {{used}}/{{cap}}",
-    open: "Attack",
     title: "Raid",
     pickFleet: "Choose the fleet",
     launchIn: "Send the fleet · {{time}}",

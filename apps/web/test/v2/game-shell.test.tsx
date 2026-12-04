@@ -69,8 +69,8 @@ vi.mock('../../src/v2/shell/OutlineHost.js', () => ({
 }));
 
 vi.mock('../../src/v2/shell/HudDock.js', () => ({
-  HudDock: ({ active, onSelect, over, bar }: { active: string | null; onSelect: (tab: string) => void; over: boolean; bar?: boolean }) => (
-    <nav aria-label={`dock ${active ?? 'none'}`} {...(over ? { 'data-over': '' } : {})} {...(bar ? { 'data-bar': '' } : {})}>
+  HudDock: ({ active, onSelect, over, onBase, bar }: { active: string | null; onSelect: (tab: string) => void; over: boolean; onBase?: boolean; bar?: boolean }) => (
+    <nav aria-label={`dock ${active ?? 'none'}`} {...(over ? { 'data-over': '' } : {})} {...(onBase && !over && !bar ? { 'data-on-base': '' } : {})} {...(bar ? { 'data-bar': '' } : {})}>
       {['galaxy', 'base', 'fleet', 'intel', 'clan'].map((tab) => (
         <button key={tab} type="button" onClick={() => { onSelect(tab); }}>{`tab ${tab}`}</button>
       ))}
@@ -330,7 +330,12 @@ describe('the v2 shell', () => {
     );
     const { rerender } = render(on(game));
     expect(screen.getByText('the base')).toBeInTheDocument();
-    expect(screen.getByRole('navigation', { name: 'dock base' })).toBeInTheDocument();
+    const baseNav = screen.getByRole('navigation', { name: 'dock base' });
+    expect(baseNav).toHaveAttribute('data-on-base', '');
+    expect(baseNav).not.toHaveAttribute('data-over');
+    await userEvent.click(screen.getByRole('button', { name: 'tab fleet' }));
+    expect(screen.getByRole('navigation', { name: 'dock fleet' })).toHaveAttribute('data-over', '');
+    expect(screen.getByRole('navigation', { name: 'dock fleet' })).not.toHaveAttribute('data-on-base');
     await userEvent.click(screen.getByRole('button', { name: 'tab galaxy' }));
     expect(game.toGalaxy).toHaveBeenCalledTimes(1);
     rerender(on({ ...game, handsOn: true }));

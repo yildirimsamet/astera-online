@@ -256,8 +256,6 @@ export const base2 = {
     begin: "Schlacht beginnen",
     called: "Deine Flotte ist über dem Ziel",
     waiting: "Ein anderer greift an, warte",
-    army: "Armee {{used}}/{{cap}}",
-    open: "Angreifen",
     title: "Raubzug",
     pickFleet: "Flotte wählen",
     launchIn: "Flotte senden · {{time}}",

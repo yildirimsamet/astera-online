@@ -8,6 +8,17 @@
 /* On the base the galaxy's corners hold only the tools both screens share, over the base; its own left column waits. */
 [data-galaxy-top-corners][data-on-base] { z-index: 36; }
 [data-galaxy-top-corners][data-on-base] > :first-child, [data-galaxy-top-corners][data-on-base='busy'], .v2-shell:has(.v2-base [data-sheet-panel], .v2-base .gk-scrim) [data-galaxy-top-corners][data-on-base] { visibility: hidden; }
+/* When a base-internal sheet or dialog opens over the base, the dock backs itself again. */
+.v2-shell:has(.v2-base [data-sheet-panel], .v2-base .gk-scrim) .gk-nav[data-on-base] {
+  pointer-events: auto;
+  border-top-color: var(--gk-metal-edge);
+  background: linear-gradient(180deg, var(--gk-metal-2), var(--gk-metal-3));
+  box-shadow: 0 -1px 0 color-mix(in srgb, var(--gk-tint) 22%, transparent), 0 -6px 16px -6px var(--gk-outline);
+}
+.v2-shell:has(.v2-base [data-sheet-panel], .v2-base .gk-scrim) .gk-nav[data-on-base] .gk-nav__item[aria-current='page'] {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--gk-self) 20%, transparent), transparent 70%);
+  box-shadow: inset 0 2px 0 var(--gk-self);
+}
 
 .v2-base {
   z-index: 35;
@@ -32,7 +43,7 @@
   position: absolute;
   z-index: 2;
   left: var(--gk-gutter);
-  right: calc(var(--gk-gutter) + var(--gk-hit) * 2 + 8px);
+  right: calc(var(--gk-gutter) + 40px * 2 + 6px);
   top: calc(var(--v2-top-h) + 4px);
   display: flex;
   flex-wrap: wrap;
@@ -70,16 +81,16 @@
   top: calc(var(--v2-top-h) + 100px);
   pointer-events: none;
 }
-/* Attack under the left thumb, Build under the right; what each side also opens stands over it. */
+/* Galaxy under the left thumb, Build under the right; what each side also opens stands over it. */
 .v2-base__left, .v2-base__right {
   position: absolute;
   z-index: 3;
-  bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--v2-dock-h)) + var(--gk-s3) + 3px);
+  bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--v2-dock-h)) + var(--gk-s2));
   display: grid;
-  gap: var(--gk-s2);
+  gap: var(--gk-s1);
 }
-.v2-base__left { left: var(--gk-gutter); justify-items: start; }
-.v2-base__right { right: var(--gk-gutter); justify-items: end; }
+.v2-base__left { left: var(--gk-gutter); justify-items: center; }
+.v2-base__right { right: var(--gk-gutter); justify-items: center; }
 .v2-base__alarm {
   position: absolute;
   z-index: 4;

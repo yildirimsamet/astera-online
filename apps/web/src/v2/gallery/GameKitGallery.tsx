@@ -497,8 +497,8 @@ function MenuParts() {
           <ActionTile art={V2_ART.army} label="Ordu" news={2} onPress={noop} />
         </ActionRow>
         <div className="flex gap-2">
-          <ActionTile big art={V2_ART.attack} tone="danger" label="Saldır" onPress={noop} />
-          <ActionTile big art={V2_ART.build} tone="self" label="İnşa Et" news={7} onPress={noop} />
+          <ActionTile size="corner" art={artIconSrc(DOCK_ART.galaxy)} tone="self" label="Galaksi" onPress={noop} />
+          <ActionTile size="corner" art={V2_ART.build} tone="action" label="İnşa Et" news={7} onPress={noop} />
           <StatusChip glyph="star" art={V2_ART.trophy} tone="info" label="Kupa" value="1.240" />
         </div>
         <ActionRow title="Tabya Kulesi (2. seviye)" note="Komuta Merkezi 3 gerekir" timer={{ remaining: 40, total: 100, text: '4 sa 10 dk' }}>

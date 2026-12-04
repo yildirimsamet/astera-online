@@ -22,6 +22,20 @@ describe('the dock', () => {
     expect(screen.getByRole('navigation')).not.toHaveAttribute('data-clear');
   });
 
+  /** Base screen only: fully see-through dock over the base scene, backed again when a sheet/page is open. */
+  it('marks the see-through base state and backs itself when a page opens over the base', () => {
+    const { rerender } = render(<Dock active="base" badges={quiet} onSelect={vi.fn()} onBase />);
+    const nav = screen.getByRole('navigation');
+    expect(nav).toHaveAttribute('data-on-base');
+    expect(nav).not.toHaveAttribute('data-clear');
+    rerender(<Dock active="base" badges={quiet} onSelect={vi.fn()} onBase over />);
+    expect(screen.getByRole('navigation')).not.toHaveAttribute('data-on-base');
+    expect(screen.getByRole('navigation')).not.toHaveAttribute('data-clear');
+    rerender(<Dock active="base" badges={quiet} onSelect={vi.fn()} onBase bar />);
+    expect(screen.getByRole('navigation')).toHaveAttribute('data-bar');
+    expect(screen.getByRole('navigation')).not.toHaveAttribute('data-on-base');
+  });
+
   /** G1-a (2026-11-14): the game's dock is the kit's bottom bar, painted art and all. */
   it('is the kit\u2019s bottom bar, with a painting for each place', () => {
     render(<Dock active="galaxy" badges={quiet} onSelect={vi.fn()} />);

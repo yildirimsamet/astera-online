@@ -270,8 +270,10 @@ export function GameShell({ accountId, commander, panel, onPanel, onFocusPlanet,
     return () => { window.removeEventListener('keydown', onKey); };
   }, []);
 
+  const onBase = game?.onBase === true;
+  const over = (onBase ? active !== 'base' || panel !== 'planet' : active !== 'galaxy') || nowOpen;
   const dock = (
-    <HudDock active={active} onSelect={onSelectTab} over={active !== 'galaxy' || nowOpen} bar={desk} />
+    <HudDock active={active} onSelect={onSelectTab} over={over} onBase={onBase} bar={desk} />
   );
 
   return (
@@ -322,7 +324,7 @@ export function GameShell({ accountId, commander, panel, onPanel, onFocusPlanet,
           {galaxy({ homeRequest, worldsRequest, centerRequest, clearRequest, onPanel: route, onOpenChat: openChat, onOpenBell: () => { openBell('signals'); } })}
           {baseScreen}
           {/* The hands on the base's field need the foot of it: the dock stands aside. */}
-          {!desk && game?.handsOn !== true && <div className="absolute inset-x-0 bottom-0 z-50">{dock}</div>}
+          {!desk && game?.handsOn !== true && <div className={`absolute inset-x-0 bottom-0 z-50${onBase && !over ? ' pointer-events-none' : ''}`}>{dock}</div>}
         </main>
       </div>
 

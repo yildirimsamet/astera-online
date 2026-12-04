@@ -6,7 +6,7 @@ import { GRID, applyCommand, canLeave, footprintOf, isBaseItemType, layoutOf, le
 import { useApi } from '../api/context.js';
 import { usePending } from '../api/queries.js';
 import { keys } from '../api/keys.js';
-import { ActionRow, ActionTile, Banner, Chip, ContextCard, CostLine, Dialog, GameButton, RoundButton, StatusChip, TimerPlate } from '../game-ui/index.js';
+import { ActionRow, ActionTile, Banner, Chip, ContextCard, CostLine, DOCK_ART, Dialog, GameButton, RoundButton, StatusChip, TimerPlate, artIconSrc } from '../game-ui/index.js';
 import { haptic } from '../lib/haptics.js';
 import { playSound } from '../lib/sound.js';
 import { full } from '../lib/format.js';
@@ -473,8 +473,7 @@ export function V2Shell({ shown, story, onStory, onGalaxy, onHands }: {
         <div className="v2-base__left">
           <RoundButton art={V2_ART.log} label={t('base2.log.open')} count={unseen} onPress={openLog} />
           <RoundButton art={V2_ART.army} label={t('base2.army.open')} onPress={() => { setArmyTab('SHIPYARD'); }} />
-          <ActionTile big art={V2_ART.attack} tone="danger" label={t('base2.raid.open')} spoken={`${t('base2.raid.open')} · ${t('base2.raid.army', flyable)}`}
-            onPress={() => { if (mine) setRaidOpen(true); else leave(); }} />
+          <ActionTile size="corner" art={artIconSrc(DOCK_ART.galaxy)} tone="self" label={t('dock.galaxy')} spoken={t('dock.galaxy')} onPress={leave} />
         </div>
       )}
       {logOpen && <BattleLogSheet now={now} onWatch={(id) => { setLogOpen(false); game?.watch(id); }} onClose={() => { setLogOpen(false); }} />}
@@ -492,7 +491,7 @@ export function V2Shell({ shown, story, onStory, onGalaxy, onHands }: {
             if (layoutLocked(raids)) { onRefused({ code: 'ENEMY_IN_ORBIT' }); return; }
             setSelectedId(null); setDraft({});
           }} />
-          <ActionTile big art={V2_ART.build} tone="action" label={t('base2.shop.open')} news={news}
+          <ActionTile size="corner" art={V2_ART.build} tone="action" label={t('base2.shop.open')} news={news}
             {...(news > 0 ? { spoken: `${t('base2.shop.open')} · ${t('base2.shop.news', { count: news })}` } : {})} onPress={() => { setShopOpen(true); }} />
         </div>
       )}

@@ -256,8 +256,6 @@ export const base2 = {
     begin: "Savaşı başlat",
     called: "Filon hedefin üstünde",
     waiting: "Başkası saldırıyor, sıra bekleniyor",
-    army: "Ordu {{used}}/{{cap}}",
-    open: "Saldır",
     title: "Baskın",
     pickFleet: "Filo seç",
     launchIn: "Filoyu gönder · {{time}}",

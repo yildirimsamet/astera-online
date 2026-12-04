@@ -438,6 +438,15 @@ describe('the bottom bar, as the game\u2019s dock', () => {
     expect(screen.getByRole('navigation')).not.toHaveAttribute('data-clear');
   });
 
+  it('marks the see-through base state when onBase is set and never in desk bar mode', () => {
+    const { rerender } = render(<BottomNav label="Main" items={places} value="base" onChange={vi.fn()} onBase />);
+    expect(screen.getByRole('navigation')).toHaveAttribute('data-on-base');
+    expect(screen.getByRole('navigation')).not.toHaveAttribute('data-clear');
+    rerender(<BottomNav label="Main" items={places} value="base" onChange={vi.fn()} onBase bar />);
+    expect(screen.getByRole('navigation')).toHaveAttribute('data-bar');
+    expect(screen.getByRole('navigation')).not.toHaveAttribute('data-on-base');
+  });
+
   /** E11 \u00b7 K10: on a desk the same places sit in the top bar, each with its key. */
   it('sits in a desk\u2019s top bar with each place\u2019s key, never see-through', () => {
     render(<BottomNav label="Main" items={places.map((place, index) => ({ ...place, shortcut: String(index + 1) }))} value="galaxy" onChange={vi.fn()} bar clear />);

@@ -256,8 +256,6 @@ export const base2 = {
     begin: "戦闘開始",
     called: "艦隊が目標の上空に到着",
     waiting: "他の司令官が攻撃中、待機",
-    army: "艦隊 {{used}}/{{cap}}",
-    open: "攻撃",
     title: "襲撃",
     pickFleet: "艦隊を選ぶ",
     launchIn: "艦隊を送る · {{time}}",

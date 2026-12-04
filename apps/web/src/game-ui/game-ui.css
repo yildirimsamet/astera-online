@@ -1554,6 +1554,62 @@ html:lang(ja) .gk-medal__face { font-size: var(--gk-t-floor); letter-spacing: 0;
 }
 .gk-hudbar[data-slim] .gk-res__fill { box-shadow: inset 0 2px 0 color-mix(in srgb, var(--gk-ink) 38%, transparent); }
 
+/* Compact phone top bar (~42 px): scaled art, pills and medallion so more of the game shows; wide screens stay unchanged. */
+@media (max-width: 1099px) {
+  .gk-hudbar {
+    min-height: calc(42px + env(safe-area-inset-top, 0px));
+  }
+  .gk-hudbar .gk-hud {
+    gap: 3px;
+    padding: 3px 4px 3px var(--gk-gutter);
+  }
+  .gk-hudbar .gk-res {
+    height: 34px;
+    padding: 0 3px 4px 18px;
+    margin-left: 9px;
+  }
+  .gk-hudbar .gk-res--press {
+    height: 34px;
+  }
+  .gk-hudbar .gk-res--press::after {
+    content: '';
+    position: absolute;
+    inset: -5px 0;
+  }
+  .gk-hudbar .gk-res__art {
+    left: -10px;
+    width: 26px;
+    height: 26px;
+  }
+  .gk-hudbar .gk-res__amount {
+    font-size: max(var(--gk-t-floor), min(var(--gk-t-body), calc(100cqi / (var(--gk-len, 4) * 0.56))));
+    line-height: 1.1;
+  }
+  .gk-hudbar .gk-res__store {
+    left: 18px;
+    right: 5px;
+    bottom: 2px;
+  }
+  .gk-hudbar .gk-medal {
+    width: 36px;
+    height: 36px;
+  }
+  .gk-hudbar .gk-medal::after {
+    content: '';
+    position: absolute;
+    inset: -4px;
+  }
+  .gk-hudbar .gk-medal__face {
+    width: 23px;
+    height: 23px;
+    font-size: var(--gk-t-floor);
+  }
+  .gk-hudbar .gk-medal__ring {
+    width: 32px;
+    height: 32px;
+  }
+}
+
 /* A timer ring with its time beside it. */
 .gk-timer {
   display: inline-flex;
@@ -5148,8 +5204,8 @@ html:lang(ja) .gk-tab {
   grid-auto-flow: column;
   grid-auto-columns: 1fr;
   align-items: end;
-  /* 1 + 2 + 64 + 2 = 69 px: the shell publishes it as --v2-dock-h, so sheets end above the bar */
-  padding: 2px 4px calc(2px + env(safe-area-inset-bottom, 0px));
+  /* 1 + 1 + 50 + 2 = ~54 px: the shell publishes it as --v2-dock-h, so sheets end above the bar */
+  padding: 1px 4px calc(2px + env(safe-area-inset-bottom, 0px));
   border-top: 1px solid var(--gk-metal-edge);
   background: linear-gradient(180deg, var(--gk-metal-2), var(--gk-metal-3));
   box-shadow: 0 -1px 0 color-mix(in srgb, var(--gk-tint) 22%, transparent), 0 -6px 16px -6px var(--gk-outline);
@@ -5160,8 +5216,8 @@ html:lang(ja) .gk-tab {
   justify-items: center;
   align-content: end;
   gap: 1px;
-  min-height: 54px;
-  padding: 3px 2px 3px;
+  min-height: 49px;
+  padding: 2px 2px 1px;
   border: 0;
   background: transparent;
   color: var(--gk-ink-3);
@@ -5169,10 +5225,9 @@ html:lang(ja) .gk-tab {
   touch-action: manipulation;
   transition: transform var(--gk-quick) var(--gk-pop);
 }
-/* Painted icons are drawn at 40 px or more (owner 2026-11-12); a painting turns to mud below. */
 .gk-nav__art {
-  width: 36px;
-  height: 36px;
+  width: 30px;
+  height: 30px;
   object-fit: contain;
   filter: saturate(0.55) brightness(0.8) drop-shadow(0 2px 2px var(--gk-outline));
   transition: transform var(--gk-quick) var(--gk-pop), filter var(--gk-quick) var(--gk-ease), scale var(--gk-press) var(--gk-ease);
@@ -5187,10 +5242,10 @@ html:lang(ja) .gk-tab {
   font-family: var(--gk-font-display);
   font-weight: var(--gk-display-weight);
   font-stretch: var(--gk-display-stretch);
-  font-size: var(--gk-t-tag);
+  font-size: var(--gk-t-floor);
   text-transform: uppercase;
-  letter-spacing: 0.08em;
-  line-height: 1.1;
+  letter-spacing: 0.05em;
+  line-height: 1.05;
 }
 .gk-nav__item[aria-current='page'] {
   color: var(--gk-ink);
@@ -5198,7 +5253,7 @@ html:lang(ja) .gk-tab {
   box-shadow: inset 0 2px 0 var(--gk-self);
 }
 .gk-nav__item[aria-current='page'] .gk-nav__art {
-  transform: translateY(-2px);
+  transform: translateY(-1px);
   filter: drop-shadow(0 3px 3px var(--gk-outline));
 }
 .gk-nav__item[data-locked] .gk-nav__art {
@@ -5211,8 +5266,8 @@ html:lang(ja) .gk-tab {
 }
 .gk-nav__badge {
   position: absolute;
-  top: -4px;
-  right: -9px;
+  top: -2px;
+  right: -6px;
 }
 .gk-nav__status {
   position: absolute;
@@ -5224,13 +5279,13 @@ html:lang(ja) .gk-tab {
   opacity: 0.35;
   cursor: default;
 }
-/* the art and everything that speaks for the place sits on one 44 px plate */
+/* the art and everything that speaks for the place sits on one compact plate */
 .gk-nav__pic {
   position: relative;
   display: grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
+  width: 34px;
+  height: 34px;
 }
 /* how far the next landing is: a ring that closes round the art */
 .gk-nav__ring {
@@ -5246,7 +5301,7 @@ html:lang(ja) .gk-tab {
 .gk-nav__tally {
   position: absolute;
   top: -2px;
-  right: -7px;
+  right: -6px;
   min-width: 18px;
   height: 18px;
   padding: 0 5px;
@@ -5261,7 +5316,7 @@ html:lang(ja) .gk-tab {
 /* a gap to close behind the place: the warning colour, with no number */
 .gk-nav__warn {
   position: absolute;
-  top: 2px;
+  top: 0;
   right: 0;
   width: 11px;
   height: 11px;
@@ -5274,7 +5329,7 @@ html:lang(ja) .gk-tab {
 .gk-nav__item[data-fresh] .gk-nav__pic::before {
   content: '';
   position: absolute;
-  inset: -5px;
+  inset: -4px;
   border-radius: 50%;
   background: radial-gradient(closest-side, color-mix(in srgb, var(--gk-self) 50%, transparent), transparent);
   animation: gk-warm 1.6s ease-in-out infinite;
@@ -5284,7 +5339,7 @@ html:lang(ja) .gk-tab {
 }
 .gk-nav__fresh {
   position: absolute;
-  top: -7px;
+  top: -4px;
   left: 50%;
   translate: -50% 0;
   padding: 1px 5px;
@@ -5311,6 +5366,37 @@ html:lang(ja) .gk-tab {
 .gk-nav[data-clear] .gk-nav__item[aria-current='page'] {
   background: radial-gradient(60% 70% at 50% 100%, color-mix(in srgb, var(--gk-self) 22%, transparent), transparent);
 }
+/* on the base screen: no background, border or blur — terrain runs to the bottom edge and crisp outlines keep labels readable */
+.gk-nav[data-on-base] {
+  pointer-events: none;
+  border-top-color: transparent;
+  background: none;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+.gk-nav[data-on-base] .gk-nav__item,
+.gk-nav[data-on-base] .gk-nav__status {
+  pointer-events: auto;
+}
+.gk-nav[data-on-base] .gk-nav__item {
+  color: var(--gk-ink);
+}
+.gk-nav[data-on-base] .gk-nav__label {
+  -webkit-text-stroke: 2.5px var(--gk-outline);
+  paint-order: stroke fill;
+  text-shadow: 0 1px 0 var(--gk-outline), 0 2px 3px var(--gk-outline);
+}
+.gk-nav[data-on-base] .gk-nav__art {
+  filter: saturate(0.85) brightness(0.95) drop-shadow(0 1px 0 var(--gk-outline)) drop-shadow(0 2px 3px var(--gk-outline));
+}
+.gk-nav[data-on-base] .gk-nav__item[aria-current='page'] {
+  background: none;
+  color: var(--gk-self-hi);
+  box-shadow: inset 0 2px 0 var(--gk-self), inset 0 3px 0 var(--gk-outline);
+}
+.gk-nav[data-on-base] .gk-nav__item[aria-current='page'] .gk-nav__art {
+  filter: drop-shadow(0 1px 0 var(--gk-outline)) drop-shadow(0 3px 3px var(--gk-outline));
+}
 /* on a desk the places sit side by side in the top bar, the art beside the name and the key after it */
 .gk-nav--bar {
   display: flex;
@@ -5327,6 +5413,34 @@ html:lang(ja) .gk-tab {
   gap: 5px;
   min-height: 0;
   padding: 0 9px;
+}
+.gk-nav--bar .gk-nav__pic {
+  width: 44px;
+  height: 44px;
+}
+.gk-nav--bar .gk-nav__art {
+  width: 36px;
+  height: 36px;
+}
+.gk-nav--bar .gk-nav__label {
+  font-size: var(--gk-t-tag);
+  letter-spacing: 0.08em;
+  line-height: 1.1;
+}
+.gk-nav--bar .gk-nav__badge {
+  top: -4px;
+  right: -9px;
+}
+.gk-nav--bar .gk-nav__tally {
+  top: -2px;
+  right: -7px;
+}
+.gk-nav--bar .gk-nav__warn {
+  top: 2px;
+  right: 0;
+}
+.gk-nav--bar .gk-nav__fresh {
+  top: -7px;
 }
 .gk-nav--bar .gk-nav__item[aria-current='page'] {
   box-shadow: inset 0 -2px 0 var(--gk-self);
@@ -17396,9 +17510,29 @@ html:lang(ja) .gk-cosmo__catname { word-break: keep-all; }
 /* The round keys under the finds on the right, two to a row. */
 .gk-hudtools {
   display: grid;
-  grid-template-columns: repeat(2, var(--gk-hit));
+  grid-template-columns: repeat(2, 40px);
   justify-content: end;
-  gap: 0 4px;
+  gap: 0 2px;
+}
+.gk-hudtools .gk-round,
+[data-hud-tour='tools'] .gk-round {
+  width: 40px;
+  height: 40px;
+}
+.gk-hudtools .gk-round__art,
+[data-hud-tour='tools'] .gk-round__art {
+  width: 29px;
+  height: 29px;
+}
+.gk-hudtools .gk-round__count,
+[data-hud-tour='tools'] .gk-round__count {
+  top: 0;
+  right: -2px;
+}
+.gk-hudtools .gk-round[data-lit]::after,
+[data-hud-tour='tools'] .gk-round[data-lit]::after {
+  right: 4px;
+  bottom: 4px;
 }
 /* a key alone on its row stands on the right, under its column's edge (owner 2026-11-16) */
 .gk-hudtools > :last-child:nth-child(odd) {
@@ -18575,10 +18709,19 @@ html[data-hud-stage="2"] [data-dock] {
 .gk-act__cost .gk-cost { flex-wrap: nowrap; gap: 4px; font-size: var(--gk-t-floor); }
 .gk-act__cost .gk-cost__part img { width: 12px; height: 12px; }
 .gk-act__news { position: absolute; top: -3px; right: -3px; }
-.gk-act--big { width: 84px; height: 82px; padding-top: 4px; --cut: 13px; }
-.gk-act--big .gk-act__face img { width: 56px; height: 56px; }
-.gk-act--big .gk-act__face .gk-glyph { width: 32px; height: 32px; }
-.gk-act--big .gk-act__name { font-size: var(--gk-t-small); }
+.gk-act--corner {
+  min-width: 48px;
+  width: auto;
+  height: 46px;
+  padding: 2px 5px 5px;
+  gap: 0;
+  --cut: 8px;
+  --see: 62%;
+}
+.gk-act--corner .gk-act__face img { width: 28px; height: 28px; }
+.gk-act--corner .gk-act__face .gk-glyph { width: 22px; height: 22px; }
+.gk-act--corner .gk-act__name { font-size: var(--gk-t-floor); white-space: nowrap; line-height: 1; min-height: 11px; }
+.gk-act--corner .gk-act__news { top: -4px; right: -4px; }
 
 /* ── GainStat (v2): what a level adds, as a figure and on a bar ── */
 .gk-gain { display: grid; grid-template-columns: 26px minmax(0, 1fr); align-items: center; gap: 0 7px; padding: 5px 8px 7px 6px; }

@@ -518,7 +518,7 @@ const REFUSED_MS = 2_500;
  * the page); `bar` sits the same places in a desk's top bar, each with its key.
  * A press on the open place goes to `onReselect` (the galaxy's: fly home).
  */
-export function BottomNav({ label, items, value, onChange, onReselect, clear = false, bar = false }: {
+export function BottomNav({ label, items, value, onChange, onReselect, clear = false, onBase = false, bar = false }: {
   label: string;
   items: readonly NavItem[];
   /** The open place; null while a page from elsewhere is (the bell, the commander). */
@@ -526,6 +526,8 @@ export function BottomNav({ label, items, value, onChange, onReselect, clear = f
   onChange: (id: string) => void;
   onReselect?: (id: string) => void;
   clear?: boolean;
+  /** On the base screen with no page open: fully see-through so the base extends underneath. */
+  onBase?: boolean;
   bar?: boolean;
 }) {
   const [refused, setRefused] = useState<string | null>(null);
@@ -539,7 +541,7 @@ export function BottomNav({ label, items, value, onChange, onReselect, clear = f
     <nav
       aria-label={label}
       className={`gk gk-nav relative${bar ? ' gk-nav--bar' : ''}`}
-      {...(bar ? { 'data-bar': '' } : clear ? { 'data-clear': '' } : {})}
+      {...(bar ? { 'data-bar': '' } : onBase ? { 'data-on-base': '' } : clear ? { 'data-clear': '' } : {})}
       {...OWN_SOUND}
     >
       {refused !== null && (

@@ -1798,7 +1798,7 @@ export function GalaxyView({
           {!onBase && showGuidance && hudStage >= 1 && (!ship || gate.open('fleet')) && <GalaxyReadout census={Boolean(ship)} {...galaxyReadout} targets={findableTargets} onFocusTarget={onFocus} />}
           {/* Under the finds, the round keys in two columns (H1, owner 2026-11-16). */}
           {hudStage >= 2 && (
-            <div data-hud-tour="tools" className="pointer-events-none flex flex-col items-end gap-1">
+            <div data-hud-tour="tools" className="pointer-events-none flex flex-col items-end gap-0.5">
               <HudTools label={t('view.tools')}>
                 {/* Owner 2026-11-16: "Telescope-Gezegen, Mağaza-Ödül, Alarm" — two to a row, the bell under them. */}
                 {!onBase && gate.open('telescope') && <div data-sensor-toggles className="pointer-events-none">
@@ -1855,7 +1855,7 @@ export function GalaxyView({
             } } : {})} />
       )}
       {bottom === 'destination' && mainRowOpen && mainSkyAnswer && (
-        <div className="pointer-events-none absolute inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+76px)] z-20">
+        <div className="pointer-events-none absolute inset-x-3 bottom-[calc(var(--v2-dock-h,0px)+0.5rem)] z-20">
           <MainGalaxyRow sky={mainSkyAnswer} now={beamClock} jumpReady={ship?.features.includes('migration') ?? false}
             road={{ repair: ship?.progress.share ?? 0, hold: ship ? holdShare(ship) : 0 }}
             onOpenShip={() => { setMainRowOpen(false); onPanel('planet'); }} onClose={() => { setMainRowOpen(false); }} />
@@ -2301,7 +2301,7 @@ export function GalaxyView({
       {/* The director's letterbox, over everything, while the galaxy is clear (plan 2026-11-18 §4 İ3). */}
       {ship && directorLive && <DirectorStage />}
       {ship && bottom === 'starter' && (
-        <div data-starter-foot="" className="pointer-events-auto absolute inset-x-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20">
+        <div data-starter-foot="" className="pointer-events-auto absolute inset-x-3 bottom-[calc(var(--v2-dock-h,0px)+0.5rem)] z-20">
           {cornerButtons && <div className="mb-2 flex justify-end">{cornerButtons}</div>}
           {/* A raid on an outpost that ends while the player watches is told here, over the next step (F4f). */}
           {outcome.current && <OutpostOutcome outcome={outcome.current} onDone={outcome.dismiss} onOpenShip={() => { onPanel('planet'); }} onOpenReport={(reportId) => { if (reportId) onPanel('report', 'battles', reportId); else openBattleList(); }} />}
