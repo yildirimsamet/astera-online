@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { LayoutItem } from '@astera/rules/base2d';
 import { sceneItems } from '../src/v2base/baseView.js';
-import { wallLinks, wallPosts } from '../src/v2base/wallModel.js';
+import { wallGates, wallLinks, wallPostSpots, wallPosts } from '../src/v2base/wallModel.js';
 import { lookOf } from '../src/v2base/spriteModel.js';
 
 /**
@@ -84,12 +84,82 @@ describe('v2 energy wall links', () => {
     expect(lookOf(sceneItems([wall('a', 4, 4)])[0]!)?.scale).toBeGreaterThan(1.1);
   });
 
-  it('gives every gate tile a post and marks links touching a gate (G1)', () => {
+  it('places gate posts at the tile’s two edges (none in the middle) and runs the wall field up to them (U2)', () => {
     const items = sceneItems([wall('a', 4, 4), wall('b', 5, 4, 1, true), wall('c', 6, 4), wall('d', 7, 4)]);
-    expect(items.find((i) => i.id === 'b')?.gate).toBe(true);
-    expect(items.find((i) => i.id === 'a')?.gate).toBeUndefined();
-    expect([...wallPosts(items)].sort()).toEqual(['a', 'b', 'd']);
+    const at = (id: string) => items.find((i) => i.id === id)!;
+    expect(at('b').gate).toBe(true);
+    expect(at('a').gate).toBeUndefined();
+    expect([...wallPosts(items)].sort()).toEqual(['a', 'd']);
+    const gatePosts = wallPostSpots(items).filter((p) => p.gate).map((p) => [p.wx, p.wz]);
+    expect(gatePosts).toEqual([[at('b').wx - 0.5, at('b').wz], [at('b').wx + 0.5, at('b').wz]]);
     const links = wallLinks(items);
-    expect(links.map((l) => [`${l.a}-${l.b}`, l.gate])).toEqual([['a-b', true], ['b-c', true], ['c-d', false]]);
+    expect(links.map((l) => [`${l.a}-${l.b}`, l.span, l.postA, l.postB])).toEqual([
+      ['a-b', 0.5, true, true],
+      ['b-c', 0.5, true, false],
+      ['c-d', 1, false, true],
+    ]);
+    expect(links[0]!.wx).toBeCloseTo(at('a').wx + 0.25);
+    expect(links[1]!.wx).toBeCloseTo(at('c').wx - 0.25);
+    expect(wallGates(items)).toEqual([{ id: 'b', wx: at('b').wx, wz: at('b').wz, along: 'x', tier: 1, dark: false }]);
+  });
+
+  it('shares one post between two gates side by side, along x or z (U2)', () => {
+    const alongX = sceneItems([wall('a', 4, 4), wall('g1', 5, 4, 1, true), wall('g2', 6, 4, 1, true), wall('d', 7, 4)]);
+    const gx1 = alongX.find((i) => i.id === 'g1')!;
+    const gx2 = alongX.find((i) => i.id === 'g2')!;
+    const xPosts = wallPostSpots(alongX).filter((p) => p.gate).map((p) => [p.wx, p.wz]);
+    expect(xPosts).toEqual([[gx1.wx - 0.5, gx1.wz], [gx1.wx + 0.5, gx1.wz], [gx2.wx + 0.5, gx2.wz]]);
+    expect(wallLinks(alongX).map((l) => `${l.a}-${l.b}`)).toEqual(['a-g1', 'g2-d']);
+
+    const alongZ = sceneItems([wall('g1', 5, 4, 1, true), wall('g2', 5, 5, 1, true)]);
+    const gz1 = alongZ.find((i) => i.id === 'g1')!;
+    const gz2 = alongZ.find((i) => i.id === 'g2')!;
+    const zPosts = wallPostSpots(alongZ).filter((p) => p.gate).map((p) => [p.wx, p.wz]);
+    expect(zPosts).toEqual([[gz1.wx, gz1.wz - 0.5], [gz1.wx, gz1.wz + 0.5], [gz2.wx, gz2.wz + 0.5]]);
+    expect(wallLinks(alongZ)).toEqual([]);
+  });
+
+  it('orients a gate at the end of a line, a corner, or alone (U2)', () => {
+    // End of a z-line
+    const zEnd = sceneItems([wall('a', 4, 4), wall('b', 4, 5), wall('g', 4, 6, 1, true)]);
+    const zg = zEnd.find((i) => i.id === 'g')!;
+    expect(wallGates(zEnd)[0]?.along).toBe('z');
+    expect(wallPostSpots(zEnd).filter((p) => p.gate).map((p) => [p.wx, p.wz])).toEqual([
+      [zg.wx, zg.wz - 0.5], [zg.wx, zg.wz + 0.5],
+    ]);
+    expect([...wallPosts(zEnd)].sort()).toEqual(['a']);
+    expect(wallLinks(zEnd).map((l) => [`${l.a}-${l.b}`, l.span, l.along])).toEqual([
+      ['a-b', 1, 'z'], ['b-g', 0.5, 'z'],
+    ]);
+
+    // Corner: gate has west and south neighbours -> runs along x, south wall ends cleanly with its own post
+    const corner = sceneItems([wall('a', 4, 4), wall('g', 5, 4, 1, true), wall('c', 5, 5)]);
+    const cg = corner.find((i) => i.id === 'g')!;
+    expect(wallGates(corner)[0]?.along).toBe('x');
+    expect(wallPostSpots(corner).filter((p) => p.gate).map((p) => [p.wx, p.wz])).toEqual([
+      [cg.wx - 0.5, cg.wz], [cg.wx + 0.5, cg.wz],
+    ]);
+    expect([...wallPosts(corner)].sort()).toEqual(['a', 'c']);
+    expect(wallLinks(corner).map((l) => `${l.a}-${l.b}`)).toEqual(['a-g']);
+
+    // Lone gate runs along x
+    const alone = sceneItems([wall('g', 5, 5, 1, true)]);
+    const ag = alone[0]!;
+    expect(wallGates(alone)[0]?.along).toBe('x');
+    expect(wallPostSpots(alone).map((p) => [p.wx, p.wz])).toEqual([
+      [ag.wx - 0.5, ag.wz], [ag.wx + 0.5, ag.wz],
+    ]);
+  });
+
+  it('keeps dark gates for the strip while marking them dark, and removes a broken gate completely (U2)', () => {
+    const emp = sceneItems([wall('a', 4, 4), wall('g', 5, 4, 1, true)]).map((i) => ({ ...i, dark: true }));
+    expect(wallGates(emp)[0]?.dark).toBe(true);
+    expect(wallPostSpots(emp).filter((p) => p.gate)).toHaveLength(2);
+
+    const broken = sceneItems([wall('a', 4, 4), wall('b', 5, 4), wall('g', 6, 4, 1, true)]).map((i) => (i.id === 'g' ? { ...i, ruin: true } : i));
+    expect(wallGates(broken)).toEqual([]);
+    expect(wallPostSpots(broken).filter((p) => p.gate)).toEqual([]);
+    expect([...wallPosts(broken)].sort()).toEqual(['a', 'b']);
+    expect(wallLinks(broken).map((l) => `${l.a}-${l.b}`)).toEqual(['a-b']);
   });
 });

@@ -60,7 +60,7 @@ export function BuildingActions({ card, now, held, gems, open, row, onAction }: 
           case 'row': return <ActionTile key={id} art={V2_ART.row} label={t('base2.card.row')} lit={card.row !== undefined} onPress={press} />;
           case 'gate': return card.gate && (
             <ActionTile key={id} art={V2_ART.row} label={t(card.gate.on ? 'base2.card.gateOff' : 'base2.card.gateOn')} lit={card.gate.on}
-              cost={<span className="gk-num">{`${String(card.gate.used)}/${String(card.gate.limit)}`}</span>} onPress={press} />
+              cost={<span className="gk-cost gk-num">{`${String(card.gate.used)}/${String(card.gate.limit)}`}</span>} onPress={press} />
           );
         }
       })}

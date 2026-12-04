@@ -64,7 +64,7 @@ export const base2 = {
     row: "Sırayı seç",
     rowTitle: "{{count}} parça · {{title}}",
     gateOn: "Kapı yap",
-    gateOff: "Kapıyı kapat",
+    gateOff: "Sur yap",
     gateNote: "Kapı {{used}}/{{limit}}: filon buradan çıkar, düşman kırmak zorunda",
     level: "Seviye {{level}}",
     upgrade: "Yükselt",

@@ -64,7 +64,7 @@ export const base2 = {
     row: "Choisir la rangée",
     rowTitle: "{{count}} pièces · {{title}}",
     gateOn: "Faire une porte",
-    gateOff: "Fermer la porte",
+    gateOff: "En mur",
     gateNote: "Portes {{used}}/{{limit}} : ta flotte passe, l’ennemi doit la briser",
     level: "Niveau {{level}}",
     upgrade: "Améliorer",

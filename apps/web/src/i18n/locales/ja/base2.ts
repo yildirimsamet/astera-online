@@ -64,7 +64,7 @@ export const base2 = {
     row: "列を選択",
     rowTitle: "{{count}}個 · {{title}}",
     gateOn: "ゲートにする",
-    gateOff: "ゲートを閉じる",
+    gateOff: "壁にする",
     gateNote: "ゲート {{used}}/{{limit}}：味方艦隊は通過でき、敵は破壊が必要",
     level: "レベル{{level}}",
     upgrade: "強化",

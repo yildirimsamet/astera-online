@@ -65,7 +65,7 @@ export const base2 = {
     row: "Select row",
     rowTitle: "{{count}} pieces · {{title}}",
     gateOn: "Make gate",
-    gateOff: "Close gate",
+    gateOff: "Make wall",
     gateNote: "Gates {{used}}/{{limit}}: your fleet flies through, enemies must break it",
     level: "Level {{level}}",
     upgrade: "Upgrade",

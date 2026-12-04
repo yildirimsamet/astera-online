@@ -2,6 +2,12 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { settleDoc, starterBase, type BaseDoc } from '@astera/rules/base2d';
 import i18n from '../src/i18n/index.js';
+import { base2 as deBase2 } from '../src/i18n/locales/de/base2.js';
+import { base2 as enBase2 } from '../src/i18n/locales/en/base2.js';
+import { base2 as esBase2 } from '../src/i18n/locales/es/base2.js';
+import { base2 as frBase2 } from '../src/i18n/locales/fr/base2.js';
+import { base2 as jaBase2 } from '../src/i18n/locales/ja/base2.js';
+import { base2 as trBase2 } from '../src/i18n/locales/tr/base2.js';
 import { BuildingActions } from '../src/v2base/BuildingActions.js';
 import { cardOf } from '../src/v2base/cardModel.js';
 import { InfoSheet } from '../src/v2base/InfoSheet.js';
@@ -45,6 +51,20 @@ describe('BuildingActions gate tile (G1)', () => {
     const btnOn = screen.getByRole('button', { name: new RegExp(i18n.t('base2.card.gateOff')) });
     expect(btnOn.getAttribute('aria-pressed')).toBe('true');
     expect(document.body.textContent).toContain('2/4');
+    // The n/limit badge uses the same cost-box styling class as the Upgrade price box (U2).
+    const gateCost = btnOn.querySelector('.gk-act__cost > .gk-cost');
+    const upgradeBtn = screen.getByRole('button', { name: new RegExp(i18n.t('base2.card.upgrade')) });
+    const upgradeCost = upgradeBtn.querySelector('.gk-act__cost > .gk-cost');
+    expect(gateCost).not.toBeNull();
+    expect(upgradeCost).not.toBeNull();
+  });
+
+  it('uses short one-line gateOff labels across all locales, "Sur yap" in tr (U2)', () => {
+    expect(trBase2.card.gateOff).toBe('Sur yap');
+    for (const locale of [enBase2, trBase2, deBase2, esBase2, frBase2, jaBase2]) {
+      expect(locale.card.gateOff.length).toBeGreaterThan(0);
+      expect(locale.card.gateOff.length).toBeLessThanOrEqual(11);
+    }
   });
 
   it('shows the trapped-fleet warning in InfoSheet when passed', () => {

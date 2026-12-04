@@ -249,6 +249,13 @@ describe('the choices of a setting', () => {
     render(<Choices label="Görüntü kalitesi" options={rungs} value="balanced" onChange={vi.fn()} columns={2} />);
     expect(screen.getByRole('radiogroup', { name: 'Görüntü kalitesi' })).toHaveClass('gk-choices', 'gk-choices--grid');
   });
+
+  it('supports the small segmented size only when asked (U2)', () => {
+    const { rerender } = render(<Choices label="Alt sekme" options={rungs} value="balanced" onChange={vi.fn()} />);
+    expect(screen.getByRole('radiogroup', { name: 'Alt sekme' })).not.toHaveClass('gk-choices--sm');
+    rerender(<Choices label="Alt sekme" options={rungs} value="balanced" onChange={vi.fn()} size="sm" />);
+    expect(screen.getByRole('radiogroup', { name: 'Alt sekme' })).toHaveClass('gk-choices', 'gk-choices--sm');
+  });
 });
 
 /** A setting that opens somewhere else, saying where it stands on its line (G1-f). */

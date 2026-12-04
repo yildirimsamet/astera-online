@@ -260,7 +260,7 @@ export function Slider({ label, value, max, onChange, readout, min = 0, step = 1
  * lit as an open tab is. A radio group, since choosing one is the whole act: it takes effect on
  * the press, and the arrows walk it with one stop for the Tab key.
  */
-export function Choices<T extends string>({ label, options, value, onChange, columns }: {
+export function Choices<T extends string>({ label, options, value, onChange, columns, size = 'md' }: {
   label: string;
   /** `spoken`: the plate's full name for a reader, where its face is a short word under a heading ("Haulers stay"). */
   options: readonly { id: T; label: string; spoken?: string }[];
@@ -268,6 +268,8 @@ export function Choices<T extends string>({ label, options, value, onChange, col
   onChange: (next: T) => void;
   /** Many answers (a report's seven reasons, C3) sit two to a row instead of one long row. */
   columns?: 2;
+  /** `sm`: a compact ~32 px segmented control under a main tab row (with a ≥ 40 px press area). */
+  size?: 'md' | 'sm';
 }) {
   const choose = (id: T): void => {
     if (id === value) return;
@@ -286,7 +288,8 @@ export function Choices<T extends string>({ label, options, value, onChange, col
   // A question not yet answered keeps its Tab stop on the first answer.
   const unanswered = !options.some((option) => option.id === value);
   return (
-    <div role="radiogroup" aria-label={label} className={`gk-tabs gk-choices${columns === 2 ? ' gk-choices--grid' : ''}`} {...OWN_SOUND}>
+    <div role="radiogroup" aria-label={label}
+      className={`gk-tabs gk-choices${columns === 2 ? ' gk-choices--grid' : ''}${size === 'sm' ? ' gk-choices--sm' : ''}`} {...OWN_SOUND}>
       {options.map((option, index) => (
         <ChoicePlate key={option.id} label={option.label} spoken={option.spoken} chosen={option.id === value} tabbable={option.id === value || (unanswered && index === 0)}
           onChoose={() => { choose(option.id); }} onKeyDown={walk} />

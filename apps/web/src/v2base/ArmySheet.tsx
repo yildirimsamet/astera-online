@@ -15,7 +15,7 @@ import { timeLeft } from './hudModel.js';
 import { refusalKey } from './names.js';
 import { shipFacts } from './shipInfo.js';
 import { ShipInfoSheet } from './ShipInfoSheet.js';
-import type { TechBranchGroup } from './techModel.js';
+import { keepSignedPercent, type TechBranchGroup } from './techModel.js';
 
 /**
  * THE ARMY (notebook §10.7, step 4.5). Four shelves: the Shipyard trains (a tap queues one ship,
@@ -128,7 +128,7 @@ export function ArmySheet({ view, tech = [], now, tab, held, onTab, onCommand, o
             )}
             {noLab ? <EmptyState art={itemArt('RESEARCH_LAB', 1)} title={t('base2.refuse.NO_LAB')} body="" /> : (
               <>
-                <Choices label={t('base2.army.tabs.LAB')} value={labSegment} onChange={setLabSegment}
+                <Choices size="sm" label={t('base2.army.tabs.LAB')} value={labSegment} onChange={setLabSegment}
                   options={LAB_SEGMENTS.map((id) => ({ id, label: t(`base2.tech.segments.${id}`) }))} />
                 {labSegment === 'SHIPS' ? (
                   <TileGrid>
@@ -163,7 +163,7 @@ export function ArmySheet({ view, tech = [], now, tab, held, onTab, onCommand, o
                                   : null;
                             return (
                               <ShopTile key={r.id} tile={`tech-${r.id}`} art={BRANCH_ART[r.branch]()} name={techName(r.id)}
-                                facts={[{ glyph: BRANCH_GLYPH[r.branch], label: t('base2.tech.effect'), value: t(`base2.tech.items.${r.id}.effect`, TECH_PARAMS[r.id]) }]}
+                                facts={[{ glyph: BRANCH_GLYPH[r.branch], label: t('base2.tech.effect'), value: keepSignedPercent(t(`base2.tech.items.${r.id}.effect`, TECH_PARAMS[r.id])) }]}
                                 locked={locked} cost={cost}
                                 onPress={() => { if (r.state === 'next') onCommand({ kind: 'RESEARCH_TECH', tech: r.id }); }} />
                             );

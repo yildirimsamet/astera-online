@@ -5163,6 +5163,34 @@ html:lang(ja) .gk-tab {
   font-size: var(--gk-t-floor);
   color: var(--gk-ink-2);
 }
+/* Small segmented control under a main tab row (U2): ~32 px visual bar, ≥ 40 px press area via ::after. */
+.gk-tabs.gk-choices--sm {
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--gk-r-sm);
+  border: 1px solid var(--gk-glass-edge);
+  background: var(--gk-glass-2);
+  overflow: visible;
+}
+.gk-choices--sm > .gk-tab {
+  min-height: 26px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 2px;
+  background: none;
+  font-size: var(--gk-t-floor);
+  letter-spacing: 0.04em;
+}
+.gk-choices--sm > .gk-tab::after {
+  content: '';
+  position: absolute;
+  inset: -8px 0;
+}
+.gk-choices--sm > .gk-tab[aria-checked='true'] {
+  color: var(--gk-ink);
+  background: linear-gradient(180deg, var(--gk-metal-1), var(--gk-metal-2));
+  box-shadow: inset 0 -2px 0 var(--gk-self);
+}
 /* a picture of the place beside its name, in its own tone */
 .gk-tab__glyph {
   display: inline-grid;
@@ -18705,7 +18733,7 @@ html[data-hud-stage="2"] [data-dock] {
 .gk-act__face .gk-glyph { width: 25px; height: 25px; }
 .gk-act__face img { width: 38px; height: 38px; object-fit: contain; }
 .gk-act__name { display: grid; align-items: center; min-height: 12px; font-family: var(--gk-font-display); font-weight: var(--gk-display-weight); font-stretch: var(--gk-display-stretch); font-size: var(--gk-t-floor); line-height: 1.05; letter-spacing: 0.03em; text-transform: uppercase; text-align: center; text-wrap: balance; }
-.gk-act__cost { position: absolute; left: 50%; top: -8px; width: max-content; padding: 0 5px; border-radius: var(--gk-r-sm); white-space: nowrap; background: var(--gk-outline); transform: translateX(-50%); }
+.gk-act__cost { position: absolute; left: 50%; top: -8px; display: flex; align-items: center; width: max-content; padding: 0 5px; border-radius: var(--gk-r-sm); white-space: nowrap; font-family: var(--gk-font-display); font-weight: var(--gk-display-weight); font-stretch: var(--gk-display-stretch); font-size: var(--gk-t-floor); line-height: 1.2; background: var(--gk-outline); transform: translateX(-50%); }
 .gk-act__cost .gk-cost { flex-wrap: nowrap; gap: 4px; font-size: var(--gk-t-floor); }
 .gk-act__cost .gk-cost__part img { width: 12px; height: 12px; }
 .gk-act__news { position: absolute; top: -3px; right: -3px; }

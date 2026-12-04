@@ -64,7 +64,7 @@ export const base2 = {
     row: "Reihe wählen",
     rowTitle: "{{count}} Stück · {{title}}",
     gateOn: "Zum Tor machen",
-    gateOff: "Tor schließen",
+    gateOff: "Zur Mauer",
     gateNote: "Tore {{used}}/{{limit}}: deine Flotte fliegt durch, Gegner müssen es zerstören",
     level: "Stufe {{level}}",
     upgrade: "Ausbauen",

@@ -18,7 +18,13 @@ import { beginBattle, scoutSession } from '../src/v2base/liveRaid.js';
 import { replaySession } from '../src/v2base/replay.js';
 import { resourceView } from '../src/v2base/resourceModel.js';
 import { shopEntries } from '../src/v2base/shopModel.js';
-import { techBranches } from '../src/v2base/techModel.js';
+import { keepSignedPercent, techBranches } from '../src/v2base/techModel.js';
+import { base2 as deBase2 } from '../src/i18n/locales/de/base2.js';
+import { base2 as enBase2 } from '../src/i18n/locales/en/base2.js';
+import { base2 as esBase2 } from '../src/i18n/locales/es/base2.js';
+import { base2 as frBase2 } from '../src/i18n/locales/fr/base2.js';
+import { base2 as jaBase2 } from '../src/i18n/locales/ja/base2.js';
+import { base2 as trBase2 } from '../src/i18n/locales/tr/base2.js';
 import { planetView } from './fixtures.js';
 
 const T0 = Date.UTC(2026, 11, 3);
@@ -79,6 +85,20 @@ describe('techModel', () => {
     const first = techBranches(doc, T0)[0]!.steps[0]!;
     expect(first).toMatchObject({ id: 'RICH_HEARTHS', state: 'next', refusal: null, lockReason: null });
   });
+
+  it('joins signed and spaced percentages so they never break across lines in any locale (U2)', () => {
+    expect(keepSignedPercent('İnşa süresi −%20')).toBe('İnşa süresi −\u2060%\u206020');
+    expect(keepSignedPercent('Üretim +%10')).toBe('Üretim +\u2060%\u206010');
+    expect(keepSignedPercent('Build time −20%')).toBe('Build time −\u206020\u2060%');
+    expect(keepSignedPercent('Bauzeit −20 %')).toBe('Bauzeit −\u206020\u00A0%');
+    for (const locale of [enBase2, trBase2, deBase2, esBase2, frBase2, jaBase2]) {
+      for (const item of Object.values(locale.tech.items)) {
+        const rendered = keepSignedPercent(item.effect.replace('{{pct}}', '20').replace('{{minutes}}', '5'));
+        expect(rendered).not.toMatch(/[+\-−]%?\d/);
+        expect(rendered).not.toMatch(/\d %/);
+      }
+    }
+  });
 });
 
 describe('ArmySheet LAB segment and FINISH_RESEARCH', () => {
@@ -90,9 +110,13 @@ describe('ArmySheet LAB segment and FINISH_RESEARCH', () => {
         held={{ alloy: 200_000, crystal: 200_000, deuterium: 500, gem: 500 }}
         onTab={() => undefined} onCommand={onCommand} onClose={() => undefined} />,
     );
+    // Second tab row uses the kit's small segmented control (U2).
+    expect(screen.getByRole('radiogroup', { name: 'Research' })).toHaveClass('gk-choices--sm');
+    expect(screen.getByRole('tablist')).not.toHaveClass('gk-choices--sm');
     fireEvent.click(screen.getByRole('radio', { name: 'Specialisation' }));
     expect(screen.getByText('Producer')).toBeInTheDocument();
     expect(screen.getByText('Scout')).toBeInTheDocument();
+    expect(document.querySelector('[data-tile="tech-MASTER_DRONES"]')?.textContent).toContain('−\u206010\u2060%');
     fireEvent.click(screen.getByRole('button', { name: /^Rich Hearths/i }));
     expect(onCommand).toHaveBeenCalledWith({ kind: 'RESEARCH_TECH', tech: 'RICH_HEARTHS' });
   });

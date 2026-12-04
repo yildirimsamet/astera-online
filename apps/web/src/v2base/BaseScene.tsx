@@ -7,7 +7,7 @@ import { whenIdle } from '../lib/idle.js';
 import { texturesOf } from './warm.js';
 import { groupByNode, phaseOf, reachOf, type SceneItem } from './baseView.js';
 import { CameraRig, type Focus, type Hands } from './CameraRig.js';
-import { KIT_FX } from './kitModels.js';
+import { KIT_FX, modelNode } from './kitModels.js';
 import { Footprint, HomeGrid, MARK, Reach } from './FlatMarks.js';
 import { EdgeLamps, FieldPlates, GroundPlane, LAYER } from './Ground.js';
 import type { Motion } from './machines.js';
@@ -16,7 +16,7 @@ import { lookOf, roofOf } from './spriteModel.js';
 import { borderRocks, rockQuads } from './terrain.js';
 import { ATLAS, BASE_KIT, isMesh, meshopt } from './useKitMesh.js';
 import { WallField } from './WallField.js';
-import { wallPosts } from './wallModel.js';
+import { wallPostSpots, wallPosts } from './wallModel.js';
 
 /**
  * THE 3D BASE (owner 2026-12-02: tilted orthographic camera, Synty kit). The camera looks down
@@ -68,11 +68,18 @@ export function BaseScene({ items, selected = null, alsoSelected = [], flagged =
   const hand = useRef(hands);
   useLayoutEffect(() => { hand.current = hands; }, [hands]);
   // What is painted, and what still stands as a model until its painting is made.
-  // A line of walls stands on the posts at its ends; a chosen piece shows its own.
+  // A line of walls stands on the posts at its ends; a gate stands on two edge posts, none in the middle.
   const [painted, models] = useMemo(() => {
     const posts = wallPosts(items);
-    const bare = (i: SceneItem) => i.kind === 'WALL' && !i.ruin && !posts.has(i.id) && i.id !== selected?.id;
-    return [items.filter((i) => lookOf(i) && !bare(i)), items.filter((i) => !lookOf(i))];
+    const bare = (i: SceneItem) => i.kind === 'WALL' && !i.ruin && (i.gate === true || (!posts.has(i.id) && i.id !== selected?.id));
+    const gatePosts: SceneItem[] = wallPostSpots(items)
+      .filter((p) => p.gate)
+      .map((p) => ({
+        id: p.id, kind: 'WALL', type: 'ENERGY_WALL', node: modelNode('ENERGY_WALL', p.level),
+        level: p.level, x: 0, y: 0, size: 1, wx: p.wx, wz: p.wz, yaw: 0,
+        ...(p.dark ? { dark: true } : {}),
+      }));
+    return [[...items.filter((i) => lookOf(i) && !bare(i)), ...gatePosts], items.filter((i) => !lookOf(i))];
   }, [items, selected?.id]);
   const [lifted, modelsHeld] = useMemo(() => [held.filter((i) => lookOf(i)), held.filter((i) => !lookOf(i))], [held]);
   return (

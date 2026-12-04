@@ -36,6 +36,18 @@ export interface TechBranchGroup {
 const labLevel = (doc: BaseDoc): number =>
   Math.max(0, ...doc.econ.buildings.filter((b) => b.type === 'RESEARCH_LAB').map((b) => b.level));
 
+const WJ = '\u2060';
+const NBSP = '\u00A0';
+
+/** Keeps a signed or spaced percentage (e.g. "−%20", "+10%", "−20 %") on one line in every locale. */
+export function keepSignedPercent(text: string): string {
+  return text
+    .replace(/([+\-−])(?=%?\d)/g, `$1${WJ}`)
+    .replace(/%(?=\d)/g, `%${WJ}`)
+    .replace(/(\d) (?=%)/g, `$1${NBSP}`)
+    .replace(/(\d)(?=%)/g, `$1${WJ}`);
+}
+
 /** `doc` must be settled to `now`. */
 export function techBranches(doc: BaseDoc, now: number): TechBranchGroup[] {
   const lab = labLevel(doc);
