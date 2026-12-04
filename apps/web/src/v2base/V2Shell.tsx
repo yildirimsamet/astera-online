@@ -39,7 +39,7 @@ import { maskAt } from './SpriteLayer.js';
 import { spriteLive } from './spriteLive.js';
 import type { Ghost } from './BaseScene.js';
 import { nearestTile, reachOf, sceneItems, type SceneItem } from './baseView.js';
-import { cardOf, rowCardOf, wallRow } from './cardModel.js';
+import { cardOf, clearRow, rowCardOf, selectItem, toggleRowSelection, wallRow, type Selection } from './cardModel.js';
 import { draftMoves, editedDoc, layoutTrouble, type Draft } from './editModel.js';
 import { itemKey, refusalKey } from './names.js';
 import { BuilderSheet } from './BuilderSheet.js';
@@ -118,10 +118,9 @@ export function V2Shell({ shown, story, onStory, onGalaxy, onHands }: {
   }, [shown, wake, now]);
   const moment = data ? layoutMoment(data.doc, now) : 0;
   const baseItems = useMemo(() => (data ? sceneItems(layoutOf(settleDoc(data.doc, moment))) : []), [data, moment]);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selection, setSelection] = useState<Selection>(null);
   /** The thing just tapped, and when: it hops. */
   const [picked, setPicked] = useState<{ id: string; at: number } | null>(null);
-  const [row, setRow] = useState<{ of: string; ids: string[]; axis: 'x' | 'y' } | null>(null);
   /** The layout editor's moves, on the phone until saved; null while not editing (comparison row 20). */
   const [draft, setDraft] = useState<Draft | null>(null);
   const [shopOpen, setShopOpen] = useState(false);
@@ -178,7 +177,7 @@ export function V2Shell({ shown, story, onStory, onGalaxy, onHands }: {
     if (shown) { if (!came.current) void refetch(); came.current = true; return; }
     came.current = false;
     carried.current = null;
-    for (const clear of [setSelectedId, setPicked, setRow, setDraft, setArmyTab, setArming, setPlacing, setCarried, setRaising, setFinishing, onStory, setFocus, setInfo, setRefusal]) clear(null);
+    for (const clear of [setSelection, setPicked, setDraft, setArmyTab, setArming, setPlacing, setCarried, setRaising, setFinishing, onStory, setFocus, setInfo, setRefusal]) clear(null);
     for (const close of [setShopOpen, setBuildersOpen, setRaidOpen, setLogOpen, setPracticing]) close(false);
   }, [shown, refetch, onStory]);
   useEffect(() => {
@@ -238,19 +237,18 @@ export function V2Shell({ shown, story, onStory, onGalaxy, onHands }: {
     const item = items.find((i) => i.id === id);
     if (!item) return;
     setBuildersOpen(false);
-    setSelectedId(id);
+    setSelection(selectItem(id));
     setFocus({ x: item.wx, z: item.wz });
   };
-  // A row of walls chosen from the tapped wall's card: it stands while that wall stays chosen.
-  const rowNow = row?.of === selectedId ? row : null;
+  const selectedId = selection?.id ?? null;
+  const rowNow = selection?.kind === 'row' ? selection : null;
   const card = selectedId === null ? null : rowNow ? rowCardOf(settled, selectedId, rowNow.ids, now) : cardOf(settled, selectedId, now);
   const rowItems = rowNow ? items.filter((i) => rowNow.ids.includes(i.id) && i.id !== selectedId) : [];
-  // A lone wall has no row; a row turns only onto a line longer than the wall itself.
-  const lineOf = selectedId === null ? null : wallRow(settled, selectedId, null);
+  // A lone wall has no row; a row turns onto a perpendicular line longer than 1, or cancels back to single.
+  const lineOf = selectedId === null ? null : wallRow(field, selectedId, null);
   const chooseRow = () => {
-    if (selectedId === null) return;
-    const next = wallRow(settled, selectedId, rowNow ? (rowNow.axis === 'x' ? 'y' : 'x') : null);
-    if (next && next.ids.length > 1) { haptic('tap'); setRow({ of: selectedId, ...next }); }
+    const next = toggleRowSelection(field, selection);
+    if (next !== selection) { haptic('tap'); setSelection(next); }
   };
   const selected = card ? items.find((i) => i.id === card.id) ?? null : null;
   const live = spriteLive(settled, machines, now);
@@ -265,7 +263,7 @@ export function V2Shell({ shown, story, onStory, onGalaxy, onHands }: {
     left: items.filter((i) => carriedIds.has(i.id)),
   } : null;
   const standing = carry ? items.filter((i) => !carriedIds.has(i.id)) : items;
-  const leave = () => { haptic('warp'); playSound('warp'); setSelectedId(null); onGalaxy(); };
+  const leave = () => { haptic('warp'); playSound('warp'); setSelection(null); onGalaxy(); };
   const tileOf = (at: Point) => nearestTile(at.wx, at.wz);
   /** A finger on one of these: on its picture, or (a thing of one tile) within reach of it. */
   const onAny = (list: readonly SceneItem[], at: Point): boolean =>
@@ -275,8 +273,8 @@ export function V2Shell({ shown, story, onStory, onGalaxy, onHands }: {
     ...(placing || carry || draft ? {} : { away: leave }),
     tap: (at) => {
       if (placing) return;
-      // Let go where it does not fit and left: a tap elsewhere puts it back.
-      if (carried.current) { setCarry(null); playSound('tap'); if (onAny(held, at)) return; }
+      // Let go where it does not fit and left: a tap elsewhere puts it back and clears any row selection.
+      if (carried.current) { setCarry(null); setSelection(clearRow); playSound('tap'); if (onAny(held, at)) return; }
       const hit = pickItem(items, at.wx, at.wz, maskAt);
       if (hit) {
         playSound('tap');
@@ -285,7 +283,7 @@ export function V2Shell({ shown, story, onStory, onGalaxy, onHands }: {
         const mark = draft ? undefined : marks.get(hit.id);
         if (mark?.kind === 'collect') collectAll(mark.resource, new DOMRect(at.sx - 12, at.sy - 12, 24, 24));
       }
-      setSelectedId(hit?.id ?? null);
+      setSelection(selectItem(hit?.id ?? null));
     },
     grip: (at) => onAny(ghost ? ghost.items : chosen, at),
     grab: (at) => {
@@ -303,7 +301,7 @@ export function V2Shell({ shown, story, onStory, onGalaxy, onHands }: {
       if (!hit) return;
       haptic('commit');
       playSound('tap');
-      setSelectedId(hit.id);
+      setSelection(selectItem(hit.id));
       setCarry(beginCarry([hit.id], tileOf(at)));
     },
     drag: (at) => {
@@ -328,14 +326,16 @@ export function V2Shell({ shown, story, onStory, onGalaxy, onHands }: {
       if (draft) {
         setDraft({ ...draft, ...Object.fromEntries(carriedAt(field, c).map((m) => [m.id, { x: m.x, y: m.y }])) });
         setCarry(null);
+        setSelection(clearRow);
         landed();
         return;
       }
       const cmd = carryCommand(field, c);
       if (cmd) {
         setCarry(null);
+        setSelection(clearRow);
         if (send(cmd)) { playSound('weld'); haptic('commit'); landed(); }
-      } else if (carryFits(field, c)) setCarry(null);
+      } else if (carryFits(field, c)) { setCarry(null); setSelection(clearRow); }
       else { playSound('refuse'); haptic('warn'); }
     },
   };
@@ -343,7 +343,7 @@ export function V2Shell({ shown, story, onStory, onGalaxy, onHands }: {
     setShopOpen(false);
     const spot = freeSpot(settled, type);
     if (!spot) { onRefused({ code: 'BAD_PLACE' }); return; }
-    setSelectedId(null);
+    setSelection(null);
     setPlacing({ type, ...spot });
     setFocus({ x: spot.x + footprintOf(type) / 2 - GRID.size / 2, z: spot.y + footprintOf(type) / 2 - GRID.size / 2 });
   };
@@ -396,7 +396,7 @@ export function V2Shell({ shown, story, onStory, onGalaxy, onHands }: {
     if (moves.length > 0 && !send({ kind: 'LAYOUT', moves })) return;
     if (moves.length > 0) playSound('weld');
     setDraft(null);
-    setSelectedId(null);
+    setSelection(null);
   };
   const shelf = card ? OPENS[card.type] : undefined;
   const opens = shelf ? { label: t(`base2.army.tabs.${shelf.tab}`), art: shelf.art }
@@ -466,7 +466,7 @@ export function V2Shell({ shown, story, onStory, onGalaxy, onHands }: {
         </div>
       )}
       {siren}
-      {calm && raidClock && <div className="v2-base__raid" data-under={alarm !== null}>{raidClock}</div>}
+      {calm && raidClock && <div className="v2-base__raid" data-scene-tap="" data-under={alarm !== null}>{raidClock}</div>}
       {calm && !alarm && lesson && (
         <div className="v2-base__alarm">
           <Banner variant="strip" tone="info" glyph="help" title={t(`base2.tutorial.${lesson}`)}
@@ -496,7 +496,7 @@ export function V2Shell({ shown, story, onStory, onGalaxy, onHands }: {
           <RoundButton art={V2_ART.layout} label={t('base2.edit.open')} onPress={() => {
             // Owner 2026-12-03: an enemy in orbit locks the layout; the base says so at the press, not at the save.
             if (layoutLocked(raids)) { onRefused({ code: 'ENEMY_IN_ORBIT' }); return; }
-            setSelectedId(null); setDraft({});
+            setSelection(null); setDraft({});
           }} />
           <ActionTile size="corner" art={V2_ART.build} tone="action" label={t('base2.shop.open')} news={news}
             {...(news > 0 ? { spoken: `${t('base2.shop.open')} · ${t('base2.shop.news', { count: news })}` } : {})} onPress={() => { setShopOpen(true); }} />
@@ -522,7 +522,7 @@ export function V2Shell({ shown, story, onStory, onGalaxy, onHands }: {
                 {t('base2.edit.save', { count: moved })}
               </GameButton>
             ) } : {})}
-            onDismiss={() => { setDraft(null); }} dismissLabel={t('base2.edit.cancel')} />
+            onDismiss={() => { setDraft(null); setSelection(null); }} dismissLabel={t('base2.edit.cancel')} />
         </div>
       )}
       {card && !placing && !draft && (

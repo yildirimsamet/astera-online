@@ -26,8 +26,8 @@ export function UnknownSignals({ signals, focusedId, onSelect }: {
       <Html center zIndexRange={[9, 9]} style={{ pointerEvents: 'none' }}>
         <div className={`unknown-signal-marker ${state.phase === 'open' ? 'unknown-signal-pulse' : ''} ${state.phase === 'flash' ? 'unknown-signal-flash' : ''}`}
           style={{ opacity: state.opacity }} data-unknown-signal-marker={signal.id}>
-          <button type="button" aria-label={t('unknownSignal.readSignal')} className="unknown-signal-hit"
-            onPointerDown={event => { event.stopPropagation(); }} onClick={event => { event.stopPropagation(); markHit(); onSelect(signal.id); }}>
+          <button type="button" data-scene-tap="" aria-label={t('unknownSignal.readSignal')} className="unknown-signal-hit"
+            onClick={event => { event.stopPropagation(); markHit(); onSelect(signal.id); }}>
             <svg viewBox="0 0 48 48" fill="none" aria-hidden="true" className="size-12 text-v2-crystal">
               <circle cx="24" cy="24" r="2.3" fill="currentColor" />
               {[0, 1, 2].map(i => <circle key={i} cx="24" cy="24" r="7" className="unknown-signal-wave" style={{ animationDelay: `${String(-i * 1.6 / 3)}s` }} stroke="currentColor" strokeWidth=".8" />)}

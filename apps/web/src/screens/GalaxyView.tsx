@@ -1672,6 +1672,7 @@ export function GalaxyView({
         moons={galaxy.data?.moons}
         moonWarps={moonWarps}
         onSelectMoon={(planetId) => {
+          if (onBase) return;
           const mine = new Set(galaxy.data?.you.planetIds ?? [galaxy.data?.you.planetId]);
           if (mine.has(planetId)) {
             if (planetId !== activePlanetId) selectPlanet(planetId);
@@ -1714,8 +1715,9 @@ export function GalaxyView({
         aegisLevel={planet.data?.instruments.AEGIS ?? 0}
         parkedShip={park}
         homewardShip={homeward}
-        onOpenShip={() => { onPanel('ship'); }}
+        onOpenShip={() => { if (!onBase) onPanel('ship'); }}
         onOpenCommander={(node) => {
+          if (onBase) return;
           if (node.controllerPlayerId !== undefined) setLegacyOf({ playerId: node.controllerPlayerId, name: node.owner });
         }}
         {...(season.data ? { seasonStart: season.data.startsAt } : { seasonStart: undefined })}
@@ -1724,7 +1726,11 @@ export function GalaxyView({
         onReady={onReady}
         openingDataReady={dataSettled}
         openingCovered={covered}
-        onFocus={heldRocks ? (target) => { if (target?.kind === 'asteroid') haptic('warn'); else onFocus(target); } : onFocus}
+        onFocus={(target) => {
+          if (onBase) return;
+          if (heldRocks && target?.kind === 'asteroid') haptic('warn');
+          else onFocus(target);
+        }}
         homeSignal={homeSignal}
         centerSignal={centerSignal}
         openingHome={openingHome}
@@ -3009,8 +3015,8 @@ export function GalaxyView({
         A WON PIECE IS SHOWN ONCE, WITH CEREMONY — but never over a sheet, a selection, the
         opening cover or a lesson: it waits until the galaxy is the player's again.
       */}
-      <LegacyRevealHost ready={showGuidance && !covered && panel === null && focus === null && legacyOf === null} />
-      {legacyOf && (
+      <LegacyRevealHost ready={showGuidance && !onBase && !covered && panel === null && focus === null && legacyOf === null} />
+      {!onBase && legacyOf && (
         <CommanderLegacy key={legacyOf.playerId} source={{ kind: 'player', playerId: legacyOf.playerId }} name={legacyOf.name}
           onClose={() => { setLegacyOf(null); }} />
       )}

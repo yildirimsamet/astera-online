@@ -779,8 +779,8 @@ export function SiteTag(props: SiteTagProps) {
     }
     case 'collect':
       return (
-        <button type="button" className="gk-site gk-site--collect" aria-label={props.label} {...(props.full ? { 'data-full': '' } : {})} data-resource={props.resource}
-          onPointerDown={(e) => { e.stopPropagation(); }} onClick={props.onPress}>
+        <button type="button" className="gk-site gk-site--collect" data-scene-tap="" aria-label={props.label} {...(props.full ? { 'data-full': '' } : {})} data-resource={props.resource}
+          onClick={props.onPress}>
           <span className="gk-site__coin"><img src={COST_ART[props.resource]} alt="" draggable={false} /></span>
         </button>
       );

@@ -894,8 +894,9 @@ export function GalaxyCanvas({
    */
   const focusKey = useMemo(() => focusIdentity(focus), [focus]);
 
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
   useEffect(() => installTapGuard(), []);
-  useEffect(() => installCommanderNameTap(), []);
+  useEffect(() => installCommanderNameTap(() => canvasRef.current), []);
 
   /**
    * WHAT THIS DEVICE SPENDS PER PIXEL. See `lib/quality.ts` for the whole argument.
@@ -999,6 +1000,7 @@ export function GalaxyCanvas({
           A LOST CONTEXT IS ROUTINE ON A PHONE AND USED TO BE A CRASH. Nothing in
           this app listened for it; `gpuContext.ts` carries the whole account.
         */
+        canvasRef.current = gl.domElement;
         gpu.watch(gl.domElement);
         guardCompileAsync(gl);
       }}

@@ -142,6 +142,10 @@
   --gk-s6: 22px;
   /* every screen edge (owner 2026-11-12, standard 2.7; ×0.9 on 2026-11-17): a deliberate tightness */
   --gk-gutter: 11px;
+  /* right-hand shared HUD tool column (2 × 40 px keys + 2 px gap): base strips and toasts clear this width */
+  --gk-hudtools-key: 40px;
+  --gk-hudtools-gap: 2px;
+  --gk-hudtools-w: calc(var(--gk-hudtools-key) * 2 + var(--gk-hudtools-gap));
 
   /* shape */
   --gk-r-sm: 3px;

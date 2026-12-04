@@ -164,4 +164,29 @@ describe('v2 base gestures', () => {
     g.down(1, 10, 10, 100, true);
     expect(kinds(g.move(1, 60, 10, 120))).toEqual(['pan']);
   });
+
+  it('a clean tap on a floating scene badge fires badgeTap and never taps the ground', () => {
+    const g = make({ badge: () => true, grip: () => true, lift: () => true, stream: () => true });
+    expect(g.down(1, 40, 40, 0)).toEqual([]);
+    expect(g.move(1, 43, 42, 20)).toEqual([]);
+    expect(g.tick(600)).toEqual([]);
+    expect(g.up(1, 43, 42, 620)).toEqual([{ kind: 'badgeTap', x: 40, y: 40 }]);
+  });
+
+  it('a drag starting on a floating scene badge pans the camera and never fires badgeTap or grabs', () => {
+    const g = make({ badge: () => true, grip: () => true, lift: () => true, stream: () => true });
+    g.down(1, 40, 40, 0);
+    expect(g.move(1, 55, 40, 16)).toEqual([{ kind: 'pan', dx: 0, dy: 0 }]);
+    expect(g.move(1, 80, 45, 32)).toEqual([{ kind: 'pan', dx: 25, dy: 5 }]);
+    expect(kinds(g.up(1, 80, 45, 40))).toEqual(['fling']);
+  });
+
+  it('a pinch starting on a floating scene badge zooms and never fires badgeTap', () => {
+    const g = make({ badge: () => true });
+    g.down(1, 40, 40, 0);
+    g.down(2, 140, 40, 10);
+    expect(kinds(g.move(2, 200, 40, 30))).toEqual(['pinch']);
+    expect(g.up(1, 40, 40, 50)).toEqual([]);
+    expect(g.up(2, 200, 40, 200)).toEqual([]);
+  });
 });

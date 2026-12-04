@@ -59,7 +59,7 @@ export function PracticeRaidScreen({ session = practiceSession, onDone }: { sess
       {!over && (
         <BattleHud tray={trayOf(live)} selected={live.selected} onSelect={(ship) => { selectShip(live, ship); setFrame((n) => n + 1); }} word={word}
           clock={score ? { label: t('base2.live.ends'), value: countdown(score.secondsLeft * 1000) } : null}
-          score={score} haul={null} hint={begun ? null : t('base2.live.scoutHint')}
+          score={score} haul={null} hint={null}
           out={begun ? { label: t('base2.live.end'), ask: true, onOut: () => { endBattle(live); setOver(true); } }
             : { label: t('base2.live.retreat'), ask: false, onOut: onDone }} />
       )}

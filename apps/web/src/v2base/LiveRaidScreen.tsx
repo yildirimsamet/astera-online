@@ -196,7 +196,7 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
           clock={{ label: t(phase === 'SCOUT' ? 'base2.live.starts' : 'base2.live.ends'),
             value: phase === 'SCOUT' ? countdown(scoutLeft * 1000) : score ? countdown(score.secondsLeft * 1000) : '…' }}
           score={score} haul={loot ? { title: t(s.siege ? 'base2.live.loot' : 'base2.live.offer'), amounts: loot } : null}
-          hint={phase !== 'SCOUT' ? null : t(s.silenced ? 'base2.live.silenced' : 'base2.live.scoutHint')}
+          hint={phase === 'SCOUT' && s.silenced ? t('base2.live.silenced') : null}
           out={phase === 'SCOUT' ? { label: t('base2.live.retreat'), ask: false, onOut: retreat }
             : phase === 'LIVE' ? { label: t('base2.live.end'), ask: true, onOut: () => { void finish(); } } : null} />
       )}

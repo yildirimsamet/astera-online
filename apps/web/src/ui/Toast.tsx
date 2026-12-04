@@ -105,6 +105,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {children}
       {message && (
         <div
+          data-toast-host=""
           role="status"
           aria-live={message.tone === 'error' ? 'assertive' : 'polite'}
           /**

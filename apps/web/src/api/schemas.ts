@@ -1,4 +1,4 @@
-import { COSMETIC_IDS, COSMETIC_CATEGORIES, SHIP_SKIN_IDS, STARTER_FEATURES, isMissionPace, honorBenefits, VACATION_BLOCK_REASONS } from '@astera/rules';
+import { BOOST_PACES, COSMETIC_IDS, COSMETIC_CATEGORIES, SHIP_SKIN_IDS, STARTER_FEATURES, isMissionPace, honorBenefits, VACATION_BLOCK_REASONS } from '@astera/rules';
 import { z } from 'zod';
 import { vesselSchema, vesselStandingSchema } from './starterSchemas.js';
 import { tolerantList } from './tolerantList.js';
@@ -3130,7 +3130,7 @@ const pendingThread = z.object({
    * pace that went out: survivors fly home as slowly as they flew. Absent on an inbound
    * attack and on any server that predates the field.
    */
-  pace: z.number().positive().max(1).optional(),
+  pace: z.number().positive().max(BOOST_PACES[0]).optional(),
   /**
    * THE CONTACT ON THE DISC THIS WARNING IS ABOUT. `incoming` ONLY. D162.
    *

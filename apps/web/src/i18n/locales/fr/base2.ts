@@ -316,7 +316,6 @@ export const base2 = {
     offer: "À prendre",
     attack: "Attaquer",
     scout: "Reconnaissance",
-    scoutHint: "Choisis un vaisseau, puis touche un endroit qui n’est pas rouge",
     silenced: "IEM : défenses et barrière muettes",
     battle: "Combat",
     end: "Finir le combat",

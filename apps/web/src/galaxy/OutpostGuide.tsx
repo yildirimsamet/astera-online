@@ -70,9 +70,9 @@ export function OutpostGuides({ nodes, elements, locks, onSelect }: { nodes: rea
       aria-label={t('starter.outpostGuide', { name: node.name })}
       data-outpost-guide={node.id}
       data-scene-mark=""
+      data-scene-tap=""
       className="outpost-guide text-v2-warn"
       style={{ transform: 'translate3d(-9999px,-9999px,0)' }}
-      onPointerDown={event => { event.stopPropagation(); }}
       onClick={event => { event.stopPropagation(); markHit(); haptic('tap'); onSelect(node.id); }}
     >
       <span aria-hidden="true" className="outpost-guide-mark">

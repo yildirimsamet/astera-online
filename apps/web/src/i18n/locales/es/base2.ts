@@ -316,7 +316,6 @@ export const base2 = {
     offer: "Disponible",
     attack: "Atacar",
     scout: "Explorar",
-    scoutHint: "Elige una nave y toca un lugar que no esté en rojo",
     silenced: "PEM: defensas y barrera en silencio",
     battle: "Batalla",
     end: "Terminar batalla",

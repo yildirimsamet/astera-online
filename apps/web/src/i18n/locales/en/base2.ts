@@ -317,7 +317,6 @@ export const base2 = {
     offer: "Up for grabs",
     attack: "Attack",
     scout: "Scout",
-    scoutHint: "Choose a ship, then tap anywhere not red",
     silenced: "EMP: defenses and barrier are silent",
     battle: "Battle",
     end: "End battle",

@@ -21,10 +21,9 @@ export function UnknownSignalGuide({ signals, element, onSelect }: GuideProps & 
   const now = useNow();
   const signal = signals.find(row => row.status === 'open' && row.expiresAt.getTime() > now);
   if (!signal) return null;
-  return <button ref={element} type="button" aria-label={t('unknownSignal.readSignal')} title={t('unknownSignal.title')}
+  return <button ref={element} type="button" data-scene-tap="" aria-label={t('unknownSignal.readSignal')} title={t('unknownSignal.title')}
     data-unknown-signal-guide={signal.id} className="unknown-signal-guide text-v2-crystal"
     style={{ transform: 'translate3d(-9999px,-9999px,0)' }}
-    onPointerDown={event => { event.stopPropagation(); }}
     onClick={event => { event.stopPropagation(); markHit(); onSelect(signal.id); }}>
     <span className="unknown-signal-guide-bearing">
       <svg viewBox="0 0 48 48" fill="none" aria-hidden="true" className="unknown-signal-guide-glyph">

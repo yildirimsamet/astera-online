@@ -2,6 +2,7 @@ import { OrthographicCamera } from '@react-three/drei';
 import { useFrame, useThree } from '@react-three/fiber';
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { findSceneTap } from '../lib/sceneTap.js';
 import { AWAY_AT, groundAt, panned, pinched, pullAway, type View } from './cameraView.js';
 import { Gestures, type Gesture } from './gestures.js';
 import { glide, tagScale, viewClamp, viewHalf, zoomRange } from './terrain.js';
@@ -95,17 +96,31 @@ export const CameraRig = memo(function CameraRig({ focus = null, hands, awake = 
     return { ...groundAt(view.current, get().size, p.x, p.y), sx: x, sy: y };
   }, [get, local]);
 
+  const badgeScope = useCallback((): ParentNode | null => {
+    const pane = get().gl.domElement.parentElement;
+    return pane?.closest('.v2-base') ?? pane;
+  }, [get]);
+
   const gestures = useMemo(() => new Gestures({
     grip: (x, y) => hands.current.grip?.(ground(x, y)) ?? false,
     stream: () => hands.current.stream !== undefined,
     lift: (x, y) => hands.current.liftable?.(ground(x, y)) ?? false,
-  }), [hands, ground]);
+    badge: (x, y) => {
+      const root = badgeScope();
+      return root !== null && findSceneTap(root, x, y) !== null;
+    },
+  }), [hands, ground, badgeScope]);
 
   const act = useCallback((list: readonly Gesture[]) => {
     const h = hands.current;
     for (const g of list) {
       switch (g.kind) {
         case 'tap': h.tap?.(ground(g.x, g.y)); break;
+        case 'badgeTap': {
+          const root = badgeScope();
+          if (root) findSceneTap(root, g.x, g.y)?.click();
+          break;
+        }
         case 'pan': show(panned(view.current, g.dx, g.dy)); break;
         case 'fling': fling.current = { vx: g.vx, vy: g.vy }; break;
         case 'pinch': {
@@ -125,7 +140,7 @@ export const CameraRig = memo(function CameraRig({ focus = null, hands, awake = 
         case 'streamEnd': break;
       }
     }
-  }, [hands, ground, show, local, get]);
+  }, [hands, ground, show, local, get, badgeScope]);
 
   useEffect(() => {
     const pane = get().gl.domElement.parentElement;

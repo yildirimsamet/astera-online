@@ -152,4 +152,32 @@ describe('a launch racing a read that is already in the air', () => {
       expect(client.getQueryData<PlanetView>(keys.planet)?.buildings.CORE).toBe(7);
     });
   });
+
+  it('restores and resyncs the fleet in the cache when a launch fails', async () => {
+    const home = planetView({ fleet: { SWARM: 10 }, fleetCombatReady: { SWARM: 10 } });
+    client.setQueryData(keys.planet, home);
+    client.setQueryData(keys.pending, { pending: [] });
+    client.setQueryData(keys.v2Base, { doc: {}, serverNow: 0 });
+    client.setQueryData(keys.v2Raids, []);
+    const invalidated = vi.spyOn(client, 'invalidateQueries');
+
+    launch.mockRejectedValue(new Error('INSUFFICIENT_FUEL'));
+
+    const { result } = renderHook(() => useLaunch(), { wrapper });
+    act(() => {
+      result.current.mutate({ targetPlanetId: 'p2', fleet: { SWARM: 10 }, pace: 1.5 });
+    });
+
+    await waitFor(() => {
+      expect(result.current.isError).toBe(true);
+    });
+
+    expect(client.getQueryData<PlanetView>(keys.planet)?.fleet.SWARM).toBe(10);
+    expect(drawn()).toHaveLength(0);
+    const keysInvalidated = invalidated.mock.calls.map(([arg]) => arg?.queryKey);
+    expect(keysInvalidated).toContainEqual(keys.planet);
+    expect(keysInvalidated).toContainEqual(keys.pending);
+    expect(keysInvalidated).toContainEqual(keys.v2Base);
+    expect(keysInvalidated).toContainEqual(keys.v2Raids);
+  });
 });

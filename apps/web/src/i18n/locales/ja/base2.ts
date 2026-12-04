@@ -316,7 +316,6 @@ export const base2 = {
     offer: "獲得可能",
     attack: "攻撃",
     scout: "偵察",
-    scoutHint: "艦を選び、赤くない場所をタップ",
     silenced: "EMP：防衛とバリアが沈黙中",
     battle: "戦闘",
     end: "戦闘を終える",

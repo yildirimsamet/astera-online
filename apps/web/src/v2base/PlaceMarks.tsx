@@ -12,8 +12,8 @@ export function PlaceMarks({ item, fits, onConfirm, onCancel }: { item: SceneIte
   return (
     <Html pointerEvents="none" style={UNTOUCHED} position={[item.wx, roofOf(item), item.wz]} zIndexRange={[4, 3]}>
       <div className="v2-place">
-        <RoundButton glyph="close" tone="danger" label={t('base2.place.cancel')} onPress={onCancel} />
-        <RoundButton glyph="check" tone={fits ? 'good' : 'steel'} label={fits ? t('base2.place.confirm') : t('base2.refuse.BAD_PLACE')} onPress={onConfirm} />
+        <span data-scene-tap=""><RoundButton glyph="close" tone="danger" label={t('base2.place.cancel')} onPress={onCancel} /></span>
+        <span data-scene-tap=""><RoundButton glyph="check" tone={fits ? 'good' : 'steel'} label={fits ? t('base2.place.confirm') : t('base2.refuse.BAD_PLACE')} onPress={onConfirm} /></span>
       </div>
     </Html>
   );

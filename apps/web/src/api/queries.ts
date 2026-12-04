@@ -2731,8 +2731,19 @@ export function useLaunch() {
         client.cancelQueries({ queryKey: keys.pending }),
       ]);
       client.setQueryData(keys.pending, { pending: result.pending });
-      // The commander ship may have left with it (Y9).
-      invalidate(keys.galaxy, keys.intel, keys.rewards, keys.dailyQuests, keys.commanderShip, keys.synthesis);
+      // The commander ship may have left with it (Y9); the base's parked fleet and raid clock follow too.
+      invalidate(keys.galaxy, keys.intel, keys.rewards, keys.dailyQuests, keys.commanderShip, keys.synthesis, keys.v2Base, keys.v2Raids);
+    },
+    onError: () => {
+      // A failed launch leaves the client cache aligned with the server at once: never leave ships vanished.
+      invalidate(
+        keys.planet,
+        ...(activePlanetId ? [keys.planetById(activePlanetId)] : []),
+        keys.planets,
+        keys.pending,
+        keys.v2Base,
+        keys.v2Raids,
+      );
     },
     onSettled: (_data, _error, _vars, turn) => { lane.leave(turn); },
   });

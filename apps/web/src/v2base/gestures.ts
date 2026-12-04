@@ -6,6 +6,7 @@
  */
 export type Gesture =
   | { kind: 'tap'; x: number; y: number }
+  | { kind: 'badgeTap'; x: number; y: number }
   | { kind: 'pan'; dx: number; dy: number }
   | { kind: 'fling'; vx: number; vy: number }
   /** Farther apart by `factor` about (x, y), whose middle moved by (dx, dy). */
@@ -24,6 +25,8 @@ export interface GestureRules {
   stream: (x: number, y: number) => boolean;
   /** Something that can be picked up is under this point: a long press lifts it. */
   lift: (x: number, y: number) => boolean;
+  /** A floating scene badge sits under this point: clean tap clicks it, drag pans the view. */
+  badge?: (x: number, y: number) => boolean;
 }
 
 const SLOP_PX = 8;
@@ -42,7 +45,7 @@ export class Gestures {
   private mode: Mode = 'none';
   /** The finger that drags or streams. */
   private lead = -1;
-  private start = { x: 0, y: 0, t: 0, mark: false };
+  private start = { x: 0, y: 0, t: 0, mark: false, badge: false };
   private nextStream = 0;
   private trail: { x: number; y: number; t: number }[] = [];
 
@@ -55,7 +58,7 @@ export class Gestures {
     if (this.fingers.size === 1) {
       this.mode = 'press';
       this.lead = id;
-      this.start = { x, y, t, mark };
+      this.start = { x, y, t, mark, badge: !mark && (this.rules.badge?.(x, y) ?? false) };
       this.trail = [{ x, y, t }];
       return [];
     }
@@ -80,7 +83,7 @@ export class Gestures {
     switch (this.mode) {
       case 'press': {
         if (Math.hypot(x - this.start.x, y - this.start.y) <= SLOP_PX) return [];
-        if (!this.start.mark && this.rules.grip(this.start.x, this.start.y)) {
+        if (!this.start.mark && !this.start.badge && this.rules.grip(this.start.x, this.start.y)) {
           this.mode = 'drag';
           return [{ kind: 'grab', x: this.start.x, y: this.start.y }, { kind: 'drag', x, y }];
         }
@@ -112,7 +115,7 @@ export class Gestures {
     const mode = this.mode;
     this.mode = 'none';
     switch (mode) {
-      case 'press': return this.start.mark ? [] : [{ kind: 'tap', x: this.start.x, y: this.start.y }];
+      case 'press': return this.start.mark ? [] : [{ kind: this.start.badge ? 'badgeTap' : 'tap', x: this.start.x, y: this.start.y }];
       case 'drag': return [{ kind: 'drop', x, y }];
       case 'stream': return [{ kind: 'streamEnd' }];
       case 'pan': return this.flung(t);
@@ -135,7 +138,7 @@ export class Gestures {
   tick(t: number): Gesture[] {
     const finger = this.fingers.get(this.lead);
     if (!finger) return [];
-    if (this.mode === 'press' && !this.start.mark) {
+    if (this.mode === 'press' && !this.start.mark && !this.start.badge) {
       const { x, y } = this.start;
       const held = t - this.start.t;
       if (held >= HOLD_MS && this.rules.stream(x, y)) {

@@ -4,6 +4,7 @@ import { galaxySchema } from '../src/api/schemas.js';
 import { GalaxyCommanderName } from '../src/galaxy/GalaxyCanvas.js';
 import { planetNodes } from '../src/galaxy/scene.js';
 import { installCommanderNameTap, installTapGuard, wasMiss } from '../src/galaxy/tap.js';
+import { coverGalaxy } from '../src/lib/galaxyCover.js';
 import i18n from '../src/i18n/index.js';
 
 beforeEach(async () => { await i18n.changeLanguage('en'); });
@@ -101,5 +102,67 @@ describe('a tap on a commander name', () => {
     removeTap();
     press({ x: 140, y: 58 });
     expect(opened).not.toHaveBeenCalled();
+  });
+
+  it('does nothing when the base covers the galaxy (galaxy covered whole)', () => {
+    const uncover = coverGalaxy('whole');
+    try {
+      press({ x: 140, y: 58 });
+      expect(opened).not.toHaveBeenCalled();
+    } finally {
+      uncover();
+    }
+  });
+
+  it('does nothing when a tap lands on another canvas (the base canvas) over a galaxy commander name', () => {
+    const baseHost = document.createElement('div');
+    baseHost.className = 'v2-base';
+    const baseCanvas = document.createElement('canvas');
+    baseHost.append(baseCanvas);
+    document.body.append(baseHost);
+    try {
+      press({ x: 140, y: 58 }, { x: 140, y: 58 }, baseCanvas);
+      expect(opened).not.toHaveBeenCalled();
+    } finally {
+      baseHost.remove();
+    }
+  });
+
+  it('ignores taps on any other canvas when scoped to the galaxy canvas', () => {
+    removeTap();
+    removeTap = installCommanderNameTap(() => canvas);
+    const otherCanvas = document.createElement('canvas');
+    document.body.append(otherCanvas);
+    try {
+      press({ x: 140, y: 58 }, { x: 140, y: 58 }, otherCanvas);
+      expect(opened).not.toHaveBeenCalled();
+      press({ x: 140, y: 58 }, { x: 140, y: 58 }, canvas);
+      expect(opened).toHaveBeenCalledOnce();
+    } finally {
+      otherCanvas.remove();
+    }
+  });
+
+  it('resolves any floating [data-scene-tap] badge on a clean tap and ignores drags starting on it', () => {
+    const badgeClick = vi.fn();
+    const badge = document.createElement('button');
+    badge.type = 'button';
+    badge.setAttribute('data-scene-tap', '');
+    badge.addEventListener('click', badgeClick);
+    badge.getBoundingClientRect = () => ({
+      left: 220, right: 280, top: 120, bottom: 150, width: 60, height: 30, x: 220, y: 120, toJSON: () => ({}),
+    });
+    document.body.append(badge);
+    try {
+      // Drag starting on badge does NOT click it
+      press({ x: 250, y: 135 }, { x: 250, y: 200 });
+      expect(badgeClick).not.toHaveBeenCalled();
+      // Clean tap on badge clicks it and marks hit
+      press({ x: 250, y: 135 });
+      expect(badgeClick).toHaveBeenCalledOnce();
+      expect(wasMiss()).toBe(false);
+    } finally {
+      badge.remove();
+    }
   });
 });

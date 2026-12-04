@@ -13,13 +13,15 @@ describe('SiteTag', () => {
     expect(onPress).toHaveBeenCalledTimes(1);
   });
 
-  it('does not let the press through to the ground under it', () => {
+  it('marks itself as a scene tap badge and lets pointerdown reach the scene so drags pan', () => {
     const under = vi.fn();
     document.body.addEventListener('pointerdown', under);
     render(<SiteTag kind="collect" resource="crystal" label="Topla" onPress={() => undefined} />);
-    fireEvent.pointerDown(screen.getByRole('button'));
+    const button = screen.getByRole('button');
+    expect(button.hasAttribute('data-scene-tap')).toBe(true);
+    fireEvent.pointerDown(button);
     document.body.removeEventListener('pointerdown', under);
-    expect(under).not.toHaveBeenCalled();
+    expect(under).toHaveBeenCalledTimes(1);
   });
 
   it('a bubble shows only the resource; a full one is marked and read aloud, never written (owner 2026-12-03)', () => {

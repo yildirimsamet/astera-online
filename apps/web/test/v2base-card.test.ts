@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyCommand, settleDoc, speedUpGems, starterBase, type BaseDoc } from '@astera/rules/base2d';
 import { commandRequest } from '../src/api/v2Commands.js';
-import { cardOf, rowCardOf, wallRow } from '../src/v2base/cardModel.js';
+import { cardOf, clearRow, rowCardOf, selectItem, selectedIds, toggleRowSelection, wallRow } from '../src/v2base/cardModel.js';
 
 /**
  * v2 STEP 4.4 (notebook §10.7). Tapping a thing opens its card: what it is, its level, what the
@@ -119,5 +119,87 @@ describe('v2 wall row (comparison row 21)', () => {
     const withGun: BaseDoc = { ...mixed, econ: { ...mixed.econ, buildings: [...mixed.econ.buildings, { id: 'g1', type: 'BASTION', level: 1 }] }, placed: { ...mixed.placed, g1: { x: 10, y: 10 } } };
     expect(cardOf(withGun, 'g1', T0)?.next).toMatchObject({ resource: 'CRYSTAL', pay: 'CRYSTAL' });
     expect(cardOf(withGun, 'g1', T0)?.next?.altResource).toBeUndefined();
+  });
+
+  describe('wall selection state (no row leaks)', () => {
+    it('starts single, toggles row on and cancels cleanly on a 1D wall row', () => {
+      const doc = walled();
+      let sel = selectItem('c');
+      expect(sel).toEqual({ kind: 'single', id: 'c' });
+      expect(selectedIds(sel)).toEqual(['c']);
+
+      sel = toggleRowSelection(doc, sel);
+      expect(sel).toEqual({ kind: 'row', id: 'c', ids: ['a', 'b', 'c', 'd'], axis: 'x' });
+      expect(selectedIds(sel)).toEqual(['a', 'b', 'c', 'd']);
+
+      // Tapping "Sırayı seç" again on a 1D row cancels back to single wall so moving it moves ONLY one wall.
+      sel = toggleRowSelection(doc, sel);
+      expect(sel).toEqual({ kind: 'single', id: 'c' });
+      expect(selectedIds(sel)).toEqual(['c']);
+    });
+
+    it('clears row state on cancel and move end so moving one wall never drags the old row', () => {
+      const doc = walled();
+      const row = toggleRowSelection(doc, selectItem('b'));
+      expect(row?.kind).toBe('row');
+
+      // Cancelling a carry or finishing a move drops the row back to single.
+      const afterCancel = clearRow(row);
+      expect(afterCancel).toEqual({ kind: 'single', id: 'b' });
+      expect(selectedIds(afterCancel)).toEqual(['b']);
+
+      // After moving one wall, tapping another wall of that row selects only that single wall.
+      const other = selectItem('c');
+      expect(other).toEqual({ kind: 'single', id: 'c' });
+      expect(selectedIds(other)).toEqual(['c']);
+    });
+
+    it('clears row when tapping another wall of that row, and re-tapping the original stays single', () => {
+      const doc = walled();
+      let sel = toggleRowSelection(doc, selectItem('b'));
+      expect(sel?.kind).toBe('row');
+
+      sel = selectItem('c');
+      expect(sel).toEqual({ kind: 'single', id: 'c' });
+
+      sel = selectItem('b');
+      expect(sel).toEqual({ kind: 'single', id: 'b' });
+      expect(selectedIds(sel)).toEqual(['b']);
+    });
+
+    it('supports two row selections in a row: corner axis switch and switching to another row', () => {
+      const doc = walled();
+      // Corner wall 'a' has both x-row [a,b,c,d] and y-row [a,f,g,h].
+      let sel = toggleRowSelection(doc, selectItem('a'));
+      expect(sel).toEqual({ kind: 'row', id: 'a', ids: ['a', 'b', 'c', 'd'], axis: 'x' });
+      sel = toggleRowSelection(doc, sel);
+      expect(sel).toEqual({ kind: 'row', id: 'a', ids: ['a', 'f', 'g', 'h'], axis: 'y' });
+
+      // Tapping a wall on another line starts single and selects its own line cleanly.
+      sel = selectItem('g');
+      expect(sel).toEqual({ kind: 'single', id: 'g' });
+      sel = toggleRowSelection(doc, sel);
+      expect(sel).toEqual({ kind: 'row', id: 'g', ids: ['a', 'f', 'g', 'h'], axis: 'y' });
+    });
+
+    it('clears row when selecting a building or tapping empty ground', () => {
+      const doc = walled();
+      let sel = toggleRowSelection(doc, selectItem('b'));
+      expect(sel?.kind).toBe('row');
+
+      // Row then building: no row leaks.
+      sel = selectItem('cc');
+      expect(sel).toEqual({ kind: 'single', id: 'cc' });
+      expect(selectedIds(sel)).toEqual(['cc']);
+      expect(selectItem('b')).toEqual({ kind: 'single', id: 'b' });
+
+      // Row then deselect by tapping ground: no row leaks.
+      sel = toggleRowSelection(doc, selectItem('b'));
+      expect(sel?.kind).toBe('row');
+      sel = selectItem(null);
+      expect(sel).toBeNull();
+      expect(selectedIds(sel)).toEqual([]);
+      expect(selectItem('b')).toEqual({ kind: 'single', id: 'b' });
+    });
   });
 });

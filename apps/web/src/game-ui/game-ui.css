@@ -4417,7 +4417,7 @@ textarea.gk-field__input {
 .gk-banner {
   --tone: var(--gk-info);
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--gk-s2);
   padding: var(--gk-s2) var(--gk-s2) var(--gk-s2) var(--gk-s3);
@@ -17538,14 +17538,14 @@ html:lang(ja) .gk-cosmo__catname { word-break: keep-all; }
 /* The round keys under the finds on the right, two to a row. */
 .gk-hudtools {
   display: grid;
-  grid-template-columns: repeat(2, 40px);
+  grid-template-columns: repeat(2, var(--gk-hudtools-key));
   justify-content: end;
-  gap: 0 2px;
+  gap: 0 var(--gk-hudtools-gap);
 }
 .gk-hudtools .gk-round,
 [data-hud-tour='tools'] .gk-round {
-  width: 40px;
-  height: 40px;
+  width: var(--gk-hudtools-key);
+  height: var(--gk-hudtools-key);
 }
 .gk-hudtools .gk-round__art,
 [data-hud-tour='tools'] .gk-round__art {
@@ -18536,6 +18536,13 @@ html[data-hud-stage="2"] [data-dock] {
 .gk-site--collect {
   position: relative; min-width: 44px; min-height: 44px; padding: 0; justify-content: center; align-items: flex-end;
   border: 0; background: none; pointer-events: auto;
+}
+/* Floating scene badges let pointerdown fall through to the scene canvas so drags always pan; clean taps are resolved by `findSceneTap`. */
+[data-galaxy-view] [data-scene-tap],
+.v2-base [data-scene-tap],
+[data-galaxy-view] [data-scene-tap] *,
+.v2-base [data-scene-tap] * {
+  pointer-events: none;
 }
 .gk-site--collect:active .gk-site__coin { transform: translateY(1px); }
 .gk-site--collect .gk-site__coin, .gk-site--blocked .gk-site__coin { scale: 0.86; transform-origin: 50% 100%; }

@@ -3,6 +3,7 @@
 /* Diving to the base and rising from it is the compositor's work alone: the galaxy's last picture grows past the
    screen as the base comes up over it, and the other way round; no frame of either scene is waited for (H4). */
 .v2-under[data-covered='battle'] { visibility: hidden; pointer-events: none; }
+.v2-under[data-covered='base'] [data-galaxy-view] > div:first-child { pointer-events: none; }
 .v2-under [data-galaxy-view] > div:first-child canvas { transform-origin: 50% 45%; transition: transform 0.42s cubic-bezier(0.22, 0.7, 0.2, 1); }
 .v2-under[data-covered='base'] [data-galaxy-view] > div:first-child canvas { transform: scale(1.9); transition-timing-function: cubic-bezier(0.5, 0, 0.8, 0.4); }
 /* On the base the galaxy's corners hold only the tools both screens share, over the base; its own left column waits. */
@@ -25,6 +26,8 @@
   /* A battle or a replay has no bar and no dock of the shell's; inside the shell the base takes the shell's own. */
   --v2-top-h: calc(40px + env(safe-area-inset-top, 0px));
   --v2-dock-h: 0px;
+  /* Keep top-left strips, raid clocks, alarms and toasts clear of the shared right tool column. */
+  --v2-tools-inset: calc(var(--gk-gutter) + var(--gk-hudtools-w) + var(--gk-s2));
   position: fixed;
   inset: 0 0 auto;
   /* The height the page has on screen: the browser's bars never lie over the foot (owner 2026-12-03, B3). */
@@ -43,7 +46,7 @@
   position: absolute;
   z-index: 2;
   left: var(--gk-gutter);
-  right: calc(var(--gk-gutter) + 40px * 2 + 6px);
+  right: var(--v2-tools-inset);
   top: calc(var(--v2-top-h) + 4px);
   display: flex;
   flex-wrap: wrap;
@@ -69,14 +72,14 @@
 }
 /* The new building's no and yes, over its roof. */
 .v2-place { display: flex; gap: 26px; width: max-content; transform: translate(-50%, -100%); }
-.v2-place > * { pointer-events: auto; scale: 1.2; }
+.v2-place > * { scale: 1.2; }
 .v2-up__hero { display: grid; place-items: center; height: 128px; border-radius: var(--gk-r-md); background: url('/assets/v2base/art/GROUND_FIELD.webp') center / 260px; box-shadow: inset 0 0 0 1px var(--gk-metal-edge), inset 0 -18px 26px var(--gk-metal-shadow); }
 .v2-up__hero img { height: 122px; object-fit: contain; }
 .v2-base__toast {
   position: absolute;
   z-index: 4;
   left: var(--gk-gutter);
-  right: var(--gk-gutter);
+  right: var(--v2-tools-inset);
   /* Under the tools in the corner. */
   top: calc(var(--v2-top-h) + 100px);
   pointer-events: none;
@@ -95,8 +98,18 @@
   position: absolute;
   z-index: 4;
   top: calc(var(--v2-top-h) + 100px);
-  right: var(--gk-gutter);
+  right: var(--v2-tools-inset);
   left: var(--gk-gutter);
+}
+.v2-base__alarm .gk-banner__title,
+.v2-base__toast .gk-banner__title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Global toasts shown while on the base also stay out of the right-hand tool column. */
+body:has(.v2-under[data-covered='base']) [data-toast-host] {
+  padding-right: calc(var(--gk-hudtools-w) + var(--gk-s2));
+  justify-content: flex-start;
 }
 .v2-live__hint { max-width: 190px; margin: 0 0 0 auto; padding: 5px 9px; border-radius: var(--gk-r-lg); font-size: var(--gk-t-small); line-height: 1.25; background: var(--gk-scrim); color: var(--gk-ink); }
 /* The battle's screen: what is read at its edges, the field between them free for fingers. */
@@ -106,8 +119,9 @@
 .v2-battle__clock span { font-size: var(--gk-t-floor); }
 .v2-battle__clock b { font-size: var(--gk-t-head); line-height: 1.05; }
 .v2-battle__word { position: absolute; z-index: 4; inset: 26% var(--gk-gutter) auto; display: grid; gap: var(--gk-s2); pointer-events: none; }
-.v2-battle__foot { position: absolute; z-index: 3; inset: auto 0 0; display: grid; gap: var(--gk-s2); padding: 0 0 calc(env(safe-area-inset-bottom, 0px) + var(--gk-s2)); pointer-events: none; }
-.v2-battle__foot .v2-live__bays { padding-inline: var(--gk-gutter); background: linear-gradient(to top, rgb(7 13 24 / 88%) 40%, rgb(7 13 24 / 0%)); }
+.v2-battle__foot { position: absolute; z-index: 3; inset: auto 0 0; display: grid; gap: var(--gk-s2); padding: 0; pointer-events: none; }
+.v2-battle__foot .v2-live__bays { padding: 8px var(--gk-gutter) calc(env(safe-area-inset-bottom, 0px) + var(--gk-s2) + 6px); background: linear-gradient(to top, rgb(7 13 24 / 88%) 40%, rgb(7 13 24 / 0%)); }
+.v2-battle__foot > .v2-battle__row:last-child { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + var(--gk-s2)); }
 .v2-battle__foot .v2-live__bays, .v2-battle__row > button { pointer-events: auto; }
 .v2-battle__row { display: flex; align-items: end; justify-content: space-between; padding-inline: var(--gk-gutter); }
 .v2-battle__row .gk-score { margin-left: auto; }
@@ -156,9 +170,11 @@
 .v2-base__card .gk-ccard__actions > * { flex: 1 1 0; }
 .v2-base .gk-sheet__body { padding-bottom: calc(var(--gk-s6) + env(safe-area-inset-bottom, 0px)); }
 
-/* My fleet's clock, under the chips (and under an attack's alarm). */
-.v2-base__raid { position: absolute; z-index: 3; left: var(--gk-gutter); top: calc(var(--v2-top-h) + 42px); }
+/* My fleet's clock, under the chips (and under an attack's alarm), clear of the right tool column. */
+.v2-base__raid { position: absolute; z-index: 3; left: var(--gk-gutter); width: fit-content; max-width: calc(100% - var(--gk-gutter) - var(--v2-tools-inset)); top: calc(var(--v2-top-h) + 42px); }
 .v2-base__raid[data-under='true'] { top: calc(var(--v2-top-h) + 158px); }
+.v2-base__raid .gk-tplate { max-width: 100%; }
+.v2-base__raid .gk-tplate__title { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; overflow-wrap: normal; }
 
 /* The galaxy over the base: its own dark until the canvas has drawn. */
 .v2-galaxy { background: #04060c; }

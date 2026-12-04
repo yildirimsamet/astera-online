@@ -88,6 +88,44 @@ export function cardOf(doc: BaseDoc, id: string, now: number): Card | null {
 type Axis = 'x' | 'y';
 
 /**
+ * WHAT IS CHOSEN ON THE BASE: either nothing, one item, or a wall row anchored at the tapped wall.
+ * Holding row state inside the single selection union makes it impossible for an old row or axis
+ * to survive a deselect, a tap on another wall/building, a carry cancel, or the end of a move.
+ */
+export type Selection =
+  | null
+  | { kind: 'single'; id: string }
+  | { kind: 'row'; id: string; ids: readonly string[]; axis: Axis };
+
+/** Tap an item (or ground when null): always starts fresh with no leftover row state. */
+export const selectItem = (id: string | null): Selection =>
+  id === null ? null : { kind: 'single', id };
+
+/** Drop any active row selection back to the anchored single item (on cancel or move end). */
+export const clearRow = (sel: Selection): Selection =>
+  sel?.kind === 'row' ? { kind: 'single', id: sel.id } : sel;
+
+/**
+ * Toggle or rotate "Sırayı seç" on the currently selected wall:
+ * - single -> selects its primary row (when longer than 1);
+ * - row -> switches to the perpendicular axis if longer than 1, else cancels back to single.
+ */
+export function toggleRowSelection(doc: BaseDoc, sel: Selection): Selection {
+  if (sel === null) return null;
+  if (sel.kind === 'single') {
+    const next = wallRow(doc, sel.id, null);
+    return next && next.ids.length > 1 ? { kind: 'row', id: sel.id, ids: next.ids, axis: next.axis } : sel;
+  }
+  const other = wallRow(doc, sel.id, sel.axis === 'x' ? 'y' : 'x');
+  if (other && other.ids.length > 1) return { kind: 'row', id: sel.id, ids: other.ids, axis: other.axis };
+  return { kind: 'single', id: sel.id };
+}
+
+/** The ids that a drag of `sel` carries: only the chosen row while row mode is active. */
+export const selectedIds = (sel: Selection): readonly string[] =>
+  sel === null ? [] : sel.kind === 'row' ? sel.ids : [sel.id];
+
+/**
  * A ROW OF WALLS (comparison row 21; CoC's "select row"): the unbroken line of walls of the tapped
  * one's level through it, along `axis`, or along the longer line when `axis` is null (x on a tie).
  */

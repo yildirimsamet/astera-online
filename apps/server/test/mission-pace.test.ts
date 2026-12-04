@@ -257,4 +257,50 @@ describe('the pace a launch is flown at', () => {
       f.db, attacker, defender, { DART: 5 }, f.clock, undefined, false, 0.25,
     )).resolves.toBeTruthy();
   });
+
+  it.each([1.25, 1.5] as const)('launches a paid speed raid (%sx) faster, charges boosted fuel, and returns its pace in pending', async (boost) => {
+    await placeAt(f.db, attacker, { x: 0, y: 0, z: 0 });
+    await placeAt(f.db, defender, { x: 4_000, y: 0, z: 0 });
+    await giveUnits(f.db, attacker, { SWARM: 10 });
+    const dist = await spanBetween(attacker, defender);
+    const fullFuel = missionFuel({ SWARM: 10 }, dist, 2, 'HOSTILE', 1);
+    const boostFuel = missionFuel({ SWARM: 10 }, dist, 2, 'HOSTILE', boost);
+    expect(boostFuel).toBeGreaterThan(fullFuel);
+    await f.db.update(planets).set({ deuterium: boostFuel, lastTickAt: f.clock.now() }).where(eq(planets.id, attacker));
+
+    const departedAt = f.clock.now();
+    const launched = await launchAttack(f.db, attacker, defender, { SWARM: 10 }, f.clock, undefined, false, boost);
+    const fullMinutes = fleetTravelExact(dist, { SWARM: 10 }, UNAIDED);
+    const boostMinutes = fleetTravelExact(dist, { SWARM: 10 }, { ...UNAIDED, pace: boost });
+    expect(boostMinutes).toBeLessThan(fullMinutes);
+    expect(Math.abs(minutesBetween(departedAt, launched.arriveAt) - boostMinutes)).toBeLessThan(1 / 60_000);
+
+    const [row] = await f.db.select().from(missions).where(eq(missions.id, launched.missionId));
+    expect(row?.pace).toBe(boost);
+    expect(row?.fuelPaid).toBe(boostFuel);
+    const [origin] = await f.db.select().from(planets).where(eq(planets.id, attacker));
+    expect(origin?.deuterium).toBe(0);
+    const pendingRow = launched.pending.find((thread) => thread.id === launched.missionId);
+    expect(pendingRow?.pace).toBe(boost);
+  });
+
+  it('refuses an unaffordable paid speed launch and leaves ships, deuterium and missions untouched', async () => {
+    await placeAt(f.db, attacker, { x: 0, y: 0, z: 0 });
+    await placeAt(f.db, defender, { x: 4_000, y: 0, z: 0 });
+    await giveUnits(f.db, attacker, { SWARM: 10 });
+    const dist = await spanBetween(attacker, defender);
+    const fullFuel = missionFuel({ SWARM: 10 }, dist, 2, 'HOSTILE', 1);
+    const boostFuel = missionFuel({ SWARM: 10 }, dist, 2, 'HOSTILE', 1.5);
+    expect(boostFuel).toBeGreaterThan(fullFuel);
+    await f.db.update(planets).set({ deuterium: fullFuel, lastTickAt: f.clock.now() }).where(eq(planets.id, attacker));
+
+    await expect(launchAttack(f.db, attacker, defender, { SWARM: 10 }, f.clock, undefined, false, 1.5))
+      .rejects.toMatchObject({ code: 'INSUFFICIENT_FUEL' });
+
+    const [origin] = await f.db.select().from(planets).where(eq(planets.id, attacker));
+    expect(origin?.deuterium).toBe(fullFuel);
+    expect(await f.db.select().from(missions)).toHaveLength(0);
+    const homeSwarms = await f.db.select().from(units).where(eq(units.planetId, attacker));
+    expect(homeSwarms.find((u) => u.hull === 'SWARM' && u.location === 'home')?.count).toBe(10);
+  });
 });

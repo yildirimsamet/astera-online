@@ -316,7 +316,6 @@ export const base2 = {
     offer: "Alınabilecek",
     attack: "Saldır",
     scout: "Keşif",
-    scoutHint: "Bir gemi seç, kırmızı olmayan bir yere dokun",
     silenced: "EMP: savunmalar ve bariyer suskun",
     battle: "Savaş",
     end: "Savaşı bitir",

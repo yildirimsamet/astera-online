@@ -118,8 +118,8 @@ function Ship({ model, planet, park, onSelect, own }: { model: ShipModel | undef
  */
 export function ShipTag({ park, onSelect, own = true }: { park: ParkedShip; onSelect: () => void; own?: boolean }) {
   const c = arenaCopy();
-  return <button type="button" onClick={event => { event.stopPropagation(); onSelect(); }}
-    className="pointer-events-auto -translate-x-1/2 translate-y-2 whitespace-nowrap px-2 py-1.5 galaxy-ship-tag font-v2-mono text-micro uppercase tracking-label" data-part="commander-ship-tag">
+  return <button type="button" data-scene-tap="" onClick={event => { event.stopPropagation(); onSelect(); }}
+    className="pointer-events-none -translate-x-1/2 translate-y-2 whitespace-nowrap px-2 py-1.5 galaxy-ship-tag font-v2-mono text-micro uppercase tracking-label" data-part="commander-ship-tag">
     {park.docked && park.until !== null ? <DockClock reason={park.reason === 'service' ? c.servicing : c.repairing} until={park.until} />
       : <span className={own ? "text-v2-self" : "text-v2-ink-2"}>{c.classes[park.ship].name} · {c.level(park.level)}</span>}
   </button>;
