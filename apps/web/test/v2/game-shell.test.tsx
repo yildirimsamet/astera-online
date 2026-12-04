@@ -171,6 +171,21 @@ describe('the shell on a desk', () => {
     expect(screen.getByRole('navigation')).not.toHaveAttribute('data-bar');
   });
 
+  it('frames a phone screen with the painted side rails from the top bar down to the dock (owner 2026-12-04, N2)', () => {
+    desk(false);
+    const { container } = shell();
+    const frame = container.querySelector('.v2-frame');
+    expect(frame).toHaveAttribute('aria-hidden', 'true');
+    expect(frame?.querySelectorAll('.v2-frame__rail')).toHaveLength(2);
+    expect(frame?.querySelectorAll('.v2-frame__joint')).toHaveLength(4);
+  });
+
+  it('leaves a desk unframed: its columns stand on their own', () => {
+    desk(true);
+    const { container } = shell();
+    expect(container.querySelector('.v2-frame')).toBeNull();
+  });
+
   it('puts the tabs in the top bar and the outline beside the galaxy', () => {
     desk(true);
     shell();

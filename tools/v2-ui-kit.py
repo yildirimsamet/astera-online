@@ -29,6 +29,9 @@ SHEETS = {
     'UI_TOGGLES': ['toggle-off', 'toggle-on', 'slider-track', 'slider-knob'],
     'UI_BANNERS_TALL': ['banner-info', 'banner-good', 'banner-hostile', 'banner-neutral'],
     'UI_BANNERS_SHORT': ['strip-info', 'strip-good', 'strip-hostile', 'strip-neutral'],
+    # The screen's side frame (owner 2026-12-04, N2; of two takes the second, its joints read as corners): the rails,
+    # then the top and bottom joints stacked (right-hand pieces; the left side mirrors them).
+    'UI_FRAMES_2': ['frame-rail-l', 'frame-rail-r', 'frame-joint-top', 'frame-joint-bottom'],
 }
 # Sheets the painter split into cells with drawn lines: cut into quarters first, a margin inside each.
 QUARTERED = {'UI_TOGGLES'}
@@ -55,7 +58,8 @@ def runs(full):
 
 
 def parts(key):
-    """Boxes (x0, y0, x1, y1) of the parts, top to bottom then left to right."""
+    """Boxes (x0, y0, x1, y1) of the parts, top to bottom then left to right. A column holding parts stacked one over
+    another (the frame's joints, beside its full-height rails) is cut again along its own empty rows."""
     solid = key < 0.5
     boxes = []
     for y0, y1 in runs(~solid.any(axis=1)):
@@ -65,8 +69,9 @@ def parts(key):
         for x0, x1 in runs(~band.any(axis=0)):
             if x1 - x0 < 8:
                 continue
-            ys = np.where(band[:, x0:x1].any(axis=1))[0]
-            boxes.append((x0, y0 + ys[0], x1, y0 + ys[-1] + 1))
+            rows = [(a, b) for a, b in runs(~band[:, x0:x1].any(axis=1)) if b - a >= 8]
+            for a, b in rows:
+                boxes.append((x0, y0 + a, x1, y0 + b))
     return boxes
 
 
