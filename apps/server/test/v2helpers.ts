@@ -31,7 +31,11 @@ export async function v2App(start = new Date('2026-12-02T00:00:00.000Z')) {
     await db.transaction(async (tx) => {
       const [row] = await lockBases(tx, [who.id]);
       if (!row) throw new Error('no base yet');
-      const doc = await settleRow(tx, row, clock.now());
+      const settled = await settleRow(tx, row, clock.now());
+      // Every test commander has built a Launch Pad (owner 2026-12-04, L10: no raid leaves without one); a test that
+      // needs a base without one takes it away in `to.doc`.
+      const doc = settled.econ.buildings.some((b) => b.type === 'LAUNCH_PAD') ? settled
+        : { ...settled, econ: { ...settled.econ, buildings: [...settled.econ.buildings, { id: 'pad', type: 'LAUNCH_PAD' as const, level: 1 }] } };
       const next = to.doc?.(doc) ?? doc;
       await saveBase(tx, row, { ...next, army: to.army ?? next.army, econ: { ...next.econ, resources: { ...next.econ.resources, ...to.resources } } }, clock.now());
     });

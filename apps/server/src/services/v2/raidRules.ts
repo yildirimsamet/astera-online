@@ -1,6 +1,7 @@
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, or } from 'drizzle-orm';
+import { settleDoc } from '@astera/rules/base2d';
 import type { Queryable, Tx } from '../../db/client.js';
-import { planets, v2Bases, v2NeutralBases, v2Raids, type V2RaidStatus } from '../../db/schema.js';
+import { missions, planets, v2Bases, v2NeutralBases, v2Raids, type V2RaidStatus } from '../../db/schema.js';
 import { GameError } from '../planet.js';
 
 /** Who may raid whom, and what a raid over a base lets its commander do (owner 2026-12-03, notebook §10 "4. cevap"). */
@@ -45,6 +46,23 @@ export async function assertBaseRaid(
   if (neutral?.restUntil !== null && neutral !== undefined && neutral.restUntil > now) {
     throw new GameError('TARGET_RESTING', 'That neutral base is recovering', 409, { until: neutral.restUntil.toISOString() });
   }
+}
+
+/**
+ * THE CARGO ROCKET (owner 2026-12-04, L10): each base has one, on its Launch Pad. It flies with every raid, carries
+ * the loot home, and must be back before the next raid leaves: out, over the target, or riding home on the return.
+ */
+export async function assertRocketHome(tx: Tx, originPlanetId: string, now: Date): Promise<void> {
+  const [me] = await tx.select({ accountId: v2Bases.accountId, doc: v2Bases.doc }).from(v2Bases).where(eq(v2Bases.planetId, originPlanetId));
+  if (!me) throw new GameError('NOT_A_TARGET', 'There is no base to raid from', 409);
+  const pad = Math.max(0, ...settleDoc(me.doc, now.getTime()).econ.buildings.filter((b) => b.type === 'LAUNCH_PAD').map((b) => b.level));
+  if (pad < 1) throw new GameError('NO_PAD', 'Build a Launch Pad first', 409);
+  const raidsOut = tx.select({ missionId: v2Raids.missionId }).from(v2Raids).where(eq(v2Raids.attackerAccountId, me.accountId));
+  const [away] = await tx.select({ id: missions.id }).from(missions).where(and(eq(missions.status, 'in_flight'), or(
+    and(eq(missions.kind, 'attack'), eq(missions.originPlanetId, originPlanetId)),
+    and(eq(missions.kind, 'return'), inArray(missions.parentMissionId, raidsOut)),
+  ))).limit(1);
+  if (away) throw new GameError('CAPSULE_AWAY', 'The cargo rocket is not home yet', 409);
 }
 
 /** Nothing leaves a base that is being fought over. A fleet only waiting over it holds nothing back. */

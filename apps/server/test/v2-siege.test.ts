@@ -1,7 +1,7 @@
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { deployMask, storageCapacity, type ArmyShip, type BaseDoc, type LayoutItem } from '@astera/rules/base2d';
+import { capTaken, cargoHold, deployMask, lootTaken, storageCapacity, type ArmyShip, type BaseDoc, type LayoutItem } from '@astera/rules/base2d';
 import { createSiege, queueDrops, sampleKm5Base, sampleKm5Garrisons, siegeResult, splitCommands, stepSiege, validateDrops } from '@astera/rules/siege2d';
 import { missions, planets, v2Raids } from '../src/db/schema.js';
 import { testDb } from './helpers.js';
@@ -235,6 +235,54 @@ describe('v2 live raid: scout, commit, finish, resolve', () => {
     const rebuilt = await def.call('POST', '/api/v2/dock/rebuild', { ship: lost[0], count: 1 });
     expect(rebuilt.statusCode, rebuilt.body).toBe(200);
     expect((await t.view(def)).doc.rebuild).toHaveLength(1);
+  });
+
+  /** Owner 2026-12-04 (L10): what comes home is what the cargo rocket holds; the rest stays with the defender. */
+  describe('the cargo rocket\'s hold', () => {
+    const fightAll = async () => {
+      await post(atk, 'scout');
+      await post(atk, 'commit', { drops: SHIELDS });
+      t.later(4 * SEC);
+      await post(atk, 'checkpoint', { drops: SNIPERS });
+      t.later(2 * SEC);
+      const before = await t.view(def);
+      const out = resultSchema.parse((await post(atk, 'finish', { drops: BOMBERS })).json());
+      const raid = await stored();
+      const v = validateDrops(splitCommands(raid.commands).ships, raid.fleet, deployMask(raid.snapshot!.layout));
+      if (!v.ok) throw new Error(v.code);
+      const s = createSiege({ layout: raid.snapshot!.layout, seed: raid.seed, reserve: raid.fleet.length, garrisons: raid.snapshot!.garrisons });
+      queueDrops(s, v.drops);
+      while (!s.finished) stepSiege(s);
+      return { out, before, after: await t.view(def), taken: lootTaken(raid.snapshot!.loot, siegeResult(s).destroyed) };
+    };
+    const padAt = (level: number) => (doc: BaseDoc): BaseDoc =>
+      ({ ...doc, econ: { ...doc.econ, buildings: doc.econ.buildings.map((b) => (b.type === 'LAUNCH_PAD' ? { ...b, level } : b)) } });
+
+    it('a haul over the hold pays the hold, and the defender loses only that', async () => {
+      // The pad lies in ruins by the time the battle ends: its rocket holds nothing (cargoHold(0)).
+      await t.setHome(atk, { doc: padAt(0) });
+      const { out, before, after, taken } = await fightAll();
+      const hold = cargoHold(0);
+      expect(taken.total.ALLOY, 'this raid takes more than the rocket holds').toBeGreaterThan(hold.ALLOY);
+      expect(out.result.loot).toEqual(capTaken(taken, hold).total);
+      expect(out.result.loot).toEqual({ ALLOY: 0, CRYSTAL: 0, DEUTERIUM: 0 });
+      expect(after.doc.econ.resources.ALLOY).toBeGreaterThanOrEqual(before.doc.econ.resources.ALLOY);
+      expect(after.doc.econ.resources.CRYSTAL).toBeGreaterThanOrEqual(before.doc.econ.resources.CRYSTAL);
+    });
+
+    it('the scout and the battle view say what the rocket holds, so the live count stops there', async () => {
+      const scout = (await post(atk, 'scout')).json<{ base: { hold?: unknown } }>();
+      expect(scout.base.hold).toEqual(cargoHold(1));
+      const battle = (await post(atk, 'commit', { drops: SHIELDS })).json<{ base: { hold?: unknown } }>();
+      expect(battle.base.hold).toEqual(cargoHold(1));
+    });
+
+    it('a haul under the hold comes home whole', async () => {
+      await t.setHome(atk, { doc: padAt(10) });
+      const { out, taken } = await fightAll();
+      expect(taken.total.ALLOY).toBeLessThanOrEqual(cargoHold(10).ALLOY);
+      expect(out.result.loot).toEqual(taken.total);
+    });
   });
 
   it('two racing finishes settle once', async () => {

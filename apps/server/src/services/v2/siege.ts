@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
 import {
-  COC_BUILDINGS, capsulesCount, deployMask, defenders, isAsteraBuilding, layoutOf, lootTable, neutralFleet, neutralKm, neutralLoot,
-  neutralSeed, shieldAfterOwnAttack, siegeBoosts, templateBase, type CapsuleCounts, type LayoutItem, type LootTable, type SiegeBoosts,
+  COC_BUILDINGS, capsulesCount, cargoHold, deployMask, defenders, isAsteraBuilding, layoutOf, lootTable, neutralFleet, neutralKm, neutralLoot,
+  neutralSeed, settleDoc, shieldAfterOwnAttack, siegeBoosts, templateBase, type CapsuleCounts, type LayoutItem, type LootTable, type SiegeBoosts,
 } from '@astera/rules/base2d';
 import { splitCommands, validateCapsuleDrops, validateDrops, type SiegeCommand } from '@astera/rules/siege2d';
 import type { Clock } from '../../clock.js';
@@ -9,7 +9,7 @@ import type { Db, Tx } from '../../db/client.js';
 import { accounts, missions, planets, v2Bases, v2NeutralBases, v2Raids } from '../../db/schema.js';
 import { GameError } from '../planet.js';
 import { publish } from '../../stream/bus.js';
-import { saveBase, settleRow } from './base.js';
+import { docOf, saveBase, settleRow, topLevel } from './base.js';
 import { lockRaid, raidView, underAttackIdOf, type LockedRaid, type RaidRow, type RaidView } from './raids.js';
 import { resolveRaid } from './resolve.js';
 
@@ -24,8 +24,11 @@ const TICK_MS = 1000 / 30;
 const SLACK_TICKS = 60;
 const TTL_MS = 225_000;
 
-export interface ScoutView extends RaidView { base?: { layout: LayoutItem[]; loot: Record<'ALLOY' | 'CRYSTAL' | 'DEUTERIUM', number>; silenced: boolean } }
-export interface BattleView extends RaidView { seed: number; base: { layout: LayoutItem[]; garrisons: { buildingId: string; ships: unknown[] }[]; loot: LootTable; silenced: boolean; boosts?: SiegeBoosts } }
+type Hold = Record<'ALLOY' | 'CRYSTAL' | 'DEUTERIUM', number>;
+export interface ScoutView extends RaidView { base?: { layout: LayoutItem[]; loot: Hold; hold: Hold; silenced: boolean } }
+export interface BattleView extends RaidView { seed: number; base: { layout: LayoutItem[]; garrisons: { buildingId: string; ships: unknown[] }[]; loot: LootTable; hold: Hold; silenced: boolean; boosts?: SiegeBoosts } }
+/** What the attacker's cargo rocket can carry home (owner 2026-12-04, L10): its Launch Pad's level, now. */
+const holdOf = (atk: LockedRaid['atk'], now: Date): Hold => cargoHold(topLevel(settleDoc(docOf(atk), now.getTime()).econ.buildings, 'LAUNCH_PAD'));
 
 const hidden = (i: LayoutItem): boolean =>
   i.kind === 'TRAP' || (i.kind === 'BUILDING' && !isAsteraBuilding(i.type) && COC_BUILDINGS[i.type].combat?.hidden === true);
@@ -56,7 +59,7 @@ export async function scoutRaid(db: Db, accountId: string, raidId: string, clock
       const silenced = false;
       await tx.update(v2NeutralBases).set({ underAttackRaidId: raid.id, updatedAt: now }).where(eq(v2NeutralBases.planetId, target.planetId));
       await tx.update(v2Raids).set({ status: 'SCOUTING', scoutedAt: now, snapshot: { layout, garrisons, loot, silenced } }).where(eq(v2Raids.id, raid.id));
-      return { ...await raidView(tx, raid.id, accountId), base: { layout: layout.filter((i) => !hidden(i)), loot: loot.total, silenced } };
+      return { ...await raidView(tx, raid.id, accountId), base: { layout: layout.filter((i) => !hidden(i)), loot: loot.total, hold: holdOf(atk, now), silenced } };
     }
     const def = target.base;
     const doc = await settleRow(tx, def, now);
@@ -68,7 +71,7 @@ export async function scoutRaid(db: Db, accountId: string, raidId: string, clock
     await saveBase(tx, def, doc, now, { underAttackRaidId: raid.id });
     await tx.update(v2Raids).set({ status: 'SCOUTING', scoutedAt: now, snapshot: { layout, garrisons, loot, silenced, ...(boosts ? { boosts } : {}) } }).where(eq(v2Raids.id, raid.id));
     await publish(tx, def.home.playerId, 'raid');
-    return { ...await raidView(tx, raid.id, accountId), base: { layout: layout.filter((i) => !hidden(i)), loot: loot.total, silenced } };
+    return { ...await raidView(tx, raid.id, accountId), base: { layout: layout.filter((i) => !hidden(i)), loot: loot.total, hold: holdOf(atk, now), silenced } };
   });
 }
 
@@ -100,7 +103,7 @@ export async function commitRaid(db: Db, accountId: string, raidId: string, drop
     const [next] = await tx.update(v2Raids).set({ status: 'ACTIVE', committedAt: now, engineVersion: V2_ENGINE_VERSION, ttlAt: new Date(now.getTime() + TTL_MS), lastHeartbeatAt: now, commands })
       .where(eq(v2Raids.id, raid.id)).returning();
     if (!next?.snapshot) throw new Error('raid vanished under lock');
-    return { ...await raidView(tx, next.id, accountId), seed: next.seed, base: { layout: next.snapshot.layout, garrisons: next.snapshot.garrisons, loot: next.snapshot.loot, silenced: next.snapshot.silenced ?? false, ...(next.snapshot.boosts ? { boosts: next.snapshot.boosts } : {}) } };
+    return { ...await raidView(tx, next.id, accountId), seed: next.seed, base: { layout: next.snapshot.layout, garrisons: next.snapshot.garrisons, loot: next.snapshot.loot, hold: holdOf(atk, now), silenced: next.snapshot.silenced ?? false, ...(next.snapshot.boosts ? { boosts: next.snapshot.boosts } : {}) } };
   });
 }
 

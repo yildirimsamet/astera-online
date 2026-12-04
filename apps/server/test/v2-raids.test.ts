@@ -224,4 +224,41 @@ describe('v2 raids fly the galaxy', () => {
     expect((await def.call('POST', '/api/v2/base/upgrade', { id: 'ext1' })).json()).toMatchObject({ error: 'UNDER_ATTACK' });
     expect((await launch(def, other, { SWARM: 2 })).json()).toMatchObject({ error: 'UNDER_ATTACK' });
   });
+
+  /** The cargo rocket (owner 2026-12-04, L10): one per base, on its Launch Pad; it flies with every raid and must be home for the next. */
+  describe('the cargo rocket', () => {
+    const noPad = (doc: Parameters<NonNullable<Parameters<typeof t.setHome>[1]['doc']>>[0]) =>
+      ({ ...doc, econ: { ...doc.econ, buildings: doc.econ.buildings.filter((b) => b.type !== 'LAUNCH_PAD') } });
+
+    it('no raid leaves a base without a Launch Pad', async () => {
+      await t.setHome(atk, { doc: noPad });
+      expect((await launch(atk, def, { SWARM: 1 })).json()).toMatchObject({ error: 'NO_PAD' });
+      expect(await missionsOf('attack', 'in_flight')).toEqual([]);
+    });
+
+    it('a raid leaves when the pad stands and the rocket is home', async () => {
+      await fly(atk, def, { SWARM: 1 });
+      expect(await missionsOf('attack', 'in_flight')).toHaveLength(1);
+    });
+
+    it('no second raid while the rocket is out with the first, on the way out or over the target', async () => {
+      const f = await fly(atk, def, { SWARM: 1 });
+      expect((await launch(atk, other, { SWARM: 1 })).json()).toMatchObject({ error: 'CAPSULE_AWAY' });
+      await arrive(f);
+      expect((await launch(atk, other, { SWARM: 1 })).json()).toMatchObject({ error: 'CAPSULE_AWAY' });
+    });
+
+    it('nor while it rides home; once it lands a new raid may leave', async () => {
+      const f = await fly(atk, def, { SWARM: 1 });
+      await arrive(f);
+      t.later(ORBIT);
+      await t.tick();
+      const [home] = await missionsOf('return', 'in_flight');
+      expect((await launch(atk, other, { SWARM: 1 })).json()).toMatchObject({ error: 'CAPSULE_AWAY' });
+      t.clock.set(home!.arriveAt);
+      await t.tick();
+      expect((await launch(atk, other, { SWARM: 1 })).statusCode).toBe(200);
+    });
+  });
 });
+

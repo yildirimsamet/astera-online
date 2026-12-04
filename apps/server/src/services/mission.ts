@@ -1,4 +1,4 @@
-import { assertBaseRaid } from './v2/raidRules.js';
+import { assertBaseRaid, assertRocketHome } from './v2/raidRules.js';
 import { scheduleRaidApproachPush } from './v2/raidPush.js';
 import { bodyLocation } from './unitLocation.js';
 import { dispatchProvenance } from './commandOrigin.js';
@@ -314,7 +314,10 @@ export async function launchAttack(
      * is not the reaching-out this rule is about.
      */
     const onBase = baseApplies(origin.rulesetVersion);
-    if (onBase) await assertBaseRaid(tx, originPlanetId, targetPlanetId, origin.now);
+    if (onBase) {
+      await assertBaseRaid(tx, originPlanetId, targetPlanetId, origin.now);
+      await assertRocketHome(tx, originPlanetId, origin.now);
+    }
     else await assertAttackProtections(tx, {
       attackerPlayerId: me.id,
       defenderPlayerId: target.kind === 'NEUTRAL' ? null : (them?.id ?? null),
