@@ -19381,14 +19381,28 @@ html[data-hud-stage="2"] [data-dock] {
   background: linear-gradient(90deg, color-mix(in srgb, var(--gk-self) 34%, transparent), transparent 70%) content-box;
   box-shadow: none;
 }
-/* a warning: the strip with its amber bar (the other tones keep their own colour's edge) */
-.gk-skin .gk-banner--warn {
+/* a notice: the painted strip with its tone's bar on the left (owner 2026-12-04, UI_BANNERS). A block
+   takes the tall strip, a one-line strip or toast the short one. The top and bottom slices take half the
+   art each, so its side lamps and the bar's notch never stretch. */
+.gk-skin .gk-banner {
+  --strip: url('/assets/v2base/kit/banner-info.webp');
   border: 0 solid transparent;
   border-radius: 0;
-  border-image: url('/assets/v2base/kit/banner.webp') 45 60 45 60 fill / 11px 14px 11px 14px stretch;
+  border-image: var(--strip) 112 70 fill / 22px 14px stretch;
   background: none;
-  padding-left: 16px;
+  /* the icon starts clear of the tone's bar */
+  padding-left: 22px;
 }
+.gk-skin .gk-banner--good { --strip: url('/assets/v2base/kit/banner-good.webp'); }
+.gk-skin .gk-banner--hostile { --strip: url('/assets/v2base/kit/banner-hostile.webp'); }
+.gk-skin .gk-banner--warn { border-image: url('/assets/v2base/kit/banner.webp') 88 60 fill / 18px 14px stretch; }
+.gk-skin :is(.gk-banner--strip, .gk-banner--toast) {
+  --strip: url('/assets/v2base/kit/strip-info.webp');
+  border-image: var(--strip) 55 60 fill / 12px 13px stretch;
+}
+.gk-skin :is(.gk-banner--strip, .gk-banner--toast).gk-banner--good { --strip: url('/assets/v2base/kit/strip-good.webp'); }
+.gk-skin :is(.gk-banner--strip, .gk-banner--toast).gk-banner--hostile { --strip: url('/assets/v2base/kit/strip-hostile.webp'); }
+.gk-skin :is(.gk-banner--strip, .gk-banner--toast).gk-banner--warn { border-image: url('/assets/v2base/kit/banner.webp') 88 60 fill / 12px 13px stretch; }
 /* a dialog: the small painted window under its ribbon */
 .gk-skin .gk-dialog {
   border: 2px solid transparent;
@@ -19436,3 +19450,80 @@ html[data-hud-stage="2"] [data-dock] {
   box-shadow: none;
 }
 .gk-skin .gk-slider__track:active .gk-slider__knob { box-shadow: none; }
+
+/* the galaxy's focus card (owner 2026-12-04, L1): closed, a painted card; open, the painted window standing on the dock */
+.gk-focus.gk-skin .gk-focus__plate {
+  clip-path: none;
+  background: none;
+  border: 3px solid transparent;
+  border-image: url('/assets/v2base/kit/card.webp') 40 60 fill / 11px 16px stretch;
+}
+.gk-focus.gk-skin .gk-focus__plate::before { display: none; }
+.gk-focus.gk-skin[data-open='true'] .gk-focus__plate {
+  clip-path: none;
+  border-width: 10px 9px 0;
+  border-image: url('/assets/v2base/kit/window.webp') 146 138 fill / 34px 32px stretch;
+}
+.gk-focus.gk-skin .gk-focus__peek { border-top: 0; }
+.gk-focus.gk-skin .gk-focus__clear .gk-round { background: none; box-shadow: none; }
+.gk-focus.gk-skin .gk-focus__clear .gk-round::before,
+.gk-focus.gk-skin .gk-focus__clear .gk-round::after { display: none; }
+.gk-focus.gk-skin .gk-focus__clear .gk-round .gk-round__face {
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 50%;
+  background: url('/assets/v2base/kit/close.webp') center / contain no-repeat;
+  box-shadow: none;
+}
+.gk-focus.gk-skin .gk-focus__clear .gk-round .gk-round__face .gk-glyph { visibility: hidden; }
+/* five stacked tabs across a phone: the plate's own rim is the margin, so every pixel goes to the word (no "SONDALA-R") */
+.gk-skin .gk-tabs:has(.gk-tabs--stacked, > .gk-tab .gk-tab__glyph),
+.gk-skin .gk-tabs--stacked { gap: 2px; }
+.gk-skin .gk-tabs--stacked .gk-tab { padding: 4px 0; overflow-wrap: normal; hyphens: manual; }
+/* the open place's inset is narrower than its cell: its name keeps inside it */
+.gk-skin .gk-nav__label { letter-spacing: 0.01em; }
+/* the dock's places stay inside the plate's painted corners (owner 2026-12-04, N3: "CLAN" ran into the lamp) */
+.gk-skin .gk-nav:not([data-bar]) { padding-inline: 13px; }
+.gk-skin .gk-nav:not([data-bar]) .gk-nav__art { width: 26px; height: 26px; }
+.gk-skin .gk-nav:not([data-bar]) .gk-nav__pic { width: 30px; height: 30px; }
+
+/* ── CONTRAST, AS CLASH OF CLANS SOLVES IT (owner 2026-12-04, N1): every short word or figure a player reads at
+   a glance is white, set in a dark stroke that sits under its fill and a hard drop below it, so it reads on
+   amber, teal, red, steel or the scene alike. Running text stays plain: a stroke on body copy only muddies it. */
+.gk-skin :is(
+  .gk-outlined, .gk-sheet__title, .gk-res__amount, .gk-tab, .gk-nav__label, .gk-btn,
+  .gk-portrait__name, .gk-portrait__price, .gk-statbar__text, .gk-factgrid__value, .gk-level, .gk-row__value
+) {
+  -webkit-text-stroke: 3px var(--gk-outline);
+  paint-order: stroke fill;
+  text-shadow: 0 2px 0 var(--gk-outline);
+}
+/* a lit face takes white words too, as CoC's orange and green keys do */
+.gk-skin :is(.gk-btn--action, .gk-btn--self, .gk-btn--danger),
+.gk-skin :is(.gk-btn--action, .gk-btn--self) * { color: var(--gk-ink); }
+.gk-skin .gk-btn--action,
+.gk-skin .gk-btn--action * { text-shadow: 0 2px 0 var(--gk-outline); }
+.gk-skin .gk-btn:disabled,
+.gk-skin .gk-btn:disabled * { -webkit-text-stroke: 3px var(--gk-outline); text-shadow: 0 2px 0 var(--gk-outline); color: var(--gk-ink-2); }
+.gk-skin .gk-btn--ghost { -webkit-text-stroke: 0; text-shadow: none; }
+
+/* a key whose price you cannot pay yet goes grey (owner 2026-12-04, L8). It still answers a press, which says
+   what is missing, as CoC's grey key does; only its look says "not yet" before the press. */
+.gk-skin .gk-btn:not(:disabled):has(.gk-cost__part[data-short]) {
+  border-image: url('/assets/v2base/kit/btn-disabled.webp') 70 90 fill / var(--skin-edge) stretch;
+  color: var(--gk-ink-2);
+}
+.gk-skin .gk-btn:not(:disabled):has(.gk-cost__part[data-short])::after { animation: none; opacity: 0; }
+
+/* a building's keys on the base (owner 2026-12-04): the painted square key; the one press wears the amber rim */
+.gk-skin .gk-act {
+  border: 0 solid transparent;
+  border-image: url('/assets/v2base/kit/key-square.webp') 142 136 fill / 17px 17px stretch;
+}
+.gk-skin .gk-act::before { display: none; }
+.gk-skin .gk-act::after { inset: 0; clip-path: none; background: none; z-index: 1; }
+.gk-skin .gk-act[data-tone='action']::after { border: 0 solid transparent; border-image: url('/assets/v2base/kit/tile-on.webp') 140 / 15px stretch; }
+.gk-skin .gk-act[data-tone='self']::after,
+.gk-skin .gk-act[aria-pressed='true']::after { border: 0 solid transparent; border-image: url('/assets/v2base/kit/tile.webp') 140 / 15px stretch; }
+.gk-skin .gk-act__name { -webkit-text-stroke: 3px var(--gk-outline); paint-order: stroke fill; text-shadow: 0 2px 0 var(--gk-outline); }

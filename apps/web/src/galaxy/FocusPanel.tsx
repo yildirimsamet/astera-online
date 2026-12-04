@@ -273,7 +273,7 @@ function Shell({
         over the galaxy, which stays the screen (I5). Open, the file: the same plate from the
         dock up, 65dvh at most — the missing third is the world being decided about.
       */
-      className="gk gk-focus pointer-events-auto absolute inset-x-0 bottom-[var(--v2-dock-h,0px)] z-20 v2-split:left-auto v2-split:w-80"
+      className="gk gk-focus gk-skin pointer-events-auto absolute inset-x-0 bottom-[var(--v2-dock-h,0px)] z-20 v2-split:left-auto v2-split:w-80"
       aria-label={t('focus.shellLabel', { title })}
     >
       {above && !open && <div className="gk-focus__above">{above}</div>}

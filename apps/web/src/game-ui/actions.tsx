@@ -21,7 +21,7 @@ export function ActionRow({ title, note, timer, children }: {
   const done = timer ? Math.round(100 - ringFraction(timer.remaining, timer.total) * 100) : 0;
   const fill: CssVars = { '--done': `${String(done)}%` };
   return (
-    <section aria-label={title} className="gk-acts">
+    <section aria-label={title} className="gk-acts gk-skin">
       <p className="gk-acts__title gk-display">{title}</p>
       {timer && (
         <div className="gk-acts__clock">

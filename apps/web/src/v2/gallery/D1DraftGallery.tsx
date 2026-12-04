@@ -156,7 +156,12 @@ function Forms() {
         <Toggle checked={off} onChange={setOff} label="Bildirimler" />
         <Slider label="Ses" value={level} max={100} onChange={setLevel} readout={`%${String(level)}`} />
         <Banner tone="warn" title="Depo sınırı aşılır" body="Ödül eksiksiz eklenir; yer açana dek toplayıcılar kaynak çekemez." />
-        <Banner tone="info" title="Bilgi şeridi" body="Diğer tonlar kendi renginde kalır." />
+        <Banner tone="info" title="Bilgi" body="Bir şey öğrendin; işine yarar." />
+        <Banner tone="good" title="Tamamlandı" body="Araştırma bitti, gemiler daha güçlü." />
+        <Banner tone="hostile" title="Saldırı altındasın" body="Bir filo üssüne iniyor." />
+        <Banner tone="info" variant="strip" title="Tek satırlık şerit" />
+        <Banner tone="hostile" variant="toast" title="Yetersiz kristal" />
+        <Banner tone="warn" variant="strip" title="Depo dolu" />
         <ListRow rank={1} crest="LN" name="ln0999577" sub="Klan yok" value="1.240" onPress={noop} />
         <ListRow rank={4} crest="AB" name="Uzun bir komutan adı burada" sub="Bir klan" value="980" me onPress={noop} />
       </div>

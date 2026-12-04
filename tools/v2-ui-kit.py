@@ -27,6 +27,8 @@ SHEETS = {
     'UI_HUD': ['hud-slot', 'hud-top', 'dock', 'dock-tab'],
     'UI_FORMS': ['field', 'row', 'banner', 'dialog'],
     'UI_TOGGLES': ['toggle-off', 'toggle-on', 'slider-track', 'slider-knob'],
+    'UI_BANNERS_TALL': ['banner-info', 'banner-good', 'banner-hostile', 'banner-neutral'],
+    'UI_BANNERS_SHORT': ['strip-info', 'strip-good', 'strip-hostile', 'strip-neutral'],
 }
 # Sheets the painter split into cells with drawn lines: cut into quarters first, a margin inside each.
 QUARTERED = {'UI_TOGGLES'}

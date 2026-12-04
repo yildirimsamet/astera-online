@@ -758,6 +758,7 @@ function ReportSheet({
     <V2Sheet
       detents={['full']}
       quietTitle
+      kit={{}}
       eyebrow={report.supportedAt
         ? t('clanSupport.reportEyebrow', {
           opponent: opponentOf(report),
