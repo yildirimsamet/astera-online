@@ -1225,7 +1225,7 @@ export const prospectorSpeed = (orbit: SatelliteSet): number =>
   PROSPECTOR.speed * drillSpeedMult(orbit);
 
 /**
- * Laden craft return at half normal speed; empty craft fly at normal speed.
+ * Return speed for a mining craft (`PROSPECTOR.returnSpeedFactor`, 1 since G8 so laden and empty match).
  *
  * One definition, because three processes have to agree on it: the server writes
  * `homeAt` from it, every consumer — the owner's craft, the public contact, the

@@ -1,3 +1,4 @@
+import { PROSPECTOR } from '@astera/rules';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AsteroidFocus, DebrisFocus } from '../src/galaxy/FocusPanel.js';
@@ -23,16 +24,19 @@ const works = (stock: Parameters<typeof planetView>[1]) => planetView({}, {
 const nothing = { alloy: 0, crystal: 0, deuterium: 0 };
 
 describe('the room a haul comes home to', () => {
+  const tripMinutes = (reach: number) => reach * (1 + 1 / PROSPECTOR.returnSpeedFactor);
+
   it('counts what the works make while the craft are out and back', () => {
-    // Ten minutes out, twenty home: thirty minutes at 600/h fill 300 more of the alloy vessel.
-    expect(haulAtHome(works({}), at, at, { ...nothing, alloy: 500 }, 10)).toEqual({ room: 600, lost: nothing });
-    expect(haulAtHome(works({}), at, at, { ...nothing, alloy: 700 }, 10)).toEqual({ room: 600, lost: { ...nothing, alloy: 100 } });
+    const alloyRoom = 1000 - (100 + (600 / 60) * tripMinutes(10));
+    expect(haulAtHome(works({}), at, at, { ...nothing, alloy: 500 }, 10)).toEqual({ room: alloyRoom, lost: nothing });
+    expect(haulAtHome(works({}), at, at, { ...nothing, alloy: alloyRoom + 100 }, 10)).toEqual({ room: alloyRoom, lost: { ...nothing, alloy: 100 } });
   });
 
   it('stops each resource at its own ceiling, and counts only the room the haul can use', () => {
     // Plenty of alloy room is no help to crystal that finds its vessel nearly full.
+    const alloyRoom = 1000 - (100 + (600 / 60) * tripMinutes(10));
     const home = haulAtHome(works({ bufferCrystal: 450 }), at, at, { alloy: 100, crystal: 200, deuterium: 0 }, 10);
-    expect(home).toEqual({ room: 650, lost: { ...nothing, crystal: 150 } });
+    expect(home).toEqual({ room: alloyRoom + 50, lost: { ...nothing, crystal: 150 } });
   });
 
   it('loses the whole haul to a full works', () => {
@@ -45,7 +49,9 @@ describe('the room a haul comes home to', () => {
 
   it('reads the works as they will be, not as they were last fetched', () => {
     // Fetched an hour ago: 600 already in the alloy vessel before the craft leave.
-    expect(haulAtHome(works({}), at, at + HOUR, { ...nothing, alloy: 400 }, 10)).toEqual({ room: 0, lost: { ...nothing, alloy: 400 } });
+    const alloyRoom = Math.max(0, 1000 - (100 + 600 + (600 / 60) * tripMinutes(10)));
+    expect(haulAtHome(works({}), at, at + HOUR, { ...nothing, alloy: 400 }, 10))
+      .toEqual({ room: alloyRoom, lost: { ...nothing, alloy: 400 - alloyRoom } });
   });
 });
 

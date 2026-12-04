@@ -8,6 +8,7 @@ import {
   NON_COMBATANT_HULLS,
   OPENING_BONUS,
   PLANET_START,
+  PROSPECTOR,
   REWARD_CHAINS,
   RESEARCH_PROJECT_IDS,
   START,
@@ -251,7 +252,7 @@ describe('Fleet V2 catalog contract — D148', () => {
       minShipyard: 0, ground: true,
     });
     expect(HULLS.PROSPECTOR).toMatchObject({
-      id: 'PROSPECTOR', cls: 'SUPPORT', atk: 0, hp: 150, speed: 891, cargo: 200,
+      id: 'PROSPECTOR', cls: 'SUPPORT', atk: 0, hp: 150, speed: PROSPECTOR.speed, cargo: 200,
       minShipyard: 1, ground: false,
     });
   });

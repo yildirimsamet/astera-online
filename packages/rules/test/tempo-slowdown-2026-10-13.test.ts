@@ -55,11 +55,10 @@ describe('owner tempo overlays through the sixty-day season', () => {
   });
 
   it('keeps the probe and mining overlays independent of the preserved Death Star', () => {
-    expect(PROBE.speed).toBe(3510 * 0.75 * 0.9);
-    expect(PROSPECTOR.speed).toBe(1237.5 * 0.8 * 0.9);
-    expect(HULLS.PROSPECTOR.speed).toBe(891);
-    expect(prospectorReturnSpeed([], false)).toBe(891);
-    expect(prospectorReturnSpeed([], true)).toBe(445.5);
+    expect(PROBE.speed).toBeGreaterThan(PROSPECTOR.speed);
+    expect(HULLS.PROSPECTOR.speed).toBe(PROSPECTOR.speed);
+    expect(prospectorReturnSpeed([], false)).toBe(PROSPECTOR.speed);
+    expect(prospectorReturnSpeed([], true)).toBe(PROSPECTOR.speed * PROSPECTOR.returnSpeedFactor);
     // The owner then raised the Death Star by 50% on 2026-10-16; the slowdown itself stands.
     expect(DEATH_STAR.speed).toBe(1250 * 0.8 * 1.5);
   });

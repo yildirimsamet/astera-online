@@ -1682,8 +1682,8 @@ export const PROBE = {
    * What rations a look at a DEFENDED world is its probe battery (`PROBE_DEFENCE`,
    * 2026-11-24): each charged shot costs the sender a probe and a report.
    */
-  // October probe slowdown, then another 10% at the 60-day season boundary.
-  speed: 2632.5 * 0.90,
+  // October probe slowdown, 10% at the 60-day season boundary, then 2× faster (G8, 2026-12-04).
+  speed: 2632.5 * 0.90 * 2,
   /** Five-second, commander-and-target scoped double-tap guard, measured at launch. */
   retargetCooldownMinutes: 5 / 60,
 } as const;
@@ -2110,10 +2110,10 @@ export const PROSPECTOR = {
    * instruction on 2026-10-04 raised the craft alone 2.5x (1546.875); on
    * 2026-10-06 the owner called that too much and set it to 2x the September
    * figure, 1237.5. The 2026-10-13 slowdown takes another 20%, to 990;
-   * the 60-day season takes a further 10%, to 891.
+   * the 60-day season takes a further 10%, to 891; G8 (2026-12-04) lifts it 3×, to 2673.
    * Rocks retain 262.5–562.5. Both mining and salvage read this one base speed.
    */
-  speed: 990 * 0.90,
+  speed: 990 * 0.90 * 3,
   /**
    * HOW MUCH SLOWER A LADEN CRAFT FLIES HOME. Owner's figure: twice, from three
    * (2026-09-14). The brake stays a brake — a full craft is still the slowest
@@ -2147,12 +2147,10 @@ export const PROSPECTOR = {
    * hole and `shortTripCooldownMinutes` is what fills it; both are below, and the
    * cooldown is DRAWN, which is what the objection above actually asks for.
    *
-   * A LADEN SALVAGE RUN PAYS IT TOO. Owner decision. Empty craft fly at normal
-   * speed (owner correction, 2026-09-13). `resolveMiningArrival` turns both
-   * kinds of run around through the same line, so a wreck field is not a faster
-   * way home than a rock.
+   * G8 (2026-12-04): loaded trips home are no longer slower (`returnSpeedFactor: 1`),
+   * so outbound and return take the same time.
    */
-  returnSpeedFactor: 1 / 2,
+  returnSpeedFactor: 1,
   /**
    * Resource units one craft carries home, before a Derrick.
    *

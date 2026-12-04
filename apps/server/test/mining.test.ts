@@ -1210,16 +1210,19 @@ describe('mining', () => {
   });
 
   describe('the trip home', () => {
-    it('admits the slowed laden round trip only when it fits before season end', async () => {
+    it('admits a laden round trip only when it fits before season end', async () => {
       await placeAt(f.db, other, { x: 1000 });
       await giveUnits(f.db, mine, { PROSPECTOR: 1 });
       const field = await giveDebris(f.db, f.seasonId, other, {
         alloy: 1000, crystal: 0, createdAt: f.clock.now(),
       });
       const now = f.clock.now().getTime();
-      // Preserve the boundary test after both the original and new flight slowdowns.
-      const tooShort = 2 / 0.8 / 0.9 * 60_000;
-      const enough = 3 / 0.8 / 0.9 * 60_000;
+      const outboundMs = travelExact(1000, prospectorSpeed([])) * 60_000;
+      const roundTripMs = outboundMs + travelExact(1000, prospectorReturnSpeed([], true)) * 60_000;
+      // Past outbound arrival, yet still short of the full round trip.
+      const tooShort = Math.floor(roundTripMs - 1_000);
+      const enough = Math.ceil(roundTripMs + 1_000);
+      expect(tooShort).toBeGreaterThan(outboundMs);
       await f.db.update(seasons).set({ endsAt: new Date(now + tooShort) })
         .where(eq(seasons.id, f.seasonId));
       await expect(launchHarvest(f.db, mine, field.id, 1, f.clock))
@@ -1420,14 +1423,11 @@ describe('mining', () => {
       ).toBeLessThanOrEqual(1);
 
       /*
-        AND IT REALLY IS SLOWER THAN THE SAME DISTANCE FLOWN OUTBOUND.
-        The whole trip scales now: D121 removed the launch overhead, so there is no
-        fixed term to subtract before comparing and the ratio is the return factor
-        exactly. This used to net off `PROSPECTOR.launchMinutes` on both sides.
+        THE RETURN LEG SCALES BY `PROSPECTOR.returnSpeedFactor` (1 since G8, so
+        outbound and laden return match for the same distance).
       */
       const actual = (turned!.homeAt!.getTime() - run.arriveAt.getTime()) / 60_000;
       const outbound = travelExact(back, prospectorSpeed(orbit));
-      expect(actual).toBeGreaterThan(outbound);
       expect(actual).toBeCloseTo(outbound / PROSPECTOR.returnSpeedFactor, 4);
     });
 
@@ -1465,7 +1465,7 @@ describe('mining', () => {
         Math.abs(turned!.homeAt!.getTime() - (run.arriveAt.getTime() + expected * 60_000)),
       ).toBeLessThanOrEqual(1);
       const actual = (turned!.homeAt!.getTime() - run.arriveAt.getTime()) / 60_000;
-      expect(actual).toBeGreaterThan(travelExact(back, prospectorSpeed(orbit)));
+      expect(actual).toBeCloseTo(travelExact(back, prospectorSpeed(orbit)) / PROSPECTOR.returnSpeedFactor, 4);
     });
   });
 });
