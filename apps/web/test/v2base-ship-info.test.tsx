@@ -6,7 +6,7 @@ import i18n from '../src/i18n/index.js';
 import { LANGUAGES } from '../src/i18n/languages.js';
 import { ArmySheet, type ArmyTab } from '../src/v2base/ArmySheet.js';
 import { armyView } from '../src/v2base/armyModel.js';
-import { shipTraits } from '../src/v2base/shipInfo.js';
+import { shipStats, shipTraits } from '../src/v2base/shipInfo.js';
 import { ShopSheet } from '../src/v2base/ShopSheet.js';
 
 /** Owner 2026-12-04 (K4): the cards in the menus said nothing about what they sell. */
@@ -45,6 +45,20 @@ describe('what a card says', () => {
     expect(tile('ALLOY_REFINERY')?.querySelector('[data-facts]')).not.toBeNull();
     fireEvent.click(screen.getByRole('button', { name: i18n.t('base2.info.of', { name: i18n.t('base2.items.ALLOY_REFINERY') }) }));
     expect(document.body.textContent).toContain(i18n.t('base2.info.stats.perHour'));
+  });
+});
+
+/** D1: a bar is read against the figure the ship reaches at its last level, so growth shows. */
+describe('a ship’s figures as bars', () => {
+  it('each figure carries the value at the last level as its scale, and the next level’s', () => {
+    const top = shipProfile('BOMBER', 5);
+    const at3 = shipProfile('BOMBER', 3);
+    const hp = shipStats('BOMBER', 2).find((s) => s.id === 'hp')!;
+    expect(hp.max).toBe(top.hp);
+    expect(hp.next).toBe(at3.hp);
+    const dps = shipStats('BOMBER', 2).find((s) => s.id === 'dps')!;
+    expect(dps.max).toBe(Math.round(top.dps));
+    expect(shipStats('BOMBER', 5).every((s) => s.next === null && s.max === s.now)).toBe(true);
   });
 });
 

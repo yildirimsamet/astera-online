@@ -1,0 +1,147 @@
+import { useState, type ReactNode } from 'react';
+import { haptic } from '../lib/haptics.js';
+import { OWN_SOUND, playSound } from '../lib/sound.js';
+import { useOwnPress } from '../ui/kit/useOwnPress.js';
+import { Glyph, type GlyphId } from './icons.js';
+import type { CssVars } from './style.js';
+
+/**
+ * THE PARTS AN INFO SHEET IS READ BY (owner 2026-12-04, D1: "the icons must each have their own colour; the
+ * next-level comparison is hard to read; theirs is alive, fresh, explains itself"). Each figure has its own hue
+ * (`--gk-stat-*`): its icon, its bar and its gain wear it, so the eye reads by colour before words (UI-01: the
+ * colour never comes alone, the icon and the words ride with it).
+ */
+export type StatHue = 'hp' | 'dps' | 'range' | 'speed' | 'housing' | 'time' | 'splash' | 'heal' | 'storage';
+
+const HUE_GLYPH: Record<StatHue, GlyphId> = {
+  hp: 'shield', dps: 'attack', range: 'target', speed: 'speed', housing: 'bay', time: 'clock', splash: 'target', heal: 'repair', storage: 'crate',
+};
+
+const share = (n: number, of: number): number => (of > 0 ? Math.min(1, Math.max(0, n / of)) : 1);
+const pct = (n: number): string => `${String(Math.round(n * 1000) / 10)}%`;
+
+/** A painted icon, or the glyph drawn in the figure's colour while the picture is missing. */
+function StatIcon({ art, glyph }: { art?: string; glyph: GlyphId }) {
+  const [broken, setBroken] = useState(false);
+  return (
+    <span className="gk-statbar__icon" aria-hidden="true">
+      {art !== undefined && !broken
+        ? <img src={art} alt="" draggable={false} onError={() => { setBroken(true); }} />
+        : <Glyph id={glyph} />}
+    </span>
+  );
+}
+
+/**
+ * ONE FIGURE AS A BAR. The figure fills its share of the bar against what it reaches at the last level, so a sheet's
+ * bars show growth; the next level is a brighter piece right after it; the words and numbers sit on the bar. A figure
+ * at its top fills the bar and wears `maxed` instead of a gain. The numbers are text; the bar is decoration.
+ */
+export function StatBar({ hue, art, glyph, label, value, gain, now, next, max, maxed }: {
+  hue: StatHue;
+  art?: string;
+  glyph?: GlyphId;
+  label: string;
+  value: string;
+  /** What the next level adds, as written ("+15"). */
+  gain?: string;
+  now: number;
+  next: number | null;
+  /** The figure at the last level: the bar's full length. */
+  max: number;
+  /** The chip a figure at its top wears ("Azami"). */
+  maxed?: string;
+}) {
+  const fill = share(now, max);
+  const grown = next === null ? fill : Math.max(fill, share(next, max));
+  const style: CssVars = { '--fill': pct(fill), '--gain': pct(grown - fill) };
+  return (
+    <div className="gk-statbar" data-hue={hue} style={style}>
+      <StatIcon {...(art === undefined ? {} : { art })} glyph={glyph ?? HUE_GLYPH[hue]} />
+      <div className="gk-statbar__body">
+        <span className="gk-statbar__track" aria-hidden="true"><span className="gk-statbar__fill" /><span className="gk-statbar__gain" /></span>
+        <span className="gk-statbar__text gk-outlined">
+          <span className="gk-statbar__label">{label}</span>
+          <span className="gk-statbar__value gk-num">{value}</span>
+          {gain !== undefined && next !== null && <span className="gk-statbar__plus gk-num">{gain}</span>}
+        </span>
+      </div>
+      {maxed !== undefined && next === null && <span className="gk-statbar__max gk-label">{maxed}</span>}
+    </div>
+  );
+}
+
+/**
+ * THE UNIT AS THE HERO OF ITS SHEET (UI-13: the oversized subject). The picture stands big on a hex metal plinth with
+ * a crisp cyan rim, over lit steel fading to the dark and a faint hangar-floor grid. No round glow behind it.
+ */
+export function UnitStage({ art, label, children }: { art: string; label: string; children?: ReactNode }) {
+  return (
+    <div className="gk-unitstage">
+      <span className="gk-unitstage__floor" aria-hidden="true" />
+      <span className="gk-unitstage__plinth" aria-hidden="true" />
+      <img className="gk-unitstage__art" src={art} alt={label} draggable={false} />
+      {children !== undefined && <div className="gk-unitstage__over">{children}</div>}
+    </div>
+  );
+}
+
+export interface Fact { label: string; value: ReactNode; wide?: boolean }
+
+/** FACTS AS SMALL LABELLED CARDS, two to a row: the label small and dim, the value bold and bright. */
+export function FactGrid({ facts }: { facts: readonly Fact[] }) {
+  return (
+    <dl className="gk-factgrid">
+      {facts.map((f) => (
+        <div key={f.label} className="gk-factgrid__cell gk-well" {...(f.wide === true ? { 'data-wide': '' } : {})}>
+          <dt className="gk-label">{f.label}</dt>
+          <dd className="gk-factgrid__value">{f.value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** The tile's ground: ships blue-violet, defences red-amber, economy gold-green, a specialisation by its branch. */
+export type PortraitFamily = 'ships' | 'defence' | 'economy' | 'producer' | 'raider' | 'defender' | 'scout';
+
+/**
+ * A LIST ENTRY THAT IS A PICTURE (the Lab's wall of units). The art fills the tile on its family's gradient, the level
+ * sits top-left, the price at the bottom (marked short when the stock cannot pay it). Locked: grey, with what opens it.
+ * At work: a timer band in place of the price. A press opens it, locked or not, so a locked unit can still be read.
+ */
+export function PortraitTile({ family, art, name, level, price, locked = null, running, onPress }: {
+  family: PortraitFamily;
+  art: string;
+  name: string;
+  level?: number;
+  price?: { art: string; amount: string; short?: boolean };
+  locked?: string | null;
+  running?: string;
+  onPress: () => void;
+}) {
+  const own = useOwnPress(() => {
+    playSound('tap');
+    haptic('tap');
+    onPress();
+  });
+  const spoken = [name, ...(level === undefined ? [] : [String(level)]), ...(locked !== null ? [locked] : running !== undefined ? [running] : price ? [price.amount] : [])];
+  return (
+    <div className="gk-portrait" data-family={family} {...(locked === null ? {} : { 'data-locked': '' })} {...(running === undefined ? {} : { 'data-running': '' })}>
+      <button type="button" {...OWN_SOUND} className="gk-portrait__go" aria-label={spoken.join('. ')} onPointerDown={own.onPointerDown} onClick={own.onClick}>
+        <img className="gk-portrait__art" src={art} alt="" draggable={false} />
+        {level !== undefined && <span className="gk-portrait__level gk-num gk-outlined">{level}</span>}
+        <span className="gk-portrait__name gk-outlined">{name}</span>
+        {locked !== null
+          ? <span className="gk-portrait__band gk-portrait__band--lock"><Glyph id="lock" />{locked}</span>
+          : running !== undefined
+            ? <span className="gk-portrait__band gk-portrait__band--run gk-num"><Glyph id="clock" />{running}</span>
+            : price && (
+              <span className="gk-portrait__price gk-num" {...(price.short === true ? { 'data-short': '' } : {})}>
+                <img src={price.art} alt="" draggable={false} />{price.amount}
+              </span>
+            )}
+      </button>
+    </div>
+  );
+}

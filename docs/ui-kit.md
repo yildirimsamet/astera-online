@@ -42,6 +42,7 @@ Değerlerin kaynağı `tokens.css`'tir. Aşağıdaki özet 2026-11-26 tarihlidir
 | Hareket | `--gk-press` 80, `--gk-quick` 160, `--gk-settle` 280, panel açılışı `--gk-panel` 160 ms; `--gk-ease`, `--gk-pop` | Basış anlık olur, cevap oturur, açılış çok az taşar. |
 | Basılı tutma | `GameHold weight`: `reversible` 0,6 s, `spends` 1 s, `final` 1,5 s | Ağırlık eylemin bedelini taşır: klandan çıkmak bir filo gönderimi gibi hissettirmez. |
 | Sayı | `lib/format.ts` `compact` | K/M biçimi (240,1K · 1,4M); ondalık ayracı dile göre değişir. |
+| Değer renkleri (D1) | `--gk-stat-hp` kırmızı, `dps` turuncu, `range` camgöbeği, `speed` deniz yeşili, `housing` mor, `time` altın, `splash` pembe, `heal` yeşil, `storage` çelik mavisi | Renk yine yalnız gelmez: ikon ve yazı yanındadır. |
 
 ## 4. Hangi iş için hangi parça
 
@@ -79,6 +80,9 @@ Değerlerin kaynağı `tokens.css`'tir. Aşağıdaki özet 2026-11-26 tarihlidir
 | İş | Parça |
 | --- | --- |
 | Tek değer | `StatPlaque` |
+| Bilgi ekranında büyüyen bir değer | `StatBar`: değer ve sonraki seviyenin artışı çubuğun üstünde yazılı; çubuk son seviyedeki değere göre dolar, artış aynı rengin açık parçasıdır; tepedeyse `maxed` çipi. Her değerin kendi rengi var (`--gk-stat-*`), ikonu `STAT_ART` (D1, owner 2026-12-04) |
+| Bilgi ekranının kahramanı | `UnitStage`: birim büyük, altıgen metal kaide, aydınlık çelikten karanlığa zemin; arkasında parlama yok |
+| Değişmeyen olgular (menzil, hedef, özellik) | `FactGrid`: iki sütun küçük kart; uzun olgu `wide` |
 | Bedel | `CostLine` (karşılanamayan kalem uyarı renginde ve noktalı alt çizgiyle) |
 | İlerleme | `ProgressBar` |
 | Harcanan stok | `SpendBar` |
@@ -120,6 +124,7 @@ Değerlerin kaynağı `tokens.css`'tir. Aşağıdaki özet 2026-11-26 tarihlidir
 | Dışarıdaki şeylerin sayısı ve listesi | `Tally`, `DropPanel`, `DropGroup`, `PickRow` |
 | Haberler | `NewsList`, `NewsRow` |
 | Menü karoları | `TileGrid`, `MenuTile` |
+| Laboratuvar gibi resim duvarı | `PortraitTile`: aileye göre zemin (`ships`, `defence`, `economy`, dal renkleri), seviye sol üstte, fiyat altta (yetmezse kırmızı), kilitliyken gri resim ve üstünde açan şey, çalışırken süre bandı. Kilitliyken de basılınca bilgisini açar |
 
 **Kimlik ve ödül**
 

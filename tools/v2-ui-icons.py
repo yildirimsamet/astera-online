@@ -32,17 +32,24 @@ SHEETS = {
 HOUSE_SHEETS = {
     'HOUSE_A': grid(['attack', 'build', 'log', 'layout', 'universe', 'info', 'upgrade', 'finish', 'clear'], 3, 3, 0.004),
     'HOUSE_B': {**grid(['row', 'repair', 'weapons', 'ramp'], 2, 2, 0.004), 'row': (0.004, 0.05, 0.496, 0.496)},
+    # Each figure in its own colour (owner 2026-12-04, D1): hit points, damage, reach, speed, room, time, splash, mending, storage.
+    'STATS': grid(['stat-hp', 'stat-dps', 'stat-range', 'stat-speed', 'stat-housing', 'stat-time', 'stat-splash', 'stat-heal', 'stat-storage'], 3, 3, 0.004),
 }
 
 
-def cut(sheet, box):
+# Icons whose own colour is pink: only the sheet's pure magenta is keyed away.
+STRICT_KEY = {'stat-splash'}
+
+
+def cut(sheet, box, strict=False):
     w, h = sheet.size
     tile = sheet.crop((int(box[0] * w), int(box[1] * h), int(box[2] * w), int(box[3] * h))).convert('RGB')
     a = np.asarray(tile).astype(np.float32)
     r, g, b = a[..., 0], a[..., 1], a[..., 2]
     bleed = np.clip(np.minimum(r, b) - g, 0, None)
     # The sheet's magenta: red and blue both high, green nearly none.
-    key = np.clip((np.minimum(r, b) - g - 70) / 110, 0, 1) * np.clip((np.minimum(r, b) - 120) / 80, 0, 1)
+    low = 150 if strict else 70
+    key = np.clip((np.minimum(r, b) - g - low) / (60 if strict else 110), 0, 1) * np.clip((np.minimum(r, b) - 120) / 80, 0, 1)
     alpha = Image.fromarray(((1 - key) * 255).astype(np.uint8)).filter(ImageFilter.MinFilter(3)).filter(ImageFilter.GaussianBlur(0.8))
     near = np.asarray(alpha.filter(ImageFilter.MinFilter(9))).astype(np.float32) / 255
     # Only the rim is freed of magenta: a purple inside an icon is its own.
@@ -78,7 +85,7 @@ def main():
     for name, boxes in HOUSE_SHEETS.items():
         sheet = Image.open(art.parent.parent / 'icons3' / 'raw' / f'{name}.jpeg')
         for icon, box in boxes.items():
-            cut(sheet, box).save(OUT / f'{icon}.webp', quality=88, method=6)
+            cut(sheet, box, icon in STRICT_KEY).save(OUT / f'{icon}.webp', quality=88, method=6)
 
 
 main()

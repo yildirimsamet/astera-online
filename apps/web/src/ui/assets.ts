@@ -70,6 +70,12 @@ export const V2_ART = {
   star: ui('star'), starEmpty: ui('star-empty'), victory: ui('victory'), defeat: ui('defeat'),
 } as const;
 
+/** Each figure's painted icon, in its own colour (owner 2026-12-04, D1; `icons3/raw/STATS.jpeg`). */
+export const STAT_ART = {
+  hp: ui('stat-hp'), dps: ui('stat-dps'), range: ui('stat-range'), speed: ui('stat-speed'), housing: ui('stat-housing'),
+  time: ui('stat-time'), splash: ui('stat-splash'), heal: ui('stat-heal'), storage: ui('stat-storage'),
+} as const;
+
 /** Owner-supplied renders for the two strategic decisions. */
 export const STRATEGIC_ART = {
   interceptor: `${BASE}/general/anti-strategic-battery.png`,

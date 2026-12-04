@@ -18863,3 +18863,272 @@ html[data-hud-stage="2"] [data-dock] {
 .gk-seen__thing { display: flex; align-items: center; gap: 4px; font-size: var(--gk-t-body); }
 .gk-seen__thing img { width: 22px; height: 22px; object-fit: contain; }
 .gk-seen__thing--gun img { width: 28px; height: 28px; }
+
+/* ── THE INFO SHEET'S PARTS (owner 2026-12-04, D1): a colour per figure, bars that show the next level,
+   the unit as the hero, facts as small cards, a Lab list of pictures ─────────────────────────────── */
+.gk-statbar,
+.gk-portrait { --hue: var(--gk-info); }
+.gk-statbar[data-hue='hp'] { --hue: var(--gk-stat-hp); }
+.gk-statbar[data-hue='dps'] { --hue: var(--gk-stat-dps); }
+.gk-statbar[data-hue='range'] { --hue: var(--gk-stat-range); }
+.gk-statbar[data-hue='speed'] { --hue: var(--gk-stat-speed); }
+.gk-statbar[data-hue='housing'] { --hue: var(--gk-stat-housing); }
+.gk-statbar[data-hue='time'] { --hue: var(--gk-stat-time); }
+.gk-statbar[data-hue='splash'] { --hue: var(--gk-stat-splash); }
+.gk-statbar[data-hue='heal'] { --hue: var(--gk-stat-heal); }
+.gk-statbar[data-hue='storage'] { --hue: var(--gk-stat-storage); }
+
+.gk-statbar {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--gk-s2);
+  min-height: 30px;
+}
+.gk-statbar__icon {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  color: var(--hue);
+}
+.gk-statbar__icon img { width: 30px; height: 30px; object-fit: contain; }
+.gk-statbar__icon svg { width: 22px; height: 22px; }
+.gk-statbar__body { position: relative; min-width: 0; }
+.gk-statbar__track {
+  position: relative;
+  display: block;
+  height: 20px;
+  overflow: hidden;
+  clip-path: polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px);
+  background: linear-gradient(180deg, var(--gk-glass-2), var(--gk-metal-3));
+  box-shadow: inset 0 2px 4px var(--gk-metal-shadow);
+}
+.gk-statbar__fill,
+.gk-statbar__gain {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+.gk-statbar__fill {
+  left: 0;
+  width: var(--fill);
+  /* lit from the top: a bright lip, the hue, a darker floor */
+  background: linear-gradient(180deg, color-mix(in srgb, var(--hue) 62%, var(--gk-ink)) 0, var(--hue) 28%, color-mix(in srgb, var(--hue) 62%, var(--gk-outline)) 100%);
+}
+.gk-statbar__gain {
+  left: var(--fill);
+  width: var(--gain);
+  background:
+    repeating-linear-gradient(115deg, color-mix(in srgb, var(--gk-ink) 22%, transparent) 0 3px, transparent 3px 7px),
+    linear-gradient(180deg, color-mix(in srgb, var(--hue) 30%, var(--gk-ink)), color-mix(in srgb, var(--hue) 70%, var(--gk-ink)));
+  box-shadow: inset 1px 0 0 var(--gk-outline);
+}
+.gk-statbar__text {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 var(--gk-s2);
+  overflow: hidden;
+  white-space: nowrap;
+  color: var(--gk-ink);
+  font-family: var(--gk-font-display);
+  font-weight: var(--gk-display-weight);
+  font-stretch: var(--gk-display-stretch);
+  font-size: var(--gk-t-body);
+  text-shadow: 0 1px 0 var(--gk-outline), 1px 0 0 var(--gk-outline), -1px 0 0 var(--gk-outline), 0 -1px 0 var(--gk-outline);
+}
+.gk-statbar__label { overflow: hidden; text-overflow: ellipsis; }
+.gk-statbar__value { font-size: var(--gk-t-lead); }
+.gk-statbar__plus { color: color-mix(in srgb, var(--hue) 35%, var(--gk-ink)); font-size: var(--gk-t-lead); }
+.gk-statbar__max {
+  padding: 2px 5px;
+  border: 1px solid color-mix(in srgb, var(--gk-gold) 70%, transparent);
+  border-radius: var(--gk-r-sm);
+  color: var(--gk-gold);
+  background: var(--gk-metal-3);
+}
+
+/* the unit stands big on a hex metal plinth, over lit steel and a faint hangar floor */
+.gk-unitstage {
+  position: relative;
+  display: grid;
+  place-items: end center;
+  height: 176px;
+  overflow: hidden;
+  border: 1px solid var(--gk-glass-edge);
+  border-radius: var(--gk-r-lg);
+  background: linear-gradient(180deg, var(--gk-metal-hi) 0, var(--gk-metal-1) 46%, var(--gk-deep) 100%);
+}
+.gk-unitstage__floor {
+  position: absolute;
+  left: -20%;
+  right: -20%;
+  bottom: -10px;
+  height: 92px;
+  transform: perspective(160px) rotateX(52deg);
+  transform-origin: bottom center;
+  background:
+    repeating-linear-gradient(90deg, color-mix(in srgb, var(--gk-info) 16%, transparent) 0 1px, transparent 1px 26px),
+    repeating-linear-gradient(0deg, color-mix(in srgb, var(--gk-info) 16%, transparent) 0 1px, transparent 1px 26px);
+  mask-image: linear-gradient(0deg, var(--gk-outline) 20%, transparent 100%);
+}
+.gk-unitstage__plinth {
+  position: absolute;
+  bottom: 14px;
+  width: 58%;
+  height: 30px;
+  clip-path: polygon(12% 0, 88% 0, 100% 50%, 88% 100%, 12% 100%, 0 50%);
+  background: linear-gradient(180deg, var(--gk-plate-hi) 0, var(--gk-plate) 55%, var(--gk-plate-lo) 100%);
+  box-shadow: inset 0 2px 0 var(--gk-self), inset 0 -3px 0 var(--gk-metal-shadow);
+}
+.gk-unitstage__art {
+  position: relative;
+  max-width: 78%;
+  max-height: 152px;
+  margin-bottom: 24px;
+  object-fit: contain;
+  filter: drop-shadow(0 8px 6px var(--gk-metal-shadow));
+}
+.gk-unitstage__over {
+  position: absolute;
+  top: var(--gk-s2);
+  left: var(--gk-s2);
+  right: var(--gk-s2);
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+
+/* facts as small labelled cards, two to a row */
+.gk-factgrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--gk-s1);
+  margin: 0;
+}
+.gk-factgrid__cell { padding: 5px var(--gk-s2); min-width: 0; }
+.gk-factgrid__cell[data-wide] { grid-column: 1 / -1; }
+.gk-factgrid__value {
+  margin: 1px 0 0;
+  color: var(--gk-ink);
+  font-family: var(--gk-font-display);
+  font-weight: var(--gk-display-weight);
+  font-stretch: var(--gk-display-stretch);
+  font-size: var(--gk-t-body);
+}
+
+/* a list entry that is a picture */
+.gk-portrait[data-family='ships'] { --tile-hi: var(--gk-tile-ships-hi); --tile-lo: var(--gk-tile-ships-lo); }
+.gk-portrait[data-family='defence'] { --tile-hi: var(--gk-tile-defence-hi); --tile-lo: var(--gk-tile-defence-lo); }
+.gk-portrait[data-family='economy'] { --tile-hi: var(--gk-tile-economy-hi); --tile-lo: var(--gk-tile-economy-lo); }
+.gk-portrait[data-family='producer'] { --tile-hi: var(--gk-gold); --tile-lo: var(--gk-gold-lo); }
+.gk-portrait[data-family='raider'] { --tile-hi: var(--gk-hostile); --tile-lo: var(--gk-hostile-lip); }
+.gk-portrait[data-family='defender'] { --tile-hi: var(--gk-info); --tile-lo: var(--gk-steel-lo); }
+.gk-portrait[data-family='scout'] { --tile-hi: var(--gk-self); --tile-lo: var(--gk-self-lip); }
+.gk-portrait {
+  --tile-hi: var(--gk-metal-hi);
+  --tile-lo: var(--gk-metal-3);
+  position: relative;
+  clip-path: polygon(var(--gk-cut) 0, 100% 0, 100% calc(100% - var(--gk-cut)), calc(100% - var(--gk-cut)) 100%, 0 100%, 0 var(--gk-cut));
+  background: var(--gk-outline);
+  padding: 1px;
+}
+.gk-portrait__go {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1 / 1.14;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: polygon(var(--gk-cut) 0, 100% 0, 100% calc(100% - var(--gk-cut)), calc(100% - var(--gk-cut)) 100%, 0 100%, 0 var(--gk-cut));
+  background:
+    radial-gradient(120% 80% at 50% 18%, color-mix(in srgb, var(--tile-hi) 70%, transparent), transparent 70%),
+    linear-gradient(180deg, color-mix(in srgb, var(--tile-hi) 55%, var(--tile-lo)), var(--tile-lo));
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--gk-ink) 35%, transparent), inset 0 -2px 0 var(--gk-metal-shadow);
+  cursor: pointer;
+  transition: transform var(--gk-press) var(--gk-ease);
+}
+.gk-portrait__go:active { transform: translateY(1px) scale(0.98); }
+.gk-portrait__art {
+  position: absolute;
+  inset: 6% 6% 26%;
+  width: 88%;
+  height: 68%;
+  object-fit: contain;
+  filter: drop-shadow(0 4px 3px var(--gk-metal-shadow));
+}
+.gk-portrait__level {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  min-width: 20px;
+  padding: 1px 4px;
+  border-radius: var(--gk-r-sm);
+  background: color-mix(in srgb, var(--gk-outline) 70%, transparent);
+  color: var(--gk-ink);
+  font-family: var(--gk-font-display);
+  font-weight: var(--gk-display-weight);
+  font-size: var(--gk-t-small);
+}
+.gk-portrait__name {
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  bottom: 23px;
+  overflow: hidden;
+  color: var(--gk-ink);
+  font-family: var(--gk-font-display);
+  font-weight: var(--gk-display-weight);
+  font-stretch: var(--gk-display-stretch);
+  font-size: var(--gk-t-small);
+  text-align: center;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.gk-portrait__price,
+.gk-portrait__band {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  height: 21px;
+  color: var(--gk-ink);
+  font-family: var(--gk-font-display);
+  font-weight: var(--gk-display-weight);
+  font-size: var(--gk-t-small);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--gk-outline) 55%, transparent), color-mix(in srgb, var(--gk-outline) 85%, transparent));
+}
+.gk-portrait__price img { width: 15px; height: 15px; object-fit: contain; }
+.gk-portrait__price[data-short] { color: var(--gk-hostile-hi); }
+.gk-portrait__band svg { width: 12px; height: 12px; }
+/* a locked tile says what opens it over its grey picture, on a plate (rule 3: text over a picture sits on a plate) */
+.gk-portrait__band--lock {
+  top: 34%;
+  bottom: auto;
+  left: 6px;
+  right: 6px;
+  height: auto;
+  min-height: 21px;
+  display: block;
+  padding: 3px 4px;
+  border-radius: var(--gk-r-sm);
+  color: var(--gk-silver);
+  font-size: var(--gk-t-floor);
+  line-height: 1.15;
+  text-align: center;
+  background: color-mix(in srgb, var(--gk-outline) 82%, transparent);
+}
+.gk-portrait[data-locked] .gk-portrait__name { bottom: 6px; color: var(--gk-silver); }
+.gk-portrait__band--lock svg { display: inline-block; margin-right: 3px; vertical-align: -1px; }
+.gk-portrait__band--run { color: var(--gk-action-ink); background: linear-gradient(180deg, var(--gk-action-hi), var(--gk-action)); text-shadow: none; }
+.gk-portrait[data-locked] .gk-portrait__go { background: linear-gradient(180deg, var(--gk-metal-1), var(--gk-metal-3)); }
+.gk-portrait[data-locked] .gk-portrait__art { filter: grayscale(1) brightness(0.62); }
+.gk-portrait[data-running] { background: var(--gk-action); }

@@ -27,3 +27,4 @@ export { BattleScore, FLOAT_WORD_MS, FloatWord, HaulList, TroopCard, type HaulRo
 export { WorldCard, type WorldFact } from './WorldCard.js';
 export { DustCurtain } from './DustCurtain.js';
 export { UnitBay, UnitCard, type UnitCardProps } from './UnitCard.js';
+export { FactGrid, PortraitTile, StatBar, UnitStage, type Fact, type PortraitFamily, type StatHue } from './info.js';

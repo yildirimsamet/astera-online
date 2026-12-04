@@ -107,6 +107,24 @@
   --gk-supporter: #2dd4bf;
   --gk-supporter-ink: #5eead4;
 
+  /* each figure's own colour (owner 2026-12-04, D1): its icon, its bar and its gain wear it */
+  --gk-stat-hp: #ff5468;
+  --gk-stat-dps: #ff9838;
+  --gk-stat-range: #3fd2ff;
+  --gk-stat-speed: #35e0b4;
+  --gk-stat-housing: #a98cff;
+  --gk-stat-time: #ffcc45;
+  --gk-stat-splash: #ff6fd6;
+  --gk-stat-heal: #7be05a;
+  --gk-stat-storage: #84a9d8;
+  /* the Lab's tile grounds: ships blue-violet, defences red-amber, economy gold-green */
+  --gk-tile-ships-hi: #6f7cff;
+  --gk-tile-ships-lo: #2c1f6b;
+  --gk-tile-defence-hi: #ff8a4c;
+  --gk-tile-defence-lo: #6b1a1a;
+  --gk-tile-economy-hi: #d9c24a;
+  --gk-tile-economy-lo: #2f5a1e;
+
   /* the Yarık ship classes' signatures (arena/shipTone.ts keeps the same three for inline styles) */
   --gk-ship-akinci: #ffc66b;
   --gk-ship-muhafiz: #7fd7ff;

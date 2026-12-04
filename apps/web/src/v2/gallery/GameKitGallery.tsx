@@ -14,13 +14,13 @@ import {
   ActionRow, ActionTile, Banner, BottomNav, CLAN_LEVEL_ART, MenuTile, ShopTile, SiteRow, SiteTag, TileGrid, CargoBar, Chip, ClanEmblem, ClanLevelBadge, CoachMark, ContextCard, ContextStrip, CostLine, CountBadge, CutPlate, DropGroup, DropPanel, PickRow, Tally, NewsList, NewsRow, Dialog, Dot, Emblem, EmptyState, GainStat, GameButton, GameHold,
   FLAG_IDS, FreeSlot, GameTabs, Glyph, HonorBadge, InfoPeek, LanguagePicker, LevelBadge, Lever, ListRow, LockBadge, Medallion, MultiplierBadge, Plate, ProgressBar, QueueSlot, RangeBars,
   BattleResult, BattleScore, DustCurtain, FloatWord, HaulList, TroopCard, ResourceHud, RewardPod, RoundButton, SectionTag, StatusChip, SheetFrame, Slider, SpendBar, StatPlaque, StoreGauge, TextField, Timer, TimerPlate, TimerRow, Toggle, UnitBay, UnitCard, WorldCard,
-  Well, ART_ICONS, ArtIcon, DOCK_ART, GLYPH_IDS, artIconSrc, type FlagId, type HudResource,
+  Well, ART_ICONS, ArtIcon, DOCK_ART, GLYPH_IDS, artIconSrc, type FlagId, type HudResource, FactGrid, PortraitTile, StatBar, UnitStage,
 } from '../../game-ui/index.js';
 import type { Language } from '../../i18n/languages.js';
 import { haptic } from '../../lib/haptics.js';
 import { playSound } from '../../lib/sound.js';
 import { shipArt } from '../../v2base/kitModels.js';
-import { BUILDING_ART, HULL_ART, RESOURCE_ART, V2_ART, planetArt } from '../../ui/assets.js';
+import { BUILDING_ART, HULL_ART, RESOURCE_ART, STAT_ART, V2_ART, planetArt } from '../../ui/assets.js';
 import { ATMOSPHERE } from '../../ui/atmosphere.js';
 import type { BuildOrderView } from '../../api/schemas.js';
 import { Outline } from '../hud/Outline.js';
@@ -885,6 +885,19 @@ function Catalog() {
             <CutPlate tone="hostile" className="p-2.5"><span className="gk-sub">Kesik köşe · düşman</span></CutPlate>
           </div>
           <Well className="p-2.5"><span className="gk-sub">Cam yuva: plakaya gömülü değer alanı</span></Well>
+        </Section>
+
+        <Section title="Bilgi parçaları · D1 (tam taslak: ?view=d1-draft)">
+          <StatBar hue="hp" art={STAT_ART.hp} label="Dayanıklılık" value="90" gain="+18" now={90} next={108} max={180} />
+          <StatBar hue="dps" art={STAT_ART.dps} label="Saniyede hasar" value="70" gain="+20" now={70} next={90} max={160} />
+          <StatBar hue="time" art={STAT_ART.time} label="Süre" value="4 sa" now={1} next={null} max={1} maxed="Azami" />
+          <UnitStage art={shipArt('BOMBER')} label="Bombacı"><LevelBadge level={2} /></UnitStage>
+          <FactGrid facts={[{ label: 'Menzil', value: '3 kare' }, { label: 'Hangar yeri', value: '4' }, { label: 'Özellik', value: 'Bariyere 4 kat hasar verir', wide: true }]} />
+          <div className="grid grid-cols-3 gap-1">
+            <PortraitTile family="ships" art={shipArt('HUNTER')} name="Avcı" level={1} price={{ art: RESOURCE_ART.crystal, amount: '120K' }} onPress={() => undefined} />
+            <PortraitTile family="ships" art={shipArt('BOMBER')} name="Bombacı" level={2} running="3 sa 12 dk" onPress={() => undefined} />
+            <PortraitTile family="ships" art={shipArt('EMP')} name="EMP" locked="Komuta Merkezi 8" onPress={() => undefined} />
+          </div>
         </Section>
 
         <Section title="Rozetler">

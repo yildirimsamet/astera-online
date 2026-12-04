@@ -1,0 +1,105 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { FactGrid, PortraitTile, StatBar, UnitStage } from '../../src/game-ui/index.js';
+
+/**
+ * THE PARTS AN INFO SHEET IS READ BY (owner 2026-12-04, D1): "the icons must each have their own colour; the
+ * next-level comparison is hard to read". A figure is a coloured bar with its number written on it; the next level
+ * is a brighter piece of the same bar; the unit stands big on a plinth; a lab list is a wall of pictures.
+ */
+describe('the stat bar', () => {
+  it('writes the figure and the gain on the bar and sizes both against the figure at the last level', () => {
+    const { container } = render(<StatBar hue="dps" label="Saniyede hasar" value="45" gain="+15" now={45} next={60} max={150} />);
+    expect(screen.getByText('Saniyede hasar')).toBeInTheDocument();
+    expect(screen.getByText('45')).toBeInTheDocument();
+    expect(screen.getByText('+15')).toBeInTheDocument();
+    const bar = container.querySelector<HTMLElement>('.gk-statbar')!;
+    expect(bar.dataset.hue).toBe('dps');
+    expect(bar.style.getPropertyValue('--fill')).toBe('30%');
+    expect(bar.style.getPropertyValue('--gain')).toBe('10%');
+    expect(container.querySelector('.gk-statbar__track')).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  it('a figure at its top fills the bar and wears the maxed chip instead of a gain', () => {
+    const { container } = render(<StatBar hue="hp" label="Dayanıklılık" value="900" now={900} next={null} max={900} maxed="Azami" />);
+    const bar = container.querySelector<HTMLElement>('.gk-statbar')!;
+    expect(bar.style.getPropertyValue('--fill')).toBe('100%');
+    expect(bar.style.getPropertyValue('--gain')).toBe('0%');
+    expect(screen.getByText('Azami')).toBeInTheDocument();
+  });
+
+  it('never draws past the end of the bar, nor a gain that is a loss', () => {
+    const { container } = render(<StatBar hue="range" label="Menzil" value="9" now={9} next={4} max={6} />);
+    const bar = container.querySelector<HTMLElement>('.gk-statbar')!;
+    expect(bar.style.getPropertyValue('--fill')).toBe('100%');
+    expect(bar.style.getPropertyValue('--gain')).toBe('0%');
+  });
+
+  it('shows the painted icon and falls back to the glyph in its colour when the picture is missing', () => {
+    const { container } = render(<StatBar hue="time" art="/stat-time.webp" glyph="clock" label="Süre" value="4 sa" now={1} next={null} max={1} />);
+    const img = container.querySelector('img');
+    expect(img?.getAttribute('src')).toBe('/stat-time.webp');
+    fireEvent.error(img!);
+    expect(container.querySelector('img')).toBeNull();
+    expect(container.querySelector('.gk-statbar__icon svg')).not.toBeNull();
+  });
+});
+
+describe('the unit stage', () => {
+  it('stands the picture on its plinth and lays what it is given over it', () => {
+    const { container } = render(<UnitStage art="/bomber.webp" label="Bombacı"><span data-over="">Seviye 2</span></UnitStage>);
+    const img = container.querySelector('.gk-unitstage img');
+    expect(img?.getAttribute('src')).toBe('/bomber.webp');
+    expect(img?.getAttribute('alt')).toBe('Bombacı');
+    expect(container.querySelector('.gk-unitstage__plinth')).not.toBeNull();
+    expect(container.querySelector('[data-over]')).not.toBeNull();
+  });
+});
+
+describe('the fact grid', () => {
+  it('pairs each label with its value, two to a row', () => {
+    const { container } = render(<FactGrid facts={[{ label: 'Hedef', value: 'Her şey' }, { label: 'Hasar türü', value: 'Alan' }, { label: 'Güçlü', value: 'Sürülere karşı', wide: true }]} />);
+    const terms = [...container.querySelectorAll('dt')].map((n) => n.textContent);
+    const values = [...container.querySelectorAll('dd')].map((n) => n.textContent);
+    expect(terms).toEqual(['Hedef', 'Hasar türü', 'Güçlü']);
+    expect(values).toEqual(['Her şey', 'Alan', 'Sürülere karşı']);
+    expect(container.querySelectorAll('[data-wide]')).toHaveLength(1);
+  });
+});
+
+describe('the portrait tile', () => {
+  it('is a picture with its level and price, and a press opens it', () => {
+    const onPress = vi.fn();
+    const { container } = render(<PortraitTile family="ships" art="/sniper.webp" name="Nişancı" level={3} price={{ art: '/crystal.webp', amount: '50K' }} onPress={onPress} />);
+    expect(container.querySelector('.gk-portrait')).toHaveAttribute('data-family', 'ships');
+    expect(screen.getByText('3')).toBeInTheDocument();
+    expect(screen.getByText('50K')).toBeInTheDocument();
+    const button = screen.getByRole('button');
+    expect(button.getAttribute('aria-label')).toContain('Nişancı');
+    fireEvent.click(button);
+    expect(onPress).toHaveBeenCalledTimes(1);
+  });
+
+  it('a price the stock cannot pay is marked short', () => {
+    const { container } = render(<PortraitTile family="ships" art="/a.webp" name="Kalkan" level={1} price={{ art: '/c.webp', amount: '2M', short: true }} onPress={vi.fn()} />);
+    expect(container.querySelector('.gk-portrait__price')).toHaveAttribute('data-short');
+  });
+
+  it('a locked tile is grey and says what opens it, and still opens its information', () => {
+    const onPress = vi.fn();
+    const { container } = render(<PortraitTile family="ships" art="/emp.webp" name="EMP" locked="Laboratuvar 8" onPress={onPress} />);
+    expect(container.querySelector('.gk-portrait')).toHaveAttribute('data-locked');
+    expect(screen.getByText('Laboratuvar 8')).toBeInTheDocument();
+    expect(container.querySelector('.gk-portrait__price')).toBeNull();
+    expect(screen.getByRole('button').getAttribute('aria-label')).toContain('Laboratuvar 8');
+    fireEvent.click(screen.getByRole('button'));
+    expect(onPress).toHaveBeenCalledTimes(1);
+  });
+
+  it('a tile at work wears its timer band in place of the price', () => {
+    const { container } = render(<PortraitTile family="ships" art="/b.webp" name="Bombacı" level={2} price={{ art: '/c.webp', amount: '120K' }} running="3 sa 12 dk" onPress={vi.fn()} />);
+    expect(screen.getByText('3 sa 12 dk')).toBeInTheDocument();
+    expect(container.querySelector('.gk-portrait__price')).toBeNull();
+    expect(container.querySelector('.gk-portrait')).toHaveAttribute('data-running');
+  });
+});

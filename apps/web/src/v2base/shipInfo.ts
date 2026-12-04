@@ -5,7 +5,8 @@ import type { GlyphId, TileFact } from '../game-ui/index.js';
 import { full } from '../lib/format.js';
 
 /** WHAT A SHIP'S CARD SAYS (owner 2026-12-04, K4): the figures the battle fights with and what the next level adds. */
-export interface ShipStat { id: 'hp' | 'dps' | 'heal' | 'range' | 'splash' | 'speed' | 'housing'; glyph: GlyphId; now: number; next: number | null }
+/** `max`: the figure at the ship's last level, the full length of its bar (D1). */
+export interface ShipStat { id: 'hp' | 'dps' | 'heal' | 'range' | 'splash' | 'speed' | 'housing'; glyph: GlyphId; now: number; next: number | null; max: number }
 export interface ShipTrait { key: 'bodies' | 'jumps' | 'defenses' | 'walls' | 'stealth' | 'emp' | 'vortex' | 'vsLight' | 'huntsShips' | 'weakVsBuildings' | 'vsHeavy' | 'aura'; n?: number }
 
 const tenth = (n: number): number => Math.round(n * 10) / 10;
@@ -14,13 +15,14 @@ const tenth = (n: number): number => Math.round(n * 10) / 10;
 export function shipStats(ship: ShipType, level: number): ShipStat[] {
   const now = shipProfile(ship, level);
   const then = level < SHIPS[ship].maxLevel ? shipProfile(ship, level + 1) : null;
-  const rows: [ShipStat['id'], GlyphId, number, number | undefined][] = [
-    ['hp', 'shield', now.hp, then?.hp], ['dps', 'attack', Math.round(now.dps), then ? Math.round(then.dps) : undefined],
-    ['heal', 'repair', Math.round(now.heal), then ? Math.round(then.heal) : undefined],
-    ['range', 'target', tenth(now.range), undefined], ['splash', 'target', tenth(now.splash), undefined],
-    ['speed', 'speed', tenth(now.speed), undefined], ['housing', 'bay', SHIPS[ship].housing, undefined],
+  const top = shipProfile(ship, SHIPS[ship].maxLevel);
+  const rows: [ShipStat['id'], GlyphId, number, number | undefined, number][] = [
+    ['hp', 'shield', now.hp, then?.hp, top.hp], ['dps', 'attack', Math.round(now.dps), then ? Math.round(then.dps) : undefined, Math.round(top.dps)],
+    ['heal', 'repair', Math.round(now.heal), then ? Math.round(then.heal) : undefined, Math.round(top.heal)],
+    ['range', 'target', tenth(now.range), undefined, tenth(top.range)], ['splash', 'target', tenth(now.splash), undefined, tenth(top.splash)],
+    ['speed', 'speed', tenth(now.speed), undefined, tenth(top.speed)], ['housing', 'bay', SHIPS[ship].housing, undefined, SHIPS[ship].housing],
   ];
-  return rows.flatMap(([id, glyph, n, next]) => (n > 0 ? [{ id, glyph, now: n, next: next !== undefined && next !== n ? next : null }] : []));
+  return rows.flatMap(([id, glyph, n, next, max]) => (n > 0 ? [{ id, glyph, now: n, next: next !== undefined && next !== n ? next : null, max: Math.max(n, max) }] : []));
 }
 
 /** What sets it apart from the others, read off the rules. */
