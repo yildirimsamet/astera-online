@@ -643,5 +643,7 @@ Hepsi: yarı-cosy yarı-agresif, premium sci-fi tarzında.
 - Elmas yalnız: bina yapım/yükseltme süresi, araştırma süresi, inşaat dronu. Başka hiçbir şey hızlanmaz.
 - Kodlama **agy**'de (neon-high); görev dosyaları `~/…/MyProjects/astera-agy/G*.md`. Ben plan, kapı, commit; tek ayrıntılı CR en sonda.
 
+**agy turu 2026-12-04 (commit'ler):** G1 kapı/kalkış/kule `c0dd209f`, U1 küçük çubuklar + saydam dock + Galaksi köşesi `b2c97fae`, G2 uzmanlık ağacı + araştırma elması `9626ecb8`, G3 gemi adları + 1 dk push + kupa sıralaması `fcc08485`, G4 terk edilmiş üsler (PvE, göç 0279) `c8b58c46`, U2 kapı görünümü `2237df33`. G5 ekonomi ölçümü: `reports/economy-v2-audit-2026-12-04.md` (`tools/economy-v2-audit.ts`). Bulgular: baskın pasif gelirin 15–184 katı/saat; pasif tek başına KM 1→8 208 gün; alaşım/kristal harcaması 4,6:1 ama üretim 1:1; ordu kaybı yağmaya göre önemsiz; nötr T1=T2 yağması aynı; kazı v1 ölçeğinde. Ayar owner'a soruldu.
+
 **Owner cevapları 2026-12-04, K5 taslağı (bağlayıcı):** ikonlarda fikir değişti: **eski galaksi ikonlarının tarzı (koyu gunmetal, amber ışık, cyan dikiş; `public/assets/ui/icons`) korunur ve HER YERE uygulanır** (üs ikonları o tarzda yeniden çizilir; yeni zırh seti reddedildi). Alt 5 sekmeli çubuk **her ekranda** (üste de gelir, soldaki galaksi ikonu kalkar). Galaksinin sağ üst araçları (Mağaza, Ödüller, Günlük, Sinyaller, profil) **üste de aynı yerde**. Düğmeler: koyu metal, köşesi kesik, renkli kenar (taslaktaki; itiraz yok).
 
