@@ -53,6 +53,8 @@ export interface BaseDoc {
   rebuild?: TrainingItem[];
   /** Ships out flying: they keep their place in the hangars. Read from the galaxy, never stored. */
   away?: Partial<Record<ShipType, number>>;
+  /** Wall piece ids turned into gates: defending ships fly through, attackers still break them. */
+  gates?: readonly string[];
 }
 export type LayoutItem = PlacedItem & { level: number };
 export type PlaceRefusal = UpgradeRefusal | 'BAD_PLACE';
@@ -91,19 +93,20 @@ export function starterBase(now: number): BaseDoc {
   };
 }
 
-function itemOf(b: Pick<BaseBuilding, 'id' | 'type' | 'level'>, at: { x: number; y: number }): LayoutItem {
+function itemOf(b: Pick<BaseBuilding, 'id' | 'type' | 'level'>, at: { x: number; y: number }, gate = false): LayoutItem {
   const { id, type, level } = b;
   if (isTrap(type)) return { id, kind: 'TRAP', type, level, ...at };
-  if (type === 'ENERGY_WALL') return { id, kind: 'WALL', type, level, ...at };
+  if (type === 'ENERGY_WALL') return gate ? { id, kind: 'WALL', type, level, ...at, gate: true } : { id, kind: 'WALL', type, level, ...at };
   return { id, kind: 'BUILDING', type, level, ...at };
 }
 
 /** Everything on the field with its level (obstacles at 0) — the layout check and the siege both read it. */
 export function layoutOf(doc: BaseDoc): LayoutItem[] {
+  const gates = new Set(doc.gates);
   const out: LayoutItem[] = [];
   for (const b of doc.econ.buildings) {
     const at = doc.placed[b.id];
-    if (at) out.push(itemOf(b, at));
+    if (at) out.push(itemOf(b, at, gates.has(b.id)));
   }
   for (const o of doc.obstacles) out.push({ id: o.id, kind: 'OBSTACLE', type: o.type, x: o.x, y: o.y, size: o.size, level: 0 });
   return out;

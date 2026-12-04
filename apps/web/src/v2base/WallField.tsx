@@ -20,31 +20,35 @@ import { wallLinks } from './wallModel.js';
 const ART = '/assets/vfx/library/em-barrier-rgb.webp';
 const FIELD = { bottom: 0.06, top: 1.06, gap: 0.2 } as const;
 const RAIL = { height: 0.05, width: 0.14, color: '#39414e' } as const;
-/** The field's colour by strength. */
-const TONES = ['#2f86ff', '#22d0ff', '#a75cff'] as const;
+/** The field's colour by strength, plus amber for gates. */
+const TONES = ['#2f86ff', '#22d0ff', '#a75cff', '#ffb347'] as const;
 
 const VERTEX = /* glsl */`
   attribute float aTier;
   attribute float aDark;
+  attribute float aGate;
   varying vec2 vAt;
   varying float vTier;
   varying float vDark;
+  varying float vGate;
   void main() {
     vec4 world = instanceMatrix * vec4(position, 1.0);
     vAt = vec2(world.x + world.z, position.y);
     vTier = aTier;
     vDark = aDark;
+    vGate = aGate;
     gl_Position = projectionMatrix * viewMatrix * world;
   }`;
 const FRAGMENT = /* glsl */`
   uniform sampler2D uArt;
   uniform float uTime;
-  uniform vec3 uTones[3];
+  uniform vec3 uTones[4];
   varying vec2 vAt;
   varying float vTier;
   varying float vDark;
+  varying float vGate;
   void main() {
-    vec3 tone = vTier > 2.5 ? uTones[2] : vTier > 1.5 ? uTones[1] : uTones[0];
+    vec3 tone = vGate > 0.5 ? uTones[3] : vTier > 2.5 ? uTones[2] : vTier > 1.5 ? uTones[1] : uTones[0];
     float arcs = texture2D(uArt, vAt * vec2(0.21, 0.42) + uTime * vec2(0.055, 0.09)).r;
     arcs = max(arcs, texture2D(uArt, vAt * vec2(0.33, 0.6) - uTime * vec2(0.09, 0.05)).r * 0.8);
     float cells = texture2D(uArt, vAt * vec2(0.62, 1.2)).g;
@@ -76,6 +80,7 @@ export function WallField({ items }: { items: readonly SceneItem[] }) {
     const g = new THREE.PlaneGeometry(1, 1);
     g.setAttribute('aTier', new THREE.InstancedBufferAttribute(new Float32Array(links.map((l) => l.tier)), 1));
     g.setAttribute('aDark', new THREE.InstancedBufferAttribute(new Float32Array(links.map((l) => (l.dark ? 1 : 0))), 1));
+    g.setAttribute('aGate', new THREE.InstancedBufferAttribute(new Float32Array(links.map((l) => (l.gate ? 1 : 0))), 1));
     return g;
   }, [links]);
   const material = useMemo(() => {
@@ -102,8 +107,10 @@ export function WallField({ items }: { items: readonly SceneItem[] }) {
       const a = l.postA ? FIELD.gap : 0;
       const b = l.postB ? FIELD.gap : 0;
       const shift = (a - b) / 2;
-      size.set(1 - a - b, FIELD.top - FIELD.bottom, 1);
-      m.makeTranslation(l.wx + (l.along === 'x' ? shift : 0), (FIELD.top + FIELD.bottom) / 2, l.wz + (l.along === 'z' ? shift : 0));
+      const fullH = FIELD.top - FIELD.bottom;
+      const h = l.gate ? fullH / 3 : fullH;
+      size.set(1 - a - b, h, 1);
+      m.makeTranslation(l.wx + (l.along === 'x' ? shift : 0), FIELD.bottom + h / 2, l.wz + (l.along === 'z' ? shift : 0));
       fields.current?.setMatrixAt(i, m.multiply(turn).scale(size));
     });
     for (const mesh of [rails.current, fields.current]) {

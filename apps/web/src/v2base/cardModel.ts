@@ -1,5 +1,5 @@
 import {
-  OBSTACLES, applyCommand, collectorResource, isTrap, levelsOf, speedUpGems, stockOf,
+  OBSTACLES, applyCommand, collectorResource, commandCenterLevel, gateLimit, isTrap, levelsOf, speedUpGems, stockOf,
   type BaseCommand, type BaseDoc, type StoredResource,
 } from '@astera/rules/base2d';
 
@@ -20,6 +20,8 @@ export interface Card {
   clear: { cost: number; resource: StoredResource; seconds: number; refusal: string | null } | null;
   /** A whole row of walls chosen at once: their ids, in line order. */
   row?: readonly string[];
+  /** A wall piece's gate state and the base's gate count against its Command Center limit. */
+  gate?: { on: boolean; used: number; limit: number };
 }
 
 const refusalOf = (doc: BaseDoc, cmd: BaseCommand, now: number): string | null => {
@@ -46,6 +48,8 @@ export function cardOf(doc: BaseDoc, id: string, now: number): Card | null {
     : null;
   const resource = collectorResource(b.type);
   const held = stockOf(b);
+  const gates = doc.gates ?? [];
+  const gate = kind === 'WALL' ? { on: gates.includes(id), used: gates.length, limit: gateLimit(commandCenterLevel(doc.econ)) } : undefined;
   return {
     id, type: b.type, kind, level: b.level, upgrading,
     next: upcoming && !upgrading
@@ -53,6 +57,7 @@ export function cardOf(doc: BaseDoc, id: string, now: number): Card | null {
       : null,
     collect: resource !== undefined && held > 0 ? { resource, amount: held } : null,
     clear: null,
+    ...(gate ? { gate } : {}),
   };
 }
 

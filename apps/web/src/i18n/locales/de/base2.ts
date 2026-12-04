@@ -8,7 +8,7 @@ export const base2 = {
   unreachable: "Deine Basis ist nicht erreichbar",
   retry: "Erneut versuchen",
   info: {
-    open: "Info", of: "Info: {{name}}", next: "Stufe {{level}}", unlocks: "Neu mit Stufe {{level}}", tiles: "{{n}} Felder", units: "{{n}} Einheiten", minutes: "{{n}} Min.", percent: "{{n}} %", from: "Stufe {{level}}",
+    open: "Info", of: "Info: {{name}}", next: "Stufe {{level}}", unlocks: "Neu mit Stufe {{level}}", tiles: "{{n}} Felder", units: "{{n}} Einheiten", minutes: "{{n}} Min.", percent: "{{n}} %", from: "Stufe {{level}}", noWayOut: "Flotte kommt nicht raus: Mauer ist zu. Mach ein Mauerstück zum Tor.",
     stats: { hp: "Haltbarkeit", dps: "Schaden pro Sekunde", damage: "Explosionsschaden", range: "Reichweite", deadZone: "Toter Bereich", splash: "Wirkungsbereich", perHour: "Produktion pro Stunde", holds: "Fasst", housing: "Schiffsplätze", radarRange: "Warnreichweite", charges: "Schüsse", refill: "Nachladezeit", miners: "Prospektoren", mendSpeed: "Reparaturtempo", storage: { ALLOY: "Legierungskapazität", CRYSTAL: "Kristallkapazität", DEUTERIUM: "Deuteriumkapazität" } },
     notes: { radarWarns: "Warnt dich, wenn eine Flotte auf dem Weg zu dir in Reichweite kommt", radarSize: "Zeigt, wie groß eine anrückende Flotte ist", radarOrigin: "Zeigt, woher eine Flotte kommt und welche Schiffe sie trägt", batteryNeeds: "Stufe {{for}} braucht Radarstation {{level}}", rampShoots: "Schießt einen anfliegenden Todesstern oder eine Strahlenbombe ab", dockDerrick: "Prospektoren tragen doppelt so viel Erz und fliegen anderthalbmal so schnell", makesBomb: "Baut Strahlenbomben der Stufe {{bomb}}", makesStar: "Baut den Todesstern", secondStar: "Fasst zwei Todessterne" },
   },
@@ -63,6 +63,9 @@ export const base2 = {
     finishAsk: "Noch {{time}}. Für {{count}} Edelsteine sofort fertig?",
     row: "Reihe wählen",
     rowTitle: "{{count}} Stück · {{title}}",
+    gateOn: "Zum Tor machen",
+    gateOff: "Tor schließen",
+    gateNote: "Tore {{used}}/{{limit}}: deine Flotte fliegt durch, Gegner müssen es zerstören",
     level: "Stufe {{level}}",
     upgrade: "Ausbauen",
     finish: "Sofort fertig",
@@ -108,6 +111,7 @@ export const base2 = {
     NEEDS_BUILDING: "Baue zuerst die Radarstation aus",
     NOT_ACTIVE: "Dieser Kampf ist vorbei",
     BAD_DROPS: "Diese Landung wurde nicht angenommen",
+    GATE_LIMIT: "Torlimit erreicht ({{limit}}). Mit der nächsten Kommandozentrale gibt es 2 weitere Tore.",
     OTHER: "Das hat nicht geklappt",
   },
   galaxy: {

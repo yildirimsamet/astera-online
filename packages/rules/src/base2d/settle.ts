@@ -39,11 +39,23 @@ const COLLECTS: Partial<Record<BaseItemType, StoredResource>> = {
   ALLOY_REFINERY: 'ALLOY', CRYSTAL_EXTRACTOR: 'CRYSTAL', DEUTERIUM_DRILL: 'DEUTERIUM',
 };
 
+/** Soften defence buildings against CoC's raw numbers without editing cocData.generated.ts (G1 §4). */
+export const GUN_TUNE = { hp: 0.85, dps: 0.75 } as const;
+const GUN_TYPES = ['BASTION', 'HARPOON', 'MORTAR', 'THORN', 'ARC_PYLON'] as const;
+const TUNED_GUN_LEVELS: Partial<Record<BaseItemType, readonly CocLevel[]>> = Object.fromEntries(
+  GUN_TYPES.map((type) => [type, COC_BUILDINGS[type].levels.map((l): CocLevel => ({
+    ...l,
+    ...(l.hp === undefined ? {} : { hp: Math.round(l.hp * GUN_TUNE.hp) }),
+    ...(l.dps === undefined ? {} : { dps: Math.round(l.dps * GUN_TUNE.dps * 10) / 10 }),
+  }))]),
+);
+
 export function levelsOf(type: BaseItemType): readonly CocLevel[] {
   if (isTrap(type)) return COC_TRAPS[type].levels;
   if (isAsteraBuilding(type)) return ASTERA_BUILDINGS[type].levels;
   if (type === 'COMMAND_CENTER') return COMMAND_CENTER_LEVELS;
-  return type === 'DEUTERIUM_DRILL' ? DEUTERIUM_DRILL_LEVELS : COC_BUILDINGS[type].levels;
+  if (type === 'DEUTERIUM_DRILL') return DEUTERIUM_DRILL_LEVELS;
+  return TUNED_GUN_LEVELS[type] ?? COC_BUILDINGS[type].levels;
 }
 const at = (b: BaseBuilding, level = b.level): CocLevel | undefined => levelsOf(b.type)[level - 1];
 

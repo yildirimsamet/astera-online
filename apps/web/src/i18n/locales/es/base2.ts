@@ -8,7 +8,7 @@ export const base2 = {
   unreachable: "No se pudo llegar a tu base",
   retry: "Reintentar",
   info: {
-    open: "Info", of: "Información: {{name}}", next: "Nivel {{level}}", unlocks: "Novedades del nivel {{level}}", tiles: "{{n}} casillas", units: "{{n}} unidades", minutes: "{{n}} min", percent: "{{n}} %", from: "Nivel {{level}}",
+    open: "Info", of: "Información: {{name}}", next: "Nivel {{level}}", unlocks: "Novedades del nivel {{level}}", tiles: "{{n}} casillas", units: "{{n}} unidades", minutes: "{{n}} min", percent: "{{n}} %", from: "Nivel {{level}}", noWayOut: "La flota no puede salir: el muro está cerrado. Convierte un tramo en puerta.",
     stats: { hp: "Resistencia", dps: "Daño por segundo", damage: "Daño de explosión", range: "Alcance", deadZone: "Zona ciega", splash: "Área de efecto", perHour: "Producción por hora", holds: "Almacena", housing: "Espacio de naves", radarRange: "Alcance de alerta", charges: "Disparos", refill: "Recarga", miners: "Prospectores", mendSpeed: "Velocidad de reparación", storage: { ALLOY: "Capacidad de aleación", CRYSTAL: "Capacidad de cristal", DEUTERIUM: "Capacidad de deuterio" } },
     notes: { radarWarns: "Te avisa cuando una flota que viene hacia ti entra en su alcance", radarSize: "Indica el tamaño de una flota que se acerca", radarOrigin: "Indica de dónde viene una flota y qué naves lleva", batteryNeeds: "El nivel {{for}} necesita la estación de radar {{level}}", rampShoots: "Derriba una Estrella de la Muerte o una bomba de radiación que se acerca", dockDerrick: "Los prospectores llevan el doble de mineral y vuelan una vez y media más rápido", makesBomb: "Fabrica bombas de radiación de nivel {{bomb}}", makesStar: "Fabrica la Estrella de la Muerte", secondStar: "Guarda dos Estrellas de la Muerte" },
   },
@@ -63,6 +63,9 @@ export const base2 = {
     finishAsk: "Quedan {{time}}. ¿Terminar ya por {{count}} gemas?",
     row: "Elegir fila",
     rowTitle: "{{count}} piezas · {{title}}",
+    gateOn: "Hacer puerta",
+    gateOff: "Cerrar puerta",
+    gateNote: "Puertas {{used}}/{{limit}}: tu flota sale por aquí, el enemigo debe romperla",
     level: "Nivel {{level}}",
     upgrade: "Mejorar",
     finish: "Terminar ya",
@@ -108,6 +111,7 @@ export const base2 = {
     NEEDS_BUILDING: "Mejora primero la estación de radar",
     NOT_ACTIVE: "Esta batalla ha terminado",
     BAD_DROPS: "Ese despliegue no se aceptó",
+    GATE_LIMIT: "Límite de puertas alcanzado ({{limit}}). Subir el Centro de Mando abre 2 puertas más.",
     OTHER: "No ha funcionado",
   },
   galaxy: {

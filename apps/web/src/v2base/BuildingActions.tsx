@@ -37,7 +37,8 @@ export function BuildingActions({ card, now, held, gems, open, row, onAction }: 
   // What the Command Center or the last level says is worth a line; a price short is on the tile, marked.
   const note = card.kind === 'OBSTACLE' ? (card.clear === null ? t('base2.card.clearing') : t('base2.card.clearPays', { most: Math.max(...OBSTACLE_GEMS) }))
     : locked === 'KM_TOO_LOW' ? t(`base2.refuse.${refusalKey(locked)}`, { km: card.next?.km ?? '' })
-      : built && card.next === null && card.upgrading === null ? t('base2.card.maxed') : undefined;
+      : built && card.next === null && card.upgrading === null ? t('base2.card.maxed')
+        : card.kind === 'WALL' && card.row === undefined && card.gate ? t('base2.card.gateNote', { used: card.gate.used, limit: card.gate.limit }) : undefined;
   return (
     <ActionRow title={title} {...(note === undefined ? {} : { note })}
       {...(card.upgrading ? { timer: { remaining: card.upgrading.endsAt - now, total: card.upgrading.totalMs, text: countdown(timeLeft(card.upgrading.endsAt - now)) } } : {})}>
@@ -57,6 +58,10 @@ export function BuildingActions({ card, now, held, gems, open, row, onAction }: 
           );
           case 'open': return open && <ActionTile key={id} art={open.art} label={open.label} onPress={press} />;
           case 'row': return <ActionTile key={id} art={V2_ART.row} label={t('base2.card.row')} lit={card.row !== undefined} onPress={press} />;
+          case 'gate': return card.gate && (
+            <ActionTile key={id} art={V2_ART.row} label={t(card.gate.on ? 'base2.card.gateOff' : 'base2.card.gateOn')} lit={card.gate.on}
+              cost={<span className="gk-num">{`${String(card.gate.used)}/${String(card.gate.limit)}`}</span>} onPress={press} />
+          );
         }
       })}
     </ActionRow>

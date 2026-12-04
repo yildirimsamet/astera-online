@@ -1,4 +1,4 @@
-import { GRID, footprintOf, isTrap, limitAt, type BaseItemType } from './grid.js';
+import { GRID, canLeave, footprintOf, gateLimit, isTrap, limitAt, type BaseItemType } from './grid.js';
 import { levelsOf } from './settle.js';
 import type { LayoutItem } from './doc.js';
 
@@ -177,5 +177,75 @@ export function templateBase(km: number, seed: number): LayoutItem[] {
   // Traps where attackers walk in: round the core ring.
   const traps = TRAPS.flatMap((t) => Array.from({ length: countAt(t, km) }, () => t));
   traps.forEach((t, k) => { place(t, ...around(k, traps.length, rimRadius - 1.5, turn + 0.7 + random())); });
+  placeGates(out, km);
   return out;
+}
+
+/** Turn up to min(gateLimit(km), 4) passable outer-ring walls into gates, spread evenly by angle from the centre. */
+function placeGates(out: LayoutItem[], km: number): void {
+  const want = Math.min(gateLimit(km), 4);
+  if (want <= 0) return;
+  const blocked = new Uint8Array(N * N);
+  for (const item of out) {
+    if (item.kind === 'BUILDING') {
+      const s = footprintOf(item.type);
+      for (let y = item.y; y < item.y + s; y++) for (let x = item.x; x < item.x + s; x++) blocked[y * N + x] = 1;
+    } else if (item.kind === 'WALL') {
+      blocked[item.y * N + item.x] = 1;
+    }
+  }
+  const outside = new Uint8Array(N * N);
+  const queue = [0];
+  outside[0] = 1;
+  let head = 0;
+  while (head < queue.length) {
+    const cur = queue[head++]!;
+    const x = cur % N, y = (cur - x) / N;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+      const nx = x + dx, ny = y + dy;
+      if (nx < 0 || ny < 0 || nx >= N || ny >= N) continue;
+      const next = ny * N + nx;
+      if (outside[next] === 1 || blocked[next] === 1) continue;
+      outside[next] = 1;
+      queue.push(next);
+    }
+  }
+  const free = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < N && y < N && blocked[y * N + x] === 0;
+  const isOut = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < N && y < N && outside[y * N + x] === 1;
+  const walls = out.filter((i): i is Extract<LayoutItem, { kind: 'WALL' }> => i.kind === 'WALL');
+  const passable = walls.filter((w) => (free(w.x - 1, w.y) && free(w.x + 1, w.y)) || (free(w.x, w.y - 1) && free(w.x, w.y + 1)));
+  const outer = passable.filter((w) =>
+    (free(w.x - 1, w.y) && free(w.x + 1, w.y) && (isOut(w.x - 1, w.y) || isOut(w.x + 1, w.y)))
+    || (free(w.x, w.y - 1) && free(w.x, w.y + 1) && (isOut(w.x, w.y - 1) || isOut(w.x, w.y + 1))));
+  const pool = outer.length > 0 ? outer : passable;
+  if (pool.length === 0) return;
+  const info = pool.map((w) => ({ w, a: Math.atan2(w.y + 0.5 - MID, w.x + 0.5 - MID), r: Math.hypot(w.x + 0.5 - MID, w.y + 0.5 - MID) }));
+  const chosen = new Set<string>();
+  const angDist = (a: number, b: number): number => {
+    const d = Math.abs(a - b);
+    return Math.min(d, 2 * Math.PI - d);
+  };
+  for (let k = 0; k < want; k++) {
+    const target = -Math.PI + (2 * Math.PI * k) / want;
+    let best: (typeof info)[number] | null = null;
+    for (const c of info) {
+      if (chosen.has(c.w.id)) continue;
+      if (!best) { best = c; continue; }
+      const dC = angDist(c.a, target), dB = angDist(best.a, target);
+      if (dC < dB - 1e-9 || (Math.abs(dC - dB) <= 1e-9 && (c.r > best.r || (c.r === best.r && c.w.id < best.w.id)))) best = c;
+    }
+    if (!best) break;
+    best.w.gate = true;
+    chosen.add(best.w.id);
+  }
+  // Ensure every FLEET_HANGAR can reach (0,0); if any is still boxed in by a wall, open one adjacent wall tile.
+  for (const h of out) {
+    if (h.kind !== 'BUILDING' || h.type !== 'FLEET_HANGAR' || canLeave(out, h.id)) continue;
+    for (const w of walls) {
+      if (w.gate || chosen.size >= gateLimit(km)) continue;
+      w.gate = true;
+      if (canLeave(out, h.id)) { chosen.add(w.id); break; }
+      delete w.gate;
+    }
+  }
 }

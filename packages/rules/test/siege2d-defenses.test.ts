@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BaseBuildingType } from '../src/base2d/grid.js';
+import { COC_BUILDINGS, GUN_TUNE, levelsOf } from '../src/base2d/index.js';
 import { SIEGE, createSiege, deployShip, flowField, stepSiege, type SiegeLayoutItem, type SiegeState } from '../src/siege2d/index.js';
 
 /**
@@ -12,15 +13,25 @@ const B = (id: string, type: BaseBuildingType, x: number, y: number, level = 1):
 const run = (s: SiegeState, ticks: number): void => { for (let i = 0; i < ticks; i++) stepSiege(s); };
 
 describe('siege2d defenses', () => {
-  it('a Bastion (Cannon) hits the nearest ship in range for DPS × reload every reload', () => {
-    const s = createSiege({ layout: [B('c', 'BASTION', 20, 20)], seed: 1 });      // centre 21.5; 9 tiles; 7 DPS, 0.8 s
+  it('tunes defence buildings by GUN_TUNE in levelsOf without editing generated CoC data', () => {
+    expect(GUN_TUNE).toEqual({ hp: 0.85, dps: 0.75 });
+    const raw = COC_BUILDINGS.BASTION.levels[0]!;
+    const tuned = levelsOf('BASTION')[0]!;
+    expect(tuned.hp).toBe(Math.round(raw.hp! * GUN_TUNE.hp));
+    expect(tuned.dps).toBe(Math.round(raw.dps! * GUN_TUNE.dps * 10) / 10);
+    expect([tuned.hp, tuned.dps]).toEqual([255, 5.3]);
+  });
+
+  it('a Bastion (Cannon) hits the nearest ship in range for tuned DPS × reload every reload', () => {
+    const s = createSiege({ layout: [B('c', 'BASTION', 20, 20)], seed: 1 });      // centre 21.5; 9 tiles; 5.3 DPS, 0.8 s
     deployShip(s, { ship: 'SHIELD', level: 1, x: 21.5, y: 29.5 });               // 8 tiles: in range
     deployShip(s, { ship: 'SHIELD', level: 1, x: 31.5, y: 21.5 });               // 10 tiles: out of range
     stepSiege(s);
-    expect(s.units[0]!.hp).toBeCloseTo(400 - 5.6, 9);
+    const blow = 5.3 * 0.8;
+    expect(s.units[0]!.hp).toBeCloseTo(400 - blow, 9);
     expect(s.units[1]!.hp).toBe(400);
     run(s, 24);
-    expect(s.units[0]!.hp).toBeCloseTo(400 - 2 * 5.6, 9);
+    expect(s.units[0]!.hp).toBeCloseTo(400 - 2 * blow, 9);
   });
 
   it('keeps shooting until the ship dies, and a fallen defense stops', () => {
@@ -37,12 +48,12 @@ describe('siege2d defenses', () => {
   });
 
   it('the Mortar cannot hit inside 4 tiles and splashes 1.5 tiles round its mark', () => {
-    const s = createSiege({ layout: [B('m', 'MORTAR', 20, 20)], seed: 1 });       // centre 21.5; 4 DPS × 5 s = 20
+    const s = createSiege({ layout: [B('m', 'MORTAR', 20, 20)], seed: 1 });       // centre 21.5; 3 DPS × 5 s = 15
     deployShip(s, { ship: 'SHIELD', level: 1, x: 21.5, y: 24.5 });               // 3 tiles: too close
     deployShip(s, { ship: 'SHIELD', level: 1, x: 21.5, y: 29.5 });               // 8 tiles: the mark
     deployShip(s, { ship: 'SHIELD', level: 1, x: 22.5, y: 29.5 });               // 1 tile from the mark
     stepSiege(s);
-    expect(s.units.map((u) => u.hp)).toEqual([400, 380, 380]);
+    expect(s.units.map((u) => u.hp)).toEqual([400, 385, 385]);
   });
 
   it('the Arc Pylon hides until a ship comes within 6 tiles, then fires', () => {
@@ -56,7 +67,7 @@ describe('siege2d defenses', () => {
     deployShip(t, { ship: 'SHIELD', level: 1, x: 21, y: 25.5 });                // 4.5 tiles from the centre
     stepSiege(t);
     expect(t.buildings[0]!.revealed).toBe(true);
-    expect(t.units[0]!.hp).toBeCloseTo(400 - 34 * 0.6, 9);
+    expect(t.units[0]!.hp).toBeCloseTo(400 - 25.5 * 0.6, 9);
   });
 
   it('a hidden Arc Pylon does not bend anyone’s path until it shows itself', () => {

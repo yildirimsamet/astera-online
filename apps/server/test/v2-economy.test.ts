@@ -114,6 +114,22 @@ describe('v2 base economy', () => {
     await refused('/api/v2/base/upgrade-row', { ids: ['w1', 'w2'] }, 'KM_TOO_LOW');
   });
 
+  it('toggles a wall into a gate and refuses past the KM gate limit (G1)', async () => {
+    await t.setHome(me, { doc: (doc) => ({ ...doc,
+      econ: { ...doc.econ, buildings: [...doc.econ.buildings.map((b) => b.type === 'COMMAND_CENTER' ? { ...b, level: 2 } : b),
+        { id: 'w1', type: 'ENERGY_WALL', level: 1 }, { id: 'w2', type: 'ENERGY_WALL', level: 1 }, { id: 'w3', type: 'ENERGY_WALL', level: 1 }] },
+      placed: { ...doc.placed, w1: { x: 4, y: 4 }, w2: { x: 5, y: 4 }, w3: { x: 6, y: 4 } } }) });
+    expect((await me.call('POST', '/api/v2/base/gate', { id: 'w1', on: 'yes' })).statusCode).toBe(400);
+    await refused('/api/v2/base/gate', { id: 'cc', on: true }, 'NOT_A_WALL');
+    const v1 = await view('POST', '/api/v2/base/gate', { id: 'w1', on: true });
+    expect(v1.doc.gates).toEqual(['w1']);
+    const v2 = await view('POST', '/api/v2/base/gate', { id: 'w2', on: true });
+    expect(v2.doc.gates).toEqual(['w1', 'w2']);
+    await refused('/api/v2/base/gate', { id: 'w3', on: true }, 'GATE_LIMIT');
+    const off = await view('POST', '/api/v2/base/gate', { id: 'w1', on: false });
+    expect(off.doc.gates).toEqual(['w2']);
+  });
+
   it('saves an edited layout in one call: two things trade places (comparison row 20)', async () => {
     // The starter refinery (24,16) and crystal extractor (24,22) are both 3×3.
     await refused('/api/v2/base/layout', { moves: [{ id: 'ref1', x: 24, y: 22 }] }, 'BAD_PLACE');

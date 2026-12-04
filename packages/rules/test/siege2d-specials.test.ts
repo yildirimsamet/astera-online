@@ -93,7 +93,7 @@ describe('siege2d ship specials', () => {
       if (slowed) s.buildings[0]!.slowed = 90;
       deployShip(s, { ship: 'SHIELD', level: 1, x: 21.5, y: 29.5 });
       run(s, 90);
-      return Math.round((400 - s.units[0]!.hp) / 5.6);
+      return Math.round((400 - s.units[0]!.hp) / (5.3 * 0.8));
     };
     expect(shots(false)).toBe(4);
     expect(shots(true)).toBe(2);

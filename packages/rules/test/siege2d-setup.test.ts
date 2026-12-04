@@ -24,7 +24,7 @@ describe('siege2d setup', () => {
     const s = createSiege({ layout, seed: 1 });
     expect(s.buildings.map((b) => b.id)).toEqual(['cc', 'c1']);
     expect(s.buildings[0]).toMatchObject({ type: 'COMMAND_CENTER', hp: 800, maxHp: 800, cx: 21, cy: 21, size: 4, alive: true, isDefense: false });
-    expect(s.buildings[1]).toMatchObject({ type: 'BASTION', hp: 420, cx: 11.5, cy: 11.5, size: 3, isDefense: true });
+    expect(s.buildings[1]).toMatchObject({ type: 'BASTION', hp: 357, cx: 11.5, cy: 11.5, size: 3, isDefense: true });
   });
 
   it('keeps walls as a tile grid with their level’s hit points', () => {

@@ -30,13 +30,13 @@ describe('siege aftermath', () => {
     const s = createSiege({ layout: sc.layout, seed: 7, reserve: v.drops.length, garrisons: sc.garrisons });
     queueDrops(s, v.drops);
     while (!s.finished) stepSiege(s);
-    expect(`${hashSiege(s)}@${String(s.tick)}`).toBe('003bf518@1661');
+    expect(`${hashSiege(s)}@${String(s.tick)}`).toBe('5ee19e39@1647');
     const result = siegeResult(s);
     const after = garrisonsAfter(s, result);
     expect(after.map((g) => g.buildingId)).toEqual(sc.garrisons.map((g) => g.buildingId));
     const alive = result.defenders.filter((d) => d.alive).length;
-    const released = s.garrisons.filter((g) => g.released).reduce((n, g) => n + g.ships.length, 0);
-    const held = s.garrisons.filter((g) => !g.released).reduce((n, g) => n + g.ships.length, 0);
+    const released = s.garrisons.reduce((n, g) => n + g.drops.filter((d) => d >= 0).length, 0);
+    const held = s.garrisons.reduce((n, g) => n + g.drops.filter((d) => d < 0).length, 0);
     expect(after.reduce((n, g) => n + g.ships.length, 0)).toBe(alive + held);
     expect(released).toBe(result.defenders.length);
   });

@@ -29,8 +29,9 @@ export function garrisonsAfter(state: SiegeState, result: SiegeResult): { buildi
   return state.garrisons.map((g) => ({
     buildingId: state.buildings[g.buildingIdx]!.id,
     ships: g.ships.flatMap((ship, i) => {
-      if (!g.released) return [{ ...ship }];
-      const o = result.defenders[g.firstDrop + i];
+      const drop = g.drops[i] ?? -1;
+      if (drop < 0) return [{ ...ship }];
+      const o = result.defenders[drop];
       return o?.alive ? [{ ...ship, hpLost: o.hpLost }] : [];
     }),
   }));

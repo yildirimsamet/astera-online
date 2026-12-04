@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   isAsteraBuilding,
-  COC_BUILDINGS, COC_COUNTS_PER_KM, footprintOf, isBaseItemType, levelsOf, limitAt, templateBase, validateLayout,
+  COC_BUILDINGS, COC_COUNTS_PER_KM, canLeave, footprintOf, gateLimit, isBaseItemType, levelsOf, limitAt, templateBase, validateLayout,
   type BaseItemType, type LayoutItem,
 } from '../src/base2d/index.js';
+import { sampleKm5Base } from '../src/siege2d/samples.js';
 
 /**
  * v2 STEP 5.1 (notebook §10.7; plan Faz 5 "KM 1–8 hazır üs şablonları"). A ready base for any
@@ -74,6 +75,25 @@ describe('v2 base templates', () => {
       const at = new Set(walls.map((w) => `${String(w.x)},${String(w.y)}`));
       const alone = walls.filter((w) => ![[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => at.has(`${String(w.x + dx!)},${String(w.y + dy!)}`)));
       expect(alone.length, `km ${String(km)}`).toBe(0);
+    }
+  });
+
+  it('places gates within limit on KM 3..8 templates and lets every FLEET_HANGAR reach (0,0)', () => {
+    for (const km of [3, 4, 5, 6, 7, 8]) for (const seed of [1, 2, 3, 4, 5, 6]) {
+      const base = templateBase(km, seed);
+      const gates = base.filter((i) => i.kind === 'WALL' && i.gate === true);
+      expect(gates.length, `km ${String(km)} seed ${String(seed)}`).toBeGreaterThan(0);
+      expect(gates.length, `km ${String(km)} seed ${String(seed)}`).toBeLessThanOrEqual(gateLimit(km));
+      for (const h of base.filter((i) => i.kind === 'BUILDING' && i.type === 'FLEET_HANGAR')) {
+        expect(canLeave(base, h.id), `km ${String(km)} seed ${String(seed)} ${h.id}`).toBe(true);
+      }
+    }
+    const sample = sampleKm5Base();
+    const sampleGates = sample.filter((i) => i.kind === 'WALL' && i.gate === true);
+    expect(sampleGates.length).toBeGreaterThan(0);
+    expect(sampleGates.length).toBeLessThanOrEqual(gateLimit(5));
+    for (const h of sample.filter((i) => i.kind === 'BUILDING' && i.type === 'FLEET_HANGAR')) {
+      expect(canLeave(sample, h.id), `sampleKm5Base ${h.id}`).toBe(true);
     }
   });
 });

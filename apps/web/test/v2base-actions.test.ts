@@ -34,9 +34,11 @@ describe('v2 a chosen thing’s presses', () => {
     expect(actionsOf(clearing, { open: false, row: false })).toEqual([]);
   });
 
-  it('a wall in a line offers the whole line', () => {
+  it('a wall in a line offers the whole line and gate toggle; a chosen row omits gate', () => {
     const wall = { ...cardOf(base(), 'ref1', T0)!, kind: 'WALL' as const, type: 'ENERGY_WALL' };
-    expect(actionsOf(wall, { open: false, row: true })).toEqual(['info', 'upgrade', 'row']);
+    expect(actionsOf(wall, { open: false, row: true })).toEqual(['info', 'upgrade', 'row', 'gate']);
+    expect(actionsOf({ ...wall, row: ['w1', 'w2'] }, { open: false, row: true })).toEqual(['info', 'upgrade', 'row']);
+    expect(actionsOf(cardOf(base(), 'cc', T0)!, { open: false, row: false })).not.toContain('gate');
   });
 
   it('a site not built yet tells nothing and runs nothing: only its end', () => {

@@ -8,7 +8,7 @@ export const base2 = {
   unreachable: "Üsse ulaşılamadı",
   retry: "Tekrar dene",
   info: {
-    open: "Bilgi", of: "Bilgi: {{name}}", next: "Seviye {{level}}", unlocks: "Seviye {{level}} ile gelenler", tiles: "{{n}} kare", units: "{{n}} birim", minutes: "{{n}} dk", percent: "%{{n}}", from: "Seviye {{level}}",
+    open: "Bilgi", of: "Bilgi: {{name}}", next: "Seviye {{level}}", unlocks: "Seviye {{level}} ile gelenler", tiles: "{{n}} kare", units: "{{n}} birim", minutes: "{{n}} dk", percent: "%{{n}}", from: "Seviye {{level}}", noWayOut: "Filo çıkamıyor: sur kapalı. Bir sur parçasını kapı yap.",
     stats: { hp: "Dayanıklılık", dps: "Saniyede hasar", damage: "Patlama hasarı", range: "Menzil", deadZone: "Kör alan", splash: "Etki alanı", perHour: "Saatlik üretim", holds: "İç depo", housing: "Gemi yeri", radarRange: "Uyarı menzili", charges: "Atış hakkı", refill: "Dolum süresi", miners: "Kazıcı", mendSpeed: "Onarım hızı", storage: { ALLOY: "Alaşım kapasitesi", CRYSTAL: "Kristal kapasitesi", DEUTERIUM: "Döteryum kapasitesi" } },
     notes: { radarWarns: "Sana gelen filoyu menzile girince haber verir", radarSize: "Gelen filonun büyüklüğünü söyler", radarOrigin: "Filonun nereden geldiğini ve içindeki gemileri söyler", batteryNeeds: "Seviye {{for}} için Radar İstasyonu {{level}} gerekir", rampShoots: "Gelen Ölüm Yıldızını ve radyasyon bombasını vurur", dockDerrick: "Kazıcılar iki kat cevher taşır ve yarı yarıya daha hızlı uçar", makesBomb: "{{bomb}}. seviye radyasyon bombası üretir", makesStar: "Ölüm Yıldızı üretir", secondStar: "İki Ölüm Yıldızı tutar" },
   },
@@ -63,6 +63,9 @@ export const base2 = {
     finishAsk: "{{time}} kaldı. {{count}} elmasla hemen bitsin mi?",
     row: "Sırayı seç",
     rowTitle: "{{count}} parça · {{title}}",
+    gateOn: "Kapı yap",
+    gateOff: "Kapıyı kapat",
+    gateNote: "Kapı {{used}}/{{limit}}: filon buradan çıkar, düşman kırmak zorunda",
     level: "Seviye {{level}}",
     upgrade: "Yükselt",
     finish: "Hemen bitir",
@@ -108,6 +111,7 @@ export const base2 = {
     NEEDS_BUILDING: "Önce Radar İstasyonu'nu yükselt",
     NOT_ACTIVE: "Bu savaş bitti",
     BAD_DROPS: "Bu bırakış kabul edilmedi",
+    GATE_LIMIT: "Kapı hakkın doldu ({{limit}}). Komuta Merkezi yükselince 2 kapı daha açılır.",
     OTHER: "Şu an olmadı",
   },
   galaxy: {

@@ -66,7 +66,17 @@ export function takePlace(state: SiegeState, u: SiegeUnit): void {
 /** Not if a standing building or (for those that cannot fly over) a standing wall is in the way, unless it is already there. */
 function mayStand(state: SiegeState, u: SiegeUnit, closed: Uint8Array, x: number, y: number): boolean {
   if (x < 0 || y < 0 || x >= N || y >= N) return false;
-  if (u.team === 'DEFENSE') return true;
+  if (u.team === 'DEFENSE') {
+    if (u.jumper || u.healer) return true;
+    const home = u.homeIdx >= 0 && state.buildings[u.homeIdx]?.alive ? state.buildings[u.homeIdx] : undefined;
+    const inHome = (tx: number, ty: number): boolean =>
+      home !== undefined && tx >= home.x && tx < home.x + home.size && ty >= home.y && ty < home.y + home.size;
+    const barred = (tx: number, ty: number): boolean =>
+      !inHome(tx, ty) && (closed[ty * N + tx] === 1 || (state.walls[ty * N + tx]! > 0 && state.gates[ty * N + tx] === 0));
+    const fx = Math.floor(u.x), fy = Math.floor(u.y);
+    const tx = Math.floor(x), ty = Math.floor(y);
+    return (fx === tx && fy === ty) || barred(fx, fy) || !barred(tx, ty);
+  }
   const barred = (tile: number): boolean => closed[tile] === 1 || (!u.jumper && state.walls[tile]! > 0);
   const from = Math.floor(u.y) * N + Math.floor(u.x);
   const to = Math.floor(y) * N + Math.floor(x);

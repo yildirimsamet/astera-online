@@ -14,7 +14,7 @@ export type BaseItemType = BaseBuildingType | CocTrapId;
 
 export type PlacedItem =
   | { id: string; kind: 'BUILDING'; type: BaseBuildingType; x: number; y: number }
-  | { id: string; kind: 'WALL'; type: 'ENERGY_WALL'; x: number; y: number }
+  | { id: string; kind: 'WALL'; type: 'ENERGY_WALL'; x: number; y: number; gate?: true }
   | { id: string; kind: 'TRAP'; type: CocTrapId; x: number; y: number }
   /** A space-debris obstacle (CoC obstacle): blocks building, never the attacker. */
   | { id: string; kind: 'OBSTACLE'; type: string; x: number; y: number; size: number };
@@ -44,6 +44,13 @@ export function limitAt(type: BaseItemType, km: number): number {
   if (isAsteraBuilding(type)) return km >= ASTERA_BUILDINGS[type].levels[0]!.km ? 1 : 0;
   const allowed = COC_COUNTS_PER_KM[km]?.[type] ?? 0;
   return type === 'DEUTERIUM_DRILL' && km >= DEUTERIUM_DRILL_FROM_KM ? Math.max(1, allowed) : allowed;
+}
+
+/** How many wall pieces may be gates at Command Center `km` (2 at KM 2, +2 per further unlocked wall level). */
+export function gateLimit(km: number): number {
+  let top = 0;
+  for (const l of COC_BUILDINGS.ENERGY_WALL.levels) if (l.km <= km) top = l.level;
+  return top >= 2 ? 2 * (top - 1) : 0;
 }
 
 /**
@@ -98,4 +105,43 @@ export function deployMask(items: readonly PlacedItem[]): Uint8Array {
 export function canDeployAt(mask: Uint8Array, x: number, y: number): boolean {
   if (!(x >= 0 && y >= 0 && x < GRID.size && y < GRID.size)) return false;
   return mask[Math.floor(y) * GRID.size + Math.floor(x)] === 0;
+}
+
+/** Whether ships leaving `hangarId` can reach tile (0, 0) without crossing standing buildings or non-gate walls. */
+export function canLeave(layout: readonly PlacedItem[], hangarId: string): boolean {
+  const hangar = layout.find((i): i is Extract<PlacedItem, { kind: 'BUILDING' }> => i.id === hangarId && i.kind === 'BUILDING');
+  if (!hangar) return false;
+  const n = GRID.size;
+  const blocked = new Uint8Array(n * n);
+  for (const item of layout) {
+    if (item.kind === 'BUILDING' && item.id !== hangarId) {
+      const s = footprintOf(item.type);
+      for (let y = item.y; y < item.y + s; y++) for (let x = item.x; x < item.x + s; x++) blocked[y * n + x] = 1;
+    } else if (item.kind === 'WALL' && !item.gate) {
+      blocked[item.y * n + item.x] = 1;
+    }
+  }
+  const seen = new Uint8Array(n * n);
+  const queue: number[] = [];
+  const hs = footprintOf(hangar.type);
+  for (let y = hangar.y; y < hangar.y + hs; y++) for (let x = hangar.x; x < hangar.x + hs; x++) {
+    const i = y * n + x;
+    seen[i] = 1;
+    queue.push(i);
+  }
+  let head = 0;
+  while (head < queue.length) {
+    const cur = queue[head++]!;
+    if (cur === 0) return true;
+    const x = cur % n, y = (cur - x) / n;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+      const nx = x + dx, ny = y + dy;
+      if (nx < 0 || ny < 0 || nx >= n || ny >= n) continue;
+      const next = ny * n + nx;
+      if (seen[next] === 1 || blocked[next] === 1) continue;
+      seen[next] = 1;
+      queue.push(next);
+    }
+  }
+  return false;
 }

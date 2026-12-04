@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
-import { GRID, applyCommand, footprintOf, isBaseItemType, layoutOf, levelsOf, nextDockPrice, settleDoc, type BaseCommand, type BaseItemType, type StoredResource } from '@astera/rules/base2d';
+import { GRID, applyCommand, canLeave, footprintOf, isBaseItemType, layoutOf, levelsOf, nextDockPrice, settleDoc, type BaseCommand, type BaseItemType, type StoredResource } from '@astera/rules/base2d';
 import { useApi } from '../api/context.js';
 import { usePending } from '../api/queries.js';
 import { keys } from '../api/keys.js';
@@ -138,7 +138,7 @@ export function V2Shell({ shown, story, onStory, onGalaxy, onHands }: {
   const [finishing, setFinishing] = useState<string | null>(null);
   const [buildersOpen, setBuildersOpen] = useState(false);
   const [focus, setFocus] = useState<Focus | null>(null);
-  const [info, setInfo] = useState<{ type: string; level: number } | null>(null);
+  const [info, setInfo] = useState<{ id: string; type: string; level: number } | null>(null);
   const [raidOpen, setRaidOpen] = useState(false);
   const [logOpen, setLogOpen] = useState(false);
   const [flags, setFlags] = useState<TutorialFlags>(readFlags);
@@ -361,7 +361,7 @@ export function V2Shell({ shown, story, onStory, onGalaxy, onHands }: {
   const act = (id: ActionId) => {
     if (!card) return;
     switch (id) {
-      case 'info': if (isBaseItemType(card.type)) setInfo({ type: card.type, level: card.level }); break;
+      case 'info': if (isBaseItemType(card.type)) setInfo({ id: card.id, type: card.type, level: card.level }); break;
       case 'upgrade':
         // A wall has nothing to read before its next level, and many of them go one after another.
         if (card.kind === 'WALL') { if (send(card.row ? { kind: 'UPGRADE_ROW', ids: card.row } : { kind: 'UPGRADE', id: card.id })) playSound('weld'); } else setRaising(card.id);
@@ -375,6 +375,7 @@ export function V2Shell({ shown, story, onStory, onGalaxy, onHands }: {
         break;
       }
       case 'row': chooseRow(); break;
+      case 'gate': if (send({ kind: 'GATE', id: card.id, on: !(card.gate?.on ?? false) })) playSound('weld'); break;
     }
   };
   const priceOf = (type: BaseItemType) => {
@@ -408,7 +409,7 @@ export function V2Shell({ shown, story, onStory, onGalaxy, onHands }: {
   const have = { alloy: settled.econ.resources.ALLOY, crystal: settled.econ.resources.CRYSTAL, deuterium: settled.econ.resources.DEUTERIUM, gem: settled.econ.gems };
   const toast = refusal && (
     <div className="v2-base__toast">
-      <Banner variant="toast" tone="warn" glyph="warn" title={t(`base2.refuse.${refusalKey(refusal.code)}`, { km: refusal.params?.km ?? '' })} />
+      <Banner variant="toast" tone="warn" glyph="warn" title={t(`base2.refuse.${refusalKey(refusal.code)}`, { km: refusal.params?.km ?? '', limit: refusal.params?.limit ?? '' })} />
     </div>
   );
   const siren = alarm && (
@@ -495,7 +496,11 @@ export function V2Shell({ shown, story, onStory, onGalaxy, onHands }: {
             {...(news > 0 ? { spoken: `${t('base2.shop.open')} · ${t('base2.shop.news', { count: news })}` } : {})} onPress={() => { setShopOpen(true); }} />
         </div>
       )}
-      {info && isBaseItemType(info.type) && <InfoSheet type={info.type} level={info.level} onClose={() => { setInfo(null); }} />}
+      {info && isBaseItemType(info.type) && (
+        <InfoSheet type={info.type} level={info.level}
+          {...(info.type === 'FLEET_HANGAR' && !canLeave(layoutOf(settled), info.id) ? { warning: t('base2.info.noWayOut') } : {})}
+          onClose={() => { setInfo(null); }} />
+      )}
       {buildersOpen && <BuilderSheet doc={settled} now={now} idle={hud.builders.idle} held={have} gems={settled.econ.gems} onCommand={send} onGo={go} onClose={() => { setBuildersOpen(false); }} />}
       {story && <ResourceSheet resource={story} doc={settled} machines={machines} onClose={() => { onStory(null); }}
         onCollect={() => { const from = document.querySelector(`[data-pill="${RESOURCE_NAME[story]}"]`)?.getBoundingClientRect(); onStory(null); if (from) collectAll(story, from); }} />}

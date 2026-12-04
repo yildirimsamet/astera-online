@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyCommand, collectorResource, settleDoc, starterBase, type BaseDoc } from '../src/base2d/index.js';
+import { applyCommand, collectorResource, layoutOf, settleDoc, starterBase, type BaseDoc } from '../src/base2d/index.js';
 
 /**
  * v2 STEP 4.4 (notebook §10.7, EN-21). One command table for the base: the server applies it
@@ -138,5 +138,57 @@ describe('base2d layout edit (comparison row 20)', () => {
     expect(applyCommand(d, { kind: 'LAYOUT', moves: [{ id: 'nope', x: 20, y: 20 }] }, T0)).toMatchObject({ ok: false, code: 'NO_SUCH_ITEM' });
     expect(applyCommand(d, { kind: 'LAYOUT', moves: [{ id: 'ref1', x: 20, y: 20 }, { id: 'ref1', x: 25, y: 25 }] }, T0)).toMatchObject({ ok: false, code: 'BAD_LAYOUT' });
     expect(applyCommand(d, { kind: 'LAYOUT', moves: [] }, T0)).toMatchObject({ ok: false, code: 'BAD_LAYOUT' });
+  });
+});
+
+describe('base2d wall gates (G1)', () => {
+  const walled = (): BaseDoc => {
+    const d = base();
+    const walls = [0, 1, 2].map((i) => ({ id: `w${String(i)}`, type: 'ENERGY_WALL' as const, level: 1 }));
+    return { ...d,
+      econ: { ...d.econ, resources: { ALLOY: 5000, CRYSTAL: 5000, DEUTERIUM: 0 }, buildings: [...d.econ.buildings.map((b) => (b.id === 'cc' ? { ...b, level: 2 } : b)), ...walls] },
+      placed: { ...d.placed, w0: { x: 4, y: 4 }, w1: { x: 5, y: 4 }, w2: { x: 6, y: 4 } } };
+  };
+
+  it('toggles a wall into a gate and back, idempotently, and marks it in layoutOf', () => {
+    const d = walled();
+    const on = applyCommand(d, { kind: 'GATE', id: 'w0', on: true }, T0);
+    expect(on.ok).toBe(true);
+    if (!on.ok) return;
+    expect(on.doc.gates).toEqual(['w0']);
+    expect(layoutOf(on.doc).find((i) => i.id === 'w0')).toMatchObject({ kind: 'WALL', gate: true });
+    expect(layoutOf(on.doc).find((i) => i.id === 'w1')).not.toHaveProperty('gate');
+    const again = applyCommand(on.doc, { kind: 'GATE', id: 'w0', on: true }, T0);
+    expect(again.ok && again.doc).toBe(on.doc);
+    const off = applyCommand(on.doc, { kind: 'GATE', id: 'w0', on: false }, T0);
+    expect(off.ok).toBe(true);
+    if (!off.ok) return;
+    expect(off.doc.gates ?? []).toEqual([]);
+    expect(layoutOf(off.doc).find((i) => i.id === 'w0')).not.toHaveProperty('gate');
+    const offAgain = applyCommand(off.doc, { kind: 'GATE', id: 'w0', on: false }, T0);
+    expect(offAgain.ok && offAgain.doc).toBe(off.doc);
+  });
+
+  it('refuses beyond gateLimit, non-walls, and missing buildings', () => {
+    const d = walled(); // KM 2 => gateLimit = 2
+    const r1 = applyCommand(d, { kind: 'GATE', id: 'w0', on: true }, T0);
+    if (!r1.ok) throw new Error(r1.code);
+    const r2 = applyCommand(r1.doc, { kind: 'GATE', id: 'w1', on: true }, T0);
+    if (!r2.ok) throw new Error(r2.code);
+    expect(applyCommand(r2.doc, { kind: 'GATE', id: 'w2', on: true }, T0)).toEqual({ ok: false, code: 'GATE_LIMIT', params: { limit: 2 } });
+    expect(applyCommand(d, { kind: 'GATE', id: 'cc', on: true }, T0)).toEqual({ ok: false, code: 'NOT_A_WALL' });
+    expect(applyCommand(d, { kind: 'GATE', id: 'nope', on: true }, T0)).toEqual({ ok: false, code: 'NO_SUCH_BUILDING' });
+  });
+
+  it('keeps a gate a gate when moved or upgraded', () => {
+    const d = walled();
+    const g = applyCommand(d, { kind: 'GATE', id: 'w0', on: true }, T0);
+    if (!g.ok) throw new Error(g.code);
+    const moved = applyCommand(g.doc, { kind: 'MOVE', id: 'w0', x: 10, y: 10 }, T0);
+    if (!moved.ok) throw new Error(moved.code);
+    expect(layoutOf(moved.doc).find((i) => i.id === 'w0')).toMatchObject({ x: 10, y: 10, gate: true });
+    const up = applyCommand(moved.doc, { kind: 'UPGRADE', id: 'w0' }, T0);
+    if (!up.ok) throw new Error(up.code);
+    expect(layoutOf(up.doc).find((i) => i.id === 'w0')).toMatchObject({ level: 2, gate: true });
   });
 });

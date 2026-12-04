@@ -31,8 +31,16 @@ export function sampleKm5Base(): SiegeLayoutItem[] {
     T('s1', 'PULSE_SPRING', 1, 12, 13), T('s2', 'PULSE_SPRING', 1, 28, 27),
   ];
   for (let i = 15; i <= 26; i++) {
-    out.push({ id: `wt${String(i)}`, kind: 'WALL', type: 'ENERGY_WALL', level: 4, x: i, y: 15 }, { id: `wb${String(i)}`, kind: 'WALL', type: 'ENERGY_WALL', level: 4, x: i, y: 26 });
-    if (i > 15 && i < 26) out.push({ id: `wl${String(i)}`, kind: 'WALL', type: 'ENERGY_WALL', level: 4, x: 15, y: i }, { id: `wr${String(i)}`, kind: 'WALL', type: 'ENERGY_WALL', level: 4, x: 26, y: i });
+    out.push(
+      { id: `wt${String(i)}`, kind: 'WALL', type: 'ENERGY_WALL', level: 4, x: i, y: 15, ...(i === 22 ? { gate: true as const } : {}) },
+      { id: `wb${String(i)}`, kind: 'WALL', type: 'ENERGY_WALL', level: 4, x: i, y: 26, ...(i === 22 ? { gate: true as const } : {}) },
+    );
+    if (i > 15 && i < 26) {
+      out.push(
+        { id: `wl${String(i)}`, kind: 'WALL', type: 'ENERGY_WALL', level: 4, x: 15, y: i, ...(i === 20 ? { gate: true as const } : {}) },
+        { id: `wr${String(i)}`, kind: 'WALL', type: 'ENERGY_WALL', level: 4, x: 26, y: i, ...(i === 20 ? { gate: true as const } : {}) },
+      );
+    }
   }
   return out;
 }

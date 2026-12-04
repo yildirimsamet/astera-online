@@ -1,7 +1,7 @@
 import { buyDock, clearObstacle, moveItem, moveMany, placeNew, type BaseDoc } from './doc.js';
-import type { BaseItemType, LayoutError } from './grid.js';
+import { gateLimit, type BaseItemType, type LayoutError } from './grid.js';
 import { cancelTraining, rebuildShips, startRepair, startResearch, trainShips } from './army.js';
-import { collect, finishNow, startUpgrade } from './settle.js';
+import { collect, commandCenterLevel, finishNow, startUpgrade } from './settle.js';
 import type { ShipType } from './ships.js';
 import type { StoredResource } from './settle.js';
 
@@ -18,6 +18,8 @@ export type BaseCommand =
   | { kind: 'UPGRADE'; id: string; pay?: StoredResource }
   /** A row of walls raised at once, all or none (walls take no time; CoC's "select row"). */
   | { kind: 'UPGRADE_ROW'; ids: readonly string[] }
+  /** Turn a wall piece into a gate (or back): free and instant. */
+  | { kind: 'GATE'; id: string; on: boolean }
   | { kind: 'FINISH'; id: string }
   | { kind: 'COLLECT'; id: string }
   | { kind: 'BUY_DOCK'; x: number; y: number }
@@ -70,6 +72,20 @@ export function applyCommand(doc: BaseDoc, cmd: BaseCommand, now: number): Comma
         econ = r.state;
       }
       return { ok: true, doc: withEcon(doc, econ) };
+    }
+    case 'GATE': {
+      const b = doc.econ.buildings.find((x) => x.id === cmd.id);
+      if (!b) return { ok: false, code: 'NO_SUCH_BUILDING' };
+      if (b.type !== 'ENERGY_WALL') return { ok: false, code: 'NOT_A_WALL' };
+      const gates = doc.gates ?? [];
+      const has = gates.includes(cmd.id);
+      if (cmd.on === has) return { ok: true, doc };
+      if (cmd.on) {
+        const limit = gateLimit(commandCenterLevel(doc.econ));
+        if (gates.length >= limit) return { ok: false, code: 'GATE_LIMIT', params: { limit } };
+        return { ok: true, doc: { ...doc, gates: [...gates, cmd.id] } };
+      }
+      return { ok: true, doc: { ...doc, gates: gates.filter((id) => id !== cmd.id) } };
     }
     case 'FINISH': {
       const r = finishNow(doc.econ, cmd.id, now);

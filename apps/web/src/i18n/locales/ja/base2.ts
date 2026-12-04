@@ -8,7 +8,7 @@ export const base2 = {
   unreachable: "基地に接続できません",
   retry: "再試行",
   info: {
-    open: "情報", of: "情報：{{name}}", next: "レベル{{level}}", unlocks: "レベル{{level}}で解放", tiles: "{{n}}マス", units: "{{n}}ユニット", minutes: "{{n}}分", percent: "{{n}}%", from: "レベル{{level}}",
+    open: "情報", of: "情報：{{name}}", next: "レベル{{level}}", unlocks: "レベル{{level}}で解放", tiles: "{{n}}マス", units: "{{n}}ユニット", minutes: "{{n}}分", percent: "{{n}}%", from: "レベル{{level}}", noWayOut: "艦隊が出撃できません：壁が閉じています。壁をゲートにしてください。",
     stats: { hp: "耐久力", dps: "毎秒ダメージ", damage: "爆発ダメージ", range: "射程", deadZone: "死角", splash: "効果範囲", perHour: "毎時生産量", holds: "貯蔵量", housing: "艦船枠", radarRange: "警戒範囲", charges: "迎撃回数", refill: "再装填時間", miners: "プロスペクター数", mendSpeed: "修理速度", storage: { ALLOY: "合金容量", CRYSTAL: "クリスタル容量", DEUTERIUM: "重水素容量" } },
     notes: { radarWarns: "あなたに向かう艦隊が範囲に入ると知らせる", radarSize: "接近する艦隊の規模がわかる", radarOrigin: "艦隊の出発地と艦の編成がわかる", batteryNeeds: "レベル{{for}}にはレーダー基地{{level}}が必要", rampShoots: "接近するデス・スターや放射線爆弾を撃ち落とす", dockDerrick: "プロスペクターの積載量が2倍、速度が1.5倍になる", makesBomb: "レベル{{bomb}}の放射線爆弾を製造する", makesStar: "デス・スターを製造する", secondStar: "デス・スターを2基保有できる" },
   },
@@ -63,6 +63,9 @@ export const base2 = {
     finishAsk: "残り{{time}}。ジェム{{count}}個ですぐに完了しますか？",
     row: "列を選択",
     rowTitle: "{{count}}個 · {{title}}",
+    gateOn: "ゲートにする",
+    gateOff: "ゲートを閉じる",
+    gateNote: "ゲート {{used}}/{{limit}}：味方艦隊は通過でき、敵は破壊が必要",
     level: "レベル{{level}}",
     upgrade: "強化",
     finish: "今すぐ完了",
@@ -108,6 +111,7 @@ export const base2 = {
     NEEDS_BUILDING: "先にレーダー基地を強化してください",
     NOT_ACTIVE: "この戦闘は終わりました",
     BAD_DROPS: "その降下は受け付けられませんでした",
+    GATE_LIMIT: "ゲート上限（{{limit}}）に達しています。司令センターを上げると2つ増えます。",
     OTHER: "うまくいきませんでした",
   },
   galaxy: {

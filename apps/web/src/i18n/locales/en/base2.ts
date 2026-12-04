@@ -9,7 +9,7 @@ export const base2 = {
   unreachable: "Could not reach your base",
   retry: "Try again",
   info: {
-    open: "Info", of: "Information: {{name}}", next: "Level {{level}}", unlocks: "New at level {{level}}", tiles: "{{n}} tiles", units: "{{n}} units", minutes: "{{n}} min", percent: "{{n}}%", from: "Level {{level}}",
+    open: "Info", of: "Information: {{name}}", next: "Level {{level}}", unlocks: "New at level {{level}}", tiles: "{{n}} tiles", units: "{{n}} units", minutes: "{{n}} min", percent: "{{n}}%", from: "Level {{level}}", noWayOut: "Fleet trapped: wall is closed. Turn a wall piece into a gate.",
     stats: { hp: "Hit points", dps: "Damage per second", damage: "Blast damage", range: "Range", deadZone: "Blind area", splash: "Blast area", perHour: "Output per hour", holds: "Holds", housing: "Ship space", radarRange: "Warning range", charges: "Shots", refill: "Refill time", miners: "Prospectors", mendSpeed: "Repair speed", storage: { ALLOY: "Alloy capacity", CRYSTAL: "Crystal capacity", DEUTERIUM: "Deuterium capacity" } },
     notes: { radarWarns: "Warns you when a fleet coming for you enters its range", radarSize: "Tells how big an incoming fleet is", radarOrigin: "Tells where a fleet comes from and which ships it carries", batteryNeeds: "Level {{for}} needs Radar Station {{level}}", rampShoots: "Shoots down an incoming Death Star or radiation bomb", dockDerrick: "Prospectors carry twice the ore and fly half again as fast", makesBomb: "Makes radiation bombs of level {{bomb}}", makesStar: "Makes the Death Star", secondStar: "Holds two Death Stars" },
   },
@@ -64,6 +64,9 @@ export const base2 = {
     finishAsk: "{{time}} left. Finish it now for {{count}} gems?",
     row: "Select row",
     rowTitle: "{{count}} pieces · {{title}}",
+    gateOn: "Make gate",
+    gateOff: "Close gate",
+    gateNote: "Gates {{used}}/{{limit}}: your fleet flies through, enemies must break it",
     level: "Level {{level}}",
     upgrade: "Upgrade",
     finish: "Finish now",
@@ -109,6 +112,7 @@ export const base2 = {
     NEEDS_BUILDING: "Raise the Radar Station first",
     NOT_ACTIVE: "This battle is over",
     BAD_DROPS: "That drop was not accepted",
+    GATE_LIMIT: "Gate limit reached ({{limit}}). Upgrading Command Center unlocks 2 more gates.",
     OTHER: "That did not work",
   },
   galaxy: {

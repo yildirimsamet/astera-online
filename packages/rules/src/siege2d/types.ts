@@ -84,6 +84,21 @@ export interface SiegeUnit {
   placedFor: number;
   /** What it is going for: a building index, a wall tile (y·size + x), a unit, or nothing. */
   target: { kind: 'BUILDING' | 'WALL' | 'UNIT'; idx: number } | null;
+  /** Garrison building index a defending ship came out of (−1 none); its tiles stay open to it so it can leave. */
+  homeIdx: number;
+  /** Last foe tile whose defender field this ship followed (−1 none), kept for budget-spent ticks. */
+  lastFieldTile: number;
+}
+
+/** The defender's held ships in one hangar (Fleet Hangar, Clan Hangar): launched one by one once alarmed while standing. */
+export interface SiegeGarrison {
+  buildingIdx: number;
+  ships: FleetShip[];
+  alarmed: boolean;
+  launched: number;
+  nextTick: number;
+  /** Defender drop index assigned to each ship (`-1` while still inside). */
+  drops: number[];
 }
 
 export interface SiegeState {
@@ -94,6 +109,8 @@ export interface SiegeState {
   /** Wall hit points by tile (y·42 + x), 0 = no wall. */
   walls: Float64Array;
   wallMaxHp: Float64Array;
+  /** Gate tiles (y·42 + x): 1 = gate (defenders pass through, attackers break like a wall). */
+  gates: Uint8Array;
   traps: SiegeTrap[];
   units: SiegeUnit[];
   /** Buildings that count toward destruction % (walls and traps never do). */
@@ -104,9 +121,8 @@ export interface SiegeState {
   /** Drops made so far, and ships the attacker still holds back (the battle ends when none is left and all are down). */
   drops: number;
   reserve: number;
-  /** The defender's held ships (Garrison Bay, Clan Hangar): out once an attacker is near or the building falls. */
-  /** `firstDrop`: the defenders' drop number of this bay's first ship once it opens (-1 before). */
-  garrisons: { buildingIdx: number; ships: FleetShip[]; released: boolean; firstDrop: number }[];
+  /** The defender's held ships (Fleet Hangar, Clan Hangar): out one by one once alarmed while the building stands. */
+  garrisons: SiegeGarrison[];
   /** Defending ships let out so far (their drop numbers). */
   released: number;
   surrendered: boolean;
@@ -114,5 +130,7 @@ export interface SiegeState {
   fields: Map<string, Float64Array>;
   /** Fields made stale by a fall, rebuilt a few a tick (`rebuildsLeft`) so one fall never stalls a frame. */
   stale: Set<string>;
+  /** Cached defender distance fields by foe tile (`y·42 + x`), dropped after 60 idle ticks. */
+  defenderFields: Map<number, { field: Float64Array; stale: boolean; usedAt: number }>;
   rebuildsLeft: number;
 }

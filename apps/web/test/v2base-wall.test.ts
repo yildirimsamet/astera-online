@@ -9,7 +9,9 @@ import { lookOf } from '../src/v2base/spriteModel.js';
  * Every wall tile is a post; two posts side by side hold a field between them, so a line of posts reads as
  * one barrier and a gap reads as a gap.
  */
-const wall = (id: string, x: number, y: number, level = 1): LayoutItem => ({ id, kind: 'WALL', type: 'ENERGY_WALL', level, x, y });
+const wall = (id: string, x: number, y: number, level = 1, gate?: true): LayoutItem => ({
+  id, kind: 'WALL', type: 'ENERGY_WALL', level, x, y, ...(gate ? { gate: true as const } : {}),
+});
 
 describe('v2 energy wall links', () => {
   it('a lone post holds no field', () => {
@@ -80,5 +82,14 @@ describe('v2 energy wall links', () => {
 
   it('a post is drawn taller than its tile, as an emitter mast', () => {
     expect(lookOf(sceneItems([wall('a', 4, 4)])[0]!)?.scale).toBeGreaterThan(1.1);
+  });
+
+  it('gives every gate tile a post and marks links touching a gate (G1)', () => {
+    const items = sceneItems([wall('a', 4, 4), wall('b', 5, 4, 1, true), wall('c', 6, 4), wall('d', 7, 4)]);
+    expect(items.find((i) => i.id === 'b')?.gate).toBe(true);
+    expect(items.find((i) => i.id === 'a')?.gate).toBeUndefined();
+    expect([...wallPosts(items)].sort()).toEqual(['a', 'b', 'd']);
+    const links = wallLinks(items);
+    expect(links.map((l) => [`${l.a}-${l.b}`, l.gate])).toEqual([['a-b', true], ['b-c', true], ['c-d', false]]);
   });
 });

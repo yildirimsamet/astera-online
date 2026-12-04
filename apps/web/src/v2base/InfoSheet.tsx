@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import type { BaseItemType, StoredResource } from '@astera/rules/base2d';
-import { StatPlaque, SectionTag } from '../game-ui/index.js';
+import { Banner, StatPlaque, SectionTag } from '../game-ui/index.js';
 import { full } from '../lib/format.js';
 import { RESOURCE_ART } from '../ui/assets.js';
 import { Sheet } from '../v2/kit/Sheet.js';
@@ -10,12 +10,13 @@ import { STAT_GLYPH, figureOf, infoOf } from './infoModel.js';
 /** A BUILDING'S INFORMATION (notebook 5.6): its picture, each number with what the next level makes of it, and what a Command Center level brings. */
 const ART: Record<StoredResource, string> = { ALLOY: RESOURCE_ART.alloy, CRYSTAL: RESOURCE_ART.crystal, DEUTERIUM: RESOURCE_ART.deuterium };
 
-export function InfoSheet({ type, level, onClose }: { type: BaseItemType; level: number; onClose: () => void }) {
+export function InfoSheet({ type, level, warning, onClose }: { type: BaseItemType; level: number; warning?: string; onClose: () => void }) {
   const { t } = useTranslation();
   const info = infoOf(type, level);
   return (
     <Sheet kit={{ tone: 'self', art: itemArt(type, level), meta: t('base2.card.level', { level }) }} title={t(`base2.items.${type}`)} detents={['fit']} placement="page" onClose={onClose}>
       <div className="grid gap-3">
+        {warning !== undefined && <Banner variant="strip" tone="warn" glyph="warn" title={warning} />}
         <div className="grid grid-cols-2 gap-2">
           {info.stats.map((s) => (
             <StatPlaque key={s.id} label={t(`base2.info.stats.${s.id}`)} value={figureOf(s.id, s.now, t)}

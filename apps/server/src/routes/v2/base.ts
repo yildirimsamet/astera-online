@@ -15,6 +15,7 @@ const upgradeBody = z.object({ id, pay: z.enum(['ALLOY', 'CRYSTAL', 'DEUTERIUM']
 const layoutBody = z.object({ moves: z.array(z.object({ id, x: tile, y: tile })).min(1).max(500) });
 /** A row of walls: at most one side of the field (42 tiles). */
 const rowBody = z.object({ ids: z.array(id).min(1).max(42) });
+const gateBody = z.object({ id, on: z.boolean() });
 const spotBody = z.object({ x: tile, y: tile });
 const obstacleParams = z.object({ id });
 
@@ -45,6 +46,7 @@ export function registerV2BaseRoutes(app: FastifyInstance): void {
   });
   command('/api/v2/base/layout', 'MOVE', (req) => ({ kind: 'LAYOUT', ...layoutBody.parse(req.body) }));
   command('/api/v2/base/upgrade-row', 'UPGRADE', (req) => ({ kind: 'UPGRADE_ROW', ...rowBody.parse(req.body) }));
+  command('/api/v2/base/gate', 'GATE', (req) => ({ kind: 'GATE', ...gateBody.parse(req.body) }));
   command('/api/v2/base/finish', 'FINISH_NOW', (req) => ({ kind: 'FINISH', ...idBody.parse(req.body) }));
   command('/api/v2/base/collect', 'COLLECT', (req) => ({ kind: 'COLLECT', ...idBody.parse(req.body) }));
   command('/api/v2/base/builders/buy', 'BUILDER_DOCK', (req) => ({ kind: 'BUY_DOCK', ...spotBody.parse(req.body) }));

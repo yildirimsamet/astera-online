@@ -1,6 +1,6 @@
 import type { BaseCommand } from '@astera/rules/base2d';
 
-type Body = string | number | readonly string[] | readonly { id: string; x: number; y: number }[];
+type Body = string | number | boolean | readonly string[] | readonly { id: string; x: number; y: number }[];
 
 /** The method, route and body that carry a command to the server (`apps/server/src/routes/v2/{base,army}.ts`). */
 export type CommandRequest =
@@ -16,6 +16,7 @@ export function commandRequest(cmd: BaseCommand): CommandRequest {
     case 'LAYOUT': return post('/api/v2/base/layout', { moves: cmd.moves });
     case 'UPGRADE': return post('/api/v2/base/upgrade', cmd.pay === undefined ? { id: cmd.id } : { id: cmd.id, pay: cmd.pay });
     case 'UPGRADE_ROW': return post('/api/v2/base/upgrade-row', { ids: cmd.ids });
+    case 'GATE': return post('/api/v2/base/gate', { id: cmd.id, on: cmd.on });
     case 'FINISH': return post('/api/v2/base/finish', { id: cmd.id });
     case 'COLLECT': return post('/api/v2/base/collect', { id: cmd.id });
     case 'BUY_DOCK': return post('/api/v2/base/builders/buy', { x: cmd.x, y: cmd.y });

@@ -21,14 +21,17 @@ export function createSiege(input: {
 }): SiegeState {
   const walls = new Float64Array(SIEGE.size * SIEGE.size);
   const wallMaxHp = new Float64Array(SIEGE.size * SIEGE.size);
+  const gates = new Uint8Array(SIEGE.size * SIEGE.size);
   const buildings: SiegeBuilding[] = [];
   const traps: SiegeTrap[] = [];
   for (const item of input.layout) {
     if (item.kind === 'OBSTACLE' || item.level < 1) continue;
     if (item.kind === 'WALL') {
       const hp = COC_BUILDINGS.ENERGY_WALL.levels[item.level - 1]?.hp ?? 0;
-      walls[item.y * SIEGE.size + item.x] = input.silenced ? 0 : hp;
-      wallMaxHp[item.y * SIEGE.size + item.x] = hp;
+      const tile = item.y * SIEGE.size + item.x;
+      walls[tile] = input.silenced ? 0 : hp;
+      wallMaxHp[tile] = hp;
+      if (item.gate) gates[tile] = 1;
       continue;
     }
     const size = footprintOf(item.type);
@@ -48,9 +51,9 @@ export function createSiege(input: {
   }
   const garrisons = (input.garrisons ?? []).flatMap((g) => {
     const b = buildings.find((x) => x.id === g.buildingId);
-    return b ? [{ buildingIdx: b.idx, ships: [...g.ships], released: false, firstDrop: -1 }] : [];
+    return b ? [{ buildingIdx: b.idx, ships: [...g.ships], alarmed: false, launched: 0, nextTick: -1, drops: g.ships.map(() => -1) }] : [];
   });
-  return { seed: input.seed, tick: 0, finished: false, buildings, walls, wallMaxHp, traps, units: [], countedBuildings: buildings.length, pending: [], firstDropTick: null, drops: 0, reserve: input.reserve ?? 0, garrisons, released: 0, surrendered: false, fields: new Map(), stale: new Set(), rebuildsLeft: 2 };
+  return { seed: input.seed, tick: 0, finished: false, buildings, walls, wallMaxHp, gates, traps, units: [], countedBuildings: buildings.length, pending: [], firstDropTick: null, drops: 0, reserve: input.reserve ?? 0, garrisons, released: 0, surrendered: false, fields: new Map(), stale: new Set(), defenderFields: new Map(), rebuildsLeft: 2 };
 }
 
 /** Wall hit points on a tile (0 when there is none or the tile is off the field). */

@@ -30,6 +30,7 @@ export const baseDocSchema: z.ZodType<BaseDoc, z.ZodTypeDef, unknown> = z.object
   repair: z.object({ endsAt: z.number(), ships: z.array(armyShip) }).nullable(),
   clanHangar: z.array(armyShip),
   away: z.record(ship, z.number()).optional(),
+  gates: z.array(z.string()).optional(),
 });
 export const baseViewSchema = z.object({
   km: z.number(),
@@ -83,7 +84,7 @@ const at = { id: z.string(), x: z.number(), y: z.number(), level: z.number() };
 /** A base item as a siege is fought on it (`LayoutItem`). */
 const layoutItemSchema: z.ZodType<LayoutItem, z.ZodTypeDef, unknown> = z.discriminatedUnion('kind', [
   z.object({ ...at, kind: z.literal('BUILDING'), type: z.string().refine(isBuildingType) }),
-  z.object({ ...at, kind: z.literal('WALL'), type: z.literal('ENERGY_WALL') }),
+  z.object({ ...at, kind: z.literal('WALL'), type: z.literal('ENERGY_WALL'), gate: z.literal(true).optional() }),
   z.object({ ...at, kind: z.literal('TRAP'), type: z.string().refine(isTrapType) }),
   z.object({ ...at, kind: z.literal('OBSTACLE'), type: z.string(), size: z.number() }),
 ]);

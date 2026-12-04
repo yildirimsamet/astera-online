@@ -635,5 +635,13 @@ Hepsi: yarı-cosy yarı-agresif, premium sci-fi tarzında.
 
 **Brief'in kesin maddeleri ✅ (2026-12-04):** `GARRISON_BAY` ve garnizon komutları kalktı (tek filo). **Tamirhane** (`REPAIR_YARD`, 8 seviye, KM 1–8): onarım ve yarı fiyat yeniden yapım yalnız bu bina varken (`NO_YARD`), seviye süreyi 1×→2× hızlandırır (`repairSpeed`); Ordu sayfası üç sekme. Klan Hangarı mağazada yok. `resourceGems` silindi. Tamirhane çizimi geçici; asıl çizim için prompt: astera-art/v2base/PROMPT_REPAIR_YARD.md.
 
+**Owner cevapları 2026-12-04, denge ve kalan iş (bağlayıcı):**
+- Ölçüm (KM 3–8, eşit iki tam ordu): ev filosu yokken 1,9–3★, tam evdeyken 0,4–1,1★ ve saldıran ~%99 kayıp; kuleyi yarıya indirmek tam evdeyken sonucu neredeyse değiştirmiyor, kalkışı 2–3 sn aralığa yaymak 1,2–2,4★ yapıyor.
+- **Sur kapısı:** savunan gemi sur içindeyse kapıdan ya da boşluktan pathfinding ile çıkar; uçan (surun üstünden atlayan) gemi kapı kullanmaz. Kapı sınırlı: 2 ile başlar, her yeni sur seviyesinde +2 (kural: `2 × (KM'nin açtığı sur seviyesi − 1)`). Kapı = sur parçasının açılıp kapanan hâli (uygulama kararı).
+- Gemiler hangardan **1 sn aralıkla** kalkar (ileride değişebilir). Hangar yıkılırsa kalkmamış gemiler **içeride kalır, ölmez**. Kuleler **biraz** zayıflar (can ×0,85, hasar ×0,75; sonra ölçülecek).
+- Araştırma ağacı: **hepsi açık, maliyet seçtirir** (4 dal × 4 basamak, kilit/sıfırlama yok).
+- Elmas yalnız: bina yapım/yükseltme süresi, araştırma süresi, inşaat dronu. Başka hiçbir şey hızlanmaz.
+- Kodlama **agy**'de (neon-high); görev dosyaları `~/…/MyProjects/astera-agy/G*.md`. Ben plan, kapı, commit; tek ayrıntılı CR en sonda.
+
 **Owner cevapları 2026-12-04, K5 taslağı (bağlayıcı):** ikonlarda fikir değişti: **eski galaksi ikonlarının tarzı (koyu gunmetal, amber ışık, cyan dikiş; `public/assets/ui/icons`) korunur ve HER YERE uygulanır** (üs ikonları o tarzda yeniden çizilir; yeni zırh seti reddedildi). Alt 5 sekmeli çubuk **her ekranda** (üste de gelir, soldaki galaksi ikonu kalkar). Galaksinin sağ üst araçları (Mağaza, Ödüller, Günlük, Sinyaller, profil) **üste de aynı yerde**. Düğmeler: koyu metal, köşesi kesik, renkli kenar (taslaktaki; itiraz yok).
 

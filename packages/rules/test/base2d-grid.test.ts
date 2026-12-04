@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GRID, canDeployAt, deployMask, footprintOf, isBaseItemType, validateLayout, type PlacedItem } from '../src/base2d/grid.js';
+import { GRID, canDeployAt, canLeave, deployMask, footprintOf, gateLimit, isBaseItemType, validateLayout, type PlacedItem } from '../src/base2d/grid.js';
 
 /**
  * v2 STEP 1.3 (plan §3.1, §10.4). The 42×42 field: a 36×36 build area inside a 3-tile deploy strip.
@@ -86,5 +86,26 @@ describe('base2d grid', () => {
     const gap = deployMask([{ id: 'a', kind: 'BUILDING', type: 'BASTION', x: 3, y: 10 }, { id: 'b', kind: 'BUILDING', type: 'BASTION', x: 11, y: 10 }]);
     expect(canDeployAt(gap, 8, 11)).toBe(true);
     expect(canDeployAt(gap, 6.5, 11)).toBe(false);
+  });
+
+  it('allows 0 gates at KM 1 and 2 per further unlocked wall level from KM 2', () => {
+    expect([1, 2, 3, 4, 5, 6, 7, 8].map((km) => gateLimit(km))).toEqual([0, 2, 4, 6, 8, 10, 12, 14]);
+  });
+
+  it('checks whether a hangar can reach the field edge (0,0) through gates or gaps (canLeave)', () => {
+    const ring = (opts?: { gate?: [number, number]; gap?: [number, number] }): PlacedItem[] => {
+      const out: PlacedItem[] = [cc(4, 4), { id: 'fh', kind: 'BUILDING', type: 'FLEET_HANGAR', x: 18, y: 18 }];
+      for (let i = 16; i <= 23; i++) {
+        for (const [x, y] of [[i, 16], [i, 23], ...(i > 16 && i < 23 ? [[16, i], [23, i]] as const : [])] as const) {
+          if (opts?.gap?.[0] === x && opts.gap[1] === y) continue;
+          const gate = opts?.gate?.[0] === x && opts.gate[1] === y;
+          out.push({ id: `w${String(x)}_${String(y)}`, kind: 'WALL', type: 'ENERGY_WALL', x, y, ...(gate ? { gate: true as const } : {}) });
+        }
+      }
+      return out;
+    };
+    expect(canLeave(ring(), 'fh')).toBe(false);
+    expect(canLeave(ring({ gate: [20, 16] }), 'fh')).toBe(true);
+    expect(canLeave(ring({ gap: [20, 23] }), 'fh')).toBe(true);
   });
 });

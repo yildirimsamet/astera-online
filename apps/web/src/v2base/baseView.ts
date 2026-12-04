@@ -27,6 +27,8 @@ export interface SceneItem {
   scale?: number;
   /** An EMP holds it (a wall): its post stands, its field is dead. */
   dark?: boolean;
+  /** A wall piece turned into a gate: defenders fly through, drawn in lower-third amber. */
+  gate?: boolean;
   /** It has fallen: its wreck is drawn. */
   ruin?: boolean;
 }
@@ -62,6 +64,7 @@ export function sceneItems(layout: readonly LayoutItem[]): SceneItem[] {
     return {
       id: item.id, kind: item.kind, type: item.type, node, level: item.level, x: item.x, y: item.y, size,
       ...tileCentre(item.x, item.y, size), yaw: item.kind === 'WALL' ? wallYaw(item, walls) : 0,
+      ...(item.kind === 'WALL' && item.gate ? { gate: true } : {}),
     };
   });
 }

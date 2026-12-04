@@ -1,7 +1,7 @@
 import { COC_TROOP_COMBAT, COC_TROOPS } from '../base2d/cocData.generated.js';
 import { SHIPS, type ShipType } from '../base2d/ships.js';
 import { actDefenses, hurtUnit } from './defenses.js';
-import { beginTick, flowField, invalidateFields, nextStep } from './flow.js';
+import { beginTick, closedTiles, defenderField, flowField, homeExit, invalidateFields, nextDefenderStep, nextStep, segmentBarred } from './flow.js';
 import { actTraps } from './traps.js';
 import { SIEGE } from './setup.js';
 import { dropPlace, ownWay, placed, spreadOut, takePlace } from './ways.js';
@@ -16,8 +16,10 @@ const N = SIEGE.size;
 const BODY = 0.5;
 /** An attacker turns on a defending ship this close (CoC `CHAR_VS_CHAR_RADIUS_FOR_ATTACKER`). */
 const RETALIATE = 7;
-/** A Garrison Bay or Clan Hangar lets its ships out when an attacker is this close (plan §3.1). */
+/** A Fleet Hangar or Clan Hangar alarms when an attacker is this close (plan §3.1). */
 const RELEASE = 10;
+/** Ticks between ships taking off from an alarmed hangar (1 second at 30 ticks/s). */
+export const TAKEOFF_TICKS = 30;
 /** Ships a drop puts on the field: a Swarm is five drones (plan §3.5). */
 const BODIES: Partial<Record<ShipType, number>> = { SWARM: 5 };
 export const bodiesOf = (ship: ShipType): number => BODIES[ship] ?? 1;
@@ -54,7 +56,7 @@ export function shipProfile(ship: ShipType, level: number): ShipProfile {
   };
 }
 
-export function deployShip(state: SiegeState, drop: { ship: ShipType; level: number; x: number; y: number; hpLost?: number; team?: SiegeTeam }): void {
+export function deployShip(state: SiegeState, drop: { ship: ShipType; level: number; x: number; y: number; hpLost?: number; team?: SiegeTeam; homeIdx?: number }): void {
   const archetype = SHIPS[drop.ship].archetype;
   const row = COC_TROOPS[archetype]![drop.level - 1]!;
   const c = COC_TROOP_COMBAT[archetype]!;
@@ -70,7 +72,7 @@ export function deployShip(state: SiegeState, drop: { ship: ShipType; level: num
       speed: c.speed / 100, range: c.range / 100, attackTicks, hitDamage: (row.dps * c.attackMs) / 1000, splash: c.splash / 100,
       jumper: c.jumper || role.jumper === true, prefersDefense: c.prefersDefense,
       wallMult: role.wallMult ?? 1, healer: row.dps < 0, stealth: role.stealth ?? 0, blowEffect: role.blowEffect ?? null,
-      cooldown: 0, target: null, ...ownWay(state, state.units.length, c.range / 100), aim: 0, placedFor: -1,
+      cooldown: 0, target: null, homeIdx: drop.homeIdx ?? -1, lastFieldTile: -1, ...ownWay(state, state.units.length, c.range / 100), aim: 0, placedFor: -1,
     });
   }
 }
@@ -147,10 +149,8 @@ function wait(u: SiegeUnit): void {
   if (u.aim > 0) u.aim--;
 }
 
-/** Fight a ship: strike from reach + body (splashing its side), else close in. */
-function fightUnit(state: SiegeState, u: SiegeUnit, foe: SiegeUnit): void {
-  const reach = u.range + BODY;
-  if (unitDistSq(u, foe) > reach * reach) { moveToward(u, foe.x, foe.y); return; }
+/** Land a blow on a ship already within reach (splashing its side). */
+function strikeUnit(state: SiegeState, u: SiegeUnit, foe: SiegeUnit): void {
   takePlace(state, u);
   if (u.cooldown > 0 || u.aim > 0) return;
   u.cooldown = u.attackTicks;
@@ -160,25 +160,93 @@ function fightUnit(state: SiegeState, u: SiegeUnit, foe: SiegeUnit): void {
   for (const o of state.units) if (o.alive && o.team === foe.team && (o.x - fx) * (o.x - fx) + (o.y - fy) * (o.y - fy) <= r) hurtUnit(o, u.hitDamage);
 }
 
-/** A defending ship hunts the nearest attacker, wherever it is. */
-function actDefender(state: SiegeState, u: SiegeUnit): void {
-  wait(u);
-  const kept = u.target?.kind === 'UNIT' ? state.units[u.target.idx] : undefined;
-  const foe = kept?.alive ? kept : nearestFoe(state, u, Number.POSITIVE_INFINITY);
-  u.target = foe ? { kind: 'UNIT', idx: foe.idx } : null;
-  if (foe && u.hitDamage > 0) fightUnit(state, u, foe);
+/** Fight a ship: strike from reach + body (splashing its side), else close in. */
+function fightUnit(state: SiegeState, u: SiegeUnit, foe: SiegeUnit): void {
+  const reach = u.range + BODY;
+  if (unitDistSq(u, foe) > reach * reach) { moveToward(u, foe.x, foe.y); return; }
+  strikeUnit(state, u, foe);
 }
 
-/** Held ships come out at their building once an attacker is near or the building has fallen. */
+/** A defending ship hunts the nearest attacker; non-jumpers/healers route around standing buildings and non-gate walls. */
+function actDefender(state: SiegeState, u: SiegeUnit): void {
+  if (u.healer) { actHealer(state, u); return; }
+  wait(u);
+  const kept = u.target?.kind === 'UNIT' ? state.units[u.target.idx] : undefined;
+  if (u.jumper) {
+    const foe = kept?.alive ? kept : nearestFoe(state, u, Number.POSITIVE_INFINITY);
+    u.target = foe ? { kind: 'UNIT', idx: foe.idx } : null;
+    if (foe && u.hitDamage > 0) fightUnit(state, u, foe);
+    return;
+  }
+  const closed = closedTiles(state, -1);
+  const home = u.homeIdx >= 0 && state.buildings[u.homeIdx]?.alive ? state.buildings[u.homeIdx] : undefined;
+  const tx = Math.floor(u.x), ty = Math.floor(u.y);
+  const insideHome = home !== undefined && tx >= home.x && tx < home.x + home.size && ty >= home.y && ty < home.y + home.size ? home : undefined;
+  const moveByField = (field: Float64Array): void => {
+    if (insideHome) {
+      const exit = homeExit(state, field, closed, insideHome);
+      if (!exit) return;
+      if (tx === exit.inX && ty === exit.inY) moveToward(u, exit.outX + 0.5, exit.outY + 0.5);
+      else moveToward(u, exit.inX + 0.5, exit.inY + 0.5);
+      return;
+    }
+    const step = nextDefenderStep(state, field, closed, u.x, u.y);
+    if (step) moveToward(u, step.x + 0.5 + u.laneX, step.y + 0.5 + u.laneY);
+  };
+  const reachable = (field: Float64Array): boolean => {
+    if (insideHome) return field[ty * N + tx]! < Number.POSITIVE_INFINITY || homeExit(state, field, closed, insideHome) !== null;
+    return (field[ty * N + tx] ?? Number.POSITIVE_INFINITY) < Number.POSITIVE_INFINITY;
+  };
+  const reach = u.range + BODY;
+  const others = state.units.filter((o) => o.alive && o.team !== u.team && o !== kept)
+    .sort((a, b) => unitDistSq(u, a) - unitDistSq(u, b) || a.idx - b.idx);
+  const candidates = kept?.alive ? [kept, ...others] : others;
+  for (const foe of candidates) {
+    if (unitDistSq(u, foe) <= reach * reach) {
+      u.target = { kind: 'UNIT', idx: foe.idx };
+      if (u.hitDamage > 0) strikeUnit(state, u, foe);
+      return;
+    }
+    if (!segmentBarred(state, closed, home, u.x, u.y, foe.x, foe.y)) {
+      u.target = { kind: 'UNIT', idx: foe.idx };
+      if (u.hitDamage > 0) moveToward(u, foe.x, foe.y);
+      return;
+    }
+    const foeTile = Math.floor(foe.y) * N + Math.floor(foe.x);
+    const field = defenderField(state, foeTile);
+    if (!field) {
+      u.target = { kind: 'UNIT', idx: foe.idx };
+      const last = u.lastFieldTile >= 0 ? state.defenderFields.get(u.lastFieldTile)?.field : undefined;
+      if (last && u.hitDamage > 0) moveByField(last);
+      return;
+    }
+    if (reachable(field)) {
+      u.target = { kind: 'UNIT', idx: foe.idx };
+      u.lastFieldTile = foeTile;
+      if (u.hitDamage > 0) moveByField(field);
+      return;
+    }
+  }
+  u.target = null;
+}
+
+/** Held ships take off one by one every TAKEOFF_TICKS once alarmed, as long as their hangar stands. */
 function releaseGarrisons(state: SiegeState): void {
   for (const g of state.garrisons) {
-    if (g.released) continue;
+    if (g.launched >= g.ships.length) continue;
     const b = state.buildings[g.buildingIdx]!;
-    const near = state.units.some((u) => u.alive && u.team === 'ATTACK' && (u.x - b.cx) * (u.x - b.cx) + (u.y - b.cy) * (u.y - b.cy) <= RELEASE * RELEASE);
-    if (b.alive && !near) continue;
-    g.released = true;
-    g.firstDrop = state.released;
-    for (const ship of g.ships) deployShip(state, { ...ship, x: b.cx, y: b.cy, team: 'DEFENSE' });
+    if (!b.alive) continue;
+    if (!g.alarmed) {
+      const near = state.units.some((u) => u.alive && u.team === 'ATTACK' && (u.x - b.cx) * (u.x - b.cx) + (u.y - b.cy) * (u.y - b.cy) <= RELEASE * RELEASE);
+      if (!near) continue;
+      g.alarmed = true;
+      g.nextTick = state.tick;
+    }
+    if (state.tick < g.nextTick) continue;
+    const i = g.launched++;
+    g.drops[i] = state.released;
+    deployShip(state, { ...g.ships[i]!, x: b.cx, y: b.cy, team: 'DEFENSE', homeIdx: g.buildingIdx });
+    g.nextTick = state.tick + TAKEOFF_TICKS;
   }
 }
 
