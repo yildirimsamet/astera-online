@@ -123,6 +123,24 @@ function LabGrid() {
   );
 }
 
+/** (d) Every key the kit draws, in the painted skin: tones by size, and a dead one. */
+const TONES = ['action', 'steel', 'self', 'danger', 'ghost'] as const;
+function Keys() {
+  return (
+    <SheetFrame title="Düğmeler" onClose={noop}>
+      <div className="grid gap-2">
+        {(['lg', 'md', 'sm'] as const).map((size) => (
+          <div key={size} className="flex flex-wrap gap-2">
+            {TONES.map((tone) => <GameButton key={tone} tone={tone} size={size} onPress={noop}>{tone}</GameButton>)}
+          </div>
+        ))}
+        <GameButton tone="action" size="lg" wide heavy onPress={noop} disabledReason="Yetersiz kristal">Yükselt</GameButton>
+        <GameButton tone="steel" size="sm" wide onPress={noop} glyph="clock">Uzun bir düğme yazısı burada duruyor</GameButton>
+      </div>
+    </SheetFrame>
+  );
+}
+
 export function D1DraftGallery() {
   return (
     <div className="gk gk-skin relative min-h-dvh overflow-auto">
@@ -131,6 +149,7 @@ export function D1DraftGallery() {
         <div className="relative w-[350px]" data-shot="ship"><ShipSheet ship="BOMBER" level={2} /></div>
         <div className="relative w-[350px]" data-shot="building"><BuildingSheet type="BASTION" level={4} /></div>
         <div className="relative w-[350px]" data-shot="lab"><LabGrid /></div>
+        <div className="relative w-[350px]" data-shot="keys"><Keys /></div>
       </div>
     </div>
   );

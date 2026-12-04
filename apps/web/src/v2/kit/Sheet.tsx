@@ -6,6 +6,7 @@ import { useNativeBack } from '../../platform/nativeBack.js';
 import { haptic } from '../../lib/haptics.js';
 import { useOwnPress } from '../../ui/kit/useOwnPress.js';
 import { Glyph } from '../../game-ui/icons.js';
+import { longTitle } from '../../game-ui/surfaces.js';
 import { AtmosphereImage } from '../../ui/AtmosphereArt.js';
 import type { AtmosphereArt } from '../../ui/atmosphere.js';
 import { PanelBoundary } from '../../shell/ErrorBoundary.js';
@@ -259,7 +260,7 @@ export function Sheet({
         data-detent={detent}
         data-placement={placement}
         data-sheet-panel=""
-        className={`pointer-events-auto relative mx-auto flex w-full max-w-xl flex-col ${floatingHead ? 'h-full' : ''} overflow-hidden ${kit ? 'gk gk-sheet' : 'border border-b-0 border-v2-line bg-v2-panel font-v2-ui'} transition-[height,max-height] duration-300 ease-v2 ${fixedHeight ? 'h-[calc(70*var(--app-vh))] max-h-full' : fill ? 'h-full max-h-full' : HEIGHT[detent]} ${FRAME[placement].panel}`}
+        className={`pointer-events-auto relative mx-auto flex w-full max-w-xl flex-col ${floatingHead ? 'h-full' : ''} overflow-hidden ${kit ? 'gk gk-sheet gk-skin' : 'border border-b-0 border-v2-line bg-v2-panel font-v2-ui'} transition-[height,max-height] duration-300 ease-v2 ${fixedHeight ? 'h-[calc(70*var(--app-vh))] max-h-full' : fill ? 'h-full max-h-full' : HEIGHT[detent]} ${FRAME[placement].panel}`}
       >
         <div data-sheet-header="" className={`${floatingHead ? 'pointer-events-none absolute inset-x-0 top-0 z-10' : 'shrink-0'} touch-none ${headerArt && !quietTitle && detent !== 'peek' ? 'sheet-art-head' : ''}`} {...(placement === 'card' ? {} : { onPointerDown: onPull })}>
           {headerArt && !quietTitle && detent !== 'peek' && <div data-sheet-art=""><AtmosphereImage art={headerArt} /></div>}
@@ -278,7 +279,7 @@ export function Sheet({
                   </div>
                 )}
                 <div className={titleAction ? 'flex min-w-0 items-center gap-2' : undefined}>
-                  <h2 className="gk-sheet__title gk-display gk-outlined" {...(titleLang ? { lang: titleLang } : {})}>
+                  <h2 className="gk-sheet__title gk-display gk-outlined" {...(titleLang ? { lang: titleLang } : {})} {...longTitle(title)}>
                     {lead !== undefined ? <span className="inline-flex min-w-0 items-center gap-1.5">{lead}<span className="gk-sheet__titleline">{title}</span></span> : title}
                   </h2>
                   {titleAction !== undefined && <span data-title-action="" className="relative z-20 flex shrink-0 items-center gap-2">{titleAction}</span>}

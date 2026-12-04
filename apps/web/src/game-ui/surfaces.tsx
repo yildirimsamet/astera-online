@@ -61,6 +61,8 @@ export function SectionTag({ children, aside, as: Element = 'div' }: {
 
 /** A title longer than this steps down one size, so it fits instead of being cut (owner 2026-12-04). */
 const LONG_TITLE = 16;
+/** The mark a sheet's title gets when it is long: `data-long`, which the skin sets one size smaller. */
+export const longTitle = (title: ReactNode): { 'data-long'?: '' } => (typeof title === 'string' && title.length > LONG_TITLE ? { 'data-long': '' } : {});
 
 /**
  * THE SHEET AS A GAME DRAWS IT: a grab bar, a header plate with the subject's art,
@@ -95,7 +97,7 @@ export function SheetFrame({
               {meta !== undefined && <div className="gk-sheet__meta">{meta}</div>}
             </div>
           )}
-          <h2 id={titleId} className="gk-sheet__title gk-display gk-outlined" {...(typeof title === 'string' && [...title].length > LONG_TITLE ? { 'data-long': '' } : {})}>{title}</h2>
+          <h2 id={titleId} className="gk-sheet__title gk-display gk-outlined" {...longTitle(title)}>{title}</h2>
         </div>
         {onClose ? <RoundButton glyph="close" label={t('sheet.close')} onPress={onClose} /> : <span />}
       </header>

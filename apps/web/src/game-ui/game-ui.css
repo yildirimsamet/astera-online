@@ -19142,6 +19142,7 @@ html[data-hud-stage="2"] [data-dock] {
 /* ── THE PAINTED SKIN (owner 2026-12-04: "oyunu komple bu şekilde tasarlamak"). The owner's agent painted the
    parts (`astera-art/ui-kit`), `tools/v2-ui-kit.py` cut them; each frame stretches by `border-image` (9-slice:
    the corners stay, the edges stretch). Scoped to `.gk-skin` while the owner judges it on the D1 draft. ─────── */
+.gk-sheet.gk-skin,
 .gk-skin .gk-sheet {
   border-style: solid;
   border-width: 12px 11px;
@@ -19156,18 +19157,20 @@ html[data-hud-stage="2"] [data-dock] {
 .gk-skin .gk-sheet__title { font-size: var(--gk-t-head); line-height: 26px; }
 .gk-skin .gk-sheet__title[data-long] { font-size: var(--gk-t-title); line-height: 22px; }
 .gk-skin .gk-sheet__meta { font-size: var(--gk-t-lead); }
-.gk-skin .gk-sheet__head .gk-round { background: none; box-shadow: none; }
-.gk-skin .gk-sheet__head .gk-round::before,
-.gk-skin .gk-sheet__head .gk-round::after { display: none; }
-.gk-skin .gk-sheet__head .gk-round .gk-round__face {
+.gk-skin .gk-sheet__head > .gk-round { background: none; box-shadow: none; }
+.gk-skin .gk-sheet__head > .gk-round::before,
+.gk-skin .gk-sheet__head > .gk-round::after { display: none; }
+.gk-skin .gk-sheet__head > .gk-round .gk-round__face {
   width: 36px;
   height: 36px;
   border: 0;
   border-radius: 50%;
-  background: url('/assets/v2base/kit/close.webp') center / contain no-repeat;
+  background: url('/assets/v2base/kit/key-round.webp') center / contain no-repeat;
   box-shadow: none;
 }
-.gk-skin .gk-sheet__head .gk-round .gk-round__face .gk-glyph { visibility: hidden; }
+/* the close is the head's last key: the painted red one, its X painted on */
+.gk-skin .gk-sheet__head > .gk-round:last-child .gk-round__face { background-image: url('/assets/v2base/kit/close.webp'); }
+.gk-skin .gk-sheet__head > .gk-round:last-child .gk-round__face .gk-glyph { visibility: hidden; }
 
 /* a figure: a card, its painted icon in a round socket, the words above a sunken bar */
 .gk-skin .gk-statbar {
@@ -19247,11 +19250,19 @@ html[data-hud-stage="2"] [data-dock] {
   clip-path: none;
   background: none;
   box-shadow: none;
-  border-image: url('/assets/v2base/kit/btn-steel.webp') 70 90 fill / 16px 22px stretch;
+  /* the painted corner's size: a small key keeps the same corners at a smaller scale, so they never meet */
+  --skin-edge: 16px 22px;
+  border-image: url('/assets/v2base/kit/btn-steel.webp') 70 90 fill / var(--skin-edge) stretch;
 }
-.gk-skin .gk-btn--action { border-image: url('/assets/v2base/kit/btn-primary.webp') 70 90 fill / 16px 22px stretch; color: var(--gk-ink); }
-.gk-skin .gk-btn--action:active:not(:disabled) { border-image: url('/assets/v2base/kit/btn-primary-down.webp') 70 90 fill / 16px 22px stretch; box-shadow: none; }
-.gk-skin .gk-btn:disabled { border-image: url('/assets/v2base/kit/btn-disabled.webp') 70 90 fill / 16px 22px stretch; }
+.gk-skin .gk-btn--sm,
+.gk-skin .gk-btn--compact { --skin-edge: 10px 14px; }
+.gk-skin .gk-btn--action { border-image: url('/assets/v2base/kit/btn-primary.webp') 70 90 fill / var(--skin-edge) stretch; color: var(--gk-ink); }
+.gk-skin .gk-btn--action:active:not(:disabled) { border-image: url('/assets/v2base/kit/btn-primary-down.webp') 70 90 fill / var(--skin-edge) stretch; box-shadow: none; }
+.gk-skin .gk-btn--self { border-image: url('/assets/v2base/kit/btn-self.webp') 90 135 fill / var(--skin-edge) stretch; }
+.gk-skin .gk-btn--danger { border-image: url('/assets/v2base/kit/btn-danger.webp') 90 135 fill / var(--skin-edge) stretch; }
+.gk-skin .gk-btn:disabled { border-image: url('/assets/v2base/kit/btn-disabled.webp') 70 90 fill / var(--skin-edge) stretch; }
+.gk-skin .gk-btn--ghost,
+.gk-skin .gk-btn--ghost:disabled { border-image: none; }
 .gk-skin .gk-btn--action::after { inset: 8px 14px; }
 .gk-skin .gk-btn--action,
 .gk-skin .gk-btn--action * { text-shadow: 0 2px 0 var(--gk-action-lip), 1px 0 0 var(--gk-action-lip), -1px 0 0 var(--gk-action-lip), 0 -1px 0 var(--gk-action-lip); }
@@ -19293,3 +19304,19 @@ html[data-hud-stage="2"] [data-dock] {
 .gk-skin .gk-portrait__level { top: 8px; left: 8px; }
 .gk-skin .gk-sheet__foot { border-top: 0; background: none; }
 .gk-skin .gk-sheet__foot::before { display: none; }
+
+/* tabs: the painted plate, the open one with its teal bar; tight letters, so a long name keeps its word (no "TAMİRHAN-E") */
+.gk-skin .gk-tab {
+  border: 2px solid transparent;
+  border-radius: 0;
+  border-image: url('/assets/v2base/kit/tab.webp') 60 70 fill / 8px 9px stretch;
+  background: none;
+  box-shadow: none;
+  padding: 0 3px;
+  letter-spacing: 0;
+}
+.gk-skin .gk-tab[aria-selected='true'],
+.gk-skin .gk-tab[aria-checked='true'] { border-image-source: url('/assets/v2base/kit/tab-on.webp'); }
+.gk-skin .gk-tab:active,
+.gk-skin .gk-tab[aria-selected='true']:active,
+.gk-skin .gk-tab[aria-checked='true']:active { background: none; box-shadow: none; }
