@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { GRID, canDeployAt, canLeave, deployMask, footprintOf, gateLimit, isBaseItemType, validateLayout, type PlacedItem } from '../src/base2d/grid.js';
+import { GRID, canDeployAt, canLeave, deployMask, footprintOf, gateLimit, isBaseItemType, limitAt, validateLayout, type PlacedItem } from '../src/base2d/grid.js';
+import { COC_COUNTS_PER_KM } from '../src/base2d/cocData.generated.js';
 
 /**
  * v2 STEP 1.3 (plan §3.1, §10.4). The 42×42 field: a 36×36 build area inside a 3-tile deploy strip.
@@ -107,5 +108,24 @@ describe('base2d grid', () => {
     expect(canLeave(ring(), 'fh')).toBe(false);
     expect(canLeave(ring({ gate: [20, 16] }), 'fh')).toBe(true);
     expect(canLeave(ring({ gap: [20, 23] }), 'fh')).toBe(true);
+  });
+});
+
+/**
+ * MORE WALL THAN CLASH OF CLANS (owner 2026-12-04, L9): "Sur miktarımızı CoC'dekinden birazcık daha fazla yapalım.
+ * Saçma ara sayılar olmasın. Kabaca %25-%50 arası daha fazla." Each Command Center level allows a round number of
+ * wall pieces, a quarter to a half more than CoC's Town Hall of the same level.
+ */
+describe('wall pieces per Command Center level', () => {
+  it('a quarter to a half more than CoC, in round numbers, and none before walls unlock', () => {
+    expect(limitAt('ENERGY_WALL', 1)).toBe(0);
+    for (let km = 2; km <= 10; km++) {
+      const coc = COC_COUNTS_PER_KM[km]?.ENERGY_WALL ?? 0;
+      const ours = limitAt('ENERGY_WALL', km);
+      expect(ours, `KM ${String(km)}`).toBeGreaterThanOrEqual(coc * 1.25);
+      expect(ours, `KM ${String(km)}`).toBeLessThanOrEqual(coc * 1.5);
+      expect(ours % 5, `KM ${String(km)}`).toBe(0);
+      expect(ours, `KM ${String(km)} grows`).toBeGreaterThan(limitAt('ENERGY_WALL', km - 1));
+    }
   });
 });

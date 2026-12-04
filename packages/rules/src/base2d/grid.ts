@@ -39,9 +39,16 @@ export function footprintOf(type: BaseItemType): number {
 
 const sizeOf = (item: PlacedItem): number => item.kind === 'OBSTACLE' ? item.size : footprintOf(item.type);
 
+/**
+ * WALL PIECES PER COMMAND CENTER LEVEL (owner 2026-12-04, L9): a quarter to a half more than CoC's Town Hall of
+ * the same level (25, 50, 75, 100, 125, 175, 225, 250, 275), in round numbers.
+ */
+const WALLS_AT: Readonly<Record<number, number>> = { 2: 35, 3: 70, 4: 100, 5: 140, 6: 170, 7: 230, 8: 300, 9: 340, 10: 370 };
+
 /** How many of a type a Command Center level allows (0 before it unlocks). */
 export function limitAt(type: BaseItemType, km: number): number {
   if (isAsteraBuilding(type)) return km >= ASTERA_BUILDINGS[type].levels[0]!.km ? 1 : 0;
+  if (type === 'ENERGY_WALL') return WALLS_AT[km] ?? 0;
   const allowed = COC_COUNTS_PER_KM[km]?.[type] ?? 0;
   return type === 'DEUTERIUM_DRILL' && km >= DEUTERIUM_DRILL_FROM_KM ? Math.max(1, allowed) : allowed;
 }
