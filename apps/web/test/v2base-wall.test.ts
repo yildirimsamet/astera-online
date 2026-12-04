@@ -1,7 +1,17 @@
-import { describe, expect, it } from 'vitest';
-import type { LayoutItem } from '@astera/rules/base2d';
-import { sceneItems } from '../src/v2base/baseView.js';
-import { wallGates, wallLinks, wallPostSpots, wallPosts } from '../src/v2base/wallModel.js';
+import { describe, expect, it, vi } from 'vitest';
+import { GRID, limitAt, settleDoc, starterBase, type BaseDoc, type LayoutItem, type PlacedItem } from '@astera/rules/base2d';
+import { base2 as deBase2 } from '../src/i18n/locales/de/base2.js';
+import { base2 as enBase2 } from '../src/i18n/locales/en/base2.js';
+import { base2 as esBase2 } from '../src/i18n/locales/es/base2.js';
+import { base2 as frBase2 } from '../src/i18n/locales/fr/base2.js';
+import { base2 as jaBase2 } from '../src/i18n/locales/ja/base2.js';
+import { base2 as trBase2 } from '../src/i18n/locales/tr/base2.js';
+import { sceneItems, tileCentre } from '../src/v2base/baseView.js';
+import { refusalKey } from '../src/v2base/names.js';
+import {
+  pickWallArrow, placeWallLine, previewWallCount, wallArrows, wallGates, wallLineTiles, wallLinks, wallPostSpots, wallPosts,
+  type WallPlaceCommand,
+} from '../src/v2base/wallModel.js';
 import { lookOf } from '../src/v2base/spriteModel.js';
 
 /**
@@ -161,5 +171,145 @@ describe('v2 energy wall links', () => {
     expect(wallPostSpots(broken).filter((p) => p.gate)).toEqual([]);
     expect([...wallPosts(broken)].sort()).toEqual(['a', 'b']);
     expect(wallLinks(broken).map((l) => `${l.a}-${l.b}`)).toEqual(['a-b']);
+  });
+});
+
+describe('v2 quick wall lines: direction arrows (U4)', () => {
+  const cc: PlacedItem = { id: 'cc', kind: 'BUILDING', type: 'COMMAND_CENTER', x: 19, y: 19 };
+  const w = (id: string, x: number, y: number): PlacedItem => ({ id, kind: 'WALL', type: 'ENERGY_WALL', x, y });
+
+  it('shows all four cardinal arrows with target tile and world centre when every side is free', () => {
+    const arrows = wallArrows([cc, w('w1', 10, 10)], 2, 'w1');
+    expect(arrows.map((a) => a.dir)).toEqual(['N', 'E', 'S', 'W']);
+    expect(arrows).toEqual([
+      { dir: 'N', dx: 0, dy: -1, x: 10, y: 9, ...tileCentre(10, 9, 1) },
+      { dir: 'E', dx: 1, dy: 0, x: 11, y: 10, ...tileCentre(11, 10, 1) },
+      { dir: 'S', dx: 0, dy: 1, x: 10, y: 11, ...tileCentre(10, 11, 1) },
+      { dir: 'W', dx: -1, dy: 0, x: 9, y: 10, ...tileCentre(9, 10, 1) },
+    ]);
+  });
+
+  it('omits sides outside the build area at edges and corners', () => {
+    expect(wallArrows([cc, w('nw', GRID.buildMin, GRID.buildMin)], 2, 'nw').map((a) => a.dir)).toEqual(['E', 'S']);
+    expect(wallArrows([cc, w('se', GRID.buildMax, GRID.buildMax)], 2, 'se').map((a) => a.dir)).toEqual(['N', 'W']);
+    expect(wallArrows([cc, w('top', 10, GRID.buildMin)], 2, 'top').map((a) => a.dir)).toEqual(['E', 'S', 'W']);
+    expect(wallArrows([cc, w('right', GRID.buildMax, 10)], 2, 'right').map((a) => a.dir)).toEqual(['N', 'S', 'W']);
+  });
+
+  it('omits sides occupied by neighbouring walls, buildings, traps, or obstacles', () => {
+    const layout: PlacedItem[] = [
+      cc,
+      w('center', 10, 10),
+      w('eastWall', 11, 10),
+      { id: 'trap', kind: 'TRAP', type: 'PLASMA_MINE', x: 10, y: 11 },
+      { id: 'obs', kind: 'OBSTACLE', type: 'DEBRIS', x: 8, y: 10, size: 2 }, // covers (8..9, 10..11) -> blocks W
+    ];
+    expect(wallArrows(layout, 2, 'center').map((a) => a.dir)).toEqual(['N']);
+
+    // Multi-tile building blocking the remaining north side -> no arrows at all.
+    const boxed: PlacedItem[] = [
+      ...layout,
+      { id: 'b1', kind: 'BUILDING', type: 'BASTION', x: 9, y: 7 }, // 3x3 covers (9..11, 7..9) -> blocks N (10, 9)
+    ];
+    expect(wallArrows(boxed, 2, 'center')).toEqual([]);
+  });
+
+  it('shows no arrows when the Command Center wall limit is reached (or walls are locked)', () => {
+    const limit = limitAt('ENERGY_WALL', 2);
+    expect(wallArrows([cc, w('w1', 10, 10)], 1, 'w1')).toEqual([]);
+
+    const almost = Array.from({ length: limit - 1 }, (_, i) => w(`w${String(i)}`, 4 + (i % 10), 4 + Math.floor(i / 10)));
+    expect(wallArrows([cc, ...almost], 2, 'w0').length).toBeGreaterThan(0);
+
+    const full = [...almost, w('last', 15, 15)];
+    expect(full).toHaveLength(limit);
+    expect(wallArrows([cc, ...full], 2, 'last')).toEqual([]);
+  });
+
+  it('returns no arrows for non-walls or unknown ids', () => {
+    expect(wallArrows([cc, w('w1', 10, 10)], 2, 'cc')).toEqual([]);
+    expect(wallArrows([cc, w('w1', 10, 10)], 2, 'missing')).toEqual([]);
+  });
+
+  it('picks an arrow only on its own tile and never steals the wall tile itself', () => {
+    const arrows = wallArrows([cc, w('w1', 10, 10)], 2, 'w1');
+    const wallAt = tileCentre(10, 10, 1);
+    const eastAt = tileCentre(11, 10, 1);
+    expect(pickWallArrow(arrows, wallAt.wx, wallAt.wz)).toBeNull();
+    expect(pickWallArrow(arrows, eastAt.wx, eastAt.wz)?.dir).toBe('E');
+    expect(pickWallArrow(arrows, eastAt.wx + 0.45, eastAt.wz - 0.45)?.dir).toBe('E');
+    expect(pickWallArrow(arrows, wallAt.wx + 1, wallAt.wz + 1)).toBeNull();
+  });
+
+  it('walks drag tiles along the arrow direction and stops before a blocked tile or the build edge', () => {
+    const layout: PlacedItem[] = [
+      cc,
+      w('origin', 10, 10),
+      { id: 'blocker', kind: 'BUILDING', type: 'BASTION', x: 13, y: 9 }, // covers (13..15, 9..11)
+    ];
+    expect(wallLineTiles(layout, { x: 10, y: 10 }, { dx: 1, dy: 0 }, 5)).toEqual([
+      { x: 11, y: 10 },
+      { x: 12, y: 10 },
+    ]);
+    expect(wallLineTiles(layout, { x: 10, y: 10 }, { dx: 1, dy: 0 }, 0)).toEqual([]);
+    expect(wallLineTiles(layout, { x: 10, y: 10 }, { dx: 1, dy: 0 }, -2)).toEqual([]);
+    expect(wallLineTiles([cc, w('edge', 36, 10)], { x: 36, y: 10 }, { dx: 1, dy: 0 }, 5)).toEqual([
+      { x: 37, y: 10 },
+      { x: 38, y: 10 },
+    ]);
+  });
+
+  it('caps drag ghost preview count by remaining wall limit and affordable alloy', () => {
+    const T0 = Date.UTC(2026, 11, 4);
+    const base = settleDoc(starterBase(T0), T0);
+    const doc = (alloy: number, existingWalls: number): BaseDoc => ({
+      ...base,
+      econ: {
+        ...base.econ,
+        resources: { ALLOY: alloy, CRYSTAL: 0, DEUTERIUM: 0 },
+        buildings: [
+          ...base.econ.buildings.map((b) => (b.type === 'COMMAND_CENTER' ? { ...b, level: 2 } : b)),
+          ...Array.from({ length: existingWalls }, (_, i) => ({ id: `w${String(i)}`, type: 'ENERGY_WALL' as const, level: 1 })),
+        ],
+      },
+    });
+    const four = [{ x: 11, y: 10 }, { x: 12, y: 10 }, { x: 13, y: 10 }, { x: 14, y: 10 }];
+    expect(previewWallCount(doc(10_000, 1), four)).toBe(4);
+    expect(previewWallCount(doc(100, 1), four, 50)).toBe(2);
+    expect(previewWallCount(doc(10_000, limitAt('ENERGY_WALL', 2) - 1), four)).toBe(1);
+    expect(previewWallCount(doc(0, 1), four, 50)).toBe(0);
+  });
+
+  it('places a wall line via PLACE commands in order and stops at the first refusal', () => {
+    const tiles = [{ x: 11, y: 10 }, { x: 12, y: 10 }, { x: 13, y: 10 }, { x: 14, y: 10 }];
+
+    // All accepted
+    const allSent: WallPlaceCommand[] = [];
+    const ok = placeWallLine(tiles, (cmd) => { allSent.push(cmd); return true; });
+    expect(ok).toEqual({ placed: tiles, stopped: false });
+    expect(allSent).toEqual(tiles.map(({ x, y }) => ({ kind: 'PLACE', type: 'ENERGY_WALL', x, y })));
+
+    // Refused on the 3rd tile: stops immediately and never sends the 4th.
+    const sender = vi.fn<(cmd: WallPlaceCommand) => boolean>()
+      .mockReturnValueOnce(true)
+      .mockReturnValueOnce(true)
+      .mockReturnValueOnce(false)
+      .mockReturnValueOnce(true);
+    const partial = placeWallLine(tiles, sender);
+    expect(partial).toEqual({ placed: [{ x: 11, y: 10 }, { x: 12, y: 10 }], stopped: true });
+    expect(sender).toHaveBeenCalledTimes(3);
+    expect(sender.mock.calls.map(([c]) => [c.x, c.y])).toEqual([[11, 10], [12, 10], [13, 10]]);
+
+    // Refused on the 1st tile: nothing placed, stops after 1 call.
+    const firstRefused = vi.fn<(cmd: WallPlaceCommand) => boolean>().mockReturnValue(false);
+    expect(placeWallLine(tiles, firstRefused)).toEqual({ placed: [], stopped: true });
+    expect(firstRefused).toHaveBeenCalledTimes(1);
+  });
+
+  it('maps WALL_LIMIT refusal and defines its copy with {{limit}} in all six locales', () => {
+    expect(refusalKey('WALL_LIMIT')).toBe('WALL_LIMIT');
+    for (const locale of [enBase2, trBase2, deBase2, esBase2, frBase2, jaBase2]) {
+      expect(locale.refuse.WALL_LIMIT).toContain('{{limit}}');
+    }
   });
 });

@@ -118,6 +118,7 @@ export const base2 = {
     NOT_ACTIVE: "Bu savaş bitti",
     BAD_DROPS: "Bu bırakış kabul edilmedi",
     GATE_LIMIT: "Kapı hakkın doldu ({{limit}}). Komuta Merkezi yükselince 2 kapı daha açılır.",
+    WALL_LIMIT: "Bariyer sınırına ulaştın ({{limit}})",
     DONE: "Zaten araştırıldı",
     STEP_LOCKED: "Önce önceki adımı araştır",
     NOT_RESEARCHING: "Süren bir araştırma yok",

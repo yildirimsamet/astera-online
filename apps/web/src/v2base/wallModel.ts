@@ -1,4 +1,5 @@
-import type { SceneItem } from './baseView.js';
+import { commandCenterLevel, levelsOf, limitAt, validateLayout, type BaseDoc, type PlacedItem } from '@astera/rules/base2d';
+import { tileCentre, type SceneItem } from './baseView.js';
 import { tierOf, type Tier } from './spriteModel.js';
 
 /**
@@ -132,4 +133,112 @@ export function wallLinks(items: readonly SceneItem[]): WallLink[] {
     if (south) push(p, south, 'z');
   }
   return out;
+}
+
+export type WallDir = 'N' | 'E' | 'S' | 'W';
+
+export interface WallArrow {
+  dir: WallDir;
+  dx: -1 | 0 | 1;
+  dy: -1 | 0 | 1;
+  x: number;
+  y: number;
+  wx: number;
+  wz: number;
+}
+
+export interface WallPlaceCommand {
+  kind: 'PLACE';
+  type: 'ENERGY_WALL';
+  x: number;
+  y: number;
+}
+
+export type WallPlaceSender = (cmd: WallPlaceCommand) => boolean;
+
+const CARDINAL: readonly { dir: WallDir; dx: -1 | 0 | 1; dy: -1 | 0 | 1 }[] = [
+  { dir: 'N', dx: 0, dy: -1 },
+  { dir: 'E', dx: 1, dy: 0 },
+  { dir: 'S', dx: 0, dy: 1 },
+  { dir: 'W', dx: -1, dy: 0 },
+];
+
+const PROBE_ID = '__wall_arrow';
+
+/**
+ * Free cardinal sides around wall `id` where a new level-1 wall may stand under `validateLayout` rules
+ * (inside the build area, unoccupied by any building/wall/trap/obstacle, and under the wall limit).
+ */
+export function wallArrows(layout: readonly PlacedItem[], km: number, id: string): WallArrow[] {
+  const wall = layout.find((i) => i.id === id);
+  if (wall?.kind !== 'WALL') return [];
+  const wallCount = layout.reduce((n, i) => n + (i.kind === 'WALL' ? 1 : 0), 0);
+  if (wallCount >= limitAt('ENERGY_WALL', km)) return [];
+  const out: WallArrow[] = [];
+  for (const { dir, dx, dy } of CARDINAL) {
+    const x = wall.x + dx;
+    const y = wall.y + dy;
+    const probe: PlacedItem = { id: PROBE_ID, kind: 'WALL', type: 'ENERGY_WALL', x, y };
+    const check = validateLayout([...layout, probe], km);
+    const blocked = !check.ok && check.errors.some((e) => 'id' in e && e.id === PROBE_ID);
+    if (!blocked) out.push({ dir, dx, dy, x, y, ...tileCentre(x, y, 1) });
+  }
+  return out;
+}
+
+/** The arrow whose 1×1 tile holds ground point `(wx, wz)`, or null. */
+export function pickWallArrow(arrows: readonly WallArrow[], wx: number, wz: number): WallArrow | null {
+  return arrows.find((a) => Math.abs(wx - a.wx) <= 0.5 && Math.abs(wz - a.wz) <= 0.5) ?? null;
+}
+
+/**
+ * Tiles passed while dragging from an arrow along `dir`, starting at `origin + dir` for `steps` tiles,
+ * stopping before the first tile outside the build area or occupied in `layout`.
+ */
+export function wallLineTiles(
+  layout: readonly PlacedItem[],
+  origin: { x: number; y: number },
+  dir: { dx: -1 | 0 | 1; dy: -1 | 0 | 1 },
+  steps: number,
+): { x: number; y: number }[] {
+  if (steps <= 0) return [];
+  const out: { x: number; y: number }[] = [];
+  for (let k = 1; k <= steps; k++) {
+    const x = origin.x + dir.dx * k;
+    const y = origin.y + dir.dy * k;
+    const probe: PlacedItem = { id: PROBE_ID, kind: 'WALL', type: 'ENERGY_WALL', x, y };
+    const check = validateLayout([...layout, probe], 10);
+    const blocked = !check.ok && check.errors.some(
+      (e) => (e.code === 'OUT_OF_BOUNDS' || e.code === 'OVERLAP') && e.id === PROBE_ID,
+    );
+    if (blocked) break;
+    out.push({ x, y });
+  }
+  return out;
+}
+
+/** How many leading tiles of a wall drag can currently be placed given the wall limit and alloy on hand. */
+export function previewWallCount(
+  doc: BaseDoc,
+  tiles: readonly { x: number; y: number }[],
+  unitCost = levelsOf('ENERGY_WALL')[0]?.cost ?? 0,
+): number {
+  const km = commandCenterLevel(doc.econ);
+  const built = doc.econ.buildings.filter((b) => b.type === 'ENERGY_WALL').length;
+  const remaining = Math.max(0, limitAt('ENERGY_WALL', km) - built);
+  const affordable = unitCost > 0 ? Math.floor(doc.econ.resources.ALLOY / unitCost) : tiles.length;
+  return Math.min(tiles.length, remaining, affordable);
+}
+
+/** Place level-1 walls along `tiles` in order using `PLACE`, stopping at the first refusal. */
+export function placeWallLine(
+  tiles: readonly { x: number; y: number }[],
+  send: WallPlaceSender,
+): { placed: { x: number; y: number }[]; stopped: boolean } {
+  const placed: { x: number; y: number }[] = [];
+  for (const { x, y } of tiles) {
+    if (!send({ kind: 'PLACE', type: 'ENERGY_WALL', x, y })) return { placed, stopped: true };
+    placed.push({ x, y });
+  }
+  return { placed, stopped: false };
 }

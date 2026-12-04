@@ -118,6 +118,7 @@ export const base2 = {
     NOT_ACTIVE: "この戦闘は終わりました",
     BAD_DROPS: "その降下は受け付けられませんでした",
     GATE_LIMIT: "ゲート上限（{{limit}}）に達しています。司令センターを上げると2つ増えます。",
+    WALL_LIMIT: "バリア上限（{{limit}}）に達しています",
     DONE: "研究済みです",
     STEP_LOCKED: "前の段階を先に研究してください",
     NOT_RESEARCHING: "進行中の研究はありません",

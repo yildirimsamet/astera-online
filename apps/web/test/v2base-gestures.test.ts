@@ -189,4 +189,24 @@ describe('v2 base gestures', () => {
     expect(g.up(1, 40, 40, 50)).toEqual([]);
     expect(g.up(2, 200, 40, 200)).toEqual([]);
   });
+
+  it('reports panning while panning or pinching, and clears it on up, cancel, or drag', () => {
+    const g = make();
+    expect(g.panning).toBe(false);
+    g.down(1, 100, 100, 0);
+    expect(g.panning).toBe(false);
+    g.move(1, 120, 100, 16);
+    expect(g.panning).toBe(true);
+    g.down(2, 220, 100, 24);
+    expect(g.panning).toBe(true);
+    g.up(2, 220, 100, 32);
+    expect(g.panning).toBe(true);
+    g.up(1, 120, 100, 400);
+    expect(g.panning).toBe(false);
+
+    const drag = make({ grip: () => true });
+    drag.down(1, 50, 50, 0);
+    drag.move(1, 80, 50, 16);
+    expect(drag.panning).toBe(false);
+  });
 });

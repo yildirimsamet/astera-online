@@ -35,6 +35,8 @@ export interface Hands {
   away?: () => void;
   /** Ships are dropped here: each call is one more, while the finger is held. */
   stream?: ((at: Point) => void) | undefined;
+  /** Called when the camera begins or stops panning/pinching/flinging. */
+  panning?: (active: boolean) => void;
 }
 
 /**
@@ -58,6 +60,7 @@ export const CameraRig = memo(function CameraRig({ focus = null, hands, awake = 
   const fling = useRef({ vx: 0, vy: 0 });
   const pull = useRef(1);
   const landing = useRef<{ to: number; from: number; at: number } | null>(null);
+  const panning = useRef(false);
 
   /** The view put on the camera, held to the land; false when the land's edge stopped it. */
   const show = useCallback((next: View): boolean => {
@@ -140,7 +143,9 @@ export const CameraRig = memo(function CameraRig({ focus = null, hands, awake = 
         case 'streamEnd': break;
       }
     }
-  }, [hands, ground, show, local, get, badgeScope]);
+    const moving = gestures.panning || Math.hypot(fling.current.vx, fling.current.vy) > STILL_PX_S;
+    if (moving !== panning.current) { panning.current = moving; h.panning?.(moving); }
+  }, [hands, ground, show, local, get, badgeScope, gestures]);
 
   useEffect(() => {
     const pane = get().gl.domElement.parentElement;
@@ -193,6 +198,8 @@ export const CameraRig = memo(function CameraRig({ focus = null, hands, awake = 
       const slow = Math.exp(-FRICTION * seconds);
       fling.current = show(panned(view.current, vx * seconds, vy * seconds)) ? { vx: vx * slow, vy: vy * slow } : { vx: 0, vy: 0 };
     }
+    const moving = gestures.panning || Math.hypot(fling.current.vx, fling.current.vy) > STILL_PX_S;
+    if (moving !== panning.current) { panning.current = moving; hands.current.panning?.(moving); }
     if (!goal.current) return;
     const at = glide({ x: view.current.x, z: view.current.z }, goal.current, seconds);
     if (!at) { goal.current = null; return; }

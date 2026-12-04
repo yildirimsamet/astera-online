@@ -5,6 +5,7 @@ import { GRID, deployMask, isBaseItemType } from '@astera/rules/base2d';
 import type { SceneItem } from './baseView.js';
 import { FLAT, LAYER } from './Ground.js';
 import { placedOf } from './shopModel.js';
+import type { WallArrow } from './wallModel.js';
 
 /**
  * THE MARKS ON THE GROUND: a footprint and a defense's reach. Each is one flat quad whose shader draws
@@ -18,8 +19,8 @@ const VERTEX = /* glsl */`
     gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
   }`;
 
-/** `--gk-self`, `--gk-good`, `--gk-hostile`: yours and chosen, fits here, does not; `left`: where it stood before. */
-export const MARK = { self: '#2ee6c8', good: '#7bff4a', bad: '#ff4d5e', reach: '#ffd23c', left: '#0a0d14' } as const;
+/** `--gk-self`, `--gk-good`, `--gk-hostile`, `--gk-action`: yours and chosen, fits here, does not, extend wall; `left`: where it stood before. */
+export const MARK = { self: '#2ee6c8', good: '#7bff4a', bad: '#ff4d5e', reach: '#ffd23c', amber: '#ffb43c', left: '#0a0d14' } as const;
 const RIM = '#060b16';
 
 const FOOT_FRAGMENT = /* glsl */`
@@ -245,5 +246,55 @@ export function HomeGrid({ items, held, shown }: { items: readonly SceneItem[]; 
     <mesh ref={mesh} rotation-x={-Math.PI / 2} scale={[1, -1, 1]} renderOrder={LAYER.grid} material={material} raycast={() => undefined}>
       <planeGeometry args={[GRID.size, GRID.size]} />
     </mesh>
+  );
+}
+
+const ARROW_VERTEX = /* glsl */`
+  varying vec2 vUv;
+  void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
+const ARROW_FRAGMENT = /* glsl */`
+  uniform float uTime;
+  uniform vec3 uColor, uRim;
+  varying vec2 vUv;
+  void main() {
+    vec2 p = (vUv - 0.5) * 0.9;
+    float pulse = 0.5 + 0.5 * sin(uTime * 3.6);
+    vec2 q = vec2(p.x - 0.045 * pulse, abs(p.y));
+    float slope = q.x + q.y * 0.85;
+    float d = max(max((slope - 0.24) / 1.31, (0.05 - slope) / 1.31), q.y - 0.30);
+    float w = fwidth(d) * 1.2;
+    float body = 1.0 - smoothstep(0.0, w, d);
+    float rim = 1.0 - smoothstep(0.042, 0.042 + w, d);
+    vec4 c = vec4(0.0);
+    c = mix(c, vec4(uRim, 0.85), rim * (1.0 - body));
+    c = mix(c, vec4(uColor * (0.90 + 0.12 * pulse), 0.96), body);
+    if (c.a < 0.01) discard;
+    gl_FragColor = c;
+    #include <colorspace_fragment>
+  }`;
+
+/**
+ * QUICK WALL-LINE ARROWS (U4, owner 2026-12-04). VFX brief:
+ * - In the world: amber floor chevrons on each free buildable tile beside a selected single wall piece,
+ *   showing where the barrier line can extend next with a light outward pulse.
+ * - Library: procedural sharp SDF chevron on the ground plane (`--gk-action` amber + dark rim, no glow or halo).
+ * - Why: a crisp floor chevron reads as a direct tap-or-drag handle at mobile zoom without cluttering the mast.
+ */
+export function WallArrows({ arrows }: { arrows: readonly WallArrow[] }) {
+  const time = useRef({ value: 0 });
+  const geometry = useMemo(() => new THREE.PlaneGeometry(0.9, 0.9).rotateX(-Math.PI / 2), []);
+  const material = useMemo(() => new THREE.ShaderMaterial({
+    ...FLAT, vertexShader: ARROW_VERTEX, fragmentShader: ARROW_FRAGMENT,
+    uniforms: { uTime: time.current, uColor: { value: new THREE.Color(MARK.amber) }, uRim: { value: new THREE.Color(RIM) } },
+  }), []);
+  useLayoutEffect(() => () => { geometry.dispose(); material.dispose(); }, [geometry, material]);
+  useFrame(({ clock }) => { time.current.value = clock.elapsedTime; });
+  return (
+    <>
+      {arrows.map((a) => (
+        <mesh key={a.dir} position={[a.wx, 0, a.wz]} rotation-y={Math.atan2(-a.dy, a.dx)}
+          geometry={geometry} material={material} renderOrder={LAYER.foot + 1} raycast={() => undefined} />
+      ))}
+    </>
   );
 }

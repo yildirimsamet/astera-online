@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
-import { GRID, applyCommand, canLeave, footprintOf, isBaseItemType, layoutOf, levelsOf, nextDockPrice, settleDoc, type BaseCommand, type BaseItemType, type StoredResource } from '@astera/rules/base2d';
+import { GRID, applyCommand, canLeave, footprintOf, isBaseItemType, layoutOf, levelsOf, limitAt, nextDockPrice, settleDoc, type BaseCommand, type BaseItemType, type StoredResource } from '@astera/rules/base2d';
 import { useApi } from '../api/context.js';
 import { usePending } from '../api/queries.js';
 import { keys } from '../api/keys.js';
@@ -33,7 +33,8 @@ import { PracticeRaidScreen } from './PracticeRaidScreen.js';
 import { readFlags, tutorialOn, tutorialStep, writeFlags, type TutorialFlags, type TutorialStep } from './tutorial.js';
 import { useBaseGame } from './baseGame.js';
 import { baseAlarm, layoutLocked, myRaids, raidStatus } from './raidModel.js';
-import { clampOrigin, fitsAt, freeSpot, ghostItem, shopNews, nextWallSpot } from './shopModel.js';
+import { clampOrigin, fitsAt, freeSpot, ghostItem, nextWallSpot, placedOf, shopNews } from './shopModel.js';
+import { pickWallArrow, placeWallLine, previewWallCount, wallArrows, wallLineTiles, type WallPlaceSender } from './wallModel.js';
 import { pickItem } from './spriteModel.js';
 import { maskAt } from './SpriteLayer.js';
 import { spriteLive } from './spriteLive.js';
@@ -133,6 +134,14 @@ export function V2Shell({ shown, story, onStory, onGalaxy, onHands }: {
   const [carry, setCarried] = useState<Carry | null>(null);
   const carried = useRef<Carry | null>(null);
   const setCarry = (next: Carry | null) => { carried.current = next; setCarried(next); };
+  /** Dragging from a wall direction arrow to place a line of walls. */
+  const [wallDrag, setWallDragged] = useState<{ origin: { x: number; y: number }; dir: { dx: -1 | 0 | 1; dy: -1 | 0 | 1 }; steps: number } | null>(null);
+  const wallDragRef = useRef<{ origin: { x: number; y: number }; dir: { dx: -1 | 0 | 1; dy: -1 | 0 | 1 }; steps: number } | null>(null);
+  const setWallDrag = (next: { origin: { x: number; y: number }; dir: { dx: -1 | 0 | 1; dy: -1 | 0 | 1 }; steps: number } | null) => {
+    wallDragRef.current = next;
+    setWallDragged(next);
+  };
+  const [panning, setPanning] = useState(false);
   /** Where the finger took a new building by, from its top-left. */
   const taken = useRef({ dx: 0, dy: 0 });
   const [raising, setRaising] = useState<string | null>(null);
@@ -178,15 +187,16 @@ export function V2Shell({ shown, story, onStory, onGalaxy, onHands }: {
     if (shown) { if (!came.current) void refetch(); came.current = true; return; }
     came.current = false;
     carried.current = null;
-    for (const clear of [setSelection, setPicked, setDraft, setArmyTab, setArming, setPlacing, setCarried, setRaising, setFinishing, onStory, setFocus, setInfo, setRefusal]) clear(null);
-    for (const close of [setShopOpen, setBuildersOpen, setRaidOpen, setLogOpen, setPracticing]) close(false);
+    wallDragRef.current = null;
+    for (const clear of [setSelection, setPicked, setDraft, setArmyTab, setArming, setPlacing, setCarried, setWallDragged, setRaising, setFinishing, onStory, setFocus, setInfo, setRefusal]) clear(null);
+    for (const close of [setShopOpen, setBuildersOpen, setRaidOpen, setLogOpen, setPracticing, setPanning]) close(false);
   }, [shown, refetch, onStory]);
   useEffect(() => {
     if (!refusal) return;
     const timer = window.setTimeout(() => { setRefusal(null); }, 2600);
     return () => { window.clearTimeout(timer); };
   }, [refusal]);
-  const busyHands = placing !== null || carry !== null || draft !== null;
+  const busyHands = placing !== null || carry !== null || draft !== null || wallDrag !== null;
   useEffect(() => { onHands(busyHands); }, [onHands, busyHands]);
 
   if (!data) {
@@ -252,16 +262,26 @@ export function V2Shell({ shown, story, onStory, onGalaxy, onHands }: {
     if (next !== selection) { haptic('tap'); setSelection(next); }
   };
   const selected = card ? items.find((i) => i.id === card.id) ?? null : null;
+  const settledLayout = layoutOf(settled);
+  const arrows = selection?.kind === 'single' && selected?.kind === 'WALL' && !placing && !carry && !draft && !wallDrag
+    ? wallArrows(settledLayout, hud.km, selected.id)
+    : [];
+  const dragTiles = wallDrag ? wallLineTiles(settledLayout, wallDrag.origin, wallDrag.dir, wallDrag.steps) : [];
+  const previewTiles = wallDrag ? dragTiles.slice(0, previewWallCount(settled, dragTiles)) : [];
+  const wallHeld = previewTiles.length > 0
+    ? sceneItems(previewTiles.map(({ x, y }, i) => ({ ...placedOf(`__wall_${String(i)}`, 'ENERGY_WALL', x, y), level: 1 })))
+    : [];
   const live = spriteLive(settled, machines, now);
   const fitsNow = carry ? draft !== null || carryFits(field, carry) : true;
   const carriedIds = new Set(carry?.ids ?? []);
   const held = placing ? [ghostItem(placing.type, 1, placing.x, placing.y)].flatMap((i) => i ?? [])
+    : wallDrag ? wallHeld
     : carry ? sceneItems(layoutOf(carriedDoc(field, carry))).filter((i) => carriedIds.has(i.id)) : [];
   const ghost: Ghost | null = held[0] ? {
     items: held,
-    fits: placing ? fitsAt(field, placing.type, placing.x, placing.y) : fitsNow,
-    reach: held.length === 1 ? reachOf(held[0].type) : null,
-    left: items.filter((i) => carriedIds.has(i.id)),
+    fits: placing ? fitsAt(field, placing.type, placing.x, placing.y) : wallDrag ? true : fitsNow,
+    reach: held.length === 1 && !wallDrag ? reachOf(held[0].type) : null,
+    left: carry ? items.filter((i) => carriedIds.has(i.id)) : [],
   } : null;
   const standing = carry ? items.filter((i) => !carriedIds.has(i.id)) : items;
   const leave = () => { haptic('warp'); playSound('warp'); setSelection(null); onGalaxy(); };
@@ -270,12 +290,39 @@ export function V2Shell({ shown, story, onStory, onGalaxy, onHands }: {
   const onAny = (list: readonly SceneItem[], at: Point): boolean =>
     pickItem(list, at.wx, at.wz, maskAt) !== null || list.some((i) => Math.hypot(at.wx - i.wx, at.wz - i.wz) < Math.max(1.1, i.size * 0.55));
   const chosen = selected ? [selected, ...rowItems].filter((i) => i.kind !== 'OBSTACLE') : [];
+  const placeWalls = (tiles: readonly { x: number; y: number }[]) => {
+    if (tiles.length === 0) return;
+    let count = settled.econ.buildings.filter((b) => b.type === 'ENERGY_WALL').length;
+    const limit = limitAt('ENERGY_WALL', hud.km);
+    const firstId = settled.nextId;
+    const sendWall: WallPlaceSender = (cmd) => {
+      if (count >= limit) {
+        onRefused({ code: 'WALL_LIMIT', params: { limit } });
+        return false;
+      }
+      if (!send(cmd)) return false;
+      count++;
+      return true;
+    };
+    const { placed, stopped } = placeWallLine(tiles, sendWall);
+    if (placed.length > 0) {
+      const lastId = `n${String(firstId + placed.length - 1)}`;
+      if (!stopped) { playSound('weld'); haptic('commit'); }
+      setSelection(selectItem(lastId));
+      setPicked({ id: lastId, at: performance.now() });
+    }
+  };
   const hands: Hands = {
-    ...(placing || carry || draft ? {} : { away: leave }),
+    ...(placing || carry || draft || wallDrag ? {} : { away: leave }),
+    panning: setPanning,
     tap: (at) => {
       if (placing) return;
       // Let go where it does not fit and left: a tap elsewhere puts it back and clears any row selection.
       if (carried.current) { setCarry(null); setSelection(clearRow); playSound('tap'); if (onAny(held, at)) return; }
+      if (!panning) {
+        const arrow = pickWallArrow(arrows, at.wx, at.wz);
+        if (arrow) { placeWalls([{ x: arrow.x, y: arrow.y }]); return; }
+      }
       const hit = pickItem(items, at.wx, at.wz, maskAt);
       if (hit) {
         playSound('tap');
@@ -286,15 +333,22 @@ export function V2Shell({ shown, story, onStory, onGalaxy, onHands }: {
       }
       setSelection(selectItem(hit?.id ?? null));
     },
-    grip: (at) => onAny(ghost ? ghost.items : chosen, at),
+    grip: (at) => (!panning && pickWallArrow(arrows, at.wx, at.wz) !== null) || onAny(ghost ? ghost.items : chosen, at),
     grab: (at) => {
       haptic('tap');
       const tile = tileOf(at);
       if (placing) { taken.current = { dx: tile.tx - placing.x, dy: tile.ty - placing.y }; return; }
+      if (!carried.current && !panning && selected) {
+        const arrow = pickWallArrow(arrows, at.wx, at.wz);
+        if (arrow) {
+          setWallDrag({ origin: { x: selected.x, y: selected.y }, dir: { dx: arrow.dx, dy: arrow.dy }, steps: 1 });
+          return;
+        }
+      }
       setCarry(beginCarry(carried.current?.ids ?? chosen.map((i) => i.id), tile, carried.current ?? undefined));
     },
     liftable: (at) => {
-      const hit = placing || carried.current ? null : pickItem(items, at.wx, at.wz, maskAt);
+      const hit = placing || carried.current || wallDragRef.current ? null : pickItem(items, at.wx, at.wz, maskAt);
       return hit !== null && hit.kind !== 'OBSTACLE';
     },
     lift: (at) => {
@@ -312,6 +366,17 @@ export function V2Shell({ shown, story, onStory, onGalaxy, onHands }: {
         if (next.x !== placing.x || next.y !== placing.y) { haptic('tap'); playSound('tick'); setPlacing({ ...placing, ...next }); }
         return;
       }
+      const wd = wallDragRef.current;
+      if (wd) {
+        const steps = Math.max(0, (tile.tx - wd.origin.x) * wd.dir.dx + (tile.ty - wd.origin.y) * wd.dir.dy);
+        if (steps !== wd.steps) {
+          const prevCount = previewWallCount(settled, wallLineTiles(settledLayout, wd.origin, wd.dir, wd.steps));
+          const nextCount = previewWallCount(settled, wallLineTiles(settledLayout, wd.origin, wd.dir, steps));
+          if (nextCount !== prevCount) { haptic('tap'); playSound('tick'); }
+          setWallDrag({ ...wd, steps });
+        }
+        return;
+      }
       const was = carried.current;
       if (!was) return;
       const next = carryTo(field, was, tile);
@@ -321,6 +386,12 @@ export function V2Shell({ shown, story, onStory, onGalaxy, onHands }: {
       setCarry(next);
     },
     drop: () => {
+      const wd = wallDragRef.current;
+      if (wd) {
+        setWallDrag(null);
+        placeWalls(wallLineTiles(settledLayout, wd.origin, wd.dir, wd.steps));
+        return;
+      }
       const c = carried.current;
       if (placing || !c) return;
       const landed = () => { const at = performance.now(); setPicked(c.ids[0] === undefined ? null : { id: c.ids[0], at }); };
@@ -411,13 +482,14 @@ export function V2Shell({ shown, story, onStory, onGalaxy, onHands }: {
   const lesson = tutorialOn() ? tutorialStep(settled, flags) : null;
   const flyable = readyArmy(settled);
   const parked = parkedShips(standing, settled.army, flyable);
-  const calm = !draft && !placing && !carry && !card && !armyTab && arming === null && !shopOpen && !raidOpen && !logOpen && !buildersOpen && !story;
+  const calm = !draft && !placing && !carry && !wallDrag && !card && !armyTab && arming === null && !shopOpen && !raidOpen && !logOpen && !buildersOpen && !story;
   const markType = calm && lesson ? LESSON_MARK[lesson] : null;
   const marked = markType ? items.find((i) => i.type === markType) ?? null : null;
   const have = { alloy: settled.econ.resources.ALLOY, crystal: settled.econ.resources.CRYSTAL, deuterium: settled.econ.resources.DEUTERIUM, gem: settled.econ.gems };
-  const toast = refusal && (
+  const toastCode = refusal?.code === 'BAD_PLACE' && refusal.params?.reason === 'OVER_LIMIT' ? 'WALL_LIMIT' : refusal?.code;
+  const toast = refusal && toastCode !== undefined && (
     <div className="v2-base__toast">
-      <Banner variant="toast" tone="warn" glyph="warn" title={t(`base2.refuse.${refusalKey(refusal.code)}`, { km: refusal.params?.km ?? '', limit: refusal.params?.limit ?? '' })} />
+      <Banner variant="toast" tone="warn" glyph="warn" title={t(`base2.refuse.${refusalKey(toastCode)}`, { km: refusal.params?.km ?? '', limit: refusal.params?.limit ?? (toastCode === 'WALL_LIMIT' ? limitAt('ENERGY_WALL', hud.km) : '') })} />
     </div>
   );
   const siren = alarm && (
@@ -440,8 +512,8 @@ export function V2Shell({ shown, story, onStory, onGalaxy, onHands }: {
   const orders = raidOpen && mine && <RaidSheet raid={mine} now={now} onRefused={onRefused} onAttack={() => { setRaidOpen(false); game?.attack(mine); }} onClose={() => { setRaidOpen(false); }} />;
   return (
     <div className="v2-base" data-away={!shown} data-hands={busyHands}>
-      <BaseScene awake={shown} items={standing} focus={focus} busy={busyIds(settled, now)} live={live} motion={motion} selected={selected ?? marked} alsoSelected={rowItems} movable={chosen.length > 0}
-        flagged={trouble ? items.filter((i) => trouble.has(i.id) && !carriedIds.has(i.id)) : []} ghost={ghost} grid={ghost !== null || draft !== null} hands={hands}>
+      <BaseScene awake={shown} items={standing} focus={focus} busy={busyIds(settled, now)} live={live} motion={motion} selected={selected ?? marked} alsoSelected={rowItems} wallArrows={arrows} panning={panning} movable={chosen.length > 0}
+        flagged={trouble ? items.filter((i) => trouble.has(i.id) && !carriedIds.has(i.id)) : []} ghost={ghost} grid={ghost !== null || draft !== null || wallDrag !== null} hands={hands}>
         {parked.length > 0 && <Suspense fallback={null}><ParkedFleet parked={parked} /></Suspense>}
         {placing && held[0] && <PlaceMarks item={held[0]} fits={ghost?.fits ?? false} onConfirm={confirm} onCancel={() => { setPlacing(null); }} />}
         {!ghost && !draft && <Suspense fallback={null}><MachineLayer raised={raised} cleared={cleared} machines={machines} marks={marks} items={items} now={now} onCollect={collect} chosen={selected?.id} /></Suspense>}
@@ -528,7 +600,7 @@ export function V2Shell({ shown, story, onStory, onGalaxy, onHands }: {
       )}
       {card && !placing && !draft && (
         <div className="v2-base__acts">
-          {carry ? <ActionRow title={card.level > 0 ? t('base2.card.named', { name: t(`base2.items.${itemKey(card.type)}`), level: card.level }) : t(`base2.items.${itemKey(card.type)}`)}>{null}</ActionRow>
+          {carry || wallDrag ? <ActionRow title={card.level > 0 ? t('base2.card.named', { name: t(`base2.items.${itemKey(card.type)}`), level: card.level }) : t(`base2.items.${itemKey(card.type)}`)}>{null}</ActionRow>
             : <BuildingActions card={card} now={now} held={settled.econ.resources} gems={settled.econ.gems} row={card.kind === 'WALL' && (lineOf?.ids.length ?? 0) > 1}
                 open={opens} onAction={act} />}
         </div>

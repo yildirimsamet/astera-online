@@ -118,6 +118,7 @@ export const base2 = {
     NOT_ACTIVE: "Ce combat est terminé",
     BAD_DROPS: "Ce déploiement a été refusé",
     GATE_LIMIT: "Limite de portes atteinte ({{limit}}). Améliorer le Centre de commandement ouvre 2 portes de plus.",
+    WALL_LIMIT: "Limite de barrières atteinte ({{limit}})",
     DONE: "Déjà recherché",
     STEP_LOCKED: "Recherche d’abord l’étape précédente",
     NOT_RESEARCHING: "Aucune recherche en cours",

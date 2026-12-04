@@ -118,6 +118,7 @@ export const base2 = {
     NOT_ACTIVE: "Dieser Kampf ist vorbei",
     BAD_DROPS: "Diese Landung wurde nicht angenommen",
     GATE_LIMIT: "Torlimit erreicht ({{limit}}). Mit der nächsten Kommandozentrale gibt es 2 weitere Tore.",
+    WALL_LIMIT: "Barrierenlimit erreicht ({{limit}})",
     DONE: "Bereits erforscht",
     STEP_LOCKED: "Erforsche zuerst den vorherigen Schritt",
     NOT_RESEARCHING: "Derzeit läuft keine Forschung",

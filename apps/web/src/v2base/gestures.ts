@@ -51,6 +51,9 @@ export class Gestures {
 
   constructor(private readonly rules: GestureRules) {}
 
+  /** True while the fingers are panning or pinching the camera. */
+  get panning(): boolean { return this.mode === 'pan' || this.mode === 'pinch'; }
+
   /** A thing of ours under the finger (a mark over a roof) takes the tap itself: pass `mark`. */
   down(id: number, x: number, y: number, t: number, mark = false): Gesture[] {
     if (this.mode === 'drag' || this.mode === 'stream') return [];

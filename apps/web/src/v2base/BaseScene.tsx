@@ -8,7 +8,7 @@ import { texturesOf } from './warm.js';
 import { groupByNode, phaseOf, reachOf, type SceneItem } from './baseView.js';
 import { CameraRig, type Focus, type Hands } from './CameraRig.js';
 import { KIT_FX, modelNode } from './kitModels.js';
-import { Footprint, HomeGrid, MARK, Reach } from './FlatMarks.js';
+import { Footprint, HomeGrid, MARK, Reach, WallArrows } from './FlatMarks.js';
 import { EdgeLamps, FieldPlates, GroundPlane, LAYER } from './Ground.js';
 import type { Motion } from './machines.js';
 import { SpriteLayer, type SpriteLive } from './SpriteLayer.js';
@@ -16,7 +16,7 @@ import { lookOf, roofOf } from './spriteModel.js';
 import { borderRocks, rockQuads } from './terrain.js';
 import { ATLAS, BASE_KIT, isMesh, meshopt } from './useKitMesh.js';
 import { WallField } from './WallField.js';
-import { wallPostSpots, wallPosts } from './wallModel.js';
+import { wallPostSpots, wallPosts, type WallArrow } from './wallModel.js';
 
 /**
  * THE 3D BASE (owner 2026-12-02: tilted orthographic camera, Synty kit). The camera looks down
@@ -50,6 +50,10 @@ interface Props {
   focus?: Focus | null;
   /** More things chosen with the selected one (a row of walls): each footprint drawn. */
   alsoSelected?: readonly SceneItem[];
+  /** Direction arrows on free sides of a single selected wall for quick wall-line placement. */
+  wallArrows?: readonly WallArrow[];
+  /** True while the camera pans/pinches: hides wall arrows until still. */
+  panning?: boolean;
   /** Things in the wrong place (the layout editor's overlaps): each footprint drawn red. */
   flagged?: readonly SceneItem[];
   /** On screen: kept but not drawn while it is not. */
@@ -61,7 +65,7 @@ interface Props {
 const NO_HANDS: Hands = {};
 const NOTHING: readonly SceneItem[] = [];
 
-export function BaseScene({ items, selected = null, alsoSelected = [], flagged = [], ghost = null, busy, live, motion, hands = NO_HANDS, movable = false, grid, focus = null, awake = true, children }: Props) {
+export function BaseScene({ items, selected = null, alsoSelected = [], wallArrows = [], panning = false, flagged = [], ghost = null, busy, live, motion, hands = NO_HANDS, movable = false, grid, focus = null, awake = true, children }: Props) {
   const selectedReach = selected ? reachOf(selected.type) : null;
   const held = ghost?.items ?? NOTHING;
   // Read at the moment of a gesture, so the camera never re-renders for it.
@@ -99,7 +103,8 @@ export function BaseScene({ items, selected = null, alsoSelected = [], flagged =
       <Slabs items={models} />
       <Suspense fallback={null}><WallField items={items} /></Suspense>
       {ghost?.left?.map((i) => <Footprint key={`left:${i.id}`} x={i.wx} z={i.wz} size={i.size} color={MARK.left} fill={0.3} faint />)}
-      {selected && held.length === 0 && <Footprint x={selected.wx} z={selected.wz} size={selected.size} color={MARK.self} fill={0.12} arrows={movable} />}
+      {selected && held.length === 0 && <Footprint x={selected.wx} z={selected.wz} size={selected.size} color={MARK.self} fill={0.12} arrows={movable && wallArrows.length === 0} />}
+      {held.length === 0 && !panning && wallArrows.length > 0 && <WallArrows arrows={wallArrows} />}
       {held.length === 0 && alsoSelected.map((a) => <Footprint key={a.id} x={a.wx} z={a.wz} size={a.size} color={MARK.self} fill={0.12} />)}
       {flagged.map((a) => <Footprint key={`bad:${a.id}`} x={a.wx} z={a.wz} size={a.size} color={MARK.bad} fill={0.45} />)}
       {selected && held.length === 0 && selectedReach && <Reach x={selected.wx} z={selected.wz} reach={selectedReach} />}

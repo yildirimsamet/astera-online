@@ -100,4 +100,15 @@ describe('v2 base camera', () => {
     finger('pointerup', 1, 175, 370, window);
     expect(tap).not.toHaveBeenCalled();
   });
+
+  it('notifies panning(true) while panning and panning(false) when the finger lifts still', () => {
+    const panning = vi.fn();
+    open({ current: { panning } });
+    finger('pointerdown', 1, 200, 300);
+    expect(panning).not.toHaveBeenCalled();
+    finger('pointermove', 1, 230, 300);
+    expect(panning).toHaveBeenLastCalledWith(true);
+    finger('pointerup', 1, 230, 300, window);
+    expect(panning).toHaveBeenLastCalledWith(false);
+  });
 });

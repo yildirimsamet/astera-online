@@ -119,6 +119,7 @@ export const base2 = {
     NOT_ACTIVE: "This battle is over",
     BAD_DROPS: "That drop was not accepted",
     GATE_LIMIT: "Gate limit reached ({{limit}}). Upgrading Command Center unlocks 2 more gates.",
+    WALL_LIMIT: "Barrier limit reached ({{limit}})",
     DONE: "Already researched",
     STEP_LOCKED: "Research the previous step first",
     NOT_RESEARCHING: "Nothing is being researched",

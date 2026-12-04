@@ -118,6 +118,7 @@ export const base2 = {
     NOT_ACTIVE: "Esta batalla ha terminado",
     BAD_DROPS: "Ese despliegue no se aceptó",
     GATE_LIMIT: "Límite de puertas alcanzado ({{limit}}). Subir el Centro de Mando abre 2 puertas más.",
+    WALL_LIMIT: "Límite de barreras alcanzado ({{limit}})",
     DONE: "Ya investigado",
     STEP_LOCKED: "Investiga primero el paso anterior",
     NOT_RESEARCHING: "No hay ninguna investigación en curso",
