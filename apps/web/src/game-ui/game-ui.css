@@ -5399,7 +5399,6 @@ html:lang(ja) .gk-tab {
   pointer-events: none;
   border-top-color: transparent;
   background: none;
-  backdrop-filter: none;
   box-shadow: none;
 }
 .gk-nav[data-on-base] .gk-nav__item,

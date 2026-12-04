@@ -406,7 +406,7 @@ export const base2 = {
       FIELD_REPAIR: { name: "Sahra Tamiri", effect: "%{{pct}}'e kadar yara inişte kapanır" },
       ARMOURED_GUNS: { name: "Zırhlı Toplar", effect: "Kule canı +%{{pct}}" },
       HARD_WALLS: { name: "Sert Sur", effect: "Sur canı +%{{pct}}" },
-      SWIFT_TAKEOFF: { name: "Çevik Kalkış", effect: "Kalkış 0,7 sn'de bir" },
+      SWIFT_TAKEOFF: { name: "Hızlı Kalkış", effect: "Kalkış 0,7 sn'de bir" },
       BURIED_VAULTS: { name: "Gömülü Kasalar", effect: "Yağmalanan −%{{pct}}" },
       FAST_PROBE: { name: "Hızlı Sonda", effect: "Sonda %{{pct}} hızlı" },
       EARLY_WARNING: { name: "Erken Uyarı", effect: "Radar {{minutes}} dk erken uyarır" },
