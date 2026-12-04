@@ -692,3 +692,13 @@ L1 durumu: galaksi odak kartı `gk-skin` (kapalı = card, açık = window), sava
 - K7 Üste dönüş sahneleri: kapsülün inişi (yanma, bacaklar, toz halkası, yavaşlayarak rampaya oturma) ve dönen filonun girişi (yukarıdan hızlı gelip yavaşlayarak park yerine oturma). Ganimet sayacı iniş anında akar.
 
 **Taretler dönmüyor (owner 2026-12-04):** Ölçüm: yalnız BASTION ve HARPOON'un 2 boyalı yönü var (DL, UL; aynalanınca 4). Öteki silahların hiç yönü yok. Öneri: kafaları 3D modelden Blender'da 32 yönde render etmek (gemi atlasıyla aynı boru hattı: `tools/v2-base-fleet*.{mjs,py}`), ayağı boyalı sprite olarak bırakmak (owner'ın ajanı "kafasız ayak" çizer). Kaynaklar: Quaternius Turret Pack (CC0, ayak ve kafa ayrı, kütüphanede), Synty POLYGON Sci-Fi Space taretleri. Önce bir taret (BASTION) prototip, owner'a gösterilir.
+
+**Owner 2026-12-04 gece (onay + yeni notlar):** K1–K7 ve taret yolu ONAYLANDI. Tek kapsül; ad **Kargo Roketi** / **Fırlatma Rampası** (`LAUNCH_PAD`). Sonda hızı: G8'in 2× hızlanması geri alındı ve %10 daha yavaşladı, 2632,5 × 0,9 × 0,9 (`96e30c22`). D153'ün "madenciden de hızlı" şartı düştü; savaş gemilerinin hepsini sonda hâlâ geçiyor. Gemi çerçevesi galaksinin ince neonuna geçti (`966184b5`). Yan çerçevenin köşeleri kaldırıldı (`d40bc6ca`). Kalite çıtası: "oha, ne güzel yapmışlar" (görünüş, animasyon, efekt, fizik).
+
+**İş sırası (benim kararım):**
+- C1 kurallar: `LAUNCH_PAD` (KM 1–10, 3×3, alaşım), `cargoHold(level)` (K1 tablosu), `capTaken` (ganimet sığaya oransal kırpılır; savunan yalnız taşınanı kaybeder), başlangıç şablonunda rampa.
+- C2 sunucu: saldırı başlarken rampa yoksa `NO_PAD`, kapsül dönüşteyse `CAPSULE_AWAY`; çözümde `capTaken`.
+- C3 istemci: canlı ganimet sayacı sığayla kırpılır, "Kargo dolu" kelimesi; rampa kartında sığa satırı.
+- S1 savaşta 3D gemiler: galaksideki instanced gövdeler ve kendi rim gölgelendiricileri, yumuşak dönüş ve yatış. Kütüphaneden premium atış, isabet ve patlama efektleri (VFX briefiyle).
+- C4 kapsül görselleri: Blender'da Falcon benzeri roket. Savaşta iniş, kaynak ikonlarının kapsüle uçuşu, kalkış. Evde iniş sineması, dönen filonun girişi.
+- T1 taret kafaları: 32 yön; önce Bastion prototipi.
