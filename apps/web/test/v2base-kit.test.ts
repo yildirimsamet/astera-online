@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { z } from 'zod';
 import { SHIP_TYPES, OBSTACLES, footprintOf, isBaseItemType } from '@astera/rules/base2d';
 import { FLEET_V2_ASSET_MANIFEST } from '../src/ui/fleet-v2-assets.js';
-import { FLEET_SHEET, FLEET_SHEET_SHIPS, FLEET_SHIP_TINT, KIT_FX, KIT_MODELS, KIT_OBSTACLES, KIT_SHIPS, headingFrame, modelNode, sheetRowOf } from '../src/v2base/kitModels.js';
+import { FLEET_SHEET, FLEET_SHEET_SHIPS, FLEET_SHIP_TINT, FOE_RIM, KIT_FX, KIT_MODELS, KIT_OBSTACLES, KIT_SHIPS, headingFrame, modelNode, rimOf, sheetRowOf } from '../src/v2base/kitModels.js';
 
 /**
  * v2 STEP 4.1 (notebook §10.7). Every building, wall, trap and debris kind has a model in the base
@@ -117,5 +117,18 @@ describe('v2 base kit', () => {
     expect(headingFrame(-step)).toBe(FLEET_SHEET.turns - 1);
     expect(headingFrame(Math.PI * 2)).toBe(0);
     expect(headingFrame(Math.PI * 7)).toBe(FLEET_SHEET.turns / 2);
+  });
+});
+
+/**
+ * A SHIP'S RIM ON THE BASE AS IN THE GALAXY (owner 2026-12-04, night): one of the commander's own wears its hull's
+ * neon from the galaxy; a defender wears one red, in the same thin glow, so the sides still read apart.
+ */
+describe('a ship’s rim', () => {
+  it('an attacker’s is its galaxy hull’s glow; a defender’s is the foe red', () => {
+    expect(rimOf('SWARM', 'ATTACK')).toBe(FLEET_V2_ASSET_MANIFEST[KIT_SHIPS.SWARM].light.color);
+    expect(rimOf('EMP', 'ATTACK')).toBe(FLEET_V2_ASSET_MANIFEST[KIT_SHIPS.EMP].light.color);
+    expect(rimOf('SWARM', 'DEFENSE')).toBe(FOE_RIM);
+    expect(rimOf('EMP', 'DEFENSE')).toBe(FOE_RIM);
   });
 });

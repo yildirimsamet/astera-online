@@ -3,15 +3,15 @@ import { useImperativeHandle, useLayoutEffect, useMemo, type Ref } from 'react';
 import * as THREE from 'three';
 import { GRID } from '@astera/rules/base2d';
 import { SHIP_BODY } from './crowd.js';
-import { FLEET_SHEET, FLEET_SHEET_SHIPS, FLEET_SHIP_TINT, headingFrame, sheetRowOf } from './kitModels.js';
+import { FLEET_SHEET, FLEET_SHEET_SHIPS, FLEET_SHIP_TINT, headingFrame, rimOf, sheetRowOf } from './kitModels.js';
 import { SHIP_H } from './siegeFx.js';
 import type { UnitSprite } from './siegeView.js';
 
 /**
  * EVERY SHIP IN SIGHT, DRAWN AS A PICTURE (`tools/v2-base-fleet.mjs`): one instanced draw of quads facing the camera,
  * each showing its hull at its heading, and one of their shadows: the same hull dark and soft on the ground under it.
- * A ship is as long as the room the crowd keeps for it, so no two are drawn in one another. A thin dark edge keeps it
- * off the ground; a defender's is red.
+ * A ship is as long as the room the crowd keeps for it, so no two are drawn in one another. Its rim is the galaxy's
+ * (owner 2026-12-04, night): a thin, half-clear neon of its hull's colour, a defender's red (`rimOf`).
  */
 const SHEET = '/assets/v2base/fleet-sheet.webp';
 const HALF = GRID.size / 2;
@@ -19,9 +19,15 @@ const HALF = GRID.size / 2;
 export const DROP_FROM = 9;
 /** More than a full army's bodies (a Swarm is five drones). */
 export const MOST = 420;
+/** Each ship's rim as a colour, made once (linear, as the shader blends it before `colorspace_fragment`). */
+const RIMS = new Map<string, THREE.Color>();
+const rimColour = (ship: UnitSprite['ship'], team: UnitSprite['team']): THREE.Color => {
+  const key = `${ship}:${team}`;
+  let c = RIMS.get(key);
+  if (!c) { c = new THREE.Color(rimOf(ship, team)); RIMS.set(key, c); }
+  return c;
+};
 const CELLS = new THREE.Vector2(FLEET_SHEET.across, (FLEET_SHEET_SHIPS.length * FLEET_SHEET.turns) / FLEET_SHEET.across);
-const FOE_EDGE = '#ff3d2e';
-const EDGE = '#05080f';
 /** How dark a shadow is, and how far it falls to the lower right for each unit the ship hovers. */
 const SHADE = { dark: 0.5, cast: 0.34 } as const;
 
@@ -30,13 +36,16 @@ const VERTEX = /* glsl */`
   attribute vec3 aFrame; // column, row, size in world units
   attribute vec3 aLook; // faded, a defender, height over the ground
   attribute vec3 aTint; // rgb multiplier for reused hulls until custom art lands
+  attribute vec3 aRim; // the rim's neon
   uniform vec2 uCells;
   uniform float uNearer;
   varying vec2 vUv;
   varying vec4 vCell;
   varying vec3 vLook;
   varying vec3 vTint;
+  varying vec3 vRim;
   void main() {
+    vRim = aRim;
     vec2 c = position.xy + 0.5;
     vec2 cell = vec2(aFrame.x, uCells.y - 1.0 - aFrame.y);
     vUv = (cell + c) / uCells;
@@ -50,24 +59,25 @@ const VERTEX = /* glsl */`
   }`;
 const FRAGMENT = /* glsl */`
   uniform sampler2D uSheet;
-  uniform vec3 uEdge, uFoe;
   uniform float uTime;
   varying vec2 vUv;
   varying vec4 vCell;
   varying vec3 vLook;
   varying vec3 vTint;
+  varying vec3 vRim;
   float solid(vec2 uv) { return texture2D(uSheet, clamp(uv, vCell.xy, vCell.zw)).a; }
   void main() {
     vec4 t = texture2D(uSheet, vUv);
     vec3 c = t.rgb * vTint;
-    c = mix(c, c * vec3(1.12, 0.72, 0.66) + vec3(0.06, 0.0, 0.0), vLook.y);
-    // About one and a half screen pixels of edge, whatever the zoom.
-    vec2 r = vec2(length(dFdx(vUv)), length(dFdy(vUv))) * 1.6;
+    c = mix(c, c * vec3(1.06, 0.86, 0.83) + vec3(0.03, 0.0, 0.0), vLook.y);
+    // About one screen pixel of rim, whatever the zoom: the galaxy's thin neon.
+    vec2 r = vec2(length(dFdx(vUv)), length(dFdy(vUv))) * 1.05;
     float near = max(max(max(solid(vUv + vec2(r.x, 0.0)), solid(vUv - vec2(r.x, 0.0))), max(solid(vUv + vec2(0.0, r.y)), solid(vUv - vec2(0.0, r.y)))),
       max(max(solid(vUv + r * 0.7), solid(vUv - r * 0.7)), max(solid(vUv + vec2(r.x, -r.y) * 0.7), solid(vUv + vec2(-r.x, r.y) * 0.7))));
-    vec3 edge = mix(uEdge, uFoe, vLook.y);
-    float a = max(t.a, near);
-    c = mix(edge, c, t.a / max(a, 1e-3));
+    // Half-clear outside the hull, as the galaxy's additive rim reads over a dark ground.
+    float rim = max(near - t.a, 0.0) * 0.55;
+    float a = max(t.a, rim);
+    c = mix(vRim * 1.15, c, t.a / max(a, 1e-3));
     a *= mix(1.0, 0.4 + 0.12 * sin(uTime * 6.0), vLook.x);
     if (a < 0.02) discard;
     gl_FragColor = vec4(c, a);
@@ -135,13 +145,13 @@ export function Fleet({ ref, lift = SHIP_H, scale = 1, largest = Infinity, neare
       g.setAttribute(name, attribute);
       return attribute;
     };
-    const at = of('aAt'), frame = of('aFrame'), look = of('aLook'), tint = of('aTint');
+    const at = of('aAt'), frame = of('aFrame'), look = of('aLook'), tint = of('aTint'), rim = of('aRim');
     g.instanceCount = 0;
     const material = new THREE.ShaderMaterial({
       vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true, depthWrite: false, depthTest: !flying, toneMapped: false,
       uniforms: {
         uSheet: { value: sheet }, uCells: { value: CELLS }, uNearer: { value: nearer },
-        uEdge: { value: new THREE.Color(EDGE) }, uFoe: { value: new THREE.Color(FOE_EDGE) }, uTime: { value: 0 },
+        uTime: { value: 0 },
       },
     });
     const mesh = new THREE.Mesh(g, material);
@@ -155,7 +165,7 @@ export function Fleet({ ref, lift = SHIP_H, scale = 1, largest = Infinity, neare
     const shade = new THREE.Mesh(g, dark);
     shade.frustumCulled = false;
     shade.raycast = () => undefined;
-    return { mesh, shade, g, material, dark, at, frame, look, tint };
+    return { mesh, shade, g, material, dark, at, frame, look, tint, rim };
   }, [sheet, nearer, flying]);
   useLayoutEffect(() => () => { ships.g.dispose(); ships.material.dispose(); ships.dark.dispose(); }, [ships]);
   useImperativeHandle(ref, () => ({
@@ -173,11 +183,13 @@ export function Fleet({ ref, lift = SHIP_H, scale = 1, largest = Infinity, neare
         ships.frame.setXYZ(i, at % FLEET_SHEET.across, Math.floor(at / FLEET_SHEET.across), size / FLEET_SHEET.body);
         ships.look.setXYZ(i, u.faded ? 1 : 0, u.team === 'DEFENSE' ? 1 : 0, height);
         ships.tint.setXYZ(i, tint[0], tint[1], tint[2]);
+        const glow = rimColour(u.ship, u.team);
+        ships.rim.setXYZ(i, glow.r, glow.g, glow.b);
       });
       ships.g.instanceCount = list.length;
       ships.mesh.visible = ships.shade.visible = list.length > 0;
       ships.material.uniforms.uTime!.value = seconds;
-      for (const a of [ships.at, ships.frame, ships.look, ships.tint]) a.needsUpdate = true;
+      for (const a of [ships.at, ships.frame, ships.look, ships.tint, ships.rim]) a.needsUpdate = true;
     },
   }), [ships, lift, scale, largest]);
   return (
