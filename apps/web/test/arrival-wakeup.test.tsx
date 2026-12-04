@@ -186,6 +186,13 @@ describe('a client waiting for an arrival', () => {
     expect(invalidated).toHaveLength(landed);
   });
 
+  /** Owner 2026-12-04 (L6): a raid's haul lands in the base's stores; the top bar reads them from the base's own view. */
+  it('re-reads the base when a fleet gets home, so the haul shows on the top bar', () => {
+    mount({ pending: [thread({ leg: 'return' })] });
+    vi.advanceTimersByTime(122_000);
+    expect(invalidated).toContainEqual(['v2', 'base']);
+  });
+
   it('wakes for convoy contact, the five-second engagement end, and homecoming', () => {
     mount({ pending: [thread({
       kind: 'intergalactic_convoy',

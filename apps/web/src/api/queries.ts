@@ -1803,7 +1803,8 @@ export function useFleetArrivals(pending: readonly PendingThread[] | undefined):
     }
     return [...out].sort((a, b) => a - b);
   }, [pending]);
-  useRefetchOnArrival(moments, [keys.pending, keys.planet, keys.planets, keys.galaxy, keys.reports, keys.traffic]);
+  // The base season's stores live in the base's own view: a haul that lands is read there too (owner 2026-12-04, L6).
+  useRefetchOnArrival(moments, [keys.pending, keys.planet, keys.planets, keys.galaxy, keys.reports, keys.traffic, keys.v2Base]);
 }
 
 function useInvalidator() {
