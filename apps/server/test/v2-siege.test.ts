@@ -2,7 +2,7 @@ import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { deployMask, storageCapacity, type ArmyShip, type BaseDoc, type LayoutItem } from '@astera/rules/base2d';
-import { createSiege, queueDrops, sampleKm5Base, sampleKm5Garrisons, siegeResult, stepSiege, validateDrops } from '@astera/rules/siege2d';
+import { createSiege, queueDrops, sampleKm5Base, sampleKm5Garrisons, siegeResult, splitCommands, stepSiege, validateDrops } from '@astera/rules/siege2d';
 import { missions, planets, v2Raids } from '../src/db/schema.js';
 import { testDb } from './helpers.js';
 import { v2App } from './v2helpers.js';
@@ -137,7 +137,7 @@ describe('v2 live raid: scout, commit, finish, resolve', () => {
 
     const raid = await stored();
     const layout: LayoutItem[] = raid.snapshot!.layout;
-    const v = validateDrops(raid.commands, raid.fleet, deployMask(layout));
+    const v = validateDrops(splitCommands(raid.commands).ships, raid.fleet, deployMask(layout));
     if (!v.ok) throw new Error(v.code);
     const s = createSiege({ layout, seed: raid.seed, reserve: raid.fleet.length, garrisons: raid.snapshot!.garrisons });
     queueDrops(s, v.drops);
@@ -222,7 +222,7 @@ describe('v2 live raid: scout, commit, finish, resolve', () => {
     await post(atk, 'finish', { drops: [...SNIPERS, ...BOMBERS] });
     const raid = await stored();
     const s = createSiege({ layout: raid.snapshot!.layout, seed: raid.seed, reserve: raid.fleet.length, garrisons: raid.snapshot!.garrisons });
-    const checked = validateDrops(raid.commands, raid.fleet, deployMask(raid.snapshot!.layout));
+    const checked = validateDrops(splitCommands(raid.commands).ships, raid.fleet, deployMask(raid.snapshot!.layout));
     if (!checked.ok) throw new Error(checked.code);
     queueDrops(s, checked.drops);
     while (!s.finished) stepSiege(s);

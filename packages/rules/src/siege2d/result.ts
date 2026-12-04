@@ -1,3 +1,4 @@
+import type { CapsuleCounts } from '../base2d/capsules.js';
 import type { ShipType } from '../base2d/ships.js';
 import { destructionPercent, starsOf } from '../base2d/trophies.js';
 import type { SiegeState, SiegeTeam } from './types.js';
@@ -17,6 +18,8 @@ export interface SiegeResult {
   ships: SiegeShipOutcome[];
   /** The defender's ships that came out (garrison and clan), by release order. */
   defenders: SiegeShipOutcome[];
+  /** Battle capsules landed during the siege (G7). */
+  capsulesUsed: CapsuleCounts;
   ticks: number;
 }
 
@@ -40,6 +43,7 @@ export function siegeResult(state: SiegeState): SiegeResult {
   for (const b of state.buildings) destroyed[b.id] = b.alive ? (b.maxHp - b.hp) / b.maxHp : 1;
   return {
     percent, commandCenterDestroyed, stars: starsOf(percent, commandCenterDestroyed), destroyed,
-    ships: outcomes(state, 'ATTACK'), defenders: outcomes(state, 'DEFENSE'), ticks: state.tick,
+    ships: outcomes(state, 'ATTACK'), defenders: outcomes(state, 'DEFENSE'),
+    capsulesUsed: { ...state.capsulesUsed }, ticks: state.tick,
   };
 }

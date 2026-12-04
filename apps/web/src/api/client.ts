@@ -48,8 +48,8 @@ import { adminChatScopesSchema, adminPlayersSchema, adminMuteSchema, adminMaskSc
 import { authCapabilitiesSchema } from './starterSchemas.js';
 import { baseViewSchema, battleViewSchema, raidListSchema, raidLogSchema, raidViewSchema, replaySchema, scoutViewSchema } from './v2Schemas.js';
 import { commandRequest } from './v2Commands.js';
-import type { BaseCommand } from '@astera/rules/base2d';
-import type { DropCommand } from '@astera/rules/siege2d';
+import type { BaseCommand, CapsuleCounts } from '@astera/rules/base2d';
+import type { SiegeCommand } from '@astera/rules/siege2d';
 import { adminDeletionQueueSchema, adminDeletionCompletedSchema, adminDeletionMediaSchema, adminStarterSchema } from './adminSchemas.js';
 import {
   tradeRecallSchema,
@@ -708,11 +708,11 @@ export class Api {
   v2Raids = () => this.send('/api/v2/raids', raidListSchema);
   v2AbortRaid = (id: string) => this.send(`/api/v2/raids/${encodeURIComponent(id)}/abort`, raidViewSchema, { method: 'POST', body: {} });
   v2ScoutRaid = (id: string) => this.send(`/api/v2/raids/${encodeURIComponent(id)}/scout`, scoutViewSchema, { method: 'POST', body: {} });
-  v2CommitRaid = (id: string, drops: DropCommand[]) =>
+  v2CommitRaid = (id: string, drops: SiegeCommand[]) =>
     this.send(`/api/v2/raids/${encodeURIComponent(id)}/commit`, battleViewSchema, { method: 'POST', body: { drops } });
-  v2CheckpointRaid = (id: string, drops: DropCommand[]) =>
+  v2CheckpointRaid = (id: string, drops: SiegeCommand[]) =>
     this.send(`/api/v2/raids/${encodeURIComponent(id)}/checkpoint`, raidViewSchema, { method: 'POST', body: { drops } });
-  v2FinishRaid = (id: string, end: { drops: DropCommand[]; endTick?: number }) =>
+  v2FinishRaid = (id: string, end: { drops: SiegeCommand[]; endTick?: number }) =>
     this.send(`/api/v2/raids/${encodeURIComponent(id)}/finish`, raidViewSchema, { method: 'POST', body: end });
   v2RaidLog = () => this.send('/api/v2/raids/log', raidLogSchema);
   v2Replay = (id: string) => this.send(`/api/v2/raids/${encodeURIComponent(id)}/replay`, replaySchema);
@@ -1405,8 +1405,8 @@ export class Api {
     admiral?: boolean,
     /** Ay F3b/F3c: departure and target body (PLANET | MOON). */
     bodies?: { originBody?: WorldBody; targetBody?: WorldBody },
-    /** Sentez capsules for this raid (plan 2026-11-24 §3.5); the server prices them from the fleet. */
-    capsules: readonly CapsuleIdView[] = [],
+    /** Sentez capsules (v1) or battle capsule counts (v2) carried with this raid. */
+    capsules: readonly CapsuleIdView[] | CapsuleCounts = [],
     /** Honor V2 fuel surcharge tier quoted to the commander before committing. */
     expectedHonorTier?: HonorBenefitTier,
   ) =>
@@ -1422,7 +1422,7 @@ export class Api {
         ...(admiral ? { admiral: true } : {}),
         ...(bodies?.originBody && bodies.originBody !== 'PLANET' ? { originBody: bodies.originBody } : {}),
         ...(bodies?.targetBody && bodies.targetBody !== 'PLANET' ? { targetBody: bodies.targetBody } : {}),
-        ...(capsules.length ? { capsules } : {}),
+        ...((Array.isArray(capsules) ? capsules.length > 0 : Object.values(capsules).some((n) => (n ?? 0) > 0)) ? { capsules } : {}),
         ...(expectedHonorTier !== undefined ? { expectedHonorTier } : {}),
       },
     });

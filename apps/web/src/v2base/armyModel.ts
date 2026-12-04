@@ -1,6 +1,7 @@
 import {
-  SHIPS, SHIP_TYPES, applyCommand, armyCapacity, rebuildCost, researchLevel, researchStep, speedUpGems, trainSeconds,
-  type BaseCommand, type BaseDoc, type Researching, type ShipType,
+  CAPSULES, CAPSULE_TYPES, SHIPS, SHIP_TYPES, applyCommand, armyCapacity, capsuleCapacity, capsulesCount, rebuildCost,
+  researchLevel, researchStep, speedUpGems, trainSeconds,
+  type BaseCommand, type BaseDoc, type CapsuleType, type Researching, type ShipType, type StoredResource,
 } from '@astera/rules/base2d';
 
 /**
@@ -23,6 +24,16 @@ export interface ShipRow {
 }
 export interface LabRow { ship: ShipType; level: number; next: { cost: number; resource: string; seconds: number; lab: number } | null; refusal: string | null }
 export type RunningResearch = Researching & { finishGems: number };
+export interface CapsuleRow {
+  capsule: CapsuleType;
+  cost: number;
+  resource: StoredResource;
+  seconds: number;
+  /** The Capsule Lab level that unlocks it, while the lab is below it (and built). */
+  locked: number | null;
+  refusal: string | null;
+  ready: number;
+}
 export interface ArmyView {
   room: { used: number; cap: number };
   queue: { ship: ShipType; readyAt: number }[];
@@ -31,6 +42,8 @@ export interface ArmyView {
   repair: { wounded: number; endsAt: number | null; refusal: string | null };
   /** Ships shot down defending the base (owner 2026-12-03): rebuilt in the dock at half price, twice as fast. */
   rebuild: { wrecks: WreckRow[]; queue: { ship: ShipType; readyAt: number }[] };
+  /** Battle capsules made in the Capsule Lab (G7). */
+  capsules: { labLevel: number; slots: { used: number; cap: number }; queue: { capsule: CapsuleType; readyAt: number }[]; rows: CapsuleRow[] };
 }
 export interface WreckRow { ship: ShipType; count: number; cost: number; resource: string; refusal: string | null }
 
@@ -45,10 +58,12 @@ export function readyArmy(doc: BaseDoc): { used: number; cap: number } {
   return { used: housingOf(doc.army), cap: armyCapacity(doc.econ.buildings) };
 }
 const shipyardLevel = (doc: BaseDoc): number => Math.max(0, ...doc.econ.buildings.filter((b) => b.type === 'SHIPYARD').map((b) => b.level));
+const capsuleLabLevel = (doc: BaseDoc): number => Math.max(0, ...doc.econ.buildings.filter((b) => b.type === 'CAPSULE_LAB').map((b) => b.level));
 
 /** `doc` must be settled to `now`. */
 export function armyView(doc: BaseDoc, now: number): ArmyView {
   const yard = shipyardLevel(doc);
+  const capLab = capsuleLabLevel(doc);
   const ships = SHIP_TYPES.map((ship): ShipRow => {
     const spec = SHIPS[ship];
     const level = researchLevel(doc, ship);
@@ -84,6 +99,20 @@ export function armyView(doc: BaseDoc, now: number): ArmyView {
         return count > 0 ? [{ ship, count, cost: rebuildCost(doc, ship), resource: SHIPS[ship].trainResource, refusal: refusalOf(doc, { kind: 'REBUILD', ship, count: 1 }, now) }] : [];
       }),
       queue: (doc.rebuild ?? []).map((q) => ({ ship: q.ship, readyAt: q.readyAt })),
+    },
+    capsules: {
+      labLevel: capLab,
+      slots: { used: capsulesCount(doc.capsules) + (doc.capsuleQueue ?? []).length, cap: capsuleCapacity(doc.econ.buildings) },
+      queue: (doc.capsuleQueue ?? []).map((q) => ({ capsule: q.capsule, readyAt: q.readyAt })),
+      rows: CAPSULE_TYPES.map((capsule): CapsuleRow => {
+        const spec = CAPSULES[capsule];
+        return {
+          capsule, cost: spec.cost, resource: spec.resource, seconds: spec.seconds,
+          locked: capLab > 0 && capLab < spec.labLevel ? spec.labLevel : null,
+          refusal: refusalOf(doc, { kind: 'MAKE_CAPSULE', capsule }, now),
+          ready: doc.capsules?.[capsule] ?? 0,
+        };
+      }),
     },
   };
 }

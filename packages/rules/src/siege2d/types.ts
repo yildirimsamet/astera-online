@@ -1,7 +1,8 @@
 import type { BaseBuildingType, PlacedItem } from '../base2d/grid.js';
+import type { CapsuleCounts, CapsuleType } from '../base2d/capsules.js';
 import type { CocTrapId } from '../base2d/cocData.generated.js';
 import type { ShipType } from '../base2d/ships.js';
-import type { FleetShip, PlannedDrop } from './drops.js';
+import type { CapsuleDrop, FleetShip, PlannedDrop } from './drops.js';
 
 /**
  * BASE SIEGE (v2 plan §4, §10.2e): a CoC-model attack on a 42×42 tile base. Pure data; one
@@ -101,6 +102,20 @@ export interface SiegeGarrison {
   drops: number[];
 }
 
+/** An active battle capsule zone on the field (G7). */
+export interface SiegeZone {
+  id: number;
+  capsule: CapsuleType;
+  x: number;
+  y: number;
+  radius: number;
+  startTick: number;
+  endTick: number;
+  /** PLASMA (3 bolts 0.4 s apart) and BREAKER (1 instant pulse): remaining strikes and next strike tick. */
+  nextBoltTick: number;
+  boltsLeft: number;
+}
+
 export interface SiegeState {
   seed: number;
   tick: number;
@@ -117,6 +132,13 @@ export interface SiegeState {
   countedBuildings: number;
   /** Drops not yet on the field, in order; and the tick of the first one (the commit), null before. */
   pending: PlannedDrop[];
+  /** Capsule drops not yet on the field, in order (G7). */
+  pendingCapsules: CapsuleDrop[];
+  /** Active capsule effect zones on the field, in drop order (G7). */
+  zones: SiegeZone[];
+  nextZoneId: number;
+  /** Capsules actually landed in this battle (G7). */
+  capsulesUsed: CapsuleCounts;
   firstDropTick: number | null;
   /** Drops made so far, and ships the attacker still holds back (the battle ends when none is left and all are down). */
   drops: number;

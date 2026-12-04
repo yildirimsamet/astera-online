@@ -7,6 +7,7 @@ import { refreshQueries } from './refreshQueries.js';
 import { playSound } from '../lib/sound.js';
 import { ApiError, type MaintenanceAction, type MaintenanceSelection, type RepairRequest } from './client.js';
 import type { CosmeticCategory, CosmeticId, HonorBenefitTier, MobileHullId } from '@astera/rules';
+import type { CapsuleCounts } from '@astera/rules/base2d';
 import { useEffect, useMemo, useRef } from 'react';
 import {
   useInfiniteQuery,
@@ -2692,8 +2693,8 @@ export function useLaunch() {
       {
         targetPlanetId: string; fleet: Fleet; acknowledgeShieldLoss?: boolean; pace?: MissionPace;
         acknowledgeRadiation?: boolean; admiral?: boolean; originBody?: WorldBody; targetBody?: WorldBody;
-        /** Sentez capsules (plan 2026-11-24 §3.5); the server prices and takes them. */
-        capsules?: readonly CapsuleIdView[];
+        /** Sentez capsules (v1) or battle capsule counts (v2) carried with this raid. */
+        capsules?: readonly CapsuleIdView[] | CapsuleCounts;
         expectedHonorTier?: HonorBenefitTier;
       },
       context,

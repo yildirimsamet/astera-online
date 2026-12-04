@@ -1961,6 +1961,13 @@
       "when": 1796392000000,
       "tag": "0279_v2_neutral_bases",
       "breakpoints": true
+    },
+    {
+      "idx": 280,
+      "version": "7",
+      "when": 1796478400000,
+      "tag": "0280_v2_capsules",
+      "breakpoints": true
     }
   ]
 }

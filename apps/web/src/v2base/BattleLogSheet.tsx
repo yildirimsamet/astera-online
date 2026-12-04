@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { capsulesCount } from '@astera/rules/base2d';
 import { useApi } from '../api/context.js';
 import { keys } from '../api/keys.js';
 import { EmptyState, NewsList, NewsRow } from '../game-ui/index.js';
@@ -25,9 +26,11 @@ export function BattleLogSheet({ now, onWatch, onClose }: { now: number; onWatch
         <NewsList label={t('base2.log.title')}>
           {rows.map((e) => {
             const shown = (e.role === 'ATTACKER' ? e.result?.trophies : e.result?.defenderTrophies) ?? 0;
-            const detail = raidShowsTrophies(e)
+            const capsUsed = capsulesCount(e.result?.capsulesUsed);
+            const baseDetail = raidShowsTrophies(e)
               ? t('base2.log.outcome', { stars: e.result?.stars ?? 0, percent: e.result?.percent ?? 0, trophies: `${shown >= 0 ? '+' : ''}${full(shown)}` })
               : t('base2.log.outcomeNeutral', { stars: e.result?.stars ?? 0, percent: e.result?.percent ?? 0 });
+            const detail = capsUsed > 0 ? `${baseDetail} · ${t('base2.log.capsulesUsed', { count: capsUsed })}` : baseDetail;
             return (
               <li key={e.id}>
                 <NewsRow glyph={e.role === 'ATTACKER' ? 'attack' : 'shield'} tone={e.role === 'ATTACKER' ? 'info' : 'hostile'} outcome={logOutcome(e)}

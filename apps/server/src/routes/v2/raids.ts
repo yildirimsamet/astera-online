@@ -1,12 +1,14 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { SHIP_TYPES } from '@astera/rules/base2d';
+import { CAPSULE_TYPES, SHIP_TYPES } from '@astera/rules/base2d';
 import { abortRaid, myRaids, raidLog } from '../../services/v2/raids.js';
 import { checkpointRaid, commitRaid, finishRaid, raidReplay, scoutRaid } from '../../services/v2/siege.js';
 import { requireAuth } from '../auth.js';
 
 const raidParams = z.object({ id: z.string().uuid() });
-const drop = z.object({ tick: z.number().int().min(0).max(5399), ship: z.enum(SHIP_TYPES), x: z.number().min(0).max(42), y: z.number().min(0).max(42) });
+const shipDrop = z.object({ tick: z.number().int().min(0).max(5399), ship: z.enum(SHIP_TYPES), x: z.number().min(0).max(42), y: z.number().min(0).max(42) });
+const capsuleDrop = z.object({ tick: z.number().int().min(0).max(5399), capsule: z.enum(CAPSULE_TYPES), x: z.number().min(0).max(42), y: z.number().min(0).max(42) });
+const drop = z.union([shipDrop, capsuleDrop]);
 const drops = z.array(drop).max(300);
 const commitBody = z.object({ drops: drops.min(1) });
 const checkpointBody = z.object({ drops });

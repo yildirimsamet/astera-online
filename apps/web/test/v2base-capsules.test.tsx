@@ -1,0 +1,244 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { CAPSULE_TYPES, settleDoc, starterBase, type BaseCommand, type BaseDoc } from '@astera/rules/base2d';
+import { sampleKm5Base, sampleKm5Garrisons, sampleShips } from '@astera/rules/siege2d';
+import '../src/i18n/index.js';
+import { keys } from '../src/api/keys.js';
+import { commandRequest } from '../src/api/v2Commands.js';
+import { baseDocSchema, raidViewSchema, replaySchema } from '../src/api/v2Schemas.js';
+import { ArmySheet } from '../src/v2base/ArmySheet.js';
+import { armyView } from '../src/v2base/armyModel.js';
+import { itemArt } from '../src/v2base/art.js';
+import { BattleHud } from '../src/v2base/BattleHud.js';
+import { KIT_MODELS } from '../src/v2base/kitModels.js';
+import { beginBattle, capsuleTrayOf, dropAt, scoutSession, selectCapsule, selectShip } from '../src/v2base/liveRaid.js';
+import { refusalKey } from '../src/v2base/names.js';
+import { replaySession } from '../src/v2base/replay.js';
+import { SHOP_TABS } from '../src/v2base/shopModel.js';
+import { practiceSession } from '../src/v2base/tutorial.js';
+import { base2 as deBase2 } from '../src/i18n/locales/de/base2.js';
+import { base2 as enBase2 } from '../src/i18n/locales/en/base2.js';
+import { base2 as esBase2 } from '../src/i18n/locales/es/base2.js';
+import { base2 as frBase2 } from '../src/i18n/locales/fr/base2.js';
+import { base2 as jaBase2 } from '../src/i18n/locales/ja/base2.js';
+import { base2 as trBase2 } from '../src/i18n/locales/tr/base2.js';
+import { planetView } from './fixtures.js';
+
+const mockApi = vi.hoisted(() => ({ launch: vi.fn(), v2Base: vi.fn() }));
+vi.mock('../src/api/context.js', () => ({ useApi: () => mockApi }));
+vi.mock('../src/ui/Toast.js', () => ({ useToast: () => () => undefined, describe: (e: unknown) => String(e) }));
+const { BaseLaunchSheet } = await import('../src/v2base/BaseLaunchSheet.js');
+
+const T0 = Date.UTC(2026, 11, 4);
+afterEach(() => {
+  vi.useRealTimers();
+  cleanup();
+});
+
+function labDoc(labLevel: number, over: Partial<BaseDoc> = {}): BaseDoc {
+  const start = starterBase(T0);
+  return settleDoc({
+    ...start,
+    ...over,
+    econ: {
+      ...start.econ,
+      buildings: [
+        ...start.econ.buildings.map((b) => (b.type === 'COMMAND_CENTER' ? { ...b, level: 8 } : b)),
+        ...(labLevel > 0 ? [{ id: 'cl', type: 'CAPSULE_LAB' as const, level: labLevel }] : []),
+      ],
+      resources: { ALLOY: 100_000, CRYSTAL: 100_000, DEUTERIUM: 500 },
+      ...(over.econ ?? {}),
+    },
+  }, T0);
+}
+
+describe('capsule model, shop, and ArmySheet tab', () => {
+  it('places CAPSULE_LAB in the ARMY shop tab using Weapons Workshop art', () => {
+    expect(SHOP_TABS.ARMY).toContain('CAPSULE_LAB');
+    expect(itemArt('CAPSULE_LAB', 1)).toBe(itemArt('WEAPONS_WORKSHOP', 1));
+    expect(KIT_MODELS.CAPSULE_LAB[0]?.node).toBe('WEAPONS_WORKSHOP');
+    expect(commandRequest({ kind: 'MAKE_CAPSULE', capsule: 'RAGE' })).toEqual({ method: 'POST', path: '/api/v2/capsules/make', body: { capsule: 'RAGE' } });
+    expect(commandRequest({ kind: 'CANCEL_CAPSULE', index: 1 })).toEqual({ method: 'DELETE', path: '/api/v2/capsules/queue/1' });
+  });
+
+  it('computes capsule rows, unlock levels, slot counts, and refusals (NO_LAB, LOCKED, NO_ROOM, NOT_ENOUGH)', () => {
+    const noLab = armyView(labDoc(0), T0);
+    expect(noLab.capsules.labLevel).toBe(0);
+    expect(noLab.capsules.slots).toEqual({ used: 0, cap: 0 });
+    expect(noLab.capsules.rows.every((r) => r.refusal === 'NO_LAB')).toBe(true);
+
+    const lv2 = armyView(labDoc(2, {
+      capsules: { RAGE: 1 },
+      capsuleQueue: [{ capsule: 'MEND', paid: 4_000, seconds: 300, readyAt: T0 + 300_000 }],
+    }), T0);
+    expect(lv2.capsules.slots).toEqual({ used: 2, cap: 3 });
+    expect(lv2.capsules.rows.map((r) => [r.capsule, r.locked, r.refusal, r.ready])).toEqual([
+      ['RAGE', null, null, 1],
+      ['MEND', null, null, 0],
+      ['PLASMA', null, null, 0],
+      ['BLIGHT', 3, 'LOCKED', 0],
+      ['BREAKER', 4, 'LOCKED', 0],
+    ]);
+
+    const full = armyView(labDoc(1, { capsules: { RAGE: 2 } }), T0);
+    expect(full.capsules.slots).toEqual({ used: 2, cap: 2 });
+    expect(full.capsules.rows[0]!.refusal).toBe('NO_ROOM');
+
+    const broke = armyView(labDoc(1, { econ: { ...starterBase(T0).econ, buildings: [{ id: 'cc', type: 'COMMAND_CENTER', level: 4 }, { id: 'cl', type: 'CAPSULE_LAB', level: 1 }], resources: { ALLOY: 0, CRYSTAL: 0, DEUTERIUM: 0 } } }), T0);
+    expect(broke.capsules.rows[0]!.refusal).toBe('NOT_ENOUGH');
+  });
+
+  it('renders the 4th CAPSULES tab on ArmySheet with slots bar, queue cancel and make command', () => {
+    const onCommand = vi.fn<(cmd: BaseCommand) => void>();
+    const doc = labDoc(2, {
+      capsules: { RAGE: 1 },
+      capsuleQueue: [{ capsule: 'MEND', paid: 4_000, seconds: 300, readyAt: T0 + 300_000 }],
+    });
+    render(
+      <ArmySheet view={armyView(doc, T0)} now={T0} tab="CAPSULES"
+        held={{ alloy: 100_000, crystal: 100_000, deuterium: 500, gem: 0 }}
+        onTab={() => undefined} onCommand={onCommand} onClose={() => undefined} />,
+    );
+    expect(screen.getByText(/2\/3/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Plasma Strike/ }));
+    expect(onCommand).toHaveBeenCalledWith({ kind: 'MAKE_CAPSULE', capsule: 'PLASMA' });
+  });
+});
+
+describe('BaseLaunchSheet includes capsules', () => {
+  it('shows ready capsules with steppers below ships and sends chosen capsules in launch', async () => {
+    vi.useFakeTimers();
+    mockApi.launch.mockReset();
+    mockApi.launch.mockResolvedValue({
+      missionId: 'm1', arriveAt: new Date(T0 + 60_000).toISOString(), exposureMinutes: 2,
+      homeDefenceAfter: 0, pending: [], planet: planetView(),
+    });
+    const doc = labDoc(2, { capsules: { RAGE: 2, MEND: 1 } });
+    const baseView = {
+      km: 8, trophies: 100, shieldUntil: null, guardUntil: null, empUntil: null,
+      planetId: 'p1', version: 1, serverNow: T0, doc,
+    };
+    mockApi.v2Base.mockResolvedValue(baseView);
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    qc.setQueryData(keys.v2Base, baseView);
+    const planet = planetView({ fleet: { SWARM: 3 }, fleetCombatReady: { SWARM: 3 } }, { deuterium: 500 });
+
+    render(
+      <QueryClientProvider client={qc}>
+        <BaseLaunchSheet planet={planet} target={{ id: 'p2', position: { x: 100, y: 0, z: 0 } }} title="Target"
+          onLaunched={() => undefined} onClose={() => undefined} />
+      </QueryClientProvider>,
+    );
+
+    const rageInput = screen.getByLabelText(/Rage/i, { selector: 'input' });
+    fireEvent.change(rageInput, { target: { value: '1' } });
+    expect(rageInput).toHaveValue('1');
+
+    const sendBtn = screen.getByRole('button', { name: /Send 3 ships/i });
+    fireEvent.pointerDown(sendBtn, { button: 0 });
+    await act(async () => {
+      vi.advanceTimersByTime(1100);
+      await Promise.resolve();
+    });
+    expect(mockApi.launch).toHaveBeenCalledTimes(1);
+    const call = mockApi.launch.mock.calls[0];
+    expect(call).toContainEqual({ RAGE: 1 });
+  });
+});
+
+describe('BattleHud, liveRaid and replay with capsules', () => {
+  it('refuses a capsule drop before the first ship drop (NOT_COMMITTED), allows it over buildings after commit', () => {
+    const layout = sampleKm5Base();
+    const s = scoutSession({
+      raidId: 'r1', layout, fleet: sampleShips('SHIELD', 2, 2),
+      capsules: { RAGE: 1, PLASMA: 1 },
+    });
+    expect(capsuleTrayOf(s)).toEqual([{ capsule: 'RAGE', left: 1 }, { capsule: 'PLASMA', left: 1 }]);
+
+    // Choose RAGE before dropping any ship -> refused NOT_COMMITTED
+    selectCapsule(s, 'RAGE');
+    expect(dropAt(s, 20, 20)).toEqual({ ok: false, code: 'NOT_COMMITTED' });
+    expect(refusalKey('NOT_COMMITTED')).toBe('NOT_COMMITTED');
+
+    // Drop first ship to commit, then beginBattle, then drop RAGE right over CC (20,20)
+    selectShip(s, 'SHIELD');
+    const first = dropAt(s, 1, 17);
+    expect(first.ok).toBe(true);
+    beginBattle(s, { seed: 7, layout, garrisons: sampleKm5Garrisons() });
+
+    selectCapsule(s, 'RAGE');
+    expect(dropAt(s, 20, 20)).toMatchObject({ ok: true });
+    expect(capsuleTrayOf(s)).toEqual([{ capsule: 'RAGE', left: 0 }, { capsule: 'PLASMA', left: 1 }]);
+    // Second RAGE refused NO_CAPSULE_LEFT
+    expect(dropAt(s, 20, 20)).toEqual({ ok: false, code: 'NO_CAPSULE_LEFT' });
+  });
+
+  it('renders round capsule tiles after ship tiles in BattleHud, and practice + replay carry capsules', () => {
+    const onSelectCap = vi.fn();
+    render(
+      <BattleHud
+        clock={null} score={null} haul={null} word={null} hint={null} out={null}
+        tray={[{ ship: 'SWARM', left: 2, level: 1 }]} selected="SWARM" onSelect={() => undefined}
+        capsules={[{ capsule: 'RAGE', left: 2 }, { capsule: 'MEND', left: 0 }]} selectedCapsule={null} onSelectCapsule={onSelectCap}
+      />,
+    );
+    const buttons = screen.getAllByRole('button');
+    expect(buttons).toHaveLength(3);
+    expect(buttons[1]).toHaveClass('gk-troop--round');
+    expect(within(buttons[1]!).getByText('×2')).toBeInTheDocument();
+    expect(buttons[2]).toHaveAttribute('data-spent', 'true');
+    fireEvent.click(buttons[1]!);
+    expect(onSelectCap).toHaveBeenCalledWith('RAGE');
+
+    // Practice session includes capsules
+    expect(capsuleTrayOf(practiceSession()).length).toBeGreaterThan(0);
+
+    // Replay session accepts mixed ship + capsule commands
+    const rep = replaySession({
+      raidId: 'r2', seed: 7, layout: sampleKm5Base(), garrisons: sampleKm5Garrisons(),
+      fleet: sampleShips('SHIELD', 2, 1), capsules: { RAGE: 1 },
+      commands: [{ tick: 0, ship: 'SHIELD', x: 1, y: 17 }, { tick: 10, capsule: 'RAGE', x: 20, y: 20 }],
+    });
+    expect(rep.siege?.reserve).toBe(1);
+    expect(rep.siege?.pendingCapsules).toHaveLength(1);
+
+    // Wire schemas parse capsules
+    expect(baseDocSchema.safeParse(labDoc(1, { capsules: { RAGE: 1 } })).success).toBe(true);
+    expect(raidViewSchema.safeParse({
+      id: 'r1', role: 'ATTACKER', status: 'RESOLVED', missionId: 'm1', planetId: 'p1', opponent: 'X',
+      arrivesAt: '2026-12-04T00:00:00Z', orbitExpiresAt: '2026-12-04T00:10:00Z', busy: false, aborted: null,
+      capsules: { RAGE: 2 }, result: { capsulesUsed: { RAGE: 1 } },
+    }).success).toBe(true);
+    expect(replaySchema.safeParse({
+      engineVersion: 'v2.2', replayable: true, status: 'RESOLVED', result: null,
+      capsules: { RAGE: 1 }, commands: [{ tick: 0, ship: 'SHIELD', x: 1, y: 17 }, { tick: 10, capsule: 'RAGE', x: 20, y: 20 }],
+    }).success).toBe(true);
+  });
+});
+
+describe('locales for battle capsules (all 6 languages)', () => {
+  it('matches exact Turkish copy from G7 and defines all keys in all six locales', () => {
+    expect(trBase2.items.CAPSULE_LAB).toBe('Kapsül Laboratuvarı');
+    expect(trBase2.army.tabs.CAPSULES).toBe('Kapsül');
+    expect(trBase2.capsules.slots).toBe('Kapsül yeri');
+    expect(trBase2.refuse.NOT_COMMITTED).toBe('Önce bir gemi indir.');
+    expect(trBase2.capsules.items.RAGE).toEqual({ name: 'Öfke', effect: 'Gemilere +%30 hasar, +%20 hız (8 sn)' });
+    expect(trBase2.capsules.items.MEND).toEqual({ name: 'Onarım Alanı', effect: 'Gemileri saniyede %4 onarır (8 sn)' });
+    expect(trBase2.capsules.items.PLASMA).toEqual({ name: 'Plazma Çarpması', effect: '3 yıldırım: bina ve savunan gemilere 180 hasar' });
+    expect(trBase2.capsules.items.BLIGHT).toEqual({ name: 'Bozucu Bulut', effect: 'Savunan gemileri eritir ve yavaşlatır (10 sn)' });
+    expect(trBase2.capsules.items.BREAKER).toEqual({ name: 'Kalkan Kırıcı', effect: 'Surlara %30, binalara %8 hasar' });
+
+    for (const loc of [enBase2, trBase2, deBase2, esBase2, frBase2, jaBase2]) {
+      expect(loc.items.CAPSULE_LAB).toBeTruthy();
+      expect(loc.army.tabs.CAPSULES).toBeTruthy();
+      expect(loc.refuse.NOT_COMMITTED).toBeTruthy();
+      expect(loc.refuse.NO_CAPSULE_LEFT).toBeTruthy();
+      expect(loc.capsules.slots).toBeTruthy();
+      for (const id of CAPSULE_TYPES) {
+        expect(loc.capsules.items[id].name).toBeTruthy();
+        expect(loc.capsules.items[id].effect).toBeTruthy();
+      }
+    }
+  });
+});

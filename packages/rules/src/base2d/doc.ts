@@ -3,6 +3,7 @@ import { isTrap, validateLayout, type BaseItemType, type LayoutError, type Place
 import { commandCenterLevel, idleBuilders, settleBaseAt, startUpgrade, type BaseBuilding, type BaseState, type StoredResource, type UpgradeRefusal } from './settle.js';
 import type { ShipType } from './ships.js';
 import type { TechId } from './tech.js';
+import type { CapsuleCounts, CapsuleQueueItem } from './capsules.js';
 import { settleArmy, type Repairing, type Researching, type TrainingItem } from './army.js';
 import { COC_GLOBALS } from './cocData.generated.js';
 
@@ -58,6 +59,10 @@ export interface BaseDoc {
   gates?: readonly string[];
   /** Completed specialisation techs (G2). Absent on older documents. */
   techs?: readonly TechId[];
+  /** Ready battle capsules held in the Capsule Lab (G7). */
+  capsules?: CapsuleCounts;
+  /** Battle capsules queued in the Capsule Lab, made one after another (G7). */
+  capsuleQueue?: CapsuleQueueItem[];
 }
 export type LayoutItem = PlacedItem & { level: number };
 export type PlaceRefusal = UpgradeRefusal | 'BAD_PLACE';
@@ -185,7 +190,8 @@ export function settleDoc(input: BaseDoc, now: number): BaseDoc {
 /** The next moment something on a settled base is done by itself; null when nothing is under way. */
 export function baseDueAt(doc: BaseDoc): number | null {
   const at = [
-    ...doc.econ.buildings.map((b) => b.upgradeEndsAt), ...[...doc.training, ...(doc.rebuild ?? [])].map((q) => q.readyAt),
+    ...doc.econ.buildings.map((b) => b.upgradeEndsAt),
+    ...[...doc.training, ...(doc.rebuild ?? []), ...(doc.capsuleQueue ?? [])].map((q) => q.readyAt),
     doc.researching?.endsAt, doc.repair?.endsAt,
   ].filter((v) => v !== undefined);
   return at.length === 0 ? null : Math.min(...at);

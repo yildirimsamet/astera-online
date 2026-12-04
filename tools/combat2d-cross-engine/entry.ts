@@ -2,7 +2,7 @@ import { createCombatSim, simulateBattle, stepCombatSim } from '../../packages/r
 import { detAtan2 } from '../../packages/rules/src/combat2d/detMath.js';
 import { SCENARIOS } from '../../packages/rules/test/fixtures/combat2dScenarios.js';
 import { deployMask } from '../../packages/rules/src/base2d/grid.js';
-import { createSiege, hashSiege, queueDrops, stepSiege, validateDrops } from '../../packages/rules/src/siege2d/index.js';
+import { createSiege, hashSiege, queueCapsuleDrops, queueDrops, stepSiege, validateCapsuleDrops, validateDrops } from '../../packages/rules/src/siege2d/index.js';
 import { SIEGE_SCENARIOS } from '../../packages/rules/test/fixtures/siegeScenarios.js';
 
 /**
@@ -34,6 +34,11 @@ function trace(): Record<string, string> {
     if (!drops.ok) throw new Error(`${name}: ${drops.code}`);
     const state = createSiege({ layout: sc.layout, garrisons: sc.garrisons, seed: 7, reserve: drops.drops.length });
     queueDrops(state, drops.drops);
+    if (sc.capsuleDrops && sc.capsuleDrops.length > 0) {
+      const capDrops = validateCapsuleDrops(sc.capsuleDrops, sc.capsules ?? {}, drops.drops[0]?.tick ?? null);
+      if (!capDrops.ok) throw new Error(`${name}: ${capDrops.code}`);
+      queueCapsuleDrops(state, capDrops.drops);
+    }
     let h = 0x811c9dc5;
     while (!state.finished) {
       stepSiege(state);

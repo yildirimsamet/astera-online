@@ -1,5 +1,5 @@
 import { destructionPercent, lootTaken, starsOf, type LayoutItem, type LootTable, type ShipType, type StoredResource } from '@astera/rules/base2d';
-import { SIEGE, bodiesOf, placed, siegeResult, type SiegeState } from '@astera/rules/siege2d';
+import { SIEGE, bodiesOf, placed, siegeResult, splitCommands, type SiegeState } from '@astera/rules/siege2d';
 import { sceneItems, type SceneItem } from './baseView.js';
 import type { LiveRaid } from './liveRaid.js';
 import { KIT_OBSTACLES } from './kitModels.js';
@@ -148,7 +148,7 @@ export function unitSprites(s: SiegeState): UnitSprite[] {
 export function incomingSprites(live: Pick<LiveRaid, 'siege' | 'drops'>): UnitSprite[] {
   if (live.siege && live.siege.tick > 0) return [];
   let idx = 0;
-  return live.drops.filter((d) => d.tick === 0).flatMap((d) =>
+  return splitCommands(live.drops).ships.filter((d) => d.tick === 0).flatMap((d) =>
     Array.from({ length: bodiesOf(d.ship) }, (): UnitSprite => ({ idx: idx++, ship: d.ship, team: 'ATTACK', x: d.x, y: d.y, health: 1, faded: false })));
 }
 

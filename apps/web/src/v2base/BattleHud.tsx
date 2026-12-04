@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { ShipType, StoredResource } from '@astera/rules/base2d';
+import type { CapsuleType, ShipType, StoredResource } from '@astera/rules/base2d';
 import { BattleScore, Dialog, FloatWord, GameButton, HaulList, TroopCard } from '../game-ui/index.js';
 import { full } from '../lib/format.js';
 import { RESOURCE_ART } from '../ui/assets.js';
+import { CAPSULE_ART } from './art.js';
 import { shipArt } from './kitModels.js';
 
 /**
@@ -18,6 +19,9 @@ export interface BattleHudProps {
   tray: readonly { ship: ShipType; left: number; level: number }[];
   selected: ShipType | null;
   onSelect: (ship: ShipType) => void;
+  capsules?: readonly { capsule: CapsuleType; left: number }[];
+  selectedCapsule?: CapsuleType | null;
+  onSelectCapsule?: (capsule: CapsuleType) => void;
   word: { id: number; text: string } | null;
   hint: string | null;
   /** The way out; `ask` makes sure first (a battle under way). */
@@ -30,7 +34,7 @@ const RESOURCES = [
   { id: 'DEUTERIUM', art: RESOURCE_ART.deuterium, label: 'statusBar.deuteriumLabel' },
 ] as const;
 
-export function BattleHud({ clock, score, haul, tray, selected, onSelect, word, hint, out }: BattleHudProps) {
+export function BattleHud({ clock, score, haul, tray, selected, onSelect, capsules = [], selectedCapsule = null, onSelectCapsule, word, hint, out }: BattleHudProps) {
   const { t } = useTranslation();
   const [asking, setAsking] = useState(false);
   return (
@@ -55,11 +59,16 @@ export function BattleHud({ clock, score, haul, tray, selected, onSelect, word, 
           {hint !== null && <p className="v2-live__hint">{hint}</p>}
           {score && <BattleScore percent={score.percent} stars={score.stars} caption={t('base2.live.damage')} label={t('base2.live.scoreOf', { ...score })} />}
         </div>
-        {tray.length > 0 && (
+        {(tray.length > 0 || capsules.length > 0) && (
           <div className="v2-live__bays">
             {tray.map((b) => (
               <TroopCard key={b.ship} name={t(`base2.ships.${b.ship}`)} art={shipArt(b.ship)} left={b.left} level={b.level}
                 levelLabel={t('base2.card.level', { level: b.level })} selected={selected === b.ship} onSelect={() => { onSelect(b.ship); }} />
+            ))}
+            {capsules.map((c) => (
+              <TroopCard key={c.capsule} round name={t(`base2.capsules.items.${c.capsule}.name`)}
+                art={CAPSULE_ART[c.capsule].art} accent={CAPSULE_ART[c.capsule].color} left={c.left}
+                selected={selectedCapsule === c.capsule} onSelect={() => { onSelectCapsule?.(c.capsule); }} />
             ))}
           </div>
         )}

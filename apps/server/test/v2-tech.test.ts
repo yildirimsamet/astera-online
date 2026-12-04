@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { PROBE, missionFuel, travelExact } from '@astera/rules';
 import { applyWideHold, deployMask, lootTaken, speedUpGems, type ArmyShip, type BaseDoc } from '@astera/rules/base2d';
-import { createSiege, queueDrops, sampleKm5Base, sampleKm5Garrisons, siegeResult, stepSiege, validateDrops } from '@astera/rules/siege2d';
+import { createSiege, queueDrops, sampleKm5Base, sampleKm5Garrisons, siegeResult, splitCommands, stepSiege, validateDrops } from '@astera/rules/siege2d';
 import { missions, planets, v2GemLedger, v2Raids } from '../src/db/schema.js';
 import { baseViewSchema, battleViewSchema, replaySchema } from '../../web/src/api/v2Schemas.js';
 import { testDb } from './helpers.js';
@@ -142,7 +142,7 @@ describe('v2 specialisation tech & finish research over the API', () => {
     expect(replay.boosts).toEqual({ gunHp: 1.1, wallHp: 1.15, takeoffTicks: 21 });
 
     // Re-run with boosts to verify exact loot & WIDE_HOLD bonus
-    const v = validateDrops(raid!.commands, raid!.fleet, deployMask(raid!.snapshot!.layout));
+    const v = validateDrops(splitCommands(raid!.commands).ships, raid!.fleet, deployMask(raid!.snapshot!.layout));
     if (!v.ok) throw new Error(v.code);
     const s = createSiege({ layout: raid!.snapshot!.layout, seed: raid!.seed, reserve: v.drops.length, garrisons: raid!.snapshot!.garrisons, boosts: raid!.snapshot!.boosts! });
     queueDrops(s, v.drops);

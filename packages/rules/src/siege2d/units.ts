@@ -1,6 +1,8 @@
+import { CAPSULES, type CapsuleType } from '../base2d/capsules.js';
 import { COC_TROOP_COMBAT, COC_TROOPS } from '../base2d/cocData.generated.js';
 import { SHIPS, type ShipType } from '../base2d/ships.js';
 import { actDefenses, hurtUnit } from './defenses.js';
+import type { CapsuleDrop } from './drops.js';
 import { beginTick, closedTiles, defenderField, flowField, homeExit, invalidateFields, nextDefenderStep, nextStep, segmentBarred } from './flow.js';
 import { actTraps } from './traps.js';
 import { SIEGE } from './setup.js';
@@ -123,10 +125,118 @@ function damageWall(state: SiegeState, tile: number, amount: number): void {
   if (state.walls[tile] === 0) invalidateFields(state);
 }
 
-function moveToward(u: SiegeUnit, tx: number, ty: number): void {
+const RAGE_SPEED = 1 + (CAPSULES.RAGE.speedPct ?? 20) / 100;
+const RAGE_DMG = 1 + (CAPSULES.RAGE.damagePct ?? 30) / 100;
+const BLIGHT_SPEED = 1 - (CAPSULES.BLIGHT.slowPct ?? 30) / 100;
+const BREAKER_VISUAL_TICKS = 18;
+
+function inZone(state: SiegeState, capsule: CapsuleType, x: number, y: number): boolean {
+  if (state.zones.length === 0) return false;
+  for (const z of state.zones) {
+    if (z.capsule === capsule && (x - z.x) * (x - z.x) + (y - z.y) * (y - z.y) <= z.radius * z.radius) return true;
+  }
+  return false;
+}
+
+function speedMultOf(state: SiegeState, u: SiegeUnit): number {
+  if (state.zones.length === 0) return 1;
+  if (u.team === 'ATTACK') return inZone(state, 'RAGE', u.x, u.y) ? RAGE_SPEED : 1;
+  return inZone(state, 'BLIGHT', u.x, u.y) ? BLIGHT_SPEED : 1;
+}
+
+function dmgMultOf(state: SiegeState, u: SiegeUnit): number {
+  if (state.zones.length === 0 || u.team !== 'ATTACK') return 1;
+  return inZone(state, 'RAGE', u.x, u.y) ? RAGE_DMG : 1;
+}
+
+function spawnZone(state: SiegeState, drop: CapsuleDrop): void {
+  const spec = CAPSULES[drop.capsule];
+  let endTick: number;
+  let nextBoltTick = -1;
+  let boltsLeft = 0;
+  if (drop.capsule === 'PLASMA') {
+    const bolts = spec.bolts ?? 3;
+    const step = Math.round((spec.boltIntervalSeconds ?? 0.4) * SIEGE.tickRate);
+    endTick = state.tick + bolts * step;
+    nextBoltTick = state.tick;
+    boltsLeft = bolts;
+  } else if (drop.capsule === 'BREAKER') {
+    endTick = state.tick + BREAKER_VISUAL_TICKS;
+    nextBoltTick = state.tick;
+    boltsLeft = 1;
+  } else {
+    endTick = state.tick + Math.round(spec.durationSeconds * SIEGE.tickRate);
+  }
+  state.zones.push({
+    id: state.nextZoneId++, capsule: drop.capsule, x: drop.x, y: drop.y, radius: spec.radius,
+    startTick: state.tick, endTick, nextBoltTick, boltsLeft,
+  });
+  state.capsulesUsed[drop.capsule] = (state.capsulesUsed[drop.capsule] ?? 0) + 1;
+}
+
+/** Expire finished capsule zones, then apply MEND/BLIGHT per-tick and PLASMA/BREAKER strikes. */
+function actZones(state: SiegeState): void {
+  if (state.zones.length === 0) return;
+  state.zones = state.zones.filter((z) => z.endTick > state.tick);
+  for (const z of state.zones) {
+    const rSq = z.radius * z.radius;
+    if (z.capsule === 'MEND') {
+      const rate = (CAPSULES.MEND.healPctPerSecond ?? 4) / (100 * SIEGE.tickRate);
+      for (const u of state.units) {
+        if (u.alive && u.team === 'ATTACK' && (u.x - z.x) * (u.x - z.x) + (u.y - z.y) * (u.y - z.y) <= rSq) {
+          u.hp = Math.min(u.maxHp, u.hp + u.maxHp * rate);
+        }
+      }
+    } else if (z.capsule === 'BLIGHT') {
+      const rate = (CAPSULES.BLIGHT.damagePctPerSecond ?? 5) / (100 * SIEGE.tickRate);
+      for (const u of state.units) {
+        if (u.alive && u.team === 'DEFENSE' && (u.x - z.x) * (u.x - z.x) + (u.y - z.y) * (u.y - z.y) <= rSq) {
+          hurtUnit(u, u.maxHp * rate);
+        }
+      }
+    } else if (z.capsule === 'PLASMA' && z.boltsLeft > 0 && state.tick >= z.nextBoltTick) {
+      const dmg = CAPSULES.PLASMA.boltDamage ?? 180;
+      const step = Math.round((CAPSULES.PLASMA.boltIntervalSeconds ?? 0.4) * SIEGE.tickRate);
+      for (const b of state.buildings) {
+        if (b.alive && edgeDistSq(z.x, z.y, b.x, b.y, b.size, b.size) <= rSq) damageBuilding(state, b, dmg);
+      }
+      for (const u of state.units) {
+        if (u.alive && u.team === 'DEFENSE' && (u.x - z.x) * (u.x - z.x) + (u.y - z.y) * (u.y - z.y) <= rSq) hurtUnit(u, dmg);
+      }
+      z.boltsLeft--;
+      z.nextBoltTick = state.tick + step;
+    } else if (z.capsule === 'BREAKER' && z.boltsLeft > 0 && state.tick >= z.nextBoltTick) {
+      const wallShare = (CAPSULES.BREAKER.wallMaxHpPct ?? 30) / 100;
+      const bldShare = (CAPSULES.BREAKER.buildingMaxHpPct ?? 8) / 100;
+      const x0 = Math.max(0, Math.floor(z.x - z.radius));
+      const x1 = Math.min(N - 1, Math.floor(z.x + z.radius));
+      const y0 = Math.max(0, Math.floor(z.y - z.radius));
+      const y1 = Math.min(N - 1, Math.floor(z.y + z.radius));
+      for (let wy = y0; wy <= y1; wy++) {
+        for (let wx = x0; wx <= x1; wx++) {
+          const tile = wy * N + wx;
+          if (state.walls[tile]! > 0 && (wx + 0.5 - z.x) * (wx + 0.5 - z.x) + (wy + 0.5 - z.y) * (wy + 0.5 - z.y) <= rSq) {
+            damageWall(state, tile, state.wallMaxHp[tile]! * wallShare);
+          }
+        }
+      }
+      for (const b of state.buildings) {
+        if (b.alive && b.hp > 1 && edgeDistSq(z.x, z.y, b.x, b.y, b.size, b.size) <= rSq) {
+          const dmg = Math.min(b.hp - 1, b.maxHp * bldShare);
+          if (dmg > 0) damageBuilding(state, b, dmg);
+        }
+      }
+      z.boltsLeft = 0;
+    }
+  }
+}
+
+function moveToward(state: SiegeState, u: SiegeUnit, tx: number, ty: number): void {
   const dx = tx - u.x, dy = ty - u.y;
   const d = Math.sqrt(dx * dx + dy * dy);
-  const step = u.speed * u.pace * SIEGE.dt;
+  const base = u.speed * u.pace * SIEGE.dt;
+  const mult = speedMultOf(state, u);
+  const step = mult === 1 ? base : base * mult;
   if (d <= step) { u.x = tx; u.y = ty; return; }
   u.x += (dx / d) * step;
   u.y += (dy / d) * step;
@@ -144,8 +254,11 @@ function nearestFoe(state: SiegeState, u: SiegeUnit, within: number): SiegeUnit 
   return best;
 }
 
-function wait(u: SiegeUnit): void {
-  if (u.cooldown > 0) u.cooldown--;
+function wait(state: SiegeState, u: SiegeUnit): void {
+  if (u.cooldown > 0) {
+    const slowed = u.team === 'DEFENSE' && inZone(state, 'BLIGHT', u.x, u.y);
+    if (!slowed || state.tick % 5 !== 0) u.cooldown--;
+  }
   if (u.aim > 0) u.aim--;
 }
 
@@ -155,22 +268,24 @@ function strikeUnit(state: SiegeState, u: SiegeUnit, foe: SiegeUnit): void {
   if (u.cooldown > 0 || u.aim > 0) return;
   u.cooldown = u.attackTicks;
   blowAftermath(state, u);
-  if (u.splash <= 0) { hurtUnit(foe, u.hitDamage); return; }
+  const mult = dmgMultOf(state, u);
+  const blow = mult === 1 ? u.hitDamage : u.hitDamage * mult;
+  if (u.splash <= 0) { hurtUnit(foe, blow); return; }
   const fx = foe.x, fy = foe.y, r = u.splash * u.splash;
-  for (const o of state.units) if (o.alive && o.team === foe.team && (o.x - fx) * (o.x - fx) + (o.y - fy) * (o.y - fy) <= r) hurtUnit(o, u.hitDamage);
+  for (const o of state.units) if (o.alive && o.team === foe.team && (o.x - fx) * (o.x - fx) + (o.y - fy) * (o.y - fy) <= r) hurtUnit(o, blow);
 }
 
 /** Fight a ship: strike from reach + body (splashing its side), else close in. */
 function fightUnit(state: SiegeState, u: SiegeUnit, foe: SiegeUnit): void {
   const reach = u.range + BODY;
-  if (unitDistSq(u, foe) > reach * reach) { moveToward(u, foe.x, foe.y); return; }
+  if (unitDistSq(u, foe) > reach * reach) { moveToward(state, u, foe.x, foe.y); return; }
   strikeUnit(state, u, foe);
 }
 
 /** A defending ship hunts the nearest attacker; non-jumpers/healers route around standing buildings and non-gate walls. */
 function actDefender(state: SiegeState, u: SiegeUnit): void {
   if (u.healer) { actHealer(state, u); return; }
-  wait(u);
+  wait(state, u);
   const kept = u.target?.kind === 'UNIT' ? state.units[u.target.idx] : undefined;
   if (u.jumper) {
     const foe = kept?.alive ? kept : nearestFoe(state, u, Number.POSITIVE_INFINITY);
@@ -186,12 +301,12 @@ function actDefender(state: SiegeState, u: SiegeUnit): void {
     if (insideHome) {
       const exit = homeExit(state, field, closed, insideHome);
       if (!exit) return;
-      if (tx === exit.inX && ty === exit.inY) moveToward(u, exit.outX + 0.5, exit.outY + 0.5);
-      else moveToward(u, exit.inX + 0.5, exit.inY + 0.5);
+      if (tx === exit.inX && ty === exit.inY) moveToward(state, u, exit.outX + 0.5, exit.outY + 0.5);
+      else moveToward(state, u, exit.inX + 0.5, exit.inY + 0.5);
       return;
     }
     const step = nextDefenderStep(state, field, closed, u.x, u.y);
-    if (step) moveToward(u, step.x + 0.5 + u.laneX, step.y + 0.5 + u.laneY);
+    if (step) moveToward(state, u, step.x + 0.5 + u.laneX, step.y + 0.5 + u.laneY);
   };
   const reachable = (field: Float64Array): boolean => {
     if (insideHome) return field[ty * N + tx]! < Number.POSITIVE_INFINITY || homeExit(state, field, closed, insideHome) !== null;
@@ -209,7 +324,7 @@ function actDefender(state: SiegeState, u: SiegeUnit): void {
     }
     if (!segmentBarred(state, closed, home, u.x, u.y, foe.x, foe.y)) {
       u.target = { kind: 'UNIT', idx: foe.idx };
-      if (u.hitDamage > 0) moveToward(u, foe.x, foe.y);
+      if (u.hitDamage > 0) moveToward(state, u, foe.x, foe.y);
       return;
     }
     const foeTile = Math.floor(foe.y) * N + Math.floor(foe.x);
@@ -256,7 +371,7 @@ function releaseGarrisons(state: SiegeState): void {
  * never heals another Repair ship and never strikes.
  */
 function actHealer(state: SiegeState, u: SiegeUnit): void {
-  wait(u);
+  wait(state, u);
   let best: SiegeUnit | undefined;
   let hurt = false;
   for (const o of state.units) {
@@ -267,7 +382,7 @@ function actHealer(state: SiegeState, u: SiegeUnit): void {
   u.target = best ? { kind: 'UNIT', idx: best.idx } : null;
   if (!best) return;
   const reach = u.range + BODY;
-  if (unitDistSq(u, best) > reach * reach) { moveToward(u, best.x, best.y); return; }
+  if (unitDistSq(u, best) > reach * reach) { moveToward(state, u, best.x, best.y); return; }
   if (!hurt || u.cooldown > 0) return;
   u.cooldown = u.attackTicks;
   const r = u.splash * u.splash, bx = best.x, by = best.y;
@@ -280,7 +395,7 @@ function actHealer(state: SiegeState, u: SiegeUnit): void {
 function actAttacker(state: SiegeState, u: SiegeUnit): void {
   if (u.stealth > 0) u.stealth--;
   if (u.healer) { actHealer(state, u); return; }
-  wait(u);
+  wait(state, u);
   if (u.hitDamage > 0) {
     const kept = u.target?.kind === 'UNIT' ? state.units[u.target.idx] : undefined;
     const foe = kept?.alive ? kept : nearestFoe(state, u, RETALIATE);
@@ -297,8 +412,14 @@ function actAttacker(state: SiegeState, u: SiegeUnit): void {
     const wx = u.target.idx % N, wy = (u.target.idx - wx) / N;
     if (inReach(state, u, u.x, u.y)) {
       takePlace(state, u);
-      if (u.cooldown === 0 && u.aim === 0) { damageWall(state, u.target.idx, u.hitDamage * u.wallMult); u.cooldown = u.attackTicks; blowAftermath(state, u); }
-    } else moveToward(u, wx + 0.5, wy + 0.5);
+      if (u.cooldown === 0 && u.aim === 0) {
+        const mult = dmgMultOf(state, u);
+        const wallDmg = mult === 1 ? u.hitDamage * u.wallMult : u.hitDamage * u.wallMult * mult;
+        damageWall(state, u.target.idx, wallDmg);
+        u.cooldown = u.attackTicks;
+        blowAftermath(state, u);
+      }
+    } else moveToward(state, u, wx + 0.5, wy + 0.5);
     return;
   }
   const b = state.buildings[u.target.idx]!;
@@ -310,12 +431,17 @@ function actAttacker(state: SiegeState, u: SiegeUnit): void {
   const deep = near <= u.range * u.stand * u.range * u.stand;
   if (within && (placed(u) || deep || !step || barred || edgeDistSq(step.x + 0.5, step.y + 0.5, b.x, b.y, b.size, b.size) > near)) {
     takePlace(state, u);
-    if (u.cooldown === 0 && u.aim === 0) { damageBuilding(state, b, u.hitDamage); u.cooldown = u.attackTicks; blowAftermath(state, u); }
+    if (u.cooldown === 0 && u.aim === 0) {
+      const mult = dmgMultOf(state, u);
+      damageBuilding(state, b, mult === 1 ? u.hitDamage : u.hitDamage * mult);
+      u.cooldown = u.attackTicks;
+      blowAftermath(state, u);
+    }
     return;
   }
   if (!step) return;
   if (barred) { u.target = { kind: 'WALL', idx: step.y * N + step.x }; return; }
-  moveToward(u, step.x + 0.5 + u.laneX, step.y + 0.5 + u.laneY);
+  moveToward(state, u, step.x + 0.5 + u.laneX, step.y + 0.5 + u.laneY);
 }
 
 /** Would the ship have its target within reach from (x, y)? */
@@ -335,7 +461,17 @@ function inReach(state: SiegeState, u: SiegeUnit, x: number, y: number): boolean
   return edgeDistSq(x, y, b.x, b.y, b.size, b.size) <= u.range * u.range;
 }
 
-/** Advance the siege one tick: due drops land, ships act in drop order and make room, then traps, then defenses. */
+/**
+ * Advance the siege one tick. Fixed tick order:
+ * 1. `beginTick` (flow-field rebuild budget)
+ * 2. Due ship drops land (`pending`, sets `firstDropTick`)
+ * 3. Due capsule drops land (`pendingCapsules`, only after `firstDropTick !== null`)
+ * 4. Active capsule zones expire and apply per-tick / instant effects (`actZones`)
+ * 5. Alarmed garrisons launch held defenders (`releaseGarrisons`)
+ * 6. Units act in drop order (querying live RAGE/BLIGHT zones) and make room (`spreadOut`)
+ * 7. Traps fire (`actTraps`), then defenses fire (`actDefenses`)
+ * 8. `tick++` and battle-end check
+ */
 export function stepSiege(state: SiegeState): void {
   if (state.finished) return;
   if (state.surrendered) { state.finished = true; return; }
@@ -348,6 +484,14 @@ export function stepSiege(state: SiegeState): void {
     state.firstDropTick ??= state.tick;
   }
   if (landed > 0) state.pending.splice(0, landed);
+  if (state.pendingCapsules.length > 0 && state.firstDropTick !== null) {
+    let capsLanded = 0;
+    while (capsLanded < state.pendingCapsules.length && state.pendingCapsules[capsLanded]!.tick <= state.tick) {
+      spawnZone(state, state.pendingCapsules[capsLanded++]!);
+    }
+    if (capsLanded > 0) state.pendingCapsules.splice(0, capsLanded);
+  }
+  actZones(state);
   releaseGarrisons(state);
   for (const u of state.units) {
     if (!u.alive) continue;
@@ -360,6 +504,7 @@ export function stepSiege(state: SiegeState): void {
   state.tick++;
   const allDown = state.countedBuildings > 0 && state.buildings.every((b) => !b.alive);
   const spent = state.firstDropTick !== null && state.pending.length === 0 && state.reserve === 0
+    && state.pendingCapsules.length === 0 && !state.zones.some((z) => z.boltsLeft > 0)
     && !state.units.some((u) => u.alive && u.team === 'ATTACK' && !u.healer);
   if (state.tick >= SIEGE.maxTicks || allDown || spent) state.finished = true;
 }

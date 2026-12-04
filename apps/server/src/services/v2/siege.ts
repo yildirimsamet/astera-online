@@ -1,9 +1,9 @@
 import { eq } from 'drizzle-orm';
 import {
-  COC_BUILDINGS, deployMask, defenders, isAsteraBuilding, layoutOf, lootTable, neutralFleet, neutralKm, neutralLoot,
-  neutralSeed, shieldAfterOwnAttack, siegeBoosts, templateBase, type LayoutItem, type LootTable, type SiegeBoosts,
+  COC_BUILDINGS, capsulesCount, deployMask, defenders, isAsteraBuilding, layoutOf, lootTable, neutralFleet, neutralKm, neutralLoot,
+  neutralSeed, shieldAfterOwnAttack, siegeBoosts, templateBase, type CapsuleCounts, type LayoutItem, type LootTable, type SiegeBoosts,
 } from '@astera/rules/base2d';
-import { validateDrops, type DropCommand } from '@astera/rules/siege2d';
+import { splitCommands, validateCapsuleDrops, validateDrops, type SiegeCommand } from '@astera/rules/siege2d';
 import type { Clock } from '../../clock.js';
 import type { Db, Tx } from '../../db/client.js';
 import { accounts, missions, planets, v2Bases, v2NeutralBases, v2Raids } from '../../db/schema.js';
@@ -72,19 +72,22 @@ export async function scoutRaid(db: Db, accountId: string, raidId: string, clock
   });
 }
 
-/** New drops checked against the clock and, with those already made, against the fleet and the field. */
-function addDrops(raid: RaidRow, drops: readonly DropCommand[], elapsedTicks: number): DropCommand[] {
-  const before = raid.commands.length;
+/** New drops (ships and capsules) checked against the clock, fleet, carried capsules and field. */
+function addDrops(raid: RaidRow, drops: readonly SiegeCommand[], elapsedTicks: number): SiegeCommand[] {
+  const prev = splitCommands(raid.commands);
   const late = drops.findIndex((d) => d.tick > elapsedTicks + SLACK_TICKS);
   if (late >= 0) throw badDrops(late, 'FUTURE');
   const all = [...raid.commands, ...drops];
-  const checked = validateDrops(all, raid.fleet, deployMask(raid.snapshot?.layout ?? []));
-  if (!checked.ok) throw badDrops(checked.index - before, checked.code);
+  const { ships, capsules } = splitCommands(all);
+  const checkedShips = validateDrops(ships, raid.fleet, deployMask(raid.snapshot?.layout ?? []));
+  if (!checkedShips.ok) throw badDrops(Math.max(0, checkedShips.index - prev.ships.length), checkedShips.code);
+  const checkedCaps = validateCapsuleDrops(capsules, raid.capsules ?? {}, checkedShips.drops[0]?.tick ?? null);
+  if (!checkedCaps.ok) throw badDrops(Math.max(0, checkedCaps.index - prev.capsules.length), checkedCaps.code);
   return all;
 }
 const elapsed = (raid: RaidRow, now: Date): number => Math.floor((now.getTime() - (raid.committedAt ?? now).getTime()) / TICK_MS);
 
-export async function commitRaid(db: Db, accountId: string, raidId: string, drops: DropCommand[], clock: Clock): Promise<BattleView> {
+export async function commitRaid(db: Db, accountId: string, raidId: string, drops: SiegeCommand[], clock: Clock): Promise<BattleView> {
   return db.transaction(async (tx) => {
     const now = clock.now();
     const { raid, atk, target } = await lockMine(tx, accountId, raidId, now);
@@ -101,7 +104,7 @@ export async function commitRaid(db: Db, accountId: string, raidId: string, drop
   });
 }
 
-export async function checkpointRaid(db: Db, accountId: string, raidId: string, drops: DropCommand[], clock: Clock): Promise<RaidView> {
+export async function checkpointRaid(db: Db, accountId: string, raidId: string, drops: SiegeCommand[], clock: Clock): Promise<RaidView> {
   return db.transaction(async (tx) => {
     const now = clock.now();
     const { raid } = await lockMine(tx, accountId, raidId, now);
@@ -112,7 +115,7 @@ export async function checkpointRaid(db: Db, accountId: string, raidId: string, 
   });
 }
 
-export async function finishRaid(db: Db, accountId: string, raidId: string, input: { drops: DropCommand[]; endTick?: number }, clock: Clock): Promise<RaidView> {
+export async function finishRaid(db: Db, accountId: string, raidId: string, input: { drops: SiegeCommand[]; endTick?: number }, clock: Clock): Promise<RaidView> {
   return db.transaction(async (tx) => {
     const now = clock.now();
     const locked = await lockMine(tx, accountId, raidId, now);
@@ -120,7 +123,7 @@ export async function finishRaid(db: Db, accountId: string, raidId: string, inpu
     if (raid.status !== 'ACTIVE') throw new GameError('NOT_ACTIVE', 'This battle is over', 409);
     const clockTicks = elapsed(raid, now);
     const commands = addDrops(raid, input.drops, clockTicks);
-    const lastDrop = commands[commands.length - 1]?.tick ?? 0;
+    const lastDrop = commands.reduce((m, c) => Math.max(m, c.tick), 0);
     if (input.endTick !== undefined && (input.endTick < lastDrop || input.endTick > clockTicks + SLACK_TICKS)) {
       throw new GameError('BAD_END', 'The battle cannot end at that moment', 409);
     }
@@ -145,9 +148,10 @@ export interface ReplayView {
   layout?: LayoutItem[];
   garrisons?: { buildingId: string; ships: unknown[] }[];
   fleet?: unknown[];
+  capsules?: CapsuleCounts;
   silenced?: boolean;
   boosts?: SiegeBoosts;
-  commands?: DropCommand[];
+  commands?: SiegeCommand[];
 }
 
 /**
@@ -179,5 +183,9 @@ export async function raidReplay(db: Db, accountId: string, raidId: string): Pro
     ...(neutral ? { neutral: true } : {}),
   };
   if (r.engineVersion !== V2_ENGINE_VERSION) return { ...summary, replayable: false };
-  return { ...summary, replayable: true, seed: r.seed, layout: r.snapshot.layout, garrisons: r.snapshot.garrisons, fleet: r.fleet, silenced: r.snapshot.silenced ?? false, ...(r.snapshot.boosts ? { boosts: r.snapshot.boosts } : {}), commands: r.commands };
+  return {
+    ...summary, replayable: true, seed: r.seed, layout: r.snapshot.layout, garrisons: r.snapshot.garrisons, fleet: r.fleet,
+    ...(r.capsules && capsulesCount(r.capsules) > 0 ? { capsules: r.capsules } : {}),
+    silenced: r.snapshot.silenced ?? false, ...(r.snapshot.boosts ? { boosts: r.snapshot.boosts } : {}), commands: r.commands,
+  };
 }

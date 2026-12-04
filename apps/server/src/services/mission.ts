@@ -31,7 +31,7 @@ import {
   type WorldBody,
   baseApplies,
 } from '@astera/rules';
-import { TECH_EFFECT, raidFuelCost, raidSpeedMult, settleDoc } from '@astera/rules/base2d';
+import { TECH_EFFECT, capsulesCount, raidFuelCost, raidSpeedMult, settleCapsules, settleDoc, takeCapsules, type CapsuleCounts } from '@astera/rules/base2d';
 import { addMinutes, type Clock } from '../clock.js';
 import type { Db, Tx } from '../db/client.js';
 import {
@@ -155,6 +155,8 @@ export async function launchAttack(
   capsules: readonly CapsuleId[] = [],
   /** Optional Honor tier quoted to the client; mismatch rejects with 409 HONOR_QUOTE_CHANGED. */
   expectedHonorTier?: HonorBenefitTier,
+  /** v2 battle capsules carried out with the raid fleet (G7). */
+  battleCapsules?: CapsuleCounts,
 ): Promise<LaunchResult> {
   if (originPlanetId === targetPlanetId) {
     throw new GameError('SELF_ATTACK', 'You cannot attack your own planet');
@@ -422,7 +424,15 @@ export async function launchAttack(
      * one source of truth. It runs ahead of `assertFuel` because an order that was never legal
      * should not come back as "you cannot afford it": the commander would go and buy deuterium.
      */
-    const [originBase] = onBase ? await tx.select({ doc: v2Bases.doc }).from(v2Bases).where(eq(v2Bases.planetId, originPlanetId)) : [];
+    const requestedCapsules = battleCapsules && Object.values(battleCapsules).some((n) => n !== 0) ? battleCapsules : undefined;
+    if (requestedCapsules && !onBase) {
+      throw new GameError('BAD_CAPSULES', 'Battle capsules are not available in this season', 400);
+    }
+    const [originBase] = onBase
+      ? requestedCapsules
+        ? await tx.select({ accountId: v2Bases.accountId, doc: v2Bases.doc, version: v2Bases.version }).from(v2Bases).where(eq(v2Bases.planetId, originPlanetId)).for('update')
+        : await tx.select({ accountId: v2Bases.accountId, doc: v2Bases.doc, version: v2Bases.version }).from(v2Bases).where(eq(v2Bases.planetId, originPlanetId))
+      : [];
     const originTechs = originBase ? settleDoc(originBase.doc, origin.now.getTime()).techs : undefined;
     const mods = { boost: fleetSpeedMult(origin.orbit) * raidSpeedMult(originTechs), tech: await techOf(tx, origin.playerId) };
     const chosenPace = pace ?? 1;
@@ -487,6 +497,18 @@ export async function launchAttack(
     const applied = await consumeCapsulesForMission(tx, {
       playerId: origin.playerId, seasonId: origin.seasonId, kind: 'attack', fleet: requested, capsules, now: origin.now,
     });
+    let carriedCapsules: CapsuleCounts | null = null;
+    if (requestedCapsules) {
+      if (!originBase) throw new GameError('NOT_ENOUGH_CAPSULES', 'Not enough capsules ready', 400);
+      const settledCaps = settleCapsules(originBase.doc, origin.now.getTime());
+      const taken = takeCapsules(settledCaps, requestedCapsules);
+      if (!taken.ok) throw new GameError(taken.code, 'Not enough capsules ready', 400);
+      if (capsulesCount(taken.taken) > 0) {
+        carriedCapsules = taken.taken;
+        await tx.update(v2Bases).set({ doc: taken.doc, version: originBase.version + 1, updatedAt: origin.now })
+          .where(eq(v2Bases.accountId, originBase.accountId));
+      }
+    }
 
     const [mission] = await tx
       .insert(missions)
@@ -516,6 +538,7 @@ export async function launchAttack(
         departAt: origin.now,
         arriveAt,
         appliedCapsules: applied,
+        ...(carriedCapsules ? { battleCapsules: carriedCapsules } : {}),
       })
       .returning();
     await attachAdmiral(tx, escort?.id, 'mission', mission!.id);

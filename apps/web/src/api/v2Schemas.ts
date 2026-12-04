@@ -1,8 +1,11 @@
 import { z } from 'zod';
-import { SHIP_TYPES, TECH_IDS, isBaseItemType, isTrap, type BaseBuildingType, type BaseDoc, type CocTrapId, type LayoutItem } from '@astera/rules/base2d';
+import { CAPSULE_TYPES, SHIP_TYPES, TECH_IDS, isBaseItemType, isTrap, type BaseBuildingType, type BaseDoc, type CocTrapId, type LayoutItem } from '@astera/rules/base2d';
 
 /** The v2 base as the server sends it (`GET /api/v2/base` and every base mutation, plan §6.2). */
 const ship = z.enum(SHIP_TYPES);
+const capsule = z.enum(CAPSULE_TYPES);
+const capsuleCounts = z.record(capsule, z.number());
+const capsuleQueueItem = z.object({ capsule, paid: z.number(), seconds: z.number(), readyAt: z.number() });
 const techId = z.enum(TECH_IDS);
 const boostsSchema = z.object({ gunHp: z.number().optional(), wallHp: z.number().optional(), takeoffTicks: z.number().int().positive().optional() });
 const armyShip = z.object({ ship, level: z.number(), hpLost: z.number() });
@@ -38,6 +41,8 @@ export const baseDocSchema: z.ZodType<BaseDoc, z.ZodTypeDef, unknown> = z.object
   away: z.record(ship, z.number()).optional(),
   gates: z.array(z.string()).optional(),
   techs: z.array(techId).optional(),
+  capsules: capsuleCounts.optional(),
+  capsuleQueue: z.array(capsuleQueueItem).optional(),
 });
 export const baseViewSchema = z.object({
   km: z.number(),
@@ -79,9 +84,11 @@ export const raidViewSchema = z.object({
     homeAt: z.string().optional(),
     trophies: z.number().optional(),
     defenderTrophies: z.number().optional(),
+    capsulesUsed: capsuleCounts.optional(),
     ticks: z.number().optional(),
   }).nullable(),
   fleet: z.array(armyShip).optional(),
+  capsules: capsuleCounts.optional(),
 });
 export type RaidView = z.infer<typeof raidViewSchema>;
 export const raidListSchema = z.array(raidViewSchema);
@@ -112,7 +119,9 @@ export const battleViewSchema = raidViewSchema.extend({
   }),
 });
 
-const dropSchema = z.object({ tick: z.number(), ship, x: z.number(), y: z.number() });
+const shipDropSchema = z.object({ tick: z.number(), ship, x: z.number(), y: z.number() });
+const capsuleDropSchema = z.object({ tick: z.number(), capsule, x: z.number(), y: z.number() });
+const dropSchema = z.union([shipDropSchema, capsuleDropSchema]);
 /** `GET /api/v2/raids/:id/replay`: the stored inputs, or only the summary for an older engine. */
 export const replaySchema = z.object({
   engineVersion: z.string(),
@@ -125,6 +134,7 @@ export const replaySchema = z.object({
   layout: z.array(layoutItemSchema).optional(),
   garrisons: z.array(z.object({ buildingId: z.string(), ships: z.array(armyShip) })).optional(),
   fleet: z.array(armyShip).optional(),
+  capsules: capsuleCounts.optional(),
   silenced: z.boolean().default(false),
   boosts: boostsSchema.optional(),
   commands: z.array(dropSchema).optional(),

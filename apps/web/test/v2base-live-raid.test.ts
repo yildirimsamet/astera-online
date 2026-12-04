@@ -83,7 +83,7 @@ describe('v2 live raid session', () => {
     advanceLive(s, 50);
     expect(s.siege!.units.filter((u) => u.team === 'ATTACK').map((u) => u.ship)).toEqual(['SWARM', 'SWARM', 'SWARM', 'SWARM', 'SWARM', 'SNIPER']);
     expect(trayOf(s).find((b) => b.ship === 'SHIELD')?.left).toBe(1);
-    expect(takeOutbox(s).map((d) => d.ship)).toEqual(['SNIPER']);
+    expect(takeOutbox(s).map((d) => ('ship' in d ? d.ship : d.capsule))).toEqual(['SNIPER']);
   });
 
   it('fights once the server answers: the clock runs, later drops queue for the next checkpoint', () => {

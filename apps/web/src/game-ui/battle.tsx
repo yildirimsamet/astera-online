@@ -9,23 +9,28 @@ import { useOwnPress } from '../ui/kit/useOwnPress.js';
  * the rack of ships to drop, the score, the haul, and a word that says why a finger did nothing.
  */
 
-/** A kind of ship to drop: its picture, how many are left. The chosen one stands up out of the rack. */
-export function TroopCard({ name, art, left, level, levelLabel, selected, onSelect }: {
+/** A kind of ship or battle capsule to drop: its picture, how many are left. The chosen one stands up out of the rack. */
+export function TroopCard({ name, art, left, level, levelLabel, round = false, accent, selected, onSelect }: {
   name: string;
   art: string;
   left: number;
-  level: number;
-  levelLabel: string;
+  level?: number;
+  levelLabel?: string;
+  round?: boolean;
+  accent?: string;
   selected: boolean;
   onSelect: () => void;
 }) {
   const own = useOwnPress(() => { playSound('tap'); haptic('tap'); onSelect(); });
+  const spoken = levelLabel ? `${name}, ${levelLabel}, ×${String(left)}` : `${name}, ×${String(left)}`;
   return (
-    <button type="button" {...OWN_SOUND} className="gk-troop" aria-pressed={selected} data-spent={left === 0} aria-label={`${name}, ${levelLabel}, ×${String(left)}`}
+    <button type="button" {...OWN_SOUND} className={round ? 'gk-troop gk-troop--round' : 'gk-troop'}
+      style={accent ? { borderColor: accent } : undefined}
+      aria-pressed={selected} data-spent={left === 0} aria-label={spoken}
       onPointerDown={own.onPointerDown} onClick={own.onClick}>
       <span className="gk-troop__count gk-display gk-num" aria-hidden="true">×{left}</span>
       <img className="gk-troop__art" src={art} alt="" draggable={false} />
-      <span className="gk-troop__level gk-num" aria-hidden="true">{level}</span>
+      {level !== undefined && <span className="gk-troop__level gk-num" aria-hidden="true">{level}</span>}
       <span className="gk-troop__name" aria-hidden="true">{name}</span>
     </button>
   );

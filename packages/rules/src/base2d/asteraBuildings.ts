@@ -77,6 +77,16 @@ export const INTERCEPT_RAMP_LEVELS: readonly CocLevel[] = [
 ].map(([cost, seconds], i) => ({ level: i + 1, km: i + 5, cost: cost!, resource: 'ALLOY', seconds: seconds!, hp: 800 + 150 * i }));
 export const rampCharges = (level: number): number => Math.max(0, Math.min(level, INTERCEPT_RAMP_LEVELS.length));
 
+/**
+ * THE CAPSULE LAB (owner 2026-12-04, G7): makes battle capsules carried with raid fleets. Levels 1–5 at KM 4–8,
+ * holding 2/3/3/4/5 slots (1 slot per capsule).
+ */
+export const CAPSULE_LAB_LEVELS: readonly CocLevel[] = [
+  [15_000, 3_600], [60_000, 21_600], [200_000, 43_200], [500_000, 86_400], [1_200_000, 172_800],
+].map(([cost, seconds], i) => ({ level: i + 1, km: i + 4, cost: cost!, resource: 'CRYSTAL', seconds: seconds!, hp: 450 + 50 * i }));
+const CAPSULE_SLOTS = [0, 2, 3, 3, 4, 5] as const;
+export const capsuleSlots = (level: number): number => CAPSULE_SLOTS[Math.max(0, Math.min(level, CAPSULE_SLOTS.length - 1))] ?? 0;
+
 /** Astera's own buildings beside the CoC ones: one of each per base, from the Command Center level of its first level. */
 export interface AsteraBuilding { footprint: number; levels: readonly CocLevel[] }
 export const ASTERA_BUILDINGS = {
@@ -86,6 +96,7 @@ export const ASTERA_BUILDINGS = {
   MINING_DOCK: { footprint: 3, levels: MINING_DOCK_LEVELS },
   WEAPONS_WORKSHOP: { footprint: 3, levels: WEAPONS_WORKSHOP_LEVELS },
   INTERCEPT_RAMP: { footprint: 3, levels: INTERCEPT_RAMP_LEVELS },
+  CAPSULE_LAB: { footprint: 3, levels: CAPSULE_LAB_LEVELS },
 } as const satisfies Record<string, AsteraBuilding>;
 export type AsteraBuildingId = keyof typeof ASTERA_BUILDINGS;
 export const isAsteraBuilding = (type: string): type is AsteraBuildingId => Object.hasOwn(ASTERA_BUILDINGS, type);

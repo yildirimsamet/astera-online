@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
-import { NEUTRAL_REST_MS, afterDefence, applyLootLoss, applyWideHold, deployMask, lootTaken, protectionAfterDefence, settleDoc, trophyOffer, trophyResult, type BaseDoc } from '@astera/rules/base2d';
-import { createSiege, fleetAfter, garrisonsAfter, queueDrops, siegeResult, stepSiege, surrender, validateDrops } from '@astera/rules/siege2d';
+import { NEUTRAL_REST_MS, afterDefence, applyLootLoss, applyWideHold, capsulesCount, deployMask, lootTaken, protectionAfterDefence, settleDoc, trophyOffer, trophyResult, type BaseDoc } from '@astera/rules/base2d';
+import { capsulesAfter, createSiege, fleetAfter, garrisonsAfter, queueCapsuleDrops, queueDrops, siegeResult, splitCommands, stepSiege, surrender, validateCapsuleDrops, validateDrops } from '@astera/rules/siege2d';
 import type { Tx } from '../../db/client.js';
 import { v2Bases, v2NeutralBases, v2Raids } from '../../db/schema.js';
 import { publishShard } from '../../stream/bus.js';
@@ -25,16 +25,22 @@ export async function resolveRaid(tx: Tx, locked: LockedRaid, now: Date, endTick
   const { raid: r, atk, target } = locked;
   const snap = r.snapshot;
   if (!snap) throw new Error(`raid ${r.id} has no snapshot to fight on`);
-  const checked = validateDrops(r.commands, r.fleet, deployMask(snap.layout));
+  const { ships, capsules } = splitCommands(r.commands);
+  const checked = validateDrops(ships, r.fleet, deployMask(snap.layout));
   if (!checked.ok) throw new Error(`raid ${r.id} stored an invalid drop: ${checked.code}`);
+  const checkedCaps = validateCapsuleDrops(capsules, r.capsules ?? {}, checked.drops[0]?.tick ?? null);
+  if (!checkedCaps.ok) throw new Error(`raid ${r.id} stored an invalid capsule drop: ${checkedCaps.code}`);
   const siege = createSiege({ layout: snap.layout, seed: r.seed, reserve: checked.drops.length, garrisons: snap.garrisons, silenced: snap.silenced ?? false, ...(snap.boosts ? { boosts: snap.boosts } : {}) });
   queueDrops(siege, checked.drops);
+  queueCapsuleDrops(siege, checkedCaps.drops);
   while (!siege.finished) {
     if (endTick !== null && siege.tick >= endTick) surrender(siege);
     stepSiege(siege);
   }
   const fought = siegeResult(siege);
-  const survivors = fleetAfter(r.fleet, r.commands, fought);
+  const survivors = fleetAfter(r.fleet, ships, fought);
+  const unusedCapsules = capsulesAfter(r.capsules, fought.capsulesUsed);
+  const usedCaps = capsulesCount(fought.capsulesUsed) > 0 ? fought.capsulesUsed : undefined;
   const taken = lootTaken(snap.loot, fought.destroyed);
 
   const nowMs = now.getTime();
@@ -48,12 +54,14 @@ export async function resolveRaid(tx: Tx, locked: LockedRaid, now: Date, endTick
       updatedAt: now,
       ...(won ? { restUntil: new Date(nowMs + NEUTRAL_REST_MS), raidsWon: target.row.raidsWon + 1 } : {}),
     }).where(eq(v2NeutralBases.planetId, target.planetId));
-    const homeAt = await flyHome(tx, r.missionId, survivors, now, payout);
+    const homeAt = await flyHome(tx, r.missionId, survivors, now, payout, unusedCapsules);
     const [next] = await tx.update(v2Raids).set({
       status: 'RESOLVED', resolvedAt: now,
       result: {
         survivors, stars: fought.stars, percent: fought.percent, commandCenterDestroyed: fought.commandCenterDestroyed,
-        loot: payout, trophies: 0, defenderTrophies: 0, ticks: fought.ticks, ...(homeAt ? { homeAt: homeAt.toISOString() } : {}),
+        loot: payout, trophies: 0, defenderTrophies: 0, ticks: fought.ticks,
+        ...(usedCaps ? { capsulesUsed: usedCaps } : {}),
+        ...(homeAt ? { homeAt: homeAt.toISOString() } : {}),
       },
     }).where(eq(v2Raids.id, r.id)).returning();
     if (!next) throw new Error(`raid ${r.id} vanished under lock`);
@@ -80,11 +88,13 @@ export async function resolveRaid(tx: Tx, locked: LockedRaid, now: Date, endTick
   });
   await tx.update(v2Bases).set({ trophies: atkTrophies, updatedAt: now }).where(eq(v2Bases.accountId, atk.accountId));
 
-  const homeAt = await flyHome(tx, r.missionId, survivors, now, payout);
+  const homeAt = await flyHome(tx, r.missionId, survivors, now, payout, unusedCapsules);
   const [next] = await tx.update(v2Raids).set({
     status: 'RESOLVED', resolvedAt: now,
     result: { survivors, stars: fought.stars, percent: fought.percent, commandCenterDestroyed: fought.commandCenterDestroyed,
-      loot: payout, trophies: atkTrophies - atk.trophies, defenderTrophies: defTrophies - def.trophies, ticks: fought.ticks, ...(homeAt ? { homeAt: homeAt.toISOString() } : {}) },
+      loot: payout, trophies: atkTrophies - atk.trophies, defenderTrophies: defTrophies - def.trophies, ticks: fought.ticks,
+      ...(usedCaps ? { capsulesUsed: usedCaps } : {}),
+      ...(homeAt ? { homeAt: homeAt.toISOString() } : {}) },
   }).where(eq(v2Raids.id, r.id)).returning();
   if (!next) throw new Error(`raid ${r.id} vanished under lock`);
   if (guard.shieldUntil !== undefined || guard.guardUntil !== undefined) await clearTheSky(tx, def.planetId, now, 'SHIELDED');

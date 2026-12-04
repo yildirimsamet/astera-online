@@ -76,6 +76,7 @@ const LESSON_MARK: Readonly<Record<TutorialStep, string | null>> = { DOCK: null,
 const OPENS: Partial<Record<string, { tab: ArmyTab; art: string }>> = {
   SHIPYARD: { tab: 'SHIPYARD', art: V2_ART.army }, RESEARCH_LAB: { tab: 'LAB', art: V2_ART.research },
   REPAIR_YARD: { tab: 'REPAIR', art: V2_ART.repair }, FLEET_HANGAR: { tab: 'SHIPYARD', art: V2_ART.army },
+  CAPSULE_LAB: { tab: 'CAPSULES', art: V2_ART.weapons },
 };
 
 /** The weapon buildings: what opens each one's sheet. */
@@ -487,7 +488,7 @@ export function V2Shell({ shown, story, onStory, onGalaxy, onHands }: {
       {orders}
       {armyTab && (
         <ArmySheet view={armyView(settled, now)} tech={techBranches(settled, now)} now={now} tab={armyTab} held={have} onTab={setArmyTab}
-          onCommand={(cmd) => { if (send(cmd) && (cmd.kind === 'TRAIN' || cmd.kind === 'FINISH_RESEARCH')) playSound('weld'); }} onClose={() => { setArmyTab(null); }} />
+          onCommand={(cmd) => { if (send(cmd) && (cmd.kind === 'TRAIN' || cmd.kind === 'FINISH_RESEARCH' || cmd.kind === 'MAKE_CAPSULE')) playSound('weld'); }} onClose={() => { setArmyTab(null); }} />
       )}
       {arming?.type === 'INTERCEPT_RAMP' && <RampHost level={arming.level} held={have} now={now} onClose={() => { setArming(null); }} />}
       {arming?.type === 'WEAPONS_WORKSHOP' && <WeaponsHost level={arming.level} planetId={data.planetId} held={have} now={now} onClose={() => { setArming(null); }} />}

@@ -1,11 +1,13 @@
+import type { CapsuleType } from '../base2d/capsules.js';
 import type { SiegeState } from './types.js';
 
 /**
  * Exact-bit fingerprint of a siege (MP-05 desync check, golden tests): FNV-1a over the IEEE 754
  * bits of every unit's position and hit points, every building's and wall's hit points, the
- * traps, and the tick.
+ * traps, garrisons, active capsule zones, and the tick.
  */
 const view = new DataView(new ArrayBuffer(8));
+const CAPSULE_CODE: Record<CapsuleType, number> = { RAGE: 1, MEND: 2, PLASMA: 3, BLIGHT: 4, BREAKER: 5 };
 
 export function hashSiege(state: SiegeState): string {
   let h = 0x811c9dc5;
@@ -19,6 +21,9 @@ export function hashSiege(state: SiegeState): string {
   for (const g of state.garrisons) {
     mix(g.alarmed ? 1 : 0); mix(g.launched); mix(g.nextTick);
     for (const d of g.drops) mix(d);
+  }
+  for (const z of state.zones) {
+    mix(z.id); mix(CAPSULE_CODE[z.capsule]); bits(z.x); bits(z.y); mix(z.endTick); mix(z.boltsLeft); mix(z.nextBoltTick);
   }
   return (h >>> 0).toString(16).padStart(8, '0');
 }

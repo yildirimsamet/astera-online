@@ -37,6 +37,9 @@ From the owner's asset library, as recorded there (`packs.json`, licence confirm
 | `em-barrier-rgb.webp` | v2 base: the electromagnetic barrier between two posts (arcs, cells, current in one picture's channels; its shader rebuilt from `vfx_SciFiShield09`) | `t-noise08.png`, `t-hexagongrid02.png`, `t-noise14.png` | Unique Shields & Barriers Vol.1 (v1.0) / Unique Sci-Fi Pack Vol.1 (v1.3) | Gabriel Aguiar Productions | Gabriel Aguiar (Unity Asset Store) |
 | `scanlines.webp` | Colony ship's new hull: the scan sheet sweeping tail to nose | `spr-fx-militarycombat-comms-scanlines-medium-01.png` | Interface - Military Combat HUD (v1.0.0) | Synty Studios | Synty (Unity Asset Store) |
 | `track-frame.webp` | Another commander's jump far off: the tracking frame locked on it (the bracket mirrored into a pair, the dot as the contact) | `spr-hud-militarycombat-reticle-bracket-medium-01.png`, `spr-hud-militarycombat-reticle-dot-small-01.png` | Interface - Military Combat HUD (v1.0.0) | Synty Studios | Synty (Unity Asset Store) |
+| `capsule-rage-spark.png` | v2 battle: Rage capsule rising energy sparks | `textures--fx--sparkle.png` | POLYGON Sci-Fi Cyber City | Synty Studios | Synty Studios (Unity Asset Store) |
+| `capsule-mend-cross.png` | v2 battle: Mend capsule rising repair crosses | `textures--t-cross01.png` | Unique Magic Abilities Vol.2 URP | Gabriel Aguiar Productions | Gabriel Aguiar (Unity Asset Store) |
+| `capsule-breaker-crack.png` | v2 battle: Breaker capsule ground fracture cracks | `textures--groundcrack01.png` | Unique Stylized Explosions Vol.1 | Gabriel Aguiar Productions | Gabriel Aguiar (Unity Asset Store) |
 
 ## Rendered models (interface)
 

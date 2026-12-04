@@ -1,12 +1,12 @@
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { TECH_EFFECT, type BaseCommand, type ShipType, type TechBranch, type TechId } from '@astera/rules/base2d';
+import { TECH_EFFECT, type BaseCommand, type CapsuleType, type ShipType, type TechBranch, type TechId } from '@astera/rules/base2d';
 import {
   Choices, CostLine, EmptyState, GameButton, GameTabs, ProgressBar, QueueSlot, SectionTag, ShopTile, StatusChip, TileGrid,
   type GlyphId,
 } from '../game-ui/index.js';
 import { countdown } from '../lib/time.js';
-import { itemArt } from './art.js';
+import { capsuleArt, itemArt } from './art.js';
 import { shipArt } from './kitModels.js';
 import { Sheet } from '../v2/kit/Sheet.js';
 import type { ArmyView } from './armyModel.js';
@@ -22,9 +22,16 @@ import { keepSignedPercent, type TechBranchGroup } from './techModel.js';
  * paid up front, into the hangars' room), the Lab raises a ship type or specialisation tech, the
  * Repair Yard mends the wounded and rebuilds the wrecks (owner 2026-12-02: wounds persist).
  */
-export type ArmyTab = 'SHIPYARD' | 'LAB' | 'REPAIR';
+export type ArmyTab = 'SHIPYARD' | 'LAB' | 'REPAIR' | 'CAPSULES';
 type LabSegment = 'SHIPS' | 'TECH';
-const TABS: readonly ArmyTab[] = ['SHIPYARD', 'LAB', 'REPAIR'];
+const TABS: readonly ArmyTab[] = ['SHIPYARD', 'LAB', 'REPAIR', 'CAPSULES'];
+const CAPSULE_GLYPH: Readonly<Record<CapsuleType, GlyphId>> = {
+  RAGE: 'attack',
+  MEND: 'repair',
+  PLASMA: 'target',
+  BLIGHT: 'warn',
+  BREAKER: 'shield',
+};
 const LAB_SEGMENTS: readonly LabSegment[] = ['SHIPS', 'TECH'];
 const artOf = (ship: ShipType): string => shipArt(ship);
 const BRANCH_ART: Readonly<Record<TechBranch, () => string>> = {
@@ -208,6 +215,42 @@ export function ArmySheet({ view, tech = [], now, tab, held, onTab, onCommand, o
                     <ShopTile key={w.ship} tile={`wreck-${w.ship}`} art={artOf(w.ship)} name={name(w.ship)} count={t('base2.army.wrecks', { count: w.count })}
                       locked={why(w.refusal)} cost={<CostLine cost={costOf(w.resource, w.cost)} held={held} />}
                       onPress={() => { onCommand({ kind: 'REBUILD', ship: w.ship, count: 1 }); }} />
+                  ))}
+                </TileGrid>
+              </>
+            )}
+          </>
+        )}
+        {tab === 'CAPSULES' && (
+          <>
+            {view.capsules.labLevel === 0 ? <EmptyState art={itemArt('CAPSULE_LAB', 1)} title={t('base2.capsules.noLab')} body="" /> : (
+              <>
+                <ProgressBar value={view.capsules.slots.used} max={view.capsules.slots.cap} label={t('base2.capsules.slots')}
+                  text={`${t('base2.capsules.slots')} ${String(view.capsules.slots.used)}/${String(view.capsules.slots.cap)}`} />
+                <SectionTag>{t('base2.army.queue')}</SectionTag>
+                {view.capsules.queue.length === 0 ? <p className="gk-label">{t('base2.capsules.emptyQueue')}</p> : (
+                  <div className="flex flex-wrap gap-2">
+                    {view.capsules.queue.map((q, index) => {
+                      const total = (q.readyAt - (view.capsules.queue[index - 1]?.readyAt ?? now)) || 1;
+                      const left = Math.max(0, q.readyAt - now);
+                      const capName = t(`base2.capsules.items.${q.capsule}.name`);
+                      return (
+                        <QueueSlot key={`${String(index)}:${q.capsule}`} art={capsuleArt(q.capsule)} name={capName} state={index === 0 ? 'running' : 'waiting'}
+                          progress={index === 0 ? Math.min(1, Math.max(0, 1 - left / total)) : 0} left={countdown(left)}
+                          label={t('base2.army.cancel', { ship: capName })} onPress={() => { onCommand({ kind: 'CANCEL_CAPSULE', index }); }} />
+                      );
+                    })}
+                  </div>
+                )}
+                <TileGrid>
+                  {view.capsules.rows.map((c) => (
+                    <ShopTile key={c.capsule} tile={`cap-${c.capsule}`} art={capsuleArt(c.capsule)}
+                      name={t(`base2.capsules.items.${c.capsule}.name`)}
+                      count={t('base2.capsules.ready', { count: c.ready })}
+                      facts={[{ glyph: CAPSULE_GLYPH[c.capsule], label: t('base2.tech.effect'), value: t(`base2.capsules.items.${c.capsule}.effect`) }]}
+                      locked={c.locked !== null ? t('base2.capsules.labNeeds', { level: c.locked }) : c.refusal === 'NO_ROOM' ? t('base2.capsules.noRoom') : why(c.refusal)}
+                      cost={<CostLine cost={costOf(c.resource, c.cost)} held={held} time={<span className="gk-num">{countdown(c.seconds * 1000)}</span>} />}
+                      onPress={() => { onCommand({ kind: 'MAKE_CAPSULE', capsule: c.capsule }); }} />
                   ))}
                 </TileGrid>
               </>

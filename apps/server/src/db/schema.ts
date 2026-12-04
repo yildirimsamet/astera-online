@@ -23,8 +23,8 @@ import {
   uuid,
   type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
-import type { ArmyShip, BaseDoc, LayoutItem, LootTable, ProbeReport, SiegeBoosts, StoredResource } from '@astera/rules/base2d';
-import type { DropCommand } from '@astera/rules/siege2d';
+import type { ArmyShip, BaseDoc, CapsuleCounts, LayoutItem, LootTable, ProbeReport, SiegeBoosts, StoredResource } from '@astera/rules/base2d';
+import type { SiegeCommand } from '@astera/rules/siege2d';
 import type { AppliedCapsule, AsteroidSpec, CapsuleId, FleetSizeClass, HpDamageLots, MigrationCargo, MoonRarity, PirateSpec, StarterBattleRecord, WorldBody } from '@astera/rules';
 import type {
   BattleReplayData,
@@ -2007,6 +2007,8 @@ export const missions = pgTable('missions', {
    * the same row, so a turned flight keeps them home. The return after a fight is a new row with none.
    */
   appliedCapsules: jsonb('applied_capsules').$type<AppliedCapsule[]>().notNull().default(sql`'[]'::jsonb`),
+  /** v2 battle capsules carried out on an attack or returning unused on a return leg (G7). */
+  battleCapsules: jsonb('battle_capsules').$type<CapsuleCounts>(),
   departAt: timestamp('depart_at', { withTimezone: true }).notNull(),
   arriveAt: timestamp('arrive_at', { withTimezone: true }).notNull(),
   /** Legacy launch flag retained for old mission rows; new EMP launches always write false. */
@@ -2877,6 +2879,8 @@ export const battleReports = pgTable('battle_reports', {
   loot: jsonb('loot').$type<Resources>().notNull(),
   /** The attacker's capsules on this strike, told to both sides (DI-02, plan K11). */
   appliedCapsules: jsonb('applied_capsules').$type<AppliedCapsule[]>().notNull().default(sql`'[]'::jsonb`),
+  /** v2 battle capsules carried out on an attack or returning unused on a return leg (G7). */
+  battleCapsules: jsonb('battle_capsules').$type<CapsuleCounts>(),
   attackerLosses: jsonb('attacker_losses').$type<Fleet>().notNull(),
   defenderLosses: jsonb('defender_losses').$type<Fleet>().notNull(),
   /**
@@ -6438,6 +6442,8 @@ export interface V2RaidResult {
   /** Trophy change: the attacker's and the defender's. */
   trophies?: number;
   defenderTrophies?: number;
+  /** Battle capsules landed during the siege (G7). */
+  capsulesUsed?: CapsuleCounts;
   ticks?: number;
 }
 
@@ -6464,6 +6470,8 @@ export const v2Raids = pgTable('v2_raids', {
   status: text('status').$type<V2RaidStatus>().notNull(),
   seed: integer('seed').notNull(),
   fleet: jsonb('fleet').$type<ArmyShip[]>().notNull(),
+  /** Battle capsules carried into orbit with the raid fleet (G7). */
+  capsules: jsonb('capsules').$type<CapsuleCounts>(),
   arrivesAt: timestamp('arrives_at', { withTimezone: true }).notNull(),
   orbitExpiresAt: timestamp('orbit_expires_at', { withTimezone: true }).notNull(),
   scoutedAt: timestamp('scouted_at', { withTimezone: true }),
@@ -6472,7 +6480,7 @@ export const v2Raids = pgTable('v2_raids', {
   lastHeartbeatAt: timestamp('last_heartbeat_at', { withTimezone: true }),
   resolvedAt: timestamp('resolved_at', { withTimezone: true }),
   snapshot: jsonb('snapshot').$type<V2RaidSnapshot>(),
-  commands: jsonb('commands').$type<DropCommand[]>().notNull().default([]),
+  commands: jsonb('commands').$type<SiegeCommand[]>().notNull().default([]),
   result: jsonb('result').$type<V2RaidResult>(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [

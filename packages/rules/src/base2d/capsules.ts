@@ -1,0 +1,125 @@
+import { capsuleSlots } from './asteraBuildings.js';
+import type { BaseDoc } from './doc.js';
+import type { BaseBuilding, BaseState, StoredResource } from './settle.js';
+
+/**
+ * BATTLE CAPSULES (owner 2026-12-04, G7): made one after another in the Capsule Lab, carried with a raid fleet,
+ * dropped during battle; unused ones return home. All radii in tiles, times in seconds (converted at 30 ticks/s).
+ */
+export const CAPSULE_TYPES = ['RAGE', 'MEND', 'PLASMA', 'BLIGHT', 'BREAKER'] as const;
+export type CapsuleType = (typeof CAPSULE_TYPES)[number];
+export type CapsuleCounts = Partial<Record<CapsuleType, number>>;
+
+export interface CapsuleSpec {
+  labLevel: number;
+  cost: number;
+  resource: StoredResource;
+  seconds: number;
+  /** Zone duration in seconds (0 for instant effects). */
+  durationSeconds: number;
+  radius: number;
+  damagePct?: number;
+  speedPct?: number;
+  healPctPerSecond?: number;
+  bolts?: number;
+  boltIntervalSeconds?: number;
+  boltDamage?: number;
+  damagePctPerSecond?: number;
+  slowPct?: number;
+  fireSlowPct?: number;
+  wallMaxHpPct?: number;
+  buildingMaxHpPct?: number;
+}
+
+export const CAPSULES: Readonly<Record<CapsuleType, CapsuleSpec>> = {
+  RAGE: { labLevel: 1, cost: 4_000, resource: 'CRYSTAL', seconds: 300, durationSeconds: 8, radius: 3, damagePct: 30, speedPct: 20 },
+  MEND: { labLevel: 1, cost: 4_000, resource: 'CRYSTAL', seconds: 300, durationSeconds: 8, radius: 3, healPctPerSecond: 4 },
+  PLASMA: { labLevel: 2, cost: 5_000, resource: 'CRYSTAL', seconds: 360, durationSeconds: 0.8, radius: 1.5, bolts: 3, boltIntervalSeconds: 0.4, boltDamage: 180 },
+  BLIGHT: { labLevel: 3, cost: 60, resource: 'DEUTERIUM', seconds: 480, durationSeconds: 10, radius: 3, damagePctPerSecond: 5, slowPct: 30, fireSlowPct: 20 },
+  BREAKER: { labLevel: 4, cost: 80, resource: 'DEUTERIUM', seconds: 480, durationSeconds: 0, radius: 3.5, wallMaxHpPct: 30, buildingMaxHpPct: 8 },
+};
+
+export const isCapsuleType = (v: string): v is CapsuleType => Object.hasOwn(CAPSULES, v);
+
+export interface CapsuleQueueItem { capsule: CapsuleType; paid: number; seconds: number; readyAt: number }
+
+const labLevelOf = (buildings: readonly Pick<BaseBuilding, 'type' | 'level'>[]): number =>
+  Math.max(0, ...buildings.filter((b) => b.type === 'CAPSULE_LAB').map((b) => b.level));
+
+export const capsuleCapacity = (buildings: readonly Pick<BaseBuilding, 'type' | 'level'>[]): number =>
+  capsuleSlots(labLevelOf(buildings));
+
+export function capsulesCount(counts?: CapsuleCounts): number {
+  if (!counts) return 0;
+  let total = 0;
+  for (const type of CAPSULE_TYPES) total += Math.max(0, counts[type] ?? 0);
+  return total;
+}
+
+const pay = (econ: BaseState, resource: StoredResource, amount: number): BaseState =>
+  ({ ...econ, resources: { ...econ.resources, [resource]: econ.resources[resource] - amount } });
+
+export function makeCapsule(doc: BaseDoc, capsule: CapsuleType, now: number):
+  | { ok: true; doc: BaseDoc }
+  | { ok: false; code: 'NO_LAB' | 'NO_ROOM' | 'NOT_ENOUGH' }
+  | { ok: false; code: 'LOCKED'; level: number } {
+  const lab = labLevelOf(doc.econ.buildings);
+  if (lab === 0) return { ok: false, code: 'NO_LAB' };
+  const spec = CAPSULES[capsule];
+  if (lab < spec.labLevel) return { ok: false, code: 'LOCKED', level: spec.labLevel };
+  const queue = doc.capsuleQueue ?? [];
+  if (capsulesCount(doc.capsules) + queue.length >= capsuleSlots(lab)) return { ok: false, code: 'NO_ROOM' };
+  if (doc.econ.resources[spec.resource] < spec.cost) return { ok: false, code: 'NOT_ENOUGH' };
+  const start = Math.max(now, queue[queue.length - 1]?.readyAt ?? now);
+  const next: CapsuleQueueItem = { capsule, paid: spec.cost, seconds: spec.seconds, readyAt: start + spec.seconds * 1000 };
+  return { ok: true, doc: { ...doc, econ: pay(doc.econ, spec.resource, spec.cost), capsuleQueue: [...queue, next] } };
+}
+
+export function cancelCapsule(doc: BaseDoc, index: number, now: number):
+  { ok: true; doc: BaseDoc } | { ok: false; code: 'NO_SUCH_ITEM' } {
+  const queue = doc.capsuleQueue ?? [];
+  const item = queue[index];
+  if (!item) return { ok: false, code: 'NO_SUCH_ITEM' };
+  const shift = item.readyAt - Math.max(now, queue[index - 1]?.readyAt ?? now);
+  const capsuleQueue = queue.flatMap((q, i) => (i === index ? [] : [i > index ? { ...q, readyAt: q.readyAt - shift } : q]));
+  return { ok: true, doc: { ...doc, econ: pay(doc.econ, CAPSULES[item.capsule].resource, -item.paid), capsuleQueue } };
+}
+
+/** Finished capsules move from the queue into `doc.capsules` (called by `settleArmy`). */
+export function settleCapsules(doc: BaseDoc, now: number): BaseDoc {
+  const queue = doc.capsuleQueue;
+  if (!queue || queue.length === 0) return doc;
+  const ready = queue.filter((q) => q.readyAt <= now);
+  if (ready.length === 0) return doc;
+  const capsules: CapsuleCounts = { ...doc.capsules };
+  for (const q of ready) capsules[q.capsule] = (capsules[q.capsule] ?? 0) + 1;
+  return { ...doc, capsules, capsuleQueue: queue.filter((q) => q.readyAt > now) };
+}
+
+/** Remove requested battle capsules from the base doc at raid launch. */
+export function takeCapsules(doc: BaseDoc, requested: CapsuleCounts):
+  { ok: true; doc: BaseDoc; taken: CapsuleCounts } | { ok: false; code: 'BAD_CAPSULES' | 'NOT_ENOUGH_CAPSULES' } {
+  const taken: CapsuleCounts = {};
+  const next: CapsuleCounts = {};
+  for (const type of CAPSULE_TYPES) {
+    const have = doc.capsules?.[type] ?? 0;
+    const n = requested[type] ?? 0;
+    if (!Number.isInteger(n) || n < 0) return { ok: false, code: 'BAD_CAPSULES' };
+    if (n > have) return { ok: false, code: 'NOT_ENOUGH_CAPSULES' };
+    if (n > 0) taken[type] = n;
+    const left = have - n;
+    if (left > 0) next[type] = left;
+  }
+  return { ok: true, doc: { ...doc, capsules: next }, taken };
+}
+
+/** Return unused battle capsules to the base doc on homecoming or turn-back. */
+export function returnCapsules(doc: BaseDoc, returning?: CapsuleCounts | null): BaseDoc {
+  if (!returning || capsulesCount(returning) === 0) return doc;
+  const capsules: CapsuleCounts = { ...doc.capsules };
+  for (const type of CAPSULE_TYPES) {
+    const n = returning[type] ?? 0;
+    if (n > 0) capsules[type] = (capsules[type] ?? 0) + n;
+  }
+  return { ...doc, capsules };
+}

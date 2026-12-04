@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { fleetCount, type Fleet, type HpDamageLot, type Resources } from '@astera/rules';
-import { SHIP_TYPES, landFleet, storageCapacity, type ArmyShip, type BaseDoc, type StoredResource } from '@astera/rules/base2d';
+import { SHIP_TYPES, capsulesCount, landFleet, returnCapsules, storageCapacity, type ArmyShip, type BaseDoc, type CapsuleCounts, type StoredResource } from '@astera/rules/base2d';
 import type { Tx } from '../../db/client.js';
 import { missions, v2Bases } from '../../db/schema.js';
 import { publishShard } from '../../stream/bus.js';
@@ -17,7 +17,14 @@ import { armyOf, tallyShips } from './world.js';
  */
 const LOOT = [['ALLOY', 'alloy'], ['CRYSTAL', 'crystal'], ['DEUTERIUM', 'deuterium']] as const;
 
-export async function flyHome(tx: Tx, missionId: string, ships: readonly ArmyShip[], at: Date, loot?: Record<StoredResource, number>): Promise<Date | null> {
+export async function flyHome(
+  tx: Tx,
+  missionId: string,
+  ships: readonly ArmyShip[],
+  at: Date,
+  loot?: Record<StoredResource, number>,
+  capsules?: CapsuleCounts | null,
+): Promise<Date | null> {
   const [out] = await tx.select().from(missions).where(eq(missions.id, missionId)).for('update');
   if (!out) throw new Error(`raid mission ${missionId} vanished`);
   await tx.update(missions).set({ status: 'resolved' }).where(eq(missions.id, missionId));
@@ -26,12 +33,14 @@ export async function flyHome(tx: Tx, missionId: string, ships: readonly ArmyShi
   const fleet: Fleet = Object.fromEntries([...tally].map(([ship, r]) => [ship, r.count]));
   const damage = [...tally.values()].flatMap((r) => r.damage);
   const carries = loot !== undefined && LOOT.some(([r]) => loot[r] > 0);
+  const hasCapsules = capsules !== undefined && capsules !== null && capsulesCount(capsules) > 0;
   let arriveAt: Date | null = null;
-  if (fleetCount(fleet) > 0 || carries) {
+  if (fleetCount(fleet) > 0 || carries || hasCapsules) {
     arriveAt = new Date(at.getTime() + out.arriveAt.getTime() - out.departAt.getTime());
     const [home] = await tx.insert(missions).values({
       fuelPaid: 0, seasonId: out.seasonId, kind: 'return', ownerPlayerId: out.ownerPlayerId, originPlanetId: out.targetPlanetId, targetPlanetId: out.originPlanetId,
       fleet, loot: loot ? { alloy: loot.ALLOY, crystal: loot.CRYSTAL, deuterium: loot.DEUTERIUM } : null, damage: damage.length > 0 ? damage : null,
+      battleCapsules: hasCapsules ? capsules : null,
       tech: out.tech, distance: out.distance, pace: out.pace, departAt: at, arriveAt, parentMissionId: out.id,
     }).returning();
     if (!home) throw new Error('return flight insert returned nothing');
@@ -55,7 +64,15 @@ function store(doc: BaseDoc, loot: Resources): { doc: BaseDoc; landed: Resources
 }
 
 /** A fleet lands on its base. Returns what it brought that had room. */
-export async function landOnBase(tx: Tx, planetId: string, fleet: Fleet, damage: readonly HpDamageLot[] | null, loot: Resources | null, at: Date): Promise<Resources> {
+export async function landOnBase(
+  tx: Tx,
+  planetId: string,
+  fleet: Fleet,
+  damage: readonly HpDamageLot[] | null,
+  loot: Resources | null,
+  at: Date,
+  capsules?: CapsuleCounts | null,
+): Promise<Resources> {
   const [found] = await tx.select({ accountId: v2Bases.accountId }).from(v2Bases).where(eq(v2Bases.planetId, planetId));
   const [row] = found ? await lockBases(tx, [found.accountId]) : [];
   if (!row) throw new Error(`no base on ${planetId} to land on`);
@@ -64,7 +81,8 @@ export async function landOnBase(tx: Tx, planetId: string, fleet: Fleet, damage:
     const count = fleet[ship] ?? 0;
     return count > 0 ? [{ ship, count, damage: (damage ?? []).filter((lot) => lot.hull === ship) }] : [];
   });
-  const { doc, landed } = store(landFleet(settled, armyOf(settled, ships)), loot ?? { alloy: 0, crystal: 0, deuterium: 0 });
+  const withCaps = returnCapsules(landFleet(settled, armyOf(settled, ships)), capsules);
+  const { doc, landed } = store(withCaps, loot ?? { alloy: 0, crystal: 0, deuterium: 0 });
   await saveBase(tx, row, doc, at);
   const others: Fleet = Object.fromEntries(Object.entries(fleet).filter(([hull]) => !(SHIP_TYPES as readonly string[]).includes(hull)));
   if (fleetCount(others) > 0) await addUnits(tx, planetId, others);

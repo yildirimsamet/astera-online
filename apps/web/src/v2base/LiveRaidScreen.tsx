@@ -1,7 +1,8 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { ShipType } from '@astera/rules/base2d';
+import type { CapsuleType, ShipType } from '@astera/rules/base2d';
+import { splitCommands } from '@astera/rules/siege2d';
 import { ApiError } from '../api/client.js';
 import { useApi } from '../api/context.js';
 import { keys } from '../api/keys.js';
@@ -17,7 +18,7 @@ import { BattleHud } from './BattleHud.js';
 import type { SceneItem } from './baseView.js';
 import { roomOf } from './hudModel.js';
 import {
-  beginBattle, commitRefused, endBattle, scoutSession, selectShip, takeOutbox, trayOf, type LiveRaid,
+  beginBattle, capsuleTrayOf, commitRefused, endBattle, scoutSession, selectCapsule, selectShip, takeOutbox, trayOf, type LiveRaid,
 } from './liveRaid.js';
 import { fleetReport, outcomeOf } from './outcome.js';
 import { RaidEnd } from './RaidEnd.js';
@@ -76,7 +77,7 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
         refresh();
         return;
       }
-      live.current = scoutSession({ raidId: raid.id, layout: view.base.layout, fleet: raid.fleet ?? [], offer: view.base.loot, silenced: view.base.silenced });
+      live.current = scoutSession({ raidId: raid.id, layout: view.base.layout, fleet: raid.fleet ?? [], ...(raid.capsules ? { capsules: raid.capsules } : {}), offer: view.base.loot, silenced: view.base.silenced });
       const first = trayOf(live.current)[0];
       if (first) selectShip(live.current, first.ship);
       scoutAt.current = Date.now();
@@ -86,7 +87,7 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
       refresh();
       onDone();
     });
-  }, [api, raid.id, raid.fleet, t, refresh, onRefused, onDone]);
+  }, [api, raid.id, raid.fleet, raid.capsules, t, refresh, onRefused, onDone]);
 
   useEffect(() => {
     const timer = window.setInterval(() => { setClock(Date.now()); }, 500);
@@ -177,6 +178,7 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
   const score = s?.siege ? liveScore(s.siege) : null;
   const loot = !s || phase === 'RESULT' || phase === 'GONE' ? null : s.siege && s.loot ? liveLoot(s.siege, s.loot) : s.offer;
   const choose = (ship: ShipType) => { if (s) { selectShip(s, ship); redraw(); } };
+  const chooseCapsule = (capsule: CapsuleType) => { if (s) { selectCapsule(s, capsule); redraw(); } };
   const retreat = () => {
     api.v2AbortRaid(raid.id).catch((error: unknown) => { onRefused({ code: codeOf(error) }); }).finally(() => { refresh(); onDone(); });
   };
@@ -184,7 +186,7 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
   return (
     <div className="v2-base">
       <BaseScene items={items} motion={move} hands={{ tap: drop, stream: drop }}>
-        {s && ((phase === 'SCOUT' && s.selected !== null) || (open && red)) && <RedZone mask={s.mask} />}
+        {s && ((phase === 'SCOUT' && s.selected !== null) || (open && red && s.selectedCapsule === null)) && <RedZone mask={s.mask} />}
         {s && open && (
           <Suspense fallback={null}>
             <SiegeLayer motion={siegeMotion} live={s} onFrame={onFrame} />
@@ -192,7 +194,8 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
         )}
       </BaseScene>
       {s && open && (
-        <BattleHud tray={trayOf(s)} selected={s.selected} onSelect={choose} word={word}
+        <BattleHud tray={trayOf(s)} selected={s.selected} onSelect={choose}
+          capsules={capsuleTrayOf(s)} selectedCapsule={s.selectedCapsule} onSelectCapsule={chooseCapsule} word={word}
           clock={{ label: t(phase === 'SCOUT' ? 'base2.live.starts' : 'base2.live.ends'),
             value: phase === 'SCOUT' ? countdown(scoutLeft * 1000) : score ? countdown(score.secondsLeft * 1000) : '…' }}
           score={score} haul={loot ? { title: t(s.siege ? 'base2.live.loot' : 'base2.live.offer'), amounts: loot } : null}
@@ -201,7 +204,7 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
             : phase === 'LIVE' ? { label: t('base2.live.end'), ask: true, onOut: () => { void finish(); } } : null} />
       )}
       <ArrivalCurtain onReady={seen} />
-      {phase === 'RESULT' && result?.result && <RaidEnd outcome={outcomeOf(result.result)} trophies={raidShowsTrophies(raid)} fleet={s ? fleetReport(s.fleet, s.drops, result.result.survivors ?? s.fleet) : []}
+      {phase === 'RESULT' && result?.result && <RaidEnd outcome={outcomeOf(result.result)} trophies={raidShowsTrophies(raid)} fleet={s ? fleetReport(s.fleet, splitCommands(s.drops).ships, result.result.survivors ?? s.fleet) : []}
         room={room} homeMs={result.result.homeAt === undefined ? undefined : Math.max(0, Date.parse(result.result.homeAt) - serverNow())} onDone={onDone} />}
       {(phase === 'SETTLING' || phase === 'GONE' || (phase === 'RESULT' && !result?.result)) && (
         <div className="v2-base__card">

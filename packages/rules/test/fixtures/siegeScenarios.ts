@@ -1,5 +1,6 @@
+import type { CapsuleCounts } from '../../src/base2d/capsules.js';
 import type { ShipType } from '../../src/base2d/ships.js';
-import { sampleKm5Base, sampleKm5Garrisons, sampleShips, type DropCommand, type FleetShip, type SiegeLayoutItem } from '../../src/siege2d/index.js';
+import { sampleKm5Base, sampleKm5Garrisons, sampleShips, type CapsuleDrop, type DropCommand, type FleetShip, type SiegeLayoutItem } from '../../src/siege2d/index.js';
 
 /**
  * Fixed sieges for the golden hashes (siege2d-golden.test.ts) and the cross-engine tool
@@ -10,6 +11,8 @@ export interface SiegeScenario {
   garrisons: { buildingId: string; ships: FleetShip[] }[];
   fleet: FleetShip[];
   drops: DropCommand[];
+  capsules?: CapsuleCounts;
+  capsuleDrops?: CapsuleDrop[];
 }
 
 const ships = sampleShips;
@@ -37,6 +40,23 @@ export const SIEGE_SCENARIOS: Record<string, () => SiegeScenario> = {
       ...line('BOMBER', 2, 45, (i) => 20 + i, () => 41),
       ...line('ASSASSIN', 4, 120, () => 1, (i) => 14 + i * 4),
       ...line('SWARM', 4, 200, () => 40.8, (i) => 12 + i * 5),
+    ],
+  }),
+  capsulesRaid: () => ({
+    layout: sampleKm5Base(), garrisons: sampleKm5Garrisons(),
+    fleet: [...ships('SHIELD', 2, 4), ...ships('SNIPER', 2, 8), ...ships('SWARM', 2, 4)],
+    drops: [
+      ...line('SHIELD', 4, 0, () => 1, (i) => 17 + i * 2),
+      ...line('SNIPER', 8, 60, (i) => 12 + i * 2, () => 40.5),
+      ...line('SWARM', 4, 180, (i) => 14 + i * 3, () => 0.8),
+    ],
+    capsules: { RAGE: 1, MEND: 1, PLASMA: 1, BLIGHT: 1, BREAKER: 1 },
+    capsuleDrops: [
+      { tick: 30, capsule: 'BREAKER', x: 15.5, y: 20.5 },
+      { tick: 60, capsule: 'RAGE', x: 10, y: 20 },
+      { tick: 120, capsule: 'PLASMA', x: 19.5, y: 17.5 },
+      { tick: 150, capsule: 'BLIGHT', x: 11, y: 20 },
+      { tick: 210, capsule: 'MEND', x: 16, y: 20 },
     ],
   }),
 };

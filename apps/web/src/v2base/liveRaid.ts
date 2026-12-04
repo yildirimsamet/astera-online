@@ -1,7 +1,12 @@
-import { SHIP_TYPES, deployMask, type LootTable, type ShipType, type SiegeBoosts, type StoredResource } from '@astera/rules/base2d';
 import {
-  createSiege, queueDrops, stepSiege, surrender, validateDrops,
-  type DropCommand, type DropRefusal, type FleetShip, type SiegeLayoutItem, type SiegeState,
+  CAPSULE_TYPES, SHIP_TYPES, deployMask,
+  type CapsuleCounts, type CapsuleType, type LootTable, type ShipType, type SiegeBoosts, type StoredResource,
+} from '@astera/rules/base2d';
+import {
+  createSiege, isCapsuleDrop, queueCapsuleDrops, queueDrops, splitCommands, stepSiege, surrender,
+  validateCapsuleDrops, validateDrops,
+  type CapsuleDrop, type CapsuleDropRefusal, type DropCommand, type DropRefusal, type FleetShip,
+  type SiegeCommand, type SiegeLayoutItem, type SiegeState,
 } from '@astera/rules/siege2d';
 
 /**
@@ -18,11 +23,13 @@ export interface LiveRaid {
   layout: SiegeLayoutItem[];
   mask: Uint8Array;
   fleet: FleetShip[];
+  capsules: CapsuleCounts;
   siege: SiegeState | null;
-  drops: DropCommand[];
+  drops: SiegeCommand[];
   /** How many of `drops` the server has been sent. */
   sent: number;
   selected: ShipType | null;
+  selectedCapsule: CapsuleType | null;
   /** What the base holds to be taken: the whole of it while scouting, each building's share once committed. */
   offer: Record<StoredResource, number> | null;
   loot: LootTable | null;
@@ -35,39 +42,75 @@ export interface LiveRaid {
 /** At most a second of catch-up per call, so a stalled tab does not freeze the page on return. */
 const MAX_STEPS_PER_CALL = 30;
 
-export function scoutSession(input: { raidId: string; layout: SiegeLayoutItem[]; fleet: FleetShip[]; offer?: Record<StoredResource, number>; silenced?: boolean }): LiveRaid {
+export function scoutSession(input: {
+  raidId: string;
+  layout: SiegeLayoutItem[];
+  fleet: FleetShip[];
+  capsules?: CapsuleCounts;
+  offer?: Record<StoredResource, number>;
+  silenced?: boolean;
+}): LiveRaid {
   return {
     raidId: input.raidId, phase: 'SCOUT', layout: input.layout, mask: deployMask(input.layout), fleet: input.fleet.map((f) => ({ ...f })),
-    siege: null, drops: [], sent: 0, selected: null, carry: 0, offer: input.offer ?? null, loot: null, silenced: input.silenced ?? false,
+    capsules: { ...input.capsules },
+    siege: null, drops: [], sent: 0, selected: null, selectedCapsule: null, carry: 0, offer: input.offer ?? null, loot: null, silenced: input.silenced ?? false,
   };
 }
 
 export function trayOf(s: LiveRaid): { ship: ShipType; left: number; level: number }[] {
+  const { ships } = splitCommands(s.drops);
   return SHIP_TYPES.flatMap((ship) => {
     const all = s.fleet.filter((f) => f.ship === ship);
     if (all.length === 0) return [];
-    const used = s.drops.filter((d) => d.ship === ship).length;
+    const used = ships.filter((d) => d.ship === ship).length;
     return [{ ship, left: all.length - used, level: all[Math.min(used, all.length - 1)]!.level }];
+  });
+}
+
+export function capsuleTrayOf(s: LiveRaid): { capsule: CapsuleType; left: number }[] {
+  const { capsules } = splitCommands(s.drops);
+  return CAPSULE_TYPES.flatMap((capsule) => {
+    const total = s.capsules[capsule] ?? 0;
+    if (total <= 0) return [];
+    const used = capsules.filter((d) => d.capsule === capsule).length;
+    return [{ capsule, left: Math.max(0, total - used) }];
   });
 }
 
 export function selectShip(s: LiveRaid, ship: ShipType): void {
   s.selected = ship;
+  s.selectedCapsule = null;
+}
+
+export function selectCapsule(s: LiveRaid, capsule: CapsuleType): void {
+  s.selectedCapsule = capsule;
+  s.selected = null;
 }
 
 export type DropAnswer =
-  | { ok: true; commit?: DropCommand }
-  | { ok: false; code: DropRefusal | 'NO_SHIP_CHOSEN' | 'FINISHED' };
+  | { ok: true; commit?: DropCommand; capsule?: CapsuleDrop }
+  | { ok: false; code: DropRefusal | CapsuleDropRefusal | 'NO_SHIP_CHOSEN' | 'FINISHED' };
 
 /**
- * Drop the chosen ship at a field point (tiles). While scouting it is the commit, sent at once; while the server
- * answers, ships keep coming down and fight from the battle's start.
+ * Drop the chosen ship or capsule at a field point (tiles). A ship drop while scouting is the commit;
+ * a capsule drop is allowed anywhere on the field (no red zone) only after the first ship has dropped.
  */
 export function dropAt(s: LiveRaid, x: number, y: number): DropAnswer {
   if (s.phase === 'OVER' || s.siege?.finished) return { ok: false, code: 'FINISHED' };
+  const { ships, capsules } = splitCommands(s.drops);
+  if (s.selectedCapsule !== null) {
+    const firstShipTick = ships[0]?.tick ?? null;
+    if (s.phase === 'SCOUT' || firstShipTick === null) return { ok: false, code: 'NOT_COMMITTED' };
+    const cmd: CapsuleDrop = { tick: s.siege?.tick ?? firstShipTick, capsule: s.selectedCapsule, x, y };
+    const checked = validateCapsuleDrops([...capsules, cmd], s.capsules, firstShipTick);
+    if (!checked.ok) return { ok: false, code: checked.code };
+    s.drops.push(cmd);
+    if (s.siege) queueCapsuleDrops(s.siege, [cmd]);
+    return { ok: true, capsule: cmd };
+  }
   if (!s.selected) return { ok: false, code: 'NO_SHIP_CHOSEN' };
   const cmd: DropCommand = { tick: s.siege?.tick ?? 0, ship: s.selected, x, y };
-  const checked = validateDrops([...s.drops, cmd], s.fleet, s.mask);
+  const checked = validateDrops([...ships, cmd], s.fleet, s.mask);
   if (!checked.ok) return { ok: false, code: checked.code };
   s.drops.push(cmd);
   if (s.phase === 'SCOUT') {
@@ -94,17 +137,24 @@ export function beginBattle(s: LiveRaid, battle: { seed: number; layout: SiegeLa
   s.mask = deployMask(battle.layout);
   s.siege = createSiege({ layout: battle.layout, seed: battle.seed, reserve: s.fleet.length, garrisons: battle.garrisons, silenced: s.silenced, ...(battle.boosts ? { boosts: battle.boosts } : {}) });
   // One put down while the base's hidden guns were still unseen may stand on their ground: it goes back to the tray.
-  let checked = validateDrops(s.drops, s.fleet, s.mask);
+  let parts = splitCommands(s.drops);
+  let checked = validateDrops(parts.ships, s.fleet, s.mask);
   while (!checked.ok) {
-    s.drops.splice(checked.index, 1);
-    checked = validateDrops(s.drops, s.fleet, s.mask);
+    const badShip = parts.ships[checked.index];
+    const at = s.drops.findIndex((d) => d === badShip);
+    if (at >= 0) s.drops.splice(at, 1);
+    parts = splitCommands(s.drops);
+    checked = validateDrops(parts.ships, s.fleet, s.mask);
   }
   queueDrops(s.siege, checked.drops);
+  const checkedCaps = validateCapsuleDrops(parts.capsules, s.capsules, checked.drops[0]?.tick ?? null);
+  if (checkedCaps.ok) queueCapsuleDrops(s.siege, checkedCaps.drops);
+  else s.drops = s.drops.filter((d) => !isCapsuleDrop(d));
   s.phase = 'LIVE';
 }
 
 /** Drops the server has not been sent yet; they count as sent from here. */
-export function takeOutbox(s: LiveRaid): DropCommand[] {
+export function takeOutbox(s: LiveRaid): SiegeCommand[] {
   const out = s.drops.slice(s.sent);
   s.sent = s.drops.length;
   return out;
@@ -132,7 +182,7 @@ const ended = (siege: SiegeState): boolean => siege.finished;
  * The end: what to tell the server. A battle that played itself out ends where the server's own run
  * will; one the attacker stops ends at this tick (surrender).
  */
-export function endBattle(s: LiveRaid): { drops: DropCommand[]; endTick?: number } {
+export function endBattle(s: LiveRaid): { drops: SiegeCommand[]; endTick?: number } {
   const siege = s.siege;
   const drops = takeOutbox(s);
   s.phase = 'OVER';

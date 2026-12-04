@@ -51,11 +51,12 @@ const PIRATE_OUTPOST: LayoutItem[] = [
   ...[0, 1, 2, 3].map((i): LayoutItem => ({ id: `p-w${String(i)}`, kind: 'WALL', type: 'ENERGY_WALL', x: 18 + i, y: 28, level: 1 })),
 ];
 export const PRACTICE_FLEET: FleetShip[] = sampleShips('SWARM', 1, 5);
+export const PRACTICE_CAPSULES = { RAGE: 1, MEND: 1, PLASMA: 1 } as const;
 const PRACTICE_SEED = 1;
 
 /** The practice raid: the outpost in full sight, the battle ready for the first drop, nothing sent to the server. */
 export function practiceSession(): LiveRaid {
-  const s = scoutSession({ raidId: 'practice', layout: PIRATE_OUTPOST, fleet: PRACTICE_FLEET });
+  const s = scoutSession({ raidId: 'practice', layout: PIRATE_OUTPOST, fleet: PRACTICE_FLEET, capsules: PRACTICE_CAPSULES });
   beginBattle(s, { seed: PRACTICE_SEED, layout: PIRATE_OUTPOST, garrisons: [] });
   return s;
 }

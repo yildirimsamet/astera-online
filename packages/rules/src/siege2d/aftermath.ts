@@ -1,3 +1,4 @@
+import { CAPSULE_TYPES, type CapsuleCounts } from '../base2d/capsules.js';
 import type { DropCommand, FleetShip } from './drops.js';
 import type { SiegeResult } from './result.js';
 import type { SiegeState } from './types.js';
@@ -35,4 +36,15 @@ export function garrisonsAfter(state: SiegeState, result: SiegeResult): { buildi
       return o?.alive ? [{ ...ship, hpLost: o.hpLost }] : [];
     }),
   }));
+}
+
+/** Unused capsules returning home with the fleet (brought minus landed). */
+export function capsulesAfter(brought: CapsuleCounts | null | undefined, used: CapsuleCounts | null | undefined): CapsuleCounts {
+  const out: CapsuleCounts = {};
+  if (!brought) return out;
+  for (const type of CAPSULE_TYPES) {
+    const left = Math.max(0, (brought[type] ?? 0) - (used?.[type] ?? 0));
+    if (left > 0) out[type] = left;
+  }
+  return out;
 }

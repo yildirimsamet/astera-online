@@ -2,12 +2,12 @@ import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { HULLS, fleetCount, hullFuelRate, partitionCombatFleet, type Fleet, type MissionPace, type Vec3 } from '@astera/rules';
-import { ORBIT_MS, SHIP_TYPES, settleDoc } from '@astera/rules/base2d';
+import { CAPSULE_TYPES, ORBIT_MS, SHIP_TYPES, capsulesCount, settleDoc, type CapsuleCounts } from '@astera/rules/base2d';
 import { useApi } from '../api/context.js';
 import { keys } from '../api/keys.js';
 import type { PlanetView } from '../api/schemas.js';
 import { useLaunch } from '../api/queries.js';
-import { EmptyState, GameHold, Glyph, InfoPeek, UnitCard } from '../game-ui/index.js';
+import { EmptyState, GameHold, Glyph, InfoPeek, SectionTag, UnitCard } from '../game-ui/index.js';
 import { serverNow } from '../lib/clock.js';
 import { compact, decimal } from '../lib/format.js';
 import { flightModifiers } from '../lib/navigation.js';
@@ -17,7 +17,7 @@ import { SpendBar } from '../ui/SpendBar.js';
 import { describe, useToast } from '../ui/Toast.js';
 import { Figure, Figures } from '../v2/kit/Figure.js';
 import { Sheet } from '../v2/kit/Sheet.js';
-import { itemArt } from './art.js';
+import { capsuleArt, itemArt } from './art.js';
 import { shipArt } from './kitModels.js';
 import { baseLaunchPlan, wholeFleet } from './launchPlan.js';
 
@@ -39,9 +39,13 @@ export function BaseLaunchSheet({ planet, target, title, neutral = false, onLaun
   const api = useApi();
   const launch = useLaunch();
   const base = useQuery({ queryKey: keys.v2Base, queryFn: () => api.v2Base() }).data;
-  const techs = base ? settleDoc(base.doc, Math.max(serverNow(), base.doc.econ.settledAt)).techs : undefined;
+  const settled = base ? settleDoc(base.doc, Math.max(serverNow(), base.doc.econ.settledAt)) : undefined;
+  const techs = settled?.techs;
+  const readyCapsules = settled?.capsules ?? {};
+  const capsuleTypes = CAPSULE_TYPES.filter((c) => (readyCapsules[c] ?? 0) > 0);
   const ready = planet.fleetCombatReady ?? partitionCombatFleet(planet.fleet, planet.fleetDamage).eligible;
   const [sending, setSending] = useState<Fleet>(() => wholeFleet(ready));
+  const [chosenCapsules, setChosenCapsules] = useState<CapsuleCounts>({});
   const [wanted, setWanted] = useState<MissionPace>(1);
   const mods = useMemo(() => flightModifiers(planet), [planet]);
   const plan = baseLaunchPlan(
@@ -54,7 +58,16 @@ export function BaseLaunchSheet({ planet, target, title, neutral = false, onLaun
   const flying = plan.minutes > 0;
   const at = (minutes: number) => clockTime(new Date(serverNow() + minutes * 60_000));
   const commit = () => {
-    launch.mutate({ targetPlanetId: target.id, fleet: sending, pace: plan.pace, ...(planet.honorBenefits ? { expectedHonorTier: planet.honorBenefits.tier } : {}) }, {
+    const caps: CapsuleCounts = {};
+    for (const c of capsuleTypes) {
+      const n = Math.min(readyCapsules[c] ?? 0, chosenCapsules[c] ?? 0);
+      if (n > 0) caps[c] = n;
+    }
+    launch.mutate({
+      targetPlanetId: target.id, fleet: sending, pace: plan.pace,
+      ...(capsulesCount(caps) > 0 ? { capsules: caps } : {}),
+      ...(planet.honorBenefits ? { expectedHonorTier: planet.honorBenefits.tier } : {}),
+    }, {
       onSuccess: () => { say(t('base2.launch.sent', { time: duration(plan.minutes) })); onLaunched(); },
       onError: (error) => { say(describe(error), 'error'); },
     });
@@ -84,6 +97,18 @@ export function BaseLaunchSheet({ planet, target, title, neutral = false, onLaun
                   { id: 'fuel', glyph: 'fuel', label: t('action.statFuelPer'), value: decimal(hullFuelRate(s)) },
                 ]} />
             ))}
+          </div>
+        )}
+        {capsuleTypes.length > 0 && (
+          <div className="grid gap-2">
+            <SectionTag>{t('base2.army.tabs.CAPSULES')}</SectionTag>
+            <div className="gk-unitgrid">
+              {capsuleTypes.map((c) => (
+                <UnitCard key={c} name={t(`base2.capsules.items.${c}.name`)} art={capsuleArt(c)}
+                  home={readyCapsules[c] ?? 0} chosen={Math.min(readyCapsules[c] ?? 0, chosenCapsules[c] ?? 0)}
+                  onChange={(n) => { setChosenCapsules((was) => ({ ...was, [c]: n })); }} />
+              ))}
+            </div>
           </div>
         )}
         <PaceRow paces={plan.paces} pace={plan.pace} onChange={setWanted}

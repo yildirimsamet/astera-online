@@ -5,6 +5,7 @@ import { speedUpGems } from './gems.js';
 import type { BaseBuildingType } from './grid.js';
 import type { BaseState, StoredResource } from './settle.js';
 import { TECH_EFFECT, hasTech, hasTechId, techSpec, type TechId } from './tech.js';
+import { settleCapsules } from './capsules.js';
 import type { ArmyShip, BaseDoc } from './doc.js';
 
 /**
@@ -179,5 +180,5 @@ export function settleArmy(doc: BaseDoc, now: number): BaseDoc {
     d = { ...d, [line]: (d[line] ?? []).filter((q) => q.readyAt > now), army: [...d.army, ...ready.map((q) => ({ ship: q.ship, level: researchLevel(dd, q.ship), hpLost: 0 }))] };
   }
   if (d.repair && d.repair.endsAt <= now) d = { ...d, army: [...d.army, ...d.repair.ships.map((s) => ({ ...s, hpLost: 0 }))], repair: null };
-  return d;
+  return settleCapsules(d, now);
 }

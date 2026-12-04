@@ -18802,6 +18802,10 @@ html[data-hud-stage="2"] [data-dock] {
 .gk-troop__count { position: absolute; top: 1px; left: 4px; z-index: 1; font-size: var(--gk-t-lead); -webkit-text-stroke: 3px var(--gk-outline); paint-order: stroke fill; }
 .gk-troop__level { position: absolute; right: 3px; bottom: 17px; min-width: 15px; padding: 0 3px; border: 1px solid var(--gk-metal-edge); border-radius: var(--gk-r-sm); font-size: var(--gk-t-floor); font-weight: 800; line-height: 14px; text-align: center; background: var(--gk-deep); }
 .gk-troop__name { padding: 1px 2px 2px; overflow: hidden; font-size: var(--gk-t-floor); font-weight: 700; text-align: center; text-overflow: ellipsis; white-space: nowrap; background: var(--gk-scrim); }
+.gk-troop--round { width: 66px; height: 66px; align-self: center; border-width: 2px; border-radius: 50%; }
+.gk-troop--round .gk-troop__art { width: 34px; height: 34px; margin-top: 8px; }
+.gk-troop--round .gk-troop__count { top: 2px; left: 50%; transform: translateX(-50%); }
+.gk-troop--round .gk-troop__name { padding: 1px 6px 3px; }
 
 .gk-score { display: grid; justify-items: center; min-width: 92px; padding: 3px 9px 6px; border: 1px solid var(--gk-metal-edge); border-radius: var(--gk-r-lg); color: var(--gk-ink); background: var(--gk-scrim); }
 .gk-score__caption { font-size: var(--gk-t-floor); color: var(--gk-ink-2); }

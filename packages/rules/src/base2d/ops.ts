@@ -1,6 +1,7 @@
 import { buyDock, clearObstacle, econWithTech, moveItem, moveMany, placeNew, type BaseDoc } from './doc.js';
 import { gateLimit, type BaseItemType, type LayoutError } from './grid.js';
 import { cancelTraining, finishResearchNow, rebuildShips, startRepair, startResearch, startTechResearch, trainShips } from './army.js';
+import { cancelCapsule, makeCapsule, type CapsuleType } from './capsules.js';
 import { collect, commandCenterLevel, finishNow, startUpgrade } from './settle.js';
 import type { ShipType } from './ships.js';
 import type { StoredResource } from './settle.js';
@@ -31,7 +32,9 @@ export type BaseCommand =
   | { kind: 'RESEARCH_TECH'; tech: TechId }
   | { kind: 'FINISH_RESEARCH' }
   | { kind: 'REPAIR' }
-  | { kind: 'REBUILD'; ship: ShipType; count: number };
+  | { kind: 'REBUILD'; ship: ShipType; count: number }
+  | { kind: 'MAKE_CAPSULE'; capsule: CapsuleType }
+  | { kind: 'CANCEL_CAPSULE'; index: number };
 
 export type CommandResult = { ok: true; doc: BaseDoc } | { ok: false; code: string; params?: Record<string, string | number> };
 
@@ -124,5 +127,12 @@ export function applyCommand(doc: BaseDoc, cmd: BaseCommand, now: number): Comma
       return startRepair(doc, now);
     case 'REBUILD':
       return rebuildShips(doc, cmd.ship, cmd.count, now);
+    case 'MAKE_CAPSULE': {
+      const r = makeCapsule(doc, cmd.capsule, now);
+      if (r.ok) return r;
+      return r.code === 'LOCKED' ? { ok: false, code: r.code, params: { level: r.level } } : r;
+    }
+    case 'CANCEL_CAPSULE':
+      return cancelCapsule(doc, cmd.index, now);
   }
 }

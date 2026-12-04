@@ -1,13 +1,13 @@
 import { Suspense, useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { fleetAfter, siegeResult } from '@astera/rules/siege2d';
+import { fleetAfter, siegeResult, splitCommands } from '@astera/rules/siege2d';
 import { ArrivalCurtain } from './sceneReady.js';
 import { playSound } from '../lib/sound.js';
 import { countdown } from '../lib/time.js';
 import { BaseScene } from './BaseScene.js';
 import { BattleHud } from './BattleHud.js';
 import type { SceneItem } from './baseView.js';
-import { endBattle, selectShip, trayOf, type LiveRaid } from './liveRaid.js';
+import { capsuleTrayOf, endBattle, selectCapsule, selectShip, trayOf, type LiveRaid } from './liveRaid.js';
 import { RedZone } from './FlatMarks.js';
 import { SiegeLayer } from './SiegeLayer.js';
 import { useDrops } from './useDrops.js';
@@ -49,7 +49,7 @@ export function PracticeRaidScreen({ session = practiceSession, onDone }: { sess
   return (
     <div className="v2-base">
       <BaseScene items={items} motion={move} hands={{ tap: drop, stream: drop }}>
-        {!over && ((!begun && live.selected !== null) || red) && <RedZone mask={live.mask} />}
+        {!over && ((!begun && live.selected !== null) || (red && live.selectedCapsule === null)) && <RedZone mask={live.mask} />}
         {!over && (
           <Suspense fallback={null}>
             <SiegeLayer motion={siegeMotion} live={live} onFrame={onFrame} />
@@ -57,7 +57,9 @@ export function PracticeRaidScreen({ session = practiceSession, onDone }: { sess
         )}
       </BaseScene>
       {!over && (
-        <BattleHud tray={trayOf(live)} selected={live.selected} onSelect={(ship) => { selectShip(live, ship); setFrame((n) => n + 1); }} word={word}
+        <BattleHud tray={trayOf(live)} selected={live.selected} onSelect={(ship) => { selectShip(live, ship); setFrame((n) => n + 1); }}
+          capsules={capsuleTrayOf(live)} selectedCapsule={live.selectedCapsule} onSelectCapsule={(capsule) => { selectCapsule(live, capsule); setFrame((n) => n + 1); }}
+          word={word}
           clock={score ? { label: t('base2.live.ends'), value: countdown(score.secondsLeft * 1000) } : null}
           score={score} haul={null} hint={null}
           out={begun ? { label: t('base2.live.end'), ask: true, onOut: () => { endBattle(live); setOver(true); } }
@@ -66,7 +68,7 @@ export function PracticeRaidScreen({ session = practiceSession, onDone }: { sess
       <ArrivalCurtain />
       {over && (
         <RaidEnd outcome={outcomeOf({ stars: score?.stars ?? 0, percent: score?.percent ?? 0 })} trophies={false}
-          fleet={siege ? fleetReport(live.fleet, live.drops, fleetAfter(live.fleet, live.drops, siegeResult(siege))) : []} onDone={onDone} />
+          fleet={siege ? fleetReport(live.fleet, splitCommands(live.drops).ships, fleetAfter(live.fleet, splitCommands(live.drops).ships, siegeResult(siege))) : []} onDone={onDone} />
       )}
     </div>
   );

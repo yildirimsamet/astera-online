@@ -1935,7 +1935,7 @@ async function settleReturn(
     radiationAt: mission.arriveAt,
   });
 
-  const landedLoot = onBase ? await landOnBase(tx, destinationPlanetId, returning, flown.damage, carried.loot, at)
+  const landedLoot = onBase ? await landOnBase(tx, destinationPlanetId, returning, flown.damage, carried.loot, at, flown.battleCapsules)
     : carried.loot ? await allocateClanLoot(tx, { ...flown, loot: carried.loot }, at) : null;
   /**
    * AND THE WRECK THE COLLECTORS LIFTED, WHOLE. D200.

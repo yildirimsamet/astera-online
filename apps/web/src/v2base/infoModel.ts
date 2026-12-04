@@ -4,7 +4,7 @@ import { full } from '../lib/format.js';
 import { RESOURCE_ART } from '../ui/assets.js';
 import { PROBE_DEFENCE, radarRange, radarRevealsOrigin, radarRevealsSize } from '@astera/rules';
 import {
-  ASTERA_BUILDINGS, COC_BUILDINGS, COC_TRAPS, buildingStorage, collectorPerHour, collectorResource, isAsteraBuilding,
+  ASTERA_BUILDINGS, COC_BUILDINGS, COC_TRAPS, buildingStorage, capsuleSlots, collectorPerHour, collectorResource, isAsteraBuilding,
   isBaseItemType, isTrap, levelsOf, limitAt, miningDockCraft, miningDockDerrick, needsFor, rampCharges, repairSpeed,
   weaponsOf, type BaseItemType, type StoredResource, type TechId,
 } from '@astera/rules/base2d';
@@ -14,7 +14,7 @@ import {
  * (`next` null: nothing changes, or there is no next level), and what a Command Center level unlocks.
  * Distances are in tiles.
  */
-export type StatId = 'hp' | 'dps' | 'damage' | 'range' | 'deadZone' | 'splash' | 'perHour' | 'holds' | 'housing' | 'radarRange' | 'charges' | 'refill' | 'miners' | 'mendSpeed' | `storage.${StoredResource}`;
+export type StatId = 'hp' | 'dps' | 'damage' | 'range' | 'deadZone' | 'splash' | 'perHour' | 'holds' | 'housing' | 'radarRange' | 'charges' | 'refill' | 'miners' | 'mendSpeed' | 'capsuleSlots' | `storage.${StoredResource}`;
 /** `max`: at the last level, for the bar it is drawn on. */
 export interface Stat { id: StatId; now: number; next: number | null; max: number; resource?: StoredResource }
 /** A line of what a level does that is not a number; `level`: the level that brings it, when this one has not yet. */
@@ -91,6 +91,9 @@ export function infoOf(type: BaseItemType, level: number, techs?: readonly TechI
       if (now.deathStars > was.deathStars) notes.push({ key: now.deathStars > 1 ? 'secondStar' : 'makesStar', ...at });
     });
   }
+  if (type === 'CAPSULE_LAB') {
+    add('capsuleSlots', capsuleSlots(level), next ? capsuleSlots(level + 1) : undefined, capsuleSlots(top));
+  }
   const unlocks = type === 'COMMAND_CENTER' && next
     ? Object.keys({ ...COC_BUILDINGS, ...COC_TRAPS, ...ASTERA_BUILDINGS }).filter(isBaseItemType)
       .flatMap((t) => { const more = limitAt(t, level + 1) - limitAt(t, level); return more > 0 ? [{ type: t, more }] : []; })
@@ -99,7 +102,7 @@ export function infoOf(type: BaseItemType, level: number, techs?: readonly TechI
 }
 
 /** The number a building is raised for, in order: what it makes, keeps, houses, hurts, then how much it takes. */
-const HEADLINE: readonly StatId[] = ['perHour', 'storage.ALLOY', 'storage.CRYSTAL', 'storage.DEUTERIUM', 'housing', 'miners', 'mendSpeed', 'dps', 'damage', 'hp'];
+const HEADLINE: readonly StatId[] = ['perHour', 'storage.ALLOY', 'storage.CRYSTAL', 'storage.DEUTERIUM', 'housing', 'capsuleSlots', 'miners', 'mendSpeed', 'dps', 'damage', 'hp'];
 
 /** The card's one line: that number now and at the next level; null when the next level changes none of them. */
 export function headlineOf(type: BaseItemType, level: number, techs?: readonly TechId[]): Stat | null {
@@ -112,7 +115,7 @@ export function headlineOf(type: BaseItemType, level: number, techs?: readonly T
 }
 
 /** The mark a number wears when it is not a resource's. */
-export const STAT_GLYPH: Partial<Record<StatId, GlyphId>> = { hp: 'shield', dps: 'attack', damage: 'attack', range: 'target', deadZone: 'target', splash: 'target', housing: 'bay', radarRange: 'eye', charges: 'target', refill: 'clock', miners: 'bay', mendSpeed: 'repair' };
+export const STAT_GLYPH: Partial<Record<StatId, GlyphId>> = { hp: 'shield', dps: 'attack', damage: 'attack', range: 'target', deadZone: 'target', splash: 'target', housing: 'bay', capsuleSlots: 'bay', radarRange: 'eye', charges: 'target', refill: 'clock', miners: 'bay', mendSpeed: 'repair' };
 const TILES: readonly StatId[] = ['range', 'deadZone', 'splash'];
 
 /** A number as a player reads it: distances in tiles. */

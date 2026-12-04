@@ -47,6 +47,7 @@ const MAST = 1.35;
 export interface Look { sheet: string; frame: string; flip: boolean; scale: number }
 
 const DIRS = ['D', 'DL', 'L', 'UL', 'U'] as const;
+const SPRITE_ALIAS: Partial<Record<string, string>> = { CAPSULE_LAB: 'WEAPONS_WORKSHOP' };
 const fillName = (fill: number): string => (fill >= 0.85 ? 'FULL' : fill >= 0.2 ? 'HALF' : 'EMPTY');
 
 /** The painting a thing shows; null while it has none. */
@@ -59,11 +60,12 @@ export function lookOf(item: SceneItem, live: Live = {}): Look | null {
     return sheetOf('TRAPS') && { sheet: 'TRAPS', frame: item.ruin ? 'SPENT' : item.type, flip: false, scale: item.size };
   }
   if (live.site && sheetOf('SITE')) return { sheet: 'SITE', frame: live.site, flip: false, scale: item.size / SITE_SIZE };
-  const sheet = sheetOf(item.type);
+  const sheetName = SPRITE_ALIAS[item.type] ?? item.type;
+  const sheet = sheetOf(sheetName);
   if (!sheet) return null;
-  const look = (frame: string, flip = false): Look => ({ sheet: item.type, frame, flip, scale: item.type === 'ENERGY_WALL' && !item.ruin ? MAST : 1 });
+  const look = (frame: string, flip = false): Look => ({ sheet: sheetName, frame, flip, scale: item.type === 'ENERGY_WALL' && !item.ruin ? MAST : 1 });
   if (item.ruin) return look('RUIN');
-  const tier = `T${String(tierOf(item.type, item.level))}`;
+  const tier = `T${String(tierOf(sheetName, item.level))}`;
   if (item.type === 'BUILDER_DOCK') return look(live.away ? 'AWAY' : 'HOME');
   if (Object.hasOwn(sheet.frames, `${tier}_EMPTY`)) return look(`${tier}_${fillName(live.fill ?? 0)}`);
   const dirs = DIRS.filter((d) => Object.hasOwn(sheet.frames, `${tier}_${d}`));

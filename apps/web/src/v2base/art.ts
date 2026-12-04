@@ -1,8 +1,22 @@
-import { isBaseItemType, isTrap } from '@astera/rules/base2d';
+import { isBaseItemType, isTrap, type CapsuleType } from '@astera/rules/base2d';
 import { sheetOf, tierOf } from './spriteModel.js';
+
+/** Temporary art aliases for buildings waiting for their own paintings (G7: Capsule Lab uses Weapons Workshop). */
+const ART_ALIAS: Partial<Record<string, string>> = { CAPSULE_LAB: 'WEAPONS_WORKSHOP' };
 
 /** A thing's picture for the shop, the cards and the lists, at the look it wears at `level`. */
 export function itemArt(type: string, level: number): string {
-  const tiered = isBaseItemType(type) && !isTrap(type) && sheetOf(type) !== null;
-  return `/assets/v2base/icons/${tiered ? `${type}_${String(tierOf(type, level))}` : type}.webp`;
+  const src = ART_ALIAS[type] ?? type;
+  const tiered = isBaseItemType(src) && !isTrap(src) && sheetOf(src) !== null;
+  return `/assets/v2base/icons/${tiered ? `${src}_${String(tierOf(src, level))}` : src}.webp`;
 }
+
+/** Crisp accent colour and icon for each battle capsule (no soft glow). */
+export const CAPSULE_ART: Readonly<Record<CapsuleType, { art: string; color: string }>> = {
+  RAGE: { art: '/assets/v2base/ui/attack.webp', color: '#e0367a' },
+  MEND: { art: '/assets/v2base/ui/repair.webp', color: '#3ce67a' },
+  PLASMA: { art: '/assets/v2base/ui/weapons.webp', color: '#58d8ff' },
+  BLIGHT: { art: '/assets/ui/icons/capsule-veil.webp', color: '#a6d82a' },
+  BREAKER: { art: '/assets/v2base/ui/ramp.webp', color: '#f5a623' },
+};
+export const capsuleArt = (capsule: CapsuleType): string => CAPSULE_ART[capsule].art;

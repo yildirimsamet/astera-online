@@ -10,6 +10,7 @@ import { Fleet, type FleetHandle } from './Fleet.js';
 import { KIT_OBSTACLES } from './kitModels.js';
 import { Crowd, SHIP_BODY, type CrowdBlock } from './crowd.js';
 import { SiegeFx, type FxHandle } from './SiegeFx.js';
+import { CapsuleZones } from './CapsuleZones.js';
 import { LANDING_S, motesOf, shakeOf, SHIP_H } from './siegeFx.js';
 import { Headings, SiegeWatcher, buildingBars, incomingSprites, unitSprites, type SiegeMoment, type SiegeMotion, type UnitSprite } from './siegeView.js';
 import { useKitMesh } from './useKitMesh.js';
@@ -226,6 +227,7 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame }: {
       <Exhaust ref={exhaust} />
       <Fleet ref={fleet} />
       <Chunks ref={chunks} />
+      <CapsuleZones live={live} />
       <SiegeFx ref={fx} />
     </>
   );

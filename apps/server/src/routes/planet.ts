@@ -12,6 +12,7 @@ import {
   type HullId,
   BOOST_PACES,
 } from '@astera/rules';
+import { CAPSULE_TYPES } from '@astera/rules/base2d';
 import { and, eq } from 'drizzle-orm';
 import { planets, players } from '../db/schema.js';
 import { startFaultRepair } from '../services/faultRepair.js';
@@ -90,9 +91,11 @@ const RESEARCH = zodEnum(RESEARCH_PROJECT_IDS);
 
 /** Sentez capsules pressed onto a launch (plan 2026-11-24 §3.5); the service checks which may ride. */
 const CAPSULES = z.array(z.enum(CAPSULE_IDS)).max(CAPSULE_IDS.length);
+/** v2 battle capsules carried with a raid fleet (G7): counts per type. */
+const BATTLE_CAPSULES = z.record(z.enum(CAPSULE_TYPES), z.number().int().min(0).max(100));
 
 const launchBody = z.object({
-  capsules: CAPSULES.optional(),
+  capsules: z.union([CAPSULES, BATTLE_CAPSULES]).optional(),
   originPlanetId: z.string().uuid().optional(),
   targetPlanetId: z.string().uuid(),
   /** Ay S2/S6: the planet or its moon. Omitted is the planet, as every launch before moons. */
@@ -497,8 +500,9 @@ export function registerPlanetRoutes(app: FastifyInstance): void {
       body.admiral ?? false,
       body.targetBody ?? 'PLANET',
       body.originBody ?? 'PLANET',
-      body.capsules ?? [],
+      Array.isArray(body.capsules) ? body.capsules : [],
       body.expectedHonorTier,
+      body.capsules && !Array.isArray(body.capsules) ? body.capsules : undefined,
     );
   });
 

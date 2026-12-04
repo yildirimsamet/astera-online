@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { deployMask, validateLayout } from '../src/base2d/grid.js';
-import { createSiege, hashSiege, queueDrops, siegeResult, stepSiege, validateDrops } from '../src/siege2d/index.js';
+import { createSiege, hashSiege, queueCapsuleDrops, queueDrops, siegeResult, stepSiege, validateCapsuleDrops, validateDrops } from '../src/siege2d/index.js';
 import { SIEGE_SCENARIOS } from './fixtures/siegeScenarios.js';
 
 /**
@@ -11,6 +11,7 @@ import { SIEGE_SCENARIOS } from './fixtures/siegeScenarios.js';
 const GOLDEN: Record<string, string> = {
   km5Mixed: '21610978@5324 100% 3★',
   specialsRaid: '5ee19e39@1647 100% 3★',
+  capsulesRaid: '77859f03@5400 38% 0★',
 };
 
 describe('siege2d golden sieges', () => {
@@ -22,6 +23,11 @@ describe('siege2d golden sieges', () => {
       if (!drops.ok) throw new Error(`${drops.code} at ${String(drops.index)}`);
       const s = createSiege({ layout: sc.layout, garrisons: sc.garrisons, seed: 7, reserve: drops.drops.length });
       queueDrops(s, drops.drops);
+      if (sc.capsuleDrops && sc.capsuleDrops.length > 0) {
+        const capDrops = validateCapsuleDrops(sc.capsuleDrops, sc.capsules ?? {}, drops.drops[0]?.tick ?? null);
+        if (!capDrops.ok) throw new Error(`${capDrops.code} at ${String(capDrops.index)}`);
+        queueCapsuleDrops(s, capDrops.drops);
+      }
       while (!s.finished) stepSiege(s);
       const r = siegeResult(s);
       expect(`${hashSiege(s)}@${String(s.tick)} ${String(r.percent)}% ${String(r.stars)}★`).toBe(GOLDEN[name]);
