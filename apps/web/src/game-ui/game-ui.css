@@ -19520,6 +19520,26 @@ html[data-hud-stage="2"] [data-dock] {
 /* no groove against the open place's own inset */
 .gk-skin .gk-nav:not([data-bar]) .gk-nav__item[aria-current='page']::before,
 .gk-skin .gk-nav:not([data-bar]) .gk-nav__item[aria-current='page'] + .gk-nav__item::before { content: none; }
+/* every place's art at full colour on a crisp dark outline, standing in an engraved hex socket cut into the
+   plate (owner 2026-12-05, U5.2: "sönük, kontrast yok"); the open place keeps its own inset instead */
+.gk-skin .gk-nav:not([data-bar]) .gk-nav__pic { isolation: isolate; }
+.gk-skin .gk-nav:not([data-bar]) .gk-nav__item:not([aria-current='page']) .gk-nav__pic::after {
+  content: '';
+  position: absolute;
+  inset: 0 -4px;
+  z-index: -1;
+  clip-path: polygon(24% 0, 76% 0, 100% 50%, 76% 100%, 24% 100%, 0 50%);
+  background:
+    linear-gradient(0deg, color-mix(in srgb, var(--gk-tint) 45%, transparent) 0 1px, transparent 1px),
+    linear-gradient(180deg, var(--gk-outline) 0 2px, color-mix(in srgb, var(--gk-outline) 75%, var(--gk-metal-3)) 2px, var(--gk-metal-3));
+}
+.gk-skin .gk-nav:not([data-bar]) .gk-nav__art,
+.gk-skin .gk-nav:not([data-bar]) .gk-nav__item[aria-current='page'] .gk-nav__art,
+.gk-skin .gk-nav:not([data-bar]) .gk-nav__item[data-fresh] .gk-nav__art {
+  filter: saturate(1.1) brightness(1.08) drop-shadow(0 0 1px var(--gk-outline)) drop-shadow(0 0 1px var(--gk-outline)) drop-shadow(0 2px 0 var(--gk-outline));
+}
+.gk-skin .gk-nav:not([data-bar]) .gk-nav__item[data-locked] .gk-nav__art { filter: grayscale(1) brightness(0.55) drop-shadow(0 2px 0 var(--gk-outline)); }
+.gk-skin .gk-nav:not([data-bar]) .gk-nav__label { color: var(--gk-ink); }
 
 /* ── CONTRAST, AS CLASH OF CLANS SOLVES IT (owner 2026-12-04, N1): every short word or figure a player reads at
    a glance is white, set in a dark stroke that sits under its fill and a hard drop below it, so it reads on
