@@ -365,6 +365,7 @@ export const base2 = {
     oldEngine: "Older version: only the summary remains",
     speed: "Speed",
     replay: "Replay",
+    leave: "Leave",
     ago: "{{time}} ago",
   },
   neutral: {

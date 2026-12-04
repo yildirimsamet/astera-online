@@ -364,6 +364,7 @@ export const base2 = {
     oldEngine: "旧バージョン：概要のみ残っています",
     speed: "速度",
     replay: "リプレイ",
+    leave: "終了",
     ago: "{{time}}前",
   },
   neutral: {

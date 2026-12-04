@@ -267,7 +267,7 @@ describe('neutral ready base UI surfaces', () => {
     };
     queries.setQueryData(['v2', 'replay', 'r-neutral'], replay);
     wrap(<ReplayScreen raidId="r-neutral" onClose={vi.fn()} />, { queries });
-    expect(screen.getByText(`${i18n.t('base2.log.replay')} · Kestrel-4`)).toBeInTheDocument();
+    expect(screen.getByText(`Kestrel-4 · ${i18n.t('base2.live.destroyed', { percent: 70 })}`)).toBeInTheDocument();
   });
 });
 

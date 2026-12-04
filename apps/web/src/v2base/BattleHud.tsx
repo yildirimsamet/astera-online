@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { CapsuleType, ShipType, StoredResource } from '@astera/rules/base2d';
 import { BattleScore, Dialog, FloatWord, GameButton, HaulList, TroopCard } from '../game-ui/index.js';
@@ -26,6 +26,8 @@ export interface BattleHudProps {
   hint: string | null;
   /** The way out; `ask` makes sure first (a battle under way). */
   out: { label: string; ask: boolean; onOut: () => void } | null;
+  /** A key beside the way out (the replay's speed). */
+  extra?: ReactNode;
 }
 
 const RESOURCES = [
@@ -34,7 +36,7 @@ const RESOURCES = [
   { id: 'DEUTERIUM', art: RESOURCE_ART.deuterium, label: 'statusBar.deuteriumLabel' },
 ] as const;
 
-export function BattleHud({ clock, score, haul, tray, selected, onSelect, capsules = [], selectedCapsule = null, onSelectCapsule, word, hint, out }: BattleHudProps) {
+export function BattleHud({ clock, score, haul, tray, selected, onSelect, capsules = [], selectedCapsule = null, onSelectCapsule, word, hint, out, extra }: BattleHudProps) {
   const { t } = useTranslation();
   const [asking, setAsking] = useState(false);
   return (
@@ -56,6 +58,7 @@ export function BattleHud({ clock, score, haul, tray, selected, onSelect, capsul
           {out && (
             <GameButton size="sm" tone="danger" onPress={() => { if (out.ask) setAsking(true); else out.onOut(); }}>{out.label}</GameButton>
           )}
+          {extra}
           {hint !== null && <p className="v2-live__hint">{hint}</p>}
           {score && <BattleScore percent={score.percent} stars={score.stars} caption={t('base2.live.damage')} label={t('base2.live.scoreOf', { ...score })} />}
         </div>

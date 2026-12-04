@@ -3,7 +3,7 @@ import { Suspense, useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useApi } from '../api/context.js';
 import type { ReplayView } from '../api/v2Schemas.js';
-import { Choices, ContextCard, GameButton, RoundButton } from '../game-ui/index.js';
+import { BattleResult, GameButton } from '../game-ui/index.js';
 import { countdown } from '../lib/time.js';
 import { LoadingScreen } from '../shell/LoadingScreen.js';
 import { BaseScene } from './BaseScene.js';
@@ -15,12 +15,14 @@ import { SiegeLayer } from './SiegeLayer.js';
 import { SiegeMotion, fieldItems, fieldKey, liveScore, type SiegeMoment } from './siegeView.js';
 
 /**
- * WATCHING A RAID AGAIN (notebook §10.7, step 4.8; plan §4.3 rule 8). The stored battle plays on
- * the base at 1×, 2× or 4×; at its end the summary. A raid from an older engine shows only the
- * summary (its inputs would not fight the same way any more).
+ * WATCHING A RAID AGAIN (notebook §10.7, step 4.8; plan §4.3 rule 8; owner 2026-12-04, P3). The stored battle plays
+ * on the base in the battle screen's own look: the way out and a speed key (1×, 2×, 4×) on its row; at its end the
+ * kit's battle result. A raid from an older engine shows only the result (its inputs would not fight the same way).
  */
 const SPEEDS = ['1', '2', '4'] as const;
 type Speed = (typeof SPEEDS)[number];
+/** The speed key's next step, round again after the last. */
+export const nextSpeed = (speed: Speed): Speed => SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length] ?? '1';
 
 export function ReplayScreen({ raidId, onClose }: { raidId: string; onClose: () => void }) {
   const { t } = useTranslation();
@@ -71,27 +73,22 @@ function Playback({ raidId, replay, onClose }: { raidId: string; replay: ReplayV
           </Suspense>
         )}
       </BaseScene>
-      <div className="v2-base__close"><RoundButton small glyph="close" label={t('base2.live.home')} onPress={onClose} /></div>
       {score && !done && (
-        <BattleHud tray={[]} selected={null} onSelect={() => undefined} word={null} hint={null} out={null} haul={null} score={score}
-          clock={{ label: t('base2.log.replay'), value: countdown(score.secondsLeft * 1000) }} />
-      )}
-      {live && !done && (
-        <div className="v2-live__tray">
-          <Choices label={t('base2.log.speed')} value={speed} onChange={setSpeed}
-            options={SPEEDS.map((id) => ({ id, label: `${id}×` }))} />
-        </div>
+        <BattleHud tray={[]} selected={null} onSelect={() => undefined} word={null} hint={null} haul={null} score={score}
+          clock={{ label: t('base2.log.replay'), value: countdown(score.secondsLeft * 1000) }}
+          out={{ label: t('base2.log.leave'), ask: false, onOut: onClose }}
+          extra={live && (
+            <GameButton size="sm" tone="steel" onPress={() => { setSpeed(nextSpeed); }} spoken={`${t('base2.log.speed')} ${speed}×`}>
+              {`${speed}×`}
+            </GameButton>
+          )} />
       )}
       {(done || !live) && (
-        <div className="v2-base__card">
-          <ContextCard tone={stars > 0 ? 'self' : 'hostile'} glyph="history"
-            eyebrow={replay.targetName ? `${t('base2.log.replay')} · ${replay.targetName}` : t('base2.log.replay')}
-            title={`${'★'.repeat(stars)}${'☆'.repeat(3 - stars)} · ${t('base2.live.destroyed', { percent: r?.percent ?? score?.percent ?? 0 })}`}
-            onDismiss={onClose} dismissLabel={t('base2.live.home')}
-            actions={<GameButton tone="action" heavy glyph="home" onPress={onClose}>{t('base2.live.home')}</GameButton>}>
-            {!live && <p>{t('base2.log.oldEngine')}</p>}
-          </ContextCard>
-        </div>
+        <BattleResult tone={stars > 0 ? 'win' : 'loss'} title={t('base2.log.replay')}
+          stars={stars} starsLabel={t('base2.live.starsOf', { stars })}
+          detail={[replay.targetName, t('base2.live.destroyed', { percent: r?.percent ?? score?.percent ?? 0 })].filter(Boolean).join(' · ')} rows={[]}
+          {...(live ? {} : { note: t('base2.log.oldEngine') })}
+          action={{ label: t('base2.live.home'), onPress: onClose }} />
       )}
     </div>
   );

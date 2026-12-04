@@ -364,6 +364,7 @@ export const base2 = {
     oldEngine: "Önceki sürüm: yalnız savaş özeti var",
     speed: "Hız",
     replay: "Tekrar",
+    leave: "Çık",
     ago: "{{time}} önce",
   },
   neutral: {
