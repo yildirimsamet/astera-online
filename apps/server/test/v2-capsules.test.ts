@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { CAPSULES, type ArmyShip, type BaseDoc } from '@astera/rules/base2d';
 import { sampleKm5Base, sampleKm5Garrisons } from '@astera/rules/siege2d';
-import { missions, planets } from '../src/db/schema.js';
+import { battleReports, missions, planets } from '../src/db/schema.js';
 import { testDb } from './helpers.js';
 import { v2App } from './v2helpers.js';
 
@@ -63,6 +63,11 @@ describe('v2 battle capsules: make, cancel, raid launch, drop, replay, homecomin
     await t.db.update(planets).set({ x: 900, y: 0, z: 0 }).where(eq(planets.id, (await t.row(def)).planetId));
   });
   afterEach(async () => { await t.close(); });
+
+  it('keeps battle reports readable: the schema adds no battle_reports column without a migration', async () => {
+    const db = await testDb();
+    await expect(db.db.select().from(battleReports).limit(1)).resolves.toBeDefined();
+  });
 
   it('makes and cancels capsules via /api/v2/capsules routes', async () => {
     // Locked capsule (BLIGHT needs lab 3, base has lab 2)

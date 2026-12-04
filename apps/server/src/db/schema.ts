@@ -2879,8 +2879,6 @@ export const battleReports = pgTable('battle_reports', {
   loot: jsonb('loot').$type<Resources>().notNull(),
   /** The attacker's capsules on this strike, told to both sides (DI-02, plan K11). */
   appliedCapsules: jsonb('applied_capsules').$type<AppliedCapsule[]>().notNull().default(sql`'[]'::jsonb`),
-  /** v2 battle capsules carried out on an attack or returning unused on a return leg (G7). */
-  battleCapsules: jsonb('battle_capsules').$type<CapsuleCounts>(),
   attackerLosses: jsonb('attacker_losses').$type<Fleet>().notNull(),
   defenderLosses: jsonb('defender_losses').$type<Fleet>().notNull(),
   /**
