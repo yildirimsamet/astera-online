@@ -94,6 +94,7 @@ export const base2 = {
     NOT_A_TARGET: "Esa base ya no se puede atacar",
     TARGET_LOW: "El nivel de esa base es demasiado bajo para ti",
     TARGET_SHIELDED: "Esa base tiene escudo",
+    TARGET_RESTING: "Esa base fue saqueada hace poco y se recupera",
     TARGET_BESIEGED: "Esa base está bajo ataque",
     PROBE_FLYING: "Ya va una sonda hacia allí",
     PROBES_OUT: "Tus tres sondas están en vuelo",
@@ -280,6 +281,7 @@ export const base2 = {
     },
     aborted: {
       SHIELDED: "El objetivo activó un escudo",
+      RESTING: "El objetivo ya fue saqueado",
       RECALLED: "Retirada",
       EXPIRED: "Se acabó el tiempo para atacar",
     },
@@ -325,6 +327,7 @@ export const base2 = {
     destroyed: "{{percent}} % destruido",
     expired: "Se acabó el tiempo: la flota vuelve",
     shielded: "El objetivo activó un escudo: la flota vuelve",
+    resting: "El objetivo ya fue saqueado: la flota vuelve",
     settling: "Esperando el resultado",
   },
   log: {
@@ -334,11 +337,17 @@ export const base2 = {
     attacked: "Atacaste a {{name}}",
     defended: "{{name}} te atacó",
     outcome: "{{stars}} estrellas · {{percent}} % · trofeos {{trophies}}",
+    outcomeNeutral: "{{stars}} estrellas · {{percent}} %",
     watch: "Ver",
     oldEngine: "Versión anterior: solo queda el resumen",
     speed: "Velocidad",
     replay: "Repetición",
     ago: "hace {{time}}",
+  },
+  neutral: {
+    label: "Base abandonada",
+    summary: "Centro de Mando {{km}} · Base abandonada",
+    resting: "Saqueada. Se recupera en {{time}}.",
   },
   tutorial: {
     DOCK: "En la tienda, consigue un segundo dron constructor: dos obras a la vez",

@@ -1,13 +1,16 @@
 import { eq } from 'drizzle-orm';
-import { COC_BUILDINGS, deployMask, defenders, isAsteraBuilding, layoutOf, lootTable, shieldAfterOwnAttack, siegeBoosts, type LayoutItem, type LootTable, type SiegeBoosts } from '@astera/rules/base2d';
+import {
+  COC_BUILDINGS, deployMask, defenders, isAsteraBuilding, layoutOf, lootTable, neutralFleet, neutralKm, neutralLoot,
+  neutralSeed, shieldAfterOwnAttack, siegeBoosts, templateBase, type LayoutItem, type LootTable, type SiegeBoosts,
+} from '@astera/rules/base2d';
 import { validateDrops, type DropCommand } from '@astera/rules/siege2d';
 import type { Clock } from '../../clock.js';
 import type { Db, Tx } from '../../db/client.js';
-import { v2Bases, v2Raids } from '../../db/schema.js';
+import { accounts, missions, planets, v2Bases, v2NeutralBases, v2Raids } from '../../db/schema.js';
 import { GameError } from '../planet.js';
 import { publish } from '../../stream/bus.js';
 import { saveBase, settleRow } from './base.js';
-import { lockRaid, raidView, type LockedRaid, type RaidRow, type RaidView } from './raids.js';
+import { lockRaid, raidView, underAttackIdOf, type LockedRaid, type RaidRow, type RaidView } from './raids.js';
 import { resolveRaid } from './resolve.js';
 
 /**
@@ -38,9 +41,24 @@ const badDrops = (index: number, code: string) => new GameError('BAD_DROPS', `Dr
 export async function scoutRaid(db: Db, accountId: string, raidId: string, clock: Clock): Promise<ScoutView> {
   return db.transaction(async (tx) => {
     const now = clock.now();
-    const { raid, atk, def } = await lockMine(tx, accountId, raidId, now);
+    const { raid, atk, target } = await lockMine(tx, accountId, raidId, now);
     if (raid.status !== 'ORBIT_READY') throw new GameError('NOT_IN_ORBIT', 'The fleet is not waiting in orbit', 409);
-    if (def.underAttackRaidId) throw new GameError('TARGET_BUSY', 'Someone else is attacking that base', 409);
+    if (underAttackIdOf(target)) throw new GameError('TARGET_BUSY', 'Someone else is attacking that base', 409);
+    if (target.kind === 'NEUTRAL') {
+      if (target.row.restUntil !== null && target.row.restUntil > now) {
+        throw new GameError('TARGET_RESTING', 'That neutral base is recovering', 409, { until: target.row.restUntil.toISOString() });
+      }
+      const km = neutralKm(target.tier);
+      const seed = neutralSeed(target.planetId);
+      const layout = templateBase(km, seed);
+      const garrisons = neutralFleet(km, seed, layout);
+      const loot = neutralLoot(layout, km, atk.km);
+      const silenced = false;
+      await tx.update(v2NeutralBases).set({ underAttackRaidId: raid.id, updatedAt: now }).where(eq(v2NeutralBases.planetId, target.planetId));
+      await tx.update(v2Raids).set({ status: 'SCOUTING', scoutedAt: now, snapshot: { layout, garrisons, loot, silenced } }).where(eq(v2Raids.id, raid.id));
+      return { ...await raidView(tx, raid.id, accountId), base: { layout: layout.filter((i) => !hidden(i)), loot: loot.total, silenced } };
+    }
+    const def = target.base;
     const doc = await settleRow(tx, def, now);
     const garrisons = defenders(doc);
     const layout = layoutOf(doc);
@@ -69,10 +87,10 @@ const elapsed = (raid: RaidRow, now: Date): number => Math.floor((now.getTime() 
 export async function commitRaid(db: Db, accountId: string, raidId: string, drops: DropCommand[], clock: Clock): Promise<BattleView> {
   return db.transaction(async (tx) => {
     const now = clock.now();
-    const { raid, atk } = await lockMine(tx, accountId, raidId, now);
+    const { raid, atk, target } = await lockMine(tx, accountId, raidId, now);
     if (raid.status !== 'SCOUTING' || !raid.snapshot) throw new GameError('NOT_SCOUTING', 'Scout the base first', 409);
     const commands = addDrops(raid, drops, 0);
-    if (atk.shieldUntil) {
+    if (target.kind === 'PLAYER' && atk.shieldUntil) {
       await tx.update(v2Bases).set({ shieldUntil: new Date(shieldAfterOwnAttack(atk.shieldUntil.getTime(), now.getTime(), 0)) })
         .where(eq(v2Bases.accountId, accountId));
     }
@@ -120,6 +138,9 @@ export interface ReplayView {
   replayable: boolean;
   status: string;
   result: RaidView['result'];
+  /** The target's name: world name for neutral bases, defender's display name for player bases (identical for both sides). */
+  targetName?: string;
+  neutral?: boolean;
   seed?: number;
   layout?: LayoutItem[];
   garrisons?: { buildingId: string; ships: unknown[] }[];
@@ -135,10 +156,28 @@ export interface ReplayView {
  * away, so it is refused.
  */
 export async function raidReplay(db: Db, accountId: string, raidId: string): Promise<ReplayView> {
-  const [r] = await db.select().from(v2Raids).where(eq(v2Raids.id, raidId));
+  const [row] = await db.select({
+    raid: v2Raids,
+    planetName: planets.name,
+    defenderName: accounts.displayName,
+  })
+    .from(v2Raids)
+    .innerJoin(missions, eq(missions.id, v2Raids.missionId))
+    .innerJoin(planets, eq(planets.id, missions.targetPlanetId))
+    .leftJoin(accounts, eq(accounts.id, v2Raids.defenderAccountId))
+    .where(eq(v2Raids.id, raidId));
+  const r = row?.raid;
   if (!r || (r.attackerAccountId !== accountId && r.defenderAccountId !== accountId)) throw new GameError('NOT_FOUND', 'No such raid', 404);
   if (!r.committedAt || !r.snapshot) throw new GameError('NOT_STARTED', 'The battle has not started', 409);
-  const summary = { engineVersion: r.engineVersion, status: r.status, result: r.resolvedAt ? r.result : null };
+  const neutral = r.defenderAccountId === null;
+  const targetName = neutral ? row.planetName : (row.defenderName ?? row.planetName);
+  const summary = {
+    engineVersion: r.engineVersion,
+    status: r.status,
+    result: r.resolvedAt ? r.result : null,
+    targetName,
+    ...(neutral ? { neutral: true } : {}),
+  };
   if (r.engineVersion !== V2_ENGINE_VERSION) return { ...summary, replayable: false };
   return { ...summary, replayable: true, seed: r.seed, layout: r.snapshot.layout, garrisons: r.snapshot.garrisons, fleet: r.fleet, silenced: r.snapshot.silenced ?? false, ...(r.snapshot.boosts ? { boosts: r.snapshot.boosts } : {}), commands: r.commands };
 }

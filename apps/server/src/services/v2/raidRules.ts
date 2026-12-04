@@ -1,6 +1,6 @@
 import { and, eq, inArray } from 'drizzle-orm';
 import type { Queryable, Tx } from '../../db/client.js';
-import { v2Bases, v2Raids, type V2RaidStatus } from '../../db/schema.js';
+import { planets, v2Bases, v2NeutralBases, v2Raids, type V2RaidStatus } from '../../db/schema.js';
 import { GameError } from '../planet.js';
 
 /** Who may raid whom, and what a raid over a base lets its commander do (owner 2026-12-03, notebook §10 "4. cevap"). */
@@ -22,13 +22,29 @@ export const raidBlock = (me: Pick<Base, 'km'>, them: Pick<Base, 'km' | 'shieldU
 const REFUSED: Readonly<Record<RaidBlock, string>> = { LOW: 'TARGET_LOW', SHIELD: 'TARGET_SHIELDED' };
 
 /** The launch's own gate: both worlds are locked by the caller. */
-export async function assertBaseRaid(tx: Tx, originPlanetId: string, targetPlanetId: string, now: Date): Promise<void> {
+export async function assertBaseRaid(
+  tx: Tx,
+  originPlanetId: string,
+  targetPlanetId: string,
+  now: Date,
+  opts: { allowNeutral?: boolean } = {},
+): Promise<void> {
   const rows = await tx.select().from(v2Bases).where(inArray(v2Bases.planetId, [originPlanetId, targetPlanetId]));
   const me = rows.find((r) => r.planetId === originPlanetId);
   const them = rows.find((r) => r.planetId === targetPlanetId);
-  if (!me || !them) throw new GameError('NOT_A_TARGET', 'There is no base to raid there', 409);
-  const block = raidBlock(me, them, now);
-  if (block) throw new GameError(REFUSED[block], 'That base cannot be raided now', 409);
+  if (!me) throw new GameError('NOT_A_TARGET', 'There is no base to raid there', 409);
+  if (them) {
+    const block = raidBlock(me, them, now);
+    if (block) throw new GameError(REFUSED[block], 'That base cannot be raided now', 409);
+    return;
+  }
+  if (opts.allowNeutral === false) throw new GameError('NOT_A_TARGET', 'There is no base to raid there', 409);
+  const [target] = await tx.select({ kind: planets.kind }).from(planets).where(eq(planets.id, targetPlanetId));
+  if (target?.kind !== 'NEUTRAL') throw new GameError('NOT_A_TARGET', 'There is no base to raid there', 409);
+  const [neutral] = await tx.select({ restUntil: v2NeutralBases.restUntil }).from(v2NeutralBases).where(eq(v2NeutralBases.planetId, targetPlanetId));
+  if (neutral?.restUntil !== null && neutral !== undefined && neutral.restUntil > now) {
+    throw new GameError('TARGET_RESTING', 'That neutral base is recovering', 409, { until: neutral.restUntil.toISOString() });
+  }
 }
 
 /** Nothing leaves a base that is being fought over. A fleet only waiting over it holds nothing back. */

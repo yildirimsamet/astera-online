@@ -94,6 +94,7 @@ export const base2 = {
     NOT_A_TARGET: "Cette base ne peut plus être attaquée",
     TARGET_LOW: "Le niveau de cette base est trop bas pour toi",
     TARGET_SHIELDED: "Cette base est sous bouclier",
+    TARGET_RESTING: "Cette base a été pillée récemment et se remet",
     TARGET_BESIEGED: "Cette base est attaquée",
     PROBE_FLYING: "Une sonde y va déjà",
     PROBES_OUT: "Tes trois sondes sont en vol",
@@ -280,6 +281,7 @@ export const base2 = {
     },
     aborted: {
       SHIELDED: "La cible a levé un bouclier",
+      RESTING: "Cible déjà pillée",
       RECALLED: "Rappelée",
       EXPIRED: "Le temps d’attaque est écoulé",
     },
@@ -325,6 +327,7 @@ export const base2 = {
     destroyed: "{{percent}} % détruit",
     expired: "Le temps d’attaque est écoulé : la flotte rentre",
     shielded: "La cible a levé un bouclier : la flotte rentre",
+    resting: "Cible déjà pillée : la flotte rentre",
     settling: "Résultat en attente",
   },
   log: {
@@ -334,11 +337,17 @@ export const base2 = {
     attacked: "Tu as attaqué {{name}}",
     defended: "{{name}} t’a attaqué",
     outcome: "{{stars}} étoiles · {{percent}} % · trophées {{trophies}}",
+    outcomeNeutral: "{{stars}} étoiles · {{percent}} %",
     watch: "Regarder",
     oldEngine: "Ancienne version : seul le résumé reste",
     speed: "Vitesse",
     replay: "Rediffusion",
     ago: "il y a {{time}}",
+  },
+  neutral: {
+    label: "Base abandonnée",
+    summary: "Centre de commandement {{km}} · Base abandonnée",
+    resting: "Pillée. Se remet dans {{time}}.",
   },
   tutorial: {
     DOCK: "Dans la boutique, prends un deuxième drone de construction : deux chantiers à la fois",

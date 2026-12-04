@@ -1986,6 +1986,11 @@ export const galaxySchema = z.object({
         claimPriorityUntil: z.coerce.date().nullable().optional(),
         nextReinforcementAt: z.coerce.date().nullable().optional(),
       }).optional(),
+      /** Present on neutral worlds in a base season (G4): deterministic KM level and 12 h rest window after a loss. */
+      neutralBase: z.object({
+        km: z.number().int(),
+        restUntil: z.coerce.date().nullable(),
+      }).optional(),
       /**
        * ABSENT means "you are not watching this planet" — it does not mean
        * unknown. Nothing may ever invent a value for a missing key here.

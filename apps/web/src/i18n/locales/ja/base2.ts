@@ -94,6 +94,7 @@ export const base2 = {
     NOT_A_TARGET: "その基地はもう攻撃できません",
     TARGET_LOW: "その基地のレベルは低すぎます",
     TARGET_SHIELDED: "その基地はシールド中です",
+    TARGET_RESTING: "その基地は略奪されたばかりで回復中です",
     TARGET_BESIEGED: "その基地は攻撃を受けています",
     PROBE_FLYING: "探査機がすでに向かっています",
     PROBES_OUT: "探査機は3機とも飛行中です",
@@ -280,6 +281,7 @@ export const base2 = {
     },
     aborted: {
       SHIELDED: "目標がシールドを張った",
+      RESTING: "目標はすでに略奪された",
       RECALLED: "呼び戻した",
       EXPIRED: "攻撃時間が切れた",
     },
@@ -325,6 +327,7 @@ export const base2 = {
     destroyed: "破壊率{{percent}}%",
     expired: "攻撃時間が切れた：艦隊は帰還",
     shielded: "目標がシールドを張った：艦隊は帰還",
+    resting: "目標はすでに略奪された：艦隊は帰還",
     settling: "結果を待っています",
   },
   log: {
@@ -334,11 +337,17 @@ export const base2 = {
     attacked: "{{name}}を攻撃した",
     defended: "{{name}}に攻撃された",
     outcome: "星{{stars}} · {{percent}}% · トロフィー{{trophies}}",
+    outcomeNeutral: "星{{stars}} · {{percent}}%",
     watch: "観る",
     oldEngine: "旧バージョン：概要のみ残っています",
     speed: "速度",
     replay: "リプレイ",
     ago: "{{time}}前",
+  },
+  neutral: {
+    label: "放棄された基地",
+    summary: "司令センター {{km}} · 放棄された基地",
+    resting: "略奪済み。{{time}}後に回復します。",
   },
   tutorial: {
     DOCK: "ショップで2機目の建設ドローンを手に入れよう：2つの作業を同時に進められる",

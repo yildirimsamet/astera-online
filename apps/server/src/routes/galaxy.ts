@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { applyHonorPodium } from '../services/honorPodium.js';
 import { readHonorBenefits } from '../services/honorBenefits.js';
 import { baseApplies, honorSoloCredit, isSupportedHonorVersion, coreTier, distance, planetSkinById, honorRankRewards, honorResourceValue, clanTagTier, sensorZone, sightIsPublic } from '@astera/rules';
+import { neutralKm } from '@astera/rules/base2d';
 import type { FastifyInstance } from 'fastify';
 import {
   accounts,
@@ -19,6 +20,7 @@ import {
   players,
   seasons,
   v2Bases,
+  v2NeutralBases,
 } from '../db/schema.js';
 import { fleetTruthFor, readTelescopes } from '../services/intel.js';
 import { adminPlayerIdsInSeason } from '../services/admin.js';
@@ -91,6 +93,13 @@ export function registerGalaxyRoutes(app: FastifyInstance): void {
       THE TELESCOPE IS CLOSED IN A BASE SEASON (owner 2026-12-03): whether a world's fleet is home is public, read
       true for every commander, as a watch at full clarity read it.
     */
+    const onBase = baseApplies(facts.season.rulesetVersion);
+    const neutralIds = onBase ? worlds.filter((w) => w.kind === 'NEUTRAL').map((w) => w.id) : [];
+    const neutralRests = neutralIds.length > 0
+      ? new Map((await app.db.select({ planetId: v2NeutralBases.planetId, restUntil: v2NeutralBases.restUntil })
+        .from(v2NeutralBases).where(inArray(v2NeutralBases.planetId, neutralIds)))
+        .map((row) => [row.planetId, row.restUntil && row.restUntil > now ? row.restUntil.toISOString() : null]))
+      : null;
     const publicSight = sightIsPublic(facts.season.rulesetVersion);
     const publicFleets = publicSight
       ? await fleetTruthFor(app.db, worlds.filter((world) => !mineSet.has(world.id) && world.controller.kind === 'PLAYER').map((world) => world.id), now)
@@ -382,6 +391,9 @@ export function registerGalaxyRoutes(app: FastifyInstance): void {
           // Private ownership state: never attach this bit to somebody else's row.
           ...(mineSet.has(world.id) && faultyMine.has(world.id) ? { faulty: true } : {}),
           ...priorityFlag(world.id),
+          ...(onBase && world.controller.kind === 'NEUTRAL'
+            ? { neutralBase: { km: neutralKm(world.controller.tier), restUntil: neutralRests?.get(world.id) ?? null } }
+            : {}),
           // Present only where earned. Absent is not "unknown" — it is "you are
           // not looking at this planet".
           ...(fleet ? { fleet } : {}),

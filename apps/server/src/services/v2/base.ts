@@ -1,8 +1,9 @@
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
-import { baseDueAt, commandCenterLevel, hasTech, miningDockCraft, miningDockDerrick, probeReport, settleDoc, starterBase, type BaseDoc, type ProbeReport } from '@astera/rules/base2d';
+import type { NeutralTier } from '@astera/rules';
+import { baseDueAt, commandCenterLevel, hasTech, miningDockCraft, miningDockDerrick, neutralKm, neutralProbeReport, neutralSeed, probeReport, settleDoc, starterBase, type BaseDoc, type ProbeReport } from '@astera/rules/base2d';
 import type { Clock } from '../../clock.js';
 import type { Db, Tx } from '../../db/client.js';
-import { planets, scheduledEvents, v2Bases, v2GemLedger } from '../../db/schema.js';
+import { neutralPlanetState, planets, scheduledEvents, v2Bases, v2GemLedger } from '../../db/schema.js';
 import { publish } from '../../stream/bus.js';
 import { schedule } from '../../worker/queue.js';
 import { writeInstalled } from '../buildQueue.js';
@@ -153,10 +154,18 @@ async function writeDock(tx: Tx, row: BaseRow, doc: BaseDoc): Promise<void> {
  */
 export async function probeBase(tx: Tx, targetPlanetId: string, originPlanetId: string, now: Date): Promise<ProbeReport | undefined> {
   const [row] = await tx.select().from(v2Bases).where(eq(v2Bases.planetId, targetPlanetId));
-  if (!row) return undefined;
   const [sender] = await tx.select({ km: v2Bases.km, doc: v2Bases.doc }).from(v2Bases).where(eq(v2Bases.planetId, originPlanetId));
   const senderTechs = sender ? settleDoc(sender.doc, now.getTime()).techs : undefined;
-  return probeReport(settleDoc(hydrate(row.doc, await readHome(tx, targetPlanetId)), now.getTime()), sender?.km ?? 1, senderTechs);
+  if (row) {
+    return probeReport(settleDoc(hydrate(row.doc, await readHome(tx, targetPlanetId)), now.getTime()), sender?.km ?? 1, senderTechs);
+  }
+  if (!sender) return undefined;
+  const [target] = await tx.select({ kind: planets.kind, tier: neutralPlanetState.tier }).from(planets)
+    .leftJoin(neutralPlanetState, eq(neutralPlanetState.planetId, planets.id))
+    .where(eq(planets.id, targetPlanetId));
+  if (target?.kind !== 'NEUTRAL') return undefined;
+  const tier: NeutralTier = target.tier === 2 ? 2 : target.tier === 3 ? 3 : 1;
+  return neutralProbeReport(neutralKm(tier), neutralSeed(targetPlanetId), sender.km, senderTechs);
 }
 
 /** `base_due`: something on the base is done; write it, so the galaxy holds it from this moment. */

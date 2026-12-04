@@ -100,7 +100,7 @@ import {
 } from '../lib/dossier.js';
 import { countdown, duration, staleness, useNow } from '../lib/time.js';
 import { useBaseGame, useEmpMinutes } from '../v2base/baseGame.js';
-import { raidStatus } from '../v2base/raidModel.js';
+import { neutralBaseState, raidStatus } from '../v2base/raidModel.js';
 import { flightModifiers, reachMinutes, techOf } from '../lib/navigation.js';
 import { rateAnchor } from '../lib/trade.js';
 import type { TradeShipEvent } from '../lib/trade.js';
@@ -720,7 +720,8 @@ export function PlanetFocus({
   const claimUntil = target.kind === 'CAPITAL' || target.kind === 'COLONY'
     ? null
     : target.neutral?.claimUntil ?? null;
-  const claimActive = !gate.aboard && Boolean(claimUntil && claimUntil.getTime() > now);
+  const claimActive = !baseGame && !gate.aboard && Boolean(claimUntil && claimUntil.getTime() > now);
+  const neutralState = baseGame && target.kind === 'NEUTRAL' ? neutralBaseState(target.neutralBase, now) : null;
   /*
     THE FIGURE THAT DECIDES WHETHER THE SHEET OFFERS THE RACE AT ALL. D180.
 
@@ -936,7 +937,9 @@ export function PlanetFocus({
         glyph="attack"
         size="sm" className="gk-focus__grow"
         marks={{ 'data-attack': '', 'data-primary': '' }}
-        spoken={target.vacation ? t('errors.TARGET_VACATION') : t(originSilentSpace
+        spoken={target.vacation ? t('errors.TARGET_VACATION')
+          : neutralState?.resting ? t('base2.neutral.resting', { time: countdown(neutralState.restMs) })
+          : t(originSilentSpace
           ? 'focus.planet.attackSilentSpace'
           : originShipyardRevolt
           ? 'focus.planet.attackShipyardRevolt'
@@ -950,6 +953,7 @@ export function PlanetFocus({
                 ? 'focus.planet.attackNeutralAgain'
                 : 'focus.planet.attack')}
         disabledReason={target.vacation ? t('vacation.title')
+          : neutralState?.resting ? t('base2.neutral.resting', { time: countdown(neutralState.restMs) })
           : originSilentSpace ? t('focus.planet.attackSilentSpaceShort')
           : originShipyardRevolt ? t('focus.planet.attackShipyardRevoltShort')
           : outOfBand ? t('focus.planet.attackOutOfBandShort')
@@ -1022,6 +1026,8 @@ export function PlanetFocus({
         <span className="flex flex-col items-start gap-0.5">
           {target.body === 'OUTPOST'
             ? <span className="gk-label" data-tone="warn">{t('starter.readout.level', { level: Math.max(1, target.coreLevel) })}</span>
+            : neutralState !== null
+              ? <span className="gk-label">{t('base2.neutral.summary', { km: neutralState.km })}</span>
             // A ship travels with the CAPITAL kind, and is not a world's capital (player test).
             : !unsurveyed && target.body !== 'VESSEL' && <WorldKind target={target} rivalSlot={rivalSlot} />}
           <Headline of={known} />

@@ -84,7 +84,8 @@ function Playback({ raidId, replay, onClose }: { raidId: string; replay: ReplayV
       )}
       {(done || !live) && (
         <div className="v2-base__card">
-          <ContextCard tone={stars > 0 ? 'self' : 'hostile'} glyph="history" eyebrow={t('base2.log.replay')}
+          <ContextCard tone={stars > 0 ? 'self' : 'hostile'} glyph="history"
+            eyebrow={replay.targetName ? `${t('base2.log.replay')} · ${replay.targetName}` : t('base2.log.replay')}
             title={`${'★'.repeat(stars)}${'☆'.repeat(3 - stars)} · ${t('base2.live.destroyed', { percent: r?.percent ?? score?.percent ?? 0 })}`}
             onDismiss={onClose} dismissLabel={t('base2.live.home')}
             actions={<GameButton tone="action" heavy glyph="home" onPress={onClose}>{t('base2.live.home')}</GameButton>}>

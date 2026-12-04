@@ -29,7 +29,7 @@ export const weaponPrice = (weapon: BaseWeapon) => BASE_WEAPONS[weapon];
 /** The launch's gate, both worlds locked: a raid's own rules on who may be hit, and an attack's price on one's shield. */
 export async function openBaseStrike(tx: Tx, originPlanetId: string, targetPlanetId: string, now: Date): Promise<void> {
   await assertNotUnderAttack(tx, originPlanetId);
-  await assertBaseRaid(tx, originPlanetId, targetPlanetId, now);
+  await assertBaseRaid(tx, originPlanetId, targetPlanetId, now, { allowNeutral: false });
   const [me] = await tx.select({ shieldUntil: v2Bases.shieldUntil }).from(v2Bases).where(eq(v2Bases.planetId, originPlanetId));
   if (!me?.shieldUntil) return;
   await tx.update(v2Bases).set({ shieldUntil: new Date(shieldAfterOwnAttack(me.shieldUntil.getTime(), now.getTime(), 0)) }).where(eq(v2Bases.planetId, originPlanetId));

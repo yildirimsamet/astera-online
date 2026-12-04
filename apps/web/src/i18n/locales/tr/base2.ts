@@ -94,6 +94,7 @@ export const base2 = {
     NOT_A_TARGET: "Bu üs artık saldırıya açık değil",
     TARGET_LOW: "Bu üssün seviyesi seninkinden çok düşük",
     TARGET_SHIELDED: "Bu üs kalkan altında",
+    TARGET_RESTING: "Bu üs yakın zamanda yağmalandı, toparlanıyor",
     TARGET_BESIEGED: "Bu üsse şu an saldırılıyor",
     PROBE_FLYING: "Oraya giden bir sondan var",
     PROBES_OUT: "Üç sondan da yolda",
@@ -280,6 +281,7 @@ export const base2 = {
     },
     aborted: {
       SHIELDED: "Hedef kalkan açtı",
+      RESTING: "Hedef zaten yağmalandı",
       RECALLED: "Geri çağrıldı",
       EXPIRED: "Saldırı süresi doldu",
     },
@@ -325,6 +327,7 @@ export const base2 = {
     destroyed: "%{{percent}} yıkım",
     expired: "Saldırı süresi doldu: filo dönüyor",
     shielded: "Hedef kalkan açtı: filo dönüyor",
+    resting: "Hedef yağmalandı: filo dönüyor",
     settling: "Sonuç bekleniyor",
   },
   log: {
@@ -334,11 +337,17 @@ export const base2 = {
     attacked: "{{name}} üssüne saldırdın",
     defended: "{{name}} sana saldırdı",
     outcome: "{{stars}} yıldız · %{{percent}} · kupa {{trophies}}",
+    outcomeNeutral: "{{stars}} yıldız · %{{percent}}",
     watch: "İzle",
     oldEngine: "Önceki sürüm: yalnız savaş özeti var",
     speed: "Hız",
     replay: "Tekrar",
     ago: "{{time}} önce",
+  },
+  neutral: {
+    label: "Terk edilmiş üs",
+    summary: "Komuta Merkezi {{km}} · Boş üs",
+    resting: "Yağmalandı. {{time}} sonra toparlanır.",
   },
   tutorial: {
     DOCK: "Mağaza’dan ikinci inşaat dronunu al: iki iş aynı anda yürür",

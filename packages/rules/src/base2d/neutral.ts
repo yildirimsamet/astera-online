@@ -1,0 +1,143 @@
+import type { NeutralTier } from '../types.js';
+import { COC_BUILDINGS, COC_LOOT_PER_KM } from './cocData.generated.js';
+import type { Held } from './defence.js';
+import type { ArmyShip, LayoutItem } from './doc.js';
+import type { BaseItemType } from './grid.js';
+import { spreadLootPool, type LootTable } from './loot.js';
+import type { ProbeReport } from './probe.js';
+import type { BaseBuilding } from './settle.js';
+import { SHIPS, SHIP_TYPES, armyCapacity, researchStep, type ShipType } from './ships.js';
+import { hasTechId, type TechId } from './tech.js';
+import { templateBase, topLevelAt } from './templates.js';
+
+/**
+ * NEUTRAL READY BASES (PvE, G4). Every neutral world in a base season carries a deterministic
+ * template base seeded by its planet id, garrisoned at 35 % of its Fleet Hangar capacity and
+ * stocked with half the CoC KM storage/deuterium loot caps. After a battle with >= 1 star the
+ * world rests for 12 h before it can be raided again.
+ */
+export const NEUTRAL_REST_MS = 12 * 3_600_000;
+
+const KM_BY_TIER: Readonly<Record<NeutralTier, number>> = { 1: 3, 2: 5, 3: 7 };
+const GARRISON_FILL = 0.35;
+const LOOT_SHARE = 0.5;
+const VISIBLE_GUNS: ReadonlySet<string> = new Set(
+  Object.entries(COC_BUILDINGS).flatMap(([type, b]) => (b.combat && !b.combat.hidden ? [type] : [])),
+);
+
+export function neutralKm(tier: NeutralTier): number {
+  return KM_BY_TIER[tier];
+}
+
+/** Stable 32-bit FNV-1a hash of a planet id: same world = same base for ever. */
+export function neutralSeed(planetId: string): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < planetId.length; i++) {
+    h ^= planetId.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return h >>> 0;
+}
+
+export function neutralLayout(tier: NeutralTier, planetId: string): LayoutItem[] {
+  return templateBase(neutralKm(tier), neutralSeed(planetId));
+}
+
+function shipLevelAtKm(ship: ShipType, km: number): number {
+  const lab = topLevelAt('RESEARCH_LAB', km);
+  let level = 1;
+  for (let step = researchStep(ship, level); step && step.lab <= lab; step = researchStep(ship, level)) {
+    level = step.toLevel;
+  }
+  return level;
+}
+
+const unlocked = (ship: ShipType, km: number): boolean => SHIPS[ship].unlockKm <= km;
+
+/**
+ * Garrison for a neutral base: ships unlocked at `km` at Research Lab max levels, filling 35 % of
+ * the template's FLEET_HANGAR capacity (40 % SHIELD else SWARM, 25 % BOMBER else SNIPER, 20 %
+ * SNIPER, rest SWARM), split over the hangars the same way `defenders()` splits a home fleet.
+ */
+export function neutralFleet(km: number, seed: number, existingLayout?: readonly LayoutItem[]): Held[] {
+  const layout = existingLayout ?? templateBase(km, seed);
+  const hangars: BaseBuilding[] = layout
+    .filter((i): i is Extract<LayoutItem, { kind: 'BUILDING' }> => i.kind === 'BUILDING' && i.type === 'FLEET_HANGAR' && i.level > 0)
+    .map((b) => ({ id: b.id, type: b.type, level: b.level }));
+  if (hangars.length === 0) return [];
+
+  const budget = Math.floor(armyCapacity(hangars) * GARRISON_FILL);
+  const shares: Partial<Record<ShipType, number>> = {};
+  const addShare = (ship: ShipType, pct: number) => { shares[ship] = (shares[ship] ?? 0) + pct; };
+  addShare(unlocked('SHIELD', km) ? 'SHIELD' : 'SWARM', 40);
+  addShare(unlocked('BOMBER', km) ? 'BOMBER' : unlocked('SNIPER', km) ? 'SNIPER' : 'SWARM', 25);
+  addShare(unlocked('SNIPER', km) ? 'SNIPER' : 'SWARM', 20);
+
+  let remaining = budget;
+  const ships: ArmyShip[] = [];
+  const push = (ship: ShipType, count: number) => {
+    const level = shipLevelAtKm(ship, km);
+    for (let i = 0; i < count; i++) ships.push({ ship, level, hpLost: 0 });
+  };
+  for (const ship of ['SHIELD', 'BOMBER', 'SNIPER'] as const) {
+    const pct = shares[ship] ?? 0;
+    if (pct <= 0) continue;
+    const housing = SHIPS[ship].housing;
+    const count = Math.min(Math.floor(Math.floor((budget * pct) / 100) / housing), Math.floor(remaining / housing));
+    if (count > 0) {
+      push(ship, count);
+      remaining -= count * housing;
+    }
+  }
+  const swarmCount = Math.floor(remaining / SHIPS.SWARM.housing);
+  if (swarmCount > 0) push('SWARM', swarmCount);
+
+  const fit = ships.sort((a, b) => SHIPS[b.ship].housing - SHIPS[a.ship].housing || SHIP_TYPES.indexOf(a.ship) - SHIP_TYPES.indexOf(b.ship));
+  return hangars
+    .map((h, i): Held => ({ buildingId: h.id, ships: fit.filter((_, k) => k % hangars.length === i) }))
+    .filter((h) => h.ships.length > 0);
+}
+
+/** Full loot pool = 50 % of KM storageCap (alloy/crystal) and 50 % of deuteriumCap, spread over CC and storages. */
+export function neutralLoot(layout: readonly LayoutItem[], km: number, attackerKm: number): LootTable {
+  const rule = COC_LOOT_PER_KM[Math.max(1, Math.min(km, 10))]!;
+  const buildings: BaseBuilding[] = layout
+    .filter((i): i is Extract<LayoutItem, { kind: 'BUILDING' }> => i.kind === 'BUILDING')
+    .map((b) => ({ id: b.id, type: b.type, level: b.level }));
+  return spreadLootPool(
+    buildings,
+    km,
+    {
+      ALLOY: Math.floor(rule.storageCap * LOOT_SHARE),
+      CRYSTAL: Math.floor(rule.storageCap * LOOT_SHARE),
+      DEUTERIUM: Math.floor(rule.deuteriumCap * LOOT_SHARE),
+    },
+    attackerKm,
+  );
+}
+
+/** A probe over a neutral base: exact template reading (never blurred). */
+export function neutralProbeReport(km: number, seed: number, senderKm: number, senderTechs?: readonly TechId[]): ProbeReport {
+  const layout = templateBase(km, seed);
+  const guns = new Map<BaseItemType, { type: BaseItemType; level: number; count: number }>();
+  for (const item of layout) {
+    if (item.kind !== 'BUILDING' || item.level < 1 || !VISIBLE_GUNS.has(item.type)) continue;
+    const was = guns.get(item.type);
+    guns.set(item.type, { type: item.type, level: Math.max(item.level, was?.level ?? 0), count: (was?.count ?? 0) + 1 });
+  }
+  const fleet: Partial<Record<ShipType, number>> = {};
+  for (const g of neutralFleet(km, seed, layout)) {
+    for (const s of g.ships) fleet[s.ship] = (fleet[s.ship] ?? 0) + 1;
+  }
+  const keen = hasTechId(senderTechs, 'KEEN_EYE');
+  return {
+    km,
+    loot: neutralLoot(layout, km, senderKm).total,
+    guns: [...guns.values()],
+    fleet,
+    ...(keen ? {
+      traps: layout.filter((i) => i.kind === 'TRAP').length,
+      gates: layout.filter((i) => i.kind === 'WALL' && i.gate === true).length,
+    } : {}),
+  };
+}

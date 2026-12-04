@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { RaidView } from '../api/v2Schemas.js';
 import { ContextCard, ContextStrip, GameButton, RoundButton, StatusChip } from '../game-ui/index.js';
 import { countdown } from '../lib/time.js';
-import { myRaids, raidStatus } from './raidModel.js';
+import { myRaids, raidDisplayTitle, raidStatus } from './raidModel.js';
 
 /**
  * THE FLEET OVER ITS TARGET, CALLED ON THE GALAXY (owner 2026-12-03: the battle starts here too, without going to the
@@ -25,7 +25,7 @@ export function OrbitCall({ raid, world, now, onAttack, onLook }: {
   const status = raidStatus(raid, now);
   const left = status.endsAt === null ? null : Math.max(0, status.endsAt - now);
   const eyebrow = t('base2.raid.called');
-  const title = world === undefined ? raid.opponent : `${world} · ${raid.opponent}`;
+  const title = raidDisplayTitle(raid, world);
   if (folded) {
     return (
       <ContextStrip tone="self" glyph="attack" eyebrow={eyebrow} title={left === null ? title : `${title} · ${countdown(left)}`}

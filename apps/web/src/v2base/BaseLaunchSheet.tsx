@@ -26,10 +26,11 @@ import { baseLaunchPlan, wholeFleet } from './launchPlan.js';
  * fuel, when it arrives and is home; then one held press. What it meets is not weighed here: the battle is fought by
  * hand from orbit.
  */
-export function BaseLaunchSheet({ planet, target, title, onLaunched, onClose }: {
+export function BaseLaunchSheet({ planet, target, title, neutral = false, onLaunched, onClose }: {
   planet: PlanetView;
   target: { id: string; position: Vec3 };
   title: string;
+  neutral?: boolean;
   onLaunched: () => void;
   onClose: () => void;
 }) {
@@ -60,7 +61,7 @@ export function BaseLaunchSheet({ planet, target, title, onLaunched, onClose }: 
   };
   return (
     <Sheet detents={['full']} kit={{ tone: 'hostile' }} title={title} onClose={onClose}
-      eyebrow={[t('base2.launch.title'), planet.planet.name, t('launch.range', { d: plan.distance.toFixed(0) })].join(' · ')}
+      eyebrow={[t(neutral ? 'base2.neutral.label' : 'base2.launch.title'), planet.planet.name, t('launch.range', { d: plan.distance.toFixed(0) })].join(' · ')}
       footer={(
         <div className="gk gk-launch__commit">
           <div className="gk-launch__price">

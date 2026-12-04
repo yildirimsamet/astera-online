@@ -95,6 +95,7 @@ export const base2 = {
     NOT_A_TARGET: "That base can no longer be raided",
     TARGET_LOW: "That base’s level is too far below yours",
     TARGET_SHIELDED: "That base is shielded",
+    TARGET_RESTING: "That base was recently raided and is recovering",
     TARGET_BESIEGED: "That base is under attack",
     PROBE_FLYING: "A probe is already on its way there",
     PROBES_OUT: "All three probes are in flight",
@@ -281,6 +282,7 @@ export const base2 = {
     },
     aborted: {
       SHIELDED: "The target raised a shield",
+      RESTING: "Target already raided",
       RECALLED: "Recalled",
       EXPIRED: "Time to attack ran out",
     },
@@ -326,6 +328,7 @@ export const base2 = {
     destroyed: "{{percent}}% destroyed",
     expired: "Time to attack ran out: the fleet turns home",
     shielded: "The target raised a shield: the fleet turns home",
+    resting: "Target already raided: the fleet turns home",
     settling: "Waiting for the result",
   },
   log: {
@@ -335,11 +338,17 @@ export const base2 = {
     attacked: "You attacked {{name}}",
     defended: "{{name}} attacked you",
     outcome: "{{stars}} stars · {{percent}}% · trophies {{trophies}}",
+    outcomeNeutral: "{{stars}} stars · {{percent}}%",
     watch: "Watch",
     oldEngine: "Older version: only the summary remains",
     speed: "Speed",
     replay: "Replay",
     ago: "{{time}} ago",
+  },
+  neutral: {
+    label: "Abandoned base",
+    summary: "Command Center {{km}} · Abandoned base",
+    resting: "Raided. Recovers in {{time}}.",
   },
   tutorial: {
     DOCK: "From the Shop, get a second builder drone: two jobs run at once",

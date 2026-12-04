@@ -7,6 +7,7 @@ import { full } from '../lib/format.js';
 import { countdown } from '../lib/time.js';
 import { Sheet } from '../v2/kit/Sheet.js';
 import { itemArt } from './art.js';
+import { raidShowsTrophies } from './raidModel.js';
 import { logOutcome } from './replay.js';
 
 /**
@@ -24,11 +25,14 @@ export function BattleLogSheet({ now, onWatch, onClose }: { now: number; onWatch
         <NewsList label={t('base2.log.title')}>
           {rows.map((e) => {
             const shown = (e.role === 'ATTACKER' ? e.result?.trophies : e.result?.defenderTrophies) ?? 0;
+            const detail = raidShowsTrophies(e)
+              ? t('base2.log.outcome', { stars: e.result?.stars ?? 0, percent: e.result?.percent ?? 0, trophies: `${shown >= 0 ? '+' : ''}${full(shown)}` })
+              : t('base2.log.outcomeNeutral', { stars: e.result?.stars ?? 0, percent: e.result?.percent ?? 0 });
             return (
               <li key={e.id}>
                 <NewsRow glyph={e.role === 'ATTACKER' ? 'attack' : 'shield'} tone={e.role === 'ATTACKER' ? 'info' : 'hostile'} outcome={logOutcome(e)}
                   age={t('base2.log.ago', { time: countdown(Math.max(0, now - Date.parse(e.resolvedAt))) })}
-                  detail={t('base2.log.outcome', { stars: e.result?.stars ?? 0, percent: e.result?.percent ?? 0, trophies: `${shown >= 0 ? '+' : ''}${full(shown)}` })}
+                  detail={detail}
                   open={{ label: t('base2.log.watch'), shown: true, onPress: () => { onWatch(e.id); } }}>
                   {t(e.role === 'ATTACKER' ? 'base2.log.attacked' : 'base2.log.defended', { name: e.opponent })}
                 </NewsRow>

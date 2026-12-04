@@ -6425,7 +6425,7 @@ export interface V2RaidSnapshot { layout: LayoutItem[]; garrisons: { buildingId:
   boosts?: SiegeBoosts }
 /** How a raid ended: turned home before a fight (`aborted`), or the fight's outcome (step 3.7). */
 export interface V2RaidResult {
-  aborted?: 'SHIELDED' | 'RECALLED' | 'EXPIRED';
+  aborted?: 'SHIELDED' | 'RECALLED' | 'EXPIRED' | 'RESTING';
   /** Ships flying home, with their wounds; absent = the whole fleet. */
   survivors?: ArmyShip[];
   stars?: number;
@@ -6441,6 +6441,17 @@ export interface V2RaidResult {
   ticks?: number;
 }
 
+/** Per-world raid state for a neutral ready base (G4): created lazily on first raid. */
+export const v2NeutralBases = pgTable('v2_neutral_bases', {
+  planetId: uuid('planet_id').primaryKey().references(() => planets.id, { onDelete: 'cascade' }),
+  restUntil: timestamp('rest_until', { withTimezone: true }),
+  underAttackRaidId: uuid('under_attack_raid_id'),
+  raidsWon: integer('raids_won').notNull().default(0),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  check('v2_neutral_bases_raids_won', sql`${t.raidsWon} >= 0`),
+]);
+
 /** A live raid (plan §4.3): flight → orbit → scout → live drop → result → flight home. */
 export const v2Raids = pgTable('v2_raids', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -6448,7 +6459,8 @@ export const v2Raids = pgTable('v2_raids', {
   /** The attack that brought the fleet; it stays `in_flight` while the fleet is over the target. */
   missionId: uuid('mission_id').notNull().unique().references(() => missions.id, { onDelete: 'cascade' }),
   attackerAccountId: uuid('attacker_account_id').notNull().references(() => accounts.id, { onDelete: 'cascade' }),
-  defenderAccountId: uuid('defender_account_id').notNull().references(() => accounts.id, { onDelete: 'cascade' }),
+  /** Null when the target is a neutral ready base (G4). */
+  defenderAccountId: uuid('defender_account_id').references(() => accounts.id, { onDelete: 'cascade' }),
   status: text('status').$type<V2RaidStatus>().notNull(),
   seed: integer('seed').notNull(),
   fleet: jsonb('fleet').$type<ArmyShip[]>().notNull(),

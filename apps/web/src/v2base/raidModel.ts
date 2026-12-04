@@ -70,3 +70,24 @@ export function baseAlarm(raids: readonly RaidView[], incoming: readonly { arriv
   const soonest = incoming.map((f) => f.arriveAt).filter((at) => at > now).sort((a, b) => a - b)[0];
   return soonest === undefined ? null : { phase: 'FLYING', endsAt: soonest, raidId: null };
 }
+
+export interface NeutralBaseState { km: number; resting: boolean; restMs: number }
+
+/** Neutral world state on a base season's planet card (G4): its KM and whether it is resting after a raid. */
+export function neutralBaseState(
+  neutralBase: { km: number; restUntil: Date | null } | undefined,
+  now: number,
+): NeutralBaseState | null {
+  if (!neutralBase) return null;
+  const restMs = neutralBase.restUntil ? Math.max(0, neutralBase.restUntil.getTime() - now) : 0;
+  return { km: neutralBase.km, resting: restMs > 0, restMs };
+}
+
+/** Label for a raid card: neutral raids carry the world's name alone, never a commander. */
+export function raidDisplayTitle(raid: Pick<RaidView, 'opponent' | 'neutral'>, world?: string): string {
+  if (raid.neutral === true || world === undefined) return raid.opponent;
+  return `${world} · ${raid.opponent}`;
+}
+
+/** Neutral raids never move trophies (G4): results and battle log entries omit the trophy line. */
+export const raidShowsTrophies = (raid: Pick<RaidView, 'neutral'>): boolean => raid.neutral !== true;

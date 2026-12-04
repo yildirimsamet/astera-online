@@ -1,8 +1,9 @@
 import { eq } from 'drizzle-orm';
-import { afterDefence, applyLootLoss, applyWideHold, deployMask, lootTaken, protectionAfterDefence, settleDoc, trophyOffer, trophyResult, type BaseDoc } from '@astera/rules/base2d';
+import { NEUTRAL_REST_MS, afterDefence, applyLootLoss, applyWideHold, deployMask, lootTaken, protectionAfterDefence, settleDoc, trophyOffer, trophyResult, type BaseDoc } from '@astera/rules/base2d';
 import { createSiege, fleetAfter, garrisonsAfter, queueDrops, siegeResult, stepSiege, surrender, validateDrops } from '@astera/rules/siege2d';
 import type { Tx } from '../../db/client.js';
-import { v2Bases, v2Raids } from '../../db/schema.js';
+import { v2Bases, v2NeutralBases, v2Raids } from '../../db/schema.js';
+import { publishShard } from '../../stream/bus.js';
 import { docOf, saveBase, settleRow } from './base.js';
 import { flyHome } from './homecoming.js';
 import { clearTheSky, giveBackTime, type LockedRaid, type RaidRow } from './raids.js';
@@ -14,12 +15,14 @@ import { clearTheSky, giveBackTime, type LockedRaid, type RaidRow } from './raid
  * onto the fleet's flight home, trophies both ways, the defender's shield, guard and comeback
  * boost, the home fleet's dead (wrecks for the dock) and wounded, the attackers that live (wounded). A base
  * that comes under a shield by it has its sky cleared: every other fleet bound for it turns home.
+ * Neutral targets (G4): loot only, no trophies or shield changes; >= 1 star puts the world to rest for 12 h
+ * and clears its sky; 0 stars leaves it open at once.
  * `endTick`: the attacker surrendered there; null = no more drops, the battle plays out.
  */
 const max = (a: Date | null, b: number | undefined): Date | null => b === undefined ? a : new Date(Math.max(a?.getTime() ?? 0, b));
 
 export async function resolveRaid(tx: Tx, locked: LockedRaid, now: Date, endTick: number | null): Promise<RaidRow> {
-  const { raid: r, atk, def } = locked;
+  const { raid: r, atk, target } = locked;
   const snap = r.snapshot;
   if (!snap) throw new Error(`raid ${r.id} has no snapshot to fight on`);
   const checked = validateDrops(r.commands, r.fleet, deployMask(snap.layout));
@@ -35,6 +38,35 @@ export async function resolveRaid(tx: Tx, locked: LockedRaid, now: Date, endTick
   const taken = lootTaken(snap.loot, fought.destroyed);
 
   const nowMs = now.getTime();
+  const atkSettled = settleDoc(docOf(atk), nowMs);
+  const payout = applyWideHold(taken.total, atkSettled.techs);
+
+  if (target.kind === 'NEUTRAL') {
+    const won = fought.stars >= 1;
+    await tx.update(v2NeutralBases).set({
+      underAttackRaidId: null,
+      updatedAt: now,
+      ...(won ? { restUntil: new Date(nowMs + NEUTRAL_REST_MS), raidsWon: target.row.raidsWon + 1 } : {}),
+    }).where(eq(v2NeutralBases.planetId, target.planetId));
+    const homeAt = await flyHome(tx, r.missionId, survivors, now, payout);
+    const [next] = await tx.update(v2Raids).set({
+      status: 'RESOLVED', resolvedAt: now,
+      result: {
+        survivors, stars: fought.stars, percent: fought.percent, commandCenterDestroyed: fought.commandCenterDestroyed,
+        loot: payout, trophies: 0, defenderTrophies: 0, ticks: fought.ticks, ...(homeAt ? { homeAt: homeAt.toISOString() } : {}),
+      },
+    }).where(eq(v2Raids.id, r.id)).returning();
+    if (!next) throw new Error(`raid ${r.id} vanished under lock`);
+    if (won) {
+      await clearTheSky(tx, target.planetId, now, 'RESTING');
+      await publishShard(tx, atk.home.seasonId, 'world');
+    } else {
+      await giveBackTime(tx, r, target.planetId, now);
+    }
+    return next;
+  }
+
+  const def = target.base;
   const delta = trophyResult(trophyOffer(atk.trophies, def.trophies), fought.stars);
   const atkTrophies = Math.max(0, atk.trophies + delta.attacker);
   const defTrophies = Math.max(0, def.trophies + delta.defender);
@@ -48,8 +80,6 @@ export async function resolveRaid(tx: Tx, locked: LockedRaid, now: Date, endTick
   });
   await tx.update(v2Bases).set({ trophies: atkTrophies, updatedAt: now }).where(eq(v2Bases.accountId, atk.accountId));
 
-  const atkSettled = settleDoc(docOf(atk), nowMs);
-  const payout = applyWideHold(taken.total, atkSettled.techs);
   const homeAt = await flyHome(tx, r.missionId, survivors, now, payout);
   const [next] = await tx.update(v2Raids).set({
     status: 'RESOLVED', resolvedAt: now,
@@ -57,7 +87,7 @@ export async function resolveRaid(tx: Tx, locked: LockedRaid, now: Date, endTick
       loot: payout, trophies: atkTrophies - atk.trophies, defenderTrophies: defTrophies - def.trophies, ticks: fought.ticks, ...(homeAt ? { homeAt: homeAt.toISOString() } : {}) },
   }).where(eq(v2Raids.id, r.id)).returning();
   if (!next) throw new Error(`raid ${r.id} vanished under lock`);
-  if (guard.shieldUntil !== undefined || guard.guardUntil !== undefined) await clearTheSky(tx, def, now);
-  else await giveBackTime(tx, r, now);
+  if (guard.shieldUntil !== undefined || guard.guardUntil !== undefined) await clearTheSky(tx, def.planetId, now, 'SHIELDED');
+  else await giveBackTime(tx, r, def.planetId, now);
   return next;
 }

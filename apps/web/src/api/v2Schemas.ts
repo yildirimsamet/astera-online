@@ -63,13 +63,14 @@ export const raidViewSchema = z.object({
   /** The world the fleet is over. */
   planetId: z.string(),
   opponent: z.string(),
+  neutral: z.boolean().optional(),
   arrivesAt: z.string(),
   orbitExpiresAt: z.string(),
   /** Someone else is fighting over this base: the clock stands still. */
   busy: z.boolean(),
-  aborted: z.enum(['SHIELDED', 'RECALLED', 'EXPIRED']).nullable(),
+  aborted: z.enum(['SHIELDED', 'RECALLED', 'EXPIRED', 'RESTING']).nullable(),
   result: z.object({
-    aborted: z.enum(['SHIELDED', 'RECALLED', 'EXPIRED']).optional(),
+    aborted: z.enum(['SHIELDED', 'RECALLED', 'EXPIRED', 'RESTING']).optional(),
     survivors: z.array(armyShip).optional(),
     stars: z.number().optional(),
     percent: z.number().optional(),
@@ -118,6 +119,8 @@ export const replaySchema = z.object({
   replayable: z.boolean(),
   status: z.string(),
   result: raidViewSchema.shape.result,
+  targetName: z.string().optional(),
+  neutral: z.boolean().optional(),
   seed: z.number().optional(),
   layout: z.array(layoutItemSchema).optional(),
   garrisons: z.array(z.object({ buildingId: z.string(), ships: z.array(armyShip) })).optional(),

@@ -1,0 +1,303 @@
+import type { ReactNode } from 'react';
+import { render, screen } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('../src/v2base/BaseScene.js', () => ({ BaseScene: () => null }));
+import { Api } from '../src/api/client.js';
+import { ApiProvider } from '../src/api/context.js';
+import { keys } from '../src/api/keys.js';
+import { galaxySchema, type GalaxyPlanet } from '../src/api/schemas.js';
+import { raidViewSchema, replaySchema, type RaidLogEntry, type RaidView, type ReplayView } from '../src/api/v2Schemas.js';
+import { PlanetFocus } from '../src/galaxy/FocusPanel.js';
+import i18n from '../src/i18n/index.js';
+import { base2 as deBase2 } from '../src/i18n/locales/de/base2.js';
+import { base2 as enBase2 } from '../src/i18n/locales/en/base2.js';
+import { base2 as esBase2 } from '../src/i18n/locales/es/base2.js';
+import { base2 as frBase2 } from '../src/i18n/locales/fr/base2.js';
+import { base2 as jaBase2 } from '../src/i18n/locales/ja/base2.js';
+import { base2 as trBase2 } from '../src/i18n/locales/tr/base2.js';
+import { countdown } from '../src/lib/time.js';
+import { ToastProvider } from '../src/ui/Toast.js';
+import { BaseGameContext, type BaseGame } from '../src/v2base/baseGame.js';
+import { BattleLogSheet } from '../src/v2base/BattleLogSheet.js';
+import { OrbitCall } from '../src/v2base/OrbitCall.js';
+import { outcomeOf } from '../src/v2base/outcome.js';
+import { RaidEnd } from '../src/v2base/RaidEnd.js';
+import { neutralBaseState, raidDisplayTitle, raidShowsTrophies } from '../src/v2base/raidModel.js';
+import { RaidSheet } from '../src/v2base/RaidSheet.js';
+import { ReplayScreen } from '../src/v2base/ReplayScreen.js';
+import { planetView } from './fixtures.js';
+
+const NOW = Date.UTC(2026, 11, 4, 12, 0, 0);
+const iso = (ms: number) => new Date(ms).toISOString();
+
+const baseGameValue = (raids: RaidView[] = []): BaseGame => ({
+  raids,
+  attack: vi.fn(),
+  abort: vi.fn(),
+  aborting: null,
+  watch: vi.fn(),
+  openBase: vi.fn(),
+  toGalaxy: vi.fn(),
+  onBase: false,
+  openStore: vi.fn(),
+  handsOn: false,
+});
+
+function wrap(ui: ReactNode, opts: { game?: BaseGame | null; queries?: QueryClient; api?: Api } = {}) {
+  const api = opts.api ?? new Api({ fetch: vi.fn(() => Promise.resolve(new Response('{}'))) });
+  const queries = opts.queries ?? new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const game = opts.game === undefined ? baseGameValue() : opts.game;
+  return render(
+    <QueryClientProvider client={queries}>
+      <ApiProvider api={api}>
+        <ToastProvider>
+          <BaseGameContext.Provider value={game}>{ui}</BaseGameContext.Provider>
+        </ToastProvider>
+      </ApiProvider>
+    </QueryClientProvider>,
+  );
+}
+
+const neutralTarget = (over: Partial<GalaxyPlanet> = {}): GalaxyPlanet => ({
+  id: 'n1',
+  name: 'Kestrel-4',
+  owner: 'Neutral T2',
+  kind: 'NEUTRAL',
+  position: { x: 400, y: 0, z: 0 },
+  coreTier: 1,
+  coreLevel: 0,
+  satellites: [],
+  shielded: false,
+  isSelf: false,
+  intel: 'RESOLVED',
+  state: { kind: 'NORMAL' },
+  neutralBase: { km: 5, restUntil: null },
+  ...over,
+});
+
+const neutralRaid = (over: Partial<RaidView> = {}): RaidView => ({
+  id: 'r1',
+  missionId: 'm1',
+  role: 'ATTACKER',
+  status: 'ORBIT_READY',
+  planetId: 'n1',
+  opponent: 'Kestrel-4',
+  neutral: true,
+  arrivesAt: iso(NOW),
+  orbitExpiresAt: iso(NOW + 300_000),
+  busy: false,
+  aborted: null,
+  result: null,
+  fleet: [{ ship: 'SWARM', level: 2, hpLost: 0 }],
+  ...over,
+});
+
+describe('neutral ready base schemas and model helpers', () => {
+  it('parses galaxy neutralBase, neutral raid views, and neutral replay views', () => {
+    const restIso = iso(NOW + 3_600_000);
+    const parsedGalaxy = galaxySchema.parse({
+      you: { planetId: 'p1', playerId: 'u1' },
+      planets: [
+        { id: 'n1', name: 'Kestrel-4', owner: 'Neutral T2', kind: 'NEUTRAL', position: { x: 1, y: 0, z: 0 }, isSelf: false, neutralBase: { km: 5, restUntil: restIso } },
+        { id: 'n2', name: 'Vega-2', owner: 'Neutral T1', kind: 'NEUTRAL', position: { x: 2, y: 0, z: 0 }, isSelf: false, neutralBase: { km: 3, restUntil: null } },
+      ],
+    });
+    expect(parsedGalaxy.planets[0]?.neutralBase?.km).toBe(5);
+    expect(parsedGalaxy.planets[0]?.neutralBase?.restUntil?.toISOString()).toBe(restIso);
+    expect(parsedGalaxy.planets[1]?.neutralBase).toEqual({ km: 3, restUntil: null });
+
+    const parsedRaid = raidViewSchema.parse({ ...neutralRaid(), aborted: 'RESTING' });
+    expect(parsedRaid.neutral).toBe(true);
+    expect(parsedRaid.aborted).toBe('RESTING');
+
+    const parsedReplay = replaySchema.parse({ engineVersion: 'v2.2', replayable: false, status: 'RESOLVED', result: null, targetName: 'Kestrel-4', neutral: true });
+    expect(parsedReplay.targetName).toBe('Kestrel-4');
+    expect(parsedReplay.neutral).toBe(true);
+  });
+
+  it('computes neutralBaseState, raidDisplayTitle, and raidShowsTrophies across all branches', () => {
+    expect(neutralBaseState(undefined, NOW)).toBeNull();
+    expect(neutralBaseState({ km: 3, restUntil: null }, NOW)).toEqual({ km: 3, resting: false, restMs: 0 });
+    expect(neutralBaseState({ km: 5, restUntil: new Date(NOW - 1000) }, NOW)).toEqual({ km: 5, resting: false, restMs: 0 });
+    expect(neutralBaseState({ km: 7, restUntil: new Date(NOW + 90_000) }, NOW)).toEqual({ km: 7, resting: true, restMs: 90_000 });
+
+    const nr = neutralRaid();
+    const pr = neutralRaid({ opponent: 'Sable', neutral: false });
+    expect(raidDisplayTitle(nr, 'Kestrel-4')).toBe('Kestrel-4');
+    expect(raidDisplayTitle(pr, 'Orrery-8')).toBe('Orrery-8 · Sable');
+    expect(raidDisplayTitle(pr)).toBe('Sable');
+
+    expect(raidShowsTrophies(nr)).toBe(false);
+    expect(raidShowsTrophies(pr)).toBe(true);
+  });
+});
+
+describe('neutral ready base UI surfaces', () => {
+  it('shows KM summary and unlocked Probe + Attack on a ready neutral planet card, and locks Attack with countdown while resting', () => {
+    const ready = neutralTarget();
+    const { rerender } = wrap(
+      <PlanetFocus
+        target={ready}
+        planet={planetView()}
+        intel={undefined}
+        reports={[]}
+        rivalSlot={null}
+        now={NOW}
+        open={false}
+        onToggle={vi.fn()}
+        onClose={vi.fn()}
+        onAttack={vi.fn()}
+        onLaunched={vi.fn()}
+        onInstallTelescope={vi.fn()}
+      />,
+    );
+    expect(screen.getByText(i18n.t('base2.neutral.summary', { km: 5 }))).toBeInTheDocument();
+    const attackBtn = document.querySelector<HTMLButtonElement>('[data-attack]');
+    expect(attackBtn).not.toBeNull();
+    expect(attackBtn?.disabled).toBe(false);
+
+    const restMs = 2 * 3_600_000;
+    const resting = neutralTarget({ neutralBase: { km: 5, restUntil: new Date(NOW + restMs) } });
+    const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const api = new Api({ fetch: vi.fn(() => Promise.resolve(new Response('{}'))) });
+    rerender(
+      <QueryClientProvider client={queries}>
+        <ApiProvider api={api}>
+          <ToastProvider>
+            <BaseGameContext.Provider value={baseGameValue()}>
+              <PlanetFocus
+                target={resting}
+                planet={planetView()}
+                intel={undefined}
+                reports={[]}
+                rivalSlot={null}
+                now={NOW}
+                open={false}
+                onToggle={vi.fn()}
+                onClose={vi.fn()}
+                onAttack={vi.fn()}
+                onLaunched={vi.fn()}
+                onInstallTelescope={vi.fn()}
+              />
+            </BaseGameContext.Provider>
+          </ToastProvider>
+        </ApiProvider>
+      </QueryClientProvider>,
+    );
+    const lockedBtn = document.querySelector<HTMLButtonElement>('[data-attack]');
+    expect(lockedBtn?.disabled).toBe(true);
+    expect(lockedBtn?.textContent).toContain(i18n.t('base2.neutral.resting', { time: countdown(restMs) }));
+  });
+
+  it('shows the world name (not a commander) on RaidSheet and OrbitCall', () => {
+    wrap(<RaidSheet raid={neutralRaid()} now={NOW} onRefused={vi.fn()} onAttack={vi.fn()} onClose={vi.fn()} />);
+    expect(screen.getByText('Kestrel-4')).toBeInTheDocument();
+    expect(screen.getByText(i18n.t('base2.neutral.label'))).toBeInTheDocument();
+
+    wrap(<OrbitCall raid={neutralRaid()} world="Kestrel-4" now={NOW} onAttack={vi.fn()} onLook={vi.fn()} />);
+    expect(screen.queryByText('Kestrel-4 · Kestrel-4')).toBeNull();
+  });
+
+  it('shows loot only (no trophies) on RaidEnd for neutral raids', () => {
+    wrap(
+      <RaidEnd
+        outcome={outcomeOf({ stars: 2, percent: 68, loot: { ALLOY: 12_000, CRYSTAL: 9_000, DEUTERIUM: 400 }, trophies: 0 })}
+        trophies={false}
+        fleet={[{ ship: 'SWARM', used: 4, lost: 1 }]}
+        onDone={vi.fn()}
+      />,
+    );
+    expect(screen.queryByText(i18n.t('base2.live.trophyRow'))).toBeNull();
+    expect(screen.getByText(i18n.t('statusBar.alloyLabel'))).toBeInTheDocument();
+  });
+
+  it('shows world name without trophies in BattleLogSheet for neutral raids and keeps trophies for player raids', () => {
+    const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const entries: RaidLogEntry[] = [
+      {
+        id: 'r-neutral',
+        missionId: 'm-n',
+        role: 'ATTACKER',
+        status: 'RESOLVED',
+        planetId: 'n1',
+        opponent: 'Kestrel-4',
+        neutral: true,
+        arrivesAt: iso(NOW - 600_000),
+        orbitExpiresAt: iso(NOW - 300_000),
+        busy: false,
+        aborted: null,
+        result: { stars: 2, percent: 75, trophies: 0, defenderTrophies: 0 },
+        resolvedAt: iso(NOW - 60_000),
+      },
+      {
+        id: 'r-player',
+        missionId: 'm-p',
+        role: 'ATTACKER',
+        status: 'RESOLVED',
+        planetId: 'p2',
+        opponent: 'Sable',
+        arrivesAt: iso(NOW - 900_000),
+        orbitExpiresAt: iso(NOW - 600_000),
+        busy: false,
+        aborted: null,
+        result: { stars: 3, percent: 100, trophies: 25, defenderTrophies: -25 },
+        resolvedAt: iso(NOW - 120_000),
+      },
+    ];
+    queries.setQueryData(keys.v2RaidLog, entries);
+    wrap(<BattleLogSheet now={NOW} onWatch={vi.fn()} onClose={vi.fn()} />, { queries });
+
+    expect(screen.getByText(i18n.t('base2.log.attacked', { name: 'Kestrel-4' }))).toBeInTheDocument();
+    expect(screen.getByText(i18n.t('base2.log.outcomeNeutral', { stars: 2, percent: 75 }))).toBeInTheDocument();
+    expect(screen.getByText(i18n.t('base2.log.outcome', { stars: 3, percent: 100, trophies: '+25' }))).toBeInTheDocument();
+  });
+
+  it('shows the world name in ReplayScreen summary for a neutral raid', () => {
+    const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const replay: ReplayView = {
+      engineVersion: 'v2.0',
+      replayable: false,
+      status: 'RESOLVED',
+      targetName: 'Kestrel-4',
+      neutral: true,
+      silenced: false,
+      result: { stars: 2, percent: 70, trophies: 0 },
+    };
+    queries.setQueryData(['v2', 'replay', 'r-neutral'], replay);
+    wrap(<ReplayScreen raidId="r-neutral" onClose={vi.fn()} />, { queries });
+    expect(screen.getByText(`${i18n.t('base2.log.replay')} · Kestrel-4`)).toBeInTheDocument();
+  });
+});
+
+describe('neutral ready base locales in all six languages', () => {
+  const LOCALES = { en: enBase2, tr: trBase2, de: deBase2, es: esBase2, fr: frBase2, ja: jaBase2 } as const;
+
+  it('defines exact Turkish and English copy and complete natural copy in all 6 languages without mentioning bots', () => {
+    expect(trBase2.neutral.label).toBe('Terk edilmiş üs');
+    expect(trBase2.neutral.summary).toBe('Komuta Merkezi {{km}} · Boş üs');
+    expect(trBase2.neutral.resting).toBe('Yağmalandı. {{time}} sonra toparlanır.');
+    expect(enBase2.neutral.label).toBe('Abandoned base');
+
+    for (const [lang, dict] of Object.entries(LOCALES)) {
+      const strings = [
+        dict.neutral.label,
+        dict.neutral.summary,
+        dict.neutral.resting,
+        dict.refuse.TARGET_RESTING,
+        dict.raid.aborted.RESTING,
+        dict.live.resting,
+        dict.log.outcomeNeutral,
+      ];
+      for (const s of strings) {
+        expect(s.length, `${lang} string empty`).toBeGreaterThan(0);
+        expect(s, `${lang} must not mention bot/AI`).not.toMatch(/\b(bot|ai|yapay zeka)\b/i);
+      }
+      expect(dict.neutral.summary, `${lang} summary placeholder`).toContain('{{km}}');
+      expect(dict.neutral.resting, `${lang} resting placeholder`).toContain('{{time}}');
+      expect(dict.log.outcomeNeutral, `${lang} outcomeNeutral placeholders`).toContain('{{stars}}');
+      expect(dict.log.outcomeNeutral, `${lang} outcomeNeutral placeholders`).toContain('{{percent}}');
+    }
+  });
+});

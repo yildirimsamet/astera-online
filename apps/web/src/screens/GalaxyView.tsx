@@ -2814,6 +2814,7 @@ export function GalaxyView({
         {baseGame ? (
           <Suspense fallback={null}>
             <BaseLaunchSheet planet={planet.data} target={selected} title={selected.intel === 'UNKNOWN' ? t('focus.planet.unsurveyedTitle') : selected.name}
+              {...(selected.kind === 'NEUTRAL' && selected.neutralBase ? { neutral: true } : {})}
               onClose={() => { setAttacking(false); }} onLaunched={() => { close(); }} />
           </Suspense>
         ) : <LaunchSheet

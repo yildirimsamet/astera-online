@@ -26,7 +26,7 @@ export function RaidSheet({ raid, now, onRefused, onAttack, onClose }: {
 }) {
   const { t } = useTranslation();
   return (
-    <Sheet kit={{ tone: 'hostile' }} title={t('base2.raid.title')} detents={['fit']} placement="page" onClose={onClose}>
+    <Sheet kit={{ tone: 'hostile' }} title={raid.opponent} eyebrow={t(raid.neutral ? 'base2.neutral.label' : 'base2.raid.title')} detents={['fit']} placement="page" onClose={onClose}>
       <Under raid={raid} now={now} onRefused={onRefused} onAttack={onAttack} />
     </Sheet>
   );

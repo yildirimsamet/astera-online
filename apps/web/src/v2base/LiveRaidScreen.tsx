@@ -21,6 +21,7 @@ import {
 } from './liveRaid.js';
 import { fleetReport, outcomeOf } from './outcome.js';
 import { RaidEnd } from './RaidEnd.js';
+import { raidShowsTrophies } from './raidModel.js';
 import { RedZone } from './FlatMarks.js';
 import { SiegeLayer } from './SiegeLayer.js';
 import { useDrops } from './useDrops.js';
@@ -70,7 +71,7 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
     started.current = true;
     api.v2ScoutRaid(raid.id).then((view) => {
       if (!view.base) {
-        setGone(t(view.aborted === 'SHIELDED' ? 'base2.live.shielded' : 'base2.live.expired'));
+        setGone(t(view.aborted === 'SHIELDED' ? 'base2.live.shielded' : view.aborted === 'RESTING' ? 'base2.live.resting' : 'base2.live.expired'));
         setPhase('GONE');
         refresh();
         return;
@@ -200,22 +201,22 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
             : phase === 'LIVE' ? { label: t('base2.live.end'), ask: true, onOut: () => { void finish(); } } : null} />
       )}
       <ArrivalCurtain onReady={seen} />
-      {phase === 'RESULT' && result?.result && <RaidEnd outcome={outcomeOf(result.result)} fleet={s ? fleetReport(s.fleet, s.drops, result.result.survivors ?? s.fleet) : []}
+      {phase === 'RESULT' && result?.result && <RaidEnd outcome={outcomeOf(result.result)} trophies={raidShowsTrophies(raid)} fleet={s ? fleetReport(s.fleet, s.drops, result.result.survivors ?? s.fleet) : []}
         room={room} homeMs={result.result.homeAt === undefined ? undefined : Math.max(0, Date.parse(result.result.homeAt) - serverNow())} onDone={onDone} />}
       {(phase === 'SETTLING' || phase === 'GONE' || (phase === 'RESULT' && !result?.result)) && (
         <div className="v2-base__card">
-          <Outcome phase={phase} gone={gone} onDone={onDone} />
+          <Outcome phase={phase} target={raid.opponent} gone={gone} onDone={onDone} />
         </div>
       )}
     </div>
   );
 }
 
-function Outcome({ phase, gone, onDone }: { phase: Phase; gone: string | null; onDone: () => void }) {
+function Outcome({ phase, target, gone, onDone }: { phase: Phase; target: string; gone: string | null; onDone: () => void }) {
   const { t } = useTranslation();
   return (
     <ContextCard tone="hostile" glyph="attack"
-      eyebrow={phase === 'GONE' ? t('base2.raid.title') : phase === 'SETTLING' ? t('base2.live.settling') : t('base2.live.defeat')}
+      eyebrow={phase === 'GONE' ? target : phase === 'SETTLING' ? t('base2.live.settling') : t('base2.live.defeat')}
       onDismiss={onDone} dismissLabel={t('base2.live.home')}
       actions={<GameButton tone="action" heavy glyph="home" disabledReason={phase === 'SETTLING' ? t('base2.live.settling') : null} onPress={onDone}>{t('base2.live.home')}</GameButton>}>
       {gone && <p>{gone}</p>}

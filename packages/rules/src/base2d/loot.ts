@@ -32,6 +32,31 @@ const add = (into: Record<string, ResourceAmounts>, id: string, r: StoredResourc
   if (n > 0) into[id] = { ...into[id], [r]: (into[id]?.[r] ?? 0) + n };
 };
 
+function storageHolders(buildings: BaseState['buildings'], r: StoredResource, tech?: BaseState['tech']): { id: string; held: number }[] {
+  return buildings.flatMap((b) => {
+    const held = buildingStorage(b.type, b.level, r, tech);
+    return held ? [{ id: b.id, held }] : [];
+  });
+}
+
+/** Spread fixed per-resource loot pools over a base's Command Center and storages by capacity, with the attacker KM penalty. */
+export function spreadLootPool(buildings: BaseState['buildings'], km: number, pools: Record<StoredResource, number>, attackerKm: number): LootTable {
+  const rule = COC_LOOT_PER_KM[Math.max(1, Math.min(km, 10))]!;
+  const cap = { ALLOY: rule.storageCap, CRYSTAL: rule.storageCap, DEUTERIUM: rule.deuteriumCap };
+  const penalty = kmPenaltyPercent(attackerKm, km);
+  const perBuilding: Record<string, ResourceAmounts> = {};
+  for (const r of RESOURCES) {
+    const holders = storageHolders(buildings, r);
+    const room = holders.reduce((n, h) => n + h.held, 0);
+    if (room <= 0) continue;
+    for (const h of holders) {
+      const share = Math.floor((pools[r] * h.held) / room);
+      add(perBuilding, h.id, r, Math.floor((share * penalty) / 100));
+    }
+  }
+  return { perBuilding, total: totalOf(perBuilding), cap };
+}
+
 export function lootTable(defender: BaseState, attackerKm: number): LootTable {
   const km = commandCenterLevel(defender);
   const rule = COC_LOOT_PER_KM[Math.max(1, Math.min(km, 10))]!;
@@ -42,10 +67,7 @@ export function lootTable(defender: BaseState, attackerKm: number): LootTable {
   const cut = (n: number): number => (keep === 100 ? n : Math.floor((n * keep) / 100));
   const perBuilding: Record<string, ResourceAmounts> = {};
   for (const r of RESOURCES) {
-    const holders = defender.buildings.flatMap((b) => {
-      const held = buildingStorage(b.type, b.level, r, defender.tech);
-      return held ? [{ id: b.id, held }] : [];
-    });
+    const holders = storageHolders(defender.buildings, r, defender.tech);
     const room = holders.reduce((n, h) => n + h.held, 0);
     const pool = Math.min(defender.resources[r], room);
     const offers = holders.map((h) => ({ id: h.id, n: Math.floor((Math.floor((pool * h.held) / room) * percent[r]) / 100) }));

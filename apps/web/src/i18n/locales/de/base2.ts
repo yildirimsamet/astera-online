@@ -94,6 +94,7 @@ export const base2 = {
     NOT_A_TARGET: "Diese Basis kann nicht mehr angegriffen werden",
     TARGET_LOW: "Die Stufe dieser Basis liegt zu weit unter deiner",
     TARGET_SHIELDED: "Diese Basis steht unter Schild",
+    TARGET_RESTING: "Diese Basis wurde kürzlich geplündert und erholt sich",
     TARGET_BESIEGED: "Diese Basis wird gerade angegriffen",
     PROBE_FLYING: "Dorthin fliegt schon eine Sonde",
     PROBES_OUT: "Alle drei Sonden sind unterwegs",
@@ -280,6 +281,7 @@ export const base2 = {
     },
     aborted: {
       SHIELDED: "Das Ziel hat einen Schild aktiviert",
+      RESTING: "Ziel wurde bereits geplündert",
       RECALLED: "Zurückgerufen",
       EXPIRED: "Angriffszeit abgelaufen",
     },
@@ -325,6 +327,7 @@ export const base2 = {
     destroyed: "{{percent}} % zerstört",
     expired: "Angriffszeit abgelaufen: die Flotte kehrt heim",
     shielded: "Das Ziel hat einen Schild aktiviert: die Flotte kehrt heim",
+    resting: "Ziel bereits geplündert: die Flotte kehrt heim",
     settling: "Ergebnis wird erwartet",
   },
   log: {
@@ -334,11 +337,17 @@ export const base2 = {
     attacked: "Du hast {{name}} angegriffen",
     defended: "{{name}} hat dich angegriffen",
     outcome: "{{stars}} Sterne · {{percent}} % · Trophäen {{trophies}}",
+    outcomeNeutral: "{{stars}} Sterne · {{percent}} %",
     watch: "Ansehen",
     oldEngine: "Ältere Version: nur die Zusammenfassung ist da",
     speed: "Tempo",
     replay: "Wiederholung",
     ago: "vor {{time}}",
+  },
+  neutral: {
+    label: "Verlassene Basis",
+    summary: "Kommandozentrale {{km}} · Verlassene Basis",
+    resting: "Geplündert. Erholt sich in {{time}}.",
   },
   tutorial: {
     DOCK: "Hol dir im Shop eine zweite Baudrohne: zwei Aufträge laufen gleichzeitig",
