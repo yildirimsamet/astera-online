@@ -30,7 +30,8 @@ describe('what a card says', () => {
   it('a research: what the next level adds', () => {
     open('LAB');
     const gain = shipProfile('SWARM', 2).hp - shipProfile('SWARM', 1).hp;
-    expect(tile('lab-SWARM')?.textContent).toContain(`+${String(gain)}`);
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${i18n.t('base2.ships.SWARM')}`) }));
+    expect(document.body.textContent).toContain(`+${String(gain)}`);
   });
 
   it('its information opens over the list and closes back to it', () => {

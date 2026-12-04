@@ -201,6 +201,7 @@ export const base2 = {
     },
     stats: { hp: "Hull", dps: "Damage per second", heal: "Repair per second", range: "Range", splash: "Area", speed: "Speed", housing: "Hangar room" },
     perSecond: "{{n}} tiles/s",
+    trait: "Trait",
     traits: {
       bodies: "Splits into {{n}} drones in battle", jumps: "Passes over the barrier", defenses: "Attacks defenses first",
       walls: "Deals {{n}}× damage to the barrier", stealth: "Invisible for {{n}} seconds after landing",

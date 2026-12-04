@@ -93,8 +93,8 @@ export interface Fact { label: string; value: ReactNode; wide?: boolean; art?: s
 export function FactGrid({ facts }: { facts: readonly Fact[] }) {
   return (
     <dl className="gk-factgrid">
-      {facts.map((f) => (
-        <div key={f.label} className="gk-factgrid__cell gk-well" {...(f.wide === true ? { 'data-wide': '' } : {})} {...(f.art === undefined ? {} : { 'data-art': '' })}>
+      {facts.map((f, i) => (
+        <div key={`${String(i)}:${f.label}`} className="gk-factgrid__cell gk-well" {...(f.wide === true ? { 'data-wide': '' } : {})} {...(f.art === undefined ? {} : { 'data-art': '' })}>
           {f.art !== undefined && <img className="gk-factgrid__icon" src={f.art} alt="" draggable={false} />}
           <dt className="gk-label">{f.label}</dt>
           <dd className="gk-factgrid__value">{f.value}</dd>
@@ -112,7 +112,7 @@ export type PortraitFamily = 'ships' | 'defence' | 'economy' | 'producer' | 'rai
  * sits top-left, the price at the bottom (marked short when the stock cannot pay it). Locked: grey, with what opens it.
  * At work: a timer band in place of the price. A press opens it, locked or not, so a locked unit can still be read.
  */
-export function PortraitTile({ family, art, name, level, price, locked = null, running, onPress }: {
+export function PortraitTile({ family, art, name, level, price, locked = null, running, note, onPress }: {
   family: PortraitFamily;
   art: string;
   name: string;
@@ -120,6 +120,8 @@ export function PortraitTile({ family, art, name, level, price, locked = null, r
   price?: { art: string; amount: string; short?: boolean };
   locked?: string | null;
   running?: string;
+  /** Said in the price's place when there is nothing to buy ("Son seviye"). */
+  note?: string;
   onPress: () => void;
 }) {
   const own = useOwnPress(() => {
@@ -127,7 +129,7 @@ export function PortraitTile({ family, art, name, level, price, locked = null, r
     haptic('tap');
     onPress();
   });
-  const spoken = [name, ...(level === undefined ? [] : [String(level)]), ...(locked !== null ? [locked] : running !== undefined ? [running] : price ? [price.amount] : [])];
+  const spoken = [name, ...(level === undefined ? [] : [String(level)]), ...(locked !== null ? [locked] : running !== undefined ? [running] : note !== undefined ? [note] : price ? [price.amount] : [])];
   return (
     <div className="gk-portrait" data-family={family} {...(locked === null ? {} : { 'data-locked': '' })} {...(running === undefined ? {} : { 'data-running': '' })}>
       <button type="button" {...OWN_SOUND} className="gk-portrait__go" aria-label={spoken.join('. ')} onPointerDown={own.onPointerDown} onClick={own.onClick}>
@@ -138,7 +140,9 @@ export function PortraitTile({ family, art, name, level, price, locked = null, r
           ? <span className="gk-portrait__band gk-portrait__band--lock"><Glyph id="lock" />{locked}</span>
           : running !== undefined
             ? <span className="gk-portrait__band gk-portrait__band--run gk-num"><Glyph id="clock" />{running}</span>
-            : price && (
+            : note !== undefined
+              ? <span className="gk-portrait__band gk-portrait__band--note">{note}</span>
+              : price && (
               <span className="gk-portrait__price gk-num" {...(price.short === true ? { 'data-short': '' } : {})}>
                 <img src={price.art} alt="" draggable={false} />{price.amount}
               </span>

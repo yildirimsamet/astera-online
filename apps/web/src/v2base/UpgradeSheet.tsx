@@ -1,21 +1,21 @@
 import { useTranslation } from 'react-i18next';
 import type { BaseItemType, StoredResource, TechId } from '@astera/rules/base2d';
-import { CostLine, GainStat, GameButton, Glyph, SectionTag } from '../game-ui/index.js';
+import { CostLine, GameButton, Glyph, LevelBadge, SectionTag, UnitStage } from '../game-ui/index.js';
 import { countdown } from '../lib/time.js';
-import { RESOURCE_ART } from '../ui/assets.js';
 import { Sheet } from '../v2/kit/Sheet.js';
 import { itemArt } from './art.js';
 import type { Card } from './cardModel.js';
 import { costOf } from './cost.js';
-import { STAT_GLYPH, figureOf, infoOf } from './infoModel.js';
+import { infoOf } from './infoModel.js';
 import { refusalKey } from './names.js';
+import { StatBlock } from './StatBlock.js';
+import { buildingView } from './statView.js';
 
 /**
  * RAISING A BUILDING (owner 2026-12-03, item 10; CoC's upgrade screen). The next level's picture, what each number
  * gains on a bar, what a Command Center level brings, and one press with the price and the time on it. A level the
  * rules refuse says why on the press.
  */
-const ART: Record<StoredResource, string> = { ALLOY: RESOURCE_ART.alloy, CRYSTAL: RESOURCE_ART.crystal, DEUTERIUM: RESOURCE_ART.deuterium };
 
 export function UpgradeSheet({ type, card, techs, held, gems, onConfirm, onClose }: {
   type: BaseItemType;
@@ -30,8 +30,9 @@ export function UpgradeSheet({ type, card, techs, held, gems, onConfirm, onClose
   const info = infoOf(type, card.level, techs);
   const next = card.next;
   if (!next) return null;
-  // What changes first; what no level changes belongs to Information.
-  const gains = info.stats.filter((s) => s.next !== null);
+  // What changes; what no level changes belongs to Information.
+  const view = buildingView(type, card.level, techs, t);
+  const gains = view.bars.filter((b) => b.next !== null);
   const refusal = next.refusal === null || next.refusal === 'NOT_ENOUGH' ? null : t(`base2.refuse.${refusalKey(next.refusal)}`, { km: next.km });
   const have = { alloy: held.ALLOY, crystal: held.CRYSTAL, deuterium: held.DEUTERIUM, gem: gems };
   const time = next.seconds > 0
@@ -42,7 +43,7 @@ export function UpgradeSheet({ type, card, techs, held, gems, onConfirm, onClose
   const payLabel = (resource: string) => t(resource === 'CRYSTAL' ? 'base2.card.payCrystal' : 'base2.card.payAlloy');
   const alt = next.altResource;
   return (
-    <Sheet kit={{ tone: 'self', art: itemArt(type, card.level), meta: t('base2.builder.to', { from: card.level, to: next.level }) }}
+    <Sheet kit={{ tone: 'self', meta: t('base2.builder.to', { from: card.level, to: next.level }) }}
       title={t(`base2.items.${type}`)} detents={['fit']} placement="page" onClose={onClose}
       footer={alt && refusal === null ? (
         <div className="grid gap-2">
@@ -53,13 +54,8 @@ export function UpgradeSheet({ type, card, techs, held, gems, onConfirm, onClose
         <GameButton tone="action" size="lg" wide heavy onPress={() => { onConfirm(); }} disabledReason={refusal} cost={priceLine(next.resource)}>{t('base2.card.upgrade')}</GameButton>
       )}>
       <div className="grid gap-3">
-        <div className="v2-up__hero"><img src={itemArt(type, next.level)} alt="" draggable={false} /></div>
-        <div className="grid grid-cols-2 gap-2">
-          {gains.map((s) => (
-            <GainStat key={s.id} label={t(`base2.info.stats.${s.id}`)} now={figureOf(s.id, s.now, t)} gain={`+${figureOf(s.id, (s.next ?? s.now) - s.now, t)}`}
-              from={s.now / s.max} to={(s.next ?? s.now) / s.max} {...(s.resource ? { art: ART[s.resource] } : { glyph: STAT_GLYPH[s.id] ?? 'shield' })} />
-          ))}
-        </div>
+        <UnitStage art={itemArt(type, next.level)} label={t(`base2.items.${type}`)}><LevelBadge level={next.level} /></UnitStage>
+        <StatBlock view={view} bars={gains} />
         {info.unlocks.length > 0 && (
           <>
             <SectionTag>{t('base2.info.unlocks', { level: next.level })}</SectionTag>

@@ -200,6 +200,7 @@ export const base2 = {
     },
     stats: { hp: "Dayanıklılık", dps: "Saniyede hasar", heal: "Saniyede onarım", range: "Menzil", splash: "Etki alanı", speed: "Hız", housing: "Hangar yeri" },
     perSecond: "{{n}} kare/sn",
+    trait: "Özellik",
     traits: {
       bodies: "Savaşa {{n}} drona ayrılarak girer", jumps: "Bariyerin üstünden geçer", defenses: "Önce savunma binalarına saldırır",
       walls: "Bariyere {{n}} kat hasar verir", stealth: "İndikten sonra {{n}} saniye görünmezdir",

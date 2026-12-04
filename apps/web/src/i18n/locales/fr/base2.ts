@@ -200,6 +200,7 @@ export const base2 = {
     },
     stats: { hp: "Coque", dps: "Dégâts par seconde", heal: "Réparation par seconde", range: "Portée", splash: "Zone", speed: "Vitesse", housing: "Place au hangar" },
     perSecond: "{{n}} cases/s",
+    trait: "Particularité",
     traits: {
       bodies: "Se sépare en {{n}} drones au combat", jumps: "Passe par-dessus la barrière", defenses: "Attaque d’abord les défenses",
       walls: "Inflige {{n}}× dégâts à la barrière", stealth: "Invisible {{n}} secondes après l’atterrissage",

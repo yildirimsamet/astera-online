@@ -200,6 +200,7 @@ export const base2 = {
     },
     stats: { hp: "Rumpf", dps: "Schaden pro Sekunde", heal: "Reparatur pro Sekunde", range: "Reichweite", splash: "Fläche", speed: "Tempo", housing: "Hangarplatz" },
     perSecond: "{{n}} Felder/s",
+    trait: "Merkmal",
     traits: {
       bodies: "Teilt sich im Kampf in {{n}} Drohnen", jumps: "Fliegt über die Barriere", defenses: "Greift zuerst Verteidigungen an",
       walls: "Fügt der Barriere {{n}}-fachen Schaden zu", stealth: "Nach der Landung {{n}} Sekunden unsichtbar",

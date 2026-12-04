@@ -66,6 +66,11 @@ describe('the fact grid', () => {
     expect(container.querySelectorAll('[data-wide]')).toHaveLength(1);
   });
 
+  it('two facts may share a label (traits)', () => {
+    const { container } = render(<FactGrid facts={[{ label: 'Özellik', value: 'Bir' }, { label: 'Özellik', value: 'İki' }]} />);
+    expect([...container.querySelectorAll('dd')].map((n) => n.textContent)).toEqual(['Bir', 'İki']);
+  });
+
   it('a fact may wear its figure’s painted icon', () => {
     const { container } = render(<FactGrid facts={[{ label: 'Menzil', value: '3 kare', art: '/stat-range.webp' }, { label: 'Hedef', value: 'Her şey' }]} />);
     const icons = container.querySelectorAll('.gk-factgrid__icon');
@@ -101,6 +106,12 @@ describe('the portrait tile', () => {
     expect(screen.getByRole('button').getAttribute('aria-label')).toContain('Laboratuvar 8');
     fireEvent.click(screen.getByRole('button'));
     expect(onPress).toHaveBeenCalledTimes(1);
+  });
+
+  it('a tile with nothing left to buy says so in the price’s place, in colour', () => {
+    const { container } = render(<PortraitTile family="ships" art="/s.webp" name="Sürü" level={5} note="Son seviye" onPress={vi.fn()} />);
+    expect(screen.getByText('Son seviye')).toBeInTheDocument();
+    expect(container.querySelector('.gk-portrait')).not.toHaveAttribute('data-locked');
   });
 
   it('a tile at work wears its timer band in place of the price', () => {

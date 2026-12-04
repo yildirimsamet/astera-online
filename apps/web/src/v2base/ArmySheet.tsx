@@ -2,10 +2,12 @@ import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { TECH_EFFECT, type BaseCommand, type CapsuleType, type ShipType, type TechBranch, type TechId } from '@astera/rules/base2d';
 import {
-  Choices, CostLine, EmptyState, GameButton, GameTabs, ProgressBar, QueueSlot, SectionTag, ShopTile, StatusChip, TileGrid,
+  Choices, CostLine, EmptyState, GameButton, GameTabs, PortraitTile, ProgressBar, QueueSlot, SectionTag, ShopTile, StatusChip, TileGrid,
   type GlyphId,
 } from '../game-ui/index.js';
+import { compact } from '../lib/format.js';
 import { countdown } from '../lib/time.js';
+import { RESOURCE_ART } from '../ui/assets.js';
 import { capsuleArt, itemArt } from './art.js';
 import { shipArt } from './kitModels.js';
 import { Sheet } from '../v2/kit/Sheet.js';
@@ -34,6 +36,9 @@ const CAPSULE_GLYPH: Readonly<Record<CapsuleType, GlyphId>> = {
 };
 const LAB_SEGMENTS: readonly LabSegment[] = ['SHIPS', 'TECH'];
 const artOf = (ship: ShipType): string => shipArt(ship);
+const PRICE_ART: Readonly<Record<string, string>> = { ALLOY: RESOURCE_ART.alloy, CRYSTAL: RESOURCE_ART.crystal, DEUTERIUM: RESOURCE_ART.deuterium };
+const heldOf = (held: { alloy: number; crystal: number; deuterium: number; gem: number }, resource: string): number =>
+  resource === 'ALLOY' ? held.alloy : resource === 'CRYSTAL' ? held.crystal : resource === 'DEUTERIUM' ? held.deuterium : held.gem;
 const BRANCH_ART: Readonly<Record<TechBranch, () => string>> = {
   PRODUCER: () => itemArt('ALLOY_REFINERY', 1),
   RAIDER: () => shipArt('BOMBER'),
@@ -80,11 +85,24 @@ export function ArmySheet({ view, tech = [], now, tab, held, onTab, onCommand, o
   const name = (ship: ShipType) => t(`base2.ships.${ship}`);
   const techName = (id: TechId) => t(`base2.tech.items.${id}.name`);
   /** The ship whose information is open over the shelf. */
-  const [about, setAbout] = useState<{ ship: ShipType; level: number } | null>(null);
+  const [about, setAbout] = useState<{ ship: ShipType; level: number; lab?: true } | null>(null);
   const [labSegment, setLabSegment] = useState<LabSegment>('SHIPS');
   const info = (ship: ShipType, level: number) => ({ label: t('base2.info.of', { name: name(ship) }), onPress: () => { setAbout({ ship, level }); } });
-  if (about) return <ShipInfoSheet ship={about.ship} level={about.level} onClose={() => { setAbout(null); }} />;
   const running = view.lab.researching;
+  if (about) {
+    const row = about.lab ? view.lab.rows.find((r) => r.ship === about.ship) : undefined;
+    const next = row?.next ?? null;
+    return (
+      <ShipInfoSheet ship={about.ship} level={about.level} onClose={() => { setAbout(null); }}
+        {...(row && next ? {
+          research: {
+            cost: <CostLine cost={costOf(next.resource, next.cost)} held={held} time={<span className="gk-num">{countdown(next.seconds * 1000)}</span>} />,
+            refusal: row.refusal === 'LAB_TOO_LOW' ? t('base2.army.labNeeds', { level: next.lab }) : why(row.refusal),
+            onResearch: () => { onCommand({ kind: 'RESEARCH', ship: about.ship }); setAbout(null); },
+          },
+        } : {})} />
+    );
+  }
   const runningTitle = running
     ? ('tech' in running
       ? `${t('base2.army.researching')}: ${techName(running.tech)}`
@@ -138,14 +156,20 @@ export function ArmySheet({ view, tech = [], now, tab, held, onTab, onCommand, o
                 <Choices size="sm" label={t('base2.army.tabs.LAB')} value={labSegment} onChange={setLabSegment}
                   options={LAB_SEGMENTS.map((id) => ({ id, label: t(`base2.tech.segments.${id}`) }))} />
                 {labSegment === 'SHIPS' ? (
-                  <TileGrid>
-                    {view.lab.rows.map((r) => (
-                      <ShopTile key={r.ship} tile={`lab-${r.ship}`} art={artOf(r.ship)} name={`${name(r.ship)} · ${t('base2.army.level', { level: r.level })}`} facts={shipFacts(r.ship, r.level, 'RESEARCH', t)} info={info(r.ship, r.level)}
-                        locked={r.next === null ? t('base2.army.maxed') : r.refusal === 'LAB_TOO_LOW' ? t('base2.army.labNeeds', { level: r.next.lab }) : why(r.refusal)}
-                        cost={r.next ? <CostLine cost={costOf(r.next.resource, r.next.cost)} held={held} time={<span className="gk-num">{countdown(r.next.seconds * 1000)}</span>} /> : null}
-                        onPress={() => { onCommand({ kind: 'RESEARCH', ship: r.ship }); }} />
-                    ))}
-                  </TileGrid>
+                  <div className="grid grid-cols-3 gap-1">
+                    {view.lab.rows.map((r) => {
+                      const here = running !== null && !('tech' in running) && running.ship === r.ship;
+                      return (
+                        <PortraitTile key={r.ship} family="ships" art={artOf(r.ship)} name={name(r.ship)} level={r.level}
+                          locked={r.next !== null && r.refusal === 'LAB_TOO_LOW' ? t('base2.army.labNeeds', { level: r.next.lab }) : null}
+                          {...(here ? { running: countdown(timeLeft(running.endsAt - now)) } : {})}
+                          {...(r.next === null ? { note: t('base2.army.maxed') } : {
+                            price: { art: PRICE_ART[r.next.resource] ?? RESOURCE_ART.crystal, amount: compact(r.next.cost), short: heldOf(held, r.next.resource) < r.next.cost },
+                          })}
+                          onPress={() => { setAbout({ ship: r.ship, level: r.level, lab: true }); }} />
+                      );
+                    })}
+                  </div>
                 ) : (
                   <div className="grid gap-3">
                     {tech.map((group) => (

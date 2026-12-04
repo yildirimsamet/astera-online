@@ -1,30 +1,26 @@
 import { useTranslation } from 'react-i18next';
-import type { BaseItemType, StoredResource, TechId } from '@astera/rules/base2d';
-import { Banner, StatPlaque, SectionTag } from '../game-ui/index.js';
-import { full } from '../lib/format.js';
-import { RESOURCE_ART } from '../ui/assets.js';
+import type { BaseItemType, TechId } from '@astera/rules/base2d';
+import { Banner, LevelBadge, SectionTag, UnitStage } from '../game-ui/index.js';
 import { Sheet } from '../v2/kit/Sheet.js';
 import { itemArt } from './art.js';
-import { STAT_GLYPH, figureOf, infoOf } from './infoModel.js';
+import { infoOf } from './infoModel.js';
+import { StatBlock } from './StatBlock.js';
+import { buildingView } from './statView.js';
 
-/** A BUILDING'S INFORMATION (notebook 5.6): its picture, each number with what the next level makes of it, and what a Command Center level brings. */
-const ART: Record<StoredResource, string> = { ALLOY: RESOURCE_ART.alloy, CRYSTAL: RESOURCE_ART.crystal, DEUTERIUM: RESOURCE_ART.deuterium };
-
+/**
+ * A BUILDING'S INFORMATION (notebook 5.6, D1): the building big on its stage, its growing figures as bars with what
+ * the next level makes of them, its fixed ones as facts, its notes, and what a Command Center level brings.
+ */
 export function InfoSheet({ type, level, techs, warning, onClose }: { type: BaseItemType; level: number; techs?: readonly TechId[]; warning?: string; onClose: () => void }) {
   const { t } = useTranslation();
   const info = infoOf(type, level, techs);
+  const name = t(`base2.items.${type}`);
   return (
-    <Sheet kit={{ tone: 'self', art: itemArt(type, level), meta: t('base2.card.level', { level }) }} title={t(`base2.items.${type}`)} detents={['fit']} placement="page" onClose={onClose}>
-      <div className="grid gap-3">
+    <Sheet kit={{ tone: 'self', meta: t('base2.card.level', { level }) }} title={name} detents={['fit']} placement="page" onClose={onClose}>
+      <div className="grid gap-2">
         {warning !== undefined && <Banner variant="strip" tone="warn" glyph="warn" title={warning} />}
-        <div className="grid grid-cols-2 gap-2">
-          {info.stats.map((s) => (
-            <StatPlaque key={s.id} label={t(`base2.info.stats.${s.id}`)} value={figureOf(s.id, s.now, t)}
-              {...(s.resource ? { art: ART[s.resource] } : { glyph: STAT_GLYPH[s.id] ?? 'shield' })}
-              {...(s.next !== null && info.nextLevel !== null
-                ? { sub: <span className="v2-info__next gk-num">{`${s.next > s.now ? '+' : ''}${full(s.next - s.now)} (${t('base2.info.next', { level: info.nextLevel })})`}</span> } : {})} />
-          ))}
-        </div>
+        <UnitStage art={itemArt(type, level)} label={name}><LevelBadge level={level} /></UnitStage>
+        <StatBlock view={buildingView(type, level, techs, t)} />
         {info.notes.length > 0 && (
           <div className="grid gap-1">
             {info.notes.map((n) => (

@@ -200,6 +200,7 @@ export const base2 = {
     },
     stats: { hp: "耐久", dps: "秒間ダメージ", heal: "秒間修理", range: "射程", splash: "範囲", speed: "速度", housing: "格納スペース" },
     perSecond: "{{n}}マス/秒",
+    trait: "特性",
     traits: {
       bodies: "戦闘で{{n}}機のドローンに分かれる", jumps: "バリアを飛び越える", defenses: "防衛施設を優先して攻撃する",
       walls: "バリアに{{n}}倍のダメージ", stealth: "着陸後{{n}}秒間見えない",

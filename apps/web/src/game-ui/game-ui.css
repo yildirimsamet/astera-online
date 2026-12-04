@@ -19133,6 +19133,7 @@ html[data-hud-stage="2"] [data-dock] {
 }
 .gk-portrait[data-locked] .gk-portrait__name { bottom: 6px; color: var(--gk-silver); }
 .gk-portrait__band--lock svg { display: inline-block; margin-right: 3px; vertical-align: -1px; }
+.gk-portrait__band--note { color: var(--gk-gold); }
 .gk-portrait__band--run { color: var(--gk-action-ink); background: linear-gradient(180deg, var(--gk-action-hi), var(--gk-action)); text-shadow: none; }
 .gk-portrait[data-locked] .gk-portrait__go { background: linear-gradient(180deg, var(--gk-metal-1), var(--gk-metal-3)); }
 .gk-portrait[data-locked] .gk-portrait__art { filter: grayscale(1) brightness(0.62); }

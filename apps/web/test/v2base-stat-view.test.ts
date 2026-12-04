@@ -1,0 +1,55 @@
+import { describe, expect, it } from 'vitest';
+import { levelsOf } from '@astera/rules/base2d';
+import { RESOURCE_ART, STAT_ART } from '../src/ui/assets.js';
+import i18n from '../src/i18n/index.js';
+import { infoOf } from '../src/v2base/infoModel.js';
+import { shipStats } from '../src/v2base/shipInfo.js';
+import { buildingView, shipView } from '../src/v2base/statView.js';
+
+/**
+ * WHAT AN INFO SHEET SHOWS AS A BAR AND WHAT AS A FACT (owner 2026-12-04, D1): a figure that grows with the level is a
+ * coloured bar against its last level; a figure no level changes (reach, splash, speed, room) is a small fact card.
+ */
+const t = i18n.t.bind(i18n);
+
+describe('a building as bars and facts', () => {
+  it('a defence: hit points and damage are bars with the next level’s gain, its reach is a fact', () => {
+    const view = buildingView('BASTION', 4, undefined, t);
+    const info = infoOf('BASTION', 4);
+    expect(view.bars.map((b) => b.id)).toEqual(['hp', 'dps']);
+    const hp = view.bars[0]!;
+    const stat = info.stats.find((s) => s.id === 'hp')!;
+    expect(hp).toMatchObject({ hue: 'hp', art: STAT_ART.hp, now: stat.now, next: stat.next, max: stat.max });
+    expect(hp.gain).toBe(`+${String((stat.next ?? 0) - stat.now)}`);
+    expect(view.facts.map((f) => f.id)).toEqual(['range']);
+    expect(view.facts[0]!.art).toBe(STAT_ART.range);
+  });
+
+  it('a building at its last level keeps its bars, full and without a gain', () => {
+    const top = buildingView('BASTION', levelsOf('BASTION').length, undefined, t);
+    expect(top.bars.map((b) => b.id)).toEqual(['hp', 'dps']);
+    expect(top.bars.every((b) => b.next === null && b.gain === undefined && b.now === b.max)).toBe(true);
+  });
+
+  it('a store shows what it holds with the resource’s own picture', () => {
+    const view = buildingView('CRYSTAL_STORAGE', 2, undefined, t);
+    const bar = view.bars.find((b) => b.id === 'storage.CRYSTAL')!;
+    expect(bar).toMatchObject({ hue: 'storage', art: RESOURCE_ART.crystal });
+  });
+});
+
+describe('a ship as bars and facts', () => {
+  it('hull and fire grow; reach, splash, speed and room are facts with their icons; traits are wide facts', () => {
+    const view = shipView('BOMBER', 2, t);
+    expect(view.bars.map((b) => b.id)).toEqual(['hp', 'dps']);
+    const hp = shipStats('BOMBER', 2).find((s) => s.id === 'hp')!;
+    expect(view.bars[0]).toMatchObject({ now: hp.now, next: hp.next, max: hp.max, gain: `+${String((hp.next ?? 0) - hp.now)}` });
+    expect(view.facts.filter((f) => f.wide !== true).map((f) => f.id)).toEqual(['range', 'splash', 'speed', 'housing']);
+    expect(view.facts.find((f) => f.id === 'speed')?.art).toBe(STAT_ART.speed);
+    expect(view.facts.filter((f) => f.wide === true).length).toBeGreaterThan(0);
+  });
+
+  it('a mender’s bar is what it mends', () => {
+    expect(shipView('REPAIR', 1, t).bars.map((b) => b.id)).toEqual(['hp', 'heal']);
+  });
+});
