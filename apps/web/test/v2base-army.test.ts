@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SHIPS, applyCommand, rebuildCost, settleDoc, starterBase, type BaseDoc } from '@astera/rules/base2d';
-import { armyView, readyArmy } from '../src/v2base/armyModel.js';
+import { armyView, queueCards, readyArmy } from '../src/v2base/armyModel.js';
 
 /**
  * v2 STEP 4.5 (notebook §10.7). One army screen with three shelves — Shipyard, Lab and the
@@ -87,5 +87,26 @@ describe('v2 army ready to fly (comparison row 10)', () => {
     expect(queued.cap).toBe(armyView(r.doc, T0).room.cap);
     const trained: BaseDoc = { ...r.doc, army: [...r.doc.army, ...r.doc.training.map((q) => ({ ship: q.ship, level: 1, hpLost: 0 }))], training: [] };
     expect(readyArmy(trained).used).toBe(3 * SHIPS.SWARM.housing);
+  });
+});
+
+/** Owner 2026-12-05 (U5): the queue reads as CoC's — one card per run of the same ship, only the first one's clock runs. */
+describe('v2 army queue cards', () => {
+  const item = (ship: 'SWARM' | 'SNIPER', at: number) => ({ ship, paid: ship === 'SWARM' ? 200 : 180, seconds: 20, readyAt: T0 + at * 1000 });
+  const queue = [item('SWARM', 20), item('SWARM', 40), item('SNIPER', 60), item('SWARM', 80)];
+
+  it('groups consecutive orders of the same ship into one card with its count and the index of its last order', () => {
+    const cards = queueCards(queue, (a, b) => a.ship === b.ship, T0 + 5000);
+    expect(cards.map((c) => [c.item.ship, c.count, c.last])).toEqual([['SWARM', 2, 1], ['SNIPER', 1, 2], ['SWARM', 1, 3]]);
+  });
+
+  it('only the first card has a running clock: the time left of the ship in the works and how far it is built', () => {
+    const cards = queueCards(queue, (a, b) => a.ship === b.ship, T0 + 5000);
+    expect(cards[0]).toMatchObject({ left: 15_000, progress: 0.25 });
+    expect(cards.slice(1).map((c) => c.left)).toEqual([null, null]);
+  });
+
+  it('an empty queue has no cards', () => {
+    expect(queueCards([], () => true, T0)).toEqual([]);
   });
 });

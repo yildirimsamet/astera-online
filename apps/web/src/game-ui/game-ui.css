@@ -19306,6 +19306,203 @@ html[data-hud-stage="2"] [data-dock] {
 .gk-skin .gk-portrait__band--run { left: 6px; right: 6px; bottom: 6px; }
 .gk-skin .gk-portrait__name { bottom: 28px; }
 .gk-skin .gk-portrait__level { top: 8px; left: 8px; }
+
+/* ── THE ARMY PAGE (owner 2026-12-05, U5: "baştan, kaliteli"): CoC's Train screen in the painted kit ── */
+.gk-army-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+/* a shelf tile: how many stand ready on the picture's foot, a row of what it is, the time beside the price, its own ? key */
+.gk-portrait__count {
+  position: absolute;
+  right: 9px;
+  bottom: 46px;
+  color: var(--gk-ink);
+  font-family: var(--gk-font-display);
+  font-weight: var(--gk-display-weight);
+  font-size: var(--gk-t-small);
+  line-height: 1;
+}
+.gk-portrait__facts {
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  bottom: 28px;
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  color: var(--gk-ink-2);
+  font-size: var(--gk-t-floor);
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+}
+.gk-portrait__fact { display: inline-flex; align-items: center; gap: 1px; }
+.gk-portrait__fact :is(.gk-glyph, img) { width: 10px; height: 10px; object-fit: contain; }
+.gk-portrait__time {
+  position: absolute;
+  left: 9px;
+  bottom: 46px;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--gk-ink);
+  font-family: var(--gk-font-display);
+  font-weight: var(--gk-display-weight);
+  font-size: var(--gk-t-floor);
+  line-height: 1;
+}
+.gk-portrait__time .gk-glyph { width: 11px; height: 11px; }
+.gk-portrait__info {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--gk-ink);
+  -webkit-tap-highlight-color: transparent;
+}
+.gk-portrait__info .gk-glyph {
+  width: 20px;
+  height: 20px;
+  padding: 3px;
+  border-radius: 4px;
+  background: linear-gradient(180deg, var(--gk-steel-hi), var(--gk-steel-lo));
+  box-shadow: 0 0 0 1px var(--gk-outline), 0 2px 0 var(--gk-outline);
+}
+.gk-portrait__info:active .gk-glyph { transform: translateY(1px); }
+/* with facts the tile grows: the picture keeps its share, the name and facts stack above the price */
+.gk-portrait[data-facts] .gk-portrait__go { aspect-ratio: 1 / 1.4; }
+.gk-portrait[data-facts] .gk-portrait__art { inset: 6% 7% auto; width: 86%; height: 52%; }
+.gk-skin .gk-portrait[data-facts]:not([data-locked]) .gk-portrait__name { bottom: 43px; }
+.gk-portrait[data-facts] :is(.gk-portrait__count, .gk-portrait__time) { bottom: 60px; }
+.gk-portrait[data-locked] .gk-portrait__count { bottom: 24px; color: var(--gk-silver); }
+.gk-portrait[data-locked][data-facts] .gk-portrait__facts { bottom: 24px; }
+.gk-portrait[data-locked][data-facts] .gk-portrait__count { bottom: 40px; }
+
+/* the queue row: one card per run of the same order, sliding sideways; the first one's clock runs */
+.gk-train {
+  display: flex;
+  gap: 6px;
+  margin: 0;
+  padding: 8px 8px 2px 0;
+  list-style: none;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.gk-train::-webkit-scrollbar { display: none; }
+.gk-train__card {
+  position: relative;
+  flex: 0 0 auto;
+  width: 72px;
+  height: 84px;
+}
+/* the stage inside the painted frame, cut at its corners so nothing spills past them */
+.gk-train__card::before {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  clip-path: polygon(9px 0, calc(100% - 9px) 0, 100% 9px, 100% calc(100% - 9px), calc(100% - 9px) 100%, 9px 100%, 0 calc(100% - 9px), 0 9px);
+  background:
+    radial-gradient(120% 80% at 50% 18%, color-mix(in srgb, var(--gk-tile-ships-hi) 70%, transparent), transparent 70%),
+    linear-gradient(180deg, color-mix(in srgb, var(--gk-tile-ships-hi) 55%, var(--gk-tile-ships-lo)), var(--gk-tile-ships-lo));
+}
+.gk-train__card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-style: solid;
+  border-width: 0;
+  border-image: url('/assets/v2base/kit/tile.webp') 140 / 16px stretch;
+}
+.gk-train__card[data-state='running']::after { border-image-source: url('/assets/v2base/kit/tile-on.webp'); }
+.gk-train__art {
+  position: absolute;
+  top: 9px;
+  left: 8px;
+  z-index: 1;
+  width: calc(100% - 16px);
+  height: 48px;
+  object-fit: contain;
+  filter: drop-shadow(0 3px 2px var(--gk-metal-shadow));
+}
+.gk-train__count {
+  position: absolute;
+  top: 7px;
+  left: 9px;
+  z-index: 2;
+  color: var(--gk-ink);
+  font-family: var(--gk-font-display);
+  font-weight: var(--gk-display-weight);
+  font-size: var(--gk-t-small);
+  line-height: 1;
+}
+.gk-train__time {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 15px;
+  z-index: 2;
+  color: var(--gk-ink);
+  font-family: var(--gk-font-display);
+  font-weight: var(--gk-display-weight);
+  font-size: var(--gk-t-small);
+  line-height: 1;
+  text-align: center;
+}
+.gk-train__bar {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 8px;
+  z-index: 2;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--gk-outline);
+}
+.gk-train__bar > span { display: block; height: 100%; background: linear-gradient(180deg, var(--gk-good-hi), var(--gk-good)); }
+.gk-train__wait {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 9px;
+  z-index: 2;
+  display: flex;
+  justify-content: center;
+  color: var(--gk-ink-2);
+}
+.gk-train__wait .gk-glyph { width: 15px; height: 15px; filter: drop-shadow(0 1px 0 var(--gk-outline)); }
+.gk-train__cancel { position: absolute; top: -8px; right: -8px; z-index: 3; }
+
+/* a job the base runs (research, repair, rebuild): one plate with its picture, its name and the clock */
+.gk-army-run {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 64px;
+  padding: 6px 10px 6px 8px;
+  border: 1px solid transparent;
+  border-image: url('/assets/v2base/kit/row.webp') 45 60 45 40 fill / 12px 14px 12px 9px stretch;
+}
+.gk-army-run__art { flex: none; width: 50px; height: 50px; object-fit: contain; filter: drop-shadow(0 3px 2px var(--gk-metal-shadow)); }
+.gk-army-run__text { display: grid; flex: 1; min-width: 0; gap: 3px; }
+.gk-army-run__title { overflow: hidden; color: var(--gk-ink); font-weight: 700; font-size: var(--gk-t-body); line-height: 1.15; }
+.gk-army-run__left {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--gk-gold);
+  font-family: var(--gk-font-display);
+  font-weight: var(--gk-display-weight);
+  font-size: var(--gk-t-lead);
+  line-height: 1;
+}
+.gk-army-run__left .gk-glyph { width: 15px; height: 15px; }
 .gk-skin .gk-sheet__foot { border-top: 0; background: none; }
 .gk-skin .gk-sheet__foot::before { display: none; }
 

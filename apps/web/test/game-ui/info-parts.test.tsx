@@ -120,4 +120,21 @@ describe('the portrait tile', () => {
     expect(container.querySelector('.gk-portrait__price')).toBeNull();
     expect(container.querySelector('.gk-portrait')).toHaveAttribute('data-running');
   });
+
+  /** Owner 2026-12-05 (U5): the Shipyard's tiles, as CoC's Train screen draws them. */
+  it('a shelf tile can carry how many stand ready, the time beside its price, and its own information key', () => {
+    const onPress = vi.fn();
+    const onInfo = vi.fn();
+    const { container } = render(<PortraitTile tile="SWARM" family="ships" art="/s.webp" name="Sürü" level={1} count="×5" price={{ art: '/c.webp', amount: '200', time: '20 sn' }}
+      facts={[{ glyph: 'shield', label: 'Dayanıklılık', value: '225' }, { glyph: 'attack', label: 'Hasar', value: '45' }]}
+      info={{ label: 'Bilgi: Sürü', onPress: onInfo }} onPress={onPress} />);
+    expect(screen.getByText('×5')).toBeInTheDocument();
+    expect(container.querySelector('[data-tile="SWARM"]')?.textContent).toContain('225');
+    expect(screen.getByRole('button', { name: /^Sürü/ }).getAttribute('aria-label')).toContain('Dayanıklılık 225');
+    expect(screen.getByText('20 sn')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Bilgi: Sürü' }));
+    expect(onInfo).toHaveBeenCalledTimes(1);
+    expect(onPress).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: /^Sürü/ }).getAttribute('aria-label')).toContain('×5');
+  });
 });

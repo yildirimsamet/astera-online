@@ -101,7 +101,7 @@ describe('capsule model, shop, and ArmySheet tab', () => {
         onTab={() => undefined} onCommand={onCommand} onClose={() => undefined} />,
     );
     expect(screen.getByText(/2\/3/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Plasma Strike/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Plasma Strike/ }));
     expect(onCommand).toHaveBeenCalledWith({ kind: 'MAKE_CAPSULE', capsule: 'PLASMA' });
   });
 });

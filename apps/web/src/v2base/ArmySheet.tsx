@@ -1,8 +1,8 @@
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { TECH_EFFECT, type BaseCommand, type CapsuleType, type ShipType, type TechBranch, type TechId } from '@astera/rules/base2d';
+import { TECHS, TECH_EFFECT, type BaseCommand, type CapsuleType, type ShipType, type TechBranch, type TechId } from '@astera/rules/base2d';
 import {
-  Choices, CostLine, EmptyState, GameButton, GameTabs, PortraitTile, ProgressBar, QueueSlot, SectionTag, ShopTile, StatusChip, TileGrid,
+  Choices, CostLine, Dialog, EmptyState, GameButton, GameTabs, Glyph, PortraitTile, ProgressBar, SectionTag, ShopTile, StatusChip, TileGrid,
   type GlyphId,
 } from '../game-ui/index.js';
 import { compact } from '../lib/format.js';
@@ -17,6 +17,7 @@ import { timeLeft } from './hudModel.js';
 import { refusalKey } from './names.js';
 import { shipFacts } from './shipInfo.js';
 import { ShipInfoSheet } from './ShipInfoSheet.js';
+import { TrainQueue } from './TrainQueue.js';
 import { keepSignedPercent, type TechBranchGroup } from './techModel.js';
 
 /**
@@ -27,13 +28,6 @@ import { keepSignedPercent, type TechBranchGroup } from './techModel.js';
 export type ArmyTab = 'SHIPYARD' | 'LAB' | 'REPAIR' | 'CAPSULES';
 type LabSegment = 'SHIPS' | 'TECH';
 const TABS: readonly ArmyTab[] = ['SHIPYARD', 'LAB', 'REPAIR', 'CAPSULES'];
-const CAPSULE_GLYPH: Readonly<Record<CapsuleType, GlyphId>> = {
-  RAGE: 'attack',
-  MEND: 'repair',
-  PLASMA: 'target',
-  BLIGHT: 'warn',
-  BREAKER: 'shield',
-};
 const LAB_SEGMENTS: readonly LabSegment[] = ['SHIPS', 'TECH'];
 const artOf = (ship: ShipType): string => shipArt(ship);
 const PRICE_ART: Readonly<Record<string, string>> = { ALLOY: RESOURCE_ART.alloy, CRYSTAL: RESOURCE_ART.crystal, DEUTERIUM: RESOURCE_ART.deuterium };
@@ -87,6 +81,7 @@ export function ArmySheet({ view, tech = [], now, tab, held, onTab, onCommand, o
   /** The ship whose information is open over the shelf. */
   const [about, setAbout] = useState<{ ship: ShipType; level: number; lab?: true } | null>(null);
   const [labSegment, setLabSegment] = useState<LabSegment>('SHIPS');
+  const [capsuleInfo, setCapsuleInfo] = useState<CapsuleType | null>(null);
   const info = (ship: ShipType, level: number) => ({ label: t('base2.info.of', { name: name(ship) }), onPress: () => { setAbout({ ship, level }); } });
   const running = view.lab.researching;
   if (about) {
@@ -118,33 +113,28 @@ export function ArmySheet({ view, tech = [], now, tab, held, onTab, onCommand, o
             <ProgressBar value={view.room.used} max={view.room.cap} label={t('base2.army.room')} text={`${t('base2.army.room')} ${String(view.room.used)}/${String(view.room.cap)}`} />
             <SectionTag>{t('base2.army.queue')}</SectionTag>
             {view.queue.length === 0 ? <p className="gk-label">{t('base2.army.emptyQueue')}</p> : (
-              <div className="flex flex-wrap gap-2">
-                {view.queue.map((q, index) => {
-                  const total = (q.readyAt - (view.queue[index - 1]?.readyAt ?? now)) || 1;
-                  const left = Math.max(0, q.readyAt - now);
-                  return (
-                    <QueueSlot key={`${String(index)}:${q.ship}`} art={artOf(q.ship)} name={name(q.ship)} state={index === 0 ? 'running' : 'waiting'}
-                      progress={index === 0 ? Math.min(1, Math.max(0, 1 - left / total)) : 0} left={countdown(left)}
-                      label={t('base2.army.cancel', { ship: name(q.ship) })} onPress={() => { onCommand({ kind: 'CANCEL_TRAIN', index }); }} />
-                  );
-                })}
-              </div>
+              <TrainQueue label={t('base2.army.queueLabel')} items={view.queue} same={(a, b) => a.ship === b.ship} now={now}
+                art={(q) => artOf(q.ship)} name={(q) => name(q.ship)} ask={{ title: t('base2.army.cancelTitle'), body: (words) => t('base2.army.cancelBody', words) }}
+                onCancel={(index) => { onCommand({ kind: 'CANCEL_TRAIN', index }); }} />
             )}
-            <TileGrid>
-              {view.ships.map((s) => (
-                <ShopTile key={s.ship} tile={s.ship} art={artOf(s.ship)} name={`${name(s.ship)} · ${t('base2.army.level', { level: s.level })}`}
-                  count={t('base2.army.inArmy', { count: s.inArmy })} facts={shipFacts(s.ship, s.level, 'TRAIN', t)} info={info(s.ship, s.level)}
-                  locked={s.locked !== null ? t('base2.army.yardNeeds', { level: s.locked }) : why(s.refusal)}
-                  cost={<CostLine cost={costOf(s.resource, s.cost)} held={held} time={<span className="gk-num">{countdown(s.seconds * 1000)}</span>} />}
-                  onPress={() => { onCommand({ kind: 'TRAIN', ship: s.ship, count: 1 }); }} />
-              ))}
-            </TileGrid>
+            <div className="gk-army-grid">
+              {view.ships.map((s) => {
+                const locked = s.locked !== null ? t('base2.army.yardNeeds', { level: s.locked }) : why(s.refusal);
+                const about = info(s.ship, s.level);
+                return (
+                  <PortraitTile key={s.ship} tile={s.ship} family="ships" art={artOf(s.ship)} name={name(s.ship)} level={s.level}
+                    {...(s.inArmy > 0 ? { count: `×${String(s.inArmy)}` } : {})} facts={shipFacts(s.ship, s.level, 'TRAIN', t)} info={about} locked={locked}
+                    price={{ art: PRICE_ART[s.resource] ?? RESOURCE_ART.crystal, amount: compact(s.cost), short: heldOf(held, s.resource) < s.cost, time: countdown(s.seconds * 1000) }}
+                    onPress={() => { if (locked === null) onCommand({ kind: 'TRAIN', ship: s.ship, count: 1 }); else about.onPress(); }} />
+                );
+              })}
+            </div>
           </>
         )}
         {tab === 'LAB' && (
           <>
             {running && runningTitle !== null && (
-              <Running title={runningTitle} left={countdown(timeLeft(running.endsAt - now))} action={(
+              <Running art={'tech' in running ? BRANCH_ART[TECHS.find((x) => x.id === running.tech)?.branch ?? 'PRODUCER']() : artOf(running.ship)} title={runningTitle} left={countdown(timeLeft(running.endsAt - now))} action={(
                 <GameButton tone="self" size="sm" heavy onPress={() => { onCommand({ kind: 'FINISH_RESEARCH' }); }}
                   cost={<CostLine cost={costOf('GEMS', running.finishGems)} held={held} />}
                   disabledReason={held.gem < running.finishGems ? t('base2.refuse.NOT_ENOUGH_GEMS') : null}
@@ -211,7 +201,7 @@ export function ArmySheet({ view, tech = [], now, tab, held, onTab, onCommand, o
         {tab === 'REPAIR' && (
           <>
             {view.repair.refusal === 'NO_YARD' ? <EmptyState art={itemArt('REPAIR_YARD', 1)} title={t('base2.refuse.NO_YARD')} body="" /> : view.repair.endsAt !== null ? (
-              <Running title={t('base2.army.repairing')} left={countdown(view.repair.endsAt - now)} />
+              <Running art={shipArt('REPAIR')} title={t('base2.army.repairing')} left={countdown(view.repair.endsAt - now)} />
             ) : (
               view.repair.wounded === 0 ? (
                 // Beside wrecks to rebuild the empty dock is one quiet line, not the page.
@@ -231,16 +221,16 @@ export function ArmySheet({ view, tech = [], now, tab, held, onTab, onCommand, o
               <>
                 <SectionTag>{t('base2.army.rebuild')}</SectionTag>
                 {view.rebuild.queue[0] && (
-                  <Running title={`${t('base2.army.rebuilding')}: ${name(view.rebuild.queue[0].ship)}${view.rebuild.queue.length > 1 ? ` +${String(view.rebuild.queue.length - 1)}` : ''}`}
+                  <Running art={artOf(view.rebuild.queue[0].ship)} title={`${t('base2.army.rebuilding')}: ${name(view.rebuild.queue[0].ship)}${view.rebuild.queue.length > 1 ? ` +${String(view.rebuild.queue.length - 1)}` : ''}`}
                     left={countdown(Math.max(0, view.rebuild.queue[0].readyAt - now))} />
                 )}
-                <TileGrid>
+                <div className="gk-army-grid">
                   {view.rebuild.wrecks.map((w) => (
-                    <ShopTile key={w.ship} tile={`wreck-${w.ship}`} art={artOf(w.ship)} name={name(w.ship)} count={t('base2.army.wrecks', { count: w.count })}
-                      locked={why(w.refusal)} cost={<CostLine cost={costOf(w.resource, w.cost)} held={held} />}
+                    <PortraitTile key={w.ship} tile={`wreck-${w.ship}`} family="ships" art={artOf(w.ship)} name={name(w.ship)} count={t('base2.army.wrecks', { count: w.count })}
+                      locked={why(w.refusal)} price={{ art: PRICE_ART[w.resource] ?? RESOURCE_ART.crystal, amount: compact(w.cost), short: heldOf(held, w.resource) < w.cost }}
                       onPress={() => { onCommand({ kind: 'REBUILD', ship: w.ship, count: 1 }); }} />
                   ))}
-                </TileGrid>
+                </div>
               </>
             )}
           </>
@@ -253,30 +243,33 @@ export function ArmySheet({ view, tech = [], now, tab, held, onTab, onCommand, o
                   text={`${t('base2.capsules.slots')} ${String(view.capsules.slots.used)}/${String(view.capsules.slots.cap)}`} />
                 <SectionTag>{t('base2.army.queue')}</SectionTag>
                 {view.capsules.queue.length === 0 ? <p className="gk-label">{t('base2.capsules.emptyQueue')}</p> : (
-                  <div className="flex flex-wrap gap-2">
-                    {view.capsules.queue.map((q, index) => {
-                      const total = (q.readyAt - (view.capsules.queue[index - 1]?.readyAt ?? now)) || 1;
-                      const left = Math.max(0, q.readyAt - now);
-                      const capName = t(`base2.capsules.items.${q.capsule}.name`);
-                      return (
-                        <QueueSlot key={`${String(index)}:${q.capsule}`} art={capsuleArt(q.capsule)} name={capName} state={index === 0 ? 'running' : 'waiting'}
-                          progress={index === 0 ? Math.min(1, Math.max(0, 1 - left / total)) : 0} left={countdown(left)}
-                          label={t('base2.army.cancel', { ship: capName })} onPress={() => { onCommand({ kind: 'CANCEL_CAPSULE', index }); }} />
-                      );
-                    })}
-                  </div>
+                  <TrainQueue label={t('base2.capsules.queueLabel')} items={view.capsules.queue} same={(x, y) => x.capsule === y.capsule} now={now}
+                    art={(q) => capsuleArt(q.capsule)} name={(q) => t(`base2.capsules.items.${q.capsule}.name`)}
+                    ask={{ title: t('base2.capsules.cancelTitle'), body: (words) => t('base2.capsules.cancelBody', words) }}
+                    onCancel={(index) => { onCommand({ kind: 'CANCEL_CAPSULE', index }); }} />
                 )}
-                <TileGrid>
-                  {view.capsules.rows.map((c) => (
-                    <ShopTile key={c.capsule} tile={`cap-${c.capsule}`} art={capsuleArt(c.capsule)}
-                      name={t(`base2.capsules.items.${c.capsule}.name`)}
-                      count={t('base2.capsules.ready', { count: c.ready })}
-                      facts={[{ glyph: CAPSULE_GLYPH[c.capsule], label: t('base2.tech.effect'), value: t(`base2.capsules.items.${c.capsule}.effect`) }]}
-                      locked={c.locked !== null ? t('base2.capsules.labNeeds', { level: c.locked }) : c.refusal === 'NO_ROOM' ? t('base2.capsules.noRoom') : why(c.refusal)}
-                      cost={<CostLine cost={costOf(c.resource, c.cost)} held={held} time={<span className="gk-num">{countdown(c.seconds * 1000)}</span>} />}
-                      onPress={() => { onCommand({ kind: 'MAKE_CAPSULE', capsule: c.capsule }); }} />
-                  ))}
-                </TileGrid>
+                <div className="gk-army-grid">
+                  {view.capsules.rows.map((c) => {
+                    const capName = t(`base2.capsules.items.${c.capsule}.name`);
+                    return (
+                      <PortraitTile key={c.capsule} tile={`cap-${c.capsule}`} family="scout" art={capsuleArt(c.capsule)} name={capName}
+                        {...(c.ready > 0 ? { count: `×${String(c.ready)}` } : {})}
+                        info={{ label: t('base2.info.of', { name: capName }), onPress: () => { setCapsuleInfo(c.capsule); } }}
+                        locked={c.locked !== null ? t('base2.capsules.labNeeds', { level: c.locked }) : c.refusal === 'NO_ROOM' ? t('base2.capsules.noRoom') : why(c.refusal)}
+                        price={{ art: PRICE_ART[c.resource] ?? RESOURCE_ART.crystal, amount: compact(c.cost), short: heldOf(held, c.resource) < c.cost, time: countdown(c.seconds * 1000) }}
+                        onPress={() => { onCommand({ kind: 'MAKE_CAPSULE', capsule: c.capsule }); }} />
+                    );
+                  })}
+                </div>
+                {capsuleInfo && (
+                  <Dialog ribbon={t(`base2.capsules.items.${capsuleInfo}.name`)} onBack={() => { setCapsuleInfo(null); }}
+                    actions={<GameButton tone="ghost" wide onPress={() => { setCapsuleInfo(null); }}>{t('base2.army.close')}</GameButton>}>
+                    <div className="grid justify-items-center gap-2">
+                      <img className="h-16 w-16 object-contain" src={capsuleArt(capsuleInfo)} alt="" draggable={false} />
+                      <p className="m-0 text-center">{t(`base2.capsules.items.${capsuleInfo}.effect`)}</p>
+                    </div>
+                  </Dialog>
+                )}
               </>
             )}
           </>
@@ -286,15 +279,16 @@ export function ArmySheet({ view, tech = [], now, tab, held, onTab, onCommand, o
   );
 }
 
-/** A job the base is running (a research, a repair): what it is, the time left, and an optional action. */
-function Running({ title, left, action }: { title: string; left: string; action?: ReactNode }) {
+/** A job the base is running (a research, a repair, a rebuild) as one card: its picture, what it is, the clock, and an optional action. */
+function Running({ art, title, left, action }: { art: string; title: string; left: string; action?: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2">
-      <SectionTag>{title}</SectionTag>
-      <div className="flex items-center gap-2">
-        <span className="gk-num">{left}</span>
-        {action}
-      </div>
+    <div className="gk-army-run">
+      <img className="gk-army-run__art" src={art} alt="" draggable={false} />
+      <span className="gk-army-run__text">
+        <span className="gk-army-run__title">{title}</span>
+        <span className="gk-army-run__left gk-num gk-outlined"><Glyph id="clock" />{left}</span>
+      </span>
+      {action}
     </div>
   );
 }

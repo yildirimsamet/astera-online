@@ -36,14 +36,35 @@ export interface CapsuleRow {
 }
 export interface ArmyView {
   room: { used: number; cap: number };
-  queue: { ship: ShipType; readyAt: number }[];
+  queue: QueueItem<{ ship: ShipType }>[];
   ships: ShipRow[];
   lab: { researching: RunningResearch | null; rows: LabRow[] };
   repair: { wounded: number; endsAt: number | null; refusal: string | null };
   /** Ships shot down defending the base (owner 2026-12-03): rebuilt in the dock at half price, twice as fast. */
   rebuild: { wrecks: WreckRow[]; queue: { ship: ShipType; readyAt: number }[] };
   /** Battle capsules made in the Capsule Lab (G7). */
-  capsules: { labLevel: number; slots: { used: number; cap: number }; queue: { capsule: CapsuleType; readyAt: number }[]; rows: CapsuleRow[] };
+  capsules: { labLevel: number; slots: { used: number; cap: number }; queue: QueueItem<{ capsule: CapsuleType }>[]; rows: CapsuleRow[] };
+}
+/** One order in a queue: what it is, what was paid for it (half comes back on a cancel), how long it takes and when it is done. */
+export type QueueItem<T> = T & { paid: number; resource: StoredResource; seconds: number; readyAt: number };
+/** A card of the queue row: a run of the same order, the index of its last order (the one a cancel takes), and the clock — on the first card only. */
+export interface QueueCard<T> { item: T; count: number; last: number; left: number | null; progress: number }
+
+/** The queue as CoC shows it (owner 2026-12-05): consecutive orders of the same thing as one card ×N; only the first card's clock runs. */
+export function queueCards<T extends { seconds: number; readyAt: number }>(queue: readonly T[], same: (a: T, b: T) => boolean, now: number): QueueCard<T>[] {
+  const cards: QueueCard<T>[] = [];
+  queue.forEach((item, index) => {
+    const card = cards.at(-1);
+    if (card && same(card.item, item)) {
+      card.count += 1;
+      card.last = index;
+      return;
+    }
+    const first = index === 0;
+    const left = Math.max(0, item.readyAt - now);
+    cards.push({ item, count: 1, last: index, left: first ? left : null, progress: first ? Math.min(1, Math.max(0, 1 - left / (item.seconds * 1000 || 1))) : 0 });
+  });
+  return cards;
 }
 export interface WreckRow { ship: ShipType; count: number; cost: number; resource: string; refusal: string | null }
 
@@ -86,7 +107,7 @@ export function armyView(doc: BaseDoc, now: number): ArmyView {
         + SHIP_TYPES.reduce((n, ship) => n + (doc.away?.[ship] ?? 0) * SHIPS[ship].housing, 0),
       cap: armyCapacity(doc.econ.buildings),
     },
-    queue: doc.training.map((q) => ({ ship: q.ship, readyAt: q.readyAt })),
+    queue: doc.training.map((q) => ({ ship: q.ship, paid: q.paid, resource: SHIPS[q.ship].trainResource, seconds: q.seconds, readyAt: q.readyAt })),
     ships,
     lab: {
       researching: doc.researching ? { ...doc.researching, finishGems: speedUpGems(Math.ceil((doc.researching.endsAt - now) / 1000)) } : null,
@@ -103,7 +124,7 @@ export function armyView(doc: BaseDoc, now: number): ArmyView {
     capsules: {
       labLevel: capLab,
       slots: { used: capsulesCount(doc.capsules) + (doc.capsuleQueue ?? []).length, cap: capsuleCapacity(doc.econ.buildings) },
-      queue: (doc.capsuleQueue ?? []).map((q) => ({ capsule: q.capsule, readyAt: q.readyAt })),
+      queue: (doc.capsuleQueue ?? []).map((q) => ({ capsule: q.capsule, paid: q.paid, resource: CAPSULES[q.capsule].resource, seconds: q.seconds, readyAt: q.readyAt })),
       rows: CAPSULE_TYPES.map((capsule): CapsuleRow => {
         const spec = CAPSULES[capsule];
         return {
