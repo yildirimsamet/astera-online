@@ -80,12 +80,12 @@ describe('v2 battle capsules: make, cancel, raid launch, drop, replay, homecomin
     expect(m2.statusCode, m2.body).toBe(200);
     expect(m2.json<{ doc: BaseDoc }>().doc.capsuleQueue).toHaveLength(2);
 
-    // Cancel the second queued capsule: full crystal refund
+    // Cancel the second queued capsule: half of its crystal back (owner 2026-12-05)
     const cancelled = await atk.call('DELETE', '/api/v2/capsules/queue/1');
     expect(cancelled.statusCode, cancelled.body).toBe(200);
     const afterCancel = cancelled.json<{ doc: BaseDoc }>().doc;
     expect(afterCancel.capsuleQueue).toHaveLength(1);
-    expect(afterCancel.econ.resources.CRYSTAL).toBe(before.doc.econ.resources.CRYSTAL - CAPSULES.RAGE.cost);
+    expect(afterCancel.econ.resources.CRYSTAL).toBe(before.doc.econ.resources.CRYSTAL - CAPSULES.RAGE.cost - CAPSULES.PLASMA.cost + Math.floor(CAPSULES.PLASMA.cost / 2));
 
     // Advance time until the first finishes
     t.later(CAPSULES.RAGE.seconds * SEC);

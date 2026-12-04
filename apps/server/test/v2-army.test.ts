@@ -41,7 +41,7 @@ describe('v2 army routes', () => {
     expect(v.doc.econ.resources.CRYSTAL).toBe(50_000 - SHIPS.SWARM.trainCost[0]!);
     const c = await view('DELETE', '/api/v2/shipyard/queue/0');
     expect(c.doc.training).toEqual([]);
-    expect(c.doc.econ.resources.CRYSTAL).toBe(50_000);
+    expect(c.doc.econ.resources.CRYSTAL).toBe(50_000 - SHIPS.SWARM.trainCost[0]! + Math.floor(SHIPS.SWARM.trainCost[0]! / 2));
     expect((await me.call('POST', '/api/v2/shipyard/train', { ship: 'SNIPER', count: 1 })).json()).toMatchObject({ error: 'LOCKED' });
     expect((await me.call('POST', '/api/v2/shipyard/train', { ship: 'SWARM', count: 0 })).statusCode).toBe(400);
   });

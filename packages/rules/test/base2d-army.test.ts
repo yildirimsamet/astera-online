@@ -49,12 +49,23 @@ describe('base2d army', () => {
     expect(settleDoc(r.doc, T0 + 40_000).army).toHaveLength(2);
   });
 
-  it('cancelling a queued ship refunds it and pulls the later ones forward', () => {
+  it('cancelling a queued ship refunds half its price and pulls the later ones forward', () => {
     const r = ok(trainShips(base(), 'SWARM', 3, T0));
+    const paid = SHIPS.SWARM.trainCost[0]!;
     const c = ok(cancelTraining(r.doc, 0, T0 + 5_000));
-    expect(c.doc.econ.resources.CRYSTAL).toBe(1e6 - 2 * SHIPS.SWARM.trainCost[0]!);
+    expect(c.doc.econ.resources.CRYSTAL).toBe(1e6 - 3 * paid + Math.floor(paid / 2));
     expect(c.doc.training.map((q) => q.readyAt)).toEqual([T0 + 25_000, T0 + 45_000]);
     expect(cancelTraining(r.doc, 7, T0)).toEqual({ ok: false, code: 'NO_SUCH_ITEM' });
+  });
+
+  it('the refund is half of what was paid, rounded down, for the running ship and a waiting one (owner 2026-12-05)', () => {
+    const doc = base();
+    const odd = { ...doc, training: [
+      { ship: 'SWARM' as const, paid: 101, seconds: 20, readyAt: T0 + 20_000 },
+      { ship: 'SWARM' as const, paid: 77, seconds: 20, readyAt: T0 + 40_000 },
+    ] };
+    expect(ok(cancelTraining(odd, 0, T0 + 5_000)).doc.econ.resources.CRYSTAL).toBe(1e6 + 50);
+    expect(ok(cancelTraining(odd, 1, T0 + 5_000)).doc.econ.resources.CRYSTAL).toBe(1e6 + 38);
   });
 
   it('research needs the Lab level, runs one at a time, and lifts the ships already trained', () => {

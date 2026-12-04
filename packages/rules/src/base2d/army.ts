@@ -4,7 +4,7 @@ import { speedUpGems } from './gems.js';
 import type { BaseBuildingType } from './grid.js';
 import type { BaseState, StoredResource } from './settle.js';
 import { TECH_EFFECT, hasTech, hasTechId, techSpec, type TechId } from './tech.js';
-import { settleCapsules } from './capsules.js';
+import { queueRefund, settleCapsules } from './capsules.js';
 import type { ArmyShip, BaseDoc } from './doc.js';
 
 /**
@@ -83,13 +83,13 @@ export function rebuildShips(doc: BaseDoc, ship: ShipType, count: number, now: n
     rebuild: lineUp(doc.rebuild ?? [], { ship, paid: each, seconds: (spec.trainSeconds * REBUILD_SHARE) / repairSpeed(yard) }, count, now) } };
 }
 
-/** Take a ship out of the queue: its price back, the ones after it start sooner (CoC). */
+/** Take a ship out of the queue: half its price back (owner 2026-12-05), the ones after it start sooner (CoC). */
 export function cancelTraining(doc: BaseDoc, index: number, now: number): Done | { ok: false; code: 'NO_SUCH_ITEM' } {
   const item = doc.training[index];
   if (!item) return { ok: false, code: 'NO_SUCH_ITEM' };
   const shift = item.readyAt - Math.max(now, doc.training[index - 1]?.readyAt ?? now);
   const training = doc.training.flatMap((q, i) => i === index ? [] : [i > index ? { ...q, readyAt: q.readyAt - shift } : q]);
-  return { ok: true, doc: { ...doc, econ: pay(doc.econ, SHIPS[item.ship].trainResource, -item.paid), training } };
+  return { ok: true, doc: { ...doc, econ: pay(doc.econ, SHIPS[item.ship].trainResource, -queueRefund(item.paid)), training } };
 }
 
 export function startResearch(doc: BaseDoc, ship: ShipType, now: number): Done | { ok: false; code: 'NO_LAB' | 'BUSY' | 'MAX_LEVEL' | 'LAB_TOO_LOW' | 'NOT_ENOUGH' } {

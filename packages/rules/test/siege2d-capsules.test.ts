@@ -61,7 +61,7 @@ describe('Capsule Lab and capsule production rules', () => {
     expect(CAPSULES.BREAKER).toMatchObject({ labLevel: 4, cost: 80, resource: 'DEUTERIUM', seconds: 480, radius: 3.5 });
   });
 
-  it('MAKE_CAPSULE checks lab, unlock level, room and resources; settles sequentially; CANCEL_CAPSULE refunds and shifts queue', () => {
+  it('MAKE_CAPSULE checks lab, unlock level, room and resources; settles sequentially; CANCEL_CAPSULE refunds half and shifts queue', () => {
     expect(applyCommand(baseWithLab(0), { kind: 'MAKE_CAPSULE', capsule: 'RAGE' }, T0)).toEqual({ ok: false, code: 'NO_LAB' });
     expect(applyCommand(baseWithLab(1), { kind: 'MAKE_CAPSULE', capsule: 'PLASMA' }, T0)).toEqual({ ok: false, code: 'LOCKED', params: { level: 2 } });
     expect(applyCommand(baseWithLab(1, { ALLOY: 0, CRYSTAL: 100, DEUTERIUM: 0 }), { kind: 'MAKE_CAPSULE', capsule: 'RAGE' }, T0)).toEqual({ ok: false, code: 'NOT_ENOUGH' });
@@ -79,10 +79,15 @@ describe('Capsule Lab and capsule production rules', () => {
     // Lab level 1 has 2 slots; 3rd is refused
     expect(applyCommand(r2.doc, { kind: 'MAKE_CAPSULE', capsule: 'RAGE' }, T0)).toEqual({ ok: false, code: 'NO_ROOM' });
 
-    // Cancel first item 60 s in: refund 4000 crystal, second pulls forward by remaining 240 s
+    // Cancel first item 60 s in: half of its 4000 crystal back (owner 2026-12-05), second pulls forward by remaining 240 s
     const cancelled = applyCommand(r2.doc, { kind: 'CANCEL_CAPSULE', index: 0 }, T0 + 60_000);
     if (!cancelled.ok) throw new Error(cancelled.code);
-    expect(cancelled.doc.econ.resources.CRYSTAL).toBe(1_000_000 - 4_000);
+    expect(cancelled.doc.econ.resources.CRYSTAL).toBe(1_000_000 - 8_000 + 2_000);
+    // A waiting one: half its price, rounded down.
+    const odd = { ...r2.doc, capsuleQueue: r2.doc.capsuleQueue!.map((q, i) => (i === 1 ? { ...q, paid: 4_001 } : q)) };
+    const waiting = applyCommand(odd, { kind: 'CANCEL_CAPSULE', index: 1 }, T0 + 60_000);
+    if (!waiting.ok) throw new Error(waiting.code);
+    expect(waiting.doc.econ.resources.CRYSTAL).toBe(1_000_000 - 8_000 + 2_000);
     expect(cancelled.doc.capsuleQueue).toHaveLength(1);
     expect(cancelled.doc.capsuleQueue![0]!.capsule).toBe('MEND');
     expect(cancelled.doc.capsuleQueue![0]!.readyAt).toBe(T0 + 60_000 + 300_000);

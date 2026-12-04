@@ -75,6 +75,10 @@ export function makeCapsule(doc: BaseDoc, capsule: CapsuleType, now: number):
   return { ok: true, doc: { ...doc, econ: pay(doc.econ, spec.resource, spec.cost), capsuleQueue: [...queue, next] } };
 }
 
+/** What cancelling one queued ship or capsule gives back: half of what was paid, rounded down (owner 2026-12-05). */
+export const queueRefund = (paid: number): number => Math.floor(paid / 2);
+
+/** Take a capsule out of the queue: half its price back (owner 2026-12-05), the ones after it start sooner. */
 export function cancelCapsule(doc: BaseDoc, index: number, now: number):
   { ok: true; doc: BaseDoc } | { ok: false; code: 'NO_SUCH_ITEM' } {
   const queue = doc.capsuleQueue ?? [];
@@ -82,7 +86,7 @@ export function cancelCapsule(doc: BaseDoc, index: number, now: number):
   if (!item) return { ok: false, code: 'NO_SUCH_ITEM' };
   const shift = item.readyAt - Math.max(now, queue[index - 1]?.readyAt ?? now);
   const capsuleQueue = queue.flatMap((q, i) => (i === index ? [] : [i > index ? { ...q, readyAt: q.readyAt - shift } : q]));
-  return { ok: true, doc: { ...doc, econ: pay(doc.econ, CAPSULES[item.capsule].resource, -item.paid), capsuleQueue } };
+  return { ok: true, doc: { ...doc, econ: pay(doc.econ, CAPSULES[item.capsule].resource, -queueRefund(item.paid)), capsuleQueue } };
 }
 
 /** Finished capsules move from the queue into `doc.capsules` (called by `settleArmy`). */
