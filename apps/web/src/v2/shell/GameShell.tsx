@@ -385,17 +385,13 @@ export function GameShell({ accountId, commander, panel, onPanel, onFocusPlanet,
 
 /**
  * THE SCREEN'S SIDE FRAME (owner 2026-12-04, N2): a painted steel rail down each edge of a phone, from the top bar to
- * the dock, joined to both by a bracket. Only paint: it takes no press and says nothing.
+ * the dock; no corner brackets (owner, later that night). Only paint: it takes no press and says nothing.
  */
 function ScreenFrame() {
   return (
     <div className="v2-frame" aria-hidden="true">
       <span className="v2-frame__rail" data-side="l" />
       <span className="v2-frame__rail" data-side="r" />
-      <span className="v2-frame__joint" data-at="top" data-side="l" />
-      <span className="v2-frame__joint" data-at="top" data-side="r" />
-      <span className="v2-frame__joint" data-at="bottom" data-side="l" />
-      <span className="v2-frame__joint" data-at="bottom" data-side="r" />
     </div>
   );
 }

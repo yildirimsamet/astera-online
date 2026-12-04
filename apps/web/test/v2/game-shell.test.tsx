@@ -171,13 +171,13 @@ describe('the shell on a desk', () => {
     expect(screen.getByRole('navigation')).not.toHaveAttribute('data-bar');
   });
 
-  it('frames a phone screen with the painted side rails from the top bar down to the dock (owner 2026-12-04, N2)', () => {
+  it('frames a phone screen with the painted side rails from the top bar down to the dock, no corner brackets (owner 2026-12-04, N2)', () => {
     desk(false);
     const { container } = shell();
     const frame = container.querySelector('.v2-frame');
     expect(frame).toHaveAttribute('aria-hidden', 'true');
     expect(frame?.querySelectorAll('.v2-frame__rail')).toHaveLength(2);
-    expect(frame?.querySelectorAll('.v2-frame__joint')).toHaveLength(4);
+    expect(frame?.querySelectorAll('.v2-frame__joint')).toHaveLength(0);
   });
 
   it('leaves a desk unframed: its columns stand on their own', () => {

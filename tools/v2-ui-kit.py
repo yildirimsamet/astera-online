@@ -30,8 +30,8 @@ SHEETS = {
     'UI_BANNERS_TALL': ['banner-info', 'banner-good', 'banner-hostile', 'banner-neutral'],
     'UI_BANNERS_SHORT': ['strip-info', 'strip-good', 'strip-hostile', 'strip-neutral'],
     # The screen's side frame (owner 2026-12-04, N2; of two takes the second, its joints read as corners): the rails,
-    # then the top and bottom joints stacked (right-hand pieces; the left side mirrors them).
-    'UI_FRAMES_2': ['frame-rail-l', 'frame-rail-r', 'frame-joint-top', 'frame-joint-bottom'],
+    # then the top and bottom joints stacked, left out (None): the owner took the corners off the same night.
+    'UI_FRAMES_2': ['frame-rail-l', 'frame-rail-r', None, None],
 }
 # Sheets the painter split into cells with drawn lines: cut into quarters first, a margin inside each.
 QUARTERED = {'UI_TOGGLES'}
@@ -138,6 +138,8 @@ def main():
         if len(boxes) != len(names):
             raise SystemExit(f'{sheet_name}: found {len(boxes)} parts, expected {len(names)}')
         for name, box in zip(names, boxes):
+            if name is None:
+                continue
             img = cut(sheet, box)
             if name in PATCH:
                 img = PATCH[name](img)
