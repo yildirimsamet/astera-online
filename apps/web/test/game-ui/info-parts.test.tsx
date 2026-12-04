@@ -65,6 +65,13 @@ describe('the fact grid', () => {
     expect(values).toEqual(['Her şey', 'Alan', 'Sürülere karşı']);
     expect(container.querySelectorAll('[data-wide]')).toHaveLength(1);
   });
+
+  it('a fact may wear its figure’s painted icon', () => {
+    const { container } = render(<FactGrid facts={[{ label: 'Menzil', value: '3 kare', art: '/stat-range.webp' }, { label: 'Hedef', value: 'Her şey' }]} />);
+    const icons = container.querySelectorAll('.gk-factgrid__icon');
+    expect(icons).toHaveLength(1);
+    expect(icons[0]?.getAttribute('src')).toBe('/stat-range.webp');
+  });
 });
 
 describe('the portrait tile', () => {

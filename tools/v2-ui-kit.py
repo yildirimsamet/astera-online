@@ -1,0 +1,124 @@
+"""THE PAINTED UI KIT (owner 2026-12-04, D1: "oyunu komple bu şekilde tasarlamak").
+
+    python3 tools/v2-ui-kit.py <ui-kit dir>     # reads <ui-kit dir>/raw/UI_*.png, writes apps/web/public/assets/v2base/kit
+
+The owner's agent paints the parts on flat magenta, several to a sheet. Each part is found by cutting the sheet
+along rows and columns that are magenta all the way (an XY cut), keyed by hue like the icons, freed of the magenta
+that bled into its rim and saved at its painted size. Frames are stretched by CSS `border-image` (9-slice), so an
+ornament in the middle of an edge would stretch: the two that have one are patched over with their plain edge.
+"""
+import sys
+from pathlib import Path
+
+import numpy as np
+from PIL import Image, ImageFilter
+
+OUT = Path(__file__).resolve().parent.parent / 'apps/web/public/assets/v2base/kit'
+
+# Parts in reading order (top to bottom, left to right) per sheet.
+SHEETS = {
+    'UI_PANELS': ['window', 'card', 'chip', 'title'],
+    'UI_BUTTONS_A': ['btn-primary', 'btn-primary-down', 'btn-disabled', 'btn-steel'],
+    'UI_BUTTONS_B': ['btn-danger', 'btn-self', 'key-square', 'key-round'],
+    'UI_TABS_BADGES': ['tab', 'tab-on', 'level', 'pill'],
+    'UI_BARS': ['bar-track', 'plate-lock', 'dot', 'divider'],
+    'UI_STAGE': ['stage-back', 'plinth'],
+    'UI_TILES': ['tile', 'tile-on', 'tile-locked', 'close'],
+    'UI_HUD': ['hud-slot', 'hud-top', 'dock', 'dock-tab'],
+}
+
+
+def matte(rgb):
+    """1 where the sheet's magenta is, 0 on a part."""
+    r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
+    return np.clip((np.minimum(r, b) - g - 70) / 110, 0, 1) * np.clip((np.minimum(r, b) - 120) / 80, 0, 1)
+
+
+def runs(full):
+    """[start, end) spans where `full` is False (a part is there), split by spans where it is True."""
+    spans, start = [], None
+    for i, empty in enumerate(full):
+        if not empty and start is None:
+            start = i
+        if empty and start is not None:
+            spans.append((start, i))
+            start = None
+    if start is not None:
+        spans.append((start, len(full)))
+    return spans
+
+
+def parts(key):
+    """Boxes (x0, y0, x1, y1) of the parts, top to bottom then left to right."""
+    solid = key < 0.5
+    boxes = []
+    for y0, y1 in runs(~solid.any(axis=1)):
+        if y1 - y0 < 8:
+            continue
+        band = solid[y0:y1]
+        for x0, x1 in runs(~band.any(axis=0)):
+            if x1 - x0 < 8:
+                continue
+            ys = np.where(band[:, x0:x1].any(axis=1))[0]
+            boxes.append((x0, y0 + ys[0], x1, y0 + ys[-1] + 1))
+    return boxes
+
+
+def cut(sheet, box):
+    x0, y0, x1, y1 = box
+    m = 2
+    tile = sheet[max(0, y0 - m):y1 + m, max(0, x0 - m):x1 + m].astype(np.float32)
+    r, g, b = tile[..., 0], tile[..., 1], tile[..., 2]
+    key = matte(tile)
+    alpha = Image.fromarray(((1 - key) * 255).astype(np.uint8)).filter(ImageFilter.MinFilter(3)).filter(ImageFilter.GaussianBlur(0.7))
+    near = np.asarray(alpha.filter(ImageFilter.MinFilter(9))).astype(np.float32) / 255
+    spill = np.clip(np.minimum(r, b) - g, 0, None) * (1 - near)
+    rgb = np.stack([r - spill, g, b - spill], axis=-1).clip(0, 255).astype(np.uint8)
+    return np.dstack([rgb, np.asarray(alpha)])
+
+
+def plain_sides(img, keep=0.24):
+    """Cover the middle of the left and right edges with a plain stretch of the same edge (the window's mid lamps)."""
+    h = img.shape[0]
+    src0, src1 = int(h * keep), int(h * keep) + int(h * 0.06)
+    a, b = int(h * 0.40), int(h * 0.60)
+    strip = img[src0:src1]
+    for y in range(a, b, strip.shape[0]):
+        n = min(strip.shape[0], b - y)
+        img[y:y + n] = strip[:n]
+    return img
+
+
+def plain_bottom(img):
+    """Cover the middle of the bottom edge with a plain stretch (the dock plate's notch)."""
+    w = img.shape[1]
+    src0, src1 = int(w * 0.14), int(w * 0.20)
+    a, b = int(w * 0.30), int(w * 0.70)
+    strip = img[:, src0:src1]
+    for x in range(a, b, strip.shape[1]):
+        n = min(strip.shape[1], b - x)
+        img[:, x:x + n] = strip[:, :n]
+    return img
+
+
+PATCH = {'window': plain_sides, 'dock': plain_bottom}
+
+
+def main():
+    raw = Path(sys.argv[1]) / 'raw'
+    OUT.mkdir(parents=True, exist_ok=True)
+    for sheet_name, names in SHEETS.items():
+        sheet = np.asarray(Image.open(raw / f'{sheet_name}.png').convert('RGB'))
+        boxes = parts(matte(sheet.astype(np.float32)))
+        if len(boxes) != len(names):
+            raise SystemExit(f'{sheet_name}: found {len(boxes)} parts, expected {len(names)}')
+        for name, box in zip(names, boxes):
+            img = cut(sheet, box)
+            if name in PATCH:
+                img = PATCH[name](img)
+            path = OUT / f'{name}.webp'
+            Image.fromarray(img, 'RGBA').save(path, quality=90, method=6)
+            print(f'{name:18} {img.shape[1]:4} x {img.shape[0]:4}  {path.stat().st_size // 1024} KB')
+
+
+main()

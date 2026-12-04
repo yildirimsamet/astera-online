@@ -50,7 +50,7 @@ function ShipSheet({ ship, level }: { ship: ShipType; level: number }) {
   const figure = (s: ShipStat): string =>
     s.id === 'range' || s.id === 'splash' ? t('base2.info.tiles', { n: upTo(s.now, 1) }) : s.id === 'speed' ? t('base2.shipInfo.perSecond', { n: upTo(s.now, 1) }) : compact(s.now);
   const facts: Fact[] = [
-    ...stats.filter((s) => !GROWS.includes(s.id)).map((s) => ({ label: t(`base2.shipInfo.stats.${s.id}`), value: figure(s) })),
+    ...stats.filter((s) => !GROWS.includes(s.id)).map((s) => ({ label: t(`base2.shipInfo.stats.${s.id}`), value: figure(s), art: STAT_ART[SHIP_HUE[s.id]] })),
     ...shipTraits(ship, level).map((x) => ({ label: 'Özellik', value: t(`base2.shipInfo.traits.${x.key}`, { n: x.n ?? 0 }), wide: true })),
   ];
   return (
@@ -94,7 +94,7 @@ function BuildingSheet({ type, level }: { type: 'BASTION'; level: number }) {
             );
           })}
         </div>
-        <FactGrid facts={fixed.map((s) => ({ label: t(`base2.info.stats.${s.id}`), value: figureOf(s.id, s.now, t) }))} />
+        <FactGrid facts={fixed.map((s) => ({ label: t(`base2.info.stats.${s.id}`), value: figureOf(s.id, s.now, t), art: STAT_ART[BUILDING_HUE[s.id] ?? 'range'] }))} />
       </div>
     </SheetFrame>
   );
@@ -125,7 +125,7 @@ function LabGrid() {
 
 export function D1DraftGallery() {
   return (
-    <div className="gk relative min-h-dvh overflow-auto">
+    <div className="gk gk-skin relative min-h-dvh overflow-auto">
       <StarField className="absolute inset-0" />
       <div className="relative flex flex-wrap items-start gap-4 p-4">
         <div className="relative w-[350px]" data-shot="ship"><ShipSheet ship="BOMBER" level={2} /></div>

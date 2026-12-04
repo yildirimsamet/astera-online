@@ -19011,6 +19011,11 @@ html[data-hud-stage="2"] [data-dock] {
 }
 .gk-factgrid__cell { padding: 5px var(--gk-s2); min-width: 0; }
 .gk-factgrid__cell[data-wide] { grid-column: 1 / -1; }
+/* a coloured figure's fact wears its painted icon at the left, the words beside it */
+.gk-factgrid__cell[data-art] { display: grid; grid-template-columns: 26px minmax(0, 1fr); column-gap: var(--gk-s2); align-items: center; }
+.gk-factgrid__cell[data-art] > dt,
+.gk-factgrid__cell[data-art] > dd { grid-column: 2; }
+.gk-factgrid__icon { grid-row: 1 / span 2; width: 26px; height: 26px; object-fit: contain; }
 .gk-factgrid__value {
   margin: 1px 0 0;
   color: var(--gk-ink);
@@ -19132,3 +19137,151 @@ html[data-hud-stage="2"] [data-dock] {
 .gk-portrait[data-locked] .gk-portrait__go { background: linear-gradient(180deg, var(--gk-metal-1), var(--gk-metal-3)); }
 .gk-portrait[data-locked] .gk-portrait__art { filter: grayscale(1) brightness(0.62); }
 .gk-portrait[data-running] { background: var(--gk-action); }
+
+/* ── THE PAINTED SKIN (owner 2026-12-04: "oyunu komple bu şekilde tasarlamak"). The owner's agent painted the
+   parts (`astera-art/ui-kit`), `tools/v2-ui-kit.py` cut them; each frame stretches by `border-image` (9-slice:
+   the corners stay, the edges stretch). Scoped to `.gk-skin` while the owner judges it on the D1 draft. ─────── */
+.gk-skin .gk-sheet {
+  border-style: solid;
+  border-width: 12px 11px;
+  border-color: transparent;
+  border-radius: 0;
+  border-image: url('/assets/v2base/kit/window.webp') 146 138 fill / 34px 32px stretch;
+  background: none;
+  box-shadow: none;
+}
+.gk-skin .gk-sheet__head::before { display: none; }
+.gk-skin .gk-sheet__grab { display: none; }
+.gk-skin .gk-sheet__title { font-size: var(--gk-t-head); line-height: 26px; }
+.gk-skin .gk-sheet__meta { font-size: var(--gk-t-lead); }
+.gk-skin .gk-sheet__head .gk-round { background: none; box-shadow: none; }
+.gk-skin .gk-sheet__head .gk-round::before,
+.gk-skin .gk-sheet__head .gk-round::after { display: none; }
+.gk-skin .gk-sheet__head .gk-round .gk-round__face {
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 50%;
+  background: url('/assets/v2base/kit/close.webp') center / contain no-repeat;
+  box-shadow: none;
+}
+.gk-skin .gk-sheet__head .gk-round .gk-round__face .gk-glyph { visibility: hidden; }
+
+/* a figure: a card, its painted icon in a round socket, the words above a sunken bar */
+.gk-skin .gk-statbar {
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  padding: 6px 10px 7px 6px;
+  border-style: solid;
+  border-width: 2px;
+  border-color: transparent;
+  border-image: url('/assets/v2base/kit/card.webp') 40 60 fill / 11px 16px stretch;
+}
+.gk-skin .gk-statbar__icon {
+  width: 40px;
+  height: 40px;
+  background: url('/assets/v2base/kit/key-round.webp') center / contain no-repeat;
+}
+.gk-skin .gk-statbar__icon img { width: 26px; height: 26px; }
+.gk-skin .gk-statbar__body { display: grid; gap: 3px; }
+.gk-skin .gk-statbar__text { position: static; order: -1; padding: 0; overflow: visible; }
+.gk-skin .gk-statbar__track {
+  height: 15px;
+  border-style: solid;
+  border-width: 4px 6px;
+  border-color: transparent;
+  border-image: url('/assets/v2base/kit/bar-track.webp') 36 72 fill / 4px 8px stretch;
+  clip-path: none;
+  background: none;
+  box-shadow: none;
+}
+
+/* facts: small sunken chips */
+.gk-skin .gk-factgrid__cell {
+  border-style: solid;
+  border-width: 2px;
+  border-color: transparent;
+  border-radius: 0;
+  border-image: url('/assets/v2base/kit/chip.webp') 30 45 fill / 8px 12px stretch;
+  background: none;
+  box-shadow: none;
+  padding: 6px 10px;
+}
+
+/* the unit's stage: the painted hangar, the painted plinth, a framed window onto it */
+.gk-skin .gk-unitstage {
+  height: 190px;
+  border-style: solid;
+  border-width: 3px;
+  border-color: transparent;
+  border-radius: 0;
+  border-image: url('/assets/v2base/kit/key-square.webp') 142 136 / 26px 26px stretch;
+  background: url('/assets/v2base/kit/stage-back.webp') center 40% / cover no-repeat;
+}
+.gk-skin .gk-unitstage__floor { display: none; }
+.gk-skin .gk-unitstage__plinth {
+  bottom: 10px;
+  width: 74%;
+  height: 58px;
+  clip-path: none;
+  background: url('/assets/v2base/kit/plinth.webp') center / contain no-repeat;
+  box-shadow: none;
+}
+.gk-skin .gk-unitstage__art { margin-bottom: 40px; max-height: 140px; }
+.gk-skin .gk-unitstage__over { top: 12px; left: 14px; right: 14px; }
+.gk-skin .gk-level {
+  min-width: 34px;
+  height: 38px;
+  clip-path: none;
+  background: url('/assets/v2base/kit/level.webp') center / contain no-repeat;
+  box-shadow: none;
+  font-size: var(--gk-t-title);
+}
+
+/* the one press: the painted amber button, sinking onto its lip when pressed */
+.gk-skin .gk-btn {
+  border-style: solid;
+  border-width: 2px;
+  border-color: transparent;
+  clip-path: none;
+  background: none;
+  box-shadow: none;
+  border-image: url('/assets/v2base/kit/btn-steel.webp') 70 90 fill / 16px 22px stretch;
+}
+.gk-skin .gk-btn--action { border-image: url('/assets/v2base/kit/btn-primary.webp') 70 90 fill / 16px 22px stretch; color: var(--gk-ink); }
+.gk-skin .gk-btn--action:active:not(:disabled) { border-image: url('/assets/v2base/kit/btn-primary-down.webp') 70 90 fill / 16px 22px stretch; box-shadow: none; }
+.gk-skin .gk-btn:disabled { border-image: url('/assets/v2base/kit/btn-disabled.webp') 70 90 fill / 16px 22px stretch; }
+.gk-skin .gk-btn--action::after { inset: 8px 14px; }
+.gk-skin .gk-btn--action,
+.gk-skin .gk-btn--action * { text-shadow: 0 2px 0 var(--gk-action-lip), 1px 0 0 var(--gk-action-lip), -1px 0 0 var(--gk-action-lip), 0 -1px 0 var(--gk-action-lip); }
+.gk-skin .gk-btn--lg { min-height: 58px; }
+
+/* the Lab's tiles wear the painted frame over their ground */
+.gk-skin .gk-portrait { clip-path: none; background: none; padding: 0; }
+.gk-skin .gk-portrait__go { clip-path: none; }
+.gk-skin .gk-portrait::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-style: solid;
+  border-width: 0;
+  border-image: url('/assets/v2base/kit/tile.webp') 140 / 22px stretch;
+}
+.gk-skin .gk-portrait[data-running]::after { border-image-source: url('/assets/v2base/kit/tile-on.webp'); }
+.gk-skin .gk-portrait[data-locked]::after { border-image-source: url('/assets/v2base/kit/tile-locked.webp'); }
+.gk-skin .gk-portrait__price {
+  left: 8px;
+  right: 8px;
+  bottom: 6px;
+  height: 20px;
+  border-style: solid;
+  border-width: 2px;
+  border-color: transparent;
+  border-image: url('/assets/v2base/kit/pill.webp') 60 66 fill / 9px 10px stretch;
+  background: none;
+}
+.gk-skin .gk-portrait__band--run { left: 6px; right: 6px; bottom: 6px; }
+.gk-skin .gk-portrait__name { bottom: 28px; }
+.gk-skin .gk-portrait__level { top: 8px; left: 8px; }
+.gk-skin .gk-sheet__foot { border-top: 0; background: none; }
+.gk-skin .gk-sheet__foot::before { display: none; }

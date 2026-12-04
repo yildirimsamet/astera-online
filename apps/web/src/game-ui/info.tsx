@@ -86,14 +86,16 @@ export function UnitStage({ art, label, children }: { art: string; label: string
   );
 }
 
-export interface Fact { label: string; value: ReactNode; wide?: boolean }
+/** `art`: the figure's painted icon, when the fact is one of the coloured figures (range, speed, room…). */
+export interface Fact { label: string; value: ReactNode; wide?: boolean; art?: string }
 
 /** FACTS AS SMALL LABELLED CARDS, two to a row: the label small and dim, the value bold and bright. */
 export function FactGrid({ facts }: { facts: readonly Fact[] }) {
   return (
     <dl className="gk-factgrid">
       {facts.map((f) => (
-        <div key={f.label} className="gk-factgrid__cell gk-well" {...(f.wide === true ? { 'data-wide': '' } : {})}>
+        <div key={f.label} className="gk-factgrid__cell gk-well" {...(f.wide === true ? { 'data-wide': '' } : {})} {...(f.art === undefined ? {} : { 'data-art': '' })}>
+          {f.art !== undefined && <img className="gk-factgrid__icon" src={f.art} alt="" draggable={false} />}
           <dt className="gk-label">{f.label}</dt>
           <dd className="gk-factgrid__value">{f.value}</dd>
         </div>
