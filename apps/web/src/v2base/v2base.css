@@ -9,22 +9,6 @@
 /* On the base the galaxy's corners hold only the tools both screens share, over the base; its own left column waits. */
 [data-galaxy-top-corners][data-on-base] { z-index: 36; }
 [data-galaxy-top-corners][data-on-base] > :first-child, [data-galaxy-top-corners][data-on-base='busy'], .v2-shell:has(.v2-base [data-sheet-panel], .v2-base .gk-scrim) [data-galaxy-top-corners][data-on-base] { visibility: hidden; }
-/* When a base-internal sheet or dialog opens over the base, the dock backs itself again. */
-.v2-shell:has(.v2-base [data-sheet-panel], .v2-base .gk-scrim) .gk-nav[data-on-base] {
-  pointer-events: auto;
-  /* the painted dock plate (owner 2026-12-04, the painted skin), as the dock wears it over a sheet anywhere */
-  border: 0 solid transparent;
-  border-image: url('/assets/v2base/kit/dock.webp') 60 115 fill / 12px 22px 7px stretch;
-  background: none;
-  box-shadow: none;
-}
-.v2-shell:has(.v2-base [data-sheet-panel], .v2-base .gk-scrim) .gk-nav[data-on-base] .gk-nav__item[aria-current='page'] {
-  border: 0 solid transparent;
-  border-image: url('/assets/v2base/kit/dock-tab.webp') 60 70 fill / 10px 12px stretch;
-  background: none;
-  box-shadow: none;
-}
-
 .v2-base {
   z-index: 35;
   /* A battle or a replay has no bar and no dock of the shell's; inside the shell the base takes the shell's own. */

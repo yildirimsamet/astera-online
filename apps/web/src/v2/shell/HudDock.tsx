@@ -14,13 +14,9 @@ import { Dock } from '../hud/Dock.js';
  * and the soonest landing. Intel: unseen battle and probe reports, cleared on entry.
  * Clan: requests and resources needing action; unread clan chat stays on Chat.
  */
-export function HudDock({ active, onSelect, over = false, onBase = false, bar = false }: {
+export function HudDock({ active, onSelect, bar = false }: {
   active: DockTab | null;
   onSelect: (tab: DockTab) => void;
-  /** A page is open over the galaxy: the dock backs itself (see `Dock`). */
-  over?: boolean;
-  /** On the base screen: fully see-through while no sheet/page covers it. */
-  onBase?: boolean;
   /** The desk's tab bar in the top bar (E11). */
   bar?: boolean;
 }) {
@@ -64,8 +60,6 @@ export function HudDock({ active, onSelect, over = false, onBase = false, bar = 
         onSelect(tab);
       }}
       fresh={fresh}
-      over={over}
-      onBase={onBase}
       bar={bar}
       locked={locked}
       {...(clan?.available === false && !planet.data?.vessel ? { disabled: ['clan'] } : {})}

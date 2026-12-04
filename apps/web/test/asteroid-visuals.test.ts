@@ -41,13 +41,12 @@ describe('the asteroid silhouette rim', () => {
   });
 });
 
+/** Owner 2026-12-04 (L2): "Scroll'u komple gizleyelim, hiç çıkmasın" — a game draws no scrollbar anywhere. */
 describe('the native scrollbar', () => {
-  it('uses the game palette in Firefox and Chromium/WebKit', () => {
+  it('is hidden everywhere, in Firefox and Chromium/WebKit', () => {
     const css = readFileSync('src/styles.css', 'utf8');
-    expect(css).toMatch(/scrollbar-color:\s*var\(--color-crystal\)\s+var\(--color-deep\)/);
-    expect(css).toContain('::-webkit-scrollbar-thumb');
-    expect(css).toContain('var(--color-crystal)');
-    expect(css).toContain('::-webkit-scrollbar-track');
-    expect(css).toContain('var(--color-deep)');
+    expect(css).toMatch(/\*\s*\{\s*scrollbar-width:\s*none;/);
+    expect(css).toMatch(/\*::-webkit-scrollbar\s*\{\s*display:\s*none;/);
+    expect(css).not.toContain('::-webkit-scrollbar-thumb');
   });
 });

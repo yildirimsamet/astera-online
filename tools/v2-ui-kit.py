@@ -81,15 +81,19 @@ def cut(sheet, box):
     return np.dstack([rgb, np.asarray(alpha)])
 
 
-def plain_sides(img, keep=0.24):
-    """Cover the middle of the left and right edges with a plain stretch of the same edge (the window's mid lamps)."""
-    h = img.shape[0]
+def plain_sides(img, keep=0.24, rim=0.10):
+    """Cover the middle of the left and right edges with a plain stretch of the same edge (the window's mid lamps).
+    Only the rim columns are patched: the fill between them keeps its own top-to-bottom shade, or a band of the
+    lighter upper fill would end in a hard step half way down (owner 2026-12-04, L5)."""
+    h, w = img.shape[:2]
     src0, src1 = int(h * keep), int(h * keep) + int(h * 0.06)
     a, b = int(h * 0.40), int(h * 0.60)
-    strip = img[src0:src1]
-    for y in range(a, b, strip.shape[0]):
-        n = min(strip.shape[0], b - y)
-        img[y:y + n] = strip[:n]
+    edge = int(w * rim)
+    for cols in (slice(0, edge), slice(w - edge, w)):
+        strip = img[src0:src1, cols].copy()
+        for y in range(a, b, strip.shape[0]):
+            n = min(strip.shape[0], b - y)
+            img[y:y + n, cols] = strip[:n]
     return img
 
 

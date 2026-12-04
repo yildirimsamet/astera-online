@@ -1378,7 +1378,8 @@ html:lang(ja) .gk-medal__face { font-size: var(--gk-t-floor); letter-spacing: 0;
 .gk-hudbar {
   display: flex;
   align-items: center;
-  min-height: calc(47px + env(safe-area-inset-top, 0px));
+  /* 8 px more than it was, so the purses breathe (owner 2026-12-04, L4) */
+  min-height: calc(55px + env(safe-area-inset-top, 0px));
   padding-top: env(safe-area-inset-top, 0px);
   /* the medallion ends on the gutter every corner below it keeps (H1 alignment, owner 2026-11-16) */
   padding-right: var(--gk-gutter);
@@ -1557,19 +1558,20 @@ html:lang(ja) .gk-medal__face { font-size: var(--gk-t-floor); letter-spacing: 0;
 /* Compact phone top bar (~42 px): scaled art, pills and medallion so more of the game shows; wide screens stay unchanged. */
 @media (max-width: 1099px) {
   .gk-hudbar {
-    min-height: calc(42px + env(safe-area-inset-top, 0px));
+    /* 8 px more than it was, so the purses breathe (owner 2026-12-04, L4) */
+    min-height: calc(50px + env(safe-area-inset-top, 0px));
   }
   .gk-hudbar .gk-hud {
     gap: 3px;
     padding: 3px 4px 3px var(--gk-gutter);
   }
   .gk-hudbar .gk-res {
-    height: 34px;
+    height: 38px;
     padding: 0 3px 4px 18px;
     margin-left: 9px;
   }
   .gk-hudbar .gk-res--press {
-    height: 34px;
+    height: 38px;
   }
   .gk-hudbar .gk-res--press::after {
     content: '';
@@ -1578,8 +1580,8 @@ html:lang(ja) .gk-medal__face { font-size: var(--gk-t-floor); letter-spacing: 0;
   }
   .gk-hudbar .gk-res__art {
     left: -10px;
-    width: 26px;
-    height: 26px;
+    width: 28px;
+    height: 28px;
   }
   .gk-hudbar .gk-res__amount {
     font-size: max(var(--gk-t-floor), min(var(--gk-t-body), calc(100cqi / (var(--gk-len, 4) * 0.56))));
@@ -5244,7 +5246,8 @@ html:lang(ja) .gk-tab {
   justify-items: center;
   align-content: end;
   gap: 1px;
-  min-height: 49px;
+  /* 8 px more than it was (owner 2026-12-04, L4) */
+  min-height: 57px;
   padding: 2px 2px 1px;
   border: 0;
   background: transparent;
@@ -19143,6 +19146,8 @@ html[data-hud-stage="2"] [data-dock] {
    the corners stay, the edges stretch). Scoped to `.gk-skin` while the owner judges it on the D1 draft. ─────── */
 .gk-sheet.gk-skin,
 .gk-skin .gk-sheet {
+  /* the painted rim already frames the content: half the old side margin inside it (owner 2026-12-04, L3) */
+  --gk-gutter: 6px;
   border-style: solid;
   border-width: 12px 11px;
   border-color: transparent;
@@ -19331,7 +19336,7 @@ html[data-hud-stage="2"] [data-dock] {
   border: 1px solid transparent;
   border-radius: 0;
   /* half the slot's height top and bottom, so its side lamps are never stretched */
-  border-image: url('/assets/v2base/kit/hud-slot.webp') 89 95 fill / 17px 18px stretch;
+  border-image: url('/assets/v2base/kit/hud-slot.webp') 89 95 fill / 19px 18px stretch;
   background: none;
   box-shadow: none;
 }

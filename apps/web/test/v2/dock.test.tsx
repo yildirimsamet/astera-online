@@ -14,26 +14,22 @@ import { Dock } from '../../src/v2/hud/Dock.js';
 const quiet: DockBadges = { base: false, fleet: { airborne: 0, progress: null }, intel: 0, clan: 0 };
 
 describe('the dock', () => {
-  /** Owner, 2026-09-24: see-through over the galaxy; its own ground only under an open page. */
-  it('lets the galaxy through while no page is open, and backs itself when one is', () => {
+  /** Owner 2026-12-04 (L4): no see-through dock any more; it stands on its own plate everywhere and takes every tap. */
+  it('is a plate everywhere: over the galaxy, over the base and under a page', () => {
     const { rerender } = render(<Dock active="galaxy" badges={quiet} onSelect={vi.fn()} />);
-    expect(screen.getByRole('navigation')).toHaveAttribute('data-clear');
-    rerender(<Dock active="base" badges={quiet} onSelect={vi.fn()} over />);
-    expect(screen.getByRole('navigation')).not.toHaveAttribute('data-clear');
-  });
-
-  /** Base screen only: fully see-through dock over the base scene, backed again when a sheet/page is open. */
-  it('marks the see-through base state and backs itself when a page opens over the base', () => {
-    const { rerender } = render(<Dock active="base" badges={quiet} onSelect={vi.fn()} onBase />);
-    const nav = screen.getByRole('navigation');
-    expect(nav).toHaveAttribute('data-on-base');
-    expect(nav).not.toHaveAttribute('data-clear');
+    const plain = () => {
+      const nav = screen.getByRole('navigation');
+      expect(nav).not.toHaveAttribute('data-clear');
+      expect(nav).not.toHaveAttribute('data-on-base');
+      expect(nav.closest('.pointer-events-none')).toBeNull();
+    };
+    plain();
+    rerender(<Dock active="base" badges={quiet} onSelect={vi.fn()} onBase />);
+    plain();
     rerender(<Dock active="base" badges={quiet} onSelect={vi.fn()} onBase over />);
-    expect(screen.getByRole('navigation')).not.toHaveAttribute('data-on-base');
-    expect(screen.getByRole('navigation')).not.toHaveAttribute('data-clear');
+    plain();
     rerender(<Dock active="base" badges={quiet} onSelect={vi.fn()} onBase bar />);
     expect(screen.getByRole('navigation')).toHaveAttribute('data-bar');
-    expect(screen.getByRole('navigation')).not.toHaveAttribute('data-on-base');
   });
 
   /** G1-a (2026-11-14): the game's dock is the kit's bottom bar, painted art and all. */

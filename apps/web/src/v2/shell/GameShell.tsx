@@ -270,10 +270,8 @@ export function GameShell({ accountId, commander, panel, onPanel, onFocusPlanet,
     return () => { window.removeEventListener('keydown', onKey); };
   }, []);
 
-  const onBase = game?.onBase === true;
-  const over = (onBase ? active !== 'base' || panel !== 'planet' : active !== 'galaxy') || nowOpen;
   const dock = (
-    <HudDock active={active} onSelect={onSelectTab} over={over} onBase={onBase} bar={desk} />
+    <HudDock active={active} onSelect={onSelectTab} bar={desk} />
   );
 
   return (
@@ -302,8 +300,8 @@ export function GameShell({ accountId, commander, panel, onPanel, onFocusPlanet,
       </div>
 
       {/*
-        THE GALAXY RUNS UNDER THE DOCK (owner, 2026-09-24): the dock is see-through and floats over
-        the bottom of the scene, so everything the galaxy anchors to its foot sits `--v2-dock-h` up.
+        THE GALAXY RUNS UNDER THE DOCK: the dock floats over the bottom of the scene on its own plate
+        (owner 2026-12-04, L4: never see-through), so what the galaxy anchors to its foot sits `--v2-dock-h` up.
       */}
       <div className="relative flex min-h-0 flex-1">
         {desk && (
@@ -324,7 +322,7 @@ export function GameShell({ accountId, commander, panel, onPanel, onFocusPlanet,
           {galaxy({ homeRequest, worldsRequest, centerRequest, clearRequest, onPanel: route, onOpenChat: openChat, onOpenBell: () => { openBell('signals'); } })}
           {baseScreen}
           {/* The hands on the base's field need the foot of it: the dock stands aside. */}
-          {!desk && game?.handsOn !== true && <div className={`absolute inset-x-0 bottom-0 z-50${onBase && !over ? ' pointer-events-none' : ''}`}>{dock}</div>}
+          {!desk && game?.handsOn !== true && <div className="absolute inset-x-0 bottom-0 z-50">{dock}</div>}
         </main>
       </div>
 

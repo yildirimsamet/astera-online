@@ -69,8 +69,8 @@ vi.mock('../../src/v2/shell/OutlineHost.js', () => ({
 }));
 
 vi.mock('../../src/v2/shell/HudDock.js', () => ({
-  HudDock: ({ active, onSelect, over, onBase, bar }: { active: string | null; onSelect: (tab: string) => void; over: boolean; onBase?: boolean; bar?: boolean }) => (
-    <nav aria-label={`dock ${active ?? 'none'}`} {...(over ? { 'data-over': '' } : {})} {...(onBase && !over && !bar ? { 'data-on-base': '' } : {})} {...(bar ? { 'data-bar': '' } : {})}>
+  HudDock: ({ active, onSelect, bar }: { active: string | null; onSelect: (tab: string) => void; bar?: boolean }) => (
+    <nav aria-label={`dock ${active ?? 'none'}`} {...(bar ? { 'data-bar': '' } : {})}>
       {['galaxy', 'base', 'fleet', 'intel', 'clan'].map((tab) => (
         <button key={tab} type="button" onClick={() => { onSelect(tab); }}>{`tab ${tab}`}</button>
       ))}
@@ -330,12 +330,10 @@ describe('the v2 shell', () => {
     );
     const { rerender } = render(on(game));
     expect(screen.getByText('the base')).toBeInTheDocument();
-    const baseNav = screen.getByRole('navigation', { name: 'dock base' });
-    expect(baseNav).toHaveAttribute('data-on-base', '');
-    expect(baseNav).not.toHaveAttribute('data-over');
+    // Owner 2026-12-04 (L4): the dock is a plate over the base too, and takes its taps.
+    expect(screen.getByRole('navigation', { name: 'dock base' }).closest('.pointer-events-none')).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'tab fleet' }));
-    expect(screen.getByRole('navigation', { name: 'dock fleet' })).toHaveAttribute('data-over', '');
-    expect(screen.getByRole('navigation', { name: 'dock fleet' })).not.toHaveAttribute('data-on-base');
+    expect(screen.getByRole('navigation', { name: 'dock fleet' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'tab galaxy' }));
     expect(game.toGalaxy).toHaveBeenCalledTimes(1);
     rerender(on({ ...game, handsOn: true }));
@@ -350,28 +348,6 @@ describe('the v2 shell', () => {
     await userEvent.click(screen.getByRole('button', { name: 'tab galaxy' }));
     expect(screen.queryByRole('dialog', { name: 'fleet' })).toBeNull();
     expect(screen.getByText('home 0 worlds 0')).toBeInTheDocument();
-  });
-
-  /**
-   * THE DOCK IS SEE-THROUGH OVER THE GALAXY (owner, 2026-09-24): no backing at all while
-   * nothing is open, so the scene runs to the bottom edge; a page open over the galaxy —
-   * a tab's, the fleet, the bell — gets it back, so the tabs read over the page.
-   */
-  it('backs the dock only while a page is open over the galaxy', async () => {
-    shell();
-    expect(screen.getByRole('navigation')).not.toHaveAttribute('data-over');
-    await userEvent.click(screen.getByRole('button', { name: 'tab fleet' }));
-    expect(screen.getByRole('navigation')).toHaveAttribute('data-over', '');
-    await userEvent.click(screen.getByRole('button', { name: 'tab galaxy' }));
-    expect(screen.getByRole('navigation')).not.toHaveAttribute('data-over');
-    await userEvent.click(screen.getByRole('button', { name: 'bell' }));
-    expect(screen.getByRole('navigation')).toHaveAttribute('data-over', '');
-  });
-
-  it('backs the dock under a tab’s page', () => {
-    panel = 'planet';
-    shell();
-    expect(screen.getByRole('navigation')).toHaveAttribute('data-over', '');
   });
 
   it('opens the bell on Signals and marks the feed read', async () => {
@@ -390,7 +366,6 @@ describe('the v2 shell', () => {
     expect(screen.queryByRole('dialog', { name: /^bell/ })).toBeNull();
     expect(onPanel).not.toHaveBeenCalled();
     expect(openSignals).not.toHaveBeenCalled();
-    expect(screen.getByRole('navigation')).toHaveAttribute('data-over', '');
     await userEvent.click(screen.getByRole('button', { name: 'close chat' }));
     expect(screen.queryByRole('dialog', { name: 'chat' })).toBeNull();
   });
