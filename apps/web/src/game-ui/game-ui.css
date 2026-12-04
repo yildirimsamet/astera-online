@@ -19353,3 +19353,81 @@ html[data-hud-stage="2"] [data-dock] {
   color: var(--gk-ink-2);
   text-shadow: 0 1px 0 var(--gk-outline), 0 0 3px var(--gk-outline);
 }
+
+/* ── the painted forms and notices (owner 2026-12-04, UI_FORMS + UI_TOGGLES) ── */
+/* a text field: a sunken well with its cyan foot; the thumb lights its rim */
+.gk-skin .gk-field__input {
+  border: 1px solid transparent;
+  border-radius: 0;
+  border-image: url('/assets/v2base/kit/field.webp') 45 60 fill / 11px 14px stretch;
+  background: none;
+  box-shadow: none;
+}
+.gk-skin .gk-field__input:active,
+.gk-skin .gk-field__input:focus { box-shadow: 0 0 0 2px color-mix(in srgb, var(--gk-self) 55%, transparent); }
+/* a list row: the plate with its amber notch; your own row keeps its teal wash over it */
+.gk-skin .gk-row {
+  border: 1px solid transparent;
+  border-radius: 0;
+  border-image: url('/assets/v2base/kit/row.webp') 45 60 45 40 fill / 12px 14px 12px 9px stretch;
+  background: none;
+}
+.gk-skin .gk-row[data-me] {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--gk-self) 34%, transparent), transparent 70%) content-box;
+  box-shadow: none;
+}
+/* a warning: the strip with its amber bar (the other tones keep their own colour's edge) */
+.gk-skin .gk-banner--warn {
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: url('/assets/v2base/kit/banner.webp') 45 60 45 60 fill / 11px 14px 11px 14px stretch;
+  background: none;
+  padding-left: 16px;
+}
+/* a dialog: the small painted window under its ribbon */
+.gk-skin .gk-dialog {
+  border: 2px solid transparent;
+  border-radius: 0;
+  border-image: url('/assets/v2base/kit/dialog.webp') 100 fill / 26px stretch;
+  background: none;
+  box-shadow: none;
+}
+.gk-skin .gk-dialog.gk-bolts::after { display: none; }
+/* it takes focus by script as it opens (for the reader), not by a key: no ring round the painted frame */
+.gk-skin .gk-dialog:focus:not(:focus-visible) { outline: none; }
+/* a switch: the painted housing, off and on; its own knob and lamp are painted in */
+.gk-skin .gk-switch {
+  width: 64px;
+  height: 26px;
+  border: 0;
+  border-radius: 0;
+  background: url('/assets/v2base/kit/toggle-off.webp') center / contain no-repeat;
+  box-shadow: none;
+}
+.gk-skin .gk-toggle[aria-checked='true'] .gk-switch {
+  background: url('/assets/v2base/kit/toggle-on.webp') center / contain no-repeat;
+  box-shadow: none;
+}
+.gk-skin .gk-switch__knob,
+.gk-skin .gk-switch__lamp { display: none; }
+.gk-skin .gk-toggle:active .gk-switch { scale: 0.94; }
+/* a slider: the painted groove and the round knob with its amber eye */
+.gk-skin .gk-slider__rail {
+  height: 14px;
+  margin-top: -7px;
+  border: 3px solid transparent;
+  border-radius: 0;
+  border-image: url('/assets/v2base/kit/slider-track.webp') 30 50 fill / 5px 9px stretch;
+  background: none;
+  box-shadow: none;
+}
+.gk-skin .gk-slider__knob {
+  width: 30px;
+  height: 30px;
+  margin: -15px 0 0 -15px;
+  border: 0;
+  border-radius: 50%;
+  background: url('/assets/v2base/kit/slider-knob.webp') center / contain no-repeat;
+  box-shadow: none;
+}
+.gk-skin .gk-slider__track:active .gk-slider__knob { box-shadow: none; }

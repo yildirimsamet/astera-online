@@ -25,7 +25,11 @@ SHEETS = {
     'UI_STAGE': ['stage-back', 'plinth'],
     'UI_TILES': ['tile', 'tile-on', 'tile-locked', 'close'],
     'UI_HUD': ['hud-slot', 'hud-top', 'dock', 'dock-tab'],
+    'UI_FORMS': ['field', 'row', 'banner', 'dialog'],
+    'UI_TOGGLES': ['toggle-off', 'toggle-on', 'slider-track', 'slider-knob'],
 }
+# Sheets the painter split into cells with drawn lines: cut into quarters first, a margin inside each.
+QUARTERED = {'UI_TOGGLES'}
 
 
 def matte(rgb):
@@ -109,7 +113,17 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     for sheet_name, names in SHEETS.items():
         sheet = np.asarray(Image.open(raw / f'{sheet_name}.png').convert('RGB'))
-        boxes = parts(matte(sheet.astype(np.float32)))
+        if sheet_name in QUARTERED:
+            h, w = sheet.shape[:2]
+            m = 12
+            boxes = []
+            for qy in (0, h // 2):
+                for qx in (0, w // 2):
+                    quarter = matte(sheet[qy + m:qy + h // 2 - m, qx + m:qx + w // 2 - m].astype(np.float32))
+                    (x0, y0, x1, y1), = parts(quarter)
+                    boxes.append((qx + m + x0, qy + m + y0, qx + m + x1, qy + m + y1))
+        else:
+            boxes = parts(matte(sheet.astype(np.float32)))
         if len(boxes) != len(names):
             raise SystemExit(f'{sheet_name}: found {len(boxes)} parts, expected {len(names)}')
         for name, box in zip(names, boxes):

@@ -134,7 +134,7 @@ export function Dialog({
     playSound(sound);
   }, [sound]);
   return (
-    <div className="gk gk-scrim">
+    <div className="gk gk-scrim gk-skin">
       {rays && <span className="gk-rays" aria-hidden="true" />}
       <div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={titleId} className={`gk-dialog gk-dialog--${tone} gk-plate gk-bolts`}>
         <div id={titleId} className="gk-dialog__ribbon gk-display gk-outlined">{ribbon}</div>

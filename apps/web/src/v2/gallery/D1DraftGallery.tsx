@@ -6,7 +6,8 @@
 import '../../game-ui/game-ui.css';
 import { SHIPS, SHIP_TYPES, levelsOf, researchStep, type CocResource, type ShipType } from '@astera/rules/base2d';
 import { useTranslation } from 'react-i18next';
-import { FactGrid, GameButton, LevelBadge, PortraitTile, SheetFrame, StatBar, UnitStage, type Fact, type StatHue } from '../../game-ui/index.js';
+import { Banner, Dialog, FactGrid, GameButton, LevelBadge, ListRow, PortraitTile, SheetFrame, Slider, StatBar, TextField, Toggle, UnitStage, type Fact, type StatHue } from '../../game-ui/index.js';
+import { useState, type CSSProperties } from 'react';
 import { compact, upTo } from '../../lib/format.js';
 import { duration } from '../../lib/time.js';
 import { RESOURCE_ART, STAT_ART } from '../../ui/assets.js';
@@ -141,6 +142,39 @@ function Keys() {
   );
 }
 
+/** (e) The painted forms and notices: a field, a switch, a slider, a warning, list rows, a dialog. */
+function Forms() {
+  const [name, setName] = useState('');
+  const [on, setOn] = useState(true);
+  const [off, setOff] = useState(false);
+  const [level, setLevel] = useState(60);
+  return (
+    <SheetFrame title="Formlar" onClose={noop}>
+      <div className="grid gap-2">
+        <TextField label="Klan adı" value={name} onChange={setName} placeholder="Klan adı veya etiketi ara" />
+        <Toggle checked={on} onChange={setOn} label="Titreşim" sub="Dokunuşta kısa titreşim" />
+        <Toggle checked={off} onChange={setOff} label="Bildirimler" />
+        <Slider label="Ses" value={level} max={100} onChange={setLevel} readout={`%${String(level)}`} />
+        <Banner tone="warn" title="Depo sınırı aşılır" body="Ödül eksiksiz eklenir; yer açana dek toplayıcılar kaynak çekemez." />
+        <Banner tone="info" title="Bilgi şeridi" body="Diğer tonlar kendi renginde kalır." />
+        <ListRow rank={1} crest="LN" name="ln0999577" sub="Klan yok" value="1.240" onPress={noop} />
+        <ListRow rank={4} crest="AB" name="Uzun bir komutan adı burada" sub="Bir klan" value="980" me onPress={noop} />
+      </div>
+    </SheetFrame>
+  );
+}
+
+/** (f) A dialog, held inside its box (a transform makes the fixed scrim local). */
+function DialogShot() {
+  return (
+    <div className="relative h-[360px]" style={{ transform: 'translateZ(0)', '--app-h': '360px' } as CSSProperties}>
+      <Dialog ribbon="Seviye atladın" tone="good" actions={<GameButton tone="action" wide onPress={noop}>Harika</GameButton>}>
+        <p className="text-center">Komuta Merkezi 7 oldu. Yeni binalar açıldı.</p>
+      </Dialog>
+    </div>
+  );
+}
+
 export function D1DraftGallery() {
   return (
     <div className="gk gk-skin relative min-h-dvh overflow-auto">
@@ -150,6 +184,8 @@ export function D1DraftGallery() {
         <div className="relative w-[350px]" data-shot="building"><BuildingSheet type="BASTION" level={4} /></div>
         <div className="relative w-[350px]" data-shot="lab"><LabGrid /></div>
         <div className="relative w-[350px]" data-shot="keys"><Keys /></div>
+        <div className="relative w-[350px]" data-shot="forms"><Forms /></div>
+        <div className="relative w-[350px]" data-shot="dialog"><DialogShot /></div>
       </div>
     </div>
   );
