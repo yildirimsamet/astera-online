@@ -104,7 +104,7 @@ export function TopBar({ stock, gems, hidden = [], works, transfer = null, comma
 
   return (
     // The bar owns the notch inset now that the brand strip above it is gone (`.gk-hudbar`).
-    <header className="gk-hudbar">
+    <header className="gk-hudbar gk-skin">
       {/* On a desk the pills keep a phone's reach; a 600 px bar would read no better than 160. */}
       <div data-works-line="" data-guide="works" className={`min-w-0 flex-1 ${tabs === undefined ? '' : 'max-w-[34rem]'}`}>
         <ResourceHud items={gems === undefined ? items : [...items, { id: 'gem', art: V2_ART.gem, amount: figure(gems), tone: 'gem', label: t('base2.gems', { value: full(gems) }) }]} />

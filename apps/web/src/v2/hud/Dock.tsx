@@ -90,7 +90,7 @@ export function Dock({ active, badges, onSelect, disabled = [], locked = {}, fre
 
   const seeThroughBase = onBase && !over && !bar;
   return (
-    <div data-dock="" className={bar ? 'h-full' : seeThroughBase ? 'pointer-events-none' : ''}>
+    <div data-dock="" className={`gk-skin ${bar ? 'h-full' : seeThroughBase ? 'pointer-events-none' : ''}`}>
       <BottomNav label={t('dock.label')} items={items} value={active} onChange={pick} onReselect={pick} clear={!over} onBase={seeThroughBase} bar={bar} />
     </div>
   );

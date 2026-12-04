@@ -12,13 +12,17 @@
 /* When a base-internal sheet or dialog opens over the base, the dock backs itself again. */
 .v2-shell:has(.v2-base [data-sheet-panel], .v2-base .gk-scrim) .gk-nav[data-on-base] {
   pointer-events: auto;
-  border-top-color: var(--gk-metal-edge);
-  background: linear-gradient(180deg, var(--gk-metal-2), var(--gk-metal-3));
-  box-shadow: 0 -1px 0 color-mix(in srgb, var(--gk-tint) 22%, transparent), 0 -6px 16px -6px var(--gk-outline);
+  /* the painted dock plate (owner 2026-12-04, the painted skin), as the dock wears it over a sheet anywhere */
+  border: 0 solid transparent;
+  border-image: url('/assets/v2base/kit/dock.webp') 60 115 fill / 12px 22px 7px stretch;
+  background: none;
+  box-shadow: none;
 }
 .v2-shell:has(.v2-base [data-sheet-panel], .v2-base .gk-scrim) .gk-nav[data-on-base] .gk-nav__item[aria-current='page'] {
-  background: linear-gradient(180deg, color-mix(in srgb, var(--gk-self) 20%, transparent), transparent 70%);
-  box-shadow: inset 0 2px 0 var(--gk-self);
+  border: 0 solid transparent;
+  border-image: url('/assets/v2base/kit/dock-tab.webp') 60 70 fill / 10px 12px stretch;
+  background: none;
+  box-shadow: none;
 }
 
 .v2-base {

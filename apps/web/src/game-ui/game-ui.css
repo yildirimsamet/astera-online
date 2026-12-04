@@ -19320,3 +19320,37 @@ html[data-hud-stage="2"] [data-dock] {
 .gk-skin .gk-tab:active,
 .gk-skin .gk-tab[aria-selected='true']:active,
 .gk-skin .gk-tab[aria-checked='true']:active { background: none; box-shadow: none; }
+
+/* the top bar: the painted plate with its cyan foot; each purse a painted slot */
+.gk-hudbar.gk-skin {
+  border: 0 solid transparent;
+  border-image: url('/assets/v2base/kit/hud-top.webp') 60 120 fill / 12px 24px stretch;
+  background: none;
+  box-shadow: none;
+}
+.gk-hudbar.gk-skin .gk-res {
+  border: 1px solid transparent;
+  border-radius: 0;
+  /* half the slot's height top and bottom, so its side lamps are never stretched */
+  border-image: url('/assets/v2base/kit/hud-slot.webp') 89 95 fill / 17px 18px stretch;
+  background: none;
+  box-shadow: none;
+}
+
+/* the dock, where it stands as a plate (a sheet is open): the painted plate, the open place lifted on its own inset */
+.gk-skin .gk-nav:not([data-clear], [data-on-base], [data-bar]) {
+  border: 0 solid transparent;
+  border-image: url('/assets/v2base/kit/dock.webp') 60 115 fill / 12px 22px 7px stretch;
+  background: none;
+  box-shadow: none;
+}
+.gk-skin .gk-nav:not([data-clear], [data-on-base], [data-bar]) .gk-nav__item[aria-current='page'] {
+  border: 0 solid transparent;
+  border-image: url('/assets/v2base/kit/dock-tab.webp') 60 70 fill / 10px 12px stretch;
+  background: none;
+  box-shadow: none;
+}
+.gk-skin .gk-nav:not([data-clear], [data-on-base], [data-bar]) .gk-nav__label {
+  color: var(--gk-ink-2);
+  text-shadow: 0 1px 0 var(--gk-outline), 0 0 3px var(--gk-outline);
+}
