@@ -31,22 +31,27 @@ export interface DockProps {
   fresh?: readonly DockTab[];
   /** E11 · K10: on a desk the dock is a tab bar in the top bar, with the key that opens each tab. */
   bar?: boolean;
+  /** The base is the place under the pages (else the galaxy): the place key names the other one. */
+  onBase?: boolean;
 }
 
 /**
  * THE DOCK. Spec B4 (docs/ui-v2/gozlemevi.md), decision K1; on the game kit since G1-a
  * (2026-11-14).
  *
- * Five labelled places in one order, always — a place with no name is a place a
- * player never finds. Each says what is waiting behind it without being opened:
+ * Four labelled places in one order, always — a place with no name is a place a
+ * player never finds. Galaxy and Base are one key (owner 2026-12-04, night) that names
+ * the place you are not on: on the galaxy it says Base, on the base Galaxy. Each says what is waiting behind it without being opened:
  * a warning dot on Base (a fault to repair: a gap you can close), a ring on Fleet
  * filling toward your next own landing beside a quiet count of what is up, the
  * unseen reports on Intel and what the clan needs on Clan in the red of news.
  */
-export function Dock({ active, badges, onSelect, disabled = [], locked = {}, fresh = [], bar = false }: DockProps) {
+export function Dock({ active, badges, onSelect, disabled = [], locked = {}, fresh = [], bar = false, onBase = false }: DockProps) {
   const { t } = useTranslation();
+  const here: DockTab = onBase ? 'base' : 'galaxy';
 
-  const items: NavItem[] = DOCK_TABS.map((tab, index) => {
+  const items: NavItem[] = DOCK_TABS.filter((tab) => tab !== here).map((tab) => {
+    const index = DOCK_TABS.indexOf(tab);
     const lock = locked[tab];
     const said = lock !== undefined
       ? t('dock.locked')

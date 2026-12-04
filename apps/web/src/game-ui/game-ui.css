@@ -19485,8 +19485,21 @@ html[data-hud-stage="2"] [data-dock] {
 .gk-skin .gk-nav__label { letter-spacing: 0.01em; }
 /* the dock's places stay inside the plate's painted corners (owner 2026-12-04, N3: "CLAN" ran into the lamp) */
 .gk-skin .gk-nav:not([data-bar]) { padding-inline: 13px; }
-.gk-skin .gk-nav:not([data-bar]) .gk-nav__art { width: 26px; height: 26px; }
-.gk-skin .gk-nav:not([data-bar]) .gk-nav__pic { width: 30px; height: 30px; }
+/* four places since the Galaxy/Base key became one (owner 2026-12-04, night): room again for the full-size art */
+.gk-skin .gk-nav:not([data-bar]) .gk-nav__art { width: 30px; height: 30px; }
+.gk-skin .gk-nav:not([data-bar]) .gk-nav__pic { width: 34px; height: 34px; }
+/* the places centred on the plate, a little up from its lip, 6 px taller (owner 2026-12-04, night: "ortala, biraz yukarı");
+   between each two a thin engraved groove, dark with a lit edge, fading at its ends, so the plate is not flat */
+.gk-skin .gk-nav:not([data-bar]) .gk-nav__item { min-height: 63px; align-content: center; padding-bottom: 5px; gap: 2px; }
+.gk-skin .gk-nav:not([data-bar]) .gk-nav__item + .gk-nav__item::before {
+  content: ''; position: absolute; left: -1px; top: 20%; bottom: 22%; width: 2px; pointer-events: none;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--gk-outline) 80%, transparent) 50%, color-mix(in srgb, var(--gk-tint) 34%, transparent) 50%);
+  -webkit-mask: linear-gradient(180deg, transparent, #000 25%, #000 75%, transparent);
+  mask: linear-gradient(180deg, transparent, #000 25%, #000 75%, transparent);
+}
+/* no groove against the open place's own inset */
+.gk-skin .gk-nav:not([data-bar]) .gk-nav__item[aria-current='page']::before,
+.gk-skin .gk-nav:not([data-bar]) .gk-nav__item[aria-current='page'] + .gk-nav__item::before { content: none; }
 
 /* ── CONTRAST, AS CLASH OF CLANS SOLVES IT (owner 2026-12-04, N1): every short word or figure a player reads at
    a glance is white, set in a dark stroke that sits under its fill and a hard drop below it, so it reads on

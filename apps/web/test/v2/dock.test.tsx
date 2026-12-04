@@ -35,7 +35,7 @@ describe('the dock', () => {
     render(<Dock active="galaxy" badges={quiet} onSelect={vi.fn()} />);
     const nav = screen.getByRole('navigation', { name: 'Main' });
     expect(nav).toHaveClass('gk-nav');
-    expect(nav.querySelectorAll('img.gk-nav__art')).toHaveLength(5);
+    expect(nav.querySelectorAll('img.gk-nav__art')).toHaveLength(4);
   });
 
   /** The tutorial hand measures the dock's top, and a lesson points at a tab by its handle. */
@@ -45,25 +45,40 @@ describe('the dock', () => {
     expect(screen.getByRole('button', { name: /Intel/ })).toHaveAttribute('data-guide', 'dock-intel');
   });
 
-  it('names its five tabs in the one order', () => {
-    render(<Dock active="galaxy" badges={quiet} onSelect={vi.fn()} />);
-    const nav = screen.getByRole('navigation', { name: 'Main' });
-    expect(within(nav).getAllByRole('button').map((tab) => tab.textContent))
-      .toEqual(['Galaxy', 'Base', 'Fleet', 'Intel', 'Clan']);
+  /** Owner 2026-12-04 (night): Galaxy and Base are one key that always names the other place. */
+  it('names four places in the one order, the first the place you are not on', () => {
+    const { rerender } = render(<Dock active="galaxy" badges={quiet} onSelect={vi.fn()} />);
+    const names = () => within(screen.getByRole('navigation', { name: 'Main' })).getAllByRole('button').map((tab) => tab.textContent);
+    expect(names()).toEqual(['Base', 'Fleet', 'Intel', 'Clan']);
+    rerender(<Dock active="base" badges={quiet} onSelect={vi.fn()} onBase />);
+    expect(names()).toEqual(['Galaxy', 'Fleet', 'Intel', 'Clan']);
+    rerender(<Dock active="fleet" badges={quiet} onSelect={vi.fn()} onBase />);
+    expect(names()).toEqual(['Galaxy', 'Fleet', 'Intel', 'Clan']);
+  });
+
+  it('the place key goes to the other place and is never lit as where you are', async () => {
+    const onSelect = vi.fn();
+    const { rerender } = render(<Dock active="galaxy" badges={quiet} onSelect={onSelect} />);
+    expect(screen.getByRole('button', { name: /Base/ })).not.toHaveAttribute('aria-current');
+    await userEvent.click(screen.getByRole('button', { name: /Base/ }));
+    rerender(<Dock active="base" badges={quiet} onSelect={onSelect} onBase />);
+    expect(screen.getByRole('button', { name: /Galaxy/ })).not.toHaveAttribute('aria-current');
+    await userEvent.click(screen.getByRole('button', { name: /Galaxy/ }));
+    expect(onSelect.mock.calls.map(([tab]) => tab as string)).toEqual(['base', 'galaxy']);
   });
 
   it('marks the tab you are on', () => {
     render(<Dock active="intel" badges={quiet} onSelect={vi.fn()} />);
     expect(screen.getByRole('button', { name: /Intel/ })).toHaveAttribute('aria-current', 'page');
-    expect(screen.getByRole('button', { name: /Galaxy/ })).not.toHaveAttribute('aria-current');
+    expect(screen.getByRole('button', { name: /Base/ })).not.toHaveAttribute('aria-current');
   });
 
   it('hands the pressed tab to its host, the active one included', async () => {
     const onSelect = vi.fn();
-    render(<Dock active="galaxy" badges={quiet} onSelect={onSelect} />);
-    await userEvent.click(screen.getByRole('button', { name: /Galaxy/ }));
+    render(<Dock active="clan" badges={quiet} onSelect={onSelect} />);
     await userEvent.click(screen.getByRole('button', { name: /Clan/ }));
-    expect(onSelect.mock.calls.map(([tab]) => tab as string)).toEqual(['galaxy', 'clan']);
+    await userEvent.click(screen.getByRole('button', { name: /Fleet/ }));
+    expect(onSelect.mock.calls.map(([tab]) => tab as string)).toEqual(['clan', 'fleet']);
   });
 
   it('says nothing when nothing is waiting', () => {
@@ -94,7 +109,7 @@ describe('the dock', () => {
     expect(clan).toBeDisabled();
     await userEvent.click(clan);
     expect(onSelect).not.toHaveBeenCalled();
-    expect(screen.getAllByRole('button')).toHaveLength(5);
+    expect(screen.getAllByRole('button')).toHaveLength(4);
   });
 
   it('counts craft up even when none of them has a path to ring', () => {
@@ -108,11 +123,11 @@ describe('the dock', () => {
 
 /** E11 · K10: on a desk the dock is a tab bar in the top bar, and says which key opens each tab. */
 describe('the dock as the desk tab bar', () => {
-  it('keeps the five names in the one order, each with its key', () => {
+  it('keeps the four names in the one order, each with its own tab’s key', () => {
     render(<Dock active="galaxy" badges={quiet} onSelect={vi.fn()} bar />);
     const tabs = within(screen.getByRole('navigation', { name: 'Main' })).getAllByRole('button');
-    expect(tabs.map((tab) => tab.getAttribute('aria-keyshortcuts'))).toEqual(['1', '2', '3', '4', '5']);
-    expect(tabs.map((tab) => tab.querySelector('kbd')?.textContent)).toEqual(['1', '2', '3', '4', '5']);
+    expect(tabs.map((tab) => tab.getAttribute('aria-keyshortcuts'))).toEqual(['2', '3', '4', '5']);
+    expect(tabs.map((tab) => tab.querySelector('kbd')?.textContent)).toEqual(['2', '3', '4', '5']);
   });
 
   it('is never the see-through phone dock: it sits in the top bar, which has its own ground', () => {

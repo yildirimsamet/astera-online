@@ -43,7 +43,7 @@
  */
 .v2-shell {
   /* The kit's bottom bar (G1-a): 30 px art, an 11 px name, its edge and padding (game-ui.css .gk-nav). */
-  --v2-dock-h: calc(60px + env(safe-area-inset-bottom));
+  --v2-dock-h: calc(66px + env(safe-area-inset-bottom));
   /* The top bar and the Now line; the shell measures the real height (`--v2-top-h` inline). */
   --v2-top-h: calc(50px + env(safe-area-inset-top));
 }

@@ -271,7 +271,7 @@ export function GameShell({ accountId, commander, panel, onPanel, onFocusPlanet,
   }, []);
 
   const dock = (
-    <HudDock active={active} onSelect={onSelectTab} bar={desk} />
+    <HudDock active={active} onSelect={onSelectTab} bar={desk} onBase={game?.onBase === true} />
   );
 
   return (
