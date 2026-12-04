@@ -432,6 +432,8 @@ export const leaderboard = {
   ruleTitle: { combat: 'Earning Honor', bands: 'Fleet balance', defense: 'Defending', repeat: 'Repeats and bullying', prize: 'Sharing prizes', package: 'One package' },
   eyebrow: 'The local galaxy',
   title: 'Leaderboard',
+  trophyTitle: 'Trophy Ranking',
+  trophyUnit: 'Trophies',
   empty: 'No commanders have joined this galaxy yet.',
   rank: 'Rank {{rank}}',
   score: 'Dominion',

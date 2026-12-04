@@ -79,6 +79,8 @@ export const rewards = {
   granted: "+{{alloy}} alliage · +{{crystal}} cristal",
   overCap:
     "Dépôt dépassé : rien n’est perdu, mais pas de collecte avant de faire de la place.",
+  overCapBase:
+    "Au-delà de la limite des réserves : la récompense est ajoutée en entier et tu ne peux pas vider les collecteurs de ta base avant de faire de la place.",
   /**
 
   * Nom et étiquette de chaque chaîne. Le nom dit CE QU’EST l’objectif ; l’étiquette

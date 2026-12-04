@@ -44,20 +44,23 @@ export function LeaderboardScreen({ onFocusPlanet }: {
   }
   if (!board.data) return <Waiting>{t('surface.waitingLeaderboard')}</Waiting>;
   const mine = board.data.you?.playerId;
-  const honor = board.data.ranking === 'HONOR';
+  const trophies = board.data.ranking === 'TROPHIES';
+  const honor = !trophies && board.data.ranking === 'HONOR';
   const prize = board.data.honorReward;
   const yours = board.data.you;
   const program = season.data?.seasonRewards;
   // Calculate against the complete ladder: searching must not change tied prizes.
-  const prizes = new Map<string, Resources>(honor
-    ? honorRankRewards(board.data.ladder.map(row => ({ actor: row.playerId, honor: row.score })))
-      .map(row => [row.actor, row.reward])
-    : board.data.ladder.flatMap(row => {
-      const tier = program && row.score >= program.minimumDominion
-        ? program.tiers.find(tier => tier.place === row.rank) : undefined;
-      return tier ? [[row.playerId, { alloy: tier.alloy, crystal: tier.crystal, deuterium: tier.deuterium }]] : [];
-    }));
-  const showPrizes = honor || program != null;
+  const prizes = new Map<string, Resources>(trophies
+    ? []
+    : honor
+      ? honorRankRewards(board.data.ladder.map(row => ({ actor: row.playerId, honor: row.score })))
+        .map(row => [row.actor, row.reward])
+      : board.data.ladder.flatMap(row => {
+        const tier = program && row.score >= program.minimumDominion
+          ? program.tiers.find(tier => tier.place === row.rank) : undefined;
+        return tier ? [[row.playerId, { alloy: tier.alloy, crystal: tier.crystal, deuterium: tier.deuterium }]] : [];
+      }));
+  const showPrizes = !trophies && (honor || program != null);
   const next = honor && yours ? board.data.ladder.findLast(row => row.score > yours.score) : undefined;
   /**
    * The widest score in the galaxy, so every bar on the ladder shares one scale.
@@ -92,7 +95,7 @@ export function LeaderboardScreen({ onFocusPlanet }: {
   // Honor is scored each have their own page, so nothing stands between the tabs and the ladder.
   const pages: { id: LeaderboardPage; label: string }[] = [
     { id: 'standings', label: t('leaderboard.view.standings') },
-    ...(showPrizes || board.data.honorEnabled ? [{ id: 'rewards' as const, label: t('leaderboard.view.rewards') }] : []),
+    ...(!trophies && (showPrizes || board.data.honorEnabled) ? [{ id: 'rewards' as const, label: t('leaderboard.view.rewards') }] : []),
     ...(honor ? [{ id: 'rules' as const, label: t('leaderboard.view.rules') }] : []),
   ];
   const shown: LeaderboardPage = pages.some((option) => option.id === page) ? page : 'standings';
@@ -106,6 +109,7 @@ export function LeaderboardScreen({ onFocusPlanet }: {
         amount: honorScore(BigInt(next.score) - BigInt(board.data.you.score)), commander: next.username,
       })}</p> : null}
     </div> : null}
+    {trophies ? <SectionTag as="h2">{t('leaderboard.trophyTitle')}</SectionTag> : null}
     <div className="gk-lb__search">
       <input
         type="search"
@@ -123,7 +127,7 @@ export function LeaderboardScreen({ onFocusPlanet }: {
         <SectionTag>{t('leaderboard.nearby')}</SectionTag>
         <div className="gk-ledger">
           {nearby.map((row) => (
-            <LadderRow key={row.playerId} row={row} honor={honor} self={row.playerId === mine} widest={widest} onFocusPlanet={onFocusPlanet} />
+            <LadderRow key={row.playerId} row={row} honor={honor} trophies={trophies} self={row.playerId === mine} widest={widest} onFocusPlanet={onFocusPlanet} />
           ))}
         </div>
       </section>
@@ -131,10 +135,10 @@ export function LeaderboardScreen({ onFocusPlanet }: {
     {rows.length === 0 ? (
       <EmptyState art={artIconSrc('menu-ranking')} title={t(board.data.ladder.length === 0 ? 'leaderboard.empty' : 'leaderboard.noMatch')} body="" />
     ) : (
-      <ol className="gk-ledger gk-lb__list" aria-label={t('leaderboard.title')}>
+      <ol className="gk-ledger gk-lb__list" aria-label={t(trophies ? 'leaderboard.trophyTitle' : 'leaderboard.title')}>
         {rows.map((row) => (
           <li key={row.playerId} aria-current={row.playerId === mine ? 'true' : undefined} className="gk-lb__item">
-            <LadderRow row={row} honor={honor} self={row.playerId === mine} widest={widest} onFocusPlanet={onFocusPlanet}
+            <LadderRow row={row} honor={honor} trophies={trophies} self={row.playerId === mine} widest={widest} onFocusPlanet={onFocusPlanet}
               prize={showPrizes ? <RowPrize reward={prizes.get(row.playerId)} /> : null} />
           </li>
         ))}
@@ -190,9 +194,9 @@ export function LeaderboardScreen({ onFocusPlanet }: {
   return (
     <div data-v2-leaderboard className="gk gk-lb">
       <SeasonRewardReceipt receipt={season.data?.seasonReward} />
-      {board.data.honorEnabled ? <GameTabs<'HONOR' | 'DOMINION'>
+      {!trophies && board.data.honorEnabled ? <GameTabs<'HONOR' | 'DOMINION'>
         label={t('leaderboard.rankingChoice')}
-        value={board.data.ranking}
+        value={board.data.ranking === 'HONOR' ? 'HONOR' : 'DOMINION'}
         onChange={setRanking}
         tabs={[
           { id: 'HONOR', label: t('leaderboard.honorTitle'), glyph: { id: 'star', tone: 'self' } },
@@ -224,10 +228,11 @@ type LeaderboardRow = NonNullable<ReturnType<typeof useLeaderboard>['data']>['la
  * The podium is an object, everybody else a numeral; another commander's name is a door to
  * their world in the galaxy; the reader's own line is lit and says so.
  */
-function LadderRow({ row, self, honor, widest, onFocusPlanet, prize = null }: {
+function LadderRow({ row, self, honor, trophies, widest, onFocusPlanet, prize = null }: {
   row: LeaderboardRow;
   self: boolean;
   honor: boolean;
+  trophies: boolean;
   widest: number;
   onFocusPlanet: (planetId: string) => void;
   prize?: ReactNode;
@@ -248,7 +253,9 @@ function LadderRow({ row, self, honor, widest, onFocusPlanet, prize = null }: {
     <span className="gk-lb__words">
       <span className="gk-lb__flagline">
         <Flag code={row.country} language={i18n.resolvedLanguage ?? 'en'} />
-        {row.planetName !== undefined ? <span data-leaderboard-meta="" className="gk-lb__world">{row.planetName}</span> : null}
+        {trophies && row.km !== undefined
+          ? <span data-leaderboard-meta="" className="gk-lb__world">{t('base2.km', { level: row.km })}</span>
+          : row.planetName !== undefined ? <span data-leaderboard-meta="" className="gk-lb__world">{row.planetName}</span> : null}
       </span>
       <span className="gk-lb__name">{identity}</span>
     </span>
@@ -273,10 +280,12 @@ function LadderRow({ row, self, honor, widest, onFocusPlanet, prize = null }: {
       )}
       <span data-leaderboard-score="" className="gk-lb__score">
         <span aria-hidden className="gk-lb__bar">
-          <span data-score-bar="" data-dir={row.score < 0 ? 'back' : 'ahead'} data-ranking={honor ? 'honor' : 'dominion'}
+          <span data-score-bar="" data-dir={row.score < 0 ? 'back' : 'ahead'} data-ranking={trophies ? 'trophies' : honor ? 'honor' : 'dominion'}
             style={{ width: `${String((Math.abs(row.score) / widest) * 50)}%` }} />
         </span>
-        <RankingScores honor={honor ? row.score : undefined} dominion={row.dominion ?? (honor ? undefined : row.score)} />
+        {trophies
+          ? <RankingScores trophies={row.score} />
+          : <RankingScores honor={honor ? row.score : undefined} dominion={row.dominion ?? (honor ? undefined : row.score)} />}
       </span>
       {prize === null ? null : <span className="gk-lb__prizeline">{prize}</span>}
     </div>

@@ -84,6 +84,8 @@ export const rewards = {
   granted: '+{{alloy}} Legierung · +{{crystal}} Kristall',
   overCap:
     'Über dem Lagerlimit: nichts geht verloren, aber Abholen erst nach dem Ausgeben.',
+  overCapBase:
+    'Über dem Lagerlimit: Die Belohnung wird vollständig gutgeschrieben; du kannst die Sammler deiner Basis erst leeren, wenn wieder Platz ist.',
 
   /**
    * ONE ENTRY PER CHAIN, `name` + `tag`, the same shape every card in the game

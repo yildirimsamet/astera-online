@@ -27,7 +27,7 @@ import type {
   RivalSummary,
 } from '../api/schemas.js';
 import i18n from '../i18n/index.js';
-import { combatClassLabel, hullLabel, researchName, satelliteLabel } from '../i18n/names.js';
+import { combatClassLabel, hullLabelFor, researchName, satelliteLabel } from '../i18n/names.js';
 import { compact as compactNumber, decimal } from './format.js';
 import { SHIP_TYPES } from '@astera/rules/base2d';
 import { itemKey } from '../v2base/names.js';
@@ -204,11 +204,11 @@ function shapeValue(shape: ProbeShape): string {
 }
 
 /** "3 Wasp · 1 Lance", in the fixed hull order so it reads the same every time. */
-export function describeFleet(fleet: Fleet): string {
+export function describeFleet(fleet: Fleet, base?: boolean): string {
   const parts: string[] = [];
   for (const id of ALL_HULLS) {
     const n = fleet[id] ?? 0;
-    if (n > 0) parts.push(`${String(n)} ${hullLabel(id)}`);
+    if (n > 0) parts.push(`${String(n)} ${hullLabelFor(id, base)}`);
   }
   return parts.join(' · ');
 }
@@ -284,7 +284,7 @@ function baseFacts(report: ProbeReport, base: NonNullable<ProbeReport['base']>, 
   });
   const ships = SHIP_TYPES.flatMap((ship) => {
     const n = base.fleet[ship] ?? 0;
-    return n > 0 ? [i18n.t('dossier.base.ship', { name: i18n.t(`base2.ships.${ship}`), count: `${pre}${String(n)}` })] : [];
+    return n > 0 ? [i18n.t('dossier.base.ship', { name: hullLabelFor(ship, true), count: `${pre}${String(n)}` })] : [];
   });
   facts.push({
     key: 'homeFleet', label: i18n.t('dossier.base.fleetLabel'), source: 'probe', ageMinutes: age,
@@ -840,7 +840,7 @@ export function dossier({ target, planet, intel, reports, rival, ownPeakCore = n
     facts.push({
       key: 'composition',
       label: i18n.t('dossier.compositionLabel'),
-      value: i18n.t('dossier.compositionValue', { fleet: describeFleet(fought.fleet) }),
+      value: i18n.t('dossier.compositionValue', { fleet: describeFleet(fought.fleet, publicSight ? true : undefined) }),
       source: 'battle',
       ageMinutes: (now - fought.atMinutes) / 60_000,
       note: i18n.t('dossier.compositionNote'),

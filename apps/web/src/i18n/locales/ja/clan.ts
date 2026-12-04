@@ -84,6 +84,7 @@ export const clan = {
   },
   standings: {
     heading: "クラン順位",
+    trophyHeading: "クラントロフィー",
     aside: "上位 3 名がシールを獲得",
     waiting: "クラン順位の読み取り",
     empty: "まだ順位表に入っているクランはありません。",

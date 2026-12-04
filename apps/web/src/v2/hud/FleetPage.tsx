@@ -7,7 +7,7 @@ import {
 } from '../../game-ui/index.js';
 import { useMoonT } from '../../i18n/moon.js';
 import { MissionRetarget } from '../../screens/MissionRetarget.js';
-import { hullLabel, hullName, monumentName } from '../../i18n/names.js';
+import { hullLabelFor, hullNameFor, monumentName } from '../../i18n/names.js';
 import type { AirborneItem } from '../../lib/airborne.js';
 import { supportVerdict } from '../../lib/clanAlarm.js';
 import { garrisonOf, paceShown, recallPreview, type roomOf } from '../../lib/fleetPage.js';
@@ -194,6 +194,7 @@ function waveClock(wave: ClanSupportWave, now: number, left: string): {
  */
 function SupportGroup({ support, now }: { support: NonNullable<FleetPageProps['support']>; now: number }) {
   const { t } = useTranslation();
+  const base = useBaseGame() !== null;
   return (
     <section aria-label={t('clanSupport.groupTitle')} data-support-group="" className="gk-fleet__group">
       <SectionTag aside={<span className="gk-num">{support.waves.length}</span>}>{t('clanSupport.groupTitle')}</SectionTag>
@@ -220,7 +221,7 @@ function SupportGroup({ support, now }: { support: NonNullable<FleetPageProps['s
                 remaining={clock.remaining}
                 total={clock.total}
                 title={status}
-                detail={fleetEntries(wave.fleet).map(([hull, n]) => `${String(n)} ${hullName(hull)}`).join(' · ')}
+                detail={fleetEntries(wave.fleet).map(([hull, n]) => `${String(n)} ${hullNameFor(hull, base ? true : undefined)}`).join(' · ')}
                 {...(landing ? { waiting: t('clanSupport.landing') } : {
                   ...(clock.time === undefined ? {} : { time: clock.time }),
                   ...(clock.at === undefined ? {} : { at: clock.at }),
@@ -310,6 +311,7 @@ function Garrison({ world, aboard, onOpenRepairStation, onFocusWorld, onDock, do
   docking?: boolean;
 }) {
   const { t } = useTranslation();
+  const base = useBaseGame() !== null;
   const tMoon = useMoonT();
   const rows = garrisonOf(world.fleet);
   const moonRows = garrisonOf(world.moonFleet ?? {});
@@ -349,7 +351,7 @@ function Garrison({ world, aboard, onOpenRepairStation, onFocusWorld, onDock, do
               {rows.map(({ hull, count }) => (
                 <span key={hull} data-testid="garrison-hull" className="gk-garrison__hull">
                   <Emblem cls={HULLS[hull].cls} />
-                  <span>{hullLabel(hull)}</span>
+                  <span>{hullLabelFor(hull, base ? true : undefined)}</span>
                   <span className="gk-num">{count}</span>
                 </span>
               ))}
@@ -365,7 +367,7 @@ function Garrison({ world, aboard, onOpenRepairStation, onFocusWorld, onDock, do
                 {moonRows.map(({ hull, count }) => (
                   <span key={`moon-${hull}`} className="gk-garrison__hull">
                     <Emblem cls={HULLS[hull].cls} />
-                    <span>{hullLabel(hull)}</span>
+                    <span>{hullLabelFor(hull, base ? true : undefined)}</span>
                     <span className="gk-num">{count}</span>
                   </span>
                 ))}

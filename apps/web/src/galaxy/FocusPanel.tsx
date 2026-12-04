@@ -70,7 +70,7 @@ import { heroArt } from '../starter/shipScreen.js';
 import { radiationAt, toRadiationSources } from '../lib/radiation.js';
 import { rivalColour } from './PlanetField.jsx';
 import type { TargetMiningRun } from './scene.js';
-import { hullLabel, hullName, monumentName, satelliteLabel } from '../i18n/names.js';
+import { hullLabelFor, hullName, monumentName, satelliteLabel } from '../i18n/names.js';
 import { compact, decimal, full } from '../lib/format.js';
 import { serverNow } from '../lib/clock.js';
 import {
@@ -3991,12 +3991,13 @@ export function DebrisFocus({
  * the eye lands on and the name a label beside it.
  */
 function CrewChips({ entries }: { entries: readonly (readonly [HullId, number])[] }) {
+  const base = useBaseGame() !== null;
   return (
     <ul className="gk-crew">
       {entries.map(([hull, count]) => (
         <li key={hull} data-crew-hull={hull} className="gk-crew__hull">
           <HullMark hull={hull} className="gk-crew__mark" />
-          <span data-crew-name className="gk-crew__name">{hullLabel(hull)}</span>
+          <span data-crew-name className="gk-crew__name">{hullLabelFor(hull, base ? true : undefined)}</span>
           <span className="gk-num gk-crew__count">{count}</span>
         </li>
       ))}

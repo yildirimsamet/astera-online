@@ -84,6 +84,7 @@ export const clan = {
   },
   standings: {
     heading: 'Clasificación del clan',
+    trophyHeading: 'Trofeos del clan',
     aside: 'los 3 primeros obtienen un sello',
     waiting: 'Leyendo la clasificación del clan',
     empty: 'Ningún clan ha entrado todavía en la clasificación.',

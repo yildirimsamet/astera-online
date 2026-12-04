@@ -84,6 +84,7 @@ export const clan = {
   },
   standings: {
     heading: 'Klan sıralaması',
+    trophyHeading: 'Klan Kupası',
     aside: 'ilk 3 mühür kazanır',
     waiting: 'Klan sıralaması okunuyor',
     empty: 'Henüz sıralamaya giren bir klan yok.',

@@ -15,6 +15,7 @@ import { describe, useToast } from '../ui/Toast.js';
 import { nextRewardGoal, rewardGate, type RewardGate } from '../lib/rewardGates.js';
 import { WelcomeWeek } from './WelcomeWeek.js';
 import { DailyQuests } from './DailyQuests.js';
+import { useBaseGame } from '../v2base/baseGame.js';
 
 const CHAIN_GLYPH: Record<RewardChainId, GlyphId> = {
   PROBE: 'eye', RAID: 'attack', CORE: 'home', SHIPYARD: 'rocket',
@@ -63,6 +64,7 @@ export function RewardsScreen({ commander, onGo, initialTab }: { commander: stri
 /** The server owns progress and credits. This surface makes the next act and payout legible. */
 function RewardGoals({ commander, onGo }: { commander: string; onGo?: ((gate: RewardGate) => void) | undefined }) {
   const { t } = useTranslation();
+  const baseGame = useBaseGame() !== null;
   const { data, isPending, isError, refetch } = useRewards();
   const welcome = useWelcome().data?.welcome;
   const boxReady = welcome?.box != null && welcome.readyAt !== null && welcome.readyAt.getTime() <= Date.now();
@@ -180,7 +182,7 @@ function RewardGoals({ commander, onGo }: { commander: string; onGo?: ((gate: Re
         action={<GoButton onGo={() => { onGo(nextGate); }} />} />
     </div>}
     <p className="gk-copy">{t('rewards.intro')}</p>
-    {overflowing && <Banner tone="warn" title={t('rewards.overCap')} />}
+    {overflowing && <Banner tone="warn" title={t(baseGame ? 'rewards.overCapBase' : 'rewards.overCap')} />}
     <ul className="gk-rewards__list">
         {chains.map((chain) => chain.metric === 'grant'
           ? <SocialCard key={chain.id} chain={chain} commander={commander} claiming={claiming} onClaim={onClaim} />

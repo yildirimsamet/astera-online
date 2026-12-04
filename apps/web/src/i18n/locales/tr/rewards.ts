@@ -81,6 +81,8 @@ export const rewards = {
   granted: '+{{alloy}} alaşım · +{{crystal}} kristal',
   overCap:
     'Depo sınırı aşılır: kaynak kaybolmaz, ama yer açana dek üretimi toplayamazsın.',
+  overCapBase:
+    'Depo sınırı aşılır: ödül eksiksiz eklenir, yer açana dek üssündeki toplayıcılardan kaynak çekemezsin.',
 
   /**
    * Her zincir için ad ve etiket. Ad hedefin NE olduğunu, etiket birinin bunu

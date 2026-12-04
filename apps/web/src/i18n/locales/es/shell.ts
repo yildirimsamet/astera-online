@@ -431,6 +431,8 @@ export const leaderboard = {
   ruleTitle: { combat: 'Ganar Honor', bands: 'Equilibrio de flotas', defense: 'Defensa', repeat: 'Repetición y abuso', prize: 'Reparto de premios', package: 'Un solo paquete' },
   eyebrow: 'La galaxia local',
   title: 'Tabla de clasificación',
+  trophyTitle: 'Clasificación de trofeos',
+  trophyUnit: 'Trofeos',
   empty: 'Ningún comandante se ha unido a esta galaxia todavía.',
   rank: 'Clasificación {{rank}}',
   score: 'Dominio',

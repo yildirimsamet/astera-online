@@ -84,6 +84,7 @@ export const clan = {
   },
   standings: {
     heading: 'Clan standings',
+    trophyHeading: 'Clan Trophies',
     aside: 'top 3 earn a seal',
     waiting: 'Reading clan standings',
     empty: 'No clan has entered the standings yet.',

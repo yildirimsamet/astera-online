@@ -2077,7 +2077,7 @@ export const supporterStatusSchema = z.object({
 
 export const leaderboardSchema = z.object({
   honorBenefits: honorBenefitsSchema.nullish(),
-  ranking: z.enum(['HONOR', 'DOMINION']).default('DOMINION'),
+  ranking: z.enum(['HONOR', 'DOMINION', 'TROPHIES']).default('DOMINION'),
   honorEnabled: z.boolean().default(false),
   honorSoloCredit: z.boolean().default(false),
   honorStartsAt: z.coerce.date().nullable().default(null),
@@ -2098,6 +2098,7 @@ export const leaderboardSchema = z.object({
       score: dominionInteger,
       dominion: dominionInteger.optional(),
       honor: dominionInteger.optional(),
+      km: z.number().int().positive().optional(),
       clan: publicClanIdentity.nullable().optional(),
     }),
   ),
@@ -2113,6 +2114,7 @@ export const leaderboardSchema = z.object({
       score: dominionInteger,
       dominion: dominionInteger.optional(),
       honor: dominionInteger.optional(),
+      km: z.number().int().positive().optional(),
       clan: publicClanIdentity.nullable().optional(),
       isBot: z.boolean().default(false),
     })
@@ -2169,6 +2171,7 @@ export const clanDirectorySchema = z.object({
 });
 
 export const clanLeaderboardSchema = z.object({
+  ranking: z.enum(['DOMINION', 'TROPHIES']).optional(),
   clans: z.array(publicClanSchema.extend({
     rank: z.number().int().positive(),
     self: z.boolean(),

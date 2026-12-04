@@ -3,7 +3,7 @@ import { and, asc, desc, eq, gt, inArray, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { applyHonorPodium } from '../services/honorPodium.js';
 import { readHonorBenefits } from '../services/honorBenefits.js';
-import { honorSoloCredit, isSupportedHonorVersion, coreTier, distance, planetSkinById, honorRankRewards, honorResourceValue, clanTagTier, sensorZone, sightIsPublic } from '@astera/rules';
+import { baseApplies, honorSoloCredit, isSupportedHonorVersion, coreTier, distance, planetSkinById, honorRankRewards, honorResourceValue, clanTagTier, sensorZone, sightIsPublic } from '@astera/rules';
 import type { FastifyInstance } from 'fastify';
 import {
   accounts,
@@ -17,6 +17,8 @@ import {
   planetFaults,
   planets,
   players,
+  seasons,
+  v2Bases,
 } from '../db/schema.js';
 import { fleetTruthFor, readTelescopes } from '../services/intel.js';
 import { adminPlayerIdsInSeason } from '../services/admin.js';
@@ -400,13 +402,13 @@ export function registerGalaxyRoutes(app: FastifyInstance): void {
     return readTrafficView(app.projections, await app.projections.commander(req.accountId!), app.clock.now());
   });
 
-  /** The Dominion ladder. Public by design — competition needs a visible target. */
+  /** The Dominion / Honor / Trophy ladder. Public by design — competition needs a visible target. */
   app.get('/api/leaderboard', { preHandler: requireAuth }, async (req) => {
     const self = await app.projections.commander(req.accountId!);
-    // An old client labels this field Dominion. Honor is explicit on the wire.
-    const requested = z.object({ ranking: z.enum(['HONOR', 'DOMINION']).default('DOMINION') }).parse(req.query).ranking;
+    // An old client labels this field Dominion. Honor and Trophies are explicit on the wire.
+    const requested = z.object({ ranking: z.enum(['HONOR', 'DOMINION', 'TROPHIES']).optional() }).parse(req.query).ranking;
 
-    const [sensors, remembered, adminPlayerIds, botRows, configs, benefits] = await Promise.all([
+    const [sensors, remembered, adminPlayerIds, botRows, configs, benefits, seasonRows] = await Promise.all([
       app.projections.sensorsFor(self.playerId, self.seasonId, self.planetIds),
       app.projections.rememberedFor(self.playerId, self.seasonId),
       adminPlayerIdsInSeason(app.db, self.seasonId, app.adminUsernames),
@@ -414,50 +416,105 @@ export function registerGalaxyRoutes(app: FastifyInstance): void {
         .where(eq(botProfiles.accountId, req.accountId!)).limit(1),
       app.db.select({ mode: honorSeasons.mode, version: honorSeasons.version, rankedAt: honorSeasons.rankedAt }).from(honorSeasons).where(eq(honorSeasons.seasonId, self.seasonId)),
       readHonorBenefits(app.db, self.seasonId, self.playerId),
+      app.db.select({ rulesetVersion: seasons.rulesetVersion }).from(seasons).where(eq(seasons.id, self.seasonId)).limit(1),
     ]);
 
-    const honorEnabled = configs[0]?.mode === 'ACTIVE';
-    const ranking = honorEnabled ? requested : 'DOMINION';
+    const onBase = baseApplies(seasonRows[0]?.rulesetVersion ?? 0);
+    const honorEnabled = !onBase && configs[0]?.mode === 'ACTIVE';
+    const ranking = onBase ? 'TROPHIES' : honorEnabled ? (requested === 'HONOR' ? 'HONOR' : 'DOMINION') : 'DOMINION';
     // The ledger's total plus what the daily quests paid the seat (owner 2026-11-24: ordinary Honor).
     const honor = honorEnabled ? sql<number>`coalesce(${honorTotals.score}, 0) + coalesce(${honorQuestTotals.micros}, 0)`.mapWith(Number) : sql<number>`0`.mapWith(Number);
     const score = ranking === 'HONOR' ? honor : playerDominionSql;
-    const rows = await app.db
-      .select({
-        playerId: players.id,
-        username: accounts.displayName,
-        country: accounts.countryCode,
-        planetId: planets.id,
-        planetName: planets.name,
-        equippedSkinId: planets.equippedSkinId,
-        x: planets.x,
-        y: planets.y,
-        z: planets.z,
-        score,
-        dominion: playerDominionSql,
-        honor,
-        clanId: clans.id,
-        clanName: clans.name,
-        clanTag: clans.tag,
-        clanLevel: clans.level,
-      })
-      .from(players)
-      .innerJoin(accounts, eq(players.accountId, accounts.id))
-      .leftJoin(honorTotals, and(eq(honorTotals.seasonId, self.seasonId), eq(honorTotals.playerId, players.id)))
-      .leftJoin(honorQuestTotals, and(eq(honorQuestTotals.seasonId, self.seasonId), eq(honorQuestTotals.playerId, players.id)))
-      .innerJoin(
-        planets,
-        and(eq(planets.controllerPlayerId, players.id), eq(planets.kind, 'CAPITAL')),
-      )
-      .leftJoin(
-        clanMemberships,
-        and(eq(clanMemberships.playerId, players.id), isNull(clanMemberships.leftAt)),
-      )
-      .leftJoin(
-        clans,
-        and(eq(clans.id, clanMemberships.clanId), isNull(clans.disbandedAt)),
-      )
-      .where(eq(players.seasonId, self.seasonId))
-      .orderBy(desc(score), asc(players.joinedAt), asc(players.id));
+    const rows: {
+      playerId: string;
+      username: string;
+      country: (typeof accounts.$inferSelect)['countryCode'];
+      planetId: string;
+      planetName: string;
+      equippedSkinId: string | null;
+      x: number;
+      y: number;
+      z: number;
+      score: number;
+      dominion: number;
+      honor: number;
+      km?: number;
+      clanId: string | null;
+      clanName: string | null;
+      clanTag: string | null;
+      clanLevel: number | null;
+    }[] = ranking === 'TROPHIES'
+      ? await app.db
+          .select({
+            playerId: players.id,
+            username: accounts.displayName,
+            country: accounts.countryCode,
+            planetId: planets.id,
+            planetName: planets.name,
+            equippedSkinId: planets.equippedSkinId,
+            x: planets.x,
+            y: planets.y,
+            z: planets.z,
+            score: v2Bases.trophies,
+            dominion: playerDominionSql,
+            honor: sql<number>`0`.mapWith(Number),
+            km: v2Bases.km,
+            clanId: clans.id,
+            clanName: clans.name,
+            clanTag: clans.tag,
+            clanLevel: clans.level,
+          })
+          .from(v2Bases)
+          .innerJoin(planets, and(eq(planets.id, v2Bases.planetId), eq(planets.seasonId, self.seasonId)))
+          .innerJoin(players, and(eq(players.id, planets.controllerPlayerId), eq(players.seasonId, self.seasonId)))
+          .innerJoin(accounts, eq(players.accountId, accounts.id))
+          .leftJoin(
+            clanMemberships,
+            and(eq(clanMemberships.playerId, players.id), isNull(clanMemberships.leftAt)),
+          )
+          .leftJoin(
+            clans,
+            and(eq(clans.id, clanMemberships.clanId), isNull(clans.disbandedAt)),
+          )
+          .orderBy(desc(v2Bases.trophies), desc(v2Bases.km), asc(accounts.displayName), asc(players.id))
+          .limit(1000)
+      : await app.db
+          .select({
+            playerId: players.id,
+            username: accounts.displayName,
+            country: accounts.countryCode,
+            planetId: planets.id,
+            planetName: planets.name,
+            equippedSkinId: planets.equippedSkinId,
+            x: planets.x,
+            y: planets.y,
+            z: planets.z,
+            score,
+            dominion: playerDominionSql,
+            honor,
+            clanId: clans.id,
+            clanName: clans.name,
+            clanTag: clans.tag,
+            clanLevel: clans.level,
+          })
+          .from(players)
+          .innerJoin(accounts, eq(players.accountId, accounts.id))
+          .leftJoin(honorTotals, and(eq(honorTotals.seasonId, self.seasonId), eq(honorTotals.playerId, players.id)))
+          .leftJoin(honorQuestTotals, and(eq(honorQuestTotals.seasonId, self.seasonId), eq(honorQuestTotals.playerId, players.id)))
+          .innerJoin(
+            planets,
+            and(eq(planets.controllerPlayerId, players.id), eq(planets.kind, 'CAPITAL')),
+          )
+          .leftJoin(
+            clanMemberships,
+            and(eq(clanMemberships.playerId, players.id), isNull(clanMemberships.leftAt)),
+          )
+          .leftJoin(
+            clans,
+            and(eq(clans.id, clanMemberships.clanId), isNull(clans.disbandedAt)),
+          )
+          .where(eq(players.seasonId, self.seasonId))
+          .orderBy(desc(score), asc(players.joinedAt), asc(players.id));
 
     // Bots are listed and ranked on Honor like everyone; leaving them off would let
     // anyone diff the two ladders to find them. A bot keeps its place in the prize
@@ -501,6 +558,7 @@ export function registerGalaxyRoutes(app: FastifyInstance): void {
         ...visibleWorld,
         score: entry.score,
         dominion: entry.dominion,
+        ...(ranking === 'TROPHIES' && entry.km !== undefined ? { km: entry.km } : {}),
         ...(honorEnabled ? { honor: entry.honor } : {}),
         clan: entry.clanId && entry.clanName && entry.clanTag
           ? { id: entry.clanId, name: entry.clanName, tag: entry.clanTag, tier: clanTagTier(entry.clanLevel) }

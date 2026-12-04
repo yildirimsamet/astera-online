@@ -1,4 +1,5 @@
 import { useBaseGame } from '../v2base/baseGame.js';
+import { V2_ART } from '../ui/assets.js';
 import { useBaseFocus } from '../v2base/useBaseFocus.js';
 import { OrbitCall, OrbitPill, orbitCall } from '../v2base/OrbitCall.js';
 import { raidStatus } from '../v2base/raidModel.js';
@@ -2593,8 +2594,8 @@ export function GalaxyView({
           {...menuBack}
           eyebrow={t('leaderboard.eyebrow')}
           headerArt={ATMOSPHERE.season}
-          kit={{ art: artIconSrc('menu-ranking'), tone: 'self' }}
-          title={t('leaderboard.title')}
+          kit={{ art: baseGame ? V2_ART.trophy : artIconSrc('menu-ranking'), tone: 'self' }}
+          title={t(baseGame ? 'leaderboard.trophyTitle' : 'leaderboard.title')}
           onClose={() => {
             onPanel(null);
           }}

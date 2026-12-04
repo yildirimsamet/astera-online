@@ -84,6 +84,8 @@ export const rewards = {
   granted: '+{{alloy}} aleación · +{{crystal}} cristal',
   overCap:
     'Supera tu almacén: nada se pierde, pero no recogerás producción hasta gastar.',
+  overCapBase:
+    'Supera el límite de almacén: la recompensa se añade íntegra y no podrás vaciar los recolectores de tu base hasta hacer sitio.',
 
   /**
    * ONE ENTRY PER CHAIN, `name` + `tag`, the same shape every card in the game

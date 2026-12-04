@@ -374,6 +374,8 @@ export const leaderboard = {
   ruleTitle: { combat: 'Gagner de l’Honor', bands: 'Rapport de flottes', defense: 'Défense', repeat: 'Répétition et harcèlement', prize: 'Partage des prix', package: 'Un seul paquet' },
   eyebrow: "Galaxie locale",
   title: "Classement",
+  trophyTitle: "Classement des trophées",
+  trophyUnit: "Trophées",
   empty: "Aucun commandant n’a encore rejoint cette galaxie.",
   rank: "{{rank}}e place",
   score: "Domination",

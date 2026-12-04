@@ -84,6 +84,8 @@ export const rewards = {
   granted: "+{{alloy}}合金・+{{crystal}}クリスタル",
   overCap:
     "貯蔵上限を超えます。資源は失われませんが、使うまで回収できません。",
+  overCapBase:
+    "保管上限を超えます：報酬は全額加算されますが、空きができるまで基地の採取施設からは回収できません。",
 
   /**
    * ONE ENTRY PER CHAIN, `name` + `tag`, the same shape every card in the game

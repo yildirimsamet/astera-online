@@ -84,6 +84,8 @@ export const rewards = {
   granted: '+{{alloy}} alloy · +{{crystal}} crystal',
   overCap:
     'Over your storage ceiling: nothing is lost, but you can\'t collect until you spend.',
+  overCapBase:
+    'Over your storage limit: the reward is added in full, and you cannot empty your base’s collectors until you make room.',
 
   /**
    * ONE ENTRY PER CHAIN, `name` + `tag`, the same shape every card in the game

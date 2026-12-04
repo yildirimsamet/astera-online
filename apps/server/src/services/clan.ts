@@ -20,6 +20,7 @@ import {
   CLAN,
   supportAccepted,
   MULTI_WORLD,
+  baseApplies,
   clanNameIsValid,
   clanNameKey,
   clanTagIsValid,
@@ -44,6 +45,7 @@ import {
   playerRivals,
   players,
   seasons,
+  v2Bases,
   type ClanMembershipRole,
 } from '../db/schema.js';
 import { publishPrivate, publishShard, type ClanPrivateEventKind } from '../stream/bus.js';
@@ -451,9 +453,48 @@ export async function publicClan(
 export async function clanLeaderboard(
   db: Db,
   accountId: string,
-): Promise<{ clans: (PublicClanView & { rank: number; self: boolean; watches: number })[] }> {
+): Promise<{ ranking?: 'DOMINION' | 'TROPHIES'; clans: (PublicClanView & { rank: number; self: boolean; watches: number })[] }> {
   const actor = await clanActor(db, accountId);
-  const mine = await activeClanMembership(db, actor.playerId);
+  const [mine, [season]] = await Promise.all([
+    activeClanMembership(db, actor.playerId),
+    db.select({ rulesetVersion: seasons.rulesetVersion }).from(seasons).where(eq(seasons.id, actor.seasonId)).limit(1),
+  ]);
+  if (baseApplies(season?.rulesetVersion ?? 0)) {
+    const memberCount = sql<number>`count(${clanMemberships.id})::int`;
+    const leaderName = sql<string>`coalesce(max(${accounts.displayName}) filter (where ${clanMemberships.role} = 'LEADER'), 'Unknown')`;
+    const trophySum = sql<number>`coalesce(sum(${v2Bases.trophies}), 0)::int`;
+    const rows = await db
+      .select({
+        id: clans.id,
+        name: clans.name,
+        tag: clans.tag,
+        description: clans.description,
+        recruiting: clans.recruiting,
+        leaderName,
+        memberCount,
+        score: trophySum,
+        level: clans.level,
+      })
+      .from(clans)
+      .leftJoin(clanMemberships, and(eq(clanMemberships.clanId, clans.id), isNull(clanMemberships.leftAt)))
+      .leftJoin(players, eq(clanMemberships.playerId, players.id))
+      .leftJoin(accounts, eq(players.accountId, accounts.id))
+      .leftJoin(v2Bases, eq(v2Bases.accountId, players.accountId))
+      .where(and(eq(clans.seasonId, actor.seasonId), isNull(clans.disbandedAt)))
+      .groupBy(clans.id)
+      .orderBy(desc(trophySum), asc(clans.name), asc(clans.id))
+      .limit(300);
+    return {
+      ranking: 'TROPHIES',
+      clans: rows.map((row, index) => ({
+        ...row,
+        members: [],
+        rank: index + 1,
+        self: row.id === mine?.clanId,
+        watches: 0,
+      })),
+    };
+  }
   const directory = await listPublicClans(db, accountId, { offset: 0, limit: 300 });
   // F2 E3: the battles each clan's current members stood in a clanmate's line this season.
   const ids = directory.clans.map((clan) => clan.id);

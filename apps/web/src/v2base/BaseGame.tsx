@@ -16,6 +16,7 @@ import { LiveRaidScreen } from './LiveRaidScreen.js';
 import { ReplayScreen } from './ReplayScreen.js';
 import { refusalKey } from './names.js';
 import type { StoredResource } from '@astera/rules/base2d';
+import { setBaseSeason } from '../i18n/names.js';
 import { BaseGameContext, BaseScreenContext, type BaseGame } from './baseGame.js';
 import { orbitCall } from './OrbitCall.js';
 import { nextRefresh } from './raidModel.js';
@@ -38,6 +39,10 @@ export function BaseGameHost({ open, warm = false, onOpen, onClose, children }: 
 }) {
   const { t } = useTranslation();
   const say = useToast();
+  useEffect(() => {
+    setBaseSeason(true);
+    return () => { setBaseSeason(false); };
+  }, []);
   const api = useApi();
   const client = useQueryClient();
   const raidsQuery = useQuery({ queryKey: keys.v2Raids, queryFn: () => api.v2Raids(), refetchInterval: 30_000 });

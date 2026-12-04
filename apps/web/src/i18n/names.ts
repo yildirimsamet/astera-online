@@ -10,6 +10,7 @@ import {
   type ResearchProjectId,
   type SatelliteId,
 } from '@astera/rules';
+import { SHIP_TYPES, type ShipType } from '@astera/rules/base2d';
 import { compact } from '../lib/format.js';
 import i18n from './index.js';
 
@@ -113,7 +114,16 @@ export const combatClassTag = (cls: HullClass): string =>
  */
 const hullFigures = () => ({ salvage: compact(SALVAGE.perCollector) });
 
-export const hullLabel = (id: HullId): string => i18n.t(`vocabulary.hull.${id}.name`);
+const BASE_SHIPS = new Set<string>(SHIP_TYPES);
+let baseSeason = false;
+export function setBaseSeason(active: boolean): void {
+  baseSeason = active;
+}
+const isBaseShip = (id: string): id is ShipType => BASE_SHIPS.has(id);
+
+export const hullLabelFor = (id: HullId, base = baseSeason): string =>
+  (base && isBaseShip(id) ? i18n.t(`base2.ships.${id}`) : i18n.t(`vocabulary.hull.${id}.name`));
+export const hullLabel = (id: HullId): string => hullLabelFor(id);
 export const hullTag = (id: HullId): string => i18n.t(`vocabulary.hull.${id}.tag`, hullFigures());
 export const hullRole = (id: HullId): string => i18n.t(`vocabulary.hull.${id}.role`, hullFigures());
 export const hullPitch = (id: HullId): string => i18n.t(`vocabulary.hull.${id}.pitch`, hullFigures());
@@ -131,7 +141,9 @@ const INSTRUMENT_IDS = new Set<string>(['TELESCOPE', 'RADAR', 'AEGIS', 'VEIL']);
  * rather than throw. Returning null lets the caller keep whatever it was given,
  * which is the honest thing to print for a hull a newer server knows about.
  */
-export const hullName = (id: string): string | null => (HULL_IDS.has(id) ? hullLabel(id as HullId) : null);
+export const hullNameFor = (id: string, base = baseSeason): string | null =>
+  (HULL_IDS.has(id) ? hullLabelFor(id as HullId, base) : null);
+export const hullName = (id: string): string | null => hullNameFor(id);
 
 export const instrumentName = (id: string): string | null =>
   INSTRUMENT_IDS.has(id) ? instrumentLabel(id as InstrumentId) : null;

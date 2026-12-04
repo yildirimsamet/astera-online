@@ -84,6 +84,7 @@ export const clan = {
   },
   standings: {
     heading: 'Clan-Rangliste',
+    trophyHeading: 'Clan-Trophäen',
     aside: 'Top 3 erhalten ein Siegel',
     waiting: 'Clan-Rangliste lesen',
     empty: 'Es hat sich noch kein Clan in der Rangliste eingetragen.',

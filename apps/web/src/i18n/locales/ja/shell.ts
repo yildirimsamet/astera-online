@@ -432,6 +432,8 @@ export const leaderboard = {
   ruleTitle: { combat: 'Honorの獲得', bands: '艦隊の戦力差', defense: '防衛', repeat: '再戦といじめ', prize: '報酬の分配', package: '報酬は1つ' },
   eyebrow: "ローカル銀河",
   title: "リーダーボード",
+  trophyTitle: "トロフィーランキング",
+  trophyUnit: "トロフィー",
   empty: "この銀河にはまだ指揮官が参加していません。",
   rank: "ランク {{rank}}",
   score: "ドミニオン",

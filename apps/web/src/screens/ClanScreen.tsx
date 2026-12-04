@@ -68,7 +68,8 @@ import { haptic } from '../lib/haptics.js';
 import { OWN_SOUND, playSound } from '../lib/sound.js';
 import { QuantityStepper } from '../ui/QuantityStepper.js';
 import { SpendBar } from '../ui/SpendBar.js';
-import { HULL_ART, RESOURCE_ART } from '../ui/assets.js';
+import { HULL_ART, RESOURCE_ART, V2_ART } from '../ui/assets.js';
+import { useBaseGame } from '../v2base/baseGame.js';
 import { HullMark } from '../ui/icons/hulls.js';
 import { Cells, type Cell } from '../ui/ArmCard.js';
 import { artIconSrc, Banner, CostLine, GameButton, GameHold, GameTabs, Glyph, Picker, SectionTag, Slider, Toggle, type GlyphId } from '../game-ui/index.js';
@@ -1052,6 +1053,8 @@ function ClanStandings({
   standings: ReturnType<typeof useClanLeaderboard>;
 }) {
   const { t } = useTranslation();
+  const baseGame = useBaseGame();
+  const trophies = standings.data?.ranking === 'TROPHIES' || baseGame !== null;
   const leaders = standings.data?.clans.slice(0, 5) ?? [];
   const mine = standings.data?.clans.find((clan) => clan.id === home.clan.id);
   const rows = mine && !leaders.some((clan) => clan.id === mine.id) ? [...leaders, mine] : leaders;
@@ -1064,9 +1067,11 @@ function ClanStandings({
 
   return (
     <section className="gk-clan__part">
-      <SectionTag as="h3" aside={t('clan.standings.aside')}>{t('clan.standings.heading')}</SectionTag>
+      <SectionTag as="h3" {...(trophies ? {} : { aside: t('clan.standings.aside') })}>
+        {t(trophies ? 'clan.standings.trophyHeading' : 'clan.standings.heading')}
+      </SectionTag>
       {standings.isError ? (
-        <Unreachable what={t('clan.standings.heading')} onRetry={() => { void standings.refetch(); }} />
+        <Unreachable what={t(trophies ? 'clan.standings.trophyHeading' : 'clan.standings.heading')} onRetry={() => { void standings.refetch(); }} />
       ) : !standings.data ? (
         <Waiting>{t('clan.standings.waiting')}</Waiting>
       ) : rows.length === 0 ? (
@@ -1086,11 +1091,13 @@ function ClanStandings({
                 </span>
               </span>
               <span className="gk-standing__bar" aria-hidden="true">
-                <span data-clan-score className="gk-standing__fill" data-side={clan.score < 0 ? 'down' : 'up'}
+                <span data-clan-score className="gk-standing__fill" data-side={trophies || clan.score >= 0 ? 'up' : 'down'}
                   style={{ width: `${String((Math.abs(clan.score) / widest) * 50)}%` }} />
               </span>
-              <span className="gk-standing__score gk-num" data-tone={clan.score > 0 ? 'self' : clan.score < 0 ? 'hostile' : 'plain'}>
-                {clan.score === 0 ? full(0) : signed(clan.score)}
+              <span className="gk-standing__score gk-num" data-tone={clan.score > 0 ? 'self' : !trophies && clan.score < 0 ? 'hostile' : 'plain'}>
+                {trophies
+                  ? <><img src={V2_ART.trophy} alt="" className="gk-scores__icon" />{full(clan.score)}</>
+                  : clan.score === 0 ? full(0) : signed(clan.score)}
               </span>
             </li>
           ))}

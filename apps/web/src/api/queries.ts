@@ -18,7 +18,7 @@ import {
   type QueryClient,
   type UseMutationOptions,
 } from '@tanstack/react-query';
-import { TRAFFIC, engagementEndsAt, isScenarioActive } from '@astera/rules';
+import { TRAFFIC, baseApplies, engagementEndsAt, isScenarioActive } from '@astera/rules';
 import type { ChatLanguage, MissionPace, ReactionEmoji, TransferReturnPlan, WorldBody } from '@astera/rules';
 import type {
   Fleet,
@@ -74,7 +74,7 @@ import {
 } from '../lib/predict.js';
 import { useWorld } from './world.js';
 import { nextCrossing } from '../galaxy/crossing.js';
-import { setMonumentHonorees } from '../i18n/names.js';
+import { setBaseSeason, setMonumentHonorees } from '../i18n/names.js';
 import { currentLanguage } from '../i18n/index.js';
 
 /**
@@ -173,6 +173,7 @@ export function useSeason() {
       const season = await api.season();
       // Every surface names a monument through `monumentName`; it learns last season's eight here.
       setMonumentHonorees(season.monumentHonorees ?? []);
+      setBaseSeason(baseApplies(season.rulesetVersion ?? 0));
       return season;
     },
     staleTime: NET_MS,

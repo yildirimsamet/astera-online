@@ -369,6 +369,8 @@ export const leaderboard = {
   ruleTitle: { combat: 'Honor kazanmak', bands: 'Güç dengesi', defense: 'Savunma', repeat: 'Tekrar ve zorbalık', prize: 'Ödül paylaşımı', package: 'Tek paket' },
   eyebrow: 'Yerel galaksi',
   title: 'Liderlik tablosu',
+  trophyTitle: 'Kupa Sıralaması',
+  trophyUnit: 'Kupa',
   empty: 'Bu galaksiye henüz bir komutan katılmadı.',
   rank: '{{rank}}. sıra',
   score: 'Hâkimiyet',

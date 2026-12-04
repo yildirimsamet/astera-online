@@ -803,7 +803,7 @@ export async function turnMissionHome(
     .delete(scheduledEvents)
     .where(and(
       eq(scheduledEvents.refId, mission.id),
-      eq(scheduledEvents.kind, 'mission_arrival'),
+      inArray(scheduledEvents.kind, ['mission_arrival', 'base_due']),
       inArray(scheduledEvents.status, ['pending', 'processing']),
     ));
   await schedule(tx, {
