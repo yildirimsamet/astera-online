@@ -95,15 +95,28 @@ describe('neutral ready bases (PvE)', () => {
       expect(used).toBeLessThanOrEqual(target);
       expect(target - used).toBeLessThan(SHIPS.SWARM.housing);
 
-      // KM 3 locks BOMBER (unlockKm 4): its 25% share falls back to SNIPER (45% total).
+      // KM 3 locks BOMBER/HUNTER/GUARDIAN/LANCER; KM 5 unlocks HUNTER & GUARDIAN; KM 7 unlocks LANCER too.
       if (km === 3) {
         expect(counts.BOMBER ?? 0).toBe(0);
+        expect(counts.HUNTER ?? 0).toBe(0);
+        expect(counts.GUARDIAN ?? 0).toBe(0);
+        expect(counts.LANCER ?? 0).toBe(0);
         expect(counts.SHIELD ?? 0).toBeGreaterThan(0);
         expect(counts.SNIPER ?? 0).toBeGreaterThan(0);
+      } else if (km === 5) {
+        expect(counts.SHIELD ?? 0).toBeGreaterThan(0);
+        expect(counts.BOMBER ?? 0).toBeGreaterThan(0);
+        expect(counts.SNIPER ?? 0).toBeGreaterThan(0);
+        expect(counts.HUNTER ?? 0).toBeGreaterThan(0);
+        expect(counts.GUARDIAN ?? 0).toBeGreaterThan(0);
+        expect(counts.LANCER ?? 0).toBe(0);
       } else {
         expect(counts.SHIELD ?? 0).toBeGreaterThan(0);
         expect(counts.BOMBER ?? 0).toBeGreaterThan(0);
         expect(counts.SNIPER ?? 0).toBeGreaterThan(0);
+        expect(counts.HUNTER ?? 0).toBeGreaterThan(0);
+        expect(counts.GUARDIAN ?? 0).toBeGreaterThan(0);
+        expect(counts.LANCER ?? 0).toBeGreaterThan(0);
       }
 
       // Split across hangars like defenders(): every garrison id is a template hangar and balanced round-robin.

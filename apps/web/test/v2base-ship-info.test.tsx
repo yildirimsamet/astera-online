@@ -55,9 +55,25 @@ describe('a ship’s traits', () => {
     expect(shipTraits('ASSASSIN', 1).map((x) => x.key)).toContain('stealth');
     expect(shipTraits('EMP', 1).map((x) => x.key)).toContain('emp');
     expect(shipTraits('VORTEX', 1).map((x) => x.key)).toContain('vortex');
+    expect(shipTraits('HUNTER', 1).map((x) => x.key)).toEqual(['vsLight', 'huntsShips', 'weakVsBuildings']);
+    expect(shipTraits('GUARDIAN', 1).map((x) => x.key)).toEqual(['aura']);
+    expect(shipTraits('LANCER', 1).map((x) => x.key)).toEqual(['vsHeavy']);
   });
 
-  it('every ship has a role line in every language', () => {
-    for (const code of LANGUAGES) for (const ship of SHIP_TYPES) expect(i18n.getFixedT(code)(`base2.shipInfo.role.${ship}`)).not.toContain('base2.');
+  it('shows exact Turkish names and counter lines for HUNTER, GUARDIAN and LANCER', () => {
+    const tr = i18n.getFixedT('tr');
+    expect(tr('base2.ships.HUNTER')).toBe('Avcı');
+    expect(tr('base2.ships.GUARDIAN')).toBe('Muhafız');
+    expect(tr('base2.ships.LANCER')).toBe('Mızrakçı');
+    expect(tr('base2.shipInfo.traits.vsLight')).toBe('Hafif gemilere karşı güçlü');
+    expect(tr('base2.shipInfo.traits.vsHeavy')).toBe('Ağır gemilere karşı güçlü');
+    expect(tr('base2.shipInfo.traits.aura')).toBe('Yakındaki gemileri korur');
+  });
+
+  it('every ship has a name and role line in every language', () => {
+    for (const code of LANGUAGES) for (const ship of SHIP_TYPES) {
+      expect(i18n.getFixedT(code)(`base2.ships.${ship}`)).not.toContain('base2.');
+      expect(i18n.getFixedT(code)(`base2.shipInfo.role.${ship}`)).not.toContain('base2.');
+    }
   });
 });

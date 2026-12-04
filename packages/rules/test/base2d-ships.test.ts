@@ -11,23 +11,34 @@ import type { BaseBuilding } from '../src/base2d/settle.js';
  * come from each ship's CoC archetype. Hangars hold what CoC's Army Camp / Clan Castle hold.
  */
 describe('base2d ships and hangars', () => {
-  it('has the plan’s eight ships with plan housing and one new ship per KM', () => {
-    expect(SHIP_TYPES).toEqual(['SWARM', 'SNIPER', 'SHIELD', 'BOMBER', 'REPAIR', 'ASSASSIN', 'VORTEX', 'EMP']);
-    expect(SHIP_TYPES.map((t) => SHIPS[t].housing)).toEqual([5, 2, 5, 4, 14, 5, 8, 8]);
-    expect(SHIP_TYPES.map((t) => SHIPS[t].unlockKm)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
-    expect(SHIP_TYPES.map((t) => SHIPS[t].maxLevel)).toEqual([5, 5, 5, 5, 3, 4, 3, 3]);
+  it('has the eleven ships with housing, unlock KM, armour class and max level', () => {
+    expect(SHIP_TYPES).toEqual(['SWARM', 'SNIPER', 'SHIELD', 'BOMBER', 'HUNTER', 'REPAIR', 'GUARDIAN', 'ASSASSIN', 'LANCER', 'VORTEX', 'EMP']);
+    expect(SHIP_TYPES.map((t) => SHIPS[t].housing)).toEqual([5, 2, 5, 4, 4, 14, 6, 5, 6, 8, 8]);
+    expect(SHIP_TYPES.map((t) => SHIPS[t].unlockKm)).toEqual([1, 2, 3, 4, 4, 5, 5, 6, 6, 7, 8]);
+    expect(SHIP_TYPES.map((t) => SHIPS[t].maxLevel)).toEqual([5, 5, 5, 5, 5, 3, 4, 4, 4, 3, 3]);
+    expect(SHIP_TYPES.map((t) => SHIPS[t].armourClass)).toEqual([
+      'LIGHT', 'LIGHT', 'HEAVY', 'LIGHT', 'LIGHT', 'SUPPORT', 'HEAVY', 'LIGHT', 'LIGHT', 'HEAVY', 'HEAVY',
+    ]);
   });
 
   it('a ship needs the first Shipyard level that its unlock KM allows', () => {
-    expect(SHIP_TYPES.map((t) => SHIPS[t].shipyardLevel)).toEqual([1, 2, 5, 6, 7, 8, 9, 10]);
+    expect(SHIP_TYPES.map((t) => SHIPS[t].shipyardLevel)).toEqual([1, 2, 5, 6, 6, 7, 7, 8, 8, 9, 10]);
   });
 
   it('training costs run from the plan’s level-1 to max-level price, in crystal then deuterium', () => {
     expect(SHIPS.SWARM.trainCost).toEqual([200, 300, 400, 500, 600]);
+    expect(SHIPS.HUNTER.trainCost[0]).toBeGreaterThanOrEqual(660);
+    expect(SHIPS.HUNTER.trainCost[0]).toBeLessThanOrEqual(1540);
+    expect(SHIPS.GUARDIAN.trainCost[0]).toBeGreaterThanOrEqual(1440);
+    expect(SHIPS.GUARDIAN.trainCost[0]).toBeLessThanOrEqual(3360);
+    expect(SHIPS.LANCER.trainCost[0]).toBeGreaterThanOrEqual(54);
+    expect(SHIPS.LANCER.trainCost[0]).toBeLessThanOrEqual(126);
     expect(SHIPS.REPAIR.trainCost).toEqual([5000, 7500, 10000]);
     expect(SHIPS.ASSASSIN.trainCost).toEqual([35, 50, 65, 80]);
-    expect(SHIP_TYPES.map((t) => SHIPS[t].trainResource)).toEqual(['CRYSTAL', 'CRYSTAL', 'CRYSTAL', 'CRYSTAL', 'CRYSTAL', 'DEUTERIUM', 'DEUTERIUM', 'DEUTERIUM']);
-    expect(SHIP_TYPES.map((t) => SHIPS[t].trainSeconds)).toEqual([20, 15, 35, 30, 90, 35, 50, 50]);
+    expect(SHIP_TYPES.map((t) => SHIPS[t].trainResource)).toEqual([
+      'CRYSTAL', 'CRYSTAL', 'CRYSTAL', 'CRYSTAL', 'CRYSTAL', 'CRYSTAL', 'CRYSTAL', 'DEUTERIUM', 'DEUTERIUM', 'DEUTERIUM', 'DEUTERIUM',
+    ]);
+    expect(SHIP_TYPES.map((t) => SHIPS[t].trainSeconds)).toEqual([20, 15, 35, 30, 30, 90, 45, 35, 45, 50, 50]);
   });
 
   it('research to the next level costs what the CoC archetype costs and needs its lab level', () => {

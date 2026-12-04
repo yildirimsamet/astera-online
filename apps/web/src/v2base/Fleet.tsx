@@ -1,9 +1,9 @@
 import { useLoader } from '@react-three/fiber';
 import { useImperativeHandle, useLayoutEffect, useMemo, type Ref } from 'react';
 import * as THREE from 'three';
-import { GRID, SHIP_TYPES } from '@astera/rules/base2d';
+import { GRID } from '@astera/rules/base2d';
 import { SHIP_BODY } from './crowd.js';
-import { FLEET_SHEET, headingFrame } from './kitModels.js';
+import { FLEET_SHEET, FLEET_SHEET_SHIPS, FLEET_SHIP_TINT, headingFrame, sheetRowOf } from './kitModels.js';
 import { SHIP_H } from './siegeFx.js';
 import type { UnitSprite } from './siegeView.js';
 
@@ -19,8 +19,7 @@ const HALF = GRID.size / 2;
 export const DROP_FROM = 9;
 /** More than a full army's bodies (a Swarm is five drones). */
 export const MOST = 420;
-const ROW = new Map(SHIP_TYPES.map((s, i) => [s, i] as const));
-const CELLS = new THREE.Vector2(FLEET_SHEET.across, (SHIP_TYPES.length * FLEET_SHEET.turns) / FLEET_SHEET.across);
+const CELLS = new THREE.Vector2(FLEET_SHEET.across, (FLEET_SHEET_SHIPS.length * FLEET_SHEET.turns) / FLEET_SHEET.across);
 const FOE_EDGE = '#ff3d2e';
 const EDGE = '#05080f';
 /** How dark a shadow is, and how far it falls to the lower right for each unit the ship hovers. */
@@ -30,17 +29,20 @@ const VERTEX = /* glsl */`
   attribute vec3 aAt;
   attribute vec3 aFrame; // column, row, size in world units
   attribute vec3 aLook; // faded, a defender, height over the ground
+  attribute vec3 aTint; // rgb multiplier for reused hulls until custom art lands
   uniform vec2 uCells;
   uniform float uNearer;
   varying vec2 vUv;
   varying vec4 vCell;
   varying vec3 vLook;
+  varying vec3 vTint;
   void main() {
     vec2 c = position.xy + 0.5;
     vec2 cell = vec2(aFrame.x, uCells.y - 1.0 - aFrame.y);
     vUv = (cell + c) / uCells;
     vCell = vec4(cell + 0.01, cell + 0.99) / uCells.xyxy;
     vLook = aLook;
+    vTint = aTint;
     vec4 at = viewMatrix * vec4(aAt, 1.0);
     at.xy += position.xy * aFrame.z;
     at.z += uNearer;
@@ -53,10 +55,11 @@ const FRAGMENT = /* glsl */`
   varying vec2 vUv;
   varying vec4 vCell;
   varying vec3 vLook;
+  varying vec3 vTint;
   float solid(vec2 uv) { return texture2D(uSheet, clamp(uv, vCell.xy, vCell.zw)).a; }
   void main() {
     vec4 t = texture2D(uSheet, vUv);
-    vec3 c = t.rgb;
+    vec3 c = t.rgb * vTint;
     c = mix(c, c * vec3(1.12, 0.72, 0.66) + vec3(0.06, 0.0, 0.0), vLook.y);
     // About one and a half screen pixels of edge, whatever the zoom.
     vec2 r = vec2(length(dFdx(vUv)), length(dFdy(vUv))) * 1.6;
@@ -132,7 +135,7 @@ export function Fleet({ ref, lift = SHIP_H, scale = 1, largest = Infinity, neare
       g.setAttribute(name, attribute);
       return attribute;
     };
-    const at = of('aAt'), frame = of('aFrame'), look = of('aLook');
+    const at = of('aAt'), frame = of('aFrame'), look = of('aLook'), tint = of('aTint');
     g.instanceCount = 0;
     const material = new THREE.ShaderMaterial({
       vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true, depthWrite: false, depthTest: !flying, toneMapped: false,
@@ -152,7 +155,7 @@ export function Fleet({ ref, lift = SHIP_H, scale = 1, largest = Infinity, neare
     const shade = new THREE.Mesh(g, dark);
     shade.frustumCulled = false;
     shade.raycast = () => undefined;
-    return { mesh, shade, g, material, dark, at, frame, look };
+    return { mesh, shade, g, material, dark, at, frame, look, tint };
   }, [sheet, nearer, flying]);
   useLayoutEffect(() => () => { ships.g.dispose(); ships.material.dispose(); ships.dark.dispose(); }, [ships]);
   useImperativeHandle(ref, () => ({
@@ -164,15 +167,17 @@ export function Fleet({ ref, lift = SHIP_H, scale = 1, largest = Infinity, neare
         const bob = (Math.sin(seconds * 1.9 + u.idx * 1.7) * 0.1 + Math.sin(seconds * 3.1 + u.idx * 4.3) * 0.04) * scale;
         const fall = u.fall ?? 0;
         const height = lift + bob + fall * DROP_FROM;
-        const at = (ROW.get(u.ship) ?? 0) * FLEET_SHEET.turns + headingFrame(headings.yaw(u.idx));
+        const at = sheetRowOf(u.ship) * FLEET_SHEET.turns + headingFrame(headings.yaw(u.idx));
+        const tint = FLEET_SHIP_TINT[u.ship] ?? [1, 1, 1];
         ships.at.setXYZ(i, u.x - HALF, height, u.y - HALF);
         ships.frame.setXYZ(i, at % FLEET_SHEET.across, Math.floor(at / FLEET_SHEET.across), size / FLEET_SHEET.body);
         ships.look.setXYZ(i, u.faded ? 1 : 0, u.team === 'DEFENSE' ? 1 : 0, height);
+        ships.tint.setXYZ(i, tint[0], tint[1], tint[2]);
       });
       ships.g.instanceCount = list.length;
       ships.mesh.visible = ships.shade.visible = list.length > 0;
       ships.material.uniforms.uTime!.value = seconds;
-      for (const a of [ships.at, ships.frame, ships.look]) a.needsUpdate = true;
+      for (const a of [ships.at, ships.frame, ships.look, ships.tint]) a.needsUpdate = true;
     },
   }), [ships, lift, scale, largest]);
   return (

@@ -1,3 +1,4 @@
+import { baseApplies } from './baseRuleset.js';
 import { HULLS } from './hulls.js';
 import type { HullId, ResearchProjectId } from './types.js';
 
@@ -13,11 +14,13 @@ export const combat2dApplies = (rulesetVersion: number): boolean =>
 
 /**
  * Whether a season may build or receive this hull. A season fields either the eight physical
- * warships or the legacy warships, never both; transports, the collector, the Prospector and
- * the three ground guns belong to every season.
+ * warships or the legacy warships, never both; G9 base-only warships (`family: 'BASE'`) belong
+ * to base seasons; transports, the collector, the Prospector and the three ground guns belong
+ * to every season.
  */
 export function hullOfferedInRuleset(id: HullId, rulesetVersion: number): boolean {
   const hull = HULLS[id];
+  if (hull.family === 'BASE') return baseApplies(rulesetVersion);
   if (hull.family === 'PHYSICAL') return combat2dApplies(rulesetVersion);
   const legacyWarship = !hull.ground && (hull.cls === 'SKIRMISHER' || hull.cls === 'LANCE' || hull.cls === 'BULWARK');
   return !legacyWarship || !combat2dApplies(rulesetVersion);

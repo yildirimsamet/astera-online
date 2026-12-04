@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   ALL_HULLS,
+  BASE_RULESET_VERSION,
   COMBAT,
   COMBAT2D_RULESET_VERSION,
   HULLS,
@@ -35,6 +36,7 @@ const LEGACY_COMBAT: readonly HullId[] = [
 ];
 const LOGISTICS: readonly HullId[] = ['COURIER', 'WAYFARER', 'ATLAS', 'ARGOSY', 'GARBAGE_COLLECTOR', 'PROSPECTOR'];
 const GROUND: readonly HullId[] = ['THORN', 'HARPOON', 'BASTION'];
+const BASE_EXTRA: readonly HullId[] = ['HUNTER', 'GUARDIAN', 'LANCER'];
 
 /** The plan's ×1 recipes (owner decision 6, 2026-11-27): 100p = 1,000 A+2C+32D. The Swarm row is
  *  the five-drone pack the yard sells; the catalogue prices one drone (owner, 2026-11-28). */
@@ -121,8 +123,13 @@ describe('combat2d catalog (step 2.1)', () => {
       expect(hullOfferedInRuleset(id, RS)).toBe(true);
       expect(hullOfferedInRuleset(id, RS - 1)).toBe(true);
     }
+    for (const id of BASE_EXTRA) {
+      expect(hullOfferedInRuleset(id, BASE_RULESET_VERSION)).toBe(true);
+      expect(hullOfferedInRuleset(id, RS)).toBe(false);
+      expect(hullOfferedInRuleset(id, RS - 1)).toBe(false);
+    }
     // Every catalog id is classified by one of the lists above.
-    expect(new Set([...PHYSICAL_HULLS, ...LEGACY_COMBAT, ...LOGISTICS, ...GROUND])).toEqual(new Set(ALL_HULLS));
+    expect(new Set([...PHYSICAL_HULLS, ...BASE_EXTRA, ...LEGACY_COMBAT, ...LOGISTICS, ...GROUND])).toEqual(new Set(ALL_HULLS));
   });
 
   it('K6: the physical season does not sell combat research that would buy nothing', () => {

@@ -171,6 +171,10 @@ export const HULLS: Record<HullId, Hull> = {
   REPAIR: { id: 'REPAIR', name: 'Repair', tier: null, family: 'PHYSICAL', profile: 'PHYSICAL', cls: 'PHYSICAL', atk: 0, hp: 0, speed: 0, cargo: 0, alloy: 300, crystal: 270, deuterium: 5, minShipyard: 3, requiredResearch: [], ground: false },
   VORTEX: { id: 'VORTEX', name: 'Vortex', tier: null, family: 'PHYSICAL', profile: 'PHYSICAL', cls: 'PHYSICAL', atk: 0, hp: 0, speed: 0, cargo: 0, alloy: 220, crystal: 230, deuterium: 10, minShipyard: 4, requiredResearch: [], ground: false },
   EMP: { id: 'EMP', name: 'EMP', tier: null, family: 'PHYSICAL', profile: 'PHYSICAL', cls: 'PHYSICAL', atk: 0, hp: 0, speed: 0, cargo: 0, alloy: 200, crystal: 240, deuterium: 10, minShipyard: 4, requiredResearch: [], ground: false },
+  /* G9 base-season warships registered for galaxy flights & `units` storage. */
+  HUNTER: { id: 'HUNTER', name: 'Hunter', tier: null, family: 'BASE', profile: 'PHYSICAL', cls: 'PHYSICAL', atk: 0, hp: 0, speed: 0, cargo: 0, alloy: 440, crystal: 280, deuterium: 0, minShipyard: 4, requiredResearch: [], ground: false },
+  GUARDIAN: { id: 'GUARDIAN', name: 'Guardian', tier: null, family: 'BASE', profile: 'PHYSICAL', cls: 'PHYSICAL', atk: 0, hp: 0, speed: 0, cargo: 0, alloy: 600, crystal: 520, deuterium: 5, minShipyard: 4, requiredResearch: [], ground: false },
+  LANCER: { id: 'LANCER', name: 'Lancer', tier: null, family: 'BASE', profile: 'PHYSICAL', cls: 'PHYSICAL', atk: 0, hp: 0, speed: 0, cargo: 0, alloy: 420, crystal: 220, deuterium: 5, minShipyard: 4, requiredResearch: [], ground: false },
 };
 
 /** What may be put in an attack fleet. A Prospector is deliberately not here. */
@@ -178,8 +182,8 @@ export const ALL_HULLS: readonly HullId[] = Object.keys(HULLS) as HullId[];
 // Derive hardware first; prices do not change attack, armour, work or cargo.
 for (const id of ALL_HULLS) {
   const hull = profileHull(HULLS[id]);
-  // The ground guns and the physical warships are priced by their own tables, not the live adjustment.
-  if (hull.ground || hull.family === 'PHYSICAL') { HULLS[id] = hull; continue; }
+  // The ground guns and the physical/base warships are priced by their own tables, not the live adjustment.
+  if (hull.ground || hull.family === 'PHYSICAL' || hull.family === 'BASE') { HULLS[id] = hull; continue; }
   const alloy = Math.ceil(hull.alloy * ECONOMY_ADJUSTMENT.hullMetalPrice);
   const crystal = Math.ceil(hull.crystal * ECONOMY_ADJUSTMENT.hullMetalPrice);
   // The Collector is already at the 2:1 production mix. The mining craft has

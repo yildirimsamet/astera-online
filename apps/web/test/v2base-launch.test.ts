@@ -36,6 +36,15 @@ describe('v2 launch plan', () => {
     expect(plan({}, 1.5).pace).toBe(1);
   });
 
+  it('flies HUNTER, GUARDIAN and LANCER at base-season speed with boost paces', () => {
+    for (const ship of ['HUNTER', 'GUARDIAN', 'LANCER'] as const) {
+      const full = plan({ [ship]: 5 }, 1);
+      expect(full.minutes).toBe(fleetTravelExact(3000, { [ship]: 5 }, { ...MODS, pace: 1 }));
+      expect(full.paces).toContain(1.25);
+      expect(full.paces).toContain(1.5);
+    }
+  });
+
   it('says why it cannot go: nothing chosen, no bay, no fuel', () => {
     expect(plan({}).refusal).toBe('EMPTY');
     expect(plan({ SWARM: 1 }, 1, { baysFree: 0 }).refusal).toBe('NO_BAY');

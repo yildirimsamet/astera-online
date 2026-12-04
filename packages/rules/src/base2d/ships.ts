@@ -3,28 +3,71 @@ import { levelsOf, type BaseBuilding } from './settle.js';
 import type { BaseBuildingType } from './grid.js';
 
 /**
- * THE EIGHT v2 SHIPS (plan §3.5). Housing, unlock KM, training price/time and Lab maximum are the
- * plan's (current CoC trains for free; Astera keeps dead ships a real loss, owner decision K3).
+ * THE ELEVEN v2 SHIPS (plan §3.5 + G9). Housing, unlock KM, training price/time and Lab maximum are
+ * the plan's (current CoC trains for free; Astera keeps dead ships a real loss, owner decision K3).
  * Research steps and stat growth are the CoC archetype's (owner 2026-12-02: CoC numbers verbatim).
- * EMP has no CoC counterpart and borrows the Valkyrie's research and growth (assumption).
+ * EMP borrows Valkyrie; HUNTER borrows Wizard, GUARDIAN borrows Giant, LANCER borrows Hog Rider
+ * (Minion/Golem/Bowler are not in `cocData.generated.ts`), with G9-tuned level-1 combat stats.
  */
-export const SHIP_TYPES = ['SWARM', 'SNIPER', 'SHIELD', 'BOMBER', 'REPAIR', 'ASSASSIN', 'VORTEX', 'EMP'] as const;
+export const SHIP_TYPES = [
+  'SWARM', 'SNIPER', 'SHIELD', 'BOMBER', 'HUNTER', 'REPAIR', 'GUARDIAN', 'ASSASSIN', 'LANCER', 'VORTEX', 'EMP',
+] as const;
 export type ShipType = (typeof SHIP_TYPES)[number];
 
-interface PlanRow { archetype: string; housing: number; unlockKm: number; price: readonly [number, number]; resource: 'CRYSTAL' | 'DEUTERIUM'; seconds: number; maxLevel: number }
+/** Armour classes for counter multipliers (G9). */
+export type ShipArmourClass = 'LIGHT' | 'HEAVY' | 'SUPPORT';
+
+/** Optional level-1 combat overrides (in CoC units: speed/range/splash ÷ 100 = tiles) for ships without their own CoC row. */
+export interface ShipCombatBase {
+  readonly hp: number;
+  readonly dps: number;
+  readonly speed: number;
+  readonly range: number;
+  readonly attackMs: number;
+  readonly splash: number;
+  readonly prefersDefense: boolean;
+  readonly jumper: boolean;
+  readonly flying: boolean;
+}
+
+interface PlanRow {
+  archetype: string;
+  armourClass: ShipArmourClass;
+  housing: number;
+  unlockKm: number;
+  price: readonly [number, number];
+  resource: 'CRYSTAL' | 'DEUTERIUM';
+  seconds: number;
+  maxLevel: number;
+  combat?: ShipCombatBase;
+}
+
 const PLAN: Readonly<Record<ShipType, PlanRow>> = {
-  SWARM: { archetype: 'Barbarian', housing: 5, unlockKm: 1, price: [200, 600], resource: 'CRYSTAL', seconds: 20, maxLevel: 5 },
-  SNIPER: { archetype: 'Archer', housing: 2, unlockKm: 2, price: [180, 520], resource: 'CRYSTAL', seconds: 15, maxLevel: 5 },
-  SHIELD: { archetype: 'Giant', housing: 5, unlockKm: 3, price: [900, 2600], resource: 'CRYSTAL', seconds: 35, maxLevel: 5 },
-  BOMBER: { archetype: 'Wizard', housing: 4, unlockKm: 4, price: [850, 2400], resource: 'CRYSTAL', seconds: 30, maxLevel: 5 },
-  REPAIR: { archetype: 'Healer', housing: 14, unlockKm: 5, price: [5000, 10_000], resource: 'CRYSTAL', seconds: 90, maxLevel: 3 },
-  ASSASSIN: { archetype: 'Hog Rider', housing: 5, unlockKm: 6, price: [35, 80], resource: 'DEUTERIUM', seconds: 35, maxLevel: 4 },
-  VORTEX: { archetype: 'Valkyrie', housing: 8, unlockKm: 7, price: [65, 140], resource: 'DEUTERIUM', seconds: 50, maxLevel: 3 },
-  EMP: { archetype: 'Valkyrie', housing: 8, unlockKm: 8, price: [75, 160], resource: 'DEUTERIUM', seconds: 50, maxLevel: 3 },
+  SWARM: { archetype: 'Barbarian', armourClass: 'LIGHT', housing: 5, unlockKm: 1, price: [200, 600], resource: 'CRYSTAL', seconds: 20, maxLevel: 5 },
+  SNIPER: { archetype: 'Archer', armourClass: 'LIGHT', housing: 2, unlockKm: 2, price: [180, 520], resource: 'CRYSTAL', seconds: 15, maxLevel: 5 },
+  SHIELD: { archetype: 'Giant', armourClass: 'HEAVY', housing: 5, unlockKm: 3, price: [900, 2600], resource: 'CRYSTAL', seconds: 35, maxLevel: 5 },
+  BOMBER: { archetype: 'Wizard', armourClass: 'LIGHT', housing: 4, unlockKm: 4, price: [850, 2400], resource: 'CRYSTAL', seconds: 30, maxLevel: 5 },
+  HUNTER: {
+    archetype: 'Wizard', armourClass: 'LIGHT', housing: 4, unlockKm: 4, price: [1100, 2600], resource: 'CRYSTAL', seconds: 30, maxLevel: 5,
+    combat: { hp: 120, dps: 24, speed: 340, range: 100, attackMs: 800, splash: 0, prefersDefense: false, jumper: false, flying: true },
+  },
+  REPAIR: { archetype: 'Healer', armourClass: 'SUPPORT', housing: 14, unlockKm: 5, price: [5000, 10_000], resource: 'CRYSTAL', seconds: 90, maxLevel: 3 },
+  GUARDIAN: {
+    archetype: 'Giant', armourClass: 'HEAVY', housing: 6, unlockKm: 5, price: [2400, 4800], resource: 'CRYSTAL', seconds: 45, maxLevel: 4,
+    combat: { hp: 680, dps: 12, speed: 300, range: 250, attackMs: 1500, splash: 0, prefersDefense: false, jumper: false, flying: false },
+  },
+  ASSASSIN: { archetype: 'Hog Rider', armourClass: 'LIGHT', housing: 5, unlockKm: 6, price: [35, 80], resource: 'DEUTERIUM', seconds: 35, maxLevel: 4 },
+  LANCER: {
+    archetype: 'Hog Rider', armourClass: 'LIGHT', housing: 6, unlockKm: 6, price: [90, 165], resource: 'DEUTERIUM', seconds: 45, maxLevel: 4,
+    combat: { hp: 175, dps: 78, speed: 160, range: 500, attackMs: 2200, splash: 0, prefersDefense: false, jumper: false, flying: false },
+  },
+  VORTEX: { archetype: 'Valkyrie', armourClass: 'HEAVY', housing: 8, unlockKm: 7, price: [65, 140], resource: 'DEUTERIUM', seconds: 50, maxLevel: 3 },
+  EMP: { archetype: 'Valkyrie', armourClass: 'HEAVY', housing: 8, unlockKm: 8, price: [75, 160], resource: 'DEUTERIUM', seconds: 50, maxLevel: 3 },
 };
 
 export interface ShipSpec {
   archetype: string;
+  armourClass: ShipArmourClass;
   housing: number;
   unlockKm: number;
   /** The Shipyard level that unlocks it: the first one its unlock KM allows. */
@@ -34,6 +77,8 @@ export interface ShipSpec {
   trainResource: 'CRYSTAL' | 'DEUTERIUM';
   trainSeconds: number;
   maxLevel: number;
+  /** Present for G9 ships whose level-1 combat stats differ from their borrowed CoC archetype. */
+  combat?: ShipCombatBase;
 }
 
 const shipyardLevelAt = (km: number): number => COC_BUILDINGS.SHIPYARD.levels.find((l) => l.km >= km)!.level;
@@ -42,15 +87,16 @@ function spec(t: ShipType): ShipSpec {
   const p = PLAN[t];
   const [first, last] = p.price;
   return {
-    archetype: p.archetype, housing: p.housing, unlockKm: p.unlockKm, shipyardLevel: shipyardLevelAt(p.unlockKm),
+    archetype: p.archetype, armourClass: p.armourClass, housing: p.housing, unlockKm: p.unlockKm, shipyardLevel: shipyardLevelAt(p.unlockKm),
     trainCost: Array.from({ length: p.maxLevel }, (_, i) => Math.round(first + ((last - first) * i) / (p.maxLevel - 1))),
     trainResource: p.resource, trainSeconds: p.seconds, maxLevel: p.maxLevel,
+    ...(p.combat ? { combat: p.combat } : {}),
   };
 }
 
 export const SHIPS: Readonly<Record<ShipType, ShipSpec>> = {
-  SWARM: spec('SWARM'), SNIPER: spec('SNIPER'), SHIELD: spec('SHIELD'), BOMBER: spec('BOMBER'),
-  REPAIR: spec('REPAIR'), ASSASSIN: spec('ASSASSIN'), VORTEX: spec('VORTEX'), EMP: spec('EMP'),
+  SWARM: spec('SWARM'), SNIPER: spec('SNIPER'), SHIELD: spec('SHIELD'), BOMBER: spec('BOMBER'), HUNTER: spec('HUNTER'),
+  REPAIR: spec('REPAIR'), GUARDIAN: spec('GUARDIAN'), ASSASSIN: spec('ASSASSIN'), LANCER: spec('LANCER'), VORTEX: spec('VORTEX'), EMP: spec('EMP'),
 };
 
 const rows = (t: ShipType) => COC_TROOPS[PLAN[t].archetype]!;
@@ -67,6 +113,17 @@ export function shipStatMultipliers(t: ShipType, level: number): { hp: number; d
   const base = rows(t)[0]!;
   const at = rows(t)[Math.min(Math.max(level, 1), SHIPS[t].maxLevel) - 1]!;
   return { hp: at.hp / base.hp, damage: at.dps / base.dps };
+}
+
+/** One body's hit points and DPS at `level` (archetype verbatim for original ships, level-1 base × growth for G9 ships). */
+export function shipLevelStats(t: ShipType, level: number): { hp: number; dps: number } {
+  const custom = SHIPS[t].combat;
+  if (!custom) {
+    const row = rows(t)[Math.min(Math.max(level, 1), SHIPS[t].maxLevel) - 1]!;
+    return { hp: row.hp, dps: row.dps };
+  }
+  const mult = shipStatMultipliers(t, level);
+  return { hp: Math.round(custom.hp * mult.hp), dps: Math.round(custom.dps * mult.damage) };
 }
 
 export function housingOf(fleet: Partial<Record<ShipType, number>>): number {

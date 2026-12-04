@@ -1,5 +1,5 @@
 /** Shared executable economy. No I/O, clock, mutable selection or runtime dependencies. */
-import type { BuildingId, GroundHullId, Hull, PhysicalHullId, ResearchProjectId, Resources } from './types.js';
+import type { BaseExtraHullId, BuildingId, GroundHullId, Hull, PhysicalHullId, ResearchProjectId, Resources } from './types.js';
 import { ECONOMY_ADJUSTMENT } from './tempo.js';
 import { resourceValue } from './valuation.js';
 
@@ -548,6 +548,14 @@ export const PHYSICAL_SPEED: Readonly<Record<PhysicalHullId, number>> = {
   SWARM: 920, ASSASSIN: 860, SNIPER: 680, BOMBER: 640, EMP: 620, VORTEX: 580, REPAIR: 560, SHIELD: 480,
 };
 
+/** Galaxy flight profiles for the G9 base-season warships. */
+export const BASE_EXTRA_ROUND_TRIP: Readonly<Record<BaseExtraHullId, number>> = {
+  HUNTER: 15, GUARDIAN: 22, LANCER: 20,
+};
+export const BASE_EXTRA_SPEED: Readonly<Record<BaseExtraHullId, number>> = {
+  HUNTER: 820, GUARDIAN: 520, LANCER: 520,
+};
+
 /**
  * HANGAR ROOM IS COUNTED IN BODIES, NOT IN WORTH. Owner decisions 2026-11-27: one capacity
  * rule (the live Hangar) and roughly 200 ships per world at Hangar 10.
@@ -558,6 +566,7 @@ export const PHYSICAL_SPEED: Readonly<Record<PhysicalHullId, number>> = {
 export const PHYSICAL_BERTH = 36;
 
 const isPhysicalHullId = (id: Hull['id']): id is PhysicalHullId => Object.hasOwn(PHYSICAL_ROUND_TRIP, id);
+const isBaseExtraHullId = (id: Hull['id']): id is BaseExtraHullId => Object.hasOwn(BASE_EXTRA_ROUND_TRIP, id);
 
 /**
  * A SWARM DRONE IS ONE SHIP (owner, 2026-11-28). It lives, takes damage and dies on its own,
@@ -593,11 +602,28 @@ function profilePhysicalHull(live: Hull, id: PhysicalHullId): ProfileHull {
   };
 }
 
+function profileBaseExtraHull(live: Hull, id: BaseExtraHullId): ProfileHull {
+  const roundTrip = BASE_EXTRA_ROUND_TRIP[id];
+  const value = resourceValue(live);
+  const power = Math.sqrt(21 * 77) * (value / 420);
+  return {
+    ...live,
+    atk: Math.round(power * 0.52),
+    hp: Math.round(power / 0.52),
+    speed: BASE_EXTRA_SPEED[id],
+    cargo: Math.round((PHYSICAL_HOLD * roundTrip) / PIVOT_ROUND_TRIP),
+    bulk: PHYSICAL_BERTH,
+    workMinutes: (PHYSICAL_WORK_PER_1000 * value) / 1000,
+    referenceRoundTrip: roundTrip,
+  };
+}
+
 /** Hangar room a collector occupies, by tier. Hand-set like its price; owner decision 2026-09-22. */
 const COLLECTOR_BULK = [8, 17, 40, 86] as const;
 
 export function profileHull(live: Hull): ProfileHull {
   if (isPhysicalHullId(live.id)) return profilePhysicalHull(live, live.id);
+  if (isBaseExtraHullId(live.id)) return profileBaseExtraHull(live, live.id);
   const id = live.id, tier = live.tier ?? 1;
   const steps = [1, 2.5, 6, 15], base = [300, 750, 1800, 4500];
   const c = [60, 180, 450, 1200], d = [0, 2, 6, 20];

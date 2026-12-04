@@ -540,9 +540,12 @@ type Side = 'N' | 'S' | 'E' | 'W';
 const SIDES: readonly Side[] = ['N', 'S', 'E', 'W'];
 const WAVE_TICK: Record<ShipType, number> = {
   SHIELD: 0,
+  GUARDIAN: 30,
   REPAIR: 90,
   SWARM: 120,
+  HUNTER: 120,
   BOMBER: 180,
+  LANCER: 180,
   SNIPER: 210,
   ASSASSIN: 150,
   VORTEX: 150,

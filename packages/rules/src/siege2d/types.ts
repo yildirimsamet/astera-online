@@ -68,6 +68,10 @@ export interface SiegeUnit {
   jumper: boolean;
   /** Goes for defenses before anything else. */
   prefersDefense: boolean;
+  /** Hunts enemy ships (LIGHT first within 6 tiles) before buildings (HUNTER, G9). */
+  prefersShips: boolean;
+  /** Escorts nearest friendly non-Guardian/non-Repair ship to keep them in its aura (GUARDIAN, G9). */
+  escort: boolean;
   /** Plan §3.5 roles: wall damage multiplier; heals instead of fighting; ticks unseen by defenses (the Thorn sees);
    *  what its blows do to defenses nearby. */
   wallMult: number;
@@ -117,6 +121,8 @@ export interface SiegeZone {
 }
 
 export interface SiegeState {
+  /** Open-space fleet-vs-fleet mode (G9): no buildings/walls, both teams engage symmetrically until one side falls. */
+  openSpace: boolean;
   seed: number;
   tick: number;
   finished: boolean;

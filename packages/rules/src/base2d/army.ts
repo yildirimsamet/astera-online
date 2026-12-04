@@ -1,5 +1,4 @@
-import { COC_TROOPS } from './cocData.generated.js';
-import { SHIPS, armyCapacity, housingOf, researchStep, type ShipType } from './ships.js';
+import { SHIPS, armyCapacity, housingOf, researchStep, shipLevelStats, type ShipType } from './ships.js';
 import { repairSpeed } from './asteraBuildings.js';
 import { speedUpGems } from './gems.js';
 import type { BaseBuildingType } from './grid.js';
@@ -25,8 +24,8 @@ interface Done { ok: true; doc: BaseDoc }
 const AUTO_MEND = 0.2;
 const CANNOT_FIGHT = 0.95;
 
-/** Hit points of one ship (one drone for SWARM) at `level`: the CoC archetype's. */
-export const shipMaxHp = (ship: ShipType, level: number): number => COC_TROOPS[SHIPS[ship].archetype]![level - 1]!.hp;
+/** Hit points of one ship (one drone for SWARM) at `level`. */
+export const shipMaxHp = (ship: ShipType, level: number): number => shipLevelStats(ship, level).hp;
 export const shipCanFight = (s: ArmyShip): boolean => s.hpLost < shipMaxHp(s.ship, s.level) * CANNOT_FIGHT;
 export const researchLevel = (doc: BaseDoc, ship: ShipType): number => doc.research[ship] ?? 1;
 

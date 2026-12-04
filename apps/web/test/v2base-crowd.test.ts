@@ -30,7 +30,7 @@ describe('v2 ships side by side', () => {
   });
 
   it('an army of many kinds on one spot stands apart, near where it fights', () => {
-    const kinds: ShipType[] = ['SHIELD', 'SNIPER', 'BOMBER', 'ASSASSIN', 'VORTEX', 'EMP', 'REPAIR', 'SWARM'];
+    const kinds: ShipType[] = ['SHIELD', 'SNIPER', 'BOMBER', 'HUNTER', 'GUARDIAN', 'LANCER', 'ASSASSIN', 'VORTEX', 'EMP', 'REPAIR', 'SWARM'];
     const units = Array.from({ length: 40 }, (_, i) => unit(i, kinds[i % kinds.length]!, 20.5, 8.5));
     const crowd = settle(units, [], 3);
     expect(worst(crowd, units)).toBeGreaterThan(0.85);

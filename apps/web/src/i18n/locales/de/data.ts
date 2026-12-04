@@ -331,6 +331,27 @@ export const vocabulary = {
       pitch: "Öffnet Vorhuten und Aegis-Kuppeln für den Rest der Flotte. Gegen Schiffe ohne Schild und Panzerung fast wirkungslos.",
       detail: "Der Störer zielt auf geschildete und gepanzerte Schiffe. Sein Impuls trifft eine Aegis-Kuppel härter als normales Feuer. Sein eigener Schaden ist gering.",
     },
+    HUNTER: {
+      name: "Jäger",
+      tag: "Jagt leichte Schiffe",
+      role: "Ein schneller Abfangjäger, der zuerst feindliche Schiffe angreift und leichten Rümpfen hohen Schaden zufügt.",
+      pitch: "Zerlegt Schwärme, Scharfschützen, Assassinen und Bomber. Schwach gegen Gebäude und Barrieren.",
+      detail: "Der Jäger sucht nahe Schiffe vor Gebäuden und trifft leichte Schiffe deutlich härter als schwere. Schwere Eskorten oder Flächenschaden bremsen ihn aus.",
+    },
+    GUARDIAN: {
+      name: "Wächter",
+      tag: "Schützt nahe Schiffe",
+      role: "Ein schwerer Begleiter, der verbündeten Schiffen folgt und den Schaden in seiner Nähe senkt.",
+      pitch: "Lässt Scharfschützen und Bomber unter Beschuss viel länger leben. Sein eigener Schaden ist gering.",
+      detail: "Der Wächter bleibt beim nächsten verbündeten Schiff, Verbündete in der Nähe nehmen weniger Schaden. Lanzenträger durchbohren ihn.",
+    },
+    LANCER: {
+      name: "Lanzer",
+      tag: "Durchbricht schwere Rümpfe",
+      role: "Ein Langstrecken-Durchbrecher gegen schwere Schiffe und Verteidigungstürme.",
+      pitch: "Bricht Schilde, Wächter, Wirbel und EMP-Schiffe auf. Anfällig für leichte Schwärme und Jäger.",
+      detail: "Der Lanzer feuert langsame, durchschlagende Schüsse aus großer Distanz. Er bestraft gepanzerte Schiffe und Türme, während schnelle leichte Schiffe ihn überrennen.",
+    },
   },
 
   resource: {

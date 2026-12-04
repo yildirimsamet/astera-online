@@ -8,7 +8,11 @@ export type HullId =
   | 'CATACLYSM' | 'CORSAIR' | 'CITADEL' | 'PALADIN' | 'ARGOSY'
   | 'BASTION' | 'HARPOON' | 'THORN'
   | 'PROSPECTOR'
-  | PhysicalHullId;
+  | PhysicalHullId
+  | BaseExtraHullId;
+
+/** Base-season warships added in G9 beyond `PhysicalHullId`. */
+export type BaseExtraHullId = 'HUNTER' | 'GUARDIAN' | 'LANCER';
 
 /**
  * THE EIGHT WARSHIPS OF THE PHYSICAL COMBAT SEASON. Owner plan 2026-11-27
@@ -56,7 +60,7 @@ export type HullClass = 'SKIRMISHER' | 'LANCE' | 'BULWARK' | 'SUPPORT' | 'PHYSIC
  */
 export type CombatClass = 'SKIRMISHER' | 'LANCE' | 'BULWARK';
 export type ShipTier = 1 | 2 | 3 | 4;
-export type HullFamily = 'OFFENSIVE' | 'DEFENSIVE' | 'CARGO' | 'SPECIALIST' | 'PRESERVED' | 'PHYSICAL';
+export type HullFamily = 'OFFENSIVE' | 'DEFENSIVE' | 'CARGO' | 'SPECIALIST' | 'PRESERVED' | 'PHYSICAL' | 'BASE';
 export type HullProfile =
   | 'RAIDER' | 'STRIKER' | 'FORTRESS' | 'ESCORT' | 'TRANSPORT' | 'SHIELD_BREAKER'
   /** Lifts a share of its own battle's wreck on the way home. D200. */

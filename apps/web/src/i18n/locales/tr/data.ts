@@ -407,6 +407,27 @@ export const vocabulary = {
       pitch: "Öncüleri ve Aegis kubbelerini filonun geri kalanına açar. Kalkanı ve zırhı olmayan gemilere karşı neredeyse etkisizdir.",
       detail: "Bozucu kalkanlı ve zırhlı gemileri hedefler. Darbesi bir Aegis kubbesine normal ateşten daha ağır vurur. Kendi hasarı düşüktür.",
     },
+    HUNTER: {
+      name: 'Avcı',
+      tag: 'Hafif gemileri avlar',
+      role: "Önce düşman gemilerine yönelen ve hafif gemilere ağır hasar veren hızlı bir önleyicidir.",
+      pitch: "Sürü, Nişancı, Suikastçı ve Bombacıları parçalar. Bina ve bariyerlere karşı zayıftır.",
+      detail: "Avcı binalardan önce yakındaki gemileri arar ve hafif gemilere çok daha sert vurur. Karşısında ağır gemiler ya da alan hasarı etkilidir.",
+    },
+    GUARDIAN: {
+      name: "Muhafız",
+      tag: "Yakındaki gemileri korur",
+      role: "Dost gemileri izleyen ve yanındakilerin aldığı hasarı azaltan ağır bir refakatçidir.",
+      pitch: "Nişancı ve Bombacıların ateş altında çok daha uzun dayanmasını sağlar. Kendi hasarı düşüktür.",
+      detail: "Muhafız en yakın dost geminin yanında kalır, yakındaki dostlar daha az hasar alır. Mızrakçılar onu deler; onlardan uzak tut.",
+    },
+    LANCER: {
+      name: 'Mızrakçı',
+      tag: 'Ağır gemileri deler',
+      role: "Uzaktan ağır gemileri ve savunma kulelerini yarmak için üretilmiş uzun menzilli delicidir.",
+      pitch: "Kalkan, Muhafız, Girdap ve EMP gemilerini kırar. Hafif sürülere ve Avcılara karşı zayıftır.",
+      detail: "Mızrakçı uzun menzilden yavaş ama delici atışlar yapar. Zırhlı gemileri ve kuleleri yıkar; hızlı hafif gemiler onu bunaltır.",
+    },
   },
 
   resource: {

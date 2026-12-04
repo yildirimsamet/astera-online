@@ -12,6 +12,7 @@ const GOLDEN: Record<string, string> = {
   km5Mixed: '21610978@5324 100% 3★',
   specialsRaid: '5ee19e39@1647 100% 3★',
   capsulesRaid: '77859f03@5400 38% 0★',
+  g9SynergyRaid: 'd8459947@4237 100% 3★',
 };
 
 describe('siege2d golden sieges', () => {

@@ -79,10 +79,19 @@ export const KIT_FX = {
  * rendered whole from its own model at every heading (`tools/v2-base-fleet.mjs` → `fleet-sheet.webp`).
  */
 export const KIT_SHIPS: Readonly<Record<ShipType, MobileHullId>> = {
-  SWARM: 'DART', SNIPER: 'TALON', SHIELD: 'CITADEL', BOMBER: 'VIPER', REPAIR: 'GARBAGE_COLLECTOR', ASSASSIN: 'PIKE', VORTEX: 'WARDEN', EMP: 'SENTINEL',
+  SWARM: 'DART', SNIPER: 'TALON', SHIELD: 'CITADEL', BOMBER: 'VIPER', HUNTER: 'CORSAIR', REPAIR: 'GARBAGE_COLLECTOR', GUARDIAN: 'PALADIN', ASSASSIN: 'PIKE', LANCER: 'BALLISTA', VORTEX: 'WARDEN', EMP: 'SENTINEL',
 };
 export const shipArt = (type: ShipType): string => FLEET_V2_ASSET_MANIFEST[KIT_SHIPS[type]].icon;
-/** Two rows for each of `SHIP_TYPES`: its headings, from nose-down-+z round. A ship's circle is this much of its cell. */
+/** The eight hulls baked into `fleet-sheet.webp` in row order; newer ships borrow a row with a tint until their own sheet is baked. */
+export const FLEET_SHEET_SHIPS = ['SWARM', 'SNIPER', 'SHIELD', 'BOMBER', 'REPAIR', 'ASSASSIN', 'VORTEX', 'EMP'] as const satisfies readonly ShipType[];
+type SheetShip = (typeof FLEET_SHEET_SHIPS)[number];
+const FLEET_SHEET_ROW = new Map<SheetShip, number>(FLEET_SHEET_SHIPS.map((s, i) => [s, i] as const));
+export const FLEET_SHEET_ALIAS: Readonly<Partial<Record<ShipType, SheetShip>>> = { HUNTER: 'ASSASSIN', GUARDIAN: 'SHIELD', LANCER: 'SNIPER' };
+export const FLEET_SHIP_TINT: Readonly<Partial<Record<ShipType, readonly [number, number, number]>>> = {
+  HUNTER: [1.22, 0.9, 0.52], GUARDIAN: [0.62, 1.18, 1.05], LANCER: [0.88, 0.84, 1.28],
+};
+export const sheetRowOf = (ship: ShipType): number => FLEET_SHEET_ROW.get(FLEET_SHEET_ALIAS[ship] ?? (ship as SheetShip)) ?? 0;
+/** Two rows for each baked ship: its headings, from nose-down-+z round. A ship's circle is this much of its cell. */
 export const FLEET_SHEET = { turns: 24, across: 12, cell: 160, body: 1 / 1.06 } as const;
 export const headingFrame = (yaw: number): number => {
   const n = Math.round((yaw / (Math.PI * 2)) * FLEET_SHEET.turns) % FLEET_SHEET.turns;

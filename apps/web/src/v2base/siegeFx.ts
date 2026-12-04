@@ -57,12 +57,12 @@ export const SHIP_H = 2.3;
 /** How long a dropped ship takes to come down. */
 export const LANDING_S = 0.42;
 const COLD: Readonly<Record<ShipType, string>> = {
-  SWARM: '#4fd8ff', SNIPER: '#b8ff5a', SHIELD: '#3f9dff', BOMBER: '#ffb34a', REPAIR: '#62f0a0', ASSASSIN: '#ff5a96', VORTEX: '#b06bff', EMP: '#7df0ff',
+  SWARM: '#4fd8ff', SNIPER: '#b8ff5a', SHIELD: '#3f9dff', BOMBER: '#ffb34a', HUNTER: '#ffcf5c', REPAIR: '#62f0a0', GUARDIAN: '#5ce0c8', ASSASSIN: '#ff5a96', LANCER: '#a49eff', VORTEX: '#b06bff', EMP: '#7df0ff',
 };
 const WARM: Readonly<Record<string, string>> = { BASTION: '#ff9a3c', HARPOON: '#ffd48a', MORTAR: '#ff7a2c', THORN: '#ff5a4a', ARC_PYLON: '#ffe27a' };
 const HOSTILE = '#ff8a5a';
 /** Room a ship takes, so its blast fits it. */
-const BULK: Readonly<Record<ShipType, number>> = { SWARM: 0.8, SNIPER: 1.1, SHIELD: 1.6, BOMBER: 1.3, REPAIR: 1.6, ASSASSIN: 1.3, VORTEX: 1.5, EMP: 1.5 };
+const BULK: Readonly<Record<ShipType, number>> = { SWARM: 0.8, SNIPER: 1.1, SHIELD: 1.6, BOMBER: 1.3, HUNTER: 1.2, REPAIR: 1.6, GUARDIAN: 1.6, ASSASSIN: 1.3, LANCER: 1.4, VORTEX: 1.5, EMP: 1.5 };
 
 type At = readonly [number, number, number];
 const mote = (art: FxArt, at: At, over: Partial<Mote>): Mote => ({
@@ -154,6 +154,24 @@ function strike(by: ShipType, middle: At, b: At, color: string): Mote[] {
       mote('BURST', b, { color, delay: 0.05, life: 0.42, size: [0.8, 2.9], turn, fade: [0, 0.4] }),
       mote('ELECTRIC', b, { color, delay: 0.1, life: 0.34, size: [2.2, 2.2], turn, fade: [0, 0.3] }),
       glint(b, 1.0, 0.04, turn), ...shards(b, color, 4, 1.3, 0.08, turn),
+    ];
+    case 'HUNTER': return [
+      mote('BOLT', a, { to: b, color, life: 0.14, size: [0.3, 0.3], wide: 3.4, reach: 'ALONG', play: false, fade: [0, 0] }),
+      mote('STAR', b, { color, delay: 0.14, life: 0.18, size: [1.1, 0.35], turn, play: false, fade: [0, 0.5] }),
+      spark(b, color, 1.1, 0.14, turn), glint(b, 0.7, 0.14, turn), ...shards(b, color, 3, 1.0, 0.14, turn),
+    ];
+    case 'GUARDIAN': return [
+      mote('PULSE', a, { to: b, color, life: 0.18, size: [0.32, 0.32], wide: 2.6, reach: 'ALONG', play: false, fade: [0, 0] }),
+      mote('RING', b, { color, delay: 0.18, life: 0.28, size: [0.9, 1.9], turn, fade: [0, 0.4] }),
+      mote('SPIKES', b, { color, delay: 0.18, life: 0.2, size: [0.8, 1.3], turn, fade: [0, 0.4] }),
+      glint(b, 0.75, 0.18, turn), ...shards(b, '#c8fff3', 3, 0.9, 0.18, turn),
+    ];
+    case 'LANCER': return [
+      mote('RAIL', a, { to: b, color, life: 0.28, size: [0.5, 0.1], reach: 'BEAM', play: false, fade: [0, 0.7] }),
+      mote('LINE', a, { to: b, color: '#ffffff', life: 0.12, size: [0.14, 0.06], reach: 'BEAM', play: false, fade: [0, 0.5] }),
+      mote('STAR', b, { color, life: 0.22, size: [1.5, 0.5], turn, play: false, fade: [0, 0.5] }),
+      mote('RING', b, { color, delay: 0.02, life: 0.3, size: [0.9, 2.2], turn, fade: [0, 0.45] }),
+      glint(b, 1.2, 0, turn), ...shards(b, color, 5, 1.5, 0.02, turn),
     ];
     case 'REPAIR': return [spark(b, color, 0.8, 0, turn)];
   }

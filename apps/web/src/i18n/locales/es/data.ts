@@ -331,6 +331,27 @@ export const vocabulary = {
       pitch: "Abre Vanguardias y cúpulas Égida para el resto de la flota. Casi inútil contra naves sin escudo ni blindaje.",
       detail: "El Disruptor apunta a naves con escudo y blindaje. Su pulso golpea una cúpula Égida más fuerte que el fuego normal. Su propio daño es bajo.",
     },
+    HUNTER: {
+      name: "Cazador",
+      tag: "Caza naves ligeras",
+      role: "Un interceptor rápido que ataca primero a las naves enemigas e inflige mucho daño a los cascos ligeros.",
+      pitch: "Destroza Enjambres, Francotiradores, Asesinos y Bombarderos. Débil contra edificios y barreras.",
+      detail: "El Cazador busca naves cercanas antes que edificios y golpea con mucha más fuerza a las ligeras. Las escoltas pesadas y el daño en área lo frenan.",
+    },
+    GUARDIAN: {
+      name: "Guardián",
+      tag: "Protege naves cercanas",
+      role: "Una escolta pesada que sigue a las naves aliadas y reduce el daño que reciben cerca de ella.",
+      pitch: "Hace que Francotiradores y Bombarderos aguanten mucho más bajo fuego. Su propio daño es bajo.",
+      detail: "El Guardián se queda junto a la nave aliada más cercana y los aliados próximos reciben menos daño. Los Lanceros lo perforan.",
+    },
+    LANCER: {
+      name: "Lancero",
+      tag: "Perfora cascos pesados",
+      role: "Un perforador de largo alcance diseñado para romper naves pesadas y torres defensivas a distancia.",
+      pitch: "Atraviesa Escudos, Guardianes, Vórtices y naves EMP. Vulnerable ante enjambres ligeros y Cazadores.",
+      detail: "El Lancero dispara tiros lentos y perforantes desde lejos. Castiga naves blindadas y torres, mientras que las naves ligeras y rápidas lo superan.",
+    },
   },
 
   resource: {

@@ -1,5 +1,5 @@
 import { TRAVEL } from './constants.js';
-import { PHYSICAL_HULLS, fleetSpeed } from './hulls.js';
+import { HULLS, MOBILE_HULLS, fleetSpeed } from './hulls.js';
 import type { TechLevels } from './tech.js';
 import type { Fleet, Vec3 } from './types.js';
 
@@ -133,6 +133,10 @@ export const UNAIDED: FlightModifiers = { boost: 1, tech: {} };
  * arithmetically identical, and it stays this way round because it is the honest
  * description of what is happening.
  */
+/** A base's warships: the physical eight and the G9 base ships. */
+const isBaseWarship = (fleet: Fleet): boolean =>
+  MOBILE_HULLS.some((hull) => (fleet[hull] ?? 0) > 0 && (HULLS[hull].family === 'PHYSICAL' || HULLS[hull].family === 'BASE'));
+
 export const fleetPace = (fleet: Fleet, mods: FlightModifiers): number =>
   fleetSpeed(fleet, mods.tech) * mods.boost * (mods.pace ?? 1);
 
@@ -147,7 +151,7 @@ export const fleetTravelExact = (
   dist: number,
   fleet: Fleet,
   mods: FlightModifiers,
-): number => travelExact(dist, fleetPace(fleet, mods)) + (PHYSICAL_HULLS.some((hull) => (fleet[hull] ?? 0) > 0) ? BASE_LAUNCH_MINUTES : 0);
+): number => travelExact(dist, fleetPace(fleet, mods)) + (isBaseWarship(fleet) ? BASE_LAUNCH_MINUTES : 0);
 
 /** The same fleet trip rounded up for a human-facing whole-minute quote. */
 export const fleetTravelMinutes = (
@@ -172,7 +176,7 @@ export const allowedPaces = (
   mods: FlightModifiers,
 ): readonly MissionPace[] => {
   if (!Number.isFinite(fleetTravelExact(dist, fleet, { ...mods, pace: 1 }))) return [];
-  const boosts: readonly MissionPace[] = PHYSICAL_HULLS.some((hull) => (fleet[hull] ?? 0) > 0) ? BOOST_PACES : [];
+  const boosts: readonly MissionPace[] = isBaseWarship(fleet) ? BOOST_PACES : [];
   return [...boosts, ...MISSION_PACES.filter(
     (pace) => pace === 1
       || fleetTravelExact(dist, fleet, { ...mods, pace }) <= TRAVEL.pacedFlightCapMinutes,

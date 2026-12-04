@@ -22,7 +22,7 @@ const COLORS: Record<string, string> = {
   REPAIR_YARD: '#8b6ad0', CLAN_HANGAR: '#6a7ad0', SHIPYARD: '#6f8a9a', FLEET_HANGAR: '#56707e', RESEARCH_LAB: '#7d97a6', BUILDER_DOCK: '#8f9aa3',
 };
 const SHIP_COLOR: Record<string, string> = {
-  SWARM: '#9ef0ff', SNIPER: '#b6ffb0', SHIELD: '#7fb8ff', BOMBER: '#ffd27f', REPAIR: '#d0ffd8', ASSASSIN: '#e3a6ff', VORTEX: '#ffa6c9', EMP: '#fff59e',
+  SWARM: '#9ef0ff', SNIPER: '#b6ffb0', SHIELD: '#7fb8ff', BOMBER: '#ffd27f', HUNTER: '#ffcf5c', REPAIR: '#d0ffd8', GUARDIAN: '#5ce0c8', ASSASSIN: '#e3a6ff', LANCER: '#a49eff', VORTEX: '#ffa6c9', EMP: '#fff59e',
 };
 
 export class RaidRenderer {

@@ -19,7 +19,9 @@ const LONG_REACH = 2;
 /** Longest aim before the first blow on a target: CoC's 0.8 s, half a reload at most. */
 const AIM_TICKS = 24;
 /** Half the room a ship keeps from its own side, in tiles; the part of its speed it spends making room. */
-const ROOM: Readonly<Record<ShipType, number>> = { SWARM: 0.3, SNIPER: 0.42, SHIELD: 0.55, BOMBER: 0.5, REPAIR: 0.5, ASSASSIN: 0.46, VORTEX: 0.55, EMP: 0.55 };
+const ROOM: Readonly<Record<ShipType, number>> = {
+  SWARM: 0.3, SNIPER: 0.42, SHIELD: 0.55, BOMBER: 0.5, HUNTER: 0.3, REPAIR: 0.5, GUARDIAN: 0.55, ASSASSIN: 0.46, LANCER: 0.48, VORTEX: 0.55, EMP: 0.55,
+};
 const GIVE = 0.6;
 /** Below this a push is not worth a step: a settled crowd stands still. */
 const STILL = 0.02;

@@ -58,4 +58,20 @@ describe('base season flights', () => {
     expect(missionFuel({ SWARM: 4 }, 600, 2)).toBeLessThanOrEqual(4);
     expect(missionFuel({ SWARM: 30, SNIPER: 20, SHIELD: 6 }, across, 2)).toBeGreaterThan(100);
   });
+
+  it('the three new base ships (HUNTER, GUARDIAN, LANCER) fly on the base-season band and accept hurried paces', () => {
+    for (const hull of ['HUNTER', 'GUARDIAN', 'LANCER'] as const) {
+      const baseMods = UNAIDED;
+      for (const near of [450, 512]) {
+        expect(fleetTravelExact(near, { [hull]: 1 }, baseMods), hull).toBeGreaterThanOrEqual(2);
+        expect(fleetTravelExact(near, { [hull]: 1 }, baseMods), hull).toBeLessThanOrEqual(3);
+      }
+      expect(fleetTravelExact(across, { [hull]: 1 }, baseMods), hull).toBeGreaterThan(12);
+      expect(fleetTravelExact(across, { [hull]: 1 }, baseMods), hull).toBeLessThanOrEqual(25);
+      expect(allowedPaces(3000, { [hull]: 1 }, baseMods), hull).toEqual([...BOOST_PACES, ...MISSION_PACES]);
+      expect(fuelMass({ [hull]: 1 }), hull).toBeGreaterThan(0);
+    }
+    // The v1 Warden is another ship: it keeps its v1 flight, no launch minutes, no hurried paces.
+    expect(allowedPaces(300, { WARDEN: 1 }, UNAIDED)).toEqual(MISSION_PACES);
+  });
 });

@@ -16,6 +16,20 @@ import type { SiegeBuilding, SiegeState, SiegeUnit } from './types.js';
 const sq = (v: number): number => v * v;
 const distSq = (b: SiegeBuilding, u: SiegeUnit): number => (u.x - b.cx) * (u.x - b.cx) + (u.y - b.cy) * (u.y - b.cy);
 
+/** GUARDIAN protective aura (G9): allies within 2.5 tiles take −35 % damage, non-stacking (does not cover Guardians). */
+export const GUARDIAN_AURA = { radius: 2.5, damageReduction: 0.35 } as const;
+
+export function guardianAuraMult(state: SiegeState, target: SiegeUnit): number {
+  if (target.ship === 'GUARDIAN') return 1;
+  const rSq = GUARDIAN_AURA.radius * GUARDIAN_AURA.radius;
+  for (const o of state.units) {
+    if (!o.alive || o.team !== target.team || o.ship !== 'GUARDIAN') continue;
+    const dx = o.x - target.x, dy = o.y - target.y;
+    if (dx * dx + dy * dy <= rSq) return 1 - GUARDIAN_AURA.damageReduction;
+  }
+  return 1;
+}
+
 export function killUnit(u: SiegeUnit): void {
   u.hp = 0;
   u.alive = false;
@@ -25,6 +39,12 @@ export function hurtUnit(u: SiegeUnit, amount: number): void {
   if (!u.alive) return;
   u.hp -= amount;
   if (u.hp <= 0) killUnit(u);
+}
+
+/** Apply damage to a unit after checking any nearby friendly Guardian's aura. */
+export function hurtUnitWithAura(state: SiegeState, u: SiegeUnit, amount: number): void {
+  const mult = guardianAuraMult(state, u);
+  hurtUnit(u, mult === 1 ? amount : amount * mult);
 }
 
 function actDefense(state: SiegeState, b: SiegeBuilding): void {
@@ -59,8 +79,8 @@ function actDefense(state: SiegeState, b: SiegeBuilding): void {
   if (weapon.splash > 0) {
     const r = sq(weapon.splash / 100);
     const mx = mark.x, my = mark.y;
-    for (const u of attackers) if ((u.x - mx) * (u.x - mx) + (u.y - my) * (u.y - my) <= r) hurtUnit(u, blow);
-  } else hurtUnit(mark, blow);
+    for (const u of attackers) if ((u.x - mx) * (u.x - mx) + (u.y - my) * (u.y - my) <= r) hurtUnitWithAura(state, u, blow);
+  } else hurtUnitWithAura(state, mark, blow);
 }
 
 /** Every standing defense, in layout order. */

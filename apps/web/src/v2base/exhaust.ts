@@ -13,8 +13,11 @@ const NOZZLES: Readonly<Record<ShipType, Nozzles>> = {
   SNIPER: { side: [-0.08, 0.08], back: 0.34, wide: 0.12, color: '#a6ff4a' },
   SHIELD: { side: [-0.17, 0, 0.17], back: 0.34, wide: 0.15, color: '#3f9dff' },
   BOMBER: { side: [-0.12, 0.12], back: 0.3, wide: 0.17, color: '#ff9a2e' },
+  HUNTER: { side: [-0.11, 0.11], back: 0.33, wide: 0.13, color: '#ffcf5c' },
   REPAIR: { side: [-0.28, 0.28], back: 0.2, wide: 0.17, color: '#62f0a0' },
+  GUARDIAN: { side: [-0.16, 0, 0.16], back: 0.34, wide: 0.15, color: '#5ce0c8' },
   ASSASSIN: { side: [-0.09, 0.09], back: 0.35, wide: 0.13, color: '#ff4f86' },
+  LANCER: { side: [-0.09, 0.09], back: 0.35, wide: 0.14, color: '#a49eff' },
   VORTEX: { side: [-0.1, 0.1], back: 0.34, wide: 0.14, color: '#b06bff' },
   EMP: { side: [-0.15, 0.15], back: 0.36, wide: 0.15, color: '#59b4ff' },
 };

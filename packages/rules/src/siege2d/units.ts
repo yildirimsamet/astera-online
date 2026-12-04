@@ -1,7 +1,7 @@
 import { CAPSULES, type CapsuleType } from '../base2d/capsules.js';
-import { COC_TROOP_COMBAT, COC_TROOPS } from '../base2d/cocData.generated.js';
-import { SHIPS, type ShipType } from '../base2d/ships.js';
-import { actDefenses, hurtUnit } from './defenses.js';
+import { COC_TROOP_COMBAT } from '../base2d/cocData.generated.js';
+import { SHIPS, shipLevelStats, type ShipArmourClass, type ShipType } from '../base2d/ships.js';
+import { GUARDIAN_AURA, actDefenses, hurtUnitWithAura } from './defenses.js';
 import type { CapsuleDrop } from './drops.js';
 import { beginTick, closedTiles, defenderField, flowField, homeExit, invalidateFields, nextDefenderStep, nextStep, segmentBarred } from './flow.js';
 import { actTraps } from './traps.js';
@@ -18,6 +18,22 @@ const N = SIEGE.size;
 const BODY = 0.5;
 /** An attacker turns on a defending ship this close (CoC `CHAR_VS_CHAR_RADIUS_FOR_ATTACKER`). */
 const RETALIATE = 7;
+/** HUNTER scans for enemy ships (LIGHT first) within this radius before buildings (G9). */
+export const HUNT_RADIUS = 6;
+/** GUARDIAN stays within this leash of its escorted ally (inside its 2.5-tile aura) while firing. */
+const ESCORT_LEASH = 1.4;
+/** Target categories for the single G9 counter multiplier table. */
+export type TargetClass = ShipArmourClass | 'BUILDING' | 'DEFENSE' | 'WALL';
+/** Damage multiplier by shooter ship or armour class against target class (default 1, G9). */
+export const DAMAGE_VS: Readonly<Partial<Record<ShipType | ShipArmourClass, Readonly<Partial<Record<TargetClass, number>>>>>> = {
+  HUNTER: { LIGHT: 2.5, HEAVY: 1, SUPPORT: 1, BUILDING: 0.3, DEFENSE: 0.3, WALL: 0.3 },
+  LANCER: { HEAVY: 2.5, LIGHT: 0.6, SUPPORT: 1, DEFENSE: 2.5, BUILDING: 1, WALL: 1 },
+};
+export function damageVs(shooter: ShipType, target: TargetClass): number {
+  const byShip = DAMAGE_VS[shooter]?.[target];
+  if (byShip !== undefined) return byShip;
+  return DAMAGE_VS[SHIPS[shooter].armourClass]?.[target] ?? 1;
+}
 /** A Fleet Hangar or Clan Hangar alarms when an attacker is this close (plan §3.1). */
 const RELEASE = 10;
 /** Ticks between ships taking off from an alarmed hangar (1 second at 30 ticks/s). */
@@ -29,9 +45,11 @@ export const bodiesOf = (ship: ShipType): number => BODIES[ship] ?? 1;
  * PLAN §3.5 ROLES on top of the archetype. SNIPER keeps the Archer's CoC reach (3.5), not the
  * plan's 7.8, and SHIELD has no extra front shield here: CoC numbers win (owner 2026-12-02).
  */
-const ROLE: Partial<Record<ShipType, { jumper?: true; wallMult?: number; stealth?: number; blowEffect?: 'EMP' | 'VORTEX' }>> = {
+const ROLE: Partial<Record<ShipType, { jumper?: true; wallMult?: number; stealth?: number; blowEffect?: 'EMP' | 'VORTEX'; prefersShips?: true; escort?: true }>> = {
   SWARM: { jumper: true },
   BOMBER: { wallMult: 4 },
+  HUNTER: { prefersShips: true },
+  GUARDIAN: { escort: true },
   ASSASSIN: { stealth: 5 * 30 },
   VORTEX: { blowEffect: 'VORTEX' },
   EMP: { wallMult: 3, blowEffect: 'EMP' },
@@ -40,28 +58,35 @@ const ROLE: Partial<Record<ShipType, { jumper?: true; wallMult?: number; stealth
 const EMP_LOCK = { radius: 2.6, ticks: 2 * 30 };
 const VORTEX_SLOW = { radius: 2, ticks: 3 * 30 };
 
+const combatOf = (ship: ShipType) => SHIPS[ship].combat ?? COC_TROOP_COMBAT[SHIPS[ship].archetype]!;
+
 /** What a ship is in a battle at that level, in tiles and seconds: the figures its card shows (owner 2026-12-04). */
 export interface ShipProfile {
   bodies: number; hp: number; dps: number; heal: number; range: number; splash: number; speed: number;
-  prefersDefense: boolean; jumper: boolean; wallMult: number; stealthSeconds: number; effect: 'EMP' | 'VORTEX' | null;
+  armourClass: ShipArmourClass;
+  prefersDefense: boolean; prefersShips: boolean; escort: boolean; jumper: boolean; wallMult: number;
+  stealthSeconds: number; effect: 'EMP' | 'VORTEX' | null;
+  auraRadius: number; auraReduction: number;
 }
 export function shipProfile(ship: ShipType, level: number): ShipProfile {
-  const archetype = SHIPS[ship].archetype;
-  const row = COC_TROOPS[archetype]![level - 1]!;
-  const c = COC_TROOP_COMBAT[archetype]!;
+  const row = shipLevelStats(ship, level);
+  const c = combatOf(ship);
   const role = ROLE[ship] ?? {};
   const bodies = bodiesOf(ship);
   return {
     bodies, hp: row.hp * bodies, dps: Math.max(0, row.dps) * bodies, heal: Math.max(0, -row.dps) * bodies,
-    range: c.range / 100, splash: c.splash / 100, speed: c.speed / 100, prefersDefense: c.prefersDefense,
+    range: c.range / 100, splash: c.splash / 100, speed: c.speed / 100,
+    armourClass: SHIPS[ship].armourClass,
+    prefersDefense: c.prefersDefense, prefersShips: role.prefersShips === true, escort: role.escort === true,
     jumper: c.jumper || role.jumper === true, wallMult: role.wallMult ?? 1, stealthSeconds: (role.stealth ?? 0) / SIEGE.tickRate, effect: role.blowEffect ?? null,
+    auraRadius: ship === 'GUARDIAN' ? GUARDIAN_AURA.radius : 0,
+    auraReduction: ship === 'GUARDIAN' ? GUARDIAN_AURA.damageReduction : 0,
   };
 }
 
 export function deployShip(state: SiegeState, drop: { ship: ShipType; level: number; x: number; y: number; hpLost?: number; team?: SiegeTeam; homeIdx?: number }): void {
-  const archetype = SHIPS[drop.ship].archetype;
-  const row = COC_TROOPS[archetype]![drop.level - 1]!;
-  const c = COC_TROOP_COMBAT[archetype]!;
+  const row = shipLevelStats(drop.ship, drop.level);
+  const c = combatOf(drop.ship);
   const attackTicks = Math.round((c.attackMs * SIEGE.tickRate) / 1000);
   const role = ROLE[drop.ship] ?? {};
   const dropIdx = (drop.team ?? 'ATTACK') === 'ATTACK' ? state.drops++ : state.released++;
@@ -73,6 +98,7 @@ export function deployShip(state: SiegeState, drop: { ship: ShipType; level: num
       hp: Math.max(1, row.hp - (drop.hpLost ?? 0)), maxHp: row.hp, alive: true,
       speed: c.speed / 100, range: c.range / 100, attackTicks, hitDamage: (row.dps * c.attackMs) / 1000, splash: c.splash / 100,
       jumper: c.jumper || role.jumper === true, prefersDefense: c.prefersDefense,
+      prefersShips: role.prefersShips === true, escort: role.escort === true,
       wallMult: role.wallMult ?? 1, healer: row.dps < 0, stealth: role.stealth ?? 0, blowEffect: role.blowEffect ?? null,
       cooldown: 0, target: null, homeIdx: drop.homeIdx ?? -1, lastFieldTile: -1, ...ownWay(state, state.units.length, c.range / 100), aim: 0, placedFor: -1,
     });
@@ -191,7 +217,7 @@ function actZones(state: SiegeState): void {
       const rate = (CAPSULES.BLIGHT.damagePctPerSecond ?? 5) / (100 * SIEGE.tickRate);
       for (const u of state.units) {
         if (u.alive && u.team === 'DEFENSE' && (u.x - z.x) * (u.x - z.x) + (u.y - z.y) * (u.y - z.y) <= rSq) {
-          hurtUnit(u, u.maxHp * rate);
+          hurtUnitWithAura(state, u, u.maxHp * rate);
         }
       }
     } else if (z.capsule === 'PLASMA' && z.boltsLeft > 0 && state.tick >= z.nextBoltTick) {
@@ -201,7 +227,7 @@ function actZones(state: SiegeState): void {
         if (b.alive && edgeDistSq(z.x, z.y, b.x, b.y, b.size, b.size) <= rSq) damageBuilding(state, b, dmg);
       }
       for (const u of state.units) {
-        if (u.alive && u.team === 'DEFENSE' && (u.x - z.x) * (u.x - z.x) + (u.y - z.y) * (u.y - z.y) <= rSq) hurtUnit(u, dmg);
+        if (u.alive && u.team === 'DEFENSE' && (u.x - z.x) * (u.x - z.x) + (u.y - z.y) * (u.y - z.y) <= rSq) hurtUnitWithAura(state, u, dmg);
       }
       z.boltsLeft--;
       z.nextBoltTick = state.tick + step;
@@ -244,14 +270,25 @@ function moveToward(state: SiegeState, u: SiegeUnit, tx: number, ty: number): vo
 
 const unitDistSq = (a: SiegeUnit, b: SiegeUnit): number => (a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y);
 
-function nearestFoe(state: SiegeState, u: SiegeUnit, within: number): SiegeUnit | undefined {
+function nearestFoe(state: SiegeState, u: SiegeUnit, within: number, armour?: ShipArmourClass): SiegeUnit | undefined {
   let best: SiegeUnit | undefined;
+  const maxSq = within * within;
   for (const o of state.units) {
     if (!o.alive || o.team === u.team) continue;
+    if (armour !== undefined && SHIPS[o.ship].armourClass !== armour) continue;
     const d = unitDistSq(u, o);
-    if (d <= within * within && (!best || d < unitDistSq(u, best))) best = o;
+    if (d <= maxSq && (!best || d < unitDistSq(u, best))) best = o;
   }
   return best;
+}
+
+/** Pick an enemy ship for `u`: HUNTER prefers LIGHT ships within HUNT_RADIUS before heavier foes. */
+function huntFoe(state: SiegeState, u: SiegeUnit, within: number): SiegeUnit | undefined {
+  if (u.prefersShips) {
+    const light = nearestFoe(state, u, Math.min(within, HUNT_RADIUS), 'LIGHT');
+    if (light) return light;
+  }
+  return nearestFoe(state, u, within);
 }
 
 function wait(state: SiegeState, u: SiegeUnit): void {
@@ -270,9 +307,18 @@ function strikeUnit(state: SiegeState, u: SiegeUnit, foe: SiegeUnit): void {
   blowAftermath(state, u);
   const mult = dmgMultOf(state, u);
   const blow = mult === 1 ? u.hitDamage : u.hitDamage * mult;
-  if (u.splash <= 0) { hurtUnit(foe, blow); return; }
+  if (u.splash <= 0) {
+    const vs = damageVs(u.ship, SHIPS[foe.ship].armourClass);
+    hurtUnitWithAura(state, foe, vs === 1 ? blow : blow * vs);
+    return;
+  }
   const fx = foe.x, fy = foe.y, r = u.splash * u.splash;
-  for (const o of state.units) if (o.alive && o.team === foe.team && (o.x - fx) * (o.x - fx) + (o.y - fy) * (o.y - fy) <= r) hurtUnit(o, blow);
+  for (const o of state.units) {
+    if (o.alive && o.team === foe.team && (o.x - fx) * (o.x - fx) + (o.y - fy) * (o.y - fy) <= r) {
+      const vs = damageVs(u.ship, SHIPS[o.ship].armourClass);
+      hurtUnitWithAura(state, o, vs === 1 ? blow : blow * vs);
+    }
+  }
 }
 
 /** Fight a ship: strike from reach + body (splashing its side), else close in. */
@@ -282,13 +328,97 @@ function fightUnit(state: SiegeState, u: SiegeUnit, foe: SiegeUnit): void {
   strikeUnit(state, u, foe);
 }
 
+/** Nearest friendly non-Guardian, non-Repair ship to escort (like REPAIR picks its patient, G9). */
+function nearestWard(state: SiegeState, u: SiegeUnit): SiegeUnit | undefined {
+  let best: SiegeUnit | undefined;
+  for (const o of state.units) {
+    if (!o.alive || o.team !== u.team || o.escort || o.healer) continue;
+    if (!best || unitDistSq(u, o) < unitDistSq(u, best)) best = o;
+  }
+  return best;
+}
+
+/** GUARDIAN escort behaviour (G9): screens on the enemy-facing side of its nearest friendly non-Guardian/non-Repair ship (inside its 2.5-tile aura) and fires in reach. */
+function actGuardian(state: SiegeState, u: SiegeUnit): boolean {
+  const ward = nearestWard(state, u);
+  if (!ward) return false;
+  wait(state, u);
+  const threat = nearestFoe(state, ward, state.openSpace ? Number.POSITIVE_INFINITY : RETALIATE);
+  let gx = ward.x, gy = ward.y;
+  if (threat) {
+    const dx = threat.x - ward.x, dy = threat.y - ward.y;
+    const d = Math.sqrt(dx * dx + dy * dy);
+    if (d > 1e-6) {
+      const lead = Math.min(1.2, d * 0.5);
+      gx = Math.min(N - 0.5, Math.max(0.5, ward.x + (dx / d) * lead));
+      gy = Math.min(N - 0.5, Math.max(0.5, ward.y + (dy / d) * lead));
+    }
+  }
+  const dWardSq = unitDistSq(u, ward);
+  const dGuardSq = (gx - u.x) * (gx - u.x) + (gy - u.y) * (gy - u.y);
+  if (dWardSq > (GUARDIAN_AURA.radius - 0.3) * (GUARDIAN_AURA.radius - 0.3) || dGuardSq > ESCORT_LEASH * ESCORT_LEASH) {
+    u.target = { kind: 'UNIT', idx: ward.idx };
+    moveToward(state, u, gx, gy);
+    return true;
+  }
+  const foe = nearestFoe(state, u, u.range + BODY);
+  if (foe && u.hitDamage > 0) {
+    u.target = { kind: 'UNIT', idx: foe.idx };
+    strikeUnit(state, u, foe);
+    return true;
+  }
+  if (!state.openSpace && u.team === 'ATTACK' && u.hitDamage > 0) {
+    let bestB: SiegeBuilding | undefined;
+    for (const b of state.buildings) {
+      if (!b.alive || !b.revealed) continue;
+      const dSq = edgeDistSq(u.x, u.y, b.x, b.y, b.size, b.size);
+      if (dSq <= u.range * u.range && (!bestB || dSq < edgeDistSq(u.x, u.y, bestB.x, bestB.y, bestB.size, bestB.size))) bestB = b;
+    }
+    if (bestB) {
+      u.target = { kind: 'BUILDING', idx: bestB.idx };
+      takePlace(state, u);
+      if (u.cooldown === 0 && u.aim === 0) {
+        const mult = dmgMultOf(state, u);
+        const vs = damageVs(u.ship, bestB.isDefense ? 'DEFENSE' : 'BUILDING');
+        const base = mult === 1 ? u.hitDamage : u.hitDamage * mult;
+        damageBuilding(state, bestB, vs === 1 ? base : base * vs);
+        u.cooldown = u.attackTicks;
+        blowAftermath(state, u);
+      }
+      return true;
+    }
+  }
+  u.target = { kind: 'UNIT', idx: ward.idx };
+  if (dGuardSq > 0.36) moveToward(state, u, gx, gy);
+  return true;
+}
+
+/** Symmetric open-space combat (G9): both teams seek and fight enemy ships across the whole field. */
+function actOpenSpace(state: SiegeState, u: SiegeUnit): void {
+  if (u.stealth > 0) u.stealth--;
+  if (u.healer) { actHealer(state, u); return; }
+  if (u.escort && actGuardian(state, u)) return;
+  wait(state, u);
+  const kept = u.target?.kind === 'UNIT' ? state.units[u.target.idx] : undefined;
+  let foe: SiegeUnit | undefined;
+  if (u.prefersShips) {
+    const keptLight = kept?.alive && kept.team !== u.team && SHIPS[kept.ship].armourClass === 'LIGHT' && unitDistSq(u, kept) <= HUNT_RADIUS * HUNT_RADIUS ? kept : undefined;
+    foe = keptLight ?? nearestFoe(state, u, HUNT_RADIUS, 'LIGHT') ?? (kept?.alive && kept.team !== u.team ? kept : nearestFoe(state, u, Number.POSITIVE_INFINITY));
+  } else {
+    foe = kept?.alive && kept.team !== u.team ? kept : nearestFoe(state, u, Number.POSITIVE_INFINITY);
+  }
+  u.target = foe ? { kind: 'UNIT', idx: foe.idx } : null;
+  if (foe && u.hitDamage > 0) fightUnit(state, u, foe);
+}
+
 /** A defending ship hunts the nearest attacker; non-jumpers/healers route around standing buildings and non-gate walls. */
 function actDefender(state: SiegeState, u: SiegeUnit): void {
   if (u.healer) { actHealer(state, u); return; }
+  if (u.escort && actGuardian(state, u)) return;
   wait(state, u);
-  const kept = u.target?.kind === 'UNIT' ? state.units[u.target.idx] : undefined;
+  const kept = u.target?.kind === 'UNIT' && state.units[u.target.idx]?.team !== u.team ? state.units[u.target.idx] : undefined;
   if (u.jumper) {
-    const foe = kept?.alive ? kept : nearestFoe(state, u, Number.POSITIVE_INFINITY);
+    const foe = kept?.alive ? kept : huntFoe(state, u, Number.POSITIVE_INFINITY);
     u.target = foe ? { kind: 'UNIT', idx: foe.idx } : null;
     if (foe && u.hitDamage > 0) fightUnit(state, u, foe);
     return;
@@ -313,9 +443,12 @@ function actDefender(state: SiegeState, u: SiegeUnit): void {
     return (field[ty * N + tx] ?? Number.POSITIVE_INFINITY) < Number.POSITIVE_INFINITY;
   };
   const reach = u.range + BODY;
+  const huntPriority = (o: SiegeUnit): number =>
+    u.prefersShips && SHIPS[o.ship].armourClass === 'LIGHT' && unitDistSq(u, o) <= HUNT_RADIUS * HUNT_RADIUS ? 0 : 1;
   const others = state.units.filter((o) => o.alive && o.team !== u.team && o !== kept)
-    .sort((a, b) => unitDistSq(u, a) - unitDistSq(u, b) || a.idx - b.idx);
-  const candidates = kept?.alive ? [kept, ...others] : others;
+    .sort((a, b) => huntPriority(a) - huntPriority(b) || unitDistSq(u, a) - unitDistSq(u, b) || a.idx - b.idx);
+  const keepFirst = kept?.alive && (!u.prefersShips || huntPriority(kept) === 0 || !others.some((o) => huntPriority(o) === 0));
+  const candidates = keepFirst ? [kept, ...others] : kept?.alive ? [...others, kept] : others;
   for (const foe of candidates) {
     if (unitDistSq(u, foe) <= reach * reach) {
       u.target = { kind: 'UNIT', idx: foe.idx };
@@ -395,10 +528,17 @@ function actHealer(state: SiegeState, u: SiegeUnit): void {
 function actAttacker(state: SiegeState, u: SiegeUnit): void {
   if (u.stealth > 0) u.stealth--;
   if (u.healer) { actHealer(state, u); return; }
+  if (u.escort && actGuardian(state, u)) return;
   wait(state, u);
   if (u.hitDamage > 0) {
-    const kept = u.target?.kind === 'UNIT' ? state.units[u.target.idx] : undefined;
-    const foe = kept?.alive ? kept : nearestFoe(state, u, RETALIATE);
+    const kept = u.target?.kind === 'UNIT' && state.units[u.target.idx]?.team !== u.team ? state.units[u.target.idx] : undefined;
+    let foe: SiegeUnit | undefined;
+    if (u.prefersShips) {
+      const light = nearestFoe(state, u, HUNT_RADIUS, 'LIGHT');
+      foe = light ?? (kept?.alive ? kept : nearestFoe(state, u, RETALIATE));
+    } else {
+      foe = kept?.alive ? kept : nearestFoe(state, u, RETALIATE);
+    }
     if (foe) { u.target = { kind: 'UNIT', idx: foe.idx }; fightUnit(state, u, foe); return; }
     if (u.target?.kind === 'UNIT') u.target = null;
   }
@@ -414,7 +554,9 @@ function actAttacker(state: SiegeState, u: SiegeUnit): void {
       takePlace(state, u);
       if (u.cooldown === 0 && u.aim === 0) {
         const mult = dmgMultOf(state, u);
-        const wallDmg = mult === 1 ? u.hitDamage * u.wallMult : u.hitDamage * u.wallMult * mult;
+        const vs = damageVs(u.ship, 'WALL');
+        const base = mult === 1 ? u.hitDamage * u.wallMult : u.hitDamage * u.wallMult * mult;
+        const wallDmg = vs === 1 ? base : base * vs;
         damageWall(state, u.target.idx, wallDmg);
         u.cooldown = u.attackTicks;
         blowAftermath(state, u);
@@ -433,7 +575,9 @@ function actAttacker(state: SiegeState, u: SiegeUnit): void {
     takePlace(state, u);
     if (u.cooldown === 0 && u.aim === 0) {
       const mult = dmgMultOf(state, u);
-      damageBuilding(state, b, mult === 1 ? u.hitDamage : u.hitDamage * mult);
+      const vs = damageVs(u.ship, b.isDefense ? 'DEFENSE' : 'BUILDING');
+      const base = mult === 1 ? u.hitDamage : u.hitDamage * mult;
+      damageBuilding(state, b, vs === 1 ? base : base * vs);
       u.cooldown = u.attackTicks;
       blowAftermath(state, u);
     }
@@ -495,13 +639,22 @@ export function stepSiege(state: SiegeState): void {
   releaseGarrisons(state);
   for (const u of state.units) {
     if (!u.alive) continue;
-    if (u.team === 'ATTACK') actAttacker(state, u);
+    if (state.openSpace) actOpenSpace(state, u);
+    else if (u.team === 'ATTACK') actAttacker(state, u);
     else actDefender(state, u);
   }
   spreadOut(state, (u, x, y) => inReach(state, u, x, y));
   actTraps(state);
   actDefenses(state);
   state.tick++;
+  if (state.openSpace) {
+    const aliveA = state.units.some((u) => u.alive && u.team === 'ATTACK');
+    const aliveB = state.units.some((u) => u.alive && u.team === 'DEFENSE');
+    const fighters = state.units.some((u) => u.alive && u.hitDamage > 0);
+    const ready = state.firstDropTick !== null && state.pending.length === 0 && state.reserve === 0;
+    if (state.tick >= SIEGE.maxTicks || (ready && (!aliveA || !aliveB || !fighters))) state.finished = true;
+    return;
+  }
   const allDown = state.countedBuildings > 0 && state.buildings.every((b) => !b.alive);
   const spent = state.firstDropTick !== null && state.pending.length === 0 && state.reserve === 0
     && state.pendingCapsules.length === 0 && !state.zones.some((z) => z.boltsLeft > 0)

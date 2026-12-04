@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { z } from 'zod';
 import { SHIP_TYPES, OBSTACLES, footprintOf, isBaseItemType } from '@astera/rules/base2d';
 import { FLEET_V2_ASSET_MANIFEST } from '../src/ui/fleet-v2-assets.js';
-import { FLEET_SHEET, KIT_FX, KIT_MODELS, KIT_OBSTACLES, KIT_SHIPS, headingFrame, modelNode } from '../src/v2base/kitModels.js';
+import { FLEET_SHEET, FLEET_SHEET_SHIPS, FLEET_SHIP_TINT, KIT_FX, KIT_MODELS, KIT_OBSTACLES, KIT_SHIPS, headingFrame, modelNode, sheetRowOf } from '../src/v2base/kitModels.js';
 
 /**
  * v2 STEP 4.1 (notebook §10.7). Every building, wall, trap and debris kind has a model in the base
@@ -94,11 +94,17 @@ describe('v2 base kit', () => {
     for (const hull of hulls) expect(Object.keys(FLEET_V2_ASSET_MANIFEST)).toContain(hull);
   });
 
-  it('the fleet sheet holds every ship at every heading, two rows for each type', () => {
+  it('the fleet sheet holds every baked ship at every heading, and every ship maps onto a row with tint for reused art', () => {
     const buf = readFileSync('public/assets/v2base/fleet-sheet.webp');
     // VP8X: the canvas is 24-bit little-endian, less one, at bytes 24 and 27.
     expect(buf.toString('latin1', 12, 16)).toBe('VP8X');
-    expect([buf.readUIntLE(24, 3) + 1, buf.readUIntLE(27, 3) + 1]).toEqual([FLEET_SHEET.across * FLEET_SHEET.cell, ((SHIP_TYPES.length * FLEET_SHEET.turns) / FLEET_SHEET.across) * FLEET_SHEET.cell]);
+    expect([buf.readUIntLE(24, 3) + 1, buf.readUIntLE(27, 3) + 1]).toEqual([FLEET_SHEET.across * FLEET_SHEET.cell, ((FLEET_SHEET_SHIPS.length * FLEET_SHEET.turns) / FLEET_SHEET.across) * FLEET_SHEET.cell]);
+    for (const s of SHIP_TYPES) {
+      const row = sheetRowOf(s);
+      expect(row, s).toBeGreaterThanOrEqual(0);
+      expect(row, s).toBeLessThan(FLEET_SHEET_SHIPS.length);
+    }
+    for (const s of ['HUNTER', 'GUARDIAN', 'LANCER'] as const) expect(FLEET_SHIP_TINT[s]).toBeDefined();
     // A phone's texture is 4096 across at most.
     expect(FLEET_SHEET.across * FLEET_SHEET.cell).toBeLessThanOrEqual(4096);
     expect(buf.length).toBeLessThan(1_300_000);

@@ -6,7 +6,7 @@ import type { ShipType } from '@astera/rules/base2d';
  * pushed out of the ships and buildings it would touch. Nothing here is read by the battle.
  */
 /** Half the room a ship takes, in tiles. */
-export const SHIP_BODY: Readonly<Record<ShipType, number>> = { SWARM: 0.6, SNIPER: 0.85, SHIELD: 1.1, BOMBER: 0.95, REPAIR: 1.0, ASSASSIN: 0.92, VORTEX: 1.0, EMP: 1.05 };
+export const SHIP_BODY: Readonly<Record<ShipType, number>> = { SWARM: 0.6, SNIPER: 0.85, SHIELD: 1.1, BOMBER: 0.95, HUNTER: 0.85, REPAIR: 1.0, GUARDIAN: 1.0, ASSASSIN: 0.92, LANCER: 0.9, VORTEX: 1.0, EMP: 1.05 };
 
 export interface CrowdUnit { idx: number; ship: ShipType; x: number; y: number }
 /** A building still standing, by its tiles. */

@@ -20,7 +20,7 @@ import { HULLS, MOBILE_HULLS, type HullFamily, type MobileHullId } from '@astera
  * something. Both surfaces handle them separately, and the type says so rather
  * than leaving it to a filter each caller writes again.
  */
-export type FleetFamily = Exclude<HullFamily, 'PRESERVED'>;
+export type FleetFamily = Exclude<HullFamily, 'PRESERVED' | 'BASE'>;
 
 /**
  * Offensive, Defensive, Special, Cargo.

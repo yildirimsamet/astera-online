@@ -1,4 +1,4 @@
-import type { MobileHullId, PhysicalHullId } from '@astera/rules';
+import type { BaseExtraHullId, MobileHullId, PhysicalHullId } from '@astera/rules';
 import type { CraftPose, Facing } from '../galaxy/model.js';
 import dartVersions from './dart-model-versions.json';
 
@@ -126,7 +126,7 @@ const LEGACY_FLEET_ASSETS = {
   CITADEL: asset('citadel', defensive('-z', 2.5, '#3BB9F1', 1.18), calibrated(-13, 180, 0, 0.21)),
   PALADIN: asset('paladin', defensive('-x', 2.6, '#AD78ED', 1.1), calibrated(0, 0, 0, 0.13)),
   ARGOSY: asset('argosy', cargo('-x', 2.4, 1.14), calibrated(0, 0, 0, 0.12)),
-} as const satisfies Record<Exclude<MobileHullId, PhysicalHullId>, FleetV2Asset>;
+} as const satisfies Record<Exclude<MobileHullId, PhysicalHullId | BaseExtraHullId>, FleetV2Asset>;
 
 export const FLEET_V2_ASSET_MANIFEST = {
   ...LEGACY_FLEET_ASSETS,
@@ -144,4 +144,7 @@ export const FLEET_V2_ASSET_MANIFEST = {
   REPAIR: LEGACY_FLEET_ASSETS.WARDEN,
   VORTEX: LEGACY_FLEET_ASSETS.SENTINEL,
   EMP: LEGACY_FLEET_ASSETS.NULLIFIER,
+  HUNTER: LEGACY_FLEET_ASSETS.CORSAIR,
+  GUARDIAN: LEGACY_FLEET_ASSETS.PALADIN,
+  LANCER: LEGACY_FLEET_ASSETS.BALLISTA,
 } as const satisfies Record<MobileHullId, FleetV2Asset>;

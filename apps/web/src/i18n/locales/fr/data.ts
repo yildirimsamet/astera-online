@@ -407,6 +407,27 @@ export const vocabulary = {
       pitch: "Ouvre les Avant-gardes et les dômes Aegis au reste de la flotte. Presque inutile contre les vaisseaux sans bouclier ni blindage.",
       detail: "Le Perturbateur vise les vaisseaux à bouclier et blindés. Son impulsion frappe un dôme Aegis plus fort qu’un tir normal. Ses propres dégâts sont faibles.",
     },
+    HUNTER: {
+      name: "Chasseur",
+      tag: "Chasse les vaisseaux légers",
+      role: "Un intercepteur rapide qui engage d’abord les vaisseaux ennemis et inflige de lourds dégâts aux coques légères.",
+      pitch: "Déchire les Essaims, Tireurs, Assassins et Bombardiers. Faible contre les bâtiments et les barrières.",
+      detail: "Le Chasseur cherche les vaisseaux proches avant les bâtiments et frappe les légers bien plus fort. Les escortes lourdes et les dégâts de zone le contrent.",
+    },
+    GUARDIAN: {
+      name: "Gardien",
+      tag: "Protège les vaisseaux proches",
+      role: "Une escorte lourde qui suit les vaisseaux alliés et réduit les dégâts qu’ils subissent près d’elle.",
+      pitch: "Fait tenir les Tireurs et les Bombardiers bien plus longtemps sous le feu. Ses propres dégâts sont faibles.",
+      detail: "Le Gardien reste près du vaisseau allié le plus proche et les alliés voisins subissent moins de dégâts. Les Lanciers le transpercent.",
+    },
+    LANCER: {
+      name: "Lancier",
+      tag: "Perce les coques lourdes",
+      role: "Un perceur à longue portée conçu pour briser les vaisseaux lourds et les tours défensives de loin.",
+      pitch: "Transperce Boucliers, Gardiens, Vortex et vaisseaux IEM. Vulnérable aux essaims légers et aux Chasseurs.",
+      detail: "Le Lancier tire des salves lentes et perçantes à longue distance. Il punit les vaisseaux blindés et les tours, tandis que les coques légères rapides le débordent.",
+    },
   },
 
   resource: {

@@ -17,12 +17,14 @@ function armed(): BaseDoc {
 describe('v2 army view', () => {
   it('lists every ship: the ones the Shipyard trains with their price, the rest with the level that unlocks them', () => {
     const v = armyView(armed(), T0);
-    expect(v.ships).toHaveLength(8);
+    expect(v.ships).toHaveLength(11);
     const swarm = v.ships.find((s) => s.ship === 'SWARM');
     expect(swarm).toMatchObject({ locked: null, refusal: null, cost: SHIPS.SWARM.trainCost[0], resource: SHIPS.SWARM.trainResource, housing: SHIPS.SWARM.housing });
-    const emp = v.ships.find((s) => s.ship === 'EMP');
-    expect(emp?.locked).toBe(SHIPS.EMP.shipyardLevel);
-    expect(emp?.refusal).toBe('LOCKED');
+    for (const ship of ['HUNTER', 'GUARDIAN', 'LANCER', 'EMP'] as const) {
+      const row = v.ships.find((s) => s.ship === ship);
+      expect(row?.locked).toBe(SHIPS[ship].shipyardLevel);
+      expect(row?.refusal).toBe('LOCKED');
+    }
   });
 
   it('counts the hangar room against trained and queued ships, and lists the queue', () => {

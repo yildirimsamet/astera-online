@@ -331,6 +331,27 @@ export const vocabulary = {
       pitch: "Opens Vanguards and Aegis domes for the rest of the fleet. Almost useless against ships with no shield or armour.",
       detail: "Disruptor aims at shielded and armoured ships. Its burst hits an Aegis dome harder than ordinary fire. Its own damage is low.",
     },
+    HUNTER: {
+      name: 'Hunter',
+      tag: 'Hunts light ships',
+      role: "A fast interceptor that engages enemy ships first and deals heavy damage to light hulls.",
+      pitch: "Shreds Swarms, Snipers, Assassins and Bombers. Weak against buildings and walls.",
+      detail: "Hunter seeks nearby ships before buildings and strikes light ships much harder than heavy ones. Keep heavy escorts or splash fire ready against it.",
+    },
+    GUARDIAN: {
+      name: "Warden",
+      tag: "Shields nearby ships",
+      role: "A heavy escort that follows friendly ships and cuts the damage they take nearby.",
+      pitch: "Makes Snipers and Bombers last far longer under fire. Its own damage is low.",
+      detail: "Warden stays beside the nearest friendly ship and nearby allies take less damage. Lancers pierce it; keep it away from them.",
+    },
+    LANCER: {
+      name: 'Lancer',
+      tag: 'Pierces heavy hulls',
+      role: "A long-range piercer built to break heavy ships and defense towers from afar.",
+      pitch: "Cuts through Shields, Wardens, Vortexes and EMP ships. Vulnerable to light swarms and Hunters.",
+      detail: "Lancer fires slow, heavy piercing shots at long range. It punishes armoured ships and towers, while fast light craft overwhelm it.",
+    },
   },
 
   resource: {

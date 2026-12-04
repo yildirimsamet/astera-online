@@ -59,4 +59,19 @@ export const SIEGE_SCENARIOS: Record<string, () => SiegeScenario> = {
       { tick: 210, capsule: 'MEND', x: 16, y: 20 },
     ],
   }),
+  g9SynergyRaid: () => ({
+    layout: sampleKm5Base(),
+    garrisons: [
+      { buildingId: 'fh1', ships: [...ships('GUARDIAN', 2, 1), ...ships('HUNTER', 2, 2), ...ships('SNIPER', 2, 3)] },
+      { buildingId: 'ch', ships: [...ships('SHIELD', 2, 1), ...ships('BOMBER', 2, 1)] },
+    ],
+    fleet: [...ships('GUARDIAN', 2, 3), ...ships('HUNTER', 2, 6), ...ships('LANCER', 2, 4), ...ships('SNIPER', 2, 6), ...ships('SWARM', 2, 4)],
+    drops: [
+      ...line('GUARDIAN', 3, 0, () => 1, (i) => 17 + i * 3),
+      ...line('SNIPER', 6, 15, () => 0.8, (i) => 15 + i * 2),
+      ...line('HUNTER', 6, 45, (i) => 14 + i * 2, () => 40.5),
+      ...line('LANCER', 4, 90, () => 40.5, (i) => 15 + i * 3),
+      ...line('SWARM', 4, 150, (i) => 15 + i * 3, () => 0.8),
+    ],
+  }),
 };

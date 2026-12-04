@@ -21,6 +21,8 @@ export function createSiege(input: {
   silenced?: boolean;
   /** Defender specialisation boosts (G2): defence hp, wall/gate hp, hangar takeoff ticks. */
   boosts?: SiegeBoosts;
+  /** Open-space fleet-vs-fleet mode (G9): symmetric targeting across the field, ends when one team is eliminated. */
+  openSpace?: boolean;
 }): SiegeState {
   const walls = new Float64Array(SIEGE.size * SIEGE.size);
   const wallMaxHp = new Float64Array(SIEGE.size * SIEGE.size);
@@ -62,7 +64,7 @@ export function createSiege(input: {
     return b ? [{ buildingIdx: b.idx, ships: [...g.ships], alarmed: false, launched: 0, nextTick: -1, drops: g.ships.map(() => -1) }] : [];
   });
   const takeoffTicks = input.boosts?.takeoffTicks ?? SIEGE.takeoffTicks;
-  return { seed: input.seed, tick: 0, finished: false, buildings, walls, wallMaxHp, gates, traps, units: [], countedBuildings: buildings.length, pending: [], pendingCapsules: [], zones: [], nextZoneId: 0, capsulesUsed: {}, firstDropTick: null, drops: 0, reserve: input.reserve ?? 0, garrisons, released: 0, takeoffTicks, surrendered: false, fields: new Map(), stale: new Set(), defenderFields: new Map(), rebuildsLeft: 2 };
+  return { openSpace: input.openSpace === true, seed: input.seed, tick: 0, finished: false, buildings, walls, wallMaxHp, gates, traps, units: [], countedBuildings: buildings.length, pending: [], pendingCapsules: [], zones: [], nextZoneId: 0, capsulesUsed: {}, firstDropTick: null, drops: 0, reserve: input.reserve ?? 0, garrisons, released: 0, takeoffTicks, surrendered: false, fields: new Map(), stale: new Set(), defenderFields: new Map(), rebuildsLeft: 2 };
 }
 
 /** Wall hit points on a tile (0 when there is none or the tile is off the field). */

@@ -8,14 +8,16 @@ import {
   producerOutputMult, profileBuilding, profileHull, profileIncome, profileResearch, researchMinutes,
   rewardPurse, robotSpeedMult, satelliteCost, satelliteMinutes, shipMinutes,
   yardSpeedMult, yardThroughput,
-  type HullId, type PhysicalHullId, type TechLevels,
+  type BaseExtraHullId, type HullId, type PhysicalHullId, type TechLevels,
 } from '../src/index.js';
 
-/** The physical season's warships postdate both experiments and are priced by their own table. */
-const experimentHulls = ALL_HULLS.filter((id): id is Exclude<HullId, PhysicalHullId> => HULLS[id].family !== 'PHYSICAL');
+/** The physical and base seasons' warships postdate both experiments and are priced by their own tables. */
+const experimentHulls = ALL_HULLS.filter(
+  (id): id is Exclude<HullId, PhysicalHullId | BaseExtraHullId> => HULLS[id].family !== 'PHYSICAL' && HULLS[id].family !== 'BASE',
+);
 
 /** Component prices at the reviewed 147deca checkpoint, before either owner economy experiment. */
-const checkpointPrices: Record<Exclude<HullId, PhysicalHullId>, readonly [number, number, number]> = {
+const checkpointPrices: Record<Exclude<HullId, PhysicalHullId | BaseExtraHullId>, readonly [number, number, number]> = {
   DART: [300, 60, 0], PIKE: [300, 60, 0], RAMPART: [375, 75, 0], WARDEN: [375, 75, 0],
   COURIER: [600, 150, 0], VIPER: [750, 180, 2], TALON: [750, 180, 2],
   STRONGHOLD: [938, 225, 3], SENTINEL: [938, 225, 3], WAYFARER: [1500, 400, 12],
