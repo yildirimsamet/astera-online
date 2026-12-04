@@ -1682,8 +1682,9 @@ export const PROBE = {
    * What rations a look at a DEFENDED world is its probe battery (`PROBE_DEFENCE`,
    * 2026-11-24): each charged shot costs the sender a probe and a report.
    */
-  // October probe slowdown, 10% at the 60-day season boundary, then 2× faster (G8, 2026-12-04).
-  speed: 2632.5 * 0.90 * 2,
+  // October probe slowdown, 10% at the 60-day season boundary, and 10% more (owner 2026-12-04, night: G8's 2× taken
+  // back and a little slower than before it; a probe's reading should be worth its wait, research still speeds it).
+  speed: 2632.5 * 0.90 * 0.90,
   /** Five-second, commander-and-target scoped double-tap guard, measured at launch. */
   retargetCooldownMinutes: 5 / 60,
 } as const;

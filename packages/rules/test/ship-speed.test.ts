@@ -177,8 +177,11 @@ describe('D153 probe speed', () => {
     expect(travelExact(1250, PROBE.speed)).toBeCloseTo(1250 * TRAVEL.distanceFactor / PROBE.speed, 12);
   });
 
-  it('still outruns every hull in the game, and the drill', () => {
-    expect(PROBE.speed).toBeGreaterThan(PROSPECTOR.speed);
+  /**
+   * Every hull sent at somebody, yes; the mining drill no longer (owner 2026-12-04, night: probes slowed below their old
+   * pace while G8 had made the Prospector 3× faster; it chases rocks, not commanders).
+   */
+  it('still outruns every hull in the game', () => {
     for (const id of LIVE_MOBILE_HULLS) {
       expect(PROBE.speed, `a ${HULLS[id].name} outruns a probe`)
         .toBeGreaterThan(HULLS[id].speed);

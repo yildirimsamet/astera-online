@@ -55,7 +55,7 @@ describe('owner 30% economy experiment against the checkpoint', () => {
   it('keeps the disposable probe invoice', () => {
     expect(PROBE.alloy).toBe(65);
     expect(PROBE.crystal).toBe(40);
-    expect(PROBE.speed).toBeGreaterThan(PROSPECTOR.speed);
+    expect(PROBE.speed).toBe(2632.5 * 0.90 * 0.90);
   });
 
   it('applies the tapering early Alloy lift after the producer cut, leaving level ten onward unchanged', () => {

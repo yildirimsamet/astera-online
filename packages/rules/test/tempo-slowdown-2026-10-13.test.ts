@@ -55,7 +55,7 @@ describe('owner tempo overlays through the sixty-day season', () => {
   });
 
   it('keeps the probe and mining overlays independent of the preserved Death Star', () => {
-    expect(PROBE.speed).toBeGreaterThan(PROSPECTOR.speed);
+    expect(PROBE.speed).toBe(2632.5 * 0.90 * 0.90);
     expect(HULLS.PROSPECTOR.speed).toBe(PROSPECTOR.speed);
     expect(prospectorReturnSpeed([], false)).toBe(PROSPECTOR.speed);
     expect(prospectorReturnSpeed([], true)).toBe(PROSPECTOR.speed * PROSPECTOR.returnSpeedFactor);

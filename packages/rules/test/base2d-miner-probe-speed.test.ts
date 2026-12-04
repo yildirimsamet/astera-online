@@ -14,8 +14,8 @@ import { TECH_EFFECT, probeSpeedMult } from '../src/base2d/tech.js';
  * G8 — Faster miners and probes (owner 2026-12-04).
  *
  * Prospectors fly 3× faster and return laden at full outbound speed
- * (`returnSpeedFactor === 1`). Probes fly 2× faster, with `FAST_PROBE` (+50%)
- * stacking multiplicatively on top.
+ * (`returnSpeedFactor === 1`). Probes do not: the owner took G8's 2× off them the same night and slowed them 10 %
+ * more ("bilgi bir tık değerli olmalı"; research still speeds them), with `FAST_PROBE` (+50%) stacking on top.
  */
 describe('G8 miner round trip and probe flight time', () => {
   const FIXED_DISTANCE = 1_200;
@@ -39,8 +39,8 @@ describe('G8 miner round trip and probe flight time', () => {
       .toBeCloseTo(travelExact(FIXED_DISTANCE, prospectorSpeed([])) / SATELLITES.DERRICK.speed, 12);
   });
 
-  it('flies a probe 2× faster at a fixed distance and stacks FAST_PROBE on top', () => {
-    expect(PROBE.speed).toBe(2632.5 * 0.90 * 2);
+  it('flies a probe 10 % slower than before G8 (no 2×) and stacks FAST_PROBE on top', () => {
+    expect(PROBE.speed).toBe(2632.5 * 0.90 * 0.90);
 
     const plain = travelExact(FIXED_DISTANCE, PROBE.speed * probeSpeedMult());
     const fast = travelExact(FIXED_DISTANCE, PROBE.speed * probeSpeedMult(['FAST_PROBE']));
@@ -48,6 +48,5 @@ describe('G8 miner round trip and probe flight time', () => {
 
     expect(plain).toBe(travelExact(FIXED_DISTANCE, PROBE.speed));
     expect(fast).toBeCloseTo(plain / fastFactor, 12);
-    expect(PROBE.speed).toBeGreaterThan(PROSPECTOR.speed);
   });
 });

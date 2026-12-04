@@ -98,7 +98,7 @@ describe('60-day season transition', () => {
     expect(PIRATE.speedMin).toBeCloseTo(52.94117647058824 * 0.9, 10);
     expect(PIRATE.speedMax).toBeCloseTo(70.78651685393257 * 0.9, 10);
     expect(TRADE.speed).toBeCloseTo(19.823788546255507 * 0.9, 10);
-    expect(PROBE.speed).toBeGreaterThan(PROSPECTOR.speed);
+    expect(PROBE.speed).toBe(2632.5 * 0.90 * 0.90);
     expect(HULLS.PROSPECTOR.speed).toBe(PROSPECTOR.speed);
     expect(prospectorReturnSpeed([], true)).toBe(PROSPECTOR.speed * PROSPECTOR.returnSpeedFactor);
     expect(fleetTravelExact(1250, { DART: 2 }, { tech: {}, boost: 1 })).toBeCloseTo(12.36111111111111 / 0.9, 9);
