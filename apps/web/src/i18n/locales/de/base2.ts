@@ -34,6 +34,7 @@ export const base2 = {
     MINING_DOCK: "Bergbaudock",
     WEAPONS_WORKSHOP: "Waffenwerkstatt",
     CAPSULE_LAB: "Kapsellabor",
+    LAUNCH_PAD: "Startrampe",
     INTERCEPT_RAMP: "Abfangrampe",
     ENERGY_WALL: "Energiebarriere",
     BASTION: "Bastionsturm",

@@ -20,6 +20,11 @@ describe('v2 shop', () => {
     expect(all).not.toContain('COMMAND_CENTER');
   });
 
+  it('sells the Launch Pad with the army: no raid flies without its cargo rocket (owner 2026-12-04, L10)', () => {
+    expect(SHOP_TABS.ARMY).toContain('LAUNCH_PAD');
+    expect(shopEntries(base(), 'ARMY').find((e) => e.type === 'LAUNCH_PAD')).toMatchObject({ built: 0, limit: 1, unlockKm: null });
+  });
+
   it('counts what stands against the limit, and prices the first level', () => {
     const storage = shopEntries(base(), 'RESOURCES').find((e) => e.type === 'ALLOY_STORAGE');
     expect(storage).toMatchObject({ built: 0, limit: limitAt('ALLOY_STORAGE', 1), unlockKm: null });

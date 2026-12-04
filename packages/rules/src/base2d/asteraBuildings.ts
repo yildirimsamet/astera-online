@@ -87,6 +87,27 @@ export const CAPSULE_LAB_LEVELS: readonly CocLevel[] = [
 const CAPSULE_SLOTS = [0, 2, 3, 3, 4, 5] as const;
 export const capsuleSlots = (level: number): number => CAPSULE_SLOTS[Math.max(0, Math.min(level, CAPSULE_SLOTS.length - 1))] ?? 0;
 
+/**
+ * THE LAUNCH PAD AND ITS CARGO ROCKET (owner 2026-12-04, L10; notebook §11.x K1–K7). Loot rides home in the rocket:
+ * it lands in the raided base, fills as the fleet hits what pays, and comes home with the fleet (or alone, if none is
+ * left). What it holds is what comes home; the rest stays with the defender. One pad, a level a Command Center level.
+ * Each level's hold is about what a full base of the same level can give (`$SP/scripts/lootceil.ts`). Prices to be
+ * calibrated in play.
+ */
+export const LAUNCH_PAD_LEVELS: readonly CocLevel[] = [
+  [500, 60], [3_000, 600], [15_000, 3_600], [60_000, 10_800], [150_000, 21_600],
+  [350_000, 43_200], [700_000, 64_800], [1_200_000, 86_400], [2_000_000, 129_600], [3_000_000, 172_800],
+].map(([cost, seconds], i) => ({ level: i + 1, km: i + 1, cost: cost!, resource: 'ALLOY', seconds: seconds!, hp: 500 + 100 * i }));
+const HOLD: readonly (readonly [number, number])[] = [
+  [0, 0], [1_000, 20], [2_500, 30], [25_000, 50], [100_000, 100], [200_000, 150],
+  [250_000, 300], [400_000, 1_500], [500_000, 3_000], [600_000, 5_000], [650_000, 6_000],
+];
+/** What a rocket from a pad at `level` holds of each resource (alloy and crystal alike, deuterium its own). */
+export function cargoHold(level: number): { ALLOY: number; CRYSTAL: number; DEUTERIUM: number } {
+  const [main, deuterium] = HOLD[Math.max(0, Math.min(level, HOLD.length - 1))]!;
+  return { ALLOY: main, CRYSTAL: main, DEUTERIUM: deuterium };
+}
+
 /** Astera's own buildings beside the CoC ones: one of each per base, from the Command Center level of its first level. */
 export interface AsteraBuilding { footprint: number; levels: readonly CocLevel[] }
 export const ASTERA_BUILDINGS = {
@@ -97,6 +118,7 @@ export const ASTERA_BUILDINGS = {
   WEAPONS_WORKSHOP: { footprint: 3, levels: WEAPONS_WORKSHOP_LEVELS },
   INTERCEPT_RAMP: { footprint: 3, levels: INTERCEPT_RAMP_LEVELS },
   CAPSULE_LAB: { footprint: 3, levels: CAPSULE_LAB_LEVELS },
+  LAUNCH_PAD: { footprint: 3, levels: LAUNCH_PAD_LEVELS },
 } as const satisfies Record<string, AsteraBuilding>;
 export type AsteraBuildingId = keyof typeof ASTERA_BUILDINGS;
 export const isAsteraBuilding = (type: string): type is AsteraBuildingId => Object.hasOwn(ASTERA_BUILDINGS, type);

@@ -34,6 +34,7 @@ export const base2 = {
     MINING_DOCK: "採掘ドック",
     WEAPONS_WORKSHOP: "兵器工房",
     CAPSULE_LAB: "カプセル研究所",
+    LAUNCH_PAD: "発射台",
     INTERCEPT_RAMP: "迎撃ランプ",
     ENERGY_WALL: "エネルギー障壁",
     BASTION: "砦タワー",

@@ -100,6 +100,24 @@ export function lootTaken(table: LootTable, destroyed: Readonly<Record<string, n
   return { perBuilding, total: totalOf(perBuilding) };
 }
 
+/**
+ * What the cargo rocket carries of a haul (owner 2026-12-04, L10): a resource over its hold is cut to it, every
+ * building's share alike (whole units), so the defender loses only what is carried.
+ */
+export function capTaken(
+  taken: { perBuilding: Record<string, ResourceAmounts>; total: Record<StoredResource, number> },
+  hold: Readonly<Record<StoredResource, number>>,
+): { perBuilding: Record<string, ResourceAmounts>; total: Record<StoredResource, number> } {
+  const perBuilding: Record<string, ResourceAmounts> = {};
+  for (const [id, amounts] of Object.entries(taken.perBuilding)) {
+    for (const r of RESOURCES) {
+      const n = amounts[r] ?? 0;
+      add(perBuilding, id, r, taken.total[r] <= hold[r] ? n : Math.floor((n * hold[r]) / taken.total[r]));
+    }
+  }
+  return { perBuilding, total: totalOf(perBuilding) };
+}
+
 /** Take the loot out of the defender: collectors lose from their stock, the rest from the pool. */
 export function applyLootLoss(defender: BaseState, taken: { perBuilding: Record<string, ResourceAmounts> }): BaseState {
   const resources = { ...defender.resources };
