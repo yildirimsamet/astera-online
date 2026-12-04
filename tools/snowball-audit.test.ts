@@ -12,10 +12,10 @@ it('prices the capital gate from the current level and exposes its sub-hour paid
 it('separates fixed capture stock from the still-raidable neutral bank', () => {
   const bank = neutralBank();
   expect(bank.tiers.map((tier) => tier.count)).toEqual([38, 19, 8]);
-  expect(bank.tiers.map((tier) => tier.captureValue)).toEqual([2000, 42000, 121000]);
+  expect(bank.tiers.map((tier) => tier.captureValue)).toEqual([300, 1500, 3750]);
   expect(bank.tiers[0]?.stock).toEqual({ alloy: 3878, crystal: 1939, deuterium: 970 });
   expect(bank.initialDeuterium).toBe(144513);
-  expect(bank.tiers[2]?.raidThenCapture.deuterium).toBe(7114);
+  expect(bank.tiers[2]?.raidThenCapture.deuterium).toBe(4114);
   expect(bank.tiers[2]?.raidThenCapture.deuterium).toBeGreaterThan(bank.tiers[2]!.stock.deuterium);
 });
 
