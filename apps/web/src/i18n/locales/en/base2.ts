@@ -61,6 +61,7 @@ export const base2 = {
     open: "Edit layout",
   },
   card: {
+    collect: "Collect",
     named: "{{name}} (level {{level}})",
     finishAsk: "{{time}} left. Finish it now for {{count}} gems?",
     row: "Select row",

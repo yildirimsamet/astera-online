@@ -18,6 +18,15 @@ describe('v2 a chosen thing’s presses', () => {
     expect(of(base(), 'ref1')).toEqual(['info', 'upgrade']);
   });
 
+  /** Owner 2026-12-04 (L7): CoC's "Topla" — a collector hands over even a little, without waiting for its bubble. */
+  it('a collector holding anything offers to collect it, last; an empty one does not', () => {
+    expect(of(base(), 'ref1')).not.toContain('collect');
+    const later = T0 + 10 * 60_000;
+    const card = cardOf(settleDoc(base(), later), 'ref1', later)!;
+    expect(card.collect?.amount ?? 0).toBeGreaterThan(0);
+    expect(actionsOf(card, { open: false, row: false }).at(-1)).toBe('collect');
+  });
+
   it('a building that runs a screen opens it', () => {
     expect(of(base(), 'cc', { open: true })).toEqual(['info', 'upgrade', 'open']);
   });

@@ -455,6 +455,16 @@ export function V2Shell({ shown, story, onStory, onGalaxy, onHands }: {
       }
       case 'row': chooseRow(); break;
       case 'gate': if (send({ kind: 'GATE', id: card.id, on: !(card.gate?.on ?? false) })) playSound('weld'); break;
+      case 'collect': {
+        const made = card.collect;
+        if (!made || !send({ kind: 'COLLECT', id: card.id })) break;
+        playSound('cargo');
+        haptic('tap');
+        learn({ collected: true });
+        // It flies up from the keys under the building to its purse on the top bar.
+        flyResource(RESOURCE_NAME[made.resource], new DOMRect(window.innerWidth / 2, window.innerHeight - 160, 0, 0));
+        break;
+      }
     }
   };
   const priceOf = (type: BaseItemType) => {

@@ -1,7 +1,8 @@
 import { useTranslation } from 'react-i18next';
 import { OBSTACLE_GEMS, type StoredResource } from '@astera/rules/base2d';
 import { ActionRow, ActionTile, CostLine } from '../game-ui/index.js';
-import { V2_ART } from '../ui/assets.js';
+import { compact } from '../lib/format.js';
+import { RESOURCE_ART, V2_ART } from '../ui/assets.js';
 import { countdown } from '../lib/time.js';
 import { actionsOf, type ActionId } from './actionModel.js';
 import type { Card } from './cardModel.js';
@@ -25,6 +26,8 @@ interface Props {
   row: boolean;
   onAction: (action: ActionId) => void;
 }
+
+const RESOURCE_KEY = { ALLOY: 'alloy', CRYSTAL: 'crystal', DEUTERIUM: 'deuterium' } as const;
 
 export function BuildingActions({ card, now, held, gems, open, row, onAction }: Props) {
   const { t } = useTranslation();
@@ -58,6 +61,10 @@ export function BuildingActions({ card, now, held, gems, open, row, onAction }: 
           );
           case 'open': return open && <ActionTile key={id} art={open.art} label={open.label} onPress={press} />;
           case 'row': return <ActionTile key={id} art={V2_ART.row} label={t('base2.card.row')} lit={card.row !== undefined} onPress={press} />;
+          case 'collect': return card.collect && (
+            <ActionTile key={id} art={RESOURCE_ART[RESOURCE_KEY[card.collect.resource]]} label={t('base2.card.collect')} onPress={press}
+              cost={<span className="gk-cost gk-num">{`+${compact(card.collect.amount)}`}</span>} />
+          );
           case 'gate': return card.gate && (
             <ActionTile key={id} art={V2_ART.row} label={t(card.gate.on ? 'base2.card.gateOff' : 'base2.card.gateOn')} lit={card.gate.on}
               cost={<span className="gk-cost gk-num">{`${String(card.gate.used)}/${String(card.gate.limit)}`}</span>} onPress={press} />

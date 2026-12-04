@@ -60,6 +60,7 @@ export const base2 = {
     open: "配置を変更",
   },
   card: {
+    collect: "回収",
     named: "{{name}}（レベル{{level}}）",
     finishAsk: "残り{{time}}。ジェム{{count}}個ですぐに完了しますか？",
     row: "列を選択",

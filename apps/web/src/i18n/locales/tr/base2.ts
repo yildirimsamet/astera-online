@@ -60,6 +60,7 @@ export const base2 = {
     open: "Düzeni değiştir",
   },
   card: {
+    collect: "Topla",
     named: "{{name}} ({{level}}. seviye)",
     finishAsk: "{{time}} kaldı. {{count}} elmasla hemen bitsin mi?",
     row: "Sırayı seç",

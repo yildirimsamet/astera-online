@@ -60,6 +60,7 @@ export const base2 = {
     open: "Editar distribución",
   },
   card: {
+    collect: "Recoger",
     named: "{{name}} (nivel {{level}})",
     finishAsk: "Quedan {{time}}. ¿Terminar ya por {{count}} gemas?",
     row: "Elegir fila",

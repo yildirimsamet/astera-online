@@ -36,6 +36,18 @@ function walled(gates: readonly string[] = []): BaseDoc {
 }
 
 describe('BuildingActions gate tile (G1)', () => {
+  /** Owner 2026-12-04 (L7): the collect key shows what it brings in and asks for it on a press. */
+  it('a collector holding a little shows a Collect key with the amount', () => {
+    const onAction = vi.fn();
+    const later = T0 + 10 * 60_000;
+    const card = cardOf(settleDoc(starterBase(T0), later), 'ref1', later)!;
+    render(<BuildingActions card={card} now={later} held={HELD} gems={0} row={false} onAction={onAction} />);
+    const key = screen.getByRole('button', { name: new RegExp(i18n.t('base2.card.collect')) });
+    expect(key.textContent).toContain(String(card.collect?.amount));
+    fireEvent.click(key);
+    expect(onAction).toHaveBeenCalledWith('collect');
+  });
+
   it('shows gateOn unlit for a normal wall and gateOff lit for a gate, with used/limit count', () => {
     const onAction = vi.fn();
     const offCard = cardOf(walled(['w2']), 'w1', T0)!;

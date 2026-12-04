@@ -15,7 +15,7 @@ const quiet: DockBadges = { base: false, fleet: { airborne: 0, progress: null },
 
 describe('the dock', () => {
   /** Owner 2026-12-04 (L4): no see-through dock any more; it stands on its own plate everywhere and takes every tap. */
-  it('is a plate everywhere: over the galaxy, over the base and under a page', () => {
+  it('is a plate wherever it stands, galaxy or base, and the desk bar stays a bar', () => {
     const { rerender } = render(<Dock active="galaxy" badges={quiet} onSelect={vi.fn()} />);
     const plain = () => {
       const nav = screen.getByRole('navigation');
@@ -24,11 +24,9 @@ describe('the dock', () => {
       expect(nav.closest('.pointer-events-none')).toBeNull();
     };
     plain();
-    rerender(<Dock active="base" badges={quiet} onSelect={vi.fn()} onBase />);
+    rerender(<Dock active="base" badges={quiet} onSelect={vi.fn()} />);
     plain();
-    rerender(<Dock active="base" badges={quiet} onSelect={vi.fn()} onBase over />);
-    plain();
-    rerender(<Dock active="base" badges={quiet} onSelect={vi.fn()} onBase bar />);
+    rerender(<Dock active="base" badges={quiet} onSelect={vi.fn()} bar />);
     expect(screen.getByRole('navigation')).toHaveAttribute('data-bar');
   });
 

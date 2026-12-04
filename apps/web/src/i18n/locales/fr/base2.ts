@@ -60,6 +60,7 @@ export const base2 = {
     open: "Modifier la disposition",
   },
   card: {
+    collect: "Collecter",
     named: "{{name}} (niveau {{level}})",
     finishAsk: "Encore {{time}}. Terminer maintenant pour {{count}} gemmes ?",
     row: "Choisir la rangée",
