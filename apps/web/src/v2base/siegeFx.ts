@@ -1,5 +1,6 @@
 import type { ShipType } from '@astera/rules/base2d';
 import type { FxArt } from './siegeFxArt.generated.js';
+import { alongHull } from './shipLook.js';
 import type { SiegeMoment } from './siegeView.js';
 
 /**
@@ -120,12 +121,14 @@ const puff = (at: At, size: number, delay: number): Mote =>
   mote('SMOKE', at, { to: [at[0], at[1], at[2] + 0.7], color: '#5c626c', glow: 0, heat: true, delay, life: 0.6, size: [size * 0.6, size], fade: [0.15, 0.5] });
 
 /** A ship's blow, from where it flies to what it strikes. */
-function strike(by: ShipType, middle: At, b: At, color: string): Mote[] {
+function strike(by: ShipType, middle: At, b: At, color: string, nose?: At): Mote[] {
   const turn = turnOf(b[0] + middle[1], b[1] + middle[0]);
-  const dx = b[0] - middle[0], dy = b[1] - middle[1];
+  const from = nose ?? middle;
+  const dx = b[0] - from[0], dy = b[1] - from[1];
   const d = Math.hypot(dx, dy) || 1;
   const out = Math.min(d * 0.6, BULK[by] * 0.42);
-  const a: At = [middle[0] + (dx / d) * out, middle[1] + (dy / d) * out, middle[2]];
+  // Seen from a hull in the world its nose is where it fires from; otherwise a little way out from the middle.
+  const a: At = nose ?? [middle[0] + (dx / d) * out, middle[1] + (dy / d) * out, middle[2]];
   const beside = (p: At, side: number): At => [p[0] - (dy / d) * side, p[1] + (dx / d) * side, p[2]];
   switch (by) {
     case 'SWARM': return [
@@ -235,45 +238,51 @@ function shot(by: string | undefined, a: At, b: At): Mote[] {
   }
 }
 
-/** What a moment draws. `place` is where a ship is drawn (the crowd's), when it is on the field. */
-export function motesOf(m: SiegeMoment, place: (idx: number) => { x: number; y: number } | undefined): Mote[] {
+/** Where a ship is drawn: its place in the crowd, its height, which way it points, how wide it is. */
+export interface Place { x: number; y: number; h: number; yaw: number; width: number }
+
+/** What a moment draws. `place` is where a ship is drawn, when it is on the field. */
+export function motesOf(m: SiegeMoment, place: (idx: number) => Place | undefined): Mote[] {
   const src = m.from === undefined ? undefined : place(m.from);
   const dst = m.to === undefined ? undefined : place(m.to);
   const x0 = src?.x ?? m.x0, y0 = src?.y ?? m.y0;
   const still = m.x0 === m.x1 && m.y0 === m.y1;
   const x1 = dst?.x ?? (still ? x0 : m.x1), y1 = dst?.y ?? (still ? y0 : m.y1);
+  const h0 = src?.h ?? SHIP_H, h1 = dst?.h ?? SHIP_H;
+  const tip = src ? alongHull(src.x, src.y, src.yaw, src.width, 0.42) : undefined;
+  const nose: At | undefined = tip ? [tip.x, tip.y, h0] : undefined;
   const ship = isShip(m.by) ? m.by : null;
   const bulk = ship ? BULK[ship] : 1;
   const turn = turnOf(x0, y0);
   switch (m.kind) {
-    case 'BLOW': return strike(ship ?? 'SWARM', [x0, y0, SHIP_H], [x1, y1, m.to === undefined ? 0.8 : SHIP_H], COLD[ship ?? 'SWARM']);
+    case 'BLOW': return strike(ship ?? 'SWARM', [x0, y0, h0], [x1, y1, m.to === undefined ? 0.8 : h1], COLD[ship ?? 'SWARM'], nose);
     case 'SHOT': return ship
-      ? strike(ship, [x0, y0, SHIP_H], [x1, y1, SHIP_H], HOSTILE)
-      : shot(m.by, [x0, y0, m.by === 'ARC_PYLON' ? 2.2 : 1.6], [x1, y1, SHIP_H]);
+      ? strike(ship, [x0, y0, h0], [x1, y1, h1], HOSTILE, nose)
+      : shot(m.by, [x0, y0, m.by === 'ARC_PYLON' ? 2.2 : 1.6], [x1, y1, h1]);
     case 'HEAL': return [
-      mote('PLASMA', [x0, y0, SHIP_H], { to: [x1, y1, SHIP_H], color: COLD.REPAIR, life: 0.45, size: [0.4, 0.22], reach: 'BEAM', play: false, fade: [0.2, 0.4] }),
-      ...[0, 1].map((i) => mote('PLUS', [x1 + i * 0.5 - 0.25, y1, SHIP_H + 0.3], {
-        to: [x1 + i * 0.5 - 0.25, y1, SHIP_H + 1.5], color: COLD.REPAIR, delay: i * 0.12, life: 0.6, size: [0.34, 0.5], play: false, fade: [0.15, 0.4],
+      mote('PLASMA', nose ?? [x0, y0, h0], { to: [x1, y1, h1], color: COLD.REPAIR, life: 0.45, size: [0.4, 0.22], reach: 'BEAM', play: false, fade: [0.2, 0.4] }),
+      ...[0, 1].map((i) => mote('PLUS', [x1 + i * 0.5 - 0.25, y1, h1 + 0.3], {
+        to: [x1 + i * 0.5 - 0.25, y1, h1 + 1.5], color: COLD.REPAIR, delay: i * 0.12, life: 0.6, size: [0.34, 0.5], play: false, fade: [0.15, 0.4],
       })),
     ];
     case 'LAND': return [
-      mote('BLADE', [x0, y0, SHIP_H + 8], { to: [x0, y0, SHIP_H + 0.4], color: '#7fe6ff', life: LANDING_S * 0.62, size: [bulk * 0.16, bulk * 0.28], wide: 7, reach: 'ALONG', play: false, fade: [0.1, 0.4] }),
+      mote('BLADE', [x0, y0, h0 + 8], { to: [x0, y0, h0 + 0.4], color: '#7fe6ff', life: LANDING_S * 0.62, size: [bulk * 0.16, bulk * 0.28], wide: 7, reach: 'ALONG', play: false, fade: [0.1, 0.4] }),
       dust([x0, y0, 0], bulk * 2.1, LANDING_S * 0.72, '#b9c4d4'),
       mote('RING', [x0, y0, 0.1], { ground: true, color: '#7fe6ff', delay: LANDING_S * 0.72, life: 0.28, size: [bulk * 0.7, bulk * 1.7], turn, fade: [0, 0.5] }),
     ];
     case 'OUT': return [dust([x0, y0, 0], bulk * 1.6, 0, '#b09a8c'), mote('RING', [x0, y0, 0.1], { ground: true, color: HOSTILE, life: 0.3, size: [bulk * 0.7, bulk * 1.7], turn, fade: [0, 0.5] })];
     case 'LOSS': return [
-      mote('SPIKES', [x0, y0, SHIP_H], { color: '#ffffff', delay: 0, life: 0.1, size: [bulk * 1.1, bulk * 1.6], turn, fade: [0, 0.5] }),
-      ...boom([x0, y0, SHIP_H], bulk * 1.6, 0.02),
-      ...shards([x0, y0, SHIP_H], '#ffd9a0', 7, bulk * 1.5, 0.03, turn),
+      mote('SPIKES', [x0, y0, h0], { color: '#ffffff', delay: 0, life: 0.1, size: [bulk * 1.1, bulk * 1.6], turn, fade: [0, 0.5] }),
+      ...boom([x0, y0, h0], bulk * 1.6, 0.02),
+      ...shards([x0, y0, h0], '#ffd9a0', 7, bulk * 1.5, 0.03, turn),
       // What is left of it falls burning and digs in.
-      mote('COMET', [x0, y0, SHIP_H], {
+      mote('COMET', [x0, y0, h0], {
         to: [x0 + Math.cos(turn) * bulk * 0.8, y0 + Math.sin(turn) * bulk * 0.8, 0.1], color: '#ff8a3a', delay: 0.06, life: 0.42, lob: 0.3,
         size: [bulk * 0.42, bulk * 0.3], wide: 2, reach: 'ALONG', play: false, fade: [0, 0.1],
       }),
       dust([x0 + Math.cos(turn) * bulk * 0.8, y0 + Math.sin(turn) * bulk * 0.8, 0], bulk * 1.5, 0.46, '#8f95a0'),
       mote('SCORCH', [x0 + Math.cos(turn) * bulk * 0.8, y0 + Math.sin(turn) * bulk * 0.8, 0.07], { ground: true, color: '#1c1410', glow: 0, delay: 0.46, life: 4, size: [bulk * 1.3, bulk * 1.3], turn, play: false, fade: [0.02, 0.5] }),
-      mote('RING', [x0, y0, SHIP_H], { color: '#ffd9a0', life: 0.24, size: [bulk, bulk * 2], turn, fade: [0, 0.5] }),
+      mote('RING', [x0, y0, h0], { color: '#ffd9a0', life: 0.24, size: [bulk, bulk * 2], turn, fade: [0, 0.5] }),
     ];
     case 'FALL': {
       const size = m.size ?? 3;

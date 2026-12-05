@@ -112,8 +112,8 @@ export function strikeSpot(b: { cx: number; cy: number; size: number }, idx: num
   return { x1: b.cx + Math.cos(turn) * out, y1: b.cy + Math.sin(turn) * out };
 }
 
-/** Where what a ship is after stands: its spot on a building, a wall tile's centre, a ship. */
-function aimOf(s: SiegeState, { idx, target }: Pick<SiegeState['units'][number], 'idx' | 'target'>): { x: number; y: number } | null {
+/** Where what a ship is after stands: its spot on a building, a wall tile's centre, a ship (where that is drawn). */
+function aimOf(s: SiegeState, { idx, target }: Pick<SiegeState['units'][number], 'idx' | 'target'>, drawnAt?: Drawn): { x: number; y: number } | null {
   if (!target) return null;
   if (target.kind === 'BUILDING') {
     const b = s.buildings[target.idx];
@@ -123,7 +123,7 @@ function aimOf(s: SiegeState, { idx, target }: Pick<SiegeState['units'][number],
   }
   if (target.kind === 'WALL') return { x: (target.idx % N) + 0.5, y: Math.floor(target.idx / N) + 0.5 };
   const u = s.units[target.idx];
-  return u ? { x: u.x, y: u.y } : null;
+  return u ? drawnAt?.(u.idx) ?? { x: u.x, y: u.y } : null;
 }
 
 /** A hurt building still standing (CoC shows its bar only once it is hit); at half health or less it smokes, at a quarter it burns. */
@@ -136,7 +136,7 @@ export function buildingBars(s: SiegeState): BuildingBar[] {
   });
 }
 
-export interface UnitSprite { idx: number; ship: ShipType; team: 'ATTACK' | 'DEFENSE'; x: number; y: number; health: number; faded: boolean; /** 1 high above, 0 down. */ fall?: number; }
+export interface UnitSprite { idx: number; ship: ShipType; team: 'ATTACK' | 'DEFENSE'; x: number; y: number; health: number; faded: boolean; /** 1 high above, 0 down. */ fall?: number; /** The height it is drawn at, before the fall. */ h?: number; }
 
 export function unitSprites(s: SiegeState): UnitSprite[] {
   return s.units.filter((u) => u.alive).map((u) => ({
@@ -162,32 +162,44 @@ export function liveScore(s: SiegeState): { percent: number; stars: number; seco
 /** A turn's speed: most of the way round in a fifth of a second. */
 const TURN_RATE = 12;
 
-/** Which way each ship points (the kit's noses point down +z): where it flies, or what it strikes when it hardly moves. */
+/** Where a ship is drawn, when that is not where the battle has it. */
+type Drawn = (idx: number) => { x: number; y: number } | undefined;
+
+/** Which way each ship points (the kit's noses point down +z): at what it strikes or has in reach, seen from where it is DRAWN; else where it flies. */
 export class Headings {
-  private at = new Map<number, { x: number; y: number; yaw: number; want: number }>();
+  private at = new Map<number, { x: number; y: number; yaw: number; want: number; aimed: boolean }>();
   private tick = -1;
 
-  observe(s: SiegeState, seconds: number): void {
+  observe(s: SiegeState, seconds: number, drawnAt?: Drawn): void {
     const k = 1 - Math.exp(-TURN_RATE * seconds);
     // A frame the battle did not step in tells nothing new (30 steps a second on a 60 Hz screen): each ship keeps
-    // turning to where it was going, never swung at its target for a frame (owner 2026-12-05: zig-zag).
+    // turning to where it was going, never swung at its target for a frame (owner 2026-12-05: zig-zag). A ship
+    // facing its prey still follows where it is drawn, which moves between steps.
     const stepped = s.tick !== this.tick;
     this.tick = s.tick;
     for (const u of s.units) {
       if (!u.alive) { this.at.delete(u.idx); continue; }
       const was = this.at.get(u.idx);
+      const p = drawnAt?.(u.idx) ?? u;
+      const aim = aimOf(s, u, drawnAt);
+      const toAim = aim ? Math.atan2(aim.x - p.x, aim.y - p.y) : null;
       let want: number;
-      if (was && !stepped) want = was.want;
-      else {
+      let aimed: boolean;
+      if (was && !stepped) {
+        aimed = was.aimed && toAim !== null;
+        want = aimed ? toAim ?? was.want : was.want;
+      } else {
         const dx = u.x - (was?.x ?? u.x);
         const dy = u.y - (was?.y ?? u.y);
-        const aim = aimOf(s, u);
+        // Firing while still sliding: in reach of its prey it faces it, whatever way it drifts.
+        const inReach = aim !== null && (placed(u) || Math.hypot(aim.x - p.x, aim.y - p.y) <= u.range + 1.5);
         const moving = Math.hypot(dx, dy) > 0.002 && !placed(u);
-        want = moving ? Math.atan2(dx, dy) : aim ? Math.atan2(aim.x - u.x, aim.y - u.y) : was?.yaw ?? Math.PI;
+        aimed = inReach || (!moving && toAim !== null);
+        want = aimed ? toAim ?? Math.PI : moving ? Math.atan2(dx, dy) : was?.yaw ?? Math.PI;
       }
       const turn = was ? Math.atan2(Math.sin(want - was.yaw), Math.cos(want - was.yaw)) * k : 0;
       const yaw = was ? (seconds >= 1 ? want : was.yaw + turn) : want;
-      this.at.set(u.idx, { x: u.x, y: u.y, yaw, want });
+      this.at.set(u.idx, { x: u.x, y: u.y, yaw, want, aimed });
     }
   }
 

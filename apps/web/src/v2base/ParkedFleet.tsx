@@ -9,8 +9,8 @@ const HALF = GRID.size / 2;
 /** Parked ships sit on their circles, smaller than in flight, nose to the viewer's left so their shapes read. */
 const LIFT = 0.35;
 const SCALE = 0.8;
-/** No parked ship spans more: twice the landing circle it stood in (owner 2026-12-05, "2 katı"). */
-const LARGEST = 2.7;
+/** No parked ship spans more: twice the landing circle it stood in, a quarter more (owner 2026-12-05). */
+const LARGEST = 3.375;
 const FACING = { yaw: () => 0 };
 /** Past their own pad's painted plane (a pad's back circle is about one unit behind it), never past the next building. */
 const NEARER = 2;

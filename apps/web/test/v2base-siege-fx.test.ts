@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { SHIP_TYPES } from '@astera/rules/base2d';
-import { SHIP_BODY } from '../src/v2base/crowd.js';
+import { shipLook } from '../src/v2base/shipLook.js';
 import { FX_ART } from '../src/v2base/siegeFxArt.generated.js';
 import { forwardPace, jetsOf } from '../src/v2base/exhaust.js';
-import { SHIP_H, motesOf, shakeOf, type Mote } from '../src/v2base/siegeFx.js';
+import { SHIP_H, motesOf, shakeOf, type Mote, type Place } from '../src/v2base/siegeFx.js';
 import type { SiegeMoment } from '../src/v2base/siegeView.js';
 
 /**
@@ -11,7 +11,7 @@ import type { SiegeMoment } from '../src/v2base/siegeView.js';
  * ışınlı, alevli efektleri gemilerin savaşında kullan"). What each moment draws: which picture of the sheet, where,
  * for how long.
  */
-const none = () => undefined;
+const none = (): Place | undefined => undefined;
 const moment = (over: Partial<SiegeMoment>): SiegeMoment => ({ kind: 'BLOW', by: 'SWARM', from: 0, x0: 10, y0: 10, x1: 13, y1: 14, ...over });
 const look = (m: readonly Mote[]) => m.map((x) => `${x.art}:${x.color}`).sort().join('|');
 const DEFENSES = ['BASTION', 'HARPOON', 'MORTAR', 'THORN', 'ARC_PYLON'];
@@ -63,8 +63,15 @@ describe('v2 battle effects', () => {
   it('flying at full pace its engines streak out longer than its hull, as in the galaxy (owner 2026-12-05)', () => {
     for (const ship of SHIP_TYPES) {
       const [jet] = jetsOf({ idx: 0, ship, x: 10, y: 10 }, 0, 3, 0);
-      expect(jet!.length, ship).toBeGreaterThan(SHIP_BODY[ship] * 2 * 1.2);
+      expect(jet!.length, ship).toBeGreaterThan(shipLook(ship) * 1.2);
     }
+  });
+
+  it('a jet starts behind its hull at the hull\'s height', () => {
+    const jets = jetsOf({ idx: 0, ship: 'SHIELD', x: 10, y: 10, h: 3.3 }, Math.PI / 2, 2, 0);
+    expect(jets.length).toBeGreaterThan(0);
+    for (const j of jets) { expect(j.h).toBe(3.3); expect(j.x).toBeLessThan(10); }
+    expect(jetsOf({ idx: 0, ship: 'SHIELD', x: 10, y: 10 }, 0, 2, 0)[0]!.h).toBe(SHIP_H);
   });
 
   it('only going the way its nose points makes the engines streak: shoved aside or back in a crowd it only idles (owner 2026-12-05)', () => {
@@ -110,7 +117,7 @@ describe('v2 battle effects', () => {
   });
 
   it('shoots from and at the ships where they are drawn, not where the battle stacks them', () => {
-    const place = (idx: number) => (idx === 4 ? { x: 1, y: 2 } : idx === 7 ? { x: 20, y: 21 } : undefined);
+    const place = (idx: number): Place | undefined => (idx === 4 ? { x: 1, y: 2, h: SHIP_H, yaw: 0, width: 2 } : idx === 7 ? { x: 20, y: 21, h: SHIP_H, yaw: 0, width: 2 } : undefined);
     const motes = motesOf(moment({ kind: 'SHOT', by: 'SNIPER', from: 4, to: 7 }), place);
     expect(motes.some((m) => Math.hypot(m.from[0] - 1, m.from[1] - 2) < 1)).toBe(true);
     expect(motes.some((m) => m.from[0] === 20 && m.from[1] === 21)).toBe(true);
@@ -191,6 +198,24 @@ describe('v2 battle effects', () => {
     expect(biggest('SHIELD')).toBeGreaterThan(4.5);
     expect(biggest('SHIELD')).toBeLessThan(5.5);
     expect(biggest('SWARM')).toBeLessThan(biggest('SHIELD') / 2);
+  });
+
+  it('a ship fires from its nose, a hit lands on the ship it strikes at that ship\'s height (owner 2026-12-05)', () => {
+    const place = (idx: number): Place | undefined => (idx === 0 ? { x: 10, y: 10, h: 3, yaw: Math.PI / 2, width: 4 } : idx === 1 ? { x: 13, y: 14, h: 2.2, yaw: 0, width: 3 } : undefined);
+    const motes = motesOf(moment({ by: 'SNIPER', from: 0, to: 1 }), place);
+    const first = motes.find((m) => m.art === 'MUZZLE') ?? motes[0]!;
+    expect(first.from[0]).toBeCloseTo(11.68, 1);
+    expect(first.from[1]).toBeCloseTo(10, 1);
+    expect(first.from[2]).toBeCloseTo(3, 1);
+    const onShip = motes.filter((m) => m.from[0] === 13 && m.from[1] === 14);
+    expect(onShip.length).toBeGreaterThan(0);
+    for (const m of onShip) expect(m.from[2]).toBeCloseTo(2.2, 5);
+  });
+
+  it('a lost ship bursts at the height it flew at', () => {
+    const place = (idx: number): Place | undefined => (idx === 3 ? { x: 10, y: 10, h: 3.3, yaw: 0, width: 4 } : undefined);
+    const boom = motesOf(moment({ kind: 'LOSS', by: 'SHIELD', from: 3 }), place).find((m) => m.art === 'BOOM')!;
+    expect(boom.from[2]).toBeGreaterThan(3.3 - 1e-9);
   });
 
   it('nothing stays for ever, starts late or is drawn without a picture', () => {

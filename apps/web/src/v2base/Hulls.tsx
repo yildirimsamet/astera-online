@@ -6,11 +6,11 @@ import { GRID, SHIP_TYPES, type ShipType } from '@astera/rules/base2d';
 import { configureOpaqueTransparentBody } from '../galaxy/model.js';
 import { spaceSkyCube } from '../galaxy/SpaceLighting.js';
 import { FLEET_V2_ASSET_MANIFEST } from '../ui/fleet-v2-assets.js';
-import { SHIP_BODY } from './crowd.js';
 import { DROP_FROM, MOST, type FleetHandle } from './Fleet.js';
 import { Banking, bakeHull, hullMatrix } from './hullModel.js';
 import { KIT_SHIPS, rimOf } from './kitModels.js';
 import { SHIP_H } from './siegeFx.js';
+import { bobOf, flashOf, shipLook } from './shipLook.js';
 import { meshopt } from './useKitMesh.js';
 
 /**
@@ -24,14 +24,16 @@ import { meshopt } from './useKitMesh.js';
 const HALF = GRID.size / 2;
 const FILES = SHIP_TYPES.map((s) => FLEET_V2_ASSET_MANIFEST[KIT_SHIPS[s]].model);
 /** How strongly the hulls mirror the galaxy's sky (`spaceSkyCube`): dark gunmetal with cold highlights, as they fly there. */
-const SKY = 0.9;
+const SKY = 1.6;
 /** A defender's hull, warmer (the pictures' tint). */
 const FOE_BODY = new THREE.Color(1.06, 0.86, 0.83);
 const OWN_BODY = new THREE.Color(1, 1, 1);
 /** The rim: this many device pixels outside the hull, this bright (additive, as the galaxy's). */
 const RIM_PX = 1.4;
-const RIM_ALPHA = 0.45;
-const ORDER = 5;
+const RIM_ALPHA = 0.62;
+export const ORDER = 5;
+/** A hit hull flashes white-hot and its rim goes red, for a sixth of a second. */
+const HIT_RIM = new THREE.Color('#ff4a3a');
 
 const RIM_VERTEX = /* glsl */`
   uniform vec2 uScreen;
@@ -104,8 +106,12 @@ export function Hulls({ ref, lift = SHIP_H, scale = 1, largest = Infinity, neare
       const skin = material.clone();
       if (skin instanceof THREE.MeshStandardMaterial) {
         skin.roughness = Math.max(0.38, Math.min(0.86, skin.roughness));
+        // Brighter than the galaxy's: the paint and panels read from above (owner 2026-12-05).
+        skin.metalness = Math.min(skin.metalness, 0.5);
         skin.envMap = sky;
         skin.envMapIntensity = SKY;
+        skin.emissiveMap = skin.map;
+        skin.emissive = new THREE.Color(0.14, 0.14, 0.14);
       }
       configureOpaqueTransparentBody(skin);
       if (nearer !== 0) {
@@ -135,7 +141,7 @@ export function Hulls({ ref, lift = SHIP_H, scale = 1, largest = Infinity, neare
   useLayoutEffect(() => { built.screen.set(size.width * dpr, size.height * dpr); }, [built, size, dpr]);
   useLayoutEffect(() => () => { for (const o of built.owned) o.dispose(); }, [built]);
   const banking = useMemo(() => new Banking(), []);
-  const state = useMemo(() => ({ last: Number.NaN, matrix: new THREE.Matrix4(), rim: new THREE.Color(), counts: new Map<ShipType, number>() }), []);
+  const state = useMemo(() => ({ last: Number.NaN, matrix: new THREE.Matrix4(), rim: new THREE.Color(), counts: new Map<ShipType, number>(), health: new Map<number, number>(), hitAt: new Map<number, number>(), body: new THREE.Color() }), []);
 
   useImperativeHandle(ref, () => ({
     draw: (units, headings, seconds) => {
@@ -152,13 +158,16 @@ export function Hulls({ ref, lift = SHIP_H, scale = 1, largest = Infinity, neare
         alive.add(u.idx);
         const yaw = headings.yaw(u.idx);
         const lean = banking.lean(u.idx, yaw, dt);
-        const bob = (Math.sin(seconds * 1.9 + u.idx * 1.7) * 0.1 + Math.sin(seconds * 3.1 + u.idx * 4.3) * 0.04) * scale;
-        const height = lift + bob + (u.fall ?? 0) * DROP_FROM;
-        hullMatrix(state.matrix, u.x - HALF, height, u.y - HALF, yaw, lean, Math.min(SHIP_BODY[u.ship] * 2 * scale, largest));
+        const height = (u.h ?? lift + bobOf(u.idx, seconds) * scale) + (u.fall ?? 0) * DROP_FROM;
+        hullMatrix(state.matrix, u.x - HALF, height, u.y - HALF, yaw, lean, Math.min(shipLook(u.ship) * scale, largest));
+        const before = state.health.get(u.idx);
+        if (before !== undefined && u.health < before - 1e-6) state.hitAt.set(u.idx, seconds);
+        state.health.set(u.idx, u.health);
+        const flash = flashOf(seconds - (state.hitAt.get(u.idx) ?? -1));
         hull.body.setMatrixAt(i, state.matrix);
         hull.rim.setMatrixAt(i, state.matrix);
-        hull.body.setColorAt(i, u.team === 'DEFENSE' ? FOE_BODY : OWN_BODY);
-        state.rim.set(rimOf(u.ship, u.team));
+        hull.body.setColorAt(i, state.body.copy(u.team === 'DEFENSE' ? FOE_BODY : OWN_BODY).multiplyScalar(1 + 1.6 * flash));
+        state.rim.set(rimOf(u.ship, u.team)).lerp(HIT_RIM, flash);
         // In stealth only the rim shows, beating; the hull itself is drawn too small to see.
         if (u.faded) {
           state.rim.multiplyScalar(0.55 + 0.35 * Math.sin(seconds * 6));
@@ -167,6 +176,7 @@ export function Hulls({ ref, lift = SHIP_H, scale = 1, largest = Infinity, neare
         hull.rim.setColorAt(i, state.rim);
       }
       banking.keep(alive);
+      for (const idx of state.health.keys()) if (!alive.has(idx)) { state.health.delete(idx); state.hitAt.delete(idx); }
       for (const [ship, hull] of built.hulls) {
         const n = state.counts.get(ship) ?? 0;
         for (const mesh of [hull.body, hull.rim]) {

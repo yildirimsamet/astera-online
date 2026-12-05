@@ -1,4 +1,5 @@
 import type { ShipType } from '@astera/rules/base2d';
+import { MOST_OFF, crowdRoom } from './shipLook.js';
 
 /**
  * WHERE SHIPS ARE DRAWN (owner 2026-12-03, 6). The battle lets any number stand on one spot; on the screen each
@@ -11,20 +12,21 @@ export const SHIP_BODY: Readonly<Record<ShipType, number>> = { SWARM: 0.9, SNIPE
 export interface CrowdUnit { idx: number; ship: ShipType; x: number; y: number }
 /** A building still standing, by its tiles. */
 export interface CrowdBlock { x: number; y: number; size: number }
-interface Body { x: number; y: number; ex: number; ey: number; r: number; seen: number }
+interface Body { x: number; y: number; ex: number; ey: number; r: number; seen: number; drawn: { x: number; y: number } }
 
 /** How fast a ship is drawn back to its place (per second), and the passes that push bodies apart. */
 const PULL = 2.4;
 const PASSES = 5;
-/** At least the most two bodies' rooms add up to, so every touching pair is in neighbouring cells. */
+/** At least the most two bodies' rooms (`crowdRoom`) add up to, so every touching pair is in neighbouring cells. */
 const CELL = 4.5;
 
 export class Crowd {
   private bodies = new Map<number, Body>();
   private turn = 0;
 
+  /** Where it is drawn: its place in the crowd, never farther than `MOST_OFF` from where the battle has it. */
   at(idx: number): { x: number; y: number } | undefined {
-    return this.bodies.get(idx);
+    return this.bodies.get(idx)?.drawn;
   }
 
   step(units: readonly CrowdUnit[], blocks: readonly CrowdBlock[], seconds: number): void {
@@ -36,7 +38,7 @@ export class Crowd {
       if (!b) {
         // Too little to see, enough to tell two dropped on one spot which way to part.
         const turn = u.idx * 2.399963;
-        b = { x: u.x + Math.cos(turn) * 1e-3, y: u.y + Math.sin(turn) * 1e-3, ex: u.x, ey: u.y, r: SHIP_BODY[u.ship], seen: this.turn };
+        b = { x: u.x + Math.cos(turn) * 1e-3, y: u.y + Math.sin(turn) * 1e-3, ex: u.x, ey: u.y, r: crowdRoom(u.ship), seen: this.turn, drawn: { x: u.x, y: u.y } };
         this.bodies.set(u.idx, b);
       } else {
         b.x += u.x - b.ex;
@@ -53,6 +55,14 @@ export class Crowd {
     for (let pass = 0; pass < PASSES; pass++) {
       this.part(list);
       for (const b of list) keepOut(b, blocks);
+    }
+    // The crowd may be too deep to part within reach; what is drawn is held to `MOST_OFF` (the crowd itself stays steady).
+    for (const b of list) {
+      const dx = b.x - b.ex, dy = b.y - b.ey;
+      const d = Math.hypot(dx, dy);
+      b.drawn.x = d <= MOST_OFF ? b.x : b.ex + (dx / d) * MOST_OFF;
+      b.drawn.y = d <= MOST_OFF ? b.y : b.ey + (dy / d) * MOST_OFF;
+      keepOut(b.drawn, blocks);
     }
   }
 
@@ -99,7 +109,7 @@ function push(a: Body, b: Body): void {
 }
 
 /** Over a standing building a ship is set out through its nearest side. */
-function keepOut(b: Body, blocks: readonly CrowdBlock[]): void {
+function keepOut(b: { x: number; y: number }, blocks: readonly CrowdBlock[]): void {
   for (const k of blocks) {
     const west = b.x - k.x, east = k.x + k.size - b.x, north = b.y - k.y, south = k.y + k.size - b.y;
     const near = Math.min(west, east, north, south);

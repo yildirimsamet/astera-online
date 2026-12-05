@@ -9,10 +9,11 @@ import { Exhaust, type ExhaustHandle } from './Exhaust.js';
 import { Fleet, type FleetHandle } from './Fleet.js';
 import { Hulls } from './Hulls.js';
 import { KIT_OBSTACLES } from './kitModels.js';
-import { Crowd, SHIP_BODY, type CrowdBlock } from './crowd.js';
+import { Crowd, type CrowdBlock } from './crowd.js';
 import { SiegeFx, type FxHandle } from './SiegeFx.js';
 import { CapsuleZones } from './CapsuleZones.js';
-import { LANDING_S, motesOf, shakeOf, SHIP_H } from './siegeFx.js';
+import { LANDING_S, motesOf, shakeOf, SHIP_H, type Place } from './siegeFx.js';
+import { barShown, bobOf, cruiseHeight, shipLook } from './shipLook.js';
 import { Headings, SiegeWatcher, buildingBars, incomingSprites, unitSprites, type SiegeMoment, type SiegeMotion, type UnitSprite } from './siegeView.js';
 import { useKitMesh } from './useKitMesh.js';
 
@@ -68,6 +69,8 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame }: {
   const crowd = useMemo(() => new Crowd(), []);
   const landings = useMemo(() => new Landings(), []);
   const shake = useRef(0);
+  /** Each ship's cruise height, eased toward the one it should fly at (over walls, along them, at a wall). */
+  const flight = useRef(new Map<number, { ship: UnitSprite['ship']; h: number }>());
   const landed = useMemo(() => new Set<number>(), []);
   const bars = useRef(new Map<string, Bar>());
   const plumes = useRef(new Map<string, Plume>());
@@ -139,16 +142,31 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame }: {
     const coming = incomingSprites(live);
     const blocks: CrowdBlock[] = siege ? siege.buildings.filter((b) => b.alive && b.revealed) : [];
     crowd.step([...units, ...coming], blocks, Math.min(delta, 0.1) * speed);
+    const ease = 1 - Math.exp(-3 * Math.min(delta, 0.1) * speed);
+    const alive = new Set<number>();
+    for (const u of [...units, ...coming]) {
+      const engine = siege?.units[u.idx];
+      const want = cruiseHeight({ idx: u.idx, jumper: engine?.jumper ?? false, atWall: engine?.target?.kind === 'WALL' });
+      const was = flight.current.get(u.idx);
+      flight.current.set(u.idx, { ship: u.ship, h: was ? was.h + (want - was.h) * ease : want });
+      alive.add(u.idx);
+    }
+    for (const idx of flight.current.keys()) if (!alive.has(idx)) flight.current.delete(idx);
+    const place = (idx: number): Place | undefined => {
+      const at = crowd.at(idx);
+      const f = flight.current.get(idx);
+      return at && f ? { x: at.x, y: at.y, h: f.h + bobOf(idx, clock.elapsedTime), yaw: headings.yaw(idx), width: shipLook(f.ship) } : undefined;
+    };
     for (const u of coming) {
       if (landed.has(u.idx)) continue;
       landed.add(u.idx);
-      fx.current?.spawn(motesOf({ kind: 'LAND', by: u.ship, from: u.idx, x0: u.x, y0: u.y, x1: u.x, y1: u.y }, (idx) => crowd.at(idx)));
+      fx.current?.spawn(motesOf({ kind: 'LAND', by: u.ship, from: u.idx, x0: u.x, y0: u.y, x1: u.x, y1: u.y }, place));
     }
     for (const m of moments) {
       // One already seen coming down while the server answered does not land twice.
       if (m.kind === 'LAND' && m.from !== undefined && landed.has(m.from)) continue;
       if (m.kind === 'FALL') haptic(m.by === 'COMMAND_CENTER' ? 'thunk' : 'tap');
-      fx.current?.spawn(motesOf(m, (idx) => crowd.at(idx)));
+      fx.current?.spawn(motesOf(m, place));
       shake.current = Math.max(shake.current, shakeOf(m));
       if (m.kind === 'HIT' && m.id) motion.hit(m.id, performance.now());
       if (m.kind === 'FALL') chunks.current?.burst(m.x0 - HALF, m.y0 - HALF);
@@ -160,8 +178,8 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame }: {
       else if (moments.some((m) => m.kind === 'SHOT' || m.kind === 'BLOW')) playSound('weapon');
       onFrame(moments);
     }
-    if (siege) headings.observe(siege, delta * speed);
-    const drawn = landings.over([...units, ...coming], delta * speed).map((u) => ({ ...u, ...(crowd.at(u.idx) ?? {}) }));
+    if (siege) headings.observe(siege, delta * speed, (idx) => crowd.at(idx));
+    const drawn = landings.over([...units, ...coming], delta * speed).map((u) => ({ ...u, ...(crowd.at(u.idx) ?? {}), h: (flight.current.get(u.idx)?.h ?? SHIP_H) + bobOf(u.idx, clock.elapsedTime) }));
     exhaust.current?.draw(drawn, headings, clock.elapsedTime, delta);
     fleet.current?.draw(drawn, headings, clock.elapsedTime);
     hulls.current?.draw(drawn, headings, clock.elapsedTime);
@@ -170,10 +188,10 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame }: {
     const smoky = new Set<string>();
     const burning = new Set<string>();
     for (const u of drawn) {
-      if (u.health >= 1) continue;
+      if (!barShown(u.health)) continue;
       const key = `u${String(u.idx)}`;
       // Clear of the hull: half its length as the camera sees it lying, and a gap.
-      barAt(key, world(u.x, u.y, SHIP_H + SHIP_BODY[u.ship] * 0.9 + 0.5), 1.1, u.health, u.team === 'ATTACK' ? ALLY_BAR : FOE_BAR);
+      barAt(key, world(u.x, u.y, u.h + shipLook(u.ship) * 0.35 + 0.5), 1.1, u.health, u.team === 'ATTACK' ? ALLY_BAR : FOE_BAR);
       hurt.add(key);
     }
     for (const b of buildingBars(siege)) {

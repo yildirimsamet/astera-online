@@ -199,6 +199,52 @@ describe('v2 live raid: what turns and what is hit (5.7)', () => {
     expect(h.yaw(0)).toBeCloseTo(Math.atan2(at.x1 - u.x, at.y1 - u.y), 2);
   });
 
+  it('a ship faces its target from where it is DRAWN (owner 2026-12-05)', () => {
+    const s = fresh();
+    const u = ship({ x: 30, y: 10, target: { kind: 'BUILDING', idx: 0 }, placedFor: 0 });
+    s.units.push(u);
+    const spot = strikeSpot(s.buildings[0]!, 0);
+    // The battle has it far east of the spot, the crowd draws it west of the spot.
+    const drawn = { x: spot.x1 - 3, y: spot.y1 + 1 };
+    const h = new Headings();
+    s.tick++;
+    h.observe(s, 1, () => drawn);
+    s.tick++;
+    h.observe(s, 1, () => drawn);
+    expect(Math.abs(h.yaw(0) - Math.atan2(spot.x1 - drawn.x, spot.y1 - drawn.y))).toBeLessThan(0.05);
+  });
+
+  it('a ship firing on the move faces its prey, not its motion (owner 2026-12-05)', () => {
+    const s = fresh();
+    const u = ship({ x: 9, y: 10, range: 1, target: { kind: 'UNIT', idx: 1 } });
+    const prey = ship({ idx: 1, team: 'DEFENSE', x: 10, y: 12 });
+    s.units.push(u, prey);
+    const h = new Headings();
+    s.tick++;
+    h.observe(s, 1);
+    for (let i = 0; i < 4; i++) {
+      u.x += 0.2; // sliding sideways, +x
+      s.tick++;
+      h.observe(s, 1);
+    }
+    // It points at the prey, far from the +x motion (π/2).
+    expect(Math.abs(h.yaw(0) - Math.atan2(prey.x - u.x, prey.y - u.y))).toBeLessThan(0.05);
+    expect(h.yaw(0)).toBeLessThan(Math.PI / 2 - 0.5);
+  });
+
+  it('keeps turning toward the target as the drawn point moves between battle steps', () => {
+    const s = fresh();
+    const u = ship({ x: 10, y: 10, range: 1, target: { kind: 'UNIT', idx: 1 } });
+    s.units.push(u, ship({ idx: 1, team: 'DEFENSE', x: 10, y: 12 }));
+    const h = new Headings();
+    let drawn = { x: 10, y: 10 };
+    s.tick++;
+    h.observe(s, 1, () => drawn);
+    drawn = { x: 12, y: 12 };
+    h.observe(s, 1, (idx) => (idx === 0 ? drawn : undefined)); // same tick: the battle did not step
+    expect(Math.abs(Math.abs(h.yaw(0)) - Math.PI / 2)).toBeLessThan(0.05);
+  });
+
   it('a frame the battle did not step in leaves a flying ship on its way, not swung at its target (owner 2026-12-05: zig-zag)', () => {
     const s = fresh();
     const u = ship();

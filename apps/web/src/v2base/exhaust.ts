@@ -1,5 +1,6 @@
 import type { ShipType } from '@astera/rules/base2d';
-import { SHIP_BODY } from './crowd.js';
+import { shipLook } from './shipLook.js';
+import { SHIP_H } from './siegeFx.js';
 
 /**
  * THE SHIPS' ENGINES (owner 2026-12-03, H6). VFX brief: the drives that hold a ship up and push it burn out behind it,
@@ -24,7 +25,7 @@ const NOZZLES: Readonly<Record<ShipType, Nozzles>> = {
 /** The most nozzles a hull has. */
 export const MOST_NOZZLES = 3;
 
-export interface Jet { x: number; y: number; /** The way it burns. */ dx: number; dy: number; length: number; width: number; color: string }
+export interface Jet { x: number; y: number; /** The hull's height. */ h: number; /** The way it burns. */ dx: number; dy: number; length: number; width: number; color: string }
 
 /** How fast a ship goes the way its nose points (tiles a second): shoved aside or back in a crowd, it only idles. */
 export function forwardPace(dx: number, dy: number, yaw: number, seconds: number): number {
@@ -33,16 +34,16 @@ export function forwardPace(dx: number, dy: number, yaw: number, seconds: number
 }
 
 /** A ship's flames: `yaw` as `Headings` gives it, `pace` in tiles a second. */
-export function jetsOf(u: { idx: number; ship: ShipType; x: number; y: number }, yaw: number, pace: number, seconds: number): Jet[] {
+export function jetsOf(u: { idx: number; ship: ShipType; x: number; y: number; h?: number }, yaw: number, pace: number, seconds: number): Jet[] {
   const n = NOZZLES[u.ship];
-  const size = SHIP_BODY[u.ship] * 2;
+  const size = shipLook(u.ship);
   const fx = Math.sin(yaw), fy = Math.cos(yaw);
   const push = Math.min(1, pace / 2.4);
   return n.side.map((side, i) => {
     const t = seconds * 31 + u.idx * 2.1 + i * 4.7;
     const flicker = 1 + 0.13 * Math.sin(t) + 0.09 * Math.sin(t * 2.37 + 1);
     return {
-      x: u.x - fx * n.back * size + fy * side * size, y: u.y - fy * n.back * size - fx * side * size,
+      h: u.h ?? SHIP_H, x: u.x - fx * n.back * size + fy * side * size, y: u.y - fy * n.back * size - fx * side * size,
       dx: -fx, dy: -fy, length: size * (0.3 + 1.3 * push) * flicker, width: size * n.wide * (0.92 + 0.08 * Math.sin(t * 1.7)), color: n.color,
     };
   });

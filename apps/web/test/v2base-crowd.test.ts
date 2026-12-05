@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ShipType } from '@astera/rules/base2d';
 import { Crowd, SHIP_BODY, type CrowdBlock } from '../src/v2base/crowd.js';
+import { MOST_OFF, crowdRoom } from '../src/v2base/shipLook.js';
 
 /**
  * NO SHIP INSIDE ANOTHER (owner 2026-12-03, 6: "her biri bir alan kaplıyor… iç içe geçmelerini istemiyorum"). The
@@ -18,7 +19,7 @@ const worst = (crowd: Crowd, units: ReturnType<typeof unit>[]) => {
   let least = Infinity;
   for (const [i, a] of units.entries()) for (const b of units.slice(i + 1)) {
     const p = crowd.at(a.idx)!, q = crowd.at(b.idx)!;
-    least = Math.min(least, Math.hypot(p.x - q.x, p.y - q.y) / (SHIP_BODY[a.ship] + SHIP_BODY[b.ship]));
+    least = Math.min(least, Math.hypot(p.x - q.x, p.y - q.y) / (crowdRoom(a.ship) + crowdRoom(b.ship)));
   }
   return least;
 };
@@ -38,12 +39,19 @@ describe('v2 ships side by side', () => {
     expect(worst(settle(units), units)).toBeGreaterThan(0.93);
   });
 
-  it('an army of many kinds on one spot stands apart, near where it fights', () => {
+  it('an army of many kinds on one spot stands apart (as many as fit within MOST_OFF), near where it fights', () => {
     const kinds: ShipType[] = ['SHIELD', 'SNIPER', 'BOMBER', 'HUNTER', 'GUARDIAN', 'LANCER', 'ASSASSIN', 'VORTEX', 'EMP', 'REPAIR', 'SWARM'];
-    const units = Array.from({ length: 40 }, (_, i) => unit(i, kinds[i % kinds.length]!, 20.5, 8.5));
+    const units = Array.from({ length: 3 }, (_, i) => unit(i, kinds[i % kinds.length]!, 20.5, 8.5));
     const crowd = settle(units, [], 3);
     expect(worst(crowd, units)).toBeGreaterThan(0.85);
     for (const u of units) expect(Math.hypot(crowd.at(u.idx)!.x - 20.5, crowd.at(u.idx)!.y - 8.5)).toBeLessThan(14);
+  });
+
+  it('a drawn ship never strays more than MOST_OFF from where the battle has it', () => {
+    const kinds: ShipType[] = ['SHIELD', 'SNIPER', 'BOMBER', 'HUNTER', 'GUARDIAN', 'LANCER', 'ASSASSIN', 'VORTEX', 'EMP', 'REPAIR', 'SWARM'];
+    const units = Array.from({ length: 40 }, (_, i) => unit(i, kinds[i % kinds.length]!, 20.5, 8.5));
+    const crowd = settle(units, [], 3);
+    for (const u of units) expect(Math.hypot(crowd.at(u.idx)!.x - u.x, crowd.at(u.idx)!.y - u.y)).toBeLessThanOrEqual(MOST_OFF + 1e-6);
   });
 
   it('a lone ship is drawn exactly where the battle has it', () => {

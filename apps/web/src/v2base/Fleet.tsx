@@ -2,9 +2,9 @@ import { useLoader } from '@react-three/fiber';
 import { useImperativeHandle, useLayoutEffect, useMemo, type Ref } from 'react';
 import * as THREE from 'three';
 import { GRID } from '@astera/rules/base2d';
-import { SHIP_BODY } from './crowd.js';
 import { FLEET_SHEET, FLEET_SHEET_SHIPS, FLEET_SHIP_TINT, headingFrame, rimOf, sheetRowOf } from './kitModels.js';
 import { SHIP_H } from './siegeFx.js';
+import { bobOf, shipLook } from './shipLook.js';
 import type { UnitSprite } from './siegeView.js';
 
 /**
@@ -175,10 +175,9 @@ export function Fleet({ ref, lift = SHIP_H, scale = 1, largest = Infinity, neare
       // Back to front: the one nearer the viewer lies over the other.
       const list = [...units].sort((a, b) => a.x + a.y - b.x - b.y).slice(0, MOST);
       list.forEach((u, i) => {
-        const size = Math.min(SHIP_BODY[u.ship] * 2 * scale, largest);
-        const bob = (Math.sin(seconds * 1.9 + u.idx * 1.7) * 0.1 + Math.sin(seconds * 3.1 + u.idx * 4.3) * 0.04) * scale;
+        const size = Math.min(shipLook(u.ship) * scale, largest);
         const fall = u.fall ?? 0;
-        const height = lift + bob + fall * DROP_FROM;
+        const height = (u.h ?? lift + bobOf(u.idx, seconds) * scale) + fall * DROP_FROM;
         const at = sheetRowOf(u.ship) * FLEET_SHEET.turns + headingFrame(headings.yaw(u.idx));
         const tint = FLEET_SHIP_TINT[u.ship] ?? [1, 1, 1];
         ships.at.setXYZ(i, u.x - HALF, height, u.y - HALF);
