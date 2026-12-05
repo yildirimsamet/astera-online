@@ -14,7 +14,7 @@ import {
   ActionRow, ActionTile, Banner, BottomNav, CLAN_LEVEL_ART, MenuTile, ShopTile, SiteRow, SiteTag, TileGrid, CargoBar, Chip, ClanEmblem, ClanLevelBadge, CoachMark, ContextCard, ContextStrip, CostLine, CountBadge, CutPlate, DropGroup, DropPanel, PickRow, Tally, NewsList, NewsRow, Dialog, Dot, Emblem, EmptyState, GainStat, GameButton, GameHold,
   FLAG_IDS, FreeSlot, GameTabs, Glyph, HonorBadge, InfoPeek, LanguagePicker, LevelBadge, Lever, ListRow, LockBadge, Medallion, MultiplierBadge, Plate, ProgressBar, QueueSlot, RangeBars,
   BattleResult, BattleScore, DustCurtain, FloatWord, HaulList, TroopCard, ResourceHud, RewardPod, RoundButton, SectionTag, StatusChip, SheetFrame, Slider, SpendBar, StatPlaque, StoreGauge, TextField, Timer, TimerPlate, TimerRow, Toggle, UnitBay, UnitCard, WorldCard,
-  Well, ART_ICONS, ArtIcon, DOCK_ART, GLYPH_IDS, artIconSrc, type FlagId, type HudResource, FactGrid, PortraitTile, StatBar, UnitStage,
+  Well, ART_ICONS, ArtIcon, DOCK_ART, GLYPH_IDS, artIconSrc, type FlagId, type HudResource, FactGrid, PortraitTile, ShipCard, StatBar, UnitStage,
 } from '../../game-ui/index.js';
 import type { Language } from '../../i18n/languages.js';
 import { haptic } from '../../lib/haptics.js';
@@ -897,6 +897,23 @@ function Catalog() {
             <PortraitTile family="ships" art={shipArt('HUNTER')} name="Avcı" level={1} price={{ art: RESOURCE_ART.crystal, amount: '120K' }} onPress={() => undefined} />
             <PortraitTile family="ships" art={shipArt('BOMBER')} name="Bombacı" level={2} running="3 sa 12 dk" onPress={() => undefined} />
             <PortraitTile family="ships" art={shipArt('EMP')} name="EMP" locked="Komuta Merkezi 8" onPress={() => undefined} />
+          </div>
+          <div className="gk-army-grid gk-army-grid--cards">
+            <ShipCard ship="HUNTER" art={shipArt('HUNTER')} name="Avcı" role={{ label: 'Gemi avcısı', family: 'offence' }} overWalls={true} overWallsLabel="Surların üstünden uçar" level={3} levelLabel="Sv 3" count={2}
+              stats={[{ glyph: 'hull', value: '120', label: 'Dayanıklılık' }, { glyph: 'attack', value: '14', label: 'Saniyede hasar', gain: '+2' }, { glyph: 'clock', value: '0:30', label: 'Eğitim süresi' }]}
+              footer={{ kind: 'price', art: RESOURCE_ART.crystal, amount: '120K', short: false, room: '2', roomLabel: 'Hangar yeri 2' }} state="ready" info={{ label: 'Bilgi', onPress: () => undefined }} onPress={() => undefined} />
+            <ShipCard ship="BOMBER" art={shipArt('BOMBER')} name="Bombacı" role={{ label: 'Savunma avcısı', family: 'offence' }} overWalls={false} overWallsLabel="Surların üstünden uçar" level={3} levelLabel="Sv 3" count={2}
+              stats={[{ glyph: 'hull', value: '120', label: 'Dayanıklılık' }, { glyph: 'attack', value: '14', label: 'Saniyede hasar', gain: '+2' }, { glyph: 'clock', value: '0:30', label: 'Eğitim süresi' }]}
+              footer={{ kind: 'price', art: RESOURCE_ART.crystal, amount: '120K', short: true, room: '4', roomLabel: 'Hangar yeri 4' }} state="short" info={{ label: 'Bilgi', onPress: () => undefined }} onPress={() => undefined} />
+            <ShipCard ship="SHIELD" art={shipArt('SHIELD')} name="Kalkan" role={{ label: 'Ağır zırh', family: 'armour' }} overWalls={false} overWallsLabel="Surların üstünden uçar" level={3} levelLabel="Sv 3" count={2}
+              stats={[{ glyph: 'hull', value: '120', label: 'Dayanıklılık' }, { glyph: 'attack', value: '14', label: 'Saniyede hasar', gain: '+2' }, { glyph: 'clock', value: '0:30', label: 'Eğitim süresi' }]}
+              footer={{ kind: 'note', text: 'Hangarda yer yok' }} state="full" info={{ label: 'Bilgi', onPress: () => undefined }} onPress={() => undefined} />
+            <ShipCard ship="EMP" art={shipArt('EMP')} name="EMP" role={{ label: 'Savunmayı susturur', family: 'control' }} overWalls={false} overWallsLabel="Surların üstünden uçar" level={3} levelLabel="Sv 3" count={0}
+              stats={[{ glyph: 'hull', value: '120', label: 'Dayanıklılık' }, { glyph: 'attack', value: '14', label: 'Saniyede hasar', gain: '+2' }, { glyph: 'clock', value: '0:30', label: 'Eğitim süresi' }]}
+              footer={{ kind: 'locked', text: 'Tersane 8' }} state="locked" info={{ label: 'Bilgi', onPress: () => undefined }} onPress={() => undefined} />
+            <ShipCard ship="REPAIR" art={shipArt('REPAIR')} name="Tamirci" role={{ label: 'Onarır', family: 'support' }} overWalls={false} overWallsLabel="Surların üstünden uçar" level={3} levelLabel="Sv 3" count={2}
+              stats={[{ glyph: 'hull', value: '120', label: 'Dayanıklılık' }, { glyph: 'attack', value: '14', label: 'Saniyede hasar', gain: '+2' }, { glyph: 'clock', value: '0:30', label: 'Eğitim süresi' }]}
+              footer={{ kind: 'running', text: '3:12' }} state="ready" info={{ label: 'Bilgi', onPress: () => undefined }} onPress={() => undefined} />
           </div>
         </Section>
 

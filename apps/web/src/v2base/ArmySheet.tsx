@@ -1,9 +1,10 @@
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { TECHS, TECH_EFFECT, type BaseCommand, type CapsuleType, type ShipType, type TechBranch, type TechId } from '@astera/rules/base2d';
+import { SHIPS, TECHS, TECH_EFFECT, type BaseCommand, type CapsuleType, type ShipType, type TechBranch, type TechId } from '@astera/rules/base2d';
+import { shipProfile } from '@astera/rules/siege2d';
 import {
-  Choices, CostLine, Dialog, EmptyState, GameButton, GameTabs, Glyph, PortraitTile, ProgressBar, SectionTag, ShopTile, StatusChip, TileGrid,
-  type GlyphId,
+  Choices, CostLine, Dialog, EmptyState, GameButton, GameTabs, Glyph, PortraitTile, ProgressBar, RoomGauge, SectionTag, ShipCard, ShopTile, StatusChip, TileGrid,
+  type GlyphId, type ShipCardProps,
 } from '../game-ui/index.js';
 import { compact } from '../lib/format.js';
 import { countdown } from '../lib/time.js';
@@ -16,6 +17,7 @@ import { costOf } from './cost.js';
 import { timeLeft } from './hudModel.js';
 import { refusalKey } from './names.js';
 import { shipFacts } from './shipInfo.js';
+import { familyOf, roleOf } from './shipRole.js';
 import { ShipInfoSheet } from './ShipInfoSheet.js';
 import { TrainQueue } from './TrainQueue.js';
 import { keepSignedPercent, type TechBranchGroup } from './techModel.js';
@@ -31,6 +33,11 @@ const TABS: readonly ArmyTab[] = ['SHIPYARD', 'LAB', 'REPAIR', 'CAPSULES'];
 const LAB_SEGMENTS: readonly LabSegment[] = ['SHIPS', 'TECH'];
 const artOf = (ship: ShipType): string => shipArt(ship);
 const PRICE_ART: Readonly<Record<string, string>> = { ALLOY: RESOURCE_ART.alloy, CRYSTAL: RESOURCE_ART.crystal, DEUTERIUM: RESOURCE_ART.deuterium };
+/** A training time as a clock, narrow enough for a card: 0:20, 1:30, 2h05. */
+const clockOf = (seconds: number): string => {
+  const h = Math.floor(seconds / 3600), m = Math.floor((seconds % 3600) / 60), s = Math.floor(seconds % 60);
+  return h > 0 ? `${String(h)}:${String(m).padStart(2, '0')}h` : `${String(m)}:${String(s).padStart(2, '0')}`;
+};
 const heldOf = (held: { alloy: number; crystal: number; deuterium: number; gem: number }, resource: string): number =>
   resource === 'ALLOY' ? held.alloy : resource === 'CRYSTAL' ? held.crystal : resource === 'DEUTERIUM' ? held.deuterium : held.gem;
 const BRANCH_ART: Readonly<Record<TechBranch, () => string>> = {
@@ -83,6 +90,22 @@ export function ArmySheet({ view, tech = [], now, tab, held, onTab, onCommand, o
   const [labSegment, setLabSegment] = useState<LabSegment>('SHIPS');
   const [capsuleInfo, setCapsuleInfo] = useState<CapsuleType | null>(null);
   const info = (ship: ShipType, level: number) => ({ label: t('base2.info.of', { name: name(ship) }), onPress: () => { setAbout({ ship, level }); } });
+  /** What every ship card says before its footer: picture, name, what it is for, level, battle figures. */
+  const cardOf = (ship: ShipType, level: number, stats: ShipCardProps['stats'], onInfo: ShipCardProps['info']): Omit<ShipCardProps, 'footer' | 'state' | 'onPress' | 'count'> => {
+    const profile = shipProfile(ship, level);
+    const role = roleOf(profile);
+    return {
+      ship, art: artOf(ship), name: name(ship), role: { label: t(`base2.army.role.${role}`), family: familyOf(role) },
+      overWalls: profile.jumper, overWallsLabel: t('base2.army.overWalls'), level, levelLabel: t('base2.army.levelShort', { level }), stats, info: onInfo,
+    };
+  };
+  /** Training shows what a ship has; the Lab shows only what the next level adds (the card is narrow, the info sheet has both). */
+  const figures = (ship: ShipType, level: number, of: 'TRAIN' | 'RESEARCH'): ShipCardProps['stats'] =>
+    shipFacts(ship, level, of, t).flatMap((f): ShipCardProps['stats'] => {
+      if (f.glyph === undefined || f.glyph === 'bay') return [];
+      if (of === 'RESEARCH') return f.gain === undefined ? [] : [{ glyph: f.glyph, value: f.gain, label: `${f.label} ${f.value} ${f.gain}`, lit: true }];
+      return [{ glyph: f.glyph, value: f.value, label: f.label }];
+    });
   const running = view.lab.researching;
   if (about) {
     const row = about.lab ? view.lab.rows.find((r) => r.ship === about.ship) : undefined;
@@ -103,6 +126,7 @@ export function ArmySheet({ view, tech = [], now, tab, held, onTab, onCommand, o
       ? `${t('base2.army.researching')}: ${techName(running.tech)}`
       : `${t('base2.army.researching')}: ${name(running.ship)} → ${t('base2.army.level', { level: running.toLevel })}`)
     : null;
+  const queuedRoom = view.queue.reduce((n, q) => n + SHIPS[q.ship].housing, 0);
   const noLab = view.lab.rows.some((r) => r.refusal === 'NO_LAB');
   return (
     <Sheet kit={{ tone: 'self' }} title={t('base2.army.title')} detents={['fit']} placement="page" onClose={onClose}>
@@ -110,22 +134,28 @@ export function ArmySheet({ view, tech = [], now, tab, held, onTab, onCommand, o
         <GameTabs label={t('base2.army.title')} value={tab} onChange={onTab} tabs={TABS.map((id) => ({ id, label: t(`base2.army.tabs.${id}`) }))} />
         {tab === 'SHIPYARD' && (
           <>
-            <ProgressBar value={view.room.used} max={view.room.cap} label={t('base2.army.room')} text={`${t('base2.army.room')} ${String(view.room.used)}/${String(view.room.cap)}`} />
-            <SectionTag>{t('base2.army.queue')}</SectionTag>
-            {view.queue.length === 0 ? <p className="gk-label">{t('base2.army.emptyQueue')}</p> : (
-              <TrainQueue label={t('base2.army.queueLabel')} items={view.queue} same={(a, b) => a.ship === b.ship} now={now}
-                art={(q) => artOf(q.ship)} name={(q) => name(q.ship)} ask={{ title: t('base2.army.cancelTitle'), body: (words) => t('base2.army.cancelBody', words) }}
-                onCancel={(index) => { onCommand({ kind: 'CANCEL_TRAIN', index }); }} />
-            )}
-            <div className="gk-army-grid">
+            <RoomGauge label={t('base2.army.room')} total={view.room.cap} home={view.room.used - queuedRoom} away={0} queued={queuedRoom}>
+              {view.queue.length > 0 && (
+                <TrainQueue label={t('base2.army.queueLabel')} items={view.queue} same={(a, b) => a.ship === b.ship} now={now}
+                  art={(q) => artOf(q.ship)} name={(q) => name(q.ship)} ask={{ title: t('base2.army.cancelTitle'), body: (words) => t('base2.army.cancelBody', words) }}
+                  onCancel={(index) => { onCommand({ kind: 'CANCEL_TRAIN', index }); }} />
+              )}
+              {view.queue.length === 0 && view.room.used === 0 && <p className="gk-label">{t('base2.army.emptyQueue')}</p>}
+            </RoomGauge>
+            <div className="gk-army-grid gk-army-grid--cards">
               {view.ships.map((s) => {
-                const locked = s.locked !== null ? t('base2.army.yardNeeds', { level: s.locked }) : why(s.refusal);
+                const reason = s.locked !== null ? t('base2.army.yardNeeds', { level: s.locked }) : why(s.refusal);
                 const about = info(s.ship, s.level);
+                const short = heldOf(held, s.resource) < s.cost;
+                const base = { ...cardOf(s.ship, s.level, [...figures(s.ship, s.level, 'TRAIN'), { glyph: 'clock', value: clockOf(s.seconds), label: t('base2.army.trainTime') }], about), count: s.inArmy };
+                const place = () => { if (reason === null) onCommand({ kind: 'TRAIN', ship: s.ship, count: 1 }); else about.onPress(); };
+                if (s.locked !== null && reason !== null) return <ShipCard key={s.ship} {...base} state="locked" footer={{ kind: 'locked', text: reason }} onPress={place} />;
+                if (s.refusal === 'NO_ROOM' && reason !== null) return <ShipCard key={s.ship} {...base} state="full" footer={{ kind: 'note', text: reason }} onPress={place} />;
+                if (reason !== null) return <ShipCard key={s.ship} {...base} state="locked" footer={{ kind: 'locked', text: reason }} onPress={place} />;
                 return (
-                  <PortraitTile key={s.ship} tile={s.ship} family="ships" art={artOf(s.ship)} name={name(s.ship)} level={s.level}
-                    {...(s.inArmy > 0 ? { count: `×${String(s.inArmy)}` } : {})} facts={shipFacts(s.ship, s.level, 'TRAIN', t)} info={about} locked={locked}
-                    price={{ art: PRICE_ART[s.resource] ?? RESOURCE_ART.crystal, amount: compact(s.cost), short: heldOf(held, s.resource) < s.cost, time: countdown(s.seconds * 1000) }}
-                    onPress={() => { if (locked === null) onCommand({ kind: 'TRAIN', ship: s.ship, count: 1 }); else about.onPress(); }} />
+                  <ShipCard key={s.ship} {...base} state={short ? 'short' : 'ready'}
+                    footer={{ kind: 'price', art: PRICE_ART[s.resource] ?? RESOURCE_ART.crystal, amount: compact(s.cost), short, room: String(s.housing), roomLabel: `${t('base2.shipInfo.stats.housing')} ${String(s.housing)}` }}
+                    onPress={place} />
                 );
               })}
             </div>
@@ -146,17 +176,18 @@ export function ArmySheet({ view, tech = [], now, tab, held, onTab, onCommand, o
                 <Choices size="sm" label={t('base2.army.tabs.LAB')} value={labSegment} onChange={setLabSegment}
                   options={LAB_SEGMENTS.map((id) => ({ id, label: t(`base2.tech.segments.${id}`) }))} />
                 {labSegment === 'SHIPS' ? (
-                  <div className="grid grid-cols-3 gap-1">
+                  <div className="gk-army-grid gk-army-grid--cards">
                     {view.lab.rows.map((r) => {
                       const here = running !== null && !('tech' in running) && running.ship === r.ship;
+                      const open = () => { setAbout({ ship: r.ship, level: r.level, lab: true }); };
+                      const base = { ...cardOf(r.ship, r.level, figures(r.ship, r.level, 'RESEARCH'), info(r.ship, r.level)), onPress: open };
+                      if (r.next !== null && r.refusal === 'LAB_TOO_LOW') return <ShipCard key={r.ship} {...base} state="locked" footer={{ kind: 'locked', text: t('base2.army.labNeeds', { level: r.next.lab }) }} />;
+                      if (here) return <ShipCard key={r.ship} {...base} state="ready" footer={{ kind: 'running', text: countdown(timeLeft(running.endsAt - now)) }} />;
+                      if (r.next === null) return <ShipCard key={r.ship} {...base} state="ready" footer={{ kind: 'note', text: t('base2.army.maxed') }} />;
+                      const short = heldOf(held, r.next.resource) < r.next.cost;
                       return (
-                        <PortraitTile key={r.ship} family="ships" art={artOf(r.ship)} name={name(r.ship)} level={r.level}
-                          locked={r.next !== null && r.refusal === 'LAB_TOO_LOW' ? t('base2.army.labNeeds', { level: r.next.lab }) : null}
-                          {...(here ? { running: countdown(timeLeft(running.endsAt - now)) } : {})}
-                          {...(r.next === null ? { note: t('base2.army.maxed') } : {
-                            price: { art: PRICE_ART[r.next.resource] ?? RESOURCE_ART.crystal, amount: compact(r.next.cost), short: heldOf(held, r.next.resource) < r.next.cost },
-                          })}
-                          onPress={() => { setAbout({ ship: r.ship, level: r.level, lab: true }); }} />
+                        <ShipCard key={r.ship} {...base} state={short ? 'short' : 'ready'}
+                          footer={{ kind: 'price', art: PRICE_ART[r.next.resource] ?? RESOURCE_ART.crystal, amount: compact(r.next.cost), short, room: clockOf(r.next.seconds), roomLabel: countdown(r.next.seconds * 1000), roomGlyph: 'clock' }} />
                       );
                     })}
                   </div>

@@ -19775,3 +19775,130 @@ html[data-hud-stage="2"] [data-dock] {
   border-image: url('/assets/v2base/kit/card.webp') 40 60 fill / 11px 16px stretch;
 }
 .gk-drop.gk-skin::before { display: none; }
+
+/* ── THE SHIP CARD (owner 2026-12-05, Army page): a bright bay, what it is for, its figures, one footer ──
+   The wrapper is the border (its clip-path cuts two corners); the button inside is the ground, cut the same, one pixel in. */
+.gk-army-grid--cards { gap: 6px; }
+.gk-shipcard {
+  --role: var(--gk-hostile-hi);
+  --edge: rgba(120, 200, 255, 0.16);
+  position: relative;
+  min-width: 0;
+  background: var(--edge);
+  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px));
+}
+.gk-shipcard[data-family="support"] { --role: var(--gk-stat-heal); }
+.gk-shipcard[data-family="control"] { --role: var(--gk-stat-housing); }
+.gk-shipcard[data-family="mobility"] { --role: var(--gk-info); }
+.gk-shipcard[data-family="armour"] { --role: var(--gk-silver); }
+.gk-shipcard[data-state="ready"] { --edge: rgba(111, 183, 255, 0.7); }
+.gk-shipcard[data-state="full"] { --edge: var(--gk-gold); }
+.gk-shipcard__go {
+  display: flex;
+  flex-direction: column;
+  width: calc(100% - 2px);
+  margin: 1px;
+  padding: 0;
+  border: 0;
+  color: var(--gk-ink);
+  font: inherit;
+  text-align: left;
+  background: linear-gradient(180deg, var(--gk-metal-2) 0%, var(--gk-metal-3) 75%);
+  clip-path: polygon(0 0, calc(100% - 7px) 0, 100% 7px, 100% 100%, 7px 100%, 0 calc(100% - 7px));
+  -webkit-tap-highlight-color: transparent;
+}
+.gk-shipcard[data-state="ready"] .gk-shipcard__go { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18); }
+.gk-shipcard__go:active { transform: translateY(1px); }
+.gk-shipcard__bay {
+  position: relative;
+  display: block;
+  height: 88px;
+  background:
+    linear-gradient(180deg, transparent 80%, color-mix(in srgb, var(--role) 55%, transparent) 80%, color-mix(in srgb, var(--role) 55%, transparent) calc(80% + 1px), transparent calc(80% + 1px)),
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.05) 0 1px, transparent 1px 10px),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.05) 0 1px, transparent 1px 10px);
+}
+.gk-shipcard__art {
+  position: absolute;
+  inset: 4px 6px 6px;
+  width: calc(100% - 12px);
+  height: calc(100% - 10px);
+  object-fit: contain;
+  filter: brightness(1.35) contrast(1.1) drop-shadow(0 5px 3px rgba(0, 0, 0, 0.65));
+}
+.gk-shipcard[data-state="full"] .gk-shipcard__art { opacity: 0.7; }
+.gk-shipcard[data-state="locked"] .gk-shipcard__art {
+  filter: brightness(0.08) drop-shadow(1px 0 0 rgba(79, 227, 255, 0.75)) drop-shadow(-1px 0 0 rgba(79, 227, 255, 0.75)) drop-shadow(0 1px 0 rgba(79, 227, 255, 0.75)) drop-shadow(0 -1px 0 rgba(79, 227, 255, 0.75));
+}
+.gk-shipcard__level, .gk-shipcard__count, .gk-shipcard__walls {
+  position: absolute;
+  font-size: var(--gk-t-floor);
+  font-weight: 700;
+  line-height: 1;
+}
+.gk-shipcard__level { top: 5px; left: 7px; color: var(--gk-ink); }
+.gk-shipcard__count { bottom: 6px; left: 7px; color: var(--gk-self-hi); }
+.gk-shipcard__walls { right: 6px; bottom: 6px; display: grid; width: 15px; height: 15px; place-items: center; color: var(--gk-info); background: var(--gk-steel-lo); box-shadow: 0 0 0 1px var(--gk-outline); }
+.gk-shipcard__walls .gk-glyph { width: 11px; height: 11px; }
+.gk-shipcard__name, .gk-shipcard__role {
+  display: block;
+  overflow: hidden;
+  padding: 0 6px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+}
+.gk-shipcard__name { margin-top: 3px; font-family: var(--gk-font-display); font-size: var(--gk-t-small); font-weight: 700; letter-spacing: 0.04em; line-height: 1.25; }
+.gk-shipcard__role { text-transform: none; margin: 2px 4px 0; padding: 0 0 0 4px; font-family: var(--gk-font-display); letter-spacing: -0.01em; border-left: 3px solid var(--role); color: var(--role); font-size: var(--gk-t-floor); line-height: 1.2; }
+.gk-shipcard__stats { display: flex; justify-content: space-between; gap: 1px; padding: 4px 4px 5px; }
+.gk-shipcard__stat { display: inline-flex; align-items: center; gap: 1px; min-width: 0; font-family: var(--gk-font-display); font-size: var(--gk-t-floor); font-weight: 700; line-height: 1; white-space: nowrap; }
+.gk-shipcard__stat .gk-glyph { flex: none; width: 11px; height: 11px; }
+.gk-shipcard__stat:nth-child(1) .gk-glyph { color: var(--gk-stat-hp); }
+.gk-shipcard__stat:nth-child(2) .gk-glyph { color: var(--gk-stat-dps); }
+.gk-shipcard__stat:nth-child(3) .gk-glyph { color: var(--gk-stat-time); }
+.gk-shipcard__stat[data-lit] { color: var(--gk-self-hi); }
+.gk-shipcard__gain { color: var(--gk-self-hi); font-size: var(--gk-t-floor); }
+.gk-shipcard__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+  height: 24px;
+  padding: 0 6px;
+  background: rgba(0, 0, 0, 0.35);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  font-size: var(--gk-t-small);
+  font-weight: 700;
+}
+.gk-shipcard__price, .gk-shipcard__room, .gk-shipcard__note { display: inline-flex; align-items: center; gap: 3px; min-width: 0; white-space: nowrap; }
+.gk-shipcard__price img { width: 14px; height: 14px; object-fit: contain; }
+.gk-shipcard__price[data-short] { color: var(--gk-hostile-hi); }
+.gk-shipcard__room { color: var(--gk-stat-housing); }
+.gk-shipcard__room .gk-glyph, .gk-shipcard__note .gk-glyph { flex: none; width: 12px; height: 12px; }
+.gk-shipcard__note { gap: 2px; font-size: var(--gk-t-floor); overflow: hidden; text-overflow: ellipsis; color: var(--gk-silver-lo); }
+.gk-shipcard__foot[data-kind="running"] .gk-shipcard__note { color: var(--gk-action); }
+.gk-shipcard__foot[data-kind="note"] .gk-shipcard__note { color: var(--gk-gold); }
+.gk-shipcard__info {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  z-index: 2;
+  display: grid;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  place-items: center;
+  border: 0;
+  background: none;
+  color: var(--gk-ink);
+  -webkit-tap-highlight-color: transparent;
+}
+.gk-shipcard__info .gk-glyph {
+  width: 20px;
+  height: 20px;
+  padding: 3px;
+  border-radius: 4px;
+  background: linear-gradient(180deg, var(--gk-steel-hi), var(--gk-steel-lo));
+  box-shadow: 0 0 0 1px var(--gk-outline), 0 2px 0 var(--gk-outline);
+}
+.gk-shipcard__info:active .gk-glyph { transform: translateY(1px); }

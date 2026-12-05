@@ -1,0 +1,79 @@
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ShipCard } from '../src/game-ui/index.js';
+
+/**
+ * THE SHIP CARD (owner 2026-12-05): one button for the ship, its own ? key, the figures and one footer.
+ */
+afterEach(cleanup);
+
+type Props = Parameters<typeof ShipCard>[0];
+const base = (over: Partial<Props> = {}): Props => ({
+  ship: 'HUNTER', art: '/x.png', name: 'Hunter', role: { label: 'Ship hunter', family: 'offence' },
+  overWalls: false, overWallsLabel: 'Flies over walls', level: 3, levelLabel: 'Lv 3', count: 2,
+  stats: [{ glyph: 'hull', value: '120', label: 'Hit points' }, { glyph: 'attack', value: '14', label: 'Damage per second', gain: '+2' }, { glyph: 'clock', value: '0:30', label: 'Training time' }],
+  footer: { kind: 'price', art: '/c.png', amount: '4K', short: false, room: '2', roomLabel: 'Hangar room 2' },
+  state: 'ready', info: { label: 'Information: Hunter', onPress: vi.fn() }, onPress: vi.fn(), ...over,
+});
+
+describe('ShipCard', () => {
+  it('a locked card shows its lock text, no price, no level and no count', () => {
+    render(<ShipCard {...base({ state: 'locked', footer: { kind: 'locked', text: 'Shipyard 4' }, count: 0 })} />);
+    expect(screen.getByText('Shipyard 4')).toBeInTheDocument();
+    expect(screen.queryByText('4K')).toBeNull();
+    expect(screen.queryByText('Lv 3')).toBeNull();
+    expect(screen.queryByText(/×/)).toBeNull();
+  });
+
+  it('a card the player cannot pay marks its price as short', () => {
+    const { container } = render(<ShipCard {...base({ state: 'short', footer: { kind: 'price', art: '/c.png', amount: '4K', short: true, room: '2', roomLabel: 'Hangar room 2' } })} />);
+    expect(container.querySelector('[data-price]')).toHaveAttribute('data-short');
+    cleanup();
+    const ready = render(<ShipCard {...base()} />);
+    expect(ready.container.querySelector('[data-price]')).not.toHaveAttribute('data-short');
+  });
+
+  it('the over-walls badge is there only for a ship that flies over walls', () => {
+    render(<ShipCard {...base({ overWalls: true })} />);
+    expect(screen.getByLabelText('Flies over walls')).toBeInTheDocument();
+    cleanup();
+    render(<ShipCard {...base()} />);
+    expect(screen.queryByLabelText('Flies over walls')).toBeNull();
+  });
+
+  it('shows ×N for a count above zero and nothing for zero', () => {
+    render(<ShipCard {...base({ count: 2 })} />);
+    expect(screen.getByText('×2')).toBeInTheDocument();
+    cleanup();
+    render(<ShipCard {...base({ count: 0 })} />);
+    expect(screen.queryByText(/×/)).toBeNull();
+  });
+
+  it('the ? key opens the info and not the card; the card press is the card\'s', () => {
+    const props = base();
+    render(<ShipCard {...props} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Information: Hunter' }));
+    expect(props.info.onPress).toHaveBeenCalledTimes(1);
+    expect(props.onPress).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: /^Hunter/ }));
+    expect(props.onPress).toHaveBeenCalledTimes(1);
+    expect(props.info.onPress).toHaveBeenCalledTimes(1);
+  });
+
+  it('the card says its name, role, figures and footer to a screen reader', () => {
+    render(<ShipCard {...base()} />);
+    const card = screen.getByRole('button', { name: /^Hunter/ });
+    const label = card.getAttribute('aria-label') ?? '';
+    for (const part of ['Hunter', 'Ship hunter', 'Hit points 120', 'Damage per second 14', 'Training time 0:30']) expect(label).toContain(part);
+    expect(within(card).getByText('Ship hunter')).toBeInTheDocument();
+  });
+
+  it('the footer can be a running time or a note, and a full card keeps its state', () => {
+    const run = render(<ShipCard {...base({ footer: { kind: 'running', text: '3:12' } })} />);
+    expect(screen.getByText('3:12')).toBeInTheDocument();
+    run.unmount();
+    const full = render(<ShipCard {...base({ state: 'full', footer: { kind: 'note', text: 'No room in the hangars' } })} />);
+    expect(screen.getByText('No room in the hangars')).toBeInTheDocument();
+    expect(full.container.querySelector('[data-state="full"]')).not.toBeNull();
+  });
+});

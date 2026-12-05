@@ -26,7 +26,7 @@ describe('the Lab as a wall of pictures', () => {
   it('a ship tile opens its sheet with the gain on the bar, and the research is one press', () => {
     const onCommand = vi.fn<(cmd: BaseCommand) => void>();
     render(<ArmySheet view={armyView(labDoc(), T0)} now={T0} tab="LAB" held={HELD} onTab={() => undefined} onCommand={onCommand} onClose={() => undefined} />);
-    expect(document.querySelectorAll('.gk-portrait').length).toBeGreaterThan(0);
+    expect(document.querySelectorAll('.gk-shipcard').length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${i18n.t('base2.ships.SWARM')}`) }));
     const gain = shipProfile('SWARM', 2).hp - shipProfile('SWARM', 1).hp;
     expect(document.querySelector('.gk-unitstage')).not.toBeNull();

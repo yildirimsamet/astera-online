@@ -15,7 +15,7 @@ const T0 = Date.UTC(2026, 11, 4);
 const HELD = { alloy: 9e6, crystal: 9e6, deuterium: 9e4, gem: 0 };
 const doc = () => { const d = starterBase(T0); return settleDoc({ ...d, econ: { ...d.econ, buildings: [...d.econ.buildings, { id: 'rl', type: 'RESEARCH_LAB' as const, level: 1 }] } }, T0); };
 const open = (tab: ArmyTab) => render(<ArmySheet view={armyView(doc(), T0)} now={T0} tab={tab} held={HELD} onTab={() => undefined} onCommand={() => undefined} onClose={() => undefined} />);
-const tile = (id: string) => document.querySelector(`[data-tile="${id}"]`);
+const tile = (id: string) => document.querySelector(`[data-ship="${id}"]`);
 
 describe('what a card says', () => {
   it('a ship to train: its hull, its fire and the room it takes', () => {
