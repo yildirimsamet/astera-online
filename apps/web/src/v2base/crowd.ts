@@ -5,8 +5,8 @@ import type { ShipType } from '@astera/rules/base2d';
  * body takes its room: every frame each ship is carried with its place in the battle, drawn back towards it, and
  * pushed out of the ships and buildings it would touch. Nothing here is read by the battle.
  */
-/** Half the room a ship takes, in tiles: twice what it was (owner 2026-12-05, "2 katı"). */
-export const SHIP_BODY: Readonly<Record<ShipType, number>> = { SWARM: 1.2, SNIPER: 1.7, SHIELD: 2.2, BOMBER: 1.9, HUNTER: 1.7, REPAIR: 2, GUARDIAN: 2, ASSASSIN: 1.84, LANCER: 1.8, VORTEX: 2, EMP: 2.1 };
+/** Half the room a ship takes, in tiles: twice what it was (owner 2026-12-05, "2 katı"); a Swarm's drones, five to a ship, half again so a swarm still reads. */
+export const SHIP_BODY: Readonly<Record<ShipType, number>> = { SWARM: 0.9, SNIPER: 1.7, SHIELD: 2.2, BOMBER: 1.9, HUNTER: 1.7, REPAIR: 2, GUARDIAN: 2, ASSASSIN: 1.84, LANCER: 1.8, VORTEX: 2, EMP: 2.1 };
 
 export interface CrowdUnit { idx: number; ship: ShipType; x: number; y: number }
 /** A building still standing, by its tiles. */
@@ -15,7 +15,7 @@ interface Body { x: number; y: number; ex: number; ey: number; r: number; seen: 
 
 /** How fast a ship is drawn back to its place (per second), and the passes that push bodies apart. */
 const PULL = 2.4;
-const PASSES = 4;
+const PASSES = 5;
 /** At least the most two bodies' rooms add up to, so every touching pair is in neighbouring cells. */
 const CELL = 4.5;
 

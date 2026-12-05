@@ -26,6 +26,12 @@ export const MOST_NOZZLES = 3;
 
 export interface Jet { x: number; y: number; /** The way it burns. */ dx: number; dy: number; length: number; width: number; color: string }
 
+/** How fast a ship goes the way its nose points (tiles a second): shoved aside or back in a crowd, it only idles. */
+export function forwardPace(dx: number, dy: number, yaw: number, seconds: number): number {
+  if (seconds <= 0) return 0;
+  return Math.max(0, (dx * Math.sin(yaw) + dy * Math.cos(yaw)) / seconds);
+}
+
 /** A ship's flames: `yaw` as `Headings` gives it, `pace` in tiles a second. */
 export function jetsOf(u: { idx: number; ship: ShipType; x: number; y: number }, yaw: number, pace: number, seconds: number): Jet[] {
   const n = NOZZLES[u.ship];

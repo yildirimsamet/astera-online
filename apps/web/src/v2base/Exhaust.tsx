@@ -3,7 +3,7 @@ import { useImperativeHandle, useLayoutEffect, useMemo, useRef, type Ref } from 
 import * as THREE from 'three';
 import { GRID } from '@astera/rules/base2d';
 import { DROP_FROM, MOST } from './Fleet.js';
-import { MOST_NOZZLES, jetsOf } from './exhaust.js';
+import { MOST_NOZZLES, forwardPace, jetsOf } from './exhaust.js';
 import { SHIP_H, SIEGE_FX_SHEET } from './siegeFx.js';
 import { FX_ART, FX_SIZE } from './siegeFxArt.generated.js';
 import type { UnitSprite } from './siegeView.js';
@@ -81,12 +81,13 @@ export function Exhaust({ ref }: { ref: Ref<ExhaustHandle> }) {
       for (const u of units.slice(0, MOST)) {
         seen.add(u.idx);
         const before = was.current.get(u.idx) ?? { x: u.x, y: u.y, pace: 0 };
-        const now = delta > 0 ? Math.hypot(u.x - before.x, u.y - before.y) / delta : 0;
+        const yaw = headings.yaw(u.idx);
+        const now = forwardPace(u.x - before.x, u.y - before.y, yaw, delta);
         // Coming down it burns hard; otherwise its pace, evened out over a tenth of a second.
         const pace = (u.fall ?? 0) > 0 ? 3 : before.pace + (now - before.pace) * (1 - Math.exp(-delta * 10));
         was.current.set(u.idx, { x: u.x, y: u.y, pace });
         const high = SHIP_H + (u.fall ?? 0) * DROP_FROM;
-        for (const j of jetsOf(u, headings.yaw(u.idx), pace, seconds)) {
+        for (const j of jetsOf(u, yaw, pace, seconds)) {
           TONE.set(j.color);
           for (const hot of [false, true]) {
             const long = j.length * (hot ? ROOT.long : 1);

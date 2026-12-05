@@ -71,8 +71,12 @@ const mote = (art: FxArt, at: At, over: Partial<Mote>): Mote => ({
 });
 const spark = (at: At, color: string, size: number, delay: number, turn = 0): Mote =>
   mote('SPARK', at, { color, delay, life: 0.24, size: [size * 0.6, size], turn });
-const boom = (at: At, size: number, delay: number, color = '#ff9a3c'): Mote[] => [
-  mote('BOOM', [at[0], at[1], at[2] + size * 0.12], { color, heat: true, glow: 0.35, delay, life: 0.62, size: [size * 0.75, size], fade: [0, 0.25] }),
+/** A detonation (owner 2026-12-05, hard, not a soft puff): a covering fireball, red-hot at its rim, then black soot rising. */
+const boom = (at: At, size: number, delay: number, color = '#ff6a1a'): Mote[] => [
+  mote('BOOM', [at[0], at[1], at[2] + size * 0.12], { color, heat: true, glow: 0.1, delay, life: 0.62, size: [size * 0.75, size], fade: [0, 0.25] }),
+  mote('SMOKE', [at[0], at[1], at[2] + size * 0.2], {
+    to: [at[0], at[1], at[2] + size * 0.2 + size * 0.45], color: '#2a2420', glow: 0, heat: true, delay: delay + 0.22, life: 0.9, size: [size * 0.45, size * 0.9], fade: [0.2, 0.5],
+  }),
 ];
 const dust = (at: At, size: number, delay: number, color: string, life = 0.5): Mote =>
   mote('DUST', [at[0], at[1], 0.08], { ground: true, color, glow: 0.12, delay, life, size: [size * 0.6, size], fade: [0.05, 0.5] });
@@ -247,7 +251,6 @@ export function motesOf(m: SiegeMoment, place: (idx: number) => { x: number; y: 
       dust([x0 + Math.cos(turn) * bulk * 0.8, y0 + Math.sin(turn) * bulk * 0.8, 0], bulk * 1.5, 0.46, '#8f95a0'),
       mote('SCORCH', [x0 + Math.cos(turn) * bulk * 0.8, y0 + Math.sin(turn) * bulk * 0.8, 0.07], { ground: true, color: '#1c1410', glow: 0, delay: 0.46, life: 4, size: [bulk * 1.3, bulk * 1.3], turn, play: false, fade: [0.02, 0.5] }),
       mote('RING', [x0, y0, SHIP_H], { color: '#ffd9a0', life: 0.24, size: [bulk, bulk * 2], turn, fade: [0, 0.5] }),
-      mote('SMOKE', [x0, y0, SHIP_H], { to: [x0, y0, SHIP_H + 1.2], color: '#4a4f59', glow: 0, heat: true, delay: 0.2, life: 0.8, size: [bulk, bulk * 1.9], fade: [0.15, 0.5] }),
     ];
     case 'FALL': {
       const size = m.size ?? 3;
@@ -256,8 +259,8 @@ export function motesOf(m: SiegeMoment, place: (idx: number) => { x: number; y: 
       ...boom([x0, y0, size * 0.3], size * 1.8, 0.02),
       ...shards([x0, y0, size * 0.4], '#ffd9a0', 10, size * 1.3, 0.03, turn),
       mote('SHOCK', [x0, y0, 0.1], { ground: true, color: '#ffd9a8', delay: 0.04, life: 0.42, size: [size, size * 3], turn, play: false, fade: [0, 0.6] }),
-        ...boom([x0 + size * 0.22, y0 - size * 0.18, size * 0.2], size * 1.0, 0.12, '#ffc46a'),
-        ...boom([x0 - size * 0.24, y0 + size * 0.16, size * 0.2], size * 0.9, 0.2, '#ff7a2c'),
+        ...boom([x0 + size * 0.22, y0 - size * 0.18, size * 0.2], size * 1.0, 0.12, '#ff8a2a'),
+        ...boom([x0 - size * 0.24, y0 + size * 0.16, size * 0.2], size * 0.9, 0.2, '#e8481c'),
         mote('RING', [x0, y0, size * 0.35], { color: '#ffe2b4', life: 0.26, size: [size * 0.8, size * 2], turn, fade: [0, 0.5] }),
         dust([x0, y0, 0], size * 2.1, 0.05, '#a4a8b0', 0.75),
         mote('TONGUE', [x0, y0, size * 0.35], { color: '#ff9a3c', delay: 0.2, life: 0.9, size: [size * 0.7, size * 0.9], fade: [0.1, 0.4] }),

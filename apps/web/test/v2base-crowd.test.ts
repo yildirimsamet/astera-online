@@ -24,8 +24,8 @@ const worst = (crowd: Crowd, units: ReturnType<typeof unit>[]) => {
 };
 
 describe('v2 ships side by side', () => {
-  it('a ship takes twice the room it took (owner 2026-12-05: "2 katı"), the drone smallest, the Shield largest', () => {
-    expect(SHIP_BODY).toEqual({ SWARM: 1.2, SNIPER: 1.7, SHIELD: 2.2, BOMBER: 1.9, HUNTER: 1.7, REPAIR: 2, GUARDIAN: 2, ASSASSIN: 1.84, LANCER: 1.8, VORTEX: 2, EMP: 2.1 });
+  it('a ship takes twice the room it took (owner 2026-12-05: 2 katı); a Swarm\'s drones, five to a ship, half again: the drone smallest, the Shield largest', () => {
+    expect(SHIP_BODY).toEqual({ SWARM: 0.9, SNIPER: 1.7, SHIELD: 2.2, BOMBER: 1.9, HUNTER: 1.7, REPAIR: 2, GUARDIAN: 2, ASSASSIN: 1.84, LANCER: 1.8, VORTEX: 2, EMP: 2.1 });
   });
 
   it('two of the largest ships side by side stand apart', () => {
@@ -61,7 +61,7 @@ describe('v2 ships side by side', () => {
 
   it('a crowd at rest lies still', () => {
     const units = Array.from({ length: 25 }, (_, i) => unit(i, 'SWARM', 12.5, 12.5));
-    const crowd = settle(units, [], 4);
+    const crowd = settle(units, [], 3);
     const before = units.map((u) => ({ ...crowd.at(u.idx)! }));
     for (let i = 0; i < 10; i++) crowd.step(units, [], FRAME);
     for (const [i, u] of units.entries()) expect(Math.hypot(crowd.at(u.idx)!.x - before[i]!.x, crowd.at(u.idx)!.y - before[i]!.y)).toBeLessThan(0.04);

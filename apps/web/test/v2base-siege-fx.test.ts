@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { SHIP_TYPES } from '@astera/rules/base2d';
 import { SHIP_BODY } from '../src/v2base/crowd.js';
 import { FX_ART } from '../src/v2base/siegeFxArt.generated.js';
-import { jetsOf } from '../src/v2base/exhaust.js';
+import { forwardPace, jetsOf } from '../src/v2base/exhaust.js';
 import { SHIP_H, motesOf, shakeOf, type Mote } from '../src/v2base/siegeFx.js';
 import type { SiegeMoment } from '../src/v2base/siegeView.js';
 
@@ -65,6 +65,26 @@ describe('v2 battle effects', () => {
       const [jet] = jetsOf({ idx: 0, ship, x: 10, y: 10 }, 0, 3, 0);
       expect(jet!.length, ship).toBeGreaterThan(SHIP_BODY[ship] * 2 * 1.2);
     }
+  });
+
+  it('only going the way its nose points makes the engines streak: shoved aside or back in a crowd it only idles (owner 2026-12-05)', () => {
+    // Yaw 0 flies down +y.
+    expect(forwardPace(0, 0.05, 0, 1 / 60)).toBeCloseTo(3, 5);
+    expect(forwardPace(0.05, 0, 0, 1 / 60)).toBeCloseTo(0, 5);
+    expect(forwardPace(0, -0.05, 0, 1 / 60)).toBe(0);
+    expect(forwardPace(0, 0.05, 0, 0)).toBe(0);
+  });
+
+  it('a ship lost detonates hard, not a soft puff: a white flash, a covering fireball, black smoke rising, hot shards thrown (owner 2026-12-05)', () => {
+    const motes = motesOf(moment({ kind: 'LOSS', by: 'SHIELD', from: 3 }), none);
+    const fire = motes.filter((m) => m.art === 'BOOM');
+    expect(fire.length).toBeGreaterThan(0);
+    for (const m of fire) expect(m.glow).toBeLessThanOrEqual(0.15);
+    expect(motes.some((m) => m.art === 'GLINT' && m.delay <= 0.03)).toBe(true);
+    const soot = motes.filter((m) => m.art === 'SMOKE' && m.glow === 0);
+    expect(soot.length).toBeGreaterThan(0);
+    for (const m of soot) { expect(m.to[2]).toBeGreaterThan(m.from[2]); expect(parseInt(m.color.slice(1, 3), 16)).toBeLessThan(0x40); }
+    expect(motes.filter((m) => m.art === 'STREAK').length).toBeGreaterThanOrEqual(5);
   });
 
   it('every defense fires with a look of its own', () => {
