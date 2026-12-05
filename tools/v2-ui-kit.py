@@ -31,7 +31,7 @@ SHEETS = {
     'UI_BANNERS_SHORT': ['strip-info', 'strip-good', 'strip-hostile', 'strip-neutral'],
     # The screen's side frame (owner 2026-12-04, N2; of two takes the second, its joints read as corners): the rails,
     # then the top and bottom joints stacked, left out (None): the owner took the corners off the same night.
-    'UI_FRAMES_2': ['frame-rail-l', 'frame-rail-r', None, None],
+    'UI_FRAMES_2': [None, None, None, None],  # the side rails were dropped (owner 2026-12-05)
 }
 # Sheets the painter split into cells with drawn lines: cut into quarters first, a margin inside each.
 QUARTERED = {'UI_TOGGLES'}
