@@ -30,7 +30,7 @@ describe('siege aftermath', () => {
     const s = createSiege({ layout: sc.layout, seed: 7, reserve: v.drops.length, garrisons: sc.garrisons });
     queueDrops(s, v.drops);
     while (!s.finished) stepSiege(s);
-    expect(`${hashSiege(s)}@${String(s.tick)}`).toBe('5ee19e39@1647');
+    expect(`${hashSiege(s)}@${String(s.tick)}`).toBe('bcc7a310@1707');
     const result = siegeResult(s);
     const after = garrisonsAfter(s, result);
     expect(after.map((g) => g.buildingId)).toEqual(sc.garrisons.map((g) => g.buildingId));

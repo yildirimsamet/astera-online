@@ -3,7 +3,7 @@ import { COC_TROOP_COMBAT } from '../base2d/cocData.generated.js';
 import { SHIPS, shipLevelStats, type ShipArmourClass, type ShipType } from '../base2d/ships.js';
 import { GUARDIAN_AURA, actDefenses, hurtUnitWithAura } from './defenses.js';
 import type { CapsuleDrop } from './drops.js';
-import { beginTick, closedTiles, defenderField, flowField, homeExit, invalidateFields, nextDefenderStep, nextStep, segmentBarred } from './flow.js';
+import { aimAlong, beginTick, closedTiles, defenderField, flowField, homeExit, invalidateFields, nextDefenderStep, nextStep, segmentBarred } from './flow.js';
 import { actTraps } from './traps.js';
 import { SIEGE } from './setup.js';
 import { dropPlace, ownWay, placed, spreadOut, takePlace } from './ways.js';
@@ -436,7 +436,11 @@ function actDefender(state: SiegeState, u: SiegeUnit): void {
       return;
     }
     const step = nextDefenderStep(state, field, closed, u.x, u.y);
-    if (step) moveToward(state, u, step.x + 0.5 + u.laneX, step.y + 0.5 + u.laneY);
+    if (!step) return;
+    const shut = (x: number, y: number): boolean => x < 0 || y < 0 || x >= N || y >= N || field[y * N + x] === Number.POSITIVE_INFINITY
+      || closed[y * N + x] === 1 || (state.walls[y * N + x]! > 0 && state.gates[y * N + x] === 0);
+    const aim = aimAlong(u.x, u.y, step, { x: u.laneX, y: u.laneY }, (at) => nextDefenderStep(state, field, closed, at.x + 0.5, at.y + 0.5), shut);
+    moveToward(state, u, aim.x, aim.y);
   };
   const reachable = (field: Float64Array): boolean => {
     if (insideHome) return field[ty * N + tx]! < Number.POSITIVE_INFINITY || homeExit(state, field, closed, insideHome) !== null;
@@ -505,12 +509,15 @@ function releaseGarrisons(state: SiegeState): void {
  */
 function actHealer(state: SiegeState, u: SiegeUnit): void {
   wait(state, u);
-  let best: SiegeUnit | undefined;
-  let hurt = false;
+  // It stays with the ship it follows (owner 2026-12-05: no swinging between two): only a hurt one draws it off a whole one.
+  const was = u.target?.kind === 'UNIT' ? state.units[u.target.idx] : undefined;
+  const kept = was?.alive && was.team === u.team && !was.healer ? was : undefined;
+  let best: SiegeUnit | undefined = kept;
+  let hurt = kept ? kept.hp < kept.maxHp : false;
   for (const o of state.units) {
     if (!o.alive || o.team !== u.team || o.healer) continue;
     const isHurt = o.hp < o.maxHp;
-    if (!best || (isHurt && !hurt) || (isHurt === hurt && unitDistSq(u, o) < unitDistSq(u, best))) { best = o; hurt = isHurt; }
+    if (!best || (isHurt && !hurt) || (!kept && isHurt === hurt && unitDistSq(u, o) < unitDistSq(u, best))) { best = o; hurt = isHurt; }
   }
   u.target = best ? { kind: 'UNIT', idx: best.idx } : null;
   if (!best) return;
@@ -585,7 +592,12 @@ function actAttacker(state: SiegeState, u: SiegeUnit): void {
   }
   if (!step) return;
   if (barred) { u.target = { kind: 'WALL', idx: step.y * N + step.x }; return; }
-  moveToward(state, u, step.x + 0.5 + u.laneX, step.y + 0.5 + u.laneY);
+  const field = flowField(state, b.idx, u.jumper);
+  const shut = (x: number, y: number): boolean => x < 0 || y < 0 || x >= N || y >= N || field[y * N + x] === Number.POSITIVE_INFINITY
+    || (!u.jumper && state.walls[y * N + x]! > 0);
+  const aim = aimAlong(u.x, u.y, step, { x: u.laneX, y: u.laneY }, (at) => nextStep(state, field, at.x + 0.5, at.y + 0.5, u.jumper), shut,
+    { x: b.x + b.size / 2, y: b.y + b.size / 2 });
+  moveToward(state, u, aim.x, aim.y);
 }
 
 /** Would the ship have its target within reach from (x, y)? */

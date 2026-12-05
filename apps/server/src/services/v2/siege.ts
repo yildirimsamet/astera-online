@@ -136,8 +136,8 @@ export async function finishRaid(db: Db, accountId: string, raidId: string, inpu
   });
 }
 
-/** The siege rules this server fights with; a replay saved under another cannot be re-fought (plan §4.3-8). */
-export const V2_ENGINE_VERSION = 'v2.2';
+/** The siege rules this server fights with; a replay saved under another cannot be re-fought (plan §4.3-8). v2.3: ships fly straight along their paths (2026-12-05). */
+export const V2_ENGINE_VERSION = 'v2.3';
 
 export interface ReplayView {
   engineVersion: string;

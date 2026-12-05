@@ -110,6 +110,8 @@ export function spreadOut(state: SiegeState, inReach: (u: SiegeUnit, x: number, 
       for (let i = head[y * N + x]!; i >= 0; i = next[i]!) {
         const o = state.units[i]!;
         if (o === u || o.team !== u.team) continue;
+        // An escort keeps by the ship it screens: pushing it off only to fly it back made it shake (owner 2026-12-05).
+        if (u.escort && u.target?.kind === 'UNIT' && u.target.idx === o.idx) continue;
         const room = ROOM[u.ship] + ROOM[o.ship];
         const dx = u.x - o.x, dy = u.y - o.y;
         const d = Math.sqrt(dx * dx + dy * dy);

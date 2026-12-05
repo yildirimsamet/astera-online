@@ -179,20 +179,41 @@ describe('v2 live raid: what turns and what is hit (5.7)', () => {
     const u = ship();
     s.units.push(u);
     const h = new Headings();
+    s.tick++;
     h.observe(s, 1);
     u.x += 1; // +x is yaw 90° (the kit's noses point down +z)
+    s.tick++;
     h.observe(s, 1);
     expect(h.yaw(0)).toBeCloseTo(Math.PI / 2, 2);
     u.target = { kind: 'BUILDING', idx: 0 };
     const b = s.buildings[0]!;
+    s.tick++;
     h.observe(s, 1);
     const at = strikeSpot(b, 0);
     expect(h.yaw(0)).toBeCloseTo(Math.atan2(at.x1 - u.x, at.y1 - u.y), 2);
     // Making room beside its target it slides, and keeps its guns on it.
     u.placedFor = 0;
     u.x -= 0.3;
+    s.tick++;
     h.observe(s, 1);
     expect(h.yaw(0)).toBeCloseTo(Math.atan2(at.x1 - u.x, at.y1 - u.y), 2);
+  });
+
+  it('a frame the battle did not step in leaves a flying ship on its way, not swung at its target (owner 2026-12-05: zig-zag)', () => {
+    const s = fresh();
+    const u = ship();
+    u.target = { kind: 'BUILDING', idx: 0 };
+    s.units.push(u);
+    const h = new Headings();
+    h.observe(s, 1 / 60);
+    let most = 0;
+    for (let i = 0; i < 60; i++) {
+      // 30 steps a second on a 60 Hz screen: every other frame the battle stands still.
+      if (i % 2 === 0) { u.x += 0.05; s.tick++; }
+      h.observe(s, 1 / 60);
+      if (i > 20) most = Math.max(most, Math.abs(h.yaw(0) - Math.PI / 2));
+    }
+    expect(most).toBeLessThan(0.02);
   });
 
   it('turns over time, never in one jump', () => {
@@ -200,10 +221,13 @@ describe('v2 live raid: what turns and what is hit (5.7)', () => {
     const u = ship();
     s.units.push(u);
     const h = new Headings();
+    s.tick++;
     h.observe(s, 1);
     u.y += 1;
+    s.tick++;
     h.observe(s, 1);
     u.x += 1;
+    s.tick++;
     h.observe(s, 0.03);
     expect(h.yaw(0)).toBeGreaterThan(0);
     expect(h.yaw(0)).toBeLessThan(Math.PI / 2 - 0.2);

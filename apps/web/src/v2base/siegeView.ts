@@ -164,21 +164,30 @@ const TURN_RATE = 12;
 
 /** Which way each ship points (the kit's noses point down +z): where it flies, or what it strikes when it hardly moves. */
 export class Headings {
-  private at = new Map<number, { x: number; y: number; yaw: number }>();
+  private at = new Map<number, { x: number; y: number; yaw: number; want: number }>();
+  private tick = -1;
 
   observe(s: SiegeState, seconds: number): void {
     const k = 1 - Math.exp(-TURN_RATE * seconds);
+    // A frame the battle did not step in tells nothing new (30 steps a second on a 60 Hz screen): each ship keeps
+    // turning to where it was going, never swung at its target for a frame (owner 2026-12-05: zig-zag).
+    const stepped = s.tick !== this.tick;
+    this.tick = s.tick;
     for (const u of s.units) {
       if (!u.alive) { this.at.delete(u.idx); continue; }
       const was = this.at.get(u.idx);
-      const dx = u.x - (was?.x ?? u.x);
-      const dy = u.y - (was?.y ?? u.y);
-      const aim = aimOf(s, u);
-      const moving = Math.hypot(dx, dy) > 0.002 && !placed(u);
-      const want = moving ? Math.atan2(dx, dy) : aim ? Math.atan2(aim.x - u.x, aim.y - u.y) : was?.yaw ?? Math.PI;
+      let want: number;
+      if (was && !stepped) want = was.want;
+      else {
+        const dx = u.x - (was?.x ?? u.x);
+        const dy = u.y - (was?.y ?? u.y);
+        const aim = aimOf(s, u);
+        const moving = Math.hypot(dx, dy) > 0.002 && !placed(u);
+        want = moving ? Math.atan2(dx, dy) : aim ? Math.atan2(aim.x - u.x, aim.y - u.y) : was?.yaw ?? Math.PI;
+      }
       const turn = was ? Math.atan2(Math.sin(want - was.yaw), Math.cos(want - was.yaw)) * k : 0;
       const yaw = was ? (seconds >= 1 ? want : was.yaw + turn) : want;
-      this.at.set(u.idx, { x: u.x, y: u.y, yaw });
+      this.at.set(u.idx, { x: u.x, y: u.y, yaw, want });
     }
   }
 

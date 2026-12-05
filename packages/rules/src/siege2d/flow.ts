@@ -224,6 +224,11 @@ export function segmentBarred(
     const i = ty * N + tx;
     return closed[i] === 1 || (state.walls[i]! > 0 && state.gates[i] === 0);
   };
+  return lineBarred(x0, y0, x1, y1, barred);
+}
+
+/** Whether the straight segment from (x0, y0) to (x1, y1) crosses a tile `barred` says no to (both sides of a corner it passes through). */
+function lineBarred(x0: number, y0: number, x1: number, y1: number, barred: (tx: number, ty: number) => boolean): boolean {
   let tx = Math.floor(x0), ty = Math.floor(y0);
   const ex = Math.floor(x1), ey = Math.floor(y1);
   if (barred(tx, ty)) return true;
@@ -255,6 +260,38 @@ export function segmentBarred(
     }
   }
   return false;
+}
+
+/** How many steps of its path ahead a ship looks for a straight way. */
+const SIGHT = 8;
+
+/**
+ * WHERE A SHIP HEADS (owner 2026-12-05: "neden zig zag yaparak ilerliyorlar?"). Steering for the middle of the next
+ * tile drew a staircase of kinks; a ship instead looks `SIGHT` steps along its path (`next`) and heads for the
+ * furthest of them it reaches in a straight line past nothing `barred`, off the tile's middle by its own `lane`.
+ * Open ground is crossed in one line; it bends only round what is in its way. A `goal` in plain sight (the middle
+ * of the building it goes for) is flown at straight.
+ */
+export function aimAlong(
+  x: number, y: number, first: { x: number; y: number }, lane: { x: number; y: number },
+  next: (at: { x: number; y: number }) => { x: number; y: number } | null, barred: (tx: number, ty: number) => boolean,
+  goal?: { x: number; y: number },
+): { x: number; y: number } {
+  if (goal && !lineBarred(x, y, goal.x + lane.x, goal.y + lane.y, barred)) return { x: goal.x + lane.x, y: goal.y + lane.y };
+  const path = [first];
+  let at = first;
+  for (let k = 1; k < SIGHT; k++) {
+    const step = next(at);
+    if (!step || barred(step.x, step.y)) break;
+    path.push(step);
+    at = step;
+  }
+  for (let i = path.length - 1; i > 0; i--) {
+    const p = path[i]!;
+    const px = p.x + 0.5 + lane.x, py = p.y + 0.5 + lane.y;
+    if (!lineBarred(x, y, px, py, barred)) return { x: px, y: py };
+  }
+  return { x: first.x + 0.5 + lane.x, y: first.y + 0.5 + lane.y };
 }
 
 /** Best open tile orthogonally bordering `home` along `field`, so a defender can step out of its own hangar. */
