@@ -3,7 +3,7 @@ import { SHIP_BODY } from './crowd.js';
 
 /**
  * THE SHIPS' ENGINES (owner 2026-12-03, H6). VFX brief: the drives that hold a ship up and push it burn out behind it,
- * a short lick while it hovers and a long tongue while it flies. Library: Unique Projectiles `trail01` (a flame's
+ * a short lick while it hovers and, flying, a streak longer than the hull, as the galaxy's ships trail (owner 2026-12-05). Library: Unique Projectiles `trail01` (a flame's
  * teardrop) once in the ship's colour and once, shorter, white-hot. Says: this thing flies, and how fast it is going.
  */
 interface Nozzles { side: readonly number[]; back: number; wide: number; color: string }
@@ -37,7 +37,7 @@ export function jetsOf(u: { idx: number; ship: ShipType; x: number; y: number },
     const flicker = 1 + 0.13 * Math.sin(t) + 0.09 * Math.sin(t * 2.37 + 1);
     return {
       x: u.x - fx * n.back * size + fy * side * size, y: u.y - fy * n.back * size - fx * side * size,
-      dx: -fx, dy: -fy, length: size * (0.24 + 0.46 * push) * flicker, width: size * n.wide * (0.92 + 0.08 * Math.sin(t * 1.7)), color: n.color,
+      dx: -fx, dy: -fy, length: size * (0.3 + 1.3 * push) * flicker, width: size * n.wide * (0.92 + 0.08 * Math.sin(t * 1.7)), color: n.color,
     };
   });
 }

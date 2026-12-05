@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SHIP_TYPES } from '@astera/rules/base2d';
+import { SHIP_BODY } from '../src/v2base/crowd.js';
 import { FX_ART } from '../src/v2base/siegeFxArt.generated.js';
 import { jetsOf } from '../src/v2base/exhaust.js';
 import { SHIP_H, motesOf, shakeOf, type Mote } from '../src/v2base/siegeFx.js';
@@ -57,6 +58,13 @@ describe('v2 battle effects', () => {
     for (const j of fast) { expect(j.y).toBeLessThan(10); expect(j.length).toBeGreaterThan(still[0]!.length); }
     expect(jetsOf({ idx: 0, ship: 'SWARM', x: 10, y: 10 }, 0, 3, 1.03)[0]!.length).not.toBe(fast[0]!.length);
     expect(new Set(SHIP_TYPES.map((ship) => jetsOf({ idx: 0, ship, x: 0, y: 0 }, 0, 1, 0)[0]!.color)).size).toBeGreaterThanOrEqual(6);
+  });
+
+  it('flying at full pace its engines streak out longer than its hull, as in the galaxy (owner 2026-12-05)', () => {
+    for (const ship of SHIP_TYPES) {
+      const [jet] = jetsOf({ idx: 0, ship, x: 10, y: 10 }, 0, 3, 0);
+      expect(jet!.length, ship).toBeGreaterThan(SHIP_BODY[ship] * 2 * 1.2);
+    }
   });
 
   it('every defense fires with a look of its own', () => {

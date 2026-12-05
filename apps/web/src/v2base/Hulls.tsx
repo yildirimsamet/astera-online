@@ -1,10 +1,10 @@
 import { useLoader, useThree } from '@react-three/fiber';
 import { useImperativeHandle, useLayoutEffect, useMemo, type Ref } from 'react';
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { GRID, SHIP_TYPES, type ShipType } from '@astera/rules/base2d';
 import { configureOpaqueTransparentBody } from '../galaxy/model.js';
+import { spaceSkyCube } from '../galaxy/SpaceLighting.js';
 import { FLEET_V2_ASSET_MANIFEST } from '../ui/fleet-v2-assets.js';
 import { SHIP_BODY } from './crowd.js';
 import { DROP_FROM, MOST, type FleetHandle } from './Fleet.js';
@@ -14,21 +14,17 @@ import { SHIP_H } from './siegeFx.js';
 import { meshopt } from './useKitMesh.js';
 
 /**
- * THE RAID'S SHIPS AS THE GALAXY DRAWS THEM (S1, owner 2026-12-04): each hull its own 3D model (the galaxy's light
- * version), one instanced draw per hull and one for its rim, lit by the base's sun and a studio they mirror, as
- * their baked pictures were. A ship turns smoothly, leans into its turns and bobs on its engines; a defender's hull runs
- * warm and its rim red. A ship in stealth is only its rim, beating. Drawn over the painted base (its buildings are
- * pictures standing up), and over one another as solid bodies do. Their soft shadows stay `Fleet`'s.
+ * THE SHIPS AS THE GALAXY DRAWS THEM (S1, owner 2026-12-04; 2026-12-05: "galakside havada giderken göründükleri gibi
+ * kaliteli ve agresif"): each hull its full 3D model, one instanced draw per hull and one for its rim, lit by the base's
+ * sun and mirroring the galaxy's own sky, so the metal reads dark and hard. A ship turns smoothly, leans into its turns and bobs on its engines; a defender's hull runs
+ * warm and its rim red. A ship in stealth is only its rim, beating. A flying one is drawn over the painted base (its
+ * buildings are pictures standing up), and over one another as solid bodies do; a parked one (`flying` false) is
+ * drawn `nearer` the viewer by that much, past its own pad's painting. Their soft shadows stay `Fleet`'s.
  */
 const HALF = GRID.size / 2;
-const FILES = SHIP_TYPES.map((s) => FLEET_V2_ASSET_MANIFEST[KIT_SHIPS[s]].lodModel);
-/** How much of its own texture a hull gives back as light, so it never reads dim (`VesselBody`'s). */
-const SELF_LIGHT = 0.24;
-/**
- * A studio round the hulls to mirror (three's `RoomEnvironment`, filtered once): the soft key, fill and edge light
- * their baked pictures had, for no light paid per frame. Only the hulls wear it.
- */
-const STUDIO = 1.1;
+const FILES = SHIP_TYPES.map((s) => FLEET_V2_ASSET_MANIFEST[KIT_SHIPS[s]].model);
+/** How strongly the hulls mirror the galaxy's sky (`spaceSkyCube`): dark gunmetal with cold highlights, as they fly there. */
+const SKY = 0.9;
 /** A defender's hull, warmer (the pictures' tint). */
 const FOE_BODY = new THREE.Color(1.06, 0.86, 0.83);
 const OWN_BODY = new THREE.Color(1, 1, 1);
@@ -39,6 +35,7 @@ const ORDER = 5;
 
 const RIM_VERTEX = /* glsl */`
   uniform vec2 uScreen;
+  uniform float uNearer;
   varying vec3 vRim;
   void main() {
     vec4 local = vec4(position, 1.0);
@@ -52,7 +49,9 @@ const RIM_VERTEX = /* glsl */`
     #else
       vRim = vec3(1.0);
     #endif
-    vec4 clip = projectionMatrix * modelViewMatrix * local;
+    vec4 seen = modelViewMatrix * local;
+    seen.z += uNearer;
+    vec4 clip = projectionMatrix * seen;
     vec2 way = (projectionMatrix * vec4(normalize(normalMatrix * n), 0.0)).xy;
     float len = length(way);
     // Pushed out across the screen by the same few pixels at every zoom: the galaxy's thin neon.
@@ -65,7 +64,9 @@ const RIM_FRAGMENT = /* glsl */`
 
 interface Hull { body: THREE.InstancedMesh; rim: THREE.InstancedMesh }
 
-export function Hulls({ ref }: { ref: Ref<FleetHandle> }) {
+export function Hulls({ ref, lift = SHIP_H, scale = 1, largest = Infinity, nearer = 0, flying = true }: {
+  ref: Ref<FleetHandle>; lift?: number; scale?: number; largest?: number; nearer?: number; flying?: boolean;
+}) {
   const gltfs = useLoader(GLTFLoader, FILES, meshopt);
   const size = useThree((s) => s.size);
   const gl = useThree((s) => s.gl);
@@ -73,25 +74,27 @@ export function Hulls({ ref }: { ref: Ref<FleetHandle> }) {
   const built = useMemo(() => {
     const root = new THREE.Group();
     const owned: { dispose: () => void }[] = [];
-    // Everything under the ships was drawn first; from here on depth is the hulls' own.
-    const clear = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ transparent: true }));
-    clear.frustumCulled = false;
-    clear.renderOrder = ORDER - 0.2;
-    clear.onBeforeRender = (renderer) => { renderer.clearDepth(); };
-    root.add(clear);
-    owned.push(clear.geometry, clear.material);
+    if (flying) {
+      // Everything under the ships was drawn first; from here on depth is the hulls' own.
+      const clear = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ transparent: true }));
+      clear.frustumCulled = false;
+      clear.renderOrder = ORDER - 0.2;
+      clear.onBeforeRender = (renderer) => { renderer.clearDepth(); };
+      root.add(clear);
+      owned.push(clear.geometry, clear.material);
+    }
     const screen = new THREE.Vector2(1, 1);
     const rimMaterial = new THREE.ShaderMaterial({
-      vertexShader: RIM_VERTEX, fragmentShader: RIM_FRAGMENT, uniforms: { uScreen: { value: screen } },
+      vertexShader: RIM_VERTEX, fragmentShader: RIM_FRAGMENT, uniforms: { uScreen: { value: screen }, uNearer: { value: nearer } },
       transparent: true, depthWrite: false, side: THREE.BackSide, blending: THREE.AdditiveBlending, toneMapped: false,
     });
     owned.push(rimMaterial);
     const pmrem = new THREE.PMREMGenerator(gl);
-    const room = new RoomEnvironment();
-    const studio = pmrem.fromScene(room, 0.04).texture;
-    room.dispose();
+    const cube = spaceSkyCube();
+    const sky = pmrem.fromCubemap(cube).texture;
+    cube.dispose();
     pmrem.dispose();
-    owned.push(studio);
+    owned.push(sky);
     const hulls = new Map<ShipType, Hull>();
     SHIP_TYPES.forEach((ship, i) => {
       const asset = FLEET_V2_ASSET_MANIFEST[KIT_SHIPS[ship]];
@@ -100,13 +103,18 @@ export function Hulls({ ref }: { ref: Ref<FleetHandle> }) {
       const { geometry, material } = bakeHull(gltf.scene, asset.facing, asset.pose);
       const skin = material.clone();
       if (skin instanceof THREE.MeshStandardMaterial) {
-        skin.emissiveMap = skin.map;
-        skin.emissive = new THREE.Color(SELF_LIGHT, SELF_LIGHT, SELF_LIGHT);
         skin.roughness = Math.max(0.38, Math.min(0.86, skin.roughness));
-        skin.envMap = studio;
-        skin.envMapIntensity = STUDIO;
+        skin.envMap = sky;
+        skin.envMapIntensity = SKY;
       }
       configureOpaqueTransparentBody(skin);
+      if (nearer !== 0) {
+        skin.onBeforeCompile = (shader) => {
+          shader.uniforms.uNearer = { value: nearer };
+          shader.vertexShader = `uniform float uNearer;\n${shader.vertexShader}`.replace('#include <project_vertex>',
+            '#include <project_vertex>\nmvPosition.z += uNearer;\ngl_Position = projectionMatrix * mvPosition;');
+        };
+      }
       const make = (m: THREE.Material, order: number) => {
         const mesh = new THREE.InstancedMesh(geometry, m, MOST);
         mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -123,7 +131,7 @@ export function Hulls({ ref }: { ref: Ref<FleetHandle> }) {
       owned.push(geometry, skin);
     });
     return { root, hulls, owned, screen, rimMaterial };
-  }, [gltfs, gl]);
+  }, [gltfs, gl, flying, nearer]);
   useLayoutEffect(() => { built.screen.set(size.width * dpr, size.height * dpr); }, [built, size, dpr]);
   useLayoutEffect(() => () => { for (const o of built.owned) o.dispose(); }, [built]);
   const banking = useMemo(() => new Banking(), []);
@@ -144,9 +152,9 @@ export function Hulls({ ref }: { ref: Ref<FleetHandle> }) {
         alive.add(u.idx);
         const yaw = headings.yaw(u.idx);
         const lean = banking.lean(u.idx, yaw, dt);
-        const bob = Math.sin(seconds * 1.9 + u.idx * 1.7) * 0.1 + Math.sin(seconds * 3.1 + u.idx * 4.3) * 0.04;
-        const height = SHIP_H + bob + (u.fall ?? 0) * DROP_FROM;
-        hullMatrix(state.matrix, u.x - HALF, height, u.y - HALF, yaw, lean, SHIP_BODY[u.ship] * 2);
+        const bob = (Math.sin(seconds * 1.9 + u.idx * 1.7) * 0.1 + Math.sin(seconds * 3.1 + u.idx * 4.3) * 0.04) * scale;
+        const height = lift + bob + (u.fall ?? 0) * DROP_FROM;
+        hullMatrix(state.matrix, u.x - HALF, height, u.y - HALF, yaw, lean, Math.min(SHIP_BODY[u.ship] * 2 * scale, largest));
         hull.body.setMatrixAt(i, state.matrix);
         hull.rim.setMatrixAt(i, state.matrix);
         hull.body.setColorAt(i, u.team === 'DEFENSE' ? FOE_BODY : OWN_BODY);
@@ -169,6 +177,6 @@ export function Hulls({ ref }: { ref: Ref<FleetHandle> }) {
         }
       }
     },
-  }), [built, banking, state]);
+  }), [built, banking, state, lift, scale, largest]);
   return <primitive object={built.root} />;
 }
