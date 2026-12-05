@@ -220,6 +220,12 @@ describe('v2 battle effects', () => {
     }
   });
 
+  it('a Swarm drone\'s muzzle blast has a floor of 0.9 tiles, so it reads (owner 2026-12-05)', () => {
+    const place = (idx: number): Place | undefined => (idx === 0 ? { x: 10, y: 10, h: 3, yaw: Math.PI / 2, width: 2.25 } : undefined);
+    const blast = motesOf(moment({ by: 'SWARM', from: 0 }), place).find((m) => m.art === 'MUZZLE')!;
+    expect(Math.hypot(blast.to[0] - blast.from[0], blast.to[1] - blast.from[1])).toBeCloseTo(0.9, 2);
+  });
+
   it('a lost ship bursts at the height it flew at', () => {
     const place = (idx: number): Place | undefined => (idx === 3 ? { x: 10, y: 10, h: 3.3, yaw: 0, width: 4 } : undefined);
     const boom = motesOf(moment({ kind: 'LOSS', by: 'SHIELD', from: 3 }), place).find((m) => m.art === 'BOOM')!;

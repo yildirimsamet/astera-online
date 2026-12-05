@@ -139,7 +139,7 @@ function strikeMotes(by: ShipType, middle: At, b: At, color: string, nose?: At, 
   // Seen from a hull in the world its nose is where it fires from; otherwise a little way out from the middle.
   const a: At = nose ?? [middle[0] + (dx / d) * out, middle[1] + (dy / d) * out, middle[2]];
   // Sized to the hull drawn (a third of its width), so it is seen at the nose of a big ship and not drowned by it.
-  const blast = width === undefined ? BLAST[by] : width * 0.32;
+  const blast = width === undefined ? BLAST[by] : Math.max(0.9, width * 0.32);
   const beside = (p: At, side: number): At => [p[0] - (dy / d) * side, p[1] + (dx / d) * side, p[2]];
   switch (by) {
     case 'SWARM': return [
@@ -370,5 +370,7 @@ export function rocketMotes(kind: 'TOUCHDOWN' | 'LIFTOFF', x: number, y: number)
   return [
     dust([x, y, 0], 5 * SCALE, 0, '#8f949c', 0.8), ...smoke,
     mote('RING', [x, y, 0.1], { ground: true, color: '#c9d3df', life: 0.35, size: [1 * SCALE, 4.5 * SCALE], fade: [0, 0.5] }),
+    // It scorches the ground for the whole battle.
+    mote('SCORCH', [x, y, 0.07], { ground: true, color: '#1c1410', glow: 0, life: 999, size: [2.4 * SCALE, 2.4 * SCALE], play: false, fade: [0.02, 0] }),
   ];
 }

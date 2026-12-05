@@ -13,6 +13,7 @@ import {
   FLAME_TOP, ROCKET_H, SCALE, buildRocket, descentAt, iconAt, liftoffAt, lootGrowth, rocketSpot, setLegs,
 } from './rocket.js';
 import { holdReached, liveLoot } from './siegeView.js';
+import { hullTexture, liftoffDue, shadowAt } from './rocket.js';
 import { rocketMotes, type Mote } from './siegeFx.js';
 
 /**
@@ -22,7 +23,7 @@ import { rocketMotes, type Mote } from './siegeFx.js';
  */
 const HALF = GRID.size / 2;
 const ICONS = 40;
-const FLIGHT_S = 0.6;
+const FLIGHT_S = 0.8;
 const SAME_SOURCE_S = 0.12;
 const RESOURCES: readonly StoredResource[] = ['ALLOY', 'CRYSTAL', 'DEUTERIUM'];
 
@@ -61,9 +62,11 @@ export function Rocket({ live, speed = 1, spawn }: { live: LiveRaid; speed?: num
     owned.push(sky);
     const lit = (color: string, metalness: number, roughness: number, envMapIntensity: number) =>
       new THREE.MeshStandardMaterial({ color, metalness, roughness, envMap: sky, envMapIntensity });
-    // A little lighter and less mirror than a pure gunmetal, so its form reads against the dark ground.
-    const gunmetal = lit('#3b4452', 0.6, 0.45, 1.1);
-    gunmetal.emissive = new THREE.Color('#0b1017');
+    // The skin is painted (`hullTexture`); where there is no canvas the hull is a plain steel.
+    const skin = hullTexture();
+    const gunmetal = lit(skin ? '#ffffff' : '#6f7a88', 0.45, 0.5, 1.6);
+    gunmetal.emissive = new THREE.Color('#0c1118');
+    if (skin) { gunmetal.map = skin; owned.push(skin); }
     const black = lit('#0d0f12', 0.6, 0.6, 0.9);
     const neon = new THREE.MeshBasicMaterial({ color: '#4fe3ff', toneMapped: false });
     // As the hulls: a solid body kept late in the transparent queue, so the rim and the depth clear order around it.
@@ -106,9 +109,25 @@ export function Rocket({ live, speed = 1, spawn }: { live: LiveRaid; speed?: num
       owned.push(sprite.material);
       return sprite;
     });
+    // A hard-edged dark ellipse on the ground, so it stands on something and shows where it will land.
+    const shadowMaterial = new THREE.ShaderMaterial({
+      vertexShader: FLAME_VERTEX, uniforms: { uAlpha: { value: 0 } }, transparent: true, depthWrite: false, toneMapped: false,
+      fragmentShader: /* glsl */`
+        uniform float uAlpha;
+        varying vec2 vUv;
+        void main() {
+          float r = length(vUv - 0.5) * 2.0;
+          gl_FragColor = vec4(0.0, 0.0, 0.0, uAlpha * step(r, 1.0) * (1.0 - 0.35 * r) * 2.0);
+        }`,
+    });
+    const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), shadowMaterial);
+    shadow.renderOrder = 1;
+    shadow.frustumCulled = false;
+    shadow.visible = false;
+    owned.push(shadowMaterial, shadow.geometry);
     const group = new THREE.Group();
-    group.add(rocket.root, rocket.flame, ...sprites);
-    return { rocket, group, sprites, screen, flameMaterial, owned };
+    group.add(rocket.root, rocket.flame, shadow, ...sprites);
+    return { rocket, group, sprites, screen, flameMaterial, shadow, shadowMaterial, owned };
   }, [gl]);
   useLayoutEffect(() => { built.screen.set(size.width * dpr, size.height * dpr); }, [built, size, dpr]);
   useLayoutEffect(() => () => { for (const o of built.owned) o.dispose(); }, [built]);
@@ -129,6 +148,7 @@ export function Rocket({ live, speed = 1, spawn }: { live: LiveRaid; speed?: num
       st.flights.clear();
       rocket.root.visible = false;
       rocket.flame.visible = false;
+      built.shadow.visible = false;
       for (const s of sprites) s.visible = false;
       return;
     }
@@ -136,7 +156,7 @@ export function Rocket({ live, speed = 1, spawn }: { live: LiveRaid; speed?: num
       st.started = st.clock;
       st.spot = rocketSpot(first);
     }
-    if (st.started === null) { rocket.root.visible = false; rocket.flame.visible = false; return; }
+    if (st.started === null) { rocket.root.visible = false; rocket.flame.visible = false; built.shadow.visible = false; return; }
 
     const sinceDrop = st.clock - st.started;
     const down = descentAt(sinceDrop);
@@ -144,7 +164,7 @@ export function Rocket({ live, speed = 1, spawn }: { live: LiveRaid; speed?: num
       st.touched = true;
       spawn(rocketMotes('TOUCHDOWN', st.spot.x, st.spot.y));
     }
-    if (siege.finished && down.landed && st.liftStart === null) {
+    if (liftoffDue(live) && down.landed && st.liftStart === null) {
       st.liftStart = st.clock;
       spawn(rocketMotes('LIFTOFF', st.spot.x, st.spot.y));
     }
@@ -153,6 +173,11 @@ export function Rocket({ live, speed = 1, spawn }: { live: LiveRaid; speed?: num
     const gone = up?.gone === true;
     rocket.root.visible = !gone;
     setLegs(rocket, pose.legs);
+    const ground = shadowAt(pose.h);
+    built.shadow.visible = !gone;
+    built.shadow.position.set(st.spot.x - HALF, 0.06, st.spot.y - HALF);
+    built.shadow.scale.setScalar(2.6 * 0.42 * 1.4 * 2 * SCALE * ground.scale);
+    built.shadowMaterial.uniforms.uAlpha!.value = ground.alpha;
     const burn = !gone && pose.burn;
     rocket.root.position.set(st.spot.x - HALF, pose.h, st.spot.y - HALF);
     rocket.flame.visible = burn;
@@ -189,7 +214,7 @@ export function Rocket({ live, speed = 1, spawn }: { live: LiveRaid; speed?: num
       const map = textures[RESOURCES.indexOf(f.resource)];
       if (map && sprite.material.map !== map) { sprite.material.map = map; sprite.material.needsUpdate = true; }
       sprite.position.set(at.x - HALF, at.h, at.y - HALF);
-      sprite.scale.setScalar(0.9 - 0.45 * t);
+      sprite.scale.setScalar(1.7 - 0.7 * t);
       sprite.visible = true;
     }
   });

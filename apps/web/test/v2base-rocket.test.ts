@@ -1,10 +1,11 @@
 import * as THREE from 'three';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { GRID } from '@astera/rules/base2d';
+import { createSiege, sampleKm5Base } from '@astera/rules/siege2d';
 import { scoutSession } from '../src/v2base/liveRaid.js';
 import {
   DESCENT_S, DROP_H, IGNITION_S, ROCKET_H, SCALE, SKIRT_H,
-  buildRocket, descentAt, iconAt, liftoffAt, lootGrowth, rocketBlock, rocketSpot, setLegs,
+  buildRocket, descentAt, hullTexture, iconAt, liftoffAt, liftoffDue, lootGrowth, rocketBlock, rocketSpot, setLegs, shadowAt,
 } from '../src/v2base/rocket.js';
 import { rocketMotes } from '../src/v2base/siegeFx.js';
 
@@ -159,5 +160,72 @@ describe('the dust and smoke', () => {
     for (const m of smoke) expect(Math.hypot(m.to[0] - 5, m.to[1] - 7)).toBeCloseTo(1.8 * SCALE, 6);
     const dust = rocketMotes('TOUCHDOWN', 5, 7).find((m) => m.art === 'DUST')!;
     expect(dust.size[1]).toBeCloseTo(5 * SCALE, 6);
+  });
+});
+
+describe('P6: a hull with a real body', () => {
+  it('is 1.4 times as wide as it was, the same height', () => {
+    const r = buildRocket();
+    setLegs(r, 0);
+    const pos = r.body.getAttribute('position');
+    let wide = 0;
+    for (let i = 0; i < pos.count; i++) if (pos.getY(i) > 0.9 && pos.getY(i) < 1.1) wide = Math.max(wide, Math.abs(pos.getX(i)), Math.abs(pos.getZ(i)));
+    expect(wide).toBeGreaterThan(0.57);
+    expect(wide).toBeLessThan(0.62);
+    r.root.updateMatrixWorld(true);
+    const all = new THREE.Box3().setFromObject(r.root);
+    expect(all.max.y - all.min.y).toBeGreaterThan(ROCKET_H - 0.2);
+    expect(all.max.y - all.min.y).toBeLessThan(ROCKET_H + 0.2);
+  });
+
+  it('paints its skin on a canvas, or falls back to a plain colour when there is no 2D context', () => {
+    // jsdom has no 2D canvas: a recording stand-in, every call allowed.
+    const ctx = new Proxy({}, { get: (_t, key) => (key === 'measureText' ? () => ({ width: 0 }) : () => undefined), set: () => true });
+    const draw = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(ctx as unknown as CanvasRenderingContext2D);
+    const texture = hullTexture();
+    expect(texture).toBeInstanceOf(THREE.CanvasTexture);
+    expect(texture?.colorSpace).toBe(THREE.SRGBColorSpace);
+    expect(texture?.anisotropy).toBe(4);
+    draw.mockRestore();
+    const spy = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    expect(hullTexture()).toBeNull();
+    spy.mockRestore();
+  });
+
+  it('has a contact shadow that darkens and grows as it comes down', () => {
+    expect(shadowAt(DROP_H)).toMatchObject({ alpha: 0 });
+    expect(shadowAt(0)).toEqual({ alpha: 0.5, scale: 1 });
+    expect(shadowAt(DROP_H / 2).alpha).toBeCloseTo(0.25, 9);
+    expect(shadowAt(DROP_H / 2).scale).toBeCloseTo(0.8, 9);
+  });
+
+  it('a touchdown scorches the ground for the whole battle', () => {
+    const scorch = rocketMotes('TOUCHDOWN', 5, 7).find((m) => m.art === 'SCORCH')!;
+    expect(scorch.ground).toBe(true);
+    expect(scorch.life).toBeGreaterThanOrEqual(900);
+    expect(scorch.size[1]).toBeCloseTo(2.4 * SCALE, 6);
+  });
+});
+
+describe('P6: when it lifts off', () => {
+  it('when the siege is finished, or the raid is over (the way out button ends the raid)', () => {
+    const live = scoutSession({ raidId: 'r', layout: sampleKm5Base(), fleet: [] });
+    live.siege = createSiege({ layout: sampleKm5Base(), seed: 3 });
+    expect(liftoffDue(live)).toBe(false);
+    live.phase = 'OVER';
+    expect(liftoffDue(live)).toBe(true);
+    live.phase = 'LIVE';
+    live.siege.finished = true;
+    expect(liftoffDue(live)).toBe(true);
+  });
+});
+
+describe('P6: the lab loot is keyed like the siege', () => {
+  it('every storage that has loot is a building of the siege under the same id', () => {
+    const layout = sampleKm5Base();
+    const ids = new Set(createSiege({ layout, seed: 7 }).buildings.map((b) => b.id));
+    const storages = layout.filter((i) => /^(ALLOY_|CRYSTAL_|DEUTERIUM_)/.test(i.type));
+    expect(storages.length).toBeGreaterThan(0);
+    for (const i of storages) expect(ids.has(i.id), i.id).toBe(true);
   });
 });

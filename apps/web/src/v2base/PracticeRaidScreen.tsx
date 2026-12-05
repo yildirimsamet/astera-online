@@ -9,6 +9,7 @@ import { BattleHud } from './BattleHud.js';
 import type { SceneItem } from './baseView.js';
 import { capsuleTrayOf, endBattle, selectCapsule, selectShip, trayOf, type LiveRaid } from './liveRaid.js';
 import { RedZone } from './FlatMarks.js';
+import { useLiftoffHold } from './useLiftoffHold.js';
 import { SiegeLayer } from './SiegeLayer.js';
 import { useDrops } from './useDrops.js';
 import { ForceMeter, SiegeMotion, fieldItems, fieldKey, forceLeft, liveScore, type SiegeMoment } from './siegeView.js';
@@ -30,6 +31,8 @@ export function PracticeRaidScreen({ session = practiceSession, onDone }: { sess
   });
   const [, setFrame] = useState(0);
   const [over, setOver] = useState(false);
+  // The battle's picture stays while the cargo rocket lifts off; the end screen comes after.
+  const ended = useLiftoffHold(over);
   const siege = live.siege;
   const siegeMotion = useMemo(() => new SiegeMotion(), []);
   const meter = useMemo(() => new ForceMeter(), []);
@@ -40,9 +43,9 @@ export function PracticeRaidScreen({ session = practiceSession, onDone }: { sess
   const fieldState = siege ? fieldKey(siege) : '';
   const items = useMemo(() => fieldItems(live.layout, siege), [live, siege, fieldState]);
   const onFrame = useCallback((moments: readonly SiegeMoment[]) => {
-    if (siege?.finished) { setOver(true); playSound('rankup'); return; }
+    if (siege?.finished) { if (!over) { setOver(true); playSound('rankup'); } return; }
     if (moments.some((m) => m.kind === 'FALL') || (siege?.tick ?? 0) % 8 === 0) setFrame((n) => n + 1);
-  }, [siege]);
+  }, [siege, over]);
   const { drop, word, red } = useDrops(() => (over ? null : live), () => { setFrame((n) => n + 1); });
   const begun = live.drops.length > 0;
   const score = siege && begun ? liveScore(siege) : null;
@@ -52,7 +55,7 @@ export function PracticeRaidScreen({ session = practiceSession, onDone }: { sess
     <div className="v2-base">
       <BaseScene items={items} motion={move} hands={{ tap: drop, stream: drop }}>
         {!over && ((!begun && live.selected !== null) || (red && live.selectedCapsule === null)) && <RedZone mask={live.mask} />}
-        {!over && (
+        {!ended && (
           <Suspense fallback={null}>
             <SiegeLayer motion={siegeMotion} live={live} onFrame={onFrame} />
           </Suspense>
@@ -68,7 +71,7 @@ export function PracticeRaidScreen({ session = practiceSession, onDone }: { sess
             : { label: t('base2.live.retreat'), ask: false, onOut: onDone }} />
       )}
       <ArrivalCurtain />
-      {over && (
+      {ended && (
         <RaidEnd outcome={outcomeOf({ stars: score?.stars ?? 0, percent: score?.percent ?? 0 })} trophies={false}
           fleet={siege ? fleetReport(live.fleet, splitCommands(live.drops).ships, fleetAfter(live.fleet, splitCommands(live.drops).ships, siegeResult(siege))) : []} onDone={onDone} />
       )}

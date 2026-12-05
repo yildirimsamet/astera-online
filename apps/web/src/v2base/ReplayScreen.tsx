@@ -11,6 +11,7 @@ import { BattleHud } from './BattleHud.js';
 import type { SceneItem } from './baseView.js';
 import type { LiveRaid } from './liveRaid.js';
 import { replaySession } from './replay.js';
+import { useLiftoffHold } from './useLiftoffHold.js';
 import { SiegeLayer } from './SiegeLayer.js';
 import { ForceMeter, SiegeMotion, fieldItems, fieldKey, forceLeft, liveScore, type SiegeMoment } from './siegeView.js';
 
@@ -44,6 +45,7 @@ function Playback({ raidId, replay, onClose }: { raidId: string; replay: ReplayV
   const [speed, setSpeed] = useState<Speed>('1');
   const [, setFrame] = useState(0);
   const [done, setDone] = useState(false);
+  const held = useLiftoffHold(done);
   const live = useMemo<LiveRaid | null>(() => {
     if (!replay.replayable || replay.seed === undefined || !replay.layout || !replay.fleet || !replay.commands) return null;
     return replaySession({ raidId, seed: replay.seed, layout: replay.layout, garrisons: replay.garrisons ?? [], fleet: replay.fleet, ...(replay.capsules ? { capsules: replay.capsules } : {}), commands: replay.commands, silenced: replay.silenced, ...(replay.boosts ? { boosts: replay.boosts } : {}) });
@@ -69,7 +71,7 @@ function Playback({ raidId, replay, onClose }: { raidId: string; replay: ReplayV
   return (
     <div className="v2-base">
       <BaseScene items={items} motion={move}>
-        {live && !done && (
+        {live && !held && (
           <Suspense fallback={null}>
             <SiegeLayer motion={siegeMotion} live={live} speed={Number(speed)} onFrame={onFrame} />
           </Suspense>
@@ -85,7 +87,7 @@ function Playback({ raidId, replay, onClose }: { raidId: string; replay: ReplayV
             </GameButton>
           )} />
       )}
-      {(done || !live) && (
+      {(held || !live) && (
         <BattleResult tone={stars > 0 ? 'win' : 'loss'} title={t('base2.log.replay')}
           stars={stars} starsLabel={t('base2.live.starsOf', { stars })}
           detail={[replay.targetName, t('base2.live.destroyed', { percent: r?.percent ?? score?.percent ?? 0 })].filter(Boolean).join(' · ')} rows={[]}

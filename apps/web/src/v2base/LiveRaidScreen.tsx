@@ -24,6 +24,7 @@ import { fleetReport, outcomeOf } from './outcome.js';
 import { RaidEnd } from './RaidEnd.js';
 import { raidShowsTrophies } from './raidModel.js';
 import { RedZone } from './FlatMarks.js';
+import { useLiftoffHold } from './useLiftoffHold.js';
 import { SiegeLayer } from './SiegeLayer.js';
 import { useDrops } from './useDrops.js';
 import { ForceMeter, SiegeMotion, fieldItems, fieldKey, forceLeft, holdReached, liveLoot, liveScore, type SiegeMoment } from './siegeView.js';
@@ -54,6 +55,8 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
   /** When the curtain parted: the shown scout time starts here (the server's window, from `scoutAt`, is longer). */
   const seenAt = useRef(0);
   const [phase, setPhase] = useState<Phase>('LOADING');
+  // The battle's picture stays while the cargo rocket lifts off; the end screen comes after.
+  const lifted = useLiftoffHold(phase === 'SETTLING' || phase === 'RESULT');
   const [, setFrame] = useState(0);
   const [result, setResult] = useState<RaidView | null>(null);
   const [gone, setGone] = useState<string | null>(null);
@@ -202,7 +205,7 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
     <div className="v2-base">
       <BaseScene items={items} motion={move} hands={{ tap: drop, stream: drop }}>
         {s && ((phase === 'SCOUT' && s.selected !== null) || (open && red && s.selectedCapsule === null)) && <RedZone mask={s.mask} />}
-        {s && open && (
+        {s && (open || ((phase === 'SETTLING' || phase === 'RESULT') && !lifted)) && (
           <Suspense fallback={null}>
             <SiegeLayer motion={siegeMotion} live={s} onFrame={onFrame} />
           </Suspense>
@@ -219,7 +222,7 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
             : phase === 'LIVE' ? { label: t('base2.live.end'), ask: true, onOut: () => { void finish(); } } : null} />
       )}
       <ArrivalCurtain onReady={seen} />
-      {phase === 'RESULT' && result?.result && <RaidEnd outcome={outcomeOf(result.result)} trophies={raidShowsTrophies(raid)} fleet={s ? fleetReport(s.fleet, splitCommands(s.drops).ships, result.result.survivors ?? s.fleet) : []}
+      {phase === 'RESULT' && lifted && result?.result && <RaidEnd outcome={outcomeOf(result.result)} trophies={raidShowsTrophies(raid)} fleet={s ? fleetReport(s.fleet, splitCommands(s.drops).ships, result.result.survivors ?? s.fleet) : []}
         room={room} full={filled} homeMs={result.result.homeAt === undefined ? undefined : Math.max(0, Date.parse(result.result.homeAt) - serverNow())} onDone={onDone} />}
       {(phase === 'SETTLING' || phase === 'GONE' || (phase === 'RESULT' && !result?.result)) && (
         <div className="v2-base__card">
