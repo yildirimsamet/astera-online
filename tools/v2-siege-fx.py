@@ -54,6 +54,7 @@ ONES = {
     'TWIRL': T + 'unique-projectiles-v3/textures--twirl01.png',
     'SHOCK': K + 'explosions--art--explosionshockwave.png',
     'SCORCH': T + 'unique-stylized-explosions-v1/textures--groundcracksmall01.png',
+    'MUZZLE': K + 'muzzleflash--muzzlespit.png',
 }
 
 
@@ -77,8 +78,10 @@ def cut(im: Image.Image, least: int) -> Image.Image:
     return im.crop((xs[0], ys[0], xs[-1] + 1, ys[-1] + 1)) if len(ys) else im
 
 
-STREAKS = {'BOLT', 'LINE', 'PULSE', 'RAIL', 'PLASMA', 'COMET', 'TEAR', 'STREAK', 'TWIST'}
-LARGE = {'CRACK': 224, 'SHOCK': 176, 'RAIL': 256, 'PLASMA': 256, 'TWIST': 256, 'LINE': 256}
+STREAKS = {'BOLT', 'LINE', 'PULSE', 'RAIL', 'PLASMA', 'COMET', 'TEAR', 'STREAK', 'TWIST', 'MUZZLE'}
+LARGE = {'CRACK': 224, 'SHOCK': 176, 'RAIL': 256, 'PLASMA': 256, 'TWIST': 256, 'LINE': 256, 'MUZZLE': 128}
+# Drawn standing up with the root at the bottom; a beam runs along u, so it is laid on its side, root to the left.
+SIDEWAYS = {'MUZZLE'}
 
 
 def main() -> None:
@@ -102,6 +105,8 @@ def main() -> None:
         im = Image.open(LIB / file).convert('RGBA')
         im.thumbnail((1024, 1024), Image.LANCZOS)
         m = Image.fromarray(mask(im, False))
+        if name in SIDEWAYS:
+            m = m.rotate(-90, expand=True)
         px = LARGE.get(name, 144)
         if name in STREAKS:
             m = cut(m, 120 if name == 'LINE' else 40)

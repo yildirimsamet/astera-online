@@ -80,7 +80,7 @@ describe('v2 battle effects', () => {
     const fire = motes.filter((m) => m.art === 'BOOM');
     expect(fire.length).toBeGreaterThan(0);
     for (const m of fire) expect(m.glow).toBeLessThanOrEqual(0.15);
-    expect(motes.some((m) => m.art === 'GLINT' && m.delay <= 0.03)).toBe(true);
+    expect(motes.some((m) => m.art === 'SPIKES' && m.delay <= 0.03)).toBe(true);
     const soot = motes.filter((m) => m.art === 'SMOKE' && m.glow === 0);
     expect(soot.length).toBeGreaterThan(0);
     for (const m of soot) { expect(m.to[2]).toBeGreaterThan(m.from[2]); expect(parseInt(m.color.slice(1, 3), 16)).toBeLessThan(0x40); }
@@ -151,6 +151,46 @@ describe('v2 battle effects', () => {
   it('a hit on a building and a hurt ship draw nothing of their own (the blow already did)', () => {
     expect(motesOf(moment({ kind: 'HIT', id: 'b' }), none)).toEqual([]);
     expect(motesOf(moment({ kind: 'HURT' }), none)).toEqual([]);
+  });
+
+  // Owner 2026-12-05: aggressive, not cute. The ships were doubled; the shots and hits lose their twinkles.
+  it('no blow, shot or loss uses a soft twinkle (owner 2026-12-05: aggressive, not cute)', () => {
+    const soft: string[] = ['STAR', 'PETALS', 'GLINT'];
+    const drawn = [
+      ...SHIP_TYPES.flatMap((by) => [motesOf(moment({ kind: 'BLOW', by }), none), motesOf(moment({ kind: 'LOSS', by, from: 3 }), none)]),
+      ...DEFENSES.map((by) => motesOf(moment({ kind: 'SHOT', by, id: 'g' }), none)),
+    ];
+    for (const motes of drawn) for (const m of motes) expect(soft, m.art).not.toContain(m.art);
+  });
+
+  it('a gun blasts at its muzzle, along the shot', () => {
+    const shooters = [
+      ...['SWARM', 'SNIPER', 'HUNTER', 'LANCER', 'GUARDIAN', 'SHIELD'].map((by) => ({ by, motes: motesOf(moment({ kind: 'BLOW', by }), none) })),
+      ...['BASTION', 'HARPOON', 'THORN'].map((by) => ({ by, motes: motesOf(moment({ kind: 'SHOT', by, id: 'g' }), none) })),
+    ];
+    for (const { by, motes } of shooters) {
+      const blasts = motes.filter((m) => m.art === 'MUZZLE' && m.reach === 'BEAM' && m.life <= 0.1);
+      expect(blasts.length, by).toBeGreaterThan(0);
+      for (const m of blasts) {
+        expect(Math.hypot(m.from[0] - 10, m.from[1] - 10), by).toBeLessThan(Math.hypot(m.from[0] - 13, m.from[1] - 14));
+        expect(Math.hypot(m.to[0] - 10, m.to[1] - 10), by).toBeGreaterThan(Math.hypot(m.from[0] - 10, m.from[1] - 10));
+      }
+    }
+  });
+
+  it('a round striking metal flashes hard and throws hot sparks', () => {
+    for (const by of ['SWARM', 'SNIPER', 'HUNTER', 'LANCER', 'GUARDIAN', 'SHIELD', 'BOMBER', 'ASSASSIN']) {
+      const atTarget = motesOf(moment({ kind: 'BLOW', by }), none).filter((m) => Math.abs(m.from[0] - 13) < 0.01 && Math.abs(m.from[1] - 14) < 0.01);
+      expect(atTarget.some((m) => m.art === 'SPIKES' && m.life <= 0.12), `${by} flash`).toBe(true);
+      expect(atTarget.filter((m) => m.art === 'STREAK').length, `${by} sparks`).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it('a lost ship’s fireball matches its doubled hull', () => {
+    const biggest = (by: string) => Math.max(...motesOf(moment({ kind: 'LOSS', by, from: 3 }), none).filter((m) => m.art === 'BOOM').map((m) => m.size[1]));
+    expect(biggest('SHIELD')).toBeGreaterThan(4.5);
+    expect(biggest('SHIELD')).toBeLessThan(5.5);
+    expect(biggest('SWARM')).toBeLessThan(biggest('SHIELD') / 2);
   });
 
   it('nothing stays for ever, starts late or is drawn without a picture', () => {

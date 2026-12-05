@@ -4,6 +4,11 @@ import type { SiegeMoment } from './siegeView.js';
 
 /**
  * THE BATTLE'S EFFECTS (owner 2026-12-03, 7–8). VFX briefs: what happens in the world, the library picture, why.
+ * - GUN FIRE AND HITS (owner 2026-12-05). What happens: a gun fires (a ragged blast leaves the barrel along the shot), the
+ *   round strikes metal (a hard white spiky flash, white-hot sparks spray and fall), a heavy hit leaves a little black smoke.
+ *   Library: Space Combat Kit `muzzleflash--muzzlespit` (the muzzle blast); the sheet's existing `SPIKES` (`t-impact`) for
+ *   the flash and `STREAK` (via `shards`) for the sparks. Why: hard, jagged, directional shapes read as weapons tearing
+ *   metal; twinkles and petals read as magic.
  * - LAND: a carrier lets a ship go; it falls in on its engines and its exhaust rolls the dust outward.
  *   `whiteshockwave01` laid on the ground, `impactwhite`-like jets left out. Says: yours, here, now.
  * - Ships, each in its hull's colour (H5), from its nose: SWARM two wing guns stitch short pulses (`projectile-energy`);
@@ -13,7 +18,7 @@ import type { SiegeMoment } from './siegeView.js';
  *   (`trail01`, `slash02`, `flare01`); VORTEX a twisted field that drags at the machines (`trail06`, `twirl01`,
  *   `t-vortex-1`); EMP a discharge that crawls over the metal and a ring of it let go (`electricline01`,
  *   `circlewave02`); REPAIR a steady welding beam of nanites (`beam`, `t-heal-01`).
- * - Where a shot lands (H6): a white glint, the weapon's own mark, bits of hot metal thrown off it (`fx--transparent-flash`)
+ * - Where a shot lands (H6): a hard white flash, the weapon's own mark, bits of hot metal thrown off it (`fx--transparent-flash`)
  *   and, for the heavy ones, smoke. A ship lost bursts, and what is left of it falls burning and digs in (`fireball`).
  * - Guns: BASTION a shell with a muzzle flame (`impactflame01`); HARPOON a bolt of steel (`flare02`); MORTAR a lobbed
  *   charge (`explosionanimated`, `whiteshockwave01`); THORN a plasma lance (`laserbeam02`, `impactring01`); ARC_PYLON
@@ -62,7 +67,8 @@ const COLD: Readonly<Record<ShipType, string>> = {
 const WARM: Readonly<Record<string, string>> = { BASTION: '#ff9a3c', HARPOON: '#ffd48a', MORTAR: '#ff7a2c', THORN: '#ff5a4a', ARC_PYLON: '#ffe27a' };
 const HOSTILE = '#ff8a5a';
 /** Room a ship takes, so its blast fits it. */
-const BULK: Readonly<Record<ShipType, number>> = { SWARM: 0.8, SNIPER: 1.1, SHIELD: 1.6, BOMBER: 1.3, HUNTER: 1.2, REPAIR: 1.6, GUARDIAN: 1.6, ASSASSIN: 1.3, LANCER: 1.4, VORTEX: 1.5, EMP: 1.5 };
+// Twice the old size, as the hulls were doubled (owner 2026-12-05); a Swarm's drones half again.
+const BULK: Readonly<Record<ShipType, number>> = { SWARM: 1.2, SNIPER: 2.2, SHIELD: 3.2, BOMBER: 2.6, HUNTER: 2.4, REPAIR: 3.2, GUARDIAN: 3.2, ASSASSIN: 2.6, LANCER: 2.8, VORTEX: 3, EMP: 3 };
 
 type At = readonly [number, number, number];
 const mote = (art: FxArt, at: At, over: Partial<Mote>): Mote => ({
@@ -97,6 +103,19 @@ const shards = (at: At, color: string, count: number, reach: number, delay: numb
   });
 const glint = (at: At, size: number, delay: number, turn = 0): Mote =>
   mote('GLINT', at, { color: '#ffffff', delay, life: 0.12, size: [size, size * 0.7], turn, fade: [0, 0.4] });
+/** A gun's blast leaving the barrel: it starts at the muzzle and runs along the shot. */
+const muzzle = (gun: At, toward: At, length: number, color: string, delay: number): Mote => {
+  const d = Math.hypot(toward[0] - gun[0], toward[1] - gun[1]) || 1;
+  return mote('MUZZLE', gun, {
+    to: [gun[0] + ((toward[0] - gun[0]) / d) * length, gun[1] + ((toward[1] - gun[1]) / d) * length, gun[2]], color, delay,
+    life: 0.07, size: [length * 0.45, length * 0.55], reach: 'BEAM', play: false, glow: 1, fade: [0, 0.6],
+  });
+};
+/** A round striking metal: a hard white spiky flash and white-hot sparks. */
+const hit = (at: At, size: number, delay: number, turn: number): Mote[] => [
+  mote('SPIKES', at, { color: '#ffffff', delay, life: 0.09, size: [size * 0.7, size], turn, fade: [0, 0.5] }),
+  ...shards(at, '#ffc98a', 4, size * 1.3, delay, turn),
+];
 const puff = (at: At, size: number, delay: number): Mote =>
   mote('SMOKE', at, { to: [at[0], at[1], at[2] + 0.7], color: '#5c626c', glow: 0, heat: true, delay, life: 0.6, size: [size * 0.6, size], fade: [0.15, 0.5] });
 
@@ -113,37 +132,37 @@ function strike(by: ShipType, middle: At, b: At, color: string): Mote[] {
       ...[0, 1].flatMap((i) => {
         const gun = beside(a, i === 0 ? 0.16 : -0.16);
         return [
-          glint(gun, 0.5, i * 0.07, turn),
+          muzzle(gun, b, 0.5, color, i * 0.07),
           mote('PULSE', gun, { to: b, color, delay: i * 0.07, life: 0.12, size: [0.15, 0.15], wide: 4, reach: 'ALONG', play: false, fade: [0, 0] }),
         ];
       }),
-      spark(b, color, 1.0, 0.12, turn), glint(b, 0.55, 0.12, turn), ...shards(b, color, 3, 0.8, 0.12, turn),
+      spark(b, color, 1.0, 0.12, turn), ...hit(b, 0.55, 0.12, turn),
     ];
     case 'SNIPER': return [
-      mote('PETALS', a, { color, life: 0.14, size: [0.5, 0.9], turn, play: false, fade: [0, 0.5] }),
+      muzzle(a, b, 1.1, color, 0),
       mote('RAIL', a, { to: b, color, life: 0.3, size: [0.62, 0.12], reach: 'BEAM', play: false, fade: [0, 0.75] }),
       mote('LINE', a, { to: b, color: '#ffffff', life: 0.1, size: [0.12, 0.05], reach: 'BEAM', play: false, fade: [0, 0.5] }),
-      glint(b, 1.3, 0, 0.785), mote('PETALS', b, { color, life: 0.2, size: [0.7, 1.5], turn, spin: 2, play: false, fade: [0, 0.5] }),
-      ...shards(b, color, 5, 1.4, 0.02, turn),
+      mote('RING', b, { color, delay: 0.02, life: 0.22, size: [0.8, 1.8], turn, fade: [0, 0.45] }),
+      ...hit(b, 1.5, 0, turn),
     ];
     case 'SHIELD': return [
-      mote('SPIKES', a, { color, life: 0.14, size: [0.7, 1.1], turn, fade: [0, 0.4] }),
+      muzzle(a, b, 0.9, color, 0),
       mote('TEAR', a, { to: b, color, life: 0.2, size: [0.5, 0.5], wide: 2.2, reach: 'ALONG', play: false, fade: [0, 0] }),
       mote('RING', b, { color, delay: 0.2, life: 0.3, size: [1.1, 2.3], turn, fade: [0, 0.4] }),
-      spark(b, color, 1.6, 0.2, turn), glint(b, 0.9, 0.2, turn), ...shards(b, '#cfe6ff', 4, 1.2, 0.2, turn), puff(b, 1.1, 0.24),
+      spark(b, color, 1.6, 0.2, turn), ...hit(b, 0.9, 0.2, turn), puff(b, 1.1, 0.24),
     ];
     case 'BOMBER': return [
       mote('COMET', a, { to: b, color, life: 0.26, lob: 1.1, size: [0.46, 0.5], wide: 2.1, reach: 'ALONG', play: false, fade: [0, 0] }),
-      glint(b, 1.5, 0.25, turn), ...boom(b, 2.6, 0.26),
+      ...hit(b, 1.5, 0.25, turn), ...boom(b, 2.6, 0.26),
       mote('SHOCK', [b[0], b[1], 0.1], { ground: true, color: '#ffcf94', delay: 0.27, life: 0.3, size: [0.8, 3.2], turn, play: false, fade: [0, 0.6] }),
-      dust(b, 2.6, 0.27, '#8f95a0'), ...shards(b, '#ffd08a', 6, 1.7, 0.27, turn), puff(b, 1.5, 0.45),
+      dust(b, 2.6, 0.27, '#8f95a0'), puff(b, 1.5, 0.45),
       mote('SCORCH', [b[0], b[1], 0.07], { ground: true, color: '#1c1410', glow: 0, delay: 0.3, life: 3.2, size: [1.8, 1.8], turn, play: false, fade: [0.02, 0.5] }),
     ];
     case 'ASSASSIN': return [
       mote('TEAR', a, { to: b, color, life: 0.1, size: [0.3, 0.3], wide: 5, reach: 'ALONG', play: false, fade: [0, 0] }),
       mote('SLASH', b, { color, delay: 0.07, life: 0.2, size: [1.2, 2.0], turn: turn + 0.8, play: false, fade: [0, 0.5] }),
       mote('CRESCENT', b, { color: '#ffffff', delay: 0.1, life: 0.18, size: [1.7, 2.3], turn, spin: 7, play: false, fade: [0, 0.6] }),
-      glint(b, 0.9, 0.1, turn), ...shards(b, color, 4, 1.2, 0.1, turn),
+      ...hit(b, 0.9, 0.1, turn),
     ];
     case 'VORTEX': return [
       mote('TWIRL', a, { color, life: 0.26, size: [0.9, 0.3], turn, spin: 14, play: false, fade: [0, 0.4] }),
@@ -157,25 +176,26 @@ function strike(by: ShipType, middle: At, b: At, color: string): Mote[] {
       mote('ELECTRIC', beside(a, 0.12), { to: b, color: '#ffffff', delay: 0.05, life: 0.2, size: [0.6, 0.6], reach: 'BEAM', fade: [0, 0.3] }),
       mote('BURST', b, { color, delay: 0.05, life: 0.42, size: [0.8, 2.9], turn, fade: [0, 0.4] }),
       mote('ELECTRIC', b, { color, delay: 0.1, life: 0.34, size: [2.2, 2.2], turn, fade: [0, 0.3] }),
-      glint(b, 1.0, 0.04, turn), ...shards(b, color, 4, 1.3, 0.08, turn),
+      ...hit(b, 1.0, 0.04, turn),
     ];
     case 'HUNTER': return [
+      muzzle(a, b, 0.8, color, 0),
       mote('BOLT', a, { to: b, color, life: 0.14, size: [0.3, 0.3], wide: 3.4, reach: 'ALONG', play: false, fade: [0, 0] }),
-      mote('STAR', b, { color, delay: 0.14, life: 0.18, size: [1.1, 0.35], turn, play: false, fade: [0, 0.5] }),
-      spark(b, color, 1.1, 0.14, turn), glint(b, 0.7, 0.14, turn), ...shards(b, color, 3, 1.0, 0.14, turn),
+      spark(b, color, 1.1, 0.14, turn), ...hit(b, 1.1, 0.14, turn),
     ];
     case 'GUARDIAN': return [
+      muzzle(a, b, 0.8, color, 0),
       mote('PULSE', a, { to: b, color, life: 0.18, size: [0.32, 0.32], wide: 2.6, reach: 'ALONG', play: false, fade: [0, 0] }),
       mote('RING', b, { color, delay: 0.18, life: 0.28, size: [0.9, 1.9], turn, fade: [0, 0.4] }),
       mote('SPIKES', b, { color, delay: 0.18, life: 0.2, size: [0.8, 1.3], turn, fade: [0, 0.4] }),
-      glint(b, 0.75, 0.18, turn), ...shards(b, '#c8fff3', 3, 0.9, 0.18, turn),
+      ...hit(b, 0.75, 0.18, turn),
     ];
     case 'LANCER': return [
+      muzzle(a, b, 1.0, color, 0),
       mote('RAIL', a, { to: b, color, life: 0.28, size: [0.5, 0.1], reach: 'BEAM', play: false, fade: [0, 0.7] }),
       mote('LINE', a, { to: b, color: '#ffffff', life: 0.12, size: [0.14, 0.06], reach: 'BEAM', play: false, fade: [0, 0.5] }),
-      mote('STAR', b, { color, life: 0.22, size: [1.5, 0.5], turn, play: false, fade: [0, 0.5] }),
       mote('RING', b, { color, delay: 0.02, life: 0.3, size: [0.9, 2.2], turn, fade: [0, 0.45] }),
-      glint(b, 1.2, 0, turn), ...shards(b, color, 5, 1.5, 0.02, turn),
+      ...hit(b, 1.5, 0, turn),
     ];
     case 'REPAIR': return [spark(b, color, 0.8, 0, turn)];
   }
@@ -187,8 +207,9 @@ function shot(by: string | undefined, a: At, b: At): Mote[] {
   const turn = turnOf(b[0], b[1]);
   switch (by) {
     case 'HARPOON': return [
+      muzzle(a, b, 1.2, color, 0),
       mote('BLADE', a, { to: b, color, life: 0.13, size: [0.16, 0.16], wide: 6, reach: 'ALONG', play: false, fade: [0, 0] }),
-      mote('STAR', b, { color, delay: 0.13, life: 0.16, size: [0.9, 0.25], turn, play: false, fade: [0, 0.5] }),
+      ...hit(b, 0.9, 0.13, turn),
     ];
     case 'MORTAR': return [
       mote('FLAME', a, { color, life: 0.22, size: [1.2, 1.6], turn }),
@@ -196,6 +217,7 @@ function shot(by: string | undefined, a: At, b: At): Mote[] {
       ...boom(b, 3.4, 0.34), dust(b, 4, 0.34, '#9a9088'),
     ];
     case 'THORN': return [
+      muzzle(a, b, 0.7, color, 0),
       mote('BOLT', a, { to: b, color, life: 0.17, size: [0.55, 0.55], wide: 3, reach: 'ALONG', play: false, fade: [0, 0] }),
       mote('RING', b, { color, delay: 0.17, life: 0.28, size: [1.2, 2.4], turn, fade: [0, 0.4] }),
       mote('FLAME', b, { color, delay: 0.17, life: 0.3, size: [1.4, 2.0], turn }),
@@ -205,6 +227,7 @@ function shot(by: string | undefined, a: At, b: At): Mote[] {
       mote('ELECTRIC', b, { color, life: 0.26, size: [1.6, 1.6], turn, fade: [0, 0.3] }),
     ];
     default: return [
+      muzzle(a, b, 0.9, color, 0),
       mote('FLAME', a, { color, life: 0.18, size: [0.9, 1.3], turn }),
       mote('BOLT', a, { to: b, color, life: 0.13, size: [0.36, 0.36], wide: 2.6, reach: 'ALONG', play: false, fade: [0, 0] }),
       spark(b, color, 1.3, 0.13, turn),
@@ -240,8 +263,8 @@ export function motesOf(m: SiegeMoment, place: (idx: number) => { x: number; y: 
     ];
     case 'OUT': return [dust([x0, y0, 0], bulk * 1.6, 0, '#b09a8c'), mote('RING', [x0, y0, 0.1], { ground: true, color: HOSTILE, life: 0.3, size: [bulk * 0.7, bulk * 1.7], turn, fade: [0, 0.5] })];
     case 'LOSS': return [
-      glint([x0, y0, SHIP_H], bulk * 1.4, 0, turn),
-      ...boom([x0, y0, SHIP_H], bulk * 2.2, 0.02),
+      mote('SPIKES', [x0, y0, SHIP_H], { color: '#ffffff', delay: 0, life: 0.1, size: [bulk * 1.1, bulk * 1.6], turn, fade: [0, 0.5] }),
+      ...boom([x0, y0, SHIP_H], bulk * 1.6, 0.02),
       ...shards([x0, y0, SHIP_H], '#ffd9a0', 7, bulk * 1.5, 0.03, turn),
       // What is left of it falls burning and digs in.
       mote('COMET', [x0, y0, SHIP_H], {
