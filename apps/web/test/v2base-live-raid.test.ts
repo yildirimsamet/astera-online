@@ -6,7 +6,7 @@ import {
 } from '@astera/rules/siege2d';
 import { battleViewSchema, scoutViewSchema } from '../src/api/v2Schemas.js';
 import {
-  advanceLive, beginBattle, dropAt, endBattle, scoutSession, selectShip, takeOutbox, trayOf, type LiveRaid,
+  advanceLive, beginBattle, drawnAt, dropAt, endBattle, scoutSession, selectShip, takeOutbox, trayOf, type LiveRaid,
 } from '../src/v2base/liveRaid.js';
 import { incomingSprites } from '../src/v2base/siegeView.js';
 
@@ -158,3 +158,73 @@ describe('v2 live raid wire', () => {
   });
 });
 
+describe('smooth motion between battle steps (owner 2026-12-05)', () => {
+  /** A live battle with one ship dropped, run `ms` of real time; the ship is `idx` 0. */
+  function flying(ms: number): { s: LiveRaid; xs: number[] } {
+    const s = scouted();
+    selectShip(s, 'SWARM');
+    dropAt(s, free().x, free().y);
+    battle(s);
+    const xs: number[] = [];
+    // Each step's engine x of unit 0, in order (the step ends where `before` took the last).
+    advanceLive(s, 100);
+    xs.push(s.siege!.units[0]!.x);
+    for (let i = 0; i < 3; i++) { advanceLive(s, 1000 / 30); xs.push(s.siege!.units[0]!.x); }
+    advanceLive(s, ms);
+    return { s, xs };
+  }
+
+  it('remembers where every unit stood before each step', () => {
+    const s = scouted();
+    selectShip(s, 'SWARM');
+    dropAt(s, free().x, free().y);
+    battle(s);
+    advanceLive(s, 100);
+    const unit = s.siege!.units[0]!;
+    const now = { x: unit.x, y: unit.y };
+    advanceLive(s, 1000 / 30);
+    expect(s.before.get(0)).toEqual(now);
+  });
+
+  it('draws halfway between the last two engine positions at half a step', () => {
+    const s = scouted();
+    selectShip(s, 'SWARM');
+    dropAt(s, free().x, free().y);
+    battle(s);
+    advanceLive(s, 200);
+    advanceLive(s, 1000 / 30 + 1000 / 60);
+    const u = s.siege!.units[0]!;
+    const was = s.before.get(0)!;
+    expect(s.carry).toBeCloseTo(500, 6);
+    const at = drawnAt(s, u);
+    expect(at.x).toBeCloseTo((was.x + u.x) / 2, 9);
+    expect(at.y).toBeCloseTo((was.y + u.y) / 2, 9);
+    expect(at.x === u.x && at.y === u.y).toBe(false);
+  });
+
+  it('draws the previous position when the step has just happened, and the engine one when it is due', () => {
+    const { s } = flying(0);
+    const u = s.siege!.units[0]!;
+    const was = s.before.get(0)!;
+    s.carry = 0;
+    expect(drawnAt(s, u)).toEqual(was);
+    s.carry = 1000;
+    expect(drawnAt(s, u)).toEqual({ x: u.x, y: u.y });
+    s.carry = 99_000;
+    expect(drawnAt(s, u)).toEqual({ x: u.x, y: u.y });
+    s.carry = -5;
+    expect(drawnAt(s, u)).toEqual(was);
+  });
+
+  it('a unit with no past (it has just landed) is drawn where it is', () => {
+    const s = scouted();
+    expect(drawnAt(s, { idx: 99, x: 3, y: 4 })).toEqual({ x: 3, y: 4 });
+    s.before.set(5, { x: 0, y: 0 });
+    s.carry = 0;
+    expect(drawnAt(s, { idx: 6, x: 3, y: 4 })).toEqual({ x: 3, y: 4 });
+  });
+
+  it('is empty before any step', () => {
+    expect(scouted().before.size).toBe(0);
+  });
+});

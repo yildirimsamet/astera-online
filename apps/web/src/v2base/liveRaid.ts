@@ -39,6 +39,8 @@ export interface LiveRaid {
   silenced: boolean;
   /** Elapsed time not yet turned into ticks, in ms × 30. */
   carry: number;
+  /** Where each unit stood before the last step, so the picture can run a step behind and blend (`drawnAt`). */
+  before: Map<number, { x: number; y: number }>;
 }
 
 /** At most a second of catch-up per call, so a stalled tab does not freeze the page on return. */
@@ -56,7 +58,7 @@ export function scoutSession(input: {
   return {
     raidId: input.raidId, phase: 'SCOUT', layout: input.layout, mask: deployMask(input.layout), fleet: input.fleet.map((f) => ({ ...f })),
     capsules: { ...input.capsules },
-    siege: null, drops: [], sent: 0, selected: null, selectedCapsule: null, carry: 0, offer: input.offer ?? null, loot: null, hold: input.hold ?? null, silenced: input.silenced ?? false,
+    siege: null, drops: [], sent: 0, selected: null, selectedCapsule: null, carry: 0, before: new Map(), offer: input.offer ?? null, loot: null, hold: input.hold ?? null, silenced: input.silenced ?? false,
   };
 }
 
@@ -171,12 +173,23 @@ export function advanceLive(s: LiveRaid, ms: number): number {
   s.carry += ms * 30;
   let steps = 0;
   while (s.carry >= 1000 && steps < MAX_STEPS_PER_CALL && !ended(siege)) {
+    for (const u of siege.units) if (u.alive) s.before.set(u.idx, { x: u.x, y: u.y });
     stepSiege(siege);
     s.carry -= 1000;
     steps++;
   }
   if (steps === MAX_STEPS_PER_CALL) s.carry = 0;
   return steps;
+}
+
+/**
+ * Where to draw a unit: the battle steps 30 times a second, so the picture runs one step behind and blends the last two
+ * positions by how far into the next step the clock is. A unit with no past is drawn where it is.
+ */
+export function drawnAt(s: LiveRaid, u: { idx: number; x: number; y: number }): { x: number; y: number } {
+  const was = s.before.get(u.idx) ?? u;
+  const k = Math.min(1, Math.max(0, s.carry / 1000));
+  return { x: was.x + (u.x - was.x) * k, y: was.y + (u.y - was.y) * k };
 }
 
 /** Read through a call: a step can end the battle, which a narrowed property would hide. */

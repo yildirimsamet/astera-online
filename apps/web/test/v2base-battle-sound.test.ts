@@ -1,0 +1,121 @@
+import { describe, expect, it } from 'vitest';
+import { SHIP_TYPES } from '@astera/rules/base2d';
+import { battleCues } from '../src/v2base/battleSound.js';
+import type { SiegeMoment } from '../src/v2base/siegeView.js';
+
+/**
+ * WHAT SOUNDS WHEN IN THE RAID (owner 2026-12-05): each weapon has its own report, metal rings when struck, ships burst,
+ * buildings collapse, and the mix stays readable: one voice per cue and four per frame, the biggest first.
+ */
+const at = { x0: 20, y0: 20, x1: 22, y1: 22 };
+const moment = (over: Partial<SiegeMoment>): SiegeMoment => ({ kind: 'BLOW', by: 'SWARM', from: 0, ...at, ...over });
+const only = (m: SiegeMoment) => battleCues([m]);
+/** The first thing `battleCues` says about one moment. */
+const one = (m: SiegeMoment) => { const [first] = only(m); return first; };
+const near = (rate: number | undefined, base: number): void => {
+  expect(rate).toBeGreaterThanOrEqual(base * 0.94 - 1e-9);
+  expect(rate).toBeLessThanOrEqual(base * 1.06 + 1e-9);
+};
+
+describe('what each moment sounds like', () => {
+  it('light ships blast with a light gun, heavy ones with a heavy gun, bombers with a blast, EMPs with a zap', () => {
+    for (const by of ['SWARM', 'HUNTER', 'ASSASSIN', 'GUARDIAN']) expect(one(moment({ by }))?.cue, by).toBe('gunLight');
+    for (const by of ['SNIPER', 'LANCER', 'SHIELD']) expect(one(moment({ by }))?.cue, by).toBe('gunHeavy');
+    expect(one(moment({ by: 'BOMBER' }))?.cue).toBe('blast');
+    for (const by of ['EMP', 'VORTEX']) expect(one(moment({ by }))?.cue, by).toBe('zap');
+  });
+
+  it('a repairer makes no battle sound, and every other ship type has one', () => {
+    expect(only(moment({ by: 'REPAIR' }))).toEqual([]);
+    for (const by of SHIP_TYPES.filter((s) => s !== 'REPAIR')) expect(only(moment({ by })), by).toHaveLength(1);
+  });
+
+  it('each defence fires its own report', () => {
+    for (const by of ['BASTION', 'HARPOON']) expect(one(moment({ kind: 'SHOT', by }))?.cue, by).toBe('gunHeavy');
+    expect(one(moment({ kind: 'SHOT', by: 'THORN' }))?.cue).toBe('beam');
+    expect(one(moment({ kind: 'SHOT', by: 'ARC_PYLON' }))?.cue).toBe('zap');
+    expect(one(moment({ kind: 'SHOT', by: 'SOMETHING_NEW' }))?.cue).toBe('gunHeavy');
+  });
+
+  it('the mortar thumps lower than the other heavy guns', () => {
+    const mortar = one(moment({ kind: 'SHOT', by: 'MORTAR' }));
+    expect(mortar?.cue).toBe('gunHeavy');
+    near(mortar?.rate, 0.8);
+    near(one(moment({ kind: 'SHOT', by: 'BASTION' }))?.rate, 1);
+  });
+
+  it('a struck building rings, a broken shield-wall crunches, a trap bursts, a lost ship booms', () => {
+    expect(one(moment({ kind: 'HIT', by: 'ALLOY_STORAGE' }))).toMatchObject({ cue: 'hitMetal', gain: 0.6 });
+    expect(one(moment({ kind: 'BREAK' }))?.cue).toBe('crunch');
+    expect(one(moment({ kind: 'TRAP', by: 'EMP_TRAP' }))?.cue).toBe('zap');
+    for (const by of ['PLASMA_MINE', 'PULSE_SPRING']) expect(one(moment({ kind: 'TRAP', by }))?.cue, by).toBe('blast');
+    expect(one(moment({ kind: 'LOSS' }))?.cue).toBe('boomShip');
+  });
+
+  it('a falling building collapses heavily, the command centre loudest and deepest', () => {
+    const cc = one(moment({ kind: 'FALL', by: 'COMMAND_CENTER' }));
+    const other = one(moment({ kind: 'FALL', by: 'ALLOY_STORAGE' }));
+    expect(cc).toMatchObject({ cue: 'boomBig', gain: 1 });
+    near(cc?.rate, 0.85);
+    expect(other).toMatchObject({ cue: 'boomBig', gain: 0.8 });
+    near(other?.rate, 1);
+  });
+
+  it('healing, hurting, landing and leaving make no battle sound', () => {
+    for (const kind of ['HEAL', 'HURT', 'LAND', 'OUT'] as const) expect(only(moment({ kind })), kind).toEqual([]);
+  });
+});
+
+describe('where and how it sounds', () => {
+  it('pans by screen position: right of centre to the right, left to the left, never past 0.7', () => {
+    expect(one(moment({ x0: 40, y0: 2 }))!.pan).toBeGreaterThan(0);
+    expect(one(moment({ x0: 2, y0: 40 }))!.pan).toBeLessThan(0);
+    expect(one(moment({ x0: 20, y0: 20 }))!.pan).toBeCloseTo(0, 9);
+    expect(one(moment({ x0: 38, y0: 2 }))!.pan).toBeCloseTo(0.7 * (36 / 42), 9);
+    expect(one(moment({ x0: 90, y0: 0 }))!.pan).toBe(0.7);
+    expect(one(moment({ x0: 0, y0: 90 }))!.pan).toBe(-0.7);
+  });
+
+  it('spreads the rate a little, the same way for the same place, within 6 % of the base', () => {
+    const a = one(moment({ x0: 5, y0: 9 }))!;
+    expect(one(moment({ x0: 5, y0: 9 }))!.rate).toBe(a.rate);
+    near(a.rate, 1);
+    const rates = new Set<number>();
+    for (let x = 0; x < 30; x++) { const r = one(moment({ x0: x, y0: 3 }))!.rate; near(r, 1); rates.add(r); }
+    expect(rates.size).toBeGreaterThan(10);
+  });
+});
+
+describe('a frame of many moments', () => {
+  it('speaks one voice per cue, the loudest', () => {
+    const cues = battleCues([
+      moment({ by: 'SWARM', from: 0 }), moment({ by: 'HUNTER', from: 1 }), moment({ by: 'ASSASSIN', from: 2 }),
+      moment({ kind: 'FALL', by: 'ALLOY_STORAGE', x0: 4, y0: 4 }), moment({ kind: 'FALL', by: 'COMMAND_CENTER', x0: 30, y0: 30 }),
+    ]);
+    expect(cues.map((c) => c.cue)).toEqual(['boomBig', 'gunLight']);
+    expect(cues[0]).toMatchObject({ gain: 1 });
+    expect(cues[0]!.pan).toBeCloseTo(0, 9);
+  });
+
+  it('keeps at most four, the biggest first', () => {
+    const cues = battleCues([
+      moment({ by: 'SWARM' }), moment({ kind: 'HIT', by: 'ALLOY_STORAGE' }), moment({ kind: 'SHOT', by: 'THORN' }),
+      moment({ kind: 'SHOT', by: 'BASTION' }), moment({ kind: 'BREAK' }), moment({ kind: 'LOSS' }),
+      moment({ kind: 'TRAP', by: 'EMP_TRAP' }), moment({ by: 'BOMBER' }), moment({ kind: 'FALL', by: 'ALLOY_STORAGE' }),
+    ]);
+    expect(cues.map((c) => c.cue)).toEqual(['boomBig', 'boomShip', 'zap', 'blast']);
+  });
+
+  it('orders every cue by the full priority', () => {
+    const cues = battleCues([
+      moment({ kind: 'HIT', by: 'ALLOY_STORAGE' }), moment({ by: 'SWARM' }), moment({ kind: 'SHOT', by: 'THORN' }),
+      moment({ kind: 'SHOT', by: 'BASTION' }),
+    ]);
+    expect(cues.map((c) => c.cue)).toEqual(['gunHeavy', 'beam', 'gunLight', 'hitMetal']);
+  });
+
+  it('is silent for nothing, or for only moments that make no sound', () => {
+    expect(battleCues([])).toEqual([]);
+    expect(battleCues([moment({ kind: 'HEAL' }), moment({ by: 'REPAIR' })])).toEqual([]);
+  });
+});

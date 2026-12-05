@@ -1,0 +1,60 @@
+import type { BattleCue } from '../lib/sound.js';
+import type { SiegeMoment } from './siegeView.js';
+
+/**
+ * WHAT SOUNDS WHEN IN THE RAID (owner 2026-12-05: "agresif futuristik sci-fi", not cute). VFX-style brief:
+ * - What happens: each weapon fires with its own report (light blasters crack, heavy guns thump, lasers hiss, EMPs
+ *   crackle), metal rings when struck, ships burst, buildings collapse in a heavy blast, the cargo rocket roars.
+ * - Library: Space Combat Kit audio (VSX Games, licence confirmed by the owner 2026-11-12, already credited for its art),
+ *   cut and levelled by `tools/v2-battle-audio.mjs` into `public/assets/audio/battle/`.
+ * - Why: the ear tells who is firing and what just died even when the eye is on another part of the field.
+ */
+export interface BattleSound { cue: BattleCue; gain: number; pan: number; rate: number }
+
+/** Loudest first: when a frame is crowded the big sounds stay and the small ones go. */
+const PRIORITY: readonly BattleCue[] = ['boomBig', 'boomShip', 'zap', 'blast', 'crunch', 'gunHeavy', 'beam', 'gunLight', 'hitMetal'];
+/** At most this many voices from one frame. */
+const MOST = 4;
+
+const LIGHT = new Set(['SWARM', 'HUNTER', 'ASSASSIN', 'GUARDIAN']);
+const HEAVY = new Set(['SNIPER', 'LANCER', 'SHIELD']);
+
+/** What a moment sounds like, before the place spreads it: null for a moment that is silent. */
+function soundOf(m: SiegeMoment): { cue: BattleCue; gain: number; rate: number } | null {
+  switch (m.kind) {
+    case 'BLOW':
+      if (m.by !== undefined && LIGHT.has(m.by)) return { cue: 'gunLight', gain: 1, rate: 1 };
+      if (m.by !== undefined && HEAVY.has(m.by)) return { cue: 'gunHeavy', gain: 1, rate: 1 };
+      if (m.by === 'BOMBER') return { cue: 'blast', gain: 1, rate: 1 };
+      if (m.by === 'EMP' || m.by === 'VORTEX') return { cue: 'zap', gain: 1, rate: 1 };
+      return null;
+    case 'SHOT':
+      if (m.by === 'THORN') return { cue: 'beam', gain: 1, rate: 1 };
+      if (m.by === 'ARC_PYLON') return { cue: 'zap', gain: 1, rate: 1 };
+      return { cue: 'gunHeavy', gain: 1, rate: m.by === 'MORTAR' ? 0.8 : 1 };
+    case 'HIT': return { cue: 'hitMetal', gain: 0.6, rate: 1 };
+    case 'BREAK': return { cue: 'crunch', gain: 1, rate: 1 };
+    case 'TRAP': return { cue: m.by === 'EMP_TRAP' ? 'zap' : 'blast', gain: 1, rate: 1 };
+    case 'LOSS': return { cue: 'boomShip', gain: 1, rate: 1 };
+    case 'FALL': return m.by === 'COMMAND_CENTER' ? { cue: 'boomBig', gain: 1, rate: 0.85 } : { cue: 'boomBig', gain: 0.8, rate: 1 };
+    case 'HEAL': case 'HURT': case 'LAND': case 'OUT': return null;
+  }
+}
+
+const frac = (v: number): number => v - Math.floor(v);
+
+/** The sounds of one frame's moments: one per cue (the loudest), four at most, the biggest first. */
+export function battleCues(moments: readonly SiegeMoment[]): BattleSound[] {
+  const loudest = new Map<BattleCue, BattleSound>();
+  for (const m of moments) {
+    const sound = soundOf(m);
+    if (!sound) continue;
+    const kept = loudest.get(sound.cue);
+    if (kept && kept.gain >= sound.gain) continue;
+    // The screen is iso: x grows with x − y. The rate is spread by place, so repeats do not sound identical.
+    const pan = Math.min(0.7, Math.max(-0.7, ((m.x0 - m.y0) / 42) * 0.7));
+    const rate = sound.rate * (0.94 + 0.12 * frac(Math.sin(m.x0 * 12.9898 + m.y0 * 78.233) * 43758.5453));
+    loudest.set(sound.cue, { cue: sound.cue, gain: sound.gain, pan, rate });
+  }
+  return PRIORITY.flatMap((cue) => { const sound = loudest.get(cue); return sound ? [sound] : []; }).slice(0, MOST);
+}

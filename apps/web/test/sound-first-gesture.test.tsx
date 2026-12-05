@@ -107,3 +107,32 @@ describe('a cue cut short', () => {
     expect(gain.linearRampToValueAtTime).toHaveBeenCalledWith(0, 1);
   });
 });
+
+describe('the battle cues and their rate', () => {
+  it('fetches a battle cue from its own folder', async () => {
+    const fetched = vi.fn(() => Promise.resolve(new Response(null, { status: 404 })));
+    vi.stubGlobal('fetch', fetched);
+    renderHook(() => { useSoundEffects(); });
+    fireEvent.pointerDown(document.body);
+    await settle();
+    const urls = fetched.mock.calls.map((call) => String((call as unknown[])[0]));
+    for (const cue of ['gunLight', 'gunHeavy', 'beam', 'zap', 'hitMetal', 'crunch', 'blast', 'boomShip', 'boomBig', 'rocketBurn']) {
+      expect(urls).toContain(`/assets/audio/battle/${cue}.mp3`);
+    }
+    expect(urls).toContain('/assets/audio/premium/tap-v1.mp3');
+  });
+
+  it('plays a cue at the asked rate, held between half and double speed', async () => {
+    renderHook(() => { useSoundEffects(); });
+    fireEvent.pointerDown(document.body);
+    await settle();
+    playSound('weld', { rate: 0.8 });
+    expect(started[0]?.playbackRate.value).toBe(0.8);
+    playSound('warp', { rate: 9 });
+    expect(started[1]?.playbackRate.value).toBe(2);
+    playSound('claim', { rate: 0.01 });
+    expect(started[2]?.playbackRate.value).toBe(0.5);
+    playSound('crate');
+    expect(started[3]?.playbackRate.value).toBe(1);
+  });
+});

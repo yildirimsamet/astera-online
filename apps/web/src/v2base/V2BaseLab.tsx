@@ -1,4 +1,6 @@
 import { Suspense, useEffect, useMemo, useState } from 'react';
+import { GameButton } from '../game-ui/index.js';
+import { BATTLE_CUES, INTERFACE_CUES, playSound, useSoundEffects, type SoundCue } from '../lib/sound.js';
 import { SHIP_TYPES, cargoHold, layoutOf, starterBase, type LootTable } from '@astera/rules/base2d';
 import { sampleKm5Base, sampleKm5Garrisons, sampleShips } from '@astera/rules/siege2d';
 import { BaseScene } from './BaseScene.js';
@@ -15,10 +17,11 @@ import './v2base.css';
  * `?v2base=1` (DEV): the 3D base scene on the starter base or a sample KM 5 base (step 4.2);
  * `&practice=1`: the practice raid on the pirate outpost, `&practice=km5` a whole fleet on the sample base: a siege
  * without a raid's waits. On the scene: `&rocket=land|lift` plays the cargo rocket's landing or liftoff on the sample
- * base's pad 3.5 s after load, `&fleet=arrive` makes 6 parked ships fly in then (the sample has no pad: the command centre's footprint stands in for a hangar).
+ * base's pad 3.5 s after load, `&sounds=1` a page of buttons that play every cue (the sound room), `&fleet=arrive` makes 6 parked ships fly in then (the sample has no pad: the command centre's footprint stands in for a hangar).
  */
 export function V2BaseLab() {
   const practice = new URLSearchParams(window.location.search).get('practice');
+  if (new URLSearchParams(window.location.search).get('sounds') === '1') return <SoundRoom />;
   if (practice === '1') return <PracticeRaidScreen onDone={() => undefined} />;
   if (practice === 'km5') return <PracticeRaidScreen session={km5Raid} onDone={() => undefined} />;
   return <SceneLab />;
@@ -68,6 +71,25 @@ function SceneLab() {
       <div data-testid="v2base-pick" style={{ position: 'fixed', left: 8, top: 8, color: '#cfe', font: '12px sans-serif' }}>
         <button type="button" onClick={() => { setSample(sample === 'km5' ? 'starter' : 'km5'); }}>{sample}</button> {picked}
       </div>
+    </div>
+  );
+}
+
+/** The sound room: one button per cue, the raid's own first, so the owner can listen and say which still sound cute. */
+function SoundRoom() {
+  useSoundEffects();
+  const group = (title: string, cues: readonly SoundCue[]) => (
+    <section>
+      <h2 style={{ margin: '12px 0 6px', fontSize: 14 }}>{title}</h2>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 6 }}>
+        {cues.map((cue) => <GameButton key={cue} tone="steel" onPress={() => { playSound(cue, { gain: 1 }); }}>{cue}</GameButton>)}
+      </div>
+    </section>
+  );
+  return (
+    <div data-testid="sound-room" style={{ position: 'fixed', inset: 0, overflow: 'auto', padding: 12, background: '#0b0f14', color: '#e6edf3' }}>
+      {group('Savaş', BATTLE_CUES)}
+      {group('Arayüz', INTERFACE_CUES)}
     </div>
   );
 }

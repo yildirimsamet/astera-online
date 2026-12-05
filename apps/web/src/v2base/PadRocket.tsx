@@ -1,6 +1,7 @@
 import { useFrame } from '@react-three/fiber';
 import { useRef } from 'react';
 import { GRID } from '@astera/rules/base2d';
+import { playSound } from '../lib/sound.js';
 import type { SceneItem } from './baseView.js';
 import { ROCKET_H, descentAt, liftoffAt } from './rocket.js';
 import { hideRocket, poseRocket, useRocketLook } from './rocketLook.js';
@@ -24,7 +25,7 @@ export function PadRocket({ pad, home }: { pad: SceneItem | null; home: RocketHo
   const scale = pad ? (PAD_TALL * pad.size) / ROCKET_H : 1;
   const look = useRocketLook(scale);
   const fx = useRef<FxHandle>(null);
-  const st = useRef<{ seen: RocketHome['kind'] | null; clock: number; move: Move | null; touched: boolean }>({ seen: null, clock: 0, move: null, touched: false });
+  const st = useRef<{ seen: RocketHome['kind'] | null; clock: number; move: Move | null; touched: boolean; burned: boolean }>({ seen: null, clock: 0, move: null, touched: false, burned: false });
   useFrame(({ clock }, delta) => {
     const s = st.current;
     s.clock += Math.min(delta, 0.1);
@@ -32,8 +33,8 @@ export function PadRocket({ pad, home }: { pad: SceneItem | null; home: RocketHo
     if (!pad || home.kind === 'NO_PAD') { hideRocket(look); s.seen = home.kind; return; }
     if (home.kind !== s.seen) {
       if (s.seen !== null && s.seen !== 'NO_PAD') {
-        if (home.kind === 'HOME') { s.move = { kind: 'LAND', start: s.clock }; s.touched = false; }
-        else if (s.seen === 'HOME') { s.move = { kind: 'LIFT', start: s.clock }; fx.current?.spawn(rocketMotes('LIFTOFF', pad.wx + HALF, pad.wz + HALF)); }
+        if (home.kind === 'HOME') { s.move = { kind: 'LAND', start: s.clock }; s.touched = false; s.burned = false; }
+        else if (s.seen === 'HOME') { s.move = { kind: 'LIFT', start: s.clock }; playSound('rocketBurn', { seconds: 3.2 }); fx.current?.spawn(rocketMotes('LIFTOFF', pad.wx + HALF, pad.wz + HALF)); }
       }
       s.seen = home.kind;
     }
@@ -48,8 +49,9 @@ export function PadRocket({ pad, home }: { pad: SceneItem | null; home: RocketHo
     const t = s.clock - m.start;
     if (m.kind === 'LAND') {
       const d = descentAt(t);
+      if (d.burn && !s.burned) { s.burned = true; playSound('rocketBurn', { seconds: 2.4 }); }
       poseRocket(look, scale, at, PAD_TOP, { h: d.h * k, legs: d.legs, burn: d.burn }, 2.6, clock.elapsedTime);
-      if (d.landed && !s.touched) { s.touched = true; fx.current?.spawn(rocketMotes('TOUCHDOWN', pad.wx + HALF, pad.wz + HALF)); }
+      if (d.landed && !s.touched) { s.touched = true; playSound('crunch', { gain: 0.8 }); fx.current?.spawn(rocketMotes('TOUCHDOWN', pad.wx + HALF, pad.wz + HALF)); }
       if (d.landed && t > 1.5) s.move = null;
     } else {
       const u = liftoffAt(t);

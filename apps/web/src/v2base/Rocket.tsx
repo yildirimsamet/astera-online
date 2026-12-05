@@ -3,6 +3,7 @@ import { useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { GRID, lootTaken, type ResourceAmounts, type StoredResource } from '@astera/rules/base2d';
 import { siegeResult, splitCommands } from '@astera/rules/siege2d';
+import { playSound } from '../lib/sound.js';
 import { RESOURCE_ART } from '../ui/assets.js';
 import type { LiveRaid } from './liveRaid.js';
 import { PLATE, ROCKET_H, SCALE, descentAt, iconAt, liftoffAt, liftoffDue, lootGrowth, rocketSpot } from './rocket.js';
@@ -47,7 +48,7 @@ export function Rocket({ live, speed = 1, spawn }: { live: LiveRaid; speed?: num
   useLayoutEffect(() => () => { for (const o of built.owned) o.dispose(); }, [built]);
 
   const state = useRef({
-    clock: 0, started: null as number | null, liftStart: null as number | null, touched: false, spot: { x: 0, y: 0 },
+    clock: 0, started: null as number | null, liftStart: null as number | null, touched: false, burned: false, spot: { x: 0, y: 0 },
     tick: -1, last: NONE, sent: new Map<string, number>(), flights: new Map<number, Flight & { resource: StoredResource }>(),
   });
 
@@ -58,7 +59,7 @@ export function Rocket({ live, speed = 1, spawn }: { live: LiveRaid; speed?: num
     const siege = live.siege;
     const first = splitCommands(live.drops).ships[0];
     if (!siege || !first) {
-      Object.assign(st, { started: null, liftStart: null, touched: false, tick: -1, last: NONE });
+      Object.assign(st, { started: null, liftStart: null, touched: false, burned: false, tick: -1, last: NONE });
       st.flights.clear();
       hideRocket(look);
       for (const s of [...sprites, ...plates]) s.visible = false;
@@ -72,12 +73,15 @@ export function Rocket({ live, speed = 1, spawn }: { live: LiveRaid; speed?: num
 
     const sinceDrop = st.clock - st.started;
     const down = descentAt(sinceDrop);
+    if (down.burn && !st.burned) { st.burned = true; playSound('rocketBurn', { seconds: 2.4 }); }
     if (down.landed && !st.touched) {
       st.touched = true;
+      playSound('crunch', { gain: 0.8 });
       spawn(rocketMotes('TOUCHDOWN', st.spot.x, st.spot.y));
     }
     if (liftoffDue(live) && down.landed && st.liftStart === null) {
       st.liftStart = st.clock;
+      playSound('rocketBurn', { seconds: 3.2 });
       spawn(rocketMotes('LIFTOFF', st.spot.x, st.spot.y));
     }
     const up = st.liftStart === null ? null : liftoffAt(st.clock - st.liftStart);
