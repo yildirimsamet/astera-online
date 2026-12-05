@@ -184,15 +184,3 @@
 .radiation-meter__mark { display: inline-grid; flex: none; place-items: center; color: currentColor; }
 .radiation-meter__mark .gk-glyph { width: 10px; height: 10px; }
 
-/*
- * THE SCREEN'S SIDE FRAME (owner 2026-12-04, N2): the painted rail down each edge of a phone, from under the top bar
- * to the dock, its own lit caps at the ends (no corner brackets, owner 2026-12-04). Over the base (35) and its corner keys (36), under every sheet (40); it takes no press.
- * `UI_FRAMES_2`: the rail's body is 37 px of its 64 px art and its caps 120 px tall, drawn at about a fifth.
- */
-.v2-frame { position: absolute; inset: 0 0 var(--v2-dock-h) 0; z-index: 37; pointer-events: none; }
-.v2-frame__rail {
-  position: absolute; top: 0; bottom: 0; width: 11px;
-  border-style: solid; border-width: 23px 0; border-image: url('/assets/v2base/kit/frame-rail-l.webp') 120 0 fill / 23px 0 stretch;
-}
-.v2-frame__rail[data-side='l'] { left: 0; }
-.v2-frame__rail[data-side='r'] { right: 0; border-image-source: url('/assets/v2base/kit/frame-rail-r.webp'); }

@@ -19706,9 +19706,9 @@ html[data-hud-stage="2"] [data-dock] {
 /* four places since the Galaxy/Base key became one (owner 2026-12-04, night): room again for the full-size art */
 .gk-skin .gk-nav:not([data-bar]) .gk-nav__art { width: 30px; height: 30px; }
 .gk-skin .gk-nav:not([data-bar]) .gk-nav__pic { width: 34px; height: 34px; }
-/* the places centred on the plate, a little up from its lip, 6 px taller (owner 2026-12-04, night: "ortala, biraz yukarı");
+/* the places centred up and down on the plate (owner 2026-12-05), 6 px taller (owner 2026-12-04, night);
    between each two a thin engraved groove, dark with a lit edge, fading at its ends, so the plate is not flat */
-.gk-skin .gk-nav:not([data-bar]) .gk-nav__item { min-height: 63px; align-content: center; padding-bottom: 5px; gap: 2px; }
+.gk-skin .gk-nav:not([data-bar]) .gk-nav__item { min-height: 63px; align-content: center; padding-block: 0; gap: 2px; }
 .gk-skin .gk-nav:not([data-bar]) .gk-nav__item + .gk-nav__item::before {
   content: ''; position: absolute; left: -1px; top: 20%; bottom: 22%; width: 2px; pointer-events: none;
   background: linear-gradient(90deg, color-mix(in srgb, var(--gk-outline) 80%, transparent) 50%, color-mix(in srgb, var(--gk-tint) 34%, transparent) 50%);
@@ -19718,19 +19718,7 @@ html[data-hud-stage="2"] [data-dock] {
 /* no groove against the open place's own inset */
 .gk-skin .gk-nav:not([data-bar]) .gk-nav__item[aria-current='page']::before,
 .gk-skin .gk-nav:not([data-bar]) .gk-nav__item[aria-current='page'] + .gk-nav__item::before { content: none; }
-/* every place's art at full colour on a crisp dark outline, standing in an engraved hex socket cut into the
-   plate (owner 2026-12-05, U5.2: "sönük, kontrast yok"); the open place keeps its own inset instead */
-.gk-skin .gk-nav:not([data-bar]) .gk-nav__pic { isolation: isolate; }
-.gk-skin .gk-nav:not([data-bar]) .gk-nav__item:not([aria-current='page']) .gk-nav__pic::after {
-  content: '';
-  position: absolute;
-  inset: 0 -4px;
-  z-index: -1;
-  clip-path: polygon(24% 0, 76% 0, 100% 50%, 76% 100%, 24% 100%, 0 50%);
-  background:
-    linear-gradient(0deg, color-mix(in srgb, var(--gk-tint) 45%, transparent) 0 1px, transparent 1px),
-    linear-gradient(180deg, var(--gk-outline) 0 2px, color-mix(in srgb, var(--gk-outline) 75%, var(--gk-metal-3)) 2px, var(--gk-metal-3));
-}
+/* every place's art at full colour on a crisp dark outline, straight on the plate (owner 2026-12-05: no sockets behind them) */
 .gk-skin .gk-nav:not([data-bar]) .gk-nav__art,
 .gk-skin .gk-nav:not([data-bar]) .gk-nav__item[aria-current='page'] .gk-nav__art,
 .gk-skin .gk-nav:not([data-bar]) .gk-nav__item[data-fresh] .gk-nav__art {

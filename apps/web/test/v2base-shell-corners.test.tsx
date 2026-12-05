@@ -85,21 +85,12 @@ describe('V2Shell base corners', () => {
   });
   afterEach(() => { cleanup(); });
 
-  it('shows compact corner tiles for Galaxy and Build, and Galaxy always goes to the galaxy', async () => {
-    const onGalaxy = vi.fn();
-    renderShell([myRaid], onGalaxy);
-    const galaxy = await screen.findByRole('button', { name: i18n.t('dock.galaxy') });
-    expect(galaxy).toHaveClass('gk-act--corner');
-    expect(galaxy).toHaveAttribute('data-tone', 'self');
-    expect(galaxy.querySelector('img')?.getAttribute('src')).toMatch(/nav-galaxy\.webp$/);
-
-    const build = screen.getByRole('button', { name: new RegExp(`^${i18n.t('base2.shop.open')}(?: ·|$)`) });
+  it('keeps only the Build corner tile; the way to the galaxy is the dock (owner 2026-12-05)', async () => {
+    renderShell([myRaid], vi.fn());
+    const build = await screen.findByRole('button', { name: new RegExp(`^${i18n.t('base2.shop.open')}(?: ·|$)`) });
     expect(build).toHaveClass('gk-act--corner');
     expect(build).toHaveAttribute('data-tone', 'action');
-
-    await userEvent.click(galaxy);
-    expect(onGalaxy).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole('dialog', { name: 'raid orders r1' })).toBeNull();
+    expect(screen.queryByRole('button', { name: i18n.t('dock.galaxy') })).toBeNull();
   });
 
   it('opens the raid orders sheet from the raid clock while a raid is active', async () => {
