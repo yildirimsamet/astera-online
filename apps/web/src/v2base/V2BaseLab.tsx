@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { SHIP_TYPES, layoutOf, starterBase } from '@astera/rules/base2d';
+import { SHIP_TYPES, cargoHold, layoutOf, starterBase, type LootTable } from '@astera/rules/base2d';
 import { sampleKm5Base, sampleKm5Garrisons, sampleShips } from '@astera/rules/siege2d';
 import { BaseScene } from './BaseScene.js';
 import { itemAt, nearestTile, sceneItems } from './baseView.js';
@@ -22,8 +22,18 @@ export function V2BaseLab() {
 /** The sample KM 5 base with its held ships, against a fleet of every kind. */
 function km5Raid(): LiveRaid {
   const fleet = SHIP_TYPES.flatMap((ship) => sampleShips(ship, 1, ship === 'SWARM' ? 12 : 4));
-  const s = scoutSession({ raidId: 'lab', layout: sampleKm5Base(), fleet });
-  beginBattle(s, { seed: 7, layout: sampleKm5Base(), garrisons: sampleKm5Garrisons() });
+  const layout = sampleKm5Base();
+  const s = scoutSession({ raidId: 'lab', layout, fleet });
+  // A loot table by hand, so the icons into the rocket can be seen.
+  const perBuilding: LootTable['perBuilding'] = {};
+  for (const item of layout) {
+    if (item.type.startsWith('ALLOY_')) perBuilding[item.id] = { ALLOY: 30000 };
+    else if (item.type.startsWith('CRYSTAL_')) perBuilding[item.id] = { CRYSTAL: 30000 };
+    else if (item.type.startsWith('DEUTERIUM_')) perBuilding[item.id] = { DEUTERIUM: 400 };
+  }
+  const sum = (r: 'ALLOY' | 'CRYSTAL' | 'DEUTERIUM'): number => Object.values(perBuilding).reduce((n, a) => n + (a[r] ?? 0), 0);
+  const total = { ALLOY: sum('ALLOY'), CRYSTAL: sum('CRYSTAL'), DEUTERIUM: sum('DEUTERIUM') };
+  beginBattle(s, { seed: 7, layout, garrisons: sampleKm5Garrisons(), loot: { perBuilding, total, cap: total }, hold: cargoHold(5) });
   return s;
 }
 

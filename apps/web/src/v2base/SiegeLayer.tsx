@@ -8,6 +8,8 @@ import { advanceLive, type LiveRaid } from './liveRaid.js';
 import { Exhaust, type ExhaustHandle } from './Exhaust.js';
 import { Fleet, type FleetHandle } from './Fleet.js';
 import { Hulls } from './Hulls.js';
+import { Rocket } from './Rocket.js';
+import { rocketBlock } from './rocket.js';
 import { KIT_OBSTACLES } from './kitModels.js';
 import { Crowd, type CrowdBlock } from './crowd.js';
 import { SiegeFx, type FxHandle } from './SiegeFx.js';
@@ -141,6 +143,8 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame }: {
     const units = siege ? unitSprites(siege) : [];
     const coming = incomingSprites(live);
     const blocks: CrowdBlock[] = siege ? siege.buildings.filter((b) => b.alive && b.revealed) : [];
+    const pad = rocketBlock(live);
+    if (pad) blocks.push(pad);
     crowd.step([...units, ...coming], blocks, Math.min(delta, 0.1) * speed);
     const ease = 1 - Math.exp(-3 * Math.min(delta, 0.1) * speed);
     const alive = new Set<number>();
@@ -248,6 +252,7 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame }: {
       <Exhaust ref={exhaust} />
       <Fleet ref={fleet} bodies={false} />
       <Hulls ref={hulls} />
+      <Rocket live={live} speed={speed} spawn={(m) => fx.current?.spawn(m)} />
       <Chunks ref={chunks} />
       <CapsuleZones live={live} />
       <SiegeFx ref={fx} />

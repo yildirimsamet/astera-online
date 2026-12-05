@@ -35,7 +35,7 @@ export const ORDER = 5;
 /** A hit hull flashes white-hot and its rim goes red, for a sixth of a second. */
 const HIT_RIM = new THREE.Color('#ff4a3a');
 
-const RIM_VERTEX = /* glsl */`
+export const RIM_VERTEX = /* glsl */`
   uniform vec2 uScreen;
   uniform float uNearer;
   varying vec3 vRim;
@@ -60,7 +60,7 @@ const RIM_VERTEX = /* glsl */`
     if (len > 1e-5) clip.xy += way / len * ${RIM_PX.toFixed(2)} * 2.0 / uScreen * clip.w;
     gl_Position = clip;
   }`;
-const RIM_FRAGMENT = /* glsl */`
+export const RIM_FRAGMENT = /* glsl */`
   varying vec3 vRim;
   void main() { gl_FragColor = vec4(vRim, ${RIM_ALPHA.toFixed(2)}); }`;
 

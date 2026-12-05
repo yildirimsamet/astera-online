@@ -1,5 +1,6 @@
 import type { ShipType } from '@astera/rules/base2d';
 import type { FxArt } from './siegeFxArt.generated.js';
+import { SCALE } from './rocket.js';
 import { alongHull } from './shipLook.js';
 import type { SiegeMoment } from './siegeView.js';
 
@@ -343,4 +344,31 @@ export function moteAt(m: Mote, t: number): { x: number; y: number; h: number; s
     h: m.from[2] + (m.to[2] - m.from[2]) * k + (flies ? m.lob * 4 * t * (1 - t) : 0),
     size, alpha,
   };
+}
+
+/**
+ * The rocket's touchdown and liftoff (owner 2026-12-05): a dust blast along the ground, grey smoke rolling out, a hard ring
+ * on touchdown, a white flash on liftoff. Sized by `SCALE`, as the rocket is drawn.
+ */
+export function rocketMotes(kind: 'TOUCHDOWN' | 'LIFTOFF', x: number, y: number): Mote[] {
+  const lift = kind === 'LIFTOFF';
+  const count = lift ? 6 : 4;
+  const reach = (lift ? 2.4 : 1.8) * SCALE;
+  const smoke = Array.from({ length: count }, (_, i) => {
+    const way = (i / count) * Math.PI * 2;
+    return mote('SMOKE', [x, y, 0.4 * SCALE], {
+      to: [x + Math.cos(way) * reach, y + Math.sin(way) * reach, 0.7 * SCALE], color: '#4a4f58', glow: 0, heat: true,
+      life: lift ? 1.8 : 1.3, size: lift ? [1.4 * SCALE, 3.2 * SCALE] : [1.2 * SCALE, 2.6 * SCALE], fade: [0.1, 0.5],
+    });
+  });
+  if (lift) {
+    return [
+      mote('SPIKES', [x, y, 0.3 * SCALE], { color: '#ffffff', life: 0.12, size: [1.2 * SCALE, 2.2 * SCALE], fade: [0, 0.5] }),
+      ...smoke, dust([x, y, 0], 6 * SCALE, 0, '#8f949c', 1),
+    ];
+  }
+  return [
+    dust([x, y, 0], 5 * SCALE, 0, '#8f949c', 0.8), ...smoke,
+    mote('RING', [x, y, 0.1], { ground: true, color: '#c9d3df', life: 0.35, size: [1 * SCALE, 4.5 * SCALE], fade: [0, 0.5] }),
+  ];
 }
