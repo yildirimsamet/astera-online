@@ -159,8 +159,14 @@ export function hullTexture(): THREE.CanvasTexture | null {
 /** The soft dark under it: darker and wider as it comes down (`h` its height above the ground). */
 export function shadowAt(h: number): { alpha: number; scale: number } {
   const near = 1 - clamp(h / DROP_H, 0, 1);
-  return { alpha: 0.5 * near, scale: 0.6 + 0.4 * near };
+  return { alpha: 0.38 * near, scale: 0.6 + 0.4 * near };
 }
+
+/** The shadow's radius at full size: 1.25 body radii of the rocket as drawn at `scale` (the body radius is 0.42 × 1.4). */
+export const shadowRadius = (scale: number): number => 1.25 * 0.42 * R * scale;
+
+/** The dark plate behind a loot icon: the icon's own shape, a little bigger, near-black, so it reads on the pale ground. */
+export const PLATE = { scale: 1.18, color: '#0b0f14', opacity: 0.7 } as const;
 
 /** The rocket leaves when the siege is finished or the raid is over (the way out button ends the raid first). */
 export function liftoffDue(live: Pick<LiveRaid, 'siege' | 'phase'>): boolean {

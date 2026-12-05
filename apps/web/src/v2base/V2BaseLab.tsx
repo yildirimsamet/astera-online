@@ -1,16 +1,21 @@
-import { useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import { SHIP_TYPES, cargoHold, layoutOf, starterBase, type LootTable } from '@astera/rules/base2d';
 import { sampleKm5Base, sampleKm5Garrisons, sampleShips } from '@astera/rules/siege2d';
 import { BaseScene } from './BaseScene.js';
 import { itemAt, nearestTile, sceneItems } from './baseView.js';
 import { beginBattle, scoutSession, type LiveRaid } from './liveRaid.js';
+import { PadRocket } from './PadRocket.js';
+import { ParkedFleet } from './ParkedFleet.js';
 import { PracticeRaidScreen } from './PracticeRaidScreen.js';
+import type { RocketHome } from './rocketHome.js';
+import type { Parked } from './parkedModel.js';
 import './v2base.css';
 
 /**
  * `?v2base=1` (DEV): the 3D base scene on the starter base or a sample KM 5 base (step 4.2);
  * `&practice=1`: the practice raid on the pirate outpost, `&practice=km5` a whole fleet on the sample base: a siege
- * without a raid's waits.
+ * without a raid's waits. On the scene: `&rocket=land|lift` plays the cargo rocket's landing or liftoff on the sample
+ * base's pad 3.5 s after load, `&fleet=arrive` makes 6 parked ships fly in then (the sample has no pad: the command centre's footprint stands in for a hangar).
  */
 export function V2BaseLab() {
   const practice = new URLSearchParams(window.location.search).get('practice');
@@ -39,7 +44,17 @@ function km5Raid(): LiveRaid {
 
 function SceneLab() {
   const [sample, setSample] = useState<'starter' | 'km5'>(new URLSearchParams(window.location.search).get('base') === 'km5' ? 'km5' : 'starter');
-  const items = useMemo(() => sceneItems(sample === 'km5' ? sampleKm5Base() : layoutOf(starterBase(0))), [sample]);
+  const items = useMemo(() => sceneItems(sample === 'km5' ? sampleKm5Base() : layoutOf(starterBase(0))).map((i) => (i.id === 'fh1' ? { ...i, type: 'LAUNCH_PAD' as const } : i)), [sample]);
+  const params = new URLSearchParams(window.location.search);
+  const rocket = params.get('rocket');
+  const arrive = params.get('fleet') === 'arrive';
+  const [later, setLater] = useState(false);
+  useEffect(() => { const id = window.setTimeout(() => { setLater(true); }, 3500); return () => { window.clearTimeout(id); }; }, []);
+  const home: RocketHome = rocket === 'land' ? (later ? { kind: 'HOME' } : { kind: 'AWAY' }) : rocket === 'lift' ? (later ? { kind: 'AWAY' } : { kind: 'HOME' }) : { kind: 'HOME' };
+  const pad = items.find((i) => i.type === 'LAUNCH_PAD') ?? null;
+  const hangar = items.find((i) => i.id === 'cc');
+  const parked: Parked[] = !arrive || !later || !hangar ? [] : ([[0.3, 0.3], [0.7, 0.7], [0.7, 0.3], [0.3, 0.7], [0.5, 0.5], [0.15, 0.85]] as const).map(([a, b], n) => (
+    { ship: 'SWARM', hangar: hangar.id, wx: hangar.wx + (a - 0.5) * hangar.size, wz: hangar.wz + (b - 0.5) * hangar.size, key: `${hangar.id}:${String(n)}` }));
   const [picked, setPicked] = useState<string>('');
   return (
     <div style={{ position: 'fixed', inset: 0 }}>
@@ -47,7 +62,9 @@ function SceneLab() {
         const { tx, ty } = nearestTile(at.wx, at.wz);
         const item = itemAt(items, tx, ty);
         setPicked(`${String(tx)},${String(ty)} ${item ? `${item.type} Lv${String(item.level)}` : '—'}`);
-      } }} />
+      } }}>
+        {(rocket !== null || arrive) && <Suspense fallback={null}><PadRocket pad={pad} home={home} /><ParkedFleet parked={parked} /></Suspense>}
+      </BaseScene>
       <div data-testid="v2base-pick" style={{ position: 'fixed', left: 8, top: 8, color: '#cfe', font: '12px sans-serif' }}>
         <button type="button" onClick={() => { setSample(sample === 'km5' ? 'starter' : 'km5'); }}>{sample}</button> {picked}
       </div>

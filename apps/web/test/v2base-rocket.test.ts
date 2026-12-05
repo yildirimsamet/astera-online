@@ -5,7 +5,7 @@ import { createSiege, sampleKm5Base } from '@astera/rules/siege2d';
 import { scoutSession } from '../src/v2base/liveRaid.js';
 import {
   DESCENT_S, DROP_H, IGNITION_S, ROCKET_H, SCALE, SKIRT_H,
-  buildRocket, descentAt, hullTexture, iconAt, liftoffAt, liftoffDue, lootGrowth, rocketBlock, rocketSpot, setLegs, shadowAt,
+  buildRocket, descentAt, hullTexture, iconAt, liftoffAt, liftoffDue, lootGrowth, rocketBlock, rocketSpot, setLegs, shadowAt, shadowRadius, PLATE,
 } from '../src/v2base/rocket.js';
 import { rocketMotes } from '../src/v2base/siegeFx.js';
 
@@ -194,8 +194,8 @@ describe('P6: a hull with a real body', () => {
 
   it('has a contact shadow that darkens and grows as it comes down', () => {
     expect(shadowAt(DROP_H)).toMatchObject({ alpha: 0 });
-    expect(shadowAt(0)).toEqual({ alpha: 0.5, scale: 1 });
-    expect(shadowAt(DROP_H / 2).alpha).toBeCloseTo(0.25, 9);
+    expect(shadowAt(0)).toEqual({ alpha: 0.38, scale: 1 });
+    expect(shadowAt(DROP_H / 2).alpha).toBeCloseTo(0.19, 9);
     expect(shadowAt(DROP_H / 2).scale).toBeCloseTo(0.8, 9);
   });
 
@@ -227,5 +227,16 @@ describe('P6: the lab loot is keyed like the siege', () => {
     const storages = layout.filter((i) => /^(ALLOY_|CRYSTAL_|DEUTERIUM_)/.test(i.type));
     expect(storages.length).toBeGreaterThan(0);
     for (const i of storages) expect(ids.has(i.id), i.id).toBe(true);
+  });
+});
+
+describe('P7 follow-ups: the shadow and the icon plates', () => {
+  it('the shadow\'s radius is 1.25 body radii of the rocket as drawn', () => {
+    expect(shadowRadius(1.5)).toBeCloseTo(1.25 * 0.42 * 1.4 * 1.5, 9);
+    expect(shadowRadius(1)).toBeCloseTo(0.735, 9);
+  });
+
+  it('an icon plate is the icon\'s own shape, 1.18 times as big, near-black at 0.7', () => {
+    expect(PLATE).toEqual({ scale: 1.18, color: '#0b0f14', opacity: 0.7 });
   });
 });

@@ -20,6 +20,7 @@ import { Sheet } from '../v2/kit/Sheet.js';
 import { capsuleArt, itemArt } from './art.js';
 import { shipArt } from './kitModels.js';
 import { baseLaunchPlan, wholeFleet } from './launchPlan.js';
+import { rocketHome, rocketRefusal } from './rocketHome.js';
 
 /**
  * THE FLEET LEAVES FOR A BASE (owner 2026-12-03: "uçuşlar eskisi gibi"; notebook §11 G5). The ships, how fast, the
@@ -48,11 +49,10 @@ export function BaseLaunchSheet({ planet, target, title, neutral = false, onLaun
   const [chosenCapsules, setChosenCapsules] = useState<CapsuleCounts>({});
   const [wanted, setWanted] = useState<MissionPace>(1);
   const mods = useMemo(() => flightModifiers(planet), [planet]);
-  // The cargo rocket (owner 2026-12-04, L10): no pad on the base, or a raid of ours standing over a target, is known here;
-  // a rocket still on its way out or home is the server's to refuse.
+  // The cargo rocket (owner 2026-12-04, L10): `rocketHome` is the one rule for where it is.
   const raids = useQuery({ queryKey: keys.v2Raids, queryFn: () => api.v2Raids() }).data;
-  const rocket = settled && !settled.econ.buildings.some((b) => b.type === 'LAUNCH_PAD' && b.level > 0) ? 'NO_PAD' as const
-    : raids?.some((r) => r.role === 'ATTACKER' && r.status !== 'RESOLVED' && r.status !== 'TURNED') ? 'CAPSULE_AWAY' as const : null;
+  const hasPad = settled?.econ.buildings.some((b) => b.type === 'LAUNCH_PAD' && b.level > 0) ?? true;
+  const rocket = rocketRefusal(rocketHome(hasPad, raids ?? [], Date.now()));
   const plan = baseLaunchPlan(
     { position: planet.planet.position, ready, deuterium: planet.planet.deuterium, baysFree: planet.flight.total - planet.flight.used, mods, rocket, ...(techs ? { techs } : {}) },
     target.position, sending, wanted,

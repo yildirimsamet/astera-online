@@ -52,6 +52,8 @@ import { useBaseCommand, type Refusal } from './useBaseCommand.js';
 import { InfoSheet } from './InfoSheet.js';
 import { MachineLayer } from './MachineLayer.js';
 import { ParkedFleet } from './ParkedFleet.js';
+import { PadRocket } from './PadRocket.js';
+import { rocketHome } from './rocketHome.js';
 import { parkedShips } from './parkedModel.js';
 import { useCleared } from './useCleared.js';
 import { useRaised } from './useRaised.js';
@@ -492,6 +494,8 @@ export function V2Shell({ shown, story, onStory, onGalaxy, onHands }: {
   const lesson = tutorialOn() ? tutorialStep(settled, flags) : null;
   const flyable = readyArmy(settled);
   const parked = parkedShips(standing, settled.army, flyable);
+  const pad = standing.find((i) => i.type === 'LAUNCH_PAD' && i.level > 0) ?? null;
+  const home = rocketHome(pad !== null, raids, now);
   const calm = !draft && !placing && !carry && !wallDrag && !card && !armyTab && arming === null && !shopOpen && !raidOpen && !logOpen && !buildersOpen && !story;
   const markType = calm && lesson ? LESSON_MARK[lesson] : null;
   const marked = markType ? items.find((i) => i.type === markType) ?? null : null;
@@ -525,6 +529,7 @@ export function V2Shell({ shown, story, onStory, onGalaxy, onHands }: {
       <BaseScene awake={shown} items={standing} focus={focus} busy={busyIds(settled, now)} live={live} motion={motion} selected={selected ?? marked} alsoSelected={rowItems} wallArrows={arrows} panning={panning} movable={chosen.length > 0}
         flagged={trouble ? items.filter((i) => trouble.has(i.id) && !carriedIds.has(i.id)) : []} ghost={ghost} grid={ghost !== null || draft !== null || wallDrag !== null} hands={hands}>
         {parked.length > 0 && <Suspense fallback={null}><ParkedFleet parked={parked} /></Suspense>}
+        <Suspense fallback={null}><PadRocket pad={pad} home={home} /></Suspense>
         {placing && held[0] && <PlaceMarks item={held[0]} fits={ghost?.fits ?? false} onConfirm={confirm} onCancel={() => { setPlacing(null); }} />}
         {!ghost && !draft && <Suspense fallback={null}><MachineLayer raised={raised} cleared={cleared} machines={machines} marks={marks} items={items} now={now} onCollect={collect} chosen={selected?.id} /></Suspense>}
       </BaseScene>
