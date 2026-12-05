@@ -702,3 +702,5 @@ L1 durumu: galaksi odak kartı `gk-skin` (kapalı = card, açık = window), sava
 - S1 savaşta 3D gemiler: galaksideki instanced gövdeler ve kendi rim gölgelendiricileri, yumuşak dönüş ve yatış. Kütüphaneden premium atış, isabet ve patlama efektleri (VFX briefiyle).
 - C4 kapsül görselleri: Blender'da Falcon benzeri roket. Savaşta iniş, kaynak ikonlarının kapsüle uçuşu, kalkış. Evde iniş sineması, dönen filonun girişi.
 - T1 taret kafaları: 32 yön; önce Bastion prototipi.
+
+**Durum 2026-12-05 (agy kotası bitti, işi ben devraldım):** C1 `62f6de91`, kuyruk iptali yarı iade `4d70cd0c`, rampa resmi `7d367a56`, U5.1 üst çubuk `8899c876`, U5.2 dock `8c988e3d`, U5.3 Ordu sayfası (CoC eğitim ekranı, ×N kartlar, iptal onayı) `23dedfac`, C2 sunucu `ab39fe48` (`assertRocketHome`: NO_PAD / CAPSULE_AWAY; çözümde `capTaken`; scout ve battle görünümlerinde `hold`), C2/C3 istemci `cee053b1` (canlı ganimet sığaya kırpılır, "Kargo roketi dolu" bir kez, sonuçta "kalanı orada kaldı", rampa bilgi sayfasında üç kargo çubuğu, saldırı tuşu nedeniyle kilitli). 350 px'te görüldü. Botların v2 üssü yok (NOT_A_TARGET), rampa gerekmedi. Sıradaki: S1.

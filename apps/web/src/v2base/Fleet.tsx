@@ -127,8 +127,10 @@ export interface FleetHandle { draw: (units: readonly UnitSprite[], headings: { 
  * towards the camera: a painting stands up as one plane through its footprint's middle, so a ship on the back half
  * of its hangar's pad would be hidden by the pad. Flying ships are over everything.
  */
-export function Fleet({ ref, lift = SHIP_H, scale = 1, largest = Infinity, nearer = 0, flying = true }: {
+export function Fleet({ ref, lift = SHIP_H, scale = 1, largest = Infinity, nearer = 0, flying = true, bodies = true }: {
   ref: Ref<FleetHandle>; lift?: number; scale?: number; largest?: number; nearer?: number; flying?: boolean;
+  /** False when the hulls are drawn in 3D (`Hulls`): only their shadows are pictures. */
+  bodies?: boolean;
 }) {
   const sheet = useLoader(THREE.TextureLoader, SHEET);
   const ships = useMemo(() => {
@@ -195,7 +197,7 @@ export function Fleet({ ref, lift = SHIP_H, scale = 1, largest = Infinity, neare
   return (
     <>
       <primitive object={ships.shade} />
-      <primitive object={ships.mesh} />
+      {bodies && <primitive object={ships.mesh} />}
     </>
   );
 }

@@ -7,6 +7,7 @@ import { playSound } from '../lib/sound.js';
 import { advanceLive, type LiveRaid } from './liveRaid.js';
 import { Exhaust, type ExhaustHandle } from './Exhaust.js';
 import { Fleet, type FleetHandle } from './Fleet.js';
+import { Hulls } from './Hulls.js';
 import { KIT_OBSTACLES } from './kitModels.js';
 import { Crowd, SHIP_BODY, type CrowdBlock } from './crowd.js';
 import { SiegeFx, type FxHandle } from './SiegeFx.js';
@@ -24,7 +25,7 @@ import { useKitMesh } from './useKitMesh.js';
  * 2. At a quarter or less it burns under that smoke: one more hit. Library: `flame-3-6x6.webp`, the fire the
  *    fleet's burning ships use.
  * 3. As it falls pieces of it fly off in the moon's low pull (Synty `env-rubble-pile-01`).
- * The ships are Astera's own hulls (`Fleet`), nose first, hovering over their shadows; one just dropped comes down on
+ * The ships are Astera's own hulls in 3D (`Hulls`, their shadows `Fleet`'s), nose first, hovering over their shadows; one just dropped comes down on
  * its engines. Health bars are HUD: shown once something is hit.
  */
 const SMOKE = '/assets/vfx/library/sck-smoke-8x8.webp';
@@ -60,6 +61,7 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame }: {
   const group = useRef<THREE.Group>(null);
   const headings = useMemo(() => new Headings(), []);
   const fleet = useRef<FleetHandle>(null);
+  const hulls = useRef<FleetHandle>(null);
   const exhaust = useRef<ExhaustHandle>(null);
   const chunks = useRef<ChunksHandle>(null);
   const fx = useRef<FxHandle>(null);
@@ -162,6 +164,7 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame }: {
     const drawn = landings.over([...units, ...coming], delta * speed).map((u) => ({ ...u, ...(crowd.at(u.idx) ?? {}) }));
     exhaust.current?.draw(drawn, headings, clock.elapsedTime, delta);
     fleet.current?.draw(drawn, headings, clock.elapsedTime);
+    hulls.current?.draw(drawn, headings, clock.elapsedTime);
     if (!siege) return;
     const hurt = new Set<string>();
     const smoky = new Set<string>();
@@ -225,7 +228,8 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame }: {
     <>
       <group ref={group} />
       <Exhaust ref={exhaust} />
-      <Fleet ref={fleet} />
+      <Fleet ref={fleet} bodies={false} />
+      <Hulls ref={hulls} />
       <Chunks ref={chunks} />
       <CapsuleZones live={live} />
       <SiegeFx ref={fx} />
