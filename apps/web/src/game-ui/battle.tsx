@@ -3,6 +3,7 @@ import { haptic } from '../lib/haptics.js';
 import { OWN_SOUND, playSound } from '../lib/sound.js';
 import { V2_ART } from '../ui/assets.js';
 import { useOwnPress } from '../ui/kit/useOwnPress.js';
+import { Glyph } from './icons.js';
 
 /**
  * THE BATTLE'S READOUTS (owner 2026-12-03, 7; the places players know from the genre). Small parts over a live field:
@@ -83,5 +84,24 @@ export function FloatWord({ word }: { word: { id: number; text: string } | null 
     <div role="status" className="gk-floatword">
       {word && gone !== word.id && <span key={word.id} className="gk-display">{word.text}</span>}
     </div>
+  );
+}
+
+/**
+ * THE BALANCE OF FORCE (owner 2026-12-05): one thin track under the clock, the middle fixed. Ours fills to the left, the
+ * defence to the right, each as the share it still has of what it began with; a side under a quarter turns red.
+ */
+export function ForceBalance({ ours, theirs, label }: { ours: number; theirs: number; label: string }) {
+  const half = (n: number): number => Math.round(Math.min(1, Math.max(0, n)) * 500) / 10;
+  return (
+    <span className="gk-force" role="img" aria-label={label}>
+      <Glyph id="rocket" />
+      <span className="gk-force__track">
+        <span className="gk-force__side" data-side="ours" style={{ width: `${String(half(ours))}%` }} {...(ours < 0.25 ? { 'data-low': '' } : {})} />
+        <span className="gk-force__side" data-side="theirs" style={{ width: `${String(half(theirs))}%` }} {...(theirs < 0.25 ? { 'data-low': '' } : {})} />
+        <span className="gk-force__mid" />
+      </span>
+      <Glyph id="target" />
+    </span>
   );
 }

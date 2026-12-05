@@ -12,7 +12,7 @@ import type { SceneItem } from './baseView.js';
 import type { LiveRaid } from './liveRaid.js';
 import { replaySession } from './replay.js';
 import { SiegeLayer } from './SiegeLayer.js';
-import { SiegeMotion, fieldItems, fieldKey, liveScore, type SiegeMoment } from './siegeView.js';
+import { ForceMeter, SiegeMotion, fieldItems, fieldKey, forceLeft, liveScore, type SiegeMoment } from './siegeView.js';
 
 /**
  * WATCHING A RAID AGAIN (notebook §10.7, step 4.8; plan §4.3 rule 8; owner 2026-12-04, P3). The stored battle plays
@@ -50,6 +50,7 @@ function Playback({ raidId, replay, onClose }: { raidId: string; replay: ReplayV
   }, [raidId, replay]);
   const siege = live?.siege ?? null;
   const siegeMotion = useMemo(() => new SiegeMotion(), []);
+  const meter = useMemo(() => new ForceMeter(), []);
   const move = useMemo(() => {
     const of = siegeMotion.of(siege);
     return (item: SceneItem, seconds: number) => of(item, seconds, performance.now());
@@ -61,6 +62,7 @@ function Playback({ raidId, replay, onClose }: { raidId: string; replay: ReplayV
     if (moments.some((m) => m.kind === 'FALL') || (siege?.tick ?? 0) % 8 === 0) setFrame((n) => n + 1);
   }, [siege]);
   const score = siege ? liveScore(siege) : null;
+  const force = siege ? meter.observe(forceLeft(siege, [])) : null;
   const r = replay.result;
   const stars = r?.stars ?? score?.stars ?? 0;
 
@@ -74,7 +76,7 @@ function Playback({ raidId, replay, onClose }: { raidId: string; replay: ReplayV
         )}
       </BaseScene>
       {score && !done && (
-        <BattleHud tray={[]} selected={null} onSelect={() => undefined} word={null} hint={null} haul={null} score={score}
+        <BattleHud tray={[]} selected={null} onSelect={() => undefined} word={null} hint={null} haul={null} score={score} force={force}
           clock={{ label: t('base2.log.replay'), value: countdown(score.secondsLeft * 1000) }}
           out={{ label: t('base2.log.leave'), ask: false, onOut: onClose }}
           extra={live && (

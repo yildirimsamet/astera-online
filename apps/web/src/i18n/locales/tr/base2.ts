@@ -347,6 +347,9 @@ export const base2 = {
       DONE: "Saldırı bitti",
     },
   },
+  battle: {
+    force: "Filon %{{ours}} · Savunma %{{theirs}}",
+  },
   live: {
     cargo: "Kargo",
     cargoFull: "Kargo roketi dolu",

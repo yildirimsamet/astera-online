@@ -37,6 +37,9 @@ describe('ShipCard', () => {
     render(<ShipCard {...base({ overWalls: true })} />);
     expect(screen.getByLabelText('Flies over walls')).toBeInTheDocument();
     cleanup();
+    const art = render(<ShipCard {...base({ overWalls: true, overWallsArt: '/wall.webp' })} />);
+    expect(art.container.querySelector('.gk-shipcard__walls img')).toHaveAttribute('src', '/wall.webp');
+    cleanup();
     render(<ShipCard {...base()} />);
     expect(screen.queryByLabelText('Flies over walls')).toBeNull();
   });

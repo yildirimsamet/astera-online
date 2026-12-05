@@ -347,6 +347,9 @@ export const base2 = {
       DONE: "攻撃は終わりました",
     },
   },
+  battle: {
+    force: "自軍 {{ours}}% · 防衛 {{theirs}}%",
+  },
   live: {
     cargo: "積荷",
     cargoFull: "貨物ロケット満載",

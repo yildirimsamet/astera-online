@@ -19,6 +19,8 @@ export interface ShipCardProps {
   ship: string; art: string; name: string;
   role: { label: string; family: ShipCardFamily };
   overWalls: boolean; overWallsLabel: string;
+  /** The game's wall picture for the over-walls badge (the kit does not know where it lives). */
+  overWallsArt?: string;
   level?: number; levelLabel?: string; count?: number;
   /** At most three. */
   stats: readonly ShipCardStat[];
@@ -30,7 +32,7 @@ export interface ShipCardProps {
 
 const footerText = (f: ShipCardFooter): string => (f.kind === 'price' ? `${f.amount}. ${f.roomLabel}` : f.text);
 
-export function ShipCard({ ship, art, name, role, overWalls, overWallsLabel, levelLabel, count = 0, stats, footer, state, info, onPress }: ShipCardProps) {
+export function ShipCard({ ship, art, name, role, overWalls, overWallsLabel, overWallsArt, levelLabel, count = 0, stats, footer, state, info, onPress }: ShipCardProps) {
   const own = useOwnPress(() => {
     playSound('tap');
     haptic('tap');
@@ -45,7 +47,7 @@ export function ShipCard({ ship, art, name, role, overWalls, overWallsLabel, lev
           <img className="gk-shipcard__art" src={art} alt="" draggable={false} />
           {!locked && levelLabel !== undefined && <span className="gk-shipcard__level gk-num gk-outlined">{levelLabel}</span>}
           {!locked && count > 0 && <span className="gk-shipcard__count gk-num gk-outlined">×{count}</span>}
-          {overWalls && <span className="gk-shipcard__walls" role="img" aria-label={overWallsLabel}><Glyph id="up" /></span>}
+          {overWalls && <span className="gk-shipcard__walls" role="img" aria-label={overWallsLabel}>{overWallsArt !== undefined && <img src={overWallsArt} alt="" draggable={false} />}<Glyph id="up" /></span>}
         </span>
         <span className="gk-shipcard__name">{name}</span>
         <span className="gk-shipcard__role">{role.label}</span>

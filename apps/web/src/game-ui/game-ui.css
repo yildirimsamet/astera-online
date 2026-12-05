@@ -19838,8 +19838,9 @@ html[data-hud-stage="2"] [data-dock] {
 }
 .gk-shipcard__level { top: 5px; left: 7px; color: var(--gk-ink); }
 .gk-shipcard__count { bottom: 6px; left: 7px; color: var(--gk-self-hi); }
-.gk-shipcard__walls { right: 6px; bottom: 6px; display: grid; width: 15px; height: 15px; place-items: center; color: var(--gk-info); background: var(--gk-steel-lo); box-shadow: 0 0 0 1px var(--gk-outline); }
-.gk-shipcard__walls .gk-glyph { width: 11px; height: 11px; }
+.gk-shipcard__walls { right: 5px; bottom: 5px; display: grid; place-items: center; width: 20px; height: 20px; background: var(--gk-steel-lo); box-shadow: 0 0 0 1px var(--gk-info); }
+.gk-shipcard__walls img { width: 16px; height: 16px; object-fit: contain; }
+.gk-shipcard__walls .gk-glyph { position: absolute; top: -3px; right: -3px; width: 8px; height: 8px; color: var(--gk-info); }
 .gk-shipcard__name, .gk-shipcard__role {
   display: block;
   overflow: hidden;
@@ -19902,3 +19903,14 @@ html[data-hud-stage="2"] [data-dock] {
   box-shadow: 0 0 0 1px var(--gk-outline), 0 2px 0 var(--gk-outline);
 }
 .gk-shipcard__info:active .gk-glyph { transform: translateY(1px); }
+
+/* ── THE BALANCE OF FORCE (owner 2026-12-05): a thin steel track, ours growing left from the notch, the defence right ── */
+.gk-force { display: inline-flex; align-items: center; gap: 4px; width: 160px; height: 14px; color: var(--gk-ink-3); }
+.gk-force .gk-glyph { flex: none; width: 12px; height: 12px; }
+.gk-force__track { position: relative; flex: 1; height: 6px; background: var(--gk-steel-lo); box-shadow: 0 0 0 1px var(--gk-outline); }
+.gk-force__side { position: absolute; top: 0; bottom: 0; background: var(--gk-info); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45); transition: width 250ms linear, background-color 250ms linear; }
+.gk-force__side[data-side="ours"] { right: 50%; }
+.gk-force__side[data-side="theirs"] { left: 50%; background: var(--gk-hostile); }
+.gk-force__side[data-side="ours"][data-low] { background: color-mix(in srgb, var(--gk-info) 50%, var(--gk-steel-lo)); }
+.gk-force__side[data-side="theirs"][data-low] { background: var(--gk-hostile-lip); }
+.gk-force__mid { position: absolute; top: -1px; bottom: -1px; left: calc(50% - 1px); width: 2px; background: var(--gk-ink); }

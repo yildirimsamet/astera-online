@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { CapsuleType, ShipType, StoredResource } from '@astera/rules/base2d';
-import { BattleScore, Dialog, FloatWord, GameButton, HaulList, TroopCard } from '../game-ui/index.js';
+import { BattleScore, Dialog, FloatWord, ForceBalance, GameButton, HaulList, TroopCard } from '../game-ui/index.js';
 import { full } from '../lib/format.js';
 import { RESOURCE_ART } from '../ui/assets.js';
 import { CAPSULE_ART } from './art.js';
@@ -26,6 +26,8 @@ export interface BattleHudProps {
   hint: string | null;
   /** The way out; `ask` makes sure first (a battle under way). */
   out: { label: string; ask: boolean; onOut: () => void } | null;
+  /** Who is winning: each side's share of what it began with. */
+  force?: { ours: number; theirs: number } | null;
   /** A key beside the way out (the replay's speed). */
   extra?: ReactNode;
 }
@@ -36,7 +38,7 @@ const RESOURCES = [
   { id: 'DEUTERIUM', art: RESOURCE_ART.deuterium, label: 'statusBar.deuteriumLabel' },
 ] as const;
 
-export function BattleHud({ clock, score, haul, tray, selected, onSelect, capsules = [], selectedCapsule = null, onSelectCapsule, word, hint, out, extra }: BattleHudProps) {
+export function BattleHud({ clock, score, haul, tray, selected, onSelect, capsules = [], selectedCapsule = null, onSelectCapsule, word, hint, out, extra, force = null }: BattleHudProps) {
   const { t } = useTranslation();
   const [asking, setAsking] = useState(false);
   return (
@@ -47,6 +49,7 @@ export function BattleHud({ clock, score, haul, tray, selected, onSelect, capsul
           <div className="v2-battle__clock">
             <span className="gk-display">{clock.label}</span>
             <b className="gk-display gk-num">{clock.value}</b>
+            {force && <ForceBalance ours={force.ours} theirs={force.theirs} label={t('base2.battle.force', { ours: Math.round(force.ours * 100), theirs: Math.round(force.theirs * 100) })} />}
           </div>
         )}
       </div>

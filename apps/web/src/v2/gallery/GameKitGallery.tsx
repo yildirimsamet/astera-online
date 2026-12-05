@@ -14,7 +14,7 @@ import {
   ActionRow, ActionTile, Banner, BottomNav, CLAN_LEVEL_ART, MenuTile, ShopTile, SiteRow, SiteTag, TileGrid, CargoBar, Chip, ClanEmblem, ClanLevelBadge, CoachMark, ContextCard, ContextStrip, CostLine, CountBadge, CutPlate, DropGroup, DropPanel, PickRow, Tally, NewsList, NewsRow, Dialog, Dot, Emblem, EmptyState, GainStat, GameButton, GameHold,
   FLAG_IDS, FreeSlot, GameTabs, Glyph, HonorBadge, InfoPeek, LanguagePicker, LevelBadge, Lever, ListRow, LockBadge, Medallion, MultiplierBadge, Plate, ProgressBar, QueueSlot, RangeBars,
   BattleResult, BattleScore, DustCurtain, FloatWord, HaulList, TroopCard, ResourceHud, RewardPod, RoundButton, SectionTag, StatusChip, SheetFrame, Slider, SpendBar, StatPlaque, StoreGauge, TextField, Timer, TimerPlate, TimerRow, Toggle, UnitBay, UnitCard, WorldCard,
-  Well, ART_ICONS, ArtIcon, DOCK_ART, GLYPH_IDS, artIconSrc, type FlagId, type HudResource, FactGrid, PortraitTile, ShipCard, StatBar, UnitStage,
+  Well, ART_ICONS, ArtIcon, DOCK_ART, GLYPH_IDS, artIconSrc, type FlagId, type HudResource, FactGrid, ForceBalance, PortraitTile, ShipCard, StatBar, UnitStage,
 } from '../../game-ui/index.js';
 import type { Language } from '../../i18n/languages.js';
 import { haptic } from '../../lib/haptics.js';
@@ -897,6 +897,11 @@ function Catalog() {
             <PortraitTile family="ships" art={shipArt('HUNTER')} name="Avcı" level={1} price={{ art: RESOURCE_ART.crystal, amount: '120K' }} onPress={() => undefined} />
             <PortraitTile family="ships" art={shipArt('BOMBER')} name="Bombacı" level={2} running="3 sa 12 dk" onPress={() => undefined} />
             <PortraitTile family="ships" art={shipArt('EMP')} name="EMP" locked="Komuta Merkezi 8" onPress={() => undefined} />
+          </div>
+          <div className="grid gap-2">
+            <ForceBalance ours={0.5} theirs={0.5} label="Filon %50 · Savunma %50" />
+            <ForceBalance ours={0.9} theirs={0.3} label="Filon %90 · Savunma %30" />
+            <ForceBalance ours={0.2} theirs={0.8} label="Filon %20 · Savunma %80" />
           </div>
           <div className="gk-army-grid gk-army-grid--cards">
             <ShipCard ship="HUNTER" art={shipArt('HUNTER')} name="Avcı" role={{ label: 'Gemi avcısı', family: 'offence' }} overWalls={true} overWallsLabel="Surların üstünden uçar" level={3} levelLabel="Sv 3" count={2}

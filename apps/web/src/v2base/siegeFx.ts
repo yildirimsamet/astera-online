@@ -69,6 +69,8 @@ const WARM: Readonly<Record<string, string>> = { BASTION: '#ff9a3c', HARPOON: '#
 const HOSTILE = '#ff8a5a';
 /** Room a ship takes, so its blast fits it. */
 // Twice the old size, as the hulls were doubled (owner 2026-12-05); a Swarm's drones half again.
+/** The blast of a ship with no drawn hull (nothing on the field to measure): tiles. */
+const BLAST: Readonly<Record<ShipType, number>> = { SWARM: 0.5, SNIPER: 1.1, SHIELD: 0.9, BOMBER: 0.8, HUNTER: 0.8, REPAIR: 0.8, GUARDIAN: 0.8, ASSASSIN: 0.9, LANCER: 1, VORTEX: 0.8, EMP: 0.8 };
 const BULK: Readonly<Record<ShipType, number>> = { SWARM: 1.2, SNIPER: 2.2, SHIELD: 3.2, BOMBER: 2.6, HUNTER: 2.4, REPAIR: 3.2, GUARDIAN: 3.2, ASSASSIN: 2.6, LANCER: 2.8, VORTEX: 3, EMP: 3 };
 
 type At = readonly [number, number, number];
@@ -121,7 +123,13 @@ const puff = (at: At, size: number, delay: number): Mote =>
   mote('SMOKE', at, { to: [at[0], at[1], at[2] + 0.7], color: '#5c626c', glow: 0, heat: true, delay, life: 0.6, size: [size * 0.6, size], fade: [0.15, 0.5] });
 
 /** A ship's blow, from where it flies to what it strikes. */
-function strike(by: ShipType, middle: At, b: At, color: string, nose?: At): Mote[] {
+function strike(by: ShipType, middle: At, b: At, color: string, nose?: At, width?: number): Mote[] {
+  const motes = strikeMotes(by, middle, b, color, nose, width);
+  // A ship's tracer is a hull's worth thicker once the hulls are drawn big (owner 2026-12-05).
+  return width === undefined ? motes : motes.map((m) => (m.art === 'MUZZLE' ? m : m.reach === 'ALONG' ? { ...m, wide: m.wide * 1.6 } : m.reach === 'BEAM' ? { ...m, size: [m.size[0], m.size[1] * 1.6] as const } : m));
+}
+
+function strikeMotes(by: ShipType, middle: At, b: At, color: string, nose?: At, width?: number): Mote[] {
   const turn = turnOf(b[0] + middle[1], b[1] + middle[0]);
   const from = nose ?? middle;
   const dx = b[0] - from[0], dy = b[1] - from[1];
@@ -129,27 +137,29 @@ function strike(by: ShipType, middle: At, b: At, color: string, nose?: At): Mote
   const out = Math.min(d * 0.6, BULK[by] * 0.42);
   // Seen from a hull in the world its nose is where it fires from; otherwise a little way out from the middle.
   const a: At = nose ?? [middle[0] + (dx / d) * out, middle[1] + (dy / d) * out, middle[2]];
+  // Sized to the hull drawn (a third of its width), so it is seen at the nose of a big ship and not drowned by it.
+  const blast = width === undefined ? BLAST[by] : width * 0.32;
   const beside = (p: At, side: number): At => [p[0] - (dy / d) * side, p[1] + (dx / d) * side, p[2]];
   switch (by) {
     case 'SWARM': return [
       ...[0, 1].flatMap((i) => {
         const gun = beside(a, i === 0 ? 0.16 : -0.16);
         return [
-          muzzle(gun, b, 0.5, color, i * 0.07),
+          muzzle(gun, b, blast, color, i * 0.07),
           mote('PULSE', gun, { to: b, color, delay: i * 0.07, life: 0.12, size: [0.15, 0.15], wide: 4, reach: 'ALONG', play: false, fade: [0, 0] }),
         ];
       }),
       spark(b, color, 1.0, 0.12, turn), ...hit(b, 0.55, 0.12, turn),
     ];
     case 'SNIPER': return [
-      muzzle(a, b, 1.1, color, 0),
+      muzzle(a, b, blast, color, 0),
       mote('RAIL', a, { to: b, color, life: 0.3, size: [0.62, 0.12], reach: 'BEAM', play: false, fade: [0, 0.75] }),
       mote('LINE', a, { to: b, color: '#ffffff', life: 0.1, size: [0.12, 0.05], reach: 'BEAM', play: false, fade: [0, 0.5] }),
       mote('RING', b, { color, delay: 0.02, life: 0.22, size: [0.8, 1.8], turn, fade: [0, 0.45] }),
       ...hit(b, 1.5, 0, turn),
     ];
     case 'SHIELD': return [
-      muzzle(a, b, 0.9, color, 0),
+      muzzle(a, b, blast, color, 0),
       mote('TEAR', a, { to: b, color, life: 0.2, size: [0.5, 0.5], wide: 2.2, reach: 'ALONG', play: false, fade: [0, 0] }),
       mote('RING', b, { color, delay: 0.2, life: 0.3, size: [1.1, 2.3], turn, fade: [0, 0.4] }),
       spark(b, color, 1.6, 0.2, turn), ...hit(b, 0.9, 0.2, turn), puff(b, 1.1, 0.24),
@@ -182,19 +192,19 @@ function strike(by: ShipType, middle: At, b: At, color: string, nose?: At): Mote
       ...hit(b, 1.0, 0.04, turn),
     ];
     case 'HUNTER': return [
-      muzzle(a, b, 0.8, color, 0),
+      muzzle(a, b, blast, color, 0),
       mote('BOLT', a, { to: b, color, life: 0.14, size: [0.3, 0.3], wide: 3.4, reach: 'ALONG', play: false, fade: [0, 0] }),
       spark(b, color, 1.1, 0.14, turn), ...hit(b, 1.1, 0.14, turn),
     ];
     case 'GUARDIAN': return [
-      muzzle(a, b, 0.8, color, 0),
+      muzzle(a, b, blast, color, 0),
       mote('PULSE', a, { to: b, color, life: 0.18, size: [0.32, 0.32], wide: 2.6, reach: 'ALONG', play: false, fade: [0, 0] }),
       mote('RING', b, { color, delay: 0.18, life: 0.28, size: [0.9, 1.9], turn, fade: [0, 0.4] }),
       mote('SPIKES', b, { color, delay: 0.18, life: 0.2, size: [0.8, 1.3], turn, fade: [0, 0.4] }),
       ...hit(b, 0.75, 0.18, turn),
     ];
     case 'LANCER': return [
-      muzzle(a, b, 1.0, color, 0),
+      muzzle(a, b, blast, color, 0),
       mote('RAIL', a, { to: b, color, life: 0.28, size: [0.5, 0.1], reach: 'BEAM', play: false, fade: [0, 0.7] }),
       mote('LINE', a, { to: b, color: '#ffffff', life: 0.12, size: [0.14, 0.06], reach: 'BEAM', play: false, fade: [0, 0.5] }),
       mote('RING', b, { color, delay: 0.02, life: 0.3, size: [0.9, 2.2], turn, fade: [0, 0.45] }),
@@ -255,9 +265,9 @@ export function motesOf(m: SiegeMoment, place: (idx: number) => Place | undefine
   const bulk = ship ? BULK[ship] : 1;
   const turn = turnOf(x0, y0);
   switch (m.kind) {
-    case 'BLOW': return strike(ship ?? 'SWARM', [x0, y0, h0], [x1, y1, m.to === undefined ? 0.8 : h1], COLD[ship ?? 'SWARM'], nose);
+    case 'BLOW': return strike(ship ?? 'SWARM', [x0, y0, h0], [x1, y1, m.to === undefined ? 0.8 : h1], COLD[ship ?? 'SWARM'], nose, src?.width);
     case 'SHOT': return ship
-      ? strike(ship, [x0, y0, h0], [x1, y1, h1], HOSTILE, nose)
+      ? strike(ship, [x0, y0, h0], [x1, y1, h1], HOSTILE, nose, src?.width)
       : shot(m.by, [x0, y0, m.by === 'ARC_PYLON' ? 2.2 : 1.6], [x1, y1, h1]);
     case 'HEAL': return [
       mote('PLASMA', nose ?? [x0, y0, h0], { to: [x1, y1, h1], color: COLD.REPAIR, life: 0.45, size: [0.4, 0.22], reach: 'BEAM', play: false, fade: [0.2, 0.4] }),

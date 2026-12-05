@@ -11,7 +11,7 @@ import { capsuleTrayOf, endBattle, selectCapsule, selectShip, trayOf, type LiveR
 import { RedZone } from './FlatMarks.js';
 import { SiegeLayer } from './SiegeLayer.js';
 import { useDrops } from './useDrops.js';
-import { SiegeMotion, fieldItems, fieldKey, liveScore, type SiegeMoment } from './siegeView.js';
+import { ForceMeter, SiegeMotion, fieldItems, fieldKey, forceLeft, liveScore, type SiegeMoment } from './siegeView.js';
 import { fleetReport, outcomeOf } from './outcome.js';
 import { RaidEnd } from './RaidEnd.js';
 import { practiceSession } from './tutorial.js';
@@ -32,6 +32,7 @@ export function PracticeRaidScreen({ session = practiceSession, onDone }: { sess
   const [over, setOver] = useState(false);
   const siege = live.siege;
   const siegeMotion = useMemo(() => new SiegeMotion(), []);
+  const meter = useMemo(() => new ForceMeter(), []);
   const move = useMemo(() => {
     const of = siegeMotion.of(siege);
     return (item: SceneItem, seconds: number) => of(item, seconds, performance.now());
@@ -45,6 +46,7 @@ export function PracticeRaidScreen({ session = practiceSession, onDone }: { sess
   const { drop, word, red } = useDrops(() => (over ? null : live), () => { setFrame((n) => n + 1); });
   const begun = live.drops.length > 0;
   const score = siege && begun ? liveScore(siege) : null;
+  const force = siege && begun ? meter.observe(forceLeft(siege, trayOf(live))) : null;
 
   return (
     <div className="v2-base">
@@ -61,7 +63,7 @@ export function PracticeRaidScreen({ session = practiceSession, onDone }: { sess
           capsules={capsuleTrayOf(live)} selectedCapsule={live.selectedCapsule} onSelectCapsule={(capsule) => { selectCapsule(live, capsule); setFrame((n) => n + 1); }}
           word={word}
           clock={score ? { label: t('base2.live.ends'), value: countdown(score.secondsLeft * 1000) } : null}
-          score={score} haul={null} hint={null}
+          score={score} force={force} haul={null} hint={null}
           out={begun ? { label: t('base2.live.end'), ask: true, onOut: () => { endBattle(live); setOver(true); } }
             : { label: t('base2.live.retreat'), ask: false, onOut: onDone }} />
       )}

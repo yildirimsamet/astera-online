@@ -126,6 +126,7 @@ Değerlerin kaynağı `tokens.css`'tir. Aşağıdaki özet 2026-11-26 tarihlidir
 | Menü karoları | `TileGrid`, `MenuTile` |
 | Laboratuvar gibi resim duvarı | `PortraitTile`: aileye göre zemin (`ships`, `defence`, `economy`, dal renkleri), seviye sol üstte, fiyat altta (yetmezse kırmızı), kilitliyken gri resim ve üstünde açan şey, çalışırken süre bandı. Kilitliyken de basılınca bilgisini açar |
 | Gemi kartı (Ordu, Laboratuvar gemileri) | `ShipCard`: parlak resim yuvası (seviye, ×adet, `?` anahtarı, surların üstünden uçma rozeti), ad, rol satırı (`roleOf`, aile rengi), en çok üç rakam, tek alt satır (fiyat+hangar yeri, kilit, süre ya da not). Durumlar `ready`/`short`/`full`/`locked`; kart tek düğme, `?` ayrı düğmedir |
+| Savaşın gidişi (saat altı) | `ForceBalance`: ortadan iki yana büyüyen ince çubuk, solda filonun, sağda savunmanın kalan gücü (başlangıcına oranla); çeyreğin altında koyu tona geçer; rakam yok, `aria-label` söyler |
 
 **Kimlik ve ödül**
 

@@ -26,7 +26,7 @@ import { raidShowsTrophies } from './raidModel.js';
 import { RedZone } from './FlatMarks.js';
 import { SiegeLayer } from './SiegeLayer.js';
 import { useDrops } from './useDrops.js';
-import { SiegeMotion, fieldItems, fieldKey, holdReached, liveLoot, liveScore, type SiegeMoment } from './siegeView.js';
+import { ForceMeter, SiegeMotion, fieldItems, fieldKey, forceLeft, holdReached, liveLoot, liveScore, type SiegeMoment } from './siegeView.js';
 import type { Refusal } from './useBaseCommand.js';
 
 /**
@@ -167,6 +167,7 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
   const siege = s?.siege ?? null;
   // The siege changes in place: `frame` (a few times a second, and at every fall) re-reads it.
   const siegeMotion = useMemo(() => new SiegeMotion(), []);
+  const meter = useMemo(() => new ForceMeter(), []);
   const move = useMemo(() => {
     const of = siegeMotion.of(siege);
     return (item: SceneItem, seconds: number) => of(item, seconds, performance.now());
@@ -188,6 +189,7 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
   }, [filled, t]);
   if (phase === 'LOADING') return <LoadingScreen caption={t('base2.live.scout')} />;
   const score = s?.siege ? liveScore(s.siege) : null;
+  const force = s?.siege ? meter.observe(forceLeft(s.siege, trayOf(s))) : null;
   const carried = (amounts: Record<StoredResource, number>) => (hold ? { ALLOY: Math.min(amounts.ALLOY, hold.ALLOY), CRYSTAL: Math.min(amounts.CRYSTAL, hold.CRYSTAL), DEUTERIUM: Math.min(amounts.DEUTERIUM, hold.DEUTERIUM) } : amounts);
   const loot = !s || phase === 'RESULT' || phase === 'GONE' ? null : s.siege && s.loot ? liveLoot(s.siege, s.loot, hold ?? undefined) : s.offer && carried(s.offer);
   const choose = (ship: ShipType) => { if (s) { selectShip(s, ship); redraw(); } };
@@ -211,7 +213,7 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
           capsules={capsuleTrayOf(s)} selectedCapsule={s.selectedCapsule} onSelectCapsule={chooseCapsule} word={cargoWord ?? word}
           clock={{ label: t(phase === 'SCOUT' ? 'base2.live.starts' : 'base2.live.ends'),
             value: phase === 'SCOUT' ? countdown(scoutLeft * 1000) : score ? countdown(score.secondsLeft * 1000) : '…' }}
-          score={score} haul={loot ? { title: t(s.siege ? (hold ? 'base2.live.cargo' : 'base2.live.loot') : 'base2.live.offer'), amounts: loot } : null}
+          score={score} force={force} haul={loot ? { title: t(s.siege ? (hold ? 'base2.live.cargo' : 'base2.live.loot') : 'base2.live.offer'), amounts: loot } : null}
           hint={phase === 'SCOUT' && s.silenced ? t('base2.live.silenced') : null}
           out={phase === 'SCOUT' ? { label: t('base2.live.retreat'), ask: false, onOut: retreat }
             : phase === 'LIVE' ? { label: t('base2.live.end'), ask: true, onOut: () => { void finish(); } } : null} />

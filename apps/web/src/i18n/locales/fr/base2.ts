@@ -347,6 +347,9 @@ export const base2 = {
       DONE: "L’attaque est terminée",
     },
   },
+  battle: {
+    force: "Ta flotte {{ours}} % · Défense {{theirs}} %",
+  },
   live: {
     cargo: "Cargaison",
     cargoFull: "Fusée cargo pleine",

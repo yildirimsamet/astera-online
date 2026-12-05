@@ -212,6 +212,14 @@ describe('v2 battle effects', () => {
     for (const m of onShip) expect(m.from[2]).toBeCloseTo(2.2, 5);
   });
 
+  it('a ship\'s muzzle blast is a third of its drawn hull width long, so it reads at the nose (owner 2026-12-05)', () => {
+    const place = (idx: number): Place | undefined => (idx === 0 ? { x: 10, y: 10, h: 3, yaw: Math.PI / 2, width: 4 } : undefined);
+    for (const by of ['SWARM', 'SNIPER', 'HUNTER', 'LANCER', 'GUARDIAN', 'SHIELD'] as const) {
+      const blast = motesOf(moment({ by, from: 0 }), place).find((m) => m.art === 'MUZZLE')!;
+      expect(Math.hypot(blast.to[0] - blast.from[0], blast.to[1] - blast.from[1]), by).toBeCloseTo(1.28, 1);
+    }
+  });
+
   it('a lost ship bursts at the height it flew at', () => {
     const place = (idx: number): Place | undefined => (idx === 3 ? { x: 10, y: 10, h: 3.3, yaw: 0, width: 4 } : undefined);
     const boom = motesOf(moment({ kind: 'LOSS', by: 'SHIELD', from: 3 }), place).find((m) => m.art === 'BOOM')!;

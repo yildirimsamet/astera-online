@@ -1,5 +1,5 @@
 import { destructionPercent, lootTaken, starsOf, type LayoutItem, type LootTable, type ShipType, type StoredResource } from '@astera/rules/base2d';
-import { SIEGE, bodiesOf, placed, siegeResult, splitCommands, type SiegeState } from '@astera/rules/siege2d';
+import { SIEGE, bodiesOf, placed, shipProfile, siegeResult, splitCommands, type SiegeState } from '@astera/rules/siege2d';
 import { sceneItems, type SceneItem } from './baseView.js';
 import type { LiveRaid } from './liveRaid.js';
 import { KIT_OBSTACLES } from './kitModels.js';
@@ -271,4 +271,36 @@ export function fieldKey(s: SiegeState): string {
   const revealed = s.buildings.filter((b) => b.revealed).length;
   const armed = s.traps.filter((t) => t.armed).length;
   return [fallen, revealed, walls, armed].join(':');
+}
+
+/** What each side still has to fight with, in hit points. */
+export interface ForceLeft { ours: number; theirs: number }
+
+/**
+ * WHO IS WINNING (owner 2026-12-05). Ours: the ships flying plus those not yet dropped (`reserve`). Theirs: the defences
+ * still standing, their own ships flying and the ones still inside a hangar. Only what the siege itself holds is read.
+ */
+export function forceLeft(s: SiegeState | null, reserve: readonly { ship: ShipType; left: number; level: number }[]): ForceLeft {
+  let ours = reserve.reduce((n, r) => n + shipProfile(r.ship, r.level).hp * Math.max(0, r.left), 0);
+  let theirs = 0;
+  if (!s) return { ours, theirs };
+  for (const u of s.units) {
+    if (!u.alive) continue;
+    if (u.team === 'ATTACK') ours += u.hp;
+    else theirs += u.hp;
+  }
+  for (const b of s.buildings) if (b.isDefense && b.alive) theirs += b.hp;
+  for (const g of s.garrisons) g.ships.forEach((f, i) => { if (g.drops[i] === -1) theirs += Math.max(0, shipProfile(f.ship, f.level).hp - f.hpLost); });
+  return { ours, theirs };
+}
+
+/** Each side as a share of the most it has had to fight with (the first sight is the whole). */
+export class ForceMeter {
+  private most = { ours: 0, theirs: 0 };
+
+  observe(now: ForceLeft): ForceLeft {
+    this.most = { ours: Math.max(this.most.ours, now.ours), theirs: Math.max(this.most.theirs, now.theirs) };
+    const share = (n: number, most: number): number => (most > 0 ? n / most : 1);
+    return { ours: share(now.ours, this.most.ours), theirs: share(now.theirs, this.most.theirs) };
+  }
 }

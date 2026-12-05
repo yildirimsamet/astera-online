@@ -26,6 +26,15 @@ describe('the battle screen', () => {
     expect(screen.getByText('2 dk 57 sn')).toBeInTheDocument();
   });
 
+  it('shows who is winning under the clock, only once there is a battle', () => {
+    const { rerender } = render(<BattleHud {...base} />);
+    expect(screen.queryByRole('img', { name: /Defence/ })).toBeNull();
+    rerender(<BattleHud {...base} force={{ ours: 0.62, theirs: 0.3 }} />);
+    expect(screen.getByRole('img', { name: /62.*30/ })).toBeInTheDocument();
+    const top = document.querySelector('.v2-battle__top');
+    expect(top?.contains(screen.getByRole('img', { name: /62.*30/ }))).toBe(true);
+  });
+
   it('asks before it ends a battle under way, and goes on when told no', () => {
     const out = vi.fn();
     render(<BattleHud {...base} out={{ label: 'Savaşı bitir', ask: true, onOut: out }} />);
