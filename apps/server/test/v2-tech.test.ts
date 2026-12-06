@@ -2,8 +2,8 @@ import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { PROBE, missionFuel, travelExact } from '@astera/rules';
-import { applyWideHold, deployMask, lootTaken, speedUpGems, type ArmyShip, type BaseDoc } from '@astera/rules/base2d';
-import { createSiege, queueDrops, sampleKm5Base, sampleKm5Garrisons, siegeResult, splitCommands, stepSiege, validateDrops } from '@astera/rules/siege2d';
+import { applyWideHold, capTaken, cargoHold, lootTaken, speedUpGems, type ArmyShip, type BaseDoc } from '@astera/rules/base2d';
+import { battleResult, runBattle, sampleKm5Base, sampleKm5Garrisons } from '@astera/rules/siege2d';
 import { missions, planets, v2GemLedger, v2Raids } from '../src/db/schema.js';
 import { baseViewSchema, battleViewSchema, replaySchema } from '../../web/src/api/v2Schemas.js';
 import { testDb } from './helpers.js';
@@ -123,16 +123,14 @@ describe('v2 specialisation tech & finish research over the API', () => {
     const raidId = z.array(z.object({ id: z.string() }).passthrough()).parse((await atk.call('GET', '/api/v2/raids')).json())[0]!.id;
 
     await atk.call('POST', `/api/v2/raids/${raidId}/scout`);
-    const shields = [0, 1, 2, 3].map((i) => ({ tick: i * 3, ship: 'SHIELD', x: 1, y: 17 + i * 2 }));
-    const commitRes = await atk.call('POST', `/api/v2/raids/${raidId}/commit`, { drops: shields });
+    const commitRes = await atk.call('POST', `/api/v2/raids/${raidId}/commit`, { plan: await t.plan(raidId) });
     expect(commitRes.statusCode, commitRes.body).toBe(200);
     const battle = battleViewSchema.parse(commitRes.json());
     expect(battle.base.boosts).toEqual({ gunHp: 1.1, wallHp: 1.15, takeoffTicks: 21 });
 
     const beforeDef = await t.view(def);
     t.later(10 * SEC);
-    const snipers = Array.from({ length: 8 }, (_, i) => ({ tick: 90 + i * 3, ship: 'SNIPER', x: 12 + i * 2, y: 40.5 }));
-    const doneRes = await atk.call('POST', `/api/v2/raids/${raidId}/finish`, { drops: snipers });
+    const doneRes = await atk.call('POST', `/api/v2/raids/${raidId}/finish`, { commands: [{ tick: 90, ships: [0], building: 'cc' }] });
     expect(doneRes.statusCode, doneRes.body).toBe(200);
     const done = doneRes.json<{ result: { loot: { ALLOY: number; CRYSTAL: number; DEUTERIUM: number } } }>();
 
@@ -142,13 +140,12 @@ describe('v2 specialisation tech & finish research over the API', () => {
     expect(replay.boosts).toEqual({ gunHp: 1.1, wallHp: 1.15, takeoffTicks: 21 });
 
     // Re-run with boosts to verify exact loot & WIDE_HOLD bonus
-    const v = validateDrops(splitCommands(raid!.commands).ships, raid!.fleet, deployMask(raid!.snapshot!.layout));
-    if (!v.ok) throw new Error(v.code);
-    const s = createSiege({ layout: raid!.snapshot!.layout, seed: raid!.seed, reserve: v.drops.length, garrisons: raid!.snapshot!.garrisons, boosts: raid!.snapshot!.boosts! });
-    queueDrops(s, v.drops);
-    while (!s.finished) stepSiege(s);
-    const taken = lootTaken(raid!.snapshot!.loot, siegeResult(s).destroyed);
-    const expectedPayout = applyWideHold(taken.total, ['WIDE_HOLD']);
+    const b = runBattle({ layout: raid!.snapshot!.layout, seed: raid!.seed, fleet: raid!.fleet, held: raid!.snapshot!.garrisons,
+      formation: raid!.snapshot!.formation ?? 'STANDARD', boosts: raid!.snapshot!.boosts! }, raid!.commands, null);
+    const taken = lootTaken(raid!.snapshot!.loot, battleResult(b).destroyed);
+    // What the rocket holds comes home (owner 2026-12-04, L10), +10 % on top for WIDE_HOLD.
+    const pad = Math.max(0, ...(await t.view(atk)).doc.econ.buildings.filter((x) => x.type === 'LAUNCH_PAD').map((x) => x.level));
+    const expectedPayout = applyWideHold(capTaken(taken, cargoHold(pad)).total, ['WIDE_HOLD']);
     expect(done.result.loot).toEqual(expectedPayout);
 
     // Defender loses only `taken`, not the WIDE_HOLD bonus

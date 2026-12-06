@@ -111,7 +111,7 @@ describe('v2 weapons workshop', () => {
     const scout = await atk.call('POST', `/api/v2/raids/${raid!.id}/scout`);
     expect(scout.statusCode, scout.body).toBe(200);
     expect(scout.json()).toMatchObject({ base: { silenced: true } });
-    const commit = await atk.call('POST', `/api/v2/raids/${raid!.id}/commit`, { drops: [{ tick: 0, ship: 'SNIPER', x: 1, y: 1 }] });
+    const commit = await atk.call('POST', `/api/v2/raids/${raid!.id}/commit`, { plan: await t.plan(raid!.id) });
     expect(commit.statusCode, commit.body).toBe(200);
     expect(commit.json()).toMatchObject({ base: { silenced: true } });
     expect((await atk.call('GET', `/api/v2/raids/${raid!.id}/replay`)).json()).toMatchObject({ silenced: true });

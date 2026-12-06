@@ -124,26 +124,23 @@ describe('v2 battle capsules: make, cancel, raid launch, drop, replay, homecomin
     expect(raids[0]!.capsules).toEqual({ RAGE: 2 });
 
     await atk.call('POST', `/api/v2/raids/${raidId}/scout`);
-    // Early capsule drop without a ship drop is refused
-    const early = await atk.call('POST', `/api/v2/raids/${raidId}/commit`, {
-      drops: [{ tick: 0, capsule: 'RAGE', x: 20, y: 20 }],
-    });
-    expect(early.json()).toMatchObject({ error: 'BAD_DROPS', params: { code: 'NOT_COMMITTED' } });
+    // A capsule before the battle is committed is refused
+    const early = await atk.call('POST', `/api/v2/raids/${raidId}/checkpoint`, { commands: [{ tick: 0, capsule: 'RAGE', x: 20, y: 20 }] });
+    expect(early.json()).toMatchObject({ error: 'NOT_ACTIVE' });
 
-    // Commit with ships, then drop 1 RAGE capsule and finish
-    const shields = [0, 1, 2, 3].map((i) => ({ tick: i * 3, ship: 'SHIELD', x: 1, y: 17 + i * 2 }));
-    expect((await atk.call('POST', `/api/v2/raids/${raidId}/commit`, { drops: shields })).statusCode).toBe(200);
+    // Commit the plan, then drop 1 RAGE capsule and finish
+    expect((await atk.call('POST', `/api/v2/raids/${raidId}/commit`, { plan: await t.plan(raidId) })).statusCode).toBe(200);
     t.later(2 * SEC);
     // Dropping a capsule type not brought is refused
     const notBrought = await atk.call('POST', `/api/v2/raids/${raidId}/checkpoint`, {
-      drops: [{ tick: 30, capsule: 'PLASMA', x: 20, y: 20 }],
+      commands: [{ tick: 30, capsule: 'PLASMA', x: 20, y: 20 }],
     });
-    expect(notBrought.json()).toMatchObject({ error: 'BAD_DROPS', params: { code: 'NO_CAPSULE_LEFT' } });
+    expect(notBrought.json()).toMatchObject({ error: 'BAD_COMMANDS', params: { code: 'NO_CAPSULE_LEFT' } });
 
     const capDrop = { tick: 30, capsule: 'RAGE', x: 5, y: 20 };
-    expect((await atk.call('POST', `/api/v2/raids/${raidId}/checkpoint`, { drops: [capDrop] })).statusCode).toBe(200);
+    expect((await atk.call('POST', `/api/v2/raids/${raidId}/checkpoint`, { commands: [capDrop] })).statusCode).toBe(200);
     t.later(2 * SEC);
-    const done = await atk.call('POST', `/api/v2/raids/${raidId}/finish`, { drops: [] });
+    const done = await atk.call('POST', `/api/v2/raids/${raidId}/finish`, { commands: [] });
     expect(done.statusCode, done.body).toBe(200);
     expect(done.json<{ result: { capsulesUsed?: Record<string, number> } }>().result.capsulesUsed).toEqual({ RAGE: 1 });
 
@@ -163,7 +160,7 @@ describe('v2 battle capsules: make, cancel, raid launch, drop, replay, homecomin
     expect((await t.view(atk)).doc.capsules).toEqual({ RAGE: 1 });
   });
 
-  it('returns capsules when a raid is turned back from orbit and refuses drops when no capsules were brought', async () => {
+  it('returns capsules when a raid is turned back from orbit and refuses capsules when none were brought', async () => {
     await atk.call('POST', '/api/v2/capsules/make', { capsule: 'MEND' });
     t.later(CAPSULES.MEND.seconds * SEC);
 
@@ -198,8 +195,8 @@ describe('v2 battle capsules: make, cancel, raid launch, drop, replay, homecomin
     await t.tick();
     const raidId2 = z.array(z.object({ id: z.string() }).passthrough()).parse((await atk.call('GET', '/api/v2/raids')).json())[0]!.id;
     await atk.call('POST', `/api/v2/raids/${raidId2}/scout`);
-    expect((await atk.call('POST', `/api/v2/raids/${raidId2}/commit`, { drops: [{ tick: 0, ship: 'SHIELD', x: 1, y: 17 }] })).statusCode).toBe(200);
-    const refused = await atk.call('POST', `/api/v2/raids/${raidId2}/checkpoint`, { drops: [{ tick: 10, capsule: 'RAGE', x: 10, y: 10 }] });
-    expect(refused.json()).toMatchObject({ error: 'BAD_DROPS', params: { code: 'NO_CAPSULE_LEFT' } });
+    expect((await atk.call('POST', `/api/v2/raids/${raidId2}/commit`, { plan: await t.plan(raidId2) })).statusCode).toBe(200);
+    const refused = await atk.call('POST', `/api/v2/raids/${raidId2}/checkpoint`, { commands: [{ tick: 10, capsule: 'RAGE', x: 10, y: 10 }] });
+    expect(refused.json()).toMatchObject({ error: 'BAD_COMMANDS', params: { code: 'NO_CAPSULE_LEFT' } });
   });
 });

@@ -1,18 +1,20 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { CAPSULE_TYPES, SHIP_TYPES } from '@astera/rules/base2d';
+import { CAPSULE_TYPES } from '@astera/rules/base2d';
+import { BASE_SIDES } from '@astera/rules/siege2d';
 import { abortRaid, myRaids, raidLog } from '../../services/v2/raids.js';
 import { checkpointRaid, commitRaid, finishRaid, raidReplay, scoutRaid } from '../../services/v2/siege.js';
 import { requireAuth } from '../auth.js';
 
 const raidParams = z.object({ id: z.string().uuid() });
-const shipDrop = z.object({ tick: z.number().int().min(0).max(5399), ship: z.enum(SHIP_TYPES), x: z.number().min(0).max(42), y: z.number().min(0).max(42) });
+/** The meydan plan (owner 2026-12-06): a side of the base and a place on the field for every fleet ship. */
+const plan = z.object({ side: z.enum(BASE_SIDES), places: z.array(z.object({ x: z.number().finite(), y: z.number().finite() })).max(400) });
+const order = z.object({ tick: z.number().int().min(0).max(5399), ships: z.array(z.number().int().min(0).max(399)).min(1).max(400), building: z.string().min(1).max(64) });
 const capsuleDrop = z.object({ tick: z.number().int().min(0).max(5399), capsule: z.enum(CAPSULE_TYPES), x: z.number().min(0).max(42), y: z.number().min(0).max(42) });
-const drop = z.union([shipDrop, capsuleDrop]);
-const drops = z.array(drop).max(300);
-const commitBody = z.object({ drops: drops.min(1) });
-const checkpointBody = z.object({ drops });
-const finishBody = z.object({ drops, endTick: z.number().int().min(0).max(5400).optional() });
+const commands = z.array(z.union([order, capsuleDrop])).max(300);
+const commitBody = z.object({ plan });
+const checkpointBody = z.object({ commands });
+const finishBody = z.object({ commands, endTick: z.number().int().min(0).max(5400).optional() });
 
 /** v2 raid routes: a fleet over its target (the flights are the galaxy's own routes). */
 export function registerV2RaidRoutes(app: FastifyInstance): void {
@@ -25,9 +27,9 @@ export function registerV2RaidRoutes(app: FastifyInstance): void {
   app.post('/api/v2/raids/:id/scout', { preHandler: requireAuth }, async (req) =>
     scoutRaid(app.db, req.accountId!, raidParams.parse(req.params).id, app.clock));
   app.post('/api/v2/raids/:id/commit', { preHandler: requireAuth }, async (req) =>
-    commitRaid(app.db, req.accountId!, raidParams.parse(req.params).id, commitBody.parse(req.body).drops, app.clock));
+    commitRaid(app.db, req.accountId!, raidParams.parse(req.params).id, commitBody.parse(req.body).plan, app.clock));
   app.post('/api/v2/raids/:id/checkpoint', { preHandler: requireAuth }, async (req) =>
-    checkpointRaid(app.db, req.accountId!, raidParams.parse(req.params).id, checkpointBody.parse(req.body).drops, app.clock));
+    checkpointRaid(app.db, req.accountId!, raidParams.parse(req.params).id, checkpointBody.parse(req.body).commands, app.clock));
   app.post('/api/v2/raids/:id/finish', { preHandler: requireAuth }, async (req) =>
     finishRaid(app.db, req.accountId!, raidParams.parse(req.params).id, finishBody.parse(req.body), app.clock));
 }

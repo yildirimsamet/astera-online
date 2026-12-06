@@ -24,7 +24,7 @@ import {
   type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
 import type { ArmyShip, BaseDoc, CapsuleCounts, LayoutItem, LootTable, ProbeReport, SiegeBoosts, StoredResource } from '@astera/rules/base2d';
-import type { SiegeCommand } from '@astera/rules/siege2d';
+import type { BattleCommand, Formation } from '@astera/rules/siege2d';
 import type { AppliedCapsule, AsteroidSpec, CapsuleId, FleetSizeClass, HpDamageLots, MigrationCargo, MoonRarity, PirateSpec, StarterBattleRecord, WorldBody } from '@astera/rules';
 import type {
   BattleReplayData,
@@ -6424,7 +6424,9 @@ export interface V2RaidSnapshot { layout: LayoutItem[]; garrisons: { buildingId:
   /** An EMP held the base when the battle opened (owner 2026-12-03): its guns and barrier are silent in it. */
   silenced?: boolean;
   /** Defender specialisation boosts frozen at scout (G2). */
-  boosts?: SiegeBoosts }
+  boosts?: SiegeBoosts;
+  /** How the home fleet lines up on the field (meydan plan §2): hidden from the attacker until the battle. */
+  formation?: Formation }
 /** How a raid ended: turned home before a fight (`aborted`), or the fight's outcome (step 3.7). */
 export interface V2RaidResult {
   aborted?: 'SHIELDED' | 'RECALLED' | 'EXPIRED' | 'RESTING';
@@ -6478,7 +6480,7 @@ export const v2Raids = pgTable('v2_raids', {
   lastHeartbeatAt: timestamp('last_heartbeat_at', { withTimezone: true }),
   resolvedAt: timestamp('resolved_at', { withTimezone: true }),
   snapshot: jsonb('snapshot').$type<V2RaidSnapshot>(),
-  commands: jsonb('commands').$type<SiegeCommand[]>().notNull().default([]),
+  commands: jsonb('commands').$type<BattleCommand[]>().notNull().default([]),
   result: jsonb('result').$type<V2RaidResult>(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [

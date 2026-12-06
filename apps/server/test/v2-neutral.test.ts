@@ -4,9 +4,7 @@ import { z } from 'zod';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   NEUTRAL_REST_MS,
-  deployMask,
   neutralFleet,
-  neutralKm,
   neutralLoot,
   neutralProbeReport,
   neutralSeed,
@@ -100,28 +98,6 @@ const withKmAndLab = (km: number, workshopLevel = 0) => (doc: BaseDoc): BaseDoc 
   placed: { ...doc.placed, ...(workshopLevel > 0 ? { ww: { x: 30, y: 4 } } : {}) },
 });
 
-/** Pick `count` legal drop points on the deployable ring around the base. */
-function legalDrops(planetId: string, tier: 1 | 2 | 3, ships: { ship: ArmyShip['ship']; count: number }[]) {
-  const layout = templateBase(neutralKm(tier), neutralSeed(planetId));
-  const mask = deployMask(layout);
-  const spots: { x: number; y: number }[] = [];
-  for (let y = 1; y < 41; y += 2) {
-    for (let x = 1; x < 41; x += 2) {
-      if (mask[y * 42 + x] === 0) spots.push({ x: x + 0.5, y: y + 0.5 });
-    }
-  }
-  const drops: { tick: number; ship: ArmyShip['ship']; x: number; y: number }[] = [];
-  let idx = 0;
-  for (const { ship, count } of ships) {
-    for (let i = 0; i < count; i++) {
-      const spot = spots[idx % spots.length]!;
-      drops.push({ tick: idx * 2, ship, x: spot.x, y: spot.y });
-      idx++;
-    }
-  }
-  return drops;
-}
-
 describe('v2 neutral ready bases (PvE)', () => {
   let t: Awaited<ReturnType<typeof v2App>>;
   type Commander = Awaited<ReturnType<Awaited<ReturnType<typeof v2App>>['commander']>>;
@@ -188,8 +164,7 @@ describe('v2 neutral ready bases (PvE)', () => {
     expect(scout.base.silenced).toBe(false);
     expect(scout.base.loot).toEqual(neutralLoot(templateBase(3, neutralSeed(neutralId)), 3, 5).total);
 
-    const drops = legalDrops(neutralId, 1, [{ ship: 'SHIELD', count: 12 }, { ship: 'BOMBER', count: 16 }, { ship: 'SNIPER', count: 16 }]);
-    const committed = await atk.call('POST', `/api/v2/raids/${inOrbit!.id}/commit`, { drops: drops.slice(0, 4) });
+    const committed = await atk.call('POST', `/api/v2/raids/${inOrbit!.id}/commit`, { plan: await t.plan(inOrbit!.id) });
     expect(committed.statusCode, committed.body).toBe(200);
     const battle = battleSchema.parse(committed.json());
     expect(battle.base.silenced).toBe(false);
@@ -201,7 +176,7 @@ describe('v2 neutral ready bases (PvE)', () => {
 
     t.later(10 * SEC);
     const beforeLand = await t.view(atk);
-    const finished = await atk.call('POST', `/api/v2/raids/${inOrbit!.id}/finish`, { drops: drops.slice(4) });
+    const finished = await atk.call('POST', `/api/v2/raids/${inOrbit!.id}/finish`, { commands: [] });
     expect(finished.statusCode, finished.body).toBe(200);
     const resolved = raidSchema.parse(finished.json());
     expect(resolved.status).toBe('RESOLVED');
@@ -265,11 +240,10 @@ describe('v2 neutral ready bases (PvE)', () => {
     await arrive(new Date(Math.max(aAt, bAt)).toISOString());
 
     const [raidA] = await raidsOf(atk);
-    const drops = legalDrops(neutralId, 1, [{ ship: 'SHIELD', count: 12 }, { ship: 'BOMBER', count: 16 }, { ship: 'SNIPER', count: 16 }]);
     await atk.call('POST', `/api/v2/raids/${raidA!.id}/scout`);
-    await atk.call('POST', `/api/v2/raids/${raidA!.id}/commit`, { drops: drops.slice(0, 4) });
+    await atk.call('POST', `/api/v2/raids/${raidA!.id}/commit`, { plan: await t.plan(raidA!.id) });
     t.later(10 * SEC);
-    const done = raidSchema.parse((await atk.call('POST', `/api/v2/raids/${raidA!.id}/finish`, { drops: drops.slice(4) })).json());
+    const done = raidSchema.parse((await atk.call('POST', `/api/v2/raids/${raidA!.id}/finish`, { commands: [] })).json());
     expect(done.result!.stars!).toBeGreaterThanOrEqual(1);
 
     // Waiting second fleet was turned home with RESTING, and in-flight third fleet was recalled.
@@ -302,11 +276,10 @@ describe('v2 neutral ready bases (PvE)', () => {
     expect(launched.statusCode, launched.body).toBe(200);
     await arrive(launched.json<{ arriveAt: string }>().arriveAt);
     const [raid] = await raidsOf(atk);
-    const [drop] = legalDrops(neutralId, 1, [{ ship: 'SNIPER', count: 1 }]);
     await atk.call('POST', `/api/v2/raids/${raid!.id}/scout`);
-    await atk.call('POST', `/api/v2/raids/${raid!.id}/commit`, { drops: [drop!] });
+    await atk.call('POST', `/api/v2/raids/${raid!.id}/commit`, { plan: await t.plan(raid!.id) });
     t.later(1 * SEC);
-    const done = raidSchema.parse((await atk.call('POST', `/api/v2/raids/${raid!.id}/finish`, { drops: [], endTick: 1 })).json());
+    const done = raidSchema.parse((await atk.call('POST', `/api/v2/raids/${raid!.id}/finish`, { commands: [], endTick: 1 })).json());
     expect(done.result!.stars).toBe(0);
 
     const [nb] = await t.db.select().from(v2NeutralBases).where(eq(v2NeutralBases.planetId, neutralId));

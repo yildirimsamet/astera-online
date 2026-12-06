@@ -1,9 +1,9 @@
 import { eq } from 'drizzle-orm';
 import {
-  COC_BUILDINGS, capsulesCount, cargoHold, deployMask, defenders, isAsteraBuilding, layoutOf, lootTable, neutralFleet, neutralKm, neutralLoot,
+  COC_BUILDINGS, capsulesCount, cargoHold, defenders, isAsteraBuilding, layoutOf, lootTable, neutralFleet, neutralKm, neutralLoot,
   neutralSeed, settleDoc, shieldAfterOwnAttack, siegeBoosts, templateBase, type CapsuleCounts, type LayoutItem, type LootTable, type SiegeBoosts,
 } from '@astera/rules/base2d';
-import { splitCommands, validateCapsuleDrops, validateDrops, type SiegeCommand } from '@astera/rules/siege2d';
+import { FORMATIONS, validateBattle, type BattleCommand, type BattlePlan, type Formation } from '@astera/rules/siege2d';
 import type { Clock } from '../../clock.js';
 import type { Db, Tx } from '../../db/client.js';
 import { accounts, missions, planets, v2Bases, v2NeutralBases, v2Raids } from '../../db/schema.js';
@@ -14,19 +14,20 @@ import { lockRaid, raidView, underAttackIdOf, type LockedRaid, type RaidRow, typ
 import { resolveRaid } from './resolve.js';
 
 /**
- * THE LIVE RAID (plan §4.3 edge rules 4, 5, 7). Scout: the base as an attacker may see it — no
- * trap, no hidden pylon, no held ship — and the defender is locked. Commit: the first drop; from
- * then the base's secrets go to the client so it can fight the same siege. Checkpoints add drops
- * in order and never ahead of the battle clock. Finish (or silence, or the TTL) resolves it.
+ * THE LIVE RAID (plan §4.3 edge rules 4, 5, 7; meydan plan 2026-12-06). Scout: the base as an attacker may see
+ * it — no trap, no hidden pylon, no held ship, no formation — and the defender is locked. Commit: the plan (a side
+ * and the fleet's places on the field); from then the base's secrets go to the client so it can fight the same
+ * battle. Checkpoints add orders and capsules in order and never ahead of the battle clock. Finish (or silence, or
+ * the TTL) resolves it.
  */
 const TICK_MS = 1000 / 30;
-/** Drops may run this far ahead of the server's clock (network and frame jitter). */
+/** Commands may run this far ahead of the server's clock (network and frame jitter). */
 const SLACK_TICKS = 60;
 const TTL_MS = 225_000;
 
 type Hold = Record<'ALLOY' | 'CRYSTAL' | 'DEUTERIUM', number>;
 export interface ScoutView extends RaidView { base?: { layout: LayoutItem[]; loot: Hold; hold: Hold; silenced: boolean } }
-export interface BattleView extends RaidView { seed: number; base: { layout: LayoutItem[]; garrisons: { buildingId: string; ships: unknown[] }[]; loot: LootTable; hold: Hold; silenced: boolean; boosts?: SiegeBoosts } }
+export interface BattleView extends RaidView { seed: number; base: { layout: LayoutItem[]; garrisons: { buildingId: string; ships: unknown[] }[]; formation: Formation; loot: LootTable; hold: Hold; silenced: boolean; boosts?: SiegeBoosts } }
 /** What the attacker's cargo rocket can carry home (owner 2026-12-04, L10): its Launch Pad's level, now. */
 const holdOf = (atk: LockedRaid['atk'], now: Date): Hold => cargoHold(topLevel(settleDoc(docOf(atk), now.getTime()).econ.buildings, 'LAUNCH_PAD'));
 
@@ -39,7 +40,7 @@ async function lockMine(tx: Tx, accountId: string, raidId: string, now: Date): P
   return locked;
 }
 
-const badDrops = (index: number, code: string) => new GameError('BAD_DROPS', `Drop ${String(index)} refused: ${code}`, 409, { index, code });
+const badCommands = (index: number, code: string) => new GameError('BAD_COMMANDS', `Command ${String(index)} refused: ${code}`, 409, { index, code });
 
 export async function scoutRaid(db: Db, accountId: string, raidId: string, clock: Clock): Promise<ScoutView> {
   return db.transaction(async (tx) => {
@@ -57,8 +58,10 @@ export async function scoutRaid(db: Db, accountId: string, raidId: string, clock
       const garrisons = neutralFleet(km, seed, layout);
       const loot = neutralLoot(layout, km, atk.km);
       const silenced = false;
+      // A pirate outpost lines up one of the four ways, the same each time (its seed).
+      const formation = FORMATIONS[seed % FORMATIONS.length]!;
       await tx.update(v2NeutralBases).set({ underAttackRaidId: raid.id, updatedAt: now }).where(eq(v2NeutralBases.planetId, target.planetId));
-      await tx.update(v2Raids).set({ status: 'SCOUTING', scoutedAt: now, snapshot: { layout, garrisons, loot, silenced } }).where(eq(v2Raids.id, raid.id));
+      await tx.update(v2Raids).set({ status: 'SCOUTING', scoutedAt: now, snapshot: { layout, garrisons, loot, silenced, formation } }).where(eq(v2Raids.id, raid.id));
       return { ...await raidView(tx, raid.id, accountId), base: { layout: layout.filter((i) => !hidden(i)), loot: loot.total, hold: holdOf(atk, now), silenced } };
     }
     const def = target.base;
@@ -69,33 +72,29 @@ export async function scoutRaid(db: Db, accountId: string, raidId: string, clock
     const silenced = def.home.empUntil !== null && def.home.empUntil > now;
     const boosts = siegeBoosts(doc);
     await saveBase(tx, def, doc, now, { underAttackRaidId: raid.id });
-    await tx.update(v2Raids).set({ status: 'SCOUTING', scoutedAt: now, snapshot: { layout, garrisons, loot, silenced, ...(boosts ? { boosts } : {}) } }).where(eq(v2Raids.id, raid.id));
+    await tx.update(v2Raids).set({ status: 'SCOUTING', scoutedAt: now, snapshot: { layout, garrisons, loot, silenced, formation: doc.formation ?? 'STANDARD', ...(boosts ? { boosts } : {}) } }).where(eq(v2Raids.id, raid.id));
     await publish(tx, def.home.playerId, 'raid');
     return { ...await raidView(tx, raid.id, accountId), base: { layout: layout.filter((i) => !hidden(i)), loot: loot.total, hold: holdOf(atk, now), silenced } };
   });
 }
 
-/** New drops (ships and capsules) checked against the clock, fleet, carried capsules and field. */
-function addDrops(raid: RaidRow, drops: readonly SiegeCommand[], elapsedTicks: number): SiegeCommand[] {
-  const prev = splitCommands(raid.commands);
-  const late = drops.findIndex((d) => d.tick > elapsedTicks + SLACK_TICKS);
-  if (late >= 0) throw badDrops(late, 'FUTURE');
-  const all = [...raid.commands, ...drops];
-  const { ships, capsules } = splitCommands(all);
-  const checkedShips = validateDrops(ships, raid.fleet, deployMask(raid.snapshot?.layout ?? []));
-  if (!checkedShips.ok) throw badDrops(Math.max(0, checkedShips.index - prev.ships.length), checkedShips.code);
-  const checkedCaps = validateCapsuleDrops(capsules, raid.capsules ?? {}, checkedShips.drops[0]?.tick ?? null);
-  if (!checkedCaps.ok) throw badDrops(Math.max(0, checkedCaps.index - prev.capsules.length), checkedCaps.code);
+/** New commands (the plan, orders, capsules) checked against the clock, the fleet and the carried capsules. */
+function addCommands(raid: RaidRow, next: readonly BattleCommand[], elapsedTicks: number): BattleCommand[] {
+  const late = next.findIndex((d) => d.tick > elapsedTicks + SLACK_TICKS);
+  if (late >= 0) throw badCommands(late, 'FUTURE');
+  const all = [...raid.commands, ...next];
+  const checked = validateBattle(all, raid.fleet, raid.capsules ?? {});
+  if (!checked.ok) throw badCommands(Math.max(0, checked.index - raid.commands.length), checked.code);
   return all;
 }
 const elapsed = (raid: RaidRow, now: Date): number => Math.floor((now.getTime() - (raid.committedAt ?? now).getTime()) / TICK_MS);
 
-export async function commitRaid(db: Db, accountId: string, raidId: string, drops: SiegeCommand[], clock: Clock): Promise<BattleView> {
+export async function commitRaid(db: Db, accountId: string, raidId: string, plan: BattlePlan, clock: Clock): Promise<BattleView> {
   return db.transaction(async (tx) => {
     const now = clock.now();
     const { raid, atk, target } = await lockMine(tx, accountId, raidId, now);
     if (raid.status !== 'SCOUTING' || !raid.snapshot) throw new GameError('NOT_SCOUTING', 'Scout the base first', 409);
-    const commands = addDrops(raid, drops, 0);
+    const commands = addCommands(raid, [{ tick: 0, side: plan.side, places: plan.places }], 0);
     if (target.kind === 'PLAYER' && atk.shieldUntil) {
       await tx.update(v2Bases).set({ shieldUntil: new Date(shieldAfterOwnAttack(atk.shieldUntil.getTime(), now.getTime(), 0)) })
         .where(eq(v2Bases.accountId, accountId));
@@ -103,31 +102,31 @@ export async function commitRaid(db: Db, accountId: string, raidId: string, drop
     const [next] = await tx.update(v2Raids).set({ status: 'ACTIVE', committedAt: now, engineVersion: V2_ENGINE_VERSION, ttlAt: new Date(now.getTime() + TTL_MS), lastHeartbeatAt: now, commands })
       .where(eq(v2Raids.id, raid.id)).returning();
     if (!next?.snapshot) throw new Error('raid vanished under lock');
-    return { ...await raidView(tx, next.id, accountId), seed: next.seed, base: { layout: next.snapshot.layout, garrisons: next.snapshot.garrisons, loot: next.snapshot.loot, hold: holdOf(atk, now), silenced: next.snapshot.silenced ?? false, ...(next.snapshot.boosts ? { boosts: next.snapshot.boosts } : {}) } };
+    return { ...await raidView(tx, next.id, accountId), seed: next.seed, base: { layout: next.snapshot.layout, garrisons: next.snapshot.garrisons, formation: next.snapshot.formation ?? 'STANDARD', loot: next.snapshot.loot, hold: holdOf(atk, now), silenced: next.snapshot.silenced ?? false, ...(next.snapshot.boosts ? { boosts: next.snapshot.boosts } : {}) } };
   });
 }
 
-export async function checkpointRaid(db: Db, accountId: string, raidId: string, drops: SiegeCommand[], clock: Clock): Promise<RaidView> {
+export async function checkpointRaid(db: Db, accountId: string, raidId: string, next: BattleCommand[], clock: Clock): Promise<RaidView> {
   return db.transaction(async (tx) => {
     const now = clock.now();
     const { raid } = await lockMine(tx, accountId, raidId, now);
     if (raid.status !== 'ACTIVE') throw new GameError('NOT_ACTIVE', 'This battle is over', 409);
-    const commands = addDrops(raid, drops, elapsed(raid, now));
+    const commands = addCommands(raid, next, elapsed(raid, now));
     await tx.update(v2Raids).set({ commands, lastHeartbeatAt: now }).where(eq(v2Raids.id, raid.id));
     return raidView(tx, raid.id, accountId);
   });
 }
 
-export async function finishRaid(db: Db, accountId: string, raidId: string, input: { drops: SiegeCommand[]; endTick?: number }, clock: Clock): Promise<RaidView> {
+export async function finishRaid(db: Db, accountId: string, raidId: string, input: { commands: BattleCommand[]; endTick?: number }, clock: Clock): Promise<RaidView> {
   return db.transaction(async (tx) => {
     const now = clock.now();
     const locked = await lockMine(tx, accountId, raidId, now);
     const { raid } = locked;
     if (raid.status !== 'ACTIVE') throw new GameError('NOT_ACTIVE', 'This battle is over', 409);
     const clockTicks = elapsed(raid, now);
-    const commands = addDrops(raid, input.drops, clockTicks);
-    const lastDrop = commands.reduce((m, c) => Math.max(m, c.tick), 0);
-    if (input.endTick !== undefined && (input.endTick < lastDrop || input.endTick > clockTicks + SLACK_TICKS)) {
+    const commands = addCommands(raid, input.commands, clockTicks);
+    const last = commands.reduce((m, c) => Math.max(m, c.tick), 0);
+    if (input.endTick !== undefined && (input.endTick < last || input.endTick > clockTicks + SLACK_TICKS)) {
       throw new GameError('BAD_END', 'The battle cannot end at that moment', 409);
     }
     await tx.update(v2Raids).set({ commands, lastHeartbeatAt: now }).where(eq(v2Raids.id, raid.id));
@@ -136,8 +135,11 @@ export async function finishRaid(db: Db, accountId: string, raidId: string, inpu
   });
 }
 
-/** The siege rules this server fights with; a replay saved under another cannot be re-fought (plan §4.3-8). v2.3: ships fly straight along their paths (2026-12-05). */
-export const V2_ENGINE_VERSION = 'v2.5';
+/**
+ * The battle rules this server fights with; a replay saved under another cannot be re-fought (plan §4.3-8).
+ * v2.3: ships fly straight along their paths (2026-12-05). v3.0: the field, then the siege (meydan plan 2026-12-06).
+ */
+export const V2_ENGINE_VERSION = 'v3.0';
 
 export interface ReplayView {
   engineVersion: string;
@@ -150,11 +152,12 @@ export interface ReplayView {
   seed?: number;
   layout?: LayoutItem[];
   garrisons?: { buildingId: string; ships: unknown[] }[];
+  formation?: Formation;
   fleet?: unknown[];
   capsules?: CapsuleCounts;
   silenced?: boolean;
   boosts?: SiegeBoosts;
-  commands?: SiegeCommand[];
+  commands?: BattleCommand[];
 }
 
 /**
@@ -187,7 +190,7 @@ export async function raidReplay(db: Db, accountId: string, raidId: string): Pro
   };
   if (r.engineVersion !== V2_ENGINE_VERSION) return { ...summary, replayable: false };
   return {
-    ...summary, replayable: true, seed: r.seed, layout: r.snapshot.layout, garrisons: r.snapshot.garrisons, fleet: r.fleet,
+    ...summary, replayable: true, seed: r.seed, layout: r.snapshot.layout, garrisons: r.snapshot.garrisons, formation: r.snapshot.formation ?? 'STANDARD', fleet: r.fleet,
     ...(r.capsules && capsulesCount(r.capsules) > 0 ? { capsules: r.capsules } : {}),
     silenced: r.snapshot.silenced ?? false, ...(r.snapshot.boosts ? { boosts: r.snapshot.boosts } : {}), commands: r.commands,
   };

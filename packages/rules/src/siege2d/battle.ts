@@ -1,4 +1,5 @@
-import type { CapsuleDrop, FleetShip } from './drops.js';
+import { validateCapsuleDrops, type CapsuleDrop, type CapsuleDropRefusal, type FleetShip } from './drops.js';
+import type { CapsuleCounts } from '../base2d/capsules.js';
 import { MEYDAN, createField, fieldOutcome, inDeployZone, stepField, type FieldPlace, type FieldState, type Formation } from './field.js';
 import { siegeResult, type SiegeResult } from './result.js';
 import { SIEGE, createSiege } from './setup.js';
@@ -13,7 +14,7 @@ import { deployShip, stepSiege, surrender } from './units.js';
  * One clock runs through all of it (`tick`), three minutes at most; the siege's own tick is the same clock.
  */
 export type BaseSide = 'N' | 'E' | 'S' | 'W';
-export const BASE_SIDES: readonly BaseSide[] = ['N', 'E', 'S', 'W'];
+export const BASE_SIDES = ['N', 'E', 'S', 'W'] as const satisfies readonly BaseSide[];
 /** How far off the base's edge the field begins; how long the flight in takes. */
 export const FIELD_GAP = 2;
 export const ENTRY_TICKS = 2 * 30;
@@ -157,11 +158,13 @@ export function stepBattle(state: BattleState): void {
   if (state.phase === 'FIELD') {
     stepField(state.field);
     state.tick = state.field.tick;
+    state.siege.tick = state.tick;
     if (state.field.finished) leaveField(state);
     return;
   }
   if (state.phase === 'ENTRY') {
     state.tick++;
+    state.siege.tick = state.tick;
     if (state.tick >= state.siegeAt) enterSiege(state);
     return;
   }
@@ -203,4 +206,53 @@ export function heldAfterBattle(held: readonly HeldShips[], result: SiegeResult)
       return o.alive ? [{ ...ship, hpLost: o.hpLost }] : [];
     }),
   }));
+}
+
+/** The first command of every battle: the side and where each fleet ship lines up (it is sent with the commit). */
+export interface PlanCommand extends BattlePlan { tick: 0 }
+export type BattleCommand = PlanCommand | OrderCommand | CapsuleDrop;
+export const isPlanCommand = (c: BattleCommand): c is PlanCommand => 'side' in c;
+export const isOrderCommand = (c: BattleCommand): c is OrderCommand => 'building' in c;
+export const isCapsuleCommand = (c: BattleCommand): c is CapsuleDrop => 'capsule' in c;
+export type BattleRefusal = 'NO_PLAN' | 'BAD_PLAN' | 'BAD_ORDER' | 'OUT_OF_ORDER' | CapsuleDropRefusal;
+
+/** One plan first; then orders (known fleet places, one at least) and capsules (within what was brought), in time order. */
+export function validateBattle(cmds: readonly BattleCommand[], fleet: readonly FleetShip[], brought: CapsuleCounts):
+  { ok: true } | { ok: false; index: number; code: BattleRefusal } {
+  const first = cmds[0];
+  if (!first || !isPlanCommand(first)) return { ok: false, index: 0, code: 'NO_PLAN' };
+  if (validatePlan(first, fleet)) return { ok: false, index: 0, code: 'BAD_PLAN' };
+  const capsules: CapsuleDrop[] = [];
+  const capsuleAt: number[] = [];
+  let last = 0;
+  for (let index = 1; index < cmds.length; index++) {
+    const c = cmds[index]!;
+    if (isPlanCommand(c)) return { ok: false, index, code: 'BAD_PLAN' };
+    if (!Number.isInteger(c.tick) || c.tick < 0 || c.tick >= SIEGE.maxTicks) return { ok: false, index, code: 'BAD_TICK' };
+    if (c.tick < last) return { ok: false, index, code: 'OUT_OF_ORDER' };
+    last = c.tick;
+    if (isOrderCommand(c)) {
+      if (c.ships.length === 0 || c.ships.some((k) => !Number.isInteger(k) || k < 0 || k >= fleet.length)) return { ok: false, index, code: 'BAD_ORDER' };
+      continue;
+    }
+    capsules.push(c);
+    capsuleAt.push(index);
+  }
+  const caps = validateCapsuleDrops(capsules, brought, 0);
+  if (!caps.ok) return { ok: false, index: capsuleAt[caps.index]!, code: caps.code };
+  return { ok: true };
+}
+
+/** The battle from its stored inputs, to its end (or called off at `endTick`): what the server and a replay both run. */
+export function runBattle(input: Omit<Parameters<typeof createBattle>[0], 'plan'>, cmds: readonly BattleCommand[], endTick: number | null): BattleState {
+  const plan = cmds.find(isPlanCommand);
+  if (!plan) throw new Error('a battle needs its plan');
+  const state = createBattle({ ...input, plan });
+  for (const c of cmds) if (isOrderCommand(c)) orderShips(state, c);
+  queueBattleCapsules(state, cmds.filter(isCapsuleCommand));
+  while (!state.finished) {
+    if (endTick !== null && state.tick >= endTick) surrenderBattle(state);
+    stepBattle(state);
+  }
+  return state;
 }

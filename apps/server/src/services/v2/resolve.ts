@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
-import { NEUTRAL_REST_MS, afterDefence, applyLootLoss, applyWideHold, capTaken, capsulesCount, cargoHold, deployMask, lootTaken, protectionAfterDefence, settleDoc, trophyOffer, trophyResult, type BaseDoc } from '@astera/rules/base2d';
-import { capsulesAfter, createSiege, fleetAfter, garrisonsAfter, queueCapsuleDrops, queueDrops, siegeResult, splitCommands, stepSiege, surrender, validateCapsuleDrops, validateDrops } from '@astera/rules/siege2d';
+import { NEUTRAL_REST_MS, afterDefence, applyLootLoss, applyWideHold, capTaken, capsulesCount, cargoHold, lootTaken, protectionAfterDefence, settleDoc, trophyOffer, trophyResult, type BaseDoc } from '@astera/rules/base2d';
+import { battleResult, capsulesAfter, fleetAfterBattle, heldAfterBattle, runBattle, validateBattle } from '@astera/rules/siege2d';
 import type { Tx } from '../../db/client.js';
 import { v2Bases, v2NeutralBases, v2Raids } from '../../db/schema.js';
 import { publishShard } from '../../stream/bus.js';
@@ -9,15 +9,15 @@ import { flyHome } from './homecoming.js';
 import { clearTheSky, giveBackTime, type LockedRaid, type RaidRow } from './raids.js';
 
 /**
- * THE SERVER FIGHTS THE SIEGE AGAIN (plan §4.3-7, EN-21). From the stored inputs only — the
- * layout frozen at the scout, the seed, the fleet, the validated drops — it runs the same
- * deterministic siege the client ran and settles what it says: loot out of the defender and
+ * THE SERVER FIGHTS THE BATTLE AGAIN (plan §4.3-7, EN-21; meydan plan 2026-12-06). From the stored inputs only —
+ * the layout, home fleet and formation frozen at the scout, the seed, the fleet, the validated plan, orders and
+ * capsules — it runs the same deterministic field and siege the client ran and settles what it says: loot out of the defender and
  * onto the fleet's flight home, trophies both ways, the defender's shield, guard and comeback
  * boost, the home fleet's dead (wrecks for the dock) and wounded, the attackers that live (wounded). A base
  * that comes under a shield by it has its sky cleared: every other fleet bound for it turns home.
  * Neutral targets (G4): loot only, no trophies or shield changes; >= 1 star puts the world to rest for 12 h
  * and clears its sky; 0 stars leaves it open at once.
- * `endTick`: the attacker surrendered there; null = no more drops, the battle plays out.
+ * `endTick`: the attacker surrendered there; null = no more commands, the battle plays out.
  */
 const max = (a: Date | null, b: number | undefined): Date | null => b === undefined ? a : new Date(Math.max(a?.getTime() ?? 0, b));
 
@@ -25,20 +25,14 @@ export async function resolveRaid(tx: Tx, locked: LockedRaid, now: Date, endTick
   const { raid: r, atk, target } = locked;
   const snap = r.snapshot;
   if (!snap) throw new Error(`raid ${r.id} has no snapshot to fight on`);
-  const { ships, capsules } = splitCommands(r.commands);
-  const checked = validateDrops(ships, r.fleet, deployMask(snap.layout));
-  if (!checked.ok) throw new Error(`raid ${r.id} stored an invalid drop: ${checked.code}`);
-  const checkedCaps = validateCapsuleDrops(capsules, r.capsules ?? {}, checked.drops[0]?.tick ?? null);
-  if (!checkedCaps.ok) throw new Error(`raid ${r.id} stored an invalid capsule drop: ${checkedCaps.code}`);
-  const siege = createSiege({ layout: snap.layout, seed: r.seed, reserve: checked.drops.length, garrisons: snap.garrisons, silenced: snap.silenced ?? false, ...(snap.boosts ? { boosts: snap.boosts } : {}) });
-  queueDrops(siege, checked.drops);
-  queueCapsuleDrops(siege, checkedCaps.drops);
-  while (!siege.finished) {
-    if (endTick !== null && siege.tick >= endTick) surrender(siege);
-    stepSiege(siege);
-  }
-  const fought = siegeResult(siege);
-  const survivors = fleetAfter(r.fleet, ships, fought);
+  const checked = validateBattle(r.commands, r.fleet, r.capsules ?? {});
+  if (!checked.ok) throw new Error(`raid ${r.id} stored an invalid command: ${checked.code}`);
+  const battle = runBattle({
+    layout: snap.layout, seed: r.seed, fleet: r.fleet, held: snap.garrisons, formation: snap.formation ?? 'STANDARD',
+    silenced: snap.silenced ?? false, ...(snap.boosts ? { boosts: snap.boosts } : {}),
+  }, r.commands, endTick);
+  const fought = battleResult(battle);
+  const survivors = fleetAfterBattle(r.fleet, fought);
   const unusedCapsules = capsulesAfter(r.capsules, fought.capsulesUsed);
   const usedCaps = capsulesCount(fought.capsulesUsed) > 0 ? fought.capsulesUsed : undefined;
   const nowMs = now.getTime();
@@ -81,7 +75,7 @@ export async function resolveRaid(tx: Tx, locked: LockedRaid, now: Date, endTick
   const guard = protectionAfterDefence(nowMs, fought.percent, fought.commandCenterDestroyed);
 
   const settled = await settleRow(tx, def, now);
-  const defended = afterDefence(settled, snap.garrisons, garrisonsAfter(siege, fought));
+  const defended = afterDefence(settled, snap.garrisons, heldAfterBattle(snap.garrisons, fought));
   const doc: BaseDoc = { ...defended, econ: { ...applyLootLoss(settled.econ, taken), boostUntil: Math.max(settled.econ.boostUntil, guard.boostUntil ?? 0) } };
   await saveBase(tx, def, doc, now, {
     trophies: defTrophies, underAttackRaidId: null, shieldUntil: max(def.shieldUntil, guard.shieldUntil), guardUntil: max(def.guardUntil, guard.guardUntil),

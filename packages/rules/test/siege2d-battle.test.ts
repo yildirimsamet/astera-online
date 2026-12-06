@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   BASE_SIDES, ENTRY_TICKS, MEYDAN, SIEGE, battleResult, createBattle, fieldToWorld, formationPlaces, orderShips,
-  sampleKm5Base, sampleKm5Garrisons, sampleShips, stepBattle, surrenderBattle, validatePlan,
+  runBattle, sampleKm5Base, sampleKm5Garrisons, sampleShips, stepBattle, surrenderBattle, validateBattle, validatePlan,
   type BaseSide, type BattleState, type FleetShip, type SiegeLayoutItem,
 } from '../src/siege2d/index.js';
 
@@ -66,7 +66,7 @@ describe('the two phases', () => {
     expect(r.defenders).toHaveLength(6);
   });
   it('there are no walls in the siege', () => {
-    const walls: SiegeLayoutItem[] = Array.from({ length: 10 }, (_, i) => ({ id: `w${i}`, kind: 'WALL', type: 'ENERGY_WALL', level: 1, x: 10 + i, y: 30 }) as SiegeLayoutItem);
+    const walls: SiegeLayoutItem[] = Array.from({ length: 10 }, (_, i) => ({ id: `w${i}`, kind: 'WALL', type: 'ENERGY_WALL', level: 1, x: 10 + i, y: 30 }));
     const b = battle({ layout: [...sampleKm5Base(), ...walls] });
     expect(b.siege.walls.every((w) => w === 0)).toBe(true);
   });
@@ -116,5 +116,36 @@ describe('the result', () => {
     expect(r.ships.map((s) => s.drop)).toEqual(FLEET.map((_, i) => i));
     expect(r.ships.map((s) => s.ship)).toEqual(FLEET.map((f) => f.ship));
     expect(r.defenders).toHaveLength(held.reduce((n, h) => n + h.ships.length, 0));
+  });
+});
+
+describe('the stored commands (server and replay)', () => {
+  const input = { layout: sampleKm5Base(), seed: 3, fleet: FLEET, held: sampleKm5Garrisons(), formation: 'STANDARD' as const };
+  const planCmd = { tick: 0 as const, ...plan(FLEET) };
+  it('a battle is one plan first, then orders and capsules in time order', () => {
+    expect(validateBattle([planCmd], FLEET, {})).toEqual({ ok: true });
+    expect(validateBattle([], FLEET, {})).toEqual({ ok: false, index: 0, code: 'NO_PLAN' });
+    expect(validateBattle([{ tick: 5, ships: [0], building: 'ch' }], FLEET, {})).toEqual({ ok: false, index: 0, code: 'NO_PLAN' });
+    expect(validateBattle([planCmd, planCmd], FLEET, {})).toMatchObject({ ok: false, index: 1, code: 'BAD_PLAN' });
+    expect(validateBattle([planCmd, { tick: 90, ships: [0], building: 'ch' }, { tick: 30, ships: [1], building: 'ch' }], FLEET, {}))
+      .toMatchObject({ ok: false, index: 2, code: 'OUT_OF_ORDER' });
+    expect(validateBattle([planCmd, { tick: 30, ships: [FLEET.length], building: 'ch' }], FLEET, {})).toMatchObject({ ok: false, index: 1, code: 'BAD_ORDER' });
+    expect(validateBattle([planCmd, { tick: 30, ships: [], building: 'ch' }], FLEET, {})).toMatchObject({ ok: false, index: 1, code: 'BAD_ORDER' });
+    expect(validateBattle([planCmd, { tick: 30, capsule: 'RAGE', x: 5, y: 5 }], FLEET, {})).toMatchObject({ ok: false, index: 1, code: 'NO_CAPSULE_LEFT' });
+    expect(validateBattle([planCmd, { tick: 30, capsule: 'RAGE', x: 5, y: 5 }], FLEET, { RAGE: 1 })).toEqual({ ok: true });
+  });
+  it('runs the same battle the live screen runs', () => {
+    const live = createBattle({ ...input, plan: plan(FLEET) });
+    runTo(live, 'SIEGE');
+    const order = { tick: live.tick + 15, ships: [0, 1, 2], building: 'ch' };
+    orderShips(live, order);
+    runAll(live);
+    const again = runBattle(input, [planCmd, order], null);
+    expect(battleResult(again)).toEqual(battleResult(live));
+  });
+  it('a battle called off at a tick ends there', () => {
+    const b = runBattle(input, [planCmd], 200);
+    expect(b.finished).toBe(true);
+    expect(b.tick).toBeLessThanOrEqual(201);
   });
 });

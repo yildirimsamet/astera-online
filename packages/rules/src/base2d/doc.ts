@@ -6,6 +6,7 @@ import type { TechId } from './tech.js';
 import type { CapsuleCounts, CapsuleQueueItem } from './capsules.js';
 import { settleArmy, type Repairing, type Researching, type TrainingItem } from './army.js';
 import { COC_GLOBALS } from './cocData.generated.js';
+import type { Formation } from '../siege2d/field.js';
 
 /**
  * THE BASE DOCUMENT (v2 plan §3, notebook §10.2f). One base, whole: the economy, where each thing
@@ -63,6 +64,8 @@ export interface BaseDoc {
   capsules?: CapsuleCounts;
   /** Battle capsules queued in the Capsule Lab, made one after another (G7). */
   capsuleQueue?: CapsuleQueueItem[];
+  /** How the home fleet lines up on the field against a raid (meydan plan §2, owner 2026-12-06); absent = standard. */
+  formation?: Formation;
 }
 export type LayoutItem = PlacedItem & { level: number };
 export type PlaceRefusal = UpgradeRefusal | 'BAD_PLACE';

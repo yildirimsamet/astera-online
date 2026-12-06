@@ -4,7 +4,8 @@ import type { ArmyShip, BaseDoc, StoredResource } from '@astera/rules/base2d';
 import { buildApp } from '../src/app.js';
 import { TokenService } from '../src/auth/tokens.js';
 import { FixedClock } from '../src/clock.js';
-import { v2Bases } from '../src/db/schema.js';
+import { formationPlaces } from '@astera/rules/siege2d';
+import { v2Bases, v2Raids } from '../src/db/schema.js';
 import { lockBases, saveBase, settleRow } from '../src/services/v2/base.js';
 import { EventWorker } from '../src/worker/loop.js';
 import { baseViewSchema } from '../../web/src/api/v2Schemas.js';
@@ -49,5 +50,11 @@ export async function v2App(start = new Date('2026-12-02T00:00:00.000Z')) {
   const view = async (who: Commander) => baseViewSchema.parse((await who.call('GET', '/api/v2/base')).json());
   /** One worker pass: everything due now is done. */
   const tick = () => new EventWorker(db, clock, { pollMs: 1000, batch: 100, staleMinutes: 5, engineMode: 'v2' }, pino({ level: 'silent' })).tick();
-  return { db, clock, setHome, row, view, tick, app: built.app, close: built.close, commander, later };
+  /** The meydan plan for a raid (owner 2026-12-06): the south side, its stored fleet in the standard formation. */
+  const plan = async (raidId: string) => {
+    const [raid] = await db.select().from(v2Raids).where(eq(v2Raids.id, raidId));
+    if (!raid) throw new Error('no such raid');
+    return { side: 'S' as const, places: formationPlaces(raid.fleet, 'STANDARD', 'ATTACK') };
+  };
+  return { db, clock, setHome, row, view, tick, app: built.app, close: built.close, commander, later, plan };
 }

@@ -19,8 +19,8 @@ import { chance } from './ways.js';
  */
 export const MEYDAN = { width: 40, depth: 30, deploy: 10, maxSeconds: 60, tickRate: 30 } as const;
 const DT = 1 / MEYDAN.tickRate;
-export type Formation = 'STANDARD' | 'PINCER' | 'HOOK' | 'FORTRESS';
-export const FORMATIONS: readonly Formation[] = ['STANDARD', 'PINCER', 'HOOK', 'FORTRESS'];
+export const FORMATIONS = ['STANDARD', 'PINCER', 'HOOK', 'FORTRESS'] as const;
+export type Formation = (typeof FORMATIONS)[number];
 
 type Move = 'CHARGE' | 'KITE' | 'FLANK' | 'SUPPORT' | 'ESCORT';
 type Pick = 'NEAREST' | 'HEAVIEST' | 'DENSEST' | 'LIGHT' | 'BACKLINE';
@@ -95,7 +95,7 @@ const RANK: Readonly<Record<ShipType, Rank>> = {
   SHIELD: 0, GUARDIAN: 0, SWARM: 0, HUNTER: 0, ASSASSIN: 0, BOMBER: 1, VORTEX: 1, EMP: 1, SNIPER: 2, LANCER: 2, REPAIR: 2,
 };
 /** Where each rank stands: segments of a line (centre across, width), deeper ranks further back. */
-type Segment = { cx: number; width: number };
+interface Segment { cx: number; width: number }
 const SHAPES: Readonly<Record<Formation, readonly (readonly Segment[])[]>> = {
   STANDARD: [[{ cx: 20, width: 28 }], [{ cx: 20, width: 24 }], [{ cx: 20, width: 20 }]],
   PINCER: [[{ cx: 7, width: 12 }, { cx: 33, width: 12 }], [{ cx: 20, width: 12 }], [{ cx: 20, width: 14 }]],

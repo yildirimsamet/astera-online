@@ -5,6 +5,7 @@ import { cancelCapsule, makeCapsule, type CapsuleType } from './capsules.js';
 import { collect, commandCenterLevel, finishNow, startUpgrade } from './settle.js';
 import type { ShipType } from './ships.js';
 import type { StoredResource } from './settle.js';
+import type { Formation } from '../siege2d/field.js';
 import type { TechId } from './tech.js';
 
 /**
@@ -34,7 +35,9 @@ export type BaseCommand =
   | { kind: 'REPAIR' }
   | { kind: 'REBUILD'; ship: ShipType; count: number }
   | { kind: 'MAKE_CAPSULE'; capsule: CapsuleType }
-  | { kind: 'CANCEL_CAPSULE'; index: number };
+  | { kind: 'CANCEL_CAPSULE'; index: number }
+  /** How the home fleet lines up on the field against a raid (meydan plan 2026-12-06): free, instant. */
+  | { kind: 'FORMATION'; formation: Formation };
 
 export type CommandResult = { ok: true; doc: BaseDoc } | { ok: false; code: string; params?: Record<string, string | number> };
 
@@ -127,6 +130,8 @@ export function applyCommand(doc: BaseDoc, cmd: BaseCommand, now: number): Comma
       return startRepair(doc, now);
     case 'REBUILD':
       return rebuildShips(doc, cmd.ship, cmd.count, now);
+    case 'FORMATION':
+      return { ok: true, doc: { ...doc, formation: cmd.formation } };
     case 'MAKE_CAPSULE': {
       const r = makeCapsule(doc, cmd.capsule, now);
       if (r.ok) return r;

@@ -46,6 +46,13 @@ describe('v2 army routes', () => {
     expect((await me.call('POST', '/api/v2/shipyard/train', { ship: 'SWARM', count: 0 })).statusCode).toBe(400);
   });
 
+  it('saves how the home fleet lines up on the field (meydan plan 2026-12-06)', async () => {
+    expect((await view('GET' as 'POST', '/api/v2/base')).doc.formation).toBeUndefined();
+    expect((await view('POST', '/api/v2/army/formation', { formation: 'PINCER' })).doc.formation).toBe('PINCER');
+    expect((await me.call('POST', '/api/v2/army/formation', { formation: 'WALL' })).statusCode).toBe(400);
+    expect((await t.view(me)).doc.formation).toBe('PINCER');
+  });
+
   it('docks the wounded for repair and refuses research without a Lab', async () => {
     const v = await view('POST', '/api/v2/dock/repair');
     expect(v.doc.repair?.ships).toHaveLength(1);

@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { CAPSULE_TYPES, SHIP_TYPES, TECH_IDS, applyCommand, type BaseCommand } from '@astera/rules/base2d';
+import { FORMATIONS } from '@astera/rules/siege2d';
 import { mutateBase, type BaseOp } from '../../services/v2/base.js';
 import { settleMyRaids } from '../../services/v2/raids.js';
 import { requireAuth } from '../auth.js';
@@ -12,6 +13,7 @@ const queueParams = z.object({ index: z.coerce.number().int().min(0).max(1000) }
 const researchBody = z.object({ ship });
 const techBody = z.object({ tech: z.enum(TECH_IDS) });
 const capsuleBody = z.object({ capsule: z.enum(CAPSULE_TYPES) });
+const formationBody = z.object({ formation: z.enum(FORMATIONS) });
 
 /** v2 army routes (plan §6.2): Shipyard, Lab, Repair Yard. Every one answers with the new base view. */
 export function registerV2ArmyRoutes(app: FastifyInstance): void {
@@ -34,5 +36,6 @@ export function registerV2ArmyRoutes(app: FastifyInstance): void {
   command('POST', '/api/v2/dock/repair', 'REPAIR', () => ({ kind: 'REPAIR' }));
   command('POST', '/api/v2/dock/rebuild', 'REBUILD', (req) => ({ kind: 'REBUILD', ...trainBody.parse(req.body) }));
   command('POST', '/api/v2/capsules/make', 'MAKE_CAPSULE', (req) => ({ kind: 'MAKE_CAPSULE', ...capsuleBody.parse(req.body) }));
+  command('POST', '/api/v2/army/formation', 'FORMATION', (req) => ({ kind: 'FORMATION', ...formationBody.parse(req.body) }));
   command('DELETE', '/api/v2/capsules/queue/:index', 'CANCEL_CAPSULE', (req) => ({ kind: 'CANCEL_CAPSULE', ...queueParams.parse(req.params) }));
 }
