@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { GRID } from '@astera/rules/base2d';
 import { LAND_PX } from '../src/v2base/spriteArt.generated.js';
-import { ROCK_KINDS, TERRAIN_HALF, borderRocks, edgeLamps, isRockKind, mineralsAt, rimFade, rockQuads, rockTint, spriteOf, viewClamp, viewHalf, zoomRange, glide, tagScale } from '../src/v2base/terrain.js';
+import { BASE_SIDES, MEYDAN, fieldToWorld } from '@astera/rules/siege2d';
+import { FIELD_REACH, ROCK_KINDS, TERRAIN_HALF, borderRocks, edgeLamps, isRockKind, mineralsAt, rimFade, rockQuads, rockTint, spriteOf, viewClamp, viewHalf, zoomRange, glide, tagScale } from '../src/v2base/terrain.js';
 
 /**
  * v2 STEP 5.4 (notebook 10.8; owner 2026-12-02 "uzay boşluğunda duruyor gibi olmamalı… alanın
@@ -196,5 +197,30 @@ describe('v2 edge lamps (owner 2026-12-03: small neons, a sci-fi planet)', () =>
     expect(new Set(counts).size).toBe(1);
     expect(counts[0]).toBeGreaterThan(6);
     expect(lamps.length).toBeLessThan(80);
+  });
+});
+
+/** The four battlefields round the base (meydan plan 2026-12-06): open ground, and the camera can go there in a battle. */
+describe('v2 base terrain: the battlefields', () => {
+  it('no rock stands on any of the four fields', () => {
+    for (const seed of [7, 8, 9]) {
+      for (const r of borderRocks(seed)) {
+        for (const side of BASE_SIDES) {
+          const a = fieldToWorld(side, 0, 0), b = fieldToWorld(side, MEYDAN.width, MEYDAN.depth);
+          const [x0, x1] = [Math.min(a.x, b.x) - FIELD, Math.max(a.x, b.x) - FIELD];
+          const [z0, z1] = [Math.min(a.y, b.y) - FIELD, Math.max(a.y, b.y) - FIELD];
+          const inside = r.x + r.width / 2 > x0 && r.x - r.width / 2 < x1 && r.z + r.width / 2 > z0 && r.z - r.width / 2 < z1;
+          expect(inside, `${side} seed ${String(seed)} rock at ${r.x.toFixed(1)},${r.z.toFixed(1)}`).toBe(false);
+        }
+      }
+    }
+  });
+  it('in a battle the view reaches the middle of every field', () => {
+    const half = viewHalf(350, 740, zoomRange(350, 740).start);
+    for (const side of BASE_SIDES) {
+      const mid = fieldToWorld(side, MEYDAN.width / 2, MEYDAN.depth / 2);
+      const at = viewClamp(mid.x - FIELD, mid.y - FIELD, half, FIELD_REACH);
+      expect(Math.hypot(at.x - (mid.x - FIELD), at.z - (mid.y - FIELD)), side).toBeLessThan(1e-6);
+    }
   });
 });

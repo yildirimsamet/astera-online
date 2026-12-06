@@ -1,144 +1,142 @@
 import { describe, expect, it } from 'vitest';
-import { deployMask } from '@astera/rules/base2d';
 import {
-  createSiege, queueDrops, sampleKm5Base, sampleKm5Garrisons, sampleShips, siegeResult, stepSiege, surrender, validateDrops,
-  type DropCommand, type FleetShip,
+  BASE_SIDES, MEYDAN, battleResult, fieldToWorld, formationPlaces, inDeployZone, runBattle, sampleKm5Base, sampleKm5Garrisons, sampleShips,
+  type FleetShip,
 } from '@astera/rules/siege2d';
 import { battleViewSchema, scoutViewSchema } from '../src/api/v2Schemas.js';
 import {
-  advanceLive, beginBattle, drawnAt, dropAt, endBattle, scoutSession, selectShip, takeOutbox, trayOf, type LiveRaid,
+  advanceLive, beginBattle, capsuleTrayOf, chooseFormation, chooseShips, chooseSide, chooseType, commitPlan, commitRefused, drawnAt, endBattle,
+  fleetTray, moveShip, orderAt, scoutSession, selectCapsule, takeOutbox, throwAt, type LiveRaid,
 } from '../src/v2base/liveRaid.js';
-import { incomingSprites } from '../src/v2base/siegeView.js';
 
 /**
- * v2 STEP 4.7a (notebook §10.7; plan §4.3 rules 4, 5, 7). The phone fights the same siege the
- * server will: it scouts the base without its secrets, the first drop commits (the server answers
- * with the seed and the whole base), every drop is checked as the server checks it, drops go up in
- * checkpoints, and the end names the tick the attacker gave up.
+ * THE LIVE RAID ON THE PHONE (meydan plan 2026-12-06). Scouting the base the attacker picks a side and lines its
+ * fleet up on that side's field (a formation, then any ship dragged); "attack" sends the plan, and the server's
+ * answer (the seed, the whole base, the defender's formation) starts the battle the server will fight again.
+ * In the siege ships or whole types are told to strike a building; capsules go on the field or the base.
  */
 const FLEET: FleetShip[] = [...sampleShips('SWARM', 1, 2), ...sampleShips('SNIPER', 1, 2), ...sampleShips('SHIELD', 1, 1)];
 const layout = sampleKm5Base();
-const free = (): { x: number; y: number } => {
-  const mask = deployMask(layout);
-  for (let y = 0; y < 42; y++) for (let x = 0; x < 42; x++) if (mask[y * 42 + x] === 0) return { x: x + 0.5, y: y + 0.5 };
-  throw new Error('no free tile');
-};
-const RED = { x: 21.5, y: 21.5 };
-function scouted(): LiveRaid {
-  return scoutSession({ raidId: 'r1', layout: layout.filter((i) => i.kind !== 'TRAP'), fleet: FLEET });
+function scouted(fleet = FLEET): LiveRaid {
+  return scoutSession({ raidId: 'r1', layout: layout.filter((i) => i.kind !== 'TRAP'), fleet, capsules: { RAGE: 1 } });
 }
-function battle(s: LiveRaid): void {
-  beginBattle(s, { seed: 11, layout, garrisons: sampleKm5Garrisons() });
+function battle(s: LiveRaid, held = sampleKm5Garrisons()): void {
+  beginBattle(s, { seed: 11, layout, garrisons: held, formation: 'STANDARD' });
+}
+/** Run the live battle until `done` says so (or it ends). */
+function until(s: LiveRaid, done: (s: LiveRaid) => boolean): void {
+  for (let i = 0; i < 6000 && !done(s) && !s.battle?.finished; i++) advanceLive(s, 1000 / 30);
 }
 
-describe('v2 live raid session', () => {
-  it('lists the fleet by type in the tray and starts nothing while scouting', () => {
+describe('v2 live raid: the plan', () => {
+  it('starts on the south side in the standard formation, every ship in its strip', () => {
     const s = scouted();
-    expect(trayOf(s)).toEqual([{ ship: 'SWARM', left: 2, level: 1 }, { ship: 'SNIPER', left: 2, level: 1 }, { ship: 'SHIELD', left: 1, level: 1 }]);
     expect(s.phase).toBe('SCOUT');
-    expect(advanceLive(s, 1000)).toBe(0);
+    expect(s.side).toBe('S');
+    expect(s.formation).toBe('STANDARD');
+    expect(s.places).toEqual(formationPlaces(FLEET, 'STANDARD', 'ATTACK'));
   });
-
-  it('turns the first drop into the commit, and refuses a drop with no ship chosen or in the red zone', () => {
+  it('a formation lines the fleet up again; a side keeps the places', () => {
     const s = scouted();
-    expect(dropAt(s, free().x, free().y)).toEqual({ ok: false, code: 'NO_SHIP_CHOSEN' });
-    selectShip(s, 'SWARM');
-    expect(dropAt(s, RED.x, RED.y)).toEqual({ ok: false, code: 'RED_ZONE' });
-    const first = dropAt(s, free().x, free().y);
-    expect(first).toEqual({ ok: true, commit: { tick: 0, ship: 'SWARM', x: free().x, y: free().y } });
+    chooseFormation(s, 'FORTRESS');
+    expect(s.places).toEqual(formationPlaces(FLEET, 'FORTRESS', 'ATTACK'));
+    chooseSide(s, 'W');
+    expect(s.side).toBe('W');
+    expect(s.places).toEqual(formationPlaces(FLEET, 'FORTRESS', 'ATTACK'));
+  });
+  it('a ship dragged goes where it is put inside the strip, never onto another or out of it', () => {
+    const s = scouted();
+    const spot = { x: 3, y: MEYDAN.depth - 2 };
+    expect(moveShip(s, 2, spot.x, spot.y)).toBe(true);
+    expect(s.places[2]).toEqual(spot);
+    const other = s.places[3]!;
+    expect(moveShip(s, 2, other.x + 0.1, other.y)).toBe(false);
+    expect(moveShip(s, 2, 20, 5)).toBe(false);
+    expect(s.places[2]).toEqual(spot);
+    for (const p of s.places) expect(inDeployZone('ATTACK', p.x, p.y)).toBe(true);
+  });
+  it('attack sends the plan once; a refusal brings the plan back to be changed', () => {
+    const s = scouted();
+    chooseSide(s, 'E');
+    const plan = commitPlan(s);
+    expect(plan).toEqual({ tick: 0, side: 'E', places: s.places });
     expect(s.phase).toBe('COMMITTING');
+    expect(commitPlan(s)).toBeNull();
+    commitRefused(s);
+    expect(s.phase).toBe('SCOUT');
+    expect(s.commands).toEqual([]);
   });
+});
 
-  it('keeps taking ships while the server answers the first: they fight from the start and go with the next checkpoint', () => {
+describe('v2 live raid: the battle', () => {
+  it('fights once the server answers: the field, then the siege, as the server will fight it', () => {
     const s = scouted();
-    selectShip(s, 'SWARM');
-    dropAt(s, free().x, free().y);
-    expect(dropAt(s, free().x, free().y)).toEqual({ ok: true });
-    selectShip(s, 'SHIELD');
-    expect(dropAt(s, free().x, free().y)).toEqual({ ok: true });
-    expect(dropAt(s, free().x, free().y)).toEqual({ ok: false, code: 'NO_SHIP_LEFT' });
-    expect(incomingSprites(s).map((u) => [u.idx, u.ship])).toEqual([
-      ...[0, 1, 2, 3, 4].map((i) => [i, 'SWARM']), ...[5, 6, 7, 8, 9].map((i) => [i, 'SWARM']), [10, 'SHIELD'],
-    ]);
-    battle(s);
-    expect(incomingSprites(s)).toHaveLength(11);
-    advanceLive(s, 50);
-    expect(incomingSprites(s)).toEqual([]);
-    expect(s.siege!.units.map((u) => [u.idx, u.ship])).toEqual([...Array.from({ length: 10 }, (_, i) => [i, 'SWARM']), [10, 'SHIELD']]);
-    expect(takeOutbox(s)).toHaveLength(2);
-  });
-
-  it('a predicted ship that turns out to stand on a hidden gun’s ground goes back to the tray; the rest fight', () => {
-    const s = scouted();
-    const spot = free();
-    selectShip(s, 'SWARM');
-    dropAt(s, spot.x, spot.y);
-    // Found only once committed: this gun's ground is closed.
-    const gun = { id: 'late', kind: 'BUILDING' as const, type: 'ARC_PYLON' as const, level: 1, x: 0, y: 39 };
-    selectShip(s, 'SHIELD');
-    expect(dropAt(s, 0.5, 39.5)).toEqual({ ok: true });
-    selectShip(s, 'SNIPER');
-    expect(dropAt(s, spot.x, spot.y)).toEqual({ ok: true });
-    beginBattle(s, { seed: 11, layout: [...layout, gun], garrisons: [] });
-    advanceLive(s, 50);
-    expect(s.siege!.units.filter((u) => u.team === 'ATTACK').map((u) => u.ship)).toEqual(['SWARM', 'SWARM', 'SWARM', 'SWARM', 'SWARM', 'SNIPER']);
-    expect(trayOf(s).find((b) => b.ship === 'SHIELD')?.left).toBe(1);
-    expect(takeOutbox(s).map((d) => ('ship' in d ? d.ship : d.capsule))).toEqual(['SNIPER']);
-  });
-
-  it('fights once the server answers: the clock runs, later drops queue for the next checkpoint', () => {
-    const s = scouted();
-    selectShip(s, 'SWARM');
-    dropAt(s, free().x, free().y);
-    battle(s);
+    commitPlan(s);
+    const held = [{ buildingId: 'fh1', ships: sampleShips('SNIPER', 1, 1) }];
+    battle(s, held);
     expect(s.phase).toBe('LIVE');
-    expect(advanceLive(s, 500)).toBe(15);
-    selectShip(s, 'SNIPER');
-    expect(dropAt(s, free().x, free().y)).toEqual({ ok: true });
-    expect(takeOutbox(s)).toEqual([{ tick: 15, ship: 'SNIPER', x: free().x, y: free().y }]);
-    expect(takeOutbox(s)).toEqual([]);
-    expect(trayOf(s).find((t) => t.ship === 'SNIPER')?.left).toBe(1);
+    until(s, (x) => x.battle!.phase === 'SIEGE');
+    const order = orderAt(s, 'cc', [0, 1]);
+    expect(order).toMatchObject({ ships: [0, 1], building: 'cc' });
+    until(s, () => false);
+    const end = endBattle(s);
+    expect(end.endTick).toBeUndefined();
+    const server = runBattle({ layout, seed: 11, fleet: FLEET, held, formation: 'STANDARD' }, s.commands, null);
+    expect(battleResult(s.battle!)).toEqual(battleResult(server));
   });
-
+  it('orders go to the ships chosen, or every living ship of the type chosen; not to a fallen building', () => {
+    const s = scouted();
+    commitPlan(s);
+    battle(s, []);
+    until(s, (x) => x.battle!.phase === 'SIEGE');
+    chooseType(s, 'SNIPER');
+    expect(s.chosen).toEqual([2, 3]);
+    chooseShips(s, [4]);
+    expect(s.chosen).toEqual([4]);
+    expect(orderAt(s, 'nope')).toBeNull();
+    expect(orderAt(s, 'cc')).toMatchObject({ ships: [4], building: 'cc' });
+    expect(fleetTray(s).find((t) => t.ship === 'SNIPER')).toMatchObject({ alive: 2, total: 2 });
+  });
+  it('a capsule goes on the chosen field or the base, never elsewhere, as many as were brought', () => {
+    const s = scouted();
+    commitPlan(s);
+    battle(s);
+    selectCapsule(s, 'RAGE');
+    const north = fieldToWorld('N', 20, 15);
+    expect(throwAt(s, north.x, north.y)).toMatchObject({ ok: false, code: 'BAD_POSITION' });
+    const mine = fieldToWorld('S', 20, MEYDAN.depth - 4);
+    expect(throwAt(s, mine.x, mine.y)).toMatchObject({ ok: true });
+    expect(capsuleTrayOf(s)).toEqual([{ capsule: 'RAGE', left: 0 }]);
+    expect(throwAt(s, 20, 20)).toMatchObject({ ok: false, code: 'NO_CAPSULE_LEFT' });
+  });
+  it('what the server has not heard goes in the next checkpoint, once', () => {
+    const s = scouted();
+    commitPlan(s);
+    battle(s, []);
+    until(s, (x) => x.battle!.phase === 'SIEGE');
+    orderAt(s, 'cc', [0]);
+    expect(takeOutbox(s)).toHaveLength(1);
+    expect(takeOutbox(s)).toEqual([]);
+  });
   it('ends where the attacker gave up, with what the server has not heard yet', () => {
     const s = scouted();
-    selectShip(s, 'SWARM');
-    dropAt(s, free().x, free().y);
+    commitPlan(s);
     battle(s);
-    advanceLive(s, 1000);
-    selectShip(s, 'SHIELD');
-    dropAt(s, free().x, free().y);
-    expect(endBattle(s)).toEqual({ drops: [{ tick: 30, ship: 'SHIELD', x: free().x, y: free().y }], endTick: 30 });
+    for (let i = 0; i < 20; i++) advanceLive(s, 1000 / 30);
+    const end = endBattle(s);
+    expect(end.endTick).toBe(20);
+    expect(s.battle!.finished).toBe(true);
     expect(s.phase).toBe('OVER');
   });
-
-  it('comes to the same outcome as the server fighting the same drops again', () => {
-    const s = scouted();
-    const at = free();
-    selectShip(s, 'SWARM');
-    dropAt(s, at.x, at.y);
-    battle(s);
-    const all: DropCommand[] = [{ tick: 0, ship: 'SWARM', x: at.x, y: at.y }];
-    for (const ship of ['SNIPER', 'SHIELD', 'SWARM', 'SNIPER'] as const) {
-      advanceLive(s, 700);
-      selectShip(s, ship);
-      expect(dropAt(s, at.x, at.y)).toEqual({ ok: true });
-      all.push({ tick: s.siege!.tick, ship, x: at.x, y: at.y });
+  it('every side gives the same kind of battle', () => {
+    for (const side of BASE_SIDES) {
+      const s = scouted();
+      chooseSide(s, side);
+      commitPlan(s);
+      battle(s, []);
+      until(s, (x) => x.battle!.phase === 'SIEGE');
+      expect(s.battle!.side).toBe(side);
     }
-    for (let i = 0; i < 400 && !s.siege!.finished; i++) advanceLive(s, 1000);
-    const end = endBattle(s);
-
-    const checked = validateDrops(all, FLEET, deployMask(layout));
-    if (!checked.ok) throw new Error(checked.code);
-    const server = createSiege({ layout, seed: 11, reserve: checked.drops.length, garrisons: sampleKm5Garrisons() });
-    queueDrops(server, checked.drops);
-    while (!server.finished) {
-      if (end.endTick !== undefined && server.tick >= end.endTick) surrender(server);
-      stepSiege(server);
-    }
-    const mine = siegeResult(s.siege!);
-    const theirs = siegeResult(server);
-    expect({ stars: mine.stars, percent: mine.percent, destroyed: mine.destroyed }).toEqual({ stars: theirs.stars, percent: theirs.percent, destroyed: theirs.destroyed });
   });
 });
 
@@ -148,8 +146,9 @@ describe('v2 live raid wire', () => {
   it('reads the scouted base and the battle the commit opens, with every kind of layout item', () => {
     const scout = scoutViewSchema.parse({ ...raid, base: { layout: layout.filter((i) => i.kind !== 'TRAP'), loot: { ALLOY: 1, CRYSTAL: 2, DEUTERIUM: 0 } } });
     expect(scout.base?.layout.length).toBe(layout.filter((i) => i.kind !== 'TRAP').length);
-    const fight = battleViewSchema.parse({ ...raid, status: 'ACTIVE', seed: 11, base: { layout, garrisons: sampleKm5Garrisons(), loot: { perBuilding: { a: { ALLOY: 5 } }, total: { ALLOY: 5, CRYSTAL: 0, DEUTERIUM: 0 }, cap: { ALLOY: 9, CRYSTAL: 9, DEUTERIUM: 9 } } } });
+    const fight = battleViewSchema.parse({ ...raid, status: 'ACTIVE', seed: 11, base: { layout, garrisons: sampleKm5Garrisons(), formation: 'PINCER', loot: { perBuilding: { a: { ALLOY: 5 } }, total: { ALLOY: 5, CRYSTAL: 0, DEUTERIUM: 0 }, cap: { ALLOY: 9, CRYSTAL: 9, DEUTERIUM: 9 } } } });
     expect(fight.base.layout).toEqual(layout);
+    expect(fight.base.formation).toBe('PINCER');
     expect(scoutViewSchema.parse({ ...raid, status: 'TURNED' }).base).toBeUndefined();
   });
 
@@ -159,72 +158,33 @@ describe('v2 live raid wire', () => {
 });
 
 describe('smooth motion between battle steps (owner 2026-12-05)', () => {
-  /** A live battle with one ship dropped, run `ms` of real time; the ship is `idx` 0. */
-  function flying(ms: number): { s: LiveRaid; xs: number[] } {
+  function live(): LiveRaid {
     const s = scouted();
-    selectShip(s, 'SWARM');
-    dropAt(s, free().x, free().y);
+    commitPlan(s);
     battle(s);
-    const xs: number[] = [];
-    // Each step's engine x of unit 0, in order (the step ends where `before` took the last).
-    advanceLive(s, 100);
-    xs.push(s.siege!.units[0]!.x);
-    for (let i = 0; i < 3; i++) { advanceLive(s, 1000 / 30); xs.push(s.siege!.units[0]!.x); }
-    advanceLive(s, ms);
-    return { s, xs };
+    return s;
   }
-
-  it('remembers where every unit stood before each step', () => {
-    const s = scouted();
-    selectShip(s, 'SWARM');
-    dropAt(s, free().x, free().y);
-    battle(s);
+  it('remembers where every ship stood before each step, in base tiles', () => {
+    const s = live();
     advanceLive(s, 100);
-    const unit = s.siege!.units[0]!;
-    const now = { x: unit.x, y: unit.y };
+    const u = s.battle!.field.ships[0]!;
+    const now = fieldToWorld('S', u.x, u.y);
     advanceLive(s, 1000 / 30);
-    expect(s.before.get(0)).toEqual(now);
+    expect(s.before.get(0)!.x).toBeCloseTo(now.x, 9);
+    expect(s.before.get(0)!.y).toBeCloseTo(now.y, 9);
   });
-
-  it('draws halfway between the last two engine positions at half a step', () => {
-    const s = scouted();
-    selectShip(s, 'SWARM');
-    dropAt(s, free().x, free().y);
-    battle(s);
+  it('draws halfway between the last two positions at half a step', () => {
+    const s = live();
     advanceLive(s, 200);
     advanceLive(s, 1000 / 30 + 1000 / 60);
-    const u = s.siege!.units[0]!;
     const was = s.before.get(0)!;
+    const at = { x: 7, y: 9 };
     expect(s.carry).toBeCloseTo(500, 6);
-    const at = drawnAt(s, u);
-    expect(at.x).toBeCloseTo((was.x + u.x) / 2, 9);
-    expect(at.y).toBeCloseTo((was.y + u.y) / 2, 9);
-    expect(at.x === u.x && at.y === u.y).toBe(false);
+    expect(drawnAt(s, { idx: 0, ...at })).toEqual({ x: (was.x + 7) / 2, y: (was.y + 9) / 2 });
   });
-
-  it('draws the previous position when the step has just happened, and the engine one when it is due', () => {
-    const { s } = flying(0);
-    const u = s.siege!.units[0]!;
-    const was = s.before.get(0)!;
-    s.carry = 0;
-    expect(drawnAt(s, u)).toEqual(was);
-    s.carry = 1000;
-    expect(drawnAt(s, u)).toEqual({ x: u.x, y: u.y });
-    s.carry = 99_000;
-    expect(drawnAt(s, u)).toEqual({ x: u.x, y: u.y });
-    s.carry = -5;
-    expect(drawnAt(s, u)).toEqual(was);
-  });
-
-  it('a unit with no past (it has just landed) is drawn where it is', () => {
+  it('a ship with no past is drawn where it is; nothing before any step', () => {
     const s = scouted();
+    expect(s.before.size).toBe(0);
     expect(drawnAt(s, { idx: 99, x: 3, y: 4 })).toEqual({ x: 3, y: 4 });
-    s.before.set(5, { x: 0, y: 0 });
-    s.carry = 0;
-    expect(drawnAt(s, { idx: 6, x: 3, y: 4 })).toEqual({ x: 3, y: 4 });
-  });
-
-  it('is empty before any step', () => {
-    expect(scouted().before.size).toBe(0);
   });
 });

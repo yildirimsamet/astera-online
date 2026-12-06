@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ShipType } from '../src/base2d/ships.js';
+import { SHIP_SIZE, type ShipType } from '../src/base2d/ships.js';
 import {
   FORMATIONS, MEYDAN, bodyRadius, createField, fieldOutcome, formationPlaces, inDeployZone, stepField,
   type FieldState, type FleetShip, type Formation,
@@ -175,5 +175,11 @@ describe('a long field (owner 2026-12-06: after 40 s everyone charges; no time l
     stepField(s);
     expect(s.finished).toBe(true);
     expect(s.winner).toBeNull();
+  });
+});
+
+describe('a ship takes the room its hull is drawn at (owner 2026-12-06: no hull inside another)', () => {
+  it('the body is as wide as the hull on screen (SHIP_SIZE)', () => {
+    for (const ship of ['SWARM', 'SHIELD', 'SNIPER'] as const) expect(bodyRadius(ship) * 2).toBeCloseTo(SHIP_SIZE[ship], 9);
   });
 });

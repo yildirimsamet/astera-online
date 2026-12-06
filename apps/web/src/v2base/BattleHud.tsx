@@ -1,7 +1,8 @@
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { CapsuleType, ShipType, StoredResource } from '@astera/rules/base2d';
-import { BattleScore, DeployBand, Dialog, FloatWord, ForceBalance, GameButton, HaulList, PickLine, TroopCard } from '../game-ui/index.js';
+import type { Formation } from '@astera/rules/siege2d';
+import { BattleScore, Chip, DeployBand, Dialog, FloatWord, ForceBalance, GameButton, HaulList, PickLine, TroopCard } from '../game-ui/index.js';
 import { full } from '../lib/format.js';
 import { RESOURCE_ART } from '../ui/assets.js';
 import { CAPSULE_ART } from './art.js';
@@ -30,6 +31,10 @@ export interface BattleHudProps {
   force?: { ours: number; theirs: number } | null;
   /** A key beside the way out (the replay's speed). */
   extra?: ReactNode;
+  /** Before the battle: the formation chips and the attack button (meydan plan 2026-12-06). */
+  plan?: { formations: readonly Formation[]; formation: Formation; onFormation: (f: Formation) => void; attack: string; onAttack: (() => void) | null } | null;
+  /** The line over the cards (what the finger does now); replaces the chosen card's line. */
+  pickText?: string | null;
 }
 
 const RESOURCES = [
@@ -38,12 +43,12 @@ const RESOURCES = [
   { id: 'DEUTERIUM', art: RESOURCE_ART.deuterium, label: 'statusBar.deuteriumLabel' },
 ] as const;
 
-export function BattleHud({ clock, score, haul, tray, selected, onSelect, capsules = [], selectedCapsule = null, onSelectCapsule, word, hint, out, extra, force = null }: BattleHudProps) {
+export function BattleHud({ clock, score, haul, tray, selected, onSelect, capsules = [], selectedCapsule = null, onSelectCapsule, word, hint, out, extra, force = null, plan = null, pickText }: BattleHudProps) {
   const { t } = useTranslation();
   const [asking, setAsking] = useState(false);
   const chosenShip = tray.find((b) => b.ship === selected);
   const chosenCapsule = capsules.find((c) => c.capsule === selectedCapsule);
-  const pick = chosenShip
+  const pick = pickText !== undefined ? pickText : chosenShip
     ? t('base2.battle.pickShip', { name: t(`base2.ships.${chosenShip.ship}`), level: t('base2.card.level', { level: chosenShip.level }), left: chosenShip.left })
     : chosenCapsule ? t('base2.battle.pickCapsule', { name: t(`base2.capsules.items.${chosenCapsule.capsule}.name`), left: chosenCapsule.left }) : null;
   return (
@@ -68,8 +73,16 @@ export function BattleHud({ clock, score, haul, tray, selected, onSelect, capsul
           )}
           {extra}
           {hint !== null && <p className="v2-live__hint">{hint}</p>}
+          {plan && <GameButton tone="action" heavy glyph="attack" className="v2-battle__attack" pending={plan.onAttack === null} onPress={() => { plan.onAttack?.(); }}>{plan.attack}</GameButton>}
           {score && <BattleScore percent={score.percent} stars={score.stars} caption={t('base2.live.damage')} label={t('base2.live.scoreOf', { ...score })} />}
         </div>
+        {plan && (
+          <div className="v2-battle__plan">
+            {plan.formations.map((f) => (
+              <Chip key={f} on={plan.formation === f} label={t(`base2.battle.formationHow.${f}`)} onPress={() => { plan.onFormation(f); }}>{t(`base2.battle.formations.${f}`)}</Chip>
+            ))}
+          </div>
+        )}
         {(tray.length > 0 || capsules.length > 0) && (
           <>
             <PickLine text={pick} />

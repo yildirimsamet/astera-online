@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { CapsuleType, ShipType, StoredResource } from '@astera/rules/base2d';
-import { splitCommands } from '@astera/rules/siege2d';
+import { FORMATIONS, MEYDAN, fieldToWorld, type BaseSide } from '@astera/rules/siege2d';
 import { ApiError } from '../api/client.js';
 import { useApi } from '../api/context.js';
 import { keys } from '../api/keys.js';
@@ -15,26 +15,30 @@ import { countdown } from '../lib/time.js';
 import { LoadingScreen } from '../shell/LoadingScreen.js';
 import { BaseScene } from './BaseScene.js';
 import { BattleHud } from './BattleHud.js';
+import { battleForce } from './battleView.js';
 import type { SceneItem } from './baseView.js';
+import type { Focus } from './CameraRig.js';
 import { roomOf } from './hudModel.js';
 import {
-  beginBattle, capsuleTrayOf, commitRefused, endBattle, scoutSession, selectCapsule, selectShip, takeOutbox, trayOf, type LiveRaid,
+  beginBattle, capsuleTrayOf, chooseFormation, chooseType, commitPlan, commitRefused, endBattle, fleetTray, scoutSession, selectCapsule,
+  takeOutbox, type LiveRaid,
 } from './liveRaid.js';
 import { fleetReport, outcomeOf } from './outcome.js';
 import { RaidEnd } from './RaidEnd.js';
 import { raidShowsTrophies } from './raidModel.js';
-import { RedZone } from './FlatMarks.js';
 import { useLiftoffHold } from './useLiftoffHold.js';
 import { SiegeLayer } from './SiegeLayer.js';
-import { useDrops } from './useDrops.js';
-import { ForceMeter, SiegeMotion, fieldItems, fieldKey, forceLeft, holdReached, liveLoot, liveScore, type SiegeMoment } from './siegeView.js';
+import { useBattleTouch } from './useBattleTouch.js';
+import { FIELD, FIELD_REACH, zoomRange } from './terrain.js';
+import { ForceMeter, SiegeMotion, fieldItems, fieldKey, holdReached, liveLoot, liveScore, type SiegeMoment } from './siegeView.js';
 import type { Refusal } from './useBaseCommand.js';
 
 /**
- * THE LIVE RAID (notebook §10.7, step 4.7b; plan §4.3). Scout the base (30 s, 15 s grace), choose
- * a ship from the tray and tap the field outside the red: the first drop commits and the battle's
- * three minutes start. Drops go to the server every 2 s (a word every 10 s keeps the battle open);
- * the end is the server's result: stars, destruction, loot and trophies.
+ * THE LIVE RAID (meydan plan 2026-12-06). Scouting the base the attacker picks the side to come in from (a tap on its
+ * field), a formation, and drags any ship to another place; "attack" sends the plan and the battle's three minutes
+ * start: the fleets meet on the field (the camera frames both, then is the player's), the winners fly into the base.
+ * In the siege a tap chooses ships (or their card the whole type) and a tap on a building sends them there; capsules
+ * go on the field or the base. Orders go to the server every 2 s; the end is the server's result.
  */
 type Phase = 'LOADING' | 'SCOUT' | 'COMMITTING' | 'LIVE' | 'SETTLING' | 'RESULT' | 'GONE';
 const SCOUT_S = 30;
@@ -43,6 +47,12 @@ const CHECKPOINT_MS = 2000;
 const HEARTBEAT_MS = 10_000;
 
 const codeOf = (error: unknown): string => (error instanceof ApiError ? error.code : 'NETWORK');
+
+/** The camera over a side's field: `deep` field tiles out from the base, at the widest view. */
+function overField(side: BaseSide, deep: number): Focus {
+  const at = fieldToWorld(side, MEYDAN.width / 2, deep);
+  return { x: at.x - FIELD, z: at.y - FIELD, zoom: zoomRange(window.innerWidth, window.innerHeight).min };
+}
 
 export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; onRefused: (r: Refusal) => void; onDone: () => void }) {
   const { t } = useTranslation();
@@ -61,6 +71,9 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
   const [result, setResult] = useState<RaidView | null>(null);
   const [gone, setGone] = useState<string | null>(null);
   const [clock, setClock] = useState(() => Date.now());
+  const [focus, setFocus] = useState<Focus | null>(null);
+  const [stage, setStage] = useState<{ id: number; text: string } | null>(null);
+  const inSiege = useRef(false);
   const seen = useCallback(() => { seenAt.current = Date.now(); setClock(seenAt.current); }, []);
   const redraw = useCallback(() => { setFrame((n) => n + 1); }, []);
   const lastDraw = useRef(0);
@@ -81,9 +94,8 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
         return;
       }
       live.current = scoutSession({ raidId: raid.id, layout: view.base.layout, fleet: raid.fleet ?? [], ...(raid.capsules ? { capsules: raid.capsules } : {}), offer: view.base.loot, ...(view.base.hold ? { hold: view.base.hold } : {}), silenced: view.base.silenced });
-      const first = trayOf(live.current)[0];
-      if (first) selectShip(live.current, first.ship);
       scoutAt.current = Date.now();
+      setFocus(overField(live.current.side, 16));
       setPhase('SCOUT');
     }).catch((error: unknown) => {
       onRefused({ code: codeOf(error) });
@@ -118,10 +130,10 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
     const timer = window.setInterval(() => {
       const s = live.current;
       if (!s) return;
-      const drops = takeOutbox(s);
-      if (drops.length === 0 && Date.now() - lastSent.current < HEARTBEAT_MS) return;
+      const commands = takeOutbox(s);
+      if (commands.length === 0 && Date.now() - lastSent.current < HEARTBEAT_MS) return;
       lastSent.current = Date.now();
-      api.v2CheckpointRaid(raid.id, drops).catch((error: unknown) => {
+      api.v2CheckpointRaid(raid.id, commands).catch((error: unknown) => {
         onRefused({ code: codeOf(error) });
         void finish();
       });
@@ -139,29 +151,44 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
 
   const onFrame = useCallback((moments: readonly SiegeMoment[]) => {
     const s = live.current;
-    if (s?.siege?.finished) { void finish(); return; }
+    if (s?.battle?.finished) { void finish(); return; }
+    // The fleet that won the field flies in: the camera goes with it to the base, once; then it is the player's again.
+    if (s?.battle?.phase === 'ENTRY' && !inSiege.current) {
+      inSiege.current = true;
+      setFocus({ x: 0, z: 0 });
+      setStage((was) => ({ id: (was?.id ?? 0) + 1, text: t('base2.battle.siege') }));
+    }
     const now = performance.now();
-    if (moments.some((m) => m.kind === 'FALL') || now - lastDraw.current > 250) {
+    if (moments.some((m) => m.kind === 'FALL' || m.kind === 'LOSS') || now - lastDraw.current > 250) {
       lastDraw.current = now;
       redraw();
     }
-  }, [finish, redraw]);
+  }, [finish, redraw, t]);
 
   const open = phase === 'SCOUT' || phase === 'COMMITTING' || phase === 'LIVE';
-  const { drop, word, say, red } = useDrops(() => (open ? live.current : null), (answer) => {
-    redraw();
+  const { hands, word, say } = useBattleTouch(() => (open ? live.current : null), (answer) => {
     const s = live.current;
-    if (!answer.commit || !s) return;
+    if (answer.did === 'SIDE' && s) setFocus(overField(s.side, 16));
+    redraw();
+  });
+
+  const attack = () => {
+    const s = live.current;
+    const plan = s && commitPlan(s);
+    if (!s || !plan) return;
     setPhase('COMMITTING');
-    api.v2CommitRaid(raid.id, [answer.commit]).then((battle) => {
-      beginBattle(s, { seed: battle.seed, layout: battle.base.layout, garrisons: battle.base.garrisons, loot: battle.base.loot, ...(battle.base.hold ? { hold: battle.base.hold } : {}), silenced: battle.base.silenced, ...(battle.base.boosts ? { boosts: battle.base.boosts } : {}) });
+    api.v2CommitRaid(raid.id, plan).then((battle) => {
+      beginBattle(s, { seed: battle.seed, layout: battle.base.layout, garrisons: battle.base.garrisons, formation: battle.base.formation, loot: battle.base.loot, ...(battle.base.hold ? { hold: battle.base.hold } : {}), silenced: battle.base.silenced, ...(battle.base.boosts ? { boosts: battle.base.boosts } : {}) });
+      setFocus(overField(s.side, MEYDAN.depth / 2));
+      setStage({ id: 1, text: t('base2.battle.field') });
+      playSound('launch');
       setPhase('LIVE');
     }).catch((error: unknown) => {
       commitRefused(s);
       setPhase('SCOUT');
       say(codeOf(error));
     });
-  });
+  };
 
   const base = useQuery({ queryKey: keys.v2Base, queryFn: () => api.v2Base() }).data;
   const room = base && roomOf(base, serverNow());
@@ -191,20 +218,25 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
     return () => { window.clearTimeout(quiet); };
   }, [filled, t]);
   if (phase === 'LOADING') return <LoadingScreen caption={t('base2.live.scout')} />;
-  const score = s?.siege ? liveScore(s.siege) : null;
-  const force = s?.siege ? meter.observe(forceLeft(s.siege, trayOf(s))) : null;
+  const battle = s?.battle ?? null;
+  const score = siege && battle ? liveScore(siege) : null;
+  const force = battle ? meter.observe(battleForce(battle)) : null;
   const carried = (amounts: Record<StoredResource, number>) => (hold ? { ALLOY: Math.min(amounts.ALLOY, hold.ALLOY), CRYSTAL: Math.min(amounts.CRYSTAL, hold.CRYSTAL), DEUTERIUM: Math.min(amounts.DEUTERIUM, hold.DEUTERIUM) } : amounts);
-  const loot = !s || phase === 'RESULT' || phase === 'GONE' ? null : s.siege && s.loot ? liveLoot(s.siege, s.loot, hold ?? undefined) : s.offer && carried(s.offer);
-  const choose = (ship: ShipType) => { if (s) { selectShip(s, ship); redraw(); } };
+  const loot = !s || phase === 'RESULT' || phase === 'GONE' ? null : siege && battle && s.loot ? liveLoot(siege, s.loot, hold ?? undefined) : s.offer && carried(s.offer);
+  const tray = s && battle ? fleetTray(s).map((f) => ({ ship: f.ship, left: f.alive, level: f.level })) : [];
+  const chooseCard = (ship: ShipType) => { if (s) { chooseType(s, ship); redraw(); } };
   const chooseCapsule = (capsule: CapsuleType) => { if (s) { selectCapsule(s, capsule); redraw(); } };
   const retreat = () => {
     api.v2AbortRaid(raid.id).catch((error: unknown) => { onRefused({ code: codeOf(error) }); }).finally(() => { refresh(); onDone(); });
   };
+  const chosenName = s && s.chosen.length > 0 ? t(`base2.ships.${s.fleet[s.chosen[0]!]!.ship}`) : null;
+  const pickText = !s ? null
+    : phase === 'SCOUT' ? `${t('base2.battle.side', { side: t(`base2.battle.sides.${s.side}`) })} · ${t('base2.battle.planHint')}`
+      : chosenName ? t('base2.battle.chosen', { name: chosenName, count: s.chosen.length }) : null;
 
   return (
     <div className="v2-base">
-      <BaseScene items={items} motion={move} hands={{ tap: drop, stream: drop }}>
-        {s && ((phase === 'SCOUT' && s.selected !== null) || (open && red && s.selectedCapsule === null)) && <RedZone mask={s.mask} />}
+      <BaseScene items={items} motion={move} hands={hands} focus={focus} reach={FIELD_REACH}>
         {s && (open || ((phase === 'SETTLING' || phase === 'RESULT') && !lifted)) && (
           <Suspense fallback={null}>
             <SiegeLayer motion={siegeMotion} live={s} onFrame={onFrame} />
@@ -212,17 +244,22 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
         )}
       </BaseScene>
       {s && open && (
-        <BattleHud tray={trayOf(s)} selected={s.selected} onSelect={choose}
-          capsules={capsuleTrayOf(s)} selectedCapsule={s.selectedCapsule} onSelectCapsule={chooseCapsule} word={cargoWord ?? word}
-          clock={{ label: t(phase === 'SCOUT' ? 'base2.live.starts' : 'base2.live.ends'),
-            value: phase === 'SCOUT' ? countdown(scoutLeft * 1000) : score ? countdown(score.secondsLeft * 1000) : '…' }}
-          score={score} force={force} haul={loot ? { title: t(s.siege ? (hold ? 'base2.live.cargo' : 'base2.live.loot') : 'base2.live.offer'), amounts: loot } : null}
+        <BattleHud tray={tray} selected={s.chosenType} onSelect={chooseCard} pickText={pickText}
+          capsules={battle ? capsuleTrayOf(s) : []} selectedCapsule={s.selectedCapsule} onSelectCapsule={chooseCapsule} word={cargoWord ?? word ?? stage}
+          clock={{ label: t(phase === 'LIVE' ? 'base2.live.ends' : 'base2.live.starts'),
+            value: phase === 'LIVE' && score ? countdown(score.secondsLeft * 1000) : phase === 'LIVE' ? '…' : countdown(scoutLeft * 1000) }}
+          score={score} force={force} haul={loot ? { title: t(siege && battle ? (hold ? 'base2.live.cargo' : 'base2.live.loot') : 'base2.live.offer'), amounts: loot } : null}
           hint={phase === 'SCOUT' && s.silenced ? t('base2.live.silenced') : null}
+          plan={phase === 'SCOUT' || phase === 'COMMITTING' ? {
+            formations: FORMATIONS, formation: s.formation, attack: t('base2.live.attack'),
+            onFormation: (f) => { chooseFormation(s, f); redraw(); },
+            onAttack: phase === 'SCOUT' ? attack : null,
+          } : null}
           out={phase === 'SCOUT' ? { label: t('base2.live.retreat'), ask: false, onOut: retreat }
             : phase === 'LIVE' ? { label: t('base2.live.end'), ask: true, onOut: () => { void finish(); } } : null} />
       )}
       <ArrivalCurtain onReady={seen} />
-      {phase === 'RESULT' && lifted && result?.result && <RaidEnd outcome={outcomeOf(result.result)} trophies={raidShowsTrophies(raid)} fleet={s ? fleetReport(s.fleet, splitCommands(s.drops).ships, result.result.survivors ?? s.fleet) : []}
+      {phase === 'RESULT' && lifted && result?.result && <RaidEnd outcome={outcomeOf(result.result)} trophies={raidShowsTrophies(raid)} fleet={s ? fleetReport(s.fleet, s.fleet, result.result.survivors ?? s.fleet) : []}
         room={room} full={filled} homeMs={result.result.homeAt === undefined ? undefined : Math.max(0, Date.parse(result.result.homeAt) - serverNow())} onDone={onDone} />}
       {(phase === 'SETTLING' || phase === 'GONE' || (phase === 'RESULT' && !result?.result)) && (
         <div className="v2-base__card">

@@ -170,12 +170,12 @@ describe('boosted numbers across sheets, launch plan, siege, schemas and probe d
 
     const layout = [{ id: 'b1', kind: 'BUILDING' as const, type: 'BASTION' as const, x: 14, y: 18, level: 2 }];
     const s = scoutSession({ raidId: 'r1', layout, fleet: [{ ship: 'SWARM', level: 1, hpLost: 0 }] });
-    beginBattle(s, { seed: 1, layout, garrisons: [], boosts: { gunHp: 1.1 } });
+    beginBattle(s, { seed: 1, layout, garrisons: [], formation: 'STANDARD', boosts: { gunHp: 1.1 } });
     const plain = scoutSession({ raidId: 'r2', layout, fleet: [{ ship: 'SWARM', level: 1, hpLost: 0 }] });
-    beginBattle(plain, { seed: 1, layout, garrisons: [] });
+    beginBattle(plain, { seed: 1, layout, garrisons: [], formation: 'STANDARD' });
     expect(s.siege!.buildings[0]!.maxHp).toBeGreaterThan(plain.siege!.buildings[0]!.maxHp);
 
-    const rep = replaySession({ raidId: 'r1', seed: 1, layout, garrisons: [], fleet: [{ ship: 'SWARM', level: 1, hpLost: 0 }], commands: [], boosts: { gunHp: 1.1 } });
+    const rep = replaySession({ raidId: 'r1', seed: 1, layout, garrisons: [], formation: 'STANDARD', fleet: [{ ship: 'SWARM', level: 1, hpLost: 0 }], commands: [], boosts: { gunHp: 1.1 } });
     expect(rep.siege!.buildings[0]!.maxHp).toBe(s.siege!.buildings[0]!.maxHp);
 
     expect(battleViewSchema.shape.base.shape.boosts.parse({ gunHp: 1.1, wallHp: 1.15, takeoffTicks: 21 })).toEqual({ gunHp: 1.1, wallHp: 1.15, takeoffTicks: 21 });

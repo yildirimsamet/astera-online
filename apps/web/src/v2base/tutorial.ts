@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { commandCenterLevel, type BaseDoc, type LayoutItem } from '@astera/rules/base2d';
 import { sampleShips, type FleetShip } from '@astera/rules/siege2d';
-import { beginBattle, scoutSession, type LiveRaid } from './liveRaid.js';
+import { beginBattle, commitPlan, scoutSession, type LiveRaid } from './liveRaid.js';
 
 /**
  * THE KM 1 → KM 2 TUTORIAL (notebook §10.7, step 4.9; plan §3.4; DF-04 first five minutes, DF-10
@@ -41,22 +41,25 @@ export function writeFlags(flags: TutorialFlags): void {
   try { localStorage.setItem(KEY, JSON.stringify(flags)); } catch { /* A full or blocked store only means the lesson shows again. */ }
 }
 
-/** A small pirate outpost: a Command Center, one Bastion, its stores and mines, a short wall. */
+/** A small pirate outpost: a Command Center, one Bastion, its stores and mines (no walls: meydan plan 2026-12-06). */
 const b = (id: string, type: 'COMMAND_CENTER' | 'BASTION' | 'ALLOY_STORAGE' | 'CRYSTAL_STORAGE' | 'ALLOY_REFINERY' | 'CRYSTAL_EXTRACTOR', x: number, y: number): LayoutItem =>
   ({ id, kind: 'BUILDING', type, x, y, level: 1 });
 const PIRATE_OUTPOST: LayoutItem[] = [
   b('p-cc', 'COMMAND_CENTER', 19, 19), b('p-bastion', 'BASTION', 24, 19),
   b('p-as', 'ALLOY_STORAGE', 15, 19), b('p-cs', 'CRYSTAL_STORAGE', 19, 24),
   b('p-ref', 'ALLOY_REFINERY', 19, 15), b('p-ext', 'CRYSTAL_EXTRACTOR', 23, 23),
-  ...[0, 1, 2, 3].map((i): LayoutItem => ({ id: `p-w${String(i)}`, kind: 'WALL', type: 'ENERGY_WALL', x: 18 + i, y: 28, level: 1 })),
 ];
 export const PRACTICE_FLEET: FleetShip[] = sampleShips('SWARM', 1, 5);
 export const PRACTICE_CAPSULES = { RAGE: 1, MEND: 1, PLASMA: 1 } as const;
 const PRACTICE_SEED = 1;
 
-/** The practice raid: the outpost in full sight, the battle ready for the first drop, nothing sent to the server. */
+/** The practice raid: the outpost in full sight, the fleet lined up on the south field; nothing is sent to the server. */
 export function practiceSession(): LiveRaid {
-  const s = scoutSession({ raidId: 'practice', layout: PIRATE_OUTPOST, fleet: PRACTICE_FLEET, capsules: PRACTICE_CAPSULES });
-  beginBattle(s, { seed: PRACTICE_SEED, layout: PIRATE_OUTPOST, garrisons: [] });
-  return s;
+  return scoutSession({ raidId: 'practice', layout: PIRATE_OUTPOST, fleet: PRACTICE_FLEET, capsules: PRACTICE_CAPSULES });
+}
+
+/** "Attack" in the practice: the plan goes nowhere; the outpost keeps no fleet, so the Swarms fly straight in. */
+export function practiceBattle(s: LiveRaid): void {
+  if (!commitPlan(s)) return;
+  beginBattle(s, { seed: PRACTICE_SEED, layout: PIRATE_OUTPOST, garrisons: [], formation: 'STANDARD' });
 }

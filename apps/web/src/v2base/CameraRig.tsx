@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { findSceneTap } from '../lib/sceneTap.js';
 import { AWAY_AT, groundAt, panned, pinched, pullAway, type View } from './cameraView.js';
 import { Gestures, type Gesture } from './gestures.js';
-import { glide, tagScale, viewClamp, viewHalf, zoomRange } from './terrain.js';
+import { FIELD, glide, tagScale, viewClamp, viewHalf, zoomRange } from './terrain.js';
 
 /** Isometric: 45° round, the true-isometric 35.26° down. One vector for good: a new one would put the camera back. */
 const YAW = Math.PI / 4;
@@ -17,7 +17,8 @@ const STILL_PX_S = 24;
 /** The camera's way down as the base comes on screen. */
 const LANDING_MS = 620;
 
-export interface Focus { x: number; z: number }
+/** Where to glide; with `zoom`, how near to come there too (a battle frames both fleets, plan 2026-12-06). */
+export interface Focus { x: number; z: number; zoom?: number }
 /** A place on the ground, and where on the screen the finger is. */
 export interface Point { wx: number; wz: number; sx: number; sy: number }
 /** What the fingers do to the base (`gestures.ts`); the camera's own moves are kept here. */
@@ -44,12 +45,14 @@ export interface Hands {
  * a roof), two pinch about their middle, a flung base glides on; what it shows never leaves the land. One reader
  * owns every pointer (`Gestures`), so a second finger can never make the view leap.
  */
-export const CameraRig = memo(function CameraRig({ focus = null, hands, awake = true }: {
+export const CameraRig = memo(function CameraRig({ focus = null, hands, awake = true, reach = FIELD }: {
   /** Glide there once (a new object, a new glide); a finger on the base ends it. */
   focus?: Focus | null;
   hands: { current: Hands };
   /** On screen. Coming there, the camera comes down from its furthest view. */
   awake?: boolean;
+  /** How far from the base's centre the view may go (out over the battlefields in a battle). */
+  reach?: number;
 }) {
   const size = useThree((s) => s.size);
   const get = useThree((s) => s.get);
@@ -67,7 +70,7 @@ export const CameraRig = memo(function CameraRig({ focus = null, hands, awake = 
     const { width, height } = get().size;
     const range = zoomRange(width, height);
     const zoom = Math.min(range.max, Math.max(range.min, next.zoom));
-    const { x, z } = viewClamp(next.x, next.z, viewHalf(width, height, zoom));
+    const { x, z } = viewClamp(next.x, next.z, viewHalf(width, height, zoom), reach);
     view.current = { x, z, zoom };
     const cam = camera.current;
     if (cam) {
@@ -76,7 +79,7 @@ export const CameraRig = memo(function CameraRig({ focus = null, hands, awake = 
       get().gl.domElement.parentElement?.style.setProperty('--v2-tag', String(tagScale(zoom, range.start)));
     }
     return Math.hypot(next.x - x, next.z - z) < 1e-6;
-  }, [get]);
+  }, [get, reach]);
 
   useLayoutEffect(() => { show(view.current); }, [show, size]);
   useLayoutEffect(() => {
@@ -201,8 +204,15 @@ export const CameraRig = memo(function CameraRig({ focus = null, hands, awake = 
     const moving = gestures.panning || Math.hypot(fling.current.vx, fling.current.vy) > STILL_PX_S;
     if (moving !== panning.current) { panning.current = moving; hands.current.panning?.(moving); }
     if (!goal.current) return;
-    const at = glide({ x: view.current.x, z: view.current.z }, goal.current, seconds);
-    if (!at) { goal.current = null; return; }
+    const g = goal.current;
+    const at = glide({ x: view.current.x, z: view.current.z }, g, seconds);
+    const zoom = g.zoom === undefined ? view.current.zoom : view.current.zoom + (g.zoom - view.current.zoom) * (1 - Math.exp(-7 * seconds));
+    if (!at) {
+      if (g.zoom !== undefined && Math.abs(g.zoom - view.current.zoom) > 0.01) { show({ ...view.current, zoom }); return; }
+      goal.current = null;
+      return;
+    }
+    view.current = { ...view.current, zoom };
     // Held at the land's edge: as near as it may go.
     if (!show({ ...view.current, ...at })) goal.current = null;
   });

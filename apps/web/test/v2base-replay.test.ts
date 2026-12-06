@@ -1,50 +1,38 @@
 import { describe, expect, it } from 'vitest';
-import { deployMask } from '@astera/rules/base2d';
 import {
-  createSiege, queueDrops, sampleKm5Base, sampleKm5Garrisons, sampleShips, siegeResult, stepSiege, validateDrops,
-  type DropCommand, type FleetShip,
+  battleResult, formationPlaces, runBattle, sampleKm5Base, sampleKm5Garrisons, sampleShips, type BattleCommand, type FleetShip,
 } from '@astera/rules/siege2d';
 import { raidLogSchema, replaySchema } from '../src/api/v2Schemas.js';
 import { advanceLive } from '../src/v2base/liveRaid.js';
 import { logOutcome, readLogSeen, replaySession, unseenDefences, writeLogSeen } from '../src/v2base/replay.js';
 
 /**
- * v2 STEP 4.8 (notebook §10.7; plan §4.3 rule 8). A fought raid plays again from what the server
- * stored — the seed, the base, the held ships, the fleet and every drop — to the same outcome; the
- * viewer only chooses how fast. An old engine's raid gives its summary and no playback.
+ * v2 STEP 4.8 (notebook §10.7; plan §4.3 rule 8; meydan plan 2026-12-06). A fought raid plays again from what the
+ * server stored (the seed, the base, the defender's formation, the held ships, the fleet and every command) to the
+ * same outcome; the viewer only chooses how fast. An old engine's raid gives its summary and no playback.
  */
 const layout = sampleKm5Base();
 const fleet: FleetShip[] = [...sampleShips('SHIELD', 2, 2), ...sampleShips('SNIPER', 2, 3)];
-const at = (() => {
-  const mask = deployMask(layout);
-  for (let y = 0; y < 42; y++) for (let x = 0; x < 42; x++) if (mask[y * 42 + x] === 0) return { x: x + 0.5, y: y + 0.5 };
-  throw new Error('no free tile');
-})();
-const commands: DropCommand[] = [
-  { tick: 0, ship: 'SHIELD', ...at }, { tick: 3, ship: 'SHIELD', ...at },
-  { tick: 60, ship: 'SNIPER', ...at }, { tick: 63, ship: 'SNIPER', ...at }, { tick: 66, ship: 'SNIPER', ...at },
+const commands: BattleCommand[] = [
+  { tick: 0, side: 'E', places: formationPlaces(fleet, 'HOOK', 'ATTACK') },
+  { tick: 400, ships: [0, 1], building: 'cc' },
 ];
 
 describe('v2 replay', () => {
   it('plays the stored inputs to the outcome the server fought', () => {
-    const checked = validateDrops(commands, fleet, deployMask(layout));
-    if (!checked.ok) throw new Error(checked.code);
-    const server = createSiege({ layout, seed: 5, reserve: checked.drops.length, garrisons: sampleKm5Garrisons() });
-    queueDrops(server, checked.drops);
-    while (!server.finished) stepSiege(server);
-
-    const s = replaySession({ raidId: 'r', seed: 5, layout, garrisons: sampleKm5Garrisons(), fleet, commands });
+    const server = runBattle({ layout, seed: 5, fleet, held: sampleKm5Garrisons(), formation: 'PINCER' }, commands, null);
+    const s = replaySession({ raidId: 'r', seed: 5, layout, garrisons: sampleKm5Garrisons(), formation: 'PINCER', fleet, commands });
     expect(s.phase).toBe('LIVE');
-    for (let i = 0; i < 2000 && !s.siege!.finished; i++) advanceLive(s, 1000);
-    const a = siegeResult(s.siege!);
-    const b = siegeResult(server);
-    expect({ stars: a.stars, percent: a.percent, destroyed: a.destroyed }).toEqual({ stars: b.stars, percent: b.percent, destroyed: b.destroyed });
+    expect(s.side).toBe('E');
+    for (let i = 0; i < 2000 && !s.battle!.finished; i++) advanceLive(s, 1000);
+    expect(battleResult(s.battle!)).toEqual(battleResult(server));
   });
 
   it('reads the replay and the battle log as the server sends them', () => {
-    const replay = replaySchema.parse({ engineVersion: 'v2.1', replayable: true, status: 'RESOLVED', result: null, seed: 5, layout,
-      garrisons: sampleKm5Garrisons(), fleet, commands });
-    expect(replay.commands).toHaveLength(5);
+    const replay = replaySchema.parse({ engineVersion: 'v3.0', replayable: true, status: 'RESOLVED', result: null, seed: 5, layout,
+      garrisons: sampleKm5Garrisons(), formation: 'PINCER', fleet, commands });
+    expect(replay.commands).toHaveLength(2);
+    expect(replay.formation).toBe('PINCER');
     expect(replaySchema.parse({ engineVersion: 'v2.0', replayable: false, status: 'RESOLVED', result: { stars: 1 } }).layout).toBeUndefined();
     const log = raidLogSchema.parse([{ id: 'r', missionId: 'm', role: 'DEFENDER', status: 'RESOLVED', planetId: 'p', arrivesAt: 'b', orbitExpiresAt: 'c',
       busy: false, aborted: null, result: { stars: 2, percent: 60, trophies: -10 }, opponent: 'Vega', resolvedAt: '2026-12-02T12:00:00.000Z' }]);

@@ -257,7 +257,7 @@ describe('neutral ready base UI surfaces', () => {
   it('shows the world name in ReplayScreen summary for a neutral raid', () => {
     const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const replay: ReplayView = {
-      engineVersion: 'v2.0',
+      formation: 'STANDARD', engineVersion: 'v2.0',
       replayable: false,
       status: 'RESOLVED',
       targetName: 'Kestrel-4',

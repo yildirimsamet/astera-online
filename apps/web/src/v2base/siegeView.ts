@@ -1,7 +1,6 @@
 import { destructionPercent, lootTaken, starsOf, type LayoutItem, type LootTable, type ShipType, type StoredResource } from '@astera/rules/base2d';
-import { SIEGE, bodiesOf, placed, shipProfile, siegeResult, splitCommands, type SiegeState } from '@astera/rules/siege2d';
+import { SIEGE, placed, shipProfile, siegeResult, type SiegeState } from '@astera/rules/siege2d';
 import { sceneItems, type SceneItem } from './baseView.js';
-import type { LiveRaid } from './liveRaid.js';
 import { KIT_OBSTACLES } from './kitModels.js';
 import type { Motion } from './machines.js';
 
@@ -147,14 +146,6 @@ export function unitSprites(s: SiegeState): UnitSprite[] {
   }));
 }
 
-/** Ships dropped before the battle's first tick: on their way down where the finger put them, under the numbers the battle will give them. */
-export function incomingSprites(live: Pick<LiveRaid, 'siege' | 'drops'>): UnitSprite[] {
-  if (live.siege && live.siege.tick > 0) return [];
-  let idx = 0;
-  return splitCommands(live.drops).ships.filter((d) => d.tick === 0).flatMap((d) =>
-    Array.from({ length: bodiesOf(d.ship) }, (): UnitSprite => ({ idx: idx++, ship: d.ship, team: 'ATTACK', x: d.x, y: d.y, health: 1, faded: false })));
-}
-
 /** The live score: destruction, stars, and the battle's seconds left (3 minutes from the first drop). */
 export function liveScore(s: SiegeState): { percent: number; stars: number; secondsLeft: number } {
   const percent = destructionPercent(s.buildings.filter((b) => !b.alive).length, s.countedBuildings);
@@ -204,6 +195,14 @@ export class Headings {
       const yaw = was ? (seconds >= 1 ? want : was.yaw + turn) : want;
       this.at.set(u.idx, { x: u.x, y: u.y, yaw, want, aimed });
     }
+  }
+
+  /** A ship on the meydan: it turns toward the yaw its nose has there (the field engine already turns it smoothly). */
+  face(idx: number, x: number, y: number, want: number, seconds: number): void {
+    const was = this.at.get(idx);
+    const k = 1 - Math.exp(-TURN_RATE * seconds);
+    const yaw = was ? was.yaw + Math.atan2(Math.sin(want - was.yaw), Math.cos(want - was.yaw)) * k : want;
+    this.at.set(idx, { x, y, yaw, want, aimed: false });
   }
 
   yaw(idx: number): number {

@@ -1,0 +1,71 @@
+import { BASE_SIDES, MEYDAN, bodyRadius, fieldToWorld, worldToField, type BaseSide } from '@astera/rules/siege2d';
+import { chooseShips, chooseSide, fleetIdxOf, orderAt, shipsAt, throwAt, type LiveRaid, type ThrowAnswer } from './liveRaid.js';
+
+/**
+ * A FINGER ON THE BATTLE (meydan plan 2026-12-06), in base tiles. Scouting: a tap on another side's field moves the
+ * attack there, and a ship of the fleet is gripped to drag it to another place in its strip. Fighting: a chosen
+ * capsule goes where the finger lands, a tap on one of my ships chooses it, and in the siege a tap on a building
+ * sends the chosen ships at it.
+ */
+export type TapAnswer =
+  | { did: 'SIDE' | 'CHOSEN' | 'ORDER' | 'CAPSULE' }
+  | { did: 'NONE'; why: 'CHOOSE_FIRST' | Exclude<ThrowAnswer, { ok: true }>['code'] | null };
+
+/** Room around a ship's body that still counts as a finger on it. */
+const FINGER = 0.9;
+
+/** Which side's field the point is on (none on the base or past the fields). */
+export function sideAt(x: number, y: number): BaseSide | null {
+  for (const side of BASE_SIDES) {
+    const f = worldToField(side, x, y);
+    if (f.x >= 0 && f.x <= MEYDAN.width && f.y >= 0 && f.y <= MEYDAN.depth) return side;
+  }
+  return null;
+}
+
+/** Scouting: the fleet place whose ship lies under the finger on the chosen field, or none. */
+export function gripShip(s: LiveRaid, x: number, y: number): number | null {
+  if (s.phase !== 'SCOUT') return null;
+  let best: number | null = null;
+  let bestGap = Infinity;
+  s.places.forEach((p, k) => {
+    const at = fieldToWorld(s.side, p.x, p.y);
+    const gap = Math.hypot(at.x - x, at.y - y) - bodyRadius(s.fleet[k]!.ship) - FINGER;
+    if (gap <= 0 && gap < bestGap) { best = k; bestGap = gap; }
+  });
+  return best;
+}
+
+/** Field tiles under the finger on the chosen side, for a dragged ship. */
+export const onChosenField = (s: LiveRaid, x: number, y: number): { x: number; y: number } => worldToField(s.side, x, y);
+
+export function tapBattle(s: LiveRaid, x: number, y: number): TapAnswer {
+  if (s.phase === 'SCOUT') {
+    const side = sideAt(x, y);
+    if (side && side !== s.side) { chooseSide(s, side); return { did: 'SIDE' }; }
+    return { did: 'NONE', why: null };
+  }
+  const b = s.battle;
+  if (s.phase !== 'LIVE' || !b) return { did: 'NONE', why: null };
+  if (s.selectedCapsule) {
+    const answer = throwAt(s, x, y);
+    if (!answer.ok) return { did: 'NONE', why: answer.code };
+    s.selectedCapsule = null;
+    return { did: 'CAPSULE' };
+  }
+  // One of my ships under the finger.
+  let mine: number | null = null;
+  let near = Infinity;
+  for (const [idx, at] of shipsAt(b)) {
+    const k = fleetIdxOf(s, idx);
+    if (k < 0) continue;
+    const gap = Math.hypot(at.x - x, at.y - y) - bodyRadius(s.fleet[k]!.ship) - FINGER;
+    if (gap <= 0 && gap < near) { mine = k; near = gap; }
+  }
+  if (mine !== null) { chooseShips(s, [mine]); return { did: 'CHOSEN' }; }
+  if (b.phase !== 'SIEGE') return { did: 'NONE', why: null };
+  const building = b.siege.buildings.find((u) => u.alive && x >= u.x && x < u.x + u.size && y >= u.y && y < u.y + u.size);
+  if (!building) return { did: 'NONE', why: null };
+  if (s.chosen.length === 0) return { did: 'NONE', why: 'CHOOSE_FIRST' };
+  return orderAt(s, building.id) ? { did: 'ORDER' } : { did: 'NONE', why: null };
+}

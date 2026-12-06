@@ -198,3 +198,17 @@ describe('capsules in both phases (owner 2026-12-06)', () => {
     expect(b.siege.capsulesUsed).toEqual({ PLASMA: 1 });
   });
 });
+
+describe('the four fields', () => {
+  it('no two fields share ground, not even at a corner', () => {
+    const box = (side: (typeof BASE_SIDES)[number]) => {
+      const a = fieldToWorld(side, 0, 0), b = fieldToWorld(side, MEYDAN.width, MEYDAN.depth);
+      return { x0: Math.min(a.x, b.x), x1: Math.max(a.x, b.x), y0: Math.min(a.y, b.y), y1: Math.max(a.y, b.y) };
+    };
+    for (const p of BASE_SIDES) for (const q of BASE_SIDES) {
+      if (p === q) continue;
+      const a = box(p), b = box(q);
+      expect(a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1, `${p}/${q}`).toBe(false);
+    }
+  });
+});

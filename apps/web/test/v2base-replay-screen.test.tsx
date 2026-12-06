@@ -33,7 +33,7 @@ describe('watching a raid again', () => {
 
   it('the end is the kit’s battle result: stars, the share destroyed, one way home, no ✕', () => {
     const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    const replay: ReplayView = { engineVersion: 'v1', replayable: false, status: 'RESOLVED', targetName: 'Kestrel-4', silenced: false, result: { stars: 1, percent: 52, trophies: 12 } };
+    const replay: ReplayView = { formation: 'STANDARD', engineVersion: 'v1', replayable: false, status: 'RESOLVED', targetName: 'Kestrel-4', silenced: false, result: { stars: 1, percent: 52, trophies: 12 } };
     queries.setQueryData(['v2', 'replay', 'r1'], replay);
     const onClose = vi.fn();
     render(

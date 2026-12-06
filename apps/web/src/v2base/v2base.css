@@ -110,9 +110,12 @@ body:has(.v2-under[data-covered='base']) [data-toast-host] {
 .v2-battle__clock b { font-size: var(--gk-t-head); line-height: 1.05; }
 .v2-battle__word { position: absolute; z-index: 4; inset: 26% var(--gk-gutter) auto; display: grid; gap: var(--gk-s2); pointer-events: none; }
 .v2-battle__foot { position: absolute; z-index: 3; inset: auto 0 0; display: grid; gap: var(--gk-s2); padding: 0; pointer-events: none; }
-.v2-battle__foot .gk-deckband, .v2-battle__row > button { pointer-events: auto; }
+.v2-battle__foot .gk-deckband, .v2-battle__row > button, .v2-battle__plan > button { pointer-events: auto; }
 .v2-battle__row { display: flex; align-items: end; justify-content: space-between; padding-inline: var(--gk-gutter); }
 .v2-battle__row .gk-score { margin-left: auto; }
+.v2-battle__attack { margin-left: auto; }
+.v2-battle__plan { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--gk-s1); padding-inline: var(--gk-gutter); }
+.v2-battle__plan > * { min-width: 0; }
 .v2-base__close { position: absolute; z-index: 4; top: calc(env(safe-area-inset-top, 0px) + var(--gk-s3)); left: var(--gk-gutter); }
 .v2-live__tray {
   position: absolute;

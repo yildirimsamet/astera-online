@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CAPSULE_TYPES, settleDoc, starterBase, type BaseCommand, type BaseDoc } from '@astera/rules/base2d';
-import { sampleKm5Base, sampleKm5Garrisons, sampleShips } from '@astera/rules/siege2d';
+import { formationPlaces, sampleKm5Base, sampleKm5Garrisons, sampleShips } from '@astera/rules/siege2d';
 import '../src/i18n/index.js';
 import { keys } from '../src/api/keys.js';
 import { commandRequest } from '../src/api/v2Commands.js';
@@ -12,7 +12,7 @@ import { armyView } from '../src/v2base/armyModel.js';
 import { itemArt } from '../src/v2base/art.js';
 import { BattleHud } from '../src/v2base/BattleHud.js';
 import { KIT_MODELS } from '../src/v2base/kitModels.js';
-import { beginBattle, capsuleTrayOf, dropAt, scoutSession, selectCapsule, selectShip } from '../src/v2base/liveRaid.js';
+import { beginBattle, capsuleTrayOf, commitPlan, scoutSession, selectCapsule, throwAt } from '../src/v2base/liveRaid.js';
 import { refusalKey } from '../src/v2base/names.js';
 import { replaySession } from '../src/v2base/replay.js';
 import { SHOP_TABS } from '../src/v2base/shopModel.js';
@@ -60,6 +60,7 @@ describe('capsule model, shop, and ArmySheet tab', () => {
     expect(KIT_MODELS.CAPSULE_LAB[0]?.node).toBe('WEAPONS_WORKSHOP');
     expect(commandRequest({ kind: 'MAKE_CAPSULE', capsule: 'RAGE' })).toEqual({ method: 'POST', path: '/api/v2/capsules/make', body: { capsule: 'RAGE' } });
     expect(commandRequest({ kind: 'CANCEL_CAPSULE', index: 1 })).toEqual({ method: 'DELETE', path: '/api/v2/capsules/queue/1' });
+    expect(commandRequest({ kind: 'FORMATION', formation: 'HOOK' })).toEqual({ method: 'POST', path: '/api/v2/army/formation', body: { formation: 'HOOK' } });
   });
 
   it('computes capsule rows, unlock levels, slot counts, and refusals (NO_LAB, LOCKED, NO_ROOM, NOT_ENOUGH)', () => {
@@ -150,7 +151,7 @@ describe('BaseLaunchSheet includes capsules', () => {
 });
 
 describe('BattleHud, liveRaid and replay with capsules', () => {
-  it('refuses a capsule drop before the first ship drop (NOT_COMMITTED), allows it over buildings after commit', () => {
+  it('refuses a capsule before the attack, allows it over the base after, as many as were brought', () => {
     const layout = sampleKm5Base();
     const s = scoutSession({
       raidId: 'r1', layout, fleet: sampleShips('SHIELD', 2, 2),
@@ -158,22 +159,17 @@ describe('BattleHud, liveRaid and replay with capsules', () => {
     });
     expect(capsuleTrayOf(s)).toEqual([{ capsule: 'RAGE', left: 1 }, { capsule: 'PLASMA', left: 1 }]);
 
-    // Choose RAGE before dropping any ship -> refused NOT_COMMITTED
     selectCapsule(s, 'RAGE');
-    expect(dropAt(s, 20, 20)).toEqual({ ok: false, code: 'NOT_COMMITTED' });
+    expect(throwAt(s, 20, 20)).toEqual({ ok: false, code: 'NOT_COMMITTED' });
     expect(refusalKey('NOT_COMMITTED')).toBe('NOT_COMMITTED');
 
-    // Drop first ship to commit, then beginBattle, then drop RAGE right over CC (20,20)
-    selectShip(s, 'SHIELD');
-    const first = dropAt(s, 1, 17);
-    expect(first.ok).toBe(true);
-    beginBattle(s, { seed: 7, layout, garrisons: sampleKm5Garrisons() });
-
+    commitPlan(s);
+    beginBattle(s, { seed: 7, layout, garrisons: sampleKm5Garrisons(), formation: 'STANDARD' });
     selectCapsule(s, 'RAGE');
-    expect(dropAt(s, 20, 20)).toMatchObject({ ok: true });
+    expect(throwAt(s, 20, 20)).toMatchObject({ ok: true });
     expect(capsuleTrayOf(s)).toEqual([{ capsule: 'RAGE', left: 0 }, { capsule: 'PLASMA', left: 1 }]);
-    // Second RAGE refused NO_CAPSULE_LEFT
-    expect(dropAt(s, 20, 20)).toEqual({ ok: false, code: 'NO_CAPSULE_LEFT' });
+    selectCapsule(s, 'RAGE');
+    expect(throwAt(s, 20, 20)).toEqual({ ok: false, code: 'NO_CAPSULE_LEFT' });
   });
 
   it('renders capsule cards in the shape of the ship cards, after a divider, in BattleHud, and practice + replay carry capsules', () => {
@@ -201,12 +197,11 @@ describe('BattleHud, liveRaid and replay with capsules', () => {
 
     // Replay session accepts mixed ship + capsule commands
     const rep = replaySession({
-      raidId: 'r2', seed: 7, layout: sampleKm5Base(), garrisons: sampleKm5Garrisons(),
+      raidId: 'r2', seed: 7, layout: sampleKm5Base(), garrisons: sampleKm5Garrisons(), formation: 'STANDARD',
       fleet: sampleShips('SHIELD', 2, 1), capsules: { RAGE: 1 },
-      commands: [{ tick: 0, ship: 'SHIELD', x: 1, y: 17 }, { tick: 10, capsule: 'RAGE', x: 20, y: 20 }],
+      commands: [{ tick: 0, side: 'S', places: formationPlaces(sampleShips('SHIELD', 2, 1), 'STANDARD', 'ATTACK') }, { tick: 10, capsule: 'RAGE', x: 20, y: 20 }],
     });
-    expect(rep.siege?.reserve).toBe(1);
-    expect(rep.siege?.pendingCapsules).toHaveLength(1);
+    expect(rep.battle?.capsules).toHaveLength(1);
 
     // Wire schemas parse capsules
     expect(baseDocSchema.safeParse(labDoc(1, { capsules: { RAGE: 1 } })).success).toBe(true);
@@ -216,8 +211,8 @@ describe('BattleHud, liveRaid and replay with capsules', () => {
       capsules: { RAGE: 2 }, result: { capsulesUsed: { RAGE: 1 } },
     }).success).toBe(true);
     expect(replaySchema.safeParse({
-      engineVersion: 'v2.2', replayable: true, status: 'RESOLVED', result: null,
-      capsules: { RAGE: 1 }, commands: [{ tick: 0, ship: 'SHIELD', x: 1, y: 17 }, { tick: 10, capsule: 'RAGE', x: 20, y: 20 }],
+      engineVersion: 'v3.0', replayable: true, status: 'RESOLVED', result: null, formation: 'HOOK',
+      capsules: { RAGE: 1 }, commands: [{ tick: 0, side: 'N', places: [{ x: 1, y: 25 }] }, { tick: 10, capsule: 'RAGE', x: 20, y: 20 }],
     }).success).toBe(true);
   });
 });
@@ -227,7 +222,7 @@ describe('locales for battle capsules (all 6 languages)', () => {
     expect(trBase2.items.CAPSULE_LAB).toBe('Kapsül Laboratuvarı');
     expect(trBase2.army.tabs.CAPSULES).toBe('Kapsül');
     expect(trBase2.capsules.slots).toBe('Kapsül yeri');
-    expect(trBase2.refuse.NOT_COMMITTED).toBe('Önce bir gemi indir.');
+    expect(trBase2.refuse.NOT_COMMITTED).toBe('Önce saldırıyı başlat.');
     expect(trBase2.capsules.items.RAGE).toEqual({ name: 'Öfke', effect: 'Gemilere +%30 hasar, +%20 hız (8 sn)' });
     expect(trBase2.capsules.items.MEND).toEqual({ name: 'Onarım Alanı', effect: 'Gemileri saniyede %4 onarır (8 sn)' });
     expect(trBase2.capsules.items.PLASMA).toEqual({ name: 'Plazma Çarpması', effect: '3 yıldırım: bina ve savunan gemilere 180 hasar' });

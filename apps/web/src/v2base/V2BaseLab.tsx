@@ -5,7 +5,7 @@ import { SHIP_TYPES, cargoHold, layoutOf, starterBase, type LootTable } from '@a
 import { sampleKm5Base, sampleKm5Garrisons, sampleShips } from '@astera/rules/siege2d';
 import { BaseScene } from './BaseScene.js';
 import { itemAt, nearestTile, sceneItems } from './baseView.js';
-import { beginBattle, scoutSession, type LiveRaid } from './liveRaid.js';
+import { beginBattle, commitPlan, scoutSession, type LiveRaid } from './liveRaid.js';
 import { PadRocket } from './PadRocket.js';
 import { ParkedFleet } from './ParkedFleet.js';
 import { PracticeRaidScreen } from './PracticeRaidScreen.js';
@@ -23,15 +23,20 @@ export function V2BaseLab() {
   const practice = new URLSearchParams(window.location.search).get('practice');
   if (new URLSearchParams(window.location.search).get('sounds') === '1') return <SoundRoom />;
   if (practice === '1') return <PracticeRaidScreen onDone={() => undefined} />;
-  if (practice === 'km5') return <PracticeRaidScreen session={km5Raid} onDone={() => undefined} />;
+  if (practice === 'km5') return <PracticeRaidScreen session={km5Raid} start={km5Battle} onDone={() => undefined} />;
   return <SceneLab />;
 }
 
 /** The sample KM 5 base with its held ships, against a fleet of every kind. */
 function km5Raid(): LiveRaid {
   const fleet = SHIP_TYPES.flatMap((ship) => sampleShips(ship, 1, ship === 'SWARM' ? 12 : 4));
-  const layout = sampleKm5Base();
-  const s = scoutSession({ raidId: 'lab', layout, fleet });
+  return scoutSession({ raidId: 'lab', layout: sampleKm5Base(), fleet });
+}
+
+/** Attack: the plan goes nowhere; the sample base's held ships meet the fleet in the defender's standard line. */
+function km5Battle(s: LiveRaid): void {
+  if (!commitPlan(s)) return;
+  const layout = s.layout;
   // A loot table by hand, so the icons into the rocket can be seen.
   const perBuilding: LootTable['perBuilding'] = {};
   for (const item of layout) {
@@ -41,8 +46,7 @@ function km5Raid(): LiveRaid {
   }
   const sum = (r: 'ALLOY' | 'CRYSTAL' | 'DEUTERIUM'): number => Object.values(perBuilding).reduce((n, a) => n + (a[r] ?? 0), 0);
   const total = { ALLOY: sum('ALLOY'), CRYSTAL: sum('CRYSTAL'), DEUTERIUM: sum('DEUTERIUM') };
-  beginBattle(s, { seed: 7, layout, garrisons: sampleKm5Garrisons(), loot: { perBuilding, total, cap: total }, hold: cargoHold(5) });
-  return s;
+  beginBattle(s, { seed: 7, layout, garrisons: sampleKm5Garrisons(), formation: 'STANDARD', loot: { perBuilding, total, cap: total }, hold: cargoHold(5) });
 }
 
 function SceneLab() {

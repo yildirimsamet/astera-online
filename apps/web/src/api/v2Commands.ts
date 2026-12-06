@@ -30,5 +30,6 @@ export function commandRequest(cmd: BaseCommand): CommandRequest {
     case 'REBUILD': return post('/api/v2/dock/rebuild', { ship: cmd.ship, count: cmd.count });
     case 'MAKE_CAPSULE': return post('/api/v2/capsules/make', { capsule: cmd.capsule });
     case 'CANCEL_CAPSULE': return { method: 'DELETE', path: `/api/v2/capsules/queue/${String(cmd.index)}` };
+    case 'FORMATION': return post('/api/v2/army/formation', { formation: cmd.formation });
   }
 }

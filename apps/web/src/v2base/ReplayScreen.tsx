@@ -13,7 +13,11 @@ import type { LiveRaid } from './liveRaid.js';
 import { replaySession } from './replay.js';
 import { useLiftoffHold } from './useLiftoffHold.js';
 import { SiegeLayer } from './SiegeLayer.js';
-import { ForceMeter, SiegeMotion, fieldItems, fieldKey, forceLeft, liveScore, type SiegeMoment } from './siegeView.js';
+import { MEYDAN, fieldToWorld } from '@astera/rules/siege2d';
+import { battleForce } from './battleView.js';
+import type { Focus } from './CameraRig.js';
+import { FIELD, FIELD_REACH, zoomRange } from './terrain.js';
+import { ForceMeter, SiegeMotion, fieldItems, fieldKey, liveScore, type SiegeMoment } from './siegeView.js';
 
 /**
  * WATCHING A RAID AGAIN (notebook §10.7, step 4.8; plan §4.3 rule 8; owner 2026-12-04, P3). The stored battle plays
@@ -48,9 +52,16 @@ function Playback({ raidId, replay, onClose }: { raidId: string; replay: ReplayV
   const held = useLiftoffHold(done);
   const live = useMemo<LiveRaid | null>(() => {
     if (!replay.replayable || replay.seed === undefined || !replay.layout || !replay.fleet || !replay.commands) return null;
-    return replaySession({ raidId, seed: replay.seed, layout: replay.layout, garrisons: replay.garrisons ?? [], fleet: replay.fleet, ...(replay.capsules ? { capsules: replay.capsules } : {}), commands: replay.commands, silenced: replay.silenced, ...(replay.boosts ? { boosts: replay.boosts } : {}) });
+    return replaySession({ raidId, seed: replay.seed, layout: replay.layout, garrisons: replay.garrisons ?? [], fleet: replay.fleet, ...(replay.capsules ? { capsules: replay.capsules } : {}), formation: replay.formation, commands: replay.commands, silenced: replay.silenced, ...(replay.boosts ? { boosts: replay.boosts } : {}) });
   }, [raidId, replay]);
   const siege = live?.siege ?? null;
+  const battle = live?.battle ?? null;
+  // The camera starts over the field the attack came from, wide enough for both fleets; then it is the viewer's.
+  const focus = useMemo<Focus | null>(() => {
+    if (!live) return null;
+    const at = fieldToWorld(live.side, MEYDAN.width / 2, MEYDAN.depth / 2);
+    return { x: at.x - FIELD, z: at.y - FIELD, zoom: zoomRange(window.innerWidth, window.innerHeight).min };
+  }, [live]);
   const siegeMotion = useMemo(() => new SiegeMotion(), []);
   const meter = useMemo(() => new ForceMeter(), []);
   const move = useMemo(() => {
@@ -60,17 +71,17 @@ function Playback({ raidId, replay, onClose }: { raidId: string; replay: ReplayV
   const fieldState = siege ? fieldKey(siege) : '';
   const items = useMemo(() => (live ? fieldItems(live.layout, siege, live.silenced) : []), [live, siege, fieldState]);
   const onFrame = useCallback((moments: readonly SiegeMoment[]) => {
-    if (siege?.finished) setDone(true);
-    if (moments.some((m) => m.kind === 'FALL') || (siege?.tick ?? 0) % 8 === 0) setFrame((n) => n + 1);
-  }, [siege]);
+    if (battle?.finished) setDone(true);
+    if (moments.some((m) => m.kind === 'FALL') || (battle?.tick ?? 0) % 8 === 0) setFrame((n) => n + 1);
+  }, [battle]);
   const score = siege ? liveScore(siege) : null;
-  const force = siege ? meter.observe(forceLeft(siege, [])) : null;
+  const force = battle ? meter.observe(battleForce(battle)) : null;
   const r = replay.result;
   const stars = r?.stars ?? score?.stars ?? 0;
 
   return (
     <div className="v2-base">
-      <BaseScene items={items} motion={move}>
+      <BaseScene items={items} motion={move} focus={focus} reach={FIELD_REACH}>
         {live && !held && (
           <Suspense fallback={null}>
             <SiegeLayer motion={siegeMotion} live={live} speed={Number(speed)} onFrame={onFrame} />

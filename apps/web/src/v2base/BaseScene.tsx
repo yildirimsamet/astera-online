@@ -58,6 +58,8 @@ interface Props {
   flagged?: readonly SceneItem[];
   /** On screen: kept but not drawn while it is not. */
   awake?: boolean;
+  /** How far out the camera may go (`FIELD_REACH` in a battle: over the battlefields). */
+  reach?: number;
   /** More of the world drawn with the base (the live raid's ships and effects). */
   children?: ReactNode;
 }
@@ -65,7 +67,7 @@ interface Props {
 const NO_HANDS: Hands = {};
 const NOTHING: readonly SceneItem[] = [];
 
-export function BaseScene({ items, selected = null, alsoSelected = [], wallArrows = [], panning = false, flagged = [], ghost = null, busy, live, motion, hands = NO_HANDS, movable = false, grid, focus = null, awake = true, children }: Props) {
+export function BaseScene({ items, selected = null, alsoSelected = [], wallArrows = [], panning = false, flagged = [], ghost = null, busy, live, motion, hands = NO_HANDS, movable = false, grid, focus = null, awake = true, reach, children }: Props) {
   const selectedReach = selected ? reachOf(selected.type) : null;
   const held = ghost?.items ?? NOTHING;
   // Read at the moment of a gesture, so the camera never re-renders for it.
@@ -88,7 +90,7 @@ export function BaseScene({ items, selected = null, alsoSelected = [], wallArrow
   const [lifted, modelsHeld] = useMemo(() => [held.filter((i) => lookOf(i)), held.filter((i) => !lookOf(i))], [held]);
   return (
     <Canvas frameloop={awake ? 'always' : 'never'} shadows="percentage" dpr={[1, 2]} gl={{ antialias: true, alpha: false }} style={{ touchAction: 'none' }}>
-      <CameraRig focus={focus} hands={hand} awake={awake} />
+      <CameraRig focus={focus} hands={hand} awake={awake} {...(reach === undefined ? {} : { reach })} />
       {!awake && <Warm />}
       {/* An airless moon: a hard sun from the upper left, the dust's own light coming back up. */}
       <hemisphereLight args={['#d3def5', '#9aa0ab', 1.35]} />

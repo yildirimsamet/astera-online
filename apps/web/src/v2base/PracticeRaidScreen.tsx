@@ -1,39 +1,44 @@
-import { Suspense, useCallback, useMemo, useState } from 'react';
+import { Suspense, useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { fleetAfter, siegeResult, splitCommands } from '@astera/rules/siege2d';
+import { FORMATIONS, MEYDAN, battleResult, fieldToWorld, fleetAfterBattle } from '@astera/rules/siege2d';
 import { ArrivalCurtain } from './sceneReady.js';
 import { playSound } from '../lib/sound.js';
 import { countdown } from '../lib/time.js';
 import { BaseScene } from './BaseScene.js';
 import { BattleHud } from './BattleHud.js';
+import { battleForce } from './battleView.js';
 import type { SceneItem } from './baseView.js';
-import { capsuleTrayOf, endBattle, selectCapsule, selectShip, trayOf, type LiveRaid } from './liveRaid.js';
-import { RedZone } from './FlatMarks.js';
+import type { Focus } from './CameraRig.js';
+import { capsuleTrayOf, chooseFormation, chooseType, endBattle, fleetTray, selectCapsule, type LiveRaid } from './liveRaid.js';
 import { useLiftoffHold } from './useLiftoffHold.js';
 import { SiegeLayer } from './SiegeLayer.js';
-import { useDrops } from './useDrops.js';
-import { ForceMeter, SiegeMotion, fieldItems, fieldKey, forceLeft, liveScore, type SiegeMoment } from './siegeView.js';
+import { useBattleTouch } from './useBattleTouch.js';
+import { FIELD, FIELD_REACH, zoomRange } from './terrain.js';
+import { ForceMeter, SiegeMotion, fieldItems, fieldKey, liveScore, type SiegeMoment } from './siegeView.js';
 import { fleetReport, outcomeOf } from './outcome.js';
 import { RaidEnd } from './RaidEnd.js';
-import { practiceSession } from './tutorial.js';
+import { practiceBattle, practiceSession } from './tutorial.js';
 
 /**
- * THE PRACTICE RAID (notebook §10.7, step 4.9). The live raid's screen on a pirate outpost with five
- * lent Swarms, run on the phone alone: nothing is sent, nothing is won or lost but the lesson.
+ * THE PRACTICE RAID (notebook §10.7, step 4.9; meydan plan 2026-12-06). The live raid's screen on a pirate outpost
+ * with five lent Swarms, run on the phone alone: pick a side and a formation, attack; nothing is sent, nothing is
+ * won or lost but the lesson.
  */
-export function PracticeRaidScreen({ session = practiceSession, onDone }: { session?: () => LiveRaid; onDone: () => void }) {
+export function PracticeRaidScreen({ session = practiceSession, start = practiceBattle, onDone }: {
+  session?: () => LiveRaid;
+  /** "Attack": begins the battle on the phone (the practice outpost by default). */
+  start?: (s: LiveRaid) => void;
+  onDone: () => void;
+}) {
   const { t } = useTranslation();
-  const [live] = useState(() => {
-    const s = session();
-    const first = trayOf(s)[0];
-    if (first) selectShip(s, first.ship);
-    return s;
-  });
+  const [live] = useState(session);
   const [, setFrame] = useState(0);
   const [over, setOver] = useState(false);
+  const [focus, setFocus] = useState<Focus | null>(() => fieldFocus(live, 16));
   // The battle's picture stays while the cargo rocket lifts off; the end screen comes after.
   const ended = useLiftoffHold(over);
   const siege = live.siege;
+  const battle = live.battle;
   const siegeMotion = useMemo(() => new SiegeMotion(), []);
   const meter = useMemo(() => new ForceMeter(), []);
   const move = useMemo(() => {
@@ -42,19 +47,31 @@ export function PracticeRaidScreen({ session = practiceSession, onDone }: { sess
   }, [siegeMotion, siege]);
   const fieldState = siege ? fieldKey(siege) : '';
   const items = useMemo(() => fieldItems(live.layout, siege), [live, siege, fieldState]);
+  const inSiege = useRef(false);
   const onFrame = useCallback((moments: readonly SiegeMoment[]) => {
-    if (siege?.finished) { if (!over) { setOver(true); playSound('rankup'); } return; }
-    if (moments.some((m) => m.kind === 'FALL') || (siege?.tick ?? 0) % 8 === 0) setFrame((n) => n + 1);
-  }, [siege, over]);
-  const { drop, word, red } = useDrops(() => (over ? null : live), () => { setFrame((n) => n + 1); });
-  const begun = live.drops.length > 0;
-  const score = siege && begun ? liveScore(siege) : null;
-  const force = siege && begun ? meter.observe(forceLeft(siege, trayOf(live))) : null;
-
+    if (battle?.finished) { if (!over) { setOver(true); playSound('rankup'); } return; }
+    // The fleet that won the field flies in: the camera goes with it to the base, once.
+    if (battle?.phase === 'ENTRY' && !inSiege.current) { inSiege.current = true; setFocus({ x: 0, z: 0 }); }
+    if (moments.some((m) => m.kind === 'FALL') || (battle?.tick ?? 0) % 8 === 0) setFrame((n) => n + 1);
+  }, [battle, over]);
+  const redraw = () => { setFrame((n) => n + 1); };
+  const { hands, word } = useBattleTouch(() => (over ? null : live), (answer) => {
+    if (answer.did === 'SIDE') setFocus(fieldFocus(live, 16));
+    redraw();
+  });
+  const attack = () => {
+    start(live);
+    setFocus(fieldFocus(live, MEYDAN.depth / 2));
+    playSound('launch');
+    redraw();
+  };
+  const score = siege && battle ? liveScore(siege) : null;
+  const force = battle ? meter.observe(battleForce(battle)) : null;
+  const tray = battle ? fleetTray(live).map((f) => ({ ship: f.ship, left: f.alive, level: f.level })) : [];
+  const scouting = live.phase === 'SCOUT';
   return (
     <div className="v2-base">
-      <BaseScene items={items} motion={move} hands={{ tap: drop, stream: drop }}>
-        {!over && ((!begun && live.selected !== null) || (red && live.selectedCapsule === null)) && <RedZone mask={live.mask} />}
+      <BaseScene items={items} motion={move} hands={hands} focus={focus} reach={FIELD_REACH}>
         {!ended && (
           <Suspense fallback={null}>
             <SiegeLayer motion={siegeMotion} live={live} onFrame={onFrame} />
@@ -62,19 +79,27 @@ export function PracticeRaidScreen({ session = practiceSession, onDone }: { sess
         )}
       </BaseScene>
       {!over && (
-        <BattleHud tray={trayOf(live)} selected={live.selected} onSelect={(ship) => { selectShip(live, ship); setFrame((n) => n + 1); }}
-          capsules={capsuleTrayOf(live)} selectedCapsule={live.selectedCapsule} onSelectCapsule={(capsule) => { selectCapsule(live, capsule); setFrame((n) => n + 1); }}
+        <BattleHud tray={tray} selected={live.chosenType} onSelect={(ship) => { chooseType(live, ship); redraw(); }}
+          capsules={battle ? capsuleTrayOf(live) : []} selectedCapsule={live.selectedCapsule} onSelectCapsule={(capsule) => { selectCapsule(live, capsule); redraw(); }}
           word={word}
+          pickText={scouting ? `${t('base2.battle.side', { side: t(`base2.battle.sides.${live.side}`) })} · ${t('base2.battle.planHint')}` : null}
           clock={score ? { label: t('base2.live.ends'), value: countdown(score.secondsLeft * 1000) } : null}
           score={score} force={force} haul={null} hint={null}
-          out={begun ? { label: t('base2.live.end'), ask: true, onOut: () => { endBattle(live); setOver(true); } }
+          plan={scouting ? { formations: FORMATIONS, formation: live.formation, attack: t('base2.live.attack'), onFormation: (f) => { chooseFormation(live, f); redraw(); }, onAttack: attack } : null}
+          out={battle ? { label: t('base2.live.end'), ask: true, onOut: () => { endBattle(live); setOver(true); } }
             : { label: t('base2.live.retreat'), ask: false, onOut: onDone }} />
       )}
       <ArrivalCurtain />
       {ended && (
         <RaidEnd outcome={outcomeOf({ stars: score?.stars ?? 0, percent: score?.percent ?? 0 })} trophies={false}
-          fleet={siege ? fleetReport(live.fleet, splitCommands(live.drops).ships, fleetAfter(live.fleet, splitCommands(live.drops).ships, siegeResult(siege))) : []} onDone={onDone} />
+          fleet={battle ? fleetReport(live.fleet, live.fleet, fleetAfterBattle(live.fleet, battleResult(battle))) : []} onDone={onDone} />
       )}
     </div>
   );
+}
+
+/** The camera over the chosen side's field, `deep` tiles out from the base, at the widest view. */
+function fieldFocus(live: LiveRaid, deep: number): Focus {
+  const at = fieldToWorld(live.side, MEYDAN.width / 2, deep);
+  return { x: at.x - FIELD, z: at.y - FIELD, zoom: zoomRange(window.innerWidth, window.innerHeight).min };
 }

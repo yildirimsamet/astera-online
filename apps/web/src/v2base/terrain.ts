@@ -1,4 +1,5 @@
 import { GRID } from '@astera/rules/base2d';
+import { BASE_SIDES, FIELD_GAP, MEYDAN, fieldToWorld } from '@astera/rules/siege2d';
 import { LAND_ART, LAND_PX } from './spriteArt.generated.js';
 
 /**
@@ -11,7 +12,7 @@ import { LAND_ART, LAND_PX } from './spriteArt.generated.js';
  * it v = (x + z)/√2, and the ground into the screen is foreshortened by sin(PITCH) = 1/√3.
  */
 export const TERRAIN_HALF = 110;
-const FIELD = GRID.size / 2;
+export const FIELD = GRID.size / 2;
 const SQRT3 = Math.sqrt(3);
 
 /** How much ground half the screen shows at `zoom` (pixels per tile): across it and into it. */
@@ -49,9 +50,9 @@ export function glide(from: { x: number; z: number }, to: { x: number; z: number
  * view's corners reach |u| + |v| ≤ TERRAIN_HALF·√2 when the centre sits inside that diamond less the
  * view's own half-size). A drag past the edge stops at it.
  */
-export function viewClamp(x: number, z: number, half: { across: number; deep: number }): { x: number; z: number } {
-  let cx = Math.min(FIELD, Math.max(-FIELD, x));
-  let cz = Math.min(FIELD, Math.max(-FIELD, z));
+export function viewClamp(x: number, z: number, half: { across: number; deep: number }, out = FIELD): { x: number; z: number } {
+  let cx = Math.min(out, Math.max(-out, x));
+  let cz = Math.min(out, Math.max(-out, z));
   const room = TERRAIN_HALF * Math.SQRT2 - half.across - half.deep;
   if (room <= 0) return { x: 0, z: 0 };
   const u = (cx - cz) / Math.SQRT2;
@@ -156,6 +157,21 @@ function overField(x: number, z: number, width: number, tall: number): boolean {
   return Math.abs(nearU) + SQRT3 * Math.abs(nearY) < FIELD * Math.SQRT2 + 1;
 }
 
+/** In a battle the view may go out over the four fields round the base (meydan plan 2026-12-06). */
+export const FIELD_REACH = FIELD + FIELD_GAP + MEYDAN.depth;
+
+/** The four battlefields in scene units (x, z from the base's centre), each grown by `margin`. */
+const MEYDANS = BASE_SIDES.map((side) => {
+  const a = fieldToWorld(side, 0, 0), b = fieldToWorld(side, MEYDAN.width, MEYDAN.depth);
+  return { x0: Math.min(a.x, b.x) - FIELD, x1: Math.max(a.x, b.x) - FIELD, z0: Math.min(a.y, b.y) - FIELD, z1: Math.max(a.y, b.y) - FIELD };
+});
+/** Would a rock this wide, and this tall on screen (it stands toward −x −z), stand on a battlefield? */
+function overMeydan(x: number, z: number, width: number, tall: number): boolean {
+  const lift = tall / Math.SQRT2;
+  const r = width / 2 + 1;
+  return MEYDANS.some((m) => x + r > m.x0 && x - r - lift < m.x1 && z + r > m.z0 && z - r - lift < m.z1);
+}
+
 /** The land's rocks for a base, grown from its seed: none over the field, none off the land, few on top of another. */
 export function borderRocks(seed: number): Rock[] {
   const random = rng(seed);
@@ -176,7 +192,7 @@ export function borderRocks(seed: number): Rock[] {
       const art = Math.floor(random() * spec.art.length);
       const ring = Math.max(Math.abs(x), Math.abs(z));
       const [, , w, h] = spriteOf({ kind, art });
-      if (ring < band.from || ring + width / 2 > TERRAIN_HALF || overField(x, z, width, (width * h) / w)) continue;
+      if (ring < band.from || ring + width / 2 > TERRAIN_HALF || overField(x, z, width, (width * h) / w) || overMeydan(x, z, width, (width * h) / w)) continue;
       if (out.some((r) => Math.hypot(r.x - x, r.z - z) < (r.width + width) * 0.42)) continue;
       out.push({ kind, art, x, z, width });
       placed++;

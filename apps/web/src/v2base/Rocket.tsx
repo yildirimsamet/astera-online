@@ -1,7 +1,7 @@
 import { useFrame } from '@react-three/fiber';
 import { useRef } from 'react';
 import { GRID, lootTaken, type ResourceAmounts } from '@astera/rules/base2d';
-import { siegeResult, splitCommands } from '@astera/rules/siege2d';
+import { MEYDAN, fieldToWorld, siegeResult } from '@astera/rules/siege2d';
 import { playSound } from '../lib/sound.js';
 import type { LiveRaid } from './liveRaid.js';
 import { HATCH_H, SCALE, descentAt, liftoffAt, liftoffDue, lootGrowth, rocketSpot } from './rocket.js';
@@ -33,7 +33,9 @@ export function Rocket({ live, speed = 1, spawn }: { live: LiveRaid; speed?: num
     const st = state.current;
     st.clock += Math.min(delta, 0.1) * speed;
     const siege = live.siege;
-    const first = splitCommands(live.drops).ships[0];
+    // It drops in when the fleet enters the base, at the middle of the side it came from (meydan plan 2026-12-06).
+    const b = live.battle;
+    const first = b && b.siegeAt >= 0 ? { tick: b.siegeAt, ...fieldToWorld(b.side, MEYDAN.width / 2, 0) } : undefined;
     if (!siege || !first) {
       Object.assign(st, { started: null, liftStart: null, touched: false, burned: false, tick: -1, last: NONE });
       loot.cargo.clear();

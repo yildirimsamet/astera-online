@@ -49,7 +49,7 @@ import { authCapabilitiesSchema } from './starterSchemas.js';
 import { baseViewSchema, battleViewSchema, raidListSchema, raidLogSchema, raidViewSchema, replaySchema, scoutViewSchema } from './v2Schemas.js';
 import { commandRequest } from './v2Commands.js';
 import type { BaseCommand, CapsuleCounts } from '@astera/rules/base2d';
-import type { SiegeCommand } from '@astera/rules/siege2d';
+import type { BattleCommand, PlanCommand } from '@astera/rules/siege2d';
 import { adminDeletionQueueSchema, adminDeletionCompletedSchema, adminDeletionMediaSchema, adminStarterSchema } from './adminSchemas.js';
 import {
   tradeRecallSchema,
@@ -708,11 +708,11 @@ export class Api {
   v2Raids = () => this.send('/api/v2/raids', raidListSchema);
   v2AbortRaid = (id: string) => this.send(`/api/v2/raids/${encodeURIComponent(id)}/abort`, raidViewSchema, { method: 'POST', body: {} });
   v2ScoutRaid = (id: string) => this.send(`/api/v2/raids/${encodeURIComponent(id)}/scout`, scoutViewSchema, { method: 'POST', body: {} });
-  v2CommitRaid = (id: string, drops: SiegeCommand[]) =>
-    this.send(`/api/v2/raids/${encodeURIComponent(id)}/commit`, battleViewSchema, { method: 'POST', body: { drops } });
-  v2CheckpointRaid = (id: string, drops: SiegeCommand[]) =>
-    this.send(`/api/v2/raids/${encodeURIComponent(id)}/checkpoint`, raidViewSchema, { method: 'POST', body: { drops } });
-  v2FinishRaid = (id: string, end: { drops: SiegeCommand[]; endTick?: number }) =>
+  v2CommitRaid = (id: string, plan: PlanCommand) =>
+    this.send(`/api/v2/raids/${encodeURIComponent(id)}/commit`, battleViewSchema, { method: 'POST', body: { plan } });
+  v2CheckpointRaid = (id: string, commands: BattleCommand[]) =>
+    this.send(`/api/v2/raids/${encodeURIComponent(id)}/checkpoint`, raidViewSchema, { method: 'POST', body: { commands } });
+  v2FinishRaid = (id: string, end: { commands: BattleCommand[]; endTick?: number }) =>
     this.send(`/api/v2/raids/${encodeURIComponent(id)}/finish`, raidViewSchema, { method: 'POST', body: end });
   v2RaidLog = () => this.send('/api/v2/raids/log', raidLogSchema);
   v2Replay = (id: string) => this.send(`/api/v2/raids/${encodeURIComponent(id)}/replay`, replaySchema);

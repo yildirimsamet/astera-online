@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { CAPSULE_TYPES, SHIP_TYPES, TECH_IDS, isBaseItemType, isTrap, type BaseBuildingType, type BaseDoc, type CocTrapId, type LayoutItem } from '@astera/rules/base2d';
+import { BASE_SIDES, FORMATIONS } from '@astera/rules/siege2d';
 
 /** The v2 base as the server sends it (`GET /api/v2/base` and every base mutation, plan §6.2). */
 const ship = z.enum(SHIP_TYPES);
@@ -43,6 +44,7 @@ export const baseDocSchema: z.ZodType<BaseDoc, z.ZodTypeDef, unknown> = z.object
   techs: z.array(techId).optional(),
   capsules: capsuleCounts.optional(),
   capsuleQueue: z.array(capsuleQueueItem).optional(),
+  formation: z.enum(FORMATIONS).optional(),
 });
 export const baseViewSchema = z.object({
   km: z.number(),
@@ -93,6 +95,7 @@ export const raidViewSchema = z.object({
 export type RaidView = z.infer<typeof raidViewSchema>;
 export const raidListSchema = z.array(raidViewSchema);
 
+const formationSchema = z.enum(FORMATIONS);
 const isBuildingType = (v: string): v is BaseBuildingType => isBaseItemType(v) && !isTrap(v);
 const isTrapType = (v: string): v is CocTrapId => isBaseItemType(v) && isTrap(v);
 const at = { id: z.string(), x: z.number(), y: z.number(), level: z.number() };
@@ -114,6 +117,8 @@ export const battleViewSchema = raidViewSchema.extend({
   base: z.object({
     layout: z.array(layoutItemSchema),
     garrisons: z.array(z.object({ buildingId: z.string(), ships: z.array(armyShip) })),
+    // How the home fleet lines up on the field (meydan plan 2026-12-06): revealed with the battle.
+    formation: formationSchema.default('STANDARD'),
     loot: z.object({ perBuilding: z.record(z.string(), raidResource.partial()), total: raidResource, cap: raidResource }),
     hold: raidResource.optional(),
     silenced: z.boolean().default(false),
@@ -121,9 +126,10 @@ export const battleViewSchema = raidViewSchema.extend({
   }),
 });
 
-const shipDropSchema = z.object({ tick: z.number(), ship, x: z.number(), y: z.number() });
+const planSchema = z.object({ tick: z.literal(0), side: z.enum(BASE_SIDES), places: z.array(z.object({ x: z.number(), y: z.number() })) });
+const orderSchema = z.object({ tick: z.number(), ships: z.array(z.number()), building: z.string() });
 const capsuleDropSchema = z.object({ tick: z.number(), capsule, x: z.number(), y: z.number() });
-const dropSchema = z.union([shipDropSchema, capsuleDropSchema]);
+const commandSchema = z.union([planSchema, orderSchema, capsuleDropSchema]);
 /** `GET /api/v2/raids/:id/replay`: the stored inputs, or only the summary for an older engine. */
 export const replaySchema = z.object({
   engineVersion: z.string(),
@@ -135,11 +141,12 @@ export const replaySchema = z.object({
   seed: z.number().optional(),
   layout: z.array(layoutItemSchema).optional(),
   garrisons: z.array(z.object({ buildingId: z.string(), ships: z.array(armyShip) })).optional(),
+  formation: formationSchema.default('STANDARD'),
   fleet: z.array(armyShip).optional(),
   capsules: capsuleCounts.optional(),
   silenced: z.boolean().default(false),
   boosts: boostsSchema.optional(),
-  commands: z.array(dropSchema).optional(),
+  commands: z.array(commandSchema).optional(),
 });
 export type ReplayView = z.infer<typeof replaySchema>;
 /** `GET /api/v2/raids/log`: fought raids both ways, newest first. */

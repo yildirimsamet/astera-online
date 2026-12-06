@@ -16,7 +16,7 @@ import { deployShip, stepSiege, surrender } from './units.js';
 export type BaseSide = 'N' | 'E' | 'S' | 'W';
 export const BASE_SIDES = ['N', 'E', 'S', 'W'] as const satisfies readonly BaseSide[];
 /** How far off the base's edge the field begins; how long the flight in takes. */
-export const FIELD_GAP = 2;
+export const FIELD_GAP = 4;
 export const ENTRY_TICKS = 2 * 30;
 
 export interface BattlePlan { side: BaseSide; places: readonly FieldPlace[] }

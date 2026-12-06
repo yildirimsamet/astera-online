@@ -5,7 +5,7 @@ import { GRID } from '@astera/rules/base2d';
 import { haptic } from '../lib/haptics.js';
 import { playSound } from '../lib/sound.js';
 import { battleCues } from './battleSound.js';
-import { advanceLive, drawnAt, type LiveRaid } from './liveRaid.js';
+import { advanceLive, drawnAt, takeFieldEvents, type LiveRaid } from './liveRaid.js';
 import { Exhaust, type ExhaustHandle } from './Exhaust.js';
 import { GroundShadows, type ShadowHandle } from './GroundShadows.js';
 import { HealNumbers, type HealHandle } from './HealNumbers.js';
@@ -18,7 +18,8 @@ import { SiegeFx, type FxHandle } from './SiegeFx.js';
 import { CapsuleZones } from './CapsuleZones.js';
 import { LANDING_S, motesOf, shakeOf, SHIP_H, type Place } from './siegeFx.js';
 import { barShown, bobOf, cruiseHeight, easeHeight, inTransit, shipLook } from './shipLook.js';
-import { Headings, SiegeWatcher, buildingBars, incomingSprites, unitSprites, type SiegeMoment, type SiegeMotion, type UnitSprite } from './siegeView.js';
+import { battleSprites, fieldMoments, fieldYaw } from './battleView.js';
+import { Headings, SiegeWatcher, buildingBars, type SiegeMoment, type SiegeMotion, type UnitSprite } from './siegeView.js';
 import { useKitMesh } from './useKitMesh.js';
 
 /**
@@ -78,7 +79,6 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame }: {
   const shake = useRef(0);
   /** Each ship's cruise height, eased toward the one it should fly at (over walls, along them, at a wall). */
   const flight = useRef(new Map<number, { ship: UnitSprite['ship']; h: number }>());
-  const landed = useMemo(() => new Set<number>(), []);
   const bars = useRef(new Map<string, Bar>());
   const plumes = useRef(new Map<string, Plume>());
   const fire = useLoader(THREE.TextureLoader, FIRE);
@@ -143,17 +143,19 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame }: {
     const root = group.current;
     if (!root) return;
     const siege = live.siege;
-    const steps = siege ? advanceLive(live, Math.min(delta, 0.25) * 1000 * speed) : 0;
-    const moments = siege && steps > 0 ? watcher.observe(siege) : [];
-    const units = siege ? unitSprites(siege) : [];
-    const coming = incomingSprites(live);
+    const battle = live.battle;
+    const steps = battle ? advanceLive(live, Math.min(delta, 0.25) * 1000 * speed) : 0;
+    // The fleets meet on the field first (its moments), then the siege's (meydan plan 2026-12-06).
+    const onField = battle !== null && battle.phase !== 'SIEGE';
+    const fieldNews = battle ? fieldMoments(battle, takeFieldEvents(live)) : [];
+    const moments = siege && steps > 0 ? [...fieldNews, ...watcher.observe(siege)] : fieldNews;
+    const units = battleSprites(live);
     // Ships are drawn where the engine puts them: one step behind, blended, so they glide between the 30 Hz steps.
     drawnPos.clear();
-    for (const u of units) drawnPos.set(u.idx, drawnAt(live, u));
-    for (const u of coming) drawnPos.set(u.idx, { x: u.x, y: u.y });
+    for (const u of units) drawnPos.set(u.idx, battle ? drawnAt(live, u) : { x: u.x, y: u.y });
     const step = Math.min(delta, 0.1) * speed;
     const alive = new Set<number>();
-    for (const u of [...units, ...coming]) {
+    for (const u of units) {
       const engine = siege?.units[u.idx];
       const want = cruiseHeight({ idx: u.idx, jumper: engine?.jumper ?? false, atWall: engine?.target?.kind === 'WALL', moving: engine ? inTransit(engine) : false });
       const was = flight.current.get(u.idx);
@@ -166,14 +168,9 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame }: {
       const f = flight.current.get(idx);
       return at && f ? { x: at.x, y: at.y, h: f.h + bobOf(idx, clock.elapsedTime), yaw: headings.yaw(idx), width: shipLook(f.ship) } : undefined;
     };
-    for (const u of coming) {
-      if (landed.has(u.idx)) continue;
-      landed.add(u.idx);
-      fx.current?.spawn(motesOf({ kind: 'LAND', by: u.ship, from: u.idx, x0: u.x, y0: u.y, x1: u.x, y1: u.y }, place));
-    }
     for (const m of moments) {
-      // One already seen coming down while the server answered does not land twice.
-      if (m.kind === 'LAND' && m.from !== undefined && landed.has(m.from)) continue;
+      // The fleet flies in from its field: nothing lands.
+      if (m.kind === 'LAND') continue;
       if (m.kind === 'FALL') haptic(m.by === 'COMMAND_CENTER' ? 'thunk' : 'tap');
       if ((m.kind === 'BLOW' || m.kind === 'HEAL' || m.kind === 'SHOT') && m.from !== undefined) lastAct.set(m.from, clock.elapsedTime);
       if (m.kind === 'HEAL' && m.amount !== undefined) heals.current?.add({ x: m.x1, y: m.y1, text: `+${String(m.amount)}`, born: clock.elapsedTime });
@@ -184,12 +181,18 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame }: {
     }
     fx.current?.step(delta * speed);
     knock(delta);
-    if (siege && steps > 0) {
+    if (battle && steps > 0) {
       for (const c of battleCues(moments)) playSound(c.cue, { gain: c.gain, pan: c.pan, rate: c.rate });
       onFrame(moments);
     }
-    if (siege) headings.observe(siege, delta * speed, (idx) => drawnPos.get(idx));
-    const drawn = landings.over([...units, ...coming], delta * speed).map((u) => ({ ...u, ...(drawnPos.get(u.idx) ?? {}), h: (flight.current.get(u.idx)?.h ?? SHIP_H) + bobOf(u.idx, clock.elapsedTime) }));
+    if (battle && onField) {
+      for (const u of battle.field.ships) {
+        const at = drawnPos.get(u.idx);
+        if (u.alive && at) headings.face(u.idx, at.x, at.y, fieldYaw(battle, u), delta * speed);
+      }
+    } else if (siege && battle) headings.observe(siege, delta * speed, (idx) => drawnPos.get(idx));
+    else for (const u of units) headings.face(u.idx, u.x, u.y, attackerYaw(live.side), 1);
+    const drawn = landings.over(units, delta * speed).map((u) => ({ ...u, ...(drawnPos.get(u.idx) ?? {}), h: (flight.current.get(u.idx)?.h ?? SHIP_H) + bobOf(u.idx, clock.elapsedTime) }));
     exhaust.current?.draw(drawn, headings, clock.elapsedTime, delta);
     // Each role moves in its own way: an offset on what is drawn, never on the engine's place (shadows stay under the place).
     const moved = drawn.map((u) => {
@@ -275,6 +278,11 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame }: {
 }
 
 /** How each ship comes down when dropped (the battle has it on the ground at once). */
+/** Before the battle the fleet faces the base from its field. */
+function attackerYaw(side: LiveRaid['side']): number {
+  return side === 'S' ? Math.PI : side === 'N' ? 0 : side === 'E' ? -Math.PI / 2 : Math.PI / 2;
+}
+
 class Landings {
   private age = new Map<number, number>();
 

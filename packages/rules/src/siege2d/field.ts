@@ -19,7 +19,7 @@ import { chance } from './ways.js';
  * (the base is behind it), the attacker at y = depth. Pure data, the same in every engine: no `Math.random`.
  */
 /** No time limit of its own but the battle's three minutes; from `chargeSeconds` on nobody keeps its distance (owner 2026-12-06). */
-export const MEYDAN = { width: 40, depth: 30, deploy: 10, maxSeconds: 180, chargeSeconds: 40, tickRate: 30 } as const;
+export const MEYDAN = { width: 48, depth: 34, deploy: 12, maxSeconds: 180, chargeSeconds: 40, tickRate: 30 } as const;
 const DT = 1 / MEYDAN.tickRate;
 export const FORMATIONS = ['STANDARD', 'PINCER', 'HOOK', 'FORTRESS'] as const;
 export type Formation = (typeof FORMATIONS)[number];
@@ -53,7 +53,7 @@ const FIRST_STRIKE = 2;
 /** A Repair ship's mend reaches the ships this close to the one it mends. */
 const MEND_SPLASH = 1.5;
 /** How far a ship reaches round, in tiles: its hull's half width. */
-export const bodyRadius = (ship: ShipType): number => 0.4 * SHIP_SIZE[ship];
+export const bodyRadius = (ship: ShipType): number => 0.5 * SHIP_SIZE[ship];
 
 export interface FieldPlace { x: number; y: number }
 export interface FieldShip {

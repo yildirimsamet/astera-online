@@ -1,29 +1,31 @@
 import type { CapsuleCounts, SiegeBoosts } from '@astera/rules/base2d';
-import { splitCommands, type FleetShip, type SiegeCommand, type SiegeLayoutItem } from '@astera/rules/siege2d';
+import { isPlanCommand, type BattleCommand, type FleetShip, type Formation, type SiegeLayoutItem } from '@astera/rules/siege2d';
 import type { NewsOutcome } from '../game-ui/index.js';
-import { beginBattle, scoutSession, type LiveRaid } from './liveRaid.js';
+import { beginBattle, chooseSide, scoutSession, type LiveRaid } from './liveRaid.js';
 
 /**
- * A FOUGHT RAID PLAYED AGAIN (notebook §10.7, step 4.8; plan §4.3 rule 8). The stored inputs —
- * seed, base, held ships, fleet, capsules, every drop — go into the same siege the live screen runs; with as
- * many ships held back as were dropped, it ends where the server's own run ended.
+ * A FOUGHT RAID PLAYED AGAIN (notebook §10.7, step 4.8; plan §4.3 rule 8; meydan plan 2026-12-06). The stored
+ * inputs (seed, base, defender's formation, held ships, fleet, capsules, every command) go into the same battle the
+ * live screen runs, so it ends where the server's own run ended.
  */
 export function replaySession(input: {
   raidId: string;
   seed: number;
   layout: SiegeLayoutItem[];
   garrisons: { buildingId: string; ships: FleetShip[] }[];
+  formation: Formation;
   fleet: FleetShip[];
   capsules?: CapsuleCounts;
-  commands: SiegeCommand[];
+  commands: BattleCommand[];
   silenced?: boolean;
   boosts?: SiegeBoosts;
 }): LiveRaid {
   const s = scoutSession({ raidId: input.raidId, layout: input.layout, fleet: input.fleet, ...(input.capsules ? { capsules: input.capsules } : {}) });
-  s.drops = [...input.commands];
-  s.sent = s.drops.length;
-  beginBattle(s, { seed: input.seed, layout: input.layout, garrisons: input.garrisons, silenced: input.silenced ?? false, ...(input.boosts ? { boosts: input.boosts } : {}) });
-  if (s.siege) s.siege.reserve = splitCommands(input.commands).ships.length;
+  const plan = input.commands.find(isPlanCommand);
+  if (plan) { chooseSide(s, plan.side); s.places = [...plan.places]; }
+  s.commands = [...input.commands];
+  s.sent = s.commands.length;
+  beginBattle(s, { seed: input.seed, layout: input.layout, garrisons: input.garrisons, formation: input.formation, silenced: input.silenced ?? false, ...(input.boosts ? { boosts: input.boosts } : {}) });
   return s;
 }
 

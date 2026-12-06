@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { settleDoc, starterBase, type BaseDoc } from '@astera/rules/base2d';
-import { advanceLive, dropAt, selectShip } from '../src/v2base/liveRaid.js';
-import { PRACTICE_FLEET, practiceSession, tutorialStep } from '../src/v2base/tutorial.js';
+import { advanceLive, chooseSide } from '../src/v2base/liveRaid.js';
+import { PRACTICE_FLEET, practiceBattle, practiceSession, tutorialStep } from '../src/v2base/tutorial.js';
 import { liveScore } from '../src/v2base/siegeView.js';
 
 /**
@@ -42,10 +42,12 @@ describe('v2 practice raid', () => {
   it('lends five Swarms and the pirate outpost falls to them: the first raid is a win', () => {
     expect(PRACTICE_FLEET.filter((s) => s.ship === 'SWARM')).toHaveLength(5);
     const s = practiceSession();
+    expect(s.phase).toBe('SCOUT');
+    chooseSide(s, 'W');
+    practiceBattle(s);
     expect(s.phase).toBe('LIVE');
-    selectShip(s, 'SWARM');
-    for (let i = 0; i < 5; i++) expect(dropAt(s, 1.5, 20.5 + i)).toEqual({ ok: true });
-    for (let i = 0; i < 400 && !s.siege!.finished; i++) advanceLive(s, 1000);
+    expect(s.battle!.side).toBe('W');
+    for (let i = 0; i < 400 && !s.battle!.finished; i++) advanceLive(s, 1000);
     expect(liveScore(s.siege!).stars).toBe(3);
   });
 });
