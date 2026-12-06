@@ -1,0 +1,120 @@
+import { describe, expect, it } from 'vitest';
+import {
+  BASE_SIDES, ENTRY_TICKS, MEYDAN, SIEGE, battleResult, createBattle, fieldToWorld, formationPlaces, orderShips,
+  sampleKm5Base, sampleKm5Garrisons, sampleShips, stepBattle, surrenderBattle, validatePlan,
+  type BaseSide, type BattleState, type FleetShip, type SiegeLayoutItem,
+} from '../src/siege2d/index.js';
+
+/** Two phases (owner 2026-12-06, docs/meydan-kusatma-plani-2026-12-06.md §2): the field, the flight in, the siege. */
+const FLEET: FleetShip[] = [...sampleShips('SHIELD', 3, 2), ...sampleShips('SNIPER', 3, 6), ...sampleShips('SWARM', 3, 2), ...sampleShips('BOMBER', 3, 2)];
+const plan = (fleet: readonly FleetShip[], side: BaseSide = 'S') => ({ side, places: formationPlaces(fleet, 'STANDARD', 'ATTACK') });
+
+function battle(opts: { fleet?: FleetShip[]; side?: BaseSide; held?: { buildingId: string; ships: FleetShip[] }[]; layout?: SiegeLayoutItem[]; seed?: number } = {}): BattleState {
+  const fleet = opts.fleet ?? FLEET;
+  return createBattle({ layout: opts.layout ?? sampleKm5Base(), seed: opts.seed ?? 9, fleet, plan: plan(fleet, opts.side), held: opts.held ?? [], formation: 'STANDARD' });
+}
+const runTo = (b: BattleState, phase: BattleState['phase']) => { while (b.phase !== phase && !b.finished) stepBattle(b); return b; };
+const runAll = (b: BattleState) => { while (!b.finished) stepBattle(b); return b; };
+
+describe('where the field lies', () => {
+  it('each side\'s field is outside the base, its defender line nearer the base than its attacker line', () => {
+    for (const side of BASE_SIDES) {
+      for (const [x, y] of [[0, 0], [MEYDAN.width, 0], [0, MEYDAN.depth], [MEYDAN.width, MEYDAN.depth]] as const) {
+        const w = fieldToWorld(side, x, y);
+        expect(w.x < 0 || w.y < 0 || w.x > SIEGE.size || w.y > SIEGE.size).toBe(true);
+      }
+      const dist = (p: { x: number; y: number }) => Math.hypot(p.x - SIEGE.size / 2, p.y - SIEGE.size / 2);
+      expect(dist(fieldToWorld(side, MEYDAN.width / 2, 0))).toBeLessThan(dist(fieldToWorld(side, MEYDAN.width / 2, MEYDAN.depth)));
+    }
+  });
+});
+
+describe('the plan the attacker sends', () => {
+  it('takes one place per fleet ship, each inside its own strip', () => {
+    expect(validatePlan(plan(FLEET), FLEET)).toBeNull();
+    expect(validatePlan({ side: 'S', places: plan(FLEET).places.slice(1) }, FLEET)).toBe('BAD_PLAN');
+    expect(validatePlan({ side: 'S', places: plan(FLEET).places.map((p, i) => (i === 0 ? { x: p.x, y: 2 } : p)) }, FLEET)).toBe('BAD_PLAN');
+    expect(validatePlan({ side: 'S', places: plan(FLEET).places.map((p, i) => (i === 0 ? { x: Number.NaN, y: p.y } : p)) }, FLEET)).toBe('BAD_PLAN');
+    expect(validatePlan({ side: 'Q' as BaseSide, places: plan(FLEET).places }, FLEET)).toBe('BAD_PLAN');
+  });
+});
+
+describe('the two phases', () => {
+  it('no building is touched while the fleets fight on the field', () => {
+    const b = battle({ held: sampleKm5Garrisons() });
+    runTo(b, 'ENTRY');
+    expect(b.siege.buildings.every((x) => x.hp === x.maxHp)).toBe(true);
+    expect(b.field.finished).toBe(true);
+  });
+  it('with no fleet at home the field is over at once and the ships fly in from the side chosen', () => {
+    for (const side of BASE_SIDES) {
+      const b = battle({ side });
+      expect(b.field.finished || (stepBattle(b), b.field.finished)).toBe(true);
+      runTo(b, 'SIEGE');
+      expect(b.siegeAt).toBeLessThanOrEqual(ENTRY_TICKS + 2);
+      const near = (x: number, y: number) => (side === 'S' ? SIEGE.size - y : side === 'N' ? y : side === 'E' ? SIEGE.size - x : x);
+      for (const u of b.siege.units.filter((u) => u.alive)) expect(near(u.x, u.y)).toBeLessThanOrEqual(3.5);
+    }
+  });
+  it('a fleet beaten on the field never reaches the base: 0 %, every ship lost', () => {
+    const fleet = sampleShips('SNIPER', 1, 2);
+    const b = runAll(battle({ fleet, held: [{ buildingId: 'x', ships: sampleShips('HUNTER', 3, 6) }] }));
+    const r = battleResult(b);
+    expect(b.phase).toBe('FIELD');
+    expect(r.percent).toBe(0);
+    expect(r.ships.map((s) => s.alive)).toEqual([false, false]);
+    expect(r.defenders).toHaveLength(6);
+  });
+  it('there are no walls in the siege', () => {
+    const walls: SiegeLayoutItem[] = Array.from({ length: 10 }, (_, i) => ({ id: `w${i}`, kind: 'WALL', type: 'ENERGY_WALL', level: 1, x: 10 + i, y: 30 }) as SiegeLayoutItem);
+    const b = battle({ layout: [...sampleKm5Base(), ...walls] });
+    expect(b.siege.walls.every((w) => w === 0)).toBe(true);
+  });
+  it('the whole battle, field and siege, lasts three minutes at most', () => {
+    const b = runAll(battle({ fleet: sampleShips('SHIELD', 1, 1) }));
+    expect(b.tick).toBeLessThanOrEqual(SIEGE.maxTicks);
+  });
+  it('is the same battle from the same seed, plan and orders', () => {
+    const one = battle({ held: sampleKm5Garrisons(), seed: 4 });
+    const two = battle({ held: sampleKm5Garrisons(), seed: 4 });
+    for (const b of [one, two]) { runTo(b, 'SIEGE'); orderShips(b, { tick: b.tick, ships: [0, 1], building: 'ch' }); runAll(b); }
+    expect(battleResult(one)).toEqual(battleResult(two));
+  });
+  it('the attacker can call it off on the field', () => {
+    const b = battle({ held: sampleKm5Garrisons() });
+    stepBattle(b);
+    surrenderBattle(b);
+    stepBattle(b);
+    expect(b.finished).toBe(true);
+  });
+});
+
+describe('orders in the siege', () => {
+  it('ships told to strike a building go for it before anything else', () => {
+    const b = runTo(battle(), 'SIEGE');
+    const far = b.siege.buildings.filter((x) => x.alive).sort((p, q) => q.cy - p.cy || p.idx - q.idx).at(-1)!;
+    orderShips(b, { tick: b.tick, ships: [0, 1], building: far.id });
+    const first = new Map<number, number>();
+    for (let i = 0; i < 60 * 30 && !b.finished; i++) {
+      stepBattle(b);
+      for (const u of b.siege.units) if (u.drop <= 1 && u.target?.kind === 'BUILDING' && !first.has(u.idx)) first.set(u.idx, u.target.idx);
+    }
+    expect([...first.values()].length).toBeGreaterThan(0);
+    for (const idx of first.values()) expect(idx).toBe(far.idx);
+  });
+  it('an order for a fallen building or a lost ship is ignored', () => {
+    const b = runTo(battle(), 'SIEGE');
+    expect(() => { orderShips(b, { tick: b.tick, ships: [99], building: 'nope' }); stepBattle(b); }).not.toThrow();
+  });
+});
+
+describe('the result', () => {
+  it('reports every fleet ship by its place in the fleet, losses from both phases, defenders by bay', () => {
+    const held = sampleKm5Garrisons();
+    const b = runAll(battle({ held }));
+    const r = battleResult(b);
+    expect(r.ships.map((s) => s.drop)).toEqual(FLEET.map((_, i) => i));
+    expect(r.ships.map((s) => s.ship)).toEqual(FLEET.map((f) => f.ship));
+    expect(r.defenders).toHaveLength(held.reduce((n, h) => n + h.ships.length, 0));
+  });
+});

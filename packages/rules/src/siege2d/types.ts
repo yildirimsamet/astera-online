@@ -96,6 +96,8 @@ export interface SiegeUnit {
   dropTick: number;
   /** What it is going for: a building index, a wall tile (y·size + x), a unit, or nothing. */
   target: { kind: 'BUILDING' | 'WALL' | 'UNIT'; idx: number } | null;
+  /** The building its commander told it to strike (−1 none): it goes for that one first (meydan plan §2, phase 2). */
+  order: number;
   /** Garrison building index a defending ship came out of (−1 none); its tiles stay open to it so it can leave. */
   homeIdx: number;
   /** Last foe tile whose defender field this ship followed (−1 none), kept for budget-spent ticks. */

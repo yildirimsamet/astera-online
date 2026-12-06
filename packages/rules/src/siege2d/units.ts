@@ -102,7 +102,7 @@ export function deployShip(state: SiegeState, drop: { ship: ShipType; level: num
       jumper: c.jumper || role.jumper === true, prefersDefense: c.prefersDefense,
       prefersShips: role.prefersShips === true, escort: role.escort === true,
       wallMult: role.wallMult ?? 1, healer: row.dps < 0, stealth: role.stealth ?? 0, blowEffect: role.blowEffect ?? null,
-      cooldown: 0, target: null, homeIdx: drop.homeIdx ?? -1, lastFieldTile: -1, ...ownWay(state, state.units.length, c.range / 100), aim: 0, placedFor: -1, placeX: Number.NaN, placeY: Number.NaN, dropX: drop.x, dropY: drop.y, dropTick: state.tick,
+      cooldown: 0, target: null, order: -1, homeIdx: drop.homeIdx ?? -1, lastFieldTile: -1, ...ownWay(state, state.units.length, c.range / 100), aim: 0, placedFor: -1, placeX: Number.NaN, placeY: Number.NaN, dropX: drop.x, dropY: drop.y, dropTick: state.tick,
     });
   }
 }
@@ -566,6 +566,14 @@ function actAttacker(state: SiegeState, u: SiegeUnit): void {
     }
     if (foe) { u.target = { kind: 'UNIT', idx: foe.idx }; fightUnit(state, u, foe); return; }
     if (u.target?.kind === 'UNIT') u.target = null;
+  }
+  // Its commander's order comes first while that building stands (meydan plan §2, phase 2).
+  if (u.order >= 0 && !state.buildings[u.order]!.alive) u.order = -1;
+  if (u.order >= 0 && (u.target?.kind !== 'BUILDING' || u.target.idx !== u.order)) {
+    u.target = { kind: 'BUILDING', idx: u.order };
+    u.placedFor = -1;
+    u.placeX = Number.NaN;
+    u.placeY = Number.NaN;
   }
   const t = u.target;
   if (!t || (t.kind === 'BUILDING' && !state.buildings[t.idx]!.alive) || (t.kind === 'WALL' && state.walls[t.idx]! <= 0)) {
