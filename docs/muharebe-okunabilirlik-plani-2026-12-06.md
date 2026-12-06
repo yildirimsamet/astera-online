@@ -76,8 +76,8 @@ halkaları) + taşma (CoC "3 en yakın" kuralı). Uçan birimin gerçek yeri gö
 
 | Faz | İş | Ölçüt | Durum |
 |---|---|---|---|
-| F1 | K1–K6 | km5 betiğinde 5/10/20 s'de çakışan gemi ≤ %10 (tanım §1); tek hedefte ≤ yer kapasitesi; yerindeki gemi geçenlerle < 0,05 karo kayar; duvar ardına yer yok; tohum başına aynı karma; 60 gemi × 40 s adımlama süresi raporda | sırada |
-| F2 | K7 | 350×740 kareler: her gemi ayrı okunur, gölgesi altında, rolü hareketinden belli | — |
+| F1 | K1–K6 | km5 betiğinde 5/10/20 s'de çakışan gemi ≤ %10 (tanım §1); tek hedefte ≤ yer kapasitesi; yerindeki gemi geçenlerle < 0,05 karo kayar; duvar ardına yer yok; tohum başına aynı karma; 60 gemi × 40 s adımlama süresi raporda | ✅ cd418ff7: çakışan 20. s 12/14 → 0/11; ilk 10 s hâlâ 17/23 (yola çıkan konvoy) → F2; denge ±5 puan yıkım, km5 tam filo 0,3–1,5 s daha uzun |
+| F2 | K7 + açılış hücumu (yürüyen gemi yerindekinin çevresinden dolanır, aynı noktaya bırakılanlar sarmalda iner; v2.5) + gölge + rol hareketi + tamir sayıları | 5/10/20/30 s çakışan ≤ %10;: her gemi ayrı okunur, gölgesi altında, rolü hareketinden belli | ajanda |
 | F3 | P9, P10 (owner listesi 12-05 gece) | kendi brifleri | — |
 | F4 | K8 | Kalkanlı baskında savunma ateşinin ≥ %60'ı Kalkana; denge raporu | — |
 | F5 | K9 | işaretli binaya yönelme testi; sunucu reddi (4. hak, yok bina); tekrar izleme aynı | — |
