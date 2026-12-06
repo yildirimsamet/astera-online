@@ -1,0 +1,150 @@
+import { describe, expect, it } from 'vitest';
+import type { ShipType } from '../src/base2d/ships.js';
+import {
+  FORMATIONS, MEYDAN, bodyRadius, createField, fieldOutcome, formationPlaces, inDeployZone, stepField,
+  type FieldState, type FleetShip, type Formation,
+} from '../src/siege2d/index.js';
+
+/**
+ * THE FIELD (meydan; owner 2026-12-06, docs/meydan-kusatma-plani-2026-12-06.md §2–3). Two fleets meet head on in the
+ * open outside the base: each plan criterion is one test here.
+ */
+const fleetOf = (comp: Partial<Record<ShipType, number>>, level = 3): FleetShip[] =>
+  Object.entries(comp).flatMap(([ship, n]) => Array.from({ length: n }, () => ({ ship: ship as ShipType, level, hpLost: 0 })));
+
+const MIXED = fleetOf({ SHIELD: 3, SWARM: 3, SNIPER: 6, BOMBER: 3, HUNTER: 3, REPAIR: 1, LANCER: 2, ASSASSIN: 2 });
+
+function field(attack: FleetShip[], defence: FleetShip[], a: Formation = 'STANDARD', d: Formation = 'STANDARD', seed = 7): FieldState {
+  return createField({ seed, attack: { fleet: attack, places: formationPlaces(attack, a, 'ATTACK') }, defence: { fleet: defence, formation: d } });
+}
+function run(s: FieldState, seconds = MEYDAN.maxSeconds): FieldState {
+  for (let i = 0; i < seconds * 30 && !s.finished; i++) stepField(s);
+  return s;
+}
+/** Share of pairs of living bodies whose hulls sink into one another by more than a fifth of their reach. */
+function overlapShare(s: FieldState): number {
+  const alive = s.ships.filter((u) => u.alive);
+  let deep = 0;
+  for (let i = 0; i < alive.length; i++) {
+    const a = alive[i]!;
+    for (let j = i + 1; j < alive.length; j++) {
+      const b = alive[j]!;
+      if (Math.hypot(a.x - b.x, a.y - b.y) < 0.8 * (a.radius + b.radius)) deep++;
+    }
+  }
+  return deep / Math.max(1, alive.length);
+}
+
+describe('formations', () => {
+  it('places every ship of the fleet inside its own deploy zone, none on another', () => {
+    for (const f of FORMATIONS) for (const team of ['ATTACK', 'DEFENSE'] as const) {
+      const places = formationPlaces(MIXED, f, team);
+      expect(places).toHaveLength(MIXED.length);
+      for (const p of places) expect(inDeployZone(team, p.x, p.y)).toBe(true);
+      for (let i = 0; i < places.length; i++) for (let j = i + 1; j < places.length; j++) {
+        const room = bodyRadius(MIXED[i]!.ship) + bodyRadius(MIXED[j]!.ship);
+        expect(Math.hypot(places[i]!.x - places[j]!.x, places[i]!.y - places[j]!.y)).toBeGreaterThanOrEqual(room * 0.99);
+      }
+    }
+  });
+  it('the four formations are four different shapes', () => {
+    const keys = FORMATIONS.map((f) => formationPlaces(MIXED, f, 'ATTACK').map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' '));
+    expect(new Set(keys).size).toBe(FORMATIONS.length);
+  });
+  it('shields stand in front of snipers (the enemy is toward y = 0 for the attacker)', () => {
+    const places = formationPlaces(MIXED, 'STANDARD', 'ATTACK');
+    const meanY = (ship: ShipType) => {
+      const ys = places.filter((_, i) => MIXED[i]!.ship === ship).map((p) => p.y);
+      return ys.reduce((a, b) => a + b, 0) / ys.length;
+    };
+    expect(meanY('SHIELD')).toBeLessThan(meanY('SNIPER'));
+  });
+});
+
+describe('the battle on the field', () => {
+  it('is the same battle from the same seed and plan', () => {
+    const a = run(field(MIXED, MIXED, 'PINCER', 'STANDARD', 3));
+    const b = run(field(MIXED, MIXED, 'PINCER', 'STANDARD', 3));
+    expect(fieldOutcome(a, 'ATTACK')).toEqual(fieldOutcome(b, 'ATTACK'));
+    expect(a.tick).toBe(b.tick);
+  });
+  it('ends with one side gone, between 8 and 45 seconds, for two mid fleets', () => {
+    for (const seed of [1, 2, 3]) {
+      const s = run(field(MIXED, MIXED, 'STANDARD', 'STANDARD', seed));
+      expect(s.finished).toBe(true);
+      expect(s.winner).not.toBeNull();
+      expect(s.tick / 30).toBeGreaterThanOrEqual(8);
+      expect(s.tick / 30).toBeLessThanOrEqual(45);
+    }
+  });
+  it('hulls never sink into one another (≤ 3 % of bodies at 3, 6, 10 and 15 s)', () => {
+    const big = fleetOf({ SHIELD: 4, SWARM: 6, SNIPER: 8, BOMBER: 4, HUNTER: 4, REPAIR: 1, LANCER: 3, ASSASSIN: 2, VORTEX: 1 });
+    const s = field(big, big, 'STANDARD', 'FORTRESS', 11);
+    for (const at of [3, 6, 10, 15]) {
+      while (s.tick < at * 30 && !s.finished) stepField(s);
+      expect(overlapShare(s)).toBeLessThanOrEqual(0.03);
+    }
+  });
+  it('formation changes who wins: the mirror table is not one colour', () => {
+    const wins = new Set<string>();
+    for (const a of FORMATIONS) for (const d of FORMATIONS) {
+      if (a === d) continue;
+      const s = run(field(MIXED, MIXED, a, d, 5));
+      wins.add(s.winner ?? 'NONE');
+    }
+    expect(wins.has('ATTACK')).toBe(true);
+    expect(wins.has('DEFENSE')).toBe(true);
+  });
+  it('with no defender fleet the field is won at once, nobody hurt', () => {
+    const s = run(field(MIXED, []));
+    expect(s.finished).toBe(true);
+    expect(s.winner).toBe('ATTACK');
+    expect(s.tick).toBeLessThanOrEqual(1);
+    expect(fieldOutcome(s, 'ATTACK').every((o) => o.alive && o.hpLost === 0)).toBe(true);
+  });
+  it('a shield draws the fire aimed at the ships round it', () => {
+    const att = fleetOf({ SNIPER: 6 });
+    const def = fleetOf({ SHIELD: 1, LANCER: 4 });
+    const s = field(att, def, 'STANDARD', 'FORTRESS', 4);
+    let onShield = 0, onOthers = 0;
+    while (!s.finished && s.tick < 20 * 30) {
+      stepField(s);
+      for (const e of s.events) {
+        if (e.kind !== 'HIT' || s.ships[e.by]!.team !== 'ATTACK') continue;
+        if (s.ships[e.to]!.ship === 'SHIELD') onShield++; else onOthers++;
+        if (!s.ships.some((u) => u.alive && u.ship === 'SHIELD')) break;
+      }
+      if (!s.ships.some((u) => u.alive && u.ship === 'SHIELD')) break;
+    }
+    expect(onShield / Math.max(1, onShield + onOthers)).toBeGreaterThanOrEqual(0.6);
+  });
+  it('a sniper backs off a charging swarm instead of letting it close', () => {
+    const s = field(fleetOf({ SNIPER: 1 }), fleetOf({ SWARM: 1 }), 'STANDARD', 'STANDARD', 2);
+    const sniper = s.ships.find((u) => u.ship === 'SNIPER')!;
+    let closest = sniper.y;
+    let backed = false;
+    while (!s.finished && s.tick < 20 * 30) { stepField(s); closest = Math.min(closest, sniper.y); if (sniper.y > closest + 0.5) backed = true; }
+    expect(backed).toBe(true);
+  });
+  it('an assassin cannot be aimed at before its first strike', () => {
+    const s = field(fleetOf({ ASSASSIN: 1 }), fleetOf({ SNIPER: 4 }), 'STANDARD', 'STANDARD', 6);
+    const assassin = s.ships.find((u) => u.ship === 'ASSASSIN')!;
+    let struck = false;
+    while (!s.finished && s.tick < 30 * 30) {
+      stepField(s);
+      for (const e of s.events) {
+        if (e.kind === 'HIT' && e.by === assassin.idx) struck = true;
+        if (e.kind === 'HIT' && e.to === assassin.idx) expect(struck).toBe(true);
+      }
+    }
+    expect(struck).toBe(true);
+  });
+  it('reports every fleet ship by its place in the fleet, wounds carried', () => {
+    const att = [{ ship: 'SHIELD' as const, level: 3, hpLost: 100 }, ...fleetOf({ SWARM: 1 })];
+    const s = field(att, []);
+    const out = fieldOutcome(s, 'ATTACK');
+    expect(out.map((o) => o.drop)).toEqual([0, 1]);
+    expect(out[0]!.hpLost).toBe(100);
+    expect(out[1]!.ship).toBe('SWARM');
+  });
+});

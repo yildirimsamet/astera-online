@@ -1,0 +1,511 @@
+import { SHIPS, SHIP_SIZE, shipLevelStats, type ShipType } from '../base2d/ships.js';
+import { GUARDIAN_AURA } from './defenses.js';
+import type { FleetShip } from './drops.js';
+import type { SiegeShipOutcome } from './result.js';
+import type { SiegeTeam } from './types.js';
+import { bodiesOf, combatOf, damageVs } from './units.js';
+import { chance } from './ways.js';
+
+/**
+ * THE FIELD (meydan; owner 2026-12-06, docs/meydan-kusatma-plani-2026-12-06.md §2–3). Before the siege the attacker's
+ * fleet meets the defender's home fleet in the open outside the side of the base it chose: two lines facing each
+ * other, no towers. Every ship has one job the eye can follow (the combat lab's lesson): a Shield draws the fire
+ * round it, a Sniper hits the heaviest from afar and backs off what charges it, an Assassin slips unseen down a wing
+ * into the back line, a Bomber lobs a slow shell into the thickest knot, a Vortex opens a well that drags and slows,
+ * an EMP pulse blunts what it hits, a Repair ship mends. Hulls never sink into one another.
+ *
+ * Coordinates are the field's own, in tiles: x across (0..width), y deep (0..depth). The defender lines up at y = 0
+ * (the base is behind it), the attacker at y = depth. Pure data, the same in every engine: no `Math.random`.
+ */
+export const MEYDAN = { width: 40, depth: 30, deploy: 10, maxSeconds: 60, tickRate: 30 } as const;
+const DT = 1 / MEYDAN.tickRate;
+export type Formation = 'STANDARD' | 'PINCER' | 'HOOK' | 'FORTRESS';
+export const FORMATIONS: readonly Formation[] = ['STANDARD', 'PINCER', 'HOOK', 'FORTRESS'];
+
+type Move = 'CHARGE' | 'KITE' | 'FLANK' | 'SUPPORT' | 'ESCORT';
+type Pick = 'NEAREST' | 'HEAVIEST' | 'DENSEST' | 'LIGHT' | 'BACKLINE';
+/** Plan §3: reach from hull to hull, the nearest a ranged ship lets a foe come, speed in tiles a second. */
+export const FIELD_ROLE: Readonly<Record<ShipType, { range: number; near: number; speed: number; move: Move; pick: Pick }>> = {
+  SWARM: { range: 1.6, near: 0, speed: 4, move: 'CHARGE', pick: 'NEAREST' },
+  SNIPER: { range: 6, near: 3, speed: 2.2, move: 'KITE', pick: 'HEAVIEST' },
+  SHIELD: { range: 2.2, near: 0, speed: 1.8, move: 'CHARGE', pick: 'NEAREST' },
+  BOMBER: { range: 5, near: 2.8, speed: 1.9, move: 'KITE', pick: 'DENSEST' },
+  HUNTER: { range: 2.4, near: 0, speed: 4.2, move: 'CHARGE', pick: 'LIGHT' },
+  REPAIR: { range: 4, near: 0, speed: 2.2, move: 'SUPPORT', pick: 'NEAREST' },
+  GUARDIAN: { range: 2.6, near: 0, speed: 2.4, move: 'ESCORT', pick: 'NEAREST' },
+  ASSASSIN: { range: 1.8, near: 0, speed: 4.4, move: 'FLANK', pick: 'BACKLINE' },
+  LANCER: { range: 5.5, near: 2.6, speed: 1.9, move: 'KITE', pick: 'HEAVIEST' },
+  VORTEX: { range: 5.5, near: 2.6, speed: 2, move: 'KITE', pick: 'DENSEST' },
+  EMP: { range: 6, near: 2.6, speed: 2, move: 'KITE', pick: 'DENSEST' },
+};
+/** A Shield takes the fire aimed at a ship of its side this close to it; the Bomber's shell flies this long and bursts this wide. */
+export const TAUNT_RADIUS = 3.4;
+const SHELL_TICKS = 30;
+export const SHELL_RADIUS = 1.8;
+/** A Vortex well: radius, life, slow, pull in tiles a second. An EMP pulse: radius, life, the damage left to what it hit. */
+export const WELL = { radius: 3, ticks: 75, slow: 0.45, pull: 1.1 } as const;
+export const PULSE = { radius: 2.8, ticks: 90, damage: 0.6 } as const;
+/** An Assassin stays unseen until it strikes or this long; its first blow lands twice. */
+const STEALTH_TICKS = 10 * 30;
+const FIRST_STRIKE = 2;
+/** A Repair ship's mend reaches the ships this close to the one it mends. */
+const MEND_SPLASH = 1.5;
+/** How far a ship reaches round, in tiles: its hull's half width. */
+export const bodyRadius = (ship: ShipType): number => 0.4 * SHIP_SIZE[ship];
+
+export interface FieldPlace { x: number; y: number }
+export interface FieldShip {
+  idx: number; team: SiegeTeam; ship: ShipType; level: number;
+  /** Its place in its side's fleet list (a Swarm's five drones share one). */
+  fleetIdx: number;
+  x: number; y: number; vx: number; vy: number;
+  /** Where its nose points, radians (0 = +x): along its flight, or at its target while it holds. */
+  face: number;
+  hp: number; maxHp: number; alive: boolean;
+  radius: number; range: number; near: number; speed: number; move: Move; pick: Pick;
+  attackTicks: number; hitDamage: number; heal: number;
+  cooldown: number; target: number;
+  stealth: number; struck: boolean;
+  /** An Assassin goes down its wing before it dives (0), then at its mark (1). */
+  leg: number;
+  jammed: number;
+}
+export interface FieldShell { x: number; y: number; fromX: number; fromY: number; land: number; damage: number; team: SiegeTeam; by: number }
+export interface FieldWell { x: number; y: number; until: number; team: SiegeTeam }
+export type FieldEvent =
+  | { kind: 'HIT'; by: number; to: number; amount: number }
+  | { kind: 'HEAL'; by: number; to: number; amount: number }
+  | { kind: 'SHELL'; by: number; x: number; y: number }
+  | { kind: 'BURST'; by: number; x: number; y: number }
+  | { kind: 'WELL'; by: number; x: number; y: number }
+  | { kind: 'PULSE'; by: number; x: number; y: number }
+  | { kind: 'DOWN'; to: number };
+export interface FieldState {
+  seed: number; tick: number; ships: FieldShip[]; shells: FieldShell[]; wells: FieldWell[];
+  /** What happened this tick (numbers, shots, bursts): the picture's to draw, never read by the battle. */
+  events: FieldEvent[];
+  finished: boolean; winner: SiegeTeam | null;
+}
+
+// ── Formations ────────────────────────────────────────────────────────────────────────────────────────────
+
+type Rank = 0 | 1 | 2;
+/** Front: those that close in; middle: the area weapons; back: the long reach and the menders. */
+const RANK: Readonly<Record<ShipType, Rank>> = {
+  SHIELD: 0, GUARDIAN: 0, SWARM: 0, HUNTER: 0, ASSASSIN: 0, BOMBER: 1, VORTEX: 1, EMP: 1, SNIPER: 2, LANCER: 2, REPAIR: 2,
+};
+/** Where each rank stands: segments of a line (centre across, width), deeper ranks further back. */
+type Segment = { cx: number; width: number };
+const SHAPES: Readonly<Record<Formation, readonly (readonly Segment[])[]>> = {
+  STANDARD: [[{ cx: 20, width: 28 }], [{ cx: 20, width: 24 }], [{ cx: 20, width: 20 }]],
+  PINCER: [[{ cx: 7, width: 12 }, { cx: 33, width: 12 }], [{ cx: 20, width: 12 }], [{ cx: 20, width: 14 }]],
+  HOOK: [[{ cx: 13, width: 16 }, { cx: 33, width: 10 }], [{ cx: 13, width: 14 }], [{ cx: 11, width: 14 }]],
+  FORTRESS: [[{ cx: 20, width: 16 }], [{ cx: 20, width: 12 }], [{ cx: 20, width: 12 }]],
+};
+const GAP = 0.35;
+
+/** Is (x, y) inside that side's own strip of the field, where its ships line up? */
+export function inDeployZone(team: SiegeTeam, x: number, y: number): boolean {
+  if (x < 0 || x > MEYDAN.width) return false;
+  return team === 'ATTACK' ? y >= MEYDAN.depth - MEYDAN.deploy && y <= MEYDAN.depth : y >= 0 && y <= MEYDAN.deploy;
+}
+
+/**
+ * Where a fleet lines up in a formation, one place per fleet ship (a Swarm's place is the middle of its drones).
+ * Each rank fills its segments line by line from the middle out, its first line at the front of the strip; a rank
+ * starts behind the one before it. A wing's segments take turns. The defender's is the attacker's mirrored in y.
+ */
+export function formationPlaces(fleet: readonly FleetShip[], formation: Formation, team: SiegeTeam): FieldPlace[] {
+  // A fleet too deep for its strip in this shape spreads wider until it fits (up to the whole width).
+  let spread = 1;
+  let places = lay(fleet, formation, spread);
+  while (places.deepest > MEYDAN.depth && spread < 4) { spread *= 1.1; places = lay(fleet, formation, spread); }
+  return team === 'ATTACK' ? places.at : places.at.map((p) => ({ x: p.x, y: MEYDAN.depth - p.y }));
+}
+
+function lay(fleet: readonly FleetShip[], formation: Formation, spread: number): { at: FieldPlace[]; deepest: number } {
+  const room = (ship: ShipType): number => (bodiesOf(ship) > 1 ? 1.2 + bodyRadius(ship) : bodyRadius(ship));
+  const places: FieldPlace[] = new Array<FieldPlace>(fleet.length);
+  const front = MEYDAN.depth - MEYDAN.deploy;
+  let lineY = front;
+  for (const rank of [0, 1, 2] as const) {
+    const members = fleet.map((f, i) => ({ f, i })).filter(({ f }) => RANK[f.ship] === rank)
+      .sort((a, b) => room(b.f.ship) - room(a.f.ship) || a.f.ship.localeCompare(b.f.ship) || a.i - b.i);
+    if (members.length === 0) continue;
+    const segments = SHAPES[formation][rank]!.map((g) => {
+      const width = Math.min(MEYDAN.width / SHAPES[formation][rank]!.length, g.width * spread);
+      return { cx: Math.min(MEYDAN.width - width / 2, Math.max(width / 2, g.cx)), width };
+    });
+    const lines = segments.map(() => [] as typeof members[]);
+    // Deal the rank round its segments, then cut each segment's share into lines that fit its width.
+    const shares = segments.map(() => [] as typeof members);
+    members.forEach((m, k) => { shares[k % segments.length]!.push(m); });
+    shares.forEach((share, s) => {
+      let line: typeof members = [];
+      let used = 0;
+      for (const m of share) {
+        const w = 2 * room(m.f.ship) + GAP;
+        if (line.length > 0 && used + w > segments[s]!.width) { lines[s]!.push(line); line = []; used = 0; }
+        line.push(m);
+        used += w;
+      }
+      if (line.length > 0) lines[s]!.push(line);
+    });
+    let deepest = lineY;
+    segments.forEach((seg, s) => {
+      let y = lineY;
+      for (const line of lines[s]!) {
+        const depth = Math.max(...line.map((m) => room(m.f.ship)));
+        y += depth;
+        // From the middle out: the widest first, then one to each side in turn.
+        const widths = line.map((m) => 2 * room(m.f.ship) + GAP);
+        const total = widths.reduce((a, b) => a + b, 0);
+        const order = line.map((_, k) => k).sort((a, b) => Math.abs(a - (line.length - 1) / 2) - Math.abs(b - (line.length - 1) / 2) || a - b);
+        const slots: number[] = [];
+        let left = seg.cx - total / 2;
+        for (const w of widths) { slots.push(left + w / 2); left += w; }
+        const bySlot = slots.map((x, k) => ({ x, k })).sort((a, b) => Math.abs(a.x - seg.cx) - Math.abs(b.x - seg.cx) || a.x - b.x);
+        order.forEach((k, n) => {
+          const m = line[k]!;
+          const x = Math.min(MEYDAN.width - room(m.f.ship), Math.max(room(m.f.ship), bySlot[n]!.x));
+          places[m.i] = { x, y };
+        });
+        y += depth + GAP;
+        deepest = Math.max(deepest, y);
+      }
+    });
+    lineY = deepest;
+  }
+  return { at: places, deepest: lineY - GAP };
+}
+
+// ── Setup ─────────────────────────────────────────────────────────────────────────────────────────────────
+
+const RING: readonly (readonly [number, number])[] = [[0, 0], [0.9, 0], [-0.9, 0], [0.45, 0.8], [-0.45, 0.8]];
+
+function lineUp(state: FieldState, team: SiegeTeam, fleet: readonly FleetShip[], places: readonly FieldPlace[]): void {
+  fleet.forEach((f, fleetIdx) => {
+    const p = places[fleetIdx]!;
+    const row = shipLevelStats(f.ship, f.level);
+    const c = combatOf(f.ship);
+    const role = FIELD_ROLE[f.ship];
+    const bodies = bodiesOf(f.ship);
+    const toward = team === 'ATTACK' ? -1 : 1;
+    for (let b = 0; b < bodies; b++) {
+      const [ox, oy] = bodies > 1 ? RING[b]! : [0, 0];
+      const idx = state.ships.length;
+      const attackTicks = Math.max(1, Math.round((c.attackMs * MEYDAN.tickRate) / 1000));
+      const blow = (row.dps * c.attackMs) / 1000;
+      state.ships.push({
+        idx, team, ship: f.ship, level: f.level, fleetIdx,
+        x: p.x + ox, y: p.y - toward * oy, vx: 0, vy: 0, face: toward > 0 ? Math.PI / 2 : -Math.PI / 2,
+        hp: Math.max(1, row.hp - f.hpLost), maxHp: row.hp, alive: true,
+        radius: bodyRadius(f.ship), range: role.range, near: role.near, speed: role.speed, move: role.move, pick: role.pick,
+        attackTicks, hitDamage: Math.max(0, blow), heal: Math.max(0, -blow),
+        // Not all at once: each takes its own moment to the first shot (CoC's 0–0.8 s aim).
+        cooldown: Math.floor(chance(state.seed, idx, 7) * Math.min(attackTicks, 24)),
+        target: -1, stealth: f.ship === 'ASSASSIN' ? STEALTH_TICKS : 0, struck: false, leg: 0, jammed: 0,
+      });
+    }
+  });
+}
+
+export function createField(input: {
+  seed: number;
+  attack: { fleet: readonly FleetShip[]; places: readonly FieldPlace[] };
+  defence: { fleet: readonly FleetShip[]; formation: Formation };
+}): FieldState {
+  const state: FieldState = { seed: input.seed, tick: 0, ships: [], shells: [], wells: [], events: [], finished: false, winner: null };
+  lineUp(state, 'ATTACK', input.attack.fleet, input.attack.places);
+  lineUp(state, 'DEFENSE', input.defence.fleet, formationPlaces(input.defence.fleet, input.defence.formation, 'DEFENSE'));
+  settle(state);
+  return state;
+}
+
+// ── One tick ──────────────────────────────────────────────────────────────────────────────────────────────
+
+const gapOf = (a: FieldShip, b: FieldShip): number => Math.hypot(a.x - b.x, a.y - b.y) - a.radius - b.radius;
+const seen = (u: FieldShip): boolean => u.alive && u.stealth === 0;
+const fights = (u: FieldShip): boolean => u.alive && u.hitDamage > 0;
+const isBack = (u: FieldShip): boolean => u.move === 'KITE' || u.move === 'SUPPORT';
+
+function crowdAround(state: FieldState, at: FieldShip, r: number): number {
+  let n = 0;
+  for (const o of state.ships) if (o.alive && o.team === at.team && Math.hypot(o.x - at.x, o.y - at.y) <= r) n++;
+  return n;
+}
+
+/** Whom it shoots: its kind's choice among the foes it can see, then a Shield standing by that one takes it. */
+function choose(state: FieldState, u: FieldShip): number {
+  const kept = u.target >= 0 ? state.ships[u.target] : undefined;
+  if (kept && seen(kept) && kept.team !== u.team && gapOf(u, kept) <= u.range + 2.5) return kept.idx;
+  const foes = state.ships.filter((o) => o.team !== u.team && seen(o));
+  if (foes.length === 0) return -1;
+  const near = (a: FieldShip, b: FieldShip): number => gapOf(u, a) - gapOf(u, b) || a.idx - b.idx;
+  const reach = u.range + 4;
+  const inReach = foes.filter((o) => gapOf(u, o) <= reach);
+  let best: FieldShip;
+  switch (u.pick) {
+    case 'HEAVIEST': best = (inReach.length > 0 ? inReach : foes).sort((a, b) => b.maxHp - a.maxHp || near(a, b))[0]!; break;
+    case 'DENSEST': {
+      const pool = inReach.length > 0 ? inReach : foes;
+      const crowd = new Map(pool.map((o) => [o.idx, crowdAround(state, o, 2.2)]));
+      best = pool.sort((a, b) => crowd.get(b.idx)! - crowd.get(a.idx)! || near(a, b))[0]!;
+      break;
+    }
+    case 'LIGHT': {
+      const light = foes.filter((o) => SHIPS[o.ship].armourClass === 'LIGHT' && gapOf(u, o) <= 8);
+      best = (light.length > 0 ? light : foes).sort(near)[0]!;
+      break;
+    }
+    case 'BACKLINE': {
+      const back = foes.filter(isBack);
+      best = (back.length > 0 ? back : foes).sort(near)[0]!;
+      break;
+    }
+    default: best = foes.sort(near)[0]!;
+  }
+  if (best.ship !== 'SHIELD' && u.pick !== 'BACKLINE') {
+    const shield = foes.filter((o) => o.ship === 'SHIELD' && o.jammed === 0 && Math.hypot(o.x - best.x, o.y - best.y) <= TAUNT_RADIUS)
+      .sort(near)[0];
+    if (shield && gapOf(u, shield) <= u.range + 3) return shield.idx;
+  }
+  return best.idx;
+}
+
+/** The ally a Repair ship tends: the most hurt within its reach and a bit, else the nearest fighting one. */
+function ward(state: FieldState, u: FieldShip): FieldShip | undefined {
+  let best: FieldShip | undefined;
+  let worst = 1;
+  for (const o of state.ships) {
+    if (!o.alive || o.team !== u.team || o === u || o.heal > 0) continue;
+    const part = o.hp / o.maxHp;
+    if (part < worst - 1e-9 && gapOf(u, o) <= u.range + 6) { worst = part; best = o; }
+  }
+  if (best) return best;
+  return state.ships.filter((o) => o.alive && o.team === u.team && o !== u && o.heal === 0)
+    .sort((a, b) => gapOf(u, a) - gapOf(u, b) || a.idx - b.idx)[0];
+}
+
+/** Blows struck this tick land together at its end, so who acts first in a tick has no edge. */
+const struck: { by: FieldShip; to: FieldShip; blow: number }[] = [];
+
+function hurt(state: FieldState, by: FieldShip, to: FieldShip, blow: number): void {
+  if (!to.alive) return;
+  let amount = blow * damageVs(by.ship, SHIPS[to.ship].armourClass);
+  if (by.jammed > 0) amount *= PULSE.damage;
+  if (to.ship !== 'GUARDIAN' && state.ships.some((g) => g.alive && g.team === to.team && g.ship === 'GUARDIAN' && Math.hypot(g.x - to.x, g.y - to.y) <= GUARDIAN_AURA.radius)) {
+    amount *= 1 - GUARDIAN_AURA.damageReduction;
+  }
+  to.hp -= amount;
+  state.events.push({ kind: 'HIT', by: by.idx, to: to.idx, amount });
+  if (to.hp <= 0) { to.hp = 0; to.alive = false; state.events.push({ kind: 'DOWN', to: to.idx }); }
+}
+
+function fire(state: FieldState, u: FieldShip, mark: FieldShip): void {
+  u.cooldown = u.attackTicks;
+  let blow = u.hitDamage;
+  if (u.stealth > 0 || (u.ship === 'ASSASSIN' && !u.struck)) blow *= FIRST_STRIKE;
+  u.stealth = 0;
+  u.struck = true;
+  if (u.ship === 'BOMBER') {
+    state.shells.push({ x: mark.x, y: mark.y, fromX: u.x, fromY: u.y, land: state.tick + SHELL_TICKS, damage: blow, team: u.team, by: u.idx });
+    state.events.push({ kind: 'SHELL', by: u.idx, x: mark.x, y: mark.y });
+    return;
+  }
+  struck.push({ by: u, to: mark, blow });
+  if (u.ship === 'VORTEX') {
+    state.wells.push({ x: mark.x, y: mark.y, until: state.tick + WELL.ticks, team: u.team });
+    state.events.push({ kind: 'WELL', by: u.idx, x: mark.x, y: mark.y });
+  } else if (u.ship === 'EMP') {
+    for (const o of state.ships) if (o.alive && o.team !== u.team && Math.hypot(o.x - mark.x, o.y - mark.y) <= PULSE.radius) o.jammed = PULSE.ticks;
+    state.events.push({ kind: 'PULSE', by: u.idx, x: mark.x, y: mark.y });
+  }
+}
+
+function mend(state: FieldState, u: FieldShip, w: FieldShip): void {
+  u.cooldown = u.attackTicks;
+  for (const o of state.ships) {
+    if (!o.alive || o.team !== u.team || o.heal > 0 || o.hp >= o.maxHp) continue;
+    if (o !== w && Math.hypot(o.x - w.x, o.y - w.y) > MEND_SPLASH) continue;
+    const amount = Math.min(o.maxHp - o.hp, u.heal);
+    o.hp += amount;
+    state.events.push({ kind: 'HEAL', by: u.idx, to: o.idx, amount });
+  }
+}
+
+/** Where it wants to be this tick, and whether it is holding there to fire. */
+function goalOf(state: FieldState, u: FieldShip): { x: number; y: number; hold: boolean } {
+  const here = { x: u.x, y: u.y, hold: true };
+  const back = u.team === 'ATTACK' ? 1 : -1;
+  if (u.move === 'SUPPORT') {
+    const w = ward(state, u);
+    if (!w) return here;
+    u.target = w.idx;
+    return { x: w.x, y: w.y + back * (w.radius + u.radius + 1.2), hold: false };
+  }
+  if (u.move === 'ESCORT') {
+    const w = state.ships.filter((o) => o.alive && o.team === u.team && o !== u && o.ship !== 'GUARDIAN' && o.heal === 0)
+      .sort((a, b) => gapOf(u, a) - gapOf(u, b) || a.idx - b.idx)[0];
+    const t = u.target >= 0 ? state.ships[u.target]! : undefined;
+    if (!w) return t ? { x: t.x, y: t.y, hold: gapOf(u, t) <= u.range } : here;
+    const threat = t ?? w;
+    const d = Math.hypot(threat.x - w.x, threat.y - w.y);
+    const lead = Math.min(1.6, d * 0.5);
+    return d > 1e-6 ? { x: w.x + ((threat.x - w.x) / d) * lead, y: w.y + ((threat.y - w.y) / d) * lead, hold: false } : here;
+  }
+  const t = u.target >= 0 ? state.ships[u.target]! : undefined;
+  if (!t) return here;
+  const gap = gapOf(u, t);
+  if (u.move === 'FLANK' && u.leg === 0) {
+    // Down its own wing, unseen, until it is level with its mark; then in.
+    const wingX = u.x < MEYDAN.width / 2 ? 1.5 : MEYDAN.width - 1.5;
+    if (Math.abs(u.y - t.y) < 2.5 || gap < 3) u.leg = 1;
+    else return { x: wingX, y: t.y, hold: false };
+  }
+  if (u.move === 'KITE' && gap < u.near) {
+    const d = Math.max(1e-6, Math.hypot(u.x - t.x, u.y - t.y));
+    return { x: u.x + ((u.x - t.x) / d) * 2, y: u.y + ((u.y - t.y) / d) * 2, hold: false };
+  }
+  if (gap <= u.range * 0.92) return here;
+  return { x: t.x, y: t.y, hold: false };
+}
+
+const ARRIVE = 1.2;
+const GRIP = 5;
+const TURN = 5;
+
+function steer(state: FieldState, u: FieldShip, goal: { x: number; y: number; hold: boolean }): void {
+  let speed = u.speed;
+  for (const w of state.wells) if (w.team !== u.team && Math.hypot(u.x - w.x, u.y - w.y) <= WELL.radius) { speed *= 1 - WELL.slow; break; }
+  const dx = goal.x - u.x, dy = goal.y - u.y;
+  const d = Math.hypot(dx, dy);
+  const want = goal.hold || d < 1e-6 ? 0 : speed * Math.min(1, d / ARRIVE);
+  const wx = d < 1e-6 ? 0 : (dx / d) * want, wy = d < 1e-6 ? 0 : (dy / d) * want;
+  const k = Math.min(1, DT * GRIP);
+  u.vx += (wx - u.vx) * k;
+  u.vy += (wy - u.vy) * k;
+  u.x += u.vx * DT;
+  u.y += u.vy * DT;
+  for (const w of state.wells) {
+    if (w.team === u.team) continue;
+    const ex = w.x - u.x, ey = w.y - u.y, e = Math.hypot(ex, ey);
+    if (e <= WELL.radius && e > 0.2) { u.x += (ex / e) * WELL.pull * DT; u.y += (ey / e) * WELL.pull * DT; }
+  }
+  // Its nose: at its target while it holds or fires, along its flight otherwise.
+  const t = u.target >= 0 ? state.ships[u.target] : undefined;
+  const moving = Math.hypot(u.vx, u.vy) > 0.25 * u.speed;
+  const aim = t && t.alive && (!moving || gapOf(u, t) <= u.range) ? Math.atan2(t.y - u.y, t.x - u.x) : moving ? Math.atan2(u.vy, u.vx) : u.face;
+  let turn = aim - u.face;
+  while (turn > Math.PI) turn -= 2 * Math.PI;
+  while (turn < -Math.PI) turn += 2 * Math.PI;
+  u.face += Math.max(-TURN * DT, Math.min(TURN * DT, turn));
+}
+
+/**
+ * Hulls make room: every pair that overlaps moves apart, the lighter more (mass = hull area; one holding to fire
+ * weighs triple, so a firing line is not shoved off its aim), two passes, inside the field.
+ */
+const CELL = 3;
+function settle(state: FieldState): void {
+  const cols = Math.ceil(MEYDAN.width / CELL) + 1, rows = Math.ceil(MEYDAN.depth / CELL) + 1;
+  for (let pass = 0; pass < 3; pass++) {
+    const head = new Int32Array(cols * rows).fill(-1);
+    const next = new Int32Array(state.ships.length).fill(-1);
+    const cellOf = (u: FieldShip): number => Math.min(rows - 1, Math.max(0, Math.floor(u.y / CELL))) * cols + Math.min(cols - 1, Math.max(0, Math.floor(u.x / CELL)));
+    for (const u of state.ships) if (u.alive) { const c = cellOf(u); next[u.idx] = head[c]!; head[c] = u.idx; }
+    for (const a of state.ships) {
+      if (!a.alive) continue;
+      const cx = Math.min(cols - 1, Math.max(0, Math.floor(a.x / CELL))), cy = Math.min(rows - 1, Math.max(0, Math.floor(a.y / CELL)));
+      for (let y = Math.max(0, cy - 1); y <= Math.min(rows - 1, cy + 1); y++) for (let x = Math.max(0, cx - 1); x <= Math.min(cols - 1, cx + 1); x++) {
+        for (let j = head[y * cols + x]!; j >= 0; j = next[j]!) {
+          if (j <= a.idx) continue;
+          const b = state.ships[j]!;
+          const room = a.radius + b.radius;
+          let dx = b.x - a.x, dy = b.y - a.y;
+          let d = Math.hypot(dx, dy);
+          if (d >= room) continue;
+          if (d < 1e-6) { const ang = chance(state.seed, a.idx * 131 + j, pass) * 2 * Math.PI; dx = Math.cos(ang); dy = Math.sin(ang); d = 1; }
+          const over = room - Math.min(d, room);
+          const ma = a.radius * a.radius * (Math.hypot(a.vx, a.vy) < 0.2 ? 3 : 1);
+          const mb = b.radius * b.radius * (Math.hypot(b.vx, b.vy) < 0.2 ? 3 : 1);
+          const nx = dx / d, ny = dy / d;
+          a.x -= nx * over * (mb / (ma + mb)); a.y -= ny * over * (mb / (ma + mb));
+          b.x += nx * over * (ma / (ma + mb)); b.y += ny * over * (ma / (ma + mb));
+        }
+      }
+    }
+    for (const u of state.ships) {
+      if (!u.alive) continue;
+      u.x = Math.min(MEYDAN.width - u.radius, Math.max(u.radius, u.x));
+      u.y = Math.min(MEYDAN.depth - u.radius, Math.max(u.radius, u.y));
+    }
+  }
+}
+
+function land(state: FieldState): void {
+  if (state.shells.length === 0) return;
+  state.shells = state.shells.filter((s) => {
+    if (s.land > state.tick) return true;
+    const by = state.ships[s.by]!;
+    for (const o of state.ships) {
+      if (o.alive && o.team !== s.team && Math.hypot(o.x - s.x, o.y - s.y) <= SHELL_RADIUS + o.radius * 0.5) hurt(state, by, o, s.damage);
+    }
+    state.events.push({ kind: 'BURST', by: s.by, x: s.x, y: s.y });
+    return false;
+  });
+}
+
+/**
+ * One tick: shells land; every ship picks its mark, flies (smoothly, no turns on the spot), fires or mends when it
+ * can; hulls make room; it ends when a side has nothing left that fights, or at the time limit (no winner).
+ */
+export function stepField(state: FieldState): void {
+  state.events = [];
+  if (state.finished) return;
+  if (end(state)) return;
+  land(state);
+  state.wells = state.wells.filter((w) => w.until > state.tick);
+  for (const u of state.ships) {
+    if (!u.alive) continue;
+    if (u.cooldown > 0) u.cooldown--;
+    if (u.jammed > 0) u.jammed--;
+    if (u.stealth > 0) u.stealth--;
+    if (u.move !== 'SUPPORT') u.target = choose(state, u);
+    const goal = goalOf(state, u);
+    steer(state, u, goal);
+    if (u.cooldown > 0) continue;
+    const t = u.target >= 0 ? state.ships[u.target]! : undefined;
+    if (!t?.alive) continue;
+    if (u.heal > 0) {
+      if (u.jammed === 0 && t.team === u.team && gapOf(u, t) <= u.range && state.ships.some((o) => o.alive && o.team === u.team && o.heal === 0 && o.hp < o.maxHp && (o === t || Math.hypot(o.x - t.x, o.y - t.y) <= MEND_SPLASH))) mend(state, u, t);
+    } else if (t.team !== u.team && seen(t) && gapOf(u, t) <= u.range) fire(state, u, t);
+  }
+  for (const b of struck) hurt(state, b.by, b.to, b.blow);
+  struck.length = 0;
+  settle(state);
+  state.tick++;
+  end(state);
+}
+
+function end(state: FieldState): boolean {
+  const a = state.ships.some((u) => u.team === 'ATTACK' && fights(u));
+  const d = state.ships.some((u) => u.team === 'DEFENSE' && fights(u));
+  if (a && d && state.tick < MEYDAN.maxSeconds * MEYDAN.tickRate) return false;
+  state.finished = true;
+  state.winner = a && !d ? 'ATTACK' : d && !a ? 'DEFENSE' : null;
+  return true;
+}
+
+/** Each fleet ship of a side, by its place in the fleet: alive while one of its bodies is, its wound shared out. */
+export function fieldOutcome(state: FieldState, team: SiegeTeam): SiegeShipOutcome[] {
+  const out: SiegeShipOutcome[] = [];
+  for (const u of state.ships) {
+    if (u.team !== team) continue;
+    const bodies = state.ships.filter((x) => x.team === team && x.fleetIdx === u.fleetIdx);
+    if (bodies[0] !== u) continue;
+    const left = bodies.reduce((n, x) => n + (x.alive ? x.hp : 0), 0);
+    out.push({ drop: u.fleetIdx, ship: u.ship, level: u.level, alive: bodies.some((x) => x.alive), hpLost: (bodies.length * u.maxHp - left) / bodies.length });
+  }
+  return out;
+}

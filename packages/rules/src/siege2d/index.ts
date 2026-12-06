@@ -11,3 +11,4 @@ export * from './result.js';
 export * from './hash.js';
 export * from './samples.js';
 export * from './aftermath.js';
+export * from './field.js';

@@ -58,7 +58,7 @@ const ROLE: Partial<Record<ShipType, { jumper?: true; wallMult?: number; stealth
 const EMP_LOCK = { radius: 2.6, ticks: 2 * 30 };
 const VORTEX_SLOW = { radius: 2, ticks: 3 * 30 };
 
-const combatOf = (ship: ShipType) => SHIPS[ship].combat ?? COC_TROOP_COMBAT[SHIPS[ship].archetype]!;
+export const combatOf = (ship: ShipType) => SHIPS[ship].combat ?? COC_TROOP_COMBAT[SHIPS[ship].archetype]!;
 
 /** What a ship is in a battle at that level, in tiles and seconds: the figures its card shows (owner 2026-12-04). */
 export interface ShipProfile {
