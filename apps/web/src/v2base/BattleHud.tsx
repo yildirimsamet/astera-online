@@ -76,6 +76,7 @@ export function BattleHud({ clock, score, haul, tray, selected, onSelect, capsul
           {plan && <GameButton tone="action" heavy glyph="attack" className="v2-battle__attack" pending={plan.onAttack === null} onPress={() => { plan.onAttack?.(); }}>{plan.attack}</GameButton>}
           {score && <BattleScore percent={score.percent} stars={score.stars} caption={t('base2.live.damage')} label={t('base2.live.scoreOf', { ...score })} />}
         </div>
+        {plan && <PickLine text={pick} />}
         {plan && (
           <div className="v2-battle__plan">
             {plan.formations.map((f) => (

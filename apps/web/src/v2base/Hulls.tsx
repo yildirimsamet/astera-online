@@ -167,7 +167,7 @@ export function Hulls({ ref, lift = SHIP_H, scale = 1, largest = Infinity, neare
         hull.body.setMatrixAt(i, state.matrix);
         hull.rim.setMatrixAt(i, state.matrix);
         hull.body.setColorAt(i, state.body.copy(u.team === 'DEFENSE' ? FOE_BODY : OWN_BODY).multiplyScalar(1 + 1.6 * flash));
-        state.rim.set(rimOf(u.ship, u.team)).lerp(HIT_RIM, flash);
+        state.rim.set(rimOf(u.ship, u.team, flying)).lerp(HIT_RIM, flash);
         // In stealth only the rim shows, beating; the hull itself is drawn too small to see.
         if (u.faded) {
           state.rim.multiplyScalar(0.55 + 0.35 * Math.sin(seconds * 6));
@@ -187,6 +187,6 @@ export function Hulls({ ref, lift = SHIP_H, scale = 1, largest = Infinity, neare
         }
       }
     },
-  }), [built, banking, state, lift, scale, largest]);
+  }), [built, banking, state, lift, scale, largest, flying]);
   return <primitive object={built.root} />;
 }

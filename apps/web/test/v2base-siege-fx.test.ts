@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { SHIP_TYPES } from '@astera/rules/base2d';
 import { shipLook } from '../src/v2base/shipLook.js';
 import { FX_ART } from '../src/v2base/siegeFxArt.generated.js';
-import { forwardPace, jetsOf } from '../src/v2base/exhaust.js';
+import { FOE_JET, OWN_JET, forwardPace, jetsOf } from '../src/v2base/exhaust.js';
 import { SHIP_H, motesOf, shakeOf, type Mote, type Place } from '../src/v2base/siegeFx.js';
 import type { SiegeMoment } from '../src/v2base/siegeView.js';
 
@@ -35,7 +35,8 @@ describe('v2 battle effects', () => {
       expect(flight.from[1], by).toBeGreaterThan(10);
       const lands = flight.reach === 'BEAM' ? flight.delay : flight.delay + flight.life;
       const hits = motes.filter((m) => m.from[0] === 13 && m.from[1] === 14);
-      expect(new Set(hits.map((m) => m.art)).size, by).toBeGreaterThanOrEqual(3);
+      // A flash and the bits thrown off at least; no more piled on one blow (owner 2026-12-06: read by eye).
+      expect(new Set(hits.map((m) => m.art)).size, by).toBeGreaterThanOrEqual(2);
       expect(hits.some((m) => m.art === 'STREAK' && m.to[0] !== m.from[0]), `${by} throws bits off`).toBe(true);
       for (const hit of hits) expect(hit.delay, by).toBeGreaterThanOrEqual(Math.min(lands, 0.3) - 0.2);
       expect(motes.length, by).toBeLessThanOrEqual(14);
@@ -50,20 +51,23 @@ describe('v2 battle effects', () => {
     expect(motes.some((m) => m.ground && m.art === 'DUST' && m.delay > 0.3)).toBe(true);
   });
 
-  it('its engines burn behind it: longer the faster it goes, in its own colour, never still (H6)', () => {
+  it('its engines burn behind it: longer the faster it goes, never still (H6)', () => {
     const still = jetsOf({ idx: 0, ship: 'SWARM', x: 10, y: 10 }, 0, 0, 1);
     const fast = jetsOf({ idx: 0, ship: 'SWARM', x: 10, y: 10 }, 0, 3, 1);
     expect(still.length).toBeGreaterThan(0);
     // Yaw 0 flies down +y: the flame is at its −y end.
     for (const j of fast) { expect(j.y).toBeLessThan(10); expect(j.length).toBeGreaterThan(still[0]!.length); }
     expect(jetsOf({ idx: 0, ship: 'SWARM', x: 10, y: 10 }, 0, 3, 1.03)[0]!.length).not.toBe(fast[0]!.length);
-    expect(new Set(SHIP_TYPES.map((ship) => jetsOf({ idx: 0, ship, x: 0, y: 0 }, 0, 1, 0)[0]!.color)).size).toBeGreaterThanOrEqual(6);
   });
 
-  it('flying at full pace its engines streak out longer than its hull, as in the galaxy (owner 2026-12-05)', () => {
+  it('an engine says whose ship it is and stays short (owner 2026-12-06: the battle must read by eye)', () => {
     for (const ship of SHIP_TYPES) {
-      const [jet] = jetsOf({ idx: 0, ship, x: 10, y: 10 }, 0, 3, 0);
-      expect(jet!.length, ship).toBeGreaterThan(shipLook(ship) * 1.2);
+      const ours = jetsOf({ idx: 0, ship, x: 0, y: 0, team: 'ATTACK' }, 0, 4, 0);
+      const theirs = jetsOf({ idx: 0, ship, x: 0, y: 0, team: 'DEFENSE' }, 0, 4, 0);
+      expect(new Set(ours.map((j) => j.color))).toEqual(new Set([OWN_JET]));
+      expect(new Set(theirs.map((j) => j.color))).toEqual(new Set([FOE_JET]));
+      // Flat out, a flame is shorter than its hull.
+      for (const j of ours) expect(j.length, ship).toBeLessThan(shipLook(ship) * 0.75);
     }
   });
 
@@ -242,5 +246,18 @@ describe('v2 battle effects', () => {
         expect(Object.keys(FX_ART)).toContain(m.art);
       }
     }
+  });
+
+  it('one blow stays small at what it strikes; big fire is for a ship lost and a bomb\'s burst (owner 2026-12-06: read by eye)', () => {
+    const at = (m: { from: readonly number[] }) => Math.hypot(m.from[0]! - 13, m.from[1]! - 14) < 0.01;
+    for (const by of SHIP_TYPES) {
+      const motes = motesOf(moment({ kind: 'BLOW', by }), none);
+      expect(motes.length, by).toBeLessThanOrEqual(8);
+      expect(motes.filter((m) => m.art === 'RING'), `${by}: no growing ring`).toEqual([]);
+      if (by === 'BOMBER') continue;
+      expect(motes.filter((m) => m.art === 'BOOM' || m.art === 'SMOKE'), `${by}: no fireball or smoke`).toEqual([]);
+      for (const m of motes.filter((x) => at(x) && x.reach === 'FACE')) expect(Math.max(...m.size), `${by} ${m.art}`).toBeLessThanOrEqual(1.2);
+    }
+    expect(motesOf(moment({ kind: 'LOSS', by: 'SHIELD' }), none).filter((m) => m.art === 'RING')).toEqual([]);
   });
 });

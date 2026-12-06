@@ -115,13 +115,17 @@ const muzzle = (gun: At, toward: At, length: number, color: string, delay: numbe
     life: 0.07, size: [length * 0.45, length * 0.55], reach: 'BEAM', play: false, glow: 1, fade: [0, 0.6],
   });
 };
-/** A round striking metal: a hard white spiky flash and white-hot sparks. */
-const hit = (at: At, size: number, delay: number, turn: number): Mote[] => [
-  mote('SPIKES', at, { color: '#ffffff', delay, life: 0.09, size: [size * 0.7, size], turn, fade: [0, 0.5] }),
-  ...shards(at, '#ffc98a', 4, size * 1.3, delay, turn),
-];
-const puff = (at: At, size: number, delay: number): Mote =>
-  mote('SMOKE', at, { to: [at[0], at[1], at[2] + 0.7], color: '#5c626c', glow: 0, heat: true, delay, life: 0.6, size: [size * 0.6, size], fade: [0.15, 0.5] });
+/**
+ * A round striking metal: a hard white spiky flash and white-hot sparks. Kept small whatever the gun (owner 2026-12-06:
+ * one blow must not hide the fight; big fire is for a ship lost and a bomb's burst).
+ */
+const hit = (at: At, size: number, delay: number, turn: number): Mote[] => {
+  const small = Math.min(1.1, size * 0.75);
+  return [
+    mote('SPIKES', at, { color: '#ffffff', delay, life: 0.09, size: [small * 0.7, small], turn, fade: [0, 0.5] }),
+    ...shards(at, '#ffc98a', 3, small * 1.2, delay, turn),
+  ];
+};
 
 /** A ship's blow, from where it flies to what it strikes. */
 function strike(by: ShipType, middle: At, b: At, color: string, nose?: At, width?: number): Mote[] {
@@ -150,65 +154,60 @@ function strikeMotes(by: ShipType, middle: At, b: At, color: string, nose?: At, 
           mote('PULSE', gun, { to: b, color, delay: i * 0.07, life: 0.12, size: [0.15, 0.15], wide: 4, reach: 'ALONG', play: false, fade: [0, 0] }),
         ];
       }),
-      spark(b, color, 1.0, 0.12, turn), ...hit(b, 0.55, 0.12, turn),
+      ...hit(b, 0.55, 0.12, turn),
     ];
     case 'SNIPER': return [
       muzzle(a, b, blast, color, 0),
       mote('RAIL', a, { to: b, color, life: 0.3, size: [0.62, 0.12], reach: 'BEAM', play: false, fade: [0, 0.75] }),
       mote('LINE', a, { to: b, color: '#ffffff', life: 0.1, size: [0.12, 0.05], reach: 'BEAM', play: false, fade: [0, 0.5] }),
-      mote('RING', b, { color, delay: 0.02, life: 0.22, size: [0.8, 1.8], turn, fade: [0, 0.45] }),
       ...hit(b, 1.5, 0, turn),
     ];
     case 'SHIELD': return [
       muzzle(a, b, blast, color, 0),
       mote('TEAR', a, { to: b, color, life: 0.2, size: [0.5, 0.5], wide: 2.2, reach: 'ALONG', play: false, fade: [0, 0] }),
-      mote('RING', b, { color, delay: 0.2, life: 0.3, size: [1.1, 2.3], turn, fade: [0, 0.4] }),
-      spark(b, color, 1.6, 0.2, turn), ...hit(b, 0.9, 0.2, turn), puff(b, 1.1, 0.24),
+      ...hit(b, 0.9, 0.2, turn),
     ];
     case 'BOMBER': return [
       mote('COMET', a, { to: b, color, life: 0.26, lob: 1.1, size: [0.46, 0.5], wide: 2.1, reach: 'ALONG', play: false, fade: [0, 0] }),
-      ...hit(b, 1.5, 0.25, turn), ...boom(b, 2.6, 0.26),
+      ...hit(b, 1.5, 0.25, turn), ...boom(b, 2.2, 0.26),
+      // The shock on the ground is as wide as the burst that hurts: the bomb's reach, read at a glance.
       mote('SHOCK', [b[0], b[1], 0.1], { ground: true, color: '#ffcf94', delay: 0.27, life: 0.3, size: [0.8, 3.2], turn, play: false, fade: [0, 0.6] }),
-      dust(b, 2.6, 0.27, '#8f95a0'), puff(b, 1.5, 0.45),
-      mote('SCORCH', [b[0], b[1], 0.07], { ground: true, color: '#1c1410', glow: 0, delay: 0.3, life: 3.2, size: [1.8, 1.8], turn, play: false, fade: [0.02, 0.5] }),
     ];
     case 'ASSASSIN': return [
       mote('TEAR', a, { to: b, color, life: 0.1, size: [0.3, 0.3], wide: 5, reach: 'ALONG', play: false, fade: [0, 0] }),
-      mote('SLASH', b, { color, delay: 0.07, life: 0.2, size: [1.2, 2.0], turn: turn + 0.8, play: false, fade: [0, 0.5] }),
-      mote('CRESCENT', b, { color: '#ffffff', delay: 0.1, life: 0.18, size: [1.7, 2.3], turn, spin: 7, play: false, fade: [0, 0.6] }),
+      mote('SLASH', b, { color, delay: 0.07, life: 0.2, size: [0.8, 1.2], turn: turn + 0.8, play: false, fade: [0, 0.5] }),
+      mote('CRESCENT', b, { color: '#ffffff', delay: 0.1, life: 0.18, size: [0.8, 1.1], turn, spin: 7, play: false, fade: [0, 0.6] }),
       ...hit(b, 0.9, 0.1, turn),
     ];
     case 'VORTEX': return [
       mote('TWIRL', a, { color, life: 0.26, size: [0.9, 0.3], turn, spin: 14, play: false, fade: [0, 0.4] }),
       mote('TWIST', a, { to: b, color, life: 0.36, size: [0.9, 0.35], reach: 'BEAM', play: false, fade: [0.1, 0.5] }),
-      mote('TWIRL', b, { color, delay: 0.06, life: 0.5, size: [2.4, 1.1], turn, spin: -11, play: false, fade: [0.15, 0.4] }),
-      mote('VORTEX', b, { color: '#e2c8ff', delay: 0.1, life: 0.42, size: [0.5, 1.9], turn, spin: -9, play: false, fade: [0.15, 0.5] }),
-      ...shards(b, color, 4, 1.1, 0.16, turn),
+      mote('TWIRL', b, { color, delay: 0.06, life: 0.5, size: [1.2, 0.8], turn, spin: -11, play: false, fade: [0.15, 0.4] }),
+      mote('VORTEX', b, { color: '#e2c8ff', delay: 0.1, life: 0.42, size: [0.5, 1.2], turn, spin: -9, play: false, fade: [0.15, 0.5] }),
+      ...shards(b, color, 3, 1.1, 0.16, turn),
     ];
     case 'EMP': return [
       mote('ELECTRIC', a, { to: b, color, life: 0.26, size: [1.0, 1.0], reach: 'BEAM', fade: [0, 0.3] }),
       mote('ELECTRIC', beside(a, 0.12), { to: b, color: '#ffffff', delay: 0.05, life: 0.2, size: [0.6, 0.6], reach: 'BEAM', fade: [0, 0.3] }),
-      mote('BURST', b, { color, delay: 0.05, life: 0.42, size: [0.8, 2.9], turn, fade: [0, 0.4] }),
-      mote('ELECTRIC', b, { color, delay: 0.1, life: 0.34, size: [2.2, 2.2], turn, fade: [0, 0.3] }),
+      mote('BURST', b, { color, delay: 0.05, life: 0.42, size: [0.6, 1.2], turn, fade: [0, 0.4] }),
+      mote('ELECTRIC', b, { color, delay: 0.1, life: 0.34, size: [1.1, 1.1], turn, fade: [0, 0.3] }),
       ...hit(b, 1.0, 0.04, turn),
     ];
     case 'HUNTER': return [
       muzzle(a, b, blast, color, 0),
       mote('BOLT', a, { to: b, color, life: 0.14, size: [0.3, 0.3], wide: 3.4, reach: 'ALONG', play: false, fade: [0, 0] }),
-      spark(b, color, 1.1, 0.14, turn), ...hit(b, 1.1, 0.14, turn),
+      ...hit(b, 1.1, 0.14, turn),
     ];
     case 'GUARDIAN': return [
       muzzle(a, b, blast, color, 0),
       mote('PULSE', a, { to: b, color, life: 0.18, size: [0.32, 0.32], wide: 2.6, reach: 'ALONG', play: false, fade: [0, 0] }),
-      mote('RING', b, { color, delay: 0.18, life: 0.28, size: [0.9, 1.9], turn, fade: [0, 0.4] }),
-      mote('SPIKES', b, { color, delay: 0.18, life: 0.2, size: [0.8, 1.3], turn, fade: [0, 0.4] }),
+      mote('SPIKES', b, { color, delay: 0.18, life: 0.2, size: [0.6, 1.0], turn, fade: [0, 0.4] }),
       ...hit(b, 0.75, 0.18, turn),
     ];
     case 'LANCER': return [
       muzzle(a, b, blast, color, 0),
       mote('RAIL', a, { to: b, color, life: 0.28, size: [0.5, 0.1], reach: 'BEAM', play: false, fade: [0, 0.7] }),
       mote('LINE', a, { to: b, color: '#ffffff', life: 0.12, size: [0.14, 0.06], reach: 'BEAM', play: false, fade: [0, 0.5] }),
-      mote('RING', b, { color, delay: 0.02, life: 0.3, size: [0.9, 2.2], turn, fade: [0, 0.45] }),
       ...hit(b, 1.5, 0, turn),
     ];
     case 'REPAIR': return [spark(b, color, 0.8, 0, turn)];
@@ -293,7 +292,6 @@ export function motesOf(m: SiegeMoment, place: (idx: number) => Place | undefine
       }),
       dust([x0 + Math.cos(turn) * bulk * 0.8, y0 + Math.sin(turn) * bulk * 0.8, 0], bulk * 1.5, 0.46, '#8f95a0'),
       mote('SCORCH', [x0 + Math.cos(turn) * bulk * 0.8, y0 + Math.sin(turn) * bulk * 0.8, 0.07], { ground: true, color: '#1c1410', glow: 0, delay: 0.46, life: 4, size: [bulk * 1.3, bulk * 1.3], turn, play: false, fade: [0.02, 0.5] }),
-      mote('RING', [x0, y0, h0], { color: '#ffd9a0', life: 0.24, size: [bulk, bulk * 2], turn, fade: [0, 0.5] }),
     ];
     case 'FALL': {
       const size = m.size ?? 3;

@@ -89,8 +89,10 @@ export const shipArt = (type: ShipType): string => FLEET_V2_ASSET_MANIFEST[KIT_S
  * galaxy neon; a defender the foe red, in the same thin glow, so the sides still read apart.
  */
 export const FOE_RIM = '#ff4a3d';
-export const rimOf = (type: ShipType, team: 'ATTACK' | 'DEFENSE'): string =>
-  (team === 'DEFENSE' ? FOE_RIM : FLEET_V2_ASSET_MANIFEST[KIT_SHIPS[type]].light.color);
+/** In a battle all of mine wear one cold rim (owner 2026-12-06: "neler oluyor" must read by eye, as in the lab). */
+export const OWN_RIM = '#5fd0ff';
+export const rimOf = (type: ShipType, team: 'ATTACK' | 'DEFENSE', battle = false): string =>
+  (team === 'DEFENSE' ? FOE_RIM : battle ? OWN_RIM : FLEET_V2_ASSET_MANIFEST[KIT_SHIPS[type]].light.color);
 /** The eight hulls baked into `fleet-sheet.webp` in row order; newer ships borrow a row with a tint until their own sheet is baked. */
 export const FLEET_SHEET_SHIPS = ['SWARM', 'SNIPER', 'SHIELD', 'BOMBER', 'REPAIR', 'ASSASSIN', 'VORTEX', 'EMP'] as const satisfies readonly ShipType[];
 type SheetShip = (typeof FLEET_SHEET_SHIPS)[number];

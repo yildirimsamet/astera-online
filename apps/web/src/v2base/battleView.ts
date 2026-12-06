@@ -1,4 +1,4 @@
-import { createField, fieldToWorld, type BattleState, type FieldEvent, type FieldShip } from '@astera/rules/siege2d';
+import { BASE_SIDES, MEYDAN, TAUNT_RADIUS, createField, fieldToWorld, type BattleState, type FieldEvent, type FieldShip, type SiegeZone } from '@astera/rules/siege2d';
 import { shipsAt, type LiveRaid } from './liveRaid.js';
 import { unitSprites, type SiegeMoment, type UnitSprite } from './siegeView.js';
 
@@ -72,4 +72,55 @@ export function battleForce(b: BattleState): { ours: number; theirs: number } {
   else for (const u of b.field.ships) if (u.alive) { if (u.team === 'ATTACK') ours += u.hp; else theirs += u.hp; }
   for (const u of b.siege.buildings) if (u.isDefense && u.alive) theirs += u.hp;
   return { ours, theirs };
+}
+
+/** A Shield's lure on the ground: enemy fire at a ship inside it goes to the Shield (base tiles). */
+export interface TauntRing { idx: number; x: number; y: number; radius: number; team: FieldShip['team'] }
+
+/** Where the Shields draw fire now: mine as I line up, both sides' on the field (a jammed one draws none), none in the siege. */
+export function tauntRings(live: LiveRaid): TauntRing[] {
+  const b = live.battle;
+  if (!b) {
+    return battleSprites(live).filter((u) => u.ship === 'SHIELD').map((u) => ({ idx: u.idx, x: u.x, y: u.y, radius: TAUNT_RADIUS, team: u.team }));
+  }
+  if (b.phase === 'SIEGE') return [];
+  return b.field.ships.filter((u) => u.alive && u.ship === 'SHIELD' && u.jammed === 0)
+    .map((u) => ({ idx: u.idx, ...fieldToWorld(b.side, u.x, u.y), radius: TAUNT_RADIUS, team: u.team }));
+}
+
+/** The capsules lying now: those thrown on the field (turned onto the base's tiles), then the siege's own. */
+export function battleZones(live: LiveRaid): SiegeZone[] {
+  const b = live.battle;
+  if (!b) return [];
+  const field = b.phase === 'SIEGE' ? [] : b.field.zones.map((z, i): SiegeZone => ({
+    id: 10_000 + i, capsule: z.capsule, ...fieldToWorld(b.side, z.x, z.y), radius: z.radius,
+    startTick: z.from, endTick: z.until, nextBoltTick: z.nextBolt, boltsLeft: z.boltsLeft,
+  }));
+  return [...field, ...b.siege.zones];
+}
+
+/** A field drawn on the ground: the chosen one, my deploy strip on it, or another side's field to tap. */
+export interface FieldFrame { kind: 'CHOSEN' | 'STRIP' | 'OTHER'; corners: { x: number; y: number }[] }
+
+const frameOf = (side: Parameters<typeof fieldToWorld>[0], kind: FieldFrame['kind'], y0: number, y1: number): FieldFrame =>
+  ({ kind, corners: [[0, y0], [MEYDAN.width, y0], [MEYDAN.width, y1], [0, y1]].map(([x, y]) => fieldToWorld(side, x!, y!)) });
+
+/** What stage the fields are drawn for: lining up, the fleets fighting, or the siege. */
+export type FrameStage = 'PLAN' | 'FIELD' | 'SIEGE';
+export function frameStage(live: LiveRaid): FrameStage {
+  return !live.battle ? 'PLAN' : live.battle.phase === 'SIEGE' ? 'SIEGE' : 'FIELD';
+}
+
+/** Lining up: all four fields and my strip; on the field: that field only; in the siege: none. */
+export function fieldFrames(live: LiveRaid): FieldFrame[] {
+  return framesFor(live.battle?.side ?? live.side, frameStage(live));
+}
+export function framesFor(side: Parameters<typeof fieldToWorld>[0], stage: FrameStage): FieldFrame[] {
+  if (stage === 'SIEGE') return [];
+  if (stage === 'FIELD') return [frameOf(side, 'CHOSEN', 0, MEYDAN.depth)];
+  return [
+    frameOf(side, 'CHOSEN', 0, MEYDAN.depth),
+    frameOf(side, 'STRIP', MEYDAN.depth - MEYDAN.deploy, MEYDAN.depth),
+    ...BASE_SIDES.filter((other) => other !== side).map((other) => frameOf(other, 'OTHER', 0, MEYDAN.depth)),
+  ];
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SHIP_SIZE, type ShipType } from '../src/base2d/ships.js';
 import {
-  FORMATIONS, MEYDAN, bodyRadius, createField, fieldOutcome, formationPlaces, inDeployZone, stepField,
+  FIELD_ROLE, FORMATIONS, MEYDAN, bodyRadius, createField, fieldOutcome, formationPlaces, inDeployZone, stepField,
   type FieldState, type FleetShip, type Formation,
 } from '../src/siege2d/index.js';
 
@@ -181,5 +181,53 @@ describe('a long field (owner 2026-12-06: after 40 s everyone charges; no time l
 describe('a ship takes the room its hull is drawn at (owner 2026-12-06: no hull inside another)', () => {
   it('the body is as wide as the hull on screen (SHIP_SIZE)', () => {
     for (const ship of ['SWARM', 'SHIELD', 'SNIPER'] as const) expect(bodyRadius(ship) * 2).toBeCloseTo(SHIP_SIZE[ship], 9);
+  });
+});
+
+/**
+ * READ BY EYE, AS THE LAB (owner 2026-12-06: "neler oluyor, taktiğim işe yarıyor mu"). Measured on the lab: its
+ * guns reach a third of its arena and a dozen hulls, so the back line stands far behind the clash and every shot is a
+ * line across open space; half of both fleets is down in 6–8 s, the fight in 15–20 s.
+ */
+describe('the field reads by eye, as the lab', () => {
+  const RANGED = ['SNIPER', 'BOMBER', 'LANCER', 'VORTEX', 'EMP'] as const;
+  it('a gun at the back reaches far past its own hull and a fifth of the field', () => {
+    for (const ship of RANGED) {
+      expect(FIELD_ROLE[ship].range, ship).toBeGreaterThanOrEqual(4 * SHIP_SIZE[ship]);
+      expect(FIELD_ROLE[ship].range, ship).toBeGreaterThanOrEqual(MEYDAN.depth / 4);
+    }
+  });
+  it('the back line stands back while the front clashes', () => {
+    const back: number[] = [], front: number[] = [];
+    for (const seed of [1, 2, 3]) {
+      const s = field(MIXED, MIXED, 'STANDARD', 'STANDARD', seed);
+      while (!s.finished && s.tick <= 300) {
+        stepField(s);
+        if (s.tick % 30 !== 0 || s.tick < 150) continue;
+        for (const u of s.ships) {
+          if (!u.alive || u.team !== 'ATTACK') continue;
+          const gaps = s.ships.filter((o) => o.alive && o.team !== u.team).map((o) => Math.hypot(o.x - u.x, o.y - u.y) - o.radius - u.radius);
+          if (gaps.length === 0) continue;
+          (u.move === 'KITE' ? back : u.move === 'CHARGE' ? front : []).push(Math.min(...gaps));
+        }
+      }
+    }
+    const median = (v: number[]) => [...v].sort((a, b) => a - b)[v.length >> 1]!;
+    expect(median(back)).toBeGreaterThanOrEqual(4.5);
+    expect(median(front)).toBeLessThanOrEqual(2);
+  });
+  it('time to watch: half of both fleets still flies at 5 s', () => {
+    for (const seed of [1, 2, 3]) {
+      const s = run(field(MIXED, MIXED, 'STANDARD', 'STANDARD', seed), 5);
+      expect(s.ships.filter((u) => u.alive).length, `seed ${String(seed)}`).toBeGreaterThan(s.ships.length / 2);
+    }
+  });
+  it('every formation wins against one and loses against another: there is a counter to each', () => {
+    for (const a of FORMATIONS) {
+      const results = new Set<string>();
+      for (const d of FORMATIONS) for (const seed of [1, 2, 3]) results.add(run(field(MIXED, MIXED, a, d, seed)).winner ?? 'NONE');
+      expect(results.has('ATTACK'), `${a} wins somewhere`).toBe(true);
+      expect(results.has('DEFENSE'), `${a} loses somewhere`).toBe(true);
+    }
   });
 });

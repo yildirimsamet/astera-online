@@ -3,6 +3,7 @@ import { useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { GRID, type CapsuleType } from '@astera/rules/base2d';
 import type { SiegeZone } from '@astera/rules/siege2d';
+import { battleZones } from './battleView.js';
 import type { LiveRaid } from './liveRaid.js';
 
 /**
@@ -132,7 +133,7 @@ export function CapsuleZones({ live }: { live: LiveRaid }) {
   const flashesRef = useRef<THREE.InstancedMesh>(null);
 
   useFrame(({ clock }) => {
-    const zones: readonly SiegeZone[] = live.siege?.zones ?? [];
+    const zones: readonly SiegeZone[] = battleZones(live);
     const tick = live.siege?.tick ?? 0;
     const t = clock.elapsedTime;
 

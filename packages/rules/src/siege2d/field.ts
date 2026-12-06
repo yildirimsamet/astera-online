@@ -26,22 +26,27 @@ export type Formation = (typeof FORMATIONS)[number];
 
 type Move = 'CHARGE' | 'KITE' | 'FLANK' | 'SUPPORT' | 'ESCORT';
 type Pick = 'NEAREST' | 'HEAVIEST' | 'DENSEST' | 'LIGHT' | 'BACKLINE';
-/** Plan §3: reach from hull to hull, the nearest a ranged ship lets a foe come, speed in tiles a second. */
+/**
+ * Plan §3: reach from hull to hull, the nearest a ranged ship lets a foe come, speed in tiles a second. The guns at the
+ * back reach 4–5 hulls and a third of the field, as the lab's (owner 2026-12-06): they stand behind the clash and fire across.
+ */
 export const FIELD_ROLE: Readonly<Record<ShipType, { range: number; near: number; speed: number; move: Move; pick: Pick }>> = {
   SWARM: { range: 1.6, near: 0, speed: 4, move: 'CHARGE', pick: 'NEAREST' },
-  SNIPER: { range: 6, near: 3, speed: 2.2, move: 'KITE', pick: 'HEAVIEST' },
+  SNIPER: { range: 11, near: 6, speed: 2.2, move: 'KITE', pick: 'HEAVIEST' },
   SHIELD: { range: 2.2, near: 0, speed: 1.8, move: 'CHARGE', pick: 'NEAREST' },
-  BOMBER: { range: 5, near: 2.8, speed: 1.9, move: 'KITE', pick: 'DENSEST' },
+  BOMBER: { range: 9, near: 5, speed: 1.9, move: 'KITE', pick: 'DENSEST' },
   HUNTER: { range: 2.4, near: 0, speed: 4.2, move: 'CHARGE', pick: 'LIGHT' },
-  REPAIR: { range: 4, near: 0, speed: 2.2, move: 'SUPPORT', pick: 'NEAREST' },
+  REPAIR: { range: 6, near: 0, speed: 2.2, move: 'SUPPORT', pick: 'NEAREST' },
   GUARDIAN: { range: 2.6, near: 0, speed: 2.4, move: 'ESCORT', pick: 'NEAREST' },
   ASSASSIN: { range: 1.8, near: 0, speed: 4.4, move: 'FLANK', pick: 'BACKLINE' },
-  LANCER: { range: 5.5, near: 2.6, speed: 1.9, move: 'KITE', pick: 'HEAVIEST' },
-  VORTEX: { range: 5.5, near: 2.6, speed: 2, move: 'KITE', pick: 'DENSEST' },
-  EMP: { range: 6, near: 2.6, speed: 2, move: 'KITE', pick: 'DENSEST' },
+  LANCER: { range: 10, near: 5, speed: 1.9, move: 'KITE', pick: 'HEAVIEST' },
+  VORTEX: { range: 10, near: 5, speed: 2, move: 'KITE', pick: 'DENSEST' },
+  EMP: { range: 11, near: 5, speed: 2, move: 'KITE', pick: 'DENSEST' },
 };
 /** A Shield takes the fire aimed at a ship of its side this close to it; the Bomber's shell flies this long and bursts this wide. */
 export const TAUNT_RADIUS = 3.4;
+/** Blows on the field land at three quarters: half of both fleets down in ~6 s, as the lab (owner 2026-12-06: time to watch). */
+const FIELD_DAMAGE = 0.75;
 const SHELL_TICKS = 30;
 export const SHELL_RADIUS = 1.8;
 /** A Vortex well: radius, life, slow, pull in tiles a second. An EMP pulse: radius, life, the damage left to what it hit. */
@@ -75,7 +80,7 @@ export interface FieldShip {
 export interface FieldShell { x: number; y: number; fromX: number; fromY: number; land: number; damage: number; team: SiegeTeam; by: number }
 export interface FieldWell { x: number; y: number; until: number; team: SiegeTeam }
 /** A battle capsule the attacker threw on the field (owner 2026-12-06: capsules work in both phases). */
-export interface FieldZone { capsule: CapsuleType; x: number; y: number; radius: number; until: number; nextBolt: number; boltsLeft: number }
+export interface FieldZone { capsule: CapsuleType; x: number; y: number; radius: number; from: number; until: number; nextBolt: number; boltsLeft: number }
 export type FieldEvent =
   | { kind: 'HIT'; by: number; to: number; amount: number }
   | { kind: 'HEAL'; by: number; to: number; amount: number }
@@ -200,7 +205,7 @@ function lineUp(state: FieldState, team: SiegeTeam, fleet: readonly FleetShip[],
       const [ox, oy] = bodies > 1 ? RING[b]! : [0, 0];
       const idx = state.ships.length;
       const attackTicks = Math.max(1, Math.round((c.attackMs * MEYDAN.tickRate) / 1000));
-      const blow = (row.dps * c.attackMs) / 1000;
+      const blow = (row.dps * c.attackMs) / 1000 * FIELD_DAMAGE;
       state.ships.push({
         idx, team, ship: f.ship, level: f.level, fleetIdx,
         x: p.x + ox, y: p.y - toward * oy, vx: 0, vy: 0, face: toward > 0 ? Math.PI / 2 : -Math.PI / 2,
@@ -469,7 +474,7 @@ export function throwCapsule(state: FieldState, capsule: CapsuleType, x: number,
   const bolts = capsule === 'PLASMA' ? spec.bolts ?? 3 : 0;
   const step = Math.round((spec.boltIntervalSeconds ?? 0.4) * MEYDAN.tickRate);
   const until = capsule === 'PLASMA' ? state.tick + bolts * step : state.tick + Math.round(spec.durationSeconds * MEYDAN.tickRate);
-  state.zones.push({ capsule, x, y, radius: spec.radius, until, nextBolt: state.tick, boltsLeft: bolts });
+  state.zones.push({ capsule, x, y, radius: spec.radius, from: state.tick, until, nextBolt: state.tick, boltsLeft: bolts });
   state.capsulesUsed[capsule] = (state.capsulesUsed[capsule] ?? 0) + 1;
 }
 

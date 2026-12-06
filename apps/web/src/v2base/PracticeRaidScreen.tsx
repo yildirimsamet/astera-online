@@ -48,12 +48,17 @@ export function PracticeRaidScreen({ session = practiceSession, start = practice
   const fieldState = siege ? fieldKey(siege) : '';
   const items = useMemo(() => fieldItems(live.layout, siege), [live, siege, fieldState]);
   const inSiege = useRef(false);
+  const [stage, setStage] = useState<{ id: number; text: string } | null>(null);
   const onFrame = useCallback((moments: readonly SiegeMoment[]) => {
     if (battle?.finished) { if (!over) { setOver(true); playSound('rankup'); } return; }
     // The fleet that won the field flies in: the camera goes with it to the base, once.
-    if (battle?.phase === 'ENTRY' && !inSiege.current) { inSiege.current = true; setFocus({ x: 0, z: 0 }); }
+    if (battle?.phase === 'ENTRY' && !inSiege.current) {
+      inSiege.current = true;
+      setFocus({ x: 0, z: 0 });
+      setStage((was) => ({ id: (was?.id ?? 0) + 1, text: t('base2.battle.siege') }));
+    }
     if (moments.some((m) => m.kind === 'FALL') || (battle?.tick ?? 0) % 8 === 0) setFrame((n) => n + 1);
-  }, [battle, over]);
+  }, [battle, over, t]);
   const redraw = () => { setFrame((n) => n + 1); };
   const { hands, word } = useBattleTouch(() => (over ? null : live), (answer) => {
     if (answer.did === 'SIDE') setFocus(fieldFocus(live, 16));
@@ -61,6 +66,7 @@ export function PracticeRaidScreen({ session = practiceSession, start = practice
   });
   const attack = () => {
     start(live);
+    setStage((was) => ({ id: (was?.id ?? 0) + 1, text: t('base2.battle.field') }));
     setFocus(fieldFocus(live, MEYDAN.depth / 2));
     playSound('launch');
     redraw();
@@ -81,8 +87,8 @@ export function PracticeRaidScreen({ session = practiceSession, start = practice
       {!over && (
         <BattleHud tray={tray} selected={live.chosenType} onSelect={(ship) => { chooseType(live, ship); redraw(); }}
           capsules={battle ? capsuleTrayOf(live) : []} selectedCapsule={live.selectedCapsule} onSelectCapsule={(capsule) => { selectCapsule(live, capsule); redraw(); }}
-          word={word}
-          pickText={scouting ? `${t('base2.battle.side', { side: t(`base2.battle.sides.${live.side}`) })} · ${t('base2.battle.planHint')}` : null}
+          word={word ?? stage}
+          pickText={scouting ? `${t(`base2.battle.formations.${live.formation}`)}: ${t(`base2.battle.formationHow.${live.formation}`)}` : null}
           clock={score ? { label: t('base2.live.ends'), value: countdown(score.secondsLeft * 1000) } : null}
           score={score} force={force} haul={null} hint={null}
           plan={scouting ? { formations: FORMATIONS, formation: live.formation, attack: t('base2.live.attack'), onFormation: (f) => { chooseFormation(live, f); redraw(); }, onAttack: attack } : null}

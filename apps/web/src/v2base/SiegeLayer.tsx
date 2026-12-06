@@ -18,7 +18,9 @@ import { SiegeFx, type FxHandle } from './SiegeFx.js';
 import { CapsuleZones } from './CapsuleZones.js';
 import { LANDING_S, motesOf, shakeOf, SHIP_H, type Place } from './siegeFx.js';
 import { barShown, bobOf, cruiseHeight, easeHeight, inTransit, shipLook } from './shipLook.js';
-import { battleSprites, fieldMoments, fieldYaw } from './battleView.js';
+import { battleSprites, fieldMoments, fieldYaw, frameStage, tauntRings } from './battleView.js';
+import { FieldFrames } from './FieldFrames.js';
+import { TauntRings, type TauntRingsHandle } from './TauntRings.js';
 import { Headings, SiegeWatcher, buildingBars, type SiegeMoment, type SiegeMotion, type UnitSprite } from './siegeView.js';
 import { useKitMesh } from './useKitMesh.js';
 
@@ -68,6 +70,7 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame }: {
   const headings = useMemo(() => new Headings(), []);
   const hulls = useRef<FleetHandle>(null);
   const exhaust = useRef<ExhaustHandle>(null);
+  const rings = useRef<TauntRingsHandle>(null);
   const shadows = useRef<ShadowHandle>(null);
   const heals = useRef<HealHandle>(null);
   /** When each ship last struck or healed (the clock's seconds), for its drawn motion. */
@@ -194,6 +197,7 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame }: {
     else for (const u of units) headings.face(u.idx, u.x, u.y, attackerYaw(live.side), 1);
     const drawn = landings.over(units, delta * speed).map((u) => ({ ...u, ...(drawnPos.get(u.idx) ?? {}), h: (flight.current.get(u.idx)?.h ?? SHIP_H) + bobOf(u.idx, clock.elapsedTime) }));
     exhaust.current?.draw(drawn, headings, clock.elapsedTime, delta);
+    rings.current?.draw(tauntRings(live), (idx) => drawnPos.get(idx));
     // Each role moves in its own way: an offset on what is drawn, never on the engine's place (shadows stay under the place).
     const moved = drawn.map((u) => {
       if (u.fall) return u;
@@ -265,6 +269,8 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame }: {
   return (
     <>
       <group ref={group} />
+      <FieldFrames side={live.battle?.side ?? live.side} stage={frameStage(live)} />
+      <TauntRings ref={rings} />
       <Exhaust ref={exhaust} />
       <GroundShadows ref={shadows} />
       <Hulls ref={hulls} />

@@ -183,6 +183,7 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
       setStage({ id: 1, text: t('base2.battle.field') });
       playSound('launch');
       setPhase('LIVE');
+      setStage((was) => ({ id: (was?.id ?? 0) + 1, text: t('base2.battle.field') }));
     }).catch((error: unknown) => {
       commitRefused(s);
       setPhase('SCOUT');
@@ -231,7 +232,7 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
   };
   const chosenName = s && s.chosen.length > 0 ? t(`base2.ships.${s.fleet[s.chosen[0]!]!.ship}`) : null;
   const pickText = !s ? null
-    : phase === 'SCOUT' ? `${t('base2.battle.side', { side: t(`base2.battle.sides.${s.side}`) })} · ${t('base2.battle.planHint')}`
+    : phase === 'SCOUT' ? `${t(`base2.battle.formations.${s.formation}`)}: ${t(`base2.battle.formationHow.${s.formation}`)}`
       : chosenName ? t('base2.battle.chosen', { name: chosenName, count: s.chosen.length }) : null;
 
   return (

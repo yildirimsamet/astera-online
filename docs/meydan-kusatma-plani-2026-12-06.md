@@ -119,3 +119,33 @@ yavaşlama, gövdeler çakışmaz (ayrışma; yerinde ateş eden gemi az itilir)
 - AÇIK: kuşatmada `roomOf` hâlâ 0.42 × SHIP_SIZE; 0.5 yapınca ayarlı üç hareket testi bozuldu, geri alındı.
   Kuşatmada binanın çevresinde gemiler yine sıkışık görünebiliyor (M5 ölçümünde ele alınacak).
 - Sıradaki: M4 (Ordu ekranında savunma dizilişi, surların dükkândan kalkması), sonra M5 ölçüm + playtest.
+
+## 7. Okunabilirlik incelemesi (owner 2026-12-06, akşam)
+
+Owner: "Neler oluyor, taktiğim işe yarıyor mu, bir dahakine şunu denerim" izlerken okunmalı; lab'ın yapıp bizim
+yapamadığımız ne? Renk cümbüşü değil, gerekli yerde gerekli renk. Akış: 1 dk üssü incele + yön seç → süreli diziliş →
+meydan → filo kaldığı yerden üsse ilerler, oyuncu isterse yapılara yönlendirir, yoksa kendileri saldırır.
+El kitabı: GF-15 (okunabilirlik hiyerarşisi: tehdit > kendi birimlerim > hedefler > geri bildirim > süs; alt
+katmanlar daha az doygun), UI-13 (tek sinyal rengi), UI-15 (bilgi yerde: halka, çerçeve).
+
+Lab ölçümü (`$SP/labsim/labpace.ts`, 8 gemilik ayna/vitrin, 5×5 diziliş × 2 tohum): ilk atış ~1 sn, filoların yarısı
+4–8 sn'de, savaş 12–20 sn. Silah menzili arena derinliğinin ~%60'ı (7,8 / 13), gövdenin ~25 katı.
+
+| Lab'da var | Bizde (önce) | Karar |
+|---|---|---|
+| Uzun menzil: arka hat çarpışmanın çok gerisinde, ateş açık alanı kesen çizgi | Menzil 5–6 karo, gövde 2–2,7: herkes ortada yığın | Arka hat menzili 9–11 (gövdenin 4–5 katı, meydanın 1/4'ü+); ölçüm: arka hat medyan 6 karo geride, ön hat 1,4 |
+| Takım rengi gövde (mavi/kırmızı), tür şekilden | Her tür ayrı boya + tür başına ayrı rim/egzoz/atış rengi (11 renk) | Bizim: buz mavisi, onların: turuncu-kırmızı. Gövde boyası savaşta soluk; rim takım renginde, ince ve sönük |
+| Kalkanın çektiği alan halka olarak görünür | Görünmez | Yerde kesikli halka (TauntRings) |
+| Arena çerçevesi | Meydan görünmez | Yerde kesikli meydan + konuş şeridi (FieldFrames) |
+| Küçük vuruş efektleri | Her vuruşta halka, ateş topu, duman | Vuruş = küçük kıvılcım; büyük ateş yalnız gemi düşünce ve bombada |
+| — | Egzoz gövdeden uzun, tür renginde | Kısa, takım renginde |
+| Yarısı ~6 sn'de ölür | Yarısı ~6 sn'de (ayarla aynı: meydan hasarı ×0,75) | Kalır |
+
+Akış farkları ve kararlar:
+- Keşif tek adımdı (30 sn: yön + diziliş + sürükleme birlikte). → İki adım: **Yön** 60 sn (kamera üste, üssü
+  incele; meydana ya da yön çipine dokun, "Bu yönden"), **Diziliş** 30 sn (çipler + sürükleme, "Saldır"). Süre
+  biterse kendiliğinden geçer: yön süresi → dizilişe, diziliş süresi → saldırı başlar (baskın boşa gitmez).
+  Sunucu keşif penceresi 45 sn → 105 sn (60 + 30 + 15 tolerans).
+- Meydandan kuşatmaya geçiş: tüm filo 2 sn'de üs kenarında 1,6 karoluk şeride sıkışıyordu (ışınlanma hissi + kuşatma
+  yığınının bir kaynağı). → Filo durduğu yerden, dizilişini koruyarak görünür hızla üsse ilerler; kenarın içinde
+  derinliğini korur. İlerlerken verilen emir kuşatma başlayınca uygulanır.
