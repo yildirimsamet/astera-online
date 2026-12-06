@@ -1,0 +1,106 @@
+# Meydan + Kuşatma: iki aşamalı savaş (owner 2026-12-06)
+
+Durum: **uygulanıyor** (Claude bizzat yapıyor; owner: "Subagent beceremiyorsa bizzat sen yap", "Tüm kararları vermekte serbestsin").
+Önceki plan `docs/muharebe-okunabilirlik-plani-2026-12-06.md` (F1–F2) gemileri ayırdı ama savaşı düzeltmedi: owner'ın
+ekranında gemiler hâlâ ortada birbirinin içinde savaşıyor (resim 85). Bu belge onun yerini alır; F4 (Kalkan taunt) ve
+F5 (Hedef İşareti) buraya katıldı.
+
+## 1. Neden lab eğlenceli, bizimki değil (ölçüm + kod okuma)
+
+Lab: `blindspace-combat-v4/apps/web/src/combat-lab` (engine.ts 2.866 satır, types.ts). Bizim: `packages/rules/src/siege2d`.
+
+| | Lab | Bizim savaş (v2.5) |
+|---|---|---|
+| Karşılaşma | İki filo iki uçtan dizilir, hatlar ortada buluşur; buluşma anı okunur | Gemiler bırakıldıkları yerden en yakın binaya akar; savunan gemiler hangardan saniyede bir çıkar, kovalar: dağınık arbede |
+| Menzil / gövde | Menzil gövdenin 4–26 katı (Kalkan 0,45 yarıçap / 2,0 menzil; Nişancı 0,3 / 7,8) | Menzil gövdeden kısa: Kalkan 2,7 karo gövde / 1 karo menzil, Sürü 0,4, Girdap/EMP 0,5. Ateş etmek için gövdeler birbirine girmek zorunda: yığılmanın kökü bu |
+| Roller | Her gemi tek, görünür bir iş: Kalkan ateşi üstüne çeker, Nişancı en ağırı uzaktan vurur, Suikastçı gizlenip kanattan arka hatta dalar, Bombacı yavaş havan mermisini kümeye atar, Girdap kuyusu çeker, EMP zırh kırar, Tamir yeşil +13 yazar | CoC birlik arketipleri (Barbar/Okçu/Dev…): farkları küçük, ekranda görünmez |
+| Taktik | Diziliş (Standart/Kıskaç/Kanca/Kale/Arka Muhafız) sonucu değiştirir. Ölçüm (`$SP/labsim/run.ts`, ayna filo, 3 tohum): Merkez Kale 15 eşleşmenin 12'sini kaybediyor, Kıskaç/Kanca kazanıyor; aynı filo, farklı diziliş, farklı sonuç | Karar yalnız "nereye, ne zaman bırak"; sonucu çoğunlukla ham güç belirliyor, hedefi otomatik "en yakın bina" seçiyor |
+| Süre | 12–25 sn, hemen tekrar | 3 dk yavaş aşınma |
+| Ekrandaki yük | Yalnız gemiler | Kuleler, surlar, tuzaklar, binalar, hangardan çıkan gemiler aynı anda |
+
+Sonuç: sorun fizik motoru ya da alan değil; **savaşın yapısı**. Lab'ı eğlenceli yapan: (1) iki hattın karşılaşması,
+(2) menzilin gövdeye göre uzun olması, (3) her rolün tek görünür işi, (4) savaş öncesi dizilişin sonucu değiştirmesi,
+(5) kısa ve net bir çarpışma. El kitabı: DF-12 (anlamlı seçim), DF-09 (lab ucuz prototip: eğlence orada kanıtlandı),
+DI-02 (neden kaybettiğini görmek), GF-15 (okunabilirlik süsten önce), UI-03 (hasar sayıları), GF-13 (kamera takibi),
+MP-05 (determinizm). ORCA/fizik motoru gerekmez: ayrışma + menzilde durma + yer tutma yeter (agy araştırması R1).
+
+## 2. Yeni savaş: iki aşama
+
+**Aşama 0 — Keşif ve diziliş (savaştan önce, 60 sn).**
+- Saldıran üssü görür (tuzaklar, gizli kuleler ve savunan filo görünmez) ve **dört yandan birini** seçer. Her yanın
+  dışında açık bir **meydan** vardır (30 × 24 karo, üs kenarından 2 karo ötede). Dört yan seçilebildiği için savunan
+  dört yanı da korumak zorundadır.
+- Seçilen meydanın uzak ucundaki **konuş alanına** (derinlik 8 karo) filonun tamamı dizilir: dört hazır diziliş
+  (**Standart, Kıskaç, Kanca, Kale**) + tek tek gemiyi sürükleyip yerini değiştirme. Savunan filonun yeri ve dizilişi
+  savaş başlayana kadar **gizli** (owner madde 4).
+- "Saldır" → savaş başlar (sunucuya ilk komut: yan + diziliş).
+
+**Aşama 1 — Meydan muharebesi (filo × filo).**
+- Savunanın evdeki filosu (ev + klan hangarı) kendi kayıtlı dizilişiyle (yoksa Standart) meydanın üse yakın ucunda
+  belirir. Kuleler, binalar, tuzaklar karışmaz (owner madde 3).
+- Otomatik çarpışma; her rol kendi davranışıyla (§3). Kapsüller kullanılabilir.
+- 40 sn sonra herkes saldırıya geçer (oyalanma olmasın). Biri yok olunca biter.
+- Saldıran filo yok olursa savaş biter: %0, 0 yıldız. Savunanın evde filosu yoksa bu aşama atlanır.
+
+**Aşama 2 — Kuşatma (filo × üs).**
+- Meydanı kazanan filo, kalan canlarıyla, seçtiği yandan üsse girer. **Sur yok** (owner madde 5); bütün gemiler
+  uçar, binaların üstünden düz geçer.
+- Gemiler kendiliğinden hedef seçer (rolüne göre). Oyuncu **emir verebilir** (owner madde 6): gemiye dokun (ya da
+  kartına dokun = o tipin hepsi) → binaya dokun: seçilenler o binaya saldırır; bina düşünce kendi seçimlerine döner.
+- Kuleler ve tuzaklar çalışır. Kalkan kuleleri de üstüne çeker.
+- Yıkım %, yıldız, ganimet, kupa: değişmedi.
+
+**Süre:** toplam 3 dk (aşama 0 hariç). **Savunanın taktiği (owner madde 7):** üs belgesinde `defence.formation`
+(dört dizilişten biri), Ordu ekranından seçilir; varsayılan Standart.
+
+## 3. Roller (meydan ve kuşatmada aynı)
+
+Can ve hasar: bugünkü seviye değerleri (`shipLevelStats`, araştırma geçerli). Değişen: menzil, hız, davranış,
+hedef seçimi, özel güç. Gövde boyu F1'deki `SHIP_SIZE`; çarpışma yarıçapı `0,42 × boy`. Menzil **gövdeden gövdeye**
+(iki yarıçap arası boşluk).
+
+| Gemi | Menzil | Hız | Davranış | Hedef | Özel |
+|---|---|---|---|---|---|
+| Sürü (5 dron) | 1,6 | 4,0 | Hücum | En yakın | — |
+| Nişancı | 6,0 (yakın 3,0) | 2,2 | Mesafe korur | En ağır | — |
+| Kalkan | 2,2 | 1,8 | Hücum, önde | En yakın | Kalkan alanı 3,4: çevresindeki dostlara gelen ateşi üstüne çeker; kuleler de onu seçer |
+| Bombacı | 5,0 (yakın 2,8) | 1,9 | Mesafe korur | En kalabalık | Yavaş havan mermisi (1 sn), 1,8 alan hasarı |
+| Avcı | 2,4 | 4,2 | Hücum | Hafif gemi önce | Hafife ×2,5 |
+| Tamir | 4,0 | 2,2 | Destek | En yaralı dost | Alan onarımı, "+N" |
+| Muhafız | 2,6 | 2,4 | Refakat | Korunanı vuran | Çevresine −%25 hasar |
+| Suikastçı | 1,8 | 4,4 | Kanat | Arka hat | Vurana kadar görünmez, ilk vuruş ×2 |
+| Mızrakçı | 5,5 (yakın 2,6) | 1,9 | Mesafe korur | En ağır | Ağıra ve kuleye ×2,5 |
+| Girdap | 5,5 (yakın 2,6) | 2,0 | Mesafe korur | En kalabalık | Çekim kuyusu: 3,0 alan, 2,5 sn, %45 yavaşlatır, merkeze çeker; kulede atış hızını düşürür |
+| EMP | 6,0 (yakın 2,6) | 2,0 | Mesafe korur | En kalabalık | Darbe 2,8: 3 sn hasar −%40, Tamir ve Kalkan alanı susar; kuleyi 2 sn kilitler |
+
+Davranışlar (lab'dan): **Hücum** menzile girip durur; **Mesafe korur** düşman "yakın" sınırına girerse geri çekilir;
+**Kanat** önce açıktan (diziliş kanadı) dolaşır, sonra arka hatta dalar; **Destek** yaralı dostun arkasında durur;
+**Refakat** en yakın dostun düşmana bakan yanında durur. Hareket: hız yumuşatma (zikzak yok, owner 12-05), varışta
+yavaşlama, gövdeler çakışmaz (ayrışma; yerinde ateş eden gemi az itilir). Kuşatmada binanın çevresinde yer tutma
+(F1 halkası) ve 3 kuralı korunur.
+
+## 4. Veri ve komutlar
+
+- `SiegeCommand`: `PLAN` (tick 0: yan + her filo gemisi için yer; sıra = filo sırası, Sürü tek yer) · `ORDER` (tick,
+  filo sıraları, bina) · `CapsuleDrop` (artık her iki aşamada). Eski `DropCommand` (bırakma) kalkar.
+- Sunucu: `scout` yanları döner; `commit` PLAN alır (doğrulama: her gemi tam bir kez, konuş alanı içinde); `checkpoint`
+  ve `finish` ORDER + kapsül; `resolve` aynı motoru koşar. Motor sürümü **v3.0** (eski tekrarlar izlenemez).
+- `result.ships[k]` = filo gemisi k (bırakma sırası yok). Savunan: `garrisons` sırası.
+- Üs belgesi: `defence.formation`. Surlar: savaşta yok sayılır; dükkândan kalkar; var olanlar üs görüntüsünden ve
+  belgeden düşer (v2 canlı değil).
+
+## 5. Fazlar (her biri testli; kriterler test olur)
+
+| Faz | İş | Ölçüt |
+|---|---|---|
+| M1 | Kurallar: roller tablosu, meydan geometrisi, dizilişler, hareket + ayrışma, aşama 1 davranışları ve özel güçler, aşama 2 düz uçuş + emir + yer tutma, aşama geçişi, sursuz kurulum | Ayrışma: her an çakışan gövde ≤ %3; meydan 10–40 sn'de biter; aynı filoda diziliş eşleşme tablosu tek renk değil; Kalkan alanında dost ateşinin ≥ %60'ı Kalkan'a; emirli gemiler emir binasına gider; aynı tohum aynı karma; 3 dk savaş sunucuda < 1 sn |
+| M2 | Sunucu: scout/commit/checkpoint/finish/resolve, şemalar, v3.0, `defence.formation` | API testleri; kötü PLAN reddi (eksik/fazla gemi, alan dışı) |
+| M3 | İstemci: alıştırma baskını önce (sunucusuz), sonra canlı baskın ve tekrar: yan seçimi, diziliş ekranı, meydan kamerası (filoları kadrajlar), emir dokunuşları, aşama geçiş sözü, havan/kuyu/darbe/taunt/görünmezlik efektleri, hasar sayıları | 350 px'te kayıt: hatlar buluşuyor, kimse iç içe değil; S22'de 50+ fps |
+| M4 | Ordu ekranında savunma dizilişi; surların kaldırılması; meydanlardan kayaların temizlenmesi | Görsel kontrol |
+| M5 | Bench + oyun: süre, denge sapması, owner playtest | Rapor |
+
+## 6. Defter (her adımda güncellenir)
+
+- 2026-12-06: lab ölçümü (§1). Bizim gemi değerleri (L1): Sürü 225 can/45 hasar (5 dron), Nişancı 22/8, Kalkan
+  400/12, Bombacı 75/50, Avcı 120/24, Tamir 500/36 onarım, Muhafız 680/12, Suikastçı 270/60, Mızrakçı 175/78,
+  Girdap 750/94, EMP 750/94.
