@@ -1,5 +1,5 @@
 import { assertBaseRaid, assertRocketHome } from './v2/raidRules.js';
-import { scheduleRaidApproachPush } from './v2/raidPush.js';
+import { scheduleRaidOrbitPushes } from './v2/raidPush.js';
 import { bodyLocation } from './unitLocation.js';
 import { dispatchProvenance } from './commandOrigin.js';
 import { and, eq, gt, sql } from 'drizzle-orm';
@@ -583,10 +583,9 @@ export async function launchAttack(
       resolveAt,
     });
     if (onBase) {
-      await scheduleRaidApproachPush(tx, {
+      await scheduleRaidOrbitPushes(tx, {
         seasonId: origin.seasonId,
         missionId: mission!.id,
-        departAt: origin.now,
         arriveAt,
       });
     }

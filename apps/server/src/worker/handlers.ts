@@ -1,6 +1,6 @@
 import { landOnBase } from '../services/v2/homecoming.js';
 import { openOrbit } from '../services/v2/raids.js';
-import { RAID_APPROACH_PAYLOAD_KIND, sendRaidApproachPush } from '../services/v2/raidPush.js';
+import { RAID_APPROACH_PAYLOAD_KIND, RAID_ORBIT_LAST_KIND, RAID_ORBIT_READY_KIND, sendRaidApproachPush, sendRaidOrbitPush } from '../services/v2/raidPush.js';
 import { settleBaseAt } from '../services/v2/base.js';
 import { z } from 'zod';
 import { MOON_LOCATION, PLANET_LOCATION } from '../services/unitLocation.js';
@@ -3400,6 +3400,10 @@ export const HANDLERS: Partial<Record<EventRow['kind'], Handler>> = {
     if (!event.refId) throw new Error('base_due without a world');
     if (event.payload?.kind === RAID_APPROACH_PAYLOAD_KIND) {
       await sendRaidApproachPush(db, clock, event.refId);
+      return;
+    }
+    if (event.payload?.kind === RAID_ORBIT_READY_KIND || event.payload?.kind === RAID_ORBIT_LAST_KIND) {
+      await sendRaidOrbitPush(db, clock, event.payload.kind, event.refId);
       return;
     }
     await settleBaseAt(db, event.refId, clock);

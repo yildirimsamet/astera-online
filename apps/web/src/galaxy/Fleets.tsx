@@ -119,10 +119,13 @@ import {
   type ShipLod,
 } from './formationHullInstances.js';
 
+import { rocketPlace, rocketSlot } from './cargoRocket.js';
+
 export { threadKey } from './threadKey.js';
 
-/** The commander ship's model pack loads only when a fleet it escorts is in the air (Y9). */
+/** The commander ship's model pack loads only when a fleet it escorts is in the air (Y9); the cargo rocket's, when a raid is. */
 const EscortShipModel = lazy(() => import('./EscortShip.js'));
+const CargoRocketModel = lazy(() => import('./CargoRocket.js'));
 
 /**
  * Things moving between the worlds.
@@ -147,8 +150,11 @@ export function OwnFleets({
   nodes,
   focusedKey,
   onSelect,
+  cargoRocket = false,
 }: {
   appearance?: Contact['appearance'];
+  /** A v2 (base) season: its raids carry the cargo rocket, drawn behind the ships. */
+  cargoRocket?: boolean;
   pending: readonly PendingThread[];
   /**
    * The worlds, so a leg can find the one it ends at.
@@ -176,6 +182,7 @@ export function OwnFleets({
             thread={thread}
             appearance={thread.kind === 'incoming' ? undefined : appearance}
             nodes={nodes}
+            cargoRocket={cargoRocket}
             focused={key === focusedKey}
             onSelect={() => {
               onSelect(key);
@@ -882,8 +889,10 @@ function Flight({
   nodes,
   focused,
   onSelect,
+  cargoRocket,
 }: {
   appearance?: Contact['appearance'];
+  cargoRocket: boolean;
   /** The same key focus uses. Stable across refetches, so a volley does not re-roll. */
   id: string;
   thread: PendingThread;
@@ -986,6 +995,8 @@ function Flight({
   /** Sized by the largest drawn hull, so capital craft cannot overlap a Dart grid. */
   const formation = useMemo(() => markers ? towing : formationLayout(null, style.scale), [markers, towing, style.scale]);
   const slots = formation.slots;
+  const place = rocketPlace(thread, cargoRocket);
+  const rocketAt = place ? rocketSlot(place, formation, style.scale, thread.admiral !== undefined && markers !== null) : null;
   const formationScale = formation.scale;
 
   // Over a base (v2 G5) the fleet waits in orbit for its commander; the battle is fought on its own screen.
@@ -1138,6 +1149,8 @@ function Flight({
         {thread.admiral && markers && <Suspense fallback={null}>
           <EscortShipModel escort={thread.admiral} at={escortSlot(formation, style.scale)} length={ESCORT_LENGTH * style.scale} onPointerUp={pickFleet} />
         </Suspense>}
+
+        {rocketAt && !cloaked && <Suspense fallback={null}><CargoRocketModel at={rocketAt} base={style.scale} /></Suspense>}
 
         <Suspense fallback={null}>
           {markers ? (

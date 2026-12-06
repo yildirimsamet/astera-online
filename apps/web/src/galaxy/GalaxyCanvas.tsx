@@ -255,6 +255,8 @@ const WIDE_TILT = Math.hypot(1.15, 1.75);
 const WHOLE_DISC_DISTANCE = DISC_RADIUS * WIDE_TILT;
 
 export interface GalaxyCanvasProps {
+  /** A v2 (base) season: its raids fly the cargo rocket with the fleet, and home alone when the ships are lost. */
+  cargoRocket?: boolean;
   /** Aboard a colony ship: its own small galaxy, with the main one hung in the sky (plan §5.7). */
   /** The view past the zoom limit. Absent where a script holds the camera. */
   universe?: { view: UniverseView | undefined; open: boolean; onLimit: (at: boolean) => void; onOpen: () => void; onClose: () => void; words?: UniverseWords };
@@ -456,6 +458,7 @@ const JumpWatch = lazy(() => import('./JumpWatch.js').then(module => ({ default:
 const NO_CLAN_ALARMS: readonly ActiveClanAlarm[] = [];
 
 export function GalaxyCanvas({
+  cargoRocket,
   universe,
   watched,
   flight,
@@ -1223,6 +1226,7 @@ export function GalaxyCanvas({
           appearance={cosmeticAppearance}
           pending={pending}
           nodes={nodes}
+          cargoRocket={cargoRocket === true}
           focusedKey={focus?.kind === 'thread' ? focus.key : null}
           onSelect={(key) => {
             onFocus({ kind: 'thread', key });

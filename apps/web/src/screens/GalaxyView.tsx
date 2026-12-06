@@ -21,7 +21,7 @@ import { useRadarLessonContact } from '../starter/director/useRadarLesson.js';
 import { bottomSurface, selectionGone } from '../starter/bottomSurface.js';
 import { applyCosmeticTrial, type CosmeticTrial } from '../galaxy/cosmeticTrial.js';
 import { CosmeticTrialBar } from './CosmeticTrialBar.js';
-import { cosmeticById, isScenarioActive, planetSkinStatus, type CosmeticId } from '@astera/rules';
+import { baseApplies, cosmeticById, isScenarioActive, planetSkinStatus, type CosmeticId } from '@astera/rules';
 import { SilentSpaceNotice } from '../shell/SilentSpaceNotice.js';
 import { useReturnStatus, useApplyToReturn } from '../api/returnQueries.js';
 import { useRequest } from '../lib/useRequest.js';
@@ -1661,6 +1661,7 @@ export function GalaxyView({
     <SeasonLockProvider locked={season.data?.status === 'frozen'} vacation={Boolean(planet.data?.vacationUntil && planet.data.vacationUntil.getTime() > now)}>
     <div data-galaxy-view="" className="absolute inset-0 overflow-hidden">
       <GalaxyCanvas
+        cargoRocket={baseApplies(season.data?.rulesetVersion ?? 0)}
         universe={{ view: universe, open: universeOpen, onLimit: reachUniverseLimit, onOpen: openUniverse, onClose: closeUniverse }}
         watched={watched}
         {...(ship && jump?.inGame && jump.stage === 'flight' && jump.world ? { flight: { jump, world: jump.world } } : {})}
