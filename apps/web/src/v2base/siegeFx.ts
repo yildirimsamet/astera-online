@@ -63,10 +63,16 @@ export const SIEGE_FX_SHEET = '/assets/v2base/siege-fx.webp';
 export const SHIP_H = 2.3;
 /** How long a dropped ship takes to come down. */
 export const LANDING_S = 0.42;
+/**
+ * Colour where it is needed (owner 2026-12-06, GF-15 / UI-13): our fire is one cold tone, theirs one warm tone; only
+ * a heal (green) and a hold on the enemy (violet) say something else. The type is read from the shot's shape.
+ */
+const OURS = '#8fd6ff';
+const HEAL = '#62f0a0';
+const CONTROL = '#b48cff';
 const COLD: Readonly<Record<ShipType, string>> = {
-  SWARM: '#4fd8ff', SNIPER: '#b8ff5a', SHIELD: '#3f9dff', BOMBER: '#ffb34a', HUNTER: '#ffcf5c', REPAIR: '#62f0a0', GUARDIAN: '#5ce0c8', ASSASSIN: '#ff5a96', LANCER: '#a49eff', VORTEX: '#b06bff', EMP: '#7df0ff',
+  SWARM: OURS, SNIPER: OURS, SHIELD: OURS, BOMBER: OURS, HUNTER: OURS, REPAIR: HEAL, GUARDIAN: OURS, ASSASSIN: OURS, LANCER: OURS, VORTEX: CONTROL, EMP: CONTROL,
 };
-const WARM: Readonly<Record<string, string>> = { BASTION: '#ff9a3c', HARPOON: '#ffd48a', MORTAR: '#ff7a2c', THORN: '#ff5a4a', ARC_PYLON: '#ffe27a' };
 const HOSTILE = '#ff8a5a';
 /** Room a ship takes, so its blast fits it. */
 // Twice the old size, as the hulls were doubled (owner 2026-12-05); a Swarm's drones half again.
@@ -204,10 +210,10 @@ function strikeMotes(by: ShipType, middle: At, b: At, color: string, nose?: At, 
       mote('SPIKES', b, { color, delay: 0.18, life: 0.2, size: [0.6, 1.0], turn, fade: [0, 0.4] }),
       ...hit(b, 0.75, 0.18, turn),
     ];
+    // A lance of plasma, thicker and slower to fade than the Sniper's hair-thin rail: the shape tells them apart.
     case 'LANCER': return [
       muzzle(a, b, blast, color, 0),
-      mote('RAIL', a, { to: b, color, life: 0.28, size: [0.5, 0.1], reach: 'BEAM', play: false, fade: [0, 0.7] }),
-      mote('LINE', a, { to: b, color: '#ffffff', life: 0.12, size: [0.14, 0.06], reach: 'BEAM', play: false, fade: [0, 0.5] }),
+      mote('PLASMA', a, { to: b, color, glow: 0.5, life: 0.26, size: [0.3, 0.16], reach: 'BEAM', play: false, fade: [0.1, 0.5] }),
       ...hit(b, 1.5, 0, turn),
     ];
     case 'REPAIR': return [spark(b, color, 0.8, 0, turn)];
@@ -216,7 +222,7 @@ function strikeMotes(by: ShipType, middle: At, b: At, color: string, nose?: At, 
 
 /** A gun's shot, from its muzzle to the ship it is after. */
 function shot(by: string | undefined, a: At, b: At): Mote[] {
-  const color = WARM[by ?? ''] ?? HOSTILE;
+  const color = HOSTILE;
   const turn = turnOf(b[0], b[1]);
   switch (by) {
     case 'HARPOON': return [

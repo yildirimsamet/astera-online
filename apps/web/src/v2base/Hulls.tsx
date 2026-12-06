@@ -29,8 +29,11 @@ const SKY = 1.6;
 const FOE_BODY = new THREE.Color(1.06, 0.86, 0.83);
 const OWN_BODY = new THREE.Color(1, 1, 1);
 /** The rim: this many device pixels outside the hull, this bright (additive, as the galaxy's). */
-const RIM_PX = 1.4;
-const RIM_ALPHA = 0.62;
+// Thinner and dimmer (owner 2026-12-06): it says whose ship, it does not shout over the battle.
+const RIM_PX = 1.0;
+const RIM_ALPHA = 0.42;
+/** In battle the paint keeps this much of its colour (GF-15): the team reads from the rim, the type from the shape. */
+const BATTLE_PAINT = 0.55;
 export const ORDER = 5;
 /** A hit hull flashes white-hot and its rim goes red, for a sixth of a second. */
 const HIT_RIM = new THREE.Color('#ff4a3a');
@@ -114,11 +117,19 @@ export function Hulls({ ref, lift = SHIP_H, scale = 1, largest = Infinity, neare
         skin.emissive = new THREE.Color(0.14, 0.14, 0.14);
       }
       configureOpaqueTransparentBody(skin);
-      if (nearer !== 0) {
+      if (nearer !== 0 || flying) {
         skin.onBeforeCompile = (shader) => {
-          shader.uniforms.uNearer = { value: nearer };
-          shader.vertexShader = `uniform float uNearer;\n${shader.vertexShader}`.replace('#include <project_vertex>',
-            '#include <project_vertex>\nmvPosition.z += uNearer;\ngl_Position = projectionMatrix * mvPosition;');
+          if (nearer !== 0) {
+            shader.uniforms.uNearer = { value: nearer };
+            shader.vertexShader = `uniform float uNearer;\n${shader.vertexShader}`.replace('#include <project_vertex>',
+              '#include <project_vertex>\nmvPosition.z += uNearer;\ngl_Position = projectionMatrix * mvPosition;');
+          }
+          if (flying) {
+            const grey = (v: string) => `${v} = mix(vec3(dot(${v}, vec3(0.299, 0.587, 0.114))), ${v}, ${BATTLE_PAINT.toFixed(2)});`;
+            shader.fragmentShader = shader.fragmentShader
+              .replace('#include <map_fragment>', `#include <map_fragment>\n${grey('diffuseColor.rgb')}`)
+              .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${grey('totalEmissiveRadiance')}`);
+          }
         };
       }
       const make = (m: THREE.Material, order: number) => {

@@ -9,15 +9,17 @@ import { deployShip, stepSiege, surrender } from './units.js';
 /**
  * A RAID IN TWO PHASES (owner 2026-12-06, docs/meydan-kusatma-plani-2026-12-06.md §2). The attacker picks a side of
  * the base and lines its fleet up on the field outside it; the defender's home fleet meets it there in its saved
- * formation. Whoever is left of the attacker flies in over that edge (`ENTRY_TICKS`) and the siege begins: no walls,
+ * formation. Whoever is left of the attacker goes on from where it stands, in its line, over that edge (`ENTRY`) and
+ * the siege begins: no walls,
  * no hangars opening, the towers and traps as before, and ships go for the building their commander points at.
  * One clock runs through all of it (`tick`), three minutes at most; the siege's own tick is the same clock.
  */
 export type BaseSide = 'N' | 'E' | 'S' | 'W';
 export const BASE_SIDES = ['N', 'E', 'S', 'W'] as const satisfies readonly BaseSide[];
-/** How far off the base's edge the field begins; how long the flight in takes. */
+/** How far off the base's edge the field begins. */
 export const FIELD_GAP = 4;
-export const ENTRY_TICKS = 2 * 30;
+/** The advance on the base: tiles a second, so the eye follows it (owner 2026-12-06), and its shortest and longest. */
+export const ENTRY = { speed: 8, minTicks: 30, maxTicks: 150 } as const;
 
 export interface BattlePlan { side: BaseSide; places: readonly FieldPlace[] }
 /** Fleet ships (by their place in the fleet) told to strike a building (its layout id) from `tick` on. */
@@ -32,6 +34,8 @@ export interface BattleState {
   /** The siege, waiting until `siegeAt` (−1 until the field is decided). */
   siege: SiegeState;
   siegeAt: number;
+  /** When the advance on the base began (−1 before). */
+  entryAt: number;
   /** Where each fleet ship stood when the field ended (world tiles) and where it comes in (NaN: lost there). */
   entries: { fromX: number; fromY: number; x: number; y: number }[];
   orders: OrderCommand[];
@@ -65,10 +69,13 @@ export function onBattleGround(side: BaseSide, x: number, y: number): boolean {
   return (x >= 0 && y >= 0 && x < size && y < size) || onField(worldToField(side, x, y));
 }
 
-/** Where a ship that stood at field (x, y) comes in: inside the edge strip, the front of the line deepest. */
-function entryOf(side: BaseSide, x: number, y: number): { x: number; y: number } {
-  // 2.6 tiles in for the front line, 1 for the back: the formation keeps its order as it crosses the edge.
-  const inside = Math.min(2.6, Math.max(1, 2.6 - (y - (MEYDAN.depth - MEYDAN.deploy)) * 0.16));
+/**
+ * Where a ship that stood at field (x, y) comes in: inside the edge strip, the front of the line deepest. `front` is
+ * the field depth of the fleet's foremost ship and `per` how much inside depth a tile of field depth keeps.
+ */
+function entryOf(side: BaseSide, x: number, y: number, front: number, per: number): { x: number; y: number } {
+  // 2.6 tiles in for the foremost, 1 at the least: the line keeps its order and its depth, squeezed into the strip.
+  const inside = Math.min(2.6, Math.max(1, 2.6 - (y - front) * per));
   const s = { x: Math.min(size - 1, Math.max(1, (size - MEYDAN.width) / 2 + x)), y: size - inside };
   switch (side) {
     case 'S': return s;
@@ -101,7 +108,7 @@ export function createBattle(input: {
   });
   return {
     seed: input.seed, side: input.plan.side, fleet: input.fleet, held: input.held, tick: 0, phase: 'FIELD', field, siege,
-    siegeAt: -1, entries: [], orders: [], capsules: [], surrendered: false, finished: false,
+    siegeAt: -1, entryAt: -1, entries: [], orders: [], capsules: [], surrendered: false, finished: false,
   };
 }
 
@@ -133,18 +140,26 @@ export function surrenderBattle(state: BattleState): void {
 /** The field is decided: who lives flies in; a fleet with nobody left ends the raid there. */
 function leaveField(state: BattleState): void {
   const bodies = state.field.ships.filter((u) => u.team === 'ATTACK');
-  state.entries = state.fleet.map((_, k) => {
+  const leads = state.fleet.map((_, k) => {
     const mine = bodies.filter((u) => u.fleetIdx === k);
-    const lead = mine.find((u) => u.alive) ?? mine[0]!;
+    return { lead: mine.find((u) => u.alive) ?? mine[0]!, alive: mine.some((u) => u.alive) };
+  });
+  const depths = leads.filter((l) => l.alive).map((l) => l.lead.y);
+  const front = Math.min(...depths), span = Math.max(...depths) - front;
+  const per = span > 0 ? Math.min(0.35, 1.6 / span) : 0;
+  state.entries = leads.map(({ lead, alive }) => {
     const from = fieldToWorld(state.side, lead.x, lead.y);
-    if (!mine.some((u) => u.alive)) return { fromX: from.x, fromY: from.y, x: Number.NaN, y: Number.NaN };
-    const to = entryOf(state.side, lead.x, lead.y);
+    if (!alive) return { fromX: from.x, fromY: from.y, x: Number.NaN, y: Number.NaN };
+    const to = entryOf(state.side, lead.x, lead.y, front, per);
     return { fromX: from.x, fromY: from.y, x: to.x, y: to.y };
   });
   // Beaten there, or the battle's three minutes ran out on the field.
   if (!bodies.some((u) => u.alive) || state.field.winner === null) { state.finished = true; return; }
+  // As long as the furthest ship needs at the advance's speed.
+  const far = Math.max(...state.entries.filter((e) => Number.isFinite(e.x)).map((e) => Math.hypot(e.x - e.fromX, e.y - e.fromY)));
   state.phase = 'ENTRY';
-  state.siegeAt = state.tick + ENTRY_TICKS;
+  state.entryAt = state.tick;
+  state.siegeAt = state.tick + Math.min(ENTRY.maxTicks, Math.max(ENTRY.minTicks, Math.ceil((far / ENTRY.speed) * 30)));
 }
 
 /** Into the siege: every fleet ship takes its drop number (its place in the fleet), its bodies as the field left them. */

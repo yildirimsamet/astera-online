@@ -181,13 +181,13 @@ describe('v2 raids fly the galaxy', () => {
     expect((await other.call('POST', `/api/v2/raids/${theirs!.id}/scout`)).statusCode).toBe(200);
     expect((await atk.call('POST', `/api/v2/raids/${mine!.id}/scout`)).json()).toMatchObject({ error: 'TARGET_BUSY' });
     expect((await raids(atk))[0]).toMatchObject({ status: 'ORBIT_READY', busy: true });
-    // The other scouts, drops nothing, and 45 s later is turned home. Atk's clock stood still meanwhile.
-    t.later(45 * SEC);
+    // The other scouts, drops nothing, and 105 s later is turned home. Atk's clock stood still meanwhile.
+    t.later(105 * SEC);
     await t.tick();
     expect((await raids(other))).toEqual([]);
     const waiting = (await raids(atk))[0]!;
     expect(waiting).toMatchObject({ status: 'ORBIT_READY', busy: false });
-    expect(Date.parse(waiting.orbitExpiresAt) - Date.parse(mine!.orbitExpiresAt)).toBe(45 * SEC);
+    expect(Date.parse(waiting.orbitExpiresAt) - Date.parse(mine!.orbitExpiresAt)).toBe(105 * SEC);
     expect((await atk.call('POST', `/api/v2/raids/${mine!.id}/scout`)).statusCode).toBe(200);
   });
 

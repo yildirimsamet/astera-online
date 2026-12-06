@@ -17,7 +17,7 @@ const MIXED = fleetOf({ SHIELD: 3, SWARM: 3, SNIPER: 6, BOMBER: 3, HUNTER: 3, RE
 function field(attack: FleetShip[], defence: FleetShip[], a: Formation = 'STANDARD', d: Formation = 'STANDARD', seed = 7): FieldState {
   return createField({ seed, attack: { fleet: attack, places: formationPlaces(attack, a, 'ATTACK') }, defence: { fleet: defence, formation: d } });
 }
-function run(s: FieldState, seconds = MEYDAN.maxSeconds): FieldState {
+function run(s: FieldState, seconds: number = MEYDAN.maxSeconds): FieldState {
   for (let i = 0; i < seconds * 30 && !s.finished; i++) stepField(s);
   return s;
 }

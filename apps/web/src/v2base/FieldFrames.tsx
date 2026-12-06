@@ -12,8 +12,8 @@ const HALF = GRID.size / 2;
 const DASH = 0.9;
 const GAP = 0.55;
 const LOOK: Readonly<Record<FieldFrame['kind'], { width: number; color: string; opacity: number }>> = {
-  CHOSEN: { width: 0.12, color: '#5fd0ff', opacity: 0.38 },
-  STRIP: { width: 0.16, color: '#5fd0ff', opacity: 0.75 },
+  CHOSEN: { width: 0.12, color: '#5fd0ff', opacity: 0.3 },
+  STRIP: { width: 0.14, color: '#5fd0ff', opacity: 0.55 },
   OTHER: { width: 0.1, color: '#c9d6e3', opacity: 0.3 },
 };
 

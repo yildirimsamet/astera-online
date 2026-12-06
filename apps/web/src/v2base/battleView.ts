@@ -1,4 +1,5 @@
-import { BASE_SIDES, MEYDAN, TAUNT_RADIUS, createField, fieldToWorld, type BattleState, type FieldEvent, type FieldShip, type SiegeZone } from '@astera/rules/siege2d';
+import { GRID } from '@astera/rules/base2d';
+import { BASE_SIDES, FIELD_GAP, MEYDAN, TAUNT_RADIUS, createField, fieldToWorld, type BattleState, type FieldEvent, type FieldShip, type SiegeZone } from '@astera/rules/siege2d';
 import { shipsAt, type LiveRaid } from './liveRaid.js';
 import { unitSprites, type SiegeMoment, type UnitSprite } from './siegeView.js';
 
@@ -66,6 +67,9 @@ export function fieldMoments(b: BattleState, events: readonly FieldEvent[]): Sie
 }
 
 /** Each side's strength now: the fleets' hulls (on the field, then in the base) and the base's standing defences. */
+/** Field depths the camera looks at: the line-up's strip, and the base's near half as the fleet advances on it. */
+export const LOOK_DEEP = { lineUp: MEYDAN.depth - MEYDAN.deploy, advance: -(FIELD_GAP + GRID.size / 4) } as const;
+
 export function battleForce(b: BattleState): { ours: number; theirs: number } {
   let ours = 0, theirs = 0;
   if (b.phase === 'SIEGE') { for (const u of b.siege.units) if (u.alive && u.team === 'ATTACK') ours += u.hp; }
@@ -106,21 +110,21 @@ const frameOf = (side: Parameters<typeof fieldToWorld>[0], kind: FieldFrame['kin
   ({ kind, corners: [[0, y0], [MEYDAN.width, y0], [MEYDAN.width, y1], [0, y1]].map(([x, y]) => fieldToWorld(side, x!, y!)) });
 
 /** What stage the fields are drawn for: lining up, the fleets fighting, or the siege. */
-export type FrameStage = 'PLAN' | 'FIELD' | 'SIEGE';
+export type FrameStage = 'SIDE' | 'PLAN' | 'FIELD' | 'SIEGE';
 export function frameStage(live: LiveRaid): FrameStage {
-  return !live.battle ? 'PLAN' : live.battle.phase === 'SIEGE' ? 'SIEGE' : 'FIELD';
+  return !live.battle ? (live.step === 'SIDE' ? 'SIDE' : 'PLAN') : live.battle.phase === 'SIEGE' ? 'SIEGE' : 'FIELD';
 }
 
-/** Lining up: all four fields and my strip; on the field: that field only; in the siege: none. */
+/** Choosing the side: all four fields; lining up: that field and my strip; on the field: that field; siege: none. */
 export function fieldFrames(live: LiveRaid): FieldFrame[] {
   return framesFor(live.battle?.side ?? live.side, frameStage(live));
 }
 export function framesFor(side: Parameters<typeof fieldToWorld>[0], stage: FrameStage): FieldFrame[] {
   if (stage === 'SIEGE') return [];
   if (stage === 'FIELD') return [frameOf(side, 'CHOSEN', 0, MEYDAN.depth)];
+  if (stage === 'PLAN') return [frameOf(side, 'CHOSEN', 0, MEYDAN.depth), frameOf(side, 'STRIP', MEYDAN.depth - MEYDAN.deploy, MEYDAN.depth)];
   return [
     frameOf(side, 'CHOSEN', 0, MEYDAN.depth),
-    frameOf(side, 'STRIP', MEYDAN.depth - MEYDAN.deploy, MEYDAN.depth),
     ...BASE_SIDES.filter((other) => other !== side).map((other) => frameOf(other, 'OTHER', 0, MEYDAN.depth)),
   ];
 }

@@ -149,3 +149,16 @@ Akış farkları ve kararlar:
 - Meydandan kuşatmaya geçiş: tüm filo 2 sn'de üs kenarında 1,6 karoluk şeride sıkışıyordu (ışınlanma hissi + kuşatma
   yığınının bir kaynağı). → Filo durduğu yerden, dizilişini koruyarak görünür hızla üsse ilerler; kenarın içinde
   derinliğini korur. İlerlerken verilen emir kuşatma başlayınca uygulanır.
+
+Uygulandı (2026-12-07):
+- Keşif iki adım: `LiveRaid.step` 'SIDE' | 'FORM', `confirmSide`, `scoutLeft` (60 + 30 sn, sıfırda kendiliğinden geçer).
+  Yön adımında kamera üssün üstünde, yön çipleri + "Bu yönden"; diziliş adımında yön kilitli, çerçevede yalnız seçili
+  meydan + şerit. Sunucu `SCOUT_MS` 105 sn. Antrenman aynı iki adım, süresiz.
+- İlerleyiş: `ENTRY = { speed: 8 karo/sn, 1–5 sn }`, `entryAt`; filo dizilişini ve derinliğini koruyarak (sıra bozulmaz,
+  yana kaymaz) kenarın 1–2,6 karo içine girer. İlerlerken bir yapıya dokunmak emir verir (kuşatma başlayınca uygulanır).
+  Kamera ilerleyişte üssün yakın yarısına bakar (`LOOK_DEEP.advance`): filo ve üs aynı kadrajda.
+- Renk (GF-15, UI-13): atışlar bizde tek buz mavisi, onlarda tek turuncu-kırmızı; yalnız onarım yeşil, kontrol (Vortex,
+  EMP) mor. Tür atışın şeklinden okunur (Lancer artık ince plazma mızrağı, Sniper kıl inceliğinde ray). Savaşta gövde
+  boyası %55 doygunluk; rim 1,0 px, %42 parlaklık (galaksi roketi ve park filosu da aynı ince rimi alır). Kalkan halkası
+  %40, meydan çerçeveleri sönük.
+- Açık: kuşatmada kalabalık (`roomOf`), M4 (savunma diziliş seçici), M5 (ölçüm + playtest).

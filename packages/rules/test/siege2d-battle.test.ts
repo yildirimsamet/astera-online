@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  BASE_SIDES, ENTRY_TICKS, MEYDAN, SIEGE, battleResult, queueBattleCapsules, createBattle, fieldToWorld, formationPlaces, orderShips,
+  BASE_SIDES, MEYDAN, SIEGE, battleResult, queueBattleCapsules, createBattle, fieldToWorld, formationPlaces, orderShips,
   runBattle, sampleKm5Base, sampleKm5Garrisons, sampleShips, stepBattle, surrenderBattle, validateBattle, validatePlan,
   type BaseSide, type BattleState, type FleetShip, type SiegeLayoutItem,
 } from '../src/siege2d/index.js';
@@ -51,7 +51,7 @@ describe('the two phases', () => {
       const b = battle({ side });
       expect(b.field.finished || (stepBattle(b), b.field.finished)).toBe(true);
       runTo(b, 'SIEGE');
-      expect(b.siegeAt).toBeLessThanOrEqual(ENTRY_TICKS + 2);
+      expect(b.entryAt).toBeLessThanOrEqual(2);
       const near = (x: number, y: number) => (side === 'S' ? SIEGE.size - y : side === 'N' ? y : side === 'E' ? SIEGE.size - x : x);
       for (const u of b.siege.units.filter((u) => u.alive)) expect(near(u.x, u.y)).toBeLessThanOrEqual(3.5);
     }
@@ -86,6 +86,31 @@ describe('the two phases', () => {
     surrenderBattle(b);
     stepBattle(b);
     expect(b.finished).toBe(true);
+  });
+});
+
+describe('the advance on the base (owner 2026-12-06: the fleet goes on from where it stands)', () => {
+  const alive = (b: BattleState) => b.entries.filter((e) => Number.isFinite(e.x));
+  it('keeps its line: nobody overtakes, nobody slides sideways', () => {
+    const b = runTo(battle({ held: sampleKm5Garrisons() }), 'ENTRY');
+    const es = alive(b);
+    expect(es.length).toBeGreaterThan(1);
+    for (const e of es) expect(e.x).toBeCloseTo(Math.min(SIEGE.size - 1, Math.max(1, e.fromX)), 6);
+    for (const a of es) for (const c of es) if (a.fromY < c.fromY - 0.01) expect(a.y).toBeLessThanOrEqual(c.y + 1e-6);
+    // Its depth stays too: a ship a tile behind another still comes in behind it.
+    for (const a of es) for (const c of es) if (a.fromY < c.fromY - 1) expect(a.y).toBeLessThan(c.y);
+  });
+  it('flies at a speed the eye follows, so a fleet further out takes longer', () => {
+    const at = (y: number) => {
+      const fleet = sampleShips('SWARM', 1, 4);
+      const b = createBattle({ layout: sampleKm5Base(), seed: 2, fleet, plan: { side: 'S', places: fleet.map((_, i) => ({ x: 18 + i * 3, y })) }, held: [], formation: 'STANDARD' });
+      runTo(b, 'ENTRY');
+      const seconds = (b.siegeAt - b.entryAt) / 30;
+      for (const e of alive(b)) expect(Math.hypot(e.x - e.fromX, e.y - e.fromY) / seconds).toBeLessThanOrEqual(9);
+      expect(seconds).toBeGreaterThanOrEqual(1);
+      return seconds;
+    };
+    expect(at(MEYDAN.depth - 1)).toBeGreaterThan(at(MEYDAN.depth - MEYDAN.deploy + 1));
   });
 });
 

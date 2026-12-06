@@ -23,7 +23,7 @@ describe('v2 battle effects', () => {
     for (const l of looks) expect(l).not.toBe('');
   });
 
-  it('each fires in its own colour, from its nose, and its hit is built of several layers as it lands (H5, H6)', () => {
+  it('fires from its nose in our colour, and its hit is built of several layers as it lands (H5, H6; owner 2026-12-06 GF-15)', () => {
     const colours = new Set<string>();
     for (const by of SHIP_TYPES.filter((t) => t !== 'REPAIR')) {
       const motes = motesOf(moment({ by }), none);
@@ -41,7 +41,16 @@ describe('v2 battle effects', () => {
       for (const hit of hits) expect(hit.delay, by).toBeGreaterThanOrEqual(Math.min(lands, 0.3) - 0.2);
       expect(motes.length, by).toBeLessThanOrEqual(14);
     }
-    expect(colours.size).toBe(SHIP_TYPES.length - 1);
+    // Gerekli yerde gerekli renk (owner 2026-12-06): one tone says "ours", violet says control; never a rainbow.
+    expect(colours.size).toBe(2);
+    const control = motesOf(moment({ by: 'EMP' }), none).find((m) => m.to[0] === 13 && m.from[0] !== 13)!.color;
+    expect(motesOf(moment({ by: 'VORTEX' }), none).find((m) => m.to[0] === 13 && m.from[0] !== 13)!.color).toBe(control);
+    const ours = motesOf(moment({ by: 'SNIPER' }), none).find((m) => m.to[0] === 13 && m.from[0] !== 13)!.color;
+    expect(new Set(['SWARM', 'BOMBER', 'HUNTER', 'ASSASSIN', 'LANCER'].map((by) => motesOf(moment({ by }), none).find((m) => m.to[0] === 13 && m.from[0] !== 13)!.color))).toEqual(new Set([ours]));
+    // Theirs all one warm tone, whatever fires it (the mortar's shell is a dark iron body, not a light).
+    const theirs = new Set(DEFENSES.filter((by) => by !== 'MORTAR').flatMap((by) => motesOf(moment({ kind: 'SHOT', by, id: 'g' }), none)
+      .filter((m) => m.to[0] === 13 && m.from[0] !== 13).map((m) => m.color)));
+    expect(theirs.size, [...theirs].join(' ')).toBe(1);
   });
 
   it('a ship flies clear over the walls, and one lost comes down burning (H6, H7)', () => {

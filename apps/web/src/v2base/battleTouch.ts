@@ -2,10 +2,10 @@ import { BASE_SIDES, MEYDAN, bodyRadius, fieldToWorld, worldToField, type BaseSi
 import { chooseShips, chooseSide, fleetIdxOf, orderAt, shipsAt, throwAt, type LiveRaid, type ThrowAnswer } from './liveRaid.js';
 
 /**
- * A FINGER ON THE BATTLE (meydan plan 2026-12-06), in base tiles. Scouting: a tap on another side's field moves the
- * attack there, and a ship of the fleet is gripped to drag it to another place in its strip. Fighting: a chosen
- * capsule goes where the finger lands, a tap on one of my ships chooses it, and in the siege a tap on a building
- * sends the chosen ships at it.
+ * A FINGER ON THE BATTLE (meydan plan 2026-12-06), in base tiles. Choosing the side, a tap on another side's field
+ * moves the attack there; lining up, a ship of the fleet is gripped to drag it to another place in its strip. Fighting: a chosen
+ * capsule goes where the finger lands, a tap on one of my ships chooses it, and once the fleet advances on the base
+ * a tap on a building sends the chosen ships at it.
  */
 export type TapAnswer =
   | { did: 'SIDE' | 'CHOSEN' | 'ORDER' | 'CAPSULE' }
@@ -25,7 +25,7 @@ export function sideAt(x: number, y: number): BaseSide | null {
 
 /** Scouting: the fleet place whose ship lies under the finger on the chosen field, or none. */
 export function gripShip(s: LiveRaid, x: number, y: number): number | null {
-  if (s.phase !== 'SCOUT') return null;
+  if (s.phase !== 'SCOUT' || s.step !== 'FORM') return null;
   let best: number | null = null;
   let bestGap = Infinity;
   s.places.forEach((p, k) => {
@@ -42,7 +42,7 @@ export const onChosenField = (s: LiveRaid, x: number, y: number): { x: number; y
 export function tapBattle(s: LiveRaid, x: number, y: number): TapAnswer {
   if (s.phase === 'SCOUT') {
     const side = sideAt(x, y);
-    if (side && side !== s.side) { chooseSide(s, side); return { did: 'SIDE' }; }
+    if (s.step === 'SIDE' && side && side !== s.side) { chooseSide(s, side); return { did: 'SIDE' }; }
     return { did: 'NONE', why: null };
   }
   const b = s.battle;
@@ -63,7 +63,8 @@ export function tapBattle(s: LiveRaid, x: number, y: number): TapAnswer {
     if (gap <= 0 && gap < near) { mine = k; near = gap; }
   }
   if (mine !== null) { chooseShips(s, [mine]); return { did: 'CHOSEN' }; }
-  if (b.phase !== 'SIEGE') return { did: 'NONE', why: null };
+  // On the field there is nothing to point at; from the advance on, the buildings.
+  if (b.phase === 'FIELD') return { did: 'NONE', why: null };
   const building = b.siege.buildings.find((u) => u.alive && x >= u.x && x < u.x + u.size && y >= u.y && y < u.y + u.size);
   if (!building) return { did: 'NONE', why: null };
   if (s.chosen.length === 0) return { did: 'NONE', why: 'CHOOSE_FIRST' };

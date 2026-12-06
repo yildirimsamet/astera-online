@@ -1,15 +1,15 @@
 import { Suspense, useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FORMATIONS, MEYDAN, battleResult, fieldToWorld, fleetAfterBattle } from '@astera/rules/siege2d';
+import { MEYDAN, battleResult, fieldToWorld, fleetAfterBattle } from '@astera/rules/siege2d';
 import { ArrivalCurtain } from './sceneReady.js';
 import { playSound } from '../lib/sound.js';
 import { countdown } from '../lib/time.js';
 import { BaseScene } from './BaseScene.js';
-import { BattleHud } from './BattleHud.js';
-import { battleForce } from './battleView.js';
+import { BattleHud, scoutPick, scoutPlan } from './BattleHud.js';
+import { LOOK_DEEP, battleForce } from './battleView.js';
 import type { SceneItem } from './baseView.js';
 import type { Focus } from './CameraRig.js';
-import { capsuleTrayOf, chooseFormation, chooseType, endBattle, fleetTray, selectCapsule, type LiveRaid } from './liveRaid.js';
+import { capsuleTrayOf, chooseFormation, chooseSide, chooseType, confirmSide, endBattle, fleetTray, selectCapsule, type LiveRaid } from './liveRaid.js';
 import { useLiftoffHold } from './useLiftoffHold.js';
 import { SiegeLayer } from './SiegeLayer.js';
 import { useBattleTouch } from './useBattleTouch.js';
@@ -34,7 +34,8 @@ export function PracticeRaidScreen({ session = practiceSession, start = practice
   const [live] = useState(session);
   const [, setFrame] = useState(0);
   const [over, setOver] = useState(false);
-  const [focus, setFocus] = useState<Focus | null>(() => fieldFocus(live, 16));
+  // Choosing the side is looking at the base: the camera starts over it.
+  const [focus, setFocus] = useState<Focus | null>(() => ({ x: 0, z: 0, zoom: zoomRange(window.innerWidth, window.innerHeight).min }));
   // The battle's picture stays while the cargo rocket lifts off; the end screen comes after.
   const ended = useLiftoffHold(over);
   const siege = live.siege;
@@ -54,14 +55,13 @@ export function PracticeRaidScreen({ session = practiceSession, start = practice
     // The fleet that won the field flies in: the camera goes with it to the base, once.
     if (battle?.phase === 'ENTRY' && !inSiege.current) {
       inSiege.current = true;
-      setFocus({ x: 0, z: 0 });
+      setFocus(fieldFocus(live, LOOK_DEEP.advance));
       setStage((was) => ({ id: (was?.id ?? 0) + 1, text: t('base2.battle.siege') }));
     }
     if (moments.some((m) => m.kind === 'FALL') || (battle?.tick ?? 0) % 8 === 0) setFrame((n) => n + 1);
   }, [battle, over, t]);
   const redraw = () => { setFrame((n) => n + 1); };
-  const { hands, word } = useBattleTouch(() => (over ? null : live), (answer) => {
-    if (answer.did === 'SIDE') setFocus(fieldFocus(live, 16));
+  const { hands, word } = useBattleTouch(() => (over ? null : live), () => {
     redraw();
   });
   const attack = () => {
@@ -88,10 +88,15 @@ export function PracticeRaidScreen({ session = practiceSession, start = practice
         <BattleHud tray={tray} selected={live.chosenType} onSelect={(ship) => { chooseType(live, ship); redraw(); }}
           capsules={battle ? capsuleTrayOf(live) : []} selectedCapsule={live.selectedCapsule} onSelectCapsule={(capsule) => { selectCapsule(live, capsule); redraw(); }}
           word={word ?? stage}
-          pickText={scouting ? `${t(`base2.battle.formations.${live.formation}`)}: ${t(`base2.battle.formationHow.${live.formation}`)}` : null}
+          pickText={scouting ? scoutPick(live, t) : null}
           clock={score ? { label: t('base2.live.ends'), value: countdown(score.secondsLeft * 1000) } : null}
           score={score} force={force} haul={null} hint={null}
-          plan={scouting ? { formations: FORMATIONS, formation: live.formation, attack: t('base2.live.attack'), onFormation: (f) => { chooseFormation(live, f); redraw(); }, onAttack: attack } : null}
+          plan={scouting ? scoutPlan(live, t, {
+            side: (side) => { chooseSide(live, side); redraw(); },
+            confirm: () => { confirmSide(live); setFocus(fieldFocus(live, LOOK_DEEP.lineUp)); redraw(); },
+            formation: (f) => { chooseFormation(live, f); redraw(); },
+            attack,
+          }) : null}
           out={battle ? { label: t('base2.live.end'), ask: true, onOut: () => { endBattle(live); setOver(true); } }
             : { label: t('base2.live.retreat'), ask: false, onOut: onDone }} />
       )}

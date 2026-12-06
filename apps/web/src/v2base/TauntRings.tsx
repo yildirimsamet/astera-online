@@ -33,7 +33,7 @@ export function TauntRings({ ref }: { ref: Ref<TauntRingsHandle> }) {
     const dashes = Array.from({ length: DASHES }, (_, i) => new THREE.RingGeometry(0.965, 1, 6, 1, i * step, step * 0.6));
     const geometry = mergeGeometries(dashes);
     for (const d of dashes) d.dispose();
-    const material = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.55, depthWrite: false, toneMapped: false });
+    const material = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.4, depthWrite: false, toneMapped: false });
     const m = new THREE.InstancedMesh(geometry, material, MOST);
     m.count = 0;
     m.frustumCulled = false;

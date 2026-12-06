@@ -23,8 +23,8 @@ import { armyOf, readHome } from './world.js';
  */
 export type RaidRow = typeof v2Raids.$inferSelect;
 export type NeutralBaseRow = typeof v2NeutralBases.$inferSelect;
-/** Plan §4.3: 30 s to look, 15 s grace, then the fleet turns home unspent. */
-export const SCOUT_MS = 45_000;
+/** Owner 2026-12-06: 60 s to look and choose the side, 30 s to line up, 15 s grace, then the fleet turns home unspent. */
+export const SCOUT_MS = 105_000;
 /** Plan §4.3-5: a live battle is resolved 30 s after the attacker's last word, or 225 s after the first drop. */
 export const SILENCE_MS = 30_000;
 

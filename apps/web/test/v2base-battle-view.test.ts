@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { TAUNT_RADIUS, fieldToWorld, queueBattleCapsules, sampleKm5Base, sampleShips, type FleetShip } from '@astera/rules/siege2d';
 import { battleForce, battleSprites, fieldMoments, fieldYaw, battleZones, fieldFrames, tauntRings } from '../src/v2base/battleView.js';
-import { advanceLive, beginBattle, chooseSide, commitPlan, scoutSession, takeFieldEvents, type LiveRaid } from '../src/v2base/liveRaid.js';
+import { advanceLive, beginBattle, chooseSide, commitPlan, confirmSide, scoutSession, takeFieldEvents, type LiveRaid } from '../src/v2base/liveRaid.js';
 
 /**
  * THE MEYDAN ON SCREEN (plan 2026-12-06). Before the battle the fleet hovers where it will line up; on the field
@@ -120,11 +120,17 @@ describe('v2 battle view: capsules thrown on the field are seen there', () => {
 });
 
 describe('v2 battle view: the fields drawn on the ground (lab: the arena frame)', () => {
-  it('lining up: the chosen field, my strip on it, and the three other fields to tap', () => {
+  it('choosing the side: the chosen field and the three other fields to tap', () => {
     const s = scoutSession({ raidId: 'r', layout, fleet: FLEET });
     chooseSide(s, 'E');
+    expect(fieldFrames(s).map((f) => f.kind).sort()).toEqual(['CHOSEN', 'OTHER', 'OTHER', 'OTHER']);
+  });
+  it('lining up: the chosen field and my strip on it, nothing else', () => {
+    const s = scoutSession({ raidId: 'r', layout, fleet: FLEET });
+    chooseSide(s, 'E');
+    confirmSide(s);
     const frames = fieldFrames(s);
-    expect(frames.map((f) => f.kind).sort()).toEqual(['CHOSEN', 'OTHER', 'OTHER', 'OTHER', 'STRIP']);
+    expect(frames.map((f) => f.kind).sort()).toEqual(['CHOSEN', 'STRIP']);
     const strip = frames.find((f) => f.kind === 'STRIP')!;
     for (const p of s.places) {
       const at = fieldToWorld('E', p.x, p.y);

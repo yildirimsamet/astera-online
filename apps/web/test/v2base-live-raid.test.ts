@@ -5,7 +5,7 @@ import {
 } from '@astera/rules/siege2d';
 import { battleViewSchema, scoutViewSchema } from '../src/api/v2Schemas.js';
 import {
-  advanceLive, beginBattle, capsuleTrayOf, chooseFormation, chooseShips, chooseSide, chooseType, commitPlan, commitRefused, drawnAt, endBattle,
+  advanceLive, beginBattle, capsuleTrayOf, chooseFormation, chooseShips, chooseSide, confirmSide, scoutLeft, chooseType, commitPlan, commitRefused, drawnAt, endBattle,
   fleetTray, moveShip, orderAt, scoutSession, selectCapsule, takeOutbox, throwAt, type LiveRaid,
 } from '../src/v2base/liveRaid.js';
 
@@ -35,6 +35,29 @@ describe('v2 live raid: the plan', () => {
     expect(s.side).toBe('S');
     expect(s.formation).toBe('STANDARD');
     expect(s.places).toEqual(formationPlaces(FLEET, 'STANDARD', 'ATTACK'));
+  });
+  it('two steps (owner 2026-12-06): the side first, then the line-up, where the side holds', () => {
+    const s = scouted();
+    expect(s.step).toBe('SIDE');
+    chooseSide(s, 'N');
+    confirmSide(s);
+    expect(s.step).toBe('FORM');
+    chooseSide(s, 'E');
+    expect(s.side).toBe('N');
+    chooseFormation(s, 'HOOK');
+    expect(s.places).toEqual(formationPlaces(FLEET, 'HOOK', 'ATTACK'));
+    commitPlan(s);
+    commitRefused(s);
+    expect(s.step).toBe('FORM');
+  });
+  it('each step has its time: 60 s to look and choose the side, then 30 s to line up; at zero the next step comes', () => {
+    const s = scouted();
+    expect(scoutLeft(s, 0)).toEqual({ seconds: 60, due: false });
+    expect(scoutLeft(s, 59_400)).toEqual({ seconds: 1, due: false });
+    expect(scoutLeft(s, 60_000)).toEqual({ seconds: 0, due: true });
+    confirmSide(s, 12_000);
+    expect(scoutLeft(s, 12_000)).toEqual({ seconds: 30, due: false });
+    expect(scoutLeft(s, 42_000)).toEqual({ seconds: 0, due: true });
   });
   it('a formation lines the fleet up again; a side keeps the places', () => {
     const s = scouted();

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MEYDAN, fieldToWorld, sampleKm5Base, sampleShips, type FleetShip } from '@astera/rules/siege2d';
 import { gripShip, sideAt, tapBattle } from '../src/v2base/battleTouch.js';
-import { advanceLive, beginBattle, commitPlan, scoutSession, selectCapsule, shipsAt, type LiveRaid } from '../src/v2base/liveRaid.js';
+import { advanceLive, beginBattle, commitPlan, confirmSide, scoutSession, selectCapsule, shipsAt, type LiveRaid } from '../src/v2base/liveRaid.js';
 
 /**
  * A FINGER ON THE BATTLE (meydan plan 2026-12-06). Scouting: a tap on another side's field moves the attack there,
@@ -27,14 +27,24 @@ describe('v2 battle touch', () => {
     }
     expect(sideAt(20, 20)).toBeNull();
   });
-  it('scouting, a tap on another field takes the attack there', () => {
+  it('choosing the side, a tap on another field takes the attack there; the fleet cannot be gripped yet', () => {
     const s = scouted();
     const west = fieldToWorld('W', 20, 15);
     expect(tapBattle(s, west.x, west.y)).toEqual({ did: 'SIDE' });
     expect(s.side).toBe('W');
+    const p = fieldToWorld('W', s.places[1]!.x, s.places[1]!.y);
+    expect(gripShip(s, p.x, p.y)).toBeNull();
   });
-  it('scouting, the finger grips the ship under it on the chosen field, not empty ground', () => {
+  it('lining up, the side holds: a tap on another field does nothing', () => {
     const s = scouted();
+    confirmSide(s);
+    const west = fieldToWorld('W', 20, 15);
+    expect(tapBattle(s, west.x, west.y)).toEqual({ did: 'NONE', why: null });
+    expect(s.side).toBe('S');
+  });
+  it('lining up, the finger grips the ship under it on the chosen field, not empty ground', () => {
+    const s = scouted();
+    confirmSide(s);
     const p = s.places[1]!;
     const at = fieldToWorld('S', p.x, p.y);
     expect(gripShip(s, at.x + 0.2, at.y)).toBe(1);
@@ -49,6 +59,24 @@ describe('v2 battle touch', () => {
     const cc = s.layout.find((i) => i.id === 'cc')!;
     expect(tapBattle(s, cc.x + 0.5, cc.y + 0.5)).toEqual({ did: 'ORDER' });
     expect(s.commands.at(-1)).toMatchObject({ ships: [0], building: 'cc' });
+  });
+  it('while the fleet advances on the base, it is drawn on its way and a tap on a building already sends it there', () => {
+    const s = scouted();
+    commitPlan(s);
+    beginBattle(s, { seed: 2, layout, garrisons: [], formation: 'STANDARD' });
+    for (let i = 0; i < 6000 && s.battle!.phase !== 'ENTRY'; i++) advanceLive(s, 1000 / 30);
+    const b = s.battle!;
+    const half = b.entryAt + Math.round((b.siegeAt - b.entryAt) / 2);
+    while (b.tick < half) advanceLive(s, 1000 / 30);
+    const e = b.entries[0]!;
+    const k = (b.tick - b.entryAt) / (b.siegeAt - b.entryAt);
+    const ease = k * k * (3 - 2 * k);
+    const at = shipsAt(b).get(b.field.ships.find((u) => u.team === 'ATTACK' && u.fleetIdx === 0)!.idx)!;
+    expect(at.x).toBeCloseTo(e.fromX + (e.x - e.fromX) * ease, 3);
+    expect(at.y).toBeCloseTo(e.fromY + (e.y - e.fromY) * ease, 3);
+    expect(tapBattle(s, at.x, at.y)).toEqual({ did: 'CHOSEN' });
+    const cc = s.layout.find((i) => i.id === 'cc')!;
+    expect(tapBattle(s, cc.x + 0.5, cc.y + 0.5)).toEqual({ did: 'ORDER' });
   });
   it('a tap on a building with no ship chosen says to choose first', () => {
     const s = siege();

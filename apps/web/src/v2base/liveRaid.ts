@@ -3,7 +3,7 @@ import {
   type CapsuleCounts, type CapsuleType, type LootTable, type ShipType, type SiegeBoosts, type StoredResource,
 } from '@astera/rules/base2d';
 import {
-  ENTRY_TICKS, SIEGE, bodyRadius, bodiesOf, createBattle, fieldToWorld, formationPlaces, inDeployZone, isCapsuleCommand, isPlanCommand,
+  SIEGE, bodyRadius, bodiesOf, createBattle, fieldToWorld, formationPlaces, inDeployZone, isCapsuleCommand, isPlanCommand,
   onBattleGround, orderShips, queueBattleCapsules, stepBattle, surrenderBattle,
   type BaseSide, type BattleCommand, type BattleState, type CapsuleDrop, type FieldEvent, type FieldPlace, type FleetShip, type Formation,
   type OrderCommand, type PlanCommand, type SiegeLayoutItem, type SiegeState,
@@ -21,6 +21,10 @@ export type LivePhase = 'SCOUT' | 'COMMITTING' | 'LIVE' | 'OVER';
 export interface LiveRaid {
   raidId: string;
   phase: LivePhase;
+  /** Scouting in two steps (owner 2026-12-06): the side to come in from, then the line-up on its field. */
+  step: 'SIDE' | 'FORM';
+  /** When the line-up began, in ms of the scout's clock (0 while choosing the side). */
+  formFrom: number;
   layout: SiegeLayoutItem[];
   fleet: FleetShip[];
   capsules: CapsuleCounts;
@@ -69,7 +73,7 @@ export function scoutSession(input: {
 }): LiveRaid {
   const fleet = input.fleet.map((f) => ({ ...f }));
   return {
-    raidId: input.raidId, phase: 'SCOUT', layout: input.layout, fleet, capsules: { ...input.capsules },
+    raidId: input.raidId, phase: 'SCOUT', step: 'SIDE', formFrom: 0, layout: input.layout, fleet, capsules: { ...input.capsules },
     side: 'S', formation: 'STANDARD', places: formationPlaces(fleet, 'STANDARD', 'ATTACK'),
     battle: null, siege: null, commands: [], sent: 0, chosen: [], chosenType: null, selectedCapsule: null,
     carry: 0, before: new Map(), fieldEvents: [], offer: input.offer ?? null, loot: null, hold: input.hold ?? null, silenced: input.silenced ?? false,
@@ -79,7 +83,24 @@ export function scoutSession(input: {
 // ── The plan ──────────────────────────────────────────────────────────────────────────────────────────────
 
 export function chooseSide(s: LiveRaid, side: BaseSide): void {
-  if (s.phase === 'SCOUT') s.side = side;
+  if (s.phase === 'SCOUT' && s.step === 'SIDE') s.side = side;
+}
+
+/** "From this side" at `ms` of the scout's clock: on to the line-up; the side holds from now. */
+export function confirmSide(s: LiveRaid, ms = 0): void {
+  if (s.phase !== 'SCOUT' || s.step !== 'SIDE') return;
+  s.step = 'FORM';
+  s.formFrom = ms;
+}
+
+/** Each scout step's seconds (owner 2026-12-06): look at the base and choose the side, then line up. */
+export const SCOUT_STEP_S = { SIDE: 60, FORM: 30 } as const;
+
+/** Whole seconds left of this step at `ms` of the scout's clock; `due` at zero (the next step comes by itself). */
+export function scoutLeft(s: LiveRaid, ms: number): { seconds: number; due: boolean } {
+  const from = s.step === 'SIDE' ? 0 : s.formFrom;
+  const left = SCOUT_STEP_S[s.step] * 1000 - (ms - from);
+  return { seconds: Math.max(0, Math.ceil(left / 1000)), due: left <= 0 };
 }
 
 export function chooseFormation(s: LiveRaid, formation: Formation): void {
@@ -251,8 +272,8 @@ export function shipsAt(b: BattleState): Map<number, { x: number; y: number }> {
   const out = new Map<number, { x: number; y: number }>();
   if (b.phase === 'SIEGE') { for (const u of b.siege.units) if (u.alive) out.set(u.idx, { x: u.x, y: u.y }); return out; }
   if (b.phase === 'ENTRY') {
-    // Flying in: from where each stood on the field to its place inside the edge.
-    const k = Math.min(1, Math.max(0, 1 - (b.siegeAt - b.tick) / ENTRY_TICKS));
+    // The advance: from where each stood on the field to its place inside the edge.
+    const k = Math.min(1, Math.max(0, (b.tick - b.entryAt) / Math.max(1, b.siegeAt - b.entryAt)));
     const ease = k * k * (3 - 2 * k);
     for (const u of b.field.ships) {
       if (!u.alive || u.team !== 'ATTACK') continue;

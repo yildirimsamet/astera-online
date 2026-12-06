@@ -1,7 +1,9 @@
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { CapsuleType, ShipType, StoredResource } from '@astera/rules/base2d';
-import type { Formation } from '@astera/rules/siege2d';
+import { BASE_SIDES, FORMATIONS, type BaseSide, type Formation } from '@astera/rules/siege2d';
+import type { TFunction } from 'i18next';
+import type { LiveRaid } from './liveRaid.js';
 import { BattleScore, Chip, DeployBand, Dialog, FloatWord, ForceBalance, GameButton, HaulList, PickLine, TroopCard } from '../game-ui/index.js';
 import { full } from '../lib/format.js';
 import { RESOURCE_ART } from '../ui/assets.js';
@@ -31,11 +33,43 @@ export interface BattleHudProps {
   force?: { ours: number; theirs: number } | null;
   /** A key beside the way out (the replay's speed). */
   extra?: ReactNode;
-  /** Before the battle: the formation chips and the attack button (meydan plan 2026-12-06). */
-  plan?: { formations: readonly Formation[]; formation: Formation; onFormation: (f: Formation) => void; attack: string; onAttack: (() => void) | null } | null;
+  /** Before the battle, a step's chips and its button: the sides then "from here", the formations then "attack". */
+  plan?: PlanStep | null;
   /** The line over the cards (what the finger does now); replaces the chosen card's line. */
   pickText?: string | null;
 }
+
+export interface PlanStep {
+  chips: readonly { id: string; name: string; how: string }[];
+  on: string;
+  onChip: (id: string) => void;
+  action: string;
+  glyph: 'next' | 'attack';
+  /** Null while the plan is on its way. */
+  onAction: (() => void) | null;
+}
+
+/** The scout's step on the HUD: the four sides and "from here", then the formations and "attack". */
+export function scoutPlan(s: LiveRaid, t: TFunction, on: {
+  side: (side: BaseSide) => void; confirm: () => void; formation: (f: Formation) => void; attack: (() => void) | null;
+}): PlanStep {
+  if (s.step === 'SIDE') {
+    return {
+      chips: BASE_SIDES.map((id) => ({ id, name: t(`base2.battle.sides.${id}`), how: t('base2.battle.side', { side: t(`base2.battle.sides.${id}`) }) })),
+      on: s.side, onChip: (id) => { const side = BASE_SIDES.find((x) => x === id); if (side) on.side(side); },
+      action: t('base2.battle.fromSide'), glyph: 'next', onAction: on.confirm,
+    };
+  }
+  return {
+    chips: FORMATIONS.map((id) => ({ id, name: t(`base2.battle.formations.${id}`), how: t(`base2.battle.formationHow.${id}`) })),
+    on: s.formation, onChip: (id) => { const f = FORMATIONS.find((x) => x === id); if (f) on.formation(f); },
+    action: t('base2.live.attack'), glyph: 'attack', onAction: on.attack,
+  };
+}
+
+/** The line over the scout's chips: what this step asks. */
+export const scoutPick = (s: LiveRaid, t: TFunction): string => (s.step === 'SIDE' ? t('base2.battle.pickSide')
+  : `${t(`base2.battle.formations.${s.formation}`)}: ${t(`base2.battle.formationHow.${s.formation}`)}`);
 
 const RESOURCES = [
   { id: 'ALLOY', art: RESOURCE_ART.alloy, label: 'statusBar.alloyLabel' },
@@ -73,14 +107,14 @@ export function BattleHud({ clock, score, haul, tray, selected, onSelect, capsul
           )}
           {extra}
           {hint !== null && <p className="v2-live__hint">{hint}</p>}
-          {plan && <GameButton tone="action" heavy glyph="attack" className="v2-battle__attack" pending={plan.onAttack === null} onPress={() => { plan.onAttack?.(); }}>{plan.attack}</GameButton>}
+          {plan && <GameButton tone="action" heavy glyph={plan.glyph} className="v2-battle__attack" pending={plan.onAction === null} onPress={() => { plan.onAction?.(); }}>{plan.action}</GameButton>}
           {score && <BattleScore percent={score.percent} stars={score.stars} caption={t('base2.live.damage')} label={t('base2.live.scoreOf', { ...score })} />}
         </div>
         {plan && <PickLine text={pick} />}
         {plan && (
           <div className="v2-battle__plan">
-            {plan.formations.map((f) => (
-              <Chip key={f} on={plan.formation === f} label={t(`base2.battle.formationHow.${f}`)} onPress={() => { plan.onFormation(f); }}>{t(`base2.battle.formations.${f}`)}</Chip>
+            {plan.chips.map((c) => (
+              <Chip key={c.id} on={plan.on === c.id} label={c.how} onPress={() => { plan.onChip(c.id); }}>{c.name}</Chip>
             ))}
           </div>
         )}
