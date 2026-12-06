@@ -1,24 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { SHIP_TYPES } from '@astera/rules/base2d';
-import { SHIP_BODY } from '../src/v2base/crowd.js';
-import { AT_WALL, HIGH, LOOK_SCALE, LOW, MOST_OFF, alongHull, barShown, bobOf, crowdRoom, cruiseHeight, flashOf, layerOf, shipLook } from '../src/v2base/shipLook.js';
+import { SHIP_SIZE, SHIP_TYPES } from '@astera/rules/base2d';
+import { AT_WALL, HIGH, LOW, alongHull, barShown, bobOf, cruiseHeight, flashOf, layerOf, shipLook } from '../src/v2base/shipLook.js';
 
 /**
  * A BATTLE YOU CAN READ (owner 2026-12-05). One place for how big a ship looks, how high it flies, where its nose
  * and tail are, and when it flashes or shows a health bar.
  */
 describe('how a ship looks and flies', () => {
-  it('draws every ship a quarter wider than twice its body', () => {
-    expect(LOOK_SCALE).toBe(1.25);
-    for (const ship of SHIP_TYPES) expect(shipLook(ship)).toBeCloseTo(SHIP_BODY[ship] * 2 * 1.25, 9);
-  });
-
-  it('keeps a smaller room between drawn ships than their width, so flying hulls overlap', () => {
-    for (const ship of SHIP_TYPES) {
-      expect(crowdRoom(ship)).toBeCloseTo(shipLook(ship) * 0.3, 9);
-      expect(crowdRoom(ship)).toBeLessThan(shipLook(ship) / 2);
-    }
-    expect(MOST_OFF).toBe(1.6);
+  it('draws every ship as wide as the battle engine counts it (one size table)', () => {
+    for (const ship of SHIP_TYPES) expect(shipLook(ship)).toBe(SHIP_SIZE[ship]);
   });
 
   it('flies wall-jumpers high, wall-bound ships low, a wall-breaker at work lowest', () => {

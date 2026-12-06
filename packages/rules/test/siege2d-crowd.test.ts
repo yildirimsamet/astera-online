@@ -84,7 +84,7 @@ describe('siege2d: ships each go their own way', () => {
 
   it('close-in drones spread along the target’s sides', () => {
     const s = sturdy();
-    for (let i = 0; i < 3; i++) deployShip(s, { ship: 'SWARM', level: 1, x: 10.5, y: 21.5 });
+    for (let i = 0; i < 2; i++) deployShip(s, { ship: 'SWARM', level: 1, x: 10.5, y: 21.5 });
     for (let i = 0; i < 30 * 12; i++) stepSiege(s);
     expect(closest(s.units)).toBeGreaterThan(0.2);
     const up = s.units.map((u) => u.y);

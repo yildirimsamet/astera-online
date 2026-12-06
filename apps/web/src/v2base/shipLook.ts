@@ -1,18 +1,12 @@
-import type { ShipType } from '@astera/rules/base2d';
-import { SHIP_BODY } from './crowd.js';
+import { SHIP_SIZE, type ShipType } from '@astera/rules/base2d';
 
 /**
  * HOW A SHIP LOOKS AND FLIES (owner 2026-12-05: "bir savaşı okuyabilmeliyim"). One place for how wide a hull is drawn,
  * the room it keeps, how high it cruises, where its nose and tail are, and when it flashes or shows its health.
  * Nothing here is read by the battle.
  */
-/** How wide a ship's hull is drawn, in tiles (owner 2026-12-05: twice, then a quarter more). */
-export const LOOK_SCALE = 1.25;
-export const shipLook = (ship: ShipType): number => SHIP_BODY[ship] * 2 * LOOK_SCALE;
-/** The room a drawn ship keeps from another: a bit over half its width, so flying hulls overlap and stack in height. */
-export const crowdRoom = (ship: ShipType): number => shipLook(ship) * 0.5 * 0.6;
-/** Farthest a drawn ship may stand from where the battle has it, in tiles. */
-export const MOST_OFF = 1.6;
+/** How wide a ship's hull is drawn, in tiles: the battle engine's own size table, so what is drawn is what takes room. */
+export const shipLook = (ship: ShipType): number => SHIP_SIZE[ship];
 /** Cruise heights (tiles): ships that fly over walls (`jumper`) high, wall-bound ships low, a wall-breaker at work lower still. */
 export const HIGH = 3.4, LOW = 2.0, AT_WALL = 1.4;
 /** Each ship's own layer, ±0.45, from its number: the same ship always flies at the same layer. */

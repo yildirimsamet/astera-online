@@ -5,7 +5,7 @@ import { createSiege, sampleKm5Base } from '@astera/rules/siege2d';
 import { scoutSession } from '../src/v2base/liveRaid.js';
 import {
   DESCENT_S, DROP_H, IGNITION_S, ROCKET_H, SCALE, SKIRT_H,
-  buildRocket, descentAt, hullTexture, iconAt, liftoffAt, liftoffDue, lootGrowth, rocketBlock, rocketSpot, setLegs, shadowAt, shadowRadius, PLATE,
+  buildRocket, descentAt, hullTexture, iconAt, liftoffAt, liftoffDue, lootGrowth, rocketSpot, setLegs, shadowAt, shadowRadius, PLATE,
 } from '../src/v2base/rocket.js';
 import { rocketMotes } from '../src/v2base/siegeFx.js';
 
@@ -93,19 +93,6 @@ describe('the loot icons', () => {
     expect(lootGrowth({}, { b: { CRYSTAL: 1 } })).toEqual([{ id: 'b', resource: 'CRYSTAL' }]);
     expect(lootGrowth({ a: { ALLOY: 9 } }, { a: { ALLOY: 4 } })).toEqual([]);
     expect(lootGrowth({ a: { ALLOY: 1, CRYSTAL: 1 } }, { a: { ALLOY: 1, CRYSTAL: 2 } })).toEqual([{ id: 'a', resource: 'CRYSTAL' }]);
-  });
-});
-
-describe('the crowd block', () => {
-  it('is none before the first drop, then a square centred on the landing spot, as big as the rocket stands', () => {
-    const live = scoutSession({ raidId: 'r', layout: [], fleet: [] });
-    expect(rocketBlock(live)).toBeNull();
-    live.drops.push({ tick: 4, ship: 'SWARM', x: 2, y: 20 });
-    const spot = rocketSpot({ x: 2, y: 20 });
-    const block = rocketBlock(live)!;
-    expect(block.size).toBeCloseTo(2 * SCALE, 9);
-    expect(block.x + block.size / 2).toBeCloseTo(spot.x, 9);
-    expect(block.y + block.size / 2).toBeCloseTo(spot.y, 9);
   });
 });
 

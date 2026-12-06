@@ -1,7 +1,7 @@
-import type { ShipType } from '../base2d/ships.js';
+import { SHIP_SIZE, type ShipType } from '../base2d/ships.js';
 import { SIEGE } from './setup.js';
-import { closedTiles } from './flow.js';
-import type { SiegeState, SiegeUnit } from './types.js';
+import { closedTiles, segmentBarred } from './flow.js';
+import type { SiegeBuilding, SiegeState, SiegeUnit } from './types.js';
 
 /**
  * EACH SHIP'S OWN WAY (v2 H3; owner 2026-12-03: "all move together and fire at once, like robots"). CoC gives
@@ -18,15 +18,16 @@ const STAND = 0.72;
 const LONG_REACH = 2;
 /** Longest aim before the first blow on a target: CoC's 0.8 s, half a reload at most. */
 const AIM_TICKS = 24;
-/** Half the room a ship keeps from its own side, in tiles; the part of its speed it spends making room. */
-const ROOM: Readonly<Record<ShipType, number>> = {
-  SWARM: 0.3, SNIPER: 0.42, SHIELD: 0.55, BOMBER: 0.5, HUNTER: 0.3, REPAIR: 0.5, GUARDIAN: 0.55, ASSASSIN: 0.46, LANCER: 0.48, VORTEX: 0.55, EMP: 0.55,
-};
+/** Half the room a ship keeps from its own side, in tiles: 0.42 of its size (`SHIP_SIZE`). */
+export const roomOf = (ship: ShipType): number => 0.42 * SHIP_SIZE[ship];
+/** The part of its speed a ship spends making room. */
+/** How far inside its reach a place is cut, in tiles. */
+const PLACE_MARGIN = 1e-6;
 const GIVE = 0.6;
 /** Below this a push is not worth a step: a settled crowd stands still. */
 const STILL = 0.02;
-/** A Swarm's five places round its drop. */
-const RING: readonly (readonly [number, number])[] = [[0, -0.55], [0.523, -0.17], [0.323, 0.445], [-0.323, 0.445], [-0.523, -0.17]];
+/** A Swarm's five places round its drop, on a circle of radius 0.8 so landed drones do not overlap. */
+const RING: readonly (readonly [number, number])[] = [[0, -0.8], [0.7608, -0.2472], [0.4702, 0.6472], [-0.4702, 0.6472], [-0.7608, -0.2472]];
 const DIRS: readonly (readonly [number, number])[] = [[1, 0], [0.7071067811865476, 0.7071067811865476], [0, 1], [-0.7071067811865476, 0.7071067811865476], [-1, 0], [-0.7071067811865476, -0.7071067811865476], [0, -1], [0.7071067811865476, -0.7071067811865476]];
 
 /** 0–1 from three whole numbers, the same in every engine. */
@@ -87,7 +88,7 @@ function mayStand(state: SiegeState, u: SiegeUnit, closed: Uint8Array, x: number
 
 /**
  * Ships of one side standing in one another's room move apart, slower than they fly. One in its place
- * keeps its target within reach; one against a wall or a building slides along it.
+ * with its target in reach stays; one against a wall or a building slides along it.
  */
 export function spreadOut(state: SiegeState, inReach: (u: SiegeUnit, x: number, y: number) => boolean): void {
   const head = new Int32Array(N * N).fill(-1);
@@ -104,6 +105,8 @@ export function spreadOut(state: SiegeState, inReach: (u: SiegeUnit, x: number, 
   const closed = closedTiles(state, -1);
   for (const u of state.units) {
     if (!u.alive) continue;
+    // One in its place, with its target in reach, is not pushed out of it (plan K4): the others make room for it.
+    if (placed(u) && inReach(u, u.x, u.y)) continue;
     let px = 0, py = 0;
     const tx = Math.floor(u.x), ty = Math.floor(u.y);
     for (let y = Math.max(0, ty - 1); y <= Math.min(N - 1, ty + 1); y++) for (let x = Math.max(0, tx - 1); x <= Math.min(N - 1, tx + 1); x++) {
@@ -112,7 +115,7 @@ export function spreadOut(state: SiegeState, inReach: (u: SiegeUnit, x: number, 
         if (o === u || o.team !== u.team) continue;
         // An escort keeps by the ship it screens: pushing it off only to fly it back made it shake (owner 2026-12-05).
         if (u.escort && u.target?.kind === 'UNIT' && u.target.idx === o.idx) continue;
-        const room = ROOM[u.ship] + ROOM[o.ship];
+        const room = roomOf(u.ship) + roomOf(o.ship);
         const dx = u.x - o.x, dy = u.y - o.y;
         const d = Math.sqrt(dx * dx + dy * dy);
         if (d >= room) continue;
@@ -125,13 +128,125 @@ export function spreadOut(state: SiegeState, inReach: (u: SiegeUnit, x: number, 
     if (push < STILL) continue;
     const step = Math.min(1, push) * GIVE * u.speed * SIEGE.dt;
     const sx = (px / push) * step, sy = (py / push) * step;
-    const held = placed(u) && inReach(u, u.x, u.y);
     const go = (x: number, y: number): boolean => {
-      if (!mayStand(state, u, closed, x, y) || (held && !inReach(u, x, y))) return false;
+      if (!mayStand(state, u, closed, x, y)) return false;
       u.x = x;
       u.y = y;
       return true;
     };
     if (!go(u.x + sx, u.y + sy) && !go(u.x + sx, u.y)) go(u.x, u.y + sy);
   }
+}
+
+
+/** The length of the line round a building of `size`, `d` tiles from its edge: four sides and four quarter circles. */
+export const ringLength = (size: number, d: number): number => 4 * size + 2 * Math.PI * d;
+
+/**
+ * The point `s` tiles along that line, clockwise from the top-left end of the top side (x right, y down; the building
+ * covers [x, x+size) × [y, y+size)): top side, top-right arc, right side, bottom-right arc, bottom side, bottom-left
+ * arc, left side, top-left arc. `s` wraps.
+ */
+export function ringPoint(b: { x: number; y: number; size: number }, d: number, s: number): { x: number; y: number } {
+  const len = ringLength(b.size, d);
+  let t = ((s % len) + len) % len;
+  const arc = (Math.PI * d) / 2;
+  const on = (cx: number, cy: number, start: number): { x: number; y: number } => {
+    const a = start + (d > 0 ? t / d : 0);
+    return { x: cx + d * Math.cos(a), y: cy + d * Math.sin(a) };
+  };
+  if (t <= b.size) return { x: b.x + t, y: b.y - d };
+  t -= b.size;
+  if (t <= arc) return on(b.x + b.size, b.y, -Math.PI / 2);
+  t -= arc;
+  if (t <= b.size) return { x: b.x + b.size + d, y: b.y + t };
+  t -= b.size;
+  if (t <= arc) return on(b.x + b.size, b.y + b.size, 0);
+  t -= arc;
+  if (t <= b.size) return { x: b.x + b.size - t, y: b.y + b.size + d };
+  t -= b.size;
+  if (t <= arc) return on(b.x, b.y + b.size, Math.PI / 2);
+  t -= arc;
+  if (t <= b.size) return { x: b.x - d, y: b.y + b.size - t };
+  t -= b.size;
+  return on(b.x, b.y, Math.PI);
+}
+
+/** The `s` of the point of that line nearest to (x, y). */
+export function ringParam(b: { x: number; y: number; size: number }, d: number, x: number, y: number): number {
+  const len = ringLength(b.size, d);
+  const arc = (Math.PI * d) / 2;
+  const right = b.x + b.size, bottom = b.y + b.size;
+  const cx = Math.min(right, Math.max(b.x, x)), cy = Math.min(bottom, Math.max(b.y, y));
+  let nx = x - cx, ny = y - cy;
+  const out = Math.sqrt(nx * nx + ny * ny);
+  let qx = cx, qy = cy;
+  if (out > 1e-12) { nx /= out; ny /= out; } else {
+    // Inside the building: out through the nearest side.
+    const gaps = [y - b.y, right - x, bottom - y, x - b.x];
+    const side = gaps.indexOf(Math.min(...gaps));
+    [nx, ny] = side === 0 ? [0, -1] : side === 1 ? [1, 0] : side === 2 ? [0, 1] : [-1, 0];
+    qx = side === 1 ? right : side === 3 ? b.x : x;
+    qy = side === 0 ? b.y : side === 2 ? bottom : y;
+  }
+  const flat = (v: number): boolean => Math.abs(v) < 1e-12;
+  let s: number;
+  if (flat(nx)) s = ny < 0 ? qx - b.x : b.size + arc + b.size + arc + (right - qx);
+  else if (flat(ny)) s = nx > 0 ? b.size + arc + (qy - b.y) : 3 * b.size + 3 * arc + (bottom - qy);
+  else {
+    const a = Math.atan2(ny, nx);
+    if (nx > 0 && ny < 0) s = b.size + d * (a + Math.PI / 2);
+    else if (nx > 0) s = 2 * b.size + arc + d * a;
+    else if (ny > 0) s = 3 * b.size + 2 * arc + d * (a - Math.PI / 2);
+    else s = 4 * b.size + 3 * arc + d * (a + 2 * Math.PI - Math.PI);
+  }
+  return ((s % len) + len) % len;
+}
+
+/** Why a point is not a place: its ground, or the ships already in theirs. */
+type Spot = 'FREE' | 'GROUND' | 'CROWDED';
+
+/**
+ * Every ship that fires at a building takes its own place round it (plan K2): on the line `d` tiles off the building's
+ * edge, at the first free point from the one nearest to it, going out both ways in steps of half a body. A point is free
+ * when it is on the field, off every standing building, not on a wall (for a ship that cannot fly over), reachable in a
+ * straight line, and a body's room away from every place already taken. A ranged ship that finds the ground bad at its
+ * own distance tries the same point at its full reach. False when there is none: it stands where it is.
+ */
+export function claimPlace(state: SiegeState, u: SiegeUnit, b: SiegeBuilding): boolean {
+  const closed = closedTiles(state, -1);
+  const own = roomOf(u.ship);
+  const spot = (px: number, py: number): Spot => {
+    if (px < 0.5 || py < 0.5 || px > N - 0.5 || py > N - 0.5) return 'GROUND';
+    const tile = Math.floor(py) * N + Math.floor(px);
+    if (closed[tile] === 1 || (!u.jumper && state.walls[tile]! > 0)) return 'GROUND';
+    if (!u.jumper && segmentBarred(state, closed, undefined, u.x, u.y, px, py)) return 'GROUND';
+    for (const o of state.units) {
+      if (o === u || !o.alive || o.team !== u.team || !placed(o) || !Number.isFinite(o.placeX)) continue;
+      if (Math.hypot(px - o.placeX, py - o.placeY) < own + roomOf(o.ship)) return 'CROWDED';
+    }
+    return 'FREE';
+  };
+  // A hair inside its reach, so rounding cannot leave the place just out of it.
+  const reach = u.range - PLACE_MARGIN;
+  const d = reach * u.stand;
+  const s0 = ringParam(b, d, u.x, u.y);
+  const steps = Math.floor(ringLength(b.size, d) / 2 / own);
+  for (let j = 0; j <= 2 * steps; j++) {
+    const s = s0 + (j % 2 === 1 ? (j + 1) / 2 : -(j / 2)) * own;
+    let at = ringPoint(b, d, s);
+    let kind = spot(at.x, at.y);
+    if (kind === 'GROUND' && u.range >= LONG_REACH && d < reach) {
+      at = ringPoint(b, reach, s);
+      kind = spot(at.x, at.y);
+    }
+    if (kind !== 'FREE') continue;
+    u.placeX = at.x;
+    u.placeY = at.y;
+    takePlace(state, u);
+    return true;
+  }
+  u.placeX = Number.NaN;
+  u.placeY = Number.NaN;
+  return false;
 }

@@ -10,9 +10,7 @@ import { Exhaust, type ExhaustHandle } from './Exhaust.js';
 import { Fleet, type FleetHandle } from './Fleet.js';
 import { Hulls } from './Hulls.js';
 import { Rocket } from './Rocket.js';
-import { rocketBlock } from './rocket.js';
 import { KIT_OBSTACLES } from './kitModels.js';
-import { Crowd, type CrowdBlock } from './crowd.js';
 import { SiegeFx, type FxHandle } from './SiegeFx.js';
 import { CapsuleZones } from './CapsuleZones.js';
 import { LANDING_S, motesOf, shakeOf, SHIP_H, type Place } from './siegeFx.js';
@@ -69,7 +67,7 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame }: {
   const exhaust = useRef<ExhaustHandle>(null);
   const chunks = useRef<ChunksHandle>(null);
   const fx = useRef<FxHandle>(null);
-  const crowd = useMemo(() => new Crowd(), []);
+  const drawnPos = useMemo(() => new Map<number, { x: number; y: number }>(), []);
   const landings = useMemo(() => new Landings(), []);
   const shake = useRef(0);
   /** Each ship's cruise height, eased toward the one it should fly at (over walls, along them, at a wall). */
@@ -143,11 +141,10 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame }: {
     const moments = siege && steps > 0 ? watcher.observe(siege) : [];
     const units = siege ? unitSprites(siege) : [];
     const coming = incomingSprites(live);
-    const blocks: CrowdBlock[] = siege ? siege.buildings.filter((b) => b.alive && b.revealed) : [];
-    const pad = rocketBlock(live);
-    if (pad) blocks.push(pad);
-    // The picture runs one engine step behind and blends, so ships glide between the 30 Hz steps.
-    crowd.step([...units.map((u) => ({ ...u, ...drawnAt(live, u) })), ...coming], blocks, Math.min(delta, 0.1) * speed);
+    // Ships are drawn where the engine puts them: one step behind, blended, so they glide between the 30 Hz steps.
+    drawnPos.clear();
+    for (const u of units) drawnPos.set(u.idx, drawnAt(live, u));
+    for (const u of coming) drawnPos.set(u.idx, { x: u.x, y: u.y });
     const ease = 1 - Math.exp(-3 * Math.min(delta, 0.1) * speed);
     const alive = new Set<number>();
     for (const u of [...units, ...coming]) {
@@ -159,7 +156,7 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame }: {
     }
     for (const idx of flight.current.keys()) if (!alive.has(idx)) flight.current.delete(idx);
     const place = (idx: number): Place | undefined => {
-      const at = crowd.at(idx);
+      const at = drawnPos.get(idx);
       const f = flight.current.get(idx);
       return at && f ? { x: at.x, y: at.y, h: f.h + bobOf(idx, clock.elapsedTime), yaw: headings.yaw(idx), width: shipLook(f.ship) } : undefined;
     };
@@ -183,8 +180,8 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame }: {
       for (const c of battleCues(moments)) playSound(c.cue, { gain: c.gain, pan: c.pan, rate: c.rate });
       onFrame(moments);
     }
-    if (siege) headings.observe(siege, delta * speed, (idx) => crowd.at(idx));
-    const drawn = landings.over([...units, ...coming], delta * speed).map((u) => ({ ...u, ...(crowd.at(u.idx) ?? {}), h: (flight.current.get(u.idx)?.h ?? SHIP_H) + bobOf(u.idx, clock.elapsedTime) }));
+    if (siege) headings.observe(siege, delta * speed, (idx) => drawnPos.get(idx));
+    const drawn = landings.over([...units, ...coming], delta * speed).map((u) => ({ ...u, ...(drawnPos.get(u.idx) ?? {}), h: (flight.current.get(u.idx)?.h ?? SHIP_H) + bobOf(u.idx, clock.elapsedTime) }));
     exhaust.current?.draw(drawn, headings, clock.elapsedTime, delta);
     fleet.current?.draw(drawn, headings, clock.elapsedTime);
     hulls.current?.draw(drawn, headings, clock.elapsedTime);

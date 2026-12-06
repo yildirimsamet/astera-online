@@ -193,10 +193,10 @@ describe('v2 battle effects', () => {
     }
   });
 
-  it('a lost ship’s fireball matches its doubled hull', () => {
+  it('a lost ship’s fireball matches its hull', () => {
     const biggest = (by: string) => Math.max(...motesOf(moment({ kind: 'LOSS', by, from: 3 }), none).filter((m) => m.art === 'BOOM').map((m) => m.size[1]));
-    expect(biggest('SHIELD')).toBeGreaterThan(4.5);
-    expect(biggest('SHIELD')).toBeLessThan(5.5);
+    expect(biggest('SHIELD')).toBeGreaterThan(2.1);
+    expect(biggest('SHIELD')).toBeLessThan(2.7);
     expect(biggest('SWARM')).toBeLessThan(biggest('SHIELD') / 2);
   });
 

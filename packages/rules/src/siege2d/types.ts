@@ -87,6 +87,9 @@ export interface SiegeUnit {
   stand: number;
   aim: number;
   placedFor: number;
+  /** The place round its building target it stands in (NaN none): see `claimPlace`. */
+  placeX: number;
+  placeY: number;
   /** What it is going for: a building index, a wall tile (y·size + x), a unit, or nothing. */
   target: { kind: 'BUILDING' | 'WALL' | 'UNIT'; idx: number } | null;
   /** Garrison building index a defending ship came out of (−1 none); its tiles stay open to it so it can leave. */

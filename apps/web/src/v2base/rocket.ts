@@ -1,8 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GRID, type ResourceAmounts, type StoredResource } from '@astera/rules/base2d';
-import { splitCommands } from '@astera/rules/siege2d';
-import type { CrowdBlock } from './crowd.js';
 import type { LiveRaid } from './liveRaid.js';
 
 /**
@@ -14,9 +12,9 @@ import type { LiveRaid } from './liveRaid.js';
  * - Why: the vertical burn and legs read "it landed to carry the loot home"; the icons make every hit's loot visible.
  * Pure numbers and the model; nothing here is read by the battle.
  */
-/** Model units: the rocket is built `ROCKET_H` tall; it is drawn `SCALE` times that, to stand over the doubled hulls (a Shield is 5.5 wide). */
+/** Model units: the rocket is built `ROCKET_H` tall; it is drawn `SCALE` times that, to stand over the hulls (a Shield is 2.7 wide). */
 export const ROCKET_H = 6;
-export const SCALE = 1.5;
+export const SCALE = 0.9;
 export const SKIRT_H = 0.4;
 export const DROP_H = 28;
 export const DESCENT_S = 2.4;
@@ -34,15 +32,6 @@ export function rocketSpot(drop: { x: number; y: number }): { x: number; y: numb
   if (nearest === 1) return { x: clamp(drop.x, 4, 38), y: 1.5 };
   if (nearest === 2) return { x: far, y: clamp(drop.y, 4, 38) };
   return { x: clamp(drop.x, 4, 38), y: far };
-}
-
-/** The ground it stands on, as the crowd must keep clear of it: a square as wide as the rocket's legs, centred on the spot. */
-export function rocketBlock(live: Pick<LiveRaid, 'drops'>): CrowdBlock | null {
-  const first = splitCommands(live.drops).ships[0];
-  if (!first) return null;
-  const spot = rocketSpot(first);
-  const size = 2 * SCALE;
-  return { x: spot.x - size / 2, y: spot.y - size / 2, size };
 }
 
 /** `t` seconds since the descent began. */

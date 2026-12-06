@@ -6,7 +6,7 @@ import type { CapsuleDrop } from './drops.js';
 import { aimAlong, beginTick, closedTiles, defenderField, flowField, homeExit, invalidateFields, nextDefenderStep, nextStep, segmentBarred } from './flow.js';
 import { actTraps } from './traps.js';
 import { SIEGE } from './setup.js';
-import { dropPlace, ownWay, placed, spreadOut, takePlace } from './ways.js';
+import { claimPlace, dropPlace, ownWay, placed, ringLength, roomOf, spreadOut, takePlace } from './ways.js';
 import type { SiegeBuilding, SiegeState, SiegeTeam, SiegeUnit } from './types.js';
 
 /**
@@ -100,7 +100,7 @@ export function deployShip(state: SiegeState, drop: { ship: ShipType; level: num
       jumper: c.jumper || role.jumper === true, prefersDefense: c.prefersDefense,
       prefersShips: role.prefersShips === true, escort: role.escort === true,
       wallMult: role.wallMult ?? 1, healer: row.dps < 0, stealth: role.stealth ?? 0, blowEffect: role.blowEffect ?? null,
-      cooldown: 0, target: null, homeIdx: drop.homeIdx ?? -1, lastFieldTile: -1, ...ownWay(state, state.units.length, c.range / 100), aim: 0, placedFor: -1,
+      cooldown: 0, target: null, homeIdx: drop.homeIdx ?? -1, lastFieldTile: -1, ...ownWay(state, state.units.length, c.range / 100), aim: 0, placedFor: -1, placeX: Number.NaN, placeY: Number.NaN,
     });
   }
 }
@@ -112,17 +112,33 @@ function edgeDistSq(px: number, py: number, x: number, y: number, w: number, h: 
   return dx * dx + dy * dy;
 }
 
+/** A building with no room left on its line sends the next ship to one of this many nearest. */
+const OVERFLOW_TO = 3;
+/** A ship within this of its place counts as in it. */
+const PLACE_TOLERANCE = 0.05;
 const centreDistSq = (u: SiegeUnit, b: SiegeBuilding): number => (b.cx - u.x) * (b.cx - u.x) + (b.cy - u.y) * (b.cy - u.y);
 
-/** The nearest standing building it can reach (defenses first for those that prefer them); ties by index. */
+/**
+ * The nearest standing building it can reach (defenses first for those that prefer them); ties by index. Of the three
+ * nearest it takes the first with room left on the line round it for another body (plan K3); with none it takes the nearest.
+ */
 function chooseBuilding(state: SiegeState, u: SiegeUnit): number {
   const pick = (defenseOnly: boolean): number => {
     const order = state.buildings.filter((b) => b.alive && b.revealed && (!defenseOnly || b.isDefense))
       .sort((a, b) => centreDistSq(u, a) - centreDistSq(u, b) || a.idx - b.idx);
+    const near: SiegeBuilding[] = [];
     for (const b of order) {
-      if (flowField(state, b.idx, u.jumper)[Math.floor(u.y) * N + Math.floor(u.x)]! < Number.POSITIVE_INFINITY) return b.idx;
+      if (flowField(state, b.idx, u.jumper)[Math.floor(u.y) * N + Math.floor(u.x)]! < Number.POSITIVE_INFINITY) near.push(b);
+      if (near.length === OVERFLOW_TO) break;
     }
-    return -1;
+    if (near.length === 0) return -1;
+    const mine = 2 * roomOf(u.ship);
+    for (const b of near) {
+      let load = 0;
+      for (const o of state.units) if (o !== u && o.alive && o.team === u.team && o.target?.kind === 'BUILDING' && o.target.idx === b.idx) load += 2 * roomOf(o.ship);
+      if (load + mine <= ringLength(b.size, u.range * u.stand)) return b.idx;
+    }
+    return near[0]!.idx;
   };
   const defense = u.prefersDefense ? pick(true) : -1;
   return defense >= 0 ? defense : pick(false);
@@ -579,8 +595,10 @@ function actAttacker(state: SiegeState, u: SiegeUnit): void {
   // In reach it comes on to its own distance, unless a wall or a way round would cost it that.
   const deep = near <= u.range * u.stand * u.range * u.stand;
   if (within && (placed(u) || deep || !step || barred || edgeDistSq(step.x + 0.5, step.y + 0.5, b.x, b.y, b.size, b.size) > near)) {
-    takePlace(state, u);
-    if (u.cooldown === 0 && u.aim === 0) {
+    if (!placed(u) && !claimPlace(state, u, b)) takePlace(state, u);
+    // In its place it walks the last of the way, and fires meanwhile if its target is still in reach.
+    else if (Number.isFinite(u.placeX) && Math.hypot(u.placeX - u.x, u.placeY - u.y) > PLACE_TOLERANCE) moveToward(state, u, u.placeX, u.placeY);
+    if (u.cooldown === 0 && u.aim === 0 && inReach(state, u, u.x, u.y)) {
       const mult = dmgMultOf(state, u);
       const vs = damageVs(u.ship, b.isDefense ? 'DEFENSE' : 'BUILDING');
       const base = mult === 1 ? u.hitDamage : u.hitDamage * mult;

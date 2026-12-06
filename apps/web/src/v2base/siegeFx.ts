@@ -72,7 +72,7 @@ const HOSTILE = '#ff8a5a';
 // Twice the old size, as the hulls were doubled (owner 2026-12-05); a Swarm's drones half again.
 /** The blast of a ship with no drawn hull (nothing on the field to measure): tiles. */
 const BLAST: Readonly<Record<ShipType, number>> = { SWARM: 0.5, SNIPER: 1.1, SHIELD: 0.9, BOMBER: 0.8, HUNTER: 0.8, REPAIR: 0.8, GUARDIAN: 0.8, ASSASSIN: 0.9, LANCER: 1, VORTEX: 0.8, EMP: 0.8 };
-const BULK: Readonly<Record<ShipType, number>> = { SWARM: 1.2, SNIPER: 2.2, SHIELD: 3.2, BOMBER: 2.6, HUNTER: 2.4, REPAIR: 3.2, GUARDIAN: 3.2, ASSASSIN: 2.6, LANCER: 2.8, VORTEX: 3, EMP: 3 };
+const BULK: Readonly<Record<ShipType, number>> = { SWARM: 0.56, SNIPER: 1.03, SHIELD: 1.5, BOMBER: 1.22, HUNTER: 1.13, REPAIR: 1.5, GUARDIAN: 1.5, ASSASSIN: 1.22, LANCER: 1.32, VORTEX: 1.41, EMP: 1.41 };
 
 type At = readonly [number, number, number];
 const mote = (art: FxArt, at: At, over: Partial<Mote>): Mote => ({

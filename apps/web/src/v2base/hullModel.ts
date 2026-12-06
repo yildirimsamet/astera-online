@@ -6,7 +6,7 @@ const isMesh = (o: THREE.Object3D): o is THREE.Mesh => o instanceof THREE.Mesh;
 /**
  * THE RAID'S SHIPS IN 3D (S1, notebook; owner 2026-12-04 "oha, ne güzel yapmışlar"): the galaxy's own hulls,
  * baked once into one geometry each, nose along +z, centred, inside a circle one unit across, the size the baked
- * pictures had, so `SHIP_BODY` sizes them the same.
+ * pictures had, so `SHIP_SIZE` sizes them the same.
  */
 export function bakeHull(scene: THREE.Object3D, facing: Facing, pose?: CraftPose): { geometry: THREE.BufferGeometry; material: THREE.Material } {
   const craft = posedCraft(scene, facing, pose);
