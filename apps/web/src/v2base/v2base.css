@@ -110,9 +110,7 @@ body:has(.v2-under[data-covered='base']) [data-toast-host] {
 .v2-battle__clock b { font-size: var(--gk-t-head); line-height: 1.05; }
 .v2-battle__word { position: absolute; z-index: 4; inset: 26% var(--gk-gutter) auto; display: grid; gap: var(--gk-s2); pointer-events: none; }
 .v2-battle__foot { position: absolute; z-index: 3; inset: auto 0 0; display: grid; gap: var(--gk-s2); padding: 0; pointer-events: none; }
-.v2-battle__foot .v2-live__bays { padding: 8px var(--gk-gutter) calc(env(safe-area-inset-bottom, 0px) + var(--gk-s2) + 6px); background: linear-gradient(to top, rgb(7 13 24 / 88%) 40%, rgb(7 13 24 / 0%)); }
-.v2-battle__foot > .v2-battle__row:last-child { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + var(--gk-s2)); }
-.v2-battle__foot .v2-live__bays, .v2-battle__row > button { pointer-events: auto; }
+.v2-battle__foot .gk-deckband, .v2-battle__row > button { pointer-events: auto; }
 .v2-battle__row { display: flex; align-items: end; justify-content: space-between; padding-inline: var(--gk-gutter); }
 .v2-battle__row .gk-score { margin-left: auto; }
 .v2-base__close { position: absolute; z-index: 4; top: calc(env(safe-area-inset-top, 0px) + var(--gk-s3)); left: var(--gk-gutter); }
@@ -127,16 +125,6 @@ body:has(.v2-under[data-covered='base']) [data-toast-host] {
   padding: var(--gk-s2) var(--gk-gutter) calc(env(safe-area-inset-bottom, 0px) + var(--gk-s2));
   background: linear-gradient(to top, rgb(7 13 24 / 92%), rgb(7 13 24 / 0%));
 }
-.v2-live__bays {
-  display: flex;
-  gap: var(--gk-s2);
-  /* Sideways only: a scroller that may also move up and down shook when a pressed card sank (owner 2026-12-03, 4). */
-  overflow: auto hidden;
-  padding-block: 8px 6px;
-  touch-action: pan-x;
-  scrollbar-width: none;
-}
-.v2-live__bays > * { flex: 0 0 auto; }
 
 .v2-fly { position: fixed; left: 0; top: 0; z-index: 60; width: 24px; height: 24px; object-fit: contain; pointer-events: none; }
 .v2-tag { display: grid; justify-items: center; gap: 2px; width: max-content; transform: translate(-50%, -100%) scale(var(--v2-tag, 1)); transform-origin: 50% 100%; pointer-events: none; }

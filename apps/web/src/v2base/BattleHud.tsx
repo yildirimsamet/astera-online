@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { CapsuleType, ShipType, StoredResource } from '@astera/rules/base2d';
-import { BattleScore, Dialog, FloatWord, ForceBalance, GameButton, HaulList, TroopCard } from '../game-ui/index.js';
+import { BattleScore, DeployBand, Dialog, FloatWord, ForceBalance, GameButton, HaulList, PickLine, TroopCard } from '../game-ui/index.js';
 import { full } from '../lib/format.js';
 import { RESOURCE_ART } from '../ui/assets.js';
 import { CAPSULE_ART } from './art.js';
@@ -41,10 +41,15 @@ const RESOURCES = [
 export function BattleHud({ clock, score, haul, tray, selected, onSelect, capsules = [], selectedCapsule = null, onSelectCapsule, word, hint, out, extra, force = null }: BattleHudProps) {
   const { t } = useTranslation();
   const [asking, setAsking] = useState(false);
+  const chosenShip = tray.find((b) => b.ship === selected);
+  const chosenCapsule = capsules.find((c) => c.capsule === selectedCapsule);
+  const pick = chosenShip
+    ? t('base2.battle.pickShip', { name: t(`base2.ships.${chosenShip.ship}`), level: t('base2.card.level', { level: chosenShip.level }), left: chosenShip.left })
+    : chosenCapsule ? t('base2.battle.pickCapsule', { name: t(`base2.capsules.items.${chosenCapsule.capsule}.name`), left: chosenCapsule.left }) : null;
   return (
     <>
       <div className="v2-battle__top">
-        {haul && <HaulList title={haul.title} rows={RESOURCES.map((r) => ({ art: r.art, label: t(r.label), value: full(haul.amounts[r.id]) }))} />}
+        {haul && <HaulList title={haul.title} rows={RESOURCES.map((r) => ({ art: r.art, label: t(r.label), value: full(haul.amounts[r.id]), amount: haul.amounts[r.id], format: full }))} />}
         {clock && (
           <div className="v2-battle__clock">
             <span className="gk-display">{clock.label}</span>
@@ -59,24 +64,27 @@ export function BattleHud({ clock, score, haul, tray, selected, onSelect, capsul
       <div className="v2-battle__foot">
         <div className="v2-battle__row">
           {out && (
-            <GameButton size="sm" tone="danger" onPress={() => { if (out.ask) setAsking(true); else out.onOut(); }}>{out.label}</GameButton>
+            <GameButton size="sm" tone="danger" glyph="back" className="gk-btn--compact" onPress={() => { if (out.ask) setAsking(true); else out.onOut(); }}>{out.label}</GameButton>
           )}
           {extra}
           {hint !== null && <p className="v2-live__hint">{hint}</p>}
           {score && <BattleScore percent={score.percent} stars={score.stars} caption={t('base2.live.damage')} label={t('base2.live.scoreOf', { ...score })} />}
         </div>
         {(tray.length > 0 || capsules.length > 0) && (
-          <div className="v2-live__bays">
-            {tray.map((b) => (
-              <TroopCard key={b.ship} name={t(`base2.ships.${b.ship}`)} art={shipArt(b.ship)} left={b.left} level={b.level}
-                levelLabel={t('base2.card.level', { level: b.level })} selected={selected === b.ship} onSelect={() => { onSelect(b.ship); }} />
-            ))}
-            {capsules.map((c) => (
-              <TroopCard key={c.capsule} round name={t(`base2.capsules.items.${c.capsule}.name`)}
-                art={CAPSULE_ART[c.capsule].art} accent={CAPSULE_ART[c.capsule].color} left={c.left}
-                selected={selectedCapsule === c.capsule} onSelect={() => { onSelectCapsule?.(c.capsule); }} />
-            ))}
-          </div>
+          <>
+            <PickLine text={pick} />
+            <DeployBand groups={[
+              tray.length > 0 && tray.map((b) => (
+                <TroopCard key={b.ship} name={t(`base2.ships.${b.ship}`)} art={shipArt(b.ship)} left={b.left} level={b.level}
+                  levelLabel={t('base2.card.level', { level: b.level })} selected={selected === b.ship} onSelect={() => { onSelect(b.ship); }} />
+              )),
+              capsules.length > 0 && capsules.map((c) => (
+                <TroopCard key={c.capsule} name={t(`base2.capsules.items.${c.capsule}.name`)}
+                  art={CAPSULE_ART[c.capsule].art} accent={CAPSULE_ART[c.capsule].color} left={c.left}
+                  selected={selectedCapsule === c.capsule} onSelect={() => { onSelectCapsule?.(c.capsule); }} />
+              )),
+            ]} />
+          </>
         )}
       </div>
       {asking && out && (

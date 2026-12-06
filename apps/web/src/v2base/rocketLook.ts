@@ -29,6 +29,9 @@ const FLAME_FRAGMENT = /* glsl */`
 /** The edge of a contact shadow, as a GLSL expression of `vUv`: a hard ellipse, a little lighter at its rim. The ships' shadows use it too. */
 export const SHADOW_DISC = 'step(length(vUv - 0.5) * 2.0, 1.0) * (1.0 - 0.35 * length(vUv - 0.5) * 2.0)';
 
+/** The cyan of the rocket's neon rings. */
+export const NEON = '#4fe3ff';
+
 export interface RocketLook {
   rocket: Rocket;
   /** The rocket, its flame and its shadow: add anything else that moves with them here. */
@@ -37,6 +40,9 @@ export interface RocketLook {
   flameMaterial: THREE.ShaderMaterial;
   shadow: THREE.Mesh;
   shadowMaterial: THREE.ShaderMaterial;
+  /** The hulls' sky as a lighting map, and the cyan of the rocket's rings (`NEON`): the loot is lit by the one and flashes the other. */
+  sky: THREE.Texture;
+  neon: THREE.MeshBasicMaterial;
   owned: { dispose: () => void }[];
 }
 
@@ -62,7 +68,7 @@ export function useRocketLook(scale: number): RocketLook {
     gunmetal.emissive = new THREE.Color('#0c1118');
     if (skin) { gunmetal.map = skin; owned.push(skin); }
     const black = lit('#0d0f12', 0.6, 0.6, 0.9);
-    const neon = new THREE.MeshBasicMaterial({ color: '#4fe3ff', toneMapped: false });
+    const neon = new THREE.MeshBasicMaterial({ color: NEON, toneMapped: false });
     // As the hulls: a solid body kept late in the transparent queue, so the rim and the depth clear order around it.
     for (const m of [gunmetal, black, neon]) configureOpaqueTransparentBody(m);
     const screen = new THREE.Vector2(1, 1);
@@ -111,7 +117,7 @@ export function useRocketLook(scale: number): RocketLook {
     owned.push(shadowMaterial, shadow.geometry);
     const group = new THREE.Group();
     group.add(rocket.root, rocket.flame, shadow);
-    return { rocket, group, screen, flameMaterial, shadow, shadowMaterial, owned };
+    return { rocket, group, screen, flameMaterial, shadow, shadowMaterial, sky, neon, owned };
   }, [gl, scale]);
   useLayoutEffect(() => { built.screen.set(size.width * dpr, size.height * dpr); }, [built, size, dpr]);
   useLayoutEffect(() => () => { for (const o of built.owned) o.dispose(); }, [built]);

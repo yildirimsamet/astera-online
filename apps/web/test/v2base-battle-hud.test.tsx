@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import '../src/i18n/index.js';
+import i18n from '../src/i18n/index.js';
 import { BattleHud, type BattleHudProps } from '../src/v2base/BattleHud.js';
 import { Hush } from '../src/v2base/dropFeel.js';
 import { dropPoint } from '../src/v2base/baseView.js';
@@ -52,6 +52,29 @@ describe('the battle screen', () => {
     render(<BattleHud {...base} score={null} out={{ label: 'Geri çekil', ask: false, onOut: out }} />);
     fireEvent.click(screen.getByRole('button', { name: 'Geri çekil' }));
     expect(out).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('the pick line over the band', () => {
+  const line = (container: HTMLElement) => container.querySelector('.gk-pickline')?.textContent ?? null;
+  it('names the chosen ship with its level and what is left', () => {
+    const { container } = render(<BattleHud {...base} />);
+    expect(line(container)).toBe(i18n.t('base2.battle.pickShip', { name: i18n.t('base2.ships.SWARM'), level: i18n.t('base2.card.level', { level: 1 }), left: 2 }));
+  });
+  it('names a chosen capsule with what is left', () => {
+    const { container } = render(<BattleHud {...base} selected={null} capsules={[{ capsule: 'RAGE', left: 1 }]} selectedCapsule="RAGE" onSelectCapsule={() => undefined} />);
+    expect(line(container)).toBe(i18n.t('base2.battle.pickCapsule', { name: i18n.t('base2.capsules.items.RAGE.name'), left: 1 }));
+  });
+  it('is not there when nothing is chosen', () => {
+    const { container } = render(<BattleHud {...base} selected={null} />);
+    expect(line(container)).toBeNull();
+  });
+  it('keeps the way out as a compact key above the band, with the band under it', () => {
+    const { container } = render(<BattleHud {...base} />);
+    const out = screen.getByRole('button', { name: 'Savaşı bitir' });
+    expect(out).toHaveClass('gk-btn--compact');
+    const band = container.querySelector('.gk-deckband')!;
+    expect(out.compareDocumentPosition(band) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });
 

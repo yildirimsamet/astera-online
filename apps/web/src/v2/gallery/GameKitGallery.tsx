@@ -13,12 +13,13 @@ import { useEffect, useState, type ReactNode } from 'react';
 import {
   ActionRow, ActionTile, Banner, BottomNav, CLAN_LEVEL_ART, MenuTile, ShopTile, SiteRow, SiteTag, TileGrid, CargoBar, Chip, ClanEmblem, ClanLevelBadge, CoachMark, ContextCard, ContextStrip, CostLine, CountBadge, CutPlate, DropGroup, DropPanel, PickRow, Tally, NewsList, NewsRow, Dialog, Dot, Emblem, EmptyState, GainStat, GameButton, GameHold,
   FLAG_IDS, FreeSlot, GameTabs, Glyph, HonorBadge, InfoPeek, LanguagePicker, LevelBadge, Lever, ListRow, LockBadge, Medallion, MultiplierBadge, Plate, ProgressBar, QueueSlot, RangeBars,
-  BattleResult, BattleScore, DustCurtain, FloatWord, HaulList, TroopCard, ResourceHud, RewardPod, RoundButton, SectionTag, StatusChip, SheetFrame, Slider, SpendBar, StatPlaque, StoreGauge, TextField, Timer, TimerPlate, TimerRow, Toggle, UnitBay, UnitCard, WorldCard,
+  BattleResult, BattleScore, DeployBand, DustCurtain, FloatWord, HaulList, PickLine, TroopCard, ResourceHud, RewardPod, RoundButton, SectionTag, StatusChip, SheetFrame, Slider, SpendBar, StatPlaque, StoreGauge, TextField, Timer, TimerPlate, TimerRow, Toggle, UnitBay, UnitCard, WorldCard,
   Well, ART_ICONS, ArtIcon, DOCK_ART, GLYPH_IDS, artIconSrc, type FlagId, type HudResource, FactGrid, ForceBalance, PortraitTile, ShipCard, StatBar, UnitStage,
 } from '../../game-ui/index.js';
 import type { Language } from '../../i18n/languages.js';
 import { haptic } from '../../lib/haptics.js';
 import { playSound } from '../../lib/sound.js';
+import { CAPSULE_ART } from '../../v2base/art.js';
 import { shipArt } from '../../v2base/kitModels.js';
 import { BUILDING_ART, HULL_ART, RESOURCE_ART, STAT_ART, V2_ART, planetArt } from '../../ui/assets.js';
 import { ATMOSPHERE } from '../../ui/atmosphere.js';
@@ -721,7 +722,7 @@ function CurtainDemo() {
 
 /** The battle's readouts: the rack (one spent), the score, the haul, and the word that says why not. */
 function BattleDemo() {
-  const [chosen, setChosen] = useState(0);
+  const [chosen, setChosen] = useState<number | null>(0);
   const [word, setWord] = useState<{ id: number; text: string } | null>(null);
   return (
     <div className="gk-well grid gap-2 p-2">
@@ -730,15 +731,29 @@ function BattleDemo() {
         <BattleScore percent={66} stars={2} caption="Yıkım" label="%66 yıkım, 3 yıldızdan 2" />
       </div>
       <FloatWord word={word} />
-      <div className="flex gap-2 pt-2">
-        {['Sürü', 'Kalkan', 'EMP'].map((name, i) => (
-          <TroopCard key={name} name={name} art={shipArt('SWARM')} left={i === 2 ? 0 : 12 - i * 8} level={i + 1} levelLabel={`Seviye ${String(i + 1)}`} selected={chosen === i}
+      <PickLine text={chosen === null ? null : `${SHIP_ROW[chosen]!.name} · Seviye ${String(chosen + 1)} · ×${String(SHIP_ROW[chosen]!.left)} kaldı`} />
+      <DeployBand groups={[
+        SHIP_ROW.map((ship, i) => (
+          <TroopCard key={ship.name} name={ship.name} art={shipArt(ship.type)} left={ship.left} level={i + 1} levelLabel={`Seviye ${String(i + 1)}`} selected={chosen === i}
             onSelect={() => { setChosen(i); setWord((w) => ({ id: (w?.id ?? 0) + 1, text: 'Binaya bu kadar yakına inilmez' })); }} />
-        ))}
-      </div>
+        )),
+        CAPSULE_ROW.map((cap) => (
+          <TroopCard key={cap.name} name={cap.name} art={CAPSULE_ART[cap.type].art} accent={CAPSULE_ART[cap.type].color} left={cap.left} selected={false} onSelect={() => undefined} />
+        )),
+      ]} />
     </div>
   );
 }
+
+/** The band's demo row: five ships (the third is spent), then two capsules (owner 2026-12-06). */
+const SHIP_ROW = [
+  { name: 'Sürü', type: 'SWARM', left: 12 },
+  { name: 'Nişancı', type: 'SNIPER', left: 4 },
+  { name: 'EMP', type: 'EMP', left: 0 },
+  { name: 'Kalkan', type: 'SHIELD', left: 4 },
+  { name: 'Bombacı', type: 'BOMBER', left: 4 },
+] as const;
+const CAPSULE_ROW = [{ name: 'Öfke', type: 'RAGE', left: 1 }, { name: 'Tamir', type: 'MEND', left: 1 }] as const;
 
 /** The end of a battle, held inside a box (its own transform keeps the fixed overlay in it); press to replay. */
 function ResultDemo() {

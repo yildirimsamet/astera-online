@@ -5,7 +5,7 @@ import { createSiege, sampleKm5Base } from '@astera/rules/siege2d';
 import { scoutSession } from '../src/v2base/liveRaid.js';
 import {
   DESCENT_S, DROP_H, IGNITION_S, ROCKET_H, SCALE, SKIRT_H,
-  buildRocket, descentAt, hullTexture, iconAt, liftoffAt, liftoffDue, lootGrowth, rocketSpot, setLegs, shadowAt, shadowRadius, PLATE,
+  buildRocket, descentAt, hullTexture, liftoffAt, liftoffDue, rocketSpot, setLegs, shadowAt, shadowRadius,
 } from '../src/v2base/rocket.js';
 import { rocketMotes } from '../src/v2base/siegeFx.js';
 
@@ -76,23 +76,6 @@ describe('the liftoff', () => {
     expect(liftoffAt(IGNITION_S + 0.6).legs).toBe(0);
     expect(liftoffAt(1).gone).toBe(false);
     expect(liftoffAt(IGNITION_S + 4).gone).toBe(true);
-  });
-});
-
-describe('the loot icons', () => {
-  it('fly from the building to the rocket with an arc', () => {
-    const from = { x: 10, y: 12, h: 1.2 }, to = { x: 1.5, y: 20, h: 3 };
-    const a = iconAt(from, to, 0), b = iconAt(from, to, 1), mid = iconAt(from, to, 0.5);
-    for (const k of ['x', 'y', 'h'] as const) { expect(a[k]).toBeCloseTo(from[k], 9); expect(b[k]).toBeCloseTo(to[k], 9); }
-    expect(mid.h).toBeGreaterThan(Math.max(from.h, to.h));
-  });
-
-  it('are sent for what grew, never for what shrank or stood still', () => {
-    expect(lootGrowth({ a: { ALLOY: 5 } }, { a: { ALLOY: 5 } })).toEqual([]);
-    expect(lootGrowth({ a: { ALLOY: 5 } }, { a: { ALLOY: 9 } })).toEqual([{ id: 'a', resource: 'ALLOY' }]);
-    expect(lootGrowth({}, { b: { CRYSTAL: 1 } })).toEqual([{ id: 'b', resource: 'CRYSTAL' }]);
-    expect(lootGrowth({ a: { ALLOY: 9 } }, { a: { ALLOY: 4 } })).toEqual([]);
-    expect(lootGrowth({ a: { ALLOY: 1, CRYSTAL: 1 } }, { a: { ALLOY: 1, CRYSTAL: 2 } })).toEqual([{ id: 'a', resource: 'CRYSTAL' }]);
   });
 });
 
@@ -223,7 +206,4 @@ describe('P7 follow-ups: the shadow and the icon plates', () => {
     expect(shadowRadius(1)).toBeCloseTo(0.735, 9);
   });
 
-  it('an icon plate is the icon\'s own shape, 1.18 times as big, near-black at 0.7', () => {
-    expect(PLATE).toEqual({ scale: 1.18, color: '#0b0f14', opacity: 0.7 });
-  });
 });

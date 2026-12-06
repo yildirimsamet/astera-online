@@ -15,6 +15,8 @@ import type { LiveRaid } from './liveRaid.js';
 /** Model units: the rocket is built `ROCKET_H` tall; it is drawn `SCALE` times that, to stand over the hulls (a Shield is 2.7 wide). */
 export const ROCKET_H = 6;
 export const SCALE = 0.9;
+/** The cargo hatch: halfway between the rocket's two neon rings (model units), where the loot is pulled in. */
+export const HATCH_H = (1.0 + 4.88) / 2;
 export const SKIRT_H = 0.4;
 export const DROP_H = 28;
 export const DESCENT_S = 2.4;
@@ -51,19 +53,13 @@ export function liftoffAt(t: number): { h: number; burn: boolean; legs: number; 
   return { h, burn: true, legs: 1 - smooth(clamp((t - IGNITION_S) / 0.5, 0, 1)), gone: h > 45 };
 }
 
-interface Spot { x: number; y: number; h: number }
-/** One loot icon on its flight, `t` 0..1: it gathers speed and arcs over the straight way. */
-export function iconAt(from: Spot, to: Spot, t: number): Spot {
-  const k = t * t;
-  return { x: from.x + (to.x - from.x) * k, y: from.y + (to.y - from.y) * k, h: from.h + (to.h - from.h) * k + 2.5 * 4 * t * (1 - t) };
-}
-
 /** Which building's which resource has grown since `prev`. */
-export function lootGrowth(prev: Record<string, ResourceAmounts>, next: Record<string, ResourceAmounts>): { id: string; resource: StoredResource }[] {
-  const out: { id: string; resource: StoredResource }[] = [];
+export function lootGrowth(prev: Record<string, ResourceAmounts>, next: Record<string, ResourceAmounts>): { id: string; resource: StoredResource; amount: number }[] {
+  const out: { id: string; resource: StoredResource; amount: number }[] = [];
   for (const [id, amounts] of Object.entries(next)) {
     for (const resource of Object.keys(amounts) as StoredResource[]) {
-      if ((amounts[resource] ?? 0) > (prev[id]?.[resource] ?? 0)) out.push({ id, resource });
+      const gained = (amounts[resource] ?? 0) - (prev[id]?.[resource] ?? 0);
+      if (gained > 0) out.push({ id, resource, amount: gained });
     }
   }
   return out;
@@ -153,9 +149,6 @@ export function shadowAt(h: number): { alpha: number; scale: number } {
 
 /** The shadow's radius at full size: 1.25 body radii of the rocket as drawn at `scale` (the body radius is 0.42 × 1.4). */
 export const shadowRadius = (scale: number): number => 1.25 * 0.42 * R * scale;
-
-/** The dark plate behind a loot icon: the icon's own shape, a little bigger, near-black, so it reads on the pale ground. */
-export const PLATE = { scale: 1.18, color: '#0b0f14', opacity: 0.7 } as const;
 
 /** The rocket leaves when the siege is finished or the raid is over (the way out button ends the raid first). */
 export function liftoffDue(live: Pick<LiveRaid, 'siege' | 'phase'>): boolean {

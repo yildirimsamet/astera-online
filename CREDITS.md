@@ -114,4 +114,4 @@ The construction pieces `FX_FRAME` (`SM_Bld_Crate_Building_Frame_01`, POLYGON Sc
 
 | Cues | Source | Author | Changed |
 | --- | --- | --- | --- |
-| `gunLight`, `gunHeavy`, `beam`, `zap`, `hitMetal`, `crunch`, `blast`, `boomShip`, `boomBig`, `rocketBurn` | Space Combat Kit (v2.8.1) audio, from the owner's asset library (licence confirmed by the owner, 2026-11-12) | VSX Games | trimmed, high-passed, mono, levelled to -16 LUFS, MP3 (`tools/v2-battle-audio.mjs`) |
+| `gunLight`, `gunHeavy`, `beam`, `zap`, `hitMetal`, `crunch`, `blast`, `boomShip`, `boomBig`, `rocketBurn`, `loot` | Space Combat Kit (v2.8.1) audio, from the owner's asset library (licence confirmed by the owner, 2026-11-12) | VSX Games | trimmed, high-passed, mono, levelled to -16 LUFS, MP3 (`tools/v2-battle-audio.mjs`) |

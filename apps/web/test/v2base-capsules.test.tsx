@@ -176,7 +176,7 @@ describe('BattleHud, liveRaid and replay with capsules', () => {
     expect(dropAt(s, 20, 20)).toEqual({ ok: false, code: 'NO_CAPSULE_LEFT' });
   });
 
-  it('renders round capsule tiles after ship tiles in BattleHud, and practice + replay carry capsules', () => {
+  it('renders capsule cards in the shape of the ship cards, after a divider, in BattleHud, and practice + replay carry capsules', () => {
     const onSelectCap = vi.fn();
     render(
       <BattleHud
@@ -187,7 +187,10 @@ describe('BattleHud, liveRaid and replay with capsules', () => {
     );
     const buttons = screen.getAllByRole('button');
     expect(buttons).toHaveLength(3);
-    expect(buttons[1]).toHaveClass('gk-troop--round');
+    expect(buttons[1]).toHaveClass('gk-troop');
+    expect(buttons[1]).not.toHaveClass('gk-troop--round');
+    expect(buttons[1]!.previousElementSibling).toHaveClass('gk-deckband__divider');
+    expect(buttons[0]!.nextElementSibling).toHaveClass('gk-deckband__divider');
     expect(within(buttons[1]!).getByText('×2')).toBeInTheDocument();
     expect(buttons[2]).toHaveAttribute('data-spent', 'true');
     fireEvent.click(buttons[1]!);

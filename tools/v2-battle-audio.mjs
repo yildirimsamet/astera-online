@@ -27,6 +27,8 @@ export const CUES = [
   ['boomShip', 'explosions--explosion-medium.wav', 1.8],
   ['boomBig', 'explosions--explosion-large.wav', 2.6],
   ['rocketBurn', 'burn.wav', 3.2],
+  // A chunk of loot landing in the rocket (owner 2026-12-06); one every 90 ms at most, so it stays short.
+  ['loot', 'pickup.wav', 0.4],
 ];
 const FADE = 0.06;
 

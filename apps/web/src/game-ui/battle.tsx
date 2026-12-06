@@ -1,40 +1,70 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { haptic } from '../lib/haptics.js';
 import { OWN_SOUND, playSound } from '../lib/sound.js';
 import { V2_ART } from '../ui/assets.js';
 import { useOwnPress } from '../ui/kit/useOwnPress.js';
 import { Glyph } from './icons.js';
+import type { CssVars } from './style.js';
+import { useHaulCount } from './haulCount.js';
 
 /**
  * THE BATTLE'S READOUTS (owner 2026-12-03, 7; the places players know from the genre). Small parts over a live field:
  * the rack of ships to drop, the score, the haul, and a word that says why a finger did nothing.
  */
 
-/** A kind of ship or battle capsule to drop: its picture, how many are left. The chosen one stands up out of the rack. */
-export function TroopCard({ name, art, left, level, levelLabel, round = false, accent, selected, onSelect }: {
+/**
+ * A kind of ship or battle capsule to drop, as a card in the deploy band (owner 2026-12-06, 75.png): its picture, the
+ * count top right, the level bottom left, a stripe under it in its colour. No name: the pick line says it. The chosen
+ * one rises and wears corner brackets; a spent one greys out but can still be pressed to say so.
+ */
+export function TroopCard({ name, art, left, level, levelLabel, accent, selected, onSelect }: {
   name: string;
   art: string;
   left: number;
   level?: number;
   levelLabel?: string;
-  round?: boolean;
+  /** A capsule's own colour for the stripe and the chosen edge; a ship takes the side's. */
   accent?: string;
   selected: boolean;
   onSelect: () => void;
 }) {
   const own = useOwnPress(() => { playSound('tap'); haptic('tap'); onSelect(); });
   const spoken = levelLabel ? `${name}, ${levelLabel}, ×${String(left)}` : `${name}, ×${String(left)}`;
+  const style: CssVars = accent ? { '--stripe': accent } : {};
   return (
-    <button type="button" {...OWN_SOUND} className={round ? 'gk-troop gk-troop--round' : 'gk-troop'}
-      style={accent ? { borderColor: accent } : undefined}
+    <button type="button" {...OWN_SOUND} className="gk-troop" style={style}
       aria-pressed={selected} data-spent={left === 0} aria-label={spoken}
       onPointerDown={own.onPointerDown} onClick={own.onClick}>
-      <span className="gk-troop__count gk-display gk-num" aria-hidden="true">×{left}</span>
-      <img className="gk-troop__art" src={art} alt="" draggable={false} />
-      {level !== undefined && <span className="gk-troop__level gk-num" aria-hidden="true">{level}</span>}
-      <span className="gk-troop__name" aria-hidden="true">{name}</span>
+      <span className="gk-troop__face">
+        <img className="gk-troop__art" src={art} alt="" draggable={false} />
+        <span className="gk-troop__count gk-display gk-num" aria-hidden="true">×{left}</span>
+        {level !== undefined && <span className="gk-troop__level gk-num" aria-hidden="true">{level}</span>}
+      </span>
     </button>
   );
+}
+
+/**
+ * The band the cards stand in: one dark strip across the bottom, groups of cards in one row with a thin divider
+ * between two groups (ships, capsules, later the target flare). It scrolls sideways when they do not fit.
+ */
+export function DeployBand({ groups }: { groups: readonly ReactNode[] }) {
+  const shown = groups.filter((g) => g !== null && g !== false && g !== undefined);
+  return (
+    <div className="gk-deckband">
+      {shown.map((group, i) => (
+        <Fragment key={i}>
+          {i > 0 && <span className="gk-deckband__divider" aria-hidden="true" />}
+          {group}
+        </Fragment>
+      ))}
+    </div>
+  );
+}
+
+/** One line over the band: what the finger would drop, how many are left. Nothing when nothing is chosen. */
+export function PickLine({ text }: { text: string | null }) {
+  return text === null ? null : <p className="gk-pickline gk-display" aria-hidden="true">{text}</p>;
 }
 
 /** How far the battle is: the share destroyed, large, and its three stars. */
@@ -50,7 +80,31 @@ export function BattleScore({ percent, stars, label, caption }: { percent: numbe
   );
 }
 
-export interface HaulRow { art: string; label: string; value: string }
+export interface HaulRow {
+  art: string;
+  label: string;
+  value: string;
+  /** A figure that rolls up to each new value instead of jumping, drawn with `format`; `value` is what is spoken. */
+  amount?: number;
+  format?: (n: number) => string;
+}
+
+function HaulLine({ row }: { row: HaulRow }) {
+  const counted = useHaulCount(row.amount ?? 0);
+  const previous = useRef(row.amount);
+  const [grew, setGrew] = useState(0);
+  useEffect(() => {
+    if (row.amount !== undefined && previous.current !== undefined && row.amount > previous.current) setGrew((g) => g + 1);
+    previous.current = row.amount;
+  }, [row.amount]);
+  const rolling = row.amount !== undefined && row.format !== undefined;
+  return (
+    <li aria-label={`${row.label} ${row.value}`}>
+      <img key={grew} src={row.art} alt="" draggable={false} {...(grew > 0 ? { 'data-grew': grew } : {})} />
+      <span className="gk-num gk-display" aria-hidden="true">{rolling ? row.format?.(counted) : row.value}</span>
+    </li>
+  );
+}
 
 /** What can be taken, or has been: a picture and a figure on each line, straight on the field. */
 export function HaulList({ title, rows }: { title: string; rows: readonly HaulRow[] }) {
@@ -58,12 +112,7 @@ export function HaulList({ title, rows }: { title: string; rows: readonly HaulRo
     <div className="gk-haul">
       <span className="gk-haul__title gk-display" aria-hidden="true">{title}</span>
       <ul aria-label={title}>
-        {rows.map((r) => (
-          <li key={r.label} aria-label={`${r.label} ${r.value}`}>
-            <img src={r.art} alt="" draggable={false} />
-            <span className="gk-num gk-display" aria-hidden="true">{r.value}</span>
-          </li>
-        ))}
+        {rows.map((r) => <HaulLine key={r.label} row={r} />)}
       </ul>
     </div>
   );

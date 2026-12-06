@@ -171,6 +171,22 @@
   --gk-r-lg: 6px;
   --gk-cut: 8px;
   --gk-hit: 44px;
+  /* the battle tray's cards (owner 2026-12-06): a ship or a capsule to drop, 54 x 66 at 350 wide */
+  --gk-troop-w: 54px;
+  --gk-troop-h: 66px;
+  --gk-neon: var(--gk-self);
+  /* the deploy band and its cards: dark gunmetal with thin cool edges (owner 2026-12-06, 75.png) */
+  --gk-deck-card-top: #1b2330;
+  --gk-deck-card-foot: #0d1219;
+  --gk-deck-edge: rgb(140 190 230 / 22%);
+  --gk-deck-edge-line: rgb(140 190 230 / 25%);
+  --gk-deck-horizon: rgb(140 190 230 / 16%);
+  --gk-deck-ink: #05070a;
+  --gk-deck-chip: rgb(5 7 10 / 80%);
+  --gk-deck-spent: #ff5a5a;
+  --gk-deck-band-top: rgb(10 14 22 / 82%);
+  --gk-deck-band-foot: rgb(6 9 14 / 94%);
+  --gk-deck-under-line: rgb(2 4 10 / 70%);
   /* the top bar's height under the notch inset: 8 px taller than the painted one (owner 2026-12-06) */
   --gk-hudbar-h: 58px;
 

@@ -349,6 +349,8 @@ export const base2 = {
   },
   battle: {
     force: "Ta flotte {{ours}} % · Défense {{theirs}} %",
+    pickShip: "{{name}} · {{level}} · ×{{left}} restants",
+    pickCapsule: "{{name}} · ×{{left}} restants",
   },
   live: {
     cargo: "Cargaison",

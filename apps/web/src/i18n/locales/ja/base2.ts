@@ -349,6 +349,8 @@ export const base2 = {
   },
   battle: {
     force: "自軍 {{ours}}% · 防衛 {{theirs}}%",
+    pickShip: "{{name}} · {{level}} · 残り ×{{left}}",
+    pickCapsule: "{{name}} · 残り ×{{left}}",
   },
   live: {
     cargo: "積荷",

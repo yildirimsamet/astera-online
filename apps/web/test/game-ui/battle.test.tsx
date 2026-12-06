@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { BattleResult, BattleScore, FLOAT_WORD_MS, FloatWord, HaulList, TroopCard } from '../../src/game-ui/index.js';
+import { BattleResult, BattleScore, DeployBand, FLOAT_WORD_MS, FloatWord, HaulList, PickLine, TroopCard } from '../../src/game-ui/index.js';
 
 /** THE BATTLE'S READOUTS (owner 2026-12-03, 7): what is left to drop, how far the battle is, what is taken, why not. */
 describe('a troop card', () => {
@@ -17,6 +17,45 @@ describe('a troop card', () => {
   it('a spent one reads as spent, and can still be chosen to say so', () => {
     render(<TroopCard name="Kalkan" art="/s.webp" left={0} level={1} levelLabel="1. seviye" selected onSelect={() => undefined} />);
     expect(screen.getByRole('button', { name: 'Kalkan, 1. seviye, ×0' })).toHaveAttribute('data-spent', 'true');
+  });
+});
+
+/** THE TRAY, PREMIUM (owner 2026-12-06, 75.png): one dark band, same-shaped cards, no names on them, a pick line over them. */
+describe('the deploy band and its cards', () => {
+  it('a card shows its count and level, carries its stripe colour, and has no name written on it', () => {
+    const { container } = render(<TroopCard name="Kalkan" art="/s.webp" left={3} level={4} levelLabel="4. seviye" accent="#ff8a2a" selected={false} onSelect={() => undefined} />);
+    const card = screen.getByRole('button');
+    expect(card).toHaveTextContent('×3');
+    expect(card.querySelector('.gk-troop__level')).toHaveTextContent('4');
+    expect(card.style.getPropertyValue('--stripe')).toBe('#ff8a2a');
+    expect(container.querySelector('.gk-troop__name')).toBeNull();
+    expect(card).not.toHaveTextContent('Kalkan');
+  });
+
+  it('a card with no accent takes the side colour for its stripe', () => {
+    render(<TroopCard name="Kalkan" art="/s.webp" left={1} selected={false} onSelect={() => undefined} />);
+    expect(screen.getByRole('button').style.getPropertyValue('--stripe')).toBe('');
+  });
+
+  it('puts its groups in one row with a divider between each pair, none for an empty group, none at the ends', () => {
+    const { container } = render(<DeployBand groups={[<b key="a">a</b>, null, <b key="b">b</b>, <b key="c">c</b>]} />);
+    const band = container.querySelector('.gk-deckband')!;
+    expect(band.querySelectorAll('.gk-deckband__divider')).toHaveLength(2);
+    expect(Array.from(band.children).map((n) => (n.classList.contains('gk-deckband__divider') ? '|' : n.textContent)).join('')).toBe('a|b|c');
+    expect(band.firstElementChild).not.toHaveClass('gk-deckband__divider');
+    expect(band.lastElementChild).not.toHaveClass('gk-deckband__divider');
+  });
+
+  it('a lone group has no divider', () => {
+    const { container } = render(<DeployBand groups={[<b key="a">a</b>]} />);
+    expect(container.querySelectorAll('.gk-deckband__divider')).toHaveLength(0);
+  });
+
+  it('the pick line says what is chosen, and is not there when nothing is', () => {
+    const { container, rerender } = render(<PickLine text="Sürü · Seviye 1 · ×3" />);
+    expect(container.querySelector('.gk-pickline')).toHaveTextContent('Sürü · Seviye 1 · ×3');
+    rerender(<PickLine text={null} />);
+    expect(container.querySelector('.gk-pickline')).toBeNull();
   });
 });
 

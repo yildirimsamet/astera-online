@@ -18776,39 +18776,116 @@ html[data-hud-stage="2"] [data-dock] {
 /* ── the battle's readouts (owner 2026-12-03, 7) ───────────────────────────── */
 .gk-troop {
   position: relative;
-  display: grid;
   flex: 0 0 auto;
-  grid-template-rows: minmax(0, 1fr) auto;
-  width: 60px;
-  height: 72px;
+  width: var(--gk-troop-w);
+  height: var(--gk-troop-h);
   padding: 0;
-  overflow: hidden;
-  border: 1px solid var(--gk-metal-hi);
-  border-radius: var(--gk-r-lg);
+  border: 0;
   color: var(--gk-ink);
-  background: linear-gradient(180deg, var(--gk-steel-hi), var(--gk-steel) 55%, var(--gk-steel-lo));
-  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--gk-ink) 24%, transparent), 0 3px 0 var(--gk-steel-lip);
+  background: none;
   touch-action: pan-x;
+  scroll-snap-align: start;
   -webkit-tap-highlight-color: transparent;
-  transition: transform var(--gk-press) var(--gk-ease);
+  transition: transform 120ms ease-out;
 }
-/* The one the finger drops stands up out of the rack. */
-.gk-troop[aria-pressed='true'] {
-  transform: translateY(-6px);
-  border-color: var(--gk-self-hi);
-  background: linear-gradient(180deg, color-mix(in srgb, var(--gk-self) 46%, var(--gk-steel-hi)), var(--gk-steel) 60%, var(--gk-self-lip));
-  box-shadow: inset 0 0 0 1px var(--gk-self), 0 9px 0 -1px var(--gk-steel-lip);
+/* The face is the chamfered card (top left and bottom right cut 7 px); the brackets stand outside it, so they live on the button. */
+.gk-troop__face {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  clip-path: polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px);
+  background: linear-gradient(180deg, var(--gk-deck-card-top), var(--gk-deck-card-foot));
+  box-shadow: inset 0 0 0 1px var(--gk-deck-edge);
+  transition: transform var(--gk-press) ease-out;
+}
+/* A hard horizon at 78 %, the stripe in the card's colour along the foot. */
+.gk-troop__face::before { content: ''; position: absolute; inset: 78% 0 auto; height: 1px; background: var(--gk-deck-horizon); }
+.gk-troop__face::after { content: ''; position: absolute; inset: auto 0 0; height: 2px; background: var(--stripe, var(--gk-neon)); }
+.gk-troop:active .gk-troop__face { transform: scale(0.94); }
+.gk-troop__art { position: absolute; inset: 3px 3px 20%; width: calc(100% - 6px); height: 77%; object-fit: contain; }
+.gk-troop__count {
+  position: absolute;
+  top: 2px;
+  right: 4px;
+  z-index: 1;
+  font-size: var(--gk-t-body);
+  line-height: 1;
+  color: var(--gk-ink);
+  -webkit-text-stroke: 3px var(--gk-deck-ink);
+  paint-order: stroke fill;
+}
+.gk-troop__level {
+  position: absolute;
+  bottom: 3px;
+  left: 3px;
+  z-index: 1;
+  min-width: 16px;
+  height: 14px;
+  padding: 0 3px;
+  font-size: var(--gk-t-floor);
+  font-weight: 800;
+  line-height: 14px;
+  text-align: center;
+  color: var(--gk-neon);
+  background: var(--gk-deck-chip);
+  clip-path: polygon(0 0, calc(100% - 3px) 0, 100% 3px, 100% 100%, 0 100%);
+}
+/* The one the finger drops rises 6 px, its edge turns 2 px in its colour and four hard brackets mark it. No glow. */
+.gk-troop[aria-pressed='true'] { transform: translateY(-6px); }
+.gk-troop[aria-pressed='true'] .gk-troop__face { box-shadow: inset 0 0 0 2px var(--stripe, var(--gk-neon)); }
+.gk-troop[aria-pressed='true']::before {
+  content: '';
+  position: absolute;
+  inset: -5px;
+  pointer-events: none;
+  background:
+    linear-gradient(var(--stripe, var(--gk-neon)), var(--stripe, var(--gk-neon))) 0 0 / 6px 1px no-repeat,
+    linear-gradient(var(--stripe, var(--gk-neon)), var(--stripe, var(--gk-neon))) 0 0 / 1px 6px no-repeat,
+    linear-gradient(var(--stripe, var(--gk-neon)), var(--stripe, var(--gk-neon))) 100% 0 / 6px 1px no-repeat,
+    linear-gradient(var(--stripe, var(--gk-neon)), var(--stripe, var(--gk-neon))) 100% 0 / 1px 6px no-repeat,
+    linear-gradient(var(--stripe, var(--gk-neon)), var(--stripe, var(--gk-neon))) 0 100% / 6px 1px no-repeat,
+    linear-gradient(var(--stripe, var(--gk-neon)), var(--stripe, var(--gk-neon))) 0 100% / 1px 6px no-repeat,
+    linear-gradient(var(--stripe, var(--gk-neon)), var(--stripe, var(--gk-neon))) 100% 100% / 6px 1px no-repeat,
+    linear-gradient(var(--stripe, var(--gk-neon)), var(--stripe, var(--gk-neon))) 100% 100% / 1px 6px no-repeat;
 }
 .gk-troop:focus-visible { outline: 2px solid var(--gk-self); outline-offset: 2px; }
-.gk-troop[data-spent='true'] { filter: grayscale(1) brightness(0.62); }
-.gk-troop__art { align-self: center; justify-self: center; width: 54px; height: 46px; margin-top: 7px; object-fit: contain; filter: drop-shadow(0 3px 2px var(--gk-outline)); }
-.gk-troop__count { position: absolute; top: 1px; left: 4px; z-index: 1; font-size: var(--gk-t-lead); -webkit-text-stroke: 3px var(--gk-outline); paint-order: stroke fill; }
-.gk-troop__level { position: absolute; right: 3px; bottom: 17px; min-width: 15px; padding: 0 3px; border: 1px solid var(--gk-metal-edge); border-radius: var(--gk-r-sm); font-size: var(--gk-t-floor); font-weight: 800; line-height: 14px; text-align: center; background: var(--gk-deep); }
-.gk-troop__name { padding: 1px 2px 2px; overflow: hidden; font-size: var(--gk-t-floor); font-weight: 700; text-align: center; text-overflow: ellipsis; white-space: nowrap; background: var(--gk-scrim); }
-.gk-troop--round { width: 66px; height: 66px; align-self: center; border-width: 2px; border-radius: 50%; }
-.gk-troop--round .gk-troop__art { width: 34px; height: 34px; margin-top: 8px; }
-.gk-troop--round .gk-troop__count { top: 2px; left: 50%; transform: translateX(-50%); }
-.gk-troop--round .gk-troop__name { padding: 1px 6px 3px; }
+.gk-troop[data-spent='true'] .gk-troop__art { filter: grayscale(1) brightness(0.5); }
+.gk-troop[data-spent='true'] .gk-troop__count { color: var(--gk-deck-spent); }
+.gk-troop[data-spent='true'] .gk-troop__face::after { filter: grayscale(1) brightness(0.5); }
+/* THE DEPLOY BAND (owner 2026-12-06, 75.png): one dark strip across the foot of the battle; the cards stand in it. */
+.gk-deckband {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--gk-s2);
+  min-height: calc(var(--gk-troop-h) + 10px);
+  /* Room over the cards for the 6 px a chosen one rises and its brackets; the scroller clips what is higher. */
+  padding: 12px var(--gk-gutter) calc(env(safe-area-inset-bottom, 0px) + 4px);
+  overflow: auto hidden;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: var(--gk-gutter);
+  scrollbar-width: none;
+  touch-action: pan-x;
+  background: linear-gradient(to top, var(--gk-deck-band-foot), var(--gk-deck-band-top));
+  border-top: 1px solid color-mix(in srgb, var(--gk-neon) 55%, transparent);
+  box-shadow: inset 0 1px 0 var(--gk-deck-under-line);
+}
+.gk-deckband::-webkit-scrollbar { display: none; }
+.gk-deckband > * { flex: 0 0 auto; }
+.gk-deckband__divider { align-self: center; width: 1px; height: 70%; margin-inline: 3px; background: var(--gk-deck-edge-line); }
+/* What the finger would drop, over the band at the left. */
+.gk-pickline {
+  margin: 0;
+  padding-inline: var(--gk-gutter);
+  font-size: var(--gk-t-small);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--gk-ink);
+  -webkit-text-stroke: 3px var(--gk-outline);
+  paint-order: stroke fill;
+}
 
 .gk-score { display: grid; justify-items: center; min-width: 92px; padding: 3px 9px 6px; border: 1px solid var(--gk-metal-edge); border-radius: var(--gk-r-lg); color: var(--gk-ink); background: var(--gk-scrim); }
 .gk-score__caption { font-size: var(--gk-t-floor); color: var(--gk-ink-2); }
@@ -18824,6 +18901,9 @@ html[data-hud-stage="2"] [data-dock] {
 .gk-haul li { display: flex; align-items: center; gap: 4px; font-size: var(--gk-t-lead); line-height: 1.15; }
 .gk-haul li > span { -webkit-text-stroke: 3px var(--gk-outline); paint-order: stroke fill; }
 .gk-haul img { width: 20px; height: 20px; object-fit: contain; }
+/* A hit that grew the haul: the picture swells 1 -> 1.22 -> 1 in a quarter second. A new `data-grew` remounts it, so each hit plays it. */
+.gk-haul img[data-grew] { animation: gk-haul-punch 250ms ease-out; }
+@keyframes gk-haul-punch { 0%, 100% { transform: scale(1); } 40% { transform: scale(1.22); } }
 
 .gk-floatword { display: grid; justify-items: center; min-height: 24px; pointer-events: none; }
 .gk-floatword > span { padding: 0 8px; font-size: var(--gk-t-title); line-height: 1.15; text-align: center; color: var(--gk-hostile-hi); -webkit-text-stroke: 4px var(--gk-outline); paint-order: stroke fill; animation: gk-floatword 1800ms var(--gk-ease) both; }
@@ -19569,6 +19649,27 @@ html[data-hud-stage="2"] [data-dock] {
 }
 .gk-hudbar[data-flat] .gk-res__fill { border-radius: 2px; box-shadow: none; }
 .gk-hudbar[data-flat] .gk-res__safe { top: -2px; bottom: -2px; }
+
+/* the top bar's frame and wells (owner 2026-12-06: "çerçeve geri, kaynakların içi göçük gibi"): the painted plate round
+   the bar, thin; each purse a sunken dark well as on the live bar (`.gk-res`); a ripe purse's rim breathes in its colour.
+   Kept apart from the flat block above so it stages on its own. */
+.gk-hudbar[data-flat] {
+  border: 0 solid transparent;
+  border-image: url('/assets/v2base/kit/hud-top.webp') 60 120 fill / 5px 9px stretch;
+  background: none;
+}
+.gk-hudbar[data-flat] .gk-hud { padding: 0 1px 0 0; }
+.gk-hudbar[data-flat] .gk-res {
+  height: calc(var(--gk-hudbar-h) - 16px);
+  padding: 0 3px 0 31px;
+  border: 1px solid var(--gk-outline);
+  border-radius: 3px;
+  background: linear-gradient(180deg, var(--gk-glass-2), var(--gk-glass));
+  box-shadow: inset 0 2px 4px color-mix(in srgb, var(--gk-metal-shadow) 90%, transparent), 0 1px 0 color-mix(in srgb, var(--gk-ink) 10%, transparent);
+}
+.gk-hudbar[data-flat] .gk-res--press { height: calc(var(--gk-hudbar-h) - 16px); }
+.gk-hudbar[data-flat] .gk-res__art { left: -4px; }
+.gk-hudbar[data-flat] .gk-res--press[data-ripe] { animation: gk-res-breathe 2.4s var(--gk-ease) infinite; }
 
 /* the dock, where it stands as a plate (a sheet is open): the painted plate, the open place lifted on its own inset */
 .gk-skin .gk-nav:not([data-clear], [data-on-base], [data-bar]) {

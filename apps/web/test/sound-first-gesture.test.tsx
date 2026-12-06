@@ -116,7 +116,7 @@ describe('the battle cues and their rate', () => {
     fireEvent.pointerDown(document.body);
     await settle();
     const urls = fetched.mock.calls.map((call) => String((call as unknown[])[0]));
-    for (const cue of ['gunLight', 'gunHeavy', 'beam', 'zap', 'hitMetal', 'crunch', 'blast', 'boomShip', 'boomBig', 'rocketBurn']) {
+    for (const cue of ['gunLight', 'gunHeavy', 'beam', 'zap', 'hitMetal', 'crunch', 'blast', 'boomShip', 'boomBig', 'rocketBurn', 'loot']) {
       expect(urls).toContain(`/assets/audio/battle/${cue}.mp3`);
     }
     expect(urls).toContain('/assets/audio/premium/tap-v1.mp3');

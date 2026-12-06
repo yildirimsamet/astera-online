@@ -28,7 +28,9 @@ describe('the v2 icon set', () => {
   it('has every symbol the spec draws', () => {
     // The gift is the claimable reward control in the galaxy's top bar.
     // The universe view's way in and way back (owner, 2026-11-09).
-    expect(symbols.length).toBe(46);
+    // The clan flag is gone from both (the dock's clan tab is kit art since 13f9ceb7); the sprite lost it 2026-12-06.
+    expect(symbols.length).toBe(45);
+    expect(symbols.map((s) => s.id)).not.toContain('i-clan');
     for (const { id } of symbols) expect(isIconId(id), id).toBe(true);
   });
 
