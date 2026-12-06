@@ -80,7 +80,7 @@ describe('a foreign world’s commitments on the kit', () => {
   /** v2 G5: the battle at a base is fought by hand; a wing's v1 power against its defence says nothing about it. */
   it('in the base game the card weighs no power: the attack and the probe stand alone', () => {
     const Wrapper = harness();
-    const game = { raids: [], attack: vi.fn(), abort: vi.fn(), aborting: null, watch: vi.fn(), openBase: vi.fn(), toGalaxy: vi.fn(), onBase: false, openStore: vi.fn(), handsOn: false };
+    const game = { raids: [], attack: vi.fn(), abort: vi.fn(), aborting: null, watch: vi.fn(), openBase: vi.fn(), toGalaxy: vi.fn(), onBase: false, openStore: vi.fn(), handsOn: false, ordersFor: null, openOrders: vi.fn(), closeOrders: vi.fn() };
     render(
       <Wrapper>
         <BaseGameContext.Provider value={game}>
@@ -98,7 +98,7 @@ describe('a foreign world’s commitments on the kit', () => {
     const Wrapper = harness();
     const raid: RaidView = { id: 'r1', missionId: 'm1', role: 'ATTACKER', status: 'ORBIT_READY', planetId: world().id, opponent: 'Vega',
       arrivesAt: new Date(0).toISOString(), orbitExpiresAt: new Date(300_000).toISOString(), busy: false, aborted: null, result: null };
-    const game = { raids: [raid], attack: vi.fn(), abort: vi.fn(), aborting: null, watch: vi.fn(), openBase: vi.fn(), toGalaxy: vi.fn(), onBase: false, openStore: vi.fn(), handsOn: false };
+    const game = { raids: [raid], attack: vi.fn(), abort: vi.fn(), aborting: null, watch: vi.fn(), openBase: vi.fn(), toGalaxy: vi.fn(), onBase: false, openStore: vi.fn(), handsOn: false, ordersFor: null, openOrders: vi.fn(), closeOrders: vi.fn() };
     const onAttack = vi.fn();
     render(
       <Wrapper>
@@ -118,7 +118,7 @@ describe('a foreign world’s commitments on the kit', () => {
   /** v2 G7b (owner 2026-12-03): the base's strategic weapons are launched from here, with what they do to a base. */
   it('in the base game, the strikes say what they do to a base, and no development band closes the attack', () => {
     const Wrapper = harness();
-    const game = { raids: [], attack: vi.fn(), abort: vi.fn(), aborting: null, watch: vi.fn(), openBase: vi.fn(), toGalaxy: vi.fn(), onBase: false, openStore: vi.fn(), handsOn: false };
+    const game = { raids: [], attack: vi.fn(), abort: vi.fn(), aborting: null, watch: vi.fn(), openBase: vi.fn(), toGalaxy: vi.fn(), onBase: false, openStore: vi.fn(), handsOn: false, ordersFor: null, openOrders: vi.fn(), closeOrders: vi.fn() };
     const armed: PlanetView = { ...mine, radiationBombsAvailable: true, deathStars: [], radiationBombs: [{ id: 'b', level: 2, status: 'READY', readyAt: null, remainingSeconds: 0 }] };
     const struck = world({ state: { kind: 'EMP', until: new Date(600_000), hits: 1 } });
     render(

@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { SHIPS, type ShipType } from '@astera/rules/base2d';
 import type { SceneItem } from '../src/v2base/baseView.js';
-import { PAD_SLOTS, parkedShips } from '../src/v2base/parkedModel.js';
+import { PARK_SCALE, PAD_SLOTS, padCircle, parkedShips, parkedSize } from '../src/v2base/parkedModel.js';
+import { shipLook } from '../src/v2base/shipLook.js';
+import { SHIP_TYPES, footprintOf } from '@astera/rules/base2d';
 
 /**
  * IS MY ARMY READY? (comparison row 10; CoC's army camps show their troops). The trained army
@@ -55,5 +57,29 @@ describe('the army parked on its hangars', () => {
     const ships: ShipType[] = ['SWARM'];
     const other: SceneItem = { ...hangar('c', 20), type: 'SHIPYARD' };
     expect(parkedShips([hangar('a', 0, 0), other], army(ships), { used: 5, cap: 20 })).toEqual([]);
+  });
+});
+
+/** Owner 2026-12-06 (76.png): a parked ship never spills over the landing circle it stands in. */
+describe('a parked ship fits its landing circle', () => {
+  const pad = footprintOf('FLEET_HANGAR');
+  it('measures the circle as 0.3375 of the pad (the painted ring on a 4-tile hangar is 1.35 tiles)', () => {
+    expect(padCircle(4)).toBeCloseTo(1.35, 9);
+    expect(padCircle(pad)).toBeCloseTo(1.35, 9);
+  });
+
+  it('draws every ship at most 0.92 of that circle, the biggest hull included', () => {
+    for (const ship of SHIP_TYPES) expect(parkedSize(ship, pad), ship).toBeLessThanOrEqual(0.92 * padCircle(pad) + 1e-9);
+    expect(parkedSize('SHIELD', pad)).toBeCloseTo(0.92 * padCircle(pad), 9);
+  });
+
+  it('leaves a ship that already fits as it looks now: its battle size times PARK_SCALE', () => {
+    expect(PARK_SCALE).toBe(0.8);
+    expect(parkedSize('SWARM', pad)).toBeCloseTo(shipLook('SWARM') * PARK_SCALE, 9);
+  });
+
+  it('keeps the order of the hulls: a bigger ship is never drawn smaller than a smaller one', () => {
+    const bySize = [...SHIP_TYPES].sort((a, b) => shipLook(a) - shipLook(b));
+    for (let i = 1; i < bySize.length; i++) expect(parkedSize(bySize[i]!, pad)).toBeGreaterThanOrEqual(parkedSize(bySize[i - 1]!, pad));
   });
 });

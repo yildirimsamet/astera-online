@@ -6,7 +6,7 @@ import { GRID, applyCommand, canLeave, footprintOf, isBaseItemType, layoutOf, le
 import { useApi } from '../api/context.js';
 import { usePending } from '../api/queries.js';
 import { keys } from '../api/keys.js';
-import { ActionRow, ActionTile, Banner, Chip, ContextCard, CostLine, Dialog, GameButton, RoundButton, StatusChip, TimerPlate } from '../game-ui/index.js';
+import { ActionRow, ActionTile, Banner, Chip, ContextCard, CostLine, Dialog, GameButton, RoundButton, StatusChip } from '../game-ui/index.js';
 import { haptic } from '../lib/haptics.js';
 import { playSound } from '../lib/sound.js';
 import { full } from '../lib/format.js';
@@ -32,7 +32,7 @@ import { BattleLogSheet } from './BattleLogSheet.js';
 import { PracticeRaidScreen } from './PracticeRaidScreen.js';
 import { readFlags, tutorialOn, tutorialStep, writeFlags, type TutorialFlags, type TutorialStep } from './tutorial.js';
 import { useBaseGame } from './baseGame.js';
-import { baseAlarm, layoutLocked, myRaids, raidStatus } from './raidModel.js';
+import { baseAlarm, layoutLocked } from './raidModel.js';
 import { clampOrigin, fitsAt, freeSpot, ghostItem, nextWallSpot, placedOf, shopNews } from './shopModel.js';
 import { pickWallArrow, placeWallLine, previewWallCount, wallArrows, wallLineTiles, type WallPlaceSender } from './wallModel.js';
 import { pickItem } from './spriteModel.js';
@@ -151,7 +151,6 @@ export function V2Shell({ shown, story, onStory, onGalaxy, onHands }: {
   const [buildersOpen, setBuildersOpen] = useState(false);
   const [focus, setFocus] = useState<Focus | null>(null);
   const [info, setInfo] = useState<{ id: string; type: string; level: number } | null>(null);
-  const [raidOpen, setRaidOpen] = useState(false);
   const [logOpen, setLogOpen] = useState(false);
   const [flags, setFlags] = useState<TutorialFlags>(readFlags);
   const [practicing, setPracticing] = useState(false);
@@ -191,7 +190,7 @@ export function V2Shell({ shown, story, onStory, onGalaxy, onHands }: {
     carried.current = null;
     wallDragRef.current = null;
     for (const clear of [setSelection, setPicked, setDraft, setArmyTab, setArming, setPlacing, setCarried, setWallDragged, setRaising, setFinishing, onStory, setFocus, setInfo, setRefusal]) clear(null);
-    for (const close of [setShopOpen, setBuildersOpen, setRaidOpen, setLogOpen, setPracticing, setPanning]) close(false);
+    for (const close of [setShopOpen, setBuildersOpen, setLogOpen, setPracticing, setPanning]) close(false);
   }, [shown, refetch, onStory]);
   useEffect(() => {
     if (!refusal) return;
@@ -487,8 +486,8 @@ export function V2Shell({ shown, story, onStory, onGalaxy, onHands }: {
     : card && isArms(card.type) ? { label: t(ARMS[card.type].label), art: ARMS[card.type].art } : undefined;
   const lifting = raising === null ? null : cardOf(settled, raising, now);
   const ending = finishing === null ? null : cardOf(settled, finishing, now);
-  const mine = myRaids(raids)[0] ?? null;
-  const mineStatus = mine && raidStatus(mine, now);
+  const ordersRaid = game?.ordersFor ? raids.find((raid) => raid.id === game.ordersFor) ?? null : null;
+  const ordersOpen = ordersRaid !== null;
   // A battle's screen of its own, over the shell's bar and dock.
   if (practicing) return createPortal(<PracticeRaidScreen onDone={() => { setPracticing(false); learn({ practiced: true }); }} />, document.body);
   const lesson = tutorialOn() ? tutorialStep(settled, flags) : null;
@@ -496,7 +495,7 @@ export function V2Shell({ shown, story, onStory, onGalaxy, onHands }: {
   const parked = parkedShips(standing, settled.army, flyable);
   const pad = standing.find((i) => i.type === 'LAUNCH_PAD' && i.level > 0) ?? null;
   const home = rocketHome(pad !== null, raids, now);
-  const calm = !draft && !placing && !carry && !wallDrag && !card && !armyTab && arming === null && !shopOpen && !raidOpen && !logOpen && !buildersOpen && !story;
+  const calm = !draft && !placing && !carry && !wallDrag && !card && !armyTab && arming === null && !shopOpen && !ordersOpen && !logOpen && !buildersOpen && !story;
   const markType = calm && lesson ? LESSON_MARK[lesson] : null;
   const marked = markType ? items.find((i) => i.type === markType) ?? null : null;
   const have = { alloy: settled.econ.resources.ALLOY, crystal: settled.econ.resources.CRYSTAL, deuterium: settled.econ.resources.DEUTERIUM, gem: settled.econ.gems };
@@ -518,12 +517,7 @@ export function V2Shell({ shown, story, onStory, onGalaxy, onHands }: {
         {...(alarm.phase === 'FIGHTING' && alarm.raidId !== null ? { action: <GameButton tone="danger" glyph="history" onPress={() => { if (alarm.raidId !== null) game?.watch(alarm.raidId); }}>{t('base2.log.watch')}</GameButton> } : {})} />
     </div>
   );
-  const raidClock = mine && mineStatus && (
-    <TimerPlate tone="hostile" glyph="attack" remaining={mineStatus.endsAt === null ? 0 : Math.max(0, mineStatus.endsAt - now)} total={mineStatus.totalMs}
-      time={mineStatus.endsAt === null ? '' : countdown(Math.max(0, mineStatus.endsAt - now))} title={t(mineStatus.waiting ? 'base2.raid.waiting' : `base2.raid.phase.${mineStatus.phase}`)}
-      label={t('base2.raid.status')} onPress={() => { setRaidOpen(true); }} />
-  );
-  const orders = raidOpen && mine && <RaidSheet raid={mine} now={now} onRefused={onRefused} onAttack={() => { setRaidOpen(false); game?.attack(mine); }} onClose={() => { setRaidOpen(false); }} />;
+  const orders = ordersRaid && <RaidSheet raid={ordersRaid} now={now} onRefused={onRefused} onAttack={() => { game?.closeOrders(); game?.attack(ordersRaid); }} onClose={() => { game?.closeOrders(); }} />;
   return (
     <div className="v2-base" data-away={!shown} data-hands={busyHands}>
       <BaseScene awake={shown} items={standing} focus={focus} busy={busyIds(settled, now)} live={live} motion={motion} selected={selected ?? marked} alsoSelected={rowItems} wallArrows={arrows} panning={panning} movable={chosen.length > 0}
@@ -554,7 +548,6 @@ export function V2Shell({ shown, story, onStory, onGalaxy, onHands }: {
         </div>
       )}
       {siren}
-      {calm && raidClock && <div className="v2-base__raid" data-scene-tap="" data-under={alarm !== null}>{raidClock}</div>}
       {calm && !alarm && lesson && (
         <div className="v2-base__alarm">
           <Banner variant="strip" tone="info" glyph="help" title={t(`base2.tutorial.${lesson}`)}

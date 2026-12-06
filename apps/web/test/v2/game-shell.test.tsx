@@ -328,7 +328,7 @@ describe('the v2 shell', () => {
 
   /** K5 (owner 2026-12-04): the base is a place in this shell, so its dock stands there too. */
   it('draws the base under its dock, leaves it for the galaxy by the tab, and steps aside for hands on the field', async () => {
-    const game: BaseGame = { raids: [], attack: vi.fn(), abort: vi.fn(), aborting: null, watch: vi.fn(), openBase: vi.fn(), toGalaxy: vi.fn(), onBase: true, openStore: vi.fn(), handsOn: false };
+    const game: BaseGame = { raids: [], attack: vi.fn(), abort: vi.fn(), aborting: null, watch: vi.fn(), openBase: vi.fn(), toGalaxy: vi.fn(), onBase: true, openStore: vi.fn(), handsOn: false, ordersFor: null, openOrders: vi.fn(), closeOrders: vi.fn() };
     const on = (value: BaseGame) => (
       <BaseGameContext.Provider value={value}>
         <BaseScreenContext.Provider value={<p>the base</p>}>

@@ -42,7 +42,7 @@ const baseGameValue = (raids: RaidView[] = []): BaseGame => ({
   toGalaxy: vi.fn(),
   onBase: false,
   openStore: vi.fn(),
-  handsOn: false,
+  handsOn: false, ordersFor: null, openOrders: vi.fn(), closeOrders: vi.fn(),
 });
 
 function wrap(ui: ReactNode, opts: { game?: BaseGame | null; queries?: QueryClient; api?: Api } = {}) {

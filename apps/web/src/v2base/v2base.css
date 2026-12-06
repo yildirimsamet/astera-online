@@ -35,7 +35,8 @@
   z-index: 2;
   left: var(--gk-gutter);
   right: var(--v2-tools-inset);
-  top: calc(var(--v2-top-h) + 4px);
+  /* Under the fleet strip that floats below the bar (`--v2-float-h`, HudTop; 4 px when there is no strip). */
+  top: calc(var(--v2-top-h) + var(--v2-float-h, 4px));
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -68,8 +69,8 @@
   z-index: 4;
   left: var(--gk-gutter);
   right: var(--v2-tools-inset);
-  /* Under the tools in the corner. */
-  top: calc(var(--v2-top-h) + 100px);
+  /* Under the tools in the corner, and the fleet strip. */
+  top: calc(var(--v2-top-h) + 96px + var(--v2-float-h, 4px));
   pointer-events: none;
 }
 /* Galaxy under the left thumb, Build under the right; what each side also opens stands over it. */
@@ -85,7 +86,7 @@
 .v2-base__alarm {
   position: absolute;
   z-index: 4;
-  top: calc(var(--v2-top-h) + 100px);
+  top: calc(var(--v2-top-h) + 96px + var(--v2-float-h, 4px));
   right: var(--v2-tools-inset);
   left: var(--gk-gutter);
 }
@@ -158,12 +159,6 @@ body:has(.v2-under[data-covered='base']) [data-toast-host] {
 .v2-base__card .gk-ccard__actions { margin: 4px 4px 0; }
 .v2-base__card .gk-ccard__actions > * { flex: 1 1 0; }
 .v2-base .gk-sheet__body { padding-bottom: calc(var(--gk-s6) + env(safe-area-inset-bottom, 0px)); }
-
-/* My fleet's clock, under the chips (and under an attack's alarm), clear of the right tool column. */
-.v2-base__raid { position: absolute; z-index: 3; left: var(--gk-gutter); width: fit-content; max-width: calc(100% - var(--gk-gutter) - var(--v2-tools-inset)); top: calc(var(--v2-top-h) + 42px); }
-.v2-base__raid[data-under='true'] { top: calc(var(--v2-top-h) + 158px); }
-.v2-base__raid .gk-tplate { max-width: 100%; }
-.v2-base__raid .gk-tplate__title { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; overflow-wrap: normal; }
 
 /* The galaxy over the base: its own dark until the canvas has drawn. */
 .v2-galaxy { background: #04060c; }

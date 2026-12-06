@@ -19523,41 +19523,52 @@ html[data-hud-stage="2"] [data-dock] {
 .gk-skin .gk-tab[aria-selected='true']:active,
 .gk-skin .gk-tab[aria-checked='true']:active { background: none; box-shadow: none; }
 
-/* the top bar: the painted plate with its cyan foot; each purse a painted slot */
-.gk-hudbar.gk-skin {
-  border: 0 solid transparent;
-  border-image: url('/assets/v2base/kit/hud-top.webp') 60 120 fill / 12px 24px stretch;
-  background: none;
+/* the top bar, flat (owner 2026-12-06, 73.png): one dark band, no plates or boxes round the purses. Each purse is its
+   art on the left, the figure large and bold, the rate under it in muted grey, then a thin store bar with the raid-safe tick. */
+.gk-hudbar[data-flat] {
+  min-height: calc(var(--gk-hudbar-h) + env(safe-area-inset-top, 0px));
+  background: var(--gk-deep);
+  border-bottom: 1px solid var(--gk-outline);
   box-shadow: none;
 }
-.gk-hudbar.gk-skin .gk-res {
-  border: 1px solid transparent;
+.gk-hudbar[data-flat] .gk-hud { gap: 2px; padding: 4px 2px 4px var(--gk-gutter); }
+.gk-hudbar[data-flat] .gk-res {
+  height: calc(var(--gk-hudbar-h) - 8px);
+  margin-left: 0;
+  padding: 0 2px 0 34px;
+  border: 0;
   border-radius: 0;
-  /* half the slot's height top and bottom, so its side lamps are never stretched */
-  border-image: url('/assets/v2base/kit/hud-slot.webp') 89 95 fill / 19px 18px stretch;
   background: none;
   box-shadow: none;
-  /* the painted window is ~7 px in from top and bottom and ~11 px from each side: the figure sits
-     centred in what is left right of the art, clear of the right lamp, above the bar */
-  justify-items: center;
-  padding: 6px 13px 11px 20px;
+  align-content: center;
+  justify-items: start;
+  row-gap: 1px;
 }
-.gk-hudbar.gk-skin .gk-res:not(:has(.gk-res__store)) { padding-bottom: 7px; }
-.gk-hudbar.gk-skin .gk-res__amount { line-height: 1.05; }
-/* the store bar is a groove inside the window's lower edge, never on the painted rim */
-.gk-hudbar.gk-skin .gk-res__store {
-  left: 19px;
-  right: 12px;
-  bottom: 8px;
-  height: 3px;
+.gk-hudbar[data-flat] .gk-res--press { height: calc(var(--gk-hudbar-h) - 8px); }
+.gk-hudbar[data-flat] .gk-res__art { left: 0; width: 32px; height: 32px; }
+.gk-hudbar[data-flat] .gk-res__amount {
+  font-size: max(var(--gk-t-floor), min(var(--gk-t-lead), calc(100cqi / (var(--gk-len, 4) * 0.56))));
+  font-weight: 800;
+  line-height: 1.05;
+}
+/* the rate: smaller, muted grey; a pool still shows green or amber when a press is worth it */
+.gk-hudbar[data-flat] .gk-res__pool,
+.gk-hudbar[data-flat] .gk-res__rate { font-weight: 700; line-height: 1; }
+.gk-hudbar[data-flat] .gk-res__rate { color: var(--gk-ink-3); }
+.gk-hudbar[data-flat] .gk-res__store {
+  position: relative;
+  left: auto;
+  right: auto;
+  bottom: auto;
+  width: 100%;
+  height: 4px;
+  margin-top: 2px;
   border: 0;
   border-radius: 2px;
-  overflow: hidden;
-  background: color-mix(in srgb, var(--gk-outline) 70%, transparent);
-  box-shadow: 0 1px 0 color-mix(in srgb, var(--gk-ink) 8%, transparent);
+  background: color-mix(in srgb, var(--gk-ink) 12%, transparent);
 }
-.gk-hudbar.gk-skin .gk-res__fill { box-shadow: inset 0 1px 0 color-mix(in srgb, var(--gk-ink) 40%, transparent); }
-.gk-hudbar.gk-skin .gk-res__safe { top: 0; bottom: 0; }
+.gk-hudbar[data-flat] .gk-res__fill { border-radius: 2px; box-shadow: none; }
+.gk-hudbar[data-flat] .gk-res__safe { top: -2px; bottom: -2px; }
 
 /* the dock, where it stands as a plate (a sheet is open): the painted plate, the open place lifted on its own inset */
 .gk-skin .gk-nav:not([data-clear], [data-on-base], [data-bar]) {

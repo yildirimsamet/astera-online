@@ -1,4 +1,4 @@
-import { commandCenterLevel, idleBuilders, settleDoc, storageCapacity, type BaseDoc, type StoredResource } from '@astera/rules/base2d';
+import { collectorPerHour, collectorResource, commandCenterLevel, idleBuilders, settleDoc, storageCapacity, type BaseDoc, type StoredResource } from '@astera/rules/base2d';
 import type { BaseViewWire } from '../api/v2Schemas.js';
 
 /**
@@ -7,7 +7,8 @@ import type { BaseViewWire } from '../api/v2Schemas.js';
  * between answers; the next answer replaces the guess.
  */
 export interface V2Hud {
-  resources: { id: StoredResource; amount: number; cap: number }[];
+  /** `perHour`: what the collectors that are working make an hour (one being upgraded makes nothing). */
+  resources: { id: StoredResource; amount: number; cap: number; perHour: number }[];
   gems: number;
   builders: { idle: number; total: number };
   shieldLeftMs: number;
@@ -19,13 +20,17 @@ export interface V2Hud {
 
 const STORED: readonly StoredResource[] = ['ALLOY', 'CRYSTAL', 'DEUTERIUM'];
 
+const perHourOf = (doc: BaseDoc, id: StoredResource): number => doc.econ.buildings
+  .filter((b) => collectorResource(b.type) === id && b.upgradeEndsAt === undefined)
+  .reduce((sum, b) => sum + collectorPerHour(b.type, b.level, doc.econ.tech), 0);
+
 export function hudOf(view: BaseViewWire, now: number): V2Hud {
   const doc = settleDoc(view.doc, Math.max(now, view.doc.econ.settledAt));
   const cap = storageCapacity(doc.econ);
   const shieldUntil = view.shieldUntil === null ? 0 : Date.parse(view.shieldUntil);
   return {
     // Deuterium has no place in the bar before its storage stands.
-    resources: STORED.map((id) => ({ id, amount: doc.econ.resources[id], cap: cap[id] })).filter((r) => r.cap > 0 || r.amount > 0),
+    resources: STORED.map((id) => ({ id, amount: doc.econ.resources[id], cap: cap[id], perHour: perHourOf(doc, id) })).filter((r) => r.cap > 0 || r.amount > 0),
     gems: doc.econ.gems,
     builders: { idle: idleBuilders(doc.econ, now), total: doc.econ.buildings.filter((b) => b.type === 'BUILDER_DOCK' && b.level > 0).length },
     shieldLeftMs: Math.max(0, shieldUntil - now),
@@ -39,10 +44,10 @@ export function hudOf(view: BaseViewWire, now: number): V2Hud {
 export const STORE = { alloy: 'ALLOY', crystal: 'CRYSTAL', deuterium: 'DEUTERIUM' } as const satisfies Record<string, StoredResource>;
 
 /** The base's stores as the shell's top bar reads them. */
-export function baseStock(hud: Pick<V2Hud, 'resources'>): Record<keyof typeof STORE, { value: number; cap: number }> {
+export function baseStock(hud: Pick<V2Hud, 'resources'>): Record<keyof typeof STORE, { value: number; cap: number; perHour?: number }> {
   const of = (id: StoredResource) => {
     const held = hud.resources.find((r) => r.id === id);
-    return { value: held?.amount ?? 0, cap: held?.cap ?? 0 };
+    return held ? { value: held.amount, cap: held.cap, perHour: held.perHour } : { value: 0, cap: 0 };
   };
   return { alloy: of('ALLOY'), crystal: of('CRYSTAL'), deuterium: of('DEUTERIUM') };
 }

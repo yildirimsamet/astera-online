@@ -94,12 +94,16 @@ export function BaseGameHost({ open, warm = false, onOpen, onClose, children }: 
   closer.current = onClose;
   const [story, setStory] = useState<StoredResource | null>(null);
   const [handsOn, setHandsOn] = useState(false);
+  const [ordersFor, setOrdersFor] = useState<string | null>(null);
+  const openOrders = useCallback((raidId: string) => { setOrdersFor(raidId); }, []);
+  const closeOrders = useCallback(() => { setOrdersFor(null); }, []);
+  useEffect(() => { if (!open) setOrdersFor(null); }, [open]);
   const value = useMemo<BaseGame>(() => ({
-    raids, attack, abort, aborting, watch, onBase: open, handsOn: open && handsOn,
+    raids, attack, abort, aborting, watch, onBase: open, handsOn: open && handsOn, ordersFor, openOrders, closeOrders,
     openBase: () => { opener.current(); },
     toGalaxy: () => { closer.current(); },
     openStore: (resource) => { opener.current(); setStory(resource); },
-  }), [raids, attack, abort, aborting, watch, open, handsOn]);
+  }), [raids, attack, abort, aborting, watch, open, handsOn, ordersFor, openOrders, closeOrders]);
   const covered = fighting !== null || watching !== null;
   const hidden = open || covered;
   // Built once, then kept: rebuilding it (a new GPU context, its programs and pictures) froze a slow phone for 1.7 s.

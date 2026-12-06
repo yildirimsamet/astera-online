@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { settleDoc, starterBase, type BaseDoc } from '@astera/rules/base2d';
+import { collectorPerHour, collectorResource, settleDoc, starterBase, type BaseDoc, type StoredResource } from '@astera/rules/base2d';
 import { baseViewSchema, type BaseViewWire } from '../src/api/v2Schemas.js';
 import { baseStock, hudOf, layoutMoment, serverClock, busyIds, nextChange, timeLeft } from '../src/v2base/hudModel.js';
 
@@ -32,6 +32,26 @@ describe('v2 base HUD', () => {
     expect(stock.alloy.value).toBe(750);
     expect(stock.alloy.cap).toBeGreaterThan(0);
     expect(baseStock({ ...hudOf(view(starterBase(T0)), T0), resources: [] }).deuterium).toEqual({ value: 0, cap: 0 });
+  });
+
+  it('reads each store\'s hourly rate from the collectors that are working, so the bar can show "+N" (owner 2026-12-06)', () => {
+    const doc = starterBase(T0);
+    const hud = hudOf(view(doc), T0);
+    const expected = (id: StoredResource) => doc.econ.buildings
+      .filter((b) => collectorResource(b.type) === id && b.upgradeEndsAt === undefined)
+      .reduce((sum, b) => sum + collectorPerHour(b.type, b.level, doc.econ.tech), 0);
+    for (const r of hud.resources) expect(r.perHour, r.id).toBe(expected(r.id));
+    expect(hud.resources.some((r) => r.perHour > 0)).toBe(true);
+    expect(baseStock(hud).alloy.perHour).toBe(hud.resources.find((r) => r.id === 'ALLOY')!.perHour);
+  });
+
+  it('a collector being upgraded makes nothing, so it leaves the rate', () => {
+    const doc = starterBase(T0);
+    const collector = doc.econ.buildings.find((b) => collectorResource(b.type) === 'ALLOY' && b.level > 0)!;
+    const upgrading: BaseDoc = { ...doc, econ: { ...doc.econ, buildings: doc.econ.buildings.map((b) => (b.id === collector.id ? { ...b, upgradeEndsAt: T0 + 60_000 } : b)) } };
+    const before = hudOf(view(doc), T0).resources.find((r) => r.id === 'ALLOY')!.perHour;
+    const during = hudOf(view(upgrading), T0).resources.find((r) => r.id === 'ALLOY')!.perHour;
+    expect(during).toBe(before - collectorPerHour(collector.type, collector.level, doc.econ.tech));
   });
 
   it('a resource the base can neither hold nor has stays out of the bar until its storage stands', () => {

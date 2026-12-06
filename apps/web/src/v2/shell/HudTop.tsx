@@ -213,14 +213,19 @@ export function HudTop({ commander, onCommander, onWorlds, onEconomy, nowOpen, o
         Over the galaxy, under the bar (H1, owner 2026-11-16): the timers first and full width,
         then what holds over your worlds in a tight column on the left. It costs the scene no row.
       */}
-      <div ref={float} data-now-float="" hidden={onBase} className="pointer-events-none absolute inset-x-0 top-full z-20 pt-1">
+      <div ref={float} data-now-float="" className="pointer-events-none absolute inset-x-0 top-full z-20 pt-1">
         <NowLine
           entries={entries}
           sheet={sheet}
           now={now}
           contacts={contacts}
           open={nowOpen}
-          onOpen={() => { onNow(true); }}
+          onOpen={() => {
+            // On the base your own fleet's line opens its orders there; any other line opens the timers board.
+            const head = entries[0];
+            if (onBase && game && head?.kind === 'raid' && head.raid.view.role === 'ATTACKER') game.openOrders(head.raid.view.id);
+            else onNow(true);
+          }}
           onClose={() => { onNow(false); }}
           onFocus={onFocusCraft}
         />

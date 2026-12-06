@@ -1,7 +1,7 @@
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
-import { GRID } from '@astera/rules/base2d';
-import { ARRIVAL_FROM, ARRIVAL_S, ARRIVAL_STAGGER_S, arrivalAt, newArrivals, type Parked } from './parkedModel.js';
+import { GRID, footprintOf } from '@astera/rules/base2d';
+import { ARRIVAL_FROM, ARRIVAL_S, ARRIVAL_STAGGER_S, PARK_SCALE, arrivalAt, newArrivals, parkedLimit, type Parked } from './parkedModel.js';
 import type { UnitSprite } from './siegeView.js';
 import type { FleetHandle } from './Fleet.js';
 import { GroundShadows, type ShadowHandle } from './GroundShadows.js';
@@ -11,9 +11,8 @@ const HALF = GRID.size / 2;
 /** Parked ships sit on their circles, smaller than in flight, nose to the viewer's left so their shapes read. */
 const LIFT = 0.35;
 const PARKED_SHADOW = 0.5;
-const SCALE = 0.8;
-/** No parked ship spans more: twice the landing circle it stood in, a quarter more (owner 2026-12-05). */
-const LARGEST = 3.375;
+/** No parked ship spans more than 0.92 of the landing circle it stands in (owner 2026-12-06; was twice the circle, 2026-12-05). */
+const LARGEST = parkedLimit(footprintOf('FLEET_HANGAR'));
 /** Past their own pad's painted plane (a pad's back circle is about one unit behind it), never past the next building. */
 const NEARER = 2;
 
@@ -53,7 +52,7 @@ export function ParkedFleet({ parked }: { parked: readonly Parked[] }) {
   return (
     <>
       <GroundShadows ref={shadows} />
-      <Hulls ref={hulls} lift={LIFT} scale={SCALE} largest={LARGEST} nearer={NEARER} flying={false} />
+      <Hulls ref={hulls} lift={LIFT} scale={PARK_SCALE} largest={LARGEST} nearer={NEARER} flying={false} />
     </>
   );
 }

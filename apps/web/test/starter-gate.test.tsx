@@ -11,6 +11,7 @@ import { tabLockLine } from '../src/starter/shipCopy.js';
 import { Dock } from '../src/v2/hud/Dock.js';
 import { TopBar } from '../src/v2/hud/TopBar.js';
 import type { CollectState } from '../src/lib/collect.js';
+import { compact } from '../src/lib/format.js';
 import { wireVessel } from './starterVesselFixture.js';
 
 const aboard = (progress: VesselProgress) => vesselSchema.parse(wireVessel({ progress }));
@@ -83,6 +84,24 @@ describe('the top bar on a ship', () => {
   it('shows all three with nothing hidden', () => {
     bar();
     expect(screen.getByRole('button', { name: /deuterium/i })).toBeInTheDocument();
+  });
+});
+
+describe('the rate under each figure (owner 2026-12-06, 73.png)', () => {
+  const stock = { alloy: { value: 5, cap: 9, perHour: 1250 }, crystal: { value: 1, cap: 9, perHour: 0 }, deuterium: { value: 1, cap: 9 } };
+  it('shows +N an hour in muted grey under the figure when there is no works line, +0 included, nothing without a rate', () => {
+    const { container } = render(<TopBar stock={stock} commander={{ initials: 'NE', name: 'Newcomer' }} onResource={vi.fn()} onCommander={vi.fn()} />);
+    const rate = (id: string) => container.querySelector(`[data-pill="${id}"] .gk-res__rate`)?.textContent;
+    expect(rate('alloy')).toBe(`+${compact(1250)}`);
+    expect(rate('crystal')).toBe('+0');
+    expect(rate('deuterium')).toBeUndefined();
+  });
+
+  it('is flat: no painted plate on the bar', () => {
+    const { container } = render(<TopBar stock={stock} commander={{ initials: 'NE', name: 'Newcomer' }} onResource={vi.fn()} onCommander={vi.fn()} />);
+    const bar = container.querySelector('.gk-hudbar')!;
+    expect(bar.hasAttribute('data-flat')).toBe(true);
+    expect(bar.classList.contains('gk-skin')).toBe(false);
   });
 });
 

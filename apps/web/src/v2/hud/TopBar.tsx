@@ -18,7 +18,7 @@ export interface WorksPress {
 
 export interface TopBarProps {
   /** Each store on the active world, and the part of it the Vault keeps from a raid (`safe`). */
-  stock: Record<Resource, { value: number; cap: number; safe?: number }>;
+  stock: Record<Resource, { value: number; cap: number; safe?: number; perHour?: number }>;
   /** The fourth pill, where the server sells with them (v2). */
   gems?: number;
   /** Not in use yet, aboard a colony ship. Its place stays, so the others do not move. */
@@ -73,7 +73,7 @@ export function TopBar({ stock, gems, hidden = [], works, transfer = null, comma
   };
 
   const items = WORKS_RESOURCES.map((resource): HudResource => {
-    const { value, cap, safe = 0 } = stock[resource];
+    const { value, cap, safe = 0, perHour } = stock[resource];
     // Full by the pill's own reading, so the name and the bar never disagree over a fraction.
     const isFull = cap > 0 && value >= cap - 0.5;
     const each = state ? state.each[resource] : 0;
@@ -92,6 +92,7 @@ export function TopBar({ stock, gems, hidden = [], works, transfer = null, comma
       amount: figure(value),
       store: isFull ? 1 : cap > 0 ? value / cap : 0,
       ...(cap > 0 && safe > 0 ? { safe: safe / cap } : {}),
+      ...(perHour === undefined ? {} : { rate: `+${compact(Math.floor(perHour))}` }),
       ...(state ? { pool: { text: `+${compact(Math.floor(each))}`, tone: stopped || noRoom ? 'warn' : state.ripe && each >= 1 ? 'good' : 'quiet' } } : {}),
       ...((state?.ripe === true || state?.full === true) && collects && each >= 1 && works?.pending !== true ? { ripe: true } : {}),
       ...(hidden.includes(resource) ? { hidden: true } : {}),
@@ -104,7 +105,7 @@ export function TopBar({ stock, gems, hidden = [], works, transfer = null, comma
 
   return (
     // The bar owns the notch inset now that the brand strip above it is gone (`.gk-hudbar`).
-    <header className="gk-hudbar gk-skin">
+    <header className="gk-hudbar" data-flat="">
       {/* On a desk the pills keep a phone's reach; a 600 px bar would read no better than 160. */}
       <div data-works-line="" data-guide="works" className={`min-w-0 flex-1 ${tabs === undefined ? '' : 'max-w-[34rem]'}`}>
         <ResourceHud items={gems === undefined ? items : [...items, { id: 'gem', art: V2_ART.gem, amount: figure(gems), tone: 'gem', label: t('base2.gems', { value: full(gems) }) }]} />

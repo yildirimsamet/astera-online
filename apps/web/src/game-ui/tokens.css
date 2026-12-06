@@ -171,6 +171,8 @@
   --gk-r-lg: 6px;
   --gk-cut: 8px;
   --gk-hit: 44px;
+  /* the top bar's height under the notch inset: 8 px taller than the painted one (owner 2026-12-06) */
+  --gk-hudbar-h: 58px;
 
   /* motion: press is instant, answers settle, pops barely overshoot */
   --gk-press: 80ms;

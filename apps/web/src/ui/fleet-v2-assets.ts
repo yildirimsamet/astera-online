@@ -131,19 +131,17 @@ const LEGACY_FLEET_ASSETS = {
 export const FLEET_V2_ASSET_MANIFEST = {
   ...LEGACY_FLEET_ASSETS,
   /*
-    INTERIM (Faz 4, docs/muharebe-temel-plani-2026-11-27.md §8.6): the physical season's
-    warships borrow the legacy hull closest to their role until their own art lands. No
-    player can meet these yet: every season is dealt at `MULTI_WORLD.rulesetVersion`, which
-    stays below `COMBAT2D_RULESET_VERSION` until the release.
+    The physical season's warships fly the hull the base and the battle draw for them (`KIT_SHIPS`, v2base/kitModels.ts),
+    so a fleet looks the same in the galaxy (owner 2026-12-06; `galaxy-flies-kit-hulls.test.ts` pins every one).
   */
-  SHIELD: LEGACY_FLEET_ASSETS.RAMPART,
-  SNIPER: LEGACY_FLEET_ASSETS.PIKE,
-  ASSASSIN: LEGACY_FLEET_ASSETS.VIPER,
+  SHIELD: LEGACY_FLEET_ASSETS.CITADEL,
+  SNIPER: LEGACY_FLEET_ASSETS.TALON,
+  ASSASSIN: LEGACY_FLEET_ASSETS.PIKE,
   SWARM: LEGACY_FLEET_ASSETS.DART,
-  BOMBER: LEGACY_FLEET_ASSETS.TALON,
-  REPAIR: LEGACY_FLEET_ASSETS.WARDEN,
-  VORTEX: LEGACY_FLEET_ASSETS.SENTINEL,
-  EMP: LEGACY_FLEET_ASSETS.NULLIFIER,
+  BOMBER: LEGACY_FLEET_ASSETS.VIPER,
+  REPAIR: LEGACY_FLEET_ASSETS.GARBAGE_COLLECTOR,
+  VORTEX: LEGACY_FLEET_ASSETS.WARDEN,
+  EMP: LEGACY_FLEET_ASSETS.SENTINEL,
   HUNTER: LEGACY_FLEET_ASSETS.CORSAIR,
   GUARDIAN: LEGACY_FLEET_ASSETS.PALADIN,
   LANCER: LEGACY_FLEET_ASSETS.BALLISTA,

@@ -21,6 +21,10 @@ export interface BaseGame {
   openStore: (resource: StoredResource) => void;
   /** The base's own hands are busy (placing, moving, editing): the dock and the tools stand aside. */
   handsOn: boolean;
+  /** The raid whose orders sheet is open on the base: the fleet strip under the bar opens it, the shell draws it. */
+  ordersFor: string | null;
+  openOrders: (raidId: string) => void;
+  closeOrders: () => void;
 }
 /** The base's screen, for the shell to lay over the galaxy and under its pages and dock. */
 export const BaseScreenContext = createContext<ReactNode>(null);

@@ -55,7 +55,7 @@ const myRaid: RaidView = {
   result: null,
 };
 
-function renderShell(raids: readonly RaidView[], onGalaxy = vi.fn()) {
+function renderShell(raids: readonly RaidView[], onGalaxy = vi.fn(), ordersFor: string | null = null, closeOrders = vi.fn()) {
   const game: BaseGame = {
     raids,
     attack: vi.fn(),
@@ -66,7 +66,7 @@ function renderShell(raids: readonly RaidView[], onGalaxy = vi.fn()) {
     toGalaxy: onGalaxy,
     onBase: true,
     openStore: vi.fn(),
-    handsOn: false,
+    handsOn: false, ordersFor, openOrders: vi.fn(), closeOrders,
   };
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
@@ -93,10 +93,24 @@ describe('V2Shell base corners', () => {
     expect(screen.queryByRole('button', { name: i18n.t('dock.galaxy') })).toBeNull();
   });
 
-  it('opens the raid orders sheet from the raid clock while a raid is active', async () => {
-    renderShell([myRaid]);
-    const clock = await screen.findByRole('button', { name: new RegExp(i18n.t('base2.raid.status')) });
-    await userEvent.click(clock);
-    expect(screen.getByRole('dialog', { name: 'raid orders r1' })).toBeInTheDocument();
+  it('draws no raid clock of its own: the fleet strip under the bar says it (owner 2026-12-06, 74.png)', async () => {
+    const { container } = renderShell([myRaid]);
+    await screen.findByTestId('base-scene');
+    expect(container.querySelector('.v2-base__raid')).toBeNull();
+    expect(screen.queryByRole('button', { name: new RegExp(i18n.t('base2.raid.status')) })).toBeNull();
+  });
+
+  it('shows the raid orders sheet when the shell is told to open them, and closes it through the game', async () => {
+    const close = vi.fn();
+    renderShell([myRaid], vi.fn(), 'r1', close);
+    expect(await screen.findByRole('dialog', { name: 'raid orders r1' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'close raid' }));
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows no orders sheet for a raid that has gone', async () => {
+    renderShell([myRaid], vi.fn(), 'gone');
+    await screen.findByTestId('base-scene');
+    expect(screen.queryByRole('dialog', { name: /raid orders/ })).toBeNull();
   });
 });

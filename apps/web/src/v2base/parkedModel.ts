@@ -1,5 +1,6 @@
 import { SHIPS, type ShipType } from '@astera/rules/base2d';
 import type { SceneItem } from './baseView.js';
+import { shipLook } from './shipLook.js';
 
 /**
  * IS MY ARMY READY? (comparison row 10; CoC's army camps show their troops). The trained army stands
@@ -9,6 +10,15 @@ import type { SceneItem } from './baseView.js';
 export const PAD_SLOTS = 4;
 /** The landing circles on a hangar's pad, as shares of its footprint: a 2 × 2 square, filled back, front, then the sides. */
 const CIRCLES: readonly (readonly [number, number])[] = [[0.3, 0.3], [0.7, 0.7], [0.7, 0.3], [0.3, 0.7]];
+
+/** A parked ship is drawn this much of its battle size, and never wider than `PARK_FILL` of the circle it stands in (owner 2026-12-06, 76.png). */
+export const PARK_SCALE = 0.8;
+export const PARK_FILL = 0.92;
+/** The painted landing ring on a pad of `size` tiles: 1.35 tiles on a 4-tile hangar. */
+export const padCircle = (size: number): number => size * 0.3375;
+/** The widest a parked ship is drawn, on a pad of `size` tiles. */
+export const parkedLimit = (size: number): number => PARK_FILL * padCircle(size);
+export const parkedSize = (ship: ShipType, padSize: number): number => Math.min(shipLook(ship) * PARK_SCALE, parkedLimit(padSize));
 
 /** `key` is the hangar and the ship's place on it: the same ship keeps it from one render to the next. */
 export interface Parked { ship: ShipType; hangar: string; wx: number; wz: number; key: string }
