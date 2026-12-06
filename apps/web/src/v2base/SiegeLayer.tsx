@@ -7,14 +7,17 @@ import { playSound } from '../lib/sound.js';
 import { battleCues } from './battleSound.js';
 import { advanceLive, drawnAt, type LiveRaid } from './liveRaid.js';
 import { Exhaust, type ExhaustHandle } from './Exhaust.js';
-import { Fleet, type FleetHandle } from './Fleet.js';
+import { GroundShadows, type ShadowHandle } from './GroundShadows.js';
+import { HealNumbers, type HealHandle } from './HealNumbers.js';
 import { Hulls } from './Hulls.js';
+import type { FleetHandle } from './Fleet.js';
+import { roleMotion } from './roleMotion.js';
 import { Rocket } from './Rocket.js';
 import { KIT_OBSTACLES } from './kitModels.js';
 import { SiegeFx, type FxHandle } from './SiegeFx.js';
 import { CapsuleZones } from './CapsuleZones.js';
 import { LANDING_S, motesOf, shakeOf, SHIP_H, type Place } from './siegeFx.js';
-import { barShown, bobOf, cruiseHeight, shipLook } from './shipLook.js';
+import { barShown, bobOf, cruiseHeight, easeHeight, inTransit, shipLook } from './shipLook.js';
 import { Headings, SiegeWatcher, buildingBars, incomingSprites, unitSprites, type SiegeMoment, type SiegeMotion, type UnitSprite } from './siegeView.js';
 import { useKitMesh } from './useKitMesh.js';
 
@@ -27,7 +30,7 @@ import { useKitMesh } from './useKitMesh.js';
  * 2. At a quarter or less it burns under that smoke: one more hit. Library: `flame-3-6x6.webp`, the fire the
  *    fleet's burning ships use.
  * 3. As it falls pieces of it fly off in the moon's low pull (Synty `env-rubble-pile-01`).
- * The ships are Astera's own hulls in 3D (`Hulls`, their shadows `Fleet`'s), nose first, hovering over their shadows; one just dropped comes down on
+ * The ships are Astera's own hulls in 3D (`Hulls`, their shadows `GroundShadows`), nose first, hovering over their shadows; one just dropped comes down on
  * its engines. Health bars are HUD: shown once something is hit.
  */
 const SMOKE = '/assets/vfx/library/sck-smoke-8x8.webp';
@@ -62,9 +65,12 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame }: {
   const smoke = useLoader(THREE.TextureLoader, SMOKE);
   const group = useRef<THREE.Group>(null);
   const headings = useMemo(() => new Headings(), []);
-  const fleet = useRef<FleetHandle>(null);
   const hulls = useRef<FleetHandle>(null);
   const exhaust = useRef<ExhaustHandle>(null);
+  const shadows = useRef<ShadowHandle>(null);
+  const heals = useRef<HealHandle>(null);
+  /** When each ship last struck or healed (the clock's seconds), for its drawn motion. */
+  const lastAct = useMemo(() => new Map<number, number>(), []);
   const chunks = useRef<ChunksHandle>(null);
   const fx = useRef<FxHandle>(null);
   const drawnPos = useMemo(() => new Map<number, { x: number; y: number }>(), []);
@@ -145,13 +151,13 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame }: {
     drawnPos.clear();
     for (const u of units) drawnPos.set(u.idx, drawnAt(live, u));
     for (const u of coming) drawnPos.set(u.idx, { x: u.x, y: u.y });
-    const ease = 1 - Math.exp(-3 * Math.min(delta, 0.1) * speed);
+    const step = Math.min(delta, 0.1) * speed;
     const alive = new Set<number>();
     for (const u of [...units, ...coming]) {
       const engine = siege?.units[u.idx];
-      const want = cruiseHeight({ idx: u.idx, jumper: engine?.jumper ?? false, atWall: engine?.target?.kind === 'WALL' });
+      const want = cruiseHeight({ idx: u.idx, jumper: engine?.jumper ?? false, atWall: engine?.target?.kind === 'WALL', moving: engine ? inTransit(engine) : false });
       const was = flight.current.get(u.idx);
-      flight.current.set(u.idx, { ship: u.ship, h: was ? was.h + (want - was.h) * ease : want });
+      flight.current.set(u.idx, { ship: u.ship, h: was ? easeHeight(was.h, want, step) : want });
       alive.add(u.idx);
     }
     for (const idx of flight.current.keys()) if (!alive.has(idx)) flight.current.delete(idx);
@@ -169,6 +175,8 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame }: {
       // One already seen coming down while the server answered does not land twice.
       if (m.kind === 'LAND' && m.from !== undefined && landed.has(m.from)) continue;
       if (m.kind === 'FALL') haptic(m.by === 'COMMAND_CENTER' ? 'thunk' : 'tap');
+      if ((m.kind === 'BLOW' || m.kind === 'HEAL' || m.kind === 'SHOT') && m.from !== undefined) lastAct.set(m.from, clock.elapsedTime);
+      if (m.kind === 'HEAL' && m.amount !== undefined) heals.current?.add({ x: m.x1, y: m.y1, text: `+${String(m.amount)}`, born: clock.elapsedTime });
       fx.current?.spawn(motesOf(m, place));
       shake.current = Math.max(shake.current, shakeOf(m));
       if (m.kind === 'HIT' && m.id) motion.hit(m.id, performance.now());
@@ -183,8 +191,15 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame }: {
     if (siege) headings.observe(siege, delta * speed, (idx) => drawnPos.get(idx));
     const drawn = landings.over([...units, ...coming], delta * speed).map((u) => ({ ...u, ...(drawnPos.get(u.idx) ?? {}), h: (flight.current.get(u.idx)?.h ?? SHIP_H) + bobOf(u.idx, clock.elapsedTime) }));
     exhaust.current?.draw(drawn, headings, clock.elapsedTime, delta);
-    fleet.current?.draw(drawn, headings, clock.elapsedTime);
-    hulls.current?.draw(drawn, headings, clock.elapsedTime);
+    // Each role moves in its own way: an offset on what is drawn, never on the engine's place (shadows stay under the place).
+    const moved = drawn.map((u) => {
+      if (u.fall) return u;
+      const m = roleMotion(u.ship, u.idx, clock.elapsedTime, clock.elapsedTime - (lastAct.get(u.idx) ?? Number.NEGATIVE_INFINITY), headings.yaw(u.idx));
+      return { ...u, x: u.x + m.dx, y: u.y + m.dz, h: u.h + m.dh, pitch: m.pitch, spin: m.spin };
+    });
+    shadows.current?.draw(drawn.filter((u) => !u.faded).map((u) => ({ ship: u.ship, x: u.x, y: u.y, h: u.h, yaw: headings.yaw(u.idx) })));
+    heals.current?.frame(clock.elapsedTime);
+    hulls.current?.draw(moved, headings, clock.elapsedTime);
     if (!siege) return;
     const hurt = new Set<string>();
     const smoky = new Set<string>();
@@ -248,8 +263,9 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame }: {
     <>
       <group ref={group} />
       <Exhaust ref={exhaust} />
-      <Fleet ref={fleet} bodies={false} />
+      <GroundShadows ref={shadows} />
       <Hulls ref={hulls} />
+      <HealNumbers ref={heals} />
       <Rocket live={live} speed={speed} spawn={(m) => fx.current?.spawn(m)} />
       <Chunks ref={chunks} />
       <CapsuleZones live={live} />

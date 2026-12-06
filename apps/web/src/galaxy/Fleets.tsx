@@ -9,6 +9,7 @@ import { createLocalVisibility, localSphereVisible, hullPartRadius } from './for
 import { createHullBatches, shownInScene, type HullBatch, type HullBatches } from './hullBatches.js';
 import { cosmeticById } from '@astera/rules';
 import type { ShipCosmeticEquipment } from '@astera/rules';
+import { hullRimMaterial } from './hullRim.js';
 import { shipHullModels } from './shipCosmetics.js';
 import {
   isReferenceShip,
@@ -422,30 +423,7 @@ function LoadedHull({ url, scale, glow, focused, fog = true, foreground = true, 
     const owned: THREE.ShaderMaterial[] = [];
     clone.traverse((node) => {
       if (!isMesh(node)) return;
-      const material = new THREE.ShaderMaterial({
-        uniforms: {
-          uColour: { value: new THREE.Color(glow) },
-          uOpacity: { value: focused ? 0.4875 : 0.315 },
-        },
-        transparent: true,
-        depthWrite: false,
-        side: THREE.BackSide,
-        blending: THREE.AdditiveBlending,
-        vertexShader: `
-          void main() {
-            vec3 expanded = position + normal * 0.004;
-            gl_Position = projectionMatrix * modelViewMatrix * vec4(expanded, 1.0);
-          }
-        `,
-        fragmentShader: `
-          uniform vec3 uColour;
-          uniform float uOpacity;
-          void main() {
-            gl_FragColor = vec4(uColour, uOpacity);
-          }
-        `,
-      });
-      material.toneMapped = false;
+      const material = hullRimMaterial(glow, focused);
       material.fog = false;
       node.material = material;
       node.renderOrder = foreground ? SHIP_ORDER - 1 : -1;
@@ -686,34 +664,6 @@ function hullBodyMaterial(source: THREE.Material | THREE.Material[]): THREE.Mate
   return Array.isArray(source) ? clones : clones[0]!;
 }
 
-function hullOutlineMaterial(glow: string, focused: boolean): THREE.ShaderMaterial {
-  return new THREE.ShaderMaterial({
-    uniforms: {
-      uColour: { value: new THREE.Color(glow) },
-      uOpacity: { value: focused ? 0.4875 : 0.315 },
-    },
-    transparent: true,
-    depthWrite: false,
-    side: THREE.BackSide,
-    blending: THREE.AdditiveBlending,
-    vertexShader: `
-      void main() {
-        vec4 expanded = vec4(position + normal * 0.004, 1.0);
-        #ifdef USE_INSTANCING
-          expanded = instanceMatrix * expanded;
-        #endif
-        gl_Position = projectionMatrix * modelViewMatrix * expanded;
-      }
-    `,
-    fragmentShader: `
-      uniform vec3 uColour;
-      uniform float uOpacity;
-      void main() { gl_FragColor = vec4(uColour, uOpacity); }
-    `,
-    toneMapped: false,
-  });
-}
-
 const materialIds = (material: THREE.Material | THREE.Material[]): string =>
   (Array.isArray(material) ? material : [material]).map((row) => row.uuid).join(',');
 
@@ -765,7 +715,7 @@ function FormationHullPartMesh({
   useEffect(() => {
     if (cloaked) return;
     const batch = batches.acquire(`outline:${lod}:${part.geometry.uuid}:${glow}:${String(focused)}`, () => ({
-      geometry: part.geometry, material: hullOutlineMaterial(glow, focused), renderOrder: SHIP_ORDER - 1, name: `formation-hull-outlines-${lod}`,
+      geometry: part.geometry, material: hullRimMaterial(glow, focused), renderOrder: SHIP_ORDER - 1, name: `formation-hull-outlines-${lod}`,
     }));
     outline.current = batch;
     return () => {

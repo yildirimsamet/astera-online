@@ -124,15 +124,44 @@ describe('ships in their places', () => {
     }
   });
 
-  // Once the opening rush has settled; the rush itself (ships walking to their places through others) is F2's.
-  it('the battle reads: few ships overlap once they stand round their targets', () => {
-    const s = blob(11);
-    for (const seconds of [20, 30]) {
-      run(s, seconds - s.tick / SIEGE.tickRate);
-      const a = attackers(s);
-      const over = a.filter((u, i) => a.some((o, j) => i !== j && gap(u, o) < (0.8 * (SHIP_SIZE[u.ship] + SHIP_SIZE[o.ship])) / 2));
-      expect(over.length, `${String(over.length)} of ${String(a.length)} at ${String(seconds)} s`).toBeLessThanOrEqual(Math.ceil(a.length / 10));
+  it('the battle reads: ships standing at their places on one air layer do not overlap', () => {
+    // Ships on the way fly their own, higher layer on screen and jumpers fly high: see plan §3 (docs/muharebe-okunabilirlik-plani-2026-12-06.md).
+    for (const seed of [11, 12]) {
+      const s = blob(seed);
+      for (const seconds of [5, 10, 20, 30]) {
+        run(s, seconds - s.tick / SIEGE.tickRate);
+        const there = attackers(s).filter(atPlace);
+        const over = there.filter((u, i) => there.some((o, j) => i !== j && o.jumper === u.jumper && gap(u, o) < (0.8 * (SHIP_SIZE[u.ship] + SHIP_SIZE[o.ship])) / 2));
+        expect(over.length, `seed ${String(seed)}: ${String(over.length)} of ${String(there.length)} standing at ${String(seconds)} s`).toBeLessThanOrEqual(Math.ceil(there.length / 10));
+      }
     }
+  });
+
+  it('ten ships dropped on one point land apart', () => {
+    const s = createSiege({ layout: [], seed: 5 });
+    for (let i = 0; i < 10; i++) deployShip(s, { ship: 'HUNTER', level: 1, x: 10.5, y: 21.5 });
+    s.tick += 3;
+    for (let i = 0; i < 4; i++) deployShip(s, { ship: 'SNIPER', level: 1, x: 10.6, y: 21.4 });
+    const a = attackers(s);
+    a.forEach((u, i) => { for (const o of a.slice(i + 1)) expect(gap(u, o), `${u.ship} ${String(u.idx)}/${String(o.idx)}`).toBeGreaterThanOrEqual(0.9 * (SHIP_SIZE[u.ship] + SHIP_SIZE[o.ship]) / 2); });
+  });
+
+  it('a drop far from the others, or long after them, lands where it was aimed', () => {
+    const s = createSiege({ layout: [], seed: 5 });
+    deployShip(s, { ship: 'HUNTER', level: 1, x: 10.5, y: 21.5 });
+    deployShip(s, { ship: 'HUNTER', level: 1, x: 14.5, y: 21.5 });
+    s.tick += 11;
+    deployShip(s, { ship: 'HUNTER', level: 1, x: 10.5, y: 21.5 });
+    expect(s.units.map((u) => [u.x, u.y])).toEqual([[10.5, 21.5], [14.5, 21.5], [10.5, 21.5]]);
+  });
+
+  it('a spiral drop never lands on a building or off the field', () => {
+    const s = sturdy([B('a', 'ALLOY_STORAGE', 11, 20)]);
+    for (let i = 0; i < 12; i++) deployShip(s, { ship: 'SNIPER', level: 1, x: 10.6, y: 21.5 });
+    for (const u of attackers(s)) expect(u.x >= 11 && u.x < 14 && u.y >= 20 && u.y < 23, `${u.x.toFixed(2)},${u.y.toFixed(2)}`).toBe(false);
+    const edge = createSiege({ layout: [], seed: 5 });
+    for (let i = 0; i < 8; i++) deployShip(edge, { ship: 'SHIELD', level: 1, x: 0.5, y: 0.5 });
+    for (const u of attackers(edge)) { expect(u.x).toBeGreaterThan(0); expect(u.y).toBeGreaterThan(0); }
   });
 
   it('a full building sends the next ships to another of the nearest', () => {

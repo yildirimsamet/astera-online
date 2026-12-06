@@ -3,12 +3,14 @@ import { useEffect, useMemo, useRef } from 'react';
 import { GRID } from '@astera/rules/base2d';
 import { ARRIVAL_FROM, ARRIVAL_S, ARRIVAL_STAGGER_S, arrivalAt, newArrivals, type Parked } from './parkedModel.js';
 import type { UnitSprite } from './siegeView.js';
-import { Fleet, type FleetHandle } from './Fleet.js';
+import type { FleetHandle } from './Fleet.js';
+import { GroundShadows, type ShadowHandle } from './GroundShadows.js';
 import { Hulls } from './Hulls.js';
 
 const HALF = GRID.size / 2;
 /** Parked ships sit on their circles, smaller than in flight, nose to the viewer's left so their shapes read. */
 const LIFT = 0.35;
+const PARKED_SHADOW = 0.5;
 const SCALE = 0.8;
 /** No parked ship spans more: twice the landing circle it stood in, a quarter more (owner 2026-12-05). */
 const LARGEST = 3.375;
@@ -17,8 +19,8 @@ const NEARER = 2;
 
 /** The trained army on its hangars' landing circles (`parkedShips`), idling on their engines, in 3D as in the galaxy. */
 export function ParkedFleet({ parked }: { parked: readonly Parked[] }) {
-  const fleet = useRef<FleetHandle>(null);
   const hulls = useRef<FleetHandle>(null);
+  const shadows = useRef<ShadowHandle>(null);
   const units = useMemo(() => parked.map((p, idx): UnitSprite => ({ idx, ship: p.ship, team: 'ATTACK', x: p.wx + HALF, y: p.wz + HALF, health: 1, faded: false })), [parked]);
   // A ship not seen here before flies in from the sky (the first look just shows them standing).
   const clock = useRef(0);
@@ -44,12 +46,13 @@ export function ParkedFleet({ parked }: { parked: readonly Parked[] }) {
       yaws.current.set(idx, a.yaw);
       return [{ ...u, x: a.x + HALF, y: a.z + HALF, h: a.up }];
     });
-    fleet.current?.draw(drawn, heading, three.elapsedTime);
     hulls.current?.draw(drawn, heading, three.elapsedTime);
+    // A parked ship's shadow lies on its pad: lighter than a flying ship's.
+    shadows.current?.draw(drawn.map((u) => ({ ship: u.ship, x: u.x, y: u.y, h: 0, yaw: heading.yaw(u.idx), alpha: PARKED_SHADOW })));
   });
   return (
     <>
-      <Fleet ref={fleet} lift={LIFT} scale={SCALE} largest={LARGEST} nearer={NEARER} flying={false} bodies={false} />
+      <GroundShadows ref={shadows} />
       <Hulls ref={hulls} lift={LIFT} scale={SCALE} largest={LARGEST} nearer={NEARER} flying={false} />
     </>
   );

@@ -63,8 +63,8 @@ const AT = new THREE.Vector3();
 const SIZE = new THREE.Vector3();
 
 /** A hull at (x, h, z), its nose along `yaw` (from +z towards +x), leaning `lean` into the turn, `size` across. */
-export function hullMatrix(out: THREE.Matrix4, x: number, h: number, z: number, yaw: number, lean: number, size: number): THREE.Matrix4 {
-  // A growing heading turns towards +x, so that wing drops: a turn about the nose that takes +x down.
-  TURN.setFromEuler(EULER.set(0, yaw, -lean));
+export function hullMatrix(out: THREE.Matrix4, x: number, h: number, z: number, yaw: number, lean: number, size: number, pitch = 0): THREE.Matrix4 {
+  // A growing heading turns towards +x, so that wing drops: a turn about the nose that takes +x down. A positive pitch drops the nose.
+  TURN.setFromEuler(EULER.set(pitch, yaw, -lean));
   return out.compose(AT.set(x, h, z), TURN, SIZE.set(size, size, size));
 }

@@ -156,10 +156,10 @@ export function Hulls({ ref, lift = SHIP_H, scale = 1, largest = Infinity, neare
         if (i >= MOST) continue;
         state.counts.set(u.ship, i + 1);
         alive.add(u.idx);
-        const yaw = headings.yaw(u.idx);
+        const yaw = headings.yaw(u.idx) + (u.spin ?? 0);
         const lean = banking.lean(u.idx, yaw, dt);
         const height = (u.h ?? lift + bobOf(u.idx, seconds) * scale) + (u.fall ?? 0) * DROP_FROM;
-        hullMatrix(state.matrix, u.x - HALF, height, u.y - HALF, yaw, lean, Math.min(shipLook(u.ship) * scale, largest));
+        hullMatrix(state.matrix, u.x - HALF, height, u.y - HALF, yaw, lean, Math.min(shipLook(u.ship) * scale, largest), u.pitch ?? 0);
         const before = state.health.get(u.idx);
         if (before !== undefined && u.health < before - 1e-6) state.hitAt.set(u.idx, seconds);
         state.health.set(u.idx, u.health);

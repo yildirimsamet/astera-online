@@ -45,6 +45,8 @@ export interface SiegeMoment {
   id?: string; by?: string; from?: number; to?: number;
   /** A building's side in tiles. */
   size?: number;
+  /** A heal: how much it mended each ship it reached, rounded. */
+  amount?: number;
   x0: number; y0: number; x1: number; y1: number;
 }
 
@@ -78,6 +80,7 @@ export class SiegeWatcher {
       if (at) {
         out.push({
           kind: u.healer ? 'HEAL' : u.team === 'ATTACK' ? 'BLOW' : 'SHOT', by: u.ship, from: u.idx,
+          ...(u.healer ? { amount: Math.max(1, Math.round(Math.abs(u.hitDamage))) } : {}),
           ...(u.target?.kind === 'UNIT' ? { to: u.target.idx } : {}), x0: u.x, y0: u.y, x1: at.x, y1: at.y,
         });
       }
@@ -136,7 +139,7 @@ export function buildingBars(s: SiegeState): BuildingBar[] {
   });
 }
 
-export interface UnitSprite { idx: number; ship: ShipType; team: 'ATTACK' | 'DEFENSE'; x: number; y: number; health: number; faded: boolean; /** 1 high above, 0 down. */ fall?: number; /** The height it is drawn at, before the fall. */ h?: number; }
+export interface UnitSprite { idx: number; ship: ShipType; team: 'ATTACK' | 'DEFENSE'; x: number; y: number; health: number; faded: boolean; /** 1 high above, 0 down. */ fall?: number; /** The height it is drawn at, before the fall. */ h?: number; /** Nose down, and turn about its own up axis (radians): a role's drawn motion. */ pitch?: number; spin?: number; }
 
 export function unitSprites(s: SiegeState): UnitSprite[] {
   return s.units.filter((u) => u.alive).map((u) => ({

@@ -250,3 +250,26 @@ export function claimPlace(state: SiegeState, u: SiegeUnit, b: SiegeBuilding): b
   u.placeY = Number.NaN;
   return false;
 }
+
+
+/** Drops this close together and this soon after one another share a spot, so they land on a spiral round it. */
+const SPIRAL_NEAR = 0.3;
+const SPIRAL_TICKS = 10;
+const GOLDEN_ANGLE = 2.39996;
+const SPIRAL_STEP = 1;
+
+/** Where a drop at (x, y) of a ship of this size lands: the spot itself, or its place on the spiral if others came down there just before. */
+export function spiralDrop(state: SiegeState, team: SiegeUnit['team'], ship: ShipType, jumper: boolean, x: number, y: number): { x: number; y: number } {
+  const before = new Set<number>();
+  for (const o of state.units) {
+    if (o.team === team && state.tick - o.dropTick <= SPIRAL_TICKS && Math.abs(o.dropX - x) <= SPIRAL_NEAR && Math.abs(o.dropY - y) <= SPIRAL_NEAR) before.add(o.drop);
+  }
+  const k = before.size;
+  if (k === 0) return { x, y };
+  const r = SPIRAL_STEP * Math.sqrt(k) * SHIP_SIZE[ship];
+  const px = x + r * Math.cos(k * GOLDEN_ANGLE), py = y + r * Math.sin(k * GOLDEN_ANGLE);
+  if (px < 0.5 || py < 0.5 || px > N - 0.5 || py > N - 0.5) return { x, y };
+  const tile = Math.floor(py) * N + Math.floor(px);
+  if (closedTiles(state, -1)[tile] === 1 || (!jumper && state.walls[tile]! > 0)) return { x, y };
+  return { x: px, y: py };
+}

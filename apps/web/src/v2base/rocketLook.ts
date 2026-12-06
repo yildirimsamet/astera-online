@@ -26,6 +26,9 @@ const FLAME_FRAGMENT = /* glsl */`
     gl_FragColor = vec4(col, alpha * (0.88 + 0.12 * sin(uTime * 47.0)));
   }`;
 
+/** The edge of a contact shadow, as a GLSL expression of `vUv`: a hard ellipse, a little lighter at its rim. The ships' shadows use it too. */
+export const SHADOW_DISC = 'step(length(vUv - 0.5) * 2.0, 1.0) * (1.0 - 0.35 * length(vUv - 0.5) * 2.0)';
+
 export interface RocketLook {
   rocket: Rocket;
   /** The rocket, its flame and its shadow: add anything else that moves with them here. */
@@ -99,10 +102,7 @@ export function useRocketLook(scale: number): RocketLook {
       fragmentShader: /* glsl */`
         uniform float uAlpha;
         varying vec2 vUv;
-        void main() {
-          float r = length(vUv - 0.5) * 2.0;
-          gl_FragColor = vec4(0.0, 0.0, 0.0, uAlpha * step(r, 1.0) * (1.0 - 0.35 * r));
-        }`,
+        void main() { gl_FragColor = vec4(0.0, 0.0, 0.0, uAlpha * ${SHADOW_DISC}); }`,
     });
     const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), shadowMaterial);
     shadow.renderOrder = 1;

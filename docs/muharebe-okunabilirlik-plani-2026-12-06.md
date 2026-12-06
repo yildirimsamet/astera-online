@@ -70,6 +70,11 @@ halkaları) + taşma (CoC "3 en yakın" kuralı). Uçan birimin gerçek yeri gö
 - **K8 Rol davranışı (motor, ölçülerek).** Kalkan ateşi üstüne çeker: menzilinde Kalkan olan savunma onu seçer.
 - **K9 Taktik: Hedef İşareti.** Savaşta 3 hak: bir binaya dokun → 12 karo içindeki saldıran gemiler (tamirci ve
   muhafız hariç) o binaya yönelir, bina düşene dek. Komut olarak kaydedilir (sunucu doğrular, tekrar izlemede oynar).
+- **K10 Yoldaki gemiler ayrı katmanda (2026-12-06, F2 sonrası).** Motorda yürüyen gemiyi yerindekinin çevresinden
+  dolandırmak (yan adım) ölçümde daha kötü çıktı (5 s'de 24/24, kilitlenme). Ölçüm ayrıca çakışmaların yarısının
+  farklı hava katmanlarında (sıçrayan yüksek, diğerleri alçak) olduğunu, ekranda hiç binmediğini gösterdi. Karar:
+  yerine yürüyen gemi +1,1 karo yüksekte uçar, yerinde iner (CoC'de birlikler yolda üst üste geçer). Ölçü: aynı
+  katmanda, yerinde duran gemiler arası çakışma ≤ %10, her an.
 - **Sonra:** baskınların kısa ve ölümcül olması (owner: "en sona kalsın").
 
 ## 4. Fazlar ve başarı ölçütleri
@@ -77,7 +82,7 @@ halkaları) + taşma (CoC "3 en yakın" kuralı). Uçan birimin gerçek yeri gö
 | Faz | İş | Ölçüt | Durum |
 |---|---|---|---|
 | F1 | K1–K6 | km5 betiğinde 5/10/20 s'de çakışan gemi ≤ %10 (tanım §1); tek hedefte ≤ yer kapasitesi; yerindeki gemi geçenlerle < 0,05 karo kayar; duvar ardına yer yok; tohum başına aynı karma; 60 gemi × 40 s adımlama süresi raporda | ✅ cd418ff7: çakışan 20. s 12/14 → 0/11; ilk 10 s hâlâ 17/23 (yola çıkan konvoy) → F2; denge ±5 puan yıkım, km5 tam filo 0,3–1,5 s daha uzun |
-| F2 | K7 + açılış hücumu (yürüyen gemi yerindekinin çevresinden dolanır, aynı noktaya bırakılanlar sarmalda iner; v2.5) + gölge + rol hareketi + tamir sayıları | 5/10/20/30 s çakışan ≤ %10;: her gemi ayrı okunur, gölgesi altında, rolü hareketinden belli | ajanda |
+| F2 | K7 + açılış hücumu (yürüyen gemi yerindekinin çevresinden dolanır, aynı noktaya bırakılanlar sarmalda iner; v2.5) + gölge + rol hareketi + tamir sayıları | 5/10/20/30 s çakışan ≤ %10;: her gemi ayrı okunur, gölgesi altında, rolü hareketinden belli | ajanda (F2 + F2b: sarmal iniş, gölge, rol hareketi, +N; K10 yol katmanı) |
 | F3 | P9, P10 (owner listesi 12-05 gece) | kendi brifleri | — |
 | F4 | K8 | Kalkanlı baskında savunma ateşinin ≥ %60'ı Kalkana; denge raporu | — |
 | F5 | K9 | işaretli binaya yönelme testi; sunucu reddi (4. hak, yok bina); tekrar izleme aynı | — |

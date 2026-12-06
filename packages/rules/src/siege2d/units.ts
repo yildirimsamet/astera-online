@@ -6,7 +6,7 @@ import type { CapsuleDrop } from './drops.js';
 import { aimAlong, beginTick, closedTiles, defenderField, flowField, homeExit, invalidateFields, nextDefenderStep, nextStep, segmentBarred } from './flow.js';
 import { actTraps } from './traps.js';
 import { SIEGE } from './setup.js';
-import { claimPlace, dropPlace, ownWay, placed, ringLength, roomOf, spreadOut, takePlace } from './ways.js';
+import { claimPlace, dropPlace, ownWay, placed, ringLength, roomOf, spiralDrop, spreadOut, takePlace } from './ways.js';
 import type { SiegeBuilding, SiegeState, SiegeTeam, SiegeUnit } from './types.js';
 
 /**
@@ -91,8 +91,10 @@ export function deployShip(state: SiegeState, drop: { ship: ShipType; level: num
   const role = ROLE[drop.ship] ?? {};
   const dropIdx = (drop.team ?? 'ATTACK') === 'ATTACK' ? state.drops++ : state.released++;
   const bodies = bodiesOf(drop.ship);
+  const team = drop.team ?? 'ATTACK';
+  const spot = spiralDrop(state, team, drop.ship, c.jumper || role.jumper === true, drop.x, drop.y);
   for (let i = 0; i < bodies; i++) {
-    const at = dropPlace(drop.x, drop.y, i, bodies);
+    const at = dropPlace(spot.x, spot.y, i, bodies);
     state.units.push({
       idx: state.units.length, team: drop.team ?? 'ATTACK', ship: drop.ship, level: drop.level, drop: dropIdx, x: at.x, y: at.y,
       hp: Math.max(1, row.hp - (drop.hpLost ?? 0)), maxHp: row.hp, alive: true,
@@ -100,7 +102,7 @@ export function deployShip(state: SiegeState, drop: { ship: ShipType; level: num
       jumper: c.jumper || role.jumper === true, prefersDefense: c.prefersDefense,
       prefersShips: role.prefersShips === true, escort: role.escort === true,
       wallMult: role.wallMult ?? 1, healer: row.dps < 0, stealth: role.stealth ?? 0, blowEffect: role.blowEffect ?? null,
-      cooldown: 0, target: null, homeIdx: drop.homeIdx ?? -1, lastFieldTile: -1, ...ownWay(state, state.units.length, c.range / 100), aim: 0, placedFor: -1, placeX: Number.NaN, placeY: Number.NaN,
+      cooldown: 0, target: null, homeIdx: drop.homeIdx ?? -1, lastFieldTile: -1, ...ownWay(state, state.units.length, c.range / 100), aim: 0, placedFor: -1, placeX: Number.NaN, placeY: Number.NaN, dropX: drop.x, dropY: drop.y, dropTick: state.tick,
     });
   }
 }

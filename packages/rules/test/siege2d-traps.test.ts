@@ -35,8 +35,11 @@ describe('siege2d traps', () => {
   it('a Pulse Spring throws the heaviest ships off, up to 10 housing; the rest stay', () => {
     const s = createSiege({ layout: [trap('PULSE_SPRING', 20, 20)], seed: 1 });
     deployShip(s, { ship: 'SNIPER', level: 1, x: 20.5, y: 20.5 });             // housing 2
+    s.tick += 11;
     deployShip(s, { ship: 'SHIELD', level: 1, x: 20.6, y: 20.5 });             // 5
+    s.tick += 11;
     deployShip(s, { ship: 'SHIELD', level: 1, x: 20.7, y: 20.5 });             // 5
+    s.tick += 11;
     deployShip(s, { ship: 'REPAIR', level: 1, x: 20.5, y: 20.8 });             // 14: too heavy
     stepSiege(s);
     expect(s.units.map((u) => u.alive)).toEqual([true, false, false, true]);
@@ -53,7 +56,9 @@ describe('siege2d traps', () => {
   it('from level 2 the Spring also blasts the ships it could not throw', () => {
     const s = createSiege({ layout: [trap('PULSE_SPRING', 20, 20, 2)], seed: 1 });    // 12 housing, 250 damage
     deployShip(s, { ship: 'SHIELD', level: 1, x: 20.5, y: 20.5 });
+    s.tick += 11;
     deployShip(s, { ship: 'SHIELD', level: 1, x: 20.6, y: 20.5 });
+    s.tick += 11;
     deployShip(s, { ship: 'SHIELD', level: 1, x: 20.7, y: 20.5 });
     stepSiege(s);
     expect(s.units.map((u) => [u.alive, u.hp])).toEqual([[false, 0], [false, 0], [true, 150]]);
