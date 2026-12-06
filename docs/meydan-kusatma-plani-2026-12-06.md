@@ -111,3 +111,11 @@ yavaşlama, gövdeler çakışmaz (ayrışma; yerinde ateş eden gemi az itilir)
   37 gemi 14–46 sn; meydan başına ~50 ms (23 gemi) / ~210 ms (37 gemi) sunucu süresi.
 - Kuşatmada hangar gemi salmaz: ev filosu yalnız meydanda savaşır. Meydandaki yara kuşatmaya taşınır.
 - Kimlik eşleşmesi: saldıran meydan gemisi idx = kuşatma birimi idx (ikisi de filo sırası, gövdeler ardışık).
+- M3 (2ff315f7): telefonda iki aşamalı savaş. Kenar seçimi (başka meydana dokun), 4 diziliş çipi, gemiyi sürükleme,
+  Saldır; meydanda iki filo, girişte kamera üsse geçer; kuşatmada gemiye/karta dokun → binaya dokun = emir.
+  Kapsül meydana ya da üsse. Alıştırma, tekrar ve KM5 lab yeni akışta.
+- Gövde = çizilen gövde: `bodyRadius` 0.5 × SHIP_SIZE (0.4 iken gemiler görselde iç içe görünüyordu). Bu yüzden
+  meydan 48×34 (konuş 12), meydanlar üsten 4 karo uzakta (köşede çakışmasın).
+- AÇIK: kuşatmada `roomOf` hâlâ 0.42 × SHIP_SIZE; 0.5 yapınca ayarlı üç hareket testi bozuldu, geri alındı.
+  Kuşatmada binanın çevresinde gemiler yine sıkışık görünebiliyor (M5 ölçümünde ele alınacak).
+- Sıradaki: M4 (Ordu ekranında savunma dizilişi, surların dükkândan kalkması), sonra M5 ölçüm + playtest.
