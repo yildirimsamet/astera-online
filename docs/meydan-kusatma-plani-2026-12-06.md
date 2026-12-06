@@ -104,3 +104,10 @@ yavaşlama, gövdeler çakışmaz (ayrışma; yerinde ateş eden gemi az itilir)
 - 2026-12-06: lab ölçümü (§1). Bizim gemi değerleri (L1): Sürü 225 can/45 hasar (5 dron), Nişancı 22/8, Kalkan
   400/12, Bombacı 75/50, Avcı 120/24, Tamir 500/36 onarım, Muhafız 680/12, Suikastçı 270/60, Mızrakçı 175/78,
   Girdap 750/94, EMP 750/94.
+- 2026-12-06 owner cevapları: (1) Kamera savaş başında iki filoyu kadrajlar, savaş başlayınca serbest (zoom, kaydırma
+  oyuncuda); (2) konuşlandırma = 4 hazır diziliş + gemiyi tek tek sürükleme; (3) kapsüller iki aşamada da atılır;
+  (4) 40 sn'den sonra herkes hücuma geçer, meydanın süre sınırı yok (yalnız toplam 3 dk saati).
+- Motor durumu: field.ts (adf5bff0), battle.ts (b1b95fcb), sunucu v3.0 (830938b2). Ölçüm: 23 gemi 10–21 sn,
+  37 gemi 14–46 sn; meydan başına ~50 ms (23 gemi) / ~210 ms (37 gemi) sunucu süresi.
+- Kuşatmada hangar gemi salmaz: ev filosu yalnız meydanda savaşır. Meydandaki yara kuşatmaya taşınır.
+- Kimlik eşleşmesi: saldıran meydan gemisi idx = kuşatma birimi idx (ikisi de filo sırası, gövdeler ardışık).

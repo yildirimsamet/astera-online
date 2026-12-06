@@ -1,6 +1,6 @@
-import { validateCapsuleDrops, type CapsuleDrop, type CapsuleDropRefusal, type FleetShip } from './drops.js';
-import type { CapsuleCounts } from '../base2d/capsules.js';
-import { MEYDAN, createField, fieldOutcome, inDeployZone, stepField, type FieldPlace, type FieldState, type Formation } from './field.js';
+import type { CapsuleDrop, CapsuleDropRefusal, FleetShip } from './drops.js';
+import { CAPSULE_TYPES, type CapsuleCounts } from '../base2d/capsules.js';
+import { MEYDAN, createField, fieldOutcome, inDeployZone, stepField, throwCapsule, type FieldPlace, type FieldState, type Formation } from './field.js';
 import { siegeResult, type SiegeResult } from './result.js';
 import { SIEGE, createSiege } from './setup.js';
 import type { SiegeLayoutItem, SiegeState } from './types.js';
@@ -35,6 +35,8 @@ export interface BattleState {
   /** Where each fleet ship stood when the field ended (world tiles) and where it comes in (NaN: lost there). */
   entries: { fromX: number; fromY: number; x: number; y: number }[];
   orders: OrderCommand[];
+  /** Capsules not thrown yet: on the field while the fleets fight there, else into the siege. */
+  capsules: CapsuleDrop[];
   surrendered: boolean;
   finished: boolean;
 }
@@ -49,6 +51,18 @@ export function fieldToWorld(side: BaseSide, x: number, y: number): { x: number;
     case 'N': return { x: size - sx, y: size - sy };
     default: return { x: size - sy, y: sx };
   }
+}
+
+/** Base tiles to that side's field (the inverse of `fieldToWorld`). */
+export function worldToField(side: BaseSide, x: number, y: number): { x: number; y: number } {
+  const [sx, sy] = side === 'S' ? [x, y] : side === 'E' ? [size - y, x] : side === 'N' ? [size - x, size - y] : [y, size - x];
+  return { x: sx - (size - MEYDAN.width) / 2, y: sy - size - FIELD_GAP };
+}
+const onField = (p: { x: number; y: number }): boolean => p.x >= 0 && p.x <= MEYDAN.width && p.y >= 0 && p.y <= MEYDAN.depth;
+/** Where a capsule may go: the base, or the field of the side the attacker chose. */
+export function onBattleGround(side: BaseSide, x: number, y: number): boolean {
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return false;
+  return (x >= 0 && y >= 0 && x < size && y < size) || onField(worldToField(side, x, y));
 }
 
 /** Where a ship that stood at field (x, y) comes in: inside the edge strip, the front of the line deepest. */
@@ -87,7 +101,7 @@ export function createBattle(input: {
   });
   return {
     seed: input.seed, side: input.plan.side, fleet: input.fleet, held: input.held, tick: 0, phase: 'FIELD', field, siege,
-    siegeAt: -1, entries: [], orders: [], surrendered: false, finished: false,
+    siegeAt: -1, entries: [], orders: [], capsules: [], surrendered: false, finished: false,
   };
 }
 
@@ -97,8 +111,18 @@ export function orderShips(state: BattleState, order: OrderCommand): void {
 }
 
 export function queueBattleCapsules(state: BattleState, drops: readonly CapsuleDrop[]): void {
-  state.siege.pendingCapsules.push(...drops);
-  state.siege.pendingCapsules.sort((a, b) => a.tick - b.tick);
+  state.capsules.push(...drops);
+  state.capsules.sort((a, b) => a.tick - b.tick);
+}
+
+/** Capsules due now: on the field while the fleets fight there (if thrown on it), into the siege otherwise. */
+function throwDue(state: BattleState): void {
+  while (state.capsules.length > 0 && state.capsules[0]!.tick <= state.tick) {
+    const c = state.capsules.shift()!;
+    const at = worldToField(state.side, c.x, c.y);
+    if (state.phase === 'FIELD' && onField(at)) throwCapsule(state.field, c.capsule, at.x, at.y);
+    else state.siege.pendingCapsules.push(c);
+  }
 }
 
 export function surrenderBattle(state: BattleState): void {
@@ -117,7 +141,8 @@ function leaveField(state: BattleState): void {
     const to = entryOf(state.side, lead.x, lead.y);
     return { fromX: from.x, fromY: from.y, x: to.x, y: to.y };
   });
-  if (!bodies.some((u) => u.alive)) { state.finished = true; return; }
+  // Beaten there, or the battle's three minutes ran out on the field.
+  if (!bodies.some((u) => u.alive) || state.field.winner === null) { state.finished = true; return; }
   state.phase = 'ENTRY';
   state.siegeAt = state.tick + ENTRY_TICKS;
 }
@@ -155,6 +180,7 @@ function applyOrders(state: BattleState): void {
 export function stepBattle(state: BattleState): void {
   if (state.finished) return;
   if (state.surrendered && state.phase !== 'SIEGE') { state.finished = true; return; }
+  throwDue(state);
   if (state.phase === 'FIELD') {
     stepField(state.field);
     state.tick = state.field.tick;
@@ -182,6 +208,10 @@ export function battleResult(state: BattleState): SiegeResult {
     ...(inSiege ? r : { ...r, percent: 0, stars: 0, commandCenterDestroyed: false, destroyed: Object.fromEntries(state.siege.buildings.map((b) => [b.id, 0])) }),
     ships: inSiege ? r.ships : fieldOutcome(state.field, 'ATTACK'),
     defenders: fieldOutcome(state.field, 'DEFENSE'),
+    capsulesUsed: Object.fromEntries(CAPSULE_TYPES.flatMap((c) => {
+      const n = (state.field.capsulesUsed[c] ?? 0) + (r.capsulesUsed[c] ?? 0);
+      return n > 0 ? [[c, n]] : [];
+    })),
     ticks: state.tick,
   };
 }
@@ -222,8 +252,7 @@ export function validateBattle(cmds: readonly BattleCommand[], fleet: readonly F
   const first = cmds[0];
   if (!first || !isPlanCommand(first)) return { ok: false, index: 0, code: 'NO_PLAN' };
   if (validatePlan(first, fleet)) return { ok: false, index: 0, code: 'BAD_PLAN' };
-  const capsules: CapsuleDrop[] = [];
-  const capsuleAt: number[] = [];
+  const left: CapsuleCounts = { ...brought };
   let last = 0;
   for (let index = 1; index < cmds.length; index++) {
     const c = cmds[index]!;
@@ -235,11 +264,11 @@ export function validateBattle(cmds: readonly BattleCommand[], fleet: readonly F
       if (c.ships.length === 0 || c.ships.some((k) => !Number.isInteger(k) || k < 0 || k >= fleet.length)) return { ok: false, index, code: 'BAD_ORDER' };
       continue;
     }
-    capsules.push(c);
-    capsuleAt.push(index);
+    if (!onBattleGround(first.side, c.x, c.y)) return { ok: false, index, code: 'BAD_POSITION' };
+    const have = left[c.capsule] ?? 0;
+    if (have <= 0) return { ok: false, index, code: 'NO_CAPSULE_LEFT' };
+    left[c.capsule] = have - 1;
   }
-  const caps = validateCapsuleDrops(capsules, brought, 0);
-  if (!caps.ok) return { ok: false, index: capsuleAt[caps.index]!, code: caps.code };
   return { ok: true };
 }
 

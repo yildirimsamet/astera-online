@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  BASE_SIDES, ENTRY_TICKS, MEYDAN, SIEGE, battleResult, createBattle, fieldToWorld, formationPlaces, orderShips,
+  BASE_SIDES, ENTRY_TICKS, MEYDAN, SIEGE, battleResult, queueBattleCapsules, createBattle, fieldToWorld, formationPlaces, orderShips,
   runBattle, sampleKm5Base, sampleKm5Garrisons, sampleShips, stepBattle, surrenderBattle, validateBattle, validatePlan,
   type BaseSide, type BattleState, type FleetShip, type SiegeLayoutItem,
 } from '../src/siege2d/index.js';
@@ -147,5 +147,54 @@ describe('the stored commands (server and replay)', () => {
     const b = runBattle(input, [planCmd], 200);
     expect(b.finished).toBe(true);
     expect(b.tick).toBeLessThanOrEqual(201);
+  });
+});
+
+describe('capsules in both phases (owner 2026-12-06)', () => {
+  const input = { layout: sampleKm5Base(), seed: 3, fleet: FLEET, held: [{ buildingId: 'x', ships: sampleShips('SHIELD', 3, 3) }], formation: 'STANDARD' as const };
+  const planCmd = { tick: 0 as const, ...plan(FLEET) };
+  const fieldMid = fieldToWorld('S', MEYDAN.width / 2, MEYDAN.depth / 2);
+  it('the battle ground is the base and the chosen side\'s field, nothing else', () => {
+    const at = (x: number, y: number) => validateBattle([planCmd, { tick: 30, capsule: 'RAGE', x, y }], FLEET, { RAGE: 1 });
+    expect(at(fieldMid.x, fieldMid.y)).toEqual({ ok: true });
+    expect(at(20, 20)).toEqual({ ok: true });
+    const north = fieldToWorld('N', MEYDAN.width / 2, MEYDAN.depth / 2);
+    expect(at(north.x, north.y)).toMatchObject({ ok: false, code: 'BAD_POSITION' });
+    expect(at(Number.NaN, 3)).toMatchObject({ ok: false, code: 'BAD_POSITION' });
+  });
+  it('plasma thrown on the field strikes the defenders standing in it', () => {
+    const b = createBattle({ ...input, plan: plan(FLEET) });
+    for (let i = 0; i < 30; i++) stepBattle(b);
+    const shield = b.field.ships.find((u) => u.team === 'DEFENSE')!;
+    const at = fieldToWorld('S', shield.x, shield.y);
+    const before = shield.hp;
+    queueBattleCapsules(b, [{ tick: b.tick, capsule: 'PLASMA', x: at.x, y: at.y }]);
+    for (let i = 0; i < 20; i++) stepBattle(b);
+    expect(before - shield.hp).toBeGreaterThanOrEqual(180);
+    expect(battleResult(b).capsulesUsed).toEqual({ PLASMA: 1 });
+  });
+  it('rage on the field makes the attackers in it strike harder', () => {
+    const hits = (rage: boolean) => {
+      const b = createBattle({ ...input, plan: plan(FLEET) });
+      if (rage) {
+        const mid = fieldToWorld('S', MEYDAN.width / 2, MEYDAN.depth - MEYDAN.deploy / 2);
+        queueBattleCapsules(b, [{ tick: 0, capsule: 'RAGE', x: mid.x, y: mid.y }]);
+      }
+      let dealt = 0;
+      for (let i = 0; i < 8 * 30 && b.phase === 'FIELD'; i++) {
+        stepBattle(b);
+        for (const e of b.field.events) if (e.kind === 'HIT' && b.field.ships[e.by]!.team === 'ATTACK') dealt += e.amount;
+      }
+      return dealt;
+    };
+    expect(hits(true)).toBeGreaterThan(hits(false));
+  });
+  it('a capsule thrown at the base while the fleets still fight waits for the siege', () => {
+    const b = createBattle({ ...input, plan: plan(FLEET) });
+    queueBattleCapsules(b, [{ tick: 5, capsule: 'PLASMA', x: 20, y: 20 }]);
+    runTo(b, 'SIEGE');
+    expect(b.field.zones).toHaveLength(0);
+    for (let i = 0; i < 3; i++) stepBattle(b);
+    expect(b.siege.capsulesUsed).toEqual({ PLASMA: 1 });
   });
 });

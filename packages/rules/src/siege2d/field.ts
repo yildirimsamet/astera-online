@@ -1,3 +1,4 @@
+import { CAPSULES, type CapsuleCounts, type CapsuleType } from '../base2d/capsules.js';
 import { SHIPS, SHIP_SIZE, shipLevelStats, type ShipType } from '../base2d/ships.js';
 import { GUARDIAN_AURA } from './defenses.js';
 import type { FleetShip } from './drops.js';
@@ -17,7 +18,8 @@ import { chance } from './ways.js';
  * Coordinates are the field's own, in tiles: x across (0..width), y deep (0..depth). The defender lines up at y = 0
  * (the base is behind it), the attacker at y = depth. Pure data, the same in every engine: no `Math.random`.
  */
-export const MEYDAN = { width: 40, depth: 30, deploy: 10, maxSeconds: 60, tickRate: 30 } as const;
+/** No time limit of its own but the battle's three minutes; from `chargeSeconds` on nobody keeps its distance (owner 2026-12-06). */
+export const MEYDAN = { width: 40, depth: 30, deploy: 10, maxSeconds: 180, chargeSeconds: 40, tickRate: 30 } as const;
 const DT = 1 / MEYDAN.tickRate;
 export const FORMATIONS = ['STANDARD', 'PINCER', 'HOOK', 'FORTRESS'] as const;
 export type Formation = (typeof FORMATIONS)[number];
@@ -72,6 +74,8 @@ export interface FieldShip {
 }
 export interface FieldShell { x: number; y: number; fromX: number; fromY: number; land: number; damage: number; team: SiegeTeam; by: number }
 export interface FieldWell { x: number; y: number; until: number; team: SiegeTeam }
+/** A battle capsule the attacker threw on the field (owner 2026-12-06: capsules work in both phases). */
+export interface FieldZone { capsule: CapsuleType; x: number; y: number; radius: number; until: number; nextBolt: number; boltsLeft: number }
 export type FieldEvent =
   | { kind: 'HIT'; by: number; to: number; amount: number }
   | { kind: 'HEAL'; by: number; to: number; amount: number }
@@ -82,6 +86,7 @@ export type FieldEvent =
   | { kind: 'DOWN'; to: number };
 export interface FieldState {
   seed: number; tick: number; ships: FieldShip[]; shells: FieldShell[]; wells: FieldWell[];
+  zones: FieldZone[]; capsulesUsed: CapsuleCounts;
   /** What happened this tick (numbers, shots, bursts): the picture's to draw, never read by the battle. */
   events: FieldEvent[];
   finished: boolean; winner: SiegeTeam | null;
@@ -215,7 +220,7 @@ export function createField(input: {
   attack: { fleet: readonly FleetShip[]; places: readonly FieldPlace[] };
   defence: { fleet: readonly FleetShip[]; formation: Formation };
 }): FieldState {
-  const state: FieldState = { seed: input.seed, tick: 0, ships: [], shells: [], wells: [], events: [], finished: false, winner: null };
+  const state: FieldState = { seed: input.seed, tick: 0, ships: [], shells: [], wells: [], zones: [], capsulesUsed: {}, events: [], finished: false, winner: null };
   lineUp(state, 'ATTACK', input.attack.fleet, input.attack.places);
   lineUp(state, 'DEFENSE', input.defence.fleet, formationPlaces(input.defence.fleet, input.defence.formation, 'DEFENSE'));
   settle(state);
@@ -303,8 +308,9 @@ function hurt(state: FieldState, by: FieldShip, to: FieldShip, blow: number): vo
 }
 
 function fire(state: FieldState, u: FieldShip, mark: FieldShip): void {
-  u.cooldown = u.attackTicks;
+  u.cooldown = u.team === 'DEFENSE' && inZone(state, 'BLIGHT', u) ? Math.round(u.attackTicks * BLIGHT_FIRE) : u.attackTicks;
   let blow = u.hitDamage;
+  if (u.team === 'ATTACK' && inZone(state, 'RAGE', u)) blow *= RAGE_DAMAGE;
   if (u.stealth > 0 || (u.ship === 'ASSASSIN' && !u.struck)) blow *= FIRST_STRIKE;
   u.stealth = 0;
   u.struck = true;
@@ -363,7 +369,7 @@ function goalOf(state: FieldState, u: FieldShip): { x: number; y: number; hold: 
     if (Math.abs(u.y - t.y) < 2.5 || gap < 3) u.leg = 1;
     else return { x: wingX, y: t.y, hold: false };
   }
-  if (u.move === 'KITE' && gap < u.near) {
+  if (u.move === 'KITE' && gap < u.near && state.tick < MEYDAN.chargeSeconds * MEYDAN.tickRate) {
     const d = Math.max(1e-6, Math.hypot(u.x - t.x, u.y - t.y));
     return { x: u.x + ((u.x - t.x) / d) * 2, y: u.y + ((u.y - t.y) / d) * 2, hold: false };
   }
@@ -377,6 +383,8 @@ const TURN = 5;
 
 function steer(state: FieldState, u: FieldShip, goal: { x: number; y: number; hold: boolean }): void {
   let speed = u.speed;
+  if (u.team === 'ATTACK' && inZone(state, 'RAGE', u)) speed *= RAGE_SPEED;
+  if (u.team === 'DEFENSE' && inZone(state, 'BLIGHT', u)) speed *= BLIGHT_SPEED;
   for (const w of state.wells) if (w.team !== u.team && Math.hypot(u.x - w.x, u.y - w.y) <= WELL.radius) { speed *= 1 - WELL.slow; break; }
   const dx = goal.x - u.x, dy = goal.y - u.y;
   const d = Math.hypot(dx, dy);
@@ -443,6 +451,57 @@ function settle(state: FieldState): void {
   }
 }
 
+// ── Capsules on the field ─────────────────────────────────────────────────────────────────────────────────
+
+const RAGE_SPEED = 1 + (CAPSULES.RAGE.speedPct ?? 0) / 100;
+const RAGE_DAMAGE = 1 + (CAPSULES.RAGE.damagePct ?? 0) / 100;
+const BLIGHT_SPEED = 1 - (CAPSULES.BLIGHT.slowPct ?? 0) / 100;
+const BLIGHT_FIRE = 1 + (CAPSULES.BLIGHT.fireSlowPct ?? 0) / 100;
+
+function inZone(state: FieldState, capsule: CapsuleType, u: FieldShip): boolean {
+  for (const z of state.zones) if (z.capsule === capsule && Math.hypot(u.x - z.x, u.y - z.y) <= z.radius) return true;
+  return false;
+}
+
+/** The attacker throws a capsule at field point (x, y); it works from this tick (a Breaker has nothing to break here). */
+export function throwCapsule(state: FieldState, capsule: CapsuleType, x: number, y: number): void {
+  const spec = CAPSULES[capsule];
+  const bolts = capsule === 'PLASMA' ? spec.bolts ?? 3 : 0;
+  const step = Math.round((spec.boltIntervalSeconds ?? 0.4) * MEYDAN.tickRate);
+  const until = capsule === 'PLASMA' ? state.tick + bolts * step : state.tick + Math.round(spec.durationSeconds * MEYDAN.tickRate);
+  state.zones.push({ capsule, x, y, radius: spec.radius, until, nextBolt: state.tick, boltsLeft: bolts });
+  state.capsulesUsed[capsule] = (state.capsulesUsed[capsule] ?? 0) + 1;
+}
+
+/** Mend mends the attackers in it, Blight eats the defenders, Plasma's bolts strike them; spent zones go. */
+function actZones(state: FieldState): void {
+  if (state.zones.length === 0) return;
+  for (const z of state.zones) {
+    const inside = (u: FieldShip): boolean => u.alive && Math.hypot(u.x - z.x, u.y - z.y) <= z.radius;
+    if (z.capsule === 'MEND') {
+      const rate = (CAPSULES.MEND.healPctPerSecond ?? 0) / 100 / MEYDAN.tickRate;
+      for (const u of state.ships) if (u.team === 'ATTACK' && inside(u)) u.hp = Math.min(u.maxHp, u.hp + u.maxHp * rate);
+    } else if (z.capsule === 'BLIGHT') {
+      const rate = (CAPSULES.BLIGHT.damagePctPerSecond ?? 0) / 100 / MEYDAN.tickRate;
+      for (const u of state.ships) {
+        if (u.team !== 'DEFENSE' || !inside(u)) continue;
+        u.hp -= u.maxHp * rate;
+        if (u.hp <= 0) { u.hp = 0; u.alive = false; state.events.push({ kind: 'DOWN', to: u.idx }); }
+      }
+    } else if (z.capsule === 'PLASMA' && z.boltsLeft > 0 && state.tick >= z.nextBolt) {
+      const damage = CAPSULES.PLASMA.boltDamage ?? 0;
+      for (const u of state.ships) {
+        if (u.team !== 'DEFENSE' || !inside(u)) continue;
+        u.hp -= damage;
+        if (u.hp <= 0) { u.hp = 0; u.alive = false; state.events.push({ kind: 'DOWN', to: u.idx }); }
+      }
+      z.boltsLeft--;
+      z.nextBolt = state.tick + Math.round((CAPSULES.PLASMA.boltIntervalSeconds ?? 0.4) * MEYDAN.tickRate);
+    }
+  }
+  state.zones = state.zones.filter((z) => z.until > state.tick);
+}
+
 function land(state: FieldState): void {
   if (state.shells.length === 0) return;
   state.shells = state.shells.filter((s) => {
@@ -465,6 +524,7 @@ export function stepField(state: FieldState): void {
   if (state.finished) return;
   if (end(state)) return;
   land(state);
+  actZones(state);
   state.wells = state.wells.filter((w) => w.until > state.tick);
   for (const u of state.ships) {
     if (!u.alive) continue;

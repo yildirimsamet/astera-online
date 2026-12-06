@@ -10,7 +10,8 @@ const raidParams = z.object({ id: z.string().uuid() });
 /** The meydan plan (owner 2026-12-06): a side of the base and a place on the field for every fleet ship. */
 const plan = z.object({ side: z.enum(BASE_SIDES), places: z.array(z.object({ x: z.number().finite(), y: z.number().finite() })).max(400) });
 const order = z.object({ tick: z.number().int().min(0).max(5399), ships: z.array(z.number().int().min(0).max(399)).min(1).max(400), building: z.string().min(1).max(64) });
-const capsuleDrop = z.object({ tick: z.number().int().min(0).max(5399), capsule: z.enum(CAPSULE_TYPES), x: z.number().min(0).max(42), y: z.number().min(0).max(42) });
+// On the base or on the chosen side's field (both phases, owner 2026-12-06): `validateBattle` checks the ground.
+const capsuleDrop = z.object({ tick: z.number().int().min(0).max(5399), capsule: z.enum(CAPSULE_TYPES), x: z.number().finite(), y: z.number().finite() });
 const commands = z.array(z.union([order, capsuleDrop])).max(300);
 const commitBody = z.object({ plan });
 const checkpointBody = z.object({ commands });

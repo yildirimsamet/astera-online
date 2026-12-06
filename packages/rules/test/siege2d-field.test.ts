@@ -148,3 +148,32 @@ describe('the battle on the field', () => {
     expect(out[1]!.ship).toBe('SWARM');
   });
 });
+
+describe('a long field (owner 2026-12-06: after 40 s everyone charges; no time limit but the battle clock)', () => {
+  /** One Sniper with a Swarm right on top of it, at the given second. */
+  function closeIn(atSecond: number): { s: FieldState; sniperY: number } {
+    const s = field(fleetOf({ SNIPER: 1 }), fleetOf({ SWARM: 1 }), 'STANDARD', 'STANDARD', 2);
+    s.tick = atSecond * 30;
+    const sniper = s.ships.find((u) => u.ship === 'SNIPER')!;
+    for (const d of s.ships.filter((u) => u.ship === 'SWARM')) { d.x = sniper.x + (d.x - 20) * 0.9; d.y = sniper.y - 2.6; }
+    return { s, sniperY: sniper.y };
+  }
+  it('before 40 s a sniper backs off a foe too close; after, it holds and fires', () => {
+    for (const [second, backs] of [[10, true], [41, false]] as const) {
+      const { s, sniperY } = closeIn(second);
+      for (let i = 0; i < 6; i++) stepField(s);
+      const sniper = s.ships.find((u) => u.ship === 'SNIPER')!;
+      expect(sniper.y > sniperY + 0.05, `at ${String(second)} s`).toBe(backs);
+    }
+  });
+  it('two fleets still standing at a minute keep fighting; at three minutes it is over with no winner', () => {
+    const s = field(fleetOf({ SHIELD: 2 }), fleetOf({ SHIELD: 2 }));
+    s.tick = 61 * 30;
+    stepField(s);
+    expect(s.finished).toBe(false);
+    s.tick = MEYDAN.maxSeconds * 30;
+    stepField(s);
+    expect(s.finished).toBe(true);
+    expect(s.winner).toBeNull();
+  });
+});

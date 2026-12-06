@@ -138,6 +138,8 @@ describe('v2 battle capsules: make, cancel, raid launch, drop, replay, homecomin
     expect(notBrought.json()).toMatchObject({ error: 'BAD_COMMANDS', params: { code: 'NO_CAPSULE_LEFT' } });
 
     const capDrop = { tick: 30, capsule: 'RAGE', x: 5, y: 20 };
+    const offGround = await atk.call('POST', `/api/v2/raids/${raidId}/checkpoint`, { commands: [{ ...capDrop, y: -20 }] });
+    expect(offGround.json(), 'the north field is not the side chosen').toMatchObject({ error: 'BAD_COMMANDS', params: { code: 'BAD_POSITION' } });
     expect((await atk.call('POST', `/api/v2/raids/${raidId}/checkpoint`, { commands: [capDrop] })).statusCode).toBe(200);
     t.later(2 * SEC);
     const done = await atk.call('POST', `/api/v2/raids/${raidId}/finish`, { commands: [] });
