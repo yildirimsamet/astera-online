@@ -110,6 +110,17 @@ The construction pieces `FX_FRAME` (`SM_Bld_Crate_Building_Frame_01`, POLYGON Sc
 |---|---|---|---|---|
 | all 26 | resources, gems, HUD presses, action tiles, battle stars and crests (160 px WebP, cut by `tools/v2-ui-icons.py`) | painted to order, 2026-12-03 | agy (Antigravity, Gemini image model) on the owner's account | the project's own |
 
+## Battle marks (`apps/web/public/assets/v2base/battle/`)
+
+From the owner's asset library (`packs.json`, licence confirmed by the owner on 2026-11-11/12). Each file was cut
+to its white alpha, resized to 256 px and saved as WebP; nothing else was changed.
+
+| File | Used for | Source file | Pack | Author | Licence |
+|---|---|---|---|---|---|
+| `field-swords.webp` | v2 battle: the crossed swords on the ground of each field you may attack from | `wenrexa-swords.png` (256 px, white) | Icons RPG & Military +102 | Wenrexa | CC0 1.0 |
+| `field-tap.webp` | v2 battle: the pressing hand on each field ("tap here") | `function-icon-gesture-tap.png` | GUI Pro - Fantasy RPG (v4.0.4) | Layer Lab | Layer Lab (Unity Asset Store) |
+| `target-mark.webp` | v2 battle: the red reticle that locks on a building you order ships at | `icon-militarycombat-status-targeted-01-clean.png` | Interface - Military Combat HUD (v1.0.0) | Synty Studios | Synty (Unity Asset Store) |
+
 ## Battle sounds (`apps/web/public/assets/audio/battle/*.mp3`)
 
 | Cues | Source | Author | Changed |
