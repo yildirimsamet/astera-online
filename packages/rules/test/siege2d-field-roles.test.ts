@@ -48,7 +48,7 @@ describe('K1 the Shield stops the shots that cross its front (owner 2026-12-07: 
     const { s, a: [sniper, drone], d: [shield, mark] } = stage(['SNIPER', 'SWARM'], ['SHIELD', 'SNIPER']);
     put(drone!, X + 0.4, 18); put(mark!, X, 20.5); put(shield!, X, 14); put(sniper!, X, 2);
     sniper!.pick = 'BACKLINE';
-    s.ships.filter((u) => u.team === 'ATTACK' && u.ship === 'SWARM').forEach((u, i) => put(u, X + 0.4 + (i % 3) * 0.3, 17.4 + Math.floor(i / 3) * 0.3));
+    s.ships.filter((u) => u.team === 'ATTACK' && u.ship === 'SWARM').forEach((u, i) => { put(u, X + 0.4 + (i % 3) * 0.3, 17.4 + Math.floor(i / 3) * 0.3); });
     const hits = hitsOn(s, 8);
     expect(hits.get(mark!.idx) ?? 0).toBeGreaterThan(0);
   });
