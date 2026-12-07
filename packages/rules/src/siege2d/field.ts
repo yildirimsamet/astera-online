@@ -108,6 +108,8 @@ export type FieldEvent =
   | { kind: 'HEAL'; by: number; to: number; amount: number }
   | { kind: 'AIM'; by: number; to: number; ticks: number }
   | { kind: 'SHOT'; by: number; to: number; flight: number }
+  /** A Shield took on its front a shot meant for a ship behind it (`by` shot, `to` the Shield, `meant` its mark). */
+  | { kind: 'BLOCK'; by: number; to: number; meant: number; flight: number }
   | { kind: 'SHELL'; by: number; x: number; y: number; flight: number }
   | { kind: 'BURST'; by: number; x: number; y: number }
   | { kind: 'WELL'; by: number; x: number; y: number }
@@ -360,6 +362,35 @@ function aim(state: FieldState, u: FieldShip, mark: FieldShip): void {
   state.events.push({ kind: 'AIM', by: u.idx, to: mark.idx, ticks: u.aimTicks });
 }
 
+/** A Shield's front: shots from this wide a cone round where it faces (cos of 100°, so 200° in all) meet its barrier. */
+const FRONT_COS = -0.1736;
+/** How far off the line of a shot a Shield's barrier still reaches past its hull. */
+const BARRIER = 0.5;
+
+/**
+ * K1 (notebook §11; owner 2026-12-07 "önde tanklıyor"): a shot that crosses a Shield's front on its way is stopped by it.
+ * The Shield faces its own mark (or the foe's side); a shot from behind it goes past. The lobbed shell flies over.
+ */
+function shieldInWay(state: FieldState, u: FieldShip, mark: FieldShip): FieldShip | undefined {
+  const lx = mark.x - u.x, ly = mark.y - u.y, len2 = lx * lx + ly * ly;
+  if (len2 < 1e-9) return undefined;
+  let best: FieldShip | undefined, bestT = 1;
+  for (const w of state.ships) {
+    if (!w.alive || w.ship !== 'SHIELD' || w.team !== mark.team || w === mark || w.jammed > 0) continue;
+    const t = ((w.x - u.x) * lx + (w.y - u.y) * ly) / len2;
+    if (t <= 0 || t >= bestT) continue;
+    const px = u.x + lx * t - w.x, py = u.y + ly * t - w.y, reach = w.radius + BARRIER;
+    if (px * px + py * py > reach * reach) continue;
+    const faced = w.target >= 0 ? state.ships[w.target] : undefined;
+    const fx = faced?.alive ? faced.x - w.x : 0, fy = faced?.alive ? faced.y - w.y : w.team === 'ATTACK' ? -1 : 1;
+    const sx = u.x - w.x, sy = u.y - w.y;
+    const dot = fx * sx + fy * sy;
+    if (dot < FRONT_COS * Math.sqrt((fx * fx + fy * fy) * (sx * sx + sy * sy))) continue;
+    best = w; bestT = t;
+  }
+  return best;
+}
+
 /** The shot leaves: a bolt that follows its mark, or the Bomber's shell at where its mark is now. */
 function release(state: FieldState, u: FieldShip, mark: FieldShip): void {
   u.cooldown = u.team === 'DEFENSE' && inZone(state, 'BLIGHT', u) ? Math.round(u.attackTicks * BLIGHT_FIRE) : u.attackTicks;
@@ -372,6 +403,14 @@ function release(state: FieldState, u: FieldShip, mark: FieldShip): void {
   if (u.ship === 'BOMBER') {
     state.shells.push({ x: mark.x, y: mark.y, fromX: u.x, fromY: u.y, land: state.tick + flight, damage: blow, team: u.team, by: u.idx });
     state.events.push({ kind: 'SHELL', by: u.idx, x: mark.x, y: mark.y, flight });
+    return;
+  }
+  const wall = shieldInWay(state, u, mark);
+  if (wall) {
+    const stop = flightOf(u, wall);
+    state.bolts.push({ by: u.idx, to: wall.idx, land: state.tick + stop, blow });
+    state.events.push({ kind: 'SHOT', by: u.idx, to: wall.idx, flight: stop });
+    state.events.push({ kind: 'BLOCK', by: u.idx, to: wall.idx, meant: mark.idx, flight: stop });
     return;
   }
   state.bolts.push({ by: u.idx, to: mark.idx, land: state.tick + flight, blow });

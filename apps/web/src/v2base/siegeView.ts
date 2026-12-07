@@ -40,7 +40,7 @@ export function fieldItems(layout: readonly LayoutItem[], siege: SiegeState | nu
  * and `to` the ships it is between (their drawn places are the crowd's).
  */
 export interface SiegeMoment {
-  kind: 'SHOT' | 'BLOW' | 'HEAL' | 'HIT' | 'TRAP' | 'FALL' | 'BREAK' | 'LAND' | 'OUT' | 'HURT' | 'LOSS' | 'AIM';
+  kind: 'SHOT' | 'BLOW' | 'HEAL' | 'HIT' | 'TRAP' | 'FALL' | 'BREAK' | 'LAND' | 'OUT' | 'HURT' | 'LOSS' | 'AIM' | 'GUARD';
   id?: string; by?: string; from?: number; to?: number;
   /** A building's side in tiles. */
   size?: number;

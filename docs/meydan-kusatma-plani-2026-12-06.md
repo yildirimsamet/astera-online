@@ -252,3 +252,40 @@ Ben (sırayla):
 7. K EN BÜYÜK: filo-filo yetenekleri. Her gemiye gözle görülür bir görev ve somut karşılık (alay, keskin nişancı, kanat,
    toplu vuruş, şifa, toplama/savurma); "X'e çok vurur" tipi görünmez çarpanlar yerine görünen mekanikler. Lab yeniden incelenir,
    iyi çözmüş oyunlar araştırılır (owner: CoC şart değil).
+
+## 11. K — Filo-filo rolleri (owner 2026-12-07: "oyunun can damarı"; süre sınırı yok, kalite önce)
+
+### 11.1 Teşhis
+- Lab (`blindspace-combat-v4/apps/web/src/combat-lab`) sayı olarak bizimkinden zengin değil; farkı: her geminin GÖRÜNEN bir işi var
+  (Kalkan 200° ön kalkanı + alay + gizliyi açığa çıkarma, Suikastçı gizli kanat izi, Bozucu zırh kırma ikonu, Tamir yeşil ip,
+  Girdap çekim halkası, Bombacı halkası, hedef kilit çizgileri takım renginde, gemi başına harf/ikon, kalkan+can çubuğu).
+- Bizde: rollerin çoğu görünmez çarpan (`FIELD_VS` ×2) ya da çizilmeyen durum. Oyuncu "X'e çok vurur"u göremez (owner).
+- Araştırma: Clash Royale — karşılık FİZİKSEL (alan hasarı kümeyi siler, gözle görülür); her seviye +%10 can/hasar, etkileşim
+  değişmez. TFT — suikastçı en uzak arka safa atlar; karşılığı tankı kenara koymak, kümelemek (yerleşim kararı). Mechabellum —
+  birimler yerleştiği yerde kalır, karşılık yerleşimle kurulur; tek birim değil karışım kazanır. Game Developer "In defense of
+  hard counters" — sert, okunur karşılıklar strateji yaratır. Prototip (Auto_battlier PR#1): kanat birimleri ön kalkan açısının
+  ARKASINA yol bulur; tank cephesi yönü korur.
+
+### 11.2 İlke
+Her geminin (1) tek cümlelik görünür işi, (2) görünür bir karşılığı, (3) o işi anlatan tek efekti olur. Görünmez çarpan yalnız ince
+ayar için kalır. Karşılıklar yerleşim ve formasyonla kurulabilir olmalı (akıl oyunu kararda, izlemede okunur).
+
+### 11.3 Roller (ilk taslak; ölçerek ayarlanır)
+| Gemi | Görünür işi | Görünür karşılığı |
+|---|---|---|
+| Kalkan | Ön kalkanı (açı) ÖNÜNDEN geçen mermiyi FİZİKSEL olarak durdurur; yakındaki düşman ateşini üstüne çeker | Arkadan/yandan gelen (Suikastçı), Mızrakçı delici atışı, Bozucu kalkanı söndürür |
+| Muhafız | Yanındakilere kubbe: kubbe içindekine gelen hasar azalır (kubbe çizilir, vurulunca parlar) | Bozucu kubbeyi patlatır; kubbe dışına çeken Girdap |
+| Sürü | 5 küçük gövde, hedefe yapışır, yolunu keser (gövde engeli) | Bombacı/Bozucu alan atışı kümeyi siler (gözle) |
+| Avcı | Koruma: kendi arka safına dalan düşmana (Suikastçı/Sürü) koşar ve onu keser | Kalkan alayı onu çeker; Nişancı uzaktan |
+| Suikastçı | Gizli, geniş kanattan arkaya dolanır, arka safa atlar, ilk vuruş ağır | Kalkan/Muhafız yakınında açığa çıkar; Avcı keser; Nişancı döner kaçar |
+| Tamir | Yeşil ip: en yaralıyı onarır, ipin ucunda can dolar | Bozucu ipi keser; Suikastçı/Nişancı odaklar |
+| Girdap | Kümeyi bir noktaya çeker ve yavaşlatır (Bombacı ile kombo) | Dağınık formasyon; düşük can |
+| Bozucu | Darbe: alandaki kalkan, kubbe, ip, gizlilik söner (ikonlu) | Düşük can, orta menzil: Suikastçı/Nişancı |
+| Bombacı | Yere düşüş halkası, alan hasarı, kaçılabilir | Dağınık hat; Suikastçı |
+| Mızrakçı | Düz çizgide DELEN atış: yol üstündeki her gemiyi deler, kalkanı geçer | Sürü (çok küçük gövde, ucuz); Suikastçı |
+| Nişancı | En uzun menzil, nişan çizgisi, öncelik: Tamir/Bozucu/Girdap (destek avcısı) | Kalkan önü durdurur; Suikastçı |
+
+### 11.4 Sıra (her adım: test → motor → görünüm + VFX brifi → 350px çekim → ölçüm)
+K1 Kalkan mermi durdurur (ön açı) · K2 Mızrakçı delici çizgi · K3 Bozucu söndürme (kalkan/kubbe/ip/gizlilik) · K4 Avcı koruma
+(peel) · K5 Suikastçı kanat + arka safa atlama + açığa çıkma görünür · K6 Muhafız kubbesi çizilir · K7 Nişancı destek avı ·
+K8 Sürü gövde engeli · K9 Formasyon karşılık tablosu (kırmızı test) yeşil · K10 rol ikonları/çubuklar/kilit çizgileri sunumu.

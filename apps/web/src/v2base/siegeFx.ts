@@ -297,6 +297,24 @@ function aimOf(ship: ShipType, a: At, b: At, aim: number, color: string): Mote[]
   return [];
 }
 
+/**
+ * A Shield stops a shot on its front (K1, owner 2026-12-07; VFX brief). What happens: the round meets the energy barrier a
+ * little in front of the hull, the barrier's hex cells light along the arc that faces the shooter and the round bursts on
+ * it, not on the ship behind. Assets: `BARRIER` (`t-hexagongrid02`, cut to a 200° band, tools/v2-siege-fx.py) and `SPARK`
+ * (`t-impact02`). Why: the tank is seen covering its fleet — the shot visibly ends on the wall.
+ */
+function guardOf(at: At, shooter: readonly [number, number], bulk: number, flight: number, color: string): Mote[] {
+  const dx = shooter[0] - at[0], dy = shooter[1] - at[1];
+  const d = Math.hypot(dx, dy) || 1;
+  const turn = Math.atan2(-dx, -dy);
+  const r = bulk * 0.62;
+  const hit: At = [at[0] + (dx / d) * r, at[1] + (dy / d) * r, at[2]];
+  return [
+    mote('BARRIER', at, { ground: true, color, delay: flight, life: 0.42, size: [bulk * 1.45, bulk * 1.45], turn, play: false, fade: [0.05, 0.7] }),
+    mote('SPARK', hit, { color, delay: flight, life: 0.24, size: [bulk * 0.5, bulk * 0.5], turn, fade: [0, 0.5] }),
+  ];
+}
+
 /** Where a ship is drawn: its place in the crowd, its height, which way it points, how wide it is. */
 export interface Place { x: number; y: number; h: number; yaw: number; width: number }
 
@@ -318,6 +336,7 @@ export function motesOf(m: SiegeMoment, place: (idx: number) => Place | undefine
     case 'SHOT': return ship
       ? flown(strike(ship, [x0, y0, h0], [x1, y1, h1], HOSTILE, nose, src?.width), [x1, y1], m.flight)
       : shot(m.by, [x0, y0, m.by === 'ARC_PYLON' ? 2.2 : 1.6], [x1, y1, h1]);
+    case 'GUARD': return guardOf([x1, y1, h1], [x0, y0], bulk, m.flight ?? 0, m.foe === true ? HOSTILE : COLD.SHIELD);
     case 'AIM': return ship ? aimOf(ship, nose ?? [x0, y0, h0], [x1, y1, h1], m.aim ?? 0, m.foe === true ? HOSTILE : COLD[ship]) : [];
     case 'HEAL': return [
       mote('PLASMA', nose ?? [x0, y0, h0], { to: [x1, y1, h1], color: COLD.REPAIR, life: 0.45, size: [0.4, 0.22], reach: 'BEAM', play: false, fade: [0.2, 0.4] }),

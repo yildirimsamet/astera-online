@@ -74,7 +74,8 @@ export function fieldMoments(b: BattleState, events: readonly FieldEvent[]): Sie
     if (!to) continue;
     const p = world(to.x, to.y);
     const at = { by: by.ship, from: by.idx, to: to.idx, x0: from.x, y0: from.y, x1: p.x, y1: p.y };
-    if (e.kind === 'HEAL') out.push({ kind, ...at, amount: Math.round(e.amount) });
+    if (e.kind === 'BLOCK') out.push({ kind: 'GUARD', ...at, by: to.ship, flight: e.flight / MEYDAN.tickRate, foe: to.team === 'DEFENSE' });
+    else if (e.kind === 'HEAL') out.push({ kind, ...at, amount: Math.round(e.amount) });
     else if (e.kind === 'AIM') out.push({ kind: 'AIM', ...at, aim: e.ticks / MEYDAN.tickRate, foe: by.team === 'DEFENSE' });
     else out.push({ kind, ...at, flight: e.flight / MEYDAN.tickRate });
   }

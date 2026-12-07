@@ -292,5 +292,14 @@ describe('v2 battle effects', () => {
     expect(fall.some((m) => m.ground && m.from[0] === 13 && m.from[1] === 14)).toBe(true);
     expect(motesOf(moment({ kind: 'AIM', by: 'SWARM', aim: 0.08 }), none)).toEqual([]);
   });
-});
 
+  it('a stopped shot lights a barrier arc on the Shield, facing the shooter, when the shot gets there (K1)', () => {
+    const motes = motesOf(moment({ kind: 'GUARD', by: 'SHIELD', from: 0, to: 1, x0: 10, y0: 20, x1: 10, y1: 10, flight: 0.4 }), none);
+    const arc = motes.find((m) => m.art === 'BARRIER')!;
+    expect(arc.from[0]).toBe(10);
+    expect(arc.from[1]).toBe(10);
+    expect(arc.delay).toBeCloseTo(0.4, 6);
+    const other = motesOf(moment({ kind: 'GUARD', by: 'SHIELD', from: 0, to: 1, x0: 20, y0: 10, x1: 10, y1: 10, flight: 0.4 }), none).find((m) => m.art === 'BARRIER')!;
+    expect(other.turn).not.toBeCloseTo(arc.turn, 3);
+  });
+});

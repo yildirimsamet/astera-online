@@ -84,6 +84,30 @@ LARGE = {'CRACK': 224, 'SHOCK': 176, 'RAIL': 256, 'PLASMA': 256, 'TWIST': 256, '
 SIDEWAYS = {'MUZZLE'}
 
 
+def barrier() -> Image.Image:
+    """A Shield's front barrier as a shot meets it (owner 2026-12-07, K1): a 200-degree band of hex cells round the top of
+    the cell, a hard rim on its outer edge, the cells dimming to nothing at both ends. Red = brightness, alpha = shape."""
+    px = 192
+    tile = Image.open(LIB / 'textures/unique-scifi-pack-v1/textures--t-hexagongrid02.png').convert('L').resize((px // 3, px // 3), Image.LANCZOS)
+    hexes = Image.new('L', (px, px))
+    for i in range(3):
+        for j in range(3):
+            hexes.paste(tile, (i * (px // 3), j * (px // 3)))
+    cells = np.clip((0.5 - np.asarray(hexes, dtype=np.float32) / 255) / 0.3, 0, 1)  # the lines between the cells
+    yy, xx = np.mgrid[0:px, 0:px].astype(np.float32)
+    dx, dy = (xx - px / 2) / (px / 2), (yy - px / 2) / (px / 2)
+    r = np.sqrt(dx * dx + dy * dy)
+    off = np.degrees(np.arccos(np.clip(-dy / np.maximum(r, 1e-6), -1, 1)))  # 0 at the top of the cell, 180 at its foot
+    ends = np.clip((100 - off) / 35, 0, 1)
+    band = np.clip((r - 0.62) / 0.06, 0, 1) * np.clip((0.9 - r) / 0.03, 0, 1)
+    rim = np.clip(1 - np.abs(r - 0.885) / 0.025, 0, 1)
+    shape = ends * np.maximum(band * (0.12 + 0.88 * cells), rim)
+    out = np.zeros((px, px, 4), dtype=np.uint8)
+    out[..., 0] = out[..., 1] = out[..., 2] = np.clip(255 * (0.55 + 0.45 * np.maximum(rim, cells)), 0, 255)
+    out[..., 3] = np.clip(shape * 255, 0, 255)
+    return Image.fromarray(out)
+
+
 def main() -> None:
     cells: list[tuple[str, Image.Image]] = []
     for name, (file, cols, rows, keep, bright, px) in SHEETS.items():
@@ -113,6 +137,7 @@ def main() -> None:
             cells.append((name, m.resize((px, max(24, min(px // 2, round(px * m.height / m.width)))), Image.LANCZOS)))
         else:
             cells.append((name, m.resize((px, px), Image.LANCZOS)))
+    cells.append(('BARRIER', barrier()))
     # Tallest first, shelf by shelf; the frames of one art stay in their order.
     order = sorted(range(len(cells)), key=lambda i: (-cells[i][1].height, i))
     atlas = Image.new('RGBA', (SIDE, SIDE))

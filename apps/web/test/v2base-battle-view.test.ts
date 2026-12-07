@@ -90,6 +90,14 @@ describe('v2 battle view: a shot in three beats (owner 2026-12-07)', () => {
     expect(out[0]!.aim).toBeCloseTo(12 / MEYDAN.tickRate, 6);
     expect(out[1]!.flight).toBeCloseTo(15 / MEYDAN.tickRate, 6);
   });
+  it('a shot a Shield stopped draws the Shield barrier lighting up toward the shooter as the shot lands (K1)', () => {
+    const s = live();
+    const b = s.battle!;
+    const [a, d] = [b.field.ships.find((u) => u.team === 'ATTACK')!, b.field.ships.find((u) => u.team === 'DEFENSE')!];
+    const [g] = fieldMoments(b, [{ kind: 'BLOCK', by: a.idx, to: d.idx, meant: d.idx, flight: 12 }]);
+    expect(g).toMatchObject({ kind: 'GUARD', from: a.idx, to: d.idx });
+    expect(g!.flight).toBeCloseTo(12 / MEYDAN.tickRate, 6);
+  });
 });
 
 describe('v2 battle view: the camera keeps the fight in view (owner 2026-12-07)', () => {
