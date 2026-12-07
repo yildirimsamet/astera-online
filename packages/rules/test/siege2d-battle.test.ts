@@ -4,6 +4,7 @@ import {
   runBattle, sampleKm5Base, sampleKm5Garrisons, sampleShips, stepBattle, surrenderBattle, validateBattle, validatePlan,
   type BaseSide, type BattleState, type FleetShip, type SiegeLayoutItem,
 } from '../src/siege2d/index.js';
+import { roomOf } from '../src/siege2d/ways.js';
 
 /** Two phases (owner 2026-12-06, docs/meydan-kusatma-plani-2026-12-06.md §2): the field, the flight in, the siege. */
 const FLEET: FleetShip[] = [...sampleShips('SHIELD', 3, 2), ...sampleShips('SNIPER', 3, 6), ...sampleShips('SWARM', 3, 2), ...sampleShips('BOMBER', 3, 2)];
@@ -53,7 +54,7 @@ describe('the two phases', () => {
       runTo(b, 'SIEGE');
       expect(b.entryAt).toBeLessThanOrEqual(2);
       const near = (x: number, y: number) => (side === 'S' ? SIEGE.size - y : side === 'N' ? y : side === 'E' ? SIEGE.size - x : x);
-      for (const u of b.siege.units.filter((u) => u.alive)) expect(near(u.x, u.y)).toBeLessThanOrEqual(3.5);
+      for (const u of b.siege.units.filter((u) => u.alive)) expect(near(u.x, u.y)).toBeLessThanOrEqual(4.5); // 3.4 tiles in at most (two rows), plus a Swarm drone's ring
     }
   });
   it('a fleet beaten on the field never reaches the base: 0 %, every ship lost', () => {
@@ -91,14 +92,33 @@ describe('the two phases', () => {
 
 describe('the advance on the base (owner 2026-12-06: the fleet goes on from where it stands)', () => {
   const alive = (b: BattleState) => b.entries.filter((e) => Number.isFinite(e.x));
-  it('keeps its line: nobody overtakes, nobody slides sideways', () => {
+  it('keeps its line: nobody overtakes', () => {
     const b = runTo(battle({ held: sampleKm5Garrisons() }), 'ENTRY');
     const es = alive(b);
     expect(es.length).toBeGreaterThan(1);
-    for (const e of es) expect(e.x).toBeCloseTo(Math.min(SIEGE.size - 1, Math.max(1, e.fromX)), 6);
     for (const a of es) for (const c of es) if (a.fromY < c.fromY - 0.01) expect(a.y).toBeLessThanOrEqual(c.y + 1e-6);
     // Its depth stays too: a ship a tile behind another still comes in behind it.
     for (const a of es) for (const c of es) if (a.fromY < c.fromY - 1) expect(a.y).toBeLessThan(c.y);
+  });
+  it('a ship with room keeps its lane', () => {
+    const fleet = sampleShips('SNIPER', 1, 4);
+    const b = createBattle({ layout: sampleKm5Base(), seed: 2, fleet, plan: { side: 'S', places: fleet.map((_, i) => ({ x: 14 + i * 4, y: MEYDAN.depth - 3 })) }, held: [], formation: 'STANDARD' });
+    const es = alive(runTo(b, 'ENTRY'));
+    expect(es).toHaveLength(4);
+    for (const e of es) expect(e.x).toBeCloseTo(e.fromX, 6);
+  });
+  it('no two ships come in on top of one another: the strip is shallow, so a crowded line spreads along it (owner 2026-12-07)', () => {
+    const fleet = [...sampleShips('SHIELD', 3, 4), ...sampleShips('SNIPER', 3, 8), ...sampleShips('BOMBER', 3, 6), ...sampleShips('HUNTER', 3, 6), ...sampleShips('SWARM', 3, 4)];
+    for (const side of BASE_SIDES) {
+      const b = runTo(battle({ fleet, side }), 'ENTRY');
+      const room = (k: number) => (fleet[k]!.ship === 'SWARM' ? 0.8 : 0) + roomOf(fleet[k]!.ship);
+      const es = b.entries.map((e, k) => ({ ...e, k })).filter((e) => Number.isFinite(e.x));
+      expect(es.length).toBeGreaterThan(20);
+      for (const e of es) {
+        expect(e.x >= 1 && e.y >= 1 && e.x <= SIEGE.size - 1 && e.y <= SIEGE.size - 1).toBe(true);
+        for (const o of es) if (o.k > e.k) expect(Math.hypot(e.x - o.x, e.y - o.y)).toBeGreaterThanOrEqual(room(e.k) + room(o.k) - 1e-6);
+      }
+    }
   });
   it('flies at a speed the eye follows, so a fleet further out takes longer', () => {
     const at = (y: number) => {

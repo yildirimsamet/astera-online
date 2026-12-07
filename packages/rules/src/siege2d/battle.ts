@@ -5,6 +5,7 @@ import { siegeResult, type SiegeResult } from './result.js';
 import { SIEGE, createSiege } from './setup.js';
 import type { SiegeLayoutItem, SiegeState } from './types.js';
 import { deployShip, stepSiege, surrender } from './units.js';
+import { roomOf } from './ways.js';
 
 /**
  * A RAID IN TWO PHASES (owner 2026-12-06, docs/meydan-kusatma-plani-2026-12-06.md §2). The attacker picks a side of
@@ -73,10 +74,49 @@ export function onBattleGround(side: BaseSide, x: number, y: number): boolean {
  * Where a ship that stood at field (x, y) comes in: inside the edge strip, the front of the line deepest. `front` is
  * the field depth of the fleet's foremost ship and `per` how much inside depth a tile of field depth keeps.
  */
-function entryOf(side: BaseSide, x: number, y: number, front: number, per: number): { x: number; y: number } {
-  // 2.6 tiles in for the foremost, 1 at the least: the line keeps its order and its depth, squeezed into the strip.
-  const inside = Math.min(2.6, Math.max(1, 2.6 - (y - front) * per));
-  const s = { x: Math.min(size - 1, Math.max(1, (size - MEYDAN.width) / 2 + x)), y: size - inside };
+function entryOf(x: number, y: number, front: number, per: number): { x: number; y: number } {
+  // 3.4 tiles in for the foremost, 1 at the least: the line keeps its order and its depth, squeezed into the strip.
+  const inside = Math.min(3.4, Math.max(1, 3.4 - (y - front) * per));
+  return { x: Math.min(size - 1, Math.max(1, (size - MEYDAN.width) / 2 + x)), y: size - inside };
+}
+
+/** Half the room a ship takes coming in: a Swarm's drones land on a ring round it (`dropPlace`). */
+const entryRoom = (ship: FleetShip['ship']): number => (ship === 'SWARM' ? 0.8 : 0) + roomOf(ship);
+const ENTRY_STEP = 0.25;
+
+/**
+ * The strip is three tiles deep and the line's depth is squeezed into it, so ships a row apart would land in one
+ * another (owner 2026-12-07: "üst üste"). Front first, each takes the nearest spot with room for it, sideways or
+ * further out, never ahead of a ship that was ahead of it; with none, it keeps its own.
+ */
+function spreadEntries(spots: readonly ({ x: number; y: number; room: number; from: number } | null)[]): void {
+  const done: { x: number; y: number; room: number; from: number }[] = [];
+  const queue = spots.filter((p) => p !== null).sort((a, z) => a.from - z.from);
+  for (const p of queue) {
+    // Behind whoever was ahead of it, by a little if that one was a tile or more ahead (the line keeps its depth).
+    let least = p.y;
+    for (const o of done) if (o.from < p.from - 0.01) least = Math.max(least, o.y + (o.from < p.from - 1 ? 0.01 : 0));
+    const fits = (x: number, y: number): boolean => done.every((o) => (x - o.x) * (x - o.x) + (y - o.y) * (y - o.y) >= (p.room + o.room) * (p.room + o.room));
+    if (p.y >= least && fits(p.x, p.y)) {
+      done.push(p);
+      continue;
+    }
+    let best: { x: number; y: number } | null = null, bestD = Infinity;
+    for (let y = least; y <= size - 1 + 1e-9; y += ENTRY_STEP) {
+      for (let x = 1; x <= size - 1 + 1e-9; x += ENTRY_STEP) {
+        const d = (x - p.x) * (x - p.x) + (y - p.y) * (y - p.y);
+        if (d >= bestD || !fits(x, y)) continue;
+        best = { x, y };
+        bestD = d;
+      }
+    }
+    if (best) Object.assign(p, best);
+    done.push(p);
+  }
+}
+
+/** A spot on the south strip, turned to the side the fleet comes in from. */
+function onSide(side: BaseSide, s: { x: number; y: number }): { x: number; y: number } {
   switch (side) {
     case 'S': return s;
     case 'E': return { x: s.y, y: size - s.x };
@@ -146,11 +186,14 @@ function leaveField(state: BattleState): void {
   });
   const depths = leads.filter((l) => l.alive).map((l) => l.lead.y);
   const front = Math.min(...depths), span = Math.max(...depths) - front;
-  const per = span > 0 ? Math.min(0.35, 1.6 / span) : 0;
-  state.entries = leads.map(({ lead, alive }) => {
+  const per = span > 0 ? Math.min(0.35, 2.4 / span) : 0;
+  const spots = leads.map(({ lead, alive }, k) => (alive ? { ...entryOf(lead.x, lead.y, front, per), room: entryRoom(state.fleet[k]!.ship), from: lead.y } : null));
+  spreadEntries(spots);
+  state.entries = leads.map(({ lead }, k) => {
     const from = fieldToWorld(state.side, lead.x, lead.y);
-    if (!alive) return { fromX: from.x, fromY: from.y, x: Number.NaN, y: Number.NaN };
-    const to = entryOf(state.side, lead.x, lead.y, front, per);
+    const spot = spots[k];
+    if (!spot) return { fromX: from.x, fromY: from.y, x: Number.NaN, y: Number.NaN };
+    const to = onSide(state.side, spot);
     return { fromX: from.x, fromY: from.y, x: to.x, y: to.y };
   });
   // Beaten there, or the battle's three minutes ran out on the field.

@@ -192,3 +192,10 @@ Kararlar:
   (`MARK_DEEP` 8: meydan ortası geniş görüşte ekrana sığmıyordu), `chosenRings`, `targetMarks` (battleView);
   `BattleMarks.tsx`; seçim adımında kamera `ACROSS.battle` 58 karoya kadar açılır (yalnız savaş zemininde);
   dizilişte `lineUpZoom` (28 karo). Hazır dizilişler kodda duruyor, ekranda yok.
+
+### 2026-12-07 — kuşatma kalabalığı ölçümü
+
+- Ölçüm (`labsim/crowd*.ts`, 15–18 gemi, 3 tohum, Sürü hariç): kuşatmada saldıran gemilerin %50–70'i bir gövdeye değiyor, %22–35'i derin (>%30) iç içe.
+- Kök neden 1 — giriş: hattın derinliği 1,6 karelik banda sıkışıyordu; arka sıralar `inside = 1` hattında üst üste iniyordu. Düzeltildi: giriş şeridi 3,4 kare (iki sıra); her gemi önden arkaya en yakın boş noktaya yana ya da geriye kayar, önündekini geçmez (`spreadEntries`). Test: 28 gemi, 4 taraf, hiç üst üste iniş yok.
+- Kök neden 2 — `spreadOut` yalnız 3×3 kareye bakıyor (aralık 2,3 kareye çıkıyor). ±3 kare denendi: derin çakışma yalnız 3–5 puan düştü, ama "yolda savrulma" 0,006 sınırından 0,017'ye çıktı (12-05 "kaotik itişme" geri gelir). Geri alındı.
+- Kalan çakışmanın çoğu aynı hedefe aynı koridordan uçan gemiler (moving+moving / moving+ring). CoC'de de birlikler yolda üst üste biner. Playtest'te göze batarsa: hedefi seçerken halka yeri baştan alınsın, gemi oraya kendi yolundan uçsun.
