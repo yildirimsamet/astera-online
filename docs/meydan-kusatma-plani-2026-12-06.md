@@ -346,3 +346,69 @@ kare hızı. Yumuşak yuvarlak parlama ve büyüyen hale yok.
 X1 Atış imzaları + isabet ağırlığı · X2 Yaralı gemi dumanı/kıvılcımı · X3 Gizlilik (kendi/düşman/açığa çıkış) · X4 Kalkan dayanımı +
 aşırı yük kırılması (K1b) · X5 Muhafız kubbesi, Tamir ipi, Girdap kuyusu, Bozucu ark/söndürme · X6 Kapsül düşüşü + buff izleri ·
 X7 Hedef bina (H) + seçim (I) · X8 Ses · X9 Yoğunluk bütçesi ve son geçiş.
+
+## 13. Motor incelemesi R2 (agy gemini-4-neon-xhigh, 2026-12-08) ve değerlendirmesi
+
+Owner 2026-12-07: "Motorların logic'ini ve savaş logic'ini bütün olarak -> agy neon xhigh agent'ına review ettir. Agenttan
+gelen sonuçları, değerlendir." Rapor: `~/Desktop/Coding/MyProjects/astera-agy/R2-report.md`; kanıt testleri (19 hata + 7 denge
+probu) `astera-agy/R2-probes/` altında (worktree'den çıkarıldı). Her bulgu kodda yeniden okundu; 19 hata probu burada yeşil.
+
+### 13.1 Kabul: önce düzeltilecek (R2-F, K3'ten önce)
+- F1 Mızrakçı plana ters (bizim hatamız, K2): §11.3 "kalkanı geçer" diyor; kod `release()` içinde kalkan kontrolünü `lance()`tan
+  önce yapıyor, yani kalkan önündeki gemiler de vurulmuyor (P10). Görünümde `LANCE` anına `to: mark` verildiği için ışın hedefte
+  kesiliyor (`battleView.ts:98`, `motesOf` `dst`). Düzeltme: mızrak bariyeri geçer (bariyeri de aşındırır), ışın sonuna kadar gider.
+- F2 Meydan olayları kuşatma boyunca her tick yeniden oynuyor (P13): `liveRaid.ts:409` meydan bittikten sonra da `field.events`i
+  ekliyor; son meydan tick'inin patlama/ses olayları 30 Hz tekrar eder.
+- F3 Yenilen saldırgan kuşatmaya giriyor (P1): yalnız Tamir sağ kalınca `winner = 'DEFENSE'` ama `leaveField` yalnız `null`a bakıyor.
+- F4 Gizli Ark Direği kilidi (P7): yalnız gizli bina kalınca gemiler 180 sn boş bekliyor, 3★ alınamıyor; `applyOrders` gizli binaya
+  emir kabul ediyor.
+- F5 Nişan süresi döngüye ekleniyor (P17): gerçek atış aralığı `attackTicks + aimTicks` (Mızrakçı 3,6 sn). Nişan döngünün içinde olmalı.
+- F6 Yapışkan hedef (P8): menzil+2,5 içindeki eski hedef, KITE tehdit kontrolünden önce tutuluyor; Nişancı dibindeki Suikastçıdan
+  kaçmıyor.
+- F7 Kör yürüyüş + kaymış şekiller (E1/E2): `SHAPES` merkezi 20 (alan 48), `march()` yalnız düz ilerliyor; sağ kanattan konuşlanma
+  savunma yakın dövüşçülerini 40 sn duvara yürütüyor (0/10 kayıp 5/10 galibiyete dönüyor). Merkez düzeltilir, yürüyüş en yakın
+  düşmanın x'ine döner.
+- F8 Blok kararı uçuşta değişiyor (P11): `BLOCK` atışta yayınlanıyor, isabet anında yeniden hesaplanıyor; karar atışta verilip
+  mermide taşınır. Modül düzeyindeki `marchSpeed` (2.3) `FieldState`e taşınır.
+- F9 Ayna maçlarda savunma kazanıyor (M3 Nişancı-Nişancı): sıra yanlılığı; aynı tick hasarı eşzamanlı uygulanır.
+- F10 Kuşatma girişinde gemi bina içinde doğuyor (P5/P6), ölü meydan gemileri `spiralDrop`a giriyor.
+
+### 13.2 Kabul: sunucu güveni ve determinizm (R2-S, R2-D)
+- S1 Toplam komut sınırı yok, emirde tekrarlı gemi ve var olmayan bina kabul ediliyor, sıralama her eklemede (2.4).
+- S2 Geç komut: `finish` ile tick 1'e kadar geri komut eklenebiliyor (2.5/1); onaylanan tick'ten eski komut reddedilir.
+- S3 `validatePlan` üst üste 20 gemiye izin veriyor (P14); arayüzün kuralı sunucuya taşınır.
+- S4 `V2_ENGINE_VERSION` K1/K1b/K2'den beri `v3.1`: eski tekrarlar yeni motorla yanlış oynar. Her motor değişikliğinde artırılır;
+  `endTick` saklanır.
+- S5 İstemci kutusu (`takeOutbox`) onay gelmeden `sent` artırıyor; 409 sonrası 3★ galibiyet "yenilgi" görünüyor. Owner'ın A hatasıyla
+  (kopma/yenileme sonrası savaşa dönememe) birlikte yapılır.
+- D1 `siege2d` içinde `Math.hypot/atan2/cos/sin` ve `localeCompare` var; çapraz motor (Chromium/WebKit/Firefox) testi yalnız eski
+  `combat2d`yi koşuyor. `createBattle` için çapraz motor hash testi eklenir, sıcak yollar `sqrt` tabanlı yazılır.
+
+### 13.3 Kabul: K/X adımlarına eklenenler
+- K3: bariyer yenilenmesi ve Muhafız auraları susturulunca durur; susturma ≥ Bozucu döngüsü (şimdi 3,0 < 3,67 sn).
+- K4: `FieldShell`e kimlik ve anlık konum (vurulabilsin); Bombacı iniş halkası uçuş boyunca görünür.
+- K5: gizlilik 10 sn kanatta bitiyor (E4); düşman gizlisi çiziliyor.
+- K6: Muhafız `lead 1,6` yarıçaplardan küçük, korunanın gövdesine çarpıp titriyor; kuşatmada emri yok sayıyor (P15).
+- K7: Nişancı hâlâ `HEAVIEST`; destek avcısı olacak.
+- K9: Kalkan tek tip filoda 8G-1M; Nişancı/Mızrakçı/Girdap/Bozucu 1v1 sıfır gövde hasarı (M2/M3); Kalkan+Muhafız+Tamir 180 sn
+  kilit (E3). F1 ve F5 sonrası yeniden ölçülür.
+- X1: isabet efekti atış anında sabitlenen hedef yerinde değil, iniş olayında çıkar (hedef ölürse boşluğa patlama yok); silah
+  imzaları (`flown()` dört silahı tek `BOLT`a indiriyor).
+- X5: `WELL`/`PULSE` çizilmiyor; Tamir `MEND_SPLASH` yalnız Sürü'de çalışıyor (P9).
+- X9: ortalama ayna 33,9 sn, tick'lerin %54'ü boş, 1 sn'de 9 ölüm kümesi; Bombacı hasarın %30'u.
+- Küçük görünüm: alay halkası kuşatmada açık, alan kimliği dizi sırası, FORM sırasında 60 Hz `createField`, Yanık'ta sürekli beyaz
+  parlama.
+- Küçük kural: meydan kapsülü 241 tick (P12), meydanda Plazma Muhafızı yok sayıyor, Kırıcı meydanda boşa harcanıyor, ENTRY'de atılan
+  meydan kapsülü harita dışına düşüyor; ENTRY 5400'ü aşıyor (P4); kuşatma `actHealer`/`claimPlace` (P16); 60 Sürü dizilişi alan
+  dışına taşıyor (P14).
+
+### 13.4 Başka işin içinde (araştırma ağacı, commit edilmemiş hunk'lar; dokunulmaz, owner'a bildirildi)
+- P2 kritik: `HULL_PLATE` saldırgan canını yükseltince `hpLost ≥ shipMaxHp` çıkıyor; `normalizeHpDamage` hata atıyor, baskın
+  çözülemiyor, iki üs `underAttack` kilidinde kalıyor.
+- P3: `FORTRESS_SHIELD` 30 sn'si meydan+giriş sırasında bitiyor, kuşatmaya hiç ulaşmıyor. `barrierMax` `shipHp`i yok sayıyor.
+
+### 13.5 Ret / ertelenen
+- P18 "tick 0 teslimiyle bedava keşif" kritik değil: arayüz gizli tuzakları göstermiyor; veri istemci simülasyonu gereği istemcide.
+  Teslimiyete bedel koymak risk/ödül kararıdır, owner'a sorulacak.
+- P19 "meydanda tohum etkisiz": deterministik savaş istenen şey; rastgelelik eklenmez (yanlılık F9'da çözülür).
+- Seviye ölçeği (meydan +%8/seviye, kuşatma CoC tabloları) dengedir; owner "dengeyi şimdilik boşver" dedi, denge geçişine bırakıldı.
