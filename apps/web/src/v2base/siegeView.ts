@@ -40,12 +40,17 @@ export function fieldItems(layout: readonly LayoutItem[], siege: SiegeState | nu
  * and `to` the ships it is between (their drawn places are the crowd's).
  */
 export interface SiegeMoment {
-  kind: 'SHOT' | 'BLOW' | 'HEAL' | 'HIT' | 'TRAP' | 'FALL' | 'BREAK' | 'LAND' | 'OUT' | 'HURT' | 'LOSS';
+  kind: 'SHOT' | 'BLOW' | 'HEAL' | 'HIT' | 'TRAP' | 'FALL' | 'BREAK' | 'LAND' | 'OUT' | 'HURT' | 'LOSS' | 'AIM';
   id?: string; by?: string; from?: number; to?: number;
   /** A building's side in tiles. */
   size?: number;
   /** A heal: how much it mended each ship it reached, rounded. */
   amount?: number;
+  /** On the field: seconds a shot flies before it lands; seconds a gun aims before it fires (owner 2026-12-07). */
+  flight?: number;
+  aim?: number;
+  /** An aim's side: the defender's draws in the base's warm colour. */
+  foe?: boolean;
   x0: number; y0: number; x1: number; y1: number;
 }
 

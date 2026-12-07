@@ -269,4 +269,28 @@ describe('v2 battle effects', () => {
     }
     expect(motesOf(moment({ kind: 'LOSS', by: 'SHIELD' }), none).filter((m) => m.art === 'RING')).toEqual([]);
   });
+
+  it('a field shot flies as long as the engine says, and lands then (owner 2026-12-07: you see it coming)', () => {
+    for (const by of SHIP_TYPES.filter((t) => t !== 'REPAIR')) {
+      const motes = motesOf(moment({ by, flight: 0.6 }), none);
+      const at = motes.filter((m) => m.from[0] === 13 && m.from[1] === 14);
+      expect(Math.min(...at.map((m) => m.delay)), `${by} lands no sooner`).toBeGreaterThanOrEqual(0.6 - 1e-9);
+      const going = motes.filter((m) => m.to[0] === 13 && m.to[1] === 14 && m.from[0] !== 13 && m.reach !== 'BEAM');
+      for (const m of going) expect(m.delay + m.life, `${by} its shot reaches the mark as it lands`).toBeCloseTo(0.6, 6);
+    }
+  });
+
+  it('the long guns show their aim before the shot: a thin line or the ground it falls on; the quick guns show none', () => {
+    for (const by of ['SNIPER', 'LANCER']) {
+      const motes = motesOf(moment({ kind: 'AIM', by, aim: 0.5 }), none);
+      expect(motes.length, by).toBeGreaterThan(0);
+      const line = motes.find((m) => m.reach === 'BEAM')!;
+      expect(line.to[0]).toBe(13);
+      expect(line.delay + line.life).toBeCloseTo(0.5, 6);
+    }
+    const fall = motesOf(moment({ kind: 'AIM', by: 'BOMBER', aim: 0.45 }), none);
+    expect(fall.some((m) => m.ground && m.from[0] === 13 && m.from[1] === 14)).toBe(true);
+    expect(motesOf(moment({ kind: 'AIM', by: 'SWARM', aim: 0.08 }), none)).toEqual([]);
+  });
 });
+

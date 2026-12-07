@@ -199,3 +199,40 @@ Kararlar:
 - Kök neden 1 — giriş: hattın derinliği 1,6 karelik banda sıkışıyordu; arka sıralar `inside = 1` hattında üst üste iniyordu. Düzeltildi: giriş şeridi 3,4 kare (iki sıra); her gemi önden arkaya en yakın boş noktaya yana ya da geriye kayar, önündekini geçmez (`spreadEntries`). Test: 28 gemi, 4 taraf, hiç üst üste iniş yok.
 - Kök neden 2 — `spreadOut` yalnız 3×3 kareye bakıyor (aralık 2,3 kareye çıkıyor). ±3 kare denendi: derin çakışma yalnız 3–5 puan düştü, ama "yolda savrulma" 0,006 sınırından 0,017'ye çıktı (12-05 "kaotik itişme" geri gelir). Geri alındı.
 - Kalan çakışmanın çoğu aynı hedefe aynı koridordan uçan gemiler (moving+moving / moving+ring). CoC'de de birlikler yolda üst üste biner. Playtest'te göze batarsa: hedefi seçerken halka yeri baştan alınsın, gemi oraya kendi yolundan uçsun.
+
+## 9. Owner 2026-12-07 (öğleden sonra): dar şerit, kılıç-el işareti, "savaş hâlâ anlaşılmıyor"
+
+İstek: (1) diziliş şeridi dikeyde çok dar; (2) kılıç+el işareti kötü, alanda ortalanmalı; (3) savaş hızlı bitiyor, anlaşılmıyor:
+mekanik, hareket, menzil bantları (yakın/orta/uzak), gemi başına zekâ derinlemesine incelensin; lab gibi "kim ne yapıyor"
+görünsün. agy (gemini-4-neon-xhigh) fikir ortağı: `astera-agy/R1-battle-feel.md` → `R1-report.md`.
+
+Yapıldı (commit bekliyor):
+- MEYDAN 48×34/şerit 12 → 48×46/şerit 18; iki filo arası yine 10 kare. Arazi TERRAIN_HALF 110 → 140, zemin haritası 1280 px yeniden pişirildi, savaş geniş görünümü 58 → 82 kare (dört işaret telefonda görünür; test).
+- Alan işareti: kılıç+el kaldırıldı (`$SP/stray`), alanın tam ortasında üsse bakan 3 chevron, uçtan içe yanıp sönen ışık (Synty Military HUD arrow-01).
+- ENTRY.maxTicks 150 → 210 (derin şeritten uçuş).
+- Kırmızı kalan 2 test (yeniden tasarımda çözülecek): BOMBER menzili 9 < açık alan 10; PINCER hiçbir eşleşmede kaybetmiyor.
+
+Ölçüm — neden okunmuyor (`$SP/labsim/compare.ts`, `ourtable.ts`, `labtable.ts`):
+- Meydan, rolleri lab'dan aldı ama SAYILAR CoC'den: Nişancı hp 29 / dps 7 (en zayıf silah); Girdap ve EMP hp 950 / dps 67 (en sert vuran
+  ve en dayanıklı); Tamir hp 900 (Kalkan 600'den sağlam); Muhafız 1020. Lab: Nişancı 86 / 30 (atış 46), Girdap 74 / 2,6, EMP 74 / 3,7,
+  Kalkan 320 + 170 kalkan + zırh 7 / 27. Görünen rol ile yapılan iş çelişiyor: "kim ne yapıyor" okunamaz.
+- Ayna filo (2 Kalkan, 3 Nişancı, 1 Sürü, 2 Bombacı, 2 Suikastçı, 1 Tamir): lab 25 sn, bizim 18 sn. İlk ölümler lab 1,5 sn Sürü, 4,6 sn
+  Suikastçı; bizde 6 sn'de Kalkan düşüyor (tank önce ölüyor).
+- Telgraf yok: Nişancı/Mızrakçı atışı anlık; Bombacı mermisinin düşeceği yer görünmüyor.
+
+agy R1 raporu (`astera-agy/R1-report.md`, 432 satır) aynı teşhis + ek: Kalkan'ın alay halkası hızlı gemileri tutamıyor (Sürü/Avcı
+Kalkan'dan 2,2× hızlı, ilk saniyede önüne geçiyor); Muhafız aurası merkez-merkez ölçüldüğü için Kalkan'a hiç değmiyor (1,25+1,35 > 2,5);
+Bombacı mermisi motorda 1 sn, ekranda 0,26 sn'de patlıyor; 11 gemiden 10'u ateş ettiği anda vuruyor (yolculuk yok).
+
+### 9.1 Kararlar (owner 12-06: savaş kararları bende; denge sonra)
+
+- K1 Meydan kendi sayılarıyla (`FIELD_STATS`, L1; seviye ×(1+0,08·(sv−1)) can ve hasara). Kuşatma CoC sayıları değişmez. Can iki aşama
+  arasında ORAN olarak geçer (meydanda yarı can = kuşatmada yarı can). Başlangıç sayıları agy tablosu, ölçerek ayarlanır.
+- K2 Tempo: ayna MIXED (23 gemi) 25–50 sn; Sürü dışında ilk ölüm ≥ 4 sn. Owner'ın sorusu: ateşi tek başına yavaşlatmak savaşı uyuşuk
+  yapar; doğru kol: tanka bol can, uzun menzile seyrek-ağır-telgraflı atış, merminin yolculuğu. Sonuç aynı (daha uzun TTK) ama okunur.
+- K3 Atış = nişan (telgraf, gemi tipine göre 0,1–0,6 sn) → mermi (uçuş süresi, hedefi izler; Bombacı mermisi noktaya düşer, kaçılabilir)
+  → isabet. Olaylar: AIM, SHOT (uçuş tik), HIT/BURST iniş anında.
+- K4 Beyinler: yürüyüş (temastan önce saf birlikte ilerler, ön safın hızıyla; Suikastçı hariç), Kalkan alayı boşluk ölçüsüyle 3,8,
+  Nişancı yakına gelen Suikastçı/Sürü'ye döner ve kaçar, Muhafız aurası boşlukla ölçülür.
+- K5 Sunum: Nişancı/Mızrakçı nişan çizgisi (ince, takım rengi), Bombacı düşüş halkası (uçuş boyunca), büyük vuruş/şifa sayısı, meydan
+  güç çubuğu yalnız filolar. Kenar çizgisi KALIN YAPILMAZ (owner 12-06 ince/sönük istedi; agy kalınlaştırmayı önerdi, reddedildi).

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MEYDAN, TAUNT_RADIUS, fieldToWorld, queueBattleCapsules, sampleKm5Base, sampleShips, type FleetShip } from '@astera/rules/siege2d';
-import { MARK_DEEP, MARK_TILES, battleForce, battleSprites, chosenRings, fieldMarks, fieldMoments, fieldYaw, battleZones, fieldFrames, targetMarks, tauntRings } from '../src/v2base/battleView.js';
+import { FOLLOW_STEP, MARK, battleForce, fieldFollow, battleSprites, chosenRings, fieldMarks, fieldMoments, fieldYaw, battleZones, fieldFrames, targetMarks, tauntRings } from '../src/v2base/battleView.js';
 import { advanceLive, beginBattle, chooseSide, chooseType, commitPlan, confirmSide, orderAt, placeAt, scoutSession, takeFieldEvents, tapShip, type LiveRaid } from '../src/v2base/liveRaid.js';
 import { FIELD, FIELD_REACH, lineUpZoom, viewHalf, zoomRange } from '../src/v2base/terrain.js';
 
@@ -73,6 +73,40 @@ describe('v2 battle view: the fleets on the field', () => {
       }
     }
     expect([...seen].sort()).toEqual(expect.arrayContaining(['BLOW', 'LOSS', 'SHOT']));
+  });
+});
+
+describe('v2 battle view: a shot in three beats (owner 2026-12-07)', () => {
+  it('an aim is drawn as an aim, a shot leaves with its flight time, and the landing draws nothing more', () => {
+    const s = live();
+    const b = s.battle!;
+    const [a, d] = [b.field.ships.find((u) => u.team === 'ATTACK')!, b.field.ships.find((u) => u.team === 'DEFENSE')!];
+    const out = fieldMoments(b, [
+      { kind: 'AIM', by: a.idx, to: d.idx, ticks: 12 },
+      { kind: 'SHOT', by: a.idx, to: d.idx, flight: 15 },
+      { kind: 'HIT', by: a.idx, to: d.idx, amount: 10 },
+    ]);
+    expect(out.map((m) => m.kind)).toEqual(['AIM', 'BLOW']);
+    expect(out[0]!.aim).toBeCloseTo(12 / MEYDAN.tickRate, 6);
+    expect(out[1]!.flight).toBeCloseTo(15 / MEYDAN.tickRate, 6);
+  });
+});
+
+describe('v2 battle view: the camera keeps the fight in view (owner 2026-12-07)', () => {
+  it('goes to the middle of the ships still flying, and only when the fight has moved a step', () => {
+    const s = live();
+    const b = s.battle!;
+    const first = fieldFollow(b, null)!;
+    const alive = b.field.ships.filter((u) => u.alive).map((u) => fieldToWorld(b.side, u.x, u.y));
+    expect(first.x).toBeCloseTo(alive.reduce((n, p) => n + p.x, 0) / alive.length, 6);
+    expect(first.y).toBeCloseTo(alive.reduce((n, p) => n + p.y, 0) / alive.length, 6);
+    expect(fieldFollow(b, { x: first.x + FOLLOW_STEP * 0.5, y: first.y })).toBeNull();
+    expect(fieldFollow(b, { x: first.x + FOLLOW_STEP * 1.5, y: first.y })).not.toBeNull();
+  });
+  it('leaves the camera alone once the field is over', () => {
+    const s = live();
+    while (s.battle!.phase === 'FIELD') advanceLive(s, 1000);
+    expect(fieldFollow(s.battle!, null)).toBeNull();
   });
 });
 
@@ -167,15 +201,14 @@ describe('v2 battle view: the fields drawn on the ground (lab: the arena frame)'
 });
 
 describe('v2 battle view: choosing the field by touch (owner 2026-12-07)', () => {
-  it('choosing, every field is drawn alike with a mark on its middle line, near enough the base for the widest view; touched, it stands out', () => {
+  it('choosing, every field is drawn alike with a mark in its very middle (owner 2026-12-07: "alanda ortalanmalı"); touched, it stands out', () => {
     const s = scouted();
     expect(fieldFrames(s).map((f) => f.kind)).toEqual(['OTHER', 'OTHER', 'OTHER', 'OTHER']);
     const marks = fieldMarks(s);
     expect(marks.map((m) => m.side).sort()).toEqual(['E', 'N', 'S', 'W']);
     for (const m of marks) {
-      const mid = fieldToWorld(m.side, MEYDAN.width / 2, MARK_DEEP);
+      const mid = fieldToWorld(m.side, MEYDAN.width / 2, MEYDAN.depth / 2);
       expect(Math.hypot(m.x - mid.x, m.y - mid.y)).toBeLessThan(0.01);
-      expect(MARK_DEEP).toBeLessThanOrEqual(10);
       expect(m.hot).toBe(false);
     }
     chooseSide(s, 'W');
@@ -188,9 +221,13 @@ describe('v2 battle view: choosing the field by touch (owner 2026-12-07)', () =>
     for (const [w, h] of [[350, 740], [390, 844], [412, 915]] as const) {
       const half = viewHalf(w, h, zoomRange(w, h, FIELD_REACH).min);
       for (const m of fieldMarks(scouted())) {
-        const px = m.x - FIELD, pz = m.y - FIELD;
-        expect(Math.abs(px - pz) / Math.SQRT2 + MARK_TILES / 2, `${m.side} across on ${String(w)}`).toBeLessThanOrEqual(half.across);
-        expect(Math.abs(px + pz) / Math.SQRT2 + MARK_TILES / 2, `${m.side} deep on ${String(w)}`).toBeLessThanOrEqual(half.deep);
+        // Both ends of the row of chevrons, which runs from the field's middle toward the base.
+        const d = Math.hypot(m.x - FIELD, m.y - FIELD);
+        for (const k of [-1, 1]) {
+          const px = (m.x - FIELD) * (1 + (k * MARK.reach) / d), pz = (m.y - FIELD) * (1 + (k * MARK.reach) / d);
+          expect(Math.abs(px - pz) / Math.SQRT2, `${m.side} across on ${String(w)}`).toBeLessThanOrEqual(half.across);
+          expect(Math.abs(px + pz) / Math.SQRT2, `${m.side} deep on ${String(w)}`).toBeLessThanOrEqual(half.deep);
+        }
       }
       expect(zoomRange(w, h, FIELD_REACH).min).toBeLessThan(zoomRange(w, h).min);
     }

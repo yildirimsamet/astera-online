@@ -1,10 +1,10 @@
 import { CAPSULES, type CapsuleCounts, type CapsuleType } from '../base2d/capsules.js';
-import { SHIPS, SHIP_SIZE, shipLevelStats, type ShipType } from '../base2d/ships.js';
+import { SHIPS, SHIP_SIZE, shipLevelStats, type ShipArmourClass, type ShipType } from '../base2d/ships.js';
 import { GUARDIAN_AURA } from './defenses.js';
 import type { FleetShip } from './drops.js';
 import type { SiegeShipOutcome } from './result.js';
 import type { SiegeTeam } from './types.js';
-import { bodiesOf, combatOf, damageVs } from './units.js';
+import { bodiesOf } from './units.js';
 import { chance } from './ways.js';
 
 /**
@@ -19,7 +19,7 @@ import { chance } from './ways.js';
  * (the base is behind it), the attacker at y = depth. Pure data, the same in every engine: no `Math.random`.
  */
 /** No time limit of its own but the battle's three minutes; from `chargeSeconds` on nobody keeps its distance (owner 2026-12-06). */
-export const MEYDAN = { width: 48, depth: 34, deploy: 12, maxSeconds: 180, chargeSeconds: 40, tickRate: 30 } as const;
+export const MEYDAN = { width: 48, depth: 46, deploy: 18, maxSeconds: 180, chargeSeconds: 40, tickRate: 30 } as const;
 const DT = 1 / MEYDAN.tickRate;
 export const FORMATIONS = ['STANDARD', 'PINCER', 'HOOK', 'FORTRESS'] as const;
 export type Formation = (typeof FORMATIONS)[number];
@@ -27,34 +27,46 @@ export type Formation = (typeof FORMATIONS)[number];
 type Move = 'CHARGE' | 'KITE' | 'FLANK' | 'SUPPORT' | 'ESCORT';
 type Pick = 'NEAREST' | 'HEAVIEST' | 'DENSEST' | 'LIGHT' | 'BACKLINE';
 /**
- * Plan §3: reach from hull to hull, the nearest a ranged ship lets a foe come, speed in tiles a second. The guns at the
- * back reach 4–5 hulls and a third of the field, as the lab's (owner 2026-12-06): they stand behind the clash and fire across.
+ * THE FIELD'S OWN NUMBERS (owner 2026-12-07, notebook §9.1 K1). The siege keeps CoC's; on the field what a ship looks
+ * like is what it does: the tanks are the toughest, the long guns the frailest, three bands of reach (close ≤ 3, mid
+ * 5–8, long ≥ 10.5 hull to hull). Level 1; each level adds 8 % to hull and blow. `every` (s) between shots, `aim` (s)
+ * the beat it aims before each (what the eye reads), `fly` tiles a second its shot travels (0: a mend, no shot).
+ * Start: agy R1 report §3.2 (astera-agy/R1-report.md), measured and tuned in siege2d-field-feel.test.ts.
  */
-export const FIELD_ROLE: Readonly<Record<ShipType, { range: number; near: number; speed: number; move: Move; pick: Pick }>> = {
-  SWARM: { range: 1.6, near: 0, speed: 4, move: 'CHARGE', pick: 'NEAREST' },
-  SNIPER: { range: 11, near: 6, speed: 2.2, move: 'KITE', pick: 'HEAVIEST' },
-  SHIELD: { range: 2.2, near: 0, speed: 1.8, move: 'CHARGE', pick: 'NEAREST' },
-  BOMBER: { range: 9, near: 5, speed: 1.9, move: 'KITE', pick: 'DENSEST' },
-  HUNTER: { range: 2.4, near: 0, speed: 4.2, move: 'CHARGE', pick: 'LIGHT' },
-  REPAIR: { range: 6, near: 0, speed: 2.2, move: 'SUPPORT', pick: 'NEAREST' },
-  GUARDIAN: { range: 2.6, near: 0, speed: 2.4, move: 'ESCORT', pick: 'NEAREST' },
-  ASSASSIN: { range: 1.8, near: 0, speed: 4.4, move: 'FLANK', pick: 'BACKLINE' },
-  LANCER: { range: 10, near: 5, speed: 1.9, move: 'KITE', pick: 'HEAVIEST' },
-  VORTEX: { range: 10, near: 5, speed: 2, move: 'KITE', pick: 'DENSEST' },
-  EMP: { range: 11, near: 5, speed: 2, move: 'KITE', pick: 'DENSEST' },
+export const FIELD_ROLE: Readonly<Record<ShipType, {
+  range: number; near: number; speed: number; move: Move; pick: Pick;
+  hp: number; blow: number; every: number; aim: number; fly: number;
+}>> = {
+  SWARM: { range: 1.4, near: 0, speed: 3.4, move: 'CHARGE', pick: 'NEAREST', hp: 50, blow: 10, every: 1, aim: 0.08, fly: 22 },
+  SHIELD: { range: 2, near: 0, speed: 2.1, move: 'CHARGE', pick: 'NEAREST', hp: 640, blow: 22, every: 1.8, aim: 0.25, fly: 18 },
+  GUARDIAN: { range: 2.8, near: 0, speed: 2.5, move: 'ESCORT', pick: 'NEAREST', hp: 540, blow: 16, every: 1.6, aim: 0.2, fly: 20 },
+  HUNTER: { range: 2.8, near: 0, speed: 3.8, move: 'CHARGE', pick: 'LIGHT', hp: 210, blow: 20, every: 1, aim: 0.12, fly: 24 },
+  ASSASSIN: { range: 1.6, near: 0, speed: 4.5, move: 'FLANK', pick: 'BACKLINE', hp: 220, blow: 42, every: 1.3, aim: 0.18, fly: 26 },
+  REPAIR: { range: 5.5, near: 3.2, speed: 2.3, move: 'SUPPORT', pick: 'NEAREST', hp: 260, blow: -28, every: 0.9, aim: 0, fly: 0 },
+  VORTEX: { range: 7.2, near: 3.8, speed: 2.1, move: 'KITE', pick: 'DENSEST', hp: 300, blow: 24, every: 3.6, aim: 0.45, fly: 15 },
+  EMP: { range: 7.6, near: 4, speed: 2.1, move: 'KITE', pick: 'DENSEST', hp: 290, blow: 22, every: 3.2, aim: 0.45, fly: 19 },
+  BOMBER: { range: 10.5, near: 5, speed: 1.8, move: 'KITE', pick: 'DENSEST', hp: 155, blow: 44, every: 2.8, aim: 0.45, fly: 9.5 },
+  LANCER: { range: 10.8, near: 5.5, speed: 1.85, move: 'KITE', pick: 'HEAVIEST', hp: 200, blow: 72, every: 3, aim: 0.6, fly: 28 },
+  SNIPER: { range: 12.5, near: 6.2, speed: 2, move: 'KITE', pick: 'HEAVIEST', hp: 95, blow: 30, every: 2.4, aim: 0.4, fly: 32 },
 };
-/** A Shield takes the fire aimed at a ship of its side this close to it; the Bomber's shell flies this long and bursts this wide. */
-export const TAUNT_RADIUS = 3.4;
-/** Blows on the field land at three quarters: half of both fleets down in ~6 s, as the lab (owner 2026-12-06: time to watch). */
-const FIELD_DAMAGE = 0.75;
-const SHELL_TICKS = 30;
+/** Counters on the field, by the target's class: the Hunter is the drone-killer, the Lancer the tank-buster. */
+const FIELD_VS: Partial<Record<ShipType, Partial<Record<ShipArmourClass, number>>>> = {
+  HUNTER: { LIGHT: 2 },
+  LANCER: { HEAVY: 2, LIGHT: 0.65 },
+};
+const LEVEL_STEP = 0.08;
+const levelMult = (level: number): number => 1 + LEVEL_STEP * (Math.max(1, level) - 1);
+/** A Guardian covers the ships of its side this close to it, hull to hull. */
+export const COVER_GAP = 2.6;
+/** A Shield takes the fire aimed at a ship of its side this close to it (centre to centre); the Bomber's shell bursts this wide. */
+export const TAUNT_RADIUS = 4.4;
 export const SHELL_RADIUS = 1.8;
 /** A Vortex well: radius, life, slow, pull in tiles a second. An EMP pulse: radius, life, the damage left to what it hit. */
 export const WELL = { radius: 3, ticks: 75, slow: 0.45, pull: 1.1 } as const;
 export const PULSE = { radius: 2.8, ticks: 90, damage: 0.6 } as const;
-/** An Assassin stays unseen until it strikes or this long; its first blow lands twice. */
+/** An Assassin stays unseen until it aims or this long; its first blow lands 1.75 times. */
 const STEALTH_TICKS = 10 * 30;
-const FIRST_STRIKE = 2;
+const FIRST_STRIKE = 1.75;
 /** A Repair ship's mend reaches the ships this close to the one it mends. */
 const MEND_SPLASH = 1.5;
 /** How far a ship reaches round, in tiles: its hull's half width. */
@@ -76,21 +88,29 @@ export interface FieldShip {
   /** An Assassin goes down its wing before it dives (0), then at its mark (1). */
   leg: number;
   jammed: number;
+  /** Ticks of its aim still to go (0: not aiming), and at whom; and its aim and its shot's speed by kind. */
+  aiming: number; aimAt: number; aimTicks: number; fly: number;
 }
 export interface FieldShell { x: number; y: number; fromX: number; fromY: number; land: number; damage: number; team: SiegeTeam; by: number }
+/** A shot on its way: it follows its mark and lands at `land` (nothing if the mark is gone by then). */
+export interface FieldBolt { by: number; to: number; land: number; blow: number }
 export interface FieldWell { x: number; y: number; until: number; team: SiegeTeam }
 /** A battle capsule the attacker threw on the field (owner 2026-12-06: capsules work in both phases). */
 export interface FieldZone { capsule: CapsuleType; x: number; y: number; radius: number; from: number; until: number; nextBolt: number; boltsLeft: number }
 export type FieldEvent =
   | { kind: 'HIT'; by: number; to: number; amount: number }
   | { kind: 'HEAL'; by: number; to: number; amount: number }
-  | { kind: 'SHELL'; by: number; x: number; y: number }
+  | { kind: 'AIM'; by: number; to: number; ticks: number }
+  | { kind: 'SHOT'; by: number; to: number; flight: number }
+  | { kind: 'SHELL'; by: number; x: number; y: number; flight: number }
   | { kind: 'BURST'; by: number; x: number; y: number }
   | { kind: 'WELL'; by: number; x: number; y: number }
   | { kind: 'PULSE'; by: number; x: number; y: number }
   | { kind: 'DOWN'; to: number };
 export interface FieldState {
-  seed: number; tick: number; ships: FieldShip[]; shells: FieldShell[]; wells: FieldWell[];
+  seed: number; tick: number; ships: FieldShip[]; shells: FieldShell[]; bolts: FieldBolt[]; wells: FieldWell[];
+  /** Each side's line marches in step until it meets the foe (owner 2026-12-07: the lines meet, as the lab's). */
+  marching: { ATTACK: boolean; DEFENSE: boolean };
   zones: FieldZone[]; capsulesUsed: CapsuleCounts;
   /** What happened this tick (numbers, shots, bursts): the picture's to draw, never read by the battle. */
   events: FieldEvent[];
@@ -196,25 +216,28 @@ const RING: readonly (readonly [number, number])[] = [[0, 0], [0.9, 0], [-0.9, 0
 function lineUp(state: FieldState, team: SiegeTeam, fleet: readonly FleetShip[], places: readonly FieldPlace[]): void {
   fleet.forEach((f, fleetIdx) => {
     const p = places[fleetIdx]!;
-    const row = shipLevelStats(f.ship, f.level);
-    const c = combatOf(f.ship);
     const role = FIELD_ROLE[f.ship];
+    const mult = levelMult(f.level);
+    // Wounds cross the phases as a share of the hull (notebook §9.1 K1): the fleet's `hpLost` is in the siege's numbers.
+    const share = Math.min(1, Math.max(0, f.hpLost / shipLevelStats(f.ship, f.level).hp));
+    const maxHp = role.hp * mult;
     const bodies = bodiesOf(f.ship);
     const toward = team === 'ATTACK' ? -1 : 1;
     for (let b = 0; b < bodies; b++) {
       const [ox, oy] = bodies > 1 ? RING[b]! : [0, 0];
       const idx = state.ships.length;
-      const attackTicks = Math.max(1, Math.round((c.attackMs * MEYDAN.tickRate) / 1000));
-      const blow = (row.dps * c.attackMs) / 1000 * FIELD_DAMAGE;
+      const attackTicks = Math.max(1, Math.round(role.every * MEYDAN.tickRate));
+      const blow = role.blow * mult;
       state.ships.push({
         idx, team, ship: f.ship, level: f.level, fleetIdx,
         x: p.x + ox, y: p.y - toward * oy, vx: 0, vy: 0, face: toward > 0 ? Math.PI / 2 : -Math.PI / 2,
-        hp: Math.max(1, row.hp - f.hpLost), maxHp: row.hp, alive: true,
+        hp: Math.max(1, maxHp * (1 - share)), maxHp, alive: true,
         radius: bodyRadius(f.ship), range: role.range, near: role.near, speed: role.speed, move: role.move, pick: role.pick,
         attackTicks, hitDamage: Math.max(0, blow), heal: Math.max(0, -blow),
         // Not all at once: each takes its own moment to the first shot (CoC's 0–0.8 s aim).
         cooldown: Math.floor(chance(state.seed, idx, 7) * Math.min(attackTicks, 24)),
         target: -1, stealth: f.ship === 'ASSASSIN' ? STEALTH_TICKS : 0, struck: false, leg: 0, jammed: 0,
+        aiming: 0, aimAt: -1, aimTicks: Math.round(role.aim * MEYDAN.tickRate), fly: role.fly,
       });
     }
   });
@@ -225,7 +248,10 @@ export function createField(input: {
   attack: { fleet: readonly FleetShip[]; places: readonly FieldPlace[] };
   defence: { fleet: readonly FleetShip[]; formation: Formation };
 }): FieldState {
-  const state: FieldState = { seed: input.seed, tick: 0, ships: [], shells: [], wells: [], zones: [], capsulesUsed: {}, events: [], finished: false, winner: null };
+  const state: FieldState = {
+    seed: input.seed, tick: 0, ships: [], shells: [], bolts: [], wells: [], zones: [], capsulesUsed: {}, events: [], finished: false, winner: null,
+    marching: { ATTACK: true, DEFENSE: true },
+  };
   lineUp(state, 'ATTACK', input.attack.fleet, input.attack.places);
   lineUp(state, 'DEFENSE', input.defence.fleet, formationPlaces(input.defence.fleet, input.defence.formation, 'DEFENSE'));
   settle(state);
@@ -252,6 +278,11 @@ function choose(state: FieldState, u: FieldShip): number {
   const foes = state.ships.filter((o) => o.team !== u.team && seen(o));
   if (foes.length === 0) return -1;
   const near = (a: FieldShip, b: FieldShip): number => gapOf(u, a) - gapOf(u, b) || a.idx - b.idx;
+  // A gun at the back that a foe has reached turns on it (and backs off, `goalOf`): it does not die looking away.
+  if (u.move === 'KITE') {
+    const threat = foes.filter((o) => gapOf(u, o) < u.near * 0.5).sort(near)[0];
+    if (threat) return threat.idx;
+  }
   const reach = u.range + 4;
   const inReach = foes.filter((o) => gapOf(u, o) <= reach);
   let best: FieldShip;
@@ -297,14 +328,11 @@ function ward(state: FieldState, u: FieldShip): FieldShip | undefined {
     .sort((a, b) => gapOf(u, a) - gapOf(u, b) || a.idx - b.idx)[0];
 }
 
-/** Blows struck this tick land together at its end, so who acts first in a tick has no edge. */
-const struck: { by: FieldShip; to: FieldShip; blow: number }[] = [];
-
 function hurt(state: FieldState, by: FieldShip, to: FieldShip, blow: number): void {
   if (!to.alive) return;
-  let amount = blow * damageVs(by.ship, SHIPS[to.ship].armourClass);
+  let amount = blow * (FIELD_VS[by.ship]?.[SHIPS[to.ship].armourClass] ?? 1);
   if (by.jammed > 0) amount *= PULSE.damage;
-  if (to.ship !== 'GUARDIAN' && state.ships.some((g) => g.alive && g.team === to.team && g.ship === 'GUARDIAN' && Math.hypot(g.x - to.x, g.y - to.y) <= GUARDIAN_AURA.radius)) {
+  if (to.ship !== 'GUARDIAN' && state.ships.some((g) => g.alive && g.team === to.team && g.ship === 'GUARDIAN' && gapOf(g, to) <= COVER_GAP)) {
     amount *= 1 - GUARDIAN_AURA.damageReduction;
   }
   to.hp -= amount;
@@ -312,25 +340,52 @@ function hurt(state: FieldState, by: FieldShip, to: FieldShip, blow: number): vo
   if (to.hp <= 0) { to.hp = 0; to.alive = false; state.events.push({ kind: 'DOWN', to: to.idx }); }
 }
 
-function fire(state: FieldState, u: FieldShip, mark: FieldShip): void {
+const centreGap = (a: { x: number; y: number }, b: { x: number; y: number }): number => Math.sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y));
+const flightOf = (u: FieldShip, at: { x: number; y: number }): number => Math.max(1, Math.round((centreGap(u, at) / u.fly) * MEYDAN.tickRate));
+
+/** It takes aim (the beat the eye reads before a shot, owner 2026-12-07); an Assassin shows itself as it does. */
+function aim(state: FieldState, u: FieldShip, mark: FieldShip): void {
+  if (u.ship === 'ASSASSIN') u.stealth = 0;
+  if (u.aimTicks === 0) { release(state, u, mark); return; }
+  u.aiming = u.aimTicks;
+  u.aimAt = mark.idx;
+  state.events.push({ kind: 'AIM', by: u.idx, to: mark.idx, ticks: u.aimTicks });
+}
+
+/** The shot leaves: a bolt that follows its mark, or the Bomber's shell at where its mark is now. */
+function release(state: FieldState, u: FieldShip, mark: FieldShip): void {
   u.cooldown = u.team === 'DEFENSE' && inZone(state, 'BLIGHT', u) ? Math.round(u.attackTicks * BLIGHT_FIRE) : u.attackTicks;
   let blow = u.hitDamage;
   if (u.team === 'ATTACK' && inZone(state, 'RAGE', u)) blow *= RAGE_DAMAGE;
-  if (u.stealth > 0 || (u.ship === 'ASSASSIN' && !u.struck)) blow *= FIRST_STRIKE;
+  if (u.ship === 'ASSASSIN' && !u.struck) blow *= FIRST_STRIKE;
   u.stealth = 0;
   u.struck = true;
+  const flight = flightOf(u, mark);
   if (u.ship === 'BOMBER') {
-    state.shells.push({ x: mark.x, y: mark.y, fromX: u.x, fromY: u.y, land: state.tick + SHELL_TICKS, damage: blow, team: u.team, by: u.idx });
-    state.events.push({ kind: 'SHELL', by: u.idx, x: mark.x, y: mark.y });
+    state.shells.push({ x: mark.x, y: mark.y, fromX: u.x, fromY: u.y, land: state.tick + flight, damage: blow, team: u.team, by: u.idx });
+    state.events.push({ kind: 'SHELL', by: u.idx, x: mark.x, y: mark.y, flight });
     return;
   }
-  struck.push({ by: u, to: mark, blow });
-  if (u.ship === 'VORTEX') {
-    state.wells.push({ x: mark.x, y: mark.y, until: state.tick + WELL.ticks, team: u.team });
-    state.events.push({ kind: 'WELL', by: u.idx, x: mark.x, y: mark.y });
-  } else if (u.ship === 'EMP') {
-    for (const o of state.ships) if (o.alive && o.team !== u.team && Math.hypot(o.x - mark.x, o.y - mark.y) <= PULSE.radius) o.jammed = PULSE.ticks;
-    state.events.push({ kind: 'PULSE', by: u.idx, x: mark.x, y: mark.y });
+  state.bolts.push({ by: u.idx, to: mark.idx, land: state.tick + flight, blow });
+  state.events.push({ kind: 'SHOT', by: u.idx, to: mark.idx, flight });
+}
+
+/** Bolts due now land on their marks; a Vortex's opens a well there, an EMP's jams what stands round it. */
+function landBolts(state: FieldState): void {
+  if (state.bolts.length === 0) return;
+  const due = state.bolts.filter((b) => b.land <= state.tick);
+  state.bolts = state.bolts.filter((b) => b.land > state.tick);
+  for (const b of due) {
+    const by = state.ships[b.by]!, to = state.ships[b.to]!;
+    if (!to.alive) continue;
+    hurt(state, by, to, b.blow);
+    if (by.ship === 'VORTEX') {
+      state.wells.push({ x: to.x, y: to.y, until: state.tick + WELL.ticks, team: by.team });
+      state.events.push({ kind: 'WELL', by: by.idx, x: to.x, y: to.y });
+    } else if (by.ship === 'EMP') {
+      for (const o of state.ships) if (o.alive && o.team !== by.team && centreGap(o, to) <= PULSE.radius) o.jammed = PULSE.ticks;
+      state.events.push({ kind: 'PULSE', by: by.idx, x: to.x, y: to.y });
+    }
   }
 }
 
@@ -345,10 +400,37 @@ function mend(state: FieldState, u: FieldShip, w: FieldShip): void {
   }
 }
 
+/** How close two lines' hulls come before they stop marching and break into the fight. */
+const CONTACT = 4.5;
+const marchSpeed = { ATTACK: Infinity, DEFENSE: Infinity };
+
+/**
+ * The lines march in (owner 2026-12-07: "the lines meet", as the lab's): until any two ships of the two sides come within
+ * `CONTACT`, the front and its guns go straight ahead together at the pace of the slowest ship up front; drones and
+ * hunters do not run ahead of their Shields. Flankers and menders go their own way. Once the lines meet, all is free.
+ */
+function march(state: FieldState): void {
+  if (!state.marching.ATTACK && !state.marching.DEFENSE) return;
+  const a = state.ships.filter((u) => u.alive && u.team === 'ATTACK' && u.move !== 'FLANK');
+  const d = state.ships.filter((u) => u.alive && u.team === 'DEFENSE' && u.move !== 'FLANK');
+  const met = a.some((u) => d.some((o) => gapOf(u, o) <= CONTACT)) || state.tick >= MEYDAN.chargeSeconds * MEYDAN.tickRate;
+  if (met) { state.marching.ATTACK = state.marching.DEFENSE = false; return; }
+  for (const [team, ships] of [['ATTACK', a], ['DEFENSE', d]] as const) {
+    const front = ships.filter((u) => u.move === 'CHARGE' || u.move === 'ESCORT');
+    marchSpeed[team] = front.length > 0 ? Math.min(...front.map((u) => u.speed)) : Infinity;
+  }
+}
+
 /** Where it wants to be this tick, and whether it is holding there to fire. */
 function goalOf(state: FieldState, u: FieldShip): { x: number; y: number; hold: boolean } {
   const here = { x: u.x, y: u.y, hold: true };
   const back = u.team === 'ATTACK' ? 1 : -1;
+  const mark = u.target >= 0 ? state.ships[u.target] : undefined;
+  const pressed = u.move === 'KITE' && mark?.alive === true && gapOf(u, mark) < u.near;
+  if (state.marching[u.team] && !pressed && (u.move === 'CHARGE' || u.move === 'ESCORT' || u.move === 'KITE')) {
+    if (u.move === 'KITE' && mark?.alive && gapOf(u, mark) <= u.range * 0.92) return here;
+    return { x: u.x, y: u.y - back * 4, hold: false };
+  }
   if (u.move === 'SUPPORT') {
     const w = ward(state, u);
     if (!w) return here;
@@ -388,6 +470,7 @@ const TURN = 5;
 
 function steer(state: FieldState, u: FieldShip, goal: { x: number; y: number; hold: boolean }): void {
   let speed = u.speed;
+  if (state.marching[u.team] && u.move !== 'FLANK' && u.move !== 'SUPPORT') speed = Math.min(speed, marchSpeed[u.team]);
   if (u.team === 'ATTACK' && inZone(state, 'RAGE', u)) speed *= RAGE_SPEED;
   if (u.team === 'DEFENSE' && inZone(state, 'BLIGHT', u)) speed *= BLIGHT_SPEED;
   for (const w of state.wells) if (w.team !== u.team && Math.hypot(u.x - w.x, u.y - w.y) <= WELL.radius) { speed *= 1 - WELL.slow; break; }
@@ -531,23 +614,30 @@ export function stepField(state: FieldState): void {
   land(state);
   actZones(state);
   state.wells = state.wells.filter((w) => w.until > state.tick);
+  landBolts(state);
+  march(state);
   for (const u of state.ships) {
     if (!u.alive) continue;
     if (u.cooldown > 0) u.cooldown--;
     if (u.jammed > 0) u.jammed--;
     if (u.stealth > 0) u.stealth--;
-    if (u.move !== 'SUPPORT') u.target = choose(state, u);
+    // Aiming, it keeps its mark; it lets go if the mark dies, hides or gets out of reach.
+    if (u.move !== 'SUPPORT' && u.aiming === 0) u.target = choose(state, u);
     const goal = goalOf(state, u);
     steer(state, u, goal);
+    if (u.aiming > 0) {
+      const mark = state.ships[u.aimAt];
+      if (!mark?.alive || !seen(mark) || gapOf(u, mark) > u.range + 1) { u.aiming = 0; u.aimAt = -1; continue; }
+      if (--u.aiming === 0) release(state, u, mark);
+      continue;
+    }
     if (u.cooldown > 0) continue;
     const t = u.target >= 0 ? state.ships[u.target]! : undefined;
     if (!t?.alive) continue;
     if (u.heal > 0) {
       if (u.jammed === 0 && t.team === u.team && gapOf(u, t) <= u.range && state.ships.some((o) => o.alive && o.team === u.team && o.heal === 0 && o.hp < o.maxHp && (o === t || Math.hypot(o.x - t.x, o.y - t.y) <= MEND_SPLASH))) mend(state, u, t);
-    } else if (t.team !== u.team && seen(t) && gapOf(u, t) <= u.range) fire(state, u, t);
+    } else if (t.team !== u.team && seen(t) && gapOf(u, t) <= u.range) aim(state, u, t);
   }
-  for (const b of struck) hurt(state, b.by, b.to, b.blow);
-  struck.length = 0;
   settle(state);
   state.tick++;
   end(state);
@@ -570,7 +660,8 @@ export function fieldOutcome(state: FieldState, team: SiegeTeam): SiegeShipOutco
     const bodies = state.ships.filter((x) => x.team === team && x.fleetIdx === u.fleetIdx);
     if (bodies[0] !== u) continue;
     const left = bodies.reduce((n, x) => n + (x.alive ? x.hp : 0), 0);
-    out.push({ drop: u.fleetIdx, ship: u.ship, level: u.level, alive: bodies.some((x) => x.alive), hpLost: (bodies.length * u.maxHp - left) / bodies.length });
+    const lostShare = 1 - left / (bodies.length * u.maxHp);
+    out.push({ drop: u.fleetIdx, ship: u.ship, level: u.level, alive: bodies.some((x) => x.alive), hpLost: lostShare * shipLevelStats(u.ship, u.level).hp });
   }
   return out;
 }

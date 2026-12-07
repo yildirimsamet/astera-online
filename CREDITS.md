@@ -117,8 +117,7 @@ to its white alpha, resized to 256 px and saved as WebP; nothing else was change
 
 | File | Used for | Source file | Pack | Author | Licence |
 |---|---|---|---|---|---|
-| `field-swords.webp` | v2 battle: the crossed swords on the ground of each field you may attack from | `wenrexa-swords.png` (256 px, white) | Icons RPG & Military +102 | Wenrexa | CC0 1.0 |
-| `field-tap.webp` | v2 battle: the pressing hand on each field ("tap here") | `function-icon-gesture-tap.png` | GUI Pro - Fantasy RPG (v4.0.4) | Layer Lab | Layer Lab (Unity Asset Store) |
+| `field-chevron.webp` | v2 battle: the three chevrons on each field you may attack from, pointing at the base | `interfacemilitarycombathud--sprites--hud--spr-hud-militarycombat-arrow-01-clean.png` | Interface - Military Combat HUD (v1.0.0) | Synty Studios | Synty (Unity Asset Store) |
 | `target-mark.webp` | v2 battle: the red reticle that locks on a building you order ships at | `icon-militarycombat-status-targeted-01-clean.png` | Interface - Military Combat HUD (v1.0.0) | Synty Studios | Synty (Unity Asset Store) |
 
 ## Battle sounds (`apps/web/public/assets/audio/battle/*.mp3`)

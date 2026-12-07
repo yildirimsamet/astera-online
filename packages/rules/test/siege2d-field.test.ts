@@ -36,6 +36,10 @@ function overlapShare(s: FieldState): number {
 }
 
 describe('formations', () => {
+  it('the deploy strip is deep enough for a real formation, and the two fleets still start 10 tiles apart (owner 2026-12-07)', () => {
+    expect(MEYDAN.deploy).toBeGreaterThanOrEqual(18);
+    expect(MEYDAN.depth - 2 * MEYDAN.deploy).toBe(10);
+  });
   it('places every ship of the fleet inside its own deploy zone, none on another', () => {
     for (const f of FORMATIONS) for (const team of ['ATTACK', 'DEFENSE'] as const) {
       const places = formationPlaces(MIXED, f, team);
@@ -144,7 +148,7 @@ describe('the battle on the field', () => {
     const s = field(att, []);
     const out = fieldOutcome(s, 'ATTACK');
     expect(out.map((o) => o.drop)).toEqual([0, 1]);
-    expect(out[0]!.hpLost).toBe(100);
+    expect(out[0]!.hpLost).toBeCloseTo(100, 6); // Through the field as a share of the hull (owner 2026-12-07).
     expect(out[1]!.ship).toBe('SWARM');
   });
 });
@@ -190,11 +194,11 @@ describe('a ship takes the room its hull is drawn at (owner 2026-12-06: no hull 
  * line across open space; half of both fleets is down in 6–8 s, the fight in 15–20 s.
  */
 describe('the field reads by eye, as the lab', () => {
-  const RANGED = ['SNIPER', 'BOMBER', 'LANCER', 'VORTEX', 'EMP'] as const;
-  it('a gun at the back reaches far past its own hull and a fifth of the field', () => {
+  const RANGED = ['SNIPER', 'BOMBER', 'LANCER'] as const; // The long band; Vortex and EMP are mid (owner 2026-12-07).
+  it('a gun at the back reaches far past its own hull and across the open ground between the strips', () => {
     for (const ship of RANGED) {
       expect(FIELD_ROLE[ship].range, ship).toBeGreaterThanOrEqual(4 * SHIP_SIZE[ship]);
-      expect(FIELD_ROLE[ship].range, ship).toBeGreaterThanOrEqual(MEYDAN.depth / 4);
+      expect(FIELD_ROLE[ship].range, ship).toBeGreaterThanOrEqual(MEYDAN.depth - 2 * MEYDAN.deploy);
     }
   });
   it('the back line stands back while the front clashes', () => {

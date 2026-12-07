@@ -1,0 +1,219 @@
+import { describe, expect, it } from 'vitest';
+import { shipMaxHp } from '../src/base2d/army.js';
+import type { ShipType } from '../src/base2d/ships.js';
+import {
+  MEYDAN, createField, fieldOutcome, formationPlaces, stepField,
+  type FieldShip, type FieldState, type FleetShip, type Formation,
+} from '../src/siege2d/index.js';
+
+/**
+ * THE FIELD READS (owner 2026-12-07: "kim ne yapıyor görebiliyorum, anlayabiliyorum"). Notebook §9.1 K1–K4: the field has
+ * its own numbers, every shot is aimed (a beat you can see) and flies (a time you can see), the lines march together,
+ * the tanks take the brunt, each kind keeps to its band.
+ */
+const fleetOf = (comp: Partial<Record<ShipType, number>>, level = 3): FleetShip[] =>
+  Object.entries(comp).flatMap(([ship, n]) => Array.from({ length: n }, () => ({ ship: ship as ShipType, level, hpLost: 0 })));
+const MIXED = fleetOf({ SHIELD: 3, SWARM: 3, SNIPER: 6, BOMBER: 3, HUNTER: 3, REPAIR: 1, LANCER: 2, ASSASSIN: 2 });
+const field = (attack: readonly FleetShip[], defence: readonly FleetShip[], seed = 1, a: Formation = 'STANDARD', d: Formation = 'STANDARD'): FieldState =>
+  createField({ seed, attack: { fleet: attack, places: formationPlaces(attack, a, 'ATTACK') }, defence: { fleet: defence, formation: d } });
+const seconds = (s: FieldState): number => s.tick / MEYDAN.tickRate;
+const gap = (a: FieldShip, b: FieldShip): number => Math.sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y)) - a.radius - b.radius;
+const CLOSE: readonly ShipType[] = ['SWARM', 'SHIELD', 'GUARDIAN', 'HUNTER', 'ASSASSIN'];
+const MID: readonly ShipType[] = ['VORTEX', 'EMP', 'REPAIR'];
+const LONG: readonly ShipType[] = ['SNIPER', 'LANCER', 'BOMBER'];
+const ALL: readonly ShipType[] = [...CLOSE, ...MID, ...LONG];
+/** One of each kind on the attacking side, nobody against it: their numbers as the field gives them. */
+const kinds = (): Map<ShipType, FieldShip> => {
+  const s = field(fleetOf(Object.fromEntries(ALL.map((t) => [t, 1]))), []);
+  return new Map(s.ships.map((u) => [u.ship, u]));
+};
+/** Two ships alone, set `apart` tiles hull to hull along y, the attacker below. */
+const duel = (shooter: ShipType, mark: ShipType, apart: number, seed = 1): { s: FieldState; a: FieldShip; d: FieldShip } => {
+  const s = field(fleetOf({ [shooter]: 1 }), fleetOf({ [mark]: 1 }), seed);
+  const a = s.ships.find((u) => u.team === 'ATTACK')!, d = s.ships.find((u) => u.team === 'DEFENSE')!;
+  d.x = a.x = MEYDAN.width / 2;
+  d.y = 10;
+  a.y = d.y + d.radius + a.radius + apart;
+  return { s, a, d };
+};
+
+describe('the field has its own numbers: what a ship looks like is what it does (owner 2026-12-07)', () => {
+  it('the tanks are the toughest; the guns at the back are the frailest', () => {
+    const k = kinds();
+    const hp = (t: ShipType) => k.get(t)!.maxHp;
+    for (const t of ALL) if (t !== 'SHIELD') expect(hp('SHIELD'), t).toBeGreaterThan(hp(t));
+    for (const t of ALL) if (t !== 'SHIELD' && t !== 'GUARDIAN') expect(hp('GUARDIAN'), t).toBeGreaterThan(hp(t));
+    for (const t of [...MID, ...LONG]) expect(hp(t), t).toBeLessThan(hp('SHIELD') / 2);
+    for (const t of LONG) expect(hp(t), t).toBeLessThan(hp('HUNTER'));
+  });
+  it('three bands of reach: close, mid, long, none overlapping', () => {
+    const k = kinds();
+    const reach = (t: ShipType) => k.get(t)!.range;
+    const closeMax = Math.max(...CLOSE.map(reach));
+    const midMin = Math.min(...MID.map(reach)), midMax = Math.max(...MID.map(reach));
+    const longMin = Math.min(...LONG.map(reach));
+    expect(closeMax).toBeLessThanOrEqual(3);
+    expect(midMin).toBeGreaterThan(closeMax + 1.5);
+    expect(longMin).toBeGreaterThan(midMax + 1.5);
+    // The long guns reach across the open ground between the strips.
+    expect(longMin).toBeGreaterThanOrEqual(MEYDAN.depth - 2 * MEYDAN.deploy);
+  });
+  it('a long gun hits hard and seldom; a drone hits light and often', () => {
+    const k = kinds();
+    const blow = (t: ShipType) => k.get(t)!.hitDamage;
+    const every = (t: ShipType) => k.get(t)!.attackTicks;
+    expect(blow('LANCER')).toBe(Math.max(...ALL.filter((t) => t !== 'REPAIR').map(blow)));
+    expect(blow('SNIPER')).toBeGreaterThan(2 * blow('SWARM'));
+    for (const t of LONG) expect(every(t), t).toBeGreaterThan(2 * every('SWARM'));
+  });
+  it('a ship half hurt in the field crosses into the siege half hurt, and back: wounds go as a share', () => {
+    const lostHalf = shipMaxHp('SNIPER', 3) / 2;
+    const s = field([{ ship: 'SNIPER', level: 3, hpLost: lostHalf }], []);
+    const u = s.ships[0]!;
+    expect(u.hp / u.maxHp).toBeCloseTo(0.5, 6);
+    u.hp = u.maxHp / 4;
+    expect(fieldOutcome(s, 'ATTACK')[0]!.hpLost).toBeCloseTo(shipMaxHp('SNIPER', 3) * 0.75, 6);
+  });
+});
+
+describe('a shot you can see coming: aimed, then flying (owner 2026-12-07)', () => {
+  it('a Sniper aims for a beat before it fires, and its shot lands a moment later', () => {
+    const { s, a } = duel('SNIPER', 'SHIELD', 9);
+    let aimAt = -1, shotAt = -1, hitAt = -1;
+    while (hitAt < 0 && seconds(s) < 10) {
+      stepField(s);
+      for (const e of s.events) {
+        if (e.kind === 'AIM' && e.by === a.idx && aimAt < 0) aimAt = s.tick;
+        if (e.kind === 'SHOT' && e.by === a.idx && shotAt < 0) shotAt = s.tick;
+        if (e.kind === 'HIT' && e.by === a.idx && hitAt < 0) hitAt = s.tick;
+      }
+    }
+    expect(aimAt).toBeGreaterThanOrEqual(0);
+    expect(shotAt - aimAt).toBeGreaterThanOrEqual(0.3 * MEYDAN.tickRate);
+    expect(hitAt - shotAt).toBeGreaterThanOrEqual(0.2 * MEYDAN.tickRate);
+  });
+  it('the SHOT says how long it flies, and the HIT comes then', () => {
+    const { s, a } = duel('LANCER', 'SHIELD', 8);
+    let flight = -1, shotAt = -1, hitAt = -1;
+    while (hitAt < 0 && seconds(s) < 10) {
+      stepField(s);
+      for (const e of s.events) {
+        if (e.kind === 'SHOT' && e.by === a.idx && shotAt < 0) { shotAt = s.tick; flight = e.flight; }
+        if (e.kind === 'HIT' && e.by === a.idx && hitAt < 0) hitAt = s.tick;
+      }
+    }
+    expect(flight).toBeGreaterThan(0);
+    expect(Math.abs(hitAt - shotAt - flight)).toBeLessThanOrEqual(1);
+  });
+  it('a Bomber’s shell falls where its mark was when it was thrown, after a long flight: a fast ship can get out', () => {
+    const { s, a } = duel('BOMBER', 'HUNTER', 8);
+    let shell: { x: number; y: number; flight: number; at: number } | null = null;
+    let burst: { x: number; y: number; at: number } | null = null;
+    while (!burst && seconds(s) < 12) {
+      stepField(s);
+      for (const e of s.events) {
+        if (e.kind === 'SHELL' && e.by === a.idx && !shell) shell = { x: e.x, y: e.y, flight: e.flight, at: s.tick };
+        if (e.kind === 'BURST' && e.by === a.idx && !burst) burst = { x: e.x, y: e.y, at: s.tick };
+      }
+    }
+    expect(shell && burst).toBeTruthy();
+    expect(burst!.x).toBeCloseTo(shell!.x, 6);
+    expect(burst!.y).toBeCloseTo(shell!.y, 6);
+    expect(shell!.flight).toBeGreaterThanOrEqual(0.6 * MEYDAN.tickRate);
+    expect(Math.abs(burst!.at - shell!.at - shell!.flight)).toBeLessThanOrEqual(1);
+  });
+});
+
+describe('the fight has a shape: lines meet, tanks take it, each keeps its band (owner 2026-12-07)', () => {
+  const mirror = (seed: number) => field(MIXED, MIXED, seed);
+
+  it('lasts long enough to watch: 25–60 s, and nothing but drones dies in the first 4 s', () => {
+    for (const seed of [1, 2, 3]) {
+      const s = mirror(seed);
+      let early = 0;
+      while (!s.finished && seconds(s) < MEYDAN.maxSeconds) {
+        stepField(s);
+        if (seconds(s) < 4) for (const e of s.events) if (e.kind === 'DOWN' && s.ships[e.to]!.ship !== 'SWARM') early++;
+      }
+      expect(seconds(s), `seed ${String(seed)}`).toBeGreaterThanOrEqual(25);
+      expect(seconds(s), `seed ${String(seed)}`).toBeLessThanOrEqual(60);
+      expect(early, `seed ${String(seed)}`).toBe(0);
+    }
+  });
+  it('the lines march in together: before they meet, no drone or hunter runs ahead of its Shields', () => {
+    for (const seed of [1, 2]) {
+      const s = mirror(seed);
+      while (seconds(s) < 3) stepField(s);
+      const ours = s.ships.filter((u) => u.alive && u.team === 'ATTACK');
+      const shieldFront = Math.min(...ours.filter((u) => u.ship === 'SHIELD').map((u) => u.y));
+      for (const u of ours.filter((u) => u.ship === 'SWARM' || u.ship === 'HUNTER')) expect(u.y, `${u.ship} ${String(u.idx)}`).toBeGreaterThanOrEqual(shieldFront - 3);
+    }
+  });
+  it('the tanks take the brunt: in the first 15 s the Shields take more of the gun fire than their share of the fleet', () => {
+    for (const seed of [1, 2, 3]) {
+      const s = mirror(seed);
+      let onTanks = 0, all = 0;
+      while (!s.finished && seconds(s) < 15) {
+        stepField(s);
+        for (const e of s.events) {
+          if (e.kind !== 'HIT') continue;
+          const by = s.ships[e.by]!, to = s.ships[e.to]!;
+          if (by.ship === 'ASSASSIN' || by.ship === 'BOMBER') continue; // They pick their marks past the tanks by design.
+          all += e.amount;
+          if (to.ship === 'SHIELD') onTanks += e.amount;
+        }
+      }
+      const share = MIXED.filter((f) => f.ship === 'SHIELD').length / MIXED.length;
+      expect(onTanks / all, `seed ${String(seed)}`).toBeGreaterThan(2 * share);
+    }
+  });
+  it('each keeps its band: close ships fight closer than mid, mid closer than long', () => {
+    const fleet = fleetOf({ SHIELD: 2, HUNTER: 2, SNIPER: 3, LANCER: 2, VORTEX: 1, EMP: 1, REPAIR: 1 });
+    for (const seed of [1, 2]) {
+      const s = field(fleet, fleet, seed);
+      const samples: Record<'CLOSE' | 'MID' | 'LONG', number[]> = { CLOSE: [], MID: [], LONG: [] };
+      while (!s.finished && seconds(s) < 20) {
+        stepField(s);
+        if (seconds(s) < 8 || s.tick % 15 !== 0) continue;
+        for (const u of s.ships) {
+          if (!u.alive || u.ship === 'REPAIR') continue;
+          const foes = s.ships.filter((o) => o.alive && o.team !== u.team);
+          if (foes.length === 0) continue;
+          const band = CLOSE.includes(u.ship) ? 'CLOSE' : MID.includes(u.ship) ? 'MID' : 'LONG';
+          samples[band].push(Math.min(...foes.map((o) => gap(u, o))));
+        }
+      }
+      const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)]!;
+      expect(median(samples.CLOSE), `seed ${String(seed)}`).toBeLessThan(median(samples.MID));
+      expect(median(samples.MID), `seed ${String(seed)}`).toBeLessThan(median(samples.LONG));
+    }
+  });
+  it('a Sniper that a drone or an Assassin reaches turns on it and backs off', () => {
+    const s = field(fleetOf({ SNIPER: 1 }), fleetOf({ SHIELD: 1, ASSASSIN: 1 }), 1);
+    const sniper = s.ships.find((u) => u.ship === 'SNIPER')!;
+    const shield = s.ships.find((u) => u.ship === 'SHIELD')!;
+    const assassin = s.ships.find((u) => u.ship === 'ASSASSIN')!;
+    sniper.x = shield.x = MEYDAN.width / 2; sniper.y = 30; shield.y = 30 - 11 - sniper.radius - shield.radius;
+    assassin.x = sniper.x + 1.5 + sniper.radius + assassin.radius; assassin.y = 30; assassin.stealth = 0; assassin.struck = true;
+    const x0 = sniper.x;
+    for (let i = 0; i < 0.5 * MEYDAN.tickRate; i++) stepField(s);
+    expect(sniper.target).toBe(assassin.idx);
+    expect(sniper.x).toBeLessThan(x0);
+  });
+  it('a Guardian’s cover reaches the Shield beside it, hull to hull', () => {
+    const blowOn = (withGuardian: boolean): number => {
+      const s = field(fleetOf({ LANCER: 1 }), fleetOf(withGuardian ? { SHIELD: 1, GUARDIAN: 1 } : { SHIELD: 1 }), 1);
+      const lancer = s.ships.find((u) => u.ship === 'LANCER')!, shield = s.ships.find((u) => u.ship === 'SHIELD')!;
+      shield.x = lancer.x = MEYDAN.width / 2; shield.y = 10; lancer.y = 10 + shield.radius + lancer.radius + 8;
+      const g = s.ships.find((u) => u.ship === 'GUARDIAN');
+      if (g) { g.x = shield.x - shield.radius - g.radius - 0.4; g.y = 8; }
+      while (seconds(s) < 10) {
+        stepField(s);
+        const hit = s.events.find((e) => e.kind === 'HIT' && e.by === lancer.idx && e.to === shield.idx);
+        if (hit?.kind === 'HIT') return hit.amount;
+      }
+      return Number.NaN;
+    };
+    expect(blowOn(true)).toBeLessThan(blowOn(false) * 0.9);
+  });
+});

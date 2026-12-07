@@ -58,23 +58,42 @@ export function fieldMoments(b: BattleState, events: readonly FieldEvent[]): Sie
       out.push({ kind: 'LOSS', by: u.ship, from: u.idx, x0: p.x, y0: p.y, x1: p.x, y1: p.y });
       continue;
     }
-    if (e.kind === 'BURST') continue; // A shell's landing: its comet already ends in fire there.
+    // A landing draws nothing more: the shot drew its own landing when it left (`flown`); a well's or a pulse's
+    // twist and discharge are in the Vortex's and the EMP's own strike.
+    if (e.kind === 'BURST' || e.kind === 'HIT' || e.kind === 'WELL' || e.kind === 'PULSE') continue;
     const by = ships[e.by];
     if (!by) continue;
     const from = world(by.x, by.y);
     const kind = e.kind === 'HEAL' ? 'HEAL' : by.team === 'ATTACK' ? 'BLOW' : 'SHOT';
-    if (e.kind === 'HIT' || e.kind === 'HEAL') {
-      const to = ships[e.to];
-      if (!to) continue;
-      const p = world(to.x, to.y);
-      out.push({ kind, by: by.ship, from: by.idx, to: to.idx, x0: from.x, y0: from.y, x1: p.x, y1: p.y, ...(e.kind === 'HEAL' ? { amount: Math.round(e.amount) } : {}) });
+    if (e.kind === 'SHELL') {
+      const p = world(e.x, e.y);
+      out.push({ kind, by: by.ship, from: by.idx, x0: from.x, y0: from.y, x1: p.x, y1: p.y, flight: e.flight / MEYDAN.tickRate });
       continue;
     }
-    // A shell, a well or a pulse: thrown at a point on the field.
-    const p = world(e.x, e.y);
-    out.push({ kind, by: by.ship, from: by.idx, x0: from.x, y0: from.y, x1: p.x, y1: p.y });
+    const to = ships[e.to];
+    if (!to) continue;
+    const p = world(to.x, to.y);
+    const at = { by: by.ship, from: by.idx, to: to.idx, x0: from.x, y0: from.y, x1: p.x, y1: p.y };
+    if (e.kind === 'HEAL') out.push({ kind, ...at, amount: Math.round(e.amount) });
+    else if (e.kind === 'AIM') out.push({ kind: 'AIM', ...at, aim: e.ticks / MEYDAN.tickRate, foe: by.team === 'DEFENSE' });
+    else out.push({ kind, ...at, flight: e.flight / MEYDAN.tickRate });
   }
   return out;
+}
+
+/** How far (tiles) the fight's middle moves before the camera goes after it: a step, not a wobble. */
+export const FOLLOW_STEP = 3;
+
+/** On the field, the middle of the ships still flying, when it has moved a step from `was` (owner 2026-12-07). */
+export function fieldFollow(b: BattleState, was: { x: number; y: number } | null): { x: number; y: number } | null {
+  if (b.phase !== 'FIELD') return null;
+  const alive = b.field.ships.filter((u) => u.alive);
+  if (alive.length === 0) return null;
+  let x = 0, y = 0;
+  for (const u of alive) { const p = fieldToWorld(b.side, u.x, u.y); x += p.x; y += p.y; }
+  const at = { x: x / alive.length, y: y / alive.length };
+  if (was && (at.x - was.x) * (at.x - was.x) + (at.y - was.y) * (at.y - was.y) < FOLLOW_STEP * FOLLOW_STEP) return null;
+  return at;
 }
 
 /** Each side's strength now: the fleets' hulls (on the field, then in the base) and the base's standing defences. */
@@ -143,16 +162,15 @@ export function framesFor(side: Parameters<typeof fieldToWorld>[0], stage: Frame
 }
 
 /**
- * A mark on each field's middle line while choosing (owner 2026-12-07): "touch here to attack from this side". It
- * lies this far into the field: the widest view over the base still shows all four (the fields' middles do not).
+ * A mark in each field's very middle while choosing (owner 2026-12-07): "attack from here, toward the base". Three
+ * chevrons along the way in, `gap` tiles apart, each drawn `size` tiles square (the arrow fills about half of it);
+ * `reach` is how far from the middle the outermost one is drawn.
  */
-export const MARK_DEEP = 8;
-/** A field mark's size, in tiles. */
-export const MARK_TILES = 5.5;
+export const MARK = { gap: 6.5, size: 10, reach: 6.5 + 10 * 0.3 } as const;
 export interface FieldMark { side: BaseSide; x: number; y: number; hot: boolean }
 export function fieldMarks(live: LiveRaid): FieldMark[] {
   if (live.battle || live.step !== 'SIDE') return [];
-  return BASE_SIDES.map((side) => ({ side, ...fieldToWorld(side, MEYDAN.width / 2, MARK_DEEP), hot: live.asking && live.side === side }));
+  return BASE_SIDES.map((side) => ({ side, ...fieldToWorld(side, MEYDAN.width / 2, MEYDAN.depth / 2), hot: live.asking && live.side === side }));
 }
 
 /** Where a fleet ship is drawn now, in base tiles (the middle of its living bodies), or null when it is lost or unplaced. */

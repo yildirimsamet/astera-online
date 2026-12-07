@@ -254,6 +254,49 @@ function shot(by: string | undefined, a: At, b: At): Mote[] {
   }
 }
 
+/**
+ * A field shot in flight (owner 2026-12-07; VFX brief). What happens: the round leaves the muzzle, crosses the gap
+ * for as long as the engine flies it, and only then strikes. Assets: the ship's own strike motes, re-timed; a BOLT
+ * dart (`flare02`) for the rail and lance guns, whose beam alone would land at once. Why: the hit comes when the
+ * eye has followed the shot to it, so who hurt whom reads.
+ */
+function flown(motes: Mote[], b: readonly [number, number], flight: number | undefined): Mote[] {
+  if (flight === undefined) return motes;
+  const at = (m: Mote): boolean => m.from[0] === b[0] && m.from[1] === b[1];
+  const going = (m: Mote): boolean => !at(m) && m.to[0] === b[0] && m.to[1] === b[1];
+  const impacts = motes.filter(at);
+  const first = impacts.length > 0 ? Math.min(...impacts.map((m) => m.delay)) : 0;
+  const out = motes.map((m): Mote => {
+    if (at(m)) return { ...m, delay: flight + m.delay - first };
+    if (!going(m)) return m;
+    if (m.reach === 'BEAM') return { ...m, delay: Math.max(0, flight - 0.06) };
+    const delay = Math.min(m.delay, flight * 0.5);
+    return { ...m, delay, life: flight - delay };
+  });
+  const beam = motes.find((m) => going(m) && m.reach === 'BEAM');
+  if (beam && !motes.some((m) => going(m) && m.reach !== 'BEAM')) {
+    out.push(mote('BOLT', beam.from, { to: beam.to, color: beam.color, life: flight, size: [0.22, 0.22], wide: 3.4, reach: 'ALONG', play: false, fade: [0, 0] }));
+  }
+  return out;
+}
+
+/**
+ * The aim before a heavy shot (owner 2026-12-07; VFX brief). What happens: a long gun locks on, a thin sight line
+ * hardens from it to the mark; a Bomber's shell is marked where it will fall. Assets: `LINE` (the rail's hairline)
+ * and the ground `RING` (`circlewave02`). Why: the threat is seen before it lands, so a player sees who is targeted;
+ * the quick guns aim too briefly to draw.
+ */
+function aimOf(ship: ShipType, a: At, b: At, aim: number, color: string): Mote[] {
+  if (aim <= 0) return [];
+  if (ship === 'SNIPER' || ship === 'LANCER') {
+    return [mote('LINE', a, { to: b, color, life: aim, size: [0.05, ship === 'LANCER' ? 0.1 : 0.06], reach: 'BEAM', play: false, fade: [0.9, 0] })];
+  }
+  if (ship === 'BOMBER') {
+    return [mote('RING', [b[0], b[1], 0.1], { ground: true, color, life: aim, size: [3.6, 3.2], play: false, fade: [0.5, 0] })];
+  }
+  return [];
+}
+
 /** Where a ship is drawn: its place in the crowd, its height, which way it points, how wide it is. */
 export interface Place { x: number; y: number; h: number; yaw: number; width: number }
 
@@ -271,10 +314,11 @@ export function motesOf(m: SiegeMoment, place: (idx: number) => Place | undefine
   const bulk = ship ? BULK[ship] : 1;
   const turn = turnOf(x0, y0);
   switch (m.kind) {
-    case 'BLOW': return strike(ship ?? 'SWARM', [x0, y0, h0], [x1, y1, m.to === undefined ? 0.8 : h1], COLD[ship ?? 'SWARM'], nose, src?.width);
+    case 'BLOW': return flown(strike(ship ?? 'SWARM', [x0, y0, h0], [x1, y1, m.to === undefined ? 0.8 : h1], COLD[ship ?? 'SWARM'], nose, src?.width), [x1, y1], m.flight);
     case 'SHOT': return ship
-      ? strike(ship, [x0, y0, h0], [x1, y1, h1], HOSTILE, nose, src?.width)
+      ? flown(strike(ship, [x0, y0, h0], [x1, y1, h1], HOSTILE, nose, src?.width), [x1, y1], m.flight)
       : shot(m.by, [x0, y0, m.by === 'ARC_PYLON' ? 2.2 : 1.6], [x1, y1, h1]);
+    case 'AIM': return ship ? aimOf(ship, nose ?? [x0, y0, h0], [x1, y1, h1], m.aim ?? 0, m.foe === true ? HOSTILE : COLD[ship]) : [];
     case 'HEAL': return [
       mote('PLASMA', nose ?? [x0, y0, h0], { to: [x1, y1, h1], color: COLD.REPAIR, life: 0.45, size: [0.4, 0.22], reach: 'BEAM', play: false, fade: [0.2, 0.4] }),
       ...[0, 1].map((i) => mote('PLUS', [x1 + i * 0.5 - 0.25, y1, h1 + 0.3], {

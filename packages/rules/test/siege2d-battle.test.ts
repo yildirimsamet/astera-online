@@ -218,15 +218,28 @@ describe('capsules in both phases (owner 2026-12-06)', () => {
     expect(before - shield.hp).toBeGreaterThanOrEqual(180);
     expect(battleResult(b).capsulesUsed).toEqual({ PLASMA: 1 });
   });
+  it('a ship comes into the siege as hurt as the field left it, as a share of its hull (owner 2026-12-07)', () => {
+    const fleet = sampleShips('SHIELD', 3, 2);
+    const b = createBattle({ layout: sampleKm5Base(), seed: 4, fleet, plan: plan(fleet), held: [], formation: 'STANDARD' });
+    const [one] = b.field.ships.filter((u) => u.team === 'ATTACK');
+    one!.hp = one!.maxHp * 0.4;
+    runTo(b, 'SIEGE');
+    const u = b.siege.units.find((x) => x.team === 'ATTACK' && x.drop === one!.fleetIdx)!;
+    expect(u.hp / u.maxHp).toBeCloseTo(one!.hp / one!.maxHp, 6);
+  });
   it('rage on the field makes the attackers in it strike harder', () => {
     const hits = (rage: boolean) => {
       const b = createBattle({ ...input, plan: plan(FLEET) });
+      // Thrown where the attackers stand when the first shot flies, so it catches them however deep they lined up.
+      while (b.phase === 'FIELD' && !b.field.events.some((e) => e.kind === 'HIT')) stepBattle(b);
       if (rage) {
-        const mid = fieldToWorld('S', MEYDAN.width / 2, MEYDAN.depth - MEYDAN.deploy / 2);
-        queueBattleCapsules(b, [{ tick: 0, capsule: 'RAGE', x: mid.x, y: mid.y }]);
+        const ours = b.field.ships.filter((u) => u.team === 'ATTACK' && u.alive);
+        const cx = ours.reduce((t, u) => t + u.x, 0) / ours.length, cy = ours.reduce((t, u) => t + u.y, 0) / ours.length;
+        const mid = fieldToWorld('S', cx, cy);
+        queueBattleCapsules(b, [{ tick: b.tick, capsule: 'RAGE', x: mid.x, y: mid.y }]);
       }
       let dealt = 0;
-      for (let i = 0; i < 8 * 30 && b.phase === 'FIELD'; i++) {
+      for (let i = 0; i < 6 * 30 && b.phase === 'FIELD'; i++) {
         stepBattle(b);
         for (const e of b.field.events) if (e.kind === 'HIT' && b.field.ships[e.by]!.team === 'ATTACK') dealt += e.amount;
       }

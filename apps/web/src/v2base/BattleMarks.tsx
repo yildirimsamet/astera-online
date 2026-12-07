@@ -2,7 +2,7 @@ import { useLoader } from '@react-three/fiber';
 import { useImperativeHandle, useLayoutEffect, useMemo, type Ref } from 'react';
 import * as THREE from 'three';
 import { GRID } from '@astera/rules/base2d';
-import { MARK_TILES, type ChosenRing, type FieldMark, type TargetMark } from './battleView.js';
+import { MARK, type ChosenRing, type FieldMark, type TargetMark } from './battleView.js';
 import { OWN_RIM } from './kitModels.js';
 
 /**
@@ -10,9 +10,10 @@ import { OWN_RIM } from './kitModels.js';
  * eye already is).
  *
  * VFX briefs:
- * - Field mark. Physically: a deck marking painted in the middle of each field, crossed blades with a hand pressing on
- *   them. Assets: `battle/field-swords.webp` (Wenrexa, CC0), `battle/field-tap.webp` (Layer Lab GUI Pro). Why: it
- *   says "touch here to attack from this side" on the ground the finger has to touch; the field touched turns ours.
+ * - Field mark. Physically: three chevrons painted on the deck in the very middle of each field, pointing at the base,
+ *   lit one after another from the far one in (the way the fleet would go). Asset: `battle/field-chevron.webp`
+ *   (Synty Military Combat HUD arrow). Why: "attack from here, toward the base", with no words, on the ground the
+ *   finger has to touch; the field touched turns ours and stops running (owner 2026-12-07: centred, no swords/hand).
  * - Chosen ring. Physically: a thin hard line on the ground round the room a chosen ship takes, in our ice tone. No
  *   asset (a ring). Why: which of my ships the next order goes to, read at a glance under the ship itself.
  * - Target mark. Physically: a targeting reticle locks onto the building (drops from wide to tight in a fifth of a
@@ -20,8 +21,8 @@ import { OWN_RIM } from './kitModels.js';
  *   `battle/target-mark.webp` (Synty Military Combat HUD "targeted"). Why: "these ships took this order", at once.
  */
 const HALF = GRID.size / 2;
-const SWORDS_TEX = '/assets/v2base/battle/field-swords.webp';
-const TAP_TEX = '/assets/v2base/battle/field-tap.webp';
+const CHEVRON_TEX = '/assets/v2base/battle/field-chevron.webp';
+const CHEVRONS = 3;
 const TARGET_TEX = '/assets/v2base/battle/target-mark.webp';
 const MOST_RINGS = 64;
 const MOST_TARGETS = 6;
@@ -29,8 +30,6 @@ const MOST_LINES = 64;
 const FOE = new THREE.Color('#ff4a3d');
 const COOL = new THREE.Color('#dbe6f2');
 const OURS = new THREE.Color(OWN_RIM);
-/** Lying flat, its top turned away from the camera (the rig looks from +x +z). */
-const FLAT = new THREE.Euler(-Math.PI / 2, Math.PI / 4, 0, 'YXZ');
 const M = new THREE.Matrix4();
 const AT = new THREE.Vector3();
 const SIZE = new THREE.Vector3();
@@ -41,17 +40,18 @@ export interface BattleMarksHandle {
 }
 
 export function BattleMarks({ ref }: { ref: Ref<BattleMarksHandle> }) {
-  const [swordsMap, tapMap, targetMap] = useLoader(THREE.TextureLoader, [SWORDS_TEX, TAP_TEX, TARGET_TEX]);
+  const [chevronMap, targetMap] = useLoader(THREE.TextureLoader, [CHEVRON_TEX, TARGET_TEX]);
   const parts = useMemo(() => {
     const flatMaterial = (map: THREE.Texture) => new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, toneMapped: false });
     const quad = new THREE.PlaneGeometry(1, 1);
-    const fields = Array.from({ length: 4 }, () => {
-      const swordsMaterial = flatMaterial(swordsMap!), handMaterial = flatMaterial(tapMap!);
-      const swords = new THREE.Mesh(quad, swordsMaterial);
-      const hand = new THREE.Mesh(quad, handMaterial);
-      for (const m of [swords, hand]) { m.rotation.copy(FLAT); m.renderOrder = 2; m.frustumCulled = false; m.visible = false; }
-      return { swords, hand, swordsMaterial, handMaterial };
-    });
+    const fields = Array.from({ length: 4 }, () => Array.from({ length: CHEVRONS }, () => {
+      const material = flatMaterial(chevronMap!);
+      const mesh = new THREE.Mesh(quad, material);
+      mesh.renderOrder = 2;
+      mesh.frustumCulled = false;
+      mesh.visible = false;
+      return { mesh, material };
+    }));
     const ringGeometry = new THREE.RingGeometry(0.94, 1, 48, 1);
     const ringMaterial = new THREE.MeshBasicMaterial({ color: OURS, transparent: true, opacity: 0.75, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
     const rings = new THREE.InstancedMesh(ringGeometry, ringMaterial, MOST_RINGS);
@@ -72,10 +72,10 @@ export function BattleMarks({ ref }: { ref: Ref<BattleMarksHandle> }) {
     lines.frustumCulled = false;
     lines.renderOrder = 2;
     return { quad, fields, ringGeometry, ringMaterial, rings, targets, lineGeometry, linePoints, lineMaterial, lines };
-  }, [swordsMap, tapMap, targetMap]);
+  }, [chevronMap, targetMap]);
   useLayoutEffect(() => () => {
     parts.quad.dispose();
-    for (const f of parts.fields) { f.swordsMaterial.dispose(); f.handMaterial.dispose(); }
+    for (const f of parts.fields) for (const c of f) c.material.dispose();
     parts.ringGeometry.dispose(); parts.ringMaterial.dispose();
     for (const t of parts.targets) t.material.dispose();
     parts.lineGeometry.dispose(); parts.lineMaterial.dispose();
@@ -85,22 +85,22 @@ export function BattleMarks({ ref }: { ref: Ref<BattleMarksHandle> }) {
       const asking = fields.some((f) => f.hot);
       parts.fields.forEach((f, i) => {
         const mark = fields[i];
-        f.swords.visible = f.hand.visible = mark !== undefined;
+        for (const c of f) c.mesh.visible = mark !== undefined;
         if (!mark) return;
-        const swords = f.swordsMaterial, hand = f.handMaterial;
-        swords.color.copy(mark.hot ? OURS : COOL);
-        swords.opacity = mark.hot ? 0.95 : asking ? 0.25 : 0.6;
-        f.swords.position.set(mark.x - HALF, 0.08, mark.y - HALF);
-        f.swords.scale.setScalar(MARK_TILES);
-        // The hand presses down onto the blades and lifts, once a second and a bit; each field a beat after the last.
-        const beat = ((seconds + i * 0.3) % 1.2) / 1.2;
-        const press = beat < 0.25 ? beat / 0.25 : beat < 0.45 ? 1 : Math.max(0, 1 - (beat - 0.45) / 0.3);
-        hand.color.copy(COOL);
-        hand.opacity = mark.hot || asking ? 0 : 0.85;
-        const lift = (1 - press) * 1.1;
-        // Down the screen is toward the camera: (+x, +z) on the ground.
-        f.hand.position.set(mark.x - HALF + 1.1 + lift * 0.7, 0.09, mark.y - HALF + 1.6 + lift * 0.7);
-        f.hand.scale.setScalar(MARK_TILES * 0.55 * (1 - 0.08 * press));
+        // Toward the base's middle; the picture's arrow points along its own +x.
+        const dx = HALF - mark.x, dz = HALF - mark.y, d = Math.hypot(dx, dz) || 1;
+        const yaw = Math.atan2(-dz / d, dx / d);
+        f.forEach((c, k) => {
+          const along = (k - (CHEVRONS - 1) / 2) * MARK.gap;
+          c.mesh.position.set(mark.x - HALF + (dx / d) * along, 0.08, mark.y - HALF + (dz / d) * along);
+          c.mesh.rotation.set(-Math.PI / 2, yaw, 0, 'YXZ');
+          c.mesh.scale.setScalar(MARK.size);
+          // A light runs in from the far chevron to the near one, once every 1.1 s.
+          const phase = (((seconds / 1.1 - k / CHEVRONS) % 1) + 1) % 1;
+          const lit = Math.max(0, 1 - phase * 2.2);
+          c.material.color.copy(mark.hot ? OURS : COOL);
+          c.material.opacity = mark.hot ? 0.95 : asking ? 0.15 : 0.3 + 0.6 * lit;
+        });
       });
       let n = 0;
       for (const r of rings.slice(0, MOST_RINGS)) {
@@ -133,7 +133,7 @@ export function BattleMarks({ ref }: { ref: Ref<BattleMarksHandle> }) {
   }), [parts]);
   return (
     <>
-      {parts.fields.map((f, i) => <group key={i}><primitive object={f.swords} /><primitive object={f.hand} /></group>)}
+      {parts.fields.map((f, i) => <group key={i}>{f.map((c, k) => <primitive key={k} object={c.mesh} />)}</group>)}
       <primitive object={parts.rings} />
       {parts.targets.map((s, i) => <primitive key={i} object={s} />)}
       <primitive object={parts.lines} />

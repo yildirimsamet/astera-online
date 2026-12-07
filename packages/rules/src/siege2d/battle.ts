@@ -20,7 +20,7 @@ export const BASE_SIDES = ['N', 'E', 'S', 'W'] as const satisfies readonly BaseS
 /** How far off the base's edge the field begins. */
 export const FIELD_GAP = 4;
 /** The advance on the base: tiles a second, so the eye follows it (owner 2026-12-06), and its shortest and longest. */
-export const ENTRY = { speed: 8, minTicks: 30, maxTicks: 150 } as const;
+export const ENTRY = { speed: 8, minTicks: 30, maxTicks: 210 } as const;
 
 export interface BattlePlan { side: BaseSide; places: readonly FieldPlace[] }
 /** Fleet ships (by their place in the fleet) told to strike a building (its layout id) from `tick` on. */
@@ -218,7 +218,7 @@ function enterSiege(state: BattleState): void {
     const mine = bodies.filter((u) => u.fleetIdx === k);
     for (let i = first; i < s.units.length; i++) {
       const u = s.units[i]!, from = mine[i - first];
-      if (!from?.alive) { u.alive = false; u.hp = 0; } else u.hp = from.hp;
+      if (!from?.alive) { u.alive = false; u.hp = 0; } else u.hp = u.maxHp * (from.hp / from.maxHp);
     }
   });
   s.firstDropTick = state.tick;

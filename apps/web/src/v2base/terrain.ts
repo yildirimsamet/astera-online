@@ -11,7 +11,7 @@ import { LAND_ART, LAND_PX } from './spriteArt.generated.js';
  * The camera looks down the (−1, −1) diagonal at PITCH: across the screen runs u = (x − z)/√2, into
  * it v = (x + z)/√2, and the ground into the screen is foreshortened by sin(PITCH) = 1/√3.
  */
-export const TERRAIN_HALF = 110;
+export const TERRAIN_HALF = 140;
 export const FIELD = GRID.size / 2;
 const SQRT3 = Math.sqrt(3);
 
@@ -21,7 +21,7 @@ export function viewHalf(widthPx: number, heightPx: number, zoom: number): { acr
 }
 
 /** Tiles across a phone at the widest, at opening, and the fewest at the closest. */
-const ACROSS = { widest: 36, battle: 58, opening: 25, closest: 11, lineUp: 28 } as const;
+const ACROSS = { widest: 36, battle: 82, opening: 25, closest: 11, lineUp: 28 } as const;
 
 /**
  * Zoom (pixels a tile). At the widest a phone sees most of the field and every building still reads; a

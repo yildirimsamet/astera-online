@@ -5,7 +5,7 @@ import { TERRAIN_HALF, mineralsAt, noise2, octaves, ramp } from './terrain.js';
  * THE LAND'S MINERALS, worked out once into `GROUND_MINERAL.webp` (`tools/v2-base-ground.mjs`): a million points of
  * noise held the phone still for about a second each time the base opened.
  */
-export const MINERAL_PX = 1024;
+export const MINERAL_PX = 1280;
 const FIELD = GRID.size / 2;
 
 type Rgb = readonly [number, number, number];

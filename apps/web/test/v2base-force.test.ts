@@ -9,7 +9,7 @@ const fresh = (): SiegeState => createSiege({ layout: sampleKm5Base(), seed: 3 }
 const unit = (over: Partial<SiegeState['units'][number]>): SiegeState['units'][number] => ({
   idx: 0, team: 'ATTACK', ship: 'SWARM', level: 1, drop: 0, x: 10, y: 10, hp: 10, maxHp: 10, alive: true, speed: 1, range: 1,
   attackTicks: 30, hitDamage: 1, splash: 0, jumper: false, prefersDefense: false, prefersShips: false, escort: false, wallMult: 1, healer: false, stealth: 0, blowEffect: null,
-  cooldown: 0, target: null, homeIdx: -1, lastFieldTile: -1, laneX: 0, laneY: 0, pace: 1, stand: 1, aim: 0, placedFor: -1, placeX: Number.NaN, placeY: Number.NaN, dropX: 0, dropY: 0, dropTick: 0, ...over,
+  cooldown: 0, target: null, homeIdx: -1, lastFieldTile: -1, laneX: 0, laneY: 0, pace: 1, stand: 1, aim: 0, placedFor: -1, placeX: Number.NaN, placeY: Number.NaN, dropX: 0, dropY: 0, dropTick: 0, order: -1, ...over,
 });
 
 describe('what each side has left', () => {
