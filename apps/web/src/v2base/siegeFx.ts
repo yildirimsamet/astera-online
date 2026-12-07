@@ -266,10 +266,10 @@ function flown(motes: Mote[], b: readonly [number, number], flight: number | und
   const going = (m: Mote): boolean => !at(m) && m.to[0] === b[0] && m.to[1] === b[1];
   const impacts = motes.filter(at);
   const first = impacts.length > 0 ? Math.min(...impacts.map((m) => m.delay)) : 0;
-  const out = motes.map((m): Mote => {
+  // A beam laid from gun to mark is not drawn on the field (owner 2026-12-07: "uzun bir ışın değil, mermi gibi").
+  const out = motes.filter((m) => !(going(m) && m.reach === 'BEAM')).map((m): Mote => {
     if (at(m)) return { ...m, delay: flight + m.delay - first };
     if (!going(m)) return m;
-    if (m.reach === 'BEAM') return { ...m, delay: Math.max(0, flight - 0.06) };
     const delay = Math.min(m.delay, flight * 0.5);
     return { ...m, delay, life: flight - delay };
   });
@@ -281,15 +281,16 @@ function flown(motes: Mote[], b: readonly [number, number], flight: number | und
 }
 
 /**
- * The aim before a heavy shot (owner 2026-12-07; VFX brief). What happens: a long gun locks on, a thin sight line
- * hardens from it to the mark; a Bomber's shell is marked where it will fall. Assets: `LINE` (the rail's hairline)
- * and the ground `RING` (`circlewave02`). Why: the threat is seen before it lands, so a player sees who is targeted;
- * the quick guns aim too briefly to draw.
+ * The aim before a heavy shot (owner 2026-12-07; VFX brief). What happens: a long gun locks on — four brackets close
+ * in on its mark; a Bomber's shell is marked where it will fall. Assets: `LOCK` (Synty Military Combat HUD
+ * `crosshair-01`) and the ground `RING` (`circlewave02`). No line from gun to mark: on the field nothing looks like a
+ * beam. Why: the threat is seen before it lands, so a player sees who is targeted; the quick guns aim too briefly to draw.
  */
 function aimOf(ship: ShipType, a: At, b: At, aim: number, color: string): Mote[] {
   if (aim <= 0) return [];
   if (ship === 'SNIPER' || ship === 'LANCER') {
-    return [mote('LINE', a, { to: b, color, life: aim, size: [0.05, ship === 'LANCER' ? 0.1 : 0.06], reach: 'BEAM', play: false, fade: [0.9, 0] })];
+    const big = ship === 'LANCER' ? 1.25 : 1;
+    return [mote('LOCK', b, { color, life: aim, size: [2.6 * big, 1.5 * big], play: false, fade: [0.25, 0] })];
   }
   if (ship === 'BOMBER') {
     return [mote('RING', [b[0], b[1], 0.1], { ground: true, color, life: aim, size: [3.6, 3.2], play: false, fade: [0.5, 0] })];

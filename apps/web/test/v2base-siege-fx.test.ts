@@ -280,13 +280,14 @@ describe('v2 battle effects', () => {
     }
   });
 
-  it('the long guns show their aim before the shot: a thin line or the ground it falls on; the quick guns show none', () => {
+  it('the long guns show their aim before the shot: a lock on the mark or the ground it falls on; the quick guns show none', () => {
     for (const by of ['SNIPER', 'LANCER']) {
       const motes = motesOf(moment({ kind: 'AIM', by, aim: 0.5 }), none);
-      expect(motes.length, by).toBeGreaterThan(0);
-      const line = motes.find((m) => m.reach === 'BEAM')!;
-      expect(line.to[0]).toBe(13);
-      expect(line.delay + line.life).toBeCloseTo(0.5, 6);
+      const lock = motes.find((m) => m.art === 'LOCK')!;
+      expect(lock.from[0], by).toBe(13);
+      expect(lock.from[1], by).toBe(14);
+      expect(lock.delay + lock.life).toBeCloseTo(0.5, 6);
+      expect(motes.some((m) => m.reach === 'BEAM'), `${by} draws no line to its mark`).toBe(false);
     }
     const fall = motesOf(moment({ kind: 'AIM', by: 'BOMBER', aim: 0.45 }), none);
     expect(fall.some((m) => m.ground && m.from[0] === 13 && m.from[1] === 14)).toBe(true);
@@ -301,5 +302,13 @@ describe('v2 battle effects', () => {
     expect(arc.delay).toBeCloseTo(0.4, 6);
     const other = motesOf(moment({ kind: 'GUARD', by: 'SHIELD', from: 0, to: 1, x0: 20, y0: 10, x1: 10, y1: 10, flight: 0.4 }), none).find((m) => m.art === 'BARRIER')!;
     expect(other.turn).not.toBeCloseTo(arc.turn, 3);
+  });
+
+  it('on the field every shot is a round that leaves the gun and flies, never a beam laid from gun to mark (owner 2026-12-07)', () => {
+    for (const by of SHIP_TYPES.filter((t) => t !== 'REPAIR')) {
+      const motes = motesOf(moment({ by, flight: 0.5 }), none);
+      expect(motes.some((m) => m.reach === 'BEAM' && m.to[0] === 13 && m.to[1] === 14), by).toBe(false); // A muzzle blast is short; nothing spans to the mark.
+      expect(motes.some((m) => m.reach === 'ALONG' && m.to[0] === 13), `${by} has a round in flight`).toBe(true);
+    }
   });
 });

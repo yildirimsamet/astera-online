@@ -36,6 +36,7 @@ SHEETS = {
 ONES = {
     'BOLT': 'trails/unique-projectiles-v1/textures--trails--laserbeam02.png',
     'LINE': 'trails/unique-projectiles-v2/textures--trails--laserbeam06.png',
+    'LOCK': '../icons/ui-glyphs/military-combat-hud/interfacemilitarycombathud--sprites--cursors--spr-mousecursor-militarycombat-crosshair-01.png',
     'BLADE': T + 'unique-stylized-explosions-v1/textures--flare02.png',
     'CRESCENT': T + 'unique-stylized-explosions-v1/textures--flare01.png',
     'CRACK': T + 'unique-stylized-explosions-v1/textures--groundcracklarge01.png',
