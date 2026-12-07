@@ -86,6 +86,18 @@ export function fieldMoments(b: BattleState, events: readonly FieldEvent[]): Sie
     if (!by) continue;
     const from = world(by.x, by.y);
     const kind = e.kind === 'HEAL' ? 'HEAL' : by.team === 'ATTACK' ? 'BLOW' : 'SHOT';
+    if (e.kind === 'LANCE') {
+      const end = world(e.x, e.y), mark = ships[e.to];
+      const run = Math.hypot(end.x - from.x, end.y - from.y) || 1, flight = e.flight / MEYDAN.tickRate;
+      const through = e.through.flatMap((i) => {
+        const v = ships[i];
+        if (!v) return [];
+        const p = world(v.x, v.y);
+        return [{ x: p.x, y: p.y, delay: flight * Math.min(1, Math.hypot(p.x - from.x, p.y - from.y) / run) }];
+      });
+      out.push({ kind, by: by.ship, from: by.idx, ...(mark ? { to: mark.idx } : {}), x0: from.x, y0: from.y, x1: end.x, y1: end.y, flight, through });
+      continue;
+    }
     if (e.kind === 'SHELL') {
       const p = world(e.x, e.y);
       out.push({ kind, by: by.ship, from: by.idx, x0: from.x, y0: from.y, x1: p.x, y1: p.y, flight: e.flight / MEYDAN.tickRate });

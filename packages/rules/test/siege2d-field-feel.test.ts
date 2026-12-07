@@ -111,7 +111,7 @@ describe('a shot you can see coming: aimed, then flying (owner 2026-12-07)', () 
     expect(hitAt - shotAt).toBeGreaterThanOrEqual(0.2 * MEYDAN.tickRate);
   });
   it('the SHOT says how long it flies, and the HIT comes then', () => {
-    const { s, a } = duel('LANCER', 'GUARDIAN', 8); // Not a Shield (K1b).
+    const { s, a } = duel('SNIPER', 'GUARDIAN', 8); // Not a Shield (K1b); not a Lancer (its LANCE, K2).
     let flight = -1, shotAt = -1, hitAt = -1;
     while (hitAt < 0 && seconds(s) < 10) {
       stepField(s);

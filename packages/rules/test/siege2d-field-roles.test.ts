@@ -107,3 +107,47 @@ describe('K1b the Shield barrier holds, breaks under focused fire, and comes bac
     expect(shield!.barrier).toBeGreaterThan(shield!.barrierMax * 0.6);
   });
 });
+
+describe('K2 the Lancer pierces: its lance goes through every ship on its line (notebook §11.3)', () => {
+  it('ships lined up behind its mark are struck too, the farther ones as the lance reaches them', () => {
+    const { s, a: [lancer], d: [front, back] } = stage(['LANCER'], ['GUARDIAN', 'SNIPER']);
+    put(lancer!, X, 22); put(front!, X, 14); put(back!, X + 0.3, 11.5);
+    lancer!.pick = 'NEAREST';
+    const at = new Map<number, number>();
+    let lance: { through: readonly number[] } | undefined;
+    for (let t = 0; t < 6 * MEYDAN.tickRate && at.size < 2; t++) {
+      stepField(s);
+      for (const e of s.events) {
+        if (e.kind === 'LANCE' && e.by === lancer!.idx) lance ??= e;
+        if (e.kind === 'HIT' && e.by === lancer!.idx && !at.has(e.to)) at.set(e.to, s.tick);
+      }
+    }
+    expect(lance?.through).toEqual([front!.idx, back!.idx]);
+    expect(at.get(front!.idx)).toBeDefined();
+    expect(at.get(back!.idx)!).toBeGreaterThan(at.get(front!.idx)!);
+  });
+  it('a ship beside the line is not struck', () => {
+    const { s, a: [lancer], d: [front, aside] } = stage(['LANCER'], ['GUARDIAN', 'SNIPER']);
+    put(lancer!, X, 22); put(front!, X, 14); put(aside!, X + 4, 11.5);
+    lancer!.pick = 'NEAREST';
+    expect(hitsOn(s, 4).get(aside!.idx) ?? 0).toBe(0);
+  });
+  it('a Shield with its barrier up stops the lance, and the lance wears it twice as hard as a Sniper round', () => {
+    const wornBy = (gun: ShipType): number => {
+      const { s, a: [shooter], d: [shield, behind] } = stage([gun], ['SHIELD', 'SNIPER']);
+      put(shooter!, X, 22); put(shield!, X, 14); put(behind!, X, 11);
+      shooter!.pick = 'NEAREST';
+      const hits = new Map<number, number>();
+      let first = -1;
+      for (let t = 0; t < 6 * MEYDAN.tickRate && first < 0; t++) {
+        stepField(s);
+        for (const e of s.events) if (e.kind === 'BLOCK' && e.by === shooter!.idx) first = t;
+        for (const e of s.events) if (e.kind === 'HIT') hits.set(e.to, (hits.get(e.to) ?? 0) + 1);
+      }
+      for (let t = 0; t < MEYDAN.tickRate; t++) stepField(s);
+      expect(hits.get(behind!.idx) ?? 0, gun).toBe(0);
+      return (shield!.barrierMax - shield!.barrier) / shooter!.hitDamage;
+    };
+    expect(wornBy('LANCER')).toBeGreaterThanOrEqual(wornBy('SNIPER') * 1.9);
+  });
+});

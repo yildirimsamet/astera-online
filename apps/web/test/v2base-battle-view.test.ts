@@ -76,6 +76,23 @@ describe('v2 battle view: the fleets on the field', () => {
   });
 });
 
+describe('v2 battle view: the Lancer lance (K2)', () => {
+  it('a lance is one shot to the end of its run, with a strike at each ship it goes through, in order', () => {
+    const s = live();
+    const b = s.battle!;
+    const [a, d] = [b.field.ships.find((u) => u.team === 'ATTACK')!, b.field.ships.find((u) => u.team === 'DEFENSE')!];
+    const end = { x: d.x, y: d.y - 3 };
+    const [m] = fieldMoments(b, [{ kind: 'LANCE', by: a.idx, to: d.idx, x: end.x, y: end.y, flight: 18, through: [d.idx] }]);
+    const w = fieldToWorld(b.side, end.x, end.y);
+    expect(m).toMatchObject({ kind: 'BLOW', from: a.idx });
+    expect(m!.x1).toBeCloseTo(w.x, 6);
+    expect(m!.flight).toBeCloseTo(18 / MEYDAN.tickRate, 6);
+    expect(m!.through).toHaveLength(1);
+    expect(m!.through![0]!.delay).toBeGreaterThan(0);
+    expect(m!.through![0]!.delay).toBeLessThan(m!.flight!);
+  });
+});
+
 describe('v2 battle view: the Shield barrier is seen (K1b / X4, owner 2026-12-07)', () => {
   it('a field Shield shows its barrier: its front faces its mark, its strength is the share left, nothing while broken', () => {
     const s = live();

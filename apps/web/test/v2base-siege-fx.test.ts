@@ -321,5 +321,17 @@ describe('v2 battle effects', () => {
     const arc = back.find((m) => m.art === 'BARRIER')!;
     expect(arc.fade[0]).toBeGreaterThan(0.2);
   });
+
+  it('a lance is a charged head that runs the whole line, striking each ship it passes when it gets there (K2)', () => {
+    const motes = motesOf(moment({ by: 'LANCER', x0: 10, y0: 30, x1: 10, y1: 10, flight: 0.6, through: [{ x: 10, y: 20, delay: 0.3 }, { x: 10, y: 15, delay: 0.45 }] }), none);
+    const head = motes.find((m) => m.reach === 'ALONG' && m.to[1] === 10)!;
+    expect(head.delay + head.life).toBeCloseTo(0.6, 6);
+    expect(motes.some((m) => m.reach === 'BEAM' && m.to[1] === 10)).toBe(false);
+    for (const p of [{ y: 20, delay: 0.3 }, { y: 15, delay: 0.45 }]) {
+      const at = motes.filter((m) => m.from[1] === p.y);
+      expect(at.length, String(p.y)).toBeGreaterThan(0);
+      expect(Math.min(...at.map((m) => m.delay))).toBeCloseTo(p.delay, 6);
+    }
+  });
 });
 

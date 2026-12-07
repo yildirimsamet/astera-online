@@ -317,6 +317,22 @@ function guardOf(at: At, shooter: readonly [number, number], bulk: number, fligh
   ];
 }
 
+/**
+ * A Lancer's lance (K2, owner 2026-12-07; VFX brief). What happens: a charged lance leaves the nose with a hard blast and
+ * runs straight to the end of its reach; each ship on its line bursts as the head passes it. Assets: `MUZZLE`
+ * (`impactflame01`), a long `PLASMA` head travelling along (`flare02`, not a beam laid end to end), `hit` (`t-impact02`
+ * spikes + `trail01` shards). Why: the player sees one shot punch through a lined-up fleet — the reason not to stack.
+ */
+function lanceOf(a: At, end: At, flight: number, through: readonly { x: number; y: number; delay: number }[], color: string, blast: number): Mote[] {
+  const turn = turnOf(end[0], end[1]);
+  return [
+    muzzle(a, end, blast * 1.3, color, 0),
+    mote('PLASMA', a, { to: end, color, glow: 0.6, life: flight, size: [0.5, 0.24], wide: 6, reach: 'ALONG', play: false, fade: [0, 0.15] }),
+    mote('STREAK', a, { to: end, color: '#ffffff', life: flight, size: [0.22, 0.08], wide: 9, reach: 'ALONG', play: false, fade: [0, 0.2] }),
+    ...through.flatMap((p) => hit([p.x, p.y, a[2]], 1.6, p.delay, turn)),
+  ];
+}
+
 /** A Shield's barrier arc lying round it, its open side away from `toward`. */
 function barrierArc(at: At, toward: readonly [number, number], bulk: number, color: string, look: { delay?: number; life: number; fade: readonly [number, number] }): Mote {
   const turn = Math.atan2(-(toward[0] - at[0]), -(toward[1] - at[1]));
@@ -367,8 +383,10 @@ export function motesOf(m: SiegeMoment, place: (idx: number) => Place | undefine
   const bulk = ship ? BULK[ship] : 1;
   const turn = turnOf(x0, y0);
   switch (m.kind) {
-    case 'BLOW': return flown(strike(ship ?? 'SWARM', [x0, y0, h0], [x1, y1, m.to === undefined ? 0.8 : h1], COLD[ship ?? 'SWARM'], nose, src?.width), [x1, y1], m.flight);
-    case 'SHOT': return ship
+    case 'BLOW': if (m.through) return lanceOf(nose ?? [x0, y0, h0], [x1, y1, h0], m.flight ?? 0, m.through, COLD.LANCER, BLAST.LANCER);
+      return flown(strike(ship ?? 'SWARM', [x0, y0, h0], [x1, y1, m.to === undefined ? 0.8 : h1], COLD[ship ?? 'SWARM'], nose, src?.width), [x1, y1], m.flight);
+    case 'SHOT': if (m.through) return lanceOf(nose ?? [x0, y0, h0], [x1, y1, h0], m.flight ?? 0, m.through, HOSTILE, BLAST.LANCER);
+      return ship
       ? flown(strike(ship, [x0, y0, h0], [x1, y1, h1], HOSTILE, nose, src?.width), [x1, y1], m.flight)
       : shot(m.by, [x0, y0, m.by === 'ARC_PYLON' ? 2.2 : 1.6], [x1, y1, h1]);
     case 'GUARD': return guardOf([x1, y1, h1], [x0, y0], bulk, m.flight ?? 0, m.foe === true ? HOSTILE : COLD.SHIELD);

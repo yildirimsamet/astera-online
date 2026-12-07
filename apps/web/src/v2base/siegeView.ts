@@ -49,6 +49,8 @@ export interface SiegeMoment {
   /** On the field: seconds a shot flies before it lands; seconds a gun aims before it fires (owner 2026-12-07). */
   flight?: number;
   aim?: number;
+  /** A Lancer's lance (K2): where it strikes each ship it goes through, and when (seconds after it leaves). */
+  through?: readonly { x: number; y: number; delay: number }[];
   /** An aim's side: the defender's draws in the base's warm colour. */
   foe?: boolean;
   x0: number; y0: number; x1: number; y1: number;
