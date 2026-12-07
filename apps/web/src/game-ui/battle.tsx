@@ -17,7 +17,7 @@ import { useHaulCount } from './haulCount.js';
  * count top right, the level bottom left, a stripe under it in its colour. No name: the pick line says it. The chosen
  * one rises and wears corner brackets; a spent one greys out but can still be pressed to say so.
  */
-export function TroopCard({ name, art, left, level, levelLabel, accent, selected, onSelect }: {
+export function TroopCard({ name, art, left, level, levelLabel, accent, selected, pick = null, onSelect }: {
   name: string;
   art: string;
   left: number;
@@ -26,6 +26,8 @@ export function TroopCard({ name, art, left, level, levelLabel, accent, selected
   /** A capsule's own colour for the stripe and the chosen edge; a ship takes the side's. */
   accent?: string;
   selected: boolean;
+  /** The corner reticle of a card whose ships can be chosen now: ready, or lit when it is the chosen one (v2base/troopPick.ts). */
+  pick?: 'ready' | 'chosen' | null;
   onSelect: () => void;
 }) {
   const own = useOwnPress(() => { playSound('tap'); haptic('tap'); onSelect(); });
@@ -39,6 +41,7 @@ export function TroopCard({ name, art, left, level, levelLabel, accent, selected
         <img className="gk-troop__art" src={art} alt="" draggable={false} />
         <span className="gk-troop__count gk-display gk-num" aria-hidden="true">×{left}</span>
         {level !== undefined && <span className="gk-troop__level gk-num" aria-hidden="true">{level}</span>}
+        {pick && <span className="gk-troop__pick" data-pick={pick} aria-hidden="true" />}
       </span>
     </button>
   );

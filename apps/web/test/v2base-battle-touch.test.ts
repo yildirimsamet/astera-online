@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MEYDAN, fieldToWorld, sampleKm5Base, sampleShips, type FleetShip } from '@astera/rules/siege2d';
+import { SHIP_H } from '../src/v2base/siegeFx.js';
 import { canStream, gripShip, sideAt, streamAt, tapBattle } from '../src/v2base/battleTouch.js';
 import { advanceLive, beginBattle, chooseSide, commitPlan, confirmSide, scoutSession, selectCapsule, shipsAt, type LiveRaid } from '../src/v2base/liveRaid.js';
 
@@ -94,6 +95,37 @@ describe('v2 battle touch', () => {
     const cc = s.layout.find((i) => i.id === 'cc')!;
     expect(tapBattle(s, cc.x + 0.5, cc.y + 0.5)).toEqual({ did: 'ORDER' });
     expect(s.commands.at(-1)).toMatchObject({ ships: [0], building: 'cc' });
+  });
+  it('a ship is chosen by a finger on its hull, not on its shadow (owner 2026-12-07)', () => {
+    const s = siege();
+    const at = shipsAt(s.battle!).get(0)!;
+    // The finger on the drawn hull: its ground reading lies SHIP_H short on both axes, its hull-height reading is the ship.
+    expect(tapBattle(s, at.x - SHIP_H, at.y - SHIP_H, at)).toEqual({ did: 'CHOSEN' });
+    expect(s.chosen).toEqual([0]);
+    s.chosen = [];
+    // The finger on its shadow: the ground reading is the ship's own ground point, its hull reading lies SHIP_H past it,
+    // which is no longer the ship (a neighbour may be there, so only this ship is asked about).
+    tapBattle(s, at.x, at.y, { x: at.x + SHIP_H, y: at.y + SHIP_H });
+    expect(s.chosen).not.toContain(0);
+  });
+  it('buildings are still tapped on the ground, whatever the hull reading is', () => {
+    const s = siege();
+    const at = shipsAt(s.battle!).get(0)!;
+    tapBattle(s, at.x - SHIP_H, at.y - SHIP_H, at);
+    const cc = s.layout.find((i) => i.id === 'cc')!;
+    const gx = cc.x + 0.5, gy = cc.y + 0.5;
+    expect(tapBattle(s, gx, gy, { x: gx + SHIP_H, y: gy + SHIP_H })).toEqual({ did: 'ORDER' });
+  });
+  it('lining up, a placed ship is gripped by its hull and not by its shadow', () => {
+    const s = lining();
+    const spot = fieldToWorld('S', 20, FRONT + 4);
+    tapBattle(s, spot.x, spot.y);
+    expect(gripShip(s, spot.x, spot.y)).toBe(0);
+    expect(gripShip(s, spot.x + SHIP_H, spot.y + SHIP_H)).toBeNull();
+    // A held finger on the hull does not stream another ship; a finger on the shadow's ground still can.
+    const f = fieldToWorld('S', 30, FRONT + 4);
+    expect(canStream(s, f.x, f.y, { x: f.x + SHIP_H, y: f.y + SHIP_H })).toBe(true);
+    expect(canStream(s, spot.x - SHIP_H, spot.y - SHIP_H, spot)).toBe(false);
   });
   it('while the fleet advances on the base, it is drawn on its way and a tap on a building already sends it there', () => {
     const s = scouted();

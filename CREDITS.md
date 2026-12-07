@@ -118,6 +118,7 @@ to its white alpha, resized to 256 px and saved as WebP; nothing else was change
 | File | Used for | Source file | Pack | Author | Licence |
 |---|---|---|---|---|---|
 | `field-chevron.webp` | v2 battle: the three chevrons on each field you may attack from, pointing at the base | `interfacemilitarycombathud--sprites--hud--spr-hud-militarycombat-arrow-01-clean.png` | Interface - Military Combat HUD (v1.0.0) | Synty Studios | Synty (Unity Asset Store) |
+| `../ui/pick-reticle.webp` | v2 battle: the corner reticle on a ship card whose ships can be chosen now | `interfacemilitarycombathud--sprites--icons-status--icon-militarycombat-status-targeted-01-clean.png` | Interface - Military Combat HUD (v1.0.0) | Synty Studios | Synty (Unity Asset Store) |
 | `target-mark.webp` | v2 battle: the red reticle that locks on a building you order ships at | `icon-militarycombat-status-targeted-01-clean.png` | Interface - Military Combat HUD (v1.0.0) | Synty Studios | Synty (Unity Asset Store) |
 
 ## Battle sounds (`apps/web/public/assets/audio/battle/*.mp3`)

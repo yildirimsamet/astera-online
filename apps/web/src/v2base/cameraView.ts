@@ -22,6 +22,13 @@ export function groundAt(view: View, size: Size, x: number, y: number): { wx: nu
   return { wx: view.x + s.wx, wz: view.z + s.wz };
 }
 
+/**
+ * The point of the plane `height` tiles up under the same finger: where a flying hull is when its picture is under it.
+ * The ground reading of that finger is the hull's shadow, `height` short on both axes (45° round, true-isometric down).
+ */
+export const atHeight = (ground: { wx: number; wz: number }, height: number): { wx: number; wz: number } =>
+  ({ wx: ground.wx + height, wz: ground.wz + height });
+
 /** The ground carried (dx, dy) pixels with the finger. */
 export function panned(view: View, dx: number, dy: number): View {
   const s = step(dx, dy, view.zoom);

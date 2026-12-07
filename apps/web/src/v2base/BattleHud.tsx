@@ -8,6 +8,8 @@ import { full } from '../lib/format.js';
 import { RESOURCE_ART } from '../ui/assets.js';
 import { CAPSULE_ART } from './art.js';
 import { shipArt } from './kitModels.js';
+import { troopPick } from './troopPick.js';
+import './troopPick.css';
 
 /**
  * THE BATTLE'S SCREEN, one layout for the live raid, the practice and the replay (owner 2026-12-03, 7): the haul top
@@ -80,6 +82,8 @@ const RESOURCES = [
 export function BattleHud({ clock, score, haul, tray, selected, onSelect, capsules = [], selectedCapsule = null, onSelectCapsule, word, hint, out, extra, force = null, plan = null, ask = null, pickText }: BattleHudProps) {
   const { t } = useTranslation();
   const [asking, setAsking] = useState(false);
+  // A force meter or a score only runs once the fleet has landed: until then the cards place ships and choose none.
+  const battleOn = force !== null || score !== null;
   const chosenShip = tray.find((b) => b.ship === selected);
   const chosenCapsule = capsules.find((c) => c.capsule === selectedCapsule);
   const pick = pickText !== undefined ? pickText : chosenShip
@@ -117,7 +121,7 @@ export function BattleHud({ clock, score, haul, tray, selected, onSelect, capsul
             <DeployBand groups={[
               tray.length > 0 && tray.map((b) => (
                 <TroopCard key={b.ship} name={t(`base2.ships.${b.ship}`)} art={shipArt(b.ship)} left={b.left} level={b.level}
-                  levelLabel={t('base2.card.level', { level: b.level })} selected={selected === b.ship} onSelect={() => { onSelect(b.ship); }} />
+                  levelLabel={t('base2.card.level', { level: b.level })} selected={selected === b.ship} pick={troopPick(battleOn, b.left, selected === b.ship)} onSelect={() => { onSelect(b.ship); }} />
               )),
               capsules.length > 0 && capsules.map((c) => (
                 <TroopCard key={c.capsule} name={t(`base2.capsules.items.${c.capsule}.name`)}

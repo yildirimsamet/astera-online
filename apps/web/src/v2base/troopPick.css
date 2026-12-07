@@ -1,0 +1,34 @@
+/*
+ * THE RETICLE ON A CARD WHOSE SHIPS CAN BE CHOSEN (owner 2026-12-07). Kept beside the HUD, not in game-ui.css, which
+ * carries other uncommitted work today; fold it into the `.gk-troop` block there when that lands.
+ * VFX brief: a targeting reticle locks onto the card, as the ships it names can be locked as a group; library
+ * `icons/ui-glyphs/military-combat-hud/…status-targeted-01-clean.png` (white mask, `ui/pick-reticle.webp`); it says
+ * "press me to choose these" and, lit and filled, "these are chosen". It breathes twice when the card first shows it.
+ */
+.gk-troop__pick {
+  position: absolute;
+  top: 3px;
+  left: 7px;
+  z-index: 1;
+  width: 15px;
+  height: 15px;
+  pointer-events: none;
+  background-color: var(--stripe, var(--gk-neon));
+  -webkit-mask: url('/assets/v2base/ui/pick-reticle.webp') center / contain no-repeat;
+  mask: url('/assets/v2base/ui/pick-reticle.webp') center / contain no-repeat;
+  opacity: 0.8;
+  animation: gk-troop-pick-breathe 0.9s ease-in-out 2;
+}
+/* Lit: the reticle is the card's ink on a filled disc of the cold colour, so it reads as "on" at a glance. */
+.gk-troop__pick[data-pick='chosen'] { opacity: 1; }
+.gk-troop__pick[data-pick='chosen']::before {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border-radius: 50%;
+  background: var(--gk-ink);
+}
+@keyframes gk-troop-pick-breathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.12); }
+}

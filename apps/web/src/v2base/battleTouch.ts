@@ -12,6 +12,14 @@ export type TapAnswer =
   | { did: 'SIDE' | 'PLACED' | 'CHOSEN' | 'ORDER' | 'CAPSULE' }
   | { did: 'NONE'; why: 'CHOOSE_FIRST' | Exclude<ThrowAnswer, { ok: true }>['code'] | null };
 
+/** A point of the ground in base tiles. */
+interface Tile { x: number; y: number }
+
+/**
+ * Ships fly `SHIP_H` above their ground point (`siegeFx.ts`), so a finger on a hull reads as a ground point `SHIP_H`
+ * short of the ship (owner 2026-12-07: "tap the ship, not its shadow"). Picking and gripping compare the ships with that
+ * hull-height point (`hull`, default the finger's ground); fields, buildings and capsules stay on the ground.
+ */
 /** Room around a ship's body that still counts as a finger on it. */
 const FINGER = 0.9;
 
@@ -24,7 +32,7 @@ export function sideAt(x: number, y: number): BaseSide | null {
   return null;
 }
 
-/** Lining up: the fleet place whose placed ship lies under the finger on the chosen field, or none. */
+/** Lining up: the fleet place whose placed ship lies under the finger (its hull-height point `x, y`), or none. */
 export function gripShip(s: LiveRaid, x: number, y: number): number | null {
   if (s.phase !== 'SCOUT' || s.step !== 'FORM') return null;
   let best: number | null = null;
@@ -42,8 +50,8 @@ export function gripShip(s: LiveRaid, x: number, y: number): number | null {
 export const onChosenField = (s: LiveRaid, x: number, y: number): { x: number; y: number } => worldToField(s.side, x, y);
 
 /** Lining up, the finger on the strip, on no ship, with a card that has ships left: holding it streams them there. */
-export function canStream(s: LiveRaid, x: number, y: number): boolean {
-  if (s.phase !== 'SCOUT' || s.step !== 'FORM' || !s.chosenType || gripShip(s, x, y) !== null) return false;
+export function canStream(s: LiveRaid, x: number, y: number, hull: Tile = { x, y }): boolean {
+  if (s.phase !== 'SCOUT' || s.step !== 'FORM' || !s.chosenType || gripShip(s, hull.x, hull.y) !== null) return false;
   const f = onChosenField(s, x, y);
   return inDeployZone('ATTACK', f.x, f.y) && s.places.some((p, k) => !p && s.fleet[k]!.ship === s.chosenType);
 }
@@ -54,7 +62,7 @@ export function streamAt(s: LiveRaid, x: number, y: number): boolean {
   return placeAt(s, Math.round(f.x * 10) / 10, Math.round(f.y * 10) / 10) !== null;
 }
 
-export function tapBattle(s: LiveRaid, x: number, y: number): TapAnswer {
+export function tapBattle(s: LiveRaid, x: number, y: number, hull: Tile = { x, y }): TapAnswer {
   if (s.phase === 'SCOUT') {
     if (s.step === 'SIDE') {
       const side = sideAt(x, y);
@@ -62,7 +70,7 @@ export function tapBattle(s: LiveRaid, x: number, y: number): TapAnswer {
       chooseSide(s, side);
       return { did: 'SIDE' };
     }
-    const k = gripShip(s, x, y);
+    const k = gripShip(s, hull.x, hull.y);
     if (k !== null) { tapShip(s, k); return { did: 'CHOSEN' }; }
     const f = onChosenField(s, x, y);
     if (!inDeployZone('ATTACK', f.x, f.y)) return { did: 'NONE', why: null };
@@ -82,7 +90,7 @@ export function tapBattle(s: LiveRaid, x: number, y: number): TapAnswer {
   for (const [idx, at] of shipsAt(b)) {
     const k = fleetIdxOf(s, idx);
     if (k < 0) continue;
-    const gap = Math.hypot(at.x - x, at.y - y) - bodyRadius(s.fleet[k]!.ship) - FINGER;
+    const gap = Math.hypot(at.x - hull.x, at.y - hull.y) - bodyRadius(s.fleet[k]!.ship) - FINGER;
     if (gap <= 0 && gap < near) { mine = k; near = gap; }
   }
   if (mine !== null) { tapShip(s, mine); return { did: 'CHOSEN' }; }
