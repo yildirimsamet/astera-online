@@ -46,6 +46,7 @@ const CHUNK_S = 1.1;
 /** The attacker's bar colour; buildings and defending ships wear the hostile one. */
 const ALLY_BAR = new THREE.Color('#5fe08a');
 const FOE_BAR = new THREE.Color('#ff6f4f');
+const GUARD_BAR = new THREE.Color('#8fe3ff');
 const BAR_BACK = new THREE.Color('#0b121c');
 const SMOKE_TINT = new THREE.Color('#4a4f59');
 /** A bar: the dark back and the fill, both anchored at their left end so the fill shrinks to the left. */
@@ -215,11 +216,18 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame }: {
     const smoky = new Set<string>();
     const burning = new Set<string>();
     for (const u of drawn) {
-      if (!barShown(u.health)) continue;
+      // A Shield's barrier is worn before its hull: its bars show as soon as either is (K1b).
+      const worn = u.guard !== undefined && u.guard < 1;
+      if (!barShown(u.health) && !worn) continue;
       const key = `u${String(u.idx)}`;
       // Clear of the hull: half its length as the camera sees it lying, and a gap.
       barAt(key, world(u.x, u.y, u.h + shipLook(u.ship) * 0.35 + 0.5), 1.1, u.health, u.team === 'ATTACK' ? ALLY_BAR : FOE_BAR);
       hurt.add(key);
+      // The barrier: a thin cold bar over the hull's; empty while broken.
+      if (u.guard !== undefined) {
+        barAt(`${key}g`, world(u.x, u.y, u.h + shipLook(u.ship) * 0.35 + 0.78), 1.1, u.guard, GUARD_BAR);
+        hurt.add(`${key}g`);
+      }
     }
     for (const b of buildingBars(siege)) {
       const key = `b${b.id}`;

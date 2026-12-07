@@ -35,8 +35,22 @@ export function battleSprites(live: LiveRaid): UnitSprite[] {
 }
 
 function fieldSprite(u: FieldShip): UnitSprite {
-  return { idx: u.idx, ship: u.ship, team: u.team, x: u.x, y: u.y, health: u.maxHp > 0 ? u.hp / u.maxHp : 0, faded: u.stealth > 0 };
+  const sprite: UnitSprite = { idx: u.idx, ship: u.ship, team: u.team, x: u.x, y: u.y, health: u.maxHp > 0 ? u.hp / u.maxHp : 0, faded: u.stealth > 0 };
+  return u.barrierMax > 0 ? { ...sprite, guard: guardOf(u) } : sprite;
 }
+
+/** A Shield's barrier left, 0–1: nothing while it is broken or jammed (K1b). */
+const guardOf = (u: FieldShip): number => (u.down > 0 || u.jammed > 0 || u.barrierMax <= 0 ? 0 : u.barrier / u.barrierMax);
+
+/** Where a field Shield's front looks, in base tiles: at its mark, or straight at the foe's side. */
+function frontOf(b: BattleState, u: FieldShip): { x: number; y: number } {
+  const mark = u.target >= 0 ? b.field.ships[u.target] : undefined;
+  if (mark?.alive) return fieldToWorld(b.side, mark.x, mark.y);
+  return fieldToWorld(b.side, u.x, u.y + (u.team === 'ATTACK' ? -2 : 2));
+}
+
+/** The ground angle a ring turns to so its +x points from `a` to `b` (three.js turns about +y: x to −z). */
+const ringYaw = (a: { x: number; y: number }, b: { x: number; y: number }): number => Math.atan2(-(b.y - a.y), b.x - a.x);
 
 /** The screen's yaw (atan2 of base x, base y) of the way a field ship's nose points. */
 export function fieldYaw(b: BattleState, u: Pick<FieldShip, 'x' | 'y' | 'face'>): number {
@@ -56,6 +70,13 @@ export function fieldMoments(b: BattleState, events: readonly FieldEvent[]): Sie
       if (!u) continue;
       const p = world(u.x, u.y);
       out.push({ kind: 'LOSS', by: u.ship, from: u.idx, x0: p.x, y0: p.y, x1: p.x, y1: p.y });
+      continue;
+    }
+    if (e.kind === 'OVERLOAD' || e.kind === 'RAISE') {
+      const u = ships[e.to];
+      if (!u) continue;
+      const p = world(u.x, u.y), f = frontOf(b, u);
+      out.push({ kind: e.kind === 'OVERLOAD' ? 'SHATTER' : 'RAISE', by: u.ship, from: u.idx, x0: p.x, y0: p.y, x1: f.x, y1: f.y, foe: u.team === 'DEFENSE' });
       continue;
     }
     // A landing draws nothing more: the shot drew its own landing when it left (`flown`); a well's or a pulse's
@@ -110,17 +131,25 @@ export function battleForce(b: BattleState): { ours: number; theirs: number } {
 }
 
 /** A Shield's lure on the ground: enemy fire at a ship inside it goes to the Shield (base tiles). */
-export interface TauntRing { idx: number; x: number; y: number; radius: number; team: FieldShip['team'] }
+export interface TauntRing {
+  idx: number; x: number; y: number; radius: number; team: FieldShip['team'];
+  /** The barrier's front: its ground angle (`ringYaw`), and what is left of it, 0–1 (K1b). */
+  face: number; guard: number;
+}
 
 /** Where the Shields draw fire now: mine as I line up, both sides' on the field (a jammed one draws none), none in the siege. */
 export function tauntRings(live: LiveRaid): TauntRing[] {
   const b = live.battle;
   if (!b) {
-    return battleSprites(live).filter((u) => u.ship === 'SHIELD').map((u) => ({ idx: u.idx, x: u.x, y: u.y, radius: TAUNT_RADIUS, team: u.team }));
+    const fore = fieldToWorld(live.side, 0, -1), here = fieldToWorld(live.side, 0, 0);
+    return battleSprites(live).filter((u) => u.ship === 'SHIELD')
+      .map((u) => ({ idx: u.idx, x: u.x, y: u.y, radius: TAUNT_RADIUS, team: u.team, face: ringYaw(here, fore), guard: 1 }));
   }
   if (b.phase === 'SIEGE') return [];
-  return b.field.ships.filter((u) => u.alive && u.ship === 'SHIELD' && u.jammed === 0)
-    .map((u) => ({ idx: u.idx, ...fieldToWorld(b.side, u.x, u.y), radius: TAUNT_RADIUS, team: u.team }));
+  return b.field.ships.filter((u) => u.alive && u.ship === 'SHIELD' && u.jammed === 0).map((u) => {
+    const at = fieldToWorld(b.side, u.x, u.y);
+    return { idx: u.idx, ...at, radius: TAUNT_RADIUS, team: u.team, face: ringYaw(at, frontOf(b, u)), guard: guardOf(u) };
+  });
 }
 
 /** The capsules lying now: those thrown on the field (turned onto the base's tiles), then the siege's own. */

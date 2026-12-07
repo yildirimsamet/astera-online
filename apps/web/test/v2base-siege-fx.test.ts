@@ -311,4 +311,15 @@ describe('v2 battle effects', () => {
       expect(motes.some((m) => m.reach === 'ALONG' && m.to[0] === 13), `${by} has a round in flight`).toBe(true);
     }
   });
+
+  it('a broken barrier shatters: the arc flashes and breaks into pieces flying off its front; woven again it fades in (X4)', () => {
+    const broke = motesOf(moment({ kind: 'SHATTER', by: 'SHIELD', from: 0, x0: 10, y0: 10, x1: 10, y1: 4 }), none);
+    expect(broke.some((m) => m.art === 'BARRIER' && m.life <= 0.25)).toBe(true);
+    const bits = broke.filter((m) => m.art !== 'BARRIER' && m.to[1] < 10);
+    expect(bits.length).toBeGreaterThanOrEqual(5);
+    const back = motesOf(moment({ kind: 'RAISE', by: 'SHIELD', from: 0, x0: 10, y0: 10, x1: 10, y1: 4 }), none);
+    const arc = back.find((m) => m.art === 'BARRIER')!;
+    expect(arc.fade[0]).toBeGreaterThan(0.2);
+  });
 });
+

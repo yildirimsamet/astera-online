@@ -312,8 +312,41 @@ function guardOf(at: At, shooter: readonly [number, number], bulk: number, fligh
   const r = bulk * 0.62;
   const hit: At = [at[0] + (dx / d) * r, at[1] + (dy / d) * r, at[2]];
   return [
-    mote('BARRIER', at, { ground: true, color, delay: flight, life: 0.42, size: [bulk * 1.45, bulk * 1.45], turn, play: false, fade: [0.05, 0.7] }),
+    barrierArc(at, shooter, bulk, color, { delay: flight, life: 0.42, fade: [0.05, 0.7] }),
     mote('SPARK', hit, { color, delay: flight, life: 0.24, size: [bulk * 0.5, bulk * 0.5], turn, fade: [0, 0.5] }),
+  ];
+}
+
+/** A Shield's barrier arc lying round it, its open side away from `toward`. */
+function barrierArc(at: At, toward: readonly [number, number], bulk: number, color: string, look: { delay?: number; life: number; fade: readonly [number, number] }): Mote {
+  const turn = Math.atan2(-(toward[0] - at[0]), -(toward[1] - at[1]));
+  return mote('BARRIER', at, { ground: true, color, delay: look.delay ?? 0, life: look.life, size: [bulk * 1.45, bulk * 1.45], turn, play: false, fade: look.fade });
+}
+
+/**
+ * A Shield's barrier breaks (K1b / X4, owner 2026-12-07; VFX brief). What happens: worn through, the hex barrier flashes
+ * once and bursts into pieces thrown off its front; the Shield stands bare. Assets: `BARRIER` (`t-hexagongrid02` band),
+ * `STREAK` shards (`trail01`), `ELECTRIC` (`electricline01`) for the short-circuit. Why: the moment the wall falls is the
+ * moment to strike the ships behind it — it has to be seen.
+ */
+function shatterOf(at: At, toward: readonly [number, number], bulk: number, color: string): Mote[] {
+  const dx = toward[0] - at[0], dy = toward[1] - at[1];
+  const d = Math.hypot(dx, dy) || 1;
+  const base = Math.atan2(dy, dx);
+  const bits = Array.from({ length: 7 }, (_, i) => {
+    const way = base + (i - 3) * 0.42;
+    const from: At = [at[0] + Math.cos(way) * bulk * 0.7, at[1] + Math.sin(way) * bulk * 0.7, at[2]];
+    const far = bulk * (1.4 + 0.25 * (i % 3));
+    return mote('STREAK', from, {
+      to: [at[0] + Math.cos(way) * far, at[1] + Math.sin(way) * far, Math.max(0.05, at[2] - 0.5)], color, delay: 0.05, lob: 0.3,
+      life: 0.32, size: [0.18, 0.06], wide: 3, reach: 'ALONG', play: false, fade: [0, 0.5],
+    });
+  });
+  const turn = Math.atan2(-dx / d, -dy / d);
+  return [
+    barrierArc(at, toward, bulk, '#ffffff', { life: 0.16, fade: [0, 0.6] }),
+    ...bits,
+    mote('ELECTRIC', [at[0] + (dx / d) * bulk * 0.6, at[1] + (dy / d) * bulk * 0.6, at[2]], { color, delay: 0.04, life: 0.3, size: [bulk * 0.9, bulk * 0.9], turn, fade: [0, 0.4] }),
   ];
 }
 
@@ -339,6 +372,8 @@ export function motesOf(m: SiegeMoment, place: (idx: number) => Place | undefine
       ? flown(strike(ship, [x0, y0, h0], [x1, y1, h1], HOSTILE, nose, src?.width), [x1, y1], m.flight)
       : shot(m.by, [x0, y0, m.by === 'ARC_PYLON' ? 2.2 : 1.6], [x1, y1, h1]);
     case 'GUARD': return guardOf([x1, y1, h1], [x0, y0], bulk, m.flight ?? 0, m.foe === true ? HOSTILE : COLD.SHIELD);
+    case 'SHATTER': return shatterOf([x0, y0, h0], [x1, y1], bulk, m.foe === true ? HOSTILE : COLD.SHIELD);
+    case 'RAISE': return [barrierArc([x0, y0, h0], [x1, y1], bulk, m.foe === true ? HOSTILE : COLD.SHIELD, { life: 0.6, fade: [0.45, 0.4] })];
     case 'AIM': return ship ? aimOf(ship, nose ?? [x0, y0, h0], [x1, y1, h1], m.aim ?? 0, m.foe === true ? HOSTILE : COLD[ship]) : [];
     case 'HEAL': return [
       mote('PLASMA', nose ?? [x0, y0, h0], { to: [x1, y1, h1], color: COLD.REPAIR, life: 0.45, size: [0.4, 0.22], reach: 'BEAM', play: false, fade: [0.2, 0.4] }),

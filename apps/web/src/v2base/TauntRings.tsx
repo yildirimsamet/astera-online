@@ -23,10 +23,29 @@ const AT = new THREE.Vector3();
 const TURN = new THREE.Quaternion();
 const UP = new THREE.Vector3(0, 1, 0);
 const SIZE = new THREE.Vector3();
+const TINT = new THREE.Color();
 
 export interface TauntRingsHandle { draw: (rings: readonly TauntRing[], at: (idx: number) => { x: number; y: number } | undefined) => void }
 
+/**
+ * A SHIELD'S BARRIER FRONT (K1b / X4, owner 2026-12-07; VFX brief). What happens: the Kalkan's energy barrier stands on its
+ * 200° front, a hard rim on the ground just past its hull, turned to its mark; worn, it thins; broken, it is gone. Asset:
+ * none (a flat hard-edged band; the hex cells light only when struck, `BARRIER` in siege-fx). Why: a player sees which way
+ * the wall faces and how much it has left — where to send the flankers, when to focus it.
+ */
+const FRONT = (200 / 180) * Math.PI;
+
 export function TauntRings({ ref }: { ref: Ref<TauntRingsHandle> }) {
+  const fronts = useMemo(() => {
+    const geometry = new THREE.RingGeometry(0.9, 1, 40, 1, -FRONT / 2, FRONT);
+    const material = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
+    const m = new THREE.InstancedMesh(geometry, material, MOST);
+    m.count = 0;
+    m.frustumCulled = false;
+    m.renderOrder = 1;
+    return { mesh: m, geometry, material };
+  }, []);
+  useLayoutEffect(() => () => { fronts.geometry.dispose(); fronts.material.dispose(); }, [fronts]);
   const { mesh, geometry, material } = useMemo(() => {
     // A unit ring of dashes, a hair thick, lying flat.
     const step = (Math.PI * 2) / DASHES;
@@ -45,7 +64,7 @@ export function TauntRings({ ref }: { ref: Ref<TauntRingsHandle> }) {
   useFrame((_, delta) => { clock.t += delta; });
   useImperativeHandle(ref, () => ({
     draw: (rings, at) => {
-      let n = 0;
+      let n = 0, f = 0;
       for (const r of rings.slice(0, MOST)) {
         const p = at(r.idx) ?? r;
         // The dashes creep round, slowly: it is working.
@@ -54,11 +73,23 @@ export function TauntRings({ ref }: { ref: Ref<TauntRingsHandle> }) {
         mesh.setMatrixAt(n, M);
         mesh.setColorAt(n, r.team === 'ATTACK' ? OURS : THEIRS);
         n++;
+        if (r.guard > 0) {
+          // The barrier: its width is what is left of it; it does not creep, it faces.
+          TURN.setFromAxisAngle(UP, r.face).multiply(FLAT);
+          const reach = 1.45, thick = 0.35 + 0.65 * r.guard;
+          M.compose(AT.set(p.x - HALF, 0.09, p.y - HALF), TURN, SIZE.set(reach, reach, reach));
+          fronts.mesh.setMatrixAt(f, M);
+          fronts.mesh.setColorAt(f, TINT.copy(r.team === 'ATTACK' ? OURS : THEIRS).multiplyScalar(thick));
+          f++;
+        }
       }
+      fronts.mesh.count = f;
+      fronts.mesh.instanceMatrix.needsUpdate = true;
+      if (fronts.mesh.instanceColor) fronts.mesh.instanceColor.needsUpdate = true;
       mesh.count = n;
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     },
-  }), [mesh, clock]);
-  return <primitive object={mesh} />;
+  }), [mesh, clock, fronts]);
+  return <><primitive object={mesh} /><primitive object={fronts.mesh} /></>;
 }

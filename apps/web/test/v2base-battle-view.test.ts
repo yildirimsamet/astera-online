@@ -76,6 +76,36 @@ describe('v2 battle view: the fleets on the field', () => {
   });
 });
 
+describe('v2 battle view: the Shield barrier is seen (K1b / X4, owner 2026-12-07)', () => {
+  it('a field Shield shows its barrier: its front faces its mark, its strength is the share left, nothing while broken', () => {
+    const s = live();
+    const b = s.battle!;
+    const shield = b.field.ships.find((u) => u.ship === 'SHIELD')!;
+    const foe = b.field.ships.find((u) => u.team !== shield.team)!;
+    shield.target = foe.idx;
+    shield.barrier = shield.barrierMax * 0.4;
+    const ring = tauntRings(s).find((r) => r.idx === shield.idx)!;
+    const a = fieldToWorld(b.side, shield.x, shield.y), f = fieldToWorld(b.side, foe.x, foe.y);
+    expect(ring.face).toBeCloseTo(Math.atan2(-(f.y - a.y), f.x - a.x), 6);
+    expect(ring.guard).toBeCloseTo(0.4, 6);
+    expect(battleSprites(s).find((u) => u.idx === shield.idx)!.guard).toBeCloseTo(0.4, 6);
+    expect(battleSprites(s).find((u) => u.ship !== 'SHIELD')!.guard).toBeUndefined();
+    shield.down = 30;
+    expect(tauntRings(s).find((r) => r.idx === shield.idx)!.guard).toBe(0);
+  });
+  it('the barrier breaking and coming back are moments at the Shield, toward its front', () => {
+    const s = live();
+    const b = s.battle!;
+    const shield = b.field.ships.find((u) => u.ship === 'SHIELD')!;
+    const out = fieldMoments(b, [{ kind: 'OVERLOAD', to: shield.idx }, { kind: 'RAISE', to: shield.idx }]);
+    expect(out.map((m) => m.kind)).toEqual(['SHATTER', 'RAISE']);
+    const at = fieldToWorld(b.side, shield.x, shield.y);
+    expect(out[0]!.x0).toBeCloseTo(at.x, 6);
+    expect(out[0]!.from).toBe(shield.idx);
+    expect(Math.hypot(out[0]!.x1 - at.x, out[0]!.y1 - at.y)).toBeGreaterThan(0.5);
+  });
+});
+
 describe('v2 battle view: a shot in three beats (owner 2026-12-07)', () => {
   it('an aim is drawn as an aim, a shot leaves with its flight time, and the landing draws nothing more', () => {
     const s = live();
