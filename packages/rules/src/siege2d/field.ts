@@ -1,5 +1,6 @@
 import { CAPSULES, type CapsuleCounts, type CapsuleType } from '../base2d/capsules.js';
 import { SHIPS, SHIP_SIZE, shipLevelStats, type ShipArmourClass, type ShipType } from '../base2d/ships.js';
+import { raisedBy, raisedHp, type SiegeBoosts } from '../base2d/tech.js';
 import { GUARDIAN_AURA } from './defenses.js';
 import type { FleetShip } from './drops.js';
 import type { SiegeShipOutcome } from './result.js';
@@ -37,11 +38,11 @@ export const FIELD_ROLE: Readonly<Record<ShipType, {
   range: number; near: number; speed: number; move: Move; pick: Pick;
   hp: number; blow: number; every: number; aim: number; fly: number;
 }>> = {
-  SWARM: { range: 1.4, near: 0, speed: 3.4, move: 'CHARGE', pick: 'NEAREST', hp: 50, blow: 10, every: 1, aim: 0.08, fly: 22 },
-  SHIELD: { range: 2, near: 0, speed: 2.1, move: 'CHARGE', pick: 'NEAREST', hp: 640, blow: 22, every: 1.8, aim: 0.25, fly: 18 },
+  SWARM: { range: 2, near: 0, speed: 3.4, move: 'CHARGE', pick: 'NEAREST', hp: 50, blow: 10, every: 1, aim: 0.08, fly: 22 },
+  SHIELD: { range: 2.4, near: 0, speed: 2.1, move: 'CHARGE', pick: 'NEAREST', hp: 640, blow: 22, every: 1.8, aim: 0.25, fly: 18 },
   GUARDIAN: { range: 2.8, near: 0, speed: 2.5, move: 'ESCORT', pick: 'NEAREST', hp: 540, blow: 16, every: 1.6, aim: 0.2, fly: 20 },
   HUNTER: { range: 2.8, near: 0, speed: 3.8, move: 'CHARGE', pick: 'LIGHT', hp: 210, blow: 20, every: 1, aim: 0.12, fly: 24 },
-  ASSASSIN: { range: 1.6, near: 0, speed: 4.5, move: 'FLANK', pick: 'BACKLINE', hp: 220, blow: 42, every: 1.3, aim: 0.18, fly: 26 },
+  ASSASSIN: { range: 2.2, near: 0, speed: 4.5, move: 'FLANK', pick: 'BACKLINE', hp: 220, blow: 42, every: 1.3, aim: 0.18, fly: 26 },
   REPAIR: { range: 5.5, near: 3.2, speed: 2.3, move: 'SUPPORT', pick: 'NEAREST', hp: 260, blow: -28, every: 0.9, aim: 0, fly: 0 },
   VORTEX: { range: 7.2, near: 3.8, speed: 2.1, move: 'KITE', pick: 'DENSEST', hp: 300, blow: 24, every: 3.6, aim: 0.45, fly: 15 },
   EMP: { range: 7.6, near: 4, speed: 2.1, move: 'KITE', pick: 'DENSEST', hp: 290, blow: 22, every: 3.2, aim: 0.45, fly: 19 },
@@ -54,6 +55,11 @@ const FIELD_VS: Partial<Record<ShipType, Partial<Record<ShipArmourClass, number>
   HUNTER: { LIGHT: 2 },
   LANCER: { HEAVY: 2, LIGHT: 0.65 },
 };
+/** The least reach any ship has, hull to hull (owner 2026-12-07: "en yakın menzilde bile dip dibe girmesin"): even a brawler
+ * fights from a little way off, so two ships never sit nose to nose. */
+export const MIN_REACH = 2;
+/** Foes' hulls keep this much open space between them: the field never shows two ships fused (owner 2026-12-07). */
+const STANDOFF = MIN_REACH * 0.6;
 const LEVEL_STEP = 0.08;
 const levelMult = (level: number): number => 1 + LEVEL_STEP * (Math.max(1, level) - 1);
 /** A Guardian covers the ships of its side this close to it, hull to hull. */
@@ -213,21 +219,21 @@ function lay(fleet: readonly FleetShip[], formation: Formation, spread: number):
 
 const RING: readonly (readonly [number, number])[] = [[0, 0], [0.9, 0], [-0.9, 0], [0.45, 0.8], [-0.45, 0.8]];
 
-function lineUp(state: FieldState, team: SiegeTeam, fleet: readonly FleetShip[], places: readonly FieldPlace[]): void {
+function lineUp(state: FieldState, team: SiegeTeam, fleet: readonly FleetShip[], places: readonly FieldPlace[], boosts: SiegeBoosts = {}): void {
   fleet.forEach((f, fleetIdx) => {
     const p = places[fleetIdx]!;
     const role = FIELD_ROLE[f.ship];
     const mult = levelMult(f.level);
     // Wounds cross the phases as a share of the hull (notebook §9.1 K1): the fleet's `hpLost` is in the siege's numbers.
     const share = Math.min(1, Math.max(0, f.hpLost / shipLevelStats(f.ship, f.level).hp));
-    const maxHp = role.hp * mult;
+    const maxHp = raisedHp(role.hp * mult, boosts.shipHp);
     const bodies = bodiesOf(f.ship);
     const toward = team === 'ATTACK' ? -1 : 1;
     for (let b = 0; b < bodies; b++) {
       const [ox, oy] = bodies > 1 ? RING[b]! : [0, 0];
       const idx = state.ships.length;
       const attackTicks = Math.max(1, Math.round(role.every * MEYDAN.tickRate));
-      const blow = role.blow * mult;
+      const blow = raisedBy(role.blow * mult, role.blow > 0 ? boosts.shipDmg : undefined);
       state.ships.push({
         idx, team, ship: f.ship, level: f.level, fleetIdx,
         x: p.x + ox, y: p.y - toward * oy, vx: 0, vy: 0, face: toward > 0 ? Math.PI / 2 : -Math.PI / 2,
@@ -247,12 +253,14 @@ export function createField(input: {
   seed: number;
   attack: { fleet: readonly FleetShip[]; places: readonly FieldPlace[] };
   defence: { fleet: readonly FleetShip[]; formation: Formation };
+  /** The raiding fleet's tree boosts (ship damage and hull). */
+  boosts?: SiegeBoosts;
 }): FieldState {
   const state: FieldState = {
     seed: input.seed, tick: 0, ships: [], shells: [], bolts: [], wells: [], zones: [], capsulesUsed: {}, events: [], finished: false, winner: null,
     marching: { ATTACK: true, DEFENSE: true },
   };
-  lineUp(state, 'ATTACK', input.attack.fleet, input.attack.places);
+  lineUp(state, 'ATTACK', input.attack.fleet, input.attack.places, input.boosts);
   lineUp(state, 'DEFENSE', input.defence.fleet, formationPlaces(input.defence.fleet, input.defence.formation, 'DEFENSE'));
   settle(state);
   return state;
@@ -502,7 +510,7 @@ function steer(state: FieldState, u: FieldShip, goal: { x: number; y: number; ho
  * Hulls make room: every pair that overlaps moves apart, the lighter more (mass = hull area; one holding to fire
  * weighs triple, so a firing line is not shoved off its aim), two passes, inside the field.
  */
-const CELL = 3;
+const CELL = 4;
 function settle(state: FieldState): void {
   const cols = Math.ceil(MEYDAN.width / CELL) + 1, rows = Math.ceil(MEYDAN.depth / CELL) + 1;
   for (let pass = 0; pass < 3; pass++) {
@@ -517,14 +525,17 @@ function settle(state: FieldState): void {
         for (let j = head[y * cols + x]!; j >= 0; j = next[j]!) {
           if (j <= a.idx) continue;
           const b = state.ships[j]!;
-          const room = a.radius + b.radius;
+          const room = a.radius + b.radius + (a.team === b.team ? 0 : STANDOFF);
           let dx = b.x - a.x, dy = b.y - a.y;
           let d = Math.hypot(dx, dy);
           if (d >= room) continue;
           if (d < 1e-6) { const ang = chance(state.seed, a.idx * 131 + j, pass) * 2 * Math.PI; dx = Math.cos(ang); dy = Math.sin(ang); d = 1; }
           const over = room - Math.min(d, room);
-          const ma = a.radius * a.radius * (Math.hypot(a.vx, a.vy) < 0.2 ? 3 : 1);
-          const mb = b.radius * b.radius * (Math.hypot(b.vx, b.vy) < 0.2 ? 3 : 1);
+          // Between foes the one that came on gives way: a ship holding its ground is not shoved by a chaser.
+          const still = (u: FieldShip): boolean => u.vx * u.vx + u.vy * u.vy < 0.04;
+          const firm = a.team === b.team ? 3 : 1000;
+          const ma = a.radius * a.radius * (still(a) ? firm : 1);
+          const mb = b.radius * b.radius * (still(b) ? firm : 1);
           const nx = dx / d, ny = dy / d;
           a.x -= nx * over * (mb / (ma + mb)); a.y -= ny * over * (mb / (ma + mb));
           b.x += nx * over * (ma / (ma + mb)); b.y += ny * over * (ma / (ma + mb));

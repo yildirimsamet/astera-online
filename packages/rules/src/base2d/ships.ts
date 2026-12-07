@@ -95,11 +95,12 @@ function spec(t: ShipType): ShipSpec {
 }
 
 /**
- * How wide each ship is drawn and how much room it takes in a battle, in tiles (owner 2026-12-06: a ship must not be
+ * How wide each ship is drawn and how much room it takes in a battle, in tiles (owner 2026-12-07: sizes close to one
+ * another, a little bigger or smaller; owner 2026-12-06: a ship must not be
  * bigger than its reach; buildings are 3 tiles). A Swarm's figure is one drone.
  */
 export const SHIP_SIZE: Readonly<Record<ShipType, number>> = {
-  SWARM: 1.05, HUNTER: 1.8, SNIPER: 1.9, ASSASSIN: 1.9, LANCER: 2.1, BOMBER: 2.2, REPAIR: 2.3, VORTEX: 2.4, EMP: 2.4, GUARDIAN: 2.5, SHIELD: 2.7,
+  SWARM: 1.45, HUNTER: 1.8, SNIPER: 1.85, ASSASSIN: 1.85, LANCER: 1.95, BOMBER: 2, REPAIR: 2, VORTEX: 2.05, EMP: 2.05, GUARDIAN: 2.15, SHIELD: 2.3,
 };
 
 export const SHIPS: Readonly<Record<ShipType, ShipSpec>> = {

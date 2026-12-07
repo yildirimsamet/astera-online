@@ -236,3 +236,19 @@ Bombacı mermisi motorda 1 sn, ekranda 0,26 sn'de patlıyor; 11 gemiden 10'u ate
   Nişancı yakına gelen Suikastçı/Sürü'ye döner ve kaçar, Muhafız aurası boşlukla ölçülür.
 - K5 Sunum: Nişancı/Mızrakçı nişan çizgisi (ince, takım rengi), Bombacı düşüş halkası (uçuş boyunca), büyük vuruş/şifa sayısı, meydan
   güç çubuğu yalnız filolar. Kenar çizgisi KALIN YAPILMAZ (owner 12-06 ince/sönük istedi; agy kalınlaştırmayı önerdi, reddedildi).
+
+## 10. Owner listesi 2026-12-07 akşam — kuyruk (küçükten büyüğe)
+
+Agent (A1, sonnet; brief `scratchpad/brief-A1.md`): kartlarda "seçilebilir" rozeti · gemiye dokununca seçim (gölgeye değil;
+gövde yüksekliğinde dokunma noktası) · kapsül yanında dalgalanan klan bayrağı (klanı varsa) · kapsüle akan kaynak görünür olsun.
+
+Ben (sırayla):
+1. C Gemi boyları birbirine yakın (hafif büyük / hafif küçük).
+2. D En yakın menzil bile dip dibe değil: tüm gemiler için alt sınır boşluk (MIN_GAP).
+3. E Ateş: uzun ışın yok; namludan çıkıp giden mermi/atım.
+4. I Seçim belli olsun: hangi gemi seçili + seçme mekaniği keşfedilsin.
+5. H Hedef bina: kare/nişangah/oklar yerine binanın silüet kenarı + zemini kırmızı, tepesinde küçük saldırı ikonu.
+6. A Kopma/yenileme sonrası savaşa geri bağlanamama; iptal sonrası filo eve dönene dek galakside/üste görünmüyor.
+7. K EN BÜYÜK: filo-filo yetenekleri. Her gemiye gözle görülür bir görev ve somut karşılık (alay, keskin nişancı, kanat,
+   toplu vuruş, şifa, toplama/savurma); "X'e çok vurur" tipi görünmez çarpanlar yerine görünen mekanikler. Lab yeniden incelenir,
+   iyi çözmüş oyunlar araştırılır (owner: CoC şart değil).

@@ -37,8 +37,11 @@ function blob(seed: number): SiegeState {
 describe('one size table', () => {
   it('every ship has a size, a Swarm drone the smallest, a Shield the largest, none above a building (3 tiles)', () => {
     for (const ship of SHIP_TYPES) expect(SHIP_SIZE[ship], ship).toBeGreaterThan(0);
-    expect(SHIP_SIZE.SWARM).toBe(1.05);
-    expect(SHIP_SIZE.SHIELD).toBe(2.7);
+    // Owner 2026-12-07: "boyutları birbirinden çok farklı olmasın; hafif büyük, hafif küçük".
+    const sizes = SHIP_TYPES.map((s) => SHIP_SIZE[s]);
+    expect(Math.max(...sizes) / Math.min(...sizes)).toBeLessThanOrEqual(1.6);
+    const hulls = SHIP_TYPES.filter((s) => s !== 'SWARM').map((s) => SHIP_SIZE[s]);
+    expect(Math.max(...hulls) / Math.min(...hulls)).toBeLessThanOrEqual(1.3);
     expect(Math.min(...SHIP_TYPES.map((s) => SHIP_SIZE[s]))).toBe(SHIP_SIZE.SWARM);
     expect(Math.max(...SHIP_TYPES.map((s) => SHIP_SIZE[s]))).toBe(SHIP_SIZE.SHIELD);
   });

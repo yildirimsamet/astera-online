@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { shipMaxHp } from '../src/base2d/army.js';
 import type { ShipType } from '../src/base2d/ships.js';
 import {
-  MEYDAN, createField, fieldOutcome, formationPlaces, stepField,
+  FIELD_ROLE, MEYDAN, MIN_REACH, createField, fieldOutcome, formationPlaces, stepField,
   type FieldShip, type FieldState, type FleetShip, type Formation,
 } from '../src/siege2d/index.js';
 
@@ -73,6 +73,24 @@ describe('the field has its own numbers: what a ship looks like is what it does 
     expect(u.hp / u.maxHp).toBeCloseTo(0.5, 6);
     u.hp = u.maxHp / 4;
     expect(fieldOutcome(s, 'ATTACK')[0]!.hpLost).toBeCloseTo(shipMaxHp('SNIPER', 3) * 0.75, 6);
+  });
+});
+
+describe('no ship fights nose to nose (owner 2026-12-07: "en yakın menzilde bile dip dibe girmesin")', () => {
+  it('no ship reaches shorter than the least reach, two tiles hull to hull', () => {
+    expect(MIN_REACH).toBeGreaterThanOrEqual(2);
+    for (const ship of ALL) expect(FIELD_ROLE[ship].range, ship).toBeGreaterThanOrEqual(MIN_REACH);
+  });
+  it('a close ship takes its aim from a little way off, not from against the hull', () => {
+    const s = field(MIXED, MIXED);
+    const gaps: number[] = [];
+    while (!s.finished && s.tick < MEYDAN.tickRate * 60) {
+      stepField(s);
+      for (const e of s.events) if (e.kind === 'AIM' && CLOSE.includes(s.ships[e.by]!.ship)) gaps.push(gap(s.ships[e.by]!, s.ships[e.to]!));
+    }
+    gaps.sort((x, y) => x - y);
+    expect(gaps.length).toBeGreaterThan(20);
+    expect(gaps[Math.floor(gaps.length * 0.1)]!).toBeGreaterThanOrEqual(MIN_REACH * 0.55);
   });
 });
 

@@ -138,8 +138,9 @@ export async function finishRaid(db: Db, accountId: string, raidId: string, inpu
 /**
  * The battle rules this server fights with; a replay saved under another cannot be re-fought (plan §4.3-8).
  * v2.3: ships fly straight along their paths (2026-12-05). v3.0: the field, then the siege (meydan plan 2026-12-06).
+ * v3.1: the field's own numbers, aimed and flying shots, ship sizes close together, least reach (2026-12-07).
  */
-export const V2_ENGINE_VERSION = 'v3.0';
+export const V2_ENGINE_VERSION = 'v3.1';
 
 export interface ReplayView {
   engineVersion: string;

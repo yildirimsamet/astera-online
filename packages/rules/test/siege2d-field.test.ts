@@ -159,7 +159,7 @@ describe('a long field (owner 2026-12-06: after 40 s everyone charges; no time l
     const s = field(fleetOf({ SNIPER: 1 }), fleetOf({ SWARM: 1 }), 'STANDARD', 'STANDARD', 2);
     s.tick = atSecond * 30;
     const sniper = s.ships.find((u) => u.ship === 'SNIPER')!;
-    for (const d of s.ships.filter((u) => u.ship === 'SWARM')) { d.x = sniper.x + (d.x - 20) * 0.9; d.y = sniper.y - 2.6; }
+    for (const d of s.ships.filter((u) => u.ship === 'SWARM')) { d.x = sniper.x + (d.x - 20) * 0.9; d.y = sniper.y - 3.2; } // Outside the foes' standoff (owner 2026-12-07), inside its near.
     return { s, sniperY: sniper.y };
   }
   it('before 40 s a sniper backs off a foe too close; after, it holds and fires', () => {

@@ -9,10 +9,10 @@ import { SIEGE_SCENARIOS } from './fixtures/siegeScenarios.js';
  * (`node tools/combat2d-cross-engine.mjs`). Re-pin only for an intended rule change.
  */
 const GOLDEN: Record<string, string> = {
-  km5Mixed: '44da7488@3410 100% 3★',
-  specialsRaid: '0f55bb94@1716 100% 3★',
-  capsulesRaid: '6541e1eb@1763 25% 0★',
-  g9SynergyRaid: 'ee4f53d6@1723 100% 3★',
+  km5Mixed: '20564d0c@5400 96% 2★',
+  specialsRaid: '5fa9c830@1480 100% 3★',
+  capsulesRaid: 'f86f2108@4353 45% 1★',
+  g9SynergyRaid: '3cca8dd6@2359 100% 3★',
 };
 
 describe('siege2d golden sieges', () => {

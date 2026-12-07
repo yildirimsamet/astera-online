@@ -89,7 +89,7 @@ describe('v2 live raid: the plan (owner 2026-12-07: touch the field, then line t
     const k = placeAt(s, 10, FRONT + 3)!;
     const a = s.places[0]!, b = s.places[k]!;
     expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(2 * 1.7);
-    expect(Math.hypot(b.x - 10, b.y - (FRONT + 3))).toBeLessThanOrEqual(4);
+    expect(Math.hypot(b.x - 10, b.y - (FRONT + 3))).toBeLessThanOrEqual(4.25); // Close by: the free-spot search steps 0.25 tiles.
     expect(placeAt(s, 20, 5)).toBeNull();
     for (const p of s.places) if (p) expect(inDeployZone('ATTACK', p.x, p.y)).toBe(true);
     placeAt(s, 30, FRONT + 3); placeAt(s, 34, FRONT + 3); placeAt(s, 38, FRONT + 3);
