@@ -5,6 +5,12 @@ Durum: **uygulanıyor** (Claude bizzat yapıyor; owner: "Subagent beceremiyorsa 
 ekranında gemiler hâlâ ortada birbirinin içinde savaşıyor (resim 85). Bu belge onun yerini alır; F4 (Kalkan taunt) ve
 F5 (Hedef İşareti) buraya katıldı.
 
+**İlham kaynakları (owner 2026-12-08, kalıcı kural):** "Savaş simülasyonumuzda mekaniklerimizde örnek/ilham alacağımız oyunlar
+-> "Starsector, Gratuitous Space Battles, Starsector" geliştirme yaptıkca, bazı konularda takıldıkça veya var olan yapının
+üstüne koymaya devam ettikçe bu oyunlarıda incelemeyi ne yapmışlar, nasıl yapmışlar örnek ve ilham almayı unutmamalıyız.
+(kendi oyunumuza uyacak, uydurabilecegimiz şeyleri tabiki)". Her K/X adımında ve her takılmada önce bu iki oyuna bakılır,
+bulunan fikir §11.5'e not edilir, uyan alınır.
+
 ## 1. Neden lab eğlenceli, bizimki değil (ölçüm + kod okuma)
 
 Lab: `blindspace-combat-v4/apps/web/src/combat-lab` (engine.ts 2.866 satır, types.ts). Bizim: `packages/rules/src/siege2d`.
@@ -412,3 +418,54 @@ probu) `astera-agy/R2-probes/` altında (worktree'den çıkarıldı). Her bulgu 
   Teslimiyete bedel koymak risk/ödül kararıdır, owner'a sorulacak.
 - P19 "meydanda tohum etkisiz": deterministik savaş istenen şey; rastgelelik eklenmez (yanlılık F9'da çözülür).
 - Seviye ölçeği (meydan +%8/seviye, kuşatma CoC tabloları) dengedir; owner "dengeyi şimdilik boşver" dedi, denge geçişine bırakıldı.
+
+## 14. Yol haritası 2026-12-08: teslim cezası (Q), rakip formasyonu (V) ve eldeki işler
+
+Owner 2026-12-08: "Oyuncular gerçekten savaşı kaçırdığında değil ama savaşı başlatıp hemen teslim olursa, evet ceza verelim:
+Geri dönüş yakıtını zaten hiç bir şekilde iade etmemeliyiz. Hemen teslim olanlarada: 1 saat savaşamama cooldown'ı verelim
+(filo komutana kızdı gibi bir şey uyduralım), eksi kupa verelim ve o saldırdıgı kişeye ise 4 saat saldıramasın. Şimdi elinde
+olan tasklarla birlikte bu yeni düzenlemeleri: düzgün, temiz, detaylı ve dikkatlice planla ve başla. Ek istegim: rakibin
+formasyonunun görülmesini istiyorum. İlk aşamada bir alan seçince rakibin formasyonu görünsün. Böylece saldıran oyuncu taktik
+yapabilme keyfini, zevkini, ayrıcalıgını yaşasın."
+
+### 14.1 Q: erken teslim cezası
+Bugün: "Savaşı bitir" `finish(endTick)` gönderir; 0 yıldız → saldıran `trophyOffer.loss` kaybeder, savunan kazanır. Yakıt
+fırlatmada gidiş-dönüş alınır; dönüş görevi `fuelPaid: 0`, iade yolu yok (abort/expire/teslim dahil).
+- Q1 "Hemen" = oyuncunun kendisi bitirdi (`endTick` var) ve savaş saati 30 sn'den az (`EARLY_QUIT_TICKS = 900`). Savaş kendiliğinden
+  bitti (filo öldü, süre doldu), bağlantı koptu (SILENCE/TTL, `endTick` yok), yörünge süresi doldu ya da keşifte geri çekildi →
+  ceza yok ("gerçekten kaçırdığında değil").
+- Q2 Ceza: (a) saldıran normal yenilgi kupasını kaybeder (`offer.loss`), **savunan kupa kazanmaz** (arkadaşla kupa besleme
+  yolu kapanır; karar Claude, gerekçe bu); (b) 1 saat hiçbir yere saldırı yok: "Filon kırgın"; (c) aynı oyuncuya 4 saat saldırı
+  yok. Tarafsız üste (korsan) yalnız (b) işler, kişi yok. Yakıt iadesi zaten yok; testle kilitlenir.
+- Q3 Kayıt: `result.quit = true` + `resolvedAt`. Engeller sorgudan okunur (yeni sütun, migration yok): saldıranın son 1 saatteki
+  `quit` baskını → `FLEET_UPSET {until}`; bu savunana son 4 saatteki → `TARGET_QUIT {until}`. `assertBaseRaid` içinde.
+- Q4 Arayüz: "Savaşı bitir" onayı ilk 30 sn'de bedeli yazar (kupa, 1 sa, 4 sa); sonra eski onay. Galakside saldırı düğmesi kapalı
+  ve kalan süreyi söyler (`BaseView.quitUntil`, `quitBans[{planetId, until}]`). Sonuç kartında ceza satırı. 6 dil.
+- Q5 Yanlış teslim olmaz: ara kayıt (checkpoint) hatası bugün `finish()` → teslim gönderiyor. Ağ hatasında savaş sürer, kutu
+  onaylanınca boşalır (R2 S5a); 409'da sonuç okunur, `endTick` gönderilmez. Sonuç okuma tek baskın uç noktasından (S5b).
+- Testler (önce yazılır): rules `isEarlyQuit` sınırları (899/900/null); server: erken teslim → quit, kupalar (saldıran −loss,
+  savunan 0), 1 sa içinde başka hedefe ret + 1 sa sonra kabul, aynı hedefe 4 sa ret + sonra kabul, 30 sn sonrası teslim cezasız,
+  SILENCE çözümü cezasız, tarafsız üste yalnız 1 sa, yakıt iadesi yok; web: onay metni 30 sn öncesi/sonrası, galaksi düğmesi,
+  checkpoint hatası teslim göndermez.
+
+### 14.2 V: alan seçince rakip formasyonu görünür
+Bugün savunan filo ve formasyonu yalnız `commit` cevabında (`beginBattle`) gelir; keşifte görünmez. Snapshot keşifte zaten
+alınıyor (`scoutRaid`: garnizon + formasyon).
+- V1 `ScoutView.base.defence = { ships: {ship, level}[], formation }` (snapshot'tan; oyuncu ve tarafsız üs).
+- V2 Alan seçilince (SIDE adımı, `chooseSide`) ve dizilişte (FORM) savunan gemiler savaşın başlayacağı yerlerde durur: önizleme
+  alanı `createField` ile **gerçek başlangıç** konumlarından kurulur (savaşla birebir), bir kez kurulur, her karede değil (R2 küçük).
+- V3 Okunurluk: düşman rengi, sınıf simgesi kartlardaki gibi; dokunulan düşman gemisinin adı/rolü (K10 ile aynı dil).
+- Testler: server keşif cevabında savunma filosu ve formasyonu; web: SIDE seçimiyle düşman sprite'ları formasyon yerlerinde,
+  savaş başlayınca aynı yerlerden başlar.
+
+### 14.3 Sıra (bağımlılık + önem; owner: küçük/az önemli → agent, önemli → Claude)
+1. Q + Q5 + R2 S1/S2/S5 (aynı dosyalar: `siege.ts`, `raids.ts`, `liveRaid.ts`, `LiveRaidScreen.tsx`). Claude.
+2. V. Claude.
+3. A: kopma/yenileme sonrası savaşa dönüş (SCOUTING/ACTIVE devam ucu, istemci hızlı ileri sarma) + iptalden sonra filonun
+   galakside/üste görünmemesi. Claude.
+4. R2-F1…F10 motor düzeltmeleri + S3 + S4 sürüm. Claude.
+5. K3…K10 + X1…X9 (Starsector/GSB'ye her adımda bakılır). Claude.
+6. D1 çapraz motor determinizm testi. Claude.
+- Paralel: sonnet agent A2 kapsül ganimeti + klan bayrağı (ayrı dosyalar). R2 küçük görünüm/kural kusurları (§13.3 "küçük") V ve
+  X dosyalarıyla çakışmadığında agent'a.
+- Araştırma ağacı kodundaki P2 (`HULL_PLATE` çökmesi) ve P3 o işin sahibine; birleşmeden önce kapanmalı.
