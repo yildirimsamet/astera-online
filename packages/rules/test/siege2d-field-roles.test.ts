@@ -40,7 +40,7 @@ describe('K1 the Shield stops the shots that cross its front (owner 2026-12-07: 
         if (e.kind === 'HIT' && e.by === sniper!.idx) hits.set(e.to, (hits.get(e.to) ?? 0) + 1);
       }
     }
-    expect(hits.get(shield!.idx) ?? 0).toBeGreaterThan(0);
+    expect(shield!.barrier).toBeLessThan(shield!.barrierMax); // It lands on the barrier (K1b), not on the hull.
     expect(hits.get(mark!.idx) ?? 0).toBe(0);
     expect(blocks).toContain(shield!.idx);
   });
@@ -57,5 +57,53 @@ describe('K1 the Shield stops the shots that cross its front (owner 2026-12-07: 
     put(mark!, X, 8); put(shield!, X + 5, 12); put(sniper!, X, 22);
     sniper!.pick = 'BACKLINE';
     expect(hitsOn(s, 8).get(mark!.idx) ?? 0).toBeGreaterThan(0);
+  });
+});
+
+describe('K1b the Shield barrier holds, breaks under focused fire, and comes back (Starsector overload; notebook §11.5)', () => {
+  it('a shot on the front of the barrier wears the barrier, not the hull', () => {
+    const { s, a: [sniper], d: [shield] } = stage(['SNIPER'], ['SHIELD']);
+    put(shield!, X, 12); put(sniper!, X, 22);
+    const hull = shield!.hp, barrier = shield!.barrier;
+    expect(barrier).toBeGreaterThan(0);
+    hitsOn(s, 4);
+    expect(shield!.hp).toBe(hull);
+    expect(shield!.barrier).toBeLessThan(barrier);
+  });
+  it('a shot from behind goes to the hull', () => {
+    const { s, a: [sniper, drone], d: [shield] } = stage(['SNIPER', 'SWARM'], ['SHIELD']);
+    put(drone!, X, 4); put(shield!, X, 8); put(sniper!, X, 20);
+    s.ships.filter((u) => u.team === 'ATTACK' && u.ship === 'SWARM').forEach((u, i) => { put(u, X + (i % 3) * 0.3, 4 + Math.floor(i / 3) * 0.3); u.hitDamage = 0; });
+    shield!.target = drone!.idx;
+    const hull = shield!.hp;
+    hitsOn(s, 4);
+    expect(shield!.hp).toBeLessThan(hull);
+  });
+  it('worn through, it breaks: for a while shots pass to the ship behind; then it comes back at half', () => {
+    const { s, a: [sniper], d: [shield, mark] } = stage(['SNIPER'], ['SHIELD', 'SNIPER']);
+    put(mark!, X, 8); put(shield!, X, 12); put(sniper!, X, 22);
+    sniper!.pick = 'BACKLINE';
+    shield!.barrier = 1;
+    const seen: string[] = [];
+    let markHit = -1, raisedAt = -1, brokeAt = -1;
+    for (let t = 0; t < 12 * MEYDAN.tickRate; t++) {
+      stepField(s);
+      for (const e of s.events) {
+        if (e.kind === 'OVERLOAD' && e.to === shield!.idx) { seen.push('OVERLOAD'); brokeAt = s.tick; }
+        if (e.kind === 'RAISE' && e.to === shield!.idx) { seen.push('RAISE'); raisedAt = s.tick; }
+        if (e.kind === 'HIT' && e.to === mark!.idx && markHit < 0) markHit = s.tick;
+      }
+    }
+    expect(seen.slice(0, 2)).toEqual(['OVERLOAD', 'RAISE']);
+    expect(markHit).toBeGreaterThan(brokeAt);
+    expect(markHit).toBeLessThan(raisedAt);
+    expect(raisedAt - brokeAt).toBeGreaterThanOrEqual(3 * MEYDAN.tickRate);
+  });
+  it('unhurt for a while, it mends itself', () => {
+    const { s, a: [far], d: [shield] } = stage(['SNIPER'], ['SHIELD']);
+    put(far!, X, 45); put(shield!, X, 2); // Out of reach of each other: the field goes on, nobody fires.
+    shield!.barrier = shield!.barrierMax * 0.2;
+    for (let t = 0; t < 6 * MEYDAN.tickRate; t++) stepField(s);
+    expect(shield!.barrier).toBeGreaterThan(shield!.barrierMax * 0.6);
   });
 });

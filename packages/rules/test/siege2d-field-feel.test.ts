@@ -96,7 +96,7 @@ describe('no ship fights nose to nose (owner 2026-12-07: "en yakın menzilde bil
 
 describe('a shot you can see coming: aimed, then flying (owner 2026-12-07)', () => {
   it('a Sniper aims for a beat before it fires, and its shot lands a moment later', () => {
-    const { s, a } = duel('SNIPER', 'SHIELD', 9);
+    const { s, a } = duel('SNIPER', 'GUARDIAN', 9); // Not a Shield: its barrier takes shots without a HIT (K1b).
     let aimAt = -1, shotAt = -1, hitAt = -1;
     while (hitAt < 0 && seconds(s) < 10) {
       stepField(s);
@@ -111,7 +111,7 @@ describe('a shot you can see coming: aimed, then flying (owner 2026-12-07)', () 
     expect(hitAt - shotAt).toBeGreaterThanOrEqual(0.2 * MEYDAN.tickRate);
   });
   it('the SHOT says how long it flies, and the HIT comes then', () => {
-    const { s, a } = duel('LANCER', 'SHIELD', 8);
+    const { s, a } = duel('LANCER', 'GUARDIAN', 8); // Not a Shield (K1b).
     let flight = -1, shotAt = -1, hitAt = -1;
     while (hitAt < 0 && seconds(s) < 10) {
       stepField(s);
@@ -223,6 +223,7 @@ describe('the fight has a shape: lines meet, tanks take it, each keeps its band 
       const s = field(fleetOf({ LANCER: 1 }), fleetOf(withGuardian ? { SHIELD: 1, GUARDIAN: 1 } : { SHIELD: 1 }), 1);
       const lancer = s.ships.find((u) => u.ship === 'LANCER')!, shield = s.ships.find((u) => u.ship === 'SHIELD')!;
       shield.x = lancer.x = MEYDAN.width / 2; shield.y = 10; lancer.y = 10 + shield.radius + lancer.radius + 8;
+      shield.barrier = shield.barrierMax = 0; // The hull's cover is measured here, not the barrier (K1b).
       const g = s.ships.find((u) => u.ship === 'GUARDIAN');
       if (g) { g.x = shield.x - shield.radius - g.radius - 0.4; g.y = 8; }
       while (seconds(s) < 10) {

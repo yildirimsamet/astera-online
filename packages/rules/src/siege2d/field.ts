@@ -96,6 +96,8 @@ export interface FieldShip {
   jammed: number;
   /** Ticks of its aim still to go (0: not aiming), and at whom; and its aim and its shot's speed by kind. */
   aiming: number; aimAt: number; aimTicks: number; fly: number;
+  /** A Shield's front barrier (K1b): what it holds, its most, ticks it stays broken, ticks since it was last struck. */
+  barrier: number; barrierMax: number; down: number; calm: number;
 }
 export interface FieldShell { x: number; y: number; fromX: number; fromY: number; land: number; damage: number; team: SiegeTeam; by: number }
 /** A shot on its way: it follows its mark and lands at `land` (nothing if the mark is gone by then). */
@@ -110,6 +112,9 @@ export type FieldEvent =
   | { kind: 'SHOT'; by: number; to: number; flight: number }
   /** A Shield took on its front a shot meant for a ship behind it (`by` shot, `to` the Shield, `meant` its mark). */
   | { kind: 'BLOCK'; by: number; to: number; meant: number; flight: number }
+  /** A Shield's barrier was worn through and is down (`OVERLOAD`), or is woven again (`RAISE`). */
+  | { kind: 'OVERLOAD'; to: number }
+  | { kind: 'RAISE'; to: number }
   | { kind: 'SHELL'; by: number; x: number; y: number; flight: number }
   | { kind: 'BURST'; by: number; x: number; y: number }
   | { kind: 'WELL'; by: number; x: number; y: number }
@@ -246,6 +251,7 @@ function lineUp(state: FieldState, team: SiegeTeam, fleet: readonly FleetShip[],
         cooldown: Math.floor(chance(state.seed, idx, 7) * Math.min(attackTicks, 24)),
         target: -1, stealth: f.ship === 'ASSASSIN' ? STEALTH_TICKS : 0, struck: false, leg: 0, jammed: 0,
         aiming: 0, aimAt: -1, aimTicks: Math.round(role.aim * MEYDAN.tickRate), fly: role.fly,
+        barrier: f.ship === 'SHIELD' ? BARRIER.max * mult : 0, barrierMax: f.ship === 'SHIELD' ? BARRIER.max * mult : 0, down: 0, calm: 0,
       });
     }
   });
@@ -338,13 +344,19 @@ function ward(state: FieldState, u: FieldShip): FieldShip | undefined {
     .sort((a, b) => gapOf(u, a) - gapOf(u, b) || a.idx - b.idx)[0];
 }
 
-function hurt(state: FieldState, by: FieldShip, to: FieldShip, blow: number): void {
-  if (!to.alive) return;
+/** What a blow takes off: the counters, a jammed shooter's weakness, a Guardian's cover (on hull and barrier alike). */
+function blowOn(state: FieldState, by: FieldShip, to: FieldShip, blow: number): number {
   let amount = blow * (FIELD_VS[by.ship]?.[SHIPS[to.ship].armourClass] ?? 1);
   if (by.jammed > 0) amount *= PULSE.damage;
   if (to.ship !== 'GUARDIAN' && state.ships.some((g) => g.alive && g.team === to.team && g.ship === 'GUARDIAN' && gapOf(g, to) <= COVER_GAP)) {
     amount *= 1 - GUARDIAN_AURA.damageReduction;
   }
+  return amount;
+}
+
+function hurt(state: FieldState, by: FieldShip, to: FieldShip, blow: number): void {
+  if (!to.alive) return;
+  const amount = blowOn(state, by, to, blow);
   to.hp -= amount;
   state.events.push({ kind: 'HIT', by: by.idx, to: to.idx, amount });
   if (to.hp <= 0) { to.hp = 0; to.alive = false; state.events.push({ kind: 'DOWN', to: to.idx }); }
@@ -365,7 +377,21 @@ function aim(state: FieldState, u: FieldShip, mark: FieldShip): void {
 /** A Shield's front: shots from this wide a cone round where it faces (cos of 100°, so 200° in all) meet its barrier. */
 const FRONT_COS = -0.1736;
 /** How far off the line of a shot a Shield's barrier still reaches past its hull. */
-const BARRIER = 0.5;
+const BARRIER_REACH = 0.5;
+/**
+ * K1b (notebook §11.5, after Starsector's overload): the barrier holds `max` (level 1); worn through it breaks and is down
+ * `downSeconds`, then comes back at `raised` of its most; unstruck for `calmSeconds` it mends `mendPerSecond`.
+ */
+export const BARRIER = { max: 260, downSeconds: 3.5, raised: 0.5, calmSeconds: 2, mendPerSecond: 40 } as const;
+const barrierUp = (w: FieldShip): boolean => w.barrier > 0 && w.down === 0 && w.jammed === 0;
+
+/** Whether a shot from `from` meets this Shield's front: it faces its own mark, or the foe's side. */
+function faces(state: FieldState, w: FieldShip, from: { x: number; y: number }): boolean {
+  const faced = w.target >= 0 ? state.ships[w.target] : undefined;
+  const fx = faced?.alive ? faced.x - w.x : 0, fy = faced?.alive ? faced.y - w.y : w.team === 'ATTACK' ? -1 : 1;
+  const sx = from.x - w.x, sy = from.y - w.y;
+  return fx * sx + fy * sy >= FRONT_COS * Math.sqrt((fx * fx + fy * fy) * (sx * sx + sy * sy));
+}
 
 /**
  * K1 (notebook §11; owner 2026-12-07 "önde tanklıyor"): a shot that crosses a Shield's front on its way is stopped by it.
@@ -376,16 +402,12 @@ function shieldInWay(state: FieldState, u: FieldShip, mark: FieldShip): FieldShi
   if (len2 < 1e-9) return undefined;
   let best: FieldShip | undefined, bestT = 1;
   for (const w of state.ships) {
-    if (!w.alive || w.ship !== 'SHIELD' || w.team !== mark.team || w === mark || w.jammed > 0) continue;
+    if (!w.alive || w.ship !== 'SHIELD' || w.team !== mark.team || w === mark || !barrierUp(w)) continue;
     const t = ((w.x - u.x) * lx + (w.y - u.y) * ly) / len2;
     if (t <= 0 || t >= bestT) continue;
-    const px = u.x + lx * t - w.x, py = u.y + ly * t - w.y, reach = w.radius + BARRIER;
+    const px = u.x + lx * t - w.x, py = u.y + ly * t - w.y, reach = w.radius + BARRIER_REACH;
     if (px * px + py * py > reach * reach) continue;
-    const faced = w.target >= 0 ? state.ships[w.target] : undefined;
-    const fx = faced?.alive ? faced.x - w.x : 0, fy = faced?.alive ? faced.y - w.y : w.team === 'ATTACK' ? -1 : 1;
-    const sx = u.x - w.x, sy = u.y - w.y;
-    const dot = fx * sx + fy * sy;
-    if (dot < FRONT_COS * Math.sqrt((fx * fx + fy * fy) * (sx * sx + sy * sy))) continue;
+    if (!faces(state, w, u)) continue;
     best = w; bestT = t;
   }
   return best;
@@ -405,7 +427,7 @@ function release(state: FieldState, u: FieldShip, mark: FieldShip): void {
     state.events.push({ kind: 'SHELL', by: u.idx, x: mark.x, y: mark.y, flight });
     return;
   }
-  const wall = shieldInWay(state, u, mark);
+  const wall = shieldInWay(state, u, mark) ?? (mark.ship === 'SHIELD' && barrierUp(mark) && faces(state, mark, u) ? mark : undefined);
   if (wall) {
     const stop = flightOf(u, wall);
     state.bolts.push({ by: u.idx, to: wall.idx, land: state.tick + stop, blow });
@@ -417,6 +439,25 @@ function release(state: FieldState, u: FieldShip, mark: FieldShip): void {
   state.events.push({ kind: 'SHOT', by: u.idx, to: mark.idx, flight });
 }
 
+/** A shot on a Shield's front wears its barrier, not its hull; worn through, the barrier breaks (`OVERLOAD`). */
+function wear(state: FieldState, by: FieldShip, w: FieldShip, blow: number): void {
+  w.barrier -= blowOn(state, by, w, blow);
+  w.calm = 0;
+  if (w.barrier > 0) return;
+  w.barrier = 0;
+  w.down = Math.round(BARRIER.downSeconds * MEYDAN.tickRate);
+  state.events.push({ kind: 'OVERLOAD', to: w.idx });
+}
+
+/** A broken barrier comes back after its time; an unstruck one mends. */
+function mendBarrier(state: FieldState, w: FieldShip): void {
+  if (w.down > 0) {
+    if (--w.down === 0) { w.barrier = w.barrierMax * BARRIER.raised; w.calm = 0; state.events.push({ kind: 'RAISE', to: w.idx }); }
+    return;
+  }
+  if (++w.calm >= BARRIER.calmSeconds * MEYDAN.tickRate) w.barrier = Math.min(w.barrierMax, w.barrier + BARRIER.mendPerSecond * DT);
+}
+
 /** Bolts due now land on their marks; a Vortex's opens a well there, an EMP's jams what stands round it. */
 function landBolts(state: FieldState): void {
   if (state.bolts.length === 0) return;
@@ -425,7 +466,8 @@ function landBolts(state: FieldState): void {
   for (const b of due) {
     const by = state.ships[b.by]!, to = state.ships[b.to]!;
     if (!to.alive) continue;
-    hurt(state, by, to, b.blow);
+    if (to.ship === 'SHIELD' && barrierUp(to) && faces(state, to, by)) wear(state, by, to, b.blow);
+    else hurt(state, by, to, b.blow);
     if (by.ship === 'VORTEX') {
       state.wells.push({ x: to.x, y: to.y, until: state.tick + WELL.ticks, team: by.team });
       state.events.push({ kind: 'WELL', by: by.idx, x: to.x, y: to.y });
@@ -671,6 +713,7 @@ export function stepField(state: FieldState): void {
     if (u.cooldown > 0) u.cooldown--;
     if (u.jammed > 0) u.jammed--;
     if (u.stealth > 0) u.stealth--;
+    if (u.barrierMax > 0) mendBarrier(state, u);
     // Aiming, it keeps its mark; it lets go if the mark dies, hides or gets out of reach.
     if (u.move !== 'SUPPORT' && u.aiming === 0) u.target = choose(state, u);
     const goal = goalOf(state, u);
