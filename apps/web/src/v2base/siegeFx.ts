@@ -266,7 +266,8 @@ function flown(motes: Mote[], b: readonly [number, number], flight: number | und
   const going = (m: Mote): boolean => !at(m) && m.to[0] === b[0] && m.to[1] === b[1];
   const impacts = motes.filter(at);
   const first = impacts.length > 0 ? Math.min(...impacts.map((m) => m.delay)) : 0;
-  // A beam laid from gun to mark is not drawn on the field (owner 2026-12-07: "uzun bir ışın değil, mermi gibi").
+  // No cheap line laid from gun to mark on the field (owner 2026-12-07: "hedefe kadar uzayan uzun bir ışın gibi değil. Çıkıp giden
+  // ışınlar gibi olmalı"); a beam that leaves the gun and travels is fine.
   const out = motes.filter((m) => !(going(m) && m.reach === 'BEAM')).map((m): Mote => {
     if (at(m)) return { ...m, delay: flight + m.delay - first };
     if (!going(m)) return m;
@@ -283,8 +284,8 @@ function flown(motes: Mote[], b: readonly [number, number], flight: number | und
 /**
  * The aim before a heavy shot (owner 2026-12-07; VFX brief). What happens: a long gun locks on — four brackets close
  * in on its mark; a Bomber's shell is marked where it will fall. Assets: `LOCK` (Synty Military Combat HUD
- * `crosshair-01`) and the ground `RING` (`circlewave02`). No line from gun to mark: on the field nothing looks like a
- * beam. Why: the threat is seen before it lands, so a player sees who is targeted; the quick guns aim too briefly to draw.
+ * `crosshair-01`) and the ground `RING` (`circlewave02`). The lock sits on the mark, so no line crosses the fight. Why: the
+ * threat is seen before it lands, so a player sees who is targeted; the quick guns aim too briefly to draw.
  */
 function aimOf(ship: ShipType, a: At, b: At, aim: number, color: string): Mote[] {
   if (aim <= 0) return [];

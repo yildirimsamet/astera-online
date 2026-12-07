@@ -245,7 +245,9 @@ gövde yüksekliğinde dokunma noktası) · kapsül yanında dalgalanan klan bay
 Ben (sırayla):
 1. C Gemi boyları birbirine yakın (hafif büyük / hafif küçük).
 2. D En yakın menzil bile dip dibe değil: tüm gemiler için alt sınır boşluk (MIN_GAP).
-3. E Ateş: uzun ışın yok; namludan çıkıp giden mermi/atım.
+3. E Ateş (owner: "geminin ucundan çıkan ve hedefe kadar uzayan uzun bir ışın gibi değil. Çıkıp giden ışınlar gibi olmalı. (Mermi gibi
+   düşün)"; düzeltme 12-07: "ışın istemiyorum demedim… kalitesiz ucuz ışın ise evet istemem"). Işın serbest; namludan hedefe
+   uzanan ucuz çizgi değil, çıkıp giden kaliteli atım.
 4. I Seçim belli olsun: hangi gemi seçili + seçme mekaniği keşfedilsin.
 5. H Hedef bina: kare/nişangah/oklar yerine binanın silüet kenarı + zemini kırmızı, tepesinde küçük saldırı ikonu.
 6. A Kopma/yenileme sonrası savaşa geri bağlanamama; iptal sonrası filo eve dönene dek galakside/üste görünmüyor.
@@ -289,3 +291,58 @@ ayar için kalır. Karşılıklar yerleşim ve formasyonla kurulabilir olmalı (
 K1 Kalkan mermi durdurur (ön açı) · K2 Mızrakçı delici çizgi · K3 Bozucu söndürme (kalkan/kubbe/ip/gizlilik) · K4 Avcı koruma
 (peel) · K5 Suikastçı kanat + arka safa atlama + açığa çıkma görünür · K6 Muhafız kubbesi çizilir · K7 Nişancı destek avı ·
 K8 Sürü gövde engeli · K9 Formasyon karşılık tablosu (kırmızı test) yeşil · K10 rol ikonları/çubuklar/kilit çizgileri sunumu.
+
+### 11.5 Başka oyunlardan alınacak mekanikler (araştırma 2026-12-07)
+- **Starsector** (fractalsoftworks.com, starsector.wiki.gg): kalkan YÖNLÜ ve yayı ekranda görünür; kalkanın kendi dayanımı (flux) var,
+  çok yüklenince AŞIRI YÜK ile kalkan düşer ve gemi birkaç saniye savunmasız kalır (görünür kırılma) → odak ateş ödülü. Faz/gizlilik
+  gemisi saydam titreşimle çizilir; çıkarken kısa bir an savunmasızdır. EMP arkları gövdede gezinir ve silahları susturur.
+  Nokta savunma (PD) gelen füzeyi havada vurur: görünür karşılık. → Bizde: Kalkan bariyerinin dayanımı + aşırı yük kırılması (K1b),
+  Avcı'nın Bombacı mermisini havada vurması (K4b), Bozucu arkları susturulan gemide gezinsin (K3).
+- **Gratuitous Space Battles** (positech.co.uk): gemiye savaş öncesi "emir" (menzilde kal, şu tipi önceliklendir, eşlik et) verilir;
+  savaşı oyuncu izler ama sonucu emirler belirler. → Bizde ileride: kart başına basit emir (öncelik hedef). Şimdilik değil, not.
+- **TABS / Landfall** (gamedeveloper.com): birim silüeti abartılı ve tek bakışta okunur; vuruşun ağırlığı (savrulma, geri tepme)
+  izlemeyi eğlenceli yapar. → Bizde: ağır vuruş hedefi kısa iter (Mızrakçı, Bombacı patlaması), gemi yan yatar.
+- **Clash Royale** (GDC, Engblom): karşılık fiziksel ve görünür; seviye her şeyi aynı oranda büyütür, etkileşim değişmez.
+- **TFT**: suikastçı en uzak arka safa atlar; karşılığı yerleşim (kenar, kümelenme). **Mechabellum**: yerleşim kalıcı, karşılık
+  yerleşimle kurulur; karışım tek birimden üstün.
+
+## 12. Efektler ve oyuncuya sunuş (owner 2026-12-07: "Efektlerin kalitesi, oranı ve güzel anlaşılır yapılmış olması da tabiki çok
+önemli… bunu çok iyi bir şekilde sunmalıyız"; "Vuruş effectleri, hasar yeme, invis, kapsül bufflarının effectleri vs. gibi tüm var
+olan ve eklenmesi iyi olacak effectler… Oyuncuya sunuşun en kritik konusu.")
+
+Bu bölüm §11'deki her mekaniğin GÖRÜNEN yüzüdür; bir mekanik efekti ve sunumu bitmeden bitmiş sayılmaz. Her efekt: 3 satırlık VFX
+briefi (dünyada ne oluyor · kütüphaneden hangi asset · neden bu olayı anlatıyor), önce kütüphane, 350 px'te kare kare çekim, S22'de
+kare hızı. Yumuşak yuvarlak parlama ve büyüyen hale yok.
+
+### 12.1 Envanter: bugün ne var, sorun ne, hedef ne
+| Olay | Bugün | Sorun | Hedef |
+|---|---|---|---|
+| Atış (11 gemi) | Gemi başına namlu ağzı + uçan atım + isabet (`siegeFx.ts` strikeMotes); meydanda uçuş motorla eş (`flown`) | Atımlar birbirine benziyor, ucuz duruyor; hangi geminin vurduğu tipinden okunmuyor | Her geminin TEK imzası: Nişancı ince hızlı ray izi, Mızrakçı kalın şarjlı delici mızrak (ışın olabilir, ama çıkıp giden), Bombacı kavisli havan, Sürü küçük hızlı darbeler, Avcı ikiz mermi, Kalkan ağır plazma, Bozucu ark topu, Girdap çekim küresi. Hız ve iz uzunluğu rolü anlatır |
+| Nişan (telgraf) | Nişancı/Mızrakçı köşeli kilit, Bombacı düşüş halkası | Mızrakçı'nın şarjı görünmüyor | Mızrakçı namlusunda dolan şarj (çizgi değil), kilit kırmızılaşarak kapanır; Bombacı halkası düşüş anına sayar |
+| İsabet / hasar yeme | Gövdede beyaz parlama (`Hulls.tsx` flash), isabette kıvılcım; HIT/HURT için ayrı efekt yok | Ağır ve hafif vuruş aynı görünüyor | Vuruş ağırlığı: hafif = küçük kıvılcım; ağır = parça saçılması + kısa itme + gövde sarsıntısı; büyük vuruşta hasar sayısı (Sürü vuruşları sayısız) |
+| Yaralı gemi | Yok (binalarda duman/ateş var) | Kim ölmek üzere okunmuyor | Yarı canda gövdeden ince duman, çeyrekte kıvılcım ve alev; can çubuğu vurulunca görünür (var) |
+| Ölüm | `LOSS`: patlama, parçalar, düşen enkaz, yanık iz | İyi; boyuta göre ölçeklenmeli | Gövde boyuna göre; Kalkan ölümü büyük olay (sarsıntı + ses) |
+| Kalkan bariyeri | K1 altıgen yay (durdurulan atışta) | Bariyerin dayanımı yok, kırılması yok | Dayanım + aşırı yük: yay çatlar, parçalanır, 3 sn kapalı; geri gelişte yay yeniden örülür |
+| Alay (taunt) | Yer halkası (`tauntRings`) | Kimin çekildiği görünmüyor | Çekilen düşmanın kilidi Kalkan'a döner (kısa çizgi değil, hedef işareti Kalkan'ın üstünde) |
+| Gizlilik | Gizli gemide yalnız kenar atıyor; DÜŞMANIN gizli Suikastçısı da çiziliyor | Bilgi sızıyor; gizlilik "görünmez" hissettirmiyor | Kendi gizlimiz: kırılma/titreşen saydam gövde; düşmanınki: görünmez, yalnız Kalkan/Muhafız yakınında ince bozulma; açığa çıkış: ani dekloak kesiği + ilk ağır vuruş |
+| Muhafız kubbesi | Çizilmiyor | Etkisi görünmez | Kubbe zemini + vurulunca altıgen parıltı (bariyerle aynı aile, farklı renk) |
+| Tamir ipi | `HEAL`: kısa plazma + artı işaretleri | İp anlık; kim onarılıyor okunmuyor | Sürekli yeşil ip (çıkıp giden darbelerle), ucunda can dolarken artılar; ip kesilince kopma efekti |
+| Girdap | Vuruşta çekim efekti; kalıcı kuyu çizilmiyor | 2,5 sn'lik alan görünmez | Yerde dönen çekim alanı, içindeki gemiler merkeze kayar (hareket zaten motorda) |
+| Bozucu darbesi | Vuruş anında elektrik | Susturma süresi görünmez | Susturulan gemide gezinen ark + kalkan/ip/kubbe söner (K3) |
+| Kapsüller | `CapsuleZones.tsx`: Öfke kıvılcımı, Onarım artıları, Plazma yıldırımı, Bozucu bulut, Kırıcı çatlak (kuşatma + meydan alanı) | Alan görünüyor ama ETKİLENEN gemi işaretlenmiyor; atış anı (kapsülün düşüşü) zayıf | Atış: kapsülün yörüngeden düşüşü + iniş halkası; etkilenen gemide buff izi (Öfke: kırmızı-mor motor izi; Onarım: yükselen artılar; Bozucu: düşman gövdesinde paslanma) |
+| Hedef bina | Kırmızı kare + oklar | Owner: "bok gibi" | H: bina silüetinin kenarı + zemini kırmızı, tepede küçük saldırı ikonu |
+| Seçim | Gemi altında zayıf halka | Ne seçili okunmuyor | I: seçili gemi kenarı + zemin işareti belirgin, kartla eşleşen renk; ilk savaşta seçme ipucu |
+| Ganimet | Kapsüle akan parçalar (A2, agent) | İnce çubuklar ucuz | Kavisli uçan parçalar + kısa iz + iniş kıvılcımı + sayı |
+| Faz geçişi | "Kuşatma" yazısı, giriş uçuşu | Sade | Meydan bitişinde kısa kamera vuruşu, kazanan hattın uçuşu |
+| Ses | `battleSound.ts` vuruş/patlama | Nişan, blok, gizlilik, kapsül sesleri yok | Kalkan bloğu "tınk", kilit bip, dekloak fısıltısı, kapsül iniş gümbürtüsü |
+
+### 12.2 Oran (yoğunluk) kuralı
+- Aynı anda ekrandaki efekt bütçesi; öncelik: ölüm > blok/aşırı yük > ağır vuruş > kapsül > hafif vuruş. Sürü vuruşları sönük.
+- Renk disiplini: bizim ateşimiz tek soğuk ton, onlarınki tek sıcak ton; rol renkleri yalnız rol olaylarında (Tamir yeşil, Bozucu
+  mavi-beyaz ark, Girdap mor).
+- Ölçüm: her adımda 350 px kare dizisi + kısa video; "hangi gemi ne yaptı" sorusu tek bakışta cevaplanmıyorsa geçmez.
+
+### 12.3 Sıra (§11 K adımlarıyla birlikte, her mekanik efektiyle teslim edilir)
+X1 Atış imzaları + isabet ağırlığı · X2 Yaralı gemi dumanı/kıvılcımı · X3 Gizlilik (kendi/düşman/açığa çıkış) · X4 Kalkan dayanımı +
+aşırı yük kırılması (K1b) · X5 Muhafız kubbesi, Tamir ipi, Girdap kuyusu, Bozucu ark/söndürme · X6 Kapsül düşüşü + buff izleri ·
+X7 Hedef bina (H) + seçim (I) · X8 Ses · X9 Yoğunluk bütçesi ve son geçiş.
