@@ -2,10 +2,10 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { haptic } from '../lib/haptics.js';
 import { playSound } from '../lib/sound.js';
-import { gripShip, onChosenField, tapBattle, type TapAnswer } from './battleTouch.js';
+import { canStream, gripShip, onChosenField, streamAt, tapBattle, type TapAnswer } from './battleTouch.js';
 import type { Hands, Point } from './CameraRig.js';
 import { Hush } from './dropFeel.js';
-import { moveShip, type LiveRaid } from './liveRaid.js';
+import { moveChosen, type LiveRaid } from './liveRaid.js';
 import { refusalKey } from './names.js';
 import { FIELD } from './terrain.js';
 
@@ -13,9 +13,10 @@ import { FIELD } from './terrain.js';
 const tiles = (at: Point): { x: number; y: number } => ({ x: at.wx + FIELD, y: at.wz + FIELD });
 
 /**
- * A FINGER ON THE BATTLE (GF-03 every input answers at once; meydan plan 2026-12-06). Scouting, a tap on another
- * field moves the attack there and a ship is dragged to another place in its strip; fighting, a tap chooses a ship,
- * sends the chosen at a building or throws the chosen capsule. What cannot be done says why once, over the field.
+ * A FINGER ON THE BATTLE (GF-03 every input answers at once; meydan plan 2026-12-06, owner 2026-12-07). Choosing, a
+ * tap on a field asks about it; lining up, a tap or a held (and moving) finger puts ships of the card on the strip,
+ * a tap chooses a placed ship (again: its type) and a drag moves it with the others chosen; fighting, a tap chooses
+ * a ship, sends the chosen at a building or throws the chosen capsule. What cannot be done says why once.
  */
 export function useBattleTouch(session: () => LiveRaid | null, onTouched: (answer: TapAnswer) => void): {
   hands: Hands; word: { id: number; text: string } | null; say: (code: string) => void;
@@ -57,12 +58,25 @@ export function useBattleTouch(session: () => LiveRaid | null, onTouched: (answe
       if (!s || k === null) return;
       const { x, y } = tiles(at);
       const f = onChosenField(s, x, y);
-      // A place that would sit on another ship or leave the strip is passed over: the ship waits at the last good one.
-      if (moveShip(s, k, Math.round(f.x * 10) / 10, Math.round(f.y * 10) / 10)) touched.current({ did: 'CHOSEN' });
+      // A place that would sit on another ship or leave the strip is passed over: the ships wait at the last good one.
+      if (moveChosen(s, k, Math.round(f.x * 10) / 10, Math.round(f.y * 10) / 10)) touched.current({ did: 'CHOSEN' });
     },
     drop: () => {
       if (gripped.current !== null) haptic('tap');
       gripped.current = null;
+    },
+    canStream: (at) => {
+      const s = session();
+      const { x, y } = tiles(at);
+      return s !== null && canStream(s, x, y);
+    },
+    stream: (at) => {
+      const s = session();
+      const { x, y } = tiles(at);
+      if (!s || !streamAt(s, x, y)) return;
+      playSound('tick', { key: 'battle-touch' });
+      haptic('tap');
+      touched.current({ did: 'PLACED' });
     },
   }), [session, say]);
   return { hands, word, say };

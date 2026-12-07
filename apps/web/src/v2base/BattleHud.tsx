@@ -1,10 +1,9 @@
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { CapsuleType, ShipType, StoredResource } from '@astera/rules/base2d';
-import { BASE_SIDES, FORMATIONS, type BaseSide, type Formation } from '@astera/rules/siege2d';
 import type { TFunction } from 'i18next';
-import type { LiveRaid } from './liveRaid.js';
-import { BattleScore, Chip, DeployBand, Dialog, FloatWord, ForceBalance, GameButton, HaulList, PickLine, TroopCard } from '../game-ui/index.js';
+import { scoutTray, type LiveRaid } from './liveRaid.js';
+import { BattleScore, DeployBand, Dialog, FloatWord, ForceBalance, GameButton, HaulList, PickLine, TroopCard } from '../game-ui/index.js';
 import { full } from '../lib/format.js';
 import { RESOURCE_ART } from '../ui/assets.js';
 import { CAPSULE_ART } from './art.js';
@@ -33,43 +32,44 @@ export interface BattleHudProps {
   force?: { ours: number; theirs: number } | null;
   /** A key beside the way out (the replay's speed). */
   extra?: ReactNode;
-  /** Before the battle, a step's chips and its button: the sides then "from here", the formations then "attack". */
+  /** Lining up, the attack button. */
   plan?: PlanStep | null;
+  /** A field touched, made sure of. */
+  ask?: SideAsk | null;
   /** The line over the cards (what the finger does now); replaces the chosen card's line. */
   pickText?: string | null;
 }
 
 export interface PlanStep {
-  chips: readonly { id: string; name: string; how: string }[];
-  on: string;
-  onChip: (id: string) => void;
   action: string;
-  glyph: 'next' | 'attack';
   /** Null while the plan is on its way. */
   onAction: (() => void) | null;
 }
 
-/** The scout's step on the HUD: the four sides and "from here", then the formations and "attack". */
-export function scoutPlan(s: LiveRaid, t: TFunction, on: {
-  side: (side: BaseSide) => void; confirm: () => void; formation: (f: Formation) => void; attack: (() => void) | null;
-}): PlanStep {
+/** "Attack from this field?" (owner 2026-12-07): a field touched is made sure of first. */
+export interface SideAsk { ribbon: string; note: string; yes: string; no: string; onYes: () => void; onNo: () => void }
+
+/**
+ * The scout's HUD (owner 2026-12-07): no buttons for the field, the ground is touched; a field touched is asked about;
+ * lining up, the cards hold the ships still to place and "attack" lands the rest. One place for both raid screens.
+ */
+export function scoutHud(s: LiveRaid, t: TFunction, on: { yes: () => void; no: () => void; attack: (() => void) | null }): {
+  pickText: string; plan: PlanStep | null; ask: SideAsk | null; tray: { ship: ShipType; left: number; level: number }[];
+} {
   if (s.step === 'SIDE') {
+    const side = t(`base2.battle.sides.${s.side}`);
     return {
-      chips: BASE_SIDES.map((id) => ({ id, name: t(`base2.battle.sides.${id}`), how: t('base2.battle.side', { side: t(`base2.battle.sides.${id}`) }) })),
-      on: s.side, onChip: (id) => { const side = BASE_SIDES.find((x) => x === id); if (side) on.side(side); },
-      action: t('base2.battle.fromSide'), glyph: 'next', onAction: on.confirm,
+      pickText: t('base2.battle.pickSide'), plan: null, tray: [],
+      ask: s.asking ? { ribbon: t('base2.battle.askSide', { side }), note: t('base2.battle.askSideNote'), yes: t('base2.battle.fromSide'), no: t('base2.battle.notHere'), onYes: on.yes, onNo: on.no } : null,
     };
   }
+  const tray = scoutTray(s);
+  const card = tray.find((c) => c.ship === s.chosenType);
   return {
-    chips: FORMATIONS.map((id) => ({ id, name: t(`base2.battle.formations.${id}`), how: t(`base2.battle.formationHow.${id}`) })),
-    on: s.formation, onChip: (id) => { const f = FORMATIONS.find((x) => x === id); if (f) on.formation(f); },
-    action: t('base2.live.attack'), glyph: 'attack', onAction: on.attack,
+    pickText: card ? t('base2.battle.placeHow', { name: t(`base2.ships.${card.ship}`), left: card.left }) : t('base2.battle.allPlaced'),
+    plan: { action: t('base2.live.attack'), onAction: on.attack }, ask: null, tray,
   };
 }
-
-/** The line over the scout's chips: what this step asks. */
-export const scoutPick = (s: LiveRaid, t: TFunction): string => (s.step === 'SIDE' ? t('base2.battle.pickSide')
-  : `${t(`base2.battle.formations.${s.formation}`)}: ${t(`base2.battle.formationHow.${s.formation}`)}`);
 
 const RESOURCES = [
   { id: 'ALLOY', art: RESOURCE_ART.alloy, label: 'statusBar.alloyLabel' },
@@ -77,7 +77,7 @@ const RESOURCES = [
   { id: 'DEUTERIUM', art: RESOURCE_ART.deuterium, label: 'statusBar.deuteriumLabel' },
 ] as const;
 
-export function BattleHud({ clock, score, haul, tray, selected, onSelect, capsules = [], selectedCapsule = null, onSelectCapsule, word, hint, out, extra, force = null, plan = null, pickText }: BattleHudProps) {
+export function BattleHud({ clock, score, haul, tray, selected, onSelect, capsules = [], selectedCapsule = null, onSelectCapsule, word, hint, out, extra, force = null, plan = null, ask = null, pickText }: BattleHudProps) {
   const { t } = useTranslation();
   const [asking, setAsking] = useState(false);
   const chosenShip = tray.find((b) => b.ship === selected);
@@ -107,17 +107,10 @@ export function BattleHud({ clock, score, haul, tray, selected, onSelect, capsul
           )}
           {extra}
           {hint !== null && <p className="v2-live__hint">{hint}</p>}
-          {plan && <GameButton tone="action" heavy glyph={plan.glyph} className="v2-battle__attack" pending={plan.onAction === null} onPress={() => { plan.onAction?.(); }}>{plan.action}</GameButton>}
+          {plan && <GameButton tone="action" heavy glyph="attack" className="v2-battle__attack" pending={plan.onAction === null} onPress={() => { plan.onAction?.(); }}>{plan.action}</GameButton>}
           {score && <BattleScore percent={score.percent} stars={score.stars} caption={t('base2.live.damage')} label={t('base2.live.scoreOf', { ...score })} />}
         </div>
-        {plan && <PickLine text={pick} />}
-        {plan && (
-          <div className="v2-battle__plan">
-            {plan.chips.map((c) => (
-              <Chip key={c.id} on={plan.on === c.id} label={c.how} onPress={() => { plan.onChip(c.id); }}>{c.name}</Chip>
-            ))}
-          </div>
-        )}
+        {tray.length === 0 && capsules.length === 0 && pick && <PickLine text={pick} />}
         {(tray.length > 0 || capsules.length > 0) && (
           <>
             <PickLine text={pick} />
@@ -135,6 +128,15 @@ export function BattleHud({ clock, score, haul, tray, selected, onSelect, capsul
           </>
         )}
       </div>
+      {ask && (
+        <Dialog ribbon={ask.ribbon} tone="info" onBack={ask.onNo}
+          actions={<>
+            <GameButton tone="ghost" onPress={ask.onNo}>{ask.no}</GameButton>
+            <GameButton tone="action" glyph="attack" onPress={ask.onYes}>{ask.yes}</GameButton>
+          </>}>
+          <p>{ask.note}</p>
+        </Dialog>
+      )}
       {asking && out && (
         <Dialog ribbon={t('base2.live.endAsk')} tone="hostile" onBack={() => { setAsking(false); }}
           actions={<>

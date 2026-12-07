@@ -3,7 +3,7 @@ import {
   type CapsuleCounts, type CapsuleType, type LootTable, type ShipType, type SiegeBoosts, type StoredResource,
 } from '@astera/rules/base2d';
 import {
-  SIEGE, bodyRadius, bodiesOf, createBattle, fieldToWorld, formationPlaces, inDeployZone, isCapsuleCommand, isPlanCommand,
+  MEYDAN, SIEGE, bodyRadius, bodiesOf, createBattle, fieldToWorld, formationPlaces, inDeployZone, isCapsuleCommand, isPlanCommand,
   onBattleGround, orderShips, queueBattleCapsules, stepBattle, surrenderBattle,
   type BaseSide, type BattleCommand, type BattleState, type CapsuleDrop, type FieldEvent, type FieldPlace, type FleetShip, type Formation,
   type OrderCommand, type PlanCommand, type SiegeLayoutItem, type SiegeState,
@@ -25,13 +25,15 @@ export interface LiveRaid {
   step: 'SIDE' | 'FORM';
   /** When the line-up began, in ms of the scout's clock (0 while choosing the side). */
   formFrom: number;
+  /** A field was touched while choosing: "attack from here?" waits for yes or no. */
+  asking: boolean;
   layout: SiegeLayoutItem[];
   fleet: FleetShip[];
   capsules: CapsuleCounts;
   side: BaseSide;
   formation: Formation;
-  /** Where each fleet ship lines up on the field (field tiles, by its place in the fleet). */
-  places: FieldPlace[];
+  /** Where each fleet ship lines up on the field (field tiles, by its place in the fleet); null until placed by hand. */
+  places: (FieldPlace | null)[];
   battle: BattleState | null;
   /** The siege, once the battle is open (its buildings stand from the start; its ships come after the field). */
   siege: SiegeState | null;
@@ -41,7 +43,7 @@ export interface LiveRaid {
   sent: number;
   /** The fleet places the next order goes to. */
   chosen: number[];
-  /** The type card chosen (its ships are `chosen`), or none. */
+  /** The type card chosen (its ships are `chosen`; lining up, the type a tap places), or none. */
   chosenType: ShipType | null;
   selectedCapsule: CapsuleType | null;
   /** What the base holds to be taken: the whole of it while scouting, each building's share once committed. */
@@ -73,8 +75,8 @@ export function scoutSession(input: {
 }): LiveRaid {
   const fleet = input.fleet.map((f) => ({ ...f }));
   return {
-    raidId: input.raidId, phase: 'SCOUT', step: 'SIDE', formFrom: 0, layout: input.layout, fleet, capsules: { ...input.capsules },
-    side: 'S', formation: 'STANDARD', places: formationPlaces(fleet, 'STANDARD', 'ATTACK'),
+    raidId: input.raidId, phase: 'SCOUT', step: 'SIDE', formFrom: 0, asking: false, layout: input.layout, fleet, capsules: { ...input.capsules },
+    side: 'S', formation: 'STANDARD', places: fleet.map(() => null),
     battle: null, siege: null, commands: [], sent: 0, chosen: [], chosenType: null, selectedCapsule: null,
     carry: 0, before: new Map(), fieldEvents: [], offer: input.offer ?? null, loot: null, hold: input.hold ?? null, silenced: input.silenced ?? false,
   };
@@ -82,19 +84,30 @@ export function scoutSession(input: {
 
 // ── The plan ──────────────────────────────────────────────────────────────────────────────────────────────
 
+/** A field touched while choosing: it is the one asked about ("attack from here?"). */
 export function chooseSide(s: LiveRaid, side: BaseSide): void {
-  if (s.phase === 'SCOUT' && s.step === 'SIDE') s.side = side;
+  if (s.phase !== 'SCOUT' || s.step !== 'SIDE') return;
+  s.side = side;
+  s.asking = true;
 }
 
-/** "From this side" at `ms` of the scout's clock: on to the line-up; the side holds from now. */
+/** "No": the field asked about is let go. */
+export function cancelSide(s: LiveRaid): void {
+  s.asking = false;
+}
+
+/** "Yes" at `ms` of the scout's clock: on to the line-up, the first card in hand; the side holds from now. */
 export function confirmSide(s: LiveRaid, ms = 0): void {
   if (s.phase !== 'SCOUT' || s.step !== 'SIDE') return;
   s.step = 'FORM';
+  s.asking = false;
   s.formFrom = ms;
+  s.chosen = [];
+  s.chosenType = nextToPlace(s, null);
 }
 
-/** Each scout step's seconds (owner 2026-12-06): look at the base and choose the side, then line up. */
-export const SCOUT_STEP_S = { SIDE: 60, FORM: 30 } as const;
+/** Each scout step's seconds (owner 2026-12-07): look at the base and choose the field, then line up by hand. */
+export const SCOUT_STEP_S = { SIDE: 60, FORM: 45 } as const;
 
 /** Whole seconds left of this step at `ms` of the scout's clock; `due` at zero (the next step comes by itself). */
 export function scoutLeft(s: LiveRaid, ms: number): { seconds: number; due: boolean } {
@@ -110,24 +123,114 @@ export function chooseFormation(s: LiveRaid, formation: Formation): void {
 }
 
 /** How much room a fleet ship takes on the field: a Swarm's five drones stand round its place. */
-const roomOf = (ship: ShipType): number => (bodiesOf(ship) > 1 ? 1.2 + bodyRadius(ship) : bodyRadius(ship));
+export const roomOf = (ship: ShipType): number => (bodiesOf(ship) > 1 ? 1.2 + bodyRadius(ship) : bodyRadius(ship));
+
+/** Ship `k` could stand at (x, y): inside the strip and clear of every placed ship but those in `moving`. */
+function fits(s: LiveRaid, k: number, x: number, y: number, moving: readonly number[] = [k]): boolean {
+  const f = s.fleet[k];
+  if (!f || !Number.isFinite(x) || !Number.isFinite(y)) return false;
+  const r = roomOf(f.ship);
+  if (!inDeployZone('ATTACK', x - r, y - r) || !inDeployZone('ATTACK', x + r, y + r)) return false;
+  return s.places.every((p, j) => !p || moving.includes(j) || Math.hypot(p.x - x, p.y - y) >= (r + roomOf(s.fleet[j]!.ship)) * 0.99);
+}
+
+/** The free spot for ship `k` nearest (x, y), no further than `reach`: rings out from the finger, a fifth of a tile apart. */
+function freeSpot(s: LiveRaid, k: number, x: number, y: number, reach: number): FieldPlace | null {
+  if (fits(s, k, x, y)) return { x, y };
+  for (let d = 0.2; d <= reach; d += 0.2) {
+    const steps = Math.max(8, Math.ceil((2 * Math.PI * d) / 0.2));
+    let best: FieldPlace | null = null;
+    let bestBack = Infinity;
+    for (let i = 0; i < steps; i++) {
+      const a = (i / steps) * 2 * Math.PI;
+      const p = { x: Math.round((x + Math.cos(a) * d) * 100) / 100, y: Math.round((y + Math.sin(a) * d) * 100) / 100 };
+      // Of the spots this far out, the one furthest back keeps the front line where the finger put it.
+      if (fits(s, k, p.x, p.y) && -p.y < bestBack) { best = p; bestBack = -p.y; }
+    }
+    if (best) return best;
+  }
+  return null;
+}
+
+/** The card after `from` (or the first) whose type still has a ship to place. */
+function nextToPlace(s: LiveRaid, from: ShipType | null): ShipType | null {
+  const left = SHIP_TYPES.filter((ship) => unplacedOf(s, ship) > 0);
+  return left.find((ship) => from === null || SHIP_TYPES.indexOf(ship) > SHIP_TYPES.indexOf(from)) ?? left[0] ?? null;
+}
+
+/** How many ships of a type still wait to be placed. */
+export const unplacedOf = (s: LiveRaid, ship: ShipType): number => s.fleet.filter((f, k) => f.ship === ship && s.places[k] === null).length;
+
+/** Lining up, the cards: every type of the fleet with the ships still to place. */
+export function scoutTray(s: LiveRaid): { ship: ShipType; left: number; level: number }[] {
+  return fleetTray(s).map((c) => ({ ship: c.ship, left: unplacedOf(s, c.ship), level: c.level }));
+}
+
+/**
+ * Lining up, one ship of the card in hand goes under the finger, or the nearest free spot by it (owner 2026-12-07):
+ * its fleet place, or null where none fits. The last of a type passes the card on to the next.
+ */
+export function placeAt(s: LiveRaid, x: number, y: number): number | null {
+  const ship = s.chosenType;
+  if (s.phase !== 'SCOUT' || s.step !== 'FORM' || !ship) return null;
+  const k = s.fleet.findIndex((f, j) => f.ship === ship && s.places[j] === null);
+  if (k < 0) return null;
+  const spot = freeSpot(s, k, x, y, 2 * roomOf(ship) + 1);
+  if (!spot) return null;
+  s.places[k] = spot;
+  if (unplacedOf(s, ship) === 0) s.chosenType = nextToPlace(s, ship);
+  return k;
+}
 
 /** Put fleet ship `k` at field point (x, y): only inside the strip and clear of every other ship. */
 export function moveShip(s: LiveRaid, k: number, x: number, y: number): boolean {
-  const f = s.fleet[k];
-  if (s.phase !== 'SCOUT' || !f || !Number.isFinite(x) || !Number.isFinite(y)) return false;
-  const r = roomOf(f.ship);
-  if (!inDeployZone('ATTACK', x - r, y - r) || !inDeployZone('ATTACK', x + r, y + r)) return false;
-  const clear = s.places.every((p, j) => j === k || Math.hypot(p.x - x, p.y - y) >= (r + roomOf(s.fleet[j]!.ship)) * 0.99);
-  if (!clear) return false;
-  s.places = s.places.map((p, j) => (j === k ? { x, y } : p));
+  if (s.phase !== 'SCOUT' || !s.places[k] || !fits(s, k, x, y)) return false;
+  s.places[k] = { x, y };
   return true;
 }
 
-/** "Attack": the plan goes to the server (once); the battle waits for its answer. */
+/** Ship `k` dragged to (x, y): with it every other chosen ship, in its shape, or none moves; one not chosen goes alone. */
+export function moveChosen(s: LiveRaid, k: number, x: number, y: number): boolean {
+  const at = s.places[k];
+  if (s.phase !== 'SCOUT' || !at) return false;
+  const group = s.chosen.includes(k) ? s.chosen.filter((j) => s.places[j]) : [k];
+  const dx = x - at.x, dy = y - at.y;
+  const to = group.map((j) => ({ j, x: Math.round((s.places[j]!.x + dx) * 100) / 100, y: Math.round((s.places[j]!.y + dy) * 100) / 100 }));
+  if (!to.every((p) => fits(s, p.j, p.x, p.y, group))) return false;
+  for (const p of to) s.places[p.j] = { x: p.x, y: p.y };
+  return true;
+}
+
+/**
+ * A tap on one of my ships (owner 2026-12-07): it alone is chosen; tapped again, every ship of its type (placed while
+ * lining up, still flying in the battle); tapped again on one of those, that one alone.
+ */
+export function tapShip(s: LiveRaid, k: number): void {
+  const f = s.fleet[k];
+  if (!f) return;
+  const lining = s.phase === 'SCOUT';
+  if (s.chosen.length === 1 && s.chosen[0] === k) {
+    const alive = aliveFleet(s);
+    s.chosen = s.fleet.flatMap((g, j) => (g.ship === f.ship && (lining ? s.places[j] : alive.has(j)) ? [j] : []));
+    if (!lining) s.chosenType = f.ship;
+  } else {
+    s.chosen = [k];
+    if (!lining) s.chosenType = null;
+  }
+  s.selectedCapsule = null;
+}
+
+/** Every ship not placed by hand onto its standard place, or the nearest free spot to it: the whole fleet's places. */
+function landAll(s: LiveRaid): FieldPlace[] {
+  const standard = formationPlaces(s.fleet, 'STANDARD', 'ATTACK');
+  return s.fleet.map((_, k) => (s.places[k] ??= freeSpot(s, k, standard[k]!.x, standard[k]!.y, MEYDAN.width) ?? standard[k]!));
+}
+
+/** "Attack": the plan goes to the server (once); the battle waits for its answer. Ships not placed by hand land on
+ * their standard places, or the nearest free spot to them, so a raid is never thrown away. */
 export function commitPlan(s: LiveRaid): PlanCommand | null {
   if (s.phase !== 'SCOUT') return null;
-  const plan: PlanCommand = { tick: 0, side: s.side, places: s.places };
+  const plan: PlanCommand = { tick: 0, side: s.side, places: landAll(s) };
   s.commands = [plan];
   s.sent = 1;
   s.phase = 'COMMITTING';
@@ -150,7 +253,7 @@ export function beginBattle(s: LiveRaid, battle: {
   if (battle.hold) s.hold = battle.hold;
   s.loot = battle.loot ?? null;
   s.layout = battle.layout;
-  const plan = s.commands.find(isPlanCommand) ?? { tick: 0 as const, side: s.side, places: s.places };
+  const plan = s.commands.find(isPlanCommand) ?? { tick: 0 as const, side: s.side, places: landAll(s) };
   s.battle = createBattle({
     layout: battle.layout, seed: battle.seed, fleet: s.fleet, plan, held: battle.garrisons, formation: battle.formation,
     silenced: s.silenced, ...(battle.boosts ? { boosts: battle.boosts } : {}),
@@ -161,6 +264,8 @@ export function beginBattle(s: LiveRaid, battle: {
     if (isCapsuleCommand(c)) queueBattleCapsules(s.battle, [c]);
     else orderShips(s.battle, c);
   }
+  // The ships chosen while lining up stay chosen (a group picked there is sent at a building); the card in hand goes.
+  s.chosenType = null;
   s.phase = 'LIVE';
 }
 
@@ -203,6 +308,11 @@ export function chooseShips(s: LiveRaid, ks: readonly number[]): void {
 }
 
 export function chooseType(s: LiveRaid, ship: ShipType): void {
+  // Lining up, a card is the type the next tap places (one with ships left to place).
+  if (s.phase === 'SCOUT') {
+    if (unplacedOf(s, ship) > 0) s.chosenType = ship;
+    return;
+  }
   const alive = aliveFleet(s);
   s.chosen = s.fleet.flatMap((f, k) => (f.ship === ship && alive.has(k) ? [k] : []));
   s.chosenType = ship;

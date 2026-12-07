@@ -14,13 +14,13 @@ import { playSound } from '../lib/sound.js';
 import { countdown } from '../lib/time.js';
 import { LoadingScreen } from '../shell/LoadingScreen.js';
 import { BaseScene } from './BaseScene.js';
-import { BattleHud, scoutPick, scoutPlan } from './BattleHud.js';
+import { BattleHud, scoutHud } from './BattleHud.js';
 import { LOOK_DEEP, battleForce } from './battleView.js';
 import type { SceneItem } from './baseView.js';
 import type { Focus } from './CameraRig.js';
 import { roomOf } from './hudModel.js';
 import {
-  beginBattle, capsuleTrayOf, chooseFormation, chooseSide, chooseType, commitPlan, commitRefused, confirmSide, endBattle, fleetTray, scoutLeft, scoutSession, selectCapsule,
+  beginBattle, cancelSide, capsuleTrayOf, chooseType, commitPlan, commitRefused, confirmSide, endBattle, fleetTray, scoutLeft, scoutSession, selectCapsule,
   takeOutbox, type LiveRaid,
 } from './liveRaid.js';
 import { fleetReport, outcomeOf } from './outcome.js';
@@ -29,7 +29,7 @@ import { raidShowsTrophies } from './raidModel.js';
 import { useLiftoffHold } from './useLiftoffHold.js';
 import { SiegeLayer } from './SiegeLayer.js';
 import { useBattleTouch } from './useBattleTouch.js';
-import { FIELD, FIELD_REACH, zoomRange } from './terrain.js';
+import { FIELD, FIELD_REACH, lineUpZoom, zoomRange } from './terrain.js';
 import { ForceMeter, SiegeMotion, fieldItems, fieldKey, holdReached, liveLoot, liveScore, type SiegeMoment } from './siegeView.js';
 import type { Refusal } from './useBaseCommand.js';
 
@@ -41,15 +41,21 @@ import type { Refusal } from './useBaseCommand.js';
  * go on the field or the base. Orders go to the server every 2 s; the end is the server's result.
  */
 type Phase = 'LOADING' | 'SCOUT' | 'COMMITTING' | 'LIVE' | 'SETTLING' | 'RESULT' | 'GONE';
-/** The server's scout window (60 s for the side, 30 for the line-up, 15 grace): past it the fleet has turned home. */
-const SCOUT_GRACE_S = 105;
+/** The server's scout window (60 s for the field, 45 for the line-up, 15 grace): past it the fleet has turned home. */
+const SCOUT_GRACE_S = 120;
 const CHECKPOINT_MS = 2000;
 const HEARTBEAT_MS = 10_000;
 
 const codeOf = (error: unknown): string => (error instanceof ApiError ? error.code : 'NETWORK');
 
-/** The camera over the base at the widest view: choosing the side is looking at the base. */
-const overBase = (): Focus => ({ x: 0, z: 0, zoom: zoomRange(window.innerWidth, window.innerHeight).min });
+/** Choosing the field: the camera over the base, pulled back till all four fields' marks show (owner 2026-12-07). */
+const overBase = (): Focus => ({ x: 0, z: 0, zoom: zoomRange(window.innerWidth, window.innerHeight, FIELD_REACH).min });
+
+/** The line-up's camera: over the middle of the strip, at its one nearness (owner 2026-12-07). */
+function lineUpFocus(side: BaseSide): Focus {
+  const at = fieldToWorld(side, MEYDAN.width / 2, MEYDAN.depth - MEYDAN.deploy / 2);
+  return { x: at.x - FIELD, z: at.y - FIELD, zoom: lineUpZoom(window.innerWidth) };
+}
 
 /** The camera over a side's field: `deep` field tiles out from the base, at the widest view. */
 function overField(side: BaseSide, deep: number): Focus {
@@ -151,7 +157,7 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
     const s = live.current;
     if (s?.step !== 'SIDE') return;
     confirmSide(s, seenAt.current === 0 ? 0 : Date.now() - seenAt.current);
-    setFocus(overField(s.side, LOOK_DEEP.lineUp));
+    setFocus(lineUpFocus(s.side));
     redraw();
   }, [redraw]);
   useEffect(() => {
@@ -178,9 +184,7 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
   }, [finish, redraw, t]);
 
   const open = phase === 'SCOUT' || phase === 'COMMITTING' || phase === 'LIVE';
-  const { hands, word, say } = useBattleTouch(() => (open ? live.current : null), (answer) => {
-    const s = live.current;
-    if (answer.did === 'SIDE' && s) playSound('tick');
+  const { hands, word, say } = useBattleTouch(() => (open ? live.current : null), () => {
     redraw();
   });
 
@@ -249,8 +253,11 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
     api.v2AbortRaid(raid.id).catch((error: unknown) => { onRefused({ code: codeOf(error) }); }).finally(() => { refresh(); onDone(); });
   };
   const chosenName = s && s.chosen.length > 0 ? t(`base2.ships.${s.fleet[s.chosen[0]!]!.ship}`) : null;
+  const scout = s && (phase === 'SCOUT' || phase === 'COMMITTING') ? scoutHud(s, t, {
+    yes: toLineUp, no: () => { cancelSide(s); redraw(); }, attack: phase === 'SCOUT' ? attack : null,
+  }) : null;
   const pickText = !s ? null
-    : phase === 'SCOUT' ? scoutPick(s, t)
+    : scout ? scout.pickText
       : chosenName ? t('base2.battle.chosen', { name: chosenName, count: s.chosen.length }) : null;
 
   return (
@@ -263,18 +270,13 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
         )}
       </BaseScene>
       {s && open && (
-        <BattleHud tray={tray} selected={s.chosenType} onSelect={chooseCard} pickText={pickText}
+        <BattleHud tray={scout?.tray ?? tray} selected={s.chosenType} onSelect={chooseCard} pickText={pickText}
           capsules={battle ? capsuleTrayOf(s) : []} selectedCapsule={s.selectedCapsule} onSelectCapsule={chooseCapsule} word={cargoWord ?? word ?? stage}
           clock={{ label: t(phase === 'LIVE' ? 'base2.live.ends' : s.step === 'SIDE' ? 'base2.live.sideEnds' : 'base2.live.starts'),
             value: phase === 'LIVE' && score ? countdown(score.secondsLeft * 1000) : step ? countdown(step.seconds * 1000) : '…' }}
           score={score} force={force} haul={loot ? { title: t(siege && battle ? (hold ? 'base2.live.cargo' : 'base2.live.loot') : 'base2.live.offer'), amounts: loot } : null}
           hint={phase === 'SCOUT' && s.silenced ? t('base2.live.silenced') : null}
-          plan={phase === 'SCOUT' || phase === 'COMMITTING' ? scoutPlan(s, t, {
-            side: (side) => { chooseSide(s, side); redraw(); },
-            confirm: toLineUp,
-            formation: (f) => { chooseFormation(s, f); redraw(); },
-            attack: phase === 'SCOUT' ? attack : null,
-          }) : null}
+          plan={scout?.plan ?? null} ask={scout?.ask ?? null}
           out={phase === 'SCOUT' ? { label: t('base2.live.retreat'), ask: false, onOut: retreat }
             : phase === 'LIVE' ? { label: t('base2.live.end'), ask: true, onOut: () => { void finish(); } } : null} />
       )}

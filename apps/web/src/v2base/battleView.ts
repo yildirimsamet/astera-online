@@ -1,6 +1,9 @@
 import { GRID } from '@astera/rules/base2d';
-import { BASE_SIDES, FIELD_GAP, MEYDAN, TAUNT_RADIUS, createField, fieldToWorld, type BattleState, type FieldEvent, type FieldShip, type SiegeZone } from '@astera/rules/siege2d';
-import { shipsAt, type LiveRaid } from './liveRaid.js';
+import {
+  BASE_SIDES, FIELD_GAP, MEYDAN, TAUNT_RADIUS, bodiesOf, createField, fieldToWorld, isCapsuleCommand, isPlanCommand,
+  type BaseSide, type BattleState, type FieldEvent, type FieldShip, type SiegeZone,
+} from '@astera/rules/siege2d';
+import { roomOf, shipsAt, type LiveRaid } from './liveRaid.js';
 import { unitSprites, type SiegeMoment, type UnitSprite } from './siegeView.js';
 
 /**
@@ -12,8 +15,16 @@ import { unitSprites, type SiegeMoment, type UnitSprite } from './siegeView.js';
 export function battleSprites(live: LiveRaid): UnitSprite[] {
   const b = live.battle;
   if (!b) {
-    const plan = createField({ seed: 0, attack: { fleet: live.fleet, places: live.places }, defence: { fleet: [], formation: 'STANDARD' } });
-    return plan.ships.map((u) => ({ ...fieldSprite(u), ...fieldToWorld(live.side, u.x, u.y) }));
+    // Only the ships placed by hand, each body numbered as in the whole fleet so a sprite keeps its number as more land.
+    const placed = live.fleet.flatMap((f, k) => { const p = live.places[k]; return p ? [{ f, k, p }] : []; });
+    const first = live.fleet.reduce<number[]>((a, f, k) => [...a, (a[k - 1] ?? 0) + (k > 0 ? bodiesOf(live.fleet[k - 1]!.ship) : 0)], []);
+    const plan = createField({ seed: 0, attack: { fleet: placed.map((x) => x.f), places: placed.map((x) => x.p) }, defence: { fleet: [], formation: 'STANDARD' } });
+    const lead = new Map<number, number>();
+    for (const u of plan.ships) if (!lead.has(u.fleetIdx)) lead.set(u.fleetIdx, u.idx);
+    return plan.ships.map((u) => {
+      const k = placed[u.fleetIdx]!.k;
+      return { ...fieldSprite(u), idx: first[k]! + u.idx - lead.get(u.fleetIdx)!, ...fieldToWorld(live.side, u.x, u.y) };
+    });
   }
   if (b.phase === 'SIEGE') return unitSprites(b.siege);
   const at = shipsAt(b);
@@ -67,8 +78,8 @@ export function fieldMoments(b: BattleState, events: readonly FieldEvent[]): Sie
 }
 
 /** Each side's strength now: the fleets' hulls (on the field, then in the base) and the base's standing defences. */
-/** Field depths the camera looks at: the line-up's strip, and the base's near half as the fleet advances on it. */
-export const LOOK_DEEP = { lineUp: MEYDAN.depth - MEYDAN.deploy, advance: -(FIELD_GAP + GRID.size / 4) } as const;
+/** Field depth the camera looks at as the fleet advances on the base: the base's near half. */
+export const LOOK_DEEP = { advance: -(FIELD_GAP + GRID.size / 4) } as const;
 
 export function battleForce(b: BattleState): { ours: number; theirs: number } {
   let ours = 0, theirs = 0;
@@ -110,12 +121,13 @@ const frameOf = (side: Parameters<typeof fieldToWorld>[0], kind: FieldFrame['kin
   ({ kind, corners: [[0, y0], [MEYDAN.width, y0], [MEYDAN.width, y1], [0, y1]].map(([x, y]) => fieldToWorld(side, x!, y!)) });
 
 /** What stage the fields are drawn for: lining up, the fleets fighting, or the siege. */
-export type FrameStage = 'SIDE' | 'PLAN' | 'FIELD' | 'SIEGE';
+export type FrameStage = 'PICK' | 'SIDE' | 'PLAN' | 'FIELD' | 'SIEGE';
 export function frameStage(live: LiveRaid): FrameStage {
-  return !live.battle ? (live.step === 'SIDE' ? 'SIDE' : 'PLAN') : live.battle.phase === 'SIEGE' ? 'SIEGE' : 'FIELD';
+  if (live.battle) return live.battle.phase === 'SIEGE' ? 'SIEGE' : 'FIELD';
+  return live.step === 'FORM' ? 'PLAN' : live.asking ? 'SIDE' : 'PICK';
 }
 
-/** Choosing the side: all four fields; lining up: that field and my strip; on the field: that field; siege: none. */
+/** Choosing: all four fields alike, the one touched standing out; lining up: that field and my strip; fighting: that field. */
 export function fieldFrames(live: LiveRaid): FieldFrame[] {
   return framesFor(live.battle?.side ?? live.side, frameStage(live));
 }
@@ -123,8 +135,65 @@ export function framesFor(side: Parameters<typeof fieldToWorld>[0], stage: Frame
   if (stage === 'SIEGE') return [];
   if (stage === 'FIELD') return [frameOf(side, 'CHOSEN', 0, MEYDAN.depth)];
   if (stage === 'PLAN') return [frameOf(side, 'CHOSEN', 0, MEYDAN.depth), frameOf(side, 'STRIP', MEYDAN.depth - MEYDAN.deploy, MEYDAN.depth)];
+  if (stage === 'PICK') return BASE_SIDES.map((other) => frameOf(other, 'OTHER', 0, MEYDAN.depth));
   return [
     frameOf(side, 'CHOSEN', 0, MEYDAN.depth),
     ...BASE_SIDES.filter((other) => other !== side).map((other) => frameOf(other, 'OTHER', 0, MEYDAN.depth)),
   ];
+}
+
+/**
+ * A mark on each field's middle line while choosing (owner 2026-12-07): "touch here to attack from this side". It
+ * lies this far into the field: the widest view over the base still shows all four (the fields' middles do not).
+ */
+export const MARK_DEEP = 8;
+/** A field mark's size, in tiles. */
+export const MARK_TILES = 5.5;
+export interface FieldMark { side: BaseSide; x: number; y: number; hot: boolean }
+export function fieldMarks(live: LiveRaid): FieldMark[] {
+  if (live.battle || live.step !== 'SIDE') return [];
+  return BASE_SIDES.map((side) => ({ side, ...fieldToWorld(side, MEYDAN.width / 2, MARK_DEEP), hot: live.asking && live.side === side }));
+}
+
+/** Where a fleet ship is drawn now, in base tiles (the middle of its living bodies), or null when it is lost or unplaced. */
+function fleetShipAt(live: LiveRaid, k: number): { x: number; y: number } | null {
+  const b = live.battle;
+  if (!b) { const p = live.places[k]; return p ? fieldToWorld(live.side, p.x, p.y) : null; }
+  const at = shipsAt(b);
+  const bodies = b.phase === 'SIEGE'
+    ? b.siege.units.filter((u) => u.alive && u.team === 'ATTACK' && u.drop === k)
+    : b.field.ships.filter((u) => u.alive && u.team === 'ATTACK' && u.fleetIdx === k);
+  const points = bodies.flatMap((u) => { const p = at.get(u.idx); return p ? [p] : []; });
+  if (points.length === 0) return null;
+  return { x: points.reduce((a, p) => a + p.x, 0) / points.length, y: points.reduce((a, p) => a + p.y, 0) / points.length };
+}
+
+/** A thin ring on the ground under each chosen ship (owner 2026-12-07), as wide as the room the ship takes. */
+export interface ChosenRing { k: number; x: number; y: number; radius: number }
+export function chosenRings(live: LiveRaid): ChosenRing[] {
+  return live.chosen.flatMap((k) => {
+    const at = fleetShipAt(live, k);
+    return at ? [{ k, ...at, radius: roomOf(live.fleet[k]!.ship) + 0.25 }] : [];
+  });
+}
+
+/** How long an order's target mark stays, and its lines from the ships sent (owner 2026-12-07: "they took the order"). */
+const MARK_TICKS = 75;
+const LINE_TICKS = 24;
+
+/** An order's mark on its building: where, how far through its time (0–1), and the ships' lines while they last. */
+export interface TargetMark { building: string; x: number; y: number; size: number; age: number; from: { x: number; y: number }[] }
+export function targetMarks(live: LiveRaid): TargetMark[] {
+  const b = live.battle;
+  if (!b) return [];
+  const out: TargetMark[] = [];
+  for (const c of live.commands) {
+    if (isPlanCommand(c) || isCapsuleCommand(c)) continue;
+    const ticks = b.tick - c.tick;
+    const u = b.siege.buildings.find((x) => x.id === c.building);
+    if (ticks < 0 || ticks >= MARK_TICKS || !u?.alive) continue;
+    const from = ticks < LINE_TICKS ? c.ships.flatMap((k) => { const p = fleetShipAt(live, k); return p ? [p] : []; }) : [];
+    out.push({ building: u.id, x: u.x + u.size / 2, y: u.y + u.size / 2, size: u.size, age: ticks / MARK_TICKS, from });
+  }
+  return out;
 }

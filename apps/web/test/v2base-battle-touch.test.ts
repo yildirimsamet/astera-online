@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MEYDAN, fieldToWorld, sampleKm5Base, sampleShips, type FleetShip } from '@astera/rules/siege2d';
-import { gripShip, sideAt, tapBattle } from '../src/v2base/battleTouch.js';
-import { advanceLive, beginBattle, commitPlan, confirmSide, scoutSession, selectCapsule, shipsAt, type LiveRaid } from '../src/v2base/liveRaid.js';
+import { canStream, gripShip, sideAt, streamAt, tapBattle } from '../src/v2base/battleTouch.js';
+import { advanceLive, beginBattle, chooseSide, commitPlan, confirmSide, scoutSession, selectCapsule, shipsAt, type LiveRaid } from '../src/v2base/liveRaid.js';
 
 /**
  * A FINGER ON THE BATTLE (meydan plan 2026-12-06). Scouting: a tap on another side's field moves the attack there,
@@ -11,6 +11,13 @@ import { advanceLive, beginBattle, commitPlan, confirmSide, scoutSession, select
 const FLEET: FleetShip[] = [...sampleShips('SWARM', 1, 1), ...sampleShips('SNIPER', 1, 2)];
 const layout = sampleKm5Base();
 const scouted = (): LiveRaid => scoutSession({ raidId: 'r', layout, fleet: FLEET, capsules: { PLASMA: 1 } });
+const FRONT = MEYDAN.depth - MEYDAN.deploy;
+function lining(): LiveRaid {
+  const s = scouted();
+  chooseSide(s, 'S');
+  confirmSide(s);
+  return s;
+}
 function siege(): LiveRaid {
   const s = scouted();
   commitPlan(s);
@@ -27,34 +34,62 @@ describe('v2 battle touch', () => {
     }
     expect(sideAt(20, 20)).toBeNull();
   });
-  it('choosing the side, a tap on another field takes the attack there; the fleet cannot be gripped yet', () => {
+  it('choosing the field, a tap on one asks about it (owner 2026-12-07); nothing of the fleet is there to grip', () => {
     const s = scouted();
     const west = fieldToWorld('W', 20, 15);
     expect(tapBattle(s, west.x, west.y)).toEqual({ did: 'SIDE' });
-    expect(s.side).toBe('W');
-    const p = fieldToWorld('W', s.places[1]!.x, s.places[1]!.y);
-    expect(gripShip(s, p.x, p.y)).toBeNull();
+    expect(s).toMatchObject({ side: 'W', asking: true });
+    expect(gripShip(s, west.x, west.y)).toBeNull();
+    expect(tapBattle(s, 20, 20)).toEqual({ did: 'NONE', why: null });
   });
-  it('lining up, the side holds: a tap on another field does nothing', () => {
-    const s = scouted();
-    confirmSide(s);
+  it('lining up, the field holds: a tap on another field does nothing', () => {
+    const s = lining();
     const west = fieldToWorld('W', 20, 15);
     expect(tapBattle(s, west.x, west.y)).toEqual({ did: 'NONE', why: null });
     expect(s.side).toBe('S');
   });
-  it('lining up, the finger grips the ship under it on the chosen field, not empty ground', () => {
-    const s = scouted();
-    confirmSide(s);
-    const p = s.places[1]!;
-    const at = fieldToWorld('S', p.x, p.y);
-    expect(gripShip(s, at.x + 0.2, at.y)).toBe(1);
-    const empty = fieldToWorld('S', 20, 2);
+  it('lining up, a tap on the strip puts a ship of the card there; a tap on it chooses it; off the strip nothing', () => {
+    const s = lining();
+    const spot = fieldToWorld('S', 20, FRONT + 4);
+    expect(tapBattle(s, spot.x, spot.y)).toEqual({ did: 'PLACED' });
+    expect(s.places[0]).toEqual({ x: 20, y: FRONT + 4 });
+    expect(tapBattle(s, spot.x + 0.2, spot.y)).toEqual({ did: 'CHOSEN' });
+    expect(s.chosen).toEqual([0]);
+    const near = fieldToWorld('S', 20, 4);
+    expect(tapBattle(s, near.x, near.y)).toEqual({ did: 'NONE', why: null });
+  });
+  it('lining up, a held finger streams ships onto the strip, never onto a ship or off the strip', () => {
+    const s = lining();
+    const spot = fieldToWorld('S', 20, FRONT + 4);
+    expect(canStream(s, spot.x, spot.y)).toBe(true);
+    tapBattle(s, spot.x, spot.y);
+    expect(canStream(s, spot.x, spot.y)).toBe(false);
+    const near = fieldToWorld('S', 20, 4);
+    expect(canStream(s, near.x, near.y)).toBe(false);
+    const other = fieldToWorld('S', 30, FRONT + 4);
+    expect(streamAt(s, other.x, other.y)).toBe(true);
+    expect(streamAt(s, other.x, other.y)).toBe(true);
+    expect(s.places.every((p) => p !== null)).toBe(true);
+    expect(canStream(s, fieldToWorld('S', 10, FRONT + 4).x, fieldToWorld('S', 10, FRONT + 4).y)).toBe(false);
+  });
+  it('lining up, the finger grips a placed ship on the chosen field, not empty ground', () => {
+    const s = lining();
+    const spot = fieldToWorld('S', 20, FRONT + 4);
+    tapBattle(s, spot.x, spot.y);
+    expect(gripShip(s, spot.x + 0.2, spot.y)).toBe(0);
+    const empty = fieldToWorld('S', 30, FRONT + 4);
     expect(gripShip(s, empty.x, empty.y)).toBeNull();
   });
   it('in the siege a tap on my ship chooses it, a tap on a building sends it there', () => {
     const s = siege();
     const at = shipsAt(s.battle!).get(0)!;
     expect(tapBattle(s, at.x, at.y)).toEqual({ did: 'CHOSEN' });
+    expect(s.chosen).toEqual([0]);
+    const sniper = shipsAt(s.battle!).get(s.battle!.siege.units.find((u) => u.alive && u.team === 'ATTACK' && u.drop === 1)!.idx)!;
+    tapBattle(s, sniper.x, sniper.y);
+    tapBattle(s, sniper.x, sniper.y);
+    expect(s.chosen).toEqual([1, 2]);
+    tapBattle(s, at.x, at.y);
     expect(s.chosen).toEqual([0]);
     const cc = s.layout.find((i) => i.id === 'cc')!;
     expect(tapBattle(s, cc.x + 0.5, cc.y + 0.5)).toEqual({ did: 'ORDER' });

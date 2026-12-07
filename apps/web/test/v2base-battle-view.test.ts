@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { TAUNT_RADIUS, fieldToWorld, queueBattleCapsules, sampleKm5Base, sampleShips, type FleetShip } from '@astera/rules/siege2d';
-import { battleForce, battleSprites, fieldMoments, fieldYaw, battleZones, fieldFrames, tauntRings } from '../src/v2base/battleView.js';
-import { advanceLive, beginBattle, chooseSide, commitPlan, confirmSide, scoutSession, takeFieldEvents, type LiveRaid } from '../src/v2base/liveRaid.js';
+import { MEYDAN, TAUNT_RADIUS, fieldToWorld, queueBattleCapsules, sampleKm5Base, sampleShips, type FleetShip } from '@astera/rules/siege2d';
+import { MARK_DEEP, MARK_TILES, battleForce, battleSprites, chosenRings, fieldMarks, fieldMoments, fieldYaw, battleZones, fieldFrames, targetMarks, tauntRings } from '../src/v2base/battleView.js';
+import { advanceLive, beginBattle, chooseSide, chooseType, commitPlan, confirmSide, orderAt, placeAt, scoutSession, takeFieldEvents, tapShip, type LiveRaid } from '../src/v2base/liveRaid.js';
+import { FIELD, FIELD_REACH, lineUpZoom, viewHalf, zoomRange } from '../src/v2base/terrain.js';
 
 /**
  * THE MEYDAN ON SCREEN (plan 2026-12-06). Before the battle the fleet hovers where it will line up; on the field
@@ -10,6 +11,7 @@ import { advanceLive, beginBattle, chooseSide, commitPlan, confirmSide, scoutSes
  */
 const FLEET: FleetShip[] = [...sampleShips('SWARM', 1, 1), ...sampleShips('SNIPER', 1, 2), ...sampleShips('SHIELD', 1, 1)];
 const layout = sampleKm5Base();
+const FRONT = MEYDAN.depth - MEYDAN.deploy;
 function scouted(): LiveRaid {
   return scoutSession({ raidId: 'r', layout, fleet: FLEET });
 }
@@ -22,15 +24,22 @@ function live(side: 'S' | 'E' = 'S'): LiveRaid {
 }
 
 describe('v2 battle view: the fleets on the field', () => {
-  it('while scouting the fleet hovers on the chosen field, one sprite per body, near each ship\'s place', () => {
+  it('lining up, only the ships placed by hand are drawn, one sprite per body, each keeping its sprite as more land', () => {
     const s = scouted();
     chooseSide(s, 'E');
-    const sprites = battleSprites(s);
-    expect(sprites).toHaveLength(5 + 2 + 1);
-    expect(sprites.every((u) => u.team === 'ATTACK')).toBe(true);
-    const sniper = sprites.find((u) => u.ship === 'SNIPER')!;
-    const near = s.places.map((p) => fieldToWorld('E', p.x, p.y));
-    expect(Math.min(...near.map((p) => Math.hypot(p.x - sniper.x, p.y - sniper.y)))).toBeLessThan(1.5);
+    expect(battleSprites(s)).toEqual([]);
+    confirmSide(s);
+    chooseType(s, 'SNIPER');
+    placeAt(s, 20, FRONT + 4);
+    const one = battleSprites(s);
+    expect(one).toHaveLength(1);
+    const at = fieldToWorld('E', 20, FRONT + 4);
+    expect(Math.hypot(one[0]!.x - at.x, one[0]!.y - at.y)).toBeLessThan(0.01);
+    chooseType(s, 'SWARM');
+    placeAt(s, 30, FRONT + 4);
+    const six = battleSprites(s);
+    expect(six).toHaveLength(6);
+    expect(six.find((u) => u.ship === 'SNIPER')!.idx).toBe(one[0]!.idx);
   });
   it('in the battle both fleets are drawn where the engine has them, the defenders too', () => {
     const s = live('E');
@@ -82,8 +91,14 @@ describe('v2 battle view: who is winning', () => {
 
 describe('v2 battle view: what a Shield does, on the ground (owner 2026-12-06: tactics must read by eye)', () => {
   const SHIELDED: FleetShip[] = [...sampleShips('SHIELD', 1, 2), ...sampleShips('SNIPER', 1, 2)];
-  it('lining up, each of my Shields shows the ground whose fire it draws', () => {
+  it('lining up, each of my placed Shields shows the ground whose fire it draws', () => {
     const s = scoutSession({ raidId: 'r', layout, fleet: SHIELDED });
+    chooseSide(s, 'S');
+    confirmSide(s);
+    expect(tauntRings(s)).toEqual([]);
+    chooseType(s, 'SHIELD');
+    placeAt(s, 10, FRONT + 4);
+    placeAt(s, 30, FRONT + 4);
     const rings = tauntRings(s);
     expect(rings).toHaveLength(2);
     for (const r of rings) { expect(r.radius).toBe(TAUNT_RADIUS); expect(r.team).toBe('ATTACK'); }
@@ -132,7 +147,9 @@ describe('v2 battle view: the fields drawn on the ground (lab: the arena frame)'
     const frames = fieldFrames(s);
     expect(frames.map((f) => f.kind).sort()).toEqual(['CHOSEN', 'STRIP']);
     const strip = frames.find((f) => f.kind === 'STRIP')!;
-    for (const p of s.places) {
+    placeAt(s, 6, FRONT + 2);
+    placeAt(s, 40, MEYDAN.depth - 2);
+    for (const p of s.places.flatMap((x) => (x ? [x] : []))) {
       const at = fieldToWorld('E', p.x, p.y);
       const xs = strip.corners.map((c) => c.x), ys = strip.corners.map((c) => c.y);
       expect(at.x).toBeGreaterThanOrEqual(Math.min(...xs) - 1e-9);
@@ -146,5 +163,92 @@ describe('v2 battle view: the fields drawn on the ground (lab: the arena frame)'
     expect(fieldFrames(s).map((f) => f.kind)).toEqual(['CHOSEN']);
     s.battle!.phase = 'SIEGE';
     expect(fieldFrames(s)).toEqual([]);
+  });
+});
+
+describe('v2 battle view: choosing the field by touch (owner 2026-12-07)', () => {
+  it('choosing, every field is drawn alike with a mark on its middle line, near enough the base for the widest view; touched, it stands out', () => {
+    const s = scouted();
+    expect(fieldFrames(s).map((f) => f.kind)).toEqual(['OTHER', 'OTHER', 'OTHER', 'OTHER']);
+    const marks = fieldMarks(s);
+    expect(marks.map((m) => m.side).sort()).toEqual(['E', 'N', 'S', 'W']);
+    for (const m of marks) {
+      const mid = fieldToWorld(m.side, MEYDAN.width / 2, MARK_DEEP);
+      expect(Math.hypot(m.x - mid.x, m.y - mid.y)).toBeLessThan(0.01);
+      expect(MARK_DEEP).toBeLessThanOrEqual(10);
+      expect(m.hot).toBe(false);
+    }
+    chooseSide(s, 'W');
+    expect(fieldFrames(s).map((f) => f.kind).sort()).toEqual(['CHOSEN', 'OTHER', 'OTHER', 'OTHER']);
+    expect(fieldMarks(s).filter((m) => m.hot).map((m) => m.side)).toEqual(['W']);
+    confirmSide(s);
+    expect(fieldMarks(s)).toEqual([]);
+  });
+  it('over the battle ground the camera pulls back far enough that a phone sees all four marks; the base alone does not', () => {
+    for (const [w, h] of [[350, 740], [390, 844], [412, 915]] as const) {
+      const half = viewHalf(w, h, zoomRange(w, h, FIELD_REACH).min);
+      for (const m of fieldMarks(scouted())) {
+        const px = m.x - FIELD, pz = m.y - FIELD;
+        expect(Math.abs(px - pz) / Math.SQRT2 + MARK_TILES / 2, `${m.side} across on ${String(w)}`).toBeLessThanOrEqual(half.across);
+        expect(Math.abs(px + pz) / Math.SQRT2 + MARK_TILES / 2, `${m.side} deep on ${String(w)}`).toBeLessThanOrEqual(half.deep);
+      }
+      expect(zoomRange(w, h, FIELD_REACH).min).toBeLessThan(zoomRange(w, h).min);
+    }
+  });
+  it('the line-up camera comes to one fixed nearness, between the widest and the closest view', () => {
+    const range = zoomRange(350, 740);
+    expect(lineUpZoom(350)).toBeGreaterThan(range.min);
+    expect(lineUpZoom(350)).toBeLessThan(range.max);
+  });
+});
+
+describe('v2 battle view: what is chosen, what is ordered (owner 2026-12-07)', () => {
+  it('lining up, a thin ring lies under each chosen ship, a Swarm\'s wider than a Sniper\'s', () => {
+    const s = scouted();
+    chooseSide(s, 'S');
+    confirmSide(s);
+    placeAt(s, 10, FRONT + 4);
+    chooseType(s, 'SNIPER');
+    placeAt(s, 30, FRONT + 4);
+    placeAt(s, 36, FRONT + 4);
+    expect(chosenRings(s)).toEqual([]);
+    tapShip(s, 1);
+    tapShip(s, 1);
+    tapShip(s, 0);
+    const swarm = chosenRings(s);
+    expect(swarm).toHaveLength(1);
+    const at = fieldToWorld('S', 10, FRONT + 4);
+    expect(Math.hypot(swarm[0]!.x - at.x, swarm[0]!.y - at.y)).toBeLessThan(0.01);
+    tapShip(s, 1);
+    tapShip(s, 1);
+    const snipers = chosenRings(s);
+    expect(snipers.map((r) => r.k)).toEqual([1, 2]);
+    expect(swarm[0]!.radius).toBeGreaterThan(snipers[0]!.radius);
+  });
+  it('in the battle the ring goes with its ship; a lost ship has none', () => {
+    const s = live();
+    tapShip(s, 1);
+    for (let i = 0; i < 20; i++) advanceLive(s, 1000 / 30);
+    const ring = chosenRings(s)[0]!;
+    const body = s.battle!.field.ships.find((u) => u.team === 'ATTACK' && u.fleetIdx === 1)!;
+    const at = fieldToWorld(s.battle!.side, body.x, body.y);
+    expect(Math.hypot(ring.x - at.x, ring.y - at.y)).toBeLessThan(0.01);
+    body.alive = false;
+    expect(chosenRings(s)).toEqual([]);
+  });
+  it('an order marks its building for 2.5 s, with lines from the ships sent for the first 0.8 s', () => {
+    const s = live();
+    for (let i = 0; i < 6000 && s.battle!.phase !== 'SIEGE'; i++) advanceLive(s, 1000 / 30);
+    tapShip(s, 1);
+    const cc = s.battle!.siege.buildings.find((u) => u.id === 'cc')!;
+    expect(targetMarks(s)).toEqual([]);
+    orderAt(s, 'cc');
+    const [mark] = targetMarks(s);
+    expect(mark).toMatchObject({ building: 'cc', x: cc.x + cc.size / 2, y: cc.y + cc.size / 2, age: 0 });
+    expect(mark!.from).toHaveLength(1);
+    for (let i = 0; i < 30; i++) advanceLive(s, 1000 / 30);
+    expect(targetMarks(s)[0]!.from).toEqual([]);
+    for (let i = 0; i < 46; i++) advanceLive(s, 1000 / 30);
+    expect(targetMarks(s)).toEqual([]);
   });
 });

@@ -1,14 +1,15 @@
-import { BASE_SIDES, MEYDAN, bodyRadius, fieldToWorld, worldToField, type BaseSide } from '@astera/rules/siege2d';
-import { chooseShips, chooseSide, fleetIdxOf, orderAt, shipsAt, throwAt, type LiveRaid, type ThrowAnswer } from './liveRaid.js';
+import { BASE_SIDES, MEYDAN, bodyRadius, fieldToWorld, inDeployZone, worldToField, type BaseSide } from '@astera/rules/siege2d';
+import { chooseSide, fleetIdxOf, orderAt, placeAt, shipsAt, tapShip, throwAt, type LiveRaid, type ThrowAnswer } from './liveRaid.js';
 
 /**
- * A FINGER ON THE BATTLE (meydan plan 2026-12-06), in base tiles. Choosing the side, a tap on another side's field
- * moves the attack there; lining up, a ship of the fleet is gripped to drag it to another place in its strip. Fighting: a chosen
+ * A FINGER ON THE BATTLE (meydan plan 2026-12-06, owner 2026-12-07), in base tiles. Choosing the field, a tap on one
+ * asks "attack from here?"; lining up, a tap or a held finger on the strip puts ships of the card there, a tap on a
+ * placed ship chooses it (again: its type), and a placed ship is gripped to drag it, its chosen fellows with it. Fighting: a chosen
  * capsule goes where the finger lands, a tap on one of my ships chooses it, and once the fleet advances on the base
  * a tap on a building sends the chosen ships at it.
  */
 export type TapAnswer =
-  | { did: 'SIDE' | 'CHOSEN' | 'ORDER' | 'CAPSULE' }
+  | { did: 'SIDE' | 'PLACED' | 'CHOSEN' | 'ORDER' | 'CAPSULE' }
   | { did: 'NONE'; why: 'CHOOSE_FIRST' | Exclude<ThrowAnswer, { ok: true }>['code'] | null };
 
 /** Room around a ship's body that still counts as a finger on it. */
@@ -23,12 +24,13 @@ export function sideAt(x: number, y: number): BaseSide | null {
   return null;
 }
 
-/** Scouting: the fleet place whose ship lies under the finger on the chosen field, or none. */
+/** Lining up: the fleet place whose placed ship lies under the finger on the chosen field, or none. */
 export function gripShip(s: LiveRaid, x: number, y: number): number | null {
   if (s.phase !== 'SCOUT' || s.step !== 'FORM') return null;
   let best: number | null = null;
   let bestGap = Infinity;
   s.places.forEach((p, k) => {
+    if (!p) return;
     const at = fieldToWorld(s.side, p.x, p.y);
     const gap = Math.hypot(at.x - x, at.y - y) - bodyRadius(s.fleet[k]!.ship) - FINGER;
     if (gap <= 0 && gap < bestGap) { best = k; bestGap = gap; }
@@ -39,11 +41,32 @@ export function gripShip(s: LiveRaid, x: number, y: number): number | null {
 /** Field tiles under the finger on the chosen side, for a dragged ship. */
 export const onChosenField = (s: LiveRaid, x: number, y: number): { x: number; y: number } => worldToField(s.side, x, y);
 
+/** Lining up, the finger on the strip, on no ship, with a card that has ships left: holding it streams them there. */
+export function canStream(s: LiveRaid, x: number, y: number): boolean {
+  if (s.phase !== 'SCOUT' || s.step !== 'FORM' || !s.chosenType || gripShip(s, x, y) !== null) return false;
+  const f = onChosenField(s, x, y);
+  return inDeployZone('ATTACK', f.x, f.y) && s.places.some((p, k) => !p && s.fleet[k]!.ship === s.chosenType);
+}
+
+/** One more ship of the card under a held finger (or the nearest free spot by it). */
+export function streamAt(s: LiveRaid, x: number, y: number): boolean {
+  const f = onChosenField(s, x, y);
+  return placeAt(s, Math.round(f.x * 10) / 10, Math.round(f.y * 10) / 10) !== null;
+}
+
 export function tapBattle(s: LiveRaid, x: number, y: number): TapAnswer {
   if (s.phase === 'SCOUT') {
-    const side = sideAt(x, y);
-    if (s.step === 'SIDE' && side && side !== s.side) { chooseSide(s, side); return { did: 'SIDE' }; }
-    return { did: 'NONE', why: null };
+    if (s.step === 'SIDE') {
+      const side = sideAt(x, y);
+      if (!side) return { did: 'NONE', why: null };
+      chooseSide(s, side);
+      return { did: 'SIDE' };
+    }
+    const k = gripShip(s, x, y);
+    if (k !== null) { tapShip(s, k); return { did: 'CHOSEN' }; }
+    const f = onChosenField(s, x, y);
+    if (!inDeployZone('ATTACK', f.x, f.y)) return { did: 'NONE', why: null };
+    return placeAt(s, Math.round(f.x * 10) / 10, Math.round(f.y * 10) / 10) === null ? { did: 'NONE', why: null } : { did: 'PLACED' };
   }
   const b = s.battle;
   if (s.phase !== 'LIVE' || !b) return { did: 'NONE', why: null };
@@ -62,7 +85,7 @@ export function tapBattle(s: LiveRaid, x: number, y: number): TapAnswer {
     const gap = Math.hypot(at.x - x, at.y - y) - bodyRadius(s.fleet[k]!.ship) - FINGER;
     if (gap <= 0 && gap < near) { mine = k; near = gap; }
   }
-  if (mine !== null) { chooseShips(s, [mine]); return { did: 'CHOSEN' }; }
+  if (mine !== null) { tapShip(s, mine); return { did: 'CHOSEN' }; }
   // On the field there is nothing to point at; from the advance on, the buildings.
   if (b.phase === 'FIELD') return { did: 'NONE', why: null };
   const building = b.siege.buildings.find((u) => u.alive && x >= u.x && x < u.x + u.size && y >= u.y && y < u.y + u.size);

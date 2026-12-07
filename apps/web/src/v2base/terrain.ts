@@ -21,16 +21,22 @@ export function viewHalf(widthPx: number, heightPx: number, zoom: number): { acr
 }
 
 /** Tiles across a phone at the widest, at opening, and the fewest at the closest. */
-const ACROSS = { widest: 36, opening: 25, closest: 11 } as const;
+const ACROSS = { widest: 36, battle: 58, opening: 25, closest: 11, lineUp: 28 } as const;
 
 /**
  * Zoom (pixels a tile). At the widest a phone sees most of the field and every building still reads; a
  * desk sees the whole field top to bottom. It opens on the middle of the base.
  */
-export function zoomRange(widthPx: number, heightPx: number): { min: number; start: number; max: number } {
+/** The one nearness the camera comes to when the line-up begins (owner 2026-12-07): the strip across, its ships big enough to tap. */
+export const lineUpZoom = (widthPx: number): number => widthPx / ACROSS.lineUp;
+
+export function zoomRange(widthPx: number, heightPx: number, reach = FIELD): { min: number; start: number; max: number } {
   const whole = (heightPx * SQRT3) / (2 * FIELD * Math.SQRT2 * 1.02);
   const onLand = (widthPx + heightPx * SQRT3) / (2 * TERRAIN_HALF * Math.SQRT2);
-  const min = Math.max(Math.min(widthPx / ACROSS.widest, whole), onLand);
+  // Over a battle's ground (its fields round the base) the camera may pull back to show all four fields at once
+  // (owner 2026-12-07: choose the field by touching it): buildings are smaller there, never past the land.
+  const widest = reach > FIELD ? ACROSS.battle : ACROSS.widest;
+  const min = Math.max(Math.min(widthPx / widest, reach > FIELD ? Infinity : whole), onLand);
   const max = Math.max(widthPx / ACROSS.closest, min * 1.8);
   return { min, start: Math.min(max * 0.8, Math.max(min * 1.2, widthPx / ACROSS.opening)), max: Math.min(max, 110) };
 }

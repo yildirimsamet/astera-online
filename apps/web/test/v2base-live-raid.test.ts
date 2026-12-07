@@ -5,8 +5,8 @@ import {
 } from '@astera/rules/siege2d';
 import { battleViewSchema, scoutViewSchema } from '../src/api/v2Schemas.js';
 import {
-  advanceLive, beginBattle, capsuleTrayOf, chooseFormation, chooseShips, chooseSide, confirmSide, scoutLeft, chooseType, commitPlan, commitRefused, drawnAt, endBattle,
-  fleetTray, moveShip, orderAt, scoutSession, selectCapsule, takeOutbox, throwAt, type LiveRaid,
+  advanceLive, beginBattle, cancelSide, capsuleTrayOf, chooseFormation, chooseShips, chooseSide, confirmSide, scoutLeft, chooseType, commitPlan, commitRefused, drawnAt, endBattle,
+  fleetTray, moveChosen, moveShip, orderAt, placeAt, scoutSession, scoutTray, selectCapsule, takeOutbox, tapShip, throwAt, type LiveRaid,
 } from '../src/v2base/liveRaid.js';
 
 /**
@@ -28,47 +28,104 @@ function until(s: LiveRaid, done: (s: LiveRaid) => boolean): void {
   for (let i = 0; i < 6000 && !done(s) && !s.battle?.finished; i++) advanceLive(s, 1000 / 30);
 }
 
-describe('v2 live raid: the plan', () => {
-  it('starts on the south side in the standard formation, every ship in its strip', () => {
+describe('v2 live raid: the plan (owner 2026-12-07: touch the field, then line the fleet up by hand)', () => {
+  const FRONT = MEYDAN.depth - MEYDAN.deploy;
+  /** Lining up on `side`, nothing placed yet. */
+  function lining(side: 'N' | 'E' | 'S' | 'W' = 'S'): LiveRaid {
+    const s = scouted();
+    chooseSide(s, side);
+    confirmSide(s);
+    return s;
+  }
+  it('starts with no field chosen and no ship placed', () => {
     const s = scouted();
     expect(s.phase).toBe('SCOUT');
-    expect(s.side).toBe('S');
-    expect(s.formation).toBe('STANDARD');
-    expect(s.places).toEqual(formationPlaces(FLEET, 'STANDARD', 'ATTACK'));
-  });
-  it('two steps (owner 2026-12-06): the side first, then the line-up, where the side holds', () => {
-    const s = scouted();
     expect(s.step).toBe('SIDE');
+    expect(s.asking).toBe(false);
+    expect(s.places).toEqual(FLEET.map(() => null));
+    expect(scoutTray(s).map((c) => c.left)).toEqual([2, 2, 1]);
+  });
+  it('a field touched is asked about: no takes it back, yes goes on to the line-up, where the side holds', () => {
+    const s = scouted();
     chooseSide(s, 'N');
-    confirmSide(s);
-    expect(s.step).toBe('FORM');
+    expect(s).toMatchObject({ side: 'N', asking: true, step: 'SIDE' });
+    cancelSide(s);
+    expect(s.asking).toBe(false);
     chooseSide(s, 'E');
-    expect(s.side).toBe('N');
-    chooseFormation(s, 'HOOK');
-    expect(s.places).toEqual(formationPlaces(FLEET, 'HOOK', 'ATTACK'));
+    confirmSide(s);
+    expect(s).toMatchObject({ side: 'E', asking: false, step: 'FORM' });
+    chooseSide(s, 'W');
+    expect(s.side).toBe('E');
     commitPlan(s);
     commitRefused(s);
     expect(s.step).toBe('FORM');
   });
-  it('each step has its time: 60 s to look and choose the side, then 30 s to line up; at zero the next step comes', () => {
+  it('each step has its time: 60 s to look and choose the field, then 45 s to line up; at zero the next step comes', () => {
     const s = scouted();
     expect(scoutLeft(s, 0)).toEqual({ seconds: 60, due: false });
     expect(scoutLeft(s, 59_400)).toEqual({ seconds: 1, due: false });
     expect(scoutLeft(s, 60_000)).toEqual({ seconds: 0, due: true });
     confirmSide(s, 12_000);
-    expect(scoutLeft(s, 12_000)).toEqual({ seconds: 30, due: false });
-    expect(scoutLeft(s, 42_000)).toEqual({ seconds: 0, due: true });
+    expect(scoutLeft(s, 12_000)).toEqual({ seconds: 45, due: false });
+    expect(scoutLeft(s, 57_000)).toEqual({ seconds: 0, due: true });
   });
-  it('a formation lines the fleet up again; a side keeps the places', () => {
-    const s = scouted();
-    chooseFormation(s, 'FORTRESS');
-    expect(s.places).toEqual(formationPlaces(FLEET, 'FORTRESS', 'ATTACK'));
-    chooseSide(s, 'W');
-    expect(s.side).toBe('W');
-    expect(s.places).toEqual(formationPlaces(FLEET, 'FORTRESS', 'ATTACK'));
+  it('lining up, the first card is chosen; each tap puts one of its ships under the finger; a finished type passes the card on', () => {
+    const s = lining();
+    expect(s.chosenType).toBe('SWARM');
+    expect(placeAt(s, 10, FRONT + 3)).toBe(0);
+    expect(s.places[0]).toEqual({ x: 10, y: FRONT + 3 });
+    expect(placeAt(s, 22, FRONT + 3)).toBe(1);
+    expect(s.chosenType).toBe('SNIPER');
+    expect(scoutTray(s).map((c) => c.left)).toEqual([0, 2, 1]);
+    chooseType(s, 'SHIELD');
+    expect(placeAt(s, 30, FRONT + 6)).toBe(4);
+    expect(s.chosenType).toBe('SNIPER');
+    chooseType(s, 'SHIELD');
+    expect(s.chosenType).toBe('SNIPER');
+  });
+  it('a taken spot puts the ship at the nearest free one close by; never outside the strip, never with none left', () => {
+    const s = lining();
+    placeAt(s, 10, FRONT + 3);
+    const k = placeAt(s, 10, FRONT + 3)!;
+    const a = s.places[0]!, b = s.places[k]!;
+    expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(2 * 1.7);
+    expect(Math.hypot(b.x - 10, b.y - (FRONT + 3))).toBeLessThanOrEqual(4);
+    expect(placeAt(s, 20, 5)).toBeNull();
+    for (const p of s.places) if (p) expect(inDeployZone('ATTACK', p.x, p.y)).toBe(true);
+    placeAt(s, 30, FRONT + 3); placeAt(s, 34, FRONT + 3); placeAt(s, 38, FRONT + 3);
+    expect(placeAt(s, 44, FRONT + 3)).toBeNull();
+  });
+  it('a tap on a placed ship chooses it; again, its whole type; again on one of them, that one alone', () => {
+    const s = lining();
+    placeAt(s, 10, FRONT + 3);
+    placeAt(s, 22, FRONT + 3);
+    tapShip(s, 0);
+    expect(s.chosen).toEqual([0]);
+    tapShip(s, 0);
+    expect(s.chosen).toEqual([0, 1]);
+    tapShip(s, 1);
+    expect(s.chosen).toEqual([1]);
+    tapShip(s, 0);
+    expect(s.chosen).toEqual([0]);
+  });
+  it('the chosen group is dragged together in its shape; where one of them cannot go, none moves', () => {
+    const s = lining();
+    placeAt(s, 10, FRONT + 3);
+    placeAt(s, 22, FRONT + 3);
+    tapShip(s, 0);
+    tapShip(s, 0);
+    expect(moveChosen(s, 0, 12, FRONT + 4)).toBe(true);
+    expect(s.places.slice(0, 2)).toEqual([{ x: 12, y: FRONT + 4 }, { x: 24, y: FRONT + 4 }]);
+    expect(moveChosen(s, 0, 36, FRONT + 4)).toBe(false);
+    expect(s.places.slice(0, 2)).toEqual([{ x: 12, y: FRONT + 4 }, { x: 24, y: FRONT + 4 }]);
+    // A ship not chosen is dragged alone.
+    tapShip(s, 0);
+    expect(moveChosen(s, 1, 30, FRONT + 8)).toBe(true);
+    expect(s.places.slice(0, 2)).toEqual([{ x: 12, y: FRONT + 4 }, { x: 30, y: FRONT + 8 }]);
   });
   it('a ship dragged goes where it is put inside the strip, never onto another or out of it', () => {
-    const s = scouted();
+    const s = lining();
+    s.places = formationPlaces(FLEET, 'STANDARD', 'ATTACK');
     const spot = { x: 3, y: MEYDAN.depth - 2 };
     expect(moveShip(s, 2, spot.x, spot.y)).toBe(true);
     expect(s.places[2]).toEqual(spot);
@@ -76,18 +133,25 @@ describe('v2 live raid: the plan', () => {
     expect(moveShip(s, 2, other.x + 0.1, other.y)).toBe(false);
     expect(moveShip(s, 2, 20, 5)).toBe(false);
     expect(s.places[2]).toEqual(spot);
-    for (const p of s.places) expect(inDeployZone('ATTACK', p.x, p.y)).toBe(true);
   });
-  it('attack sends the plan once; a refusal brings the plan back to be changed', () => {
-    const s = scouted();
-    chooseSide(s, 'E');
-    const plan = commitPlan(s);
-    expect(plan).toEqual({ tick: 0, side: 'E', places: s.places });
-    expect(s.phase).toBe('COMMITTING');
-    expect(commitPlan(s)).toBeNull();
+  it('attack lands every ship not placed by hand on its standard place, or the nearest free spot to it', () => {
+    const s = lining('E');
+    const standard = formationPlaces(FLEET, 'STANDARD', 'ATTACK');
+    expect(commitPlan(s)).toEqual({ tick: 0, side: 'E', places: standard });
     commitRefused(s);
-    expect(s.phase).toBe('SCOUT');
-    expect(s.commands).toEqual([]);
+    s.places = FLEET.map(() => null);
+    chooseType(s, 'SNIPER');
+    placeAt(s, standard[0]!.x, standard[0]!.y);
+    const plan = commitPlan(s)!;
+    expect(plan.places.every((p) => inDeployZone('ATTACK', p.x, p.y))).toBe(true);
+    plan.places.forEach((p, i) => { plan.places.forEach((q, j) => { if (i < j) expect(Math.hypot(p.x - q.x, p.y - q.y)).toBeGreaterThan(1.5); }); });
+    expect(commitPlan(s)).toBeNull();
+    expect(s.phase).toBe('COMMITTING');
+  });
+  it('a formation still lines the fleet up whole (kept for later; not shown)', () => {
+    const s = scouted();
+    chooseFormation(s, 'FORTRESS');
+    expect(s.places).toEqual(formationPlaces(FLEET, 'FORTRESS', 'ATTACK'));
   });
 });
 
@@ -119,6 +183,31 @@ describe('v2 live raid: the battle', () => {
     expect(orderAt(s, 'nope')).toBeNull();
     expect(orderAt(s, 'cc')).toMatchObject({ ships: [4], building: 'cc' });
     expect(fleetTray(s).find((t) => t.ship === 'SNIPER')).toMatchObject({ alive: 2, total: 2 });
+  });
+  it('the ships chosen while lining up stay chosen into the battle; the card in hand does not', () => {
+    const s = scouted();
+    chooseSide(s, 'S');
+    confirmSide(s);
+    placeAt(s, 10, MEYDAN.depth - 4);
+    placeAt(s, 20, MEYDAN.depth - 4);
+    tapShip(s, 0);
+    tapShip(s, 0);
+    expect(s.chosenType).toBe('SNIPER');
+    commitPlan(s);
+    battle(s, []);
+    expect(s).toMatchObject({ chosen: [0, 1], chosenType: null });
+  });
+  it('in the battle too: a tap chooses one ship, again its whole living type, again on one of them that one alone', () => {
+    const s = scouted();
+    commitPlan(s);
+    battle(s, []);
+    until(s, (x) => x.battle!.phase === 'SIEGE');
+    tapShip(s, 2);
+    expect(s).toMatchObject({ chosen: [2], chosenType: null });
+    tapShip(s, 2);
+    expect(s).toMatchObject({ chosen: [2, 3], chosenType: 'SNIPER' });
+    tapShip(s, 3);
+    expect(s).toMatchObject({ chosen: [3], chosenType: null });
   });
   it('a capsule goes on the chosen field or the base, never elsewhere, as many as were brought', () => {
     const s = scouted();

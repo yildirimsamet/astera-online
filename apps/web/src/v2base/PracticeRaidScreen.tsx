@@ -1,19 +1,19 @@
 import { Suspense, useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { MEYDAN, battleResult, fieldToWorld, fleetAfterBattle } from '@astera/rules/siege2d';
+import { MEYDAN, battleResult, fieldToWorld, fleetAfterBattle, type BaseSide } from '@astera/rules/siege2d';
 import { ArrivalCurtain } from './sceneReady.js';
 import { playSound } from '../lib/sound.js';
 import { countdown } from '../lib/time.js';
 import { BaseScene } from './BaseScene.js';
-import { BattleHud, scoutPick, scoutPlan } from './BattleHud.js';
+import { BattleHud, scoutHud } from './BattleHud.js';
 import { LOOK_DEEP, battleForce } from './battleView.js';
 import type { SceneItem } from './baseView.js';
 import type { Focus } from './CameraRig.js';
-import { capsuleTrayOf, chooseFormation, chooseSide, chooseType, confirmSide, endBattle, fleetTray, selectCapsule, type LiveRaid } from './liveRaid.js';
+import { cancelSide, capsuleTrayOf, chooseType, confirmSide, endBattle, fleetTray, selectCapsule, type LiveRaid } from './liveRaid.js';
 import { useLiftoffHold } from './useLiftoffHold.js';
 import { SiegeLayer } from './SiegeLayer.js';
 import { useBattleTouch } from './useBattleTouch.js';
-import { FIELD, FIELD_REACH, zoomRange } from './terrain.js';
+import { FIELD, FIELD_REACH, lineUpZoom, zoomRange } from './terrain.js';
 import { ForceMeter, SiegeMotion, fieldItems, fieldKey, liveScore, type SiegeMoment } from './siegeView.js';
 import { fleetReport, outcomeOf } from './outcome.js';
 import { RaidEnd } from './RaidEnd.js';
@@ -34,8 +34,8 @@ export function PracticeRaidScreen({ session = practiceSession, start = practice
   const [live] = useState(session);
   const [, setFrame] = useState(0);
   const [over, setOver] = useState(false);
-  // Choosing the side is looking at the base: the camera starts over it.
-  const [focus, setFocus] = useState<Focus | null>(() => ({ x: 0, z: 0, zoom: zoomRange(window.innerWidth, window.innerHeight).min }));
+  // Choosing the field: the camera over the base, pulled back till all four fields' marks show (owner 2026-12-07).
+  const [focus, setFocus] = useState<Focus | null>(() => ({ x: 0, z: 0, zoom: zoomRange(window.innerWidth, window.innerHeight, FIELD_REACH).min }));
   // The battle's picture stays while the cargo rocket lifts off; the end screen comes after.
   const ended = useLiftoffHold(over);
   const siege = live.siege;
@@ -73,8 +73,13 @@ export function PracticeRaidScreen({ session = practiceSession, start = practice
   };
   const score = siege && battle ? liveScore(siege) : null;
   const force = battle ? meter.observe(battleForce(battle)) : null;
-  const tray = battle ? fleetTray(live).map((f) => ({ ship: f.ship, left: f.alive, level: f.level })) : [];
   const scouting = live.phase === 'SCOUT';
+  const scout = scouting ? scoutHud(live, t, {
+    yes: () => { confirmSide(live); setFocus(lineUpFocus(live.side)); redraw(); },
+    no: () => { cancelSide(live); redraw(); },
+    attack,
+  }) : null;
+  const tray = scout ? scout.tray : battle ? fleetTray(live).map((f) => ({ ship: f.ship, left: f.alive, level: f.level })) : [];
   return (
     <div className="v2-base">
       <BaseScene items={items} motion={move} hands={hands} focus={focus} reach={FIELD_REACH}>
@@ -88,15 +93,10 @@ export function PracticeRaidScreen({ session = practiceSession, start = practice
         <BattleHud tray={tray} selected={live.chosenType} onSelect={(ship) => { chooseType(live, ship); redraw(); }}
           capsules={battle ? capsuleTrayOf(live) : []} selectedCapsule={live.selectedCapsule} onSelectCapsule={(capsule) => { selectCapsule(live, capsule); redraw(); }}
           word={word ?? stage}
-          pickText={scouting ? scoutPick(live, t) : null}
+          pickText={scout ? scout.pickText : null}
           clock={score ? { label: t('base2.live.ends'), value: countdown(score.secondsLeft * 1000) } : null}
           score={score} force={force} haul={null} hint={null}
-          plan={scouting ? scoutPlan(live, t, {
-            side: (side) => { chooseSide(live, side); redraw(); },
-            confirm: () => { confirmSide(live); setFocus(fieldFocus(live, LOOK_DEEP.lineUp)); redraw(); },
-            formation: (f) => { chooseFormation(live, f); redraw(); },
-            attack,
-          }) : null}
+          plan={scout?.plan ?? null} ask={scout?.ask ?? null}
           out={battle ? { label: t('base2.live.end'), ask: true, onOut: () => { endBattle(live); setOver(true); } }
             : { label: t('base2.live.retreat'), ask: false, onOut: onDone }} />
       )}
@@ -107,6 +107,12 @@ export function PracticeRaidScreen({ session = practiceSession, start = practice
       )}
     </div>
   );
+}
+
+/** The line-up's camera: over the middle of the strip, at its one nearness (owner 2026-12-07). */
+function lineUpFocus(side: BaseSide): Focus {
+  const at = fieldToWorld(side, MEYDAN.width / 2, MEYDAN.depth - MEYDAN.deploy / 2);
+  return { x: at.x - FIELD, z: at.y - FIELD, zoom: lineUpZoom(window.innerWidth) };
 }
 
 /** The camera over the chosen side's field, `deep` tiles out from the base, at the widest view. */

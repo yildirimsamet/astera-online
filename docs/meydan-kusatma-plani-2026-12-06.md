@@ -162,3 +162,33 @@ Uygulandı (2026-12-07):
   boyası %55 doygunluk; rim 1,0 px, %42 parlaklık (galaksi roketi ve park filosu da aynı ince rimi alır). Kalkan halkası
   %40, meydan çerçeveleri sönük.
 - Açık: kuşatmada kalabalık (`roomOf`), M4 (savunma diziliş seçici), M5 (ölçüm + playtest).
+
+## 8. Dokunarak kur (owner 2026-12-07)
+
+Owner: yön düğmeyle değil meydana dokunarak; meydan ortasında yerde "seç / savaş" işareti; filo önceden dizili değil;
+dokun → "emin misin" → diziliş; hazır dizilişler gizli, oyuncu kendisi dizer, süre uzun; onayda kamera sabit yakınlıkla
+meydana süzülür; alttaki karttan tür seç, şeride dokun / basılı tut / basılı sürükle; seçili gemiler belli olmalı
+(altta ince halka); seçiliye tekrar dokun = tüm tür, tekrar = tekli; hedef verince 2–3 sn kırmızı hedef işareti.
+El kitabı: GF-03 (her dokunuş anında cevap), UI-15 (bilgi dünyada), GF-15, UI-13.
+
+Kararlar:
+- Yön adımı (60 sn): filo çizilmez; dört meydan sönük çerçeve, ortalarında yerde düz çapraz kılıç + dokunan el (el
+  basıp kalkar; büyüyen hale yok). Dokunulan meydan parlar, kit `Dialog` sorar. Evet → diziliş; Vazgeç → seçim kalkar.
+- Diziliş adımı 45 sn (sunucu keşif penceresi 60 + 45 + 15 = 120 sn). Kamera şeridin ortasına sabit yakınlıkla
+  süzülür. Kartlar yerleştirilmemiş sayıyı gösterir; ilk kart seçili gelir, bir tür bitince sıradaki seçilir. Şeride
+  dokun = bir gemi; basılı tut = her 130 ms bir gemi; şeritte basıp sürükle = parmağın yolu boyunca, yer açıldıkça.
+  Yer dolu ise en yakın boş yer (≤1,5 karo). Yerleşmiş gemiye dokun = seç (döngü), sürükle = taşı (seçili grup
+  birlikte). "Saldır" ya da süre bitince yerleştirilmemiş gemiler STANDART dizilişteki yerlerine en yakın boş yere
+  iner (baskın boşa gitmez).
+- Seçim: gemi(ler)in altında yerde ince sert halka (bizim buz mavisi), dizilişte ve savaşta. Döngü: seçili değil → tek;
+  tek seçiliye tekrar → o türün hepsi; tür seçiliyken o türden birine → tek.
+- Hedef emri: binanın üstünde 2,5 sn kırmızı hedef işareti (`military-combat-hud` "targeted", Synty) + seçili
+  gemilerden binaya 0,8 sn ince kırmızı emir çizgileri. Komutlardan türetilir (yeni durum yok).
+- Meydan boyu (ölçüm `$SP/labsim/walls.ts`, `strip.ts`): 23'e 23 ve 46'ya 46 filoda gemilerin %0,2–0,6'sı bir
+  duvara dayanıyor, y aralığı 0,9–33 / 34; 46 gemi şeridin %34'ünü kaplıyor (69 gemi %51). Uzatma gerekmiyor; daha
+  derin meydan kamerayı uzaklaştırır, iki filo telefonda küçülür. Yeniden bakılacak: 70+ gemilik filolar.
+- Uygulandı (2026-12-07): `placeAt`, `moveChosen`, `tapShip`, `cancelSide`, `scoutTray`, `landAll` (liveRaid);
+  `canStream`/`streamAt` (battleTouch, basılı tutma CameraRig `canStream` ile yalnız şeritte); `fieldMarks`
+  (`MARK_DEEP` 8: meydan ortası geniş görüşte ekrana sığmıyordu), `chosenRings`, `targetMarks` (battleView);
+  `BattleMarks.tsx`; seçim adımında kamera `ACROSS.battle` 58 karoya kadar açılır (yalnız savaş zemininde);
+  dizilişte `lineUpZoom` (28 karo). Hazır dizilişler kodda duruyor, ekranda yok.

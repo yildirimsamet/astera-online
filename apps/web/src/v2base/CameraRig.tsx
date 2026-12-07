@@ -36,6 +36,8 @@ export interface Hands {
   away?: () => void;
   /** Ships are dropped here: each call is one more, while the finger is held. */
   stream?: ((at: Point) => void) | undefined;
+  /** Whether a finger held here streams (without it, any held finger does when `stream` is given). */
+  canStream?: (at: Point) => boolean;
   /** Called when the camera begins or stops panning/pinching/flinging. */
   panning?: (active: boolean) => void;
 }
@@ -56,7 +58,7 @@ export const CameraRig = memo(function CameraRig({ focus = null, hands, awake = 
 }) {
   const size = useThree((s) => s.size);
   const get = useThree((s) => s.get);
-  const [opening] = useState(() => zoomRange(size.width, size.height).start);
+  const [opening] = useState(() => zoomRange(size.width, size.height, reach).start);
   const camera = useRef<THREE.OrthographicCamera>(null);
   const view = useRef<View>({ x: 0, z: 0, zoom: opening });
   const goal = useRef<Focus | null>(null);
@@ -68,7 +70,7 @@ export const CameraRig = memo(function CameraRig({ focus = null, hands, awake = 
   /** The view put on the camera, held to the land; false when the land's edge stopped it. */
   const show = useCallback((next: View): boolean => {
     const { width, height } = get().size;
-    const range = zoomRange(width, height);
+    const range = zoomRange(width, height, reach);
     const zoom = Math.min(range.max, Math.max(range.min, next.zoom));
     const { x, z } = viewClamp(next.x, next.z, viewHalf(width, height, zoom), reach);
     view.current = { x, z, zoom };
@@ -85,12 +87,12 @@ export const CameraRig = memo(function CameraRig({ focus = null, hands, awake = 
   useLayoutEffect(() => {
     if (!awake) return;
     const { width, height } = get().size;
-    const { min, start } = zoomRange(width, height);
+    const { min, start } = zoomRange(width, height, reach);
     const to = Math.max(view.current.zoom, start);
     landing.current = { from: min, to, at: performance.now() };
     show({ ...view.current, zoom: min });
     return () => { if (landing.current) { show({ ...view.current, zoom: landing.current.to }); landing.current = null; } };
-  }, [awake, get, show]);
+  }, [awake, get, show, reach]);
   useEffect(() => { goal.current = focus; fling.current = { vx: 0, vy: 0 }; }, [focus]);
 
   const local = useCallback((x: number, y: number) => {
@@ -109,7 +111,7 @@ export const CameraRig = memo(function CameraRig({ focus = null, hands, awake = 
 
   const gestures = useMemo(() => new Gestures({
     grip: (x, y) => hands.current.grip?.(ground(x, y)) ?? false,
-    stream: () => hands.current.stream !== undefined,
+    stream: (x, y) => hands.current.canStream?.(ground(x, y)) ?? hands.current.stream !== undefined,
     lift: (x, y) => hands.current.liftable?.(ground(x, y)) ?? false,
     badge: (x, y) => {
       const root = badgeScope();
@@ -132,7 +134,7 @@ export const CameraRig = memo(function CameraRig({ focus = null, hands, awake = 
         case 'pinch': {
           const p = local(g.x, g.y);
           const { width, height } = get().size;
-          const range = zoomRange(width, height);
+          const range = zoomRange(width, height, reach);
           pull.current = pullAway(pull.current, view.current.zoom <= range.min * 1.001, g.factor);
           if (pull.current <= AWAY_AT && h.away) { pull.current = 1; h.away(); break; }
           show(pinched(view.current, { width, height }, range, { ...g, ...p }));
