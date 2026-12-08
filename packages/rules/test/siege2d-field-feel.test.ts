@@ -110,6 +110,25 @@ describe('a shot you can see coming: aimed, then flying (owner 2026-12-07)', () 
     expect(shotAt - aimAt).toBeGreaterThanOrEqual(0.3 * MEYDAN.tickRate);
     expect(hitAt - shotAt).toBeGreaterThanOrEqual(0.2 * MEYDAN.tickRate);
   });
+  it('the aim is part of its beat, not added to it: a Sniper fires every `every` seconds (R2-F5)', () => {
+    const { s, a, d } = duel('SNIPER', 'GUARDIAN', 9);
+    d.hp = d.maxHp = 1e6;
+    const shots: number[] = [];
+    while (shots.length < 3 && seconds(s) < 20) {
+      stepField(s);
+      for (const e of s.events) if (e.kind === 'SHOT' && e.by === a.idx) shots.push(s.tick);
+    }
+    expect(shots[2]! - shots[1]!).toBe(a.attackTicks);
+  });
+  it('an aim let go (its mark out of reach) costs no beat: the next mark is aimed at once (R2-F5)', () => {
+    const { s, a, d } = duel('SNIPER', 'GUARDIAN', 9);
+    while (a.aiming === 0 && seconds(s) < 10) stepField(s);
+    expect(a.aiming).toBeGreaterThan(0);
+    d.y = a.y - a.range - 10;
+    stepField(s);
+    expect(a.aiming).toBe(0);
+    expect(a.cooldown).toBe(0);
+  });
   it('the SHOT says how long it flies, and the HIT comes then', () => {
     const { s, a } = duel('SNIPER', 'GUARDIAN', 8); // Not a Shield (K1b); not a Lancer (its LANCE, K2).
     let flight = -1, shotAt = -1, hitAt = -1;

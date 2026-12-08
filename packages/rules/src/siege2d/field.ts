@@ -30,25 +30,26 @@ type Pick = 'NEAREST' | 'HEAVIEST' | 'DENSEST' | 'LIGHT' | 'BACKLINE';
 /**
  * THE FIELD'S OWN NUMBERS (owner 2026-12-07, notebook §9.1 K1). The siege keeps CoC's; on the field what a ship looks
  * like is what it does: the tanks are the toughest, the long guns the frailest, three bands of reach (close ≤ 3, mid
- * 5–8, long ≥ 10.5 hull to hull). Level 1; each level adds 8 % to hull and blow. `every` (s) between shots, `aim` (s)
- * the beat it aims before each (what the eye reads), `fly` tiles a second its shot travels (0: a mend, no shot).
+ * 5–8, long ≥ 10.5 hull to hull). Level 1; each level adds 8 % to hull and blow. `every` (s) from one shot to the next,
+ * its `aim` (s) inside it: the beat it aims before each (what the eye reads; R2-F5 kept the pace measured before, when the
+ * aim was added on top). `fly` tiles a second its shot travels (0: a mend, no shot).
  * Start: agy R1 report §3.2 (astera-agy/R1-report.md), measured and tuned in siege2d-field-feel.test.ts.
  */
 export const FIELD_ROLE: Readonly<Record<ShipType, {
   range: number; near: number; speed: number; move: Move; pick: Pick;
   hp: number; blow: number; every: number; aim: number; fly: number;
 }>> = {
-  SWARM: { range: 2, near: 0, speed: 3.4, move: 'CHARGE', pick: 'NEAREST', hp: 50, blow: 10, every: 1, aim: 0.08, fly: 22 },
-  SHIELD: { range: 2.4, near: 0, speed: 2.1, move: 'CHARGE', pick: 'NEAREST', hp: 640, blow: 22, every: 1.8, aim: 0.25, fly: 18 },
-  GUARDIAN: { range: 2.8, near: 0, speed: 2.5, move: 'ESCORT', pick: 'NEAREST', hp: 540, blow: 16, every: 1.6, aim: 0.2, fly: 20 },
-  HUNTER: { range: 2.8, near: 0, speed: 3.8, move: 'CHARGE', pick: 'LIGHT', hp: 210, blow: 20, every: 1, aim: 0.12, fly: 24 },
-  ASSASSIN: { range: 2.2, near: 0, speed: 4.5, move: 'FLANK', pick: 'BACKLINE', hp: 220, blow: 42, every: 1.3, aim: 0.18, fly: 26 },
+  SWARM: { range: 2, near: 0, speed: 3.4, move: 'CHARGE', pick: 'NEAREST', hp: 50, blow: 10, every: 1.08, aim: 0.08, fly: 22 },
+  SHIELD: { range: 2.4, near: 0, speed: 2.1, move: 'CHARGE', pick: 'NEAREST', hp: 640, blow: 22, every: 2.05, aim: 0.25, fly: 18 },
+  GUARDIAN: { range: 2.8, near: 0, speed: 2.5, move: 'ESCORT', pick: 'NEAREST', hp: 540, blow: 16, every: 1.8, aim: 0.2, fly: 20 },
+  HUNTER: { range: 2.8, near: 0, speed: 3.8, move: 'CHARGE', pick: 'LIGHT', hp: 210, blow: 20, every: 1.12, aim: 0.12, fly: 24 },
+  ASSASSIN: { range: 2.2, near: 0, speed: 4.5, move: 'FLANK', pick: 'BACKLINE', hp: 220, blow: 42, every: 1.48, aim: 0.18, fly: 26 },
   REPAIR: { range: 5.5, near: 3.2, speed: 2.3, move: 'SUPPORT', pick: 'NEAREST', hp: 260, blow: -28, every: 0.9, aim: 0, fly: 0 },
-  VORTEX: { range: 7.2, near: 3.8, speed: 2.1, move: 'KITE', pick: 'DENSEST', hp: 300, blow: 24, every: 3.6, aim: 0.45, fly: 15 },
-  EMP: { range: 7.6, near: 4, speed: 2.1, move: 'KITE', pick: 'DENSEST', hp: 290, blow: 22, every: 3.2, aim: 0.45, fly: 19 },
-  BOMBER: { range: 10.5, near: 5, speed: 1.8, move: 'KITE', pick: 'DENSEST', hp: 155, blow: 44, every: 2.8, aim: 0.45, fly: 9.5 },
-  LANCER: { range: 10.8, near: 5.5, speed: 1.85, move: 'KITE', pick: 'HEAVIEST', hp: 200, blow: 72, every: 3, aim: 0.6, fly: 28 },
-  SNIPER: { range: 12.5, near: 6.2, speed: 2, move: 'KITE', pick: 'HEAVIEST', hp: 95, blow: 30, every: 2.4, aim: 0.4, fly: 32 },
+  VORTEX: { range: 7.2, near: 3.8, speed: 2.1, move: 'KITE', pick: 'DENSEST', hp: 300, blow: 24, every: 4.05, aim: 0.45, fly: 15 },
+  EMP: { range: 7.6, near: 4, speed: 2.1, move: 'KITE', pick: 'DENSEST', hp: 290, blow: 22, every: 3.65, aim: 0.45, fly: 19 },
+  BOMBER: { range: 10.5, near: 5, speed: 1.8, move: 'KITE', pick: 'DENSEST', hp: 155, blow: 44, every: 3.25, aim: 0.45, fly: 9.5 },
+  LANCER: { range: 10.8, near: 5.5, speed: 1.85, move: 'KITE', pick: 'HEAVIEST', hp: 200, blow: 72, every: 3.6, aim: 0.6, fly: 28 },
+  SNIPER: { range: 12.5, near: 6.2, speed: 2, move: 'KITE', pick: 'HEAVIEST', hp: 95, blow: 30, every: 2.8, aim: 0.4, fly: 32 },
 };
 /** Counters on the field, by the target's class: the Hunter is the drone-killer, the Lancer the tank-buster. */
 const FIELD_VS: Partial<Record<ShipType, Partial<Record<ShipArmourClass, number>>>> = {
@@ -367,9 +368,13 @@ function hurt(state: FieldState, by: FieldShip, to: FieldShip, blow: number): vo
 const centreGap = (a: { x: number; y: number }, b: { x: number; y: number }): number => Math.sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y));
 const flightOf = (u: FieldShip, at: { x: number; y: number }): number => Math.max(1, Math.round((centreGap(u, at) / u.fly) * MEYDAN.tickRate));
 
-/** It takes aim (the beat the eye reads before a shot, owner 2026-12-07); an Assassin shows itself as it does. */
+/**
+ * It takes aim (the beat the eye reads before a shot, owner 2026-12-07); an Assassin shows itself as it does. Its beat starts
+ * here, so the aim is part of it (R2-F5): a ship fires every `every` seconds, not `every` plus its aim.
+ */
 function aim(state: FieldState, u: FieldShip, mark: FieldShip): void {
   if (u.ship === 'ASSASSIN') u.stealth = 0;
+  u.cooldown = u.team === 'DEFENSE' && inZone(state, 'BLIGHT', u) ? Math.round(u.attackTicks * BLIGHT_FIRE) : u.attackTicks;
   if (u.aimTicks === 0) { release(state, u, mark); return; }
   u.aiming = u.aimTicks;
   u.aimAt = mark.idx;
@@ -417,7 +422,6 @@ function shieldInWay(state: FieldState, u: FieldShip, mark: FieldShip): FieldShi
 
 /** The shot leaves: a bolt that follows its mark, or the Bomber's shell at where its mark is now. */
 function release(state: FieldState, u: FieldShip, mark: FieldShip): void {
-  u.cooldown = u.team === 'DEFENSE' && inZone(state, 'BLIGHT', u) ? Math.round(u.attackTicks * BLIGHT_FIRE) : u.attackTicks;
   let blow = u.hitDamage;
   if (u.team === 'ATTACK' && inZone(state, 'RAGE', u)) blow *= RAGE_DAMAGE;
   if (u.ship === 'ASSASSIN' && !u.struck) blow *= FIRST_STRIKE;
@@ -754,7 +758,8 @@ export function stepField(state: FieldState): void {
     steer(state, u, goal);
     if (u.aiming > 0) {
       const mark = state.ships[u.aimAt];
-      if (!mark?.alive || !seen(mark) || gapOf(u, mark) > u.range + 1) { u.aiming = 0; u.aimAt = -1; continue; }
+      // An aim let go costs no beat: the next mark is aimed at as soon as there is one.
+      if (!mark?.alive || !seen(mark) || gapOf(u, mark) > u.range + 1) { u.aiming = 0; u.aimAt = -1; u.cooldown = 0; continue; }
       if (--u.aiming === 0) release(state, u, mark);
       continue;
     }
