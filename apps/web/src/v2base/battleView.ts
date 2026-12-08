@@ -110,7 +110,7 @@ export function fieldMoments(b: BattleState, events: readonly FieldEvent[]): Sie
     const from = world(by.x, by.y);
     const kind = e.kind === 'HEAL' ? 'HEAL' : by.team === 'ATTACK' ? 'BLOW' : 'SHOT';
     if (e.kind === 'LANCE') {
-      const end = world(e.x, e.y), mark = ships[e.to];
+      const end = world(e.x, e.y);
       const run = Math.hypot(end.x - from.x, end.y - from.y) || 1, flight = e.flight / MEYDAN.tickRate;
       const through = e.through.flatMap((i) => {
         const v = ships[i];
@@ -118,7 +118,8 @@ export function fieldMoments(b: BattleState, events: readonly FieldEvent[]): Sie
         const p = world(v.x, v.y);
         return [{ x: p.x, y: p.y, delay: flight * Math.min(1, Math.hypot(p.x - from.x, p.y - from.y) / run) }];
       });
-      out.push({ kind, by: by.ship, from: by.idx, ...(mark ? { to: mark.idx } : {}), x0: from.x, y0: from.y, x1: end.x, y1: end.y, flight, through });
+      // No `to`: the beam is drawn to the end of its run, not cut at its mark (R2-F1).
+      out.push({ kind, by: by.ship, from: by.idx, x0: from.x, y0: from.y, x1: end.x, y1: end.y, flight, through });
       continue;
     }
     if (e.kind === 'SHELL') {

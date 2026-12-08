@@ -429,6 +429,8 @@ function release(state: FieldState, u: FieldShip, mark: FieldShip): void {
     state.events.push({ kind: 'SHELL', by: u.idx, x: mark.x, y: mark.y, flight });
     return;
   }
+  // The lance goes through a barrier (notebook §11.3 "kalkanı geçer", R2-F1): it wears it on the way, it is not stopped.
+  if (u.ship === 'LANCER') { lance(state, u, mark, blow); return; }
   const wall = shieldInWay(state, u, mark) ?? (mark.ship === 'SHIELD' && barrierUp(mark) && faces(state, mark, u) ? mark : undefined);
   if (wall) {
     const stop = flightOf(u, wall);
@@ -437,7 +439,6 @@ function release(state: FieldState, u: FieldShip, mark: FieldShip): void {
     state.events.push({ kind: 'BLOCK', by: u.idx, to: wall.idx, meant: mark.idx, flight: stop });
     return;
   }
-  if (u.ship === 'LANCER') { lance(state, u, mark, blow); return; }
   state.bolts.push({ by: u.idx, to: mark.idx, land: state.tick + flight, blow });
   state.events.push({ kind: 'SHOT', by: u.idx, to: mark.idx, flight });
 }
@@ -447,15 +448,15 @@ const LANCE = { past: 1.5, wide: 0.35, share: 0.7 } as const;
 
 /**
  * K2 (notebook §11.3): the Lancer's lance runs its full reach and strikes every foe on its line as it gets to them, its
- * mark in full and the rest at `share`; a Shield with its barrier up facing it stops it there (and is worn twice as hard,
- * FIELD_VS). What a player sees: lining up behind one another is how a fleet dies to Lancers.
+ * mark in full and the rest at `share`. A Shield's barrier facing it does not stop it (R2-F1, "kalkanı geçer"): the barrier
+ * is worn, twice as hard (FIELD_VS), and the lance runs on. What a player sees: lining up behind one another, even behind
+ * a Shield, is how a fleet dies to Lancers.
  */
 function lance(state: FieldState, u: FieldShip, mark: FieldShip, blow: number): void {
   const len = centreGap(u, mark) || 1;
   const dx = (mark.x - u.x) / len, dy = (mark.y - u.y) / len;
-  let reach = u.range + u.radius + LANCE.past;
-  const through: FieldShip[] = [];
-  const along = state.ships
+  const reach = u.range + u.radius + LANCE.past;
+  const through = state.ships
     .filter((v) => v.alive && v.team !== u.team && seen(v))
     .map((v) => ({ v, t: (v.x - u.x) * dx + (v.y - u.y) * dy }))
     .filter(({ v, t }) => {
@@ -463,15 +464,8 @@ function lance(state: FieldState, u: FieldShip, mark: FieldShip, blow: number): 
       const px = v.x - u.x - dx * t, py = v.y - u.y - dy * t, wide = v.radius + LANCE.wide;
       return px * px + py * py <= wide * wide;
     })
-    .sort((a, b) => a.t - b.t || a.v.idx - b.v.idx);
-  for (const { v, t } of along) {
-    through.push(v);
-    if (v.ship === 'SHIELD' && barrierUp(v) && faces(state, v, u)) {
-      reach = t;
-      state.events.push({ kind: 'BLOCK', by: u.idx, to: v.idx, meant: mark.idx, flight: flightOf(u, v) });
-      break;
-    }
-  }
+    .sort((a, b) => a.t - b.t || a.v.idx - b.v.idx)
+    .map(({ v }) => v);
   for (const v of through) {
     state.bolts.push({ by: u.idx, to: v.idx, land: state.tick + flightOf(u, v), blow: v === mark ? blow : blow * LANCE.share });
   }

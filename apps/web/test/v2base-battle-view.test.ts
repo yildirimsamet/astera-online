@@ -121,6 +121,7 @@ describe('v2 battle view: the Lancer lance (K2)', () => {
     const [m] = fieldMoments(b, [{ kind: 'LANCE', by: a.idx, to: d.idx, x: end.x, y: end.y, flight: 18, through: [d.idx] }]);
     const w = fieldToWorld(b.side, end.x, end.y);
     expect(m).toMatchObject({ kind: 'BLOW', from: a.idx });
+    expect(m!.to, 'drawn to the end of its run, not cut at its mark (R2-F1)').toBeUndefined();
     expect(m!.x1).toBeCloseTo(w.x, 6);
     expect(m!.flight).toBeCloseTo(18 / MEYDAN.tickRate, 6);
     expect(m!.through).toHaveLength(1);
