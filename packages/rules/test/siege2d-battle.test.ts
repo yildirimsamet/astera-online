@@ -57,6 +57,18 @@ describe('the two phases', () => {
       for (const u of b.siege.units.filter((u) => u.alive)) expect(near(u.x, u.y)).toBeLessThanOrEqual(4.5); // 3.4 tiles in at most (two rows), plus a Swarm drone's ring
     }
   });
+  it('a fleet left with only ships that cannot fight is beaten on the field: no siege, no capsule thrown (R2-F3)', () => {
+    const layout: SiegeLayoutItem[] = [
+      { id: 'cc', kind: 'BUILDING', type: 'COMMAND_CENTER', level: 1, x: 19, y: 19 },
+      { id: 'hut', kind: 'BUILDING', type: 'BUILDER_DOCK', level: 1, x: 10, y: 10 },
+    ];
+    const b = battle({ fleet: sampleShips('REPAIR', 1, 1), layout, held: [{ buildingId: 'fh', ships: sampleShips('SHIELD', 5, 5) }] });
+    queueBattleCapsules(b, [{ tick: 0, capsule: 'PLASMA', x: 11, y: 11 }]);
+    runAll(b);
+    expect(b.field.winner).toBe('DEFENSE');
+    expect(b.phase).toBe('FIELD');
+    expect(battleResult(b).percent).toBe(0);
+  });
   it('a fleet beaten on the field never reaches the base: 0 %, every ship lost', () => {
     const fleet = sampleShips('SNIPER', 1, 2);
     const b = runAll(battle({ fleet, held: [{ buildingId: 'x', ships: sampleShips('HUNTER', 3, 6) }] }));

@@ -196,8 +196,8 @@ function leaveField(state: BattleState): void {
     const to = onSide(state.side, spot);
     return { fromX: from.x, fromY: from.y, x: to.x, y: to.y };
   });
-  // Beaten there, or the battle's three minutes ran out on the field.
-  if (!bodies.some((u) => u.alive) || state.field.winner === null) { state.finished = true; return; }
+  // Only a fleet that won the field goes on: beaten there (a Repair left alive does not fight, R2-F3), or the three minutes ran out.
+  if (state.field.winner !== 'ATTACK') { state.finished = true; return; }
   // As long as the furthest ship needs at the advance's speed.
   const far = Math.max(...state.entries.filter((e) => Number.isFinite(e.x)).map((e) => Math.hypot(e.x - e.fromX, e.y - e.fromY)));
   state.phase = 'ENTRY';
