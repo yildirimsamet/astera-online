@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { shipMaxHp } from '../src/base2d/army.js';
 import type { ShipType } from '../src/base2d/ships.js';
 import {
-  FIELD_ROLE, MEYDAN, MIN_REACH, createField, fieldOutcome, formationPlaces, stepField,
+  FIELD_ROLE, FORMATIONS, MEYDAN, MIN_REACH, createField, fieldOutcome, formationPlaces, stepField,
   type FieldShip, type FieldState, type FleetShip, type Formation,
 } from '../src/siege2d/index.js';
 
@@ -180,6 +180,35 @@ describe('a shot you can see coming: aimed, then flying (owner 2026-12-07)', () 
 });
 
 describe('the fight has a shape: lines meet, tanks take it, each keeps its band (owner 2026-12-07)', () => {
+  it('every line-up stands across the middle of the field, not off to one side (R2-F7)', () => {
+    const fleet = fleetOf({ SHIELD: 3, SWARM: 4, HUNTER: 2, BOMBER: 2, SNIPER: 3, LANCER: 2 });
+    for (const f of FORMATIONS) {
+      const xs = formationPlaces(fleet, f, 'DEFENSE').map((p) => p.x);
+      const mid = (Math.min(...xs) + Math.max(...xs)) / 2;
+      expect(Math.abs(mid - MEYDAN.width / 2), f).toBeLessThanOrEqual(1.5);
+    }
+  });
+  it('with no line to meet (a fleet all of Assassins), the home line does not march blind into the far wall (R2-F7)', () => {
+    const atk = fleetOf({ ASSASSIN: 6 });
+    const s = field(atk, fleetOf({ SHIELD: 3, HUNTER: 3, SNIPER: 4 }));
+    stepField(s);
+    expect(s.marching.DEFENSE).toBe(false);
+    for (let t = 0; t < 30 * MEYDAN.tickRate && !s.finished; t++) stepField(s);
+    expect(s.ships.filter((u) => u.alive && u.team === 'DEFENSE' && u.y >= MEYDAN.depth - u.radius - 2).length).toBe(0);
+  });
+  it('a line marches at the foe where it stands: a fleet down one wing is met, not walked past into the wall (R2-F7)', () => {
+    const atk = fleetOf({ SNIPER: 8, LANCER: 2 });
+    const wing = atk.map((_, i) => ({ x: 46.5 - (i % 2) * 1.9, y: 29 + Math.floor(i / 2) * 2.2 }));
+    const def = fleetOf({ SHIELD: 4, SWARM: 4, HUNTER: 4, GUARDIAN: 2 });
+    for (const f of FORMATIONS) {
+      const s = createField({ seed: 1, attack: { fleet: atk, places: wing }, defence: { fleet: def, formation: f } });
+      let met = -1;
+      while (!s.finished && met < 0) { stepField(s); if (!s.marching.DEFENSE) met = s.tick; }
+      expect(met, f).toBeGreaterThan(0);
+      expect(met / MEYDAN.tickRate, f).toBeLessThan(20);
+      expect(s.ships.filter((u) => u.alive && u.team === 'DEFENSE' && u.y >= MEYDAN.depth - u.radius - 2).length, f).toBe(0);
+    }
+  });
   const mirror = (seed: number) => field(MIXED, MIXED, seed);
 
   it('lasts long enough to watch: 25–60 s, and nothing but drones dies in the first 4 s', () => {

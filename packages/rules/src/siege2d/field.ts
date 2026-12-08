@@ -127,6 +127,8 @@ export interface FieldState {
   seed: number; tick: number; ships: FieldShip[]; shells: FieldShell[]; bolts: FieldBolt[]; wells: FieldWell[];
   /** Each side's line marches in step until it meets the foe (owner 2026-12-07: the lines meet, as the lab's). */
   marching: { ATTACK: boolean; DEFENSE: boolean };
+  /** A marching line's pace (its slowest ship up front) and how far it turns across the field toward the foe this tick. */
+  pace: { ATTACK: { speed: number; dx: number }; DEFENSE: { speed: number; dx: number } };
   zones: FieldZone[]; capsulesUsed: CapsuleCounts;
   /** What happened this tick (numbers, shots, bursts): the picture's to draw, never read by the battle. */
   events: FieldEvent[];
@@ -142,11 +144,13 @@ const RANK: Readonly<Record<ShipType, Rank>> = {
 };
 /** Where each rank stands: segments of a line (centre across, width), deeper ranks further back. */
 interface Segment { cx: number; width: number }
+/** Segment centres from the middle of the field (R2-F7: they were laid for a 40-wide field and stood off to one side). */
+const MID = MEYDAN.width / 2;
 const SHAPES: Readonly<Record<Formation, readonly (readonly Segment[])[]>> = {
-  STANDARD: [[{ cx: 20, width: 28 }], [{ cx: 20, width: 24 }], [{ cx: 20, width: 20 }]],
-  PINCER: [[{ cx: 7, width: 12 }, { cx: 33, width: 12 }], [{ cx: 20, width: 12 }], [{ cx: 20, width: 14 }]],
-  HOOK: [[{ cx: 13, width: 16 }, { cx: 33, width: 10 }], [{ cx: 13, width: 14 }], [{ cx: 11, width: 14 }]],
-  FORTRESS: [[{ cx: 20, width: 16 }], [{ cx: 20, width: 12 }], [{ cx: 20, width: 12 }]],
+  STANDARD: [[{ cx: MID, width: 28 }], [{ cx: MID, width: 24 }], [{ cx: MID, width: 20 }]],
+  PINCER: [[{ cx: MID - 13, width: 12 }, { cx: MID + 13, width: 12 }], [{ cx: MID, width: 12 }], [{ cx: MID, width: 14 }]],
+  HOOK: [[{ cx: MID - 7, width: 16 }, { cx: MID + 13, width: 10 }], [{ cx: MID - 7, width: 14 }], [{ cx: MID - 9, width: 14 }]],
+  FORTRESS: [[{ cx: MID, width: 16 }], [{ cx: MID, width: 12 }], [{ cx: MID, width: 12 }]],
 };
 const GAP = 0.35;
 
@@ -269,7 +273,7 @@ export function createField(input: {
 }): FieldState {
   const state: FieldState = {
     seed: input.seed, tick: 0, ships: [], shells: [], bolts: [], wells: [], zones: [], capsulesUsed: {}, events: [], finished: false, winner: null,
-    marching: { ATTACK: true, DEFENSE: true },
+    marching: { ATTACK: true, DEFENSE: true }, pace: { ATTACK: { speed: Infinity, dx: 0 }, DEFENSE: { speed: Infinity, dx: 0 } },
   };
   lineUp(state, 'ATTACK', input.attack.fleet, input.attack.places, input.boosts);
   lineUp(state, 'DEFENSE', input.defence.fleet, formationPlaces(input.defence.fleet, input.defence.formation, 'DEFENSE'));
@@ -530,22 +534,32 @@ function mend(state: FieldState, u: FieldShip, w: FieldShip): void {
 
 /** How close two lines' hulls come before they stop marching and break into the fight. */
 const CONTACT = 4.5;
-const marchSpeed = { ATTACK: Infinity, DEFENSE: Infinity };
+/** The most a marching line turns across the field in a step's goal (tiles), and how far off the foe's line must stand
+ * before it turns at all: lines that face each other march straight, as they did (the formations' counters hold). */
+const MARCH_TURN = 4;
+const MARCH_OFF = 6;
 
 /**
  * The lines march in (owner 2026-12-07: "the lines meet", as the lab's): until any two ships of the two sides come within
  * `CONTACT`, the front and its guns go straight ahead together at the pace of the slowest ship up front; drones and
  * hunters do not run ahead of their Shields. Flankers and menders go their own way. Once the lines meet, all is free.
+ * A line turns across the field toward the foe's line as it comes (R2-F7: it marched straight past a fleet down one wing
+ * into the far wall); with no line to meet (all flankers), there is no march: each ship fights from where it stands.
  */
 function march(state: FieldState): void {
   if (!state.marching.ATTACK && !state.marching.DEFENSE) return;
   const a = state.ships.filter((u) => u.alive && u.team === 'ATTACK' && u.move !== 'FLANK');
   const d = state.ships.filter((u) => u.alive && u.team === 'DEFENSE' && u.move !== 'FLANK');
-  const met = a.some((u) => d.some((o) => gapOf(u, o) <= CONTACT)) || state.tick >= MEYDAN.chargeSeconds * MEYDAN.tickRate;
+  const met = a.length === 0 || d.length === 0 || a.some((u) => d.some((o) => gapOf(u, o) <= CONTACT))
+    || state.tick >= MEYDAN.chargeSeconds * MEYDAN.tickRate;
   if (met) { state.marching.ATTACK = state.marching.DEFENSE = false; return; }
-  for (const [team, ships] of [['ATTACK', a], ['DEFENSE', d]] as const) {
+  const midX = (ships: readonly FieldShip[]): number => ships.reduce((n, u) => n + u.x, 0) / ships.length;
+  for (const [team, ships, foes] of [['ATTACK', a, d], ['DEFENSE', d, a]] as const) {
     const front = ships.filter((u) => u.move === 'CHARGE' || u.move === 'ESCORT');
-    marchSpeed[team] = front.length > 0 ? Math.min(...front.map((u) => u.speed)) : Infinity;
+    const seenFoes = foes.filter(seen);
+    const off = seenFoes.length > 0 ? midX(seenFoes) - midX(ships) : 0;
+    const dx = Math.abs(off) > MARCH_OFF ? Math.max(-MARCH_TURN, Math.min(MARCH_TURN, off)) : 0;
+    state.pace[team] = { speed: front.length > 0 ? Math.min(...front.map((u) => u.speed)) : Infinity, dx };
   }
 }
 
@@ -557,7 +571,7 @@ function goalOf(state: FieldState, u: FieldShip): { x: number; y: number; hold: 
   const pressed = u.move === 'KITE' && mark?.alive === true && gapOf(u, mark) < u.near;
   if (state.marching[u.team] && !pressed && (u.move === 'CHARGE' || u.move === 'ESCORT' || u.move === 'KITE')) {
     if (u.move === 'KITE' && mark?.alive && gapOf(u, mark) <= u.range * 0.92) return here;
-    return { x: u.x, y: u.y - back * 4, hold: false };
+    return { x: u.x + state.pace[u.team].dx, y: u.y - back * 4, hold: false };
   }
   if (u.move === 'SUPPORT') {
     const w = ward(state, u);
@@ -598,7 +612,7 @@ const TURN = 5;
 
 function steer(state: FieldState, u: FieldShip, goal: { x: number; y: number; hold: boolean }): void {
   let speed = u.speed;
-  if (state.marching[u.team] && u.move !== 'FLANK' && u.move !== 'SUPPORT') speed = Math.min(speed, marchSpeed[u.team]);
+  if (state.marching[u.team] && u.move !== 'FLANK' && u.move !== 'SUPPORT') speed = Math.min(speed, state.pace[u.team].speed);
   if (u.team === 'ATTACK' && inZone(state, 'RAGE', u)) speed *= RAGE_SPEED;
   if (u.team === 'DEFENSE' && inZone(state, 'BLIGHT', u)) speed *= BLIGHT_SPEED;
   for (const w of state.wells) if (w.team !== u.team && Math.hypot(u.x - w.x, u.y - w.y) <= WELL.radius) { speed *= 1 - WELL.slow; break; }
