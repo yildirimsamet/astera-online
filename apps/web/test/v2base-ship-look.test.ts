@@ -158,8 +158,8 @@ describe('v2 ships: type by its own colour, team by a mark, a border in the hull
     expect(seen.size).toBe(SHIP_TYPES.length);
   });
 
-  it('the border is a quarter thinner than before (1.4 px)', () => {
-    expect(OUTLINE_PX).toBeCloseTo(1.05, 5);
+  it('the border is thin: a device pixel thinner than 1.05 px on a 3× phone (owner 2026-12-08: "1px daha incelt")', () => {
+    expect(OUTLINE_PX).toBeCloseTo(0.7, 5);
   });
 
   it('a ship in stealth is only a beating border in its side\'s colour', () => {

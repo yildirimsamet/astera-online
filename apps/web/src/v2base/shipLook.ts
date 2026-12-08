@@ -65,8 +65,8 @@ export const HULL_COLOR = {
   SWARM: '#2fa7b4', SNIPER: '#4fae3a', SHIELD: '#5f8aa6', BOMBER: '#b8662a', HUNTER: '#8a959c', REPAIR: '#c8a93a',
   GUARDIAN: '#7b3fb0', ASSASSIN: '#c0392f', LANCER: '#8e2a40', VORTEX: '#9a82d0', EMP: '#3b74d0',
 } as const satisfies Record<ShipType, string>;
-/** The border round a ship, CSS pixels (owner 2026-12-08: a quarter thinner than 1.4). */
-export const OUTLINE_PX = 1.05;
+/** The border round a ship, CSS pixels (owner 2026-12-08: a quarter thinner than 1.4, then a device pixel thinner). */
+export const OUTLINE_PX = 0.7;
 /** The border round a ship: its own colour a tone lighter, either side; in stealth only the border shows, beating in its side's colour. */
 export function outlineOf(ship: ShipType, team: Side, faded: boolean, seconds: number): THREE.Color {
   if (faded) return new THREE.Color(TEAM_MARK[team]).multiplyScalar(0.55 + 0.35 * Math.sin(seconds * 6));
