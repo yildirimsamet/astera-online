@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MEYDAN, TAUNT_RADIUS, fieldToWorld, queueBattleCapsules, sampleKm5Base, sampleShips, type FleetShip } from '@astera/rules/siege2d';
 import { ISO, tacticalPose } from '../src/v2base/cameraView.js';
-import { FOLLOW_STEP, MARK, askFocus, lineUpYaw, scoreShown, battleForce, fieldFollow, fieldFrame, raidPose, battleSprites, chosenRings, fieldMarks, fieldMoments, fieldYaw, battleZones, fieldFrames, homeMiddle, targetMarks, tauntRings } from '../src/v2base/battleView.js';
+import { FOLLOW_STEP, MARK, askFocus, lineUpYaw, scoreShown, battleForce, fieldFollow, fieldFrame, raidPose, battleSprites, chosenRings, fieldMarks, fieldMoments, fieldYaw, battleZones, fieldFrames, homeMiddle, neutralHatch, targetMarks, tauntRings } from '../src/v2base/battleView.js';
 import { advanceLive, beginBattle, cancelSide, chooseSide, chooseType, commitPlan, confirmSide, orderAt, placeAt, scoutSession, takeFieldEvents, tapShip, type LiveRaid } from '../src/v2base/liveRaid.js';
 import { FIELD, FIELD_REACH, lineUpZoom, viewHalf, zoomRange } from '../src/v2base/terrain.js';
 
@@ -345,14 +345,33 @@ describe('v2 battle view: the fields drawn on the ground (lab: the arena frame)'
   it('choosing the side: the chosen field and the three other fields to tap', () => {
     const s = scoutSession({ raidId: 'r', layout, fleet: FLEET });
     chooseSide(s, 'E');
-    expect(fieldFrames(s).map((f) => f.kind).sort()).toEqual(['CHOSEN', 'OTHER', 'OTHER', 'OTHER']);
+    expect(fieldFrames(s).map((f) => f.kind).sort()).toEqual(['CHOSEN', 'NEUTRAL', 'OTHER', 'OTHER', 'OTHER']);
   });
-  it('lining up: the chosen field and my strip on it, nothing else', () => {
+  /** Owner 2026-12-09: "Tam ortaya iki bölümü ayıran … bir alan ekle. Buraya kimse filo koyamasın." Seen, hatched. */
+  it('the neutral strip between the two sides is drawn on the touched field and while lining up, hatched, the field wide', () => {
+    const s = scoutSession({ raidId: 'r', layout, fleet: FLEET });
+    chooseSide(s, 'E');
+    const neutral = fieldFrames(s).find((f) => f.kind === 'NEUTRAL')!;
+    const want = [[0, MEYDAN.deploy], [MEYDAN.width, MEYDAN.deploy], [MEYDAN.width, MEYDAN.deploy + MEYDAN.neutral], [0, MEYDAN.deploy + MEYDAN.neutral]]
+      .map(([x, y]) => fieldToWorld('E', x!, y!));
+    neutral.corners.forEach((c, i) => { expect(c.x).toBeCloseTo(want[i]!.x, 6); expect(c.y).toBeCloseTo(want[i]!.y, 6); });
+    confirmSide(s);
+    expect(fieldFrames(s).filter((f) => f.kind === 'NEUTRAL')).toHaveLength(1);
+    expect(neutralHatch(neutral, 2).length).toBeGreaterThan(10);
+    for (const [a, b] of neutralHatch(neutral, 2)) for (const p of [a, b]) {
+      const xs = neutral.corners.map((c) => c.x), ys = neutral.corners.map((c) => c.y);
+      expect(p.x).toBeGreaterThanOrEqual(Math.min(...xs) - 1e-6);
+      expect(p.x).toBeLessThanOrEqual(Math.max(...xs) + 1e-6);
+      expect(p.y).toBeGreaterThanOrEqual(Math.min(...ys) - 1e-6);
+      expect(p.y).toBeLessThanOrEqual(Math.max(...ys) + 1e-6);
+    }
+  });
+  it('lining up: the chosen field, the neutral strip and my strip on it, nothing else', () => {
     const s = scoutSession({ raidId: 'r', layout, fleet: FLEET });
     chooseSide(s, 'E');
     confirmSide(s);
     const frames = fieldFrames(s);
-    expect(frames.map((f) => f.kind).sort()).toEqual(['CHOSEN', 'STRIP']);
+    expect(frames.map((f) => f.kind).sort()).toEqual(['CHOSEN', 'NEUTRAL', 'STRIP']);
     const strip = frames.find((f) => f.kind === 'STRIP')!;
     placeAt(s, 6, FRONT + 2);
     placeAt(s, 40, MEYDAN.depth - 2);
@@ -385,10 +404,16 @@ describe('v2 battle view: choosing the field by touch (owner 2026-12-07)', () =>
       expect(m.hot).toBe(false);
     }
     chooseSide(s, 'W');
-    expect(fieldFrames(s).map((f) => f.kind).sort()).toEqual(['CHOSEN', 'OTHER', 'OTHER', 'OTHER']);
+    expect(fieldFrames(s).map((f) => f.kind).sort()).toEqual(['CHOSEN', 'NEUTRAL', 'OTHER', 'OTHER', 'OTHER']);
     expect(fieldMarks(s).filter((m) => m.hot).map((m) => m.side)).toEqual(['W']);
     confirmSide(s);
     expect(fieldMarks(s)).toEqual([]);
+  });
+  /** Owner 2026-12-09: the arrows and the foe's fleet ran into one another. */
+  it('the arrows lie in the neutral strip, at most 2 tiles into either side\'s, 4 or more clear of a lined-up foe', () => {
+    expect(MARK.reach).toBeLessThanOrEqual(MEYDAN.neutral / 2 + 2);
+    expect(MEYDAN.neutral / 2 + MEYDAN.setback - MARK.reach).toBeGreaterThanOrEqual(4);
+    expect(MARK.reach).toBeCloseTo(MARK.gap + MARK.size * 0.3, 9);
   });
   it('over the battle ground the camera pulls back far enough that a phone sees all four marks; the base alone does not', () => {
     for (const [w, h] of [[350, 740], [390, 844], [412, 915]] as const) {

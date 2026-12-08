@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { MEYDAN, fieldToWorld, sampleKm5Base, sampleShips, type FleetShip } from '@astera/rules/siege2d';
 import { SHIP_H } from '../src/v2base/siegeFx.js';
 import { canStream, gripShip, sideAt, streamAt, tapBattle } from '../src/v2base/battleTouch.js';
-import { advanceLive, beginBattle, chooseSide, commitPlan, confirmSide, scoutSession, selectCapsule, shipsAt, type LiveRaid } from '../src/v2base/liveRaid.js';
+import { advanceLive, beginBattle, chooseSide, chooseType, commitPlan, confirmSide, scoutSession, selectCapsule, shipsAt, type LiveRaid } from '../src/v2base/liveRaid.js';
 
 /**
  * A FINGER ON THE BATTLE (meydan plan 2026-12-06). Scouting: a tap on another side's field moves the attack there,
@@ -68,6 +68,8 @@ describe('v2 battle touch', () => {
     const near = fieldToWorld('S', 20, 4);
     expect(canStream(s, near.x, near.y)).toBe(false);
     const other = fieldToWorld('S', 30, FRONT + 4);
+    expect(canStream(s, other.x, other.y), 'the Swarm card is spent: no card in hand (owner 2026-12-09)').toBe(false);
+    chooseType(s, 'SNIPER');
     expect(streamAt(s, other.x, other.y)).toBe(true);
     expect(streamAt(s, other.x, other.y)).toBe(true);
     expect(s.places.every((p) => p !== null)).toBe(true);
@@ -122,6 +124,7 @@ describe('v2 battle touch', () => {
     tapBattle(s, spot.x, spot.y);
     expect(gripShip(s, spot.x, spot.y)).toBe(0);
     expect(gripShip(s, spot.x + SHIP_H, spot.y + SHIP_H)).toBeNull();
+    chooseType(s, 'SNIPER');
     // A held finger on the hull does not stream another ship; a finger on the shadow's ground still can.
     const f = fieldToWorld('S', 30, FRONT + 4);
     expect(canStream(s, f.x, f.y, { x: f.x + SHIP_H, y: f.y + SHIP_H })).toBe(true);

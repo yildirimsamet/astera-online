@@ -291,12 +291,14 @@ describe('capsules in both phases (owner 2026-12-06)', () => {
   it('rage on the field makes the attackers in it strike harder', () => {
     const hits = (rage: boolean) => {
       const b = createBattle({ ...input, plan: plan(FLEET) });
-      // Thrown where the attackers stand when the first shot flies, so it catches them however deep they lined up.
+      // Thrown when the first shot flies, on the attacker with the most of its own side within the capsule's reach, so it
+      // catches them however deep they lined up (their middle can fall between two rows).
       while (b.phase === 'FIELD' && !b.field.events.some((e) => e.kind === 'HIT')) stepBattle(b);
       if (rage) {
         const ours = b.field.ships.filter((u) => u.team === 'ATTACK' && u.alive);
-        const cx = ours.reduce((t, u) => t + u.x, 0) / ours.length, cy = ours.reduce((t, u) => t + u.y, 0) / ours.length;
-        const mid = fieldToWorld('S', cx, cy);
+        const near = (u: (typeof ours)[number]) => ours.filter((v) => Math.hypot(v.x - u.x, v.y - u.y) <= 3).length;
+        const thick = ours.reduce((best, u) => (near(u) > near(best) ? u : best));
+        const mid = fieldToWorld('S', thick.x, thick.y);
         queueBattleCapsules(b, [{ tick: b.tick, capsule: 'RAGE', x: mid.x, y: mid.y }]);
       }
       let dealt = 0;

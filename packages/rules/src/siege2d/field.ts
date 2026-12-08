@@ -24,7 +24,12 @@ const span = (dx: number, dy: number): number => Math.sqrt(dx * dx + dy * dy);
  * (the base is behind it), the attacker at y = depth. Pure data, the same in every engine: no `Math.random`.
  */
 /** No time limit of its own but the battle's three minutes; from `chargeSeconds` on nobody keeps its distance (owner 2026-12-06). */
-export const MEYDAN = { width: 48, depth: 64, deploy: 27, maxSeconds: 180, chargeSeconds: 40, tickRate: 30 } as const;
+/**
+ * `neutral`: the strip between the two sides' strips where no one lines up (owner 2026-12-09); depth = 2 × deploy + neutral.
+ * `setback`: how far behind its strip's front edge a formation's front line stands (owner 2026-12-09: "savaş hattının
+ * biraz ortasında olsun, uca kadar dayanmış olmasın"); a mid fleet then stands about in its strip's middle.
+ */
+export const MEYDAN = { width: 48, depth: 64, deploy: 27, neutral: 10, setback: 6, maxSeconds: 180, chargeSeconds: 40, tickRate: 30 } as const;
 /** The scout before a battle, in seconds: to choose the field, then to line the fleet up by hand (owner 2026-12-09: 1:30). */
 export const SCOUT_STEP_S = { SIDE: 60, FORM: 90 } as const;
 /** The server's scout window: both steps and 15 s grace. Past it the fleet turns home unspent. */
@@ -249,8 +254,20 @@ export function formationPlaces(fleet: readonly FleetShip[], formation: Formatio
   let places = lay(fleet, formation, spread);
   while (places.deepest > MEYDAN.depth && spread < 4) { spread *= 1.1; places = lay(fleet, formation, spread); }
   // Whatever the shape could not hold moves to the nearest free spot; a fleet too big for the shape is packed (R2 S3).
-  const at = landPlaces(fleet, fleet.map(() => null), places.at) ?? packedPlaces(fleet);
+  const at = setBack(fleet, landPlaces(fleet, fleet.map(() => null), places.at) ?? packedPlaces(fleet));
   return team === 'ATTACK' ? at : at.map((p) => ({ x: p.x, y: MEYDAN.depth - p.y }));
+}
+
+/**
+ * A formation moved `MEYDAN.setback` behind its strip's front edge: the same for every fleet, so two fronts stay as far
+ * from the middle of the field whatever their depth; a fleet too deep for it goes back only as far as the strip lets it.
+ */
+function setBack(fleet: readonly FleetShip[], at: FieldPlace[]): FieldPlace[] {
+  if (at.length === 0) return at;
+  const near = Math.min(...at.map((p, i) => p.y - placeRoom(fleet[i]!.ship)));
+  const far = Math.max(...at.map((p, i) => p.y + placeRoom(fleet[i]!.ship)));
+  const shift = Math.max(0, Math.min(MEYDAN.depth - far, MEYDAN.depth - MEYDAN.deploy + MEYDAN.setback - near));
+  return at.map((p) => ({ x: p.x, y: p.y + shift }));
 }
 
 function lay(fleet: readonly FleetShip[], formation: Formation, spread: number): { at: FieldPlace[]; deepest: number } {

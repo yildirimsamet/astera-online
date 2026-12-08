@@ -205,7 +205,8 @@ export function fieldFrame(b: BattleState, size: { width: number; height: number
   let lx = Infinity, hx = -Infinity, ly = Infinity, hy = -Infinity;
   for (const u of alive) { lx = Math.min(lx, u.x); hx = Math.max(hx, u.x); ly = Math.min(ly, u.y); hy = Math.max(hy, u.y); }
   const pose = tacticalPose(b.side);
-  const fits = Math.min(size.width / (hx - lx + 2 * FRAME_ROOM), (size.height * Math.sin(pose.pitch)) / (hy - ly + 2 * FRAME_ROOM));
+  // The ground a screen shows deep is its height / (zoom × sin pitch) (`viewHalf`).
+  const fits = Math.min(size.width / (hx - lx + 2 * FRAME_ROOM), size.height / (Math.sin(pose.pitch) * (hy - ly + 2 * FRAME_ROOM)));
   const zoom = Math.max(size.width / (MEYDAN.width + 2 * FRAME_ROOM), Math.min(size.width / FRAME_NEAREST, fits));
   const at = fieldToWorld(b.side, (lx + hx) / 2, (ly + hy) / 2);
   return { x: at.x, y: at.y, zoom };
@@ -264,8 +265,8 @@ export function battleZones(live: LiveRaid): SiegeZone[] {
   return [...field, ...b.siege.zones];
 }
 
-/** A field drawn on the ground: the chosen one, my deploy strip on it, or another side's field to tap. */
-export interface FieldFrame { kind: 'CHOSEN' | 'STRIP' | 'OTHER'; corners: { x: number; y: number }[] }
+/** A field drawn on the ground: the chosen one, my deploy strip on it, the neutral strip between the sides, or another side's field to tap. */
+export interface FieldFrame { kind: 'CHOSEN' | 'STRIP' | 'NEUTRAL' | 'OTHER'; corners: { x: number; y: number }[] }
 
 const frameOf = (side: Parameters<typeof fieldToWorld>[0], kind: FieldFrame['kind'], y0: number, y1: number): FieldFrame =>
   ({ kind, corners: [[0, y0], [MEYDAN.width, y0], [MEYDAN.width, y1], [0, y1]].map(([x, y]) => fieldToWorld(side, x!, y!)) });
@@ -284,20 +285,40 @@ export function fieldFrames(live: LiveRaid): FieldFrame[] {
 export function framesFor(side: Parameters<typeof fieldToWorld>[0], stage: FrameStage): FieldFrame[] {
   if (stage === 'SIEGE') return [];
   if (stage === 'FIELD') return [frameOf(side, 'CHOSEN', 0, MEYDAN.depth)];
-  if (stage === 'PLAN') return [frameOf(side, 'CHOSEN', 0, MEYDAN.depth), frameOf(side, 'STRIP', MEYDAN.depth - MEYDAN.deploy, MEYDAN.depth)];
+  // Owner 2026-12-09: the strip between the two sides where no one lines up, seen on the touched field and lining up.
+  const neutral = frameOf(side, 'NEUTRAL', MEYDAN.deploy, MEYDAN.deploy + MEYDAN.neutral);
+  if (stage === 'PLAN') return [frameOf(side, 'CHOSEN', 0, MEYDAN.depth), neutral, frameOf(side, 'STRIP', MEYDAN.depth - MEYDAN.deploy, MEYDAN.depth)];
   if (stage === 'PICK') return BASE_SIDES.map((other) => frameOf(other, 'OTHER', 0, MEYDAN.depth));
   return [
     frameOf(side, 'CHOSEN', 0, MEYDAN.depth),
+    neutral,
     ...BASE_SIDES.filter((other) => other !== side).map((other) => frameOf(other, 'OTHER', 0, MEYDAN.depth)),
   ];
 }
 
 /**
+ * The neutral strip's hatching, painted on the deck like a no-stand zone: lines at 45° every `step` tiles, each clipped to
+ * the strip, as [from, to] in base tiles.
+ */
+export function neutralHatch(frame: FieldFrame, step: number): [{ x: number; y: number }, { x: number; y: number }][] {
+  const c0 = frame.corners[0]!, c1 = frame.corners[1]!, c3 = frame.corners[3]!;
+  const at = (u: number, v: number) => ({ x: c0.x + (c1.x - c0.x) * (u / MEYDAN.width) + (c3.x - c0.x) * (v / MEYDAN.neutral), y: c0.y + (c1.y - c0.y) * (u / MEYDAN.width) + (c3.y - c0.y) * (v / MEYDAN.neutral) });
+  const lines: [{ x: number; y: number }, { x: number; y: number }][] = [];
+  const d = MEYDAN.neutral;
+  for (let c = -d + step / 2; c < MEYDAN.width; c += step) {
+    const from = Math.max(0, -c / d), to = Math.min(1, (MEYDAN.width - c) / d);
+    if (to > from) lines.push([at(c + d * from, d * from), at(c + d * to, d * to)]);
+  }
+  return lines;
+}
+
+/**
  * A mark in each field's very middle while choosing (owner 2026-12-07): "attack from here, toward the base". Three
  * chevrons along the way in, `gap` tiles apart, each drawn `size` tiles square (the arrow fills about half of it);
- * `reach` is how far from the middle the outermost one is drawn.
+ * `reach` is how far from the middle the outermost one is drawn: inside the neutral strip, clear of a lined-up foe
+ * (owner 2026-12-09: the arrows and the foe's fleet ran into one another).
  */
-export const MARK = { gap: 6.5, size: 10, reach: 6.5 + 10 * 0.3 } as const;
+export const MARK = { gap: 4.2, size: 7.5, reach: 4.2 + 7.5 * 0.3 } as const;
 export interface FieldMark { side: BaseSide; x: number; y: number; hot: boolean }
 export function fieldMarks(live: LiveRaid): FieldMark[] {
   if (live.battle || live.step !== 'SIDE') return [];

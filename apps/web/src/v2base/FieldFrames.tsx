@@ -2,7 +2,7 @@ import { useLayoutEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { GRID } from '@astera/rules/base2d';
 import type { BaseSide } from '@astera/rules/siege2d';
-import { framesFor, type FieldFrame, type FrameStage } from './battleView.js';
+import { framesFor, neutralHatch, type FieldFrame, type FrameStage } from './battleView.js';
 
 /**
  * THE FIELDS ON THE GROUND (meydan plan 2026-12-06; the lab's arena frame). Thin hard dashes lying on the land: the
@@ -15,7 +15,12 @@ const LOOK: Readonly<Record<FieldFrame['kind'], { width: number; color: string; 
   CHOSEN: { width: 0.12, color: '#5fd0ff', opacity: 0.3 },
   STRIP: { width: 0.14, color: '#5fd0ff', opacity: 0.55 },
   OTHER: { width: 0.14, color: '#d6e2ee', opacity: 0.5 },
+  // The neutral strip (owner 2026-12-09): no one lines up there; its edges dashed, hatched inside like a no-stand deck marking.
+  NEUTRAL: { width: 0.12, color: '#d6e2ee', opacity: 0.42 },
 };
+/** The neutral strip's hatch: a line every `HATCH_STEP` tiles, thinner and quieter than its edges. */
+const HATCH_STEP = 1.6;
+const HATCH_WIDTH = 0.1;
 
 /** Flat quads of dashes along each frame's edges, in scene units, just above the ground. */
 function dashes(frames: readonly FieldFrame[], width: number): THREE.BufferGeometry {
@@ -39,7 +44,21 @@ function dashes(frames: readonly FieldFrame[], width: number): THREE.BufferGeome
   return g;
 }
 
-const KINDS = ['CHOSEN', 'STRIP', 'OTHER'] as const satisfies readonly FieldFrame['kind'][];
+const KINDS = ['CHOSEN', 'STRIP', 'NEUTRAL', 'OTHER'] as const satisfies readonly FieldFrame['kind'][];
+
+/** Flat quads along each hatch line of the neutral strips. */
+function hatches(frames: readonly FieldFrame[]): THREE.BufferGeometry {
+  const at: number[] = [];
+  for (const frame of frames) for (const [a, b] of neutralHatch(frame, HATCH_STEP)) {
+    const dx = b.x - a.x, dz = b.y - a.y, len = Math.hypot(dx, dz) || 1;
+    const nx = (-dz / len) * HATCH_WIDTH / 2, nz = (dx / len) * HATCH_WIDTH / 2;
+    const ax = a.x - HALF, az = a.y - HALF, bx = b.x - HALF, bz = b.y - HALF;
+    at.push(ax + nx, 0.05, az + nz, bx + nx, 0.05, bz + nz, bx - nx, 0.05, bz - nz, ax + nx, 0.05, az + nz, bx - nx, 0.05, bz - nz, ax - nx, 0.05, az - nz);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
+  return g;
+}
 
 export function FieldFrames({ side, stage }: { side: BaseSide; stage: FrameStage }) {
   const meshes = useMemo(() => KINDS.flatMap((kind) => {
@@ -47,7 +66,10 @@ export function FieldFrames({ side, stage }: { side: BaseSide; stage: FrameStage
     if (mine.length === 0) return [];
     const look = LOOK[kind];
     const material = new THREE.MeshBasicMaterial({ color: look.color, transparent: true, opacity: look.opacity, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
-    return [{ kind, geometry: dashes(mine, look.width), material }];
+    const edges = { kind, geometry: dashes(mine, look.width), material };
+    if (kind !== 'NEUTRAL') return [edges];
+    const hatch = new THREE.MeshBasicMaterial({ color: look.color, transparent: true, opacity: look.opacity * 0.6, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
+    return [edges, { kind: 'HATCH', geometry: hatches(mine), material: hatch }];
   }), [side, stage]);
   useLayoutEffect(() => () => { for (const m of meshes) { m.geometry.dispose(); m.material.dispose(); } }, [meshes]);
   return <>{meshes.map((m) => <mesh key={m.kind} geometry={m.geometry} material={m.material} renderOrder={1} frustumCulled={false} />)}</>;

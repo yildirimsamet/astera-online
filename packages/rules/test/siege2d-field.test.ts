@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { SHIP_SIZE, type ShipType } from '../src/base2d/ships.js';
 import {
   SCOUT_STEP_S, SCOUT_WINDOW_S,
-  FIELD_ROLE, FORMATIONS, MEYDAN, bodyRadius, createField, fieldOutcome, formationPlaces, inDeployZone, stepField,
+  FIELD_ROLE, FORMATIONS, MEYDAN, bodyRadius, createField, placeRoom, fieldOutcome, formationPlaces, inDeployZone, stepField,
   type FieldState, type FleetShip, type Formation,
 } from '../src/siege2d/index.js';
 
@@ -53,6 +53,36 @@ describe('formations', () => {
     expect(MEYDAN.depth).toBe(64);
     expect(MEYDAN.width).toBe(48);
   });
+  /** Owner 2026-12-09: "Tam ortaya iki bölümü ayıran … (kabaca %10-20 gibi bir alan) bir alan ekle. Buraya kimse filo koyamasın." */
+  it('a neutral strip, 10–20 % of the field deep and the field wide, parts the two strips: no side lines up in it', () => {
+    expect(MEYDAN.depth).toBe(2 * MEYDAN.deploy + MEYDAN.neutral);
+    expect(MEYDAN.neutral / MEYDAN.depth).toBeGreaterThanOrEqual(0.1);
+    expect(MEYDAN.neutral / MEYDAN.depth).toBeLessThanOrEqual(0.2);
+    expect(MEYDAN.neutral).toBeLessThan(MEYDAN.deploy);
+    for (let y = MEYDAN.deploy + 0.01; y < MEYDAN.deploy + MEYDAN.neutral; y += 0.5) for (const team of ['ATTACK', 'DEFENSE'] as const) {
+      expect(inDeployZone(team, MEYDAN.width / 2, y), `${team} at ${y.toFixed(2)}`).toBe(false);
+    }
+  });
+
+  /** Owner 2026-12-09: "düşman filosu savaş hattının biraz ortasında olsun, ileriye doğru çıkmış uca kadar dayanmış olmasın". */
+  it('a formation\'s front stands MEYDAN.setback (6) tiles behind its strip\'s front edge, the same for every fleet; a mid fleet is about in the strip\'s middle; a deep one still fits', () => {
+    const extent = (fleet: FleetShip[], places: { y: number }[]) => ({
+      near: Math.min(...places.map((p, i) => p.y - placeRoom(fleet[i]!.ship))),
+      far: Math.max(...places.map((p, i) => p.y + placeRoom(fleet[i]!.ship))),
+    });
+    const fewer = MIXED.slice(1);
+    for (const fleet of [MIXED, fewer]) for (const f of FORMATIONS) {
+      const def = extent(fleet, formationPlaces(fleet, f, 'DEFENSE'));
+      expect(def.far, `${f} DEFENSE front`).toBeCloseTo(MEYDAN.deploy - MEYDAN.setback, 1);
+      expect(Math.abs((def.near + def.far) / 2 - MEYDAN.deploy / 2), `${f} DEFENSE middle`).toBeLessThan(2);
+      const atk = extent(fleet, formationPlaces(fleet, f, 'ATTACK'));
+      expect(atk.near, `${f} ATTACK front`).toBeCloseTo(MEYDAN.depth - MEYDAN.deploy + MEYDAN.setback, 1);
+    }
+    expect(MEYDAN.setback).toBe(6);
+    const big = fleetOf({ SHIELD: 12, SWARM: 30, SNIPER: 20, BOMBER: 10, GUARDIAN: 6 });
+    for (const team of ['ATTACK', 'DEFENSE'] as const) for (const p of formationPlaces(big, 'STANDARD', team)) expect(inDeployZone(team, p.x, p.y)).toBe(true);
+  });
+
   it('places every ship of the fleet inside its own deploy zone, none on another', () => {
     for (const f of FORMATIONS) for (const team of ['ATTACK', 'DEFENSE'] as const) {
       const places = formationPlaces(MIXED, f, team);
@@ -85,8 +115,12 @@ describe('the battle on the field', () => {
     expect(fieldOutcome(a, 'ATTACK')).toEqual(fieldOutcome(b, 'ATTACK'));
     expect(a.tick).toBe(b.tick);
   });
+  /**
+   * A Shield apart, not a Sniper: one Sniper less of six is within the field's chance (measured 2026-12-09 over 56 one-ship-
+   * apart pairs: the stronger won 75–84 % whatever the formations' set-back), so it cannot pin who wins.
+   */
   it('ends with one side gone, inside a minute, for two mid fleets a ship apart', () => {
-    const fewer = MIXED.filter((f, i) => !(f.ship === 'SNIPER' && i === MIXED.findIndex((g) => g.ship === 'SNIPER')));
+    const fewer = MIXED.filter((f, i) => !(f.ship === 'SHIELD' && i === MIXED.findIndex((g) => g.ship === 'SHIELD')));
     for (const seed of [1, 2, 3]) {
       const s = run(field(MIXED, fewer, 'STANDARD', 'STANDARD', seed));
       expect(s.finished).toBe(true);

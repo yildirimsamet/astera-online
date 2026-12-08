@@ -19,6 +19,11 @@ const GOLDEN: Record<string, Record<string, string>> = {
     emptySky: '40f1a5a1@1363 ATTACK 100% 3★',
     homeHolds: 'ae9bdcfa@486 DEFENSE 0% 0★',
   },
+  'v3.4': {
+    fieldAndSiege: 'e7b438e4@1883 ATTACK 100% 3★',
+    emptySky: '04089175@1385 ATTACK 100% 3★',
+    homeHolds: '9893e57e@502 DEFENSE 0% 0★',
+  },
 };
 
 describe('siege2d golden battles', () => {
