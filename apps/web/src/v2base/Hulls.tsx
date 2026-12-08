@@ -116,15 +116,14 @@ const MARK_VERTEX = /* glsl */`
 const MARK_FRAGMENT = /* glsl */`
   varying vec2 vUv;
   varying vec3 vInk;
-  // Inside a downward wedge k times the quad's size: flat top at 0.55, point at -0.9.
-  float wedge(float k) {
-    vec2 q = vUv / k;
-    return step(-0.9, q.y) * step(q.y, 0.55) * step(abs(q.x), (q.y + 0.9) / 1.45 * 0.95);
-  }
+  // A solid dot in the side's colour with a thin dark ring, crisp at its edge (owner 2026-12-09: the example a dot).
   void main() {
-    float outer = wedge(1.0), inner = wedge(0.68);
-    if (outer < 0.5) discard;
-    gl_FragColor = vec4(mix(vec3(0.02, 0.03, 0.05), vInk * 0.85, inner), 0.8);
+    float r = length(vUv);
+    float edge = fwidth(r);
+    float outer = 1.0 - smoothstep(1.0 - edge, 1.0, r);
+    if (outer < 0.01) discard;
+    float core = 1.0 - smoothstep(0.74 - edge, 0.74, r);
+    gl_FragColor = vec4(mix(vec3(0.02, 0.03, 0.05), vInk, core), outer);
   }`;
 
 interface Hull { body: THREE.InstancedMesh; rim: THREE.InstancedMesh }

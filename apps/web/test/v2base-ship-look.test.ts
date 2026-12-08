@@ -181,6 +181,12 @@ describe('v2 ships: type by its own colour, team by a mark, a border in the hull
     expect(MARK_PX).toBeLessThanOrEqual(12);
   });
 
+  /** Owner 2026-12-09: "mavi ve kırmızı badge'ler neredeyse gözükmüyor", the example a small solid dot, "çok fazla da büyük olmasın". */
+  it('the mark is a solid dot a few pixels across: seen at a glance, smaller than a quarter of a small hull', () => {
+    expect(MARK_PX).toBeGreaterThanOrEqual(7);
+    expect(MARK_PX).toBeLessThanOrEqual(9);
+  });
+
   it('the hulls are bare titanium: metal that catches the sky, not paint lit white', () => {
     expect(HULL_METAL.metalness).toBeGreaterThanOrEqual(0.7);
     expect(HULL_METAL.roughness).toBeLessThanOrEqual(0.45);

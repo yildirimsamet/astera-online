@@ -53,8 +53,8 @@ export const HULL_METAL = { metalness: 0.72, roughness: 0.32, selfLit: 0.08, sky
 export const hullTint = (_team: Side, flash: number): THREE.Color => new THREE.Color(1, 1, 1).multiplyScalar(1 + 1.6 * flash);
 /** Each side's mark over its ships. */
 export const TEAM_MARK = { ATTACK: '#4fb2ff', DEFENSE: '#ff4b3e' } as const satisfies Record<Side, string>;
-/** The mark's size on screen, in CSS pixels: seen, not shouting. */
-export const MARK_PX = 5;
+/** The mark's size on screen, in CSS pixels: a dot seen at a glance, not shouting (owner 2026-12-09). */
+export const MARK_PX = 8;
 /** Where the mark floats: just over the hull. */
 export const markHeight = (height: number, ship: ShipType): number => height + shipLook(ship) * 0.75 + 0.2;
 /**
