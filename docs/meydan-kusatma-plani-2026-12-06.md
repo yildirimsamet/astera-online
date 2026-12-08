@@ -480,5 +480,10 @@ alınıyor (`scoutRaid`: garnizon + formasyon).
   dokununca ev filosu savaşın onu başlatacağı yerde, savaşın numarasıyla görünür (başlangıçta sıçrama yok); kalkanları saldırana
   bakar. Yön sorusu pencereden alta indi, kamera ev filosunun ortasına bakar. Görsel: 350 px ekran görüntüsüyle doğrulandı.
   Starsector/GSB notu: ikisinde de savaş öncesi düşman dizilişi görülür (GSB'de tamamen); bizde yalnız meydan seçilince.
-- Sıradaki: A (yeniden bağlanma).
+- 2026-12-08 adım 3 bitti: A `5243057e`. `POST /raids/:id/resume`: keşifte aynı görünüm + geçen süre (saat baştan başlamaz),
+  savaşta tüm üs + bütün emirler + geçen süre; dönüş "duyulan söz" sayılır (SILENCE çözmez). Üs ekranı yarım kalan baskını
+  kendisi açar; savaş emirlerden yeniden kurulup sunucu saatine yetişir, hiçbir şey iki kez gönderilmez. Kök neden (iptal sonrası
+  görünmeyen filo): savaş ekranı `pending`'i tazelemiyordu; galaksideki kendi filolar oradan çiziliyor (`RAID_READS`).
+  Görsel: yeni arayüz yok (mevcut ekranlar); canlı yenileme senaryosu yerel DB'de elle denenmedi.
+- Sıradaki: R2-F1…F10 + S3 + S4 (motor düzeltmeleri).
 
