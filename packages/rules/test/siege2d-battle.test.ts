@@ -132,6 +132,29 @@ describe('the advance on the base (owner 2026-12-06: the fleet goes on from wher
       }
     }
   });
+  it('a ship coming in by a building at the edge lands beside it, not inside it (R2-F10)', () => {
+    const layout: SiegeLayoutItem[] = [
+      { id: 'cc', kind: 'BUILDING', type: 'COMMAND_CENTER', level: 5, x: 19, y: 19 },
+      { id: 'edge', kind: 'BUILDING', type: 'ALLOY_STORAGE', level: 1, x: 20, y: 36 },
+    ];
+    for (const ship of ['SHIELD', 'SWARM'] as const) {
+      const fleet = sampleShips(ship, 1, 1);
+      const b = createBattle({ layout, seed: 1, fleet, plan: { side: 'S', places: [{ x: 24.5, y: 30 }] }, held: [], formation: 'STANDARD' });
+      runTo(b, 'SIEGE');
+      for (const u of b.siege.units) expect(u.x >= 20 - 0.01 && u.x < 23 && u.y >= 36 && u.y < 39, `${ship} ${u.x.toFixed(2)},${u.y.toFixed(2)}`).toBe(false);
+    }
+  });
+  it('a crowded fleet comes in side by side, none on top of another (R2-F10)', () => {
+    const fleet = sampleShips('SWARM', 1, 30);
+    const b = runTo(battle({ fleet, layout: [{ id: 'cc', kind: 'BUILDING', type: 'COMMAND_CENTER', level: 1, x: 19, y: 19 }] }), 'ENTRY');
+    const r = 0.8 + roomOf('SWARM');
+    for (let i = 0; i < b.entries.length; i++) {
+      for (let j = i + 1; j < b.entries.length; j++) {
+        const a = b.entries[i]!, c = b.entries[j]!;
+        expect(Math.hypot(a.x - c.x, a.y - c.y)).toBeGreaterThanOrEqual(2 * r - 1e-6);
+      }
+    }
+  });
   it('flies at a speed the eye follows, so a fleet further out takes longer', () => {
     const at = (y: number) => {
       const fleet = sampleShips('SWARM', 1, 4);

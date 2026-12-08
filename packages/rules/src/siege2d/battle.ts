@@ -84,35 +84,66 @@ function entryOf(x: number, y: number, front: number, per: number): { x: number;
 const entryRoom = (ship: FleetShip['ship']): number => (ship === 'SWARM' ? 0.8 : 0) + roomOf(ship);
 const ENTRY_STEP = 0.25;
 
+/** How far in from the edge a ship may come when the strip has no room left for it (R2-F10). */
+const ENTRY_DEEPEST = 8;
+
 /**
  * The strip is three tiles deep and the line's depth is squeezed into it, so ships a row apart would land in one
  * another (owner 2026-12-07: "üst üste"). Front first, each takes the nearest spot with room for it, sideways or
- * further out, never ahead of a ship that was ahead of it; with none, it keeps its own.
+ * further out, never ahead of a ship that was ahead of it, and never over a building or a wall (`solid`, R2-F10). With
+ * no such spot it gives up its place in the line before its room: anywhere free on the strip, then further in.
  */
-function spreadEntries(spots: readonly ({ x: number; y: number; room: number; from: number } | null)[]): void {
+function spreadEntries(spots: readonly ({ x: number; y: number; room: number; from: number } | null)[], solid: (x: number, y: number, room: number) => boolean): void {
   const done: { x: number; y: number; room: number; from: number }[] = [];
   const queue = spots.filter((p) => p !== null).sort((a, z) => a.from - z.from);
   for (const p of queue) {
     // Behind whoever was ahead of it, by a little if that one was a tile or more ahead (the line keeps its depth).
     let least = p.y;
     for (const o of done) if (o.from < p.from - 0.01) least = Math.max(least, o.y + (o.from < p.from - 1 ? 0.01 : 0));
-    const fits = (x: number, y: number): boolean => done.every((o) => (x - o.x) * (x - o.x) + (y - o.y) * (y - o.y) >= (p.room + o.room) * (p.room + o.room));
+    const fits = (x: number, y: number): boolean => !solid(x, y, p.room)
+      && done.every((o) => (x - o.x) * (x - o.x) + (y - o.y) * (y - o.y) >= (p.room + o.room) * (p.room + o.room));
     if (p.y >= least && fits(p.x, p.y)) {
       done.push(p);
       continue;
     }
-    let best: { x: number; y: number } | null = null, bestD = Infinity;
-    for (let y = least; y <= size - 1 + 1e-9; y += ENTRY_STEP) {
-      for (let x = 1; x <= size - 1 + 1e-9; x += ENTRY_STEP) {
-        const d = (x - p.x) * (x - p.x) + (y - p.y) * (y - p.y);
-        if (d >= bestD || !fits(x, y)) continue;
-        best = { x, y };
-        bestD = d;
+    const nearest = (from: number): { x: number; y: number } | null => {
+      let best: { x: number; y: number } | null = null, bestD = Infinity;
+      for (let y = from; y <= size - 1 + 1e-9; y += ENTRY_STEP) {
+        for (let x = 1; x <= size - 1 + 1e-9; x += ENTRY_STEP) {
+          const d = (x - p.x) * (x - p.x) + (y - p.y) * (y - p.y);
+          if (d >= bestD || !fits(x, y)) continue;
+          best = { x, y };
+          bestD = d;
+        }
       }
-    }
+      return best;
+    };
+    const best = nearest(least) ?? nearest(size - 3.4) ?? nearest(size - ENTRY_DEEPEST);
     if (best) Object.assign(p, best);
     done.push(p);
   }
+}
+
+/** Tiles a ship may not come in over: under any standing building (a hidden one too) or a wall. */
+function solidOf(siege: SiegeState, side: BaseSide): (x: number, y: number, room: number) => boolean {
+  const solid = new Uint8Array(size * size);
+  for (const b of siege.buildings) {
+    if (!b.alive) continue;
+    for (let y = b.y; y < b.y + b.size; y++) for (let x = b.x; x < b.x + b.size; x++) solid[y * size + x] = 1;
+  }
+  for (let i = 0; i < siege.walls.length; i++) if (siege.walls[i]! > 0) solid[i] = 1;
+  // Does the ship's round room (centre turned to its side) touch a solid tile?
+  return (x, y, room) => {
+    const w = onSide(side, { x, y });
+    for (let ty = Math.max(0, Math.floor(w.y - room)); ty <= Math.min(size - 1, Math.floor(w.y + room)); ty++) {
+      for (let tx = Math.max(0, Math.floor(w.x - room)); tx <= Math.min(size - 1, Math.floor(w.x + room)); tx++) {
+        if (solid[ty * size + tx] !== 1) continue;
+        const nx = Math.max(tx, Math.min(w.x, tx + 1)) - w.x, ny = Math.max(ty, Math.min(w.y, ty + 1)) - w.y;
+        if (nx * nx + ny * ny < room * room) return true;
+      }
+    }
+    return false;
+  };
 }
 
 /** A spot on the south strip, turned to the side the fleet comes in from. */
@@ -188,7 +219,7 @@ function leaveField(state: BattleState): void {
   const front = Math.min(...depths), span = Math.max(...depths) - front;
   const per = span > 0 ? Math.min(0.35, 2.4 / span) : 0;
   const spots = leads.map(({ lead, alive }, k) => (alive ? { ...entryOf(lead.x, lead.y, front, per), room: entryRoom(state.fleet[k]!.ship), from: lead.y } : null));
-  spreadEntries(spots);
+  spreadEntries(spots, solidOf(state.siege, state.side));
   state.entries = leads.map(({ lead }, k) => {
     const from = fieldToWorld(state.side, lead.x, lead.y);
     const spot = spots[k];

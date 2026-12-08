@@ -158,6 +158,14 @@ describe('ships in their places', () => {
     expect(s.units.map((u) => [u.x, u.y])).toEqual([[10.5, 21.5], [14.5, 21.5], [10.5, 21.5]]);
   });
 
+  it('a ship lost before it lands takes no room: the next lands where it was aimed (R2-F10)', () => {
+    const s = createSiege({ layout: [], seed: 5 });
+    deployShip(s, { ship: 'HUNTER', level: 1, x: 10.5, y: 21.5 });
+    for (const u of s.units) { u.alive = false; u.hp = 0; }
+    deployShip(s, { ship: 'HUNTER', level: 1, x: 10.5, y: 21.5 });
+    expect([s.units[1]!.x, s.units[1]!.y]).toEqual([10.5, 21.5]);
+  });
+
   it('a spiral drop never lands on a building or off the field', () => {
     const s = sturdy([B('a', 'ALLOY_STORAGE', 11, 20)]);
     for (let i = 0; i < 12; i++) deployShip(s, { ship: 'SNIPER', level: 1, x: 10.6, y: 21.5 });

@@ -262,7 +262,7 @@ const SPIRAL_STEP = 1;
 export function spiralDrop(state: SiegeState, team: SiegeUnit['team'], ship: ShipType, jumper: boolean, x: number, y: number): { x: number; y: number } {
   const before = new Set<number>();
   for (const o of state.units) {
-    if (o.team === team && state.tick - o.dropTick <= SPIRAL_TICKS && Math.abs(o.dropX - x) <= SPIRAL_NEAR && Math.abs(o.dropY - y) <= SPIRAL_NEAR) before.add(o.drop);
+    if (o.alive && o.team === team && state.tick - o.dropTick <= SPIRAL_TICKS && Math.abs(o.dropX - x) <= SPIRAL_NEAR && Math.abs(o.dropY - y) <= SPIRAL_NEAR) before.add(o.drop);
   }
   const k = before.size;
   if (k === 0) return { x, y };
