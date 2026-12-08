@@ -7,46 +7,30 @@ import { configureOpaqueTransparentBody } from '../galaxy/model.js';
 import { spaceSkyCube } from '../galaxy/SpaceLighting.js';
 import { FLEET_V2_ASSET_MANIFEST } from '../ui/fleet-v2-assets.js';
 import { DROP_FROM, MOST, type FleetHandle } from './Fleet.js';
-import { Banking, bakeHull, hullMatrix } from './hullModel.js';
-import { KIT_SHIPS, rimOf } from './kitModels.js';
+import { Banking, bakeHull, hullMatrix, smoothNormals } from './hullModel.js';
+import { KIT_SHIPS } from './kitModels.js';
 import { SHIP_H } from './siegeFx.js';
-import { bobOf, flashOf, shipLook } from './shipLook.js';
+import { HULL_METAL, MARK_PX, TEAM_MARK, bobOf, flashOf, hullTint, markHeight, outlineOf, shipLook } from './shipLook.js';
 import { meshopt } from './useKitMesh.js';
 
 /**
  * THE SHIPS AS THE GALAXY DRAWS THEM (S1, owner 2026-12-04; 2026-12-05: "galakside havada giderken göründükleri gibi
- * kaliteli ve agresif"): each hull its full 3D model, one instanced draw per hull and one for its rim, lit by the base's
- * sun and mirroring the galaxy's own sky, so the metal reads dark and hard. A ship turns smoothly, leans into its turns and bobs on its engines; a defender's hull runs
- * warm and its rim red. A ship in stealth is only its rim, beating. A flying one is drawn over the painted base (its
+ * kaliteli ve agresif"): each hull its full 3D model, one instanced draw per hull and one for its black border, lit by the
+ * base's sun and mirroring the galaxy's own sky as bare titanium. A ship turns smoothly, leans into its turns and bobs on its
+ * engines. Its own paint says its type; a small mark over it says its side (owner 2026-12-08). A ship in stealth is only its
+ * border, beating in its side's colour. A flying one is drawn over the painted base (its
  * buildings are pictures standing up), and over one another as solid bodies do; a parked one (`flying` false) is
  * drawn `nearer` the viewer by that much, past its own pad's painting. Their soft shadows stay `Fleet`'s.
  */
 const HALF = GRID.size / 2;
 const FILES = SHIP_TYPES.map((s) => FLEET_V2_ASSET_MANIFEST[KIT_SHIPS[s]].model);
-/** How strongly the hulls mirror the galaxy's sky (`spaceSkyCube`): dark gunmetal with cold highlights, as they fly there. */
-const SKY = 1.6;
-/** A defender's hull, warmer (the pictures' tint). */
-const FOE_BODY = new THREE.Color(1.06, 0.86, 0.83);
-const OWN_BODY = new THREE.Color(1, 1, 1);
-/**
- * In a battle each side's plates wear its colour (savaş kalbi §10.4-2, StarCraft II's way, not oversaturated): what
- * happens, two fleets meet and must read apart at a glance; asset, none, the hull's own greyed paint tinted; why, the
- * team reads from the whole hull, not only its thin rim (owner 2026-12-06: the rim stays quiet).
- */
-/** How much brighter a battle's hulls are than the base's: they stand on a darkened ground (§10.4-6, hull to ground ≥ 3:1). */
-const BATTLE_LIFT = 1.65;
-const BATTLE_OWN = new THREE.Color(0.8, 0.96, 1.2).multiplyScalar(BATTLE_LIFT);
-const BATTLE_FOE = new THREE.Color(1.22, 0.8, 0.72).multiplyScalar(BATTLE_LIFT);
-const BATTLE_SELF_LIT = 0.26;
-/** The rim: this many device pixels outside the hull, this bright (additive, as the galaxy's). */
-// Thinner and dimmer (owner 2026-12-06): it says whose ship, it does not shout over the battle.
+/** The border round each ship, CSS pixels, and how far behind the hull it is pushed (× the ship's size) so it never shows inside its own silhouette. */
+const OUTLINE_PX = 1.4;
+const OUTLINE_BACK = 0.7;
+/** The rocket's rim (`rocketLook`): this many device pixels outside its hull, this bright (additive, as the galaxy's). */
 const RIM_PX = 1.0;
 const RIM_ALPHA = 0.42;
-/** In battle the paint keeps this much of its colour (GF-15): the team reads from the rim, the type from the shape. */
-const BATTLE_PAINT = 0.55;
 export const ORDER = 5;
-/** A hit hull flashes white-hot and its rim goes red, for a sixth of a second. */
-const HIT_RIM = new THREE.Color('#ff4a3a');
 
 export const RIM_VERTEX = /* glsl */`
   uniform vec2 uScreen;
@@ -77,7 +61,76 @@ export const RIM_FRAGMENT = /* glsl */`
   varying vec3 vRim;
   void main() { gl_FragColor = vec4(vRim, ${RIM_ALPHA.toFixed(2)}); }`;
 
+/**
+ * THE BLACK BORDER (owner 2026-12-08: "dış çeperine, border gibi, silüet gibi"; an inverted hull in the shader, no copy
+ * of the geometry): the hull's back faces pushed out across the screen along its corner normals (`smoothNormals`) by
+ * the same few pixels at every zoom, and back from the viewer by most of the ship's size, so the hull itself covers it
+ * everywhere inside its silhouette and only the outer edge is drawn.
+ */
+const OUTLINE_VERTEX = /* glsl */`
+  attribute vec3 aSmooth;
+  uniform vec2 uScreen;
+  uniform float uPx;
+  uniform float uNearer;
+  varying vec3 vInk;
+  void main() {
+    vec4 local = instanceMatrix * vec4(position, 1.0);
+    vec3 n = mat3(instanceMatrix) * aSmooth;
+    float size = length(instanceMatrix[0].xyz);
+    #ifdef USE_INSTANCING_COLOR
+      vInk = instanceColor;
+    #else
+      vInk = vec3(0.0);
+    #endif
+    vec4 seen = modelViewMatrix * local;
+    seen.z += uNearer - ${OUTLINE_BACK.toFixed(2)} * size;
+    vec4 clip = projectionMatrix * seen;
+    vec2 way = (projectionMatrix * vec4(normalize(normalMatrix * n), 0.0)).xy;
+    float len = length(way);
+    if (len > 1e-5) clip.xy += way / len * uPx * 2.0 / uScreen * clip.w;
+    gl_Position = clip;
+  }`;
+const OUTLINE_FRAGMENT = /* glsl */`
+  varying vec3 vInk;
+  void main() { gl_FragColor = vec4(vInk, 1.0); }`;
+
+/**
+ * Each side's mark over its ships (owner 2026-12-08: "tepesine ufak, çok göze batmayan mavi / kırmızı"): a small
+ * downward wedge, the same size on screen at every zoom, edged dark so it reads on any ground. Not on a ship in stealth.
+ */
+const MARK_VERTEX = /* glsl */`
+  uniform vec2 uScreen;
+  uniform float uPx;
+  varying vec2 vUv;
+  varying vec3 vInk;
+  void main() {
+    vUv = position.xy * 2.0;
+    #ifdef USE_INSTANCING_COLOR
+      vInk = instanceColor;
+    #else
+      vInk = vec3(1.0);
+    #endif
+    vec4 clip = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+    clip.xy += position.xy * uPx * 2.0 / uScreen * clip.w;
+    gl_Position = clip;
+  }`;
+const MARK_FRAGMENT = /* glsl */`
+  varying vec2 vUv;
+  varying vec3 vInk;
+  // Inside a downward wedge k times the quad's size: flat top at 0.55, point at -0.9.
+  float wedge(float k) {
+    vec2 q = vUv / k;
+    return step(-0.9, q.y) * step(q.y, 0.55) * step(abs(q.x), (q.y + 0.9) / 1.45 * 0.95);
+  }
+  void main() {
+    float outer = wedge(1.0), inner = wedge(0.68);
+    if (outer < 0.5) discard;
+    gl_FragColor = vec4(mix(vec3(0.02, 0.03, 0.05), vInk * 0.85, inner), 0.8);
+  }`;
+
 interface Hull { body: THREE.InstancedMesh; rim: THREE.InstancedMesh }
+/** The marks are one draw for every ship. */
+const MARK_ORDER = ORDER + 0.5;
 
 export function Hulls({ ref, lift = SHIP_H, scale = 1, largest = Infinity, nearer = 0, flying = true }: {
   ref: Ref<FleetHandle>; lift?: number; scale?: number; largest?: number; nearer?: number; flying?: boolean;
@@ -99,11 +152,27 @@ export function Hulls({ ref, lift = SHIP_H, scale = 1, largest = Infinity, neare
       owned.push(clear.geometry, clear.material);
     }
     const screen = new THREE.Vector2(1, 1);
+    const px = { value: OUTLINE_PX };
+    const markPx = { value: MARK_PX };
+    // Transparent only so it is drawn in order: after the depth clear, before the hulls; it is solid ink.
     const rimMaterial = new THREE.ShaderMaterial({
-      vertexShader: RIM_VERTEX, fragmentShader: RIM_FRAGMENT, uniforms: { uScreen: { value: screen }, uNearer: { value: nearer } },
-      transparent: true, depthWrite: false, side: THREE.BackSide, blending: THREE.AdditiveBlending, toneMapped: false,
+      vertexShader: OUTLINE_VERTEX, fragmentShader: OUTLINE_FRAGMENT, uniforms: { uScreen: { value: screen }, uPx: px, uNearer: { value: nearer } },
+      transparent: true, depthWrite: true, side: THREE.BackSide, toneMapped: false,
     });
-    owned.push(rimMaterial);
+    const markMaterial = new THREE.ShaderMaterial({
+      vertexShader: MARK_VERTEX, fragmentShader: MARK_FRAGMENT, uniforms: { uScreen: { value: screen }, uPx: markPx },
+      transparent: true, depthWrite: false, depthTest: false, toneMapped: false,
+    });
+    const marks = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), markMaterial, MOST * SHIP_TYPES.length);
+    marks.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    marks.setColorAt(0, new THREE.Color(TEAM_MARK.ATTACK));
+    marks.count = 0;
+    marks.frustumCulled = false;
+    marks.renderOrder = MARK_ORDER;
+    marks.raycast = () => undefined;
+    marks.visible = flying;
+    root.add(marks);
+    owned.push(rimMaterial, markMaterial, marks.geometry);
     const pmrem = new THREE.PMREMGenerator(gl);
     const cube = spaceSkyCube();
     const sky = pmrem.fromCubemap(cube).texture;
@@ -116,38 +185,30 @@ export function Hulls({ ref, lift = SHIP_H, scale = 1, largest = Infinity, neare
       const gltf = gltfs[i];
       if (!gltf) return;
       const { geometry, material } = bakeHull(gltf.scene, asset.facing, asset.pose);
+      geometry.setAttribute('aSmooth', new THREE.BufferAttribute(smoothNormals(geometry), 3));
       const skin = material.clone();
       if (skin instanceof THREE.MeshStandardMaterial) {
-        skin.roughness = Math.max(0.38, Math.min(0.86, skin.roughness));
-        // Brighter than the galaxy's: the paint and panels read from above (owner 2026-12-05).
-        skin.metalness = Math.min(skin.metalness, 0.5);
+        // Bare titanium (owner 2026-12-08): the hull's own paint, shiny metal catching the galaxy's sky, barely self-lit.
+        skin.roughness = HULL_METAL.roughness;
+        skin.metalness = HULL_METAL.metalness;
         skin.envMap = sky;
-        skin.envMapIntensity = SKY;
+        skin.envMapIntensity = HULL_METAL.sky;
         skin.emissiveMap = skin.map;
-        // In a battle the plates light more against the darkened ground (savaş kalbi §10.4-6: hull to ground ≥ 3:1).
-        skin.emissive = new THREE.Color().setScalar(flying ? BATTLE_SELF_LIT : 0.14);
+        skin.emissive = new THREE.Color().setScalar(HULL_METAL.selfLit);
       }
       configureOpaqueTransparentBody(skin);
-      if (nearer !== 0 || flying) {
+      if (nearer !== 0) {
         skin.onBeforeCompile = (shader) => {
-          if (nearer !== 0) {
-            shader.uniforms.uNearer = { value: nearer };
-            shader.vertexShader = `uniform float uNearer;\n${shader.vertexShader}`.replace('#include <project_vertex>',
-              '#include <project_vertex>\nmvPosition.z += uNearer;\ngl_Position = projectionMatrix * mvPosition;');
-          }
-          if (flying) {
-            const grey = (v: string) => `${v} = mix(vec3(dot(${v}, vec3(0.299, 0.587, 0.114))), ${v}, ${BATTLE_PAINT.toFixed(2)});`;
-            shader.fragmentShader = shader.fragmentShader
-              .replace('#include <map_fragment>', `#include <map_fragment>\n${grey('diffuseColor.rgb')}`)
-              .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${grey('totalEmissiveRadiance')}`);
-          }
+          shader.uniforms.uNearer = { value: nearer };
+          shader.vertexShader = `uniform float uNearer;\n${shader.vertexShader}`.replace('#include <project_vertex>',
+            '#include <project_vertex>\nmvPosition.z += uNearer;\ngl_Position = projectionMatrix * mvPosition;');
         };
       }
       const make = (m: THREE.Material, order: number) => {
         const mesh = new THREE.InstancedMesh(geometry, m, MOST);
         mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
         // Made now, so the shader is built with it.
-        mesh.setColorAt(0, OWN_BODY);
+        mesh.setColorAt(0, new THREE.Color(1, 1, 1));
         mesh.count = 0;
         mesh.frustumCulled = false;
         mesh.renderOrder = order;
@@ -158,18 +219,23 @@ export function Hulls({ ref, lift = SHIP_H, scale = 1, largest = Infinity, neare
       hulls.set(ship, { rim: make(rimMaterial, ORDER - 0.1), body: make(skin, ORDER) });
       owned.push(geometry, skin);
     });
-    return { root, hulls, owned, screen, rimMaterial };
+    return { root, hulls, owned, screen, px, markPx, marks };
   }, [gltfs, gl, flying, nearer]);
-  useLayoutEffect(() => { built.screen.set(size.width * dpr, size.height * dpr); }, [built, size, dpr]);
+  useLayoutEffect(() => {
+    built.screen.set(size.width * dpr, size.height * dpr);
+    built.px.value = OUTLINE_PX * dpr;
+    built.markPx.value = MARK_PX * dpr;
+  }, [built, size, dpr]);
   useLayoutEffect(() => () => { for (const o of built.owned) o.dispose(); }, [built]);
   const banking = useMemo(() => new Banking(), []);
-  const state = useMemo(() => ({ last: Number.NaN, matrix: new THREE.Matrix4(), rim: new THREE.Color(), counts: new Map<ShipType, number>(), health: new Map<number, number>(), hitAt: new Map<number, number>(), body: new THREE.Color() }), []);
+  const state = useMemo(() => ({ last: Number.NaN, matrix: new THREE.Matrix4(), mark: new THREE.Matrix4(), counts: new Map<ShipType, number>(), health: new Map<number, number>(), hitAt: new Map<number, number>(), tone: { ATTACK: new THREE.Color(TEAM_MARK.ATTACK), DEFENSE: new THREE.Color(TEAM_MARK.DEFENSE) } }), []);
 
   useImperativeHandle(ref, () => ({
     draw: (units, headings, seconds) => {
       const dt = Number.isNaN(state.last) ? 0 : Math.max(0, Math.min(0.25, seconds - state.last));
       state.last = seconds;
       state.counts.clear();
+      let marked = 0;
       const alive = new Set<number>();
       for (const u of units) {
         const hull = built.hulls.get(u.ship);
@@ -188,16 +254,19 @@ export function Hulls({ ref, lift = SHIP_H, scale = 1, largest = Infinity, neare
         const flash = flashOf(seconds - (state.hitAt.get(u.idx) ?? -1));
         hull.body.setMatrixAt(i, state.matrix);
         hull.rim.setMatrixAt(i, state.matrix);
-        const paint = flying ? (u.team === 'DEFENSE' ? BATTLE_FOE : BATTLE_OWN) : (u.team === 'DEFENSE' ? FOE_BODY : OWN_BODY);
-        hull.body.setColorAt(i, state.body.copy(paint).multiplyScalar(1 + 1.6 * flash));
-        state.rim.set(rimOf(u.ship, u.team, flying)).lerp(HIT_RIM, flash);
-        // In stealth only the rim shows, beating; the hull itself is drawn too small to see.
-        if (u.faded) {
-          state.rim.multiplyScalar(0.55 + 0.35 * Math.sin(seconds * 6));
-          hull.body.setMatrixAt(i, state.matrix.makeScale(0, 0, 0));
+        hull.body.setColorAt(i, hullTint(u.team, flash));
+        hull.rim.setColorAt(i, outlineOf(u.team, u.faded, seconds));
+        // In stealth only the border shows, beating; the hull itself is drawn too small to see, and carries no mark.
+        if (u.faded) hull.body.setMatrixAt(i, state.matrix.makeScale(0, 0, 0));
+        else if (flying && marked < built.marks.instanceMatrix.count) {
+          built.marks.setMatrixAt(marked, state.mark.makeTranslation(u.x - HALF, markHeight(height, u.ship), u.y - HALF));
+          built.marks.setColorAt(marked, state.tone[u.team]);
+          marked++;
         }
-        hull.rim.setColorAt(i, state.rim);
       }
+      built.marks.count = marked;
+      built.marks.instanceMatrix.needsUpdate = true;
+      if (built.marks.instanceColor) built.marks.instanceColor.needsUpdate = true;
       banking.keep(alive);
       for (const idx of state.health.keys()) if (!alive.has(idx)) { state.health.delete(idx); state.hitAt.delete(idx); }
       for (const [ship, hull] of built.hulls) {

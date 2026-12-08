@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import * as THREE from 'three';
 import { SHIP_SIZE, SHIP_TYPES } from '@astera/rules/base2d';
 import { createSiege, deployShip, type SiegeUnit } from '@astera/rules/siege2d';
-import { AT_WALL, HIGH, LOW, TRANSIT_LIFT, alongHull, barShown, bobOf, cruiseHeight, easeHeight, flashOf, groundShadow, inTransit, layerOf, shipLook } from '../src/v2base/shipLook.js';
+import { AT_WALL, HIGH, HULL_METAL, LOW, MARK_PX, TEAM_MARK, TRANSIT_LIFT, alongHull, barShown, bobOf, cruiseHeight, easeHeight, flashOf, groundShadow, hullTint, inTransit, layerOf, markHeight, outlineOf, shipLook } from '../src/v2base/shipLook.js';
 
 /**
  * A BATTLE YOU CAN READ (owner 2026-12-05). One place for how big a ship looks, how high it flies, where its nose
@@ -114,5 +115,45 @@ describe('ships in transit fly on their own layer (owner 2026-12-06, plan §3)',
     expect(down).toBeLessThan(2 + 1.1 * 0.06);
     expect(easeHeight(2, 2, 0.1)).toBe(2);
     expect(easeHeight(2, 5, 0)).toBe(2);
+  });
+});
+
+/**
+ * Owner 2026-12-08 (night): "every ship blue in battle makes them hard to tell apart"; "the outline goes round every part,
+ * I want the outer border, a silhouette, black"; "a small blue / red mark on top says whose"; "not white: shiny
+ * titanium metal". The team moves from the paint to a small mark; the type keeps its own paint.
+ */
+describe('v2 ships: type by paint, team by a mark, a black border', () => {
+  it('a hull keeps its own paint on either side; a hit flashes it brighter', () => {
+    expect(hullTint('ATTACK', 0).getHex()).toBe(hullTint('DEFENSE', 0).getHex());
+    expect(hullTint('ATTACK', 0).getHex()).toBe(0xffffff);
+    expect(hullTint('DEFENSE', 1).r).toBeGreaterThan(1.5);
+  });
+
+  it('the border is black; a ship in stealth is only a beating border in its side\'s colour', () => {
+    expect(outlineOf('ATTACK', false, 3).getHex()).toBe(0x000000);
+    expect(outlineOf('DEFENSE', false, 3).getHex()).toBe(0x000000);
+    const own = outlineOf('ATTACK', true, 0.1), foe = outlineOf('DEFENSE', true, 0.1);
+    expect(own.b).toBeGreaterThan(own.r);
+    expect(foe.r).toBeGreaterThan(foe.b);
+    expect(outlineOf('ATTACK', true, 0.1).getHex()).not.toBe(outlineOf('ATTACK', true, 0.4).getHex());
+  });
+
+  it('each side has a mark of its own colour, small, just over the hull', () => {
+    expect(TEAM_MARK.ATTACK).not.toBe(TEAM_MARK.DEFENSE);
+    expect(new THREE.Color(TEAM_MARK.ATTACK).b).toBeGreaterThan(new THREE.Color(TEAM_MARK.ATTACK).r);
+    expect(new THREE.Color(TEAM_MARK.DEFENSE).r).toBeGreaterThan(new THREE.Color(TEAM_MARK.DEFENSE).b);
+    for (const ship of ['SWARM', 'SHIELD'] as const) {
+      const over = markHeight(2, ship);
+      expect(over).toBeGreaterThan(2);
+      expect(over).toBeLessThan(2 + shipLook(ship));
+    }
+    expect(MARK_PX).toBeLessThanOrEqual(12);
+  });
+
+  it('the hulls are bare titanium: metal that catches the sky, not paint lit white', () => {
+    expect(HULL_METAL.metalness).toBeGreaterThanOrEqual(0.7);
+    expect(HULL_METAL.roughness).toBeLessThanOrEqual(0.45);
+    expect(HULL_METAL.selfLit).toBeLessThanOrEqual(0.08);
   });
 });

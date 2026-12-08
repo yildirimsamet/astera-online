@@ -68,3 +68,26 @@ export function hullMatrix(out: THREE.Matrix4, x: number, h: number, z: number, 
   TURN.setFromEuler(EULER.set(pitch, yaw, -lean));
   return out.compose(AT.set(x, h, z), TURN, SIZE.set(size, size, size));
 }
+
+/**
+ * One normal per corner, the average of every face meeting there (vertices at the same place, to 0.1 mm): the black
+ * border is the hull pushed out along these, so it stays closed where hard edges split the hull's own normals.
+ */
+export function smoothNormals(geometry: THREE.BufferGeometry): Float32Array {
+  const p = geometry.getAttribute('position');
+  const n = geometry.getAttribute('normal');
+  const sums = new Map<string, THREE.Vector3>();
+  const keys: string[] = [];
+  for (let i = 0; i < p.count; i++) {
+    const key = `${String(Math.round(p.getX(i) * 1e4))},${String(Math.round(p.getY(i) * 1e4))},${String(Math.round(p.getZ(i) * 1e4))}`;
+    keys.push(key);
+    const sum = sums.get(key) ?? new THREE.Vector3();
+    sums.set(key, sum.add(new THREE.Vector3(n.getX(i), n.getY(i), n.getZ(i))));
+  }
+  const out = new Float32Array(p.count * 3);
+  keys.forEach((key, i) => {
+    const v = (sums.get(key) ?? new THREE.Vector3(0, 1, 0)).clone().normalize();
+    out.set([v.x, v.y, v.z], i * 3);
+  });
+  return out;
+}

@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import { SHIP_SIZE, type ShipType } from '@astera/rules/base2d';
 import { placed, type SiegeUnit } from '@astera/rules/siege2d';
 
@@ -38,4 +39,26 @@ export const barShown = (health: number): boolean => health < 0.999;
  */
 export function groundShadow(ship: ShipType, h: number): { width: number; length: number; alpha: number } {
   return { width: 0.8 * shipLook(ship), length: 0.55 * shipLook(ship), alpha: Math.max(0.42, 0.62 * (1 - h / 8)) };
+}
+
+/**
+ * A SHIP'S LOOK IN A FIGHT (owner 2026-12-08 night): the type reads from the hull's own paint, the side from a small
+ * mark over it, the shape from a black border round its silhouette; the metal is bare titanium catching the sky, not
+ * paint lit white ("kontrastı sağlamak != zemini siyaha gemileri beyaza boyamak").
+ */
+type Side = 'ATTACK' | 'DEFENSE';
+/** The hulls' metal: shiny, catching the sky's reflection; barely lit by itself. */
+export const HULL_METAL = { metalness: 0.72, roughness: 0.32, selfLit: 0.08, sky: 3.6 } as const;
+/** The hull's instance tint: its own paint on either side, flashing brighter for a sixth of a second when hit. */
+export const hullTint = (_team: Side, flash: number): THREE.Color => new THREE.Color(1, 1, 1).multiplyScalar(1 + 1.6 * flash);
+/** Each side's mark over its ships. */
+export const TEAM_MARK = { ATTACK: '#4fb2ff', DEFENSE: '#ff4b3e' } as const satisfies Record<Side, string>;
+/** The mark's size on screen, in CSS pixels: seen, not shouting. */
+export const MARK_PX = 5;
+/** Where the mark floats: just over the hull. */
+export const markHeight = (height: number, ship: ShipType): number => height + shipLook(ship) * 0.75 + 0.2;
+/** The border round a ship: black; in stealth only the border shows, beating in its side's colour. */
+export function outlineOf(team: Side, faded: boolean, seconds: number): THREE.Color {
+  if (!faded) return new THREE.Color(0, 0, 0);
+  return new THREE.Color(TEAM_MARK[team]).multiplyScalar(0.55 + 0.35 * Math.sin(seconds * 6));
 }
