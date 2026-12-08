@@ -59,7 +59,7 @@ export function battleSprites(live: LiveRaid): UnitSprite[] {
 }
 
 function fieldSprite(u: FieldShip): UnitSprite {
-  const sprite: UnitSprite = { idx: u.idx, ship: u.ship, team: u.team, x: u.x, y: u.y, health: u.maxHp > 0 ? u.hp / u.maxHp : 0, faded: u.stealth > 0 };
+  const sprite: UnitSprite = { idx: u.idx, ship: u.ship, team: u.team, x: u.x, y: u.y, health: u.maxHp > 0 ? u.hp / u.maxHp : 0, faded: u.stealth > 0, ...(u.jammed > 0 ? { jammed: true } : {}) };
   return u.barrierMax > 0 ? { ...sprite, guard: guardOf(u) } : sprite;
 }
 

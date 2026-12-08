@@ -18,6 +18,8 @@ ROOT = Path(__file__).resolve().parent.parent / 'apps/web'
 SIDE, PAD = 2048, 3
 F = 'flipbooks/'
 T = 'textures/'
+# Astera's own effects, rendered in Blender for the battle (savaş kalbi B1, assets/source/battle-fx); absolute, so the library root is not prefixed.
+B = str(ROOT.parent.parent / 'assets/source/battle-fx') + '/'
 K = T + 'space-combat-kit/universalvehiclecombat--demoassets--effects--'
 # name: (file, columns, rows, frames to keep, keep brightness, pixels a frame)
 SHEETS = {
@@ -29,6 +31,10 @@ SHEETS = {
     'SMOKE': (F + 'unique-magic-abilities-v2-urp/textures--spritesheets--t-smoke01-6x6.png', 6, 6, range(0, 36, 3), True, 144),
     'ELECTRIC': (F + 'unique-aoe-magic-v1/textures--spritesheets--electricline01-4x4.png', 4, 4, range(1, 13), False, 128),
     'GLINT': (T + 'vfx-graph-hits-impacts-v2/textures--flash-3x2.png', 3, 2, range(6), False, 112),
+    'DEATH': (B + 'ship-death/ship-death-atlas.png', 8, 8, range(0, 64, 3), True, 128),
+    'HULL': (B + 'hull-hit/hull-hit-atlas.png', 4, 4, range(16), True, 96),
+    'HEX': (B + 'shield-hit/shield-hit-atlas.png', 4, 4, range(16), True, 112),
+    'ARC': (B + 'emp-arc/emp-arc-atlas.png', 4, 4, range(16), True, 96),
     'BURST': (F + 'unique-aoe-magic-v1/textures--spritesheets--circlewave02-5x5.png', 5, 5, range(0, 25, 2), False, 144),
     'SPIKES': (T + 'vfx-graph-hits-impacts-v2/textures--t-impact-2x2.png', 2, 2, range(4), False, 128),
     'TONGUE': (F + 'unique-aoe-magic-v1/textures--spritesheets--whiteflames01-3x3.png', 3, 3, range(9), False, 128),

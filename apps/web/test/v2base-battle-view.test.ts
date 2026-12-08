@@ -272,6 +272,16 @@ describe('v2 battle view: the tactical camera', () => {
   });
 });
 
+describe('v2 battle view: a jammed ship is marked as jammed', () => {
+  it('a ship under an EMP pulse is drawn jammed until it clears', () => {
+    const s = live();
+    const u = s.battle!.field.ships.find((o) => o.team === 'DEFENSE')!;
+    expect(battleSprites(s).find((o) => o.idx === u.idx)!.jammed).toBeFalsy();
+    u.jammed = 12;
+    expect(battleSprites(s).find((o) => o.idx === u.idx)!.jammed).toBe(true);
+  });
+});
+
 describe('v2 battle view: who is winning', () => {
   it('counts both fleets on the field and the defences of the base; a lost ship takes from its side', () => {
     const s = live();

@@ -94,6 +94,18 @@ const boom = (at: At, size: number, delay: number, color = '#ff6a1a'): Mote[] =>
     to: [at[0], at[1], at[2] + size * 0.2 + size * 0.45], color: '#2a2420', glow: 0, heat: true, delay: delay + 0.22, life: 0.9, size: [size * 0.45, size * 0.9], fade: [0.2, 0.5],
   }),
 ];
+/**
+ * A warship blows apart (savaş kalbi §10.5, B1 E1; VFX brief). What happens: the reactor lets go, a spiked white-hot core
+ * tears out, rolls into a fireball throwing ejecta, then collapses into dark smoke that rises. Asset: `DEATH`, Astera's
+ * own render (assets/source/battle-fx/ship-death, Blender), coloured by heat, then the soot of `boom`. Why: the battle's
+ * biggest moment reads as one hard event at 350 px, not a soft puff (owner 2026-12-05).
+ */
+const death = (at: At, size: number): Mote[] => [
+  mote('DEATH', [at[0], at[1], at[2] + size * 0.1], { color: '#ff6a1a', heat: true, glow: 0.1, life: 1.7, size: [size, size], fade: [0, 0.1] }),
+  mote('SMOKE', [at[0], at[1], at[2] + size * 0.2], {
+    to: [at[0], at[1], at[2] + size * 0.2 + size * 0.55], color: '#2a2420', glow: 0, heat: true, delay: 0.7, life: 1.1, size: [size * 0.45, size * 0.9], fade: [0.2, 0.5],
+  }),
+];
 const dust = (at: At, size: number, delay: number, color: string, life = 0.5): Mote =>
   mote('DUST', [at[0], at[1], 0.08], { ground: true, color, glow: 0.12, delay, life, size: [size * 0.6, size], fade: [0.05, 0.5] });
 
@@ -125,10 +137,16 @@ const muzzle = (gun: At, toward: At, length: number, color: string, delay: numbe
  * A round striking metal: a hard white spiky flash and white-hot sparks. Kept small whatever the gun (owner 2026-12-06:
  * one blow must not hide the fight; big fire is for a ship lost and a bomb's burst).
  */
+/**
+ * A round punches into plate (savaş kalbi §10.5 lane 2, B1 E2; VFX brief). What happens: a small fireball pops on the
+ * hull with a fan of sparks and a puff of smoke, then dies fast. Asset: `HULL`, Astera's own render
+ * (assets/source/battle-fx/hull-hit, Blender), coloured by heat, plus `shards`. Why: a hard bright pop at 24 px says
+ * "it landed, on metal" and is gone before the next one.
+ */
 const hit = (at: At, size: number, delay: number, turn: number): Mote[] => {
   const small = Math.min(1.1, size * 0.75);
   return [
-    mote('SPIKES', at, { color: '#ffffff', delay, life: 0.09, size: [small * 0.7, small], turn, fade: [0, 0.5] }),
+    mote('HULL', at, { color: '#ff8a3a', heat: true, glow: 0.2, delay, life: 0.32, size: [small * 1.08, small * 1.08], turn, fade: [0, 0.2] }),
     ...shards(at, '#ffc98a', 3, small * 1.2, delay, turn),
   ];
 };
@@ -313,6 +331,8 @@ function guardOf(at: At, shooter: readonly [number, number], bulk: number, fligh
   const hit: At = [at[0] + (dx / d) * r, at[1] + (dy / d) * r, at[2]];
   return [
     barrierArc(at, shooter, bulk, color, { delay: flight, life: 0.42, fade: [0.05, 0.7] }),
+    // Where the shot meets the wall its hex cells light and a wave runs out through them (B1 E4: `HEX`, Astera's own render).
+    mote('HEX', hit, { color, delay: flight, life: 0.45, size: [bulk * 1.1, bulk * 1.1], turn, fade: [0, 0.3] }),
     mote('SPARK', hit, { color, delay: flight, life: 0.24, size: [bulk * 0.5, bulk * 0.5], turn, fade: [0, 0.5] }),
   ];
 }
@@ -406,8 +426,7 @@ export function motesOf(m: SiegeMoment, place: (idx: number) => Place | undefine
     ];
     case 'OUT': return [dust([x0, y0, 0], bulk * 1.6, 0, '#b09a8c'), mote('RING', [x0, y0, 0.1], { ground: true, color: HOSTILE, life: 0.3, size: [bulk * 0.7, bulk * 1.7], turn, fade: [0, 0.5] })];
     case 'LOSS': return [
-      mote('SPIKES', [x0, y0, h0], { color: '#ffffff', delay: 0, life: 0.1, size: [bulk * 1.1, bulk * 1.6], turn, fade: [0, 0.5] }),
-      ...boom([x0, y0, h0], bulk * 1.6, 0.02),
+      ...death([x0, y0, h0], bulk * 1.6),
       ...shards([x0, y0, h0], '#ffd9a0', 7, bulk * 1.5, 0.03, turn),
       // What is left of it falls burning and digs in.
       mote('COMET', [x0, y0, h0], {
@@ -495,4 +514,43 @@ export function rocketMotes(kind: 'TOUCHDOWN' | 'LIFTOFF', x: number, y: number)
     // It scorches the ground for the whole battle.
     mote('SCORCH', [x, y, 0.07], { ground: true, color: '#1c1410', glow: 0, life: 999, size: [2.4 * SCALE, 2.4 * SCALE], play: false, fade: [0.02, 0] }),
   ];
+}
+
+/** A ship as its state is drawn on it: where it flies, how whole it is, whether an EMP has it. */
+export interface ShipState { idx: number; ship: ShipType; x: number; y: number; h: number; health: number; jammed: boolean }
+/** A mote held on a ship this frame, `age` seconds into its loop. */
+export interface Held { mote: Mote; age: number }
+/** The EMP arc's loop: 16 frames at 24 a second (B1 E5). */
+const ARC_LIFE = 16 / 24;
+const SMOKE_LIFE = 1.4;
+const SPARK_LIFE = 0.5;
+
+/**
+ * What a ship is going through, drawn on it while it lasts (savaş kalbi §10.5 lane 3; UI-15: a small ship's state is read
+ * from smoke and sparks, not from bars). VFX brief:
+ * - Jammed: electricity crawls over the disabled hull, arcs jumping between points (`ARC`, B1 E5, Astera's own render,
+ *   looping), so the player sees which ships the EMP has silenced and for how long.
+ * - Half its health gone (not a Swarm drone): thin dark smoke rises off the hull (`SMOKE`), the breach venting.
+ * - A quarter left: sparks spit from it too (`SPARK`): one more hit.
+ * Each ship's loops start at their own point, so a jammed line does not crackle in step.
+ */
+export function statusMotes(ships: readonly ShipState[], now: number): Held[] {
+  const out: Held[] = [];
+  for (const s of ships) {
+    const bulk = BULK[s.ship];
+    const phase = (s.idx * 0.6180339887) % 1;
+    const loop = (life: number): number => ((now / life + phase) % 1) * life;
+    if (s.jammed) {
+      const arc = mote('ARC', [s.x, s.y, s.h + 0.05], { color: '#c9b8ff', life: ARC_LIFE, size: [bulk * 1.55, bulk * 1.55], turn: phase * Math.PI * 2, fade: [0, 0] });
+      out.push({ mote: arc, age: loop(ARC_LIFE) });
+    }
+    if (s.ship === 'SWARM' || s.health > 0.5) continue;
+    out.push({
+      mote: mote('SMOKE', [s.x, s.y, s.h + 0.2], { to: [s.x, s.y, s.h + 0.2 + bulk * 0.9], color: '#2a2622', glow: 0, heat: true, life: SMOKE_LIFE, size: [bulk * 0.35, bulk * 0.7], fade: [0.15, 0.5] }),
+      age: loop(SMOKE_LIFE),
+    });
+    if (s.health > 0.25) continue;
+    out.push({ mote: mote('SPARK', [s.x, s.y, s.h + 0.1], { color: '#ffb35a', life: SPARK_LIFE, size: [bulk * 0.4, bulk * 0.6], turn: phase * Math.PI * 2, fade: [0, 0.5] }), age: loop(SPARK_LIFE) });
+  }
+  return out;
 }

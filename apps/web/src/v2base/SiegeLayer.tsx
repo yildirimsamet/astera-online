@@ -16,7 +16,7 @@ import { Rocket } from './Rocket.js';
 import { KIT_OBSTACLES } from './kitModels.js';
 import { SiegeFx, type FxHandle } from './SiegeFx.js';
 import { CapsuleZones } from './CapsuleZones.js';
-import { LANDING_S, motesOf, shakeOf, SHIP_H, type Place } from './siegeFx.js';
+import { LANDING_S, motesOf, statusMotes, shakeOf, SHIP_H, type Place } from './siegeFx.js';
 import { barShown, bobOf, cruiseHeight, easeHeight, inTransit, shipLook } from './shipLook.js';
 import { battleSprites, chosenRings, fieldMarks, fieldMoments, fieldYaw, frameStage, targetMarks, tauntRings } from './battleView.js';
 import { BattleMarks, type BattleMarksHandle } from './BattleMarks.js';
@@ -185,7 +185,6 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame }: {
       if (m.kind === 'HIT' && m.id) motion.hit(m.id, performance.now());
       if (m.kind === 'FALL') chunks.current?.burst(m.x0 - HALF, m.y0 - HALF);
     }
-    fx.current?.step(delta * speed);
     knock(delta);
     if (battle && steps > 0) {
       for (const c of battleCues(moments)) playSound(c.cue, { gain: c.gain, pan: c.pan, rate: c.rate });
@@ -199,6 +198,7 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame }: {
     } else if (siege && battle) headings.observe(siege, delta * speed, (idx) => drawnPos.get(idx));
     else for (const u of units) headings.face(u.idx, u.x, u.y, attackerYaw(live.side), 1);
     const drawn = landings.over(units, delta * speed).map((u) => ({ ...u, ...(drawnPos.get(u.idx) ?? {}), h: (flight.current.get(u.idx)?.h ?? SHIP_H) + bobOf(u.idx, clock.elapsedTime) }));
+    fx.current?.step(delta * speed, statusMotes(drawn.filter((u) => !u.faded).map((u) => ({ ...u, jammed: u.jammed === true })), clock.elapsedTime));
     exhaust.current?.draw(drawn, headings, clock.elapsedTime, delta);
     rings.current?.draw(tauntRings(live), (idx) => drawnPos.get(idx));
     marks.current?.draw({ fields: fieldMarks(live), rings: chosenRings(live), targets: targetMarks(live) }, clock.elapsedTime);

@@ -3,7 +3,7 @@ import { useImperativeHandle, useLayoutEffect, useMemo, useRef, type Ref } from 
 import * as THREE from 'three';
 import { GRID } from '@astera/rules/base2d';
 import { FX_ART, FX_SIZE } from './siegeFxArt.generated.js';
-import { SIEGE_FX_SHEET, moteAt, type Mote } from './siegeFx.js';
+import { SIEGE_FX_SHEET, moteAt, type Held, type Mote } from './siegeFx.js';
 
 /**
  * THE BATTLE'S EFFECTS, DRAWN: every mote of `siegeFx` in two instanced draws (those on the ground under the ships,
@@ -96,12 +96,14 @@ function batch(sheet: THREE.Texture, ground: boolean): Batch {
   return { mesh, ...arrays, count: 0 };
 }
 
-export interface FxHandle { spawn: (motes: readonly Mote[]) => void; step: (seconds: number) => void }
+/** `step` draws the flying motes and, for this frame only, the ones `held` on ships (their states, `statusMotes`). */
+export interface FxHandle { spawn: (motes: readonly Mote[]) => void; step: (seconds: number, held?: readonly Held[]) => void }
 interface Flying { mote: Mote; age: number; tone: THREE.Color }
 
 export function SiegeFx({ ref }: { ref: Ref<FxHandle> }) {
   const sheet = useLoader(THREE.TextureLoader, SIEGE_FX_SHEET);
   const flying = useRef<Flying[]>([]);
+  const tones = useRef(new Map<string, THREE.Color>());
   const batches = useMemo(() => {
     sheet.anisotropy = 2;
     return { ground: batch(sheet, true), air: batch(sheet, false) };
@@ -114,7 +116,7 @@ export function SiegeFx({ ref }: { ref: Ref<FxHandle> }) {
       for (const mote of motes) flying.current.push({ mote, age: -mote.delay, tone: new THREE.Color(mote.color) });
       if (flying.current.length > MOST) flying.current = flying.current.slice(-MOST);
     },
-    step: (seconds) => {
+    step: (seconds, held = []) => {
       const { ground, air } = batches;
       ground.count = air.count = 0;
       flying.current = flying.current.filter((f) => {
@@ -123,6 +125,13 @@ export function SiegeFx({ ref }: { ref: Ref<FxHandle> }) {
         if (f.age >= 0) write(f.mote.ground ? ground : air, f);
         return true;
       });
+      for (const h of held) {
+        const b = h.mote.ground ? ground : air;
+        if (b.count >= MOST) break;
+        let tone = tones.current.get(h.mote.color);
+        if (!tone) { tone = new THREE.Color(h.mote.color); tones.current.set(h.mote.color, tone); }
+        write(b, { mote: h.mote, age: h.age, tone });
+      }
       for (const b of [ground, air]) {
         b.mesh.geometry.instanceCount = b.count;
         b.mesh.visible = b.count > 0;

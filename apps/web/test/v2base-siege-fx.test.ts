@@ -3,7 +3,7 @@ import { SHIP_TYPES } from '@astera/rules/base2d';
 import { shipLook } from '../src/v2base/shipLook.js';
 import { FX_ART } from '../src/v2base/siegeFxArt.generated.js';
 import { FOE_JET, OWN_JET, forwardPace, jetsOf } from '../src/v2base/exhaust.js';
-import { SHIP_H, motesOf, shakeOf, type Mote, type Place } from '../src/v2base/siegeFx.js';
+import { SHIP_H, motesOf, shakeOf, statusMotes, type Mote, type Place } from '../src/v2base/siegeFx.js';
 import type { SiegeMoment } from '../src/v2base/siegeView.js';
 
 /**
@@ -97,10 +97,13 @@ describe('v2 battle effects', () => {
 
   it('a ship lost detonates hard, not a soft puff: a white flash, a covering fireball, black smoke rising, hot shards thrown (owner 2026-12-05)', () => {
     const motes = motesOf(moment({ kind: 'LOSS', by: 'SHIELD', from: 3 }), none);
-    const fire = motes.filter((m) => m.art === 'BOOM');
-    expect(fire.length).toBeGreaterThan(0);
+    // One rendered death (savaş kalbi B1 E1): its first frames are the reactor's spiked white flash, then the fireball.
+    const fire = motes.filter((m) => m.art === 'DEATH');
+    expect(fire.length).toBe(1);
+    expect(fire[0]!.play).toBe(true);
+    expect(fire[0]!.delay).toBeLessThanOrEqual(0.02);
     for (const m of fire) expect(m.glow).toBeLessThanOrEqual(0.15);
-    expect(motes.some((m) => m.art === 'SPIKES' && m.delay <= 0.03)).toBe(true);
+    expect(motes.some((m) => m.art === 'BOOM')).toBe(false);
     const soot = motes.filter((m) => m.art === 'SMOKE' && m.glow === 0);
     expect(soot.length).toBeGreaterThan(0);
     for (const m of soot) { expect(m.to[2]).toBeGreaterThan(m.from[2]); expect(parseInt(m.color.slice(1, 3), 16)).toBeLessThan(0x40); }
@@ -201,13 +204,14 @@ describe('v2 battle effects', () => {
   it('a round striking metal flashes hard and throws hot sparks', () => {
     for (const by of ['SWARM', 'SNIPER', 'HUNTER', 'LANCER', 'GUARDIAN', 'SHIELD', 'BOMBER', 'ASSASSIN']) {
       const atTarget = motesOf(moment({ kind: 'BLOW', by }), none).filter((m) => Math.abs(m.from[0] - 13) < 0.01 && Math.abs(m.from[1] - 14) < 0.01);
-      expect(atTarget.some((m) => m.art === 'SPIKES' && m.life <= 0.12), `${by} flash`).toBe(true);
+      // The rendered hull hit (B1 E2): a hard pop on its first frames, dying fast.
+      expect(atTarget.some((m) => m.art === 'HULL' && m.play && m.life <= 0.4 && m.heat), `${by} flash`).toBe(true);
       expect(atTarget.filter((m) => m.art === 'STREAK').length, `${by} sparks`).toBeGreaterThanOrEqual(3);
     }
   });
 
   it('a lost ship’s fireball matches its hull', () => {
-    const biggest = (by: string) => Math.max(...motesOf(moment({ kind: 'LOSS', by, from: 3 }), none).filter((m) => m.art === 'BOOM').map((m) => m.size[1]));
+    const biggest = (by: string) => Math.max(...motesOf(moment({ kind: 'LOSS', by, from: 3 }), none).filter((m) => m.art === 'DEATH').map((m) => m.size[1]));
     expect(biggest('SHIELD')).toBeGreaterThan(2.1);
     expect(biggest('SHIELD')).toBeLessThan(2.7);
     expect(biggest('SWARM')).toBeLessThan(biggest('SHIELD') / 2);
@@ -241,7 +245,7 @@ describe('v2 battle effects', () => {
 
   it('a lost ship bursts at the height it flew at', () => {
     const place = (idx: number): Place | undefined => (idx === 3 ? { x: 10, y: 10, h: 3.3, yaw: 0, width: 4 } : undefined);
-    const boom = motesOf(moment({ kind: 'LOSS', by: 'SHIELD', from: 3 }), place).find((m) => m.art === 'BOOM')!;
+    const boom = motesOf(moment({ kind: 'LOSS', by: 'SHIELD', from: 3 }), place).find((m) => m.art === 'DEATH')!;
     expect(boom.from[2]).toBeGreaterThan(3.3 - 1e-9);
   });
 
@@ -302,6 +306,13 @@ describe('v2 battle effects', () => {
     expect(arc.delay).toBeCloseTo(0.4, 6);
     const other = motesOf(moment({ kind: 'GUARD', by: 'SHIELD', from: 0, to: 1, x0: 20, y0: 10, x1: 10, y1: 10, flight: 0.4 }), none).find((m) => m.art === 'BARRIER')!;
     expect(other.turn).not.toBeCloseTo(arc.turn, 3);
+    // Where the shot meets the wall its hex cells light and a wave runs out (B1 E4, savaş kalbi §10.5 lane 2).
+    const hex = motes.find((m) => m.art === 'HEX')!;
+    expect(hex.delay).toBeCloseTo(0.4, 6);
+    expect(hex.from[1]).toBeGreaterThan(10);
+    expect(hex.from[1]).toBeLessThan(20);
+    expect(hex.play).toBe(true);
+    expect(hex.life).toBeLessThanOrEqual(0.5);
   });
 
   it('on the field every shot is a round that leaves the gun and flies, never a beam laid from gun to mark (owner 2026-12-07)', () => {
@@ -335,3 +346,37 @@ describe('v2 battle effects', () => {
   });
 });
 
+
+/** Savaş kalbi §10.5 lane 3: what a ship is going through stays drawn on it while it lasts (the old `battleView` gap). */
+describe('v2 battle: a ship wears its state', () => {
+  const ship = (over: Partial<Parameters<typeof statusMotes>[0][number]> = {}) =>
+    ({ idx: 1, ship: 'SNIPER' as const, x: 10, y: 12, h: 1.4, health: 1, jammed: false, ...over });
+
+  it('a whole, free ship carries nothing', () => {
+    expect(statusMotes([ship()], 3)).toEqual([]);
+  });
+
+  it('a jammed ship crackles with the rendered EMP arc on its hull, looping for as long as it is jammed', () => {
+    const held = statusMotes([ship({ jammed: true })], 0.2);
+    const arc = held.find((h) => h.mote.art === 'ARC')!;
+    expect(arc.mote.play).toBe(true);
+    expect(arc.mote.from).toEqual([10, 12, expect.closeTo(1.45, 1)]);
+    expect(arc.age).toBeGreaterThanOrEqual(0);
+    expect(arc.age).toBeLessThan(arc.mote.life);
+    const later = statusMotes([ship({ jammed: true })], 0.2 + arc.mote.life).find((h) => h.mote.art === 'ARC')!;
+    expect(later.age).toBeCloseTo(arc.age, 6);
+    const other = statusMotes([ship({ idx: 2, jammed: true })], 0.2).find((h) => h.mote.art === 'ARC')!;
+    expect(other.age).not.toBeCloseTo(arc.age, 3);
+  });
+
+  it('a hurt heavy ship trails dark smoke from half its health and sparks from a quarter; a Swarm drone shows neither', () => {
+    const arts = (over: Partial<Parameters<typeof statusMotes>[0][number]>) => statusMotes([ship(over)], 1).map((h) => h.mote.art).sort();
+    expect(arts({ health: 0.6 })).toEqual([]);
+    expect(arts({ health: 0.5 })).toEqual(['SMOKE']);
+    expect(arts({ health: 0.2 })).toEqual(['SMOKE', 'SPARK']);
+    expect(arts({ ship: 'SWARM', health: 0.2 })).toEqual([]);
+    const smoke = statusMotes([ship({ health: 0.4 })], 1)[0]!.mote;
+    expect(smoke.glow).toBe(0);
+    expect(smoke.to[2]).toBeGreaterThan(smoke.from[2]);
+  });
+});
