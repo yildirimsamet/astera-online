@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   BASE_SIDES, MEYDAN, SIEGE, battleResult, queueBattleCapsules, createBattle, fieldToWorld, formationPlaces, orderShips,
-  runBattle, sampleKm5Base, sampleKm5Garrisons, sampleShips, stepBattle, surrenderBattle, validateBattle, validatePlan,
+  MAX_BATTLE_COMMANDS, runBattle, sampleKm5Base, sampleKm5Garrisons, sampleShips, stepBattle, surrenderBattle, validateBattle, validatePlan,
   type BaseSide, type BattleState, type FleetShip, type SiegeLayoutItem,
 } from '../src/siege2d/index.js';
 import { roomOf } from '../src/siege2d/ways.js';
@@ -178,6 +178,13 @@ describe('the stored commands (server and replay)', () => {
     expect(validateBattle([planCmd, { tick: 30, ships: [], building: 'ch' }], FLEET, {})).toMatchObject({ ok: false, index: 1, code: 'BAD_ORDER' });
     expect(validateBattle([planCmd, { tick: 30, capsule: 'RAGE', x: 5, y: 5 }], FLEET, {})).toMatchObject({ ok: false, index: 1, code: 'NO_CAPSULE_LEFT' });
     expect(validateBattle([planCmd, { tick: 30, capsule: 'RAGE', x: 5, y: 5 }], FLEET, { RAGE: 1 })).toEqual({ ok: true });
+  });
+  it('a battle holds a bounded number of commands, and an order names each ship once (R2 S1)', () => {
+    expect(validateBattle([planCmd, { tick: 30, ships: [0, 0], building: 'ch' }], FLEET, {})).toMatchObject({ ok: false, index: 1, code: 'BAD_ORDER' });
+    const many = Array.from({ length: MAX_BATTLE_COMMANDS }, (_, k) => ({ tick: k, ships: [0], building: 'ch' }));
+    expect(validateBattle([planCmd, ...many], FLEET, {})).toEqual({ ok: true });
+    expect(validateBattle([planCmd, ...many, { tick: MAX_BATTLE_COMMANDS, ships: [0], building: 'ch' }], FLEET, {}))
+      .toMatchObject({ ok: false, index: MAX_BATTLE_COMMANDS + 1, code: 'TOO_MANY' });
   });
   it('runs the same battle the live screen runs', () => {
     const live = createBattle({ ...input, plan: plan(FLEET) });

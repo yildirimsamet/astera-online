@@ -215,7 +215,7 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
     if (!s || !plan) return;
     setPhase('COMMITTING');
     api.v2CommitRaid(raid.id, plan).then((battle) => {
-      beginBattle(s, { seed: battle.seed, layout: battle.base.layout, garrisons: battle.base.garrisons, formation: battle.base.formation, loot: battle.base.loot, ...(battle.base.hold ? { hold: battle.base.hold } : {}), silenced: battle.base.silenced, ...(battle.base.boosts ? { boosts: battle.base.boosts } : {}) });
+      beginBattle(s, { seed: battle.seed, layout: battle.base.layout, garrisons: battle.base.garrisons, formation: battle.base.formation, loot: battle.base.loot, ...(battle.base.hold ? { hold: battle.base.hold } : {}), silenced: battle.base.silenced, ...(battle.base.boosts ? { boosts: battle.base.boosts } : {}), startedAt: Date.now() });
       setFocus(overField(s.side, MEYDAN.depth / 2));
       setStage({ id: 1, text: t('base2.battle.field') });
       playSound('launch');

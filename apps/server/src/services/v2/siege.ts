@@ -23,6 +23,7 @@ import { resolveRaid } from './resolve.js';
 const TICK_MS = 1000 / 30;
 /** Commands may run this far ahead of the server's clock (network and frame jitter). */
 const SLACK_TICKS = 60;
+const LATE_TICKS = 150;
 const TTL_MS = 225_000;
 
 type Hold = Record<'ALLOY' | 'CRYSTAL' | 'DEUTERIUM', number>;
@@ -78,23 +79,31 @@ export async function scoutRaid(db: Db, accountId: string, raidId: string, clock
   });
 }
 
-/** New commands (the plan, orders, capsules) checked against the clock, the fleet and the carried capsules. */
-function addCommands(raid: RaidRow, next: readonly BattleCommand[], elapsedTicks: number): BattleCommand[] {
-  const late = next.findIndex((d) => d.tick > elapsedTicks + SLACK_TICKS);
-  if (late >= 0) throw badCommands(late, 'FUTURE');
+/**
+ * New commands (the plan, orders, capsules) checked against the clock, the fleet and the carried capsules. None ahead of
+ * the clock, and none older than the last word heard from the commander (R2 S2: the client sends what it has every
+ * 2 s, so an older one would rewrite the battle with hindsight); `LATE_TICKS` covers a slow line.
+ */
+function addCommands(raid: RaidRow, next: readonly BattleCommand[], elapsedTicks: number, heardTicks: number): BattleCommand[] {
+  const ahead = next.findIndex((d) => d.tick > elapsedTicks + SLACK_TICKS);
+  if (ahead >= 0) throw badCommands(ahead, 'FUTURE');
+  const late = next.findIndex((d) => d.tick < heardTicks - LATE_TICKS);
+  if (late >= 0) throw badCommands(late, 'LATE');
   const all = [...raid.commands, ...next];
   const checked = validateBattle(all, raid.fleet, raid.capsules ?? {});
   if (!checked.ok) throw badCommands(Math.max(0, checked.index - raid.commands.length), checked.code);
   return all;
 }
 const elapsed = (raid: RaidRow, now: Date): number => Math.floor((now.getTime() - (raid.committedAt ?? now).getTime()) / TICK_MS);
+/** The battle's tick when the commander was last heard (a checkpoint, the commit). */
+const heard = (raid: RaidRow): number => (raid.lastHeartbeatAt ? elapsed(raid, raid.lastHeartbeatAt) : 0);
 
 export async function commitRaid(db: Db, accountId: string, raidId: string, plan: BattlePlan, clock: Clock): Promise<BattleView> {
   return db.transaction(async (tx) => {
     const now = clock.now();
     const { raid, atk, target } = await lockMine(tx, accountId, raidId, now);
     if (raid.status !== 'SCOUTING' || !raid.snapshot) throw new GameError('NOT_SCOUTING', 'Scout the base first', 409);
-    const commands = addCommands(raid, [{ tick: 0, side: plan.side, places: plan.places }], 0);
+    const commands = addCommands(raid, [{ tick: 0, side: plan.side, places: plan.places }], 0, 0);
     if (target.kind === 'PLAYER' && atk.shieldUntil) {
       await tx.update(v2Bases).set({ shieldUntil: new Date(shieldAfterOwnAttack(atk.shieldUntil.getTime(), now.getTime(), 0)) })
         .where(eq(v2Bases.accountId, accountId));
@@ -111,7 +120,7 @@ export async function checkpointRaid(db: Db, accountId: string, raidId: string, 
     const now = clock.now();
     const { raid } = await lockMine(tx, accountId, raidId, now);
     if (raid.status !== 'ACTIVE') throw new GameError('NOT_ACTIVE', 'This battle is over', 409);
-    const commands = addCommands(raid, next, elapsed(raid, now));
+    const commands = addCommands(raid, next, elapsed(raid, now), heard(raid));
     await tx.update(v2Raids).set({ commands, lastHeartbeatAt: now }).where(eq(v2Raids.id, raid.id));
     return raidView(tx, raid.id, accountId);
   });
@@ -124,7 +133,7 @@ export async function finishRaid(db: Db, accountId: string, raidId: string, inpu
     const { raid } = locked;
     if (raid.status !== 'ACTIVE') throw new GameError('NOT_ACTIVE', 'This battle is over', 409);
     const clockTicks = elapsed(raid, now);
-    const commands = addCommands(raid, input.commands, clockTicks);
+    const commands = addCommands(raid, input.commands, clockTicks, heard(raid));
     const last = commands.reduce((m, c) => Math.max(m, c.tick), 0);
     if (input.endTick !== undefined && (input.endTick < last || input.endTick > clockTicks + SLACK_TICKS)) {
       throw new GameError('BAD_END', 'The battle cannot end at that moment', 409);

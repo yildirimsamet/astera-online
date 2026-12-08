@@ -302,9 +302,13 @@ export type BattleCommand = PlanCommand | OrderCommand | CapsuleDrop;
 export const isPlanCommand = (c: BattleCommand): c is PlanCommand => 'side' in c;
 export const isOrderCommand = (c: BattleCommand): c is OrderCommand => 'building' in c;
 export const isCapsuleCommand = (c: BattleCommand): c is CapsuleDrop => 'capsule' in c;
-export type BattleRefusal = 'NO_PLAN' | 'BAD_PLAN' | 'BAD_ORDER' | 'OUT_OF_ORDER' | CapsuleDropRefusal;
+export type BattleRefusal = 'NO_PLAN' | 'BAD_PLAN' | 'BAD_ORDER' | 'OUT_OF_ORDER' | 'TOO_MANY' | CapsuleDropRefusal;
 
-/** One plan first; then orders (known fleet places, one at least) and capsules (within what was brought), in time order. */
+/** Orders and capsules one battle may hold (R2 S1): far above a player's three minutes, far below a flood. */
+export const MAX_BATTLE_COMMANDS = 600;
+
+
+/** One plan first; then orders (known fleet places, each once, one at least) and capsules (within what was brought), in time order, at most `MAX_BATTLE_COMMANDS`. */
 export function validateBattle(cmds: readonly BattleCommand[], fleet: readonly FleetShip[], brought: CapsuleCounts):
   { ok: true } | { ok: false; index: number; code: BattleRefusal } {
   const first = cmds[0];
@@ -314,12 +318,15 @@ export function validateBattle(cmds: readonly BattleCommand[], fleet: readonly F
   let last = 0;
   for (let index = 1; index < cmds.length; index++) {
     const c = cmds[index]!;
+    if (index > MAX_BATTLE_COMMANDS) return { ok: false, index, code: 'TOO_MANY' };
     if (isPlanCommand(c)) return { ok: false, index, code: 'BAD_PLAN' };
     if (!Number.isInteger(c.tick) || c.tick < 0 || c.tick >= SIEGE.maxTicks) return { ok: false, index, code: 'BAD_TICK' };
     if (c.tick < last) return { ok: false, index, code: 'OUT_OF_ORDER' };
     last = c.tick;
     if (isOrderCommand(c)) {
-      if (c.ships.length === 0 || c.ships.some((k) => !Number.isInteger(k) || k < 0 || k >= fleet.length)) return { ok: false, index, code: 'BAD_ORDER' };
+      if (c.ships.length === 0 || c.ships.some((k) => !Number.isInteger(k) || k < 0 || k >= fleet.length) || new Set(c.ships).size !== c.ships.length) {
+        return { ok: false, index, code: 'BAD_ORDER' };
+      }
       continue;
     }
     if (!onBattleGround(first.side, c.x, c.y)) return { ok: false, index, code: 'BAD_POSITION' };

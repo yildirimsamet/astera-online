@@ -55,6 +55,11 @@ export interface LiveRaid {
   silenced: boolean;
   /** Elapsed time not yet turned into ticks, in ms × 30. */
   carry: number;
+  /**
+   * A live battle's start on this device's clock (ms): the battle keeps to the wall clock, so time lost in a hitch or
+   * a hidden tab is caught up and the orders sent carry the server's own time (R2 S2). Null: stepped by the frame only.
+   */
+  startedAt: number | null;
   /** Where each ship stood before the last step, in base tiles, so the picture can run a step behind and blend. */
   before: Map<number, { x: number; y: number }>;
   /** What happened on the field since the picture last took it (`takeFieldEvents`). */
@@ -78,7 +83,7 @@ export function scoutSession(input: {
     raidId: input.raidId, phase: 'SCOUT', step: 'SIDE', formFrom: 0, asking: false, layout: input.layout, fleet, capsules: { ...input.capsules },
     side: 'S', formation: 'STANDARD', places: fleet.map(() => null),
     battle: null, siege: null, commands: [], sent: 0, chosen: [], chosenType: null, selectedCapsule: null,
-    carry: 0, before: new Map(), fieldEvents: [], offer: input.offer ?? null, loot: null, hold: input.hold ?? null, silenced: input.silenced ?? false,
+    carry: 0, startedAt: null, before: new Map(), fieldEvents: [], offer: input.offer ?? null, loot: null, hold: input.hold ?? null, silenced: input.silenced ?? false,
   };
 }
 
@@ -247,9 +252,10 @@ export function commitRefused(s: LiveRaid): void {
 /** The server's answer to the commit: the whole base, the home fleet, its formation and the seed; the battle starts. */
 export function beginBattle(s: LiveRaid, battle: {
   seed: number; layout: SiegeLayoutItem[]; garrisons: { buildingId: string; ships: FleetShip[] }[]; formation: Formation;
-  loot?: LootTable; hold?: Record<StoredResource, number>; silenced?: boolean; boosts?: SiegeBoosts;
+  loot?: LootTable; hold?: Record<StoredResource, number>; silenced?: boolean; boosts?: SiegeBoosts; startedAt?: number;
 }): void {
   s.silenced = battle.silenced ?? false;
+  s.startedAt = battle.startedAt ?? null;
   if (battle.hold) s.hold = battle.hold;
   s.loot = battle.loot ?? null;
   s.layout = battle.layout;
@@ -412,20 +418,31 @@ export function shipsAt(b: BattleState): Map<number, { x: number; y: number }> {
   return out;
 }
 
-/** Run the battle for `ms` of real time; returns the ticks stepped. */
-export function advanceLive(s: LiveRaid, ms: number): number {
+/** More than this far behind the clock, the steps are caught up without their effects (they are long gone). */
+const QUIET_BEHIND = 2 * 30 * 1000;
+
+/**
+ * Run the battle for `ms` of real time; returns the ticks stepped. A live battle with a start keeps to the wall clock
+ * (`now`) instead: what it is behind is caught up a second per call, and only the last two seconds show their effects.
+ * The field's effects are taken only from the ticks that ran the field (R2 F2: its last ones stay on it afterwards).
+ */
+export function advanceLive(s: LiveRaid, ms: number, now = Date.now()): number {
   const b = s.battle;
   if (s.phase !== 'LIVE' || !b) return 0;
-  s.carry += ms * 30;
+  const clocked = s.startedAt !== null;
+  s.carry = clocked ? (now - (s.startedAt ?? now)) * 30 - b.tick * 1000 : s.carry + ms * 30;
+  const quiet = s.carry > QUIET_BEHIND;
   let steps = 0;
   while (s.carry >= 1000 && steps < MAX_STEPS_PER_CALL && !ended(b)) {
     s.before = shipsAt(b);
+    const onField = b.phase === 'FIELD', was = b.tick;
     stepBattle(b);
-    if (b.field.events.length > 0) s.fieldEvents.push(...b.field.events);
-    s.carry -= 1000;
+    if (onField && !quiet && b.field.events.length > 0) s.fieldEvents.push(...b.field.events);
+    // On the clock, a step that moved no tick (a phase changing hands) owes nothing.
+    s.carry -= clocked ? (b.tick - was) * 1000 : 1000;
     steps++;
   }
-  if (steps === MAX_STEPS_PER_CALL) s.carry = 0;
+  if (steps === MAX_STEPS_PER_CALL && !clocked) s.carry = 0;
   return steps;
 }
 

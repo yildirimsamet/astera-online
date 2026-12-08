@@ -179,6 +179,17 @@ describe('v2 live raid: scout, commit, finish, resolve', () => {
     expect(landed.doc.econ.resources.ALLOY).toBe(Math.min(cap.ALLOY, before.atk.doc.econ.resources.ALLOY + out.result.loot.ALLOY));
   });
 
+  it('nothing older than the last word heard (5 s of slack) is taken: no rewriting the battle with hindsight (R2 S2)', async () => {
+    await post(atk, 'scout');
+    await commit();
+    t.later(14 * SEC);
+    expect((await post(atk, 'checkpoint', { commands: [] })).statusCode).toBe(200);
+    const late = [{ tick: 200, ships: [5], building: 'cc' }];
+    expect((await post(atk, 'checkpoint', { commands: late })).json()).toMatchObject({ error: 'BAD_COMMANDS', params: { code: 'LATE' } });
+    expect((await post(atk, 'finish', { commands: late })).json()).toMatchObject({ error: 'BAD_COMMANDS', params: { code: 'LATE' } });
+    expect((await post(atk, 'checkpoint', { commands: [{ tick: 280, ships: [5], building: 'cc' }] })).statusCode, 'within the slack').toBe(200);
+  });
+
   it('a commander who vanishes mid-battle is resolved 30 s after the last word, by the worker', async () => {
     await post(atk, 'scout');
     await commit();
@@ -339,7 +350,7 @@ describe('v2 live raid: scout, commit, finish, resolve', () => {
       expect((await t.view(def)).trophies, 'no trophies for a fight that never was').toBe(before.def.trophies);
       const home = (await homeward())!;
       expect(home.fuelPaid, 'the return fuel is never given back (owner 2026-12-08)').toBe(0);
-      expect(home.loot.deuterium).toBe(out.result.loot.DEUTERIUM);
+      expect(home.loot?.deuterium ?? 0, 'nothing but the loot rides home').toBe(out.result.loot.DEUTERIUM);
 
       const upset = { error: 'FLEET_UPSET', params: { until: new Date(quitAt + EARLY_QUIT.upsetMs).toISOString() } };
       expect((await launchAt(third)).json()).toMatchObject(upset);

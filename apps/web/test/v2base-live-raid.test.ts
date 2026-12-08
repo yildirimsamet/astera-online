@@ -6,7 +6,7 @@ import {
 import { battleViewSchema, scoutViewSchema } from '../src/api/v2Schemas.js';
 import {
   advanceLive, beginBattle, cancelSide, capsuleTrayOf, checkpointFailed, chooseFormation, chooseShips, chooseSide, confirmSide, scoutLeft, chooseType, commitPlan, commitRefused, drawnAt, endBattle,
-  fleetTray, moveChosen, moveShip, orderAt, placeAt, quitsEarly, scoutSession, scoutTray, selectCapsule, takeOutbox, tapShip, throwAt, type LiveRaid,
+  fleetTray, moveChosen, moveShip, orderAt, placeAt, quitsEarly, scoutSession, takeFieldEvents, scoutTray, selectCapsule, takeOutbox, tapShip, throwAt, type LiveRaid,
 } from '../src/v2base/liveRaid.js';
 
 /**
@@ -274,6 +274,31 @@ describe('v2 live raid: the battle', () => {
     expect(checkpointFailed(s, sent, 'NOT_ACTIVE')).toBe('SETTLED');
     expect(takeOutbox(s)).toEqual([]);
     expect(checkpointFailed(s, [], 'BAD_COMMANDS')).toBe('PLAY_OUT');
+  });
+  it('a live battle keeps to the wall clock: time lost in a hitch or a hidden tab is caught up, without its effects', () => {
+    const s = scouted();
+    commitPlan(s);
+    beginBattle(s, { seed: 11, layout, garrisons: [], formation: 'STANDARD', startedAt: 50_000 });
+    advanceLive(s, 16, 50_000 + 1000);
+    advanceLive(s, 16, 50_000 + 1000);
+    expect(s.battle!.tick, 'a second in: 30 ticks, whatever the frames were').toBe(30);
+    takeFieldEvents(s);
+    for (let i = 0; i < 40; i++) advanceLive(s, 16, 50_000 + 21_000);
+    expect(s.battle!.tick, '20 s away, caught up').toBe(630);
+    expect(takeFieldEvents(s), 'the time away is not replayed as effects').toEqual([]);
+    advanceLive(s, 16, 50_000 + 21_100);
+    expect(s.battle!.tick).toBe(633);
+  });
+  it('the field\'s effects are taken once: none again after the field is over (R2 F2)', () => {
+    const s = scouted();
+    commitPlan(s);
+    battle(s, [{ buildingId: 'fh1', ships: sampleShips('SWARM', 1, 1) }]);
+    until(s, (x) => x.battle!.phase !== 'FIELD');
+    expect(s.battle!.field.events.length, 'the field ended on a fight').toBeGreaterThan(0);
+    expect(s.battle!.finished, 'the fleet goes on to the siege').toBe(false);
+    takeFieldEvents(s);
+    for (let i = 0; i < 30; i++) advanceLive(s, 1000 / 30);
+    expect(takeFieldEvents(s)).toEqual([]);
   });
   it('every side gives the same kind of battle', () => {
     for (const side of BASE_SIDES) {
