@@ -18,7 +18,7 @@ import { SiegeFx, type FxHandle } from './SiegeFx.js';
 import { CapsuleZones } from './CapsuleZones.js';
 import { LANDING_S, motesOf, statusMotes, shakeOf, SHIP_H, type Place } from './siegeFx.js';
 import { barShown, bobOf, cruiseHeight, easeHeight, inTransit, shipLook } from './shipLook.js';
-import { battleSprites, chosenRings, fieldMarks, fieldMoments, fieldYaw, frameStage, targetMarks, tauntRings } from './battleView.js';
+import { battleSprites, chosenRings, fieldMarks, fieldMoments, fieldYaw, frameStage, lineUpYaw, targetMarks, tauntRings } from './battleView.js';
 import { BattleMarks, type BattleMarksHandle } from './BattleMarks.js';
 import { FieldFrames } from './FieldFrames.js';
 import { TauntRings, type TauntRingsHandle } from './TauntRings.js';
@@ -196,7 +196,7 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame }: {
         if (u.alive && at) headings.face(u.idx, at.x, at.y, fieldYaw(battle, u), delta * speed);
       }
     } else if (siege && battle) headings.observe(siege, delta * speed, (idx) => drawnPos.get(idx));
-    else for (const u of units) headings.face(u.idx, u.x, u.y, attackerYaw(live.side), 1);
+    else for (const u of units) headings.face(u.idx, u.x, u.y, lineUpYaw(live.side, u.team), 1);
     const drawn = landings.over(units, delta * speed).map((u) => ({ ...u, ...(drawnPos.get(u.idx) ?? {}), h: (flight.current.get(u.idx)?.h ?? SHIP_H) + bobOf(u.idx, clock.elapsedTime) }));
     fx.current?.step(delta * speed, statusMotes(drawn.filter((u) => !u.faded).map((u) => ({ ...u, jammed: u.jammed === true })), clock.elapsedTime));
     exhaust.current?.draw(drawn, headings, clock.elapsedTime, delta);
@@ -296,10 +296,6 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame }: {
 }
 
 /** How each ship comes down when dropped (the battle has it on the ground at once). */
-/** Before the battle the fleet faces the base from its field. */
-function attackerYaw(side: LiveRaid['side']): number {
-  return side === 'S' ? Math.PI : side === 'N' ? 0 : side === 'E' ? -Math.PI / 2 : Math.PI / 2;
-}
 
 class Landings {
   private age = new Map<number, number>();

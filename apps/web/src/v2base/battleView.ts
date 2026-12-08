@@ -90,6 +90,15 @@ function frontOf(b: BattleState, u: FieldShip): { x: number; y: number } {
 /** The ground angle a ring turns to so its +x points from `a` to `b` (three.js turns about +y: x to −z). */
 const ringYaw = (a: { x: number; y: number }, b: { x: number; y: number }): number => Math.atan2(-(b.y - a.y), b.x - a.x);
 
+/**
+ * Before the battle the two fleets face each other (owner 2026-12-08: the foe stood with its back to us): ours faces
+ * the base from its field, theirs the other way, at us. The screen's yaw as in `fieldYaw`.
+ */
+export function lineUpYaw(side: BaseSide, team: 'ATTACK' | 'DEFENSE'): number {
+  const toBase = side === 'S' ? Math.PI : side === 'N' ? 0 : side === 'E' ? -Math.PI / 2 : Math.PI / 2;
+  return team === 'ATTACK' ? toBase : toBase + Math.PI;
+}
+
 /** The screen's yaw (atan2 of base x, base y) of the way a field ship's nose points. */
 export function fieldYaw(b: BattleState, u: Pick<FieldShip, 'x' | 'y' | 'face'>): number {
   const a = fieldToWorld(b.side, u.x, u.y);

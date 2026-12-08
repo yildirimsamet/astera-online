@@ -21,7 +21,7 @@ export const BASE_SIDES = ['N', 'E', 'S', 'W'] as const satisfies readonly BaseS
 /** How far off the base's edge the field begins. */
 export const FIELD_GAP = 4;
 /** The advance on the base: tiles a second, so the eye follows it (owner 2026-12-06), and its shortest and longest. */
-export const ENTRY = { speed: 8, minTicks: 30, maxTicks: 210 } as const;
+export const ENTRY = { speed: 8, minTicks: 30, maxTicks: 300 } as const;
 
 export interface BattlePlan { side: BaseSide; places: readonly FieldPlace[] }
 /** Fleet ships (by their place in the fleet) told to strike a building (its layout id) from `tick` on. */
@@ -174,8 +174,9 @@ export function validatePlan(plan: BattlePlan, fleet: readonly FleetShip[]): Pla
  * v2.3: ships fly straight along their paths (2026-12-05). v3.0: the field, then the siege (meydan plan 2026-12-06).
  * v3.1: the field's own numbers, aimed and flying shots, ship sizes close together, least reach (2026-12-07).
  * v3.2: R2 F1–F10 and S3: one-step field, lances through barriers, the line-up rule on the server (2026-12-08).
+ * v3.3: each side's deploy strip half again as deep (18 → 27, field 46 → 64), the advance up to 10 s (owner 2026-12-08).
  */
-export const BATTLE_ENGINE = 'v3.2';
+export const BATTLE_ENGINE = 'v3.3';
 
 export interface BattleInput {
   layout: readonly SiegeLayoutItem[]; seed: number; fleet: readonly FleetShip[]; plan: BattlePlan;

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MEYDAN, TAUNT_RADIUS, fieldToWorld, queueBattleCapsules, sampleKm5Base, sampleShips, type FleetShip } from '@astera/rules/siege2d';
 import { ISO, tacticalPose } from '../src/v2base/cameraView.js';
-import { FOLLOW_STEP, MARK, askFocus, scoreShown, battleForce, fieldFollow, fieldFrame, raidPose, battleSprites, chosenRings, fieldMarks, fieldMoments, fieldYaw, battleZones, fieldFrames, homeMiddle, targetMarks, tauntRings } from '../src/v2base/battleView.js';
+import { FOLLOW_STEP, MARK, askFocus, lineUpYaw, scoreShown, battleForce, fieldFollow, fieldFrame, raidPose, battleSprites, chosenRings, fieldMarks, fieldMoments, fieldYaw, battleZones, fieldFrames, homeMiddle, targetMarks, tauntRings } from '../src/v2base/battleView.js';
 import { advanceLive, beginBattle, cancelSide, chooseSide, chooseType, commitPlan, confirmSide, orderAt, placeAt, scoutSession, takeFieldEvents, tapShip, type LiveRaid } from '../src/v2base/liveRaid.js';
 import { FIELD, FIELD_REACH, lineUpZoom, viewHalf, zoomRange } from '../src/v2base/terrain.js';
 
@@ -488,5 +488,19 @@ describe('v2 battle view: the siege score waits for the siege', () => {
     while (s.battle!.phase === 'FIELD') advanceLive(s, 1000);
     expect(scoreShown(s)).toBe(true);
     expect(scoreShown(scouted())).toBe(false);
+  });
+});
+
+/** Owner 2026-12-08: "savaş alanı seçtiğimde düşman filo ters duruyor, bana doğru dönük değil, arkası dönük". */
+describe('v2 battle view: the two fleets face each other before the battle', () => {
+  it('ours faces the base from its field; theirs faces us, away from the base', () => {
+    for (const side of ['N', 'E', 'S', 'W'] as const) {
+      const field = fieldToWorld(side, MEYDAN.width / 2, MEYDAN.depth / 2);
+      const toBase = { x: FIELD - field.x, y: FIELD - field.y };
+      const nose = (team: 'ATTACK' | 'DEFENSE') => { const yaw = lineUpYaw(side, team); return { x: Math.sin(yaw), y: Math.cos(yaw) }; };
+      const ours = nose('ATTACK'), theirs = nose('DEFENSE');
+      expect(ours.x * toBase.x + ours.y * toBase.y, side).toBeGreaterThan(0);
+      expect(theirs.x * toBase.x + theirs.y * toBase.y, side).toBeLessThan(0);
+    }
   });
 });

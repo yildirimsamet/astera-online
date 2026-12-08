@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { SHIP_SIZE, SHIP_TYPES } from '@astera/rules/base2d';
+import { SHIP_SIZE, SHIP_TYPES, type ShipType } from '@astera/rules/base2d';
 import { createSiege, deployShip, type SiegeUnit } from '@astera/rules/siege2d';
-import { AT_WALL, HIGH, HULL_METAL, LOW, MARK_PX, TEAM_MARK, TRANSIT_LIFT, alongHull, barShown, bobOf, cruiseHeight, easeHeight, flashOf, groundShadow, hullTint, inTransit, layerOf, markHeight, outlineOf, shipLook } from '../src/v2base/shipLook.js';
+import { AT_WALL, HIGH, HULL_COLOR, HULL_METAL, LOW, MARK_PX, OUTLINE_PX, TEAM_MARK, TRANSIT_LIFT, alongHull, barShown, bobOf, cruiseHeight, easeHeight, flashOf, groundShadow, hullTint, inTransit, layerOf, markHeight, outlineOf, shipLook } from '../src/v2base/shipLook.js';
 
 /**
  * A BATTLE YOU CAN READ (owner 2026-12-05). One place for how big a ship looks, how high it flies, where its nose
@@ -123,20 +123,50 @@ describe('ships in transit fly on their own layer (owner 2026-12-06, plan §3)',
  * I want the outer border, a silhouette, black"; "a small blue / red mark on top says whose"; "not white: shiny
  * titanium metal". The team moves from the paint to a small mark; the type keeps its own paint.
  */
-describe('v2 ships: type by paint, team by a mark, a black border', () => {
+describe('v2 ships: type by its own colour, team by a mark, a border in the hull\'s colour', () => {
   it('a hull keeps its own paint on either side; a hit flashes it brighter', () => {
     expect(hullTint('ATTACK', 0).getHex()).toBe(hullTint('DEFENSE', 0).getHex());
     expect(hullTint('ATTACK', 0).getHex()).toBe(0xffffff);
     expect(hullTint('DEFENSE', 1).r).toBeGreaterThan(1.5);
   });
 
-  it('the border is black; a ship in stealth is only a beating border in its side\'s colour', () => {
-    expect(outlineOf('ATTACK', false, 3).getHex()).toBe(0x000000);
-    expect(outlineOf('DEFENSE', false, 3).getHex()).toBe(0x000000);
-    const own = outlineOf('ATTACK', true, 0.1), foe = outlineOf('DEFENSE', true, 0.1);
+  it('each hull wears the colour of its own texture, and its border is that colour a tone lighter', () => {
+    for (const ship of SHIP_TYPES) {
+      const own = new THREE.Color(HULL_COLOR[ship]);
+      const border = outlineOf(ship, 'ATTACK', false, 3);
+      const a = own.getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace), b = border.getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace);
+      expect(b.l).toBeGreaterThan(a.l + 0.08);
+      expect(b.l).toBeLessThan(a.l + 0.3);
+      // The same colour: the same hue (a grey hull keeps a grey border).
+      if (a.s > 0.15) expect(Math.min(Math.abs(a.h - b.h), 1 - Math.abs(a.h - b.h))).toBeLessThan(0.02);
+      // Whose ship is said by the mark, not the border.
+      expect(outlineOf(ship, 'DEFENSE', false, 3).getHex()).toBe(border.getHex());
+    }
+    // From the textures (owner: "texture'ı kırmızı olan geminin rengi kırmızı"): red Pike, purple Paladin, green Talon, orange Viper.
+    const hue = (ship: ShipType) => new THREE.Color(HULL_COLOR[ship]).getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace).h * 360;
+    expect(Math.min(hue('ASSASSIN'), 360 - hue('ASSASSIN'))).toBeLessThan(15);
+    expect(hue('GUARDIAN')).toBeGreaterThan(260);
+    expect(hue('GUARDIAN')).toBeLessThan(300);
+    expect(hue('SNIPER')).toBeGreaterThan(90);
+    expect(hue('SNIPER')).toBeLessThan(150);
+    expect(hue('BOMBER')).toBeGreaterThan(15);
+    expect(hue('BOMBER')).toBeLessThan(40);
+  });
+
+  it('no two hulls wear the same colour', () => {
+    const seen = new Set(SHIP_TYPES.map((s) => HULL_COLOR[s]));
+    expect(seen.size).toBe(SHIP_TYPES.length);
+  });
+
+  it('the border is a quarter thinner than before (1.4 px)', () => {
+    expect(OUTLINE_PX).toBeCloseTo(1.05, 5);
+  });
+
+  it('a ship in stealth is only a beating border in its side\'s colour', () => {
+    const own = outlineOf('SWARM', 'ATTACK', true, 0.1), foe = outlineOf('SWARM', 'DEFENSE', true, 0.1);
     expect(own.b).toBeGreaterThan(own.r);
     expect(foe.r).toBeGreaterThan(foe.b);
-    expect(outlineOf('ATTACK', true, 0.1).getHex()).not.toBe(outlineOf('ATTACK', true, 0.4).getHex());
+    expect(outlineOf('SWARM', 'ATTACK', true, 0.1).getHex()).not.toBe(outlineOf('SWARM', 'ATTACK', true, 0.4).getHex());
   });
 
   it('each side has a mark of its own colour, small, just over the hull', () => {

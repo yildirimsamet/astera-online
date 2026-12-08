@@ -43,7 +43,7 @@ export function groundShadow(ship: ShipType, h: number): { width: number; length
 
 /**
  * A SHIP'S LOOK IN A FIGHT (owner 2026-12-08 night): the type reads from the hull's own paint, the side from a small
- * mark over it, the shape from a black border round its silhouette; the metal is bare titanium catching the sky, not
+ * mark over it, the shape from a border in its own colour round its silhouette; the metal is bare titanium catching the sky, not
  * paint lit white ("kontrastı sağlamak != zemini siyaha gemileri beyaza boyamak").
  */
 type Side = 'ATTACK' | 'DEFENSE';
@@ -57,8 +57,20 @@ export const TEAM_MARK = { ATTACK: '#4fb2ff', DEFENSE: '#ff4b3e' } as const sati
 export const MARK_PX = 5;
 /** Where the mark floats: just over the hull. */
 export const markHeight = (height: number, ship: ShipType): number => height + shipLook(ship) * 0.75 + 0.2;
-/** The border round a ship: black; in stealth only the border shows, beating in its side's colour. */
-export function outlineOf(team: Side, faded: boolean, seconds: number): THREE.Color {
-  if (!faded) return new THREE.Color(0, 0, 0);
-  return new THREE.Color(TEAM_MARK[team]).multiplyScalar(0.55 + 0.35 * Math.sin(seconds * 6));
+/**
+ * Each hull's own colour, read off its texture (owner 2026-12-08: "texture'ı kırmızı olan geminin rengi kırmızı"),
+ * lifted to a mid tone and spread where two textures share a hue, so no two types wear the same.
+ */
+export const HULL_COLOR = {
+  SWARM: '#2fa7b4', SNIPER: '#4fae3a', SHIELD: '#5f8aa6', BOMBER: '#b8662a', HUNTER: '#8a959c', REPAIR: '#c8a93a',
+  GUARDIAN: '#7b3fb0', ASSASSIN: '#c0392f', LANCER: '#8e2a40', VORTEX: '#9a82d0', EMP: '#3b74d0',
+} as const satisfies Record<ShipType, string>;
+/** The border round a ship, CSS pixels (owner 2026-12-08: a quarter thinner than 1.4). */
+export const OUTLINE_PX = 1.05;
+/** The border round a ship: its own colour a tone lighter, either side; in stealth only the border shows, beating in its side's colour. */
+export function outlineOf(ship: ShipType, team: Side, faded: boolean, seconds: number): THREE.Color {
+  if (faded) return new THREE.Color(TEAM_MARK[team]).multiplyScalar(0.55 + 0.35 * Math.sin(seconds * 6));
+  // A tone as the eye sees it: in sRGB, not in the renderer's linear working space.
+  const own = new THREE.Color(HULL_COLOR[ship]).getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace);
+  return new THREE.Color().setHSL(own.h, own.s, Math.min(0.85, own.l + 0.14), THREE.SRGBColorSpace);
 }

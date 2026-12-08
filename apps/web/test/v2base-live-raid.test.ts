@@ -258,7 +258,8 @@ describe('v2 live raid: the battle', () => {
     chooseSide(s, 'S');
     confirmSide(s);
     // Two rows of twelve Swarms a third and two thirds back: one thin row fits between them, not the twenty-four left.
-    for (let i = 0; i < 12; i++) { s.places[i] = { x: 2.2 + i * 3.9, y: 31.5 }; s.places[i + 12] = { x: 2.2 + i * 3.9, y: 40.5 }; }
+    const top = MEYDAN.depth - MEYDAN.deploy;
+    for (let i = 0; i < 12; i++) { s.places[i] = { x: 2.2 + i * 3.9, y: top + MEYDAN.deploy / 3 + 0.5 }; s.places[i + 12] = { x: 2.2 + i * 3.9, y: top + (MEYDAN.deploy * 2) / 3 - 0.5 }; }
     const plan = commitPlan(s)!;
     expect(validatePlan({ side: plan.side, places: plan.places }, fleet)).toBeNull();
   });

@@ -40,6 +40,11 @@ describe('formations', () => {
     expect(MEYDAN.deploy).toBeGreaterThanOrEqual(18);
     expect(MEYDAN.depth - 2 * MEYDAN.deploy).toBe(10);
   });
+  it('each side\'s strip is half again as deep as it was (18 → 27 tiles, owner 2026-12-08), the field only deeper, not wider', () => {
+    expect(MEYDAN.deploy).toBe(27);
+    expect(MEYDAN.depth).toBe(64);
+    expect(MEYDAN.width).toBe(48);
+  });
   it('places every ship of the fleet inside its own deploy zone, none on another', () => {
     for (const f of FORMATIONS) for (const team of ['ATTACK', 'DEFENSE'] as const) {
       const places = formationPlaces(MIXED, f, team);

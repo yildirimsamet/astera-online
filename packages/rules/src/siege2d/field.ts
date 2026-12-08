@@ -24,7 +24,7 @@ const span = (dx: number, dy: number): number => Math.sqrt(dx * dx + dy * dy);
  * (the base is behind it), the attacker at y = depth. Pure data, the same in every engine: no `Math.random`.
  */
 /** No time limit of its own but the battle's three minutes; from `chargeSeconds` on nobody keeps its distance (owner 2026-12-06). */
-export const MEYDAN = { width: 48, depth: 46, deploy: 18, maxSeconds: 180, chargeSeconds: 40, tickRate: 30 } as const;
+export const MEYDAN = { width: 48, depth: 64, deploy: 27, maxSeconds: 180, chargeSeconds: 40, tickRate: 30 } as const;
 const DT = 1 / MEYDAN.tickRate;
 export const FORMATIONS = ['STANDARD', 'PINCER', 'HOOK', 'FORTRESS'] as const;
 export type Formation = (typeof FORMATIONS)[number];

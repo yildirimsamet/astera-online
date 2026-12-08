@@ -10,12 +10,12 @@ import { DROP_FROM, MOST, type FleetHandle } from './Fleet.js';
 import { Banking, bakeHull, hullMatrix, smoothNormals } from './hullModel.js';
 import { KIT_SHIPS } from './kitModels.js';
 import { SHIP_H } from './siegeFx.js';
-import { HULL_METAL, MARK_PX, TEAM_MARK, bobOf, flashOf, hullTint, markHeight, outlineOf, shipLook } from './shipLook.js';
+import { HULL_METAL, MARK_PX, OUTLINE_PX, TEAM_MARK, bobOf, flashOf, hullTint, markHeight, outlineOf, shipLook } from './shipLook.js';
 import { meshopt } from './useKitMesh.js';
 
 /**
  * THE SHIPS AS THE GALAXY DRAWS THEM (S1, owner 2026-12-04; 2026-12-05: "galakside havada giderken göründükleri gibi
- * kaliteli ve agresif"): each hull its full 3D model, one instanced draw per hull and one for its black border, lit by the
+ * kaliteli ve agresif"): each hull its full 3D model, one instanced draw per hull and one for its border in its own colour, lit by the
  * base's sun and mirroring the galaxy's own sky as bare titanium. A ship turns smoothly, leans into its turns and bobs on its
  * engines. Its own paint says its type; a small mark over it says its side (owner 2026-12-08). A ship in stealth is only its
  * border, beating in its side's colour. A flying one is drawn over the painted base (its
@@ -24,8 +24,7 @@ import { meshopt } from './useKitMesh.js';
  */
 const HALF = GRID.size / 2;
 const FILES = SHIP_TYPES.map((s) => FLEET_V2_ASSET_MANIFEST[KIT_SHIPS[s]].model);
-/** The border round each ship, CSS pixels, and how far behind the hull it is pushed (× the ship's size) so it never shows inside its own silhouette. */
-const OUTLINE_PX = 1.4;
+/** How far behind the hull its border is pushed (× the ship's size), so it never shows inside its own silhouette. */
 const OUTLINE_BACK = 0.7;
 /** The rocket's rim (`rocketLook`): this many device pixels outside its hull, this bright (additive, as the galaxy's). */
 const RIM_PX = 1.0;
@@ -62,7 +61,7 @@ export const RIM_FRAGMENT = /* glsl */`
   void main() { gl_FragColor = vec4(vRim, ${RIM_ALPHA.toFixed(2)}); }`;
 
 /**
- * THE BLACK BORDER (owner 2026-12-08: "dış çeperine, border gibi, silüet gibi"; an inverted hull in the shader, no copy
+ * THE BORDER (owner 2026-12-08: "dış çeperine, border gibi, silüet gibi", in the hull's own colour a tone off; an inverted hull in the shader, no copy
  * of the geometry): the hull's back faces pushed out across the screen along its corner normals (`smoothNormals`) by
  * the same few pixels at every zoom, and back from the viewer by most of the ship's size, so the hull itself covers it
  * everywhere inside its silhouette and only the outer edge is drawn.
@@ -255,7 +254,7 @@ export function Hulls({ ref, lift = SHIP_H, scale = 1, largest = Infinity, neare
         hull.body.setMatrixAt(i, state.matrix);
         hull.rim.setMatrixAt(i, state.matrix);
         hull.body.setColorAt(i, hullTint(u.team, flash));
-        hull.rim.setColorAt(i, outlineOf(u.team, u.faded, seconds));
+        hull.rim.setColorAt(i, outlineOf(u.ship, u.team, u.faded, seconds));
         // In stealth only the border shows, beating; the hull itself is drawn too small to see, and carries no mark.
         if (u.faded) hull.body.setMatrixAt(i, state.matrix.makeScale(0, 0, 0));
         else if (flying && marked < built.marks.instanceMatrix.count) {
