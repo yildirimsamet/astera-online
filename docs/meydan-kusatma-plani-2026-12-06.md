@@ -469,3 +469,11 @@ alınıyor (`scoutRaid`: garnizon + formasyon).
 - Paralel: sonnet agent A2 kapsül ganimeti + klan bayrağı (ayrı dosyalar). R2 küçük görünüm/kural kusurları (§13.3 "küçük") V ve
   X dosyalarıyla çakışmadığında agent'a.
 - Araştırma ağacı kodundaki P2 (`HULL_PLATE` çökmesi) ve P3 o işin sahibine; birleşmeden önce kapanmalı.
+
+### 14.4 Durum (defter)
+- 2026-12-08 adım 1 bitti: Q `26b5b3fa` + `fe5dfb04` (erken teslim: kupa, 1 sa/4 sa yasak, yakıt iadesi yok; onay metni, galaksi
+  düğmesi, sonuç kartı; ara kayıt hatası teslim değil), S1/S2/F2 + duvar saati `ebf3bb07` (600 komut, tekrarlı gemi yok, son
+  duyulandan 5 sn eski komut `LATE`; canlı savaş duvar saatiyle adımlar, gizli sekme sessizce yetişir; meydan olayları bir kez).
+  Not: istemcinin duvar saati A'nın (yeniden bağlanma) temeli: yenilemede `startedAt = şimdi − sunucu geçen süre`.
+- Peer'ın commit edilmemiş `TARGET_UNDER_ATTACK` kuralı 3 sunucu testini kırmızı yapıyor (benim değil).
+
