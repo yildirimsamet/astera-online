@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SHIP_SIZE, type ShipType } from '../src/base2d/ships.js';
 import {
+  SCOUT_STEP_S, SCOUT_WINDOW_S,
   FIELD_ROLE, FORMATIONS, MEYDAN, bodyRadius, createField, fieldOutcome, formationPlaces, inDeployZone, stepField,
   type FieldState, type FleetShip, type Formation,
 } from '../src/siege2d/index.js';
@@ -34,6 +35,13 @@ function overlapShare(s: FieldState): number {
   }
   return deep / Math.max(1, alive.length);
 }
+
+describe('the scout before a battle', () => {
+  it('60 s to choose the field, 90 s to line up (owner 2026-12-09: "1 dk 30 sn"), 15 s grace: one window of 165 s', () => {
+    expect(SCOUT_STEP_S).toEqual({ SIDE: 60, FORM: 90 });
+    expect(SCOUT_WINDOW_S).toBe(165);
+  });
+});
 
 describe('formations', () => {
   it('the deploy strip is deep enough for a real formation, and the two fleets still start 10 tiles apart (owner 2026-12-07)', () => {

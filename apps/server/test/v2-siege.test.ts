@@ -112,9 +112,9 @@ describe('v2 live raid: scout, commit, finish, resolve', () => {
     expect((await post(atk, 'scout')).json()).toMatchObject({ error: 'NOT_IN_ORBIT' });
   });
 
-  it('a scout with no plan for 120 s (60 to choose the field, 45 to line up, 15 grace) turns the fleet home', async () => {
+  it('a scout with no plan for 165 s (60 to choose the field, 90 to line up, 15 grace; owner 2026-12-09) turns the fleet home', async () => {
     await post(atk, 'scout');
-    t.later(119 * SEC);
+    t.later(164 * SEC);
     expect((await atk.call('GET', '/api/v2/raids')).json()).toMatchObject([{ status: 'SCOUTING' }]);
     t.later(1 * SEC);
     expect((await atk.call('GET', '/api/v2/raids')).json()).toEqual([]);

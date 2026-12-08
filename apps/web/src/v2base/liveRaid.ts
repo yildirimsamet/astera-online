@@ -4,7 +4,7 @@ import {
 } from '@astera/rules/base2d';
 import { newTally, tallyField, type FieldTally } from './fieldStory.js';
 import {
-  SIEGE, battleResult, createBattle, fieldToWorld, formationPlaces, freeSpot as ruleFreeSpot, isCapsuleCommand, isPlanCommand,
+  SCOUT_STEP_S, SIEGE, battleResult, createBattle, fieldToWorld, formationPlaces, freeSpot as ruleFreeSpot, isCapsuleCommand, isPlanCommand,
   landPlaces, onBattleGround, orderShips, placeFits, placeRoom, queueBattleCapsules, stepBattle, surrenderBattle,
   type BaseSide, type BattleCommand, type BattleState, type CapsuleDrop, type FieldEvent, type FieldPlace, type FleetShip, type Formation,
   type OrderCommand, type PlanCommand, type SiegeLayoutItem, type SiegeState,
@@ -118,8 +118,6 @@ export function confirmSide(s: LiveRaid, ms = 0): void {
 }
 
 /** Each scout step's seconds (owner 2026-12-07): look at the base and choose the field, then line up by hand. */
-export const SCOUT_STEP_S = { SIDE: 60, FORM: 45 } as const;
-
 /** Whole seconds left of this step at `ms` of the scout's clock; `due` at zero (the next step comes by itself). */
 export function scoutLeft(s: LiveRaid, ms: number): { seconds: number; due: boolean } {
   const from = s.step === 'SIDE' ? 0 : s.formFrom;

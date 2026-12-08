@@ -25,6 +25,10 @@ const span = (dx: number, dy: number): number => Math.sqrt(dx * dx + dy * dy);
  */
 /** No time limit of its own but the battle's three minutes; from `chargeSeconds` on nobody keeps its distance (owner 2026-12-06). */
 export const MEYDAN = { width: 48, depth: 64, deploy: 27, maxSeconds: 180, chargeSeconds: 40, tickRate: 30 } as const;
+/** The scout before a battle, in seconds: to choose the field, then to line the fleet up by hand (owner 2026-12-09: 1:30). */
+export const SCOUT_STEP_S = { SIDE: 60, FORM: 90 } as const;
+/** The server's scout window: both steps and 15 s grace. Past it the fleet turns home unspent. */
+export const SCOUT_WINDOW_S = SCOUT_STEP_S.SIDE + SCOUT_STEP_S.FORM + 15;
 const DT = 1 / MEYDAN.tickRate;
 export const FORMATIONS = ['STANDARD', 'PINCER', 'HOOK', 'FORTRESS'] as const;
 export type Formation = (typeof FORMATIONS)[number];

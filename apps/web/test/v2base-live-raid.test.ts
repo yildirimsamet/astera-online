@@ -60,14 +60,15 @@ describe('v2 live raid: the plan (owner 2026-12-07: touch the field, then line t
     commitRefused(s);
     expect(s.step).toBe('FORM');
   });
-  it('each step has its time: 60 s to look and choose the field, then 45 s to line up; at zero the next step comes', () => {
+  it('each step has its time: 60 s to look and choose the field, then 90 s to line up (owner 2026-12-09); at zero the next step comes', () => {
     const s = scouted();
     expect(scoutLeft(s, 0)).toEqual({ seconds: 60, due: false });
     expect(scoutLeft(s, 59_400)).toEqual({ seconds: 1, due: false });
     expect(scoutLeft(s, 60_000)).toEqual({ seconds: 0, due: true });
     confirmSide(s, 12_000);
-    expect(scoutLeft(s, 12_000)).toEqual({ seconds: 45, due: false });
-    expect(scoutLeft(s, 57_000)).toEqual({ seconds: 0, due: true });
+    expect(scoutLeft(s, 12_000)).toEqual({ seconds: 90, due: false });
+    expect(scoutLeft(s, 101_400)).toEqual({ seconds: 1, due: false });
+    expect(scoutLeft(s, 102_000)).toEqual({ seconds: 0, due: true });
   });
   it('lining up, the first card is chosen; each tap puts one of its ships under the finger; a finished type passes the card on', () => {
     const s = lining();

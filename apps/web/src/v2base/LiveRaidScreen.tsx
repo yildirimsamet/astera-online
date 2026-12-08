@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { CapsuleType, ShipType, StoredResource } from '@astera/rules/base2d';
-import { MEYDAN, fieldToWorld, type BaseSide } from '@astera/rules/siege2d';
+import { MEYDAN, SCOUT_WINDOW_S, fieldToWorld, type BaseSide } from '@astera/rules/siege2d';
 import { ApiError } from '../api/client.js';
 import { useApi } from '../api/context.js';
 import { keys } from '../api/keys.js';
@@ -43,8 +43,6 @@ import type { Refusal } from './useBaseCommand.js';
  * go on the field or the base. Orders go to the server every 2 s; the end is the server's result.
  */
 type Phase = 'LOADING' | 'SCOUT' | 'COMMITTING' | 'LIVE' | 'SETTLING' | 'RESULT' | 'GONE';
-/** The server's scout window (60 s for the field, 45 for the line-up, 15 grace): past it the fleet has turned home. */
-const SCOUT_GRACE_S = 120;
 const CHECKPOINT_MS = 2000;
 const HEARTBEAT_MS = 10_000;
 
@@ -209,7 +207,7 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
     redraw();
   }, [redraw]);
   useEffect(() => {
-    if (phase !== 'SCOUT' || clock - scoutAt.current < SCOUT_GRACE_S * 1000) return;
+    if (phase !== 'SCOUT' || clock - scoutAt.current < SCOUT_WINDOW_S * 1000) return;
     setGone(t('base2.live.expired'));
     setPhase('GONE');
     refresh();

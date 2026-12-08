@@ -3,6 +3,7 @@ import { alias } from 'drizzle-orm/pg-core';
 import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, lte, ne, or, sql } from 'drizzle-orm';
 import type { NeutralTier } from '@astera/rules';
 import { ORBIT_MS, SHIP_TYPES, capsulesCount, type ArmyShip, type CapsuleCounts } from '@astera/rules/base2d';
+import { SCOUT_WINDOW_S } from '@astera/rules/siege2d';
 import type { Clock } from '../../clock.js';
 import type { Db, Queryable, Tx } from '../../db/client.js';
 import { accounts, missions, neutralPlanetState, planets, v2Bases, v2NeutralBases, v2Raids, type V2RaidResult, type V2RaidStatus } from '../../db/schema.js';
@@ -23,8 +24,8 @@ import { armyOf, readHome } from './world.js';
  */
 export type RaidRow = typeof v2Raids.$inferSelect;
 export type NeutralBaseRow = typeof v2NeutralBases.$inferSelect;
-/** Owner 2026-12-07: 60 s to look and choose the field, 45 s to line up by hand, 15 s grace, then the fleet turns home unspent. */
-export const SCOUT_MS = 120_000;
+/** The rules' scout window (60 s to choose the field, 90 to line up, 15 grace), then the fleet turns home unspent. */
+export const SCOUT_MS = SCOUT_WINDOW_S * 1000;
 /** Plan §4.3-5: a live battle is resolved 30 s after the attacker's last word, or 225 s after the first drop. */
 export const SILENCE_MS = 30_000;
 
