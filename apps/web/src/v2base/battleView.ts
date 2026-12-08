@@ -36,6 +36,9 @@ export function askFocus(live: LiveRaid, size: { width: number }): { x: number; 
   return { x: mid.x - FIELD, z: mid.y - FIELD, zoom: lineUpZoom(size.width) };
 }
 
+/** The siege's score (destroyed %, stars) is shown only once the siege runs (savaş kalbi §12 C14). */
+export const scoreShown = (live: LiveRaid): boolean => live.battle !== null && live.battle.phase !== 'FIELD';
+
 export function homeMiddle(live: LiveRaid): { x: number; y: number } | null {
   if (live.battle) return null;
   const home = battleSprites(live).filter((u) => u.team === 'DEFENSE');

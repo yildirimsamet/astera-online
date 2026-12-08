@@ -15,7 +15,7 @@ import { countdown } from '../lib/time.js';
 import { LoadingScreen } from '../shell/LoadingScreen.js';
 import { BaseScene } from './BaseScene.js';
 import { BattleHud, scoutHud } from './BattleHud.js';
-import { LOOK_DEEP, battleForce, fieldFollow, fieldFrame, raidPose, askFocus } from './battleView.js';
+import { LOOK_DEEP, battleForce, fieldFollow, fieldFrame, raidPose, askFocus, scoreShown } from './battleView.js';
 import type { SceneItem } from './baseView.js';
 import type { Focus } from './CameraRig.js';
 import { roomOf } from './hudModel.js';
@@ -301,7 +301,7 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
   }, [filled, t]);
   if (phase === 'LOADING') return <LoadingScreen caption={t('base2.live.scout')} />;
   const battle = s?.battle ?? null;
-  const score = siege && battle ? liveScore(siege) : null;
+  const score = siege && s && scoreShown(s) ? liveScore(siege) : null;
   const force = battle ? meter.observe(battleForce(battle)) : null;
   const carried = (amounts: Record<StoredResource, number>) => (hold ? { ALLOY: Math.min(amounts.ALLOY, hold.ALLOY), CRYSTAL: Math.min(amounts.CRYSTAL, hold.CRYSTAL), DEUTERIUM: Math.min(amounts.DEUTERIUM, hold.DEUTERIUM) } : amounts);
   const loot = !s || phase === 'RESULT' || phase === 'GONE' ? null : siege && battle && s.loot ? liveLoot(siege, s.loot, hold ?? undefined) : s.offer && carried(s.offer);

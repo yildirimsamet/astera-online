@@ -6,7 +6,7 @@ import { playSound } from '../lib/sound.js';
 import { countdown } from '../lib/time.js';
 import { BaseScene } from './BaseScene.js';
 import { BattleHud, scoutHud } from './BattleHud.js';
-import { LOOK_DEEP, battleForce, fieldFollow, fieldFrame, raidPose, askFocus } from './battleView.js';
+import { LOOK_DEEP, battleForce, fieldFollow, fieldFrame, raidPose, askFocus, scoreShown } from './battleView.js';
 import type { SceneItem } from './baseView.js';
 import type { Focus } from './CameraRig.js';
 import { cancelSide, capsuleTrayOf, chooseType, confirmSide, endBattle, fleetTray, selectCapsule, type LiveRaid } from './liveRaid.js';
@@ -84,7 +84,7 @@ export function PracticeRaidScreen({ session = practiceSession, start = practice
     playSound('launch');
     redraw();
   };
-  const score = siege && battle ? liveScore(siege) : null;
+  const score = siege && scoreShown(live) ? liveScore(siege) : null;
   const force = battle ? meter.observe(battleForce(battle)) : null;
   const scouting = live.phase === 'SCOUT';
   const scout = scouting ? scoutHud(live, t, {

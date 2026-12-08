@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MEYDAN, TAUNT_RADIUS, fieldToWorld, queueBattleCapsules, sampleKm5Base, sampleShips, type FleetShip } from '@astera/rules/siege2d';
 import { ISO, tacticalPose } from '../src/v2base/cameraView.js';
-import { FOLLOW_STEP, MARK, askFocus, battleForce, fieldFollow, fieldFrame, raidPose, battleSprites, chosenRings, fieldMarks, fieldMoments, fieldYaw, battleZones, fieldFrames, homeMiddle, targetMarks, tauntRings } from '../src/v2base/battleView.js';
+import { FOLLOW_STEP, MARK, askFocus, scoreShown, battleForce, fieldFollow, fieldFrame, raidPose, battleSprites, chosenRings, fieldMarks, fieldMoments, fieldYaw, battleZones, fieldFrames, homeMiddle, targetMarks, tauntRings } from '../src/v2base/battleView.js';
 import { advanceLive, beginBattle, cancelSide, chooseSide, chooseType, commitPlan, confirmSide, orderAt, placeAt, scoutSession, takeFieldEvents, tapShip, type LiveRaid } from '../src/v2base/liveRaid.js';
 import { FIELD, FIELD_REACH, lineUpZoom, viewHalf, zoomRange } from '../src/v2base/terrain.js';
 
@@ -477,5 +477,16 @@ describe('v2 battle view: a touched field is asked about up close', () => {
     expect(f.zoom).toBeGreaterThan(zoomRange(size.width, size.height, FIELD_REACH).min * 2.5);
     expect(f.zoom).toBeCloseTo(lineUpZoom(size.width), 6);
     expect(askFocus(scouted(), size)).toBeNull();
+  });
+});
+
+/** Savaş kalbi §12 C14: the base's "destroyed %" helps no choice while the fleets fight on the field. */
+describe('v2 battle view: the siege score waits for the siege', () => {
+  it('is hidden on the field and shown once the siege begins', () => {
+    const s = live('E');
+    expect(scoreShown(s)).toBe(false);
+    while (s.battle!.phase === 'FIELD') advanceLive(s, 1000);
+    expect(scoreShown(s)).toBe(true);
+    expect(scoreShown(scouted())).toBe(false);
   });
 });
