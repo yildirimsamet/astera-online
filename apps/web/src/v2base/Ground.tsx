@@ -20,23 +20,27 @@ export const FLAT = {
 } as const;
 
 const GROUND = '/assets/v2base/ground/';
-/** Metres one picture covers: the planet's surface and the built ground (owner's art, 20 m), the landing deck (4 plates of 4 m). */
-const SPAN = { wild: 20, build: 20, deck: 16 } as const;
+/**
+ * Metres one picture covers: the two dust plains (laid at different sizes and turns and mixed, so neither's repeat
+ * shows), the base's ground, the battle pad (6 × 6 marked slabs of 4 m, so they line up with the tiles).
+ */
+const SPAN = { wild: 41, wild2: 57, build: 24, deck: 24 } as const;
 /** The battle grade (savaş kalbi §10.4-1): grey this much, keep this much of the value. */
 const BATTLE_GRADE = { desaturate: 0.4, value: 0.62 } as const;
 
 /**
  * The land (savaş kalbi §12 Z2; owner 2026-12-08: the whole base goes 3D): three real materials laid by zone in one
  * draw, each with its normal map, so the ground reads the same from the isometric camera and from the battle's square-on
- * one. The planet's surface everywhere (a second, turned sample breaks its repeat), the built ground over the buildable
- * square (fading out over the outer ring), a steel landing deck on each battlefield with a dark lip at its edge.
- * VFX brief: what, a planet's dust and rock, a graded building site, bolted deck plates where fleets land; asset, the
+ * one. A calm dust plain everywhere (two pictures mixed so neither repeats), precast slabs over the buildable square, a
+ * steel landing deck on each battlefield, each pad with a dark lip at its edge. Detail is large on purpose: pebbles
+ * shimmered at phone zoom (owner 2026-12-08: "çamur gibi, karıncalı").
+ * VFX brief: what, a planet's wind-swept dust, a colony's poured pad, bolted deck plates where fleets land; asset, the
  * owner's generated ground art (assets/source/ground, tools/v2-ground.py); why, real materials under one sun read as
  * a place and stay under the ships in value. On a battle's field (`PAINTED_SEEN` gone) it takes the battle grade.
  */
 export function GroundPlane() {
-  const files = ['wild', 'wild-n', 'build', 'build-n', 'apron', 'apron-n'].map((n) => `${GROUND}${n}.webp`);
-  const [wild, wildN, build, buildN, deck, deckN] = useLoader(THREE.TextureLoader, files);
+  const files = ['wild', 'wild-n', 'wild2', 'wild2-n', 'build', 'build-n', 'apron', 'apron-n'].map((n) => `${GROUND}${n}.webp`);
+  const [wild, wildN, wild2, wild2N, build, buildN, deck, deckN] = useLoader(THREE.TextureLoader, files);
   const gl = useThree((s) => s.gl);
   const material = useMemo(() => {
     const prep = (t: THREE.Texture | undefined, color: boolean): THREE.Texture => {
@@ -47,7 +51,7 @@ export function GroundPlane() {
       c.needsUpdate = true;
       return c;
     };
-    const t = { wild: prep(wild, true), wildN: prep(wildN, false), build: prep(build, true), buildN: prep(buildN, false), deck: prep(deck, true), deckN: prep(deckN, false) };
+    const t = { wild: prep(wild, true), wildN: prep(wildN, false), wild2: prep(wild2, true), wild2N: prep(wild2N, false), build: prep(build, true), buildN: prep(buildN, false), deck: prep(deck, true), deckN: prep(deckN, false) };
     const H = TERRAIN_HALF;
     // Zones in the plane's own metres (u = x + H, v = H − z), as vec4(u0, v0, u1, v1).
     const zone = (z: Zone) => new THREE.Vector4(z.x0 + H, H - z.z1, z.x1 + H, H - z.z0);
@@ -55,13 +59,13 @@ export function GroundPlane() {
     const m = new THREE.MeshLambertMaterial({ map: t.wild, normalMap: t.wildN, depthWrite: false, depthTest: false });
     m.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, {
-        uWild: { value: t.wild }, uWildN: { value: t.wildN }, uBuild: { value: t.build }, uBuildN: { value: t.buildN },
+        uWild: { value: t.wild }, uWildN: { value: t.wildN }, uWild2: { value: t.wild2 }, uWild2N: { value: t.wild2N }, uBuild: { value: t.build }, uBuildN: { value: t.buildN },
         uDeck: { value: t.deck }, uDeckN: { value: t.deckN }, uSeen: PAINTED_SEEN,
         uBase: { value: zone(base) }, uFields: { value: fields.map(zone) },
       });
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', `#include <common>
-          uniform sampler2D uWild, uWildN, uBuild, uBuildN, uDeck, uDeckN;
+          uniform sampler2D uWild, uWildN, uWild2, uWild2N, uBuild, uBuildN, uDeck, uDeckN;
           uniform float uSeen;
           uniform vec4 uBase;
           uniform vec4 uFields[${String(fields.length)}];
@@ -72,16 +76,18 @@ export function GroundPlane() {
         .replace('#include <map_fragment>', `
           vec2 P = vMapUv * ${(H * 2).toFixed(1)};
           vec2 wUv = P / ${SPAN.wild.toFixed(1)};
-          vec3 col = texture2D(uWild, wUv).rgb;
-          vec3 nrm = texture2D(uWildN, wUv).rgb;
-          vec2 turned = mat2(0.8, -0.6, 0.6, 0.8) * P / 83.0;
-          float macro = dot(texture2D(uWild, turned).rgb, vec3(0.2126, 0.7152, 0.0722)) / 0.05;
-          col *= mix(1.0, clamp(macro, 0.6, 1.5), 0.35);
-          float onBase = 1.0 - smoothstep(-1.0, 4.0, zoneEdge(P, uBase));
-          vec2 bUv = P / ${SPAN.build.toFixed(1)};
+          vec2 w2Uv = mat2(0.8, -0.6, 0.6, 0.8) * P / ${SPAN.wild2.toFixed(1)};
+          // Which plain shows where: a wide, slow pattern of the second plain's own brightness, far larger than either picture.
+          float which = smoothstep(0.035, 0.07, dot(texture2D(uWild2, mat2(0.6, 0.8, -0.8, 0.6) * P / 233.0).rgb, vec3(0.2126, 0.7152, 0.0722)));
+          vec3 col = mix(texture2D(uWild, wUv).rgb, texture2D(uWild2, w2Uv).rgb, which);
+          vec3 nrm = mix(texture2D(uWildN, wUv).rgb, texture2D(uWild2N, w2Uv).rgb, which);
+          float lip = 0.0;
+          float b = zoneEdge(P, uBase);
+          float onBase = 1.0 - smoothstep(-0.04, 0.04, b);
+          vec2 bUv = (P - uBase.xy) / ${SPAN.build.toFixed(1)};
           col = mix(col, texture2D(uBuild, bUv).rgb, onBase);
           nrm = mix(nrm, texture2D(uBuildN, bUv).rgb, onBase);
-          float lip = 0.0;
+          lip = max(lip, (1.0 - smoothstep(0.0, 0.45, b)) * step(0.0, b));
           for (int i = 0; i < ${String(fields.length)}; i++) {
             float d = zoneEdge(P, uFields[i]);
             float onDeck = 1.0 - smoothstep(-0.04, 0.04, d);
@@ -101,7 +107,7 @@ export function GroundPlane() {
           normal = normalize(tbn * mapN);`);
     };
     return m;
-  }, [wild, wildN, build, buildN, deck, deckN, gl]);
+  }, [wild, wildN, wild2, wild2N, build, buildN, deck, deckN, gl]);
   useLayoutEffect(() => () => { material.dispose(); }, [material]);
   return (
     <mesh receiveShadow renderOrder={LAYER.ground} rotation-x={-Math.PI / 2} material={material} raycast={() => undefined}>

@@ -14,8 +14,13 @@ ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / 'assets/source/ground'
 OUT = ROOT / 'apps/web/public/assets/v2base/ground'
 SIZE = 1024
-# name: (source, blend the edges?, normal strength). The deck's seams already meet; its plates must not ghost.
-GROUNDS = {'wild': ('wild-1.png', True, 6.0), 'build': ('build-1.png', True, 6.0), 'apron': ('apron-3.png', False, 9.0)}
+# name: (source, blend the edges?, normal strength). The decks' seams already meet; their plates must not ghost.
+# Owner 2026-12-08: the first pebbly ground read as mud and shimmered at phone zoom; these are calm, wide surfaces.
+GROUNDS = {
+    'wild': ('dust-1.png', True, 3.0), 'wild2': ('dust-2.png', True, 3.0),
+    # Owner 2026-12-08: the marked slabs are the battle pad; the base waits for a calmer, gridless ground (slab-1 until then).
+    'build': ('slab-1.png', False, 7.0), 'apron': ('slab-1.png', False, 7.0),
+}
 EDGE = 0.14
 
 
