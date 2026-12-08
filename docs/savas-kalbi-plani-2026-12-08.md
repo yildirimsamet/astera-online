@@ -494,3 +494,17 @@ Kanıt: owner'ın telefonu (yan sorma, uzak görünüm) + 350 px çekimler (üs,
 - **Z2 (owner kararı 2026-12-08: "tüm bu alanı 3d yapıcaz, üs section'ı"; zemin görselini owner yaptırıyor, prompt'lar sohbette):** açıdan bağımsız dünya: binalar 3B (agy B2, sürüyor), kayalar 3B mesh, zemin tepeden de izometrikten de
   doğru görünen döşenebilir malzeme (PBR doku, ölçek detayı), meydan = üs önü iniş apronu (plakalar, iniş işaretleri, uyarı
   şeritleri), uzay gökyüzü + ufuk, tek anahtar ışık. Bu, owner'ın boyadığı zemin/kaya sanatının yerini alır (2–7).
+
+### 12.3 İlerleme (2026-12-08 akşam)
+
+- Z1: yan sorma izometrik + dokunulan meydana yakın (f9a17f89); meydanda yıkım paneli yok (8aa37ff5).
+- Z2 zemin (45251a64): owner'ın yaptırdığı üç doku (gezegen yüzeyi, inşa zemini, çelik iniş platformu "apron-3"),
+  dikişsiz + türetilmiş normal haritası (`tools/v2-ground.py`), bölgeye göre tek çizim (`groundZones`). Boyalı üs zemini
+  artık çizilmiyor. Kontrast: gövde/zemin 2.82 (3 sn), 3.41 (8 sn).
+- Binalar: agy B2a (ilk 9) owner tarafından "çocuk oyunu gibi" bulundu → B2.md PASS 3 gerçekçilik kuralları; pilot
+  `bastion_r` onaylandı (owner 2026-12-08 "Devam"); zincir B2b → B2c → B2a2 çalışıyor. Işık laboratuvarı
+  (scratchpad/lab): oyunun bugünkü ışığı modeli zeminde kaybettiriyor; "NASA ışığı" (sert alçak güneş, az dolgu, IBL,
+  soğuk arka ışık, dipte toz) en iyisi → binalar oyuna girerken oyunun ana ışığı olacak.
+- Owner onayı bekleyen silme: artık kullanılmayan boyalı zemin kodu (`FieldPlates`, `PaintedField`, `DrawnPlates`,
+  `platesTexture`, `fieldFade`, `paintFade` — Ground.tsx) ve `GROUND_WILD/MINERAL/FIELD.webp`.
+- Sıradaki: 3B bina katmanı (glb → oyun, boyalı sprite'ların yerine), sonra kayalar 3B (agy), NASA ışığı, gökyüzü.
