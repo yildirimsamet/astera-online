@@ -362,6 +362,7 @@ export const base2 = {
     askSideNote: "Zustimmen sperrt die Seite",
     notHere: "Nicht hier",
     placeHow: "{{name}}: auf den Streifen tippen oder halten ({{left}} übrig)",
+    pickCard: "Wähle eine Karte, um ihre Schiffe aufzustellen",
     allPlaced: "Flotte aufgestellt. Tippe ein Schiff an; nochmal für den ganzen Typ",
     field: "Feld",
     siege: "Belagerung",

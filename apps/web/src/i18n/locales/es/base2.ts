@@ -362,6 +362,7 @@ export const base2 = {
     askSideNote: "Al aceptar, el lado queda fijado",
     notHere: "Aquí no",
     placeHow: "{{name}}: toca o mantén en la franja ({{left}} restantes)",
+    pickCard: "Elige una carta para colocar sus naves",
     allPlaced: "Flota lista. Toca una nave; otra vez para todo su tipo",
     field: "Campo",
     siege: "Asedio",

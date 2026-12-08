@@ -363,6 +363,7 @@ export const base2 = {
     askSideNote: "Agreeing locks the side",
     notHere: "Not here",
     placeHow: "{{name}}: tap or hold on the strip ({{left}} left)",
+    pickCard: "Choose a card to place its ships",
     allPlaced: "Fleet lined up. Tap a ship to choose it; again for its whole type",
     field: "Field",
     siege: "Siege",

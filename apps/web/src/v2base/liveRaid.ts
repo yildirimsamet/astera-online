@@ -114,7 +114,7 @@ export function confirmSide(s: LiveRaid, ms = 0): void {
   s.asking = false;
   s.formFrom = ms;
   s.chosen = [];
-  s.chosenType = nextToPlace(s, null);
+  s.chosenType = firstToPlace(s);
 }
 
 /** Each scout step's seconds (owner 2026-12-07): look at the base and choose the field, then line up by hand. */
@@ -137,11 +137,8 @@ export const roomOf = placeRoom;
 const fits = (s: LiveRaid, k: number, x: number, y: number, moving: readonly number[] = [k]): boolean => placeFits(s.fleet, s.places, k, x, y, moving);
 const freeSpot = (s: LiveRaid, k: number, x: number, y: number, reach: number): FieldPlace | null => ruleFreeSpot(s.fleet, s.places, k, x, y, reach);
 
-/** The card after `from` (or the first) whose type still has a ship to place. */
-function nextToPlace(s: LiveRaid, from: ShipType | null): ShipType | null {
-  const left = SHIP_TYPES.filter((ship) => unplacedOf(s, ship) > 0);
-  return left.find((ship) => from === null || SHIP_TYPES.indexOf(ship) > SHIP_TYPES.indexOf(from)) ?? left[0] ?? null;
-}
+/** The first card whose type still has a ship to place: in hand when lining up starts. */
+const firstToPlace = (s: LiveRaid): ShipType | null => SHIP_TYPES.find((ship) => unplacedOf(s, ship) > 0) ?? null;
 
 /** How many ships of a type still wait to be placed. */
 export const unplacedOf = (s: LiveRaid, ship: ShipType): number => s.fleet.filter((f, k) => f.ship === ship && s.places[k] === null).length;
@@ -153,7 +150,8 @@ export function scoutTray(s: LiveRaid): { ship: ShipType; left: number; level: n
 
 /**
  * Lining up, one ship of the card in hand goes under the finger, or the nearest free spot by it (owner 2026-12-07):
- * its fleet place, or null where none fits. The last of a type passes the card on to the next.
+ * its fleet place, or null where none fits. The last of a type leaves no card in hand: the player taps the next one
+ * (owner 2026-12-09).
  */
 export function placeAt(s: LiveRaid, x: number, y: number): number | null {
   const ship = s.chosenType;
@@ -163,7 +161,7 @@ export function placeAt(s: LiveRaid, x: number, y: number): number | null {
   const spot = freeSpot(s, k, x, y, 2 * roomOf(ship) + 1);
   if (!spot) return null;
   s.places[k] = spot;
-  if (unplacedOf(s, ship) === 0) s.chosenType = nextToPlace(s, ship);
+  if (unplacedOf(s, ship) === 0) s.chosenType = null;
   return k;
 }
 

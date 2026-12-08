@@ -362,6 +362,7 @@ export const base2 = {
     askSideNote: "Accepter verrouille le côté",
     notHere: "Pas ici",
     placeHow: "{{name}} : touche ou maintiens sur la bande ({{left}} restants)",
+    pickCard: "Choisis une carte pour placer ses vaisseaux",
     allPlaced: "Flotte en place. Touche un vaisseau ; encore pour tout son type",
     field: "Champ",
     siege: "Siège",

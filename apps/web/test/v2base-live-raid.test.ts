@@ -4,6 +4,8 @@ import {
   type FleetShip,
 } from '@astera/rules/siege2d';
 import { battleViewSchema, scoutViewSchema } from '../src/api/v2Schemas.js';
+import i18n from '../src/i18n/index.js';
+import { scoutHud } from '../src/v2base/BattleHud.js';
 import {
   advanceLive, beginBattle, cancelSide, capsuleTrayOf, checkpointFailed, chooseFormation, chooseShips, chooseSide, confirmSide, scoutLeft, chooseType, commitPlan, commitRefused, drawnAt, endBattle,
   fleetTray, moveChosen, moveShip, orderAt, placeAt, quitsEarly, scoutSession, takeFieldEvents, scoutTray, selectCapsule, takeOutbox, tapShip, throwAt, type LiveRaid,
@@ -70,19 +72,35 @@ describe('v2 live raid: the plan (owner 2026-12-07: touch the field, then line t
     expect(scoutLeft(s, 101_400)).toEqual({ seconds: 1, due: false });
     expect(scoutLeft(s, 102_000)).toEqual({ seconds: 0, due: true });
   });
-  it('lining up, the first card is chosen; each tap puts one of its ships under the finger; a finished type passes the card on', () => {
+  /** Owner 2026-12-09: a finished type does not pass the card on; the player taps the next card by hand. */
+  it('lining up, the first card is chosen; each tap puts one of its ships under the finger; a finished type leaves no card in hand', () => {
     const s = lining();
     expect(s.chosenType).toBe('SWARM');
     expect(placeAt(s, 10, FRONT + 3)).toBe(0);
     expect(s.places[0]).toEqual({ x: 10, y: FRONT + 3 });
     expect(placeAt(s, 22, FRONT + 3)).toBe(1);
-    expect(s.chosenType).toBe('SNIPER');
+    expect(s.chosenType).toBeNull();
+    expect(placeAt(s, 30, FRONT + 3), 'no card, no ship').toBeNull();
     expect(scoutTray(s).map((c) => c.left)).toEqual([0, 2, 1]);
+    chooseType(s, 'SWARM');
+    expect(s.chosenType, 'a finished card cannot be taken').toBeNull();
     chooseType(s, 'SHIELD');
     expect(placeAt(s, 30, FRONT + 6)).toBe(4);
+    expect(s.chosenType).toBeNull();
+    chooseType(s, 'SNIPER');
     expect(s.chosenType).toBe('SNIPER');
-    chooseType(s, 'SHIELD');
-    expect(s.chosenType).toBe('SNIPER');
+  });
+
+  it('with ships left and no card in hand, the line asks for a card; with none left, the fleet is lined up', () => {
+    const s = lining();
+    const t = i18n.getFixedT('en');
+    const on = { yes: () => undefined, no: () => undefined, attack: null };
+    placeAt(s, 10, FRONT + 3); placeAt(s, 22, FRONT + 3);
+    expect(scoutHud(s, t, on).pickText).toBe(t('base2.battle.pickCard'));
+    expect(t('base2.battle.pickCard')).not.toBe('base2.battle.pickCard');
+    chooseType(s, 'SNIPER'); placeAt(s, 30, FRONT + 3); placeAt(s, 36, FRONT + 3);
+    chooseType(s, 'SHIELD'); placeAt(s, 42, FRONT + 6);
+    expect(scoutHud(s, t, on).pickText).toBe(t('base2.battle.allPlaced'));
   });
   it('a taken spot puts the ship at the nearest free one close by; never outside the strip, never with none left', () => {
     const s = lining();
@@ -193,6 +211,7 @@ describe('v2 live raid: the battle', () => {
     placeAt(s, 20, MEYDAN.depth - 4);
     tapShip(s, 0);
     tapShip(s, 0);
+    chooseType(s, 'SNIPER');
     expect(s.chosenType).toBe('SNIPER');
     commitPlan(s);
     battle(s, []);

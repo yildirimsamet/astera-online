@@ -362,6 +362,7 @@ export const base2 = {
     askSideNote: "決定すると方向が固定されます",
     notHere: "やめる",
     placeHow: "{{name}}：帯をタップまたは長押し（残り{{left}}）",
+    pickCard: "配置するカードを選択",
     allPlaced: "艦隊配置完了。艦をタップで選択、もう一度で同型すべて",
     field: "戦場",
     siege: "包囲",

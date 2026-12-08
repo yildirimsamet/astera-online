@@ -68,7 +68,8 @@ export function scoutHud(s: LiveRaid, t: TFunction, on: { yes: () => void; no: (
   const tray = scoutTray(s);
   const card = tray.find((c) => c.ship === s.chosenType);
   return {
-    pickText: card ? t('base2.battle.placeHow', { name: t(`base2.ships.${card.ship}`), left: card.left }) : t('base2.battle.allPlaced'),
+    pickText: card ? t('base2.battle.placeHow', { name: t(`base2.ships.${card.ship}`), left: card.left })
+      : t(tray.some((c) => c.left > 0) ? 'base2.battle.pickCard' : 'base2.battle.allPlaced'),
     plan: { action: t('base2.live.attack'), onAction: on.attack }, ask: null, tray,
   };
 }

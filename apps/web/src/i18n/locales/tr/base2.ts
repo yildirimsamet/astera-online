@@ -362,6 +362,7 @@ export const base2 = {
     askSideNote: "Onaylarsan yön kilitlenir",
     notHere: "Vazgeç",
     placeHow: "{{name}}: şeride dokun ya da basılı tut ({{left}} kaldı)",
+    pickCard: "Yerleştirmek için bir kart seç",
     allPlaced: "Filo dizildi. Gemiye dokun: seç; tekrar: tüm türü",
     field: "Meydan",
     siege: "Kuşatma",
