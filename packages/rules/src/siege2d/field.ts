@@ -292,16 +292,17 @@ function crowdAround(state: FieldState, at: FieldShip, r: number): number {
 
 /** Whom it shoots: its kind's choice among the foes it can see, then a Shield standing by that one takes it. */
 function choose(state: FieldState, u: FieldShip): number {
+  const near = (a: FieldShip, b: FieldShip): number => gapOf(u, a) - gapOf(u, b) || a.idx - b.idx;
+  // A gun at the back that a foe has reached turns on it (and backs off, `goalOf`): it does not die looking away, even
+  // locked on a mark further off (R2-F6).
+  if (u.move === 'KITE') {
+    const threat = state.ships.filter((o) => o.team !== u.team && seen(o) && gapOf(u, o) < u.near * 0.5).sort(near)[0];
+    if (threat) return threat.idx;
+  }
   const kept = u.target >= 0 ? state.ships[u.target] : undefined;
   if (kept && seen(kept) && kept.team !== u.team && gapOf(u, kept) <= u.range + 2.5) return kept.idx;
   const foes = state.ships.filter((o) => o.team !== u.team && seen(o));
   if (foes.length === 0) return -1;
-  const near = (a: FieldShip, b: FieldShip): number => gapOf(u, a) - gapOf(u, b) || a.idx - b.idx;
-  // A gun at the back that a foe has reached turns on it (and backs off, `goalOf`): it does not die looking away.
-  if (u.move === 'KITE') {
-    const threat = foes.filter((o) => gapOf(u, o) < u.near * 0.5).sort(near)[0];
-    if (threat) return threat.idx;
-  }
   const reach = u.range + 4;
   const inReach = foes.filter((o) => gapOf(u, o) <= reach);
   let best: FieldShip;

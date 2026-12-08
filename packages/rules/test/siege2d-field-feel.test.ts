@@ -129,6 +129,24 @@ describe('a shot you can see coming: aimed, then flying (owner 2026-12-07)', () 
     expect(a.aiming).toBe(0);
     expect(a.cooldown).toBe(0);
   });
+  it('a gun at the back locked on a far mark turns on a foe that reaches it, and backs off (R2-F6)', () => {
+    const s = field(fleetOf({ SNIPER: 1 }), fleetOf({ SHIELD: 1, ASSASSIN: 1 }));
+    s.marching.ATTACK = s.marching.DEFENSE = false;
+    const sniper = s.ships.find((u) => u.ship === 'SNIPER')!, shield = s.ships.find((u) => u.ship === 'SHIELD')!;
+    const assassin = s.ships.find((u) => u.ship === 'ASSASSIN')!;
+    sniper.x = shield.x = MEYDAN.width / 2; sniper.y = 30;
+    shield.y = 30 - sniper.radius - shield.radius - 10;
+    shield.speed = assassin.speed = 0;
+    assassin.x = sniper.x + sniper.radius + assassin.radius + 1.5; assassin.y = 30;
+    assassin.stealth = 30;
+    stepField(s);
+    expect(sniper.target).toBe(shield.idx);
+    assassin.stealth = 0;
+    const before = gap(sniper, assassin);
+    for (let t = 0; t < MEYDAN.tickRate; t++) stepField(s);
+    expect(sniper.target).toBe(assassin.idx);
+    expect(gap(sniper, assassin)).toBeGreaterThan(before);
+  });
   it('the SHOT says how long it flies, and the HIT comes then', () => {
     const { s, a } = duel('SNIPER', 'GUARDIAN', 8); // Not a Shield (K1b); not a Lancer (its LANCE, K2).
     let flight = -1, shotAt = -1, hitAt = -1;
