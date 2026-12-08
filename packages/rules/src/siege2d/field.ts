@@ -434,18 +434,29 @@ function choose(state: FieldState, u: FieldShip): number {
   return best.idx;
 }
 
-/** The ally a Repair ship tends: the most hurt within its reach and a bit, else the nearest fighting one. */
+/** How much more of its hull another ally must have lost before a Repair ship leaves the one it tends. */
+const WARD_SWITCH = 0.25;
+/**
+ * The ally a Repair ship tends (owner 2026-12-09: it flitted between two, each mend making the other the most hurt). It
+ * keeps its ward until the ward is whole, lost or out of its reach and a bit, or another ally there has lost a quarter
+ * more of its hull; then the most hurt there. With no one hurt it keeps by the ally it is with, else the nearest one.
+ */
 function ward(state: FieldState, u: FieldShip): FieldShip | undefined {
-  let best: FieldShip | undefined;
-  let worst = 1;
+  const reach = u.range + 6;
+  const ally = (o: FieldShip | undefined): o is FieldShip => o !== undefined && o.alive && o.team === u.team && o !== u && o.heal === 0;
+  const part = (o: FieldShip): number => o.hp / o.maxHp;
+  let worst: FieldShip | undefined;
   for (const o of state.ships) {
-    if (!o.alive || o.team !== u.team || o === u || o.heal > 0) continue;
-    const part = o.hp / o.maxHp;
-    if (part < worst - 1e-9 && gapOf(u, o) <= u.range + 6) { worst = part; best = o; }
+    if (!ally(o) || o.hp >= o.maxHp || gapOf(u, o) > reach) continue;
+    if (!worst || part(o) < part(worst) - 1e-9) worst = o;
   }
-  if (best) return best;
-  return state.ships.filter((o) => o.alive && o.team === u.team && o !== u && o.heal === 0)
-    .sort((a, b) => gapOf(u, a) - gapOf(u, b) || a.idx - b.idx)[0];
+  const now = u.target >= 0 ? state.ships[u.target] : undefined;
+  if (ally(now) && gapOf(u, now) <= reach) {
+    if (now.hp < now.maxHp && !(worst && part(worst) < part(now) - WARD_SWITCH)) return now;
+    if (!worst) return now;
+  }
+  if (worst) return worst;
+  return state.ships.filter(ally).sort((a, b) => gapOf(u, a) - gapOf(u, b) || a.idx - b.idx)[0];
 }
 
 /** What a blow takes off: the counters, a jammed shooter's weakness, a Guardian's cover (on hull and barrier alike). */

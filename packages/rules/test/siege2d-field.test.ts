@@ -3,7 +3,7 @@ import { SHIP_SIZE, type ShipType } from '../src/base2d/ships.js';
 import {
   SCOUT_STEP_S, SCOUT_WINDOW_S,
   FIELD_ROLE, FORMATIONS, MEYDAN, bodyRadius, createField, placeRoom, fieldOutcome, formationPlaces, inDeployZone, stepField,
-  type FieldState, type FleetShip, type Formation,
+  type FieldShip, type FieldState, type FleetShip, type Formation,
 } from '../src/siege2d/index.js';
 
 /**
@@ -203,6 +203,64 @@ describe('the battle on the field', () => {
     expect(out.map((o) => o.drop)).toEqual([0, 1]);
     expect(out[0]!.hpLost).toBeCloseTo(100, 6); // Through the field as a share of the hull (owner 2026-12-07).
     expect(out[1]!.ship).toBe('SWARM');
+  });
+});
+
+/**
+ * THE REPAIR SHIP KEEPS ITS WARD (owner 2026-12-09: "bir o gemiye heal atıyor, bir bu gemiye … ne yapacağını şaşırmış
+ * gibi"). It chose the most hurt ally afresh every tick, so each mend turned it to the other one. Now it stays with its ward
+ * until the ward is whole, lost or out of reach, or another ally falls a quarter of its hull lower.
+ */
+describe('the Repair ship', () => {
+  const tended = () => {
+    const s = field(fleetOf({ REPAIR: 1, SHIELD: 3 }), fleetOf({ SNIPER: 1 }));
+    const repair = s.ships.find((u) => u.team === 'ATTACK' && u.ship === 'REPAIR')!;
+    const [a, b, c] = s.ships.filter((u) => u.team === 'ATTACK' && u.ship === 'SHIELD') as [FieldShip, FieldShip, FieldShip];
+    return { s, repair, a, b, c };
+  };
+  const targets = (s: FieldState, repair: FieldShip, ticks: number, each?: () => void): number[] => {
+    const seen: number[] = [];
+    for (let i = 0; i < ticks && !s.finished; i++) { stepField(s); each?.(); seen.push(repair.target); }
+    return seen;
+  };
+
+  it('tends the most hurt ally and stays with it while it mends, though each mend makes another the most hurt', () => {
+    const { s, repair, a, b } = tended();
+    a.hp = a.maxHp * 0.5;
+    b.hp = a.maxHp * 0.505;
+    const seen = targets(s, repair, 4 * 30);
+    expect(new Set(seen)).toEqual(new Set([a.idx]));
+    expect(a.hp).toBeGreaterThan(a.maxHp * 0.6);
+  });
+
+  it('leaves its ward when it is whole, for the next most hurt', () => {
+    const { s, repair, a, b } = tended();
+    a.hp = a.maxHp * 0.5;
+    b.hp = b.maxHp * 0.55;
+    targets(s, repair, 30);
+    expect(repair.target).toBe(a.idx);
+    a.hp = a.maxHp;
+    targets(s, repair, 2);
+    expect(repair.target).toBe(b.idx);
+  });
+
+  it('leaves its ward for an ally a quarter of its hull lower; not for one a little lower', () => {
+    const { s, repair, a, b, c } = tended();
+    a.hp = a.maxHp * 0.6;
+    targets(s, repair, 30);
+    expect(repair.target).toBe(a.idx);
+    b.hp = b.maxHp * (a.hp / a.maxHp - 0.15);
+    targets(s, repair, 15);
+    expect(repair.target, 'a little lower: stays').toBe(a.idx);
+    c.hp = c.maxHp * (a.hp / a.maxHp - 0.3);
+    targets(s, repair, 2);
+    expect(repair.target, 'a quarter lower: goes').toBe(c.idx);
+  });
+
+  it('with no one hurt it keeps by one ally, not a new nearest one every tick', () => {
+    const { s, repair } = tended();
+    const seen = targets(s, repair, 3 * 30);
+    expect(new Set(seen).size).toBe(1);
   });
 });
 

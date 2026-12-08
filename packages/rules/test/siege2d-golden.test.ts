@@ -9,7 +9,8 @@ import { SIEGE_SCENARIOS } from './fixtures/siegeScenarios.js';
  * (`node tools/combat2d-cross-engine.mjs`). Re-pin only for an intended rule change.
  */
 const GOLDEN: Record<string, string> = {
-  km5Mixed: '20564d0c@5400 96% 2★',
+  // 2026-12-09 (N5): a Repair ship whose ward is whole goes to the nearest hurt ship, not the first listed.
+  km5Mixed: '1931205d@4819 100% 3★',
   specialsRaid: '5fa9c830@1480 100% 3★',
   capsulesRaid: 'f86f2108@4353 45% 1★',
   g9SynergyRaid: '07142dac@2359 100% 3★',

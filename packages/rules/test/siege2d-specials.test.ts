@@ -54,6 +54,19 @@ describe('siege2d ship specials', () => {
     expect(s.buildings[0]!.hp).toBeLessThan(s.buildings[0]!.maxHp);
   });
 
+  /** Owner 2026-12-09 (N5): its ward whole, it went to the first hurt ship in the list, however far. */
+  it('the Repair ship, its ward whole, goes to the nearest hurt ship, not the first one listed', () => {
+    const s = createSiege({ layout: [B('st', 'ALLOY_STORAGE', 30, 30)], seed: 1 });
+    deployShip(s, { ship: 'SHIELD', level: 1, x: 5.5, y: 5.5 });
+    deployShip(s, { ship: 'REPAIR', level: 1, x: 5.5, y: 8.5 });
+    stepSiege(s);
+    expect(s.units[1]!.target).toEqual({ kind: 'UNIT', idx: 0 });
+    deployShip(s, { ship: 'SHIELD', level: 1, x: 34.5, y: 4.5, hpLost: 100 });
+    deployShip(s, { ship: 'SHIELD', level: 1, x: 8.5, y: 8.5, hpLost: 100 });
+    stepSiege(s);
+    expect(s.units[1]!.target).toEqual({ kind: 'UNIT', idx: 3 });
+  });
+
   it('a battle with only Repair ships left is over', () => {
     const s = createSiege({ layout: [B('st', 'ALLOY_STORAGE', 30, 30)], seed: 1 });
     queueDrops(s, [{ tick: 0, ship: 'REPAIR', level: 1, hpLost: 0, x: 2, y: 2 }]);

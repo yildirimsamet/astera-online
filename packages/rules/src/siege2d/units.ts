@@ -527,16 +527,15 @@ function releaseGarrisons(state: SiegeState): void {
  */
 function actHealer(state: SiegeState, u: SiegeUnit): void {
   wait(state, u);
-  // It stays with the ship it follows (owner 2026-12-05: no swinging between two): only a hurt one draws it off a whole one.
+  // It stays with the ship it follows (owner 2026-12-05: no swinging between two): only a hurt one draws it off a whole
+  // one, the nearest hurt one (owner 2026-12-09: not the first listed, however far).
   const was = u.target?.kind === 'UNIT' ? state.units[u.target.idx] : undefined;
   const kept = was?.alive && was.team === u.team && !was.healer ? was : undefined;
-  let best: SiegeUnit | undefined = kept;
-  let hurt = kept ? kept.hp < kept.maxHp : false;
-  for (const o of state.units) {
-    if (!o.alive || o.team !== u.team || o.healer) continue;
-    const isHurt = o.hp < o.maxHp;
-    if (!best || (isHurt && !hurt) || (!kept && isHurt === hurt && unitDistSq(u, o) < unitDistSq(u, best))) { best = o; hurt = isHurt; }
-  }
+  const allies = state.units.filter((o) => o.alive && o.team === u.team && !o.healer);
+  const nearest = (list: SiegeUnit[]): SiegeUnit | undefined =>
+    list.reduce<SiegeUnit | undefined>((b, o) => (!b || unitDistSq(u, o) < unitDistSq(u, b) ? o : b), undefined);
+  const best = kept && kept.hp < kept.maxHp ? kept : nearest(allies.filter((o) => o.hp < o.maxHp)) ?? kept ?? nearest(allies);
+  const hurt = best !== undefined && best.hp < best.maxHp;
   u.target = best ? { kind: 'UNIT', idx: best.idx } : null;
   if (!best) return;
   const reach = u.range + BODY;
