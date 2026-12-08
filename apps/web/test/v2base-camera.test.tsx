@@ -82,6 +82,19 @@ describe('v2 base camera', () => {
     expect(cam().zoom).toBe(before.z);
   });
 
+  /** Owner 2026-12-08 (chat, C7): "zoom out sınırına ulaşınca galaksi ekranına otomatik geçişi kapatalım. Bottom menüdeki buton ile yapılsın." */
+  it('pulling out past the furthest view holds there: the base is never left by a pinch', () => {
+    const away = vi.fn<() => void>();
+    const tap = vi.fn<(at: { wx: number; wz: number }) => void>();
+    open({ current: Object.assign({ tap }, { away }) });
+    const wheel = () => { act(() => { pane.current!.firstElementChild!.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: 400, clientX: 175, clientY: 370 })); }); };
+    for (let i = 0; i < 12; i++) wheel();
+    const furthest = cam().zoom;
+    for (let i = 0; i < 30; i++) wheel();
+    expect(away).not.toHaveBeenCalled();
+    expect(cam().zoom).toBe(furthest);
+  });
+
   it('a still press reports the ground it is on', () => {
     const tap = vi.fn();
     open({ current: { tap } });

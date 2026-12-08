@@ -3,7 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { findSceneTap } from '../lib/sceneTap.js';
-import { AWAY_AT, ISO, PAINTED_SEEN, backOf, groundAt, paintedSeen, panned, pinched, pullAway, turning, type Pose, type View } from './cameraView.js';
+import { ISO, PAINTED_SEEN, backOf, groundAt, paintedSeen, panned, pinched, turning, type Pose, type View } from './cameraView.js';
 import { Gestures, type Gesture } from './gestures.js';
 import { FIELD, glide, tagScale, viewClamp, viewHalf, zoomRange } from './terrain.js';
 
@@ -32,8 +32,6 @@ export interface Hands {
   lift?: (at: Point) => void;
   drag?: (at: Point) => void;
   drop?: (at: Point) => void;
-  /** Pulled out past the furthest view: somewhere else is out there. */
-  away?: () => void;
   /** Ships are dropped here: each call is one more, while the finger is held. */
   stream?: ((at: Point) => void) | undefined;
   /** Whether a finger held here streams (without it, any held finger does when `stream` is given). */
@@ -69,7 +67,6 @@ export const CameraRig = memo(function CameraRig({ focus = null, pose = ISO, han
   const turn = useRef<{ from: Pose; to: Pose; at: number } | null>(null);
   const goal = useRef<Focus | null>(null);
   const fling = useRef({ vx: 0, vy: 0 });
-  const pull = useRef(1);
   const landing = useRef<{ to: number; from: number; at: number } | null>(null);
   const panning = useRef(false);
 
@@ -144,8 +141,6 @@ export const CameraRig = memo(function CameraRig({ focus = null, pose = ISO, han
           const p = local(g.x, g.y);
           const { width, height } = get().size;
           const range = zoomRange(width, height, reach, view.current.pose);
-          pull.current = pullAway(pull.current, view.current.zoom <= range.min * 1.001, g.factor);
-          if (pull.current <= AWAY_AT && h.away) { pull.current = 1; h.away(); break; }
           show(pinched(view.current, { width, height }, range, { ...g, ...p }));
           break;
         }
@@ -168,7 +163,6 @@ export const CameraRig = memo(function CameraRig({ focus = null, pose = ISO, han
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       goal.current = null;
       fling.current = { vx: 0, vy: 0 };
-      pull.current = 1;
       landing.current = null;
       act(gestures.down(e.pointerId, e.clientX, e.clientY, e.timeStamp, e.target instanceof Element && e.target.closest('button') !== null));
     };

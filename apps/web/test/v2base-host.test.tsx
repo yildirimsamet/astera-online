@@ -9,7 +9,7 @@ import { BaseScreenContext, useBaseGame } from '../src/v2base/baseGame.js';
 const api = vi.hoisted(() => ({ v2Raids: vi.fn(), v2RaidLog: vi.fn() }));
 vi.mock('../src/api/context.js', () => ({ useApi: () => api }));
 vi.mock('../src/ui/Toast.js', () => ({ useToast: () => () => undefined }));
-vi.mock('../src/v2base/V2Shell.js', () => ({ V2Shell: ({ shown, story, onGalaxy, onHands }: { shown: boolean; story: string | null; onGalaxy: () => void; onHands: (busy: boolean) => void }) => <><button type="button" data-shown={shown} data-story={story ?? ''} onClick={onGalaxy}>base screen</button><button type="button" onClick={() => { onHands(true); }}>place</button></> }));
+vi.mock('../src/v2base/V2Shell.js', () => ({ V2Shell: ({ shown, story, onHands }: { shown: boolean; story: string | null; onHands: (busy: boolean) => void }) => <><button type="button" data-shown={shown} data-story={story ?? ''}>base screen</button><button type="button" onClick={() => { onHands(true); }}>place</button></> }));
 vi.mock('../src/v2base/LiveRaidScreen.js', () => ({ LiveRaidScreen: ({ raid, onDone }: { raid: RaidView; onDone: () => void }) => <button type="button" onClick={onDone}>{`battle ${raid.id}`}</button> }));
 vi.mock('../src/v2base/ReplayScreen.js', () => ({ ReplayScreen: ({ raidId }: { raidId: string }) => <div>{`replay ${raidId}`}</div> }));
 const { BaseGameHost } = await import('../src/v2base/BaseGame.js');
@@ -58,14 +58,12 @@ describe('v2 base over the galaxy', () => {
     expect(screen.queryByText('base screen')).toBeNull();
   });
 
+  /** The base is left by the bottom menu only (owner 2026-12-08 chat, C7: no pinch out to the galaxy). */
   it('the base opens over the galaxy, which stays mounted, undrawn and out of reach', async () => {
-    const onClose = vi.fn();
-    render(host(true, { onClose }));
-    const base = await screen.findByText('base screen');
+    render(host(true));
+    await screen.findByText('base screen');
     expect(galaxyCover()).toBe('whole');
     expect(screen.getByText(/^galaxy/).closest('[data-covered]')).not.toBeNull();
-    act(() => { base.click(); });
-    expect(onClose).toHaveBeenCalled();
   });
 
   it('once the galaxy is drawn the base is made ready behind it, not shown (H4)', async () => {

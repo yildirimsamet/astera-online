@@ -72,7 +72,7 @@ function renderShell(raids: readonly RaidView[], onGalaxy = vi.fn(), ordersFor: 
   return render(
     <QueryClientProvider client={client}>
       <BaseGameContext.Provider value={game}>
-        <V2Shell shown story={null} onStory={() => undefined} onGalaxy={onGalaxy} onHands={() => undefined} />
+        <V2Shell shown story={null} onStory={() => undefined} onHands={() => undefined} />
       </BaseGameContext.Provider>
     </QueryClientProvider>,
   );

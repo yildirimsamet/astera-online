@@ -121,7 +121,7 @@ export function BaseGameHost({ open, warm = false, onOpen, onClose, children }: 
   // Not under a battle: that holds a GPU context of its own.
   const base = built && !covered && (
     <Suspense fallback={open ? <div className="v2-base"><LoadingScreen caption={t('base2.loading')} /></div> : null}>
-      <V2Shell shown={open} story={story} onStory={setStory} onGalaxy={onClose} onHands={setHandsOn} />
+      <V2Shell shown={open} story={story} onStory={setStory} onHands={setHandsOn} />
     </Suspense>
   );
   return (

@@ -89,7 +89,7 @@ const ARMS = {
 } as const;
 const isArms = (type: string): type is keyof typeof ARMS => Object.hasOwn(ARMS, type);
 
-export function V2Shell({ shown, story, onStory, onGalaxy, onHands }: {
+export function V2Shell({ shown, story, onStory, onHands }: {
   /** On screen; else kept ready behind the galaxy. */
   shown: boolean;
   /** The store whose page is open, asked for on the top bar. */
@@ -97,7 +97,6 @@ export function V2Shell({ shown, story, onStory, onGalaxy, onHands }: {
   onStory: (story: StoredResource | null) => void;
   /** Placing, carrying or editing: the hands are on the field and the shell's dock stands aside. */
   onHands: (busy: boolean) => void;
-  onGalaxy: () => void;
 }) {
   useAppScreen();
   const api = useApi();
@@ -285,7 +284,6 @@ export function V2Shell({ shown, story, onStory, onGalaxy, onHands }: {
     left: carry ? items.filter((i) => carriedIds.has(i.id)) : [],
   } : null;
   const standing = carry ? items.filter((i) => !carriedIds.has(i.id)) : items;
-  const leave = () => { haptic('warp'); playSound('warp'); setSelection(null); onGalaxy(); };
   const tileOf = (at: Point) => nearestTile(at.wx, at.wz);
   /** A finger on one of these: on its picture, or (a thing of one tile) within reach of it. */
   const onAny = (list: readonly SceneItem[], at: Point): boolean =>
@@ -314,7 +312,6 @@ export function V2Shell({ shown, story, onStory, onGalaxy, onHands }: {
     }
   };
   const hands: Hands = {
-    ...(placing || carry || draft || wallDrag ? {} : { away: leave }),
     panning: setPanning,
     tap: (at) => {
       if (placing) return;
