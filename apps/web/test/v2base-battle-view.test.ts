@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MEYDAN, TAUNT_RADIUS, fieldToWorld, queueBattleCapsules, sampleKm5Base, sampleShips, type FleetShip } from '@astera/rules/siege2d';
-import { FOLLOW_STEP, MARK, battleForce, fieldFollow, battleSprites, chosenRings, fieldMarks, fieldMoments, fieldYaw, battleZones, fieldFrames, targetMarks, tauntRings } from '../src/v2base/battleView.js';
+import { FOLLOW_STEP, MARK, battleForce, fieldFollow, battleSprites, chosenRings, fieldMarks, fieldMoments, fieldYaw, battleZones, fieldFrames, homeMiddle, targetMarks, tauntRings } from '../src/v2base/battleView.js';
 import { advanceLive, beginBattle, chooseSide, chooseType, commitPlan, confirmSide, orderAt, placeAt, scoutSession, takeFieldEvents, tapShip, type LiveRaid } from '../src/v2base/liveRaid.js';
 import { FIELD, FIELD_REACH, lineUpZoom, viewHalf, zoomRange } from '../src/v2base/terrain.js';
 
@@ -24,6 +24,42 @@ function live(side: 'S' | 'E' = 'S'): LiveRaid {
 }
 
 describe('v2 battle view: the fleets on the field', () => {
+  /** Owner 2026-12-08: "İlk aşamada bir alan seçince rakibin formasyonu görünsün" — where the battle will start them. */
+  it('once a field is touched, the home fleet stands where the battle will start it, numbered as the battle numbers it', () => {
+    const held = sampleShips('SNIPER', 1, 2);
+    const s = scoutSession({ raidId: 'r', layout, fleet: FLEET, defence: { fleet: held, formation: 'PINCER' } });
+    expect(battleSprites(s).filter((u) => u.team === 'DEFENSE'), 'no field chosen yet').toEqual([]);
+    chooseSide(s, 'E');
+    const seen = battleSprites(s).filter((u) => u.team === 'DEFENSE');
+    commitPlan(s);
+    beginBattle(s, { seed: 4, layout, garrisons: [{ buildingId: 'fh1', ships: held }], formation: 'PINCER' });
+    const start = battleSprites(s).filter((u) => u.team === 'DEFENSE');
+    expect(seen.length).toBe(2);
+    expect(seen.map((u) => ({ idx: u.idx, ship: u.ship, x: u.x, y: u.y }))).toEqual(start.map((u) => ({ idx: u.idx, ship: u.ship, x: u.x, y: u.y })));
+  });
+  it('a home Shield seen in the scout faces the field the attacker comes from', () => {
+    const s = scoutSession({ raidId: 'r', layout, fleet: [...sampleShips('SHIELD', 1, 1)], defence: { fleet: sampleShips('SHIELD', 1, 1), formation: 'STANDARD' } });
+    chooseSide(s, 'S');
+    confirmSide(s);
+    expect(placeAt(s, 24, 40)).not.toBeNull();
+    const rings = tauntRings(s);
+    const mine = rings.find((r) => r.team === 'ATTACK')!, theirs = rings.find((r) => r.team === 'DEFENSE')!;
+    expect(Math.abs(Math.abs(mine.face - theirs.face) - Math.PI)).toBeLessThan(1e-9);
+  });
+  it('the camera over a touched field looks at the middle of the home fleet', () => {
+    const s = scoutSession({ raidId: 'r', layout, fleet: FLEET, defence: { fleet: sampleShips('SNIPER', 1, 3), formation: 'STANDARD' } });
+    expect(homeMiddle(s), 'nothing touched yet').toBeNull();
+    chooseSide(s, 'W');
+    const home = battleSprites(s).filter((u) => u.team === 'DEFENSE');
+    const mid = homeMiddle(s)!;
+    expect(mid.x).toBeCloseTo(home.reduce((n, u) => n + u.x, 0) / home.length, 9);
+    expect(mid.y).toBeCloseTo(home.reduce((n, u) => n + u.y, 0) / home.length, 9);
+  });
+  it('an older server that sends no home fleet shows none', () => {
+    const s = scouted();
+    chooseSide(s, 'S');
+    expect(battleSprites(s).some((u) => u.team === 'DEFENSE')).toBe(false);
+  });
   it('lining up, only the ships placed by hand are drawn, one sprite per body, each keeping its sprite as more land', () => {
     const s = scouted();
     chooseSide(s, 'E');

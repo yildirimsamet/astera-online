@@ -60,6 +60,8 @@ export interface LiveRaid {
    * a hidden tab is caught up and the orders sent carry the server's own time (R2 S2). Null: stepped by the frame only.
    */
   startedAt: number | null;
+  /** The home fleet in its line-up, shown once a field is touched (owner 2026-12-08); null when the server sent none. */
+  defence: { fleet: FleetShip[]; formation: Formation } | null;
   /** Where each ship stood before the last step, in base tiles, so the picture can run a step behind and blend. */
   before: Map<number, { x: number; y: number }>;
   /** What happened on the field since the picture last took it (`takeFieldEvents`). */
@@ -77,13 +79,14 @@ export function scoutSession(input: {
   offer?: Record<StoredResource, number>;
   hold?: Record<StoredResource, number>;
   silenced?: boolean;
+  defence?: { fleet: FleetShip[]; formation: Formation };
 }): LiveRaid {
   const fleet = input.fleet.map((f) => ({ ...f }));
   return {
     raidId: input.raidId, phase: 'SCOUT', step: 'SIDE', formFrom: 0, asking: false, layout: input.layout, fleet, capsules: { ...input.capsules },
     side: 'S', formation: 'STANDARD', places: fleet.map(() => null),
     battle: null, siege: null, commands: [], sent: 0, chosen: [], chosenType: null, selectedCapsule: null,
-    carry: 0, startedAt: null, before: new Map(), fieldEvents: [], offer: input.offer ?? null, loot: null, hold: input.hold ?? null, silenced: input.silenced ?? false,
+    carry: 0, startedAt: null, defence: input.defence ?? null, before: new Map(), fieldEvents: [], offer: input.offer ?? null, loot: null, hold: input.hold ?? null, silenced: input.silenced ?? false,
   };
 }
 

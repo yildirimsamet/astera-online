@@ -12,19 +12,42 @@ import { unitSprites, type SiegeMoment, type UnitSprite } from './siegeView.js';
  * base; in the siege the siege's own ships. What the fleets do to each other on the field becomes the moments the
  * siege's effects already draw: an attacker's blow, a defender's shot, a heal, a loss.
  */
+/** The home fleet where the battle will start it, by its line-up (fixed for a raid, so laid out once). */
+const homeFleets = new WeakMap<object, FieldShip[]>();
+function homeFleet(defence: NonNullable<LiveRaid['defence']>): FieldShip[] {
+  let ships = homeFleets.get(defence);
+  if (!ships) {
+    ships = createField({ seed: 0, attack: { fleet: [], places: [] }, defence }).ships;
+    homeFleets.set(defence, ships);
+  }
+  return ships;
+}
+
+/** Where the camera looks over a touched field: the middle of the home fleet seen there (owner 2026-12-08); null when none is. */
+export function homeMiddle(live: LiveRaid): { x: number; y: number } | null {
+  if (live.battle) return null;
+  const home = battleSprites(live).filter((u) => u.team === 'DEFENSE');
+  if (home.length === 0) return null;
+  return { x: home.reduce((n, u) => n + u.x, 0) / home.length, y: home.reduce((n, u) => n + u.y, 0) / home.length };
+}
+
 export function battleSprites(live: LiveRaid): UnitSprite[] {
   const b = live.battle;
   if (!b) {
+    // Owner 2026-12-08: "İlk aşamada bir alan seçince rakibin formasyonu görünsün": numbered after the whole fleet, as the battle numbers it.
+    const seen = live.defence && (live.asking || live.step === 'FORM') ? live.defence : null;
+    const after = live.fleet.reduce((n, f) => n + bodiesOf(f.ship), 0);
+    const home = seen ? homeFleet(seen).map((u) => ({ ...fieldSprite(u), idx: after + u.idx, ...fieldToWorld(live.side, u.x, u.y) })) : [];
     // Only the ships placed by hand, each body numbered as in the whole fleet so a sprite keeps its number as more land.
     const placed = live.fleet.flatMap((f, k) => { const p = live.places[k]; return p ? [{ f, k, p }] : []; });
     const first = live.fleet.reduce<number[]>((a, f, k) => [...a, (a[k - 1] ?? 0) + (k > 0 ? bodiesOf(live.fleet[k - 1]!.ship) : 0)], []);
     const plan = createField({ seed: 0, attack: { fleet: placed.map((x) => x.f), places: placed.map((x) => x.p) }, defence: { fleet: [], formation: 'STANDARD' } });
     const lead = new Map<number, number>();
     for (const u of plan.ships) if (!lead.has(u.fleetIdx)) lead.set(u.fleetIdx, u.idx);
-    return plan.ships.map((u) => {
+    return [...plan.ships.map((u) => {
       const k = placed[u.fleetIdx]!.k;
       return { ...fieldSprite(u), idx: first[k]! + u.idx - lead.get(u.fleetIdx)!, ...fieldToWorld(live.side, u.x, u.y) };
-    });
+    }), ...home];
   }
   if (b.phase === 'SIEGE') return unitSprites(b.siege);
   const at = shipsAt(b);
@@ -153,9 +176,11 @@ export interface TauntRing {
 export function tauntRings(live: LiveRaid): TauntRing[] {
   const b = live.battle;
   if (!b) {
-    const fore = fieldToWorld(live.side, 0, -1), here = fieldToWorld(live.side, 0, 0);
+    // Each side's Shields face the other's field: mine the base, the home fleet's (seen in the scout) the attacker.
+    const here = fieldToWorld(live.side, 0, 0);
+    const face = { ATTACK: ringYaw(here, fieldToWorld(live.side, 0, -1)), DEFENSE: ringYaw(here, fieldToWorld(live.side, 0, 1)) };
     return battleSprites(live).filter((u) => u.ship === 'SHIELD')
-      .map((u) => ({ idx: u.idx, x: u.x, y: u.y, radius: TAUNT_RADIUS, team: u.team, face: ringYaw(here, fore), guard: 1 }));
+      .map((u) => ({ idx: u.idx, x: u.x, y: u.y, radius: TAUNT_RADIUS, team: u.team, face: face[u.team], guard: 1 }));
   }
   if (b.phase === 'SIEGE') return [];
   return b.field.ships.filter((u) => u.alive && u.ship === 'SHIELD' && u.jammed === 0).map((u) => {

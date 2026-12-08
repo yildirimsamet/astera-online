@@ -359,7 +359,7 @@ export const base2 = {
     pickSide: "攻撃するフィールドをタップ",
     fromSide: "攻撃",
     askSide: "{{side}}のフィールド",
-    askSideNote: "この方向から攻撃しますか？確定すると方向が固定され、艦隊を配置します。",
+    askSideNote: "決定すると方向が固定されます",
     notHere: "やめる",
     placeHow: "{{name}}：帯をタップまたは長押し（残り{{left}}）",
     allPlaced: "艦隊配置完了。艦をタップで選択、もう一度で同型すべて",

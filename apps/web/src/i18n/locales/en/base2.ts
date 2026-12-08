@@ -360,7 +360,7 @@ export const base2 = {
     pickSide: "Tap the field you attack from",
     fromSide: "Attack",
     askSide: "{{side}} field",
-    askSideNote: "Attack from this side? Once you agree, the side is locked and you line up your fleet.",
+    askSideNote: "Agreeing locks the side",
     notHere: "Not here",
     placeHow: "{{name}}: tap or hold on the strip ({{left}} left)",
     allPlaced: "Fleet lined up. Tap a ship to choose it; again for its whole type",

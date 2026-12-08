@@ -94,7 +94,7 @@ describe('v2 live raid: scout, commit, finish, resolve', () => {
     return battleResult(b);
   };
 
-  it('scouting shows the base without traps, the hidden pylon or held ships, and locks the defender', async () => {
+  it('scouting shows the base without traps or the hidden pylon, the home fleet and its formation (not who holds which ship), and locks the defender', async () => {
     const r = await post(atk, 'scout');
     expect(r.statusCode, r.body).toBe(200);
     const scout = scoutSchema.parse(r.json());
@@ -103,7 +103,10 @@ describe('v2 live raid: scout, commit, finish, resolve', () => {
     expect(scout.base.layout.some((i) => i.type === 'ARC_PYLON')).toBe(false);
     expect(scout.base.layout.find((i) => i.id === 'cc')).toMatchObject({ type: 'COMMAND_CENTER', level: 5 });
     expect(JSON.stringify(scout)).not.toContain('garrison');
-    expect(JSON.stringify(scout), 'the defender\'s formation stays hidden until the battle').not.toContain('formation');
+    // Owner 2026-12-08: "İlk aşamada bir alan seçince rakibin formasyonu görünsün" — the home fleet and its line-up.
+    const held = (await stored()).snapshot!.garrisons.flatMap((g) => g.ships);
+    expect(held.length).toBeGreaterThan(0);
+    expect(r.json<{ base: { defence: unknown } }>().base.defence).toEqual({ fleet: held, formation: 'STANDARD' });
     expect(scout.base.loot.ALLOY).toBeGreaterThan(0);
     expect((await def.call('POST', '/api/v2/base/collect', { id: 'r1' })).json()).toMatchObject({ error: 'UNDER_ATTACK' });
     expect((await post(atk, 'scout')).json()).toMatchObject({ error: 'NOT_IN_ORBIT' });

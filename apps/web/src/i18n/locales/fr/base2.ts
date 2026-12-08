@@ -359,7 +359,7 @@ export const base2 = {
     pickSide: "Touche le terrain d’où tu attaques",
     fromSide: "Attaquer",
     askSide: "Terrain {{side}}",
-    askSideNote: "Attaquer de ce côté ? Une fois validé, le côté est fixé et tu places ta flotte.",
+    askSideNote: "Accepter verrouille le côté",
     notHere: "Pas ici",
     placeHow: "{{name}} : touche ou maintiens sur la bande ({{left}} restants)",
     allPlaced: "Flotte en place. Touche un vaisseau ; encore pour tout son type",

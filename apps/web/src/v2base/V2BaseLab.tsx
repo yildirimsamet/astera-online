@@ -2,7 +2,7 @@ import { Suspense, useEffect, useMemo, useState } from 'react';
 import { GameButton } from '../game-ui/index.js';
 import { BATTLE_CUES, INTERFACE_CUES, playSound, useSoundEffects, type SoundCue } from '../lib/sound.js';
 import { SHIP_TYPES, cargoHold, layoutOf, starterBase, type LootTable } from '@astera/rules/base2d';
-import { FORMATIONS, sampleKm5Base, sampleKm5Garrisons, sampleShips } from '@astera/rules/siege2d';
+import { FORMATIONS, sampleKm5Base, sampleKm5Garrisons, sampleShips, type Formation } from '@astera/rules/siege2d';
 import { BaseScene } from './BaseScene.js';
 import { itemAt, nearestTile, sceneItems } from './baseView.js';
 import { beginBattle, commitPlan, scoutSession, type LiveRaid } from './liveRaid.js';
@@ -27,10 +27,18 @@ export function V2BaseLab() {
   return <SceneLab />;
 }
 
-/** The sample KM 5 base with its held ships, against a fleet of every kind. */
+/** A home fleet near the size of the attack, so the meydan can be judged; `&def=PINCER|HOOK|FORTRESS` lines it up. */
+function km5Home(): { garrisons: ReturnType<typeof sampleKm5Garrisons>; formation: Formation } {
+  const home = SHIP_TYPES.flatMap((ship) => sampleShips(ship, 1, ship === 'SWARM' ? 8 : 3));
+  const def = new URLSearchParams(window.location.search).get('def');
+  return { garrisons: [...sampleKm5Garrisons(), { buildingId: 'fh1', ships: home }], formation: FORMATIONS.find((f) => f === def) ?? 'STANDARD' };
+}
+
+/** The sample KM 5 base with its held ships, against a fleet of every kind; its home fleet is seen once a field is touched. */
 function km5Raid(): LiveRaid {
   const fleet = SHIP_TYPES.flatMap((ship) => sampleShips(ship, 1, ship === 'SWARM' ? 12 : 4));
-  return scoutSession({ raidId: 'lab', layout: sampleKm5Base(), fleet });
+  const { garrisons, formation } = km5Home();
+  return scoutSession({ raidId: 'lab', layout: sampleKm5Base(), fleet, defence: { fleet: garrisons.flatMap((g) => g.ships), formation } });
 }
 
 /** Attack: the plan goes nowhere; the sample base's held ships meet the fleet in the defender's standard line. */
@@ -46,11 +54,8 @@ function km5Battle(s: LiveRaid): void {
   }
   const sum = (r: 'ALLOY' | 'CRYSTAL' | 'DEUTERIUM'): number => Object.values(perBuilding).reduce((n, a) => n + (a[r] ?? 0), 0);
   const total = { ALLOY: sum('ALLOY'), CRYSTAL: sum('CRYSTAL'), DEUTERIUM: sum('DEUTERIUM') };
-  // A home fleet near the size of the attack, so the meydan can be judged; `&def=PINCER|HOOK|FORTRESS` lines it up.
-  const home = SHIP_TYPES.flatMap((ship) => sampleShips(ship, 1, ship === 'SWARM' ? 8 : 3));
-  const def = new URLSearchParams(window.location.search).get('def');
-  const formation = FORMATIONS.find((f) => f === def) ?? 'STANDARD';
-  beginBattle(s, { seed: 7, layout, garrisons: [...sampleKm5Garrisons(), { buildingId: 'fh1', ships: home }], formation, loot: { perBuilding, total, cap: total }, hold: cargoHold(5) });
+  const { garrisons, formation } = km5Home();
+  beginBattle(s, { seed: 7, layout, garrisons, formation, loot: { perBuilding, total, cap: total }, hold: cargoHold(5) });
 }
 
 /** The lab trains nothing: its ships come in from the sky. */

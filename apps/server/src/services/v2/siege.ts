@@ -3,7 +3,7 @@ import {
   COC_BUILDINGS, capsulesCount, cargoHold, defenders, isAsteraBuilding, layoutOf, lootTable, neutralFleet, neutralKm, neutralLoot,
   neutralSeed, settleDoc, shieldAfterOwnAttack, siegeBoosts, templateBase, type CapsuleCounts, type LayoutItem, type LootTable, type SiegeBoosts,
 } from '@astera/rules/base2d';
-import { FORMATIONS, validateBattle, type BattleCommand, type BattlePlan, type Formation } from '@astera/rules/siege2d';
+import { FORMATIONS, validateBattle, type BattleCommand, type BattlePlan, type FleetShip, type Formation } from '@astera/rules/siege2d';
 import type { Clock } from '../../clock.js';
 import type { Db, Tx } from '../../db/client.js';
 import { accounts, missions, planets, v2Bases, v2NeutralBases, v2Raids } from '../../db/schema.js';
@@ -27,7 +27,13 @@ const LATE_TICKS = 150;
 const TTL_MS = 225_000;
 
 type Hold = Record<'ALLOY' | 'CRYSTAL' | 'DEUTERIUM', number>;
-export interface ScoutView extends RaidView { base?: { layout: LayoutItem[]; loot: Hold; hold: Hold; silenced: boolean } }
+/**
+ * The base without its secrets, and the home fleet in its line-up (owner 2026-12-08: "İlk aşamada bir alan seçince rakibin
+ * formasyonu görünsün"): which ships and how they stand, not which building holds which.
+ */
+export interface ScoutView extends RaidView { base?: { layout: LayoutItem[]; loot: Hold; hold: Hold; silenced: boolean; defence: Defence } }
+interface Defence { fleet: FleetShip[]; formation: Formation }
+const defenceOf = (garrisons: readonly { ships: readonly FleetShip[] }[], formation: Formation): Defence => ({ fleet: garrisons.flatMap((g) => g.ships), formation });
 export interface BattleView extends RaidView { seed: number; base: { layout: LayoutItem[]; garrisons: { buildingId: string; ships: unknown[] }[]; formation: Formation; loot: LootTable; hold: Hold; silenced: boolean; boosts?: SiegeBoosts } }
 /** What the attacker's cargo rocket can carry home (owner 2026-12-04, L10): its Launch Pad's level, now. */
 const holdOf = (atk: LockedRaid['atk'], now: Date): Hold => cargoHold(topLevel(settleDoc(docOf(atk), now.getTime()).econ.buildings, 'LAUNCH_PAD'));
@@ -63,7 +69,7 @@ export async function scoutRaid(db: Db, accountId: string, raidId: string, clock
       const formation = FORMATIONS[seed % FORMATIONS.length]!;
       await tx.update(v2NeutralBases).set({ underAttackRaidId: raid.id, updatedAt: now }).where(eq(v2NeutralBases.planetId, target.planetId));
       await tx.update(v2Raids).set({ status: 'SCOUTING', scoutedAt: now, snapshot: { layout, garrisons, loot, silenced, formation } }).where(eq(v2Raids.id, raid.id));
-      return { ...await raidView(tx, raid.id, accountId), base: { layout: layout.filter((i) => !hidden(i)), loot: loot.total, hold: holdOf(atk, now), silenced } };
+      return { ...await raidView(tx, raid.id, accountId), base: { layout: layout.filter((i) => !hidden(i)), loot: loot.total, hold: holdOf(atk, now), silenced, defence: defenceOf(garrisons, formation) } };
     }
     const def = target.base;
     const doc = await settleRow(tx, def, now);
@@ -75,7 +81,7 @@ export async function scoutRaid(db: Db, accountId: string, raidId: string, clock
     await saveBase(tx, def, doc, now, { underAttackRaidId: raid.id });
     await tx.update(v2Raids).set({ status: 'SCOUTING', scoutedAt: now, snapshot: { layout, garrisons, loot, silenced, formation: doc.formation ?? 'STANDARD', ...(boosts ? { boosts } : {}) } }).where(eq(v2Raids.id, raid.id));
     await publish(tx, def.home.playerId, 'raid');
-    return { ...await raidView(tx, raid.id, accountId), base: { layout: layout.filter((i) => !hidden(i)), loot: loot.total, hold: holdOf(atk, now), silenced } };
+    return { ...await raidView(tx, raid.id, accountId), base: { layout: layout.filter((i) => !hidden(i)), loot: loot.total, hold: holdOf(atk, now), silenced, defence: defenceOf(garrisons, doc.formation ?? 'STANDARD') } };
   });
 }
 

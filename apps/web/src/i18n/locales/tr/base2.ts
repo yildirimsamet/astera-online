@@ -359,7 +359,7 @@ export const base2 = {
     pickSide: "Saldıracağın meydana dokun",
     fromSide: "Saldır",
     askSide: "{{side}} meydanı",
-    askSideNote: "Bu yönden saldırılsın mı? Onaylarsan yön kilitlenir ve filonu dizersin.",
+    askSideNote: "Onaylarsan yön kilitlenir",
     notHere: "Vazgeç",
     placeHow: "{{name}}: şeride dokun ya da basılı tut ({{left}} kaldı)",
     allPlaced: "Filo dizildi. Gemiye dokun: seç; tekrar: tüm türü",

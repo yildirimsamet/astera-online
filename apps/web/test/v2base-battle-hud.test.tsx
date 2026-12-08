@@ -47,6 +47,20 @@ describe('the battle screen', () => {
     expect(out).toHaveBeenCalledTimes(1);
   });
 
+  /** Owner 2026-12-08: the home fleet is seen once a field is touched, so nothing covers the field while it is asked about. */
+  it('asks about a touched field at the foot, with the field left in sight', () => {
+    const yes = vi.fn(), no = vi.fn();
+    render(<BattleHud {...base} out={{ label: 'Geri çekil', ask: false, onOut: () => undefined }}
+      ask={{ ribbon: 'Doğu meydanı', note: 'Onaylarsan yön kilitlenir', yes: 'Saldır', no: 'Vazgeç', onYes: yes, onNo: no }} />);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    const asked = screen.getByRole('group', { name: 'Doğu meydanı: Onaylarsan yön kilitlenir' });
+    expect(screen.queryByRole('button', { name: 'Geri çekil' }), 'one way back at a time').toBeNull();
+    fireEvent.click(within(asked).getByRole('button', { name: 'Vazgeç' }));
+    fireEvent.click(within(asked).getByRole('button', { name: 'Saldır' }));
+    expect(no).toHaveBeenCalledTimes(1);
+    expect(yes).toHaveBeenCalledTimes(1);
+  });
+
   it('says what giving up costs when the battle gives one (an early quit, owner 2026-12-08)', () => {
     render(<BattleHud {...base} out={{ label: 'Savaşı bitir', ask: true, onOut: () => undefined, note: 'Erken çekilme bedeli' }} />);
     fireEvent.click(screen.getByRole('button', { name: 'Savaşı bitir' }));

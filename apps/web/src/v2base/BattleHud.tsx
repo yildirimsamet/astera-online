@@ -86,7 +86,7 @@ export function BattleHud({ clock, score, haul, tray, selected, onSelect, capsul
   const battleOn = force !== null || score !== null;
   const chosenShip = tray.find((b) => b.ship === selected);
   const chosenCapsule = capsules.find((c) => c.capsule === selectedCapsule);
-  const pick = pickText !== undefined ? pickText : chosenShip
+  const pick = ask ? `${ask.ribbon} · ${ask.note}` : pickText !== undefined ? pickText : chosenShip
     ? t('base2.battle.pickShip', { name: t(`base2.ships.${chosenShip.ship}`), level: t('base2.card.level', { level: chosenShip.level }), left: chosenShip.left })
     : chosenCapsule ? t('base2.battle.pickCapsule', { name: t(`base2.capsules.items.${chosenCapsule.capsule}.name`), left: chosenCapsule.left }) : null;
   return (
@@ -105,8 +105,15 @@ export function BattleHud({ clock, score, haul, tray, selected, onSelect, capsul
         <FloatWord word={word} />
       </div>
       <div className="v2-battle__foot">
-        <div className="v2-battle__row">
-          {out && (
+        {/* A touched field is asked about here, not in a window: its home fleet stays in sight (owner 2026-12-08). */}
+        {ask && (
+          <div className="v2-battle__row" role="group" aria-label={`${ask.ribbon}: ${ask.note}`}>
+            <GameButton size="sm" tone="ghost" glyph="back" className="gk-btn--compact" onPress={ask.onNo}>{ask.no}</GameButton>
+            <GameButton tone="action" heavy glyph="attack" className="v2-battle__attack" onPress={ask.onYes}>{ask.yes}</GameButton>
+          </div>
+        )}
+        <div className="v2-battle__row" hidden={ask !== null}>
+          {out && !ask && (
             <GameButton size="sm" tone="danger" glyph="back" className="gk-btn--compact" onPress={() => { if (out.ask) setAsking(true); else out.onOut(); }}>{out.label}</GameButton>
           )}
           {extra}
@@ -132,15 +139,6 @@ export function BattleHud({ clock, score, haul, tray, selected, onSelect, capsul
           </>
         )}
       </div>
-      {ask && (
-        <Dialog ribbon={ask.ribbon} tone="info" onBack={ask.onNo}
-          actions={<>
-            <GameButton tone="ghost" onPress={ask.onNo}>{ask.no}</GameButton>
-            <GameButton tone="action" glyph="attack" onPress={ask.onYes}>{ask.yes}</GameButton>
-          </>}>
-          <p>{ask.note}</p>
-        </Dialog>
-      )}
       {asking && out && (
         <Dialog ribbon={t('base2.live.endAsk')} tone="hostile" onBack={() => { setAsking(false); }}
           actions={<>

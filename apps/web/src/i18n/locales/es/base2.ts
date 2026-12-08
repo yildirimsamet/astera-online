@@ -359,7 +359,7 @@ export const base2 = {
     pickSide: "Toca el campo desde el que atacas",
     fromSide: "Atacar",
     askSide: "Campo {{side}}",
-    askSideNote: "¿Atacar por este lado? Al confirmar, el lado queda fijo y colocas tu flota.",
+    askSideNote: "Al aceptar, el lado queda fijado",
     notHere: "Aquí no",
     placeHow: "{{name}}: toca o mantén en la franja ({{left}} restantes)",
     allPlaced: "Flota lista. Toca una nave; otra vez para todo su tipo",

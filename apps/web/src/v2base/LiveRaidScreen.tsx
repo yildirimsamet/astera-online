@@ -15,7 +15,7 @@ import { countdown } from '../lib/time.js';
 import { LoadingScreen } from '../shell/LoadingScreen.js';
 import { BaseScene } from './BaseScene.js';
 import { BattleHud, scoutHud } from './BattleHud.js';
-import { LOOK_DEEP, battleForce, fieldFollow } from './battleView.js';
+import { LOOK_DEEP, battleForce, fieldFollow, homeMiddle } from './battleView.js';
 import type { SceneItem } from './baseView.js';
 import type { Focus } from './CameraRig.js';
 import { roomOf } from './hudModel.js';
@@ -105,7 +105,7 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
         refresh();
         return;
       }
-      live.current = scoutSession({ raidId: raid.id, layout: view.base.layout, fleet: raid.fleet ?? [], ...(raid.capsules ? { capsules: raid.capsules } : {}), offer: view.base.loot, ...(view.base.hold ? { hold: view.base.hold } : {}), silenced: view.base.silenced });
+      live.current = scoutSession({ raidId: raid.id, layout: view.base.layout, fleet: raid.fleet ?? [], ...(raid.capsules ? { capsules: raid.capsules } : {}), offer: view.base.loot, ...(view.base.hold ? { hold: view.base.hold } : {}), silenced: view.base.silenced, ...(view.base.defence ? { defence: view.base.defence } : {}) });
       scoutAt.current = Date.now();
       setFocus(overBase());
       setPhase('SCOUT');
@@ -238,6 +238,13 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
   const room = base && roomOf(base, serverNow());
   const s = live.current;
   const layout = s?.layout;
+  // A touched field: the camera over it, its home fleet in sight (owner 2026-12-08); let go, back over the base.
+  const asked = s?.phase === 'SCOUT' && s.step === 'SIDE' ? (s.asking ? s.side : 'BASE') : null;
+  useEffect(() => {
+    if (asked === null) return;
+    const mid = asked === 'BASE' || !live.current ? null : homeMiddle(live.current);
+    setFocus(asked === 'BASE' ? overBase() : mid ? { x: mid.x - FIELD, z: mid.y - FIELD, zoom: zoomRange(window.innerWidth, window.innerHeight).min } : overField(asked, MEYDAN.depth / 2));
+  }, [asked]);
   const siege = s?.siege ?? null;
   // The siege changes in place: `frame` (a few times a second, and at every fall) re-reads it.
   const siegeMotion = useMemo(() => new SiegeMotion(), []);

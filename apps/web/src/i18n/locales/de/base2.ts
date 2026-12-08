@@ -359,7 +359,7 @@ export const base2 = {
     pickSide: "Tippe auf das Feld, von dem du angreifst",
     fromSide: "Angreifen",
     askSide: "Feld {{side}}",
-    askSideNote: "Von dieser Seite angreifen? Danach steht die Seite fest und du stellst deine Flotte auf.",
+    askSideNote: "Zustimmen sperrt die Seite",
     notHere: "Nicht hier",
     placeHow: "{{name}}: auf den Streifen tippen oder halten ({{left}} übrig)",
     allPlaced: "Flotte aufgestellt. Tippe ein Schiff an; nochmal für den ganzen Typ",
