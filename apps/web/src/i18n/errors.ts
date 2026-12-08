@@ -67,11 +67,12 @@ export function describeError(err: unknown): string {
     if (err.code === 'STREAM_FAILED') return i18n.t('errors.streamFailed');
     // OUT_OF_RANGE is shared with ships, probes and the Telescope: only the Gözcü's own refusal says Gözcü.
     if (isMoonError(err.code) && (err.code !== 'OUT_OF_RANGE' || err.params?.context === 'gozcu')) return moonT(`errors.${err.code}`);
-    if (err.code === 'PERSONAL_RAID_COOLDOWN') {
+    // The early quit's bans (owner 2026-12-08) end at a time, like the personal raid cooldown.
+    if (err.code === 'PERSONAL_RAID_COOLDOWN' || err.code === 'FLEET_UPSET' || err.code === 'TARGET_QUIT') {
       const until = err.params?.until;
       const at = typeof until === 'string' ? Date.parse(until) : NaN;
       if (!Number.isFinite(at)) return i18n.t('errors.unknown');
-      return i18n.t('errors.PERSONAL_RAID_COOLDOWN', {
+      return i18n.t(`errors.${err.code}`, {
         until: new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeStyle: 'medium' }).format(at),
       });
     }

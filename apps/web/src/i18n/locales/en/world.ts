@@ -413,6 +413,8 @@ export const focus = {
       "That commander is further developed than you — a raid spans at most one tier",
     attackProtected: "Protected — this world cannot be raided yet",
     attackProtectedShort: "Protected · {{duration}}",
+    attackUpset: "Fleet upset · {{duration}}",
+    attackQuitTarget: "You pulled out · {{duration}}",
     attackShort: "Plan attack",
     probeShort: "Probe",
     probeBatteryHint: "Last report: probe battery {{ready}}/{{capacity}} charges",

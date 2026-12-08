@@ -399,6 +399,8 @@ export const focus = {
       "Ce commandant est trop développé par rapport à toi — l’écart maximal autorisé pour un raid est d’un palier",
     attackProtected: "Protégé — ce monde ne peut pas encore être attaqué",
     attackProtectedShort: "Protégé · {{duration}}",
+    attackUpset: "Flotte fâchée · {{duration}}",
+    attackQuitTarget: "Retrait trop tôt · {{duration}}",
     attackShort: "Planifier l’attaque",
     probeShort: "Sonde",
     probeBatteryHint: "Dernier rapport : batterie anti-sondes {{ready}}/{{capacity}} charges",

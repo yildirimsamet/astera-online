@@ -20,8 +20,8 @@ import type { SceneItem } from './baseView.js';
 import type { Focus } from './CameraRig.js';
 import { roomOf } from './hudModel.js';
 import {
-  beginBattle, cancelSide, capsuleTrayOf, chooseType, commitPlan, commitRefused, confirmSide, endBattle, fleetTray, scoutLeft, scoutSession, selectCapsule,
-  takeOutbox, type LiveRaid,
+  beginBattle, cancelSide, capsuleTrayOf, checkpointFailed, chooseType, commitPlan, commitRefused, confirmSide, endBattle, fleetTray, quitsEarly, scoutLeft,
+  scoutSession, selectCapsule, takeOutbox, type LiveRaid,
 } from './liveRaid.js';
 import { fleetReport, outcomeOf } from './outcome.js';
 import { RaidEnd } from './RaidEnd.js';
@@ -70,6 +70,8 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
   const live = useRef<LiveRaid | null>(null);
   const started = useRef(false);
   const lastSent = useRef(0);
+  /** One checkpoint on the wire at a time: a failed one puts its commands back in order. */
+  const sending = useRef(false);
   const scoutAt = useRef(0);
   /** When the curtain parted: the shown scout time starts here (the server's window, from `scoutAt`, is longer). */
   const seenAt = useRef(0);
@@ -119,15 +121,26 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
     return () => { window.clearInterval(timer); };
   }, []);
 
-  const finish = useCallback(async () => {
+  /**
+   * How the battle ends (owner 2026-12-08: only the attacker's own end can be an early quit). END gives up here (or
+   * closes a battle that played itself out); PLAY_OUT lets the server fight it to the end; READ takes the end the
+   * server already settled. A settled raid is read from the log: the open-raid list no longer holds it.
+   */
+  const finish = useCallback(async (how: 'END' | 'PLAY_OUT' | 'READ' = 'END') => {
     const s = live.current;
     if (!s || phase === 'SETTLING' || phase === 'RESULT') return;
     setPhase('SETTLING');
-    const end = endBattle(s);
-    try {
-      setResult(await api.v2FinishRaid(raid.id, end));
-    } catch {
-      setResult((await api.v2Raids().catch(() => [])).find((r) => r.id === raid.id) ?? null);
+    const settled = async () => (await api.v2RaidLog().catch(() => [])).find((r) => r.id === raid.id) ?? null;
+    if (how === 'READ') {
+      s.phase = 'OVER';
+      setResult(await settled());
+    } else {
+      const end = endBattle(s, how === 'END');
+      try {
+        setResult(await api.v2FinishRaid(raid.id, end));
+      } catch {
+        setResult(await settled());
+      }
     }
     setPhase('RESULT');
     playSound('rankup');
@@ -139,14 +152,18 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
     lastSent.current = Date.now();
     const timer = window.setInterval(() => {
       const s = live.current;
-      if (!s) return;
+      if (!s || sending.current) return;
       const commands = takeOutbox(s);
       if (commands.length === 0 && Date.now() - lastSent.current < HEARTBEAT_MS) return;
       lastSent.current = Date.now();
+      sending.current = true;
       api.v2CheckpointRaid(raid.id, commands).catch((error: unknown) => {
-        onRefused({ code: codeOf(error) });
-        void finish();
-      });
+        // Never a surrender (R2 S5): a lost line sends again, a settled battle is read, a refusal plays out.
+        const code = codeOf(error);
+        const next = checkpointFailed(s, commands, code);
+        if (next === 'SETTLED') void finish('READ');
+        if (next === 'PLAY_OUT') { onRefused({ code }); void finish('PLAY_OUT'); }
+      }).finally(() => { sending.current = false; });
     }, CHECKPOINT_MS);
     return () => { window.clearInterval(timer); };
   }, [phase, api, raid.id, onRefused, finish]);
@@ -282,7 +299,8 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
           hint={phase === 'SCOUT' && s.silenced ? t('base2.live.silenced') : null}
           plan={scout?.plan ?? null} ask={scout?.ask ?? null}
           out={phase === 'SCOUT' ? { label: t('base2.live.retreat'), ask: false, onOut: retreat }
-            : phase === 'LIVE' ? { label: t('base2.live.end'), ask: true, onOut: () => { void finish(); } } : null} />
+            : phase === 'LIVE' ? { label: t('base2.live.end'), ask: true, onOut: () => { void finish(); },
+              note: quitsEarly(s) ? t(raidShowsTrophies(raid) ? 'base2.live.quitNote' : 'base2.live.quitNoteNeutral') : undefined } : null} />
       )}
       <ArrivalCurtain onReady={seen} />
       {phase === 'RESULT' && lifted && result?.result && <RaidEnd outcome={outcomeOf(result.result)} trophies={raidShowsTrophies(raid)} fleet={s ? fleetReport(s.fleet, s.fleet, result.result.survivors ?? s.fleet) : []}

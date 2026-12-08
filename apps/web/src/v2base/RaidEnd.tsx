@@ -33,7 +33,7 @@ export function RaidEnd({ outcome, trophies = true, fleet, room, homeMs, full: f
     <BattleResult tone={outcome.win ? 'win' : 'loss'} title={t(outcome.win ? 'base2.live.victory' : 'base2.live.defeat')}
       stars={outcome.stars} starsLabel={t('base2.live.starsOf', { stars: outcome.stars })}
       detail={t('base2.live.destroyed', { percent: outcome.percent })} rows={rows}
-      {...(filled ? { aside: t('base2.live.cargoLeft') } : {})}
+      {...(filled || outcome.quit ? { aside: [filled ? t('base2.live.cargoLeft') : '', outcome.quit ? t(trophies ? 'base2.live.quitRow' : 'base2.live.quitRowNeutral') : ''].filter(Boolean).join(' ') } : {})}
       {...(homeMs === undefined ? {} : { note: t(homeMs > 0 ? 'base2.live.homeIn' : 'base2.live.homeNow', { time: countdown(homeMs) }) })}
       ships={{ title: t('base2.live.fleet'), list: fleet.map((f) => ({ art: shipArt(f.ship), used: f.used, lost: f.lost, label: t('base2.live.shipUsed', { name: t(`base2.ships.${f.ship}`), used: f.used, lost: f.lost }) })) }}
       action={{ label: t('base2.live.home'), onPress: onDone }} />

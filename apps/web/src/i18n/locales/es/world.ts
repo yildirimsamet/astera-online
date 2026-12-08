@@ -410,6 +410,8 @@ export const focus = {
       "Ese comandante está más desarrollado que tú: una banda abarca como máximo un nivel",
     attackProtected: "Protegido: este mundo aún no puede ser atacado",
     attackProtectedShort: "Protegido · {{duration}}",
+    attackUpset: "Flota molesta · {{duration}}",
+    attackQuitTarget: "Te retiraste · {{duration}}",
     attackShort: "Planear ataque",
     probeShort: "Sonda",
     probeBatteryHint: "Último informe: batería antisondas {{ready}}/{{capacity}} cargas",

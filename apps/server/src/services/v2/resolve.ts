@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm';
-import { NEUTRAL_REST_MS, afterDefence, applyLootLoss, applyWideHold, capTaken, capsulesCount, cargoHold, lootTaken, protectionAfterDefence, settleDoc, trophyOffer, trophyResult, type BaseDoc } from '@astera/rules/base2d';
+import { NEUTRAL_REST_MS, afterDefence, applyLootLoss, applyWideHold, capTaken, capsulesCount, cargoHold, isEarlyQuit, lootTaken, protectionAfterDefence, quitTrophies, settleDoc, trophyOffer, trophyResult, type BaseDoc } from '@astera/rules/base2d';
 import { battleResult, capsulesAfter, fleetAfterBattle, heldAfterBattle, runBattle, validateBattle } from '@astera/rules/siege2d';
 import type { Tx } from '../../db/client.js';
 import { v2Bases, v2NeutralBases, v2Raids } from '../../db/schema.js';
@@ -17,7 +17,8 @@ import { clearTheSky, giveBackTime, type LockedRaid, type RaidRow } from './raid
  * that comes under a shield by it has its sky cleared: every other fleet bound for it turns home.
  * Neutral targets (G4): loot only, no trophies or shield changes; >= 1 star puts the world to rest for 12 h
  * and clears its sky; 0 stars leaves it open at once.
- * `endTick`: the attacker surrendered there; null = no more commands, the battle plays out.
+ * `endTick`: the attacker surrendered there; null = no more commands, the battle plays out. Surrendering in the first
+ * 30 s without a star is an early quit (owner 2026-12-08): the loss trophies, none to the defender, and bans at launch.
  */
 const max = (a: Date | null, b: number | undefined): Date | null => b === undefined ? a : new Date(Math.max(a?.getTime() ?? 0, b));
 
@@ -32,6 +33,7 @@ export async function resolveRaid(tx: Tx, locked: LockedRaid, now: Date, endTick
     silenced: snap.silenced ?? false, ...(snap.boosts ? { boosts: snap.boosts } : {}),
   }, r.commands, endTick);
   const fought = battleResult(battle);
+  const quit = isEarlyQuit(battle.surrendered ? fought.ticks : null, fought.stars);
   const survivors = fleetAfterBattle(r.fleet, fought);
   const unusedCapsules = capsulesAfter(r.capsules, fought.capsulesUsed);
   const usedCaps = capsulesCount(fought.capsulesUsed) > 0 ? fought.capsulesUsed : undefined;
@@ -53,7 +55,7 @@ export async function resolveRaid(tx: Tx, locked: LockedRaid, now: Date, endTick
       status: 'RESOLVED', resolvedAt: now,
       result: {
         survivors, stars: fought.stars, percent: fought.percent, commandCenterDestroyed: fought.commandCenterDestroyed,
-        loot: payout, trophies: 0, defenderTrophies: 0, ticks: fought.ticks,
+        loot: payout, trophies: 0, defenderTrophies: 0, ticks: fought.ticks, ...(quit ? { quit } : {}),
         ...(usedCaps ? { capsulesUsed: usedCaps } : {}),
         ...(homeAt ? { homeAt: homeAt.toISOString() } : {}),
       },
@@ -69,7 +71,8 @@ export async function resolveRaid(tx: Tx, locked: LockedRaid, now: Date, endTick
   }
 
   const def = target.base;
-  const delta = trophyResult(trophyOffer(atk.trophies, def.trophies), fought.stars);
+  const offer = trophyOffer(atk.trophies, def.trophies);
+  const delta = quit ? quitTrophies(offer) : trophyResult(offer, fought.stars);
   const atkTrophies = Math.max(0, atk.trophies + delta.attacker);
   const defTrophies = Math.max(0, def.trophies + delta.defender);
   const guard = protectionAfterDefence(nowMs, fought.percent, fought.commandCenterDestroyed);
@@ -86,7 +89,7 @@ export async function resolveRaid(tx: Tx, locked: LockedRaid, now: Date, endTick
   const [next] = await tx.update(v2Raids).set({
     status: 'RESOLVED', resolvedAt: now,
     result: { survivors, stars: fought.stars, percent: fought.percent, commandCenterDestroyed: fought.commandCenterDestroyed,
-      loot: payout, trophies: atkTrophies - atk.trophies, defenderTrophies: defTrophies - def.trophies, ticks: fought.ticks,
+      loot: payout, trophies: atkTrophies - atk.trophies, defenderTrophies: defTrophies - def.trophies, ticks: fought.ticks, ...(quit ? { quit } : {}),
       ...(usedCaps ? { capsulesUsed: usedCaps } : {}),
       ...(homeAt ? { homeAt: homeAt.toISOString() } : {}) },
   }).where(eq(v2Raids.id, r.id)).returning();

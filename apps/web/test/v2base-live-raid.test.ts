@@ -5,8 +5,8 @@ import {
 } from '@astera/rules/siege2d';
 import { battleViewSchema, scoutViewSchema } from '../src/api/v2Schemas.js';
 import {
-  advanceLive, beginBattle, cancelSide, capsuleTrayOf, chooseFormation, chooseShips, chooseSide, confirmSide, scoutLeft, chooseType, commitPlan, commitRefused, drawnAt, endBattle,
-  fleetTray, moveChosen, moveShip, orderAt, placeAt, scoutSession, scoutTray, selectCapsule, takeOutbox, tapShip, throwAt, type LiveRaid,
+  advanceLive, beginBattle, cancelSide, capsuleTrayOf, checkpointFailed, chooseFormation, chooseShips, chooseSide, confirmSide, scoutLeft, chooseType, commitPlan, commitRefused, drawnAt, endBattle,
+  fleetTray, moveChosen, moveShip, orderAt, placeAt, quitsEarly, scoutSession, scoutTray, selectCapsule, takeOutbox, tapShip, throwAt, type LiveRaid,
 } from '../src/v2base/liveRaid.js';
 
 /**
@@ -239,6 +239,41 @@ describe('v2 live raid: the battle', () => {
     expect(end.endTick).toBe(20);
     expect(s.battle!.finished).toBe(true);
     expect(s.phase).toBe('OVER');
+  });
+  it('ending in the first 30 s without a star is an early quit; later, or a star taken, is not (owner 2026-12-08)', () => {
+    const s = scouted();
+    commitPlan(s);
+    battle(s);
+    expect(quitsEarly(s)).toBe(true);
+    for (let i = 0; i < 899; i++) advanceLive(s, 1000 / 30);
+    expect(quitsEarly(s)).toBe(true);
+    advanceLive(s, 1000 / 30);
+    expect(quitsEarly(s)).toBe(false);
+    expect(quitsEarly(scouted()), 'no battle yet: nothing to quit').toBe(false);
+  });
+  it('the battle plays out to the end when the attacker does not give up: no end tick', () => {
+    const s = scouted();
+    commitPlan(s);
+    battle(s);
+    for (let i = 0; i < 20; i++) advanceLive(s, 1000 / 30);
+    expect(endBattle(s, false).endTick).toBeUndefined();
+    expect(s.phase).toBe('OVER');
+  });
+  it('a checkpoint that does not get through is never a surrender: a lost line sends again, a settled battle is read', () => {
+    const s = scouted();
+    commitPlan(s);
+    battle(s, []);
+    until(s, (x) => x.battle!.phase === 'SIEGE');
+    orderAt(s, 'cc', [0]);
+    const sent = takeOutbox(s);
+    expect(sent).toHaveLength(1);
+    expect(checkpointFailed(s, sent, 'NETWORK')).toBe('RETRY');
+    expect(takeOutbox(s), 'the same order goes again').toEqual(sent);
+    expect(checkpointFailed(s, sent, 'UNREACHABLE')).toBe('RETRY');
+    expect(takeOutbox(s)).toEqual(sent);
+    expect(checkpointFailed(s, sent, 'NOT_ACTIVE')).toBe('SETTLED');
+    expect(takeOutbox(s)).toEqual([]);
+    expect(checkpointFailed(s, [], 'BAD_COMMANDS')).toBe('PLAY_OUT');
   });
   it('every side gives the same kind of battle', () => {
     for (const side of BASE_SIDES) {

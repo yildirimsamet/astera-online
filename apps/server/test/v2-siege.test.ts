@@ -1,9 +1,10 @@
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { capTaken, cargoHold, lootTaken, storageCapacity, type ArmyShip, type BaseDoc } from '@astera/rules/base2d';
+import { EARLY_QUIT, capTaken, cargoHold, lootTaken, storageCapacity, trophyOffer, type ArmyShip, type BaseDoc } from '@astera/rules/base2d';
 import { battleResult, formationPlaces, runBattle, sampleKm5Base, sampleKm5Garrisons } from '@astera/rules/siege2d';
 import { missions, planets, v2Raids } from '../src/db/schema.js';
+import { V2_ENGINE_VERSION } from '../src/services/v2/siege.js';
 import { testDb } from './helpers.js';
 import { v2App } from './v2helpers.js';
 
@@ -302,6 +303,72 @@ describe('v2 live raid: scout, commit, finish, resolve', () => {
     expect(out.result).toMatchObject({ ticks: 120 });
   });
 
+  /**
+   * Owner 2026-12-08: "savaşı başlatıp hemen teslim olursa, evet ceza verelim ... 1 saat savaşamama cooldown'ı ... eksi kupa
+   * ... o saldırdıgı kişeye ise 4 saat saldıramasın", but not when the battle is truly lost (a dropout, the clock).
+   */
+  describe('an early quit', () => {
+    const BANS = ['FLEET_UPSET', 'TARGET_QUIT'];
+    const launchAt = async (who: Commander) => {
+      await t.setHome(atk, { army: ARMY, resources: { DEUTERIUM: 100 } });
+      return atk.call('POST', '/api/fleet/launch', { targetPlanetId: (await t.row(who)).planetId, fleet: { SHIELD: 1 } });
+    };
+    const refusal = async (who: Commander) => (await launchAt(who)).json<{ error?: string }>().error;
+    /** Fights for `ms`, still talking to the server (a word every 20 s; 30 s of silence is a dropout). */
+    const fightFor = async (ms: number, endTick?: number) => {
+      await post(atk, 'scout');
+      await commit();
+      for (let left = ms; left > 0; left -= 20 * SEC) {
+        t.later(Math.min(left, 20 * SEC));
+        if (left > 20 * SEC) expect((await post(atk, 'checkpoint', { commands: [] })).statusCode).toBe(200);
+      }
+      return resultSchema.parse((await post(atk, 'finish', { commands: [], ...(endTick === undefined ? {} : { endTick }) })).json());
+    };
+
+    it('costs the loss trophies, gives the defender none, upsets the fleet for 1 h and keeps that player off limits for 4 h', async () => {
+      const third = await t.commander('Third');
+      await third.call('GET', '/api/v2/base');
+      await t.setHome(third, { doc: km5Doc });
+      await t.db.update(planets).set({ x: 1800, y: 0, z: 0 }).where(eq(planets.id, (await t.row(third)).planetId));
+      const before = { atk: await t.view(atk), def: await t.view(def) };
+      const out = await fightFor(5 * SEC, 120);
+      const quitAt = t.clock.now().getTime();
+      expect(out.result).toMatchObject({ stars: 0, quit: true, defenderTrophies: 0 });
+      const offer = trophyOffer(before.atk.trophies, before.def.trophies);
+      expect((await t.view(atk)).trophies).toBe(Math.max(0, before.atk.trophies - offer.loss));
+      expect((await t.view(def)).trophies, 'no trophies for a fight that never was').toBe(before.def.trophies);
+
+      const upset = { error: 'FLEET_UPSET', params: { until: new Date(quitAt + EARLY_QUIT.upsetMs).toISOString() } };
+      expect((await launchAt(third)).json()).toMatchObject(upset);
+      t.later(20 * MIN);
+      await t.tick();
+      expect((await launchAt(def)).json(), 'home again, still upset').toMatchObject(upset);
+      t.clock.set(new Date(quitAt + EARLY_QUIT.upsetMs + SEC));
+      const elsewhere = await launchAt(third);
+      expect(elsewhere.statusCode, elsewhere.body).toBe(200);
+      expect((await launchAt(def)).json()).toMatchObject({ error: 'TARGET_QUIT', params: { until: new Date(quitAt + EARLY_QUIT.targetMs).toISOString() } });
+      t.clock.set(new Date(quitAt + EARLY_QUIT.targetMs + SEC));
+      expect(BANS).not.toContain(await refusal(def));
+    });
+
+    it('ending the battle after its first 30 s is an ordinary loss: no bans', async () => {
+      const out = await fightFor(31 * SEC, EARLY_QUIT.ticks + 30);
+      expect(out.result.quit).toBeUndefined();
+      expect(BANS).not.toContain(await refusal(def));
+    });
+
+    it('a battle lost to a dropped connection is not a quit', async () => {
+      await post(atk, 'scout');
+      await commit();
+      t.later(30 * SEC);
+      await t.tick();
+      const raid = await stored();
+      expect(raid.status).toBe('RESOLVED');
+      expect(raid.result?.quit).toBeUndefined();
+      expect(BANS).not.toContain(await refusal(def));
+    });
+  });
+
   it('both sides can fetch the replay once the battle is live; it re-fights to the stored result; a stranger cannot; an old engine gives only the summary', async () => {
     const replaySchema = z.object({ engineVersion: z.string(), replayable: z.boolean(), seed: z.number().optional(),
       layout: z.array(z.object({ kind: z.string() }).passthrough()).optional(), commands: z.array(z.object({ tick: z.number() }).passthrough()).optional() }).passthrough();
@@ -309,7 +376,7 @@ describe('v2 live raid: scout, commit, finish, resolve', () => {
     expect((await atk.call('GET', `/api/v2/raids/${raidId}/replay`)).json()).toMatchObject({ error: 'NOT_STARTED' });
     await commit();
     const live = replaySchema.parse((await def.call('GET', `/api/v2/raids/${raidId}/replay`)).json());
-    expect(live).toMatchObject({ engineVersion: 'v3.0', replayable: true, status: 'ACTIVE', formation: 'STANDARD' });
+    expect(live).toMatchObject({ engineVersion: V2_ENGINE_VERSION, replayable: true, status: 'ACTIVE', formation: 'STANDARD' });
     expect(live.commands).toHaveLength(1);
     t.later(5 * SEC);
     await post(atk, 'finish', { commands: [] });

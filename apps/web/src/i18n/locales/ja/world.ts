@@ -411,6 +411,8 @@ export const focus = {
       "その司令官はあなたよりもさらに成長しています - レイドは最大でも 1 層に及びます",
     attackProtected: "保護中 — この世界はまだ襲撃できません",
     attackProtectedShort: "保護されています · {{duration}}",
+    attackUpset: "艦隊が不満 · {{duration}}",
+    attackQuitTarget: "早期撤退 · {{duration}}",
     attackShort: "攻撃を計画する",
     probeShort: "プローブ",
     probeBatteryHint: "前回の報告：プローブ防衛砲台 弾{{ready}}/{{capacity}}",

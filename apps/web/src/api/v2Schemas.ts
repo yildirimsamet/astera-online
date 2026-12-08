@@ -88,6 +88,7 @@ export const raidViewSchema = z.object({
     defenderTrophies: z.number().optional(),
     capsulesUsed: capsuleCounts.optional(),
     ticks: z.number().optional(),
+    quit: z.boolean().optional(),
   }).nullable(),
   fleet: z.array(armyShip).optional(),
   capsules: capsuleCounts.optional(),

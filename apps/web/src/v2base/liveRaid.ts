@@ -1,9 +1,9 @@
 import {
-  CAPSULE_TYPES, SHIP_TYPES,
+  CAPSULE_TYPES, SHIP_TYPES, isEarlyQuit,
   type CapsuleCounts, type CapsuleType, type LootTable, type ShipType, type SiegeBoosts, type StoredResource,
 } from '@astera/rules/base2d';
 import {
-  MEYDAN, SIEGE, bodyRadius, bodiesOf, createBattle, fieldToWorld, formationPlaces, inDeployZone, isCapsuleCommand, isPlanCommand,
+  MEYDAN, SIEGE, battleResult, bodyRadius, bodiesOf, createBattle, fieldToWorld, formationPlaces, inDeployZone, isCapsuleCommand, isPlanCommand,
   onBattleGround, orderShips, queueBattleCapsules, stepBattle, surrenderBattle,
   type BaseSide, type BattleCommand, type BattleState, type CapsuleDrop, type FieldEvent, type FieldPlace, type FleetShip, type Formation,
   type OrderCommand, type PlanCommand, type SiegeLayoutItem, type SiegeState,
@@ -370,6 +370,21 @@ export function throwAt(s: LiveRaid, x: number, y: number): ThrowAnswer {
   return { ok: true, capsule };
 }
 
+/**
+ * A checkpoint that did not get through is never a surrender (R2 S5; owner 2026-12-08: an early quit is punished, a
+ * dropped line is not). A lost line puts its commands back to go again (one checkpoint is in flight at a time); a battle
+ * the server already settled is read; any other refusal lets the battle play out with what the server has.
+ */
+export function checkpointFailed(s: LiveRaid, commands: readonly BattleCommand[], code: string): 'RETRY' | 'SETTLED' | 'PLAY_OUT' {
+  if (code === 'NOT_ACTIVE') return 'SETTLED';
+  if (code !== 'NETWORK' && code !== 'UNREACHABLE') return 'PLAY_OUT';
+  s.sent -= commands.length;
+  return 'RETRY';
+}
+
+/** Giving up now would be an early quit (owner 2026-12-08): the first 30 s of the battle, no star yet. */
+export const quitsEarly = (s: LiveRaid): boolean => s.battle !== null && !s.battle.finished && isEarlyQuit(s.battle.tick, battleResult(s.battle).stars);
+
 /** Commands the server has not been sent yet; they count as sent from here. */
 export function takeOutbox(s: LiveRaid): BattleCommand[] {
   const out = s.commands.slice(s.sent);
@@ -441,11 +456,11 @@ export const secondsLeft = (b: BattleState): number => Math.max(0, Math.ceil((SI
  * The end: what to tell the server. A battle that played itself out ends where the server's own run will; one the
  * attacker stops ends at this tick (surrender).
  */
-export function endBattle(s: LiveRaid): { commands: BattleCommand[]; endTick?: number } {
+export function endBattle(s: LiveRaid, surrender = true): { commands: BattleCommand[]; endTick?: number } {
   const b = s.battle;
   const commands = takeOutbox(s);
   s.phase = 'OVER';
-  if (!b || b.finished) return { commands };
+  if (!b || b.finished || !surrender) return { commands };
   const endTick = b.tick;
   surrenderBattle(b);
   stepBattle(b);

@@ -386,6 +386,8 @@ export const focus = {
       "Bu komutan senden fazla gelişmiş — akın için gelişim farkı en fazla bir kademe olabilir",
     attackProtected: "Korumalı — bu dünyaya henüz akın edilemez",
     attackProtectedShort: "Korumalı · {{duration}}",
+    attackUpset: "Filon kırgın · {{duration}}",
+    attackQuitTarget: "Bu komutandan çekildin · {{duration}}",
     attackShort: "Saldırı planla",
     probeShort: "Sonda",
     probeBatteryHint: "Son raporda sonda bataryası: {{ready}}/{{capacity}} şarj",

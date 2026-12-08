@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  destructionPercent, leagueOf, protectionAfterDefence, shieldAfterOwnAttack, starsOf, trophyOffer, trophyResult,
+  EARLY_QUIT, destructionPercent, isEarlyQuit, leagueOf, protectionAfterDefence, quitTrophies, shieldAfterOwnAttack, starsOf, trophyOffer, trophyResult,
 } from '../src/base2d/trophies.js';
 
 /**
@@ -78,5 +78,26 @@ describe('base2d trophies, leagues and protection', () => {
     expect(shieldAfterOwnAttack(NOW + 20 * H, NOW, 9)).toBe(NOW + 14 * H);
     expect(shieldAfterOwnAttack(NOW + 2 * H, NOW, 0)).toBe(NOW);
     expect(shieldAfterOwnAttack(NOW - H, NOW, 0)).toBe(NOW - H);   // no shield: nothing to cut
+  });
+});
+
+/**
+ * EARLY QUIT (owner 2026-12-08): "savaşı başlatıp hemen teslim olursa ... ceza verelim" but not when the battle is truly
+ * lost to a dropped connection. Only the attacker's own end, in the first 30 s, with no star, is a quit.
+ */
+describe('base2d early quit', () => {
+  it('is the attacker ending the battle in its first 30 s without a star', () => {
+    expect(EARLY_QUIT).toEqual({ ticks: 900, upsetMs: H, targetMs: 4 * H });
+    expect(isEarlyQuit(0, 0)).toBe(true);
+    expect(isEarlyQuit(899, 0)).toBe(true);
+    expect(isEarlyQuit(900, 0), 'from 30 s on it is an ordinary end').toBe(false);
+    expect(isEarlyQuit(120, 1), 'a star taken is not running away').toBe(false);
+    expect(isEarlyQuit(null, 0), 'no end of its own: a dropout, the clock or a lost fleet').toBe(false);
+  });
+
+  it('costs the attacker the loss offer and gives the defender nothing', () => {
+    const offer = trophyOffer(1000, 1000);
+    expect(quitTrophies(offer)).toEqual({ attacker: -offer.loss, defender: 0 });
+    expect(quitTrophies(offer).attacker).toBe(trophyResult(offer, 0).attacker);
   });
 });

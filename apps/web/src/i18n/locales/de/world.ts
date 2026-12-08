@@ -410,6 +410,8 @@ export const focus = {
       "Dieser Kommandant ist weiter entwickelt als du – ein Überfall erstreckt sich höchstens über eine Stufe",
     attackProtected: "Geschützt – diese Welt kann noch nicht überfallen werden",
     attackProtectedShort: "Geschützt · {{duration}}",
+    attackUpset: "Flotte verärgert · {{duration}}",
+    attackQuitTarget: "Früh abgebrochen · {{duration}}",
     attackShort: "Angriff planen",
     probeShort: "-Sonde",
     probeBatteryHint: "Letzter Bericht: Sondenbatterie {{ready}}/{{capacity}} Ladungen",

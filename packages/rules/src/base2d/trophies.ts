@@ -25,6 +25,16 @@ export function trophyResult(offer: { win: number; loss: number }, stars: number
   return { attacker: gain, defender: -gain };
 }
 
+/**
+ * EARLY QUIT (owner 2026-12-08: "savaşı başlatıp hemen teslim olursa ... ceza verelim", not when a player truly loses the
+ * battle to a dropped connection). The attacker's own end in the first 30 s of the battle, with no star taken: the fleet
+ * is upset with its commander and will not raid for an hour, the commander may not raid that player for four hours, and
+ * the defender gains no trophies (no feeding a friend). A dropout, the clock or a lost fleet has no end of its own (null).
+ */
+export const EARLY_QUIT = { ticks: 30 * 30, upsetMs: HOUR, targetMs: 4 * HOUR } as const;
+export const isEarlyQuit = (endTick: number | null, stars: number): boolean => endTick !== null && endTick < EARLY_QUIT.ticks && stars === 0;
+export const quitTrophies = (offer: { win: number; loss: number }): { attacker: number; defender: number } => ({ attacker: -offer.loss, defender: 0 });
+
 /** Share of buildings destroyed (walls excluded by the caller), floored: 100 only when all fell. */
 export function destructionPercent(destroyed: number, total: number): number {
   return total > 0 ? Math.floor((100 * destroyed) / total) : 0;
@@ -60,3 +70,8 @@ export function shieldAfterOwnAttack(shieldUntil: number, now: number, priorAtta
   const hours = COC_ATTACK_SHIELD_REDUCE_HOURS[Math.min(priorAttacks, COC_ATTACK_SHIELD_REDUCE_HOURS.length - 1)]!;
   return Math.max(now, shieldUntil - hours * HOUR);
 }
+
+/** A base whose Command Center is more than this many levels under the attacker's is left alone (owner 2026-12-03). */
+export const KM_REACH = 2;
+/** The defender's Command Center is out of the attacker's reach: too far below to be raided. */
+export const belowReach = (attackerKm: number, defenderKm: number): boolean => defenderKm < attackerKm - KM_REACH;

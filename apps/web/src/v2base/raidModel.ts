@@ -1,4 +1,5 @@
-import type { RaidView } from '../api/v2Schemas.js';
+import { EARLY_QUIT } from '@astera/rules/base2d';
+import type { RaidLogEntry, RaidView } from '../api/v2Schemas.js';
 
 /**
  * A RAID'S CLOCK ON THE PHONE (notebook §11 G5). The flights are the galaxy's; a raid starts when the fleet is over
@@ -91,3 +92,19 @@ export function raidDisplayTitle(raid: Pick<RaidView, 'opponent' | 'neutral'>, w
 
 /** Neutral raids never move trophies (G4): results and battle log entries omit the trophy line. */
 export const raidShowsTrophies = (raid: Pick<RaidView, 'neutral'>): boolean => raid.neutral !== true;
+
+/**
+ * An early quit's bans as the galaxy shows them (owner 2026-12-08), read from the commander's own battle log: the
+ * fleet is upset for an hour from the newest quit, and each commander's world it ran from is off limits for four.
+ */
+export function quitBans(log: readonly RaidLogEntry[], now: number): { upsetUntil: number | null; offLimits: ReadonlyMap<string, number> } {
+  let upsetUntil: number | null = null;
+  const offLimits = new Map<string, number>();
+  for (const e of log) {
+    if (e.role !== 'ATTACKER' || e.result?.quit !== true) continue;
+    const at = Date.parse(e.resolvedAt);
+    if (at + EARLY_QUIT.upsetMs > now) upsetUntil = Math.max(upsetUntil ?? 0, at + EARLY_QUIT.upsetMs);
+    if (e.neutral !== true && at + EARLY_QUIT.targetMs > now) offLimits.set(e.planetId, Math.max(offLimits.get(e.planetId) ?? 0, at + EARLY_QUIT.targetMs));
+  }
+  return { upsetUntil, offLimits };
+}

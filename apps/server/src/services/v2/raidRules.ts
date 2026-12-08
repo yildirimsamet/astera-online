@@ -1,5 +1,5 @@
-import { and, eq, inArray, or } from 'drizzle-orm';
-import { settleDoc } from '@astera/rules/base2d';
+import { and, desc, eq, gt, inArray, or, sql } from 'drizzle-orm';
+import { EARLY_QUIT, settleDoc } from '@astera/rules/base2d';
 import type { Queryable, Tx } from '../../db/client.js';
 import { missions, planets, v2Bases, v2NeutralBases, v2Raids, type V2RaidStatus } from '../../db/schema.js';
 import { GameError } from '../planet.js';
@@ -22,6 +22,21 @@ export const raidBlock = (me: Pick<Base, 'km'>, them: Pick<Base, 'km' | 'shieldU
 };
 const REFUSED: Readonly<Record<RaidBlock, string>> = { LOW: 'TARGET_LOW', SHIELD: 'TARGET_SHIELDED' };
 
+/**
+ * An early quit's bans (owner 2026-12-08): the fleet is upset with its commander and will not fight for an hour, and the
+ * player it ran from is off limits for four. Read from the quits of the last four hours, newest first.
+ */
+async function assertNotQuit(tx: Tx, attackerId: string, defenderId: string | null, now: Date): Promise<void> {
+  const quits = await tx.select({ defender: v2Raids.defenderAccountId, at: v2Raids.resolvedAt }).from(v2Raids)
+    .where(and(eq(v2Raids.attackerAccountId, attackerId), eq(v2Raids.status, 'RESOLVED'), gt(v2Raids.resolvedAt, new Date(now.getTime() - EARLY_QUIT.targetMs)),
+      sql`(${v2Raids.result}->>'quit')::boolean is true`))
+    .orderBy(desc(v2Raids.resolvedAt));
+  const upset = quits[0]?.at ? quits[0].at.getTime() + EARLY_QUIT.upsetMs : 0;
+  if (upset > now.getTime()) throw new GameError('FLEET_UPSET', 'The fleet will not fight yet', 409, { until: new Date(upset).toISOString() });
+  const fled = defenderId === null ? undefined : quits.find((q) => q.defender === defenderId);
+  if (fled?.at) throw new GameError('TARGET_QUIT', 'That player is off limits for now', 409, { until: new Date(fled.at.getTime() + EARLY_QUIT.targetMs).toISOString() });
+}
+
 /** The launch's own gate: both worlds are locked by the caller. */
 export async function assertBaseRaid(
   tx: Tx,
@@ -34,6 +49,7 @@ export async function assertBaseRaid(
   const me = rows.find((r) => r.planetId === originPlanetId);
   const them = rows.find((r) => r.planetId === targetPlanetId);
   if (!me) throw new GameError('NOT_A_TARGET', 'There is no base to raid there', 409);
+  await assertNotQuit(tx, me.accountId, them?.accountId ?? null, now);
   if (them) {
     const block = raidBlock(me, them, now);
     if (block) throw new GameError(REFUSED[block], 'That base cannot be raided now', 409);

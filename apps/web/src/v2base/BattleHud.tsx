@@ -29,7 +29,7 @@ export interface BattleHudProps {
   word: { id: number; text: string } | null;
   hint: string | null;
   /** The way out; `ask` makes sure first (a battle under way). */
-  out: { label: string; ask: boolean; onOut: () => void } | null;
+  out: { label: string; ask: boolean; onOut: () => void; note?: string | undefined } | null;
   /** Who is winning: each side's share of what it began with. */
   force?: { ours: number; theirs: number } | null;
   /** A key beside the way out (the replay's speed). */
@@ -147,7 +147,7 @@ export function BattleHud({ clock, score, haul, tray, selected, onSelect, capsul
             <GameButton tone="ghost" onPress={() => { setAsking(false); }}>{t('base2.live.resume')}</GameButton>
             <GameButton tone="danger" onPress={() => { setAsking(false); out.onOut(); }}>{out.label}</GameButton>
           </>}>
-          <p>{t('base2.live.endNote')}</p>
+          <p>{out.note ?? t('base2.live.endNote')}</p>
         </Dialog>
       )}
     </>

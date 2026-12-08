@@ -289,6 +289,10 @@ describe('v2 neutral ready bases (PvE)', () => {
 
     const next = await launch(other, { SHIELD: 1 });
     expect(next.statusCode, next.body).toBe(200);
+    // Owner 2026-12-08: giving up in the first 30 s upsets the fleet for an hour, at home again too.
+    t.later(20 * MIN);
+    await t.tick();
+    expect((await launch(atk, { SNIPER: 1 })).json()).toMatchObject({ error: 'FLEET_UPSET' });
   });
 
   it('two attackers pressing Saldir concurrently: exactly one wins the lock and the other gets TARGET_BUSY', async () => {

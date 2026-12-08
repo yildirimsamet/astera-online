@@ -165,6 +165,8 @@ export const errors = {
   RESEARCH_QUEUE_FULL: '3 Forschungsprojekte stehen bereits in der Warteschlange. Warte, bis eines fertig ist, bevor du ein weiteres hinzufügst.',
   BUILD_ORDER_NOT_FOUND: "Dieser Produktionsauftrag ist nicht mehr aktiv. Prüfe die aktuelle Warteschlange.",
   PERSONAL_RAID_COOLDOWN: "Du kannst diesen Kommandanten nach {{until}} erneut überfallen (deine Ortszeit).",
+  FLEET_UPSET: "Deine Flotte ist verärgert, weil du einen Kampf früh abgebrochen hast. Du kannst nach {{until}} wieder angreifen (deine Ortszeit).",
+  TARGET_QUIT: "Du hast gegen diesen Kommandanten früh abgebrochen. Du kannst ihn nach {{until}} wieder angreifen (deine Ortszeit).",
   MAINTENANCE_LANDING: "Diese Flotte würde während der Wartung landen, {{from}}–{{to}} (deine Ortszeit). Schick sie nach der Wartung.",
   MAINTENANCE_IN_FLIGHT: "Diese Waffe wäre während der Wartung noch unterwegs, {{from}}–{{to}} (deine Ortszeit). Starte sie nach der Wartung.",
   PERSONAL_RAID_PENDING: "Ein Überfall auf diesen Kommandanten ist bereits unterwegs. Warte oder rufe ihn zurück.",

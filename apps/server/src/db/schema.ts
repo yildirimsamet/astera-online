@@ -6441,6 +6441,8 @@ export interface V2RaidResult {
   homeAt?: string;
   /** Trophy change: the attacker's and the defender's. */
   trophies?: number;
+  /** The attacker gave up in the battle's first 30 s (owner 2026-12-08, `isEarlyQuit`): upset fleet, target off limits. */
+  quit?: boolean;
   defenderTrophies?: number;
   /** Battle capsules landed during the siege (G7). */
   capsulesUsed?: CapsuleCounts;

@@ -62,6 +62,9 @@ import type {
   PublicMonument,
 } from '../api/schemas.js';
 import { useGalaxy, useHonorTarget, useProbe, useSetRival, useWatch } from '../api/queries.js';
+import { useQuery } from '@tanstack/react-query';
+import { useApi } from '../api/context.js';
+import { keys } from '../api/keys.js';
 import { useMoonT } from '../i18n/moon.js';
 import { TargetBodyPicker } from '../screens/MoonControls.js';
 import { MissionRetarget } from '../screens/MissionRetarget.js';
@@ -100,7 +103,7 @@ import {
 } from '../lib/dossier.js';
 import { countdown, duration, staleness, useNow } from '../lib/time.js';
 import { useBaseGame, useEmpMinutes } from '../v2base/baseGame.js';
-import { neutralBaseState, raidStatus } from '../v2base/raidModel.js';
+import { neutralBaseState, quitBans, raidStatus } from '../v2base/raidModel.js';
 import { flightModifiers, reachMinutes, techOf } from '../lib/navigation.js';
 import { rateAnchor } from '../lib/trade.js';
 import type { TradeShipEvent } from '../lib/trade.js';
@@ -591,6 +594,8 @@ export function PlanetFocus({
   const galaxy = useGalaxy();
   /** A base is fought by hand (v2 G5): the card weighs no power. */
   const game = useBaseGame();
+  const api = useApi();
+  const raidLog = useQuery({ queryKey: keys.v2RaidLog, queryFn: () => api.v2RaidLog(), enabled: game !== null, staleTime: 60_000 });
   const baseGame = game !== null;
   /** Your fleet waits over this very world: its card starts the battle, not another flight. */
   const overTarget = game?.raids.find((raid) => raid.planetId === target.id && raidStatus(raid, now).canAttack);
@@ -722,6 +727,10 @@ export function PlanetFocus({
     : target.neutral?.claimUntil ?? null;
   const claimActive = !baseGame && !gate.aboard && Boolean(claimUntil && claimUntil.getTime() > now);
   const neutralState = baseGame && target.kind === 'NEUTRAL' ? neutralBaseState(target.neutralBase, now) : null;
+  // An early quit's bans (owner 2026-12-08): an upset fleet for an hour, the world it ran from for four.
+  const quit = baseGame ? quitBans(raidLog.data ?? [], now) : null;
+  const upsetMs = quit?.upsetUntil != null ? quit.upsetUntil - now : null;
+  const quitTargetUntil = quit && !target.isSelf ? quit.offLimits.get(target.id) ?? null : null;
   /*
     THE FIGURE THAT DECIDES WHETHER THE SHEET OFFERS THE RACE AT ALL. D180.
 
@@ -938,6 +947,8 @@ export function PlanetFocus({
         size="sm" className="gk-focus__grow"
         marks={{ 'data-attack': '', 'data-primary': '' }}
         spoken={target.vacation ? t('errors.TARGET_VACATION')
+          : upsetMs !== null ? t('focus.planet.attackUpset', { duration: countdown(upsetMs) })
+          : quitTargetUntil !== null ? t('focus.planet.attackQuitTarget', { duration: countdown(quitTargetUntil - now) })
           : neutralState?.resting ? t('base2.neutral.resting', { time: countdown(neutralState.restMs) })
           : t(originSilentSpace
           ? 'focus.planet.attackSilentSpace'
@@ -953,6 +964,8 @@ export function PlanetFocus({
                 ? 'focus.planet.attackNeutralAgain'
                 : 'focus.planet.attack')}
         disabledReason={target.vacation ? t('vacation.title')
+          : upsetMs !== null ? t('focus.planet.attackUpset', { duration: countdown(upsetMs) })
+          : quitTargetUntil !== null ? t('focus.planet.attackQuitTarget', { duration: countdown(quitTargetUntil - now) })
           : neutralState?.resting ? t('base2.neutral.resting', { time: countdown(neutralState.restMs) })
           : originSilentSpace ? t('focus.planet.attackSilentSpaceShort')
           : originShipyardRevolt ? t('focus.planet.attackShipyardRevoltShort')

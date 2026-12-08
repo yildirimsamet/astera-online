@@ -47,6 +47,12 @@ describe('the battle screen', () => {
     expect(out).toHaveBeenCalledTimes(1);
   });
 
+  it('says what giving up costs when the battle gives one (an early quit, owner 2026-12-08)', () => {
+    render(<BattleHud {...base} out={{ label: 'Savaşı bitir', ask: true, onOut: () => undefined, note: 'Erken çekilme bedeli' }} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Savaşı bitir' }));
+    expect(within(screen.getByRole('dialog')).getByText('Erken çekilme bedeli')).toBeInTheDocument();
+  });
+
   it('leaves at once while nothing has been dropped', () => {
     const out = vi.fn();
     render(<BattleHud {...base} score={null} out={{ label: 'Geri çekil', ask: false, onOut: out }} />);
