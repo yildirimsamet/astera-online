@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import type { StoredResource } from '@astera/rules/base2d';
 import { BattleResult, type BattleResultRow } from '../game-ui/index.js';
@@ -5,14 +6,17 @@ import { full } from '../lib/format.js';
 import { countdown } from '../lib/time.js';
 import { RESOURCE_ART, V2_ART } from '../ui/assets.js';
 import { shipArt } from './kitModels.js';
+import type { FieldStory } from './fieldStory.js';
 import { lootFit, type Outcome, type fleetReport } from './outcome.js';
 
 const ART = { ALLOY: RESOURCE_ART.alloy, CRYSTAL: RESOURCE_ART.crystal, DEUTERIUM: RESOURCE_ART.deuterium } as const;
 const LABEL = { ALLOY: 'statusBar.alloyLabel', CRYSTAL: 'statusBar.crystalLabel', DEUTERIUM: 'statusBar.deuteriumLabel' } as const;
 
 /** The end of a raid (live or practice): the kit's battle result with this raid's stars, loot and trophies. */
-export function RaidEnd({ outcome, trophies = true, fleet, room, homeMs, full: filled = false, onDone }: {
+export function RaidEnd({ outcome, trophies = true, fleet, room, homeMs, full: filled = false, story, onDone }: {
   outcome: Outcome; trophies?: boolean; fleet: ReturnType<typeof fleetReport>;
+  /** The field's report card, from the attacker's side (savaş kalbi §5.3). */
+  story?: FieldStory | undefined;
   /** The cargo rocket filled: what it could not hold stayed with the defender (owner 2026-12-04, L10). */
   full?: boolean;
   /** What the commander's stores have room for; what does not fit is lost when the fleet lands (owner 2026-12-04). */
@@ -36,6 +40,22 @@ export function RaidEnd({ outcome, trophies = true, fleet, room, homeMs, full: f
       {...(filled || outcome.quit ? { aside: [filled ? t('base2.live.cargoLeft') : '', outcome.quit ? t(trophies ? 'base2.live.quitRow' : 'base2.live.quitRowNeutral') : ''].filter(Boolean).join(' ') } : {})}
       {...(homeMs === undefined ? {} : { note: t(homeMs > 0 ? 'base2.live.homeIn' : 'base2.live.homeNow', { time: countdown(homeMs) }) })}
       ships={{ title: t('base2.live.fleet'), list: fleet.map((f) => ({ art: shipArt(f.ship), used: f.used, lost: f.lost, label: t('base2.live.shipUsed', { name: t(`base2.ships.${f.ship}`), used: f.used, lost: f.lost }) })) }}
+      {...(story ? { story: { title: t('base2.live.storyTitle'), lines: storyLines(story, 'ATTACK', t) } } : {})}
       action={{ label: t('base2.live.home'), onPress: onDone }} />
   );
+}
+
+const clock = (tick: number): string => { const sec = Math.floor(tick / 30); return `${String(Math.floor(sec / 60))}:${String(sec % 60).padStart(2, '0')}`; };
+
+/** The card's lines for `team`: who hurt most, what its Shields stopped, the moment that decided it. */
+export function storyLines(story: FieldStory, team: 'ATTACK' | 'DEFENSE', t: TFunction): string[] {
+  const out: string[] = [];
+  if (story.top) out.push(t('base2.live.storyTop', { ship: t(`base2.ships.${story.top.ship}`), amount: full(story.top.amount) }));
+  if (story.blocked > 0) out.push(t('base2.live.storyBlocked', { count: story.blocked }));
+  const m = story.moment;
+  if (m) {
+    const key = m.team === team ? (m.overload ? 'storyLostShield' : 'storyLost') : (m.overload ? 'storyKilledShield' : 'storyKilled');
+    out.push(t(`base2.live.${key}`, { time: clock(m.tick), count: m.lost, ship: t(`base2.ships.${m.ship}`) }));
+  }
+  return out;
 }

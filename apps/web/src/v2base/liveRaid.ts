@@ -2,6 +2,7 @@ import {
   CAPSULE_TYPES, SHIP_TYPES, isEarlyQuit,
   type CapsuleCounts, type CapsuleType, type LootTable, type ShipType, type SiegeBoosts, type StoredResource,
 } from '@astera/rules/base2d';
+import { newTally, tallyField, type FieldTally } from './fieldStory.js';
 import {
   SIEGE, battleResult, createBattle, fieldToWorld, formationPlaces, freeSpot as ruleFreeSpot, isCapsuleCommand, isPlanCommand,
   landPlaces, onBattleGround, orderShips, placeFits, placeRoom, queueBattleCapsules, stepBattle, surrenderBattle,
@@ -66,6 +67,8 @@ export interface LiveRaid {
   before: Map<number, { x: number; y: number }>;
   /** What happened on the field since the picture last took it (`takeFieldEvents`). */
   fieldEvents: FieldEvent[];
+  /** The report card's tally of the field (`fieldStory`), every step, drawn or not. */
+  tally: FieldTally;
 }
 
 /** At most a second of catch-up per call, so a stalled tab does not freeze the page on return. */
@@ -86,7 +89,7 @@ export function scoutSession(input: {
     raidId: input.raidId, phase: 'SCOUT', step: 'SIDE', formFrom: 0, asking: false, layout: input.layout, fleet, capsules: { ...input.capsules },
     side: 'S', formation: 'STANDARD', places: fleet.map(() => null),
     battle: null, siege: null, commands: [], sent: 0, chosen: [], chosenType: null, selectedCapsule: null,
-    carry: 0, startedAt: null, defence: input.defence ?? null, before: new Map(), fieldEvents: [], offer: input.offer ?? null, loot: null, hold: input.hold ?? null, silenced: input.silenced ?? false,
+    carry: 0, startedAt: null, defence: input.defence ?? null, before: new Map(), fieldEvents: [], tally: newTally(), offer: input.offer ?? null, loot: null, hold: input.hold ?? null, silenced: input.silenced ?? false,
   };
 }
 
@@ -422,7 +425,10 @@ export function advanceLive(s: LiveRaid, ms: number, now = Date.now()): number {
     s.before = shipsAt(b);
     const onField = b.phase === 'FIELD', was = b.tick;
     stepBattle(b);
-    if (onField && !quiet && b.field.events.length > 0) s.fieldEvents.push(...b.field.events);
+    if (onField && b.field.events.length > 0) {
+      tallyField(s.tally, b.field.tick, b.field.events, b.field.ships);
+      if (!quiet) s.fieldEvents.push(...b.field.events);
+    }
     // On the clock, a step that moved no tick (a phase changing hands) owes nothing.
     s.carry -= clocked ? (b.tick - was) * 1000 : 1000;
     steps++;

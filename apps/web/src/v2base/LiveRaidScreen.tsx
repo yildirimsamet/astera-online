@@ -25,6 +25,7 @@ import {
 } from './liveRaid.js';
 import { fleetReport, outcomeOf } from './outcome.js';
 import { RaidEnd } from './RaidEnd.js';
+import { storyOf } from './fieldStory.js';
 import { RAID_READS, raidShowsTrophies } from './raidModel.js';
 import { replaySession } from './replay.js';
 import { useLiftoffHold } from './useLiftoffHold.js';
@@ -340,7 +341,7 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
               note: quitsEarly(s) ? t(raidShowsTrophies(raid) ? 'base2.live.quitNote' : 'base2.live.quitNoteNeutral') : undefined } : null} />
       )}
       <ArrivalCurtain onReady={seen} />
-      {phase === 'RESULT' && lifted && result?.result && <RaidEnd outcome={outcomeOf(result.result)} trophies={raidShowsTrophies(raid)} fleet={s ? fleetReport(s.fleet, s.fleet, result.result.survivors ?? s.fleet) : []}
+      {phase === 'RESULT' && lifted && result?.result && <RaidEnd story={s ? storyOf(s.tally, 'ATTACK') : undefined} outcome={outcomeOf(result.result)} trophies={raidShowsTrophies(raid)} fleet={s ? fleetReport(s.fleet, s.fleet, result.result.survivors ?? s.fleet) : []}
         room={room} full={filled} homeMs={result.result.homeAt === undefined ? undefined : Math.max(0, Date.parse(result.result.homeAt) - serverNow())} onDone={onDone} />}
       {(phase === 'SETTLING' || phase === 'GONE' || (phase === 'RESULT' && !result?.result)) && (
         <div className="v2-base__card">

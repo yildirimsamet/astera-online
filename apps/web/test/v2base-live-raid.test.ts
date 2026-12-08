@@ -371,3 +371,14 @@ describe('smooth motion between battle steps (owner 2026-12-05)', () => {
     expect(drawnAt(s, { idx: 99, x: 3, y: 4 })).toEqual({ x: 3, y: 4 });
   });
 });
+
+describe('v2 live raid: the report card is kept while it fights (savaş kalbi §5.3)', () => {
+  it('every ship lost on the field is in the tally, also those a catch-up stepped without drawing', () => {
+    const s = scouted(); chooseSide(s, 'S'); confirmSide(s); commitPlan(s);
+    beginBattle(s, { seed: 11, layout, garrisons: sampleKm5Garrisons(), formation: 'STANDARD', startedAt: 0 });
+    for (let now = 0; now <= 400_000 && s.battle?.phase === 'FIELD'; now += 1000) advanceLive(s, 0, now + 120_000);
+    const lost = s.battle!.field.ships.filter((u) => !u.alive).length;
+    expect(lost).toBeGreaterThan(0);
+    expect(s.tally.downs.length).toBe(lost);
+  });
+});

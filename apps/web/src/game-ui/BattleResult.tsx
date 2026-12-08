@@ -40,6 +40,8 @@ export interface BattleResultProps {
   /** Where the won things are now (the fleet carries them home). */
   note?: string;
   ships?: { title: string; list: readonly BattleResultShip[] };
+  /** What happened, a few short lines under a heading (savaş kalbi §5.3: the report card). */
+  story?: { title: string; lines: readonly string[] };
   action: { label: string; onPress: () => void };
 }
 
@@ -48,7 +50,7 @@ export interface BattleResultProps {
  * the outcome is named, the earned stars pop in one by one with a tick and a buzz each, then what was
  * won counts up. The reader hears the full figures at once; one press goes home.
  */
-export function BattleResult({ tone, title, stars, starsLabel, detail, rows, aside, note, ships, action }: BattleResultProps) {
+export function BattleResult({ tone, title, stars, starsLabel, detail, rows, aside, note, ships, story, action }: BattleResultProps) {
   const earned = Math.max(0, Math.min(3, Math.round(stars)));
   const counted = useCountUp(earned * STAR_STEP_MS + 200);
   useEffect(() => {
@@ -97,6 +99,14 @@ export function BattleResult({ tone, title, stars, starsLabel, detail, rows, asi
                   {s.lost > 0 && <span className="gk-result__lost gk-display gk-num" aria-hidden="true">−{s.lost}</span>}
                 </li>
               ))}
+            </ul>
+          </div>
+        )}
+        {story && story.lines.length > 0 && (
+          <div className="gk-result__story">
+            <span className="gk-label">{story.title}</span>
+            <ul aria-label={story.title}>
+              {story.lines.map((l) => <li key={l}>{l}</li>)}
             </ul>
           </div>
         )}

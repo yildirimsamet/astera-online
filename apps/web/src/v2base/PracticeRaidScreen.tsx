@@ -17,6 +17,7 @@ import { FIELD, FIELD_REACH, lineUpZoom, zoomRange } from './terrain.js';
 import { ForceMeter, SiegeMotion, fieldItems, fieldKey, liveScore, type SiegeMoment } from './siegeView.js';
 import { fleetReport, outcomeOf } from './outcome.js';
 import { RaidEnd } from './RaidEnd.js';
+import { storyOf } from './fieldStory.js';
 import { practiceBattle, practiceSession } from './tutorial.js';
 
 /**
@@ -115,7 +116,7 @@ export function PracticeRaidScreen({ session = practiceSession, start = practice
       )}
       <ArrivalCurtain />
       {ended && (
-        <RaidEnd outcome={outcomeOf({ stars: score?.stars ?? 0, percent: score?.percent ?? 0 })} trophies={false}
+        <RaidEnd story={storyOf(live.tally, 'ATTACK')} outcome={outcomeOf({ stars: score?.stars ?? 0, percent: score?.percent ?? 0 })} trophies={false}
           fleet={battle ? fleetReport(live.fleet, live.fleet, fleetAfterBattle(live.fleet, battleResult(battle))) : []} onDone={onDone} />
       )}
     </div>

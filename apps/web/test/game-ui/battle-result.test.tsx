@@ -30,6 +30,13 @@ describe('BattleResult', () => {
     expect(home).toHaveBeenCalledTimes(1);
   });
 
+  it('says in a few lines what happened, under its own heading (savaş kalbi §5.3)', () => {
+    render(<BattleResult tone="loss" title="Yenilgi" stars={0} starsLabel="3 yıldızdan 0" rows={[]} story={{ title: 'Neler oldu?', lines: ['En çok hasarı Sürü verdi: 1.240', '0:14 · Kalkanın çöktü, 3 Nişancı kaybettin'] }} action={{ label: 'Üsse dön', onPress: () => undefined }} />);
+    const list = screen.getByRole('list', { name: 'Neler oldu?' });
+    expect(list.querySelectorAll('li')).toHaveLength(2);
+    expect(screen.getByText('0:14 · Kalkanın çöktü, 3 Nişancı kaybettin')).toBeTruthy();
+  });
+
   it('a loss wears the hostile tone and lights no star', () => {
     render(<BattleResult tone="loss" title="Yenilgi" stars={0} starsLabel="3 yıldızdan 0" rows={[]} action={{ label: 'Üsse dön', onPress: () => undefined }} />);
     expect(screen.getByRole('dialog').getAttribute('data-tone')).toBe('loss');
