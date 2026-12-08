@@ -60,11 +60,14 @@ TEKRAR DENE (simülatör, sıfır maliyet)  ←  ANLA (karne: kim neyi yaptı, n
 | **Nokta savunma** (havadaki mermiyi vurmak) | Avcı | Doygunluk: çok mermi aynı anda; Avcıyı önce öldürmek |
 | **Yem / atış ekonomisi** | Sürü (çok gövde, ucuz) | Alan hasarı (Bombacı, Girdap+Bombacı), Avcının seri atışı |
 
-`FIELD_VS` ve kuşatmadaki `DAMAGE_VS` bu katmanlar gelince silinir. Rol farkı kalkan/zırh/PD/yem etkileşiminden çıkar.
+`FIELD_VS` ve `DAMAGE_VS`'nin gemi-gemi sütunları (LIGHT/HEAVY) bu katmanlar gelince silinir; rol farkı kalkan/zırh/PD/yem
+etkileşiminden çıkar. `DAMAGE_VS`'nin bina sütunları (Avcı ×0,3 bina/savunma/duvar, Mızrakçı ×2,5 savunma) de görünür bir
+karşılığa döner: binalar da düz zırh taşır (küçük seri atış seker, Mızrak deler), yoksa Avcı bina yıkıcısına dönüşür.
 
 ### 3.2 Kalkan gerçek buruna bağlı
 
-Kalkan yayı geminin gerçek yönünde (`u.face`) durur; gemi dönüş hızıyla döner. Kıskaç ve kanat saldırısı kalkanı yetiştiremez →
+Kalkan yayı geminin gerçek yönünde (`u.face`) durur. Burun bugün zaten `TURN` hızıyla dönüyor (`turnNose`); yanlış olan
+`faces()`'in burun yerine hedefin yönünü kullanması (küçük düzeltme, büyük sonuç). Kıskaç ve kanat saldırısı kalkanı yetiştiremez →
 diziliş gözle görülür şekilde maç çevirir. Kalkan aşırı yükü kapsül için "doğru saniye" anıdır.
 
 ### 3.3 Tempo
@@ -94,24 +97,26 @@ onu havada vurabilir. Kuşatmanın kendi sayıları (CoC tablosu) tek ölçeğe 
 | EMP | Susturur, kalkan söndürür, zırh kırar | Kısa menzil, kırılgan |
 | Avcı | Nokta savunma + arkaya sızanı keser (peel) | Ağır zırh; az hasar |
 | Mızrakçı | Düz hatta delen atış, kalkanı aşındırır, zırh yok sayar | Yem (tek drona dev atış), yavaş ateş |
-| Muhafız | Seçenek A: 6-gen takım kubbesi (EMP tek vuruşta patlatır). Seçenek B: kadrodan çıkar | — |
+| Muhafız | 6-gen takım kubbesi (K2): içerideki dostlara gelen atışı kubbe yer; bugünkü −%35 aura (`GUARDIAN_AURA`, iki aşamada) kalkar | EMP kubbeyi tek vuruşta patlatır; kubbe dışındaki |
 
 **Owner kararı K2:** 11 gemi keskinleşir mi, 9'a mı iner?
 
 ### 4.2 Zekâ kuralları (her biri tek cümle, test edilir)
 
+0. Kurallar Sürü için **dron** başına sayılır (bir Sürü gemisi 5 dron); sayılar (N, eşikler) varsayımdır, ölçülerek konur.
 1. **Overkill önleme:** yoldaki mermiler hedefi zaten öldürecekse yeni atış başka hedefe.
 2. **Sürü taşması:** bir hedefe en fazla N dron; fazlası sıradaki en yakına.
-3. **Yayılan kontrol:** ikinci EMP/Girdap zaten susturulmuş kümeye değil, kalkanı/ipi açık olana (DI-08: aynı hedefe tekrar
-   kontrol azalarak işler).
+3. **Yayılan kontrol:** ikinci EMP/Girdap zaten susturulmuş kümeye değil, kalkanı/ipi açık olana.
+3b. **Azalan kontrol (DI-08):** aynı gemiye kısa sürede gelen ikinci susturma/çekme yarım süre işler; zincirle kilitleme yok.
 4. **Kalkan yüzü:** kalkan en çok hasar gelen yöne döner, ama dönüş hızıyla; iki yönden gelene yetişemez.
 5. **Avcı:** menzildeki havan/mızrak mermisini önce vurur, yoksa arkaya sızana koşar.
 6. **Geri çekilme:** kalkanı aşırı yüklenen gemi 3,5 sn geri adım atar (Starsector "vent" hissi), sonra hatta döner.
 
 ### 4.3 Gemi emirleri (GSB/RSB dersi, sade)
 
-Gemi **türü** başına (gemi başına değil) savaş öncesi **tek** emir, varsayılan otomatik:
-`Hedef: Ağır · Hafif · Destek · En yakın` ve `Davranış: Hat tut · Kanattan dolan · Arkayı koru`. Rakamsız; kart üstünde
+Gemi **türü** başına (gemi başına değil) savaş öncesi emir, varsayılan otomatik: `Hedef: Ağır · Hafif · Destek · En yakın`
+ve `Davranış: Hat tut · Arkayı koru`. Kanattan dolanma dizilişle (gemiyi kanada koymak) ve savaş içi grup emriyle yapılır;
+aynı fiil iki yerde olmaz. Savaş içi grup emirleri (K3, taslak): `Odaklan` (dokunulan hedefe) · `Geri çekil` · `Hücum`. Rakamsız; kart üstünde
 bir ikon. Savunan da kendi filosuna aynı emirleri verir (savunmanın taktik derinliği). **Owner kararı K3** (savaş içi kontrol).
 
 ## 5. Oyuncuya sunuş (UI/UX)
@@ -177,3 +182,50 @@ savaş zekâsı (gerçek oyuncudan ayırt edilemez kalır), yağma ve kupa denge
 
 Açık kalan, sıradaki netleştirme: grup emirlerinin tam listesi ve bekleme süreleri; simülatör hakkı (sınırsız mı, günlük mü);
 S0'dan başlama sırası.
+
+## 9. Review (2026-12-08) — eksikler, düzeltmeler, açık sorular
+
+### 9.1 Eksik konular (plana eklenecek)
+
+- **E1 İki yönlü akıl oyunu (owner: "anti-counter").** Saldıran rakibi tam görüyor ve bedava tekrar deneyebilecek; savunanın
+  saklayabildiği hiçbir şey yoksa saldıran her savunmayı "çözer", savunma taktiği ölür. Savunana görünür olmayan bir koz
+  gerekir (gizli yedek grup, temasla açılan emir, meydanda gizli tuzak gibi). Karşılık matrisi testi ayrıca **her karşılığın
+  da bir karşılığı** olduğunu doğrular (çıkmaz sokak yok). Owner sorusu.
+- **E2 Savunanın deneyimi.** Savunan oyunda değil (asenkron): savunma tekrarı + kendi karnesi + bildirimi, Ordu ekranında
+  tür emirleri; "neden üssüm düştü" cevabı.
+- **E3 İzleme zevki.** Tekrarda hız (×0,5 / ×1 / ×2), zaman çizgisinde belirleyici anlara atlama, belirleyici anda kısa yavaş
+  çekim (yalnız çizim, motor değil), klan sohbetinde tekrar paylaşma.
+- **E4 Öğretme (oyuncular Wiki okumaz).** Gemi kartında fiil + zaaf (tek satır, 6 dil, ux-writing); bir katman ilk kez
+  görüldüğünde savaşta kısa yer etiketi ("sekti", "havada vuruldu"); karne satırı aynı kelimeyi kullanır. Eğitim savaşı
+  ertelemesi bunu kapsamaz.
+- **E5 Emirlerin motor sözleşmesi.** Tür emirleri `BattlePlan`'a, grup emirleri `BattleCommand` günlüğüne girer; sunucu ikisini
+  de doğrular (S3 gibi), bekleme süresi motorda, 600 komut sınırı, sürdürme (A) ve tekrar aynı günlükten kurulur.
+- **E6 Determinizm.** Her aşama altın savaş ekler ve çapraz motor koşusu (`tools/combat2d-cross-engine.mjs`) geçer; yeni
+  fizikte `Math.sin/cos/hypot/atan2` yasak (koruma testi var), motor sürümü artar.
+- **E7 Sunucu CPU bütçesi.** Bugün 37 gemilik meydan ~210 ms. Tam filo (120 Nişancı, 240 dron) + nokta savunma + taşma ile
+  her aşamada ölçülür; hedef ve gerekirse uzaysal ızgara (Lab'daki `SpatialGrid`) S2'de.
+- **E8 Telefon performansı.** Kalıcı efektler ve en kalabalık filo S22'de 50–60 fps (kaba kontrol).
+- **E9 350 px HUD.** Kapsül tepsisi + 3 grup emri + tekrar hızı aynı alt şeritte; UI kit; ekran görüntüsüyle.
+- **E10 Hazırlık süresi.** SIDE 60 sn + FORM 45 sn tür emirleriyle yetmeyebilir; ilk oyuncu testinde ölçülür.
+- **E11 Botlar.** Saldıran ve savunan botlar yeni dizilişleri ve emirleri insan gibi kullanır; ayırt edilemez kuralı geçerli.
+- **E12 Ölçüm tabanı.** Raporun "%54 boş tick" ölçümü R2 öncesi; F5/F7/F9 sonrası yeniden ölçülür. Bugün ayna MIXED meydanı
+  ~48–58 sn; §3.3 hedefi filo boyuna göre yazılır (küçük filo 15–25 sn, tam filo ≤ 45 sn, owner'ın 40 sn hücum kuralı ve
+  3 dk saati içinde).
+- **E13 Risk/ödül.** Raporun 1. nedeni "gerçek gemi kaybı deney isteğini öldürüyor"; plan bunu yalnız simülatörle karşılıyor.
+  Gerçek savaştaki kayıp kuralı ayrı bir owner kararı.
+- **E14 Eşleştirme.** Savaşın tadı rakibe bağlı (Onur bantları); §7'ye eklenir.
+
+### 9.2 Yanlış veya çelişkili notlar
+
+- **Y1 Boylar.** §5.2'deki Sürü ~0,85 / Kalkan ~2,55 raporun sayısı, doğrulanmadı. 2026-12-06 okunabilirlik planı K1'deki
+  ölçülmüş tablo (bugün Sürü 1,45 … Kalkan 2,3) ve owner'ın 2026-12-05 "gemiler büyük olsun" isteğiyle çelişiyor; `SHIP_SIZE`
+  kuşatma cismini ve S3 dizilim alanını (`placeRoom`) da değiştirir. Owner sorusu.
+- **Y2 Uçuş yüksekliği.** `SHIP_H` 2,3 → 0,8 yalnız meydanda olabilir; kuşatmada gemiler binaların üstünden uçuyor. Geçişte
+  yükselir.
+- **Y3 Kamera.** Owner 2026-12-06: "savaş başında iki filoyu kadrajlar, sonra serbest (zoom, kaydırma oyuncuda)". Dik açı
+  bunu korur.
+- **Y4 Hit-stop** (GF-05) yalnız çizimi durdurur; motor ve saat akmaya devam eder (determinizm, sunucu saati).
+- **Y5 Muhafız kubbesi** yumuşak yuvarlak parlama yasağına girmemeli: sert kenarlı altıgen hücreler, VFX briefiyle.
+- Düzeltilenler (bu belgede): `DAMAGE_VS` bina sütunları (§3.1), kalkan yüzü notu (§3.2), Muhafız satırı (§4.1), dron birimi
+  ve DI-08 eşlemesi (§4.2), "Kanattan dolan" çakışması (§4.3).
+
