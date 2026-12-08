@@ -72,14 +72,21 @@ describe('the battle on the field', () => {
     expect(fieldOutcome(a, 'ATTACK')).toEqual(fieldOutcome(b, 'ATTACK'));
     expect(a.tick).toBe(b.tick);
   });
-  it('ends with one side gone, between 8 and 45 seconds, for two mid fleets', () => {
+  it('ends with one side gone, inside a minute, for two mid fleets a ship apart', () => {
+    const fewer = MIXED.filter((f, i) => !(f.ship === 'SNIPER' && i === MIXED.findIndex((g) => g.ship === 'SNIPER')));
     for (const seed of [1, 2, 3]) {
-      const s = run(field(MIXED, MIXED, 'STANDARD', 'STANDARD', seed));
+      const s = run(field(MIXED, fewer, 'STANDARD', 'STANDARD', seed));
       expect(s.finished).toBe(true);
-      expect(s.winner).not.toBeNull();
+      expect(s.winner).toBe('ATTACK');
       expect(s.tick / 30).toBeGreaterThanOrEqual(8);
-      expect(s.tick / 30).toBeLessThanOrEqual(45);
+      expect(s.tick / 30).toBeLessThanOrEqual(60);
     }
+  });
+  it('an exact mirror ends as one: both lines gone at the same moment, no winner (R2-F9)', () => {
+    const s = run(field(MIXED, MIXED, 'STANDARD', 'STANDARD', 1));
+    expect(s.finished).toBe(true);
+    expect(s.winner).toBeNull();
+    expect(s.ships.some((u) => u.alive)).toBe(false);
   });
   it('hulls never sink into one another (≤ 3 % of bodies at 3, 6, 10 and 15 s)', () => {
     const big = fleetOf({ SHIELD: 4, SWARM: 6, SNIPER: 8, BOMBER: 4, HUNTER: 4, REPAIR: 1, LANCER: 3, ASSASSIN: 2, VORTEX: 1 });

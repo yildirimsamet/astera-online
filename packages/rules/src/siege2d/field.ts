@@ -166,16 +166,87 @@ export function inDeployZone(team: SiegeTeam, x: number, y: number): boolean {
  * Each rank fills its segments line by line from the middle out, its first line at the front of the strip; a rank
  * starts behind the one before it. A wing's segments take turns. The defender's is the attacker's mirrored in y.
  */
+/** How much room a fleet ship takes on the field: a Swarm's five drones stand round its place. */
+export const placeRoom = (ship: ShipType): number => (bodiesOf(ship) > 1 ? 1.2 + bodyRadius(ship) : bodyRadius(ship));
+
+/**
+ * THE LINE-UP RULE (R2 S3: the screen's, now the server's too). Fleet ship `k` may stand at (x, y) on the attacker's
+ * strip: its room inside the strip, clear of every placed ship but those in `moving`.
+ */
+export function placeFits(fleet: readonly FleetShip[], places: readonly (FieldPlace | null)[], k: number, x: number, y: number, moving: readonly number[] = [k]): boolean {
+  const f = fleet[k];
+  if (!f || !Number.isFinite(x) || !Number.isFinite(y)) return false;
+  const r = placeRoom(f.ship);
+  if (!inDeployZone('ATTACK', x - r, y - r) || !inDeployZone('ATTACK', x + r, y + r)) return false;
+  return places.every((p, j) => !p || moving.includes(j) || Math.hypot(p.x - x, p.y - y) >= (r + placeRoom(fleet[j]!.ship)) * 0.99);
+}
+
+/** The free spot for ship `k` nearest (x, y), no further than `reach`: rings out, a fifth of a tile apart. */
+export function freeSpot(fleet: readonly FleetShip[], places: readonly (FieldPlace | null)[], k: number, x: number, y: number, reach: number): FieldPlace | null {
+  if (placeFits(fleet, places, k, x, y)) return { x, y };
+  for (let d = 0.2; d <= reach; d += 0.2) {
+    const steps = Math.max(8, Math.ceil((2 * Math.PI * d) / 0.2));
+    let best: FieldPlace | null = null;
+    let bestBack = Infinity;
+    for (let i = 0; i < steps; i++) {
+      const a = (i / steps) * 2 * Math.PI;
+      const p = { x: Math.round((x + Math.cos(a) * d) * 100) / 100, y: Math.round((y + Math.sin(a) * d) * 100) / 100 };
+      // Of the spots this far out, the one furthest back keeps the front line where it was put.
+      if (placeFits(fleet, places, k, p.x, p.y) && -p.y < bestBack) { best = p; bestBack = -p.y; }
+    }
+    if (best) return best;
+  }
+  return null;
+}
+
+/**
+ * The whole fleet in rows from the front, the roomiest first, each row centred: the line-up that always fits the strip
+ * (a full fleet of 48 Swarms, the roomiest per berth, fills four rows of twelve).
+ */
+export function packedPlaces(fleet: readonly FleetShip[]): FieldPlace[] {
+  const order = fleet.map((_, k) => k).sort((a, b) => placeRoom(fleet[b]!.ship) - placeRoom(fleet[a]!.ship) || a - b);
+  const out: FieldPlace[] = new Array<FieldPlace>(fleet.length);
+  let top = MEYDAN.depth - MEYDAN.deploy, height = 0, row: { k: number; x: number }[] = [], x = 0;
+  const close = (): void => {
+    const shift = (MEYDAN.width - x) / 2;
+    for (const m of row) { const r = placeRoom(fleet[m.k]!.ship); out[m.k] = { x: m.x + shift, y: top + r }; }
+    top += height; height = 0; row = []; x = 0;
+  };
+  for (const k of order) {
+    const d = 2 * placeRoom(fleet[k]!.ship);
+    if (x + d > MEYDAN.width) close();
+    if (row.length === 0) height = d;
+    row.push({ k, x: x + d / 2 });
+    x += d;
+  }
+  if (row.length > 0) close();
+  return out;
+}
+
+/** Ship `k` put at `p` or the nearest free spot to it, for every ship of `places` still null; null if one has no room. */
+export function landPlaces(fleet: readonly FleetShip[], places: readonly (FieldPlace | null)[], wanted: readonly FieldPlace[]): FieldPlace[] | null {
+  const held = [...places];
+  for (let k = 0; k < fleet.length; k++) {
+    if (held[k]) continue;
+    const spot = freeSpot(fleet, held, k, wanted[k]!.x, wanted[k]!.y, MEYDAN.width);
+    if (!spot) return null;
+    held[k] = spot;
+  }
+  return held.map((p) => p!);
+}
+
 export function formationPlaces(fleet: readonly FleetShip[], formation: Formation, team: SiegeTeam): FieldPlace[] {
   // A fleet too deep for its strip in this shape spreads wider until it fits (up to the whole width).
   let spread = 1;
   let places = lay(fleet, formation, spread);
   while (places.deepest > MEYDAN.depth && spread < 4) { spread *= 1.1; places = lay(fleet, formation, spread); }
-  return team === 'ATTACK' ? places.at : places.at.map((p) => ({ x: p.x, y: MEYDAN.depth - p.y }));
+  // Whatever the shape could not hold moves to the nearest free spot; a fleet too big for the shape is packed (R2 S3).
+  const at = landPlaces(fleet, fleet.map(() => null), places.at) ?? packedPlaces(fleet);
+  return team === 'ATTACK' ? at : at.map((p) => ({ x: p.x, y: MEYDAN.depth - p.y }));
 }
 
 function lay(fleet: readonly FleetShip[], formation: Formation, spread: number): { at: FieldPlace[]; deepest: number } {
-  const room = (ship: ShipType): number => (bodiesOf(ship) > 1 ? 1.2 + bodyRadius(ship) : bodyRadius(ship));
+  const room = placeRoom;
   const places: FieldPlace[] = new Array<FieldPlace>(fleet.length);
   const front = MEYDAN.depth - MEYDAN.deploy;
   let lineY = front;
@@ -208,19 +279,16 @@ function lay(fleet: readonly FleetShip[], formation: Formation, spread: number):
       for (const line of lines[s]!) {
         const depth = Math.max(...line.map((m) => room(m.f.ship)));
         y += depth;
-        // From the middle out: the widest first, then one to each side in turn.
-        const widths = line.map((m) => 2 * room(m.f.ship) + GAP);
-        const total = widths.reduce((a, b) => a + b, 0);
-        const order = line.map((_, k) => k).sort((a, b) => Math.abs(a - (line.length - 1) / 2) - Math.abs(b - (line.length - 1) / 2) || a - b);
-        const slots: number[] = [];
-        let left = seg.cx - total / 2;
-        for (const w of widths) { slots.push(left + w / 2); left += w; }
-        const bySlot = slots.map((x, k) => ({ x, k })).sort((a, b) => Math.abs(a.x - seg.cx) - Math.abs(b.x - seg.cx) || a.x - b.x);
-        order.forEach((k, n) => {
-          const m = line[k]!;
-          const x = Math.min(MEYDAN.width - room(m.f.ship), Math.max(room(m.f.ship), bySlot[n]!.x));
-          places[m.i] = { x, y };
-        });
+        // From the middle out: the widest first, then one to each side in turn; each takes its own width (R2 P14: a wide
+        // ship in a narrow ship's slot stood on its neighbour).
+        const seated: typeof line = [];
+        line.forEach((m, n) => { if (n % 2 === 0) seated.push(m); else seated.unshift(m); });
+        let left = seg.cx - seated.reduce((a, m) => a + 2 * room(m.f.ship) + GAP, 0) / 2;
+        for (const m of seated) {
+          const w = 2 * room(m.f.ship) + GAP;
+          places[m.i] = { x: Math.min(MEYDAN.width - room(m.f.ship), Math.max(room(m.f.ship), left + w / 2)), y };
+          left += w;
+        }
         y += depth + GAP;
         deepest = Math.max(deepest, y);
       }

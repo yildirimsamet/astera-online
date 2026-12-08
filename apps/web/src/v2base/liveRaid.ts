@@ -3,8 +3,8 @@ import {
   type CapsuleCounts, type CapsuleType, type LootTable, type ShipType, type SiegeBoosts, type StoredResource,
 } from '@astera/rules/base2d';
 import {
-  MEYDAN, SIEGE, battleResult, bodyRadius, bodiesOf, createBattle, fieldToWorld, formationPlaces, inDeployZone, isCapsuleCommand, isPlanCommand,
-  onBattleGround, orderShips, queueBattleCapsules, stepBattle, surrenderBattle,
+  SIEGE, battleResult, createBattle, fieldToWorld, formationPlaces, freeSpot as ruleFreeSpot, isCapsuleCommand, isPlanCommand,
+  landPlaces, onBattleGround, orderShips, placeFits, placeRoom, queueBattleCapsules, stepBattle, surrenderBattle,
   type BaseSide, type BattleCommand, type BattleState, type CapsuleDrop, type FieldEvent, type FieldPlace, type FleetShip, type Formation,
   type OrderCommand, type PlanCommand, type SiegeLayoutItem, type SiegeState,
 } from '@astera/rules/siege2d';
@@ -131,34 +131,10 @@ export function chooseFormation(s: LiveRaid, formation: Formation): void {
 }
 
 /** How much room a fleet ship takes on the field: a Swarm's five drones stand round its place. */
-export const roomOf = (ship: ShipType): number => (bodiesOf(ship) > 1 ? 1.2 + bodyRadius(ship) : bodyRadius(ship));
-
-/** Ship `k` could stand at (x, y): inside the strip and clear of every placed ship but those in `moving`. */
-function fits(s: LiveRaid, k: number, x: number, y: number, moving: readonly number[] = [k]): boolean {
-  const f = s.fleet[k];
-  if (!f || !Number.isFinite(x) || !Number.isFinite(y)) return false;
-  const r = roomOf(f.ship);
-  if (!inDeployZone('ATTACK', x - r, y - r) || !inDeployZone('ATTACK', x + r, y + r)) return false;
-  return s.places.every((p, j) => !p || moving.includes(j) || Math.hypot(p.x - x, p.y - y) >= (r + roomOf(s.fleet[j]!.ship)) * 0.99);
-}
-
-/** The free spot for ship `k` nearest (x, y), no further than `reach`: rings out from the finger, a fifth of a tile apart. */
-function freeSpot(s: LiveRaid, k: number, x: number, y: number, reach: number): FieldPlace | null {
-  if (fits(s, k, x, y)) return { x, y };
-  for (let d = 0.2; d <= reach; d += 0.2) {
-    const steps = Math.max(8, Math.ceil((2 * Math.PI * d) / 0.2));
-    let best: FieldPlace | null = null;
-    let bestBack = Infinity;
-    for (let i = 0; i < steps; i++) {
-      const a = (i / steps) * 2 * Math.PI;
-      const p = { x: Math.round((x + Math.cos(a) * d) * 100) / 100, y: Math.round((y + Math.sin(a) * d) * 100) / 100 };
-      // Of the spots this far out, the one furthest back keeps the front line where the finger put it.
-      if (fits(s, k, p.x, p.y) && -p.y < bestBack) { best = p; bestBack = -p.y; }
-    }
-    if (best) return best;
-  }
-  return null;
-}
+/** How much room a fleet ship takes on the field (the rules' line-up rule, R2 S3: the server holds a plan to it too). */
+export const roomOf = placeRoom;
+const fits = (s: LiveRaid, k: number, x: number, y: number, moving: readonly number[] = [k]): boolean => placeFits(s.fleet, s.places, k, x, y, moving);
+const freeSpot = (s: LiveRaid, k: number, x: number, y: number, reach: number): FieldPlace | null => ruleFreeSpot(s.fleet, s.places, k, x, y, reach);
 
 /** The card after `from` (or the first) whose type still has a ship to place. */
 function nextToPlace(s: LiveRaid, from: ShipType | null): ShipType | null {
@@ -228,10 +204,16 @@ export function tapShip(s: LiveRaid, k: number): void {
   s.selectedCapsule = null;
 }
 
-/** Every ship not placed by hand onto its standard place, or the nearest free spot to it: the whole fleet's places. */
+/**
+ * Every ship not placed by hand onto its standard place, or the nearest free spot to it: the whole fleet's places. If the
+ * hand-placed ships leave no room for the rest (a full fleet spread wide), the whole fleet takes its standard line-up, so
+ * the plan always passes the server's line-up rule and a raid is never thrown away.
+ */
 function landAll(s: LiveRaid): FieldPlace[] {
   const standard = formationPlaces(s.fleet, 'STANDARD', 'ATTACK');
-  return s.fleet.map((_, k) => (s.places[k] ??= freeSpot(s, k, standard[k]!.x, standard[k]!.y, MEYDAN.width) ?? standard[k]!));
+  const landed = landPlaces(s.fleet, s.places, standard) ?? standard;
+  s.places = [...landed];
+  return landed;
 }
 
 /** "Attack": the plan goes to the server (once); the battle waits for its answer. Ships not placed by hand land on

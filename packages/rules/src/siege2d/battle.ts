@@ -1,6 +1,6 @@
 import type { CapsuleDrop, CapsuleDropRefusal, FleetShip } from './drops.js';
 import { CAPSULE_TYPES, type CapsuleCounts } from '../base2d/capsules.js';
-import { MEYDAN, createField, fieldOutcome, inDeployZone, stepField, throwCapsule, type FieldPlace, type FieldState, type Formation } from './field.js';
+import { MEYDAN, createField, fieldOutcome, placeFits, stepField, throwCapsule, type FieldPlace, type FieldState, type Formation } from './field.js';
 import { siegeResult, type SiegeResult } from './result.js';
 import { SIEGE, createSiege } from './setup.js';
 import type { SiegeLayoutItem, SiegeState } from './types.js';
@@ -159,8 +159,10 @@ function onSide(side: BaseSide, s: { x: number; y: number }): { x: number; y: nu
 export type PlanRefusal = 'BAD_PLAN';
 export function validatePlan(plan: BattlePlan, fleet: readonly FleetShip[]): PlanRefusal | null {
   if (!BASE_SIDES.includes(plan.side) || plan.places.length !== fleet.length) return 'BAD_PLAN';
-  for (const p of plan.places) {
-    if (!Number.isFinite(p.x) || !Number.isFinite(p.y) || !inDeployZone('ATTACK', p.x, p.y)) return 'BAD_PLAN';
+  // The line-up screen's rule (R2 S3): every room inside the strip, none on another, so no head start out of a stack.
+  for (let k = 0; k < plan.places.length; k++) {
+    const p = plan.places[k]!;
+    if (!placeFits(fleet, plan.places.slice(0, k), k, p.x, p.y)) return 'BAD_PLAN';
   }
   return null;
 }

@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
-  BASE_SIDES, MEYDAN, SIEGE, battleResult, queueBattleCapsules, createBattle, fieldToWorld, formationPlaces, orderShips,
+  BASE_SIDES, FORMATIONS, MEYDAN, SIEGE, battleResult, queueBattleCapsules, createBattle, fieldToWorld, formationPlaces, orderShips, packedPlaces, placeRoom,
   MAX_BATTLE_COMMANDS, runBattle, sampleKm5Base, sampleKm5Garrisons, sampleShips, stepBattle, surrenderBattle, validateBattle, validatePlan,
   type BaseSide, type BattleState, type FleetShip, type SiegeLayoutItem,
 } from '../src/siege2d/index.js';
 import { roomOf } from '../src/siege2d/ways.js';
+import { SHIPS, SHIP_TYPES, type ShipType } from '../src/base2d/ships.js';
 
 /** Two phases (owner 2026-12-06, docs/meydan-kusatma-plani-2026-12-06.md §2): the field, the flight in, the siege. */
 const FLEET: FleetShip[] = [...sampleShips('SHIELD', 3, 2), ...sampleShips('SNIPER', 3, 6), ...sampleShips('SWARM', 3, 2), ...sampleShips('BOMBER', 3, 2)];
@@ -327,6 +328,40 @@ describe('the four fields', () => {
       if (p === q) continue;
       const a = box(p), b = box(q);
       expect(a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1, `${p}/${q}`).toBe(false);
+    }
+  });
+});
+
+/** R2 S3 (P14): the server holds a plan to the rule the line-up screen keeps: every ship's room inside the strip, none on another. */
+describe('a plan is held to the line-up rule', () => {
+  const HOUSING_CAP = 240;
+  const full = (ship: ShipType): FleetShip[] => sampleShips(ship, 1, Math.floor(HOUSING_CAP / SHIPS[ship].housing));
+  it('ships stacked on one spot, or a room over the strip front, are refused', () => {
+    const stacked = sampleShips('SHIELD', 1, 20);
+    expect(validatePlan({ side: 'S', places: stacked.map(() => ({ x: 24, y: 40 })) }, stacked)).toBe('BAD_PLAN');
+    const one = sampleShips('SHIELD', 1, 1);
+    expect(validatePlan({ side: 'S', places: [{ x: 24, y: MEYDAN.depth - MEYDAN.deploy }] }, one), 'its room crosses the front').toBe('BAD_PLAN');
+    expect(validatePlan({ side: 'S', places: [{ x: 24, y: MEYDAN.depth - MEYDAN.deploy + placeRoom('SHIELD') }] }, one)).toBeNull();
+  });
+  it('every line-up the game lays itself passes, up to a full fleet of any one kind or a mix', () => {
+    const fleets = [
+      ...SHIP_TYPES.map(full),
+      [...sampleShips('SWARM', 1, 3), ...sampleShips('HUNTER', 1, 4)],
+      [...sampleShips('SHIELD', 1, 6), ...sampleShips('SWARM', 1, 10), ...sampleShips('SNIPER', 1, 30), ...sampleShips('BOMBER', 1, 10), ...sampleShips('LANCER', 1, 4)],
+    ];
+    for (const fleet of fleets) for (const f of FORMATIONS) {
+      expect(validatePlan({ side: 'S', places: formationPlaces(fleet, f, 'ATTACK') }, fleet), `${fleet[0]!.ship}×${String(fleet.length)} ${f}`).toBeNull();
+    }
+  });
+});
+
+
+describe('a full fleet always has a line-up (R2 S3)', () => {
+  it('any full fleet of two kinds, in any share, packs into the strip', () => {
+    for (const a of SHIP_TYPES) for (const b of SHIP_TYPES) for (const share of [0.25, 0.5, 0.75, 0.9]) {
+      const na = Math.floor((240 * share) / SHIPS[a].housing), nb = Math.floor((240 - na * SHIPS[a].housing) / SHIPS[b].housing);
+      const fleet = [...sampleShips(a, 1, na), ...sampleShips(b, 1, nb)];
+      expect(validatePlan({ side: 'S', places: packedPlaces(fleet) }, fleet), `${a}×${String(na)} ${b}×${String(nb)}`).toBeNull();
     }
   });
 });

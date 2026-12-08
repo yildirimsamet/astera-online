@@ -127,6 +127,7 @@ describe('v2 live raid: scout, commit, finish, resolve', () => {
     const plan = await PLAN();
     expect((await post(atk, 'commit', { plan: { ...plan, places: plan.places.slice(1) } })).json()).toMatchObject({ error: 'BAD_COMMANDS', params: { code: 'BAD_PLAN', index: 0 } });
     expect((await post(atk, 'commit', { plan: { ...plan, places: plan.places.map((p, i) => (i === 0 ? { x: p.x, y: 1 } : p)) } })).json()).toMatchObject({ error: 'BAD_COMMANDS', params: { code: 'BAD_PLAN' } });
+    expect((await post(atk, 'commit', { plan: { ...plan, places: plan.places.map(() => plan.places[0]!) } })).json(), 'stacked on one spot (R2 S3)').toMatchObject({ error: 'BAD_COMMANDS', params: { code: 'BAD_PLAN' } });
     expect((await post(atk, 'commit', { plan: { ...plan, side: 'Q' } })).statusCode).toBe(400);
     expect((await post(atk, 'commit', {})).statusCode).toBe(400);
     const r = await post(atk, 'commit', { plan });

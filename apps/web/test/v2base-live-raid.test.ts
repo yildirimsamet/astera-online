@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  BASE_SIDES, MEYDAN, battleResult, fieldToWorld, formationPlaces, inDeployZone, runBattle, sampleKm5Base, sampleKm5Garrisons, sampleShips,
+  BASE_SIDES, MEYDAN, battleResult, fieldToWorld, formationPlaces, inDeployZone, runBattle, sampleKm5Base, sampleKm5Garrisons, sampleShips, validatePlan,
   type FleetShip,
 } from '@astera/rules/siege2d';
 import { battleViewSchema, scoutViewSchema } from '../src/api/v2Schemas.js';
@@ -251,6 +251,16 @@ describe('v2 live raid: the battle', () => {
     advanceLive(s, 1000 / 30);
     expect(quitsEarly(s)).toBe(false);
     expect(quitsEarly(scouted()), 'no battle yet: nothing to quit').toBe(false);
+  });
+  it('a full fleet spread by hand so the rest has no room still sends a plan the server takes (R2 S3)', () => {
+    const fleet = sampleShips('SWARM', 1, 48);
+    const s = scoutSession({ raidId: 'r', layout, fleet });
+    chooseSide(s, 'S');
+    confirmSide(s);
+    // Two rows of twelve Swarms a third and two thirds back: one thin row fits between them, not the twenty-four left.
+    for (let i = 0; i < 12; i++) { s.places[i] = { x: 2.2 + i * 3.9, y: 31.5 }; s.places[i + 12] = { x: 2.2 + i * 3.9, y: 40.5 }; }
+    const plan = commitPlan(s)!;
+    expect(validatePlan({ side: plan.side, places: plan.places }, fleet)).toBeNull();
   });
   it('the battle plays out to the end when the attacker does not give up: no end tick', () => {
     const s = scouted();
