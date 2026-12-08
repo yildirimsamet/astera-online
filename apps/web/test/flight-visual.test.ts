@@ -15,6 +15,7 @@ import {
   hullVisualScale,
 } from '../src/galaxy/flightVisual.js';
 import { slotOffset, type Marker } from '../src/galaxy/Squadrons.js';
+import { KIT_SHIPS } from '../src/v2base/kitModels.js';
 
 describe('flight identity colours', () => {
   it('covers every hull, including future ground-to-home transfer safety', () => {
@@ -46,11 +47,12 @@ describe('flight identity colours', () => {
 });
 
 describe('authored hull presence', () => {
-  it('covers every hull and applies each Fleet V2 model scale to flight geometry', () => {
+  it('covers every hull and applies each Fleet V2 model scale, drawn closer round 1.4 (owner 2026-12-08), to flight geometry', () => {
     expect(Object.keys(HULL_VISUAL_SCALE).sort()).toEqual([...ALL_HULLS].sort());
-    expect(hullVisualScale('DART', 10)).toBeCloseTo(7, 8);
-    expect(hullVisualScale('TALON', 10)).toBeCloseTo(12.5, 8);
-    expect(hullVisualScale('CITADEL', 10)).toBeCloseTo(25, 8);
+    // √(1.4 × authored): 0.7 → 0.99, 1.25 → 1.32, 2.5 → 1.87.
+    expect(hullVisualScale('DART', 10)).toBeCloseTo(Math.sqrt(1.4 * 0.7) * 10, 8);
+    expect(hullVisualScale('TALON', 10)).toBeCloseTo(Math.sqrt(1.4 * 1.25) * 10, 8);
+    expect(hullVisualScale('CITADEL', 10)).toBeCloseTo(Math.sqrt(1.4 * 2.5) * 10, 8);
     expect(hullVisualScale('PROSPECTOR', 10)).toBe(10);
   });
 
@@ -64,6 +66,15 @@ describe('authored hull presence', () => {
    * a formation and read WEIGHT off it, so the rule is the ordering: no hull is
    * ever drawn smaller than a hull of a lower tier.
    */
+  /** Owner 2026-12-08: "birisi pire gibi birisi dev gibi, böyle olmaz": the v2 fleet's hulls closer in size, the order kept. */
+  it('keeps the v2 fleet\'s smallest and largest hull within about twice each other', () => {
+    const v2 = Object.values(KIT_SHIPS).map((hull) => HULL_VISUAL_SCALE[hull]);
+    expect(Math.max(...v2) / Math.min(...v2)).toBeLessThanOrEqual(2.05);
+    expect(Math.max(...v2) / Math.min(...v2)).toBeGreaterThan(1.6);
+    expect(HULL_VISUAL_SCALE.DART).toBeLessThan(HULL_VISUAL_SCALE.TALON);
+    expect(HULL_VISUAL_SCALE.TALON).toBeLessThan(HULL_VISUAL_SCALE.CORSAIR);
+  });
+
   it('never draws a heavier tier smaller than a lighter one', () => {
     const tiers = new Map<number, number[]>();
     for (const hull of ALL_HULLS) {

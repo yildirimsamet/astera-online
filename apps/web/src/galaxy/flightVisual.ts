@@ -17,6 +17,13 @@ export const HULL_LIGHT: Record<HullId, { glow: string; flame: string }> = {
 };
 
 /**
+ * The authored sizes drawn closer together round their middle (owner 2026-12-08: "birisi pire gibi birisi dev gibi"):
+ * the square root of each one's ratio to the middle, so the order stays and 0.7 … 3 becomes about 1 … 2.
+ */
+const MIDDLE_SCALE = 1.4;
+const closer = (scale: number): number => MIDDLE_SCALE * Math.sqrt(scale / MIDDLE_SCALE);
+
+/**
  * Relative visual presence after `orientedCraft` has centred and normalised a model.
  *
  * Normalisation deliberately removes arbitrary exporter dimensions. This authored
@@ -28,7 +35,7 @@ export const HULL_LIGHT: Record<HullId, { glow: string; flame: string }> = {
 export const HULL_VISUAL_SCALE: Record<HullId, number> = {
   ...Object.fromEntries(Object.entries(FLEET_V2_ASSET_MANIFEST).map(([id, asset]) => [
     id,
-    asset.scale,
+    closer(asset.scale),
   ])) as Record<keyof typeof FLEET_V2_ASSET_MANIFEST, number>,
   BASTION: 1,
   HARPOON: 1,

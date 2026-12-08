@@ -542,3 +542,41 @@ Owner ek görevler (2026-12-08 gece, aynen):
 - E3. "Galaksi ekranındaki modellerin de outline'ı aynı savaş ekranındaki gibi üs'deki gibi olmalı. Aynı yöntemle" → galakside de inverted-hull, gövde renginde bir ton açık çerçeve.
 - E4. "filomu alana diziyorum ancak savaşı başlatma tuşuna bastığımda hata… invalid formasyon" → meydan derinliği değişti; yerel API eski kurallarla çalışıyor olabilir (yeniden başlat + test).
 - "Modeller koyu değil bozuk!" → düzeltildi: paketli (int16) köşeler birleştirilirken ±1 m'ye kırpılıyordu (`buildingRig.unpacked`).
+
+### 12.5 Sıra — owner 2026-12-09 gece ("Chatteki ve buradaki tüm taskları sıraya al kaydet. Hepsi düzgün temiz bir şekilde yapılsın!")
+
+Durum: E1 bitti (8a67beb2, 0.7 px). E4 bitti (yerel API eski meydan kurallarıyla çalışıyordu; yeniden başlatıldı).
+E2 + E3 bitti (bu turun commit'i): galakside boyutlar √(1.4 × eser ölçüsü), uç oranı 3.9× → 1.9×; galaksi çerçevesi savaşla aynı
+yöntem (arka yüzler ekranda 0.7 px dışarı, gövdenin arkasına itilmiş, gövde rengi bir ton açık).
+
+Owner'ın oyun içi sohbeti (astera_v2_play, johnnylesh, 2026-12-08 21:27–21:36, aynen):
+- C1. "Kristal rafineri ve kristal depo modelleri mor. Kristal rengimiz mor değil!" → model rengi = HUD kristal rengi; B2 PASS 4'teki
+  "violet glass" kuralı yanlış, B2.md'de düzeltilecek; agy.
+- C2. "Kapsül füzesi çok çirkin, basit duruyor. Daha kaliteli yapılmalı." → agy yeni model (gemilerle aynı kalite çıtası).
+- C3. "Taretler boştayken arada 2–3 sn'de bir sağa sola kafa çevirme animasyonu yapsınlar" → yaw düğümü olan her silah, boşta.
+- C4. "Döteryum rafinerisi modelinin yeşil rengi de bizim döteryum rengimize pek uymamış" → HUD döteryum rengi; agy.
+- C5. "Modellerde yer yer inceden parlatma ve yer yer inceden neon efekti vermemiz lazım. Sci-fi atmosferi oyuna yansısın" →
+  ince neon şeritler (kendinden ışık, hale yok) + metal parlaklık; oyundaki malzemede emissive kapısı gözden geçirilecek.
+- C6. "Üs ekranında çıkan sarı warning modal da bildirim modelleri gibi ekranın üstünde çıkmalı, şu an neredeyse ortasında"
+- C7. "Üste zoom out sınırına ulaşınca galaksi ekranına otomatik geçişi kapatalım. Bottom menüdeki buton ile yapılsın."
+- C8. "Galaksi ekranında ilerleyen gemi modelleri çok parlak. Galaksi daha karanlık bir ortam. Parlaklığı biraz azaltalım"
+- C9. "Savaş kapsülü filom ile yola çıkıyor ama aynı zamanda evde görünüyor" → hata; kök neden bulunup testle kapatılacak.
+
+Owner ek görevler (2026-12-09 gece, aynen özü):
+- N1. Alan seçiminde (bir alana dokununca) yere çizilen oklar rakip filoyla iç içe. "Rakip filo neden bu kadar önde? Savaş alanının
+  ortasında kimsenin filo koyamayacağı bir alan yok mu?" → tam ortada iki bölümü ayıran, yatayda pad genişliğinde, dikeyde yerleşim
+  şeritlerinden kısa (~%10–20) bir **tarafsız şerit**; oraya kimse gemi koyamaz (görünür olmalı). Düşman filosu kendi şeridinin
+  ortasında dursun, öne uca dayanmasın. Oklar düşman filosuna değmesin.
+- N2. Düşman gemilerinin altındaki kırmızı kesikli halkalar ve düz yaylar: "Bunları neden effect, animasyon, model kullanmak yerine
+  çizgi ile gösteriyoruz?" Benzer şeyleri (bomba düşüş alanı çizgileri hariç; kalkan gibi görsel olarak gösterilmesi gerekenler)
+  incele, sırala; her biri için kütüphaneden 3–4 aday bul, en iyisini seç, tek tek uygula. Kütüphane yetmezse agy.
+- N3. Yerleştirmede seçili gemi türü bitince otomatik sonraki karta geçmesin; oyuncu başka kartı elle seçsin.
+- N4. Gemilerin üstündeki mavi/kırmızı işaretler neredeyse görünmüyor → owner'ın örneği kadar (küçük dolu nokta, çok büyük değil).
+- N5. Tamirci gemisinin mantığı: "bir o gemiye heal atıyor, bir bu gemiye… durmadan ne yapacağını şaşırmış gibi" → hedefe bağlılık
+  (iyileşene / menzilden çıkana / ölene dek aynı hedef), ayrıntılı incele; motor sürümü + golden.
+- N6. Formasyon süresi 1 dk 30 sn.
+
+Sıra (savaş kalptir; önce hatalar ve küçükler, sonra büyükler):
+1. E2/E3 commit · 2. N6 · 3. N3 · 4. N4 · 5. N1 · 6. N5 · 7. C9 · 8. C7 · 9. C6 · 10. C8 · 11. C3 ·
+12. N2 (envanter → kütüphane adayları → tek tek) · 13. B2e incelemesi + C1/C4/C5 model renkleri (agy, B2.md düzelt) · 14. C2 (agy) ·
+15. 3B üs: kamera döndürme (meydan hariç) ve bağlıları (§12.4 sırası) · 16. Z1 kalanları · 17. teslimde tam regresyon.

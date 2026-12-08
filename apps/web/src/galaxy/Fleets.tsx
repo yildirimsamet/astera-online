@@ -9,7 +9,7 @@ import { createLocalVisibility, localSphereVisible, hullPartRadius } from './for
 import { createHullBatches, shownInScene, type HullBatch, type HullBatches } from './hullBatches.js';
 import { cosmeticById } from '@astera/rules';
 import type { ShipCosmeticEquipment } from '@astera/rules';
-import { hullRimMaterial } from './hullRim.js';
+import { hullBorderColour, hullRimMaterial, withSmoothNormals } from './hullRim.js';
 import { shipHullModels } from './shipCosmetics.js';
 import {
   isReferenceShip,
@@ -422,14 +422,15 @@ function LoadedHull({ url, scale, glow, focused, fog = true, foreground = true, 
   const pickBounds = useMemo(() => new THREE.Box3().setFromObject(model), [model]);
 
   /*
-    Owner, 2026-10-12: halve the previous 0.008 rim width and reduce opacity by 25%.
-    The same values are used by the instanced hulls below.
+    The battle's border (owner 2026-12-08, `hullRim.ts`): the same few pixels at every zoom, solid.
+    The same material is used by the instanced hulls below.
   */
   const { outline, outlineMaterials } = useMemo(() => {
     const clone = model.clone(true);
     const owned: THREE.ShaderMaterial[] = [];
     clone.traverse((node) => {
       if (!isMesh(node)) return;
+      withSmoothNormals(node.geometry);
       const material = hullRimMaterial(glow, focused);
       material.fog = false;
       node.material = material;
@@ -610,7 +611,7 @@ function LoadedFormationHullBucket({ hull, members, scale, aimDistance, focused,
           members={members}
           scale={scale}
           aimDistance={aimDistance}
-          glow={HULL_LIGHT[hull].glow}
+          glow={hullBorderColour(hull)}
           focused={focused}
           longitudinalOffset={longitudinalOffset}
           longitudinalOffsetBound={longitudinalOffsetBound}
@@ -626,7 +627,7 @@ function LoadedFormationHullBucket({ hull, members, scale, aimDistance, focused,
           members={members}
           scale={scale}
           aimDistance={aimDistance}
-          glow={HULL_LIGHT[hull].glow}
+          glow={hullBorderColour(hull)}
           focused={focused}
           longitudinalOffset={longitudinalOffset}
           longitudinalOffsetBound={longitudinalOffsetBound}
@@ -721,6 +722,7 @@ function FormationHullPartMesh({
   }, [batches, lod, part.geometry, part.material, cloaked]);
   useEffect(() => {
     if (cloaked) return;
+    withSmoothNormals(part.geometry);
     const batch = batches.acquire(`outline:${lod}:${part.geometry.uuid}:${glow}:${String(focused)}`, () => ({
       geometry: part.geometry, material: hullRimMaterial(glow, focused), renderOrder: SHIP_ORDER - 1, name: `formation-hull-outlines-${lod}`,
     }));
