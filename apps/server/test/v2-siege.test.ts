@@ -205,6 +205,41 @@ describe('v2 live raid: scout, commit, finish, resolve', () => {
     expect((await post(atk, 'checkpoint', { commands: ORDERS })).json()).toMatchObject({ error: 'NOT_ACTIVE' });
   });
 
+  describe('a dropped or refreshed page comes back (A)', () => {
+    it('to its scout: the same base and home fleet, and how long it has scouted; nothing restarts', async () => {
+      const scout = (await post(atk, 'scout')).json<{ base: unknown }>();
+      const scoutedAt = (await stored()).scoutedAt;
+      t.later(40 * SEC);
+      const back = await post(atk, 'resume');
+      expect(back.statusCode, back.body).toBe(200);
+      expect(back.json()).toMatchObject({ status: 'SCOUTING', scoutMs: 40 * SEC, base: scout.base });
+      expect((await stored()).scoutedAt).toEqual(scoutedAt);
+    });
+
+    it('to its battle: the whole base, every order so far and how long it has run; coming back counts as a word heard', async () => {
+      await post(atk, 'scout');
+      const fought = battleSchema.parse((await commit()).json());
+      t.later(5 * SEC);
+      expect((await post(atk, 'checkpoint', { commands: ORDERS })).statusCode).toBe(200);
+      t.later(20 * SEC);
+      const back = await post(atk, 'resume');
+      expect(back.statusCode, back.body).toBe(200);
+      expect(back.json()).toMatchObject({ status: 'ACTIVE', seed: fought.seed, base: fought.base, battleMs: 25 * SEC, commands: [await PLAN(), ...ORDERS] });
+      t.later(20 * SEC);
+      await t.tick();
+      expect((await stored()).status, '20 s after coming back, not 45 s after the last checkpoint').toBe('ACTIVE');
+    });
+
+    it('not to a battle that is over, and not to someone else\'s', async () => {
+      await post(atk, 'scout');
+      await commit();
+      expect((await post(def, 'resume')).statusCode).toBe(404);
+      t.later(31 * SEC);
+      await t.tick();
+      expect((await post(atk, 'resume')).json()).toMatchObject({ error: 'NOT_ACTIVE' });
+    });
+  });
+
   /** A base that the battle leaves under a shield or a guard: nobody else may land on it, so the sky over it clears. */
   it('a fought base clears its sky: a fleet waiting over it and one still flying at it turn home, nothing lost', async () => {
     const [waiter, flier] = [await t.commander('Waiter'), await t.commander('Flier')];

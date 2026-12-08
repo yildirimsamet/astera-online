@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { CAPSULE_TYPES } from '@astera/rules/base2d';
 import { BASE_SIDES } from '@astera/rules/siege2d';
 import { abortRaid, myRaids, raidLog } from '../../services/v2/raids.js';
-import { checkpointRaid, commitRaid, finishRaid, raidReplay, scoutRaid } from '../../services/v2/siege.js';
+import { checkpointRaid, commitRaid, finishRaid, raidReplay, resumeRaid, scoutRaid } from '../../services/v2/siege.js';
 import { requireAuth } from '../auth.js';
 
 const raidParams = z.object({ id: z.string().uuid() });
@@ -27,6 +27,9 @@ export function registerV2RaidRoutes(app: FastifyInstance): void {
     raidReplay(app.db, req.accountId!, raidParams.parse(req.params).id));
   app.post('/api/v2/raids/:id/scout', { preHandler: requireAuth }, async (req) =>
     scoutRaid(app.db, req.accountId!, raidParams.parse(req.params).id, app.clock));
+  // A dropped or refreshed page back in its scout or battle (A).
+  app.post('/api/v2/raids/:id/resume', { preHandler: requireAuth }, async (req) =>
+    resumeRaid(app.db, req.accountId!, raidParams.parse(req.params).id, app.clock));
   app.post('/api/v2/raids/:id/commit', { preHandler: requireAuth }, async (req) =>
     commitRaid(app.db, req.accountId!, raidParams.parse(req.params).id, commitBody.parse(req.body).plan, app.clock));
   app.post('/api/v2/raids/:id/checkpoint', { preHandler: requireAuth }, async (req) =>

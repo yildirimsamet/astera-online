@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   battleResult, formationPlaces, runBattle, sampleKm5Base, sampleKm5Garrisons, sampleShips, type BattleCommand, type FleetShip,
 } from '@astera/rules/siege2d';
-import { raidLogSchema, replaySchema } from '../src/api/v2Schemas.js';
-import { advanceLive } from '../src/v2base/liveRaid.js';
+import { raidLogSchema, replaySchema, resumeSchema } from '../src/api/v2Schemas.js';
+import { advanceLive, takeOutbox } from '../src/v2base/liveRaid.js';
 import { logOutcome, readLogSeen, replaySession, unseenDefences, writeLogSeen } from '../src/v2base/replay.js';
 
 /**
@@ -26,6 +26,27 @@ describe('v2 replay', () => {
     expect(s.side).toBe('E');
     for (let i = 0; i < 2000 && !s.battle!.finished; i++) advanceLive(s, 1000);
     expect(battleResult(s.battle!)).toEqual(battleResult(server));
+  });
+
+  it('a battle come back to after a reload runs on to where the server\'s clock is, nothing sent twice (A)', () => {
+    const s = replaySession({ raidId: 'r', seed: 5, layout, garrisons: sampleKm5Garrisons(), formation: 'PINCER', fleet, commands,
+      loot: { perBuilding: {}, total: { ALLOY: 9, CRYSTAL: 0, DEUTERIUM: 0 }, cap: { ALLOY: 9, CRYSTAL: 0, DEUTERIUM: 0 } }, startedAt: 70_000 });
+    for (let i = 0; i < 40; i++) advanceLive(s, 16, 70_000 + 20_000);
+    expect(s.battle!.tick, '20 s in').toBe(600);
+    expect(s.loot?.total.ALLOY).toBe(9);
+    expect(takeOutbox(s)).toEqual([]);
+  });
+
+  it('reads a scout or a battle come back to, told apart by its status (A)', () => {
+    const view = { id: '00000000-0000-4000-8000-000000000001', missionId: '00000000-0000-4000-8000-000000000002', role: 'ATTACKER', planetId: '00000000-0000-4000-8000-000000000003',
+      opponent: 'Vega', arrivesAt: new Date(0).toISOString(), orbitExpiresAt: new Date(0).toISOString(), busy: false, aborted: null, result: null };
+    const res = { ALLOY: 1, CRYSTAL: 0, DEUTERIUM: 0 };
+    const scout = resumeSchema.parse({ ...view, status: 'SCOUTING', scoutMs: 4000, base: { layout, loot: res } });
+    expect(scout.status === 'SCOUTING' && scout.scoutMs).toBe(4000);
+    const battle = resumeSchema.parse({ ...view, status: 'ACTIVE', battleMs: 9000, seed: 5, commands,
+      base: { layout, garrisons: [], loot: { perBuilding: {}, total: res, cap: res } } });
+    expect(battle.status === 'ACTIVE' && battle.commands.length).toBe(commands.length);
+    expect(() => resumeSchema.parse({ ...view, status: 'ACTIVE', seed: 5, base: { layout, garrisons: [], loot: { perBuilding: {}, total: res, cap: res } } })).toThrow();
   });
 
   it('reads the replay and the battle log as the server sends them', () => {

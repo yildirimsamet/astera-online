@@ -25,7 +25,8 @@ import {
 } from './liveRaid.js';
 import { fleetReport, outcomeOf } from './outcome.js';
 import { RaidEnd } from './RaidEnd.js';
-import { raidShowsTrophies } from './raidModel.js';
+import { RAID_READS, raidShowsTrophies } from './raidModel.js';
+import { replaySession } from './replay.js';
 import { useLiftoffHold } from './useLiftoffHold.js';
 import { SiegeLayer } from './SiegeLayer.js';
 import { useBattleTouch } from './useBattleTouch.js';
@@ -86,18 +87,46 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
   const [stage, setStage] = useState<{ id: number; text: string } | null>(null);
   const inSiege = useRef(false);
   const followed = useRef<{ x: number; y: number } | null>(null);
-  const seen = useCallback(() => { seenAt.current = Date.now(); setClock(seenAt.current); }, []);
+  /** How long a scout come back to (A) had already run: its clock goes on from there, it does not start again. */
+  const scoutedFor = useRef(0);
+  const seen = useCallback(() => { seenAt.current = Date.now() - scoutedFor.current; setClock(Date.now()); }, []);
   const redraw = useCallback(() => { setFrame((n) => n + 1); }, []);
   const lastDraw = useRef(0);
 
   const refresh = useCallback(() => {
-    void client.invalidateQueries({ queryKey: keys.v2Raids });
-    void client.invalidateQueries({ queryKey: keys.v2Base });
+    for (const queryKey of RAID_READS) void client.invalidateQueries({ queryKey });
   }, [client]);
 
   useEffect(() => {
     if (started.current) return;
     started.current = true;
+    // A raid already scouted or fought: the page dropped or was refreshed, so it comes back to where it stands (A).
+    if (raid.status === 'SCOUTING' || raid.status === 'ACTIVE') {
+      api.v2ResumeRaid(raid.id).then((view) => {
+        if (view.status === 'ACTIVE') {
+          live.current = replaySession({
+            raidId: raid.id, seed: view.seed, layout: view.base.layout, garrisons: view.base.garrisons, formation: view.base.formation,
+            fleet: raid.fleet ?? [], ...(raid.capsules ? { capsules: raid.capsules } : {}), commands: view.commands, silenced: view.base.silenced,
+            ...(view.base.boosts ? { boosts: view.base.boosts } : {}), loot: view.base.loot, ...(view.base.hold ? { hold: view.base.hold } : {}),
+            startedAt: Date.now() - view.battleMs,
+          });
+          setFocus(overField(live.current.side, MEYDAN.depth / 2));
+          setPhase('LIVE');
+          return;
+        }
+        if (!view.base) throw new ApiError('NOT_ACTIVE', 'This battle is over', 409);
+        live.current = scoutSession({ raidId: raid.id, layout: view.base.layout, fleet: raid.fleet ?? [], ...(raid.capsules ? { capsules: raid.capsules } : {}), offer: view.base.loot, ...(view.base.hold ? { hold: view.base.hold } : {}), silenced: view.base.silenced, ...(view.base.defence ? { defence: view.base.defence } : {}) });
+        scoutedFor.current = view.scoutMs;
+        scoutAt.current = Date.now() - view.scoutMs;
+        setFocus(overBase());
+        setPhase('SCOUT');
+      }).catch((error: unknown) => {
+        onRefused({ code: codeOf(error) });
+        refresh();
+        onDone();
+      });
+      return;
+    }
     api.v2ScoutRaid(raid.id).then((view) => {
       if (!view.base) {
         setGone(t(view.aborted === 'SHIELDED' ? 'base2.live.shielded' : view.aborted === 'RESTING' ? 'base2.live.resting' : 'base2.live.expired'));
@@ -114,7 +143,7 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
       refresh();
       onDone();
     });
-  }, [api, raid.id, raid.fleet, raid.capsules, t, refresh, onRefused, onDone]);
+  }, [api, raid.id, raid.status, raid.fleet, raid.capsules, t, refresh, onRefused, onDone]);
 
   useEffect(() => {
     const timer = window.setInterval(() => { setClock(Date.now()); }, 500);

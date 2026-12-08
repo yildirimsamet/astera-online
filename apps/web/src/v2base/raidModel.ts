@@ -1,4 +1,5 @@
 import { EARLY_QUIT } from '@astera/rules/base2d';
+import { keys } from '../api/keys.js';
 import type { RaidLogEntry, RaidView } from '../api/v2Schemas.js';
 
 /**
@@ -49,6 +50,15 @@ export function myRaids(raids: readonly RaidView[]): RaidView[] {
 }
 
 const WORST: readonly RaidPhase[] = ['FIGHTING', 'SCOUTING', 'ORBIT'];
+
+/** What a raid turned back or fought changes: the raids, the base, the log, and the fleet flying home (drawn from `pending`). */
+export const RAID_READS: readonly (readonly string[])[] = [keys.v2Raids, keys.v2Base, keys.v2RaidLog, keys.pending];
+
+/** The commander's own scout or battle a dropped page comes back to (A), a battle first; not one closed here (`gone`). */
+export function unfinishedRaid(raids: readonly RaidView[], gone: ReadonlySet<string>): RaidView | null {
+  const mine = raids.filter((r) => r.role === 'ATTACKER' && (r.status === 'ACTIVE' || r.status === 'SCOUTING') && !gone.has(r.id));
+  return mine.sort((a, b) => WORST.indexOf(PHASE[a.status]) - WORST.indexOf(PHASE[b.status]))[0] ?? null;
+}
 
 /** The worst raid over the commander's own base. */
 export function overMe(raids: readonly RaidView[]): RaidView | null {

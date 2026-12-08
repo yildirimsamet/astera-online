@@ -154,6 +154,12 @@ export const replaySchema = z.object({
   commands: z.array(commandSchema).optional(),
 });
 export type ReplayView = z.infer<typeof replaySchema>;
+/** `POST /api/v2/raids/:id/resume`: a dropped page's scout (how long it has run) or battle (every order so far, how long it has run). */
+export const resumeSchema = z.union([
+  scoutViewSchema.extend({ status: z.literal('SCOUTING'), scoutMs: z.number() }),
+  battleViewSchema.extend({ status: z.literal('ACTIVE'), battleMs: z.number(), commands: z.array(commandSchema) }),
+]);
+export type ResumeView = z.infer<typeof resumeSchema>;
 /** `GET /api/v2/raids/log`: fought raids both ways, newest first. */
 export const raidLogSchema = z.array(raidViewSchema.omit({ fleet: true }).extend({ resolvedAt: z.string() }));
 export type RaidLogEntry = z.infer<typeof raidLogSchema>[number];

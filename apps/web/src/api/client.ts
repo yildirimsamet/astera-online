@@ -46,7 +46,7 @@ import { createNativeAuthTransport, isSessionPath, type AuthTransport } from '..
 import { CHAT_MEDIA } from '@astera/rules';
 import { adminChatScopesSchema, adminPlayersSchema, adminMuteSchema, adminMaskSchema, type AdminMuteInput, type AdminMaskInput } from './adminSchemas.js';
 import { authCapabilitiesSchema } from './starterSchemas.js';
-import { baseViewSchema, battleViewSchema, raidListSchema, raidLogSchema, raidViewSchema, replaySchema, scoutViewSchema } from './v2Schemas.js';
+import { baseViewSchema, battleViewSchema, raidListSchema, raidLogSchema, raidViewSchema, replaySchema, resumeSchema, scoutViewSchema } from './v2Schemas.js';
 import { commandRequest } from './v2Commands.js';
 import type { BaseCommand, CapsuleCounts } from '@astera/rules/base2d';
 import type { BattleCommand, PlanCommand } from '@astera/rules/siege2d';
@@ -708,6 +708,7 @@ export class Api {
   v2Raids = () => this.send('/api/v2/raids', raidListSchema);
   v2AbortRaid = (id: string) => this.send(`/api/v2/raids/${encodeURIComponent(id)}/abort`, raidViewSchema, { method: 'POST', body: {} });
   v2ScoutRaid = (id: string) => this.send(`/api/v2/raids/${encodeURIComponent(id)}/scout`, scoutViewSchema, { method: 'POST', body: {} });
+  v2ResumeRaid = (id: string) => this.send(`/api/v2/raids/${encodeURIComponent(id)}/resume`, resumeSchema, { method: 'POST', body: {} });
   v2CommitRaid = (id: string, plan: PlanCommand) =>
     this.send(`/api/v2/raids/${encodeURIComponent(id)}/commit`, battleViewSchema, { method: 'POST', body: { plan } });
   v2CheckpointRaid = (id: string, commands: BattleCommand[]) =>

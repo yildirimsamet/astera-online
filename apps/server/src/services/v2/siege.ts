@@ -6,7 +6,7 @@ import {
 import { FORMATIONS, validateBattle, type BattleCommand, type BattlePlan, type FleetShip, type Formation } from '@astera/rules/siege2d';
 import type { Clock } from '../../clock.js';
 import type { Db, Tx } from '../../db/client.js';
-import { accounts, missions, planets, v2Bases, v2NeutralBases, v2Raids } from '../../db/schema.js';
+import { accounts, missions, planets, v2Bases, v2NeutralBases, v2Raids, type V2RaidSnapshot } from '../../db/schema.js';
 import { GameError } from '../planet.js';
 import { publish } from '../../stream/bus.js';
 import { docOf, saveBase, settleRow, topLevel } from './base.js';
@@ -117,7 +117,32 @@ export async function commitRaid(db: Db, accountId: string, raidId: string, plan
     const [next] = await tx.update(v2Raids).set({ status: 'ACTIVE', committedAt: now, engineVersion: V2_ENGINE_VERSION, ttlAt: new Date(now.getTime() + TTL_MS), lastHeartbeatAt: now, commands })
       .where(eq(v2Raids.id, raid.id)).returning();
     if (!next?.snapshot) throw new Error('raid vanished under lock');
-    return { ...await raidView(tx, next.id, accountId), seed: next.seed, base: { layout: next.snapshot.layout, garrisons: next.snapshot.garrisons, formation: next.snapshot.formation ?? 'STANDARD', loot: next.snapshot.loot, hold: holdOf(atk, now), silenced: next.snapshot.silenced ?? false, ...(next.snapshot.boosts ? { boosts: next.snapshot.boosts } : {}) } };
+    return { ...await raidView(tx, next.id, accountId), seed: next.seed, base: battleBase(next.snapshot, atk, now) };
+  });
+}
+
+/** The whole base, its secrets open: what the battle is fought on. */
+const battleBase = (snap: V2RaidSnapshot, atk: LockedRaid['atk'], now: Date): BattleView['base'] => ({
+  layout: snap.layout, garrisons: snap.garrisons, formation: snap.formation ?? 'STANDARD', loot: snap.loot, hold: holdOf(atk, now),
+  silenced: snap.silenced ?? false, ...(snap.boosts ? { boosts: snap.boosts } : {}),
+});
+
+/** A scout or a battle again, after the page dropped or was refreshed: where it stands now on the server's clock. */
+export type ResumeView = (ScoutView & { scoutMs: number }) | (BattleView & { battleMs: number; commands: BattleCommand[] });
+
+export async function resumeRaid(db: Db, accountId: string, raidId: string, clock: Clock): Promise<ResumeView> {
+  return db.transaction(async (tx) => {
+    const now = clock.now();
+    const { raid, atk } = await lockMine(tx, accountId, raidId, now);
+    const snap = raid.snapshot;
+    if (raid.status === 'SCOUTING' && snap && raid.scoutedAt) {
+      const base = { layout: snap.layout.filter((i) => !hidden(i)), loot: snap.loot.total, hold: holdOf(atk, now), silenced: snap.silenced ?? false, defence: defenceOf(snap.garrisons, snap.formation ?? 'STANDARD') };
+      return { ...await raidView(tx, raid.id, accountId), base, scoutMs: now.getTime() - raid.scoutedAt.getTime() };
+    }
+    if (raid.status !== 'ACTIVE' || !snap || !raid.committedAt) throw new GameError('NOT_ACTIVE', 'This battle is over', 409);
+    // Coming back is a word heard: the battle is not resolved by the silence of a reload.
+    await tx.update(v2Raids).set({ lastHeartbeatAt: now }).where(eq(v2Raids.id, raid.id));
+    return { ...await raidView(tx, raid.id, accountId), seed: raid.seed, base: battleBase(snap, atk, now), battleMs: now.getTime() - raid.committedAt.getTime(), commands: raid.commands };
   });
 }
 

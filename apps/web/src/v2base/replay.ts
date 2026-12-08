@@ -1,4 +1,4 @@
-import type { CapsuleCounts, SiegeBoosts } from '@astera/rules/base2d';
+import type { CapsuleCounts, LootTable, SiegeBoosts, StoredResource } from '@astera/rules/base2d';
 import { isPlanCommand, type BattleCommand, type FleetShip, type Formation, type SiegeLayoutItem } from '@astera/rules/siege2d';
 import type { NewsOutcome } from '../game-ui/index.js';
 import { beginBattle, chooseSide, scoutSession, type LiveRaid } from './liveRaid.js';
@@ -19,13 +19,21 @@ export function replaySession(input: {
   commands: BattleCommand[];
   silenced?: boolean;
   boosts?: SiegeBoosts;
+  /** A live battle come back to after a reload (A): its loot and hold, and when it started on this phone's clock. */
+  loot?: LootTable;
+  hold?: Record<StoredResource, number>;
+  startedAt?: number;
 }): LiveRaid {
   const s = scoutSession({ raidId: input.raidId, layout: input.layout, fleet: input.fleet, ...(input.capsules ? { capsules: input.capsules } : {}) });
   const plan = input.commands.find(isPlanCommand);
   if (plan) { chooseSide(s, plan.side); s.places = [...plan.places]; }
   s.commands = [...input.commands];
   s.sent = s.commands.length;
-  beginBattle(s, { seed: input.seed, layout: input.layout, garrisons: input.garrisons, formation: input.formation, silenced: input.silenced ?? false, ...(input.boosts ? { boosts: input.boosts } : {}) });
+  beginBattle(s, {
+    seed: input.seed, layout: input.layout, garrisons: input.garrisons, formation: input.formation, silenced: input.silenced ?? false,
+    ...(input.boosts ? { boosts: input.boosts } : {}), ...(input.loot ? { loot: input.loot } : {}), ...(input.hold ? { hold: input.hold } : {}),
+    ...(input.startedAt !== undefined ? { startedAt: input.startedAt } : {}),
+  });
   return s;
 }
 

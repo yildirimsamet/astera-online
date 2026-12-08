@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { raidViewSchema, type RaidView } from '../src/api/v2Schemas.js';
-import { baseAlarm, layoutLocked, myRaids, nextRefresh, overMe, raidStatus } from '../src/v2base/raidModel.js';
+import { RAID_READS, baseAlarm, layoutLocked, myRaids, nextRefresh, overMe, raidStatus, unfinishedRaid } from '../src/v2base/raidModel.js';
+import { keys } from '../src/api/keys.js';
 import { refusalKey } from '../src/v2base/names.js';
 import i18n from '../src/i18n/index.js';
 
@@ -60,6 +61,19 @@ describe('v2 raid status', () => {
     const fought = raid({ id: uuid(3), status: 'RESOLVED' });
     const theirs = raid({ id: uuid(4), role: 'DEFENDER' });
     expect(myRaids([later, fought, theirs, raid()]).map((r) => r.id)).toEqual([uuid(1), uuid(2)]);
+  });
+
+  it('a raid turned back or fought re-reads the fleet flying home, so the galaxy and the base draw it at once (A)', () => {
+    expect(RAID_READS).toEqual(expect.arrayContaining([keys.v2Raids, keys.v2Base, keys.pending, keys.v2RaidLog]));
+  });
+
+  it('a page that dropped mid-raid finds its own scout or battle again, unless it closed that one itself (A)', () => {
+    const scouting = raid({ id: uuid(2), status: 'SCOUTING' });
+    const fighting = raid({ id: uuid(3), status: 'ACTIVE' });
+    expect(unfinishedRaid([raid(), raid({ id: uuid(4), role: 'DEFENDER', status: 'ACTIVE' })], new Set())).toBeNull();
+    expect(unfinishedRaid([raid(), scouting], new Set())?.id).toBe(uuid(2));
+    expect(unfinishedRaid([scouting, fighting], new Set())?.id, 'a battle first').toBe(uuid(3));
+    expect(unfinishedRaid([fighting], new Set([uuid(3)])), 'closed here, the list not yet fresh').toBeNull();
   });
 
   it('the worst thing over the base comes first: a battle, then a scout, then a fleet in orbit', () => {
