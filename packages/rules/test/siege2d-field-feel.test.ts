@@ -180,6 +180,18 @@ describe('a shot you can see coming: aimed, then flying (owner 2026-12-07)', () 
 });
 
 describe('the fight has a shape: lines meet, tanks take it, each keeps its band (owner 2026-12-07)', () => {
+  it('a mirror is a mirror: the same ship on each side, the same places, the same fate at every moment (R2-F9)', () => {
+    for (const ship of ['SNIPER', 'BOMBER', 'LANCER', 'ASSASSIN', 'VORTEX', 'HUNTER', 'SWARM', 'SHIELD'] as const) {
+      const one = fleetOf({ [ship]: 1 });
+      const s = field(one, one);
+      const [a, d] = [s.ships.find((u) => u.team === 'ATTACK')!, s.ships.find((u) => u.team === 'DEFENSE')!];
+      while (!s.finished) {
+        stepField(s);
+        expect(a.hp, `${ship} at ${String(s.tick)}`).toBe(d.hp);
+      }
+      expect(s.winner, ship).toBeNull();
+    }
+  });
   it('every line-up stands across the middle of the field, not off to one side (R2-F7)', () => {
     const fleet = fleetOf({ SHIELD: 3, SWARM: 4, HUNTER: 2, BOMBER: 2, SNIPER: 3, LANCER: 2 });
     for (const f of FORMATIONS) {

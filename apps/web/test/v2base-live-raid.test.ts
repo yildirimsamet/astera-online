@@ -241,9 +241,10 @@ describe('v2 live raid: the battle', () => {
     expect(s.phase).toBe('OVER');
   });
   it('ending in the first 30 s without a star is an early quit; later, or a star taken, is not (owner 2026-12-08)', () => {
-    const s = scouted();
+    // A Shield against a Shield: nobody falls, nothing is taken for the first 30 s.
+    const s = scoutSession({ raidId: 'r', layout, fleet: sampleShips('SHIELD', 1, 1) });
     commitPlan(s);
-    battle(s);
+    battle(s, [{ buildingId: 'fh1', ships: sampleShips('SHIELD', 1, 1) }]);
     expect(quitsEarly(s)).toBe(true);
     for (let i = 0; i < 899; i++) advanceLive(s, 1000 / 30);
     expect(quitsEarly(s)).toBe(true);

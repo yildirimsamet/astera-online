@@ -235,6 +235,8 @@ function lay(fleet: readonly FleetShip[], formation: Formation, spread: number):
 const RING: readonly (readonly [number, number])[] = [[0, 0], [0.9, 0], [-0.9, 0], [0.45, 0.8], [-0.45, 0.8]];
 
 function lineUp(state: FieldState, team: SiegeTeam, fleet: readonly FleetShip[], places: readonly FieldPlace[], boosts: SiegeBoosts = {}): void {
+  // Each side counts its own ships from 0 for the moment of the first shot, so a mirror starts as a mirror (R2-F9).
+  const first = state.ships.length;
   fleet.forEach((f, fleetIdx) => {
     const p = places[fleetIdx]!;
     const role = FIELD_ROLE[f.ship];
@@ -256,7 +258,7 @@ function lineUp(state: FieldState, team: SiegeTeam, fleet: readonly FleetShip[],
         radius: bodyRadius(f.ship), range: role.range, near: role.near, speed: role.speed, move: role.move, pick: role.pick,
         attackTicks, hitDamage: Math.max(0, blow), heal: Math.max(0, -blow),
         // Not all at once: each takes its own moment to the first shot (CoC's 0–0.8 s aim).
-        cooldown: Math.floor(chance(state.seed, idx, 7) * Math.min(attackTicks, 24)),
+        cooldown: Math.floor(chance(state.seed, idx - first, 7) * Math.min(attackTicks, 24)),
         target: -1, stealth: f.ship === 'ASSASSIN' ? STEALTH_TICKS : 0, struck: false, leg: 0, jammed: 0,
         aiming: 0, aimAt: -1, aimTicks: Math.round(role.aim * MEYDAN.tickRate), fly: role.fly,
         barrier: f.ship === 'SHIELD' ? BARRIER.max * mult : 0, barrierMax: f.ship === 'SHIELD' ? BARRIER.max * mult : 0, down: 0, calm: 0,
@@ -634,7 +636,9 @@ function steer(state: FieldState, u: FieldShip, goal: { x: number; y: number; ho
     const ex = w.x - u.x, ey = w.y - u.y, e = Math.hypot(ex, ey);
     if (e <= WELL.radius && e > 0.2) { u.x += (ex / e) * WELL.pull * DT; u.y += (ey / e) * WELL.pull * DT; }
   }
-  // Its nose: at its target while it holds or fires, along its flight otherwise.
+}
+/** Its nose, once every ship has moved (a Shield's front decides what it stops, R2-F9): at its target while it holds or fires, along its flight otherwise. */
+function turnNose(state: FieldState, u: FieldShip): void {
   const t = u.target >= 0 ? state.ships[u.target] : undefined;
   const moving = Math.hypot(u.vx, u.vy) > 0.25 * u.speed;
   const aim = t && t.alive && (!moving || gapOf(u, t) <= u.range) ? Math.atan2(t.y - u.y, t.x - u.x) : moving ? Math.atan2(u.vy, u.vx) : u.face;
@@ -656,6 +660,8 @@ function settle(state: FieldState): void {
     const next = new Int32Array(state.ships.length).fill(-1);
     const cellOf = (u: FieldShip): number => Math.min(rows - 1, Math.max(0, Math.floor(u.y / CELL))) * cols + Math.min(cols - 1, Math.max(0, Math.floor(u.x / CELL)));
     for (const u of state.ships) if (u.alive) { const c = cellOf(u); next[u.idx] = head[c]!; head[c] = u.idx; }
+    // Every overlap is read from the same positions and all pushes land together: no ship is pushed first (R2-F9).
+    const push = new Float64Array(state.ships.length * 2);
     for (const a of state.ships) {
       if (!a.alive) continue;
       const cx = Math.min(cols - 1, Math.max(0, Math.floor(a.x / CELL))), cy = Math.min(rows - 1, Math.max(0, Math.floor(a.y / CELL)));
@@ -675,13 +681,14 @@ function settle(state: FieldState): void {
           const ma = a.radius * a.radius * (still(a) ? firm : 1);
           const mb = b.radius * b.radius * (still(b) ? firm : 1);
           const nx = dx / d, ny = dy / d;
-          a.x -= nx * over * (mb / (ma + mb)); a.y -= ny * over * (mb / (ma + mb));
-          b.x += nx * over * (ma / (ma + mb)); b.y += ny * over * (ma / (ma + mb));
+          push[a.idx * 2]! -= nx * over * (mb / (ma + mb)); push[a.idx * 2 + 1]! -= ny * over * (mb / (ma + mb));
+          push[j * 2]! += nx * over * (ma / (ma + mb)); push[j * 2 + 1]! += ny * over * (ma / (ma + mb));
         }
       }
     }
     for (const u of state.ships) {
       if (!u.alive) continue;
+      u.x += push[u.idx * 2]!; u.y += push[u.idx * 2 + 1]!;
       u.x = Math.min(MEYDAN.width - u.radius, Math.max(u.radius, u.x));
       u.y = Math.min(MEYDAN.depth - u.radius, Math.max(u.radius, u.y));
     }
@@ -765,16 +772,22 @@ export function stepField(state: FieldState): void {
   state.wells = state.wells.filter((w) => w.until > state.tick);
   landBolts(state);
   march(state);
-  for (const u of state.ships) {
-    if (!u.alive) continue;
+  // Both sides see the same moment (R2-F9): every ship decides from where all stood, then all move, then all fire. In one
+  // pass the side stepped second saw the first already moved, came into reach a tick early and won every mirror.
+  const goals: ({ x: number; y: number; hold: boolean } | null)[] = state.ships.map((u) => {
+    if (!u.alive) return null;
     if (u.cooldown > 0) u.cooldown--;
     if (u.jammed > 0) u.jammed--;
     if (u.stealth > 0) u.stealth--;
     if (u.barrierMax > 0) mendBarrier(state, u);
     // Aiming, it keeps its mark; it lets go if the mark dies, hides or gets out of reach.
     if (u.move !== 'SUPPORT' && u.aiming === 0) u.target = choose(state, u);
-    const goal = goalOf(state, u);
-    steer(state, u, goal);
+    return goalOf(state, u);
+  });
+  for (const u of state.ships) { const goal = goals[u.idx]; if (goal) steer(state, u, goal); }
+  for (const u of state.ships) if (u.alive) turnNose(state, u);
+  for (const u of state.ships) {
+    if (!u.alive) continue;
     if (u.aiming > 0) {
       const mark = state.ships[u.aimAt];
       // An aim let go costs no beat: the next mark is aimed at as soon as there is one.
