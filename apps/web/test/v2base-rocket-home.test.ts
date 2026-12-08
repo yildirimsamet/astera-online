@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import type { PendingThread } from '../src/api/schemas.js';
 import type { RaidView } from '../src/api/v2Schemas.js';
+import { rocketPlace } from '../src/galaxy/cargoRocket.js';
 import { rocketHome, rocketRefusal } from '../src/v2base/rocketHome.js';
 import { arrivalAt, newArrivals, ARRIVAL_S, ARRIVAL_STAGGER_S, ARRIVAL_FROM } from '../src/v2base/parkedModel.js';
 import { parkedShips } from '../src/v2base/parkedModel.js';
@@ -16,6 +18,29 @@ const raid = (over: Partial<RaidView> = {}): RaidView => ({
   arrivesAt: iso(NOW - 600_000), orbitExpiresAt: iso(NOW), busy: false, aborted: null, result: null, ...over,
 });
 const done = (homeAt: number, status: RaidView['status'] = 'RESOLVED'): RaidView => raid({ status, result: { homeAt: iso(homeAt) } });
+
+/** Owner 2026-12-08 (chat, C9): "Savaş kapsülü filom ile yola çıkıyor ama aynı zamanda evde görünüyor". */
+describe('the rocket is where the galaxy draws it: with our flights before the raid row exists', () => {
+  const flight = (over: Partial<PendingThread> = {}): PendingThread => ({
+    kind: 'fleet', targetName: 'Vega', minutesRemaining: 5, arriveAt: new Date(NOW + 300_000), leg: 'outbound', fleet: { SWARM: 3 }, ...over,
+  });
+  it('a raid flying out, not there yet, has it: away', () => {
+    expect(rocketHome(true, [], NOW, [flight()])).toEqual({ kind: 'AWAY' });
+  });
+  it('a raid called back before it got there brings it home: returning, at its landing', () => {
+    expect(rocketHome(true, [], NOW, [flight({ leg: 'return', arriveAt: new Date(NOW + 7_000) })])).toEqual({ kind: 'RETURNING', homeAt: NOW + 7_000 });
+  });
+  it('the later of a flight home and a raid\'s homeAt', () => {
+    expect(rocketHome(true, [done(NOW + 9_000)], NOW, [flight({ leg: 'return', arriveAt: new Date(NOW + 7_000) })])).toEqual({ kind: 'RETURNING', homeAt: NOW + 9_000 });
+  });
+  it('flights that carry no rocket in the galaxy leave it home: probes, transfers, clan support, foes coming in', () => {
+    const others = [flight({ kind: 'probe' }), flight({ kind: 'transfer' }), flight({ clanSupport: true }), flight({ kind: 'incoming' })];
+    expect(rocketHome(true, [], NOW, others)).toEqual({ kind: 'HOME' });
+    for (const f of others) expect(rocketPlace(f, true)).toBeNull();
+    expect(rocketPlace(flight(), true)).not.toBeNull();
+  });
+  it('no pad still beats everything', () => { expect(rocketHome(false, [], NOW, [flight()])).toEqual({ kind: 'NO_PAD' }); });
+});
 
 describe('where the rocket is', () => {
   it('no pad: no rocket', () => { expect(rocketHome(false, [], NOW)).toEqual({ kind: 'NO_PAD' }); });

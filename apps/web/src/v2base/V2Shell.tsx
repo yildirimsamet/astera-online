@@ -494,7 +494,7 @@ export function V2Shell({ shown, story, onStory, onGalaxy, onHands }: {
   const flyable = readyArmy(settled);
   const parked = parkedShips(standing, settled.army, flyable);
   const pad = standing.find((i) => i.type === 'LAUNCH_PAD' && i.level > 0) ?? null;
-  const home = rocketHome(pad !== null, raids, now);
+  const home = rocketHome(pad !== null, raids, now, incoming ?? []);
   const calm = !draft && !placing && !carry && !wallDrag && !card && !armyTab && arming === null && !shopOpen && !ordersOpen && !logOpen && !buildersOpen && !story;
   const markType = calm && lesson ? LESSON_MARK[lesson] : null;
   const marked = markType ? items.find((i) => i.type === markType) ?? null : null;

@@ -6,7 +6,7 @@ import { CAPSULE_TYPES, ORBIT_MS, SHIP_TYPES, capsulesCount, settleDoc, type Cap
 import { useApi } from '../api/context.js';
 import { keys } from '../api/keys.js';
 import type { PlanetView } from '../api/schemas.js';
-import { useLaunch } from '../api/queries.js';
+import { useLaunch, usePending } from '../api/queries.js';
 import { EmptyState, GameHold, Glyph, InfoPeek, SectionTag, UnitCard } from '../game-ui/index.js';
 import { serverNow } from '../lib/clock.js';
 import { compact, decimal } from '../lib/format.js';
@@ -51,8 +51,9 @@ export function BaseLaunchSheet({ planet, target, title, neutral = false, onLaun
   const mods = useMemo(() => flightModifiers(planet), [planet]);
   // The cargo rocket (owner 2026-12-04, L10): `rocketHome` is the one rule for where it is.
   const raids = useQuery({ queryKey: keys.v2Raids, queryFn: () => api.v2Raids() }).data;
+  const flights = usePending().data?.pending;
   const hasPad = settled?.econ.buildings.some((b) => b.type === 'LAUNCH_PAD' && b.level > 0) ?? true;
-  const rocket = rocketRefusal(rocketHome(hasPad, raids ?? [], Date.now()));
+  const rocket = rocketRefusal(rocketHome(hasPad, raids ?? [], Date.now(), flights ?? []));
   const plan = baseLaunchPlan(
     { position: planet.planet.position, ready, deuterium: planet.planet.deuterium, baysFree: planet.flight.total - planet.flight.used, mods, rocket, ...(techs ? { techs } : {}) },
     target.position, sending, wanted,
