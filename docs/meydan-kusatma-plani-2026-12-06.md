@@ -476,4 +476,9 @@ alınıyor (`scoutRaid`: garnizon + formasyon).
   duyulandan 5 sn eski komut `LATE`; canlı savaş duvar saatiyle adımlar, gizli sekme sessizce yetişir; meydan olayları bir kez).
   Not: istemcinin duvar saati A'nın (yeniden bağlanma) temeli: yenilemede `startedAt = şimdi − sunucu geçen süre`.
 - Peer'ın commit edilmemiş `TARGET_UNDER_ATTACK` kuralı 3 sunucu testini kırmızı yapıyor (benim değil).
+- 2026-12-08 adım 2 bitti: V `372a680b`. Keşif cevabı ev filosunu ve dizilişini taşır (hangi binada kim olduğu gizli). Meydana
+  dokununca ev filosu savaşın onu başlatacağı yerde, savaşın numarasıyla görünür (başlangıçta sıçrama yok); kalkanları saldırana
+  bakar. Yön sorusu pencereden alta indi, kamera ev filosunun ortasına bakar. Görsel: 350 px ekran görüntüsüyle doğrulandı.
+  Starsector/GSB notu: ikisinde de savaş öncesi düşman dizilişi görülür (GSB'de tamamen); bizde yalnız meydan seçilince.
+- Sıradaki: A (yeniden bağlanma).
 
