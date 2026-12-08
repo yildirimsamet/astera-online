@@ -576,6 +576,14 @@ Owner ek görevler (2026-12-09 gece, aynen özü):
   (iyileşene / menzilden çıkana / ölene dek aynı hedef), ayrıntılı incele; motor sürümü + golden.
 - N6. Formasyon süresi 1 dk 30 sn.
 
+İlerleme (2026-12-09 gece): E2/E3 79cf55fd · N6 d4c4c4ed (90 sn, pencere 165 sn tek kaynak rules) · N3 93430c7d ·
+N4 f5cec059 (8 px dolu nokta) · N1 03bcd99e (tarafsız şerit 10 karo, setback 6, oklar küçüldü, motor v3.4; fieldFrame'de
+sin(pitch) ters taraftaydı, düzeltildi) · N5 5c1e2145 (tamirci hedefine bağlı kalır, %25 eşik; kuşatmada en yakın yaralı;
+motor v3.5, dört JS motoru aynı).
+Not (owner'a): HEAD tek başına derlenmiyor — cd9a9738 (12-07) `field.ts`'i commit edilmemiş `tech.ts`'teki
+`raisedHp/raisedBy/SiegeBoosts`'a bağladı (araştırma ağacı işi çalışma ağacında, commit'siz). Golden pin'ler ortak çalışma
+ağacına göre. Araştırma ağacı commit edilince düzelir.
+
 Sıra (savaş kalptir; önce hatalar ve küçükler, sonra büyükler):
 1. E2/E3 commit · 2. N6 · 3. N3 · 4. N4 · 5. N1 · 6. N5 · 7. C9 · 8. C7 · 9. C6 · 10. C8 · 11. C3 ·
 12. N2 (envanter → kütüphane adayları → tek tek) · 13. B2e incelemesi + C1/C4/C5 model renkleri (agy, B2.md düzelt) · 14. C2 (agy) ·
