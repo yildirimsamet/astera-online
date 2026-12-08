@@ -404,3 +404,47 @@ parçacık sayıları 256–2738; 100 gemilik savaşta telefona ağır. Yalnız 
 - **Yönlü sekme kıvılcımı flipbook'u** (Starsector'daki "tınk"). Bugün tek kare `impactwhite01` ile yapılıyor.
 - Ses: kalkan vuruşu, sekme, kalkan kırılması, EMP cızırtısı için ayrı ses taraması gerekiyor (bu turun dışında).
 
+
+## 11. Çalışma defteri (S0 başladı, 2026-12-08)
+
+### 11.1 Owner talimatları (bu tur, kelimesi kelimesine özü)
+
+- "Ben olmayanları bulacağım." Blender'da yapılabilecek her iş **agy** ile, model **Neon High** (`gemini-4-neon-high`), Blender
+  MCP üzerinden. agy'nin Blender skill'i: `blindspace/.agents/skills/astera-blender/` (SKILL.md, astera-standards,
+  patterns-variants-vfx, `blender_utils.py`, `optimize_glb.mjs`).
+- "Her phase'i en iyi şekilde bitir. Sadece simülasyon, matematiksel testlerle kalmayacaksın! Görsel olarak da inceleyerek
+  ilerleyeceksin. Her phase nasıl test edilmesi gerekiyorsa o şekilde test edeceksin. Sallama!"
+- Owner dışarıda: "Bana bir şey sorma, gösterme. Ben gelince gösterirsin." Kararlar bende; dönünce önce/sonra görüntüleri ve
+  verdiğim kararlar (§11.3) gösterilir.
+
+### 11.2 Owner'ın bulacağı assetler (agy/Blender ile yapılamayan; owner dönünce verilecek liste)
+
+Sesler (kütüphanede `shield`, `ricochet`, `emp` için hiç dosya yok; `metal`, `explos` var ama sci-fi savaş değil):
+1. Kalkana isabet (enerji "vızt", kısa), 2. kalkan kırılması / aşırı yük (cam-enerji çatlaması), 3. zırhtan sekme "tınk"
+(metal, kısa, 3–4 varyasyon), 4. EMP cızırtısı (elektrik ark, döngülü), 5. nokta savunma: havada vurulan mermi (kısa
+"pıt"), 6. Mızrakçı ışını: şarj + ateş, 7. girdap uğultusu (döngülü), 8. havan ıslığı + iniş, 9. küçük gemi patlaması
+(2–3 varyasyon), 10. büyük gemi patlaması (gürleyen, 2 varyasyon), 11. tamir ipi vızıltısı (döngülü).
+Önerilen kaynak: Sonniss GDC paketleri (ücretsiz, ticari lisans), Soundly/ BOOM Library "Sci-Fi Weapons" (ücretli, premium).
+Yedek görsel: agy'nin Blender patlaması (B1 E1) yetersiz kalırsa premium renkli sci-fi patlama flipbook paketi.
+
+### 11.3 Kararlar ve ilerleme
+
+- B1 (agy, Neon High, Blender MCP): E1 gemi ölümü, E2 gövde isabeti, E3 sekme, E4 kalkan isabeti, E5 EMP arkı flipbook'ları;
+  M1 enkaz, M2 Muhafız kubbesi. Görev `astera-agy/B1.md`, çıktı `assets/source/battle-fx/<ad>/`. agy headless çalışırken
+  `settings-blender.json` (`mcp(blender/*)` izni) gerekir; Blender MCP sunucusu Blender açıkken 9876'da kendiliğinden açılır.
+- Kamera prototipi (geçici URL parametreleriyle, commit edilmez): yaw 45/0/±90, pitch 35–70, zoom 13–17 karşılaştırıldı.
+  En okunur: **meydanın derinlik ekseni dikey (saldıran altta, savunan üstte), pitch ~60°, zoom ~15 px/karo**: iki ordu ekranı
+  dolduruyor, diziliş satırları okunuyor; bugünkü çapraz görünümde aynı an tek yığın. Karar: **Seçenek A** uygulanıyor
+  (owner dönünce önce/sonra gösterilecek). Boyanmış çevre (kayalar, binalar) dönen kamerada bozuk görünür → taktik görünümde
+  kararır.
+- **S0.1 bitti (taktik kamera).** `cameraView.ts` artık bir `Pose` (yaw, pitch) ile çalışır: `ISO` üs, `tacticalPose(side)`
+  meydan (pitch 60°, saldıran altta, savunan üstte). `raidPose`: dokunulan meydan, diziliş ve meydan savaşı taktik; yan seçimi
+  ve kuşatma izometrik. Dönüş `TURN_MS` 700 ms, yumuşak giriş/çıkış. Boyanmış üs (binalar, gölgeleri, kayalar) dönüşün ilk
+  çeyreğinde kararıp kaybolur (`PAINTED_SEEN`). Savaş açılışı iki filoyu tam ve sıkı kadrajlar (`fieldFrame`, en yakın 16 karo).
+  Parmak: zemin ve uçan gövde her pozda parmağın altında (`atHeight(.., pose)`). Can çubukları ve kapsül parçacıkları kameraya
+  göre döner. Kanıt: 350 px DPR 2 akış (üs → meydan → diziliş → 3 sn → 8 sn → kuşatma), dönüş kare dizisi, dokunarak yerleştirme
+  (üç dokunuş, gemiler tam altında). Testler: camera-view 14, terrain 19, battle-view 31; v2base 817/817; typecheck, lint temiz.
+- **B1 (agy) teslim, gözle incelendi:** E1 gemi ölümü (renkli ateş topu, dikenli ilk parlama, kıvılcım çizgileri, duman; 32 px'de
+  okunuyor), E2 gövde isabeti (sert pop + kıvılcım), E3 sekme (sağa yönlü kıvılcım yelpazesi), E4 kalkan (altıgen dalga; ¾
+  karede seyrek), E5 EMP (ince dallanan arklar, döngülü). M1 enkaz, M2 Muhafız kubbesi (91 hücre, 338 üçgen) oyuna konunca
+  gözle bakılacak (S0.3).

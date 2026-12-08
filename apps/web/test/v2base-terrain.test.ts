@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { GRID } from '@astera/rules/base2d';
 import { LAND_PX } from '../src/v2base/spriteArt.generated.js';
 import { BASE_SIDES, MEYDAN, fieldToWorld } from '@astera/rules/siege2d';
+import { tacticalPose, type Pose } from '../src/v2base/cameraView.js';
 import { FIELD_REACH, ROCK_KINDS, TERRAIN_HALF, borderRocks, edgeLamps, isRockKind, mineralsAt, rimFade, rockQuads, rockTint, spriteOf, viewClamp, viewHalf, zoomRange, glide, tagScale } from '../src/v2base/terrain.js';
 
 /**
@@ -12,6 +13,15 @@ import { FIELD_REACH, ROCK_KINDS, TERRAIN_HALF, borderRocks, edgeLamps, isRockKi
  * painted pictures in one draw call, never over the field.
  */
 const FIELD = GRID.size / 2;
+/** The same for a camera turned to `pose`: every corner of what it sees lies on the land. */
+function seenOnLand(x: number, z: number, half: { across: number; deep: number }, pose: Pose): boolean {
+  const across = { x: Math.cos(pose.yaw), z: -Math.sin(pose.yaw) }, down = { x: Math.sin(pose.yaw), z: Math.cos(pose.yaw) };
+  for (const sa of [-1, 1]) for (const sd of [-1, 1]) {
+    const wx = x + sa * half.across * across.x + sd * half.deep * down.x, wz = z + sa * half.across * across.z + sd * half.deep * down.z;
+    if (Math.abs(wx) > TERRAIN_HALF + 1e-6 || Math.abs(wz) > TERRAIN_HALF + 1e-6) return false;
+  }
+  return true;
+}
 /** Does the whole visible ground lie on the land? (u: across the screen, v: into it; the land is |x|,|z| ≤ TERRAIN_HALF.) */
 function viewOnLand(x: number, z: number, half: { across: number; deep: number }): boolean {
   const u = (x - z) / Math.SQRT2;
@@ -214,6 +224,26 @@ describe('v2 base terrain: the battlefields', () => {
         }
       }
     }
+  });
+  it('in the tactical camera (savaş kalbi §10.3 A) the view stays on the land, still reaches every field, and pulls back to the whole field width', () => {
+    for (const side of BASE_SIDES) {
+      const pose = tacticalPose(side);
+      const zoom = zoomRange(350, 740, FIELD_REACH, pose);
+      for (const z of [zoom.min, zoom.start, zoom.max]) {
+        const half = viewHalf(350, 740, z, pose);
+        for (const [x, y] of [[0, 0], [500, 0], [0, -500], [-300, 300], [140, 140]] as const) {
+          const at = viewClamp(x, y, half, FIELD_REACH, pose);
+          expect(seenOnLand(at.x, at.z, half, pose), `${side} zoom ${z.toFixed(1)} drag ${String(x)},${String(y)}`).toBe(true);
+        }
+      }
+      const mid = fieldToWorld(side, MEYDAN.width / 2, MEYDAN.depth / 2);
+      const half = viewHalf(350, 740, zoom.start, pose);
+      const at = viewClamp(mid.x - FIELD, mid.y - FIELD, half, FIELD_REACH, pose);
+      expect(Math.hypot(at.x - (mid.x - FIELD), at.z - (mid.y - FIELD)), side).toBeLessThan(1e-6);
+      expect(viewHalf(350, 740, zoom.min, pose).across * 2, side).toBeGreaterThanOrEqual(MEYDAN.width);
+    }
+    // Looking further down, the screen's height covers less ground into it.
+    expect(viewHalf(350, 740, 10, tacticalPose('S')).deep).toBeLessThan(viewHalf(350, 740, 10).deep);
   });
   it('in a battle the view reaches the middle of every field', () => {
     const half = viewHalf(350, 740, zoomRange(350, 740).start);

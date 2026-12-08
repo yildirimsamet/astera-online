@@ -3,14 +3,14 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { findSceneTap } from '../lib/sceneTap.js';
-import { AWAY_AT, groundAt, panned, pinched, pullAway, type View } from './cameraView.js';
+import { AWAY_AT, ISO, PAINTED_SEEN, backOf, groundAt, paintedSeen, panned, pinched, pullAway, turning, type Pose, type View } from './cameraView.js';
 import { Gestures, type Gesture } from './gestures.js';
 import { FIELD, glide, tagScale, viewClamp, viewHalf, zoomRange } from './terrain.js';
 
-/** Isometric: 45° round, the true-isometric 35.26° down. One vector for good: a new one would put the camera back. */
-const YAW = Math.PI / 4;
-const PITCH = Math.atan(1 / Math.SQRT2);
-const OFFSET = new THREE.Vector3(Math.sin(YAW) * Math.cos(PITCH), Math.sin(PITCH), Math.cos(YAW) * Math.cos(PITCH)).multiplyScalar(80);
+/** The camera's distance back from the ground point it looks at (orthographic: only near/far care). */
+const EYE = 80;
+const ISO_BACK = backOf(ISO);
+const OFFSET = new THREE.Vector3(ISO_BACK.x, ISO_BACK.y, ISO_BACK.z).multiplyScalar(EYE);
 /** A flung base keeps going and slows like something heavy on ice (per second). */
 const FRICTION = 4.2;
 const STILL_PX_S = 24;
@@ -19,8 +19,8 @@ const LANDING_MS = 620;
 
 /** Where to glide; with `zoom`, how near to come there too (a battle frames both fleets, plan 2026-12-06). */
 export interface Focus { x: number; z: number; zoom?: number }
-/** A place on the ground, and where on the screen the finger is. */
-export interface Point { wx: number; wz: number; sx: number; sy: number }
+/** A place on the ground, where on the screen the finger is, and the camera's pose then (a hull's height reads by it). */
+export interface Point { wx: number; wz: number; sx: number; sy: number; pose: Pose }
 /** What the fingers do to the base (`gestures.ts`); the camera's own moves are kept here. */
 export interface Hands {
   tap?: (at: Point) => void;
@@ -47,9 +47,11 @@ export interface Hands {
  * a roof), two pinch about their middle, a flung base glides on; what it shows never leaves the land. One reader
  * owns every pointer (`Gestures`), so a second finger can never make the view leap.
  */
-export const CameraRig = memo(function CameraRig({ focus = null, hands, awake = true, reach = FIELD }: {
+export const CameraRig = memo(function CameraRig({ focus = null, pose = ISO, hands, awake = true, reach = FIELD }: {
   /** Glide there once (a new object, a new glide); a finger on the base ends it. */
   focus?: Focus | null;
+  /** The angle to look from: the base's isometric one, or a field's tactical one in a battle; the camera turns to it (fingers never stop a turn). */
+  pose?: Pose;
   hands: { current: Hands };
   /** On screen. Coming there, the camera comes down from its furthest view. */
   awake?: boolean;
@@ -60,7 +62,11 @@ export const CameraRig = memo(function CameraRig({ focus = null, hands, awake = 
   const get = useThree((s) => s.get);
   const [opening] = useState(() => zoomRange(size.width, size.height, reach).start);
   const camera = useRef<THREE.OrthographicCamera>(null);
-  const view = useRef<View>({ x: 0, z: 0, zoom: opening });
+  const view = useRef<View>({ x: 0, z: 0, zoom: opening, pose: ISO });
+  const toPose = useRef(pose);
+  toPose.current = pose;
+  /** The turn under way: where it set out from, to what, and when. */
+  const turn = useRef<{ from: Pose; to: Pose; at: number } | null>(null);
   const goal = useRef<Focus | null>(null);
   const fling = useRef({ vx: 0, vy: 0 });
   const pull = useRef(1);
@@ -70,13 +76,16 @@ export const CameraRig = memo(function CameraRig({ focus = null, hands, awake = 
   /** The view put on the camera, held to the land; false when the land's edge stopped it. */
   const show = useCallback((next: View): boolean => {
     const { width, height } = get().size;
-    const range = zoomRange(width, height, reach);
+    const range = zoomRange(width, height, reach, next.pose);
     const zoom = Math.min(range.max, Math.max(range.min, next.zoom));
-    const { x, z } = viewClamp(next.x, next.z, viewHalf(width, height, zoom), reach);
-    view.current = { x, z, zoom };
+    const { x, z } = viewClamp(next.x, next.z, viewHalf(width, height, zoom, next.pose), reach, next.pose);
+    view.current = { x, z, zoom, pose: next.pose };
     const cam = camera.current;
     if (cam) {
-      cam.position.set(OFFSET.x + x, OFFSET.y, OFFSET.z + z);
+      const back = backOf(next.pose);
+      cam.position.set(x + back.x * EYE, back.y * EYE, z + back.z * EYE);
+      cam.lookAt(x, 0, z);
+      PAINTED_SEEN.value = paintedSeen(back);
       if (cam.zoom !== zoom) { cam.zoom = zoom; cam.updateProjectionMatrix(); }
       get().gl.domElement.parentElement?.style.setProperty('--v2-tag', String(tagScale(zoom, range.start)));
     }
@@ -87,7 +96,7 @@ export const CameraRig = memo(function CameraRig({ focus = null, hands, awake = 
   useLayoutEffect(() => {
     if (!awake) return;
     const { width, height } = get().size;
-    const { min, start } = zoomRange(width, height, reach);
+    const { min, start } = zoomRange(width, height, reach, view.current.pose);
     const to = Math.max(view.current.zoom, start);
     landing.current = { from: min, to, at: performance.now() };
     show({ ...view.current, zoom: min });
@@ -101,7 +110,7 @@ export const CameraRig = memo(function CameraRig({ focus = null, hands, awake = 
   }, [get]);
   const ground = useCallback((x: number, y: number): Point => {
     const p = local(x, y);
-    return { ...groundAt(view.current, get().size, p.x, p.y), sx: x, sy: y };
+    return { ...groundAt(view.current, get().size, p.x, p.y), sx: x, sy: y, pose: view.current.pose };
   }, [get, local]);
 
   const badgeScope = useCallback((): ParentNode | null => {
@@ -134,7 +143,7 @@ export const CameraRig = memo(function CameraRig({ focus = null, hands, awake = 
         case 'pinch': {
           const p = local(g.x, g.y);
           const { width, height } = get().size;
-          const range = zoomRange(width, height, reach);
+          const range = zoomRange(width, height, reach, view.current.pose);
           pull.current = pullAway(pull.current, view.current.zoom <= range.min * 1.001, g.factor);
           if (pull.current <= AWAY_AT && h.away) { pull.current = 1; h.away(); break; }
           show(pinched(view.current, { width, height }, range, { ...g, ...p }));
@@ -205,6 +214,11 @@ export const CameraRig = memo(function CameraRig({ focus = null, hands, awake = 
     }
     const moving = gestures.panning || Math.hypot(fling.current.vx, fling.current.vy) > STILL_PX_S;
     if (moving !== panning.current) { panning.current = moving; hands.current.panning?.(moving); }
+    const want = toPose.current;
+    if (view.current.pose !== want) {
+      if (turn.current?.to !== want) turn.current = { from: view.current.pose, to: want, at: performance.now() };
+      show({ ...view.current, pose: turning(turn.current.from, want, performance.now() - turn.current.at) });
+    } else turn.current = null;
     if (!goal.current) return;
     const g = goal.current;
     const at = glide({ x: view.current.x, z: view.current.z }, g, seconds);
@@ -222,5 +236,5 @@ export const CameraRig = memo(function CameraRig({ focus = null, hands, awake = 
   return <OrthographicCamera ref={camera} makeDefault position={OFFSET} rotation={LOOK} zoom={opening} near={-300} far={600} />;
 });
 
-/** Looking down the field's diagonal. */
+/** The first frame's look, isometric (`show` turns it from then on). */
 const LOOK = new THREE.Euler().setFromRotationMatrix(new THREE.Matrix4().lookAt(OFFSET, new THREE.Vector3(), new THREE.Vector3(0, 1, 0)));

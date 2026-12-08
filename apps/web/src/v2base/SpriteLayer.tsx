@@ -2,6 +2,7 @@ import { useFrame, useLoader } from '@react-three/fiber';
 import { Suspense, useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { phaseOf, type SceneItem } from './baseView.js';
+import { PAINTED_SEEN } from './cameraView.js';
 import { FLAT, LAYER } from './Ground.js';
 import type { Motion } from './machines.js';
 import type { SpriteSheet } from './spriteArt.generated.js';
@@ -81,6 +82,7 @@ const FRAGMENT = /* glsl */`
   uniform vec2 uSheet;
   uniform float uTime;
   uniform vec3 uChosen;
+  uniform float uSeen;
   varying vec2 vUv;
   varying vec4 vEdge;
   varying vec4 vMood;
@@ -110,6 +112,9 @@ const FRAGMENT = /* glsl */`
         if (near > 0.5) { c = uChosen; a = 1.0; }
       }
     }
+    // Turned away from the angle it was painted for (a field's tactical view), the base darkens and goes.
+    c *= mix(0.25, 1.0, uSeen);
+    a *= uSeen;
     if (a < 0.04) discard;
     gl_FragColor = vec4(c, a);
     #include <colorspace_fragment>
@@ -126,7 +131,7 @@ export function sheetMaterial(map: THREE.Texture, spec: SpriteSheet | null | und
   return new THREE.ShaderMaterial({
     vertexShader: VERTEX, fragmentShader: FRAGMENT, alphaToCoverage: true, side: THREE.DoubleSide,
     uniforms: {
-      uMap: { value: map }, uTime: time, uUnit: { value: UNIT }, uChosen: { value: new THREE.Color(CHOSEN) },
+      uMap: { value: map }, uTime: time, uUnit: { value: UNIT }, uChosen: { value: new THREE.Color(CHOSEN) }, uSeen: PAINTED_SEEN,
       uSheet: { value: new THREE.Vector2(...(spec?.sheet ?? [1, 1])) }, uCell: { value: new THREE.Vector2(...(spec?.cell ?? [1, 1])) }, uFoot: { value: new THREE.Vector2(...(spec?.foot ?? [0, 0])) },
     },
   });
@@ -216,14 +221,14 @@ function Sheet({ name, items, live, selectedId = null, lifted = false, motion }:
  * together), and close under each thing its shade, away from the sun.
  */
 const SHADE_FRAGMENT = /* glsl */`
-  uniform float uSoft, uAlpha;
+  uniform float uSoft, uAlpha, uSeen;
   uniform vec3 uInk;
   varying vec2 vAt;
   varying float vSide;
   void main() {
     vec2 q = abs(vAt) - (vSide * 0.5 - 0.15);
     float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0);
-    float a = (1.0 - smoothstep(-0.1, uSoft, d)) * uAlpha;
+    float a = (1.0 - smoothstep(-0.1, uSoft, d)) * uAlpha * uSeen;
     if (a < 0.01) discard;
     gl_FragColor = vec4(uInk, a);
   }`;
@@ -255,7 +260,7 @@ function Shades({ items, lifted }: { items: readonly SceneItem[]; lifted: boolea
   const [shade, worn] = useMemo(() => {
     const make = (soft: number, alpha: number, ink: string, shift: [number, number]) => new THREE.ShaderMaterial({
       ...FLAT, vertexShader: SHADE_VERTEX, fragmentShader: SHADE_FRAGMENT,
-      uniforms: { uSoft: { value: soft }, uAlpha: { value: alpha }, uInk: { value: new THREE.Color(ink) }, uShift: { value: new THREE.Vector2(...shift) } },
+      uniforms: { uSoft: { value: soft }, uAlpha: { value: alpha }, uSeen: PAINTED_SEEN, uInk: { value: new THREE.Color(ink) }, uShift: { value: new THREE.Vector2(...shift) } },
     });
     return [make(0.5, 0.5, '#0d1120', [0.24, 0.06]), make(2.4, 0.17, '#1a1512', [0, 0])];
   }, []);

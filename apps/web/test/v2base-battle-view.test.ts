@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { MEYDAN, TAUNT_RADIUS, fieldToWorld, queueBattleCapsules, sampleKm5Base, sampleShips, type FleetShip } from '@astera/rules/siege2d';
-import { FOLLOW_STEP, MARK, battleForce, fieldFollow, battleSprites, chosenRings, fieldMarks, fieldMoments, fieldYaw, battleZones, fieldFrames, homeMiddle, targetMarks, tauntRings } from '../src/v2base/battleView.js';
-import { advanceLive, beginBattle, chooseSide, chooseType, commitPlan, confirmSide, orderAt, placeAt, scoutSession, takeFieldEvents, tapShip, type LiveRaid } from '../src/v2base/liveRaid.js';
+import { ISO, tacticalPose } from '../src/v2base/cameraView.js';
+import { FOLLOW_STEP, MARK, battleForce, fieldFollow, fieldFrame, raidPose, battleSprites, chosenRings, fieldMarks, fieldMoments, fieldYaw, battleZones, fieldFrames, homeMiddle, targetMarks, tauntRings } from '../src/v2base/battleView.js';
+import { advanceLive, beginBattle, cancelSide, chooseSide, chooseType, commitPlan, confirmSide, orderAt, placeAt, scoutSession, takeFieldEvents, tapShip, type LiveRaid } from '../src/v2base/liveRaid.js';
 import { FIELD, FIELD_REACH, lineUpZoom, viewHalf, zoomRange } from '../src/v2base/terrain.js';
 
 /**
@@ -199,6 +200,55 @@ describe('v2 battle view: the camera keeps the fight in view (owner 2026-12-07)'
     const s = live();
     while (s.battle!.phase === 'FIELD') advanceLive(s, 1000);
     expect(fieldFollow(s.battle!, null)).toBeNull();
+  });
+});
+
+/** Savaş kalbi §10.3 A: the field is seen square on (attacker below, home above) whenever it is what the player works on. */
+describe('v2 battle view: the tactical camera', () => {
+  it('looks at the base isometric while a field is being chosen, square on to a touched field and through the line-up', () => {
+    const s = scouted();
+    expect(raidPose(s)).toEqual(ISO);
+    chooseSide(s, 'E');
+    expect(raidPose(s)).toEqual(tacticalPose('E'));
+    cancelSide(s);
+    expect(raidPose(s)).toEqual(ISO);
+    chooseSide(s, 'W');
+    confirmSide(s);
+    expect(s.step).toBe('FORM');
+    expect(raidPose(s)).toEqual(tacticalPose('W'));
+    expect(raidPose(null)).toEqual(ISO);
+  });
+
+  it('keeps the field square on through the fight, and turns back to the base for the siege', () => {
+    const s = live('E');
+    expect(raidPose(s)).toEqual(tacticalPose('E'));
+    while (s.battle!.phase === 'FIELD') advanceLive(s, 1000);
+    expect(raidPose(s)).toEqual(ISO);
+  });
+
+  it('opens the fight framing both fleets whole and tight (owner 2026-12-06: both fleets first, then free)', () => {
+    for (const side of ['S', 'E'] as const) {
+      const b = live(side).battle!;
+      const size = { width: 350, height: 740 };
+      const frame = fieldFrame(b, size)!;
+      const pose = tacticalPose(side);
+      const half = viewHalf(size.width, size.height, frame.zoom, pose);
+      const ships = b.field.ships.filter((u) => u.alive);
+      const xs = ships.map((u) => u.x), ys = ships.map((u) => u.y);
+      const mid = fieldToWorld(side, (Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2);
+      expect(frame.x, side).toBeCloseTo(mid.x, 6);
+      expect(frame.y, side).toBeCloseTo(mid.y, 6);
+      const across = (Math.max(...xs) - Math.min(...xs)) / 2, deep = (Math.max(...ys) - Math.min(...ys)) / 2;
+      expect(across + 2, side).toBeLessThanOrEqual(half.across);
+      expect(deep + 2, side).toBeLessThanOrEqual(half.deep);
+      // As near as fits, but never nearer than 16 tiles across (a small fleet is not blown up past readable).
+      const atNearest = Math.abs(half.across * 2 - 16) < 1e-6;
+      expect(atNearest || Math.max((across + 2) / half.across, (deep + 2) / half.deep) > 0.8, side).toBe(true);
+      expect(frame.zoom).toBeGreaterThanOrEqual(size.width / (MEYDAN.width + 4) - 1e-9);
+    }
+    const s = live();
+    while (s.battle!.phase === 'FIELD') advanceLive(s, 1000);
+    expect(fieldFrame(s.battle!, { width: 350, height: 740 })).toBeNull();
   });
 });
 

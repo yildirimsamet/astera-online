@@ -117,9 +117,9 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame }: {
     const h = width < 1.5 ? 0.24 : 0.34;
     bar.back.scale.set(width, h, 1);
     bar.fill.scale.set(Math.max(0.001, width * health), h * 0.7, 1);
-    // Half its width to the left as the (never turning) camera sees it.
-    const left = width / 2 * Math.SQRT1_2;
-    bar.back.position.set(at.x - left, at.y, at.z + left);
+    // Half its width to the left as the camera sees it (it turns square on to a field).
+    RIGHT.setFromMatrixColumn(camera.matrixWorld, 0).multiplyScalar(width / 2);
+    bar.back.position.set(at.x - RIGHT.x, at.y - RIGHT.y, at.z - RIGHT.z);
     bar.fill.position.copy(bar.back.position);
   };
   const dropBars = (keep: ReadonlySet<string>) => {
@@ -319,6 +319,7 @@ interface ChunksHandle { burst: (x: number, z: number) => void }
 const PLACE = new THREE.Matrix4();
 const AT = new THREE.Vector3();
 const TURN = new THREE.Quaternion();
+const RIGHT = new THREE.Vector3();
 const LEAN = new THREE.Euler();
 const SIZE = new THREE.Vector3();
 

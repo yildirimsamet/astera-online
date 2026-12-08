@@ -3,6 +3,7 @@ import {
   BASE_SIDES, FIELD_GAP, MEYDAN, TAUNT_RADIUS, bodiesOf, createField, fieldToWorld, isCapsuleCommand, isPlanCommand,
   type BaseSide, type BattleState, type FieldEvent, type FieldShip, type SiegeZone,
 } from '@astera/rules/siege2d';
+import { ISO, tacticalPose, type Pose } from './cameraView.js';
 import { roomOf, shipsAt, type LiveRaid } from './liveRaid.js';
 import { unitSprites, type SiegeMoment, type UnitSprite } from './siegeView.js';
 
@@ -155,6 +156,37 @@ export function fieldFollow(b: BattleState, was: { x: number; y: number } | null
 }
 
 /** Each side's strength now: the fleets' hulls (on the field, then in the base) and the base's standing defences. */
+/**
+ * The camera's angle in a raid (savaş kalbi §10.3 A): square on to the field while the player works on it (a touched
+ * field, the line-up, the fight there), isometric over the base otherwise (choosing a field, the siege).
+ */
+export function raidPose(live: LiveRaid | null): Pose {
+  if (!live) return ISO;
+  if (live.battle) return live.battle.phase === 'FIELD' ? tacticalPose(live.battle.side) : ISO;
+  return live.step === 'FORM' || live.asking ? tacticalPose(live.side) : ISO;
+}
+
+/** Room kept round the fleets when the fight opens (tiles, each side), and the nearest that framing comes (tiles across). */
+const FRAME_ROOM = 2;
+const FRAME_NEAREST = 16;
+
+/**
+ * Where the fight opens on screen: both fleets whole and as near as fits (owner 2026-12-06: both fleets first, then the
+ * player's), in the tactical pose. World tiles and pixels per tile; null once the field is over.
+ */
+export function fieldFrame(b: BattleState, size: { width: number; height: number }): { x: number; y: number; zoom: number } | null {
+  if (b.phase !== 'FIELD') return null;
+  const alive = b.field.ships.filter((u) => u.alive);
+  if (alive.length === 0) return null;
+  let lx = Infinity, hx = -Infinity, ly = Infinity, hy = -Infinity;
+  for (const u of alive) { lx = Math.min(lx, u.x); hx = Math.max(hx, u.x); ly = Math.min(ly, u.y); hy = Math.max(hy, u.y); }
+  const pose = tacticalPose(b.side);
+  const fits = Math.min(size.width / (hx - lx + 2 * FRAME_ROOM), (size.height * Math.sin(pose.pitch)) / (hy - ly + 2 * FRAME_ROOM));
+  const zoom = Math.max(size.width / (MEYDAN.width + 2 * FRAME_ROOM), Math.min(size.width / FRAME_NEAREST, fits));
+  const at = fieldToWorld(b.side, (lx + hx) / 2, (ly + hy) / 2);
+  return { x: at.x, y: at.y, zoom };
+}
+
 /** Field depth the camera looks at as the fleet advances on the base: the base's near half. */
 export const LOOK_DEEP = { advance: -(FIELD_GAP + GRID.size / 4) } as const;
 

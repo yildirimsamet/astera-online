@@ -6,6 +6,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { whenIdle } from '../lib/idle.js';
 import { texturesOf } from './warm.js';
 import { groupByNode, phaseOf, reachOf, type SceneItem } from './baseView.js';
+import { PAINTED_SEEN, type Pose } from './cameraView.js';
 import { CameraRig, type Focus, type Hands } from './CameraRig.js';
 import { KIT_FX, modelNode } from './kitModels.js';
 import { Footprint, HomeGrid, MARK, Reach, WallArrows } from './FlatMarks.js';
@@ -58,6 +59,8 @@ interface Props {
   flagged?: readonly SceneItem[];
   /** On screen: kept but not drawn while it is not. */
   awake?: boolean;
+  /** The camera's angle (`raidPose`: square on to a field in a battle); isometric when not given. */
+  pose?: Pose | undefined;
   /** How far out the camera may go (`FIELD_REACH` in a battle: over the battlefields). */
   reach?: number;
   /** More of the world drawn with the base (the live raid's ships and effects). */
@@ -67,7 +70,7 @@ interface Props {
 const NO_HANDS: Hands = {};
 const NOTHING: readonly SceneItem[] = [];
 
-export function BaseScene({ items, selected = null, alsoSelected = [], wallArrows = [], panning = false, flagged = [], ghost = null, busy, live, motion, hands = NO_HANDS, movable = false, grid, focus = null, awake = true, reach, children }: Props) {
+export function BaseScene({ items, selected = null, alsoSelected = [], wallArrows = [], panning = false, flagged = [], ghost = null, busy, live, motion, hands = NO_HANDS, movable = false, grid, focus = null, pose, awake = true, reach, children }: Props) {
   const selectedReach = selected ? reachOf(selected.type) : null;
   const held = ghost?.items ?? NOTHING;
   // Read at the moment of a gesture, so the camera never re-renders for it.
@@ -90,7 +93,7 @@ export function BaseScene({ items, selected = null, alsoSelected = [], wallArrow
   const [lifted, modelsHeld] = useMemo(() => [held.filter((i) => lookOf(i)), held.filter((i) => !lookOf(i))], [held]);
   return (
     <Canvas frameloop={awake ? 'always' : 'never'} shadows="percentage" dpr={[1, 2]} gl={{ antialias: true, alpha: false }} style={{ touchAction: 'none' }}>
-      <CameraRig focus={focus} hands={hand} awake={awake} {...(reach === undefined ? {} : { reach })} />
+      <CameraRig focus={focus} hands={hand} awake={awake} {...(reach === undefined ? {} : { reach })} {...(pose === undefined ? {} : { pose })} />
       {!awake && <Warm />}
       {/* An airless moon: a hard sun from the upper left, the dust's own light coming back up. */}
       <hemisphereLight args={['#d3def5', '#9aa0ab', 1.35]} />
@@ -158,8 +161,16 @@ function Land({ seed }: { seed: number }) {
   }, [seed]);
   useLayoutEffect(() => { atlas.colorSpace = THREE.SRGBColorSpace; atlas.needsUpdate = true; }, [atlas]);
   useLayoutEffect(() => () => { geometry.dispose(); }, [geometry]);
+  // Painted for the base's angle: turned to a field, the rocks fade with the rest of the painting.
+  const mesh = useRef<THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>>(null);
+  useFrame(() => {
+    const m = mesh.current;
+    if (!m) return;
+    m.visible = PAINTED_SEEN.value > 0.01;
+    m.material.opacity = PAINTED_SEEN.value;
+  });
   return (
-    <mesh geometry={geometry} frustumCulled={false} raycast={() => undefined}>
+    <mesh ref={mesh} geometry={geometry} frustumCulled={false} raycast={() => undefined}>
       <meshBasicMaterial map={atlas} vertexColors transparent depthWrite={false} toneMapped={false} />
     </mesh>
   );

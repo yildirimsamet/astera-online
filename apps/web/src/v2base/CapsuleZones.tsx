@@ -62,7 +62,10 @@ const POS = new THREE.Vector3();
 const QUAT = new THREE.Quaternion();
 const SCALE = new THREE.Vector3();
 /** Camera looks from (+1, +y, +1) toward origin: face billboards along that fixed isometric diagonal. */
-const FACE_CAM = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.PI / 4, 0));
+/** Upright quads turned to the camera round the up axis (kept each frame: the camera turns square on to a field). */
+const FACE_CAM = new THREE.Quaternion();
+const FACE_YAW = new THREE.Euler();
+const LOOKING = new THREE.Vector3();
 const FLAT = new THREE.Quaternion();
 
 /** Deterministic hash in [0, 1) for visual particle placement (client rendering only). */
@@ -132,7 +135,9 @@ export function CapsuleZones({ live }: { live: LiveRaid }) {
   const boltsRef = useRef<THREE.InstancedMesh>(null);
   const flashesRef = useRef<THREE.InstancedMesh>(null);
 
-  useFrame(({ clock }) => {
+  useFrame(({ clock, camera }) => {
+    camera.getWorldDirection(LOOKING);
+    FACE_CAM.setFromEuler(FACE_YAW.set(0, Math.atan2(-LOOKING.x, -LOOKING.z), 0));
     const zones: readonly SiegeZone[] = battleZones(live);
     const tick = live.siege?.tick ?? 0;
     const t = clock.elapsedTime;

@@ -14,7 +14,7 @@ import { replaySession } from './replay.js';
 import { useLiftoffHold } from './useLiftoffHold.js';
 import { SiegeLayer } from './SiegeLayer.js';
 import { MEYDAN, fieldToWorld } from '@astera/rules/siege2d';
-import { battleForce } from './battleView.js';
+import { battleForce, fieldFrame, raidPose } from './battleView.js';
 import type { Focus } from './CameraRig.js';
 import { FIELD, FIELD_REACH, zoomRange } from './terrain.js';
 import { ForceMeter, SiegeMotion, fieldItems, fieldKey, liveScore, type SiegeMoment } from './siegeView.js';
@@ -59,6 +59,8 @@ function Playback({ raidId, replay, onClose }: { raidId: string; replay: ReplayV
   // The camera starts over the field the attack came from, wide enough for both fleets; then it is the viewer's.
   const focus = useMemo<Focus | null>(() => {
     if (!live) return null;
+    const frame = live.battle && fieldFrame(live.battle, { width: window.innerWidth, height: window.innerHeight });
+    if (frame) return { x: frame.x - FIELD, z: frame.y - FIELD, zoom: frame.zoom };
     const at = fieldToWorld(live.side, MEYDAN.width / 2, MEYDAN.depth / 2);
     return { x: at.x - FIELD, z: at.y - FIELD, zoom: zoomRange(window.innerWidth, window.innerHeight).min };
   }, [live]);
@@ -81,7 +83,7 @@ function Playback({ raidId, replay, onClose }: { raidId: string; replay: ReplayV
 
   return (
     <div className="v2-base">
-      <BaseScene items={items} motion={move} focus={focus} reach={FIELD_REACH}>
+      <BaseScene items={items} motion={move} focus={focus} pose={raidPose(live)} reach={FIELD_REACH}>
         {live && !held && (
           <Suspense fallback={null}>
             <SiegeLayer motion={siegeMotion} live={live} speed={Number(speed)} onFrame={onFrame} />

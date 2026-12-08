@@ -6,7 +6,7 @@ import { playSound } from '../lib/sound.js';
 import { countdown } from '../lib/time.js';
 import { BaseScene } from './BaseScene.js';
 import { BattleHud, scoutHud } from './BattleHud.js';
-import { LOOK_DEEP, battleForce, fieldFollow, homeMiddle } from './battleView.js';
+import { LOOK_DEEP, battleForce, fieldFollow, fieldFrame, homeMiddle, raidPose } from './battleView.js';
 import type { SceneItem } from './baseView.js';
 import type { Focus } from './CameraRig.js';
 import { cancelSide, capsuleTrayOf, chooseType, confirmSide, endBattle, fleetTray, selectCapsule, type LiveRaid } from './liveRaid.js';
@@ -79,7 +79,8 @@ export function PracticeRaidScreen({ session = practiceSession, start = practice
   const attack = () => {
     start(live);
     setStage((was) => ({ id: (was?.id ?? 0) + 1, text: t('base2.battle.field') }));
-    setFocus(fieldFocus(live, MEYDAN.depth / 2));
+    const frame = live.battle && fieldFrame(live.battle, { width: window.innerWidth, height: window.innerHeight });
+    setFocus(frame ? { x: frame.x - FIELD, z: frame.y - FIELD, zoom: frame.zoom } : fieldFocus(live, MEYDAN.depth / 2));
     playSound('launch');
     redraw();
   };
@@ -94,7 +95,7 @@ export function PracticeRaidScreen({ session = practiceSession, start = practice
   const tray = scout ? scout.tray : battle ? fleetTray(live).map((f) => ({ ship: f.ship, left: f.alive, level: f.level })) : [];
   return (
     <div className="v2-base">
-      <BaseScene items={items} motion={move} hands={hands} focus={focus} reach={FIELD_REACH}>
+      <BaseScene items={items} motion={move} hands={hands} focus={focus} pose={raidPose(live)} reach={FIELD_REACH}>
         {!ended && (
           <Suspense fallback={null}>
             <SiegeLayer motion={siegeMotion} live={live} onFrame={onFrame} />

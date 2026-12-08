@@ -1,5 +1,6 @@
 import { GRID } from '@astera/rules/base2d';
 import { BASE_SIDES, FIELD_GAP, MEYDAN, fieldToWorld } from '@astera/rules/siege2d';
+import { ISO, type Pose } from './cameraView.js';
 import { LAND_ART, LAND_PX } from './spriteArt.generated.js';
 
 /**
@@ -8,16 +9,23 @@ import { LAND_ART, LAND_PX } from './spriteArt.generated.js';
  * in every direction. The camera may roam over the base; what it shows never leaves the land. World units are tiles, the field's
  * centre is (0, 0), the land is |x|, |z| ≤ TERRAIN_HALF.
  *
- * The camera looks down the (−1, −1) diagonal at PITCH: across the screen runs u = (x − z)/√2, into
- * it v = (x + z)/√2, and the ground into the screen is foreshortened by sin(PITCH) = 1/√3.
+ * The camera looks down from a `Pose` (`cameraView.ts`): over the base the (−1, −1) diagonal at the isometric pitch,
+ * where across the screen runs u = (x − z)/√2, into it v = (x + z)/√2, and the ground into the screen is foreshortened
+ * by sin(pitch) = 1/√3; over a battle's field square on to it, steeper.
  */
 export const TERRAIN_HALF = 140;
 export const FIELD = GRID.size / 2;
 const SQRT3 = Math.sqrt(3);
 
 /** How much ground half the screen shows at `zoom` (pixels per tile): across it and into it. */
-export function viewHalf(widthPx: number, heightPx: number, zoom: number): { across: number; deep: number } {
-  return { across: widthPx / (2 * zoom), deep: (heightPx * SQRT3) / (2 * zoom) };
+export function viewHalf(widthPx: number, heightPx: number, zoom: number, pose: Pose = ISO): { across: number; deep: number } {
+  return { across: widthPx / (2 * zoom), deep: heightPx / (2 * zoom * Math.sin(pose.pitch)) };
+}
+
+/** How far the view of that half reaches from its centre along the land's two axes. */
+function spanOf(half: { across: number; deep: number }, pose: Pose): { x: number; z: number } {
+  const c = Math.abs(Math.cos(pose.yaw)), s = Math.abs(Math.sin(pose.yaw));
+  return { x: half.across * c + half.deep * s, z: half.across * s + half.deep * c };
 }
 
 /** Tiles across a phone at the widest, at opening, and the fewest at the closest. */
@@ -30,9 +38,10 @@ const ACROSS = { widest: 36, battle: 82, opening: 25, closest: 11, lineUp: 28 } 
 /** The one nearness the camera comes to when the line-up begins (owner 2026-12-07): the strip across, its ships big enough to tap. */
 export const lineUpZoom = (widthPx: number): number => widthPx / ACROSS.lineUp;
 
-export function zoomRange(widthPx: number, heightPx: number, reach = FIELD): { min: number; start: number; max: number } {
-  const whole = (heightPx * SQRT3) / (2 * FIELD * Math.SQRT2 * 1.02);
-  const onLand = (widthPx + heightPx * SQRT3) / (2 * TERRAIN_HALF * Math.SQRT2);
+export function zoomRange(widthPx: number, heightPx: number, reach = FIELD, pose: Pose = ISO): { min: number; start: number; max: number } {
+  const whole = heightPx / (Math.sin(pose.pitch) * 2 * FIELD * Math.SQRT2 * 1.02);
+  const unit = spanOf(viewHalf(widthPx, heightPx, 1, pose), pose);
+  const onLand = Math.max(unit.x, unit.z) / TERRAIN_HALF;
   // Over a battle's ground (its fields round the base) the camera may pull back to show all four fields at once
   // (owner 2026-12-07: choose the field by touching it): buildings are smaller there, never past the land.
   const widest = reach > FIELD ? ACROSS.battle : ACROSS.widest;
@@ -52,24 +61,19 @@ export function glide(from: { x: number; z: number }, to: { x: number; z: number
 }
 
 /**
- * Where the camera may look: its centre over the base field, and the whole view on the land (the
- * view's corners reach |u| + |v| ≤ TERRAIN_HALF·√2 when the centre sits inside that diamond less the
- * view's own half-size). A drag past the edge stops at it.
+ * Where the camera may look: its centre over the base field, and the whole view on the land (the view's corners
+ * stay inside |x|, |z| ≤ TERRAIN_HALF when the centre is inside that square less how far the view reaches along each
+ * axis; seen isometric, the diamond |u| + |v| ≤ TERRAIN_HALF·√2 less the view's own half-size). A drag past the edge
+ * stops at it, drawn in towards the middle.
  */
-export function viewClamp(x: number, z: number, half: { across: number; deep: number }, out = FIELD): { x: number; z: number } {
-  let cx = Math.min(out, Math.max(-out, x));
-  let cz = Math.min(out, Math.max(-out, z));
-  const room = TERRAIN_HALF * Math.SQRT2 - half.across - half.deep;
-  if (room <= 0) return { x: 0, z: 0 };
-  const u = (cx - cz) / Math.SQRT2;
-  const v = (cx + cz) / Math.SQRT2;
-  const reach = Math.abs(u) + Math.abs(v);
-  if (reach > room) {
-    const k = room / reach;
-    cx *= k;
-    cz *= k;
-  }
-  return { x: cx, z: cz };
+export function viewClamp(x: number, z: number, half: { across: number; deep: number }, out = FIELD, pose: Pose = ISO): { x: number; z: number } {
+  const cx = Math.min(out, Math.max(-out, x));
+  const cz = Math.min(out, Math.max(-out, z));
+  const span = spanOf(half, pose);
+  const roomX = TERRAIN_HALF - span.x, roomZ = TERRAIN_HALF - span.z;
+  if (roomX <= 0 || roomZ <= 0) return { x: 0, z: 0 };
+  const k = Math.min(1, Math.abs(cx) > roomX ? roomX / Math.abs(cx) : 1, Math.abs(cz) > roomZ ? roomZ / Math.abs(cz) : 1);
+  return { x: cx * k, z: cz * k };
 }
 
 /** Smooth value noise in [0, 1] from a hashed lattice. */

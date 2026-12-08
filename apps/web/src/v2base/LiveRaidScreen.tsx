@@ -15,7 +15,7 @@ import { countdown } from '../lib/time.js';
 import { LoadingScreen } from '../shell/LoadingScreen.js';
 import { BaseScene } from './BaseScene.js';
 import { BattleHud, scoutHud } from './BattleHud.js';
-import { LOOK_DEEP, battleForce, fieldFollow, homeMiddle } from './battleView.js';
+import { LOOK_DEEP, battleForce, fieldFollow, fieldFrame, homeMiddle, raidPose } from './battleView.js';
 import type { SceneItem } from './baseView.js';
 import type { Focus } from './CameraRig.js';
 import { roomOf } from './hudModel.js';
@@ -245,7 +245,8 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
     setPhase('COMMITTING');
     api.v2CommitRaid(raid.id, plan).then((battle) => {
       beginBattle(s, { seed: battle.seed, layout: battle.base.layout, garrisons: battle.base.garrisons, formation: battle.base.formation, loot: battle.base.loot, ...(battle.base.hold ? { hold: battle.base.hold } : {}), silenced: battle.base.silenced, ...(battle.base.boosts ? { boosts: battle.base.boosts } : {}), startedAt: Date.now() });
-      setFocus(overField(s.side, MEYDAN.depth / 2));
+      const frame = s.battle && fieldFrame(s.battle, { width: window.innerWidth, height: window.innerHeight });
+      setFocus(frame ? { x: frame.x - FIELD, z: frame.y - FIELD, zoom: frame.zoom } : overField(s.side, MEYDAN.depth / 2));
       setStage({ id: 1, text: t('base2.battle.field') });
       playSound('launch');
       setPhase('LIVE');
@@ -319,7 +320,7 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
 
   return (
     <div className="v2-base">
-      <BaseScene items={items} motion={move} hands={hands} focus={focus} reach={FIELD_REACH}>
+      <BaseScene items={items} motion={move} hands={hands} focus={focus} pose={raidPose(live.current)} reach={FIELD_REACH}>
         {s && (open || ((phase === 'SETTLING' || phase === 'RESULT') && !lifted)) && (
           <Suspense fallback={null}>
             <SiegeLayer motion={siegeMotion} live={s} onFrame={onFrame} />
