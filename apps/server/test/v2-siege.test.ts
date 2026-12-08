@@ -337,6 +337,9 @@ describe('v2 live raid: scout, commit, finish, resolve', () => {
       const offer = trophyOffer(before.atk.trophies, before.def.trophies);
       expect((await t.view(atk)).trophies).toBe(Math.max(0, before.atk.trophies - offer.loss));
       expect((await t.view(def)).trophies, 'no trophies for a fight that never was').toBe(before.def.trophies);
+      const home = (await homeward())!;
+      expect(home.fuelPaid, 'the return fuel is never given back (owner 2026-12-08)').toBe(0);
+      expect(home.loot.deuterium).toBe(out.result.loot.DEUTERIUM);
 
       const upset = { error: 'FLEET_UPSET', params: { until: new Date(quitAt + EARLY_QUIT.upsetMs).toISOString() } };
       expect((await launchAt(third)).json()).toMatchObject(upset);
