@@ -129,9 +129,9 @@ bir ikon. Savunan da kendi filosuna aynı emirleri verir (savunmanın taktik der
 
 ### 5.2 İzleme
 
-- **Kamera:** meydanda 58–65° taktik açı, `SHIP_H` 2,3 → ~0,8; kalkan yayı ve halkalar gemiyle aynı düzlemde. Üs gezerken
-  izometrik kalır; geçiş yumuşak.
-- **Boy ve silüet:** Sürü ~0,85, ince gemiler ~1,45, Kalkan ~2,55 (çap oranı ~3×). Takım rengi gövdede net.
+- **Kamera, kontrast, efektler:** §10 (araştırma ve ölçümle yeniden yazıldı; raporun 58–65° önerisi boyanmış üs görselleri
+  yüzünden doğrudan uygulanamaz).
+- **Boy ve silüet:** K6 (ortalama aynı, fark açılır).
 - **Kalıcı durumlar** (VFX briefi her biri için): Girdap kuyusu, EMP arkları, havan düşüş halkası, Tamir ipi, yaralı gemi
   dumanı (%50) ve kıvılcımı (%25), kalkan aşırı yük çatlaması + kısa hit-stop (GF-05, yalnız büyük anlarda), zırh sekmesi
   kıvılcımı, nokta savunma vuruşu.
@@ -242,4 +242,116 @@ S0'dan başlama sırası.
   reklamla açılır (mevcut kural: yalnız ödüllü, 3/saat 10/gün, sunucu doğrulamalı, yalnız Android; web oyuncusu için ayrı
   karar gerekecek). Sonuç: hak ve rakip anlık görüntüsü sunucuda baskın kaydına bağlanır (tek kullanım), simülasyonun kendisi
   istemcide koşar, ödülü yoktur.
+
+## 10. Görsel sunuş: kamera, kontrast, efektler (araştırma + plan, 2026-12-08)
+
+### 10.1 Bugünün kanıtı (350 px, DPR 2, pratik savaş KM5, savaşın 2. sn'si)
+
+Görüntü: `?v2base=1&practice=km5`, Playwright, 350×760 (scratchpad `look/3-battle-2s.png`, kalıcı değil).
+
+1. **Meydan ekranda çapraz.** Kamera tek yönlü (yaw 45°, pitch 35,26°, `CameraRig.tsx:11-13`); meydan dünya eksenlerine
+   hizalı (`fieldToWorld`). Hangi yandan saldırılırsa saldırılsın iki ordu ekran köşegeninde durur. Hesap: 48×46 meydanın
+   ekrandaki kutusu ~66 karo geniş × ~38 karo yüksek, yani **yatay**; dikey telefonda tamamı sığarsa 350 px / 66 ≈ 5 px/karo,
+   2 karoluk gemi ≈ 10 px. Gemilerin "minik ve birbirine karışık" görünmesinin geometrik kök nedeni bu.
+2. **Zemin gemiyle aynı değer aralığında.** Kahve-gri lekeler, krater dokusu ve büyük bulut gölgeleri; gövdeler de gri.
+   Takımı yalnız ince kenar ayırıyor (`Hulls.tsx:34-36`: `RIM_ALPHA 0,42`, `BATTLE_PAINT 0,55`).
+3. **Gölgeler nesne sayısını ikiye katlıyor.** Her geminin altında koyu, kaydırılmış gölge (`SHIP_H 2,3` yüksekte uçtuğu için
+   uzak düşüyor).
+4. **Menzil halkaları savaş boyunca açık.** Kesikli mavi/kırmızı halkalar sürünün altında ek gürültü.
+5. **Kalıcı durumlar çizilmiyor** (`battleView.ts:107`).
+
+Kısıt: üssün binaları (`SpriteLayer`, `spriteArt.generated.ts`) ve kayaları (`rockQuads`) bu açı için **boyanmış** görseller;
+gemiler 3D (`.glb`). Kamera yaw/pitch'i değişirse boyanmış dünya bozulur. Zemin düz doku olduğu için dönmeye dayanır.
+
+### 10.2 Araştırma özeti
+
+- **Clash Royale (Supercell, dikey telefon):** arena dikey, kendi tarafın altta, rakip üstte, sabit hafif eğik kamera. Dikey
+  telefonda iki ordunun karşılaştığı en olgun çözüm; owner'ın Supercell referansıyla uyumlu.
+- **Mechabellum:** kendi ordun altta, rakip üstte; serbest yakınlaştırma; büyük alan saldırılarında yerde önceden görünen
+  çember (telgraf).
+- **Starsector:** 90° tepeden; isabetin **katmanı** efektinden okunur: kalkana gelen vuruş kalkan yayında parlar, zırha gelen
+  kıvılcımla seker, gövdeye gelen enkaz ve ateş çıkarır; EMP gövdede dallanan ark; aşırı yükte gemi çatırdar. Hasar türü
+  mermiden okunur (kinetik, patlayıcı, enerji).
+- **GSB (uyarı):** "görsel çorba": aynı anda çok uzun ömürlü parlama, filonun neden eridiği izlenerek anlaşılmıyor.
+- **StarCraft II:** birimler okunsun diye takım rengi bilerek güçlü kondu, sonra aşırı doygunluk için bir tur yumuşatıldı
+  (takım rengi oyun için çalışır, göz yormaz).
+- **VFX okunabilirlik şeritleri** (gamineai, top-down combat VFX): 1 tehdit telgrafı, 2 isabet onayı, 3 durum, 4 ortam. Doygunluk
+  = aciliyet; ortam asla en doygun değil; gri tonlama testi; süreler: telgraf girişi 120–220 ms, tutma 250–550 ms, isabet
+  parlaması tepe 40–90 ms + sönüm 120–220 ms, durum nabzı 600–1200 ms. Yazarı olmayan birine "kör okuma testi".
+- **El kitabı:** GF-15 (okunabilirlik sırası: tehdit > birim durumu > hedef > geri bildirim > süs; alt katman daha düşük kontrast
+  ve doygunluk; en kalabalık anı test et), UI-15 (bilgi nerede yaşar: gemi üstünde mi, katmanda mı), GF-05 (hit-stop),
+  GF-01 (her olay ses + görüntü birlikte).
+- **Proje kuralları:** `visual-design.md` "Near-black ground. No ornament that carries no information." ve "renk kategori taşır";
+  tehdit kırmızısı rezerve; VFX briefi + yumuşak parlama yasağı; asset kütüphanesi önce.
+- Riot VFX stil rehberi okunamadı (bağlantı yönleniyor); ondan bir kural alınmadı.
+
+### 10.3 Kamera planı
+
+Hedef: savaş ekseni dikey; saldıran altta, rakip üstte; gemi 350 px'de en az ~24 px.
+
+- **Seçenek A (önerilen, "taktik görünüm"):** meydan seçilince kamera meydana süzülür ve **dönerek** meydanın derinlik eksenini
+  ekranda dikey yapar, pitch ~50–60°'ye kalkar. O sırada boyanmış çevre (kayalar, binalar) kararır ve görünmez olur; meydanda
+  yalnız düz zemin + 3D gemiler + düz işaretler kalır, dönme bozmaz. Meydan biter, giriş uçuşunda (8 karo/sn) kamera izometriye
+  geri döner; kuşatma bugünkü gibi. Owner'ın 12-06 kararı korunur: başta iki filoyu kadrajlar, sonra serbest.
+- **Seçenek B (en az değişiklik):** kamera aynı; meydanda `SHIP_H` alçalır, halka ve kalkan yayı gemi düzleminde çizilir
+  (paralaks biter), meydan ekranda köşegen kalır. Okunabilirlik kazanır ama 5–10 px'lik gemi sorunu çözülmez.
+- **Seçenek C (motor):** meydanı dikey telefona uygun dar ve derin yapmak (ör. 36×56). A ile birleşebilir; formasyon şekilleri
+  ve altın savaşlar değişir. A'nın ölçümünden sonra karar.
+- Yöntem: A ve B laboratuvarda prototip, 350 px ekran görüntüleri yan yana owner'a. Ölçüt: gemi piksel boyu, iki ordunun
+  ekranda kapladığı oran, 5 sn kör okuma testi.
+
+### 10.4 Kontrast planı (değer hiyerarşisi)
+
+Sıra (GF-15): telgraf ve tehdit > gemi ve takımı > durum > isabet > zemin ve süs.
+
+1. **Savaş zemini ("battle grade"):** meydan aşamasında zemine shader ile değer −%40, doygunluk −%60; bulut gölgeleri kapalı.
+   Owner'ın zemin görseli değişmez, yalnız savaşta bastırılır. Hedef "near-black ground".
+2. **Takım rengi büyük yüzeyde:** ince kenar yerine gövdenin boyalı panellerinde takım rengi (StarCraft II yolu, aşırı doygun
+   değil) + daha kalın kenar. `BATTLE_PAINT` ve `RIM_ALPHA` yeniden ayarlanır. Saldıran mavi, savunan kırmızı-turuncu; mavi
+   kristal kaynağının akuasından ayrışacak tonda; renk körlüğü simülasyonuyla kontrol.
+3. **Gölge:** meydanda gemi alçak uçar, gölge gövdenin hemen altında küçük ve sıkı; uzağa düşen koyu leke yok.
+4. **Halkalar:** savaşta menzil halkaları yalnız dokunulan gemide veya diziliş adımında; sürekli açık değil.
+5. **Silüet:** K6 boy farkı + her tür için tek ayırt edici çizgi (Kalkan geniş ön, Mızrakçı uzun burun, Sürü minik üçlü…).
+6. **Ölçüm:** gri tonlama testinde gemi ile zemin ayrışır; gemi/zemin parlaklık oranı ≥ 3:1 (WCAG 1.4.11 sezgisel eşiği);
+   yazarı olmayan biri 5 sn'de takımı ve 3 türü söyler.
+
+### 10.5 Efekt planı (şeritler + katman dili)
+
+Her efekt yazılmadan önce 3 satırlık VFX briefi; kaynak önce `game-assets` (ör. `vfx/beam/00gamedevs-vfx/arc-ray.js`,
+`vfx/shield/00gamedevs-vfx/aegis-weave.js`, Gabriel Aguiar `vfx-graph-hits-impacts-v2` ve `vfx-graph-scifi-shield-v1`
+dokuları), repodaki VFX laboratuvarında kurulur.
+
+| Şerit | Olay | Görünüm (sert kenarlı, yumuşak hale yok) | Süre |
+| --- | --- | --- | --- |
+| 1 Telgraf | Bombacı havanı düşecek | Yerde kapanan turuncu çember, iniş anına kadar | uçuş süresi |
+| 1 Telgraf | Mızrak nişanı | İnce düz nişan çizgisi, ateşte kalınlaşır | nişan süresi |
+| 1 Telgraf | Girdap açılacak | Mor sarmal yerde | 0,2 sn giriş |
+| 2 İsabet | Kalkana vuruş | Yayda vuruş noktasındaki altıgen hücreler yanar | tepe 60 ms, sönüm 180 ms |
+| 2 İsabet | Zırhtan sekme | Sekme kıvılcımı çizgisi + "tınk" | 120 ms |
+| 2 İsabet | Gövdeye vuruş | Küçük enkaz + kıvılcım | 150 ms |
+| 2 İsabet | Nokta savunma | İnce iz + mermi havada patlar | 150 ms |
+| 3 Durum | EMP susturması | Gövdede dallanan mavi-beyaz ark | 3 sn, 0,8 sn nabız |
+| 3 Durum | Kalkan aşırı yükü | Yay altıgen kırıklara bölünür + 70 ms hit-stop (yalnız çizim) | 3,5 sn çıplak |
+| 3 Durum | Zırh kırık | Gövdede sarı çatlak işareti | kırık kalana dek |
+| 3 Durum | Girdap çekimi | Yerde dönen sarmal + içeri kayan toz çizgileri | 2,5 sn |
+| 3 Durum | Tamir ipi | Yeşil akan ip; kopunca kıvılcım | sürekli |
+| 3 Durum | Muhafız kubbesi | Altıgen hücre kubbe; EMP'de cam gibi dağılır | sürekli |
+| 3 Durum | Yaralı gemi | %50 ince duman, %25 kıvılcım | sürekli |
+| 4 Ortam | Motor izi | Kısa, düşük doygunluk | sürekli |
+
+Mermi dili (Starsector): kinetik (Nişancı, Avcı) sarı-beyaz iz, patlayıcı (Bombacı) turuncu top mermisi, enerji (Mızrakçı)
+mavi-beyaz ışın, EMP mor-beyaz. Oyuncu mermiden hangi katmana karşı iyi olduğunu öğrenir.
+
+Bütçe (GSB uyarısı, GF-15): kare başına parçacık tavanı; aynı anda çok ölüm olursa efektler birleşir; uzun ömürlü efekt sayısı
+sınırlı; en kalabalık an (tam Sürü filosu × tam Sürü filosu) S22'de 50–60 fps; her efekt sesiyle birlikte (GF-01).
+
+Gemi üstü bilgi (UI-15): can çubuğu yalnız yaralı ağır gemilerde ve kalkanın bariyer çubuğunda; küçük gemilerin durumu duman ve
+kıvılcımla (oyun içinde) okunur; 100 gemiye 100 çubuk yok.
+
+### 10.6 S0'ın sırası (güncel)
+
+1. Kamera A/B prototip + ekran görüntüleri → owner seçer.
+2. Savaş zemini + takım rengi + gölge + halkalar (kontrast), gri tonlama ve kör okuma testi.
+3. Şerit 1–3 efektleri, `battleView.ts:107` kalıcı durumlar; her biri VFX briefiyle, S22 ölçümüyle.
+4. Karne (§5.3).
 
