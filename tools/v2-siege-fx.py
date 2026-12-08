@@ -49,6 +49,7 @@ ONES = {
     'PLUS': T + 'vfx-graph-hits-impacts-v2/textures--t-heal-01.png',
     'VORTEX': T + 'vfx-graph-hits-impacts-v2/textures--t-vortex-1.png',
     'STAR': T + 'vfx-graph-hits-impacts-v2/textures--t-star02.png',
+    'DASHES': T + 'polygon-scifi-space/textures--fx--circle-dashes.png',
     'PULSE': K + 'projectile-energy--projectile-energy.png',
     'RAIL': K + 'weapons--beam-gun.png',
     'PLASMA': K + 'weapons--beam.png',

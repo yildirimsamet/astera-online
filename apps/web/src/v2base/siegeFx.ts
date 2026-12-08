@@ -1,4 +1,5 @@
 import type { ShipType } from '@astera/rules/base2d';
+import { SHELL_RADIUS } from '@astera/rules/siege2d';
 import type { FxArt } from './siegeFxArt.generated.js';
 import { SCALE } from './rocket.js';
 import { alongHull } from './shipLook.js';
@@ -390,6 +391,18 @@ function shatterOf(at: At, toward: readonly [number, number], bulk: number, colo
 export interface Place { x: number; y: number; h: number; yaw: number; width: number }
 
 /** What a moment draws. `place` is where a ship is drawn, when it is on the field. */
+/**
+ * Where a lobbed shell will land (savaş kalbi §10.5 lane 1; DS: a telegraph you can step out of; VFX brief). What
+ * happens: the gunners' fire-control paints the mark on the ground, a dashed ring that closes to the blast's reach
+ * as the shell falls. Asset: `DASHES` (`polygon-scifi-space` circle-dashes). Why: the ring says "here, in this much
+ * time", in the firing side's colour; it is gone the moment the shell bursts. A shot at a ship has no mark.
+ */
+function markOf(m: SiegeMoment, color: string): Mote[] {
+  if (m.by !== 'BOMBER' || m.to !== undefined || m.through || !m.flight) return [];
+  const reach = SHELL_RADIUS * 2;
+  return [mote('DASHES', [m.x1, m.y1, 0.08], { ground: true, color, glow: 0.3, life: m.flight, size: [reach * 1.6, reach], spin: 1.2, play: false, fade: [0.15, 0.05] })];
+}
+
 export function motesOf(m: SiegeMoment, place: (idx: number) => Place | undefined): Mote[] {
   const src = m.from === undefined ? undefined : place(m.from);
   const dst = m.to === undefined ? undefined : place(m.to);
@@ -404,10 +417,10 @@ export function motesOf(m: SiegeMoment, place: (idx: number) => Place | undefine
   const turn = turnOf(x0, y0);
   switch (m.kind) {
     case 'BLOW': if (m.through) return lanceOf(nose ?? [x0, y0, h0], [x1, y1, h0], m.flight ?? 0, m.through, COLD.LANCER, BLAST.LANCER);
-      return flown(strike(ship ?? 'SWARM', [x0, y0, h0], [x1, y1, m.to === undefined ? 0.8 : h1], COLD[ship ?? 'SWARM'], nose, src?.width), [x1, y1], m.flight);
+      return [...flown(strike(ship ?? 'SWARM', [x0, y0, h0], [x1, y1, m.to === undefined ? 0.8 : h1], COLD[ship ?? 'SWARM'], nose, src?.width), [x1, y1], m.flight), ...markOf(m, COLD.BOMBER)];
     case 'SHOT': if (m.through) return lanceOf(nose ?? [x0, y0, h0], [x1, y1, h0], m.flight ?? 0, m.through, HOSTILE, BLAST.LANCER);
       return ship
-      ? flown(strike(ship, [x0, y0, h0], [x1, y1, h1], HOSTILE, nose, src?.width), [x1, y1], m.flight)
+      ? [...flown(strike(ship, [x0, y0, h0], [x1, y1, m.to === undefined ? 0.8 : h1], HOSTILE, nose, src?.width), [x1, y1], m.flight), ...markOf(m, HOSTILE)]
       : shot(m.by, [x0, y0, m.by === 'ARC_PYLON' ? 2.2 : 1.6], [x1, y1, h1]);
     case 'GUARD': return guardOf([x1, y1, h1], [x0, y0], bulk, m.flight ?? 0, m.foe === true ? HOSTILE : COLD.SHIELD);
     case 'SHATTER': return shatterOf([x0, y0, h0], [x1, y1], bulk, m.foe === true ? HOSTILE : COLD.SHIELD);

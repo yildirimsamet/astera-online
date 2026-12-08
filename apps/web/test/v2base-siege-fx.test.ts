@@ -3,6 +3,7 @@ import { SHIP_TYPES } from '@astera/rules/base2d';
 import { shipLook } from '../src/v2base/shipLook.js';
 import { FX_ART } from '../src/v2base/siegeFxArt.generated.js';
 import { FOE_JET, OWN_JET, forwardPace, jetsOf } from '../src/v2base/exhaust.js';
+import { SHELL_RADIUS } from '@astera/rules/siege2d';
 import { SHIP_H, motesOf, shakeOf, statusMotes, type Mote, type Place } from '../src/v2base/siegeFx.js';
 import type { SiegeMoment } from '../src/v2base/siegeView.js';
 
@@ -277,7 +278,7 @@ describe('v2 battle effects', () => {
   it('a field shot flies as long as the engine says, and lands then (owner 2026-12-07: you see it coming)', () => {
     for (const by of SHIP_TYPES.filter((t) => t !== 'REPAIR')) {
       const motes = motesOf(moment({ by, flight: 0.6 }), none);
-      const at = motes.filter((m) => m.from[0] === 13 && m.from[1] === 14);
+      const at = motes.filter((m) => m.from[0] === 13 && m.from[1] === 14 && m.art !== 'DASHES'); // the shell's mark is up before it lands, on purpose
       expect(Math.min(...at.map((m) => m.delay)), `${by} lands no sooner`).toBeGreaterThanOrEqual(0.6 - 1e-9);
       const going = motes.filter((m) => m.to[0] === 13 && m.to[1] === 14 && m.from[0] !== 13 && m.reach !== 'BEAM');
       for (const m of going) expect(m.delay + m.life, `${by} its shot reaches the mark as it lands`).toBeCloseTo(0.6, 6);
@@ -346,6 +347,26 @@ describe('v2 battle effects', () => {
   });
 });
 
+
+describe('v2 battle: a lobbed shell marks where it lands', () => {
+  it('a Bomber\'s shell draws a dashed ring on the ground at its mark, closing to the blast\'s reach as it falls (decision support: step out)', () => {
+    const shell = moment({ kind: 'BLOW', by: 'BOMBER', to: undefined, x1: 20, y1: 22, flight: 1.2 });
+    const mark = motesOf(shell, none).find((m) => m.art === 'DASHES')!;
+    expect(mark.ground).toBe(true);
+    expect(mark.from).toEqual([20, 22, expect.closeTo(0.08, 1)]);
+    expect(mark.delay).toBe(0);
+    expect(mark.life).toBeCloseTo(1.2, 6);
+    expect(mark.size[0]).toBeGreaterThan(mark.size[1]);
+    expect(mark.size[1]).toBeCloseTo(SHELL_RADIUS * 2, 6);
+    const theirs = motesOf({ ...shell, kind: 'SHOT' }, none).find((m) => m.art === 'DASHES')!;
+    expect(theirs.color).not.toBe(mark.color);
+  });
+
+  it('a shot at a ship, or a shell with no flight, draws no mark', () => {
+    expect(motesOf(moment({ kind: 'BLOW', by: 'BOMBER', to: 3, flight: 1.2 }), none).some((m) => m.art === 'DASHES')).toBe(false);
+    expect(motesOf(moment({ kind: 'BLOW', by: 'BOMBER' }), none).some((m) => m.art === 'DASHES')).toBe(false);
+  });
+});
 
 /** Savaş kalbi §10.5 lane 3: what a ship is going through stays drawn on it while it lasts (the old `battleView` gap). */
 describe('v2 battle: a ship wears its state', () => {
