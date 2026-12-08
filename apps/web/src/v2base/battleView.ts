@@ -4,6 +4,7 @@ import {
   type BaseSide, type BattleState, type FieldEvent, type FieldShip, type SiegeZone,
 } from '@astera/rules/siege2d';
 import { ISO, tacticalPose, type Pose } from './cameraView.js';
+import { FIELD, lineUpZoom } from './terrain.js';
 import { roomOf, shipsAt, type LiveRaid } from './liveRaid.js';
 import { unitSprites, type SiegeMoment, type UnitSprite } from './siegeView.js';
 
@@ -25,6 +26,16 @@ function homeFleet(defence: NonNullable<LiveRaid['defence']>): FieldShip[] {
 }
 
 /** Where the camera looks over a touched field: the middle of the home fleet seen there (owner 2026-12-08); null when none is. */
+/**
+ * Where the camera goes when a field is touched (savaş kalbi §12 Z1): over the home fleet waiting there, as near as the
+ * line-up's view, so the player reads the line-up they are agreeing to fight. Null while no field is touched.
+ */
+export function askFocus(live: LiveRaid, size: { width: number }): { x: number; z: number; zoom: number } | null {
+  if (!live.asking) return null;
+  const mid = homeMiddle(live) ?? fieldToWorld(live.side, MEYDAN.width / 2, MEYDAN.depth / 2);
+  return { x: mid.x - FIELD, z: mid.y - FIELD, zoom: lineUpZoom(size.width) };
+}
+
 export function homeMiddle(live: LiveRaid): { x: number; y: number } | null {
   if (live.battle) return null;
   const home = battleSprites(live).filter((u) => u.team === 'DEFENSE');
@@ -163,7 +174,8 @@ export function fieldFollow(b: BattleState, was: { x: number; y: number } | null
 export function raidPose(live: LiveRaid | null): Pose {
   if (!live) return ISO;
   if (live.battle) return live.battle.phase === 'FIELD' ? tacticalPose(live.battle.side) : ISO;
-  return live.step === 'FORM' || live.asking ? tacticalPose(live.side) : ISO;
+  // The side is asked about looking at the base: its painted art reads only isometric (savaş kalbi §12 Z1).
+  return live.step === 'FORM' ? tacticalPose(live.side) : ISO;
 }
 
 /** Room kept round the fleets when the fight opens (tiles, each side), and the nearest that framing comes (tiles across). */

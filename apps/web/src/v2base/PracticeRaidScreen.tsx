@@ -6,7 +6,7 @@ import { playSound } from '../lib/sound.js';
 import { countdown } from '../lib/time.js';
 import { BaseScene } from './BaseScene.js';
 import { BattleHud, scoutHud } from './BattleHud.js';
-import { LOOK_DEEP, battleForce, fieldFollow, fieldFrame, homeMiddle, raidPose } from './battleView.js';
+import { LOOK_DEEP, battleForce, fieldFollow, fieldFrame, raidPose, askFocus } from './battleView.js';
 import type { SceneItem } from './baseView.js';
 import type { Focus } from './CameraRig.js';
 import { cancelSide, capsuleTrayOf, chooseType, confirmSide, endBattle, fleetTray, selectCapsule, type LiveRaid } from './liveRaid.js';
@@ -41,9 +41,8 @@ export function PracticeRaidScreen({ session = practiceSession, start = practice
   const asked = live.phase === 'SCOUT' && live.step === 'SIDE' ? (live.asking ? live.side : 'BASE') : null;
   useEffect(() => {
     if (asked === null) return;
-    const mid = asked === 'BASE' ? null : homeMiddle(live);
     setFocus(asked === 'BASE' ? { x: 0, z: 0, zoom: zoomRange(window.innerWidth, window.innerHeight, FIELD_REACH).min }
-      : mid ? { x: mid.x - FIELD, z: mid.y - FIELD, zoom: zoomRange(window.innerWidth, window.innerHeight).min } : fieldFocus(live, MEYDAN.depth / 2));
+      : askFocus(live, { width: window.innerWidth }) ?? fieldFocus(live, MEYDAN.depth / 2));
   }, [asked, live]);
   // The battle's picture stays while the cargo rocket lifts off; the end screen comes after.
   const ended = useLiftoffHold(over);

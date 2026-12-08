@@ -15,7 +15,7 @@ import { countdown } from '../lib/time.js';
 import { LoadingScreen } from '../shell/LoadingScreen.js';
 import { BaseScene } from './BaseScene.js';
 import { BattleHud, scoutHud } from './BattleHud.js';
-import { LOOK_DEEP, battleForce, fieldFollow, fieldFrame, homeMiddle, raidPose } from './battleView.js';
+import { LOOK_DEEP, battleForce, fieldFollow, fieldFrame, raidPose, askFocus } from './battleView.js';
 import type { SceneItem } from './baseView.js';
 import type { Focus } from './CameraRig.js';
 import { roomOf } from './hudModel.js';
@@ -273,8 +273,8 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
   const asked = s?.phase === 'SCOUT' && s.step === 'SIDE' ? (s.asking ? s.side : 'BASE') : null;
   useEffect(() => {
     if (asked === null) return;
-    const mid = asked === 'BASE' || !live.current ? null : homeMiddle(live.current);
-    setFocus(asked === 'BASE' ? overBase() : mid ? { x: mid.x - FIELD, z: mid.y - FIELD, zoom: zoomRange(window.innerWidth, window.innerHeight).min } : overField(asked, MEYDAN.depth / 2));
+    const near = asked === 'BASE' || !live.current ? null : askFocus(live.current, { width: window.innerWidth });
+    setFocus(asked === 'BASE' ? overBase() : near ?? overField(asked, MEYDAN.depth / 2));
   }, [asked]);
   const siege = s?.siege ?? null;
   // The siege changes in place: `frame` (a few times a second, and at every fall) re-reads it.

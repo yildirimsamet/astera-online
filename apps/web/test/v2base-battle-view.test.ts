@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MEYDAN, TAUNT_RADIUS, fieldToWorld, queueBattleCapsules, sampleKm5Base, sampleShips, type FleetShip } from '@astera/rules/siege2d';
 import { ISO, tacticalPose } from '../src/v2base/cameraView.js';
-import { FOLLOW_STEP, MARK, battleForce, fieldFollow, fieldFrame, raidPose, battleSprites, chosenRings, fieldMarks, fieldMoments, fieldYaw, battleZones, fieldFrames, homeMiddle, targetMarks, tauntRings } from '../src/v2base/battleView.js';
+import { FOLLOW_STEP, MARK, askFocus, battleForce, fieldFollow, fieldFrame, raidPose, battleSprites, chosenRings, fieldMarks, fieldMoments, fieldYaw, battleZones, fieldFrames, homeMiddle, targetMarks, tauntRings } from '../src/v2base/battleView.js';
 import { advanceLive, beginBattle, cancelSide, chooseSide, chooseType, commitPlan, confirmSide, orderAt, placeAt, scoutSession, takeFieldEvents, tapShip, type LiveRaid } from '../src/v2base/liveRaid.js';
 import { FIELD, FIELD_REACH, lineUpZoom, viewHalf, zoomRange } from '../src/v2base/terrain.js';
 
@@ -225,11 +225,12 @@ describe('v2 battle view: the camera keeps the fight in view (owner 2026-12-07)'
 
 /** Savaş kalbi §10.3 A: the field is seen square on (attacker below, home above) whenever it is what the player works on. */
 describe('v2 battle view: the tactical camera', () => {
-  it('looks at the base isometric while a field is being chosen, square on to a touched field and through the line-up', () => {
+  // Savaş kalbi §12 Z1: the side is chosen looking at the base (its painted art reads only isometric), so asking stays isometric.
+  it('looks at the base isometric while a field is chosen and asked about, square on through the line-up', () => {
     const s = scouted();
     expect(raidPose(s)).toEqual(ISO);
     chooseSide(s, 'E');
-    expect(raidPose(s)).toEqual(tacticalPose('E'));
+    expect(raidPose(s)).toEqual(ISO);
     cancelSide(s);
     expect(raidPose(s)).toEqual(ISO);
     chooseSide(s, 'W');
@@ -459,5 +460,22 @@ describe('v2 battle view: what is chosen, what is ordered (owner 2026-12-07)', (
     expect(targetMarks(s)[0]!.from).toEqual([]);
     for (let i = 0; i < 46; i++) advanceLive(s, 1000 / 30);
     expect(targetMarks(s)).toEqual([]);
+  });
+});
+
+/** Savaş kalbi §12 Z1 (owner's phone 2026-12-08: a touched field showed its home fleet as a 10 px heap). */
+describe('v2 battle view: a touched field is asked about up close', () => {
+  it('frames the home fleet on the touched field, close enough to read it', () => {
+    const s = scouted();
+    chooseSide(s, 'E');
+    const size = { width: 350, height: 760 };
+    const f = askFocus(s, size)!;
+    const mid = homeMiddle(s) ?? fieldToWorld('E', MEYDAN.width / 2, MEYDAN.depth / 2);
+    expect(f.x).toBeCloseTo(mid.x - FIELD, 6);
+    expect(f.z).toBeCloseTo(mid.y - FIELD, 6);
+    // The owner's phone saw the touched field from the widest view (a 10 px heap); asked about, it is the line-up's nearness.
+    expect(f.zoom).toBeGreaterThan(zoomRange(size.width, size.height, FIELD_REACH).min * 2.5);
+    expect(f.zoom).toBeCloseTo(lineUpZoom(size.width), 6);
+    expect(askFocus(scouted(), size)).toBeNull();
   });
 });

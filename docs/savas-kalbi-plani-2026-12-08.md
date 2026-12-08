@@ -456,3 +456,41 @@ Yedek görsel: agy'nin Blender patlaması (B1 E1) yetersiz kalırsa premium renk
   sn'si): gövde/zemin parlaklık oranı 2,18 → **3,03 / 3,51** (hedef ≥ 3:1); gri tonlamada gemiler zeminden ayrışıyor;
   döteranopi ve protanopi simülasyonunda iki takım ayrışıyor (mavi / sarımsı). Kuşatma etkilenmedi (zemin izometrikte
   eski hâlinde). **Açık:** "yazarı olmayan biri 5 sn'de takımı ve 3 türü söyler" testi bir insan ister → owner'a (PT).
+
+## 12. Sahne denetimi: zemin ve mekân (owner 2026-12-08: "önce bu savaş sahnesini mekânı doğru düzgün incele… temelimiz bozuksa üstüne koyduklarımız sonradan değişmek zorunda kalmasın")
+
+Kanıt: owner'ın telefonu (yan sorma, uzak görünüm) + 350 px çekimler (üs, yan sorma, diziliş, 3 sn, 8 sn, kuşatma).
+
+### 12.1 Sorunlar
+
+**A. Temel (dünya ve zemin)**
+1. Sahne sanatı tek açıya bağlı: üs, kayalar, zemin 45° izometrik için boyanmış 2B resimler. Kamera dönünce bozuluyor, S0.1'de
+   gizlendi; sonuç: yan seçerken hedef üs bulanık gri bir kare (owner ekranı). Kök neden.
+2. Zemin kamuflaj gibi: büyük turuncu/kahve/gri lekeler, ölçek ve detay yok; savaş karartması onu çamura çeviriyor.
+3. Meydanın fiziksel kimliği yok: siyah bant + ince kesikli çizgiler (editör görünümü).
+4. Üs döşemesi ile meydan arasında sert dikiş; döşeme tekrar eden düşük detaylı kare desen.
+5. Uzaktan 4 meydan dikdörtgeni ile üs karesi hizasız; batı oku ekran kenarında kesik.
+6. Gökyüzü/ufuk/uzay yok: savaşta "içinde uçulan NASA fotoğrafı" hissi sıfır.
+7. Işık düz: zeminde ışık/gölge dili yok, derinlik yok.
+8. Savaşta üs içinde inşa ızgarası çizgileri görünüyor.
+
+**B. Kamera ve kompozisyon**
+9. Yan sorulurken kamera dokunulan meydanı çerçevelemiyor; uzaktan düşman dizilişi 10 px yığın.
+10. Savaşta ekranın 1/3'ü boş (üstte döşeme, altta saldıranın arkası); çatışma ortada ince şerit.
+11. Oklar dünyaya yapışık düz UI şekilleri; filonun üstüne biniyor.
+
+**C. Okunurluk**
+12. Takım rengi tutarsız: lila/mor gövdeler iki tarafta da; savaş öncesi gemiler savaş renginde değil.
+13. Her gemide minik can çubuğu: kalabalıkta gürültü (S0.3 duman/kıvılcım bu işi yapıyor).
+14. Meydan savaşında "Yıkım %0" paneli: o anda karar desteği yok, kuşatmaya ait.
+15. Alt yazı güvenli alana yapışık.
+
+### 12.2 Temel planı (sıra)
+
+- **Z1 (yapıldı/yapılıyor, iki seçenekte de geçerli):** yan sorma izometrikte kalır (üs görünür, karar üsse bakarak verilir) ve
+  dokunulan meydanı + üs kenarını çerçeveler (9, 1'in acil kısmı); savaşta inşa ızgarası yok (8); meydanda yıkım paneli yok (14);
+  meydanda can çubukları yok (13); oklar filonun önünde küçük yer işareti (11); alt yazı güvenli alanda (15); lila gövdeler takım
+  rengine (12); kadraj temas hattına (10).
+- **Z2 (owner kararı 2026-12-08: "tüm bu alanı 3d yapıcaz, üs section'ı"; zemin görselini owner yaptırıyor, prompt'lar sohbette):** açıdan bağımsız dünya: binalar 3B (agy B2, sürüyor), kayalar 3B mesh, zemin tepeden de izometrikten de
+  doğru görünen döşenebilir malzeme (PBR doku, ölçek detayı), meydan = üs önü iniş apronu (plakalar, iniş işaretleri, uyarı
+  şeritleri), uzay gökyüzü + ufuk, tek anahtar ışık. Bu, owner'ın boyadığı zemin/kaya sanatının yerini alır (2–7).
