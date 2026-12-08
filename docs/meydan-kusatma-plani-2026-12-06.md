@@ -397,7 +397,8 @@ probu) `astera-agy/R2-probes/` altında (worktree'den çıkarıldı). Her bulgu 
 - K6: Muhafız `lead 1,6` yarıçaplardan küçük, korunanın gövdesine çarpıp titriyor; kuşatmada emri yok sayıyor (P15).
 - K7: Nişancı hâlâ `HEAVIEST`; destek avcısı olacak.
 - K9: Kalkan tek tip filoda 8G-1M; Nişancı/Mızrakçı/Girdap/Bozucu 1v1 sıfır gövde hasarı (M2/M3); Kalkan+Muhafız+Tamir 180 sn
-  kilit (E3). F1 ve F5 sonrası yeniden ölçülür.
+  kilit (E3). F1 ve F5 sonrası yeniden ölçülür. F9 sonrası (motor adil sıralı): adil formasyon matrisinde FORTRESS > STANDARD >
+  PINCER > HOOK, "her formasyonun bir karşılığı var" testi `it.skip` (gerekçeli); denge geçişinde yeniden kurulur.
 - X1: isabet efekti atış anında sabitlenen hedef yerinde değil, iniş olayında çıkar (hedef ölürse boşluğa patlama yok); silah
   imzaları (`flown()` dört silahı tek `BOLT`a indiriyor).
 - X5: `WELL`/`PULSE` çizilmiyor; Tamir `MEND_SPLASH` yalnız Sürü'de çalışıyor (P9).
@@ -485,5 +486,13 @@ alınıyor (`scoutRaid`: garnizon + formasyon).
   kendisi açar; savaş emirlerden yeniden kurulup sunucu saatine yetişir, hiçbir şey iki kez gönderilmez. Kök neden (iptal sonrası
   görünmeyen filo): savaş ekranı `pending`'i tazelemiyordu; galaksideki kendi filolar oradan çiziliyor (`RAID_READS`).
   Görsel: yeni arayüz yok (mevcut ekranlar); canlı yenileme senaryosu yerel DB'de elle denenmedi.
-- Sıradaki: R2-F1…F10 + S3 + S4 (motor düzeltmeleri).
+- 2026-12-08 adım 4 + 6 bitti (R2 motor düzeltmeleri): F1 `2d9371a4` (mızrak bariyerden geçer), F3 `db17fdd2` (yalnız meydanı
+  kazanan kuşatmaya), F4 `a6eabf05` (yalnız kalan gizli pilon görünür; görülmemiş binaya emir yok), F5 `9c0d1f8d` (nişan vuruş
+  aralığının içinde), F6 `749e435c` (arkadaki silah kendine ulaşana döner), F10 `093844c6` (giriş bina dışı, yan yana; ölü gemi
+  yer tutmaz), F7 `76b97a02` (dizilişler ortada; hat yandaki düşmana döner), F8 `dea9f2a1` (engellenen atış engelli kalır), F9
+  `3b62ea92` (iki taraf aynı adımda; ayna aynadır), S3 `401d397c` (sunucu dizilim kuralını uygular: oda şeritte, üst üste yok;
+  tam filo her zaman sığar), S4 + D1 `9577788e` (motor `v3.2`; altın iki aşamalı savaşlar; çapraz motor koşusu meydanın
+  `Math.hypot/atan2/sin/cos` yüzünden motorlar arasında ayrıştığını buldu, `detSin/detCos/detAtan2` + `sqrt` ile dört motor aynı).
+  Formasyon karşılığı bulgusu §13.3 K9'da.
+- Sıradaki: owner'ın 2026-12-08 "savaş oyunun kalbi" raporu ve planı (K/X adımları bu planın içinde yeniden sıralanacak).
 
