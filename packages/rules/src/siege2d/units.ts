@@ -656,10 +656,19 @@ function inReach(state: SiegeState, u: SiegeUnit, x: number, y: number): boolean
  * 7. Traps fire (`actTraps`), then defenses fire (`actDefenses`)
  * 8. `tick++` and battle-end check
  */
+/** A hidden defence left alone shows itself (R2-F4): the fleet is never left waiting out the clock for a building it cannot see. */
+function unmaskLast(state: SiegeState): void {
+  if (state.buildings.some((b) => b.alive && b.revealed)) return;
+  let shown = false;
+  for (const b of state.buildings) if (b.alive && !b.revealed) { b.revealed = true; shown = true; }
+  if (shown) invalidateFields(state);
+}
+
 export function stepSiege(state: SiegeState): void {
   if (state.finished) return;
   if (state.surrendered) { state.finished = true; return; }
   beginTick(state);
+  if (!state.openSpace) unmaskLast(state);
   let landed = 0;
   while (landed < state.pending.length && state.pending[landed]!.tick <= state.tick) {
     const drop = state.pending[landed++]!;

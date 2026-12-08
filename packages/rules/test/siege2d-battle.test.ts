@@ -147,6 +147,24 @@ describe('the advance on the base (owner 2026-12-06: the fleet goes on from wher
 });
 
 describe('orders in the siege', () => {
+  const pylonBase: SiegeLayoutItem[] = [
+    { id: 'cc', kind: 'BUILDING', type: 'COMMAND_CENTER', level: 1, x: 30, y: 30 },
+    { id: 'ap', kind: 'BUILDING', type: 'ARC_PYLON', level: 1, x: 3, y: 3 },
+  ];
+  it('a hidden pylon left alone shows itself: the fleet goes for it, it is not left waiting out the clock (R2-F4)', () => {
+    const r = battleResult(runAll(battle({ fleet: sampleShips('LANCER', 4, 6), layout: pylonBase })));
+    expect(r.percent).toBe(100);
+    expect(r.stars).toBe(3);
+  });
+  it('an order to a building not yet seen is not taken (R2-F4)', () => {
+    const b = battle({ fleet: sampleShips('LANCER', 4, 6), layout: pylonBase });
+    orderShips(b, { tick: 0, ships: [0, 1, 2, 3, 4, 5], building: 'ap' });
+    runTo(b, 'SIEGE');
+    stepBattle(b);
+    const ap = b.siege.buildings.find((x) => x.id === 'ap')!;
+    expect(ap.revealed).toBe(false);
+    expect(b.siege.units.some((u) => u.order === ap.idx)).toBe(false);
+  });
   it('ships told to strike a building go for it before anything else', () => {
     const b = runTo(battle(), 'SIEGE');
     const far = b.siege.buildings.filter((x) => x.alive).sort((p, q) => q.cy - p.cy || p.idx - q.idx).at(-1)!;

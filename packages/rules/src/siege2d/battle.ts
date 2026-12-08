@@ -230,7 +230,8 @@ function applyOrders(state: BattleState): void {
   while (state.orders.length > 0 && state.orders[0]!.tick <= state.tick) {
     const o = state.orders.shift()!;
     const b = state.siege.buildings.find((x) => x.id === o.building);
-    if (!b?.alive) continue;
+    // Not to a building not yet seen (R2-F4): a hidden pylon is no one's to point at until it shows itself.
+    if (!b?.alive || !b.revealed) continue;
     for (const u of state.siege.units) if (u.alive && u.team === 'ATTACK' && o.ships.includes(u.drop)) u.order = b.idx;
   }
 }
