@@ -6,6 +6,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { whenIdle } from '../lib/idle.js';
 import { texturesOf } from './warm.js';
 import { groupByNode, phaseOf, reachOf, type SceneItem } from './baseView.js';
+import { BuildingModels } from './BuildingModels.js';
+import { modelShown } from './buildingModels.js';
 import { PAINTED_SEEN, type Pose } from './cameraView.js';
 import { CameraRig, type Focus, type Hands } from './CameraRig.js';
 import { KIT_FX, modelNode } from './kitModels.js';
@@ -76,9 +78,10 @@ export function BaseScene({ items, selected = null, alsoSelected = [], wallArrow
   // Read at the moment of a gesture, so the camera never re-renders for it.
   const hand = useRef(hands);
   useLayoutEffect(() => { hand.current = hands; }, [hands]);
-  // What is painted, and what still stands as a model until its painting is made.
+  // What stands as agy's 3D model (savaş kalbi §12 Z2), what is painted, and what still stands as a kit part.
   // A line of walls stands on the posts at its ends; a gate stands on two edge posts, none in the middle.
-  const [painted, models] = useMemo(() => {
+  const [built, painted, models] = useMemo(() => {
+    const shown = (i: SceneItem) => modelShown(i, live?.get(i.id));
     const posts = wallPosts(items);
     const bare = (i: SceneItem) => i.kind === 'WALL' && !i.ruin && (i.gate === true || (!posts.has(i.id) && i.id !== selected?.id));
     const gatePosts: SceneItem[] = wallPostSpots(items)
@@ -88,9 +91,15 @@ export function BaseScene({ items, selected = null, alsoSelected = [], wallArrow
         level: p.level, x: 0, y: 0, size: 1, wx: p.wx, wz: p.wz, yaw: 0,
         ...(p.dark ? { dark: true } : {}),
       }));
-    return [[...items.filter((i) => lookOf(i) && !bare(i)), ...gatePosts], items.filter((i) => !lookOf(i))];
-  }, [items, selected?.id]);
-  const [lifted, modelsHeld] = useMemo(() => [held.filter((i) => lookOf(i)), held.filter((i) => !lookOf(i))], [held]);
+    return [
+      items.filter(shown),
+      [...items.filter((i) => lookOf(i) && !bare(i) && !shown(i)), ...gatePosts],
+      items.filter((i) => !lookOf(i) && !shown(i)),
+    ];
+  }, [items, selected?.id, live]);
+  const [builtHeld, lifted, modelsHeld] = useMemo(() => [
+    held.filter((i) => modelShown(i)), held.filter((i) => lookOf(i) && !modelShown(i)), held.filter((i) => !lookOf(i) && !modelShown(i)),
+  ], [held]);
   return (
     <Canvas frameloop={awake ? 'always' : 'never'} shadows="percentage" dpr={[1, 2]} gl={{ antialias: true, alpha: false }} style={{ touchAction: 'none' }}>
       <CameraRig focus={focus} hands={hand} awake={awake} {...(reach === undefined ? {} : { reach })} {...(pose === undefined ? {} : { pose })} />
@@ -114,10 +123,12 @@ export function BaseScene({ items, selected = null, alsoSelected = [], wallArrow
       {selected && held.length === 0 && selectedReach && <Reach x={selected.wx} z={selected.wz} reach={selectedReach} />}
       {held.map((i) => <Footprint key={`held:${i.id}`} x={i.wx} z={i.wz} size={i.size} color={ghost?.fits ? MARK.good : MARK.bad} fill={0.55} arrows={held.length === 1} />)}
       {held[0] && ghost?.reach && <Reach x={held[0].wx} z={held[0].wz} reach={ghost.reach} />}
+      <BuildingModels items={built} live={live} selectedId={held.length > 0 ? null : selected?.id ?? null} motion={motion} />
       <SpriteLayer items={painted} live={live} selectedId={held.length > 0 ? null : selected?.id ?? null} motion={motion} />
       <Suspense fallback={null}>
         <Kit items={models} ghost={modelsHeld} busy={busy} sites={items} motion={motion} />
       </Suspense>
+      {builtHeld.length > 0 && <BuildingModels items={builtHeld} lifted />}
       {lifted.length > 0 && <SpriteLayer items={lifted} lifted />}
       {children}
     </Canvas>

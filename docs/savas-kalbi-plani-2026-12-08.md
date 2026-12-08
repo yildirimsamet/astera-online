@@ -535,3 +535,10 @@ Açık (sırayla):
 5. Owner onayı bekleyen silme: boyalı zemin kodu (FieldPlates, PaintedField, DrawnPlates, platesTexture, fieldFade, paintFade) ve GROUND_*.webp.
 6. Bilinen kırmızı test (bu işlerden önce de kırmızı): server `v2-siege` "a fought base clears its sky" → TARGET_UNDER_ATTACK 409.
 7. Teslimde tam regresyon (web + rules + server shard'lı).
+
+Owner ek görevler (2026-12-08 gece, aynen):
+- E1. "Gemilerin outline'ı incelecek. 1px daha inceltmen yeterli." (1.05 px → ~0.5 px veya en ince görünür çizgi)
+- E2. "galaksideki gemi modellerinin boyutları çok orantısız… Birisi pire gibi birisi dev gibi" → galaksi gemi boyut oranları birbirine yaklaşsın.
+- E3. "Galaksi ekranındaki modellerin de outline'ı aynı savaş ekranındaki gibi üs'deki gibi olmalı. Aynı yöntemle" → galakside de inverted-hull, gövde renginde bir ton açık çerçeve.
+- E4. "filomu alana diziyorum ancak savaşı başlatma tuşuna bastığımda hata… invalid formasyon" → meydan derinliği değişti; yerel API eski kurallarla çalışıyor olabilir (yeniden başlat + test).
+- "Modeller koyu değil bozuk!" → düzeltildi: paketli (int16) köşeler birleştirilirken ±1 m'ye kırpılıyordu (`buildingRig.unpacked`).

@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
+import type * as BuildingModels from '../src/v2base/buildingModels.js';
 import { itemArt } from '../src/v2base/art.js';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { footprintOf, isBaseItemType, levelsOf, settleDoc, starterBase, storageCapacity, type BaseDoc } from '@astera/rules/base2d';
 import * as THREE from 'three';
 import { sceneItems, type SceneItem } from '../src/v2base/baseView.js';
@@ -8,6 +9,9 @@ import { sheetMaterial } from '../src/v2base/SpriteLayer.js';
 import { SPRITES, type SpriteSheet } from '../src/v2base/spriteArt.generated.js';
 import { machinesOf } from '../src/v2base/machines.js';
 import { spriteLive } from '../src/v2base/spriteLive.js';
+// This file is the painted renderer's own: every building is a painting here. The 3D models, which now stand in for
+// buildings and traps in the game (savaş kalbi §12 Z2), are tested in v2base-building-models.test.ts.
+vi.mock('../src/v2base/buildingModels.js', async (actual) => ({ ...await actual<typeof BuildingModels>(), modelShown: () => false }));
 import { chimneysOf, PX_PER_HALF_TILE, bySheet, gunView, lookOf, pickItem, rectOf, roofOf, tierOf, type MaskOf } from '../src/v2base/spriteModel.js';
 
 /**
@@ -71,12 +75,21 @@ describe('v2 sprites: which frame', () => {
 
   it('a plated building’s painting is as wide as its footprint on screen', () => {
     for (const [name, sheet] of Object.entries(ART)) {
-      if (!isBaseItemType(name) || name === 'ENERGY_WALL') continue;
+      if (!isBaseItemType(name)) continue;
       expect(sheet.half, name).toBe(footprintOf(name) * PX_PER_HALF_TILE);
       // The plate's corners stay inside the cell, the ground centre in its middle.
       expect(sheet.foot[0], name).toBe(sheet.cell[0] / 2);
       expect(sheet.cell[0] / 2, name).toBeGreaterThanOrEqual(sheet.half * 0.95);
     }
+  });
+});
+
+describe('v2 sprites: a wall post stands on its own one-tile plate (owner 2026-12-06)', () => {
+  it('is drawn at the plate’s own size, whatever its strength, so a chain of posts joins into one wall base', () => {
+    for (const level of [1, 4, 8, 20]) {
+      expect(lookOf(item({ type: 'ENERGY_WALL', kind: 'WALL', level, size: 1 })), `level ${String(level)}`).toMatchObject({ sheet: 'ENERGY_WALL', scale: 1 });
+    }
+    expect(lookOf(item({ type: 'ENERGY_WALL', kind: 'WALL', level: 1, size: 1, ruin: true }))).toMatchObject({ frame: 'RUIN', scale: 1 });
   });
 });
 

@@ -1,5 +1,7 @@
 import { isBaseItemType, isTrap } from '@astera/rules/base2d';
 import { itemAt, worldToTile, type SceneItem } from './baseView.js';
+import { modelOf, modelShown } from './buildingModels.js';
+import { ISO, backOf } from './cameraView.js';
 import { SPRITES, type SpriteSheet } from './spriteArt.generated.js';
 
 /**
@@ -42,8 +44,6 @@ export function gunView(yaw: number, dirs: readonly string[]): { dir: string; fl
 export interface Live { fill?: number; heading?: number; away?: boolean; site?: 'START' | 'FRAME' }
 /** The painted site is squared to a footprint this wide (`tools/v2-base-sprites.py`, `SITE`). */
 const SITE_SIZE = 3;
-/** A barrier's post stands taller than it was painted: an emitter mast, its field between its collars. */
-const MAST = 1.35;
 export interface Look { sheet: string; frame: string; flip: boolean; scale: number }
 
 const DIRS = ['D', 'DL', 'L', 'UL', 'U'] as const;
@@ -63,7 +63,7 @@ export function lookOf(item: SceneItem, live: Live = {}): Look | null {
   const sheetName = SPRITE_ALIAS[item.type] ?? item.type;
   const sheet = sheetOf(sheetName);
   if (!sheet) return null;
-  const look = (frame: string, flip = false): Look => ({ sheet: sheetName, frame, flip, scale: item.type === 'ENERGY_WALL' && !item.ruin ? MAST : 1 });
+  const look = (frame: string, flip = false): Look => ({ sheet: sheetName, frame, flip, scale: 1 });
   if (item.ruin) return look('RUIN');
   const tier = `T${String(tierOf(sheetName, item.level))}`;
   if (item.type === 'BUILDER_DOCK') return look(live.away ? 'AWAY' : 'HOME');
@@ -108,6 +108,8 @@ export function rectOf(item: SceneItem, live: Live = {}): { left: number; right:
 
 /** How high over the ground a thing's picture reaches, in world units (its marks stand there). */
 export function roofOf(item: SceneItem, live: Live = {}): number {
+  const model = modelShown(item, live) ? modelOf(item.type) : null;
+  if (model) return model.top + 0.3;
   const look = lookOf(item, live);
   const top = look && sheetOf(look.sheet)?.frames[look.frame]?.[2];
   // A unit of height is √(2/3) of a unit on the screen.
@@ -121,6 +123,7 @@ const CHIMNEYS: Readonly<Record<string, Readonly<Record<string, readonly (readon
 
 /** The mouths of a thing's chimneys, in the world. */
 export function chimneysOf(item: SceneItem): [number, number, number][] {
+  if (modelShown(item)) return [];
   const look = lookOf(item);
   const mouths = look && CHIMNEYS[look.sheet]?.[look.frame];
   if (!look || !mouths) return [];
@@ -134,11 +137,41 @@ export function chimneysOf(item: SceneItem): [number, number, number][] {
 /** How solid a sheet's frame is (0–1) at a fraction of its cell, from its top left. */
 export type MaskOf = (sheet: string, frame: string, x: number, y: number) => number;
 
-/** The thing seen under a ground point: the nearest picture solid there, else whatever holds the tile. */
-export function pickItem(items: readonly SceneItem[], wx: number, wz: number, mask: MaskOf): SceneItem | null {
+/**
+ * Whether the line of sight up from a ground point (towards the eye, along `back`) passes through a model's box: its
+ * footprint, as high as it stands. An orthographic camera's lines of sight are all parallel.
+ */
+function sightHits(item: SceneItem, top: number, wx: number, wz: number, back: Back): boolean {
+  const half = item.size / 2 - 0.1;
+  let from = 0;
+  let to = top / Math.max(1e-6, back.y);
+  for (const [p, d, c] of [[wx, back.x, item.wx], [wz, back.z, item.wz]] as const) {
+    if (Math.abs(d) < 1e-9) {
+      if (Math.abs(p - c) > half) return false;
+      continue;
+    }
+    const a = (c - half - p) / d, b = (c + half - p) / d;
+    from = Math.max(from, Math.min(a, b));
+    to = Math.min(to, Math.max(a, b));
+  }
+  return from <= to;
+}
+interface Back { x: number; y: number; z: number }
+const ISO_BACK = backOf(ISO);
+
+/**
+ * The thing seen under a ground point: the nearest model or solid picture there, else whatever holds the tile. A model
+ * is hit along the line of sight (`back`, towards the eye: the camera may be turned), a painting by its solid pixels.
+ */
+export function pickItem(items: readonly SceneItem[], wx: number, wz: number, mask: MaskOf, back: Back = ISO_BACK): SceneItem | null {
   const { u, v } = onScreen(wx, wz);
-  const nearFirst = [...items].sort((a, b) => b.wx + b.wz - (a.wx + a.wz));
+  const nearFirst = [...items].sort((a, b) => b.wx * back.x + b.wz * back.z - (a.wx * back.x + a.wz * back.z));
   for (const item of nearFirst) {
+    const model = modelShown(item) ? modelOf(item.type) : null;
+    if (model) {
+      if (sightHits(item, model.top, wx, wz, back)) return item;
+      continue;
+    }
     const r = rectOf(item);
     if (!r || u < r.left || u > r.right || v > r.top || v < r.bottom) continue;
     const x = (u - r.left) / (r.right - r.left);
