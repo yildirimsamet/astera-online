@@ -27,6 +27,24 @@ const hitsOn = (s: FieldState, seconds: number): Map<number, number> => {
 const X = MEYDAN.width / 2;
 
 describe('K1 the Shield stops the shots that cross its front (owner 2026-12-07: "bazı gemiler önde tanklıyor")', () => {
+  it('a shot seen stopped is stopped: a barrier broken while it flies still takes it, the hull does not (R2-F8)', () => {
+    const { s, a: [s1, s2], d: [shield, back] } = stage(['SNIPER', 'SNIPER'], ['SHIELD', 'SNIPER']);
+    for (const u of s.ships) u.speed = 0;
+    s.marching.ATTACK = s.marching.DEFENSE = false;
+    put(back!, X, 8); put(shield!, X, 12); put(s1!, X, 18); put(s2!, X, 21.5);
+    s1!.pick = s2!.pick = 'BACKLINE';
+    let blocks = 0;
+    const look = (): void => { for (const e of s.events) if (e.kind === 'BLOCK') blocks++; };
+    while (blocks === 0 && s.tick < 120) { stepField(s); look(); }
+    // A second shot leaves while the first flies; the first breaks the barrier (1 left) before the second lands.
+    const second = blocks === 1 && s.events.some((e) => e.kind === 'BLOCK' && e.by === s1!.idx) ? s2! : s1!;
+    shield!.barrier = 1;
+    second.aiming = 1; second.aimAt = back!.idx; second.cooldown = 0;
+    for (let t = 0; t < 20; t++) { stepField(s); look(); }
+    expect(blocks).toBe(2);
+    expect(shield!.hp).toBe(shield!.maxHp);
+    expect(back!.hp).toBe(back!.maxHp);
+  });
   it('a shot at a ship behind a Shield lands on the Shield, and the field says it was stopped', () => {
     const { s, a: [sniper], d: [shield, mark] } = stage(['SNIPER'], ['SHIELD', 'SNIPER']);
     put(mark!, X, 8); put(shield!, X, 12); put(sniper!, X, 22);

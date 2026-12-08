@@ -102,7 +102,8 @@ export interface FieldShip {
 }
 export interface FieldShell { x: number; y: number; fromX: number; fromY: number; land: number; damage: number; team: SiegeTeam; by: number }
 /** A shot on its way: it follows its mark and lands at `land` (nothing if the mark is gone by then). */
-export interface FieldBolt { by: number; to: number; land: number; blow: number }
+/** A shot in flight; `blocked`: it was seen stopped by a barrier as it left, so it lands on the barrier (R2-F8). */
+export interface FieldBolt { by: number; to: number; land: number; blow: number; blocked: boolean }
 export interface FieldWell { x: number; y: number; until: number; team: SiegeTeam }
 /** A battle capsule the attacker threw on the field (owner 2026-12-06: capsules work in both phases). */
 export interface FieldZone { capsule: CapsuleType; x: number; y: number; radius: number; from: number; until: number; nextBolt: number; boltsLeft: number }
@@ -443,12 +444,12 @@ function release(state: FieldState, u: FieldShip, mark: FieldShip): void {
   const wall = shieldInWay(state, u, mark) ?? (mark.ship === 'SHIELD' && barrierUp(mark) && faces(state, mark, u) ? mark : undefined);
   if (wall) {
     const stop = flightOf(u, wall);
-    state.bolts.push({ by: u.idx, to: wall.idx, land: state.tick + stop, blow });
+    state.bolts.push({ by: u.idx, to: wall.idx, land: state.tick + stop, blow, blocked: true });
     state.events.push({ kind: 'SHOT', by: u.idx, to: wall.idx, flight: stop });
     state.events.push({ kind: 'BLOCK', by: u.idx, to: wall.idx, meant: mark.idx, flight: stop });
     return;
   }
-  state.bolts.push({ by: u.idx, to: mark.idx, land: state.tick + flight, blow });
+  state.bolts.push({ by: u.idx, to: mark.idx, land: state.tick + flight, blow, blocked: false });
   state.events.push({ kind: 'SHOT', by: u.idx, to: mark.idx, flight });
 }
 
@@ -476,7 +477,9 @@ function lance(state: FieldState, u: FieldShip, mark: FieldShip, blow: number): 
     .sort((a, b) => a.t - b.t || a.v.idx - b.v.idx)
     .map(({ v }) => v);
   for (const v of through) {
-    state.bolts.push({ by: u.idx, to: v.idx, land: state.tick + flightOf(u, v), blow: v === mark ? blow : blow * LANCE.share });
+    // A facing barrier on its line takes the lance (worn, not the hull), decided as it leaves (R2-F8).
+    const blocked = v.ship === 'SHIELD' && barrierUp(v) && faces(state, v, u);
+    state.bolts.push({ by: u.idx, to: v.idx, land: state.tick + flightOf(u, v), blow: v === mark ? blow : blow * LANCE.share, blocked });
   }
   const end = { x: u.x + dx * reach, y: u.y + dy * reach };
   state.events.push({ kind: 'LANCE', by: u.idx, to: mark.idx, x: end.x, y: end.y, flight: flightOf(u, end), through: through.map((v) => v.idx) });
@@ -509,7 +512,8 @@ function landBolts(state: FieldState): void {
   for (const b of due) {
     const by = state.ships[b.by]!, to = state.ships[b.to]!;
     if (!to.alive) continue;
-    if (to.ship === 'SHIELD' && barrierUp(to) && faces(state, to, by)) wear(state, by, to, b.blow);
+    // Stopped or not is decided as it leaves (what the eye saw); a barrier already broken by then takes it spent.
+    if (b.blocked) { if (to.down === 0) wear(state, by, to, b.blow); }
     else hurt(state, by, to, b.blow);
     if (by.ship === 'VORTEX') {
       state.wells.push({ x: to.x, y: to.y, until: state.tick + WELL.ticks, team: by.team });
