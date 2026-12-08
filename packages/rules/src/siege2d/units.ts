@@ -607,7 +607,7 @@ function actAttacker(state: SiegeState, u: SiegeUnit): void {
   if (within && (placed(u) || deep || !step || barred || edgeDistSq(step.x + 0.5, step.y + 0.5, b.x, b.y, b.size, b.size) > near)) {
     if (!placed(u) && !claimPlace(state, u, b)) takePlace(state, u);
     // In its place it walks the last of the way, and fires meanwhile if its target is still in reach.
-    else if (Number.isFinite(u.placeX) && Math.hypot(u.placeX - u.x, u.placeY - u.y) > PLACE_TOLERANCE) moveToward(state, u, u.placeX, u.placeY);
+    else if (Number.isFinite(u.placeX) && Math.sqrt((u.placeX - u.x) * (u.placeX - u.x) + (u.placeY - u.y) * (u.placeY - u.y)) > PLACE_TOLERANCE) moveToward(state, u, u.placeX, u.placeY);
     if (u.cooldown === 0 && u.aim === 0 && inReach(state, u, u.x, u.y)) {
       const mult = dmgMultOf(state, u);
       const vs = damageVs(u.ship, b.isDefense ? 'DEFENSE' : 'BUILDING');

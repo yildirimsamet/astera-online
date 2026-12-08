@@ -2,6 +2,7 @@ import type { CapsuleDrop, CapsuleDropRefusal, FleetShip } from './drops.js';
 import { CAPSULE_TYPES, type CapsuleCounts } from '../base2d/capsules.js';
 import { MEYDAN, createField, fieldOutcome, placeFits, stepField, throwCapsule, type FieldPlace, type FieldState, type Formation } from './field.js';
 import { siegeResult, type SiegeResult } from './result.js';
+import { hashSiege } from './hash.js';
 import { SIEGE, createSiege } from './setup.js';
 import type { SiegeLayoutItem, SiegeState } from './types.js';
 import { deployShip, stepSiege, surrender } from './units.js';
@@ -167,11 +168,38 @@ export function validatePlan(plan: BattlePlan, fleet: readonly FleetShip[]): Pla
   return null;
 }
 
-export function createBattle(input: {
+/**
+ * The battle rules in play (R2 S4). A stored raid replays only on the engine it was fought on, so every change to how a
+ * battle plays is a new engine: the golden battles (test/siege2d-battle-golden.test.ts) hold their pins per engine.
+ * v2.3: ships fly straight along their paths (2026-12-05). v3.0: the field, then the siege (meydan plan 2026-12-06).
+ * v3.1: the field's own numbers, aimed and flying shots, ship sizes close together, least reach (2026-12-07).
+ * v3.2: R2 F1–F10 and S3: one-step field, lances through barriers, the line-up rule on the server (2026-12-08).
+ */
+export const BATTLE_ENGINE = 'v3.2';
+
+export interface BattleInput {
   layout: readonly SiegeLayoutItem[]; seed: number; fleet: readonly FleetShip[]; plan: BattlePlan;
   held: readonly HeldShips[]; formation: Formation;
   silenced?: boolean; boosts?: Parameters<typeof createSiege>[0]['boosts'];
-}): BattleState {
+}
+
+/** Exact-bit fingerprint of a battle (R2 D1): the field's every ship and bolt, then the siege's (hashSiege). */
+export function hashBattle(state: BattleState): string {
+  const view = new DataView(new ArrayBuffer(8));
+  let h = 0x811c9dc5;
+  const mix = (n: number): void => { h = Math.imul(h ^ n, 0x01000193); };
+  const bits = (v: number): void => { view.setFloat64(0, v); mix(view.getUint32(0)); mix(view.getUint32(4)); };
+  mix(state.tick); mix(state.siegeAt); mix(state.entryAt);
+  const f = state.field;
+  mix(f.tick);
+  for (const u of f.ships) { bits(u.x); bits(u.y); bits(u.face); bits(u.hp); bits(u.barrier); mix(u.alive ? 1 : 0); mix(u.target); mix(u.cooldown); mix(u.aiming); }
+  for (const b of f.bolts) { mix(b.by); mix(b.to); mix(b.land); bits(b.blow); mix(b.blocked ? 1 : 0); }
+  for (const s of f.shells) { bits(s.x); bits(s.y); mix(s.land); }
+  mix(Number.parseInt(hashSiege(state.siege), 16));
+  return (h >>> 0).toString(16).padStart(8, '0');
+}
+
+export function createBattle(input: BattleInput): BattleState {
   const defence = input.held.flatMap((h) => h.ships);
   const field = createField({ seed: input.seed, attack: { fleet: input.fleet, places: input.plan.places }, defence: { fleet: defence, formation: input.formation } });
   // No walls any more (owner 2026-12-06), and the home fleet has had its fight on the field.
@@ -232,7 +260,7 @@ function leaveField(state: BattleState): void {
   // Only a fleet that won the field goes on: beaten there (a Repair left alive does not fight, R2-F3), or the three minutes ran out.
   if (state.field.winner !== 'ATTACK') { state.finished = true; return; }
   // As long as the furthest ship needs at the advance's speed.
-  const far = Math.max(...state.entries.filter((e) => Number.isFinite(e.x)).map((e) => Math.hypot(e.x - e.fromX, e.y - e.fromY)));
+  const far = Math.max(...state.entries.filter((e) => Number.isFinite(e.x)).map((e) => Math.sqrt((e.x - e.fromX) * (e.x - e.fromX) + (e.y - e.fromY) * (e.y - e.fromY))));
   state.phase = 'ENTRY';
   state.entryAt = state.tick;
   state.siegeAt = state.tick + Math.min(ENTRY.maxTicks, Math.max(ENTRY.minTicks, Math.ceil((far / ENTRY.speed) * 30)));

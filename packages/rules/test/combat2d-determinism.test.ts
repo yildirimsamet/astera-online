@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { detAtan2 } from '../src/combat2d/detMath.js';
+import { detAtan2, detCos, detSin } from '../src/combat2d/detMath.js';
 
 /**
  * v2 PLAN §4.1 / STEP 0.3 (docs/astera-v2-tam-entegrasyon-plani.md §10). A live drop is
@@ -29,6 +29,15 @@ describe('combat2d determinism', () => {
     expect(worst).toBeLessThan(1e-15);
   });
 
+  it('detSin and detCos agree with Math.sin and Math.cos to 1e-15 over the angles a battle uses (R2 D1)', () => {
+    let worst = 0;
+    for (let i = -20_000; i <= 20_000; i++) {
+      const a = i * 0.0031;
+      worst = Math.max(worst, Math.abs(detSin(a) - Math.sin(a)), Math.abs(detCos(a) - Math.cos(a)));
+    }
+    expect(worst).toBeLessThan(1e-15);
+    expect([detSin(0), detCos(0)]).toEqual([0, 1]);
+  });
   it('detAtan2 keeps the axes and signed zeros of Math.atan2 exactly', () => {
     for (const [y, x] of [[0, 1], [0, -1], [-0, -1], [1, 0], [-1, 0], [0, 0], [-0, 0], [0, -0], [-0, -0], [5, 5], [-5, -5]] as const) {
       expect(Object.is(detAtan2(y, x), Math.atan2(y, x)), `${String(y)},${String(x)}`).toBe(true);

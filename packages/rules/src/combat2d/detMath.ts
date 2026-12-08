@@ -74,3 +74,27 @@ export function detAtan2(y: number, x: number): number {
     default: return (z - PI_LO) - PI;
   }
 }
+
+// fdlibm k_sin.c / k_cos.c on [-π/4, π/4], after a Cody–Waite reduction by π/2 (R2 D1: the field's rings and spirals).
+const PIO2_HI = 1.57079632673412561417e+0;
+const PIO2_LO = 6.07710050650619224932e-11;
+const S = [-1.66666666666666324348e-1, 8.33333333332248946124e-3, -1.98412698298579493134e-4, 2.75573137070700676789e-6, -2.50507602534068634195e-8, 1.58969099521155010221e-10] as const;
+const C = [4.16666666666666019037e-2, -1.38888888888741095749e-3, 2.48015872894767294178e-5, -2.75573143513906633035e-7, 2.08757232129817482790e-9, -1.13596475577881948265e-11] as const;
+const kSin = (x: number): number => { const z = x * x; return x + x * z * (S[0] + z * (S[1] + z * (S[2] + z * (S[3] + z * (S[4] + z * S[5]))))); };
+const kCos = (x: number): number => { const z = x * x; return 1 - 0.5 * z + z * z * (C[0] + z * (C[1] + z * (C[2] + z * (C[3] + z * (C[4] + z * C[5]))))); };
+const quarter = (x: number): { r: number; n: number } => {
+  const q = Math.round(x / PIO2_HI);
+  return { r: x - q * PIO2_HI - q * PIO2_LO, n: ((q % 4) + 4) % 4 };
+};
+
+/** Math.sin in plain arithmetic, the same to the bit in every JS engine (for angles a battle uses, |a| < 2^20). */
+export function detSin(a: number): number {
+  const { r, n } = quarter(a);
+  return n === 0 ? kSin(r) : n === 1 ? kCos(r) : n === 2 ? -kSin(r) : -kCos(r);
+}
+
+/** Math.cos in plain arithmetic, the same to the bit in every JS engine (for angles a battle uses, |a| < 2^20). */
+export function detCos(a: number): number {
+  const { r, n } = quarter(a);
+  return n === 0 ? kCos(r) : n === 1 ? -kSin(r) : n === 2 ? -kCos(r) : kSin(r);
+}

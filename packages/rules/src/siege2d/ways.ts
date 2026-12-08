@@ -2,6 +2,7 @@ import { SHIP_SIZE, type ShipType } from '../base2d/ships.js';
 import { SIEGE } from './setup.js';
 import { closedTiles, segmentBarred } from './flow.js';
 import type { SiegeBuilding, SiegeState, SiegeUnit } from './types.js';
+import { detAtan2, detCos, detSin } from '../combat2d/detMath.js';
 
 /**
  * EACH SHIP'S OWN WAY (v2 H3; owner 2026-12-03: "all move together and fire at once, like robots"). CoC gives
@@ -153,7 +154,7 @@ export function ringPoint(b: { x: number; y: number; size: number }, d: number, 
   const arc = (Math.PI * d) / 2;
   const on = (cx: number, cy: number, start: number): { x: number; y: number } => {
     const a = start + (d > 0 ? t / d : 0);
-    return { x: cx + d * Math.cos(a), y: cy + d * Math.sin(a) };
+    return { x: cx + d * detCos(a), y: cy + d * detSin(a) };
   };
   if (t <= b.size) return { x: b.x + t, y: b.y - d };
   t -= b.size;
@@ -194,7 +195,7 @@ export function ringParam(b: { x: number; y: number; size: number }, d: number, 
   if (flat(nx)) s = ny < 0 ? qx - b.x : b.size + arc + b.size + arc + (right - qx);
   else if (flat(ny)) s = nx > 0 ? b.size + arc + (qy - b.y) : 3 * b.size + 3 * arc + (bottom - qy);
   else {
-    const a = Math.atan2(ny, nx);
+    const a = detAtan2(ny, nx);
     if (nx > 0 && ny < 0) s = b.size + d * (a + Math.PI / 2);
     else if (nx > 0) s = 2 * b.size + arc + d * a;
     else if (ny > 0) s = 3 * b.size + 2 * arc + d * (a - Math.PI / 2);
@@ -223,7 +224,7 @@ export function claimPlace(state: SiegeState, u: SiegeUnit, b: SiegeBuilding): b
     if (!u.jumper && segmentBarred(state, closed, undefined, u.x, u.y, px, py)) return 'GROUND';
     for (const o of state.units) {
       if (o === u || !o.alive || o.team !== u.team || !placed(o) || !Number.isFinite(o.placeX)) continue;
-      if (Math.hypot(px - o.placeX, py - o.placeY) < own + roomOf(o.ship)) return 'CROWDED';
+      if (Math.sqrt((px - o.placeX) * (px - o.placeX) + (py - o.placeY) * (py - o.placeY)) < own + roomOf(o.ship)) return 'CROWDED';
     }
     return 'FREE';
   };
@@ -267,7 +268,7 @@ export function spiralDrop(state: SiegeState, team: SiegeUnit['team'], ship: Shi
   const k = before.size;
   if (k === 0) return { x, y };
   const r = SPIRAL_STEP * Math.sqrt(k) * SHIP_SIZE[ship];
-  const px = x + r * Math.cos(k * GOLDEN_ANGLE), py = y + r * Math.sin(k * GOLDEN_ANGLE);
+  const px = x + r * detCos(k * GOLDEN_ANGLE), py = y + r * detSin(k * GOLDEN_ANGLE);
   if (px < 0.5 || py < 0.5 || px > N - 0.5 || py > N - 0.5) return { x, y };
   const tile = Math.floor(py) * N + Math.floor(px);
   if (closedTiles(state, -1)[tile] === 1 || (!jumper && state.walls[tile]! > 0)) return { x, y };

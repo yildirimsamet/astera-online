@@ -1,0 +1,32 @@
+import { describe, expect, it } from 'vitest';
+import { BATTLE_ENGINE, battleResult, createBattle, hashBattle, stepBattle } from '../src/siege2d/index.js';
+import { BATTLE_SCENARIOS } from './fixtures/battleScenarios.js';
+
+/**
+ * R2 D1 + S4. Golden two-phase battles: these hashes pin every bit of the field and the siege after every tick, so any
+ * change to how a battle plays shows up here (and in `node tools/combat2d-cross-engine.mjs`, the same battles in four JS
+ * engines). A stored raid replays only on the engine it was fought on: when these hashes must change, the change is a new
+ * engine. Add its key, move `BATTLE_ENGINE` to it, and leave the old pins as the record.
+ */
+const GOLDEN: Record<string, Record<string, string>> = {
+  'v3.2': {
+    fieldAndSiege: '579a651d@1797 ATTACK 100% 3★',
+    emptySky: '9b431a89@1332 ATTACK 100% 3★',
+    homeHolds: 'b7352fe4@461 DEFENSE 0% 0★',
+  },
+};
+
+describe('siege2d golden battles', () => {
+  it('the engine in play has its pins', () => {
+    expect(Object.keys(GOLDEN[BATTLE_ENGINE] ?? {}).sort()).toEqual(Object.keys(BATTLE_SCENARIOS).sort());
+  });
+  for (const [name, build] of Object.entries(BATTLE_SCENARIOS)) {
+    it(`${name} ends the same way every time, on engine ${BATTLE_ENGINE}`, () => {
+      const b = createBattle(build());
+      let h = 0x811c9dc5;
+      while (!b.finished) { stepBattle(b); h = Math.imul(h ^ Number.parseInt(hashBattle(b), 16), 0x01000193); }
+      const r = battleResult(b);
+      expect(`${(h >>> 0).toString(16).padStart(8, '0')}@${String(b.tick)} ${b.field.winner ?? '-'} ${String(r.percent)}% ${String(r.stars)}★`).toBe(GOLDEN[BATTLE_ENGINE]?.[name]);
+    });
+  }
+});

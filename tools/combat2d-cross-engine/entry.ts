@@ -4,6 +4,8 @@ import { SCENARIOS } from '../../packages/rules/test/fixtures/combat2dScenarios.
 import { deployMask } from '../../packages/rules/src/base2d/grid.js';
 import { createSiege, hashSiege, queueCapsuleDrops, queueDrops, stepSiege, validateCapsuleDrops, validateDrops } from '../../packages/rules/src/siege2d/index.js';
 import { SIEGE_SCENARIOS } from '../../packages/rules/test/fixtures/siegeScenarios.js';
+import { createBattle, hashBattle, stepBattle } from '../../packages/rules/src/siege2d/index.js';
+import { BATTLE_SCENARIOS } from '../../packages/rules/test/fixtures/battleScenarios.js';
 
 /**
  * EVERY TICK, EVERY BIT. Hashes the exact IEEE 754 bits of each ship's position, velocity,
@@ -45,6 +47,13 @@ function trace(): Record<string, string> {
       h = Math.imul(h ^ Number.parseInt(hashSiege(state), 16), 0x01000193);
     }
     out[`siege ${name}`] = `${(h >>> 0).toString(16).padStart(8, '0')}@${String(state.tick)}`;
+  }
+  // v2 two-phase battles (R2 D1): the field, then the siege, every bit after every tick.
+  for (const [name, build] of Object.entries(BATTLE_SCENARIOS)) {
+    const b = createBattle(build());
+    let h = 0x811c9dc5;
+    while (!b.finished) { stepBattle(b); h = Math.imul(h ^ Number.parseInt(hashBattle(b), 16), 0x01000193); }
+    out[`battle ${name}`] = `${(h >>> 0).toString(16).padStart(8, '0')}@${String(b.tick)}`;
   }
   // The raw Math.atan2 of these same inputs differs across the four engines (measured 2026-12-02).
   let seed = 12345, h = 0x811c9dc5;
