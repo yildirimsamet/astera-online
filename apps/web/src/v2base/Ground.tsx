@@ -3,6 +3,7 @@ import { useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { GRID } from '@astera/rules/base2d';
 import { GROUNDS } from './spriteArt.generated.js';
+import { PAINTED_SEEN } from './cameraView.js';
 import { TERRAIN_HALF, edgeLamps, rimFade } from './terrain.js';
 
 /**
@@ -22,8 +23,15 @@ const DUST = '/assets/v2base/art/GROUND_WILD.webp';
 const MINERALS = '/assets/v2base/art/GROUND_MINERAL.webp';
 /** Tiles one picture of the dust covers. */
 const DUST_SPAN = 16;
+/** The battle grade: grey this much, pull the patches this far to the map's mean (linear), keep this much of the value. */
+const BATTLE_GRADE = { desaturate: 0.6, mean: 0.067, flatten: 0.55, value: 0.44 } as const;
 
-/** The land: the mineral map under the repeated dust, one draw. */
+/**
+ * The land: the mineral map under the repeated dust, one draw. On a battle's field (the camera turned square on to it,
+ * `PAINTED_SEEN` gone) it takes the battle grade (savaş kalbi §10.4-1): what happens, the fleets meet and the ground
+ * becomes the stage, not a subject; asset, the owner's own ground art, only graded in the shader; why, GF-15's value
+ * order (threat > ship > state > hit > ground): darker, greyer, its patches flatter, so hulls and fire read on it.
+ */
 export function GroundPlane() {
   const source = useLoader(THREE.TextureLoader, DUST);
   const minerals = useLoader(THREE.TextureLoader, MINERALS);
@@ -40,12 +48,18 @@ export function GroundPlane() {
     const m = new THREE.MeshLambertMaterial({ map, depthWrite: false, depthTest: false });
     m.onBeforeCompile = (shader) => {
       shader.uniforms.uDust = { value: dust };
+      shader.uniforms.uSeen = PAINTED_SEEN;
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform sampler2D uDust;')
+        .replace('#include <common>', '#include <common>\nuniform sampler2D uDust;\nuniform float uSeen;')
         .replace('#include <map_fragment>', `#include <map_fragment>
           vec2 dustUv = vMapUv * ${((TERRAIN_HALF * 2) / DUST_SPAN).toFixed(3)};
           float dust = texture2D(uDust, dustUv).g * 0.7 + texture2D(uDust, dustUv * 0.37 + 0.3).g * 0.3;
-          diffuseColor.rgb *= 1.0 + (dust - 0.5) * 1.5;`);
+          float war = 1.0 - uSeen;
+          diffuseColor.rgb *= 1.0 + (dust - 0.5) * mix(1.5, 0.9, war);
+          float lum = max(dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)), 1e-4);
+          vec3 grey = mix(diffuseColor.rgb, vec3(lum), ${BATTLE_GRADE.desaturate.toFixed(2)} * war);
+          float even = mix(lum, ${BATTLE_GRADE.mean.toFixed(3)}, ${BATTLE_GRADE.flatten.toFixed(2)} * war);
+          diffuseColor.rgb = grey * (even / lum) * mix(1.0, ${BATTLE_GRADE.value.toFixed(2)}, war);`);
     };
     return m;
   }, [source, minerals, gl]);

@@ -67,12 +67,14 @@ export function TauntRings({ ref }: { ref: Ref<TauntRingsHandle> }) {
       let n = 0, f = 0;
       for (const r of rings.slice(0, MOST)) {
         const p = at(r.idx) ?? r;
-        // The dashes creep round, slowly: it is working.
-        TURN.setFromAxisAngle(UP, clock.t * (r.team === 'ATTACK' ? 0.35 : -0.35)).multiply(FLAT);
-        M.compose(AT.set(p.x - HALF, 0.07, p.y - HALF), TURN, SIZE.set(r.radius, r.radius, r.radius));
-        mesh.setMatrixAt(n, M);
-        mesh.setColorAt(n, r.team === 'ATTACK' ? OURS : THEIRS);
-        n++;
+        if (r.lure) {
+          // The dashes creep round, slowly: it is working.
+          TURN.setFromAxisAngle(UP, clock.t * (r.team === 'ATTACK' ? 0.35 : -0.35)).multiply(FLAT);
+          M.compose(AT.set(p.x - HALF, 0.07, p.y - HALF), TURN, SIZE.set(r.radius, r.radius, r.radius));
+          mesh.setMatrixAt(n, M);
+          mesh.setColorAt(n, r.team === 'ATTACK' ? OURS : THEIRS);
+          n++;
+        }
         if (r.guard > 0) {
           // The barrier: its width is what is left of it; it does not creep, it faces.
           TURN.setFromAxisAngle(UP, r.face).multiply(FLAT);

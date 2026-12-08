@@ -203,6 +203,11 @@ export interface TauntRing {
   idx: number; x: number; y: number; radius: number; team: FieldShip['team'];
   /** The barrier's front: its ground angle (`ringYaw`), and what is left of it, 0–1 (K1b). */
   face: number; guard: number;
+  /**
+   * Whether its lure's dashed ring is drawn: always while lining up, and in the fight only round a Shield the player has
+   * chosen (savaş kalbi §10.4-4: a reach always on is noise under the swarm).
+   */
+  lure: boolean;
 }
 
 /** Where the Shields draw fire now: mine as I line up, both sides' on the field (a jammed one draws none), none in the siege. */
@@ -213,12 +218,14 @@ export function tauntRings(live: LiveRaid): TauntRing[] {
     const here = fieldToWorld(live.side, 0, 0);
     const face = { ATTACK: ringYaw(here, fieldToWorld(live.side, 0, -1)), DEFENSE: ringYaw(here, fieldToWorld(live.side, 0, 1)) };
     return battleSprites(live).filter((u) => u.ship === 'SHIELD')
-      .map((u) => ({ idx: u.idx, x: u.x, y: u.y, radius: TAUNT_RADIUS, team: u.team, face: face[u.team], guard: 1 }));
+      .map((u) => ({ idx: u.idx, x: u.x, y: u.y, radius: TAUNT_RADIUS, team: u.team, face: face[u.team], guard: 1, lure: true }));
   }
   if (b.phase === 'SIEGE') return [];
+  const chosen = new Set(live.chosen);
   return b.field.ships.filter((u) => u.alive && u.ship === 'SHIELD' && u.jammed === 0).map((u) => {
     const at = fieldToWorld(b.side, u.x, u.y);
-    return { idx: u.idx, ...at, radius: TAUNT_RADIUS, team: u.team, face: ringYaw(at, frontOf(b, u)), guard: guardOf(u) };
+    const lure = u.team === 'ATTACK' && chosen.has(u.fleetIdx);
+    return { idx: u.idx, ...at, radius: TAUNT_RADIUS, team: u.team, face: ringYaw(at, frontOf(b, u)), guard: guardOf(u), lure };
   });
 }
 

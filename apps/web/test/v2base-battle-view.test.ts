@@ -148,6 +148,26 @@ describe('v2 battle view: the Shield barrier is seen (K1b / X4, owner 2026-12-07
     shield.down = 30;
     expect(tauntRings(s).find((r) => r.idx === shield.idx)!.guard).toBe(0);
   });
+  it('the lure ring shows while lining up, and in the fight only round a Shield the player has chosen (savaş kalbi §10.4-4)', () => {
+    const before = scouted();
+    chooseSide(before, 'S');
+    confirmSide(before);
+    chooseType(before, 'SHIELD');
+    expect(placeAt(before, 24, FRONT + 6)).not.toBeNull();
+    expect(tauntRings(before).length).toBeGreaterThan(0);
+    expect(tauntRings(before).every((r) => r.lure)).toBe(true);
+    const s = live();
+    const b = s.battle!;
+    expect(tauntRings(s).some((r) => r.lure)).toBe(false);
+    const mine = b.field.ships.find((u) => u.ship === 'SHIELD' && u.team === 'ATTACK')!;
+    tapShip(s, mine.fleetIdx);
+    const shown = tauntRings(s).filter((r) => r.lure);
+    expect(shown.map((r) => r.idx)).toEqual([mine.idx]);
+    // The barrier front stays on every Shield: it is the wall's state, not a reach.
+    tapShip(s, b.field.ships.find((u) => u.ship === 'SWARM' && u.team === 'ATTACK')!.fleetIdx);
+    expect(tauntRings(s).some((r) => r.lure)).toBe(false);
+    expect(tauntRings(s).filter((r) => r.guard > 0).map((r) => r.idx)).toEqual([mine.idx]);
+  });
   it('the barrier breaking and coming back are moments at the Shield, toward its front', () => {
     const s = live();
     const b = s.battle!;

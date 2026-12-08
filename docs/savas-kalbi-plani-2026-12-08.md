@@ -448,3 +448,11 @@ Yedek görsel: agy'nin Blender patlaması (B1 E1) yetersiz kalırsa premium renk
   okunuyor), E2 gövde isabeti (sert pop + kıvılcım), E3 sekme (sağa yönlü kıvılcım yelpazesi), E4 kalkan (altıgen dalga; ¾
   karede seyrek), E5 EMP (ince dallanan arklar, döngülü). M1 enkaz, M2 Muhafız kubbesi (91 hücre, 338 üçgen) oyuna konunca
   gözle bakılacak (S0.3).
+- **S0.2 bitti (kontrast).** Savaş zemini (meydanda, `1 − PAINTED_SEEN`): doygunluk −%60, lekeler ortalamaya %55 çekilir, değer
+  ×0,44 (`Ground.tsx` `BATTLE_GRADE`). Gövde: savaşta takım rengi tüm plakalarda (saldıran soğuk mavi, savunan sıcak kırmızı;
+  `Hulls.tsx` `BATTLE_OWN/FOE`, ×1,65 aydınlık, kendi ışığı 0,26); kenar owner'ın 12-06 isteğiyle ince kaldı. Kalkan çekim
+  halkası savaşta yalnız seçilen kendi Kalkanında; diziliş adımında hepsi; bariyer cephesi (durum) her Kalkanda kalır.
+  Gölge: koyu zeminde gölge kendiliğinden geri çekildi, ayrıca değişiklik gerekmedi. Ölçüm (350 px DPR 2, savaşın 3. ve 8.
+  sn'si): gövde/zemin parlaklık oranı 2,18 → **3,03 / 3,51** (hedef ≥ 3:1); gri tonlamada gemiler zeminden ayrışıyor;
+  döteranopi ve protanopi simülasyonunda iki takım ayrışıyor (mavi / sarımsı). Kuşatma etkilenmedi (zemin izometrikte
+  eski hâlinde). **Açık:** "yazarı olmayan biri 5 sn'de takımı ve 3 türü söyler" testi bir insan ister → owner'a (PT).

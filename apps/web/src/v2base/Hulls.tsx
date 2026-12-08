@@ -28,6 +28,16 @@ const SKY = 1.6;
 /** A defender's hull, warmer (the pictures' tint). */
 const FOE_BODY = new THREE.Color(1.06, 0.86, 0.83);
 const OWN_BODY = new THREE.Color(1, 1, 1);
+/**
+ * In a battle each side's plates wear its colour (savaş kalbi §10.4-2, StarCraft II's way, not oversaturated): what
+ * happens, two fleets meet and must read apart at a glance; asset, none, the hull's own greyed paint tinted; why, the
+ * team reads from the whole hull, not only its thin rim (owner 2026-12-06: the rim stays quiet).
+ */
+/** How much brighter a battle's hulls are than the base's: they stand on a darkened ground (§10.4-6, hull to ground ≥ 3:1). */
+const BATTLE_LIFT = 1.65;
+const BATTLE_OWN = new THREE.Color(0.8, 0.96, 1.2).multiplyScalar(BATTLE_LIFT);
+const BATTLE_FOE = new THREE.Color(1.22, 0.8, 0.72).multiplyScalar(BATTLE_LIFT);
+const BATTLE_SELF_LIT = 0.26;
 /** The rim: this many device pixels outside the hull, this bright (additive, as the galaxy's). */
 // Thinner and dimmer (owner 2026-12-06): it says whose ship, it does not shout over the battle.
 const RIM_PX = 1.0;
@@ -114,7 +124,8 @@ export function Hulls({ ref, lift = SHIP_H, scale = 1, largest = Infinity, neare
         skin.envMap = sky;
         skin.envMapIntensity = SKY;
         skin.emissiveMap = skin.map;
-        skin.emissive = new THREE.Color(0.14, 0.14, 0.14);
+        // In a battle the plates light more against the darkened ground (savaş kalbi §10.4-6: hull to ground ≥ 3:1).
+        skin.emissive = new THREE.Color().setScalar(flying ? BATTLE_SELF_LIT : 0.14);
       }
       configureOpaqueTransparentBody(skin);
       if (nearer !== 0 || flying) {
@@ -177,7 +188,8 @@ export function Hulls({ ref, lift = SHIP_H, scale = 1, largest = Infinity, neare
         const flash = flashOf(seconds - (state.hitAt.get(u.idx) ?? -1));
         hull.body.setMatrixAt(i, state.matrix);
         hull.rim.setMatrixAt(i, state.matrix);
-        hull.body.setColorAt(i, state.body.copy(u.team === 'DEFENSE' ? FOE_BODY : OWN_BODY).multiplyScalar(1 + 1.6 * flash));
+        const paint = flying ? (u.team === 'DEFENSE' ? BATTLE_FOE : BATTLE_OWN) : (u.team === 'DEFENSE' ? FOE_BODY : OWN_BODY);
+        hull.body.setColorAt(i, state.body.copy(paint).multiplyScalar(1 + 1.6 * flash));
         state.rim.set(rimOf(u.ship, u.team, flying)).lerp(HIT_RIM, flash);
         // In stealth only the rim shows, beating; the hull itself is drawn too small to see.
         if (u.faded) {
