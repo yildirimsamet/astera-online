@@ -229,3 +229,17 @@ S0'dan başlama sırası.
 - Düzeltilenler (bu belgede): `DAMAGE_VS` bina sütunları (§3.1), kalkan yüzü notu (§3.2), Muhafız satırı (§4.1), dron birimi
   ve DI-08 eşlemesi (§4.2), "Kanattan dolan" çakışması (§4.3).
 
+### 9.3 Owner kararları (review sonrası, 2026-12-08)
+
+- **K5 Savunanın gizli kozu (E1):** (a) savunanın **tür emirleri saldırana gizli**; dizilişi ve gemileri görünür kalır.
+  (b) savunan meydana **az sayıda gizli tuzak** koyabilir ("hafif, abartmadan"). Taslak: KM'ye göre 1–2 tuzak, kuşatmadaki
+  tuzak türlerinden (Plazma mayını, İtme yayı, EMP tuzağı), saldırana yeri ve sayısı görünmez, tetiklenince açılır;
+  savunanın karnesinde ve tekrarında görünür. Ayrıntı S3'te.
+- **K6 Boylar (Y1):** ortalama boy aynı kalır, hafif–ağır farkı açılır (taslak Sürü ~1,2 … Kalkan ~2,8); ölçülür, 350 px
+  ekran görüntüsüyle owner'a sunulur. Kuşatma cismi ve `placeRoom` birlikte güncellenir.
+- **K7 Gemi kaybı (E13):** gerçek savaşta kayıp ve onarım bugünkü gibi kalır; deney simülatörde.
+- **K8 Simülatör hakkı (K4):** her gerçek savaştan sonra **1 tekrar deneme hakkı**; şimdilik ücretsiz. İleride AdMob ödüllü
+  reklamla açılır (mevcut kural: yalnız ödüllü, 3/saat 10/gün, sunucu doğrulamalı, yalnız Android; web oyuncusu için ayrı
+  karar gerekecek). Sonuç: hak ve rakip anlık görüntüsü sunucuda baskın kaydına bağlanır (tek kullanım), simülasyonun kendisi
+  istemcide koşar, ödülü yoktur.
+
