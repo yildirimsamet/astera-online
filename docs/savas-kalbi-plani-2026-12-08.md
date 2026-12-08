@@ -355,3 +355,52 @@ kıvılcımla (oyun içinde) okunur; 100 gemiye 100 çubuk yok.
 3. Şerit 1–3 efektleri, `battleView.ts:107` kalıcı durumlar; her biri VFX briefiyle, S22 ölçümüyle.
 4. Karne (§5.3).
 
+### 10.7 Asset seçimi (2026-12-08; `game-assets`, her ihtiyaç için 4–5 aday, koyu ve gri zeminde yan yana)
+
+Yöntem: her aday hedef renge boyanıp koyu (#0d1014) ve gri (#3e424a) zeminde karşılaştırıldı; ölçüt 350 px'de okunuş, sert
+kenar (yumuşak hale yasağı), olayı anlatması. Yollar `library/vfx/` altına göredir. "Bugün" = `tools/v2-siege-fx.py` atlasında
+zaten olan.
+
+| # | İhtiyaç | Seçilen | Elenen adaylar (neden) |
+| --- | --- | --- | --- |
+| N1 | Kinetik iz (Nişancı, Avcı, Sürü) | `trails/unique-projectiles-v2/…laserbeam06.png` (bugün LINE): ince, keskin çekirdek | laserbeam02 (kalın, ışın gibi), laserbeam03 (testere, elektrik gibi), laserbeam04, line001 (yedek) |
+| N2 | Bombacı havan mermisi | `textures/unique-toon-projectiles-v1-5/…toonprojectile01.png`: sert damla silüeti, küçükte okunur | fireball (alev gürültüsü, bugün COMET), projectile-energy (yumuşak), flare02 (yıldız), flame01 |
+| N3 | Mızrakçı ışını | `textures/space-combat-kit/…weapons--beam.png` (bugün PLASMA) + N1 çekirdeği | beam-gun (enkaz gürültüsü), beam01 ve t-beam (yumuşak yuvarlak parlama: yasak), stylizedtrail06 |
+| N4a | EMP gövde arkı (durum) | `flipbooks/unique-projectiles-v1/…electric-2x2.png`: dallanan ark | electricline01 (bugün ELECTRIC; bulanık leke), lightning-curly (tek ince çizgi) |
+| N4b | EMP vuruşu (atış) | `flipbooks/unique-aoe-magic-v1/…lightning03-5x5.png`: ince uzun yıldırım | t-lightningflipbook01 (köşeli, çizgi film) |
+| N5 | Kalkan yayı ve Muhafız kubbesi | `textures/space-combat-kit/…shields--hexagons.png`: döşenebilir sert altıgen ağ; vuruşta tek hücre için `textures/unique-scifi-pack-v1/…t-hexagon-1x2.png` | t-hexagongrid02 (yumuşak), shield05-02 ve shield01 (beşgen karışık) |
+| N6 | Zırhtan sekme | `textures/unique-projectiles-v2/…impactwhite01.png`: yönlü kıvılcım yelpazesi (sekme açısına döner) + `…effects--spark.png` tek kıvılcım | t-impact-2x2 (bugün SPIKES; yıldız, yönsüz), t-impact02 (bugün SPARK; bulanık), impacttriangle01 |
+| N7 | Gövdeye isabet | `textures/vfx-graph-hits-impacts-v2/…t-fire3-3x2.png`: sert yönlü ateş dili | impactflame01 (bugün FLAME; yumuşak), fire4 (yedek), t-flash-3x3 (halka; kalkan vuruşuna ayrıldı) |
+| N8 | Gemi ölüm patlaması | `flipbooks/space-combat-kit/…explosionanimated.png` (bugün BOOM) turuncu-beyaz renk geçişiyle + ardından `textures/polygon-scifi-space/…explosioncloud.png` duman + ilk 60 ms `t-flash-5x4` | softline explosion ikonu (çizgi film yıldız), impact03 (alakasız dalga) |
+| N9 | Yaralı gemi dumanı | `flipbooks/unique-magic-abilities-v2-urp/…t-smoke01-6x6.png` (bugün SMOKE) | explosionsmokeanimated (yedek), t-flipbookpuff (dumana benzemiyor), toonsmoketrail (çizgi film) |
+| N10 | Yaralı gemi ateşi | `flipbooks/realistic-fire-vfx/…flame-style-3.png`: küçük gerçekçi alev (kullanımda) | flame-style-1 (büyük, enkaz yangınına), whiteflames01 (leke), flames01, spiky-glow (yumuşak parlama) |
+| N11 | Havan iniş telgrafı | `textures/polygon-scifi-space/…circle-dashes.png`: kapanan kesikli çember + düşük opaklıkta büyüyen dolgu `t-circle05` | t-circlesthin ve t-circlesoutlines (arayüz süsü gibi), t-circle12 (ağır) |
+| N12 | Girdap | `textures/vfx-graph-hits-impacts-v2/…t-vortex-1.png` (bugün VORTEX): sert kanatlı sarmal | spiralwhite01 (tırtıklı halka), twirl01 (yedek), swirl01 (yumuşak), t-circle09 (arayüz) |
+| N13 | Tamir ipi | `trails/unique-projectiles-v2/…laserbeam04.png`, akış yönünde kayan doku | stylizedtrail02 (bulanık), constelationtrail01 (kopuk), exhaust-trail (düz bant), trail01 |
+| N14 | Ölüm yeri yanığı (zemin) | `textures/unique-magic-abilities-v2-urp/…t-groundmark01.png`, koyu (çarpma) karışımla | groundcracksmall01 (bugün SCORCH; gürültü), t-groundburn-1 (soluk), groundcrack03 (parlak çizgiler efekt sanılır), groundshatter05 |
+| N15 | Kalkan aşırı yükü (kırılma anı) | `textures/unique-aoe-magic-v1/…circleshatter06.png` + N5 hücreleri dağılır | circleshatter02/03 (küre; bizim kalkan yay), t-voronoi01 (yumuşak), brokenglass (cam, arayüz) |
+| N16 | Zırh kırık işareti | `textures/unique-aoe-magic-v1/…circleshatter05.png`, sarı | groundcrack01 (soluk), voronoi01-background (döşeme), impact01/05 (alakasız) |
+| N17 | Motor izi (ortam) | `textures/space-combat-kit/…exhausts--exhaust-trail.png`, düşük doygunluk | exhaust-trail2 (gürültü), windtrail (dikey), traillines, stylizedtrail10 (süs) |
+| N18 | Nokta savunma: mermi havada | `textures/vfx-graph-hits-impacts-v2/…flash-3x2.png` (bugün GLINT) tek kare + `t-impactwave-2` ince halka 120 ms | t-star02 (büyük, çizgi film), impact04, impact02 |
+| N19 | Namlu ateşi | `…muzzleflash--muzzlespit.png` (bugün MUZZLE) | — |
+| N20 | Enkaz parçaları | `models/vfx-meshes/unique-stylized-explosions-v1/…debris01.fbx` (küçük, örneklenmiş) | Blender'da bakılacak; seçim teyitsiz |
+
+**Savaş zemini.** Aday: bugünkü `GROUND_WILD` (krater + kahve lekeler; savaş tonunda bile parlak tepe noktaları kalıyor),
+`GROUND_FIELD` (koyu plakalar), ambientCG `rock058` (koyu kayrak, pas damarları), `ground110` (çakıl; çok gürültülü),
+`concrete044c`, `ground099`, `asphalt033` (düz ve kahve), `rocks011`. Seçim: **bugünkü zemin + savaş tonu** (değer −%40,
+doygunluk −%60, bulut gölgesi kapalı); yetmezse meydanın altına `rock058` savaş tonunda. Ölçüt §10.4-6 (3:1, gri tonlama).
+
+**Kayalar.** Meydanın çevresindeki kayalar owner'ın boyanmış görselleri; taktik görünümde (§10.3 A) kararıp çekilir, yeni asset
+gerekmiyor.
+
+**Hazır kod efektleri** (`vfx/burst/00gamedevs-vfx/*.js`: fire-explosion, starblade-explosion, energy-burst, shockwave…):
+parçacık sayıları 256–2738; 100 gemilik savaşta telefona ağır. Yalnız nadir büyük an (Komuta Merkezi düşüşü) için aday.
+
+**Eksikler (owner'a; kütüphanede iyi karşılığı yok):**
+- **Renkli sci-fi gemi patlaması flipbook'u** (ateş topu + şok halkası + enkaz kıvılcımları tek sette). Elimizdeki
+  `explosionanimated` gri bir duman setine renk verilerek kullanılıyor; büyük gemi ölümünde "oha" anı için zayıf.
+- **Kalkan vuruş flipbook'u** (altıgen hücrelerin yanıp dalgayla sönmesi). Statik altıgen dokusuyla shader'la yapılabilir, ama
+  hazır set daha zengin.
+- **Yönlü sekme kıvılcımı flipbook'u** (Starsector'daki "tınk"). Bugün tek kare `impactwhite01` ile yapılıyor.
+- Ses: kalkan vuruşu, sekme, kalkan kırılması, EMP cızırtısı için ayrı ses taraması gerekiyor (bu turun dışında).
+
