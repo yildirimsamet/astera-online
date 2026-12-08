@@ -1,0 +1,179 @@
+# Savaş oyunun kalbi — plan (taslak, owner ile netleşecek)
+
+Tarih: 2026-12-08. Kaynak istek: owner 2026-12-08 ("asıl eğlence savaş olacak; oyun bunun üstüne kurulacak; cesur plan,
+kilitli konulara takılma"). Yönlendirici: agy raporu `~/.gemini/antigravity/brain/b54c737e-…/astera_v2_savas_analizi_ve_kiyaslama.md`
+(kural değil, düşünme tarzı). Defter: `docs/meydan-kusatma-plani-2026-12-06.md` (§13 R2, §14 durum). Bu belge onun üstüne
+kurulur; bitince oradaki K/X adımları bu plana göre yeniden sıralanır.
+
+El kitabı: DF-02, DF-03, DF-06, DF-12, DI-02, DI-08, SB-09, SB-19, GF-05, GF-15, UI-15, PT-04.
+Referanslar: Mechabellum (yem/karşılık, görünen rakibe diziliş), Starsector (yönlü kalkan, aşırı yük, zırh, nokta savunma),
+GSB / Ridiculous Space Battles (gemi başına basit emir, savaş sonu karnesi; uyarı: görsel çorba, ortada tek yığın).
+
+## 0. Raporun koda göre doğrulanması
+
+| Rapor iddiası | Bugün (2026-12-08 akşam) |
+| --- | --- |
+| Savunan diziliş gizli | **Eskidi.** V bitti: alan seçince rakip filo ve dizilişi görünür. |
+| R2 F1–F10, D1 determinizm riski | **Eskidi.** Hepsi kapandı; motor `v3.2`, dört JS motoru bit bit aynı. |
+| `FIELD_VS` / `DAMAGE_VS` görünmez çarpanlar | **Doğru.** `field.ts:59`, `units.ts:29`. |
+| `battleView.ts` WELL/PULSE/BURST/HIT olaylarını atlıyor | **Doğru** (`battleView.ts:107`). Kalıcı durum çizimi yok. |
+| Gemi boyları birbirine yakın, `SHIP_H = 2.3`, izometrik 35° | **Doğru** (`siegeFx.ts:63`). |
+| Meydan ve kuşatma iki ayrı kimlik (menzil, kalkan, mızrak kaybolur) | **Doğru.** |
+| Overkill önleme, sürü taşması, akıllı EMP, düz zırh yok | **Doğru.** |
+| Sonuç ekranı teşhis vermiyor | **Doğru** (yıldız, yağma, kupa, kayıp). |
+
+## 1. Hedef his (DF-02)
+
+Tek kelime: **ustalık** (challenge) + **keşif** (discovery). Oyuncu bir savaştan sonra "şunu yapsaydım kazanırdım" demeli ve
+hemen denemek istemeli. Ölçüt: her kayıpta oyuncu nedenini **gözüyle gördüğü** bir olayla söyleyebilmeli (DI-02).
+
+Savaşın çekirdek döngüsü (DF-03):
+
+```
+OKU (rakip filo + diziliş + üs)  →  PLANLA (yan, diziliş, gemi emirleri)  →  İZLE + MÜDAHALE (kapsül anları)
+   ↑                                                                                      ↓
+TEKRAR DENE (simülatör, sıfır maliyet)  ←  ANLA (karne: kim neyi yaptı, neden kaybettim)
+```
+
+Üs geliştirme bu döngüyü besler (gemiler, araştırma, savunma düzeni); kendisi asıl oyun değildir.
+
+## 2. Tasarım ilkeleri (bu planın kuralları)
+
+1. **Görünmez sayı yok.** Her karşılık ekranda görülen bir fiziksel olaydır: kalkan durdurdu, zırhtan sekti, havada vuruldu,
+   yem yedi, kuyuya çekildi. `×2` gibi gizli çarpanlar kalkar (SB-09: her bağışıklığın pahalı ama görünür bir delgisi var).
+2. **Her gemi = 1 fiil + 1 görünür zaaf.** Oyuncu gemiyi siluetinden 0,1 sn'de tanır.
+3. **Karmaşıklık seçeneklerden ve birleşimlerden gelir, zeki yapay zekâdan değil** (Positech dersi). Gemi zekâsı basit,
+   öngörülebilir, kuralları tek cümleyle anlatılabilir.
+4. **Tek dünya, tek kimlik.** Bir gemi meydanda neyse kuşatmada da odur.
+5. **Okunabilirlik efekt bütçesinden önce gelir** (GF-15). Görsel çorba yasak; her efekt bir VFX briefi ile.
+6. **Hızlı ilk temas, üç perde.** İlk atış ≤ 2,5 sn; temas → kırılma anı → temiz bitiş.
+7. **Deney ucuz olmalı.** Bir fikri denemenin bedeli sıfıra yakın (simülatör).
+
+## 3. Savaş mekanikleri
+
+### 3.1 Dört fiziksel savunma katmanı (Starsector'dan, sadeleştirilmiş)
+
+| Katman | Kim taşır | Nasıl delinir (görünür) |
+| --- | --- | --- |
+| **Yönlü kalkan** (yay, dayanım, aşırı yük) | Kalkan, (Muhafız kubbesi) | Yandan/arkadan vurmak (Kıskaç, Suikastçı), Mızrak aşındırır, EMP söndürür, aşırı yük 3,5 sn çıplak |
+| **Düz zırh** (her vuruştan sabit düşüm, en az %15 geçer) | Kalkan, Girdap, ağır gövdeler | Büyük tek vuruş (Mızrak, Nişancı, Bombacı); EMP zırhı kırar → küçük atışlar eritir |
+| **Nokta savunma** (havadaki mermiyi vurmak) | Avcı | Doygunluk: çok mermi aynı anda; Avcıyı önce öldürmek |
+| **Yem / atış ekonomisi** | Sürü (çok gövde, ucuz) | Alan hasarı (Bombacı, Girdap+Bombacı), Avcının seri atışı |
+
+`FIELD_VS` ve kuşatmadaki `DAMAGE_VS` bu katmanlar gelince silinir. Rol farkı kalkan/zırh/PD/yem etkileşiminden çıkar.
+
+### 3.2 Kalkan gerçek buruna bağlı
+
+Kalkan yayı geminin gerçek yönünde (`u.face`) durur; gemi dönüş hızıyla döner. Kıskaç ve kanat saldırısı kalkanı yetiştiremez →
+diziliş gözle görülür şekilde maç çevirir. Kalkan aşırı yükü kapsül için "doğru saniye" anıdır.
+
+### 3.3 Tempo
+
+- Yürüyüş hızı ön hat hizasında, ama ilk temas ≤ 2,5 sn (ölçülür; R2 ölçümünde tick'lerin %54'ü boştu).
+- Hedef meydan süresi 20–40 sn, kuşatma ≤ 2 dk. Toplu ölüm yığılması yerine dağılmış ölümler (overkill önleme).
+
+### 3.4 Tek dünya: meydan ↔ kuşatma
+
+Gemi yetenekleri kuşatmaya taşınır: Kalkan kule atışını bariyerle durdurur ve aşırı yüklenir; Mızrak binayı delip arkadakine
+geçer (üssü tek hatta dizmek cezalanır); Nişancı uzun menzilini korur (kule menzilleriyle orantılı); havan mermisi uçar, Avcı
+onu havada vurabilir. Kuşatmanın kendi sayıları (CoC tablosu) tek ölçeğe çekilir. **Owner kararı K1** (aşağıda).
+
+## 4. Gemiler ve gemi zekâsı
+
+### 4.1 Kadro önerisi (fiil + zaaf)
+
+| Gemi | Fiil | Görünür zaaf |
+| --- | --- | --- |
+| Sürü | Yem + yakın dalış; tanka en fazla 6 dron kilitlenir, fazlası yanlardan arka safa akar | Alan hasarı; zırhtan seker |
+| Nişancı | Uzaktan ağır tek atış; overkill yapmaz | Yakına gelen; yem atışını yer |
+| Kalkan | Yönlü bariyer + zırh + alay (taunt) | Yan/arka, EMP, aşırı yük |
+| Bombacı | Havan: yerde dolan düşüş halkası, alan hasarı | Nokta savunma (Avcı), kaçan hedef |
+| Tamir | Yeşil onarım ipi | İp kopar (Suikastçı, EMP) |
+| Suikastçı | Kanattan dolanıp desteği vurur | Avcı "arkayı koru"; Kalkan alayı |
+| Girdap | Kuyu: 2,5 sn içine çeker | Dağınık diziliş; kendisi yavaş |
+| EMP | Susturur, kalkan söndürür, zırh kırar | Kısa menzil, kırılgan |
+| Avcı | Nokta savunma + arkaya sızanı keser (peel) | Ağır zırh; az hasar |
+| Mızrakçı | Düz hatta delen atış, kalkanı aşındırır, zırh yok sayar | Yem (tek drona dev atış), yavaş ateş |
+| Muhafız | Seçenek A: 6-gen takım kubbesi (EMP tek vuruşta patlatır). Seçenek B: kadrodan çıkar | — |
+
+**Owner kararı K2:** 11 gemi keskinleşir mi, 9'a mı iner?
+
+### 4.2 Zekâ kuralları (her biri tek cümle, test edilir)
+
+1. **Overkill önleme:** yoldaki mermiler hedefi zaten öldürecekse yeni atış başka hedefe.
+2. **Sürü taşması:** bir hedefe en fazla N dron; fazlası sıradaki en yakına.
+3. **Yayılan kontrol:** ikinci EMP/Girdap zaten susturulmuş kümeye değil, kalkanı/ipi açık olana (DI-08: aynı hedefe tekrar
+   kontrol azalarak işler).
+4. **Kalkan yüzü:** kalkan en çok hasar gelen yöne döner, ama dönüş hızıyla; iki yönden gelene yetişemez.
+5. **Avcı:** menzildeki havan/mızrak mermisini önce vurur, yoksa arkaya sızana koşar.
+6. **Geri çekilme:** kalkanı aşırı yüklenen gemi 3,5 sn geri adım atar (Starsector "vent" hissi), sonra hatta döner.
+
+### 4.3 Gemi emirleri (GSB/RSB dersi, sade)
+
+Gemi **türü** başına (gemi başına değil) savaş öncesi **tek** emir, varsayılan otomatik:
+`Hedef: Ağır · Hafif · Destek · En yakın` ve `Davranış: Hat tut · Kanattan dolan · Arkayı koru`. Rakamsız; kart üstünde
+bir ikon. Savunan da kendi filosuna aynı emirleri verir (savunmanın taktik derinliği). **Owner kararı K3** (savaş içi kontrol).
+
+## 5. Oyuncuya sunuş (UI/UX)
+
+### 5.1 Okuma (savaş öncesi)
+
+- Rakip filo + diziliş görünür (V, bitti). Eklenecek: alan seçerken rakip gemilerin üstünde **tür ikonu ve emri**.
+- "Güç puanı" yok (Mechabellum): karar oyuncunun okumasına kalır.
+- Diziliş ekranında her gemi kartında menzil halkası ön izlemesi (sürüklerken).
+
+### 5.2 İzleme
+
+- **Kamera:** meydanda 58–65° taktik açı, `SHIP_H` 2,3 → ~0,8; kalkan yayı ve halkalar gemiyle aynı düzlemde. Üs gezerken
+  izometrik kalır; geçiş yumuşak.
+- **Boy ve silüet:** Sürü ~0,85, ince gemiler ~1,45, Kalkan ~2,55 (çap oranı ~3×). Takım rengi gövdede net.
+- **Kalıcı durumlar** (VFX briefi her biri için): Girdap kuyusu, EMP arkları, havan düşüş halkası, Tamir ipi, yaralı gemi
+  dumanı (%50) ve kıvılcımı (%25), kalkan aşırı yük çatlaması + kısa hit-stop (GF-05, yalnız büyük anlarda), zırh sekmesi
+  kıvılcımı, nokta savunma vuruşu.
+- **Hedef kilidi:** seçilen gemi için ince kilit çizgisi (yalnız dokununca; sürekli değil, GF-15).
+- **Kapsül anı:** aşırı yük / kuyu gibi pencereler kısa bir zemin işaretiyle görünür; kapsülü doğru saniyeye bırakmak oyuncunun
+  canlı becerisi.
+
+### 5.3 Anlama (savaş sonrası karne)
+
+Sonuç ekranına 4 satırlık **"Neler oldu?"**: en çok hasar veren tür · kalkanın durdurduğu · nokta savunmanın kestiği ·
+belirleyici an ("0:14 Kalkan aşırı yüklendi, 3 Nişancı düştü"). Tekrar izlemede zaman çizgisi işaretleri. Savunan da kendi
+karnesini görür.
+
+### 5.4 Tekrar dene (simülatör)
+
+"Aynı düşmana tekrar dene": son savaşın rakip anlık görüntüsüne karşı sıfır maliyet, sıfır uçuş, sonuç kayıt dışı.
+Klan dostluk savaşı aynı altyapıyla. **Owner kararı K4.**
+
+## 6. Aşamalar (önerilen sıra; her aşama ölçülür)
+
+| Aşama | İçerik | Doğrulama |
+| --- | --- | --- |
+| S0 | Okunabilirlik: kamera, boylar, kalıcı durumlar, karne | 350 px ekran görüntüsü; 5 kişilik "neden kaybettin" sorusu (PT-04) |
+| S1 | Fizik katmanları: yönlü kalkan + zırh + EMP kırımı + nokta savunma; `FIELD_VS` silinir | Karşılık matrisi testi: her kompozisyonun görünür bir karşılığı var |
+| S2 | Zekâ: overkill, taşma, yayılan kontrol, kalkan yüzü, geri çekilme; tempo | İlk temas ≤ 2,5 sn; boş tick oranı < %25 |
+| S3 | Kadro (K2) ve emirler (K3) | Her emrin tek cümlelik testi |
+| S4 | Tek dünya: yetenekler kuşatmada (K1) | Kuşatma altın savaşları yeniden pinlenir, motor `v4.0` |
+| S5 | Simülatör + dostluk savaşı (K4) | Tekrar deneme oranı ölçülür |
+| S6 | Ses, haptik, cila | S22'de 50–60 fps |
+
+Her aşama sonunda motor sürümü artar; eski tekrarlar `replayable: false`.
+
+## 7. Sonra ele alınacak bağlantılı konular (owner: "önce plan, sonra uymayanları planlarız")
+
+Araştırma ağacı düğümleri (rol keskinleştiren teknoloji), kuşatma CoC sayıları, savunma binaları ve kuleler, botların
+savaş zekâsı (gerçek oyuncudan ayırt edilemez kalır), yağma ve kupa dengesi, eğitim savaşı içeriği, sunucu doğrulama maliyeti.
+
+## 8. Owner kararları (2026-12-08)
+
+- K1 **İki aşama, tek kimlik**: meydan → kuşatma kalır; gemiler kuşatmada da aynı yeteneklerle savaşır, kuşatma sayıları tek
+  ölçeğe çekilir (§3.4, aşama S4).
+- K2 **11 gemi kalır, keskinleşir**: çarpanlar silinir; Avcı nokta savunma + arkayı koruma, Mızrakçı delen hat + zırh yok sayar,
+  Muhafız EMP'nin tek vuruşta patlattığı 6-gen takım kubbesi (§4.1).
+- K3 **Kapsül + 2–3 grup emri**: tür grubuna savaş içinde bekleme süreli kısa emirler (Odaklan / Geri çekil / Kanattan dolan);
+  savaş öncesi tür emirleri (§4.3) de gelir.
+- K4 **Son rakibe tekrar dene**: son savaşın rakip anlık görüntüsüne karşı ücretsiz, uçuşsuz, kayıtsız tekrar; klan dostluk
+  savaşı aynı altyapıyla (§5.4, aşama S5).
+
+Açık kalan, sıradaki netleştirme: grup emirlerinin tam listesi ve bekleme süreleri; simülatör hakkı (sınırsız mı, günlük mü);
+S0'dan başlama sırası.
