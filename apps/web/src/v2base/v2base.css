@@ -65,12 +65,13 @@
 .v2-up__hero { display: grid; place-items: center; height: 128px; border-radius: var(--gk-r-md); background: url('/assets/v2base/art/GROUND_FIELD.webp') center / 260px; box-shadow: inset 0 0 0 1px var(--gk-metal-edge), inset 0 -18px 26px var(--gk-metal-shadow); }
 .v2-up__hero img { height: 122px; object-fit: contain; }
 .v2-base__toast {
-  position: absolute;
-  z-index: 4;
+  /* Where every notice comes in, just under the bar and over the corner tools (owner 2026-12-08: "bildirim modelleri
+     gibi ekranın üstünde"; as `Toast`). */
+  position: fixed;
+  z-index: 90;
   left: var(--gk-gutter);
-  right: var(--v2-tools-inset);
-  /* Under the tools in the corner, and the fleet strip. */
-  top: calc(var(--v2-top-h) + 96px + var(--v2-float-h, 4px));
+  right: var(--gk-gutter);
+  top: calc(var(--v2-top-h) + 4px);
   pointer-events: none;
 }
 /* Galaxy under the left thumb, Build under the right; what each side also opens stands over it. */

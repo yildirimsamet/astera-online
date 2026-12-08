@@ -497,10 +497,12 @@ export function V2Shell({ shown, story, onStory, onHands }: {
   const marked = markType ? items.find((i) => i.type === markType) ?? null : null;
   const have = { alloy: settled.econ.resources.ALLOY, crystal: settled.econ.resources.CRYSTAL, deuterium: settled.econ.resources.DEUTERIUM, gem: settled.econ.gems };
   const toastCode = refusal?.code === 'BAD_PLACE' && refusal.params?.reason === 'OVER_LIMIT' ? 'WALL_LIMIT' : refusal?.code;
-  const toast = refusal && toastCode !== undefined && (
-    <div className="v2-base__toast">
+  // On the notices' own layer, over the corner tools, where every notice comes in (owner 2026-12-08).
+  const toast = refusal && toastCode !== undefined && createPortal(
+    <div className="gk v2-base__toast">
       <Banner variant="toast" tone="warn" glyph="warn" title={t(`base2.refuse.${refusalKey(toastCode)}`, { km: refusal.params?.km ?? '', limit: refusal.params?.limit ?? (toastCode === 'WALL_LIMIT' ? limitAt('ENERGY_WALL', hud.km) : '') })} />
-    </div>
+    </div>,
+    document.body,
   );
   const siren = alarm && (
     <div className="v2-base__alarm">
