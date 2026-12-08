@@ -508,3 +508,30 @@ Kanıt: owner'ın telefonu (yan sorma, uzak görünüm) + 350 px çekimler (üs,
 - Owner onayı bekleyen silme: artık kullanılmayan boyalı zemin kodu (`FieldPlates`, `PaintedField`, `DrawnPlates`,
   `platesTexture`, `fieldFade`, `paintFade` — Ground.tsx) ve `GROUND_WILD/MINERAL/FIELD.webp`.
 - Sıradaki: 3B bina katmanı (glb → oyun, boyalı sprite'ların yerine), sonra kayalar 3B (agy), NASA ışığı, gökyüzü.
+
+### 12.4 Defter — owner 2026-12-08 gece ("bir süre yokum, agy sana emanet")
+
+Owner'ın emri: elindeki işleri bitir, sonra **3B üs entegrasyonu**: savaşın filo-filo (meydan) aşaması hariç üs üzerinde
+ekran **döndürülebilmeli** ("boşuna 3B model yaptırmıyoruz"). Yarım kalan / unutulan işleri de unutma. Dönüşte hepsine toplu bakacak.
+
+Bitti (bu gece):
+- 325de03f zemin: iki toz ovası + işaretli plakalar savaş pad'i. Üs zemini için owner'a yeni prompt verildi (ızgarasız, çizgisiz) — **owner'ın görseli bekleniyor**; gelene dek üs zemini de slab-1.
+- 9232fb22 + 7b68a805 gemiler: her tür kendi dokusunun renginde (`HULL_COLOR`), çerçeve aynı renk bir ton açık (sRGB), 1.05 px
+  (eskisinden %25 ince), taraf = küçük mavi/kırmızı üçgen, titanyum metal (beyaz kendinden ışık yok).
+- 7b68a805 meydan: yerleşim şeridi 18 → 27 (alan 46 → 64, genişlik aynı), ilerleme tavanı 10 sn, motor v3.3 (yeni golden);
+  arazi 140 → 165; savaş kamerası 82 → 96 karo. Düşman filo savaş öncesi bize dönük (`lineUpYaw`).
+- Oklar: kodda zaten 3 (`CHEVRONS = 3`, alanın ortasında — owner 12-07 "alanda ortalanmalı"). Owner daha fazla görüyorsa ekran görüntüsü istenecek.
+- Yerel oyun DB (astera_v2_play): johnnylesh +1M alaşım, +1M kristal, +5000 elmas; diğer 8 üssün hangarları gemiyle dolu.
+- agy: 30 binanın hepsi yapıldı (B2b, B2c, B2a2). PASS 4 (kimlik rengi, metal, orta gri, mor cam kristal, detay) B2d olarak
+  başladı; Blender çöktü (command_center sonrası), Blender MCP ile yeniden açıldı, B2d devam ediyor.
+
+Açık (sırayla):
+1. B2d'yi izle; bitince 30 binayı laboratuvarda NASA ışığıyla çek, kontrol et, gerekirse düzeltme turu.
+2. **3B üs entegrasyonu**: glb binalar boyalı sprite'ların yerine (seviye/yapım/yıkım hâlleri, seçme, taşıma), animasyon
+   klipleri (taret yaw/pitch, ateş, rafineri iş döngüsü), NASA ışığı oyunun ana ışığı, **kamera döndürme** (üs + kuşatma;
+   meydan aşaması hariç), dönerken etiketler/işaretler/dokunma doğru kalsın.
+3. Kayalar 3B (agy), gökyüzü.
+4. Z1 kalanları: 12 (lila gövdeler — gemi renkleriyle çözüldü mü kontrol), 13 (meydan can barları gürültüsü), 15 (alt yazı güvenli alanı), 10 (temas hattına kadraj).
+5. Owner onayı bekleyen silme: boyalı zemin kodu (FieldPlates, PaintedField, DrawnPlates, platesTexture, fieldFade, paintFade) ve GROUND_*.webp.
+6. Bilinen kırmızı test (bu işlerden önce de kırmızı): server `v2-siege` "a fought base clears its sky" → TARGET_UNDER_ATTACK 409.
+7. Teslimde tam regresyon (web + rules + server shard'lı).
