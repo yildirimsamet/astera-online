@@ -10,7 +10,7 @@ import { PAINTED_SEEN, type Pose } from './cameraView.js';
 import { CameraRig, type Focus, type Hands } from './CameraRig.js';
 import { KIT_FX, modelNode } from './kitModels.js';
 import { Footprint, HomeGrid, MARK, Reach, WallArrows } from './FlatMarks.js';
-import { EdgeLamps, FieldPlates, GroundPlane, LAYER } from './Ground.js';
+import { EdgeLamps, GroundPlane, LAYER } from './Ground.js';
 import type { Motion } from './machines.js';
 import { SpriteLayer, type SpriteLive } from './SpriteLayer.js';
 import { lookOf, roofOf } from './spriteModel.js';
@@ -99,7 +99,6 @@ export function BaseScene({ items, selected = null, alsoSelected = [], wallArrow
       <hemisphereLight args={['#d3def5', '#9aa0ab', 1.35]} />
       <Sun />
       <Suspense fallback={null}><GroundPlane /></Suspense>
-      <FieldPlates />
       <EdgeLamps />
       {grid !== undefined && <HomeGrid items={items} held={held} shown={grid} />}
       <Suspense fallback={null}>

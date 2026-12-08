@@ -175,6 +175,16 @@ const MEYDANS = BASE_SIDES.map((side) => {
   const a = fieldToWorld(side, 0, 0), b = fieldToWorld(side, MEYDAN.width, MEYDAN.depth);
   return { x0: Math.min(a.x, b.x) - FIELD, x1: Math.max(a.x, b.x) - FIELD, z0: Math.min(a.y, b.y) - FIELD, z1: Math.max(a.y, b.y) - FIELD };
 });
+/** A rectangle on the ground in scene units. */
+export interface Zone { x0: number; x1: number; z0: number; z1: number }
+/**
+ * Where each ground material lies (savaş kalbi §12 Z2): the built ground on the buildable square (the lamps' outline),
+ * a landing deck on each battlefield (whole tiles, so its plates line up with the grid), the planet's surface elsewhere.
+ */
+export function groundZones(): { base: Zone; fields: Zone[] } {
+  const lo = GRID.buildMin - FIELD, hi = GRID.buildMax + 1 - FIELD;
+  return { base: { x0: lo, x1: hi, z0: lo, z1: hi }, fields: MEYDANS.map((m) => ({ ...m })) };
+}
 /** Would a rock this wide, and this tall on screen (it stands toward −x −z), stand on a battlefield? */
 function overMeydan(x: number, z: number, width: number, tall: number): boolean {
   const lift = tall / Math.SQRT2;

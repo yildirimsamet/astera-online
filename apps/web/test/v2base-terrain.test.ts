@@ -3,7 +3,7 @@ import { GRID } from '@astera/rules/base2d';
 import { LAND_PX } from '../src/v2base/spriteArt.generated.js';
 import { BASE_SIDES, MEYDAN, fieldToWorld } from '@astera/rules/siege2d';
 import { tacticalPose, type Pose } from '../src/v2base/cameraView.js';
-import { FIELD_REACH, ROCK_KINDS, TERRAIN_HALF, borderRocks, edgeLamps, isRockKind, mineralsAt, rimFade, rockQuads, rockTint, spriteOf, viewClamp, viewHalf, zoomRange, glide, tagScale } from '../src/v2base/terrain.js';
+import { FIELD_REACH, groundZones, ROCK_KINDS, TERRAIN_HALF, borderRocks, edgeLamps, isRockKind, mineralsAt, rimFade, rockQuads, rockTint, spriteOf, viewClamp, viewHalf, zoomRange, glide, tagScale } from '../src/v2base/terrain.js';
 
 /**
  * v2 STEP 5.4 (notebook 10.8; owner 2026-12-02 "uzay boşluğunda duruyor gibi olmamalı… alanın
@@ -251,6 +251,30 @@ describe('v2 base terrain: the battlefields', () => {
       const mid = fieldToWorld(side, MEYDAN.width / 2, MEYDAN.depth / 2);
       const at = viewClamp(mid.x - FIELD, mid.y - FIELD, half, FIELD_REACH);
       expect(Math.hypot(at.x - (mid.x - FIELD), at.z - (mid.y - FIELD)), side).toBeLessThan(1e-6);
+    }
+  });
+});
+
+/** Savaş kalbi §12 Z2: the ground is three real materials laid by zone, so it reads from any camera angle. */
+describe('v2 ground zones', () => {
+  it('the built ground is the buildable square, the lamps on its outline', () => {
+    const { base } = groundZones();
+    const lamps = edgeLamps();
+    expect(Math.min(...lamps.map((l) => l.z))).toBe(base.z0);
+    expect(Math.max(...lamps.map((l) => l.x))).toBe(base.x1);
+    expect(base.x1 - base.x0).toBe(GRID.buildMax + 1 - GRID.buildMin);
+  });
+
+  it('each side\'s landing deck covers its battlefield exactly, plates on whole tiles, clear of the base', () => {
+    const { base, fields } = groundZones();
+    expect(fields).toHaveLength(4);
+    for (const [i, side] of BASE_SIDES.entries()) {
+      const f = fields[i]!;
+      const a = fieldToWorld(side, 0, 0), b = fieldToWorld(side, MEYDAN.width, MEYDAN.depth);
+      expect(f).toEqual({ x0: Math.min(a.x, b.x) - FIELD, x1: Math.max(a.x, b.x) - FIELD, z0: Math.min(a.y, b.y) - FIELD, z1: Math.max(a.y, b.y) - FIELD });
+      for (const v of [f.x0, f.x1, f.z0, f.z1]) expect(Number.isInteger(v)).toBe(true);
+      const apart = f.x0 >= base.x1 || f.x1 <= base.x0 || f.z0 >= base.z1 || f.z1 <= base.z0;
+      expect(apart, side).toBe(true);
     }
   });
 });
