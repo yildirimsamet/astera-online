@@ -620,3 +620,10 @@ h / (2·zoom·tan20°). Eğim 8°–90°; yakında göz yüksekliği ≥ 6 karo 
 Zemin rengi (BASE_GRADE) eğime değil, üs/meydan pozuna bağlı. Zemin ufka kadar uzar, gökyüzü kara (NASA ay fotoğrafı).
 Sıra: cameraView matematiği + testler → gestures eğme + testler → CameraRig → terrain clamp/zoom → fieldFrame (projeksiyonla
 sığdırma) → useBattleTouch (atHeight göze göre) → SiegeLayer sarsıntı → zemin/ufuk → ekran görüntüsüyle kendim test.
+
+Durum (2026-12-09): **bitti.** 49873486 perspektif kamera (cameraView, gestures, CameraRig, terrain, fieldFrame, dokunuş
+görüş hattı `sightOf`, sarsıntı, zemin ufka `GROUND_HALF` 3000), e51c8c84 ufkun üstünde yıldızlar (900 nokta, havasız ay).
+Kendi testim (Playwright, 350×760, gerçek dokunuş CDP): iki parmak yukarı → 8°'ye iner, aşağı → 90° tepeden; çevirme ve
+sıkıştırma çalışır, kamera hiç yatmaz; sağ tuş masaüstünde döndürür/eğer; meydan kadrajı ve kuşatma çalışır. v2 testleri
+1784/1784 yeşil, typecheck/lint temiz. Açık: alçak açıda boyalı LAND kayaları düz kart gibi → B2g 3D kayaları gelince
+gider; pusula (tek dokunuşla düzelt) öneri olarak bekliyor.
