@@ -16,6 +16,8 @@ import { de } from '../src/i18n/locales/de/index.js';
  */
 const THIRD_PERSON = new Set<string>([
   'academy.steps.thorn',
+  // "Sie fliegt …": the cargo rocket (die Frachtrakete), English "It flies with every raid".
+  'base2.info.notes.padCarries',
   'clan.aid.noRecipientHint',
   'clan.members.removeConfirmBody',
   'clan.members.transferConfirmBody',
