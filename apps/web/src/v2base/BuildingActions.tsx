@@ -43,7 +43,8 @@ export function BuildingActions({ card, now, held, gems, open, row, onAction }: 
       : built && card.next === null && card.upgrading === null ? t('base2.card.maxed')
         : card.kind === 'WALL' && card.row === undefined && card.gate ? t('base2.card.gateNote', { used: card.gate.used, limit: card.gate.limit }) : undefined;
   return (
-    <ActionRow title={title} {...(note === undefined ? {} : { note })}
+    // One building's name and level stand over it (NameTagMark, owner 2026-12-09 S1); a wall line's count heads the row.
+    <ActionRow title={title} quiet={!card.row} {...(note === undefined ? {} : { note })}
       {...(card.upgrading ? { timer: { remaining: card.upgrading.endsAt - now, total: card.upgrading.totalMs, text: countdown(timeLeft(card.upgrading.endsAt - now)) } } : {})}>
       {actionsOf(card, { open: open !== undefined, row }).map((id) => {
         const press = () => { onAction(id); };

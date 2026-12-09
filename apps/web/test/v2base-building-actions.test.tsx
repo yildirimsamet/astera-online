@@ -37,6 +37,19 @@ function walled(gates: readonly string[] = []): BaseDoc {
 
 describe('BuildingActions gate tile (G1)', () => {
   /** Owner 2026-12-04 (L7): the collect key shows what it brings in and asks for it on a press. */
+  /** Owner 2026-12-09 S1: one chosen building's name and level stand over it (NameTag); a wall line's count still heads the row. */
+  it('does not draw a single building\'s name in the row, and draws a wall line\'s', () => {
+    const later = T0 + 10 * 60_000;
+    const card = cardOf(settleDoc(starterBase(T0), later), 'ref1', later)!;
+    render(<BuildingActions card={card} now={later} held={HELD} gems={0} row={false} onAction={() => undefined} />);
+    expect(document.querySelector('.gk-acts__title')).toBeNull();
+    cleanup();
+    const doc = walled();
+    const line = { ...cardOf(doc, 'w1', T0)!, row: ['w1', 'w2'] };
+    render(<BuildingActions card={line} now={T0} held={HELD} gems={0} row onAction={() => undefined} />);
+    expect(document.querySelector('.gk-acts__title')).not.toBeNull();
+  });
+
   it('a collector holding a little shows a Collect key with the amount', () => {
     const onAction = vi.fn();
     const later = T0 + 10 * 60_000;

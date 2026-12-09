@@ -12,8 +12,10 @@ import type { CssVars } from './style.js';
  * (a running clock, or why it waits), and a row of square tiles, each a picture and a word. Nothing else: what a
  * tile means in numbers is behind it.
  */
-export function ActionRow({ title, note, timer, children }: {
+export function ActionRow({ title, note, timer, quiet = false, children }: {
   title: string;
+  /** The name is said, not drawn: something else stands over the thing with it (owner 2026-12-09 S1). */
+  quiet?: boolean;
   note?: ReactNode;
   timer?: { remaining: number; total: number; text: string };
   children: ReactNode;
@@ -22,7 +24,7 @@ export function ActionRow({ title, note, timer, children }: {
   const fill: CssVars = { '--done': `${String(done)}%` };
   return (
     <section aria-label={title} className="gk-acts gk-skin">
-      <p className="gk-acts__title gk-display">{title}</p>
+      {!quiet && <p className="gk-acts__title gk-display">{title}</p>}
       {timer && (
         <div className="gk-acts__clock">
           <span role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={done} className="gk-acts__bar" style={fill} />

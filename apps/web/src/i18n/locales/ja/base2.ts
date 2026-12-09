@@ -71,6 +71,9 @@ export const base2 = {
     gateOff: "壁にする",
     gateNote: "ゲート {{used}}/{{limit}}：味方艦隊は通過でき、敵は破壊が必要",
     level: "レベル{{level}}",
+    /** Under the name over a chosen building (owner 2026-12-09 S1, CoC: "11. Seviye"). */
+    tagLevel: "レベル{{level}}",
+    tagCount: "{{name}} ({{used}}/{{cap}})",
     upgrade: "強化",
     payAlloy: "合金で",
     payCrystal: "クリスタルで",

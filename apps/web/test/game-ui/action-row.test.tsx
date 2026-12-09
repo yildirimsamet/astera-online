@@ -13,6 +13,13 @@ describe('the action row', () => {
     expect(screen.getByRole('button', { name: 'Bilgi' })).toBeInTheDocument();
   });
 
+  /** Owner 2026-12-09 S1: the chosen building's name stands over it; the row under it does not say it twice. */
+  it('a quiet row keeps its name for the ear but does not draw it', () => {
+    render(<ActionRow title="Tershane (5. seviye)" quiet><ActionTile glyph="help" label="Bilgi" onPress={() => undefined} /></ActionRow>);
+    expect(screen.getByRole('region', { name: 'Tershane (5. seviye)' })).toBeInTheDocument();
+    expect(screen.queryByText('Tershane (5. seviye)')).toBeNull();
+  });
+
   it('a running job shows its clock under the name', () => {
     render(<ActionRow title="Tabya" timer={{ remaining: 5000, total: 10000, text: '5 sn' }}>{null}</ActionRow>);
     const bar = screen.getByRole('progressbar');

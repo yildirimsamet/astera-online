@@ -71,6 +71,9 @@ export const base2 = {
     gateOff: "Sur yap",
     gateNote: "Kapı {{used}}/{{limit}}: filon buradan çıkar, düşman kırmak zorunda",
     level: "Seviye {{level}}",
+    /** Under the name over a chosen building (owner 2026-12-09 S1, CoC: "11. Seviye"). */
+    tagLevel: "{{level}}. Seviye",
+    tagCount: "{{name}} ({{used}}/{{cap}})",
     upgrade: "Yükselt",
     payAlloy: "Alaşımla",
     payCrystal: "Kristalle",

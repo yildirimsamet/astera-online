@@ -71,6 +71,9 @@ export const base2 = {
     gateOff: "Hacer muro",
     gateNote: "Puertas {{used}}/{{limit}}: tu flota sale por aquí, el enemigo debe romperla",
     level: "Nivel {{level}}",
+    /** Under the name over a chosen building (owner 2026-12-09 S1, CoC: "11. Seviye"). */
+    tagLevel: "Nivel {{level}}",
+    tagCount: "{{name}} ({{used}}/{{cap}})",
     upgrade: "Mejorar",
     payAlloy: "Con aleación",
     payCrystal: "Con cristal",

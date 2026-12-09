@@ -20,6 +20,8 @@ import type { ActionId } from './actionModel.js';
 import { beginCarry, carriedAt, carriedDoc, carryCommand, carryFits, carryTo, type Carry } from './carry.js';
 import { costOf } from './cost.js';
 import { PlaceMarks } from './PlaceMarks.js';
+import { NameTagMark } from './NameTagMark.js';
+import { nameTagOf } from './nameTag.js';
 import { UpgradeSheet } from './UpgradeSheet.js';
 import { ShopSheet } from './ShopSheet.js';
 import { ArmySheet, type ArmyTab } from './ArmySheet.js';
@@ -528,6 +530,8 @@ export function V2Shell({ shown, story, onStory, onHands }: {
         {parked.length > 0 && <Suspense fallback={null}><ParkedFleet parked={parked} /></Suspense>}
         <Suspense fallback={null}><PadRocket pad={pad} home={home} /></Suspense>
         {placing && held[0] && <PlaceMarks item={held[0]} fits={ghost?.fits ?? false} onConfirm={confirm} onCancel={() => { setPlacing(null); }} />}
+        {/* The chosen building's name and level stand over it, CoC's way (owner 2026-12-09 S1); a wall line keeps its row title. */}
+        {selected && card && !card.row && !carry && !wallDrag && <NameTagMark item={selected} name={t(`base2.items.${itemKey(selected.type)}`)} tag={nameTagOf(selected, settled, now)} />}
         {!ghost && !draft && <Suspense fallback={null}><MachineLayer raised={raised} cleared={cleared} machines={machines} marks={marks} items={items} now={now} onCollect={collect} chosen={selected?.id} /></Suspense>}
       </BaseScene>
       <ArrivalCurtain />

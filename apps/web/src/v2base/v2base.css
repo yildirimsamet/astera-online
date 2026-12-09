@@ -160,3 +160,23 @@ body:has(.v2-under[data-covered='base']) [data-toast-host] {
 .v2-galaxy__raid { position: absolute; left: var(--gk-gutter); top: calc(var(--v2-top-h) + 8px); }
 /* The galaxy's own names (drei's, at 10) never cross what is pressed or read. */
 .v2-galaxy .v2-base__left, .v2-galaxy .v2-base__right, .v2-galaxy__card, .v2-galaxy__raid, .v2-galaxy .v2-base__alarm, .v2-galaxy .v2-base__toast { z-index: 12; }
+
+/* THE NAME OVER A CHOSEN BUILDING (owner 2026-12-09 S1, CoC's tag): white name with a hard dark outline, the level
+   under it in the accent; it floats above the roof and never takes a touch. No plate, no glow. */
+.v2-nametag {
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  transform: translate(-50%, calc(-100% - 26px));
+  white-space: nowrap;
+  pointer-events: none;
+}
+.v2-nametag__name,
+.v2-nametag__level {
+  margin: 0;
+  line-height: 1.05;
+  text-shadow: -1px -1px 0 var(--gk-deck-ink), 1px -1px 0 var(--gk-deck-ink), -1px 1px 0 var(--gk-deck-ink), 1px 1px 0 var(--gk-deck-ink), 0 2px 0 var(--gk-deck-ink);
+}
+.v2-nametag__name { font-size: var(--gk-t-title); color: var(--gk-ink); }
+.v2-nametag__level { font-size: var(--gk-t-body); color: var(--gk-gold); }
+

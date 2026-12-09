@@ -750,3 +750,7 @@ Durum:
 - S2 bitti (bu commit): kuyruk satırı (`TrainQueue`) artık hep duruyor: kesik çizgili, bir kart boyu (98 px), boşken
   `data-empty`; ilk emir onu dolduruyor, altındaki gemiler kaymıyor. Kapsül kuyruğu da aynı. "Kuyruk boş: bir gemiye
   dokun" satırı artık çerçevenin içinde (yalnız hiç gemi yokken).
+- S1 bitti (bu commit): seçili binanın çatısı üstünde CoC etiketi (`NameTagMark`): beyaz ad + koyu kontur, altında altın
+  "3. Seviye"; Filo Hangarı adın yanında hangar yerini "(55/90)", Kapsül Lab kapsül yuvalarını gösterir (`nameTagOf`,
+  Ordu ekranının sayıları). Alttaki eylem satırı tek binada adı artık yazmıyor (`ActionRow quiet`, ekran okuyucu söyler);
+  sur hattı başlığı kalıyor. Taşırken etiket gizli.
