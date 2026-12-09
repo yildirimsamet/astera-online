@@ -10,9 +10,11 @@ import { DROP_FROM, MOST, type FleetHandle } from './Fleet.js';
 import { Banking, bakeHull, hullMatrix, smoothNormals } from './hullModel.js';
 import { KIT_SHIPS } from './kitModels.js';
 import { SHIP_H } from './siegeFx.js';
-import { HULL_METAL, MARK_PX, OUTLINE_PX, TEAM_MARK, bobOf, flashOf, hullTint, markHeight, outlineOf, shipLook } from './shipLook.js';
+import { HULL_METAL, MARK_PX, OUTLINE_PX, TEAM_MARK, bobOf, cloakMaterial, cloakTint, flashOf, hullTint, markHeight, outlineOf, shipLook } from './shipLook.js';
 import { meshopt } from './useKitMesh.js';
 
+/** A hull drawn too small to see (its slot kept, nothing shown). */
+const HIDDEN = new THREE.Matrix4().makeScale(0, 0, 0);
 /**
  * THE SHIPS AS THE GALAXY DRAWS THEM (S1, owner 2026-12-04; 2026-12-05: "galakside havada giderken göründükleri gibi
  * kaliteli ve agresif"): each hull its full 3D model, one instanced draw per hull and one for its border in its own colour, lit by the
@@ -126,7 +128,7 @@ const MARK_FRAGMENT = /* glsl */`
     gl_FragColor = vec4(mix(vec3(0.02, 0.03, 0.05), vInk, core), outer);
   }`;
 
-interface Hull { body: THREE.InstancedMesh; rim: THREE.InstancedMesh }
+interface Hull { body: THREE.InstancedMesh; rim: THREE.InstancedMesh; cloak: THREE.InstancedMesh }
 /** The marks are one draw for every ship. */
 const MARK_ORDER = ORDER + 0.5;
 
@@ -157,6 +159,8 @@ export function Hulls({ ref, lift = SHIP_H, scale = 1, largest = Infinity, neare
       vertexShader: OUTLINE_VERTEX, fragmentShader: OUTLINE_FRAGMENT, uniforms: { uScreen: { value: screen }, uPx: px, uNearer: { value: nearer } },
       transparent: true, depthWrite: true, side: THREE.BackSide, toneMapped: false,
     });
+    const cloakTime = { value: 0 };
+    const cloak = cloakMaterial(cloakTime);
     const markMaterial = new THREE.ShaderMaterial({
       vertexShader: MARK_VERTEX, fragmentShader: MARK_FRAGMENT, uniforms: { uScreen: { value: screen }, uPx: markPx },
       transparent: true, depthWrite: false, depthTest: false, toneMapped: false,
@@ -170,7 +174,7 @@ export function Hulls({ ref, lift = SHIP_H, scale = 1, largest = Infinity, neare
     marks.raycast = () => undefined;
     marks.visible = flying;
     root.add(marks);
-    owned.push(rimMaterial, markMaterial, marks.geometry);
+    owned.push(rimMaterial, markMaterial, cloak, marks.geometry);
     const pmrem = new THREE.PMREMGenerator(gl);
     const cube = spaceSkyCube();
     const sky = pmrem.fromCubemap(cube).texture;
@@ -214,10 +218,10 @@ export function Hulls({ ref, lift = SHIP_H, scale = 1, largest = Infinity, neare
         root.add(mesh);
         return mesh;
       };
-      hulls.set(ship, { rim: make(rimMaterial, ORDER - 0.1), body: make(skin, ORDER) });
+      hulls.set(ship, { rim: make(rimMaterial, ORDER - 0.1), body: make(skin, ORDER), cloak: make(cloak, ORDER + 0.1) });
       owned.push(geometry, skin);
     });
-    return { root, hulls, owned, screen, px, markPx, marks };
+    return { root, hulls, owned, screen, px, markPx, marks, cloakTime };
   }, [gltfs, gl, flying, nearer]);
   useLayoutEffect(() => {
     built.screen.set(size.width * dpr, size.height * dpr);
@@ -232,6 +236,7 @@ export function Hulls({ ref, lift = SHIP_H, scale = 1, largest = Infinity, neare
     draw: (units, headings, seconds) => {
       const dt = Number.isNaN(state.last) ? 0 : Math.max(0, Math.min(0.25, seconds - state.last));
       state.last = seconds;
+      built.cloakTime.value = seconds;
       state.counts.clear();
       let marked = 0;
       const alive = new Set<number>();
@@ -250,13 +255,14 @@ export function Hulls({ ref, lift = SHIP_H, scale = 1, largest = Infinity, neare
         if (before !== undefined && u.health < before - 1e-6) state.hitAt.set(u.idx, seconds);
         state.health.set(u.idx, u.health);
         const flash = flashOf(seconds - (state.hitAt.get(u.idx) ?? -1));
-        hull.body.setMatrixAt(i, state.matrix);
-        hull.rim.setMatrixAt(i, state.matrix);
+        // In stealth only the cloak's shimmering edges are drawn (shipLook `cloakMaterial`), with no border and no mark.
+        hull.cloak.setMatrixAt(i, u.faded ? state.matrix : HIDDEN);
+        hull.cloak.setColorAt(i, cloakTint(u.team));
+        hull.body.setMatrixAt(i, u.faded ? HIDDEN : state.matrix);
+        hull.rim.setMatrixAt(i, u.faded ? HIDDEN : state.matrix);
         hull.body.setColorAt(i, hullTint(u.team, flash));
-        hull.rim.setColorAt(i, outlineOf(u.ship, u.team, u.faded, seconds));
-        // In stealth only the border shows, beating; the hull itself is drawn too small to see, and carries no mark.
-        if (u.faded) hull.body.setMatrixAt(i, state.matrix.makeScale(0, 0, 0));
-        else if (flying && marked < built.marks.instanceMatrix.count) {
+        hull.rim.setColorAt(i, outlineOf(u.ship));
+        if (!u.faded && flying && marked < built.marks.instanceMatrix.count) {
           built.marks.setMatrixAt(marked, state.mark.makeTranslation(u.x - HALF, markHeight(height, u.ship), u.y - HALF));
           built.marks.setColorAt(marked, state.tone[u.team]);
           marked++;
@@ -269,7 +275,7 @@ export function Hulls({ ref, lift = SHIP_H, scale = 1, largest = Infinity, neare
       for (const idx of state.health.keys()) if (!alive.has(idx)) { state.health.delete(idx); state.hitAt.delete(idx); }
       for (const [ship, hull] of built.hulls) {
         const n = state.counts.get(ship) ?? 0;
-        for (const mesh of [hull.body, hull.rim]) {
+        for (const mesh of [hull.body, hull.rim, hull.cloak]) {
           mesh.count = n;
           mesh.visible = n > 0;
           mesh.instanceMatrix.needsUpdate = true;

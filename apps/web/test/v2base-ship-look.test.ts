@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { SHIP_SIZE, SHIP_TYPES, type ShipType } from '@astera/rules/base2d';
 import { createSiege, deployShip, type SiegeUnit } from '@astera/rules/siege2d';
-import { AT_WALL, HIGH, HULL_COLOR, HULL_METAL, LOW, MARK_PX, OUTLINE_PX, TEAM_MARK, TRANSIT_LIFT, alongHull, barShown, bobOf, cruiseHeight, easeHeight, flashOf, groundShadow, hullTint, inTransit, layerOf, markHeight, outlineOf, shipLook } from '../src/v2base/shipLook.js';
+import { AT_WALL, HIGH, HULL_COLOR, HULL_METAL, LOW, MARK_PX, OUTLINE_PX, TEAM_MARK, TRANSIT_LIFT, alongHull, barShown, bobOf, cloakMaterial, cloakTint, cruiseHeight, easeHeight, flashOf, groundShadow, hullTint, inTransit, layerOf, markHeight, outlineOf, shipLook } from '../src/v2base/shipLook.js';
 
 /**
  * A BATTLE YOU CAN READ (owner 2026-12-05). One place for how big a ship looks, how high it flies, where its nose
@@ -133,14 +133,12 @@ describe('v2 ships: type by its own colour, team by a mark, a border in the hull
   it('each hull wears the colour of its own texture, and its border is that colour a tone lighter', () => {
     for (const ship of SHIP_TYPES) {
       const own = new THREE.Color(HULL_COLOR[ship]);
-      const border = outlineOf(ship, 'ATTACK', false, 3);
+      const border = outlineOf(ship);
       const a = own.getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace), b = border.getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace);
       expect(b.l).toBeGreaterThan(a.l + 0.08);
       expect(b.l).toBeLessThan(a.l + 0.3);
       // The same colour: the same hue (a grey hull keeps a grey border).
       if (a.s > 0.15) expect(Math.min(Math.abs(a.h - b.h), 1 - Math.abs(a.h - b.h))).toBeLessThan(0.02);
-      // Whose ship is said by the mark, not the border.
-      expect(outlineOf(ship, 'DEFENSE', false, 3).getHex()).toBe(border.getHex());
     }
     // From the textures (owner: "texture'ı kırmızı olan geminin rengi kırmızı"): red Pike, purple Paladin, green Talon, orange Viper.
     const hue = (ship: ShipType) => new THREE.Color(HULL_COLOR[ship]).getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace).h * 360;
@@ -162,11 +160,26 @@ describe('v2 ships: type by its own colour, team by a mark, a border in the hull
     expect(OUTLINE_PX).toBeCloseTo(0.7, 5);
   });
 
-  it('a ship in stealth is only a beating border in its side\'s colour', () => {
-    const own = outlineOf('SWARM', 'ATTACK', true, 0.1), foe = outlineOf('SWARM', 'DEFENSE', true, 0.1);
+  /**
+   * Owner 2026-12-09 (M2): "Görünmez gemilerin effecti saçma olmuş. Yarıktaki görünmezlik effectini incele benzer uygun
+   * bir şekilde yap." The Yarık's cloak: the hull bends the light, only its grazing edges shimmer, a wave running
+   * through them; added light, never a solid shape. Here in its side's colour, so whose it is still reads.
+   */
+  it('a ship in stealth is the Yarık\'s cloak: only its grazing edges shimmer, added light, in its side\'s colour', () => {
+    const cloak = cloakMaterial();
+    expect(cloak.blending).toBe(THREE.AdditiveBlending);
+    expect(cloak.transparent).toBe(true);
+    expect(cloak.depthWrite).toBe(false);
+    expect(cloak.toneMapped).toBe(false);
+    expect(cloak.vertexShader).toContain('instanceMatrix');
+    expect(cloak.vertexShader).toContain('instanceColor');
+    // The edge term (1 − |n·v|)³ and a wave running through it, as the Yarık's.
+    expect(cloak.fragmentShader).toMatch(/pow\(clamp\(1\.0 - abs\(dot\(/);
+    expect(cloak.fragmentShader).toContain('uTime');
+    expect(cloak.uniforms.uTime).toBeDefined();
+    const own = cloakTint('ATTACK'), foe = cloakTint('DEFENSE');
     expect(own.b).toBeGreaterThan(own.r);
     expect(foe.r).toBeGreaterThan(foe.b);
-    expect(outlineOf('SWARM', 'ATTACK', true, 0.1).getHex()).not.toBe(outlineOf('SWARM', 'ATTACK', true, 0.4).getHex());
   });
 
   it('each side has a mark of its own colour, small, just over the hull', () => {

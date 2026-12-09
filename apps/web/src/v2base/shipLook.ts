@@ -67,10 +67,55 @@ export const HULL_COLOR = {
 } as const satisfies Record<ShipType, string>;
 /** The border round a ship, CSS pixels (owner 2026-12-08: a quarter thinner than 1.4, then a device pixel thinner). */
 export const OUTLINE_PX = 0.7;
-/** The border round a ship: its own colour a tone lighter, either side; in stealth only the border shows, beating in its side's colour. */
-export function outlineOf(ship: ShipType, team: Side, faded: boolean, seconds: number): THREE.Color {
-  if (faded) return new THREE.Color(TEAM_MARK[team]).multiplyScalar(0.55 + 0.35 * Math.sin(seconds * 6));
+/** The border round a ship: its own colour a tone lighter, either side (whose it is, the mark says). */
+export function outlineOf(ship: ShipType): THREE.Color {
   // A tone as the eye sees it: in sRGB, not in the renderer's linear working space.
   const own = new THREE.Color(HULL_COLOR[ship]).getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace);
   return new THREE.Color().setHSL(own.h, own.s, Math.min(0.85, own.l + 0.14), THREE.SRGBColorSpace);
+}
+
+/**
+ * A SHIP IN STEALTH (owner 2026-12-09 M2: "Yarıktaki görünmezlik effectini incele benzer uygun bir şekilde yap").
+ * VFX brief: the hull bends the light round it, so it is gone but for the edges the light grazes, which shimmer as a
+ * wave runs through them; the asset is the Yarık's own cloak (src/arena/render/ships.ts, `cloakMaterial`); it says
+ * "a ship is here and cannot be aimed at" where a solid beating shape read as a red or blue toy.
+ */
+export const cloakTint = (team: Side): THREE.Color => new THREE.Color(TEAM_MARK[team]);
+/** `time`: seconds, shared with whoever draws it, so the wave runs. */
+export function cloakMaterial(time: { value: number } = { value: 0 }): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
+    uniforms: { uTime: time },
+    vertexShader: /* glsl */`
+      varying vec3 vN;
+      varying vec3 vV;
+      varying vec3 vTint;
+      void main() {
+        vec4 local = vec4(position, 1.0);
+        vec3 n = normal;
+        #ifdef USE_INSTANCING
+          local = instanceMatrix * local;
+          n = mat3(instanceMatrix) * n;
+        #endif
+        #ifdef USE_INSTANCING_COLOR
+          vTint = instanceColor;
+        #else
+          vTint = vec3(1.0);
+        #endif
+        vec4 mv = modelViewMatrix * local;
+        vN = normalize(normalMatrix * n);
+        vV = normalize(-mv.xyz);
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: /* glsl */`
+      uniform float uTime;
+      varying vec3 vN;
+      varying vec3 vV;
+      varying vec3 vTint;
+      void main() {
+        float edge = pow(clamp(1.0 - abs(dot(normalize(vN), normalize(vV))), 0.0, 1.0), 3.0);
+        float wave = 0.6 + 0.4 * sin(uTime * 9.0 + gl_FragCoord.y * 0.05);
+        gl_FragColor = vec4(vTint * edge * wave * 0.8, 1.0);
+      }`,
+  });
 }

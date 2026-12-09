@@ -670,3 +670,7 @@ Durum: (her madde bitince buraya commit'iyle yazılır)
 - M1 bitti (bu commit): hazırlıkta rakip Kalkanların yem alanları (her biri altıgen disk) üst üste binip kırmızı leke
   oluyordu → hazırlıkta yalnız benim Kalkanlarımın alanı; rakibinkinde yalnız duvar ön yüzü. Alan dolgusu 0.16→0.08, kenar
   0.6→0.45 (yan yana iki Kalkan tek parlak leke olmasın). Savaşta zaten yalnız seçili Kalkan (§10.4-4).
+- M2 bitti (bu commit): gizlilikteki gemi önce gövdesiz, dolu, yanıp sönen kırmızı/mavi bir silüetti (arka yüz kenarı
+  gövde olmadan tüm şekli dolduruyordu). Artık Yarık'ın gizlenmesi (arena `cloakMaterial`): gövde yalnız ışığın sıyırdığı
+  kenarlarda, içinden dalga geçen ince bir parıltı; toplamalı ışık, taraf renginde; kenar çizgisi, takım işareti, gölge ve
+  motor alevi yok. `outlineOf` artık yalnız gemi türünü alır.

@@ -61,6 +61,11 @@ describe('v2 battle effects', () => {
     expect(motes.some((m) => m.ground && m.art === 'DUST' && m.delay > 0.3)).toBe(true);
   });
 
+  it('a ship in stealth burns no flames: its engines would give it away (owner 2026-12-09 M2, as the Yarık\'s cloak)', () => {
+    expect(jetsOf({ idx: 0, ship: 'ASSASSIN', x: 10, y: 10, faded: true }, 0, 3, 1)).toEqual([]);
+    expect(jetsOf({ idx: 0, ship: 'ASSASSIN', x: 10, y: 10, faded: false }, 0, 3, 1).length).toBeGreaterThan(0);
+  });
+
   it('its engines burn behind it: longer the faster it goes, never still (H6)', () => {
     const still = jetsOf({ idx: 0, ship: 'SWARM', x: 10, y: 10 }, 0, 0, 1);
     const fast = jetsOf({ idx: 0, ship: 'SWARM', x: 10, y: 10 }, 0, 3, 1);

@@ -18,7 +18,7 @@ import { HULL_LIGHT } from './flightVisual.js';
 const FOCUS_LIFT = 0.12;
 
 const BY_HULL: ReadonlyMap<HullId, string> = new Map(
-  Object.entries(KIT_SHIPS).map(([ship, hull]) => [hull, `#${outlineOf(ship as keyof typeof KIT_SHIPS, 'ATTACK', false, 0).getHexString()}`]),
+  Object.entries(KIT_SHIPS).map(([ship, hull]) => [hull, `#${outlineOf(ship as keyof typeof KIT_SHIPS).getHexString()}`]),
 );
 
 /** A v2 ship's border is its battle border; any other hull's is its glow a tone lighter. */

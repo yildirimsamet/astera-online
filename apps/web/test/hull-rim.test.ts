@@ -51,8 +51,8 @@ describe('the hull rim', () => {
   });
 
   it('a v2 ship\'s border is its own colour a tone lighter, the same as in a battle; any other hull its glow a tone lighter', () => {
-    expect(hullBorderColour('CITADEL')).toBe(`#${outlineOf('SHIELD', 'ATTACK', false, 0).getHexString()}`);
-    expect(hullBorderColour('DART')).toBe(`#${outlineOf('SWARM', 'ATTACK', false, 0).getHexString()}`);
+    expect(hullBorderColour('CITADEL')).toBe(`#${outlineOf('SHIELD').getHexString()}`);
+    expect(hullBorderColour('DART')).toBe(`#${outlineOf('SWARM').getHexString()}`);
     const glow = new THREE.Color(HULL_LIGHT.TEMPEST.glow).getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace);
     const border = new THREE.Color(hullBorderColour('TEMPEST')).getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace);
     expect(border.l).toBeGreaterThan(glow.l);

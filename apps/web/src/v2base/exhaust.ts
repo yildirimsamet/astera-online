@@ -38,8 +38,9 @@ export function forwardPace(dx: number, dy: number, yaw: number, seconds: number
   return Math.max(0, (dx * Math.sin(yaw) + dy * Math.cos(yaw)) / seconds);
 }
 
-/** A ship's flames: `yaw` as `Headings` gives it, `pace` in tiles a second. */
-export function jetsOf(u: { idx: number; ship: ShipType; x: number; y: number; h?: number; team?: 'ATTACK' | 'DEFENSE' }, yaw: number, pace: number, seconds: number): Jet[] {
+/** A ship's flames: `yaw` as `Headings` gives it, `pace` in tiles a second; none in stealth (owner 2026-12-09 M2). */
+export function jetsOf(u: { idx: number; ship: ShipType; x: number; y: number; h?: number; team?: 'ATTACK' | 'DEFENSE'; faded?: boolean }, yaw: number, pace: number, seconds: number): Jet[] {
+  if (u.faded) return [];
   const n = NOZZLES[u.ship];
   const size = shipLook(u.ship);
   const fx = Math.sin(yaw), fy = Math.cos(yaw);
