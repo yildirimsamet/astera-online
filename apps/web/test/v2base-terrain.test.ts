@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { GRID } from '@astera/rules/base2d';
-import { LAND_PX } from '../src/v2base/spriteArt.generated.js';
+import { LAND_MODELS } from '../src/v2base/landModels.generated.js';
 import { BASE_SIDES, MEYDAN, fieldToWorld } from '@astera/rules/siege2d';
 import { ISO, MIN_PITCH, eyeOf, screenOf, tacticalPose, type View } from '../src/v2base/cameraView.js';
-import { FIELD_REACH, groundZones, ROCK_KINDS, TERRAIN_HALF, borderRocks, edgeLamps, isRockKind, mineralsAt, rimFade, rockQuads, rockTint, spriteOf, viewClamp, zoomRange, glide, tagScale, GROUND_HALF, CAMERA_FAR, skyStars } from '../src/v2base/terrain.js';
+import { FIELD_REACH, groundZones, ROCK_KINDS, TERRAIN_HALF, borderRocks, edgeLamps, mineralsAt, nearFade, rimFade, rockPiece, rockTint, viewClamp, zoomRange, glide, tagScale, GROUND_HALF, CAMERA_FAR, skyStars } from '../src/v2base/terrain.js';
 
 /**
  * v2 STEP 5.4 (notebook 10.8; owner 2026-12-02 "uzay boşluğunda duruyor gibi olmamalı… alanın
@@ -90,27 +90,54 @@ describe('v2 base terrain: the land round the field', () => {
     for (const r of crystals) expect(rockTint(r)).toEqual([1, 1, 1]);
   });
 
-  it('every picture is inside the painted atlas', () => {
-    const [w, h] = LAND_PX;
-    for (const kind of Object.keys(ROCK_KINDS).filter(isRockKind)) for (let art = 0; art < ROCK_KINDS[kind].art.length; art++) {
-      const [x, y, pw, ph] = spriteOf({ kind, art });
-      expect(x >= 0 && y >= 0 && x + pw <= w && y + ph <= h, `${kind} ${String(art)}`).toBe(true);
+  it('every rock is one of agy\'s 3D pieces of its kind (owner 2026-12-09: a turning eye sees round it), turned its own way', () => {
+    for (const kind of Object.keys(ROCK_KINDS)) expect(LAND_MODELS[kind as keyof typeof LAND_MODELS].length, kind).toBeGreaterThan(0);
+    const turns = new Set<number>();
+    for (const r of rocks) {
+      const piece = rockPiece(r);
+      expect(piece.node.startsWith(r.kind.toLowerCase()), `${r.kind} ${piece.node}`).toBe(true);
+      // Scaled whole: its widest footprint is the rock's width, its height in proportion.
+      expect(piece.scale * piece.half * 2).toBeCloseTo(r.width, 9);
+      expect(piece.tall).toBeCloseTo(piece.top * piece.scale, 9);
+      expect(r.yaw).toBeGreaterThanOrEqual(0);
+      expect(r.yaw).toBeLessThan(2 * Math.PI);
+      turns.add(Math.round(r.yaw * 10));
+    }
+    expect(turns.size).toBeGreaterThan(40);
+    // Every piece of every kind is used somewhere.
+    const used = new Set(rocks.map((r) => rockPiece(r).node));
+    for (const pieces of Object.values(LAND_MODELS)) for (const p of pieces) expect(used.has(p.node), p.node).toBe(true);
+  });
+
+  it('stands off the field and its four battlefields, a tile clear, and stays on the land', () => {
+    expect(rocks.length).toBeGreaterThan(150);
+    const { fields } = groundZones();
+    for (const r of rocks) {
+      const reach = r.width / 2 + 1, at = `${r.kind} at ${r.x.toFixed(1)},${r.z.toFixed(1)}`;
+      expect(Math.max(Math.abs(r.x), Math.abs(r.z)) - reach, at).toBeGreaterThanOrEqual(FIELD);
+      for (const f of fields) expect(r.x + reach <= f.x0 || r.x - reach >= f.x1 || r.z + reach <= f.z0 || r.z - reach >= f.z1, at).toBe(true);
+      expect(Math.max(Math.abs(r.x), Math.abs(r.z)) + r.width / 2).toBeLessThanOrEqual(TERRAIN_HALF);
     }
   });
 
-  it('never draws over the field, even the tall ones in front of it, and stays on the land', () => {
-    expect(rocks.length).toBeGreaterThan(150);
-    for (const r of rocks) {
-      const [, , w, h] = spriteOf(r);
-      const tall = (r.width * h) / w;
-      // On screen (tiles): u across, y up; the field is the diamond |u| + √3·|y| ≤ FIELD·√2.
-      const u = (r.x - r.z) / Math.SQRT2;
-      const y = -(r.x + r.z) / Math.SQRT2 / Math.sqrt(3);
-      const nearU = Math.min(u + r.width / 2, Math.max(u - r.width / 2, 0));
-      const nearY = Math.min(y + tall, Math.max(y, 0));
-      expect(Math.abs(nearU) + Math.sqrt(3) * Math.abs(nearY), `${r.kind} at ${r.x.toFixed(1)},${r.z.toFixed(1)}`).toBeGreaterThanOrEqual(FIELD * Math.SQRT2 + 1);
-      expect(Math.max(Math.abs(r.x), Math.abs(r.z)) + r.width / 2).toBeLessThanOrEqual(TERRAIN_HALF);
+  it('a rock close in front of a low eye thins away so it never stands over the base; from the opening view none does', () => {
+    // `reach` is how far the eye is from the place it looks at.
+    expect(nearFade(10, 100)).toBe(0);
+    expect(nearFade(50, 100)).toBe(1);
+    expect(nearFade(35, 100)).toBeGreaterThan(0);
+    expect(nearFade(35, 100)).toBeLessThan(1);
+    for (const [w, h] of [[350, 740], [1440, 900]] as const) {
+      const v: View = { x: 0, z: 0, zoom: zoomRange(w, h).start, pose: ISO };
+      const eye = eyeOf(v, SIZE(w, h)), reach = Math.hypot(eye.x, eye.y, eye.z);
+      for (const r of rocks) expect(nearFade(Math.hypot(eye.x - r.x, eye.y, eye.z - r.z), reach), `${r.kind} at ${r.x.toFixed(1)},${r.z.toFixed(1)}`).toBe(1);
     }
+  });
+
+  it('by the field only low rocks: nothing within 7 tiles of it stands taller than 3, so a low or turned eye sees the base', () => {
+    // The four battlefields lie along the field's sides, so the near rocks stand in its corners.
+    const near = rocks.filter((r) => Math.max(Math.abs(r.x), Math.abs(r.z)) < FIELD + 7);
+    expect(near.length).toBeGreaterThan(2);
+    for (const r of near) expect(rockPiece(r).tall, `${r.kind} at ${r.x.toFixed(1)},${r.z.toFixed(1)}`).toBeLessThanOrEqual(3);
   });
 
   it('grows the same from the same seed', () => {
@@ -118,24 +145,6 @@ describe('v2 base terrain: the land round the field', () => {
     expect(borderRocks(8)).not.toEqual(rocks);
   });
 
-  it('is one sheet of pictures, two triangles each, the far ones painted first, inside its atlas', () => {
-    const quads = rockQuads(rocks);
-    expect(quads.position.length).toBe(rocks.length * 4 * 3);
-    expect(quads.index.length).toBe(rocks.length * 6);
-    for (const uv of quads.uv) { expect(uv).toBeGreaterThanOrEqual(0); expect(uv).toBeLessThanOrEqual(1); }
-    let last = -Infinity;
-    for (let i = 0; i < rocks.length; i++) {
-      // The quad's foot: its first corner and its second, both on the ground.
-      const at = (k: number) => [quads.position[i * 12 + k * 3]!, quads.position[i * 12 + k * 3 + 1]!, quads.position[i * 12 + k * 3 + 2]!] as const;
-      const [ax, ay, az] = at(0);
-      const [bx, by, bz] = at(1);
-      expect(ay).toBeCloseTo(0.02, 5);
-      expect(by).toBeCloseTo(0.02, 5);
-      const v = (ax + az + bx + bz) / 2;
-      expect(v).toBeGreaterThanOrEqual(last - 1e-3);
-      last = v;
-    }
-  });
 });
 
 describe('v2 land: more than one grey (owner 2026-12-03)', () => {
@@ -164,7 +173,6 @@ describe('v2 land: more than one grey (owner 2026-12-03)', () => {
     const blue = tints.filter((t) => t[2] > t[0] * 1.08).length;
     expect(red).toBeGreaterThan(rocks.length * 0.06);
     expect(blue).toBeGreaterThan(rocks.length * 0.06);
-    expect(rockQuads(rocks).color.length).toBe(rocks.length * 12);
   });
 });
 

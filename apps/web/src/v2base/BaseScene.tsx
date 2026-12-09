@@ -8,7 +8,7 @@ import { texturesOf } from './warm.js';
 import { groupByNode, phaseOf, reachOf, type SceneItem } from './baseView.js';
 import { BuildingModels } from './BuildingModels.js';
 import { modelShown } from './buildingModels.js';
-import { PAINTED_SEEN, type Pose } from './cameraView.js';
+import { type Pose } from './cameraView.js';
 import { CameraRig, type Focus, type Hands } from './CameraRig.js';
 import { KIT_FX, modelNode } from './kitModels.js';
 import { Footprint, HomeGrid, MARK, Reach, WallArrows } from './FlatMarks.js';
@@ -16,7 +16,7 @@ import { EdgeLamps, GroundPlane, LAYER, SkyStars } from './Ground.js';
 import type { Motion } from './machines.js';
 import { SpriteLayer, type SpriteLive } from './SpriteLayer.js';
 import { lookOf, roofOf } from './spriteModel.js';
-import { borderRocks, rockQuads } from './terrain.js';
+import { NEAR_FADE, borderRocks, rockPiece, rockTint } from './terrain.js';
 import { ATLAS, BASE_KIT, isMesh, meshopt } from './useKitMesh.js';
 import { WallField } from './WallField.js';
 import { wallPostSpots, wallPosts, type WallArrow } from './wallModel.js';
@@ -26,7 +26,8 @@ import { wallPostSpots, wallPosts, type WallArrow } from './wallModel.js';
  * the field's diagonal at the isometric angle; what the fingers do to it is `Hands` (`CameraRig`).
  * Every kit node is one instanced draw.
  */
-const ROCKS = '/assets/v2base/art/LAND.webp';
+/** agy's land kit (`tools/v2-land.mjs`): one node a piece. */
+const LAND_KIT = '/assets/v2base/land/land_kit.glb';
 /** One land for every base for now; a base's own seed later (each its own corner of the planet). */
 const LAND_SEED = 7;
 
@@ -158,33 +159,87 @@ function Warm() {
   return null;
 }
 
-/** The moon round the field: painted rocks, craters and mountains, all in one draw (`terrain.ts`). */
+/**
+ * The moon round the field: agy's 3D rocks, spires, craters and mountains (`terrain.ts`), solid from every side the eye
+ * turns or tilts to (owner 2026-12-09). Each piece of the kit is one instanced draw of every rock it stands for, each
+ * turned its own way and tinted by the minerals under it.
+ */
 function Land({ seed }: { seed: number }) {
-  const atlas = useLoader(THREE.TextureLoader, ROCKS);
-  const geometry = useMemo(() => {
-    const quads = rockQuads(borderRocks(seed));
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(quads.position, 3));
-    g.setAttribute('uv', new THREE.BufferAttribute(quads.uv, 2));
-    g.setAttribute('color', new THREE.BufferAttribute(quads.color, 3));
-    g.setIndex(new THREE.BufferAttribute(quads.index, 1));
-    return g;
-  }, [seed]);
-  useLayoutEffect(() => { atlas.colorSpace = THREE.SRGBColorSpace; atlas.needsUpdate = true; }, [atlas]);
-  useLayoutEffect(() => () => { geometry.dispose(); }, [geometry]);
-  // Painted for the base's angle: turned to a field, the rocks fade with the rest of the painting.
-  const mesh = useRef<THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>>(null);
+  const gltf = useLoader(GLTFLoader, LAND_KIT, meshopt);
+  const camera = useThree((s) => s.camera);
+  const reach = useMemo(() => ({ value: 100 }), []);
+  const draws = useMemo(() => {
+    const byNode = new Map<string, ReturnType<typeof borderRocks>>();
+    for (const r of borderRocks(seed)) {
+      const { node } = rockPiece(r);
+      byNode.set(node, [...(byNode.get(node) ?? []), r]);
+    }
+    const out: THREE.InstancedMesh[] = [];
+    const place = new THREE.Matrix4(), turn = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), at = new THREE.Vector3(), size = new THREE.Vector3(), tint = new THREE.Color();
+    for (const [node, rocks] of byNode) {
+      const piece = gltf.scene.getObjectByName(node);
+      if (!piece) continue;
+      gltf.scene.updateMatrixWorld(true);
+      piece.traverse((part) => {
+        if (!isMesh(part)) return;
+        // The part as the kit holds it (every piece stands at the origin; its own node carries the meshopt
+        // quantisation's scale and offset, so it is kept), then put down where the rock stands.
+        const local = part.matrixWorld;
+        const im = new THREE.InstancedMesh(part.geometry, part.material, rocks.length);
+        for (const m of Array.isArray(part.material) ? part.material : [part.material]) thinNear(m, reach);
+        rocks.forEach((r, k) => {
+          const s = rockPiece(r).scale;
+          place.compose(at.set(r.x, 0, r.z), turn.setFromAxisAngle(up, r.yaw), size.set(s, s, s)).multiply(local);
+          im.setMatrixAt(k, place);
+          const [cr, cg, cb] = rockTint(r);
+          im.setColorAt(k, tint.setRGB(cr, cg, cb));
+        });
+        im.castShadow = true;
+        im.receiveShadow = true;
+        im.raycast = () => undefined;
+        im.computeBoundingSphere();
+        out.push(im);
+      });
+    }
+    return out;
+  }, [gltf, seed, reach]);
+  useLayoutEffect(() => () => { for (const im of draws) im.dispose(); }, [draws]);
+  // How far the eye is from the ground it looks at: the near rocks thin within a share of that.
   useFrame(() => {
-    const m = mesh.current;
-    if (!m) return;
-    m.visible = PAINTED_SEEN.value > 0.01;
-    m.material.opacity = PAINTED_SEEN.value;
+    const down = -FORWARD.set(0, 0, -1).applyQuaternion(camera.quaternion).y;
+    reach.value = camera.position.y / Math.max(1e-3, down);
   });
-  return (
-    <mesh ref={mesh} geometry={geometry} frustumCulled={false} raycast={() => undefined}>
-      <meshBasicMaterial map={atlas} vertexColors transparent depthWrite={false} toneMapped={false} />
-    </mesh>
-  );
+  return <>{draws.map((im) => <primitive key={im.uuid} object={im} />)}</>;
+}
+
+const FORWARD = new THREE.Vector3();
+/** Ordered 4×4 thresholds: a thinning rock drops whole pixels in a fine even pattern, no blending, no sorting. */
+const BAYER = '0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.';
+
+/** A land material that leaves out the pixels of a rock close in front of the eye (`nearFade`, screen-door dither). */
+function thinNear(material: THREE.Material, reach: { value: number }): void {
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uReach = reach;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vNearAt;')
+      .replace('#include <project_vertex>', `#include <project_vertex>
+        vec4 nearAt = vec4(transformed, 1.0);
+        #ifdef USE_INSTANCING
+          nearAt = instanceMatrix * nearAt;
+        #endif
+        vNearAt = (modelMatrix * nearAt).xyz;`);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uReach;\nvarying vec3 vNearAt;')
+      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+        float nearT = clamp((distance(vNearAt, cameraPosition) / uReach - ${NEAR_FADE.from.toFixed(2)}) / ${(NEAR_FADE.to - NEAR_FADE.from).toFixed(2)}, 0.0, 1.0);
+        float nearK = nearT * nearT * (3.0 - 2.0 * nearT);
+        if (nearK < 1.0) {
+          const float BAYER[16] = float[16](${BAYER});
+          ivec2 q = ivec2(mod(gl_FragCoord.xy, 4.0));
+          if (nearK < (BAYER[q.x + q.y * 4] + 0.5) / 16.0) discard;
+        }`);
+  };
+  material.customProgramCacheKey = () => 'land-thin-near';
 }
 
 /** Under every building a dark landing slab: it tells the machine from the pale dust, and shows the tiles it holds. */

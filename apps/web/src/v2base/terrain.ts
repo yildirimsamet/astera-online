@@ -1,7 +1,7 @@
 import { GRID } from '@astera/rules/base2d';
 import { BASE_SIDES, FIELD_GAP, MEYDAN, fieldToWorld } from '@astera/rules/siege2d';
 import { ISO, fitZoom, type Pose } from './cameraView.js';
-import { LAND_ART, LAND_PX } from './spriteArt.generated.js';
+import { LAND_MODELS } from './landModels.generated.js';
 
 /**
  * THE PLANET UNDER THE BASE (notebook 5.4; owner 2026-12-02: "gerçekten bir gezegende zemin gibi…
@@ -14,7 +14,6 @@ import { LAND_ART, LAND_PX } from './spriteArt.generated.js';
  */
 export const TERRAIN_HALF = 165;
 export const FIELD = GRID.size / 2;
-const SQRT3 = Math.sqrt(3);
 
 /** How far the plain ground runs each way (tiles): far enough that its edge is the horizon from any eye. */
 export const GROUND_HALF = 3000;
@@ -118,28 +117,44 @@ export function mineralsAt(x: number, z: number): { iron: number; basalt: number
 
 /**
  * THE LAND ROUND THE FIELD (owner 2026-12-02: "ağaç değil… taşlar, kayalar, dağlar"; 2026-12-03: "bir sci-fi gezegen
- * üstünü andırmalı"). Painted rocks, craters, mountains and here and there a vein of crystal, cut into one atlas by
- * `tools/v2-base-sprites.py` (`LAND`): the camera never turns, so a picture facing it looks solid, and the whole
- * land is one draw. `width` is in tiles; a kind lives in its bands (0 by the field, 1 past it, 2 far out).
+ * üstünü andırmalı"). Rocks, craters, mountains and here and there a vein of crystal: agy's 3D pieces
+ * (`landModels.generated.ts`, owner 2026-12-09: the eye turns and tilts, so it sees round every one), each kind drawn
+ * in one instanced draw. `width` is in tiles; a kind lives in its bands (0 by the field, 1 past it, 2 far out).
  */
 export const ROCK_KINDS = {
-  CLUSTER: { width: [1.6, 3.2], weight: [5, 2, 0], art: LAND_ART.CLUSTER },
-  BOULDER: { width: [2.4, 5], weight: [3, 4, 1], art: LAND_ART.BOULDER },
-  SPIRE: { width: [2, 4.5], weight: [1, 4, 1], art: LAND_ART.SPIRE },
-  CRYSTAL: { width: [2.2, 3.6], weight: [0.9, 0.8, 0.2], art: LAND_ART.CRYSTAL },
-  CRATER: { width: [4, 9], weight: [1, 3, 2], art: LAND_ART.CRATER },
-  MOUNTAIN: { width: [10, 19], weight: [0, 1, 9], art: LAND_ART.MOUNTAIN },
-} as const satisfies Record<string, { width: readonly [number, number]; weight: readonly [number, number, number]; art: readonly (readonly [number, number, number, number])[] }>;
+  CLUSTER: { width: [1.6, 3.2], weight: [5, 2, 0] },
+  BOULDER: { width: [2.4, 5], weight: [3, 4, 1] },
+  SPIRE: { width: [2, 4.5], weight: [0, 4, 1] },
+  CRYSTAL: { width: [2.2, 3.6], weight: [0.9, 0.8, 0.2] },
+  CRATER: { width: [4, 9], weight: [1, 3, 2] },
+  MOUNTAIN: { width: [10, 19], weight: [0, 1, 9] },
+} as const satisfies Record<keyof typeof LAND_MODELS, { width: readonly [number, number]; weight: readonly [number, number, number] }>;
 export type RockKind = keyof typeof ROCK_KINDS;
-export const isRockKind = (kind: string): kind is RockKind => Object.hasOwn(ROCK_KINDS, kind);
 
-/** A picture's foot stands at (x, z). */
-export interface Rock { kind: RockKind; art: number; x: number; z: number; width: number }
+/** A rock's foot stands at (x, z), `model` of its kind's pieces, turned `yaw` round. */
+export interface Rock { kind: RockKind; model: number; x: number; z: number; width: number; yaw: number }
 
-export const spriteOf = (r: Pick<Rock, 'kind' | 'art'>): readonly [number, number, number, number] => {
-  const art: readonly (readonly [number, number, number, number])[] = ROCK_KINDS[r.kind].art;
-  return art[r.art] ?? art[0]!;
-};
+/** Nothing by the field stands taller than this (tiles), so a low or turned eye still sees the base over it. */
+const NEAR_TALL = 3;
+
+/**
+ * How solid a rock is drawn `d` tiles from the eye when the eye is `reach` tiles from the place it looks at: a rock in
+ * the near quarter of that way is not drawn, one past 45 % of it whole, between it thins (a screen-door dither, the
+ * shader in `BaseScene`'s land): a low eye looking past a spire at the base sees the base.
+ */
+export const NEAR_FADE = { from: 0.25, to: 0.45 } as const;
+export function nearFade(d: number, reach: number): number {
+  const t = Math.min(1, Math.max(0, (d / reach - NEAR_FADE.from) / (NEAR_FADE.to - NEAR_FADE.from)));
+  return t * t * (3 - 2 * t);
+}
+
+/** The 3D piece a rock is and its size: scaled whole so its widest footprint is the rock's width. */
+export function rockPiece(r: Pick<Rock, 'kind' | 'model' | 'width'>): { node: string; half: number; top: number; scale: number; tall: number } {
+  const pieces: readonly { node: string; half: number; top: number }[] = LAND_MODELS[r.kind];
+  const piece = pieces[r.model] ?? pieces[0]!;
+  const scale = r.width / (2 * piece.half);
+  return { ...piece, scale, tall: piece.top * scale };
+}
 
 /** The bands, by distance from the field's edge (Chebyshev): where each starts, ends, and how many tiles² per picture. */
 const BANDS = [
@@ -161,13 +176,9 @@ function rng(seed: number): () => number {
 
 const KINDS: readonly RockKind[] = ['CLUSTER', 'BOULDER', 'SPIRE', 'CRYSTAL', 'CRATER', 'MOUNTAIN'];
 
-/** Would this picture cover any of the field on screen? (u across, y up, in tiles; the field is the diamond |u| + √3·|y| ≤ FIELD·√2.) */
-function overField(x: number, z: number, width: number, tall: number): boolean {
-  const u = (x - z) / Math.SQRT2;
-  const y = -(x + z) / Math.SQRT2 / SQRT3;
-  const nearU = Math.min(u + width / 2, Math.max(u - width / 2, 0));
-  const nearY = Math.min(y + tall, Math.max(y, 0));
-  return Math.abs(nearU) + SQRT3 * Math.abs(nearY) < FIELD * Math.SQRT2 + 1;
+/** Would a rock this wide stand on the field, or within a tile of it? */
+function overField(x: number, z: number, width: number): boolean {
+  return Math.max(Math.abs(x), Math.abs(z)) - width / 2 - 1 < FIELD;
 }
 
 /** In a battle the view may go out over the four fields round the base (meydan plan 2026-12-06). */
@@ -188,14 +199,13 @@ export function groundZones(): { base: Zone; fields: Zone[] } {
   const lo = GRID.buildMin - FIELD, hi = GRID.buildMax + 1 - FIELD;
   return { base: { x0: lo, x1: hi, z0: lo, z1: hi }, fields: MEYDANS.map((m) => ({ ...m })) };
 }
-/** Would a rock this wide, and this tall on screen (it stands toward −x −z), stand on a battlefield? */
-function overMeydan(x: number, z: number, width: number, tall: number): boolean {
-  const lift = tall / Math.SQRT2;
+/** Would a rock this wide stand on a battlefield, or within a tile of it? */
+function overMeydan(x: number, z: number, width: number): boolean {
   const r = width / 2 + 1;
-  return MEYDANS.some((m) => x + r > m.x0 && x - r - lift < m.x1 && z + r > m.z0 && z - r - lift < m.z1);
+  return MEYDANS.some((m) => x + r > m.x0 && x - r < m.x1 && z + r > m.z0 && z - r < m.z1);
 }
 
-/** The land's rocks for a base, grown from its seed: none over the field, none off the land, few on top of another. */
+/** The land's rocks for a base, grown from its seed: none on the field, none off the land, few on top of another. */
 export function borderRocks(seed: number): Rock[] {
   const random = rng(seed);
   const out: Rock[] = [];
@@ -212,16 +222,17 @@ export function borderRocks(seed: number): Rock[] {
       const kind = KINDS.find((k) => { at -= ROCK_KINDS[k].weight[b]; return at < 0; }) ?? 'BOULDER';
       const spec = ROCK_KINDS[kind];
       const width = spec.width[0] + random() * (spec.width[1] - spec.width[0]);
-      const art = Math.floor(random() * spec.art.length);
+      const model = Math.floor(random() * LAND_MODELS[kind].length);
+      const yaw = random() * 2 * Math.PI;
       const ring = Math.max(Math.abs(x), Math.abs(z));
-      const [, , w, h] = spriteOf({ kind, art });
-      if (ring < band.from || ring + width / 2 > TERRAIN_HALF || overField(x, z, width, (width * h) / w) || overMeydan(x, z, width, (width * h) / w)) continue;
+      if (ring < band.from || ring + width / 2 > TERRAIN_HALF || overField(x, z, width) || overMeydan(x, z, width)) continue;
+      if (b === 0 && rockPiece({ kind, model, width }).tall > NEAR_TALL) continue;
       if (out.some((r) => Math.hypot(r.x - x, r.z - z) < (r.width + width) * 0.42)) continue;
-      out.push({ kind, art, x, z, width });
+      out.push({ kind, model, x, z, width, yaw });
       placed++;
     }
   });
-  return out.sort((p, q) => p.x + p.z - (q.x + q.z));
+  return out;
 }
 
 /** A rock's paint: the dust's own slate, rusty on iron, dark on basalt, blue-white on ice. A crystal keeps its own light. */
@@ -248,34 +259,4 @@ export function edgeLamps(): EdgeLamp[] {
     for (const edge of [lo, hi]) out.push({ x: t, z: edge, along: 'x' }, { x: edge, z: t, along: 'z' });
   }
   return out;
-}
-
-/** The rocks as one sheet of quads facing the camera, feet on the ground, the far ones first. */
-export function rockQuads(rocks: readonly Rock[]): { position: Float32Array; uv: Float32Array; color: Float32Array; index: Uint16Array } {
-  const position = new Float32Array(rocks.length * 12);
-  const uv = new Float32Array(rocks.length * 8);
-  const color = new Float32Array(rocks.length * 12);
-  const index = new Uint16Array(rocks.length * 6);
-  // Across the screen, and up it (the camera looks down the (−1, −1) diagonal, up is 1/√3 back and √2/√3 up).
-  const right = [Math.SQRT1_2, 0, -Math.SQRT1_2] as const;
-  const up = [-1 / Math.sqrt(6), Math.SQRT2 / SQRT3, -1 / Math.sqrt(6)] as const;
-  rocks.forEach((r, i) => {
-    const [px, py, w, h] = spriteOf(r);
-    const tall = (r.width * h) / w;
-    const tint = rockTint(r);
-    // Half of them mirrored, so one painting does not read as the same rock twice.
-    const turned = (Math.floor(r.x * 7 + r.z * 13) & 1) === 0 ? 1 : -1;
-    const corners = [[-0.5, 0], [0.5, 0], [0.5, 1], [-0.5, 1]] as const;
-    corners.forEach(([cu, cy], c) => {
-      for (let k = 0; k < 3; k++) {
-        const foot = k === 0 ? r.x : k === 1 ? 0.02 : r.z;
-        position[i * 12 + c * 3 + k] = foot + right[k]! * cu * r.width + up[k]! * cy * tall;
-      }
-      color.set(tint, i * 12 + c * 3);
-      uv[i * 8 + c * 2] = (px + (cu * turned + 0.5) * w) / LAND_PX[0];
-      uv[i * 8 + c * 2 + 1] = 1 - (py + (1 - cy) * h) / LAND_PX[1];
-    });
-    index.set([0, 1, 2, 0, 2, 3].map((n) => i * 4 + n), i * 6);
-  });
-  return { position, uv, color, index };
 }

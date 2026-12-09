@@ -1,0 +1,88 @@
+#!/usr/bin/env node
+/**
+ * The base's land in 3D for the game (owner 2026-12-09: a camera that turns and tilts sees round every rock): agy's
+ * Blender kit (`assets/source/models/land/land_kit.glb`, spec `astera-agy/B2g.md`) becomes
+ * `apps/web/public/assets/v2base/land/land_kit.glb`: meshopt geometry, webp maps, the colour map at most 512 px and the
+ * rest 256 px (the rocks are small on a phone and far out). Each piece stays its own node (`cluster_0`, `mountain_1` …).
+ * The base's land is hundreds of rocks, so each piece is first simplified to its triangle budget (`BUDGET`): a phone
+ * draws the whole ring in a few hundred thousand triangles.
+ *
+ * It then measures every piece and writes `apps/web/src/v2base/landModels.generated.ts`: each kind's pieces with half
+ * their widest footprint and their height, which the land's layout and its tests read without loading the model.
+ *
+ * Usage: node tools/v2-land.mjs
+ */
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const ROOT = new URL('..', import.meta.url).pathname;
+const SOURCE = join(ROOT, 'assets/source/models/land/land_kit.glb');
+const OUT = join(ROOT, 'apps/web/public/assets/v2base/land');
+const TARGET = join(OUT, 'land_kit.glb');
+const CLI = join(ROOT, 'node_modules/.bin/gltf-transform');
+
+/** Triangles a piece may keep: a mountain stands big on the horizon; the rest are small and many. */
+const BUDGET = { MOUNTAIN: 900, CRATER: 420, OTHER: 360 };
+
+const fromCli = createRequire(`${realpathSync(join(ROOT, 'node_modules/@gltf-transform/cli'))}/`);
+const { NodeIO, getBounds } = fromCli('@gltf-transform/core');
+const { ALL_EXTENSIONS } = fromCli('@gltf-transform/extensions');
+const { compactPrimitive, weld } = fromCli('@gltf-transform/functions');
+const { MeshoptDecoder, MeshoptSimplifier } = fromCli('meshoptimizer');
+await Promise.all([MeshoptDecoder.ready, MeshoptSimplifier.ready]);
+const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder });
+const kindOf = (name) => name.replace(/_\d+$/, '').toUpperCase();
+const triangles = (mesh) => mesh.listPrimitives().reduce((sum, p) => sum + (p.getIndices()?.getCount() ?? 0) / 3, 0);
+
+mkdirSync(OUT, { recursive: true });
+const scratch = mkdtempSync(join(tmpdir(), 'astera-v2-land-'));
+try {
+  const simple = join(scratch, 'simple.glb');
+  const kit = await io.read(SOURCE);
+  await kit.transform(weld());
+  for (const node of kit.getRoot().listScenes()[0].listChildren()) {
+    const mesh = node.getMesh();
+    if (!mesh) continue;
+    const before = triangles(mesh), budget = BUDGET[kindOf(node.getName())] ?? BUDGET.OTHER;
+    if (before <= budget) continue;
+    for (const prim of mesh.listPrimitives()) {
+      // Permissive: an edge may fold across a texture seam (the rock's noise hides it), else the seams hold the count up.
+      const indices = prim.getIndices(), position = prim.getAttribute('POSITION');
+      const want = Math.floor((indices.getCount() * budget) / before / 3) * 3;
+      const [kept] = MeshoptSimplifier.simplify(new Uint32Array(indices.getArray()), new Float32Array(position.getArray()), 3, want, 0.25, ['Permissive']);
+      indices.setArray(kept);
+      compactPrimitive(prim);
+    }
+    console.log(`${node.getName()}: ${String(before)} → ${String(triangles(mesh))} triangles`);
+  }
+  await io.write(simple, kit);
+  const small = join(scratch, 'land_kit.glb');
+  execFileSync(CLI, ['resize', simple, small, '--width', '256', '--height', '256', '--pattern', '*{normal,roughness,emissive}'], { stdio: 'pipe' });
+  execFileSync(CLI, ['optimize', small, TARGET, '--compress', 'meshopt', '--texture-compress', 'webp', '--texture-size', '512',
+    '--join', 'false', '--flatten', 'false', '--instance', 'false', '--simplify', 'false', '--palette', 'false'], { stdio: 'pipe' });
+  console.log(`land_kit: ${String(Math.round(statSync(SOURCE).size / 1024))} KB → ${String(Math.round(statSync(TARGET).size / 1024))} KB`);
+} finally {
+  rmSync(scratch, { recursive: true, force: true });
+}
+
+const doc = await io.read(TARGET);
+const round = (v) => Math.round(v * 100) / 100;
+const kinds = new Map();
+for (const node of doc.getRoot().listScenes()[0].listChildren()) {
+  const name = node.getName();
+  const kind = kindOf(name);
+  const { min, max } = getBounds(node);
+  const piece = `{ node: '${name}', half: ${String(round(Math.max(-min[0], max[0], -min[2], max[2])))}, top: ${String(round(max[1]))} }`;
+  kinds.set(kind, [...(kinds.get(kind) ?? []), piece]);
+}
+const lines = [...kinds].sort(([a], [b]) => a.localeCompare(b)).map(([kind, pieces]) => `  ${kind}: [${pieces.sort().join(', ')}],`);
+writeFileSync(join(ROOT, 'apps/web/src/v2base/landModels.generated.ts'), `// Generated by tools/v2-land.mjs from agy's land kit. Do not edit.
+/** Each kind's pieces in \`/assets/v2base/land/land_kit.glb\`: its node, half its widest footprint and its height (tiles). */
+export const LAND_MODELS = {
+${lines.join('\n')}
+} as const;
+`);
+console.log(`landModels.generated.ts: ${[...kinds].map(([k, p]) => `${k} ${String(p.length)}`).join(', ')}`);
