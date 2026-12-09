@@ -158,8 +158,8 @@ function TypeModels({ type, items, live, selectedId = null, lifted = false, moti
   useFrame(({ clock: c }) => {
     if (!built.moving) return;
     draw(c.elapsedTime);
-    let moved = false;
-    built.meshes.forEach((m, j) => { if (shadowMoved(seen[j]!, m.instanceMatrix.array)) moved = true; });
+    // Every mesh is compared (each keeps its own copy), so no early stop.
+    const moved = built.meshes.map((m, j) => shadowMoved(seen[j]!, m.instanceMatrix.array)).includes(true);
     if (moved) gl.shadowMap.needsUpdate = true;
   });
   return <primitive object={built.group} />;
