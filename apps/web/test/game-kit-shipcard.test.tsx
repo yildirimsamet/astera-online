@@ -10,7 +10,7 @@ afterEach(cleanup);
 type Props = Parameters<typeof ShipCard>[0];
 const base = (over: Partial<Props> = {}): Props => ({
   ship: 'HUNTER', art: '/x.png', name: 'Hunter', role: { label: 'Ship hunter', family: 'offence' },
-  overWalls: false, overWallsLabel: 'Flies over walls', level: 3, levelLabel: 'Lv 3', count: 2,
+  overWalls: false, overWallsLabel: 'Flies over walls', level: 3, maxLevel: 5, levelLabel: 'Lv 3', count: 2,
   stats: [{ glyph: 'hull', value: '120', label: 'Hit points' }, { glyph: 'attack', value: '14', label: 'Damage per second', gain: '+2' }, { glyph: 'clock', value: '0:30', label: 'Training time' }],
   footer: { kind: 'price', art: '/c.png', amount: '4K', short: false, room: '2', roomLabel: 'Hangar room 2' },
   state: 'ready', info: { label: 'Information: Hunter', onPress: vi.fn() }, onPress: vi.fn(), ...over,
@@ -23,6 +23,16 @@ describe('ShipCard', () => {
     expect(screen.queryByText('4K')).toBeNull();
     expect(screen.queryByText('Lv 3')).toBeNull();
     expect(screen.queryByText(/×/)).toBeNull();
+  });
+
+  /** Owner 2026-12-09 M5: "Gemi kartlarında vs. gemilerin seviyeleri Lv: 1 gibi değil yıldızlar ile gösterilmeli". */
+  it('shows its level as stars out of the ship\'s most, lit as far as it has come, and says it in words', () => {
+    const { container } = render(<ShipCard {...base()} />);
+    const level = container.querySelector('.gk-shipcard__level')!;
+    expect(level.querySelectorAll('.gk-stars__star')).toHaveLength(5);
+    expect(level.querySelectorAll('.gk-stars__star[data-on="true"]')).toHaveLength(3);
+    expect(level).not.toHaveTextContent('Lv 3');
+    expect(screen.getByLabelText('Lv 3')).toBe(level);
   });
 
   it('a card the player cannot pay marks its price as short', () => {

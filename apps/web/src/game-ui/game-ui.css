@@ -18819,17 +18819,17 @@ html[data-hud-stage="2"] [data-dock] {
   bottom: 3px;
   left: 3px;
   z-index: 1;
-  min-width: 16px;
-  height: 14px;
-  padding: 0 3px;
-  font-size: var(--gk-t-floor);
-  font-weight: 800;
-  line-height: 14px;
-  text-align: center;
-  color: var(--gk-neon);
+  display: flex;
+  height: 12px;
+  padding: 0 2px;
   background: var(--gk-deck-chip);
   clip-path: polygon(0 0, calc(100% - 3px) 0, 100% 3px, 100% 100%, 0 100%);
 }
+/* A level as stars (owner 2026-12-09 M5): gold lit, the rest of the way a dark steel; a hard dark edge, no glow. */
+.gk-stars { display: inline-flex; align-items: center; gap: 0; }
+.gk-stars__star { width: 9px; height: 9px; fill: var(--gk-gold); stroke: var(--gk-deck-ink); stroke-width: 2.5px; paint-order: stroke fill; }
+.gk-stars__star[data-on='false'] { fill: var(--gk-steel-lo); }
+.gk-troop__level .gk-stars { height: 12px; }
 /* The one the finger drops rises 6 px, its edge turns 2 px in its colour and four hard brackets mark it. No glow. */
 .gk-troop[aria-pressed='true'] { transform: translateY(-6px); }
 .gk-troop[aria-pressed='true'] .gk-troop__face { box-shadow: inset 0 0 0 2px var(--stripe, var(--gk-neon)); }
@@ -19951,7 +19951,8 @@ html[data-hud-stage="2"] [data-dock] {
   font-weight: 700;
   line-height: 1;
 }
-.gk-shipcard__level { top: 5px; left: 7px; color: var(--gk-ink); }
+.gk-shipcard__level { top: 5px; left: 6px; display: flex; }
+.gk-shipcard__level .gk-stars__star { width: 11px; height: 11px; }
 .gk-shipcard__count { bottom: 6px; left: 7px; color: var(--gk-self-hi); }
 .gk-shipcard__walls { right: 5px; bottom: 5px; display: grid; place-items: center; width: 20px; height: 20px; background: var(--gk-steel-lo); box-shadow: 0 0 0 1px var(--gk-info); }
 .gk-shipcard__walls img { width: 16px; height: 16px; object-fit: contain; }

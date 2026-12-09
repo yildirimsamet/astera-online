@@ -680,3 +680,6 @@ Durum: (her madde bitince buraya commit'iyle yazılır)
 - M11 bitti (bu commit): kenar çizgisi gövdenin arkasına görüş derinliği ekseninde (z) itiliyordu; perspektifte ekranın
   ortasından uzak gemide bu, çizgiyi ortaya doğru kaydırıyordu (bir yana toplanan kalın kenar). Artık galaksideki gibi kendi
   bakış doğrusu boyunca itiliyor: ekranda gövdenin tam çevresinde kalır.
+- M5 bitti (bu commit): kitte `LevelStars` (yıldız glifi, altın dolu / koyu çelik boş, sert koyu kenar, parlama yok).
+  Savaş kartı: seviye kadar yıldız (sayı yok); ordu kartı (ShipCard): en yüksek seviyeye kadar yıldız, gelinen kadar dolu.
+  Sesli etiket seviyeyi kelimeyle söyler.

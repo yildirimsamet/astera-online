@@ -26,7 +26,11 @@ describe('the deploy band and its cards', () => {
     const { container } = render(<TroopCard name="Kalkan" art="/s.webp" left={3} level={4} levelLabel="4. seviye" accent="#ff8a2a" selected={false} onSelect={() => undefined} />);
     const card = screen.getByRole('button');
     expect(card).toHaveTextContent('×3');
-    expect(card.querySelector('.gk-troop__level')).toHaveTextContent('4');
+    // Owner 2026-12-09 M5: "Lv: 1 gibi değil yıldızlar ile gösterilmeli": its level is that many stars, no number.
+    const stars = card.querySelectorAll('.gk-troop__level .gk-stars__star');
+    expect(stars).toHaveLength(4);
+    expect(card.querySelector('.gk-troop__level')).not.toHaveTextContent('4');
+    expect(card).toHaveAccessibleName('Kalkan, 4. seviye, ×3');
     expect(card.style.getPropertyValue('--stripe')).toBe('#ff8a2a');
     expect(container.querySelector('.gk-troop__name')).toBeNull();
     expect(card).not.toHaveTextContent('Kalkan');

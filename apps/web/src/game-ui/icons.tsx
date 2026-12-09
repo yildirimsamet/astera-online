@@ -109,6 +109,19 @@ export type GlyphId = keyof typeof PATHS;
 export const GLYPH_IDS: readonly GlyphId[] = Object.keys(PATHS).filter((key): key is GlyphId => key in PATHS);
 
 /** The fill is the glyph's colour over the top, a shade of it below (`.gk-glyph__hi/__lo`). */
+/**
+ * A level as stars (owner 2026-12-09 M5: "Lv: 1 gibi değil yıldızlar ile gösterilmeli"): one lit star a level, and
+ * with `max` the rest of the way dimmed. Says nothing aloud: the card around it says the level in words.
+ */
+export function LevelStars({ level, max }: { level: number; max?: number }): ReactElement {
+  const count = Math.max(level, max ?? level);
+  return (
+    <span className="gk-stars" aria-hidden="true">
+      {Array.from({ length: count }, (_, i) => <svg key={i} className="gk-stars__star" data-on={i < level} viewBox="0 0 24 24"><path d={PATHS.star} /></svg>)}
+    </span>
+  );
+}
+
 export function Glyph({ id, className = 'gk-glyph' }: { id: GlyphId; className?: string }): ReactElement {
   const paint = `gk-paint${useId().replace(/[^\w-]/g, '')}`;
   return (

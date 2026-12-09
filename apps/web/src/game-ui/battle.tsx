@@ -3,7 +3,7 @@ import { haptic } from '../lib/haptics.js';
 import { OWN_SOUND, playSound } from '../lib/sound.js';
 import { V2_ART } from '../ui/assets.js';
 import { useOwnPress } from '../ui/kit/useOwnPress.js';
-import { Glyph } from './icons.js';
+import { Glyph, LevelStars } from './icons.js';
 import type { CssVars } from './style.js';
 import { useHaulCount } from './haulCount.js';
 
@@ -14,7 +14,7 @@ import { useHaulCount } from './haulCount.js';
 
 /**
  * A kind of ship or battle capsule to drop, as a card in the deploy band (owner 2026-12-06, 75.png): its picture, the
- * count top right, the level bottom left, a stripe under it in its colour. No name: the pick line says it. The chosen
+ * count top right, the level bottom left in stars, a stripe under it in its colour. No name: the pick line says it. The chosen
  * one rises and wears corner brackets; a spent one greys out but can still be pressed to say so.
  */
 export function TroopCard({ name, art, left, level, levelLabel, accent, selected, pick = null, onSelect }: {
@@ -40,7 +40,7 @@ export function TroopCard({ name, art, left, level, levelLabel, accent, selected
       <span className="gk-troop__face">
         <img className="gk-troop__art" src={art} alt="" draggable={false} />
         <span className="gk-troop__count gk-display gk-num" aria-hidden="true">×{left}</span>
-        {level !== undefined && <span className="gk-troop__level gk-num" aria-hidden="true">{level}</span>}
+        {level !== undefined && <span className="gk-troop__level" aria-hidden="true"><LevelStars level={level} /></span>}
         {pick && <span className="gk-troop__pick" data-pick={pick} aria-hidden="true" />}
       </span>
     </button>

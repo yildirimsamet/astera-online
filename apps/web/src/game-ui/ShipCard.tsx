@@ -1,7 +1,7 @@
 import { haptic } from '../lib/haptics.js';
 import { OWN_SOUND, playSound } from '../lib/sound.js';
 import { useOwnPress } from '../ui/kit/useOwnPress.js';
-import { Glyph, type GlyphId } from './icons.js';
+import { Glyph, LevelStars, type GlyphId } from './icons.js';
 
 /**
  * THE SHIP CARD (owner 2026-12-05, Army page): a ship's picture in a bright bay, its name, what it is for, the figures it
@@ -22,6 +22,8 @@ export interface ShipCardProps {
   /** The game's wall picture for the over-walls badge (the kit does not know where it lives). */
   overWallsArt?: string;
   level?: number; levelLabel?: string; count?: number;
+  /** The ship's most level: the stars it can reach (owner 2026-12-09 M5). */
+  maxLevel?: number;
   /** At most three. */
   stats: readonly ShipCardStat[];
   footer: ShipCardFooter;
@@ -32,7 +34,7 @@ export interface ShipCardProps {
 
 const footerText = (f: ShipCardFooter): string => (f.kind === 'price' ? `${f.amount}. ${f.roomLabel}` : f.text);
 
-export function ShipCard({ ship, art, name, role, overWalls, overWallsLabel, overWallsArt, levelLabel, count = 0, stats, footer, state, info, onPress }: ShipCardProps) {
+export function ShipCard({ ship, art, name, role, overWalls, overWallsLabel, overWallsArt, level, maxLevel, levelLabel, count = 0, stats, footer, state, info, onPress }: ShipCardProps) {
   const own = useOwnPress(() => {
     playSound('tap');
     haptic('tap');
@@ -45,7 +47,7 @@ export function ShipCard({ ship, art, name, role, overWalls, overWallsLabel, ove
       <button type="button" {...OWN_SOUND} className="gk-shipcard__go" aria-label={spoken.join('. ')} onPointerDown={own.onPointerDown} onClick={own.onClick}>
         <span className="gk-shipcard__bay">
           <img className="gk-shipcard__art" src={art} alt="" draggable={false} />
-          {!locked && levelLabel !== undefined && <span className="gk-shipcard__level gk-num gk-outlined">{levelLabel}</span>}
+          {!locked && level !== undefined && <span className="gk-shipcard__level" role="img" aria-label={levelLabel}><LevelStars level={level} {...(maxLevel === undefined ? {} : { max: maxLevel })} /></span>}
           {!locked && count > 0 && <span className="gk-shipcard__count gk-num gk-outlined">×{count}</span>}
           {overWalls && <span className="gk-shipcard__walls" role="img" aria-label={overWallsLabel}>{overWallsArt !== undefined && <img src={overWallsArt} alt="" draggable={false} />}<Glyph id="up" /></span>}
         </span>
