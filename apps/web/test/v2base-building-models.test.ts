@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ASTERA_BUILDINGS, COC_BUILDINGS, COC_TRAPS, footprintOf, type BaseItemType } from '@astera/rules/base2d';
 import { tileCentre, type SceneItem } from '../src/v2base/baseView.js';
 import { BUILDING_MODELS } from '../src/v2base/buildingModels.generated.js';
-import { clipOf, modelOf, modelShown } from '../src/v2base/buildingModels.js';
+import { clipOf, idleLook, modelOf, modelShown } from '../src/v2base/buildingModels.js';
 import { backOf, ISO } from '../src/v2base/cameraView.js';
 import { chimneysOf, pickItem, roofOf } from '../src/v2base/spriteModel.js';
 
@@ -89,5 +89,41 @@ describe('v2 base models: picked by the model, not by a painting', () => {
 
   it('a model has none of the painting\'s chimneys', () => {
     expect(chimneysOf(item('ALLOY_REFINERY'))).toEqual([]);
+  });
+
+  /** Owner 2026-12-08 (chat, C3): "Taretler boştayken arada 2–3 sn'de bir sağa sola kafa çevirme animasyonu yapsınlar". */
+  describe('an idle gun looks about', () => {
+    const at = { wx: 3, wz: -5 };
+    const sample = (item: { wx: number; wz: number }, from: number, to: number, step = 1 / 60): number[] => {
+      const out: number[] = [];
+      for (let t = from; t < to; t += step) out.push(idleLook(item, t));
+      return out;
+    };
+    it('turns now and then, never far from where it faces: within 35° either way', () => {
+      const turns = sample(at, 0, 60);
+      expect(Math.max(...turns.map(Math.abs))).toBeLessThanOrEqual((35 * Math.PI) / 180);
+      expect(new Set(turns.map((v) => v.toFixed(2))).size).toBeGreaterThan(5);
+    });
+    it('a new look every 2 to 3 seconds, held still between', () => {
+      const turns = sample(at, 0, 60, 0.05);
+      let starts = 0, moving = false, still = 0;
+      for (let i = 1; i < turns.length; i++) {
+        const now = Math.abs(turns[i]! - turns[i - 1]!) > 1e-6;
+        if (now && !moving) starts++;
+        if (!now) still++;
+        moving = now;
+      }
+      expect(starts).toBeGreaterThanOrEqual(60 / 3 - 1);
+      expect(starts).toBeLessThanOrEqual(60 / 2 + 1);
+      expect(still / turns.length).toBeGreaterThan(0.5);
+    });
+    it('turns smoothly: never a jump between frames', () => {
+      const turns = sample(at, 0, 30);
+      for (let i = 1; i < turns.length; i++) expect(Math.abs(turns[i]! - turns[i - 1]!)).toBeLessThan(0.05);
+    });
+    it('two guns do not look about together', () => {
+      const a = sample(at, 0, 10, 0.25), b = sample({ wx: -7, wz: 2 }, 0, 10, 0.25);
+      expect(a.some((v, i) => Math.abs(v - b[i]!) > 0.05)).toBe(true);
+    });
   });
 });

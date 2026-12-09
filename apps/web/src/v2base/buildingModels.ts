@@ -24,3 +24,26 @@ export function clipOf(type: string, working: boolean): string | null {
   if (working && clips.includes('work')) return 'work';
   return clips.includes('idle') ? 'idle' : null;
 }
+
+/** How far an idle gun looks either way, its clock's beat, the most a look starts late in it, a turn's time (owner 2026-12-08, C3). */
+const LOOK = { reach: (30 * Math.PI) / 180, beat: 2.5, late: 0.5, turn: 0.7 } as const;
+/** A repeatable 0…1 for this gun and this beat. */
+const roll = (seed: number, k: number): number => {
+  const v = Math.sin(seed * 12.9898 + k * 78.233) * 43758.5453;
+  return v - Math.floor(v);
+};
+/**
+ * An idle gun looks about (owner 2026-12-08: "boştayken arada 2–3 sn'de bir sağa sola kafa çevirme"): on each beat of its
+ * own clock, up to half a second late (so 2 to 3 s apart), it turns over 0.7 s to a new look up to 30° either side of where
+ * it faces, and holds it. Radians to add to its heading.
+ */
+export function idleLook(item: { wx: number; wz: number }, seconds: number): number {
+  const seed = item.wx * 7.31 + item.wz * 3.17;
+  const t = Math.max(0, seconds) + roll(seed, -1) * LOOK.beat;
+  const aim = (k: number): number => (roll(seed + 1.7, k) * 2 - 1) * LOOK.reach;
+  const k = Math.floor(t / LOOK.beat);
+  const start = k * LOOK.beat + roll(seed, k) * LOOK.late;
+  if (t < start) return aim(k - 1);
+  const into = Math.min(1, (t - start) / LOOK.turn);
+  return aim(k - 1) + (aim(k) - aim(k - 1)) * into * into * (3 - 2 * into);
+}
