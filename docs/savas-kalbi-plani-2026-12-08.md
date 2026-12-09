@@ -586,6 +586,13 @@ tonu ×0.74) · C3 ad26dbef (boştaki silah 2–3 sn'de bir ±30° bakar) · N2 
 dönen parçalı yayıcı halka `gate-ring-scifi`; bariyer = `em-barrier-rgb` kavisli enerji perdesi; elenenler commit'te) ·
 13+14 agy B2f'de (B2.md PASS 6: kristal buz mavisi #7fd0ff, döteryum limon #a8ea4c, her binada ince neon; yeni kargo
 roketi modeli, oyunun bağlantı sözleşmesiyle).
+15 · 40e85547 kamera döndürme: iki parmak çevirme (12° eşik, düz pinch döndürmez) ya da masaüstünde sağ tuşla sürükleme;
+üs ve kuşatma döner, meydan dönmez; zemin rengi dönüşte korunur (`baseGrade`, yalnız eğime bağlı); dokunma, seçim
+çerçevesi ve kaynak baloncukları dönüşe uyar (canlı üste kontrol edildi). **Açık:** boyalı kayalar (LAND.webp) yalnız
+izometrik açıya çizili, dönünce sönüyor → 3B gerçekçi kaya seti agy'ye (B2f bitince; Synty kayaları oyuncak görünümlü).
+16 · Z1 kalanları kontrol edildi, iş gerekmedi: 13 can çubukları yalnız kuşatmada; 12 takım rengi N4 noktaları +
+gövde kenarıyla okunuyor; 15 alt yazı kart şeridinin üstünde boşlukla; 10 açılış kadrajı iki filoyu sıkı tutuyor
+(fieldFrame sin(pitch) düzeltmesi, N1).
 Not (owner'a): HEAD tek başına derlenmiyor — cd9a9738 (12-07) `field.ts`'i commit edilmemiş `tech.ts`'teki
 `raisedHp/raisedBy/SiegeBoosts`'a bağladı (araştırma ağacı işi çalışma ağacında, commit'siz). Golden pin'ler ortak çalışma
 ağacına göre. Araştırma ağacı commit edilince düzelir.
