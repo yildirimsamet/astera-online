@@ -15,6 +15,7 @@ export const base2 = {
   site: { cleared: "Geräumt", won: "+{{count}} Edelsteine", idle: "Frei", clearing: "Wird geräumt", raised: "Stufe {{level}}!", collect: "{{amount}} {{resource}} einsammeln", full: "Voll", storageFull: "Lager voll", building: "Ausbau", working: "In Arbeit" },
   builder: { title: "Bau", working: "Drohnen im Einsatz", allIdle: "Alle Drohnen sind frei", to: "Stufe {{from}} → {{to}}", first: "Wird gebaut", finish: "Fertigstellen", next: "Was kommt als Nächstes?" },
   resource: { fullIn: "Voll in", waiting: "Wartet in Sammlern", collectors: "Sammler", stopped: "{{count}} gestoppt", nothing: "Nichts zu sammeln", collectAll: "Alles sammeln" },
+  view: { home: "Zurück zur ersten Ansicht" },
   items: {
     COMMAND_CENTER: "Kommandozentrale",
     ALLOY_REFINERY: "Legierungsraffinerie",

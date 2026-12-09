@@ -2,7 +2,7 @@
  * THE FINGERS ON THE BASE, in one place (owner 2026-12-03; measured on CoC, notebook §10.10). Plain numbers in,
  * what they mean out; the scene does the rest. One finger: a still press is a tap, one that moves pans, one held
  * still streams (where ships are dropped) or lifts a thing, one on the chosen thing drags it. Two fingers pinch and turn
- * the view, or, side by side and dragged up or down together, tilt it (a map app's "shove", owner 2026-12-09).
+ * the view; nothing tilts it (its tilt follows the zoom, owner 2026-12-09 evening).
  * Every change of meaning starts from where the fingers are, so nothing on the screen ever leaps.
  */
 export type Gesture =
@@ -11,8 +11,6 @@ export type Gesture =
   /** The finger was at (x, y) and moved (dx, dy): in a 3D view a pixel near the horizon is more ground than one near by. */
   | { kind: 'pan'; x: number; y: number; dx: number; dy: number }
   | { kind: 'fling'; x: number; y: number; vx: number; vy: number }
-  /** Two fingers side by side went up (dy < 0) or down together by `dy` pixels. */
-  | { kind: 'tilt'; dy: number }
   /** Farther apart by `factor` about (x, y), whose middle moved by (dx, dy). */
   /** `turn`: how far the fingers twisted since the last one (radians, clockwise on screen), once past `TWIST_RAD`. */
   | { kind: 'pinch'; factor: number; x: number; y: number; dx: number; dy: number; turn: number }
@@ -43,13 +41,9 @@ const FLING_WINDOW_MS = 90;
 const FLING_MIN = 120;
 /** A pinch turns the view only once its fingers have twisted this far: a plain pinch never tilts the base. */
 const TWIST_RAD = (12 * Math.PI) / 180;
-/** Two fingers mean nothing until one has moved this far; then they are a tilt or a pinch for good. */
-const TWO_SLOP_PX = 10;
-/** A tilt's fingers lie side by side: their line is at most this far off the screen's level (a map app's shove). */
-const TILT_LEVEL_RAD = (30 * Math.PI) / 180;
 
 interface Finger { x: number; y: number }
-type Mode = 'none' | 'press' | 'pan' | 'two' | 'pinch' | 'tilt' | 'drag' | 'stream' | 'spent';
+type Mode = 'none' | 'press' | 'pan' | 'pinch' | 'drag' | 'stream' | 'spent';
 
 export class Gestures {
   private readonly fingers = new Map<number, Finger>();
@@ -61,13 +55,11 @@ export class Gestures {
   private trail: { x: number; y: number; t: number }[] = [];
   /** This pinch's twist so far, and whether it has begun turning the view. */
   private twist = { sum: 0, on: false };
-  /** Where each of two fingers was when the second came down. */
-  private twoFrom = new Map<number, Finger>();
 
   constructor(private readonly rules: GestureRules) {}
 
   /** True while the fingers are moving the camera. */
-  get panning(): boolean { return this.mode === 'pan' || this.mode === 'two' || this.mode === 'pinch' || this.mode === 'tilt'; }
+  get panning(): boolean { return this.mode === 'pan' || this.mode === 'pinch'; }
 
   /** A thing of ours under the finger (a mark over a roof) takes the tap itself: pass `mark`. */
   down(id: number, x: number, y: number, t: number, mark = false): Gesture[] {
@@ -80,9 +72,8 @@ export class Gestures {
       this.trail = [{ x, y, t }];
       return [];
     }
-    this.mode = this.fingers.size === 2 ? 'two' : 'spent';
+    this.mode = this.fingers.size === 2 ? 'pinch' : 'spent';
     this.twist = { sum: 0, on: false };
-    this.twoFrom = new Map([...this.fingers].map(([key, f]) => [key, { ...f }]));
     return [];
   }
 
@@ -90,18 +81,6 @@ export class Gestures {
     const finger = this.fingers.get(id);
     if (!finger) return [];
     const was = { ...finger };
-    if (this.mode === 'two') {
-      finger.x = x;
-      finger.y = y;
-      return this.decideTwo();
-    }
-    if (this.mode === 'tilt') {
-      const before = this.pair();
-      finger.x = x;
-      finger.y = y;
-      const after = this.pair();
-      return before && after ? [{ kind: 'tilt', dy: after.y - before.y }] : [];
-    }
     if (this.mode === 'pinch') {
       const before = this.pair();
       finger.x = x;
@@ -132,30 +111,6 @@ export class Gestures {
     }
   }
 
-  /** Two fingers that have just begun moving: side by side and both going up or down is a tilt; anything else pinches. */
-  private decideTwo(): Gesture[] {
-    const [a, b] = [...this.fingers];
-    const fromA = a && this.twoFrom.get(a[0]), fromB = b && this.twoFrom.get(b[0]);
-    if (!a || !b || !fromA || !fromB) return [];
-    const da = { x: a[1].x - fromA.x, y: a[1].y - fromA.y }, db = { x: b[1].x - fromB.x, y: b[1].y - fromB.y };
-    const far = Math.max(Math.hypot(da.x, da.y), Math.hypot(db.x, db.y)), near = Math.min(Math.hypot(da.x, da.y), Math.hypot(db.x, db.y));
-    if (far < TWO_SLOP_PX) return [];
-    // One finger off and the other not yet: wait a little for it (touches come in one finger at a time); a finger that
-    // stays put while the other goes on is a thumb-anchored pinch.
-    if (near < TWO_SLOP_PX / 2 && far < 2 * TWO_SLOP_PX) return [];
-    const before = { x: (fromA.x + fromB.x) / 2, y: (fromA.y + fromB.y) / 2, far: Math.hypot(fromA.x - fromB.x, fromA.y - fromB.y), angle: Math.atan2(fromB.y - fromA.y, fromB.x - fromA.x) };
-    const after = this.pair();
-    if (!after) return [];
-    const level = Math.abs(Math.sin(before.angle)) <= Math.sin(TILT_LEVEL_RAD);
-    const together = Math.sign(da.y) === Math.sign(db.y) && da.y !== 0 && Math.abs(da.x) <= Math.abs(da.y) && Math.abs(db.x) <= Math.abs(db.y);
-    if (level && together && Math.abs(after.far - before.far) < Math.abs(after.y - before.y)) {
-      this.mode = 'tilt';
-      return [{ kind: 'tilt', dy: after.y - before.y }];
-    }
-    this.mode = 'pinch';
-    return this.pinchStep(before, after);
-  }
-
   private pinchStep(before: { x: number; y: number; far: number; angle: number }, after: { x: number; y: number; far: number; angle: number }): Gesture[] {
     const step = after.angle - before.angle;
     let turn = step - 2 * Math.PI * Math.round(step / (2 * Math.PI));
@@ -169,7 +124,7 @@ export class Gestures {
 
   up(id: number, x: number, y: number, t: number): Gesture[] {
     if (!this.fingers.delete(id)) return [];
-    if ((this.mode === 'two' || this.mode === 'pinch' || this.mode === 'tilt') && this.fingers.size === 1) {
+    if (this.mode === 'pinch' && this.fingers.size === 1) {
       const [left] = this.fingers;
       if (left) {
         this.mode = 'pan';

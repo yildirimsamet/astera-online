@@ -3,7 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { findSceneTap } from '../lib/sceneTap.js';
-import { BASE_GRADE, FOV_Y, ISO, PAINTED_SEEN, backOf, eyeAxes, eyeOf, gradeStep, groundAt, paintedSeen, panned, pinched, steady, tilted, turnable, turning, twisted, type Pose, type View } from './cameraView.js';
+import { BASE_GRADE, FOV_Y, ISO, PAINTED_SEEN, backOf, eyeAxes, eyeOf, gradeStep, groundAt, paintedSeen, panned, pinched, pitchAt, quarterOf, quarterTurn, steady, turnable, turning, twisted, type Pose, type View } from './cameraView.js';
 import { Gestures, type Gesture } from './gestures.js';
 import { CAMERA_FAR, FIELD, glide, tagScale, viewClamp, zoomRange } from './terrain.js';
 
@@ -17,8 +17,6 @@ const STILL_PX_S = 24;
 const LANDING_MS = 620;
 /** A right-button drag on a desktop turns the base this much a pixel across (a phone twists two fingers). */
 const MOUSE_TURN = 0.006;
-/** Two fingers (or a right-button drag) tilt the eye this much a pixel up or down (a map app's shove). */
-const TILT_PER_PX = 0.006;
 const BASIS = new THREE.Matrix4();
 const AXIS = { right: new THREE.Vector3(), up: new THREE.Vector3(), back: new THREE.Vector3() };
 
@@ -53,7 +51,7 @@ export interface Hands {
  * a roof), two pinch about their middle, a flung base glides on; what it shows never leaves the land. One reader
  * owns every pointer (`Gestures`), so a second finger can never make the view leap.
  */
-export const CameraRig = memo(function CameraRig({ focus = null, pose = ISO, hands, awake = true, reach = FIELD }: {
+export const CameraRig = memo(function CameraRig({ focus = null, pose = ISO, hands, awake = true, reach = FIELD, turned, home = 0 }: {
   /** Glide there once (a new object, a new glide); a finger on the base ends it. */
   focus?: Focus | null;
   /** The angle to look from: the base's isometric one, or a field's tactical one in a battle; the camera turns to it (fingers never stop a turn). */
@@ -63,6 +61,10 @@ export const CameraRig = memo(function CameraRig({ focus = null, pose = ISO, han
   awake?: boolean;
   /** How far from the base's centre the view may go (out over the battlefields in a battle). */
   reach?: number;
+  /** Told which of the base's four corners the camera settled on (0 is the first) after a turn. */
+  turned?: (quarter: number) => void;
+  /** A new number turns the base back round to its first corner (the compass). */
+  home?: number;
 }) {
   const size = useThree((s) => s.size);
   const get = useThree((s) => s.get);
@@ -72,15 +74,17 @@ export const CameraRig = memo(function CameraRig({ focus = null, pose = ISO, han
   const toPose = useRef(pose);
   toPose.current = pose;
   /**
-   * How far the player has turned the base round from `pose` (owner 2026-12-08) and the tilt they chose (owner
-   * 2026-12-09); a field's square look drops both.
+   * How far the player has turned the base round from `pose` (owner 2026-12-08), settling on a corner when let go
+   * (owner 2026-12-09 evening, A); a field's square look drops it. The base's tilt is never the player's: it follows
+   * the zoom (`pitchAt`).
    */
   const spin = useRef(0);
-  const lean = useRef<number | null>(null);
-  if (!turnable(pose)) { spin.current = 0; lean.current = null; }
+  if (!turnable(pose)) spin.current = 0;
   const want = useRef(pose);
-  const wanted = turnable(pose) ? { yaw: pose.yaw + spin.current, pitch: lean.current ?? pose.pitch } : pose;
+  const wanted = turnable(pose) ? { yaw: pose.yaw + spin.current, pitch: pose.pitch } : pose;
   if (!samePose(want.current, wanted)) want.current = wanted;
+  const told = useRef(turned);
+  told.current = turned;
   /** A desktop's right-button drag: where the pointer was. */
   const mouseTurn = useRef<{ x: number; y: number } | null>(null);
   /** The turn under way: where it set out from, to what, and when. */
@@ -90,13 +94,20 @@ export const CameraRig = memo(function CameraRig({ focus = null, pose = ISO, han
   const landing = useRef<{ to: number; from: number; at: number } | null>(null);
   const panning = useRef(false);
 
+  /** How near the camera may come; over the base it is measured from the isometric look the tilt curve starts at. */
+  const rangeOf = useCallback((at: Pose) => {
+    const { width, height } = get().size;
+    return zoomRange(width, height, reach, turnable(toPose.current) ? ISO : at);
+  }, [get, reach]);
   /** The view put on the camera, held over the base and inside its tilt; false when the base's edge stopped it. */
   const show = useCallback((next: View): boolean => {
     const size = get().size;
-    const range = zoomRange(size.width, size.height, reach, next.pose);
+    const range = rangeOf(next.pose);
     const zoom = Math.min(range.max, Math.max(range.min, next.zoom));
     const { x, z } = viewClamp(next.x, next.z, reach);
-    const held = steady({ x, z, zoom, pose: next.pose }, size);
+    // Over the base, out of a turn, the tilt is the zoom's.
+    const pose = turnable(toPose.current) && turn_.current === null ? { yaw: next.pose.yaw, pitch: pitchAt(zoom, range) } : next.pose;
+    const held = steady({ x, z, zoom, pose }, size);
     view.current = held;
     const cam = camera.current;
     if (cam) {
@@ -110,18 +121,17 @@ export const CameraRig = memo(function CameraRig({ focus = null, pose = ISO, han
       get().gl.domElement.parentElement?.style.setProperty('--v2-tag', String(tagScale(zoom, range.start)));
     }
     return Math.hypot(next.x - x, next.z - z) < 1e-6;
-  }, [get, reach]);
+  }, [get, reach, rangeOf]);
 
   useLayoutEffect(() => { show(view.current); }, [show, size]);
   useLayoutEffect(() => {
     if (!awake) return;
-    const { width, height } = get().size;
-    const { min, start } = zoomRange(width, height, reach, view.current.pose);
+    const { min, start } = rangeOf(view.current.pose);
     const to = Math.max(view.current.zoom, start);
     landing.current = { from: min, to, at: performance.now() };
     show({ ...view.current, zoom: min });
     return () => { if (landing.current) { show({ ...view.current, zoom: landing.current.to }); landing.current = null; } };
-  }, [awake, get, show, reach]);
+  }, [awake, show, rangeOf]);
   useEffect(() => { goal.current = focus; fling.current = { x: 0, y: 0, vx: 0, vy: 0 }; }, [focus]);
 
   const local = useCallback((x: number, y: number) => {
@@ -153,16 +163,22 @@ export const CameraRig = memo(function CameraRig({ focus = null, pose = ISO, han
     if (!turnable(toPose.current) || turn_.current !== null) return;
     show(next);
     spin.current = view.current.pose.yaw - toPose.current.yaw;
-    lean.current = view.current.pose.pitch;
     want.current = view.current.pose;
   }, [show]);
+  /** Let go: the base turns on to its nearest corner (or `to`), and says which it faces. */
+  const settle = useCallback((to?: number) => {
+    if (!turnable(toPose.current)) return;
+    const next = to ?? quarterTurn(spin.current);
+    if (to === undefined && Math.abs(next - spin.current) < 1e-9) return;
+    spin.current = next;
+    want.current = { yaw: toPose.current.yaw + next, pitch: toPose.current.pitch };
+    told.current?.(quarterOf(next));
+  }, []);
+  const homeSeen = useRef(home);
+  useEffect(() => { if (home !== homeSeen.current) { homeSeen.current = home; settle(0); } }, [home, settle]);
   /** The player turns the base round the screen point (x, y). */
   const turnBy = useCallback((turn: number, x: number, y: number) => {
     own(twisted(view.current, get().size, turn, x, y));
-  }, [get, own]);
-  /** The player tilts the eye about the middle of the screen; up the screen is towards the horizon. */
-  const tiltBy = useCallback((dy: number) => {
-    own(tilted(view.current, get().size, dy * TILT_PER_PX));
   }, [get, own]);
 
   const act = useCallback((list: readonly Gesture[]) => {
@@ -181,13 +197,10 @@ export const CameraRig = memo(function CameraRig({ focus = null, pose = ISO, han
           break;
         }
         case 'fling': fling.current = { ...local(g.x, g.y), vx: g.vx, vy: g.vy }; break;
-        case 'tilt': tiltBy(g.dy); break;
         case 'pinch': {
           const p = local(g.x, g.y);
-          const { width, height } = get().size;
           if (g.turn !== 0) turnBy(g.turn, p.x, p.y);
-          const range = zoomRange(width, height, reach, view.current.pose);
-          show(pinched(view.current, { width, height }, range, { ...g, ...p }));
+          show(pinched(view.current, get().size, rangeOf(view.current.pose), { ...g, ...p }));
           break;
         }
         case 'grab': h.grab?.(ground(g.x, g.y)); break;
@@ -200,7 +213,8 @@ export const CameraRig = memo(function CameraRig({ focus = null, pose = ISO, han
     }
     const moving = gestures.panning || Math.hypot(fling.current.vx, fling.current.vy) > STILL_PX_S;
     if (moving !== panning.current) { panning.current = moving; h.panning?.(moving); }
-  }, [hands, ground, show, local, get, badgeScope, gestures, turnBy, tiltBy]);
+    if (!gestures.panning && mouseTurn.current === null) settle();
+  }, [hands, ground, show, local, get, badgeScope, gestures, turnBy, rangeOf, settle]);
 
   useEffect(() => {
     const pane = get().gl.domElement.parentElement;
@@ -217,14 +231,13 @@ export const CameraRig = memo(function CameraRig({ focus = null, pose = ISO, han
       if (mouseTurn.current !== null && e.pointerType === 'mouse') {
         const { width, height } = get().size;
         turnBy((e.clientX - mouseTurn.current.x) * MOUSE_TURN, width / 2, height / 2);
-        tiltBy(e.clientY - mouseTurn.current.y);
         mouseTurn.current = { x: e.clientX, y: e.clientY };
         return;
       }
       act(gestures.move(e.pointerId, e.clientX, e.clientY, e.timeStamp));
     };
     const up = (e: PointerEvent) => {
-      if (e.pointerType === 'mouse' && e.button === 2) { mouseTurn.current = null; return; }
+      if (e.pointerType === 'mouse' && e.button === 2) { mouseTurn.current = null; settle(); return; }
       act(gestures.up(e.pointerId, e.clientX, e.clientY, e.timeStamp));
     };
     const lost = (e: PointerEvent) => { act(gestures.cancel(e.pointerId)); };
@@ -249,7 +262,7 @@ export const CameraRig = memo(function CameraRig({ focus = null, pose = ISO, han
       window.removeEventListener('pointerup', up);
       window.removeEventListener('pointercancel', lost);
     };
-  }, [get, gestures, act, turnBy, tiltBy]);
+  }, [get, gestures, act, turnBy, settle]);
 
   useFrame((_, dt) => {
     act(gestures.tick(performance.now()));
@@ -269,8 +282,9 @@ export const CameraRig = memo(function CameraRig({ focus = null, pose = ISO, han
     BASE_GRADE.value = gradeStep(BASE_GRADE.value, turnable(toPose.current), seconds * 1000);
     const moving = gestures.panning || Math.hypot(fling.current.vx, fling.current.vy) > STILL_PX_S;
     if (moving !== panning.current) { panning.current = moving; hands.current.panning?.(moving); }
-    // Where the look is going, inside the tilt allowed this near (so a held-up tilt is not chased).
-    const to = steady({ ...view.current, pose: want.current }, get().size).pose;
+    // Where the look is going (over the base, at the zoom's tilt), inside the tilt allowed this near.
+    const aim = turnable(toPose.current) ? { yaw: want.current.yaw, pitch: pitchAt(view.current.zoom, rangeOf(want.current)) } : want.current;
+    const to = steady({ ...view.current, pose: aim }, get().size).pose;
     if (!samePose(view.current.pose, to)) {
       if (!turn_.current || !samePose(turn_.current.to, to)) turn_.current = { from: view.current.pose, to, at: performance.now() };
       show({ ...view.current, pose: turning(turn_.current.from, to, performance.now() - turn_.current.at) });

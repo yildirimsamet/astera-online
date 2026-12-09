@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { BASE_SIDES, MEYDAN, fieldToWorld } from '@astera/rules/siege2d';
 import {
-  FOV_Y, ISO, MAX_PITCH, MIN_EYE, MIN_PITCH, TURN_MS, atHeight, distanceOf, eyeOf, gradeStep, groundAt, panned, paintedSeen,
-  pinched, screenOf, sightOf, steady, tacticalPose, tilted, turnable, turnedToward, turning, twisted, type Pose, type View,
+  FAR_PITCH, FOV_Y, ISO, MAX_PITCH, MIN_EYE, MIN_PITCH, NEAR_PITCH, TURN_MS, atHeight, distanceOf, eyeOf, gradeStep, groundAt,
+  panned, paintedSeen, pinched, pitchAt, quarterOf, quarterTurn, screenOf, sightOf, steady, tacticalPose, turnable, turnedToward,
+  turning, twisted, type Pose, type View,
 } from '../src/v2base/cameraView.js';
 import { FIELD } from '../src/v2base/terrain.js';
 
@@ -115,43 +116,59 @@ describe('v2 base view', () => {
   });
 });
 
-/** Owner 2026-12-09: "Kamera açısı 5-10 dereceye kadar inebilmeli, yukarıya doğru 90 derece dik şekle kadar çıkabilmeli." */
-describe('v2 base view, tilted', () => {
+/**
+ * Owner 2026-12-09 evening: the free camera "beklediğim gibi hissettirmiyor"; picked A: as Civilization and Anno, the
+ * tilt follows the zoom (far out steep, the opening at the isometric angle, close in low), and a turn settles on one of
+ * the base's four corners.
+ */
+describe('v2 base view, tilt by zoom', () => {
   const deg = (d: number) => (d * Math.PI) / 180;
-  it('goes from low over the ground (8°) to straight down (90°), no further either way', () => {
+  const range = { min: 8, start: 14, max: 60 };
+  it('far out looks steeply down (60°), the opening at the isometric angle, closest low (20°); past either end it holds', () => {
+    expect(FAR_PITCH).toBeCloseTo(deg(60), 6);
+    expect(NEAR_PITCH).toBeCloseTo(deg(20), 6);
+    expect(pitchAt(range.min, range)).toBeCloseTo(FAR_PITCH, 6);
+    expect(pitchAt(range.start, range)).toBeCloseTo(ISO.pitch, 6);
+    expect(pitchAt(range.max, range)).toBeCloseTo(NEAR_PITCH, 6);
+    expect(pitchAt(2, range)).toBeCloseTo(FAR_PITCH, 6);
+    expect(pitchAt(500, range)).toBeCloseTo(NEAR_PITCH, 6);
+  });
+
+  it('comes in smoothly: always lower the nearer, with no jump at the opening', () => {
+    let last = pitchAt(range.min, range);
+    for (let zoom = range.min; zoom <= range.max; zoom += 0.25) {
+      const p = pitchAt(zoom, range);
+      expect(p).toBeLessThanOrEqual(last + 1e-9);
+      expect(last - p).toBeLessThan(deg(1.5));
+      last = p;
+    }
+  });
+
+  it('a turn settles on the nearest quarter; its quarter counts 0–3 round, whichever way it went', () => {
+    expect(quarterTurn(0.3)).toBe(0);
+    expect(quarterTurn(1.2)).toBeCloseTo(Math.PI / 2, 9);
+    expect(quarterTurn(-2.9)).toBeCloseTo(-Math.PI, 9);
+    expect(quarterOf(0)).toBe(0);
+    expect(quarterOf(Math.PI / 2)).toBe(1);
+    expect(quarterOf(-Math.PI / 2)).toBe(3);
+    expect(quarterOf(5 * Math.PI / 2)).toBe(1);
+  });
+
+  it('the eye stays inside 8°–90° and above the roofs: close in, the lowest tilt rises', () => {
     expect(MIN_PITCH).toBeCloseTo(deg(8), 6);
     expect(MAX_PITCH).toBeCloseTo(deg(90), 6);
-    const far: View = { ...view, zoom: 6 };
-    expect(tilted(far, SIZE, -5).pose.pitch).toBeCloseTo(MIN_PITCH, 6);
-    expect(tilted(far, SIZE, 5).pose.pitch).toBeCloseTo(MAX_PITCH, 6);
-    expect(tilted(far, SIZE, 0.2).pose.pitch).toBeCloseTo(ISO.pitch + 0.2, 6);
-  });
-
-  it('tilts about the middle of the screen: the place looked at stays put, the yaw too', () => {
-    const v: View = { x: 5, z: -3, zoom: 15, pose: { yaw: 0.9, pitch: 0.6 } };
-    const t = tilted(v, SIZE, -0.3);
-    expect(t.x).toBe(5);
-    expect(t.z).toBe(-3);
-    expect(t.pose.yaw).toBe(0.9);
-    near(groundAt(t, SIZE, 175, 370), { wx: 5, wz: -3 });
-  });
-
-  it('straight down, the screen is a plain map turned by the yaw, with no tumble', () => {
-    const v: View = { x: 0, z: 0, zoom: 20, pose: { yaw: 0, pitch: MAX_PITCH } };
-    const up = groundAt(v, SIZE, 175, 270), right = groundAt(v, SIZE, 275, 370);
-    near(up, { wx: 0, wz: -5 });
-    near(right, { wx: 5, wz: 0 });
-  });
-
-  it('close to the ground the eye keeps above the roofs: the lowest tilt rises as the camera comes in', () => {
     const close: View = { ...view, zoom: 90, pose: { yaw: 0, pitch: MIN_PITCH } };
     const held = steady(close, SIZE);
     expect(eyeOf(held, SIZE).y).toBeCloseTo(MIN_EYE, 4);
     expect(held.pose.pitch).toBeGreaterThan(MIN_PITCH);
-    // Far out, the low tilt is allowed as it is.
     const far: View = { ...view, zoom: 6, pose: { yaw: 0, pitch: MIN_PITCH } };
     expect(steady(far, SIZE).pose.pitch).toBe(MIN_PITCH);
-    expect(tilted(close, SIZE, -1).pose.pitch).toBeCloseTo(held.pose.pitch, 6);
+  });
+
+  it('straight down, the screen is a plain map turned by the yaw, with no tumble', () => {
+    const v: View = { x: 0, z: 0, zoom: 20, pose: { yaw: 0, pitch: MAX_PITCH } };
+    near(groundAt(v, SIZE, 175, 270), { wx: 0, wz: -5 });
+    near(groundAt(v, SIZE, 275, 370), { wx: 5, wz: 0 });
   });
 });
 

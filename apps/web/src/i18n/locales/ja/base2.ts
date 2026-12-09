@@ -15,6 +15,7 @@ export const base2 = {
   site: { cleared: "撤去完了", won: "ジェム +{{count}}", idle: "待機中", clearing: "撤去中", raised: "レベル{{level}}!", collect: "{{resource}}を{{amount}}回収", full: "満杯", storageFull: "倉庫満杯", building: "強化中", working: "稼働中" },
   builder: { title: "建設", working: "作業中のドローン", allIdle: "すべてのドローンが待機中", to: "レベル{{from}} → {{to}}", first: "建設中", finish: "完了する", next: "次は？" },
   resource: { fullIn: "満杯まで", waiting: "採取施設の待機量", collectors: "採取施設", stopped: "{{count}}基が停止中", nothing: "回収できるものはありません", collectAll: "すべて回収" },
+  view: { home: "最初の向きに戻す" },
   items: {
     COMMAND_CENTER: "司令センター",
     ALLOY_REFINERY: "合金精錬所",

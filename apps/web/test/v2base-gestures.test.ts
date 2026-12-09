@@ -56,7 +56,7 @@ describe('v2 base gestures', () => {
     g.move(1, 130, 100, 16);
     expect(g.down(2, 230, 100, 30)).toEqual([]);
     // Neither finger moved: nothing moves.
-    expect(g.move(2, 230, 100, 40)).toEqual([]);
+    expect(g.move(2, 230, 100, 40)).toEqual([{ kind: 'pinch', factor: 1, x: 180, y: 100, dx: 0, dy: 0, turn: 0 }]);
     // Spread evenly: twice as far apart, same middle.
     expect(g.move(1, 80, 100, 50)).toEqual([{ kind: 'pinch', factor: 1.5, x: 180, y: 100, dx: -25, dy: 0, turn: 0 }]);
     expect(g.move(2, 280, 100, 50)).toEqual([{ kind: 'pinch', factor: 200 / 150, x: 155, y: 100, dx: 25, dy: 0, turn: 0 }]);
@@ -90,51 +90,18 @@ describe('v2 base gestures', () => {
   });
 
   /**
-   * Owner 2026-12-09: the base tilts like a map app (Google Maps, Mapbox "shove"): two fingers side by side drag up or
-   * down together. A tilt is its own gesture, never mixed with a pinch or a turn.
+   * Owner 2026-12-09 evening: the camera was too free; its tilt now follows the zoom (as Civilization, Anno), so no
+   * gesture tilts it. Two fingers dragged up together only move the view with them.
    */
-  it('two fingers side by side dragged up together tilt, and only tilt', () => {
-    const g = make();
-    g.down(1, 100, 400, 0);
-    g.down(2, 200, 410, 5);
-    expect(g.move(1, 100, 396, 10)).toEqual([]);
-    const first = [...g.move(2, 201, 396, 15), ...g.move(1, 101, 380, 20)];
-    expect(first.length).toBeGreaterThan(0);
-    expect(new Set(kinds(first))).toEqual(new Set(['tilt']));
-    expect(first[0]).toEqual({ kind: 'tilt', dy: -17 });
-    const [next] = g.move(2, 205, 370, 30);
-    expect(next).toEqual({ kind: 'tilt', dy: -13 });
-    // Locked to a tilt: spreading the fingers now does not zoom or turn.
-    expect(kinds(g.move(2, 260, 300, 40))).toEqual(['tilt']);
-    expect(g.panning).toBe(true);
-  });
-
-  it('a tilt reports how far the fingers\' middle went up or down since the start, all of it, once it is known', () => {
+  it('two fingers side by side dragged up together pinch (pan their middle), never anything else', () => {
     const g = make();
     g.down(1, 100, 400, 0);
     g.down(2, 200, 400, 5);
-    g.move(1, 100, 394, 10);
-    const [t] = g.move(2, 200, 388, 15);
-    expect(t).toEqual({ kind: 'tilt', dy: -9 });
-  });
-
-  it('one finger held still while the other moves away is a pinch, once that finger has gone far enough to tell', () => {
-    const g = make();
-    g.down(1, 100, 400, 0);
-    g.down(2, 200, 400, 5);
-    expect(g.move(2, 200, 386, 10)).toEqual([]);
-    expect(kinds(g.move(2, 200, 370, 15))).toEqual(['pinch']);
-  });
-
-  it('fingers going opposite ways, or lined up up and down the screen, pinch and turn rather than tilt', () => {
-    const apart = make();
-    apart.down(1, 100, 400, 0);
-    apart.down(2, 200, 400, 5);
-    expect(new Set(kinds([...apart.move(1, 100, 420, 10), ...apart.move(2, 200, 380, 15)]))).toEqual(new Set(['pinch']));
-    const upright = make();
-    upright.down(1, 150, 300, 0);
-    upright.down(2, 160, 420, 5);
-    expect(new Set(kinds([...upright.move(1, 150, 285, 10), ...upright.move(2, 160, 405, 15)]))).toEqual(new Set(['pinch']));
+    // A phone reports the two fingers one at a time, a few pixels a step.
+    const steps = [1, 2, 3, 4, 5, 6].flatMap((k) => [...g.move(1, 100, 400 - 4 * k, 10 * k), ...g.move(2, 200, 400 - 4 * k, 10 * k + 5)]);
+    expect(steps.length).toBeGreaterThan(0);
+    expect(new Set(kinds(steps))).toEqual(new Set(['pinch']));
+    for (const step of steps) if (step.kind === 'pinch') expect(step.turn).toBe(0);
   });
 
   it('when one finger of a pinch lifts, the other pans on from where it is: no jump, no tap, no fling from the pinch', () => {

@@ -201,7 +201,22 @@ export function steady(view: View, size: Size): View {
   return pitch === view.pose.pitch ? view : { ...view, pose: { yaw: view.pose.yaw, pitch } };
 }
 
-/** Tilted by `by` radians about the middle of the screen (more is steeper), inside what is allowed. */
-export function tilted(view: View, size: Size, by: number): View {
-  return steady({ ...view, pose: { yaw: view.pose.yaw, pitch: Math.min(MAX_PITCH, Math.max(MIN_PITCH, view.pose.pitch + by)) } }, size);
+/**
+ * The base's tilt follows its zoom (owner 2026-12-09 evening, A; as Civilization and Anno): far out it looks steeply
+ * down at the whole base, at the opening from the isometric angle, closest in low over the roofs. Even steps of
+ * log-zoom, so it changes as smoothly as the pinch.
+ */
+export const FAR_PITCH = Math.PI / 3;
+export const NEAR_PITCH = Math.PI / 9;
+export function pitchAt(zoom: number, range: { min: number; start: number; max: number }): number {
+  const part = (a: number, b: number) => Math.min(1, Math.max(0, (Math.log(zoom) - Math.log(a)) / (Math.log(b) - Math.log(a))));
+  return zoom <= range.start
+    ? FAR_PITCH + (ISO.pitch - FAR_PITCH) * part(range.min, range.start)
+    : ISO.pitch + (NEAR_PITCH - ISO.pitch) * part(range.start, range.max);
 }
+
+/** A turn let go settles on the nearest of the base's four corners (owner 2026-12-09 evening, A). */
+const QUARTER = Math.PI / 2;
+export const quarterTurn = (spin: number): number => Math.round(spin / QUARTER) * QUARTER;
+/** Which corner a turn faces, 0–3 round from the first. */
+export const quarterOf = (spin: number): number => ((Math.round(spin / QUARTER) % 4) + 4) % 4;

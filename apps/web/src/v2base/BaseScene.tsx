@@ -66,6 +66,10 @@ interface Props {
   pose?: Pose | undefined;
   /** How far out the camera may go (`FIELD_REACH` in a battle: over the battlefields). */
   reach?: number;
+  /** Told which of the base's four corners the camera settled on after a turn (0 is the first). */
+  turned?: (quarter: number) => void;
+  /** A new number turns the view back round to the base's first corner (the compass). */
+  home?: number;
   /** More of the world drawn with the base (the live raid's ships and effects). */
   children?: ReactNode;
 }
@@ -73,7 +77,7 @@ interface Props {
 const NO_HANDS: Hands = {};
 const NOTHING: readonly SceneItem[] = [];
 
-export function BaseScene({ items, selected = null, alsoSelected = [], wallArrows = [], panning = false, flagged = [], ghost = null, busy, live, motion, hands = NO_HANDS, movable = false, grid, focus = null, pose, awake = true, reach, children }: Props) {
+export function BaseScene({ items, selected = null, alsoSelected = [], wallArrows = [], panning = false, flagged = [], ghost = null, busy, live, motion, hands = NO_HANDS, movable = false, grid, focus = null, pose, awake = true, reach, turned, home, children }: Props) {
   const selectedReach = selected ? reachOf(selected.type) : null;
   const held = ghost?.items ?? NOTHING;
   // Read at the moment of a gesture, so the camera never re-renders for it.
@@ -103,7 +107,7 @@ export function BaseScene({ items, selected = null, alsoSelected = [], wallArrow
   ], [held]);
   return (
     <Canvas frameloop={awake ? 'always' : 'never'} shadows="percentage" dpr={[1, 2]} gl={{ antialias: true, alpha: false }} style={{ touchAction: 'none' }}>
-      <CameraRig focus={focus} hands={hand} awake={awake} {...(reach === undefined ? {} : { reach })} {...(pose === undefined ? {} : { pose })} />
+      <CameraRig focus={focus} hands={hand} awake={awake} {...(reach === undefined ? {} : { reach })} {...(pose === undefined ? {} : { pose })} {...(turned === undefined ? {} : { turned })} {...(home === undefined ? {} : { home })} />
       {!awake && <Warm />}
       {/* An airless moon: a hard sun from the upper left, the dust's own light coming back up. */}
       <hemisphereLight args={['#d3def5', '#9aa0ab', 1.35]} />

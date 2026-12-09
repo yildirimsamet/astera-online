@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { settleDoc, starterBase } from '@astera/rules/base2d';
@@ -26,7 +26,15 @@ vi.mock('../src/api/queries.js', async () => {
   const actual = await vi.importActual<Record<string, unknown>>('../src/api/queries.js');
   return { ...actual, usePending: () => ({ data: { pending: [] } }) };
 });
-vi.mock('../src/v2base/BaseScene.js', () => ({ BaseScene: () => <div data-testid="base-scene" /> }));
+/** What the shell last told the scene's camera, and how the scene tells the shell where it turned. */
+const scene = vi.hoisted((): { home?: number; turned?: (quarter: number) => void } => ({}));
+vi.mock('../src/v2base/BaseScene.js', () => ({
+  BaseScene: ({ home, turned }: { home?: number; turned?: (quarter: number) => void }) => {
+    scene.home = home;
+    scene.turned = turned;
+    return <div data-testid="base-scene" />;
+  },
+}));
 vi.mock('../src/v2base/sceneReady.js', () => ({ ArrivalCurtain: () => null }));
 vi.mock('../src/v2base/MachineLayer.js', () => ({ MachineLayer: () => null }));
 vi.mock('../src/v2base/ParkedFleet.js', () => ({ ParkedFleet: () => null }));
@@ -106,6 +114,21 @@ describe('V2Shell base corners', () => {
     expect(await screen.findByRole('dialog', { name: 'raid orders r1' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'close raid' }));
     expect(close).toHaveBeenCalledTimes(1);
+  });
+
+  /** Owner 2026-12-09 evening (A): the base turns in quarters; a compass, only while turned, brings it back round. */
+  it('shows a compass only while the base is turned off its first corner; it turns the view back', async () => {
+    renderShell([]);
+    await screen.findByTestId('base-scene');
+    const label = i18n.t('base2.view.home');
+    expect(screen.queryByRole('button', { name: label })).toBeNull();
+    act(() => { scene.turned?.(2); });
+    const compass = await screen.findByRole('button', { name: label });
+    const before = scene.home ?? 0;
+    await userEvent.click(compass);
+    expect(scene.home).toBe(before + 1);
+    act(() => { scene.turned?.(0); });
+    expect(screen.queryByRole('button', { name: label })).toBeNull();
   });
 
   it('shows no orders sheet for a raid that has gone', async () => {

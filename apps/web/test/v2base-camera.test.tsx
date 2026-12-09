@@ -1,6 +1,6 @@
 import { act, cleanup, render } from '@testing-library/react';
 import { type Ref } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 
 /**
@@ -12,10 +12,12 @@ const seen = vi.hoisted(() => ({ position: [] as unknown[], fov: [] as unknown[]
 const screen = vi.hoisted(() => ({ size: { width: 350, height: 740 }, tell: new Set<() => void>() }));
 const pane = vi.hoisted((): { current: HTMLElement | null; camera: unknown } => ({ current: null, camera: null }));
 const get = vi.hoisted(() => () => ({ size: screen.size, gl: { domElement: pane.current?.firstElementChild } }));
+/** The rig's frame step, run by hand (`frames`) where a test needs time to pass. */
+const frame = vi.hoisted((): { step: ((state: unknown, dt: number) => void) | null; now: number } => ({ step: null, now: 0 }));
 vi.mock('@react-three/fiber', async () => {
   const { useSyncExternalStore } = await import('react');
   return {
-    useFrame: () => undefined,
+    useFrame: (step: (state: unknown, dt: number) => void) => { frame.step = step; },
     useThree: (pick: (s: unknown) => unknown) => {
       const size = useSyncExternalStore((cb) => { screen.tell.add(cb); return () => screen.tell.delete(cb); }, () => screen.size);
       return pick({ size, get });
@@ -33,15 +35,15 @@ vi.mock('@react-three/drei', async () => {
   };
 });
 const { CameraRig } = await import('../src/v2base/CameraRig.js');
-const { FOV_Y, ISO, MAX_PITCH, MIN_PITCH, tacticalPose } = await import('../src/v2base/cameraView.js');
+const { FOV_Y, ISO, tacticalPose } = await import('../src/v2base/cameraView.js');
 
-function open(hands = { current: {} }, pose = ISO) {
+function open(hands = { current: {} }, pose = ISO, turned?: (quarter: number) => void) {
   const box = document.createElement('div');
   box.appendChild(document.createElement('canvas'));
   document.body.appendChild(box);
   pane.current = box;
   pane.camera = new THREE.PerspectiveCamera();
-  return render(<CameraRig hands={hands} pose={pose} />);
+  return render(<CameraRig hands={hands} pose={pose} {...(turned ? { turned } : {})} />);
 }
 const cam = () => { if (pane.camera instanceof THREE.PerspectiveCamera) return pane.camera; throw new Error('no camera'); };
 const finger = (type: string, id: number, x: number, y: number, target: EventTarget = pane.current!.firstElementChild!) => {
@@ -65,6 +67,33 @@ const shove = (dy: number) => {
   finger('pointerup', 1, 120, 400 + dy, window);
   finger('pointerup', 2, 230, 400 + dy, window);
 };
+/** A second of the game's frames (60 of them), the clock going with them. */
+const frames = (seconds = 1) => {
+  for (let i = 0; i < seconds * 60; i++) { frame.now += 1000 / 60; act(() => { frame.step?.({}, 1 / 60); }); }
+};
+beforeEach(() => { vi.spyOn(performance, 'now').mockImplementation(() => frame.now); });
+/** Two fingers on either side of the middle twisted round it by `deg` degrees, then let go. */
+const twist = (deg: number) => {
+  finger('pointerdown', 1, 100, 370);
+  finger('pointerdown', 2, 250, 370);
+  const steps = 8;
+  for (let k = 1; k <= steps; k++) {
+    const a = ((deg * Math.PI) / 180) * (k / steps);
+    finger('pointermove', 1, 175 - 75 * Math.cos(a), 370 - 75 * Math.sin(a));
+    finger('pointermove', 2, 175 + 75 * Math.cos(a), 370 + 75 * Math.sin(a));
+  }
+  finger('pointerup', 1, 0, 0, window);
+  finger('pointerup', 2, 0, 0, window);
+};
+/** Two fingers spread apart (`k` > 1) or pinched together about the middle. */
+const spread = (k: number) => {
+  finger('pointerdown', 1, 135, 370);
+  finger('pointerdown', 2, 215, 370);
+  for (let i = 1; i <= 8; i++) { const r = 40 * (1 + ((k - 1) * i) / 8); finger('pointermove', 1, 175 - r, 370); finger('pointermove', 2, 175 + r, 370); }
+  finger('pointerup', 1, 0, 0, window);
+  finger('pointerup', 2, 0, 0, window);
+};
+const quarterOff = (yaw: number) => { const q = (yaw - ISO.yaw) / (Math.PI / 2); return Math.abs(q - Math.round(q)); };
 afterEach(() => { cleanup(); pane.current?.remove(); seen.position.length = 0; seen.fov.length = 0; seen.rotation.length = 0; screen.size = { width: 350, height: 740 }; });
 const resize = (width: number) => { act(() => { screen.size = { width, height: 740 }; screen.tell.forEach((cb) => { cb(); }); }); };
 
@@ -145,44 +174,83 @@ describe('v2 base camera', () => {
   });
 
   /** Owner 2026-12-09: "normal 3 boyutlu oyunlarda nasılsa öyle": a perspective eye, upright whatever it does. */
-  it('is a perspective eye with a strategy game\'s narrow lens, looking down the base at its isometric angle', () => {
+  it('is a perspective eye with a strategy game\'s narrow lens, coming down to the base at its isometric angle', () => {
     open();
+    frames();
     expect(seen.fov[0]).toBe(FOV_Y);
     expect(look().pitch).toBeCloseTo(ISO.pitch, 6);
     expect(look().roll).toBeCloseTo(0, 6);
   });
 
-  it('two fingers side by side dragged up lower the eye towards the horizon, down raise it; never past 8° or 90°', () => {
+  /** Owner 2026-12-09 evening, A: the tilt follows the zoom; nothing else tilts the eye. */
+  it('coming in lowers the eye, going out raises it; two fingers dragged up together never tilt it', () => {
     open();
-    shove(-80);
-    const lower = look().pitch;
-    expect(lower).toBeLessThan(ISO.pitch - 0.1);
-    for (let i = 0; i < 6; i++) shove(-150);
-    expect(look().pitch).toBeGreaterThanOrEqual(MIN_PITCH - 1e-6);
-    for (let i = 0; i < 12; i++) shove(150);
-    expect(look().pitch).toBeCloseTo(MAX_PITCH, 4);
+    frames();
+    const opening = look().pitch;
+    spread(1.8);
+    frames();
+    const closer = look().pitch;
+    expect(closer).toBeLessThan(opening - 0.05);
+    shove(-120);
+    frames();
+    expect(look().pitch).toBeCloseTo(closer, 6);
+    spread(0.4);
+    spread(0.4);
+    frames();
+    expect(look().pitch).toBeGreaterThan(opening + 0.05);
     expect(look().roll).toBeCloseTo(0, 6);
   });
 
-  it('straight down and turned, it is still upright: no tumble, no roll', () => {
+  it('a twist, let go, settles on the nearest of the base\'s four corners, and says which one it faces', () => {
+    const turned = vi.fn();
+    open({ current: {} }, ISO, turned);
+    frames();
+    twist(30);
+    frames();
+    expect(quarterOff(look().yaw)).toBeLessThan(1e-6);
+    expect(look().yaw).toBeCloseTo(ISO.yaw, 6);
+    twist(70);
+    frames();
+    expect(quarterOff(look().yaw)).toBeLessThan(1e-6);
+    expect(look().yaw).not.toBeCloseTo(ISO.yaw, 2);
+    expect(turned).toHaveBeenLastCalledWith(expect.any(Number));
+    expect(turned.mock.lastCall?.[0]).not.toBe(0);
+  });
+
+  it('turned off its first corner, `home` brings the base back round to it', () => {
+    const turned = vi.fn();
+    const hands = { current: {} };
+    const view = open(hands, ISO, turned);
+    twist(80);
+    frames();
+    expect(look().yaw).not.toBeCloseTo(ISO.yaw, 2);
+    view.rerender(<CameraRig hands={hands} pose={ISO} turned={turned} home={1} />);
+    frames();
+    expect(look().yaw).toBeCloseTo(ISO.yaw, 6);
+    expect(turned).toHaveBeenLastCalledWith(0);
+  });
+
+  it('straight down from far out and turned, it is still upright: no tumble, no roll', () => {
     open();
-    for (let i = 0; i < 12; i++) shove(150);
-    finger('pointerdown', 1, 100, 370);
-    finger('pointerdown', 2, 250, 370);
-    for (let k = 1; k <= 8; k++) finger('pointermove', 2, 175 + 75 * Math.cos((k * Math.PI) / 16), 370 + 75 * Math.sin((k * Math.PI) / 16));
+    spread(0.3);
+    twist(80);
+    frames();
     expect(Number.isFinite(look().yaw)).toBe(true);
     expect(Math.abs(look().roll)).toBeLessThan(1e-6);
   });
 
-  it('a desk\'s right button turns the base dragged across and tilts it dragged up or down', () => {
+  it('a desk\'s right button turns the base dragged across, never tilts it, and lets it settle on a corner', () => {
     open();
+    frames();
     const before = look();
     mouse('pointerdown', 175, 370, 2);
     mouse('pointermove', 235, 370, 2);
     expect(look().yaw).not.toBeCloseTo(before.yaw, 2);
     mouse('pointermove', 235, 300, 2);
-    expect(look().pitch).toBeLessThan(before.pitch - 0.1);
+    expect(look().pitch).toBeCloseTo(before.pitch, 6);
     mouse('pointerup', 235, 300, 2, window);
+    frames();
+    expect(quarterOff(look().yaw)).toBeLessThan(1e-6);
   });
 
   it('on a battle\'s field, seen square on, fingers neither turn nor tilt the view (owner 2026-12-08)', () => {

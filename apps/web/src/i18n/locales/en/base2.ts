@@ -16,6 +16,7 @@ export const base2 = {
   site: { cleared: "Cleared", won: "+{{count}} gems", idle: "Idle", clearing: "Clearing", raised: "Level {{level}}!", collect: "Collect {{amount}} {{resource}}", full: "Full", storageFull: "Storage full", building: "Upgrading", working: "Working" },
   builder: { title: "Builders", working: "Drones at work", allIdle: "Every drone is free", to: "Level {{from}} → {{to}}", first: "Being built", finish: "Finish", next: "What next?" },
   resource: { fullIn: "Full in", waiting: "Waiting in collectors", collectors: "Collectors", stopped: "{{count}} stopped", nothing: "Nothing to collect", collectAll: "Collect all" },
+  view: { home: "Back to the first view" },
   items: {
     COMMAND_CENTER: "Command Center",
     ALLOY_REFINERY: "Alloy Refinery",

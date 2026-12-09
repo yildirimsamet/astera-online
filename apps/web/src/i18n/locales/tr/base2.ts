@@ -15,6 +15,7 @@ export const base2 = {
   site: { cleared: "Temizlendi", won: "+{{count}} elmas", idle: "Boşta", clearing: "Temizleniyor", raised: "Seviye {{level}}!", collect: "Topla: {{amount}} {{resource}}", full: "Dolu", storageFull: "Depo dolu", building: "Yükseltiliyor", working: "Çalışıyor" },
   builder: { title: "İnşaat", working: "Çalışan dronlar", allIdle: "Bütün dronlar boşta", to: "Seviye {{from}} → {{to}}", first: "Kuruluyor", finish: "Bitir", next: "Sırada ne var?" },
   resource: { fullIn: "Dolmasına", waiting: "Toplayıcılarda bekleyen", collectors: "Toplayıcı", stopped: "{{count}} tanesi durdu", nothing: "Toplanacak bir şey yok", collectAll: "Hepsini topla" },
+  view: { home: "Baştaki görünüme dön" },
   items: {
     COMMAND_CENTER: "Komuta Merkezi",
     ALLOY_REFINERY: "Alaşım Rafinerisi",
