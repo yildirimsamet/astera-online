@@ -663,3 +663,7 @@ Durum: (her madde bitince buraya commit'iyle yazılır)
 - M12 + üs kamerası + M3 bitti (bu commit): üs açısı 40° sabit (ISO), eğme hareketi yok; iki parmak çevirmesi 12° eşiği
   geçince eşiği bir anda eklemiyor (hoplamanın kökü buydu), oradan 1:1 başlıyor; bırakınca yerinde kalır; pusula üs ilk
   yönünden 1°'den fazla dönükken çıkar. Meydan savaşı ve diziliş tam tepeden (TACTICAL_PITCH 90°); kuşatma üste (40°) kalır.
+- M10 bitti (bu commit): siyahlık 01222c32'deki ışık ayarından (yansıma 0.2, boya ×0.6) — açık gri PASS 6 boyaları için
+  doğruydu, koyu modelleri kararttı. Orta ayar: yansıma 0.4, boya ×0.85, neon ×3. B2i Komuta Merkezi (agy, gerçekçi yüzey:
+  boyalı mavi zırh, derz, perçin, CMD-01, tehlike şeridi; 14 504 üçgen) oyunda; haritaları 1024/512 (tek bina, en çok
+  bakılan; 512'de yazılar ve derzler eriyordu). Diğer 28 bina owner kararını bekliyor.

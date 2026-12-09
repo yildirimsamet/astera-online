@@ -29,11 +29,12 @@ interface Props {
 
 /**
  * How strongly the metal mirrors the soft room light. Owner 2026-12-09: under the base's sun and sky the PASS 6 graphite
- * read white, its colours and neon gone; agy's Blender look comes back with less mirror, darker paint and brighter lines.
+ * read white, its colours and neon gone; at 0.2 mirror and 0.6 paint the metal went black instead. This middle keeps
+ * both the old light-plated models and the realistic B2i command centre near agy's Blender look.
  */
-export const REFLECTION = 0.2;
-/** The paint under the base's bright sun: this much of the colour map, so graphite stays graphite. */
-const PAINT = 0.6;
+export const REFLECTION = 0.4;
+/** The paint under the base's bright sun: this much of the colour map, so light plates stay off white. */
+const PAINT = 0.85;
 /** The neon lines this much stronger than modelled, so 1–2 cm strips read in daylight. */
 const NEON = 3;
 const LIFT = 0.45;

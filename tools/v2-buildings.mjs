@@ -5,6 +5,8 @@
  * `apps/web/public/assets/v2base/buildings/<id>.glb`: meshopt geometry, webp maps, the colour map at most 512 px and
  * the normal, ORM and emissive maps 256 px (a building is at most ~300 device px across on a phone, and every map is a
  * full RGBA copy on the GPU until KTX2: tools/arena-ktx2.mjs, run on the VPS). Hierarchy, empties and clips stay.
+ * A base has one command centre, the most looked-at building: its maps are twice that (owner 2026-12-09, B2i: its
+ * markings and seams blur at 512).
  *
  * It then measures every game model and writes `apps/web/src/v2base/buildingModels.generated.ts`: each type's half width,
  * its height and its clips, which the game and its tests read without loading a model.
@@ -26,16 +28,19 @@ const SKIP = new Set(['_old', 'bastion_r']);
 
 const ids = process.argv.slice(2).length > 0 ? process.argv.slice(2)
   : readdirSync(SRC).filter((d) => !SKIP.has(d) && existsSync(join(SRC, d, `${d}.glb`)));
+/** Models drawn with twice the map size (see above). */
+const SHARP = new Set(['command_center']);
 mkdirSync(OUT, { recursive: true });
 const scratch = mkdtempSync(join(tmpdir(), 'astera-v2-buildings-'));
 try {
   for (const id of ids) {
+    const lesser = SHARP.has(id) ? '512' : '256', colour = SHARP.has(id) ? '1024' : '512';
     const source = join(SRC, id, `${id}.glb`);
     const small = join(scratch, `${id}.glb`);
     const target = join(OUT, `${id}.glb`);
     // Shrink the lesser maps first, from the lossless source, so each is compressed to webp only once.
-    execFileSync(CLI, ['resize', source, small, '--width', '256', '--height', '256', '--pattern', '*{normal,orm,emissive}'], { stdio: 'pipe' });
-    execFileSync(CLI, ['optimize', small, target, '--compress', 'meshopt', '--texture-compress', 'webp', '--texture-size', '512',
+    execFileSync(CLI, ['resize', source, small, '--width', lesser, '--height', lesser, '--pattern', '*{normal,orm,emissive}'], { stdio: 'pipe' });
+    execFileSync(CLI, ['optimize', small, target, '--compress', 'meshopt', '--texture-compress', 'webp', '--texture-size', colour,
       '--join', 'false', '--flatten', 'false', '--instance', 'false', '--simplify', 'false', '--palette', 'false'], { stdio: 'pipe' });
     console.log(`${id}: ${String(Math.round(statSync(source).size / 1024))} KB → ${String(Math.round(statSync(target).size / 1024))} KB`);
   }
