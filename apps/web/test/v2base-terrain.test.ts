@@ -3,7 +3,7 @@ import { GRID } from '@astera/rules/base2d';
 import { LAND_PX } from '../src/v2base/spriteArt.generated.js';
 import { BASE_SIDES, MEYDAN, fieldToWorld } from '@astera/rules/siege2d';
 import { ISO, MIN_PITCH, eyeOf, screenOf, tacticalPose, type View } from '../src/v2base/cameraView.js';
-import { FIELD_REACH, groundZones, ROCK_KINDS, TERRAIN_HALF, borderRocks, edgeLamps, isRockKind, mineralsAt, rimFade, rockQuads, rockTint, spriteOf, viewClamp, zoomRange, glide, tagScale, GROUND_HALF, CAMERA_FAR } from '../src/v2base/terrain.js';
+import { FIELD_REACH, groundZones, ROCK_KINDS, TERRAIN_HALF, borderRocks, edgeLamps, isRockKind, mineralsAt, rimFade, rockQuads, rockTint, spriteOf, viewClamp, zoomRange, glide, tagScale, GROUND_HALF, CAMERA_FAR, skyStars } from '../src/v2base/terrain.js';
 
 /**
  * v2 STEP 5.4 (notebook 10.8; owner 2026-12-02 "uzay boşluğunda duruyor gibi olmamalı… alanın
@@ -19,6 +19,23 @@ const onScreen = (view: View, w: number, h: number, x: number, z: number): boole
   const p = screenOf(view, SIZE(w, h), { x, y: 0, z });
   return p.x >= -1e-6 && p.x <= w + 1e-6 && p.y >= -1e-6 && p.y <= h + 1e-6;
 };
+
+/** An airless moon's sky (owner 2026-09-24: space is black, depth, stars; never heavy): seen when the eye looks out low. */
+describe('v2 base terrain: the stars over the horizon', () => {
+  it('are few, each a direction above the horizon, some bright and most faint, the same every time', () => {
+    const stars = skyStars();
+    expect(stars.length).toBeGreaterThan(400);
+    expect(stars.length).toBeLessThanOrEqual(1500);
+    for (const s of stars) {
+      expect(Math.hypot(s.x, s.y, s.z)).toBeCloseTo(1, 9);
+      expect(s.y).toBeGreaterThan(0.01);
+      expect(s.light).toBeGreaterThan(0);
+      expect(s.light).toBeLessThanOrEqual(1);
+    }
+    expect(stars.filter((s) => s.light > 0.7).length).toBeLessThan(stars.length * 0.15);
+    expect(skyStars()).toEqual(stars);
+  });
+});
 
 /** Owner 2026-12-09: a true 3D camera over a planet's ground that runs on to the horizon. */
 describe('v2 base terrain: the camera over the land', () => {

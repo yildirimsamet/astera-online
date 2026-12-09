@@ -4,14 +4,14 @@ import * as THREE from 'three';
 import { GRID } from '@astera/rules/base2d';
 import { GROUNDS } from './spriteArt.generated.js';
 import { BASE_GRADE } from './cameraView.js';
-import { GROUND_HALF, edgeLamps, groundZones, rimFade, type Zone } from './terrain.js';
+import { CAMERA_FAR, GROUND_HALF, edgeLamps, groundZones, rimFade, skyStars, type Zone } from './terrain.js';
 
 /**
  * THE MOON'S GROUND, AND WHAT LIES FLAT ON IT. Nothing flat reads or writes depth: it is drawn first,
  * in `LAYER` order, and everything that stands is drawn after it. (Two planes a hair apart fought
  * over the same depth on a phone and the land flashed while it moved: owner's video, 2026-12-03.)
  */
-export const LAYER = { ground: -100, plates: -95, worn: -90, mark: -80, slab: -70, grid: -60, reach: -50, foot: -40, shade: -30 } as const;
+export const LAYER = { sky: -110, ground: -100, plates: -95, worn: -90, mark: -80, slab: -70, grid: -60, reach: -50, foot: -40, shade: -30 } as const;
 
 /** A flat mark: blended, in the first queue, without depth. */
 export const FLAT = {
@@ -243,6 +243,25 @@ function DrawnPlates() {
  * be built on, and a pulse runs round them; drawn by hand (a hard-edged dash, no library picture is this plain, no
  * halo); they say where the base ends and that its power is on.
  */
+/**
+ * The black sky of an airless moon and its stars, seen when the eye looks out low (owner 2026-12-09): points a pixel or
+ * two across, as far as the camera sees, riding with the eye so they never come nearer; the ground draws over them.
+ */
+export function SkyStars() {
+  const camera = useThree((s) => s.camera);
+  const ref = useRef<THREE.Points>(null);
+  const [geometry, material] = useMemo(() => {
+    const stars = skyStars(), far = CAMERA_FAR * 0.9;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(stars.flatMap((s) => [s.x * far, s.y * far, s.z * far]), 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(stars.flatMap((s) => [s.light, s.light, s.light * 1.04]), 3));
+    return [g, new THREE.PointsMaterial({ size: 1.6, sizeAttenuation: false, vertexColors: true, depthWrite: false, depthTest: false, fog: false })];
+  }, []);
+  useLayoutEffect(() => () => { geometry.dispose(); material.dispose(); }, [geometry, material]);
+  useFrame(() => { ref.current?.position.copy(camera.position); });
+  return <points ref={ref} geometry={geometry} material={material} renderOrder={LAYER.sky} frustumCulled={false} raycast={() => undefined} />;
+}
+
 export function EdgeLamps() {
   const lamps = useMemo(edgeLamps, []);
   const geometry = useMemo(() => {

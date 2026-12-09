@@ -67,6 +67,18 @@ export function viewClamp(x: number, z: number, reach = FIELD): { x: number; z: 
   return { x: Math.min(reach, Math.max(-reach, x)), z: Math.min(reach, Math.max(-reach, z)) };
 }
 
+/**
+ * The stars over an airless moon (owner 2026-09-24: space is black, depth, stars, and never heavy): directions above
+ * the horizon, evenly over the dome, each with how bright it is; most faint, a few bright.
+ */
+export function skyStars(count = 900): { x: number; y: number; z: number; light: number }[] {
+  const rand = (k: number) => { const h = Math.sin(k * 12.9898 + 78.233) * 43758.5453; return h - Math.floor(h); };
+  return Array.from({ length: count }, (_, i) => {
+    const y = 0.02 + 0.98 * rand(i * 3 + 1), round = 2 * Math.PI * rand(i * 3 + 2), flat = Math.sqrt(1 - y * y);
+    return { x: flat * Math.cos(round), y, z: flat * Math.sin(round), light: 0.15 + 0.85 * rand(i * 3 + 3) ** 4 };
+  });
+}
+
 /** Smooth value noise in [0, 1] from a hashed lattice. */
 export function noise2(x: number, y: number): number {
   const hash = (i: number, j: number) => {
