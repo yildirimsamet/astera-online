@@ -27,8 +27,15 @@ interface Props {
   motion?: ((item: SceneItem, seconds: number) => Motion | null) | undefined;
 }
 
-/** How strongly the metal mirrors the soft room light (the lab's chosen look, 2026-12-08). */
-export const REFLECTION = 0.55;
+/**
+ * How strongly the metal mirrors the soft room light. Owner 2026-12-09: under the base's sun and sky the PASS 6 graphite
+ * read white, its colours and neon gone; agy's Blender look comes back with less mirror, darker paint and brighter lines.
+ */
+export const REFLECTION = 0.2;
+/** The paint under the base's bright sun: this much of the colour map, so graphite stays graphite. */
+const PAINT = 0.6;
+/** The neon lines this much stronger than modelled, so 1–2 cm strips read in daylight. */
+const NEON = 3;
 const LIFT = 0.45;
 const TONE = { still: 1, chosen: 1.22, lifted: 1.12, ruin: 0.32 } as const;
 /** A ruin: crushed to this much of its height, sunk a little. */
@@ -83,6 +90,8 @@ function TypeModels({ type, items, live, selectedId = null, lifted = false, moti
       if (m instanceof THREE.MeshStandardMaterial) {
         m.envMap = roomLight(gl);
         m.envMapIntensity = REFLECTION;
+        m.color.multiplyScalar(PAINT);
+        m.emissiveIntensity *= NEON;
         // A ruin's lights are out: the emissive follows the tone, gone below a third.
         m.onBeforeCompile = (shader) => {
           shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>',
