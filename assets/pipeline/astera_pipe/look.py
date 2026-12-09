@@ -91,7 +91,7 @@ GROUPS: dict[str, Group] = {
                      ("bastion", "harpoon", "mortar", "thorn", "intercept_ramp", "arc_pylon")),
     "tech": Group(srgb("#7446c4"), srgb("#b77bff"),
                   ("research_lab", "capsule_lab", "weapons_workshop", "radar_station", "probe_battery")),
-    "army": Group(srgb("#6b7a3a"), srgb("#ffa21f"), ("shipyard", "fleet_hangar", "launch_pad", "repair_yard")),
+    "army": Group(srgb("#2f9e9a"), srgb("#ffa21f"), ("shipyard", "fleet_hangar", "launch_pad", "repair_yard")),
     "traps": Group(srgb("#e0b020"), srgb("#ff3b2b"), ("plasma_mine", "pulse_spring", "emp_trap")),
 }
 

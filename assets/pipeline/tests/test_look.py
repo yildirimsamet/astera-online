@@ -31,6 +31,12 @@ class LookTest(unittest.TestCase):
         self.assertTrue(15 <= hue(look.GROUPS["alloy"].paint) <= 35)
         self.assertTrue(80 <= hue(look.GROUPS["deuterium"].paint) <= 110)
 
+    def test_army_is_not_a_second_green(self):
+        # Owner 2026-12-10: olive army read as deuterium's green in the reference set; army takes teal.
+        import colorsys
+        hue = lambda c: colorsys.rgb_to_hsv(*look.to_srgb(c))[0] * 360
+        self.assertGreater(abs(hue(look.GROUPS["army"].paint) - hue(look.GROUPS["deuterium"].paint)), 60)
+
     def test_nothing_is_too_dark(self):
         # Art direction: avoid excessively dark bodies; only recesses may go near black, never below 0.04 linear.
         for name, m in look.MATERIALS.items():
