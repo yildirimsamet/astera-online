@@ -9,6 +9,7 @@ import { createLocalVisibility, localSphereVisible, hullPartRadius } from './for
 import { createHullBatches, shownInScene, type HullBatch, type HullBatches } from './hullBatches.js';
 import { cosmeticById } from '@astera/rules';
 import type { ShipCosmeticEquipment } from '@astera/rules';
+import { finishGalaxyHull } from './hullFinish.js';
 import { hullBorderColour, hullRimMaterial, withSmoothNormals } from './hullRim.js';
 import { shipHullModels } from './shipCosmetics.js';
 import {
@@ -409,9 +410,7 @@ function LoadedHull({ url, scale, glow, focused, fog = true, foreground = true, 
         configureOpaqueTransparentBody(material);
         material.depthTest = true;
         if ('fog' in material) material.fog = fog;
-        if (material instanceof THREE.MeshStandardMaterial) {
-          material.roughness = Math.max(0.38, Math.min(0.86, material.roughness));
-        }
+        finishGalaxyHull(material);
         return material;
       });
       node.material = Array.isArray(node.material) ? materials : materials[0]!;
@@ -666,7 +665,7 @@ function hullBodyMaterial(source: THREE.Material | THREE.Material[]): THREE.Mate
   const clones = (Array.isArray(source) ? source : [source]).map((material) => {
     const clone = material.clone();
     configureOpaqueTransparentBody(clone);
-    if (clone instanceof THREE.MeshStandardMaterial) clone.roughness = Math.max(0.38, Math.min(0.86, clone.roughness));
+    finishGalaxyHull(clone);
     return clone;
   });
   return Array.isArray(source) ? clones : clones[0]!;
