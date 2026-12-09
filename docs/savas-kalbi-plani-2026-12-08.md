@@ -580,6 +580,12 @@ Owner ek görevler (2026-12-09 gece, aynen özü):
 N4 f5cec059 (8 px dolu nokta) · N1 03bcd99e (tarafsız şerit 10 karo, setback 6, oklar küçüldü, motor v3.4; fieldFrame'de
 sin(pitch) ters taraftaydı, düzeltildi) · N5 5c1e2145 (tamirci hedefine bağlı kalır, %25 eşik; kuşatmada en yakın yaralı;
 motor v3.5, dört JS motoru aynı).
+Devam (2026-12-09): C9 de87311b (kapsül filoyla giderken evde görünmez) · C7 614a3cb0 (en uzak zoom'da galaksiye
+otomatik geçiş yok) · C6 edd636ac (ret uyarısı bildirim katmanında, çubuğun hemen altında) · C8 af901ca0 (galaksi gövde
+tonu ×0.74) · C3 ad26dbef (boştaki silah 2–3 sn'de bir ±30° bakar) · N2 469ab760 (Kalkan yemi = zeminde hex alan +
+dönen parçalı yayıcı halka `gate-ring-scifi`; bariyer = `em-barrier-rgb` kavisli enerji perdesi; elenenler commit'te) ·
+13+14 agy B2f'de (B2.md PASS 6: kristal buz mavisi #7fd0ff, döteryum limon #a8ea4c, her binada ince neon; yeni kargo
+roketi modeli, oyunun bağlantı sözleşmesiyle).
 Not (owner'a): HEAD tek başına derlenmiyor — cd9a9738 (12-07) `field.ts`'i commit edilmemiş `tech.ts`'teki
 `raisedHp/raisedBy/SiegeBoosts`'a bağladı (araştırma ağacı işi çalışma ağacında, commit'siz). Golden pin'ler ortak çalışma
 ağacına göre. Araştırma ağacı commit edilince düzelir.
