@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { phaseOf, type SceneItem } from './baseView.js';
-import { clipOf, idleLook, modelOf } from './buildingModels.js';
+import { clipOf, idleLook, modelOf, shadowMoved } from './buildingModels.js';
 import { BuildingRig } from './buildingRig.js';
 import type { Motion } from './machines.js';
 import type { SpriteLive } from './SpriteLayer.js';
@@ -153,6 +153,14 @@ function TypeModels({ type, items, live, selectedId = null, lifted = false, moti
     gl.shadowMap.needsUpdate = true;
   });
   useLayoutEffect(() => () => { gl.shadowMap.needsUpdate = true; }, [gl]);
-  useFrame(({ clock: c }) => { if (built.moving) draw(c.elapsedTime); });
+  // A moving part's shadow is drawn again the frame it moves, not when something else next changes (M9).
+  const seen = useMemo(() => built.meshes.map((m) => new Float32Array(m.instanceMatrix.array.length)), [built]);
+  useFrame(({ clock: c }) => {
+    if (!built.moving) return;
+    draw(c.elapsedTime);
+    let moved = false;
+    built.meshes.forEach((m, j) => { if (shadowMoved(seen[j]!, m.instanceMatrix.array)) moved = true; });
+    if (moved) gl.shadowMap.needsUpdate = true;
+  });
   return <primitive object={built.group} />;
 }

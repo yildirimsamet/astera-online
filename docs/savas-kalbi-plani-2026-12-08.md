@@ -683,3 +683,7 @@ Durum: (her madde bitince buraya commit'iyle yazılır)
 - M5 bitti (bu commit): kitte `LevelStars` (yıldız glifi, altın dolu / koyu çelik boş, sert koyu kenar, parlama yok).
   Savaş kartı: seviye kadar yıldız (sayı yok); ordu kartı (ShipCard): en yüksek seviyeye kadar yıldız, gelinen kadar dolu.
   Sesli etiket seviyeyi kelimeyle söyler.
+- M9 bitti (bu commit): üssün gölge haritası performans için yalnız değişiklikte çiziliyor (`autoUpdate = false`); taret
+  bakınması, dönen anten gibi her karede değişen parçalar bunu tetiklemiyordu, gölge başka bir olayla geç yetişiyordu.
+  Artık hareketli bir parça o karede kıpırdadıysa (`shadowMoved`, 1e-5 eşik) gölge aynı karede yeniden çizilir; duran üste
+  ek maliyet yok. Masaüstü 60 fps; S22 ölçülmedi.

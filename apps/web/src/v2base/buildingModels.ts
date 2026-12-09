@@ -47,3 +47,20 @@ export function idleLook(item: { wx: number; wz: number }, seconds: number): num
   const into = Math.min(1, (t - start) / LOOK.turn);
   return aim(k - 1) + (aim(k) - aim(k - 1)) * into * into * (3 - 2 * into);
 }
+
+/** Less than this in a matrix moves no shadow's pixel. */
+const STILL = 1e-5;
+/**
+ * Whether the parts drawn now (`now`, instance matrices) moved since `seen`, which is brought up to date. The base's
+ * shadows are drawn again only on a change (BaseScene `Sun`); a gun turning or a dish spinning is one, the frame it
+ * happens (owner 2026-12-09 M9: the shadows followed the turrets late).
+ */
+export function shadowMoved(seen: Float32Array, now: ArrayLike<number>): boolean {
+  if (seen.length !== now.length) return true;
+  let moved = false;
+  for (let i = 0; i < now.length; i++) {
+    const v = now[i]!;
+    if (Math.abs(v - seen[i]!) > STILL) { moved = true; seen[i] = v; }
+  }
+  return moved;
+}
