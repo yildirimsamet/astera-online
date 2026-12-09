@@ -727,3 +727,4 @@ Durum:
 - Owner 2026-12-09 gece: "Kamera açısını biraz daha dikey yapar mısın, 60 derece yap bakalım nasıl olacak." ISO eğimi
   40° → 60° (deneme; owner bakacak). Boyalı üs solma penceresi daraltıldı (8°–26°), çünkü savaşın 90°'si artık yalnız
   30° uzakta.
+- Owner 2026-12-09 gece: "55 derece yapalım." ISO eğimi 60° → 55° (karar). Solma penceresi aynı (savaşın 90°'si 35° uzakta).

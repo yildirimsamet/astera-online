@@ -124,8 +124,8 @@ describe('v2 base view', () => {
  */
 describe('v2 base view, fixed angle', () => {
   const deg = (d: number) => (d * Math.PI) / 180;
-  it('looks down at 60°, from the base\'s corner (owner 2026-12-09: "60 derece yap bakalım")', () => {
-    expect(ISO.pitch).toBeCloseTo(deg(60), 6);
+  it('looks down at 55°, from the base\'s corner (owner 2026-12-09: 60° tried, then "55 derece yapalım")', () => {
+    expect(ISO.pitch).toBeCloseTo(deg(55), 6);
     expect(ISO.yaw).toBeCloseTo(Math.PI / 4, 6);
   });
 
