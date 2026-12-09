@@ -62,6 +62,31 @@ export function paintedSeen(back: { x: number; y: number; z: number }): number {
   return t * t * (3 - 2 * t);
 }
 
+/** The base and its siege turn under two fingers; a field seen square on (`tacticalPose`) never does (owner 2026-12-08). */
+export const turnable = (pose: Pose): boolean => Math.abs(pose.pitch - ISO.pitch) < 1e-6;
+
+/**
+ * How much the ground keeps the base's own colours (1) rather than the battle's grade (0): by the camera's tilt only, so
+ * a base turned any way round keeps its look and only a field's steep look takes the grade.
+ */
+export function baseGrade(pose: Pose): number {
+  const t = Math.min(1, Math.max(0, (TACTICAL_PITCH - pose.pitch) / (TACTICAL_PITCH - ISO.pitch)));
+  return t * t * (3 - 2 * t);
+}
+/** `baseGrade` of the camera's pose now, kept by the camera and read by the ground's shader as a uniform. */
+export const BASE_GRADE = { value: 1 };
+
+/**
+ * The view turned by `turn` (radians, clockwise on screen, as `Gestures` measures a twist) round the screen point
+ * (x, y): the ground there stays under it and the rest goes round with the fingers.
+ */
+export function twisted(view: View, size: Size, turn: number, x: number, y: number): View {
+  const held = groundAt(view, size, x, y);
+  const next: View = { ...view, pose: { yaw: view.pose.yaw + turn, pitch: view.pose.pitch } };
+  const now = groundAt(next, size, x, y);
+  return { ...next, x: next.x + held.wx - now.wx, z: next.z + held.wz - now.wz };
+}
+
 /** Where on the ground a screen step of (dx, dy) pixels leads, at `zoom` pixels a tile. */
 function step(dx: number, dy: number, zoom: number, pose: Pose): { wx: number; wz: number } {
   const across = dx / zoom;

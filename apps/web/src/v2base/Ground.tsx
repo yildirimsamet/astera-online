@@ -3,7 +3,7 @@ import { useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { GRID } from '@astera/rules/base2d';
 import { GROUNDS } from './spriteArt.generated.js';
-import { PAINTED_SEEN } from './cameraView.js';
+import { BASE_GRADE } from './cameraView.js';
 import { TERRAIN_HALF, edgeLamps, groundZones, rimFade, type Zone } from './terrain.js';
 
 /**
@@ -36,7 +36,7 @@ const BATTLE_GRADE = { desaturate: 0.4, value: 0.62 } as const;
  * shimmered at phone zoom (owner 2026-12-08: "çamur gibi, karıncalı").
  * VFX brief: what, a planet's wind-swept dust, a colony's poured pad, bolted deck plates where fleets land; asset, the
  * owner's generated ground art (assets/source/ground, tools/v2-ground.py); why, real materials under one sun read as
- * a place and stay under the ships in value. On a battle's field (`PAINTED_SEEN` gone) it takes the battle grade.
+ * a place and stay under the ships in value. On a battle's field (`BASE_GRADE` gone: its steep look) it takes the battle grade.
  */
 export function GroundPlane() {
   const files = ['wild', 'wild-n', 'wild2', 'wild2-n', 'build', 'build-n', 'apron', 'apron-n'].map((n) => `${GROUND}${n}.webp`);
@@ -60,7 +60,7 @@ export function GroundPlane() {
     m.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, {
         uWild: { value: t.wild }, uWildN: { value: t.wildN }, uWild2: { value: t.wild2 }, uWild2N: { value: t.wild2N }, uBuild: { value: t.build }, uBuildN: { value: t.buildN },
-        uDeck: { value: t.deck }, uDeckN: { value: t.deckN }, uSeen: PAINTED_SEEN,
+        uDeck: { value: t.deck }, uDeckN: { value: t.deckN }, uSeen: BASE_GRADE,
         uBase: { value: zone(base) }, uFields: { value: fields.map(zone) },
       });
       shader.fragmentShader = shader.fragmentShader

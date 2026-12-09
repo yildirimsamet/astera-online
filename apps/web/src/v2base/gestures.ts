@@ -10,7 +10,8 @@ export type Gesture =
   | { kind: 'pan'; dx: number; dy: number }
   | { kind: 'fling'; vx: number; vy: number }
   /** Farther apart by `factor` about (x, y), whose middle moved by (dx, dy). */
-  | { kind: 'pinch'; factor: number; x: number; y: number; dx: number; dy: number }
+  /** `turn`: how far the fingers twisted since the last one (radians, clockwise on screen), once past `TWIST_RAD`. */
+  | { kind: 'pinch'; factor: number; x: number; y: number; dx: number; dy: number; turn: number }
   | { kind: 'grab'; x: number; y: number }
   | { kind: 'lift'; x: number; y: number }
   | { kind: 'drag'; x: number; y: number }
@@ -36,6 +37,8 @@ const LIFT_MS = 450;
 /** A fling reads the finger's last moments; a finger that rested this long before lifting does not fling. */
 const FLING_WINDOW_MS = 90;
 const FLING_MIN = 120;
+/** A pinch turns the view only once its fingers have twisted this far: a plain pinch never tilts the base. */
+const TWIST_RAD = (12 * Math.PI) / 180;
 
 interface Finger { x: number; y: number }
 type Mode = 'none' | 'press' | 'pan' | 'pinch' | 'drag' | 'stream' | 'spent';
@@ -48,6 +51,8 @@ export class Gestures {
   private start = { x: 0, y: 0, t: 0, mark: false, badge: false };
   private nextStream = 0;
   private trail: { x: number; y: number; t: number }[] = [];
+  /** This pinch's twist so far, and whether it has begun turning the view. */
+  private twist = { sum: 0, on: false };
 
   constructor(private readonly rules: GestureRules) {}
 
@@ -66,6 +71,7 @@ export class Gestures {
       return [];
     }
     this.mode = this.fingers.size === 2 ? 'pinch' : 'spent';
+    this.twist = { sum: 0, on: false };
     return [];
   }
 
@@ -79,7 +85,14 @@ export class Gestures {
       finger.y = y;
       const after = this.pair();
       if (!before || !after) return [];
-      return [{ kind: 'pinch', factor: before.far > 0 ? after.far / before.far : 1, x: before.x, y: before.y, dx: after.x - before.x, dy: after.y - before.y }];
+      const step = after.angle - before.angle;
+      let turn = step - 2 * Math.PI * Math.round(step / (2 * Math.PI));
+      if (!this.twist.on) {
+        this.twist.sum += turn;
+        this.twist.on = Math.abs(this.twist.sum) > TWIST_RAD;
+        turn = this.twist.on ? this.twist.sum : 0;
+      }
+      return [{ kind: 'pinch', factor: before.far > 0 ? after.far / before.far : 1, x: before.x, y: before.y, dx: after.x - before.x, dy: after.y - before.y, turn }];
     }
     finger.x = x;
     finger.y = y;
@@ -160,9 +173,9 @@ export class Gestures {
     return [{ kind: 'stream', x: finger.x, y: finger.y }];
   }
 
-  private pair(): { x: number; y: number; far: number } | null {
+  private pair(): { x: number; y: number; far: number; angle: number } | null {
     const [a, b] = [...this.fingers.values()];
-    return a && b ? { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, far: Math.hypot(a.x - b.x, a.y - b.y) } : null;
+    return a && b ? { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, far: Math.hypot(a.x - b.x, a.y - b.y), angle: Math.atan2(b.y - a.y, b.x - a.x) } : null;
   }
 
   private flung(t: number): Gesture[] {

@@ -3,7 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { findSceneTap } from '../lib/sceneTap.js';
-import { ISO, PAINTED_SEEN, backOf, groundAt, paintedSeen, panned, pinched, turning, type Pose, type View } from './cameraView.js';
+import { BASE_GRADE, ISO, PAINTED_SEEN, backOf, baseGrade, groundAt, paintedSeen, panned, pinched, turnable, turning, twisted, type Pose, type View } from './cameraView.js';
 import { Gestures, type Gesture } from './gestures.js';
 import { FIELD, glide, tagScale, viewClamp, viewHalf, zoomRange } from './terrain.js';
 
@@ -16,6 +16,10 @@ const FRICTION = 4.2;
 const STILL_PX_S = 24;
 /** The camera's way down as the base comes on screen. */
 const LANDING_MS = 620;
+/** A right-button drag on a desktop turns the base this much a pixel (a phone twists two fingers). */
+const MOUSE_TURN = 0.006;
+
+const samePose = (a: Pose, b: Pose): boolean => Math.abs(a.yaw - b.yaw) < 1e-6 && Math.abs(a.pitch - b.pitch) < 1e-6;
 
 /** Where to glide; with `zoom`, how near to come there too (a battle frames both fleets, plan 2026-12-06). */
 export interface Focus { x: number; z: number; zoom?: number }
@@ -63,8 +67,16 @@ export const CameraRig = memo(function CameraRig({ focus = null, pose = ISO, han
   const view = useRef<View>({ x: 0, z: 0, zoom: opening, pose: ISO });
   const toPose = useRef(pose);
   toPose.current = pose;
+  /** How far the player has turned the base round from `pose` (owner 2026-12-08); a field's square look drops it. */
+  const spin = useRef(0);
+  if (!turnable(pose)) spin.current = 0;
+  const want = useRef(pose);
+  const wanted = turnable(pose) ? { yaw: pose.yaw + spin.current, pitch: pose.pitch } : pose;
+  if (!samePose(want.current, wanted)) want.current = wanted;
+  /** A desktop's right-button drag: where the pointer was. */
+  const mouseTurn = useRef<number | null>(null);
   /** The turn under way: where it set out from, to what, and when. */
-  const turn = useRef<{ from: Pose; to: Pose; at: number } | null>(null);
+  const turn_ = useRef<{ from: Pose; to: Pose; at: number } | null>(null);
   const goal = useRef<Focus | null>(null);
   const fling = useRef({ vx: 0, vy: 0 });
   const landing = useRef<{ to: number; from: number; at: number } | null>(null);
@@ -83,6 +95,7 @@ export const CameraRig = memo(function CameraRig({ focus = null, pose = ISO, han
       cam.position.set(x + back.x * EYE, back.y * EYE, z + back.z * EYE);
       cam.lookAt(x, 0, z);
       PAINTED_SEEN.value = paintedSeen(back);
+      BASE_GRADE.value = baseGrade(next.pose);
       if (cam.zoom !== zoom) { cam.zoom = zoom; cam.updateProjectionMatrix(); }
       get().gl.domElement.parentElement?.style.setProperty('--v2-tag', String(tagScale(zoom, range.start)));
     }
@@ -125,6 +138,16 @@ export const CameraRig = memo(function CameraRig({ focus = null, pose = ISO, han
     },
   }), [hands, ground, badgeScope]);
 
+  /** The player turns the base round the screen point (x, y); a field seen square on never turns. */
+  const turnBy = useCallback((turn: number, x: number, y: number) => {
+    if (!turnable(toPose.current) || !turnable(view.current.pose)) return;
+    turn_.current = null;
+    const next = twisted(view.current, get().size, turn, x, y);
+    spin.current = next.pose.yaw - toPose.current.yaw;
+    want.current = next.pose;
+    show(next);
+  }, [get, show]);
+
   const act = useCallback((list: readonly Gesture[]) => {
     const h = hands.current;
     for (const g of list) {
@@ -140,6 +163,7 @@ export const CameraRig = memo(function CameraRig({ focus = null, pose = ISO, han
         case 'pinch': {
           const p = local(g.x, g.y);
           const { width, height } = get().size;
+          if (g.turn !== 0) turnBy(g.turn, p.x, p.y);
           const range = zoomRange(width, height, reach, view.current.pose);
           show(pinched(view.current, { width, height }, range, { ...g, ...p }));
           break;
@@ -154,26 +178,38 @@ export const CameraRig = memo(function CameraRig({ focus = null, pose = ISO, han
     }
     const moving = gestures.panning || Math.hypot(fling.current.vx, fling.current.vy) > STILL_PX_S;
     if (moving !== panning.current) { panning.current = moving; h.panning?.(moving); }
-  }, [hands, ground, show, local, get, badgeScope, gestures]);
+  }, [hands, ground, show, local, get, badgeScope, gestures, turnBy]);
 
   useEffect(() => {
     const pane = get().gl.domElement.parentElement;
     if (!pane) return;
     const down = (e: PointerEvent) => {
+      if (e.pointerType === 'mouse' && e.button === 2) { mouseTurn.current = e.clientX; return; }
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       goal.current = null;
       fling.current = { vx: 0, vy: 0 };
       landing.current = null;
       act(gestures.down(e.pointerId, e.clientX, e.clientY, e.timeStamp, e.target instanceof Element && e.target.closest('button') !== null));
     };
-    const move = (e: PointerEvent) => { act(gestures.move(e.pointerId, e.clientX, e.clientY, e.timeStamp)); };
-    const up = (e: PointerEvent) => { act(gestures.up(e.pointerId, e.clientX, e.clientY, e.timeStamp)); };
+    const move = (e: PointerEvent) => {
+      if (mouseTurn.current !== null && e.pointerType === 'mouse') {
+        const { width, height } = get().size;
+        turnBy((e.clientX - mouseTurn.current) * MOUSE_TURN, width / 2, height / 2);
+        mouseTurn.current = e.clientX;
+        return;
+      }
+      act(gestures.move(e.pointerId, e.clientX, e.clientY, e.timeStamp));
+    };
+    const up = (e: PointerEvent) => {
+      if (e.pointerType === 'mouse' && e.button === 2) { mouseTurn.current = null; return; }
+      act(gestures.up(e.pointerId, e.clientX, e.clientY, e.timeStamp));
+    };
     const lost = (e: PointerEvent) => { act(gestures.cancel(e.pointerId)); };
     const wheel = (e: WheelEvent) => {
       e.preventDefault();
       goal.current = null;
       landing.current = null;
-      act([{ kind: 'pinch', factor: Math.exp(-e.deltaY * 0.0016), x: e.clientX, y: e.clientY, dx: 0, dy: 0 }]);
+      act([{ kind: 'pinch', factor: Math.exp(-e.deltaY * 0.0016), x: e.clientX, y: e.clientY, dx: 0, dy: 0, turn: 0 }]);
     };
     const menu = (e: Event) => { e.preventDefault(); };
     pane.addEventListener('pointerdown', down);
@@ -190,7 +226,7 @@ export const CameraRig = memo(function CameraRig({ focus = null, pose = ISO, han
       window.removeEventListener('pointerup', up);
       window.removeEventListener('pointercancel', lost);
     };
-  }, [get, gestures, act]);
+  }, [get, gestures, act, turnBy]);
 
   useFrame((_, dt) => {
     act(gestures.tick(performance.now()));
@@ -208,11 +244,11 @@ export const CameraRig = memo(function CameraRig({ focus = null, pose = ISO, han
     }
     const moving = gestures.panning || Math.hypot(fling.current.vx, fling.current.vy) > STILL_PX_S;
     if (moving !== panning.current) { panning.current = moving; hands.current.panning?.(moving); }
-    const want = toPose.current;
-    if (view.current.pose !== want) {
-      if (turn.current?.to !== want) turn.current = { from: view.current.pose, to: want, at: performance.now() };
-      show({ ...view.current, pose: turning(turn.current.from, want, performance.now() - turn.current.at) });
-    } else turn.current = null;
+    const to = want.current;
+    if (!samePose(view.current.pose, to)) {
+      if (turn_.current?.to !== to) turn_.current = { from: view.current.pose, to, at: performance.now() };
+      show({ ...view.current, pose: turning(turn_.current.from, to, performance.now() - turn_.current.at) });
+    } else turn_.current = null;
     if (!goal.current) return;
     const g = goal.current;
     const at = glide({ x: view.current.x, z: view.current.z }, g, seconds);

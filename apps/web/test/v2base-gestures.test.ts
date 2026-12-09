@@ -53,10 +53,10 @@ describe('v2 base gestures', () => {
     g.move(1, 130, 100, 16);
     expect(g.down(2, 230, 100, 30)).toEqual([]);
     // Neither finger moved: nothing moves.
-    expect(g.move(2, 230, 100, 40)).toEqual([{ kind: 'pinch', factor: 1, x: 180, y: 100, dx: 0, dy: 0 }]);
+    expect(g.move(2, 230, 100, 40)).toEqual([{ kind: 'pinch', factor: 1, x: 180, y: 100, dx: 0, dy: 0, turn: 0 }]);
     // Spread evenly: twice as far apart, same middle.
-    expect(g.move(1, 80, 100, 50)).toEqual([{ kind: 'pinch', factor: 1.5, x: 180, y: 100, dx: -25, dy: 0 }]);
-    expect(g.move(2, 280, 100, 50)).toEqual([{ kind: 'pinch', factor: 200 / 150, x: 155, y: 100, dx: 25, dy: 0 }]);
+    expect(g.move(1, 80, 100, 50)).toEqual([{ kind: 'pinch', factor: 1.5, x: 180, y: 100, dx: -25, dy: 0, turn: 0 }]);
+    expect(g.move(2, 280, 100, 50)).toEqual([{ kind: 'pinch', factor: 200 / 150, x: 155, y: 100, dx: 25, dy: 0, turn: 0 }]);
   });
 
   it('a pinch reports how much farther apart the fingers are than a moment before, about their middle', () => {
@@ -64,7 +64,25 @@ describe('v2 base gestures', () => {
     g.down(1, 0, 0, 0);
     g.down(2, 100, 0, 5);
     const [p] = g.move(2, 200, 0, 20);
-    expect(p).toEqual({ kind: 'pinch', factor: 2, x: 50, y: 0, dx: 50, dy: 0 });
+    expect(p).toEqual({ kind: 'pinch', factor: 2, x: 50, y: 0, dx: 50, dy: 0, turn: 0 });
+  });
+
+  /** Owner 2026-12-08: "üs üzerinde ekranı döndürebilmeliyim" — two fingers twist the base round. */
+  it('a pinch turns only once the fingers have twisted past 12°, so a plain pinch never tilts the base', () => {
+    const g = make();
+    g.down(1, 0, 0, 0);
+    g.down(2, 100, 0, 5);
+    const deg = (d: number) => (d * Math.PI) / 180;
+    const at = (d: number): [number, number] => [50 + 50 * Math.cos(deg(d)), 50 * Math.sin(deg(d))];
+    const [small] = g.move(2, ...at(8), 20);
+    expect(small).toMatchObject({ kind: 'pinch', turn: 0 });
+    const [past] = g.move(2, ...at(30), 30);
+    if (past?.kind !== 'pinch') throw new Error('no pinch');
+    // Engaged: the whole twist so far comes through at once, so the base catches up with the fingers.
+    expect(past.turn).toBeCloseTo(deg(30) / 2, 2);
+    const [more] = g.move(2, ...at(50), 40);
+    if (more?.kind !== 'pinch') throw new Error('no pinch');
+    expect(more.turn).toBeCloseTo(deg(20) / 2, 2);
   });
 
   it('when one finger of a pinch lifts, the other pans on from where it is: no jump, no tap, no fling from the pinch', () => {
