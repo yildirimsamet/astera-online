@@ -1,7 +1,7 @@
 import { render } from '@testing-library/react';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useAppScreen, watchAppHeight } from '../src/lib/appHeight.js';
 
 /*
@@ -27,6 +27,29 @@ describe('the height the game is drawn in', () => {
     Object.defineProperty(window, 'innerHeight', { configurable: true, value: 700 });
     window.dispatchEvent(new Event('resize'));
     expect(appHeight()).toBe('');
+  });
+
+  /**
+   * Owner 2026-12-09 S6: "siteye girdiğimde (sanırım cold start'larda) bottom menü browser'ın kendi bottom menüsünün
+   * altında kalıyor. Siteyi yenileyince düzeliyor." On a cold start the browser's bar can come in with no resize event;
+   * the height is looked at again every half second, so the game ends above the bar within one.
+   */
+  it('follows a change no event told of, within half a second, and stops looking when stopped', () => {
+    vi.useFakeTimers();
+    try {
+      Object.defineProperty(window, 'innerHeight', { configurable: true, value: 760 });
+      const stop = watchAppHeight();
+      expect(appHeight()).toBe('760px');
+      Object.defineProperty(window, 'innerHeight', { configurable: true, value: 704 });
+      vi.advanceTimersByTime(500);
+      expect(appHeight()).toBe('704px');
+      stop();
+      Object.defineProperty(window, 'innerHeight', { configurable: true, value: 640 });
+      vi.advanceTimersByTime(2000);
+      expect(appHeight()).toBe('');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

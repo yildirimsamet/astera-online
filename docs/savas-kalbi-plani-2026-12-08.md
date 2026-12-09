@@ -742,3 +742,8 @@ Durum:
 - S4 bitti (bu commit): sağ alttaki "Edit layout" butonu kalktı (binalar sürükleyerek taşınıyor). Rozet satırı ve alarm
   4 px yukarı. Toplu düzenleme modu (draft, `editModel`, `raidModel.layoutLocked`) artık açılamıyor; silinmesi owner onayı
   bekliyor.
+- S6 yapıldı, telefonda doğrulanmadı (bu commit): `--app-h` yalnız açılışta ve resize/pageshow/visualViewport olaylarında
+  `innerHeight` ile yazılıyordu. Yenileyince düzelmesi, ilk ölçümün yanlış olduğunu ve sonra hiç düzeltilmediğini
+  gösteriyor: tarayıcı çubuğu olay göndermeden geliyor (varsayım; telefon bağlı değildi). Artık yarım saniyede bir de
+  bakılıyor, değişince yazılıyor. Sabit ve kenarlara yapışık ölçüm kutusu kullanılmadı: B3 notuna göre Brave'de o
+  çubuklar gizliyken olan yüksekliği veriyor.
