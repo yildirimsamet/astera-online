@@ -117,7 +117,8 @@ export class Gestures {
     if (!this.twist.on) {
       this.twist.sum += turn;
       this.twist.on = Math.abs(this.twist.sum) > TWIST_RAD;
-      turn = this.twist.on ? this.twist.sum : 0;
+      // Engaged: the turn starts from where the base stands, not with the 12° caught up at once (a jump, owner 2026-12-09).
+      turn = this.twist.on ? this.twist.sum - Math.sign(this.twist.sum) * TWIST_RAD : 0;
     }
     return [{ kind: 'pinch', factor: before.far > 0 ? after.far / before.far : 1, x: before.x, y: before.y, dx: after.x - before.x, dy: after.y - before.y, turn }];
   }

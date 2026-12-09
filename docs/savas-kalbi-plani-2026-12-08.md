@@ -633,3 +633,33 @@ Devam (2026-12-09): 0011615b araziyi agy'nin 3D parçaları yaptı (B2g + B2h sa
 roketi agy modeli (B2f + B2h: is, ısı karoları, CR-07, uyarı bantları); pist, akın ve galaksi aynı modeli çizer.
 Masaüstü GPU 60 fps; S22 ölçümü açık. Eski boyalı LAND atlası (`art/LAND.webp`, `LAND_ART` üretimi
 `tools/v2-base-sprites.py`) artık kullanılmıyor: silmek için owner onayı beklenir.
+
+**12.6 devamı (owner 2026-12-09 akşam/gece).** Serbest kamera "beklediğim gibi hissettirmiyor … bu kadar serbest olması pek
+iyi olmadı" → benzer oyunlar araştırıldı (CoC/Boom Beach: sabit açı; Civ VI/Anno: eğim zoom'a bağlı, dönüş sınırlı) → önce A
+seçildi (eğim zoom'a bağlı, 4 köşe, pusula; b48fee3f). Owner A'yı da beğenmedi: **izometrik açı sabit, yalnız iki parmakla
+yatayda dönüş (küre çevirir gibi), bırakınca olduğu yerde durur**; yakınlaştırma ve pusula kalır.
+
+### 12.7 Sıra — owner 2026-12-09 gece, 12 madde ("Her biri ile tek tek ilgilen. Baştan savma yapma.")
+
+Owner'ın sözleri (aynen, kısaltılmış yerler "…"):
+- M1. "bu effect yoğunluğu ne böyle? Effectler uygun miktarda, gerektiği kadar kullanılmalı. Effect'e boğmamalıyız." (meydan
+  seçimi: gemi gruplarının altındaki kırmızı altıgen halkalar, seçili geminin büyük kırmızı halkası)
+- M2. "Görünmez gemilerin effecti saçma olmuş. Yarıktaki görünmezlik effectini incele benzer uygun bir şekilde yap."
+- M3. "Savaş dikey izlenmeli tepeden. Oyuncuya kameranın dikey açısını azaltma özelliği savaş anında kapatılmalı … dikey değil şuanda."
+- M4. "Gemilerin tepelerindeki mavi kırmızı badgelerin rengi çok çirkin. Daha hoş kırmızı ve mavi seç ve çok hafif küçült."
+- M5. "Gemi kartlarında vs. gemilerin seviyeleri Lv: 1 gibi değil yıldızlar ile gösterilmeli"
+- M6. "Savaşta üstün tarafın pushlaması biraz fazla, bir tık azaltabilir miyiz. Çok fazla değil."
+- M7. "zoom out yaptıkça gemiler küçülüyor ama badgeleri scale down olmadığı için … gemi boyutu/badge oranı saçma bir hal alıyor."
+- M8. "Siege aşamasında savaş başladığında alttaki gemi kartları seçilebilir olmasın. Greyish olsun. Siege bitince tekrar açılsın."
+- M9. "Üs'de … hareketli modellerin gölgeleri hareketi geç takip ediyor. Özellikle turretler incelenmeli … yeteri kadar smooth değil."
+- M10. "Agy'nin yeni modelleri bitti mi? … modeller siyah görünüyor bir sorun mu var … Modellerin kendisini incele ve oyundaki
+  görünümleri ile karşılaştır."
+- M11. "gemilerin outline'ları kayıyor. Bakış açımıza göre dış çevresinde outline olmalı, kayıp bir yere toplanmamalı."
+- M12. "üs kamera taskı için: kamera dikey açı biraz daha artsın. Hafif daha dik olsun. Ayrıca yatayda döndürmeye başladığımda ilk
+  anda … kamerada bir hoplama sekme gibi bir şey oluyor bu neden oluyor fixle."
+
+Sıra: M12 (kamera işiyle birlikte) → M10 → M3 → M1 → M2 → M4 + M7 → M11 → M8 → M5 → M9 → M6.
+Durum: (her madde bitince buraya commit'iyle yazılır)
+- M12 + üs kamerası + M3 bitti (bu commit): üs açısı 40° sabit (ISO), eğme hareketi yok; iki parmak çevirmesi 12° eşiği
+  geçince eşiği bir anda eklemiyor (hoplamanın kökü buydu), oradan 1:1 başlıyor; bırakınca yerinde kalır; pusula üs ilk
+  yönünden 1°'den fazla dönükken çıkar. Meydan savaşı ve diziliş tam tepeden (TACTICAL_PITCH 90°); kuşatma üste (40°) kalır.

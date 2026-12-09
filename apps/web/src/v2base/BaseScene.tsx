@@ -66,9 +66,9 @@ interface Props {
   pose?: Pose | undefined;
   /** How far out the camera may go (`FIELD_REACH` in a battle: over the battlefields). */
   reach?: number;
-  /** Told which of the base's four corners the camera settled on after a turn (0 is the first). */
-  turned?: (quarter: number) => void;
-  /** A new number turns the view back round to the base's first corner (the compass). */
+  /** Told, when a turn is let go, whether the base is turned away from its first facing. */
+  turned?: (away: boolean) => void;
+  /** A new number turns the view back round to the base's first facing (the compass). */
   home?: number;
   /** More of the world drawn with the base (the live raid's ships and effects). */
   children?: ReactNode;

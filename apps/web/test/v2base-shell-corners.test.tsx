@@ -27,9 +27,9 @@ vi.mock('../src/api/queries.js', async () => {
   return { ...actual, usePending: () => ({ data: { pending: [] } }) };
 });
 /** What the shell last told the scene's camera, and how the scene tells the shell where it turned. */
-const scene = vi.hoisted((): { home?: number; turned?: (quarter: number) => void } => ({}));
+const scene = vi.hoisted((): { home?: number; turned?: (away: boolean) => void } => ({}));
 vi.mock('../src/v2base/BaseScene.js', () => ({
-  BaseScene: ({ home, turned }: { home?: number; turned?: (quarter: number) => void }) => {
+  BaseScene: ({ home, turned }: { home?: number; turned?: (away: boolean) => void }) => {
     scene.home = home;
     scene.turned = turned;
     return <div data-testid="base-scene" />;
@@ -116,18 +116,18 @@ describe('V2Shell base corners', () => {
     expect(close).toHaveBeenCalledTimes(1);
   });
 
-  /** Owner 2026-12-09 evening (A): the base turns in quarters; a compass, only while turned, brings it back round. */
-  it('shows a compass only while the base is turned off its first corner; it turns the view back', async () => {
+  /** Owner 2026-12-09: the base turns round under two fingers; a compass, only while turned, brings it back. */
+  it('shows a compass only while the base is turned away from its first facing; it turns the view back', async () => {
     renderShell([]);
     await screen.findByTestId('base-scene');
     const label = i18n.t('base2.view.home');
     expect(screen.queryByRole('button', { name: label })).toBeNull();
-    act(() => { scene.turned?.(2); });
+    act(() => { scene.turned?.(true); });
     const compass = await screen.findByRole('button', { name: label });
     const before = scene.home ?? 0;
     await userEvent.click(compass);
     expect(scene.home).toBe(before + 1);
-    act(() => { scene.turned?.(0); });
+    act(() => { scene.turned?.(false); });
     expect(screen.queryByRole('button', { name: label })).toBeNull();
   });
 

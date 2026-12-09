@@ -12,10 +12,10 @@ export interface Pose { yaw: number; pitch: number }
 export interface View { x: number; z: number; zoom: number; pose: Pose }
 interface Size { width: number; height: number }
 
-/** Isometric: 45° round, the true-isometric 35.26° down. */
-export const ISO: Pose = { yaw: Math.PI / 4, pitch: Math.atan(1 / Math.SQRT2) };
-/** How steeply a field is looked down on: the fleets' rows read, the 3D hulls still show their sides (prototype 2026-12-08). */
-const TACTICAL_PITCH = Math.PI / 3;
+/** The base's look: 45° round, 40° down (a little steeper than true isometric 35.26°, owner 2026-12-09). */
+export const ISO: Pose = { yaw: Math.PI / 4, pitch: (40 * Math.PI) / 180 };
+/** A field's battle is watched from straight above (owner 2026-12-09: "Savaş dikey izlenmeli tepeden"). */
+const TACTICAL_PITCH = Math.PI / 2;
 const TACTICAL: Record<BaseSide, Pose> = {
   S: { yaw: 0, pitch: TACTICAL_PITCH }, E: { yaw: Math.PI / 2, pitch: TACTICAL_PITCH },
   N: { yaw: Math.PI, pitch: TACTICAL_PITCH }, W: { yaw: -Math.PI / 2, pitch: TACTICAL_PITCH },
@@ -201,22 +201,6 @@ export function steady(view: View, size: Size): View {
   return pitch === view.pose.pitch ? view : { ...view, pose: { yaw: view.pose.yaw, pitch } };
 }
 
-/**
- * The base's tilt follows its zoom (owner 2026-12-09 evening, A; as Civilization and Anno): far out it looks steeply
- * down at the whole base, at the opening from the isometric angle, closest in low over the roofs. Even steps of
- * log-zoom, so it changes as smoothly as the pinch.
- */
-export const FAR_PITCH = Math.PI / 3;
-export const NEAR_PITCH = Math.PI / 9;
-export function pitchAt(zoom: number, range: { min: number; start: number; max: number }): number {
-  const part = (a: number, b: number) => Math.min(1, Math.max(0, (Math.log(zoom) - Math.log(a)) / (Math.log(b) - Math.log(a))));
-  return zoom <= range.start
-    ? FAR_PITCH + (ISO.pitch - FAR_PITCH) * part(range.min, range.start)
-    : ISO.pitch + (NEAR_PITCH - ISO.pitch) * part(range.start, range.max);
-}
-
-/** A turn let go settles on the nearest of the base's four corners (owner 2026-12-09 evening, A). */
-const QUARTER = Math.PI / 2;
-export const quarterTurn = (spin: number): number => Math.round(spin / QUARTER) * QUARTER;
-/** Which corner a turn faces, 0–3 round from the first. */
-export const quarterOf = (spin: number): number => ((Math.round(spin / QUARTER) % 4) + 4) % 4;
+/** A base turned more than this from its first facing (whole turns round aside) shows the compass. */
+const AWAY_RAD = Math.PI / 180;
+export const turnedAway = (spin: number): boolean => Math.abs(spin - 2 * Math.PI * Math.round(spin / (2 * Math.PI))) > AWAY_RAD;

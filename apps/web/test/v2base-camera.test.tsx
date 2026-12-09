@@ -37,7 +37,7 @@ vi.mock('@react-three/drei', async () => {
 const { CameraRig } = await import('../src/v2base/CameraRig.js');
 const { FOV_Y, ISO, tacticalPose } = await import('../src/v2base/cameraView.js');
 
-function open(hands = { current: {} }, pose = ISO, turned?: (quarter: number) => void) {
+function open(hands = { current: {} }, pose = ISO, turned?: (away: boolean) => void) {
   const box = document.createElement('div');
   box.appendChild(document.createElement('canvas'));
   document.body.appendChild(box);
@@ -93,7 +93,6 @@ const spread = (k: number) => {
   finger('pointerup', 1, 0, 0, window);
   finger('pointerup', 2, 0, 0, window);
 };
-const quarterOff = (yaw: number) => { const q = (yaw - ISO.yaw) / (Math.PI / 2); return Math.abs(q - Math.round(q)); };
 afterEach(() => { cleanup(); pane.current?.remove(); seen.position.length = 0; seen.fov.length = 0; seen.rotation.length = 0; screen.size = { width: 350, height: 740 }; });
 const resize = (width: number) => { act(() => { screen.size = { width, height: 740 }; screen.tell.forEach((cb) => { cb(); }); }); };
 
@@ -182,42 +181,38 @@ describe('v2 base camera', () => {
     expect(look().roll).toBeCloseTo(0, 6);
   });
 
-  /** Owner 2026-12-09 evening, A: the tilt follows the zoom; nothing else tilts the eye. */
-  it('coming in lowers the eye, going out raises it; two fingers dragged up together never tilt it', () => {
+  /** Owner 2026-12-09 night: one fixed isometric angle; two fingers turn the base round, and it stays where let go. */
+  it('keeps the isometric angle coming in and going out; two fingers dragged up together never tilt it', () => {
     open();
     frames();
-    const opening = look().pitch;
+    expect(look().pitch).toBeCloseTo(ISO.pitch, 6);
     spread(1.8);
     frames();
-    const closer = look().pitch;
-    expect(closer).toBeLessThan(opening - 0.05);
+    expect(look().pitch).toBeCloseTo(ISO.pitch, 6);
     shove(-120);
     frames();
-    expect(look().pitch).toBeCloseTo(closer, 6);
+    expect(look().pitch).toBeCloseTo(ISO.pitch, 6);
     spread(0.4);
     spread(0.4);
     frames();
-    expect(look().pitch).toBeGreaterThan(opening + 0.05);
+    expect(look().pitch).toBeCloseTo(ISO.pitch, 6);
     expect(look().roll).toBeCloseTo(0, 6);
   });
 
-  it('a twist, let go, settles on the nearest of the base\'s four corners, and says which one it faces', () => {
+  it('a twist turns the base by as much as the fingers turned, it stays there when let go, and says it is turned away', () => {
     const turned = vi.fn();
     open({ current: {} }, ISO, turned);
     frames();
-    twist(30);
-    frames();
-    expect(quarterOff(look().yaw)).toBeLessThan(1e-6);
-    expect(look().yaw).toBeCloseTo(ISO.yaw, 6);
-    twist(70);
-    frames();
-    expect(quarterOff(look().yaw)).toBeLessThan(1e-6);
-    expect(look().yaw).not.toBeCloseTo(ISO.yaw, 2);
-    expect(turned).toHaveBeenLastCalledWith(expect.any(Number));
-    expect(turned.mock.lastCall?.[0]).not.toBe(0);
+    twist(40);
+    const let_go = look().yaw;
+    expect(Math.abs(let_go - ISO.yaw)).toBeGreaterThan(0.3);
+    frames(2);
+    expect(look().yaw).toBeCloseTo(let_go, 6);
+    expect(look().pitch).toBeCloseTo(ISO.pitch, 6);
+    expect(turned).toHaveBeenLastCalledWith(true);
   });
 
-  it('turned off its first corner, `home` brings the base back round to it', () => {
+  it('turned away, `home` brings the base back round to its first facing and says so', () => {
     const turned = vi.fn();
     const hands = { current: {} };
     const view = open(hands, ISO, turned);
@@ -227,10 +222,10 @@ describe('v2 base camera', () => {
     view.rerender(<CameraRig hands={hands} pose={ISO} turned={turned} home={1} />);
     frames();
     expect(look().yaw).toBeCloseTo(ISO.yaw, 6);
-    expect(turned).toHaveBeenLastCalledWith(0);
+    expect(turned).toHaveBeenLastCalledWith(false);
   });
 
-  it('straight down from far out and turned, it is still upright: no tumble, no roll', () => {
+  it('turned and pinched far out, it is still upright: no tumble, no roll', () => {
     open();
     spread(0.3);
     twist(80);
@@ -239,7 +234,7 @@ describe('v2 base camera', () => {
     expect(Math.abs(look().roll)).toBeLessThan(1e-6);
   });
 
-  it('a desk\'s right button turns the base dragged across, never tilts it, and lets it settle on a corner', () => {
+  it('a desk\'s right button turns the base dragged across, never tilts it, and it stays where let go', () => {
     open();
     frames();
     const before = look();
@@ -248,9 +243,10 @@ describe('v2 base camera', () => {
     expect(look().yaw).not.toBeCloseTo(before.yaw, 2);
     mouse('pointermove', 235, 300, 2);
     expect(look().pitch).toBeCloseTo(before.pitch, 6);
+    const let_go = look().yaw;
     mouse('pointerup', 235, 300, 2, window);
     frames();
-    expect(quarterOff(look().yaw)).toBeLessThan(1e-6);
+    expect(look().yaw).toBeCloseTo(let_go, 6);
   });
 
   it('on a battle\'s field, seen square on, fingers neither turn nor tilt the view (owner 2026-12-08)', () => {

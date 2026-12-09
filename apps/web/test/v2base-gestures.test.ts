@@ -71,7 +71,7 @@ describe('v2 base gestures', () => {
   });
 
   /** Owner 2026-12-08: "üs üzerinde ekranı döndürebilmeliyim" — two fingers twist the base round. */
-  it('a pinch turns only once the fingers have twisted past 12°, so a plain pinch never turns the base', () => {
+  it('a pinch turns only once the fingers have twisted past 12°, and then from there, never with a jump', () => {
     const g = make();
     g.down(1, 0, 0, 0);
     g.down(2, 100, 0, 5);
@@ -82,16 +82,17 @@ describe('v2 base gestures', () => {
     expect(small).toMatchObject({ kind: 'pinch', turn: 0 });
     const [past] = g.move(2, ...at(30), 30);
     if (past?.kind !== 'pinch') throw new Error('no pinch');
-    // Engaged: the whole twist so far comes through at once, so the base catches up with the fingers.
-    expect(past.turn).toBeCloseTo(deg(30), 4);
+    // Engaged: only what is past the 12° comes through, so the base starts turning from where it stands (owner
+    // 2026-12-09: the whole twist at once made the camera jump as the turn began).
+    expect(past.turn).toBeCloseTo(deg(30 - 12), 4);
     const [more] = g.move(2, ...at(50), 40);
     if (more?.kind !== 'pinch') throw new Error('no pinch');
     expect(more.turn).toBeCloseTo(deg(20), 4);
   });
 
   /**
-   * Owner 2026-12-09 evening: the camera was too free; its tilt now follows the zoom (as Civilization, Anno), so no
-   * gesture tilts it. Two fingers dragged up together only move the view with them.
+   * Owner 2026-12-09 night: the base is seen at one fixed angle, so no gesture tilts it. Two fingers dragged up together
+   * only move the view with them.
    */
   it('two fingers side by side dragged up together pinch (pan their middle), never anything else', () => {
     const g = make();

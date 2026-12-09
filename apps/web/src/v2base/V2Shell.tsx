@@ -144,8 +144,8 @@ export function V2Shell({ shown, story, onStory, onHands }: {
     setWallDragged(next);
   };
   const [panning, setPanning] = useState(false);
-  /** Which of the base's four corners the camera faces (0 the first), and a count the compass raises to turn it back. */
-  const [quarter, setQuarter] = useState(0);
+  /** Whether the base is turned away from its first facing, and a count the compass raises to turn it back. */
+  const [turnedAway, setTurnedAway] = useState(false);
   const [homeView, setHomeView] = useState(0);
   /** Where the finger took a new building by, from its top-left. */
   const taken = useRef({ dx: 0, dy: 0 });
@@ -524,7 +524,7 @@ export function V2Shell({ shown, story, onStory, onHands }: {
   return (
     <div className="v2-base" data-away={!shown} data-hands={busyHands}>
       <BaseScene awake={shown} items={standing} focus={focus} busy={busyIds(settled, now)} live={live} motion={motion} selected={selected ?? marked} alsoSelected={rowItems} wallArrows={arrows} panning={panning} movable={chosen.length > 0}
-        flagged={trouble ? items.filter((i) => trouble.has(i.id) && !carriedIds.has(i.id)) : []} ghost={ghost} grid={ghost !== null || draft !== null || wallDrag !== null} hands={hands} turned={setQuarter} home={homeView}>
+        flagged={trouble ? items.filter((i) => trouble.has(i.id) && !carriedIds.has(i.id)) : []} ghost={ghost} grid={ghost !== null || draft !== null || wallDrag !== null} hands={hands} turned={setTurnedAway} home={homeView}>
         {parked.length > 0 && <Suspense fallback={null}><ParkedFleet parked={parked} /></Suspense>}
         <Suspense fallback={null}><PadRocket pad={pad} home={home} /></Suspense>
         {placing && held[0] && <PlaceMarks item={held[0]} fits={ghost?.fits ?? false} onConfirm={confirm} onCancel={() => { setPlacing(null); }} />}
@@ -576,7 +576,7 @@ export function V2Shell({ shown, story, onStory, onHands }: {
       {arming?.type === 'WEAPONS_WORKSHOP' && <WeaponsHost level={arming.level} planetId={data.planetId} held={have} now={now} onClose={() => { setArming(null); }} />}
       {calm && (
         <div className="v2-base__right">
-          {quarter !== 0 && <RoundButton small glyph="compass" label={t('base2.view.home')} onPress={() => { setHomeView((n) => n + 1); }} />}
+          {turnedAway && <RoundButton small glyph="compass" label={t('base2.view.home')} onPress={() => { setHomeView((n) => n + 1); }} />}
           <RoundButton art={V2_ART.layout} label={t('base2.edit.open')} onPress={() => {
             // Owner 2026-12-03: an enemy in orbit locks the layout; the base says so at the press, not at the save.
             if (layoutLocked(raids)) { onRefused({ code: 'ENEMY_IN_ORBIT' }); return; }

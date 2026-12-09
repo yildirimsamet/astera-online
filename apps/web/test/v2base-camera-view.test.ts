@@ -2,9 +2,8 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { BASE_SIDES, MEYDAN, fieldToWorld } from '@astera/rules/siege2d';
 import {
-  FAR_PITCH, FOV_Y, ISO, MAX_PITCH, MIN_EYE, MIN_PITCH, NEAR_PITCH, TURN_MS, atHeight, distanceOf, eyeOf, gradeStep, groundAt,
-  panned, paintedSeen, pinched, pitchAt, quarterOf, quarterTurn, screenOf, sightOf, steady, tacticalPose, turnable, turnedToward,
-  turning, twisted, type Pose, type View,
+  FOV_Y, ISO, MAX_PITCH, MIN_EYE, MIN_PITCH, TURN_MS, atHeight, distanceOf, eyeOf, gradeStep, groundAt, panned, paintedSeen,
+  pinched, screenOf, sightOf, steady, tacticalPose, turnable, turnedAway, turnedToward, turning, twisted, type Pose, type View,
 } from '../src/v2base/cameraView.js';
 import { FIELD } from '../src/v2base/terrain.js';
 
@@ -22,6 +21,9 @@ function camOf(v: View): THREE.PerspectiveCamera {
   const eye = eyeOf(v, SIZE);
   const cam = new THREE.PerspectiveCamera(FOV_Y, SIZE.width / SIZE.height, 0.1, 5000);
   cam.position.set(eye.x, eye.y, eye.z);
+  // The screen's up, so lookAt is well made straight down too: towards the far ground, tipped by the pitch.
+  const { yaw, pitch } = v.pose;
+  cam.up.set(-Math.sin(yaw) * Math.sin(pitch), Math.cos(pitch), -Math.cos(yaw) * Math.sin(pitch));
   cam.lookAt(v.x, 0, v.z);
   cam.updateProjectionMatrix();
   cam.updateMatrixWorld(true);
@@ -117,41 +119,25 @@ describe('v2 base view', () => {
 });
 
 /**
- * Owner 2026-12-09 evening: the free camera "beklediğim gibi hissettirmiyor"; picked A: as Civilization and Anno, the
- * tilt follows the zoom (far out steep, the opening at the isometric angle, close in low), and a turn settles on one of
- * the base's four corners.
+ * Owner 2026-12-09 night: the base is seen at one fixed isometric angle; two fingers only turn it round, and it stays
+ * where it is let go. The compass shows while it is turned away from its first facing.
  */
-describe('v2 base view, tilt by zoom', () => {
+describe('v2 base view, fixed angle', () => {
   const deg = (d: number) => (d * Math.PI) / 180;
-  const range = { min: 8, start: 14, max: 60 };
-  it('far out looks steeply down (60°), the opening at the isometric angle, closest low (20°); past either end it holds', () => {
-    expect(FAR_PITCH).toBeCloseTo(deg(60), 6);
-    expect(NEAR_PITCH).toBeCloseTo(deg(20), 6);
-    expect(pitchAt(range.min, range)).toBeCloseTo(FAR_PITCH, 6);
-    expect(pitchAt(range.start, range)).toBeCloseTo(ISO.pitch, 6);
-    expect(pitchAt(range.max, range)).toBeCloseTo(NEAR_PITCH, 6);
-    expect(pitchAt(2, range)).toBeCloseTo(FAR_PITCH, 6);
-    expect(pitchAt(500, range)).toBeCloseTo(NEAR_PITCH, 6);
+  it('looks down a little steeper than true isometric (40°), from the base\'s corner', () => {
+    expect(ISO.pitch).toBeCloseTo(deg(40), 6);
+    expect(ISO.yaw).toBeCloseTo(Math.PI / 4, 6);
   });
 
-  it('comes in smoothly: always lower the nearer, with no jump at the opening', () => {
-    let last = pitchAt(range.min, range);
-    for (let zoom = range.min; zoom <= range.max; zoom += 0.25) {
-      const p = pitchAt(zoom, range);
-      expect(p).toBeLessThanOrEqual(last + 1e-9);
-      expect(last - p).toBeLessThan(deg(1.5));
-      last = p;
-    }
-  });
-
-  it('a turn settles on the nearest quarter; its quarter counts 0–3 round, whichever way it went', () => {
-    expect(quarterTurn(0.3)).toBe(0);
-    expect(quarterTurn(1.2)).toBeCloseTo(Math.PI / 2, 9);
-    expect(quarterTurn(-2.9)).toBeCloseTo(-Math.PI, 9);
-    expect(quarterOf(0)).toBe(0);
-    expect(quarterOf(Math.PI / 2)).toBe(1);
-    expect(quarterOf(-Math.PI / 2)).toBe(3);
-    expect(quarterOf(5 * Math.PI / 2)).toBe(1);
+  it('a base turned less than a degree either way, or whole turns round, faces its first way; more is turned away', () => {
+    expect(turnedAway(0)).toBe(false);
+    expect(turnedAway(0.01)).toBe(false);
+    expect(turnedAway(-0.01)).toBe(false);
+    expect(turnedAway(2 * Math.PI)).toBe(false);
+    expect(turnedAway(-4 * Math.PI + 0.005)).toBe(false);
+    expect(turnedAway(0.1)).toBe(true);
+    expect(turnedAway(Math.PI)).toBe(true);
+    expect(turnedAway(-Math.PI / 2)).toBe(true);
   });
 
   it('the eye stays inside 8°–90° and above the roofs: close in, the lowest tilt rises', () => {
@@ -234,6 +220,10 @@ describe('v2 battle view, the tactical camera', () => {
       expect(right.y, side).toBeCloseTo(left.y, 4);
       expect(pose.pitch).toBeGreaterThan(ISO.pitch);
     }
+  });
+
+  it('watches every battle from straight above (owner 2026-12-09: "Savaş dikey izlenmeli tepeden")', () => {
+    for (const side of BASE_SIDES) expect(tacticalPose(side).pitch, side).toBeCloseTo(Math.PI / 2, 9);
   });
 
   it('a finger finds the ground and a hull under it, through pans and pinches, in any pose', () => {
