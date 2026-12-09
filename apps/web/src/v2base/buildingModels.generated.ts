@@ -7,7 +7,7 @@ export const BUILDING_MODELS = {
   BUILDER_DOCK: { file: 'builder_dock', half: 0.88, top: 1.61, below: 0, clips: ['idle'] },
   CAPSULE_LAB: { file: 'capsule_lab', half: 1.39, top: 2.74, below: 0, clips: ['idle'] },
   CLAN_HANGAR: { file: 'clan_hangar', half: 1.39, top: 3.33, below: 0, clips: ['idle'] },
-  COMMAND_CENTER: { file: 'command_center', half: 1.89, top: 4.44, below: 0, clips: ['idle'] },
+  COMMAND_CENTER: { file: 'command_center', half: 1.89, top: 4.45, below: 0, clips: ['idle'] },
   CRYSTAL_EXTRACTOR: { file: 'crystal_extractor', half: 1.49, top: 2.87, below: 0, clips: ['work'] },
   CRYSTAL_STORAGE: { file: 'crystal_storage', half: 1.39, top: 2.22, below: 0, clips: ['idle'] },
   DEUTERIUM_DRILL: { file: 'deuterium_drill', half: 1.39, top: 4.02, below: 0, clips: ['work'] },

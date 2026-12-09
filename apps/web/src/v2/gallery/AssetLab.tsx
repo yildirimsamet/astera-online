@@ -1,0 +1,19 @@
+import { BaseScene } from '../../v2base/BaseScene.js';
+import { labItems, labTypes } from '../../v2base/assetLab.js';
+
+/**
+ * THE ASSET LAB (`?view=asset-lab`; owner 2026-12-09, the asset pipeline): new building models in the game's own light,
+ * ground and camera, the truth a Blender render is checked against. `b` = `all` or a comma list of types, `z` = how
+ * near (device-independent px a tile: 32 is the base's closest zoom on a 350 px phone, 14 its opening), `cols` = per row.
+ * Pinch, drag and turn work as on the base.
+ */
+export function AssetLab() {
+  const params = new URLSearchParams(window.location.search);
+  const items = labItems(labTypes(params.get('b')), Number(params.get('cols') ?? 6));
+  const zoom = Number(params.get('z') ?? 32);
+  return (
+    <div style={{ position: 'fixed', inset: 0, background: '#0b0d10' }}>
+      <BaseScene items={items} focus={{ x: 0, z: 0, zoom }} />
+    </div>
+  );
+}

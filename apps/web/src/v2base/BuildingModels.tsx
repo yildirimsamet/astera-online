@@ -37,6 +37,9 @@ export const REFLECTION = 0.4;
 const PAINT = 0.85;
 /** The neon lines this much stronger than modelled, so 1–2 cm strips read in daylight. */
 const NEON = 3;
+/** A pipeline model (one `palette.*` material, assets/pipeline) is authored for this light and drawn as made. */
+export const materialTone = (name: string): { paint: number; neon: number } =>
+  (name.startsWith('palette.') ? { paint: 1, neon: 1 } : { paint: PAINT, neon: NEON });
 const LIFT = 0.45;
 const TONE = { still: 1, chosen: 1.22, lifted: 1.12, ruin: 0.32 } as const;
 /** A ruin: crushed to this much of its height, sunk a little. */
@@ -91,8 +94,9 @@ function TypeModels({ type, items, live, selectedId = null, lifted = false, moti
       if (m instanceof THREE.MeshStandardMaterial) {
         m.envMap = roomLight(gl);
         m.envMapIntensity = REFLECTION;
-        m.color.multiplyScalar(PAINT);
-        m.emissiveIntensity *= NEON;
+        const tone = materialTone(source.name);
+        m.color.multiplyScalar(tone.paint);
+        m.emissiveIntensity *= tone.neon;
         // A ruin's lights are out: the emissive follows the tone, gone below a third.
         m.onBeforeCompile = (shader) => {
           shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>',

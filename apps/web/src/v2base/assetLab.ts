@@ -1,0 +1,44 @@
+import { footprintOf, isBaseItemType } from '@astera/rules/base2d';
+import type { SceneItem } from './baseView.js';
+import { BUILDING_MODELS } from './buildingModels.generated.js';
+import { modelNode } from './kitModels.js';
+import { SHOP_TABS } from './shopModel.js';
+
+const TRAPS: readonly string[] = SHOP_TABS.TRAPS;
+const MODELLED = Object.keys(BUILDING_MODELS);
+
+/** Which buildings the Asset Lab stands up, from its `b` address parameter: `all`, or a comma list of types. */
+export function labTypes(param: string | null): string[] {
+  if (param === null || param === '') return ['COMMAND_CENTER'];
+  if (param === 'all') return MODELLED;
+  return param.split(',').map((t) => t.trim().toUpperCase()).filter((t) => MODELLED.includes(t));
+}
+
+/**
+ * The Asset Lab's field (owner 2026-12-09, the asset pipeline): the buildings in rows of `cols`, a free tile between
+ * each, the whole set centred on the field, so each is judged in the game's own light and camera.
+ */
+export function labItems(types: readonly string[], cols = 6): SceneItem[] {
+  const placed: SceneItem[] = [];
+  let z = 0;
+  for (let row = 0; row * cols < types.length; row++) {
+    const line = types.slice(row * cols, row * cols + cols);
+    const deep = Math.max(...line.map((t) => (isBaseItemType(t) ? footprintOf(t) : 1)));
+    let x = 0;
+    for (const type of line) {
+      const size = isBaseItemType(type) ? footprintOf(type) : 1;
+      placed.push({
+        id: `lab:${type}`, kind: TRAPS.includes(type) ? 'TRAP' : 'BUILDING', type,
+        node: isBaseItemType(type) ? modelNode(type, 1) : type, level: 1, x: 0, y: 0, size,
+        wx: x + size / 2, wz: z + deep / 2, yaw: 0,
+      });
+      x += size + 1;
+    }
+    z += deep + 1;
+  }
+  const xs = placed.flatMap((i) => [i.wx - i.size / 2, i.wx + i.size / 2]);
+  const zs = placed.flatMap((i) => [i.wz - i.size / 2, i.wz + i.size / 2]);
+  const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
+  const cz = (Math.min(...zs) + Math.max(...zs)) / 2;
+  return placed.map((i) => ({ ...i, wx: i.wx - cx, wz: i.wz - cz }));
+}

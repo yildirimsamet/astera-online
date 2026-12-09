@@ -2,6 +2,7 @@ import { FleetTowingGallery } from './FleetTowingGallery.js';
 import { GalleryMoon } from './GalleryMoon.js';
 import { GameKitGallery, isKitView } from './GameKitGallery.js';
 import { D1DraftGallery } from './D1DraftGallery.js';
+import { AssetLab } from './AssetLab.js';
 import { CommanderPresenceGallery } from './CommanderPresenceGallery.js';
 import { CosmeticFleetGallery } from './CosmeticFleetGallery.jsx';
 import { UfoProbeGallery } from './UfoProbeGallery.js';
@@ -2059,6 +2060,7 @@ function ShopierCheckoutGallery() {
 export function Gallery({ view }: { view: string | null }) {
   useSoundEffects();
   if (view !== null && isKitView(view)) return <GameKitGallery view={view} />;
+  if (view === 'asset-lab') return <AssetLab />;
   if (view === 'd1-draft') return <D1DraftGallery />;
   if (view === 'commander-presence') return <CommanderPresenceGallery />;
   if (view === 'fleet-towing') return <FleetTowingGallery />;

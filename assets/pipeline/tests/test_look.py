@@ -1,0 +1,47 @@
+import unittest
+
+from astera_pipe import look
+
+# The game's model list (apps/web/src/v2base/buildingModels.generated.ts), every building the pipeline must own.
+GAME_BUILDINGS = """ALLOY_REFINERY ALLOY_STORAGE ARC_PYLON BASTION BUILDER_DOCK CAPSULE_LAB CLAN_HANGAR COMMAND_CENTER
+CRYSTAL_EXTRACTOR CRYSTAL_STORAGE DEUTERIUM_DRILL DEUTERIUM_STORAGE EMP_TRAP ENERGY_WALL FLEET_HANGAR HARPOON
+INTERCEPT_RAMP LAUNCH_PAD MINING_DOCK MORTAR PLASMA_MINE PROBE_BATTERY PULSE_SPRING RADAR_STATION REPAIR_YARD
+RESEARCH_LAB SHIPYARD THORN WEAPONS_WORKSHOP""".split()
+
+
+class LookTest(unittest.TestCase):
+    def test_every_building_has_a_group(self):
+        for b in GAME_BUILDINGS:
+            self.assertIn(look.group_of(b.lower()), look.GROUPS, b)
+
+    def test_groups_read_apart_from_far(self):
+        # Owner 2026-12-09: one coherent base, but no two groups in one colour; a building is known by eye from far.
+        names = list(look.GROUPS)
+        for i, a in enumerate(names):
+            for b in names[i + 1:]:
+                d = look.delta_e(look.GROUPS[a].paint, look.GROUPS[b].paint)
+                self.assertGreaterEqual(d, 25, f"{a} vs {b}: ΔE {d:.1f}")
+
+    def test_nothing_is_too_dark(self):
+        # Art direction: avoid excessively dark bodies; only recesses may go near black, never below 0.04 linear.
+        for name, m in look.MATERIALS.items():
+            floor = 0.04 if name == "recess" else 0.06
+            self.assertGreaterEqual(look.luminance(m.base), floor, name)
+        for g in look.GROUPS.values():
+            self.assertGreaterEqual(look.luminance(g.paint), 0.06)
+
+    def test_metals_and_paints_answer_light_differently(self):
+        alu, gun, graphite, ceramic = (look.MATERIALS[n] for n in ("alu", "gunmetal", "graphite", "ceramic"))
+        # Metal keeps a diffuse body (see look.MATERIALS): sheen without going black under the game's light.
+        self.assertGreater(alu.metallic, 0.5)
+        self.assertLess(alu.metallic, 0.8)
+        self.assertLess(graphite.metallic, 0.4)
+        self.assertLess(ceramic.metallic, 0.2)
+        self.assertGreater(graphite.roughness - alu.roughness, 0.2)
+        self.assertGreater(look.luminance(alu.base) / look.luminance(gun.base), 3)
+
+    def test_a_groups_materials_are_resolved(self):
+        m = look.material("paint", "crystal")
+        self.assertEqual(m.base, look.GROUPS["crystal"].paint)
+        self.assertGreater(look.material("accent", "crystal").emission, 0)
+        self.assertEqual(look.material("alu", "crystal"), look.MATERIALS["alu"])
