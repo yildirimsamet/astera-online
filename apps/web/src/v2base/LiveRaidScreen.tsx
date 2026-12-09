@@ -15,7 +15,7 @@ import { countdown } from '../lib/time.js';
 import { LoadingScreen } from '../shell/LoadingScreen.js';
 import { BaseScene } from './BaseScene.js';
 import { BattleHud, scoutHud } from './BattleHud.js';
-import { LOOK_DEEP, battleForce, fieldFollow, fieldFrame, raidPose, askFocus, scoreShown } from './battleView.js';
+import { LOOK_DEEP, battleForce, cameraCue, fieldFrame, raidPose, askFocus, scoreShown } from './battleView.js';
 import type { SceneItem } from './baseView.js';
 import type { Focus } from './CameraRig.js';
 import { roomOf } from './hudModel.js';
@@ -85,7 +85,6 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
   const [focus, setFocus] = useState<Focus | null>(null);
   const [stage, setStage] = useState<{ id: number; text: string } | null>(null);
   const inSiege = useRef(false);
-  const followed = useRef<{ x: number; y: number } | null>(null);
   /** How long a scout come back to (A) had already run: its clock goes on from there, it does not start again. */
   const scoutedFor = useRef(0);
   const seen = useCallback(() => { seenAt.current = Date.now() - scoutedFor.current; setClock(Date.now()); }, []);
@@ -216,11 +215,9 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
   const onFrame = useCallback((moments: readonly SiegeMoment[]) => {
     const s = live.current;
     if (s?.battle?.finished) { void finish(); return; }
-    // On the field the camera goes after the fight's middle, a step at a time (owner 2026-12-07: see who does what).
-    const next = s?.battle ? fieldFollow(s.battle, followed.current) : null;
-    if (next) { followed.current = next; setFocus({ x: next.x - FIELD, z: next.y - FIELD }); }
-    // The fleet that won the field flies in: the camera goes with it to the base, once; then it is the player's again.
-    if (s?.battle?.phase === 'ENTRY' && !inSiege.current) {
+    // The camera is the player's on the field (owner 2026-12-09 R5); the fleet that won it flies in: the camera goes
+    // with it to the base, once; then it is the player's again.
+    if (s?.battle && cameraCue(s.battle, inSiege.current) === 'SIEGE') {
       inSiege.current = true;
       setFocus(overField(s.battle.side, LOOK_DEEP.advance));
       setStage((was) => ({ id: (was?.id ?? 0) + 1, text: t('base2.battle.siege') }));

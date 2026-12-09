@@ -716,3 +716,7 @@ Durum:
   üstüne oturuyordu. Çubuk artık gövdenin ortasından ekranın üstüne doğru (kameranın yukarı yönü, zemine izdüşüm)
   `SHIP_BAR.lift` kadar kayık: gövdeyi ve rozeti örtmüyor. Boyut 1,1 × 0,24 → 1,5 × 0,34 karo. Kalkan bariyer çubuğu
   hemen üstünde.
+- R5 bitti (bu commit): kaynak 12-07 kararı `fieldFollow`: meydanda savaşın ortası 3 karo kayınca kamera oraya gidiyordu,
+  oyuncu kaydırınca geri çekiyordu. Artık meydanda kamera yalnız oyuncunun (`cameraCue`); kendi kendine tek hareket,
+  meydan bitip filo üsse girerken bir kez (sahne değişiyor). Doğrulama: kaydırdıktan sonra 2. ve 10. saniyede kamera
+  0 px oynadı. `fieldFollow` / `FOLLOW_STEP` artık kullanılmıyor; silinmesi owner onayı bekliyor.

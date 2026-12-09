@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MEYDAN, TAUNT_RADIUS, fieldToWorld, queueBattleCapsules, sampleKm5Base, sampleShips, type FleetShip } from '@astera/rules/siege2d';
 import { ISO, screenOf, tacticalPose } from '../src/v2base/cameraView.js';
-import { FOLLOW_STEP, MARK, askFocus, lineUpYaw, scoreShown, battleForce, fieldFollow, fieldFrame, raidPose, battleSprites, chosenRings, fieldMarks, fieldMoments, fieldYaw, battleZones, fieldFrames, homeMiddle, neutralHatch, targetMarks, tauntRings } from '../src/v2base/battleView.js';
+import { FOLLOW_STEP, MARK, askFocus, cameraCue, lineUpYaw, scoreShown, battleForce, fieldFollow, fieldFrame, raidPose, battleSprites, chosenRings, fieldMarks, fieldMoments, fieldYaw, battleZones, fieldFrames, homeMiddle, neutralHatch, targetMarks, tauntRings } from '../src/v2base/battleView.js';
 import { advanceLive, beginBattle, cancelSide, chooseSide, chooseType, commitPlan, confirmSide, orderAt, placeAt, scoutSession, takeFieldEvents, tapShip, type LiveRaid } from '../src/v2base/liveRaid.js';
 import { FIELD, FIELD_REACH, lineUpZoom, zoomRange } from '../src/v2base/terrain.js';
 
@@ -207,6 +207,26 @@ describe('v2 battle view: a shot in three beats (owner 2026-12-07)', () => {
     const [g] = fieldMoments(b, [{ kind: 'BLOCK', by: a.idx, to: d.idx, meant: d.idx, flight: 12 }]);
     expect(g).toMatchObject({ kind: 'GUARD', from: a.idx, to: d.idx });
     expect(g!.flight).toBeCloseTo(12 / MEYDAN.tickRate, 6);
+  });
+});
+
+/**
+ * Owner 2026-12-09 R5: "Savaş esnasında kamera kendi kendine hareket ediyor, odak falan değiştiriyor. Yapmasın. Ben başka
+ * bir yere çekiyorum, kamera geri başka yere odaklıyor." Through the field the camera is the player's alone; it moves by
+ * itself once, when the winners fly into the base (the scene itself changes there).
+ */
+describe('v2 battle view: the camera is the player\'s through the fight (owner 2026-12-09 R5)', () => {
+  it('asks for no move while the field is fought, and once for the base when the siege comes', () => {
+    const s = live();
+    let entered = false;
+    const cues: string[] = [];
+    for (let i = 0; i < 400 && !s.battle!.finished; i++) {
+      const cue = cameraCue(s.battle!, entered);
+      if (s.battle!.phase === 'FIELD') expect(cue).toBeNull();
+      if (cue) { cues.push(cue); entered = true; }
+      advanceLive(s, 250);
+    }
+    expect(cues).toEqual(['SIEGE']);
   });
 });
 

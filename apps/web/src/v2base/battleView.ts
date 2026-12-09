@@ -163,6 +163,13 @@ export function fieldMoments(b: BattleState, events: readonly FieldEvent[]): Sie
   return out;
 }
 
+/**
+ * When the camera moves by itself in a fight (owner 2026-12-09 R5: "kendi kendine hareket ediyor … Yapmasın"): never on
+ * the field, where the camera is the player's; once, when the field is over and the winners fly into the base
+ * (`entered`: that move has been made).
+ */
+export const cameraCue = (b: BattleState, entered: boolean): 'SIEGE' | null => (b.phase !== 'FIELD' && !entered ? 'SIEGE' : null);
+
 /** How far (tiles) the fight's middle moves before the camera goes after it: a step, not a wobble. */
 export const FOLLOW_STEP = 3;
 

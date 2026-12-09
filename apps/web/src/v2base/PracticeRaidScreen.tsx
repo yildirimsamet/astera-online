@@ -6,7 +6,7 @@ import { playSound } from '../lib/sound.js';
 import { countdown } from '../lib/time.js';
 import { BaseScene } from './BaseScene.js';
 import { BattleHud, scoutHud } from './BattleHud.js';
-import { LOOK_DEEP, battleForce, fieldFollow, fieldFrame, raidPose, askFocus, scoreShown } from './battleView.js';
+import { LOOK_DEEP, battleForce, cameraCue, fieldFrame, raidPose, askFocus, scoreShown } from './battleView.js';
 import type { SceneItem } from './baseView.js';
 import type { Focus } from './CameraRig.js';
 import { cancelSide, capsuleTrayOf, cardsLocked, chooseType, confirmSide, endBattle, fleetTray, selectCapsule, type LiveRaid } from './liveRaid.js';
@@ -57,15 +57,12 @@ export function PracticeRaidScreen({ session = practiceSession, start = practice
   const fieldState = siege ? fieldKey(siege) : '';
   const items = useMemo(() => fieldItems(live.layout, siege), [live, siege, fieldState]);
   const inSiege = useRef(false);
-  const followed = useRef<{ x: number; y: number } | null>(null);
   const [stage, setStage] = useState<{ id: number; text: string } | null>(null);
   const onFrame = useCallback((moments: readonly SiegeMoment[]) => {
     if (battle?.finished) { if (!over) { setOver(true); playSound('rankup'); } return; }
-    // On the field the camera goes after the fight's middle, a step at a time (owner 2026-12-07: see who does what).
-    const next = battle ? fieldFollow(battle, followed.current) : null;
-    if (next) { followed.current = next; setFocus({ x: next.x - FIELD, z: next.y - FIELD }); }
-    // The fleet that won the field flies in: the camera goes with it to the base, once.
-    if (battle?.phase === 'ENTRY' && !inSiege.current) {
+    // The camera is the player's on the field (owner 2026-12-09 R5); the fleet that won it flies in: the camera goes
+    // with it to the base, once.
+    if (battle && cameraCue(battle, inSiege.current) === 'SIEGE') {
       inSiege.current = true;
       setFocus(fieldFocus(live, LOOK_DEEP.advance));
       setStage((was) => ({ id: (was?.id ?? 0) + 1, text: t('base2.battle.siege') }));
