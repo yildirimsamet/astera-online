@@ -762,3 +762,6 @@ Durum:
   3 sütun; hasarlı gemi varsa tek satır + "Tamirhane" düğmesi (Ordu sayfasını Tamir sekmesinde açar, `openArmy`).
   Gemi kartı Tersane'yi açar. Uçuş yuvaları yalnız "Havada"da. v1 dünya/garnizon düzeni v1 sezonunda aynen duruyor.
   350 px'te fotoğraflandı. Yerel hesapta hangar binası yok, o yüzden "134 / 0" görünüyor (Ordu ekranıyla aynı sayı).
+- R6 B2j2 + B2j3 oyunda (bu commit): arc_pylon, intercept_ramp, probe_battery, radar_station, energy_wall, plasma_mine,
+  emp_trap, pulse_spring, launch_pad, builder_dock B2i yoluyla (koyu metal, PBR, normal bake, kimlik renkleri korundu).
+  Önce/sonra görselleri incelendi, oyunda yakın çekimle fotoğraflandı; boyutlar ±0.02 karo, animasyon klipleri aynı.
