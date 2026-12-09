@@ -769,3 +769,5 @@ Durum:
   ekranı ve yuvarlak simgeler, web favicon/PWA/Apple simgeleri, site ve Wiki logosu, Play Store simgesi (512) olarak
   üretildi. Logo yeni içerik adresinde (`logos/53c4b783a434/`), simge adresleri `?v=20261209`. Yeni simgede yazı yok.
   Telefondaki Android simgesi yeni AAB ile değişir (OTA simgeyi değiştiremez); Play Store simgesi elle yüklenir.
+- R6 B2j4 oyunda (bu commit): alloy_refinery, crystal_extractor, deuterium_drill, mining_dock, alloy_storage B2i yoluyla.
+  Önce/sonra incelendi, oyunda fotoğraflandı; boyutlar ve klipler aynı (generated dosya değişmedi).
