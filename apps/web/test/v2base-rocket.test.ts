@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { GRID } from '@astera/rules/base2d';
 import { createSiege, sampleKm5Base } from '@astera/rules/siege2d';
 import { scoutSession } from '../src/v2base/liveRaid.js';
 import {
-  DESCENT_S, DROP_H, IGNITION_S, ROCKET_H, SCALE, SKIRT_H,
-  buildRocket, descentAt, hullTexture, liftoffAt, liftoffDue, rocketSpot, setLegs, shadowAt, shadowRadius,
+  DESCENT_S, DROP_H, FLAME_TOP, HATCH_H, IGNITION_S, ROCKET_H, SCALE,
+  descentAt, liftoffAt, liftoffDue, rocketFrom, rocketSpot, setLegs, shadowAt, shadowRadius,
 } from '../src/v2base/rocket.js';
 import { rocketMotes } from '../src/v2base/siegeFx.js';
 
@@ -79,32 +79,73 @@ describe('the liftoff', () => {
   });
 });
 
-describe('what it is built of', () => {
+/**
+ * agy's cargo rocket as its contract has it (`astera-agy/B2f.md` part 2, checked again by `tools/v2-rocket.mjs`): a hull
+ * 6 tall from its tail at y = 0, the `flame` and `hatch` empties, four `leg_pivot_N` at y = 0.9 round the body, each
+ * holding its `leg_N` hanging 1.1 down, stowed by the glTF rotations it ships with.
+ */
+function contractModel(): THREE.Group {
+  const scene = new THREE.Group();
+  const hull = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.7, ROCKET_H, 12).translate(0, ROCKET_H / 2, 0));
+  hull.name = 'cargo_rocket';
+  const flame = new THREE.Object3D(); flame.name = 'flame';
+  const hatch = new THREE.Object3D(); hatch.name = 'hatch'; hatch.position.set(0.6, 2.94, 0);
+  scene.add(hull, flame, hatch);
+  const stowed = [[0, 0, 1, 0], [-0.7071068, 0, 0.7071068, 0], [1, 0, 0, 0], [0.7071068, 0, 0.7071068, 0]] as const;
+  stowed.forEach(([x, y, z, w], i) => {
+    const pivot = new THREE.Object3D();
+    pivot.name = `leg_pivot_${String(i)}`;
+    const rad = (i * Math.PI) / 2;
+    pivot.position.set(Math.cos(rad) * 0.62, 0.9, Math.sin(rad) * 0.62);
+    pivot.quaternion.set(x, y, z, w);
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.09, 1.1, 0.05).translate(0, -0.55, 0));
+    leg.name = `leg_${String(i)}`;
+    pivot.add(leg);
+    scene.add(pivot);
+  });
+  return scene;
+}
+
+describe('agy\'s model, as the game moves it (owner 2026-12-08: "çok basit ve çirkin", B2f)', () => {
   const lowest = (o: THREE.Object3D): number => { o.updateMatrixWorld(true); return new THREE.Box3().setFromObject(o).min.y; };
 
-  it('stands ROCKET_H tall with four legs stowed along the body', () => {
-    const r = buildRocket();
+  it('stands ROCKET_H tall on its tail, the hull the model\'s own, the flame lit at the engine exit and kept apart', () => {
+    const r = rocketFrom(contractModel());
     setLegs(r, 0);
     r.root.updateMatrixWorld(true);
-    const box = new THREE.Box3().setFromObject(r.root);
-    expect(box.max.y - box.min.y).toBeGreaterThan(ROCKET_H - 0.2);
-    expect(box.max.y - box.min.y).toBeLessThan(ROCKET_H + 0.2);
-    expect(r.legs).toHaveLength(4);
-    for (const leg of r.legs) expect(lowest(leg)).toBeGreaterThanOrEqual(SKIRT_H - 1e-6);
-  });
-
-  it('deployed legs put their feet on the ground; the engine bells hang under the skirt', () => {
-    const r = buildRocket();
-    setLegs(r, 1);
-    for (const leg of r.legs) expect(Math.abs(lowest(leg))).toBeLessThan(0.05);
-    r.body.computeBoundingBox();
-    expect(Math.abs(r.body.boundingBox!.min.y - (SKIRT_H - 0.22))).toBeLessThan(0.05);
-  });
-
-  it('has a flame that is not part of the hull, and the hull has three material groups', () => {
-    const r = buildRocket();
+    const box = new THREE.Box3().setFromObject(r.hull);
+    expect(box.min.y).toBeCloseTo(0, 6);
+    expect(box.max.y).toBeCloseTo(ROCKET_H, 6);
+    expect(r.hull.name).toBe('cargo_rocket');
+    expect(FLAME_TOP).toBe(0);
+    expect(HATCH_H).toBeCloseTo(2.94, 9);
     expect(r.root.getObjectById(r.flame.id)).toBeUndefined();
-    expect(new Set(r.body.groups.map((g) => g.materialIndex))).toEqual(new Set([0, 1, 2]));
+  });
+
+  it('stows its four legs up along the body as the model ships them, and unfolds them 35° out, feet on the ground', () => {
+    const r = rocketFrom(contractModel());
+    expect(r.legs).toHaveLength(4);
+    setLegs(r, 0);
+    for (const leg of r.legs) expect(lowest(leg)).toBeGreaterThan(0.85);
+    // The same pose the model ships with: stowed in the game is stowed in Blender.
+    const shipped = contractModel();
+    r.legs.forEach((leg, i) => { expect(leg.quaternion.angleTo(shipped.getObjectByName(`leg_pivot_${String(i)}`)!.quaternion)).toBeLessThan(1e-6); });
+    setLegs(r, 1);
+    for (const leg of r.legs) {
+      expect(Math.abs(lowest(leg))).toBeLessThan(0.05);
+      // The foot is further out from the body's axis than the leg's root.
+      const foot = new THREE.Box3().setFromObject(leg).getCenter(new THREE.Vector3());
+      expect(Math.hypot(foot.x, foot.z)).toBeGreaterThan(Math.hypot(leg.position.x, leg.position.z));
+    }
+  });
+
+  it('is a copy: two rockets move their legs apart and leave the loaded model as it was', () => {
+    const model = contractModel();
+    const a = rocketFrom(model), b = rocketFrom(model);
+    setLegs(a, 1);
+    setLegs(b, 0);
+    expect(a.legs[0]!.quaternion.angleTo(b.legs[0]!.quaternion)).toBeGreaterThan(1);
+    expect(model.getObjectByName('leg_pivot_0')!.quaternion.angleTo(contractModel().getObjectByName('leg_pivot_0')!.quaternion)).toBeLessThan(1e-6);
   });
 });
 
@@ -133,35 +174,7 @@ describe('the dust and smoke', () => {
   });
 });
 
-describe('P6: a hull with a real body', () => {
-  it('is 1.4 times as wide as it was, the same height', () => {
-    const r = buildRocket();
-    setLegs(r, 0);
-    const pos = r.body.getAttribute('position');
-    let wide = 0;
-    for (let i = 0; i < pos.count; i++) if (pos.getY(i) > 0.9 && pos.getY(i) < 1.1) wide = Math.max(wide, Math.abs(pos.getX(i)), Math.abs(pos.getZ(i)));
-    expect(wide).toBeGreaterThan(0.57);
-    expect(wide).toBeLessThan(0.62);
-    r.root.updateMatrixWorld(true);
-    const all = new THREE.Box3().setFromObject(r.root);
-    expect(all.max.y - all.min.y).toBeGreaterThan(ROCKET_H - 0.2);
-    expect(all.max.y - all.min.y).toBeLessThan(ROCKET_H + 0.2);
-  });
-
-  it('paints its skin on a canvas, or falls back to a plain colour when there is no 2D context', () => {
-    // jsdom has no 2D canvas: a recording stand-in, every call allowed.
-    const ctx = new Proxy({}, { get: (_t, key) => (key === 'measureText' ? () => ({ width: 0 }) : () => undefined), set: () => true });
-    const draw = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(ctx as unknown as CanvasRenderingContext2D);
-    const texture = hullTexture();
-    expect(texture).toBeInstanceOf(THREE.CanvasTexture);
-    expect(texture?.colorSpace).toBe(THREE.SRGBColorSpace);
-    expect(texture?.anisotropy).toBe(4);
-    draw.mockRestore();
-    const spy = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
-    expect(hullTexture()).toBeNull();
-    spy.mockRestore();
-  });
-
+describe('P6: the contact shadow', () => {
   it('has a contact shadow that darkens and grows as it comes down', () => {
     expect(shadowAt(DROP_H)).toMatchObject({ alpha: 0 });
     expect(shadowAt(0)).toEqual({ alpha: 0.38, scale: 1 });
@@ -201,9 +214,9 @@ describe('P6: the lab loot is keyed like the siege', () => {
 });
 
 describe('P7 follow-ups: the shadow and the icon plates', () => {
-  it('the shadow\'s radius is 1.25 body radii of the rocket as drawn', () => {
-    expect(shadowRadius(1.5)).toBeCloseTo(1.25 * 0.42 * 1.4 * 1.5, 9);
-    expect(shadowRadius(1)).toBeCloseTo(0.735, 9);
+  it('the shadow\'s radius is 1.25 body radii of the rocket as drawn (the model\'s body is 0.6 across its middle)', () => {
+    expect(shadowRadius(1.5)).toBeCloseTo(1.25 * 0.6 * 1.5, 9);
+    expect(shadowRadius(1)).toBeCloseTo(0.75, 9);
   });
 
 });

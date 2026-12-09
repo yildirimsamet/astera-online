@@ -28,14 +28,15 @@ interface Props {
 }
 
 /** How strongly the metal mirrors the soft room light (the lab's chosen look, 2026-12-08). */
-const REFLECTION = 0.55;
+export const REFLECTION = 0.55;
 const LIFT = 0.45;
 const TONE = { still: 1, chosen: 1.22, lifted: 1.12, ruin: 0.32 } as const;
 /** A ruin: crushed to this much of its height, sunk a little. */
 const RUIN = { squash: 0.32, sink: 0.05 } as const;
 
 const rooms = new WeakMap<THREE.WebGLRenderer, THREE.Texture>();
-function roomLight(gl: THREE.WebGLRenderer): THREE.Texture {
+/** The soft room light the base's models mirror, made once a renderer. */
+export function roomLight(gl: THREE.WebGLRenderer): THREE.Texture {
   const known = rooms.get(gl);
   if (known) return known;
   const pmrem = new THREE.PMREMGenerator(gl);

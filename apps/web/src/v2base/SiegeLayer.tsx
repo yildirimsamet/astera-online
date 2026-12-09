@@ -1,5 +1,5 @@
 import { useFrame, useLoader, useThree } from '@react-three/fiber';
-import { useImperativeHandle, useLayoutEffect, useMemo, useRef, type Ref } from 'react';
+import { Suspense, useImperativeHandle, useLayoutEffect, useMemo, useRef, type Ref } from 'react';
 import * as THREE from 'three';
 import { GRID } from '@astera/rules/base2d';
 import { haptic } from '../lib/haptics.js';
@@ -287,7 +287,8 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame }: {
       <GroundShadows ref={shadows} />
       <Hulls ref={hulls} />
       <HealNumbers ref={heals} />
-      <Rocket live={live} speed={speed} spawn={(m) => fx.current?.spawn(m)} />
+      {/* agy's model loads on its own: the battle never waits for it. */}
+      <Suspense fallback={null}><Rocket live={live} speed={speed} spawn={(m) => fx.current?.spawn(m)} /></Suspense>
       <Chunks ref={chunks} />
       <CapsuleZones live={live} />
       <SiegeFx ref={fx} />

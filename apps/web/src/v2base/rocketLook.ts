@@ -1,15 +1,19 @@
-import { useThree } from '@react-three/fiber';
+import { useLoader, useThree } from '@react-three/fiber';
 import { useLayoutEffect, useMemo } from 'react';
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { configureOpaqueTransparentBody } from '../galaxy/model.js';
 import { spaceSkyCube } from '../galaxy/SpaceLighting.js';
+import { REFLECTION, roomLight } from './BuildingModels.js';
 import { ORDER, RIM_FRAGMENT, RIM_VERTEX } from './Hulls.js';
 import { rimOf } from './kitModels.js';
-import { FLAME_TOP, buildRocket, hullTexture, setLegs, shadowAt, shadowRadius, type Rocket } from './rocket.js';
+import { FLAME_TOP, ROCKET_MODEL, rocketFrom, setLegs, shadowAt, shadowRadius, type Rocket } from './rocket.js';
+import { meshopt } from './useKitMesh.js';
 
 /**
- * HOW THE CARGO ROCKET LOOKS, ONCE (owner 2026-12-05): the model, its sky-lit materials, painted skin, cyan rim, flame and
- * contact shadow. The raid (`Rocket.tsx`) and the base (`PadRocket.tsx`) both draw it through here.
+ * HOW THE CARGO ROCKET LOOKS, ONCE (owner 2026-12-05; agy's model since 2026-12-09): the model lit by the hulls' sky, its
+ * cyan rim, flame and contact shadow. The raid (`Rocket.tsx`), the base (`PadRocket.tsx`) and a flight in the galaxy
+ * (`CargoRocket.tsx`) all draw it through here.
  */
 export const FLAME_VERTEX = /* glsl */`
   varying vec2 vUv;
@@ -42,7 +46,7 @@ export interface RocketLook {
   shadowMaterial: THREE.ShaderMaterial;
   /** The hulls' sky as a lighting map, and the cyan of the rocket's rings (`NEON`): the loot is lit by the one and flashes the other. */
   sky: THREE.Texture;
-  neon: THREE.MeshBasicMaterial;
+  neon: { color: THREE.Color };
   owned: { dispose: () => void }[];
 }
 
@@ -51,26 +55,33 @@ export function useRocketLook(scale: number): RocketLook {
   const gl = useThree((s) => s.gl);
   const size = useThree((s) => s.size);
   const dpr = useThree((s) => s.viewport.dpr);
+  const gltf = useLoader(GLTFLoader, ROCKET_MODEL, meshopt);
   const built = useMemo(() => {
     const owned: { dispose: () => void }[] = [];
-    const rocket = buildRocket();
+    const rocket = rocketFrom(gltf.scene);
     const pmrem = new THREE.PMREMGenerator(gl);
     const cube = spaceSkyCube();
     const sky = pmrem.fromCubemap(cube).texture;
     cube.dispose();
     pmrem.dispose();
     owned.push(sky);
-    const lit = (color: string, metalness: number, roughness: number, envMapIntensity: number) =>
-      new THREE.MeshStandardMaterial({ color, metalness, roughness, envMap: sky, envMapIntensity });
-    // The skin is painted (`hullTexture`); where there is no canvas the hull is a plain steel.
-    const skin = hullTexture();
-    const gunmetal = lit(skin ? '#ffffff' : '#6f7a88', 0.45, 0.5, 1.6);
-    gunmetal.emissive = new THREE.Color('#0c1118');
-    if (skin) { gunmetal.map = skin; owned.push(skin); }
-    const black = lit('#0d0f12', 0.6, 0.6, 0.9);
-    const neon = new THREE.MeshBasicMaterial({ color: NEON, toneMapped: false });
+    // agy's baked skin, mirroring the soft room light the base's buildings mirror (it lands among them); its glow map
+    // is only where the rings shine, coloured by `emissive` (NEON at rest, the loot's vein when it flashes).
+    if (!(rocket.hull.material instanceof THREE.MeshStandardMaterial)) throw new Error('the cargo rocket model is not PBR');
+    const skin = rocket.hull.material.clone();
+    skin.envMap = roomLight(gl);
+    skin.envMapIntensity = REFLECTION;
+    skin.emissive = new THREE.Color(NEON);
+    skin.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', `#ifdef USE_EMISSIVEMAP
+        vec4 glow = texture2D(emissiveMap, vEmissiveMapUv);
+        totalEmissiveRadiance *= max(glow.r, max(glow.g, glow.b));
+      #endif`);
+    };
+    skin.customProgramCacheKey = () => 'cargo-rocket-skin';
+    const neon = { color: skin.emissive };
     // As the hulls: a solid body kept late in the transparent queue, so the rim and the depth clear order around it.
-    for (const m of [gunmetal, black, neon]) configureOpaqueTransparentBody(m);
+    configureOpaqueTransparentBody(skin);
     const screen = new THREE.Vector2(1, 1);
     const rimMaterial = new THREE.ShaderMaterial({
       vertexShader: RIM_VERTEX, fragmentShader: RIM_FRAGMENT, uniforms: { uScreen: { value: screen }, uNearer: { value: 0 } },
@@ -80,22 +91,18 @@ export function useRocketLook(scale: number): RocketLook {
       vertexShader: FLAME_VERTEX, fragmentShader: FLAME_FRAGMENT, uniforms: { uTime: { value: 0 } },
       transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
     });
-    owned.push(gunmetal, black, neon, rimMaterial, flameMaterial, rocket.body, rocket.flame.geometry);
+    owned.push(skin, rimMaterial, flameMaterial, rocket.flame.geometry);
 
-    // The placeholder hull gives way to the drawn one; the legs wear the black.
-    rocket.root.remove(rocket.root.children[0]!);
-    for (const leg of rocket.legs) for (const part of leg.children) if (part instanceof THREE.Mesh) { part.material = black; part.renderOrder = ORDER; owned.push(part.geometry as THREE.BufferGeometry); }
-    const body = new THREE.InstancedMesh(rocket.body, [gunmetal, black, neon], 1);
-    const rim = new THREE.InstancedMesh(rocket.body, rimMaterial, 1);
+    // Every part wears the skin; the hull also wears the hulls' rim, drawn just before it.
+    rocket.root.traverse((part) => { if (part instanceof THREE.Mesh) { part.material = skin; part.renderOrder = ORDER; part.raycast = () => undefined; } });
+    const rim = new THREE.InstancedMesh(rocket.hull.geometry, rimMaterial, 1);
     rim.setColorAt(0, new THREE.Color(rimOf('SHIELD', 'ATTACK')));
-    for (const mesh of [rim, body]) {
-      mesh.setMatrixAt(0, new THREE.Matrix4());
-      mesh.frustumCulled = false;
-      mesh.raycast = () => undefined;
-      rocket.root.add(mesh);
-    }
+    rim.setMatrixAt(0, new THREE.Matrix4());
+    rim.frustumCulled = false;
+    rim.raycast = () => undefined;
+    rocket.hull.add(rim);
+    owned.push(rim);
     rim.renderOrder = ORDER - 0.1;
-    body.renderOrder = ORDER;
     rocket.root.scale.setScalar(scale);
     rocket.root.visible = false;
     rocket.flame.material = flameMaterial;
@@ -118,7 +125,7 @@ export function useRocketLook(scale: number): RocketLook {
     const group = new THREE.Group();
     group.add(rocket.root, rocket.flame, shadow);
     return { rocket, group, screen, flameMaterial, shadow, shadowMaterial, sky, neon, owned };
-  }, [gl, scale]);
+  }, [gl, gltf, scale]);
   useLayoutEffect(() => { built.screen.set(size.width * dpr, size.height * dpr); }, [built, size, dpr]);
   useLayoutEffect(() => () => { for (const o of built.owned) o.dispose(); }, [built]);
   return built;
