@@ -720,3 +720,7 @@ Durum:
   oyuncu kaydırınca geri çekiyordu. Artık meydanda kamera yalnız oyuncunun (`cameraCue`); kendi kendine tek hareket,
   meydan bitip filo üsse girerken bir kez (sahne değişiyor). Doğrulama: kaydırdıktan sonra 2. ve 10. saniyede kamera
   0 px oynadı. `fieldFollow` / `FOLLOW_STEP` artık kullanılmıyor; silinmesi owner onayı bekliyor.
+- R3: yapıldı (M4/M7, 0f99d211): mavi #3f8cff / kırmızı #ff3352, 0,6 karo, zoomla ölçekli.
+- R6 sürüyor: owner "Hepsini B2i gibi yaptır". agy zinciri `astera-agy/runb2j.sh` 18:47'de başladı: B2j1–B2j6, 29 bina,
+  kimlik rengi korunur, üçgen sınırları boyuta göre; yedek `astera-agy/backup-pre-B2j/`. Her grup bitince oyunda
+  fotoğraf + `tools/v2-buildings.mjs` dışa aktarma (SHARP listesi genişler) + commit.
