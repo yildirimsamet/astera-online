@@ -601,3 +601,22 @@ Sıra (savaş kalptir; önce hatalar ve küçükler, sonra büyükler):
 1. E2/E3 commit · 2. N6 · 3. N3 · 4. N4 · 5. N1 · 6. N5 · 7. C9 · 8. C7 · 9. C6 · 10. C8 · 11. C3 ·
 12. N2 (envanter → kütüphane adayları → tek tek) · 13. B2e incelemesi + C1/C4/C5 model renkleri (agy, B2.md düzelt) · 14. C2 (agy) ·
 15. 3B üs: kamera döndürme (meydan hariç) ve bağlıları (§12.4 sırası) · 16. Z1 kalanları · 17. teslimde tam regresyon.
+
+### 12.6 Defter — 3B üs kamerası perspektif (owner 2026-12-09)
+
+Owner: "3d üs konusu önemli … perspektif istemiyorum, zemin düz olmalı … kamerayı döndürdüğümde resmen tepe taklak duruyor,
+insanın beyni kayıyor. Kamera açısı 5-10 dereceye kadar inebilmeli, yukarıya doğru 90 derece dik şekle kadar çıkabilmeli.
+Normal 3 boyutlu oyunlarda nasılsa öyle … dikkatli, temiz … testlerini düzgünce yap, kendin test et." Soru-cevap: ortografik
+yanılsamanın kaynağı olduğu anlatıldı → owner **perspektif kamerayı** seçti. Bu iş bitince kalan işlere dönülecek.
+
+Araştırma (harita uygulamaları = oyuncunun en alıştığı dil; Google Maps/Mapbox): tek parmak kaydırır (parmağın altındaki
+zemin parmakta kalır, fırlatma süzülür); iki parmak sıkıştırma yakınlaştırır (ortası sabit), çevirme döndürür (eşikten sonra,
+sıkıştırmayla aynı anda); iki parmak birlikte dikey sürükleme eğer ("shove": parmak hattı yataya ≤ ~20–30°, ikisi aynı yöne;
+eğme ötekilerle karışmaz); yukarı sürükleme ufka doğru alçaltır. Masaüstü: tekerlek imlece yakınlaştırır, sağ tuş sürükleme
+yatayda döndürür, dikeyde eğer. Döndürülmüş/eğilmiş görünümü tek dokunuşla düzelten pusula iyi uygulamadır (öneri).
+
+Tasarım: View {x,z hedef zemin noktası, zoom = hedefte piksel/karo, pose}. Perspektif dikey FOV 40°, uzaklık =
+h / (2·zoom·tan20°). Eğim 8°–90°; yakında göz yüksekliği ≥ 6 karo (binalara girmesin). Meydan aşaması dönmez/eğilmez.
+Zemin rengi (BASE_GRADE) eğime değil, üs/meydan pozuna bağlı. Zemin ufka kadar uzar, gökyüzü kara (NASA ay fotoğrafı).
+Sıra: cameraView matematiği + testler → gestures eğme + testler → CameraRig → terrain clamp/zoom → fieldFrame (projeksiyonla
+sığdırma) → useBattleTouch (atHeight göze göre) → SiegeLayer sarsıntı → zemin/ufuk → ekran görüntüsüyle kendim test.
