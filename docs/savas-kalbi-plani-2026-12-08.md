@@ -724,3 +724,6 @@ Durum:
 - R6 sürüyor: owner "Hepsini B2i gibi yaptır". agy zinciri `astera-agy/runb2j.sh` 18:47'de başladı: B2j1–B2j6, 29 bina,
   kimlik rengi korunur, üçgen sınırları boyuta göre; yedek `astera-agy/backup-pre-B2j/`. Her grup bitince oyunda
   fotoğraf + `tools/v2-buildings.mjs` dışa aktarma (SHARP listesi genişler) + commit.
+- Owner 2026-12-09 gece: "Kamera açısını biraz daha dikey yapar mısın, 60 derece yap bakalım nasıl olacak." ISO eğimi
+  40° → 60° (deneme; owner bakacak). Boyalı üs solma penceresi daraltıldı (8°–26°), çünkü savaşın 90°'si artık yalnız
+  30° uzakta.
