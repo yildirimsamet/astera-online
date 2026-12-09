@@ -778,3 +778,5 @@ Durum:
   (`marksHost`). Ad etiketi kendi ölçeğiyle: en yakın zumda çizildiği gibi (1), en uzakta 0,6 (`nameScale`).
 - T2: "Bu modellere effect falan bişeyler ekleyip renk doyumlulukları, parlaklıkları vs. gibi şeylerle oynayabilir
   miyiz? Basit bir panel yapsan ve bazı şeyleri değiştirsem oynasam?" Yapılıyor: `?tune` ile açılan geliştirici paneli.
+- R6 B2j5 oyunda (bu commit): crystal_storage, deuterium_storage, research_lab, capsule_lab, weapons_workshop B2i
+  yoluyla. Önce/sonra incelendi, oyunda fotoğraflandı; boyutlar ve klipler aynı. Kalan: B2j6 (4 bina, çalışıyor).
