@@ -177,8 +177,9 @@ export function validatePlan(plan: BattlePlan, fleet: readonly FleetShip[]): Pla
  * v3.3: each side's deploy strip half again as deep (18 → 27, field 46 → 64), the advance up to 10 s (owner 2026-12-08).
  * v3.4: a formation's front stands 6 tiles behind its strip's front edge (owner 2026-12-09: not up at the edge).
  * v3.5: a Repair ship keeps its ward until it is whole, lost, out of reach or another is a quarter lower (owner 2026-12-09).
+ * v3.6: foes keep a tile between hulls, not 1.2, so lines shove each other a fifth less (owner 2026-12-09 M6).
  */
-export const BATTLE_ENGINE = 'v3.5';
+export const BATTLE_ENGINE = 'v3.6';
 
 export interface BattleInput {
   layout: readonly SiegeLayoutItem[]; seed: number; fleet: readonly FleetShip[]; plan: BattlePlan;

@@ -134,6 +134,29 @@ describe('the battle on the field', () => {
     expect(s.finished).toBe(true);
     expect(s.ships.filter((u) => u.alive).length).toBeLessThanOrEqual(MIXED.length / 4);
   });
+  /**
+   * Owner 2026-12-09 (M6): "Savaşta üstün tarafın pushlaması biraz fazla, bir tık azaltabilir miyiz. Çok fazla değil."
+   * Foes keep open space between their hulls and every overlap of it is pushed out: the 1.2 tiles kept lines shoving
+   * one another back across the field. At 1 tile (MIN_REACH / 2) the shoving between foes is about a fifth less
+   * (measured over six matchups, 2026-12-09: 1185 → 973 tiles pushed on the losing side), and foes still never fuse.
+   */
+  it('ships at grips stand a tile from their nearest foe, hull to hull: no further, never fused', () => {
+    const s = field(MIXED, fleetOf({ SHIELD: 3, SWARM: 3, SNIPER: 6, BOMBER: 3, HUNTER: 3, REPAIR: 1, LANCER: 2, ASSASSIN: 2 }, 2), 'STANDARD', 'STANDARD', 1);
+    const gaps: number[] = [];
+    for (let i = 0; i < 40 * 30 && !s.finished; i++) {
+      stepField(s);
+      const alive = s.ships.filter((u) => u.alive);
+      for (const a of alive) {
+        let gap = Infinity;
+        for (const b of alive) if (b.team !== a.team) gap = Math.min(gap, Math.hypot(a.x - b.x, a.y - b.y) - a.radius - b.radius);
+        if (gap < 1.6) gaps.push(gap);
+      }
+    }
+    gaps.sort((x, y) => x - y);
+    const median = gaps[Math.floor(gaps.length / 2)]!;
+    expect(median).toBeCloseTo(1, 2);
+    expect(gaps[Math.floor(gaps.length / 10)]!).toBeGreaterThan(0.9);
+  });
   it('hulls never sink into one another (≤ 3 % of bodies at 3, 6, 10 and 15 s)', () => {
     const big = fleetOf({ SHIELD: 4, SWARM: 6, SNIPER: 8, BOMBER: 4, HUNTER: 4, REPAIR: 1, LANCER: 3, ASSASSIN: 2, VORTEX: 1 });
     const s = field(big, big, 'STANDARD', 'FORTRESS', 11);

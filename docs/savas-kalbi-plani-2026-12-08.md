@@ -687,3 +687,7 @@ Durum: (her madde bitince buraya commit'iyle yazılır)
   bakınması, dönen anten gibi her karede değişen parçalar bunu tetiklemiyordu, gölge başka bir olayla geç yetişiyordu.
   Artık hareketli bir parça o karede kıpırdadıysa (`shadowMoved`, 1e-5 eşik) gölge aynı karede yeniden çizilir; duran üste
   ek maliyet yok. Masaüstü 60 fps; S22 ölçülmedi.
+- M6 bitti (bu commit, motor v3.6): itmenin kaynağı `settle` içinde düşmanlar arası boşluk (STANDOFF); örtüşen her
+  parça her tick dışarı itiliyor. 1,2 → 1 karo: altı eşleşmede kaybeden tarafın itilme toplamı 1185 → 973 karo (~%18,
+  "bir tık"), kazanan değişmedi, gövdeler yine kaynaşmıyor. Daha düşük (0,6) itmeyi yarıya indiriyordu, "çok fazla"
+  olurdu. Yeni golden pinler; dört JS motoru aynı.

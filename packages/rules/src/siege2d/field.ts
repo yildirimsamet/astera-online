@@ -72,8 +72,12 @@ const FIELD_VS: Partial<Record<ShipType, Partial<Record<ShipArmourClass, number>
 /** The least reach any ship has, hull to hull (owner 2026-12-07: "en yakın menzilde bile dip dibe girmesin"): even a brawler
  * fights from a little way off, so two ships never sit nose to nose. */
 export const MIN_REACH = 2;
-/** Foes' hulls keep this much open space between them: the field never shows two ships fused (owner 2026-12-07). */
-const STANDOFF = MIN_REACH * 0.6;
+/**
+ * Foes' hulls keep this much open space between them: the field never shows two ships fused (owner 2026-12-07). Every
+ * overlap of it is pushed out, so it is also how hard two lines shove each other back: 1.2 tiles was a little too much
+ * (owner 2026-12-09 M6, "bir tık azaltabilir miyiz"); at 1 the shoving between foes is about a fifth less.
+ */
+const STANDOFF = MIN_REACH * 0.5;
 const LEVEL_STEP = 0.08;
 const levelMult = (level: number): number => 1 + LEVEL_STEP * (Math.max(1, level) - 1);
 /** A Guardian covers the ships of its side this close to it, hull to hull. */
