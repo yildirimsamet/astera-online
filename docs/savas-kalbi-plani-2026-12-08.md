@@ -728,3 +728,17 @@ Durum:
   40° → 60° (deneme; owner bakacak). Boyalı üs solma penceresi daraltıldı (8°–26°), çünkü savaşın 90°'si artık yalnız
   30° uzakta.
 - Owner 2026-12-09 gece: "55 derece yapalım." ISO eğimi 60° → 55° (karar). Solma penceresi aynı (savaşın 90°'si 35° uzakta).
+
+### 12.9 Sıra — owner 2026-12-09 gece, 4 madde ("Yeni tasklar")
+
+- S1. "Binalara tıklanınca CoC'deki gibi adı seviyesi yazmalı. Hangara da ve varsa büyü üretim binamızda adının yanında durumu da yazmalı. "(55/90)" gibi." (CoC: binanın üstünde "İksir Deposu / 11. Seviye", "Kara Büyü Fabrikası (9/9) / 4. Seviye", "Ordu Kampı (217/220) / 7. Seviye")
+- S2. "Gemi üretince layout shift oluyor. Buraya que'nun geldiği alana dashed borderlı bir que alanı ekleyelim. Gemi yokken de boş olarak kalmaya devam etsin." (Army → Shipyard, Hangar Room altındaki kuyruk satırı)
+- S3. "Bottom menü fleet tab'ın tasarımı içler acısı. Komple yenilenmeli." (Fleet sheet: üst üste binen "Capital 14 ships home", taşan gemi çipleri, kırpılan Damaged ships kartı ve SELECT SHIPS butonu)
+- S4. "Üs ekranında sağ alttaki düzenleme butonu kalksın. Üstteki boşluk 4px azalsın." (kaynak çubuğu ile altındaki rozet satırı arası)
+- S5. "Uygulamada astronotun kullanıldığı resimler (app icon, splash screen vs.) bu yeni astronot ile değişmeli" (yeni görsel: zırhlı kask, vizörde savaş yansıması)
+- S6. "siteye girdiğimde (sanırım cold start'larda) bottom menü browser'ın kendi bottom menüsünün altında kalıyor. Siteyi yenileyince düzeliyor."
+
+Durum:
+- S4 bitti (bu commit): sağ alttaki "Edit layout" butonu kalktı (binalar sürükleyerek taşınıyor). Rozet satırı ve alarm
+  4 px yukarı. Toplu düzenleme modu (draft, `editModel`, `raidModel.layoutLocked`) artık açılamıyor; silinmesi owner onayı
+  bekliyor.

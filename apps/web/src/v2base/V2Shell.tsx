@@ -32,7 +32,7 @@ import { BattleLogSheet } from './BattleLogSheet.js';
 import { PracticeRaidScreen } from './PracticeRaidScreen.js';
 import { readFlags, tutorialOn, tutorialStep, writeFlags, type TutorialFlags, type TutorialStep } from './tutorial.js';
 import { useBaseGame } from './baseGame.js';
-import { baseAlarm, layoutLocked } from './raidModel.js';
+import { baseAlarm } from './raidModel.js';
 import { clampOrigin, fitsAt, freeSpot, ghostItem, nextWallSpot, placedOf, shopNews } from './shopModel.js';
 import { pickWallArrow, placeWallLine, previewWallCount, wallArrows, wallLineTiles, type WallPlaceSender } from './wallModel.js';
 import { pickItem } from './spriteModel.js';
@@ -577,11 +577,6 @@ export function V2Shell({ shown, story, onStory, onHands }: {
       {calm && (
         <div className="v2-base__right">
           {turnedAway && <RoundButton small glyph="compass" label={t('base2.view.home')} onPress={() => { setHomeView((n) => n + 1); }} />}
-          <RoundButton art={V2_ART.layout} label={t('base2.edit.open')} onPress={() => {
-            // Owner 2026-12-03: an enemy in orbit locks the layout; the base says so at the press, not at the save.
-            if (layoutLocked(raids)) { onRefused({ code: 'ENEMY_IN_ORBIT' }); return; }
-            setSelection(null); setDraft({});
-          }} />
           <ActionTile size="corner" art={V2_ART.build} tone="action" label={t('base2.shop.open')} news={news}
             {...(news > 0 ? { spoken: `${t('base2.shop.open')} · ${t('base2.shop.news', { count: news })}` } : {})} onPress={() => { setShopOpen(true); }} />
         </div>

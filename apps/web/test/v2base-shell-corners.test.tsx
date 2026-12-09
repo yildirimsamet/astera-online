@@ -101,6 +101,12 @@ describe('V2Shell base corners', () => {
     expect(screen.queryByRole('button', { name: i18n.t('dock.galaxy') })).toBeNull();
   });
 
+  it('has no layout-edit button in the corner: a building is moved by dragging it (owner 2026-12-09 S4)', async () => {
+    renderShell([myRaid], vi.fn());
+    await screen.findByRole('button', { name: new RegExp(`^${i18n.t('base2.shop.open')}(?: ·|$)`) });
+    expect(screen.queryByRole('button', { name: i18n.t('base2.edit.open') })).toBeNull();
+  });
+
   it('draws no raid clock of its own: the fleet strip under the bar says it (owner 2026-12-06, 74.png)', async () => {
     const { container } = renderShell([myRaid]);
     await screen.findByTestId('base-scene');
