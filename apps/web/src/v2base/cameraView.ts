@@ -86,8 +86,12 @@ export function twisted(view: View, size: Size, turn: number, x: number, y: numb
   return { ...next, x: next.x + held.wx - now.wx, z: next.z + held.wz - now.wz };
 }
 
-/** The eye's field of view, top to bottom (degrees): a strategy game's narrow lens, the ground flat and receding. */
-export const FOV_Y = 40;
+/**
+ * The eye's field of view, top to bottom (degrees): a strategy game's narrow lens, the ground flat and receding. 40 made
+ * the base's square roads close in toward the far side (owner 2026-12-09 R1: "yamukluk mu var?"); 26 is nearer the
+ * isometric look the fixed angle wants, the eye standing farther back.
+ */
+export const FOV_Y = 26;
 const TAN = Math.tan(((FOV_Y / 2) * Math.PI) / 180);
 /** The lowest look over the ground and the steepest (straight down), owner 2026-12-09. */
 export const MIN_PITCH = (8 * Math.PI) / 180;

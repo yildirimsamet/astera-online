@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { GRID } from '@astera/rules/base2d';
 import { LAND_MODELS } from '../src/v2base/landModels.generated.js';
 import { BASE_SIDES, MEYDAN, fieldToWorld } from '@astera/rules/siege2d';
-import { ISO, MIN_PITCH, eyeOf, screenOf, tacticalPose, type View } from '../src/v2base/cameraView.js';
+import { FOV_Y, ISO, eyeOf, screenOf, tacticalPose, type View } from '../src/v2base/cameraView.js';
 import { FIELD_REACH, groundZones, ROCK_KINDS, TERRAIN_HALF, borderRocks, edgeLamps, mineralsAt, nearFade, rimFade, rockPiece, rockTint, viewClamp, zoomRange, glide, tagScale, GROUND_HALF, CAMERA_FAR, skyStars } from '../src/v2base/terrain.js';
 
 /**
@@ -62,13 +62,32 @@ describe('v2 base terrain: the camera over the land', () => {
     expect(viewClamp(3, -4)).toEqual({ x: 3, z: -4 });
   });
 
-  it('the ground runs on to the horizon: from the farthest, lowest eye its edge is within a degree of the true horizon', () => {
+  /**
+   * Owner 2026-12-09 R1: "Bu üs'te bir yamukluk mu var? … okların ucuna doğru daralıyor mu?" Choosing a side, the camera
+   * stands far over the base and its four fields; the 40° lens made that square close in hard toward the far side (its
+   * far edge 63 % of the near one). Seen whole, the far edge is more than seven tenths of the near edge on the screen.
+   */
+  it('seen whole, the battle ground narrows only a little toward the far side', () => {
+    const w = 350, h = 740;
+    // Squared to the screen (yaw 0) so the near and far sides are edges; the tilt is the game's.
+    const view: View = { x: 0, z: 0, zoom: zoomRange(w, h, FIELD_REACH).min, pose: { yaw: 0, pitch: ISO.pitch } };
+    const half = FIELD_REACH;
+    const at = (x: number, z: number) => screenOf(view, SIZE(w, h), { x, y: 0, z });
+    const ys = [[-half, -half], [half, -half], [half, half], [-half, half]].map(([x, z]) => at(x!, z!));
+    const byDepth = [...ys].sort((a, b) => a.y - b.y);
+    const farSide = Math.hypot(byDepth[0]!.x - byDepth[1]!.x, byDepth[0]!.y - byDepth[1]!.y);
+    const nearSide = Math.hypot(byDepth[2]!.x - byDepth[3]!.x, byDepth[2]!.y - byDepth[3]!.y);
+    expect(farSide / nearSide).toBeGreaterThan(0.7);
+  });
+
+  /** The tilt is fixed (owner 2026-12-09): the screen's top ray dips ISO.pitch − FOV_Y / 2 below the horizon. */
+  it('the ground runs past the top of the screen: from the farthest eye its edge lies beyond the topmost ray', () => {
     const w = 350, h = 740;
     for (const reach of [FIELD, FIELD_REACH]) {
-      const far: View = { x: reach, z: reach, zoom: zoomRange(w, h, reach).min, pose: { yaw: 0, pitch: MIN_PITCH } };
+      const far: View = { x: reach, z: reach, zoom: zoomRange(w, h, reach).min, pose: { yaw: 0, pitch: ISO.pitch } };
       const eye = eyeOf(far, SIZE(w, h));
       const toEdge = GROUND_HALF - Math.max(Math.abs(eye.x), Math.abs(eye.z));
-      expect((Math.atan(eye.y / toEdge) * 180) / Math.PI).toBeLessThan(1);
+      expect((Math.atan(eye.y / toEdge) * 180) / Math.PI).toBeLessThan((ISO.pitch * 180) / Math.PI - FOV_Y / 2);
       expect(Math.hypot(eye.x, eye.z) + 1).toBeLessThan(CAMERA_FAR);
       expect(GROUND_HALF * Math.SQRT2 * 1.1).toBeLessThan(CAMERA_FAR);
     }

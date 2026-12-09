@@ -709,3 +709,6 @@ Durum:
   Halka artık yalnız dış kesik çizgi (iç kalın bant atıldı, 0,45 → 0,3) ve hücreler sadece kenarın içinde (%3): menzili
   gösterir, zemini kaplamaz. Owner'ın görüntüsündeki düşman tarafındaki kırmızı hücre yığını M1 öncesi koda benziyor;
   telefondaki sayfanın yenilenmesi gerekir.
+- R1 bitti (bu commit): yamukluk yok; perspektif kısalması. 40° lensle, taraf seçerken bütün savaş zemininin uzak kenarı
+  ekranda yakın kenarın %63'üydü. Lens 26°: %74 (göz daha geride), sabit açının istediği izometriğe daha yakın.
+  Ölçüt teste bağlandı (>%70). Ulaşılamayan 8° ufuk testi sabit 40° açıya göre yeniden yazıldı.
