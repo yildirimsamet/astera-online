@@ -65,6 +65,12 @@ export const MARK_MAX_PX = 14;
 export const markPx = (pxPerTile: number): number => Math.min(MARK_MAX_PX, Math.max(MARK_MIN_PX, MARK_TILES * pxPerTile));
 /** The same numbers for the shader. */
 export const MARK_SIZE = { tiles: MARK_TILES, min: MARK_MIN_PX, max: MARK_MAX_PX } as const;
+/**
+ * A ship's health bar (tiles; owner 2026-12-09 R4): wider and thicker than 1.1 × 0.24 so it reads, and set off the hull
+ * toward the screen's top by `lift` from its middle. Seen straight down heights collapse, so a bar only raised over the
+ * hull sat on its mark; standing off past the hull's edge it never covers the hull or the mark.
+ */
+export const SHIP_BAR = { wide: 1.5, high: 0.34, lift: (ship: ShipType): number => shipLook(ship) / 2 + 0.4 } as const;
 /** Where the mark floats: just over the hull. */
 export const markHeight = (height: number, ship: ShipType): number => height + shipLook(ship) * 0.75 + 0.2;
 /**

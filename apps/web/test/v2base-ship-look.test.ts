@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { SHIP_SIZE, SHIP_TYPES, type ShipType } from '@astera/rules/base2d';
 import { createSiege, deployShip, type SiegeUnit } from '@astera/rules/siege2d';
-import { AT_WALL, HIGH, HULL_COLOR, HULL_METAL, LOW, MARK_MAX_PX, MARK_MIN_PX, OUTLINE_PX, TEAM_MARK, TRANSIT_LIFT, alongHull, barShown, bobOf, cloakMaterial, cloakTint, cruiseHeight, easeHeight, flashOf, groundShadow, hullTint, inTransit, layerOf, markHeight, markPx, outlineOf, shipLook } from '../src/v2base/shipLook.js';
+import { AT_WALL, HIGH, HULL_COLOR, HULL_METAL, LOW, MARK_MAX_PX, MARK_MIN_PX, MARK_SIZE, OUTLINE_PX, SHIP_BAR, TEAM_MARK, TRANSIT_LIFT, alongHull, barShown, bobOf, cloakMaterial, cloakTint, cruiseHeight, easeHeight, flashOf, groundShadow, hullTint, inTransit, layerOf, markHeight, markPx, outlineOf, shipLook } from '../src/v2base/shipLook.js';
 
 /**
  * A BATTLE YOU CAN READ (owner 2026-12-05). One place for how big a ship looks, how high it flies, where its nose
@@ -231,5 +231,24 @@ describe('v2 ships: type by its own colour, team by a mark, a border in the hull
     expect(HULL_METAL.metalness).toBeGreaterThanOrEqual(0.7);
     expect(HULL_METAL.roughness).toBeLessThanOrEqual(0.45);
     expect(HULL_METAL.selfLit).toBeLessThanOrEqual(0.08);
+  });
+});
+
+/**
+ * Owner 2026-12-09 R4: "can göstergesi çıkınca badge'ler yok oluyor, can göstergesi badge'in üstüne çıkıyor." Seen straight
+ * down (the battle's camera), heights collapse: the bar stands off the hull toward the screen's top instead, clear of the
+ * hull and of the mark on it, and it is big enough to read ("birazcık daha belirgin").
+ */
+describe('a ship\'s health bar on the screen', () => {
+  it('stands past the hull\'s top edge and clear of its mark, for every hull', () => {
+    for (const ship of SHIP_TYPES) {
+      const half = shipLook(ship) / 2;
+      expect(SHIP_BAR.lift(ship) - SHIP_BAR.high / 2, ship).toBeGreaterThan(half);
+      expect(SHIP_BAR.lift(ship) - SHIP_BAR.high / 2, ship).toBeGreaterThan(MARK_SIZE.tiles / 2);
+    }
+  });
+  it('is wider and thicker than the old 1.1 × 0.24 tiles', () => {
+    expect(SHIP_BAR.wide).toBeGreaterThan(1.1);
+    expect(SHIP_BAR.high).toBeGreaterThan(0.24);
   });
 });

@@ -17,7 +17,7 @@ import { KIT_OBSTACLES } from './kitModels.js';
 import { SiegeFx, type FxHandle } from './SiegeFx.js';
 import { CapsuleZones } from './CapsuleZones.js';
 import { LANDING_S, motesOf, statusMotes, shakeOf, SHIP_H, type Place } from './siegeFx.js';
-import { barShown, bobOf, cruiseHeight, easeHeight, inTransit, shipLook } from './shipLook.js';
+import { SHIP_BAR, barShown, bobOf, cruiseHeight, easeHeight, inTransit, shipLook } from './shipLook.js';
 import { battleSprites, chosenRings, fieldMarks, fieldMoments, fieldYaw, frameStage, lineUpYaw, targetMarks, tauntRings } from './battleView.js';
 import { BattleMarks, type BattleMarksHandle } from './BattleMarks.js';
 import { FieldFrames } from './FieldFrames.js';
@@ -113,8 +113,8 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame }: {
       bar.back.material.opacity = 0.85;
       bars.current.set(key, bar);
     }
-    // Thick enough to read on a phone at the base's zoom (about 3 px); a ship's is slimmer than a building's.
-    const h = width < 1.5 ? 0.24 : 0.34;
+    // Thick enough to read on a phone at the base's zoom (about 4 px), a ship's as a building's (owner 2026-12-09 R4).
+    const h = SHIP_BAR.high;
     bar.back.scale.set(width, h, 1);
     bar.fill.scale.set(Math.max(0.001, width * health), h * 0.7, 1);
     // Half its width to the left as the camera sees it (it turns square on to a field).
@@ -215,17 +215,23 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame }: {
     const hurt = new Set<string>();
     const smoky = new Set<string>();
     const burning = new Set<string>();
+    SCREEN_UP.setFromMatrixColumn(camera.matrixWorld, 1).setY(0);
+    if (SCREEN_UP.lengthSq() < 1e-6) SCREEN_UP.set(0, 0, -1);
+    SCREEN_UP.normalize();
     for (const u of drawn) {
       // A Shield's barrier is worn before its hull: its bars show as soon as either is (K1b).
       const worn = u.guard !== undefined && u.guard < 1;
       if (!barShown(u.health) && !worn) continue;
       const key = `u${String(u.idx)}`;
-      // Clear of the hull: half its length as the camera sees it lying, and a gap.
-      barAt(key, world(u.x, u.y, u.h + shipLook(u.ship) * 0.35 + 0.5), 1.1, u.health, u.team === 'ATTACK' ? ALLY_BAR : FOE_BAR);
+      // Off the hull toward the screen's top, clear of it and of its mark: seen straight down a bar only raised over
+      // the hull sat on the mark (owner 2026-12-09 R4).
+      const lift = SHIP_BAR.lift(u.ship);
+      const top = world(u.x, u.y, u.h + shipLook(u.ship) * 0.35).addScaledVector(SCREEN_UP, lift);
+      barAt(key, top, SHIP_BAR.wide, u.health, u.team === 'ATTACK' ? ALLY_BAR : FOE_BAR);
       hurt.add(key);
       // The barrier: a thin cold bar over the hull's; empty while broken.
       if (u.guard !== undefined) {
-        barAt(`${key}g`, world(u.x, u.y, u.h + shipLook(u.ship) * 0.35 + 0.78), 1.1, u.guard, GUARD_BAR);
+        barAt(`${key}g`, top.addScaledVector(SCREEN_UP, SHIP_BAR.high * 0.9), SHIP_BAR.wide, u.guard, GUARD_BAR);
         hurt.add(`${key}g`);
       }
     }
@@ -317,6 +323,8 @@ const PLACE = new THREE.Matrix4();
 const AT = new THREE.Vector3();
 const TURN = new THREE.Quaternion();
 const RIGHT = new THREE.Vector3();
+/** The screen's top as a way along the ground, this frame. */
+const SCREEN_UP = new THREE.Vector3();
 const LEAN = new THREE.Euler();
 const SIZE = new THREE.Vector3();
 

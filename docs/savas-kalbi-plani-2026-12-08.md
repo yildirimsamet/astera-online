@@ -712,3 +712,7 @@ Durum:
 - R1 bitti (bu commit): yamukluk yok; perspektif kısalması. 40° lensle, taraf seçerken bütün savaş zemininin uzak kenarı
   ekranda yakın kenarın %63'üydü. Lens 26°: %74 (göz daha geride), sabit açının istediği izometriğe daha yakın.
   Ölçüt teste bağlandı (>%70). Ulaşılamayan 8° ufuk testi sabit 40° açıya göre yeniden yazıldı.
+- R4 bitti (bu commit): kök neden M3: savaş kamerası dikey bakınca yükseklik farkı ekranda sıfırlanıyor, çubuk rozetin
+  üstüne oturuyordu. Çubuk artık gövdenin ortasından ekranın üstüne doğru (kameranın yukarı yönü, zemine izdüşüm)
+  `SHIP_BAR.lift` kadar kayık: gövdeyi ve rozeti örtmüyor. Boyut 1,1 × 0,24 → 1,5 × 0,34 karo. Kalkan bariyer çubuğu
+  hemen üstünde.
