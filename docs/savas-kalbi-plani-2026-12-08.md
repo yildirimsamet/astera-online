@@ -677,3 +677,6 @@ Durum: (her madde bitince buraya commit'iyle yazılır)
 - M4 + M7 bitti (bu commit): işaret renkleri gök mavisi #4fb2ff / domates #ff4b3e → azur #3f8cff / kızıl #ff3352. Boyut
   artık sabit 8 px değil, 0.6 karo (ekranda o derinlikte karonun boyuna göre, gölgelendiricide): büyük filoda ~6.9 px
   (hafif küçük), uzaklaşınca gemilerle birlikte küçülür, en az 3.5 px, en çok 14 px.
+- M11 bitti (bu commit): kenar çizgisi gövdenin arkasına görüş derinliği ekseninde (z) itiliyordu; perspektifte ekranın
+  ortasından uzak gemide bu, çizgiyi ortaya doğru kaydırıyordu (bir yana toplanan kalın kenar). Artık galaksideki gibi kendi
+  bakış doğrusu boyunca itiliyor: ekranda gövdenin tam çevresinde kalır.
