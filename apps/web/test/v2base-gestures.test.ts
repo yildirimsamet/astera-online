@@ -22,8 +22,9 @@ describe('v2 base gestures', () => {
     const g = make();
     g.down(1, 100, 100, 0);
     const first = g.move(1, 112, 100, 16);
-    expect(first).toEqual([{ kind: 'pan', dx: 0, dy: 0 }]);
-    expect(g.move(1, 120, 105, 32)).toEqual([{ kind: 'pan', dx: 8, dy: 5 }]);
+    expect(first).toEqual([{ kind: 'pan', x: 112, y: 100, dx: 0, dy: 0 }]);
+    // Where the finger was comes with the step: in a 3D view a pixel near the horizon is more ground than one close by.
+    expect(g.move(1, 120, 105, 32)).toEqual([{ kind: 'pan', x: 112, y: 100, dx: 8, dy: 5 }]);
     expect(kinds(g.up(1, 120, 105, 40))).toEqual(['fling']);
   });
 
@@ -45,6 +46,8 @@ describe('v2 base gestures', () => {
     expect(fling.vx).toBeGreaterThan(1000);
     expect(fling.vx).toBeLessThan(1500);
     expect(fling.vy).toBe(0);
+    expect(fling.x).toBe(120);
+    expect(fling.y).toBe(0);
   });
 
   it('a second finger turns a pan into a pinch without moving the view at that instant', () => {
@@ -53,7 +56,7 @@ describe('v2 base gestures', () => {
     g.move(1, 130, 100, 16);
     expect(g.down(2, 230, 100, 30)).toEqual([]);
     // Neither finger moved: nothing moves.
-    expect(g.move(2, 230, 100, 40)).toEqual([{ kind: 'pinch', factor: 1, x: 180, y: 100, dx: 0, dy: 0, turn: 0 }]);
+    expect(g.move(2, 230, 100, 40)).toEqual([]);
     // Spread evenly: twice as far apart, same middle.
     expect(g.move(1, 80, 100, 50)).toEqual([{ kind: 'pinch', factor: 1.5, x: 180, y: 100, dx: -25, dy: 0, turn: 0 }]);
     expect(g.move(2, 280, 100, 50)).toEqual([{ kind: 'pinch', factor: 200 / 150, x: 155, y: 100, dx: 25, dy: 0, turn: 0 }]);
@@ -68,21 +71,70 @@ describe('v2 base gestures', () => {
   });
 
   /** Owner 2026-12-08: "üs üzerinde ekranı döndürebilmeliyim" — two fingers twist the base round. */
-  it('a pinch turns only once the fingers have twisted past 12°, so a plain pinch never tilts the base', () => {
+  it('a pinch turns only once the fingers have twisted past 12°, so a plain pinch never turns the base', () => {
     const g = make();
     g.down(1, 0, 0, 0);
     g.down(2, 100, 0, 5);
+    expect(g.move(2, 120, 0, 10)).toMatchObject([{ kind: 'pinch', turn: 0 }]);
     const deg = (d: number) => (d * Math.PI) / 180;
-    const at = (d: number): [number, number] => [50 + 50 * Math.cos(deg(d)), 50 * Math.sin(deg(d))];
+    const at = (d: number): [number, number] => [120 * Math.cos(deg(d)), 120 * Math.sin(deg(d))];
     const [small] = g.move(2, ...at(8), 20);
     expect(small).toMatchObject({ kind: 'pinch', turn: 0 });
     const [past] = g.move(2, ...at(30), 30);
     if (past?.kind !== 'pinch') throw new Error('no pinch');
     // Engaged: the whole twist so far comes through at once, so the base catches up with the fingers.
-    expect(past.turn).toBeCloseTo(deg(30) / 2, 2);
+    expect(past.turn).toBeCloseTo(deg(30), 4);
     const [more] = g.move(2, ...at(50), 40);
     if (more?.kind !== 'pinch') throw new Error('no pinch');
-    expect(more.turn).toBeCloseTo(deg(20) / 2, 2);
+    expect(more.turn).toBeCloseTo(deg(20), 4);
+  });
+
+  /**
+   * Owner 2026-12-09: the base tilts like a map app (Google Maps, Mapbox "shove"): two fingers side by side drag up or
+   * down together. A tilt is its own gesture, never mixed with a pinch or a turn.
+   */
+  it('two fingers side by side dragged up together tilt, and only tilt', () => {
+    const g = make();
+    g.down(1, 100, 400, 0);
+    g.down(2, 200, 410, 5);
+    expect(g.move(1, 100, 396, 10)).toEqual([]);
+    const first = [...g.move(2, 201, 396, 15), ...g.move(1, 101, 380, 20)];
+    expect(first.length).toBeGreaterThan(0);
+    expect(new Set(kinds(first))).toEqual(new Set(['tilt']));
+    expect(first[0]).toEqual({ kind: 'tilt', dy: -17 });
+    const [next] = g.move(2, 205, 370, 30);
+    expect(next).toEqual({ kind: 'tilt', dy: -13 });
+    // Locked to a tilt: spreading the fingers now does not zoom or turn.
+    expect(kinds(g.move(2, 260, 300, 40))).toEqual(['tilt']);
+    expect(g.panning).toBe(true);
+  });
+
+  it('a tilt reports how far the fingers\' middle went up or down since the start, all of it, once it is known', () => {
+    const g = make();
+    g.down(1, 100, 400, 0);
+    g.down(2, 200, 400, 5);
+    g.move(1, 100, 394, 10);
+    const [t] = g.move(2, 200, 388, 15);
+    expect(t).toEqual({ kind: 'tilt', dy: -9 });
+  });
+
+  it('one finger held still while the other moves away is a pinch, once that finger has gone far enough to tell', () => {
+    const g = make();
+    g.down(1, 100, 400, 0);
+    g.down(2, 200, 400, 5);
+    expect(g.move(2, 200, 386, 10)).toEqual([]);
+    expect(kinds(g.move(2, 200, 370, 15))).toEqual(['pinch']);
+  });
+
+  it('fingers going opposite ways, or lined up up and down the screen, pinch and turn rather than tilt', () => {
+    const apart = make();
+    apart.down(1, 100, 400, 0);
+    apart.down(2, 200, 400, 5);
+    expect(new Set(kinds([...apart.move(1, 100, 420, 10), ...apart.move(2, 200, 380, 15)]))).toEqual(new Set(['pinch']));
+    const upright = make();
+    upright.down(1, 150, 300, 0);
+    upright.down(2, 160, 420, 5);
+    expect(new Set(kinds([...upright.move(1, 150, 285, 10), ...upright.move(2, 160, 405, 15)]))).toEqual(new Set(['pinch']));
   });
 
   it('when one finger of a pinch lifts, the other pans on from where it is: no jump, no tap, no fling from the pinch', () => {
@@ -91,7 +143,7 @@ describe('v2 base gestures', () => {
     g.down(2, 100, 0, 5);
     g.move(2, 160, 0, 20);
     expect(g.up(1, 0, 0, 30)).toEqual([]);
-    expect(g.move(2, 170, 0, 40)).toEqual([{ kind: 'pan', dx: 10, dy: 0 }]);
+    expect(g.move(2, 170, 0, 40)).toEqual([{ kind: 'pan', x: 160, y: 0, dx: 10, dy: 0 }]);
     expect(kinds(g.up(2, 170, 0, 400))).toEqual([]);
   });
 
@@ -161,7 +213,7 @@ describe('v2 base gestures', () => {
   it('where ships are dropped, a press that moves at once still pans', () => {
     const g = make({ stream: () => true });
     g.down(1, 10, 10, 0);
-    expect(g.move(1, 40, 10, 60)).toEqual([{ kind: 'pan', dx: 0, dy: 0 }]);
+    expect(g.move(1, 40, 10, 60)).toMatchObject([{ kind: 'pan', dx: 0, dy: 0 }]);
     expect(g.tick(400)).toEqual([]);
   });
 
@@ -194,8 +246,8 @@ describe('v2 base gestures', () => {
   it('a drag starting on a floating scene badge pans the camera and never fires badgeTap or grabs', () => {
     const g = make({ badge: () => true, grip: () => true, lift: () => true, stream: () => true });
     g.down(1, 40, 40, 0);
-    expect(g.move(1, 55, 40, 16)).toEqual([{ kind: 'pan', dx: 0, dy: 0 }]);
-    expect(g.move(1, 80, 45, 32)).toEqual([{ kind: 'pan', dx: 25, dy: 5 }]);
+    expect(g.move(1, 55, 40, 16)).toMatchObject([{ kind: 'pan', dx: 0, dy: 0 }]);
+    expect(g.move(1, 80, 45, 32)).toEqual([{ kind: 'pan', x: 55, y: 40, dx: 25, dy: 5 }]);
     expect(kinds(g.up(1, 80, 45, 40))).toEqual(['fling']);
   });
 

@@ -138,8 +138,8 @@ export function chimneysOf(item: SceneItem): [number, number, number][] {
 export type MaskOf = (sheet: string, frame: string, x: number, y: number) => number;
 
 /**
- * Whether the line of sight up from a ground point (towards the eye, along `back`) passes through a model's box: its
- * footprint, as high as it stands. An orthographic camera's lines of sight are all parallel.
+ * Whether the line of sight up from a ground point (towards the eye, along `back`: `sightOf`) passes through a model's
+ * box: its footprint, as high as it stands.
  */
 function sightHits(item: SceneItem, top: number, wx: number, wz: number, back: Back): boolean {
   const half = item.size / 2 - 0.1;

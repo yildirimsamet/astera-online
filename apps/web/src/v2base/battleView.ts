@@ -3,7 +3,7 @@ import {
   BASE_SIDES, FIELD_GAP, MEYDAN, TAUNT_RADIUS, bodiesOf, createField, fieldToWorld, isCapsuleCommand, isPlanCommand,
   type BaseSide, type BattleState, type FieldEvent, type FieldShip, type SiegeZone,
 } from '@astera/rules/siege2d';
-import { ISO, tacticalPose, type Pose } from './cameraView.js';
+import { ISO, fitZoom, tacticalPose, type Pose } from './cameraView.js';
 import { FIELD, lineUpZoom } from './terrain.js';
 import { roomOf, shipsAt, type LiveRaid } from './liveRaid.js';
 import { unitSprites, type SiegeMoment, type UnitSprite } from './siegeView.js';
@@ -205,10 +205,14 @@ export function fieldFrame(b: BattleState, size: { width: number; height: number
   let lx = Infinity, hx = -Infinity, ly = Infinity, hy = -Infinity;
   for (const u of alive) { lx = Math.min(lx, u.x); hx = Math.max(hx, u.x); ly = Math.min(ly, u.y); hy = Math.max(hy, u.y); }
   const pose = tacticalPose(b.side);
-  // The ground a screen shows deep is its height / (zoom × sin pitch) (`viewHalf`).
-  const fits = Math.min(size.width / (hx - lx + 2 * FRAME_ROOM), size.height / (Math.sin(pose.pitch) * (hy - ly + 2 * FRAME_ROOM)));
-  const zoom = Math.max(size.width / (MEYDAN.width + 2 * FRAME_ROOM), Math.min(size.width / FRAME_NEAREST, fits));
   const at = fieldToWorld(b.side, (lx + hx) / 2, (ly + hy) / 2);
+  // A true 3D eye: the nearest zoom at which every corner of the fleets' box, with room round it, is on the screen.
+  const R = FRAME_ROOM;
+  const corners = ([[lx - R, ly - R], [hx + R, ly - R], [hx + R, hy + R], [lx - R, hy + R]] as const).map(([x, y]) => {
+    const w = fieldToWorld(b.side, x, y);
+    return { x: w.x - FIELD, y: 0, z: w.y - FIELD };
+  });
+  const zoom = fitZoom({ x: at.x - FIELD, z: at.y - FIELD }, pose, size, corners, size.width / (MEYDAN.width + 2 * FRAME_ROOM), size.width / FRAME_NEAREST);
   return { x: at.x, y: at.y, zoom };
 }
 

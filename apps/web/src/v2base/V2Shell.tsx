@@ -45,6 +45,7 @@ import { draftMoves, editedDoc, layoutTrouble, type Draft } from './editModel.js
 import { itemKey, refusalKey } from './names.js';
 import { BuilderSheet } from './BuilderSheet.js';
 import type { Focus, Hands, Point } from './CameraRig.js';
+import { sightOf } from './cameraView.js';
 import { ResourceSheet } from './ResourceSheet.js';
 import { collectableIds } from './resourceModel.js';
 import { marksOf } from './siteModel.js';
@@ -287,7 +288,7 @@ export function V2Shell({ shown, story, onStory, onHands }: {
   const tileOf = (at: Point) => nearestTile(at.wx, at.wz);
   /** A finger on one of these: on its picture, or (a thing of one tile) within reach of it. */
   const onAny = (list: readonly SceneItem[], at: Point): boolean =>
-    pickItem(list, at.wx, at.wz, maskAt) !== null || list.some((i) => Math.hypot(at.wx - i.wx, at.wz - i.wz) < Math.max(1.1, i.size * 0.55));
+    pickItem(list, at.wx, at.wz, maskAt, sightOf(at)) !== null || list.some((i) => Math.hypot(at.wx - i.wx, at.wz - i.wz) < Math.max(1.1, i.size * 0.55));
   const chosen = selected ? [selected, ...rowItems].filter((i) => i.kind !== 'OBSTACLE') : [];
   const placeWalls = (tiles: readonly { x: number; y: number }[]) => {
     if (tiles.length === 0) return;
@@ -321,7 +322,7 @@ export function V2Shell({ shown, story, onStory, onHands }: {
         const arrow = pickWallArrow(arrows, at.wx, at.wz);
         if (arrow) { placeWalls([{ x: arrow.x, y: arrow.y }]); return; }
       }
-      const hit = pickItem(items, at.wx, at.wz, maskAt);
+      const hit = pickItem(items, at.wx, at.wz, maskAt, sightOf(at));
       if (hit) {
         playSound('tap');
         haptic('tap');
@@ -346,11 +347,11 @@ export function V2Shell({ shown, story, onStory, onHands }: {
       setCarry(beginCarry(carried.current?.ids ?? chosen.map((i) => i.id), tile, carried.current ?? undefined));
     },
     liftable: (at) => {
-      const hit = placing || carried.current || wallDragRef.current ? null : pickItem(items, at.wx, at.wz, maskAt);
+      const hit = placing || carried.current || wallDragRef.current ? null : pickItem(items, at.wx, at.wz, maskAt, sightOf(at));
       return hit !== null && hit.kind !== 'OBSTACLE';
     },
     lift: (at) => {
-      const hit = pickItem(items, at.wx, at.wz, maskAt);
+      const hit = pickItem(items, at.wx, at.wz, maskAt, sightOf(at));
       if (!hit) return;
       haptic('commit');
       playSound('tap');

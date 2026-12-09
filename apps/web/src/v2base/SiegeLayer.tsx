@@ -134,7 +134,7 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame }: {
 
   /** The view is knocked about and settles; put straight when the battle's screen goes. */
   const knock = (seconds: number) => {
-    if (!(camera instanceof THREE.OrthographicCamera)) return;
+    if (!(camera instanceof THREE.PerspectiveCamera)) return;
     const was = shake.current;
     shake.current = Math.max(0, was - seconds * 2.6);
     const force = shake.current * shake.current * 9;
@@ -143,7 +143,7 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame }: {
     if (force < 0.2) { camera.clearViewOffset(); shake.current = 0; return; }
     camera.setViewOffset(size.width, size.height, Math.sin(t * 61) * force, Math.cos(t * 47) * force, size.width, size.height);
   };
-  useLayoutEffect(() => () => { if (camera instanceof THREE.OrthographicCamera) camera.clearViewOffset(); }, [camera]);
+  useLayoutEffect(() => () => { if (camera instanceof THREE.PerspectiveCamera) camera.clearViewOffset(); }, [camera]);
 
   useFrame(({ clock }, delta) => {
     const root = group.current;

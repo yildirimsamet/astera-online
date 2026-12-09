@@ -14,7 +14,7 @@ import { FIELD } from './terrain.js';
 /** Scene units to base tiles. */
 const tiles = (at: Point): { x: number; y: number } => ({ x: at.wx + FIELD, y: at.wz + FIELD });
 /** Where a hull drawn under this finger flies over the ground. */
-const hullTiles = (at: Point): { x: number; y: number } => tiles({ ...at, ...atHeight(at, SHIP_H, at.pose) });
+const hullTiles = (at: Point): { x: number; y: number } => tiles({ ...at, ...atHeight(at, SHIP_H, at.eye) });
 
 /**
  * A FINGER ON THE BATTLE (GF-03 every input answers at once; meydan plan 2026-12-06, owner 2026-12-07). Choosing, a

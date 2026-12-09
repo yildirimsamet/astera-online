@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { GRID } from '@astera/rules/base2d';
 import { GROUNDS } from './spriteArt.generated.js';
 import { BASE_GRADE } from './cameraView.js';
-import { TERRAIN_HALF, edgeLamps, groundZones, rimFade, type Zone } from './terrain.js';
+import { GROUND_HALF, edgeLamps, groundZones, rimFade, type Zone } from './terrain.js';
 
 /**
  * THE MOON'S GROUND, AND WHAT LIES FLAT ON IT. Nothing flat reads or writes depth: it is drawn first,
@@ -52,7 +52,8 @@ export function GroundPlane() {
       return c;
     };
     const t = { wild: prep(wild, true), wildN: prep(wildN, false), wild2: prep(wild2, true), wild2N: prep(wild2N, false), build: prep(build, true), buildN: prep(buildN, false), deck: prep(deck, true), deckN: prep(deckN, false) };
-    const H = TERRAIN_HALF;
+    // The plain runs on to the horizon (owner 2026-12-09: a true 3D camera can look out low over it).
+    const H = GROUND_HALF;
     // Zones in the plane's own metres (u = x + H, v = H − z), as vec4(u0, v0, u1, v1).
     const zone = (z: Zone) => new THREE.Vector4(z.x0 + H, H - z.z1, z.x1 + H, H - z.z0);
     const { base, fields } = groundZones();
@@ -111,7 +112,7 @@ export function GroundPlane() {
   useLayoutEffect(() => () => { material.dispose(); }, [material]);
   return (
     <mesh receiveShadow renderOrder={LAYER.ground} rotation-x={-Math.PI / 2} material={material} raycast={() => undefined}>
-      <planeGeometry args={[TERRAIN_HALF * 2, TERRAIN_HALF * 2]} />
+      <planeGeometry args={[GROUND_HALF * 2, GROUND_HALF * 2]} />
     </mesh>
   );
 }

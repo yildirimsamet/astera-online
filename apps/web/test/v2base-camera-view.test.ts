@@ -1,23 +1,27 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { BASE_SIDES, MEYDAN, fieldToWorld } from '@astera/rules/siege2d';
-import { ISO, TURN_MS, baseGrade, groundAt, atHeight, panned, paintedSeen, pinched, tacticalPose, turnable, turnedToward, turning, twisted, type Pose, type View } from '../src/v2base/cameraView.js';
+import {
+  FOV_Y, ISO, MAX_PITCH, MIN_EYE, MIN_PITCH, TURN_MS, atHeight, distanceOf, eyeOf, gradeStep, groundAt, panned, paintedSeen,
+  pinched, screenOf, sightOf, steady, tacticalPose, tilted, turnable, turnedToward, turning, twisted, type Pose, type View,
+} from '../src/v2base/cameraView.js';
 import { FIELD } from '../src/v2base/terrain.js';
 
-/** The base's camera as numbers: the ground under a finger stays under that finger through pans and pinches. */
+/**
+ * The base's camera as numbers (owner 2026-12-09: a true 3D camera, "normal 3 boyutlu oyunlarda nasılsa"): perspective,
+ * the ground under a finger stays under that finger through pans, pinches, turns and tilts.
+ */
 const SIZE = { width: 350, height: 740 };
 const view: View = { x: 0, z: 0, zoom: 20, pose: ISO };
 const RANGE = { min: 10, max: 40 };
-const near = (a: { wx: number; wz: number }, b: { wx: number; wz: number }) => { expect(a.wx).toBeCloseTo(b.wx, 6); expect(a.wz).toBeCloseTo(b.wz, 6); };
+const near = (a: { wx: number; wz: number }, b: { wx: number; wz: number }, digits = 6) => { expect(a.wx).toBeCloseTo(b.wx, digits); expect(a.wz).toBeCloseTo(b.wz, digits); };
 
-/** The real camera of CameraRig, looking at (vx, vz) on the ground from its pose. */
-function camOf(v: View): THREE.OrthographicCamera {
-  const { yaw, pitch } = v.pose;
-  const eye = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).multiplyScalar(80);
-  const cam = new THREE.OrthographicCamera(-SIZE.width / 2, SIZE.width / 2, SIZE.height / 2, -SIZE.height / 2, -300, 600);
-  cam.position.set(eye.x + v.x, eye.y, eye.z + v.z);
+/** three.js's own perspective camera, put where the view says by its own lookAt: the oracle the numbers are checked against. */
+function camOf(v: View): THREE.PerspectiveCamera {
+  const eye = eyeOf(v, SIZE);
+  const cam = new THREE.PerspectiveCamera(FOV_Y, SIZE.width / SIZE.height, 0.1, 5000);
+  cam.position.set(eye.x, eye.y, eye.z);
   cam.lookAt(v.x, 0, v.z);
-  cam.zoom = v.zoom;
   cam.updateProjectionMatrix();
   cam.updateMatrixWorld(true);
   return cam;
@@ -41,9 +45,59 @@ describe('v2 base view', () => {
     expect(down.wz).toBeCloseTo(down.wx, 6);
   });
 
-  it('a pan carries the ground with the finger', () => {
-    const under = groundAt(view, SIZE, 100, 200);
-    near(groundAt(panned(view, 40, -25), SIZE, 140, 175), under);
+  it('at the place it looks at, a tile across is `zoom` pixels, at any tilt', () => {
+    for (const pitch of [MIN_PITCH, ISO.pitch, 1.2, MAX_PITCH]) {
+      const v: View = { x: 4, z: 1, zoom: 23, pose: { yaw: 0.7, pitch } };
+      const a = screenOf(v, SIZE, { x: 4 - 0.5 * Math.cos(0.7), y: 0, z: 1 + 0.5 * Math.sin(0.7) });
+      const b = screenOf(v, SIZE, { x: 4 + 0.5 * Math.cos(0.7), y: 0, z: 1 - 0.5 * Math.sin(0.7) });
+      expect(b.x - a.x).toBeCloseTo(23, 6);
+      expect(b.y).toBeCloseTo(a.y, 6);
+    }
+  });
+
+  it('is a true perspective: the flat ground recedes, equal steps of it shrink as they go away', () => {
+    const v: View = { x: 0, z: 0, zoom: 14, pose: { yaw: 0, pitch: 0.35 } };
+    const near1 = screenOf(v, SIZE, { x: 0, y: 0, z: 22 }), near2 = screenOf(v, SIZE, { x: 0, y: 0, z: 20 });
+    const far1 = screenOf(v, SIZE, { x: 0, y: 0, z: -20 }), far2 = screenOf(v, SIZE, { x: 0, y: 0, z: -22 });
+    expect(near1.y - near2.y).toBeGreaterThan((far1.y - far2.y) * 1.2);
+    // Two parallel lines going away come together towards the horizon.
+    const wideNear = screenOf(v, SIZE, { x: 3, y: 0, z: 20 }).x - screenOf(v, SIZE, { x: -3, y: 0, z: 20 }).x;
+    const wideFar = screenOf(v, SIZE, { x: 3, y: 0, z: -20 }).x - screenOf(v, SIZE, { x: -3, y: 0, z: -20 }).x;
+    expect(wideNear).toBeGreaterThan(wideFar * 1.2);
+  });
+
+  it('matches three.js’s own camera: every ground point is found back under its pixel, in any pose', () => {
+    const poses: Pose[] = [ISO, { yaw: 2.2, pitch: MIN_PITCH + 0.05 }, { yaw: -1, pitch: 1.4 }, ...BASE_SIDES.map(tacticalPose)];
+    for (const pose of poses) {
+      for (const v of [{ x: -9, z: 4, zoom: 11, pose }, { x: 2, z: 30, zoom: 26, pose }]) {
+        for (const g of [new THREE.Vector3(5, 0, -3), new THREE.Vector3(-2, 0, 1)]) {
+          const f = seen(v, g);
+          near(groundAt(v, SIZE, f.x, f.y), { wx: g.x, wz: g.z }, 4);
+          const back = screenOf(v, SIZE, g);
+          expect(back.x).toBeCloseTo(f.x, 4);
+          expect(back.y).toBeCloseTo(f.y, 4);
+        }
+      }
+    }
+  });
+
+  it('a finger above the horizon reads a far point ahead of the eye, never one behind it', () => {
+    const v: View = { x: 0, z: 0, zoom: 12, pose: { yaw: 0.4, pitch: MIN_PITCH } };
+    const eye = eyeOf(v, SIZE);
+    const sky = groundAt(v, SIZE, 175, 5);
+    const ahead = (sky.wx - eye.x) * -Math.sin(0.4) + (sky.wz - eye.z) * -Math.cos(0.4);
+    expect(ahead).toBeGreaterThan(distanceOf(v, SIZE));
+    expect(Number.isFinite(sky.wx) && Number.isFinite(sky.wz)).toBe(true);
+  });
+
+  it('a pan carries the ground with the finger, near or far', () => {
+    for (const pose of [ISO, { yaw: 1.1, pitch: 0.2 }]) {
+      const v: View = { ...view, pose };
+      for (const [x, y] of [[100, 200], [200, 650]] as const) {
+        const under = groundAt(v, SIZE, x, y);
+        near(groundAt(panned(v, SIZE, x, y, 40, -25), SIZE, x + 40, y - 25), under);
+      }
+    }
   });
 
   it('a pinch keeps what was between the fingers between them, however far the fingers also travelled', () => {
@@ -61,28 +115,83 @@ describe('v2 base view', () => {
   });
 });
 
+/** Owner 2026-12-09: "Kamera açısı 5-10 dereceye kadar inebilmeli, yukarıya doğru 90 derece dik şekle kadar çıkabilmeli." */
+describe('v2 base view, tilted', () => {
+  const deg = (d: number) => (d * Math.PI) / 180;
+  it('goes from low over the ground (8°) to straight down (90°), no further either way', () => {
+    expect(MIN_PITCH).toBeCloseTo(deg(8), 6);
+    expect(MAX_PITCH).toBeCloseTo(deg(90), 6);
+    const far: View = { ...view, zoom: 6 };
+    expect(tilted(far, SIZE, -5).pose.pitch).toBeCloseTo(MIN_PITCH, 6);
+    expect(tilted(far, SIZE, 5).pose.pitch).toBeCloseTo(MAX_PITCH, 6);
+    expect(tilted(far, SIZE, 0.2).pose.pitch).toBeCloseTo(ISO.pitch + 0.2, 6);
+  });
+
+  it('tilts about the middle of the screen: the place looked at stays put, the yaw too', () => {
+    const v: View = { x: 5, z: -3, zoom: 15, pose: { yaw: 0.9, pitch: 0.6 } };
+    const t = tilted(v, SIZE, -0.3);
+    expect(t.x).toBe(5);
+    expect(t.z).toBe(-3);
+    expect(t.pose.yaw).toBe(0.9);
+    near(groundAt(t, SIZE, 175, 370), { wx: 5, wz: -3 });
+  });
+
+  it('straight down, the screen is a plain map turned by the yaw, with no tumble', () => {
+    const v: View = { x: 0, z: 0, zoom: 20, pose: { yaw: 0, pitch: MAX_PITCH } };
+    const up = groundAt(v, SIZE, 175, 270), right = groundAt(v, SIZE, 275, 370);
+    near(up, { wx: 0, wz: -5 });
+    near(right, { wx: 5, wz: 0 });
+  });
+
+  it('close to the ground the eye keeps above the roofs: the lowest tilt rises as the camera comes in', () => {
+    const close: View = { ...view, zoom: 90, pose: { yaw: 0, pitch: MIN_PITCH } };
+    const held = steady(close, SIZE);
+    expect(eyeOf(held, SIZE).y).toBeCloseTo(MIN_EYE, 4);
+    expect(held.pose.pitch).toBeGreaterThan(MIN_PITCH);
+    // Far out, the low tilt is allowed as it is.
+    const far: View = { ...view, zoom: 6, pose: { yaw: 0, pitch: MIN_PITCH } };
+    expect(steady(far, SIZE).pose.pitch).toBe(MIN_PITCH);
+    expect(tilted(close, SIZE, -1).pose.pitch).toBeCloseTo(held.pose.pitch, 6);
+  });
+});
+
+/** A tap finds the thing standing in its line of sight: from the ground point back up to the eye, one per pixel. */
+describe('v2 base view, a line of sight', () => {
+  it('runs from the ground under the finger up to the eye', () => {
+    const v: View = { x: 2, z: 1, zoom: 18, pose: { yaw: 1.2, pitch: 0.4 } };
+    const at = groundAt(v, SIZE, 60, 650), eye = eyeOf(v, SIZE);
+    const s = sightOf({ ...at, eye });
+    const d = Math.hypot(eye.x - at.wx, eye.y, eye.z - at.wz);
+    expect(s.x).toBeCloseTo((eye.x - at.wx) / d, 9);
+    expect(s.y).toBeCloseTo(eye.y / d, 9);
+    expect(s.z).toBeCloseTo((eye.z - at.wz) / d, 9);
+    // A point part way up that line is drawn on the same pixel.
+    const p = screenOf(v, SIZE, { x: at.wx + s.x * 3, y: s.y * 3, z: at.wz + s.z * 3 });
+    expect(p.x).toBeCloseTo(60, 4);
+    expect(p.y).toBeCloseTo(650, 4);
+  });
+});
+
 /** A ship flies above its shadow: the finger on its hull is a point on the plane at hull height (owner 2026-12-07). */
 describe('v2 base view, a finger on a hull', () => {
-
   it('at height 0 it is the ground under the finger', () => {
-    near(atHeight(groundAt(view, SIZE, 120, 300), 0, ISO), groundAt(view, SIZE, 120, 300));
+    const eye = eyeOf(view, SIZE);
+    near(atHeight(groundAt(view, SIZE, 120, 300), 0, eye), groundAt(view, SIZE, 120, 300));
   });
 
-  it('a hull drawn at (x, h, z) is found at (x, z), where the plain ground reading is off by about 1.4 h up the screen', () => {
+  it('a hull drawn at (x, h, z) is found at (x, z); the plain ground reading lies beyond it, away from the eye', () => {
     const v: View = { x: 3, z: -2, zoom: 24, pose: ISO };
-    const hull = new THREE.Vector3(7, 2.3, 1.5);
-    const finger = seen(v, hull);
-    near(atHeight(groundAt(v, SIZE, finger.x, finger.y), 2.3, ISO), { wx: 7, wz: 1.5 });
+    const finger = seen(v, new THREE.Vector3(7, 2.3, 1.5));
     const plain = groundAt(v, SIZE, finger.x, finger.y);
-    // Its shadow is nearer the eye: both axes of the plain reading sit 2.3 beyond it.
-    expect(plain.wx - 7).toBeCloseTo(-2.3, 6);
-    expect(plain.wz - 1.5).toBeCloseTo(-2.3, 6);
+    near(atHeight(plain, 2.3, eyeOf(v, SIZE)), { wx: 7, wz: 1.5 }, 4);
+    const eye = eyeOf(v, SIZE);
+    expect(Math.hypot(plain.wx - eye.x, plain.wz - eye.z)).toBeGreaterThan(Math.hypot(7 - eye.x, 1.5 - eye.z));
   });
 
-  it('holds through zoom and pan', () => {
-    for (const v of [{ x: -9, z: 4, zoom: 11, pose: ISO }, { x: 0, z: 0, zoom: 40, pose: ISO }]) {
+  it('holds through zoom, pan and turn', () => {
+    for (const v of [{ x: -9, z: 4, zoom: 11, pose: ISO }, { x: 0, z: 0, zoom: 40, pose: { yaw: 2, pitch: 0.5 } }]) {
       const finger = seen(v, new THREE.Vector3(-4, 2.3, 6));
-      near(atHeight(groundAt(v, SIZE, finger.x, finger.y), 2.3, ISO), { wx: -4, wz: 6 });
+      near(atHeight(groundAt(v, SIZE, finger.x, finger.y), 2.3, eyeOf(v, SIZE)), { wx: -4, wz: 6 }, 4);
     }
   });
 });
@@ -102,10 +211,10 @@ describe('v2 battle view, the tactical camera', () => {
       const theirs = seen(v, tile(side, MEYDAN.width / 2, MEYDAN.deploy / 2));
       const ours = seen(v, tile(side, MEYDAN.width / 2, MEYDAN.depth - MEYDAN.deploy / 2));
       expect(ours.y, side).toBeGreaterThan(theirs.y + 100);
-      expect(ours.x, side).toBeCloseTo(theirs.x, 6);
+      expect(ours.x, side).toBeCloseTo(theirs.x, 4);
       const left = seen(v, tile(side, 0, MEYDAN.depth / 2)), right = seen(v, tile(side, MEYDAN.width, MEYDAN.depth / 2));
-      expect(right.x - left.x, side).toBeCloseTo(MEYDAN.width * 9, 4);
-      expect(right.y, side).toBeCloseTo(left.y, 6);
+      expect(right.x - left.x, side).toBeCloseTo(MEYDAN.width * 9, 3);
+      expect(right.y, side).toBeCloseTo(left.y, 4);
       expect(pose.pitch).toBeGreaterThan(ISO.pitch);
     }
   });
@@ -116,11 +225,11 @@ describe('v2 battle view, the tactical camera', () => {
       for (const v of [{ x: -9, z: 4, zoom: 11, pose }, { x: 2, z: 30, zoom: 26, pose }]) {
         const ground = new THREE.Vector3(5, 0, -3);
         const f = seen(v, ground);
-        near(groundAt(v, SIZE, f.x, f.y), { wx: 5, wz: -3 });
+        near(groundAt(v, SIZE, f.x, f.y), { wx: 5, wz: -3 }, 4);
         const hull = seen(v, new THREE.Vector3(-4, 2.3, 6));
-        near(atHeight(groundAt(v, SIZE, hull.x, hull.y), 2.3, pose), { wx: -4, wz: 6 });
+        near(atHeight(groundAt(v, SIZE, hull.x, hull.y), 2.3, eyeOf(v, SIZE)), { wx: -4, wz: 6 }, 4);
         const under = groundAt(v, SIZE, 100, 200);
-        near(groundAt(panned(v, 40, -25), SIZE, 140, 175), under);
+        near(groundAt(panned(v, SIZE, 100, 200, 40, -25), SIZE, 140, 175), under);
         const pinch = pinched(v, SIZE, RANGE, { factor: 1.3, x: 120, y: 500, dx: 10, dy: -20 });
         near(groundAt(pinch, SIZE, 130, 480), groundAt(v, SIZE, 120, 500));
         expect(pinch.pose).toBe(pose);
@@ -192,9 +301,11 @@ describe('v2 base view, turned by two fingers', () => {
     expect(turnable({ yaw: 2, pitch: ISO.pitch })).toBe(true);
     for (const side of BASE_SIDES) expect(turnable(tacticalPose(side))).toBe(false);
   });
-  it('the ground keeps the base\'s own colours whichever way it is turned; only a field\'s steep look takes the battle grade', () => {
-    expect(baseGrade(ISO)).toBe(1);
-    expect(baseGrade({ yaw: 2.4, pitch: ISO.pitch })).toBe(1);
-    expect(baseGrade(tacticalPose('S'))).toBe(0);
+  it('the ground keeps the base\'s own colours however the base is turned or tilted; it takes the battle grade only on a field', () => {
+    // The grade follows which look is asked for (the base's or a field's), over a turn's time, never the camera's tilt.
+    expect(gradeStep(1, true, 16)).toBe(1);
+    expect(gradeStep(0, true, TURN_MS)).toBe(1);
+    expect(gradeStep(1, false, TURN_MS / 2)).toBeCloseTo(0.5, 6);
+    expect(gradeStep(0.2, false, TURN_MS)).toBe(0);
   });
 });

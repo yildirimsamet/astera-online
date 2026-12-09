@@ -1,6 +1,6 @@
 import { GRID } from '@astera/rules/base2d';
 import { BASE_SIDES, FIELD_GAP, MEYDAN, fieldToWorld } from '@astera/rules/siege2d';
-import { ISO, type Pose } from './cameraView.js';
+import { ISO, fitZoom, type Pose } from './cameraView.js';
 import { LAND_ART, LAND_PX } from './spriteArt.generated.js';
 
 /**
@@ -9,27 +9,22 @@ import { LAND_ART, LAND_PX } from './spriteArt.generated.js';
  * in every direction. The camera may roam over the base; what it shows never leaves the land. World units are tiles, the field's
  * centre is (0, 0), the land is |x|, |z| ≤ TERRAIN_HALF.
  *
- * The camera looks down from a `Pose` (`cameraView.ts`): over the base the (−1, −1) diagonal at the isometric pitch,
- * where across the screen runs u = (x − z)/√2, into it v = (x + z)/√2, and the ground into the screen is foreshortened
- * by sin(pitch) = 1/√3; over a battle's field square on to it, steeper.
+ * The camera is a true 3D eye (`cameraView.ts`, owner 2026-12-09): the ground runs on to the horizon, so whatever the
+ * tilt the screen below the horizon is land (`GROUND_HALF`); the place it looks at stays over the base (`viewClamp`).
  */
 export const TERRAIN_HALF = 165;
 export const FIELD = GRID.size / 2;
 const SQRT3 = Math.sqrt(3);
 
-/** How much ground half the screen shows at `zoom` (pixels per tile): across it and into it. */
-export function viewHalf(widthPx: number, heightPx: number, zoom: number, pose: Pose = ISO): { across: number; deep: number } {
-  return { across: widthPx / (2 * zoom), deep: heightPx / (2 * zoom * Math.sin(pose.pitch)) };
-}
-
-/** How far the view of that half reaches from its centre along the land's two axes. */
-function spanOf(half: { across: number; deep: number }, pose: Pose): { x: number; z: number } {
-  const c = Math.abs(Math.cos(pose.yaw)), s = Math.abs(Math.sin(pose.yaw));
-  return { x: half.across * c + half.deep * s, z: half.across * s + half.deep * c };
-}
+/** How far the plain ground runs each way (tiles): far enough that its edge is the horizon from any eye. */
+export const GROUND_HALF = 3000;
+/** The camera's far plane: past the plain's far corner. */
+export const CAMERA_FAR = 5000;
 
 /** Tiles across a phone at the widest, at opening, and the fewest at the closest. */
 const ACROSS = { widest: 36, battle: 96, opening: 25, closest: 11, lineUp: 28 } as const;
+/** Room kept round each field's middle when the battle's ground is seen whole (its mark of chevrons, tiles). */
+const MARK_ROOM = 7;
 
 /**
  * Zoom (pixels a tile). At the widest a phone sees most of the field and every building still reads; a
@@ -39,13 +34,20 @@ const ACROSS = { widest: 36, battle: 96, opening: 25, closest: 11, lineUp: 28 } 
 export const lineUpZoom = (widthPx: number): number => widthPx / ACROSS.lineUp;
 
 export function zoomRange(widthPx: number, heightPx: number, reach = FIELD, pose: Pose = ISO): { min: number; start: number; max: number } {
-  const whole = heightPx / (Math.sin(pose.pitch) * 2 * FIELD * Math.SQRT2 * 1.02);
-  const unit = spanOf(viewHalf(widthPx, heightPx, 1, pose), pose);
-  const onLand = Math.max(unit.x, unit.z) / TERRAIN_HALF;
-  // Over a battle's ground (its fields round the base) the camera may pull back to show all four fields at once
-  // (owner 2026-12-07: choose the field by touching it): buildings are smaller there, never past the land.
-  const widest = reach > FIELD ? ACROSS.battle : ACROSS.widest;
-  const min = Math.max(Math.min(widthPx / widest, reach > FIELD ? Infinity : whole), onLand);
+  const size = { width: widthPx, height: heightPx };
+  // A desk sees the whole field top to bottom (by projection: the eye's near corner comes out bigger than its far one);
+  // a phone, narrower, sees most of it across.
+  const corners = [[-FIELD, -FIELD], [FIELD, -FIELD], [FIELD, FIELD], [-FIELD, FIELD]].map(([x, z]) => ({ x: x!, y: 0, z: z! }));
+  const whole = fitZoom({ x: 0, z: 0 }, pose, size, corners, 0.5, widthPx / ACROSS.closest, false);
+  // Over a battle's ground the camera pulls back to show the middle of all four fields round the base at once (owner
+  // 2026-12-07: choose the field by touching it), with room for each field's mark round it; buildings are smaller there.
+  const middles = BASE_SIDES.flatMap((side) => {
+    const m = fieldToWorld(side, MEYDAN.width / 2, MEYDAN.depth / 2);
+    return [[-MARK_ROOM, 0], [MARK_ROOM, 0], [0, -MARK_ROOM], [0, MARK_ROOM]].map(([dx, dz]) => ({ x: m.x - FIELD + dx!, y: 0, z: m.y - FIELD + dz! }));
+  });
+  const min = reach > FIELD
+    ? Math.min(widthPx / ACROSS.battle, fitZoom({ x: 0, z: 0 }, pose, size, middles, 0.5, widthPx / ACROSS.widest))
+    : Math.min(widthPx / ACROSS.widest, whole);
   const max = Math.max(widthPx / ACROSS.closest, min * 1.8);
   return { min, start: Math.min(max * 0.8, Math.max(min * 1.2, widthPx / ACROSS.opening)), max: Math.min(max, 110) };
 }
@@ -60,20 +62,9 @@ export function glide(from: { x: number; z: number }, to: { x: number; z: number
   return { x: from.x + (to.x - from.x) * k, z: from.z + (to.z - from.z) * k };
 }
 
-/**
- * Where the camera may look: its centre over the base field, and the whole view on the land (the view's corners
- * stay inside |x|, |z| ≤ TERRAIN_HALF when the centre is inside that square less how far the view reaches along each
- * axis; seen isometric, the diamond |u| + |v| ≤ TERRAIN_HALF·√2 less the view's own half-size). A drag past the edge
- * stops at it, drawn in towards the middle.
- */
-export function viewClamp(x: number, z: number, half: { across: number; deep: number }, out = FIELD, pose: Pose = ISO): { x: number; z: number } {
-  const cx = Math.min(out, Math.max(-out, x));
-  const cz = Math.min(out, Math.max(-out, z));
-  const span = spanOf(half, pose);
-  const roomX = TERRAIN_HALF - span.x, roomZ = TERRAIN_HALF - span.z;
-  if (roomX <= 0 || roomZ <= 0) return { x: 0, z: 0 };
-  const k = Math.min(1, Math.abs(cx) > roomX ? roomX / Math.abs(cx) : 1, Math.abs(cz) > roomZ ? roomZ / Math.abs(cz) : 1);
-  return { x: cx * k, z: cz * k };
+/** Where the camera may look: the place at the screen's middle stays over the base (or its battlefields, `reach`). */
+export function viewClamp(x: number, z: number, reach = FIELD): { x: number; z: number } {
+  return { x: Math.min(reach, Math.max(-reach, x)), z: Math.min(reach, Math.max(-reach, z)) };
 }
 
 /** Smooth value noise in [0, 1] from a hashed lattice. */

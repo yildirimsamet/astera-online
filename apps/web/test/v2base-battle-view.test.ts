@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { MEYDAN, TAUNT_RADIUS, fieldToWorld, queueBattleCapsules, sampleKm5Base, sampleShips, type FleetShip } from '@astera/rules/siege2d';
-import { ISO, tacticalPose } from '../src/v2base/cameraView.js';
+import { ISO, screenOf, tacticalPose } from '../src/v2base/cameraView.js';
 import { FOLLOW_STEP, MARK, askFocus, lineUpYaw, scoreShown, battleForce, fieldFollow, fieldFrame, raidPose, battleSprites, chosenRings, fieldMarks, fieldMoments, fieldYaw, battleZones, fieldFrames, homeMiddle, neutralHatch, targetMarks, tauntRings } from '../src/v2base/battleView.js';
 import { advanceLive, beginBattle, cancelSide, chooseSide, chooseType, commitPlan, confirmSide, orderAt, placeAt, scoutSession, takeFieldEvents, tapShip, type LiveRaid } from '../src/v2base/liveRaid.js';
-import { FIELD, FIELD_REACH, lineUpZoom, viewHalf, zoomRange } from '../src/v2base/terrain.js';
+import { FIELD, FIELD_REACH, lineUpZoom, zoomRange } from '../src/v2base/terrain.js';
 
 /**
  * THE MEYDAN ON SCREEN (plan 2026-12-06). Before the battle the fleet hovers where it will line up; on the field
@@ -253,18 +253,22 @@ describe('v2 battle view: the tactical camera', () => {
       const size = { width: 350, height: 740 };
       const frame = fieldFrame(b, size)!;
       const pose = tacticalPose(side);
-      const half = viewHalf(size.width, size.height, frame.zoom, pose);
       const ships = b.field.ships.filter((u) => u.alive);
       const xs = ships.map((u) => u.x), ys = ships.map((u) => u.y);
       const mid = fieldToWorld(side, (Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2);
       expect(frame.x, side).toBeCloseTo(mid.x, 6);
       expect(frame.y, side).toBeCloseTo(mid.y, 6);
-      const across = (Math.max(...xs) - Math.min(...xs)) / 2, deep = (Math.max(...ys) - Math.min(...ys)) / 2;
-      expect(across + 2, side).toBeLessThanOrEqual(half.across);
-      expect(deep + 2, side).toBeLessThanOrEqual(half.deep);
-      // As near as fits, but never nearer than 16 tiles across (a small fleet is not blown up past readable).
-      const atNearest = Math.abs(half.across * 2 - 16) < 1e-6;
-      expect(atNearest || Math.max((across + 2) / half.across, (deep + 2) / half.deep) > 0.8, side).toBe(true);
+      // Every corner of the fleets' box, 2 tiles of room round it, is on the screen (a true 3D camera: by projection).
+      const corners = (k: number) => [[Math.min(...xs) - k, Math.min(...ys) - k], [Math.max(...xs) + k, Math.min(...ys) - k], [Math.max(...xs) + k, Math.max(...ys) + k], [Math.min(...xs) - k, Math.max(...ys) + k]] as const;
+      const inside = (zoom: number, k: number) => corners(k).every(([x, y]) => {
+        const w = fieldToWorld(side, x, y);
+        const p = screenOf({ x: frame.x - FIELD, z: frame.y - FIELD, zoom, pose }, size, { x: w.x - FIELD, y: 0, z: w.y - FIELD });
+        return p.x >= 0 && p.x <= size.width && p.y >= 0 && p.y <= size.height;
+      });
+      expect(inside(frame.zoom, 2), side).toBe(true);
+      // As near as fits (a little nearer and a corner leaves the screen), but never nearer than 16 tiles across.
+      const atNearest = Math.abs(frame.zoom - size.width / 16) < 1e-6;
+      expect(atNearest || !inside(frame.zoom * 1.25, 2), side).toBe(true);
       expect(frame.zoom).toBeGreaterThanOrEqual(size.width / (MEYDAN.width + 4) - 1e-9);
     }
     const s = live();
@@ -417,14 +421,14 @@ describe('v2 battle view: choosing the field by touch (owner 2026-12-07)', () =>
   });
   it('over the battle ground the camera pulls back far enough that a phone sees all four marks; the base alone does not', () => {
     for (const [w, h] of [[350, 740], [390, 844], [412, 915]] as const) {
-      const half = viewHalf(w, h, zoomRange(w, h, FIELD_REACH).min);
+      const wide = { x: 0, z: 0, zoom: zoomRange(w, h, FIELD_REACH).min, pose: ISO };
       for (const m of fieldMarks(scouted())) {
         // Both ends of the row of chevrons, which runs from the field's middle toward the base.
         const d = Math.hypot(m.x - FIELD, m.y - FIELD);
         for (const k of [-1, 1]) {
           const px = (m.x - FIELD) * (1 + (k * MARK.reach) / d), pz = (m.y - FIELD) * (1 + (k * MARK.reach) / d);
-          expect(Math.abs(px - pz) / Math.SQRT2, `${m.side} across on ${String(w)}`).toBeLessThanOrEqual(half.across);
-          expect(Math.abs(px + pz) / Math.SQRT2, `${m.side} deep on ${String(w)}`).toBeLessThanOrEqual(half.deep);
+          const p = screenOf(wide, { width: w, height: h }, { x: px, y: 0, z: pz });
+          expect(p.x >= 0 && p.x <= w && p.y >= 0 && p.y <= h, `${m.side} on ${String(w)}`).toBe(true);
         }
       }
       expect(zoomRange(w, h, FIELD_REACH).min).toBeLessThan(zoomRange(w, h).min);
