@@ -11,3 +11,5 @@ Web favicons (32/64 px plus ICO), Apple touch (180 px), PWA icons (192/512 px, i
 Production /assets/ is immutable for one year. Shared website logo URLs therefore use the content hash directory `logos/99a78ad6f43f/`; the previous unversioned artwork stays intact for older clients.
 
 `play-store-icon-512-rgba.png` is the 512 × 512, 32-bit RGBA PNG prepared for the Google Play store listing upload; its visible pixels match the other icon variants.
+
+**2026-12-09 (owner S5):** the astronaut art was replaced with the owner's new image (armoured helmet, a space battle in the visor; no lettering). `app-icon-master.png` is that image (1254 × 1254). Every derived file above was regenerated from it the same way, the shared logo moved to `logos/53c4b783a434/`, and the icon URLs carry `?v=20261209`. The old `logos/99a78ad6f43f/` stays for older clients.

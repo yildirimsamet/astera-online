@@ -89,7 +89,7 @@ export const REPAIR_STATION_ART = `${BASE}/general/repair_station_1.png`;
 /** The shared square artwork; derived from assets/branding/app-icon-master.png. */
 export const LOGO = {
   /** The square app artwork the web front page shows. */
-  lockup: `${BASE}/logos/99a78ad6f43f/logo-lockup.png`,
+  lockup: `${BASE}/logos/53c4b783a434/logo-lockup.png`,
   /** The flat turquoise mark every in-app surface draws; the app icon keeps the square artwork. */
   mark: `${BASE}/logos/a4607a0fdbc3/logo-mark.svg`,
 } as const;

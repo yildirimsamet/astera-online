@@ -336,6 +336,11 @@ describe('the identity', () => {
     }
   });
 
+  /** The front page's square art is the app icon itself, so a new icon (owner 2026-12-09 S5) cannot leave the old one there. */
+  it('shows the current app icon as the front page lockup', () => {
+    expect(readFileSync(served(LOGO.lockup)).equals(readFileSync(served('/icons/icon-512.png')))).toBe(true);
+  });
+
   /** Every icon the manifest and the document head hand to a browser. */
   it('resolves every installed icon', () => {
     for (const name of [

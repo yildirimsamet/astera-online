@@ -765,3 +765,7 @@ Durum:
 - R6 B2j2 + B2j3 oyunda (bu commit): arc_pylon, intercept_ramp, probe_battery, radar_station, energy_wall, plasma_mine,
   emp_trap, pulse_spring, launch_pad, builder_dock B2i yoluyla (koyu metal, PBR, normal bake, kimlik renkleri korundu).
   Önce/sonra görselleri incelendi, oyunda yakın çekimle fotoğraflandı; boyutlar ±0.02 karo, animasyon klipleri aynı.
+- S5 bitti (bu commit): yeni astronot (owner'ın görseli, `~/Downloads/app-icon.jpeg`) uygulama simgesi, Android açılış
+  ekranı ve yuvarlak simgeler, web favicon/PWA/Apple simgeleri, site ve Wiki logosu, Play Store simgesi (512) olarak
+  üretildi. Logo yeni içerik adresinde (`logos/53c4b783a434/`), simge adresleri `?v=20261209`. Yeni simgede yazı yok.
+  Telefondaki Android simgesi yeni AAB ile değişir (OTA simgeyi değiştiremez); Play Store simgesi elle yüklenir.
