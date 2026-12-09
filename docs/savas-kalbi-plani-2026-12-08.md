@@ -674,3 +674,6 @@ Durum: (her madde bitince buraya commit'iyle yazılır)
   gövde olmadan tüm şekli dolduruyordu). Artık Yarık'ın gizlenmesi (arena `cloakMaterial`): gövde yalnız ışığın sıyırdığı
   kenarlarda, içinden dalga geçen ince bir parıltı; toplamalı ışık, taraf renginde; kenar çizgisi, takım işareti, gölge ve
   motor alevi yok. `outlineOf` artık yalnız gemi türünü alır.
+- M4 + M7 bitti (bu commit): işaret renkleri gök mavisi #4fb2ff / domates #ff4b3e → azur #3f8cff / kızıl #ff3352. Boyut
+  artık sabit 8 px değil, 0.6 karo (ekranda o derinlikte karonun boyuna göre, gölgelendiricide): büyük filoda ~6.9 px
+  (hafif küçük), uzaklaşınca gemilerle birlikte küçülür, en az 3.5 px, en çok 14 px.

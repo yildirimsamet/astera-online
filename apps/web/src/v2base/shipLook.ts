@@ -51,10 +51,20 @@ type Side = 'ATTACK' | 'DEFENSE';
 export const HULL_METAL = { metalness: 0.72, roughness: 0.32, selfLit: 0.08, sky: 3.6 } as const;
 /** The hull's instance tint: its own paint on either side, flashing brighter for a sixth of a second when hit. */
 export const hullTint = (_team: Side, flash: number): THREE.Color => new THREE.Color(1, 1, 1).multiplyScalar(1 + 1.6 * flash);
-/** Each side's mark over its ships. */
-export const TEAM_MARK = { ATTACK: '#4fb2ff', DEFENSE: '#ff4b3e' } as const satisfies Record<Side, string>;
-/** The mark's size on screen, in CSS pixels: a dot seen at a glance, not shouting (owner 2026-12-09). */
-export const MARK_PX = 8;
+/** Each side's mark over its ships: a clean azure and a crimson (owner 2026-12-09 M4: the sky blue and tomato read ugly). */
+export const TEAM_MARK = { ATTACK: '#3f8cff', DEFENSE: '#ff3352' } as const satisfies Record<Side, string>;
+/**
+ * The mark's size: this many tiles across, so it grows and shrinks with the ships as the camera comes in or goes out
+ * (owner 2026-12-09 M7); about 6.9 px at a big fleet's usual 11.5 px a tile, a little under the old fixed 8 (M4). It is
+ * never smaller than a dot can be seen, nor bigger than a dot.
+ */
+const MARK_TILES = 0.6;
+export const MARK_MIN_PX = 3.5;
+export const MARK_MAX_PX = 14;
+/** The mark's size in CSS pixels where a tile is `pxPerTile` across (the shader does the same per mark). */
+export const markPx = (pxPerTile: number): number => Math.min(MARK_MAX_PX, Math.max(MARK_MIN_PX, MARK_TILES * pxPerTile));
+/** The same numbers for the shader. */
+export const MARK_SIZE = { tiles: MARK_TILES, min: MARK_MIN_PX, max: MARK_MAX_PX } as const;
 /** Where the mark floats: just over the hull. */
 export const markHeight = (height: number, ship: ShipType): number => height + shipLook(ship) * 0.75 + 0.2;
 /**

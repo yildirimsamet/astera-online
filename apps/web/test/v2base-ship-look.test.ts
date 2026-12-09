@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { SHIP_SIZE, SHIP_TYPES, type ShipType } from '@astera/rules/base2d';
 import { createSiege, deployShip, type SiegeUnit } from '@astera/rules/siege2d';
-import { AT_WALL, HIGH, HULL_COLOR, HULL_METAL, LOW, MARK_PX, OUTLINE_PX, TEAM_MARK, TRANSIT_LIFT, alongHull, barShown, bobOf, cloakMaterial, cloakTint, cruiseHeight, easeHeight, flashOf, groundShadow, hullTint, inTransit, layerOf, markHeight, outlineOf, shipLook } from '../src/v2base/shipLook.js';
+import { AT_WALL, HIGH, HULL_COLOR, HULL_METAL, LOW, MARK_MAX_PX, MARK_MIN_PX, OUTLINE_PX, TEAM_MARK, TRANSIT_LIFT, alongHull, barShown, bobOf, cloakMaterial, cloakTint, cruiseHeight, easeHeight, flashOf, groundShadow, hullTint, inTransit, layerOf, markHeight, markPx, outlineOf, shipLook } from '../src/v2base/shipLook.js';
 
 /**
  * A BATTLE YOU CAN READ (owner 2026-12-05). One place for how big a ship looks, how high it flies, where its nose
@@ -191,13 +191,40 @@ describe('v2 ships: type by its own colour, team by a mark, a border in the hull
       expect(over).toBeGreaterThan(2);
       expect(over).toBeLessThan(2 + shipLook(ship));
     }
-    expect(MARK_PX).toBeLessThanOrEqual(12);
+    expect(MARK_MAX_PX).toBeLessThanOrEqual(14);
   });
 
   /** Owner 2026-12-09: "mavi ve kırmızı badge'ler neredeyse gözükmüyor", the example a small solid dot, "çok fazla da büyük olmasın". */
-  it('the mark is a solid dot a few pixels across: seen at a glance, smaller than a quarter of a small hull', () => {
-    expect(MARK_PX).toBeGreaterThanOrEqual(7);
-    expect(MARK_PX).toBeLessThanOrEqual(9);
+  it('the mark is a solid dot a few pixels across at the battle\'s usual zoom, a little smaller than 8 px (M4)', () => {
+    // A field framed round a big fleet (60+ ships): about 11.5 px a tile (measured in the game, 2026-12-09).
+    expect(markPx(11.5)).toBeGreaterThanOrEqual(6.5);
+    expect(markPx(11.5)).toBeLessThan(7.5);
+  });
+
+  /** Owner 2026-12-09 M7: zoomed out the ships shrank and the marks did not, "gemi boyutu/badge oranı saçma". */
+  it('the mark grows and shrinks with the ships as the camera comes in or goes out, never lost, never shouting', () => {
+    expect(markPx(20) / markPx(10)).toBeCloseTo(2, 6);
+    expect(markPx(12) / markPx(18)).toBeCloseTo(12 / 18, 6);
+    expect(markPx(1)).toBe(MARK_MIN_PX);
+    expect(markPx(500)).toBe(MARK_MAX_PX);
+    expect(MARK_MIN_PX).toBeGreaterThanOrEqual(3);
+  });
+
+  /** Owner 2026-12-09 M4: "mavi kırmızı badgelerin rengi çok çirkin. Daha hoş kırmızı ve mavi seç". */
+  it('the sides\' marks are a clean azure and a crimson, saturated and mid-light, never sky blue or tomato', () => {
+    const hsl = (c: string) => new THREE.Color(c).getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace);
+    const blue = hsl(TEAM_MARK.ATTACK), red = hsl(TEAM_MARK.DEFENSE);
+    expect(blue.h * 360).toBeGreaterThanOrEqual(212);
+    expect(blue.h * 360).toBeLessThanOrEqual(225);
+    const redHue = red.h * 360;
+    expect(redHue >= 345 || redHue <= 2).toBe(true);
+    for (const c of [blue, red]) {
+      expect(c.s).toBeGreaterThanOrEqual(0.8);
+      expect(c.l).toBeGreaterThanOrEqual(0.55);
+      expect(c.l).toBeLessThanOrEqual(0.66);
+    }
+    expect(TEAM_MARK.ATTACK.toLowerCase()).not.toBe('#4fb2ff');
+    expect(TEAM_MARK.DEFENSE.toLowerCase()).not.toBe('#ff4b3e');
   });
 
   it('the hulls are bare titanium: metal that catches the sky, not paint lit white', () => {

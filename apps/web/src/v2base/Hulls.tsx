@@ -10,7 +10,7 @@ import { DROP_FROM, MOST, type FleetHandle } from './Fleet.js';
 import { Banking, bakeHull, hullMatrix, smoothNormals } from './hullModel.js';
 import { KIT_SHIPS } from './kitModels.js';
 import { SHIP_H } from './siegeFx.js';
-import { HULL_METAL, MARK_PX, OUTLINE_PX, TEAM_MARK, bobOf, cloakMaterial, cloakTint, flashOf, hullTint, markHeight, outlineOf, shipLook } from './shipLook.js';
+import { HULL_METAL, MARK_SIZE, OUTLINE_PX, TEAM_MARK, bobOf, cloakMaterial, cloakTint, flashOf, hullTint, markHeight, outlineOf, shipLook } from './shipLook.js';
 import { meshopt } from './useKitMesh.js';
 
 /** A hull drawn too small to see (its slot kept, nothing shown). */
@@ -101,7 +101,8 @@ const OUTLINE_FRAGMENT = /* glsl */`
  */
 const MARK_VERTEX = /* glsl */`
   uniform vec2 uScreen;
-  uniform float uPx;
+  uniform float uTiles;
+  uniform vec2 uPx;
   varying vec2 vUv;
   varying vec3 vInk;
   void main() {
@@ -112,7 +113,10 @@ const MARK_VERTEX = /* glsl */`
       vInk = vec3(1.0);
     #endif
     vec4 clip = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
-    clip.xy += position.xy * uPx * 2.0 / uScreen * clip.w;
+    // As many tiles across as \`MARK_SIZE\` says, seen at this depth (device pixels a tile), kept between a dot's least and most.
+    float perTile = projectionMatrix[1][1] * 0.5 * uScreen.y / clip.w;
+    float px = clamp(uTiles * perTile, uPx.x, uPx.y);
+    clip.xy += position.xy * px * 2.0 / uScreen * clip.w;
     gl_Position = clip;
   }`;
 const MARK_FRAGMENT = /* glsl */`
@@ -153,7 +157,7 @@ export function Hulls({ ref, lift = SHIP_H, scale = 1, largest = Infinity, neare
     }
     const screen = new THREE.Vector2(1, 1);
     const px = { value: OUTLINE_PX };
-    const markPx = { value: MARK_PX };
+    const markPx = { value: new THREE.Vector2(MARK_SIZE.min, MARK_SIZE.max) };
     // Transparent only so it is drawn in order: after the depth clear, before the hulls; it is solid ink.
     const rimMaterial = new THREE.ShaderMaterial({
       vertexShader: OUTLINE_VERTEX, fragmentShader: OUTLINE_FRAGMENT, uniforms: { uScreen: { value: screen }, uPx: px, uNearer: { value: nearer } },
@@ -162,7 +166,7 @@ export function Hulls({ ref, lift = SHIP_H, scale = 1, largest = Infinity, neare
     const cloakTime = { value: 0 };
     const cloak = cloakMaterial(cloakTime);
     const markMaterial = new THREE.ShaderMaterial({
-      vertexShader: MARK_VERTEX, fragmentShader: MARK_FRAGMENT, uniforms: { uScreen: { value: screen }, uPx: markPx },
+      vertexShader: MARK_VERTEX, fragmentShader: MARK_FRAGMENT, uniforms: { uScreen: { value: screen }, uTiles: { value: MARK_SIZE.tiles }, uPx: markPx },
       transparent: true, depthWrite: false, depthTest: false, toneMapped: false,
     });
     const marks = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), markMaterial, MOST * SHIP_TYPES.length);
@@ -226,7 +230,7 @@ export function Hulls({ ref, lift = SHIP_H, scale = 1, largest = Infinity, neare
   useLayoutEffect(() => {
     built.screen.set(size.width * dpr, size.height * dpr);
     built.px.value = OUTLINE_PX * dpr;
-    built.markPx.value = MARK_PX * dpr;
+    built.markPx.value.set(MARK_SIZE.min * dpr, MARK_SIZE.max * dpr);
   }, [built, size, dpr]);
   useLayoutEffect(() => () => { for (const o of built.owned) o.dispose(); }, [built]);
   const banking = useMemo(() => new Banking(), []);
