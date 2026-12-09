@@ -57,7 +57,7 @@ export async function openBase(db: Db, accountId: string, clock: Clock): Promise
     if (found.length === 0) {
       const now = clock.now();
       const planetId = await seatCommander(tx, accountId, now);
-      await tx.insert(v2Bases).values({ accountId, planetId, doc: storedDoc(starterBase(now.getTime())) });
+      await tx.insert(v2Bases).values({ accountId, planetId, doc: storedDoc(starterBase(now.getTime())), seenAt: now });
     }
     const [row] = await lockBases(tx, [accountId]);
     if (!row) throw new Error('v2 base vanished after insert');

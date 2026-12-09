@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { applyCommand, isBaseItemType, type BaseCommand } from '@astera/rules/base2d';
 import { baseView, mutateBase, openBase, type BaseOp } from '../../services/v2/base.js';
 import { settleMyRaids } from '../../services/v2/raids.js';
+import { markSeen } from '../../services/v2/silentSpace.js';
 import { requireAuth } from '../auth.js';
 
 const tile = z.number().int().min(0).max(41);
@@ -29,6 +30,7 @@ export function registerV2BaseRoutes(app: FastifyInstance): void {
   app.get('/api/v2/base', { preHandler: requireAuth }, async (req) => {
     await settleMyRaids(app.db, req.accountId!, app.clock);
     const row = await openBase(app.db, req.accountId!, app.clock);
+    await markSeen(app.db, row, app.clock);
     return baseView(row, app.clock.now().getTime());
   });
 
@@ -52,6 +54,7 @@ export function registerV2BaseRoutes(app: FastifyInstance): void {
   command('/api/v2/base/gate', 'GATE', (req) => ({ kind: 'GATE', ...gateBody.parse(req.body) }));
   command('/api/v2/base/finish', 'FINISH_NOW', (req) => ({ kind: 'FINISH', ...idBody.parse(req.body) }));
   command('/api/v2/base/collect', 'COLLECT', (req) => ({ kind: 'COLLECT', ...idBody.parse(req.body) }));
+  command('/api/v2/base/start-production', 'START_PRODUCTION', () => ({ kind: 'START_PRODUCTION' }));
   command('/api/v2/base/builders/buy', 'BUILDER_DOCK', (req) => ({ kind: 'BUY_DOCK', ...spotBody.parse(req.body) }));
   command('/api/v2/base/obstacles/:id/clear', 'CLEAR', (req) => ({ kind: 'CLEAR', ...obstacleParams.parse(req.params) }));
 }

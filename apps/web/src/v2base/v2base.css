@@ -97,6 +97,16 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* Production stopped (owner 2026-12-09): the warning reads whole, the way back waits at the bottom between the thumbs. */
+.v2-base__stopped { right: var(--gk-gutter); }
+.v2-base__stopped .gk-banner__title { overflow: visible; }
+.v2-base__start {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--v2-dock-h)) + var(--gk-s3));
+  transform: translateX(-50%);
+}
 /* Global toasts shown while on the base also stay out of the right-hand tool column. */
 body:has(.v2-under[data-covered='base']) [data-toast-host] {
   padding-right: calc(var(--gk-hudtools-w) + var(--gk-s2));

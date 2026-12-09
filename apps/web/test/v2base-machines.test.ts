@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { OBSTACLE_GEMS, clearObstacle, levelsOf, settleDoc, starterBase, type BaseDoc } from '@astera/rules/base2d';
-import { clearedSince, machinesOf, type MachineState, noteOnce, popStretch, raisedSince, selectHop, workMotion } from '../src/v2base/machines.js';
+import { clearedSince, machinesOf, type MachineState, noteOnce, popStretch, productionStopped, raisedSince, selectHop, workMotion } from '../src/v2base/machines.js';
 
 /**
  * WHAT EVERY MACHINE IS DOING, READ AT A GLANCE (owner 2026-12-02: "çalışıyor mu? dolu mu? durdu
@@ -21,6 +21,16 @@ describe('v2 base machines', () => {
     expect(of(stocked(0), 'ref1')).toMatchObject({ state: 'RUNNING', fill: 0, collect: null });
     expect(of(stocked(max * 0.04), 'ref1')).toMatchObject({ state: 'RUNNING', collect: null });
     expect(of(stocked(max * 0.5), 'ref1')).toMatchObject({ state: 'RUNNING', fill: 0.5, collect: { resource: 'ALLOY', amount: max * 0.5 } });
+  });
+
+  it('24 hours after the last collect a collector is STOPPED, still offering what it holds (owner 2026-12-09)', () => {
+    const d = stocked(max * 0.5);
+    const late = T0 + 25 * HOUR;
+    const quiet: BaseDoc = { ...d, econ: { ...d.econ, settledAt: late, collectedAt: T0 } };
+    expect(of(quiet, 'ref1', late)).toMatchObject({ state: 'STOPPED', collect: { resource: 'ALLOY', amount: max * 0.5 } });
+    expect(workMotion('STOPPED', 1)).toBeNull();
+    expect(productionStopped(quiet, late)).toBe(true);
+    expect(productionStopped(quiet, T0 + 23 * HOUR)).toBe(false);
   });
 
   it('a full collector has stopped', () => {

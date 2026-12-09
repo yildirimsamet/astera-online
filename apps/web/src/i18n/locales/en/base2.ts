@@ -448,6 +448,11 @@ export const base2 = {
     summary: "Command Center {{km}} · Abandoned base",
     resting: "Raided. Recovers in {{time}}.",
   },
+  stopped: {
+    title: "Production stopped",
+    body: "Nothing was collected for 24 hours. What your collectors hold can be raided.",
+    start: "Start production",
+  },
   tutorial: {
     DOCK: "From the Shop, get a second builder drone: two jobs run at once",
     TOWER: "From the Shop, build a Bastion: it shoots ships that raid your base",

@@ -30,6 +30,29 @@ export const DEUTERIUM_DRILL_LEVELS: readonly CocLevel[] = [
 ];
 
 /**
+ * THE DEUTERIUM STORAGE FROM KM 4 (owner 2026-12-09). KM 4 holds 3 000, KM 5 6 000, KM 6 10 000 (CoC's first level, a
+ * KM earlier); from KM 7 CoC's ladder carries on from its second level. Early prices follow the other storages' KM 4–5
+ * steps. Numbers to be calibrated in play.
+ */
+export const DEUTERIUM_STORAGE_FROM_KM = 4;
+const EARLY_DEUTERIUM_STORAGE: readonly CocLevel[] = [
+  { level: 1, km: 4, cost: 25_000, resource: 'CRYSTAL', seconds: 7_200, hp: 1250, storage: { DEUTERIUM: 3_000 } },
+  { level: 2, km: 5, cost: 100_000, resource: 'CRYSTAL', seconds: 14_400, hp: 1600, storage: { DEUTERIUM: 6_000 } },
+  { ...COC_BUILDINGS.DEUTERIUM_STORAGE.levels[0]!, level: 3, km: 6 },
+];
+export const DEUTERIUM_STORAGE_LEVELS: readonly CocLevel[] = [
+  ...EARLY_DEUTERIUM_STORAGE,
+  ...COC_BUILDINGS.DEUTERIUM_STORAGE.levels.slice(1).map((l) => ({ ...l, level: l.level + EARLY_DEUTERIUM_STORAGE.length - 1 })),
+];
+
+/** A refinery or extractor holds twelve hours of its own output at every level (owner 2026-12-09). */
+export const COLLECTOR_HOLD_HOURS = 12;
+const holdingHours = (levels: readonly CocLevel[]): readonly CocLevel[] =>
+  levels.map((l) => ({ ...l, collectorMax: l.perHour! * COLLECTOR_HOLD_HOURS }));
+export const ALLOY_REFINERY_LEVELS = holdingHours(COC_BUILDINGS.ALLOY_REFINERY.levels);
+export const CRYSTAL_EXTRACTOR_LEVELS = holdingHours(COC_BUILDINGS.CRYSTAL_EXTRACTOR.levels);
+
+/**
  * THE RADAR STATION (owner 2026-12-03: the old game's parts become base buildings, levelled there). Its level is the
  * world's radar: how early an incoming fleet is warned of, its size at 4, where it came from and what it is at 5
  * (`INTEL.radarRange`). One level a Command Center level, from KM 2. Numbers to be calibrated in play.

@@ -51,6 +51,8 @@ export async function assertBaseRaid(
   if (!me) throw new GameError('NOT_A_TARGET', 'There is no base to raid there', 409);
   await assertNotQuit(tx, me.accountId, them?.accountId ?? null, now);
   if (them) {
+    // A base in Silent Space is off the galaxy (owner 2026-12-09, `silentSpace.ts`): there is nothing there to raid.
+    if (them.silentSince !== null) throw new GameError('NOT_A_TARGET', 'There is no base to raid there', 409);
     const block = raidBlock(me, them, now);
     if (block) throw new GameError(REFUSED[block], 'That base cannot be raided now', 409);
     return;

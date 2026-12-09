@@ -75,11 +75,18 @@ export interface ShipSpec {
   /** Training price per ship at levels 1..maxLevel, straight from the plan's first to last price. */
   trainCost: readonly number[];
   trainResource: 'CRYSTAL' | 'DEUTERIUM';
+  /** Deuterium per ship on top of a crystal price: half the ship's size from KM 4 on (owner 2026-12-09), else 0. */
+  trainDeuterium: number;
   trainSeconds: number;
   maxLevel: number;
   /** Present for G9 ships whose level-1 combat stats differ from their borrowed CoC archetype. */
   combat?: ShipCombatBase;
 }
+
+/** Owner 2026-12-09: training takes half as long again as the plan's seconds. */
+const TRAIN_TIME_FACTOR = 1.5;
+/** Owner 2026-12-09: crystal ships opening at this KM or later also pay deuterium. */
+const DEUTERIUM_FROM_KM = 4;
 
 const shipyardLevelAt = (km: number): number => COC_BUILDINGS.SHIPYARD.levels.find((l) => l.km >= km)!.level;
 
@@ -89,7 +96,9 @@ function spec(t: ShipType): ShipSpec {
   return {
     archetype: p.archetype, armourClass: p.armourClass, housing: p.housing, unlockKm: p.unlockKm, shipyardLevel: shipyardLevelAt(p.unlockKm),
     trainCost: Array.from({ length: p.maxLevel }, (_, i) => Math.round(first + ((last - first) * i) / (p.maxLevel - 1))),
-    trainResource: p.resource, trainSeconds: p.seconds, maxLevel: p.maxLevel,
+    trainResource: p.resource,
+    trainDeuterium: p.resource === 'CRYSTAL' && p.unlockKm >= DEUTERIUM_FROM_KM ? Math.ceil(p.housing / 2) : 0,
+    trainSeconds: Math.round(p.seconds * TRAIN_TIME_FACTOR), maxLevel: p.maxLevel,
     ...(p.combat ? { combat: p.combat } : {}),
   };
 }

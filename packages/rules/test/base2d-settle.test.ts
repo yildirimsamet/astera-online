@@ -34,7 +34,7 @@ describe('base2d settle', () => {
   it('a refinery fills at its CoC rate and stops at its own cap', () => {
     expect(stockOf(mine(settleBaseAt(base(), T0 + H)))).toBe(200);
     expect(stockOf(mine(settleBaseAt(base(), T0 + 90 * 60_000)))).toBe(300);
-    expect(stockOf(mine(settleBaseAt(base(), T0 + 6 * H)))).toBe(1000);
+    expect(stockOf(mine(settleBaseAt(base(), T0 + 13 * H)))).toBe(2400);   // twelve hours' hold (owner 2026-12-09)
   });
 
   it('settling in 1 000 small steps gives exactly the same base as settling once', () => {

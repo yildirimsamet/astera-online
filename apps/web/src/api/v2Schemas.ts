@@ -21,7 +21,7 @@ const building = z.object({
 const training = z.object({ ship, paid: z.number(), seconds: z.number(), readyAt: z.number() });
 /** Typed as the rules' `BaseDoc`, so what the wire brings goes straight into the rules (and back). */
 export const baseDocSchema: z.ZodType<BaseDoc, z.ZodTypeDef, unknown> = z.object({
-  econ: z.object({ buildings: z.array(building), resources, gems: z.number(), boostUntil: z.number(), settledAt: z.number(),
+  econ: z.object({ buildings: z.array(building), resources, gems: z.number(), boostUntil: z.number(), settledAt: z.number(), collectedAt: z.number().optional(),
     otherJobs: z.array(z.object({ id: z.string(), endsAt: z.number() })).optional(),
     tech: z.array(techId).optional() }),
   placed: z.record(z.string(), z.object({ x: z.number(), y: z.number() })),

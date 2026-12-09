@@ -6393,6 +6393,10 @@ export const v2Bases = pgTable('v2_bases', {
   shieldUntil: timestamp('shield_until', { withTimezone: true }),
   guardUntil: timestamp('guard_until', { withTimezone: true }),
   underAttackRaidId: uuid('under_attack_raid_id'),
+  /** The last time its commander opened the game (stamped at most hourly, `services/v2/silentSpace.ts`). */
+  seenAt: timestamp('seen_at', { withTimezone: true }).notNull().defaultNow(),
+  /** Set while the base is in Silent Space (owner 2026-12-09): off the galaxy, not a target. Null: on the galaxy. */
+  silentSince: timestamp('silent_since', { withTimezone: true }),
   /** Bumped on every write, so a client can tell a stale view. */
   version: integer('version').notNull().default(0),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -6401,6 +6405,7 @@ export const v2Bases = pgTable('v2_bases', {
   check('v2_bases_km', sql`${t.km} between 1 and 10`),
   check('v2_bases_trophies', sql`${t.trophies} >= 0`),
   index('v2_bases_trophies_idx').on(t.trophies),
+  index('v2_bases_seen_idx').on(t.seenAt).where(sql`${t.silentSince} is null`),
 ]);
 
 /** Every gem in or out (gems are sold for money, owner 2026-12-02): the balance after each line. */

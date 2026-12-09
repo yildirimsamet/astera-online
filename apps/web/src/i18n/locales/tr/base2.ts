@@ -447,6 +447,11 @@ export const base2 = {
     summary: "Komuta Merkezi {{km}} · Boş üs",
     resting: "Yağmalandı. {{time}} sonra toparlanır.",
   },
+  stopped: {
+    title: "Üretim durdu",
+    body: "24 saattir toplama yapılmadı. Toplayıcılardaki kaynak yağmalanabilir.",
+    start: "Üretimi başlat",
+  },
   tutorial: {
     DOCK: "Mağaza’dan ikinci inşaat dronunu al: iki iş aynı anda yürür",
     TOWER: "Mağaza’dan bir Bastion kur: üssüne gelen gemileri vurur",

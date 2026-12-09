@@ -1,5 +1,8 @@
 import { COC_BUILDINGS, COC_TRAPS, type CocLevel } from './cocData.generated.js';
-import { ASTERA_BUILDINGS, COMMAND_CENTER_LEVELS, DEUTERIUM_DRILL_LEVELS, isAsteraBuilding, needsFor } from './asteraBuildings.js';
+import {
+  ALLOY_REFINERY_LEVELS, ASTERA_BUILDINGS, COMMAND_CENTER_LEVELS, CRYSTAL_EXTRACTOR_LEVELS, DEUTERIUM_DRILL_LEVELS, DEUTERIUM_STORAGE_LEVELS,
+  isAsteraBuilding, needsFor,
+} from './asteraBuildings.js';
 import { freeBuilders, speedUpGems } from './gems.js';
 import { isTrap, type BaseItemType } from './grid.js';
 import { TECH_EFFECT, hasTechId, type TechId } from './tech.js';
@@ -28,6 +31,8 @@ export interface BaseState {
   /** Production runs ×2 until this time (the defender's comeback boost, plan §3.6). */
   boostUntil: number;
   settledAt: number;
+  /** The last collect (or "start production"); every collector stops `PRODUCTION_STOP_MS` after it. Absent: `settledAt`. */
+  collectedAt?: number;
   /** Builder work that is not a building's level, e.g. clearing debris (`doc.ts`). */
   otherJobs?: readonly { id: string; endsAt: number }[];
   /** Specialisation techs active on this base (derived from `BaseDoc.techs`, never stored twice). */
@@ -38,6 +43,9 @@ type Result<C extends string> = { ok: true; state: BaseState } | { ok: false; co
 
 const HOUR = 3_600_000;
 const BOOST = 2;
+/** Owner 2026-12-09: with no collect for 24 hours every collector stops; what it holds stays (and can be raided). */
+export const PRODUCTION_STOP_MS = 24 * HOUR;
+export const productionStopsAt = (state: BaseState): number => (state.collectedAt ?? state.settledAt) + PRODUCTION_STOP_MS;
 const COLLECTS: Partial<Record<BaseItemType, StoredResource>> = {
   ALLOY_REFINERY: 'ALLOY', CRYSTAL_EXTRACTOR: 'CRYSTAL', DEUTERIUM_DRILL: 'DEUTERIUM',
 };
@@ -73,6 +81,9 @@ export function levelsOf(type: BaseItemType): readonly CocLevel[] {
   if (isAsteraBuilding(type)) return ASTERA_BUILDINGS[type].levels;
   if (type === 'COMMAND_CENTER') return COMMAND_CENTER_LEVELS;
   if (type === 'DEUTERIUM_DRILL') return DEUTERIUM_DRILL_LEVELS;
+  if (type === 'DEUTERIUM_STORAGE') return DEUTERIUM_STORAGE_LEVELS;
+  if (type === 'ALLOY_REFINERY') return ALLOY_REFINERY_LEVELS;
+  if (type === 'CRYSTAL_EXTRACTOR') return CRYSTAL_EXTRACTOR_LEVELS;
   if (type === 'ENERGY_WALL') return WALL_EITHER;
   return TUNED_GUN_LEVELS[type] ?? COC_BUILDINGS[type].levels;
 }
@@ -127,21 +138,23 @@ function produce(b: BaseBuilding, level: number, from: number, to: number, boost
 export function settleBaseAt(state: BaseState, now: number): BaseState {
   if (now < state.settledAt) return state;
   const from = state.settledAt;
+  const collectedAt = state.collectedAt ?? from;
+  const until = Math.min(now, collectedAt + PRODUCTION_STOP_MS);
   const buildings = state.buildings.map((b): BaseBuilding => {
     const collector = COLLECTS[b.type] !== undefined;
     const end = b.upgradeEndsAt;
     if (end !== undefined && end > now) return b;
     if (end !== undefined) {
       const done: BaseBuilding = { id: b.id, type: b.type, level: b.level + 1 };
-      if (collector) done.stockUnits = produce({ ...done, stockUnits: b.stockUnits ?? 0 }, done.level, Math.max(from, end), now, state.boostUntil, state.tech);
+      if (collector) done.stockUnits = produce({ ...done, stockUnits: b.stockUnits ?? 0 }, done.level, Math.max(from, end), until, state.boostUntil, state.tech);
       return done;
     }
-    return collector ? { ...b, stockUnits: produce(b, b.level, from, now, state.boostUntil, state.tech) } : b;
+    return collector ? { ...b, stockUnits: produce(b, b.level, from, until, state.boostUntil, state.tech) } : b;
   });
-  return { ...state, buildings, settledAt: now };
+  return { ...state, buildings, settledAt: now, collectedAt };
 }
 
-/** Move a collector's stock into storage, as far as storage has room; the rest stays. */
+/** Move a collector's stock into storage, as far as storage has room; the rest stays. Restarts every collector. */
 export function collect(state: BaseState, id: string): BaseState {
   const b = state.buildings.find((x) => x.id === id);
   const resource = b ? COLLECTS[b.type] : undefined;
@@ -150,6 +163,7 @@ export function collect(state: BaseState, id: string): BaseState {
   const amount = Math.min(stockOf(b), room);
   return {
     ...state,
+    collectedAt: state.settledAt,
     resources: { ...state.resources, [resource]: state.resources[resource] + amount },
     buildings: state.buildings.map((x) => x.id === id ? { ...x, stockUnits: (x.stockUnits ?? 0) - amount * HOUR } : x),
   };

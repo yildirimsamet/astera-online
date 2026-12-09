@@ -38,7 +38,7 @@ describe('base2d ships and hangars', () => {
     expect(SHIP_TYPES.map((t) => SHIPS[t].trainResource)).toEqual([
       'CRYSTAL', 'CRYSTAL', 'CRYSTAL', 'CRYSTAL', 'CRYSTAL', 'CRYSTAL', 'CRYSTAL', 'DEUTERIUM', 'DEUTERIUM', 'DEUTERIUM', 'DEUTERIUM',
     ]);
-    expect(SHIP_TYPES.map((t) => SHIPS[t].trainSeconds)).toEqual([20, 15, 35, 30, 30, 90, 45, 35, 45, 50, 50]);
+    expect(SHIP_TYPES.map((t) => SHIPS[t].trainSeconds)).toEqual([30, 23, 53, 45, 45, 135, 68, 53, 68, 75, 75]);   // plan × 1.5 (owner 2026-12-09)
   });
 
   it('research to the next level costs what the CoC archetype costs and needs its lab level', () => {

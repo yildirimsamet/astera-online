@@ -27,6 +27,7 @@ import {
   clanMemberships,
   clans,
   neutralPlanetState,
+  v2Bases,
   planetFaults,
   planets,
   players,
@@ -244,8 +245,10 @@ export async function publicWorlds(
       and(eq(clans.id, clanMemberships.clanId), isNull(clans.disbandedAt)),
     )
     .leftJoin(neutralPlanetState, eq(neutralPlanetState.planetId, planets.id))
+    .leftJoin(v2Bases, eq(v2Bases.planetId, planets.id))
+    // The whole galaxy leaves out bases in Silent Space (owner 2026-12-09); a named world (a probe's look) still reads.
     .where(planetIds === undefined
-      ? eq(planets.seasonId, seasonId)
+      ? and(eq(planets.seasonId, seasonId), isNull(v2Bases.silentSince))
       : and(eq(planets.seasonId, seasonId), inArray(planets.id, [...planetIds])))
     // One order on every replica and cache refill, wherever an update left the row.
     .orderBy(asc(planets.slotIndex), asc(planets.id));

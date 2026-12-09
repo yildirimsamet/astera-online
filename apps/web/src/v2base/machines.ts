@@ -1,14 +1,14 @@
 import {
-  OBSTACLE_GEMS, collectorResource, levelsOf, stockOf, storageCapacity,
+  OBSTACLE_GEMS, collectorResource, levelsOf, productionStopsAt, stockOf, storageCapacity,
   type BaseDoc, type BaseItemType, type StoredResource,
 } from '@astera/rules/base2d';
 
 /**
  * WHAT EVERY MACHINE IS DOING (notebook 5.5). RUNNING: a collector making its resource. FULL: it has
- * no room left and has stopped. BUILDING: being raised. WORKING / IDLE: a shipyard or a lab, busy or
+ * no room left and has stopped. STOPPED: 24 hours passed with no collect (owner 2026-12-09). BUILDING: being raised. WORKING / IDLE: a shipyard or a lab, busy or
  * not. The scene reads the state and nothing else. `doc` must be settled to `now`.
  */
-export type MachineState = 'RUNNING' | 'FULL' | 'BUILDING' | 'WORKING' | 'IDLE';
+export type MachineState = 'RUNNING' | 'FULL' | 'STOPPED' | 'BUILDING' | 'WORKING' | 'IDLE';
 export interface Machine {
   id: string;
   type: BaseItemType;
@@ -28,8 +28,12 @@ const WORTH_A_TAP = 0.1;
 
 const STORES: Partial<Record<BaseItemType, StoredResource>> = { ALLOY_STORAGE: 'ALLOY', CRYSTAL_STORAGE: 'CRYSTAL', DEUTERIUM_STORAGE: 'DEUTERIUM' };
 
+/** Every collector stopped: 24 hours have passed since the last collect (owner 2026-12-09). */
+export const productionStopped = (doc: BaseDoc, now: number): boolean => now >= productionStopsAt(doc.econ);
+
 export function machinesOf(doc: BaseDoc, now: number): Machine[] {
   const room = storageCapacity(doc.econ);
+  const stopped = productionStopped(doc, now);
   return doc.econ.buildings.flatMap((b): Machine[] => {
     const blank: Machine = { id: b.id, type: b.type, state: 'IDLE', fill: 0, collect: null, storageFull: false, endsAt: 0, totalMs: 0 };
     if (b.upgradeEndsAt !== undefined && b.upgradeEndsAt > now) {
@@ -41,7 +45,7 @@ export function machinesOf(doc: BaseDoc, now: number): Machine[] {
       const amount = stockOf(b);
       const fill = Math.min(1, amount / most);
       const storageFull = doc.econ.resources[resource] >= room[resource];
-      return [{ ...blank, state: fill >= 1 ? 'FULL' : 'RUNNING', fill, storageFull,
+      return [{ ...blank, state: fill >= 1 ? 'FULL' : stopped ? 'STOPPED' : 'RUNNING', fill, storageFull,
         collect: fill >= WORTH_A_TAP && !storageFull ? { resource, amount } : null }];
     }
     const keeps = STORES[b.type];

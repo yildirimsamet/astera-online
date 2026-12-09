@@ -1,5 +1,5 @@
 import {
-  CAPSULES, CAPSULE_TYPES, SHIPS, SHIP_TYPES, applyCommand, armyCapacity, capsuleCapacity, capsulesCount, rebuildCost,
+  CAPSULES, CAPSULE_TYPES, SHIPS, SHIP_TYPES, applyCommand, armyCapacity, capsuleCapacity, capsulesCount, rebuildCost, rebuildDeuterium,
   researchLevel, researchStep, speedUpGems, trainSeconds,
   type BaseCommand, type BaseDoc, type CapsuleType, type Researching, type ShipType, type StoredResource,
 } from '@astera/rules/base2d';
@@ -14,6 +14,8 @@ export interface ShipRow {
   housing: number;
   cost: number;
   resource: string;
+  /** Deuterium paid with the price (KM 4+ crystal ships, owner 2026-12-09); 0 for none. */
+  deuterium: number;
   seconds: number;
   /** The Shipyard level that trains it, while the Shipyard is below it. */
   locked: number | null;
@@ -66,7 +68,7 @@ export function queueCards<T extends { seconds: number; readyAt: number }>(queue
   });
   return cards;
 }
-export interface WreckRow { ship: ShipType; count: number; cost: number; resource: string; refusal: string | null }
+export interface WreckRow { ship: ShipType; count: number; cost: number; resource: string; deuterium: number; refusal: string | null }
 
 const refusalOf = (doc: BaseDoc, cmd: BaseCommand, now: number): string | null => {
   const r = applyCommand(doc, cmd, now);
@@ -89,7 +91,7 @@ export function armyView(doc: BaseDoc, now: number): ArmyView {
     const spec = SHIPS[ship];
     const level = researchLevel(doc, ship);
     return {
-      ship, level, housing: spec.housing, cost: spec.trainCost[level - 1] ?? 0, resource: spec.trainResource, seconds: trainSeconds(ship, doc.techs),
+      ship, level, housing: spec.housing, cost: spec.trainCost[level - 1] ?? 0, resource: spec.trainResource, deuterium: spec.trainDeuterium, seconds: trainSeconds(ship, doc.techs),
       locked: yard < spec.shipyardLevel ? spec.shipyardLevel : null,
       refusal: refusalOf(doc, { kind: 'TRAIN', ship, count: 1 }, now),
       inArmy: doc.army.filter((s) => s.ship === ship).length,
@@ -117,7 +119,7 @@ export function armyView(doc: BaseDoc, now: number): ArmyView {
     rebuild: {
       wrecks: SHIP_TYPES.flatMap((ship) => {
         const count = doc.wrecks?.[ship] ?? 0;
-        return count > 0 ? [{ ship, count, cost: rebuildCost(doc, ship), resource: SHIPS[ship].trainResource, refusal: refusalOf(doc, { kind: 'REBUILD', ship, count: 1 }, now) }] : [];
+        return count > 0 ? [{ ship, count, cost: rebuildCost(doc, ship), resource: SHIPS[ship].trainResource, deuterium: rebuildDeuterium(ship), refusal: refusalOf(doc, { kind: 'REBUILD', ship, count: 1 }, now) }] : [];
       }),
       queue: (doc.rebuild ?? []).map((q) => ({ ship: q.ship, readyAt: q.readyAt })),
     },

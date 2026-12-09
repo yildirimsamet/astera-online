@@ -146,14 +146,15 @@ export function ArmySheet({ view, tech = [], now, tab, held, onTab, onCommand, o
                 const reason = s.locked !== null ? t('base2.army.yardNeeds', { level: s.locked }) : why(s.refusal);
                 const about = info(s.ship, s.level);
                 const short = heldOf(held, s.resource) < s.cost;
+                const also = s.deuterium > 0 ? { also: { art: RESOURCE_ART.deuterium, amount: compact(s.deuterium), short: held.deuterium < s.deuterium } } : {};
                 const base = { ...cardOf(s.ship, s.level, [...figures(s.ship, s.level, 'TRAIN'), { glyph: 'clock', value: clockOf(s.seconds), label: t('base2.army.trainTime') }], about), count: s.inArmy };
                 const place = () => { if (reason === null) onCommand({ kind: 'TRAIN', ship: s.ship, count: 1 }); else about.onPress(); };
                 if (s.locked !== null && reason !== null) return <ShipCard key={s.ship} {...base} state="locked" footer={{ kind: 'locked', text: reason }} onPress={place} />;
                 if (s.refusal === 'NO_ROOM' && reason !== null) return <ShipCard key={s.ship} {...base} state="full" footer={{ kind: 'note', text: reason }} onPress={place} />;
                 if (reason !== null) return <ShipCard key={s.ship} {...base} state="locked" footer={{ kind: 'locked', text: reason }} onPress={place} />;
                 return (
-                  <ShipCard key={s.ship} {...base} state={short ? 'short' : 'ready'}
-                    footer={{ kind: 'price', art: PRICE_ART[s.resource] ?? RESOURCE_ART.crystal, amount: compact(s.cost), short, room: String(s.housing), roomLabel: `${t('base2.shipInfo.stats.housing')} ${String(s.housing)}` }}
+                  <ShipCard key={s.ship} {...base} state={short || (also.also?.short ?? false) ? 'short' : 'ready'}
+                    footer={{ kind: 'price', art: PRICE_ART[s.resource] ?? RESOURCE_ART.crystal, amount: compact(s.cost), short, ...also, room: String(s.housing), roomLabel: `${t('base2.shipInfo.stats.housing')} ${String(s.housing)}` }}
                     onPress={place} />
                 );
               })}

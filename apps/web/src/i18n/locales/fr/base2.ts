@@ -447,6 +447,11 @@ export const base2 = {
     summary: "Centre de commandement {{km}} · Base abandonnée",
     resting: "Pillée. Se remet dans {{time}}.",
   },
+  stopped: {
+    title: "Production arrêtée",
+    body: "Rien n’a été collecté depuis 24 heures. Le contenu de tes collecteurs peut être pillé.",
+    start: "Relancer la production",
+  },
   tutorial: {
     DOCK: "Dans la boutique, prends un deuxième drone de construction : deux chantiers à la fois",
     TOWER: "Dans la boutique, construis un bastion : il tire sur les vaisseaux qui attaquent ta base",

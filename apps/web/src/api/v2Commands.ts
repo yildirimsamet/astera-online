@@ -19,6 +19,7 @@ export function commandRequest(cmd: BaseCommand): CommandRequest {
     case 'GATE': return post('/api/v2/base/gate', { id: cmd.id, on: cmd.on });
     case 'FINISH': return post('/api/v2/base/finish', { id: cmd.id });
     case 'COLLECT': return post('/api/v2/base/collect', { id: cmd.id });
+    case 'START_PRODUCTION': return post('/api/v2/base/start-production');
     case 'BUY_DOCK': return post('/api/v2/base/builders/buy', { x: cmd.x, y: cmd.y });
     case 'CLEAR': return post(`/api/v2/base/obstacles/${encodeURIComponent(cmd.id)}/clear`);
     case 'TRAIN': return post('/api/v2/shipyard/train', { ship: cmd.ship, count: cmd.count });

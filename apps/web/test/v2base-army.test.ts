@@ -20,6 +20,8 @@ describe('v2 army view', () => {
     expect(v.ships).toHaveLength(11);
     const swarm = v.ships.find((s) => s.ship === 'SWARM');
     expect(swarm).toMatchObject({ locked: null, refusal: null, cost: SHIPS.SWARM.trainCost[0], resource: SHIPS.SWARM.trainResource, housing: SHIPS.SWARM.housing });
+    expect(swarm?.deuterium).toBe(0);
+    expect(v.ships.find((s) => s.ship === 'REPAIR')?.deuterium).toBe(7);   // KM 4+ crystal ships also ask deuterium (owner 2026-12-09)
     for (const ship of ['HUNTER', 'GUARDIAN', 'LANCER', 'EMP'] as const) {
       const row = v.ships.find((s) => s.ship === ship);
       expect(row?.locked).toBe(SHIPS[ship].shipyardLevel);
@@ -58,7 +60,7 @@ describe('v2 army wrecks', () => {
 
   it('lists each kind of wreck with its rebuild price, and nothing for a kind with none', () => {
     const v = armyView(wrecked(), T0);
-    expect(v.rebuild.wrecks).toEqual([{ ship: 'SWARM', count: 3, cost: rebuildCost(wrecked(), 'SWARM'), resource: SHIPS.SWARM.trainResource, refusal: null }]);
+    expect(v.rebuild.wrecks).toEqual([{ ship: 'SWARM', count: 3, cost: rebuildCost(wrecked(), 'SWARM'), resource: SHIPS.SWARM.trainResource, deuterium: 0, refusal: null }]);
     expect(v.rebuild.queue).toEqual([]);
   });
 

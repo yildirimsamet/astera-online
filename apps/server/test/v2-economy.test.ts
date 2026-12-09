@@ -72,6 +72,17 @@ describe('v2 base economy', () => {
     expect(v.doc.econ.resources.ALLOY).toBe(950);
   });
 
+  it('stops every collector 24 hours after the last collect; "start production" restarts them (owner 2026-12-09)', async () => {
+    const T0 = t.clock.now().getTime();
+    t.later(30 * 3_600_000);
+    const stopped = await view('GET', '/api/v2/base');
+    expect(stopped.doc.econ.collectedAt).toBe(T0);
+    const held = stopped.doc.econ.buildings.find((b) => b.id === 'ref1')!.stockUnits;
+    const started = await view('POST', '/api/v2/base/start-production');
+    expect(started.doc.econ.collectedAt).toBe(T0 + 30 * 3_600_000);
+    expect(started.doc.econ.buildings.find((b) => b.id === 'ref1')!.stockUnits).toBe(held);
+  });
+
   it('buys a builder dock for gems and moves a building', async () => {
     const v = await view('POST', '/api/v2/base/builders/buy', { x: 9, y: 4 });
     expect(v.doc.econ.gems).toBe(250);

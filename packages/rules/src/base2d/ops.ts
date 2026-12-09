@@ -25,6 +25,8 @@ export type BaseCommand =
   | { kind: 'GATE'; id: string; on: boolean }
   | { kind: 'FINISH'; id: string }
   | { kind: 'COLLECT'; id: string }
+  /** Restart every collector stopped by 24 hours without a collect (owner 2026-12-09), collecting nothing. */
+  | { kind: 'START_PRODUCTION' }
   | { kind: 'BUY_DOCK'; x: number; y: number }
   | { kind: 'CLEAR'; id: string }
   | { kind: 'TRAIN'; ship: ShipType; count: number }
@@ -102,6 +104,8 @@ export function applyCommand(doc: BaseDoc, cmd: BaseCommand, now: number): Comma
     }
     case 'COLLECT':
       return { ok: true, doc: withEcon(doc, collect(econWithTech(doc), cmd.id)) };
+    case 'START_PRODUCTION':
+      return { ok: true, doc: { ...doc, econ: { ...doc.econ, collectedAt: now } } };
     case 'BUY_DOCK': {
       const r = buyDock(doc, cmd.x, cmd.y, now);
       if (r.ok) return { ok: true, doc: r.doc };

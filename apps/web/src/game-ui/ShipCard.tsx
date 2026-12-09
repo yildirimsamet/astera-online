@@ -12,7 +12,10 @@ export type ShipCardState = 'ready' | 'short' | 'full' | 'locked';
 export type ShipCardFamily = 'offence' | 'support' | 'control' | 'mobility' | 'armour';
 export interface ShipCardStat { glyph: GlyphId; value: string; label: string; /** What the next level adds, "+12". */ gain?: string; /** The value is what a level adds (the Lab), lit green. */ lit?: boolean }
 export type ShipCardFooter =
-  | { kind: 'price'; art: string; amount: string; short: boolean; room: string; roomLabel: string; /** Beside the room: the hangar by default, a clock where it is a time (the Lab). */ roomGlyph?: GlyphId }
+  | { kind: 'price'; art: string; amount: string; short: boolean;
+    /** A second price paid with the first (a KM 4+ ship's deuterium, owner 2026-12-09). */
+    also?: { art: string; amount: string; short: boolean };
+    room: string; roomLabel: string; /** Beside the room: the hangar by default, a clock where it is a time (the Lab). */ roomGlyph?: GlyphId }
   | { kind: 'locked'; text: string } | { kind: 'running'; text: string } | { kind: 'note'; text: string };
 
 export interface ShipCardProps {
@@ -32,7 +35,7 @@ export interface ShipCardProps {
   onPress: () => void;
 }
 
-const footerText = (f: ShipCardFooter): string => (f.kind === 'price' ? `${f.amount}. ${f.roomLabel}` : f.text);
+const footerText = (f: ShipCardFooter): string => (f.kind === 'price' ? `${f.amount}${f.also ? ` + ${f.also.amount}` : ''}. ${f.roomLabel}` : f.text);
 
 export function ShipCard({ ship, art, name, role, overWalls, overWallsLabel, overWallsArt, level, maxLevel, levelLabel, count = 0, stats, footer, state, info, onPress }: ShipCardProps) {
   const own = useOwnPress(() => {
@@ -64,6 +67,7 @@ export function ShipCard({ ship, art, name, role, overWalls, overWallsLabel, ove
           {footer.kind === 'price' && (
             <>
               <span className="gk-shipcard__price gk-num" data-price="" {...(footer.short ? { 'data-short': '' } : {})}><img src={footer.art} alt="" draggable={false} />{footer.amount}</span>
+              {footer.also && <span className="gk-shipcard__price gk-num" data-price="" {...(footer.also.short ? { 'data-short': '' } : {})}><img src={footer.also.art} alt="" draggable={false} />{footer.also.amount}</span>}
               <span className="gk-shipcard__room gk-num" title={footer.roomLabel}><Glyph id={footer.roomGlyph ?? 'bay'} />{footer.room}</span>
             </>
           )}

@@ -63,7 +63,7 @@ import { useRaised } from './useRaised.js';
 import { RampHost } from './RampSheet.js';
 import { WeaponsHost } from './WeaponsSheet.js';
 import { darkened } from './siegeView.js';
-import { machinesOf, popStretch, selectHop, workMotion } from './machines.js';
+import { machinesOf, popStretch, productionStopped, selectHop, workMotion } from './machines.js';
 import { flyResource } from './flyResource.js';
 import { busyIds, hudOf, layoutMoment, nextChange, serverClock, timeLeft } from './hudModel.js';
 import './v2base.css';
@@ -234,6 +234,8 @@ export function V2Shell({ shown, story, onStory, armyAsk = null, onArmyAsk, onHa
   const trouble = draft ? layoutTrouble(settled, draft) : null;
   const moved = draft ? draftMoves(settled, draft).length : 0;
   const machines = machinesOf(settled, now);
+  // Owner 2026-12-09: 24 hours without a collect stops every collector; the player restarts them by hand.
+  const stopped = productionStopped(settled, now);
   const marks = new Map(marksOf(settled, machines, now).map((m) => [m.id, m.mark]));
   const news = shopNews(settled);
   const stateOf = new Map(machines.map((m) => [m.id, m.state]));
@@ -563,7 +565,17 @@ export function V2Shell({ shown, story, onStory, armyAsk = null, onArmyAsk, onHa
         </div>
       )}
       {siren}
-      {calm && !alarm && lesson && (
+      {calm && !alarm && stopped && (
+        <>
+          <div className="v2-base__alarm v2-base__stopped">
+            <Banner variant="strip" tone="warn" glyph="warn" role="status" title={t('base2.stopped.title')} body={t('base2.stopped.body')} />
+          </div>
+          <div className="v2-base__start">
+            <GameButton tone="action" glyph="next" onPress={() => { send({ kind: 'START_PRODUCTION' }); }}>{t('base2.stopped.start')}</GameButton>
+          </div>
+        </>
+      )}
+      {calm && !alarm && !stopped && lesson && (
         <div className="v2-base__alarm">
           <Banner variant="strip" tone="info" glyph="help" title={t(`base2.tutorial.${lesson}`)}
             body={<span className="gk-num">{t('base2.tutorial.step', { n: LESSONS.indexOf(lesson) + 1 })}</span>}

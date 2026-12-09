@@ -447,6 +447,11 @@ export const base2 = {
     summary: "Kommandozentrale {{km}} · Verlassene Basis",
     resting: "Geplündert. Erholt sich in {{time}}.",
   },
+  stopped: {
+    title: "Produktion gestoppt",
+    body: "24 Stunden lang wurde nichts eingesammelt. Was deine Sammler halten, kann geplündert werden.",
+    start: "Produktion starten",
+  },
   tutorial: {
     DOCK: "Hol dir im Shop eine zweite Baudrohne: zwei Aufträge laufen gleichzeitig",
     TOWER: "Bau im Shop eine Bastion: sie beschießt Schiffe, die deine Basis angreifen",

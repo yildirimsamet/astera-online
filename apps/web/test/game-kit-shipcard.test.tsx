@@ -43,6 +43,16 @@ describe('ShipCard', () => {
     expect(ready.container.querySelector('[data-price]')).not.toHaveAttribute('data-short');
   });
 
+  it('a ship with a second price shows it beside the first, short on its own (owner 2026-12-09: KM 4+ ships ask deuterium)', () => {
+    const { container } = render(<ShipCard {...base({ footer: { kind: 'price', art: '/c.png', amount: '4K', short: false, also: { art: '/d.png', amount: '7', short: true }, room: '2', roomLabel: 'Hangar room 2' } })} />);
+    const prices = container.querySelectorAll('[data-price]');
+    expect(prices).toHaveLength(2);
+    expect(prices[0]).not.toHaveAttribute('data-short');
+    expect(prices[1]).toHaveAttribute('data-short');
+    expect(prices[1]).toHaveTextContent('7');
+    expect(prices[1]!.querySelector('img')).toHaveAttribute('src', '/d.png');
+  });
+
   it('the over-walls badge is there only for a ship that flies over walls', () => {
     render(<ShipCard {...base({ overWalls: true })} />);
     expect(screen.getByLabelText('Flies over walls')).toBeInTheDocument();

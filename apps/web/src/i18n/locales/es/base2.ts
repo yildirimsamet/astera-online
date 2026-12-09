@@ -447,6 +447,11 @@ export const base2 = {
     summary: "Centro de Mando {{km}} · Base abandonada",
     resting: "Saqueada. Se recupera en {{time}}.",
   },
+  stopped: {
+    title: "Producción detenida",
+    body: "No se recolectó nada en 24 horas. Lo que guardan tus recolectores puede ser saqueado.",
+    start: "Iniciar producción",
+  },
   tutorial: {
     DOCK: "En la tienda, consigue un segundo dron constructor: dos obras a la vez",
     TOWER: "En la tienda, construye un bastión: dispara a las naves que atacan tu base",

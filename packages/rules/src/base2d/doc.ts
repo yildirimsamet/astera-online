@@ -90,6 +90,7 @@ export function starterBase(now: number): BaseDoc {
       gems: STARTING_GEMS,
       boostUntil: 0,
       settledAt: now,
+      collectedAt: now,
     },
     placed: Object.fromEntries(START.map((s) => [s.id, { x: s.x, y: s.y }])),
     obstacles: DEBRIS.map(([x, y, type], i) => ({ id: `ob${String(i + 1)}`, type, x, y, size: OBSTACLES[type]?.size ?? 2 })),
