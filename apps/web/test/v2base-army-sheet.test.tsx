@@ -36,6 +36,22 @@ describe('v2 army sheet', () => {
     expect(tile.textContent).not.toContain('too low');
   });
 
+  /**
+   * Owner 2026-12-09 S2: "Gemi üretince layout shift oluyor. Buraya kuyruğun geldiği alana dashed borderlı bir kuyruk
+   * alanı ekleyelim. Gemi yokken de boş olarak kalmaya devam etsin." The queue row stands there empty too, so the first
+   * order fills it instead of pushing the ships down; the capsules' queue the same.
+   */
+  it('keeps the queue row standing with nothing in it, marked empty', () => {
+    open('SHIPYARD');
+    const row = screen.getByRole('list', { name: 'Training queue' });
+    expect(row).toHaveAttribute('data-empty', 'true');
+    expect(within(row).queryAllByRole('listitem')).toHaveLength(0);
+    cleanup();
+    const doc = base();
+    open('CAPSULES', { ...doc, econ: { ...doc.econ, buildings: [...doc.econ.buildings, { id: 'cl', type: 'CAPSULE_LAB', level: 1 }] } });
+    expect(screen.getByRole('list', { name: 'Production queue' })).toHaveAttribute('data-empty', 'true');
+  });
+
   /** Owner 2026-12-03: ships shot down defending come back from the Repair Yard at half price, twice as fast. */
   it('the Repair Yard lists the wrecks and rebuilds one at a press, beside the wounded', () => {
     const doc = { ...base(), wrecks: { SNIPER: 2 } };

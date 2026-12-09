@@ -135,12 +135,11 @@ export function ArmySheet({ view, tech = [], now, tab, held, onTab, onCommand, o
         {tab === 'SHIPYARD' && (
           <>
             <RoomGauge label={t('base2.army.room')} total={view.room.cap} home={view.room.used - queuedRoom} away={0} queued={queuedRoom}>
-              {view.queue.length > 0 && (
-                <TrainQueue label={t('base2.army.queueLabel')} items={view.queue} same={(a, b) => a.ship === b.ship} now={now}
-                  art={(q) => artOf(q.ship)} name={(q) => name(q.ship)} ask={{ title: t('base2.army.cancelTitle'), body: (words) => t('base2.army.cancelBody', words) }}
-                  onCancel={(index) => { onCommand({ kind: 'CANCEL_TRAIN', index }); }} />
-              )}
-              {view.queue.length === 0 && view.room.used === 0 && <p className="gk-label">{t('base2.army.emptyQueue')}</p>}
+              {/* The row stands empty too, so an order fills it instead of pushing the ships down (owner 2026-12-09 S2). */}
+              <TrainQueue label={t('base2.army.queueLabel')} items={view.queue} same={(a, b) => a.ship === b.ship} now={now}
+                {...(view.room.used === 0 ? { empty: t('base2.army.emptyQueue') } : {})}
+                art={(q) => artOf(q.ship)} name={(q) => name(q.ship)} ask={{ title: t('base2.army.cancelTitle'), body: (words) => t('base2.army.cancelBody', words) }}
+                onCancel={(index) => { onCommand({ kind: 'CANCEL_TRAIN', index }); }} />
             </RoomGauge>
             <div className="gk-army-grid gk-army-grid--cards">
               {view.ships.map((s) => {
@@ -273,12 +272,11 @@ export function ArmySheet({ view, tech = [], now, tab, held, onTab, onCommand, o
                 <ProgressBar value={view.capsules.slots.used} max={view.capsules.slots.cap} label={t('base2.capsules.slots')}
                   text={`${t('base2.capsules.slots')} ${String(view.capsules.slots.used)}/${String(view.capsules.slots.cap)}`} />
                 <SectionTag>{t('base2.army.queue')}</SectionTag>
-                {view.capsules.queue.length === 0 ? <p className="gk-label">{t('base2.capsules.emptyQueue')}</p> : (
-                  <TrainQueue label={t('base2.capsules.queueLabel')} items={view.capsules.queue} same={(x, y) => x.capsule === y.capsule} now={now}
-                    art={(q) => capsuleArt(q.capsule)} name={(q) => t(`base2.capsules.items.${q.capsule}.name`)}
-                    ask={{ title: t('base2.capsules.cancelTitle'), body: (words) => t('base2.capsules.cancelBody', words) }}
-                    onCancel={(index) => { onCommand({ kind: 'CANCEL_CAPSULE', index }); }} />
-                )}
+                <TrainQueue label={t('base2.capsules.queueLabel')} items={view.capsules.queue} same={(x, y) => x.capsule === y.capsule} now={now}
+                  empty={t('base2.capsules.emptyQueue')}
+                  art={(q) => capsuleArt(q.capsule)} name={(q) => t(`base2.capsules.items.${q.capsule}.name`)}
+                  ask={{ title: t('base2.capsules.cancelTitle'), body: (words) => t('base2.capsules.cancelBody', words) }}
+                  onCancel={(index) => { onCommand({ kind: 'CANCEL_CAPSULE', index }); }} />
                 <div className="gk-army-grid">
                   {view.capsules.rows.map((c) => {
                     const capName = t(`base2.capsules.items.${c.capsule}.name`);

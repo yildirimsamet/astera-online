@@ -19481,6 +19481,16 @@ html[data-hud-stage="2"] [data-dock] {
   scrollbar-width: none;
 }
 .gk-train::-webkit-scrollbar { display: none; }
+/* The queue's slot (owner 2026-12-09 S2): a dashed frame one card high that stands empty too, so an order fills it
+   and nothing under it moves. */
+.gk-train {
+  min-height: 98px;
+  padding-left: 6px;
+  border: 1px dashed color-mix(in srgb, var(--gk-steel-hi) 45%, transparent);
+  border-radius: var(--gk-r-sm);
+}
+.gk-train[data-empty='true'] { align-items: center; justify-content: center; }
+.gk-train__empty { margin: 0; opacity: 0.7; }
 .gk-train__card {
   position: relative;
   flex: 0 0 auto;

@@ -747,3 +747,6 @@ Durum:
   gösteriyor: tarayıcı çubuğu olay göndermeden geliyor (varsayım; telefon bağlı değildi). Artık yarım saniyede bir de
   bakılıyor, değişince yazılıyor. Sabit ve kenarlara yapışık ölçüm kutusu kullanılmadı: B3 notuna göre Brave'de o
   çubuklar gizliyken olan yüksekliği veriyor.
+- S2 bitti (bu commit): kuyruk satırı (`TrainQueue`) artık hep duruyor: kesik çizgili, bir kart boyu (98 px), boşken
+  `data-empty`; ilk emir onu dolduruyor, altındaki gemiler kaymıyor. Kapsül kuyruğu da aynı. "Kuyruk boş: bir gemiye
+  dokun" satırı artık çerçevenin içinde (yalnız hiç gemi yokken).

@@ -11,10 +11,11 @@ const RESOURCE_WORD = { ALLOY: 'alloy', CRYSTAL: 'crystal', DEUTERIUM: 'deuteriu
 /**
  * THE QUEUE ROW, AS CLASH OF CLANS DRAWS IT (owner 2026-12-05, U5): one card per run of the same order (×N),
  * the first one's clock running, the rest waiting under an hourglass. Its red key asks first and says that
- * half of the price comes back, so a cancel is never a free undo.
+ * half of the price comes back, so a cancel is never a free undo. The row stands with nothing in it too, a dashed
+ * slot one card high, so the first order fills it instead of pushing what is under it down (owner 2026-12-09 S2).
  */
 export function TrainQueue<T extends { paid: number; resource: StoredResource; seconds: number; readyAt: number }>({
-  label, items, same, now, art, name, ask, onCancel,
+  label, items, same, now, art, name, ask, onCancel, empty,
 }: {
   label: string;
   items: readonly T[];
@@ -25,6 +26,8 @@ export function TrainQueue<T extends { paid: number; resource: StoredResource; s
   /** The question's title and sentence: training a ship, or making a capsule. */
   ask: { title: string; body: (words: { ship: string; paid: string; refund: string }) => string };
   onCancel: (index: number) => void;
+  /** A line said in the empty row (what to tap), or nothing. */
+  empty?: string;
 }) {
   const { t } = useTranslation();
   const [asking, setAsking] = useState<QueueCard<T> | null>(null);
@@ -32,7 +35,8 @@ export function TrainQueue<T extends { paid: number; resource: StoredResource; s
     t('base2.army.price', { amount: full(amount), resource: t(`vocabulary.resource.${RESOURCE_WORD[resource]}`) });
   return (
     <>
-      <ul className="gk-train" aria-label={label}>
+      <ul className="gk-train" aria-label={label} data-empty={items.length === 0}>
+        {items.length === 0 && empty !== undefined && <p className="gk-train__empty gk-label">{empty}</p>}
         {queueCards(items, same, now).map((card) => {
           const what = name(card.item);
           return (
