@@ -2,10 +2,10 @@
 export const BUILDING_MODELS = {
   ALLOY_REFINERY: { file: 'alloy_refinery', half: 1.39, top: 3.43, below: 0, clips: ['work'] },
   ALLOY_STORAGE: { file: 'alloy_storage', half: 1.39, top: 2.01, below: 0, clips: ['idle'] },
-  ARC_PYLON: { file: 'arc_pylon', half: 0.89, top: 0.12, below: 1.96, clips: ['rise', 'idle'] },
+  ARC_PYLON: { file: 'arc_pylon', half: 0.89, top: 0.13, below: 1.96, clips: ['rise', 'idle'] },
   BASTION: { file: 'bastion', half: 1.39, top: 2.9, below: 0, clips: ['fire', 'idle'] },
-  BUILDER_DOCK: { file: 'builder_dock', half: 0.89, top: 1.54, below: 0, clips: ['idle'] },
-  CAPSULE_LAB: { file: 'capsule_lab', half: 1.39, top: 2.32, below: 0, clips: ['idle'] },
+  BUILDER_DOCK: { file: 'builder_dock', half: 0.89, top: 1.62, below: 0, clips: ['idle'] },
+  CAPSULE_LAB: { file: 'capsule_lab', half: 1.39, top: 2.74, below: 0, clips: ['idle'] },
   CLAN_HANGAR: { file: 'clan_hangar', half: 1.39, top: 3.33, below: 0, clips: ['idle'] },
   COMMAND_CENTER: { file: 'command_center', half: 1.89, top: 4.44, below: 0, clips: ['idle'] },
   CRYSTAL_EXTRACTOR: { file: 'crystal_extractor', half: 1.49, top: 2.87, below: 0, clips: ['work'] },
@@ -27,6 +27,6 @@ export const BUILDING_MODELS = {
   REPAIR_YARD: { file: 'repair_yard', half: 1.39, top: 2.66, below: 0, clips: ['work'] },
   RESEARCH_LAB: { file: 'research_lab', half: 1.39, top: 2.2, below: 0, clips: ['idle'] },
   SHIPYARD: { file: 'shipyard', half: 1.39, top: 2.84, below: 0, clips: ['work'] },
-  THORN: { file: 'thorn', half: 1.39, top: 2.9, below: 0, clips: ['idle', 'fire'] },
+  THORN: { file: 'thorn', half: 1.39, top: 2.87, below: 0, clips: ['fire', 'idle'] },
   WEAPONS_WORKSHOP: { file: 'weapons_workshop', half: 1.39, top: 2.5, below: 0, clips: ['work'] },
 } as const satisfies Readonly<Record<string, { file: string; half: number; top: number; below: number; clips: readonly string[] }>>;
