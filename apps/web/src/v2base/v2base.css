@@ -177,7 +177,9 @@ body:has(.v2-under[data-covered='base']) [data-toast-host] {
   display: grid;
   justify-items: center;
   gap: 1px;
-  transform: translate(-50%, calc(-100% - 26px));
+  /* Shrinks with the buildings as the camera pulls back (`--v2-name`, CameraRig; owner 2026-12-09). */
+  transform: translate(-50%, calc(-100% - 26px * var(--v2-name, 1))) scale(var(--v2-name, 1));
+  transform-origin: 50% 100%;
   white-space: nowrap;
   pointer-events: none;
 }

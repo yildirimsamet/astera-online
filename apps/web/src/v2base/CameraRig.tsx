@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { findSceneTap } from '../lib/sceneTap.js';
 import { BASE_GRADE, FOV_Y, ISO, PAINTED_SEEN, backOf, eyeAxes, eyeOf, gradeStep, groundAt, paintedSeen, panned, pinched, steady, turnable, turnedAway, turning, twisted, type Pose, type View } from './cameraView.js';
 import { Gestures, type Gesture } from './gestures.js';
-import { CAMERA_FAR, FIELD, glide, tagScale, viewClamp, zoomRange } from './terrain.js';
+import { CAMERA_FAR, FIELD, glide, nameScale, tagScale, viewClamp, zoomRange } from './terrain.js';
 
 /** The first frame's place, before `show` puts the eye where the view says. */
 const ISO_BACK = backOf(ISO);
@@ -21,6 +21,11 @@ const BASIS = new THREE.Matrix4();
 const AXIS = { right: new THREE.Vector3(), up: new THREE.Vector3(), back: new THREE.Vector3() };
 
 const samePose = (a: Pose, b: Pose): boolean => Math.abs(a.yaw - b.yaw) < 1e-6 && Math.abs(a.pitch - b.pitch) < 1e-6;
+
+/** The box drei's `Html` mounts the roof marks in (the connected event box, else the canvas's own), so they inherit the camera's mark scale. */
+export function marksHost(connected: unknown, canvas: HTMLCanvasElement): HTMLElement | null {
+  return connected instanceof HTMLElement ? connected : canvas.parentElement;
+}
 
 /** Where to glide; with `zoom`, how near to come there too (a battle frames both fleets, plan 2026-12-06). */
 export interface Focus { x: number; z: number; zoom?: number }
@@ -115,7 +120,9 @@ export const CameraRig = memo(function CameraRig({ focus = null, pose = ISO, han
       cam.quaternion.setFromRotationMatrix(BASIS);
       cam.updateMatrixWorld();
       PAINTED_SEEN.value = paintedSeen(axes.back);
-      get().gl.domElement.parentElement?.style.setProperty('--v2-tag', String(tagScale(zoom, range.start)));
+      const marks = marksHost(get().events.connected, get().gl.domElement)?.style;
+      marks?.setProperty('--v2-tag', String(tagScale(zoom, range.start)));
+      marks?.setProperty('--v2-name', String(nameScale(zoom, range)));
     }
     return Math.hypot(next.x - x, next.z - z) < 1e-6;
   }, [get, reach, rangeOf]);

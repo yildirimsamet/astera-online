@@ -3,7 +3,7 @@ import { GRID } from '@astera/rules/base2d';
 import { LAND_MODELS } from '../src/v2base/landModels.generated.js';
 import { BASE_SIDES, MEYDAN, fieldToWorld } from '@astera/rules/siege2d';
 import { FOV_Y, ISO, eyeOf, screenOf, tacticalPose, type View } from '../src/v2base/cameraView.js';
-import { FIELD_REACH, groundZones, ROCK_KINDS, TERRAIN_HALF, borderRocks, edgeLamps, mineralsAt, nearFade, rimFade, rockPiece, rockTint, viewClamp, zoomRange, glide, tagScale, GROUND_HALF, CAMERA_FAR, skyStars } from '../src/v2base/terrain.js';
+import { FIELD_REACH, groundZones, ROCK_KINDS, TERRAIN_HALF, borderRocks, edgeLamps, mineralsAt, nearFade, rimFade, rockPiece, rockTint, viewClamp, zoomRange, glide, tagScale, nameScale, GROUND_HALF, CAMERA_FAR, skyStars } from '../src/v2base/terrain.js';
 
 /**
  * v2 STEP 5.4 (notebook 10.8; owner 2026-12-02 "uzay boşluğunda duruyor gibi olmamalı… alanın
@@ -196,6 +196,16 @@ describe('v2 land: more than one grey (owner 2026-12-03)', () => {
 });
 
 describe('v2 marks scale with the camera (owner 2026-12-03)', () => {
+  it('the name over a chosen building is as drawn at the closest zoom and shrinks with the buildings to 0.6 at the widest (owner 2026-12-09)', () => {
+    const range = zoomRange(350, 812);
+    expect(nameScale(range.max, range)).toBe(1);
+    expect(nameScale(range.min, range)).toBe(0.6);
+    expect(nameScale(range.start, range)).toBeLessThan(0.75);
+    expect(nameScale((range.min + range.max) / 2, range)).toBeCloseTo(0.8);
+    expect(nameScale(range.max * 2, range)).toBe(1);
+    expect(nameScale(range.min / 2, range)).toBe(0.6);
+  });
+
   it('as painted at the opening zoom, smaller far out and a little larger close, never unreadable', () => {
     expect(tagScale(14, 14)).toBe(1);
     expect(tagScale(9, 14)).toBeLessThan(1);

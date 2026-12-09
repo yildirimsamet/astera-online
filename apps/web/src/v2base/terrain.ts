@@ -54,6 +54,13 @@ export function zoomRange(widthPx: number, heightPx: number, reach = FIELD, pose
 /** How large the marks over the roofs are drawn at `zoom`: they follow the camera, inside what can be read and pressed. */
 export const tagScale = (zoom: number, opening: number): number => Math.min(1.15, Math.max(0.72, Math.sqrt(zoom / opening)));
 
+/**
+ * How large the name over a chosen building is drawn at `zoom` (owner 2026-12-09: right at the closest zoom, too big
+ * far out): as drawn at the closest, down with the buildings to 0.6 at the widest, where it still reads.
+ */
+export const nameScale = (zoom: number, range: { min: number; max: number }): number =>
+  0.6 + 0.4 * Math.min(1, Math.max(0, (zoom - range.min) / Math.max(1e-6, range.max - range.min)));
+
 /** A step of the camera's glide to where it was sent; null once it is there. */
 export function glide(from: { x: number; z: number }, to: { x: number; z: number }, seconds: number): { x: number; z: number } | null {
   if (Math.hypot(to.x - from.x, to.z - from.z) < 0.03) return null;

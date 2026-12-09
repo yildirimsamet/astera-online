@@ -771,3 +771,10 @@ Durum:
   Telefondaki Android simgesi yeni AAB ile değişir (OTA simgeyi değiştiremez); Play Store simgesi elle yüklenir.
 - R6 B2j4 oyunda (bu commit): alloy_refinery, crystal_extractor, deuterium_drill, mining_dock, alloy_storage B2i yoluyla.
   Önce/sonra incelendi, oyunda fotoğraflandı; boyutlar ve klipler aynı (generated dosya değişmedi).
+- Owner 2026-12-09 gece, T1: "binalara tıklayınca üstünde çıkan bina isimleri, üs de zoom out yaptıkça oranlı
+  scale-down yapılmıyor ... yazının boyutu hep aynı kalıyor." Bitti (bu commit). Kök neden: kamera işaret ölçeğini
+  (`--v2-tag`) canvas'ın iç kutusuna yazıyordu, drei `Html` işaretleri dıştaki olay kutusuna koyuyor; hiçbir çatı
+  işareti ölçeği almıyordu (M7'deki rozet küçülmesi de bu yüzden görünmüyordu). Ölçek artık işaretlerin kutusunda
+  (`marksHost`). Ad etiketi kendi ölçeğiyle: en yakın zumda çizildiği gibi (1), en uzakta 0,6 (`nameScale`).
+- T2: "Bu modellere effect falan bişeyler ekleyip renk doyumlulukları, parlaklıkları vs. gibi şeylerle oynayabilir
+  miyiz? Basit bir panel yapsan ve bazı şeyleri değiştirsem oynasam?" Yapılıyor: `?tune` ile açılan geliştirici paneli.
