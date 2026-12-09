@@ -627,3 +627,9 @@ Kendi testim (Playwright, 350×760, gerçek dokunuş CDP): iki parmak yukarı �
 sıkıştırma çalışır, kamera hiç yatmaz; sağ tuş masaüstünde döndürür/eğer; meydan kadrajı ve kuşatma çalışır. v2 testleri
 1784/1784 yeşil, typecheck/lint temiz. Açık: alçak açıda boyalı LAND kayaları düz kart gibi → B2g 3D kayaları gelince
 gider; pusula (tek dokunuşla düzelt) öneri olarak bekliyor.
+
+Devam (2026-12-09): 0011615b araziyi agy'nin 3D parçaları yaptı (B2g + B2h sarp dağlar; parça başı üçgen bütçesi,
+~370k üçgen, 283 KB; önde duran kaya alçak gözde dither ile incelir). f610d561 PASS 6 binalar oyunda. 9678a8cb kargo
+roketi agy modeli (B2f + B2h: is, ısı karoları, CR-07, uyarı bantları); pist, akın ve galaksi aynı modeli çizer.
+Masaüstü GPU 60 fps; S22 ölçümü açık. Eski boyalı LAND atlası (`art/LAND.webp`, `LAND_ART` üretimi
+`tools/v2-base-sprites.py`) artık kullanılmıyor: silmek için owner onayı beklenir.
