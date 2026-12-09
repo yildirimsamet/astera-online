@@ -46,6 +46,11 @@ describe('v2 battle view: the fleets on the field', () => {
     const rings = tauntRings(s);
     const mine = rings.find((r) => r.team === 'ATTACK')!, theirs = rings.find((r) => r.team === 'DEFENSE')!;
     expect(Math.abs(Math.abs(mine.face - theirs.face) - Math.PI)).toBeLessThan(1e-9);
+    // Owner 2026-12-09 (M1, "Effect'e boğmamalıyız"): the home Shields' lure fields piled into one red smear; while
+    // lining up only mine show their reach, the home fleet's only their wall.
+    expect(mine.lure).toBe(true);
+    expect(theirs.lure).toBe(false);
+    expect(theirs.guard).toBe(1);
   });
   it('the camera over a touched field looks at the middle of the home fleet', () => {
     const s = scoutSession({ raidId: 'r', layout, fleet: FLEET, defence: { fleet: sampleShips('SNIPER', 1, 3), formation: 'STANDARD' } });
@@ -148,14 +153,14 @@ describe('v2 battle view: the Shield barrier is seen (K1b / X4, owner 2026-12-07
     shield.down = 30;
     expect(tauntRings(s).find((r) => r.idx === shield.idx)!.guard).toBe(0);
   });
-  it('the lure ring shows while lining up, and in the fight only round a Shield the player has chosen (savaş kalbi §10.4-4)', () => {
+  it('my lure rings show while lining up, and in the fight only round a Shield the player has chosen (savaş kalbi §10.4-4)', () => {
     const before = scouted();
     chooseSide(before, 'S');
     confirmSide(before);
     chooseType(before, 'SHIELD');
     expect(placeAt(before, 24, FRONT + 6)).not.toBeNull();
     expect(tauntRings(before).length).toBeGreaterThan(0);
-    expect(tauntRings(before).every((r) => r.lure)).toBe(true);
+    expect(tauntRings(before).filter((r) => r.team === 'ATTACK').every((r) => r.lure)).toBe(true);
     const s = live();
     const b = s.battle!;
     expect(tauntRings(s).some((r) => r.lure)).toBe(false);

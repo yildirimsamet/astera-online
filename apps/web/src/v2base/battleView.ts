@@ -233,8 +233,9 @@ export interface TauntRing {
   /** The barrier's front: its ground angle (`ringYaw`), and what is left of it, 0–1 (K1b). */
   face: number; guard: number;
   /**
-   * Whether its lure's dashed ring is drawn: always while lining up, and in the fight only round a Shield the player has
-   * chosen (savaş kalbi §10.4-4: a reach always on is noise under the swarm).
+   * Whether its lure's dashed ring is drawn: round mine while lining up, and in the fight only round a Shield the player
+   * has chosen (savaş kalbi §10.4-4: a reach always on is noise under the swarm; owner 2026-12-09 M1: the home fleet's
+   * piled into one red smear, "Effect'e boğmamalıyız").
    */
   lure: boolean;
 }
@@ -247,7 +248,7 @@ export function tauntRings(live: LiveRaid): TauntRing[] {
     const here = fieldToWorld(live.side, 0, 0);
     const face = { ATTACK: ringYaw(here, fieldToWorld(live.side, 0, -1)), DEFENSE: ringYaw(here, fieldToWorld(live.side, 0, 1)) };
     return battleSprites(live).filter((u) => u.ship === 'SHIELD')
-      .map((u) => ({ idx: u.idx, x: u.x, y: u.y, radius: TAUNT_RADIUS, team: u.team, face: face[u.team], guard: 1, lure: true }));
+      .map((u) => ({ idx: u.idx, x: u.x, y: u.y, radius: TAUNT_RADIUS, team: u.team, face: face[u.team], guard: 1, lure: u.team === 'ATTACK' }));
   }
   if (b.phase === 'SIEGE') return [];
   const chosen = new Set(live.chosen);

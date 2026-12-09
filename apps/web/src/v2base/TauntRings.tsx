@@ -76,9 +76,10 @@ const LURE_FRAGMENT = /* glsl */`
     float r = length(c);
     if (r > 1.0) discard;
     float cells = 1.0 - texture2D(uArt, vUv * 2.6).g;
-    float field = step(0.55, cells) * 0.16 * smoothstep(0.2, 0.9, r);
+    // Faint: two Shields side by side must not pile into one bright patch (owner 2026-12-09 M1).
+    float field = step(0.55, cells) * 0.08 * smoothstep(0.2, 0.9, r);
     float edge = texture2D(uRing, vUv).a;
-    gl_FragColor = vec4(vInk * (field + edge * 0.6), 1.0);
+    gl_FragColor = vec4(vInk * (field + edge * 0.45), 1.0);
     #include <colorspace_fragment>
   }`;
 

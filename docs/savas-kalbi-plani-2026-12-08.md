@@ -667,3 +667,6 @@ Durum: (her madde bitince buraya commit'iyle yazılır)
   doğruydu, koyu modelleri kararttı. Orta ayar: yansıma 0.4, boya ×0.85, neon ×3. B2i Komuta Merkezi (agy, gerçekçi yüzey:
   boyalı mavi zırh, derz, perçin, CMD-01, tehlike şeridi; 14 504 üçgen) oyunda; haritaları 1024/512 (tek bina, en çok
   bakılan; 512'de yazılar ve derzler eriyordu). Diğer 28 bina owner kararını bekliyor.
+- M1 bitti (bu commit): hazırlıkta rakip Kalkanların yem alanları (her biri altıgen disk) üst üste binip kırmızı leke
+  oluyordu → hazırlıkta yalnız benim Kalkanlarımın alanı; rakibinkinde yalnız duvar ön yüzü. Alan dolgusu 0.16→0.08, kenar
+  0.6→0.45 (yan yana iki Kalkan tek parlak leke olmasın). Savaşta zaten yalnız seçili Kalkan (§10.4-4).
