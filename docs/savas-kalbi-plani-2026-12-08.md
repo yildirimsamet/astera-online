@@ -754,3 +754,6 @@ Durum:
   "3. Seviye"; Filo Hangarı adın yanında hangar yerini "(55/90)", Kapsül Lab kapsül yuvalarını gösterir (`nameTagOf`,
   Ordu ekranının sayıları). Alttaki eylem satırı tek binada adı artık yazmıyor (`ActionRow quiet`, ekran okuyucu söyler);
   sur hattı başlığı kalıyor. Taşırken etiket gizli.
+- R6 B2j1 oyunda (bu commit): mortar, harpoon, bastion, thorn B2i yoluyla (kırmızı kimlik rengi korundu, PBR, normal
+  bake, neon şeritler). Oyuna 512 px renk haritasıyla aktarıldı (her biri ~300 KB); oyunda fotoğraflandı, boyutlar/düğümler
+  değişmedi (buildingModels.generated.ts aynı). bastion_r oyun modeli değil (SKIP).
