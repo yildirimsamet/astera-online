@@ -22,6 +22,15 @@ class LookTest(unittest.TestCase):
                 d = look.delta_e(look.GROUPS[a].paint, look.GROUPS[b].paint)
                 self.assertGreaterEqual(d, 25, f"{a} vs {b}: ΔE {d:.1f}")
 
+    def test_resource_groups_wear_their_resources_colour(self):
+        # Owner 2026-12-10: a resource's buildings are painted in the colour the game gives that resource
+        # (tokens.css --gk-crystal ice blue, --gk-alloy copper, --color-deuterium lime): hue in degrees.
+        import colorsys
+        hue = lambda c: colorsys.rgb_to_hsv(*look.to_srgb(c))[0] * 360
+        self.assertTrue(185 <= hue(look.GROUPS["crystal"].paint) <= 215)
+        self.assertTrue(15 <= hue(look.GROUPS["alloy"].paint) <= 35)
+        self.assertTrue(80 <= hue(look.GROUPS["deuterium"].paint) <= 110)
+
     def test_nothing_is_too_dark(self):
         # Art direction: avoid excessively dark bodies; only recesses may go near black, never below 0.04 linear.
         for name, m in look.MATERIALS.items():

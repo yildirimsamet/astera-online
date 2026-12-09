@@ -85,11 +85,11 @@ MATERIALS: dict[str, Mat] = {
 GROUPS: dict[str, Group] = {
     "core": Group(srgb("#2d4f86"), srgb("#45d6ff"), ("command_center", "builder_dock", "clan_hangar", "energy_wall")),
     "alloy": Group(srgb("#c4621f"), srgb("#ffa21f"), ("alloy_refinery", "alloy_storage", "mining_dock")),
-    "crystal": Group(srgb("#7446c4"), srgb("#b77bff"), ("crystal_extractor", "crystal_storage")),
+    "crystal": Group(srgb("#5fb4e0"), srgb("#7fd0ff"), ("crystal_extractor", "crystal_storage")),
     "deuterium": Group(srgb("#6aa832"), srgb("#78ff52"), ("deuterium_drill", "deuterium_storage")),
     "defence": Group(srgb("#b0262c"), srgb("#ff3b2b"),
                      ("bastion", "harpoon", "mortar", "thorn", "intercept_ramp", "arc_pylon")),
-    "tech": Group(srgb("#2f9e9a"), srgb("#4dfff0"),
+    "tech": Group(srgb("#7446c4"), srgb("#b77bff"),
                   ("research_lab", "capsule_lab", "weapons_workshop", "radar_station", "probe_battery")),
     "army": Group(srgb("#6b7a3a"), srgb("#ffa21f"), ("shipyard", "fleet_hangar", "launch_pad", "repair_yard")),
     "traps": Group(srgb("#e0b020"), srgb("#ff3b2b"), ("plasma_mine", "pulse_spring", "emp_trap")),
