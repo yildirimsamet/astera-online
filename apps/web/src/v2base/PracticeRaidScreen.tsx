@@ -9,7 +9,7 @@ import { BattleHud, scoutHud } from './BattleHud.js';
 import { LOOK_DEEP, battleForce, fieldFollow, fieldFrame, raidPose, askFocus, scoreShown } from './battleView.js';
 import type { SceneItem } from './baseView.js';
 import type { Focus } from './CameraRig.js';
-import { cancelSide, capsuleTrayOf, chooseType, confirmSide, endBattle, fleetTray, selectCapsule, type LiveRaid } from './liveRaid.js';
+import { cancelSide, capsuleTrayOf, cardsLocked, chooseType, confirmSide, endBattle, fleetTray, selectCapsule, type LiveRaid } from './liveRaid.js';
 import { useLiftoffHold } from './useLiftoffHold.js';
 import { SiegeLayer } from './SiegeLayer.js';
 import { useBattleTouch } from './useBattleTouch.js';
@@ -103,7 +103,7 @@ export function PracticeRaidScreen({ session = practiceSession, start = practice
         )}
       </BaseScene>
       {!over && (
-        <BattleHud tray={tray} selected={live.chosenType} onSelect={(ship) => { chooseType(live, ship); redraw(); }}
+        <BattleHud tray={tray} selected={live.chosenType} onSelect={(ship) => { chooseType(live, ship); redraw(); }} locked={cardsLocked(live)}
           capsules={battle ? capsuleTrayOf(live) : []} selectedCapsule={live.selectedCapsule} onSelectCapsule={(capsule) => { selectCapsule(live, capsule); redraw(); }}
           word={word ?? stage}
           pickText={scout ? scout.pickText : null}

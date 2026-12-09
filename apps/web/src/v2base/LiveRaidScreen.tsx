@@ -20,7 +20,7 @@ import type { SceneItem } from './baseView.js';
 import type { Focus } from './CameraRig.js';
 import { roomOf } from './hudModel.js';
 import {
-  beginBattle, cancelSide, capsuleTrayOf, checkpointFailed, chooseType, commitPlan, commitRefused, confirmSide, endBattle, fleetTray, quitsEarly, scoutLeft,
+  beginBattle, cancelSide, capsuleTrayOf, cardsLocked, checkpointFailed, chooseType, commitPlan, commitRefused, confirmSide, endBattle, fleetTray, quitsEarly, scoutLeft,
   scoutSession, selectCapsule, takeOutbox, type LiveRaid,
 } from './liveRaid.js';
 import { fleetReport, outcomeOf } from './outcome.js';
@@ -327,7 +327,7 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
         )}
       </BaseScene>
       {s && open && (
-        <BattleHud tray={scout?.tray ?? tray} selected={s.chosenType} onSelect={chooseCard} pickText={pickText}
+        <BattleHud tray={scout?.tray ?? tray} selected={s.chosenType} onSelect={chooseCard} pickText={pickText} locked={cardsLocked(s)}
           capsules={battle ? capsuleTrayOf(s) : []} selectedCapsule={s.selectedCapsule} onSelectCapsule={chooseCapsule} word={cargoWord ?? word ?? stage}
           clock={{ label: t(phase === 'LIVE' ? 'base2.live.ends' : s.step === 'SIDE' ? 'base2.live.sideEnds' : 'base2.live.starts'),
             value: phase === 'LIVE' && score ? countdown(score.secondsLeft * 1000) : step ? countdown(step.seconds * 1000) : '…' }}

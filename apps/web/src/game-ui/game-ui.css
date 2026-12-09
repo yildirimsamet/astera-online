@@ -18852,6 +18852,9 @@ html[data-hud-stage="2"] [data-dock] {
 .gk-troop[data-spent='true'] .gk-troop__art { filter: grayscale(1) brightness(0.5); }
 .gk-troop[data-spent='true'] .gk-troop__count { color: var(--gk-deck-spent); }
 .gk-troop[data-spent='true'] .gk-troop__face::after { filter: grayscale(1) brightness(0.5); }
+/* A shut card (owner 2026-12-09 M8: the field is fought on its own): the whole card greys, count and stars too. */
+.gk-troop[data-locked='true'] { cursor: default; }
+.gk-troop[data-locked='true'] .gk-troop__face { filter: grayscale(1) brightness(0.55); }
 /* THE DEPLOY BAND (owner 2026-12-06, 75.png): one dark strip across the foot of the battle; the cards stand in it. */
 .gk-deckband {
   display: flex;

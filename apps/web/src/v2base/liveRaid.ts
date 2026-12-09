@@ -297,7 +297,14 @@ export function chooseShips(s: LiveRaid, ks: readonly number[]): void {
   s.selectedCapsule = null;
 }
 
+/**
+ * The ship cards are shut while the field is fought (owner 2026-12-09 M8): nothing there takes an order; from the siege
+ * on a card chooses ships to send at a building again. The player sees when ships answer to them.
+ */
+export const cardsLocked = (s: LiveRaid): boolean => s.battle?.phase === 'FIELD';
+
 export function chooseType(s: LiveRaid, ship: ShipType): void {
+  if (cardsLocked(s)) return;
   // Lining up, a card is the type the next tap places (one with ships left to place).
   if (s.phase === 'SCOUT') {
     if (unplacedOf(s, ship) > 0) s.chosenType = ship;

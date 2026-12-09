@@ -40,6 +40,8 @@ export interface BattleHudProps {
   ask?: SideAsk | null;
   /** The line over the cards (what the finger does now); replaces the chosen card's line. */
   pickText?: string | null;
+  /** The ship cards are shut (liveRaid `cardsLocked`): greyed, no reticle; the capsule cards stay open. */
+  locked?: boolean;
 }
 
 export interface PlanStep {
@@ -80,7 +82,7 @@ const RESOURCES = [
   { id: 'DEUTERIUM', art: RESOURCE_ART.deuterium, label: 'statusBar.deuteriumLabel' },
 ] as const;
 
-export function BattleHud({ clock, score, haul, tray, selected, onSelect, capsules = [], selectedCapsule = null, onSelectCapsule, word, hint, out, extra, force = null, plan = null, ask = null, pickText }: BattleHudProps) {
+export function BattleHud({ clock, score, haul, tray, selected, onSelect, capsules = [], selectedCapsule = null, onSelectCapsule, word, hint, out, extra, force = null, plan = null, ask = null, pickText, locked = false }: BattleHudProps) {
   const { t } = useTranslation();
   const [asking, setAsking] = useState(false);
   // A force meter or a score only runs once the fleet has landed: until then the cards place ships and choose none.
@@ -129,7 +131,7 @@ export function BattleHud({ clock, score, haul, tray, selected, onSelect, capsul
             <DeployBand groups={[
               tray.length > 0 && tray.map((b) => (
                 <TroopCard key={b.ship} name={t(`base2.ships.${b.ship}`)} art={shipArt(b.ship)} left={b.left} level={b.level}
-                  levelLabel={t('base2.card.level', { level: b.level })} selected={selected === b.ship} pick={troopPick(battleOn, b.left, selected === b.ship)} onSelect={() => { onSelect(b.ship); }} />
+                  levelLabel={t('base2.card.level', { level: b.level })} selected={!locked && selected === b.ship} pick={troopPick(battleOn && !locked, b.left, selected === b.ship)} locked={locked} onSelect={() => { onSelect(b.ship); }} />
               )),
               capsules.length > 0 && capsules.map((c) => (
                 <TroopCard key={c.capsule} name={t(`base2.capsules.items.${c.capsule}.name`)}

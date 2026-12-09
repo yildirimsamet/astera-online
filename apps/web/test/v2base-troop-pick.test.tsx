@@ -47,6 +47,12 @@ describe('the reticle on the cards of a battle', () => {
     render(<BattleHud {...hud} />);
     expect(document.querySelector('.gk-troop__pick')).toBeNull();
   });
+  it('is on no card, and every ship card is shut, while the field is fought (owner 2026-12-09 M8); capsules stay open', () => {
+    render(<BattleHud {...hud} force={{ ours: 0.5, theirs: 0.5 }} locked capsules={[{ capsule: 'RAGE', left: 1 }]} onSelectCapsule={() => undefined} />);
+    expect(document.querySelector('.gk-troop__pick')).toBeNull();
+    for (const name of [/Swarm/, /Sniper/, /Shield/]) expect(screen.getByRole('button', { name })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Rage|Öfke/ })).toBeEnabled();
+  });
   it('is not on a capsule card', () => {
     render(<BattleHud {...hud} tray={[]} force={{ ours: 0.5, theirs: 0.5 }} capsules={[{ capsule: 'RAGE', left: 1 }]} onSelectCapsule={() => undefined} />);
     expect(document.querySelector('.gk-troop__pick')).toBeNull();

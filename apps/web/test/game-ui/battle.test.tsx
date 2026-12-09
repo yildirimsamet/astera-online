@@ -22,6 +22,15 @@ describe('a troop card', () => {
 
 /** THE TRAY, PREMIUM (owner 2026-12-06, 75.png): one dark band, same-shaped cards, no names on them, a pick line over them. */
 describe('the deploy band and its cards', () => {
+  it('a shut card is greyed and cannot be pressed (owner 2026-12-09 M8)', () => {
+    const press = vi.fn();
+    render(<TroopCard name="Kalkan" art="/s.webp" left={3} level={2} selected={false} locked onSelect={press} />);
+    const card = screen.getByRole('button', { name: /Kalkan/ });
+    expect(card).toBeDisabled();
+    expect(card).toHaveAttribute('data-locked', 'true');
+    fireEvent.click(card);
+    expect(press).not.toHaveBeenCalled();
+  });
   it('a card shows its count and level, carries its stripe colour, and has no name written on it', () => {
     const { container } = render(<TroopCard name="Kalkan" art="/s.webp" left={3} level={4} levelLabel="4. seviye" accent="#ff8a2a" selected={false} onSelect={() => undefined} />);
     const card = screen.getByRole('button');

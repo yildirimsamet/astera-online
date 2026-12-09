@@ -691,3 +691,6 @@ Durum: (her madde bitince buraya commit'iyle yazılır)
   parça her tick dışarı itiliyor. 1,2 → 1 karo: altı eşleşmede kaybeden tarafın itilme toplamı 1185 → 973 karo (~%18,
   "bir tık"), kazanan değişmedi, gövdeler yine kaynaşmıyor. Daha düşük (0,6) itmeyi yarıya indiriyordu, "çok fazla"
   olurdu. Yeni golden pinler; dört JS motoru aynı.
+- M8 bitti (bu commit; owner seçimi "Meydan savaşında gri"): meydan savaşı sürerken (`battle.phase === 'FIELD'`) gemi
+  kartları gri ve basılamaz (`cardsLocked`, `chooseType` reddeder, nişangâh ve seçili görünüm yok); kuşatma başlayınca
+  açılır (kart → bina emri). Kapsül kartları açık kalır.

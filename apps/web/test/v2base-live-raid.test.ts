@@ -7,7 +7,7 @@ import { battleViewSchema, scoutViewSchema } from '../src/api/v2Schemas.js';
 import i18n from '../src/i18n/index.js';
 import { scoutHud } from '../src/v2base/BattleHud.js';
 import {
-  advanceLive, beginBattle, cancelSide, capsuleTrayOf, checkpointFailed, chooseFormation, chooseShips, chooseSide, confirmSide, scoutLeft, chooseType, commitPlan, commitRefused, drawnAt, endBattle,
+  advanceLive, beginBattle, cancelSide, capsuleTrayOf, cardsLocked, checkpointFailed, chooseFormation, chooseShips, chooseSide, confirmSide, scoutLeft, chooseType, commitPlan, commitRefused, drawnAt, endBattle,
   fleetTray, moveChosen, moveShip, orderAt, placeAt, quitsEarly, scoutSession, takeFieldEvents, scoutTray, selectCapsule, takeOutbox, tapShip, throwAt, type LiveRaid,
 } from '../src/v2base/liveRaid.js';
 
@@ -189,6 +189,24 @@ describe('v2 live raid: the battle', () => {
     expect(end.endTick).toBeUndefined();
     const server = runBattle({ layout, seed: 11, fleet: FLEET, held, formation: 'STANDARD' }, s.commands, null);
     expect(battleResult(s.battle!)).toEqual(battleResult(server));
+  });
+  /**
+   * Owner 2026-12-09 (M8, answered: "Meydan savaşında gri"): once the field fight starts the ship cards cannot be taken
+   * (there is nothing on the field to send them at); from the siege on they choose again, to send ships at buildings.
+   */
+  it('the ship cards are shut while the field is fought, open while lining up and from the siege on', () => {
+    const s = scouted();
+    expect(cardsLocked(s)).toBe(false);
+    commitPlan(s);
+    battle(s, []);
+    expect(s.battle!.phase).toBe('FIELD');
+    expect(cardsLocked(s)).toBe(true);
+    chooseType(s, 'SNIPER');
+    expect(s.chosenType, 'a shut card is not taken').toBeNull();
+    until(s, (x) => x.battle!.phase === 'SIEGE');
+    expect(cardsLocked(s)).toBe(false);
+    chooseType(s, 'SNIPER');
+    expect(s.chosenType).toBe('SNIPER');
   });
   it('orders go to the ships chosen, or every living ship of the type chosen; not to a fallen building', () => {
     const s = scouted();
