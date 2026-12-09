@@ -757,3 +757,8 @@ Durum:
 - R6 B2j1 oyunda (bu commit): mortar, harpoon, bastion, thorn B2i yoluyla (kırmızı kimlik rengi korundu, PBR, normal
   bake, neon şeritler). Oyuna 512 px renk haritasıyla aktarıldı (her biri ~300 KB); oyunda fotoğraflandı, boyutlar/düğümler
   değişmedi (buildingModels.generated.ts aynı). bastion_r oyun modeli değil (SKIP).
+- S3 bitti (bu commit; owner "İki sekme" seçti): üs sezonunda Fleet sayfasının "Üste" sekmesi yeni `FleetHome`: Ordu'nun
+  saydığı hangar odası (çubuk), evdeki gemiler tür+seviye başına savaş kartı (resim, ×adet, yıldızlı seviye) ve adı,
+  3 sütun; hasarlı gemi varsa tek satır + "Tamirhane" düğmesi (Ordu sayfasını Tamir sekmesinde açar, `openArmy`).
+  Gemi kartı Tersane'yi açar. Uçuş yuvaları yalnız "Havada"da. v1 dünya/garnizon düzeni v1 sezonunda aynen duruyor.
+  350 px'te fotoğraflandı. Yerel hesapta hangar binası yok, o yüzden "134 / 0" görünüyor (Ordu ekranıyla aynı sayı).

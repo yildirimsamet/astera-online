@@ -180,3 +180,16 @@ body:has(.v2-under[data-covered='base']) [data-toast-host] {
 .v2-nametag__name { font-size: var(--gk-t-title); color: var(--gk-ink); }
 .v2-nametag__level { font-size: var(--gk-t-body); color: var(--gk-gold); }
 
+/* THE FLEET AT HOME ON A BASE (owner 2026-12-09 S3): the hangar's room, then three cards a row with names, then the
+   hurt ones' way to the Repair Yard. */
+.v2-fhome { display: grid; gap: 10px; }
+.v2-fhome__room { display: grid; gap: 6px; padding: 10px 12px; }
+.v2-fhome__head { display: flex; align-items: baseline; justify-content: space-between; margin: 0; }
+.v2-fhome__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 8px; margin: 0; padding: 0; list-style: none; }
+.v2-fhome__ship { display: grid; justify-items: center; gap: 3px; min-width: 0; }
+.v2-fhome__ship .gk-troop { width: 100%; max-width: 96px; }
+.v2-fhome__name { max-width: 100%; overflow: hidden; font-size: var(--gk-t-tag); font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.v2-fhome__hurt { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px 8px 12px; }
+.v2-fhome__hurt-text { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--gk-warn); font-weight: 700; }
+.v2-fhome__hurt-text svg { width: 16px; height: 16px; }
+

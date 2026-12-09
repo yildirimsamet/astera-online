@@ -21,6 +21,7 @@ import { useOwnPress } from '../../ui/kit/useOwnPress.js';
 import { ShipHealthInventory } from '../../ui/ShipHealthInventory.js';
 import { Sheet } from '../kit/Sheet.js';
 import { useBaseGame } from '../../v2base/baseGame.js';
+import { FleetHomeHost } from '../../v2base/FleetHome.js';
 import { FLIGHT_MARK } from './Outline.js';
 
 export type FleetTab = 'air' | 'home' | 'room';
@@ -505,7 +506,8 @@ export function FleetPage({
           value={tab}
           onChange={onTab}
         />
-        {(bays !== null || hangar !== null) && (
+        {/* On a base the bays are a launch's question, so they stand on In flight only (owner 2026-12-09 S3). */}
+        {(bays !== null || hangar !== null) && !(onBase && tab === 'home') && (
           <div className="gk-fleet__gauges">
             {/* Aboard only attacks and outpost raids take a bay; a probe or a Prospector does not (player test B-01). */}
             {bays && <Gauge kind="bays" label={t(aboard ? 'starter.fleetPage.bays' : 'fleetPage.bays')} used={bays.used} total={bays.total} />}
@@ -546,7 +548,8 @@ export function FleetPage({
             ))}
           </section>
         )}
-        {tab === 'home' && (
+        {tab === 'home' && onBase && <FleetHomeHost now={now} onClose={onClose} />}
+        {tab === 'home' && !onBase && (
           <ul className="gk-fleet__worlds">
             {worlds.map((world) => (
               <Garrison

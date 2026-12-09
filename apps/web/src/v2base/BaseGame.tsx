@@ -22,6 +22,7 @@ import { orbitCall } from './OrbitCall.js';
 import { nextRefresh, unfinishedRaid } from './raidModel.js';
 import type { Refusal } from './useBaseCommand.js';
 import { V2Shell } from './V2Shell.js';
+import type { ArmyTab } from './ArmySheet.js';
 
 /**
  * THE BASE GAME OVER THE OLD GALAXY (owner 2026-12-03: "evren → galaksi → üs"). On a v2 server the galaxy, its
@@ -98,6 +99,7 @@ export function BaseGameHost({ open, warm = false, onOpen, onClose, children }: 
   closer.current = onClose;
   const [story, setStory] = useState<StoredResource | null>(null);
   const [handsOn, setHandsOn] = useState(false);
+  const [armyAsk, setArmyAsk] = useState<ArmyTab | null>(null);
   const [ordersFor, setOrdersFor] = useState<string | null>(null);
   const openOrders = useCallback((raidId: string) => { setOrdersFor(raidId); }, []);
   const closeOrders = useCallback(() => { setOrdersFor(null); }, []);
@@ -107,6 +109,7 @@ export function BaseGameHost({ open, warm = false, onOpen, onClose, children }: 
     openBase: () => { opener.current(); },
     toGalaxy: () => { closer.current(); },
     openStore: (resource) => { opener.current(); setStory(resource); },
+    openArmy: (tab) => { opener.current(); setArmyAsk(tab); },
   }), [raids, attack, abort, aborting, watch, open, handsOn, ordersFor, openOrders, closeOrders]);
   const covered = fighting !== null || watching !== null;
   const hidden = open || covered;
@@ -121,7 +124,7 @@ export function BaseGameHost({ open, warm = false, onOpen, onClose, children }: 
   // Not under a battle: that holds a GPU context of its own.
   const base = built && !covered && (
     <Suspense fallback={open ? <div className="v2-base"><LoadingScreen caption={t('base2.loading')} /></div> : null}>
-      <V2Shell shown={open} story={story} onStory={setStory} onHands={setHandsOn} />
+      <V2Shell shown={open} story={story} onStory={setStory} armyAsk={armyAsk} onArmyAsk={setArmyAsk} onHands={setHandsOn} />
     </Suspense>
   );
   return (

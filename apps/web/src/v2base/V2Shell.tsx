@@ -92,12 +92,15 @@ const ARMS = {
 } as const;
 const isArms = (type: string): type is keyof typeof ARMS => Object.hasOwn(ARMS, type);
 
-export function V2Shell({ shown, story, onStory, onHands }: {
+export function V2Shell({ shown, story, onStory, armyAsk = null, onArmyAsk, onHands }: {
   /** On screen; else kept ready behind the galaxy. */
   shown: boolean;
   /** The store whose page is open, asked for on the top bar. */
   story: StoredResource | null;
   onStory: (story: StoredResource | null) => void;
+  /** The Army sheet asked open from outside the base, on this tab (the Fleet page, owner 2026-12-09 S3). */
+  armyAsk?: ArmyTab | null;
+  onArmyAsk?: (tab: ArmyTab | null) => void;
   /** Placing, carrying or editing: the hands are on the field and the shell's dock stands aside. */
   onHands: (busy: boolean) => void;
 }) {
@@ -131,6 +134,11 @@ export function V2Shell({ shown, story, onStory, onHands }: {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [shopOpen, setShopOpen] = useState(false);
   const [armyTab, setArmyTab] = useState<ArmyTab | null>(null);
+  useEffect(() => {
+    if (armyAsk === null) return;
+    setArmyTab(armyAsk);
+    onArmyAsk?.(null);
+  }, [armyAsk, onArmyAsk]);
   /** The Weapons Workshop or the Interception Ramp whose sheet is open, with its level. */
   const [arming, setArming] = useState<{ type: keyof typeof ARMS; level: number } | null>(null);
   const [placing, setPlacing] = useState<{ type: BaseItemType; x: number; y: number; prev?: { x: number; y: number } } | null>(null);
