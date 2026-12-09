@@ -76,10 +76,12 @@ const LURE_FRAGMENT = /* glsl */`
     float r = length(c);
     if (r > 1.0) discard;
     float cells = 1.0 - texture2D(uArt, vUv * 2.6).g;
-    // Faint: two Shields side by side must not pile into one bright patch (owner 2026-12-09 M1).
-    float field = step(0.55, cells) * 0.08 * smoothstep(0.2, 0.9, r);
-    float edge = texture2D(uRing, vUv).a;
-    gl_FragColor = vec4(vInk * (field + edge * 0.45), 1.0);
+    // Faint: two Shields side by side must not pile into one bright patch (owner 2026-12-09 M1); lining up, three rings
+    // side by side still read as one blue blanket (owner 2026-12-09 R2), so the cells only touch the rim's inside and
+    // the rim itself is a thin trace: the reach, not a carpet.
+    float field = step(0.55, cells) * 0.03 * smoothstep(0.7, 0.95, r);
+    float edge = texture2D(uRing, vUv).a * step(0.86, r);
+    gl_FragColor = vec4(vInk * (field + edge * 0.3), 1.0);
     #include <colorspace_fragment>
   }`;
 

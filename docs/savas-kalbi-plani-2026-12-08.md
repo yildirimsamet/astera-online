@@ -694,3 +694,18 @@ Durum: (her madde bitince buraya commit'iyle yazılır)
 - M8 bitti (bu commit; owner seçimi "Meydan savaşında gri"): meydan savaşı sürerken (`battle.phase === 'FIELD'`) gemi
   kartları gri ve basılamaz (`cardsLocked`, `chooseType` reddeder, nişangâh ve seçili görünüm yok); kuşatma başlayınca
   açılır (kart → bina emri). Kapsül kartları açık kalır.
+
+### 12.8 Sıra — owner 2026-12-09 gece, 6 madde ("Ek tasklar ve fixler")
+
+- R1. "Bu üs'te bir yamukluk mu var? Bir garip duruyor gibi. … Bu okların ucuna doğru daralıyor mu yoksa bana mı öyle geliyor?" (saldırı tarafı seçerken üssün çevresindeki yollar uzağa doğru daralıyor)
+- R2. "Sana söylediğim bu fazla effect yoğunluğu düşman tarafta kısılmış ama saldıran tarafta benim tarafımda hala aynı gibi?" (dizilişte saldıran tarafın kırmızı alanı)
+- R3. "Kırmızı Mavi badge'lerin renk değişimi ve küçültülmesi yapıldı mı?"
+- R4. "Gemilerin üstünde çıkan can göstergeleri pek belli olmuyor. Birazcık daha belirgin olsun. Ayrıca can göstergesi çıkınca badge'ler yok oluyor, can göstergesi badge'in üstüne çıkıyor. Badge'leri gemiye dikey baktığımız açıya göre biraz daha alta veya üste doğru kaydırabilirsin."
+- R5. "Savaş esnasında kamera kendi kendine hareket ediyor, odak falan değiştiriyor. Yapmasın. Ben başka bir yere çekiyor kamera geri başka yere odaklıyor kendi kendine."
+- R6. "Modellerin hepsini agy ile düzelttirmedin mi? Yoksa henüz güncellemedin mi? Hala bir çoğu beyaz/gri yoğunlukta. Sanki texture'ları yapılmamış gibi"
+
+Durum:
+- R2 bitti (bu commit): dizilişte kendi Kalkan halkaların yan yana mavi bir halı gibiydi (ekran görüntüsüyle doğrulandı).
+  Halka artık yalnız dış kesik çizgi (iç kalın bant atıldı, 0,45 → 0,3) ve hücreler sadece kenarın içinde (%3): menzili
+  gösterir, zemini kaplamaz. Owner'ın görüntüsündeki düşman tarafındaki kırmızı hücre yığını M1 öncesi koda benziyor;
+  telefondaki sayfanın yenilenmesi gerekir.
