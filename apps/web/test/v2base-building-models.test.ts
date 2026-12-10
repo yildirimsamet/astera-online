@@ -46,16 +46,16 @@ describe('v2 base models', () => {
   it('its marks stand on its own roof', () => {
     const cc = item('COMMAND_CENTER', 'BUILDING', { size: 4 });
     expect(roofOf(cc)).toBeCloseTo(BUILDING_MODELS.COMMAND_CENTER.top + 0.3, 5);
-    // A hidden pylon stands under the ground: its mark sits low, at the ground.
-    expect(roofOf(item('ARC_PYLON', 'BUILDING', { size: 2 }))).toBeLessThan(1);
+    // The arc pylon stands on the ground as a plain tower (owner 2026-12-10): its mark sits on its top.
+    expect(roofOf(item('ARC_PYLON', 'BUILDING', { size: 2 }))).toBeGreaterThan(1.5);
   });
 
   it('plays its work loop while it works, else its idle loop, else stands still', () => {
-    expect(clipOf('MINING_DOCK', true)).toBe('work');
-    expect(clipOf('MINING_DOCK', false)).toBeNull();
-    expect(clipOf('RESEARCH_LAB', false)).toBe('idle');
+    expect(clipOf('RADAR_STATION', false)).toBe('idle');
+    expect(clipOf('EMP_TRAP', true)).toBeNull();
     // An image-to-3D model (owner 2026-12-10) is one still piece: it has no clip to play.
-    expect(clipOf('CRYSTAL_EXTRACTOR', true)).toBeNull();
+    expect(clipOf('MINING_DOCK', true)).toBeNull();
+    expect(clipOf('RESEARCH_LAB', false)).toBeNull();
     expect(clipOf('BASTION', false)).toBeNull();
     expect(clipOf('ALLOY_STORAGE', false)).toBeNull();
     expect(clipOf('ENERGY_WALL', false)).toBeNull();

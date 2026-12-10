@@ -32,7 +32,9 @@ function gltfOf(path: string): z.infer<typeof Gltf> {
  */
 describe('a shipped image-to-3D building', () => {
   it.each(['command_center', 'alloy_refinery', 'alloy_storage', 'crystal_extractor', 'crystal_storage', 'deuterium_drill',
-    'deuterium_storage', 'fleet_hangar', 'launch_pad', 'intercept_ramp', 'bastion', 'thorn', 'harpoon', 'mortar'])('%s wears its own painted maps', (id) => {
+    'deuterium_storage', 'fleet_hangar', 'launch_pad', 'intercept_ramp', 'bastion', 'thorn', 'harpoon', 'mortar',
+    'capsule_lab', 'clan_hangar', 'mining_dock', 'repair_yard', 'research_lab', 'shipyard', 'weapons_workshop', 'arc_pylon',
+    'probe_battery'])('%s wears its own painted maps', (id) => {
     const gltf = gltfOf(resolve(`public/assets/v2base/buildings/${id}.glb`));
     expect(gltf.materials).toHaveLength(1);
     const [m] = gltf.materials;
@@ -48,7 +50,7 @@ describe('a shipped image-to-3D building', () => {
   });
 
   // buildingRig.ts turns a gun by its `yaw` node: a taken gun's head is cut off onto it, its base the parent mesh.
-  it.each(['bastion', 'thorn', 'harpoon', 'mortar'])('%s turns its head on a yaw node', (id) => {
+  it.each(['bastion', 'thorn', 'harpoon', 'mortar', 'probe_battery'])('%s turns its head on a yaw node', (id) => {
     const gltf = gltfOf(resolve(`public/assets/v2base/buildings/${id}.glb`));
     const nodes = gltf.nodes ?? [];
     const yaw = nodes.findIndex((n) => n.name === 'yaw');

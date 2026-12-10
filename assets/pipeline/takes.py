@@ -23,7 +23,19 @@ TAKES: dict[str, Take] = {
     "fleet_hangar": Take("hangar.glb", (Mirror("y", -1),)),
     "launch_pad": Take("launch_pad.glb"),
     "intercept_ramp": Take("intercept_battery.glb"),
+    # Its back came out a blank glass box: the capsule bay is mirrored onto it.
+    "capsule_lab": Take("capsul.glb", (Mirror("y", -1),)),
+    "clan_hangar": Take("clan_hangar.glb"),
+    # Two of its sides came out a blank wall: the crane side is mirrored onto them (its ore box was on the blank half).
+    "mining_dock": Take("mining.glb", (Mirror("y", -1),)),
+    "repair_yard": Take("repair_yard.glb"),
+    "research_lab": Take("research.glb"),
+    "shipyard": Take("ship_yard.glb"),
+    "weapons_workshop": Take("weapons_workshop.glb"),
+    # Stands as a plain tower (owner 2026-12-10: no hatches, no rising).
+    "arc_pylon": Take("tesla.glb"),
     # Guns: the head turns on the game's yaw node, cut at its neck.
+    "probe_battery": Take("probe_battery.glb", head=Head(above=-0.19, facing="-x")),
     "bastion": Take("bastion.glb", head=Head(above=0.03, facing="-x")),
     "thorn": Take("thorn.glb", head=Head(above=0.11, facing="-x")),
     "harpoon": Take("harpoon.glb", head=Head(above=-0.15, facing="-y")),

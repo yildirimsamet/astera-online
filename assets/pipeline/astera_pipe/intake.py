@@ -8,6 +8,7 @@ the other, two chimneys of different sizes, edges melted round. Here such a mode
            with it: the uv is kept);
   polish   edges sharper than SHARP read hard, flat faces flat (weighted normals); the colour map sharpened, the
            metal a little glossier;
+  thin     a take over its footprint's triangle budget collapsed to THIN of it (the head's cut adds some);
   head     a gun's head cut off at its neck onto the game's `yaw` node, its barrel turned to the game's front;
   fit      its pad centred on its tiles, as wide as they are less EDGE, standing on the ground (a barrel may reach
            past the pad);
@@ -34,6 +35,8 @@ EDGE = 0.2
 # A tool rounds triangles to its own presets (Meshy: 10k), and decimating a finished model smears its texture
 # (alloy_storage 11.9k → 7k, 2026-12-10): a take may draw this much more than a recipe's budget.
 SLACK = 1.75
+# An over-budget take is thinned to this share of its budget, leaving room for the triangles a head's cut adds.
+THIN = 0.9
 GLOSS = 0.75      # metal's roughness × this
 CRISP = 0.9       # unsharp mask strength on the colour map
 WELD = 0.0005
@@ -343,8 +346,23 @@ def export(obj: bpy.types.Object, building: str, path: str) -> None:
                               export_animations=False)
 
 
+def thin(obj: bpy.types.Object, most: int) -> None:
+    """Collapses edges until the model has about THIN × `most` triangles; a model within `most` is left alone."""
+    n = triangles(obj)
+    if n <= most:
+        return
+    mod = obj.modifiers.new("thin", "DECIMATE")
+    mod.ratio = most * THIN / n
+    mod.use_collapse_triangulate = True
+    me = bpy.data.meshes.new_from_object(obj.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+    obj.modifiers.remove(mod)
+    old = obj.data
+    obj.data = me
+    bpy.data.meshes.remove(old)
+
+
 def take(path: str, spec: Take, building: str) -> bpy.types.Object:
-    """load → turn → repairs → head → polish → fit."""
+    """load → turn → repairs → thin → head → polish → fit."""
     obj = load(path)
     if spec.head:
         turn(obj, spec.head.facing)
@@ -353,6 +371,7 @@ def take(path: str, spec: Take, building: str) -> bpy.types.Object:
             mirror(obj, fix)
         else:
             replace(obj, fix)
+    thin(obj, budget(building))
     if spec.head:
         head(obj, spec.head.above)
     polish(obj)

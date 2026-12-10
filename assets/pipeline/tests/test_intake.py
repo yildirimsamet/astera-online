@@ -292,6 +292,54 @@ class HeadTest(unittest.TestCase):
         self.assertEqual(len(gltf["images"]), 3)
 
 
+def _dense(cuts: int) -> bpy.types.Object:
+    """A 2 m sheet of fine faces raised into a 0.8 m dome: as many triangles as `cuts` asks."""
+    bm = bmesh.new()
+    bmesh.ops.create_grid(bm, x_segments=cuts, y_segments=cuts, size=1.0)
+    for v in bm.verts:
+        v.co.z = 0.8 * max(0.0, 1 - (v.co.x ** 2 + v.co.y ** 2))
+    uv = bm.loops.layers.uv.new("UVMap")
+    for f in bm.faces:
+        for loop in f.loops:
+            loop[uv].uv = (loop.vert.co.x * 0.25 + 0.5, loop.vert.co.y * 0.25 + 0.5)
+    me = bpy.data.meshes.new("take")
+    bm.to_mesh(me)
+    bm.free()
+    obj = bpy.data.objects.new("take", me)
+    bpy.context.scene.collection.objects.link(obj)
+    obj.data.materials.append(_meshy_material())
+    return obj
+
+
+class ThinTest(unittest.TestCase):
+    """A take over its footprint's budget is thinned to it (a 2-tile building from a 10k-triangle tool setting)."""
+
+    def test_an_over_budget_take_is_thinned_under_its_budget_and_keeps_its_shape(self):
+        fresh()
+        path = _export(_dense(70), parent_turn=False)
+        fresh()
+        loaded = intake.load(path)
+        before = intake.triangles(loaded)
+        self.assertGreater(before, intake.budget("probe_battery"))
+        fresh()
+        obj = intake.take(path, intake.Take("x.glb"), "probe_battery")
+        self.assertLessEqual(intake.triangles(obj), intake.budget("probe_battery"))
+        self.assertGreater(intake.triangles(obj), intake.budget("probe_battery") * 0.7)
+        pts = _world(obj)
+        self.assertAlmostEqual(float(pts[:, 2].max()), 0.8 * (2 - intake.EDGE) / 2, delta=0.03)
+        self.assertEqual(len(obj.data.uv_layers), 1)
+        self.assertEqual(intake.check(obj, "probe_battery"), [])
+
+    def test_a_take_within_its_budget_keeps_every_triangle(self):
+        fresh()
+        path = _export(_dense(30), parent_turn=False)
+        fresh()
+        before = intake.triangles(intake.load(path))
+        self.assertLess(before, intake.budget("bastion"))
+        fresh()
+        self.assertEqual(intake.triangles(intake.take(path, intake.Take("x.glb"), "bastion")), before)
+
+
 class CheckTest(unittest.TestCase):
     def test_passes_a_fitted_model_and_names_what_is_wrong_otherwise(self):
         fresh()
