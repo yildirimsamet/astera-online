@@ -787,3 +787,4 @@ Durum:
 - Kamera eşleme: `astera_pipe/reference.py` resmin kaide köşelerinden ortografik kamerayı bulur, siluet örtüşmesi (IoU) + `review/<id>-match.png`. KM: 0.69 → 0.81. Commit 8f50bc71.
 - Kit: wedge, band, ribbed_dome, gate. Cam koyu pencere (emission 0.5, glow sayılmaz). KM ref-core.png'ye göre yeniden: 706ea772. **Owner onayı bekleniyor**; sonra diğer 28 bina için alt-ajan brifi.
 - Açık: kaburgalar referansta daha koyu/ince; oyun kamerası referanstan dik (kubbe baskın).
+- 2026-12-10 akşam: owner "parlak titanyum, aralarda mavi", koyu ton reddedildi. Referans: `assets/source/reference/ref-core-sheet.jpg` (Gemini düzenleme: iso + ön/yan/üst + yakın çekimler). Bake eklendi (detay parçaları → 512 px rölyef + AO, ikinci uv), oyunda stüdyo ışığı (`studioLight.ts`, varyant b). KM yeniden: 9654 üçgen, 272 KB, siluet 0.89. **Owner onayı bekleniyor**, sonra 28 bina.

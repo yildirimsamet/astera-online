@@ -7,10 +7,13 @@ is hand-modelled in a scene that cannot be rebuilt.
 
 | Where | What |
 | --- | --- |
-| `assets/pipeline/astera_pipe/look.py` | Art direction as data: the shared material library (aluminium, steel, gunmetal, graphite, ceramic, recess, glass, hazard, cyan, amber, red) and the eight building groups with their identity paint and light. |
-| `astera_pipe/parts.py` | `Kit`: the hard-surface parts a recipe builds with (`box` with panels and taper, `prism`, `cyl`, `dome`, `pipe`, `strip`, `vent`, `bolts`, `pad`), moving `node`s and clips (`spin`, `sway`, `slide`, `recoil`, `pulse`). Bevels and weighted normals stay modifiers until the finish. |
-| `astera_pipe/finish.py` | Applies the modifiers, joins one mesh per moving part, bakes ambient occlusion into the vertices, packs every material into one 64 px palette (colour, ORM, light): one material, one draw per moving part. |
+| `assets/pipeline/astera_pipe/look.py` | Art direction as data: the shared surfaces (11 photographed metal layers, owner-picked 2026-12-10), the material library (titanium `alu`/`plate`/`rivet`, `steel`, `gunmetal`, `panel`, `tread`, `grate`, `graphite`, `ceramic`, `recess`, dark `glass`, `hazard`, lights) and the eight building groups with their identity paint and light. Metal is real metal (metallic ≥ 0.9), lit by the game's studio. |
+| `astera_pipe/parts.py` | `Kit`: the hard-surface parts a recipe builds with (`box`, `prism`, `cyl`, `dome`, `wedge`, `band`, `ribbed_dome`, `gate`, `pipe`, `strip`, `vent`, `bolts`, `pad`), moving `node`s and clips (`spin`, `sway`, `slide`, `recoil`, `pulse`). Parts made inside `with kit.detail():` (bolts, plate frames, grilles) cost no triangles: they are only baked. |
+| `astera_pipe/finish.py` | Applies the modifiers, lays each surface by the metre (`tile` uv), joins one mesh per moving part, **bakes** the detail parts and the depth onto a second uv (`bake`, 512 px: relief in red/green, ambient occlusion in blue) and writes each face's tint, layer, metal, roughness, light and worn edge onto its corners (`_SURF`, `_MAT`). |
 | `astera_pipe/qc.py` | The gate: footprint (still parts inside, a moving barrel may reach), triangles per footprint (1/2/3/4 tiles: 1.5k/3.5k/7k/10k), the game's nodes and clips, seen-surface brightness ≥ 0.13, light ≤ 8 %, identity colour ≥ 6 %. |
+| `astera_pipe/surfaces.py`, `make_surfaces.py` | The shared texture array every building draws from (`apps/web/public/assets/v2base/surfaces/`). |
+| `astera_pipe/shading.py` | Blender's review material: the same sum as the game's shader (`apps/web/src/v2base/surfaceMaterial.ts`), bake included. |
+| `astera_pipe/reference.py` | Matches a model against its reference picture (`assets/source/reference/`, table `REFS`): the picture's camera from its pad corners, silhouette overlap (`picture` in the QC line), `review/<id>-match.png`. |
 | `astera_pipe/stage.py` | Review renders: beauty (key/fill/rim + Blender's CC0 studio HDRI), clay, wire, the game camera at phone scale (far 28 px a tile, near 64), silhouette. ACES 1.3, the game's tone curve. |
 | `assets/pipeline/recipes/<id>.py` | One building: a `build(kit)` function. The Command Center is the reference recipe. |
 | `assets/pipeline/build.py` | Builds, gates, renders the sheet, writes the game model. |
@@ -36,4 +39,4 @@ The first build of a building moves agy's old files into `<id>/_b2/`.
 
 - One tile is one metre; the origin is the footprint's centre on the ground; keep `MARGIN` (0.11) free at the edge.
 - Node names are the game's contract (`yaw`, `pitch` aimed; clip names `idle`, `work`, `fire`, `open`, `rise`, `trigger`).
-- The game draws a `palette.*` material as authored (`materialTone`): judge it in the Asset Lab, not in Blender.
+- The game draws a pipeline building with its shared surface material in a studio of hard light strips (`studioLight.ts`): metal shows what it mirrors, so judge it in the Asset Lab, not in Blender.

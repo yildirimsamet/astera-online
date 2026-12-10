@@ -48,9 +48,9 @@ class LookTest(unittest.TestCase):
 
     def test_metals_and_paints_answer_light_differently(self):
         alu, gun, graphite, ceramic = (look.MATERIALS[n] for n in ("alu", "gunmetal", "graphite", "ceramic"))
-        # Metal keeps a diffuse body (see look.MATERIALS): sheen without going black under the game's light.
-        self.assertGreater(alu.metallic, 0.5)
-        self.assertLess(alu.metallic, 0.8)
+        # Owner 2026-12-10 "parlak titanyum": the metal is real metal, lit by the game's studio (look.MATERIALS).
+        self.assertGreaterEqual(alu.metallic, 0.9)
+        self.assertGreaterEqual(gun.metallic, 0.8)
         self.assertLess(graphite.metallic, 0.4)
         self.assertLess(ceramic.metallic, 0.2)
         self.assertGreater(graphite.roughness - alu.roughness, 0.2)

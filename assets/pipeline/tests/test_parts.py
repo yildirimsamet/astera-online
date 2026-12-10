@@ -72,6 +72,14 @@ class PartsTest(unittest.TestCase):
         top = max(v.z for o in parts for v in self.world(o))
         self.assertAlmostEqual(top, 1.6, delta=0.06)
 
+    def test_a_faceted_dome_shows_flat_panels_between_its_ribs(self):
+        # Owner 2026-12-10 "agresif": flat glass panels each catch the light on their own; a smooth ball does not.
+        parts = self.k.ribbed_dome(1.2, 0.6, at=(0, 0, 0), ribs=8, hoops=1, crown=0.3, faceted=True)
+        glass = next(o for o in parts if o.data.materials[0].name == "glass")
+        self.assertFalse(any(p.use_smooth for p in glass.data.polygons))
+        sides = {round(math.degrees(math.atan2(v.co.y, v.co.x))) % 360 for v in glass.data.vertices if v.co.z < 0.01}
+        self.assertEqual(len(sides), 8)
+
     def test_a_gate_frames_a_recessed_door(self):
         parts = self.k.gate(0.6, 0.7, at=(0, 0, 0), facing=0.0)
         frame = [o for o in parts if "gate_frame" in o.name]

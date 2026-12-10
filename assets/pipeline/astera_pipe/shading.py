@@ -96,3 +96,60 @@ def review(name: str, m: look.Mat) -> bpy.types.Material:
         bsdf.inputs["Emission Color"].default_value = (*m.base, 1.0)
         bsdf.inputs["Emission Strength"].default_value = m.emission
     return mat
+
+
+def read_bake(mat: bpy.types.Material, image: bpy.types.Image) -> None:
+    """Teach a review material the building's bake (finish.py), the same sum the game does: relief from red and green
+    on the `bake` uv, laid over the surface's own relief; the base colour times the depth in blue."""
+    nt = mat.node_tree
+    if any(n.type == "TEX_IMAGE" and n.image == image for n in nt.nodes):
+        return
+    link = nt.links.new
+    bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+    uv = nt.nodes.new("ShaderNodeUVMap")
+    uv.uv_map = "bake"
+    tex = nt.nodes.new("ShaderNodeTexImage")
+    tex.image = image
+    tex.interpolation = "Linear"
+    link(uv.outputs["UV"], tex.inputs["Vector"])
+    rgb = nt.nodes.new("ShaderNodeSeparateColor")
+    link(tex.outputs["Color"], rgb.inputs["Color"])
+
+    def op(kind: str, operation: str, a, b=None):
+        n = nt.nodes.new(kind)
+        n.operation = operation
+        for i, v in enumerate((a, b)):
+            if v is None:
+                continue
+            if isinstance(v, (int, float)):
+                n.inputs[i].default_value = v
+            else:
+                link(v, n.inputs[i])
+        return n.outputs[0]
+
+    # Blue holds the depth, so the normal's z is rebuilt from red and green: z = √(1 − x² − y²), stored as (z + 1) / 2.
+    x = op("ShaderNodeMath", "SUBTRACT", op("ShaderNodeMath", "MULTIPLY", rgb.outputs["Red"], 2.0), 1.0)
+    y = op("ShaderNodeMath", "SUBTRACT", op("ShaderNodeMath", "MULTIPLY", rgb.outputs["Green"], 2.0), 1.0)
+    zz = op("ShaderNodeMath", "SUBTRACT", 1.0, op("ShaderNodeMath", "ADD", op("ShaderNodeMath", "MULTIPLY", x, x),
+                                                  op("ShaderNodeMath", "MULTIPLY", y, y)))
+    z = op("ShaderNodeMath", "MULTIPLY", op("ShaderNodeMath", "ADD", op("ShaderNodeMath", "SQRT",
+                                                                          op("ShaderNodeMath", "MAXIMUM", zz, 0.0)), 1.0), 0.5)
+    enc = nt.nodes.new("ShaderNodeCombineColor")
+    link(rgb.outputs["Red"], enc.inputs["Red"])
+    link(rgb.outputs["Green"], enc.inputs["Green"])
+    link(z, enc.inputs["Blue"])
+    nm = nt.nodes.new("ShaderNodeNormalMap")
+    nm.uv_map = "bake"
+    link(enc.outputs["Color"], nm.inputs["Color"])
+    # Two reliefs on one surface: add each one's tilt from the face's own normal.
+    tile = bsdf.inputs["Normal"].links[0].from_socket
+    geo = nt.nodes.new("ShaderNodeNewGeometry")
+    both = op("ShaderNodeVectorMath", "SUBTRACT", op("ShaderNodeVectorMath", "ADD", nm.outputs["Normal"], tile),
+              geo.outputs["Normal"])
+    link(op("ShaderNodeVectorMath", "NORMALIZE", both), bsdf.inputs["Normal"])
+    base = bsdf.inputs["Base Color"].links[0].from_socket
+    shade = nt.nodes.new("ShaderNodeVectorMath")
+    shade.operation = "SCALE"
+    link(base, shade.inputs[0])
+    link(rgb.outputs["Blue"], shade.inputs["Scale"])
+    link(shade.outputs[0], bsdf.inputs["Base Color"])

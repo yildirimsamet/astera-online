@@ -1,16 +1,16 @@
 """
-Turn a recipe's parts into the game model (owner 2026-12-10, the shared-surface pipeline):
+Turn a recipe's parts into the game model (owner 2026-12-10, the shared-surface pipeline and the bake):
 
 1. apply the bevels and weighted normals, mark each chamfer as an edge (the bevel's face weight ≤ 0);
-2. lay the surface on every face by the metre (`tile` UVs: planar per face, around the axis on round parts), so
-   plates and brushing keep their real size on every building;
-3. join everything one moving part carries into one mesh (one draw each);
-4. bake ambient occlusion into the corners, floored so a crevice never goes black;
-5. write what each face is made of onto its corners: `_SURF` (tint × ao, surface layer) and `_MAT` (metallic,
-   roughness, light, edge × wear). The game draws every building with one shared material from these. Two attributes,
-   not three: three.js 0.185 binds only the attributes a shader declares, and every byte rides on 29 models.
+2. lay each face's surface by the metre (`tile` UVs: planar per face, or round a cylinder's axis);
+3. join the parts into one mesh per moving node (the body, each pivot), so a building is a few draws;
+4. bake: a second uv (`bake`) lays every game mesh side by side on one texture, and the detail parts (Kit.detail)
+   plus the mesh itself are baked onto it: relief as a tangent-space normal in red and green, ambient occlusion,
+   floored so a crevice never goes black, in blue. The game reads it as the material's normal map (export.py);
+5. write what each face is made of onto its corners: `_SURF` (tint, surface layer) and `_MAT` (metallic,
+   roughness, light, edge × wear). The game draws every building with one shared material from these and its bake.
 
-The meshes keep their review materials (one per library key) for Blender's renders; export.py swaps in `surface`.
+The meshes keep their review materials (one per library key, reading the bake too) for Blender's renders.
 """
 from __future__ import annotations
 
@@ -18,13 +18,18 @@ import math
 from dataclasses import dataclass
 
 import bpy
+import numpy as np
 from mathutils import Matrix, Vector
 
-from . import look
+from . import look, shading
 from .parts import Kit
 
 AO_FLOOR = 0.45   # the deepest a crevice goes: recesses stay readable, never black
 AO_DISTANCE = 0.6 # metres the occlusion looks for neighbours (a tile is 1 m)
+AO_SAMPLES = 48
+CAGE = 0.05       # metres above the game mesh the bake looks down from: a detail part must stand within this
+PAD = 6           # texels each island bleeds into the gap around it, so mip levels never mix in the background
+ISLAND_GAP = 0.006
 LAYER = {s.name: i for i, s in enumerate(look.SURFACES)}
 METRES = {s.name: s.metres for s in look.SURFACES}
 
@@ -32,6 +37,8 @@ METRES = {s.name: s.metres for s in look.SURFACES}
 @dataclass
 class Done:
     meshes: list[bpy.types.Object]
+    bake: bpy.types.Image
+    laid: np.ndarray   # the bake's texels a mesh covers (row 0 at the bottom, as Blender stores them)
 
 
 def _apply_modifiers(obj: bpy.types.Object) -> None:
@@ -123,27 +130,110 @@ def _join(objs: list[bpy.types.Object], owner: bpy.types.Object, name: str) -> b
     return target
 
 
-def _bake_ao(meshes: list[bpy.types.Object]) -> None:
+def _select(objs: list[bpy.types.Object], active: bpy.types.Object) -> None:
+    for o in bpy.context.view_layer.objects:
+        o.select_set(False)
+    for o in objs:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = active
+
+
+def _bake_uv(meshes: list[bpy.types.Object]) -> None:
+    """The `bake` uv: every game mesh unfolded at one texel density and packed side by side into one square."""
+    for o in meshes:
+        o.data.uv_layers.active = o.data.uv_layers.new(name="bake")
+    _select(meshes, meshes[0])
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=0.0, area_weight=0.0, correct_aspect=True,
+                             scale_to_bounds=False)
+    bpy.ops.uv.select_all(action="SELECT")
+    bpy.ops.uv.pack_islands(rotate=True, margin=ISLAND_GAP)
+    bpy.ops.object.mode_set(mode="OBJECT")
+
+
+def _pixels(image: bpy.types.Image) -> np.ndarray:
+    a = np.empty(image.size[0] * image.size[1] * 4, np.float32)
+    image.pixels.foreach_get(a)
+    return a.reshape(image.size[1], image.size[0], 4)
+
+
+def _bleed(rgb: np.ndarray, laid: np.ndarray, steps: int) -> np.ndarray:
+    """Grow each island's texels outward `steps` texels into the empty gap (mean of the laid neighbours)."""
+    rgb, laid = rgb.copy(), laid.copy()
+    for _ in range(steps):
+        total = np.zeros_like(rgb)
+        count = np.zeros(laid.shape, np.float32)
+        for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)):
+            total += np.roll(rgb * laid[..., None], (dy, dx), (0, 1))
+            count += np.roll(laid.astype(np.float32), (dy, dx), (0, 1))
+        grow = (~laid) & (count > 0)
+        rgb[grow] = total[grow] / count[grow][:, None]
+        laid = laid | grow
+    return rgb
+
+
+def _bake(meshes: list[bpy.types.Object], details: list[bpy.types.Object], px: int) -> tuple[bpy.types.Image, np.ndarray]:
     scene = bpy.context.scene
     engine = scene.render.engine
     scene.render.engine = "CYCLES"
-    scene.cycles.samples = 96
     scene.cycles.device = "CPU"
     if scene.world is None:
         scene.world = bpy.data.worlds.new("bake")
     scene.world.light_settings.distance = AO_DISTANCE
-    scene.render.bake.target = "VERTEX_COLORS"
-    for obj in meshes:
-        attr = obj.data.color_attributes.get("ao") or obj.data.color_attributes.new("ao", "FLOAT_COLOR", "CORNER")
-        obj.data.color_attributes.active_color = attr
-        with bpy.context.temp_override(active_object=obj, object=obj, selected_objects=[obj], selected_editable_objects=[obj]):
-            bpy.ops.object.bake(type="AO")
+    bake = scene.render.bake
+    bake.target = "IMAGE_TEXTURES"
+    bake.margin = 0
+    bake.use_clear = False
+    bake.use_selected_to_active = True
+    bake.cage_extrusion = CAGE
+    bake.max_ray_distance = CAGE * 2
+    bake.normal_space = "TANGENT"
+    materials = {m for o in meshes for m in o.data.materials}
+    # The mesh itself is baked from a copy of it, so where no detail stands the relief reads flat.
+    copies = []
+    for o in meshes:
+        c = o.copy()
+        c.data = o.data.copy()
+        c.name = f"{o.name}.high"
+        bpy.context.scene.collection.objects.link(c)
+        copies.append(c)
+    shots = {}
+    for kind, samples in (("NORMAL", 1), ("AO", AO_SAMPLES)):
+        scene.cycles.samples = samples
+        image = bpy.data.images.new(f"bake.{kind.lower()}", px, px, alpha=True, float_buffer=True)
+        image.generated_color = (0, 0, 0, 0)
+        image.colorspace_settings.name = "Non-Color"
+        for m in materials:
+            node = m.node_tree.nodes.get("bake.target") or m.node_tree.nodes.new("ShaderNodeTexImage")
+            node.name = "bake.target"
+            node.image = image
+            m.node_tree.nodes.active = node
+        for o, c in zip(meshes, copies):
+            o.data.uv_layers.active = o.data.uv_layers["bake"]
+            _select([c, *details, o], o)
+            bpy.ops.object.bake(type=kind)
+        shots[kind] = _pixels(image)
+        bpy.data.images.remove(image)
+    for m in materials:
+        m.node_tree.nodes.remove(m.node_tree.nodes["bake.target"])
+    for c in copies:
+        bpy.data.objects.remove(c)
     scene.render.engine = engine
+    laid = shots["NORMAL"][..., 3] > 0.5
+    rgb = np.dstack([shots["NORMAL"][..., 0], shots["NORMAL"][..., 1],
+                     AO_FLOOR + (1 - AO_FLOOR) * shots["AO"][..., 0]])
+    rgb = _bleed(np.where(laid[..., None], rgb, 0.0), laid, PAD)
+    rgb[~laid & (rgb.sum(-1) == 0)] = (0.5, 0.5, 1.0)
+    out = bpy.data.images.new("bake", px, px, alpha=False)
+    out.colorspace_settings.name = "Non-Color"
+    out.pixels.foreach_set(np.dstack([rgb, np.ones(laid.shape, np.float32)]).ravel())
+    out.pack()
+    return out, laid
 
 
 def _corners(obj: bpy.types.Object, group: str) -> None:
     mesh = obj.data
-    ao = mesh.color_attributes["ao"]
     edge = mesh.attributes["_edge"]
     surf = mesh.attributes.new("_SURF", "FLOAT_COLOR", "CORNER")
     mat = mesh.attributes.new("_MAT", "FLOAT_COLOR", "CORNER")
@@ -151,15 +241,12 @@ def _corners(obj: bpy.types.Object, group: str) -> None:
         m = _spec(obj, p.material_index, group)
         wear = edge.data[p.index].value * m.wear
         for i in p.loop_indices:
-            # A light is not shaded by the crevices around it: it keeps its full tint.
-            depth = 1.0 if m.emission > 0 else AO_FLOOR + (1 - AO_FLOOR) * ao.data[i].color[0]
-            surf.data[i].color = (*(c * depth for c in m.base), float(LAYER[m.surface]))
+            surf.data[i].color = (*m.base, float(LAYER[m.surface]))
             mat.data[i].color = (m.metallic, m.roughness, m.emission, wear)
-    mesh.color_attributes.remove(ao)
     mesh.attributes.remove(mesh.attributes["_edge"])
 
 
-def finish(kit: Kit) -> Done:
+def finish(kit: Kit, bake_px: int = 512) -> Done:
     meshes = [o for o in kit.root_objects() if o.type == "MESH"]
     groups: dict[str, tuple[bpy.types.Object, list[bpy.types.Object]]] = {}
     for o in meshes:
@@ -170,7 +257,14 @@ def finish(kit: Kit) -> Done:
         groups.setdefault(owner.name, (owner, []))[1].append(o)
     joined = [_join(objs, owner, f"{owner.name}.mesh" if owner is not kit.root else f"{kit.building}.body")
               for owner, objs in groups.values()]
-    _bake_ao(joined)
+    details = kit.detail_objects()
+    _bake_uv(joined)
+    image, laid = _bake(joined, details, bake_px)
     for o in joined:
+        o.data.uv_layers.active = o.data.uv_layers["tile"]
         _corners(o, kit.group)
-    return Done(joined)
+    for m in {m for o in joined for m in o.data.materials}:
+        shading.read_bake(m, image)
+    kit.details.hide_render = True
+    kit.details.hide_viewport = True
+    return Done(joined, image, laid)

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { injectSurface, isSurface, layerData, readSurfaceMeta, SURF_UV_SPAN } from '../src/v2base/surfaceMaterial.js';
+import { injectSurface, isSurface, layerData, readSurfaceMeta, surfaceMaterial, SURF_UV_SPAN } from '../src/v2base/surfaceMaterial.js';
 
 /**
  * Owner 2026-12-10, the shared-surface pipeline: every new building model carries what each face is made of on its
@@ -51,5 +51,29 @@ describe('the shared surface material', () => {
     expect(shader.uniforms.surfDetail?.value).toBe(detail);
     expect(shader.uniforms.surfNormal?.value).toBe(normal);
     expect(shader.uniforms.surfShade?.value).toEqual(new THREE.Vector4(0.55, 0.6, 0.25, 0.15));
+    expect(shader.vertexShader).toMatch(/#ifdef SURF_BAKE\s+attribute vec2 uv1;/);
+    expect(shader.uniforms.surfBake).toBeUndefined();
+  });
+
+  it("reads a building's own bake (relief in red/green, depth in blue, on the second uv) where it has one", () => {
+    const uniforms: Record<string, THREE.IUniform> = {};
+    const shader = { vertexShader: THREE.ShaderLib.standard.vertexShader, fragmentShader: THREE.ShaderLib.standard.fragmentShader, uniforms };
+    const detail = new THREE.DataArrayTexture(new Uint8Array(8), 2, 2, 2);
+    const normal = new THREE.DataArrayTexture(new Uint8Array(16), 2, 2, 2);
+    const bake = new THREE.Texture();
+    injectSurface(shader, detail, normal, META.shade, bake);
+    expect(shader.vertexShader).toContain('vBake = uv1;');
+    expect(shader.fragmentShader).toContain('texture2D( surfBake, vBake )');
+    expect(uniforms.surfBake?.value).toBe(bake);
+  });
+
+  it('a baked building gets its own program; an unbaked one shares the plain one', () => {
+    const detail = new THREE.DataArrayTexture(new Uint8Array(8), 2, 2, 2);
+    const normal = new THREE.DataArrayTexture(new Uint8Array(16), 2, 2, 2);
+    const plain = surfaceMaterial(detail, normal, META, null, 1);
+    const baked = surfaceMaterial(detail, normal, META, null, 1, new THREE.Texture());
+    expect(plain.defines?.SURF_BAKE).toBeUndefined();
+    expect(baked.defines).toMatchObject({ SURF_BAKE: '' });
+    expect(baked.customProgramCacheKey()).not.toBe(plain.customProgramCacheKey());
   });
 });

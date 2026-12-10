@@ -62,7 +62,11 @@ attribute vec4 _surf;
 attribute vec4 _mat;
 varying vec4 vSurf;
 varying vec4 vMat;
-varying vec2 vTile;`;
+varying vec2 vTile;
+#ifdef SURF_BAKE
+attribute vec2 uv1;
+varying vec2 vBake;
+#endif`;
 
 const FRAGMENT_PARS = /* glsl */ `
 uniform sampler2DArray surfDetail;
@@ -71,7 +75,12 @@ uniform vec4 surfShade; // edgeLight, edgeMix, roughDetail, roughEdge
 varying vec4 vSurf;
 varying vec4 vMat;
 varying vec2 vTile;
-// The surface's relief on a face without stored tangents: the frame from the screen-space change of position and uv.
+#ifdef SURF_BAKE
+uniform sampler2D surfBake;
+varying vec2 vBake;
+#endif
+// A relief on a face without stored tangents: the frame from the screen-space change of position and uv. glTF stores
+// uv with v flipped from Blender's, where the reliefs were made, so green turns over (three's GLTFLoader does the same).
 vec3 surfPerturb( vec3 n, vec3 eye, vec2 st, vec3 relief ) {
   vec3 q0 = dFdx( eye ); vec3 q1 = dFdy( eye );
   vec2 st0 = dFdx( st ); vec2 st1 = dFdy( st );
@@ -80,14 +89,21 @@ vec3 surfPerturb( vec3 n, vec3 eye, vec2 st, vec3 relief ) {
   vec3 B = q1perp * st0.y + q0perp * st1.y;
   float det = max( dot( T, T ), dot( B, B ) );
   float scale = det == 0.0 ? 0.0 : inversesqrt( det );
-  return normalize( T * ( relief.x * scale ) + B * ( relief.y * scale ) + n * relief.z );
+  return normalize( T * ( relief.x * scale ) - B * ( relief.y * scale ) + n * relief.z );
 }`;
 
 const ALBEDO = /* glsl */ `
 float surfLayer = floor( vSurf.w + 0.5 );
 float surfD2 = texture( surfDetail, vec3( vTile, surfLayer ) ).r * 2.0;
 float surfWorn = vMat.w;
-diffuseColor.rgb = mix( vSurf.rgb * surfD2, vec3( surfShade.x ), surfWorn * surfShade.y );`;
+#ifdef SURF_BAKE
+vec3 surfBaked = texture2D( surfBake, vBake ).rgb;
+#endif
+diffuseColor.rgb = mix( vSurf.rgb * surfD2, vec3( surfShade.x ), surfWorn * surfShade.y );
+#ifdef SURF_BAKE
+// The bake's blue is the building's depth: crevices and the feet of walls darker, never black.
+if ( vMat.z <= 0.0 ) diffuseColor.rgb *= surfBaked.b;
+#endif`;
 
 const ROUGHNESS = /* glsl */ `
 float roughnessFactor = clamp( vMat.y + ( 1.0 - surfD2 ) * surfShade.z - surfWorn * surfShade.w, 0.04, 1.0 );`;
@@ -97,6 +113,11 @@ float metalnessFactor = vMat.x;`;
 
 const NORMAL = /* glsl */ `
 vec2 surfXY = texture( surfNormal, vec3( vTile, surfLayer ) ).rg * 2.0 - 1.0;
+#ifdef SURF_BAKE
+// The building's own relief first (bolts, plate edges, grilles from its detail parts), then the surface's on top.
+vec2 bakeXY = surfBaked.rg * 2.0 - 1.0;
+normal = surfPerturb( normal, - vViewPosition, vBake, vec3( bakeXY, sqrt( max( 0.0, 1.0 - dot( bakeXY, bakeXY ) ) ) ) );
+#endif
 normal = surfPerturb( normal, - vViewPosition, vTile, vec3( surfXY, sqrt( max( 0.0, 1.0 - dot( surfXY, surfXY ) ) ) ) );`;
 
 const EMISSIVE = /* glsl */ `
@@ -114,13 +135,15 @@ function swap(source: string, chunk: string, by: string): string {
   return source.replace(include, by);
 }
 
-/** Teaches three's standard material to read a face from its corners and the shared arrays. */
-export function injectSurface(shader: Shader, detail: THREE.DataArrayTexture, normal: THREE.DataArrayTexture, shade: SurfaceShade): void {
+/** Teaches three's standard material to read a face from its corners, the shared arrays and the building's bake. */
+export function injectSurface(shader: Shader, detail: THREE.DataArrayTexture, normal: THREE.DataArrayTexture, shade: SurfaceShade,
+  bake: THREE.Texture | null = null): void {
+  if (bake) shader.uniforms.surfBake = { value: bake };
   shader.uniforms.surfDetail = { value: detail };
   shader.uniforms.surfNormal = { value: normal };
   shader.uniforms.surfShade = { value: new THREE.Vector4(shade.edgeLight, shade.edgeMix, shade.roughDetail, shade.roughEdge) };
   let v = swap(shader.vertexShader, 'common', `#include <common>${VERTEX_PARS}`);
-  v = swap(v, 'uv_vertex', `#include <uv_vertex>\nvSurf = vec4( _surf.rgb * _surf.rgb, floor( _surf.a * 255.0 + 0.5 ) );\nvMat = _mat;\nvTile = uv * ${String(SURF_UV_SPAN)}.0;`);
+  v = swap(v, 'uv_vertex', `#include <uv_vertex>\nvSurf = vec4( _surf.rgb * _surf.rgb, floor( _surf.a * 255.0 + 0.5 ) );\nvMat = _mat;\nvTile = uv * ${String(SURF_UV_SPAN)}.0;\n#ifdef SURF_BAKE\nvBake = uv1;\n#endif`);
   shader.vertexShader = v;
   let f = swap(shader.fragmentShader, 'common', `#include <common>${FRAGMENT_PARS}`);
   f = swap(f, 'map_fragment', ALBEDO);
@@ -131,11 +154,15 @@ export function injectSurface(shader: Shader, detail: THREE.DataArrayTexture, no
   shader.fragmentShader = f;
 }
 
-/** The one material every pipeline building draws with. */
+/**
+ * The material the pipeline buildings draw with: one program for all of them, a second for those with a bake (each
+ * baked building its own material over that program, differing only in its bake texture).
+ */
 export function surfaceMaterial(detail: THREE.DataArrayTexture, normal: THREE.DataArrayTexture, meta: SurfaceMeta,
-  env: THREE.Texture | null, reflection: number): THREE.MeshStandardMaterial {
+  env: THREE.Texture | null, reflection: number, bake: THREE.Texture | null = null): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ name: SURFACE, envMap: env, envMapIntensity: reflection });
-  m.onBeforeCompile = (shader) => { injectSurface(shader, detail, normal, meta.shade); };
-  m.customProgramCacheKey = () => SURFACE;
+  if (bake) m.defines = { SURF_BAKE: '' };
+  m.onBeforeCompile = (shader) => { injectSurface(shader, detail, normal, meta.shade, bake); };
+  m.customProgramCacheKey = () => (bake ? `${SURFACE}+bake` : SURFACE);
   return m;
 }

@@ -9,6 +9,7 @@ import { BuildingRig } from './buildingRig.js';
 import type { Motion } from './machines.js';
 import type { SpriteLive } from './SpriteLayer.js';
 import { outward } from './spriteModel.js';
+import { studioLight } from './studioLight.js';
 import { arrayTexture, isSurface, readSurfaceMeta, SURFACE_URL, surfaceMaterial } from './surfaceMaterial.js';
 import { meshopt } from './useKitMesh.js';
 
@@ -38,10 +39,14 @@ export const REFLECTION = 0.4;
 const PAINT = 0.85;
 /** The neon lines this much stronger than modelled, so 1–2 cm strips read in daylight. */
 const NEON = 3;
-const surfaces = new WeakMap<THREE.WebGLRenderer, THREE.MeshStandardMaterial>();
+type SurfaceFor = (bake: THREE.Texture | null) => THREE.MeshStandardMaterial;
+const surfaces = new WeakMap<THREE.WebGLRenderer, SurfaceFor>();
 
-/** The one material every pipeline building shares (surfaceMaterial.ts), made once a renderer; suspends to load. */
-function useSurface(gl: THREE.WebGLRenderer): THREE.MeshStandardMaterial {
+/**
+ * The pipeline buildings' material (surfaceMaterial.ts), made once a renderer; suspends to load. One shared material
+ * without a bake; a baked building (its glb's normal texture is its bake) gets its own, kept while its texture lives.
+ */
+function useSurface(gl: THREE.WebGLRenderer): SurfaceFor {
   const [detail, normal] = useLoader(THREE.ImageLoader, [`${SURFACE_URL}detail.webp`, `${SURFACE_URL}normal.webp`]);
   const raw = useLoader(THREE.FileLoader, `${SURFACE_URL}surfaces.json`);
   const known = surfaces.get(gl);
@@ -49,7 +54,17 @@ function useSurface(gl: THREE.WebGLRenderer): THREE.MeshStandardMaterial {
   if (!detail || !normal || typeof raw !== 'string') throw new Error('surfaces: missing');
   const parsed: unknown = JSON.parse(raw);
   const meta = readSurfaceMeta(parsed);
-  const made = surfaceMaterial(arrayTexture(detail, meta, 1), arrayTexture(normal, meta, 2), meta, roomLight(gl), REFLECTION);
+  const arrays = [arrayTexture(detail, meta, 1), arrayTexture(normal, meta, 2)] as const;
+  const plain = surfaceMaterial(arrays[0], arrays[1], meta, studioLight(gl), 1);
+  const baked = new WeakMap<THREE.Texture, THREE.MeshStandardMaterial>();
+  const made: SurfaceFor = (bake) => {
+    if (!bake) return plain;
+    const known = baked.get(bake);
+    if (known) return known;
+    const m = surfaceMaterial(arrays[0], arrays[1], meta, studioLight(gl), 1, bake);
+    baked.set(bake, m);
+    return m;
+  };
   surfaces.set(gl, made);
   return made;
 }
@@ -102,7 +117,7 @@ function TypeModels({ type, items, live, selectedId = null, lifted = false, moti
     const rig = new BuildingRig(gltf.scene.clone(true), gltf.animations);
     const materials = new Map<THREE.Material, THREE.Material>();
     const adapt = (source: THREE.Material): THREE.Material => {
-      if (isSurface(source.name)) return surface;
+      if (isSurface(source.name)) return surface(source instanceof THREE.MeshStandardMaterial ? source.normalMap : null);
       const known = materials.get(source);
       if (known) return known;
       const m = source.clone();

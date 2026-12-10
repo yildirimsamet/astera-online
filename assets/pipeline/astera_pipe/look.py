@@ -104,22 +104,23 @@ class Group:
 
 
 # The shared library: every building draws from these, so the base reads as one set.
-# Metal is never fully metallic: a fully metallic surface has no diffuse light and shows only what it mirrors, and
-# under a phone game's sky and sun that reads near black (the pilot's first render, 2026-12-09; the surface tests at
-# game scale, 2026-12-10). Lights take their glow as their colour: what they give is tint × emission.
+# Titanium and gunmetal (owner 2026-12-10 "parlak titanium, agresif"): real metal, nearly fully metallic. Metal shows
+# what it mirrors, so it is lit by the game's studio (apps/web/src/v2base/studioLight.ts: dark room, hard light strips),
+# which gives it bright streaks and dark sides. (Half-metallic 0.55, the first try, read as grey plastic.) Lights take
+# their glow as their colour: what they give is tint × emission.
 MATERIALS: dict[str, Mat] = {
-    "alu": Mat(srgb("#c9ccd1"), 0.55, 0.32, 0.0, "brushed", 1.0),      # brushed aluminium, the main body
-    "plate": Mat(srgb("#c3c7cc"), 0.55, 0.36, 0.0, "plates", 1.0),     # riveted aluminium armour
-    "rivet": Mat(srgb("#b9bec4"), 0.55, 0.38, 0.0, "rivets", 1.0),     # plates with rivet rows
-    "steel": Mat(srgb("#b4b9c0"), 0.7, 0.28, 0.0, "worn", 0.6),        # silver steel: rails, barrels, rods
-    "gunmetal": Mat(srgb("#5c636d"), 0.5, 0.44, 0.0, "cast", 1.0),     # dark secondary structure
-    "panel": Mat(srgb("#4d535c"), 0.45, 0.48, 0.0, "panels", 0.8),     # dark panelled walls
-    "tread": Mat(srgb("#8d939b"), 0.6, 0.45, 0.0, "tread", 0.5),       # decks and steps
-    "grate": Mat(srgb("#6b717a"), 0.5, 0.5, 0.0, "grate", 0.3),        # vents, walkways
+    "alu": Mat(srgb("#c3c8cf"), 0.95, 0.26, 0.0, "brushed", 1.0),      # brushed aluminium, the main body
+    "plate": Mat(srgb("#b2b8c0"), 0.92, 0.32, 0.0, "plates", 1.0),     # riveted aluminium armour
+    "rivet": Mat(srgb("#bcc1c8"), 0.9, 0.32, 0.0, "rivets", 1.0),     # plates with rivet rows
+    "steel": Mat(srgb("#b8bdc4"), 0.95, 0.2, 0.0, "worn", 0.6),        # silver steel: rails, barrels, rods
+    "gunmetal": Mat(srgb("#5c636d"), 0.85, 0.32, 0.0, "cast", 1.0),     # dark secondary structure
+    "panel": Mat(srgb("#4d535c"), 0.8, 0.4, 0.0, "panels", 0.8),     # dark panelled walls
+    "tread": Mat(srgb("#8d939b"), 0.85, 0.4, 0.0, "tread", 0.5),       # decks and steps
+    "grate": Mat(srgb("#6b717a"), 0.8, 0.45, 0.0, "grate", 0.3),        # vents, walkways
     "graphite": Mat(srgb("#4a4d52"), 0.15, 0.74, 0.0, "cast", 0.3),    # matte composite
     "ceramic": Mat(srgb("#d8d8d2"), 0.0, 0.55, 0.0, "paint", 0.6),     # heat tiles, white panels
     "recess": Mat(srgb("#3a3d43"), 0.3, 0.82, 0.0, "cast", 0.0),       # vents, gaps, holes
-    "glass": Mat(srgb("#1c3e56"), 0.0, 0.1, 0.5, "flat", 0.0),      # reflects; a faint inner light, not a lamp
+    "glass": Mat(srgb("#1c3e56"), 0.0, 0.04, 0.3, "flat", 0.0),      # reflects; a faint inner light, not a lamp
     "hazard": Mat(srgb("#e3b021"), 0.2, 0.5, 0.0, "hazard", 0.6),      # painted warning stripes
     "cyan": Mat(srgb("#45d6ff"), 0.0, 0.3, 3.0, "flat"),
     "amber": Mat(srgb("#ffa21f"), 0.0, 0.3, 3.0, "flat"),
@@ -155,9 +156,9 @@ def material(key: str, group: str) -> Mat:
     """A library material, the group ones in this group's colours."""
     g = GROUPS[group]
     if key == "paint":
-        return Mat(g.paint, 0.3, 0.42, 0.0, "paint", 1.0)
+        return Mat(g.paint, 0.55, 0.3, 0.0, "paint", 1.0)
     if key == "paint_plate":
-        return Mat(g.paint, 0.3, 0.42, 0.0, "plates", 1.0)
+        return Mat(g.paint, 0.55, 0.3, 0.0, "plates", 1.0)
     if key == "paint_dark":
         return Mat(tuple(c * 0.45 for c in g.paint), 0.4, 0.48, 0.0, "paint", 0.8)  # type: ignore[arg-type]
     if key == "accent":

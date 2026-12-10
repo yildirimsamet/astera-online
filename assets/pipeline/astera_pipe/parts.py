@@ -8,7 +8,8 @@ Positions: `at` is where a part stands, (x, y, z) of the middle of its base (a c
 from __future__ import annotations
 
 import math
-from typing import Iterable, Sequence
+from contextlib import contextmanager
+from typing import Iterable, Iterator, Sequence
 
 import bmesh
 import bpy
@@ -33,10 +34,27 @@ class Kit:
         self.collection.objects.link(self.root)
         self.moving: set[str] = set()
         self._count = 0
+        # Detail parts (bolts, plate edges, grilles) live apart: only the bake sees them (finish.py).
+        self.details = bpy.data.collections.new(f"{building}.detail")
+        bpy.context.scene.collection.children.link(self.details)
+        self._detailing = False
 
     # ---- bookkeeping -------------------------------------------------------------------------------------------
     def root_objects(self) -> list[bpy.types.Object]:
+        """What the game draws: every part but the details."""
         return list(self.collection.objects)
+
+    def detail_objects(self) -> list[bpy.types.Object]:
+        return list(self.details.objects)
+
+    @contextmanager
+    def detail(self) -> Iterator[None]:
+        """Parts made inside are relief only: baked onto the game's mesh as light and shade, never drawn themselves."""
+        self._detailing = True
+        try:
+            yield
+        finally:
+            self._detailing = False
 
     def mat(self, key: str) -> bpy.types.Material:
         """The review material of a library key (shading.py): the game draws the same numbers with its own shader."""
@@ -57,7 +75,7 @@ class Kit:
             p.use_smooth = True
         mesh.materials.append(self.mat(mat))
         obj = bpy.data.objects.new(mesh.name, mesh)
-        self.collection.objects.link(obj)
+        (self.details if self._detailing else self.collection).objects.link(obj)
         obj.parent = parent or self.root
         obj.location = Vector(at)
         obj.rotation_euler.z = rot
@@ -212,14 +230,19 @@ class Kit:
         return self._object("prism", bm, mat, at, parent, min(bevel, gap * 0.45) if gap else bevel)
 
     def dome(self, r: float, h: float, at: Vec3 = (0, 0, 0), mat: str = "alu", sides: int = 16, rings: int = 6,
-             parent=None, bevel: float = 0.0) -> bpy.types.Object:
+             parent=None, bevel: float = 0.0, flat: bool = False) -> bpy.types.Object:
+        """A half-ellipsoid; `flat` shows its facets (flat panels) instead of a smooth shell."""
         bm = bmesh.new()
         bmesh.ops.create_uvsphere(bm, u_segments=sides, v_segments=rings * 2, radius=1.0)
         bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.z < -1e-4], context="VERTS")
         rim = [e for e in bm.edges if e.is_boundary]
         bmesh.ops.holes_fill(bm, edges=rim)
         bmesh.ops.scale(bm, vec=Vector((r, r, h)), verts=bm.verts)
-        return self._object("dome", bm, mat, at, parent, bevel, uv="cyl:Z")
+        obj = self._object("dome", bm, mat, at, parent, bevel, uv="cyl:Z")
+        if flat:
+            for p in obj.data.polygons:
+                p.use_smooth = False
+        return obj
 
     def wedge(self, size: Vec3, at: Vec3 = (0, 0, 0), mat: str = "paint", slope: float = 0.4, bevel: float = 0.03,
               parent=None, rot: float = 0.0) -> bpy.types.Object:
@@ -273,10 +296,12 @@ class Kit:
 
     def ribbed_dome(self, r: float, h: float, at: Vec3 = (0, 0, 0), ribs: int = 12, hoops: int = 1, crown: float = 0.25,
                     mat: str = "alu", glass: str = "glass", rib_w: float = 0.07, rib_t: float = 0.05,
-                    parent=None) -> list:
+                    parent=None, faceted: bool = False) -> list:
         """A glass dome held by `ribs` meridian ribs and `hoops` latitude rings, the ribs meeting at a `crown` ring."""
         x, y, z = at
-        parts = [self.dome(r, h, at=at, mat=glass, sides=max(16, ribs * 2), rings=6, parent=parent)]
+        # Faceted: one flat glass panel per rib bay and band, so each catches the light on its own.
+        parts = [self.dome(r, h, at=at, mat=glass, sides=ribs if faceted else max(16, ribs * 2),
+                           rings=hoops + 2 if faceted else 6, parent=parent, flat=faceted)]
         phi_end = math.acos(min(1.0, crown / r))
         for i in range(ribs):
             parts.append(self._rib(r, h, phi_end, rib_w, rib_t, at, mat, 2 * math.pi * i / ribs, parent))

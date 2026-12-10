@@ -57,6 +57,14 @@ class QcTest(unittest.TestCase):
         fails = qc.gate(qc.audit(self.k), self.spec())
         self.assertTrue(any("emissive" in f for f in fails), fails)
 
+    def test_detail_parts_cost_no_triangles(self):
+        # They only feed the bake (finish.py): the game never draws them.
+        self.k.box((1, 1, 1), at=(0, 0, 0), mat="alu")
+        before = qc.audit(self.k)["tris"]
+        with self.k.detail():
+            self.k.box((0.5, 0.5, 0.05), at=(0, 0, 1), mat="steel")
+        self.assertEqual(qc.audit(self.k)["tris"], before)
+
     def test_glass_is_a_window_not_a_light(self):
         # Owner 2026-12-10 (the dome reference): glass reflects with a faint inner light; only lights count as glow.
         self.k.box((2, 2, 1.5), at=(0, 0, 0), mat="glass")

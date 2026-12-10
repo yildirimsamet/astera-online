@@ -23,18 +23,21 @@ from .parts import Kit
 HERE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 PICTURES = os.path.join(HERE, "assets", "source", "reference")
 
-# building → (picture, its place counted from the left). Buildings without a picture take their group's style.
-REFS: dict[str, tuple[str, int]] = {
-    "command_center": ("ref-core.png", 0), "builder_dock": ("ref-core.png", 1), "clan_hangar": ("ref-core.png", 2),
-    "alloy_refinery": ("ref-alloy.png", 0), "alloy_storage": ("ref-alloy.png", 1), "mining_dock": ("ref-alloy.png", 2),
-    "crystal_extractor": ("ref-crystal.png", 0), "crystal_storage": ("ref-crystal.png", 1),
-    "deuterium_drill": ("ref-deuterium.png", 0), "deuterium_storage": ("ref-deuterium.png", 1),
-    "bastion": ("ref-defence.png", 0), "mortar": ("ref-defence.png", 1), "harpoon": ("ref-defence.png", 2),
-    "research_lab": ("ref-tech.png", 0), "radar_station": ("ref-tech.png", 1), "weapons_workshop": ("ref-tech.png", 2),
-    "shipyard": ("ref-army.png", 0), "fleet_hangar": ("ref-army.png", 1), "launch_pad": ("ref-army.png", 2),
-    "plasma_mine": ("ref-traps.png", 0), "pulse_spring": ("ref-traps.png", 1), "emp_trap": ("ref-traps.png", 2),
+# building → (picture, its place counted from the left, the panel it is read in: x0, y0, x1, y1 or the whole picture).
+# Buildings without a picture take their group's style. The Command Center has its own modeling sheet (owner
+# 2026-12-10): main view in the framed left panel, top/front/side views and close-ups beside it.
+Box = tuple[int, int, int, int] | None
+REFS: dict[str, tuple[str, int, Box]] = {
+    "command_center": ("ref-core-sheet.jpg", 0, (40, 40, 1330, 1490)), "builder_dock": ("ref-core.png", 1, None), "clan_hangar": ("ref-core.png", 2, None),
+    "alloy_refinery": ("ref-alloy.png", 0, None), "alloy_storage": ("ref-alloy.png", 1, None), "mining_dock": ("ref-alloy.png", 2, None),
+    "crystal_extractor": ("ref-crystal.png", 0, None), "crystal_storage": ("ref-crystal.png", 1, None),
+    "deuterium_drill": ("ref-deuterium.png", 0, None), "deuterium_storage": ("ref-deuterium.png", 1, None),
+    "bastion": ("ref-defence.png", 0, None), "mortar": ("ref-defence.png", 1, None), "harpoon": ("ref-defence.png", 2, None),
+    "research_lab": ("ref-tech.png", 0, None), "radar_station": ("ref-tech.png", 1, None), "weapons_workshop": ("ref-tech.png", 2, None),
+    "shipyard": ("ref-army.png", 0, None), "fleet_hangar": ("ref-army.png", 1, None), "launch_pad": ("ref-army.png", 2, None),
+    "plasma_mine": ("ref-traps.png", 0, None), "pulse_spring": ("ref-traps.png", 1, None), "emp_trap": ("ref-traps.png", 2, None),
 }
-BACKGROUND = 194.0  # the pictures' flat grey
+BACKGROUND = 194.0  # the grey the model is shown on beside its picture
 
 
 @dataclass(frozen=True)
@@ -64,11 +67,17 @@ def read_rgb(path: str) -> np.ndarray:
     return px.reshape(h, w, 4)[::-1, :, :3] * 255.0
 
 
+def ground(rgb: np.ndarray) -> float:
+    """The picture's flat grey: the middle of its border's greys."""
+    grey = rgb.mean(2)
+    return float(np.median(np.concatenate([grey[0], grey[-1], grey[:, 0], grey[:, -1]])))
+
+
 def object_mask(rgb: np.ndarray) -> np.ndarray:
     """Everything that is not the flat grey ground: darker or lighter by more than a shadow, or coloured."""
     grey = rgb.mean(2)
     colour = rgb.max(2) - rgb.min(2)
-    raw = (np.abs(grey - BACKGROUND) > 22) | (colour > 18)
+    raw = (np.abs(grey - ground(rgb)) > 22) | (colour > 18)
     # A 3 × 3 majority clears speckle at the soft shadow's edge.
     pad = np.pad(raw, 1)
     votes = sum(pad[1 + dy:pad.shape[0] - 1 + dy, 1 + dx:pad.shape[1] - 1 + dx].astype(np.int8)
@@ -220,8 +229,10 @@ def match(kit: Kit, tiles: int, out_dir: str) -> Match | None:
     blue: model only). None when the building has no picture."""
     if kit.building not in REFS:
         return None
-    name, place = REFS[kit.building]
+    name, place, box = REFS[kit.building]
     rgb = read_rgb(os.path.join(PICTURES, name))
+    if box is not None:
+        rgb = rgb[box[1]:box[3], box[0]:box[2]]
     shape = blobs(object_mask(rgb))[place]
     ys, xs = np.nonzero(shape)
     margin = int(0.08 * max(np.ptp(xs), np.ptp(ys)))

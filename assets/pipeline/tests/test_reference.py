@@ -37,6 +37,24 @@ class ReferenceTest(unittest.TestCase):
         self.assertFalse(first[50, 150])
         self.assertTrue(second[50, 150])
 
+    def test_the_ground_grey_is_read_from_the_pictures_border(self):
+        # Pictures differ in their flat grey (the modeling sheet is lighter than the group pictures).
+        rgb = grey_with([(60, 20, 140, 80)])
+        rgb[rgb == 194.0] = 218.0
+        found = reference.blobs(reference.object_mask(rgb), min_area=100)
+        self.assertEqual(len(found), 1)
+        self.assertTrue(found[0][25, 100])
+        self.assertFalse(found[0][10, 100])
+
+    def test_a_sheet_is_read_inside_its_main_panel(self):
+        # The Command Center's modeling sheet (owner 2026-12-10): the main view sits inside a framed panel.
+        name, place, box = reference.REFS["command_center"]
+        self.assertEqual(name, "ref-core-sheet.jpg")
+        self.assertIsNotNone(box)
+        x0, y0, x1, y1 = box
+        self.assertLess(x1, 1400)
+        self.assertGreater(y1 - y0, 1000)
+
     def test_overlap_score(self):
         a = np.zeros((10, 10), bool)
         a[2:6, 2:6] = True
