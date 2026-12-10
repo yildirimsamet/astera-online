@@ -31,7 +31,7 @@ The image will be turned into a 3D model, so:
 | clan_hangar | Clan Support Hangar, 3x3: a reinforced hangar with large doors and a tall flag mast | cobalt blue #2d4f86 |
 | energy_wall | Energy Wall, 1x1: one straight armoured wall block with an energy emitter on top, flat ends so blocks join in a row | cobalt blue #2d4f86 |
 | alloy_refinery | Alloy Refinery, 3x3: an industrial smelter with a furnace, short chimney stacks and a glowing molten core seen through a slot | burnt orange #c4621f |
-| alloy_storage | Alloy Storage, 3x3: an armoured vault with stacked metal ingots behind heavy frames | burnt orange #c4621f |
+| alloy_storage | Alloy Storage, 3x3: an armoured vault with an open top where stacked glowing orange alloy ingots show, tall corner pillars of bright polished titanium, stepped heights (not a plain cube) | burnt orange #c4621f |
 | mining_dock | Mining Dock, 3x3: a landing dock for a small mining ship, with a crane arm and ore hoppers | burnt orange #c4621f |
 | crystal_extractor | Crystal Extractor, 3x3: a drilling rig with a drill head sunk into a cluster of glowing ice-blue crystals | ice blue #5fb4e0 |
 | crystal_storage | Crystal Storage, 3x3: an armoured containment silo with narrow windows showing stored glowing ice-blue crystals | ice blue #5fb4e0 |
