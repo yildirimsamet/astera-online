@@ -8,6 +8,7 @@ const Gltf = z.object({
   materials: z.array(z.object({
     name: z.string(),
     normalTexture: Texture.optional(),
+    extras: z.object({ melt: z.boolean().optional() }).optional(),
     emissiveTexture: Texture.optional(),
     pbrMetallicRoughness: z.object({ baseColorTexture: Texture.optional(), metallicRoughnessTexture: Texture.optional() }).optional(),
   })),
@@ -65,5 +66,12 @@ describe('a shipped image-to-3D building', () => {
     const parent = nodes.find((n) => n.children?.includes(yaw));
     expect(parent).toBeDefined();
     expect(nodes[yaw]?.rotation ?? [0, 0, 0, 1]).toEqual([0, 0, 0, 1]);
+  });
+
+  // Owner 2026-12-10, "alaşım rafineriye lav akma": its melt glows from an emissive map, marked for the flowing glow.
+  it('the Alloy Refinery carries its molten alloy', () => {
+    const [m] = gltfOf(resolve('public/assets/v2base/buildings/alloy_refinery.glb')).materials;
+    expect(m?.emissiveTexture).toBeDefined();
+    expect(m?.extras?.melt).toBe(true);
   });
 });

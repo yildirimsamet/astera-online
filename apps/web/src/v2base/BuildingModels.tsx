@@ -73,6 +73,18 @@ function useSurface(gl: THREE.WebGLRenderer): SurfaceFor {
 }
 const LIFT = 0.45;
 const TONE = { still: 1, chosen: 1.22, lifted: 1.12, ruin: 0.32 } as const;
+/**
+ * MOLTEN ALLOY (owner 2026-12-10, "alaşım rafineriye lav akma"). VFX brief: the refinery's furnace and crucible hold
+ * molten alloy whose heat churns, brighter veins crawling slowly over the melt; no library asset fits (the library
+ * has no molten texture), so it is the model's own melt texels (its emissive map, `melt` in assets/pipeline/takes.py)
+ * with two slow crossing waves of brightness in their uv; it tells the player this is where ore becomes alloy.
+ */
+const MELT = /* glsl */`
+#ifdef MELT
+  vec2 q = vEmissiveMapUv * 160.0;
+  float vein = sin(q.x + uMelt * 1.3 + 2.0 * sin(q.y * 0.7 - uMelt * 0.9)) * 0.5 + 0.5;
+  totalEmissiveRadiance *= 0.55 + 0.8 * vein * vein;
+#endif`;
 /** A ruin: crushed to this much of its height, sunk a little. */
 const RUIN = { squash: 0.32, sink: 0.05 } as const;
 
@@ -121,6 +133,7 @@ function TypeModels({ type, items, live, selectedId = null, lifted = false, moti
   const built = useMemo(() => {
     const rig = new BuildingRig(gltf.scene.clone(true), gltf.animations);
     const materials = new Map<THREE.Material, THREE.Material>();
+    const melting = { value: 0 };
     const adapt = (source: THREE.Material): THREE.Material => {
       if (isSurface(source.name)) return surface(source instanceof THREE.MeshStandardMaterial ? source.normalMap : null);
       const known = materials.get(source);
@@ -131,10 +144,13 @@ function TypeModels({ type, items, live, selectedId = null, lifted = false, moti
         m.envMapIntensity = REFLECTION;
         m.color.multiplyScalar(PAINT);
         m.emissiveIntensity *= NEON;
+        const melt: unknown = source.userData.melt;
+        if (melt === true && m.emissiveMap) m.defines = { ...m.defines, MELT: '' };
         // A ruin's lights are out: the emissive follows the tone, gone below a third.
         m.onBeforeCompile = (shader) => {
-          shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>',
-            '#include <emissivemap_fragment>\n#ifdef USE_INSTANCING_COLOR\ntotalEmissiveRadiance *= smoothstep(0.4, 0.9, vColor.r);\n#endif');
+          shader.uniforms.uMelt = melting;
+          shader.fragmentShader = `uniform float uMelt;\n${shader.fragmentShader}`.replace('#include <emissivemap_fragment>',
+            `#include <emissivemap_fragment>${MELT}\n#ifdef USE_INSTANCING_COLOR\ntotalEmissiveRadiance *= smoothstep(0.4, 0.9, vColor.r);\n#endif`);
         };
       }
       materials.set(source, m);
@@ -170,7 +186,7 @@ function TypeModels({ type, items, live, selectedId = null, lifted = false, moti
     const group = new THREE.Group();
     group.add(...meshes, ...rims.filter((r) => r !== null));
     const all = [...materials.values(), ...(rimMaterial ? [rimMaterial] : [])];
-    return { rig, meshes, rims, ink, screen, group, materials: all, moving: rig.parts.some((p) => p.node !== null) };
+    return { rig, meshes, rims, ink, screen, group, materials: all, melting, moving: rig.parts.some((p) => p.node !== null) };
   }, [gltf, gl, surface, room, lifted, type]);
   useLayoutEffect(() => {
     built.screen.set(size.width * dpr, size.height * dpr);
@@ -222,6 +238,7 @@ function TypeModels({ type, items, live, selectedId = null, lifted = false, moti
   // A moving part's shadow is drawn again the frame it moves, not when something else next changes (M9).
   const seen = useMemo(() => built.meshes.map((m) => new Float32Array(m.instanceMatrix.array.length)), [built]);
   useFrame(({ clock: c }) => {
+    built.melting.value = c.elapsedTime;
     if (!built.moving) return;
     draw(c.elapsedTime);
     // Every mesh is compared (each keeps its own copy), so no early stop.

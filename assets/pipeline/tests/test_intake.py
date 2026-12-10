@@ -515,6 +515,45 @@ class InkTest(unittest.TestCase):
         self.assertEqual(root["extras"]["ink"], intake.ink(obj))
 
 
+def _molten(px) -> None:
+    px[..., :3] = 0.35                     # the box's top covers texels 7..25 each way
+    px[8:16, :, :3] = (1.0, 0.62, 0.15)   # the melt: bright orange-yellow
+    px[16:24, :, :3] = (0.55, 0.27, 0.08)  # orange paint: as orange, darker
+
+
+class MeltTest(unittest.TestCase):
+    """Molten metal (owner 2026-12-10, "alaşım rafineriye lav akma"): the melt's hot texels on the faces in its box
+    become the model's emissive map, and the material is marked for the game's flowing glow."""
+
+    def test_the_melt_glows_and_the_paint_does_not(self):
+        fresh()
+        obj = _painted(_molten)
+        intake.melt(obj, intake.Melt((-2, -2, -2, 2, 2, 2)))
+        a = intake.texels(intake.maps(obj.data.materials[0])["emissive"])[..., :3]
+        self.assertGreater(float(a[9:15, 9:23].mean()), 0.4)
+        self.assertLess(float(a[16:].max()), 0.02)
+        self.assertLess(float(a[:7].max()), 0.02)
+
+    def test_only_the_faces_in_its_box_glow(self):
+        fresh()
+        obj = _painted(_molten)
+        intake.melt(obj, intake.Melt((5, 5, 5, 6, 6, 6)))
+        a = intake.texels(intake.maps(obj.data.materials[0])["emissive"])[..., :3]
+        self.assertLess(float(a.max()), 0.02)
+
+    def test_the_glb_carries_its_glow_and_its_mark(self):
+        fresh()
+        obj = _painted(_molten)
+        intake.melt(obj, intake.Melt((-2, -2, -2, 2, 2, 2)))
+        path = os.path.join(tempfile.mkdtemp(), "alloy_refinery.glb")
+        intake.export(obj, "alloy_refinery", path)
+        gltf = glb_json(path)
+        (mat,) = gltf["materials"]
+        self.assertIn("emissiveTexture", mat)
+        self.assertTrue(mat["extras"]["melt"])
+        self.assertIn("alloy_refinery_emissive", [i["name"] for i in gltf["images"]])
+
+
 class ExportTest(unittest.TestCase):
     def test_the_game_glb_names_its_maps_for_the_ship_tool(self):
         fresh()

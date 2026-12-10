@@ -6,6 +6,7 @@ the other, two chimneys of different sizes, edges melted round. Here such a mode
   load     one mesh in world space, its split corners welded;
   repair   `Mirror` one half onto the other, `Replace` a wrong part with a copy of a right one (its texture travels
            with it: the uv is kept);
+  melt     molten metal's hot texels on the faces in its box made the emissive map, the material marked `melt`;
   polish   edges sharper than SHARP read hard, flat faces flat (weighted normals); the colour map sharpened, the
            metal a little glossier;
   thin     a take over its footprint's triangle budget collapsed under it (under THIN of it when cuts follow);
@@ -98,6 +99,13 @@ Motion = Spin | Bob | Sway
 
 
 @dataclass(frozen=True)
+class Melt:
+    """Molten metal: the hot texels (bright, saturated, orange to yellow) on the faces whose centres lie in `box`
+    (x0, y0, z0, x1, y1, z1; m as loaded) glow, and the game makes the glow flow."""
+    box: tuple[float, float, float, float, float, float]
+
+
+@dataclass(frozen=True)
 class Moving:
     """A part that moves on its own: the faces whose centres lie in `box` (x0, y0, x1, y1; m as loaded) between
     `above` and `under`, cut onto a node `name` pivoting at the box's centre at `above`, playing `motion` (one, or
@@ -117,6 +125,7 @@ class Take:
     fixes: tuple[Mirror | Replace, ...] = ()
     head: Head | None = None
     moving: tuple[Moving, ...] = ()
+    melt: Melt | None = None
 
 
 # The game's front, where a gun at rest points (buildingRig.ts: yaw 0 faces glTF +z, which is Blender -y).
@@ -162,6 +171,8 @@ def maps(mat: bpy.types.Material) -> dict[str, bpy.types.Image]:
         to = link.to_node
         if to.type == "BSDF_PRINCIPLED" and link.to_socket.name == "Base Color":
             found["albedo"] = node.image
+        elif to.type == "BSDF_PRINCIPLED" and link.to_socket.name == "Emission Color":
+            found["emissive"] = node.image
         elif to.type == "NORMAL_MAP":
             found["normal"] = node.image
         elif to.type in {"SEPARATE_COLOR", "SEPRGB", "SEPARATE_RGB"} or link.to_socket.name in {"Metallic", "Roughness"}:
@@ -249,6 +260,63 @@ def _blur(a: np.ndarray, r: int) -> np.ndarray:
             lo = np.take(s, np.arange(0, s.shape[axis] - 2 * r - 1), axis)
             a = (hi - lo) / (2 * r + 1)
     return a
+
+
+# A hot texel: this bright, this saturated, its hue between these (degrees; orange to yellow).
+HOT = {"value": 0.8, "saturation": 0.5, "hue": (15.0, 60.0)}
+
+
+def _covered(obj: bpy.types.Object, box: tuple[float, ...], w: int, h: int) -> np.ndarray:
+    """Which texels the faces whose centres lie in `box` cover (their uv triangles, filled)."""
+    x0, y0, z0, x1, y1, z1 = box
+    mask = np.zeros((h, w), bool)
+    me = obj.data
+    me.calc_loop_triangles()
+    uv = me.uv_layers.active.data
+    jj, ii = np.mgrid[0:h, 0:w]
+    for tri in me.loop_triangles:
+        c = me.polygons[tri.polygon_index].center
+        if not (x0 <= c.x <= x1 and y0 <= c.y <= y1 and z0 <= c.z <= z1):
+            continue
+        p = np.array([uv[i].uv for i in tri.loops]) * (w, h) - 0.5
+        lo = np.floor(p.min(0)).astype(int).clip(0, (w - 1, h - 1))
+        hi = np.ceil(p.max(0)).astype(int).clip(0, (w - 1, h - 1))
+        xs, ys = ii[lo[1]:hi[1] + 1, lo[0]:hi[0] + 1], jj[lo[1]:hi[1] + 1, lo[0]:hi[0] + 1]
+        (ax, ay), (bx, by), (cx, cy) = p
+        d = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy)
+        if abs(d) < 1e-12:
+            continue
+        a = ((by - cy) * (xs - cx) + (cx - bx) * (ys - cy)) / d
+        b = ((cy - ay) * (xs - cx) + (ax - cx) * (ys - cy)) / d
+        inside = (a >= -0.02) & (b >= -0.02) & (a + b <= 1.02)
+        mask[lo[1]:hi[1] + 1, lo[0]:hi[0] + 1] |= inside
+    return mask
+
+
+def melt(obj: bpy.types.Object, spec: Melt) -> None:
+    mat = obj.data.materials[0]
+    albedo = maps(mat)["albedo"]
+    a = texels(albedo)
+    w, h = albedo.size
+    rgb = a[..., :3]
+    hi, lo = rgb.max(-1), rgb.min(-1)
+    r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
+    hue = np.degrees(np.arctan2(math.sqrt(3) * (g - b), 2 * r - g - b)) % 360
+    hot = (hi > HOT["value"]) & ((hi - lo) / np.maximum(hi, 1e-6) > HOT["saturation"]) \
+        & (hue > HOT["hue"][0]) & (hue < HOT["hue"][1]) & _covered(obj, spec.box, w, h)
+    glow = np.zeros_like(a)
+    glow[..., :3] = np.where(hot[..., None], rgb, 0.0)
+    glow[..., 3] = 1.0
+    image = bpy.data.images.new("emissive", w, h, alpha=True)
+    image.pixels.foreach_set(glow.astype(np.float32).ravel())
+    image.pack()
+    nt = mat.node_tree
+    bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+    tex = nt.nodes.new("ShaderNodeTexImage")
+    tex.image = image
+    nt.links.new(tex.outputs["Color"], bsdf.inputs["Emission Color"])
+    bsdf.inputs["Emission Strength"].default_value = 1.0
+    mat["melt"] = True
 
 
 def polish(obj: bpy.types.Object) -> None:
@@ -514,6 +582,8 @@ def take(path: str, spec: Take, building: str) -> bpy.types.Object:
         else:
             replace(obj, fix)
     thin(obj, int(budget(building) * (THIN if spec.head or spec.moving else 1)))
+    if spec.melt:
+        melt(obj, spec.melt)
     if spec.head:
         head(obj, spec.head.above, spec.head.barrel)
     parts = [(moving(obj, part), part) for part in spec.moving]

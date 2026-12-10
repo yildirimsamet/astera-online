@@ -4,14 +4,14 @@ with the prompt in reference-prompts.md, I repair and polish them: astera_pipe/i
 kept under assets/source/models/buildings/<id>/take/; the repairs' boxes are in that model's metres as loaded.
 Run: assets/pipeline/intake.py. A building listed here is no longer built from its recipe (build.py refuses).
 """
-from astera_pipe.intake import Bob, Head, Mirror, Moving, Replace, Spin, Sway, Take
+from astera_pipe.intake import Bob, Head, Melt, Mirror, Moving, Replace, Spin, Sway, Take
 
 TAKES: dict[str, Take] = {
     "command_center": Take("cm.glb"),
-    # One chimney came out smaller: the tall one is copied onto it.
+    # One chimney came out smaller: the tall one is copied onto it. Its furnace and crucible run with molten alloy.
     "alloy_refinery": Take("alloy_rafi.glb", (
         Replace(source=(-0.245, -0.05, 0.355, 0.55), above=0.47, offset=(0.399, -0.003), target=(0.16, 0.34, 0.36, 0.54)),
-    )),
+    ), melt=Melt((-0.1, -0.4, -0.2, 0.65, 0.7, 0.6))),
     # Made again with a focal point (glowing ingots, stepped heights; owner 2026-12-10).
     "alloy_storage": Take("alloy_storage_v2.glb"),
     # Its crystals grew in one corner, the rest a plain block: that corner is mirrored round the drill tower.
