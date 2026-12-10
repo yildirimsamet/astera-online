@@ -61,6 +61,27 @@ In Meshy / Tripo:
 - Export GLB and save it as `~/Downloads/meshy_convert/<id>.glb` (the id from the table); the pipeline polishes it.
 - Read the result as clay (texture off): melted or missing shapes are fixed by a better picture, not by polishing.
 
+### Levels (looks that grow with the building)
+
+A building's look changes in tiers, not every level (owner to confirm the count): 1 level → 1 tier, up to 5
+levels → 2 tiers, 6–9 → 3, 10 or more → 4. Tier 1 is made with the prompt above; each next tier is drawn from the
+one before it, so the building stays itself. Attach BOTH the previous tier's picture and the style reference.
+Footprint and pad never change: the building must still fit its tiles.
+
+```
+The first attached image is [NAME] at tier [N-1]. Draw the same building upgraded to tier [N] of [M]: same camera, same framing, same base pad at the same size and place, same style as the second attached image.
+Keep its layout and silhouette recognisable, and make it clearly stronger:
+[TIER LINE]
+Same picture rules as before: one building, plain white background, soft even light, no glow, no thin parts, square, at least 1024 x 1024.
+```
+
+[TIER LINE]:
+- Tier 2: thicker armour, more panels and machinery, more [COLOUR] paint, a few more lights.
+- Tier 3: taller and heavier, polished titanium with [COLOUR] armour plates, extra structures (towers, fins, turrets), more lights.
+- Tier 4, the ultimate one: the most massive, dark armour with gold-trimmed edges, glowing [COLOUR] energy cores, a crowning element on top.
+
+Save as `~/Downloads/meshy_convert/<id>_t<N>.glb` (tier 1 may stay `<id>.glb`).
+
 ## Older: group concept sheets (Blender remake path)
 
 One image per building group, made by the owner with a free image tool (Gemini in Google AI Studio, Bing Image
