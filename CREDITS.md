@@ -104,6 +104,24 @@ The construction pieces `FX_FRAME` (`SM_Bld_Crate_Building_Frame_01`, POLYGON Sc
 | `OB_SPORE` | `SM_BLD_SCAV_SCRAP_01` | POLYGON Sci-Fi Worlds (v1.12.0) | Synty Studios | Synty Studios (Unity Asset Store) |
 | `OB_ASTEROID` | `SM_ENV_ASTROID_02` | POLYGON Sci-Fi Space (v1.13.1) | Synty Studios | Synty Studios (Unity Asset Store) |
 
+## v2 building surfaces (`apps/web/public/assets/v2base/surfaces/`)
+
+The metal every pipeline building is drawn with (owner-picked 2026-12-10). `assets/pipeline/make_surfaces.py` turns
+each into a 512 px greyscale light-and-dark layer and a normal layer (resized, contrast set, colour removed) and stacks
+them into `detail.webp` and `normal.webp`; the colours are ours. `flat` and `hazard` are drawn by the script.
+
+| Layer | Surface | Author | Licence |
+|---|---|---|---|
+| `brushed` | Metal009 | ambientCG (https://ambientcg.com) | CC0 |
+| `cast` | Metal046A | ambientCG | CC0 |
+| `paint` | Metal049A | ambientCG | CC0 |
+| `plates` | MetalPlates001 | ambientCG | CC0 |
+| `rivets` | MetalPlates003 | ambientCG | CC0 |
+| `panels` | MetalPlates005 | ambientCG | CC0 |
+| `grate` | Fence007A | ambientCG | CC0 |
+| `tread` | Steel Plate 1 | FreePBR (https://freepbr.com) | free in games; the raw files may not be redistributed |
+| `worn` | Worn Metal 4 | FreePBR (https://freepbr.com) | free in games; the raw files may not be redistributed |
+
 ## v2 interface icons (`apps/web/public/assets/v2base/ui/*.webp`)
 
 | File | Used for | Source | Author | Licence |
