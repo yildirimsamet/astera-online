@@ -15,7 +15,7 @@ import bpy
 from bpy_extras import anim_utils
 from mathutils import Matrix, Vector
 
-from . import look
+from . import look, shading
 
 Vec3 = Sequence[float]
 
@@ -39,27 +39,17 @@ class Kit:
         return list(self.collection.objects)
 
     def mat(self, key: str) -> bpy.types.Material:
+        """The review material of a library key (shading.py): the game draws the same numbers with its own shader."""
         name = look.material_name(key, self.group)
-        m = bpy.data.materials.get(name)
-        if m is not None:
-            return m
-        spec = look.material(key, self.group)
-        m = bpy.data.materials.new(name)
-        bsdf = next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
-        bsdf.inputs["Base Color"].default_value = (*spec.base, 1.0)
-        bsdf.inputs["Metallic"].default_value = spec.metallic
-        bsdf.inputs["Roughness"].default_value = spec.roughness
-        bsdf.inputs["Emission Color"].default_value = (*spec.glow, 1.0)
-        bsdf.inputs["Emission Strength"].default_value = spec.emission
-        m.diffuse_color = (*spec.base, 1.0)
-        return m
+        return bpy.data.materials.get(name) or shading.review(name, look.material(key, self.group))
 
     def _name(self, kind: str) -> str:
         self._count += 1
         return f"{self.building}.{kind}.{self._count:03d}"
 
     def _object(self, kind: str, bm: bmesh.types.BMesh, mat: str, at: Vec3, parent, bevel: float,
-                rot: float = 0.0) -> bpy.types.Object:
+                rot: float = 0.0, uv: str = "planar") -> bpy.types.Object:
+        """`uv`: how finish.py lays its surface on it: `planar` per face, `cyl:X|Y|Z` around that local axis."""
         mesh = bpy.data.meshes.new(self._name(kind))
         bm.to_mesh(mesh)
         bm.free()
@@ -71,6 +61,7 @@ class Kit:
         obj.parent = parent or self.root
         obj.location = Vector(at)
         obj.rotation_euler.z = rot
+        obj["uv"] = uv
         if bevel > 0:
             b = obj.modifiers.new("bevel", "BEVEL")
             b.width = bevel
@@ -81,6 +72,8 @@ class Kit:
             b.harden_normals = True
             b.use_clamp_overlap = True
             b.miter_outer = "MITER_ARC"
+            # Marks the chamfers it makes (face weight ≤ 0): finish.py lightens them into the edge highlight.
+            b.face_strength_mode = "FSTR_AFFECTED"
         w = obj.modifiers.new("normals", "WEIGHTED_NORMAL")
         w.keep_sharp = True
         w.mode = "FACE_AREA"
@@ -200,7 +193,7 @@ class Kit:
             if axis == "Y":
                 m = Matrix.Rotation(-math.pi / 2, 4, "X")
             bmesh.ops.transform(bm, matrix=m, verts=bm.verts)
-        return self._object("cyl", bm, mat, at, parent, bevel)
+        return self._object("cyl", bm, mat, at, parent, bevel, uv=f"cyl:{axis}")
 
     def prism(self, sides: int, r: float, h: float, at: Vec3 = (0, 0, 0), mat: str = "alu", bevel: float = 0.03,
               parent=None, r_top: float | None = None, panels: bool = False) -> bpy.types.Object:
@@ -225,7 +218,7 @@ class Kit:
         rim = [e for e in bm.edges if e.is_boundary]
         bmesh.ops.holes_fill(bm, edges=rim)
         bmesh.ops.scale(bm, vec=Vector((r, r, h)), verts=bm.verts)
-        return self._object("dome", bm, mat, at, parent, bevel)
+        return self._object("dome", bm, mat, at, parent, bevel, uv="cyl:Z")
 
     def pipe(self, points: Sequence[Vec3], r: float, mat: str = "steel", parent=None, sides: int = 8) -> bpy.types.Object:
         """A pipe through `points` (local to its parent), capped at both ends."""

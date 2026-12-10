@@ -9,6 +9,7 @@ import { BuildingRig } from './buildingRig.js';
 import type { Motion } from './machines.js';
 import type { SpriteLive } from './SpriteLayer.js';
 import { outward } from './spriteModel.js';
+import { arrayTexture, isSurface, readSurfaceMeta, SURFACE_URL, surfaceMaterial } from './surfaceMaterial.js';
 import { meshopt } from './useKitMesh.js';
 
 /**
@@ -37,9 +38,21 @@ export const REFLECTION = 0.4;
 const PAINT = 0.85;
 /** The neon lines this much stronger than modelled, so 1–2 cm strips read in daylight. */
 const NEON = 3;
-/** A pipeline model (one `palette.*` material, assets/pipeline) is authored for this light and drawn as made. */
-export const materialTone = (name: string): { paint: number; neon: number } =>
-  (name.startsWith('palette.') ? { paint: 1, neon: 1 } : { paint: PAINT, neon: NEON });
+const surfaces = new WeakMap<THREE.WebGLRenderer, THREE.MeshStandardMaterial>();
+
+/** The one material every pipeline building shares (surfaceMaterial.ts), made once a renderer; suspends to load. */
+function useSurface(gl: THREE.WebGLRenderer): THREE.MeshStandardMaterial {
+  const [detail, normal] = useLoader(THREE.ImageLoader, [`${SURFACE_URL}detail.webp`, `${SURFACE_URL}normal.webp`]);
+  const raw = useLoader(THREE.FileLoader, `${SURFACE_URL}surfaces.json`);
+  const known = surfaces.get(gl);
+  if (known) return known;
+  if (!detail || !normal || typeof raw !== 'string') throw new Error('surfaces: missing');
+  const parsed: unknown = JSON.parse(raw);
+  const meta = readSurfaceMeta(parsed);
+  const made = surfaceMaterial(arrayTexture(detail, meta, 1), arrayTexture(normal, meta, 2), meta, roomLight(gl), REFLECTION);
+  surfaces.set(gl, made);
+  return made;
+}
 const LIFT = 0.45;
 const TONE = { still: 1, chosen: 1.22, lifted: 1.12, ruin: 0.32 } as const;
 /** A ruin: crushed to this much of its height, sunk a little. */
@@ -82,21 +95,22 @@ function TypeModels({ type, items, live, selectedId = null, lifted = false, moti
   const model = modelOf(type);
   const gltf = useLoader(GLTFLoader, model?.url ?? '', meshopt);
   const gl = useThree((s) => s.gl);
+  const surface = useSurface(gl);
   // Room for a few more than stand now, so placing one more does not rebuild the draws.
   const room = Math.max(4, 2 ** Math.ceil(Math.log2(Math.max(1, items.length))));
   const built = useMemo(() => {
     const rig = new BuildingRig(gltf.scene.clone(true), gltf.animations);
     const materials = new Map<THREE.Material, THREE.Material>();
     const adapt = (source: THREE.Material): THREE.Material => {
+      if (isSurface(source.name)) return surface;
       const known = materials.get(source);
       if (known) return known;
       const m = source.clone();
       if (m instanceof THREE.MeshStandardMaterial) {
         m.envMap = roomLight(gl);
         m.envMapIntensity = REFLECTION;
-        const tone = materialTone(source.name);
-        m.color.multiplyScalar(tone.paint);
-        m.emissiveIntensity *= tone.neon;
+        m.color.multiplyScalar(PAINT);
+        m.emissiveIntensity *= NEON;
         // A ruin's lights are out: the emissive follows the tone, gone below a third.
         m.onBeforeCompile = (shader) => {
           shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>',
@@ -119,7 +133,7 @@ function TypeModels({ type, items, live, selectedId = null, lifted = false, moti
     const group = new THREE.Group();
     group.add(...meshes);
     return { rig, meshes, group, materials: [...materials.values()], moving: rig.parts.some((p) => p.node !== null) };
-  }, [gltf, gl, room, lifted]);
+  }, [gltf, gl, surface, room, lifted]);
   useLayoutEffect(() => () => {
     for (const m of built.meshes) { m.geometry.dispose(); m.dispose(); }
     for (const m of built.materials) m.dispose();

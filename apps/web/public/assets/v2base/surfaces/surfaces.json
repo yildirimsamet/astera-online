@@ -1,0 +1,22 @@
+{
+ "layers": [
+  "flat",
+  "brushed",
+  "cast",
+  "paint",
+  "plates",
+  "rivets",
+  "panels",
+  "tread",
+  "grate",
+  "worn",
+  "hazard"
+ ],
+ "size": 512,
+ "shade": {
+  "edgeLight": 0.55,
+  "edgeMix": 0.6,
+  "roughDetail": 0.25,
+  "roughEdge": 0.15
+ }
+}

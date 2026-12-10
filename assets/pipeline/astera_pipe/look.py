@@ -48,12 +48,51 @@ def delta_e(a: tuple[float, float, float], b: tuple[float, float, float]) -> flo
 
 
 @dataclass(frozen=True)
+class Surface:
+    """A photographed (or drawn) surface every building shares: its light-and-dark pattern and its bumps, no colour.
+
+    `source` is its folder in the game-assets library (models/surfaces/<source>); None = drawn by surfaces.py.
+    `metres`: one repeat of it covers this much of a building. `contrast` 1 = as photographed. `bump` scales its relief.
+    """
+    name: str
+    source: str | None
+    metres: float
+    contrast: float = 1.0
+    bump: float = 1.0
+
+
+# The layers, in the order the game's texture array holds them (an index rides on every corner: never reorder, append).
+# Owner-picked 2026-12-10 after renders at game scale; CC0 ambientCG unless noted (FreePBR: free in games, no
+# redistribution of the raw files, credit asked).
+SURFACES: tuple[Surface, ...] = (
+    Surface("flat", None, 2.0),                                  # lights, glass: clean
+    Surface("brushed", "ambientcg-metal009", 2.0, 1.6),          # brushed aluminium
+    Surface("cast", "ambientcg-metal046a", 2.0, 1.2),            # gunmetal, mottled
+    Surface("paint", "ambientcg-metal049a", 2.0, 1.4),           # painted metal: takes any colour
+    Surface("plates", "ambientcg-metalplates001", 2.4, 1.3, 2.0),     # riveted armour plates
+    Surface("rivets", "ambientcg-metalplates003", 2.4, 1.3, 2.0),     # plates, rivet rows
+    Surface("panels", "ambientcg-metalplates005", 2.0, 1.3, 2.0),     # dark panel grid
+    Surface("tread", "freepbr-steelplate1", 1.2, 1.0),           # anti-slip floor (FreePBR)
+    Surface("grate", "ambientcg-fence007a", 0.8, 1.0),           # grating over a dark gap
+    Surface("worn", "freepbr-worn-metal4", 2.0, 1.2),            # speckled steel (FreePBR)
+    Surface("hazard", None, 0.7),                                # warning stripes
+)
+
+# How every surface answers the light, the same in Blender's review and the game's shader (surfaces.json carries it):
+# a bevel's chamfer lightens toward `edgeLight` by `edgeMix` × the material's wear (the bright edge lines that make
+# hard-surface forms read at phone size); dark detail is rougher by `roughDetail`, edges smoother by `roughEdge`.
+SHADE = {"edgeLight": 0.55, "edgeMix": 0.6, "roughDetail": 0.25, "roughEdge": 0.15}
+
+
+@dataclass(frozen=True)
 class Mat:
+    """A material: a surface layer tinted `base` (linear), its metal and roughness, its own light, its edge wear."""
     base: tuple[float, float, float]
     metallic: float
     roughness: float
     emission: float = 0.0
-    glow: tuple[float, float, float] = (0.0, 0.0, 0.0)
+    surface: str = "flat"
+    wear: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -65,21 +104,26 @@ class Group:
 
 
 # The shared library: every building draws from these, so the base reads as one set.
-# Metal is set below fully metallic on purpose: a fully metallic surface has no diffuse light and shows only what it
-# mirrors, and under a phone game's sky and sun that reads near black (seen in the pilot's first render, 2026-12-09).
-# Brushed aluminium keeps a bright diffuse body with a strong sheen instead, as stylised-real strategy games paint it.
+# Metal is never fully metallic: a fully metallic surface has no diffuse light and shows only what it mirrors, and
+# under a phone game's sky and sun that reads near black (the pilot's first render, 2026-12-09; the surface tests at
+# game scale, 2026-12-10). Lights take their glow as their colour: what they give is tint × emission.
 MATERIALS: dict[str, Mat] = {
-    "alu": Mat(srgb("#d3d6db"), 0.55, 0.32),          # brushed aluminium, the main body
-    "steel": Mat(srgb("#b4b9c0"), 0.75, 0.26),        # silver steel: rails, barrels, rods
-    "gunmetal": Mat(srgb("#59606a"), 0.5, 0.44),     # dark secondary structure
-    "graphite": Mat(srgb("#4a4d52"), 0.15, 0.74),    # matte composite
-    "ceramic": Mat(srgb("#d8d8d2"), 0.0, 0.55),      # heat tiles, white panels
-    "recess": Mat(srgb("#3a3d43"), 0.3, 0.82),       # vents, gaps, holes
-    "glass": Mat(srgb("#2c5470"), 0.0, 0.08, 0.6, srgb("#3fbfff")),
-    "hazard": Mat(srgb("#e3b021"), 0.2, 0.5),        # painted warning stripes
-    "cyan": Mat(srgb("#8de9ff"), 0.0, 0.3, 3.0, srgb("#45d6ff")),
-    "amber": Mat(srgb("#ffc061"), 0.0, 0.3, 3.0, srgb("#ffa21f")),
-    "red": Mat(srgb("#ff6a5a"), 0.0, 0.3, 3.0, srgb("#ff3b2b")),
+    "alu": Mat(srgb("#c9ccd1"), 0.55, 0.32, 0.0, "brushed", 1.0),      # brushed aluminium, the main body
+    "plate": Mat(srgb("#c3c7cc"), 0.55, 0.36, 0.0, "plates", 1.0),     # riveted aluminium armour
+    "rivet": Mat(srgb("#b9bec4"), 0.55, 0.38, 0.0, "rivets", 1.0),     # plates with rivet rows
+    "steel": Mat(srgb("#b4b9c0"), 0.7, 0.28, 0.0, "worn", 0.6),        # silver steel: rails, barrels, rods
+    "gunmetal": Mat(srgb("#5c636d"), 0.5, 0.44, 0.0, "cast", 1.0),     # dark secondary structure
+    "panel": Mat(srgb("#4d535c"), 0.45, 0.48, 0.0, "panels", 0.8),     # dark panelled walls
+    "tread": Mat(srgb("#8d939b"), 0.6, 0.45, 0.0, "tread", 0.5),       # decks and steps
+    "grate": Mat(srgb("#6b717a"), 0.5, 0.5, 0.0, "grate", 0.3),        # vents, walkways
+    "graphite": Mat(srgb("#4a4d52"), 0.15, 0.74, 0.0, "cast", 0.3),    # matte composite
+    "ceramic": Mat(srgb("#d8d8d2"), 0.0, 0.55, 0.0, "paint", 0.6),     # heat tiles, white panels
+    "recess": Mat(srgb("#3a3d43"), 0.3, 0.82, 0.0, "cast", 0.0),       # vents, gaps, holes
+    "glass": Mat(srgb("#2c5470"), 0.0, 0.08, 2.5, "flat", 0.0),
+    "hazard": Mat(srgb("#e3b021"), 0.2, 0.5, 0.0, "hazard", 0.6),      # painted warning stripes
+    "cyan": Mat(srgb("#45d6ff"), 0.0, 0.3, 3.0, "flat"),
+    "amber": Mat(srgb("#ffa21f"), 0.0, 0.3, 3.0, "flat"),
+    "red": Mat(srgb("#ff3b2b"), 0.0, 0.3, 3.0, "flat"),
 }
 
 GROUPS: dict[str, Group] = {
@@ -95,8 +139,9 @@ GROUPS: dict[str, Group] = {
     "traps": Group(srgb("#e0b020"), srgb("#ff3b2b"), ("plasma_mine", "pulse_spring", "emp_trap")),
 }
 
-# Group-coloured materials: `paint` is the identity, `paint_dark` its shadowed trim, `accent` its own light.
-GROUP_KEYS = ("paint", "paint_dark", "accent")
+# Group-coloured materials: `paint` is the identity, `paint_plate` armour plates in it, `paint_dark` its shadowed
+# trim, `accent` its own light.
+GROUP_KEYS = ("paint", "paint_plate", "paint_dark", "accent")
 
 
 def group_of(building: str) -> str:
@@ -110,11 +155,13 @@ def material(key: str, group: str) -> Mat:
     """A library material, the group ones in this group's colours."""
     g = GROUPS[group]
     if key == "paint":
-        return Mat(g.paint, 0.35, 0.45)
+        return Mat(g.paint, 0.3, 0.42, 0.0, "paint", 1.0)
+    if key == "paint_plate":
+        return Mat(g.paint, 0.3, 0.42, 0.0, "plates", 1.0)
     if key == "paint_dark":
-        return Mat(tuple(c * 0.45 for c in g.paint), 0.45, 0.5)  # type: ignore[arg-type]
+        return Mat(tuple(c * 0.45 for c in g.paint), 0.4, 0.48, 0.0, "paint", 0.8)  # type: ignore[arg-type]
     if key == "accent":
-        return Mat(tuple(min(1.0, c * 0.8 + 0.2) for c in g.accent), 0.0, 0.3, 3.0, g.accent)  # type: ignore[arg-type]
+        return Mat(g.accent, 0.0, 0.3, 3.0, "flat")
     return MATERIALS[key]
 
 
