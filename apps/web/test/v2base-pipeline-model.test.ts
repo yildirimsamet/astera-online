@@ -50,6 +50,13 @@ describe('a shipped image-to-3D building', () => {
   });
 
   // buildingRig.ts turns a gun by its `yaw` node: a taken gun's head is cut off onto it, its base the parent mesh.
+  it.each(['bastion', 'thorn', 'harpoon', 'probe_battery'])('%s kicks its barrels back on a recoil node under its head', (id) => {
+    const nodes = gltfOf(resolve(`public/assets/v2base/buildings/${id}.glb`)).nodes ?? [];
+    const recoil = nodes.findIndex((n) => n.name === 'recoil');
+    expect(recoil).toBeGreaterThanOrEqual(0);
+    expect(nodes.find((n) => n.name === 'yaw')?.children).toContain(recoil);
+  });
+
   it.each(['bastion', 'thorn', 'harpoon', 'mortar', 'probe_battery'])('%s turns its head on a yaw node', (id) => {
     const gltf = gltfOf(resolve(`public/assets/v2base/buildings/${id}.glb`));
     const nodes = gltf.nodes ?? [];

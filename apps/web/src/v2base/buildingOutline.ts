@@ -4,11 +4,12 @@ import { rimOf } from './shipLook.js';
 
 /**
  * THE BORDER ROUND A BUILDING (owner 2026-12-10: "gemilerin dış outline'ı gibi... ince olacak, hafif fark edilecek,
- * modelin renginde"): the ships' inverted-hull border (outlineShader.ts), `px` CSS pixels outside the silhouette (2
- * device pixels on a phone), pushed `back` metres behind the building along the line of sight so it shows only at the
- * outer edge. Its colour is the model's own paint (`ink`, measured by assets/pipeline/intake.py) a tone lighter.
+ * modelin renginde"; then "1px'e düşür"): the ships' inverted-hull border (outlineShader.ts), `devicePx` screen
+ * pixels outside the silhouette on every screen, pushed `back` metres behind the building along the line of sight so
+ * it shows only at the outer edge. Its colour is the model's own paint (`ink`, measured by
+ * assets/pipeline/intake.py) a tone lighter.
  */
-export const BUILDING_OUTLINE = { px: 1, back: 0.3 } as const;
+export const BUILDING_OUTLINE = { devicePx: 1, back: 0.3 } as const;
 
 /** The model's own paint (sRGB hex), or null for a model that carries none (agy's, still waiting for its take). */
 export const inkOf = (type: string): string | null => modelOf(type)?.ink ?? null;

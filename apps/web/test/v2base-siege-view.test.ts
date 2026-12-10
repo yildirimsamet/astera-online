@@ -3,7 +3,7 @@ import { lootTaken } from '@astera/rules/base2d';
 import { createSiege, sampleKm5Base, siegeResult, type SiegeState } from '@astera/rules/siege2d';
 import { sceneItems } from '../src/v2base/baseView.js';
 import { KIT_OBSTACLES } from '../src/v2base/kitModels.js';
-import { Headings, SiegeMotion, SiegeWatcher, buildingBars, fieldItems, fieldKey, gunAims, holdReached, liveLoot, liveScore, strikeSpot, unitSprites } from '../src/v2base/siegeView.js';
+import { Headings, RECOIL, SiegeMotion, SiegeWatcher, buildingBars, fieldItems, fieldKey, gunAims, holdReached, liveLoot, liveScore, strikeSpot, unitSprites } from '../src/v2base/siegeView.js';
 
 /**
  * v2 STEP 4.7b (notebook §10.7). What the live raid draws from the siege each frame: standing
@@ -341,7 +341,38 @@ describe('v2 live raid: what turns and what is hit (5.7)', () => {
 });
 
 describe('v2 live raid: how a building moves in battle (5.7)', () => {
-  it('a Bastion and a Harpoon swing to their target, a Mortar stays; one struck dips and comes back', () => {
+  it('a gun that fires kicks its barrels back fast and eases them home', () => {
+    const s = fresh();
+    const bastion = fieldItems(layout, s).find((i) => i.type === 'BASTION')!;
+    const m = new SiegeMotion();
+    expect(m.of(s)(bastion, 1, 1000)?.recoil ?? 0).toBe(0);
+    m.fired(bastion.id, 1000);
+    const kick = (ms: number) => m.of(s)(bastion, 1, ms)?.recoil ?? 0;
+    expect(kick(1040)).toBeGreaterThan(0.1);
+    expect(kick(1040)).toBeLessThanOrEqual(RECOIL.metres);
+    expect(kick(1040)).toBeGreaterThan(kick(1200));
+    expect(kick(1200)).toBeGreaterThan(0);
+    expect(kick(1000 + RECOIL.ms + 1)).toBe(0);
+  });
+
+  it('every gun with a turning head swings to its target; a building without one stays', () => {
+    const s = fresh();
+    const items = fieldItems(layout, s);
+    const unit = s.units.length;
+    s.units.push({ idx: unit, team: 'ATTACK', ship: 'SWARM', level: 1, drop: 0, x: 3, y: 4, hp: 10, maxHp: 10, alive: true, speed: 1, range: 1,
+      attackTicks: 30, hitDamage: 1, splash: 0, jumper: false, prefersDefense: false, prefersShips: false, escort: false, wallMult: 1, healer: false, stealth: 0, blowEffect: null, cooldown: 0, target: null,
+      homeIdx: -1, lastFieldTile: -1, laneX: 0, laneY: 0, pace: 1, stand: 1, aim: 0, placedFor: -1, placeX: Number.NaN, placeY: Number.NaN, dropX: 0, dropY: 0, dropTick: 0, order: -1 });
+    for (const b of s.buildings) if (b.isDefense) b.targetIdx = unit;
+    const m = new SiegeMotion();
+    for (const type of ['BASTION', 'HARPOON', 'MORTAR', 'THORN']) {
+      const gun = items.find((i) => i.type === type);
+      if (gun) expect(m.of(s)(gun, 1, 0)?.heading, type).toBeDefined();
+    }
+    const tower = items.find((i) => i.type === 'MORTAR')!;
+    expect(m.of(s)({ id: tower.id, type: 'INTERCEPT_RAMP' }, 1, 0)).toBeNull();
+  });
+
+  it('a Bastion and a Harpoon swing to their target; one struck dips and comes back', () => {
     const s = fresh();
     const items = fieldItems(layout, s);
     const bastion = items.find((i) => i.type === 'BASTION')!;
@@ -357,10 +388,9 @@ describe('v2 live raid: how a building moves in battle (5.7)', () => {
     const gun = s.buildings.find((b) => b.id === bastion.id)!;
     expect(at?.heading).toBeCloseTo(Math.atan2(3 - gun.cx, 4 - gun.cy), 1);
     expect(m.of(s)(harpoon, 1, 0)?.heading).toBeDefined();
-    expect(m.of(s)(tower, 1, 0)).toBeNull();
     m.hit(tower.id, 1000);
     expect(m.of(s)(tower, 1, 1030)?.stretch).toBeLessThan(1);
-    expect(m.of(s)(tower, 1, 1400)).toBeNull();
+    expect(m.of(s)(tower, 1, 1400)?.stretch).toBe(1);
   });
 });
 

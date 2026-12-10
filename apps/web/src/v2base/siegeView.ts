@@ -238,18 +238,33 @@ export function liveLoot(s: SiegeState, table: LootTable, hold?: Readonly<Record
 export const holdReached = (taken: Readonly<Record<StoredResource, number>>, hold: Readonly<Record<StoredResource, number>>): boolean =>
   (['ALLOY', 'CRYSTAL', 'DEUTERIUM'] as const).some((r) => taken[r] > 0 && taken[r] >= hold[r]);
 
-/** Guns painted in several directions; the rest shoot up or all round. */
-const TURNS: readonly string[] = ['BASTION', 'HARPOON'];
+/** Guns whose head turns (their models' `yaw` node, assets/pipeline/takes.py); the rest shoot up or all round. */
+const TURNS: readonly string[] = ['BASTION', 'HARPOON', 'MORTAR', 'THORN', 'PROBE_BATTERY'];
 const HIT_MS = 160;
+/** A shot's kick (owner 2026-12-10, "hafif bir geri tepme"): back `metres` in the first `out` of `ms`, eased home. */
+export const RECOIL = { metres: 0.16, ms: 320, out: 0.12 } as const;
+
+function kick(since: number): number {
+  if (!(since >= 0 && since < RECOIL.ms)) return 0;
+  const t = since / RECOIL.ms;
+  if (t < RECOIL.out) return RECOIL.metres * Math.sin((t / RECOIL.out) * (Math.PI / 2));
+  const back = (t - RECOIL.out) / (1 - RECOIL.out);
+  return RECOIL.metres * (1 - back) * (1 - back);
+}
 
 /** How the buildings move in battle: guns swing to their targets, and one just struck dips and comes back. */
 export class SiegeMotion {
   private hits = new Map<string, number>();
+  private shots = new Map<string, number>();
   private yaw = new Map<string, { yaw: number; at: number }>();
   private aims: { siege: SiegeState; tick: number; units: number; map: Map<string, number> } | null = null;
 
   hit(id: string, ms: number): void {
     this.hits.set(id, ms);
+  }
+
+  fired(id: string, ms: number): void {
+    this.shots.set(id, ms);
   }
 
   /** `seconds` is the scene's clock, `ms` the one `hit` is told. */
@@ -259,15 +274,17 @@ export class SiegeMotion {
       const stretch = since >= 0 && since < HIT_MS ? 1 - 0.09 * Math.sin((since / HIT_MS) * Math.PI) : 1;
       const turns = siege !== null && TURNS.includes(item.type);
       if (!turns) return stretch === 1 ? null : { stretch };
+      const recoil = kick(ms - (this.shots.get(item.id) ?? -Infinity));
+      const kicked = recoil > 0 ? { recoil } : {};
       if (this.aims?.siege !== siege || this.aims.tick !== siege.tick || this.aims.units !== siege.units.length) this.aims = { siege, tick: siege.tick, units: siege.units.length, map: gunAims(siege) };
       const want = this.aims.map.get(item.id);
       const was = this.yaw.get(item.id);
-      if (want === undefined) return was ? { heading: was.yaw, stretch } : stretch === 1 ? null : { stretch };
+      if (want === undefined) return was ? { heading: was.yaw, stretch, ...kicked } : stretch === 1 && recoil === 0 ? null : { stretch, ...kicked };
       const from = was ?? { yaw: 0, at: seconds };
       const k = 1 - Math.exp(-TURN_RATE * Math.max(0, Math.min(0.1, seconds - from.at)));
       const yaw = from.yaw + Math.atan2(Math.sin(want - from.yaw), Math.cos(want - from.yaw)) * k;
       this.yaw.set(item.id, { yaw, at: seconds });
-      return { heading: yaw, stretch };
+      return { heading: yaw, stretch, ...kicked };
     };
   }
 }

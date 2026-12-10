@@ -153,10 +153,9 @@ function TypeModels({ type, items, live, selectedId = null, lifted = false, moti
     // Its border (buildingOutline.ts): each part drawn again from behind, pushed out to a thin line in its own paint.
     const ink = buildingRim(type);
     const screen = new THREE.Vector2(1, 1);
-    const px: { value: number } = { value: BUILDING_OUTLINE.px };
     const rimMaterial = ink ? new THREE.ShaderMaterial({
       vertexShader: outlineVertex(BUILDING_OUTLINE.back.toFixed(2)), fragmentShader: OUTLINE_FRAGMENT,
-      uniforms: { uScreen: { value: screen }, uPx: px, uNearer: { value: 0 } }, side: THREE.BackSide, toneMapped: false,
+      uniforms: { uScreen: { value: screen }, uPx: { value: BUILDING_OUTLINE.devicePx }, uNearer: { value: 0 } }, side: THREE.BackSide, toneMapped: false,
     }) : null;
     const rims = rig.parts.map((part) => {
       if (!ink || !rimMaterial) return null;
@@ -171,11 +170,10 @@ function TypeModels({ type, items, live, selectedId = null, lifted = false, moti
     const group = new THREE.Group();
     group.add(...meshes, ...rims.filter((r) => r !== null));
     const all = [...materials.values(), ...(rimMaterial ? [rimMaterial] : [])];
-    return { rig, meshes, rims, ink, screen, px, group, materials: all, moving: rig.parts.some((p) => p.node !== null) };
+    return { rig, meshes, rims, ink, screen, group, materials: all, moving: rig.parts.some((p) => p.node !== null) };
   }, [gltf, gl, surface, room, lifted, type]);
   useLayoutEffect(() => {
     built.screen.set(size.width * dpr, size.height * dpr);
-    built.px.value = BUILDING_OUTLINE.px * dpr;
   }, [built, size, dpr]);
   useLayoutEffect(() => () => {
     for (const m of built.meshes) { m.geometry.dispose(); m.dispose(); }
@@ -191,7 +189,7 @@ function TypeModels({ type, items, live, selectedId = null, lifted = false, moti
       const phase = phaseOf(item);
       const m = item.ruin ? null : motion?.(item, seconds + phase) ?? null;
       const clip = item.ruin ? null : clipOf(type, m !== null);
-      rig.pose(clip, seconds + phase, { yaw: m?.heading ?? l.heading ?? outward(item) + (item.ruin ? 0 : idleLook(item, seconds)) });
+      rig.pose(clip, seconds + phase, { yaw: m?.heading ?? l.heading ?? outward(item) + (item.ruin ? 0 : idleLook(item, seconds)), recoil: m?.recoil });
       place.at.makeTranslation(item.wx, lifted ? LIFT : item.ruin ? -RUIN.sink : 0, item.wz);
       if (item.ruin) place.at.multiply(place.part.makeScale(1, RUIN.squash, 1));
       const tone = item.ruin ? TONE.ruin : lifted ? TONE.lifted : item.id === selectedId ? TONE.chosen : TONE.still;

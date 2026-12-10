@@ -53,9 +53,11 @@ describe('v2 base models', () => {
   it('plays its work loop while it works, else its idle loop, else stands still', () => {
     expect(clipOf('RADAR_STATION', false)).toBe('idle');
     expect(clipOf('EMP_TRAP', true)).toBeNull();
-    // An image-to-3D model (owner 2026-12-10) is one still piece: it has no clip to play.
+    // An image-to-3D model (owner 2026-12-10) loops the idle its moving parts were given; one without stands still.
+    expect(clipOf('CRYSTAL_EXTRACTOR', true)).toBe('idle');
+    expect(clipOf('RESEARCH_LAB', false)).toBe('idle');
+    expect(clipOf('WEAPONS_WORKSHOP', false)).toBe('idle');
     expect(clipOf('MINING_DOCK', true)).toBeNull();
-    expect(clipOf('RESEARCH_LAB', false)).toBeNull();
     expect(clipOf('BASTION', false)).toBeNull();
     expect(clipOf('ALLOY_STORAGE', false)).toBeNull();
     expect(clipOf('ENERGY_WALL', false)).toBeNull();

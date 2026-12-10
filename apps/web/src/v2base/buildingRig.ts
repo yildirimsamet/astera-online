@@ -8,7 +8,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
  * per copy (its own clip, clock and aim) to read where each moving part stands.
  */
 export interface Part { node: THREE.Object3D | null; geometry: THREE.BufferGeometry; material: THREE.Material }
-export interface Aim { yaw?: number; pitch?: number }
+/** A gun's aim: its head's turn and its barrel's lift (radians), and how far its barrels are kicked back (m). */
+export interface Aim { yaw?: number; pitch?: number; recoil?: number }
 type Path = 'position' | 'quaternion' | 'scale';
 interface Channel { node: THREE.Object3D; path: Path; sample: THREE.Interpolant }
 interface Clip { duration: number; channels: Channel[] }
@@ -17,7 +18,7 @@ interface Rest { position: THREE.Vector3; quaternion: THREE.Quaternion; scale: T
 const PATHS: ReadonlySet<string> = new Set<Path>(['position', 'quaternion', 'scale']);
 const isPath = (p: string): p is Path => PATHS.has(p);
 /** Nodes a gun is aimed by: turned round its up axis, then raised round its across axis. */
-const AIMED = ['yaw', 'pitch'] as const;
+const AIMED = ['yaw', 'pitch', 'recoil'] as const;
 const UP = new THREE.Vector3(0, 1, 0);
 const ACROSS = new THREE.Vector3(1, 0, 0);
 const TURN = new THREE.Quaternion();
@@ -135,6 +136,8 @@ export class BuildingRig {
     if (aim.yaw !== undefined && this.aimed.yaw) this.aimed.yaw.quaternion.multiply(TURN.setFromAxisAngle(UP, aim.yaw));
     // Raised: the barrel's front (+z) tips up, which is a turn the other way round +x.
     if (aim.pitch !== undefined && this.aimed.pitch) this.aimed.pitch.quaternion.multiply(TURN.setFromAxisAngle(ACROSS, -aim.pitch));
+    // Fired: the barrels slide back along their own front (-z).
+    if (aim.recoil !== undefined && this.aimed.recoil) this.aimed.recoil.position.z -= aim.recoil;
     this.root.updateMatrixWorld(true);
   }
 

@@ -183,6 +183,7 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame }: {
       fx.current?.spawn(motesOf(m, place));
       shake.current = Math.max(shake.current, shakeOf(m));
       if (m.kind === 'HIT' && m.id) motion.hit(m.id, performance.now());
+      if (m.kind === 'SHOT' && m.id) motion.fired(m.id, performance.now());
       if (m.kind === 'FALL') chunks.current?.burst(m.x0 - HALF, m.y0 - HALF);
     }
     knock(delta);

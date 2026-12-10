@@ -340,6 +340,115 @@ class ThinTest(unittest.TestCase):
         self.assertEqual(intake.triangles(intake.take(path, intake.Take("x.glb"), "bastion")), before)
 
 
+class RecoilTest(unittest.TestCase):
+    """A gun's barrels, past `barrel` in front of its neck, hang on a `recoil` node under its head: the game kicks them
+    back along their front when it fires (buildingRig.ts; owner 2026-12-10, "taretlere hafif bir geri tepme")."""
+
+    def _take(self) -> bpy.types.Object:
+        fresh()
+        path = _export(_boxes("take", GUN), parent_turn=False)
+        fresh()
+        return intake.take(path, intake.Take("gun.glb", head=intake.Head(above=0.4, facing="-x", barrel=0.6)), "bastion")
+
+    def test_the_barrels_hang_under_the_head_in_front_of_it(self):
+        root = self._take()
+        head = root.children[0]
+        self.assertEqual([c.name for c in head.children], ["recoil"])
+        recoil = head.children[0]
+        self.assertTrue(np.allclose(np.array(recoil.location), 0, atol=1e-6))
+        ys = np.array([v.co.y for v in recoil.data.vertices])
+        self.assertTrue(np.all(ys <= -0.6 * 1.4 + 1e-4))       # in front of the neck (front is -y), scaled 1.4
+        self.assertLess(ys.min(), -1.0)
+        self.assertTrue(np.all(np.array([v.co.y for v in head.data.vertices]) >= -0.6 * 1.4 - 1e-4))
+
+    def test_the_glb_nests_recoil_in_yaw(self):
+        root = self._take()
+        path = os.path.join(tempfile.mkdtemp(), "bastion.glb")
+        intake.export(root, "bastion", path)
+        nodes = glb_json(path)["nodes"]
+        yaw = next(n for n in nodes if n.get("name") == "yaw")
+        recoil = next(i for i, n in enumerate(nodes) if n.get("name") == "recoil")
+        self.assertIn(recoil, yaw.get("children", []))
+        self.assertIn("mesh", nodes[recoil])
+
+
+# A pad with a post standing on it: the post's top is a part that moves on its own.
+POST = [((-1.0, -1.0, 0.0), (1.0, 1.0, 0.2)), ((-0.2, -0.2, 0.2), (0.2, 0.2, 1.0))]
+
+
+class MovingTest(unittest.TestCase):
+    """Parts that move on their own (owner 2026-12-10: a drill digging, a dish turning): the faces in a box above a
+    height are cut onto a named node, and its motion keyed into the clip the game loops (`idle`)."""
+
+    def _take(self, motion) -> bpy.types.Object:
+        fresh()
+        path = _export(_boxes("take", POST), parent_turn=False)
+        fresh()
+        part = intake.Moving("drill", box=(-0.3, -0.3, 0.3, 0.3), above=0.5, motion=motion)
+        return intake.take(path, intake.Take("post.glb", moving=(part,)), "crystal_extractor")
+
+    def _clip(self, root):
+        path = os.path.join(tempfile.mkdtemp(), "crystal_extractor.glb")
+        intake.export(root, "crystal_extractor", path)
+        self.path = path
+        gltf = glb_json(path)
+        (clip,) = gltf["animations"]
+        drill = next(i for i, n in enumerate(gltf["nodes"]) if n.get("name") == "drill")
+        return gltf, clip, drill
+
+    def _floats(self, gltf, index: int) -> np.ndarray:
+        """An accessor's floats from the glb's binary chunk, one row per element."""
+        data = open(self.path, "rb").read()
+        size = int.from_bytes(data[12:16], "little")
+        binary = data[20 + size + 8:]
+        acc = gltf["accessors"][index]
+        view = gltf["bufferViews"][acc["bufferView"]]
+        width = {"SCALAR": 1, "VEC3": 3, "VEC4": 4}[acc["type"]]
+        start = view.get("byteOffset", 0) + acc.get("byteOffset", 0)
+        return np.frombuffer(binary, np.float32, acc["count"] * width, start).reshape(-1, width)
+
+    def test_the_part_is_cut_onto_its_node(self):
+        root = self._take(intake.Spin(2.0))
+        (drill,) = [c for c in root.children if c.name == "drill"]
+        k = (3 - intake.EDGE) / 2
+        self.assertTrue(np.all(_world(drill)[:, 2] >= 0.5 * k - 1e-4))
+        self.assertTrue(np.all(_world(root)[:, 2] <= 0.5 * k + 1e-4))
+        self.assertAlmostEqual(drill.matrix_world.translation.z, 0.5 * k, places=3)
+
+    def test_a_spin_loops_one_turn_in_its_seconds(self):
+        gltf, clip, drill = self._clip(self._take(intake.Spin(2.0)))
+        self.assertEqual(clip["name"], "idle")
+        channels = [c for c in clip["channels"] if c["target"]["node"] == drill]
+        self.assertEqual([c["target"]["path"] for c in channels], ["rotation"])
+        time = gltf["accessors"][clip["samplers"][channels[0]["sampler"]]["input"]]
+        self.assertAlmostEqual(time["max"][0] - time["min"][0], 2.0, places=2)
+
+    def test_a_part_between_two_heights_leaves_what_stands_over_it(self):
+        fresh()
+        path = _export(_boxes("take", POST), parent_turn=False)
+        fresh()
+        part = intake.Moving("drill", box=(-0.3, -0.3, 0.3, 0.3), above=0.5, under=0.8, motion=intake.Spin(2.0))
+        root = intake.take(path, intake.Take("post.glb", moving=(part,)), "crystal_extractor")
+        (drill,) = [c for c in root.children if c.name == "drill"]
+        k = (3 - intake.EDGE) / 2
+        z = _world(drill)[:, 2]
+        self.assertTrue(np.all((z >= 0.5 * k - 1e-4) & (z <= 0.8 * k + 1e-4)))
+        self.assertAlmostEqual(float(_world(root)[:, 2].max()), 1.0 * k, places=3)   # the post's top stays put
+
+    def test_a_drill_spins_and_digs_in_one_clip(self):
+        gltf, clip, drill = self._clip(self._take((intake.Spin(1.5), intake.Bob(1.5, -0.08))))
+        paths = sorted(c["target"]["path"] for c in clip["channels"] if c["target"]["node"] == drill)
+        self.assertEqual(paths, ["rotation", "translation"])
+
+    def test_a_bob_rises_its_height_and_comes_back(self):
+        gltf, clip, drill = self._clip(self._take(intake.Bob(1.5, 0.1)))
+        channels = [c for c in clip["channels"] if c["target"]["node"] == drill]
+        self.assertEqual([c["target"]["path"] for c in channels], ["translation"])
+        out = self._floats(gltf, clip["samplers"][channels[0]["sampler"]]["output"])
+        self.assertAlmostEqual(float(np.ptp(out[:, 1])), 0.1, places=3)    # glTF y is up
+        self.assertAlmostEqual(float(out[0, 1]), float(out[-1, 1]), places=4)
+
+
 class CheckTest(unittest.TestCase):
     def test_passes_a_fitted_model_and_names_what_is_wrong_otherwise(self):
         fresh()

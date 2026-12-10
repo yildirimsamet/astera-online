@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { BUILDING_OUTLINE, buildingRim, inkOf } from '../src/v2base/buildingOutline.js';
 import { BUILDING_MODELS } from '../src/v2base/buildingModels.generated.js';
-import { OUTLINE_PX, rimOf } from '../src/v2base/shipLook.js';
+import { rimOf } from '../src/v2base/shipLook.js';
 
 /** agy's models, still waiting for their image-to-3D take: they carry no ink. */
 const OLD = new Set(['BUILDER_DOCK', 'EMP_TRAP', 'ENERGY_WALL', 'PLASMA_MINE', 'PULSE_SPRING', 'RADAR_STATION']);
@@ -39,8 +39,7 @@ describe('the border round a building', () => {
     expect(buildingRim('NOT_A_BUILDING')).toBeNull();
   });
 
-  it('is a hair thin: barely there, a little more than a ship’s', () => {
-    expect(BUILDING_OUTLINE.px).toBeGreaterThan(OUTLINE_PX);
-    expect(BUILDING_OUTLINE.px).toBeLessThanOrEqual(1);
+  it('is one screen pixel wide on every screen (owner 2026-12-10: "1px’e düşür")', () => {
+    expect(BUILDING_OUTLINE.devicePx).toBe(1);
   });
 });

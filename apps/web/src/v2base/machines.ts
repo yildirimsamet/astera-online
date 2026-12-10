@@ -62,7 +62,7 @@ export function machinesOf(doc: BaseDoc, now: number): Machine[] {
 }
 
 /** How a thing moves this instant: stretched up by `stretch`, its gun pointing at `heading`. Null: it stands still. */
-export interface Motion { stretch: number; heading?: number }
+export interface Motion { stretch: number; heading?: number; recoil?: number }
 
 /** Pumps and yards at work. `t` in seconds, each building's own phase added in. */
 export function workMotion(state: MachineState | null, t: number): Motion | null {

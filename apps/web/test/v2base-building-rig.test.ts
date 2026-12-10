@@ -76,6 +76,24 @@ describe('a building model, drawn many times', () => {
     expect(p.z).toBeCloseTo(0, 5);
   });
 
+  it('kicks a gun’s barrels back along its aim when it fires (owner 2026-12-10: "taretlere hafif bir geri tepme")', () => {
+    const material = new THREE.MeshStandardMaterial();
+    const scene = new THREE.Group();
+    const yaw = new THREE.Group(); yaw.name = 'yaw'; yaw.position.y = 1;
+    const recoil = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2, 1), material);
+    recoil.name = 'recoil'; recoil.position.z = 0.6;
+    yaw.add(recoil);
+    scene.add(new THREE.Mesh(new THREE.BoxGeometry(2, 1, 2), material), yaw);
+    const rig = new BuildingRig(scene, []);
+    const barrels = () => at(rig.matrixOf(rig.parts.find((q) => q.node?.name === 'recoil')!));
+    rig.pose(null, 0, { yaw: Math.PI / 2, recoil: 0.2 });
+    expect(barrels().x).toBeCloseTo(0.4, 5);
+    expect(barrels().z).toBeCloseTo(0, 5);
+    // Back where it was the next time it is posed without a kick.
+    rig.pose(null, 0, { yaw: Math.PI / 2 });
+    expect(barrels().x).toBeCloseTo(0.6, 5);
+  });
+
   it('raises the barrel round the pitch node', () => {
     const { scene, clips } = turret();
     const rig = new BuildingRig(scene, clips);

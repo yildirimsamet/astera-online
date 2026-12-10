@@ -8,8 +8,10 @@ the other, two chimneys of different sizes, edges melted round. Here such a mode
            with it: the uv is kept);
   polish   edges sharper than SHARP read hard, flat faces flat (weighted normals); the colour map sharpened, the
            metal a little glossier;
-  thin     a take over its footprint's triangle budget collapsed to THIN of it (the head's cut adds some);
-  head     a gun's head cut off at its neck onto the game's `yaw` node, its barrel turned to the game's front;
+  thin     a take over its footprint's triangle budget collapsed under it (under THIN of it when cuts follow);
+  head     a gun's head cut off at its neck onto the game's `yaw` node, its barrel turned to the game's front, its
+           barrels onto `recoil` under it (the game kicks them back when it fires);
+  moving   parts that move on their own cut onto their nodes, their motion keyed into the `idle` clip;
   fit      its pad centred on its tiles, as wide as they are less EDGE, standing on the ground (a barrel may reach
            past the pad);
   ink      its own colour, its most used paint, for the thin border the game draws round it;
@@ -21,11 +23,13 @@ What each building needs is written in assets/pipeline/takes.py; assets/pipeline
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 from dataclasses import dataclass
 
 import bmesh
 import bpy
 import numpy as np
+from bpy_extras import anim_utils
 from mathutils import Matrix, Vector
 
 from . import qc
@@ -36,7 +40,7 @@ EDGE = 0.2
 # A tool rounds triangles to its own presets (Meshy: 10k), and decimating a finished model smears its texture
 # (alloy_storage 11.9k → 7k, 2026-12-10): a take may draw this much more than a recipe's budget.
 SLACK = 1.75
-# An over-budget take is thinned to this share of its budget, leaving room for the triangles a head's cut adds.
+# A take to be cut (a head, moving parts) is thinned to this share of its budget: the cuts add triangles.
 THIN = 0.9
 GLOSS = 0.75      # metal's roughness × this
 CRISP = 0.9       # unsharp mask strength on the colour map
@@ -63,9 +67,47 @@ class Replace:
 @dataclass(frozen=True)
 class Head:
     """A gun's head: what stands above `above` (m, as loaded; at its neck) turns on the game's `yaw` node.
-    `facing` is where its barrel points as loaded ('-x', '+y', ...)."""
+    `facing` is where its barrel points as loaded ('-x', '+y', ...); what lies further than `barrel` in front of the
+    neck (m, as loaded) is its barrels, kicked back on the `recoil` node when it fires."""
     above: float
     facing: str
+    barrel: float | None = None
+
+
+@dataclass(frozen=True)
+class Spin:
+    """One turn round its up axis every `seconds` (a dish, a drill bit)."""
+    seconds: float
+
+
+@dataclass(frozen=True)
+class Bob:
+    """Up by `rise` (game m) and down again every `seconds` (a pump, a press)."""
+    seconds: float
+    rise: float
+
+
+@dataclass(frozen=True)
+class Sway:
+    """Round its up axis `degrees` either way and back every `seconds` (a crane, an arm)."""
+    seconds: float
+    degrees: float
+
+
+Motion = Spin | Bob | Sway
+
+
+@dataclass(frozen=True)
+class Moving:
+    """A part that moves on its own: the faces whose centres lie in `box` (x0, y0, x1, y1; m as loaded) between
+    `above` and `under`, cut onto a node `name` pivoting at the box's centre at `above`, playing `motion` (one, or
+    several of one period at once) in the game's `clip`."""
+    name: str
+    box: tuple[float, float, float, float]
+    above: float
+    motion: Motion | tuple[Motion, ...]
+    under: float = math.inf
+    clip: str = "idle"
 
 
 @dataclass(frozen=True)
@@ -74,6 +116,7 @@ class Take:
     file: str
     fixes: tuple[Mirror | Replace, ...] = ()
     head: Head | None = None
+    moving: tuple[Moving, ...] = ()
 
 
 # The game's front, where a gun at rest points (buildingRig.ts: yaw 0 faces glTF +z, which is Blender -y).
@@ -210,7 +253,7 @@ def _blur(a: np.ndarray, r: int) -> np.ndarray:
 
 def polish(obj: bpy.types.Object) -> None:
     """Shades the model and its head, and sharpens their one shared material's maps once."""
-    for part in (obj, *obj.children):
+    for part in _parts(obj):
         _shade(part)
     me = obj.data
     found = maps(me.materials[0]) if me.materials else {}
@@ -246,7 +289,7 @@ def _shade(obj: bpy.types.Object) -> None:
 
 
 def _parts(obj: bpy.types.Object) -> list[bpy.types.Object]:
-    return [obj, *obj.children]
+    return [obj, *obj.children_recursive]
 
 
 def _points(obj: bpy.types.Object) -> np.ndarray:
@@ -268,10 +311,10 @@ def fit(obj: bpy.types.Object, tiles: int) -> None:
         @ Matrix.Translation((-centre[0], -centre[1], 0))
     obj.data.transform(m)
     obj.data.update()
-    for child in obj.children:
+    for child in obj.children_recursive:
         child.data.transform(Matrix.Scale(k, 4))
         child.data.update()
-        child.location = m @ child.location
+        child.location = m @ child.location if child.parent is obj else child.location * k
     bpy.context.view_layer.update()
 
 
@@ -283,34 +326,102 @@ def turn(obj: bpy.types.Object, facing: str) -> None:
     obj.data.update()
 
 
-def head(obj: bpy.types.Object, above: float) -> bpy.types.Object:
-    """Cuts what stands above `above` off onto a child named `yaw`, its origin on the neck's axis at the cut."""
+def _split(obj: bpy.types.Object, name: str, plane: tuple[Vector, Vector], keep: Callable[[Vector], bool],
+           pivot: Callable[[np.ndarray], Vector]) -> bpy.types.Object:
+    """Cuts the mesh along `plane` (a point, a normal) and moves the faces whose centres `keep` onto a child `name`,
+    its origin at `pivot` (of the cut's corners)."""
     bm = bmesh.new()
     bm.from_mesh(obj.data)
-    bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, 0, above), plane_no=(0, 0, 1))
-    neck = np.array([v.co for v in bm.verts if abs(v.co.z - above) < 1e-5])
-    pivot = Vector((*((neck.min(0) + neck.max(0)) / 2)[:2], above))
-    top = bm.copy()
-    bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.calc_center_median().z > above], context="FACES")
-    bmesh.ops.delete(top, geom=[f for f in top.faces if f.calc_center_median().z <= above], context="FACES")
-    for part in (bm, top):
-        bmesh.ops.delete(part, geom=[v for v in part.verts if not v.link_faces], context="VERTS")
-    bmesh.ops.translate(top, vec=-pivot, verts=top.verts)
+    co, no = plane
+    bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=co, plane_no=no)
+    cut = np.array([v.co for v in bm.verts if abs((v.co - co).dot(no)) < 1e-5])
+    at = pivot(cut)
+    part = bm.copy()
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if keep(f.calc_center_median())], context="FACES")
+    bmesh.ops.delete(part, geom=[f for f in part.faces if not keep(f.calc_center_median())], context="FACES")
+    for b in (bm, part):
+        bmesh.ops.delete(b, geom=[v for v in b.verts if not v.link_faces], context="VERTS")
+    bmesh.ops.translate(part, vec=-at, verts=part.verts)
     bm.to_mesh(obj.data)
     bm.free()
-    me = bpy.data.meshes.new("yaw")
-    top.to_mesh(me)
-    top.free()
+    me = bpy.data.meshes.new(name)
+    part.to_mesh(me)
+    part.free()
     for m in obj.data.materials:
         me.materials.append(m)
-    gun = bpy.data.objects.new("yaw", me)
+    child = bpy.data.objects.new(name, me)
     for c in obj.users_collection:
-        c.objects.link(gun)
-    gun.parent = obj
-    gun.matrix_parent_inverse = Matrix.Identity(4)
-    gun.location = pivot
+        c.objects.link(child)
+    child.parent = obj
+    child.matrix_parent_inverse = Matrix.Identity(4)
+    child.location = at
     bpy.context.view_layer.update()
+    return child
+
+
+def head(obj: bpy.types.Object, above: float, barrel: float | None = None) -> bpy.types.Object:
+    """Cuts what stands above `above` off onto a child named `yaw`, its origin on the neck's axis at the cut; with a
+    `barrel`, what lies further than that in front of the neck (-y) onto `recoil` under it."""
+    def neck(cut: np.ndarray) -> Vector:
+        return Vector((*((cut.min(0) + cut.max(0)) / 2)[:2], above))
+    gun = _split(obj, "yaw", (Vector((0, 0, above)), Vector((0, 0, 1))), lambda c: c.z > above, neck)
+    if barrel is not None:
+        _split(gun, "recoil", (Vector((0, -barrel, 0)), Vector((0, 1, 0))), lambda c: c.y < -barrel,
+               lambda _: Vector((0, 0, 0)))
     return gun
+
+
+def moving(obj: bpy.types.Object, part: Moving) -> bpy.types.Object:
+    x0, y0, x1, y1 = part.box
+    centre = Vector(((x0 + x1) / 2, (y0 + y1) / 2, part.above))
+    if part.under < math.inf:
+        bm = bmesh.new()
+        bm.from_mesh(obj.data)
+        bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, 0, part.under),
+                               plane_no=(0, 0, 1))
+        bm.to_mesh(obj.data)
+        bm.free()
+    return _split(obj, part.name, (Vector((0, 0, part.above)), Vector((0, 0, 1))),
+                  lambda c: part.above < c.z < part.under and x0 <= c.x <= x1 and y0 <= c.y <= y1, lambda _: centre)
+
+
+def _keys(motion: Motion, z: float, a: float) -> list[tuple[float, str, float]]:
+    if isinstance(motion, Spin):
+        return [(0.0, "rotation_euler", a), (motion.seconds, "rotation_euler", a + 2 * math.pi)]
+    if isinstance(motion, Bob):
+        return [(0.0, "location", z), (motion.seconds / 2, "location", z + motion.rise), (motion.seconds, "location", z)]
+    turn = math.radians(motion.degrees)
+    return [(0.0, "rotation_euler", a), (motion.seconds / 4, "rotation_euler", a + turn),
+            (motion.seconds * 3 / 4, "rotation_euler", a - turn), (motion.seconds, "rotation_euler", a)]
+
+
+def animate(node: bpy.types.Object, motion: Motion | tuple[Motion, ...], clip: str) -> None:
+    """Keys `motion` from where the node rests into an action on the NLA track `clip` (the glb's clip of that name)."""
+    fps = bpy.context.scene.render.fps
+    z, a = node.location.z, node.rotation_euler.z
+    motions = motion if isinstance(motion, tuple) else (motion,)
+    keys = [k for m in motions for k in _keys(m, z, a)]
+    spins = {"rotation_euler"} if any(isinstance(m, Spin) for m in motions) else set()
+    node.animation_data_create()
+    action = bpy.data.actions.new(f"{node.name}.{clip}")
+    node.animation_data.action = action
+    end = 1
+    for seconds, path, value in keys:
+        frame = 1 + round(seconds * fps)
+        end = max(end, frame)
+        getattr(node, path)[2] = value
+        node.keyframe_insert(data_path=path, index=2, frame=frame)
+    bag = anim_utils.action_get_channelbag_for_slot(action, node.animation_data.action_slot)
+    for fc in bag.fcurves:
+        for kp in fc.keyframe_points:
+            kp.interpolation = "LINEAR" if fc.data_path in spins else "BEZIER"
+    node.animation_data.action = None
+    node.location.z, node.rotation_euler.z = z, a
+    track = node.animation_data.nla_tracks.new()
+    track.name = clip
+    strip = track.strips.new(clip, 1, action)
+    strip.name = clip
+    strip.frame_end = end
 
 
 def budget(building: str) -> int:
@@ -371,17 +482,19 @@ def export(obj: bpy.types.Object, building: str, path: str) -> None:
         obj["ink"] = colour
     for o in bpy.data.objects:
         o.select_set(o in _parts(obj))
+    clips = any(o.animation_data and o.animation_data.nla_tracks for o in _parts(obj))
     bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", export_image_format="AUTO", use_selection=True,
-                              export_animations=False, export_extras=True)
+                              export_animations=clips, export_animation_mode="NLA_TRACKS", export_force_sampling=True,
+                              export_extras=True)
 
 
 def thin(obj: bpy.types.Object, most: int) -> None:
-    """Collapses edges until the model has about THIN × `most` triangles; a model within `most` is left alone."""
+    """Collapses edges until the model has at most `most` triangles; a model within `most` is left alone."""
     n = triangles(obj)
     if n <= most:
         return
     mod = obj.modifiers.new("thin", "DECIMATE")
-    mod.ratio = most * THIN / n
+    mod.ratio = most * 0.98 / n
     mod.use_collapse_triangulate = True
     me = bpy.data.meshes.new_from_object(obj.evaluated_get(bpy.context.evaluated_depsgraph_get()))
     obj.modifiers.remove(mod)
@@ -400,9 +513,12 @@ def take(path: str, spec: Take, building: str) -> bpy.types.Object:
             mirror(obj, fix)
         else:
             replace(obj, fix)
-    thin(obj, budget(building))
+    thin(obj, int(budget(building) * (THIN if spec.head or spec.moving else 1)))
     if spec.head:
-        head(obj, spec.head.above)
+        head(obj, spec.head.above, spec.head.barrel)
+    parts = [(moving(obj, part), part) for part in spec.moving]
     polish(obj)
     fit(obj, qc.SPECS[building]["tiles"])
+    for node, part in parts:
+        animate(node, part.motion, part.clip)
     return obj

@@ -55,7 +55,7 @@ def run(building: str, render: bool, force: bool) -> list[str]:
         intake.export(obj, building, os.path.join(folder, f"{building}.glb"))
     if render:
         kit = Kit(building)
-        for part in (obj, *obj.children):
+        for part in (obj, *obj.children_recursive):
             for c in list(part.users_collection):
                 c.objects.unlink(part)
             kit.collection.objects.link(part)
