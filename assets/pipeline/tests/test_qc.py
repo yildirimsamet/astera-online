@@ -1,6 +1,6 @@
 import unittest
 
-from astera_pipe import qc
+from astera_pipe import look, qc
 from astera_pipe.parts import Kit
 from helpers import fresh
 
@@ -56,6 +56,13 @@ class QcTest(unittest.TestCase):
         self.k.box((2, 2, 1.5), at=(0, 0, 0), mat="cyan")
         fails = qc.gate(qc.audit(self.k), self.spec())
         self.assertTrue(any("emissive" in f for f in fails), fails)
+
+    def test_glass_is_a_window_not_a_light(self):
+        # Owner 2026-12-10 (the dome reference): glass reflects with a faint inner light; only lights count as glow.
+        self.k.box((2, 2, 1.5), at=(0, 0, 0), mat="glass")
+        report = qc.audit(self.k)
+        self.assertEqual(report["glow"], 0.0)
+        self.assertLess(look.MATERIALS["glass"].emission, 1.0)
 
     def test_a_model_without_its_identity_colour_fails(self):
         self.k.box((2, 2, 1.5), at=(0, 0, 0), mat="alu")

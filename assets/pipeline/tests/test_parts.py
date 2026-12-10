@@ -37,6 +37,54 @@ class PartsTest(unittest.TestCase):
         self.assertAlmostEqual(max(xs), 2 - self.k.MARGIN, places=3)
         self.assertAlmostEqual(min(xs), -(2 - self.k.MARGIN), places=3)
 
+    def world(self, o):
+        return [o.matrix_world @ v.co for v in o.data.vertices]
+
+    def test_a_wedge_slopes_its_front_back(self):
+        # Armour faces outward along +x (rot turns it): its top front edge sits back by slope × depth.
+        o = self.k.wedge((0.6, 1.0, 0.5), at=(0, 0, 0), mat="paint", slope=0.5)
+        top = [v for v in self.world(o) if v.z > 0.49]
+        low = [v for v in self.world(o) if v.z < 0.01]
+        self.assertAlmostEqual(max(v.x for v in low), 0.3, places=3)
+        self.assertAlmostEqual(max(v.x for v in top), 0.0, places=3)
+        self.assertAlmostEqual(min(v.x for v in top), -0.3, places=3)
+
+    def test_a_band_is_a_hollow_ring(self):
+        o = self.k.band(1.0, 0.2, 0.1, at=(0, 0, 0.5), mat="gunmetal")
+        rs = [math.hypot(v.x, v.y) for v in self.world(o)]
+        self.assertAlmostEqual(max(rs), 1.0, delta=0.02)
+        self.assertAlmostEqual(min(rs), 0.9, delta=0.02)
+        self.assertAlmostEqual(min(v.z for v in self.world(o)), 0.5, places=3)
+        self.assertAlmostEqual(max(v.z for v in self.world(o)), 0.7, places=3)
+
+    def test_a_ribbed_dome_is_glass_held_by_ribs_on_its_surface(self):
+        parts = self.k.ribbed_dome(1.2, 0.6, at=(0, 0, 1), ribs=8, hoops=1, crown=0.3)
+        glass = [o for o in parts if o.data.materials[0].name == "glass"]
+        ribs = [o for o in parts if "rib" in o.name]
+        self.assertEqual(len(glass), 1)
+        self.assertEqual(len(ribs), 8)
+        for o in ribs:
+            for v in self.world(o):
+                # Each rib lies on the dome's ellipse, at most its thickness above it, never inside.
+                e = (math.hypot(v.x, v.y) / 1.2) ** 2 + ((v.z - 1) / 0.6) ** 2
+                self.assertGreater(e, 0.97)
+                self.assertLess(e, 1.25)
+        top = max(v.z for o in parts for v in self.world(o))
+        self.assertAlmostEqual(top, 1.6, delta=0.06)
+
+    def test_a_gate_frames_a_recessed_door(self):
+        parts = self.k.gate(0.6, 0.7, at=(0, 0, 0), facing=0.0)
+        frame = [o for o in parts if "gate_frame" in o.name]
+        door = [o for o in parts if "gate_door" in o.name]
+        self.assertEqual(len(frame), 3)
+        self.assertEqual(len(door), 2)
+        front_frame = max(v.x for o in frame for v in self.world(o))
+        front_door = max(v.x for o in door for v in self.world(o))
+        self.assertLess(front_door, front_frame - 0.02)
+        for o in door:
+            ys = [v.y for v in self.world(o)]
+            self.assertLess(max(ys) - min(ys), 0.31)
+
     def test_panelled_faces_carry_seams(self):
         plain = self.k.box((1, 1, 1), at=(0, 0, 0), mat="alu")
         panels = self.k.box((1, 1, 1), at=(2, 0, 0), mat="alu", panels=(2, 2))

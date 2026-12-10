@@ -119,7 +119,7 @@ MATERIALS: dict[str, Mat] = {
     "graphite": Mat(srgb("#4a4d52"), 0.15, 0.74, 0.0, "cast", 0.3),    # matte composite
     "ceramic": Mat(srgb("#d8d8d2"), 0.0, 0.55, 0.0, "paint", 0.6),     # heat tiles, white panels
     "recess": Mat(srgb("#3a3d43"), 0.3, 0.82, 0.0, "cast", 0.0),       # vents, gaps, holes
-    "glass": Mat(srgb("#2c5470"), 0.0, 0.08, 2.5, "flat", 0.0),
+    "glass": Mat(srgb("#1c3e56"), 0.0, 0.1, 0.5, "flat", 0.0),      # reflects; a faint inner light, not a lamp
     "hazard": Mat(srgb("#e3b021"), 0.2, 0.5, 0.0, "hazard", 0.6),      # painted warning stripes
     "cyan": Mat(srgb("#45d6ff"), 0.0, 0.3, 3.0, "flat"),
     "amber": Mat(srgb("#ffa21f"), 0.0, 0.3, 3.0, "flat"),

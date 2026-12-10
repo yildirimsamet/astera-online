@@ -38,9 +38,10 @@ class LookTest(unittest.TestCase):
         self.assertGreater(abs(hue(look.GROUPS["army"].paint) - hue(look.GROUPS["deuterium"].paint)), 60)
 
     def test_nothing_is_too_dark(self):
-        # Art direction: avoid excessively dark bodies; only recesses may go near black, never below 0.04 linear.
+        # Art direction: avoid excessively dark bodies; only recesses and glass (a window reads by what it mirrors,
+        # dark like the reference dome, owner 2026-12-10) may go darker, never below 0.04 linear.
         for name, m in look.MATERIALS.items():
-            floor = 0.04 if name == "recess" else 0.06
+            floor = 0.04 if name in ("recess", "glass") else 0.06
             self.assertGreaterEqual(look.luminance(m.base), floor, name)
         for g in look.GROUPS.values():
             self.assertGreaterEqual(look.luminance(g.paint), 0.06)

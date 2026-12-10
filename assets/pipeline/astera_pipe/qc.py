@@ -39,6 +39,7 @@ for _gun in ("bastion", "harpoon", "mortar", "thorn", "probe_battery"):
 
 DARK = 0.13       # the seen surface's mean albedo luminance (linear) may not fall below this
 GLOWING = 0.08    # at most this share of the seen surface gives light
+LIGHT = 1.0       # emission from here up is a light (a strip, a lamp); below it a window's faint inner glow
 IDENTITY = 0.06   # at least this share of the seen surface wears the group's colour
 
 
@@ -85,7 +86,7 @@ def audit(kit: Kit) -> dict:
         ev.to_mesh_clear()
     total = sum(seen.values()) or 1.0
     lum = sum(look.luminance(look.material(look.key_of(n), kit.group).base) * a for n, a in seen.items() if n != "none") / total
-    glow = sum(a for n, a in seen.items() if n != "none" and look.material(look.key_of(n), kit.group).emission > 0) / total
+    glow = sum(a for n, a in seen.items() if n != "none" and look.material(look.key_of(n), kit.group).emission >= LIGHT) / total
     identity = sum(a for n, a in seen.items() if look.key_of(n) in look.GROUP_KEYS) / total
     clips = sorted({t.name for o in kit.root_objects() if o.animation_data for t in o.animation_data.nla_tracks})
     return {

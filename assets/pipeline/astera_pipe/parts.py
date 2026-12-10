@@ -154,7 +154,8 @@ class Kit:
 
     # ---- shapes ------------------------------------------------------------------------------------------------
     def box(self, size: Vec3, at: Vec3 = (0, 0, 0), mat: str = "alu", bevel: float = 0.03,
-            panels: tuple[int, int] | None = None, parent=None, rot: float = 0.0, taper: float = 1.0) -> bpy.types.Object:
+            panels: tuple[int, int] | None = None, parent=None, rot: float = 0.0, taper: float = 1.0,
+            kind: str = "box") -> bpy.types.Object:
         """A bevelled block; `panels` (along x, along y) cuts its faces into plates with seams; `taper` narrows its top."""
         sx, sy, sz = size
         bm = bmesh.new()
@@ -180,7 +181,7 @@ class Kit:
             gap = min(0.03, 0.08 * min(sx, sy) / max(nx, ny))
             faces = [f for f in bm.faces if f.normal.z > -0.5]
             bmesh.ops.inset_individual(bm, faces=faces, thickness=gap, depth=-gap * 0.6, use_even_offset=True)
-        return self._object("box", bm, mat, at, parent, min(bevel, gap * 0.45) if gap else bevel, rot)
+        return self._object(kind, bm, mat, at, parent, min(bevel, gap * 0.45) if gap else bevel, rot)
 
     def cyl(self, r: float, h: float, at: Vec3 = (0, 0, 0), mat: str = "alu", sides: int = 16, bevel: float = 0.02,
             parent=None, axis: str = "Z", r_top: float | None = None) -> bpy.types.Object:
@@ -219,6 +220,97 @@ class Kit:
         bmesh.ops.holes_fill(bm, edges=rim)
         bmesh.ops.scale(bm, vec=Vector((r, r, h)), verts=bm.verts)
         return self._object("dome", bm, mat, at, parent, bevel, uv="cyl:Z")
+
+    def wedge(self, size: Vec3, at: Vec3 = (0, 0, 0), mat: str = "paint", slope: float = 0.4, bevel: float = 0.03,
+              parent=None, rot: float = 0.0) -> bpy.types.Object:
+        """An armour block whose front (+x, turned by `rot`) leans back: its top front edge sits `slope` × depth back."""
+        sx, sy, sz = size
+        bm = bmesh.new()
+        bmesh.ops.create_cube(bm, size=1.0)
+        bmesh.ops.scale(bm, vec=Vector((sx, sy, sz)), verts=bm.verts)
+        bmesh.ops.translate(bm, vec=Vector((0, 0, sz / 2)), verts=bm.verts)
+        for v in bm.verts:
+            if v.co.z > sz / 2 and v.co.x > 0:
+                v.co.x -= slope * sx
+        return self._object("wedge", bm, mat, at, parent, bevel, rot)
+
+    def band(self, r: float, h: float, t: float, at: Vec3 = (0, 0, 0), mat: str = "gunmetal", sides: int = 24,
+             bevel: float = 0.01, parent=None) -> bpy.types.Object:
+        """A hollow ring (a collar, a rim): outer radius `r`, `t` thick, `h` tall from `at`."""
+        bm = bmesh.new()
+        ring = []
+        for i in range(sides):
+            a = 2 * math.pi * i / sides
+            c, s_ = math.cos(a), math.sin(a)
+            ring.append([bm.verts.new((rad * c, rad * s_, z)) for rad, z in ((r, 0), (r, h), (r - t, h), (r - t, 0))])
+        for i in range(sides):
+            p, q = ring[i], ring[(i + 1) % sides]
+            for k in range(4):
+                bm.faces.new((p[k], q[k], q[(k + 1) % 4], p[(k + 1) % 4]))
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        return self._object("band", bm, mat, at, parent, bevel, uv="cyl:Z")
+
+    def _rib(self, r: float, h: float, phi_end: float, w: float, t: float, at: Vec3, mat: str, rot: float,
+             parent, steps: int = 7) -> bpy.types.Object:
+        """One meridian rib on the ellipse (r, h): on its surface, `t` proud of it, `w` wide, from the rim to phi_end."""
+        bm = bmesh.new()
+        rows = []
+        for i in range(steps + 1):
+            phi = phi_end * i / steps
+            px, pz = r * math.cos(phi), h * math.sin(phi)
+            nx, nz = math.cos(phi) / r, math.sin(phi) / h
+            ln = math.hypot(nx, nz)
+            nx, nz = nx / ln, nz / ln
+            rows.append([bm.verts.new((px + nx * d, side * w / 2, pz + nz * d))
+                         for d, side in ((0, -1), (t, -1), (t, 1), (0, 1))])
+        for a, b in zip(rows, rows[1:]):
+            for k in range(4):
+                bm.faces.new((a[k], b[k], b[(k + 1) % 4], a[(k + 1) % 4]))
+        bm.faces.new(rows[0][::-1])
+        bm.faces.new(rows[-1])
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        return self._object("rib", bm, mat, at, parent, min(0.012, t * 0.3), rot)
+
+    def ribbed_dome(self, r: float, h: float, at: Vec3 = (0, 0, 0), ribs: int = 12, hoops: int = 1, crown: float = 0.25,
+                    mat: str = "alu", glass: str = "glass", rib_w: float = 0.07, rib_t: float = 0.05,
+                    parent=None) -> list:
+        """A glass dome held by `ribs` meridian ribs and `hoops` latitude rings, the ribs meeting at a `crown` ring."""
+        x, y, z = at
+        parts = [self.dome(r, h, at=at, mat=glass, sides=max(16, ribs * 2), rings=6, parent=parent)]
+        phi_end = math.acos(min(1.0, crown / r))
+        for i in range(ribs):
+            parts.append(self._rib(r, h, phi_end, rib_w, rib_t, at, mat, 2 * math.pi * i / ribs, parent))
+        for k in range(1, hoops + 1):
+            phi = phi_end * k / (hoops + 1)
+            parts.append(self.band(r * math.cos(phi) + rib_t, rib_w, rib_t * 1.6,
+                                   at=(x, y, z + h * math.sin(phi) - rib_w / 2), mat=mat, sides=max(16, ribs * 2),
+                                   parent=parent))
+        top = z + h * math.sin(phi_end)
+        parts.append(self.cyl(crown * 1.08, 0.07, at=(x, y, top - 0.02), mat=mat, sides=max(12, ribs), parent=parent))
+        return parts
+
+    def gate(self, w: float, h: float, at: Vec3 = (0, 0, 0), facing: float = 0.0, depth: float = 0.12,
+             frame: str = "gunmetal", door: str = "panel", light: str = "cyan", parent=None) -> list:
+        """A framed double door facing +x (turned by `facing`): two posts and a lintel proud of two recessed leaves,
+        a light strip down each post."""
+        fw = max(0.06, 0.18 * w)
+        c, s_ = math.cos(facing), math.sin(facing)
+
+        def place(lx: float, ly: float, lz: float) -> Vec3:
+            return (at[0] + lx * c - ly * s_, at[1] + lx * s_ + ly * c, at[2] + lz)
+
+        parts = []
+        for side in (-1, 1):
+            parts.append(self.box((depth, fw, h), at=place(0, side * (w + fw) / 2, 0), mat=frame, bevel=0.02,
+                                  parent=parent, rot=facing, kind="gate_frame"))
+        parts.append(self.box((depth, w + 2 * fw, fw), at=place(0, 0, h), mat=frame, bevel=0.02, parent=parent,
+                              rot=facing, kind="gate_frame"))
+        for side in (-1, 1):
+            parts.append(self.box((0.04, w / 2 - 0.01, h), at=place(-0.02, side * w / 4, 0), mat=door, bevel=0.008,
+                                  parent=parent, rot=facing, kind="gate_door"))
+            parts.append(self.strip((0.02, 0.03, h * 0.6), at=place(depth / 2 + 0.008, side * (w + fw) / 2, h * 0.2),
+                                    mat=light, parent=parent, rot=facing))
+        return parts
 
     def pipe(self, points: Sequence[Vec3], r: float, mat: str = "steel", parent=None, sides: int = 8) -> bpy.types.Object:
         """A pipe through `points` (local to its parent), capped at both ends."""
