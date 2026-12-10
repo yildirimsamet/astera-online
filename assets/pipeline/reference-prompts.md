@@ -1,5 +1,68 @@
 # Reference image prompts (owner 2026-12-10)
 
+## Image → 3D (Meshy / Tripo), the current path
+
+Owner 2026-12-10: one picture per building, made in an image tool with ONE style reference attached (the command
+centre picture the owner liked, `~/Downloads/WhatsApp Image 2026-12-09 at 22.58.39.jpeg`), then turned into a 3D model
+by Meshy or Tripo. Use the same reference for every building so the base reads as one family. Fill the two
+`[...]` lines from the table below and paste the block.
+
+```
+Use the attached image as the style reference: match its materials, colours, level of detail and rendering exactly. Draw a new building in that style.
+
+Building: [NAME, footprint]: [WHAT IT IS].
+Accent colour: [COLOUR] on about a quarter of the armour panels and light strips; everything else as in the reference.
+
+The image will be turned into a 3D model, so:
+- One single building standing on its own square armoured base pad, centred, the whole object in frame with empty margin on every side. Nothing cut off.
+- Three-quarter view from above, about 35 degrees down, one corner of the base pointing at the viewer, so the roof and two side walls are all clearly visible.
+- Plain flat white background. No ground, no scenery, no other objects, no cast shadow.
+- Soft, even studio light from the front. No dark shadows, no strong highlights or reflections, no glow, bloom or haze around the lights.
+- Sharp and in focus everywhere. No depth of field, no fisheye or wide-angle distortion.
+- Solid, chunky shapes. No thin wires, cables, railings or floating parts. No text, logos or people.
+- Square image, at least 1024 x 1024.
+```
+
+| id | [NAME, footprint]: [WHAT IT IS] | [COLOUR] |
+| --- | --- | --- |
+| command_center | Command Center, 4x4: an armoured headquarters dome of ribbed armour segments with blue glass between them, a heavy front gate and a central tower with an antenna spire | cobalt blue #2d4f86 |
+| builder_dock | Builder Drone Dock, 2x2: a compact landing pad with a drone bay and a parked work drone | cobalt blue #2d4f86 |
+| clan_hangar | Clan Support Hangar, 3x3: a reinforced hangar with large doors and a tall flag mast | cobalt blue #2d4f86 |
+| energy_wall | Energy Wall, 1x1: one straight armoured wall block with an energy emitter on top, flat ends so blocks join in a row | cobalt blue #2d4f86 |
+| alloy_refinery | Alloy Refinery, 3x3: an industrial smelter with a furnace, short chimney stacks and a glowing molten core seen through a slot | burnt orange #c4621f |
+| alloy_storage | Alloy Storage, 3x3: an armoured vault with stacked metal ingots behind heavy frames | burnt orange #c4621f |
+| mining_dock | Mining Dock, 3x3: a landing dock for a small mining ship, with a crane arm and ore hoppers | burnt orange #c4621f |
+| crystal_extractor | Crystal Extractor, 3x3: a drilling rig with a drill head sunk into a cluster of glowing ice-blue crystals | ice blue #5fb4e0 |
+| crystal_storage | Crystal Storage, 3x3: an armoured containment silo with narrow windows showing stored glowing ice-blue crystals | ice blue #5fb4e0 |
+| deuterium_drill | Deuterium Drill, 3x3: a heavy pump derrick drilling into the ground, with thick pipes and pressure valves | green #6aa832 |
+| deuterium_storage | Deuterium Storage, 3x3: a cluster of pressurised cylindrical tanks joined by pipes, with glowing green level gauges | green #6aa832 |
+| bastion | Bastion, 3x3: a heavy twin-barrel cannon turret on a round armoured base | red #b0262c |
+| mortar | Mortar, 3x3: a short, wide-mouthed mortar launcher in a low armoured ring | red #b0262c |
+| harpoon | Harpoon Tower, 3x3: a tall tower carrying a long harpoon launcher with a cable drum | red #b0262c |
+| thorn | Thorn, 3x3: a fast multi-barrel point-defence turret with spiked armour plates | red #b0262c |
+| intercept_ramp | Intercept Ramp, 3x3: an angled launch ramp with a rack of interceptor missiles | red #b0262c |
+| arc_pylon | Arc Pylon, 2x2: a tall armoured pylon with heavy electric coil rings at the top | red #b0262c |
+| research_lab | Research Lab, 3x3: a laboratory block with a glass observation dome and sensor antennas | violet #7446c4 |
+| radar_station | Radar Station, 3x3: a large radar dish on an armoured swivel mount | violet #7446c4 |
+| weapons_workshop | Weapons Workshop, 3x3: a workshop with an open bay and a robotic assembly arm | violet #7446c4 |
+| capsule_lab | Capsule Lab, 3x3: a sealed lab with a containment cradle holding a large cargo capsule | violet #7446c4 |
+| probe_battery | Probe Battery, 2x2: a small battery of quick-firing guns on a swivel mount, aimed at the sky | violet #7446c4 |
+| shipyard | Shipyard, 3x3: a construction gantry with cranes around a half-built small spaceship | teal #2f9e9a |
+| fleet_hangar | Fleet Hangar, 4x4: a large armoured hangar with two sliding doors | teal #2f9e9a |
+| launch_pad | Launch Pad, 3x3: a round launch platform with blast deflector walls | teal #2f9e9a |
+| repair_yard | Repair Yard, 3x3: a repair dock with robotic welding arms around an empty ship cradle | teal #2f9e9a |
+| plasma_mine | Plasma Mine, 1x1 (small square floor plate, no pad): a flat disc mine half sunk into the plate with a glowing core | yellow #e0b020 |
+| pulse_spring | Pulse Spring, 1x1 (small square floor plate, no pad): a spring-loaded launch plate | yellow #e0b020 |
+| emp_trap | EMP Trap, 2x2 (low square floor plate, no pad): a low armoured coil emitter | yellow #e0b020 |
+
+In Meshy / Tripo:
+- Image enhancement / redraw off when the picture is good (it redraws the picture otherwise). Texture on, PBR on.
+- Target triangles, if asked: 1x1 1,500 · 2x2 3,500 · 3x3 7,000 · 4x4 10,000.
+- Export GLB and save it as `~/Downloads/meshy_convert/<id>.glb` (the id from the table); the pipeline polishes it.
+- Read the result as clay (texture off): melted or missing shapes are fixed by a better picture, not by polishing.
+
+## Older: group concept sheets (Blender remake path)
+
 One image per building group, made by the owner with a free image tool (Gemini in Google AI Studio, Bing Image
 Creator). Each image is the reference a recipe is camera-matched against. Paste one whole block; save the result as
 `~/Downloads/ref-<group>.png`. The core image is done (`~/Downloads/Futuristic Sci-Fi Base Showcase.png`, made
