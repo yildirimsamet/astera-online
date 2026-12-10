@@ -14,7 +14,8 @@ Building: [NAME, footprint]: [WHAT IT IS].
 Accent colour: [COLOUR] on about a quarter of the armour panels and light strips; everything else as in the reference.
 
 The image will be turned into a 3D model, so:
-- One single building standing on its own square armoured base pad, centred, the whole object in frame with empty margin on every side. Nothing cut off.
+- One single building standing on its own armoured base pad, centred, the whole object in frame with empty margin on every side. Nothing cut off. The pad is square, unless the building line names a rectangle (4x3: long side running from the left corner to the back corner).
+- Parts that will move in the game (a dish, a drill, a crane or robot arm, gun barrels) are separate solid pieces joined to the body by a clear, thick neck or hinge, not melted into it.
 - Three-quarter view from above, about 35 degrees down, one corner of the base pointing at the viewer, so the roof and two side walls are all clearly visible.
 - Plain flat white background. No ground, no scenery, no other objects, no cast shadow.
 - Soft, even studio light from the front. No dark shadows, no strong highlights or reflections, no glow, bloom or haze around the lights.
@@ -24,12 +25,17 @@ The image will be turned into a 3D model, so:
 - Square image, at least 1024 x 1024.
 ```
 
+Owner 2026-12-11: the rows for builder_dock, clan_hangar, energy_wall, shipyard, fleet_hangar, launch_pad, repair_yard,
+thorn, intercept_ramp, radar_station, weapons_workshop, capsule_lab and the three traps say what the building is
+about in the middle of the picture, so two buildings of one colour never read alike (shipyard builds a new ship,
+repair yard mends a damaged one).
+
 | id | [NAME, footprint]: [WHAT IT IS] | [COLOUR] |
 | --- | --- | --- |
 | command_center | Command Center, 4x4: an armoured headquarters dome of ribbed armour segments with blue glass between them, a heavy front gate and a central tower with an antenna spire | cobalt blue #2d4f86 |
-| builder_dock | Builder Drone Dock, 2x2: a compact landing pad with a drone bay and a parked work drone | cobalt blue #2d4f86 |
-| clan_hangar | Clan Support Hangar, 3x3: a reinforced hangar with large doors and a tall flag mast | cobalt blue #2d4f86 |
-| energy_wall | Energy Wall, 1x1: one straight armoured wall block with an energy emitter on top, flat ends so blocks join in a row | cobalt blue #2d4f86 |
+| builder_dock | Builder Drone Dock, 2x2: a small landing pad with hazard-striped landing marks and one chunky four-rotor work drone parked on it (rotors as solid discs, not thin blades), a low tool locker on one side with a heavy robot gripper arm resting on top | cobalt blue #2d4f86 |
+| clan_hangar | Clan Support Hangar, 3x3: a fortified hangar with one big armoured front door, and above the door a large flat shield-shaped clan crest plate (a plain blank emblem, no text or symbol); a thick square banner tower beside it carrying a solid armoured banner panel, so it reads as a guild hall, not a plain hangar | cobalt blue #2d4f86 |
+| energy_wall | Energy Wall, 1x1: one straight, thick armoured wall block, as long as it is wide at the base, with a low energy emitter ridge along its top (a solid rail of light, not a beam) and flat plain ends so blocks join seamlessly in a row | cobalt blue #2d4f86 |
 | alloy_refinery | Alloy Refinery, 3x3: an industrial smelter with a furnace, short chimney stacks and a glowing molten core seen through a slot | burnt orange #c4621f |
 | alloy_storage | Alloy Storage, 3x3: an armoured vault with an open top where stacked glowing orange alloy ingots show, tall corner pillars of bright polished titanium, stepped heights (not a plain cube) | burnt orange #c4621f |
 | mining_dock | Mining Dock, 3x3: a landing dock for a small mining ship, with a crane arm and ore hoppers | burnt orange #c4621f |
@@ -40,21 +46,21 @@ The image will be turned into a 3D model, so:
 | bastion | Bastion, 3x3: a heavy twin-barrel cannon turret on a round armoured base | red #b0262c |
 | mortar | Mortar, 3x3: a short, wide-mouthed mortar launcher in a low armoured ring | red #b0262c |
 | harpoon | Harpoon Tower, 3x3: a tall tower carrying a long harpoon launcher with a cable drum | red #b0262c |
-| thorn | Thorn, 3x3: a fast multi-barrel point-defence turret with spiked armour plates | red #b0262c |
-| intercept_ramp | Intercept Ramp, 3x3: an angled launch ramp with a rack of interceptor missiles | red #b0262c |
+| thorn | Thorn, 3x3: a fast rotary point-defence gun: a short, thick six-barrel rotary cannon (barrels bundled in one heavy cylinder) clearly pointing forward from a compact turret head; a few short angular armour fins on the base like thorns, small next to the gun | red #b0262c |
+| intercept_ramp | Intercept Ramp, 3x3: a steep launch rail angled up at about 40 degrees, with one large interceptor missile lying on the rail ready to fire, its nose pointing up and away; a low armoured box at the rail's foot holding two more missiles | red #b0262c |
 | arc_pylon | Arc Pylon, 2x2: a tall armoured pylon with heavy electric coil rings at the top | red #b0262c |
 | research_lab | Research Lab, 3x3: a laboratory block with a glass observation dome and sensor antennas | violet #7446c4 |
-| radar_station | Radar Station, 3x3: a large radar dish on an armoured swivel mount | violet #7446c4 |
-| weapons_workshop | Weapons Workshop, 3x3: a workshop with an open bay and a robotic assembly arm | violet #7446c4 |
-| capsule_lab | Capsule Lab, 3x3: a sealed lab with a containment cradle holding a large cargo capsule | violet #7446c4 |
+| radar_station | Radar Station, 3x3: one very large round radar dish, wider than half the pad, tilted up, on a thick turntable mount (the dish turns in the game: dish and its arm are one solid piece above the turntable), a low armoured control block under it | violet #7446c4 |
+| weapons_workshop | Weapons Workshop, 3x3: an open-front workshop bay with a long heavy workbench in front, a large half-assembled gun barrel lying on the bench, and one big robotic arm on a pillar reaching over it; open bay, not a closed box | violet #7446c4 |
+| capsule_lab | Capsule Lab, 3x3: an open circular cradle in the middle holding one large cargo capsule with its lid lifted open, colourful glowing cargo crystals visible inside; three short scanner arms leaning over it from the ring | violet #7446c4 |
 | probe_battery | Probe Battery, 2x2: a small battery of quick-firing guns on a swivel mount, aimed at the sky | violet #7446c4 |
-| shipyard | Shipyard, 3x3: a construction gantry with cranes around a half-built small spaceship | teal #2f9e9a |
-| fleet_hangar | Fleet Hangar, 4x4: a large armoured hangar with two sliding doors | teal #2f9e9a |
-| launch_pad | Launch Pad, 3x3: a round launch platform with blast deflector walls | teal #2f9e9a |
-| repair_yard | Repair Yard, 3x3: a repair dock with robotic welding arms around an empty ship cradle | teal #2f9e9a |
-| plasma_mine | Plasma Mine, 1x1 (small square floor plate, no pad): a flat disc mine half sunk into the plate with a glowing core | yellow #e0b020 |
-| pulse_spring | Pulse Spring, 1x1 (small square floor plate, no pad): a spring-loaded launch plate | yellow #e0b020 |
-| emp_trap | EMP Trap, 2x2 (low square floor plate, no pad): a low armoured coil emitter | yellow #e0b020 |
+| shipyard | Shipyard, 3x3: an open-topped construction frame (no roof) with a NEW small spaceship being built inside: its hull only half plated, the front plated and painted, the back still bare ribs; two heavy gantry cranes over it holding a hull plate. The building is about the ship in the middle | teal #2f9e9a |
+| fleet_hangar | Fleet Hangar, 4x3 (rectangle): a long airfield like a short runway: a low wide hangar building at the back end with a big open front door showing a dark interior, and in front of it a landing strip with painted landing marks and edge lights running the length of the pad; two small fighter ships parked on the strip | teal #2f9e9a |
+| launch_pad | Launch Pad, 3x3: a round launch platform with one tall cargo rocket standing upright in the centre on its fins, held by a chunky service tower beside it with two arms gripping the rocket, low blast deflector walls around the ring | teal #2f9e9a |
+| repair_yard | Repair Yard, 3x3: a dry dock holding a COMPLETE but battle-damaged small spaceship in heavy clamps (scorched dark armour plates, one plate missing, a dented nose); one big crane arm leaning over it and two short robotic welding arms touching the hull. No building around the ship, the ship is the centre | teal #2f9e9a |
+| plasma_mine | Plasma Mine, 1x1 (small square floor plate, no pad): a flat, wide disc mine half sunk into the plate, a small round yellow core in its centre under a grille, hazard stripes on the rim; low, hard to notice | yellow #e0b020 |
+| pulse_spring | Pulse Spring, 1x1 (small square floor plate, no pad): a square hinged launch plate on a thick visible coil spring, the plate's top with yellow and black hazard stripes, a chunky hinge on one side | yellow #e0b020 |
+| emp_trap | EMP Trap, 2x2 (low square floor plate, no pad): a low round coil emitter sunk into the plate: a thick copper coil ring around a dark central core, four small prongs at the corners, hazard stripes on the plate edge | yellow #e0b020 |
 
 In Meshy / Tripo:
 - Image enhancement / redraw off when the picture is good (it redraws the picture otherwise). Texture on, PBR on.
