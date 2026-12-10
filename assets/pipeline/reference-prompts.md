@@ -19,6 +19,7 @@ The image will be turned into a 3D model, so:
 - Plain flat white background. No ground, no scenery, no other objects, no cast shadow.
 - Soft, even studio light from the front. No dark shadows, no strong highlights or reflections, no glow, bloom or haze around the lights.
 - Sharp and in focus everywhere. No depth of field, no fisheye or wide-angle distortion.
+- Symmetrical: the left and right halves mirror each other, and repeated parts (chimneys, tanks, towers) are identical.
 - Solid, chunky shapes. No thin wires, cables, railings or floating parts. No text, logos or people.
 - Square image, at least 1024 x 1024.
 ```
@@ -57,6 +58,7 @@ The image will be turned into a 3D model, so:
 
 In Meshy / Tripo:
 - Image enhancement / redraw off when the picture is good (it redraws the picture otherwise). Texture on, PBR on.
+- Symmetry: On (Meshy). Without it one chimney comes out smaller or one side flatter (alloy refinery and storage, 2026-12-10).
 - Target triangles, if asked: 1x1 1,500 · 2x2 3,500 · 3x3 7,000 · 4x4 10,000.
 - Export GLB and save it as `~/Downloads/meshy_convert/<id>.glb` (the id from the table); the pipeline polishes it.
 - Read the result as clay (texture off): melted or missing shapes are fixed by a better picture, not by polishing.
