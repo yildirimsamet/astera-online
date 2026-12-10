@@ -14,6 +14,7 @@ const Gltf = z.object({
   images: z.array(z.object({ mimeType: z.string().optional() })).optional(),
   extensionsUsed: z.array(z.string()).optional(),
   meshes: z.array(z.object({ primitives: z.array(z.object({ attributes: z.record(z.string(), z.number()) })) })),
+  nodes: z.array(z.object({ name: z.string().optional(), children: z.array(z.number()).optional(), rotation: z.array(z.number()).optional() })).optional(),
   accessors: z.array(z.object({ componentType: z.number(), normalized: z.boolean().optional() })),
 });
 
@@ -30,7 +31,8 @@ function gltfOf(path: string): z.infer<typeof Gltf> {
  * colour, metal-roughness and normal maps as webp, the geometry meshopt-packed.
  */
 describe('a shipped image-to-3D building', () => {
-  it.each(['command_center', 'alloy_refinery', 'alloy_storage'])('%s wears its own painted maps', (id) => {
+  it.each(['command_center', 'alloy_refinery', 'alloy_storage', 'crystal_extractor', 'crystal_storage', 'deuterium_drill',
+    'deuterium_storage', 'fleet_hangar', 'launch_pad', 'intercept_ramp', 'bastion', 'thorn', 'harpoon', 'mortar'])('%s wears its own painted maps', (id) => {
     const gltf = gltfOf(resolve(`public/assets/v2base/buildings/${id}.glb`));
     expect(gltf.materials).toHaveLength(1);
     const [m] = gltf.materials;
@@ -43,5 +45,16 @@ describe('a shipped image-to-3D building', () => {
     for (const mesh of gltf.meshes) {
       for (const p of mesh.primitives) expect(Object.keys(p.attributes).sort()).toEqual(['NORMAL', 'POSITION', 'TEXCOORD_0']);
     }
+  });
+
+  // buildingRig.ts turns a gun by its `yaw` node: a taken gun's head is cut off onto it, its base the parent mesh.
+  it.each(['bastion', 'thorn', 'harpoon', 'mortar'])('%s turns its head on a yaw node', (id) => {
+    const gltf = gltfOf(resolve(`public/assets/v2base/buildings/${id}.glb`));
+    const nodes = gltf.nodes ?? [];
+    const yaw = nodes.findIndex((n) => n.name === 'yaw');
+    expect(yaw).toBeGreaterThanOrEqual(0);
+    const parent = nodes.find((n) => n.children?.includes(yaw));
+    expect(parent).toBeDefined();
+    expect(nodes[yaw]?.rotation ?? [0, 0, 0, 1]).toEqual([0, 0, 0, 1]);
   });
 });

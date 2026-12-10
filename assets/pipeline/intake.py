@@ -4,7 +4,7 @@ Take level-1 building models from the image-to-3D tool into the game (takes.py, 
     ~/Desktop/Blender-5.2.2/blender --background --factory-startup --python-exit-code 1 \
         --python assets/pipeline/intake.py -- alloy_storage [more ids] [--no-render] [--force]
 
-Reads assets/source/models/buildings/<id>/take/<file> (copied there from ~/Downloads/meshy_convert the first time),
+Reads assets/source/models/buildings/<id>/take/<file> (copied there from ~/Downloads/meshy_convert or a folder in it, the first time),
 writes <id>.glb (then `node tools/v2-buildings.mjs <id>`) and review/<id>-*.png. A model that fails its check is
 not exported unless --force. Exit code 1 when any fails.
 """
@@ -30,6 +30,14 @@ SOURCE = os.path.join(ROOT, "assets", "source", "models", "buildings")
 INBOX = os.path.expanduser("~/Downloads/meshy_convert")
 
 
+def _inbox(name: str) -> str:
+    """The owner's download folder or one of its subfolders."""
+    for folder, _, files in os.walk(INBOX):
+        if name in files:
+            return os.path.join(folder, name)
+    raise FileNotFoundError(f"{name} is not under {INBOX}")
+
+
 def run(building: str, render: bool, force: bool) -> list[str]:
     bpy.ops.wm.read_factory_settings(use_empty=True)
     spec = TAKES[building]
@@ -38,19 +46,19 @@ def run(building: str, render: bool, force: bool) -> list[str]:
     raw = os.path.join(folder, "take", spec.file)
     if not os.path.exists(raw):
         os.makedirs(os.path.dirname(raw), exist_ok=True)
-        shutil.copyfile(os.path.join(INBOX, spec.file), raw)
-    obj = intake.take(raw, spec.fixes, building)
+        shutil.copyfile(_inbox(spec.file), raw)
+    obj = intake.take(raw, spec, building)
     fails = intake.check(obj, building)
-    obj.data.calc_loop_triangles()
-    print(f"TAKE {building}: tris={len(obj.data.loop_triangles)} budget={intake.budget(building)} "
+    print(f"TAKE {building}: tris={intake.triangles(obj)} budget={intake.budget(building)} "
           f"{'PASS' if not fails else 'FAIL ' + '; '.join(fails)}")
     if not fails or force:
         intake.export(obj, building, os.path.join(folder, f"{building}.glb"))
     if render:
         kit = Kit(building)
-        for c in list(obj.users_collection):
-            c.objects.unlink(obj)
-        kit.collection.objects.link(obj)
+        for part in (obj, *obj.children):
+            for c in list(part.users_collection):
+                c.objects.unlink(part)
+            kit.collection.objects.link(part)
         obj.parent = kit.root
         stage.render_all(kit, os.path.join(folder, "review"), SPECS[building]["tiles"])
     return fails

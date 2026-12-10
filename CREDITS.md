@@ -126,7 +126,7 @@ them into `detail.webp` and `normal.webp`; the colours are ours. `flat` and `haz
 
 | File | Used for | Made with | Author | Licence |
 | --- | --- | --- | --- | --- |
-| `command_center.glb`, `alloy_refinery.glb`, `alloy_storage.glb` | v2 base, level 1 | Meshy (meshy.ai), from the owner's pictures; repaired and polished by `assets/pipeline/intake.py` | the owner | Meshy free plan: CC BY 4.0, credit "Meshy"; paid plan: owned outright. Plan to be confirmed by the owner. |
+| The level-1 buildings listed in `assets/pipeline/takes.py` | v2 base, level 1 | Meshy (meshy.ai), from the owner's pictures; repaired and polished by `assets/pipeline/intake.py` | the owner | CC BY 4.0: credit "Meshy" |
 
 ## v2 interface icons (`apps/web/public/assets/v2base/ui/*.webp`)
 

@@ -223,6 +223,75 @@ class FitTest(unittest.TestCase):
         self.assertAlmostEqual(pts[:, 2].min(), 0.0, places=4)
 
 
+# A gun: a pad, a neck at x 0.3 it turns on, a head, and a barrel pointing -x past the pad's edge.
+GUN = [((-1.0, -1.0, 0.0), (1.0, 1.0, 0.2)), ((0.1, -0.2, 0.2), (0.5, 0.2, 0.6)), ((-0.2, -0.4, 0.6), (0.8, 0.4, 0.9)),
+       ((-1.4, -0.1, 0.7), (-0.2, 0.1, 0.8))]
+
+
+def _gun_take() -> bpy.types.Object:
+    fresh()
+    path = _export(_boxes("take", GUN), parent_turn=False)
+    fresh()
+    return intake.take(path, intake.Take("gun.glb", head=intake.Head(above=0.4, facing="-x")), "bastion")
+
+
+class PadFitTest(unittest.TestCase):
+    def test_a_barrel_past_the_edge_does_not_move_or_shrink_the_pad(self):
+        fresh()
+        obj = _boxes("take", GUN)
+        intake.fit(obj, 3)
+        pts = _world(obj)
+        pad = pts[pts[:, 2] < 0.05]
+        self.assertAlmostEqual(np.ptp(pad[:, 0]), 3 - intake.EDGE, places=4)
+        self.assertAlmostEqual(pad[:, 0].min() + pad[:, 0].max(), 0.0, places=4)
+        self.assertAlmostEqual(pad[:, 1].min() + pad[:, 1].max(), 0.0, places=4)
+        self.assertLess(pts[:, 0].min(), pad[:, 0].min() - 0.3)    # the barrel still reaches out
+        self.assertEqual(intake.check(obj, "bastion"), [])          # and that is not "too wide"
+
+
+class HeadTest(unittest.TestCase):
+    """The game turns a gun by its `yaw` node (buildingRig.ts; idle look-about, owner 2026-12-08): a taken gun's head
+    is cut off its base onto that node, turning on its neck, its barrel to the game's front (glTF +z, Blender -y)."""
+
+    def test_the_head_hangs_on_a_yaw_node_over_its_neck(self):
+        root = _gun_take()
+        self.assertEqual([c.name for c in root.children], ["yaw"])
+        head = root.children[0]
+        cut = head.matrix_world.translation.z
+        self.assertTrue(np.all(_world(head)[:, 2] >= cut - 1e-4))
+        self.assertTrue(np.all(_world(root)[:, 2] <= cut + 1e-4))
+        # Scaled 1.4 (pad 2 m → 2.8 m), turned a quarter (-x → -y): the neck at x 0.3 stands at y 0.42.
+        self.assertAlmostEqual(cut, 0.4 * 1.4, places=3)
+        self.assertAlmostEqual(head.matrix_world.translation.x, 0.0, places=3)
+        self.assertAlmostEqual(head.matrix_world.translation.y, 0.3 * 1.4, places=3)
+        self.assertTrue(np.allclose(np.array(head.matrix_world.to_3x3()), np.eye(3), atol=1e-6))
+
+    def test_the_barrel_points_to_the_game_front(self):
+        root = _gun_take()
+        head = root.children[0]
+        local = np.array([v.co for v in head.data.vertices])
+        tip = local[np.argmax(np.hypot(local[:, 0], local[:, 1]))]
+        self.assertLess(tip[1], -1.0)
+        self.assertLess(abs(tip[0]), 0.2)
+
+    def test_both_parts_count_and_both_leave_in_the_glb(self):
+        root = _gun_take()
+        root.data.calc_loop_triangles()
+        root.children[0].data.calc_loop_triangles()
+        self.assertEqual(intake.triangles(root),
+                         len(root.data.loop_triangles) + len(root.children[0].data.loop_triangles))
+        path = os.path.join(tempfile.mkdtemp(), "bastion.glb")
+        intake.export(root, "bastion", path)
+        gltf = glb_json(path)
+        yaw = [n for n in gltf["nodes"] if n.get("name") == "yaw"]
+        self.assertEqual(len(yaw), 1)
+        self.assertIn("mesh", yaw[0])
+        self.assertNotIn("rotation", yaw[0])
+        parent = next(n for n in gltf["nodes"] if gltf["nodes"].index(yaw[0]) in n.get("children", []))
+        self.assertIn("mesh", parent)
+        self.assertEqual(len(gltf["images"]), 3)
+
+
 class CheckTest(unittest.TestCase):
     def test_passes_a_fitted_model_and_names_what_is_wrong_otherwise(self):
         fresh()

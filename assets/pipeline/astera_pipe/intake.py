@@ -8,8 +8,10 @@ the other, two chimneys of different sizes, edges melted round. Here such a mode
            with it: the uv is kept);
   polish   edges sharper than SHARP read hard, flat faces flat (weighted normals); the colour map sharpened, the
            metal a little glossier;
-  fit      centred on its tiles, as wide as they are less EDGE, standing on the ground;
-  check    against its footprint's triangle budget (× SLACK) and width;
+  head     a gun's head cut off at its neck onto the game's `yaw` node, its barrel turned to the game's front;
+  fit      its pad centred on its tiles, as wide as they are less EDGE, standing on the ground (a barrel may reach
+           past the pad);
+  check    against its footprint's triangle budget (× SLACK) and its pad's width;
   export   one mesh, its maps named for tools/v2-buildings.mjs (which shrinks `*normal` / `*orm` harder than colour).
 
 What each building needs is written in assets/pipeline/takes.py; assets/pipeline/intake.py runs it.
@@ -55,10 +57,25 @@ class Replace:
 
 
 @dataclass(frozen=True)
+class Head:
+    """A gun's head: what stands above `above` (m, as loaded; at its neck) turns on the game's `yaw` node.
+    `facing` is where its barrel points as loaded ('-x', '+y', ...)."""
+    above: float
+    facing: str
+
+
+@dataclass(frozen=True)
 class Take:
-    """A building's model as the tool made it (a file under its source folder's `take/`) and its repairs."""
+    """A building's model as the tool made it (a file under its source folder's `take/`), its repairs and its head."""
     file: str
     fixes: tuple[Mirror | Replace, ...] = ()
+    head: Head | None = None
+
+
+# The game's front, where a gun at rest points (buildingRig.ts: yaw 0 faces glTF +z, which is Blender -y).
+FRONT = math.atan2(-1.0, 0.0)
+# A pad is what stands this low (share of the model's height): its footprint, which a barrel may overhang.
+PAD = 0.05
 
 
 def load(path: str) -> bpy.types.Object:
@@ -188,6 +205,23 @@ def _blur(a: np.ndarray, r: int) -> np.ndarray:
 
 
 def polish(obj: bpy.types.Object) -> None:
+    """Shades the model and its head, and sharpens their one shared material's maps once."""
+    for part in (obj, *obj.children):
+        _shade(part)
+    me = obj.data
+    found = maps(me.materials[0]) if me.materials else {}
+    if "albedo" in found:
+        a = texels(found["albedo"])
+        rgb = a[..., :3]
+        a[..., :3] = np.clip(rgb + CRISP * (rgb - _blur(rgb, 1)), 0, 1)
+        _store(found["albedo"], a)
+    if "orm" in found:
+        a = texels(found["orm"])
+        a[..., 1] = np.where(a[..., 2] > 0.5, np.maximum(a[..., 1] * GLOSS, 0.08), a[..., 1])
+        _store(found["orm"], a)
+
+
+def _shade(obj: bpy.types.Object) -> None:
     me = obj.data
     if me.has_custom_normals:
         bpy.context.view_layer.objects.active = obj
@@ -205,41 +239,96 @@ def polish(obj: bpy.types.Object) -> None:
     weighted.weight = 100
     bpy.context.view_layer.objects.active = obj
     bpy.ops.object.modifier_apply(modifier=weighted.name)
-    found = maps(me.materials[0]) if me.materials else {}
-    if "albedo" in found:
-        a = texels(found["albedo"])
-        rgb = a[..., :3]
-        a[..., :3] = np.clip(rgb + CRISP * (rgb - _blur(rgb, 1)), 0, 1)
-        _store(found["albedo"], a)
-    if "orm" in found:
-        a = texels(found["orm"])
-        a[..., 1] = np.where(a[..., 2] > 0.5, np.maximum(a[..., 1] * GLOSS, 0.08), a[..., 1])
-        _store(found["orm"], a)
+
+
+def _parts(obj: bpy.types.Object) -> list[bpy.types.Object]:
+    return [obj, *obj.children]
+
+
+def _points(obj: bpy.types.Object) -> np.ndarray:
+    return np.array([p.matrix_world @ v.co for p in _parts(obj) for v in p.data.vertices])
+
+
+def _pad(pts: np.ndarray) -> np.ndarray:
+    low = pts[:, 2].min()
+    return pts[pts[:, 2] <= low + PAD * (pts[:, 2].max() - low)]
 
 
 def fit(obj: bpy.types.Object, tiles: int) -> None:
-    pts = np.array([v.co for v in obj.data.vertices])
-    lo, hi = pts.min(0), pts.max(0)
+    pts = _points(obj)
+    pad = _pad(pts)
+    lo, hi = pad.min(0), pad.max(0)
     k = (tiles - EDGE) / max(hi[0] - lo[0], hi[1] - lo[1])
     centre = (lo + hi) / 2
-    obj.data.transform(Matrix.Translation((0, 0, -lo[2] * k)) @ Matrix.Scale(k, 4)
-                       @ Matrix.Translation((-centre[0], -centre[1], 0)))
+    m = Matrix.Translation((0, 0, -pts[:, 2].min() * k)) @ Matrix.Scale(k, 4) \
+        @ Matrix.Translation((-centre[0], -centre[1], 0))
+    obj.data.transform(m)
     obj.data.update()
+    for child in obj.children:
+        child.data.transform(Matrix.Scale(k, 4))
+        child.data.update()
+        child.location = m @ child.location
+    bpy.context.view_layer.update()
+
+
+def turn(obj: bpy.types.Object, facing: str) -> None:
+    """Turns the model round its up axis so what pointed `facing` points to the game's front."""
+    axis = Vector((0, 0, 0))
+    axis["xyz".index(facing[1])] = -1.0 if facing[0] == "-" else 1.0
+    obj.data.transform(Matrix.Rotation(FRONT - math.atan2(axis.y, axis.x), 4, "Z"))
+    obj.data.update()
+
+
+def head(obj: bpy.types.Object, above: float) -> bpy.types.Object:
+    """Cuts what stands above `above` off onto a child named `yaw`, its origin on the neck's axis at the cut."""
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, 0, above), plane_no=(0, 0, 1))
+    neck = np.array([v.co for v in bm.verts if abs(v.co.z - above) < 1e-5])
+    pivot = Vector((*((neck.min(0) + neck.max(0)) / 2)[:2], above))
+    top = bm.copy()
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.calc_center_median().z > above], context="FACES")
+    bmesh.ops.delete(top, geom=[f for f in top.faces if f.calc_center_median().z <= above], context="FACES")
+    for part in (bm, top):
+        bmesh.ops.delete(part, geom=[v for v in part.verts if not v.link_faces], context="VERTS")
+    bmesh.ops.translate(top, vec=-pivot, verts=top.verts)
+    bm.to_mesh(obj.data)
+    bm.free()
+    me = bpy.data.meshes.new("yaw")
+    top.to_mesh(me)
+    top.free()
+    for m in obj.data.materials:
+        me.materials.append(m)
+    gun = bpy.data.objects.new("yaw", me)
+    for c in obj.users_collection:
+        c.objects.link(gun)
+    gun.parent = obj
+    gun.matrix_parent_inverse = Matrix.Identity(4)
+    gun.location = pivot
+    bpy.context.view_layer.update()
+    return gun
 
 
 def budget(building: str) -> int:
     return round(qc.SPECS[building]["tris"] * SLACK)
 
 
+def triangles(obj: bpy.types.Object) -> int:
+    total = 0
+    for part in _parts(obj):
+        part.data.calc_loop_triangles()
+        total += len(part.data.loop_triangles)
+    return total
+
+
 def check(obj: bpy.types.Object, building: str) -> list[str]:
     tiles = qc.SPECS[building]["tiles"]
-    obj.data.calc_loop_triangles()
-    tris = len(obj.data.loop_triangles)
+    tris = triangles(obj)
     fails = []
     if tris > budget(building):
         fails.append(f"triangles {tris} > {budget(building)}")
-    pts = np.array([v.co for v in obj.data.vertices])
-    wide = float(max(np.ptp(pts[:, 0]), np.ptp(pts[:, 1])))
+    pad = _pad(_points(obj))
+    wide = float(max(np.ptp(pad[:, 0]), np.ptp(pad[:, 1])))
     if wide > tiles - EDGE + 0.01:
         fails.append(f"{wide:.2f} m wide > {tiles - EDGE:.2f} m for {tiles} tiles")
     return fails
@@ -249,19 +338,23 @@ def export(obj: bpy.types.Object, building: str, path: str) -> None:
     for kind, image in maps(obj.data.materials[0]).items():
         image.name = f"{building}_{kind}"
     for o in bpy.data.objects:
-        o.select_set(o is obj)
+        o.select_set(o in _parts(obj))
     bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", export_image_format="AUTO", use_selection=True,
                               export_animations=False)
 
 
-def take(path: str, fixes: tuple[Mirror | Replace, ...], building: str) -> bpy.types.Object:
-    """load → repairs → polish → fit."""
+def take(path: str, spec: Take, building: str) -> bpy.types.Object:
+    """load → turn → repairs → head → polish → fit."""
     obj = load(path)
-    for fix in fixes:
+    if spec.head:
+        turn(obj, spec.head.facing)
+    for fix in spec.fixes:
         if isinstance(fix, Mirror):
             mirror(obj, fix)
         else:
             replace(obj, fix)
+    if spec.head:
+        head(obj, spec.head.above)
     polish(obj)
     fit(obj, qc.SPECS[building]["tiles"])
     return obj

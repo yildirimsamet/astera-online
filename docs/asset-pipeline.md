@@ -40,7 +40,9 @@ The owner makes each building in Meshy / Tripo with the prompt in `reference-pro
 
 1. Add a line to `assets/pipeline/takes.py`: the file and its repairs (`Mirror`: one half onto the other;
    `Replace`: a part above a height copied over another, e.g. the bigger chimney over the smaller). Boxes are in the
-   model's metres as loaded.
+   model's metres as loaded. A gun gets `head=Head(above, facing)`: its head is cut off at the neck onto the `yaw`
+   node the game turns, its barrel turned to the game's front. The pad (the lowest 5 %) sets the size; a barrel may
+   reach past it.
 2. `~/Desktop/Blender-5.2.2/blender --background --factory-startup --python-exit-code 1 --python assets/pipeline/intake.py -- <id>`
    copies the GLB to `<id>/take/`, repairs, welds, sharpens shading (hard edges over 30°) and the colour map, glosses
    the metal, scales the pad to the footprint, checks size and triangles (budget ×1.75 for these painted models) and
