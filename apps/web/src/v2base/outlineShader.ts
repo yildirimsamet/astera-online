@@ -21,7 +21,7 @@ export const outlineVertex = (back: string): string => /* glsl */`
       vInk = vec3(0.0);
     #endif
     vec4 seen = modelViewMatrix * local;
-    seen.xyz += normalize(seen.xyz) * (${back});
+    seen.xyz += normalize(seen.xyz) * ${back};
     seen.z += uNearer;
     vec4 clip = projectionMatrix * seen;
     vec2 way = (projectionMatrix * vec4(normalize(normalMatrix * n), 0.0)).xy;
