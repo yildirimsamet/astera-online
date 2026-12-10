@@ -49,6 +49,10 @@ The owner makes each building in Meshy / Tripo with the prompt in `reference-pro
    writes `<id>.glb` and `review/`.
 3. `node tools/v2-buildings.mjs <id>`, then look at it in the Asset Lab beside its neighbours.
 
+Intake also measures the model's own paint (`ink`, its most used saturated colour) onto the GLB's root; the game draws
+a thin border round the building in it, a tone lighter, as the ships wear theirs (`buildingOutline.ts`, owner
+2026-12-10). A model over its footprint's triangle budget is thinned to it (edge collapse).
+
 A taken building is no longer built from its recipe (`build.py` refuses). It ships with its own painted maps, not the
 shared surface, and has no clips until moving parts are added.
 

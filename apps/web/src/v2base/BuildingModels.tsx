@@ -5,7 +5,10 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { phaseOf, type SceneItem } from './baseView.js';
 import { clipOf, idleLook, modelOf, shadowMoved } from './buildingModels.js';
+import { BUILDING_OUTLINE, buildingRim } from './buildingOutline.js';
 import { BuildingRig } from './buildingRig.js';
+import { smoothNormals } from './hullModel.js';
+import { OUTLINE_FRAGMENT, outlineVertex } from './outlineShader.js';
 import type { Motion } from './machines.js';
 import type { SpriteLive } from './SpriteLayer.js';
 import { outward } from './spriteModel.js';
@@ -110,6 +113,8 @@ function TypeModels({ type, items, live, selectedId = null, lifted = false, moti
   const model = modelOf(type);
   const gltf = useLoader(GLTFLoader, model?.url ?? '', meshopt);
   const gl = useThree((s) => s.gl);
+  const size = useThree((s) => s.size);
+  const dpr = useThree((s) => s.viewport.dpr);
   const surface = useSurface(gl);
   // Room for a few more than stand now, so placing one more does not rebuild the draws.
   const room = Math.max(4, 2 ** Math.ceil(Math.log2(Math.max(1, items.length))));
@@ -145,18 +150,42 @@ function TypeModels({ type, items, live, selectedId = null, lifted = false, moti
       mesh.raycast = () => undefined;
       return mesh;
     });
+    // Its border (buildingOutline.ts): each part drawn again from behind, pushed out to a thin line in its own paint.
+    const ink = buildingRim(type);
+    const screen = new THREE.Vector2(1, 1);
+    const px: { value: number } = { value: BUILDING_OUTLINE.px };
+    const rimMaterial = ink ? new THREE.ShaderMaterial({
+      vertexShader: outlineVertex(BUILDING_OUTLINE.back.toFixed(2)), fragmentShader: OUTLINE_FRAGMENT,
+      uniforms: { uScreen: { value: screen }, uPx: px, uNearer: { value: 0 } }, side: THREE.BackSide, toneMapped: false,
+    }) : null;
+    const rims = rig.parts.map((part) => {
+      if (!ink || !rimMaterial) return null;
+      part.geometry.setAttribute('aSmooth', new THREE.BufferAttribute(smoothNormals(part.geometry), 3));
+      const rim = new THREE.InstancedMesh(part.geometry, rimMaterial, room);
+      rim.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      rim.setColorAt(0, ink);
+      rim.frustumCulled = false;
+      rim.raycast = () => undefined;
+      return rim;
+    });
     const group = new THREE.Group();
-    group.add(...meshes);
-    return { rig, meshes, group, materials: [...materials.values()], moving: rig.parts.some((p) => p.node !== null) };
-  }, [gltf, gl, surface, room, lifted]);
+    group.add(...meshes, ...rims.filter((r) => r !== null));
+    const all = [...materials.values(), ...(rimMaterial ? [rimMaterial] : [])];
+    return { rig, meshes, rims, ink, screen, px, group, materials: all, moving: rig.parts.some((p) => p.node !== null) };
+  }, [gltf, gl, surface, room, lifted, type]);
+  useLayoutEffect(() => {
+    built.screen.set(size.width * dpr, size.height * dpr);
+    built.px.value = BUILDING_OUTLINE.px * dpr;
+  }, [built, size, dpr]);
   useLayoutEffect(() => () => {
     for (const m of built.meshes) { m.geometry.dispose(); m.dispose(); }
+    for (const r of built.rims) r?.dispose();
     for (const m of built.materials) m.dispose();
   }, [built]);
 
-  const place = useMemo(() => ({ at: new THREE.Matrix4(), part: new THREE.Matrix4(), tone: new THREE.Color() }), []);
+  const place = useMemo(() => ({ at: new THREE.Matrix4(), part: new THREE.Matrix4(), tone: new THREE.Color(), rim: new THREE.Color() }), []);
   const draw = (seconds: number) => {
-    const { rig, meshes } = built;
+    const { rig, meshes, rims, ink } = built;
     items.forEach((item, i) => {
       const l = live?.get(item.id) ?? {};
       const phase = phaseOf(item);
@@ -167,14 +196,20 @@ function TypeModels({ type, items, live, selectedId = null, lifted = false, moti
       if (item.ruin) place.at.multiply(place.part.makeScale(1, RUIN.squash, 1));
       const tone = item.ruin ? TONE.ruin : lifted ? TONE.lifted : item.id === selectedId ? TONE.chosen : TONE.still;
       place.tone.setScalar(tone);
+      if (ink) place.rim.copy(ink).multiplyScalar(tone);
       rig.parts.forEach((part, j) => {
         const mesh = meshes[j];
         if (!mesh) return;
         mesh.setMatrixAt(i, place.part.multiplyMatrices(place.at, rig.matrixOf(part)));
         mesh.setColorAt(i, place.tone);
+        const rim = rims[j];
+        if (rim) {
+          rim.setMatrixAt(i, place.part);
+          rim.setColorAt(i, place.rim);
+        }
       });
     });
-    for (const mesh of meshes) {
+    for (const mesh of [...meshes, ...rims.filter((r) => r !== null)]) {
       mesh.count = items.length;
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;

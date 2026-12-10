@@ -358,6 +358,54 @@ class CheckTest(unittest.TestCase):
         self.assertEqual(intake.budget("alloy_storage"), round(qc.SPECS["alloy_storage"]["tris"] * intake.SLACK))
 
 
+def _painted(fill) -> bpy.types.Object:
+    """A box wearing the Meshy material, its colour map painted by `fill`."""
+    obj = _boxes("take", [((-1, -1, 0), (1, 1, 1))])
+    albedo = intake.maps(obj.data.materials[0])["albedo"]
+    px = intake.texels(albedo).copy()
+    fill(px)
+    albedo.pixels.foreach_set(px.ravel())
+    return obj
+
+
+class InkTest(unittest.TestCase):
+    """The building's own colour, for the thin border the game draws round it (owner 2026-12-10, as the ships')."""
+
+    def test_its_ink_is_its_most_used_paint(self):
+        fresh()
+
+        def paint(px):
+            px[..., :3] = 0.35
+            px[:8, :, :3] = (0.85, 0.42, 0.10)    # a quarter orange
+            px[8:10, :, :3] = (0.10, 0.35, 0.85)  # a sixteenth blue
+        ink = intake.ink(_painted(paint))
+        self.assertIsNotNone(ink)
+        r, g, b = (int(ink[i:i + 2], 16) / 255 for i in (1, 3, 5))
+        self.assertAlmostEqual(r, 0.85, delta=0.03)
+        self.assertAlmostEqual(g, 0.42, delta=0.03)
+        self.assertAlmostEqual(b, 0.10, delta=0.03)
+
+    def test_a_bare_metal_building_has_no_ink(self):
+        fresh()
+
+        def paint(px):
+            px[..., :3] = 0.35
+            px[::3, :, :3] = 0.8
+        self.assertIsNone(intake.ink(_painted(paint)))
+
+    def test_the_game_glb_carries_its_ink_on_its_root(self):
+        fresh()
+
+        def paint(px):
+            px[..., :3] = (0.10, 0.70, 0.30)
+        obj = _painted(paint)
+        path = os.path.join(tempfile.mkdtemp(), "crystal_storage.glb")
+        intake.export(obj, "crystal_storage", path)
+        gltf = glb_json(path)
+        root = gltf["nodes"][gltf["scenes"][0]["nodes"][0]]
+        self.assertEqual(root["extras"]["ink"], intake.ink(obj))
+
+
 class ExportTest(unittest.TestCase):
     def test_the_game_glb_names_its_maps_for_the_ship_tool(self):
         fresh()

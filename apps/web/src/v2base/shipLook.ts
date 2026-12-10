@@ -85,8 +85,13 @@ export const HULL_COLOR = {
 export const OUTLINE_PX = 0.7;
 /** The border round a ship: its own colour a tone lighter, either side (whose it is, the mark says). */
 export function outlineOf(ship: ShipType): THREE.Color {
+  return rimOf(HULL_COLOR[ship]);
+}
+
+/** A border's colour: this colour a tone lighter (a ship's, a building's). */
+export function rimOf(hex: string): THREE.Color {
   // A tone as the eye sees it: in sRGB, not in the renderer's linear working space.
-  const own = new THREE.Color(HULL_COLOR[ship]).getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace);
+  const own = new THREE.Color(hex).getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace);
   return new THREE.Color().setHSL(own.h, own.s, Math.min(0.85, own.l + 0.14), THREE.SRGBColorSpace);
 }
 

@@ -97,12 +97,15 @@ for (const file of readdirSync(OUT).filter((f) => f.endsWith('.glb')).sort()) {
   const { min, max } = getBounds(doc.getRoot().listScenes()[0]);
   const id = file.slice(0, -4);
   const clips = doc.getRoot().listAnimations().map((a) => `'${a.getName()}'`).join(', ');
+  // Its own paint for the border round it (assets/pipeline/intake.py writes it on the root node); agy's models have none.
+  const ink = doc.getRoot().listScenes()[0]?.listChildren()[0]?.getExtras().ink;
+  if (ink !== undefined && !(typeof ink === 'string' && /^#[0-9a-f]{6}$/.test(ink))) throw new Error(`${file}: ink ${String(ink)}`);
   // Half its width (a gun's barrel may reach out past the front), how high it stands, how deep it hides below the ground.
-  lines.push(`  ${id.toUpperCase()}: { file: '${id}', half: ${String(round(Math.max(-min[0], max[0], -min[2])))}, top: ${String(round(max[1]))}, below: ${String(round(-min[1]))}, clips: [${clips}] },`);
+  lines.push(`  ${id.toUpperCase()}: { file: '${id}', half: ${String(round(Math.max(-min[0], max[0], -min[2])))}, top: ${String(round(max[1]))}, below: ${String(round(-min[1]))}, clips: [${clips}], ink: ${ink === undefined ? 'null' : `'${ink}'`} },`);
 }
 writeFileSync(join(ROOT, 'apps/web/src/v2base/buildingModels.generated.ts'), `// Written by tools/v2-buildings.mjs from the game models: do not edit by hand.
 export const BUILDING_MODELS = {
 ${lines.join('\n')}
-} as const satisfies Readonly<Record<string, { file: string; half: number; top: number; below: number; clips: readonly string[] }>>;
+} as const satisfies Readonly<Record<string, { file: string; half: number; top: number; below: number; clips: readonly string[]; ink: string | null }>>;
 `);
 console.log(`measured ${String(lines.length)} models`);

@@ -12,6 +12,7 @@ the other, two chimneys of different sizes, edges melted round. Here such a mode
   head     a gun's head cut off at its neck onto the game's `yaw` node, its barrel turned to the game's front;
   fit      its pad centred on its tiles, as wide as they are less EDGE, standing on the ground (a barrel may reach
            past the pad);
+  ink      its own colour, its most used paint, for the thin border the game draws round it;
   check    against its footprint's triangle budget (× SLACK) and its pad's width;
   export   one mesh, its maps named for tools/v2-buildings.mjs (which shrinks `*normal` / `*orm` harder than colour).
 
@@ -337,13 +338,41 @@ def check(obj: bpy.types.Object, building: str) -> list[str]:
     return fails
 
 
+# A paint: a texel this saturated and this bright; a building with less than PAINTED of its map so painted is bare.
+INK = {"saturation": 0.35, "value": 0.25, "painted": 0.01}
+
+
+def ink(obj: bpy.types.Object) -> str | None:
+    """Its most used paint as an sRGB hex: the mean of the texels in the commonest 30° of hue, or None if bare metal."""
+    found = maps(obj.data.materials[0]) if obj.data.materials else {}
+    if "albedo" not in found:
+        return None
+    rgb = texels(found["albedo"])[..., :3].reshape(-1, 3)
+    hi, lo = rgb.max(1), rgb.min(1)
+    sat = (hi - lo) / np.maximum(hi, 1e-6)
+    paint = rgb[(sat > INK["saturation"]) & (hi > INK["value"])]
+    if len(paint) < INK["painted"] * len(rgb):
+        return None
+    r, g, b = paint[:, 0], paint[:, 1], paint[:, 2]
+    hue = np.degrees(np.arctan2(math.sqrt(3) * (g - b), 2 * r - g - b)) % 360
+    bins = np.bincount((hue // 10).astype(int) % 36, minlength=36)
+    near = np.convolve(np.concatenate([bins[-1:], bins, bins[:1]]), np.ones(3), "valid")
+    centre = (int(np.argmax(near)) * 10 + 5) % 360
+    chosen = paint[np.abs((hue - centre + 180) % 360 - 180) <= 15]
+    mean = np.clip(chosen.mean(0), 0, 1)
+    return "#" + "".join(f"{round(float(c) * 255):02x}" for c in mean)
+
+
 def export(obj: bpy.types.Object, building: str, path: str) -> None:
     for kind, image in maps(obj.data.materials[0]).items():
         image.name = f"{building}_{kind}"
+    colour = ink(obj)
+    if colour:
+        obj["ink"] = colour
     for o in bpy.data.objects:
         o.select_set(o in _parts(obj))
     bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", export_image_format="AUTO", use_selection=True,
-                              export_animations=False)
+                              export_animations=False, export_extras=True)
 
 
 def thin(obj: bpy.types.Object, most: int) -> None:
