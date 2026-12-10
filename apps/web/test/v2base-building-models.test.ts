@@ -51,10 +51,13 @@ describe('v2 base models', () => {
   });
 
   it('plays its work loop while it works, else its idle loop, else stands still', () => {
-    expect(clipOf('ALLOY_REFINERY', true)).toBe('work');
-    expect(clipOf('ALLOY_REFINERY', false)).toBeNull();
+    expect(clipOf('CRYSTAL_EXTRACTOR', true)).toBe('work');
+    expect(clipOf('CRYSTAL_EXTRACTOR', false)).toBeNull();
     expect(clipOf('BASTION', false)).toBe('idle');
-    expect(clipOf('ALLOY_STORAGE', false)).toBe('idle');
+    expect(clipOf('CRYSTAL_STORAGE', false)).toBe('idle');
+    // An image-to-3D model (owner 2026-12-10) is one still piece: it has no clip to play.
+    expect(clipOf('ALLOY_REFINERY', true)).toBeNull();
+    expect(clipOf('ALLOY_STORAGE', false)).toBeNull();
     expect(clipOf('ENERGY_WALL', false)).toBeNull();
   });
 });

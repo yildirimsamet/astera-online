@@ -122,6 +122,12 @@ them into `detail.webp` and `normal.webp`; the colours are ours. `flat` and `haz
 | `tread` | Steel Plate 1 | FreePBR (https://freepbr.com) | free in games; the raw files may not be redistributed |
 | `worn` | Worn Metal 4 | FreePBR (https://freepbr.com) | free in games; the raw files may not be redistributed |
 
+## v2 buildings from image-to-3D (`apps/web/public/assets/v2base/buildings/`)
+
+| File | Used for | Made with | Author | Licence |
+| --- | --- | --- | --- | --- |
+| `command_center.glb`, `alloy_refinery.glb`, `alloy_storage.glb` | v2 base, level 1 | Meshy (meshy.ai), from the owner's pictures; repaired and polished by `assets/pipeline/intake.py` | the owner | Meshy free plan: CC BY 4.0, credit "Meshy"; paid plan: owned outright. Plan to be confirmed by the owner. |
+
 ## v2 interface icons (`apps/web/public/assets/v2base/ui/*.webp`)
 
 | File | Used for | Source | Author | Licence |

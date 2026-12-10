@@ -1,0 +1,267 @@
+"""
+TAKEN MODELS (owner 2026-12-10): a building's level-1 model comes from an image-to-3D tool (Meshy / Tripo) as one
+textured mesh (colour, ORM and normal maps). The tool gets the look right and the details wrong: one side flatter than
+the other, two chimneys of different sizes, edges melted round. Here such a model is
+
+  load     one mesh in world space, its split corners welded;
+  repair   `Mirror` one half onto the other, `Replace` a wrong part with a copy of a right one (its texture travels
+           with it: the uv is kept);
+  polish   edges sharper than SHARP read hard, flat faces flat (weighted normals); the colour map sharpened, the
+           metal a little glossier;
+  fit      centred on its tiles, as wide as they are less EDGE, standing on the ground;
+  check    against its footprint's triangle budget (× SLACK) and width;
+  export   one mesh, its maps named for tools/v2-buildings.mjs (which shrinks `*normal` / `*orm` harder than colour).
+
+What each building needs is written in assets/pipeline/takes.py; assets/pipeline/intake.py runs it.
+"""
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+
+import bmesh
+import bpy
+import numpy as np
+from mathutils import Matrix, Vector
+
+from . import qc
+
+SHARP = math.radians(30)
+# A pad stops 0.1 m short of its tiles on every side (the command centre's 4 tiles: 3.8 m, as its recipe).
+EDGE = 0.2
+# A tool rounds triangles to its own presets (Meshy: 10k), and decimating a finished model smears its texture
+# (alloy_storage 11.9k → 7k, 2026-12-10): a take may draw this much more than a recipe's budget.
+SLACK = 1.75
+GLOSS = 0.75      # metal's roughness × this
+CRISP = 0.9       # unsharp mask strength on the colour map
+WELD = 0.0005
+
+
+@dataclass(frozen=True)
+class Mirror:
+    """Keep the half on the `keep` side (+1 / -1) of the model's centre along `axis` and mirror it onto the other."""
+    axis: str
+    keep: int
+
+
+@dataclass(frozen=True)
+class Replace:
+    """What stands above `above` inside `target` (x0, x1, y0, y1) is replaced by a copy of what stands above it inside
+    `source`, moved by `offset` (dx, dy). Boxes in the loaded model's metres."""
+    source: tuple[float, float, float, float]
+    above: float
+    offset: tuple[float, float]
+    target: tuple[float, float, float, float]
+
+
+@dataclass(frozen=True)
+class Take:
+    """A building's model as the tool made it (a file under its source folder's `take/`) and its repairs."""
+    file: str
+    fixes: tuple[Mirror | Replace, ...] = ()
+
+
+def load(path: str) -> bpy.types.Object:
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=path)
+    new = [o for o in bpy.data.objects if o not in before]
+    meshes = [o for o in new if o.type == "MESH"]
+    if len(meshes) != 1:
+        raise ValueError(f"{path}: a take is one mesh, found {len(meshes)}")
+    obj = meshes[0]
+    world = obj.matrix_world.copy()
+    obj.parent = None
+    obj.data.transform(world)
+    obj.matrix_world = Matrix.Identity(4)
+    for o in new:
+        if o is not obj:
+            bpy.data.objects.remove(o)
+    _weld(obj)
+    return obj
+
+
+def _weld(obj: bpy.types.Object) -> None:
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=WELD)
+    bm.to_mesh(obj.data)
+    bm.free()
+
+
+def maps(mat: bpy.types.Material) -> dict[str, bpy.types.Image]:
+    """The colour, ORM and normal images, told apart by what they drive."""
+    found: dict[str, bpy.types.Image] = {}
+    for link in mat.node_tree.links:
+        node = link.from_node
+        if node.type != "TEX_IMAGE" or node.image is None:
+            continue
+        to = link.to_node
+        if to.type == "BSDF_PRINCIPLED" and link.to_socket.name == "Base Color":
+            found["albedo"] = node.image
+        elif to.type == "NORMAL_MAP":
+            found["normal"] = node.image
+        elif to.type in {"SEPARATE_COLOR", "SEPRGB", "SEPARATE_RGB"} or link.to_socket.name in {"Metallic", "Roughness"}:
+            found["orm"] = node.image
+    return found
+
+
+def texels(image: bpy.types.Image) -> np.ndarray:
+    a = np.empty(image.size[0] * image.size[1] * 4, np.float32)
+    image.pixels.foreach_get(a)
+    return a.reshape(image.size[1], image.size[0], 4)
+
+
+def _store(image: bpy.types.Image, a: np.ndarray) -> None:
+    image.pixels.foreach_set(a.astype(np.float32).ravel())
+    image.pack()
+
+
+def _box(bm: bmesh.types.BMesh, axis: int) -> tuple[float, float]:
+    values = [v.co[axis] for v in bm.verts]
+    return min(values), max(values)
+
+
+def mirror(obj: bpy.types.Object, fix: Mirror) -> None:
+    axis = "xyz".index(fix.axis)
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    lo, hi = _box(bm, axis)
+    centre = (lo + hi) / 2
+    plane = Vector((0, 0, 0))
+    plane[axis] = centre
+    no = Vector((0, 0, 0))
+    no[axis] = -fix.keep          # clear_outer drops the side the normal points to
+    bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=plane, plane_no=no,
+                           clear_outer=True)
+    copy = bmesh.ops.duplicate(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:])["geom"]
+    flip = Matrix.Translation(plane) @ Matrix.Diagonal([-1 if i == axis else 1 for i in range(3)] + [1]) \
+        @ Matrix.Translation(-plane)
+    bmesh.ops.transform(bm, matrix=flip, verts=[e for e in copy if isinstance(e, bmesh.types.BMVert)])
+    bmesh.ops.reverse_faces(bm, faces=[e for e in copy if isinstance(e, bmesh.types.BMFace)])
+    bmesh.ops.remove_doubles(bm, verts=[v for v in bm.verts if abs(v.co[axis] - centre) < WELD * 2], dist=WELD)
+    bm.to_mesh(obj.data)
+    bm.free()
+
+
+def _inside(face: bmesh.types.BMFace, box: tuple[float, float, float, float], above: float) -> bool:
+    c = face.calc_center_median()
+    return box[0] <= c.x <= box[1] and box[2] <= c.y <= box[3] and c.z > above
+
+
+def _cut(bm: bmesh.types.BMesh, box: tuple[float, float, float, float], above: float) -> None:
+    """A clean cut at `above` through what stands in the box, so a part comes off whole."""
+    pad = 0.02
+    region = [f for f in bm.faces if any(box[0] - pad <= v.co.x <= box[1] + pad and box[2] - pad <= v.co.y <= box[3] + pad
+                                         for v in f.verts)]
+    if region:
+        geom = list({v for f in region for v in f.verts}) + list({e for f in region for e in f.edges}) + region
+        bmesh.ops.bisect_plane(bm, geom=geom, plane_co=(0, 0, above), plane_no=(0, 0, 1))
+
+
+def replace(obj: bpy.types.Object, fix: Replace) -> None:
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    _cut(bm, fix.source, fix.above)
+    _cut(bm, fix.target, fix.above)
+    gone = [f for f in bm.faces if _inside(f, fix.target, fix.above)]
+    bmesh.ops.delete(bm, geom=gone, context="FACES")
+    take = [f for f in bm.faces if _inside(f, fix.source, fix.above)]
+    geom = list({v for f in take for v in f.verts}) + list({e for f in take for e in f.edges}) + take
+    copy = bmesh.ops.duplicate(bm, geom=geom)["geom"]
+    bmesh.ops.translate(bm, vec=(fix.offset[0], fix.offset[1], 0),
+                        verts=[e for e in copy if isinstance(e, bmesh.types.BMVert)])
+    bm.to_mesh(obj.data)
+    bm.free()
+
+
+def _blur(a: np.ndarray, r: int) -> np.ndarray:
+    """A box blur of radius r along both axes, twice (close to a gaussian), edges clamped."""
+    for _ in range(2):
+        for axis in (0, 1):
+            padded = np.concatenate([np.repeat(np.take(a, [0], axis), r + 1, axis), a,
+                                     np.repeat(np.take(a, [-1], axis), r, axis)], axis)
+            s = np.cumsum(padded, axis)
+            hi = np.take(s, np.arange(2 * r + 1, s.shape[axis]), axis)
+            lo = np.take(s, np.arange(0, s.shape[axis] - 2 * r - 1), axis)
+            a = (hi - lo) / (2 * r + 1)
+    return a
+
+
+def polish(obj: bpy.types.Object) -> None:
+    me = obj.data
+    if me.has_custom_normals:
+        bpy.context.view_layer.objects.active = obj
+        bpy.ops.mesh.customdata_custom_splitnormals_clear()
+    for p in me.polygons:
+        p.use_smooth = True
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    for e in bm.edges:
+        e.smooth = not (e.is_boundary or (len(e.link_faces) == 2 and e.calc_face_angle(0) > SHARP))
+    bm.to_mesh(me)
+    bm.free()
+    weighted = obj.modifiers.new("weighted", "WEIGHTED_NORMAL")
+    weighted.keep_sharp = True
+    weighted.weight = 100
+    bpy.context.view_layer.objects.active = obj
+    bpy.ops.object.modifier_apply(modifier=weighted.name)
+    found = maps(me.materials[0]) if me.materials else {}
+    if "albedo" in found:
+        a = texels(found["albedo"])
+        rgb = a[..., :3]
+        a[..., :3] = np.clip(rgb + CRISP * (rgb - _blur(rgb, 1)), 0, 1)
+        _store(found["albedo"], a)
+    if "orm" in found:
+        a = texels(found["orm"])
+        a[..., 1] = np.where(a[..., 2] > 0.5, np.maximum(a[..., 1] * GLOSS, 0.08), a[..., 1])
+        _store(found["orm"], a)
+
+
+def fit(obj: bpy.types.Object, tiles: int) -> None:
+    pts = np.array([v.co for v in obj.data.vertices])
+    lo, hi = pts.min(0), pts.max(0)
+    k = (tiles - EDGE) / max(hi[0] - lo[0], hi[1] - lo[1])
+    centre = (lo + hi) / 2
+    obj.data.transform(Matrix.Translation((0, 0, -lo[2] * k)) @ Matrix.Scale(k, 4)
+                       @ Matrix.Translation((-centre[0], -centre[1], 0)))
+    obj.data.update()
+
+
+def budget(building: str) -> int:
+    return round(qc.SPECS[building]["tris"] * SLACK)
+
+
+def check(obj: bpy.types.Object, building: str) -> list[str]:
+    tiles = qc.SPECS[building]["tiles"]
+    obj.data.calc_loop_triangles()
+    tris = len(obj.data.loop_triangles)
+    fails = []
+    if tris > budget(building):
+        fails.append(f"triangles {tris} > {budget(building)}")
+    pts = np.array([v.co for v in obj.data.vertices])
+    wide = float(max(np.ptp(pts[:, 0]), np.ptp(pts[:, 1])))
+    if wide > tiles - EDGE + 0.01:
+        fails.append(f"{wide:.2f} m wide > {tiles - EDGE:.2f} m for {tiles} tiles")
+    return fails
+
+
+def export(obj: bpy.types.Object, building: str, path: str) -> None:
+    for kind, image in maps(obj.data.materials[0]).items():
+        image.name = f"{building}_{kind}"
+    for o in bpy.data.objects:
+        o.select_set(o is obj)
+    bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", export_image_format="AUTO", use_selection=True,
+                              export_animations=False)
+
+
+def take(path: str, fixes: tuple[Mirror | Replace, ...], building: str) -> bpy.types.Object:
+    """load → repairs → polish → fit."""
+    obj = load(path)
+    for fix in fixes:
+        if isinstance(fix, Mirror):
+            mirror(obj, fix)
+        else:
+            replace(obj, fix)
+    polish(obj)
+    fit(obj, qc.SPECS[building]["tiles"])
+    return obj

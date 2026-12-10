@@ -1,13 +1,13 @@
 // Written by tools/v2-buildings.mjs from the game models: do not edit by hand.
 export const BUILDING_MODELS = {
-  ALLOY_REFINERY: { file: 'alloy_refinery', half: 1.39, top: 3.43, below: 0, clips: ['work'] },
-  ALLOY_STORAGE: { file: 'alloy_storage', half: 1.39, top: 2.01, below: 0, clips: ['idle'] },
+  ALLOY_REFINERY: { file: 'alloy_refinery', half: 1.4, top: 1.86, below: 0, clips: [] },
+  ALLOY_STORAGE: { file: 'alloy_storage', half: 1.4, top: 1.64, below: 0, clips: [] },
   ARC_PYLON: { file: 'arc_pylon', half: 0.89, top: 0.13, below: 1.96, clips: ['rise', 'idle'] },
   BASTION: { file: 'bastion', half: 1.39, top: 2.9, below: 0, clips: ['fire', 'idle'] },
   BUILDER_DOCK: { file: 'builder_dock', half: 0.88, top: 1.61, below: 0, clips: ['idle'] },
   CAPSULE_LAB: { file: 'capsule_lab', half: 1.39, top: 2.74, below: 0, clips: ['idle'] },
   CLAN_HANGAR: { file: 'clan_hangar', half: 1.39, top: 3.33, below: 0, clips: ['idle'] },
-  COMMAND_CENTER: { file: 'command_center', half: 1.93, top: 3.83, below: 0, clips: ['idle'] },
+  COMMAND_CENTER: { file: 'command_center', half: 1.9, top: 3.66, below: 0, clips: [] },
   CRYSTAL_EXTRACTOR: { file: 'crystal_extractor', half: 1.49, top: 2.87, below: 0, clips: ['work'] },
   CRYSTAL_STORAGE: { file: 'crystal_storage', half: 1.39, top: 2.22, below: 0, clips: ['idle'] },
   DEUTERIUM_DRILL: { file: 'deuterium_drill', half: 1.39, top: 4.02, below: 0, clips: ['work'] },

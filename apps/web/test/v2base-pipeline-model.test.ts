@@ -3,14 +3,16 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
-/**
- * Owner 2026-12-10, the shared-surface pipeline: a shipped pipeline building keeps what the game draws it from after
- * tools/v2-buildings.mjs compresses it: one `surface` material with its bake, and on every primitive the corners the
- * shared material reads (the metre `uv` too, which an image-less material would otherwise lose to pruning).
- */
+const Texture = z.object({ index: z.number(), texCoord: z.number().optional() });
 const Gltf = z.object({
-  materials: z.array(z.object({ name: z.string(), normalTexture: z.object({ texCoord: z.number() }).optional() })),
-  images: z.array(z.unknown()).optional(),
+  materials: z.array(z.object({
+    name: z.string(),
+    normalTexture: Texture.optional(),
+    emissiveTexture: Texture.optional(),
+    pbrMetallicRoughness: z.object({ baseColorTexture: Texture.optional(), metallicRoughnessTexture: Texture.optional() }).optional(),
+  })),
+  images: z.array(z.object({ mimeType: z.string().optional() })).optional(),
+  extensionsUsed: z.array(z.string()).optional(),
   meshes: z.array(z.object({ primitives: z.array(z.object({ attributes: z.record(z.string(), z.number()) })) })),
   accessors: z.array(z.object({ componentType: z.number(), normalized: z.boolean().optional() })),
 });
@@ -22,21 +24,24 @@ function gltfOf(path: string): z.infer<typeof Gltf> {
   return Gltf.parse(parsed);
 }
 
-describe('a shipped pipeline building', () => {
-  it('the Command Center carries its surface corners', () => {
-    const gltf = gltfOf(resolve('public/assets/v2base/buildings/command_center.glb'));
-    expect(gltf.materials.map((m) => m.name)).toEqual(['surface']);
-    // Its bake (relief + depth from its detail parts) rides as the material's normal texture on the second uv.
-    expect(gltf.materials[0]?.normalTexture?.texCoord).toBe(1);
-    expect(gltf.images).toHaveLength(1);
+/**
+ * Owner 2026-12-10: level-1 models from an image-to-3D tool (Meshy / Tripo), repaired and polished by
+ * assets/pipeline/intake.py, ship with their own painted maps: one ordinary material the game lights as it is, its
+ * colour, metal-roughness and normal maps as webp, the geometry meshopt-packed.
+ */
+describe('a shipped image-to-3D building', () => {
+  it.each(['command_center', 'alloy_refinery', 'alloy_storage'])('%s wears its own painted maps', (id) => {
+    const gltf = gltfOf(resolve(`public/assets/v2base/buildings/${id}.glb`));
+    expect(gltf.materials).toHaveLength(1);
+    const [m] = gltf.materials;
+    expect(m?.name).not.toBe('surface');
+    expect(m?.pbrMetallicRoughness?.baseColorTexture).toBeDefined();
+    expect(m?.pbrMetallicRoughness?.metallicRoughnessTexture).toBeDefined();
+    expect(m?.normalTexture).toBeDefined();
+    expect(gltf.images?.every((i) => i.mimeType === 'image/webp')).toBe(true);
+    expect(gltf.extensionsUsed).toContain('EXT_meshopt_compression');
     for (const mesh of gltf.meshes) {
-      for (const p of mesh.primitives) {
-        expect(Object.keys(p.attributes).sort()).toEqual(['NORMAL', 'POSITION', 'TEXCOORD_0', 'TEXCOORD_1', '_MAT', '_SURF']);
-        // Packed small (tools/v2-buildings.mjs): the tint as √ in bytes, the metre uv as shorts over SURF_UV_SPAN.
-        const kind = (name: string) => gltf.accessors[p.attributes[name] ?? -1];
-        expect(kind('_SURF')).toEqual({ componentType: 5121, normalized: true });
-        expect(kind('TEXCOORD_0')).toEqual({ componentType: 5122, normalized: true });
-      }
+      for (const p of mesh.primitives) expect(Object.keys(p.attributes).sort()).toEqual(['NORMAL', 'POSITION', 'TEXCOORD_0']);
     }
   });
 });

@@ -1,0 +1,259 @@
+"""
+Owner 2026-12-10: level-1 buildings come from an image-to-3D tool (Meshy / Tripo) as one textured mesh; the pipeline
+repairs what the tool got wrong (one side flatter, one chimney smaller), polishes it razor-sharp and fits it to its tiles.
+"""
+import math
+import os
+import tempfile
+import unittest
+
+import bmesh
+import bpy
+import numpy as np
+from mathutils import Matrix
+
+from astera_pipe import intake, qc
+from helpers import fresh
+from test_finish import glb_json
+
+
+def _image(name: str, fill) -> bpy.types.Image:
+    img = bpy.data.images.new(name, 32, 32, alpha=True)
+    px = np.zeros((32, 32, 4), np.float32)
+    fill(px)
+    px[..., 3] = 1
+    img.pixels.foreach_set(px.ravel())
+    img.pack()
+    return img
+
+
+def _meshy_material() -> bpy.types.Material:
+    """Wired as Meshy's glb comes into Blender: colour → Base Color, ORM (G roughness, B metal), a tangent normal map."""
+    m = bpy.data.materials.new("Material_0")
+    nt = m.node_tree
+    bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+
+    def checker(px):
+        px[..., :3] = 0.3
+        px[::4, :, :3] = 0.7
+
+    def orm(px):
+        px[..., 0] = 1
+        px[..., 1] = 0.6
+        px[:, :16, 2] = 1.0   # left half metal, right half paint
+
+    def flat(px):
+        px[..., 0] = px[..., 1] = 0.5
+        px[..., 2] = 1
+
+    colour = nt.nodes.new("ShaderNodeTexImage")
+    colour.image = _image("Image_0", checker)
+    nt.links.new(colour.outputs["Color"], bsdf.inputs["Base Color"])
+    orm_node = nt.nodes.new("ShaderNodeTexImage")
+    orm_node.image = _image("Image_2", orm)
+    orm_node.image.colorspace_settings.name = "Non-Color"
+    split = nt.nodes.new("ShaderNodeSeparateColor")
+    nt.links.new(orm_node.outputs["Color"], split.inputs["Color"])
+    nt.links.new(split.outputs["Green"], bsdf.inputs["Roughness"])
+    nt.links.new(split.outputs["Blue"], bsdf.inputs["Metallic"])
+    normal = nt.nodes.new("ShaderNodeTexImage")
+    normal.image = _image("Image_1", flat)
+    normal.image.colorspace_settings.name = "Non-Color"
+    nm = nt.nodes.new("ShaderNodeNormalMap")
+    nt.links.new(normal.outputs["Color"], nm.inputs["Color"])
+    nt.links.new(nm.outputs["Normal"], bsdf.inputs["Normal"])
+    return m
+
+
+def _boxes(name: str, boxes: list[tuple[tuple[float, float, float], tuple[float, float, float]]]) -> bpy.types.Object:
+    """Boxes (min corner, max corner) as one mesh with split corners and a uv, as a generated model arrives."""
+    bm = bmesh.new()
+    for lo, hi in boxes:
+        made = bmesh.ops.create_cube(bm, size=1.0)["verts"]
+        for v in made:
+            v.co.x = lo[0] if v.co.x < 0 else hi[0]
+            v.co.y = lo[1] if v.co.y < 0 else hi[1]
+            v.co.z = lo[2] if v.co.z < 0 else hi[2]
+    uv = bm.loops.layers.uv.new("UVMap")
+    for f in bm.faces:
+        for loop in f.loops:
+            loop[uv].uv = (loop.vert.co.x * 0.3 + 0.5, loop.vert.co.y * 0.3 + 0.5)
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    obj = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(obj)
+    obj.data.materials.append(_meshy_material())
+    return obj
+
+
+def _export(obj: bpy.types.Object, parent_turn: bool = True) -> str:
+    """Meshy hangs its mesh under a turned, scaled node; the glb keeps that."""
+    if parent_turn:
+        node = bpy.data.objects.new("Node_1", None)
+        bpy.context.scene.collection.objects.link(node)
+        node.matrix_world = Matrix.Rotation(math.radians(90), 4, "Z") @ Matrix.Scale(0.5, 4)
+        obj.parent = node
+    path = os.path.join(tempfile.mkdtemp(), "take.glb")
+    bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", export_image_format="AUTO")
+    return path
+
+
+def _world(obj: bpy.types.Object) -> np.ndarray:
+    return np.array([obj.matrix_world @ v.co for v in obj.data.vertices])
+
+
+# A slab, a tower on its -x side only and a short chimney at +x: a lopsided generated building.
+LOPSIDED = [((-1.0, -1.0, 0.0), (1.0, 1.0, 0.2)), ((-0.8, -0.3, 0.2), (-0.4, 0.3, 1.0)),
+            ((0.4, 0.5, 0.2), (0.6, 0.7, 0.5)), ((-0.6, 0.5, 0.2), (-0.4, 0.7, 0.9))]
+
+
+class LoadTest(unittest.TestCase):
+    def test_one_welded_mesh_in_world_space_and_nothing_else(self):
+        fresh()
+        path = _export(_boxes("take", LOPSIDED))
+        fresh()
+        obj = intake.load(path)
+        self.assertEqual([o.name for o in bpy.data.objects], [obj.name])
+        self.assertEqual(obj.matrix_world, Matrix.Identity(4))
+        self.assertEqual(len(obj.data.vertices), 8 * len(LOPSIDED))  # split corners welded
+        pts = _world(obj)
+        # The node's quarter turn and half scale are in the mesh now: the slab spans 1 m along x and y.
+        self.assertAlmostEqual(pts[:, 0].max() - pts[:, 0].min(), 1.0, places=3)
+        self.assertAlmostEqual(pts[:, 2].max(), 0.5, places=3)
+
+    def test_finds_its_three_maps_by_what_they_drive(self):
+        fresh()
+        obj = _boxes("take", LOPSIDED[:1])
+        maps = intake.maps(obj.data.materials[0])
+        self.assertEqual({k: v.name for k, v in maps.items()}, {"albedo": "Image_0", "orm": "Image_2", "normal": "Image_1"})
+
+
+class RepairTest(unittest.TestCase):
+    def setUp(self):
+        fresh()
+        self.obj = _boxes("take", LOPSIDED)
+        bm = bmesh.new()
+        bm.from_mesh(self.obj.data)
+        bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-4)
+        bm.to_mesh(self.obj.data)
+        bm.free()
+
+    def test_mirror_keeps_one_side_and_copies_it_onto_the_other(self):
+        before = _world(self.obj)
+        kept = {tuple(np.round(p, 4)) for p in before if p[0] < -1e-4}
+        intake.mirror(self.obj, intake.Mirror("x", -1))
+        after = _world(self.obj)
+        points = {tuple(np.round(p, 4)) for p in after}
+        for p in points:
+            self.assertIn((round(-p[0], 4) + 0.0, p[1], p[2]), {(x + 0.0, y, z) for x, y, z in points})
+        self.assertTrue(kept <= points)
+        # The short chimney on the +x side is gone; the tower stands on both sides now.
+        self.assertAlmostEqual(after[after[:, 0] > 0.3][:, 2].max(), 1.0, places=4)
+        self.assertFalse(any(abs(p[0] - 0.5) < 1e-4 and abs(p[2] - 0.5) < 1e-4 for p in after))
+
+    def test_replace_puts_a_copy_of_one_part_where_a_wrong_one_stood(self):
+        # The tall chimney at x -0.5 is copied onto the short one at x 0.5 (above the slab, z 0.2).
+        intake.replace(self.obj, intake.Replace(source=(-0.65, -0.35, 0.45, 0.75), above=0.2, offset=(1.0, 0.0),
+                                                target=(0.35, 0.65, 0.45, 0.75)))
+        pts = _world(self.obj)
+        right = pts[(pts[:, 0] > 0.35) & (pts[:, 0] < 0.65) & (pts[:, 1] > 0.45)]
+        left = pts[(pts[:, 0] > -0.65) & (pts[:, 0] < -0.35) & (pts[:, 1] > 0.45)]
+        self.assertAlmostEqual(right[:, 2].max(), 0.9, places=4)
+        self.assertAlmostEqual(left[:, 2].max(), 0.9, places=4)
+        self.assertFalse(any(abs(p[2] - 0.5) < 1e-4 for p in right))
+        # The slab under it is untouched.
+        self.assertAlmostEqual(pts[:, 0].max(), 1.0, places=4)
+
+
+class PolishTest(unittest.TestCase):
+    def test_hard_edges_read_hard_and_soft_curves_stay_soft(self):
+        fresh()
+        obj = _boxes("take", LOPSIDED[:1])
+        bpy.ops.mesh.primitive_cylinder_add(vertices=32, radius=0.3, depth=0.5, location=(0, 0, 0.45))
+        obj.select_set(True)
+        bpy.context.view_layer.objects.active = obj
+        bpy.ops.object.join()
+        bm = bmesh.new()
+        bm.from_mesh(obj.data)
+        bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-4)
+        bm.to_mesh(obj.data)
+        bm.free()
+        intake.polish(obj)
+        me = obj.data
+        normals = [me.corner_normals[i].vector for i in range(len(me.loops))]
+        for p in me.polygons:
+            if abs(p.normal.z) > 0.99 or max(abs(p.normal.x), abs(p.normal.y)) > 0.99:
+                if p.center.z < 0.21:   # the slab: every corner points as its face
+                    for i in p.loop_indices:
+                        self.assertGreater(normals[i].dot(p.normal), 0.999)
+        side = [p for p in me.polygons if abs(p.normal.z) < 0.01 and p.center.z > 0.25]
+        shared = {}
+        for p in side:
+            for i in p.loop_indices:
+                shared.setdefault(me.loops[i].vertex_index, []).append(normals[i])
+        smooth = [vs for vs in shared.values() if len(vs) >= 2]
+        self.assertTrue(smooth)
+        for vs in smooth:
+            self.assertGreater(min(vs[0].dot(v) for v in vs), 0.999)  # one normal per corner around the curve
+
+    def test_the_colour_gets_crisper_and_the_metal_glossier(self):
+        fresh()
+        obj = _boxes("take", LOPSIDED[:1])
+        maps = intake.maps(obj.data.materials[0])
+        colour = intake.texels(maps["albedo"])[..., 0].copy()
+        rough = intake.texels(maps["orm"])[..., 1].copy()
+        intake.polish(obj)
+        sharper = intake.texels(maps["albedo"])[..., 0]
+        self.assertGreater(np.abs(np.diff(sharper, axis=0)).mean(), np.abs(np.diff(colour, axis=0)).mean())
+        after = intake.texels(maps["orm"])[..., 1]
+        self.assertTrue(np.all(after[:, :16] < rough[:, :16]))      # metal: glossier
+        self.assertTrue(np.allclose(after[:, 16:], rough[:, 16:]))  # paint: as it was
+
+
+class FitTest(unittest.TestCase):
+    def test_stands_on_the_ground_centred_and_as_wide_as_its_tiles(self):
+        fresh()
+        obj = _boxes("take", [((0.5, 0.2, 0.3), (2.5, 1.2, 0.8))])
+        intake.fit(obj, 3)
+        pts = _world(obj)
+        self.assertAlmostEqual(max(np.ptp(pts[:, 0]), np.ptp(pts[:, 1])), 3 - intake.EDGE, places=4)
+        self.assertAlmostEqual(pts[:, 0].min() + pts[:, 0].max(), 0.0, places=4)
+        self.assertAlmostEqual(pts[:, 1].min() + pts[:, 1].max(), 0.0, places=4)
+        self.assertAlmostEqual(pts[:, 2].min(), 0.0, places=4)
+
+
+class CheckTest(unittest.TestCase):
+    def test_passes_a_fitted_model_and_names_what_is_wrong_otherwise(self):
+        fresh()
+        obj = _boxes("take", LOPSIDED)
+        intake.fit(obj, 3)
+        self.assertEqual(intake.check(obj, "alloy_storage"), [])
+        dense = obj.modifiers.new("dense", "SUBSURF")
+        dense.levels = 5
+        bpy.context.view_layer.objects.active = obj
+        bpy.ops.object.modifier_apply(modifier="dense")
+        self.assertTrue(any("triangles" in f for f in intake.check(obj, "alloy_storage")))
+        intake.fit(obj, 4)
+        self.assertTrue(any("wide" in f for f in intake.check(obj, "alloy_storage")))
+
+    def test_a_take_may_draw_more_than_a_recipe_but_not_without_limit(self):
+        self.assertEqual(intake.budget("alloy_storage"), round(qc.SPECS["alloy_storage"]["tris"] * intake.SLACK))
+
+
+class ExportTest(unittest.TestCase):
+    def test_the_game_glb_names_its_maps_for_the_ship_tool(self):
+        fresh()
+        obj = _boxes("take", LOPSIDED)
+        path = os.path.join(tempfile.mkdtemp(), "alloy_storage.glb")
+        intake.export(obj, "alloy_storage", path)
+        gltf = glb_json(path)
+        # tools/v2-buildings.mjs shrinks maps whose names end in normal / orm; the colour keeps its own size.
+        self.assertEqual(sorted(i["name"] for i in gltf["images"]),
+                         ["alloy_storage_albedo", "alloy_storage_normal", "alloy_storage_orm"])
+        self.assertEqual(len(gltf["meshes"]), 1)
+        self.assertNotIn("animations", gltf)
+
+
+if __name__ == "__main__":
+    unittest.main()

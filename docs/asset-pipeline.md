@@ -33,6 +33,23 @@ The first build of a building moves agy's old files into `<id>/_b2/`. An existin
 remade (`astera_pipe/adopt.py`, e.g. `recipes/alloy_refinery.py`): its shape, nodes and clips stay, each face gets the
 library material its old colour reads as, and its old relief is baked.
 
+## Image-to-3D intake (owner 2026-12-10): the current path for level-1 models
+
+The owner makes each building in Meshy / Tripo with the prompt in `reference-prompts.md` and drops the GLB into
+`~/Downloads/meshy_convert/`. I repair and polish it; the owner never touches Blender.
+
+1. Add a line to `assets/pipeline/takes.py`: the file and its repairs (`Mirror`: one half onto the other;
+   `Replace`: a part above a height copied over another, e.g. the bigger chimney over the smaller). Boxes are in the
+   model's metres as loaded.
+2. `~/Desktop/Blender-5.2.2/blender --background --factory-startup --python-exit-code 1 --python assets/pipeline/intake.py -- <id>`
+   copies the GLB to `<id>/take/`, repairs, welds, sharpens shading (hard edges over 30°) and the colour map, glosses
+   the metal, scales the pad to the footprint, checks size and triangles (budget ×1.75 for these painted models) and
+   writes `<id>.glb` and `review/`.
+3. `node tools/v2-buildings.mjs <id>`, then look at it in the Asset Lab beside its neighbours.
+
+A taken building is no longer built from its recipe (`build.py` refuses). It ships with its own painted maps, not the
+shared surface, and has no clips until moving parts are added.
+
 ## Surface lab (owner 2026-12-10)
 
 A panel to try every surface in the game-assets library, colour, metal, roughness, pattern size/contrast/bump, edge

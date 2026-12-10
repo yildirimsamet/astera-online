@@ -14,7 +14,6 @@ import importlib
 import json
 import math
 import os
-import shutil
 import sys
 
 import bpy
@@ -24,7 +23,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
 from astera_pipe import finish, qc, reference, stage  # noqa: E402
-from astera_pipe.export import export_glb  # noqa: E402
+from astera_pipe.export import export_glb, keep_old  # noqa: E402
+from takes import TAKES  # noqa: E402
 from astera_pipe.parts import Kit  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -60,20 +60,11 @@ def _sheet(shots: dict[str, str], path: str) -> None:
     out.save()
 
 
-def _keep_old(folder: str) -> None:
-    """agy's B2 files move to <id>/_b2 the first time, so nothing of the old model is lost."""
-    old = os.path.join(folder, "_b2")
-    if os.path.isdir(folder) and not os.path.isdir(old) and not os.path.exists(os.path.join(folder, "recipe.lock")):
-        files = [f for f in os.listdir(folder) if f != "_b2"]
-        if files:
-            os.makedirs(old)
-            for f in files:
-                shutil.move(os.path.join(folder, f), os.path.join(old, f))
-    os.makedirs(folder, exist_ok=True)
-    open(os.path.join(folder, "recipe.lock"), "w").close()
-
-
 def build(building: str, render: bool, force: bool) -> list[str]:
+    if building in TAKES:
+        # Its model comes from an image-to-3D tool now (takes.py): a recipe build would write over it.
+        print(f"{building} is taken from an image-to-3D model: run assets/pipeline/intake.py")
+        return ["taken"]
     bpy.ops.wm.read_factory_settings(use_empty=True)
     recipe = importlib.import_module(f"recipes.{building}")
     kit = Kit(building)
@@ -85,7 +76,7 @@ def build(building: str, render: bool, force: bool) -> list[str]:
     report["draws_final"] = len(done.meshes)
     report["fails"] = fails
     folder = os.path.join(SOURCE, building)
-    _keep_old(folder)
+    keep_old(folder)
     if render:
         shots = stage.render_all(kit, os.path.join(folder, "review"), spec["tiles"])
         _sheet(shots, os.path.join(folder, f"{building}-sheet.png"))

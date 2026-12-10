@@ -7,6 +7,7 @@ stay in the .blend."""
 from __future__ import annotations
 
 import os
+import shutil
 
 import bpy
 
@@ -63,3 +64,16 @@ def export_glb(kit: Kit, path: str) -> str:
             for p, i in zip(o.data.polygons, index):
                 p.material_index = i
     return path
+
+
+def keep_old(folder: str) -> None:
+    """agy's B2 files move to <id>/_b2 the first time, so nothing of the old model is lost."""
+    old = os.path.join(folder, "_b2")
+    if os.path.isdir(folder) and not os.path.isdir(old) and not os.path.exists(os.path.join(folder, "recipe.lock")):
+        files = [f for f in os.listdir(folder) if f != "_b2"]
+        if files:
+            os.makedirs(old)
+            for f in files:
+                shutil.move(os.path.join(folder, f), os.path.join(old, f))
+    os.makedirs(folder, exist_ok=True)
+    open(os.path.join(folder, "recipe.lock"), "w").close()
