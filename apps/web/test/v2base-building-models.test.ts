@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { ASTERA_BUILDINGS, COC_BUILDINGS, COC_TRAPS, footprintOf, type BaseItemType } from '@astera/rules/base2d';
+import { ASTERA_BUILDINGS, COC_BUILDINGS, COC_TRAPS, spanOf, type BaseItemType } from '@astera/rules/base2d';
 import { tileCentre, type SceneItem } from '../src/v2base/baseView.js';
 import { BUILDING_MODELS } from '../src/v2base/buildingModels.generated.js';
-import { clipOf, idleLook, modelOf, modelShown } from '../src/v2base/buildingModels.js';
+import { clipOf, idleLook, modelOf, modelShown, modelTurn } from '../src/v2base/buildingModels.js';
 import { backOf, ISO } from '../src/v2base/cameraView.js';
 import { chimneysOf, pickItem, roofOf } from '../src/v2base/spriteModel.js';
 
@@ -11,20 +11,29 @@ import { chimneysOf, pickItem, roofOf } from '../src/v2base/spriteModel.js';
  * trap stands as the model agy made for it; only the walls keep their own line (WallField), the building site its scaffold.
  */
 const item = (type: string, kind: SceneItem['kind'] = 'BUILDING', extra: Partial<SceneItem> = {}): SceneItem => ({
-  id: `${type}-1`, kind, type, node: '', level: 1, x: 10, y: 10, size: 3, wx: 0, wz: 0, yaw: 0, ...extra,
+  id: `${type}-1`, kind, type, node: '', level: 1, x: 10, y: 10, w: 3, h: 3, span: 3, wx: 0, wz: 0, yaw: 0, ...extra,
 });
 const BUILDINGS = [...Object.keys(COC_BUILDINGS), ...Object.keys(ASTERA_BUILDINGS)].filter((t) => t !== 'ENERGY_WALL') as BaseItemType[];
 const TRAPS = Object.keys(COC_TRAPS) as BaseItemType[];
 
 describe('v2 base models', () => {
+  // Owner 2026-12-11: a turned rectangle's model turns with it; a wall's line turn stays with its kit post (BaseScene).
+  it('turns a turned rectangle’s model a quarter, and nothing else', () => {
+    expect(modelTurn(item('FLEET_HANGAR', 'BUILDING', { yaw: Math.PI / 2 }))).toBeCloseTo(Math.PI / 2, 9);
+    expect(modelTurn(item('FLEET_HANGAR', 'BUILDING'))).toBe(0);
+    expect(modelTurn(item('ENERGY_WALL', 'WALL', { yaw: Math.PI / 2 }))).toBe(0);
+  });
+
   it('every building and every trap has its model', () => {
     for (const type of [...BUILDINGS, ...TRAPS]) expect(modelOf(type), type).not.toBeNull();
   });
 
-  it('each model fills its footprint, a margin short of the tile edges (1 tile = 1 m)', () => {
+  // A rectangle (owner 2026-12-11) fills the side that binds it: the Fleet Hangar's 3 tiles across, not its 4 along.
+  it('each model fills its footprint, a margin short of the tile edges (1 tile = 1 m), a rectangle on its own two sides', () => {
     for (const type of BUILDINGS) {
       const model = modelOf(type)!;
-      expect(Math.abs(model.half - (footprintOf(type) / 2 - 0.11)), type).toBeLessThan(0.16);
+      const { w, h } = spanOf(type);
+      expect(Math.abs(Math.max(model.half - (w / 2 - 0.11), model.deep - (h / 2 - 0.11))), type).toBeLessThan(0.16);
     }
   });
 
@@ -44,10 +53,10 @@ describe('v2 base models', () => {
   });
 
   it('its marks stand on its own roof', () => {
-    const cc = item('COMMAND_CENTER', 'BUILDING', { size: 4 });
+    const cc = item('COMMAND_CENTER', 'BUILDING', { w: 4, h: 4, span: 4 });
     expect(roofOf(cc)).toBeCloseTo(BUILDING_MODELS.COMMAND_CENTER.top + 0.3, 5);
     // The arc pylon stands on the ground as a plain tower (owner 2026-12-10): its mark sits on its top.
-    expect(roofOf(item('ARC_PYLON', 'BUILDING', { size: 2 }))).toBeGreaterThan(1.5);
+    expect(roofOf(item('ARC_PYLON', 'BUILDING', { w: 2, h: 2, span: 2 }))).toBeGreaterThan(1.5);
   });
 
   it('plays its work loop while it works, else its idle loop, else stands still', () => {
@@ -67,7 +76,7 @@ describe('v2 base models', () => {
 describe('v2 base models: picked by the model, not by a painting', () => {
   const never = () => 0;
   it('a tap on a tall model\'s roof picks it, though the ground point under the tap lies behind it', () => {
-    const cc = { ...item('COMMAND_CENTER', 'BUILDING', { size: 4, x: 20, y: 20 }), ...tileCentre(20, 20, 4) };
+    const cc = { ...item('COMMAND_CENTER', 'BUILDING', { w: 4, h: 4, span: 4, x: 20, y: 20 }), ...tileCentre(20, 20, 4) };
     // Seen from the isometric camera, the roof's top stands over a ground point up-screen of the footprint.
     const back = backOf(ISO);
     const s = BUILDING_MODELS.COMMAND_CENTER.top * 0.8 / back.y;
@@ -78,13 +87,13 @@ describe('v2 base models: picked by the model, not by a painting', () => {
 
   it('of two in line, the nearer to the eye is picked', () => {
     const back = backOf(ISO);
-    const far = { ...item('COMMAND_CENTER', 'BUILDING', { size: 4, id: 'far' }), wx: 0, wz: 0 };
+    const far = { ...item('COMMAND_CENTER', 'BUILDING', { w: 4, h: 4, span: 4, id: 'far' }), wx: 0, wz: 0 };
     const near = { ...item('BASTION', 'BUILDING', { id: 'near' }), wx: back.x * 4 / Math.hypot(back.x, back.z), wz: back.z * 4 / Math.hypot(back.x, back.z) };
     expect(pickItem([far, near], near.wx, near.wz, never)?.id).toBe('near');
   });
 
   it('works the same from any side the camera is turned to', () => {
-    const cc = { ...item('COMMAND_CENTER', 'BUILDING', { size: 4 }), wx: 0, wz: 0 };
+    const cc = { ...item('COMMAND_CENTER', 'BUILDING', { w: 4, h: 4, span: 4 }), wx: 0, wz: 0 };
     for (const yaw of [0, 1, 2.5, -2]) {
       const back = backOf({ ...ISO, yaw });
       const s = BUILDING_MODELS.COMMAND_CENTER.top * 0.8 / back.y;

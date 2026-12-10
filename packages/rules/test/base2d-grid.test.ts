@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GRID, canDeployAt, canLeave, deployMask, footprintOf, gateLimit, isBaseItemType, limitAt, validateLayout, type PlacedItem } from '../src/base2d/grid.js';
+import { GRID, canDeployAt, canLeave, canTurn, deployMask, gateLimit, isBaseItemType, limitAt, spanOf, validateLayout, type PlacedItem } from '../src/base2d/grid.js';
 import { COC_COUNTS_PER_KM } from '../src/base2d/cocData.generated.js';
 
 /**
@@ -14,14 +14,35 @@ describe('base2d grid', () => {
     expect(GRID).toEqual({ size: 42, strip: 3, buildMin: 3, buildMax: 38 });
   });
 
-  it('takes footprints from the CoC data and the plan', () => {
-    expect(footprintOf('COMMAND_CENTER')).toBe(4);
-    expect(footprintOf('BASTION')).toBe(3);
-    expect(footprintOf('BUILDER_DOCK')).toBe(2);
-    expect(footprintOf('ENERGY_WALL')).toBe(1);
-    expect(footprintOf('PLASMA_MINE')).toBe(1);
-    expect(footprintOf('EMP_TRAP')).toBe(2);
-    expect(footprintOf('REPAIR_YARD')).toBe(3);
+  it('takes square footprints from the CoC data and the plan', () => {
+    expect(spanOf('COMMAND_CENTER')).toEqual({ w: 4, h: 4 });
+    expect(spanOf('BASTION')).toEqual({ w: 3, h: 3 });
+    expect(spanOf('BUILDER_DOCK')).toEqual({ w: 2, h: 2 });
+    expect(spanOf('ENERGY_WALL')).toEqual({ w: 1, h: 1 });
+    expect(spanOf('PLASMA_MINE')).toEqual({ w: 1, h: 1 });
+    expect(spanOf('EMP_TRAP')).toEqual({ w: 2, h: 2 });
+    expect(spanOf('REPAIR_YARD')).toEqual({ w: 3, h: 3 });
+  });
+
+  // Owner 2026-12-11: "Dikdörtgen yerleşim (2x1, 3x2, 4x2, 4x3… vs.) istiyorum", "Fleet hangar … dikdörtgen kalabilir. Pist gibi".
+  it('a rectangular building runs its long side along x and turns a quarter; a square one does not turn', () => {
+    expect(spanOf('FLEET_HANGAR')).toEqual({ w: 4, h: 3 });
+    expect(spanOf('FLEET_HANGAR', true)).toEqual({ w: 3, h: 4 });
+    expect(canTurn('FLEET_HANGAR')).toBe(true);
+    expect(spanOf('BASTION', true)).toEqual({ w: 3, h: 3 });
+    for (const t of ['COMMAND_CENTER', 'BASTION', 'ENERGY_WALL', 'PLASMA_MINE'] as const) expect(canTurn(t)).toBe(false);
+  });
+
+  it('checks a rectangle’s own tiles for overlap and bounds, turned or not', () => {
+    const fh = (x: number, y: number, turned?: true): PlacedItem => ({ id: 'fh', kind: 'BUILDING', type: 'FLEET_HANGAR', x, y, ...(turned ? { turned } : {}) });
+    const mine: PlacedItem = { id: 't1', kind: 'TRAP', type: 'PLASMA_MINE', x: 10, y: 13 };
+    expect(validateLayout([cc(), fh(10, 10), mine], 3)).toEqual({ ok: true });
+    expect(validateLayout([cc(), fh(10, 10, true), mine], 3)).toEqual({ ok: false, errors: [{ code: 'OVERLAP', id: 't1', with: 'fh' }] });
+    const side: PlacedItem = { id: 't2', kind: 'TRAP', type: 'PLASMA_MINE', x: 13, y: 10 };
+    expect(validateLayout([cc(), fh(10, 10, true), side], 3)).toEqual({ ok: true });
+    expect(validateLayout([cc(), fh(35, 36)], 3)).toEqual({ ok: true });
+    expect(validateLayout([cc(), fh(35, 36, true)], 3)).toEqual({ ok: false, errors: [{ code: 'OUT_OF_BOUNDS', id: 'fh' }] });
+    expect(validateLayout([cc(), fh(36, 35, true)], 3)).toEqual({ ok: true });
   });
 
   it('tells a known building, wall or trap type from any other string (for parsing what the wire brings)', () => {
@@ -79,6 +100,16 @@ describe('base2d grid', () => {
     expect(canDeployAt(mask, 42, 5)).toBe(false);
   });
 
+  it('marks the ring round a rectangle by its own sides', () => {
+    const mask = deployMask([{ id: 'fh', kind: 'BUILDING', type: 'FLEET_HANGAR', x: 10, y: 10 }]);
+    expect(canDeployAt(mask, 14.5, 13.5)).toBe(false);   // the corner of its ring
+    expect(canDeployAt(mask, 15.5, 10.5)).toBe(true);
+    expect(canDeployAt(mask, 10.5, 14.5)).toBe(true);
+    const turned = deployMask([{ id: 'fh', kind: 'BUILDING', type: 'FLEET_HANGAR', x: 10, y: 10, turned: true }]);
+    expect(canDeployAt(turned, 10.5, 14.5)).toBe(false);
+    expect(canDeployAt(turned, 14.5, 10.5)).toBe(true);
+  });
+
   it('lets a ring reach into the deploy strip, and leaves a 2×2 gap inside a walled base open', () => {
     const edge = deployMask([{ id: 'c', kind: 'BUILDING', type: 'BASTION', x: 3, y: 3 }]);
     expect(canDeployAt(edge, 2.5, 4)).toBe(false);
@@ -108,6 +139,19 @@ describe('base2d grid', () => {
     expect(canLeave(ring(), 'fh')).toBe(false);
     expect(canLeave(ring({ gate: [20, 16] }), 'fh')).toBe(true);
     expect(canLeave(ring({ gap: [20, 23] }), 'fh')).toBe(true);
+  });
+
+  it('starts a hangar’s ships from all of its own tiles, turned or not (canLeave)', () => {
+    // A box of walls round tiles 10..13 × 10..13, its bottom row 13 walled too, one gap under it at (11, 14).
+    const box = (turned: boolean): PlacedItem[] => {
+      const out: PlacedItem[] = [cc(30, 30), { id: 'fh', kind: 'BUILDING', type: 'FLEET_HANGAR', x: 10, y: 10, ...(turned ? { turned: true as const } : {}) }];
+      const wall = (x: number, y: number) => out.push({ id: `w${String(x)}_${String(y)}`, kind: 'WALL', type: 'ENERGY_WALL', x, y });
+      for (let i = 9; i <= 14; i++) { wall(i, 9); wall(9, i); wall(14, i); if (i !== 11) wall(i, 14); }
+      for (let x = 10; x <= 13; x++) wall(x, 13);
+      return out;
+    };
+    expect(canLeave(box(false), 'fh')).toBe(false);   // 4×3: rows 10..12, walled in
+    expect(canLeave(box(true), 'fh')).toBe(true);     // 3×4: its row 13 sits over the gap
   });
 });
 

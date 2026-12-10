@@ -28,7 +28,7 @@ describe('v2 live raid field', () => {
     const wallTile = s.walls.findIndex((hp) => hp > 0);
     s.walls[wallTile] = 0;
     const items = fieldItems(layout, s);
-    expect(items.find((i) => i.id === b.id)).toMatchObject({ ruin: true, node: RUBBLE, scale: b.size / 2 });
+    expect(items.find((i) => i.id === b.id)).toMatchObject({ ruin: true, node: RUBBLE, scale: Math.max(b.w, b.h) / 2 });
     const wallId = layout.find((i) => i.kind === 'WALL' && i.y * 42 + i.x === wallTile)!.id;
     expect(items.some((i) => i.id === wallId)).toBe(false);
   });
@@ -63,7 +63,7 @@ describe('v2 live raid moments', () => {
     expect(w.observe(s)).toEqual([
       { kind: 'SHOT', by: gun.type, id: gun.id, to: 0, x0: gun.cx, y0: gun.cy, x1: 10, y1: 11 },
       { kind: 'TRAP', by: trap.type, x0: trap.cx, y0: trap.cy, x1: trap.cx, y1: trap.cy },
-      { kind: 'FALL', size: b.size, id: b.id, by: b.type, x0: b.cx, y0: b.cy, x1: b.cx, y1: b.cy },
+      { kind: 'FALL', size: Math.max(b.w, b.h), id: b.id, by: b.type, x0: b.cx, y0: b.cy, x1: b.cx, y1: b.cy },
     ]);
     expect(w.observe(s)).toEqual([]);
   });
@@ -116,7 +116,7 @@ describe('v2 live raid: who hits what, and what is hurt (notebook 10.8)', () => 
   });
 
   it('ships strike one building in different places, all on its body, each always in its own (H3)', () => {
-    const b = { cx: 20, cy: 10, size: 3 };
+    const b = { cx: 20, cy: 10, w: 3, h: 3 };
     const spots = Array.from({ length: 8 }, (_, i) => strikeSpot(b, i));
     for (const s of spots) expect(Math.hypot(s.x1 - 20, s.y1 - 10)).toBeLessThanOrEqual(3 * 0.34);
     for (let i = 1; i < 8; i++) expect(Math.hypot(spots[i]!.x1 - spots[i - 1]!.x1, spots[i]!.y1 - spots[i - 1]!.y1)).toBeGreaterThan(0.3);
@@ -161,9 +161,9 @@ describe('v2 live raid: who hits what, and what is hurt (notebook 10.8)', () => 
     c!.alive = false;
     d!.hp = d!.maxHp * 0.25;
     expect(buildingBars(s)).toEqual([
-      { id: a!.id, x: a!.cx, y: a!.cy, size: a!.size, health: 0.75, smoking: false, burning: false },
-      { id: b!.id, x: b!.cx, y: b!.cy, size: b!.size, health: 0.5, smoking: true, burning: false },
-      { id: d!.id, x: d!.cx, y: d!.cy, size: d!.size, health: 0.25, smoking: true, burning: true },
+      { id: a!.id, x: a!.cx, y: a!.cy, size: Math.max(a!.w, a!.h), health: 0.75, smoking: false, burning: false },
+      { id: b!.id, x: b!.cx, y: b!.cy, size: Math.max(b!.w, b!.h), health: 0.5, smoking: true, burning: false },
+      { id: d!.id, x: d!.cx, y: d!.cy, size: Math.max(d!.w, d!.h), health: 0.25, smoking: true, burning: true },
     ]);
   });
 });

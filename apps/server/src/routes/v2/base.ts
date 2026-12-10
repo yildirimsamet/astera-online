@@ -8,12 +8,14 @@ import { requireAuth } from '../auth.js';
 
 const tile = z.number().int().min(0).max(41);
 const id = z.string().min(1).max(64);
-const placeBody = z.object({ type: z.string().refine(isBaseItemType), x: tile, y: tile });
-const moveBody = z.object({ id, x: tile, y: tile });
+/** `turned`: a rectangular building turned a quarter (owner 2026-12-11); a square one ignores it. */
+const turned = z.boolean().optional();
+const placeBody = z.object({ type: z.string().refine(isBaseItemType), x: tile, y: tile, turned });
+const moveBody = z.object({ id, x: tile, y: tile, turned });
 const idBody = z.object({ id });
 const upgradeBody = z.object({ id, pay: z.enum(['ALLOY', 'CRYSTAL', 'DEUTERIUM']).optional() });
 /** An edited layout: every thing on the base may move at once (a KM 10 base holds about 400). */
-const layoutBody = z.object({ moves: z.array(z.object({ id, x: tile, y: tile })).min(1).max(500) });
+const layoutBody = z.object({ moves: z.array(z.object({ id, x: tile, y: tile, turned })).min(1).max(500) });
 /** A row of walls: at most one side of the field (42 tiles). */
 const rowBody = z.object({ ids: z.array(id).min(1).max(42), pay: z.enum(['ALLOY', 'CRYSTAL', 'DEUTERIUM']).optional() });
 const gateBody = z.object({ id, on: z.boolean() });

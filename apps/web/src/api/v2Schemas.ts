@@ -24,7 +24,7 @@ export const baseDocSchema: z.ZodType<BaseDoc, z.ZodTypeDef, unknown> = z.object
   econ: z.object({ buildings: z.array(building), resources, gems: z.number(), boostUntil: z.number(), settledAt: z.number(), collectedAt: z.number().optional(),
     otherJobs: z.array(z.object({ id: z.string(), endsAt: z.number() })).optional(),
     tech: z.array(techId).optional() }),
-  placed: z.record(z.string(), z.object({ x: z.number(), y: z.number() })),
+  placed: z.record(z.string(), z.object({ x: z.number(), y: z.number(), turned: z.literal(true).optional() })),
   obstacles: z.array(z.object({ id: z.string(), type: z.string(), x: z.number(), y: z.number(), size: z.number(), clearEndsAt: z.number().optional() })),
   army: z.array(armyShip),
   nextId: z.number(),
@@ -102,7 +102,7 @@ const isTrapType = (v: string): v is CocTrapId => isBaseItemType(v) && isTrap(v)
 const at = { id: z.string(), x: z.number(), y: z.number(), level: z.number() };
 /** A base item as a siege is fought on it (`LayoutItem`). */
 const layoutItemSchema: z.ZodType<LayoutItem, z.ZodTypeDef, unknown> = z.discriminatedUnion('kind', [
-  z.object({ ...at, kind: z.literal('BUILDING'), type: z.string().refine(isBuildingType) }),
+  z.object({ ...at, kind: z.literal('BUILDING'), type: z.string().refine(isBuildingType), turned: z.literal(true).optional() }),
   z.object({ ...at, kind: z.literal('WALL'), type: z.literal('ENERGY_WALL'), gate: z.literal(true).optional() }),
   z.object({ ...at, kind: z.literal('TRAP'), type: z.string().refine(isTrapType) }),
   z.object({ ...at, kind: z.literal('OBSTACLE'), type: z.string(), size: z.number() }),

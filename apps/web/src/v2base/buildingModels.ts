@@ -6,11 +6,14 @@ import type { Live } from './spriteModel.js';
  * THE BASE IN 3D (savaş kalbi §12 Z2; owner 2026-12-08: "üs 3 boyutlu, ekranı döndürebilmeliyim"): which things stand
  * as agy's Blender models (`tools/v2-buildings.mjs`), and how. 1 tile = 1 m, centred on the footprint, a gun's front +z.
  */
-export interface BuildingModel { url: string; half: number; top: number; below: number; clips: readonly string[]; ink: string | null }
+export interface BuildingModel { url: string; half: number; deep: number; top: number; below: number; clips: readonly string[]; ink: string | null }
 
 const MODELS: Readonly<Record<string, BuildingModel>> = Object.fromEntries(
-  Object.entries(BUILDING_MODELS).map(([type, m]) => [type, { url: `/assets/v2base/buildings/${m.file}.glb`, half: m.half, top: m.top, below: m.below, clips: m.clips, ink: m.ink }]),
+  Object.entries(BUILDING_MODELS).map(([type, m]) => [type, { url: `/assets/v2base/buildings/${m.file}.glb`, half: m.half, deep: m.deep, top: m.top, below: m.below, clips: m.clips, ink: m.ink }]),
 );
+
+/** How far a model turns where it stands: a turned rectangle a quarter (`sceneItems`); a wall's line turn is its kit post's. */
+export const modelTurn = (item: Pick<SceneItem, 'kind' | 'yaw'>): number => (item.kind === 'BUILDING' ? item.yaw : 0);
 
 export const modelOf = (type: string): BuildingModel | null => (Object.hasOwn(MODELS, type) ? MODELS[type] ?? null : null);
 

@@ -508,7 +508,7 @@ describe('v2 battle view: what is chosen, what is ordered (owner 2026-12-07)', (
     expect(targetMarks(s)).toEqual([]);
     orderAt(s, 'cc');
     const [mark] = targetMarks(s);
-    expect(mark).toMatchObject({ building: 'cc', x: cc.x + cc.size / 2, y: cc.y + cc.size / 2, age: 0 });
+    expect(mark).toMatchObject({ building: 'cc', x: cc.cx, y: cc.cy, age: 0 });
     expect(mark!.from).toHaveLength(1);
     for (let i = 0; i < 30; i++) advanceLive(s, 1000 / 30);
     expect(targetMarks(s)[0]!.from).toEqual([]);

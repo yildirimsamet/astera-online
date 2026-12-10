@@ -34,6 +34,12 @@ const GOLDEN: Record<string, Record<string, string>> = {
     emptySky: 'dd17d70e@1402 ATTACK 100% 3★',
     homeHolds: '38d283ea@544 DEFENSE 0% 0★',
   },
+  // 2026-12-11: the Fleet Hangar is 4 × 3; a Guardian flies back only to the edge of its slack.
+  'v3.7': {
+    fieldAndSiege: 'c232357c@1825 ATTACK 100% 3★',
+    emptySky: '1e561b9d@1388 ATTACK 100% 3★',
+    homeHolds: '38d283ea@544 DEFENSE 0% 0★',
+  },
 };
 
 describe('siege2d golden battles', () => {

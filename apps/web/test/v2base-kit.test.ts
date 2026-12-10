@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { z } from 'zod';
-import { SHIP_TYPES, OBSTACLES, footprintOf, isBaseItemType } from '@astera/rules/base2d';
+import { SHIP_TYPES, OBSTACLES, isBaseItemType, spanOf } from '@astera/rules/base2d';
 import { FLEET_V2_ASSET_MANIFEST } from '../src/ui/fleet-v2-assets.js';
 import { FLEET_SHEET, FLEET_SHEET_SHIPS, FLEET_SHIP_TINT, FOE_RIM, KIT_FX, OWN_RIM, KIT_MODELS, KIT_OBSTACLES, KIT_SHIPS, headingFrame, modelNode, rimOf, sheetRowOf } from '../src/v2base/kitModels.js';
 
@@ -74,7 +74,8 @@ describe('v2 base kit', () => {
       expect(Math.abs((max[0]! + min[0]!) / 2), `${name} centred`).toBeLessThan(0.01);
       expect(Math.abs((max[2]! + min[2]!) / 2), `${name} centred`).toBeLessThan(0.01);
     };
-    for (const type of Object.keys(KIT_MODELS).filter(isBaseItemType)) for (const m of KIT_MODELS[type]) check(m.node, footprintOf(type));
+    // A kit model is square: a rectangle's (the Fleet Hangar, 2026-12-11) fits its long side; its own model fits both.
+    for (const type of Object.keys(KIT_MODELS).filter(isBaseItemType)) for (const m of KIT_MODELS[type]) check(m.node, Math.max(spanOf(type).w, spanOf(type).h));
     for (const [kind, m] of Object.entries(KIT_OBSTACLES)) check(m.node, OBSTACLES[kind]!.size);
     // The construction pieces are one tile: the scene scales the frame to the footprint and flies the drone above it.
     for (const m of Object.values(KIT_FX)) check(m.node, 1);

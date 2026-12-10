@@ -75,7 +75,7 @@ describe('what the launch sheet refuses for the rocket', () => {
   });
 });
 
-const hangar = (id: string): SceneItem => ({ id, kind: 'BUILDING', type: 'FLEET_HANGAR', node: 'n', level: 1, x: 0, y: 10, size: 4, wx: -20, wz: -10, yaw: 0 });
+const hangar = (id: string): SceneItem => ({ id, kind: 'BUILDING', type: 'FLEET_HANGAR', node: 'n', level: 1, x: 0, y: 10, w: 4, h: 4, span: 4, wx: -20, wz: -10, yaw: 0 });
 
 describe('the returning fleet flies in', () => {
   it('starts out in the sky, ends on its circle, and gets there with ease-out', () => {

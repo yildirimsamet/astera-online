@@ -17,7 +17,9 @@ export interface SiegeBuilding {
   level: number;
   x: number;
   y: number;
-  size: number;
+  /** Its tiles along x and y (`spanAt`): a rectangle's turn is already in them. */
+  w: number;
+  h: number;
   cx: number;
   cy: number;
   hp: number;

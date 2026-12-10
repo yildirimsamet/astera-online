@@ -19,7 +19,7 @@ export function closedTiles(state: SiegeState, targetIdx: number): Uint8Array {
   const closed = new Uint8Array(N * N);
   for (const b of state.buildings) {
     if (!b.alive || !b.revealed || b.idx === targetIdx) continue;   // a hidden one must not bend a path
-    for (let y = b.y; y < b.y + b.size; y++) for (let x = b.x; x < b.x + b.size; x++) closed[y * N + x] = 1;
+    for (let y = b.y; y < b.y + b.h; y++) for (let x = b.x; x < b.x + b.w; x++) closed[y * N + x] = 1;
   }
   return closed;
 }
@@ -64,7 +64,7 @@ function build(state: SiegeState, targetIdx: number, ignoreWalls: boolean): Floa
   const open = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < N && y < N && closed[y * N + x] === 0;
   const heap = new Heap();
   const t = state.buildings[targetIdx]!;
-  for (let y = t.y; y < t.y + t.size; y++) for (let x = t.x; x < t.x + t.size; x++) { dist[y * N + x] = 0; heap.push(0, y * N + x); }
+  for (let y = t.y; y < t.y + t.h; y++) for (let x = t.x; x < t.x + t.w; x++) { dist[y * N + x] = 0; heap.push(0, y * N + x); }
   while (heap.size > 0) {
     const [d, i] = heap.pop();
     if (d > dist[i]!) continue;
@@ -217,7 +217,7 @@ export function segmentBarred(
   x0: number, y0: number, x1: number, y1: number,
 ): boolean {
   const inHome = (tx: number, ty: number): boolean =>
-    home !== undefined && tx >= home.x && tx < home.x + home.size && ty >= home.y && ty < home.y + home.size;
+    home !== undefined && tx >= home.x && tx < home.x + home.w && ty >= home.y && ty < home.y + home.h;
   const barred = (tx: number, ty: number): boolean => {
     if (tx < 0 || ty < 0 || tx >= N || ty >= N) return true;
     if (inHome(tx, ty)) return false;
@@ -306,13 +306,13 @@ export function homeExit(
     const dist = field[i]!;
     if (dist < (best?.dist ?? Number.POSITIVE_INFINITY)) best = { dist, inX, inY, outX, outY };
   };
-  for (let x = home.x; x < home.x + home.size; x++) {
+  for (let x = home.x; x < home.x + home.w; x++) {
     check(x, home.y, x, home.y - 1);
-    check(x, home.y + home.size - 1, x, home.y + home.size);
+    check(x, home.y + home.h - 1, x, home.y + home.h);
   }
-  for (let y = home.y; y < home.y + home.size; y++) {
+  for (let y = home.y; y < home.y + home.h; y++) {
     check(home.x, y, home.x - 1, y);
-    check(home.x + home.size - 1, y, home.x + home.size, y);
+    check(home.x + home.w - 1, y, home.x + home.w, y);
   }
   return best;
 }

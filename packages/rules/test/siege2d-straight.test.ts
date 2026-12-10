@@ -48,7 +48,7 @@ describe('a ship on its way', () => {
     for (let t = 0; t < 30 * 40 && gun.hp === gun.maxHp; t++) {
       stepSiege(s);
       const u = s.units[0]!;
-      expect(u.x > store.x && u.x < store.x + store.size && u.y > store.y && u.y < store.y + store.size).toBe(false);
+      expect(u.x > store.x && u.x < store.x + store.w && u.y > store.y && u.y < store.y + store.h).toBe(false);
     }
     expect(s.units[0]!.target).toEqual({ kind: 'BUILDING', idx: 0 });
     expect(gun.hp).toBeLessThan(gun.maxHp);

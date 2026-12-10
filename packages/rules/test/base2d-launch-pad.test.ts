@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ASTERA_BUILDINGS, LAUNCH_PAD_LEVELS, capTaken, cargoHold, footprintOf, isAsteraBuilding, limitAt, templateBase,
+  ASTERA_BUILDINGS, LAUNCH_PAD_LEVELS, capTaken, cargoHold, isAsteraBuilding, limitAt, spanOf, templateBase,
 } from '../src/base2d/index.js';
 
 /**
@@ -10,7 +10,7 @@ import {
 describe('the launch pad', () => {
   it('is one of Astera’s own buildings, 3×3, ten levels, each at its own Command Center level', () => {
     expect(isAsteraBuilding('LAUNCH_PAD')).toBe(true);
-    expect(footprintOf('LAUNCH_PAD')).toBe(3);
+    expect(spanOf('LAUNCH_PAD')).toEqual({ w: 3, h: 3 });
     expect(LAUNCH_PAD_LEVELS.map((l) => l.km)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
     expect(LAUNCH_PAD_LEVELS.every((l) => l.resource === 'ALLOY' && l.cost > 0 && l.seconds > 0)).toBe(true);
     expect(ASTERA_BUILDINGS.LAUNCH_PAD.levels).toBe(LAUNCH_PAD_LEVELS);

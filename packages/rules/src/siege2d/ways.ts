@@ -74,7 +74,7 @@ function mayStand(state: SiegeState, u: SiegeUnit, closed: Uint8Array, x: number
     if (u.jumper || u.healer) return true;
     const home = u.homeIdx >= 0 && state.buildings[u.homeIdx]?.alive ? state.buildings[u.homeIdx] : undefined;
     const inHome = (tx: number, ty: number): boolean =>
-      home !== undefined && tx >= home.x && tx < home.x + home.size && ty >= home.y && ty < home.y + home.size;
+      home !== undefined && tx >= home.x && tx < home.x + home.w && ty >= home.y && ty < home.y + home.h;
     const barred = (tx: number, ty: number): boolean =>
       !inHome(tx, ty) && (closed[ty * N + tx] === 1 || (state.walls[ty * N + tx]! > 0 && state.gates[ty * N + tx] === 0));
     const fx = Math.floor(u.x), fy = Math.floor(u.y);
@@ -140,44 +140,47 @@ export function spreadOut(state: SiegeState, inReach: (u: SiegeUnit, x: number, 
 }
 
 
-/** The length of the line round a building of `size`, `d` tiles from its edge: four sides and four quarter circles. */
-export const ringLength = (size: number, d: number): number => 4 * size + 2 * Math.PI * d;
+/** A building's tiles: `w` along x, `h` along y. */
+interface Box { x: number; y: number; w: number; h: number }
+
+/** The length of the line round a building of `w` × `h` tiles, `d` tiles from its edge: four sides and four quarter circles. */
+export const ringLength = (b: { w: number; h: number }, d: number): number => 2 * (b.w + b.h) + 2 * Math.PI * d;
 
 /**
  * The point `s` tiles along that line, clockwise from the top-left end of the top side (x right, y down; the building
- * covers [x, x+size) × [y, y+size)): top side, top-right arc, right side, bottom-right arc, bottom side, bottom-left
+ * covers [x, x+w) × [y, y+h)): top side, top-right arc, right side, bottom-right arc, bottom side, bottom-left
  * arc, left side, top-left arc. `s` wraps.
  */
-export function ringPoint(b: { x: number; y: number; size: number }, d: number, s: number): { x: number; y: number } {
-  const len = ringLength(b.size, d);
+export function ringPoint(b: Box, d: number, s: number): { x: number; y: number } {
+  const len = ringLength(b, d);
   let t = ((s % len) + len) % len;
   const arc = (Math.PI * d) / 2;
   const on = (cx: number, cy: number, start: number): { x: number; y: number } => {
     const a = start + (d > 0 ? t / d : 0);
     return { x: cx + d * detCos(a), y: cy + d * detSin(a) };
   };
-  if (t <= b.size) return { x: b.x + t, y: b.y - d };
-  t -= b.size;
-  if (t <= arc) return on(b.x + b.size, b.y, -Math.PI / 2);
+  if (t <= b.w) return { x: b.x + t, y: b.y - d };
+  t -= b.w;
+  if (t <= arc) return on(b.x + b.w, b.y, -Math.PI / 2);
   t -= arc;
-  if (t <= b.size) return { x: b.x + b.size + d, y: b.y + t };
-  t -= b.size;
-  if (t <= arc) return on(b.x + b.size, b.y + b.size, 0);
+  if (t <= b.h) return { x: b.x + b.w + d, y: b.y + t };
+  t -= b.h;
+  if (t <= arc) return on(b.x + b.w, b.y + b.h, 0);
   t -= arc;
-  if (t <= b.size) return { x: b.x + b.size - t, y: b.y + b.size + d };
-  t -= b.size;
-  if (t <= arc) return on(b.x, b.y + b.size, Math.PI / 2);
+  if (t <= b.w) return { x: b.x + b.w - t, y: b.y + b.h + d };
+  t -= b.w;
+  if (t <= arc) return on(b.x, b.y + b.h, Math.PI / 2);
   t -= arc;
-  if (t <= b.size) return { x: b.x - d, y: b.y + b.size - t };
-  t -= b.size;
+  if (t <= b.h) return { x: b.x - d, y: b.y + b.h - t };
+  t -= b.h;
   return on(b.x, b.y, Math.PI);
 }
 
 /** The `s` of the point of that line nearest to (x, y). */
-export function ringParam(b: { x: number; y: number; size: number }, d: number, x: number, y: number): number {
-  const len = ringLength(b.size, d);
+export function ringParam(b: Box, d: number, x: number, y: number): number {
+  const len = ringLength(b, d);
   const arc = (Math.PI * d) / 2;
-  const right = b.x + b.size, bottom = b.y + b.size;
+  const right = b.x + b.w, bottom = b.y + b.h;
   const cx = Math.min(right, Math.max(b.x, x)), cy = Math.min(bottom, Math.max(b.y, y));
   let nx = x - cx, ny = y - cy;
   const out = Math.sqrt(nx * nx + ny * ny);
@@ -192,14 +195,14 @@ export function ringParam(b: { x: number; y: number; size: number }, d: number, 
   }
   const flat = (v: number): boolean => Math.abs(v) < 1e-12;
   let s: number;
-  if (flat(nx)) s = ny < 0 ? qx - b.x : b.size + arc + b.size + arc + (right - qx);
-  else if (flat(ny)) s = nx > 0 ? b.size + arc + (qy - b.y) : 3 * b.size + 3 * arc + (bottom - qy);
+  if (flat(nx)) s = ny < 0 ? qx - b.x : b.w + arc + b.h + arc + (right - qx);
+  else if (flat(ny)) s = nx > 0 ? b.w + arc + (qy - b.y) : 2 * b.w + b.h + 3 * arc + (bottom - qy);
   else {
     const a = detAtan2(ny, nx);
-    if (nx > 0 && ny < 0) s = b.size + d * (a + Math.PI / 2);
-    else if (nx > 0) s = 2 * b.size + arc + d * a;
-    else if (ny > 0) s = 3 * b.size + 2 * arc + d * (a - Math.PI / 2);
-    else s = 4 * b.size + 3 * arc + d * (a + 2 * Math.PI - Math.PI);
+    if (nx > 0 && ny < 0) s = b.w + d * (a + Math.PI / 2);
+    else if (nx > 0) s = (b.w + b.h) + arc + d * a;
+    else if (ny > 0) s = 2 * b.w + b.h + 2 * arc + d * (a - Math.PI / 2);
+    else s = 2 * (b.w + b.h) + 3 * arc + d * (a + 2 * Math.PI - Math.PI);
   }
   return ((s % len) + len) % len;
 }
@@ -232,7 +235,7 @@ export function claimPlace(state: SiegeState, u: SiegeUnit, b: SiegeBuilding): b
   const reach = u.range - PLACE_MARGIN;
   const d = reach * u.stand;
   const s0 = ringParam(b, d, u.x, u.y);
-  const steps = Math.floor(ringLength(b.size, d) / 2 / own);
+  const steps = Math.floor(ringLength(b, d) / 2 / own);
   for (let j = 0; j <= 2 * steps; j++) {
     const s = s0 + (j % 2 === 1 ? (j + 1) / 2 : -(j / 2)) * own;
     let at = ringPoint(b, d, s);

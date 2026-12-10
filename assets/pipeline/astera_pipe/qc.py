@@ -34,6 +34,9 @@ _T = {
 # Budgets per footprint (mid-poly, one material): what a phone draws for a base of ~60 buildings.
 _TRIS = {1: 1500, 2: 3500, 3: 7000, 4: 10000}
 SPECS = {k: {"tiles": t, "clips": c, "nodes": n, "tris": _TRIS[t], "reach": 0.0} for k, (t, c, n) in _T.items()}
+# Rectangular buildings (owner 2026-12-11), tiles along x then y as the game's `spanOf` (rules grid.ts SHAPES); the
+# rest are their `tiles` square. Their budget stays their long side's.
+SPANS: dict[str, tuple[int, int]] = {"fleet_hangar": (4, 3)}
 for _gun in ("bastion", "harpoon", "mortar", "thorn", "probe_battery"):
     SPECS[_gun]["reach"] = 0.45  # a barrel may reach past the edge when it turns
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GRID, applyCommand, settleDoc, starterBase, type BaseDoc } from '@astera/rules/base2d';
+import { turnCarry } from '../src/v2base/carry.js';
 import { beginCarry, carriedAt, carryCommand, carryFits, carryTo } from '../src/v2base/carry.js';
 
 /**
@@ -66,5 +67,42 @@ describe('v2 carrying a building', () => {
     expect(carriedAt(two, left)).toEqual([{ id: 'ref1', x: GRID.buildMin, y: 13 }, { id: 'ext1', x: GRID.buildMin + 3, y: 13 }]);
     const cmd = carryCommand(two, carryTo(two, start, { tx: 10, ty: 9 }));
     expect(cmd).toEqual({ kind: 'LAYOUT', moves: [{ id: 'ref1', x: GRID.buildMin, y: 9 }, { id: 'ext1', x: GRID.buildMin + 3, y: 9 }] });
+  });
+
+  // Owner 2026-12-11, "Dikdörtgen yerleşim … istiyorum": a rectangle being carried turns a quarter about its middle.
+  describe('turning a rectangle', () => {
+    const withHangar = (): BaseDoc => {
+      const r = applyCommand(base(), { kind: 'PLACE', type: 'FLEET_HANGAR', x: 9, y: 4 }, T0);
+      if (!r.ok) throw new Error(r.code);
+      return r.doc;
+    };
+    const hangarOf = (doc: BaseDoc) => doc.econ.buildings.find((b) => b.type === 'FLEET_HANGAR')!.id;
+
+    it('turns about its middle, is saved as a MOVE with its turn, and turned back it is nothing', () => {
+      const doc = withHangar();
+      const id = hangarOf(doc);
+      const turned = turnCarry(doc, beginCarry([id], { tx: 10, ty: 5 }));
+      expect(carriedAt(doc, turned)).toEqual([{ id, x: 9, y: 4, turned: true }]);
+      expect(carryCommand(doc, turned)).toEqual({ kind: 'MOVE', id, x: 9, y: 4, turned: true });
+      expect(carryCommand(doc, turnCarry(doc, turned))).toBeNull();
+    });
+
+    it('near the edge a turned one is kept inside the land', () => {
+      const doc = withHangar();
+      const id = hangarOf(doc);
+      const c = carryTo(doc, beginCarry([id], { tx: 10, ty: 5 }), { tx: 10, ty: -40 });
+      expect(carriedAt(doc, c)).toEqual([{ id, x: 9, y: GRID.buildMin }]);
+      expect(carriedAt(doc, turnCarry(doc, c))).toEqual([{ id, x: 9, y: GRID.buildMin, turned: true }]);
+      const far = carryTo(doc, beginCarry([id], { tx: 10, ty: 5 }), { tx: 10, ty: 400 });
+      expect(carriedAt(doc, turnCarry(doc, far))).toEqual([{ id, x: 9, y: GRID.buildMax - 3, turned: true }]);
+    });
+
+    it('only one rectangle turns: a square or a row does not', () => {
+      const doc = withHangar();
+      const square = beginCarry(['ref1'], { tx: 25, ty: 17 });
+      expect(turnCarry(doc, square)).toBe(square);
+      const row = beginCarry([hangarOf(doc), 'ref1'], { tx: 25, ty: 17 });
+      expect(turnCarry(doc, row)).toBe(row);
+    });
   });
 });

@@ -181,6 +181,7 @@ export const base2 = {
   place: {
     confirm: "Placer",
     cancel: "Annuler",
+    turn: "Pivoter",
   },
   ships: {
     SWARM: "Essaim",

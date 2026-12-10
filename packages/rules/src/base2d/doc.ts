@@ -1,5 +1,5 @@
 import { STARTING_GEMS, nextDockPrice } from './gems.js';
-import { isTrap, validateLayout, type BaseItemType, type LayoutError, type PlacedItem } from './grid.js';
+import { canTurn, isTrap, validateLayout, type BaseItemType, type LayoutError, type PlacedItem } from './grid.js';
 import { commandCenterLevel, idleBuilders, settleBaseAt, startUpgrade, type BaseBuilding, type BaseState, type StoredResource, type UpgradeRefusal } from './settle.js';
 import type { ShipType } from './ships.js';
 import type { TechId } from './tech.js';
@@ -35,8 +35,8 @@ export const OBSTACLE_GEMS: readonly number[] = [6, 0, 4, 5, 1, 3, 2, 0, 1, 5, 0
 export interface ArmyShip { ship: ShipType; level: number; hpLost: number }
 export interface BaseDoc {
   econ: BaseState;
-  /** Top-left tile of every building, wall and trap, by id. */
-  placed: Readonly<Record<string, { x: number; y: number }>>;
+  /** Top-left tile of every building, wall and trap, by id; `turned` on a rectangle turned a quarter (`spanOf`). */
+  placed: Readonly<Record<string, Spot>>;
   obstacles: BaseObstacle[];
   army: ArmyShip[];
   /** The next id number to hand out (`n<k>`). */
@@ -68,6 +68,13 @@ export interface BaseDoc {
   formation?: Formation;
 }
 export type LayoutItem = PlacedItem & { level: number };
+/** Where a thing stands. Only a rectangular building keeps a turn; older records have none. */
+export interface Spot { x: number; y: number; turned?: true }
+/** A move of the layout editor. */
+export interface Move { id: string; x: number; y: number; turned?: boolean }
+
+const spotOf = (type: BaseItemType, x: number, y: number, turned = false): Spot =>
+  turned && canTurn(type) ? { x, y, turned: true } : { x, y };
 export type PlaceRefusal = UpgradeRefusal | 'BAD_PLACE';
 type Placed = { ok: true; doc: BaseDoc; id: string } | { ok: false; code: 'BAD_PLACE'; errors: LayoutError[] } | { ok: false; code: UpgradeRefusal };
 
@@ -105,12 +112,22 @@ export function starterBase(now: number): BaseDoc {
   };
 }
 
-function itemOf(b: Pick<BaseBuilding, 'id' | 'type' | 'level'>, at: { x: number; y: number }, gate = false): LayoutItem {
+function itemOf(b: Pick<BaseBuilding, 'id' | 'type' | 'level'>, at: Spot, gate = false): LayoutItem {
   const { id, type, level } = b;
-  if (isTrap(type)) return { id, kind: 'TRAP', type, level, ...at };
-  if (type === 'ENERGY_WALL') return gate ? { id, kind: 'WALL', type, level, ...at, gate: true } : { id, kind: 'WALL', type, level, ...at };
-  return { id, kind: 'BUILDING', type, level, ...at };
+  const { x, y } = at;
+  if (isTrap(type)) return { id, kind: 'TRAP', type, level, x, y };
+  if (type === 'ENERGY_WALL') return gate ? { id, kind: 'WALL', type, level, x, y, gate: true } : { id, kind: 'WALL', type, level, x, y };
+  return at.turned ? { id, kind: 'BUILDING', type, level, x, y, turned: true } : { id, kind: 'BUILDING', type, level, x, y };
 }
+
+/** A layout item stood at another spot (its type decides whether it keeps a turn). */
+function movedTo(item: LayoutItem, m: Move): LayoutItem {
+  if (item.kind !== 'BUILDING') return { ...item, x: m.x, y: m.y };
+  const { turned: _, ...rest } = item;
+  return { ...rest, ...spotOf(item.type, m.x, m.y, m.turned) };
+}
+
+const typeOf = (doc: BaseDoc, id: string): BaseItemType | undefined => doc.econ.buildings.find((b) => b.id === id)?.type;
 
 /** Everything on the field with its level (obstacles at 0) — the layout check and the siege both read it. */
 export function layoutOf(doc: BaseDoc): LayoutItem[] {
@@ -124,39 +141,46 @@ export function layoutOf(doc: BaseDoc): LayoutItem[] {
   return out;
 }
 
-/** Put up a new thing at (x, y): the layout must allow it, then its first level starts like any upgrade. */
-export function placeNew(doc: BaseDoc, type: BaseItemType, x: number, y: number, now: number): Placed {
+/** Put up a new thing at (x, y), a rectangle turned a quarter when `turned`: the layout must allow it, then its first level starts like any upgrade. */
+export function placeNew(doc: BaseDoc, type: BaseItemType, x: number, y: number, now: number, turned = false): Placed {
   const s = settleDoc(doc, now);
   const id = `n${String(s.nextId)}`;
-  const layout = [...layoutOf(s), itemOf({ id, type, level: 0 }, { x, y })];
+  const spot = spotOf(type, x, y, turned);
+  const layout = [...layoutOf(s), itemOf({ id, type, level: 0 }, spot)];
   const legal = validateLayout(layout, commandCenterLevel(s.econ));
   if (!legal.ok) return { ok: false, code: 'BAD_PLACE', errors: legal.errors };
   const started = startUpgrade({ ...s.econ, buildings: [...s.econ.buildings, { id, type, level: 0 }] }, id, now);
   if (!started.ok) return { ok: false, code: started.code };
-  return { ok: true, id, doc: { ...s, econ: started.state, placed: { ...s.placed, [id]: { x, y } }, nextId: s.nextId + 1 } };
+  return { ok: true, id, doc: { ...s, econ: started.state, placed: { ...s.placed, [id]: spot }, nextId: s.nextId + 1 } };
 }
 
-/** Move a building, wall or trap; obstacles stay where they fell (CoC). */
-export function moveItem(doc: BaseDoc, id: string, x: number, y: number): { ok: true; doc: BaseDoc } | { ok: false; code: 'NO_SUCH_ITEM' } | { ok: false; code: 'BAD_PLACE'; errors: LayoutError[] } {
-  if (!doc.placed[id]) return { ok: false, code: 'NO_SUCH_ITEM' };
-  const layout = layoutOf(doc).map((i) => i.id === id ? { ...i, x, y } : i);
+/** Move a building, wall or trap (a rectangle turned a quarter when `turned`); obstacles stay where they fell (CoC). */
+export function moveItem(doc: BaseDoc, id: string, x: number, y: number, turned = false): { ok: true; doc: BaseDoc } | { ok: false; code: 'NO_SUCH_ITEM' } | { ok: false; code: 'BAD_PLACE'; errors: LayoutError[] } {
+  const type = typeOf(doc, id);
+  if (!doc.placed[id] || !type) return { ok: false, code: 'NO_SUCH_ITEM' };
+  const layout = layoutOf(doc).map((i) => i.id === id ? movedTo(i, { id, x, y, turned }) : i);
   const legal = validateLayout(layout, commandCenterLevel(doc.econ));
   if (!legal.ok) return { ok: false, code: 'BAD_PLACE', errors: legal.errors };
-  return { ok: true, doc: { ...doc, placed: { ...doc.placed, [id]: { x, y } } } };
+  return { ok: true, doc: { ...doc, placed: { ...doc.placed, [id]: spotOf(type, x, y, turned) } } };
 }
 
 /**
  * Move many things at once (the layout editor; CoC's "edit layout"): every id must stand on the base,
  * each once; the layout is checked only when all have moved, so two can trade places.
  */
-export function moveMany(doc: BaseDoc, moves: readonly { id: string; x: number; y: number }[]): { ok: true; doc: BaseDoc } | { ok: false; code: 'NO_SUCH_ITEM' | 'BAD_LAYOUT' } | { ok: false; code: 'BAD_PLACE'; errors: LayoutError[] } {
+export function moveMany(doc: BaseDoc, moves: readonly Move[]): { ok: true; doc: BaseDoc } | { ok: false; code: 'NO_SUCH_ITEM' | 'BAD_LAYOUT' } | { ok: false; code: 'BAD_PLACE'; errors: LayoutError[] } {
   if (moves.length === 0 || new Set(moves.map((m) => m.id)).size !== moves.length) return { ok: false, code: 'BAD_LAYOUT' };
-  if (moves.some((m) => !doc.placed[m.id])) return { ok: false, code: 'NO_SUCH_ITEM' };
+  const spots: [string, Spot][] = [];
+  for (const m of moves) {
+    const type = typeOf(doc, m.id);
+    if (!doc.placed[m.id] || !type) return { ok: false, code: 'NO_SUCH_ITEM' };
+    spots.push([m.id, spotOf(type, m.x, m.y, m.turned)]);
+  }
   const to = new Map(moves.map((m) => [m.id, m]));
-  const layout = layoutOf(doc).map((i) => { const m = to.get(i.id); return m ? { ...i, x: m.x, y: m.y } : i; });
+  const layout = layoutOf(doc).map((i) => { const m = to.get(i.id); return m ? movedTo(i, m) : i; });
   const legal = validateLayout(layout, commandCenterLevel(doc.econ));
   if (!legal.ok) return { ok: false, code: 'BAD_PLACE', errors: legal.errors };
-  return { ok: true, doc: { ...doc, placed: { ...doc.placed, ...Object.fromEntries(moves.map((m) => [m.id, { x: m.x, y: m.y }])) } } };
+  return { ok: true, doc: { ...doc, placed: { ...doc.placed, ...Object.fromEntries(spots) } } };
 }
 
 /** Keep `econ.tech` in step with `doc.techs` (derived on the fly, never stored twice). */

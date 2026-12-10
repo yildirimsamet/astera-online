@@ -23,8 +23,15 @@ describe('siege2d setup', () => {
   it('places every built building with its CoC hit points and centre; a level-0 site is not there', () => {
     const s = createSiege({ layout, seed: 1 });
     expect(s.buildings.map((b) => b.id)).toEqual(['cc', 'c1']);
-    expect(s.buildings[0]).toMatchObject({ type: 'COMMAND_CENTER', hp: 800, maxHp: 800, cx: 21, cy: 21, size: 4, alive: true, isDefense: false });
-    expect(s.buildings[1]).toMatchObject({ type: 'BASTION', hp: 357, cx: 11.5, cy: 11.5, size: 3, isDefense: true });
+    expect(s.buildings[0]).toMatchObject({ type: 'COMMAND_CENTER', hp: 800, maxHp: 800, cx: 21, cy: 21, w: 4, h: 4, alive: true, isDefense: false });
+    expect(s.buildings[1]).toMatchObject({ type: 'BASTION', hp: 357, cx: 11.5, cy: 11.5, w: 3, h: 3, isDefense: true });
+  });
+
+  // Owner 2026-12-11, "Dikdörtgen yerleşim … istiyorum": a rectangle stands on its own tiles, turned or not.
+  it('stands a rectangle on its own sides, turned or not, centred between them', () => {
+    const fh = (turned: boolean): SiegeLayoutItem => ({ id: 'fh', kind: 'BUILDING', type: 'FLEET_HANGAR', level: 1, x: 10, y: 20, ...(turned ? { turned: true as const } : {}) });
+    expect(createSiege({ layout: [layout[0]!, fh(false)], seed: 1 }).buildings[1]).toMatchObject({ w: 4, h: 3, cx: 12, cy: 21.5 });
+    expect(createSiege({ layout: [layout[0]!, fh(true)], seed: 1 }).buildings[1]).toMatchObject({ w: 3, h: 4, cx: 11.5, cy: 22 });
   });
 
   it('keeps walls as a tile grid with their level’s hit points', () => {

@@ -1,4 +1,4 @@
-import { GRID, canLeave, footprintOf, gateLimit, isTrap, limitAt, type BaseItemType } from './grid.js';
+import { GRID, canLeave, gateLimit, isTrap, limitAt, spanAt, spanOf, type BaseItemType } from './grid.js';
 import { levelsOf } from './settle.js';
 import type { LayoutItem } from './doc.js';
 
@@ -40,8 +40,8 @@ export function topLevelAt(type: BaseItemType, km: number): number {
 /** How many of a type a ready base at `km` holds: its limit, none while its first level is still locked. */
 const countAt = (type: BaseItemType, km: number): number => (topLevelAt(type, km) > 0 ? limitAt(type, km) : 0);
 
-const inside = (x: number, y: number, s: number): boolean =>
-  x >= GRID.buildMin && y >= GRID.buildMin && x + s - 1 <= GRID.buildMax && y + s - 1 <= GRID.buildMax;
+const inside = (x: number, y: number, w: number, h = w): boolean =>
+  x >= GRID.buildMin && y >= GRID.buildMin && x + w - 1 <= GRID.buildMax && y + h - 1 <= GRID.buildMax;
 
 export function templateBase(km: number, seed: number): LayoutItem[] {
   const random = rng(seed);
@@ -50,21 +50,21 @@ export function templateBase(km: number, seed: number): LayoutItem[] {
   const out: LayoutItem[] = [];
   const counts = new Map<string, number>();
 
-  const fits = (x: number, y: number, s: number, margin: boolean): boolean => {
-    if (!inside(x, y, s)) return false;
-    for (let j = y; j < y + s; j++) for (let i = x; i < x + s; i++) {
+  const fits = (x: number, y: number, w: number, h: number, margin: boolean): boolean => {
+    if (!inside(x, y, w, h)) return false;
+    for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) {
       const v = grid[j * N + i]!;
       if (v === 1 || (margin && v === 2)) return false;
     }
     return true;
   };
-  const mark = (x: number, y: number, s: number, margin: boolean) => {
+  const mark = (x: number, y: number, w: number, h: number, margin: boolean) => {
     if (margin) {
-      for (let j = Math.max(0, y - 1); j <= Math.min(N - 1, y + s); j++) for (let i = Math.max(0, x - 1); i <= Math.min(N - 1, x + s); i++) {
+      for (let j = Math.max(0, y - 1); j <= Math.min(N - 1, y + h); j++) for (let i = Math.max(0, x - 1); i <= Math.min(N - 1, x + w); i++) {
         if (grid[j * N + i] === 0) grid[j * N + i] = 2;
       }
     }
-    for (let j = y; j < y + s; j++) for (let i = x; i < x + s; i++) grid[j * N + i] = 1;
+    for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) grid[j * N + i] = 1;
   };
   const levelFor = (type: BaseItemType): number => {
     const top = topLevelAt(type, km);
@@ -81,16 +81,16 @@ export function templateBase(km: number, seed: number): LayoutItem[] {
   };
   /** Put one of `type` as near `(tx, ty)` (its centre) as fits; a building first tries to keep its margin. */
   const place = (type: BaseItemType, tx: number, ty: number): [number, number] | null => {
-    const s = footprintOf(type);
+    const { w, h } = spanOf(type);
     const building = !isTrap(type);
     for (const margin of building ? [true, false] : [false]) {
       let best: { x: number; y: number; d: number } | null = null;
-      for (let y = GRID.buildMin; y <= GRID.buildMax - s + 1; y++) for (let x = GRID.buildMin; x <= GRID.buildMax - s + 1; x++) {
-        if (!fits(x, y, s, margin)) continue;
-        const d = Math.hypot(x + s / 2 - tx, y + s / 2 - ty) + random() * 0.8;
+      for (let y = GRID.buildMin; y <= GRID.buildMax - h + 1; y++) for (let x = GRID.buildMin; x <= GRID.buildMax - w + 1; x++) {
+        if (!fits(x, y, w, h, margin)) continue;
+        const d = Math.hypot(x + w / 2 - tx, y + h / 2 - ty) + random() * 0.8;
         if (!best || d < best.d) best = { x, y, d };
       }
-      if (best) { mark(best.x, best.y, s, building); add(type, best.x, best.y); return [best.x + s / 2, best.y + s / 2]; }
+      if (best) { mark(best.x, best.y, w, h, building); add(type, best.x, best.y); return [best.x + w / 2, best.y + h / 2]; }
     }
     return null;
   };
@@ -103,8 +103,8 @@ export function templateBase(km: number, seed: number): LayoutItem[] {
     let x0 = N, y0 = N, x1 = 0, y1 = 0;
     for (const i of out) {
       if (i.kind !== 'BUILDING') continue;
-      const s = footprintOf(i.type);
-      x0 = Math.min(x0, i.x); y0 = Math.min(y0, i.y); x1 = Math.max(x1, i.x + s - 1); y1 = Math.max(y1, i.y + s - 1);
+      const { w, h } = spanAt(i);
+      x0 = Math.min(x0, i.x); y0 = Math.min(y0, i.y); x1 = Math.max(x1, i.x + w - 1); y1 = Math.max(y1, i.y + h - 1);
     }
     return { x0, y0, x1, y1 };
   };
@@ -133,8 +133,8 @@ export function templateBase(km: number, seed: number): LayoutItem[] {
   };
 
   // The core: the Command Center, then what an attacker comes for and what guards it from splash.
-  const cc = footprintOf('COMMAND_CENTER');
-  mark(MID - cc / 2, MID - cc / 2, cc, true);
+  const cc = spanOf('COMMAND_CENTER').w;
+  mark(MID - cc / 2, MID - cc / 2, cc, cc, true);
   add('COMMAND_CENTER', MID - cc / 2, MID - cc / 2);
   const turn = random() * Math.PI * 2;
   const guns = RIM.flatMap((t) => Array.from({ length: countAt(t, km) }, () => t));
@@ -188,8 +188,8 @@ function placeGates(out: LayoutItem[], km: number): void {
   const blocked = new Uint8Array(N * N);
   for (const item of out) {
     if (item.kind === 'BUILDING') {
-      const s = footprintOf(item.type);
-      for (let y = item.y; y < item.y + s; y++) for (let x = item.x; x < item.x + s; x++) blocked[y * N + x] = 1;
+      const { w, h } = spanAt(item);
+      for (let y = item.y; y < item.y + h; y++) for (let x = item.x; x < item.x + w; x++) blocked[y * N + x] = 1;
     } else if (item.kind === 'WALL') {
       blocked[item.y * N + item.x] = 1;
     }

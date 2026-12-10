@@ -65,11 +65,11 @@ export class RaidRenderer {
       ctx.fillRect(X(i % N) + 1, Y(Math.floor(i / N)) + 1, T - 2, T - 2);
     }
     for (const b of s.buildings) {
-      const x = X(b.x) + 1, y = Y(b.y) + 1, w = b.size * T - 2;
+      const x = X(b.x) + 1, y = Y(b.y) + 1, w = b.w * T - 2, h = b.h * T - 2;
       if (!b.revealed && b.alive) continue;
       if (!b.alive) {
         ctx.fillStyle = '#1a1f27';
-        ctx.fillRect(x, y, w, w);
+        ctx.fillRect(x, y, w, h);
         ctx.strokeStyle = '#3a4350';
         ctx.lineWidth = 1;
         ctx.beginPath();
@@ -79,7 +79,7 @@ export class RaidRenderer {
         continue;
       }
       ctx.fillStyle = COLORS[b.type] ?? '#7a8a99';
-      ctx.fillRect(x, y, w, w);
+      ctx.fillRect(x, y, w, h);
       if (b.locked > 0 || b.slowed > 0) {
         ctx.strokeStyle = b.locked > 0 ? '#fff59e' : '#ffa6c9';
         ctx.lineWidth = 2;

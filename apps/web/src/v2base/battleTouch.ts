@@ -96,7 +96,7 @@ export function tapBattle(s: LiveRaid, x: number, y: number, hull: Tile = { x, y
   if (mine !== null) { tapShip(s, mine); return { did: 'CHOSEN' }; }
   // On the field there is nothing to point at; from the advance on, the buildings.
   if (b.phase === 'FIELD') return { did: 'NONE', why: null };
-  const building = b.siege.buildings.find((u) => u.alive && x >= u.x && x < u.x + u.size && y >= u.y && y < u.y + u.size);
+  const building = b.siege.buildings.find((u) => u.alive && x >= u.x && x < u.x + u.w && y >= u.y && y < u.y + u.h);
   if (!building) return { did: 'NONE', why: null };
   if (s.chosen.length === 0) return { did: 'NONE', why: 'CHOOSE_FIRST' };
   return orderAt(s, building.id) ? { did: 'ORDER' } : { did: 'NONE', why: null };

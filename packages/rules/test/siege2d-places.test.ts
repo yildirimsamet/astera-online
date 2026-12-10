@@ -62,10 +62,25 @@ describe('one size table', () => {
 });
 
 describe('the line round a building', () => {
-  const b = { x: 10, y: 20, size: 3 };
+  const b = { x: 10, y: 20, w: 3, h: 3 };
   it('is four sides and four quarter circles long', () => {
-    expect(ringLength(3, 1)).toBeCloseTo(12 + 2 * Math.PI, 9);
-    expect(ringLength(4, 3.5)).toBeCloseTo(16 + 7 * Math.PI, 9);
+    expect(ringLength(b, 1)).toBeCloseTo(12 + 2 * Math.PI, 9);
+    expect(ringLength({ w: 4, h: 4 }, 3.5)).toBeCloseTo(16 + 7 * Math.PI, 9);
+    expect(ringLength({ w: 4, h: 3 }, 1)).toBeCloseTo(14 + 2 * Math.PI, 9);
+  });
+
+  // Owner 2026-12-11: a rectangle's line runs its long sides and its short ones.
+  it('runs a rectangle’s long top side, then its short right side', () => {
+    const r = { x: 10, y: 20, w: 4, h: 2 };
+    const end = ringPoint(r, 1, 4);
+    expect(end.x).toBeCloseTo(14, 9);
+    expect(end.y).toBeCloseTo(19, 9);
+    const right = ringPoint(r, 1, 4 + Math.PI / 2 + 2);
+    expect(right.x).toBeCloseTo(15, 9);
+    expect(right.y).toBeCloseTo(22, 9);
+    const bottom = ringPoint(r, 1, 4 + Math.PI + 2 + 4);
+    expect(bottom.x).toBeCloseTo(10, 9);
+    expect(bottom.y).toBeCloseTo(23, 9);
   });
 
   it('runs clockwise from the top-left end of the top side, d tiles off the edge', () => {
@@ -83,12 +98,12 @@ describe('the line round a building', () => {
   });
 
   it('every point of it is d tiles from the building’s edge, and s wraps', () => {
-    for (const size of [3, 4]) for (const d of [0.4, 3.5]) {
-      const bb = { x: 10, y: 20, size };
-      const len = ringLength(size, d);
+    for (const [w, h] of [[3, 3], [4, 4], [4, 3], [2, 4]] as const) for (const d of [0.4, 3.5]) {
+      const bb = { x: 10, y: 20, w, h };
+      const len = ringLength(bb, d);
       for (let k = 0; k < 16; k++) {
         const p = ringPoint(bb, d, (k / 16) * len);
-        const dx = Math.max(bb.x - p.x, 0, p.x - (bb.x + size)), dy = Math.max(bb.y - p.y, 0, p.y - (bb.y + size));
+        const dx = Math.max(bb.x - p.x, 0, p.x - (bb.x + w)), dy = Math.max(bb.y - p.y, 0, p.y - (bb.y + h));
         expect(Math.hypot(dx, dy)).toBeCloseTo(d, 9);
       }
       expect(ringPoint(bb, d, len + 1)).toEqual(ringPoint(bb, d, 1));
@@ -96,9 +111,9 @@ describe('the line round a building', () => {
   });
 
   it('gives back the s of a point on it', () => {
-    for (const size of [3, 4]) for (const d of [0.4, 3.5]) {
-      const bb = { x: 10, y: 20, size };
-      const len = ringLength(size, d);
+    for (const [w, h] of [[3, 3], [4, 4], [4, 3], [2, 4]] as const) for (const d of [0.4, 3.5]) {
+      const bb = { x: 10, y: 20, w, h };
+      const len = ringLength(bb, d);
       for (let k = 0; k < 16; k++) {
         const s = ((k + 0.37) / 16) * len;
         const p = ringPoint(bb, d, s);
@@ -183,7 +198,7 @@ describe('ships in their places', () => {
     const onA = hunters.filter((u) => u.target?.kind === 'BUILDING' && u.target.idx === 0).length;
     const onB = hunters.filter((u) => u.target?.kind === 'BUILDING' && u.target.idx === 1).length;
     const reach = shipProfile('HUNTER', 1).range;
-    expect(onA).toBeLessThanOrEqual(Math.floor(ringLength(3, reach) / (2 * roomOf('HUNTER'))));
+    expect(onA).toBeLessThanOrEqual(Math.floor(ringLength({ w: 3, h: 3 }, reach) / (2 * roomOf('HUNTER'))));
     expect(onB).toBeGreaterThanOrEqual(1);
   });
 

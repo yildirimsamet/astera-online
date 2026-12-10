@@ -33,7 +33,7 @@ export function parkedShips(items: readonly SceneItem[], army: readonly { ship: 
     const pad = pads[i % pads.length];
     const circle = CIRCLES[Math.floor(i / pads.length)];
     if (!pad || !circle) return [];
-    return [{ ship, hangar: pad.id, wx: pad.wx + (circle[0] - 0.5) * pad.size, wz: pad.wz + (circle[1] - 0.5) * pad.size, key: `${pad.id}:${String(Math.floor(i / pads.length))}` }];
+    return [{ ship, hangar: pad.id, wx: pad.wx + (circle[0] - 0.5) * pad.w, wz: pad.wz + (circle[1] - 0.5) * pad.h, key: `${pad.id}:${String(Math.floor(i / pads.length))}` }];
   });
 }
 

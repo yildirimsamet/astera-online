@@ -1,4 +1,4 @@
-import { footprintOf, isBaseItemType } from '@astera/rules/base2d';
+import { isBaseItemType, spanOf } from '@astera/rules/base2d';
 import type { SceneItem } from './baseView.js';
 import { BUILDING_MODELS } from './buildingModels.generated.js';
 import { modelNode } from './kitModels.js';
@@ -23,21 +23,21 @@ export function labItems(types: readonly string[], cols = 6): SceneItem[] {
   let z = 0;
   for (let row = 0; row * cols < types.length; row++) {
     const line = types.slice(row * cols, row * cols + cols);
-    const deep = Math.max(...line.map((t) => (isBaseItemType(t) ? footprintOf(t) : 1)));
+    const deep = Math.max(...line.map((t) => (isBaseItemType(t) ? spanOf(t).h : 1)));
     let x = 0;
     for (const type of line) {
-      const size = isBaseItemType(type) ? footprintOf(type) : 1;
+      const { w, h } = isBaseItemType(type) ? spanOf(type) : { w: 1, h: 1 };
       placed.push({
         id: `lab:${type}`, kind: TRAPS.includes(type) ? 'TRAP' : 'BUILDING', type,
-        node: isBaseItemType(type) ? modelNode(type, 1) : type, level: 1, x: 0, y: 0, size,
-        wx: x + size / 2, wz: z + deep / 2, yaw: 0,
+        node: isBaseItemType(type) ? modelNode(type, 1) : type, level: 1, x: 0, y: 0, w, h, span: Math.max(w, h),
+        wx: x + w / 2, wz: z + deep / 2, yaw: 0,
       });
-      x += size + 1;
+      x += w + 1;
     }
     z += deep + 1;
   }
-  const xs = placed.flatMap((i) => [i.wx - i.size / 2, i.wx + i.size / 2]);
-  const zs = placed.flatMap((i) => [i.wz - i.size / 2, i.wz + i.size / 2]);
+  const xs = placed.flatMap((i) => [i.wx - i.w / 2, i.wx + i.w / 2]);
+  const zs = placed.flatMap((i) => [i.wz - i.h / 2, i.wz + i.h / 2]);
   const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
   const cz = (Math.min(...zs) + Math.max(...zs)) / 2;
   return placed.map((i) => ({ ...i, wx: i.wx - cx, wz: i.wz - cz }));

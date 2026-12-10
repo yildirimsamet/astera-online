@@ -181,6 +181,7 @@ export const base2 = {
   place: {
     confirm: "配置",
     cancel: "キャンセル",
+    turn: "回転",
   },
   ships: {
     SWARM: "スウォーム",

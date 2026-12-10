@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { footprintOf } from '@astera/rules/base2d';
+import { spanOf } from '@astera/rules/base2d';
 import { labItems, labTypes } from '../src/v2base/assetLab.js';
 import { BUILDING_MODELS } from '../src/v2base/buildingModels.generated.js';
 
@@ -10,7 +10,7 @@ import { BUILDING_MODELS } from '../src/v2base/buildingModels.generated.js';
 describe('the asset lab', () => {
   it('stands one building on the middle of the field', () => {
     const [cc] = labItems(['COMMAND_CENTER']);
-    expect(cc).toMatchObject({ kind: 'BUILDING', type: 'COMMAND_CENTER', size: footprintOf('COMMAND_CENTER'), wx: 0, wz: 0, yaw: 0 });
+    expect(cc).toMatchObject({ kind: 'BUILDING', type: 'COMMAND_CENTER', w: spanOf('COMMAND_CENTER').w, h: spanOf('COMMAND_CENTER').h, wx: 0, wz: 0, yaw: 0 });
   });
 
   it('lines many up in rows with a free tile between, traps as traps', () => {
@@ -19,7 +19,7 @@ describe('the asset lab', () => {
     for (const a of items) {
       for (const b of items) {
         if (a === b) continue;
-        const apart = Math.abs(a.wx - b.wx) >= (a.size + b.size) / 2 + 1 || Math.abs(a.wz - b.wz) >= (a.size + b.size) / 2 + 1;
+        const apart = Math.abs(a.wx - b.wx) >= (a.w + b.w) / 2 + 1 || Math.abs(a.wz - b.wz) >= (a.h + b.h) / 2 + 1;
         expect(apart, `${a.type} / ${b.type}`).toBe(true);
       }
     }

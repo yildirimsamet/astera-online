@@ -58,4 +58,14 @@ describe('v2 a chosen thing’s presses', () => {
   it('at the last level there is no upgrade', () => {
     expect(actionsOf({ ...cardOf(base(), 'ref1', T0)!, next: null }, { open: false, row: false })).toEqual(['info']);
   });
+
+  // Owner 2026-12-11, "Dikdörtgen yerleşim … istiyorum": a chosen rectangle can be turned a quarter; a square one cannot.
+  it('a rectangle offers to turn, even while it is built; a square building and a wall row do not', () => {
+    const put = applyCommand(rich(), { kind: 'PLACE', type: 'FLEET_HANGAR', x: 9, y: 4 }, T0);
+    if (!put.ok) throw new Error(put.code);
+    const id = put.doc.econ.buildings.find((b) => b.type === 'FLEET_HANGAR')!.id;
+    expect(of(put.doc, id)).toContain('turn');
+    expect(of(base(), 'ref1')).not.toContain('turn');
+    expect(of(put.doc, id, { row: true })).not.toContain('turn');
+  });
 });

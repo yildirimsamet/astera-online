@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { phaseOf, type SceneItem } from './baseView.js';
-import { clipOf, idleLook, modelOf, shadowMoved } from './buildingModels.js';
+import { clipOf, idleLook, modelOf, modelTurn, shadowMoved } from './buildingModels.js';
 import { BUILDING_OUTLINE, buildingRim } from './buildingOutline.js';
 import { BuildingRig } from './buildingRig.js';
 import { smoothNormals } from './hullModel.js';
@@ -206,7 +206,7 @@ function TypeModels({ type, items, live, selectedId = null, lifted = false, moti
       const m = item.ruin ? null : motion?.(item, seconds + phase) ?? null;
       const clip = item.ruin ? null : clipOf(type, m !== null);
       rig.pose(clip, seconds + phase, { yaw: m?.heading ?? l.heading ?? outward(item) + (item.ruin ? 0 : idleLook(item, seconds)), recoil: m?.recoil });
-      place.at.makeTranslation(item.wx, lifted ? LIFT : item.ruin ? -RUIN.sink : 0, item.wz);
+      place.at.makeRotationY(modelTurn(item)).setPosition(item.wx, lifted ? LIFT : item.ruin ? -RUIN.sink : 0, item.wz);
       if (item.ruin) place.at.multiply(place.part.makeScale(1, RUIN.squash, 1));
       const tone = item.ruin ? TONE.ruin : lifted ? TONE.lifted : item.id === selectedId ? TONE.chosen : TONE.still;
       place.tone.setScalar(tone);

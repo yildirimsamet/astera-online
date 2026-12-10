@@ -102,7 +102,7 @@ describe('siege2d: ships each go their own way', () => {
         if (!u.alive) continue;
         const tx = Math.floor(u.x), ty = Math.floor(u.y);
         expect(s.walls[ty * N + tx]!).toBe(0);
-        expect(s.buildings.some((b) => b.alive && tx >= b.x && tx < b.x + b.size && ty >= b.y && ty < b.y + b.size)).toBe(false);
+        expect(s.buildings.some((b) => b.alive && tx >= b.x && tx < b.x + b.w && ty >= b.y && ty < b.y + b.h)).toBe(false);
       }
     }
     expect(s.buildings.some((b) => !b.alive)).toBe(true);

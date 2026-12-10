@@ -1,5 +1,5 @@
 import { COC_BUILDINGS, COC_TRAPS } from '../base2d/cocData.generated.js';
-import { footprintOf, GRID } from '../base2d/grid.js';
+import { GRID, spanAt } from '../base2d/grid.js';
 import { levelsOf } from '../base2d/settle.js';
 import { isAsteraBuilding } from '../base2d/asteraBuildings.js';
 import type { SiegeBoosts } from '../base2d/tech.js';
@@ -42,10 +42,10 @@ export function createSiege(input: {
       if (item.gate) gates[tile] = 1;
       continue;
     }
-    const size = footprintOf(item.type);
+    const { w, h } = spanAt(item);
     if (item.kind === 'TRAP') {
       if (COC_TRAPS[item.type].levels[item.level - 1]) {
-        traps.push({ idx: traps.length, id: item.id, type: item.type, level: item.level, cx: item.x + size / 2, cy: item.y + size / 2, armed: true });
+        traps.push({ idx: traps.length, id: item.id, type: item.type, level: item.level, cx: item.x + w / 2, cy: item.y + h / 2, armed: true });
       }
       continue;
     }
@@ -54,8 +54,8 @@ export function createSiege(input: {
     const hp = defense && gunHp !== undefined ? Math.floor(raw * gunHp + 0.5) : raw;
     const hidden = !isAsteraBuilding(item.type) && COC_BUILDINGS[item.type].combat?.hidden === true;
     buildings.push({
-      idx: buildings.length, id: item.id, type: item.type, level: item.level, x: item.x, y: item.y, size,
-      cx: item.x + size / 2, cy: item.y + size / 2, hp, maxHp: hp, alive: true, isDefense: defense,
+      idx: buildings.length, id: item.id, type: item.type, level: item.level, x: item.x, y: item.y, w, h,
+      cx: item.x + w / 2, cy: item.y + h / 2, hp, maxHp: hp, alive: true, isDefense: defense,
       cooldown: 0, targetIdx: -1, revealed: !hidden, locked: input.silenced ? SIEGE.maxTicks : 0, slowed: 0,
     });
   }

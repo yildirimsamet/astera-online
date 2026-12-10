@@ -165,6 +165,17 @@ describe('v2 base economy', () => {
     expect(v.doc.placed.ext1).toEqual({ x: 24, y: 16 });
   });
 
+  // Owner 2026-12-11, "Dikdörtgen yerleşim … istiyorum": a rectangle is put up, moved and laid out turned or not.
+  it('puts up, moves and lays out the 4 × 3 hangar turned a quarter; a malformed turn is a 400', async () => {
+    const put = await view('POST', '/api/v2/base/place', { type: 'FLEET_HANGAR', x: 9, y: 4, turned: true });
+    const id = put.doc.econ.buildings.find((b) => b.type === 'FLEET_HANGAR')?.id ?? '';
+    expect(put.doc.placed[id]).toEqual({ x: 9, y: 4, turned: true });
+    expect((await me.call('POST', '/api/v2/base/move', { id, x: 9, y: 4, turned: 'yes' })).statusCode).toBe(400);
+    expect((await view('POST', '/api/v2/base/move', { id, x: 9, y: 5 })).doc.placed[id]).toEqual({ x: 9, y: 5 });
+    expect((await view('POST', '/api/v2/base/layout', { moves: [{ id, x: 9, y: 4, turned: true }] })).doc.placed[id]).toEqual({ x: 9, y: 4, turned: true });
+    await refused('/api/v2/base/move', { id, x: 9, y: 36, turned: true }, 'BAD_PLACE');
+  });
+
   it('refuses every change while a raid is landing on the base', async () => {
     await t.db.update(v2Bases).set({ underAttackRaidId: '00000000-0000-0000-0000-000000000001' }).where(eq(v2Bases.accountId, me.id));
     await refused('/api/v2/base/place', { type: 'BASTION', x: 10, y: 10 }, 'UNDER_ATTACK');

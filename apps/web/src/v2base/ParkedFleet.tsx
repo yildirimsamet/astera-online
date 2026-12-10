@@ -1,6 +1,6 @@
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
-import { GRID, footprintOf } from '@astera/rules/base2d';
+import { GRID, spanOf } from '@astera/rules/base2d';
 import { ARRIVAL_FROM, ARRIVAL_S, ARRIVAL_STAGGER_S, PARK_SCALE, arrivalAt, newArrivals, parkedLimit, type Parked } from './parkedModel.js';
 import type { UnitSprite } from './siegeView.js';
 import type { FleetHandle } from './Fleet.js';
@@ -12,7 +12,7 @@ const HALF = GRID.size / 2;
 const LIFT = 0.35;
 const PARKED_SHADOW = 0.5;
 /** No parked ship spans more than 0.92 of the landing circle it stands in (owner 2026-12-06; was twice the circle, 2026-12-05). */
-const LARGEST = parkedLimit(footprintOf('FLEET_HANGAR'));
+const LARGEST = parkedLimit(Math.max(spanOf('FLEET_HANGAR').w, spanOf('FLEET_HANGAR').h));
 /** Past their own pad's painted plane (a pad's back circle is about one unit behind it), never past the next building. */
 const NEARER = 2;
 

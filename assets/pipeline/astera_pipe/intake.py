@@ -13,7 +13,7 @@ the other, two chimneys of different sizes, edges melted round. Here such a mode
   head     a gun's head cut off at its neck onto the game's `yaw` node, its barrel turned to the game's front, its
            barrels onto `recoil` under it (the game kicks them back when it fires);
   moving   parts that move on their own cut onto their nodes, their motion keyed into the `idle` clip;
-  fit      its pad centred on its tiles, as wide as they are less EDGE, standing on the ground (a barrel may reach
+  fit      its pad centred on its tiles (a rectangle's both sides: qc.SPANS), as wide as they are less EDGE, standing on the ground (a barrel may reach
            past the pad);
   ink      its own colour, its most used paint, for the thin border the game draws round it;
   check    against its footprint's triangle budget (× SLACK) and its pad's width;
@@ -369,11 +369,18 @@ def _pad(pts: np.ndarray) -> np.ndarray:
     return pts[pts[:, 2] <= low + PAD * (pts[:, 2].max() - low)]
 
 
-def fit(obj: bpy.types.Object, tiles: int) -> None:
+def span(building: str) -> tuple[int, int]:
+    """The building's tiles along x and y (qc.SPANS for a rectangle, else its square `tiles`)."""
+    tiles = qc.SPECS[building]["tiles"]
+    return qc.SPANS.get(building, (tiles, tiles))
+
+
+def fit(obj: bpy.types.Object, tiles: int | tuple[int, int]) -> None:
+    w, h = tiles if isinstance(tiles, tuple) else (tiles, tiles)
     pts = _points(obj)
     pad = _pad(pts)
     lo, hi = pad.min(0), pad.max(0)
-    k = (tiles - EDGE) / max(hi[0] - lo[0], hi[1] - lo[1])
+    k = min((w - EDGE) / (hi[0] - lo[0]), (h - EDGE) / (hi[1] - lo[1]))
     centre = (lo + hi) / 2
     m = Matrix.Translation((0, 0, -pts[:, 2].min() * k)) @ Matrix.Scale(k, 4) \
         @ Matrix.Translation((-centre[0], -centre[1], 0))
@@ -505,15 +512,16 @@ def triangles(obj: bpy.types.Object) -> int:
 
 
 def check(obj: bpy.types.Object, building: str) -> list[str]:
-    tiles = qc.SPECS[building]["tiles"]
+    w, h = span(building)
     tris = triangles(obj)
     fails = []
     if tris > budget(building):
         fails.append(f"triangles {tris} > {budget(building)}")
     pad = _pad(_points(obj))
-    wide = float(max(np.ptp(pad[:, 0]), np.ptp(pad[:, 1])))
-    if wide > tiles - EDGE + 0.01:
-        fails.append(f"{wide:.2f} m wide > {tiles - EDGE:.2f} m for {tiles} tiles")
+    for axis, n in ((0, w), (1, h)):
+        wide = float(np.ptp(pad[:, axis]))
+        if wide > n - EDGE + 0.01:
+            fails.append(f"{wide:.2f} m wide along {'xy'[axis]} > {n - EDGE:.2f} m for {n} tiles")
     return fails
 
 
@@ -588,7 +596,7 @@ def take(path: str, spec: Take, building: str) -> bpy.types.Object:
         head(obj, spec.head.above, spec.head.barrel)
     parts = [(moving(obj, part), part) for part in spec.moving]
     polish(obj)
-    fit(obj, qc.SPECS[building]["tiles"])
+    fit(obj, span(building))
     for node, part in parts:
         animate(node, part.motion, part.clip)
     return obj

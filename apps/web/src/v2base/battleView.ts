@@ -375,7 +375,7 @@ export function targetMarks(live: LiveRaid): TargetMark[] {
     const u = b.siege.buildings.find((x) => x.id === c.building);
     if (ticks < 0 || ticks >= MARK_TICKS || !u?.alive) continue;
     const from = ticks < LINE_TICKS ? c.ships.flatMap((k) => { const p = fleetShipAt(live, k); return p ? [p] : []; }) : [];
-    out.push({ building: u.id, x: u.x + u.size / 2, y: u.y + u.size / 2, size: u.size, age: ticks / MARK_TICKS, from });
+    out.push({ building: u.id, x: u.cx, y: u.cy, size: Math.max(u.w, u.h), age: ticks / MARK_TICKS, from });
   }
   return out;
 }

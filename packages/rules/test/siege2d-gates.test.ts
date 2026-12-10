@@ -135,7 +135,9 @@ describe('siege2d wall gates (G1)', () => {
   });
 
   it('lets a trapped defender use a hole once a wall tile falls', () => {
-    const layout = [...walledRing({ level: 1 }), B('south', 'ALLOY_STORAGE', 19, 36, 10)];
+    // The bay is a store here: the hangar is 4 × 3 since 2026-12-11, and this test is about the hole, not the bay.
+    const ring = walledRing({ level: 1 }).map((i): SiegeLayoutItem => (i.id === 'bay' ? { ...i, type: 'ALLOY_STORAGE', x: 19, y: 19 } : i));
+    const layout = [...ring, B('south', 'ALLOY_STORAGE', 19, 36, 10)];
     const s = createSiege({ layout, seed: 4 });
     deployShip(s, { ship: 'SHIELD', level: 1, x: 20.5, y: 17.5, team: 'DEFENSE' });
     // Bomber at y=28.5 targets bay inside the ring and breaks a level-1 wall on y=25; Shield stays south at y=35.5.

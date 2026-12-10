@@ -181,6 +181,7 @@ export const base2 = {
   place: {
     confirm: "Colocar",
     cancel: "Cancelar",
+    turn: "Girar",
   },
   ships: {
     SWARM: "Enjambre",

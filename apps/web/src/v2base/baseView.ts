@@ -1,4 +1,4 @@
-import { COC_BUILDINGS, GRID, footprintOf, isBaseItemType, type LayoutItem } from '@astera/rules/base2d';
+import { COC_BUILDINGS, GRID, isBaseItemType, spanAt, type LayoutItem } from '@astera/rules/base2d';
 import { KIT_OBSTACLES, modelNode } from './kitModels.js';
 
 /**
@@ -14,10 +14,13 @@ export interface SceneItem {
   type: string;
   node: string;
   level: number;
-  /** Top-left tile and footprint. */
+  /** Top-left tile and the tiles it covers along x and y (`spanAt`: a turned rectangle's are swapped). */
   x: number;
   y: number;
-  size: number;
+  w: number;
+  h: number;
+  /** Its model's own long side in tiles, the side it is scaled to before `yaw` turns it. */
+  span: number;
   /** Footprint centre in world units. */
   wx: number;
   wz: number;
@@ -33,8 +36,8 @@ export interface SceneItem {
   ruin?: boolean;
 }
 
-export function tileCentre(x: number, y: number, size: number): { wx: number; wz: number } {
-  return { wx: x + size / 2 - HALF, wz: y + size / 2 - HALF };
+export function tileCentre(x: number, y: number, w: number, h = w): { wx: number; wz: number } {
+  return { wx: x + w / 2 - HALF, wz: y + h / 2 - HALF };
 }
 
 /** The tile under a ground point, or null off the field. */
@@ -45,7 +48,6 @@ export function worldToTile(wx: number, wz: number): { tx: number; ty: number } 
   return { tx, ty };
 }
 
-const sizeOf = (item: LayoutItem): number => (item.kind === 'OBSTACLE' ? item.size : footprintOf(item.type));
 
 /** A wall runs east–west unless its only neighbours are north or south of it. */
 function wallYaw(item: LayoutItem, walls: ReadonlySet<string>): number {
@@ -57,13 +59,14 @@ function wallYaw(item: LayoutItem, walls: ReadonlySet<string>): number {
 export function sceneItems(layout: readonly LayoutItem[]): SceneItem[] {
   const walls = new Set(layout.filter((i) => i.kind === 'WALL').map((i) => `${String(i.x)},${String(i.y)}`));
   return layout.map((item) => {
-    const size = sizeOf(item);
+    const { w, h } = spanAt(item);
+    const turned = item.kind === 'BUILDING' && item.turned === true;
     const node = item.kind === 'OBSTACLE'
       ? (KIT_OBSTACLES[item.type] ?? KIT_OBSTACLES.DEBRIS!).node
       : isBaseItemType(item.type) ? modelNode(item.type, item.level) : KIT_OBSTACLES.DEBRIS!.node;
     return {
-      id: item.id, kind: item.kind, type: item.type, node, level: item.level, x: item.x, y: item.y, size,
-      ...tileCentre(item.x, item.y, size), yaw: item.kind === 'WALL' ? wallYaw(item, walls) : 0,
+      id: item.id, kind: item.kind, type: item.type, node, level: item.level, x: item.x, y: item.y, w, h, span: Math.max(w, h),
+      ...tileCentre(item.x, item.y, w, h), yaw: item.kind === 'WALL' ? wallYaw(item, walls) : turned ? Math.PI / 2 : 0,
       ...(item.kind === 'WALL' && item.gate ? { gate: true } : {}),
     };
   });
@@ -80,7 +83,7 @@ export function groupByNode(items: readonly SceneItem[]): Map<string, SceneItem[
 
 /** The thing whose footprint covers tile (tx, ty), or null. */
 export function itemAt(items: readonly SceneItem[], tx: number, ty: number): SceneItem | null {
-  return items.find((i) => tx >= i.x && tx < i.x + i.size && ty >= i.y && ty < i.y + i.size) ?? null;
+  return items.find((i) => tx >= i.x && tx < i.x + i.w && ty >= i.y && ty < i.y + i.h) ?? null;
 }
 
 /** How far a defense shoots, in tiles from its centre (the siege's measure); null for anything that does not. */

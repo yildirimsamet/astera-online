@@ -93,7 +93,7 @@ export function BaseScene({ items, selected = null, alsoSelected = [], wallArrow
       .filter((p) => p.gate)
       .map((p) => ({
         id: p.id, kind: 'WALL', type: 'ENERGY_WALL', node: modelNode('ENERGY_WALL', p.level),
-        level: p.level, x: 0, y: 0, size: 1, wx: p.wx, wz: p.wz, yaw: 0,
+        level: p.level, x: 0, y: 0, w: 1, h: 1, span: 1, wx: p.wx, wz: p.wz, yaw: 0,
         ...(p.dark ? { dark: true } : {}),
       }));
     return [
@@ -121,13 +121,13 @@ export function BaseScene({ items, selected = null, alsoSelected = [], wallArrow
       </Suspense>
       <Slabs items={models} />
       <Suspense fallback={null}><WallField items={items} /></Suspense>
-      {ghost?.left?.map((i) => <Footprint key={`left:${i.id}`} x={i.wx} z={i.wz} size={i.size} color={MARK.left} fill={0.3} faint />)}
-      {selected && held.length === 0 && <Footprint x={selected.wx} z={selected.wz} size={selected.size} color={MARK.self} fill={0.12} arrows={movable && wallArrows.length === 0} />}
+      {ghost?.left?.map((i) => <Footprint key={`left:${i.id}`} x={i.wx} z={i.wz} w={i.w} h={i.h} color={MARK.left} fill={0.3} faint />)}
+      {selected && held.length === 0 && <Footprint x={selected.wx} z={selected.wz} w={selected.w} h={selected.h} color={MARK.self} fill={0.12} arrows={movable && wallArrows.length === 0} />}
       {held.length === 0 && !panning && wallArrows.length > 0 && <WallArrows arrows={wallArrows} />}
-      {held.length === 0 && alsoSelected.map((a) => <Footprint key={a.id} x={a.wx} z={a.wz} size={a.size} color={MARK.self} fill={0.12} />)}
-      {flagged.map((a) => <Footprint key={`bad:${a.id}`} x={a.wx} z={a.wz} size={a.size} color={MARK.bad} fill={0.45} />)}
+      {held.length === 0 && alsoSelected.map((a) => <Footprint key={a.id} x={a.wx} z={a.wz} w={a.w} h={a.h} color={MARK.self} fill={0.12} />)}
+      {flagged.map((a) => <Footprint key={`bad:${a.id}`} x={a.wx} z={a.wz} w={a.w} h={a.h} color={MARK.bad} fill={0.45} />)}
       {selected && held.length === 0 && selectedReach && <Reach x={selected.wx} z={selected.wz} reach={selectedReach} />}
-      {held.map((i) => <Footprint key={`held:${i.id}`} x={i.wx} z={i.wz} size={i.size} color={ghost?.fits ? MARK.good : MARK.bad} fill={0.55} arrows={held.length === 1} />)}
+      {held.map((i) => <Footprint key={`held:${i.id}`} x={i.wx} z={i.wz} w={i.w} h={i.h} color={ghost?.fits ? MARK.good : MARK.bad} fill={0.55} arrows={held.length === 1} />)}
       {held[0] && ghost?.reach && <Reach x={held[0].wx} z={held[0].wz} reach={ghost.reach} />}
       <BuildingModels items={built} live={live} selectedId={held.length > 0 ? null : selected?.id ?? null} motion={motion} />
       <SpriteLayer items={painted} live={live} selectedId={held.length > 0 ? null : selected?.id ?? null} motion={motion} />
@@ -254,7 +254,7 @@ function Slabs({ items }: { items: readonly SceneItem[] }) {
     const im = ref.current;
     if (!im) return;
     const m = new THREE.Matrix4();
-    list.forEach((item, i) => { im.setMatrixAt(i, m.makeScale(item.size * 0.96, 1, item.size * 0.96).setPosition(item.wx, 0.02, item.wz)); });
+    list.forEach((item, i) => { im.setMatrixAt(i, m.makeScale(item.w * 0.96, 1, item.h * 0.96).setPosition(item.wx, 0.02, item.wz)); });
     im.instanceMatrix.needsUpdate = true;
     im.computeBoundingSphere();
   }, [list]);
@@ -392,11 +392,10 @@ function Construction({ item, frame, drone, frameMaterial, droneMaterial }: {
   const texture = useMemo(() => { const t = source.clone(); t.repeat.set(1 / 3, 1 / 3); t.needsUpdate = true; return t; }, [source]);
   useLayoutEffect(() => () => { texture.dispose(); }, [texture]);
   const painted = lookOf(item) !== null;
-  const span = item.size * 1.04;
-  const tall = Math.min(item.size, 2.2);
+  const tall = Math.min(item.span, 2.2);
   const roof = roofOf(item);
   // In front of the building (towards the camera), two thirds up it: seen on it, not floating behind it.
-  const front = item.size * 0.42;
+  const front = Math.min(item.w, item.h) * 0.42;
   const top = Math.max(1.2, roof * 0.62);
   const phase = phaseOf(item);
   useFrame(({ clock }) => {
@@ -404,7 +403,7 @@ function Construction({ item, frame, drone, frameMaterial, droneMaterial }: {
     const s = spark.current;
     const t = clock.elapsedTime + phase;
     if (g) {
-      const along = Math.sin(t * 0.7) * item.size * 0.2;
+      const along = Math.sin(t * 0.7) * Math.min(item.w, item.h) * 0.2;
       g.position.set(front + along, top + Math.sin(t * 2.1) * 0.12, front - along);
       g.rotation.y = Math.PI * 1.25 + Math.sin(t * 0.5) * 0.4;
     }
@@ -421,7 +420,7 @@ function Construction({ item, frame, drone, frameMaterial, droneMaterial }: {
   return (
     <group position={[item.wx, 0, item.wz]}>
       {!painted && (
-        <group scale={[span, tall, span]}>
+        <group scale={[item.w * 1.04, tall, item.h * 1.04]}>
           <mesh geometry={frame.geometry} material={frameMaterial} matrixAutoUpdate={false} matrix={frame.matrixWorld} />
         </group>
       )}

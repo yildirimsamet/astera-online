@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { INTEL, PROBE_DEFENCE } from '../src/index.js';
-import { ASTERA_BUILDINGS, footprintOf, isAsteraBuilding, isBaseItemType, levelsOf, limitAt, miningDockCraft, miningDockDerrick, needsFor, repairSpeed, startUpgrade, templateBase, topLevelAt, type BaseState } from '../src/base2d/index.js';
+import { ASTERA_BUILDINGS, isAsteraBuilding, isBaseItemType, levelsOf, limitAt, miningDockCraft, miningDockDerrick, needsFor, repairSpeed, spanOf, startUpgrade, templateBase, topLevelAt, type BaseState } from '../src/base2d/index.js';
 import { createSiege } from '../src/siege2d/index.js';
 
 /**
@@ -16,7 +16,8 @@ describe('Astera buildings', () => {
       expect(limitAt(type, first - 1)).toBe(0);
       expect(limitAt(type, first)).toBe(1);
       expect(limitAt(type, 15)).toBe(1);
-      expect(footprintOf(type)).toBe(ASTERA_BUILDINGS[type].footprint);
+      const f = ASTERA_BUILDINGS[type].footprint;
+      expect(spanOf(type)).toEqual({ w: f, h: f });
     }
     expect(isAsteraBuilding('BASTION')).toBe(false);
   });

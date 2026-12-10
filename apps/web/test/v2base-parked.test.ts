@@ -3,7 +3,7 @@ import { SHIPS, type ShipType } from '@astera/rules/base2d';
 import type { SceneItem } from '../src/v2base/baseView.js';
 import { PARK_SCALE, PAD_SLOTS, padCircle, parkedShips, parkedSize } from '../src/v2base/parkedModel.js';
 import { shipLook } from '../src/v2base/shipLook.js';
-import { SHIP_TYPES, footprintOf } from '@astera/rules/base2d';
+import { SHIP_TYPES, spanOf } from '@astera/rules/base2d';
 
 /**
  * IS MY ARMY READY? (comparison row 10; CoC's army camps show their troops). The trained army
@@ -11,7 +11,7 @@ import { SHIP_TYPES, footprintOf } from '@astera/rules/base2d';
  * biggest ships first, spread over every hangar.
  */
 const hangar = (id: string, x: number, level = 1): SceneItem => ({
-  id, kind: 'BUILDING', type: 'FLEET_HANGAR', node: 'n', level, x, y: 10, size: 4, wx: x + 2 - 22, wz: 12 - 22, yaw: 0,
+  id, kind: 'BUILDING', type: 'FLEET_HANGAR', node: 'n', level, x, y: 10, w: 4, h: 4, span: 4, wx: x + 2 - 22, wz: 12 - 22, yaw: 0,
 });
 const army = (ships: readonly ShipType[]) => ships.map((ship) => ({ ship }));
 const roomOf = (ships: readonly ShipType[], cap: number) => ({ used: ships.reduce((n, s) => n + SHIPS[s].housing, 0), cap });
@@ -47,8 +47,8 @@ describe('the army parked on its hangars', () => {
     for (const p of parked) {
       const h = pads.find((pad) => pad.id === p.hangar);
       if (!h) throw new Error('no hangar');
-      expect(Math.abs(p.wx - h.wx)).toBeLessThan(h.size / 2);
-      expect(Math.abs(p.wz - h.wz)).toBeLessThan(h.size / 2);
+      expect(Math.abs(p.wx - h.wx)).toBeLessThan(h.w / 2);
+      expect(Math.abs(p.wz - h.wz)).toBeLessThan(h.h / 2);
     }
     expect(new Set(parked.map((p) => `${String(p.wx)}:${String(p.wz)}`)).size).toBe(parked.length);
   });
@@ -62,10 +62,12 @@ describe('the army parked on its hangars', () => {
 
 /** Owner 2026-12-06 (76.png): a parked ship never spills over the landing circle it stands in. */
 describe('a parked ship fits its landing circle', () => {
-  const pad = footprintOf('FLEET_HANGAR');
+  // The 4 × 3 hangar's circles keep their size from its long side (owner 2026-12-11): two rows of 1.35 still fit in 3 tiles.
+  const pad = Math.max(spanOf('FLEET_HANGAR').w, spanOf('FLEET_HANGAR').h);
   it('measures the circle as 0.3375 of the pad (the painted ring on a 4-tile hangar is 1.35 tiles)', () => {
     expect(padCircle(4)).toBeCloseTo(1.35, 9);
     expect(padCircle(pad)).toBeCloseTo(1.35, 9);
+    expect(2 * padCircle(pad)).toBeLessThan(spanOf('FLEET_HANGAR').h);
   });
 
   it('draws every ship at most 0.92 of that circle, the biggest hull included', () => {

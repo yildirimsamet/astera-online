@@ -24,10 +24,11 @@ export const MARK = { self: '#2ee6c8', good: '#7bff4a', bad: '#ff4d5e', reach: '
 const RIM = '#060b16';
 
 const FOOT_FRAGMENT = /* glsl */`
-  uniform float uSide, uFill, uArrows, uFaint, uTime;
+  uniform vec2 uSide;
+  uniform float uFill, uArrows, uFaint, uTime;
   uniform vec3 uColor, uRim;
   varying vec2 vAt;
-  float box(vec2 p, float h) { vec2 q = abs(p) - h; return max(q.x, q.y); }
+  float box(vec2 p, vec2 h) { vec2 q = abs(p) - h; return max(q.x, q.y); }
   // A chevron pointing out along +y from the edge.
   float chevron(vec2 p, float shift) {
     p.y -= shift;
@@ -35,7 +36,7 @@ const FOOT_FRAGMENT = /* glsl */`
     return tri;
   }
   void main() {
-    float h = uSide * 0.5;
+    vec2 h = uSide * 0.5;
     float d = box(vAt, h);
     float w = fwidth(d) * 1.2;
     float breathe = 0.5 + 0.5 * sin(uTime * 4.0);
@@ -52,8 +53,8 @@ const FOOT_FRAGMENT = /* glsl */`
     c = mix(c, vec4(uRim, 0.6), rim * (1.0 - edge));
     c = mix(c, vec4(uColor, 1.0), edge);
     if (uArrows > 0.5) {
-      float shift = h + 0.5 + breathe * 0.16;
-      float a = min(min(chevron(vAt, shift), chevron(-vAt, shift)), min(chevron(vec2(vAt.y, vAt.x), shift), chevron(vec2(vAt.y, -vAt.x), shift)));
+      vec2 shift = h + 0.5 + breathe * 0.16;
+      float a = min(min(chevron(vAt, shift.y), chevron(-vAt, shift.y)), min(chevron(vec2(vAt.y, vAt.x), shift.x), chevron(vec2(vAt.y, -vAt.x), shift.x)));
       float body = 1.0 - smoothstep(0.0, w, a);
       float shade = 1.0 - smoothstep(0.09, 0.09 + w, a);
       c = mix(c, vec4(uRim, 0.8), shade * (1.0 - body));
@@ -64,9 +65,9 @@ const FOOT_FRAGMENT = /* glsl */`
     #include <colorspace_fragment>
   }`;
 
-/** The tiles a thing takes: filled, ruled and framed; arrows on its four sides when it can be dragged. */
-export function Footprint({ x, z, size, color, fill = 0.34, arrows = false, faint = false }: {
-  x: number; z: number; size: number; color: string; fill?: number; arrows?: boolean;
+/** The tiles a thing takes (`w` along x, `h` along z): filled, ruled and framed; arrows on its four sides when it can be dragged. */
+export function Footprint({ x, z, w, h, color, fill = 0.34, arrows = false, faint = false }: {
+  x: number; z: number; w: number; h: number; color: string; fill?: number; arrows?: boolean;
   /** Only its tiles, no frame. */
   faint?: boolean;
 }) {
@@ -74,13 +75,13 @@ export function Footprint({ x, z, size, color, fill = 0.34, arrows = false, fain
   const material = useMemo(() => new THREE.ShaderMaterial({
     ...FLAT, vertexShader: VERTEX, fragmentShader: FOOT_FRAGMENT,
     uniforms: {
-      uHalf: { value: 1 }, uSide: { value: 1 }, uFill: { value: 0 }, uArrows: { value: 0 }, uFaint: { value: 0 }, uTime: time.current,
+      uHalf: { value: 1 }, uSide: { value: new THREE.Vector2(1, 1) }, uFill: { value: 0 }, uArrows: { value: 0 }, uFaint: { value: 0 }, uTime: time.current,
       uColor: { value: new THREE.Color() }, uRim: { value: new THREE.Color(RIM) },
     },
   }), []);
-  const span = size + 3.4;
+  const span = Math.max(w, h) + 3.4;
   material.uniforms.uHalf!.value = span / 2;
-  material.uniforms.uSide!.value = size;
+  (material.uniforms.uSide!.value as THREE.Vector2).set(w, h);
   material.uniforms.uFill!.value = fill;
   material.uniforms.uArrows!.value = arrows ? 1 : 0;
   material.uniforms.uFaint!.value = faint ? 1 : 0;

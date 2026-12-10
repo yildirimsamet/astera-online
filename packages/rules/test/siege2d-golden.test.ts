@@ -9,11 +9,11 @@ import { SIEGE_SCENARIOS } from './fixtures/siegeScenarios.js';
  * (`node tools/combat2d-cross-engine.mjs`). Re-pin only for an intended rule change.
  */
 const GOLDEN: Record<string, string> = {
-  // 2026-12-09 (N5): a Repair ship whose ward is whole goes to the nearest hurt ship, not the first listed.
-  km5Mixed: '1931205d@4819 100% 3★',
-  specialsRaid: '5fa9c830@1480 100% 3★',
-  capsulesRaid: 'f86f2108@4353 45% 1★',
-  g9SynergyRaid: '07142dac@2359 100% 3★',
+  // 2026-12-11 (v3.7): the Fleet Hangar is 4 × 3; a Guardian flies back only to the edge of its slack (g9 alone).
+  km5Mixed: '1b56aa58@4642 100% 3★',
+  specialsRaid: '0f62a95b@1592 100% 3★',
+  capsulesRaid: '3aae0ac1@4176 51% 2★',
+  g9SynergyRaid: 'f154aa2d@2284 100% 3★',
 };
 
 describe('siege2d golden sieges', () => {

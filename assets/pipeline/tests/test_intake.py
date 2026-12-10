@@ -249,6 +249,31 @@ class PadFitTest(unittest.TestCase):
         self.assertEqual(intake.check(obj, "bastion"), [])          # and that is not "too wide"
 
 
+class RectFitTest(unittest.TestCase):
+    """A rectangular building (owner 2026-12-11: the Fleet Hangar on 4 × 3 tiles): its pad, its long side along x, is
+    scaled to fit both sides of its tiles less EDGE, and the check measures each side against its own."""
+
+    def test_a_long_pad_fits_its_short_side_too(self):
+        fresh()
+        obj = _boxes("take", [((-2.0, -1.0, 0.0), (2.0, 1.0, 0.3)), ((-0.5, -0.5, 0.3), (0.5, 0.5, 1.0))])
+        intake.fit(obj, (4, 3))
+        pad = _world(obj)
+        pad = pad[pad[:, 2] < 0.05]
+        k = min((4 - intake.EDGE) / 4.0, (3 - intake.EDGE) / 2.0)
+        self.assertAlmostEqual(np.ptp(pad[:, 0]), 4.0 * k, places=4)
+        self.assertLessEqual(np.ptp(pad[:, 1]), 3 - intake.EDGE + 1e-4)
+        self.assertEqual(intake.span("fleet_hangar"), (4, 3))
+        self.assertEqual(intake.span("bastion"), (3, 3))
+
+    def test_the_check_holds_each_side_to_its_own_tiles(self):
+        fresh()
+        obj = _boxes("take", [((-1.9, -1.9, 0.0), (1.9, 1.9, 0.3))])
+        self.assertTrue(any("wide" in f for f in intake.check(obj, "fleet_hangar")))
+        fresh()
+        obj = _boxes("take", [((-1.9, -1.4, 0.0), (1.9, 1.4, 0.3))])
+        self.assertFalse(any("wide" in f for f in intake.check(obj, "fleet_hangar")))
+
+
 class HeadTest(unittest.TestCase):
     """The game turns a gun by its `yaw` node (buildingRig.ts; idle look-about, owner 2026-12-08): a taken gun's head
     is cut off its base onto that node, turning on its neck, its barrel to the game's front (glTF +z, Blender -y)."""

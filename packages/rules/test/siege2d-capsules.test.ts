@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   ASTERA_BUILDINGS, CAPSULES, CAPSULE_LAB_LEVELS, CAPSULE_TYPES, applyCommand, baseDueAt, capsuleCapacity,
-  capsuleSlots, deployMask, footprintOf, isAsteraBuilding, isBaseItemType, levelsOf, limitAt, returnCapsules,
+  capsuleSlots, deployMask, isAsteraBuilding, isBaseItemType, levelsOf, limitAt, returnCapsules, spanOf,
   settleDoc, starterBase, takeCapsules, templateBase, type BaseBuilding, type BaseDoc,
 } from '../src/base2d/index.js';
 import {
@@ -32,7 +32,7 @@ describe('Capsule Lab and capsule production rules', () => {
   it('defines CAPSULE_LAB as a 3x3 Astera building with 5 levels (KM 4..8), slots 2/3/3/4/5, placed in templates', () => {
     expect(isAsteraBuilding('CAPSULE_LAB')).toBe(true);
     expect(isBaseItemType('CAPSULE_LAB')).toBe(true);
-    expect(footprintOf('CAPSULE_LAB')).toBe(3);
+    expect(spanOf('CAPSULE_LAB')).toEqual({ w: 3, h: 3 });
     expect(ASTERA_BUILDINGS.CAPSULE_LAB.footprint).toBe(3);
     expect(limitAt('CAPSULE_LAB', 3)).toBe(0);
     expect(limitAt('CAPSULE_LAB', 4)).toBe(1);

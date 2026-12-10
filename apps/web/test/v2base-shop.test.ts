@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { applyCommand, layoutOf, limitAt, settleDoc, starterBase, validateLayout, commandCenterLevel, footprintOf, type BaseDoc, type PlacedItem } from '@astera/rules/base2d';
-import { SHOP_TABS, fitsAt, freeSpot, clampOrigin, nextWallSpot, shopEntries } from '../src/v2base/shopModel.js';
+import { applyCommand, layoutOf, limitAt, settleDoc, starterBase, validateLayout, commandCenterLevel, spanOf, type BaseDoc, type PlacedItem } from '@astera/rules/base2d';
+import { SHOP_TABS, fitsAt, freeSpot, clampOrigin, ghostItem, nextWallSpot, shopEntries } from '../src/v2base/shopModel.js';
 
 /**
  * v2 STEP 4.4c (notebook §10.7). The shop lists what the Command Center allows: how many are up
@@ -60,7 +60,7 @@ describe('v2 shop', () => {
     expect(fitsAt(doc, 'ALLOY_STORAGE', 19, 19)).toBe(false);
     const item: PlacedItem = { id: 'x', kind: 'BUILDING', type: 'ALLOY_STORAGE', x: spot.x, y: spot.y };
     expect(validateLayout([...layoutOf(doc), item], commandCenterLevel(doc.econ)).ok).toBe(true);
-    expect(Math.hypot(spot.x + footprintOf('ALLOY_STORAGE') / 2 - 21, spot.y + footprintOf('ALLOY_STORAGE') / 2 - 21)).toBeLessThan(10);
+    expect(Math.hypot(spot.x + spanOf('ALLOY_STORAGE').w / 2 - 21, spot.y + spanOf('ALLOY_STORAGE').h / 2 - 21)).toBeLessThan(10);
     expect(applyCommand(doc, { kind: 'PLACE', type: 'ALLOY_STORAGE', ...spot }, T0).ok).toBe(true);
   });
 
@@ -72,6 +72,17 @@ describe('v2 shop', () => {
     expect(clampOrigin(20, 20, 3)).toEqual({ x: 20, y: 20 });
     expect(clampOrigin(-4, 60, 3)).toEqual({ x: 3, y: 36 });
     expect(clampOrigin(60, 1, 1)).toEqual({ x: 38, y: 3 });
+    expect(clampOrigin(60, 60, 4, 3)).toEqual({ x: 35, y: 36 });
+  });
+
+  // Owner 2026-12-11, "Dikdörtgen yerleşim … istiyorum": a new rectangle is shown, fitted and checked turned or not.
+  it('a new rectangle is drawn, fitted and checked turned or not', () => {
+    expect(ghostItem('FLEET_HANGAR', 1, 10, 10)).toMatchObject({ w: 4, h: 3, yaw: 0 });
+    expect(ghostItem('FLEET_HANGAR', 1, 10, 10, true)).toMatchObject({ w: 3, h: 4, yaw: Math.PI / 2 });
+    expect(fitsAt(base(), 'FLEET_HANGAR', 12, 36)).toBe(true);                   // 4 × 3: rows 36..38
+    expect(fitsAt(base(), 'FLEET_HANGAR', 12, 36, undefined, true)).toBe(false);  // 3 × 4: row 39 is off the land
+    const spot = freeSpot(base(), 'FLEET_HANGAR', true);
+    expect(spot && fitsAt(base(), 'FLEET_HANGAR', spot.x, spot.y, undefined, true)).toBe(true);
   });
 });
 

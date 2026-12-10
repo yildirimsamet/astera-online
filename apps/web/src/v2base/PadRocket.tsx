@@ -22,7 +22,7 @@ interface Move { kind: 'LAND' | 'LIFT'; start: number }
  * when a raid leaves, and comes down again when the fleet is back. A first look just shows how things stand.
  */
 export function PadRocket({ pad, home }: { pad: SceneItem | null; home: RocketHome }) {
-  const scale = pad ? (PAD_TALL * pad.size) / ROCKET_H : 1;
+  const scale = pad ? (PAD_TALL * pad.span) / ROCKET_H : 1;
   const look = useRocketLook(scale);
   const fx = useRef<FxHandle>(null);
   const st = useRef<{ seen: RocketHome['kind'] | null; clock: number; move: Move | null; touched: boolean; burned: boolean }>({ seen: null, clock: 0, move: null, touched: false, burned: false });

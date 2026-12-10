@@ -28,4 +28,11 @@ describe('v2 layout editor', () => {
     expect(draftMoves(base(), { ref1: { x: at.x, y: at.y }, ext1: { x: 24, y: 16 } })).toEqual([{ id: 'ext1', x: 24, y: 16 }]);
     expect(draftMoves(base(), {})).toEqual([]);
   });
+
+  // Owner 2026-12-11: a turned rectangle dragged in the editor keeps its turn.
+  it('keeps a turned rectangle turned when the draft moves it', () => {
+    const doc: BaseDoc = { ...base(), placed: { ...base().placed, ref1: { x: 24, y: 16, turned: true } } };
+    expect(editedDoc(doc, { ref1: { x: 9, y: 4 } }).placed.ref1).toEqual({ x: 9, y: 4, turned: true });
+    expect(draftMoves(doc, { ref1: { x: 9, y: 4 } })).toEqual([{ id: 'ref1', x: 9, y: 4, turned: true }]);
+  });
 });

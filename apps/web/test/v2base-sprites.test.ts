@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import type * as BuildingModels from '../src/v2base/buildingModels.js';
 import { itemArt } from '../src/v2base/art.js';
 import { describe, expect, it, vi } from 'vitest';
-import { footprintOf, isBaseItemType, levelsOf, settleDoc, starterBase, storageCapacity, type BaseDoc } from '@astera/rules/base2d';
+import { isBaseItemType, levelsOf, spanOf, settleDoc, starterBase, storageCapacity, type BaseDoc } from '@astera/rules/base2d';
 import * as THREE from 'three';
 import { sceneItems, type SceneItem } from '../src/v2base/baseView.js';
 import { sheetMaterial } from '../src/v2base/SpriteLayer.js';
@@ -21,7 +21,7 @@ import { chimneysOf, PX_PER_HALF_TILE, bySheet, gunView, lookOf, pickItem, rectO
  */
 const ART: Readonly<Record<string, SpriteSheet>> = SPRITES;
 const item = (over: Partial<SceneItem> & { type: string }): SceneItem => ({
-  id: 'a', kind: 'BUILDING', node: '', yaw: 0, level: 1, x: 20, y: 20, size: 3, wx: 0, wz: 0, ...over,
+  id: 'a', kind: 'BUILDING', node: '', yaw: 0, level: 1, x: 20, y: 20, w: 3, h: 3, span: 3, wx: 0, wz: 0, ...over,
 });
 
 describe('v2 sprites: which frame', () => {
@@ -49,7 +49,7 @@ describe('v2 sprites: which frame', () => {
   it('reads tier, wreck and fill', () => {
     expect(lookOf(item({ type: 'ALLOY_REFINERY', level: 5 }))).toMatchObject({ sheet: 'ALLOY_REFINERY', frame: 'T2', flip: false, scale: 1 });
     expect(lookOf(item({ type: 'ALLOY_REFINERY', level: 5, ruin: true }))).toMatchObject({ frame: 'RUIN' });
-    expect(lookOf(item({ type: 'COMMAND_CENTER', level: 6, size: 4 }))).toMatchObject({ frame: 'T3' });
+    expect(lookOf(item({ type: 'COMMAND_CENTER', level: 6, w: 4, h: 4, span: 4 }))).toMatchObject({ frame: 'T3' });
   });
 
   it('a thing with no painting yet has no look', () => {
@@ -66,7 +66,7 @@ describe('v2 sprites: which frame', () => {
       if (!isBaseItemType(name)) continue;
       const kind = name === 'ENERGY_WALL' ? 'WALL' as const : 'BUILDING' as const;
       for (const level of [0, 1, 4, 8, 20]) for (const ruin of [false, true]) for (const fill of [0, 0.5, 1]) for (const heading of [0, 1, 2, 3, 4, 5, 6]) {
-        const look = lookOf(item({ type: name, kind, level, size: footprintOf(name), ruin }), { fill, heading });
+        const look = lookOf(item({ type: name, kind, level, w: spanOf(name).w, h: spanOf(name).h, span: Math.max(spanOf(name).w, spanOf(name).h), ruin }), { fill, heading });
         expect(look, name).not.toBeNull();
         if (look) expect(Object.keys(ART[look.sheet]?.frames ?? {}), `${name} ${look.frame}`).toContain(look.frame);
       }
@@ -76,7 +76,7 @@ describe('v2 sprites: which frame', () => {
   it('a plated building’s painting is as wide as its footprint on screen', () => {
     for (const [name, sheet] of Object.entries(ART)) {
       if (!isBaseItemType(name)) continue;
-      expect(sheet.half, name).toBe(footprintOf(name) * PX_PER_HALF_TILE);
+      expect(sheet.half, name).toBe(Math.max(spanOf(name).w, spanOf(name).h) * PX_PER_HALF_TILE);
       // The plate's corners stay inside the cell, the ground centre in its middle.
       expect(sheet.foot[0], name).toBe(sheet.cell[0] / 2);
       expect(sheet.cell[0] / 2, name).toBeGreaterThanOrEqual(sheet.half * 0.95);
@@ -87,9 +87,9 @@ describe('v2 sprites: which frame', () => {
 describe('v2 sprites: a wall post stands on its own one-tile plate (owner 2026-12-06)', () => {
   it('is drawn at the plate’s own size, whatever its strength, so a chain of posts joins into one wall base', () => {
     for (const level of [1, 4, 8, 20]) {
-      expect(lookOf(item({ type: 'ENERGY_WALL', kind: 'WALL', level, size: 1 })), `level ${String(level)}`).toMatchObject({ sheet: 'ENERGY_WALL', scale: 1 });
+      expect(lookOf(item({ type: 'ENERGY_WALL', kind: 'WALL', level, w: 1, h: 1, span: 1 })), `level ${String(level)}`).toMatchObject({ sheet: 'ENERGY_WALL', scale: 1 });
     }
-    expect(lookOf(item({ type: 'ENERGY_WALL', kind: 'WALL', level: 1, size: 1, ruin: true }))).toMatchObject({ frame: 'RUIN', scale: 1 });
+    expect(lookOf(item({ type: 'ENERGY_WALL', kind: 'WALL', level: 1, w: 1, h: 1, span: 1, ruin: true }))).toMatchObject({ frame: 'RUIN', scale: 1 });
   });
 });
 
@@ -103,17 +103,17 @@ describe('v2 sprites: a mirrored painting is drawn', () => {
 
 describe('v2 sprites: the roof', () => {
   it('a painted thing’s roof is where its own frame ends: a wreck lower than what it was', () => {
-    const cc = item({ type: 'COMMAND_CENTER', size: 4, level: 8 });
+    const cc = item({ type: 'COMMAND_CENTER', w: 4, h: 4, span: 4, level: 8 });
     expect(roofOf(cc)).toBeGreaterThan(2);
     expect(roofOf({ ...cc, ruin: true })).toBeLessThan(roofOf(cc));
-    expect(roofOf(item({ type: 'NOT_PAINTED', size: 3 }))).toBeCloseTo(3.1);
+    expect(roofOf(item({ type: 'NOT_PAINTED', w: 3, h: 3, span: 3 }))).toBeCloseTo(3.1);
   });
 });
 
 describe('v2 sprites: the tap', () => {
   const solid: MaskOf = () => 1;
   it('finds a tall building by its roof, above its own tiles', () => {
-    const cc = item({ id: 'cc', type: 'COMMAND_CENTER', size: 4, wx: 0, wz: 0, x: 19, y: 19 });
+    const cc = item({ id: 'cc', type: 'COMMAND_CENTER', w: 4, h: 4, span: 4, wx: 0, wz: 0, x: 19, y: 19 });
     const r = rectOf(cc);
     expect(r).not.toBeNull();
     if (!r) return;
@@ -126,7 +126,7 @@ describe('v2 sprites: the tap', () => {
 
   it('the one in front wins; a see-through pixel lets the one behind through; bare ground falls back to the tile', () => {
     const behind = item({ id: 'behind', type: 'ALLOY_REFINERY', wx: -2, wz: -2, x: 17, y: 17 });
-    const front = item({ id: 'front', type: 'COMMAND_CENTER', size: 4, wx: 1, wz: 1, x: 20, y: 20 });
+    const front = item({ id: 'front', type: 'COMMAND_CENTER', w: 4, h: 4, span: 4, wx: 1, wz: 1, x: 20, y: 20 });
     expect(pickItem([behind, front], -0.5, -0.5, solid)?.id).toBe('front');
     expect(pickItem([behind, front], -2, -2, (sheet) => (sheet === 'COMMAND_CENTER' ? 0 : 1))?.id).toBe('behind');
     expect(pickItem([behind, front], 0, 0, () => 0)?.id).toBe('front');
@@ -144,7 +144,7 @@ describe('v2 sprites: the tap', () => {
 describe('v2 sprites: the scene', () => {
   it('items carry no 3D model: their type, level and place are enough', () => {
     const [wall] = sceneItems([{ id: 'w', kind: 'WALL', type: 'ENERGY_WALL', level: 1, x: 5, y: 5 }]);
-    expect(wall).toMatchObject({ type: 'ENERGY_WALL', size: 1, wx: -15.5, wz: -15.5 });
+    expect(wall).toMatchObject({ type: 'ENERGY_WALL', w: 1, h: 1, wx: -15.5, wz: -15.5 });
   });
 });
 
@@ -199,8 +199,8 @@ describe('v2 sprites: what a picture shows of its work (owner 2026-12-03: every 
   });
 
   it.runIf(Object.hasOwn(ART, 'SITE'))('a site wears the painted site squared to its footprint', () => {
-    expect(lookOf(item({ type: 'ALLOY_STORAGE', level: 0, size: 3 }), { site: 'FRAME' })).toMatchObject({ sheet: 'SITE', frame: 'FRAME', scale: 1 });
-    expect(lookOf(item({ type: 'COMMAND_CENTER', level: 0, size: 4 }), { site: 'START' })).toMatchObject({ sheet: 'SITE', frame: 'START', scale: 4 / 3 });
+    expect(lookOf(item({ type: 'ALLOY_STORAGE', level: 0, w: 3, h: 3, span: 3 }), { site: 'FRAME' })).toMatchObject({ sheet: 'SITE', frame: 'FRAME', scale: 1 });
+    expect(lookOf(item({ type: 'COMMAND_CENTER', level: 0, w: 4, h: 4, span: 4 }), { site: 'START' })).toMatchObject({ sheet: 'SITE', frame: 'START', scale: 4 / 3 });
   });
 
   it('as many docks stand empty as drones are out working', () => {

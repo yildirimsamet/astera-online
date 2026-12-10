@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   isAsteraBuilding,
-  COC_BUILDINGS, COC_COUNTS_PER_KM, canLeave, footprintOf, gateLimit, isBaseItemType, levelsOf, limitAt, templateBase, validateLayout,
+  COC_BUILDINGS, COC_COUNTS_PER_KM, canLeave, gateLimit, isBaseItemType, levelsOf, limitAt, spanAt, templateBase, validateLayout,
   type BaseItemType, type LayoutItem,
 } from '../src/base2d/index.js';
 import { sampleKm5Base } from '../src/siege2d/samples.js';
@@ -22,7 +22,7 @@ function maxLevel(type: BaseItemType, km: number): number {
   levelsOf(type).forEach((l, i) => { if (l.km <= km) top = i + 1; });
   return top;
 }
-const centre = (i: LayoutItem) => { const s = i.kind === 'OBSTACLE' ? i.size : footprintOf(i.type); return { x: i.x + s / 2, y: i.y + s / 2 }; };
+const centre = (i: LayoutItem) => { const { w, h } = spanAt(i); return { x: i.x + w / 2, y: i.y + h / 2 }; };
 
 describe('v2 base templates', () => {
   it('is a legal base at every Command Center level, for any seed', () => {

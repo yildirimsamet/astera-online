@@ -22,6 +22,8 @@ const RETALIATE = 7;
 export const HUNT_RADIUS = 6;
 /** GUARDIAN stays within this leash of its escorted ally (inside its 2.5-tile aura) while firing. */
 const ESCORT_LEASH = 1.4;
+/** How far a Guardian may drift from its guard spot before it flies back (tiles). */
+const GUARD_SLACK = 0.6;
 /** Target categories for the single G9 counter multiplier table. */
 export type TargetClass = ShipArmourClass | 'BUILDING' | 'DEFENSE' | 'WALL';
 /** Damage multiplier by shooter ship or armour class against target class (default 1, G9). */
@@ -138,7 +140,7 @@ function chooseBuilding(state: SiegeState, u: SiegeUnit): number {
     for (const b of near) {
       let load = 0;
       for (const o of state.units) if (o !== u && o.alive && o.team === u.team && o.target?.kind === 'BUILDING' && o.target.idx === b.idx) load += 2 * roomOf(o.ship);
-      if (load + mine <= ringLength(b.size, u.range * u.stand)) return b.idx;
+      if (load + mine <= ringLength(b, u.range * u.stand)) return b.idx;
     }
     return near[0]!.idx;
   };
@@ -157,7 +159,7 @@ function blowAftermath(state: SiegeState, u: SiegeUnit): void {
   if (!u.blowEffect) return;
   const effect = u.blowEffect === 'EMP' ? EMP_LOCK : VORTEX_SLOW;
   for (const b of state.buildings) {
-    if (!b.alive || !b.isDefense || edgeDistSq(u.x, u.y, b.x, b.y, b.size, b.size) > effect.radius * effect.radius) continue;
+    if (!b.alive || !b.isDefense || edgeDistSq(u.x, u.y, b.x, b.y, b.w, b.h) > effect.radius * effect.radius) continue;
     if (u.blowEffect === 'EMP') b.locked = Math.max(b.locked, effect.ticks);
     else b.slowed = Math.max(b.slowed, effect.ticks);
   }
@@ -242,7 +244,7 @@ function actZones(state: SiegeState): void {
       const dmg = CAPSULES.PLASMA.boltDamage ?? 180;
       const step = Math.round((CAPSULES.PLASMA.boltIntervalSeconds ?? 0.4) * SIEGE.tickRate);
       for (const b of state.buildings) {
-        if (b.alive && edgeDistSq(z.x, z.y, b.x, b.y, b.size, b.size) <= rSq) damageBuilding(state, b, dmg);
+        if (b.alive && edgeDistSq(z.x, z.y, b.x, b.y, b.w, b.h) <= rSq) damageBuilding(state, b, dmg);
       }
       for (const u of state.units) {
         if (u.alive && u.team === 'DEFENSE' && (u.x - z.x) * (u.x - z.x) + (u.y - z.y) * (u.y - z.y) <= rSq) hurtUnitWithAura(state, u, dmg);
@@ -265,7 +267,7 @@ function actZones(state: SiegeState): void {
         }
       }
       for (const b of state.buildings) {
-        if (b.alive && b.hp > 1 && edgeDistSq(z.x, z.y, b.x, b.y, b.size, b.size) <= rSq) {
+        if (b.alive && b.hp > 1 && edgeDistSq(z.x, z.y, b.x, b.y, b.w, b.h) <= rSq) {
           const dmg = Math.min(b.hp - 1, b.maxHp * bldShare);
           if (dmg > 0) damageBuilding(state, b, dmg);
         }
@@ -389,8 +391,8 @@ function actGuardian(state: SiegeState, u: SiegeUnit): boolean {
     let bestB: SiegeBuilding | undefined;
     for (const b of state.buildings) {
       if (!b.alive || !b.revealed) continue;
-      const dSq = edgeDistSq(u.x, u.y, b.x, b.y, b.size, b.size);
-      if (dSq <= u.range * u.range && (!bestB || dSq < edgeDistSq(u.x, u.y, bestB.x, bestB.y, bestB.size, bestB.size))) bestB = b;
+      const dSq = edgeDistSq(u.x, u.y, b.x, b.y, b.w, b.h);
+      if (dSq <= u.range * u.range && (!bestB || dSq < edgeDistSq(u.x, u.y, bestB.x, bestB.y, bestB.w, bestB.h))) bestB = b;
     }
     if (bestB) {
       u.target = { kind: 'BUILDING', idx: bestB.idx };
@@ -407,7 +409,12 @@ function actGuardian(state: SiegeState, u: SiegeUnit): boolean {
     }
   }
   u.target = { kind: 'UNIT', idx: ward.idx };
-  if (dGuardSq > 0.36) moveToward(state, u, gx, gy);
+  // Back only to the edge of its slack, not to the spot itself: a neighbour pushing it out each tick and it flying all
+  // the way back made it shake (siege2d-straight, rectangular hangar 2026-12-11); now the two cancel out.
+  if (dGuardSq > GUARD_SLACK * GUARD_SLACK) {
+    const d = Math.sqrt(dGuardSq), k = (d - GUARD_SLACK) / d;
+    moveToward(state, u, u.x + (gx - u.x) * k, u.y + (gy - u.y) * k);
+  }
   return true;
 }
 
@@ -444,7 +451,7 @@ function actDefender(state: SiegeState, u: SiegeUnit): void {
   const closed = closedTiles(state, -1);
   const home = u.homeIdx >= 0 && state.buildings[u.homeIdx]?.alive ? state.buildings[u.homeIdx] : undefined;
   const tx = Math.floor(u.x), ty = Math.floor(u.y);
-  const insideHome = home !== undefined && tx >= home.x && tx < home.x + home.size && ty >= home.y && ty < home.y + home.size ? home : undefined;
+  const insideHome = home !== undefined && tx >= home.x && tx < home.x + home.w && ty >= home.y && ty < home.y + home.h ? home : undefined;
   const moveByField = (field: Float64Array): void => {
     if (insideHome) {
       const exit = homeExit(state, field, closed, insideHome);
@@ -597,13 +604,13 @@ function actAttacker(state: SiegeState, u: SiegeUnit): void {
     return;
   }
   const b = state.buildings[u.target.idx]!;
-  const near = edgeDistSq(u.x, u.y, b.x, b.y, b.size, b.size);
+  const near = edgeDistSq(u.x, u.y, b.x, b.y, b.w, b.h);
   const within = near <= u.range * u.range;
   const step = within && placed(u) ? null : nextStep(state, flowField(state, b.idx, u.jumper), u.x, u.y, u.jumper);
   const barred = step !== null && !u.jumper && state.walls[step.y * N + step.x]! > 0;
   // In reach it comes on to its own distance, unless a wall or a way round would cost it that.
   const deep = near <= u.range * u.stand * u.range * u.stand;
-  if (within && (placed(u) || deep || !step || barred || edgeDistSq(step.x + 0.5, step.y + 0.5, b.x, b.y, b.size, b.size) > near)) {
+  if (within && (placed(u) || deep || !step || barred || edgeDistSq(step.x + 0.5, step.y + 0.5, b.x, b.y, b.w, b.h) > near)) {
     if (!placed(u) && !claimPlace(state, u, b)) takePlace(state, u);
     // In its place it walks the last of the way, and fires meanwhile if its target is still in reach.
     else if (Number.isFinite(u.placeX) && Math.sqrt((u.placeX - u.x) * (u.placeX - u.x) + (u.placeY - u.y) * (u.placeY - u.y)) > PLACE_TOLERANCE) moveToward(state, u, u.placeX, u.placeY);
@@ -623,7 +630,7 @@ function actAttacker(state: SiegeState, u: SiegeUnit): void {
   const shut = (x: number, y: number): boolean => x < 0 || y < 0 || x >= N || y >= N || field[y * N + x] === Number.POSITIVE_INFINITY
     || (!u.jumper && state.walls[y * N + x]! > 0);
   const aim = aimAlong(u.x, u.y, step, { x: u.laneX, y: u.laneY }, (at) => nextStep(state, field, at.x + 0.5, at.y + 0.5, u.jumper), shut,
-    { x: b.x + b.size / 2, y: b.y + b.size / 2 });
+    { x: b.x + b.w / 2, y: b.y + b.h / 2 });
   moveToward(state, u, aim.x, aim.y);
 }
 
@@ -641,7 +648,7 @@ function inReach(state: SiegeState, u: SiegeUnit, x: number, y: number): boolean
     return edgeDistSq(x, y, wx, (t.idx - wx) / N, 1, 1) <= u.range * u.range;
   }
   const b = state.buildings[t.idx]!;
-  return edgeDistSq(x, y, b.x, b.y, b.size, b.size) <= u.range * u.range;
+  return edgeDistSq(x, y, b.x, b.y, b.w, b.h) <= u.range * u.range;
 }
 
 /**

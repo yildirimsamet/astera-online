@@ -66,6 +66,7 @@ export function BuildingActions({ card, now, held, gems, open, row, onAction }: 
             <ActionTile key={id} art={RESOURCE_ART[RESOURCE_KEY[card.collect.resource]]} label={t('base2.card.collect')} onPress={press}
               cost={<span className="gk-cost gk-num">{`+${compact(card.collect.amount)}`}</span>} />
           );
+          case 'turn': return <ActionTile key={id} glyph="refresh" label={t('base2.place.turn')} onPress={press} />;
           case 'gate': return card.gate && (
             <ActionTile key={id} art={V2_ART.row} label={t(card.gate.on ? 'base2.card.gateOff' : 'base2.card.gateOn')} lit={card.gate.on}
               cost={<span className="gk-cost gk-num">{`${String(card.gate.used)}/${String(card.gate.limit)}`}</span>} onPress={press} />

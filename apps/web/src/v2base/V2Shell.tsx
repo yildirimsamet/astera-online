@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
-import { GRID, applyCommand, canLeave, footprintOf, isBaseItemType, layoutOf, levelsOf, limitAt, nextDockPrice, settleDoc, type BaseCommand, type BaseItemType, type StoredResource } from '@astera/rules/base2d';
+import { GRID, applyCommand, canLeave, canTurn, isBaseItemType, layoutOf, levelsOf, limitAt, nextDockPrice, settleDoc, spanOf, type BaseCommand, type BaseItemType, type StoredResource } from '@astera/rules/base2d';
 import { useApi } from '../api/context.js';
 import { usePending } from '../api/queries.js';
 import { keys } from '../api/keys.js';
@@ -17,7 +17,7 @@ import { V2_ART } from '../ui/assets.js';
 import { BaseScene } from './BaseScene.js';
 import { BuildingActions } from './BuildingActions.js';
 import type { ActionId } from './actionModel.js';
-import { beginCarry, carriedAt, carriedDoc, carryCommand, carryFits, carryTo, type Carry } from './carry.js';
+import { beginCarry, carriedAt, carriedDoc, carryCommand, carryFits, carryTo, turnCarry, type Carry } from './carry.js';
 import { costOf } from './cost.js';
 import { PlaceMarks } from './PlaceMarks.js';
 import { NameTagMark } from './NameTagMark.js';
@@ -141,7 +141,8 @@ export function V2Shell({ shown, story, onStory, armyAsk = null, onArmyAsk, onHa
   }, [armyAsk, onArmyAsk]);
   /** The Weapons Workshop or the Interception Ramp whose sheet is open, with its level. */
   const [arming, setArming] = useState<{ type: keyof typeof ARMS; level: number } | null>(null);
-  const [placing, setPlacing] = useState<{ type: BaseItemType; x: number; y: number; prev?: { x: number; y: number } } | null>(null);
+  /** A new thing waiting to be put down; `turned`: a rectangle turned a quarter (owner 2026-12-11). */
+  const [placing, setPlacing] = useState<{ type: BaseItemType; x: number; y: number; prev?: { x: number; y: number }; turned?: boolean } | null>(null);
   /** What the finger carries, or left standing where it does not fit. A gesture reads it before React draws it. */
   const [carry, setCarried] = useState<Carry | null>(null);
   const carried = useRef<Carry | null>(null);
@@ -290,12 +291,12 @@ export function V2Shell({ shown, story, onStory, armyAsk = null, onArmyAsk, onHa
   const live = spriteLive(settled, machines, now);
   const fitsNow = carry ? draft !== null || carryFits(field, carry) : true;
   const carriedIds = new Set(carry?.ids ?? []);
-  const held = placing ? [ghostItem(placing.type, 1, placing.x, placing.y)].flatMap((i) => i ?? [])
+  const held = placing ? [ghostItem(placing.type, 1, placing.x, placing.y, placing.turned)].flatMap((i) => i ?? [])
     : wallDrag ? wallHeld
     : carry ? sceneItems(layoutOf(carriedDoc(field, carry))).filter((i) => carriedIds.has(i.id)) : [];
   const ghost: Ghost | null = held[0] ? {
     items: held,
-    fits: placing ? fitsAt(field, placing.type, placing.x, placing.y) : wallDrag ? true : fitsNow,
+    fits: placing ? fitsAt(field, placing.type, placing.x, placing.y, undefined, placing.turned) : wallDrag ? true : fitsNow,
     reach: held.length === 1 && !wallDrag ? reachOf(held[0].type) : null,
     left: carry ? items.filter((i) => carriedIds.has(i.id)) : [],
   } : null;
@@ -303,7 +304,7 @@ export function V2Shell({ shown, story, onStory, armyAsk = null, onArmyAsk, onHa
   const tileOf = (at: Point) => nearestTile(at.wx, at.wz);
   /** A finger on one of these: on its picture, or (a thing of one tile) within reach of it. */
   const onAny = (list: readonly SceneItem[], at: Point): boolean =>
-    pickItem(list, at.wx, at.wz, maskAt, sightOf(at)) !== null || list.some((i) => Math.hypot(at.wx - i.wx, at.wz - i.wz) < Math.max(1.1, i.size * 0.55));
+    pickItem(list, at.wx, at.wz, maskAt, sightOf(at)) !== null || list.some((i) => Math.hypot(at.wx - i.wx, at.wz - i.wz) < Math.max(1.1, i.span * 0.55));
   const chosen = selected ? [selected, ...rowItems].filter((i) => i.kind !== 'OBSTACLE') : [];
   const placeWalls = (tiles: readonly { x: number; y: number }[]) => {
     if (tiles.length === 0) return;
@@ -376,7 +377,8 @@ export function V2Shell({ shown, story, onStory, armyAsk = null, onArmyAsk, onHa
     drag: (at) => {
       const tile = tileOf(at);
       if (placing) {
-        const next = clampOrigin(tile.tx - taken.current.dx, tile.ty - taken.current.dy, footprintOf(placing.type));
+        const { w, h } = spanOf(placing.type, placing.turned);
+        const next = clampOrigin(tile.tx - taken.current.dx, tile.ty - taken.current.dy, w, h);
         if (next.x !== placing.x || next.y !== placing.y) { haptic('tap'); playSound('tick'); setPlacing({ ...placing, ...next }); }
         return;
       }
@@ -431,12 +433,22 @@ export function V2Shell({ shown, story, onStory, armyAsk = null, onArmyAsk, onHa
     if (!spot) { onRefused({ code: 'BAD_PLACE' }); return; }
     setSelection(null);
     setPlacing({ type, ...spot });
-    setFocus({ x: spot.x + footprintOf(type) / 2 - GRID.size / 2, z: spot.y + footprintOf(type) / 2 - GRID.size / 2 });
+    setFocus({ x: spot.x + spanOf(type).w / 2 - GRID.size / 2, z: spot.y + spanOf(type).h / 2 - GRID.size / 2 });
+  };
+  /** Turn the new rectangle a quarter about its middle, kept inside the land. */
+  const turnPlacing = () => {
+    if (!placing) return;
+    const was = spanOf(placing.type, placing.turned), next = spanOf(placing.type, !placing.turned);
+    const at = clampOrigin(placing.x + Math.trunc((was.w - next.w) / 2), placing.y + Math.trunc((was.h - next.h) / 2), next.w, next.h);
+    playSound('tick');
+    haptic('tap');
+    setPlacing({ ...placing, ...at, turned: !placing.turned });
   };
   const confirm = () => {
     if (!placing) return;
-    if (!fitsAt(field, placing.type, placing.x, placing.y)) { onRefused({ code: 'BAD_PLACE' }); return; }
+    if (!fitsAt(field, placing.type, placing.x, placing.y, undefined, placing.turned)) { onRefused({ code: 'BAD_PLACE' }); return; }
     const cmd: BaseCommand = placing.type === 'BUILDER_DOCK' ? { kind: 'BUY_DOCK', x: placing.x, y: placing.y }
+      : placing.turned ? { kind: 'PLACE', type: placing.type, x: placing.x, y: placing.y, turned: true }
       : { kind: 'PLACE', type: placing.type, x: placing.x, y: placing.y };
     if (!send(cmd)) return;
     playSound('weld');
@@ -469,6 +481,12 @@ export function V2Shell({ shown, story, onStory, armyAsk = null, onArmyAsk, onHa
       }
       case 'row': chooseRow(); break;
       case 'gate': if (send({ kind: 'GATE', id: card.id, on: !(card.gate?.on ?? false) })) playSound('weld'); break;
+      case 'turn': {
+        const cmd = carryCommand(field, turnCarry(field, beginCarry([card.id], { tx: 0, ty: 0 })));
+        if (!cmd) { onRefused({ code: 'BAD_PLACE' }); break; }
+        if (send(cmd)) { playSound('place'); haptic('commit'); }
+        break;
+      }
       case 'collect': {
         const made = card.collect;
         if (!made || !send({ kind: 'COLLECT', id: card.id })) break;
@@ -539,7 +557,8 @@ export function V2Shell({ shown, story, onStory, armyAsk = null, onArmyAsk, onHa
         flagged={trouble ? items.filter((i) => trouble.has(i.id) && !carriedIds.has(i.id)) : []} ghost={ghost} grid={ghost !== null || draft !== null || wallDrag !== null} hands={hands} turned={setTurnedAway} home={homeView}>
         {parked.length > 0 && <Suspense fallback={null}><ParkedFleet parked={parked} /></Suspense>}
         <Suspense fallback={null}><PadRocket pad={pad} home={home} /></Suspense>
-        {placing && held[0] && <PlaceMarks item={held[0]} fits={ghost?.fits ?? false} onConfirm={confirm} onCancel={() => { setPlacing(null); }} />}
+        {placing && held[0] && <PlaceMarks item={held[0]} fits={ghost?.fits ?? false} onConfirm={confirm} onCancel={() => { setPlacing(null); }}
+          {...(canTurn(placing.type) ? { onTurn: turnPlacing } : {})} />}
         {/* The chosen building's name and level stand over it, CoC's way (owner 2026-12-09 S1); a wall line keeps its row title. */}
         {selected && card && !card.row && !carry && !wallDrag && <NameTagMark item={selected} name={t(`base2.items.${itemKey(selected.type)}`)} tag={nameTagOf(selected, settled, now)} />}
         {!ghost && !draft && <Suspense fallback={null}><MachineLayer raised={raised} cleared={cleared} machines={machines} marks={marks} items={items} now={now} onCollect={collect} chosen={selected?.id} /></Suspense>}

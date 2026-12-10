@@ -1,4 +1,4 @@
-import { buyDock, clearObstacle, econWithTech, moveItem, moveMany, placeNew, type BaseDoc } from './doc.js';
+import { buyDock, clearObstacle, econWithTech, moveItem, moveMany, placeNew, type BaseDoc, type Move } from './doc.js';
 import { gateLimit, type BaseItemType, type LayoutError } from './grid.js';
 import { cancelTraining, finishResearchNow, rebuildShips, startRepair, startResearch, startTechResearch, trainShips } from './army.js';
 import { cancelCapsule, makeCapsule, type CapsuleType } from './capsules.js';
@@ -14,10 +14,11 @@ import type { TechId } from './tech.js';
  * be settled to `now`. A refusal carries the code (and params) the server sends.
  */
 export type BaseCommand =
-  | { kind: 'PLACE'; type: BaseItemType; x: number; y: number }
-  | { kind: 'MOVE'; id: string; x: number; y: number }
+  /** `turned`: a rectangular building turned a quarter (`spanOf`); a square one ignores it. */
+  | { kind: 'PLACE'; type: BaseItemType; x: number; y: number; turned?: boolean }
+  | { kind: 'MOVE'; id: string; x: number; y: number; turned?: boolean }
   /** Many moves checked together (the layout editor), so two things can trade places. */
-  | { kind: 'LAYOUT'; moves: readonly { id: string; x: number; y: number }[] }
+  | { kind: 'LAYOUT'; moves: readonly Move[] }
   | { kind: 'UPGRADE'; id: string; pay?: StoredResource }
   /** A row of walls raised at once, all or none (walls take no time; CoC's "select row"). */
   | { kind: 'UPGRADE_ROW'; ids: readonly string[]; pay?: StoredResource }
@@ -53,12 +54,12 @@ const withEcon = (doc: BaseDoc, econ: BaseDoc['econ']): BaseDoc => ({ ...doc, ec
 export function applyCommand(doc: BaseDoc, cmd: BaseCommand, now: number): CommandResult {
   switch (cmd.kind) {
     case 'PLACE': {
-      const r = placeNew(doc, cmd.type, cmd.x, cmd.y, now);
+      const r = placeNew(doc, cmd.type, cmd.x, cmd.y, now, cmd.turned);
       if (r.ok) return { ok: true, doc: r.doc };
       return r.code === 'BAD_PLACE' ? { ok: false, code: r.code, params: firstError(r.errors) } : { ok: false, code: r.code };
     }
     case 'MOVE': {
-      const r = moveItem(doc, cmd.id, cmd.x, cmd.y);
+      const r = moveItem(doc, cmd.id, cmd.x, cmd.y, cmd.turned);
       if (r.ok) return r;
       return r.code === 'BAD_PLACE' ? { ok: false, code: r.code, params: firstError(r.errors) } : r;
     }

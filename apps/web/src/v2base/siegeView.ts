@@ -28,7 +28,7 @@ export function fieldItems(layout: readonly LayoutItem[], siege: SiegeState | nu
     if (item.kind !== 'BUILDING') return [item];
     const b = byId.get(item.id);
     if (!b) return [item];
-    if (!b.alive) return [{ ...item, ruin: true, node: RUBBLE, yaw: 0, scale: item.size / 2 }];
+    if (!b.alive) return [{ ...item, ruin: true, node: RUBBLE, yaw: 0, scale: item.span / 2 }];
     return b.revealed ? [item] : [];
   });
 }
@@ -100,7 +100,7 @@ export class SiegeWatcher {
       const at = { id: b.id, by: b.type, x0: b.cx, y0: b.cy, x1: b.cx, y1: b.cy };
       if (b.alive && b.hp < (this.hp[b.idx] ?? b.hp)) out.push({ kind: 'HIT', ...at });
       this.hp[b.idx] = b.hp;
-      if ((this.alive[b.idx] ?? true) && !b.alive) out.push({ kind: 'FALL', size: b.size, ...at });
+      if ((this.alive[b.idx] ?? true) && !b.alive) out.push({ kind: 'FALL', size: Math.max(b.w, b.h), ...at });
       this.alive[b.idx] = b.alive;
     }
     const walls = this.walls ??= Uint8Array.from(s.walls, (hp) => (hp > 0 ? 1 : 0));
@@ -115,9 +115,9 @@ export class SiegeWatcher {
 }
 
 /** Where on a building's body a ship strikes: each in its own place, spread by the golden angle. */
-export function strikeSpot(b: { cx: number; cy: number; size: number }, idx: number): { x1: number; y1: number } {
+export function strikeSpot(b: { cx: number; cy: number; w: number; h: number }, idx: number): { x1: number; y1: number } {
   const turn = idx * 2.399963;
-  const out = b.size * 0.34 * Math.sqrt(((idx * 0.618034) % 1) * 0.85 + 0.15);
+  const out = Math.min(b.w, b.h) * 0.34 * Math.sqrt(((idx * 0.618034) % 1) * 0.85 + 0.15);
   return { x1: b.cx + Math.cos(turn) * out, y1: b.cy + Math.sin(turn) * out };
 }
 
@@ -141,7 +141,7 @@ export interface BuildingBar { id: string; x: number; y: number; size: number; h
 export function buildingBars(s: SiegeState): BuildingBar[] {
   return s.buildings.filter((b) => b.alive && b.revealed && b.hp < b.maxHp).map((b) => {
     const health = b.maxHp > 0 ? b.hp / b.maxHp : 0;
-    return { id: b.id, x: b.cx, y: b.cy, size: b.size, health, smoking: health <= 0.5, burning: health <= 0.25 };
+    return { id: b.id, x: b.cx, y: b.cy, size: Math.max(b.w, b.h), health, smoking: health <= 0.5, burning: health <= 0.25 };
   });
 }
 

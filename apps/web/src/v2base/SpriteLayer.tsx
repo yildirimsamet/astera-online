@@ -252,7 +252,7 @@ function Shades({ items, lifted }: { items: readonly SceneItem[]; lifted: boolea
     g.setIndex(plane.index);
     g.setAttribute('position', plane.getAttribute('position'));
     const at = new THREE.InstancedBufferAttribute(new Float32Array(list.length * 3), 3);
-    list.forEach((i, k) => { at.setXYZ(k, i.wx, i.wz, i.size * (i.kind === 'OBSTACLE' ? 0.7 : 0.96) + (lifted ? 0.3 : 0)); });
+    list.forEach((i, k) => { at.setXYZ(k, i.wx, i.wz, i.span * (i.kind === 'OBSTACLE' ? 0.7 : 0.96) + (lifted ? 0.3 : 0)); });
     g.setAttribute('aAt', at);
     g.instanceCount = list.length;
     return g;

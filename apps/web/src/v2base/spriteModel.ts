@@ -57,9 +57,9 @@ export function lookOf(item: SceneItem, live: Live = {}): Look | null {
     return sheet && { sheet: 'OBSTACLES', frame: Object.hasOwn(sheet.frames, item.type) ? item.type : 'DEBRIS', flip: false, scale: 1 };
   }
   if (isBaseItemType(item.type) && isTrap(item.type)) {
-    return sheetOf('TRAPS') && { sheet: 'TRAPS', frame: item.ruin ? 'SPENT' : item.type, flip: false, scale: item.size };
+    return sheetOf('TRAPS') && { sheet: 'TRAPS', frame: item.ruin ? 'SPENT' : item.type, flip: false, scale: item.span };
   }
-  if (live.site && sheetOf('SITE')) return { sheet: 'SITE', frame: live.site, flip: false, scale: item.size / SITE_SIZE };
+  if (live.site && sheetOf('SITE')) return { sheet: 'SITE', frame: live.site, flip: false, scale: item.span / SITE_SIZE };
   const sheetName = SPRITE_ALIAS[item.type] ?? item.type;
   const sheet = sheetOf(sheetName);
   if (!sheet) return null;
@@ -113,7 +113,7 @@ export function roofOf(item: SceneItem, live: Live = {}): number {
   const look = lookOf(item, live);
   const top = look && sheetOf(look.sheet)?.frames[look.frame]?.[2];
   // A unit of height is √(2/3) of a unit on the screen.
-  return look && top !== undefined && top !== null ? (top * UNIT * look.scale) / Math.sqrt(2 / 3) : item.size * 0.9 + 0.4;
+  return look && top !== undefined && top !== null ? (top * UNIT * look.scale) / Math.sqrt(2 / 3) : item.span * 0.9 + 0.4;
 }
 
 /** Where each chimney ends in the paintings, pixels right of and above the ground centre (read off the sheets). */
@@ -142,10 +142,9 @@ export type MaskOf = (sheet: string, frame: string, x: number, y: number) => num
  * box: its footprint, as high as it stands.
  */
 function sightHits(item: SceneItem, top: number, wx: number, wz: number, back: Back): boolean {
-  const half = item.size / 2 - 0.1;
   let from = 0;
   let to = top / Math.max(1e-6, back.y);
-  for (const [p, d, c] of [[wx, back.x, item.wx], [wz, back.z, item.wz]] as const) {
+  for (const [p, d, c, half] of [[wx, back.x, item.wx, item.w / 2 - 0.1], [wz, back.z, item.wz, item.h / 2 - 0.1]] as const) {
     if (Math.abs(d) < 1e-9) {
       if (Math.abs(p - c) > half) return false;
       continue;

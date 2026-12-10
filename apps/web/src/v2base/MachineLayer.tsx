@@ -216,13 +216,13 @@ function Done({ item, since }: { item: SceneItem; since: number }) {
     sparks.current.forEach((s, i) => {
       s.visible = age < 0.45;
       // In front of the roof (towards the camera, +x +z), so the building does not hide its own sparks.
-      const front = item.size * 0.3;
-      s.position.set(front + (i - 1) * item.size * 0.22, roof * (0.7 + i * 0.1), front - (i - 1) * item.size * 0.22);
+      const front = Math.min(item.w, item.h) * 0.3;
+      s.position.set(front + (i - 1) * item.span * 0.22, roof * (0.7 + i * 0.1), front - (i - 1) * item.span * 0.22);
     });
   });
   return (
     <>
-      <Dust wx={item.wx} wz={item.wz} size={item.size} since={since} />
+      <Dust wx={item.wx} wz={item.wz} size={item.span} since={since} />
       <group position={[item.wx, 0, item.wz]}>
         {[0, 1, 2].map((i) => (
           <sprite key={String(i)} ref={(s) => { if (s) sparks.current[i] = s; }} scale={1.6} renderOrder={5} raycast={() => undefined}>

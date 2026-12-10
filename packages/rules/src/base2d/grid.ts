@@ -3,7 +3,7 @@ import { ASTERA_BUILDINGS, DEUTERIUM_DRILL_FROM_KM, DEUTERIUM_STORAGE_FROM_KM, i
 
 /**
  * THE BASE FIELD (v2 plan §3.1). 42×42 whole tiles: a 36×36 build area on tiles 3..38 inside a
- * 3-tile deploy strip. An item's (x, y) is its top-left tile; it covers [x, x+size) on each axis.
+ * 3-tile deploy strip. An item's (x, y) is its top-left tile; it covers [x, x+w) × [y, y+h) (`spanOf`).
  */
 export const GRID = { size: 42, strip: 3, buildMin: 3, buildMax: 38 } as const;
 
@@ -13,7 +13,8 @@ export type BaseBuildingType = CocBuildingId | AsteraBuildingId;
 export type BaseItemType = BaseBuildingType | CocTrapId;
 
 export type PlacedItem =
-  | { id: string; kind: 'BUILDING'; type: BaseBuildingType; x: number; y: number }
+  /** `turned`: a rectangular building turned a quarter (`spanOf`); absent on a square one and on older records. */
+  | { id: string; kind: 'BUILDING'; type: BaseBuildingType; x: number; y: number; turned?: true }
   | { id: string; kind: 'WALL'; type: 'ENERGY_WALL'; x: number; y: number; gate?: true }
   | { id: string; kind: 'TRAP'; type: CocTrapId; x: number; y: number }
   /** A space-debris obstacle (CoC obstacle): blocks building, never the attacker. */
@@ -31,13 +32,34 @@ export const isTrap = (type: BaseItemType): type is CocTrapId => Object.hasOwn(C
 export const isBaseItemType = (v: string): v is BaseItemType =>
   isAsteraBuilding(v) || Object.hasOwn(COC_BUILDINGS, v) || Object.hasOwn(COC_TRAPS, v);
 
-export function footprintOf(type: BaseItemType): number {
+/** A thing's tiles on the ground: `w` along x (east), `h` along y (south). */
+export interface Span { w: number; h: number }
+
+/**
+ * RECTANGULAR BUILDINGS (owner 2026-12-11: "Dikdörtgen yerleşim … istiyorum"; "Fleet hangar … dikdörtgen kalabilir.
+ * Pist gibi"), unturned: the long side runs along x. Everything else is its square CoC/plan `footprint`.
+ */
+const SHAPES: Partial<Readonly<Record<BaseItemType, Span>>> = { FLEET_HANGAR: { w: 4, h: 3 } };
+
+function footprintOf(type: BaseItemType): number {
   if (isTrap(type)) return COC_TRAPS[type].footprint;
   if (isAsteraBuilding(type)) return ASTERA_BUILDINGS[type].footprint;
   return COC_BUILDINGS[type].footprint;
 }
 
-const sizeOf = (item: PlacedItem): number => item.kind === 'OBSTACLE' ? item.size : footprintOf(item.type);
+/** Whether a type is a rectangle, so it can be turned a quarter. */
+export const canTurn = (type: BaseItemType): boolean => SHAPES[type] !== undefined;
+
+/** The tiles a type covers, turned a quarter (`w` and `h` swapped) when `turned`. */
+export function spanOf(type: BaseItemType, turned = false): Span {
+  const shape = SHAPES[type];
+  if (!shape) { const f = footprintOf(type); return { w: f, h: f }; }
+  return turned ? { w: shape.h, h: shape.w } : shape;
+}
+
+/** The tiles a placed thing covers. */
+export const spanAt = (item: PlacedItem): Span =>
+  item.kind === 'OBSTACLE' ? { w: item.size, h: item.size } : spanOf(item.type, item.kind === 'BUILDING' && item.turned === true);
 
 /**
  * WALL PIECES PER COMMAND CENTER LEVEL (owner 2026-12-04, L9): a quarter to a half more than CoC's Town Hall of
@@ -72,12 +94,12 @@ export function validateLayout(items: readonly PlacedItem[], km: number): { ok: 
   const used = new Map<string, number>();
   if (!items.some((item) => item.kind === 'BUILDING' && item.type === 'COMMAND_CENTER')) errors.push({ code: 'NO_COMMAND_CENTER' });
   for (const item of items) {
-    const size = sizeOf(item);
-    const inside = Number.isInteger(item.x) && Number.isInteger(item.y) && Number.isInteger(size) && size > 0
-      && item.x >= GRID.buildMin && item.y >= GRID.buildMin && item.x + size - 1 <= GRID.buildMax && item.y + size - 1 <= GRID.buildMax;
+    const { w, h } = spanAt(item);
+    const inside = Number.isInteger(item.x) && Number.isInteger(item.y) && Number.isInteger(w) && Number.isInteger(h) && w > 0 && h > 0
+      && item.x >= GRID.buildMin && item.y >= GRID.buildMin && item.x + w - 1 <= GRID.buildMax && item.y + h - 1 <= GRID.buildMax;
     if (!inside) { errors.push({ code: 'OUT_OF_BOUNDS', id: item.id }); continue; }
     let hit: string | undefined;
-    for (let y = item.y; y < item.y + size; y++) for (let x = item.x; x < item.x + size; x++) {
+    for (let y = item.y; y < item.y + h; y++) for (let x = item.x; x < item.x + w; x++) {
       const key = y * GRID.size + x;
       hit ??= owner.get(key);
       if (!owner.has(key)) owner.set(key, item.id);
@@ -101,9 +123,9 @@ export function deployMask(items: readonly PlacedItem[]): Uint8Array {
   const mask = new Uint8Array(GRID.size * GRID.size);
   for (const item of items) {
     if (item.kind !== 'BUILDING' && item.kind !== 'WALL') continue;
-    const size = footprintOf(item.type);
-    for (let y = Math.max(0, item.y - 1); y <= Math.min(GRID.size - 1, item.y + size); y++) {
-      for (let x = Math.max(0, item.x - 1); x <= Math.min(GRID.size - 1, item.x + size); x++) mask[y * GRID.size + x] = 1;
+    const { w, h } = spanAt(item);
+    for (let y = Math.max(0, item.y - 1); y <= Math.min(GRID.size - 1, item.y + h); y++) {
+      for (let x = Math.max(0, item.x - 1); x <= Math.min(GRID.size - 1, item.x + w); x++) mask[y * GRID.size + x] = 1;
     }
   }
   return mask;
@@ -123,16 +145,16 @@ export function canLeave(layout: readonly PlacedItem[], hangarId: string): boole
   const blocked = new Uint8Array(n * n);
   for (const item of layout) {
     if (item.kind === 'BUILDING' && item.id !== hangarId) {
-      const s = footprintOf(item.type);
-      for (let y = item.y; y < item.y + s; y++) for (let x = item.x; x < item.x + s; x++) blocked[y * n + x] = 1;
+      const { w, h } = spanAt(item);
+      for (let y = item.y; y < item.y + h; y++) for (let x = item.x; x < item.x + w; x++) blocked[y * n + x] = 1;
     } else if (item.kind === 'WALL' && !item.gate) {
       blocked[item.y * n + item.x] = 1;
     }
   }
   const seen = new Uint8Array(n * n);
   const queue: number[] = [];
-  const hs = footprintOf(hangar.type);
-  for (let y = hangar.y; y < hangar.y + hs; y++) for (let x = hangar.x; x < hangar.x + hs; x++) {
+  const hs = spanAt(hangar);
+  for (let y = hangar.y; y < hangar.y + hs.h; y++) for (let x = hangar.x; x < hangar.x + hs.w; x++) {
     const i = y * n + x;
     seen[i] = 1;
     queue.push(i);

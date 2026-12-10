@@ -39,6 +39,25 @@ describe('base2d commands', () => {
     expect(got.ok && got.doc.econ.resources.ALLOY).toBeGreaterThan(later.econ.resources.ALLOY);
   });
 
+  // Owner 2026-12-11, "Dikdörtgen yerleşim … istiyorum": a rectangle is put up, moved and laid out turned or not.
+  it('places, moves and lays out a rectangle turned a quarter; a square one never keeps a turn', () => {
+    const put = applyCommand(rich(), { kind: 'PLACE', type: 'FLEET_HANGAR', x: 9, y: 4, turned: true }, T0);
+    if (!put.ok) throw new Error(put.code);
+    const id = put.doc.econ.buildings.find((b) => b.type === 'FLEET_HANGAR')?.id ?? '';
+    expect(put.doc.placed[id]).toEqual({ x: 9, y: 4, turned: true });
+    expect(layoutOf(put.doc).find((i) => i.id === id)).toMatchObject({ kind: 'BUILDING', x: 9, y: 4, turned: true });
+    const back = applyCommand(put.doc, { kind: 'MOVE', id, x: 9, y: 4 }, T0);
+    expect(back.ok && back.doc.placed[id]).toEqual({ x: 9, y: 4 });
+    expect(back.ok && layoutOf(back.doc).find((i) => i.id === id)).not.toHaveProperty('turned');
+    const laid = applyCommand(back.ok ? back.doc : put.doc, { kind: 'LAYOUT', moves: [{ id, x: 9, y: 4, turned: true }] }, T0);
+    expect(laid.ok && laid.doc.placed[id]).toEqual({ x: 9, y: 4, turned: true });
+    expect(applyCommand(put.doc, { kind: 'MOVE', id, x: 9, y: 35 }, T0).ok).toBe(true);
+    expect(applyCommand(put.doc, { kind: 'MOVE', id, x: 9, y: 36, turned: true }, T0))
+      .toMatchObject({ ok: false, code: 'BAD_PLACE', params: { reason: 'OUT_OF_BOUNDS' } });
+    const square = applyCommand(base(), { kind: 'MOVE', id: 'ref1', x: 9, y: 4, turned: true }, T0);
+    expect(square.ok && square.doc.placed.ref1).toEqual({ x: 9, y: 4 });
+  });
+
   it('refuses with the rules codes: a busy builder, a missing item, too few gems', () => {
     const up = applyCommand(rich(), { kind: 'UPGRADE', id: 'cc' }, T0);
     if (!up.ok) throw new Error(up.code);

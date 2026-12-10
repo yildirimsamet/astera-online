@@ -130,7 +130,7 @@ function solidOf(siege: SiegeState, side: BaseSide): (x: number, y: number, room
   const solid = new Uint8Array(size * size);
   for (const b of siege.buildings) {
     if (!b.alive) continue;
-    for (let y = b.y; y < b.y + b.size; y++) for (let x = b.x; x < b.x + b.size; x++) solid[y * size + x] = 1;
+    for (let y = b.y; y < b.y + b.h; y++) for (let x = b.x; x < b.x + b.w; x++) solid[y * size + x] = 1;
   }
   for (let i = 0; i < siege.walls.length; i++) if (siege.walls[i]! > 0) solid[i] = 1;
   // Does the ship's round room (centre turned to its side) touch a solid tile?
@@ -178,8 +178,10 @@ export function validatePlan(plan: BattlePlan, fleet: readonly FleetShip[]): Pla
  * v3.4: a formation's front stands 6 tiles behind its strip's front edge (owner 2026-12-09: not up at the edge).
  * v3.5: a Repair ship keeps its ward until it is whole, lost, out of reach or another is a quarter lower (owner 2026-12-09).
  * v3.6: foes keep a tile between hulls, not 1.2, so lines shove each other a fifth less (owner 2026-12-09 M6).
+ * v3.7: rectangular buildings (owner 2026-12-11): the Fleet Hangar stands on 4 × 3 tiles, turned or not; a Guardian
+ *       flies back only to the edge of its slack, so a neighbour's push no longer makes it shake.
  */
-export const BATTLE_ENGINE = 'v3.6';
+export const BATTLE_ENGINE = 'v3.7';
 
 export interface BattleInput {
   layout: readonly SiegeLayoutItem[]; seed: number; fleet: readonly FleetShip[]; plan: BattlePlan;

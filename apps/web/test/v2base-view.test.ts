@@ -21,7 +21,7 @@ describe('v2 base view', () => {
   it('turns the starter base into items wearing their kit nodes, centred on their tiles', () => {
     const items = sceneItems(layoutOf(starterBase(0)));
     const cc = items.find((i) => i.id === 'cc');
-    expect(cc).toMatchObject({ node: 'COMMAND_CENTER', wx: 0, wz: 0, size: 4, level: 1, yaw: 0 });
+    expect(cc).toMatchObject({ node: 'COMMAND_CENTER', wx: 0, wz: 0, w: 4, h: 4, level: 1, yaw: 0 });
     const debris = items.filter((i) => i.kind === 'OBSTACLE');
     expect(debris.length).toBe(8);
     for (const d of debris) expect(d.node).toMatch(/^OB_/);
@@ -61,6 +61,24 @@ describe('v2 base view', () => {
     expect(itemAt(items, 22, 22)?.id).toBe('cc');
     expect(itemAt(items, 23, 23)?.id).toBe('cs2');
     expect(itemAt(items, 1, 1)).toBeNull();
+  });
+});
+
+// Owner 2026-12-11, "Dikdörtgen yerleşim … istiyorum": a rectangle covers its own sides, turned or not.
+describe('v2 rectangular buildings in the scene', () => {
+  const hangar = (turned: boolean): LayoutItem => ({ id: 'fh', kind: 'BUILDING', type: 'FLEET_HANGAR', x: 10, y: 20, level: 1, ...(turned ? { turned: true as const } : {}) });
+
+  it('stands a 4 × 3 hangar long along x, and turned a quarter long along z, centred on its own tiles', () => {
+    const [flat] = sceneItems([hangar(false)]);
+    expect(flat).toMatchObject({ w: 4, h: 3, span: 4, yaw: 0, ...tileCentre(10, 20, 4, 3) });
+    const [turned] = sceneItems([hangar(true)]);
+    expect(turned).toMatchObject({ w: 3, h: 4, span: 4, yaw: Math.PI / 2, ...tileCentre(10, 20, 3, 4) });
+  });
+
+  it('finds a turned hangar by its own tiles only', () => {
+    const items = sceneItems([hangar(true)]);
+    expect(itemAt(items, 12, 23)?.id).toBe('fh');
+    expect(itemAt(items, 13, 20)).toBeNull();
   });
 });
 

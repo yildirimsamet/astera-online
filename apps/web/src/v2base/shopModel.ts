@@ -1,5 +1,5 @@
 import {
-  GRID, buildSeconds, commandCenterLevel, footprintOf, isTrap, layoutOf, levelsOf, limitAt, nextDockPrice, validateLayout,
+  GRID, buildSeconds, canTurn, commandCenterLevel, isTrap, layoutOf, levelsOf, limitAt, nextDockPrice, spanOf, validateLayout,
   type BaseDoc, type BaseItemType, type PlacedItem,
 } from '@astera/rules/base2d';
 import { itemArt } from './art.js';
@@ -57,45 +57,45 @@ export function shopNews(doc: BaseDoc): number {
   }, 0);
 }
 
-export function placedOf(id: string, type: BaseItemType, x: number, y: number): PlacedItem {
+/** The thing at (x, y); a rectangle turned a quarter when `turned` (a square one ignores it). */
+export function placedOf(id: string, type: BaseItemType, x: number, y: number, turned = false): PlacedItem {
   if (isTrap(type)) return { id, kind: 'TRAP', type, x, y };
   if (type === 'ENERGY_WALL') return { id, kind: 'WALL', type, x, y };
-  return { id, kind: 'BUILDING', type, x, y };
+  return turned && canTurn(type) ? { id, kind: 'BUILDING', type, x, y, turned: true } : { id, kind: 'BUILDING', type, x, y };
 }
 
 /** The thing as the scene draws it, at (x, y). */
-export function ghostItem(type: BaseItemType, level: number, x: number, y: number): SceneItem | null {
-  return sceneItems([{ ...placedOf('__ghost', type, x, y), level }])[0] ?? null;
+export function ghostItem(type: BaseItemType, level: number, x: number, y: number, turned = false): SceneItem | null {
+  return sceneItems([{ ...placedOf('__ghost', type, x, y, turned), level }])[0] ?? null;
 }
 
 /**
  * Whether `type` fits with its top-left at (x, y) by the server's layout rule (bounds, overlap,
  * counts). `moving` names a thing being moved, which leaves its old place.
  */
-export function fitsAt(doc: BaseDoc, type: BaseItemType, x: number, y: number, moving?: string): boolean {
+export function fitsAt(doc: BaseDoc, type: BaseItemType, x: number, y: number, moving?: string, turned = false): boolean {
   const others = layoutOf(doc).filter((item) => item.id !== moving);
-  return validateLayout([...others, placedOf(moving ?? '__ghost', type, x, y)], commandCenterLevel(doc.econ)).ok;
+  return validateLayout([...others, placedOf(moving ?? '__ghost', type, x, y, turned)], commandCenterLevel(doc.econ)).ok;
 }
 
 /** The legal spot nearest the field's centre for a new `type`, or null when none is left. */
-export function freeSpot(doc: BaseDoc, type: BaseItemType): { x: number; y: number } | null {
-  const size = footprintOf(type);
-  const centre = GRID.size / 2 - size / 2;
+export function freeSpot(doc: BaseDoc, type: BaseItemType, turned = false): { x: number; y: number } | null {
+  const { w, h } = spanOf(type, turned);
   let best: { x: number; y: number; d: number } | null = null;
-  for (let y = GRID.buildMin; y + size - 1 <= GRID.buildMax; y++) {
-    for (let x = GRID.buildMin; x + size - 1 <= GRID.buildMax; x++) {
-      const d = (x - centre) ** 2 + (y - centre) ** 2;
+  for (let y = GRID.buildMin; y + h - 1 <= GRID.buildMax; y++) {
+    for (let x = GRID.buildMin; x + w - 1 <= GRID.buildMax; x++) {
+      const d = (x - (GRID.size / 2 - w / 2)) ** 2 + (y - (GRID.size / 2 - h / 2)) ** 2;
       if (best && d >= best.d) continue;
-      if (fitsAt(doc, type, x, y)) best = { x, y, d };
+      if (fitsAt(doc, type, x, y, undefined, turned)) best = { x, y, d };
     }
   }
   return best && { x: best.x, y: best.y };
 }
 
-/** A `size` footprint's top-left kept inside the build area. */
-export function clampOrigin(x: number, y: number, size: number): { x: number; y: number } {
-  const clamp = (v: number) => Math.min(GRID.buildMax - size + 1, Math.max(GRID.buildMin, v));
-  return { x: clamp(x), y: clamp(y) };
+/** A `w` × `h` footprint's top-left kept inside the build area. */
+export function clampOrigin(x: number, y: number, w: number, h = w): { x: number; y: number } {
+  const clamp = (v: number, n: number) => Math.min(GRID.buildMax - n + 1, Math.max(GRID.buildMin, v));
+  return { x: clamp(x, w), y: clamp(y, h) };
 }
 
 /**

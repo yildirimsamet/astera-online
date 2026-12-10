@@ -62,7 +62,12 @@ function km5Battle(s: LiveRaid): void {
 
 function SceneLab() {
   const [sample, setSample] = useState<'starter' | 'km5'>(new URLSearchParams(window.location.search).get('base') === 'km5' ? 'km5' : 'starter');
-  const items = useMemo(() => sceneItems(sample === 'km5' ? sampleKm5Base() : layoutOf(starterBase(0))).map((i) => (i.id === 'fh1' ? { ...i, type: 'LAUNCH_PAD' as const } : i)), [sample]);
+  // `turn=1`: the Fleet Hangars stand turned a quarter (rectangular buildings, owner 2026-12-11).
+  const turn = new URLSearchParams(window.location.search).get('turn') === '1';
+  const items = useMemo(() => {
+    const layout = (sample === 'km5' ? sampleKm5Base() : layoutOf(starterBase(0))).map((i) => (turn && i.kind === 'BUILDING' && i.type === 'FLEET_HANGAR' ? { ...i, turned: true as const } : i));
+    return sceneItems(layout).map((i) => (i.id === 'fh1' ? { ...i, type: 'LAUNCH_PAD' as const } : i));
+  }, [sample, turn]);
   const params = new URLSearchParams(window.location.search);
   const rocket = params.get('rocket');
   const arrive = params.get('fleet') === 'arrive';
@@ -72,7 +77,7 @@ function SceneLab() {
   const pad = items.find((i) => i.type === 'LAUNCH_PAD') ?? null;
   const hangar = items.find((i) => i.id === 'cc');
   const parked: Parked[] = !arrive || !later || !hangar ? [] : ([[0.3, 0.3], [0.7, 0.7], [0.7, 0.3], [0.3, 0.7], [0.5, 0.5], [0.15, 0.85]] as const).map(([a, b], n) => (
-    { ship: 'SWARM', hangar: hangar.id, wx: hangar.wx + (a - 0.5) * hangar.size, wz: hangar.wz + (b - 0.5) * hangar.size, key: `${hangar.id}:${String(n)}` }));
+    { ship: 'SWARM', hangar: hangar.id, wx: hangar.wx + (a - 0.5) * hangar.w, wz: hangar.wz + (b - 0.5) * hangar.h, key: `${hangar.id}:${String(n)}` }));
   const [picked, setPicked] = useState<string>('');
   return (
     <div style={{ position: 'fixed', inset: 0 }}>
