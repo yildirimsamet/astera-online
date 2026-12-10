@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import importlib
 import json
+import math
 import os
 import shutil
 import sys
@@ -22,7 +23,7 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-from astera_pipe import finish, qc, stage  # noqa: E402
+from astera_pipe import finish, qc, reference, stage  # noqa: E402
 from astera_pipe.export import export_glb  # noqa: E402
 from astera_pipe.parts import Kit  # noqa: E402
 
@@ -88,12 +89,18 @@ def build(building: str, render: bool, force: bool) -> list[str]:
     if render:
         shots = stage.render_all(kit, os.path.join(folder, "review"), spec["tiles"])
         _sheet(shots, os.path.join(folder, f"{building}-sheet.png"))
+        seen = reference.match(kit, spec["tiles"], os.path.join(folder, "review"))
+        if seen is not None:
+            report["picture"] = round(seen.iou, 3)
+            report["picture_camera"] = {"yaw": round(math.degrees(seen.fit.yaw), 1),
+                                        "elev": round(math.degrees(seen.fit.elev), 1)}
     if not fails or force:
         export_glb(kit, os.path.join(folder, f"{building}.glb"))
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(folder, f"{building}.blend"), compress=True)
     with open(os.path.join(folder, f"{building}.qc.json"), "w") as f:
         json.dump(report, f, indent=1)
-    keys = ("tris", "draws_final", "half", "still", "top", "luminance", "glow", "identity")
+    keys = [k for k in ("tris", "draws_final", "half", "still", "top", "luminance", "glow", "identity", "picture")
+            if k in report]
     print(f"QC {building}: " + "  ".join(f"{k}={report[k]}" for k in keys) + ("  PASS" if not fails else "  FAIL " + "; ".join(fails)))
     return fails
 
