@@ -780,3 +780,10 @@ Durum:
   miyiz? Basit bir panel yapsan ve bazı şeyleri değiştirsem oynasam?" Yapılıyor: `?tune` ile açılan geliştirici paneli.
 - R6 B2j5 oyunda (bu commit): crystal_storage, deuterium_storage, research_lab, capsule_lab, weapons_workshop B2i
   yoluyla. Önce/sonra incelendi, oyunda fotoğraflandı; boyutlar ve klipler aynı. Kalan: B2j6 (4 bina, çalışıyor).
+
+### Asset pipeline 2026-12-10: ortak PBR yüzeyler + KM yeniden (not defteri)
+
+- Ortak yüzey: 11 katman (ambientCG CC0 + FreePBR), `apps/web/public/assets/v2base/surfaces/` (detail/normal webp + surfaces.json). Her köşe `_SURF` (tint×ao, katman) + `_MAT` (metal, pürüzlülük, ışık, aşınmış kenar) taşır; oyun `surfaceMaterial.ts`, Blender `shading.py` aynı toplamı yapar. Paketli köşeler (byte/short): KM 213 KB. Commit 4dde4b79, dec43a08.
+- Kamera eşleme: `astera_pipe/reference.py` resmin kaide köşelerinden ortografik kamerayı bulur, siluet örtüşmesi (IoU) + `review/<id>-match.png`. KM: 0.69 → 0.81. Commit 8f50bc71.
+- Kit: wedge, band, ribbed_dome, gate. Cam koyu pencere (emission 0.5, glow sayılmaz). KM ref-core.png'ye göre yeniden: 706ea772. **Owner onayı bekleniyor**; sonra diğer 28 bina için alt-ajan brifi.
+- Açık: kaburgalar referansta daha koyu/ince; oyun kamerası referanstan dik (kubbe baskın).
