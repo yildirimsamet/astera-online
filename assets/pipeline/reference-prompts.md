@@ -57,3 +57,41 @@ Game asset concept sheet for a premium mobile sci-fi strategy game. Three small 
 Groups with more members than one image holds: core also has the Energy Wall; defence also has Thorn Flak,
 Interception Ramp and Hidden Arc Tower; tech also has Capsule Lab and Probe Battery; army also has Repair Yard. They take
 the style of their group's image.
+
+## Modeling sheet: Command Center (owner 2026-12-10, "parlak titanyum, agresif")
+
+One building per image, for modeling (front/side/top + close-ups). Save as `~/Downloads/ref-core-sheet.png`.
+
+```
+Professional 3D modeling reference sheet for one game building: the COMMAND CENTER of a premium mobile sci-fi strategy game. It will be built in Blender as a mid-poly asset (about 10,000 triangles) and seen small on a phone screen, so big, clear, heavy forms matter more than fine detail. A practical production reference, not concept art or a poster.
+
+THE BUILDING
+- A square armoured foundation pad (4x4 tiles) with chamfered corners and small amber warning caps on its corners.
+- An octagonal armoured body ring around a large, low glass dome. The dome is wide and squat: its diameter about 60% of the pad width, its height about one third of its diameter. Flat dark blue-tinted glass panels held by 12 heavy gunmetal ribs and one horizontal ring band.
+- A command tower on the dome's crown: a compact armoured octagonal block, a sensor ring and a tall antenna mast. The antenna tip is about as high above the ground as the pad is wide.
+- One heavy gatehouse on the lower-left face: a framed, recessed, reinforced double door, cyan light strips down both sides of its frame.
+- Sloped armour wedges around the body, painted dark desaturated navy blue.
+- Compact machinery in the pad corners: cylindrical tanks, equipment boxes, vents, short pipes running into the body.
+- Everything solidly attached: armour plates have real thickness, doors fit their openings, equipment sits on mounting bases, nothing floats.
+
+MATERIALS
+- Main: bright brushed titanium / silver metal with crisp, bright bevelled edges.
+- Secondary: dark gunmetal and graphite steel.
+- Identity colour: dark desaturated navy blue, on armour panels only, about one fifth of the surface.
+- Small cyan functional lights and a few restrained amber warning lights. No other colours.
+- Aggressive, heavy, realistic military-industrial look. Not cartoon, not toy-like, no neon cyberpunk, no fantasy shapes.
+
+LAYOUT, ALL IN ONE IMAGE
+1. Main view, the largest panel: the whole building from the game camera. High isometric view: the square pad is seen as a diamond with one corner pointing straight at the viewer, the camera looking down at about 55 degrees.
+2. Orthographic front view (looking straight at the gate), side view and top view of exactly the same building, at the same scale, no perspective, aligned with thin dark guide lines.
+3. Four close-ups: where the dome's ribs meet the glass and the ring band; one armour wedge with its bevelled edges and mounting; the gate door in its frame with the light strips; a corner machine with vents and pipes.
+
+PRESENTATION
+- Plain flat light-grey background, the same grey in every panel. No ground, no scenery, no people.
+- Soft daylight from the upper left, crisp shadows, physically based materials, sharp high-resolution detail.
+- No text, labels, numbers, dimension lines, logos or watermarks.
+
+ACCURACY
+- Every view shows exactly the same building: same parts, positions and proportions. Do not redesign anything between views. The top view is a true orthographic projection of the footprint.
+- Real geometry stays simple: bevelled blocks, wedges, cylinders, rings and layered plates a 3D artist can build without guessing. Panel seams, bolts and small grilles are shallow surface detail, not geometry.
+```
