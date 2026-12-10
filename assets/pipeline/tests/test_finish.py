@@ -160,3 +160,18 @@ class FinishTest(unittest.TestCase):
         for mesh in doc["meshes"]:
             for p in mesh["primitives"]:
                 self.assertEqual(sorted(p["attributes"]), ["NORMAL", "POSITION", "TEXCOORD_0", "TEXCOORD_1", "_MAT", "_SURF"])
+
+
+class FlatBakeTest(unittest.TestCase):
+    def test_a_surfaces_own_relief_is_not_baked_twice(self):
+        # The shared surface already lays its relief (rivets, plates) by the metre; the bake holds only the shape's.
+        fresh()
+        k = Kit("crystal_storage")
+        k.box((1.6, 1.6, 0.6), at=(0, 0, 0), mat="tread")
+        with k.detail():
+            # Details, too, are baked plain (and more than one is baked at all).
+            k.box((0.2, 0.2, 0.03), at=(0.5, 0.5, 0.6), mat="tread")
+            k.box((0.2, 0.2, 0.03), at=(-0.5, 0.5, 0.6), mat="tread")
+        done = finish.finish(k, bake_px=64)
+        tilt = np.abs(texels(done.bake)[..., :2][done.laid] - 0.5).max(axis=-1)
+        self.assertLess(np.percentile(tilt, 90), 0.03)

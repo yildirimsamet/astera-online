@@ -22,6 +22,7 @@ import numpy as np
 from mathutils import Matrix, Vector
 
 from . import look, shading
+from .adopt import SOURCE_UV, chamfers
 from .parts import Kit
 
 AO_FLOOR = 0.45   # the deepest a crevice goes: recesses stay readable, never black
@@ -66,6 +67,10 @@ def _mark_edges(obj: bpy.types.Object) -> None:
         for p in mesh.polygons:
             edge.data[p.index].value = 1.0 if weight.data[p.index].value <= 0 else 0.0
         mesh.attributes.remove(weight)
+    elif obj.get("edges") == "shape":
+        # An adopted model's bevels came applied: its chamfers are told by shape.
+        for i, found in enumerate(chamfers(mesh)):
+            edge.data[i].value = 1.0 if found else 0.0
 
 
 def _frame(n: Vector) -> tuple[Vector, Vector]:
@@ -80,7 +85,8 @@ def _frame(n: Vector) -> tuple[Vector, Vector]:
 def _tile_uv(obj: bpy.types.Object, owner: bpy.types.Object, group: str) -> None:
     mesh = obj.data
     for layer in list(mesh.uv_layers):
-        mesh.uv_layers.remove(layer)
+        if layer.name != SOURCE_UV:
+            mesh.uv_layers.remove(layer)
     uv = mesh.uv_layers.new(name="tile")
     to_owner = owner.matrix_world.inverted() @ obj.matrix_world
     rot = to_owner.to_3x3()
@@ -173,7 +179,8 @@ def _bleed(rgb: np.ndarray, laid: np.ndarray, steps: int) -> np.ndarray:
     return rgb
 
 
-def _bake(meshes: list[bpy.types.Object], details: list[bpy.types.Object], px: int) -> tuple[bpy.types.Image, np.ndarray]:
+def _bake(meshes: list[bpy.types.Object], details: list[bpy.types.Object], px: int,
+          relief: bpy.types.Material | None) -> tuple[bpy.types.Image, np.ndarray]:
     scene = bpy.context.scene
     engine = scene.render.engine
     scene.render.engine = "CYCLES"
@@ -189,15 +196,23 @@ def _bake(meshes: list[bpy.types.Object], details: list[bpy.types.Object], px: i
     bake.cage_extrusion = CAGE
     bake.max_ray_distance = CAGE * 2
     bake.normal_space = "TANGENT"
-    materials = {m for o in meshes for m in o.data.materials}
-    # The mesh itself is baked from a copy of it, so where no detail stands the relief reads flat.
+    # The mesh itself is baked from a copy of it, so where no detail stands the relief reads flat. The copy wears a
+    # plain material: the shared surface lays its own relief by the metre in the game, so baking it too would double
+    # it; an adopted model's copy wears its old material, whose relief is what the bake is for (adopt.py).
+    plain = bpy.data.materials.get("bake.plain") or bpy.data.materials.new("bake.plain")
+    materials = {m for o in meshes for m in o.data.materials} | {relief or plain}
     copies = []
     for o in meshes:
         c = o.copy()
         c.data = o.data.copy()
+        for i in range(len(c.data.materials)):
+            c.data.materials[i] = relief or plain
         c.name = f"{o.name}.high"
         bpy.context.scene.collection.objects.link(c)
         copies.append(c)
+    for d in details:
+        for i in range(len(d.data.materials)):
+            d.data.materials[i] = plain
     shots = {}
     for kind, samples in (("NORMAL", 1), ("AO", AO_SAMPLES)):
         scene.cycles.samples = samples
@@ -259,8 +274,10 @@ def finish(kit: Kit, bake_px: int = 512) -> Done:
               for owner, objs in groups.values()]
     details = kit.detail_objects()
     _bake_uv(joined)
-    image, laid = _bake(joined, details, bake_px)
+    image, laid = _bake(joined, details, bake_px, kit.relief)
     for o in joined:
+        if SOURCE_UV in o.data.uv_layers:
+            o.data.uv_layers.remove(o.data.uv_layers[SOURCE_UV])
         o.data.uv_layers.active = o.data.uv_layers["tile"]
         _corners(o, kit.group)
     for m in {m for o in joined for m in o.data.materials}:

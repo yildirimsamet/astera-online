@@ -38,6 +38,9 @@ class Kit:
         self.details = bpy.data.collections.new(f"{building}.detail")
         bpy.context.scene.collection.children.link(self.details)
         self._detailing = False
+        # An adopted model (adopt.py): the old material its relief is baked from, the triangles it came with.
+        self.relief: bpy.types.Material | None = None
+        self.source_tris: int | None = None
 
     # ---- bookkeeping -------------------------------------------------------------------------------------------
     def root_objects(self) -> list[bpy.types.Object]:

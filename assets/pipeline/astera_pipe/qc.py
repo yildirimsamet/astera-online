@@ -99,6 +99,12 @@ def audit(kit: Kit) -> dict:
     }
 
 
+def budget(spec: dict, source_tris: int | None) -> int:
+    """The triangles a building may draw: its footprint's budget, or as many as an adopted model came with (adopt.py:
+    adopting never adds triangles, and cutting a finished model down is a remake, not an adoption)."""
+    return max(spec["tris"], source_tris or 0)
+
+
 def gate(report: dict, spec: dict) -> list[str]:
     fails = []
     # What stands still keeps inside the footprint; a moving barrel may reach `reach` past it as it turns.

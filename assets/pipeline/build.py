@@ -79,7 +79,7 @@ def build(building: str, render: bool, force: bool) -> list[str]:
     kit = Kit(building)
     recipe.build(kit)
     report = qc.audit(kit)
-    spec = qc.SPECS[building]
+    spec = {**qc.SPECS[building], "tris": qc.budget(qc.SPECS[building], kit.source_tris)}
     fails = qc.gate(report, spec)
     done = finish.finish(kit)
     report["draws_final"] = len(done.meshes)
