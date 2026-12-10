@@ -29,7 +29,20 @@ is hand-modelled in a scene that cannot be rebuilt.
    reads well at phone size and as a silhouette.
 4. Ship to the game: `node tools/v2-buildings.mjs <id>`, then look in the Asset Lab beside its neighbours (`b=all`).
 
-The first build of a building moves agy's old files into `<id>/_b2/`.
+The first build of a building moves agy's old files into `<id>/_b2/`. An existing model can be adopted instead of
+remade (`astera_pipe/adopt.py`, e.g. `recipes/alloy_refinery.py`): its shape, nodes and clips stay, each face gets the
+library material its old colour reads as, and its old relief is baked.
+
+## Surface lab (owner 2026-12-10)
+
+A panel to try every surface in the game-assets library, colour, metal, roughness, pattern size/contrast/bump, edge
+wear, light, the day sky and exposure on a model, live in the game's shader:
+
+1. `~/Desktop/Blender-5.2.2/blender --background --factory-startup --python assets/pipeline/make_lab_surfaces.py`
+   (into git-ignored `.dev/surface-lab`; rerun after adding surfaces to the library).
+2. With the dev server running: `/v2-gallery.html?view=asset-lab&lab=1&b=alloy_refinery`.
+3. "Kaydet" writes `assets/pipeline/look-tune.json`; `look.SURFACES` / `look.MATERIALS` are then updated from it and
+   the buildings rebuilt. The lab's pictures are never shipped (FreePBR raw files may not be redistributed).
 
 ## Tests
 

@@ -1,0 +1,40 @@
+/* The surface lab (SurfaceLab.tsx): a dev tool for the owner, not a player screen. */
+.slab, .slab * { text-transform: none; letter-spacing: normal; }
+.slab { position: fixed; inset: 0; display: grid; grid-template-columns: 1fr 340px; grid-template-rows: 100%; align-items: stretch; background: #15181d; color: #e4e8ee;
+  font: 13px/1.35 system-ui, sans-serif; }
+.slab-view { position: relative; min-height: 0; height: 100%; align-self: stretch; }
+.slab-panel { overflow-y: auto; padding: 14px 14px 40px; background: #1d2128; border-left: 1px solid #2c323b; }
+.slab-panel h1 { margin: 0 0 4px; font-size: 16px; font-weight: 600; }
+.slab-hint, .slab-row small, .slab-saved { color: #8d96a3; font-size: 11.5px; }
+.slab-saved { color: #8fd18f; }
+.slab-row { display: block; margin: 10px 0; }
+.slab-row-head { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 3px; }
+.slab-row-head output { color: #b8c2cf; font-variant-numeric: tabular-nums; text-align: right; }
+.slab-row input[type="range"], .slab-row select { width: 100%; }
+.slab-row select { background: #262b33; color: inherit; border: 1px solid #39404b; border-radius: 4px; padding: 4px; }
+.slab-row input[type="color"] { width: 100%; height: 28px; border: 0; padding: 0; background: none; }
+.slab-actions { display: flex; gap: 8px; margin: 12px 0 4px; }
+.slab-actions button, .slab-reset { flex: 1; padding: 7px; border-radius: 5px; border: 1px solid #3b4450; background: #2a313b;
+  color: inherit; cursor: pointer; }
+.slab-actions button:first-child { background: #2d4f86; border-color: #4a6ea8; }
+.slab-list { list-style: none; margin: 12px 0 0; padding: 0; }
+.slab-list li { border: 1px solid #2c323b; border-radius: 6px; margin-bottom: 6px; background: #20252c; }
+.slab-list li.is-open { border-color: #4a6ea8; }
+.slab-slot { display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 8px; background: none; border: 0;
+  color: inherit; cursor: pointer; text-align: left; }
+.slab-swatch { width: 18px; height: 18px; border-radius: 4px; border: 1px solid #0006; flex: none; }
+.slab-slot-name { flex: 1; }
+.slab-slot-key { color: #6f7884; font-size: 11px; }
+.slab-card { padding: 0 10px 10px; }
+.slab-show { display: flex; align-items: center; gap: 6px; margin: 4px 0; color: #c9a8e8; }
+.slab-patterns { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; margin: 3px 0 6px; }
+.slab-patterns button { padding: 0; border: 2px solid transparent; border-radius: 3px; background: #111; cursor: pointer;
+  aspect-ratio: 1; overflow: hidden; }
+.slab-patterns button.is-on { border-color: #ffb43c; }
+.slab-patterns img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.slab-failure { display: grid; place-items: center; height: 100%; padding: 24px; color: #c8ced6; text-align: center;
+  font: 14px system-ui, sans-serif; background: #15181d; position: fixed; inset: 0; }
+@media (max-width: 760px) {
+  .slab { grid-template-columns: 1fr; grid-template-rows: 46vh 1fr; }
+  .slab-panel { border-left: 0; border-top: 1px solid #2c323b; }
+}

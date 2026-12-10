@@ -13,6 +13,8 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
+from dataclasses import replace
 
 import bpy
 import numpy as np
@@ -117,4 +119,62 @@ def build(out: str, web: str, size: int = 512) -> dict:
     meta = {"layers": [s.name for s in look.SURFACES], "size": size, "shade": look.SHADE}
     with open(os.path.join(web, "surfaces.json"), "w") as f:
         json.dump(meta, f, indent=1)
+    return meta
+
+
+RECIPES = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "recipes")
+SKY = os.path.expanduser("~/Desktop/Coding/MyProjects/game-assets/_sources/ambientcg-dayenvironmenthdri106/"
+                         "DayEnvironmentHDRI106_1K_HDR.exr")
+
+
+def lab(out: str, size: int = 512) -> dict:
+    """The surface lab's choices (owner 2026-12-10: a panel to try surfaces, colours and shine on a model, served by
+    the dev server, apps/web/src/lib/surfaceLabPlugin.ts): every shipped layer as the game draws it, every library
+    surface as photographed (contrast and bump 1), and the table of materials the panel starts from. Never shipped:
+    the raw library files may not be redistributed."""
+    os.makedirs(out, exist_ok=True)
+    candidates = []
+
+    def add(cid: str, name: str, d: np.ndarray, n: np.ndarray) -> None:
+        stem = cid.replace(":", "-")
+        _save(d, os.path.join(out, f"{stem}_detail.webp"), 92)
+        _save(n, os.path.join(out, f"{stem}_normal.webp"), 92)
+        candidates.append({"id": cid, "name": name, "detail": f"{stem}_detail.webp", "normal": f"{stem}_normal.webp"})
+
+    # Raw (contrast and bump 1): the panel applies each layer's own, so they stay the owner's to change.
+    for s in look.SURFACES:
+        raw = replace(s, contrast=1.0, bump=1.0)
+        add(f"layer:{s.name}", s.name, *(_photo(raw, size) if s.source else _drawn(raw, size)))
+    for folder in sorted(os.listdir(LIBRARY)):
+        path = os.path.join(LIBRARY, folder)
+        if not (_find(path, "color", "albedo") and _find(path, "normalgl", "normal-ogl")):
+            continue
+        add(f"lib:{folder}", folder, *_photo(look.Surface(folder, folder, 2.0), size))
+    keys = list(look.MATERIALS) + [k for k in look.GROUP_KEYS if k not in look.MATERIALS]
+    materials = {}
+    for group in look.GROUPS:
+        materials[group] = {}
+        for key in keys:
+            m = look.material(key, group)
+            materials[group][key] = {"tint": list(m.base), "metallic": m.metallic, "roughness": m.roughness,
+                                     "emission": m.emission, "surface": m.surface, "wear": m.wear}
+    models = sorted(f[:-3] for f in os.listdir(RECIPES) if f.endswith(".py") and not f.startswith("_"))
+    skies = []
+    if os.path.isfile(SKY):
+        shutil.copyfile(SKY, os.path.join(out, "sky-day.exr"))
+        skies.append({"id": "day", "name": "Gündüz gökyüzü (ambientCG)", "file": "sky-day.exr"})
+    meta = {
+        "size": size,
+        "order": [s.name for s in look.SURFACES],
+        "layers": {s.name: {"metres": s.metres, "contrast": s.contrast, "bump": s.bump, "source": s.source}
+                   for s in look.SURFACES},
+        "candidates": candidates,
+        "materials": materials,
+        "groupKeys": list(look.GROUP_KEYS),
+        "models": models,
+        "groups": {b: look.group_of(b) for b in models},
+        "skies": skies,
+    }
+    with open(os.path.join(out, "lab.json"), "w") as f:
+        json.dump(meta, f, indent=1, ensure_ascii=False)
     return meta

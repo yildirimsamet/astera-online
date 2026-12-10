@@ -44,7 +44,12 @@ export function arrayTexture(image: HTMLImageElement, meta: SurfaceMeta, channel
   if (!context) throw new Error('surfaces: no 2D canvas');
   context.drawImage(image, 0, 0);
   const rgba = context.getImageData(0, 0, image.width, image.height).data;
-  const texture = new THREE.DataArrayTexture(layerData(rgba, meta.layers.length, meta.size, channels), meta.size, meta.size, meta.layers.length);
+  return layerTexture(layerData(rgba, meta.layers.length, meta.size, channels), meta.size, meta.layers.length, channels);
+}
+
+/** Square layers of one (detail) or two (normal) channels as the surface material samples them. */
+export function layerTexture(data: Uint8Array, size: number, layers: number, channels: 1 | 2): THREE.DataArrayTexture {
+  const texture = new THREE.DataArrayTexture(data, size, size, layers);
   texture.format = channels === 1 ? THREE.RedFormat : THREE.RGFormat;
   texture.colorSpace = THREE.NoColorSpace;
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping;

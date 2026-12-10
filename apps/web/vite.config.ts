@@ -16,6 +16,7 @@ import { openingScreenPlugin } from './openingScreenPlugin.js';
 import { fileURLToPath } from 'node:url';
 import { referenceArtPlugin } from './src/lib/referenceArtPlugin.js';
 import { refAssetsPlugin } from './src/lib/refAssetsPlugin.js';
+import { surfaceLabPlugin } from './src/lib/surfaceLabPlugin.js';
 
 /**
  * Everything is served same-origin in dev, through this proxy.
@@ -47,11 +48,13 @@ export default defineConfig(({ command, mode }) => {
   const arenaReferences = command === 'serve' ? refAssetsPlugin(
     refsDirectory ?? (existsSync(resolve(referenceDirectory, 'manifest.json')) ? referenceDirectory : undefined),
     resolve(process.cwd(), '../..')) : null;
+  // The surface lab (owner 2026-12-10): served by the dev server only, once assets/pipeline/make_lab_surfaces.py built it.
+  const surfaceLab = command === 'serve' ? surfaceLabPlugin(fileURLToPath(new URL('../..', import.meta.url))) : null;
   const outDir = mobile.target === 'web' ? 'dist' : mobile.webDir;
   // Hidden maps, uploaded and then deleted, only when the build has the key and its commit (S-3).
   const upload = command === 'build' ? sentryUpload({ token: process.env.SENTRY_AUTH_TOKEN, release: process.env.ASTERA_GIT_COMMIT, target, outDir }) : null;
   return {
-  plugins: [react(), tailwindcss(), openingScreenPlugin(), target === 'web' && adsensePlugin(), target === 'web' && wikiPlugin(), target === 'web' && landingPlugin(), references, arenaReferences,
+  plugins: [react(), tailwindcss(), openingScreenPlugin(), target === 'web' && adsensePlugin(), target === 'web' && wikiPlugin(), target === 'web' && landingPlugin(), references, arenaReferences, surfaceLab,
     mobile.target !== 'web' && nativeBundlePlugin(mobile.apiUrl, target, fileURLToPath(new URL('.', import.meta.url)), refsDirectory ?? referenceDirectory),
     upload && sentryVitePlugin(upload)],
   publicDir: target === 'web' ? 'public' : false,
