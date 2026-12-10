@@ -263,6 +263,17 @@ class RectFitTest(unittest.TestCase):
         self.assertAlmostEqual(np.ptp(pad[:, 0]), 4.0 * k, places=4)
         self.assertLessEqual(np.ptp(pad[:, 1]), 3 - intake.EDGE + 1e-4)
         self.assertEqual(intake.span("fleet_hangar"), (4, 3))
+
+    def test_a_take_made_long_along_y_is_turned_long_along_x(self):
+        """Meshy made the runway hangar (2026-12-11) long across: `facing` turns its front to the game's front first."""
+        fresh()
+        path = _export(_boxes("take", [((-1.0, -2.0, 0.0), (1.0, 2.0, 0.3)), ((-0.5, 0.5, 0.3), (0.5, 1.5, 1.0))]),
+                       parent_turn=False)
+        fresh()
+        obj = intake.take(path, intake.Take("x.glb", facing="+x"), "fleet_hangar")
+        pts = _world(obj)
+        self.assertGreater(np.ptp(pts[:, 0]), 3.5)
+        self.assertLess(np.ptp(pts[:, 1]), 3 - intake.EDGE + 1e-3)
         self.assertEqual(intake.span("bastion"), (3, 3))
 
     def test_the_check_holds_each_side_to_its_own_tiles(self):
@@ -272,6 +283,17 @@ class RectFitTest(unittest.TestCase):
         fresh()
         obj = _boxes("take", [((-1.9, -1.4, 0.0), (1.9, 1.4, 0.3))])
         self.assertFalse(any("wide" in f for f in intake.check(obj, "fleet_hangar")))
+
+
+class WholeFitTest(unittest.TestCase):
+    def test_a_whole_fit_holds_what_reaches_past_the_pad_inside_too(self):
+        """The interception ramp's missile (2026-12-11) noses past its pad and does not turn: all of it fits."""
+        fresh()
+        obj = _boxes("take", [((-1.0, -1.0, 0.0), (1.0, 1.0, 0.2)), ((-1.3, -0.2, 0.2), (0.5, 0.2, 0.6))])
+        intake.fit(obj, 3, whole=True)
+        pts = _world(obj)
+        self.assertAlmostEqual(float(max(np.ptp(pts[:, 0]), np.ptp(pts[:, 1]))), 3 - intake.EDGE, places=4)
+        self.assertAlmostEqual(float(pts[:, 0].min() + pts[:, 0].max()), 0.0, places=4)
 
 
 class HeadTest(unittest.TestCase):
@@ -544,6 +566,34 @@ def _molten(px) -> None:
     px[..., :3] = 0.35                     # the box's top covers texels 7..25 each way
     px[8:16, :, :3] = (1.0, 0.62, 0.15)   # the melt: bright orange-yellow
     px[16:24, :, :3] = (0.55, 0.27, 0.08)  # orange paint: as orange, darker
+
+
+def _paint(px) -> None:
+    px[..., :3] = (0.5, 0.3, 0.2)
+    px[:16, :, :3] = (0.2, 0.25, 0.4)
+
+
+class ToneTest(unittest.TestCase):
+    """One base, one look (owner 2026-12-11: none dull, none dim, none too bright or too saturated): a take's `Tone`
+    scales its colour map's light and its colour, measured against the set in game light (assets/pipeline/README)."""
+
+    def test_light_scales_the_colour_and_colour_scales_its_saturation(self):
+        fresh()
+        obj = _painted(_paint)
+        before = intake.texels(intake.maps(obj.data.materials[0])["albedo"])[..., :3].copy()
+        intake.tone(obj, intake.Tone(light=1.2, colour=0.5))
+        after = intake.texels(intake.maps(obj.data.materials[0])["albedo"])[..., :3]
+        luma = lambda a: a @ np.array([0.2126, 0.7152, 0.0722])
+        self.assertTrue(np.allclose(luma(after), np.clip(luma(before) * 1.2, 0, 1), atol=1e-3))
+        chroma = lambda a: a - luma(a)[..., None]
+        self.assertTrue(np.allclose(chroma(after), chroma(before) * 0.5 * 1.2, atol=2e-3))
+
+    def test_no_tone_leaves_it_as_it_was(self):
+        fresh()
+        obj = _painted(_paint)
+        before = intake.texels(intake.maps(obj.data.materials[0])["albedo"]).copy()
+        intake.tone(obj, intake.Tone())
+        self.assertTrue(np.array_equal(intake.texels(intake.maps(obj.data.materials[0])["albedo"]), before))
 
 
 class MeltTest(unittest.TestCase):

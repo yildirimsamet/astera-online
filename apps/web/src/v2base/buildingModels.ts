@@ -17,9 +17,9 @@ export const modelTurn = (item: Pick<SceneItem, 'kind' | 'yaw'>): number => (ite
 
 export const modelOf = (type: string): BuildingModel | null => (Object.hasOwn(MODELS, type) ? MODELS[type] ?? null : null);
 
-/** Buildings and traps stand as models; walls keep their own line, debris its painting, a building site its scaffold. */
+/** Buildings, traps and debris (owner 2026-12-11) stand as models; walls keep their own line, a building site its scaffold. */
 export const modelShown = (item: Pick<SceneItem, 'kind' | 'type'>, live: Live = {}): boolean =>
-  (item.kind === 'BUILDING' || item.kind === 'TRAP') && live.site === undefined && modelOf(item.type) !== null;
+  item.kind !== 'WALL' && live.site === undefined && modelOf(item.type) !== null;
 
 /** The loop a model plays: its work while it works, else its idle, else none (it stands still). */
 export function clipOf(type: string, working: boolean): string | null {

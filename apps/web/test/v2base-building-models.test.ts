@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ASTERA_BUILDINGS, COC_BUILDINGS, COC_TRAPS, spanOf, type BaseItemType } from '@astera/rules/base2d';
+import { ASTERA_BUILDINGS, COC_BUILDINGS, COC_TRAPS, OBSTACLES, spanOf, type BaseItemType } from '@astera/rules/base2d';
 import { tileCentre, type SceneItem } from '../src/v2base/baseView.js';
 import { BUILDING_MODELS } from '../src/v2base/buildingModels.generated.js';
 import { clipOf, idleLook, modelOf, modelShown, modelTurn } from '../src/v2base/buildingModels.js';
@@ -22,6 +22,16 @@ describe('v2 base models', () => {
     expect(modelTurn(item('FLEET_HANGAR', 'BUILDING', { yaw: Math.PI / 2 }))).toBeCloseTo(Math.PI / 2, 9);
     expect(modelTurn(item('FLEET_HANGAR', 'BUILDING'))).toBe(0);
     expect(modelTurn(item('ENERGY_WALL', 'WALL', { yaw: Math.PI / 2 }))).toBe(0);
+  });
+
+  // Owner 2026-12-11: the base's scrap, wrecks and the rest of its debris stand as library models, not paintings.
+  it('every kind of debris stands as its own model, inside its tiles', () => {
+    for (const [type, { size }] of Object.entries(OBSTACLES)) {
+      const model = modelOf(type);
+      expect(model, type).not.toBeNull();
+      expect(modelShown(item(type, 'OBSTACLE', { w: size, h: size, span: size })), type).toBe(true);
+      expect(Math.max(model?.half ?? 99, model?.deep ?? 99), type).toBeLessThanOrEqual(size / 2);
+    }
   });
 
   it('every building and every trap has its model', () => {

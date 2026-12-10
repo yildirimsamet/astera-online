@@ -106,6 +106,14 @@ class Melt:
 
 
 @dataclass(frozen=True)
+class Tone:
+    """One base, one look (owner 2026-12-11): the colour map's light × `light` and its colour (its distance from grey)
+    × `colour`, to bring a take dull, dim or loud next to the rest back in line (measured in the same light)."""
+    light: float = 1.0
+    colour: float = 1.0
+
+
+@dataclass(frozen=True)
 class Moving:
     """A part that moves on its own: the faces whose centres lie in `box` (x0, y0, x1, y1; m as loaded) between
     `above` and `under`, cut onto a node `name` pivoting at the box's centre at `above`, playing `motion` (one, or
@@ -120,12 +128,17 @@ class Moving:
 
 @dataclass(frozen=True)
 class Take:
-    """A building's model as the tool made it (a file under its source folder's `take/`), its repairs and its head."""
+    """A building's model as the tool made it (a file under its source folder's `take/`), its repairs and its head.
+    `facing`: where its front points as loaded, when the tool made it turned (a rectangle's long side must lie along x);
+    a gun turns by its head's instead. `whole`: fit all of it, not only its pad (see `fit`)."""
     file: str
     fixes: tuple[Mirror | Replace, ...] = ()
     head: Head | None = None
     moving: tuple[Moving, ...] = ()
     melt: Melt | None = None
+    facing: str | None = None
+    tone: Tone = Tone()
+    whole: bool = False
 
 
 # The game's front, where a gun at rest points (buildingRig.ts: yaw 0 faces glTF +z, which is Blender -y).
@@ -336,6 +349,21 @@ def polish(obj: bpy.types.Object) -> None:
         _store(found["orm"], a)
 
 
+LUMA = np.array([0.2126, 0.7152, 0.0722])
+
+
+def tone(obj: bpy.types.Object, t: Tone) -> None:
+    """Scales the colour map's light and colour (Tone)."""
+    found = maps(obj.data.materials[0]) if obj.data.materials else {}
+    if t == Tone() or "albedo" not in found:
+        return
+    a = texels(found["albedo"])
+    rgb = a[..., :3]
+    grey = (rgb @ LUMA)[..., None]
+    a[..., :3] = np.clip((grey + (rgb - grey) * t.colour) * t.light, 0, 1)
+    _store(found["albedo"], a)
+
+
 def _shade(obj: bpy.types.Object) -> None:
     me = obj.data
     if me.has_custom_normals:
@@ -375,10 +403,11 @@ def span(building: str) -> tuple[int, int]:
     return qc.SPANS.get(building, (tiles, tiles))
 
 
-def fit(obj: bpy.types.Object, tiles: int | tuple[int, int]) -> None:
+def fit(obj: bpy.types.Object, tiles: int | tuple[int, int], whole: bool = False) -> None:
+    """`whole`: all of it fits its tiles, not only its pad (a part reaching past the pad that never turns)."""
     w, h = tiles if isinstance(tiles, tuple) else (tiles, tiles)
     pts = _points(obj)
-    pad = _pad(pts)
+    pad = pts if whole else _pad(pts)
     lo, hi = pad.min(0), pad.max(0)
     k = min((w - EDGE) / (hi[0] - lo[0]), (h - EDGE) / (hi[1] - lo[1]))
     centre = (lo + hi) / 2
@@ -582,8 +611,8 @@ def thin(obj: bpy.types.Object, most: int) -> None:
 def take(path: str, spec: Take, building: str) -> bpy.types.Object:
     """load → turn → repairs → thin → head → polish → fit."""
     obj = load(path)
-    if spec.head:
-        turn(obj, spec.head.facing)
+    if spec.head or spec.facing:
+        turn(obj, spec.head.facing if spec.head else spec.facing)
     for fix in spec.fixes:
         if isinstance(fix, Mirror):
             mirror(obj, fix)
@@ -596,7 +625,8 @@ def take(path: str, spec: Take, building: str) -> bpy.types.Object:
         head(obj, spec.head.above, spec.head.barrel)
     parts = [(moving(obj, part), part) for part in spec.moving]
     polish(obj)
-    fit(obj, span(building))
+    tone(obj, spec.tone)
+    fit(obj, span(building), spec.whole)
     for node, part in parts:
         animate(node, part.motion, part.clip)
     return obj

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { BUILDING_OUTLINE, buildingRim, inkOf } from '../src/v2base/buildingOutline.js';
+import { OBSTACLES } from '@astera/rules/base2d';
 import { BUILDING_MODELS } from '../src/v2base/buildingModels.generated.js';
 import { rimOf } from '../src/v2base/shipLook.js';
 
@@ -13,8 +14,9 @@ const degrees = (hex: string | null): number => (hex === null ? Number.NaN : hsl
 /** Owner 2026-12-10: a thin border round every building, in the building's own colour, as the ships wear. */
 describe('the border round a building', () => {
   it('every image-to-3D building carries its own paint as its ink', () => {
+    // Debris (owner 2026-12-11: library models) is not a building and wears no border.
     for (const type of Object.keys(BUILDING_MODELS)) {
-      if (OLD.has(type)) continue;
+      if (OLD.has(type) || Object.hasOwn(OBSTACLES, type)) continue;
       const ink = inkOf(type);
       expect(ink, type).toMatch(/^#[0-9a-f]{6}$/);
       expect(hsl(ink ?? '#000000').s, type).toBeGreaterThan(0.3);
