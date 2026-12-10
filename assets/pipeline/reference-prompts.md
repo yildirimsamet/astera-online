@@ -70,16 +70,16 @@ THE BUILDING
 - An octagonal armoured body ring around a large, low glass dome. The dome is wide and squat: its diameter about 60% of the pad width, its height about one third of its diameter. Flat dark blue-tinted glass panels held by 12 heavy gunmetal ribs and one horizontal ring band.
 - A command tower on the dome's crown: a compact armoured octagonal block, a sensor ring and a tall antenna mast. The antenna tip is about as high above the ground as the pad is wide.
 - One heavy gatehouse on the lower-left face: a framed, recessed, reinforced double door, cyan light strips down both sides of its frame.
-- Sloped armour wedges around the body, painted dark desaturated navy blue.
+- Sloped armour wedges around the body, painted glossy cobalt blue.
 - Compact machinery in the pad corners: cylindrical tanks, equipment boxes, vents, short pipes running into the body.
 - Everything solidly attached: armour plates have real thickness, doors fit their openings, equipment sits on mounting bases, nothing floats.
 
 MATERIALS
-- Main: bright brushed titanium / silver metal with crisp, bright bevelled edges.
-- Secondary: dark gunmetal and graphite steel.
-- Identity colour: dark desaturated navy blue, on armour panels only, about one fifth of the surface.
+- Main: bright polished titanium, light silver, almost white where the light hits, with crisp bright highlights on every bevelled edge. No dark grey metal.
+- Identity colour: glossy cobalt blue paint, a clear rich blue (not grey, not dark), on the inset panels and armour plates between the titanium, about a quarter of the surface.
+- The dome glass is dark blue-tinted and reflective.
 - Small cyan functional lights and a few restrained amber warning lights. No other colours.
-- Aggressive, heavy, realistic military-industrial look. Not cartoon, not toy-like, no neon cyberpunk, no fantasy shapes.
+- Aggressive, premium sci-fi look with clean bright studio lighting. Not cartoon, not toy-like, no neon cyberpunk, no fantasy shapes.
 
 LAYOUT, ALL IN ONE IMAGE
 1. Main view, the largest panel: the whole building from the game camera. High isometric view: the square pad is seen as a diamond with one corner pointing straight at the viewer, the camera looking down at about 55 degrees.
@@ -88,7 +88,7 @@ LAYOUT, ALL IN ONE IMAGE
 
 PRESENTATION
 - Plain flat light-grey background, the same grey in every panel. No ground, no scenery, no people.
-- Soft daylight from the upper left, crisp shadows, physically based materials, sharp high-resolution detail.
+- Bright clean studio light from the upper left, soft shadows, sharp high-resolution detail.
 - No text, labels, numbers, dimension lines, logos or watermarks.
 
 ACCURACY
