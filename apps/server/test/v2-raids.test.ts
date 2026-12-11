@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { fleetTravelExact, missionFuel, UNAIDED } from '@astera/rules';
 import { shipMaxHp, type ArmyShip } from '@astera/rules/base2d';
-import { missions, planets, v2Bases, v2Raids } from '../src/db/schema.js';
+import { missions, planets, v2Bases, v2GemLedger, v2Raids } from '../src/db/schema.js';
 import { testDb } from './helpers.js';
 import { v2App } from './v2helpers.js';
 
@@ -223,6 +223,20 @@ describe('v2 raids fly the galaxy', () => {
    * Owner 2026-12-11: from the scout on (siege, battle) the defender does nothing: no new build or upgrade, no move,
    * no ship leaves, nothing spent from the galaxy (v2-siege). A build already running is not stopped.
    */
+  /** B-04 (review 2026-12-11): the fleet taking up orbit reads its base; it must not book a cleared debris's gems twice. */
+  it('one cleared debris writes one ledger line, even when a raid arrives before the base is saved again', async () => {
+    await t.setHome(atk, { resources: { ALLOY: 5000 } });
+    const cleared = await atk.call('POST', '/api/v2/base/obstacles/ob1/clear');
+    expect(cleared.statusCode, cleared.body).toBe(200);
+    await arrive(await fly(atk, def));
+    const any = await atk.call('POST', '/api/v2/base/start-production');
+    expect(any.statusCode, any.body).toBe(200);
+    const gems = (await t.view(atk)).doc.econ.gems;
+    const lines = await t.db.select().from(v2GemLedger).where(eq(v2GemLedger.accountId, atk.id));
+    expect(lines.filter((l) => l.reason === 'OBSTACLE')).toHaveLength(1);
+    expect(lines.at(-1)?.balance ?? gems).toBe(gems);
+  });
+
   it('a battle freezes the base: no order, no move, and no ship leaves; a running build still finishes', async () => {
     await arrive(await fly(atk, def));
     const started = await def.call('POST', '/api/v2/base/place', { type: 'BASTION', x: 10, y: 10 });

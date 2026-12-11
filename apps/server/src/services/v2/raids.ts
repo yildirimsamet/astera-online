@@ -2,7 +2,7 @@ import { randomInt } from 'node:crypto';
 import { alias } from 'drizzle-orm/pg-core';
 import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, lte, ne, or, sql } from 'drizzle-orm';
 import type { NeutralTier } from '@astera/rules';
-import { ORBIT_MS, SHIP_TYPES, capsulesCount, type ArmyShip, type CapsuleCounts } from '@astera/rules/base2d';
+import { ORBIT_MS, SHIP_TYPES, capsulesCount, settleDoc, type ArmyShip, type CapsuleCounts } from '@astera/rules/base2d';
 import { SCOUT_WINDOW_S } from '@astera/rules/siege2d';
 import type { Clock } from '../../clock.js';
 import type { Db, Queryable, Tx } from '../../db/client.js';
@@ -10,7 +10,7 @@ import { accounts, missions, neutralPlanetState, planets, v2Bases, v2NeutralBase
 import { publish, publishShard } from '../../stream/bus.js';
 import { turnMissionHome } from '../movement.js';
 import { GameError } from '../planet.js';
-import { lockBases, settleRow, type BaseRow } from './base.js';
+import { docOf, lockBases, type BaseRow } from './base.js';
 import { flyHome } from './homecoming.js';
 import { OVER_TARGET, protectedAt } from './raidRules.js';
 import { resolveRaid } from './resolve.js';
@@ -132,7 +132,8 @@ export async function openOrbit(tx: Tx, missionId: string, dueAt: Date): Promise
     const atk = rows.find((r) => r.planetId === mission.originPlanetId);
     const def = rows.find((r) => r.planetId === mission.targetPlanetId);
     if (!atk || !def) return false;
-    const doc = await settleRow(tx, atk, at);
+    // Only read: the army as it stands now. Saving is the next real write's (settleRow books debris gems; B-04).
+    const doc = settleDoc(docOf(atk), at.getTime());
     const [raid] = await tx.insert(v2Raids).values({
       missionId, attackerAccountId: atk.accountId, defenderAccountId: def.accountId, status: 'ORBIT_READY', seed: randomInt(0, 2 ** 31 - 1),
       fleet: armyOf(doc, ships), capsules: mission.battleCapsules ?? null, arrivesAt: at, orbitExpiresAt: new Date(at.getTime() + ORBIT_MS),
@@ -154,7 +155,8 @@ export async function openOrbit(tx: Tx, missionId: string, dueAt: Date): Promise
   if (!atkRaw) return false;
   const atk: BaseRow = { ...atkRaw, home: await readHome(tx, atkRaw.planetId) };
   const neutral = await lockNeutralRow(tx, mission.targetPlanetId, at);
-  const doc = await settleRow(tx, atk, at);
+  // Only read: the army as it stands now. Saving is the next real write's (settleRow books debris gems; B-04).
+  const doc = settleDoc(docOf(atk), at.getTime());
   const [raid] = await tx.insert(v2Raids).values({
     missionId, attackerAccountId: atk.accountId, defenderAccountId: null, status: 'ORBIT_READY', seed: randomInt(0, 2 ** 31 - 1),
     fleet: armyOf(doc, ships), capsules: mission.battleCapsules ?? null, arrivesAt: at, orbitExpiresAt: new Date(at.getTime() + ORBIT_MS),
