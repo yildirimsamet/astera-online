@@ -30,9 +30,9 @@ Bu defter uzun işin hafızasıdır: her adımda önce bunu oku, karar ve bulguy
 ### Faz B: v2'de v1 kapısı ve worker
 - [x] B1 (1430a74c). B-02 / Y-03 / B-01: v2 modunda v1 ekonomi ve giriş yazma route'ları kapalı (planet upgrade/build/research…, tersane, servers join, starter). v2 istemcisinin kullandığı v1 route'ları (galaksi, görev, sonda …) açık kalır: önce envanter.
 - [x] B2 (98a04e02). B-05 / Y-04: `/health` v2'de yalnız `V2_EVENT_KINDS`'e bakar; `probe_defence` v2 listesinde ve çalışıyor.
-- [ ] B3. B-03 + owner kuralı: savaş kilidi. Detay yukarıda.
-- [ ] B4. B-04: `openOrbit` ledger çifte yazımı.
-- [ ] B5. Y-05: eski Android kabuğu + v2 claim → `/api/starter/vessel` 404.
+- [x] B3 (acb3519b). B-03 + owner kuralı: savaş kilidi. Detay yukarıda.
+- [x] B4 (6db93bb5). B-04: `openOrbit` ledger çifte yazımı.
+- [x] B5 (9e92d368). Y-05: eski Android kabuğu + v2 claim → `/api/starter/vessel` 404.
 - [ ] B6. D-02: savaş simülatöründen v2 gemileri.
 
 ### Faz C: frontend
@@ -49,3 +49,5 @@ Bu defter uzun işin hafızasıdır: her adımda önce bunu oku, karar ve bulguy
 - Bilinen kırmızı: rules `economy-adjustment` (1 test, önceden de kırmızı).
 - Owner 2026-12-11: worktree'deki commit'lenmemiş işin hepsi commit edildi (61ac5a3c sanat, 2846114b kod). `assets/source/` (ham modeller 1,3 GB), `docs/coc-study/`, `docs/astera-v2-game-design-brief.md` bilerek dışarıda.
 - HEAD'de de kırmızı olan web testleri (Faz C'de bakılacak): attack-band, public-sight-ui, wiki-publication, game-ui/tokens (AssetLab), v2/tokens (game-ui.css). Bilinenler: v2base-camera, v2base-ship-names, type-scale. `economy-adjustment` artık yeşil (G8'den kırmızıymış).
+- B3 notu: savaş kilidi `loadLocked(expectedPlayerId)` içinde (v2 dünyası). Yörüngede 12-03 kuralı korundu: inşaat serbest, yalnız yerleşim (taşıma) donuk. Ödeme = `lootLost` (savunanın gerçek kaybı).
+- B5 notu: düzeltme istemcide (OTA ile eski kabuklara da gider): `VESSEL_NOT_FOUND` = gemisiz.
