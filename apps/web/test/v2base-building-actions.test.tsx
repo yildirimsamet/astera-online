@@ -14,6 +14,9 @@ import { InfoSheet } from '../src/v2base/InfoSheet.js';
 import { UpgradeSheet } from '../src/v2base/UpgradeSheet.js';
 import { RESOURCE_ART } from '../src/ui/assets.js';
 
+// The stage's live 3D model needs WebGL; these read the sheet's words.
+vi.mock('../src/v2base/BuildingFigure.js', () => ({ BuildingFigure: () => null }));
+
 afterEach(cleanup);
 const T0 = Date.UTC(2026, 11, 4);
 const HELD = { ALLOY: 5000, CRYSTAL: 5000, DEUTERIUM: 100 };

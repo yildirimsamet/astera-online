@@ -4,6 +4,7 @@ import { CostLine, GameButton, Glyph, LevelBadge, SectionTag, UnitStage } from '
 import { countdown } from '../lib/time.js';
 import { Sheet } from '../v2/kit/Sheet.js';
 import { itemArt } from './art.js';
+import { BuildingFigure } from './BuildingFigure.js';
 import type { Card } from './cardModel.js';
 import { costOf } from './cost.js';
 import { infoOf } from './infoModel.js';
@@ -54,7 +55,7 @@ export function UpgradeSheet({ type, card, tree, held, gems, onConfirm, onClose 
         <GameButton tone="action" size="lg" wide heavy onPress={() => { onConfirm(); }} disabledReason={refusal} cost={priceLine(next.resource)}>{t('base2.card.upgrade')}</GameButton>
       )}>
       <div className="grid gap-3">
-        <UnitStage art={itemArt(type, next.level)} label={t(`base2.items.${type}`)}><LevelBadge level={next.level} /></UnitStage>
+        <UnitStage art={itemArt(type, next.level)} label={t(`base2.items.${type}`)} figure={<BuildingFigure type={type} level={next.level} />}><LevelBadge level={next.level} /></UnitStage>
         <StatBlock view={view} bars={gains} />
         {info.unlocks.length > 0 && (
           <>

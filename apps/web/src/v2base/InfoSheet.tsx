@@ -3,6 +3,7 @@ import type { BaseItemType, TreeLevels } from '@astera/rules/base2d';
 import { Banner, LevelBadge, SectionTag, UnitStage } from '../game-ui/index.js';
 import { Sheet } from '../v2/kit/Sheet.js';
 import { itemArt } from './art.js';
+import { BuildingFigure } from './BuildingFigure.js';
 import { infoOf } from './infoModel.js';
 import { StatBlock } from './StatBlock.js';
 import { buildingView } from './statView.js';
@@ -19,7 +20,7 @@ export function InfoSheet({ type, level, tree, warning, onClose }: { type: BaseI
     <Sheet kit={{ tone: 'self', meta: t('base2.card.level', { level }) }} title={name} detents={['fit']} placement="page" onClose={onClose}>
       <div className="grid gap-2">
         {warning !== undefined && <Banner variant="strip" tone="warn" glyph="warn" title={warning} />}
-        <UnitStage art={itemArt(type, level)} label={name}><LevelBadge level={level} /></UnitStage>
+        <UnitStage art={itemArt(type, level)} label={name} figure={<BuildingFigure type={type} level={level} />}><LevelBadge level={level} /></UnitStage>
         <StatBlock view={buildingView(type, level, tree, t)} />
         {info.notes.length > 0 && (
           <div className="grid gap-1">

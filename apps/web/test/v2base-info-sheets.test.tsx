@@ -1,17 +1,19 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { settleDoc, starterBase, type BaseCommand } from '@astera/rules/base2d';
+import { ASTERA_BUILDINGS, COC_BUILDINGS, COC_TRAPS, settleDoc, starterBase, type BaseCommand } from '@astera/rules/base2d';
 import { shipProfile } from '@astera/rules/siege2d';
 import i18n from '../src/i18n/index.js';
 import { ArmySheet } from '../src/v2base/ArmySheet.js';
 
 // The stage's live 3D hull needs WebGL; the sheet's words are what these read.
 vi.mock('../src/v2base/ShipFigure.js', () => ({ ShipFigure: () => null }));
+vi.mock('../src/v2base/BuildingFigure.js', () => ({ BuildingFigure: ({ type }: { type: string }) => <i data-figure={type} /> }));
 import { armyView } from '../src/v2base/armyModel.js';
 import { cardOf } from '../src/v2base/cardModel.js';
 import { InfoSheet } from '../src/v2base/InfoSheet.js';
 import { UpgradeSheet } from '../src/v2base/UpgradeSheet.js';
 import { treeView } from '../src/v2base/treeModel.js';
+import { figureFrame, modelOf } from '../src/v2base/buildingModels.js';
 
 /**
  * THE INFO SHEETS IN THE PAINTED LOOK (owner 2026-12-04, D1 approved): the unit big on its stage, the growing figures as
@@ -57,5 +59,42 @@ describe('a building’s information and its upgrade', () => {
     const bars = document.querySelectorAll('.gk-statbar');
     expect(bars.length).toBeGreaterThan(0);
     expect([...bars].every((b) => b.querySelector('.gk-statbar__plus') !== null)).toBe(true);
+  });
+
+  /** Owner 2026-12-11: the buildings on their stage as their 3D models, as the ships show (T-01). */
+  it('a building with a model stands on the stage as that model, its picture gone', () => {
+    render(<InfoSheet type="BASTION" level={4} onClose={() => undefined} />);
+    expect(document.querySelector('.gk-unitstage [data-figure="BASTION"]')).not.toBeNull();
+    expect(document.querySelector('.gk-unitstage__art')).toBeNull();
+    expect(screen.getByRole('img', { name: i18n.t('base2.items.BASTION') })).toBeInTheDocument();
+  });
+
+  it('the upgrade sheet shows the same model', () => {
+    const doc = settleDoc(starterBase(T0), T0);
+    const id = doc.econ.buildings.find((b) => b.type === 'ALLOY_REFINERY')!.id;
+    render(<UpgradeSheet type="ALLOY_REFINERY" card={cardOf(doc, id, T0)!} held={{ ALLOY: 9e6, CRYSTAL: 9e6, DEUTERIUM: 9e4 }} gems={0} onConfirm={() => undefined} onClose={() => undefined} />);
+    expect(document.querySelector('.gk-unitstage [data-figure="ALLOY_REFINERY"]')).not.toBeNull();
+  });
+
+  it('every building and trap has a model to stand on its stage', () => {
+    const all = [...Object.keys(COC_BUILDINGS), ...Object.keys(ASTERA_BUILDINGS), ...Object.keys(COC_TRAPS)];
+    expect(all.filter((type) => modelOf(type) === null)).toEqual([]);
+  });
+});
+
+describe('a building framed on its stage', () => {
+  it('fits its widest side or its height to one stage, small and tall alike, standing on the plinth', () => {
+    for (const type of ['COMMAND_CENTER', 'BUILDER_DOCK', 'ARC_PYLON', 'ALLOY_REFINERY']) {
+      const m = modelOf(type)!;
+      const f = figureFrame(m);
+      const size = Math.max(2 * m.half, 2 * m.deep, m.top) * f.scale;
+      expect(size, type).toBeCloseTo(1, 5);
+      expect(f.lift, type).toBeCloseTo(m.below * f.scale - 0.17, 5);
+    }
+  });
+
+  it('a sunk model (the asteroid) rises by how deep it sits', () => {
+    const rock = modelOf('ASTEROID')!;
+    expect(figureFrame(rock).lift).toBeGreaterThan(figureFrame({ ...rock, below: 0 }).lift);
   });
 });

@@ -17,6 +17,15 @@ export const modelTurn = (item: Pick<SceneItem, 'kind' | 'yaw'>): number => (ite
 
 export const modelOf = (type: string): BuildingModel | null => (Object.hasOwn(MODELS, type) ? MODELS[type] ?? null : null);
 
+/**
+ * A model framed on an info stage (owner 2026-12-11, T-01: as the ships show): its widest side or its height, whichever is
+ * more, made one unit, so a Builder Dock and a Command Center fill the stage alike; its foot on the plinth, a sunk one raised.
+ */
+export function figureFrame(model: Pick<BuildingModel, 'half' | 'deep' | 'top' | 'below'>): { scale: number; lift: number } {
+  const scale = 1 / Math.max(2 * model.half, 2 * model.deep, model.top);
+  return { scale, lift: model.below * scale - 0.17 };
+}
+
 /** Buildings, traps and debris (owner 2026-12-11) stand as models; walls keep their own line, a building site its scaffold. */
 export const modelShown = (item: Pick<SceneItem, 'kind' | 'type'>, live: Live = {}): boolean =>
   item.kind !== 'WALL' && live.site === undefined && modelOf(item.type) !== null;

@@ -12,6 +12,7 @@ import { treeView } from '../src/v2base/treeModel.js';
 
 // The stage's live 3D hull needs WebGL; the sheet's words are what these read.
 vi.mock('../src/v2base/ShipFigure.js', () => ({ ShipFigure: () => null }));
+vi.mock('../src/v2base/BuildingFigure.js', () => ({ BuildingFigure: () => null }));
 
 /** Owner 2026-12-04 (K4): the cards in the menus said nothing about what they sell. */
 afterEach(cleanup);
