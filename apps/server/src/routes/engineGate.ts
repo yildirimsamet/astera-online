@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 
-type Write = { method: 'POST' | 'PUT' | 'DELETE'; url: string };
+interface Write { method: 'POST' | 'PUT' | 'DELETE'; url: string }
 const post = (...urls: string[]): Write[] => urls.map((url) => ({ method: 'POST', url }));
 
 /**

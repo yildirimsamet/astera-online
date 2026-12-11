@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ALL_HULLS, ANTI_STRATEGIC, BUILD, BUILDING_IDS, DEATH_STAR, HULLS, MULTI_WORLD, PROBE, PROSPECTOR,
+  ALL_HULLS, ANTI_STRATEGIC, BUILD, BUILDING_IDS, DEATH_STAR, HULLS, MULTI_WORLD, PROBE,
   RESEARCH_PROJECTS, SATELLITE_IDS, TUTORIAL_EXIT,
   academyExitGrant, alloyRate, buildingCost, buildingMinutes, buildMinutes, constructionThroughput,
   crystalRate, defenceMinutes, defenceThroughput, deuteriumRate, hullWorkMinutes,
@@ -52,10 +52,10 @@ describe('owner 30% economy experiment against the checkpoint', () => {
     }
   });
 
-  it('keeps the disposable probe invoice', () => {
+  it('keeps the disposable probe invoice with its October slowdown', () => {
     expect(PROBE.alloy).toBe(65);
     expect(PROBE.crystal).toBe(40);
-    expect(PROBE.speed).toBe(2632.5 * 0.90 * 0.90);
+    expect(PROBE.speed).toBe(2369.25);
   });
 
   it('applies the tapering early Alloy lift after the producer cut, leaving level ten onward unchanged', () => {
