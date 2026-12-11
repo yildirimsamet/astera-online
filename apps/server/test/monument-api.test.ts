@@ -798,3 +798,20 @@ describe('monument dispatch, probe and physical partial recall over HTTP', () =>
     expect(await f.db.select().from(monumentWaves)).toHaveLength(1);
   });
 });
+
+/* Owner 2026-12-02: the send route carries Sentez capsules; the service decides which may ride. */
+describe('monument send with capsules over HTTP', () => {
+  it('takes the capsules a wave asks for and refuses an unknown one', async () => {
+    const { playerCapsules } = await import('../src/db/schema.js');
+    await f.db.update(seasons).set({ synthesisStartsAt: f.clock.now() }).where(eq(seasons.id, f.seasonId));
+    await f.db.insert(playerCapsules).values({ playerId: f.playerIds[0]!, capsuleId: 'OPTIC_VEIL', quantity: 5 });
+    const url = `/api/monuments/${m.id}/send`;
+    const bad = await post(url, { ...launchBody(), acknowledgeShieldLoss: true, capsules: ['CLOAK'] });
+    expect(bad.statusCode, bad.body).toBe(400);
+    const sent = await post(url, { ...launchBody(), acknowledgeShieldLoss: true, capsules: ['OPTIC_VEIL'] });
+    expect(sent.statusCode, sent.body).toBe(200);
+    const [wave] = await f.db.select().from(monumentWaves);
+    expect(wave?.appliedCapsules).toEqual([{ id: 'OPTIC_VEIL', count: expect.any(Number) as number }]);
+    expect((await f.db.select().from(playerCapsules))[0]!.quantity).toBeLessThan(5);
+  });
+});

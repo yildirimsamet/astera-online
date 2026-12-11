@@ -49,3 +49,26 @@ it('bounds a leased handler’s placement transaction on the API', async () => {
   const stuck = await built.app.inject({ method: 'POST', url: '/api/placement-idle-test', headers: { authorization } });
   expect(stuck.statusCode).toBe(500);
 });
+
+it('answers and stays up when a leased handler outlives its placement connection (Sentry API-4/5)', async () => {
+  // Production 2026-11-30: GET /api/admin/analytics ran 30 s, Postgres ended the idle placement
+  // transaction, and its COMMIT/ROLLBACK was written to the closed socket: `null.write` outside any
+  // promise killed the API process, and the unanswered statement held the lease.
+  const f = await seedWorld(1);
+  built = buildApp({ env: testEnv({ ROLE: 'api', DB_IDLE_IN_TRANSACTION_TIMEOUT_MS: '100' }), logger: pino({ level: 'silent' }) });
+  const { requireAuth } = await import('../src/routes/auth.js');
+  built.app.get('/api/placement-outlived-test', { preHandler: requireAuth }, async (req) => {
+    await delay(Number((req.query as { ms: string }).ms));
+    return { ok: true };
+  });
+  const authorization = `Bearer ${await built.app.tokens.issueAccess(f.accountIds[0]!)}`;
+  for (let i = 0; i < 60; i++) {
+    const answered = await Promise.race([
+      built.app.inject({ method: 'GET', url: `/api/placement-outlived-test?ms=${String(95 + (i % 20))}`, headers: { authorization } }),
+      delay(5000).then(() => null),
+    ]);
+    expect(answered, `request ${String(i)} never answered`).not.toBeNull();
+  }
+  const healthy = await built.app.inject({ method: 'GET', url: '/api/placement-outlived-test?ms=0', headers: { authorization } });
+  expect(healthy.statusCode).toBe(200);
+}, 120_000);

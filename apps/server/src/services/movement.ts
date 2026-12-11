@@ -83,6 +83,7 @@ import { assertMoonTarget } from './moon.js';
 import { assertMoonShipsFree, landOnMoon, landingBodyOf, moonDockRoom } from './moonMovement.js';
 import { withdrawRaidWarning } from './notifications.js';
 import { assertMissionCapsules, consumeCapsulesForMission } from './synthesis.js';
+import { neutralStanding } from './neutral.js';
 
 const EMPTY: Resources = { alloy: 0, crystal: 0, deuterium: 0 };
 
@@ -1021,6 +1022,8 @@ export async function resolveSettlement(
     await rerouteToSafeHome(tx, mission, now);
     return 'REROUTED';
   }
+  // Read before the handover restarts the world's clock: what an abandoned world holds at this instant.
+  const standing = target.state.abandoned ? await neutralStanding(tx, target.world, now) : null;
   await transferPlanetControl(tx, {
     targetPlanetId: target.world.id,
     newPlayerId: mission.ownerPlayerId,
@@ -1049,14 +1052,17 @@ export async function resolveSettlement(
     The tier is read off the row selected above: `transferPlanetControl` has
     already deleted `neutral_planet_state`.
   */
-  const stock = MULTI_WORLD.neutral[target.state.tier as NeutralTier].captureStock;
+  /*
+    A WORLD ITS COMMANDER GAVE UP OPENS ON WHAT IT HOLDS (owner, 2026-12-02). The capture stock is a
+    founding grant; paid again to an abandoned world it made abandon → reclaim a free income every cycle.
+    Its works stay as they stand, and the founding charge is still spent whole.
+  */
+  const stock = standing ?? MULTI_WORLD.neutral[target.state.tier as NeutralTier].captureStock;
   await tx.update(planets).set({
     alloy: stock.alloy,
     crystal: stock.crystal,
     deuterium: stock.deuterium,
-    bufferAlloy: 0,
-    bufferCrystal: 0,
-    bufferDeuterium: 0,
+    ...(standing ? {} : { bufferAlloy: 0, bufferCrystal: 0, bufferDeuterium: 0 }),
   }).where(eq(planets.id, target.world.id));
   await schedule(tx, {
     seasonId: mission.seasonId,

@@ -1,0 +1,2 @@
+ALTER TABLE "monument_waves" ADD COLUMN "applied_capsules" jsonb DEFAULT '[]'::jsonb NOT NULL;--> statement-breakpoint
+ALTER TABLE "neutral_planet_state" ADD COLUMN "abandoned" boolean DEFAULT false NOT NULL;

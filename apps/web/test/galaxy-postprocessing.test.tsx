@@ -5,8 +5,8 @@ import { GalaxyPostprocessing } from '../src/galaxy/GalaxyPostprocessing.js';
 
 const probe = vi.hoisted(() => ({ builds: vi.fn(), mounts: vi.fn(), unmounts: vi.fn(), props: vi.fn(), lost: false }));
 vi.mock('@react-three/fiber', () => ({
-  useThree: (select: (state: { gl: { getContext: () => { isContextLost: () => boolean } } }) => unknown) =>
-    select({ gl: { getContext: () => ({ isContextLost: () => probe.lost }) } }),
+  useThree: (select: (state: { gl: { getContext: () => { isContextLost: () => boolean; getContextAttributes: () => object | null } } }) => unknown) =>
+    select({ gl: { getContext: () => ({ isContextLost: () => probe.lost, getContextAttributes: () => (probe.lost ? null : {}) }) } }),
 }));
 vi.mock('@react-three/postprocessing', () => ({
   EffectComposer: (props: { children: ReactNode; enabled: boolean; multisampling: number }) => {

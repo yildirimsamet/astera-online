@@ -1,6 +1,6 @@
 {
-  "id": "1cf83fd3-1ef1-4437-802e-4db8b7c147cb",
-  "prevId": "346ad625-3418-4730-a13b-bd3981252811",
+  "id": "346ad625-3418-4730-a13b-bd3981252811",
+  "prevId": "0de57507-4b4e-4a03-860b-1398e5cc4b28",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -15440,6 +15440,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": 0
+        },
+        "applied_capsules": {
+          "name": "applied_capsules",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
         }
       },
       "indexes": {
@@ -16659,6 +16666,13 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true
+        },
+        "abandoned": {
+          "name": "abandoned",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         }
       },
       "indexes": {
@@ -26967,7 +26981,7 @@
           "name": "defender_account_id",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "status": {
           "name": "status",
@@ -29279,70 +29293,6 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.v2_neutral_bases": {
-      "name": "v2_neutral_bases",
-      "schema": "",
-      "columns": {
-        "planet_id": {
-          "name": "planet_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "rest_until": {
-          "name": "rest_until",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "under_attack_raid_id": {
-          "name": "under_attack_raid_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "raids_won": {
-          "name": "raids_won",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "v2_neutral_bases_planet_id_planets_id_fk": {
-          "name": "v2_neutral_bases_planet_id_planets_id_fk",
-          "tableFrom": "v2_neutral_bases",
-          "tableTo": "planets",
-          "columnsFrom": [
-            "planet_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "v2_neutral_bases_raids_won": {
-          "name": "v2_neutral_bases_raids_won",
-          "value": "\"v2_neutral_bases\".\"raids_won\" >= 0"
-        }
-      },
       "isRLSEnabled": false
     }
   },

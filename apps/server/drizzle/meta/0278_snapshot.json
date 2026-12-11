@@ -1,6 +1,6 @@
 {
-  "id": "346ad625-3418-4730-a13b-bd3981252811",
-  "prevId": "0de57507-4b4e-4a03-860b-1398e5cc4b28",
+  "id": "0de57507-4b4e-4a03-860b-1398e5cc4b28",
+  "prevId": "c68aac65-90d4-4a79-8c4b-2b0854c15a29",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -15440,6 +15440,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": 0
+        },
+        "applied_capsules": {
+          "name": "applied_capsules",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
         }
       },
       "indexes": {
@@ -16659,6 +16666,13 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true
+        },
+        "abandoned": {
+          "name": "abandoned",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         }
       },
       "indexes": {
@@ -18570,14 +18584,14 @@
         },
         "alloy": {
           "name": "alloy",
-          "type": "double precision",
+          "type": "real",
           "primaryKey": false,
           "notNull": true,
           "default": 500
         },
         "crystal": {
           "name": "crystal",
-          "type": "double precision",
+          "type": "real",
           "primaryKey": false,
           "notNull": true,
           "default": 120
@@ -26703,12 +26717,6 @@
           "primaryKey": true,
           "notNull": true
         },
-        "planet_id": {
-          "name": "planet_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
         "doc": {
           "name": "doc",
           "type": "jsonb",
@@ -26740,6 +26748,25 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
+        },
+        "galaxy": {
+          "name": "galaxy",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "sector_x": {
+          "name": "sector_x",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sector_y": {
+          "name": "sector_y",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
         },
         "under_attack_raid_id": {
           "name": "under_attack_raid_id",
@@ -26784,6 +26811,33 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "v2_bases_sector_idx": {
+          "name": "v2_bases_sector_idx",
+          "columns": [
+            {
+              "expression": "galaxy",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "sector_x",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "sector_y",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -26799,31 +26853,10 @@
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
-        },
-        "v2_bases_planet_id_planets_id_fk": {
-          "name": "v2_bases_planet_id_planets_id_fk",
-          "tableFrom": "v2_bases",
-          "tableTo": "planets",
-          "columnsFrom": [
-            "planet_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "v2_bases_planet_id_unique": {
-          "name": "v2_bases_planet_id_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "planet_id"
-          ]
-        }
-      },
+      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
         "v2_bases_km": {
@@ -26833,6 +26866,14 @@
         "v2_bases_trophies": {
           "name": "v2_bases_trophies",
           "value": "\"v2_bases\".\"trophies\" >= 0"
+        },
+        "v2_bases_sector": {
+          "name": "v2_bases_sector",
+          "value": "\"v2_bases\".\"sector_x\" between 0 and 7 and \"v2_bases\".\"sector_y\" between 0 and 7"
+        },
+        "v2_bases_galaxy": {
+          "name": "v2_bases_galaxy",
+          "value": "\"v2_bases\".\"galaxy\" >= 1"
         }
       },
       "isRLSEnabled": false
@@ -26933,6 +26974,114 @@
       },
       "isRLSEnabled": false
     },
+    "public.v2_probes": {
+      "name": "v2_probes",
+      "schema": "",
+      "columns": {
+        "account_id": {
+          "name": "account_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "target_account_id": {
+          "name": "target_account_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "launched_at": {
+          "name": "launched_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "arrives_at": {
+          "name": "arrives_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "flying": {
+          "name": "flying",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "report": {
+          "name": "report",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reported_at": {
+          "name": "reported_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "v2_probes_due_idx": {
+          "name": "v2_probes_due_idx",
+          "columns": [
+            {
+              "expression": "arrives_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"v2_probes\".\"flying\"",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "v2_probes_account_id_accounts_id_fk": {
+          "name": "v2_probes_account_id_accounts_id_fk",
+          "tableFrom": "v2_probes",
+          "tableTo": "accounts",
+          "columnsFrom": [
+            "account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "v2_probes_target_account_id_accounts_id_fk": {
+          "name": "v2_probes_target_account_id_accounts_id_fk",
+          "tableFrom": "v2_probes",
+          "tableTo": "accounts",
+          "columnsFrom": [
+            "target_account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "v2_probes_account_id_target_account_id_pk": {
+          "name": "v2_probes_account_id_target_account_id_pk",
+          "columns": [
+            "account_id",
+            "target_account_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.v2_raids": {
       "name": "v2_raids",
       "schema": "",
@@ -26950,12 +27099,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'v2.1'"
-        },
-        "mission_id": {
-          "name": "mission_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
         },
         "attacker_account_id": {
           "name": "attacker_account_id",
@@ -26975,6 +27118,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "flight_sec": {
+          "name": "flight_sec",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
         "seed": {
           "name": "seed",
           "type": "integer",
@@ -26984,6 +27133,12 @@
         "fleet": {
           "name": "fleet",
           "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "launched_at": {
+          "name": "launched_at",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true
         },
@@ -26997,7 +27152,7 @@
           "name": "orbit_expires_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "scouted_at": {
           "name": "scouted_at",
@@ -27025,6 +27180,12 @@
         },
         "resolved_at": {
           "name": "resolved_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "return_arrives_at": {
+          "name": "return_arrives_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
@@ -27099,11 +27260,17 @@
           "method": "btree",
           "with": {}
         },
-        "v2_raids_status_idx": {
-          "name": "v2_raids_status_idx",
+        "v2_raids_due_idx": {
+          "name": "v2_raids_due_idx",
           "columns": [
             {
               "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "arrives_at",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -27116,19 +27283,6 @@
         }
       },
       "foreignKeys": {
-        "v2_raids_mission_id_missions_id_fk": {
-          "name": "v2_raids_mission_id_missions_id_fk",
-          "tableFrom": "v2_raids",
-          "tableTo": "missions",
-          "columnsFrom": [
-            "mission_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
         "v2_raids_attacker_account_id_accounts_id_fk": {
           "name": "v2_raids_attacker_account_id_accounts_id_fk",
           "tableFrom": "v2_raids",
@@ -27157,20 +27311,16 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "v2_raids_mission_id_unique": {
-          "name": "v2_raids_mission_id_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "mission_id"
-          ]
-        }
-      },
+      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
         "v2_raids_status": {
           "name": "v2_raids_status",
-          "value": "\"v2_raids\".\"status\" in ('ORBIT_READY','SCOUTING','ACTIVE','RESOLVED','TURNED')"
+          "value": "\"v2_raids\".\"status\" in ('IN_FLIGHT','ORBIT_READY','SCOUTING','ACTIVE','RESOLVED','RETURNING','COMPLETED','ABORTED')"
+        },
+        "v2_raids_flight": {
+          "name": "v2_raids_flight",
+          "value": "\"v2_raids\".\"flight_sec\" in (60, 180, 300)"
         }
       },
       "isRLSEnabled": false
@@ -29348,8 +29498,7 @@
         "newcomer_hour",
         "probe_defence",
         "honor_penalty_sync",
-        "synthesis_complete",
-        "base_due"
+        "synthesis_complete"
       ]
     },
     "public.event_status": {

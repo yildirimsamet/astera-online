@@ -144,6 +144,8 @@ export function installPlacementGate(app: FastifyInstance, url: string, max = 2,
     if (!route.url.startsWith('/api/') || route.url === '/api/stream'
       || route.url === '/api/auth/security' || route.url === '/api/auth/capabilities'
       || route.url === '/api/auth/account-deletion' || route.url.startsWith('/api/admin/account-deletion')
+      // Operator reports read no galaxy a move could change. A slow one held a lease connection for 30 s (Sentry API-4/5).
+      || route.url.startsWith('/api/admin/analytics')
       // Neither has anything to do with a placement. A refresh carrying a live token, and
       // the public notice read by a signed-in client, queued here behind planet commands.
       || route.url === '/api/auth/refresh' || route.url === '/api/maintenance'

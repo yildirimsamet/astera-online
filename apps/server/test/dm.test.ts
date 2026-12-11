@@ -162,6 +162,19 @@ describe('seasonal direct messages', () => {
     expect((await app.inject({ method: 'POST', url: `/api/dm/conversations/${id}/read`, headers: auth[0], payload: { messageId: otherId } })).statusCode).toBe(404);
   });
 
+  it('pages back through older messages with a cursor (Sentry API-3)', async () => {
+    const first = postResult.parse((await send(0, fixture.playerIds[1]!, 'First')).json());
+    fixture.clock.set(new Date(fixture.clock.now().getTime() + 1000));
+    await send(0, fixture.playerIds[1]!, 'Second');
+    const latest = await app.inject({ method: 'GET', url: `/api/dm/conversations/${first.conversationId}/messages?limit=1`, headers: auth[0] });
+    expect(latest.statusCode, latest.body).toBe(200);
+    const newest = z.object({ messages: z.array(z.object({ id: z.string(), content: z.string() })) }).parse(latest.json()).messages;
+    expect(newest.map((message) => message.content)).toEqual(['Second']);
+    const older = await app.inject({ method: 'GET', url: `/api/dm/conversations/${first.conversationId}/messages?limit=1&before=${newest[0]!.id}`, headers: auth[0] });
+    expect(older.statusCode, older.body).toBe(200);
+    expect(pageResult.parse(older.json()).messages.map((message) => message.content)).toEqual(['First']);
+  });
+
   it('limits DM bursts and allows sending again after the window', async () => {
     for (let index = 0; index < CHAT.burst; index += 1) {
       expect((await send(0, fixture.playerIds[1]!)).statusCode).toBe(200);

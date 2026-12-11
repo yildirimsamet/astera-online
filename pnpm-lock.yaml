@@ -8,6 +8,9 @@ patchedDependencies:
   drizzle-orm@0.45.2:
     hash: soak5sos3r6t6aqhypaslnzncq
     path: patches/drizzle-orm@0.45.2.patch
+  postgres@3.4.9:
+    hash: ay3xcl2epkmsd4zl5u52atyw5u
+    path: patches/postgres@3.4.9.patch
 
 importers:
 
@@ -78,7 +81,7 @@ importers:
         version: 11.10.0(rollup@4.62.4)
       drizzle-orm:
         specifier: ^0.45.2
-        version: 0.45.2(patch_hash=soak5sos3r6t6aqhypaslnzncq)(@opentelemetry/api@1.10.0)(gel@2.2.0)(postgres@3.4.9)
+        version: 0.45.2(patch_hash=soak5sos3r6t6aqhypaslnzncq)(@opentelemetry/api@1.10.0)(gel@2.2.0)(postgres@3.4.9(patch_hash=ay3xcl2epkmsd4zl5u52atyw5u))
       fastify:
         specifier: ^5.2.0
         version: 5.12.0
@@ -96,7 +99,7 @@ importers:
         version: 9.14.0
       postgres:
         specifier: ^3.4.5
-        version: 3.4.9
+        version: 3.4.9(patch_hash=ay3xcl2epkmsd4zl5u52atyw5u)
       sanitize-html:
         specifier: ^2.17.7
         version: 2.17.7
@@ -7359,11 +7362,11 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  drizzle-orm@0.45.2(patch_hash=soak5sos3r6t6aqhypaslnzncq)(@opentelemetry/api@1.10.0)(gel@2.2.0)(postgres@3.4.9):
+  drizzle-orm@0.45.2(patch_hash=soak5sos3r6t6aqhypaslnzncq)(@opentelemetry/api@1.10.0)(gel@2.2.0)(postgres@3.4.9(patch_hash=ay3xcl2epkmsd4zl5u52atyw5u)):
     optionalDependencies:
       '@opentelemetry/api': 1.10.0
       gel: 2.2.0
-      postgres: 3.4.9
+      postgres: 3.4.9(patch_hash=ay3xcl2epkmsd4zl5u52atyw5u)
 
   dunder-proto@1.0.1:
     dependencies:
@@ -8518,7 +8521,7 @@ snapshots:
       picocolors: 1.1.1
       source-map-js: 1.2.1
 
-  postgres@3.4.9: {}
+  postgres@3.4.9(patch_hash=ay3xcl2epkmsd4zl5u52atyw5u): {}
 
   postprocessing@6.39.4(three@0.185.1):
     dependencies:

@@ -35,7 +35,7 @@ export function CapsuleRow({ kind, fleet, held, chosen, onChange }: {
         label={t(`synthesis.capsule.${choice.id}.name`)}
         sub={<>
           {/* What it does is read before the press (decision support), its price under it. */}
-          <span>{capsuleWords(t, choice.id, kind === 'attack' || kind === 'clan_war')}</span><br />
+          <span>{capsuleWords(t, choice.id, kind === 'attack' || kind === 'clan_war' || kind === 'monument_attack')}</span><br />
           <Stock choice={choice} />
           {!choice.enough && <><br /><span>{t('synthesis.launch.short')}</span></>}
         </>}

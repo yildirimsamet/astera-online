@@ -2,7 +2,7 @@ import { accountForPlayer, chatVisibleTo, lockCommunityPair } from './communityB
 import { randomUUID } from 'node:crypto';
 import { claimChatMedia } from './chatMedia.js';
 import type { ChatMedia } from '@astera/rules';
-import { and, asc, desc, eq, inArray, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, lt, or, sql } from 'drizzle-orm';
 import { CHAT } from '@astera/rules';
 import type { Clock } from '../clock.js';
 import type { Db, Queryable, Tx } from '../db/client.js';
@@ -187,7 +187,7 @@ export async function dmPage(db: Db, accountId: string, conversationId: string, 
     .where(and(
       eq(dmMessages.conversationId, conversationId),
       cursor ? or(
-        sql`${dmMessages.createdAt} < ${cursor.createdAt}`,
+        lt(dmMessages.createdAt, cursor.createdAt),
         and(eq(dmMessages.createdAt, cursor.createdAt), sql`${dmMessages.id} < ${cursor.id}`),
       ) : undefined,
     ))

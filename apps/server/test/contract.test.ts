@@ -873,6 +873,10 @@ describe('every payload the client parses', () => {
 
     f.clock.advance(CLAN.adaptationMinutes);
     clanEventsPageSchema.parse(await get('/api/clan/events'));
+    // Sentry API-3's twin: an older page by cursor must not 500 on a Date parameter.
+    const newestEvent = clanEventsPageSchema.parse(await get('/api/clan/events?limit=1')).events[0];
+    expect(newestEvent).toBeDefined();
+    clanEventsPageSchema.parse(await get(`/api/clan/events?limit=1&before=${newestEvent!.id}`));
     clanDepotSchema.parse(await get('/api/clan/depot'));
     clanAidSchema.parse(await get('/api/clan/aid'));
     clanChatPageSchema.parse(await get('/api/clan/chat'));

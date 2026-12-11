@@ -5,14 +5,14 @@ import { HonorSoloNotice } from '../ui/HonorSoloNotice.js';
 import { RadiationBombControl } from './RadiationBombControls.js';
 import { TargetRadiationInstrument } from '../ui/TargetRadiationInstrument.js';
 import { techOf } from '../lib/navigation.js';
-import { MOBILE_HULLS, MONUMENT_BALANCE, MONUMENT_PROBE_LOSS_CHANCE, PROBE, combatValue, fleetCount, fleetEntries, hangarLoad, partitionCombatFleet, type Fleet, type HullId } from '@astera/rules';
+import { MOBILE_HULLS, MONUMENT_BALANCE, MONUMENT_PROBE_LOSS_CHANCE, PROBE, combatValue, fleetCount, fleetEntries, hangarLoad, monumentCapsuleKind, partitionCombatFleet, type Fleet, type HullId } from '@astera/rules';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { createIdempotencyKey, type MonumentSendInput } from '../api/client.js';
 import { useApi } from '../api/context.js';
-import { keys, useGalaxy, useMonumentActions, useMonuments, useNotifications } from '../api/queries.js';
-import type { MonumentWave, PlanetView, PublicMonument } from '../api/schemas.js';
+import { keys, useCapsuleStock, useGalaxy, useMonumentActions, useMonuments, useNotifications } from '../api/queries.js';
+import type { CapsuleIdView, MonumentWave, PlanetView, PublicMonument } from '../api/schemas.js';
 import { describeError } from '../i18n/errors.js';
 import { hullName, monumentHonoree, monumentName } from '../i18n/names.js';
 import { activeMonumentInbound } from '../lib/notifications.js';
@@ -32,6 +32,8 @@ import { useCommanderShip } from '../api/commanderShip.js';
 import { escortOf } from '../lib/admiralEscort.js';
 import { serverNow } from '../lib/clock.js';
 import { EscortRow } from '../ui/EscortRow.js';
+import { CapsuleRow } from '../ui/CapsuleRow.js';
+import { capsuleChoices } from '../lib/synthesis.js';
 
 type ArrivalOutcome = 'JOIN' | 'FIGHT' | 'GARRISON' | 'CAPTURE';
 type MonumentPage = 'target' | 'send' | 'waves';
@@ -84,6 +86,12 @@ export function MonumentSheet({ monumentId, origin, playerId, clanId, onClose, o
   const escort = escortOf(useCommanderShip(true).data, serverNow());
   const [escortWanted, setEscortWanted] = useState(false);
   const escorted = escortWanted && escort?.kind === 'ready';
+  // Sentez capsules (owner 2026-12-02): an attack may wear both; a reinforcement warns nobody, so the veil alone.
+  const capsuleKind = monumentCapsuleKind(purpose);
+  const capsuleStock = useCapsuleStock();
+  const [capsules, setCapsules] = useState<CapsuleIdView[]>([]);
+  const wearing = capsuleStock ? capsuleChoices(capsuleKind, fleet, capsuleStock)
+    .filter((one) => one.enough && capsules.includes(one.id)).map((one) => one.id) : [];
   const quotedFleet = useDebouncedValue(fleet);
   const quoteReady = JSON.stringify(quotedFleet) === JSON.stringify(fleet);
   const quote = useQuery({ queryKey: [...keys.monuments, 'quote', monumentId, origin.planet.id, purpose, quotedFleet, escorted],
@@ -92,7 +100,7 @@ export function MonumentSheet({ monumentId, origin, playerId, clanId, onClose, o
   // No consent switches (owner 2026-11-17): the risks the quote names stand over the hold, and holding accepts them.
   const input: MonumentSendInput = { originPlanetId: origin.planet.id, purpose, fleet,
     acknowledgeShieldLoss: quote.data?.shieldWouldDrop === true, acknowledgeRadiationLoss: (quote.data?.outboundForecast.destroyed ?? 0) > 0,
-    ...(escorted ? { admiral: true } : {}) };
+    ...(escorted ? { admiral: true } : {}), ...(wearing.length > 0 ? { capsules: wearing } : {}) };
   const sendKey = useConfirmationKey(JSON.stringify({ monumentId, ...input }));
   const probeKey = useConfirmationKey(`${monumentId}:${origin.planet.id}:${String(probeConfirmation)}`);
   const refusal = silentSpace ? t('faults.launchBlock.SILENT_SPACE')
@@ -223,6 +231,7 @@ export function MonumentSheet({ monumentId, origin, playerId, clanId, onClose, o
           </div>)}
         </div>
         <EscortRow escort={escort} on={escorted} onChange={setEscortWanted} monument />
+        <CapsuleRow kind={capsuleKind} fleet={fleet} held={capsuleStock} chosen={capsules} onChange={setCapsules} />
         {picked > 0 && quote.data && target.motion && <MonumentRoutePreview from={origin.planet.position} motion={target.motion} arriveAt={quote.data.arriveAt.getTime()} now={now} />}
         {picked > 0 && quoteReady && quote.data && <div data-testid="monument-quote" className="gk-well gk-mon__quote">
           <div data-testid="monument-plates" className="gk-mon__plates">

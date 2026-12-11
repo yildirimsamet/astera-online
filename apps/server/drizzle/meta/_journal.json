@@ -1937,43 +1937,50 @@
     {
       "idx": 276,
       "version": "7",
-      "when": 1796166767934,
-      "tag": "0276_astera_v2_core",
+      "when": 1796209052158,
+      "tag": "0276_abandon_reclaim_monument_capsules",
       "breakpoints": true
     },
     {
       "idx": 277,
       "version": "7",
-      "when": 1796290558971,
-      "tag": "0277_v2_galaxy",
+      "when": 1796209053158,
+      "tag": "0277_astera_v2_core",
       "breakpoints": true
     },
     {
       "idx": 278,
       "version": "7",
-      "when": 1796305662940,
-      "tag": "0278_v2_world",
+      "when": 1796290558971,
+      "tag": "0278_v2_galaxy",
       "breakpoints": true
     },
     {
       "idx": 279,
       "version": "7",
-      "when": 1796392000000,
-      "tag": "0279_v2_neutral_bases",
+      "when": 1796305662940,
+      "tag": "0279_v2_world",
       "breakpoints": true
     },
     {
       "idx": 280,
       "version": "7",
-      "when": 1796478400000,
-      "tag": "0280_v2_capsules",
+      "when": 1796392000000,
+      "tag": "0280_v2_neutral_bases",
       "breakpoints": true
     },
     {
       "idx": 281,
       "version": "7",
+      "when": 1796478400000,
+      "tag": "0281_v2_capsules",
+      "breakpoints": true
+    },
+    {
+      "idx": 282,
+      "version": "7",
       "when": 1796564800000,
-      "tag": "0281_v2_silent_space",
+      "tag": "0282_v2_silent_space",
       "breakpoints": true
     }
   ]

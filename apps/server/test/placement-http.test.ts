@@ -159,3 +159,21 @@ it('admits a leased write with two statements: placement under its lock, then th
   expect(second.statusCode).toBe(200);
   expect(Number(second.headers['x-db-statements'])).toBe(3);
 });
+it('serves the admin analytics reads outside the players’ placement lease (Sentry API-4/5)', async () => {
+  // One slow report held one of each API's two lease connections for 30 s on 2026-11-30.
+  const f = await seedWorld(1);
+  built = buildApp({ env: testEnv({ PLACEMENT_POOL_MAX: '1' }), db: f.db, clock: f.clock, logger: pino({ level: 'silent' }) });
+  const { requireAuth } = await import('../src/routes/auth.js');
+  let release = () => { /* assigned synchronously by the promise constructor */ };
+  const held = new Promise<void>(resolve => { release = resolve; });
+  let entered = false;
+  built.app.get('/api/admin/analytics/slow-report-test', { preHandler: requireAuth }, async () => { entered = true; await held; return { ok: true }; });
+  built.app.get('/api/placement-player-test', { preHandler: requireAuth }, () => ({ ok: true }));
+  const authorization = `Bearer ${await built.app.tokens.issueAccess(f.accountIds[0]!)}`;
+  const report = built.app.inject({ url: '/api/admin/analytics/slow-report-test', headers: { authorization } });
+  await vi.waitFor(() => { expect(entered).toBe(true); });
+  const player = await built.app.inject({ url: '/api/placement-player-test', headers: { authorization } });
+  release();
+  expect(player.statusCode).toBe(200);
+  expect((await report).statusCode).toBe(200);
+});

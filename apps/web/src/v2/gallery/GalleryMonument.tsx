@@ -4,6 +4,7 @@ import { Api } from '../../api/client.js';
 import { ApiProvider } from '../../api/context.js';
 import { MonumentSheet } from '../../screens/MonumentSheet.js';
 import { planetView } from '../../../test/fixtures.js';
+import { SynthesisSeed } from './GallerySynthesis.js';
 
 /**
  * THE MONUMENT SHEET (C22) against a stub server: a Hard monument held by another
@@ -44,7 +45,8 @@ const quote = {
 
 const json = (body: unknown): Response => new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
 
-export function GalleryMonument() {
+/** `capsules`: the reader holds Sentez capsules, so a picked wave offers them (owner 2026-12-02). */
+export function GalleryMonument({ capsules = false }: { capsules?: boolean }) {
   const [api] = useState(() => new Api({
     fetch: (url: string | URL | Request) => {
       const path = typeof url === 'string' ? url : url instanceof URL ? url.pathname : url.url;
@@ -61,7 +63,9 @@ export function GalleryMonument() {
   return (
     <QueryClientProvider client={client}>
       <ApiProvider api={api}>
-        <MonumentSheet monumentId={ID} origin={origin} playerId="self" clanId={null} onClose={() => undefined} onClanTarget={() => undefined} />
+        {capsules
+          ? <SynthesisSeed><MonumentSheet monumentId={ID} origin={origin} playerId="self" clanId={null} onClose={() => undefined} onClanTarget={() => undefined} /></SynthesisSeed>
+          : <MonumentSheet monumentId={ID} origin={origin} playerId="self" clanId={null} onClose={() => undefined} onClanTarget={() => undefined} />}
       </ApiProvider>
     </QueryClientProvider>
   );

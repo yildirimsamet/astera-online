@@ -1,0 +1,42 @@
+diff --git a/cjs/src/connection.js b/cjs/src/connection.js
+index 07f6716702ac888215c86ad6e0071aaf55ae519c..5100ddac00b950c16c44e641e597b182b4583a35 100644
+--- a/cjs/src/connection.js
++++ b/cjs/src/connection.js
+@@ -157,6 +157,16 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+     if (terminated)
+       return queryError(q, Errors.connection('CONNECTION_DESTROYED', options))
+ 
++    // Astera patch (Sentry API-4/5): a reserved connection (a transaction) can be handed its
++    // COMMIT/ROLLBACK after the server closed it. Writing then threw `null.write` outside any
++    // promise, killing the process, and left the statement unanswered. Answering `true` keeps the
++    // dead connection in the closed queue: a falsy answer moved it to `full`, where the pool waited
++    // on it forever.
++    if (!socket) {
++      queryError(q, Errors.connection('CONNECTION_CLOSED', options))
++      return true
++    }
++
+     if (stream)
+       return queryError(q, Errors.generic('COPY_IN_PROGRESS', 'You cannot execute queries during copy'))
+ 
+diff --git a/src/connection.js b/src/connection.js
+index 1b1cccde43b4570d5d071d6ffaab2669b3c2065a..615e57379f2d49668444ca8f4bf57c33f0836887 100644
+--- a/src/connection.js
++++ b/src/connection.js
+@@ -157,6 +157,16 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+     if (terminated)
+       return queryError(q, Errors.connection('CONNECTION_DESTROYED', options))
+ 
++    // Astera patch (Sentry API-4/5): a reserved connection (a transaction) can be handed its
++    // COMMIT/ROLLBACK after the server closed it. Writing then threw `null.write` outside any
++    // promise, killing the process, and left the statement unanswered. Answering `true` keeps the
++    // dead connection in the closed queue: a falsy answer moved it to `full`, where the pool waited
++    // on it forever.
++    if (!socket) {
++      queryError(q, Errors.connection('CONNECTION_CLOSED', options))
++      return true
++    }
++
+     if (stream)
+       return queryError(q, Errors.generic('COPY_IN_PROGRESS', 'You cannot execute queries during copy'))
+ 
