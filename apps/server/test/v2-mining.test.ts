@@ -1,7 +1,7 @@
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { asteroidActive } from '@astera/rules';
+import { BASE_RULESET_VERSION, asteroidActive, prospectorReturnSpeed, prospectorSpeed, travelExact } from '@astera/rules';
 import type { BaseDoc } from '@astera/rules/base2d';
 import { asteroidSpawnHours, miningRuns, planets, units } from '../src/db/schema.js';
 import { asteroidId } from '../src/services/asteroidField.js';
@@ -75,6 +75,32 @@ describe('v2 mining', () => {
     }
     throw new Error('the craft never came home');
   };
+
+  /** G8 is the base season's pace (owner 2026-12-11): the drill flies 3×, laden home at full speed. */
+  it('flies the base season’s drill at G8 pace, out and laden home alike', async () => {
+    const status = z.object({ craftSpeed: z.number() }).passthrough().parse((await me.call('GET', '/api/mining')).json());
+    expect(status.craftSpeed).toBe(prospectorSpeed([], BASE_RULESET_VERSION));
+    const sent = await me.call('POST', '/api/mining/launch', { asteroidId: await rock(), craft: 2 });
+    expect(sent.statusCode, sent.body).toBe(200);
+    const [run] = await t.db.select().from(miningRuns).where(eq(miningRuns.planetId, planetId));
+    if (!run) throw new Error('no run');
+    const [world] = await t.db.select().from(planets).where(eq(planets.id, planetId));
+    if (!world) throw new Error('no world');
+    const leg = Math.hypot(run.interceptX - world.x, run.interceptY - world.y, run.interceptZ - world.z);
+    const outMinutes = (run.arriveAt.getTime() - run.departAt.getTime()) / 60_000;
+    expect(outMinutes).toBeLessThan(travelExact(leg, prospectorSpeed([], 1)));
+    for (let i = 0; i < 400; i++) {
+      t.later(60_000);
+      await t.tick();
+      const [now] = await t.db.select().from(miningRuns).where(eq(miningRuns.id, run.id));
+      if (now?.homeAt && now.status !== 'outbound') {
+        const homeMinutes = (now.homeAt.getTime() - now.arriveAt.getTime()) / 60_000;
+        expect(homeMinutes).toBeCloseTo(travelExact(leg, prospectorReturnSpeed([], true, BASE_RULESET_VERSION)), 1);
+        return;
+      }
+    }
+    throw new Error('the craft never turned home');
+  });
 
   it('what is dug lands in the base’s storages, and the craft stand at home again', async () => {
     const run = await dig();

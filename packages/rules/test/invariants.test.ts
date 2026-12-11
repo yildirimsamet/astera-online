@@ -518,8 +518,8 @@ describe('the asteroid field', () => {
   });
 
   it('lifts every craft with a Derrick, and the ship card agrees', () => {
-    expect(prospectorSpeed([])).toBe(PROSPECTOR.speed);
-    expect(prospectorSpeed(['DERRICK'])).toBe(PROSPECTOR.speed * SATELLITES.DERRICK.speed);
+    expect(prospectorSpeed([], MULTI_WORLD.rulesetVersion)).toBe(PROSPECTOR.speed);
+    expect(prospectorSpeed(['DERRICK'], MULTI_WORLD.rulesetVersion)).toBe(PROSPECTOR.speed * SATELLITES.DERRICK.speed);
     // The ship card duplicates the live figure so a card has something honest to
     // print. If they drift, one of the two screens is lying.
     expect(HULLS.PROSPECTOR.speed).toBe(PROSPECTOR.speed);
@@ -549,7 +549,7 @@ describe('the asteroid field', () => {
    * and the solver is relying on the step being fine enough.
    */
   it('keeps the faster Prospector above the monotonic-root threshold', () => {
-    expect(prospectorSpeed([])).toBeGreaterThan(
+    expect(prospectorSpeed([], MULTI_WORLD.rulesetVersion)).toBeGreaterThan(
       TRAVEL.distanceFactor * GALAXY.asteroidSpeedMax,
     );
   });
@@ -600,7 +600,7 @@ describe('the asteroid field', () => {
     const leads: number[] = [];
     for (const planet of spec.slots.slice(0, 8)) {
       for (const rock of rocks.slice(0, 120)) {
-        const hit = interceptAsteroid(planet, prospectorSpeed([]), rock, rock.appearsAt + 1);
+        const hit = interceptAsteroid(planet, prospectorSpeed([], MULTI_WORLD.rulesetVersion), rock, rock.appearsAt + 1);
         if (!hit) continue;
         // How far round its orbit the rock travelled while the craft was flying.
         leads.push(hit.flightMinutes / rock.period);
@@ -618,7 +618,7 @@ describe('the asteroid field', () => {
     for (const planet of spec.slots.slice(0, 8)) {
       for (const rock of rocks.slice(0, 120)) {
         const now = rock.appearsAt + 1;
-        const hit = interceptAsteroid(planet, prospectorSpeed([]), rock, now);
+        const hit = interceptAsteroid(planet, prospectorSpeed([], MULTI_WORLD.rulesetVersion), rock, now);
         if (hit) laps.push(hit.flightMinutes / rock.period);
       }
     }
@@ -671,9 +671,9 @@ describe('the asteroid field', () => {
   it('keeps generated rocks reachable until their closing moments across the gate seeds', () => {
     for (const [speed, maxFlight, maxLaps] of [
       // measured at radius 4500 with the 25% craft/rock slowdown: 17.344 min / 0.806 laps
-      [prospectorSpeed([]), 18, 0.82],
+      [prospectorSpeed([], MULTI_WORLD.rulesetVersion), 18, 0.82],
       // Derrick: 11.617 min / 0.530 laps
-      [prospectorSpeed(['DERRICK']), 12, 0.54],
+      [prospectorSpeed(['DERRICK'], MULTI_WORLD.rulesetVersion), 12, 0.54],
     ] as const) {
       for (const seed of [42, 7, 99, 4242, 1337]) {
         const generated = generateGalaxy(seed, 50);
@@ -708,7 +708,7 @@ describe('the asteroid field', () => {
         (rockIndex, slotIndex, when, derrick) => {
           const a = rocks[rockIndex]!;
           const planet = spec.slots[slotIndex]!;
-          const speed = prospectorSpeed(derrick ? ['DERRICK'] : []);
+          const speed = prospectorSpeed(derrick ? ['DERRICK'] : [], MULTI_WORLD.rulesetVersion);
           const now = a.appearsAt + (a.expiresAt - a.appearsAt) * when;
 
           const hit = interceptAsteroid(planet, speed, a, now);
@@ -775,7 +775,7 @@ describe('the asteroid field', () => {
    */
   it('finds the earliest meeting there is, not a later one', () => {
     const rock = rocks[11]!;
-    const speed = prospectorSpeed(['DERRICK']);
+    const speed = prospectorSpeed(['DERRICK'], MULTI_WORLD.rulesetVersion);
     const planet = spec.slots[3]!;
     const now = rock.appearsAt + 2;
     const hit = interceptAsteroid(planet, speed, rock, now);
@@ -801,7 +801,7 @@ describe('the asteroid field', () => {
    */
   it('never returns an instant flight', () => {
     for (const rock of rocks.slice(0, 60)) {
-      const hit = interceptAsteroid(spec.slots[0]!, prospectorSpeed(['DERRICK']), rock, rock.appearsAt + 1);
+      const hit = interceptAsteroid(spec.slots[0]!, prospectorSpeed(['DERRICK'], MULTI_WORLD.rulesetVersion), rock, rock.appearsAt + 1);
       if (hit) expect(hit.flightMinutes).toBeGreaterThan(0);
     }
   });

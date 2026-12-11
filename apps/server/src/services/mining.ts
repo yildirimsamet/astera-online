@@ -111,6 +111,13 @@ async function fieldOf(tx: Queryable, seasonId: string, now: Date): Promise<{
   return { ...raw.field, asteroids: await applySpawnGate(tx, raw.season, 'ASTEROID', raw.field.asteroids, now) };
 }
 
+/** The rule set a galaxy was dealt: it decides the drill's pace (G8 is the base season's). */
+async function rulesetOf(tx: Queryable, seasonId: string): Promise<number> {
+  const [season] = await tx.select({ rulesetVersion: seasons.rulesetVersion }).from(seasons).where(eq(seasons.id, seasonId));
+  if (!season) throw new GameError('SEASON_NOT_FOUND', 'No such season', 404);
+  return season.rulesetVersion;
+}
+
 /** The planned field before the spawn gate — only the gate itself and its tests read this. */
 export async function rawAsteroidField(tx: Queryable, seasonId: string, now: Date): Promise<{
   season: typeof seasons.$inferSelect;
@@ -280,13 +287,14 @@ export function projectPrivateMiningView(
    * Legacy aggregate clock, retained for already-open clients. New clients use
    * the independent landed batches below, so a rest never locks fresh craft.
    */
+  rulesetVersion: number,
   craftReadyAt: Date | null = null,
   craftCooldowns: readonly ProspectorCooldown[] = [],
 ) {
   return {
     /** Whether the DERRICK is in orbit. D25 — hardware, never a level. */
     derrick: orbit.includes('DERRICK'),
-    craftSpeed: prospectorSpeed(orbit),
+    craftSpeed: prospectorSpeed(orbit, rulesetVersion),
     craftHold: prospectorHold(orbit, tech),
     derrickHold: prospectorHold(['DERRICK'], tech),
     craftReadyAt,
@@ -335,7 +343,7 @@ export type MiningStatusView = ReturnType<typeof projectPrivateMiningView> & {
  */
 async function miningStatusAfterLaunch(
   tx: Tx,
-  origin: Pick<LockedPlanet, 'planetId' | 'playerId' | 'seasonId' | 'orbit' | 'now'>,
+  origin: Pick<LockedPlanet, 'planetId' | 'playerId' | 'seasonId' | 'orbit' | 'now' | 'rulesetVersion'>,
 ): Promise<MiningStatusView> {
   const runs = await activePlayerMiningRuns(tx, origin.playerId);
   const field = await fieldOf(tx, origin.seasonId, origin.now);
@@ -345,6 +353,7 @@ async function miningStatusAfterLaunch(
     runs,
     await techOf(tx, origin.playerId),
     field.asteroidKey,
+    origin.rulesetVersion,
     cooldowns.at(-1)?.readyAt ?? null,
     cooldowns,
   );
@@ -528,7 +537,7 @@ export async function launchMining(
 
     // Independently available craft may share a target. The origin row lock,
     // home inventory and flight bays guard concurrent dispatches, not the target.
-    const speed = prospectorSpeed(origin.orbit);
+    const speed = prospectorSpeed(origin.orbit, origin.rulesetVersion);
     const hit = interceptAsteroid(origin, speed, rock, nowMinutes);
     if (!hit) {
       throw new GameError(
@@ -543,7 +552,7 @@ export async function launchMining(
     // must not admit a run that cannot get home before the season closes. D117.
     const homeMinutes = travelExact(
       distance(hit.at, origin),
-      prospectorReturnSpeed(origin.orbit, true),
+      prospectorReturnSpeed(origin.orbit, true, origin.rulesetVersion),
     );
     assertSeasonOpenThrough(origin, addMinutes(arriveAt, homeMinutes));
     const holdEach = prospectorHold(origin.orbit, await techOf(tx, origin.playerId));
@@ -694,7 +703,7 @@ export async function recallMining(
       // return leg stops at the surface, leaving an immediate recall visibly
       // motionless for several seconds.
       distance(turn, outbound.from),
-      prospectorReturnSpeed(origin.orbit, false),
+      prospectorReturnSpeed(origin.orbit, false, origin.rulesetVersion),
     );
     const homeAt = addMinutes(now, returnMinutes);
 
@@ -758,6 +767,7 @@ async function turnRunsFromExhaustedAsteroid(
     ));
 
   let turned = false;
+  const rulesetVersion = candidates.length === 0 ? 0 : await rulesetOf(tx, seasonId);
   for (const run of candidates) {
     const [home] = await tx.select().from(planets).where(eq(planets.id, run.planetId));
     if (!home) throw new Error(`mining run ${run.id} references a missing planet`);
@@ -785,7 +795,7 @@ async function turnRunsFromExhaustedAsteroid(
       now,
       travelExact(
         distance(turn, outbound.from),
-        prospectorReturnSpeed(orbit, false),
+        prospectorReturnSpeed(orbit, false, rulesetVersion),
       ),
     );
 
@@ -945,7 +955,7 @@ export async function resolveMiningArrival(tx: Tx, runId: string, now: Date): Pr
   }
 
   /**
-   * A LADEN CRAFT FLIES HOME AT A THIRD OF ITS OUTBOUND SPEED. D117.
+   * A LADEN CRAFT FLIES HOME SLOWER THAN IT WENT OUT (half; full speed in a base-season galaxy, G8). D117.
    *
    * This is the only line that decides the return leg, and everything downstream
    * reads the `homeAt` it produces rather than recomputing a speed: the owner's
@@ -964,7 +974,7 @@ export async function resolveMiningArrival(tx: Tx, runId: string, now: Date): Pr
     // Re-read from what is CURRENTLY in orbit on purpose: the craft is a real
     // object being flown home, and a Derrick that lands while it is out
     // legitimately gets it back sooner. Only the aim point is frozen.
-    prospectorReturnSpeed(await orbitOf(tx, run.planetId), took > 0),
+    prospectorReturnSpeed(await orbitOf(tx, run.planetId), took > 0, await rulesetOf(tx, run.seasonId)),
   );
   const homeAt = addMinutes(now, back);
 
@@ -1527,14 +1537,14 @@ export async function launchHarvest(
     */
     const target = { x: field.x, y: field.y, z: field.z };
 
-    const speed = prospectorSpeed(origin.orbit);
+    const speed = prospectorSpeed(origin.orbit, origin.rulesetVersion);
     const dist = distance(origin, target);
     // A harvest is the same craft on a different errand, so it flies by the same
     // rule as a mining run — mining's own launch overhead, not a warship's. D48.
     // Budget a laden return conservatively; arrival selects the actual speed
     // from the haul, so an empty craft flies home at normal speed. D117.
     const outbound = travelExact(dist, speed);
-    const homeMinutes = travelExact(dist, prospectorReturnSpeed(origin.orbit, true));
+    const homeMinutes = travelExact(dist, prospectorReturnSpeed(origin.orbit, true, origin.rulesetVersion));
     const arriveAt = addMinutes(origin.now, outbound);
     assertSeasonOpenThrough(origin, addMinutes(arriveAt, homeMinutes));
     const holdEach = prospectorHold(origin.orbit, await techOf(tx, origin.playerId));

@@ -17,6 +17,7 @@ import {
   storageCap,
   telescopeCooldownHours,
   upgradeCost,
+  MULTI_WORLD,
 } from '@astera/rules';
 import { battleReports, planets, players } from '../src/db/schema.js';
 import { planetView } from '../src/services/planetView.js';
@@ -813,7 +814,7 @@ describe('what a satellite does', () => {
   /** The Derrick lifts every craft the planet owns, at once. */
   it('the Derrick makes a mining craft carry more and fly faster', () => {
     expect(prospectorHold(['DERRICK'], {})).toBeGreaterThan(prospectorHold([], {}));
-    expect(prospectorSpeed(['DERRICK'])).toBeGreaterThan(prospectorSpeed([]));
+    expect(prospectorSpeed(['DERRICK'], MULTI_WORLD.rulesetVersion)).toBeGreaterThan(prospectorSpeed([], MULTI_WORLD.rulesetVersion));
   });
 
   /** The Beacon shortens every leg a fleet flies out of this planet. */

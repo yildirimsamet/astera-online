@@ -5,8 +5,10 @@ import {
   DEBRIS,
   GALAXY,
   MULTI_WORLD,
+  PROBE,
   PROSPECTOR,
 } from './constants.js';
+import { BASE_PACE, baseApplies } from './baseRuleset.js';
 import { prospectorHoldMult, type TechLevels } from './tech.js';
 import { mulberry32, seededFrom } from './rng.js';
 import { drillHoldMult, drillSpeedMult } from './economy.js';
@@ -1221,11 +1223,11 @@ export function claimOre(
  * One satellite lifts the whole squadron at once — that is the Derrick's entire
  * job, and it is why it is worth a slot against production or fleet speed.
  */
-export const prospectorSpeed = (orbit: SatelliteSet): number =>
-  PROSPECTOR.speed * drillSpeedMult(orbit);
+export const prospectorSpeed = (orbit: SatelliteSet, rulesetVersion: number): number =>
+  PROSPECTOR.speed * (baseApplies(rulesetVersion) ? BASE_PACE.prospectorSpeed : 1) * drillSpeedMult(orbit);
 
 /**
- * Return speed for a mining craft (`PROSPECTOR.returnSpeedFactor`, 1 since G8 so laden and empty match).
+ * Return speed for a mining craft (`prospectorReturnFactor`: half in a live galaxy, full in a base-season one).
  *
  * One definition, because three processes have to agree on it: the server writes
  * `homeAt` from it, every consumer — the owner's craft, the public contact, the
@@ -1235,8 +1237,16 @@ export const prospectorSpeed = (orbit: SatelliteSet): number =>
  * A Derrick still lifts it: the multiplier is applied to the lifted speed rather
  * than to the base, so upgrading orbit shortens both legs in the same proportion.
  */
-export const prospectorReturnSpeed = (orbit: SatelliteSet, laden: boolean): number =>
-  prospectorSpeed(orbit) * (laden ? PROSPECTOR.returnSpeedFactor : 1);
+export const prospectorReturnSpeed = (orbit: SatelliteSet, laden: boolean, rulesetVersion: number): number =>
+  prospectorSpeed(orbit, rulesetVersion) * (laden ? prospectorReturnFactor(rulesetVersion) : 1);
+
+/** The share of its outbound speed a laden craft keeps on the way home in this galaxy. */
+export const prospectorReturnFactor = (rulesetVersion: number): number =>
+  baseApplies(rulesetVersion) ? BASE_PACE.prospectorReturnSpeedFactor : PROSPECTOR.returnSpeedFactor;
+
+/** A probe's speed in this galaxy, before research. */
+export const probeSpeed = (rulesetVersion: number): number =>
+  PROBE.speed * (baseApplies(rulesetVersion) ? BASE_PACE.probeSpeed : 1);
 
 /**
  * What one mining craft carries home. T8.

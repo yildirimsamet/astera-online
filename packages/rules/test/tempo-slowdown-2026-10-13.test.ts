@@ -13,6 +13,7 @@ import {
   repairMinutes, satelliteCost, satelliteMinutes, shipHpRepairMinutes, shipMinutes, storageCap,
   yardSpeedMult, yardThroughput,
   type PlanetEconomyState, type Resources, type TechLevels,
+  MULTI_WORLD,
 } from '../src/index.js';
 import { LIVE_HULLS, LIVE_MOBILE_HULLS } from './fixtures/liveLine.js';
 
@@ -55,10 +56,11 @@ describe('owner tempo overlays through the sixty-day season', () => {
   });
 
   it('keeps the probe and mining overlays independent of the preserved Death Star', () => {
-    expect(PROBE.speed).toBe(2632.5 * 0.90 * 0.90);
-    expect(HULLS.PROSPECTOR.speed).toBe(PROSPECTOR.speed);
-    expect(prospectorReturnSpeed([], false)).toBe(PROSPECTOR.speed);
-    expect(prospectorReturnSpeed([], true)).toBe(PROSPECTOR.speed * PROSPECTOR.returnSpeedFactor);
+    expect(PROBE.speed).toBe(3510 * 0.75 * 0.9);
+    expect(PROSPECTOR.speed).toBe(1237.5 * 0.8 * 0.9);
+    expect(HULLS.PROSPECTOR.speed).toBe(891);
+    expect(prospectorReturnSpeed([], false, MULTI_WORLD.rulesetVersion)).toBe(891);
+    expect(prospectorReturnSpeed([], true, MULTI_WORLD.rulesetVersion)).toBe(445.5);
     // The owner then raised the Death Star by 50% on 2026-10-16; the slowdown itself stands.
     expect(DEATH_STAR.speed).toBe(1250 * 0.8 * 1.5);
   });

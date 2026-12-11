@@ -88,7 +88,7 @@ describe('monthly fleet tempo', () => {
   it('keeps ground craft stationary and mining independent', () => {
     for (const id of GROUND_HULLS) expect(HULLS[id].speed).toBe(0);
     expect(HULLS.PROSPECTOR.speed).toBe(PROSPECTOR.speed);
-    expect(PROSPECTOR.speed).toBeGreaterThan(0);
+    expect(PROSPECTOR.speed).toBe(891);
   });
 });
 
@@ -173,15 +173,15 @@ describe('D152 Ship Propulsion ladder', () => {
  * pacing is a separate five-second rule and no longer pretends to be flight time.
  */
 describe('D153 probe speed', () => {
-  it('derives probe travel time directly from PROBE.speed', () => {
+  it('applies the additional ten-percent slowdown to the current probe speed', () => {
+    expect(PROBE.speed).toBe(3510 * 0.75 * 0.90);
+    expect(PROBE.speed).toBe(2369.25);
     expect(travelExact(1250, PROBE.speed)).toBeCloseTo(1250 * TRAVEL.distanceFactor / PROBE.speed, 12);
   });
 
-  /**
-   * Every hull sent at somebody, yes; the mining drill no longer (owner 2026-12-04, night: probes slowed below their old
-   * pace while G8 had made the Prospector 3× faster; it chases rocks, not commanders).
-   */
-  it('still outruns every hull in the game', () => {
+  /** In the live galaxy it outruns the drill too; G8's faster drill is the base season's (g8-speeds-ruleset.test.ts). */
+  it('still outruns every hull in the game, and the drill', () => {
+    expect(PROBE.speed).toBeGreaterThan(PROSPECTOR.speed);
     for (const id of LIVE_MOBILE_HULLS) {
       expect(PROBE.speed, `a ${HULLS[id].name} outruns a probe`)
         .toBeGreaterThan(HULLS[id].speed);
@@ -190,7 +190,7 @@ describe('D153 probe speed', () => {
 
   /** The cut is on the probe alone. Nothing else in the model reads it. */
   it('moves nothing but the probe', () => {
-    expect(HULLS.PROSPECTOR.speed).toBe(PROSPECTOR.speed);
+    expect(PROSPECTOR.speed).toBe(891);
     expect(fleetTravelExact(1250, { DART: 1 }, UNAIDED))
       .toBeCloseTo((15 - 1 / 6) / 2 / FLEET_SPEED_FACTOR);
   });

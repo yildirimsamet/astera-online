@@ -22,6 +22,7 @@ import {
   prospectorReturnSpeed,
   type InstrumentId,
   type PlannedGalaxyEvent,
+  MULTI_WORLD,
 } from '../src/index.js';
 import {
   activeAsteroids,
@@ -63,10 +64,11 @@ describe('the drill and the rock it meets', () => {
     }
   });
 
-  it('returns laden at full outbound speed (G8)', () => {
-    expect(PROSPECTOR.returnSpeedFactor).toBe(1);
-    expect(prospectorReturnSpeed([], true)).toBe(PROSPECTOR.speed * PROSPECTOR.returnSpeedFactor);
-    expect(prospectorReturnSpeed([], false)).toBe(PROSPECTOR.speed);
+  it('comes home at half speed laden, not a third', () => {
+    expect(PROSPECTOR.speed).toBe(891);
+    expect(PROSPECTOR.returnSpeedFactor).toBe(1 / 2);
+    expect(prospectorReturnSpeed([], true, MULTI_WORLD.rulesetVersion)).toBe(445.5);
+    expect(prospectorReturnSpeed([], false, MULTI_WORLD.rulesetVersion)).toBe(891);
     expect(PROSPECTOR.shortTripMinutes).toBe(4 / 3);
   });
 

@@ -20,6 +20,7 @@ import {
   visualLeg,
   worldRadius,
   type AsteroidSpec,
+  MULTI_WORLD,
 } from '@astera/rules';
 import {
   asteroidClaims,
@@ -337,7 +338,7 @@ describe('mining', () => {
        * the solver itself uses, so the tolerance can be exact.
        */
       const [home] = await f.db.select().from(planets).where(eq(planets.id, mine));
-      const flight = travelExact(distance(home!, run.intercept), prospectorSpeed([]));
+      const flight = travelExact(distance(home!, run.intercept), prospectorSpeed([], MULTI_WORLD.rulesetVersion));
       expect(Math.abs(flight - run.flightMinutes)).toBeLessThan(1e-6);
     });
 
@@ -729,7 +730,7 @@ describe('mining', () => {
         z: turning!.interceptZ,
       };
       const expectedHomeAt = recallAt.getTime()
-        + travelExact(distance(turn, outbound.from), prospectorReturnSpeed([], false)) * 60_000;
+        + travelExact(distance(turn, outbound.from), prospectorReturnSpeed([], false, MULTI_WORLD.rulesetVersion)) * 60_000;
       expect(Math.abs(recalled.homeAt.getTime() - expectedHomeAt)).toBeLessThanOrEqual(1);
 
       const stillAway = await f.db.select().from(units).where(and(
@@ -1217,8 +1218,8 @@ describe('mining', () => {
         alloy: 1000, crystal: 0, createdAt: f.clock.now(),
       });
       const now = f.clock.now().getTime();
-      const outboundMs = travelExact(1000, prospectorSpeed([])) * 60_000;
-      const roundTripMs = outboundMs + travelExact(1000, prospectorReturnSpeed([], true)) * 60_000;
+      const outboundMs = travelExact(1000, prospectorSpeed([], MULTI_WORLD.rulesetVersion)) * 60_000;
+      const roundTripMs = outboundMs + travelExact(1000, prospectorReturnSpeed([], true, MULTI_WORLD.rulesetVersion)) * 60_000;
       // Past outbound arrival, yet still short of the full round trip.
       const tooShort = Math.floor(roundTripMs - 1_000);
       const enough = Math.ceil(roundTripMs + 1_000);
@@ -1258,7 +1259,7 @@ describe('mining', () => {
       await worker(f).tick();
       const [back] = await f.db.select().from(miningRuns).where(eq(miningRuns.id, launched.runId));
       expect(back!.minedAlloy).toBe(200);
-      const expectedHome = legacyArrival.getTime() + travelExact(120, prospectorReturnSpeed([], true)) * 60_000;
+      const expectedHome = legacyArrival.getTime() + travelExact(120, prospectorReturnSpeed([], true, MULTI_WORLD.rulesetVersion)) * 60_000;
       expect(Math.abs(back!.homeAt!.getTime() - expectedHome)).toBeLessThanOrEqual(1);
     });
 
@@ -1303,7 +1304,7 @@ describe('mining', () => {
         expect(hauled).toBeGreaterThan(0);
         expect(hauled).toBeLessThan(back!.holdEach);
         const expected = run.arriveAt.getTime()
-          + travelExact(120, prospectorSpeed([]) * PROSPECTOR.returnSpeedFactor) * 60_000;
+          + travelExact(120, prospectorSpeed([], MULTI_WORLD.rulesetVersion) * PROSPECTOR.returnSpeedFactor) * 60_000;
         expect(Math.abs(back!.homeAt!.getTime() - expected)).toBeLessThanOrEqual(1);
       },
     );
@@ -1355,7 +1356,7 @@ describe('mining', () => {
         expect(back!.minedAlloy + back!.minedCrystal + back!.minedDeuterium).toBe(0);
         const dist = Math.hypot(back!.interceptX - home!.x, back!.interceptY - home!.y, back!.interceptZ - home!.z);
         expect(dist).toBeGreaterThan(0);
-        const expected = run.arriveAt.getTime() + travelExact(dist, prospectorSpeed(['DERRICK'])) * 60_000;
+        const expected = run.arriveAt.getTime() + travelExact(dist, prospectorSpeed(['DERRICK'], MULTI_WORLD.rulesetVersion)) * 60_000;
         expect(Math.abs(back!.homeAt!.getTime() - expected)).toBeLessThanOrEqual(1);
         const [event] = await f.db.select().from(scheduledEvents).where(and(
           eq(scheduledEvents.refId, run.runId), eq(scheduledEvents.kind, 'mining_return'),
@@ -1390,7 +1391,7 @@ describe('mining', () => {
         turned!.interceptZ - home!.z,
       );
       const expectedHomeAt = run.arriveAt.getTime()
-        + travelExact(back, prospectorReturnSpeed([], true)) * 60_000;
+        + travelExact(back, prospectorReturnSpeed([], true, MULTI_WORLD.rulesetVersion)) * 60_000;
 
       expect(turned!.status).toBe('returning');
       expect(Math.abs(turned!.homeAt!.getTime() - expectedHomeAt)).toBeLessThanOrEqual(1);
@@ -1414,7 +1415,7 @@ describe('mining', () => {
         turned!.interceptZ - home!.z,
       );
       const orbit: [] = [];
-      const expected = travelExact(back, prospectorReturnSpeed(orbit, true));
+      const expected = travelExact(back, prospectorReturnSpeed(orbit, true, MULTI_WORLD.rulesetVersion));
       // Compared in MILLISECONDS with a one-millisecond tolerance, not as a
       // fractional minute: `homeAt` is a Date, so the stored instant is quantised
       // to the millisecond and no closeness in minutes is tighter than that.
@@ -1427,7 +1428,7 @@ describe('mining', () => {
         outbound and laden return match for the same distance).
       */
       const actual = (turned!.homeAt!.getTime() - run.arriveAt.getTime()) / 60_000;
-      const outbound = travelExact(back, prospectorSpeed(orbit));
+      const outbound = travelExact(back, prospectorSpeed(orbit, MULTI_WORLD.rulesetVersion));
       expect(actual).toBeCloseTo(outbound / PROSPECTOR.returnSpeedFactor, 4);
     });
 
@@ -1460,12 +1461,12 @@ describe('mining', () => {
         turned!.interceptZ - home!.z,
       );
       const orbit: [] = [];
-      const expected = travelExact(back, prospectorReturnSpeed(orbit, true));
+      const expected = travelExact(back, prospectorReturnSpeed(orbit, true, MULTI_WORLD.rulesetVersion));
       expect(
         Math.abs(turned!.homeAt!.getTime() - (run.arriveAt.getTime() + expected * 60_000)),
       ).toBeLessThanOrEqual(1);
       const actual = (turned!.homeAt!.getTime() - run.arriveAt.getTime()) / 60_000;
-      expect(actual).toBeCloseTo(travelExact(back, prospectorSpeed(orbit)) / PROSPECTOR.returnSpeedFactor, 4);
+      expect(actual).toBeCloseTo(travelExact(back, prospectorSpeed(orbit, MULTI_WORLD.rulesetVersion)) / PROSPECTOR.returnSpeedFactor, 4);
     });
   });
 });

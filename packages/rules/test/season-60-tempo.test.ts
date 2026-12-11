@@ -12,6 +12,7 @@ import {
   prospectorReturnSpeed, radiationBombBuildSeconds, repairMinutes, seededFrom,
   shipHpRepairMinutes, storageCap, vacationCost, vaultProtects, worldRadius,
   type BuildingLevels, type PlanetEconomyState,
+  MULTI_WORLD,
 } from '../src/index.js';
 
 // Captured from the current 30-day season, before this transition. Values below
@@ -98,9 +99,10 @@ describe('60-day season transition', () => {
     expect(PIRATE.speedMin).toBeCloseTo(52.94117647058824 * 0.9, 10);
     expect(PIRATE.speedMax).toBeCloseTo(70.78651685393257 * 0.9, 10);
     expect(TRADE.speed).toBeCloseTo(19.823788546255507 * 0.9, 10);
-    expect(PROBE.speed).toBe(2632.5 * 0.90 * 0.90);
+    expect(PROBE.speed).toBe(2369.25);
+    expect(PROSPECTOR.speed).toBe(891);
     expect(HULLS.PROSPECTOR.speed).toBe(PROSPECTOR.speed);
-    expect(prospectorReturnSpeed([], true)).toBe(PROSPECTOR.speed * PROSPECTOR.returnSpeedFactor);
+    expect(prospectorReturnSpeed([], true, MULTI_WORLD.rulesetVersion)).toBe(445.5);
     expect(fleetTravelExact(1250, { DART: 2 }, { tech: {}, boost: 1 })).toBeCloseTo(12.36111111111111 / 0.9, 9);
     expect(GALAXY.asteroidSpeedMax).toBe(562.5);
   });

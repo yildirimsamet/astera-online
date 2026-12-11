@@ -5,6 +5,7 @@ import { missions, planets, strategicAssets, strategicImpacts } from '../src/db/
 import {
   TRAFFIC, DEATH_STAR, activeAsteroids, engagementEndsAt,
   interceptAsteroid, prospectorSpeed,
+  MULTI_WORLD,
 } from '@astera/rules';
 import { launchAttack } from '../src/services/mission.js';
 import { launchMining } from '../src/services/mining.js';
@@ -444,7 +445,7 @@ describe('one galaxy, one clock', () => {
     const rock = activeAsteroids(f.asteroids, 250).find((candidate) =>
       interceptAsteroid(
         { x: origin!.x, y: origin!.y, z: origin!.z },
-        prospectorSpeed([]),
+        prospectorSpeed([], MULTI_WORLD.rulesetVersion),
         candidate,
         250,
       ) !== null);

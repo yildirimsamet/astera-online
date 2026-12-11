@@ -325,10 +325,10 @@ async function soloOpeningPlan(
     const field = projectPlayerAsteroidField(snapshot, snapshot.asteroidKey, epochs, f.clock.now(), false);
     const minute = (f.clock.now().getTime() - snapshot.startsAt.getTime()) / 60_000;
     const options = field.asteroids.filter((rock) => !rock.isotopeRich).flatMap((rock) => {
-      const hit = interceptOrbit(current, prospectorSpeed(current.orbit), rock, rock.expiresAt, minute);
+      const hit = interceptOrbit(current, prospectorSpeed(current.orbit, MULTI_WORLD.rulesetVersion), rock, rock.expiresAt, minute);
       if (!hit) return [];
       const roundTrip = hit.flightMinutes + travelExact(Math.hypot(hit.at.x - current.x,
-        hit.at.y - current.y, hit.at.z - current.z), prospectorReturnSpeed(current.orbit, true));
+        hit.at.y - current.y, hit.at.z - current.z), prospectorReturnSpeed(current.orbit, true, MULTI_WORLD.rulesetVersion));
       const ore = Math.min(rock.oreRemaining, prospectorHold(current.orbit, {}) * craft);
       return [{ rock, score: ore * (1 - rock.crystalShare) / Math.max(0.01, roundTrip) }];
     }).sort((left, right) => right.score - left.score);

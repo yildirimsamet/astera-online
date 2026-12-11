@@ -11,6 +11,7 @@ import {
   prospectorSpeed,
   type Fleet,
   type HullId,
+  MULTI_WORLD,
 } from '@astera/rules';
 import {
   battleReports,
@@ -246,7 +247,7 @@ describe('wreck fields', () => {
       alloy: 1_000, crystal: 0, createdAt: f.clock.now(),
     });
     await f.db.update(debrisFields)
-      .set({ x: field.x + minutes * prospectorSpeed([]) / TRAVEL.distanceFactor })
+      .set({ x: field.x + minutes * prospectorSpeed([], MULTI_WORLD.rulesetVersion) / TRAVEL.distanceFactor })
       .where(eq(debrisFields.id, field.id));
     const run = await launchHarvest(f.db, mine, field.id, 1, f.clock);
     await flyHome(run.runId);
@@ -313,7 +314,7 @@ describe('wreck fields', () => {
     */
     const [origin] = await f.db.select({ x: planets.x, y: planets.y, z: planets.z })
       .from(planets).where(eq(planets.id, mine));
-    const longLeg = (PROSPECTOR.shortTripMinutes + 0.5) * prospectorSpeed([]) / TRAVEL.distanceFactor;
+    const longLeg = (PROSPECTOR.shortTripMinutes + 0.5) * prospectorSpeed([], MULTI_WORLD.rulesetVersion) / TRAVEL.distanceFactor;
     await f.db
       .update(debrisFields)
       .set({ x: origin!.x + longLeg, y: origin!.y, z: origin!.z })

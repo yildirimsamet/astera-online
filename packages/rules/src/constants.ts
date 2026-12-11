@@ -1682,9 +1682,9 @@ export const PROBE = {
    * What rations a look at a DEFENDED world is its probe battery (`PROBE_DEFENCE`,
    * 2026-11-24): each charged shot costs the sender a probe and a report.
    */
-  // October probe slowdown, 10% at the 60-day season boundary, and 10% more (owner 2026-12-04, night: G8's 2× taken
-  // back and a little slower than before it; a probe's reading should be worth its wait, research still speeds it).
-  speed: 2632.5 * 0.90 * 0.90,
+  // October probe slowdown, then 10% at the 60-day season boundary. A base-season galaxy flies it 10% slower still
+  // (G8, owner 2026-12-04 night; base season only, owner 2026-12-11): read it through `probeSpeed(rulesetVersion)`.
+  speed: 2632.5 * 0.90,
   /** Five-second, commander-and-target scoped double-tap guard, measured at launch. */
   retargetCooldownMinutes: 5 / 60,
 } as const;
@@ -2111,10 +2111,11 @@ export const PROSPECTOR = {
    * instruction on 2026-10-04 raised the craft alone 2.5x (1546.875); on
    * 2026-10-06 the owner called that too much and set it to 2x the September
    * figure, 1237.5. The 2026-10-13 slowdown takes another 20%, to 990;
-   * the 60-day season takes a further 10%, to 891; G8 (2026-12-04) lifts it 3×, to 2673.
+   * the 60-day season takes a further 10%, to 891. A base-season galaxy lifts it 3× (G8, owner 2026-12-04;
+   * base season only, owner 2026-12-11), so flights read `prospectorSpeed(orbit, rulesetVersion)`, never this alone.
    * Rocks retain 262.5–562.5. Both mining and salvage read this one base speed.
    */
-  speed: 990 * 0.90 * 3,
+  speed: 990 * 0.90,
   /**
    * HOW MUCH SLOWER A LADEN CRAFT FLIES HOME. Owner's figure: twice, from three
    * (2026-09-14). The brake stays a brake — a full craft is still the slowest
@@ -2148,10 +2149,10 @@ export const PROSPECTOR = {
    * hole and `shortTripCooldownMinutes` is what fills it; both are below, and the
    * cooldown is DRAWN, which is what the objection above actually asks for.
    *
-   * G8 (2026-12-04): loaded trips home are no longer slower (`returnSpeedFactor: 1`),
-   * so outbound and return take the same time.
+   * A base-season galaxy drops the brake (G8, owner 2026-12-04; base season only, owner 2026-12-11): there a laden
+   * craft flies home at its outbound speed. `prospectorReturnSpeed(orbit, laden, rulesetVersion)` applies it.
    */
-  returnSpeedFactor: 1,
+  returnSpeedFactor: 1 / 2,
   /**
    * Resource units one craft carries home, before a Derrick.
    *

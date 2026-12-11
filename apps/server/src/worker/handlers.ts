@@ -14,6 +14,7 @@ import {
   baseApplies,
   FAULT,
   PROBE,
+  probeSpeed,
   defendedTransfer,
   battleDominion,
   bookBattle,
@@ -819,7 +820,7 @@ export const onMissionArrival: Handler = async ({ db, clock, adminUsernames = ne
       // snapshot, so a report can never exist with no way to reach its owner.
       const [probeOriginBase] = await tx.select({ doc: v2Bases.doc }).from(v2Bases).where(eq(v2Bases.planetId, mission.originPlanetId));
       const probeTechs = probeOriginBase ? settleDoc(probeOriginBase.doc, mission.departAt.getTime()).techs : undefined;
-      const home = travelExact(mission.distance, PROBE.speed * probeSpeedMult(probeTechs));
+      const home = travelExact(mission.distance, probeSpeed(season.rulesetVersion) * probeSpeedMult(probeTechs));
       const backAt = addMinutes(clock.now(), home);
       const [ret] = await tx
         .insert(missions)

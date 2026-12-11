@@ -1,7 +1,7 @@
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { PROBE, missionFuel, travelExact } from '@astera/rules';
+import { BASE_RULESET_VERSION, missionFuel, probeSpeed, travelExact } from '@astera/rules';
 import { applyWideHold, capTaken, cargoHold, lootTaken, speedUpGems, type ArmyShip, type BaseDoc } from '@astera/rules/base2d';
 import { battleResult, runBattle, sampleKm5Base, sampleKm5Garrisons } from '@astera/rules/siege2d';
 import { missions, planets, v2GemLedger, v2Raids } from '../src/db/schema.js';
@@ -181,7 +181,7 @@ describe('v2 specialisation tech & finish research over the API', () => {
     const first = await atk.call('POST', '/api/intel/probe', { targetPlanetId: defPlanet });
     expect(first.statusCode, first.body).toBe(200);
     const plainFlight = first.json<{ flightMinutes: number; arriveAt: string }>();
-    expect(plainFlight.flightMinutes).toBeCloseTo(travelExact(2_000, PROBE.speed), 5);
+    expect(plainFlight.flightMinutes).toBeCloseTo(travelExact(2_000, probeSpeed(BASE_RULESET_VERSION)), 5);
     t.clock.set(new Date(Date.parse(plainFlight.arriveAt) + SEC));
     await t.tick();
     t.later(60 * MIN);
@@ -196,7 +196,7 @@ describe('v2 specialisation tech & finish research over the API', () => {
     const second = await atk.call('POST', '/api/intel/probe', { targetPlanetId: defPlanet });
     expect(second.statusCode, second.body).toBe(200);
     const fastFlight = second.json<{ flightMinutes: number; arriveAt: string }>();
-    expect(fastFlight.flightMinutes).toBeCloseTo(travelExact(2_000, PROBE.speed * 1.5), 5);
+    expect(fastFlight.flightMinutes).toBeCloseTo(travelExact(2_000, probeSpeed(BASE_RULESET_VERSION) * 1.5), 5);
     t.clock.set(new Date(Date.parse(fastFlight.arriveAt) + SEC));
     await t.tick();
     t.later(60 * MIN);

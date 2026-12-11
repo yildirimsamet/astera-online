@@ -5,6 +5,7 @@ import {
   prospectorReturnSpeed,
   prospectorSpeed,
   shortProspectorTrip,
+  MULTI_WORLD,
 } from '../src/index.js';
 
 /**
@@ -89,12 +90,12 @@ describe('a Prospector trip too short to cost anything', () => {
 describe('Prospector return speed', () => {
   it.each([false, true])('uses normal speed when empty (Derrick: %s)', (derrick) => {
     const orbit = derrick ? ['DERRICK' as const] : [];
-    expect(prospectorReturnSpeed(orbit, false)).toBe(prospectorSpeed(orbit));
+    expect(prospectorReturnSpeed(orbit, false, MULTI_WORLD.rulesetVersion)).toBe(prospectorSpeed(orbit, MULTI_WORLD.rulesetVersion));
   });
 
   it.each([false, true])('slows a laden craft only (Derrick: %s)', (derrick) => {
     const orbit = derrick ? ['DERRICK' as const] : [];
-    expect(prospectorReturnSpeed(orbit, true))
-      .toBe(prospectorSpeed(orbit) * PROSPECTOR.returnSpeedFactor);
+    expect(prospectorReturnSpeed(orbit, true, MULTI_WORLD.rulesetVersion))
+      .toBe(prospectorSpeed(orbit, MULTI_WORLD.rulesetVersion) * PROSPECTOR.returnSpeedFactor);
   });
 });

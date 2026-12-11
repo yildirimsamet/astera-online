@@ -2272,7 +2272,7 @@ function tryMine(p: SimPlayer, t: number, world: World): void {
   const craft = p.fleet.PROSPECTOR ?? 0;
   if (craft <= 0 || world.miningRng() >= ARCHETYPES[p.type].miningChance) return;
 
-  const speed = prospectorSpeed(p.orbit);
+  const speed = prospectorSpeed(p.orbit, world.rulesetVersion);
   const holdEach = prospectorHold(p.orbit, p.tech);
   const shortlist = activeAsteroids(world.asteroids, t)
     // `isotopes: false` is the experiment baseline: it must reproduce the old
@@ -2297,7 +2297,7 @@ function tryMine(p: SimPlayer, t: number, world: World): void {
     const outboundYield = Math.min(remaining, holdEach * craft);
     // Priced at the return speed: the bot ranks rocks by yield per minute of the
     // whole round trip, so a leg it does not actually fly makes it choose wrong. D117.
-    const home = travelExact(distance(intercept.at, p), prospectorReturnSpeed(p.orbit, true));
+    const home = travelExact(distance(intercept.at, p), prospectorReturnSpeed(p.orbit, true, world.rulesetVersion));
     const score = outboundYield / Math.max(0.01, intercept.flightMinutes + home);
     if (!best || score > best.score) {
       best = { rock, arriveAt: intercept.meetsAtMinutes, intercept: intercept.at, score };
@@ -2360,7 +2360,7 @@ function resolveMiningRun(run: MiningRun, t: number, world: World): void {
 
   // As on the server, a Derrick installed while the craft is away affects its return —
   // Laden craft pay D117's slowdown; an empty return flies at normal speed.
-  const home = travelExact(distance(run.intercept, p), prospectorReturnSpeed(p.orbit, claim.taken > 0));
+  const home = travelExact(distance(run.intercept, p), prospectorReturnSpeed(p.orbit, claim.taken > 0, world.rulesetVersion));
   world.miningRuns.push({
     ...run,
     arriveAt: t + home,

@@ -13,6 +13,7 @@ import {
   visualLeg,
   worldRadius,
   TRAFFIC,
+  MULTI_WORLD,
 } from '@astera/rules';
 import type { FastifyInstance } from 'fastify';
 import { pino } from 'pino';
@@ -1047,7 +1048,7 @@ describe('galaxy traffic — motion in public, intent in private', () => {
        */
       const [from] = await f.db.select().from(planets).where(eq(planets.id, a));
       const origin = { x: from!.x, y: from!.y, z: from!.z };
-      const speed = prospectorSpeed([]);
+      const speed = prospectorSpeed([], MULTI_WORLD.rulesetVersion);
       const rock = activeAsteroids(f.asteroids, SETTLED_MINUTES)
         .find((candidate) =>
           interceptAsteroid(origin, speed, candidate, SETTLED_MINUTES) !== null);
@@ -1132,7 +1133,7 @@ describe('galaxy traffic — motion in public, intent in private', () => {
       const rock = activeAsteroids(f.asteroids, SETTLED_MINUTES)
         .find((candidate) => interceptAsteroid(
           origin,
-          prospectorSpeed([]),
+          prospectorSpeed([], MULTI_WORLD.rulesetVersion),
           candidate,
           SETTLED_MINUTES,
         ) !== null);
