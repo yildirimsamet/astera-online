@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm';
-import { NEUTRAL_REST_MS, afterDefence, applyLootLoss, applyWideHold, capTaken, capsulesCount, cargoHold, fieldRepairPct, lootTaken, isEarlyQuit, protectionAfterDefence, quitTrophies, settleDoc, trophyOffer, trophyResult, type BaseDoc } from '@astera/rules/base2d';
+import { NEUTRAL_REST_MS, afterDefence, applyLootLoss, lootLost, applyWideHold, capTaken, capsulesCount, cargoHold, fieldRepairPct, lootTaken, isEarlyQuit, protectionAfterDefence, quitTrophies, settleDoc, trophyOffer, trophyResult, type BaseDoc } from '@astera/rules/base2d';
 import { battleResult, capsulesAfter, fleetAfterBattle, heldAfterBattle, runBattle, validateBattle } from '@astera/rules/siege2d';
 import type { Tx } from '../../db/client.js';
 import { v2Bases, v2NeutralBases, v2Raids } from '../../db/schema.js';
@@ -41,9 +41,9 @@ export async function resolveRaid(tx: Tx, locked: LockedRaid, now: Date, endTick
   const survivors = fleetAfterBattle(r.fleet, fought, fieldRepairPct(atkSettled.tree));
   // The cargo rocket carries home what its pad's level holds (owner 2026-12-04, L10); the rest stays with the defender.
   const taken = capTaken(lootTaken(snap.loot, fought.destroyed), cargoHold(topLevel(atkSettled.econ.buildings, 'LAUNCH_PAD')));
-  const payout = applyWideHold(taken.total, atkSettled.tree);
 
   if (target.kind === 'NEUTRAL') {
+    const payout = applyWideHold(taken.total, atkSettled.tree);
     const won = fought.stars >= 1;
     await tx.update(v2NeutralBases).set({
       underAttackRaidId: null,
@@ -79,17 +79,20 @@ export async function resolveRaid(tx: Tx, locked: LockedRaid, now: Date, endTick
 
   const settled = await settleRow(tx, def, now);
   const defended = afterDefence(settled, snap.garrisons, heldAfterBattle(snap.garrisons, fought));
-  const doc: BaseDoc = { ...defended, econ: { ...applyLootLoss(settled.econ, taken), boostUntil: Math.max(settled.econ.boostUntil, guard.boostUntil ?? 0) } };
+  const robbed = applyLootLoss(settled.econ, taken);
+  const doc: BaseDoc = { ...defended, econ: { ...robbed, boostUntil: Math.max(settled.econ.boostUntil, guard.boostUntil ?? 0) } };
+  // The raider is paid what the defender really lost (B-03): loot frozen at the scout never mints what is gone.
+  const paid = applyWideHold(lootLost(settled.econ, robbed), atkSettled.tree);
   await saveBase(tx, def, doc, now, {
     trophies: defTrophies, underAttackRaidId: null, shieldUntil: max(def.shieldUntil, guard.shieldUntil), guardUntil: max(def.guardUntil, guard.guardUntil),
   });
   await tx.update(v2Bases).set({ trophies: atkTrophies, updatedAt: now }).where(eq(v2Bases.accountId, atk.accountId));
 
-  const homeAt = await flyHome(tx, r.missionId, survivors, now, payout, unusedCapsules);
+  const homeAt = await flyHome(tx, r.missionId, survivors, now, paid, unusedCapsules);
   const [next] = await tx.update(v2Raids).set({
     status: 'RESOLVED', resolvedAt: now,
     result: { survivors, stars: fought.stars, percent: fought.percent, commandCenterDestroyed: fought.commandCenterDestroyed,
-      loot: payout, trophies: atkTrophies - atk.trophies, defenderTrophies: defTrophies - def.trophies, ticks: fought.ticks, ...(quit ? { quit } : {}),
+      loot: paid, trophies: atkTrophies - atk.trophies, defenderTrophies: defTrophies - def.trophies, ticks: fought.ticks, ...(quit ? { quit } : {}),
       ...(usedCaps ? { capsulesUsed: usedCaps } : {}),
       ...(homeAt ? { homeAt: homeAt.toISOString() } : {}) },
   }).where(eq(v2Raids.id, r.id)).returning();

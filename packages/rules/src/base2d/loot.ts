@@ -118,6 +118,23 @@ export function capTaken(
   return { perBuilding, total: totalOf(perBuilding) };
 }
 
+/** What the defender really lost between two states: the pool and every collector's stock, per resource. */
+export function lootLost(before: BaseState, after: BaseState): Record<StoredResource, number> {
+  const held = (state: BaseState): Record<StoredResource, number> => {
+    const sum = { ...state.resources };
+    for (const b of state.buildings) {
+      const c = COLLECTOR[b.type];
+      if (c) sum[c.resource] += (b.stockUnits ?? 0) / H;
+    }
+    return sum;
+  };
+  const was = held(before);
+  const is = held(after);
+  // Whole units: a collector's stock is kept in unit-milliseconds, and the division must not leave float dust.
+  const lost = (r: StoredResource) => Math.max(0, Math.round(was[r] - is[r]));
+  return { ALLOY: lost('ALLOY'), CRYSTAL: lost('CRYSTAL'), DEUTERIUM: lost('DEUTERIUM') };
+}
+
 /** Take the loot out of the defender: collectors lose from their stock, the rest from the pool. */
 export function applyLootLoss(defender: BaseState, taken: { perBuilding: Record<string, ResourceAmounts> }): BaseState {
   const resources = { ...defender.resources };

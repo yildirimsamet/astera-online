@@ -324,6 +324,53 @@ describe('v2 live raid: scout, commit, finish, resolve', () => {
     });
   });
 
+  /**
+   * OWNER 2026-12-11: IN A BATTLE THE DEFENDER CAN DO NOTHING. From the scout on (siege and battle) no new build, no move,
+   * no spending from the galaxy either; a build already running finishes. The raider fights the base it saw.
+   */
+  describe('the battle lock (owner 2026-12-11)', () => {
+    const defPlanet = async () => (await t.row(def)).planetId;
+    const galaxySpends = async () => [
+      await def.call('POST', `/api/planets/${await defPlanet()}/radiation-bombs/build`, { level: 1 }),
+      await def.call('POST', `/api/planets/${await defPlanet()}/interceptor/build`, {}),
+      await def.call('POST', `/api/planets/${await defPlanet()}/death-star/build`, {}),
+    ];
+
+    it('from the scout on, the defender spends nothing from the galaxy either', async () => {
+      // A workshop so the weapons are on offer; in orbit (before the scout) the defender may still spend.
+      await t.setHome(def, { doc: (doc) => ({ ...doc,
+        econ: { ...doc.econ, buildings: [...doc.econ.buildings.map((b) => (b.type === 'COMMAND_CENTER' ? { ...b, level: 9 } : b)), { id: 'ww', type: 'WEAPONS_WORKSHOP' as const, level: 4 }] },
+        placed: { ...doc.placed, ww: { x: 36, y: 36 } } }), resources: { DEUTERIUM: 20_000 } });
+      // A weapon costs more than this base's stores hold: the test fills the world's stores past them.
+      await t.db.update(planets).set({ alloy: 2_000_000, crystal: 2_000_000, deuterium: 20_000 }).where(eq(planets.id, await defPlanet()));
+      const inOrbit = await def.call('POST', `/api/planets/${await defPlanet()}/radiation-bombs/build`, { level: 1 });
+      expect(inOrbit.statusCode, inOrbit.body).toBe(200);
+      const [paid] = await t.db.select().from(planets).where(eq(planets.id, await defPlanet()));
+      await post(atk, 'scout');
+      for (const r of await galaxySpends()) expect(r.json(), r.body).toMatchObject({ error: 'UNDER_ATTACK' });
+      await commit();
+      for (const r of await galaxySpends()) expect(r.json(), r.body).toMatchObject({ error: 'UNDER_ATTACK' });
+      const [world] = await t.db.select().from(planets).where(eq(planets.id, await defPlanet()));
+      expect(world).toMatchObject({ alloy: paid!.alloy, crystal: paid!.crystal, deuterium: paid!.deuterium });
+    });
+
+    it('the loot paid is never more than the defender really lost', async () => {
+      await post(atk, 'scout');
+      await commit();
+      // The stores emptied behind the lock's back (a write no lock catches): the raider must not be paid from nothing.
+      await t.db.update(planets).set({ alloy: 0, crystal: 0 }).where(eq(planets.id, await defPlanet()));
+      t.later(4 * SEC);
+      await post(atk, 'checkpoint', { commands: ORDERS });
+      t.later(2 * SEC);
+      const out = resultSchema.parse((await post(atk, 'finish', { commands: LATER })).json());
+      const frozen = (await stored()).snapshot!.loot.total;
+      // Only what the collectors made since is still there to take; the frozen table's pool share is gone.
+      expect(frozen.ALLOY).toBeGreaterThan(500);
+      expect(out.result.loot.ALLOY).toBeLessThan(frozen.ALLOY / 10);
+      expect(out.result.loot.CRYSTAL).toBeLessThan(frozen.CRYSTAL / 10);
+    });
+  });
+
   it('two racing finishes settle once', async () => {
     await post(atk, 'scout');
     await commit();

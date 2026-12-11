@@ -204,6 +204,7 @@ describe('v2 raids fly the galaxy', () => {
     expect(await army(atk)).toHaveLength(2);
   });
 
+  /** Owner 2026-12-03 + 12-11: in orbit the defender builds and sends ships; only the layout stays as it may have been seen. */
   it('an enemy in orbit freezes the layout and nothing else', async () => {
     await arrive(await fly(atk, def));
     const move = () => def.call('POST', '/api/v2/base/move', { id: 'ref1', x: 12, y: 30 });
@@ -218,11 +219,29 @@ describe('v2 raids fly the galaxy', () => {
     expect((await move()).statusCode).toBe(200);
   });
 
-  it('a battle freezes the base: no order, and no ship leaves', async () => {
+  /**
+   * Owner 2026-12-11: from the scout on (siege, battle) the defender does nothing: no new build or upgrade, no move,
+   * no ship leaves, nothing spent from the galaxy (v2-siege). A build already running is not stopped.
+   */
+  it('a battle freezes the base: no order, no move, and no ship leaves; a running build still finishes', async () => {
     await arrive(await fly(atk, def));
+    const started = await def.call('POST', '/api/v2/base/place', { type: 'BASTION', x: 10, y: 10 });
+    expect(started.statusCode, started.body).toBe(200);
     await atk.call('POST', `/api/v2/raids/${(await raids(atk))[0]!.id}/scout`);
     expect((await def.call('POST', '/api/v2/base/upgrade', { id: 'ext1' })).json()).toMatchObject({ error: 'UNDER_ATTACK' });
+    expect((await def.call('POST', '/api/v2/base/place', { type: 'BASTION', x: 4, y: 4 })).json()).toMatchObject({ error: 'UNDER_ATTACK' });
+    expect((await def.call('POST', '/api/v2/base/move', { id: 'ref1', x: 12, y: 30 })).json()).toMatchObject({ error: 'UNDER_ATTACK' });
+    expect((await def.call('POST', '/api/v2/base/layout', { moves: [{ id: 'ref1', x: 12, y: 30 }] })).json()).toMatchObject({ error: 'UNDER_ATTACK' });
     expect((await launch(def, other, { SWARM: 2 })).json()).toMatchObject({ error: 'UNDER_ATTACK' });
+    const doc = (await t.view(def)).doc;
+    const site = doc.econ.buildings.find((b) => b.type === 'BASTION');
+    expect(site, 'the build started in orbit stands').toBeDefined();
+    const due = site!.upgradeEndsAt;
+    expect(due, 'it is still building').toBeTypeOf('number');
+    t.clock.set(new Date(due! + 1_000));
+    const finished = (await t.view(def)).doc.econ.buildings.find((b) => b.id === site!.id);
+    expect(finished?.upgradeEndsAt ?? null, 'it finished on time, never stopped by the battle').toBeNull();
+    expect(finished?.level).toBe(1);
   });
 
   /** The cargo rocket (owner 2026-12-04, L10): one per base, on its Launch Pad; it flies with every raid and must be home for the next. */

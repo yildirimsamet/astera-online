@@ -1,6 +1,7 @@
 import { PLANET_LOCATION, awaySql } from './unitLocation.js';
 import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { observeHonorOwner } from './honorReference.js';
+import { assertNotUnderAttack } from './v2/raidRules.js';
 import { pendingRadiationImpacts, persistPlanetRadiation, projectPlanetRadiation } from './planetRadiation.js';
 import { planetAnchoredSources } from './radiationSources.js';
 import { refreshPlanetAegis, syncPlanetAegis } from './planetAegis.js';
@@ -41,6 +42,7 @@ import {
   RADIATION_BOMB,
   radiationBombLevel,
   SILENT_SPACE,
+  baseApplies,
 } from '@astera/rules';
 import { clanRefineryColumns, clanRefineryShare } from './clanPerks.js';
 import { honorProductionColumns, honorProductionShareFromColumns } from './honorBenefits.js';
@@ -554,6 +556,9 @@ async function loadPlanetState(tx: Tx, planetId: string, clock: Clock,
   const query = tx.select().from(planets).where(eq(planets.id, planetId));
   const [row] = options.mutate ? await query.for('update') : await query;
   assertPlanetRow(row, season, options.expectedPlayerId);
+  // OWNER 2026-12-11: in a battle the defender does nothing. Every command a player gives their own world comes
+  // through here with `expectedPlayerId`, so the lock holds for galaxy spending too, not only for base orders.
+  if (options.mutate && options.expectedPlayerId !== undefined && baseApplies(season.rulesetVersion)) await assertNotUnderAttack(tx, planetId);
 
   const readHardware = () => Promise.all([
     tx.select().from(buildings).where(eq(buildings.planetId, planetId)),

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyLootLoss, kmPenaltyPercent, lootTable, lootTaken } from '../src/base2d/loot.js';
+import { applyLootLoss, kmPenaltyPercent, lootLost, lootTable, lootTaken } from '../src/base2d/loot.js';
 import { settleBaseAt, stockOf, type BaseBuilding, type BaseState } from '../src/base2d/settle.js';
 
 /**
@@ -64,5 +64,18 @@ describe('base2d loot', () => {
     expect(before - left).toBe(taken.total.ALLOY);
     expect(lootTaken(t, { gs: 7, m: -1 }).perBuilding.gs).toEqual(t.perBuilding.gs);   // fractions clamp to 0..1
     expect(lootTaken(t, { gs: 7, m: -1 }).perBuilding.m).toBeUndefined();
+  });
+
+  /** B-03 (review 2026-12-11): the raider is paid what the defender really lost, never loot from emptied stores. */
+  it('measures what the defender really lost, pool and collectors alike, never more than was there', () => {
+    const s = settleBaseAt(base(2, [{ id: 'gs', type: 'ALLOY_STORAGE', level: 1 }, { id: 'm', type: 'ALLOY_REFINERY', level: 1 }],
+      { ALLOY: 3000, CRYSTAL: 0, DEUTERIUM: 0 }), T0 + H);
+    const taken = lootTaken(lootTable(s, 2), { gs: 1, m: 1, cc: 0 });
+    expect(lootLost(s, applyLootLoss(s, taken))).toEqual(taken.total);
+    const emptied = { ...s, resources: { ALLOY: 0, CRYSTAL: 0, DEUTERIUM: 0 } };
+    const lost = lootLost(emptied, applyLootLoss(emptied, taken));
+    expect(lost.ALLOY).toBe(taken.perBuilding.m?.ALLOY);
+    expect(lost.CRYSTAL).toBe(0);
+    expect(lootLost(s, s)).toEqual({ ALLOY: 0, CRYSTAL: 0, DEUTERIUM: 0 });
   });
 });
