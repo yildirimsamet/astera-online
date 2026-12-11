@@ -178,6 +178,22 @@ describe('a new commander claiming a ship in the app', () => {
     expect(new Headers(init?.headers).get('authorization')).toBe('Bearer short-native-access');
   });
 
+  /** Y-05 (review 2026-12-11): a base game hands no ship; an old shell's stripped claim must still sign in. */
+  it('signs in shipless when the server says there is no ship (a base game)', async () => {
+    const { api, fetcher } = bridge(stripped);
+    fetcher.mockImplementation(() => Promise.resolve(json({ error: 'VESSEL_NOT_FOUND', message: 'No ship' }, 404)));
+    const claimed = await api.claim('pilot', 'password-for-native', 0, 'TR', policyProof);
+    expect(claimed.placement).toBeNull();
+    expect(claimed.vessel).toBeNull();
+    expect(fetcher).toHaveBeenCalledOnce();
+  });
+
+  it('still fails the claim on any other error while asking for the ship', async () => {
+    const { api, fetcher } = bridge(stripped);
+    fetcher.mockImplementation(() => Promise.resolve(json({ error: 'INTERNAL', message: 'boom' }, 500)));
+    await expect(api.claim('pilot', 'password-for-native', 0, 'TR', policyProof)).rejects.toThrow();
+  });
+
   it('takes the ship from the reply of a shell that passes it on', async () => {
     const { api, fetcher } = bridge({ ...stripped, vessel: wireVessel(), starterGuideOff: true });
     const claimed = await api.claim('pilot', 'password-for-native', 0, 'TR', policyProof);
