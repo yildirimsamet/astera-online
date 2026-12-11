@@ -86,6 +86,7 @@ import { registerPaddleRoutes } from './routes/paddle.js';
 import { registerPolarRoutes } from './routes/polar.js';
 import { registerShopierRoutes } from './routes/shopier.js';
 import { registerV2ArmyRoutes } from './routes/v2/army.js';
+import { registerEngineGate } from './routes/engineGate.js';
 import { registerV2BaseRoutes } from './routes/v2/base.js';
 import { registerV2RaidRoutes } from './routes/v2/raids.js';
 import { Presence } from './services/presence.js';
@@ -577,6 +578,7 @@ export function buildApp(opts: BuildAppOptions): BuiltApp {
       role: opts.env.ROLE,
       botCap: opts.env.BOTS_PER_GALAXY,
       botFloors: { seats: opts.env.BOTS_MIN_SEATS, awake: opts.env.BOTS_MIN_AWAKE },
+      engineMode: opts.env.ASTERA_ENGINE_MODE,
     });
     // A worker exposes only its loopback operations surface. It must never become
     // an accidental fourth public API replica merely because metrics need a port.
@@ -630,7 +632,7 @@ export function buildApp(opts: BuildAppOptions): BuiltApp {
     registerPaddleRoutes(app, opts.env);
     registerPolarRoutes(app, opts.env);
     registerShopierRoutes(app, opts.env);
-    if (opts.env.ASTERA_ENGINE_MODE === 'v2') { registerV2BaseRoutes(app); registerV2ArmyRoutes(app); registerV2RaidRoutes(app); }
+    if (opts.env.ASTERA_ENGINE_MODE === 'v2') { registerEngineGate(app); registerV2BaseRoutes(app); registerV2ArmyRoutes(app); registerV2RaidRoutes(app); }
   });
 
   return {
