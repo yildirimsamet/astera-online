@@ -242,20 +242,13 @@ describe('v2 live raid: scout, commit, finish, resolve', () => {
   });
 
   /** A base that the battle leaves under a shield or a guard: nobody else may land on it, so the sky over it clears. */
-  it('a fought base clears its sky: a fleet waiting over it and one still flying at it turn home, nothing lost', async () => {
-    const [waiter, flier] = [await t.commander('Waiter'), await t.commander('Flier')];
-    const home: Record<string, number> = {};
-    for (const [who, x] of [[waiter, 1300], [flier, 4500]] as const) {
-      await who.call('GET', '/api/v2/base');
-      await t.db.update(planets).set({ x, y: 0, z: 0 }).where(eq(planets.id, (await t.row(who)).planetId));
-      await t.setHome(who, { army: [{ ship: 'SWARM', level: 1, hpLost: 0 }], resources: { DEUTERIUM: 100 } });
-      const r = await who.call('POST', '/api/fleet/launch', { targetPlanetId: (await t.row(def)).planetId, fleet: { SWARM: 1 } });
-      expect(r.statusCode, r.body).toBe(200);
-      home[who.id] = Date.parse(r.json<{ arriveAt: string }>().arriveAt);
-    }
-    t.clock.set(new Date(home[waiter.id]!));
-    await t.tick();
-    expect(z.array(raidSchema).parse((await waiter.call('GET', '/api/v2/raids')).json())).toHaveLength(1);
+  /** Owner 2026-12-08: one attacker at a time; once the raid is over the defender's shield keeps the next one off. */
+  it('a base under attack takes no second fleet, and its shield refuses the next after the raid', async () => {
+    const other = await t.commander('Other');
+    await other.call('GET', '/api/v2/base');
+    await t.setHome(other, { army: [{ ship: 'SWARM', level: 1, hpLost: 0 }], resources: { DEUTERIUM: 100 } });
+    const launchOther = async () => (await other.call('POST', '/api/fleet/launch', { targetPlanetId: (await t.row(def)).planetId, fleet: { SWARM: 1 } })).json<unknown>();
+    expect(await launchOther()).toMatchObject({ error: 'TARGET_UNDER_ATTACK' });
     // A base with nothing to fight back: the raid razes it.
     await t.setHome(def, { doc: (doc) => ({ ...doc, army: [], clanHangar: [], econ: { ...doc.econ, buildings: doc.econ.buildings.filter((b) => b.type === 'COMMAND_CENTER' || b.type === 'ALLOY_STORAGE') } }) });
     await post(atk, 'scout');
@@ -263,13 +256,7 @@ describe('v2 live raid: scout, commit, finish, resolve', () => {
     t.later(10 * SEC);
     await post(atk, 'finish', { commands: [] });
     expect((await t.view(def)).shieldUntil).not.toBeNull();
-    const [turned] = await t.db.select().from(v2Raids).where(eq(v2Raids.attackerAccountId, waiter.id));
-    expect(turned).toMatchObject({ status: 'TURNED', result: { aborted: 'SHIELDED' } });
-    const [recalled] = await t.db.select().from(missions).where(and(eq(missions.kind, 'attack'), eq(missions.status, 'in_flight')));
-    expect(recalled?.recalledAt).not.toBeNull();
-    t.later(20 * MIN);
-    await t.tick();
-    for (const who of [waiter, flier]) expect((await t.view(who)).doc.army).toHaveLength(1);
+    expect(await launchOther()).toMatchObject({ error: 'TARGET_SHIELDED' });
   });
 
   /** Owner 2026-12-03: every ship at home that can fight rises; the dead wait as wrecks for the Repair Yard. */

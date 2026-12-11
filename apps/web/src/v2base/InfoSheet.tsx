@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import type { BaseItemType, TechId } from '@astera/rules/base2d';
+import type { BaseItemType, TreeLevels } from '@astera/rules/base2d';
 import { Banner, LevelBadge, SectionTag, UnitStage } from '../game-ui/index.js';
 import { Sheet } from '../v2/kit/Sheet.js';
 import { itemArt } from './art.js';
@@ -11,16 +11,16 @@ import { buildingView } from './statView.js';
  * A BUILDING'S INFORMATION (notebook 5.6, D1): the building big on its stage, its growing figures as bars with what
  * the next level makes of them, its fixed ones as facts, its notes, and what a Command Center level brings.
  */
-export function InfoSheet({ type, level, techs, warning, onClose }: { type: BaseItemType; level: number; techs?: readonly TechId[]; warning?: string; onClose: () => void }) {
+export function InfoSheet({ type, level, tree, warning, onClose }: { type: BaseItemType; level: number; tree?: TreeLevels; warning?: string; onClose: () => void }) {
   const { t } = useTranslation();
-  const info = infoOf(type, level, techs);
+  const info = infoOf(type, level, tree);
   const name = t(`base2.items.${type}`);
   return (
     <Sheet kit={{ tone: 'self', meta: t('base2.card.level', { level }) }} title={name} detents={['fit']} placement="page" onClose={onClose}>
       <div className="grid gap-2">
         {warning !== undefined && <Banner variant="strip" tone="warn" glyph="warn" title={warning} />}
         <UnitStage art={itemArt(type, level)} label={name}><LevelBadge level={level} /></UnitStage>
-        <StatBlock view={buildingView(type, level, techs, t)} />
+        <StatBlock view={buildingView(type, level, tree, t)} />
         {info.notes.length > 0 && (
           <div className="grid gap-1">
             {info.notes.map((n) => (

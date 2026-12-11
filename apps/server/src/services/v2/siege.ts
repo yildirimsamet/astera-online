@@ -1,14 +1,14 @@
 import { eq } from 'drizzle-orm';
 import {
   COC_BUILDINGS, capsulesCount, cargoHold, defenders, isAsteraBuilding, layoutOf, lootTable, neutralFleet, neutralKm, neutralLoot,
-  neutralSeed, settleDoc, shieldAfterOwnAttack, siegeBoosts, templateBase, type CapsuleCounts, type LayoutItem, type LootTable, type SiegeBoosts,
+  neutralSeed, settleDoc, shieldAfterOwnAttack, battleBoosts, templateBase, type CapsuleCounts, type LayoutItem, type LootTable, type SiegeBoosts,
 } from '@astera/rules/base2d';
-import { FORMATIONS, validateBattle, type BattleCommand, type BattlePlan, type FleetShip, type Formation } from '@astera/rules/siege2d';
+import { BATTLE_ENGINE, FORMATIONS, validateBattle, type BattleCommand, type BattlePlan, type FleetShip, type Formation } from '@astera/rules/siege2d';
 import type { Clock } from '../../clock.js';
 import type { Db, Tx } from '../../db/client.js';
 import { accounts, missions, planets, v2Bases, v2NeutralBases, v2Raids, type V2RaidSnapshot } from '../../db/schema.js';
 import { GameError } from '../planet.js';
-import { publish } from '../../stream/bus.js';
+import { publish, publishShard } from '../../stream/bus.js';
 import { docOf, saveBase, settleRow, topLevel } from './base.js';
 import { lockRaid, raidView, underAttackIdOf, type LockedRaid, type RaidRow, type RaidView } from './raids.js';
 import { resolveRaid } from './resolve.js';
@@ -68,7 +68,8 @@ export async function scoutRaid(db: Db, accountId: string, raidId: string, clock
       // A pirate outpost lines up one of the four ways, the same each time (its seed).
       const formation = FORMATIONS[seed % FORMATIONS.length]!;
       await tx.update(v2NeutralBases).set({ underAttackRaidId: raid.id, updatedAt: now }).where(eq(v2NeutralBases.planetId, target.planetId));
-      await tx.update(v2Raids).set({ status: 'SCOUTING', scoutedAt: now, snapshot: { layout, garrisons, loot, silenced, formation } }).where(eq(v2Raids.id, raid.id));
+      const fleetBoosts = battleBoosts(settleDoc(docOf(atk), now.getTime()), {});
+      await tx.update(v2Raids).set({ status: 'SCOUTING', scoutedAt: now, snapshot: { layout, garrisons, loot, silenced, formation, ...(fleetBoosts ? { boosts: fleetBoosts } : {}) } }).where(eq(v2Raids.id, raid.id));
       return { ...await raidView(tx, raid.id, accountId), base: { layout: layout.filter((i) => !hidden(i)), loot: loot.total, hold: holdOf(atk, now), silenced, defence: defenceOf(garrisons, formation) } };
     }
     const def = target.base;
@@ -77,7 +78,7 @@ export async function scoutRaid(db: Db, accountId: string, raidId: string, clock
     const layout = layoutOf(doc);
     const loot = lootTable(doc.econ, atk.km);
     const silenced = def.home.empUntil !== null && def.home.empUntil > now;
-    const boosts = siegeBoosts(doc);
+    const boosts = battleBoosts(settleDoc(docOf(atk), now.getTime()), doc);
     await saveBase(tx, def, doc, now, { underAttackRaidId: raid.id });
     await tx.update(v2Raids).set({ status: 'SCOUTING', scoutedAt: now, snapshot: { layout, garrisons, loot, silenced, formation: doc.formation ?? 'STANDARD', ...(boosts ? { boosts } : {}) } }).where(eq(v2Raids.id, raid.id));
     await publish(tx, def.home.playerId, 'raid');
@@ -113,6 +114,7 @@ export async function commitRaid(db: Db, accountId: string, raidId: string, plan
     if (target.kind === 'PLAYER' && atk.shieldUntil) {
       await tx.update(v2Bases).set({ shieldUntil: new Date(shieldAfterOwnAttack(atk.shieldUntil.getTime(), now.getTime(), 0)) })
         .where(eq(v2Bases.accountId, accountId));
+      await publishShard(tx, atk.home.seasonId, 'world');
     }
     const [next] = await tx.update(v2Raids).set({ status: 'ACTIVE', committedAt: now, engineVersion: V2_ENGINE_VERSION, ttlAt: new Date(now.getTime() + TTL_MS), lastHeartbeatAt: now, commands })
       .where(eq(v2Raids.id, raid.id)).returning();
@@ -175,12 +177,8 @@ export async function finishRaid(db: Db, accountId: string, raidId: string, inpu
   });
 }
 
-/**
- * The battle rules this server fights with; a replay saved under another cannot be re-fought (plan §4.3-8).
- * v2.3: ships fly straight along their paths (2026-12-05). v3.0: the field, then the siege (meydan plan 2026-12-06).
- * v3.1: the field's own numbers, aimed and flying shots, ship sizes close together, least reach (2026-12-07).
- */
-export const V2_ENGINE_VERSION = 'v3.1';
+/** The battle rules this server fights with; a replay saved under another cannot be re-fought (plan §4.3-8, R2 S4). */
+export const V2_ENGINE_VERSION = BATTLE_ENGINE;
 
 export interface ReplayView {
   engineVersion: string;

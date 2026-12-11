@@ -60,7 +60,7 @@ export function cardOf(doc: BaseDoc, id: string, now: number): Card | null {
   const levels = levelsOf(b.type);
   const upcoming = levels[b.level];
   const kind = b.type === 'ENERGY_WALL' ? 'WALL' : isTrap(b.type) ? 'TRAP' : 'BUILDING';
-  const seconds = upcoming ? buildSeconds(b.type, b.level + 1, doc.techs) : 0;
+  const seconds = upcoming ? buildSeconds(b.type, b.level + 1, doc.tree) : 0;
   const upgrading = b.upgradeEndsAt !== undefined && b.upgradeEndsAt > now && upcoming
     ? { endsAt: b.upgradeEndsAt, totalMs: seconds * 1000, finishGems: speedUpGems(Math.ceil((b.upgradeEndsAt - now) / 1000)) }
     : null;

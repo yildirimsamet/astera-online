@@ -1,5 +1,6 @@
 import { COC_TRAPS } from '../base2d/cocData.generated.js';
 import { SHIPS } from '../base2d/ships.js';
+import { raisedBy } from '../base2d/tech.js';
 import { hurtUnitWithAura, killUnit } from './defenses.js';
 import type { SiegeState, SiegeTrap, SiegeUnit } from './types.js';
 
@@ -23,11 +24,11 @@ function fire(state: SiegeState, t: SiegeTrap, attackers: readonly SiegeUnit[]):
     const near = attackers.filter((u) => dSq(t, u) <= sq(data.combat.ejectRadius / 100))
       .sort((a, b) => bodyHousing(b) - bodyHousing(a) || a.idx - b.idx);
     for (const u of near) if (bodyHousing(u) <= room) { room -= bodyHousing(u); killUnit(u); }
-    for (const u of near) if (u.alive) hurtUnitWithAura(state, u, level.trapDamage ?? 0);
+    for (const u of near) if (u.alive) hurtUnitWithAura(state, u, raisedBy(level.trapDamage ?? 0, state.boosts.trapDmg));
     return;
   }
   const r = sq(data.combat.damageRadius / 100);
-  for (const u of attackers) if (dSq(t, u) <= r) hurtUnitWithAura(state, u, level.trapDamage ?? 0);
+  for (const u of attackers) if (dSq(t, u) <= r) hurtUnitWithAura(state, u, raisedBy(level.trapDamage ?? 0, state.boosts.trapDmg));
 }
 
 export function actTraps(state: SiegeState): void {

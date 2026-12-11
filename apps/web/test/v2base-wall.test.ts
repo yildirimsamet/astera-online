@@ -90,8 +90,8 @@ describe('v2 energy wall links', () => {
     expect(links.map((l) => [l.a, l.postA, l.postB])).toEqual([['a', true, false], ['b', false, false], ['c', false, true]]);
   });
 
-  it('a post is drawn taller than its tile, as an emitter mast', () => {
-    expect(lookOf(sceneItems([wall('a', 4, 4)])[0]!)?.scale).toBeGreaterThan(1.1);
+  it('a post is drawn at its tile size: the 2026-12-06 sheet paints the mast itself', () => {
+    expect(lookOf(sceneItems([wall('a', 4, 4)])[0]!)?.scale).toBe(1);
   });
 
   it('places gate posts at the tile’s two edges (none in the middle) and runs the wall field up to them (U2)', () => {

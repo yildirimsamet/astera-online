@@ -73,14 +73,14 @@ function renderShell(raids: readonly RaidView[], onGalaxy = vi.fn(), ordersFor: 
     openBase: vi.fn(),
     toGalaxy: onGalaxy,
     onBase: true,
-    openStore: vi.fn(),
+    openStore: vi.fn(), openShop: vi.fn(),
     handsOn: false, ordersFor, openOrders: vi.fn(), closeOrders,
   };
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
       <BaseGameContext.Provider value={game}>
-        <V2Shell shown story={null} onStory={() => undefined} onHands={() => undefined} />
+        <V2Shell shown story={null} onStory={() => undefined} shopShelf={null} onShopShelf={() => undefined} onHands={() => undefined} />
       </BaseGameContext.Provider>
     </QueryClientProvider>,
   );

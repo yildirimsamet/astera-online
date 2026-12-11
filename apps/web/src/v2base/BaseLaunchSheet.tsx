@@ -41,7 +41,7 @@ export function BaseLaunchSheet({ planet, target, title, neutral = false, onLaun
   const launch = useLaunch();
   const base = useQuery({ queryKey: keys.v2Base, queryFn: () => api.v2Base() }).data;
   const settled = base ? settleDoc(base.doc, Math.max(serverNow(), base.doc.econ.settledAt)) : undefined;
-  const techs = settled?.techs;
+  const tree = settled?.tree;
   const readyCapsules = settled?.capsules ?? {};
   const capsuleTypes = CAPSULE_TYPES.filter((c) => (readyCapsules[c] ?? 0) > 0);
   const ready = planet.fleetCombatReady ?? partitionCombatFleet(planet.fleet, planet.fleetDamage).eligible;
@@ -55,7 +55,7 @@ export function BaseLaunchSheet({ planet, target, title, neutral = false, onLaun
   const hasPad = settled?.econ.buildings.some((b) => b.type === 'LAUNCH_PAD' && b.level > 0) ?? true;
   const rocket = rocketRefusal(rocketHome(hasPad, raids ?? [], Date.now(), flights ?? []));
   const plan = baseLaunchPlan(
-    { position: planet.planet.position, ready, deuterium: planet.planet.deuterium, baysFree: planet.flight.total - planet.flight.used, mods, rocket, ...(techs ? { techs } : {}) },
+    { position: planet.planet.position, ready, deuterium: planet.planet.deuterium, baysFree: planet.flight.total - planet.flight.used, mods, rocket, ...(tree ? { tree } : {}) },
     target.position, sending, wanted,
   );
   const types = SHIP_TYPES.filter((s) => (ready[s] ?? 0) > 0);

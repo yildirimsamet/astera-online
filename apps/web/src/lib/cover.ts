@@ -10,6 +10,11 @@ export function bottomCover(canvas: VerticalSpan, panels: readonly VerticalSpan[
   return Math.min(cover, (canvas.bottom - canvas.top) * .8);
 }
 
+/** The galaxy runs under the shell's top bar as under the dock: how much of the canvas's top the bar stands over. */
+export function topCover(canvas: { top: number }, bar: { bottom: number } | null): number {
+  return bar ? Math.max(0, bar.bottom - canvas.top) : 0;
+}
+
 /** Never more than this share of the canvas: a sliver of galaxy still has a middle. */
 const MOST = 0.8;
 /** Sub-pixel rounding between a panel's edge and the canvas's. */

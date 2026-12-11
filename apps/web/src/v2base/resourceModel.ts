@@ -17,7 +17,7 @@ export interface ResourceView {
 
 export function resourceView(doc: BaseDoc, machines: readonly Machine[], resource: StoredResource): ResourceView {
   const mine = doc.econ.buildings.filter((b) => collectorResource(b.type) === resource);
-  const perHour = mine.reduce((n, b) => n + (b.upgradeEndsAt === undefined ? collectorPerHour(b.type, b.level, doc.techs) : 0), 0);
+  const perHour = mine.reduce((n, b) => n + (b.upgradeEndsAt === undefined ? collectorPerHour(b.type, b.level, doc.tree) : 0), 0);
   const held = doc.econ.resources[resource];
   const cap = storageCapacity(econWithTech(doc))[resource];
   const ids = new Set(mine.map((b) => b.id));

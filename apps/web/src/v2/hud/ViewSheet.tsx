@@ -1,8 +1,10 @@
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { haptic } from '../../lib/haptics.js';
 import { OWN_SOUND, playSound } from '../../lib/sound.js';
 import { instrumentArt } from '../../ui/assets.js';
 import { useOwnPress } from '../../ui/kit/useOwnPress.js';
+import { itemArt } from '../../v2base/art.js';
 import { Sheet } from '../kit/Sheet.js';
 import { Glyph, RoundButton, SectionTag, Toggle, artIconSrc } from '../../game-ui/index.js';
 
@@ -31,6 +33,8 @@ export interface ViewSheetProps {
   /** Absent until the active world runs a Radar: no dead switch. */
   radar?: boolean;
   onToggleRadar?: () => void;
+  /** No radar yet: the way to build one (owner 2026-12-07); the switch takes its place once a radar stands. */
+  onBuildRadar?: () => void;
   onOpenEvents: () => void;
   onClose: () => void;
 }
@@ -61,14 +65,15 @@ function Layer({
   );
 }
 
-/** The door to the events guide: a kit row that says where it goes. */
-function EventsDoor({ label, onOpen }: { label: string; onOpen: () => void }) {
+/** A door out of the sheet: a kit row that says where it goes. */
+function Door({ label, detail, mark, onOpen }: { label: string; detail?: string; mark: ReactNode; onOpen: () => void }) {
   const own = useOwnPress(() => { playSound('tap'); haptic('tap'); onOpen(); });
   return (
     <div className="gk-ledger">
       <button type="button" className="gk-ledger__row" {...OWN_SOUND} onPointerDown={own.onPointerDown} onClick={own.onClick}>
-        <span className="gk-ledger__mark gk-view__mark" aria-hidden="true"><Glyph id="timed" /></span>
-        <span className="gk-ledger__words"><span className="gk-ledger__title">{label}</span></span>
+        <span className="gk-ledger__mark gk-view__mark" aria-hidden="true">{mark}</span>
+        <span className="gk-ledger__words"><span className="gk-ledger__title">{label}</span>
+          {detail !== undefined && <span className="gk-ledger__sub">{detail}</span>}</span>
         <span className="gk-ledger__mark" aria-hidden="true"><Glyph id="next" /></span>
       </button>
     </div>
@@ -95,6 +100,7 @@ export function ViewSheet({
   onToggleTelescope,
   radar,
   onToggleRadar,
+  onBuildRadar,
   onOpenEvents,
   onClose,
 }: ViewSheetProps) {
@@ -128,7 +134,11 @@ export function ViewSheet({
             />
           )}
         </div>
-        <EventsDoor label={t('view.events')} onOpen={onOpenEvents} />
+        {radar === undefined && onBuildRadar !== undefined && (
+          <Door label={t('view.buildRadar')} detail={t('view.buildRadarDetail')}
+            mark={<img src={itemArt('RADAR_STATION', 1)} alt="" draggable={false} />} onOpen={() => { onClose(); onBuildRadar(); }} />
+        )}
+        <Door label={t('view.events')} mark={<Glyph id="timed" />} onOpen={onOpenEvents} />
       </div>
     </Sheet>
   );

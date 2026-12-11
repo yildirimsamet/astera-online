@@ -111,6 +111,40 @@ describe('v2 raids fly the galaxy', () => {
     expect(await missionsOf('attack', 'in_flight')).toHaveLength(1);
   });
 
+  /**
+   * ONE ATTACKER AT A TIME (owner 2026-12-08: "saldıranın filosu gezegeninden çıktığı anda savunan hedef gezegene başka
+   * biri tarafından saldırı başlatılamasın"). From the moment a fleet leaves for a base until it is called back or its
+   * raid is over, nobody else may launch at that base; the base is free again once the first attack ends.
+   */
+  it('lets one attacker at a base at a time: from launch until the raid ends or the fleet is called back', async () => {
+    const refused = async () => { expect((await launch(other, def, { SWARM: 1 })).json()).toMatchObject({ error: 'TARGET_UNDER_ATTACK' }); };
+    const f = await fly(atk, def, { SWARM: 1 });
+    await refused();
+    await arrive(f);
+    await refused();
+    t.later(ORBIT);
+    await t.tick();
+    expect((await t.db.select().from(v2Raids))[0]).toMatchObject({ status: 'TURNED' });
+    expect((await launch(other, def, { SWARM: 1 })).statusCode).toBe(200);
+  });
+
+  it('frees the base the moment the first attacker calls its fleet back from the air', async () => {
+    const f = await fly(atk, def, { SWARM: 1 });
+    expect((await launch(other, def, { SWARM: 1 })).json()).toMatchObject({ error: 'TARGET_UNDER_ATTACK' });
+    expect((await atk.call('POST', `/api/fleet/${f.missionId}/recall`)).statusCode).toBe(200);
+    expect((await launch(other, def, { SWARM: 1 })).statusCode).toBe(200);
+  });
+
+  it('tells every commander in the galaxy which worlds are under attack, so the attack key can say so first', async () => {
+    const underAttack = async (who: Commander) => z.object({ underAttack: z.array(z.string()) }).parse((await who.call('GET', '/api/galaxy/traffic')).json()).underAttack;
+    const target = (await t.row(def)).planetId;
+    expect(await underAttack(other)).toEqual([]);
+    const f = await fly(atk, def, { SWARM: 1 });
+    expect(await underAttack(other)).toEqual([target]);
+    expect((await atk.call('POST', `/api/fleet/${f.missionId}/recall`)).statusCode).toBe(200);
+    expect(await underAttack(other)).toEqual([]);
+  });
+
   it('flies home whole when the five minutes are up, as long as it flew out, and mends light wounds', async () => {
     await t.setHome(atk, { army: [{ ship: 'SWARM', level: 1, hpLost: 1 }] });
     const before = t.clock.now().getTime();
@@ -168,40 +202,6 @@ describe('v2 raids fly the galaxy', () => {
     t.clock.set((await missionsOf('return', 'in_flight'))[0]!.arriveAt);
     await t.tick();
     expect(await army(atk)).toHaveLength(2);
-  });
-
-  it('several fleets may wait over one base: the first to open the battle has it, the others’ clocks stand still', async () => {
-    const a = await fly(atk, def);
-    const b = await fly(other, def);
-    await arrive(Date.parse(a.arriveAt) > Date.parse(b.arriveAt) ? a : b);
-    const [mine] = await raids(atk);
-    const [theirs] = await raids(other);
-    expect((await raids(def)).map((r) => r.status)).toEqual(['ORBIT_READY', 'ORBIT_READY']);
-    t.later(4 * MIN);
-    expect((await other.call('POST', `/api/v2/raids/${theirs!.id}/scout`)).statusCode).toBe(200);
-    expect((await atk.call('POST', `/api/v2/raids/${mine!.id}/scout`)).json()).toMatchObject({ error: 'TARGET_BUSY' });
-    expect((await raids(atk))[0]).toMatchObject({ status: 'ORBIT_READY', busy: true });
-    // The other scouts, drops nothing, and 120 s later is turned home. Atk's clock stood still meanwhile.
-    t.later(120 * SEC);
-    await t.tick();
-    expect((await raids(other))).toEqual([]);
-    const waiting = (await raids(atk))[0]!;
-    expect(waiting).toMatchObject({ status: 'ORBIT_READY', busy: false });
-    expect(Date.parse(waiting.orbitExpiresAt) - Date.parse(mine!.orbitExpiresAt)).toBe(120 * SEC);
-    expect((await atk.call('POST', `/api/v2/raids/${mine!.id}/scout`)).statusCode).toBe(200);
-  });
-
-  it('a fleet whose time runs out while another fights is not sent home', async () => {
-    const a = await fly(atk, def);
-    const b = await fly(other, def);
-    await arrive(Date.parse(a.arriveAt) > Date.parse(b.arriveAt) ? a : b);
-    const [mine] = await raids(atk);
-    t.clock.set(new Date(Date.parse(mine!.orbitExpiresAt) - 10 * SEC));
-    const [theirs] = await raids(other);
-    expect((await other.call('POST', `/api/v2/raids/${theirs!.id}/scout`)).statusCode).toBe(200);
-    t.later(30 * SEC);
-    await t.tick();
-    expect((await raids(atk))[0]).toMatchObject({ status: 'ORBIT_READY', busy: true });
   });
 
   it('an enemy in orbit freezes the layout and nothing else', async () => {

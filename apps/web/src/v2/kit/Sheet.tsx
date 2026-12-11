@@ -340,7 +340,8 @@ function SheetBack({ onBack, small = false }: { onBack: () => void; small?: bool
   );
 }
 
-function SheetClose({ onClose, small = false }: { onClose: () => void; small?: boolean }) {
+/** The kit's round close, for a full screen that wears the sheet's frame without being a sheet (the research tree). */
+export function SheetClose({ onClose, small = false }: { onClose: () => void; small?: boolean }) {
   const { t } = useTranslation();
   return (
     <button

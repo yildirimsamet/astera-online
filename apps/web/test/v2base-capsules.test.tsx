@@ -24,6 +24,7 @@ import { base2 as frBase2 } from '../src/i18n/locales/fr/base2.js';
 import { base2 as jaBase2 } from '../src/i18n/locales/ja/base2.js';
 import { base2 as trBase2 } from '../src/i18n/locales/tr/base2.js';
 import { planetView } from './fixtures.js';
+import { treeView } from '../src/v2base/treeModel.js';
 
 const mockApi = vi.hoisted(() => ({ launch: vi.fn(), v2Base: vi.fn() }));
 vi.mock('../src/api/context.js', () => ({ useApi: () => mockApi }));
@@ -97,7 +98,7 @@ describe('capsule model, shop, and ArmySheet tab', () => {
       capsuleQueue: [{ capsule: 'MEND', paid: 4_000, seconds: 300, readyAt: T0 + 300_000 }],
     });
     render(
-      <ArmySheet view={armyView(doc, T0)} now={T0} tab="CAPSULES"
+      <ArmySheet view={armyView(doc, T0)} tree={treeView(doc, T0)} onOpenTree={() => undefined} now={T0} tab="CAPSULES"
         held={{ alloy: 100_000, crystal: 100_000, deuterium: 500, gem: 0 }}
         onTab={() => undefined} onCommand={onCommand} onClose={() => undefined} />,
     );

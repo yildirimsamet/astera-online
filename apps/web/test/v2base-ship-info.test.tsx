@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SHIP_TYPES, starterBase, settleDoc } from '@astera/rules/base2d';
 import { shipProfile } from '@astera/rules/siege2d';
 import i18n from '../src/i18n/index.js';
@@ -8,13 +8,17 @@ import { ArmySheet, type ArmyTab } from '../src/v2base/ArmySheet.js';
 import { armyView } from '../src/v2base/armyModel.js';
 import { shipStats, shipTraits } from '../src/v2base/shipInfo.js';
 import { ShopSheet } from '../src/v2base/ShopSheet.js';
+import { treeView } from '../src/v2base/treeModel.js';
+
+// The stage's live 3D hull needs WebGL; the sheet's words are what these read.
+vi.mock('../src/v2base/ShipFigure.js', () => ({ ShipFigure: () => null }));
 
 /** Owner 2026-12-04 (K4): the cards in the menus said nothing about what they sell. */
 afterEach(cleanup);
 const T0 = Date.UTC(2026, 11, 4);
 const HELD = { alloy: 9e6, crystal: 9e6, deuterium: 9e4, gem: 0 };
 const doc = () => { const d = starterBase(T0); return settleDoc({ ...d, econ: { ...d.econ, buildings: [...d.econ.buildings, { id: 'rl', type: 'RESEARCH_LAB' as const, level: 1 }] } }, T0); };
-const open = (tab: ArmyTab) => render(<ArmySheet view={armyView(doc(), T0)} now={T0} tab={tab} held={HELD} onTab={() => undefined} onCommand={() => undefined} onClose={() => undefined} />);
+const open = (tab: ArmyTab) => render(<ArmySheet view={armyView(doc(), T0)} tree={treeView(doc(), T0)} onOpenTree={() => undefined} now={T0} tab={tab} held={HELD} onTab={() => undefined} onCommand={() => undefined} onClose={() => undefined} />);
 const tile = (id: string) => document.querySelector(`[data-ship="${id}"]`);
 
 describe('what a card says', () => {
@@ -46,6 +50,16 @@ describe('what a card says', () => {
     expect(tile('ALLOY_REFINERY')?.querySelector('[data-facts]')).not.toBeNull();
     fireEvent.click(screen.getByRole('button', { name: i18n.t('base2.info.of', { name: i18n.t('base2.items.ALLOY_REFINERY') }) }));
     expect(document.body.textContent).toContain(i18n.t('base2.info.stats.perHour'));
+  });
+});
+
+/** The view's "Build a Radar Station" (owner 2026-12-07) opens the shop on the shelf that sells it. */
+describe('the shop opened at a shelf', () => {
+  it('starts on the tab it is asked for', () => {
+    render(<ShopSheet doc={doc()} held={HELD} tab="DEFENSE" onChoose={() => undefined} onClose={() => undefined} />);
+    const shelf = (id: string) => document.querySelector(`[data-tile="${id}"]`);
+    expect(shelf('RADAR_STATION')).not.toBeNull();
+    expect(shelf('ALLOY_REFINERY')).toBeNull();
   });
 });
 

@@ -1659,7 +1659,8 @@ export function GalaxyView({
 
   return (
     <SeasonLockProvider locked={season.data?.status === 'frozen'} vacation={Boolean(planet.data?.vacationUntil && planet.data.vacationUntil.getTime() > now)}>
-    <div data-galaxy-view="" className="absolute inset-0 overflow-hidden">
+    {/* The galaxy runs under the shell's top bar as under its dock, so the bar's cut corners show space, not a flat band (owner 2026-12-08). */}
+    <div data-galaxy-view="" className="absolute inset-x-0 bottom-0 top-[calc(-1*var(--v2-top-h,0px))] overflow-hidden">
       <GalaxyCanvas
         cargoRocket={baseApplies(season.data?.rulesetVersion ?? 0)}
         universe={{ view: universe, open: universeOpen, onLimit: reachUniverseLimit, onOpen: openUniverse, onClose: closeUniverse }}
@@ -1754,7 +1755,7 @@ export function GalaxyView({
         one chip at top right, which the Academy hides with the sensor switches
         until its Telescope exercise (`data-sensor-toggles`).
       */}
-      <div data-galaxy-top-corners="" style={{ paddingTop: 'var(--v2-float-h, 0px)' }} className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start justify-between px-[var(--gk-gutter)] pb-2" {...(onBase ? { 'data-on-base': game.handsOn ? 'busy' : '' } : {})}>
+      <div data-galaxy-top-corners="" style={{ paddingTop: 'calc(var(--v2-top-h, 0px) + var(--v2-float-h, 0px))' }} className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start justify-between px-[var(--gk-gutter)] pb-2" {...(onBase ? { 'data-on-base': game.handsOn ? 'busy' : '' } : {})}>
         {/* Under the status column the top bar's float hangs on the left (H1): the events stack below it. */}
         <div data-hud-tour="status" style={{ marginTop: 'calc(var(--v2-badges-h, 0px) + 2px)' }} className="gk-hudcol pointer-events-none flex min-w-0 flex-col items-start gap-1">
           <UnknownSignalHud data={signalData} planet={planet.data} worlds={worlds}
@@ -1831,7 +1832,7 @@ export function GalaxyView({
           {...(baseGame ? {} : { telescope: showTelescopeReach, onToggleTelescope: () => { setShowTelescopeReach((on) => !on); } })}
           {...(hasRadar
             ? { radar: showRadarReach, onToggleRadar: () => { setShowRadarReach((on) => !on); } }
-            : {})}
+            : game ? { onBuildRadar: () => { game.openShop('DEFENSE'); } } : {})}
           onOpenEvents={() => {
             setViewOpen(false);
             setEventsGuideOpen(true);

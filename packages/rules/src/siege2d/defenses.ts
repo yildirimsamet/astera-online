@@ -1,6 +1,7 @@
 import { COC_BUILDINGS } from '../base2d/cocData.generated.js';
 import { isAsteraBuilding } from '../base2d/asteraBuildings.js';
 import { levelsOf } from '../base2d/settle.js';
+import { raisedBy } from '../base2d/tech.js';
 import { invalidateFields } from './flow.js';
 import { SIEGE } from './setup.js';
 import type { SiegeBuilding, SiegeState, SiegeUnit } from './types.js';
@@ -74,7 +75,7 @@ function actDefense(state: SiegeState, b: SiegeBuilding): void {
   }
   if (b.targetIdx < 0 || b.cooldown > 0) return;
   const mark = state.units[b.targetIdx]!;
-  const blow = (level.dps * weapon.attackMs) / 1000;
+  const blow = raisedBy((level.dps * weapon.attackMs) / 1000, state.boosts.turretDmg);
   b.cooldown = Math.round((weapon.attackMs * SIEGE.tickRate) / 1000);
   if (weapon.splash > 0) {
     const r = sq(weapon.splash / 100);

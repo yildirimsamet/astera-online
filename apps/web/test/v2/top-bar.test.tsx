@@ -67,14 +67,12 @@ describe('the top bar', () => {
     expect(all.onResource).toHaveBeenCalledWith('crystal');
   });
 
-  it('says under each store what waits for it in the works, green once it is worth a press', () => {
-    const { rerender } = render(<TopBar {...props({ works: works({ alloy: 400, crystal: 30, deuterium: 0 }) })} />);
-    expect(pool('alloy')).toHaveTextContent('+400');
-    expect(pool('alloy')).toHaveAttribute('data-tone', 'good');
-    expect(pool('deuterium')).toHaveTextContent('+0');
-    expect(pool('deuterium')).toHaveAttribute('data-tone', 'quiet');
-    rerender(<TopBar {...props({ works: works({ alloy: 20, crystal: 0, deuterium: 0 }) })} />);
-    expect(pool('alloy')).toHaveAttribute('data-tone', 'quiet');
+  it('keeps each store to one line: no waiting amount and no rate under the figure (owner 2026-12-06)', () => {
+    const stock = { alloy: { value: 12_400, cap: 20_000, perHour: 3_300 }, crystal: { value: 3_105, cap: 8_000, perHour: 900 }, deuterium: { value: 860, cap: 4_000 } };
+    const { container } = render(<TopBar {...props({ stock, works: works({ alloy: 400, crystal: 30, deuterium: 0 }) })} />);
+    expect(pool('alloy')).toBeNull();
+    expect(container.querySelector('.gk-res__rate')).toBeNull();
+    expect(container.querySelector('[data-pill="alloy"]')).not.toHaveTextContent('+');
   });
 
   it('collects all of it in one press from any store, and says so in the name', async () => {
@@ -93,8 +91,6 @@ describe('the top bar', () => {
 
   it('marks a full vessel in yellow and says its production stopped', () => {
     render(<TopBar {...props({ works: works({ alloy: 1_000, crystal: 30, deuterium: 0 }) })} />);
-    expect(pool('alloy')).toHaveAttribute('data-tone', 'warn');
-    expect(pool('crystal')).not.toHaveAttribute('data-tone', 'warn');
     expect(screen.getByRole('button', { name: /^Alloy: .* · Full — production stopped · Collect$/ })).toBeInTheDocument();
     expect(document.body.innerHTML).not.toMatch(/hostile|threat/);
   });
@@ -111,7 +107,6 @@ describe('the top bar', () => {
     const full = { alloy: 2_000, crystal: 600, deuterium: 300 };
     const all = props({ works: works({ alloy: 400, crystal: 0, deuterium: 0 }, {}, full, full) });
     render(<TopBar {...all} />);
-    expect(pool('alloy')).toHaveAttribute('data-tone', 'warn');
     await userEvent.click(screen.getByRole('button', { name: /^Alloy: .* · 400 in the Works · Store full$/ }));
     expect(all.onResource).toHaveBeenCalledWith('alloy');
     expect(all.works?.onCollect).not.toHaveBeenCalled();

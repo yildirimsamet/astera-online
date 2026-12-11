@@ -3,7 +3,7 @@ import { repairSpeed } from './asteraBuildings.js';
 import { speedUpGems } from './gems.js';
 import type { BaseBuildingType } from './grid.js';
 import type { BaseState, StoredResource } from './settle.js';
-import { TECH_EFFECT, hasTech, hasTechId, techSpec, type TechId } from './tech.js';
+import { BRANCH_OPENS_AT, TIP_NEEDS, branchLevels, levelIn, nodeCost, treeNodeMaxLevel, treeNodeSpec, type TreeNodeId } from './tech.js';
 import { queueRefund, settleCapsules } from './capsules.js';
 import type { ArmyShip, BaseDoc } from './doc.js';
 
@@ -17,13 +17,13 @@ import type { ArmyShip, BaseDoc } from './doc.js';
  */
 /** `paidDeuterium`: the deuterium half of a KM 4+ crystal ship's price (owner 2026-12-09); absent when none was paid. */
 export interface TrainingItem { ship: ShipType; paid: number; paidDeuterium?: number; seconds: number; readyAt: number }
-export type Researching = { ship: ShipType; toLevel: number; endsAt: number } | { tech: TechId; endsAt: number };
+export type Researching = { ship: ShipType; toLevel: number; endsAt: number } | { node: TreeNodeId; toLevel: number; endsAt: number };
 export interface Repairing { endsAt: number; ships: ArmyShip[] }
 interface Done { ok: true; doc: BaseDoc }
 
 /** v1's thresholds: a wound of 20 % or less mends on landing; at 95 % lost a ship cannot fight. */
 const AUTO_MEND = 0.2;
-const CANNOT_FIGHT = 0.95;
+export const CANNOT_FIGHT = 0.95;
 
 /** Hit points of one ship (one drone for SWARM) at `level`. */
 export const shipMaxHp = (ship: ShipType, level: number): number => shipLevelStats(ship, level).hp;
@@ -46,11 +46,8 @@ function payShips(econ: BaseState, ship: ShipType, each: number, deuterium: numb
 }
 const deuteriumPaid = (deuterium: number): { paidDeuterium?: number } => deuterium > 0 ? { paidDeuterium: deuterium } : {};
 
-/** Training time in seconds for one `ship`, with SERIAL_YARD (−15 %) when researched (not rebuild/repair). */
-export function trainSeconds(ship: ShipType, techs?: readonly TechId[]): number {
-  const base = SHIPS[ship].trainSeconds;
-  return hasTechId(techs, 'SERIAL_YARD') ? Math.max(1, Math.floor((base * (100 - TECH_EFFECT.SERIAL_YARD_PCT)) / 100)) : base;
-}
+/** Training time in seconds for one `ship` (not rebuild/repair). */
+export const trainSeconds = (ship: ShipType): number => SHIPS[ship].trainSeconds;
 
 export function trainShips(doc: BaseDoc, ship: ShipType, count: number, now: number): Done | { ok: false; code: 'BAD_COUNT' | 'LOCKED' | 'NO_ROOM' | 'NOT_ENOUGH' } {
   if (!Number.isInteger(count) || count < 1) return { ok: false, code: 'BAD_COUNT' };
@@ -60,7 +57,7 @@ export function trainShips(doc: BaseDoc, ship: ShipType, count: number, now: num
   const each = spec.trainCost[researchLevel(doc, ship) - 1]!;
   const econ = payShips(doc.econ, ship, each, spec.trainDeuterium, count);
   if (!econ) return { ok: false, code: 'NOT_ENOUGH' };
-  return { ok: true, doc: { ...doc, econ, training: lineUp(doc.training, { ship, paid: each, ...deuteriumPaid(spec.trainDeuterium), seconds: trainSeconds(ship, doc.techs) }, count, now) } };
+  return { ok: true, doc: { ...doc, econ, training: lineUp(doc.training, { ship, paid: each, ...deuteriumPaid(spec.trainDeuterium), seconds: trainSeconds(ship) }, count, now) } };
 }
 
 /** `count` of one ship behind whatever the line already builds. */
@@ -117,22 +114,27 @@ export function startResearch(doc: BaseDoc, ship: ShipType, now: number): Done |
   return { ok: true, doc: { ...doc, econ: pay(doc.econ, resource, step.cost), researching: { ship, toLevel: step.toLevel, endsAt: now + step.seconds * 1000 } } };
 }
 
-export function startTechResearch(doc: BaseDoc, tech: TechId, now: number):
+/** The next level of a tree node, in the one Research Lab (a ship or a node, one job at a time). */
+export function startNodeResearch(doc: BaseDoc, node: TreeNodeId, now: number):
   | Done
-  | { ok: false; code: 'NO_LAB' | 'BUSY' | 'DONE' | 'STEP_LOCKED' | 'NOT_ENOUGH' }
+  | { ok: false; code: 'NO_LAB' | 'BUSY' | 'MAX_LEVEL' | 'BRANCH_LOCKED' | 'CHAIN_LOCKED' | 'TIP_LOCKED' | 'NOT_ENOUGH' }
   | { ok: false; code: 'LAB_TOO_LOW'; level: number } {
   const lab = builtLevel(doc.econ, 'RESEARCH_LAB');
   if (lab === 0) return { ok: false, code: 'NO_LAB' };
   if (doc.researching) return { ok: false, code: 'BUSY' };
-  if (hasTech(doc, tech)) return { ok: false, code: 'DONE' };
-  const spec = techSpec(tech);
-  if (spec.requires !== null && !hasTech(doc, spec.requires)) return { ok: false, code: 'STEP_LOCKED' };
-  if (lab < spec.lab) return { ok: false, code: 'LAB_TOO_LOW', level: spec.lab };
-  if (doc.econ.resources[spec.resource] < spec.cost) return { ok: false, code: 'NOT_ENOUGH' };
-  return { ok: true, doc: { ...doc, econ: pay(doc.econ, spec.resource, spec.cost), researching: { tech, endsAt: now + spec.seconds * 1000 } } };
+  const spec = treeNodeSpec(node);
+  const toLevel = levelIn(doc.tree, node) + 1;
+  if (toLevel > treeNodeMaxLevel(node)) return { ok: false, code: 'MAX_LEVEL' };
+  if (spec.branch !== 'TRUNK' && branchLevels(doc.tree, 'TRUNK') < BRANCH_OPENS_AT) return { ok: false, code: 'BRANCH_LOCKED' };
+  if (spec.prereq !== null && levelIn(doc.tree, spec.prereq) < 2) return { ok: false, code: 'CHAIN_LOCKED' };
+  if (spec.tip && branchLevels(doc.tree, spec.branch) < TIP_NEEDS) return { ok: false, code: 'TIP_LOCKED' };
+  const price = nodeCost(node, toLevel);
+  if (lab < price.lab) return { ok: false, code: 'LAB_TOO_LOW', level: price.lab };
+  if (doc.econ.resources[price.resource] < price.cost) return { ok: false, code: 'NOT_ENOUGH' };
+  return { ok: true, doc: { ...doc, econ: pay(doc.econ, price.resource, price.cost), researching: { node, toLevel, endsAt: now + price.seconds * 1000 } } };
 }
 
-/** Finish the running ship or tech research now for `speedUpGems(ceil(seconds left))`. */
+/** Finish the running ship or node research now for `speedUpGems(ceil(seconds left))`. */
 export function finishResearchNow(doc: BaseDoc, now: number):
   | Done
   | { ok: false; code: 'NOT_RESEARCHING' }
@@ -142,13 +144,12 @@ export function finishResearchNow(doc: BaseDoc, now: number):
   const price = speedUpGems(Math.ceil((r.endsAt - now) / 1000));
   if (doc.econ.gems < price) return { ok: false, code: 'NOT_ENOUGH_GEMS', price };
   const done = settleArmy({ ...doc, econ: { ...doc.econ, gems: doc.econ.gems - price }, researching: { ...r, endsAt: now } }, now);
-  return { ok: true, doc: done.techs && done.techs.length > 0 ? { ...done, econ: { ...done.econ, tech: done.techs } } : done };
+  return { ok: true, doc: done.tree && Object.keys(done.tree).length > 0 ? { ...done, econ: { ...done.econ, tech: done.tree } } : done };
 }
 
-/** Raid survivors come home: wounds up to 20 % (35 % with FIELD_REPAIR) mend, heavier ones stay for the Repair Yard. */
+/** Raid survivors come home: wounds up to 20 % mend, heavier ones stay for the Repair Yard. */
 export function landFleet(doc: BaseDoc, ships: readonly ArmyShip[]): BaseDoc {
-  const mend = hasTech(doc, 'FIELD_REPAIR') ? TECH_EFFECT.FIELD_REPAIR_MEND : AUTO_MEND;
-  const landed = ships.map((s) => s.hpLost <= shipMaxHp(s.ship, s.level) * mend ? { ...s, hpLost: 0 } : { ...s });
+  const landed = ships.map((s) => s.hpLost <= shipMaxHp(s.ship, s.level) * AUTO_MEND ? { ...s, hpLost: 0 } : { ...s });
   return { ...doc, army: [...doc.army, ...landed] };
 }
 
@@ -176,9 +177,8 @@ export function settleArmy(doc: BaseDoc, now: number): BaseDoc {
   let d = doc;
   const r = d.researching;
   if (r && r.endsAt <= now) {
-    if ('tech' in r) {
-      const techs = hasTech(d, r.tech) ? (d.techs ?? []) : [...(d.techs ?? []), r.tech];
-      d = { ...d, techs, researching: null };
+    if ('node' in r) {
+      d = { ...d, tree: { ...d.tree, [r.node]: r.toLevel }, researching: null };
     } else {
       const lift = (s: ArmyShip): ArmyShip => s.ship === r.ship ? { ...s, level: r.toLevel } : s;
       d = { ...d, research: { ...d.research, [r.ship]: r.toLevel }, researching: null, army: d.army.map(lift),

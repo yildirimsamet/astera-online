@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm';
-import { NEUTRAL_REST_MS, afterDefence, applyLootLoss, applyWideHold, capTaken, capsulesCount, cargoHold, isEarlyQuit, lootTaken, protectionAfterDefence, quitTrophies, settleDoc, trophyOffer, trophyResult, type BaseDoc } from '@astera/rules/base2d';
+import { NEUTRAL_REST_MS, afterDefence, applyLootLoss, applyWideHold, capTaken, capsulesCount, cargoHold, fieldRepairPct, lootTaken, isEarlyQuit, protectionAfterDefence, quitTrophies, settleDoc, trophyOffer, trophyResult, type BaseDoc } from '@astera/rules/base2d';
 import { battleResult, capsulesAfter, fleetAfterBattle, heldAfterBattle, runBattle, validateBattle } from '@astera/rules/siege2d';
 import type { Tx } from '../../db/client.js';
 import { v2Bases, v2NeutralBases, v2Raids } from '../../db/schema.js';
@@ -34,14 +34,14 @@ export async function resolveRaid(tx: Tx, locked: LockedRaid, now: Date, endTick
   }, r.commands, endTick);
   const fought = battleResult(battle);
   const quit = isEarlyQuit(battle.surrendered ? fought.ticks : null, fought.stars);
-  const survivors = fleetAfterBattle(r.fleet, fought);
   const unusedCapsules = capsulesAfter(r.capsules, fought.capsulesUsed);
   const usedCaps = capsulesCount(fought.capsulesUsed) > 0 ? fought.capsulesUsed : undefined;
   const nowMs = now.getTime();
   const atkSettled = settleDoc(docOf(atk), nowMs);
+  const survivors = fleetAfterBattle(r.fleet, fought, fieldRepairPct(atkSettled.tree));
   // The cargo rocket carries home what its pad's level holds (owner 2026-12-04, L10); the rest stays with the defender.
   const taken = capTaken(lootTaken(snap.loot, fought.destroyed), cargoHold(topLevel(atkSettled.econ.buildings, 'LAUNCH_PAD')));
-  const payout = applyWideHold(taken.total, atkSettled.techs);
+  const payout = applyWideHold(taken.total, atkSettled.tree);
 
   if (target.kind === 'NEUTRAL') {
     const won = fought.stars >= 1;
@@ -96,5 +96,7 @@ export async function resolveRaid(tx: Tx, locked: LockedRaid, now: Date, endTick
   if (!next) throw new Error(`raid ${r.id} vanished under lock`);
   if (guard.shieldUntil !== undefined || guard.guardUntil !== undefined) await clearTheSky(tx, def.planetId, now, 'SHIELDED');
   else await giveBackTime(tx, r, def.planetId, now);
+  // the galaxy reads the defender's new shield as the world's attack protection (`publicGalaxy`)
+  await publishShard(tx, atk.home.seasonId, 'world');
   return next;
 }

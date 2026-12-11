@@ -6,7 +6,7 @@ import { PROBE_DEFENCE, radarRange, radarRevealsOrigin, radarRevealsSize } from 
 import {
   ASTERA_BUILDINGS, COC_BUILDINGS, COC_TRAPS, buildingStorage, capsuleSlots, cargoHold, collectorPerHour, collectorResource, isAsteraBuilding,
   isBaseItemType, isTrap, levelsOf, limitAt, miningDockCraft, miningDockDerrick, needsFor, rampCharges, repairSpeed,
-  weaponsOf, type BaseItemType, type StoredResource, type TechId,
+  weaponsOf, type BaseItemType, type StoredResource, type TreeLevels,
 } from '@astera/rules/base2d';
 
 /**
@@ -23,7 +23,7 @@ export interface Info { level: number; nextLevel: number | null; stats: Stat[]; 
 
 const RESOURCES = ['ALLOY', 'CRYSTAL', 'DEUTERIUM'] as const;
 
-export function infoOf(type: BaseItemType, level: number, techs?: readonly TechId[]): Info {
+export function infoOf(type: BaseItemType, level: number, tree?: TreeLevels): Info {
   const levels = levelsOf(type);
   const here = levels[level - 1];
   const next = levels[level];
@@ -48,10 +48,10 @@ export function infoOf(type: BaseItemType, level: number, techs?: readonly TechI
     }
   }
   const made = collectorResource(type);
-  const rate = (l: number): number | undefined => (l >= 1 && l <= top ? collectorPerHour(type, l, techs) || undefined : undefined);
+  const rate = (l: number): number | undefined => (l >= 1 && l <= top ? collectorPerHour(type, l, tree) || undefined : undefined);
   add('perHour', rate(level), next ? rate(level + 1) : undefined, rate(top), made);
   add('holds', here?.collectorMax, next?.collectorMax, last?.collectorMax, made);
-  const cap = (l: number, r: StoredResource): number | undefined => (l >= 1 && l <= top ? buildingStorage(type, l, r, techs) || undefined : undefined);
+  const cap = (l: number, r: StoredResource): number | undefined => (l >= 1 && l <= top ? buildingStorage(type, l, r, tree) || undefined : undefined);
   for (const r of RESOURCES) add(`storage.${r}`, cap(level, r), next ? cap(level + 1, r) : undefined, cap(top, r), r);
   add('housing', here?.housing, next?.housing, last?.housing);
   const notes: Note[] = [];
@@ -110,8 +110,8 @@ export function infoOf(type: BaseItemType, level: number, techs?: readonly TechI
 const HEADLINE: readonly StatId[] = ['perHour', 'storage.ALLOY', 'storage.CRYSTAL', 'storage.DEUTERIUM', 'housing', 'capsuleSlots', 'miners', 'mendSpeed', 'dps', 'damage', 'hp'];
 
 /** The card's one line: that number now and at the next level; null when the next level changes none of them. */
-export function headlineOf(type: BaseItemType, level: number, techs?: readonly TechId[]): Stat | null {
-  const { stats } = infoOf(type, level, techs);
+export function headlineOf(type: BaseItemType, level: number, tree?: TreeLevels): Stat | null {
+  const { stats } = infoOf(type, level, tree);
   for (const id of HEADLINE) {
     const s = stats.find((x) => x.id === id && x.next !== null);
     if (s) return s;
@@ -129,8 +129,8 @@ export const figureOf = (id: StatId, n: number, t: TFunction): string =>
 
 const ART: Record<StoredResource, string> = { ALLOY: RESOURCE_ART.alloy, CRYSTAL: RESOURCE_ART.crystal, DEUTERIUM: RESOURCE_ART.deuterium };
 /** The figures on its card in the shop: what it does first, its hull last (a wall or a hangar is chosen by what it holds). */
-export function tileFacts(type: BaseItemType, t: TFunction, techs?: readonly TechId[]): TileFact[] {
-  const { stats } = infoOf(type, 1, techs);
+export function tileFacts(type: BaseItemType, t: TFunction, tree?: TreeLevels): TileFact[] {
+  const { stats } = infoOf(type, 1, tree);
   const told = [...stats.filter((s) => s.id !== 'hp' && !TILES.includes(s.id)), ...stats.filter((s) => s.id === 'hp')].slice(0, 3);
   return told.map((s) => ({ label: t(`base2.info.stats.${s.id}`), value: figureOf(s.id, s.now, t), ...(s.resource ? { art: ART[s.resource] } : { glyph: STAT_GLYPH[s.id] ?? 'shield' as const }) }));
 }

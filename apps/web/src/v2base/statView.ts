@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next';
-import type { BaseItemType, ShipType, StoredResource, TechId } from '@astera/rules/base2d';
+import type { BaseItemType, ShipType, StoredResource, TreeLevels } from '@astera/rules/base2d';
 import type { StatHue } from '../game-ui/index.js';
 import { full, upTo } from '../lib/format.js';
 import { RESOURCE_ART, STAT_ART } from '../ui/assets.js';
@@ -32,8 +32,8 @@ const BUILDING_HUE: Partial<Record<StatId, StatHue>> = {
 };
 const hueOf = (id: StatId): StatHue => (id.startsWith('storage.') || id.startsWith('cargo.') ? 'storage' : BUILDING_HUE[id] ?? 'hp');
 
-export function buildingView(type: BaseItemType, level: number, techs: readonly TechId[] | undefined, t: TFunction, { ahead = false }: ViewOpts = {}): StatView {
-  const info = infoOf(type, level, techs);
+export function buildingView(type: BaseItemType, level: number, tree: TreeLevels | undefined, t: TFunction, { ahead = false }: ViewOpts = {}): StatView {
+  const info = infoOf(type, level, tree);
   const bars: BarView[] = [];
   const facts: FactView[] = [];
   for (const s of info.stats) {
@@ -50,11 +50,12 @@ export function buildingView(type: BaseItemType, level: number, techs: readonly 
       ...(s.next !== null && ahead ? { gain: `+${figureOf(s.id, s.next - s.now, t)}` } : {}),
     });
   }
-  return { bars, facts };
+  // What the building is for leads; its hit points close the list (owner 2026-12-07: "can en alta gelebilir").
+  return { bars: [...bars.filter((b) => b.id !== 'hp'), ...bars.filter((b) => b.id === 'hp')], facts };
 }
 
-/** A ship's hull and fire (or mending) grow; the rest of its figures are facts. */
-const SHIP_GROWS: readonly ShipStat['id'][] = ['hp', 'dps', 'heal'];
+/** A ship's fire (or mending) and hull grow, its job first and its hull last; the rest of its figures are facts. */
+const SHIP_GROWS: readonly ShipStat['id'][] = ['dps', 'heal', 'hp'];
 const SHIP_HUE: Record<ShipStat['id'], StatHue> = { hp: 'hp', dps: 'dps', heal: 'heal', range: 'range', splash: 'splash', speed: 'speed', housing: 'housing' };
 
 export function shipView(ship: ShipType, level: number, t: TFunction, { ahead = false }: ViewOpts = {}): StatView {
@@ -62,7 +63,7 @@ export function shipView(ship: ShipType, level: number, t: TFunction, { ahead = 
     s.id === 'range' || s.id === 'splash' ? t('base2.info.tiles', { n: upTo(s.now, 1) })
       : s.id === 'speed' ? t('base2.shipInfo.perSecond', { n: upTo(s.now, 1) }) : full(s.now);
   const stats = shipStats(ship, level);
-  const bars = stats.filter((s) => SHIP_GROWS.includes(s.id)).map((s): BarView => ({
+  const bars = SHIP_GROWS.flatMap((id) => stats.filter((s) => s.id === id)).map((s): BarView => ({
     id: s.id, hue: SHIP_HUE[s.id], art: STAT_ART[SHIP_HUE[s.id]], label: t(`base2.shipInfo.stats.${s.id}`), value: full(s.now),
     now: s.now, next: nextOf(s.now, s.next, ahead), max: s.max, ...(s.next !== null && ahead ? { gain: `+${full(s.next - s.now)}` } : {}),
   }));

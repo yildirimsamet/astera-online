@@ -121,6 +121,8 @@ export const view = {
   telescopeDetail: 'Wo deine Welten den Flottenstatus sehen',
   radar: 'Radar-Reichweite',
   radarDetail: 'Wo dein Radar vor anfliegenden Flotten warnt',
+  buildRadar: "Radarstation bauen",
+  buildRadarDetail: "Sieh Flotten, die auf dich zielen, und wann sie landen",
   events: 'Leitfaden zu Galaxie-Ereignissen',
   /** The round button under the View chip: the disc's old Home mark. */
   home: 'Zu deiner Welt fliegen',

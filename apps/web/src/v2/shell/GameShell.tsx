@@ -281,7 +281,8 @@ export function GameShell({ accountId, commander, panel, onPanel, onFocusPlanet,
       className="v2-shell relative z-10 flex h-dvh flex-col overflow-hidden bg-v2-void"
       {...(topHeight === null ? {} : { style: { '--v2-top-h': `${String(topHeight)}px` } as CSSProperties })}
     >
-      <div ref={top} className={`shrink-0${game?.onBase ? ' relative z-[36]' : ''}`}>
+      {/* Over the galaxy, which runs under it (GalaxyView); higher still over the base. */}
+      <div ref={top} data-shell-top="" className={`relative shrink-0 ${game?.onBase ? 'z-[36]' : 'z-20'}`}>
       <HudTop
         commander={commander}
         onCommander={() => { route('menu'); }}

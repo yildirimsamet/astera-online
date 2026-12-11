@@ -1515,14 +1515,18 @@
 }
 
 /* Tint the complete chat sheet, including its title, tabs and body insets. */
-[data-sheet-panel]:has(> [data-sheet-body] .chat-type[data-chat-room='clan']),
+[data-sheet-panel]:not(.gk-skin):has(> [data-sheet-body] .chat-type[data-chat-room='clan']),
 .chat-type[data-chat-room='clan'] {
   background-color: #102d22;
 }
-[data-sheet-panel]:has(> [data-sheet-body] .chat-type[data-chat-room='dm']),
+[data-sheet-panel]:not(.gk-skin):has(> [data-sheet-body] .chat-type[data-chat-room='dm']),
 .chat-type[data-chat-room='dm'] {
   background-color: #231d38;
 }
+/* In the painted frame the room's tint stays inside the rim, on the room itself (owner 2026-12-07: it spilled past the
+   frame's corners): a softer wash with the frame's inner corners. */
+.gk-skin .chat-type[data-chat-room='clan'] { background-color: rgb(16 45 34 / 72%); border-radius: 6px; }
+.gk-skin .chat-type[data-chat-room='dm'] { background-color: rgb(35 29 56 / 72%); border-radius: 6px; }
 
 /* iOS zooms focused small controls. Match the legible 16px message copy. */
 .chat-type :is(input, textarea, select) {

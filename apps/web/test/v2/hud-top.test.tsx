@@ -228,7 +228,7 @@ describe('the wired top of the shell', () => {
   /** v2 G5: a base world has no works; its collectors are in the base, and the bar says only what is stored. */
   it('a base world shows no works pool under its stores', () => {
     planet = planetView({}, { bufferAlloy: 400, bufferCrystal: 30 });
-    const game = { raids: [], attack: vi.fn(), abort: vi.fn(), aborting: null, watch: vi.fn(), openBase: vi.fn(), toGalaxy: vi.fn(), onBase: false, openStore: vi.fn(), handsOn: false, ordersFor: null, openOrders: vi.fn(), closeOrders: vi.fn() };
+    const game = { raids: [], attack: vi.fn(), abort: vi.fn(), aborting: null, watch: vi.fn(), openBase: vi.fn(), toGalaxy: vi.fn(), onBase: false, openStore: vi.fn(), openShop: vi.fn(), handsOn: false, ordersFor: null, openOrders: vi.fn(), closeOrders: vi.fn() };
     render(<BaseGameContext.Provider value={game}><HudTop commander="Samet" {...handlers()} /></BaseGameContext.Provider>, { wrapper: ToastProvider });
     expect(screen.getByRole('button', { name: /^Alloy: 500 of 2,000/ })).not.toHaveAccessibleName(/in the Works/);
     expect(screen.queryByText('+400')).toBeNull();
@@ -236,7 +236,7 @@ describe('the wired top of the shell', () => {
 
   /** K5: one bar on the galaxy and on the base, reading the base's own stores and gems. */
   it('reads the base’s stores and gems, and a store opens its own page on the base', async () => {
-    const game = { raids: [], attack: vi.fn(), abort: vi.fn(), aborting: null, watch: vi.fn(), openBase: vi.fn(), toGalaxy: vi.fn(), onBase: true, openStore: vi.fn(), handsOn: false, ordersFor: null, openOrders: vi.fn(), closeOrders: vi.fn() };
+    const game = { raids: [], attack: vi.fn(), abort: vi.fn(), aborting: null, watch: vi.fn(), openBase: vi.fn(), toGalaxy: vi.fn(), onBase: true, openStore: vi.fn(), openShop: vi.fn(), handsOn: false, ordersFor: null, openOrders: vi.fn(), closeOrders: vi.fn() };
     baseHud = { resources: [{ id: 'ALLOY', amount: 750, cap: 1000, perHour: 0 }], gems: 321, builders: { idle: 1, total: 1 }, shieldLeftMs: 0, empLeftMs: 0, trophies: 0, km: 1 };
     const { container } = render(<BaseGameContext.Provider value={game}><HudTop commander="Samet" onBase {...handlers()} /></BaseGameContext.Provider>, { wrapper: ToastProvider });
     expect(screen.getByRole('group', { name: /321/ })).toBeInTheDocument();
@@ -250,7 +250,7 @@ describe('the wired top of the shell', () => {
   it('leaves the fleet over its target to its card on the galaxy, and says it on a page', () => {
     const raid: RaidView = { id: 'r1', missionId: 'm1', role: 'ATTACKER', status: 'ORBIT_READY', planetId: 'p9', opponent: 'Vega',
       arrivesAt: new Date(Date.now() - 1000).toISOString(), orbitExpiresAt: new Date(Date.now() + 200_000).toISOString(), busy: false, aborted: null, result: null };
-    const game = { raids: [raid], attack: vi.fn(), abort: vi.fn(), aborting: null, watch: vi.fn(), openBase: vi.fn(), toGalaxy: vi.fn(), onBase: false, openStore: vi.fn(), handsOn: false, ordersFor: null, openOrders: vi.fn(), closeOrders: vi.fn() };
+    const game = { raids: [raid], attack: vi.fn(), abort: vi.fn(), aborting: null, watch: vi.fn(), openBase: vi.fn(), toGalaxy: vi.fn(), onBase: false, openStore: vi.fn(), openShop: vi.fn(), handsOn: false, ordersFor: null, openOrders: vi.fn(), closeOrders: vi.fn() };
     const top = (galaxy: boolean) => <BaseGameContext.Provider value={game}><HudTop commander="Samet" galaxy={galaxy} {...handlers()} /></BaseGameContext.Provider>;
     const { container, rerender } = render(top(true), { wrapper: ToastProvider });
     expect(container.querySelector('[data-now-line]')).toBeNull();
@@ -262,7 +262,7 @@ describe('the wired top of the shell', () => {
   it('shows the fleet strip on the base too, and its raid opens the orders there instead of the timers board', async () => {
     const raid: RaidView = { id: 'r1', missionId: 'm1', role: 'ATTACKER', status: 'ORBIT_READY', planetId: 'p9', opponent: 'Vega',
       arrivesAt: new Date(Date.now() - 1000).toISOString(), orbitExpiresAt: new Date(Date.now() + 200_000).toISOString(), busy: false, aborted: null, result: null };
-    const game = { raids: [raid], attack: vi.fn(), abort: vi.fn(), aborting: null, watch: vi.fn(), openBase: vi.fn(), toGalaxy: vi.fn(), onBase: true, openStore: vi.fn(), handsOn: false, ordersFor: null, openOrders: vi.fn(), closeOrders: vi.fn() };
+    const game = { raids: [raid], attack: vi.fn(), abort: vi.fn(), aborting: null, watch: vi.fn(), openBase: vi.fn(), toGalaxy: vi.fn(), onBase: true, openStore: vi.fn(), openShop: vi.fn(), handsOn: false, ordersFor: null, openOrders: vi.fn(), closeOrders: vi.fn() };
     const onNow = vi.fn();
     const { container } = render(<BaseGameContext.Provider value={game}><HudTop commander="Samet" onBase {...handlers()} onNow={onNow} /></BaseGameContext.Provider>, { wrapper: ToastProvider });
     expect(container.querySelector('[data-now-line]')).not.toBeNull();
@@ -273,7 +273,7 @@ describe('the wired top of the shell', () => {
 
   it('shows your fleet flying home on the base strip too (the return leg is a flight, not a raid)', () => {
     pending = [{ kind: 'fleet', leg: 'return', targetName: 'Vega', minutesRemaining: 2, arriveAt: new Date(Date.now() + 120_000), id: 'm7' }];
-    const game = { raids: [], attack: vi.fn(), abort: vi.fn(), aborting: null, watch: vi.fn(), openBase: vi.fn(), toGalaxy: vi.fn(), onBase: true, openStore: vi.fn(), handsOn: false, ordersFor: null, openOrders: vi.fn(), closeOrders: vi.fn() };
+    const game = { raids: [], attack: vi.fn(), abort: vi.fn(), aborting: null, watch: vi.fn(), openBase: vi.fn(), toGalaxy: vi.fn(), onBase: true, openStore: vi.fn(), openShop: vi.fn(), handsOn: false, ordersFor: null, openOrders: vi.fn(), closeOrders: vi.fn() };
     const { container } = render(<BaseGameContext.Provider value={game}><HudTop commander="Samet" onBase {...handlers()} /></BaseGameContext.Provider>, { wrapper: ToastProvider });
     const line = container.querySelector<HTMLElement>('[data-now-line]');
     expect(line).not.toBeNull();
@@ -284,7 +284,7 @@ describe('the wired top of the shell', () => {
   it('keeps the timers board for a line that is not a raid of yours, on the base too', async () => {
     const raid: RaidView = { id: 'r2', missionId: 'm2', role: 'DEFENDER', status: 'ORBIT_READY', planetId: 'p9', opponent: 'Vega',
       arrivesAt: new Date(Date.now() - 1000).toISOString(), orbitExpiresAt: new Date(Date.now() + 90_000).toISOString(), busy: false, aborted: null, result: null };
-    const game = { raids: [raid], attack: vi.fn(), abort: vi.fn(), aborting: null, watch: vi.fn(), openBase: vi.fn(), toGalaxy: vi.fn(), onBase: true, openStore: vi.fn(), handsOn: false, ordersFor: null, openOrders: vi.fn(), closeOrders: vi.fn() };
+    const game = { raids: [raid], attack: vi.fn(), abort: vi.fn(), aborting: null, watch: vi.fn(), openBase: vi.fn(), toGalaxy: vi.fn(), onBase: true, openStore: vi.fn(), openShop: vi.fn(), handsOn: false, ordersFor: null, openOrders: vi.fn(), closeOrders: vi.fn() };
     const onNow = vi.fn();
     const { container } = render(<BaseGameContext.Provider value={game}><HudTop commander="Samet" onBase {...handlers()} onNow={onNow} /></BaseGameContext.Provider>, { wrapper: ToastProvider });
     await userEvent.click(within(container.querySelector<HTMLElement>('[data-now-line]')!).getByRole('button'));

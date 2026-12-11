@@ -2,6 +2,7 @@ import { createContext, useContext, type ReactNode } from 'react';
 import { DEATH_STAR } from '@astera/rules';
 import { BASE_EMP_MINUTES, type StoredResource } from '@astera/rules/base2d';
 import type { RaidView } from '../api/v2Schemas.js';
+import type { ShopTab } from './shopModel.js';
 import type { ArmyTab } from './ArmySheet.js';
 
 /** The base game over the old galaxy (`BaseGame.tsx`); null on a v1 server, where the old game is untouched. */
@@ -20,10 +21,12 @@ export interface BaseGame {
   onBase: boolean;
   /** A store's own page, on the base: what fills it and what it keeps. */
   openStore: (resource: StoredResource) => void;
-  /** The base's own hands are busy (placing, moving, editing): the dock and the tools stand aside. */
-  handsOn: boolean;
+  /** The base's shop, open on one shelf (the galaxy's view offers a radar this way, owner 2026-12-07). */
+  openShop: (tab: ShopTab) => void;
   /** The base's Army sheet, open on one tab (the Fleet page's At home goes there, owner 2026-12-09 S3); test hosts may leave it out. */
   openArmy?: (tab: ArmyTab) => void;
+  /** The base's own hands are busy (placing, moving, editing): the dock and the tools stand aside. */
+  handsOn: boolean;
   /** The raid whose orders sheet is open on the base: the fleet strip under the bar opens it, the shell draws it. */
   ordersFor: string | null;
   openOrders: (raidId: string) => void;

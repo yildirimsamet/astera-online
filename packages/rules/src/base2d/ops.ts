@@ -1,12 +1,12 @@
 import { buyDock, clearObstacle, econWithTech, moveItem, moveMany, placeNew, type BaseDoc, type Move } from './doc.js';
 import { gateLimit, type BaseItemType, type LayoutError } from './grid.js';
-import { cancelTraining, finishResearchNow, rebuildShips, startRepair, startResearch, startTechResearch, trainShips } from './army.js';
+import { cancelTraining, finishResearchNow, rebuildShips, startRepair, startNodeResearch, startResearch, trainShips } from './army.js';
 import { cancelCapsule, makeCapsule, type CapsuleType } from './capsules.js';
 import { collect, commandCenterLevel, finishNow, startUpgrade } from './settle.js';
 import type { ShipType } from './ships.js';
 import type { StoredResource } from './settle.js';
 import type { Formation } from '../siege2d/field.js';
-import type { TechId } from './tech.js';
+import type { TreeNodeId } from './tech.js';
 
 /**
  * THE BASE'S COMMANDS (notebook §10.7, step 4.4; EN-21). The server applies one under its row lock;
@@ -33,7 +33,7 @@ export type BaseCommand =
   | { kind: 'TRAIN'; ship: ShipType; count: number }
   | { kind: 'CANCEL_TRAIN'; index: number }
   | { kind: 'RESEARCH'; ship: ShipType }
-  | { kind: 'RESEARCH_TECH'; tech: TechId }
+  | { kind: 'RESEARCH_NODE'; node: TreeNodeId }
   | { kind: 'FINISH_RESEARCH' }
   | { kind: 'REPAIR' }
   | { kind: 'REBUILD'; ship: ShipType; count: number }
@@ -121,8 +121,8 @@ export function applyCommand(doc: BaseDoc, cmd: BaseCommand, now: number): Comma
       return cancelTraining(doc, cmd.index, now);
     case 'RESEARCH':
       return startResearch(doc, cmd.ship, now);
-    case 'RESEARCH_TECH': {
-      const r = startTechResearch(doc, cmd.tech, now);
+    case 'RESEARCH_NODE': {
+      const r = startNodeResearch(doc, cmd.node, now);
       if (r.ok) return r;
       return r.code === 'LAB_TOO_LOW' ? { ok: false, code: r.code, params: { level: r.level } } : r;
     }

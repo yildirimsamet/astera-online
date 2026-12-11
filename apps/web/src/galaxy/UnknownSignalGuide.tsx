@@ -5,7 +5,7 @@ import type { UnknownSignalView } from '../api/schemas.js';
 import { serverNow } from '../lib/clock.js';
 import { useNow } from '../lib/time.js';
 import { toWorld } from './scene.js';
-import { createSignalGuideProjection } from './signalGuide.js';
+import { createSignalGuideProjection, createTopCoverReader } from './signalGuide.js';
 import { markHit } from './tap.js';
 import { useVisualFrame } from './visualFrame.js';
 import './unknownSignal.css';
@@ -41,10 +41,11 @@ export function UnknownSignalGuideTracker({ signals, element }: GuideProps) {
   const signal = signals.find(row => row.status === 'open');
   const target = useMemo(() => new Vector3(...toWorld(signal?.at ?? { x: 0, y: 0, z: 0 })), [signal?.at.x, signal?.at.y, signal?.at.z]);
   const project = useMemo(createSignalGuideProjection, []);
+  const covered = useMemo(createTopCoverReader, []);
   useVisualFrame(({ camera, size }) => {
     const button = element.current;
     if (!button) return;
-    const placement = signal && signal.expiresAt.getTime() > serverNow() ? project(target, camera, size) : null;
+    const placement = signal && signal.expiresAt.getTime() > serverNow() ? project(target, camera, size, covered(size)) : null;
     button.style.visibility = placement ? 'visible' : 'hidden';
     if (!placement) return;
     button.style.transform = `translate3d(${String(placement.x)}px,${String(placement.y)}px,0) translate(-50%,-50%)`;

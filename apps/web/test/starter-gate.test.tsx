@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { openFeatures, openingProgress, type VesselProgress } from '@astera/rules';
 import { describe, expect, it, vi } from 'vitest';
 import { vesselSchema } from '../src/api/starterSchemas.js';
@@ -11,7 +11,6 @@ import { tabLockLine } from '../src/starter/shipCopy.js';
 import { Dock } from '../src/v2/hud/Dock.js';
 import { TopBar } from '../src/v2/hud/TopBar.js';
 import type { CollectState } from '../src/lib/collect.js';
-import { compact } from '../src/lib/format.js';
 import { wireVessel } from './starterVesselFixture.js';
 
 const aboard = (progress: VesselProgress) => vesselSchema.parse(wireVessel({ progress }));
@@ -89,12 +88,10 @@ describe('the top bar on a ship', () => {
 
 describe('the rate under each figure (owner 2026-12-06, 73.png)', () => {
   const stock = { alloy: { value: 5, cap: 9, perHour: 1250 }, crystal: { value: 1, cap: 9, perHour: 0 }, deuterium: { value: 1, cap: 9 } };
-  it('shows +N an hour in muted grey under the figure when there is no works line, +0 included, nothing without a rate', () => {
+  // Owner 2026-12-06 later the same day: one line per store, no rate under the figure (top-bar.test.tsx).
+  it('shows no rate under any figure', () => {
     const { container } = render(<TopBar stock={stock} commander={{ initials: 'NE', name: 'Newcomer' }} onResource={vi.fn()} onCommander={vi.fn()} />);
-    const rate = (id: string) => container.querySelector(`[data-pill="${id}"] .gk-res__rate`)?.textContent;
-    expect(rate('alloy')).toBe(`+${compact(1250)}`);
-    expect(rate('crystal')).toBe('+0');
-    expect(rate('deuterium')).toBeUndefined();
+    expect(container.querySelector('.gk-res__rate')).toBeNull();
   });
 
   it('is flat: no painted plate on the bar', () => {
@@ -106,15 +103,13 @@ describe('the rate under each figure (owner 2026-12-06, 73.png)', () => {
 });
 
 describe('the works on a ship', () => {
-  it('leave out what waits for a hidden resource', () => {
-    const state: CollectState = { waiting: 0, ripe: false, full: false, movable: 0, blocked: false, each: { alloy: 0, crystal: 0, deuterium: 0 }, noRoom: [], stopped: [] };
+  it('never offers a hidden resource as ripe, whatever waits for it', () => {
+    const state: CollectState = { waiting: 900, ripe: true, full: false, movable: 900, blocked: false, each: { alloy: 300, crystal: 300, deuterium: 300 }, noRoom: [], stopped: [] };
     const stock = { alloy: { value: 1, cap: 9 }, crystal: { value: 1, cap: 9 }, deuterium: { value: 1, cap: 9 } };
-    const bar = (hidden?: readonly ('alloy' | 'crystal' | 'deuterium')[]) => render(<TopBar
-      stock={stock} commander={{ initials: 'NE', name: 'Newcomer' }} onResource={vi.fn()} onCommander={vi.fn()}
-      works={{ state, pending: false, onCollect: vi.fn() }} {...(hidden ? { hidden } : {})} />);
-    const all = bar().container.querySelectorAll('[data-pool]').length;
-    cleanup();
-    expect(bar(['deuterium']).container.querySelectorAll('[data-pool]').length).toBe(all - 1);
+    render(<TopBar stock={stock} commander={{ initials: 'NE', name: 'Newcomer' }} onResource={vi.fn()} onCommander={vi.fn()}
+      works={{ state, pending: false, onCollect: vi.fn() }} hidden={['deuterium']} />);
+    expect(screen.queryByRole('button', { name: /deuterium/i })).toBeNull();
+    expect(screen.getByRole('button', { name: /alloy/i })).toBeInTheDocument();
   });
 });
 

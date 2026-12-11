@@ -13,7 +13,6 @@ import {
   activeBattleFleet,
   baseApplies,
   FAULT,
-  PROBE,
   probeSpeed,
   defendedTransfer,
   battleDominion,
@@ -819,7 +818,7 @@ export const onMissionArrival: Handler = async ({ db, clock, adminUsernames = ne
       // other way — and it is scheduled inside the same transaction as the
       // snapshot, so a report can never exist with no way to reach its owner.
       const [probeOriginBase] = await tx.select({ doc: v2Bases.doc }).from(v2Bases).where(eq(v2Bases.planetId, mission.originPlanetId));
-      const probeTechs = probeOriginBase ? settleDoc(probeOriginBase.doc, mission.departAt.getTime()).techs : undefined;
+      const probeTechs = probeOriginBase ? settleDoc(probeOriginBase.doc, mission.departAt.getTime()).tree : undefined;
       const home = travelExact(mission.distance, probeSpeed(season.rulesetVersion) * probeSpeedMult(probeTechs));
       const backAt = addMinutes(clock.now(), home);
       const [ret] = await tx
@@ -2085,7 +2084,7 @@ export const onRadarWarning: Handler = async ({ db, clock }, event) => {
     ]);
     if (!origin) return;
     const radarLevel = levelOf(levels, target.id, 'RADAR');
-    const early = earlyWarningMinutes(targetBase ? settleDoc(targetBase.doc, now.getTime()).techs : undefined);
+    const early = earlyWarningMinutes(targetBase ? settleDoc(targetBase.doc, now.getTime()).tree : undefined);
     const coreByPlanet = new Map(coreRows.map((row) => [row.planetId, row.level]));
     /**
      * The whole leg, so a reach in units can be turned into minutes of notice.

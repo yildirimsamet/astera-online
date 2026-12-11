@@ -32,9 +32,17 @@ SHEETS = {
     # The screen's side frame (owner 2026-12-04, N2; of two takes the second, its joints read as corners): the rails,
     # then the top and bottom joints stacked, left out (None): the owner took the corners off the same night.
     'UI_FRAMES_2': [None, None, None, None],  # the side rails were dropped (owner 2026-12-05)
+    # The stepped frames (owner 2026-12-06: "hafif zig-zag'lı kenarlıklar"): a thin and a thick frame, see-through inside,
+    # and the crests that sit on the middle of a top and a bottom edge (cut apart so a stretched edge never squashes them).
+    'UI_FRAMES_STEPPED': ['frame', 'frame-thick', 'crest-top', 'crest-top-thick', 'crest-bottom', 'crest-bottom-thick'],
 }
+# Parts made from the thin stepped frame with their inside filled (top colour, bottom colour): they replace the flat
+# UI_PANELS / UI_FORMS takes of the same names.
+BAR_LAMP = slice(96, 156)  # the window's upper side lamp with a little metal round it
+BAR_RIM = 95  # rows of the window's rim kept above and below: the corner and its step, not the lamps
+FILLED = {'window': ((16, 26, 46), (11, 18, 34)), 'dialog': ((16, 26, 46), (11, 18, 34)), 'card': ((22, 34, 58), (18, 28, 48))}
 # Sheets the painter split into cells with drawn lines: cut into quarters first, a margin inside each.
-QUARTERED = {'UI_TOGGLES'}
+QUARTERED: set[str] = set()  # the 2026-12-06 toggles sheet is in plain reading order
 
 
 def matte(rgb):
@@ -119,6 +127,39 @@ def plain_bottom(img):
 PATCH = {'window': plain_sides, 'dock': plain_bottom}
 
 
+def rim_band(img):
+    """(start, length) of the metal rim along the image's TOP edge, read down its middle column: from the first opaque
+    row to where the inside begins (the fill's own colour, or see-through)."""
+    h, w = img.shape[:2]
+    col = img[:, w // 2].astype(np.float32)
+    start = int(np.argmax(col[:, 3] > 128))
+    inside = col[h // 3:h // 2]
+    fill = np.median(inside[:, :3], axis=0)
+    see_through = np.median(inside[:, 3]) < 128
+    for y in range(start + 2, h // 3):
+        if (col[y, 3] < 128) if see_through else (np.abs(col[y, :3] - fill).max() < 14 and np.abs(col[y + 3, :3] - fill).max() < 14):
+            return start, y - start
+    return start, 0
+
+
+def thicken(img, add):
+    """The painted rims read about 1.5 px on a phone (owner 2026-12-06: "neredeyse gözükmüyor, 2px kalınlaşsın"). Widen each
+    edge's rim band by `add` source pixels, the corners with it, so the 9-slice corners keep their size in the game."""
+    for turn in range(4):
+        img = np.rot90(img).copy()
+        start, r = rim_band(img)
+        if r < 2:
+            continue
+        band = Image.fromarray(img[start:start + r]).resize((img.shape[1], r + add), Image.LANCZOS)
+        img[start:start + r + add] = np.asarray(band)
+    return img
+
+
+# Source pixels added to each rim, from the part's game scale (border-image width / slice): about +1.5 to +2 px on screen.
+THICKEN = {'window': 7, 'dialog': 7, 'card': 7, 'row': 6, 'field': 6, 'tab': 10, 'key-square': 8, 'tile': 9, 'tile-on': 9,
+           'tile-locked': 9, 'dock': 7, 'hud-top': 12, 'title': 6}
+
+
 def main():
     raw = Path(sys.argv[1]) / 'raw'
     OUT.mkdir(parents=True, exist_ok=True)
@@ -143,9 +184,44 @@ def main():
             img = cut(sheet, box)
             if name in PATCH:
                 img = PATCH[name](img)
+            if name in THICKEN:
+                img = thicken(img, THICKEN[name])
             path = OUT / f'{name}.webp'
             Image.fromarray(img, 'RGBA').save(path, quality=90, method=6)
             print(f'{name:18} {img.shape[1]:4} x {img.shape[0]:4}  {path.stat().st_size // 1024} KB')
+    frame = np.asarray(Image.open(OUT / 'frame.webp').convert('RGBA'))
+    for name, (top, bottom) in FILLED.items():
+        img = filled(frame, top, bottom)
+        path = OUT / f'{name}.webp'
+        Image.fromarray(img, 'RGBA').save(path, quality=90, method=6)
+        print(f'{name:18} {img.shape[1]:4} x {img.shape[0]:4}  {path.stat().st_size // 1024} KB (stepped, filled)')
+    # the top bar and the dock (owner 2026-12-07): the window's top and bottom rims joined round one of its amber side
+    # lamps (rows 105-147, centred in BAR_LAMP), which the bar's 9-slice stretches a little to the bar's middle.
+    # The owner reworked bar.webp by hand in Photoshop (2026-12-07): it is made here only when it is missing, so a rerun
+    # never overwrites the owner's edit. Keep it 580 x 250 with rims 95 / 176 / 95 / 178 (the CSS slices).
+    if not (OUT / 'bar.webp').exists():
+        win = np.asarray(Image.open(OUT / 'window.webp').convert('RGBA'))
+        bar = np.concatenate([win[:BAR_RIM], win[BAR_LAMP], win[-BAR_RIM:]])
+        Image.fromarray(bar, 'RGBA').save(OUT / 'bar.webp', quality=90, method=6)
+        print(f'bar                {bar.shape[1]:4} x {bar.shape[0]:4}  (window rims)')
 
 
-main()
+def filled(frame, top, bottom):
+    """The see-through inside of a frame (everything clear joined to its centre) painted top-to-bottom from `top` to `bottom`."""
+    from PIL import ImageDraw
+    mask = Image.fromarray(((frame[..., 3] < 128) * 255).astype(np.uint8)).copy()  # fromarray shares the buffer; floodfill on it silently does nothing
+    ImageDraw.floodfill(mask, (frame.shape[1] // 2, frame.shape[0] // 2), 128)
+    reach = Image.fromarray(((np.asarray(mask) == 128) * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(5))
+    inside = (np.asarray(reach) > 0) & (frame[..., 3] < 250)
+    out = frame.astype(np.float32).copy()
+    t = np.linspace(0, 1, frame.shape[0])[:, None, None]
+    paint = np.array(top, np.float32) * (1 - t) + np.array(bottom, np.float32) * t
+    a = out[..., 3:4] / 255
+    under = np.broadcast_to(paint, out[..., :3].shape)
+    out[..., :3] = np.where(inside[..., None], out[..., :3] * a + under * (1 - a), out[..., :3])
+    out[..., 3] = np.where(inside, 255, out[..., 3])
+    return np.clip(out + 0.5, 0, 255).astype(np.uint8)
+
+
+if __name__ == '__main__':
+    main()

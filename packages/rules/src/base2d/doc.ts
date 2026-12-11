@@ -2,7 +2,7 @@ import { STARTING_GEMS, nextDockPrice } from './gems.js';
 import { canTurn, isTrap, validateLayout, type BaseItemType, type LayoutError, type PlacedItem } from './grid.js';
 import { commandCenterLevel, idleBuilders, settleBaseAt, startUpgrade, type BaseBuilding, type BaseState, type StoredResource, type UpgradeRefusal } from './settle.js';
 import type { ShipType } from './ships.js';
-import type { TechId } from './tech.js';
+import type { TreeLevels } from './tech.js';
 import type { CapsuleCounts, CapsuleQueueItem } from './capsules.js';
 import { settleArmy, type Repairing, type Researching, type TrainingItem } from './army.js';
 import { COC_GLOBALS } from './cocData.generated.js';
@@ -58,8 +58,8 @@ export interface BaseDoc {
   away?: Partial<Record<ShipType, number>>;
   /** Wall piece ids turned into gates: defending ships fly through, attackers still break them. */
   gates?: readonly string[];
-  /** Completed specialisation techs (G2). Absent on older documents. */
-  techs?: readonly TechId[];
+  /** Research tree levels by node (docs/arastirma-agaci-plani-2026-12-06.md). Absent = nothing researched. */
+  tree?: TreeLevels;
   /** Ready battle capsules held in the Capsule Lab (G7). */
   capsules?: CapsuleCounts;
   /** Battle capsules queued in the Capsule Lab, made one after another (G7). */
@@ -183,20 +183,20 @@ export function moveMany(doc: BaseDoc, moves: readonly Move[]): { ok: true; doc:
   return { ok: true, doc: { ...doc, placed: { ...doc.placed, ...Object.fromEntries(spots) } } };
 }
 
-/** Keep `econ.tech` in step with `doc.techs` (derived on the fly, never stored twice). */
+/** Keep `econ.tech` in step with `doc.tree` (derived on the fly, never stored twice). */
 export function econWithTech(doc: BaseDoc): BaseState {
-  if (!doc.techs || doc.techs.length === 0) {
+  if (!doc.tree || Object.keys(doc.tree).length === 0) {
     if (doc.econ.tech === undefined) return doc.econ;
     const { tech: _tech, ...rest } = doc.econ;
     return rest;
   }
-  return doc.econ.tech === doc.techs ? doc.econ : { ...doc.econ, tech: doc.techs };
+  return doc.econ.tech === doc.tree ? doc.econ : { ...doc.econ, tech: doc.tree };
 }
 
 /** The document at `now`: production and upgrades (`settleBaseAt`), and debris whose clearing is done, paid in gems. */
 export function settleDoc(input: BaseDoc, now: number): BaseDoc {
-  // If a specialisation tech finishes before `now`, settle production up to `endsAt` at the old rate first.
-  const pre = input.researching && 'tech' in input.researching && input.researching.endsAt <= now && input.researching.endsAt > input.econ.settledAt
+  // If a tree level lands before `now`, settle production up to `endsAt` at the old rate first.
+  const pre = input.researching && 'node' in input.researching && input.researching.endsAt <= now && input.researching.endsAt > input.econ.settledAt
     ? { ...input, econ: settleBaseAt(econWithTech(input), input.researching.endsAt) }
     : { ...input, econ: econWithTech(input) };
   const doc = settleArmy(pre, now);

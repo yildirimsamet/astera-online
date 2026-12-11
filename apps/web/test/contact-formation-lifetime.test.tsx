@@ -144,6 +144,18 @@ describe('contact formation allocations', () => {
     }
   });
 
+  /**
+   * Owner 2026-12-07/08: the blue squares over a flight become one quiet number over each ship, the 1-10 craft that model
+   * stands for; it keeps to the ship's size, so zooming out never makes it grow over the ships.
+   */
+  it('puts one number over each ship model, the craft it stands for, sized with the hull', () => {
+    const { result } = renderHook(({ value }) => useFormation(value), { initialProps: { value: contact() } });
+    const geometry = result.current.pips.geometry;
+    expect(geometry.getAttribute('position').count).toBe(result.current.markers.length);
+    expect([...geometry.getAttribute('aCell').array]).toEqual(result.current.markers.map((m) => m.filled - 1));
+    expect(result.current.pips.material.uniforms.uProjectionScale).toBeDefined();
+  });
+
   it('refreshes the partial tally and hulls when the manifest changes', () => {
     const initial = contact();
     const { result, rerender } = renderHook(({ value }) => useFormation(value), { initialProps: { value: initial } });
@@ -164,7 +176,8 @@ describe('contact formation allocations', () => {
     expect(result.current.markers).toBe(first.markers);
     expect(result.current.slots).toBe(first.slots);
     expect(result.current.wake.geometry).toBe(first.wake.geometry);
-    expect(result.current.pips.geometry).not.toBe(first.pips.geometry);
+    // Focus brightens the numbers through the material; the plates themselves stay.
+    expect(result.current.pips.geometry).toBe(first.pips.geometry);
     expect(result.current.pips.material).toBe(first.pips.material);
   });
 

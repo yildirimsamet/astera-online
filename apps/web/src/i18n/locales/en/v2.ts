@@ -126,6 +126,8 @@ export const view = {
   telescopeDetail: 'Where your worlds see fleet status',
   radar: 'Radar reach',
   radarDetail: 'Where your radar warns of incoming fleets',
+  buildRadar: "Build a Radar Station",
+  buildRadarDetail: "See fleets aimed at you, and when they land",
   events: 'Galaxy events guide',
   /** The round button under the View chip: the disc's old Home mark. */
   home: 'Fly to your world',

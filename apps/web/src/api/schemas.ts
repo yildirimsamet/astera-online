@@ -4169,6 +4169,8 @@ export const trafficSchema = z.object({
   })).optional(),
   /** Probes shot down over a world the caller's Telescope identifies; neither side named (2026-11-24). */
   probeShots: z.array(z.object({ id: z.string(), planetId: z.string(), at: z.coerce.date() })).optional(),
+  /** Base seasons: the worlds somebody is attacking now; one attacker at a time (owner 2026-12-08). */
+  underAttack: z.array(z.string()).optional(),
 });
 export type TrafficView = z.infer<typeof trafficSchema>;
 export type Contact = z.infer<typeof trafficSchema>['contacts'][number];

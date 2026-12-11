@@ -4,6 +4,7 @@ import type { ShipType } from '@astera/rules/base2d';
 import { GameButton, LevelBadge, UnitStage } from '../game-ui/index.js';
 import { Sheet } from '../v2/kit/Sheet.js';
 import { shipArt } from './kitModels.js';
+import { ShipFigure } from './ShipFigure.js';
 import { StatBlock } from './StatBlock.js';
 import { shipView } from './statView.js';
 
@@ -27,7 +28,7 @@ export function ShipInfoSheet({ ship, level, research, onClose }: { ship: ShipTy
         ),
       } : {})}>
       <div className="grid gap-2">
-        <UnitStage art={shipArt(ship)} label={name}><LevelBadge level={level} /></UnitStage>
+        <UnitStage art={shipArt(ship)} label={name} figure={<ShipFigure ship={ship} />}><LevelBadge level={level} /></UnitStage>
         <p className="gk-sub m-0">{t(`base2.shipInfo.role.${ship}`)}</p>
         <StatBlock view={shipView(ship, level, t, { ahead: research !== undefined })} />
       </div>

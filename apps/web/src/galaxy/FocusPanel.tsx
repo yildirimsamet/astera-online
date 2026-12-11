@@ -46,7 +46,7 @@ import {
   siteCode,
   vesselHull,
 } from '@astera/rules';
-import { WEAPONS_WORKSHOP_LEVELS, weaponsOf } from '@astera/rules/base2d';
+import { WEAPONS_WORKSHOP_LEVELS, belowReach, weaponsOf } from '@astera/rules/base2d';
 import type {
   AsteroidView,
   Contact,
@@ -61,7 +61,7 @@ import type {
   RivalSummary,
   PublicMonument,
 } from '../api/schemas.js';
-import { useGalaxy, useHonorTarget, useProbe, useSetRival, useWatch } from '../api/queries.js';
+import { useGalaxy, useHonorTarget, useProbe, useSetRival, useTraffic, useWatch } from '../api/queries.js';
 import { useQuery } from '@tanstack/react-query';
 import { useApi } from '../api/context.js';
 import { keys } from '../api/keys.js';
@@ -596,6 +596,7 @@ export function PlanetFocus({
   const game = useBaseGame();
   const api = useApi();
   const raidLog = useQuery({ queryKey: keys.v2RaidLog, queryFn: () => api.v2RaidLog(), enabled: game !== null, staleTime: 60_000 });
+  const traffic = useTraffic();
   const baseGame = game !== null;
   /** Your fleet waits over this very world: its card starts the battle, not another flight. */
   const overTarget = game?.raids.find((raid) => raid.planetId === target.id && raidStatus(raid, now).canAttack);
@@ -731,6 +732,11 @@ export function PlanetFocus({
   const quit = baseGame ? quitBans(raidLog.data ?? [], now) : null;
   const upsetMs = quit?.upsetUntil != null ? quit.upsetUntil - now : null;
   const quitTargetUntil = quit && !target.isSelf ? quit.offLimits.get(target.id) ?? null : null;
+  // A commander's base whose Command Center is too far under ours: the server refuses the launch (`raidRules`), so the key says it first.
+  const outOfReach = baseGame && target.kind !== 'NEUTRAL' && !target.isSelf
+    && belowReach(planet.buildings.CORE ?? 0, target.coreLevel);
+  // One attacker at a time (owner 2026-12-08): a world somebody is already attacking refuses another launch.
+  const underAttack = baseGame && !target.isSelf && (traffic.data?.underAttack?.includes(target.id) ?? false);
   /*
     THE FIGURE THAT DECIDES WHETHER THE SHEET OFFERS THE RACE AT ALL. D180.
 
@@ -947,6 +953,8 @@ export function PlanetFocus({
         size="sm" className="gk-focus__grow"
         marks={{ 'data-attack': '', 'data-primary': '' }}
         spoken={target.vacation ? t('errors.TARGET_VACATION')
+          : outOfReach ? t('base2.refuse.TARGET_LOW')
+          : underAttack ? t('base2.refuse.TARGET_UNDER_ATTACK')
           : upsetMs !== null ? t('focus.planet.attackUpset', { duration: countdown(upsetMs) })
           : quitTargetUntil !== null ? t('focus.planet.attackQuitTarget', { duration: countdown(quitTargetUntil - now) })
           : neutralState?.resting ? t('base2.neutral.resting', { time: countdown(neutralState.restMs) })
@@ -964,6 +972,8 @@ export function PlanetFocus({
                 ? 'focus.planet.attackNeutralAgain'
                 : 'focus.planet.attack')}
         disabledReason={target.vacation ? t('vacation.title')
+          : outOfReach ? t('base2.refuse.TARGET_LOW')
+          : underAttack ? t('base2.refuse.TARGET_UNDER_ATTACK')
           : upsetMs !== null ? t('focus.planet.attackUpset', { duration: countdown(upsetMs) })
           : quitTargetUntil !== null ? t('focus.planet.attackQuitTarget', { duration: countdown(quitTargetUntil - now) })
           : neutralState?.resting ? t('base2.neutral.resting', { time: countdown(neutralState.restMs) })

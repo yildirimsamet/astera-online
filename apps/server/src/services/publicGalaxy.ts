@@ -232,6 +232,9 @@ export async function publicWorlds(
       playerShieldUntil: players.newcomerShieldUntil,
       /** The other half of the same fact since 2026-09-14. See `protectionFrom`. */
       playerRecoveryShieldUntil: players.recoveryShieldUntil,
+      /** A v2 base's shield and post-defence guard: the raid launch refuses both (`v2/raidRules.protectedAt`). */
+      baseShieldUntil: v2Bases.shieldUntil,
+      baseGuardUntil: v2Bases.guardUntil,
     })
     .from(planets)
     .leftJoin(players, eq(planets.controllerPlayerId, players.id))
@@ -327,6 +330,8 @@ export async function publicWorlds(
     const shieldedUntil = [
       r.planet.protectedUntil,
       commanderProtection === null ? null : new Date(commanderProtection.until),
+      r.baseShieldUntil,
+      r.baseGuardUntil,
     ].filter((at): at is Date => at !== null && at > now)
       .sort((a, b) => b.getTime() - a.getTime())[0] ?? null;
     const empActive = r.planet.empUntil !== null && r.planet.empUntil > now;

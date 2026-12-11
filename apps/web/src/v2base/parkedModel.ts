@@ -52,15 +52,49 @@ export function newArrivals(before: ReadonlySet<string> | null, parked: readonly
 
 const smooth = (u: number): number => u * u * (3 - 2 * u);
 
-/** One arriving ship `t` (0..1) of the way in: where, how far above its parked height, which way it points (0 = parked). */
-export function arrivalAt(from: { x: number; z: number }, to: { x: number; z: number }, t: number): { x: number; z: number; up: number; yaw: number } {
-  const e = 1 - (1 - t) * (1 - t) * (1 - t);
+/** Counts read off a settled base: ships still in the Shipyard's queue, ships in the army. */
+export interface ArmyCounts { training: number; army: number }
+
+/** How many of the ships that joined the army since `before` were trained: the queue got shorter and the army longer by as much. */
+export function trainedSince(before: ArmyCounts | null, now: ArmyCounts): number {
+  return before === null ? 0 : Math.min(Math.max(0, before.training - now.training), Math.max(0, now.army - before.army));
+}
+
+/** A standing Shipyard: its centre on the ground and how high its roof is. */
+export interface Yard { wx: number; wz: number; roof: number }
+/** Where an arriving ship starts; `roof` set means it takes off from a building's roof. */
+export interface Origin { x: number; z: number; roof?: number }
+
+/**
+ * Where each ship in `arrivals` starts: the first `trained` leave the Shipyard nearest their landing circle (the base
+ * does not record which yard trained a ship), the rest, and all when no Shipyard stands, fly in from the sky like a returning raid.
+ */
+export function arrivalOrigins(arrivals: readonly Parked[], trained: number, yards: readonly Yard[]): Origin[] {
+  return arrivals.map((p, i) => {
+    const near = i < trained ? yards.reduce<Yard | null>((best, y) => (best === null || Math.hypot(y.wx - p.wx, y.wz - p.wz) < Math.hypot(best.wx - p.wx, best.wz - p.wz) ? y : best), null) : null;
+    return near ? { x: near.wx, z: near.wz, roof: near.roof } : { x: p.wx + ARRIVAL_FROM.x, z: p.wz + ARRIVAL_FROM.z };
+  });
+}
+
+/** A ship leaving a roof climbs straight up for this share of the flight, then flies the arc. */
+const LIFTOFF = 0.2;
+const CLIMB = 0.35;
+
+/**
+ * One arriving ship `t` (0..1) of the way in: where, how far above its parked height, which way it points (0 = parked).
+ * With `roof` it lifts off a building of that height: rises first, then flies the same arc, a little higher than the roof.
+ */
+export function arrivalAt(from: { x: number; z: number }, to: { x: number; z: number }, t: number, roof?: number): { x: number; z: number; up: number; yaw: number } {
+  const moved = roof === undefined ? t : Math.max(0, (t - LIFTOFF) / (1 - LIFTOFF));
+  const e = 1 - (1 - moved) * (1 - moved) * (1 - moved);
   const settle = 1 - SETTLE_S / ARRIVAL_S;
   const k = Math.max(0, (t - settle) / (1 - settle));
   const path = Math.atan2(to.x - from.x, to.z - from.z);
+  const cruise = roof === undefined ? ARRIVAL_UP : Math.max(ARRIVAL_UP, roof + 1);
+  const height = roof === undefined ? cruise : roof + (cruise - roof) * smooth(Math.min(1, t / CLIMB));
   return {
     x: from.x + (to.x - from.x) * e, z: from.z + (to.z - from.z) * e,
-    up: ARRIVAL_UP * (1 - smooth(k)),
+    up: height * (1 - smooth(k)),
     yaw: path * (1 - smooth(k)) + 0,
   };
 }

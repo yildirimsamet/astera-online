@@ -1,13 +1,11 @@
-import { and, desc, eq, gt, inArray, or, sql } from 'drizzle-orm';
-import { EARLY_QUIT, settleDoc } from '@astera/rules/base2d';
+import { and, desc, eq, gt, inArray, isNull, or, sql } from 'drizzle-orm';
+import { EARLY_QUIT, belowReach, settleDoc } from '@astera/rules/base2d';
 import type { Queryable, Tx } from '../../db/client.js';
 import { missions, planets, v2Bases, v2NeutralBases, v2Raids, type V2RaidStatus } from '../../db/schema.js';
 import { GameError } from '../planet.js';
 
 /** Who may raid whom, and what a raid over a base lets its commander do (owner 2026-12-03, notebook §10 "4. cevap"). */
 type Base = typeof v2Bases.$inferSelect;
-/** A base whose Command Center is more than this many levels under the attacker's is left alone. */
-export const KM_REACH = 2;
 /** Raids that stand over a base. */
 export const OVER_TARGET: V2RaidStatus[] = ['ORBIT_READY', 'SCOUTING', 'ACTIVE'];
 
@@ -17,7 +15,7 @@ export const protectedAt = (base: Pick<Base, 'shieldUntil' | 'guardUntil'>, at: 
 /** Why a fleet may not leave for that base now; null if it may. */
 export type RaidBlock = 'LOW' | 'SHIELD';
 export const raidBlock = (me: Pick<Base, 'km'>, them: Pick<Base, 'km' | 'shieldUntil' | 'guardUntil'>, now: Date): RaidBlock | null => {
-  if (them.km < me.km - KM_REACH) return 'LOW';
+  if (belowReach(me.km, them.km)) return 'LOW';
   return protectedAt(them, now) ? 'SHIELD' : null;
 };
 const REFUSED: Readonly<Record<RaidBlock, string>> = { LOW: 'TARGET_LOW', SHIELD: 'TARGET_SHIELDED' };
@@ -81,6 +79,19 @@ export async function assertRocketHome(tx: Tx, originPlanetId: string, now: Date
     and(eq(missions.kind, 'return'), inArray(missions.parentMissionId, raidsOut)),
   ))).limit(1);
   if (away) throw new GameError('CAPSULE_AWAY', 'The cargo rocket is not home yet', 409);
+}
+
+/**
+ * ONE ATTACKER AT A TIME (owner 2026-12-08): from the moment a fleet leaves for a world until it is called back or its
+ * raid is over, nobody else may launch at that world. The attack stays `in_flight` while the fleet is over the target,
+ * so one open, not recalled attack is the whole question. The caller holds the target's lock, so two launches cannot
+ * both pass.
+ */
+export async function assertTargetFree(q: Queryable, targetPlanetId: string): Promise<void> {
+  const [busy] = await q.select({ id: missions.id }).from(missions).where(and(
+    eq(missions.targetPlanetId, targetPlanetId), eq(missions.kind, 'attack'), eq(missions.status, 'in_flight'), isNull(missions.recalledAt),
+  )).limit(1);
+  if (busy) throw new GameError('TARGET_UNDER_ATTACK', 'Another commander is already attacking there', 409);
 }
 
 /** Nothing leaves a base that is being fought over. A fleet only waiting over it holds nothing back. */

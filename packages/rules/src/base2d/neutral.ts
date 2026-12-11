@@ -7,7 +7,6 @@ import { spreadLootPool, type LootTable } from './loot.js';
 import type { ProbeReport } from './probe.js';
 import type { BaseBuilding } from './settle.js';
 import { SHIPS, SHIP_TYPES, armyCapacity, researchStep, type ShipType } from './ships.js';
-import { hasTechId, type TechId } from './tech.js';
 import { templateBase, topLevelAt } from './templates.js';
 
 /**
@@ -126,7 +125,7 @@ export function neutralLoot(layout: readonly LayoutItem[], km: number, attackerK
 }
 
 /** A probe over a neutral base: exact template reading (never blurred). */
-export function neutralProbeReport(km: number, seed: number, senderKm: number, senderTechs?: readonly TechId[]): ProbeReport {
+export function neutralProbeReport(km: number, seed: number, senderKm: number): ProbeReport {
   const layout = templateBase(km, seed);
   const guns = new Map<BaseItemType, { type: BaseItemType; level: number; count: number }>();
   for (const item of layout) {
@@ -138,15 +137,10 @@ export function neutralProbeReport(km: number, seed: number, senderKm: number, s
   for (const g of neutralFleet(km, seed, layout)) {
     for (const s of g.ships) fleet[s.ship] = (fleet[s.ship] ?? 0) + 1;
   }
-  const keen = hasTechId(senderTechs, 'KEEN_EYE');
   return {
     km,
     loot: neutralLoot(layout, km, senderKm).total,
     guns: [...guns.values()],
     fleet,
-    ...(keen ? {
-      traps: layout.filter((i) => i.kind === 'TRAP').length,
-      gates: layout.filter((i) => i.kind === 'WALL' && i.gate === true).length,
-    } : {}),
   };
 }

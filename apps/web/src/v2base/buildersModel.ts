@@ -12,7 +12,7 @@ export function jobsOf(doc: BaseDoc, now: number): BuilderJob[] {
   const gems = (endsAt: number): number => speedUpGems(Math.ceil((endsAt - now) / 1000));
   for (const b of doc.econ.buildings) {
     if (b.upgradeEndsAt === undefined || b.upgradeEndsAt <= now) continue;
-    out.push({ id: b.id, type: b.type, toLevel: b.level + 1, endsAt: b.upgradeEndsAt, totalMs: buildSeconds(b.type, b.level + 1, doc.techs) * 1000, finishGems: gems(b.upgradeEndsAt) });
+    out.push({ id: b.id, type: b.type, toLevel: b.level + 1, endsAt: b.upgradeEndsAt, totalMs: buildSeconds(b.type, b.level + 1, doc.tree) * 1000, finishGems: gems(b.upgradeEndsAt) });
   }
   for (const o of doc.obstacles) {
     if (o.clearEndsAt !== undefined && o.clearEndsAt > now) out.push({ id: o.id, type: o.type, toLevel: 0, endsAt: o.clearEndsAt, totalMs: 0, finishGems: gems(o.clearEndsAt) });
@@ -46,7 +46,7 @@ export function suggestionsOf(doc: BaseDoc, now: number): Suggestion[] {
     if (!answer.ok && answer.code !== 'NOT_ENOUGH' && answer.code !== 'NO_BUILDER') continue;
     const resource = pay ?? next.resource;
     const held = pay ? doc.econ.resources[pay] : doc.econ.gems;
-    lines.set(key, { id: b.id, type: b.type, level: b.level, count: 1, cost: next.cost, resource, seconds: buildSeconds(b.type, b.level + 1, doc.techs),
+    lines.set(key, { id: b.id, type: b.type, level: b.level, count: 1, cost: next.cost, resource, seconds: buildSeconds(b.type, b.level + 1, doc.tree),
       ready: held >= next.cost, behind: b.type === 'COMMAND_CENTER' ? 0.5 : b.level / Math.max(1, topLevelAt(b.type, km)) });
   }
   return [...lines.values()]

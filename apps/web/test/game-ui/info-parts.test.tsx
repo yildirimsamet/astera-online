@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { FactGrid, PortraitTile, StatBar, UnitStage } from '../../src/game-ui/index.js';
+import { clearRowsBelow } from '../../src/game-ui/info.js';
 
 /**
  * THE PARTS AN INFO SHEET IS READ BY (owner 2026-12-04, D1): "the icons must each have their own colour; the
@@ -53,6 +54,12 @@ describe('the unit stage', () => {
     expect(img?.getAttribute('alt')).toBe('Bombacı');
     expect(container.querySelector('.gk-unitstage__plinth')).not.toBeNull();
     expect(container.querySelector('[data-over]')).not.toBeNull();
+  });
+  it('stands a live figure (a 3D model) in place of the picture, named for the screen reader', () => {
+    const { container } = render(<UnitStage art="/bomber.webp" label="Bombacı" figure={<span data-figure="" />} />);
+    expect(container.querySelector('.gk-unitstage img')).toBeNull();
+    expect(container.querySelector('.gk-unitstage [data-figure]')).not.toBeNull();
+    expect(container.querySelector('.gk-unitstage [role="img"]')?.getAttribute('aria-label')).toBe('Bombacı');
   });
 });
 
@@ -136,5 +143,29 @@ describe('the portrait tile', () => {
     expect(onInfo).toHaveBeenCalledTimes(1);
     expect(onPress).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: /^Sürü/ }).getAttribute('aria-label')).toContain('×5');
+  });
+});
+
+/**
+ * A square icon centres its piece, so the clear rows under it differ from building to building; the stage drops each
+ * piece by its own clear rows so every one stands on the plinth (owner 2026-12-07: "havada uçuyor gibi").
+ */
+describe('the clear rows under a piece', () => {
+  const picture = (w: number, h: number, solidRows: readonly number[]): Uint8ClampedArray => {
+    const data = new Uint8ClampedArray(w * h * 4);
+    for (const y of solidRows) data[(y * w + 1) * 4 + 3] = 255;
+    return data;
+  };
+  it('counts the see-through rows under the lowest drawn row', () => {
+    expect(clearRowsBelow(picture(4, 10, [2, 6]), 4, 10)).toBe(3);
+  });
+  it('is 0 when the piece reaches the bottom, and the whole height when nothing is drawn', () => {
+    expect(clearRowsBelow(picture(4, 10, [9]), 4, 10)).toBe(0);
+    expect(clearRowsBelow(picture(4, 10, []), 4, 10)).toBe(10);
+  });
+  it('takes faint edge pixels as clear', () => {
+    const data = picture(4, 10, [3]);
+    data[(8 * 4 + 2) * 4 + 3] = 20;
+    expect(clearRowsBelow(data, 4, 10)).toBe(6);
   });
 });

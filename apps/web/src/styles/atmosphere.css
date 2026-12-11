@@ -26,6 +26,11 @@
   -webkit-mask-image: linear-gradient(180deg, black 40%, transparent);
   mask-image: linear-gradient(180deg, black 40%, transparent);
 }
+/* in the painted frame it melts at the top too, under the rim, as it does at the bottom (owner 2026-12-07) */
+.gk-skin .sheet-art-head [data-sheet-art] {
+  -webkit-mask-image: linear-gradient(180deg, transparent, black 38%, black 52%, transparent);
+  mask-image: linear-gradient(180deg, transparent, black 38%, black 52%, transparent);
+}
 .sheet-art-head [data-sheet-art]::after {
   content: '';
   position: absolute;

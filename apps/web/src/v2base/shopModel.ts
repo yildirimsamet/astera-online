@@ -43,7 +43,7 @@ export function shopEntries(doc: BaseDoc, tab: ShopTab): ShopEntry[] {
     const art = itemArt(type, 1);
     if (type === 'BUILDER_DOCK') return { type, built, limit, unlockKm, cost: nextDockPrice(built) ?? 0, resource: 'GEMS', seconds: 0, art };
     const first = levelsOf(type)[0];
-    return { type, built, limit, unlockKm, cost: first?.cost ?? 0, resource: first?.resource ?? 'ALLOY', seconds: buildSeconds(type, 1, doc.techs), art };
+    return { type, built, limit, unlockKm, cost: first?.cost ?? 0, resource: first?.resource ?? 'ALLOY', seconds: buildSeconds(type, 1, doc.tree), art };
   });
 }
 

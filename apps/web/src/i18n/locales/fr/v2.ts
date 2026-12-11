@@ -121,6 +121,8 @@ export const view = {
   telescopeDetail: 'Où tes mondes voient l’état des flottes',
   radar: 'Portée du radar',
   radarDetail: 'Où ton radar signale les flottes entrantes',
+  buildRadar: "Construire une station radar",
+  buildRadarDetail: "Vois les flottes qui te visent et leur heure d’arrivée",
   events: 'Guide des événements galactiques',
   /** The round button under the View chip: the disc's old Home mark. */
   home: 'Aller à ton monde',

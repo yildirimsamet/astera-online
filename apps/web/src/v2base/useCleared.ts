@@ -18,7 +18,7 @@ export function useCleared(doc: BaseDoc | undefined, moment: number): readonly C
     const fresh = before.current ? clearedSince(before.current, now) : [];
     before.current = now;
     if (fresh.length === 0) return;
-    playSound(fresh.some((c) => c.gems > 0) ? 'cargo' : 'weld');
+    playSound(fresh.some((c) => c.gems > 0) ? 'cargo' : 'build');
     haptic('commit');
     const at = performance.now();
     setCleared((was) => [...was, ...fresh.map((c) => ({ ...c, at }))]);

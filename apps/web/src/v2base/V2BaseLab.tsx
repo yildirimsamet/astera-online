@@ -10,7 +10,7 @@ import { PadRocket } from './PadRocket.js';
 import { ParkedFleet } from './ParkedFleet.js';
 import { PracticeRaidScreen } from './PracticeRaidScreen.js';
 import type { RocketHome } from './rocketHome.js';
-import type { Parked } from './parkedModel.js';
+import type { ArmyCounts, Parked } from './parkedModel.js';
 import './v2base.css';
 
 /**
@@ -59,6 +59,7 @@ function km5Battle(s: LiveRaid): void {
 }
 
 /** The lab trains nothing: its ships come in from the sky. */
+const NO_COUNTS: ArmyCounts = { training: 0, army: 0 };
 
 function SceneLab() {
   const [sample, setSample] = useState<'starter' | 'km5'>(new URLSearchParams(window.location.search).get('base') === 'km5' ? 'km5' : 'starter');
@@ -86,7 +87,7 @@ function SceneLab() {
         const item = itemAt(items, tx, ty);
         setPicked(`${String(tx)},${String(ty)} ${item ? `${item.type} Lv${String(item.level)}` : '—'}`);
       } }}>
-        {(rocket !== null || arrive) && <Suspense fallback={null}><PadRocket pad={pad} home={home} /><ParkedFleet parked={parked} /></Suspense>}
+        {(rocket !== null || arrive) && <Suspense fallback={null}><PadRocket pad={pad} home={home} /><ParkedFleet parked={parked} counts={NO_COUNTS} yards={[]} /></Suspense>}
       </BaseScene>
       <div data-testid="v2base-pick" style={{ position: 'fixed', left: 8, top: 8, color: '#cfe', font: '12px sans-serif' }}>
         <button type="button" onClick={() => { setSample(sample === 'km5' ? 'starter' : 'km5'); }}>{sample}</button> {picked}

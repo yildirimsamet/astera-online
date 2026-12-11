@@ -192,10 +192,5 @@ describe('neutral ready bases (PvE)', () => {
     const fleetTotal = Object.values(report.fleet).reduce((n, c) => n + c, 0);
     const expectedTotal = neutralFleet(km, seed).reduce((n, g) => n + g.ships.length, 0);
     expect(fleetTotal).toBe(expectedTotal);
-
-    const keen = neutralProbeReport(km, seed, km, ['KEEN_EYE']);
-    expect(keen.blurred).toBeUndefined();
-    expect(keen.traps).toBe(layout.filter((i) => i.kind === 'TRAP').length);
-    expect(keen.gates).toBe(layout.filter((i) => i.kind === 'WALL' && i.gate === true).length);
   });
 });

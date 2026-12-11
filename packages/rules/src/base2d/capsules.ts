@@ -1,4 +1,5 @@
 import { capsuleSlots } from './asteraBuildings.js';
+import { extraCapsuleSlots, type TreeLevels } from './tech.js';
 import type { BaseDoc } from './doc.js';
 import type { BaseBuilding, BaseState, StoredResource } from './settle.js';
 
@@ -46,8 +47,11 @@ export interface CapsuleQueueItem { capsule: CapsuleType; paid: number; seconds:
 const labLevelOf = (buildings: readonly Pick<BaseBuilding, 'type' | 'level'>[]): number =>
   Math.max(0, ...buildings.filter((b) => b.type === 'CAPSULE_LAB').map((b) => b.level));
 
-export const capsuleCapacity = (buildings: readonly Pick<BaseBuilding, 'type' | 'level'>[]): number =>
-  capsuleSlots(labLevelOf(buildings));
+/** Slots of the Capsule Lab, plus SIEGE_MASTER's one (none without a lab). */
+export const capsuleCapacity = (buildings: readonly Pick<BaseBuilding, 'type' | 'level'>[], tree?: TreeLevels): number => {
+  const lab = labLevelOf(buildings);
+  return lab === 0 ? capsuleSlots(0) : capsuleSlots(lab) + extraCapsuleSlots(tree);
+};
 
 export function capsulesCount(counts?: CapsuleCounts): number {
   if (!counts) return 0;
@@ -68,7 +72,7 @@ export function makeCapsule(doc: BaseDoc, capsule: CapsuleType, now: number):
   const spec = CAPSULES[capsule];
   if (lab < spec.labLevel) return { ok: false, code: 'LOCKED', level: spec.labLevel };
   const queue = doc.capsuleQueue ?? [];
-  if (capsulesCount(doc.capsules) + queue.length >= capsuleSlots(lab)) return { ok: false, code: 'NO_ROOM' };
+  if (capsulesCount(doc.capsules) + queue.length >= capsuleCapacity(doc.econ.buildings, doc.tree)) return { ok: false, code: 'NO_ROOM' };
   if (doc.econ.resources[spec.resource] < spec.cost) return { ok: false, code: 'NOT_ENOUGH' };
   const start = Math.max(now, queue[queue.length - 1]?.readyAt ?? now);
   const next: CapsuleQueueItem = { capsule, paid: spec.cost, seconds: spec.seconds, readyAt: start + spec.seconds * 1000 };

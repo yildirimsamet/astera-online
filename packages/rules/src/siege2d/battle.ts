@@ -1,4 +1,5 @@
 import type { CapsuleDrop, CapsuleDropRefusal, FleetShip } from './drops.js';
+import { CANNOT_FIGHT, shipMaxHp } from '../base2d/army.js';
 import { CAPSULE_TYPES, type CapsuleCounts } from '../base2d/capsules.js';
 import { MEYDAN, createField, fieldOutcome, placeFits, stepField, throwCapsule, type FieldPlace, type FieldState, type Formation } from './field.js';
 import { siegeResult, type SiegeResult } from './result.js';
@@ -207,7 +208,7 @@ export function hashBattle(state: BattleState): string {
 
 export function createBattle(input: BattleInput): BattleState {
   const defence = input.held.flatMap((h) => h.ships);
-  const field = createField({ seed: input.seed, attack: { fleet: input.fleet, places: input.plan.places }, defence: { fleet: defence, formation: input.formation } });
+  const field = createField({ seed: input.seed, attack: { fleet: input.fleet, places: input.plan.places }, defence: { fleet: defence, formation: input.formation }, ...(input.boosts ? { boosts: input.boosts } : {}) });
   // No walls any more (owner 2026-12-06), and the home fleet has had its fight on the field.
   const siege = createSiege({
     layout: input.layout.filter((i) => i.kind !== 'WALL'), seed: input.seed,
@@ -342,12 +343,20 @@ export function battleResult(state: BattleState): SiegeResult {
   };
 }
 
-/** What each fleet ship comes home as: the wounded with their wounds, the lost not at all. */
-export function fleetAfterBattle(fleet: readonly FleetShip[], result: SiegeResult): FleetShip[] {
+/**
+ * What each fleet ship comes home as: the wounded with their wounds, the lost not at all. FIELD_REPAIR (`repairPct`)
+ * brings a share of the lost ones back, rounded half up, in fleet order, so wounded they cannot fight until repaired.
+ */
+export function fleetAfterBattle(fleet: readonly FleetShip[], result: SiegeResult, repairPct = 0): FleetShip[] {
+  const lost = fleet.filter((_, k) => result.ships[k]?.alive === false).length;
+  let saved = Math.floor((lost * repairPct + 50) / 100);
   return fleet.flatMap((f, k) => {
     const o = result.ships[k];
     if (!o) return [{ ...f }];
-    return o.alive ? [{ ...f, hpLost: o.hpLost }] : [];
+    if (o.alive) return [{ ...f, hpLost: o.hpLost }];
+    if (saved <= 0) return [];
+    saved--;
+    return [{ ...f, hpLost: shipMaxHp(f.ship, f.level) * CANNOT_FIGHT }];
   });
 }
 
@@ -374,7 +383,6 @@ export type BattleRefusal = 'NO_PLAN' | 'BAD_PLAN' | 'BAD_ORDER' | 'OUT_OF_ORDER
 
 /** Orders and capsules one battle may hold (R2 S1): far above a player's three minutes, far below a flood. */
 export const MAX_BATTLE_COMMANDS = 600;
-
 
 /** One plan first; then orders (known fleet places, each once, one at least) and capsules (within what was brought), in time order, at most `MAX_BATTLE_COMMANDS`. */
 export function validateBattle(cmds: readonly BattleCommand[], fleet: readonly FleetShip[], brought: CapsuleCounts):

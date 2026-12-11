@@ -121,6 +121,8 @@ export const view = {
   telescopeDetail: 'Dünyalarının filo durumunu gördüğü alan',
   radar: 'Radar menzili',
   radarDetail: 'Radarının gelen filoyu haber verdiği alan',
+  buildRadar: "Radar İstasyonu kur",
+  buildRadarDetail: "Sana yönelen filoları ve varış saatlerini gör",
   events: 'Galaksi olayları rehberi',
   /** The round button under the View chip: the disc's old Home mark. */
   home: 'Dünyana uç',

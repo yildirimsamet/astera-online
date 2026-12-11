@@ -4,7 +4,7 @@ import { Vector3 } from 'three';
 import { haptic } from '../lib/haptics.js';
 import { screenPixels } from './publicMoments.js';
 import type { PlanetNode } from './scene.js';
-import { createSignalGuideProjection } from './signalGuide.js';
+import { createSignalGuideProjection, createTopCoverReader } from './signalGuide.js';
 import { markHit } from './tap.js';
 import { useVisualFrame } from './visualFrame.js';
 import './outpostGuide.css';
@@ -87,6 +87,7 @@ export function OutpostGuides({ nodes, elements, locks, onSelect }: { nodes: rea
 /** Runs after the camera moves; writes a transform and nothing React has to render. */
 export function OutpostGuideTracker({ nodes, elements, locks, focusedId }: { nodes: readonly PlanetNode[]; elements: Flags; locks: Locks; focusedId: string | null }) {
   const project = useMemo(createSignalGuideProjection, []);
+  const covered = useMemo(createTopCoverReader, []);
   const target = useMemo(() => new Vector3(), []);
   const screen = useMemo(() => new Vector3(), []);
   useVisualFrame(({ camera, size }) => {
@@ -95,7 +96,7 @@ export function OutpostGuideTracker({ nodes, elements, locks, focusedId }: { nod
       const flag = elements.current.get(node.id);
       const lock = locks.current.get(node.id);
       // An open outpost has its own label over it; the flag and the lock step aside for it.
-      const placement = node.id === focusedId ? null : project(target.set(...node.position), camera, size);
+      const placement = node.id === focusedId ? null : project(target.set(...node.position), camera, size, covered(size));
       // The lock rides the world's disc while it is on the screen; off it, the flag at the edge points the way.
       const across = placement && !placement.offscreen ? Math.max(LOCK_MIN_PX, 2 * LOCK_MARGIN * screenPixels(node.radius, target, camera, size.height)) : 0;
       if (lock) {

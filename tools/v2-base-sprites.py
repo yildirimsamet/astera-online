@@ -31,7 +31,7 @@ PLATE = 0.95
 SPILL_INSIDE = {('BUILDER_DOCK', 3), *((f'CRYSTAL_STORAGE_{t}', n) for t in (2, 3) for n in range(4)), *((f'DEUTERIUM_STORAGE_{t}', n) for t in (2, 3) for n in range(4)),
                 ('CRYSTAL_STORAGE_1', 3), ('DEUTERIUM_STORAGE_1', 0), ('DEUTERIUM_STORAGE_1', 1), ('DEUTERIUM_STORAGE_1', 2)}
 # Sheets whose light was painted with a soft halo over the key: cut to the thing itself (no halo in the game).
-HALO = {'OBSTACLES_1', 'OBSTACLES_2', 'RESEARCH_LAB', 'ARC_PYLON', 'LAND_ROCKS'}
+HALO = {'OBSTACLES_1', 'OBSTACLES_2', 'ARC_PYLON', 'LAND_ROCKS'}  # RESEARCH_LAB left 2026-12-06: the new sheet has no halo
 
 
 def key(img, inside=False):
@@ -98,7 +98,39 @@ def cell_of(sheet, n):
     if sheet in HALO:
         c[..., 3] = step(190, 245, c[..., 3]) * 255
     c[..., 3] *= biggest(c[..., 3])
+    if sheet in DESKEW:
+        c = deskew(c, DESKEW[sheet])
     return c
+
+
+# Sheets painted with a little perspective (owner 2026-12-06: "sol arka çapraza doğru basıklaşıyorlar"): the plate's far
+# edges fall at this slope while the near edges keep the true one. Measured on the bare hangar pad (0.555 far, 0.65 near);
+# the shipyard came from the same painter and plate.
+DESKEW = {'FLEET_HANGAR': 0.555, 'SHIPYARD': 0.555}
+
+
+def deskew(c, far):
+    """Lift the plate's far corner so its far edges run parallel to its near ones (one projective warp, the side corners
+    and the near corner stay put). Rows are added on top first so tall parts lifted with it are not cut off."""
+    pad = 64
+    c = np.concatenate([np.zeros((pad, c.shape[1], 4), np.float32), c], axis=0)
+    solid = c[..., 3] > 128
+    ys, xs = np.nonzero(solid)
+    x0, x1 = xs.min(), xs.max()
+    yl, yr = ys[xs <= x0 + 2].mean(), ys[xs >= x1 + -2].mean()
+    yb = ys.max()
+    xb = xs[ys >= yb - 2].mean()
+    mid, half, side = (x0 + x1) / 2, (x1 - x0) / 2, (yl + yr) / 2
+    lo = [(x, np.nonzero(solid[:, x])[0].max()) for x in range(x0 + 8, x1 - 8, 3)]
+    near = (np.polyfit(*zip(*[p for p in lo if p[0] < mid - 40]), 1)[0] - np.polyfit(*zip(*[p for p in lo if p[0] > mid + 40]), 1)[0]) / 2
+    src = [(x0, yl), (x1, yr), (xb, yb), (mid, side - far * half)]
+    dst = [(x0, yl), (x1, yr), (xb, yb), (mid, side - near * half)]
+    rows = []
+    for (u, v), (x, y) in zip(src, dst):            # output (x, y) -> input (u, v), as PIL's PERSPECTIVE wants
+        rows.append([x, y, 1, 0, 0, 0, -u * x, -u * y]); rows.append([0, 0, 0, x, y, 1, -v * x, -v * y])
+    coef = np.linalg.solve(np.array(rows, np.float64), np.array([q for p in src for q in p], np.float64))
+    img = Image.fromarray(np.clip(c + 0.5, 0, 255).astype(np.uint8), 'RGBA')
+    return np.asarray(img.transform(img.size, Image.PERSPECTIVE, tuple(coef), Image.BICUBIC)).astype(np.float32)
 
 
 def box_of(c, floor=100):
@@ -180,8 +212,18 @@ LAMPS = {
 }
 
 
+# The sheets painted in the owner's aggressive style (2026-12-06: dark gunmetal, lamps PAINTED into the foundation plate).
+# They get neither generated plate lamps (`neon`: it would double the painted ones) nor the metal coat (`metal` blew the
+# gunmetal out to bright steel and dulled the painted amber and green). More names join as their sheets are repainted;
+# the old-style sheets keep their coat and lamps. These are type names (`ALLOY_STORAGE`), not per-tier sheet names.
+NEW_STYLE = {'ALLOY_REFINERY', 'ALLOY_STORAGE', 'COMMAND_CENTER', 'SITE', 'CRYSTAL_EXTRACTOR', 'CRYSTAL_STORAGE', 'DEUTERIUM_DRILL',
+             'DEUTERIUM_STORAGE', 'FLEET_HANGAR', 'LAUNCH_PAD', 'RADAR_STATION', 'ENERGY_WALL', 'SHIPYARD', 'RESEARCH_LAB'}
+
+
 def finish(name, f, p, ax, ay, half):
     """A frame's last coat: steel and shine; a standing building's plate lamps. A wreck is dull and dark."""
+    if name in NEW_STYLE:
+        return p
     if f == 'RUIN':
         return metal(p, .45)
     p = metal(p, .9, (.52, .66)) if name == 'SITE' else metal(p)
@@ -197,8 +239,12 @@ def half_tank(frames):
         h, w = full.shape[:2]
         yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
         green = full[..., 1] - np.maximum(full[..., 0], full[..., 2]) > 45
-        ys, xs = np.nonzero(green & (full[..., 3] > 200) & (yy < h * .62))
-        cx, a, cy = (xs.min() + xs.max()) / 2, (xs.max() - xs.min()) / 2, (ys.min() + ys.max()) / 2
+        # The liquid's own rows: a few green pixels of lamp glow above and below it do not count (the new art has some).
+        rows = np.nonzero((green & (full[..., 3] > 200)).sum(axis=1) >= 30)[0]
+        top, bottom = rows.min(), rows.max()
+        # Its width where only the liquid is green: the first rows under its surface.
+        xs = np.nonzero((green & (full[..., 3] > 200))[top:top + 20].any(axis=0))[0]
+        cx, a, cy = (xs.min() + xs.max()) / 2, (xs.max() - xs.min()) / 2, (top + bottom) / 2
         e = ((xx - cx) / a) ** 2
         brim = cy + a * .30 * np.sqrt(np.clip(1 - e, 0, 1))
         back = cy - a * .30 * np.sqrt(np.clip(1 - e, 0, 1))
@@ -371,7 +417,8 @@ def main():
     if have('TRAPS'):
         out['TRAPS'] = loose('TRAPS', {f: ('TRAPS', i) for i, f in enumerate(('PLASMA_MINE', 'PULSE_SPRING', 'EMP_TRAP', 'SPENT'))}, 96, foot=0.3)
     if have('WALL_POSTS'):
-        out['ENERGY_WALL'] = loose('ENERGY_WALL', {f: ('WALL_POSTS', i) for i, f in enumerate(tiers)}, {'T1': 24, 'T2': 29, 'T3': 40, 'RUIN': 27}, foot=0.28)
+        # Each post stands on its own 1-tile plate (the new sheet), so a chain of them reads as one armoured wall base.
+        out['ENERGY_WALL'] = plated('ENERGY_WALL', 1, {f: ('WALL_POSTS', i) for i, f in enumerate(tiers)})
     if have('OBSTACLES_1', 'OBSTACLES_2'):
         out['OBSTACLES'] = loose('OBSTACLES', {'DEBRIS': ('OBSTACLES_1', 0), 'WRECK': ('OBSTACLES_1', 1), 'ICE_SHARD': ('OBSTACLES_1', 2), 'SPORE': ('OBSTACLES_1', 3), 'ASTEROID': ('OBSTACLES_2', 0), 'STONES': ('OBSTACLES_2', 3)},
                                  {'DEBRIS': 180, 'WRECK': 190, 'ICE_SHARD': 170, 'SPORE': 170, 'ASTEROID': 270, 'STONES': 180}, cols=3, foot=0.24,

@@ -16,8 +16,8 @@ describe('a building as bars and facts', () => {
   it('a defence: hit points and damage are bars with the next level’s gain, its reach is a fact', () => {
     const view = buildingView('BASTION', 4, undefined, t, { ahead: true });
     const info = infoOf('BASTION', 4);
-    expect(view.bars.map((b) => b.id)).toEqual(['hp', 'dps']);
-    const hp = view.bars[0]!;
+    expect(view.bars.map((b) => b.id)).toEqual(['dps', 'hp']);
+    const hp = view.bars.find((b) => b.id === 'hp')!;
     const stat = info.stats.find((s) => s.id === 'hp')!;
     expect(hp).toMatchObject({ hue: 'hp', art: STAT_ART.hp, now: stat.now, next: stat.next, max: stat.max });
     expect(hp.gain).toBe(`+${String((stat.next ?? 0) - stat.now)}`);
@@ -25,9 +25,18 @@ describe('a building as bars and facts', () => {
     expect(view.facts[0]!.art).toBe(STAT_ART.range);
   });
 
+  it('puts what the building is for first and its hit points last (owner 2026-12-07: "can en alta gelebilir")', () => {
+    const pad = buildingView('LAUNCH_PAD', 1, undefined, t, { ahead: true }).bars.map((b) => b.id);
+    expect(pad.at(-1)).toBe('hp');
+    expect(pad[0]).toMatch(/^cargo\./);
+    const refinery = buildingView('ALLOY_REFINERY', 1, undefined, t, { ahead: true }).bars.map((b) => b.id);
+    expect(refinery[0]).toBe('perHour');
+    expect(refinery.at(-1)).toBe('hp');
+  });
+
   it('a building at its last level keeps its bars, full and without a gain', () => {
     const top = buildingView('BASTION', levelsOf('BASTION').length, undefined, t);
-    expect(top.bars.map((b) => b.id)).toEqual(['hp', 'dps']);
+    expect(top.bars.map((b) => b.id)).toEqual(['dps', 'hp']);
     expect(top.bars.every((b) => b.next === null && b.gain === undefined && b.now === b.max)).toBe(true);
   });
 
@@ -41,16 +50,16 @@ describe('a building as bars and facts', () => {
 describe('a ship as bars and facts', () => {
   it('hull and fire grow; reach, splash, speed and room are facts with their icons; traits are wide facts', () => {
     const view = shipView('BOMBER', 2, t, { ahead: true });
-    expect(view.bars.map((b) => b.id)).toEqual(['hp', 'dps']);
+    expect(view.bars.map((b) => b.id)).toEqual(['dps', 'hp']);
     const hp = shipStats('BOMBER', 2).find((s) => s.id === 'hp')!;
-    expect(view.bars[0]).toMatchObject({ now: hp.now, next: hp.next, max: hp.max, gain: `+${String((hp.next ?? 0) - hp.now)}` });
+    expect(view.bars.find((b) => b.id === 'hp')).toMatchObject({ now: hp.now, next: hp.next, max: hp.max, gain: `+${String((hp.next ?? 0) - hp.now)}` });
     expect(view.facts.filter((f) => f.wide !== true).map((f) => f.id)).toEqual(['range', 'splash', 'speed', 'housing']);
     expect(view.facts.find((f) => f.id === 'speed')?.art).toBe(STAT_ART.speed);
     expect(view.facts.filter((f) => f.wide === true).length).toBeGreaterThan(0);
   });
 
   it('a mender’s bar is what it mends', () => {
-    expect(shipView('REPAIR', 1, t).bars.map((b) => b.id)).toEqual(['hp', 'heal']);
+    expect(shipView('REPAIR', 1, t).bars.map((b) => b.id)).toEqual(['heal', 'hp']);
   });
 });
 

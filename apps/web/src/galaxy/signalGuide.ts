@@ -1,4 +1,5 @@
 import { Vector3, type Camera } from 'three';
+import { topCover } from '../lib/cover.js';
 
 interface GuideProjection { x: number; y: number; angle: number; offscreen: boolean }
 interface Viewport { width: number; height: number }
@@ -8,7 +9,8 @@ export function createSignalGuideProjection() {
   const view = new Vector3();
   const projected = new Vector3();
   const result: GuideProjection = { x: 0, y: 0, angle: 0, offscreen: false };
-  return (target: Vector3, camera: Camera, { width, height }: Viewport): GuideProjection | null => {
+  /** `covered`: the top of the canvas a bar stands over (`topCover`); the guide keeps clear of it. */
+  return (target: Vector3, camera: Camera, { width, height }: Viewport, covered = 0): GuideProjection | null => {
     if (!(width > 0 && height > 0)) return null;
     camera.updateMatrixWorld();
     view.copy(target).applyMatrix4(camera.matrixWorldInverse);
@@ -36,7 +38,7 @@ export function createSignalGuideProjection() {
     const inset = Math.min(width * .1, 40);
     const left = inset;
     const right = width - inset;
-    const top = Math.min(96, height * .2);
+    const top = covered + Math.min(96, height * .2);
     const bottom = height - Math.min(width < 1100 ? 112 : 64, height * .33);
     const edgeX = ux === 0 ? Infinity : (ux > 0 ? right - cx : cx - left) / Math.abs(ux);
     const edgeY = uy === 0 ? Infinity : (uy > 0 ? bottom - cy : cy - top) / Math.abs(uy);
@@ -48,5 +50,18 @@ export function createSignalGuideProjection() {
     result.angle = Math.atan2(ux, -uy);
     result.offscreen = !front || cx + dx < left || cx + dx > right || cy + dy < top || cy + dy > bottom;
     return result;
+  };
+}
+
+/** The shell's top bar over the canvas (`data-shell-top`), read again only when the canvas's size changes. */
+export function createTopCoverReader() {
+  let last: object | null = null;
+  let cover = 0;
+  return (size: { top?: number }): number => {
+    if (size !== last) {
+      last = size;
+      cover = topCover({ top: size.top ?? 0 }, document.querySelector('[data-shell-top]')?.getBoundingClientRect() ?? null);
+    }
+    return cover;
   };
 }

@@ -76,15 +76,43 @@ export function StatBar({ hue, art, glyph, label, value, gain, now, next, max, m
  * THE UNIT AS THE HERO OF ITS SHEET (UI-13: the oversized subject). The picture stands big on a hex metal plinth with
  * a crisp cyan rim, over lit steel fading to the dark and a faint hangar-floor grid. No round glow behind it.
  */
-export function UnitStage({ art, label, children }: { art: string; label: string; children?: ReactNode }) {
+export function UnitStage({ art, label, figure, children }: {
+  art: string;
+  label: string;
+  /** A live figure (a ship's 3D model) standing in the picture's place. */
+  figure?: ReactNode;
+  children?: ReactNode;
+}) {
+  const [drop, setDrop] = useState(0);
   return (
-    <div className="gk-unitstage">
+    <div className="gk-unitstage" style={{ '--drop': drop } as CssVars}>
       <span className="gk-unitstage__floor" aria-hidden="true" />
       <span className="gk-unitstage__plinth" aria-hidden="true" />
-      <img className="gk-unitstage__art" src={art} alt={label} draggable={false} />
+      {figure === undefined
+        ? <img className="gk-unitstage__art" src={art} alt={label} draggable={false} onLoad={(event) => { setDrop(dropOf(event.currentTarget)); }} />
+        : <div className="gk-unitstage__figure" role="img" aria-label={label}>{figure}</div>}
       {children !== undefined && <div className="gk-unitstage__over">{children}</div>}
     </div>
   );
+}
+
+/** The see-through rows under a picture's lowest drawn row (alpha above 32): how far its piece floats over its foot. */
+export function clearRowsBelow(rgba: Uint8ClampedArray, width: number, height: number): number {
+  for (let y = height - 1; y >= 0; y -= 1) {
+    for (let x = 0; x < width; x += 1) if ((rgba[(y * width + x) * 4 + 3] ?? 0) > 32) return height - 1 - y;
+  }
+  return height;
+}
+
+/** The share of the picture's height that is clear under its piece, so the stage can set the piece on the plinth. */
+function dropOf(img: HTMLImageElement): number {
+  const { naturalWidth: w, naturalHeight: h } = img;
+  const ctx = w > 0 && h > 0 ? document.createElement('canvas').getContext('2d') : null;
+  if (!ctx) return 0;
+  ctx.canvas.width = w;
+  ctx.canvas.height = h;
+  ctx.drawImage(img, 0, 0);
+  return clearRowsBelow(ctx.getImageData(0, 0, w, h).data, w, h) / h;
 }
 
 /** `art`: the figure's painted icon, when the fact is one of the coloured figures (range, speed, room…). */

@@ -25,11 +25,13 @@ import { practiceBattle, practiceSession } from './tutorial.js';
  * with five lent Swarms, run on the phone alone: pick a side and a formation, attack; nothing is sent, nothing is
  * won or lost but the lesson.
  */
-export function PracticeRaidScreen({ session = practiceSession, start = practiceBattle, onDone }: {
+export function PracticeRaidScreen({ session = practiceSession, start = practiceBattle, onDone, clan = null }: {
   session?: () => LiveRaid;
   /** "Attack": begins the battle on the phone (the practice outpost by default). */
   start?: (s: LiveRaid) => void;
   onDone: () => void;
+  /** The practising commander's clan, for its flag. The lab mounts this outside the providers, so it is handed in, not queried. */
+  clan?: { tag: string } | null;
 }) {
   const { t } = useTranslation();
   const [live] = useState(session);
@@ -95,7 +97,7 @@ export function PracticeRaidScreen({ session = practiceSession, start = practice
       <BaseScene items={items} motion={move} hands={hands} focus={focus} pose={raidPose(live)} reach={FIELD_REACH}>
         {!ended && (
           <Suspense fallback={null}>
-            <SiegeLayer motion={siegeMotion} live={live} onFrame={onFrame} />
+            <SiegeLayer motion={siegeMotion} live={live} onFrame={onFrame} clan={clan} />
           </Suspense>
         )}
       </BaseScene>

@@ -5,6 +5,7 @@ import type { CapsuleType, ShipType, StoredResource } from '@astera/rules/base2d
 import { MEYDAN, SCOUT_WINDOW_S, fieldToWorld, type BaseSide } from '@astera/rules/siege2d';
 import { ApiError } from '../api/client.js';
 import { useApi } from '../api/context.js';
+import { useClanBadge } from '../api/queries.js';
 import { keys } from '../api/keys.js';
 import type { RaidView } from '../api/v2Schemas.js';
 import { ContextCard, GameButton } from '../game-ui/index.js';
@@ -67,6 +68,7 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
   const { t } = useTranslation();
   const api = useApi();
   const client = useQueryClient();
+  const membership = useClanBadge().data?.membership ?? null;
   const live = useRef<LiveRaid | null>(null);
   const started = useRef(false);
   const lastSent = useRef(0);
@@ -319,7 +321,7 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
       <BaseScene items={items} motion={move} hands={hands} focus={focus} pose={raidPose(live.current)} reach={FIELD_REACH}>
         {s && (open || ((phase === 'SETTLING' || phase === 'RESULT') && !lifted)) && (
           <Suspense fallback={null}>
-            <SiegeLayer motion={siegeMotion} live={s} onFrame={onFrame} />
+            <SiegeLayer motion={siegeMotion} live={s} onFrame={onFrame} clan={membership ? { tag: membership.tag } : null} />
           </Suspense>
         )}
       </BaseScene>

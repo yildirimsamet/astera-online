@@ -234,7 +234,7 @@ export function ContextSlot({
   if (slot.card === 'selected') {
     if (slot.threatPill === 0 && !orbit) return null;
     return (
-      <div className="pointer-events-none absolute left-[var(--gk-gutter)] top-[calc(var(--v2-float-h,0px)+0.25rem)] z-20 flex gap-2 [&_button]:pointer-events-auto">
+      <div className="pointer-events-none absolute left-[var(--gk-gutter)] top-[calc(var(--v2-top-h,0px)+var(--v2-float-h,0px)+0.25rem)] z-20 flex gap-2 [&_button]:pointer-events-auto">
         {orbit?.pill}
         {slot.threatPill > 0 && <StatusChip
           // The siren is an attack coming for you everywhere it is drawn (the Now line, the card).

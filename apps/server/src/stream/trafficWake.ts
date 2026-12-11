@@ -7,6 +7,7 @@ import {
   projectProbeShots,
   projectStrategicInterceptionImpacts,
   projectStrategicInterceptions,
+  type TrafficSnapshot,
 } from '../services/traffic.js';
 
 /** What one commander's `/api/galaxy/traffic` answers. One function, so the wake can never disagree with the read. */
@@ -40,7 +41,20 @@ export async function readTrafficView(projections: Projections, self: CommanderT
     interceptions: projectStrategicInterceptions(snapshot, self.playerId, sensors),
     interceptionImpacts: projectStrategicInterceptionImpacts(snapshot, self.playerId, sensors, now),
     probeShots: projectProbeShots(snapshot, self.playerId, sensors),
+    underAttack: worldsUnderAttack(snapshot),
   };
+}
+
+/**
+ * THE WORLDS UNDER ATTACK, for everybody in a base season (owner 2026-12-08): one attacker at a time, so the attack key
+ * greys and says so before a launch is refused. An open attack is one in the air or in orbit that was not called back.
+ * The old galaxy keeps its rule that a craft outside your sight tells you nothing: there the list stays empty.
+ */
+export function worldsUnderAttack(snapshot: Pick<TrafficSnapshot, 'missionRows' | 'baseRaids'>): string[] {
+  if (!snapshot.baseRaids) return [];
+  const ids = snapshot.missionRows.flatMap(({ mission }) =>
+    (mission.kind === 'attack' && mission.status === 'in_flight' && mission.recalledAt === null ? [mission.targetPlanetId] : []));
+  return [...new Set(ids)].sort();
 }
 
 interface TrafficPicture {
@@ -48,6 +62,7 @@ interface TrafficPicture {
   interceptions: readonly object[];
   interceptionImpacts: readonly object[];
   probeShots: readonly object[];
+  underAttack: readonly string[];
 }
 
 /**
@@ -57,7 +72,7 @@ interface TrafficPicture {
 export function trafficSignature(view: TrafficPicture): string {
   const contacts = view.contacts.map(contact => JSON.stringify(contact, (key, value: unknown) =>
     key === 'from' || key === 'to' || key === 'startAt' || key === 'endAt' || key === 'minutesRemaining' ? undefined : value));
-  return `${contacts.sort().join('\n')}|${JSON.stringify(view.interceptions)}|${JSON.stringify(view.interceptionImpacts)}|${JSON.stringify(view.probeShots)}`;
+  return `${contacts.sort().join('\n')}|${JSON.stringify(view.interceptions)}|${JSON.stringify(view.interceptionImpacts)}|${JSON.stringify(view.probeShots)}|${view.underAttack.join(',')}`;
 }
 
 /** A commit is readable once the event arrives; this spreads the readers and lets a burst gather. */

@@ -7,7 +7,7 @@ import {
   prospectorSpeed,
   travelExact,
 } from '../src/index.js';
-import { TECH_EFFECT, probeSpeedMult } from '../src/base2d/tech.js';
+import { nodeEffect, probeSpeedMult } from '../src/base2d/tech.js';
 
 /**
  * G8 — Faster miners and probes (owner 2026-12-04).
@@ -38,12 +38,12 @@ describe('G8 miner round trip and probe flight time', () => {
       .toBeCloseTo(travelExact(FIXED_DISTANCE, prospectorSpeed([], BASE)) / SATELLITES.DERRICK.speed, 12);
   });
 
-  it('flies a probe 10 % slower than before G8 (no 2×) and stacks FAST_PROBE on top', () => {
+  it('flies a probe 10 % slower than before G8 (no 2×) and stacks FAST_PROBE (level 3) on top', () => {
     expect(probeSpeed(BASE)).toBe(2632.5 * 0.90 * 0.90);
 
     const plain = travelExact(FIXED_DISTANCE, probeSpeed(BASE) * probeSpeedMult());
-    const fast = travelExact(FIXED_DISTANCE, probeSpeed(BASE) * probeSpeedMult(['FAST_PROBE']));
-    const fastFactor = 1 + TECH_EFFECT.FAST_PROBE_PCT / 100;
+    const fast = travelExact(FIXED_DISTANCE, probeSpeed(BASE) * probeSpeedMult({ FAST_PROBE: 3 }));
+    const fastFactor = 1 + nodeEffect('FAST_PROBE', 3) / 100;
 
     expect(plain).toBe(travelExact(FIXED_DISTANCE, probeSpeed(BASE)));
     expect(fast).toBeCloseTo(plain / fastFactor, 12);

@@ -1,6 +1,6 @@
 import { COC_GLOBALS, COC_LOOT_PER_KM } from './cocData.generated.js';
 import { buildingStorage, commandCenterLevel, stockOf, type BaseState, type StoredResource } from './settle.js';
-import { TECH_EFFECT, hasTechId } from './tech.js';
+import { buriedShare } from './tech.js';
 
 /**
  * LOOT (v2 plan §3.6; CoC 18.350.7). The stored pool is split over the Command Center and the
@@ -63,7 +63,7 @@ export function lootTable(defender: BaseState, attackerKm: number): LootTable {
   const cap = { ALLOY: rule.storageCap, CRYSTAL: rule.storageCap, DEUTERIUM: rule.deuteriumCap };
   const percent = { ALLOY: rule.storagePercent, CRYSTAL: rule.storagePercent, DEUTERIUM: rule.deuteriumPercent };
   const penalty = kmPenaltyPercent(attackerKm, km);
-  const keep = hasTechId(defender.tech, 'BURIED_VAULTS') ? 100 - TECH_EFFECT.BURIED_VAULTS_PCT : 100;
+  const keep = 100 - buriedShare(defender.tech);
   const cut = (n: number): number => (keep === 100 ? n : Math.floor((n * keep) / 100));
   const perBuilding: Record<string, ResourceAmounts> = {};
   for (const r of RESOURCES) {

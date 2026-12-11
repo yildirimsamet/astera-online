@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Medallion, ResourceHud, type HudResource } from '../../game-ui/index.js';
 import { WORKS_RESOURCES, type CollectState, type WorksResource } from '../../lib/collect.js';
-import { compact, full, stock as figure } from '../../lib/format.js';
+import { full, stock as figure } from '../../lib/format.js';
 import { RESOURCE_ART, V2_ART } from '../../ui/assets.js';
 
 type Resource = WorksResource;
@@ -18,7 +18,7 @@ export interface WorksPress {
 
 export interface TopBarProps {
   /** Each store on the active world, and the part of it the Vault keeps from a raid (`safe`). */
-  stock: Record<Resource, { value: number; cap: number; safe?: number; perHour?: number }>;
+  stock: Record<Resource, { value: number; cap: number; safe?: number }>;
   /** The fourth pill, where the server sells with them (v2). */
   gems?: number;
   /** Not in use yet, aboard a colony ship. Its place stays, so the others do not move. */
@@ -49,10 +49,9 @@ const TONE = { alloy: 'alloy', crystal: 'crystal', deuterium: 'deut' } as const 
  *
  * Three resource pills and the commander's medallion. Each pill is its store's figure (whole to 99,999,
  * where a price is still checked digit by digit), a bar of how full the store is with a
- * notch at the share a raid cannot take, and — the works, read at a glance (owner,
- * 2026-09-25) — what waits for it in the works, in the colour of what a press does:
- * green worth collecting, yellow a gap to close (a vessel full and stopped, or no room
- * left in the store), quiet while there is little. A FULL STORE IS A GAP, NEVER RED (H2).
+ * notch at the share a raid cannot take. One line only (owner, 2026-12-06): no waiting amount
+ * and no rate under the figure; a store worth collecting breathes in its colour, and the
+ * name says what waits. A FULL STORE IS A GAP, NEVER RED (H2).
  *
  * THE PILL IS THE ONE PRESS: it collects everything waiting while the stores can take
  * any of it, and otherwise opens the economy, where a store is raised.
@@ -73,7 +72,7 @@ export function TopBar({ stock, gems, hidden = [], works, transfer = null, comma
   };
 
   const items = WORKS_RESOURCES.map((resource): HudResource => {
-    const { value, cap, safe = 0, perHour } = stock[resource];
+    const { value, cap, safe = 0 } = stock[resource];
     // Full by the pill's own reading, so the name and the bar never disagree over a fraction.
     const isFull = cap > 0 && value >= cap - 0.5;
     const each = state ? state.each[resource] : 0;
@@ -92,8 +91,6 @@ export function TopBar({ stock, gems, hidden = [], works, transfer = null, comma
       amount: figure(value),
       store: isFull ? 1 : cap > 0 ? value / cap : 0,
       ...(cap > 0 && safe > 0 ? { safe: safe / cap } : {}),
-      ...(perHour === undefined ? {} : { rate: `+${compact(Math.floor(perHour))}` }),
-      ...(state ? { pool: { text: `+${compact(Math.floor(each))}`, tone: stopped || noRoom ? 'warn' : state.ripe && each >= 1 ? 'good' : 'quiet' } } : {}),
       ...((state?.ripe === true || state?.full === true) && collects && each >= 1 && works?.pending !== true ? { ripe: true } : {}),
       ...(hidden.includes(resource) ? { hidden: true } : {}),
       ...(transfer && flow && flow.to > flow.from ? { flight: transfer.id } : {}),

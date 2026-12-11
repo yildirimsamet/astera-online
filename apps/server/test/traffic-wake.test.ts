@@ -22,10 +22,14 @@ const contact = (over: Record<string, unknown> = {}) => ({
   id: 'craft', kind: 'unknown', from: { x: 0, y: 0, z: 0 }, to: { x: 1, y: 1, z: 1 }, startAt: new Date(0), endAt: new Date(10_000), ...over,
 });
 const view = (contacts: readonly Record<string, unknown>[], rest: Partial<Parameters<typeof trafficSignature>[0]> = {}) => ({
-  contacts, interceptions: [], interceptionImpacts: [], probeShots: [], ...rest,
+  contacts, interceptions: [], interceptionImpacts: [], probeShots: [], underAttack: [], ...rest,
 });
 
 describe('trafficSignature', () => {
+  it('moves when a world comes under attack or is free again (owner 2026-12-08)', () => {
+    expect(trafficSignature(view([], { underAttack: ['p1'] }))).not.toBe(trafficSignature(view([])));
+  });
+
   it('does not move as a craft flies on, because its window slides with every read', () => {
     const later = contact({ from: { x: 5, y: 5, z: 5 }, to: { x: 9, y: 9, z: 9 }, startAt: new Date(5_000), endAt: new Date(15_000), minutesRemaining: 2 });
     expect(trafficSignature(view([later]))).toBe(trafficSignature(view([contact()])));

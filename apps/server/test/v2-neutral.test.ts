@@ -13,7 +13,7 @@ import {
   type ArmyShip,
   type BaseDoc,
 } from '@astera/rules/base2d';
-import { missions, neutralPlanetState, planets, v2Bases, v2NeutralBases, v2Raids } from '../src/db/schema.js';
+import { missions, neutralPlanetState, planets, v2Bases, v2NeutralBases } from '../src/db/schema.js';
 import { testDb } from './helpers.js';
 import { v2App } from './v2helpers.js';
 
@@ -223,21 +223,11 @@ describe('v2 neutral ready bases (PvE)', () => {
     expect(galaxyAfter.planets.find((p) => p.id === neutralId)?.neutralBase).toEqual({ km: 3, restUntil: nb!.restUntil!.toISOString() });
   });
 
-  it('rest closes the neutral world for 12 h and turns back a second fleet waiting or flying', async () => {
-    const flier = await t.commander('Flier');
-    await flier.call('GET', '/api/v2/base');
-    await t.db.update(planets).set({ x: 5000, y: 0, z: 0 }).where(eq(planets.id, (await t.row(flier)).planetId));
-    await t.setHome(flier, { doc: withKmAndLab(5), army: [{ ship: 'SHIELD', level: 4, hpLost: 0 }], resources: { ALLOY: 10_000, CRYSTAL: 10_000, DEUTERIUM: 10_000 } });
-
+  it('rest closes the neutral world for 12 h; while one fleet is on its way nobody else may launch (owner 2026-12-08)', async () => {
     const a = await launch(atk, { SHIELD: 12, BOMBER: 16, SNIPER: 16 });
-    const b = await launch(other, { SHIELD: 1 });
-    const c = await launch(flier, { SHIELD: 1 });
     expect(a.statusCode, a.body).toBe(200);
-    expect(b.statusCode, b.body).toBe(200);
-    expect(c.statusCode, c.body).toBe(200);
-    const aAt = Date.parse(a.json<{ arriveAt: string }>().arriveAt);
-    const bAt = Date.parse(b.json<{ arriveAt: string }>().arriveAt);
-    await arrive(new Date(Math.max(aAt, bAt)).toISOString());
+    expect((await launch(other, { SHIELD: 1 })).json()).toMatchObject({ error: 'TARGET_UNDER_ATTACK' });
+    await arrive(a.json<{ arriveAt: string }>().arriveAt);
 
     const [raidA] = await raidsOf(atk);
     await atk.call('POST', `/api/v2/raids/${raidA!.id}/scout`);
@@ -245,20 +235,6 @@ describe('v2 neutral ready bases (PvE)', () => {
     t.later(10 * SEC);
     const done = raidSchema.parse((await atk.call('POST', `/api/v2/raids/${raidA!.id}/finish`, { commands: [] })).json());
     expect(done.result!.stars!).toBeGreaterThanOrEqual(1);
-
-    // Waiting second fleet was turned home with RESTING, and in-flight third fleet was recalled.
-    const [turned] = await t.db.select().from(v2Raids).where(eq(v2Raids.attackerAccountId, other.id));
-    expect(turned).toMatchObject({ status: 'TURNED', result: { aborted: 'RESTING' } });
-    const [recalled] = await t.db.select().from(missions).where(and(eq(missions.kind, 'attack'), eq(missions.status, 'in_flight')));
-    expect(recalled?.recalledAt).not.toBeNull();
-
-    // Let other's turned-back return flight land so other has no committed fleet on this target.
-    const [otherHome] = await t.db.select().from(missions)
-      .where(and(eq(missions.kind, 'return'), eq(missions.status, 'in_flight'), eq(missions.targetPlanetId, (await t.row(other)).planetId)));
-    expect(otherHome).toBeDefined();
-    t.clock.set(otherHome!.arriveAt);
-    await t.tick();
-    expect((await t.view(other)).doc.army).toHaveLength(STRONG_ARMY.length);
 
     // New launches are refused while resting.
     const refused = await launch(other, { SHIELD: 1 });
@@ -295,23 +271,10 @@ describe('v2 neutral ready bases (PvE)', () => {
     expect((await launch(atk, { SNIPER: 1 })).json()).toMatchObject({ error: 'FLEET_UPSET' });
   });
 
-  it('two attackers pressing Saldir concurrently: exactly one wins the lock and the other gets TARGET_BUSY', async () => {
-    const a = await launch(atk, { SHIELD: 2 });
-    const b = await launch(other, { SHIELD: 2 });
-    const aAt = Date.parse(a.json<{ arriveAt: string }>().arriveAt);
-    const bAt = Date.parse(b.json<{ arriveAt: string }>().arriveAt);
-    await arrive(new Date(Math.max(aAt, bAt)).toISOString());
-
-    const [raidA] = await raidsOf(atk);
-    const [raidB] = await raidsOf(other);
-    const [resA, resB] = await Promise.all([
-      atk.call('POST', `/api/v2/raids/${raidA!.id}/scout`),
-      other.call('POST', `/api/v2/raids/${raidB!.id}/scout`),
-    ]);
-    const codes = [resA.statusCode, resB.statusCode].sort();
-    expect(codes).toEqual([200, 409]);
-    const loser = resA.statusCode === 409 ? resA : resB;
-    expect(loser.json()).toMatchObject({ error: 'TARGET_BUSY' });
+  it('two attackers launching at once: exactly one fleet leaves and the other gets TARGET_UNDER_ATTACK (owner 2026-12-08)', async () => {
+    const [a, b] = await Promise.all([launch(atk, { SHIELD: 2 }), launch(other, { SHIELD: 2 })]);
+    expect([a.statusCode, b.statusCode].sort()).toEqual([200, 409]);
+    expect((a.statusCode === 409 ? a : b).json()).toMatchObject({ error: 'TARGET_UNDER_ATTACK' });
   });
 
   it('probes return an unblurred ProbeReport of the template, and strategic weapons against neutrals are refused', async () => {

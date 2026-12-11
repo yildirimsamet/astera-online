@@ -5,19 +5,21 @@ import { SYNTH_CUES, synthesize, type SynthCue } from './synth.js';
 
 /** The game kit's own moments (owner's picks 2026-11-12, Kenney CC0, levelled to the cues above). */
 type KitCue = 'rattle' | 'unseal' | 'rankup' | 'tick' | 'charge' | 'refuse' | 'lever' | 'tab';
+/** The base's work (owner 2026-12-07, Kenney CC0 from the asset library): a building set down, work begun, a repair. */
+type WorkCue = 'place' | 'build' | 'repair';
 /** The raid's own reports (owner 2026-12-05, Space Combat Kit audio; `tools/v2-battle-audio.mjs`), in their own folder. */
 export type BattleCue = 'gunLight' | 'gunHeavy' | 'beam' | 'zap' | 'hitMetal' | 'crunch' | 'blast' | 'boomShip' | 'boomBig' | 'rocketBurn' | 'loot';
 export const BATTLE_CUES: readonly BattleCue[] = ['gunLight', 'gunHeavy', 'beam', 'zap', 'hitMetal', 'crunch', 'blast', 'boomShip', 'boomBig', 'rocketBurn', 'loot'];
-type FileCue = 'tap' | 'confirm' | 'alert' | 'launch' | 'cargo' | 'weapon' | 'shield' | 'impact' | 'strategic' | 'mining' | KitCue | BattleCue;
+type FileCue = 'tap' | 'confirm' | 'alert' | 'launch' | 'cargo' | 'weapon' | 'shield' | 'impact' | 'strategic' | 'mining' | KitCue | WorkCue | BattleCue;
 export type SoundCue = FileCue | SynthCue;
 const CUES: readonly FileCue[] = ['tap', 'confirm', 'alert', 'launch', 'cargo', 'weapon', 'shield', 'impact', 'strategic', 'mining',
-  'rattle', 'unseal', 'rankup', 'tick', 'charge', 'refuse', 'lever', 'tab', ...BATTLE_CUES];
+  'rattle', 'unseal', 'rankup', 'tick', 'charge', 'refuse', 'lever', 'tab', 'place', 'build', 'repair', ...BATTLE_CUES];
 const COOLDOWN: Record<SoundCue, number> = { tap: 55, confirm: 450, alert: 1400, launch: 900, cargo: 650, weapon: 240, shield: 500, impact: 500, strategic: 3000, mining: 1100,
-  rattle: 300, unseal: 1200, rankup: 2000, tick: 30, charge: 400, refuse: 350, lever: 250, tab: 80,
+  rattle: 300, unseal: 1200, rankup: 2000, tick: 30, charge: 400, refuse: 350, lever: 250, tab: 80, place: 120, build: 250, repair: 300,
   switch: 400, ignite: 1500, weld: 300, warp: 1500, claim: 1200, crate: 600, arc: 300,
   gunLight: 70, gunHeavy: 140, beam: 120, zap: 300, hitMetal: 90, crunch: 250, blast: 160, boomShip: 120, boomBig: 260, rocketBurn: 1500, loot: 90 };
 const MIX: Record<SoundCue, number> = { tap: 0.55, confirm: 0.7, alert: 0.7, launch: 0.8, cargo: 0.75, weapon: 0.42, shield: 0.65, impact: 0.75, strategic: 0.9, mining: 0.55,
-  rattle: 0.7, unseal: 0.8, rankup: 0.85, tick: 0.5, charge: 0.6, refuse: 0.65, lever: 0.8, tab: 0.55,
+  rattle: 0.7, unseal: 0.8, rankup: 0.85, tick: 0.5, charge: 0.6, refuse: 0.65, lever: 0.8, tab: 0.55, place: 0.7, build: 0.6, repair: 0.7,
   switch: 0.85, ignite: 0.8, weld: 0.5, warp: 0.85, claim: 0.75, crate: 0.8, arc: 0.5,
   // Shots are many: they stay under the explosions.
   gunLight: 0.32, gunHeavy: 0.45, beam: 0.38, zap: 0.5, hitMetal: 0.22, crunch: 0.5, blast: 0.55, boomShip: 0.6, boomBig: 0.85, rocketBurn: 0.7, loot: 0.3 };

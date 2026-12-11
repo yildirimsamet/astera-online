@@ -1,10 +1,10 @@
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { SHIPS, TECHS, TECH_EFFECT, type BaseCommand, type CapsuleType, type ShipType, type TechBranch, type TechId } from '@astera/rules/base2d';
+import { SHIPS, type BaseCommand, type CapsuleType, type ShipType, type TreeNodeId } from '@astera/rules/base2d';
 import { shipProfile } from '@astera/rules/siege2d';
 import {
-  Choices, CostLine, Dialog, EmptyState, GameButton, GameTabs, Glyph, PortraitTile, ProgressBar, RoomGauge, SectionTag, ShipCard, ShopTile, StatusChip, TileGrid,
-  type GlyphId, type ShipCardProps,
+  Choices, CostLine, Dialog, EmptyState, GameButton, GameTabs, Glyph, PortraitTile, ProgressBar, RoomGauge, SectionTag, ShipCard,
+  type ShipCardProps,
 } from '../game-ui/index.js';
 import { compact } from '../lib/format.js';
 import { countdown } from '../lib/time.js';
@@ -20,7 +20,7 @@ import { shipFacts } from './shipInfo.js';
 import { familyOf, roleOf } from './shipRole.js';
 import { ShipInfoSheet } from './ShipInfoSheet.js';
 import { TrainQueue } from './TrainQueue.js';
-import { keepSignedPercent, type TechBranchGroup } from './techModel.js';
+import { treeArt, type TreeView } from './treeModel.js';
 
 /**
  * THE ARMY (notebook §10.7, step 4.5). Four shelves: the Shipyard trains (a tap queues one ship,
@@ -28,9 +28,9 @@ import { keepSignedPercent, type TechBranchGroup } from './techModel.js';
  * Repair Yard mends the wounded and rebuilds the wrecks (owner 2026-12-02: wounds persist).
  */
 export type ArmyTab = 'SHIPYARD' | 'LAB' | 'REPAIR' | 'CAPSULES';
-type LabSegment = 'SHIPS' | 'TECH';
+type LabSegment = 'SHIPS' | 'TREE';
 const TABS: readonly ArmyTab[] = ['SHIPYARD', 'LAB', 'REPAIR', 'CAPSULES'];
-const LAB_SEGMENTS: readonly LabSegment[] = ['SHIPS', 'TECH'];
+const LAB_SEGMENTS: readonly LabSegment[] = ['SHIPS', 'TREE'];
 const artOf = (ship: ShipType): string => shipArt(ship);
 const PRICE_ART: Readonly<Record<string, string>> = { ALLOY: RESOURCE_ART.alloy, CRYSTAL: RESOURCE_ART.crystal, DEUTERIUM: RESOURCE_ART.deuterium };
 /** A training time as a clock, narrow enough for a card: 0:20, 1:30, 2h05. */
@@ -40,51 +40,22 @@ const clockOf = (seconds: number): string => {
 };
 const heldOf = (held: { alloy: number; crystal: number; deuterium: number; gem: number }, resource: string): number =>
   resource === 'ALLOY' ? held.alloy : resource === 'CRYSTAL' ? held.crystal : resource === 'DEUTERIUM' ? held.deuterium : held.gem;
-const BRANCH_ART: Readonly<Record<TechBranch, () => string>> = {
-  PRODUCER: () => itemArt('ALLOY_REFINERY', 1),
-  RAIDER: () => shipArt('BOMBER'),
-  DEFENDER: () => itemArt('BASTION', 1),
-  SCOUT: () => itemArt('RADAR_STATION', 1),
-};
-const BRANCH_GLYPH: Readonly<Record<TechBranch, GlyphId>> = {
-  PRODUCER: 'mine',
-  RAIDER: 'attack',
-  DEFENDER: 'shield',
-  SCOUT: 'eye',
-};
-const TECH_PARAMS: Readonly<Record<TechId, Record<string, number>>> = {
-  RICH_HEARTHS: { pct: TECH_EFFECT.RICH_HEARTHS_PCT },
-  DEEP_VAULTS: { pct: TECH_EFFECT.DEEP_VAULTS_PCT },
-  MASTER_DRONES: { pct: TECH_EFFECT.MASTER_DRONES_PCT },
-  SERIAL_YARD: { pct: TECH_EFFECT.SERIAL_YARD_PCT },
-  TUNED_ENGINES: { pct: TECH_EFFECT.TUNED_ENGINES_PCT },
-  FUEL_RECOVERY: { pct: TECH_EFFECT.FUEL_RECOVERY_PCT },
-  WIDE_HOLD: { pct: TECH_EFFECT.WIDE_HOLD_PCT },
-  FIELD_REPAIR: { pct: Math.round(TECH_EFFECT.FIELD_REPAIR_MEND * 100) },
-  ARMOURED_GUNS: { pct: TECH_EFFECT.ARMOURED_GUNS_PCT },
-  HARD_WALLS: { pct: TECH_EFFECT.HARD_WALLS_PCT },
-  SWIFT_TAKEOFF: { ticks: TECH_EFFECT.SWIFT_TAKEOFF_TICKS },
-  BURIED_VAULTS: { pct: TECH_EFFECT.BURIED_VAULTS_PCT },
-  FAST_PROBE: { pct: TECH_EFFECT.FAST_PROBE_PCT },
-  EARLY_WARNING: { minutes: TECH_EFFECT.EARLY_WARNING_MINUTES },
-  FOG: { step: TECH_EFFECT.FOG_SHIP_STEP },
-  KEEN_EYE: {},
-};
-
-export function ArmySheet({ view, tech = [], now, tab, held, onTab, onCommand, onClose }: {
+export function ArmySheet({ view, tree, now, tab, held, onTab, onOpenTree, onCommand, onClose }: {
   view: ArmyView;
-  tech?: readonly TechBranchGroup[];
+  tree: TreeView;
   now: number;
   tab: ArmyTab;
   held: { alloy: number; crystal: number; deuterium: number; gem: number };
   onTab: (tab: ArmyTab) => void;
+  /** Opens the research tree over the sheet. */
+  onOpenTree: () => void;
   onCommand: (cmd: BaseCommand) => void;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
   const why = (code: string | null) => (code === null || code === 'NOT_ENOUGH' ? null : t(`base2.refuse.${refusalKey(code)}`));
   const name = (ship: ShipType) => t(`base2.ships.${ship}`);
-  const techName = (id: TechId) => t(`base2.tech.items.${id}.name`);
+  const nodeName = (id: TreeNodeId) => t(`base2.tree.items.${id}.name`);
   /** The ship whose information is open over the shelf. */
   const [about, setAbout] = useState<{ ship: ShipType; level: number; lab?: true } | null>(null);
   const [labSegment, setLabSegment] = useState<LabSegment>('SHIPS');
@@ -122,8 +93,8 @@ export function ArmySheet({ view, tech = [], now, tab, held, onTab, onCommand, o
     );
   }
   const runningTitle = running
-    ? ('tech' in running
-      ? `${t('base2.army.researching')}: ${techName(running.tech)}`
+    ? ('node' in running
+      ? `${t('base2.army.researching')}: ${nodeName(running.node)} → ${t('base2.army.level', { level: running.toLevel })}`
       : `${t('base2.army.researching')}: ${name(running.ship)} → ${t('base2.army.level', { level: running.toLevel })}`)
     : null;
   const queuedRoom = view.queue.reduce((n, q) => n + SHIPS[q.ship].housing, 0);
@@ -164,7 +135,7 @@ export function ArmySheet({ view, tech = [], now, tab, held, onTab, onCommand, o
         {tab === 'LAB' && (
           <>
             {running && runningTitle !== null && (
-              <Running art={'tech' in running ? BRANCH_ART[TECHS.find((x) => x.id === running.tech)?.branch ?? 'PRODUCER']() : artOf(running.ship)} title={runningTitle} left={countdown(timeLeft(running.endsAt - now))} action={(
+              <Running art={'node' in running ? treeArt(running.node) : artOf(running.ship)} title={runningTitle} left={countdown(timeLeft(running.endsAt - now))} action={(
                 <GameButton tone="self" size="sm" heavy onPress={() => { onCommand({ kind: 'FINISH_RESEARCH' }); }}
                   cost={<CostLine cost={costOf('GEMS', running.finishGems)} held={held} />}
                   disabledReason={held.gem < running.finishGems ? t('base2.refuse.NOT_ENOUGH_GEMS') : null}
@@ -174,11 +145,11 @@ export function ArmySheet({ view, tech = [], now, tab, held, onTab, onCommand, o
             {noLab ? <EmptyState art={itemArt('RESEARCH_LAB', 1)} title={t('base2.refuse.NO_LAB')} body="" /> : (
               <>
                 <Choices size="sm" label={t('base2.army.tabs.LAB')} value={labSegment} onChange={setLabSegment}
-                  options={LAB_SEGMENTS.map((id) => ({ id, label: t(`base2.tech.segments.${id}`) }))} />
+                  options={LAB_SEGMENTS.map((id) => ({ id, label: t(`base2.tree.segments.${id}`) }))} />
                 {labSegment === 'SHIPS' ? (
                   <div className="gk-army-grid gk-army-grid--cards">
                     {view.lab.rows.map((r) => {
-                      const here = running !== null && !('tech' in running) && running.ship === r.ship;
+                      const here = running !== null && !('node' in running) && running.ship === r.ship;
                       const open = () => { setAbout({ ship: r.ship, level: r.level, lab: true }); };
                       const base = { ...cardOf(r.ship, r.level, figures(r.ship, r.level, 'RESEARCH'), info(r.ship, r.level)), onPress: open };
                       if (r.next !== null && r.refusal === 'LAB_TOO_LOW') return <ShipCard key={r.ship} {...base} state="locked" footer={{ kind: 'locked', text: t('base2.army.labNeeds', { level: r.next.lab }) }} />;
@@ -193,36 +164,16 @@ export function ArmySheet({ view, tech = [], now, tab, held, onTab, onCommand, o
                   </div>
                 ) : (
                   <div className="grid gap-3">
-                    {tech.map((group) => (
-                      <section key={group.branch} className="grid gap-2">
-                        <div className="grid gap-0.5">
-                          <SectionTag>{t(`base2.tech.branches.${group.branch}.name`)}</SectionTag>
-                          <p className="gk-sub m-0">{t(`base2.tech.branches.${group.branch}.summary`)}</p>
+                    <p className="gk-sub m-0">{t('base2.tree.intro')}</p>
+                    <div className="v2-tree-door">
+                      {(['TRUNK', 'ATTACK', 'DEFENCE'] as const).map((branch) => (
+                        <div key={branch} className="v2-tree-door__branch" data-branch={branch}>
+                          <span className="v2-tree-door__name">{t(`base2.tree.branches.${branch}`)}</span>
+                          <span className="gk-num v2-tree-door__levels">{`${String(tree.branches[branch].levels)}/${String(tree.branches[branch].max)}`}</span>
                         </div>
-                        <TileGrid>
-                          {group.steps.map((r) => {
-                            const locked = r.state === 'locked'
-                              ? (r.lockReason?.kind === 'prereq'
-                                ? t('base2.tech.prereq', { name: techName(r.lockReason.tech) })
-                                : t('base2.army.labNeeds', { level: r.lockReason?.level ?? r.lab }))
-                              : r.state === 'next' ? why(r.refusal) : null;
-                            const cost = r.state === 'done'
-                              ? <StatusChip tone="good" glyph="check" label={t('base2.tech.done')} value="✓" />
-                              : r.state === 'running'
-                                ? <StatusChip tone="info" glyph="clock" label={t('base2.army.researching')} value={countdown(timeLeft((r.endsAt ?? now) - now))} />
-                                : r.state === 'next'
-                                  ? <CostLine cost={costOf(r.resource, r.cost)} held={held} time={<span className="gk-num">{countdown(r.seconds * 1000)}</span>} />
-                                  : null;
-                            return (
-                              <ShopTile key={r.id} tile={`tech-${r.id}`} art={BRANCH_ART[r.branch]()} name={techName(r.id)}
-                                facts={[{ glyph: BRANCH_GLYPH[r.branch], label: t('base2.tech.effect'), value: keepSignedPercent(t(`base2.tech.items.${r.id}.effect`, TECH_PARAMS[r.id])) }]}
-                                locked={locked} cost={cost}
-                                onPress={() => { if (r.state === 'next') onCommand({ kind: 'RESEARCH_TECH', tech: r.id }); }} />
-                            );
-                          })}
-                        </TileGrid>
-                      </section>
-                    ))}
+                      ))}
+                    </div>
+                    <GameButton tone="action" size="lg" wide onPress={onOpenTree}>{t('base2.tree.open')}</GameButton>
                   </div>
                 )}
               </>

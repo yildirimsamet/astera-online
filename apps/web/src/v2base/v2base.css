@@ -8,7 +8,9 @@
 .v2-under[data-covered='base'] [data-galaxy-view] > div:first-child canvas { transform: scale(1.9); transition-timing-function: cubic-bezier(0.5, 0, 0.8, 0.4); }
 /* On the base the galaxy's corners hold only the tools both screens share, over the base; its own left column waits. */
 [data-galaxy-top-corners][data-on-base] { z-index: 36; }
-[data-galaxy-top-corners][data-on-base] > :first-child, [data-galaxy-top-corners][data-on-base='busy'], .v2-shell:has(.v2-base [data-sheet-panel], .v2-base .gk-scrim) [data-galaxy-top-corners][data-on-base] { visibility: hidden; }
+/* A sheet open on the base stands in front of the timers strip under the bar (owner 2026-12-07: it covered the sheet's close). */
+.v2-shell:has(.v2-base [data-sheet-panel], .v2-base .gk-scrim, .v2-base .v2-tree) [data-now-float] { visibility: hidden; }
+[data-galaxy-top-corners][data-on-base] > :first-child, [data-galaxy-top-corners][data-on-base='busy'], .v2-shell:has(.v2-base [data-sheet-panel], .v2-base .gk-scrim, .v2-base .v2-tree) [data-galaxy-top-corners][data-on-base] { visibility: hidden; }
 .v2-base {
   z-index: 35;
   /* A battle or a replay has no bar and no dock of the shell's; inside the shell the base takes the shell's own. */
@@ -107,11 +109,7 @@
   bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--v2-dock-h)) + var(--gk-s3));
   transform: translateX(-50%);
 }
-/* Global toasts shown while on the base also stay out of the right-hand tool column. */
-body:has(.v2-under[data-covered='base']) [data-toast-host] {
-  padding-right: calc(var(--gk-hudtools-w) + var(--gk-s2));
-  justify-content: flex-start;
-}
+/* Global toasts on the base run the full width, as everywhere else (owner 2026-12-07). */
 .v2-live__hint { max-width: 190px; margin: 0 0 0 auto; padding: 5px 9px; border-radius: var(--gk-r-lg); font-size: var(--gk-t-small); line-height: 1.25; background: var(--gk-scrim); color: var(--gk-ink); }
 /* The battle's screen: what is read at its edges, the field between them free for fingers. */
 .v2-battle__top { position: absolute; z-index: 3; inset: calc(env(safe-area-inset-top, 0px) + var(--gk-s3)) var(--gk-gutter) auto; display: grid; grid-template-columns: 1fr auto 1fr; align-items: start; pointer-events: none; }
@@ -170,6 +168,104 @@ body:has(.v2-under[data-covered='base']) [data-toast-host] {
 .v2-galaxy__raid { position: absolute; left: var(--gk-gutter); top: calc(var(--v2-top-h) + 8px); }
 /* The galaxy's own names (drei's, at 10) never cross what is pressed or read. */
 .v2-galaxy .v2-base__left, .v2-galaxy .v2-base__right, .v2-galaxy__card, .v2-galaxy__raid, .v2-galaxy .v2-base__alarm, .v2-galaxy .v2-base__toast { z-index: 12; }
+
+/* THE RESEARCH TREE (docs/arastirma-agaci-plani-2026-12-06.md; owner 2026-12-07 rework): one window in the kit's stepped
+   frame between the top bar and the dock, a header like a sheet's, and under it a canvas cut to the frame's inside: the
+   tree pans and zooms only there. A node is a card (picture, name, pips); lines run only up and across between card edges. */
+.v2-tree {
+  position: fixed; inset: calc(var(--v2-top-h, 0px) + 6px) 4px calc(var(--v2-dock-h, 0px) + 6px) 4px; z-index: 45;
+  display: block; padding: 0; overflow: visible; touch-action: none; user-select: none;
+}
+.v2-tree__inner { position: absolute; inset: 8px 9px 9px; display: flex; flex-direction: column; min-height: 0; }
+.v2-tree__inner > .gk-sheet__head { flex: none; padding-left: 10px; padding-right: 6px; }
+.v2-tree__canvas {
+  position: relative; flex: 1 1 0; min-height: 0; overflow: hidden; touch-action: none;
+  margin: 2px 2px 0; border-radius: 4px 4px 22px 22px;
+  background-color: var(--gk-void); background-size: 135% auto; background-position: center 62%;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gk-metal-edge) 70%, transparent), inset 0 10px 18px -8px var(--gk-outline);
+}
+/* the painted rim on top of the canvas, so a card that pans out goes under the frame, never over it */
+.v2-tree__rim {
+  position: absolute; inset: 0; pointer-events: none; z-index: 2;
+  border-style: solid; border-color: transparent; border-width: 0;
+  border-image: url('/assets/v2base/kit/frame.webp') 192 176 187 178 / 38px 35px 37px 36px stretch;
+}
+.v2-tree__world { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
+.v2-tree__lines { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
+.v2-tree__lines path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.v2-tree__lines .v2-tree__groove { stroke: var(--gk-outline); stroke-width: 7; opacity: 0.75; }
+.v2-tree__lines path[data-lit] { stroke: var(--gk-plate-edge); stroke-width: 3; }
+.v2-tree__lines path[data-lit='on'] { stroke-width: 3.5; }
+.v2-tree__lines path[data-lit='on'][data-branch='TRUNK'] { stroke: var(--gk-action); }
+.v2-tree__lines path[data-lit='on'][data-branch='ATTACK'] { stroke: var(--gk-hostile-hi); }
+.v2-tree__lines path[data-lit='on'][data-branch='DEFENCE'] { stroke: var(--gk-self); }
+.v2-tree__hub { fill: var(--gk-steel-lo); stroke: var(--gk-plate-edge); stroke-width: 2; }
+
+.v2-tree__root { position: absolute; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; pointer-events: none; }
+.v2-tree__root img { width: 62px; height: 62px; object-fit: contain; filter: drop-shadow(0 3px 2px var(--gk-metal-shadow)); }
+.v2-tree__root[data-open='off'] img { filter: grayscale(1) brightness(0.6); }
+.v2-tree__root .v2-tree__label { margin-top: 1px; font-size: 14px; font-weight: 700; line-height: 1.1; color: var(--gk-ink); text-shadow: 0 1px 2px var(--gk-outline); white-space: nowrap; }
+.v2-tree__root .v2-tree__count { font-size: 12px; line-height: 1.2; color: var(--gk-ink-2); }
+
+.v2-tree__node {
+  position: absolute; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 10px 6px 12px;
+  border: 0; color: var(--gk-ink); cursor: pointer; isolation: isolate;
+}
+/* the card's ground sits inside the painted frame, cut at its corners like a portrait tile */
+.v2-tree__node::before {
+  content: ''; position: absolute; inset: 3px; z-index: -1; --cut: 11px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--gk-plate-hi) 55%, var(--gk-deep)), var(--gk-deep));
+  clip-path: polygon(var(--cut) 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, var(--cut) 100%, 0 calc(100% - var(--cut)), 0 var(--cut));
+}
+.v2-tree__node::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  border-style: solid; border-width: 0; border-image: url('/assets/v2base/kit/tile.webp') 121 108 / 16px stretch;
+}
+.v2-tree__node[data-state='open']::after, .v2-tree__node[data-state='running']::after { border-image-source: url('/assets/v2base/kit/tile-on.webp'); }
+.v2-tree__node[data-state='locked']::after { border-image-source: url('/assets/v2base/kit/tile-locked.webp'); }
+.v2-tree__node:active { transform: translateY(1px); }
+.v2-tree__icon { position: relative; display: grid; place-items: center; width: 54px; height: 54px; }
+.v2-tree__icon img { width: 54px; height: 54px; object-fit: contain; filter: drop-shadow(0 2px 2px var(--gk-metal-shadow)); }
+.v2-tree__node[data-state='locked'] .v2-tree__icon img { filter: grayscale(1) brightness(0.5); }
+.v2-tree__lock { position: absolute; right: -4px; bottom: -2px; width: 18px; height: 18px; display: grid; place-items: center; color: var(--gk-ink-2); }
+.v2-tree__lock .gk-glyph { width: 15px; height: 15px; }
+.v2-tree__name {
+  display: grid; place-items: center; width: 100%; height: 28px; overflow: hidden; text-align: center;
+  font-size: 12px; font-weight: 600; line-height: 1.1; color: var(--gk-ink); text-shadow: 0 1px 2px var(--gk-outline);
+}
+.v2-tree__node[data-state='locked'] .v2-tree__name { color: var(--gk-ink-2); }
+.v2-tree__pips { display: flex; gap: 3px; height: 14px; align-items: center; }
+.v2-tree__pips i { width: 8px; height: 8px; transform: rotate(45deg); border: 1.5px solid var(--gk-plate-edge); background: var(--gk-void); }
+.v2-tree__node[data-branch='TRUNK'] .v2-tree__pips i[data-pip='on'] { background: var(--gk-action); border-color: var(--gk-action-lip); }
+.v2-tree__node[data-branch='ATTACK'] .v2-tree__pips i[data-pip='on'] { background: var(--gk-hostile-hi); border-color: var(--gk-hostile-lip); }
+.v2-tree__node[data-branch='DEFENCE'] .v2-tree__pips i[data-pip='on'] { background: var(--gk-self); border-color: var(--gk-self-lip); }
+.v2-tree__mark { position: absolute; right: -6px; top: -8px; z-index: 1; display: inline-flex; align-items: center; gap: 3px; height: 17px; padding: 0 6px; border: 1px solid var(--gk-metal-edge); border-radius: 3px; background: var(--gk-void); font-size: 11px; line-height: 1; color: var(--gk-ink-2); white-space: nowrap; }
+.v2-tree__mark .gk-glyph { width: 11px; height: 11px; }
+.v2-tree__node[data-state='running'] .v2-tree__mark { color: var(--gk-info); }
+
+.v2-tree-card { display: grid; gap: var(--gk-s3); }
+.v2-tree-card__what { margin: 0; color: var(--gk-ink-2); font-size: var(--gk-t-body); }
+.v2-tree-card__now { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gk-s2); }
+.v2-tree-card__fig { display: grid; gap: 2px; padding: var(--gk-s2) var(--gk-s3); border: 1px solid var(--gk-glass-edge); border-radius: var(--gk-r-sm); background: var(--gk-glass); }
+.v2-tree-card__fig[data-hot] { border-color: var(--gk-self); }
+.v2-tree-card__figlabel { font-size: var(--gk-t-tag); color: var(--gk-ink-3); }
+.v2-tree-card__figvalue { font-size: var(--gk-t-lead); color: var(--gk-ink); }
+.v2-tree-card__running { display: flex; align-items: center; gap: var(--gk-s3); justify-content: space-between; flex-wrap: wrap; }
+.v2-tree-card__table { display: grid; gap: 2px; }
+.v2-tree-card__row {
+  display: grid; grid-template-columns: 1.4em 1fr 4.6em 2.6em 3.6em; gap: var(--gk-s2); align-items: center; padding: 4px var(--gk-s2);
+  border-radius: var(--gk-r-sm); font-size: var(--gk-t-small); color: var(--gk-ink-3);
+}
+.v2-tree-card__row[data-state='done'] { color: var(--gk-ink-2); }
+.v2-tree-card__row[data-state='next'] { color: var(--gk-ink); background: color-mix(in srgb, var(--gk-self) 18%, transparent); }
+.v2-tree-card__lab, .v2-tree-card__time { text-align: right; }
+.v2-tree-card__cost { display: inline-flex; align-items: center; justify-content: flex-end; gap: 3px; }
+.v2-tree-card__cost img { width: 14px; height: 14px; object-fit: contain; }
+
+.v2-tree-door { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--gk-s2); }
+.v2-tree-door__branch { display: grid; justify-items: center; gap: 2px; padding: var(--gk-s2); border: 1px solid var(--gk-glass-edge); border-radius: var(--gk-r-sm); background: var(--gk-glass); }
+.v2-tree-door__name { font-size: var(--gk-t-small); color: var(--gk-ink-2); }
+.v2-tree-door__levels { font-size: var(--gk-t-lead); color: var(--gk-ink); }
 
 /* THE NAME OVER A CHOSEN BUILDING (owner 2026-12-09 S1, CoC's tag): white name with a hard dark outline, the level
    under it in the accent; it floats above the roof and never takes a touch. No plate, no glow. */

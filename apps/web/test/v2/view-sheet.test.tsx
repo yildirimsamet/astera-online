@@ -268,3 +268,24 @@ describe('the readout without its census', () => {
   });
 });
 
+
+/**
+ * NO RADAR, A WAY TO ONE (owner 2026-12-07: "radar'ım yoksa bu modal'a radar kur gibi bir buton eklemek lazım"): the
+ * layers list has no radar switch until a Radar Station stands, so the sheet offers to build one instead; the press
+ * closes the sheet and goes there.
+ */
+describe('the view sheet without a radar', () => {
+  it('offers to build a Radar Station, and goes there on the press', async () => {
+    const onBuildRadar = vi.fn();
+    const onClose = vi.fn();
+    render(<ViewSheet {...props({ onBuildRadar, onClose })} />);
+    await userEvent.click(screen.getByRole('button', { name: new RegExp(i18n.t('view.buildRadar')) }));
+    expect(onBuildRadar).toHaveBeenCalledTimes(1);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the radar switch instead once a radar stands', () => {
+    render(<ViewSheet {...props({ radar: false, onToggleRadar: vi.fn(), onBuildRadar: vi.fn() })} />);
+    expect(screen.queryByRole('button', { name: new RegExp(i18n.t('view.buildRadar')) })).toBeNull();
+  });
+});

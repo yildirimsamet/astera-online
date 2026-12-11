@@ -76,6 +76,14 @@ describe('unknown signal camera direction', () => {
     },
   );
 
+  it('keeps its old distance under a top bar that the galaxy runs beneath', () => {
+    const project = createSignalGuideProjection();
+    const camera = cameraFor();
+    const open = project(new THREE.Vector3(0, 500, 0), camera, viewport)!.y;
+    const covered = project(new THREE.Vector3(0, 500, 0), camera, viewport, 58)!.y;
+    expect(covered).toBe(open + 58);
+  });
+
   it('keeps the bearing of a target behind the camera instead of mirroring its side', () => {
     const camera = cameraFor();
     const project = createSignalGuideProjection();

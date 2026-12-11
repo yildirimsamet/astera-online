@@ -26,7 +26,8 @@ import { UpgradeSheet } from './UpgradeSheet.js';
 import { ShopSheet } from './ShopSheet.js';
 import { ArmySheet, type ArmyTab } from './ArmySheet.js';
 import { armyView, readyArmy } from './armyModel.js';
-import { techBranches } from './techModel.js';
+import { TreeScreen } from './TreeScreen.js';
+import { treeView } from './treeModel.js';
 import { readLogSeen, unseenDefences, writeLogSeen } from './replay.js';
 import { RaidSheet } from './RaidSheet.js';
 import { ArrivalCurtain } from './sceneReady.js';
@@ -35,9 +36,9 @@ import { PracticeRaidScreen } from './PracticeRaidScreen.js';
 import { readFlags, tutorialOn, tutorialStep, writeFlags, type TutorialFlags, type TutorialStep } from './tutorial.js';
 import { useBaseGame } from './baseGame.js';
 import { baseAlarm } from './raidModel.js';
-import { clampOrigin, fitsAt, freeSpot, ghostItem, nextWallSpot, placedOf, shopNews } from './shopModel.js';
+import { clampOrigin, fitsAt, freeSpot, ghostItem, nextWallSpot, placedOf, shopNews, type ShopTab } from './shopModel.js';
 import { pickWallArrow, placeWallLine, previewWallCount, wallArrows, wallLineTiles, type WallPlaceSender } from './wallModel.js';
-import { pickItem } from './spriteModel.js';
+import { pickItem, roofOf } from './spriteModel.js';
 import { maskAt } from './SpriteLayer.js';
 import { spriteLive } from './spriteLive.js';
 import type { Ghost } from './BaseScene.js';
@@ -57,7 +58,7 @@ import { MachineLayer } from './MachineLayer.js';
 import { ParkedFleet } from './ParkedFleet.js';
 import { PadRocket } from './PadRocket.js';
 import { rocketHome } from './rocketHome.js';
-import { parkedShips } from './parkedModel.js';
+import { parkedShips, type ArmyCounts, type Yard } from './parkedModel.js';
 import { useCleared } from './useCleared.js';
 import { useRaised } from './useRaised.js';
 import { RampHost } from './RampSheet.js';
@@ -92,12 +93,15 @@ const ARMS = {
 } as const;
 const isArms = (type: string): type is keyof typeof ARMS => Object.hasOwn(ARMS, type);
 
-export function V2Shell({ shown, story, onStory, armyAsk = null, onArmyAsk, onHands }: {
+export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk = null, onArmyAsk, onHands }: {
   /** On screen; else kept ready behind the galaxy. */
   shown: boolean;
   /** The store whose page is open, asked for on the top bar. */
   story: StoredResource | null;
   onStory: (story: StoredResource | null) => void;
+  /** The shop asked open from outside the base, on this shelf. */
+  shopShelf: ShopTab | null;
+  onShopShelf: (shelf: ShopTab | null) => void;
   /** The Army sheet asked open from outside the base, on this tab (the Fleet page, owner 2026-12-09 S3). */
   armyAsk?: ArmyTab | null;
   onArmyAsk?: (tab: ArmyTab | null) => void;
@@ -139,6 +143,8 @@ export function V2Shell({ shown, story, onStory, armyAsk = null, onArmyAsk, onHa
     setArmyTab(armyAsk);
     onArmyAsk?.(null);
   }, [armyAsk, onArmyAsk]);
+  /** The research tree, over the Army sheet. */
+  const [treeOpen, setTreeOpen] = useState(false);
   /** The Weapons Workshop or the Interception Ramp whose sheet is open, with its level. */
   const [arming, setArming] = useState<{ type: keyof typeof ARMS; level: number } | null>(null);
   /** A new thing waiting to be put down; `turned`: a rectangle turned a quarter (owner 2026-12-11). */
@@ -203,9 +209,10 @@ export function V2Shell({ shown, story, onStory, armyAsk = null, onArmyAsk, onHa
     came.current = false;
     carried.current = null;
     wallDragRef.current = null;
-    for (const clear of [setSelection, setPicked, setDraft, setArmyTab, setArming, setPlacing, setCarried, setWallDragged, setRaising, setFinishing, onStory, setFocus, setInfo, setRefusal]) clear(null);
+    setTreeOpen(false);
+    for (const clear of [setSelection, setPicked, setDraft, setArmyTab, setArming, setPlacing, setCarried, setWallDragged, setRaising, setFinishing, onStory, onShopShelf, setFocus, setInfo, setRefusal]) clear(null);
     for (const close of [setShopOpen, setBuildersOpen, setLogOpen, setPracticing, setPanning]) close(false);
-  }, [shown, refetch, onStory]);
+  }, [shown, refetch, onStory, onShopShelf]);
   useEffect(() => {
     if (!refusal) return;
     const timer = window.setTimeout(() => { setRefusal(null); }, 2600);
@@ -323,7 +330,7 @@ export function V2Shell({ shown, story, onStory, armyAsk = null, onArmyAsk, onHa
     const { placed, stopped } = placeWallLine(tiles, sendWall);
     if (placed.length > 0) {
       const lastId = `n${String(firstId + placed.length - 1)}`;
-      if (!stopped) { playSound('weld'); haptic('commit'); }
+      if (!stopped) { playSound('place'); haptic('commit'); }
       setSelection(selectItem(lastId));
       setPicked({ id: lastId, at: performance.now() });
     }
@@ -422,13 +429,14 @@ export function V2Shell({ shown, story, onStory, armyAsk = null, onArmyAsk, onHa
       if (cmd) {
         setCarry(null);
         setSelection(clearRow);
-        if (send(cmd)) { playSound('weld'); haptic('commit'); landed(); }
+        if (send(cmd)) { playSound('place'); haptic('commit'); landed(); }
       } else if (carryFits(field, c)) { setCarry(null); setSelection(clearRow); }
       else { playSound('refuse'); haptic('warn'); }
     },
   };
   const choose = (type: BaseItemType) => {
     setShopOpen(false);
+    onShopShelf(null);
     const spot = freeSpot(settled, type);
     if (!spot) { onRefused({ code: 'BAD_PLACE' }); return; }
     setSelection(null);
@@ -451,7 +459,7 @@ export function V2Shell({ shown, story, onStory, armyAsk = null, onArmyAsk, onHa
       : placing.turned ? { kind: 'PLACE', type: placing.type, x: placing.x, y: placing.y, turned: true }
       : { kind: 'PLACE', type: placing.type, x: placing.x, y: placing.y };
     if (!send(cmd)) return;
-    playSound('weld');
+    playSound('place');
     // CoC's wall chain: the next wall waits on the same line until the commander stops.
     const placed = cmd.kind === 'PLACE' && cmd.type === 'ENERGY_WALL' ? applyCommand(settled, cmd, now) : null;
     const next = placed?.ok ? nextWallSpot(placed.doc, { x: placing.x, y: placing.y }, placing.prev) : null;
@@ -468,11 +476,11 @@ export function V2Shell({ shown, story, onStory, armyAsk = null, onArmyAsk, onHa
           const cmd: BaseCommand = card.row
             ? (pay ? { kind: 'UPGRADE_ROW', ids: card.row, pay } : { kind: 'UPGRADE_ROW', ids: card.row })
             : (pay ? { kind: 'UPGRADE', id: card.id, pay } : { kind: 'UPGRADE', id: card.id });
-          if (send(cmd)) playSound('weld');
+          if (send(cmd)) playSound('build');
         } else setRaising(card.id);
         break;
       case 'finish': setFinishing(card.id); break;
-      case 'clear': if (send({ kind: 'CLEAR', id: card.id })) playSound('weld'); break;
+      case 'clear': if (send({ kind: 'CLEAR', id: card.id })) playSound('build'); break;
       case 'open': {
         const to = OPENS[card.type];
         if (to) setArmyTab(to.tab);
@@ -480,7 +488,7 @@ export function V2Shell({ shown, story, onStory, armyAsk = null, onArmyAsk, onHa
         break;
       }
       case 'row': chooseRow(); break;
-      case 'gate': if (send({ kind: 'GATE', id: card.id, on: !(card.gate?.on ?? false) })) playSound('weld'); break;
+      case 'gate': if (send({ kind: 'GATE', id: card.id, on: !(card.gate?.on ?? false) })) playSound('lever'); break;
       case 'turn': {
         const cmd = carryCommand(field, turnCarry(field, beginCarry([card.id], { tx: 0, ty: 0 })));
         if (!cmd) { onRefused({ code: 'BAD_PLACE' }); break; }
@@ -508,7 +516,7 @@ export function V2Shell({ shown, story, onStory, armyAsk = null, onArmyAsk, onHa
     if (!draft) return;
     const moves = draftMoves(settled, draft);
     if (moves.length > 0 && !send({ kind: 'LAYOUT', moves })) return;
-    if (moves.length > 0) playSound('weld');
+    if (moves.length > 0) playSound('place');
     setDraft(null);
     setSelection(null);
   };
@@ -524,9 +532,11 @@ export function V2Shell({ shown, story, onStory, armyAsk = null, onArmyAsk, onHa
   const lesson = tutorialOn() ? tutorialStep(settled, flags) : null;
   const flyable = readyArmy(settled);
   const parked = parkedShips(standing, settled.army, flyable);
+  const counts: ArmyCounts = { training: settled.training.length, army: settled.army.length };
+  const yards: Yard[] = standing.filter((i) => i.type === 'SHIPYARD' && i.level > 0).map((i) => ({ wx: i.wx, wz: i.wz, roof: roofOf(i, live.get(i.id)) }));
   const pad = standing.find((i) => i.type === 'LAUNCH_PAD' && i.level > 0) ?? null;
   const home = rocketHome(pad !== null, raids, now, incoming ?? []);
-  const calm = !draft && !placing && !carry && !wallDrag && !card && !armyTab && arming === null && !shopOpen && !ordersOpen && !logOpen && !buildersOpen && !story;
+  const calm = !draft && !placing && !carry && !wallDrag && !card && !armyTab && !treeOpen && arming === null && !shopOpen && !shopShelf && !ordersOpen && !logOpen && !buildersOpen && !story;
   const markType = calm && lesson ? LESSON_MARK[lesson] : null;
   const marked = markType ? items.find((i) => i.type === markType) ?? null : null;
   const have = { alloy: settled.econ.resources.ALLOY, crystal: settled.econ.resources.CRYSTAL, deuterium: settled.econ.resources.DEUTERIUM, gem: settled.econ.gems };
@@ -555,7 +565,7 @@ export function V2Shell({ shown, story, onStory, armyAsk = null, onArmyAsk, onHa
     <div className="v2-base" data-away={!shown} data-hands={busyHands}>
       <BaseScene awake={shown} items={standing} focus={focus} busy={busyIds(settled, now)} live={live} motion={motion} selected={selected ?? marked} alsoSelected={rowItems} wallArrows={arrows} panning={panning} movable={chosen.length > 0}
         flagged={trouble ? items.filter((i) => trouble.has(i.id) && !carriedIds.has(i.id)) : []} ghost={ghost} grid={ghost !== null || draft !== null || wallDrag !== null} hands={hands} turned={setTurnedAway} home={homeView}>
-        {parked.length > 0 && <Suspense fallback={null}><ParkedFleet parked={parked} /></Suspense>}
+        {parked.length > 0 && <Suspense fallback={null}><ParkedFleet parked={parked} counts={counts} yards={yards} /></Suspense>}
         <Suspense fallback={null}><PadRocket pad={pad} home={home} /></Suspense>
         {placing && held[0] && <PlaceMarks item={held[0]} fits={ghost?.fits ?? false} onConfirm={confirm} onCancel={() => { setPlacing(null); }}
           {...(canTurn(placing.type) ? { onTurn: turnPlacing } : {})} />}
@@ -612,9 +622,10 @@ export function V2Shell({ shown, story, onStory, armyAsk = null, onArmyAsk, onHa
       {logOpen && <BattleLogSheet now={now} onWatch={(id) => { setLogOpen(false); game?.watch(id); }} onClose={() => { setLogOpen(false); }} />}
       {orders}
       {armyTab && (
-        <ArmySheet view={armyView(settled, now)} tech={techBranches(settled, now)} now={now} tab={armyTab} held={have} onTab={setArmyTab}
-          onCommand={(cmd) => { if (send(cmd) && (cmd.kind === 'TRAIN' || cmd.kind === 'FINISH_RESEARCH' || cmd.kind === 'MAKE_CAPSULE')) playSound('weld'); }} onClose={() => { setArmyTab(null); }} />
+        <ArmySheet view={armyView(settled, now)} tree={treeView(settled, now)} now={now} tab={armyTab} held={have} onTab={setArmyTab} onOpenTree={() => { setTreeOpen(true); }}
+          onCommand={(cmd) => { if (send(cmd) && (cmd.kind === 'TRAIN' || cmd.kind === 'FINISH_RESEARCH' || cmd.kind === 'MAKE_CAPSULE' || cmd.kind === 'REPAIR')) playSound(cmd.kind === 'REPAIR' ? 'repair' : 'build'); }} onClose={() => { setArmyTab(null); }} />
       )}
+      {treeOpen && <TreeScreen doc={settled} now={now} held={have} onCommand={(cmd) => { if (send(cmd)) playSound('build'); }} onClose={() => { setTreeOpen(false); }} />}
       {arming?.type === 'INTERCEPT_RAMP' && <RampHost level={arming.level} held={have} now={now} onClose={() => { setArming(null); }} />}
       {arming?.type === 'WEAPONS_WORKSHOP' && <WeaponsHost level={arming.level} planetId={data.planetId} held={have} now={now} onClose={() => { setArming(null); }} />}
       {calm && (
@@ -626,14 +637,14 @@ export function V2Shell({ shown, story, onStory, armyAsk = null, onArmyAsk, onHa
       )}
       {info && isBaseItemType(info.type) && (
         <InfoSheet type={info.type} level={info.level}
-          {...(settled.techs ? { techs: settled.techs } : {})}
+          {...(settled.tree ? { tree: settled.tree } : {})}
           {...(info.type === 'FLEET_HANGAR' && !canLeave(layoutOf(settled), info.id) ? { warning: t('base2.info.noWayOut') } : {})}
           onClose={() => { setInfo(null); }} />
       )}
       {buildersOpen && <BuilderSheet doc={settled} now={now} idle={hud.builders.idle} held={have} gems={settled.econ.gems} onCommand={send} onGo={go} onClose={() => { setBuildersOpen(false); }} />}
       {story && <ResourceSheet resource={story} doc={settled} machines={machines} onClose={() => { onStory(null); }}
         onCollect={() => { const from = document.querySelector(`[data-pill="${RESOURCE_NAME[story]}"]`)?.getBoundingClientRect(); onStory(null); if (from) collectAll(story, from); }} />}
-      {shopOpen && <ShopSheet doc={settled} held={have} onChoose={choose} onClose={() => { setShopOpen(false); }} />}
+      {(shopOpen || shopShelf) && <ShopSheet doc={settled} held={have} {...(shopShelf ? { tab: shopShelf } : {})} onChoose={choose} onClose={() => { setShopOpen(false); onShopShelf(null); }} />}
       {draft && !placing && (
         <div className="v2-base__card">
           <ContextCard tone="self" glyph="move" eyebrow={t('base2.edit.title')}
@@ -655,12 +666,12 @@ export function V2Shell({ shown, story, onStory, armyAsk = null, onArmyAsk, onHa
         </div>
       )}
       {lifting && isBaseItemType(lifting.type) && (
-        <UpgradeSheet type={lifting.type} card={lifting} {...(settled.techs ? { techs: settled.techs } : {})} held={settled.econ.resources} gems={settled.econ.gems} onClose={() => { setRaising(null); }}
+        <UpgradeSheet type={lifting.type} card={lifting} {...(settled.tree ? { tree: settled.tree } : {})} held={settled.econ.resources} gems={settled.econ.gems} onClose={() => { setRaising(null); }}
           onConfirm={(pay) => {
             const cmd: BaseCommand = lifting.row
               ? (pay ? { kind: 'UPGRADE_ROW', ids: lifting.row, pay } : { kind: 'UPGRADE_ROW', ids: lifting.row })
               : (pay ? { kind: 'UPGRADE', id: lifting.id, pay } : { kind: 'UPGRADE', id: lifting.id });
-            if (send(cmd)) { playSound('weld'); setRaising(null); }
+            if (send(cmd)) { playSound('build'); setRaising(null); }
           }} />
       )}
       {ending?.upgrading && (
@@ -669,7 +680,7 @@ export function V2Shell({ shown, story, onStory, armyAsk = null, onArmyAsk, onHa
             <>
               <GameButton tone="action" wide heavy disabledReason={settled.econ.gems < ending.upgrading.finishGems ? t('base2.refuse.NOT_ENOUGH_GEMS') : null}
                 cost={<CostLine cost={costOf('GEMS', ending.upgrading.finishGems)} held={have} />}
-                onPress={() => { if (send({ kind: 'FINISH', id: ending.id })) playSound('weld'); setFinishing(null); }}>{t('base2.card.finish')}</GameButton>
+                onPress={() => { if (send({ kind: 'FINISH', id: ending.id })) playSound('build'); setFinishing(null); }}>{t('base2.card.finish')}</GameButton>
               <GameButton tone="ghost" wide onPress={() => { setFinishing(null); }}>{t('base2.place.cancel')}</GameButton>
             </>
           )}>

@@ -1,5 +1,5 @@
 import { allowedPaces, distance, fleetCount, fleetPace, fleetTravelExact, missionFuel, type Fleet, type FlightModifiers, type MissionPace, type Vec3 } from '@astera/rules';
-import { SHIP_TYPES, raidFuelCost, raidSpeedMult, type TechId } from '@astera/rules/base2d';
+import { SHIP_TYPES, raidFuelCost, raidSpeedMult, type TreeLevels } from '@astera/rules/base2d';
 
 /**
  * A FLEET SENT AT A BASE (notebook §11 G5). The galaxy's own rules quote the flight and its fuel, as the server charges
@@ -12,8 +12,8 @@ export interface LaunchOrigin {
   deuterium: number;
   baysFree: number;
   mods: FlightModifiers;
-  /** Completed specialisation techs on this base (TUNED_ENGINES, FUEL_RECOVERY). */
-  techs?: readonly TechId[];
+  /** Completed specialisation tree on this base (TUNED_ENGINES, FUEL_RECOVERY). */
+  tree?: TreeLevels;
   /** Why the cargo rocket cannot fly, when the client knows (owner 2026-12-04, L10): no pad, or it is still out. */
   rocket?: 'NO_PAD' | 'CAPSULE_AWAY' | null;
 }
@@ -35,12 +35,12 @@ export const wholeFleet = (ready: Fleet): Fleet => Object.fromEntries(SHIP_TYPES
 
 export function baseLaunchPlan(origin: LaunchOrigin, target: Vec3, sending: Fleet, wanted: MissionPace): BaseLaunch {
   const span = distance(origin.position, target);
-  const mods: FlightModifiers = { ...origin.mods, boost: origin.mods.boost * raidSpeedMult(origin.techs) };
+  const mods: FlightModifiers = { ...origin.mods, boost: origin.mods.boost * raidSpeedMult(origin.tree) };
   const any = fleetCount(sending) > 0 && fleetPace(sending, mods) > 0;
   const paces = any ? allowedPaces(span, sending, mods) : [];
   const pace = paces.includes(wanted) ? wanted : 1;
   const at = (p: MissionPace) => any
-    ? { minutes: fleetTravelExact(span, sending, { ...mods, pace: p }), fuel: raidFuelCost(missionFuel(sending, span, 2, 'HOSTILE', p), origin.techs) }
+    ? { minutes: fleetTravelExact(span, sending, { ...mods, pace: p }), fuel: raidFuelCost(missionFuel(sending, span, 2, 'HOSTILE', p), origin.tree) }
     : { minutes: 0, fuel: 0 };
   const quote = at(pace);
   const refusal = origin.rocket ?? (!any ? 'EMPTY' : origin.baysFree <= 0 ? 'NO_BAY' : quote.fuel > origin.deuterium ? 'NO_FUEL' : null);

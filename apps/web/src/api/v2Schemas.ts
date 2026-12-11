@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CAPSULE_TYPES, SHIP_TYPES, TECH_IDS, isBaseItemType, isTrap, type BaseBuildingType, type BaseDoc, type CocTrapId, type LayoutItem } from '@astera/rules/base2d';
+import { CAPSULE_TYPES, SHIP_TYPES, TREE_NODE_IDS, isBaseItemType, isTrap, type BaseBuildingType, type BaseDoc, type CocTrapId, type LayoutItem } from '@astera/rules/base2d';
 import { BASE_SIDES, FORMATIONS } from '@astera/rules/siege2d';
 
 /** The v2 base as the server sends it (`GET /api/v2/base` and every base mutation, plan §6.2). */
@@ -7,8 +7,12 @@ const ship = z.enum(SHIP_TYPES);
 const capsule = z.enum(CAPSULE_TYPES);
 const capsuleCounts = z.record(capsule, z.number());
 const capsuleQueueItem = z.object({ capsule, paid: z.number(), seconds: z.number(), readyAt: z.number() });
-const techId = z.enum(TECH_IDS);
-const boostsSchema = z.object({ gunHp: z.number().optional(), wallHp: z.number().optional(), takeoffTicks: z.number().int().positive().optional() });
+const nodeId = z.enum(TREE_NODE_IDS);
+const treeSchema = z.record(nodeId, z.number().int().positive());
+const boostsSchema = z.object({
+  buildingHp: z.number().optional(), wallHp: z.number().optional(), turretDmg: z.number().optional(), trapDmg: z.number().optional(),
+  shieldPct: z.number().optional(), scrambleSecs: z.number().optional(), shipDmg: z.number().optional(), shipHp: z.number().optional(), takeoffTicks: z.number().int().positive().optional(),
+});
 const armyShip = z.object({ ship, level: z.number(), hpLost: z.number() });
 const resources = z.object({ ALLOY: z.number(), CRYSTAL: z.number(), DEUTERIUM: z.number() });
 const building = z.object({
@@ -23,7 +27,7 @@ const training = z.object({ ship, paid: z.number(), seconds: z.number(), readyAt
 export const baseDocSchema: z.ZodType<BaseDoc, z.ZodTypeDef, unknown> = z.object({
   econ: z.object({ buildings: z.array(building), resources, gems: z.number(), boostUntil: z.number(), settledAt: z.number(), collectedAt: z.number().optional(),
     otherJobs: z.array(z.object({ id: z.string(), endsAt: z.number() })).optional(),
-    tech: z.array(techId).optional() }),
+    tech: treeSchema.optional() }),
   placed: z.record(z.string(), z.object({ x: z.number(), y: z.number(), turned: z.literal(true).optional() })),
   obstacles: z.array(z.object({ id: z.string(), type: z.string(), x: z.number(), y: z.number(), size: z.number(), clearEndsAt: z.number().optional() })),
   army: z.array(armyShip),
@@ -35,13 +39,13 @@ export const baseDocSchema: z.ZodType<BaseDoc, z.ZodTypeDef, unknown> = z.object
   research: z.record(ship, z.number()),
   researching: z.union([
     z.object({ ship, toLevel: z.number(), endsAt: z.number() }),
-    z.object({ tech: techId, endsAt: z.number() }),
+    z.object({ node: nodeId, toLevel: z.number(), endsAt: z.number() }),
   ]).nullable(),
   repair: z.object({ endsAt: z.number(), ships: z.array(armyShip) }).nullable(),
   clanHangar: z.array(armyShip),
   away: z.record(ship, z.number()).optional(),
   gates: z.array(z.string()).optional(),
-  techs: z.array(techId).optional(),
+  tree: treeSchema.optional(),
   capsules: capsuleCounts.optional(),
   capsuleQueue: z.array(capsuleQueueItem).optional(),
   formation: z.enum(FORMATIONS).optional(),

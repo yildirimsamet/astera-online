@@ -5,7 +5,7 @@ import {
 } from './asteraBuildings.js';
 import { freeBuilders, speedUpGems } from './gems.js';
 import { isTrap, type BaseItemType } from './grid.js';
-import { TECH_EFFECT, hasTechId, type TechId } from './tech.js';
+import { droneSeconds, oreYield, wideStores, type TreeLevels } from './tech.js';
 
 /**
  * LAZY BASE SETTLEMENT (v2 plan §3.6, PE-09). No cron ticks a base: `settleBaseAt` works out
@@ -35,8 +35,8 @@ export interface BaseState {
   collectedAt?: number;
   /** Builder work that is not a building's level, e.g. clearing debris (`doc.ts`). */
   otherJobs?: readonly { id: string; endsAt: number }[];
-  /** Specialisation techs active on this base (derived from `BaseDoc.techs`, never stored twice). */
-  tech?: readonly TechId[];
+  /** Research tree levels of this base (derived from `BaseDoc.tree`, never stored twice). */
+  tech?: TreeLevels;
 }
 export type UpgradeRefusal = 'NO_SUCH_BUILDING' | 'MAX_LEVEL' | 'BUSY' | 'WRONG_RESOURCE' | 'BUY_WITH_GEMS' | 'KM_TOO_LOW' | 'NEEDS_BUILDING' | 'NO_BUILDER' | 'NOT_ENOUGH';
 type Result<C extends string> = { ok: true; state: BaseState } | { ok: false; code: C };
@@ -98,22 +98,19 @@ export function commandCenterLevel(state: BaseState): number {
   return state.buildings.find((b) => b.type === 'COMMAND_CENTER')?.level ?? 0;
 }
 
-/** Collector output per hour at `level`, with RICH_HEARTHS (+10 %) when researched. */
-export function collectorPerHour(type: BaseItemType, level: number, techs?: readonly TechId[]): number {
-  const base = levelsOf(type)[level - 1]?.perHour ?? 0;
-  return base > 0 && hasTechId(techs, 'RICH_HEARTHS') ? Math.round((base * (100 + TECH_EFFECT.RICH_HEARTHS_PCT)) / 100) : base;
+/** Collector output per hour at `level`, with ORE_YIELD when researched. */
+export function collectorPerHour(type: BaseItemType, level: number, tree?: TreeLevels): number {
+  return oreYield(levelsOf(type)[level - 1]?.perHour ?? 0, tree);
 }
 
-/** One building's storage capacity for `resource` at `level`, with DEEP_VAULTS (+15 %) when researched. */
-export function buildingStorage(type: BaseItemType, level: number, resource: StoredResource, techs?: readonly TechId[]): number {
-  const base = levelsOf(type)[level - 1]?.storage?.[resource] ?? 0;
-  return base > 0 && hasTechId(techs, 'DEEP_VAULTS') ? Math.floor((base * (100 + TECH_EFFECT.DEEP_VAULTS_PCT)) / 100) : base;
+/** One building's storage capacity for `resource` at `level`, with WIDE_STORES when researched. */
+export function buildingStorage(type: BaseItemType, level: number, resource: StoredResource, tree?: TreeLevels): number {
+  return wideStores(levelsOf(type)[level - 1]?.storage?.[resource] ?? 0, tree);
 }
 
-/** Build or upgrade duration in seconds for `level`, with MASTER_DRONES (−10 %) when researched. */
-export function buildSeconds(type: BaseItemType, level: number, techs?: readonly TechId[]): number {
-  const base = levelsOf(type)[level - 1]?.seconds ?? 0;
-  return base > 0 && hasTechId(techs, 'MASTER_DRONES') ? Math.max(1, Math.floor((base * (100 - TECH_EFFECT.MASTER_DRONES_PCT)) / 100)) : base;
+/** Build or upgrade duration in seconds for `level`, with BUILD_DRONES when researched. */
+export function buildSeconds(type: BaseItemType, level: number, tree?: TreeLevels): number {
+  return droneSeconds(levelsOf(type)[level - 1]?.seconds ?? 0, tree);
 }
 
 export function storageCapacity(state: BaseState): Record<StoredResource, number> {
@@ -126,10 +123,10 @@ export function storageCapacity(state: BaseState): Record<StoredResource, number
 }
 
 /** Units a collector at `level` makes over [from, to), ×2 for the part before `boostUntil`, capped. */
-function produce(b: BaseBuilding, level: number, from: number, to: number, boostUntil: number, techs?: readonly TechId[]): number {
+function produce(b: BaseBuilding, level: number, from: number, to: number, boostUntil: number, tree?: TreeLevels): number {
   const data = at(b, level);
   const units = b.stockUnits ?? 0;
-  const perHour = collectorPerHour(b.type, level, techs);
+  const perHour = collectorPerHour(b.type, level, tree);
   if (!perHour || !data?.collectorMax || to <= from) return units;
   const boosted = Math.max(0, Math.min(to, boostUntil) - from);
   return Math.min(data.collectorMax * HOUR, units + perHour * ((to - from) + (BOOST - 1) * boosted));

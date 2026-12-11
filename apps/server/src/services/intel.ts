@@ -727,7 +727,7 @@ export async function launchProbe(
     const [originBase] = baseApplies(origin.rulesetVersion)
       ? await tx.select({ doc: v2Bases.doc }).from(v2Bases).where(eq(v2Bases.planetId, originPlanetId))
       : [];
-    const originTechs = originBase ? settleDoc(originBase.doc, origin.now.getTime()).techs : undefined;
+    const originTechs = originBase ? settleDoc(originBase.doc, origin.now.getTime()).tree : undefined;
     const dist = distance(origin, target);
     const flightMinutes = travelExact(dist, probeSpeed(origin.rulesetVersion) * probeSpeedMult(originTechs));
     const arriveAt = addMinutes(origin.now, flightMinutes);

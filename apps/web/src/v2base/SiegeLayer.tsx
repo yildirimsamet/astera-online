@@ -1,3 +1,4 @@
+import type { ClanTagTier } from '../api/schemas.js';
 import { useFrame, useLoader, useThree } from '@react-three/fiber';
 import { Suspense, useImperativeHandle, useLayoutEffect, useMemo, useRef, type Ref } from 'react';
 import * as THREE from 'three';
@@ -56,8 +57,10 @@ const SMOKE_FRAMES = 64;
 
 const world = (x: number, y: number, h: number): THREE.Vector3 => new THREE.Vector3(x - HALF, h, y - HALF);
 
-export function SiegeLayer({ live, motion, speed = 1, onFrame }: {
+export function SiegeLayer({ live, motion, speed = 1, onFrame, clan = null }: {
   live: LiveRaid;
+  /** The raider's clan: its flag stands beside the cargo rocket (`Rocket.tsx`). Null, none (a replay's raider is not the viewer). */
+  clan?: { tag: string; tier?: ClanTagTier | null | undefined } | null;
   /** Told of every hit, so what is struck dips. */
   motion: SiegeMotion;
   /** A replay plays at 1×, 2× or 4×. */
@@ -295,7 +298,7 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame }: {
       <Hulls ref={hulls} />
       <HealNumbers ref={heals} />
       {/* agy's model loads on its own: the battle never waits for it. */}
-      <Suspense fallback={null}><Rocket live={live} speed={speed} spawn={(m) => fx.current?.spawn(m)} /></Suspense>
+      <Suspense fallback={null}><Rocket live={live} speed={speed} spawn={(m) => fx.current?.spawn(m)} clan={clan} /></Suspense>
       <Chunks ref={chunks} />
       <CapsuleZones live={live} />
       <SiegeFx ref={fx} />

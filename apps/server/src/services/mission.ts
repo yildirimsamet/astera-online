@@ -1,4 +1,4 @@
-import { assertBaseRaid, assertRocketHome } from './v2/raidRules.js';
+import { assertBaseRaid, assertRocketHome, assertTargetFree } from './v2/raidRules.js';
 import { scheduleRaidOrbitPushes } from './v2/raidPush.js';
 import { bodyLocation } from './unitLocation.js';
 import { dispatchProvenance } from './commandOrigin.js';
@@ -31,7 +31,7 @@ import {
   type WorldBody,
   baseApplies,
 } from '@astera/rules';
-import { TECH_EFFECT, capsulesCount, raidFuelCost, raidSpeedMult, settleCapsules, settleDoc, takeCapsules, type CapsuleCounts } from '@astera/rules/base2d';
+import { EARLY_WARNING_MAX_MINUTES, capsulesCount, raidFuelCost, raidSpeedMult, settleCapsules, settleDoc, takeCapsules, type CapsuleCounts } from '@astera/rules/base2d';
 import { addMinutes, type Clock } from '../clock.js';
 import type { Db, Tx } from '../db/client.js';
 import {
@@ -317,6 +317,7 @@ export async function launchAttack(
     if (onBase) {
       await assertBaseRaid(tx, originPlanetId, targetPlanetId, origin.now);
       await assertRocketHome(tx, originPlanetId, origin.now);
+      await assertTargetFree(tx, targetPlanetId);
     }
     else await assertAttackProtections(tx, {
       attackerPlayerId: me.id,
@@ -436,7 +437,7 @@ export async function launchAttack(
         ? await tx.select({ accountId: v2Bases.accountId, doc: v2Bases.doc, version: v2Bases.version }).from(v2Bases).where(eq(v2Bases.planetId, originPlanetId)).for('update')
         : await tx.select({ accountId: v2Bases.accountId, doc: v2Bases.doc, version: v2Bases.version }).from(v2Bases).where(eq(v2Bases.planetId, originPlanetId))
       : [];
-    const originTechs = originBase ? settleDoc(originBase.doc, origin.now.getTime()).techs : undefined;
+    const originTechs = originBase ? settleDoc(originBase.doc, origin.now.getTime()).tree : undefined;
     const mods = { boost: fleetSpeedMult(origin.orbit) * raidSpeedMult(originTechs), tech: await techOf(tx, origin.playerId) };
     const chosenPace = pace ?? 1;
     if (!isMissionPace(chosenPace)) {
@@ -628,7 +629,7 @@ export async function launchAttack(
       originCoreLevel: origin.buildings.CORE,
       targetCoreLevel: radarTargetCore?.level ?? 1,
       oneWayMinutes: oneWay,
-    }) + (onBase ? TECH_EFFECT.EARLY_WARNING_MINUTES : 0);
+    }) + (onBase ? EARLY_WARNING_MAX_MINUTES : 0);
     const warnAt = addMinutes(arriveAt, -maxLead);
     // Sessiz İtki: no warning is ever booked, so nothing downstream can ring (plan §3.5, K8).
     if (!missionSuppressesRadarWarning(applied)) {

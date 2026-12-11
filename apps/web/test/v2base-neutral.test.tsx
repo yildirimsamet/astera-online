@@ -41,7 +41,7 @@ const baseGameValue = (raids: RaidView[] = []): BaseGame => ({
   openBase: vi.fn(),
   toGalaxy: vi.fn(),
   onBase: false,
-  openStore: vi.fn(),
+  openStore: vi.fn(), openShop: vi.fn(),
   handsOn: false, ordersFor: null, openOrders: vi.fn(), closeOrders: vi.fn(),
 });
 
@@ -189,6 +189,36 @@ describe('neutral ready base UI surfaces', () => {
     const lockedBtn = document.querySelector<HTMLButtonElement>('[data-attack]');
     expect(lockedBtn?.disabled).toBe(true);
     expect(lockedBtn?.textContent).toContain(i18n.t('base2.neutral.resting', { time: countdown(restMs) }));
+  });
+
+  it('greys the attack key on a base whose Command Center is out of reach, with the reason, as the server refuses it', () => {
+    const focus = (coreLevel: number) => (
+      <PlanetFocus target={neutralTarget({ id: 'b1', kind: 'CAPITAL', owner: 'Vex', neutralBase: undefined, coreLevel })}
+        planet={planetView({ buildings: { ...planetView().buildings, CORE: 5 } })} intel={undefined} reports={[]} rivalSlot={null}
+        now={NOW} open={false} onToggle={vi.fn()} onClose={vi.fn()} onAttack={vi.fn()} onLaunched={vi.fn()} onInstallTelescope={vi.fn()} />
+    );
+    const low = wrap(focus(2));
+    const locked = document.querySelector<HTMLButtonElement>('[data-attack]');
+    expect(locked?.disabled).toBe(true);
+    expect(locked?.textContent).toContain(i18n.t('base2.refuse.TARGET_LOW'));
+    expect(locked?.textContent).not.toContain(i18n.t('focus.planet.attackShort'));
+    low.unmount();
+    wrap(focus(3));
+    expect(document.querySelector<HTMLButtonElement>('[data-attack]')?.disabled).toBe(false);
+  });
+
+  it('greys the attack key on a base someone else is already attacking (owner 2026-12-08: one attacker at a time)', () => {
+    const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    queries.setQueryData(keys.traffic, { contacts: [], underAttack: ['b1'] });
+    wrap(
+      <PlanetFocus target={neutralTarget({ id: 'b1', kind: 'CAPITAL', owner: 'Vex', neutralBase: undefined, coreLevel: 5 })}
+        planet={planetView({ buildings: { ...planetView().buildings, CORE: 5 } })} intel={undefined} reports={[]} rivalSlot={null}
+        now={NOW} open={false} onToggle={vi.fn()} onClose={vi.fn()} onAttack={vi.fn()} onLaunched={vi.fn()} onInstallTelescope={vi.fn()} />,
+      { queries },
+    );
+    const locked = document.querySelector<HTMLButtonElement>('[data-attack]');
+    expect(locked?.disabled).toBe(true);
+    expect(locked?.textContent).toContain(i18n.t('base2.refuse.TARGET_UNDER_ATTACK'));
   });
 
   it('shows the world name (not a commander) on RaidSheet and OrbitCall', () => {

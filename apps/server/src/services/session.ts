@@ -754,7 +754,7 @@ export async function pendingThreads(
   const [inFlight, levels, raids, convoys, intergalacticRuns, bombs, signals, baseRows] = await batchReads(readThreads);
 
   const radarByPlanet = new Map(ownedIds.map((id) => [id, levelOf(levels, id, 'RADAR')]));
-  const earlyByPlanet = new Map(baseRows.map((b) => [b.planetId, earlyWarningMinutes(settleDoc(b.doc, now.getTime()).techs)]));
+  const earlyByPlanet = new Map(baseRows.map((b) => [b.planetId, earlyWarningMinutes(settleDoc(b.doc, now.getTime()).tree)]));
   const pending: PendingThread[] = [];
 
   const radiation = new Map<string, FlightRadiation>();

@@ -1367,6 +1367,48 @@ const MARK_LEAD_DEPTH = `
   gl_Position.z = lead.z / lead.w * gl_Position.w;
 `;
 
+/**
+ * HOW MANY SHIPS, AS QUIET NUMBERS (owner 2026-12-07/08). A square per craft read as noise, so each ship model carries one
+ * small plate with the craft it stands for (1 to `PER_MODEL`): a thin rim, a near-black ground, an off-white semi-bold figure. Like
+ * the squares before it the plate keeps to the hull's size on screen, so zooming out shrinks it with the ship instead
+ * of letting it grow over the formation, and it stops growing once it is easy to read. The figures share one
+ * texture, drawn once; every plate is one point of one draw.
+ */
+const TALLY_CELL = 128;
+const TALLY_FIGURES = PER_MODEL;
+let tallyAtlas: THREE.Texture | null = null;
+function tallyTexture(): THREE.Texture {
+  if (tallyAtlas) return tallyAtlas;
+  const canvas = document.createElement('canvas');
+  canvas.width = TALLY_CELL * TALLY_FIGURES;
+  canvas.height = TALLY_CELL;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.font = '700 64px Saira, "Saira Semi Condensed", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (let i = 0; i < TALLY_FIGURES; i += 1) {
+      const x = i * TALLY_CELL;
+      ctx.beginPath();
+      ctx.roundRect(x + 18, 14, TALLY_CELL - 36, TALLY_CELL - 28, 16);
+      ctx.fillStyle = 'rgba(6, 9, 14, 0.86)';
+      ctx.fill();
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = 'rgba(206, 220, 236, 0.5)';
+      ctx.stroke();
+      ctx.fillStyle = '#f2f5f9';
+      ctx.fillText(String(i + 1), x + TALLY_CELL / 2, TALLY_CELL / 2 + 4);
+    }
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
+  texture.generateMipmaps = true;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  tallyAtlas = texture;
+  return texture;
+}
+
 function FormationPips({
   markers,
   slots,
@@ -1379,83 +1421,65 @@ function FormationPips({
   focused: boolean;
 }) {
   const geometry = useMemo(() => {
-    const count = markers.length * PER_MODEL;
-    const positions = new Float32Array(count * 3);
-    const colours = new Float32Array(count * 3);
-    const sizes = new Float32Array(count);
-    const leads = new Float32Array(count);
-    const lit = new THREE.Color(focused ? '#7fd4ff' : '#4aa8e8');
-    const empty = new THREE.Color('#33404f');
-    /** Wrapped at five so a larger `PER_MODEL` cannot grow an unreadable strip. */
-    const perRow = Math.min(PER_MODEL, 5);
-    const rows = Math.ceil(PER_MODEL / perRow);
-    let cursor = 0;
-
+    const positions = new Float32Array(markers.length * 3);
+    const sizes = new Float32Array(markers.length);
+    const leads = new Float32Array(markers.length);
+    const cells = new Float32Array(markers.length);
     markers.forEach((marker, markerIndex) => {
       const slot = slots[markerIndex] ?? [0, 0, 0];
       const authoredScale = hullVisualScale(marker.hull, scale);
-      const pipSize = authoredScale * 0.085;
-      const gap = pipSize * 1.6;
-      const width = gap * (perRow - 1);
-      for (let i = 0; i < PER_MODEL; i += 1) {
-        positions.set(
-          [
-            slot[0] + (i % perRow) * gap - width / 2,
-            // Top row first, so a partly-filled marker fills left-to-right and
-            // downward — the direction a tally is read.
-            slot[1] + authoredScale * 0.6 +
-              ((rows - 1) / 2 - Math.floor(i / perRow)) * gap,
-            slot[2],
-          ],
-          cursor * 3,
-        );
-        const colour = i < marker.filled ? lit : empty;
-        colours.set([colour.r, colour.g, colour.b], cursor * 3);
-        sizes[cursor] = pipSize;
-        leads[cursor] = authoredScale * MARK_LEAD;
-        cursor += 1;
-      }
+      positions.set([slot[0], slot[1] + authoredScale * 0.62, slot[2]], markerIndex * 3);
+      sizes[markerIndex] = authoredScale * 0.3;
+      leads[markerIndex] = authoredScale * MARK_LEAD;
+      cells[markerIndex] = Math.min(TALLY_FIGURES, Math.max(1, marker.filled)) - 1;
     });
-
     const buffer = new THREE.BufferGeometry();
     buffer.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-    buffer.setAttribute('color', new THREE.BufferAttribute(colours, 3));
     buffer.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1));
     buffer.setAttribute('aLead', new THREE.BufferAttribute(leads, 1));
+    buffer.setAttribute('aCell', new THREE.BufferAttribute(cells, 1));
     return buffer;
-  }, [markers, slots, scale, focused]);
+  }, [markers, slots, scale]);
 
   const material = useMemo(
     () =>
       new THREE.ShaderMaterial({
         uniforms: {
+          uMap: { value: null as THREE.Texture | null },
           uProjectionScale: { value: 700 },
           uPixelRatio: { value: 1 },
+          uFocus: { value: 0 },
         },
-        vertexColors: true,
         transparent: true,
         depthWrite: false,
         vertexShader: `
           attribute float aSize;
           attribute float aLead;
-          varying vec3 vColour;
+          attribute float aCell;
+          varying float vCell;
+          varying float vFade;
           uniform float uProjectionScale;
           uniform float uPixelRatio;
           void main() {
-            vColour = color;
+            vCell = aCell;
             vec4 mv = modelViewMatrix * vec4(position, 1.0);
             float projected = aSize * uProjectionScale / max(0.01, -mv.z);
-            gl_PointSize = clamp(projected, 1.0, 7.0 * uPixelRatio);
+            // Too small to read: fade out rather than leave a speck; never larger than a calm plate.
+            vFade = smoothstep(7.0 * uPixelRatio, 11.0 * uPixelRatio, projected);
+            gl_PointSize = min(projected, 22.0 * uPixelRatio);
             gl_Position = projectionMatrix * mv;
             ${MARK_LEAD_DEPTH}
           }
         `,
         fragmentShader: `
-          varying vec3 vColour;
+          uniform sampler2D uMap;
+          uniform float uFocus;
+          varying float vCell;
+          varying float vFade;
           void main() {
-            float edge = max(abs(gl_PointCoord.x - 0.5), abs(gl_PointCoord.y - 0.5)) * 2.0;
-            float alpha = 1.0 - smoothstep(0.72, 1.0, edge);
-            gl_FragColor = vec4(vColour, alpha);
+            vec2 uv = vec2((vCell + gl_PointCoord.x) / ${TALLY_FIGURES.toFixed(1)}, 1.0 - gl_PointCoord.y);
+            vec4 tally = texture2D(uMap, uv);
+            gl_FragColor = vec4(tally.rgb * mix(0.9, 1.0, uFocus), tally.a * vFade);
           }
         `,
       }),
@@ -1465,9 +1489,10 @@ function FormationPips({
   useFrame(({ camera, size: viewport, gl }) => {
     const perspective = camera as THREE.PerspectiveCamera;
     const fov = THREE.MathUtils.degToRad(perspective.fov || 45);
-    material.uniforms.uProjectionScale!.value =
-      (viewport.height * gl.getPixelRatio()) / (2 * Math.tan(fov / 2));
+    material.uniforms.uMap!.value = tallyTexture();
+    material.uniforms.uProjectionScale!.value = (viewport.height * gl.getPixelRatio()) / (2 * Math.tan(fov / 2));
     material.uniforms.uPixelRatio!.value = gl.getPixelRatio();
+    material.uniforms.uFocus!.value = focused ? 1 : 0;
   });
 
   useEffect(() => () => { geometry.dispose(); }, [geometry]);

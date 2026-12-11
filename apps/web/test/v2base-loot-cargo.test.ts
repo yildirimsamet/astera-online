@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import {
-  CHUNK_FROM_H, CHUNK_LOOK, CHUNK_POOL, Cargo, FLASH_S, FLIGHT_S, GHOSTS, POP_S, STAGGER_S, burstStarts, chunkAt, chunkCount, chunkGeometry, ringFlash,
+  CHUNK_FROM_H, CHUNK_LOOK, CHUNK_POOL, CHUNK_TILES, Cargo, FLASH_S, FLIGHT_S, GHOSTS, LOB, POP_S, STAGGER_S, TRAIL_IN_S, TRAIL_MAX, TRAIL_MIN, burstStarts, chunkAt, chunkCount, chunkGeometry, landingSpark, ringFlash, trailAlpha, trailOf,
 } from '../src/v2base/lootCargo.js';
 import { HATCH_H, ROCKET_H, lootGrowth } from '../src/v2base/rocket.js';
 
@@ -10,18 +10,20 @@ const hatch = { x: 20, h: 2.6, z: 18 };
 const from = { x: 6, z: 9 };
 
 describe('how many chunks a hit sends', () => {
-  it('is one per power of ten of the amount, at least one and at most six', () => {
-    expect(chunkCount(1)).toBe(1);
-    expect(chunkCount(9)).toBe(1);
-    expect(chunkCount(10)).toBe(2);
-    expect(chunkCount(50)).toBe(2);
-    expect(chunkCount(500)).toBe(3);
-    expect(chunkCount(5000)).toBe(4);
-    expect(chunkCount(1_000_000)).toBe(6);
-    expect(chunkCount(1e12)).toBe(6);
+  it('is one more than the powers of ten of the amount, at least two and at most eight (owner 2026-12-07: bigger, and more of them)', () => {
+    expect(chunkCount(1)).toBe(2);
+    expect(chunkCount(9)).toBe(2);
+    expect(chunkCount(10)).toBe(3);
+    expect(chunkCount(500)).toBe(4);
+    expect(chunkCount(5000)).toBe(5);
+    expect(chunkCount(1_000_000)).toBe(8);
+    expect(chunkCount(1e12)).toBe(8);
   });
-  it('sends one for an amount that is nothing, negative or not a number', () => {
-    for (const amount of [0, -5, Number.NaN]) expect(chunkCount(amount)).toBe(1);
+  it('sends two for an amount that is nothing, negative or not a number', () => {
+    for (const amount of [0, -5, Number.NaN]) expect(chunkCount(amount)).toBe(2);
+  });
+  it('is 1.4 tiles across at full size, where a Hunter is 1.8: a phone at the battle zoom can see it', () => {
+    expect(CHUNK_TILES).toBe(1.4);
   });
 });
 
@@ -122,9 +124,10 @@ describe('a chunk on its way', () => {
     expect(at(POP_S, 1).x).not.toBe(at(POP_S, 2).x);
   });
 
-  it('is caught by the beam and pulled to the hatch: monotonic, and there at 1.02 s', () => {
+  it('is lobbed to the hatch and pulled to the hatch: monotonic, and there at 1.02 s', () => {
     expect(FLIGHT_S).toBeCloseTo(1.02, 9);
-    const dist = (t: number) => { const a = at(t); return Math.hypot(a.x - hatch.x, a.h - hatch.h, a.z - hatch.z); };
+    // Along the ground: the lob lifts it over the straight way, so only the ground distance falls all the way.
+    const dist = (t: number) => { const a = at(t); return Math.hypot(a.x - hatch.x, a.z - hatch.z); };
     let last = dist(POP_S);
     for (let t = POP_S + 0.02; t < FLIGHT_S; t += 0.02) { const d = dist(t); expect(d).toBeLessThan(last); last = d; }
     expect(at(FLIGHT_S)).toMatchObject({ x: hatch.x, h: hatch.h, z: hatch.z, scale: 0.5 });
@@ -164,10 +167,10 @@ describe('a burst, its tail and the hatch ring', () => {
     expect(CHUNK_POOL).toBe(48);
   });
 
-  it('flashes the ring in the ore colour for 0.12 s after a landing, then back', () => {
-    expect(FLASH_S).toBe(0.12);
+  it('flashes the ring in the ore colour for 0.25 s after a landing, then back', () => {
+    expect(FLASH_S).toBe(0.25);
     expect(ringFlash(0)).toBe(1);
-    expect(ringFlash(0.06)).toBeCloseTo(0.5, 9);
+    expect(ringFlash(0.125)).toBeCloseTo(0.5, 9);
     expect(ringFlash(FLASH_S)).toBe(0);
     expect(ringFlash(1)).toBe(0);
     expect(ringFlash(-0.5)).toBe(0);
@@ -195,11 +198,12 @@ describe('the cargo in the air', () => {
 
   it('sends as many chunks as the amount deserves, each leaving 0.06 s after the one before', () => {
     const cargo = new Cargo();
-    expect(send(cargo, 'ALLOY', 500, 10)).toBe(3);
+    expect(send(cargo, 'ALLOY', 500, 10)).toBe(4);
     expect(cargo.step(9.99).posed).toHaveLength(0);
     expect(cargo.step(10).posed).toHaveLength(1);
     expect(cargo.step(10.07).posed).toHaveLength(2);
     expect(cargo.step(10.13).posed).toHaveLength(3);
+    expect(cargo.step(10.19).posed).toHaveLength(4);
   });
 
   it('puts each chunk at its own place on its own way: the seeds differ', () => {
@@ -213,7 +217,8 @@ describe('the cargo in the air', () => {
     const cargo = new Cargo();
     send(cargo, 'CRYSTAL', 5, 0);
     expect(cargo.step(FLIGHT_S - 0.01).landed).toEqual([]);
-    expect(cargo.step(FLIGHT_S).landed).toEqual(['CRYSTAL']);
+    expect(cargo.step(FLIGHT_S).landed.map((l) => l.kind)).toEqual(['CRYSTAL']);
+    expect(cargo.step(FLIGHT_S + STAGGER_S).landed.map((l) => l.kind)).toEqual(['CRYSTAL']);
     expect(cargo.step(FLIGHT_S + 0.1).landed).toEqual([]);
     expect(cargo.step(FLIGHT_S + 0.1).posed).toHaveLength(0);
     expect(cargo.count()).toBe(0);
@@ -222,15 +227,15 @@ describe('the cargo in the air', () => {
   it('says a landing even when the frame that carries it jumps well past the end', () => {
     const cargo = new Cargo();
     send(cargo, 'DEUTERIUM', 5, 0);
-    expect(cargo.step(30).landed).toEqual(['DEUTERIUM']);
+    expect(cargo.step(30).landed.map((l) => l.kind)).toEqual(['DEUTERIUM', 'DEUTERIUM']);
   });
 
   it('holds 48 of each kind in the air and no more', () => {
     const cargo = new Cargo();
     for (let i = 0; i < 20; i++) send(cargo, 'ALLOY', 1_000_000, 0);
     expect(cargo.count('ALLOY')).toBe(CHUNK_POOL);
-    expect(send(cargo, 'CRYSTAL', 5, 0)).toBe(1);
-    expect(cargo.count('CRYSTAL')).toBe(1);
+    expect(send(cargo, 'CRYSTAL', 5, 0)).toBe(2);
+    expect(cargo.count('CRYSTAL')).toBe(2);
   });
 
   it('forgets everything on a reset', () => {
@@ -238,5 +243,89 @@ describe('the cargo in the air', () => {
     send(cargo, 'ALLOY', 500, 0);
     cargo.clear();
     expect(cargo.count()).toBe(0);
+  });
+});
+
+describe('the chunk lobs and trails (owner 2026-12-07: no bars across the base, the chunks tell the pull)', () => {
+  const at = (t: number) => chunkAt(t, from, hatch, 3);
+  it('flies a slight arc: above the straight way in the middle of the pull, on it at both ends', () => {
+    expect(LOB).toBeGreaterThan(0);
+    expect(LOB).toBeLessThanOrEqual(1.6);
+    const a = at(POP_S), b = at(FLIGHT_S);
+    expect(b.h).toBe(hatch.h);
+    const u = 0.5, t = POP_S + u * (FLIGHT_S - POP_S);
+    const straight = a.h + (hatch.h - a.h) * (u * u * u);
+    expect(at(t).h).toBeGreaterThan(straight + 0.3);
+  });
+  it('has no trail while it bursts, shows one as the pull begins, and none at the landing', () => {
+    expect(trailAlpha(0)).toBe(0);
+    expect(trailAlpha(POP_S)).toBe(0);
+    expect(trailAlpha(POP_S + TRAIL_IN_S)).toBe(1);
+    expect(trailAlpha(FLIGHT_S)).toBe(0);
+    expect(trailAlpha(FLIGHT_S + 1)).toBe(0);
+  });
+  it('fades as the chunk comes in: never up again, within 0..1', () => {
+    let last = 1;
+    for (let t = POP_S + TRAIL_IN_S; t <= FLIGHT_S; t += 0.01) { const a = trailAlpha(t); expect(a).toBeLessThanOrEqual(last + 1e-12); expect(a).toBeGreaterThanOrEqual(0); last = a; }
+  });
+  it('is a short tapered streak behind the chunk, 1.0 to 1.4 tiles, never a line to the hatch', () => {
+    expect([TRAIL_MIN, TRAIL_MAX]).toEqual([1, 1.4]);
+    const way = Math.hypot(hatch.x - from.x, hatch.z - from.z);
+    for (let t = POP_S + 0.02; t < FLIGHT_S; t += 0.03) {
+      const tr = trailOf(t, from, hatch, 3);
+      const head = at(t);
+      expect(tr.head).toEqual({ x: head.x, h: head.h, z: head.z });
+      const len = Math.hypot(tr.head.x - tr.tail.x, tr.head.h - tr.tail.h, tr.head.z - tr.tail.z);
+      expect(len).toBeGreaterThanOrEqual(TRAIL_MIN - 1e-9);
+      expect(len).toBeLessThanOrEqual(TRAIL_MAX + 1e-9);
+      expect(len).toBeLessThan(way / 4);
+    }
+  });
+  it('lies behind the chunk: the tail is farther from the hatch than the head', () => {
+    for (let t = POP_S + 0.05; t < FLIGHT_S - 0.02; t += 0.05) {
+      const tr = trailOf(t, from, hatch, 3);
+      const d = (p: { x: number; h: number; z: number }) => Math.hypot(p.x - hatch.x, p.z - hatch.z);
+      expect(d(tr.tail)).toBeGreaterThan(d(tr.head));
+    }
+  });
+  it('rides on every chunk in the pull, with the same alpha', () => {
+    const cargo = new Cargo();
+    cargo.send('ALLOY', from, hatch, 500, 0);
+    const posed = cargo.step(0.6).posed;
+    expect(posed.length).toBeGreaterThan(0);
+    for (const p of posed) expect(p.trail.alpha).toBeCloseTo(trailAlpha(p.t), 12);
+  });
+});
+
+describe('the landing spark', () => {
+  const landing = { kind: 'ALLOY', amount: 100, hatch } as const;
+  it('is one small spark on the hatch, in the ore colour: nothing that spans from the hatch to the building', () => {
+    const grid = 42;
+    const motes = landingSpark(landing, grid / 2);
+    expect(motes).toHaveLength(1);
+    for (const m of motes) {
+      expect(m.art).toBe('SPARK');
+      expect(m.from).toEqual(m.to);
+      expect(m.reach).not.toBe('BEAM');
+      expect(m.color).toBe(CHUNK_LOOK.vein.ALLOY);
+      expect(m.from).toEqual([hatch.x + grid / 2, hatch.z + grid / 2, hatch.h]);
+      expect(m.life).toBeLessThanOrEqual(0.3);
+    }
+  });
+});
+
+describe('what a landing carries', () => {
+  it('is the hit split evenly among its chunks, with where the hatch is', () => {
+    const cargo = new Cargo();
+    cargo.send('ALLOY', from, hatch, 1200, 0);
+    const n = chunkCount(1200);
+    const landed = cargo.step(30).landed;
+    expect(landed).toHaveLength(n);
+    for (const l of landed) { expect(l.amount).toBeCloseTo(1200 / n, 9); expect(l.hatch).toEqual(hatch); }
+  });
+  it('is nothing for a hit of nothing', () => {
+    const cargo = new Cargo();
+    cargo.send('ALLOY', from, hatch, Number.NaN, 0);
+    for (const l of cargo.step(30).landed) expect(l.amount).toBe(0);
   });
 });

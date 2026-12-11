@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BASE_RULESET_VERSION, missionFuel, probeSpeed, travelExact } from '@astera/rules';
 import { applyWideHold, capTaken, cargoHold, lootTaken, speedUpGems, type ArmyShip, type BaseDoc } from '@astera/rules/base2d';
-import { battleResult, runBattle, sampleKm5Base, sampleKm5Garrisons } from '@astera/rules/siege2d';
+import { battleResult, fleetAfterBattle, runBattle, sampleKm5Base, sampleKm5Garrisons } from '@astera/rules/siege2d';
 import { missions, planets, v2GemLedger, v2Raids } from '../src/db/schema.js';
 import { baseViewSchema, battleViewSchema, replaySchema } from '../../web/src/api/v2Schemas.js';
 import { testDb } from './helpers.js';
@@ -33,7 +33,7 @@ const ARMY: ArmyShip[] = [
   ...Array.from({ length: 3 }, () => ({ ship: 'BOMBER' as const, level: 2, hpLost: 0 })),
 ];
 
-describe('v2 specialisation tech & finish research over the API', () => {
+describe('v2 research tree & finish research over the API', () => {
   let t: Awaited<ReturnType<typeof v2App>>;
   type Commander = Awaited<ReturnType<Awaited<ReturnType<typeof v2App>>['commander']>>;
   let atk: Commander;
@@ -48,7 +48,7 @@ describe('v2 specialisation tech & finish research over the API', () => {
   });
   afterEach(async () => { await t.close(); });
 
-  it('starts tech research, finishes it by time or with gems (recording FINISH_RESEARCH in the gem ledger)', async () => {
+  it('starts a tree level, finishes it by time or with gems (recording FINISH_RESEARCH in the gem ledger)', async () => {
     await t.setHome(atk, {
       resources: { ALLOY: 200_000, CRYSTAL: 200_000 },
       doc: (doc) => ({
@@ -63,22 +63,23 @@ describe('v2 specialisation tech & finish research over the API', () => {
       }),
     });
 
-    // Step 2 locked before step 1
-    expect((await atk.call('POST', '/api/v2/lab/tech', { tech: 'DEEP_VAULTS' })).json()).toMatchObject({ error: 'STEP_LOCKED' });
+    // A branch node is locked until the trunk holds 4 levels; a bad node id is refused at the boundary
+    expect((await atk.call('POST', '/api/v2/lab/node', { node: 'THRUSTERS' })).json()).toMatchObject({ error: 'BRANCH_LOCKED' });
+    expect((await atk.call('POST', '/api/v2/lab/node', { node: 'RICH_HEARTHS' })).statusCode).toBe(400);
 
-    // Start step 1
-    const startedRes = await atk.call('POST', '/api/v2/lab/tech', { tech: 'RICH_HEARTHS' });
+    // Start level 1
+    const startedRes = await atk.call('POST', '/api/v2/lab/node', { node: 'ORE_YIELD' });
     expect(startedRes.statusCode, startedRes.body).toBe(200);
     const started = baseViewSchema.parse(startedRes.json());
-    expect(started.doc.researching).toMatchObject({ tech: 'RICH_HEARTHS' });
+    expect(started.doc.researching).toMatchObject({ node: 'ORE_YIELD', toLevel: 1 });
 
-    // Finish step 1 with gems
+    // Finish level 1 with gems
     const expectedPrice = speedUpGems(2 * 3600);
     const finishedRes = await atk.call('POST', '/api/v2/lab/finish');
     expect(finishedRes.statusCode, finishedRes.body).toBe(200);
     const finished = baseViewSchema.parse(finishedRes.json());
     expect(finished.doc.researching).toBeNull();
-    expect(finished.doc.techs).toContain('RICH_HEARTHS');
+    expect(finished.doc.tree).toEqual({ ORE_YIELD: 1 });
     expect(finished.doc.econ.gems).toBe(1_000 - expectedPrice);
 
     const ledger = await t.db.select().from(v2GemLedger).where(eq(v2GemLedger.accountId, atk.id));
@@ -87,23 +88,23 @@ describe('v2 specialisation tech & finish research over the API', () => {
     // Refusal when nothing is researching
     expect((await atk.call('POST', '/api/v2/lab/finish')).json()).toMatchObject({ error: 'NOT_RESEARCHING' });
 
-    // Start step 2 and let time finish it
-    const step2 = await atk.call('POST', '/api/v2/lab/tech', { tech: 'DEEP_VAULTS' });
+    // Start level 2 and let time finish it
+    const step2 = await atk.call('POST', '/api/v2/lab/node', { node: 'ORE_YIELD' });
     expect(step2.statusCode, step2.body).toBe(200);
-    t.later(8 * 60 * MIN);
+    t.later(6 * 60 * MIN);
     await t.tick();
     const after = baseViewSchema.parse((await atk.call('GET', '/api/v2/base')).json());
-    expect(after.doc.techs).toEqual(['RICH_HEARTHS', 'DEEP_VAULTS']);
+    expect(after.doc.tree).toEqual({ ORE_YIELD: 2 });
     expect(after.doc.researching).toBeNull();
   });
 
-  it('battle snapshot carries defender boosts to battle view, replay and server resolution; WIDE_HOLD pays +10 % loot on top', async () => {
+  it('battle snapshot carries the base and fleet boosts to battle view, replay and server resolution; WIDE_HOLD pays loot on top', async () => {
     await t.setHome(def, {
-      doc: (doc) => ({ ...km5Doc(doc), techs: ['ARMOURED_GUNS', 'HARD_WALLS', 'SWIFT_TAKEOFF'] }),
+      doc: (doc) => ({ ...km5Doc(doc), tree: { HARD_BUILDINGS: 2, BARRIER_POWER: 1, TURRET_FIRE: 1, FORTRESS_SHIELD: 1 } }),
       resources: { ALLOY: 150_000, CRYSTAL: 150_000 },
     });
     await t.setHome(atk, {
-      doc: (doc) => ({ ...doc, research: { SHIELD: 2, SNIPER: 2, BOMBER: 2 }, techs: ['TUNED_ENGINES', 'FUEL_RECOVERY', 'WIDE_HOLD'] }),
+      doc: (doc) => ({ ...doc, research: { SHIELD: 2, SNIPER: 2, BOMBER: 2 }, tree: { THRUSTERS: 1, FUEL_CYCLE: 1, WIDE_HOLD: 2, FIELD_REPAIR: 3, SHIP_GUNS: 1, HULL_PLATE: 2 } }),
       army: ARMY,
       resources: { DEUTERIUM: 200 },
     });
@@ -116,7 +117,7 @@ describe('v2 specialisation tech & finish research over the API', () => {
     const launched = await atk.call('POST', '/api/fleet/launch', { targetPlanetId: defPlanet, fleet: { SHIELD: 4, SNIPER: 8, BOMBER: 3 } });
     expect(launched.statusCode, launched.body).toBe(200);
     const [outMission] = await t.db.select().from(missions).where(eq(missions.originPlanetId, atkPlanet));
-    expect(outMission?.fuelPaid).toBe(Math.ceil((plainFuel * 80) / 100));
+    expect(outMission?.fuelPaid).toBe(Math.ceil((plainFuel * 92) / 100));
 
     t.clock.set(new Date(launched.json<{ arriveAt: string }>().arriveAt));
     await t.tick();
@@ -126,18 +127,18 @@ describe('v2 specialisation tech & finish research over the API', () => {
     const commitRes = await atk.call('POST', `/api/v2/raids/${raidId}/commit`, { plan: await t.plan(raidId) });
     expect(commitRes.statusCode, commitRes.body).toBe(200);
     const battle = battleViewSchema.parse(commitRes.json());
-    expect(battle.base.boosts).toEqual({ gunHp: 1.1, wallHp: 1.15, takeoffTicks: 21 });
+    expect(battle.base.boosts).toEqual({ buildingHp: 7, wallHp: 8, turretDmg: 4, shieldPct: 20, shipDmg: 4, shipHp: 7 });
 
     const beforeDef = await t.view(def);
     t.later(10 * SEC);
     const doneRes = await atk.call('POST', `/api/v2/raids/${raidId}/finish`, { commands: [{ tick: 90, ships: [0], building: 'cc' }] });
     expect(doneRes.statusCode, doneRes.body).toBe(200);
-    const done = doneRes.json<{ result: { loot: { ALLOY: number; CRYSTAL: number; DEUTERIUM: number } } }>();
+    const done = doneRes.json<{ result: { survivors: unknown; loot: { ALLOY: number; CRYSTAL: number; DEUTERIUM: number } } }>();
 
     const [raid] = await t.db.select().from(v2Raids).where(eq(v2Raids.id, raidId));
-    expect(raid?.snapshot?.boosts).toEqual({ gunHp: 1.1, wallHp: 1.15, takeoffTicks: 21 });
+    expect(raid?.snapshot?.boosts).toEqual({ buildingHp: 7, wallHp: 8, turretDmg: 4, shieldPct: 20, shipDmg: 4, shipHp: 7 });
     const replay = replaySchema.parse((await atk.call('GET', `/api/v2/raids/${raidId}/replay`)).json());
-    expect(replay.boosts).toEqual({ gunHp: 1.1, wallHp: 1.15, takeoffTicks: 21 });
+    expect(replay.boosts).toEqual({ buildingHp: 7, wallHp: 8, turretDmg: 4, shieldPct: 20, shipDmg: 4, shipHp: 7 });
 
     // Re-run with boosts to verify exact loot & WIDE_HOLD bonus
     const b = runBattle({ layout: raid!.snapshot!.layout, seed: raid!.seed, fleet: raid!.fleet, held: raid!.snapshot!.garrisons,
@@ -145,8 +146,13 @@ describe('v2 specialisation tech & finish research over the API', () => {
     const taken = lootTaken(raid!.snapshot!.loot, battleResult(b).destroyed);
     // What the rocket holds comes home (owner 2026-12-04, L10), +10 % on top for WIDE_HOLD.
     const pad = Math.max(0, ...(await t.view(atk)).doc.econ.buildings.filter((x) => x.type === 'LAUNCH_PAD').map((x) => x.level));
-    const expectedPayout = applyWideHold(capTaken(taken, cargoHold(pad)).total, ['WIDE_HOLD']);
+    const expectedPayout = applyWideHold(capTaken(taken, cargoHold(pad)).total, { WIDE_HOLD: 2 });
     expect(done.result.loot).toEqual(expectedPayout);
+    // FIELD_REPAIR 3: 35 % of the ships the battle lost limp home.
+    const fought = battleResult(b);
+    expect(fought.ships.some((o) => !o.alive)).toBe(true);
+    expect(done.result).toMatchObject({ survivors: fleetAfterBattle(raid!.fleet, fought, 35) });
+    expect(fleetAfterBattle(raid!.fleet, fought, 35).length).toBeGreaterThan(fleetAfterBattle(raid!.fleet, fought).length);
 
     // Defender loses only `taken`, not the WIDE_HOLD bonus
     const afterDef = await t.view(def);
@@ -155,7 +161,7 @@ describe('v2 specialisation tech & finish research over the API', () => {
     expect(ret?.loot).toEqual({ alloy: expectedPayout.ALLOY, crystal: expectedPayout.CRYSTAL, deuterium: expectedPayout.DEUTERIUM });
   });
 
-  it('FOG blurs probe reports, KEEN_EYE pierces FOG and reports traps & gates, and FAST_PROBE flies 50 % faster', async () => {
+  it('FAST_PROBE flies faster by its level; the report is never blurred and counts no traps', async () => {
     const defPlanet = (await t.row(def)).planetId;
     await t.db.update(planets).set({ x: 0, y: 0, z: 0 }).where(eq(planets.id, (await t.row(atk)).planetId));
     await t.db.update(planets).set({ x: 2_000, y: 0, z: 0 }).where(eq(planets.id, defPlanet));
@@ -165,46 +171,32 @@ describe('v2 specialisation tech & finish research over the API', () => {
       resources: { ALLOY: 40_000, CRYSTAL: 30_000 },
       doc: (doc) => ({
         ...doc,
-        techs: ['FOG'],
-        gates: ['w1'],
-        econ: {
-          ...doc.econ,
-          buildings: [...doc.econ.buildings,
-            { id: 't1', type: 'PLASMA_MINE', level: 1 },
-            { id: 'w1', type: 'ENERGY_WALL', level: 1 }],
-        },
+        econ: { ...doc.econ, buildings: [...doc.econ.buildings, { id: 't1', type: 'PLASMA_MINE', level: 1 }, { id: 'w1', type: 'ENERGY_WALL', level: 1 }] },
         placed: { ...doc.placed, t1: { x: 30, y: 12 }, w1: { x: 30, y: 14 } },
       }),
     });
 
-    // Probe without KEEN_EYE -> blurred
     const first = await atk.call('POST', '/api/intel/probe', { targetPlanetId: defPlanet });
     expect(first.statusCode, first.body).toBe(200);
     const plainFlight = first.json<{ flightMinutes: number; arriveAt: string }>();
     expect(plainFlight.flightMinutes).toBeCloseTo(travelExact(2_000, probeSpeed(BASE_RULESET_VERSION)), 5);
     t.clock.set(new Date(Date.parse(plainFlight.arriveAt) + SEC));
     await t.tick();
+    // The trip home flies at the base season's probe pace too.
+    const [homeLeg] = await t.db.select().from(missions)
+      .where(and(eq(missions.originPlanetId, defPlanet), eq(missions.kind, 'probe')));
+    expect(homeLeg, 'the probe turned home').toBeDefined();
+    expect((homeLeg!.arriveAt.getTime() - homeLeg!.departAt.getTime()) / MIN).toBeCloseTo(travelExact(2_000, probeSpeed(BASE_RULESET_VERSION)), 3);
     t.later(60 * MIN);
     await t.tick();
-    const blurredReport = (await atk.call('GET', '/api/intel')).json<{ probeReports: { base?: { blurred?: boolean; fleet: Record<string, number>; traps?: number } }[] }>().probeReports[0]?.base;
-    expect(blurredReport?.blurred).toBe(true);
-    expect(blurredReport?.fleet).toEqual({ SWARM: 10 });
-    expect(blurredReport?.traps).toBeUndefined();
+    const report = (await atk.call('GET', '/api/intel')).json<{ probeReports: { base?: { blurred?: boolean; fleet: Record<string, number>; traps?: number } }[] }>().probeReports[0]?.base;
+    expect(report?.blurred).toBeUndefined();
+    expect(report?.fleet).toEqual({ SWARM: 12 });
+    expect(report?.traps).toBeUndefined();
 
-    // Now give attacker FAST_PROBE + KEEN_EYE -> 50 % faster, unblurred, with traps & gates
-    await t.setHome(atk, { doc: (doc) => ({ ...doc, techs: ['FAST_PROBE', 'KEEN_EYE'] }), resources: { ALLOY: 5_000, CRYSTAL: 5_000 } });
+    await t.setHome(atk, { doc: (doc) => ({ ...doc, tree: { FAST_PROBE: 3 } }), resources: { ALLOY: 5_000, CRYSTAL: 5_000 } });
     const second = await atk.call('POST', '/api/intel/probe', { targetPlanetId: defPlanet });
     expect(second.statusCode, second.body).toBe(200);
-    const fastFlight = second.json<{ flightMinutes: number; arriveAt: string }>();
-    expect(fastFlight.flightMinutes).toBeCloseTo(travelExact(2_000, probeSpeed(BASE_RULESET_VERSION) * 1.5), 5);
-    t.clock.set(new Date(Date.parse(fastFlight.arriveAt) + SEC));
-    await t.tick();
-    t.later(60 * MIN);
-    await t.tick();
-    const keenReport = (await atk.call('GET', '/api/intel')).json<{ probeReports: { base?: { blurred?: boolean; fleet: Record<string, number>; traps?: number; gates?: number } }[] }>().probeReports[0]?.base;
-    expect(keenReport?.blurred).toBeUndefined();
-    expect(keenReport?.fleet).toEqual({ SWARM: 12 });
-    expect(keenReport?.traps).toBe(1);
-    expect(keenReport?.gates).toBe(1);
+    expect(second.json<{ flightMinutes: number }>().flightMinutes).toBeCloseTo(travelExact(2_000, probeSpeed(BASE_RULESET_VERSION) * 1.35), 5);
   });
 });

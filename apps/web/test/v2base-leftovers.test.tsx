@@ -13,7 +13,7 @@ import { planetView } from './fixtures.js';
 
 const game: BaseGame = {
   raids: [], attack: vi.fn(), abort: vi.fn(), aborting: null, watch: vi.fn(),
-  openBase: vi.fn(), toGalaxy: vi.fn(), onBase: false, openStore: vi.fn(), handsOn: false, ordersFor: null, openOrders: vi.fn(), closeOrders: vi.fn(),
+  openBase: vi.fn(), toGalaxy: vi.fn(), onBase: false, openStore: vi.fn(), openShop: vi.fn(), handsOn: false, ordersFor: null, openOrders: vi.fn(), closeOrders: vi.fn(),
 };
 
 const setup = () => {

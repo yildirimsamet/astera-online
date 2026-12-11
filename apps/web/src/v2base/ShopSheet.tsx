@@ -16,16 +16,18 @@ import { SHOP_TABS, shopEntries, type ShopTab } from './shopModel.js';
  */
 const TABS = Object.keys(SHOP_TABS).filter((k): k is ShopTab => k in SHOP_TABS);
 
-export function ShopSheet({ doc, held, onChoose, onClose }: {
+export function ShopSheet({ doc, held, tab: shelf = 'RESOURCES', onChoose, onClose }: {
   doc: BaseDoc;
   held: { alloy: number; crystal: number; deuterium: number; gem: number };
+  /** The shelf it opens on. */
+  tab?: ShopTab;
   onChoose: (type: BaseItemType) => void;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
-  const [tab, setTab] = useState<ShopTab>('RESOURCES');
+  const [tab, setTab] = useState<ShopTab>(shelf);
   const [about, setAbout] = useState<BaseItemType | null>(null);
-  if (about) return <InfoSheet type={about} level={1} {...(doc.techs ? { techs: doc.techs } : {})} onClose={() => { setAbout(null); }} />;
+  if (about) return <InfoSheet type={about} level={1} {...(doc.tree ? { tree: doc.tree } : {})} onClose={() => { setAbout(null); }} />;
   return (
     <Sheet kit={{ tone: 'self' }} title={t('base2.shop.title')} detents={['fit']} placement="page" onClose={onClose}>
       <div className="grid gap-3">
@@ -37,7 +39,7 @@ export function ShopSheet({ doc, held, onChoose, onClose }: {
               : e.unlockKm === null ? t('base2.shop.allBuilt') : t('base2.shop.needsKm', { km: e.unlockKm });
             return (
               <ShopTile key={e.type} tile={e.type} art={e.art} name={t(`base2.items.${e.type}`)}
-                count={`${String(e.built)}/${String(e.limit)}`} locked={locked} facts={tileFacts(e.type, t, doc.techs)} info={{ label: t('base2.info.of', { name: t(`base2.items.${e.type}`) }), onPress: () => { setAbout(e.type); } }} onPress={() => { onChoose(e.type); }}
+                count={`${String(e.built)}/${String(e.limit)}`} locked={locked} facts={tileFacts(e.type, t, doc.tree)} info={{ label: t('base2.info.of', { name: t(`base2.items.${e.type}`) }), onPress: () => { setAbout(e.type); } }} onPress={() => { onChoose(e.type); }}
                 cost={<CostLine cost={costOf(e.resource, e.cost)} held={held} {...(e.seconds > 0 ? { time: <span className="gk-num">{countdown(e.seconds * 1000)}</span> } : {})} />} />
             );
           })}

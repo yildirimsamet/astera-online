@@ -1,11 +1,12 @@
 import { CAPSULES, type CapsuleType } from '../base2d/capsules.js';
 import { COC_TROOP_COMBAT } from '../base2d/cocData.generated.js';
 import { SHIPS, shipLevelStats, type ShipArmourClass, type ShipType } from '../base2d/ships.js';
+import { FORTRESS_SHIELD_TICKS, raisedBy, raisedHp } from '../base2d/tech.js';
 import { GUARDIAN_AURA, actDefenses, hurtUnitWithAura } from './defenses.js';
 import type { CapsuleDrop } from './drops.js';
 import { aimAlong, beginTick, closedTiles, defenderField, flowField, homeExit, invalidateFields, nextDefenderStep, nextStep, segmentBarred } from './flow.js';
 import { actTraps } from './traps.js';
-import { SIEGE } from './setup.js';
+import { ALARM_TILES, SCRAMBLE_TILES_PER_SEC, SIEGE } from './setup.js';
 import { claimPlace, dropPlace, ownWay, placed, ringLength, roomOf, spiralDrop, spreadOut, takePlace } from './ways.js';
 import type { SiegeBuilding, SiegeState, SiegeTeam, SiegeUnit } from './types.js';
 
@@ -37,7 +38,6 @@ export function damageVs(shooter: ShipType, target: TargetClass): number {
   return DAMAGE_VS[SHIPS[shooter].armourClass]?.[target] ?? 1;
 }
 /** A Fleet Hangar or Clan Hangar alarms when an attacker is this close (plan §3.1). */
-const RELEASE = 10;
 /** Ticks between ships taking off from an alarmed hangar (1 second at 30 ticks/s). */
 export const TAKEOFF_TICKS = SIEGE.takeoffTicks;
 /** Ships a drop puts on the field: a Swarm is five drones (plan §3.5). */
@@ -88,6 +88,8 @@ export function shipProfile(ship: ShipType, level: number): ShipProfile {
 
 export function deployShip(state: SiegeState, drop: { ship: ShipType; level: number; x: number; y: number; hpLost?: number; team?: SiegeTeam; homeIdx?: number }): void {
   const row = shipLevelStats(drop.ship, drop.level);
+  const raider = (drop.team ?? 'ATTACK') === 'ATTACK';
+  const maxHp = raider ? raisedHp(row.hp, state.boosts.shipHp) : row.hp;
   const c = combatOf(drop.ship);
   const attackTicks = Math.round((c.attackMs * SIEGE.tickRate) / 1000);
   const role = ROLE[drop.ship] ?? {};
@@ -99,8 +101,8 @@ export function deployShip(state: SiegeState, drop: { ship: ShipType; level: num
     const at = dropPlace(spot.x, spot.y, i, bodies);
     state.units.push({
       idx: state.units.length, team: drop.team ?? 'ATTACK', ship: drop.ship, level: drop.level, drop: dropIdx, x: at.x, y: at.y,
-      hp: Math.max(1, row.hp - (drop.hpLost ?? 0)), maxHp: row.hp, alive: true,
-      speed: c.speed / 100, range: c.range / 100, attackTicks, hitDamage: (row.dps * c.attackMs) / 1000, splash: c.splash / 100,
+      hp: Math.max(1, maxHp - (drop.hpLost ?? 0)), maxHp, alive: true,
+      speed: c.speed / 100, range: c.range / 100, attackTicks, hitDamage: raider && row.dps > 0 ? raisedBy((row.dps * c.attackMs) / 1000, state.boosts.shipDmg) : (row.dps * c.attackMs) / 1000, splash: c.splash / 100,
       jumper: c.jumper || role.jumper === true, prefersDefense: c.prefersDefense,
       prefersShips: role.prefersShips === true, escort: role.escort === true,
       wallMult: role.wallMult ?? 1, healer: row.dps < 0, stealth: role.stealth ?? 0, blowEffect: role.blowEffect ?? null,
@@ -150,7 +152,7 @@ function chooseBuilding(state: SiegeState, u: SiegeUnit): number {
 
 function damageBuilding(state: SiegeState, b: SiegeBuilding, amount: number): void {
   if (!b.alive) return;
-  b.hp -= amount;
+  b.hp -= state.boosts.shieldPct !== undefined && state.tick < FORTRESS_SHIELD_TICKS ? (amount * (100 - state.boosts.shieldPct)) / 100 : amount;
   if (b.hp <= 0) { b.hp = 0; b.alive = false; invalidateFields(state); }
 }
 
@@ -514,7 +516,8 @@ function releaseGarrisons(state: SiegeState): void {
     const b = state.buildings[g.buildingIdx]!;
     if (!b.alive) continue;
     if (!g.alarmed) {
-      const near = state.units.some((u) => u.alive && u.team === 'ATTACK' && (u.x - b.cx) * (u.x - b.cx) + (u.y - b.cy) * (u.y - b.cy) <= RELEASE * RELEASE);
+      const alarm = ALARM_TILES + (state.boosts.scrambleSecs ?? 0) * SCRAMBLE_TILES_PER_SEC;
+      const near = state.units.some((u) => u.alive && u.team === 'ATTACK' && (u.x - b.cx) * (u.x - b.cx) + (u.y - b.cy) * (u.y - b.cy) <= alarm * alarm);
       if (!near) continue;
       g.alarmed = true;
       g.nextTick = state.tick;

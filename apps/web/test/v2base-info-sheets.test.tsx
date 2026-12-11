@@ -4,10 +4,14 @@ import { settleDoc, starterBase, type BaseCommand } from '@astera/rules/base2d';
 import { shipProfile } from '@astera/rules/siege2d';
 import i18n from '../src/i18n/index.js';
 import { ArmySheet } from '../src/v2base/ArmySheet.js';
+
+// The stage's live 3D hull needs WebGL; the sheet's words are what these read.
+vi.mock('../src/v2base/ShipFigure.js', () => ({ ShipFigure: () => null }));
 import { armyView } from '../src/v2base/armyModel.js';
 import { cardOf } from '../src/v2base/cardModel.js';
 import { InfoSheet } from '../src/v2base/InfoSheet.js';
 import { UpgradeSheet } from '../src/v2base/UpgradeSheet.js';
+import { treeView } from '../src/v2base/treeModel.js';
 
 /**
  * THE INFO SHEETS IN THE PAINTED LOOK (owner 2026-12-04, D1 approved): the unit big on its stage, the growing figures as
@@ -25,7 +29,7 @@ const labDoc = () => {
 describe('the Lab as a wall of pictures', () => {
   it('a ship tile opens its sheet with the gain on the bar, and the research is one press', () => {
     const onCommand = vi.fn<(cmd: BaseCommand) => void>();
-    render(<ArmySheet view={armyView(labDoc(), T0)} now={T0} tab="LAB" held={HELD} onTab={() => undefined} onCommand={onCommand} onClose={() => undefined} />);
+    render(<ArmySheet view={armyView(labDoc(), T0)} tree={treeView(labDoc(), T0)} onOpenTree={() => undefined} now={T0} tab="LAB" held={HELD} onTab={() => undefined} onCommand={onCommand} onClose={() => undefined} />);
     expect(document.querySelectorAll('.gk-shipcard').length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${i18n.t('base2.ships.SWARM')}`) }));
     const gain = shipProfile('SWARM', 2).hp - shipProfile('SWARM', 1).hp;

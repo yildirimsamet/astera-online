@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import type { BaseItemType, StoredResource, TechId } from '@astera/rules/base2d';
+import type { BaseItemType, StoredResource, TreeLevels } from '@astera/rules/base2d';
 import { CostLine, GameButton, Glyph, LevelBadge, SectionTag, UnitStage } from '../game-ui/index.js';
 import { countdown } from '../lib/time.js';
 import { Sheet } from '../v2/kit/Sheet.js';
@@ -17,21 +17,21 @@ import { buildingView } from './statView.js';
  * rules refuse says why on the press.
  */
 
-export function UpgradeSheet({ type, card, techs, held, gems, onConfirm, onClose }: {
+export function UpgradeSheet({ type, card, tree, held, gems, onConfirm, onClose }: {
   type: BaseItemType;
   card: Card;
-  techs?: readonly TechId[];
+  tree?: TreeLevels;
   held: Record<StoredResource, number>;
   gems: number;
   onConfirm: (pay?: StoredResource) => void;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
-  const info = infoOf(type, card.level, techs);
+  const info = infoOf(type, card.level, tree);
   const next = card.next;
   if (!next) return null;
   // What changes; what no level changes belongs to Information.
-  const view = buildingView(type, card.level, techs, t, { ahead: true });
+  const view = buildingView(type, card.level, tree, t, { ahead: true });
   const gains = view.bars.filter((b) => b.next !== null);
   const refusal = next.refusal === null || next.refusal === 'NOT_ENOUGH' ? null : t(`base2.refuse.${refusalKey(next.refusal)}`, { km: next.km });
   const have = { alloy: held.ALLOY, crystal: held.CRYSTAL, deuterium: held.DEUTERIUM, gem: gems };

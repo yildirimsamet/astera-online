@@ -13,7 +13,8 @@ describe('the works', () => {
   it('are drawn by the top bar, in each store\u2019s own pill (G1-b, 2026-11-14)', () => {
     const bar = read('src/v2/hud/TopBar.tsx');
     expect(bar).toMatch(/data-works-line/);
-    expect(bar).toMatch(/pool:/);
+    // one line per store since owner 2026-12-06: no collectable pool under it
+    expect(bar).not.toMatch(/pool:/);
   });
 
   it('are not on the base any more, whose hero stays out of the Academy', () => {
