@@ -18,12 +18,20 @@ export const modelTurn = (item: Pick<SceneItem, 'kind' | 'yaw'>): number => (ite
 export const modelOf = (type: string): BuildingModel | null => (Object.hasOwn(MODELS, type) ? MODELS[type] ?? null : null);
 
 /**
- * A model framed on an info stage (owner 2026-12-11, T-01: as the ships show): its widest side or its height, whichever is
- * more, made one unit, so a Builder Dock and a Command Center fill the stage alike; its foot on the plinth, a sunk one raised.
+ * A model framed on an info stage (owner 2026-12-11, T-01: as the ships show). It turns, so what it sweeps is its footprint's
+ * diagonal; that or its height, whichever binds first, fills the stage's box, so a Builder Dock and a Command Center fill it
+ * alike and none swings past the stage's foot. Its foot stands on the plinth's face; a sunk one (the asteroid) is raised.
  */
+export const FIGURE_BOX = { sweep: 2.2, height: 1.45, foot: 0 } as const;
+/**
+ * The stage's eye: 12° down and far, which lets the widest sweep stand on the plinth (its foot ~72 % down the stage) with
+ * its near corner still above the stage's foot; worked out from the lens, not tried by eye.
+ */
+export const FIGURE_EYE = { position: [0, 1.36, 3.8] as [number, number, number], target: 0.55, fov: 34 } as const;
+
 export function figureFrame(model: Pick<BuildingModel, 'half' | 'deep' | 'top' | 'below'>): { scale: number; lift: number } {
-  const scale = 1 / Math.max(2 * model.half, 2 * model.deep, model.top);
-  return { scale, lift: model.below * scale - 0.17 };
+  const scale = Math.min(FIGURE_BOX.sweep / (2 * Math.hypot(model.half, model.deep)), FIGURE_BOX.height / model.top);
+  return { scale, lift: model.below * scale + FIGURE_BOX.foot };
 }
 
 /** Buildings, traps and debris (owner 2026-12-11) stand as models; walls keep their own line, a building site its scaffold. */

@@ -4,7 +4,7 @@ import type * as THREE from 'three';
 import { COC_TRAPS, type BaseItemType } from '@astera/rules/base2d';
 import type { SceneItem } from './baseView.js';
 import { BuildingModels } from './BuildingModels.js';
-import { figureFrame, modelOf } from './buildingModels.js';
+import { FIGURE_EYE, figureFrame, modelOf } from './buildingModels.js';
 
 /**
  * THE BUILDING ON ITS STAGE AS ITS 3D MODEL (owner 2026-12-11, T-01: "Modelleri koyalım, aynı gemilerdeki gibi showcase
@@ -13,8 +13,8 @@ import { figureFrame, modelOf } from './buildingModels.js';
  */
 export function BuildingFigure({ type, level }: { type: BaseItemType; level: number }) {
   return (
-    <Canvas className="gk-unitstage__model" camera={{ position: [0, 0.95, 2.1], fov: 34 }} dpr={[1, 2]} gl={{ antialias: true, alpha: true }}
-      onCreated={({ camera }) => { camera.lookAt(0, 0.28, 0); }}>
+    <Canvas className="gk-unitstage__model" camera={{ position: FIGURE_EYE.position, fov: FIGURE_EYE.fov }} dpr={[1, 2]} gl={{ antialias: true, alpha: true }}
+      onCreated={({ camera }) => { camera.lookAt(0, FIGURE_EYE.target, 0); }}>
       <ambientLight intensity={0.9} />
       <directionalLight position={[2, 3, 2.5]} intensity={3} />
       <directionalLight position={[-2.5, 1, -2]} intensity={1.6} color="#7cc8ff" />

@@ -13,7 +13,7 @@ import { cardOf } from '../src/v2base/cardModel.js';
 import { InfoSheet } from '../src/v2base/InfoSheet.js';
 import { UpgradeSheet } from '../src/v2base/UpgradeSheet.js';
 import { treeView } from '../src/v2base/treeModel.js';
-import { figureFrame, modelOf } from '../src/v2base/buildingModels.js';
+import { FIGURE_BOX, figureFrame, modelOf } from '../src/v2base/buildingModels.js';
 
 /**
  * THE INFO SHEETS IN THE PAINTED LOOK (owner 2026-12-04, D1 approved): the unit big on its stage, the growing figures as
@@ -76,6 +76,20 @@ describe('a building’s information and its upgrade', () => {
     expect(document.querySelector('.gk-unitstage [data-figure="ALLOY_REFINERY"]')).not.toBeNull();
   });
 
+  it('the Weapons Workshop says each of its notes once', () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    render(<InfoSheet type="WEAPONS_WORKSHOP" level={4} onClose={() => undefined} />);
+    expect(spy.mock.calls.filter((c) => String(c[0]).includes('same key'))).toEqual([]);
+    spy.mockRestore();
+  });
+
+  /** The base draws walls as their own line, never this lone block (`modelShown`); their stage keeps the picture. */
+  it('a wall keeps its picture on the stage', () => {
+    render(<InfoSheet type="ENERGY_WALL" level={1} onClose={() => undefined} />);
+    expect(document.querySelector('.gk-unitstage [data-figure]')).toBeNull();
+    expect(document.querySelector('.gk-unitstage__art')).not.toBeNull();
+  });
+
   it('every building and trap has a model to stand on its stage', () => {
     const all = [...Object.keys(COC_BUILDINGS), ...Object.keys(ASTERA_BUILDINGS), ...Object.keys(COC_TRAPS)];
     expect(all.filter((type) => modelOf(type) === null)).toEqual([]);
@@ -83,14 +97,22 @@ describe('a building’s information and its upgrade', () => {
 });
 
 describe('a building framed on its stage', () => {
-  it('fits its widest side or its height to one stage, small and tall alike, standing on the plinth', () => {
-    for (const type of ['COMMAND_CENTER', 'BUILDER_DOCK', 'ARC_PYLON', 'ALLOY_REFINERY']) {
+  /** Measured on the stage (2026-12-11): fitted by its widest side, a turning Thorn swept past the stage's foot. */
+  it('fits what it sweeps as it turns (its footprint’s diagonal) and its height inside the stage, filling one of them', () => {
+    for (const type of ['COMMAND_CENTER', 'BUILDER_DOCK', 'ARC_PYLON', 'THORN', 'ENERGY_WALL', 'PLASMA_MINE', 'CRYSTAL_EXTRACTOR']) {
       const m = modelOf(type)!;
-      const f = figureFrame(m);
-      const size = Math.max(2 * m.half, 2 * m.deep, m.top) * f.scale;
-      expect(size, type).toBeCloseTo(1, 5);
-      expect(f.lift, type).toBeCloseTo(m.below * f.scale - 0.17, 5);
+      const { scale } = figureFrame(m);
+      const sweep = 2 * Math.hypot(m.half, m.deep) * scale;
+      const height = m.top * scale;
+      expect(sweep, type).toBeLessThanOrEqual(FIGURE_BOX.sweep + 1e-9);
+      expect(height, type).toBeLessThanOrEqual(FIGURE_BOX.height + 1e-9);
+      expect(Math.max(sweep / FIGURE_BOX.sweep, height / FIGURE_BOX.height), type).toBeCloseTo(1, 9);
     }
+  });
+
+  it('stands on the plinth: an unsunk model’s foot is at one height for every type', () => {
+    const feet = ['COMMAND_CENTER', 'BUILDER_DOCK', 'THORN'].map((type) => figureFrame(modelOf(type)!).lift);
+    expect(new Set(feet).size).toBe(1);
   });
 
   it('a sunk model (the asteroid) rises by how deep it sits', () => {

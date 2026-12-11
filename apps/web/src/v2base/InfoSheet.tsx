@@ -20,12 +20,13 @@ export function InfoSheet({ type, level, tree, warning, onClose }: { type: BaseI
     <Sheet kit={{ tone: 'self', meta: t('base2.card.level', { level }) }} title={name} detents={['fit']} placement="page" onClose={onClose}>
       <div className="grid gap-2">
         {warning !== undefined && <Banner variant="strip" tone="warn" glyph="warn" title={warning} />}
-        <UnitStage art={itemArt(type, level)} label={name} figure={<BuildingFigure type={type} level={level} />}><LevelBadge level={level} /></UnitStage>
+        {/* walls stand in the base as their own line, never as a lone block: their stage keeps the picture */}
+        <UnitStage art={itemArt(type, level)} label={name} {...(type === 'ENERGY_WALL' ? {} : { figure: <BuildingFigure type={type} level={level} /> })}><LevelBadge level={level} /></UnitStage>
         <StatBlock view={buildingView(type, level, tree, t)} />
         {info.notes.length > 0 && (
           <div className="grid gap-1">
-            {info.notes.map((n) => (
-              <p key={n.key} className="gk-sub" {...(n.level !== undefined ? { 'data-soon': '' } : {})}>
+            {info.notes.map((n, i) => (
+              <p key={`${n.key}.${String(i)}`} className="gk-sub" {...(n.level !== undefined ? { 'data-soon': '' } : {})}>
                 {n.level !== undefined && <span className="gk-label">{`${t('base2.info.from', { level: n.level })} · `}</span>}
                 {t(`base2.info.notes.${n.key}`, n.params ?? {})}
               </p>

@@ -1,9 +1,10 @@
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import { GameButton } from '../game-ui/index.js';
 import { BATTLE_CUES, INTERFACE_CUES, playSound, useSoundEffects, type SoundCue } from '../lib/sound.js';
-import { SHIP_TYPES, cargoHold, layoutOf, starterBase, type LootTable } from '@astera/rules/base2d';
+import { SHIP_TYPES, cargoHold, isBaseItemType, layoutOf, starterBase, type LootTable } from '@astera/rules/base2d';
 import { FORMATIONS, sampleKm5Base, sampleKm5Garrisons, sampleShips, type Formation } from '@astera/rules/siege2d';
 import { BaseScene } from './BaseScene.js';
+import { InfoSheet } from './InfoSheet.js';
 import { itemAt, nearestTile, sceneItems } from './baseView.js';
 import { beginBattle, commitPlan, scoutSession, type LiveRaid } from './liveRaid.js';
 import { PadRocket } from './PadRocket.js';
@@ -17,11 +18,13 @@ import './v2base.css';
  * `?v2base=1` (DEV): the 3D base scene on the starter base or a sample KM 5 base (step 4.2);
  * `&practice=1`: the practice raid on the pirate outpost, `&practice=km5` a whole fleet on the sample base: a siege
  * without a raid's waits. On the scene: `&rocket=land|lift` plays the cargo rocket's landing or liftoff on the sample
- * base's pad 3.5 s after load, `&sounds=1` a page of buttons that play every cue (the sound room), `&fleet=arrive` makes 6 parked ships fly in then (the sample has no pad: the command centre's footprint stands in for a hangar).
+ * base's pad 3.5 s after load, `&stage=TYPE&level=N` that thing's information sheet (its 3D stage), `&sounds=1` a page of buttons that play every cue (the sound room), `&fleet=arrive` makes 6 parked ships fly in then (the sample has no pad: the command centre's footprint stands in for a hangar).
  */
 export function V2BaseLab() {
   const practice = new URLSearchParams(window.location.search).get('practice');
   if (new URLSearchParams(window.location.search).get('sounds') === '1') return <SoundRoom />;
+  const stage = new URLSearchParams(window.location.search).get('stage');
+  if (stage !== null && isBaseItemType(stage)) return <InfoSheet type={stage} level={Number(new URLSearchParams(window.location.search).get('level') ?? 1)} onClose={() => undefined} />;
   if (practice === '1') return <PracticeRaidScreen onDone={() => undefined} />;
   if (practice === 'km5') return <PracticeRaidScreen session={km5Raid} start={km5Battle} onDone={() => undefined} />;
   return <SceneLab />;
