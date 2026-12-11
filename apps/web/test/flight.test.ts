@@ -6,6 +6,7 @@ import {
   interceptAsteroid,
   prospectorSpeed,
   surfaceStandoff,
+  MULTI_WORLD,
 } from '@astera/rules';
 import {
   asteroidWorldPosition,
@@ -333,7 +334,7 @@ describe('a drill and its rock, at the instant they meet', () => {
     for (let nowMinutes = 30; nowMinutes < 60 * 30 && found.length < 25; nowMinutes += 17) {
       for (const rock of spec.asteroids) {
         if (!asteroidActive(rock, nowMinutes)) continue;
-        const hit = interceptAsteroid(planet, prospectorSpeed([]), rock, nowMinutes);
+        const hit = interceptAsteroid(planet, prospectorSpeed([], MULTI_WORLD.rulesetVersion), rock, nowMinutes);
         if (!hit) continue;
         found.push({
           rock,
