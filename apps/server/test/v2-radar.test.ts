@@ -1,9 +1,9 @@
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { PROBE_DEFENCE, radarContactRange } from '@astera/rules';
 import type { ArmyShip, BaseDoc } from '@astera/rules/base2d';
-import { planets, probeBatteries } from '../src/db/schema.js';
+import { planets, probeBatteries, scheduledEvents } from '../src/db/schema.js';
 import { testDb } from './helpers.js';
 import { v2App } from './v2helpers.js';
 
@@ -61,6 +61,23 @@ describe('v2 radar station and probe battery', () => {
     expect(await battery()).toMatchObject({ level: 1, charges: PROBE_DEFENCE.levels[0].capacity });
     await t.setHome(def, { doc: withSensors(4, 2) });
     expect(await battery()).toMatchObject({ level: 2, charges: PROBE_DEFENCE.levels[1].capacity });
+  });
+
+  /** Owner 2026-12-11: the battery works in v2. Its shot is a `probe_defence` event, which the v2 worker must take. */
+  it('the Probe Battery shoots at a probe on its approach: a charge is spent and the event resolves', async () => {
+    await t.setHome(atk, { army: ARMY, resources: { ALLOY: 5_000, CRYSTAL: 5_000, DEUTERIUM: 200 } });
+    await t.setHome(def, { doc: withSensors(3, 4) });
+    const full = (await battery())?.charges;
+    expect(full).toBeGreaterThan(0);
+    const sent = await atk.call('POST', '/api/intel/probe', { targetPlanetId: defPlanet });
+    expect(sent.statusCode, sent.body).toBe(200);
+    const shot = (await t.db.select().from(scheduledEvents).where(eq(scheduledEvents.kind, 'probe_defence')))[0];
+    expect(shot, 'the shot is scheduled').toBeDefined();
+    t.clock.set(new Date(shot!.resolveAt.getTime() + 1_000));
+    await t.tick();
+    const [after] = await t.db.select().from(scheduledEvents).where(and(eq(scheduledEvents.id, shot!.id)));
+    expect(after?.status).toBe('done');
+    expect((await battery())?.charges).toBe(full! - 1);
   });
 
   it('a base with a radar is warned of a fleet coming for it', async () => {

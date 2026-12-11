@@ -214,11 +214,13 @@ export async function failedEventCount(db: Db): Promise<number> {
   return row?.n ?? 0;
 }
 
-export async function oldestPendingAge(db: Db, now: Date): Promise<number | null> {
+/** Age of the oldest overdue job. `kinds` = the ones this server's worker claims (v2: `V2_EVENT_KINDS`); others never count. */
+export async function oldestPendingAge(db: Db, now: Date, kinds?: readonly EventRow['kind'][]): Promise<number | null> {
   const [row] = await db
     .select({ resolveAt: scheduledEvents.resolveAt })
     .from(scheduledEvents)
-    .where(and(eq(scheduledEvents.status, 'pending'), lte(scheduledEvents.resolveAt, now)))
+    .where(and(eq(scheduledEvents.status, 'pending'), lte(scheduledEvents.resolveAt, now),
+      kinds ? inArray(scheduledEvents.kind, [...kinds]) : undefined))
     .orderBy(asc(scheduledEvents.resolveAt))
     .limit(1);
   return row ? (now.getTime() - row.resolveAt.getTime()) / 1000 : null;

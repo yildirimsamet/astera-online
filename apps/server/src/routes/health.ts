@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs';
 import { cpus, freemem, totalmem } from 'node:os';
 import type { FastifyInstance } from 'fastify';
 import { failedEventCount, oldestPendingAge } from '../worker/queue.js';
+import { V2_EVENT_KINDS } from '../worker/engineMode.js';
+import type { EngineMode } from '@astera/rules';
 import { failedStarterEventCount, oldestPendingStarterAge } from '../worker/starterQueue.js';
 import { strandedBuildCount, strandedFlightCount } from '../worker/abandon.js';
 import { idleSeatCount } from '../services/reclaim.js';
@@ -63,7 +65,7 @@ function hostCpuCounters(): {
 
 export function registerHealthRoutes(
   app: FastifyInstance,
-  options: { streamRequired: boolean; role: 'api' | 'worker' | 'both' | 'arena'; botCap: number; botFloors?: BotFloors },
+  options: { streamRequired: boolean; role: 'api' | 'worker' | 'both' | 'arena'; botCap: number; botFloors?: BotFloors; engineMode?: EngineMode },
 ): void {
   /**
    * EXEMPT FROM THE RATE LIMIT, because this is the one route whose caller is a
@@ -72,6 +74,8 @@ export function registerHealthRoutes(
    * it reads as an outage, which is precisely the alarm this endpoint exists to
    * make trustworthy.
    */
+  /** A v2 worker claims only `V2_EVENT_KINDS`; anything else in the table is not its lag. */
+  const kinds = options.engineMode === 'v2' ? V2_EVENT_KINDS : undefined;
   app.get('/health', { config: { rateLimit: false } }, async (_req, reply) => {
     const checks: {
       database?: string;
@@ -122,7 +126,7 @@ export function registerHealthRoutes(
     }
 
     try {
-      const lag = await oldestPendingAge(app.db, app.clock.now());
+      const lag = await oldestPendingAge(app.db, app.clock.now(), kinds);
       checks.queueLagSeconds = lag;
       /**
        * A dead event is invisible to the lag figure, because that only looks at
@@ -283,7 +287,7 @@ export function registerHealthRoutes(
         connections: { active: database?.active ?? null, idle: database?.idle ?? null, waiting: database?.waiting ?? null },
         ...(workerRole ? { worker: {
           status: worker,
-          oldestDueSeconds: (await oldestPendingAge(app.db, now)) ?? 0,
+          oldestDueSeconds: (await oldestPendingAge(app.db, now, kinds)) ?? 0,
           // Never ticked: the process's age, so a worker stuck before its first tick still alerts.
           lastTickSeconds: worker.lastTickAt === null ? process.uptime() : (Date.now() - Date.parse(worker.lastTickAt)) / 1000,
           lastMaintenanceSeconds: worker.maintenance.lastAt === null
