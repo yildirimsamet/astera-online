@@ -255,13 +255,13 @@
 .v2-tree-card__running { display: flex; align-items: center; gap: var(--gk-s3); justify-content: space-between; flex-wrap: wrap; }
 .v2-tree-card__table { display: grid; gap: 2px; }
 .v2-tree-card__row {
-  display: grid; grid-template-columns: 1.4em 1fr 4.6em 2.6em 3.6em; gap: var(--gk-s2); align-items: center; padding: 4px var(--gk-s2);
+  display: grid; grid-template-columns: 1.4em minmax(0, 1fr) auto auto auto; gap: var(--gk-s2); align-items: center; padding: 4px var(--gk-s2);
   border-radius: var(--gk-r-sm); font-size: var(--gk-t-small); color: var(--gk-ink-3);
 }
 .v2-tree-card__row[data-state='done'] { color: var(--gk-ink-2); }
 .v2-tree-card__row[data-state='next'] { color: var(--gk-ink); background: color-mix(in srgb, var(--gk-self) 18%, transparent); }
-.v2-tree-card__lab, .v2-tree-card__time { text-align: right; }
-.v2-tree-card__cost { display: inline-flex; align-items: center; justify-content: flex-end; gap: 3px; }
+.v2-tree-card__lab, .v2-tree-card__time { text-align: right; white-space: nowrap; }
+.v2-tree-card__cost { display: inline-flex; align-items: center; justify-content: flex-end; gap: 3px; white-space: nowrap; }
 .v2-tree-card__cost img { width: 14px; height: 14px; object-fit: contain; }
 
 .v2-tree-door { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--gk-s2); }

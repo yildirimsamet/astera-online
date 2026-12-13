@@ -89,7 +89,7 @@ import {
   Sky,
 } from './Environment.jsx';
 import { useAmbientFrames, useCommittedDemandFrame } from './frames.jsx';
-import { useGalaxyCoveredWhole } from '../lib/galaxyCover.js';
+import { monotonicElapsed, useGalaxyCoveredWhole } from '../lib/galaxyCover.js';
 import { useSchoolPresentation } from '../onboarding/flightSchool/presentation.js';
 import { QUALITY_PRESETS, useRenderQuality } from '../lib/quality.js';
 import { useScaledDprCap } from '../lib/uiScale.js';
@@ -1026,6 +1026,7 @@ export function GalaxyCanvas({
       // In flight the view lifts over the game's panels and rails, under the scene's words.
       style={{ position: 'absolute', inset: 0, touchAction: 'none', ...(flight ? { position: 'fixed', zIndex: JUMP_LAYER, pointerEvents: 'none' } : {}) }}
     >
+      <PreserveClock covered={coveredWhole} />
       <color attach="background" args={['#04060c']} />
       {/*
         Atmospheric perspective. Distant worlds fade into the nebula instead of
@@ -2776,6 +2777,27 @@ function AmbientTicker() {
  * per restore. Mounted outside the composer's own gate so it is here to fire
  * when the composer comes back.
  */
+/**
+ * Keeps the galaxy's `clock.elapsedTime` monotonic across `frameloop="never" <-> "demand"` transitions (V-11).
+ * R3F's `setFrameloop` resets `clock.elapsedTime = 0`, which would drive FX `clock.elapsedTime - start.current`
+ * negative after returning from the Base. Mounted first inside `<Canvas>` so it restores before any sibling `useFrame`.
+ */
+function PreserveClock({ covered }: { covered: boolean }) {
+  const clock = useThree((state) => state.clock);
+  const peak = useRef(0);
+  useFrame(({ clock: c }) => {
+    const next = monotonicElapsed(c.elapsedTime, peak.current);
+    if (next !== c.elapsedTime) c.elapsedTime = next;
+    peak.current = next;
+  });
+  useEffect(() => {
+    const next = monotonicElapsed(clock.elapsedTime, peak.current);
+    if (!covered && next !== clock.elapsedTime) clock.elapsedTime = next;
+    peak.current = next;
+  }, [covered, clock]);
+  return null;
+}
+
 function RedrawOnRestore({ epoch }: { epoch: number }) {
   const invalidate = useThree((state) => state.invalidate);
   useEffect(() => {

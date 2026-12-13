@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { act, render, renderHook } from '@testing-library/react';
 import { useRef } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { coverGalaxy, galaxyCover, useGalaxyCover, useGalaxyCoveredWhole, watchGalaxyCover } from '../src/lib/galaxyCover.js';
+import { coverGalaxy, galaxyCover, monotonicElapsed, useGalaxyCover, useGalaxyCoveredWhole, watchGalaxyCover } from '../src/lib/galaxyCover.js';
 import { SeasonRecap, type SeasonResult } from '../src/screens/SeasonRecap.js';
 import { Sheet } from '../src/ui/kit/index.js';
 import { Sheet as V2Sheet } from '../src/v2/kit/Sheet.js';
@@ -149,5 +149,10 @@ describe('the surfaces that stand over the galaxy', () => {
     const galaxyCanvas = readFileSync('src/galaxy/GalaxyCanvas.tsx', 'utf8');
     expect(galaxyCanvas).toMatch(/useGalaxyCoveredWhole\(\)/);
     expect(galaxyCanvas).toMatch(/frameloop=\{coveredWhole \? 'never' : 'demand'\}/);
+    // Review fix (V-11): preserve monotonic clock.elapsedTime across frameloop 'never' <-> 'demand' resets.
+    expect(galaxyCanvas).toMatch(/PreserveClock/);
+    expect(monotonicElapsed(60, 0)).toBe(60);
+    expect(monotonicElapsed(0.016, 60)).toBe(60);
+    expect(monotonicElapsed(61.5, 60)).toBe(61.5);
   });
 });

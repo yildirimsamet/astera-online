@@ -7,7 +7,7 @@ import {
   type ShipCardProps,
 } from '../game-ui/index.js';
 import { compact } from '../lib/format.js';
-import { countdown, duration } from '../lib/time.js';
+import { countdown, duration, roughDuration } from '../lib/time.js';
 import { RESOURCE_ART } from '../ui/assets.js';
 import { capsuleArt, itemArt } from './art.js';
 import { shipArt } from './kitModels.js';
@@ -36,6 +36,7 @@ const PRICE_ART: Readonly<Record<string, string>> = { ALLOY: RESOURCE_ART.alloy,
 /** Localized duration for a ship card (T-12: uses i18n units instead of hardcoded English "h"). */
 const clockOf = (seconds: number): string => {
   if (seconds >= 86_400) return duration(seconds / 60);
+  if (seconds >= 3600 && seconds % 3600 === 0) return roughDuration(seconds / 60);
   if (seconds >= 60 && seconds % 60 === 0 && seconds < 3600) return duration(seconds / 60);
   return countdown(seconds * 1000);
 };

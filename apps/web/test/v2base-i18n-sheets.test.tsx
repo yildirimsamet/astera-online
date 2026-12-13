@@ -48,6 +48,7 @@ describe('v2 base localization and storage-full feedback (T-12, T-13)', () => {
     );
     const text = container.textContent;
     expect(text).not.toMatch(/\d+:\d{2}h/);
+    expect(text).not.toMatch(/\d+\s+sa\s+00\s+dk/);
     expect(text).toMatch(/\d+\s*(sa|dk)/);
   });
 

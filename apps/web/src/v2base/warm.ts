@@ -36,6 +36,12 @@ export function downgradePhysical(material: THREE.Material): THREE.Material {
     emissive: material.emissive.clone(),
     emissiveMap: material.emissiveMap,
     emissiveIntensity: material.emissiveIntensity,
+    envMapIntensity: material.envMapIntensity,
+    transparent: material.transparent,
+    opacity: material.opacity,
+    alphaTest: material.alphaTest,
+    depthWrite: material.depthWrite,
+    flatShading: material.flatShading,
     vertexColors: material.vertexColors,
     side: material.side,
   });

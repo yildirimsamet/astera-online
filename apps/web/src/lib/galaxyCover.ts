@@ -46,6 +46,9 @@ export function watchGalaxyCover(listener: () => void): () => void {
 export const useGalaxyCoveredWhole = (): boolean =>
   useSyncExternalStore(watchGalaxyCover, () => galaxyCover() === 'whole', () => false);
 
+/** Keeps R3F `clock.elapsedTime` monotonic when `setFrameloop` resets it to 0 on `'never' <-> 'demand'` toggles. */
+export const monotonicElapsed = (elapsed: number, peak: number): number => (elapsed < peak ? peak : elapsed);
+
 /** Cover the galaxy at `level` until the returned function is called. Idempotent to release. */
 export function coverGalaxy(level: GalaxyCover): () => void {
   const key = Symbol('cover');

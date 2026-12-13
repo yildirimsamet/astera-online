@@ -159,18 +159,27 @@ function Warm() {
   const active = useLoadingActive();
   useEffect(() => {
     if (active) return;
+    let cancelled = false;
     let timer = 0;
     let left: () => void = () => undefined;
     const { gl, scene, camera } = get();
     const waiting = texturesOf(scene);
     // One picture at a time, so the galaxy in front never misses a frame for it.
     const next = (): void => {
+      if (cancelled) return;
       const texture = waiting.pop();
       if (texture) { gl.initTexture(texture); left = whenIdle(next); return; }
-      gl.compileAsync(scene, camera).then(() => { timer = requestAnimationFrame(() => { const s = get(); s.advance(s.clock.elapsedTime); }); }, () => undefined);
+      gl.compileAsync(scene, camera).then(() => {
+        if (cancelled) return;
+        timer = requestAnimationFrame(() => {
+          if (cancelled) return;
+          const s = get();
+          s.advance(s.clock.elapsedTime);
+        });
+      }, () => undefined);
     };
     left = whenIdle(next);
-    return () => { left(); cancelAnimationFrame(timer); };
+    return () => { cancelled = true; left(); cancelAnimationFrame(timer); };
   }, [active, get]);
   return null;
 }

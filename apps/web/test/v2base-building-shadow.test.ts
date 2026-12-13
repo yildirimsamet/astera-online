@@ -36,5 +36,7 @@ describe('the base\'s shadows follow its moving parts', () => {
     expect(shadowDue(Number.NEGATIVE_INFINITY, 0)).toBe(true);
     expect(shadowDue(1.0, 1.0 + SHADOW_MIN_GAP_S * 0.5)).toBe(false);
     expect(shadowDue(1.0, 1.0 + SHADOW_MIN_GAP_S)).toBe(true);
+    // Review fix (V-02): R3F setFrameloop resets clock.elapsedTime to 0 on Base <-> Galaxy switches; never freeze shadows.
+    expect(shadowDue(30.0, 0.016)).toBe(true);
   });
 });

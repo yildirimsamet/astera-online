@@ -85,7 +85,7 @@ export function shadowMoved(seen: Float32Array, now: ArrayLike<number>): boolean
   return moved;
 }
 
-/** V-02 (review 2026-12-11, EN-19): cap continuous idle shadow map redraws at 8 Hz (every 125 ms) instead of 60/s. */
+/** V-02 (review 2026-12-11, EN-19): cap continuous idle shadow map redraws at 8 Hz (every 125 ms); reset immediately if R3F rewinds clock on frameloop switch. */
 export const SHADOW_MIN_GAP_S = 0.125;
 export const shadowDue = (lastAt: number, now: number, minGapS = SHADOW_MIN_GAP_S): boolean =>
-  now - lastAt >= minGapS;
+  now < lastAt || now - lastAt >= minGapS;
