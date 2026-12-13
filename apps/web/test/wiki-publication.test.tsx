@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { z } from 'zod';
 import { describe, expect, it } from 'vitest';
-import { ALL_HULLS, BUILDING_IDS, INSTRUMENT_IDS, RESEARCH_PROJECT_IDS, SATELLITE_IDS, HULLS, storageHours, PIRATE, PROSPECTOR, CLAN, TRAVEL } from '@astera/rules';
+import { ALL_HULLS, BUILDING_IDS, INSTRUMENT_IDS, MULTI_WORLD, RESEARCH_PROJECT_IDS, SATELLITE_IDS, HULLS, hullOfferedInRuleset, storageHours, PIRATE, PROSPECTOR, CLAN, TRAVEL } from '@astera/rules';
 import { subjectReference } from '../src/wiki/facts.js';
 import { wikiArticles, wikiCategories, wikiPages, wikiPath, getWikiArticle } from '../src/wiki/catalog.js';
 import { renderWikiPage, wikiAssets, wikiSitemap } from '../src/wiki/publication.js';
@@ -38,7 +38,7 @@ describe('the published Wiki contract', () => {
   it('covers every current rule catalogue in both languages with useful content', () => {
     for (const [kind, ids] of [
       ['building', BUILDING_IDS], ['instrument', INSTRUMENT_IDS], ['satellite', SATELLITE_IDS],
-      ['hull', ALL_HULLS], ['research', RESEARCH_PROJECT_IDS],
+      ['hull', ALL_HULLS.filter(id => hullOfferedInRuleset(id, MULTI_WORLD.rulesetVersion))], ['research', RESEARCH_PROJECT_IDS],
     ] as const) {
       expect(wikiArticles.filter(a => a.subject?.kind === kind).map(a => a.subject?.id).sort()).toEqual([...ids].sort());
     }

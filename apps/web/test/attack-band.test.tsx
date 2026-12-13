@@ -215,7 +215,7 @@ describe('the control carries it', () => {
 
   it('disables the attack when the band already refuses', () => {
     // a kit press is dead exactly when it has a reason, and the band is one (G4-b1)
-    expect(source).toMatch(/disabledReason=\{[^}]*outOfBand \? t\('focus\.planet\.attackOutOfBandShort'\)/);
+    expect(source).toMatch(/disabledReason=\{[\s\S]*?outOfBand \? t\('focus\.planet\.attackOutOfBandShort'\)/);
   });
 
   it('states it on the label and in the accessible name', () => {

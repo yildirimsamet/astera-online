@@ -1,6 +1,6 @@
 import {
   ALL_HULLS, BUILDING_IDS, INSTRUMENT_IDS, SATELLITE_IDS, RESEARCH_PROJECT_IDS,
-  HULLS, RESEARCH_PROJECTS, DEUTERIUM, SALVAGE,
+  HULLS, MULTI_WORLD, RESEARCH_PROJECTS, DEUTERIUM, SALVAGE, hullOfferedInRuleset,
 } from '@astera/rules';
 import { vocabulary as en } from '../i18n/locales/en/data.js';
 import { vocabulary as tr } from '../i18n/locales/tr/data.js';
@@ -20,11 +20,12 @@ import { wikiLabels } from './labels.js';
 
 export { wikiCategories } from './categories.js';
 const vocabulary = { en, tr };
+const WIKI_HULLS = ALL_HULLS.filter(id => hullOfferedInRuleset(id, MULTI_WORLD.rulesetVersion));
 const subjects: readonly WikiSubject[] = [
   ...BUILDING_IDS.map(id => ({ kind: 'building' as const, id })),
   ...INSTRUMENT_IDS.map(id => ({ kind: 'instrument' as const, id })),
   ...SATELLITE_IDS.map(id => ({ kind: 'satellite' as const, id })),
-  ...ALL_HULLS.map(id => ({ kind: 'hull' as const, id })),
+  ...WIKI_HULLS.map(id => ({ kind: 'hull' as const, id })),
   ...RESEARCH_PROJECT_IDS.map(id => ({ kind: 'research' as const, id })),
 ];
 
@@ -65,7 +66,7 @@ function requirements(subject: WikiSubject, language: WikiLanguage): { text: str
     case 'research': {
       const p = RESEARCH_PROJECTS[subject.id];
       const gates = [p.prerequisite ? ref('research', p.prerequisite, p.prerequisiteLevel ?? 1) : t('No prerequisite research', 'Ön koşul araştırma yok'), ...(p.requiredCore ? [ref('building', 'CORE', p.requiredCore) + t(' on the capital', " ana gezegende")] : [])];
-      const opened = ALL_HULLS.filter(id => HULLS[id].requiredResearch.some(r => r.project === subject.id));
+      const opened = WIKI_HULLS.filter(id => HULLS[id].requiredResearch.some(r => r.project === subject.id));
       const children = RESEARCH_PROJECT_IDS.filter(id => RESEARCH_PROJECTS[id].prerequisite === subject.id);
       return { text: [gates.join(' · ') + '.', t(`This project has ${p.maxLevel} paid level${p.maxLevel === 1 ? '' : 's'}. Completed research applies across your planets. Payment comes from the selected world’s Store. Funding from another world does not create another research queue. Started research cannot be cancelled.`, `Bu araştırmanın ${p.maxLevel} seviyesi vardır; her seviye ayrı ödenir. Tamamlanan seviyeler bütün gezegenlerinde geçerlidir. Bedel, ödeme için seçtiğin gezegenin Deposundan çıkar. Başka gezegenden ödeme yapmak yeni bir araştırma sırası oluşturmaz. Başlatılan araştırma iptal edilemez.`), ...(opened.length + children.length ? [t('Connections: ', 'Bağlantılar: ') + [...opened.map(id => ref('hull', id)), ...children.map(id => ref('research', id))].join(', ') + '.'] : [])], related: ['research.overview', 'economy.queues', ...opened.map(id => `hull.${id}`), ...children.map(id => `research.${id}`)] };
     }

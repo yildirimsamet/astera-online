@@ -16,7 +16,7 @@ export function AssetLab() {
   const items = labItems(labTypes(params.get('b')), Number(params.get('cols') ?? 6));
   const zoom = Number(params.get('z') ?? 32);
   return (
-    <div style={{ position: 'fixed', inset: 0, background: '#0b0d10' }}>
+    <div style={{ position: 'fixed', inset: 0, background: 'var(--v2-void)' }}>
       <BaseScene items={items} focus={{ x: 0, z: 0, zoom }} />
     </div>
   );

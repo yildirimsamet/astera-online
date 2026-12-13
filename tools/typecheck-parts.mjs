@@ -36,7 +36,7 @@ function main() {
   if (error) throw new Error(ts.flattenDiagnosticMessageText(error.messageText, '\n'));
   const parsed = ts.parseJsonConfigFileContent(config, ts.sys, cwd);
   const tests = parsed.fileNames.map(file => relative(cwd, file)).filter(file => file.startsWith('test/'));
-  const parts = typecheckParts({ include: config.include, tests, testParts: 2 });
+  const parts = typecheckParts({ include: config.include, tests, testParts: 4 });
   let failed = false;
   parts.forEach((part, index) => {
     const file = resolve(cwd, `tsconfig.part-${String(index)}.tmp.json`);

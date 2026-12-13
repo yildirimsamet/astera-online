@@ -19980,7 +19980,7 @@ html[data-hud-stage="2"] [data-dock] {
 .gk-army-grid--cards { gap: 6px; }
 .gk-shipcard {
   --role: var(--gk-hostile-hi);
-  --edge: rgba(120, 200, 255, 0.16);
+  --edge: color-mix(in srgb, var(--gk-info) 16%, transparent);
   position: relative;
   min-width: 0;
   background: var(--edge);
@@ -19990,7 +19990,7 @@ html[data-hud-stage="2"] [data-dock] {
 .gk-shipcard[data-family="control"] { --role: var(--gk-stat-housing); }
 .gk-shipcard[data-family="mobility"] { --role: var(--gk-info); }
 .gk-shipcard[data-family="armour"] { --role: var(--gk-silver); }
-.gk-shipcard[data-state="ready"] { --edge: rgba(111, 183, 255, 0.7); }
+.gk-shipcard[data-state="ready"] { --edge: color-mix(in srgb, var(--gk-info) 70%, transparent); }
 .gk-shipcard[data-state="full"] { --edge: var(--gk-gold); }
 .gk-shipcard__go {
   display: flex;
@@ -20006,7 +20006,7 @@ html[data-hud-stage="2"] [data-dock] {
   clip-path: polygon(0 0, calc(100% - 7px) 0, 100% 7px, 100% 100%, 7px 100%, 0 calc(100% - 7px));
   -webkit-tap-highlight-color: transparent;
 }
-.gk-shipcard[data-state="ready"] .gk-shipcard__go { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18); }
+.gk-shipcard[data-state="ready"] .gk-shipcard__go { box-shadow: inset 0 1px 0 color-mix(in srgb, var(--gk-ink) 18%, transparent); }
 .gk-shipcard__go:active { transform: translateY(1px); }
 .gk-shipcard__bay {
   position: relative;
@@ -20014,8 +20014,8 @@ html[data-hud-stage="2"] [data-dock] {
   height: 88px;
   background:
     linear-gradient(180deg, transparent 80%, color-mix(in srgb, var(--role) 55%, transparent) 80%, color-mix(in srgb, var(--role) 55%, transparent) calc(80% + 1px), transparent calc(80% + 1px)),
-    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.05) 0 1px, transparent 1px 10px),
-    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.05) 0 1px, transparent 1px 10px);
+    repeating-linear-gradient(0deg, color-mix(in srgb, var(--gk-ink) 5%, transparent) 0 1px, transparent 1px 10px),
+    repeating-linear-gradient(90deg, color-mix(in srgb, var(--gk-ink) 5%, transparent) 0 1px, transparent 1px 10px);
 }
 .gk-shipcard__art {
   position: absolute;
@@ -20023,11 +20023,11 @@ html[data-hud-stage="2"] [data-dock] {
   width: calc(100% - 12px);
   height: calc(100% - 10px);
   object-fit: contain;
-  filter: brightness(1.35) contrast(1.1) drop-shadow(0 5px 3px rgba(0, 0, 0, 0.65));
+  filter: brightness(1.35) contrast(1.1) drop-shadow(0 5px 3px color-mix(in srgb, var(--gk-outline) 65%, transparent));
 }
 .gk-shipcard[data-state="full"] .gk-shipcard__art { opacity: 0.7; }
 .gk-shipcard[data-state="locked"] .gk-shipcard__art {
-  filter: brightness(0.08) drop-shadow(1px 0 0 rgba(79, 227, 255, 0.75)) drop-shadow(-1px 0 0 rgba(79, 227, 255, 0.75)) drop-shadow(0 1px 0 rgba(79, 227, 255, 0.75)) drop-shadow(0 -1px 0 rgba(79, 227, 255, 0.75));
+  filter: brightness(0.08) drop-shadow(1px 0 0 color-mix(in srgb, var(--gk-self) 75%, transparent)) drop-shadow(-1px 0 0 color-mix(in srgb, var(--gk-self) 75%, transparent)) drop-shadow(0 1px 0 color-mix(in srgb, var(--gk-self) 75%, transparent)) drop-shadow(0 -1px 0 color-mix(in srgb, var(--gk-self) 75%, transparent));
 }
 .gk-shipcard__level, .gk-shipcard__count, .gk-shipcard__walls {
   position: absolute;
@@ -20066,8 +20066,8 @@ html[data-hud-stage="2"] [data-dock] {
   min-width: 0;
   height: 24px;
   padding: 0 6px;
-  background: rgba(0, 0, 0, 0.35);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  background: color-mix(in srgb, var(--gk-outline) 35%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--gk-ink) 6%, transparent);
   font-size: var(--gk-t-small);
   font-weight: 700;
 }
@@ -20108,7 +20108,7 @@ html[data-hud-stage="2"] [data-dock] {
 .gk-force { display: inline-flex; align-items: center; gap: 4px; width: 160px; height: 14px; color: var(--gk-ink-3); }
 .gk-force .gk-glyph { flex: none; width: 12px; height: 12px; }
 .gk-force__track { position: relative; flex: 1; height: 6px; background: var(--gk-steel-lo); box-shadow: 0 0 0 1px var(--gk-outline); }
-.gk-force__side { position: absolute; top: 0; bottom: 0; background: var(--gk-info); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45); transition: width 250ms linear, background-color 250ms linear; }
+.gk-force__side { position: absolute; top: 0; bottom: 0; background: var(--gk-info); box-shadow: inset 0 1px 0 color-mix(in srgb, var(--gk-ink) 45%, transparent); transition: width 250ms linear, background-color 250ms linear; }
 .gk-force__side[data-side="ours"] { right: 50%; }
 .gk-force__side[data-side="theirs"] { left: 50%; background: var(--gk-hostile); }
 .gk-force__side[data-side="ours"][data-low] { background: color-mix(in srgb, var(--gk-info) 50%, var(--gk-steel-lo)); }

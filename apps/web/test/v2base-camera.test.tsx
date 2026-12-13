@@ -11,7 +11,7 @@ import * as THREE from 'three';
 const seen = vi.hoisted(() => ({ position: [] as unknown[], fov: [] as unknown[], rotation: [] as unknown[] }));
 const screen = vi.hoisted(() => ({ size: { width: 350, height: 740 }, tell: new Set<() => void>() }));
 const pane = vi.hoisted((): { current: HTMLElement | null; camera: unknown } => ({ current: null, camera: null }));
-const get = vi.hoisted(() => () => ({ size: screen.size, gl: { domElement: pane.current?.firstElementChild } }));
+const get = vi.hoisted(() => () => ({ size: screen.size, events: { connected: pane.current }, gl: { domElement: pane.current?.firstElementChild } }));
 /** The rig's frame step, run by hand (`frames`) where a test needs time to pass. */
 const frame = vi.hoisted((): { step: ((state: unknown, dt: number) => void) | null; now: number } => ({ step: null, now: 0 }));
 vi.mock('@react-three/fiber', async () => {

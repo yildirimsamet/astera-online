@@ -2,9 +2,10 @@ import type { ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { SHIP_TYPES } from '@astera/rules/base2d';
+import { SHIP_TYPES, starterBase } from '@astera/rules/base2d';
 import { Api } from '../src/api/client.js';
 import { ApiProvider } from '../src/api/context.js';
+import { keys } from '../src/api/keys.js';
 import type { GalaxyPlanet, IntelView, Report } from '../src/api/schemas.js';
 import { PlanetFocus } from '../src/galaxy/FocusPanel.js';
 import i18n from '../src/i18n/index.js';
@@ -60,11 +61,28 @@ describe('one set of ship names in a base season', () => {
       onOpenRepairStation: vi.fn(), onFocusWorld: vi.fn(), onClose: vi.fn(),
     };
 
-    const { rerender } = render(
+    const api = new Api({ fetch: () => new Promise<Response>(() => undefined) });
+    const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const doc = {
+      ...starterBase(0),
+      army: [
+        { ship: 'SHIELD' as const, level: 1, hpLost: 0 },
+        { ship: 'REPAIR' as const, level: 1, hpLost: 0 },
+        { ship: 'EMP' as const, level: 1, hpLost: 0 },
+      ],
+    };
+    queries.setQueryData(keys.v2Base, { doc, serverTime: new Date(0).toISOString() });
+    const wrap = (children: ReactNode) => (
+      <QueryClientProvider client={queries}>
+        <ApiProvider api={api}>{children}</ApiProvider>
+      </QueryClientProvider>
+    );
+
+    const { rerender } = render(wrap(
       <BaseGameContext.Provider value={game}>
         <FleetPage {...props} />
       </BaseGameContext.Provider>,
-    );
+    ));
     expect(screen.getByText('Kalkan')).toBeInTheDocument();
     expect(screen.getByText('Tamirci')).toBeInTheDocument();
     expect(screen.getByText('EMP')).toBeInTheDocument();
@@ -72,7 +90,7 @@ describe('one set of ship names in a base season', () => {
     expect(screen.queryByText('Şifacı')).toBeNull();
     expect(screen.queryByText('Bozucu')).toBeNull();
 
-    rerender(<FleetPage {...props} />);
+    rerender(wrap(<FleetPage {...props} />));
     expect(screen.getByText('Öncü')).toBeInTheDocument();
     expect(screen.getByText('Şifacı')).toBeInTheDocument();
     expect(screen.getByText('Bozucu')).toBeInTheDocument();
