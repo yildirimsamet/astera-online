@@ -170,8 +170,10 @@ export function useEventStream(enabled: boolean, onRollover?: () => void): void 
      * you about it".
      */
     /** The base and the raids over it, on a server that has them (a v1 server answers 404). */
+    const hasBase = (): boolean =>
+      client.getQueryData(keys.v2Raids) !== undefined || client.getQueryData(keys.v2Base) !== undefined;
     const baseReads = (): readonly (readonly string[])[] =>
-      client.getQueryData(keys.v2Raids) !== undefined ? [keys.v2Base, keys.v2Raids, keys.v2RaidLog] : [];
+      hasBase() ? [keys.v2Base, keys.v2Raids, keys.v2RaidLog] : [];
     const resync = (): void => {
       for (const key of [...LIVE_READS, ...baseReads()]) void refreshQueries(client, { queryKey: key });
     };
@@ -333,7 +335,7 @@ export function useEventStream(enabled: boolean, onRollover?: () => void): void 
         }
       }
 
-      const worldReads = readsForPlayerEvent(kind);
+      const worldReads = readsForPlayerEvent(kind, hasBase());
       if (worldReads) {
         for (const key of worldReads) refreshForEvent(client, key);
         return;

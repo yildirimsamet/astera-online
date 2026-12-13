@@ -201,7 +201,7 @@ const OWN_LANDING = [
  *
  * `null` means "not one of these" and the caller keeps the full resync.
  */
-export function readsForPlayerEvent(kind: string): readonly (readonly string[])[] | null {
+export function readsForPlayerEvent(kind: string, hasBase = false): readonly (readonly string[])[] | null {
   switch (kind) {
     /**
      * ONE OF YOUR FLIGHTS ENDED. Query plan, 2026-11-03.
@@ -218,8 +218,12 @@ export function readsForPlayerEvent(kind: string): readonly (readonly string[])[
     /** Its report is on the Intel screen, and the galaxy remembers the world. */
     case 'probe_report':
       return [...OWN_LANDING, keys.intel, keys.galaxy];
+    /** V-04: v2 raid changes only the base, active raids, raid log and pending flights, never the 22-read resync. */
+    case 'raid':
+      return hasBase ? [keys.v2Base, keys.v2Raids, keys.v2RaidLog, keys.pending] : [];
+    /** V-05: on a v2 server `build_complete` updates the base and pending, not the v1 galaxy/planets/rewards. */
     case 'build_complete':
-      return [keys.planets, keys.pending, keys.rewards, keys.galaxy];
+      return hasBase ? [keys.v2Base, keys.pending] : [keys.planets, keys.pending, keys.rewards, keys.galaxy];
     case 'research_complete':
       return [keys.planets, keys.pending, keys.rewards, keys.miningStatus];
     case 'death_star_ready':

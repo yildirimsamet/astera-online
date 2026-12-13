@@ -284,14 +284,24 @@ describe('the event stream', () => {
     expect(asked.length).toBeGreaterThan(6);
   });
 
-  /** v2 G5: a fleet reaching a base, or one reaching yours, moves the raids; the base reads them on a v2 server only. */
-  it('reads the raids and the base when something happens to a commander who has them', () => {
+  /** v2 G5 + V-04: a fleet reaching a base, or one reaching yours, moves only the raids, base and pending — never the 22-read resync. */
+  it('reads only the raids, the base and pending on a v2 raid event, without the blanket resync', () => {
     client.setQueryData(keys.v2Raids, []);
     mountCaughtUp();
     fire('raid');
-    // The base, its raids and its log all sit under `v2`.
+    // The base, its raids and its log all sit under `v2`, plus `pending`.
     expect(asked.filter((k) => k === 'v2')).toHaveLength(3);
     expect(asked).toContain('pending');
+    expect(asked).toHaveLength(4);
+    for (const key of ['galaxy', 'chat', 'dm', 'clan', 'planets']) expect(asked).not.toContain(key);
+  });
+
+  /** V-05: v2 build_complete refreshes the base and pending, not the v1 galaxy/planets/rewards. */
+  it('refreshes v2Base and pending on build_complete when on a v2 server', () => {
+    client.setQueryData(keys.v2Base, {});
+    mountCaughtUp();
+    fire('build_complete');
+    expect([...new Set(asked)].sort()).toEqual(['pending', 'v2']);
   });
 
   it('a commander on the old game asks for no raids', () => {

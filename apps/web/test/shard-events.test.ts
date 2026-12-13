@@ -436,3 +436,16 @@ describe('a landing leaves the always-mounted reads alone', () => {
     }
   });
 });
+
+// V-04 & V-05 (review 2026-12-11, MP-06): v2 `raid` and `build_complete` refresh only the base reads, never the 22-read blanket resync or v1 galaxy.
+describe('v2 player events stay narrow', () => {
+  it('maps raid to base, raids, log and pending on v2, and nothing on v1', () => {
+    expect(readsForPlayerEvent('raid', true)).toEqual([keys.v2Base, keys.v2Raids, keys.v2RaidLog, keys.pending]);
+    expect(readsForPlayerEvent('raid', false)).toEqual([]);
+  });
+
+  it('maps build_complete to v2Base and pending on v2 while keeping v1 reads unchanged', () => {
+    expect(readsForPlayerEvent('build_complete', true)).toEqual([keys.v2Base, keys.pending]);
+    expect(readsForPlayerEvent('build_complete', false)).toEqual([keys.planets, keys.pending, keys.rewards, keys.galaxy]);
+  });
+});
