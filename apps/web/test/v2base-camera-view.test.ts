@@ -315,4 +315,14 @@ describe('v2 base view, turned by two fingers', () => {
     expect(gradeStep(1, false, TURN_MS / 2)).toBeCloseTo(0.5, 6);
     expect(gradeStep(0.2, false, TURN_MS)).toBe(0);
   });
+
+  // T-15 (review 2026-12-11): a negative delta (e.g. R3F advance(0) rewinding elapsedTime while away) drove BASE_GRADE
+  // deeply negative, turning ground RGB negative and making ACESFilmicToneMapping output pure white (#fff) with no shadows.
+  it('never drives the ground grade outside [0, 1] on a negative or zero step', () => {
+    expect(gradeStep(1, true, -20_000)).toBe(1);
+    expect(gradeStep(0, false, -20_000)).toBe(0);
+    expect(gradeStep(0.5, true, -500)).toBe(0.5);
+    expect(gradeStep(-10, true, 0)).toBe(0);
+    expect(gradeStep(5, false, 0)).toBe(1);
+  });
 });

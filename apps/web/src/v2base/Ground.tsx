@@ -98,7 +98,7 @@ export function GroundPlane() {
             lip = max(lip, (1.0 - smoothstep(0.0, 0.45, d)) * step(0.0, d));
           }
           col *= 1.0 - lip * 0.55;
-          float war = 1.0 - uSeen;
+          float war = 1.0 - clamp(uSeen, 0.0, 1.0);
           float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
           col = mix(col, vec3(lum), ${BATTLE_GRADE.desaturate.toFixed(2)} * war) * mix(1.0, ${BATTLE_GRADE.value.toFixed(2)}, war);
           diffuseColor.rgb *= col;`)

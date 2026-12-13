@@ -272,7 +272,7 @@ export const CameraRig = memo(function CameraRig({ focus = null, pose = ISO, han
 
   useFrame((_, dt) => {
     act(gestures.tick(performance.now()));
-    const seconds = Math.min(dt, 0.1);
+    const seconds = Math.max(0, Math.min(dt, 0.1));
     const down = landing.current;
     if (down) {
       const t = Math.min(1, (performance.now() - down.at) / LANDING_MS);

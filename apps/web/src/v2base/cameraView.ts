@@ -70,8 +70,8 @@ export const turnable = (pose: Pose): boolean => Math.abs(pose.pitch - ISO.pitch
 
 /** How far towards its new look (the base's own, 1, or a field's battle grade, 0) the ground's grade goes in `ms`. */
 export function gradeStep(value: number, base: boolean, ms: number): number {
-  const step = ms / TURN_MS;
-  return base ? Math.min(1, value + step) : Math.max(0, value - step);
+  const step = Math.max(0, ms) / TURN_MS;
+  return Math.min(1, Math.max(0, base ? value + step : value - step));
 }
 /** The ground's grade now (`gradeStep`), kept by the camera and read by the ground's shader as a uniform. */
 export const BASE_GRADE = { value: 1 };

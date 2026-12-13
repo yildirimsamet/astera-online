@@ -155,7 +155,7 @@ function Warm() {
     const next = (): void => {
       const texture = waiting.pop();
       if (texture) { gl.initTexture(texture); left = whenIdle(next); return; }
-      gl.compileAsync(scene, camera).then(() => { timer = requestAnimationFrame(() => { get().advance(0); }); }, () => undefined);
+      gl.compileAsync(scene, camera).then(() => { timer = requestAnimationFrame(() => { const s = get(); s.advance(s.clock.elapsedTime); }); }, () => undefined);
     };
     left = whenIdle(next);
     return () => { left(); cancelAnimationFrame(timer); };
