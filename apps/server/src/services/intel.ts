@@ -12,6 +12,7 @@ import {
   COMBAT_RESEARCH_PROJECTS,
   FEATURE_FLAGS,
   PROBE,
+  probeCostFor,
   probeSpeed,
   partitionCombatFleet,
   isDockLocation,
@@ -651,7 +652,8 @@ export async function launchProbe(
     await lockWorlds(tx, [originPlanetId, targetPlanetId]);
     const origin = await loadLocked(tx, originPlanetId, clock, { expectedPlayerId });
     assertWorldOperational(origin);
-    if (origin.alloy < PROBE.alloy || origin.crystal < PROBE.crystal) {
+    const cost = probeCostFor(origin.rulesetVersion, origin.buildings.CORE);
+    if (origin.alloy < cost.alloy || origin.crystal < cost.crystal) {
       throw new GameError('INSUFFICIENT_RESOURCES', 'Not enough resources for a probe', 400, {
         context: 'probe',
       });
@@ -734,8 +736,8 @@ export async function launchProbe(
     assertSeasonOpenThrough(origin, addMinutes(arriveAt, flightMinutes));
 
     await saveResources(tx, originPlanetId, {
-      alloy: origin.alloy - PROBE.alloy,
-      crystal: origin.crystal - PROBE.crystal,
+      alloy: origin.alloy - cost.alloy,
+      crystal: origin.crystal - cost.crystal,
       deuterium: origin.deuterium,
     });
 

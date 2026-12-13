@@ -1,8 +1,8 @@
 import { and, eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { PROBE } from '@astera/rules';
-import { planets, players } from '../db/schema.js';
+import { probeCostFor } from '@astera/rules';
+import { buildings, planets, players, seasons } from '../db/schema.js';
 import { GameError } from '../services/planet.js';
 import {
   assignWatch,
@@ -56,14 +56,18 @@ export function registerIntelRoutes(app: FastifyInstance): void {
      * commander-wide, so one payload was answering at two different scopes.
      */
     const self = await app.projections.commander(req.accountId!);
-    const [watching, radarLog, reports, cooldowns, losses, fired] = await Promise.all([
+    const [watching, radarLog, reports, cooldowns, losses, fired, seasonRows, coreRows] = await Promise.all([
       readTelescopes(app.db, self.playerId, app.clock),
       readRadarLog(app.db, self.planetIds),
       readProbeReports(app.db, self.playerId),
       readProbeCooldowns(app.db, self.playerId, app.clock.now()),
       readProbeLosses(app.db, self.playerId, app.clock.now()),
       readProbeShotsFired(app.db, self.playerId, app.clock.now()),
+      app.db.select({ rulesetVersion: seasons.rulesetVersion }).from(seasons).where(eq(seasons.id, self.seasonId)).limit(1),
+      app.db.select({ level: buildings.level }).from(buildings)
+        .where(and(eq(buildings.planetId, self.capitalPlanetId), eq(buildings.type, 'CORE'))).limit(1),
     ]);
+    const probeCost = probeCostFor(seasonRows[0]?.rulesetVersion ?? 0, coreRows[0]?.level ?? 1);
 
     return {
       watching,
@@ -156,7 +160,7 @@ export function registerIntelRoutes(app: FastifyInstance): void {
       probeLosses: losses,
       // This commander's own batteries' shots, with the point on the approach, for the galaxy's moment.
       probeShotsFired: fired,
-      probeCost: { alloy: PROBE.alloy, crystal: PROBE.crystal, deuterium: 0 },
+      probeCost,
     };
   });
 

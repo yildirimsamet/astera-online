@@ -150,7 +150,7 @@ export function IntelScreen({
   const aboard = planet.data?.vessel !== undefined;
   const telescope = planet.data?.instruments.TELESCOPE ?? 0;
   const radar = planet.data?.instruments.RADAR ?? 0;
-  const { watching, probeReports, probeLosses, radarLog } = intel.data;
+  const { watching, probeReports, probeLosses, radarLog, probeCost } = intel.data;
   const neighbours = (galaxy.data?.planets ?? []).filter((p) => !p.isSelf).length;
 
   /**
@@ -221,6 +221,7 @@ export function IntelScreen({
             <ProbeShelf
               probes={probeReports}
               losses={probeLosses ?? []}
+              probeCost={probeCost}
               now={now}
               yours={planet.data ? yardstickOf(planet.data) : null}
               aboard={aboard}
@@ -651,9 +652,10 @@ const fresh = (scan: Scan, now: number): boolean => now - scan.at.getTime() < 6 
  * reading taken with the fleet at home is sharp and wears the full colour; one taken
  * with the fleet out is lighter, because a fleet away is a fleet not counted.
  */
-function ProbeShelf({ probes, losses, now, yours, aboard, hunt, onOpenDossier }: {
+function ProbeShelf({ probes, losses, probeCost, now, yours, aboard, hunt, onOpenDossier }: {
   probes: readonly Probe[];
   losses: readonly Loss[];
+  probeCost?: { alloy: number; crystal: number };
   now: number;
   /** Your active world, measured as a probe measures; null until it has loaded. */
   yours: Yardstick | null;
@@ -663,6 +665,7 @@ function ProbeShelf({ probes, losses, now, yours, aboard, hunt, onOpenDossier }:
   onOpenDossier?: (planetId: string) => void;
 }) {
   const { t } = useTranslation();
+  const price = probeCost ?? PROBE;
   if (probes.length === 0 && losses.length === 0) {
     return (
       <Instrument
@@ -670,8 +673,8 @@ function ProbeShelf({ probes, losses, now, yours, aboard, hunt, onOpenDossier }:
         art="/assets/images/ships/explorer_ship.png"
         missing={t('intel.probes.missing')}
         gives={t('intel.probes.gives')}
-        // THE PRICE COMES FROM THE RULE, NOT FROM THE SENTENCE. D59.
-        cost={t('intel.probes.cost', { alloy: full(PROBE.alloy), crystal: full(PROBE.crystal) })}
+        // THE PRICE COMES FROM THE SERVER'S RULE, NOT FROM THE SENTENCE. D59.
+        cost={t('intel.probes.cost', { alloy: full(price.alloy), crystal: full(price.crystal) })}
       />
     );
   }

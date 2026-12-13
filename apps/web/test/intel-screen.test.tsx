@@ -147,13 +147,15 @@ const show = (opts: {
   rivals?: Rival[];
   onFocusRival?: (planetId: string) => void;
   onOpenDossier?: (planetId: string) => void;
+  probeCost?: { alloy: number; crystal: number; deuterium: number };
 }) => {
   const { wrapper: Wrapper, queries } = harness();
   queries.setQueryData(['galaxy'], galaxy(opts.worlds));
   queries.setQueryData(
     ['intel'],
     { ...intel(opts.watching, opts.probes ?? [], 'p1', opts.elsewhere ?? [], opts.radarLog ?? [], opts.first ?? {}),
-      probeLosses: opts.losses ?? [] },
+      probeLosses: opts.losses ?? [],
+      ...(opts.probeCost ? { probeCost: opts.probeCost } : {}) },
   );
   queries.setQueryData(['planet'], { ...planet(opts.telescope, opts.radar ?? 0), ...(opts.aboard ? { vessel: vesselSchema.parse(wireVessel()) } : {}) });
   queries.setQueryData(['reports'], { reports: [] });
@@ -835,6 +837,13 @@ describe('what a probe brought back', () => {
     await shelf('Probe reports');
     expect(screen.queryByRole('button', { name: /Someone/ })).toBeNull();
     expect(screen.getByText('Someone')).toBeInTheDocument();
+  });
+
+  it('shows the server-provided probeCost on the empty ProbeShelf', async () => {
+    show({ telescope: 1, watching: 0, worlds: 2, probes: [], probeCost: { alloy: 1_500, crystal: 1_000, deuterium: 0 } });
+    await shelf('Probe reports');
+    expect(document.body.textContent).toContain('1,500');
+    expect(document.body.textContent).toContain('1,000');
   });
 
   describe('aboard a ship', () => {

@@ -2469,15 +2469,16 @@ function ProbeControl({
       </GameButton>
     );
   }
+  const price = intel?.probeCost ?? PROBE;
   return (
     <GameButton
       glyph="eye"
       heavy
       size="sm" className="gk-focus__half"
       marks={{ 'data-guide': 'probe' }}
-      spoken={t('focus.planet.sendProbe', { alloy: compact(PROBE.alloy), crystal: compact(PROBE.crystal) })}
+      spoken={t('focus.planet.sendProbe', { alloy: compact(price.alloy), crystal: compact(price.crystal) })}
       pending={probe.isPending}
-      cost={<CostLine cost={{ alloy: PROBE.alloy, crystal: PROBE.crystal }} />}
+      cost={<CostLine cost={{ alloy: price.alloy, crystal: price.crystal }} />}
       onPress={() => {
         probe.mutate(target.id, {
           onSuccess: (r) => {

@@ -1,7 +1,7 @@
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { PROBE_DEFENCE, radarContactRange } from '@astera/rules';
+import { BASE_RULESET_VERSION, PROBE_DEFENCE, probeCostFor, radarContactRange } from '@astera/rules';
 import type { ArmyShip, BaseDoc } from '@astera/rules/base2d';
 import { planets, probeBatteries, scheduledEvents } from '../src/db/schema.js';
 import { testDb } from './helpers.js';
@@ -108,5 +108,43 @@ describe('v2 radar station and probe battery', () => {
     expect(base?.guns).toContainEqual({ type: 'BASTION', level: 2, count: 1 });
     expect(base?.fleet).toEqual({ SHIELD: 1 });
     expect(base?.loot.ALLOY).toBeGreaterThan(0);
+  });
+
+  it('scales probe cost with the Command Center level in GET /api/intel and POST /api/intel/probe', async () => {
+    const atkPlanet = (await t.row(atk)).planetId;
+    const intelCost = async () => z.object({ probeCost: z.object({ alloy: z.number(), crystal: z.number(), deuterium: z.number() }) })
+      .parse((await atk.call('GET', '/api/intel')).json()).probeCost;
+
+    // KM 1: base cost 65 / 40
+    expect(await intelCost()).toEqual(probeCostFor(BASE_RULESET_VERSION, 1));
+
+    // Raise Command Center to KM 6: cost becomes 1500 / 1000
+    await t.setHome(atk, {
+      doc: (doc) => ({
+        ...doc,
+        econ: {
+          ...doc.econ,
+          buildings: doc.econ.buildings.map((b) => (b.type === 'COMMAND_CENTER' ? { ...b, level: 6 } : b)),
+        },
+      }),
+      resources: { ALLOY: 500, CRYSTAL: 500 },
+    });
+    const km6Cost = probeCostFor(BASE_RULESET_VERSION, 6);
+    expect(km6Cost).toEqual({ alloy: 1_500, crystal: 1_000, deuterium: 0 });
+    expect(await intelCost()).toEqual(km6Cost);
+
+    // 500/500 was enough for v1 (65/40) but must be refused at KM 6 (1500/1000).
+    const short = await atk.call('POST', '/api/intel/probe', { targetPlanetId: defPlanet });
+    expect(short.statusCode, short.body).toBe(400);
+    expect(short.json()).toMatchObject({ error: 'INSUFFICIENT_RESOURCES' });
+
+    // Fund 5000/5000 and verify exact KM 6 cost is deducted.
+    await t.setHome(atk, { resources: { ALLOY: 5_000, CRYSTAL: 5_000 } });
+    const [before] = await t.db.select().from(planets).where(eq(planets.id, atkPlanet));
+    const sent = await atk.call('POST', '/api/intel/probe', { targetPlanetId: defPlanet });
+    expect(sent.statusCode, sent.body).toBe(200);
+    const [after] = await t.db.select().from(planets).where(eq(planets.id, atkPlanet));
+    expect(before!.alloy - after!.alloy).toBe(km6Cost.alloy);
+    expect(before!.crystal - after!.crystal).toBe(km6Cost.crystal);
   });
 });

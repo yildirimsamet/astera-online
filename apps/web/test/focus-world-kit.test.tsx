@@ -5,6 +5,7 @@ import type { RaidView } from '../src/api/v2Schemas.js';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, expect, it, vi } from 'vitest';
+import { V2_STRATEGIC_WEAPONS_ENABLED } from '@astera/rules/base2d';
 import { Api } from '../src/api/client.js';
 import { ApiProvider } from '../src/api/context.js';
 import type { GalaxyPlanet, IntelView, PlanetView } from '../src/api/schemas.js';
@@ -77,6 +78,21 @@ describe('a foreign world’s commitments on the kit', () => {
     expect(screen.getByTestId('peek-value').querySelector('.gk-label')).not.toBeNull();
   });
 
+  it('displays the server-provided intel.probeCost on the probe button instead of hardcoded defaults', () => {
+    const Wrapper = harness();
+    const scaled: IntelView = { ...intel, probeCost: { alloy: 1_500, crystal: 1_000, deuterium: 0 } };
+    render(
+      <Wrapper>
+        <PlanetFocus target={world()} planet={mine} intel={scaled} reports={[]} now={0}
+          onClose={vi.fn()} onAttack={vi.fn()} onInstallTelescope={vi.fn()} onLaunched={vi.fn()} open={false} onToggle={vi.fn()} />
+      </Wrapper>,
+    );
+    const probe = within(rail()).getByRole('button', { name: /probe/i });
+    expect(probe.getAttribute('aria-label')).toContain('1.5K');
+    expect(probe.getAttribute('aria-label')).toContain('1K');
+    expect(probe.querySelector('.gk-cost')?.textContent).toContain('1.5K');
+  });
+
   /** v2 G5: the battle at a base is fought by hand; a wing's v1 power against its defence says nothing about it. */
   it('in the base game the card weighs no power: the attack and the probe stand alone', () => {
     const Wrapper = harness();
@@ -130,14 +146,19 @@ describe('a foreign world’s commitments on the kit', () => {
       </Wrapper>,
     );
     expect(rail().querySelector('[data-attack]')).not.toHaveTextContent(i18n.t('focus.planet.attackOutOfBandShort'));
-    for (const weapon of ['death-star', 'radiation']) fireEvent.click(document.querySelector<HTMLElement>(`[data-weapon="${weapon}"] button`)!);
     expect(document.body).toHaveTextContent(i18n.t('base2.weapons.silentNow'));
-    expect(document.body).toHaveTextContent(i18n.t('base2.weapons.starEffect', { minutes: 15 }));
-    expect(document.body).toHaveTextContent(i18n.t('base2.weapons.needs', { level: 3 }));
-    expect(document.body).toHaveTextContent(i18n.t('base2.weapons.bombEffect'));
-    expect(document.body).toHaveTextContent('35%');
-    expect(document.querySelector('[data-honor-weapon-rule]')).toBeNull();
-    expect(document.querySelector('[data-colony-payload]')).toBeNull();
+    if (V2_STRATEGIC_WEAPONS_ENABLED) {
+      for (const weapon of ['death-star', 'radiation']) fireEvent.click(document.querySelector<HTMLElement>(`[data-weapon="${weapon}"] button`)!);
+      expect(document.body).toHaveTextContent(i18n.t('base2.weapons.starEffect', { minutes: 15 }));
+      expect(document.body).toHaveTextContent(i18n.t('base2.weapons.needs', { level: 3 }));
+      expect(document.body).toHaveTextContent(i18n.t('base2.weapons.bombEffect'));
+      expect(document.body).toHaveTextContent('35%');
+      expect(document.querySelector('[data-honor-weapon-rule]')).toBeNull();
+      expect(document.querySelector('[data-colony-payload]')).toBeNull();
+    } else {
+      expect(document.querySelector('[data-weapon="death-star"]')).toBeNull();
+      expect(document.querySelector('[data-weapon="radiation"]')).toBeNull();
+    }
   });
 
   it('open, keeps the strip at the foot on the kit', () => {
