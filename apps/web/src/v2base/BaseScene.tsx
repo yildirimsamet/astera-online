@@ -6,7 +6,7 @@ import { whenIdle } from '../lib/idle.js';
 import { QUALITY_PRESETS, useRenderQuality } from '../lib/quality.js';
 import { useScaledDprCap } from '../lib/uiScale.js';
 import { useLoadingActive } from './sceneReady.js';
-import { texturesOf } from './warm.js';
+import { downgradePhysical, texturesOf } from './warm.js';
 import { groupByNode, phaseOf, reachOf, type SceneItem } from './baseView.js';
 import { BuildingModels } from './BuildingModels.js';
 import { modelShown } from './buildingModels.js';
@@ -19,7 +19,7 @@ import type { Motion } from './machines.js';
 import { SpriteLayer, type SpriteLive } from './SpriteLayer.js';
 import { lookOf, roofOf } from './spriteModel.js';
 import { NEAR_FADE, borderRocks, rockPiece, rockTint } from './terrain.js';
-import { ATLAS, BASE_KIT, isMesh, meshopt } from './useKitMesh.js';
+import { ATLAS, BASE_KIT, FX_KIT, isMesh, meshopt } from './useKitMesh.js';
 import { WallField } from './WallField.js';
 import { wallPostSpots, wallPosts, type WallArrow } from './wallModel.js';
 
@@ -136,9 +136,16 @@ export function BaseScene({ items, selected = null, alsoSelected = [], wallArrow
       {held[0] && ghost?.reach && <Reach x={held[0].wx} z={held[0].wz} reach={ghost.reach} />}
       <BuildingModels items={built} live={live} selectedId={held.length > 0 ? null : selected?.id ?? null} motion={motion} />
       <SpriteLayer items={painted} live={live} selectedId={held.length > 0 ? null : selected?.id ?? null} motion={motion} />
-      <Suspense fallback={null}>
-        <Kit items={models} ghost={modelsHeld} busy={busy} sites={items} motion={motion} />
-      </Suspense>
+      {(models.length > 0 || modelsHeld.length > 0) && (
+        <Suspense fallback={null}>
+          <Kit items={models} ghost={modelsHeld} motion={motion} />
+        </Suspense>
+      )}
+      {busy && busy.size > 0 && (
+        <Suspense fallback={null}>
+          <BusySites busy={busy} sites={items} />
+        </Suspense>
+      )}
       {builtHeld.length > 0 && <BuildingModels items={builtHeld} lifted />}
       {lifted.length > 0 && <SpriteLayer items={lifted} lifted />}
       {children}
@@ -184,6 +191,17 @@ function Land({ seed }: { seed: number }) {
       byNode.set(node, [...(byNode.get(node) ?? []), r]);
     }
     const out: THREE.InstancedMesh[] = [];
+    const owned: THREE.Material[] = [];
+    const converted = new Map<THREE.Material, THREE.Material>();
+    const adapt = (m: THREE.Material): THREE.Material => {
+      const known = converted.get(m);
+      if (known) return known;
+      const next = downgradePhysical(m);
+      thinNear(next, reach);
+      converted.set(m, next);
+      if (next !== m) owned.push(next);
+      return next;
+    };
     const place = new THREE.Matrix4(), turn = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), at = new THREE.Vector3(), size = new THREE.Vector3(), tint = new THREE.Color();
     for (const [node, rocks] of byNode) {
       const piece = gltf.scene.getObjectByName(node);
@@ -194,8 +212,8 @@ function Land({ seed }: { seed: number }) {
         // The part as the kit holds it (every piece stands at the origin; its own node carries the meshopt
         // quantisation's scale and offset, so it is kept), then put down where the rock stands.
         const local = part.matrixWorld;
-        const im = new THREE.InstancedMesh(part.geometry, part.material, rocks.length);
-        for (const m of Array.isArray(part.material) ? part.material : [part.material]) thinNear(m, reach);
+        const mat = Array.isArray(part.material) ? part.material.map(adapt) : adapt(part.material);
+        const im = new THREE.InstancedMesh(part.geometry, mat, rocks.length);
         rocks.forEach((r, k) => {
           const s = rockPiece(r).scale;
           place.compose(at.set(r.x, 0, r.z), turn.setFromAxisAngle(up, r.yaw), size.set(s, s, s)).multiply(local);
@@ -203,22 +221,22 @@ function Land({ seed }: { seed: number }) {
           const [cr, cg, cb] = rockTint(r);
           im.setColorAt(k, tint.setRGB(cr, cg, cb));
         });
-        im.castShadow = true;
+        im.castShadow = false;
         im.receiveShadow = true;
         im.raycast = () => undefined;
         im.computeBoundingSphere();
         out.push(im);
       });
     }
-    return out;
+    return { draws: out, owned };
   }, [gltf, seed, reach]);
-  useLayoutEffect(() => () => { for (const im of draws) im.dispose(); }, [draws]);
+  useLayoutEffect(() => () => { for (const im of draws.draws) im.dispose(); for (const m of draws.owned) m.dispose(); }, [draws]);
   // How far the eye is from the ground it looks at: the near rocks thin within a share of that.
   useFrame(() => {
     const down = -FORWARD.set(0, 0, -1).applyQuaternion(camera.quaternion).y;
     reach.value = camera.position.y / Math.max(1e-3, down);
   });
-  return <>{draws.map((im) => <primitive key={im.uuid} object={im} />)}</>;
+  return <>{draws.draws.map((im) => <primitive key={im.uuid} object={im} />)}</>;
 }
 
 const FORWARD = new THREE.Vector3();
@@ -284,8 +302,7 @@ function Sun() {
 }
 
 
-function Kit({ items, ghost, busy, sites, motion }: { items: readonly SceneItem[]; ghost: readonly SceneItem[]; sites: readonly SceneItem[]; busy: ReadonlySet<string> | undefined; motion: Props['motion'] }) {
-  const gltf = useLoader(GLTFLoader, BASE_KIT, meshopt);
+function useKitAtlas() {
   const [worlds, space] = useLoader(THREE.TextureLoader, [ATLAS.worlds, ATLAS.space]);
   const materials = useMemo(() => {
     const make = (map: THREE.Texture | undefined) => {
@@ -294,6 +311,36 @@ function Kit({ items, ghost, busy, sites, motion }: { items: readonly SceneItem[
     };
     return { worlds: make(worlds), space: make(space) };
   }, [worlds, space]);
+  useLayoutEffect(() => () => { materials.worlds.dispose(); materials.space.dispose(); }, [materials]);
+  return { worlds, space, materials };
+}
+
+function BusySites({ busy, sites }: { busy: ReadonlySet<string>; sites: readonly SceneItem[] }) {
+  const gltf = useLoader(GLTFLoader, FX_KIT, meshopt);
+  const { materials } = useKitAtlas();
+  const meshes = useMemo(() => {
+    const out = new Map<string, THREE.Mesh>();
+    gltf.scene.updateMatrixWorld(true);
+    gltf.scene.traverse((o) => { if (isMesh(o)) out.set(o.name, o); });
+    return out;
+  }, [gltf]);
+  const frame = meshes.get(KIT_FX.FRAME.node);
+  const drone = meshes.get(KIT_FX.DRONE.node);
+  if (!frame || !drone) return null;
+  return (
+    <>
+      {sites.filter((i) => busy.has(i.id)).map((i) => (
+        <Construction key={i.id} item={i} frame={frame} drone={drone}
+          frameMaterial={materialName(frame) === 'space' ? materials.space : materials.worlds}
+          droneMaterial={materialName(drone) === 'space' ? materials.space : materials.worlds} />
+      ))}
+    </>
+  );
+}
+
+function Kit({ items, ghost, motion }: { items: readonly SceneItem[]; ghost: readonly SceneItem[]; motion: Props['motion'] }) {
+  const gltf = useLoader(GLTFLoader, BASE_KIT, meshopt);
+  const { worlds, space, materials } = useKitAtlas();
   const meshes = useMemo(() => {
     const out = new Map<string, THREE.Mesh>();
     gltf.scene.updateMatrixWorld(true);
@@ -301,8 +348,6 @@ function Kit({ items, ghost, busy, sites, motion }: { items: readonly SceneItem[
     return out;
   }, [gltf]);
   const groups = useMemo(() => groupByNode(items), [items]);
-  const frame = meshes.get(KIT_FX.FRAME.node);
-  const drone = meshes.get(KIT_FX.DRONE.node);
   return (
     <>
       {[...groups].map(([node, list]) => {
@@ -315,11 +360,6 @@ function Kit({ items, ghost, busy, sites, motion }: { items: readonly SceneItem[
         const mesh = meshes.get(g.node);
         return mesh && <GhostModel key={g.id} ghost={g} mesh={mesh} map={materialName(mesh) === 'space' ? space : worlds} />;
       })}
-      {frame && drone && busy && sites.filter((i) => busy.has(i.id)).map((i) => (
-        <Construction key={i.id} item={i} frame={frame} drone={drone}
-          frameMaterial={materialName(frame) === 'space' ? materials.space : materials.worlds}
-          droneMaterial={materialName(drone) === 'space' ? materials.space : materials.worlds} />
-      ))}
     </>
   );
 }

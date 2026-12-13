@@ -24,7 +24,7 @@ import { BattleMarks, type BattleMarksHandle } from './BattleMarks.js';
 import { FieldFrames } from './FieldFrames.js';
 import { TauntRings, type TauntRingsHandle } from './TauntRings.js';
 import { Headings, SiegeWatcher, buildingBars, type SiegeMoment, type SiegeMotion, type UnitSprite } from './siegeView.js';
-import { useKitMesh } from './useKitMesh.js';
+import { FX_KIT, useKitMesh } from './useKitMesh.js';
 
 /**
  * THE LIVE SIEGE IN THE 3D BASE (notebook §10.7, step 4.7b; 5.7; §10.10). Runs the battle each frame and draws
@@ -336,7 +336,7 @@ const SIZE = new THREE.Vector3();
 
 /** Pieces of a fallen building: thrown up and out, falling slowly, gone where they land. */
 function Chunks({ ref }: { ref: Ref<ChunksHandle> }) {
-  const kit = useKitMesh(KIT_OBSTACLES.DEBRIS?.node ?? '');
+  const kit = useKitMesh(KIT_OBSTACLES.DEBRIS?.node ?? '', FX_KIT);
   const im = useRef<THREE.InstancedMesh>(null);
   const flying = useRef<{ x: number; z: number; vx: number; vy: number; vz: number; spin: number; size: number; age: number }[]>([]);
   useImperativeHandle(ref, () => ({

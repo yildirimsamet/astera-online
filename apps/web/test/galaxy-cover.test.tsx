@@ -1,7 +1,8 @@
-import { act, render } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
+import { act, render, renderHook } from '@testing-library/react';
 import { useRef } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { galaxyCover, useGalaxyCover, watchGalaxyCover } from '../src/lib/galaxyCover.js';
+import { coverGalaxy, galaxyCover, useGalaxyCover, useGalaxyCoveredWhole, watchGalaxyCover } from '../src/lib/galaxyCover.js';
 import { SeasonRecap, type SeasonResult } from '../src/screens/SeasonRecap.js';
 import { Sheet } from '../src/ui/kit/index.js';
 import { Sheet as V2Sheet } from '../src/v2/kit/Sheet.js';
@@ -128,5 +129,25 @@ describe('the surfaces that stand over the galaxy', () => {
     expect(galaxyCover()).toBe('whole');
     view.unmount();
     expect(galaxyCover()).toBeNull();
+  });
+
+  // V-11 (review 2026-12-11, EN-19): when the galaxy is wholly covered (e.g. Base open), its canvas must stop drawing completely.
+  it('exposes useGalaxyCoveredWhole and pauses the galaxy canvas frameloop when wholly covered', () => {
+    const { result, unmount } = renderHook(() => useGalaxyCoveredWhole());
+    expect(result.current).toBe(false);
+    let releasePart: (() => void) | undefined;
+    act(() => { releasePart = coverGalaxy('part'); });
+    expect(result.current).toBe(false);
+    let releaseWhole: (() => void) | undefined;
+    act(() => { releaseWhole = coverGalaxy('whole'); });
+    expect(result.current).toBe(true);
+    act(() => { releaseWhole?.(); });
+    expect(result.current).toBe(false);
+    act(() => { releasePart?.(); });
+    unmount();
+
+    const galaxyCanvas = readFileSync('src/galaxy/GalaxyCanvas.tsx', 'utf8');
+    expect(galaxyCanvas).toMatch(/useGalaxyCoveredWhole\(\)/);
+    expect(galaxyCanvas).toMatch(/frameloop=\{coveredWhole \? 'never' : 'demand'\}/);
   });
 });

@@ -1,4 +1,4 @@
-import { useEffect, type RefObject } from 'react';
+import { useEffect, useSyncExternalStore, type RefObject } from 'react';
 
 /**
  * HOW MUCH OF THE GALAXY THE OPEN SHEETS HIDE. Owner, 2026-10-20: "menü, chat vs gibi komple
@@ -41,6 +41,10 @@ export function watchGalaxyCover(listener: () => void): () => void {
     listeners.delete(listener);
   };
 }
+
+/** V-11 (review 2026-12-11, EN-19): true while a full-screen surface (like the v2 Base) hides the whole galaxy. */
+export const useGalaxyCoveredWhole = (): boolean =>
+  useSyncExternalStore(watchGalaxyCover, () => galaxyCover() === 'whole', () => false);
 
 /** Cover the galaxy at `level` until the returned function is called. Idempotent to release. */
 export function coverGalaxy(level: GalaxyCover): () => void {

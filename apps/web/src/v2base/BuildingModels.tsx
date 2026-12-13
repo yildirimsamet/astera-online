@@ -234,7 +234,7 @@ function TypeModels({ type, items, live, selectedId = null, lifted = false, moti
   const clock = useThree((s) => s.clock);
   useLayoutEffect(() => {
     draw(clock.elapsedTime);
-  }, [built, items, live, selectedId, lifted, motion, clock]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [built, items, live, selectedId, lifted, motion, clock]);
   useLayoutEffect(() => {
     gl.shadowMap.needsUpdate = true;
     lastShadowAt.set(gl, clock.elapsedTime);

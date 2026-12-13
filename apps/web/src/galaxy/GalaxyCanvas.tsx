@@ -89,6 +89,7 @@ import {
   Sky,
 } from './Environment.jsx';
 import { useAmbientFrames, useCommittedDemandFrame } from './frames.jsx';
+import { useGalaxyCoveredWhole } from '../lib/galaxyCover.js';
 import { useSchoolPresentation } from '../onboarding/flightSchool/presentation.js';
 import { QUALITY_PRESETS, useRenderQuality } from '../lib/quality.js';
 import { useScaledDprCap } from '../lib/uiScale.js';
@@ -913,6 +914,7 @@ export function GalaxyCanvas({
   const preset = QUALITY_PRESETS[quality];
   // The ceiling moves with the interface size, so the disc costs and looks the same at every size.
   const dprCap = useScaledDprCap(preset.dprCap);
+  const coveredWhole = useGalaxyCoveredWhole();
 
   /**
    * SURVIVING THE PHONE TAKING THE GPU BACK. See `gpuContext.ts` for the crash
@@ -932,7 +934,7 @@ export function GalaxyCanvas({
   return (
     <>
     <Canvas
-      frameloop="demand"
+      frameloop={coveredWhole ? 'never' : 'demand'}
       camera={{ position: initialHomeCameraPosition(...home), fov: GALAXY_FOV, near: 0.1, far: Math.max(600, navigationRadius * 5) }}
       /**
        * A CLAMP, SO THE PRESET CAN ONLY EVER LOWER THE RATIO.
