@@ -287,11 +287,22 @@ export async function openAsteroidHour(
 
     let levelWeights: readonly number[] = ASTEROID_DYNAMIC.levelWeights;
     if (baseApplies(season.rulesetVersion)) {
-      const bases = await tx
+      // Count bases active within the last 24 hours so daily players keep their band supplied
+      // between sessions while abandoned accounts stop skewing spawn weights.
+      const activeSince = new Date(countAt.getTime() - 24 * HOUR_MS);
+      const activeBases = await tx
         .select({ km: v2Bases.km })
         .from(v2Bases)
         .innerJoin(planets, eq(planets.id, v2Bases.planetId))
-        .where(eq(planets.seasonId, season.id));
+        .innerJoin(players, eq(players.id, planets.controllerPlayerId))
+        .where(and(eq(planets.seasonId, season.id), gte(players.lastActiveAt, activeSince)));
+      const bases = activeBases.length > 0
+        ? activeBases
+        : await tx
+          .select({ km: v2Bases.km })
+          .from(v2Bases)
+          .innerJoin(planets, eq(planets.id, v2Bases.planetId))
+          .where(eq(planets.seasonId, season.id));
       const bandCounts = [0, 0, 0, 0, 0, 0];
       for (const row of bases) bandCounts[asteroidBandForKm(row.km)] = (bandCounts[asteroidBandForKm(row.km)] ?? 0) + 1;
       levelWeights = baseAsteroidLevelWeights(bandCounts);

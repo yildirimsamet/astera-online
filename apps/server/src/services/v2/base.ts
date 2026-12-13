@@ -4,7 +4,7 @@ import { baseDueAt, commandCenterLevel, earlyWarningMinutes, miningDockCraft, mi
 import type { Clock } from '../../clock.js';
 import type { Db, Tx } from '../../db/client.js';
 import { neutralPlanetState, planets, scheduledEvents, v2Bases, v2GemLedger } from '../../db/schema.js';
-import { publish } from '../../stream/bus.js';
+import { publish, publishShard } from '../../stream/bus.js';
 import { schedule } from '../../worker/queue.js';
 import { writeInstalled } from '../buildQueue.js';
 import { GameError, addUnits, setBuildingLevel, totalUnitsOf } from '../planet.js';
@@ -109,7 +109,13 @@ export async function saveBase(tx: Tx, row: BaseRow, doc: BaseDoc, now: Date, se
   const [saved] = await tx.update(v2Bases).set({ ...set, doc: storedDoc(doc), km, version: row.version + 1, updatedAt: now })
     .where(eq(v2Bases.accountId, row.accountId)).returning();
   if (!saved) throw new Error('v2 base vanished on write');
-  if (km !== row.km) await setBuildingLevel(tx, row.planetId, 'CORE', km);
+  if (km !== row.km) {
+    await setBuildingLevel(tx, row.planetId, 'CORE', km);
+    await publishShard(tx, row.home.seasonId, 'world');
+    await publish(tx, row.home.playerId, 'private:sight');
+    await publish(tx, row.home.playerId, 'private:sensors');
+    await publish(tx, row.home.playerId, 'private:mining');
+  }
   await writeSensors(tx, row, doc, now);
   await writeDock(tx, row, doc);
   await tx.delete(scheduledEvents).where(and(eq(scheduledEvents.refId, row.planetId), eq(scheduledEvents.kind, 'base_due'), eq(scheduledEvents.status, 'pending')));
@@ -146,6 +152,7 @@ async function writeDock(tx: Tx, row: BaseRow, doc: BaseDoc): Promise<void> {
   const missing = miningDockCraft(level) - ((await totalUnitsOf(tx, row.planetId)).PROSPECTOR ?? 0);
   if (missing > 0) await addUnits(tx, row.planetId, { PROSPECTOR: missing });
   if (miningDockDerrick(level)) await writeInstalled(tx, row.planetId, 'DERRICK', 1);
+  await publish(tx, row.home.playerId, 'private:mining');
 }
 
 /**

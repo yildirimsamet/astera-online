@@ -1520,6 +1520,11 @@ export async function launchHarvest(
     assertOutsideSilentSpace(origin);
 
     const available = origin.homeFleet.PROSPECTOR ?? 0;
+    if (baseApplies(origin.rulesetVersion) && craft > 1) {
+      throw new GameError('NOT_ENOUGH_CRAFT', 'Only 1 Prospector may fly per world', 400, {
+        available: Math.min(1, available),
+      });
+    }
     if (available < craft) {
       throw new GameError('NOT_ENOUGH_CRAFT', `Only ${String(available)} Prospectors at home`, 400, {
         available,

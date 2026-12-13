@@ -117,6 +117,7 @@
   DEATH_STAR_EXISTS: 'La capacité d’Étoiles de la Mort de ce monde est déjà atteinte',
   DEATH_STAR_NOT_READY: 'Aucune Étoile de la Mort n’est prête sur ce monde',
   DEATH_STAR_LOCKED: 'Les conditions requises pour l’Étoile de la Mort ne sont pas remplies',
+  STRATEGIC_DISABLED: 'Les armes stratégiques sont actuellement désactivées',
   INTERCEPTOR_LOADED: "La rampe de ce monde est pleine : {{max}} charges",
   INTERCEPTOR_LOCKED: "Monte d’abord le Radar au niveau {{requiredRadar}}, avec une Antenne en orbite",
   PROBE_BATTERY_LOCKED: "Monte d’abord le Radar au niveau {{requiredRadar}}, avec une Antenne en orbite",

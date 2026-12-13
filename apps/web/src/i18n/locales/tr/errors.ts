@@ -116,6 +116,7 @@ export const errors = {
   DEATH_STAR_EXISTS: 'Bu dünyanın Ölüm Yıldızı kapasitesi dolu',
   DEATH_STAR_NOT_READY: 'Bu dünyada hazır bir Ölüm Yıldızı yok',
   DEATH_STAR_LOCKED: 'Ölüm Yıldızı önkoşulları karşılanmadı',
+  STRATEGIC_DISABLED: 'Stratejik silahlar şu an kapalı',
   INTERCEPTOR_LOADED: "Bu dünyanın rampası dolu: {{max}} şarj",
   INTERCEPTOR_LOCKED: "Önce Radar'ı {{requiredRadar}}. seviyeye çıkar; yörüngede Anten olmalı",
   PROBE_BATTERY_LOCKED: "Önce Radar'ı {{requiredRadar}}. seviyeye çıkar; yörüngede Anten olmalı",

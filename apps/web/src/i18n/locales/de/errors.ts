@@ -119,6 +119,7 @@ export const errors = {
   DEATH_STAR_EXISTS: 'Diese Welt hat ihre Todessternkapazität erreicht',
   DEATH_STAR_NOT_READY: 'Auf dieser Welt ist kein Todesstern bereit',
   DEATH_STAR_LOCKED: 'Todesstern-Voraussetzungen sind nicht erfüllt',
+  STRATEGIC_DISABLED: 'Strategische Waffen sind derzeit deaktiviert',
   INTERCEPTOR_LOADED: "Die Rampe dieser Welt ist voll: {{max}} Ladungen",
   INTERCEPTOR_LOCKED: "Zuerst das Radar auf Stufe {{requiredRadar}} bringen, mit einem Uplink im Orbit",
   PROBE_BATTERY_LOCKED: "Zuerst das Radar auf Stufe {{requiredRadar}} bringen, mit einem Uplink im Orbit",

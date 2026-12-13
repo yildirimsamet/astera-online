@@ -3177,6 +3177,7 @@ function AsteroidFocusHost({
   onSend: (id: string, craft: number) => void;
 }) {
   const planet = usePlanet();
+  const baseGame = useBaseGame() !== null;
   const { homeFor, onCollect, storeFull } = useHaulHome();
   if (!rock) return null;
 
@@ -3211,7 +3212,7 @@ function AsteroidFocusHost({
     <AsteroidFocus
       rock={rock}
       isotopeAccess={isotopeAccess}
-      craftAvailable={planet.data?.fleet.PROSPECTOR ?? 0}
+      craftAvailable={baseGame ? Math.min(1, planet.data?.fleet.PROSPECTOR ?? 0) : (planet.data?.fleet.PROSPECTOR ?? 0)}
       craftHold={mining?.craftHold ?? 0}
       derrick={mining?.derrick ?? false}
       derrickHold={mining?.derrickHold ?? 0}
@@ -3276,6 +3277,7 @@ function DebrisFocusHost({
   onSend: (fieldId: string, craft: number) => void;
 }) {
   const planetQuery = usePlanet();
+  const baseGame = useBaseGame() !== null;
   const { homeFor, onCollect, storeFull } = useHaulHome();
   if (!field) return null;
 
@@ -3299,7 +3301,7 @@ function DebrisFocusHost({
     <DebrisFocus
       field={field}
       planetName={named?.name}
-      craftAvailable={planetQuery.data?.fleet.PROSPECTOR ?? 0}
+      craftAvailable={baseGame ? Math.min(1, planetQuery.data?.fleet.PROSPECTOR ?? 0) : (planetQuery.data?.fleet.PROSPECTOR ?? 0)}
       craftHold={mining?.craftHold ?? 0}
       reachMinutes={reach}
       atHome={homeFor(reach)}

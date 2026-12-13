@@ -8,6 +8,7 @@ import {
   PROBE_DEFENCE,
   PIRATE,
   TRAFFIC,
+  asteroidBandForKm,
   distance,
   radarRange,
   radarRevealsComposition,
@@ -1106,9 +1107,15 @@ export async function galaxyTraffic(
     loadPirateSnapshot(db, seasonId, now),
     ownPlayerId === null ? Promise.resolve(undefined) : personalPirateOf(db, ownPlayerId),
   ]);
+  const ownCore = snapshot.baseRaids !== undefined && ownPlanetId !== null
+    ? (snapshot.coreLevels.get(ownPlanetId)
+      ?? (await db.select({ level: buildings.level }).from(buildings)
+        .where(and(eq(buildings.planetId, ownPlanetId), eq(buildings.type, 'CORE'))).limit(1))[0]?.level
+      ?? 1)
+    : undefined;
   const discovered = mining === null
     ? new Set<number>()
-    : discoveredAsteroidIndexes(mining, epochs, now);
+    : discoveredAsteroidIndexes(mining, epochs, now, undefined, ownCore === undefined ? undefined : asteroidBandForKm(ownCore));
   return projectGalaxyTraffic(
     snapshot,
     ownPlanetId,

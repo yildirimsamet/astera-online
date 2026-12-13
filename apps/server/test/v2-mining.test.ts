@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BASE_ASTEROID_ORE_BY_LEVEL, BASE_RULESET_VERSION, asteroidActive, baseProspectorHold, prospectorReturnSpeed, prospectorSpeed, travelExact } from '@astera/rules';
 import type { BaseDoc } from '@astera/rules/base2d';
-import { asteroidSpawnHours, miningRuns, planets, units } from '../src/db/schema.js';
+import { asteroidSpawnHours, debrisFields, miningRuns, planets, players, units } from '../src/db/schema.js';
 import { asteroidId } from '../src/services/asteroidField.js';
 import { minutesSince } from '../src/clock.js';
 import { loadMiningSnapshot } from '../src/services/mining.js';
@@ -210,5 +210,59 @@ describe('v2 mining', () => {
     expect(done).toBeDefined();
     expect(Math.round(done!.minedAlloy + done!.minedCrystal + done!.minedDeuterium)).toBe(baseProspectorHold(3));
     expect(done!.minedDeuterium).toBeGreaterThan(0);
+  });
+
+  it('keeps cross-band mining targets private in /api/galaxy/traffic, enforces single craft on harvest, and ignores inactive bases in spawn weights', async () => {
+    const rookie = await t.commander('Rookie');
+    await rookie.call('GET', '/api/v2/base');
+    await t.setHome(rookie, { doc: withDock(1, 1) });
+    await t.setHome(me, { doc: withDock(5, 3) });
+
+    // Finding 5: mark Rookie inactive (>24 hours ago) before the next asteroid hour opens.
+    // Active-only band weighting must give Band 3 weight 1 and Band 1 weight 0.
+    const rookiePlanetId = (await t.row(rookie)).planetId;
+    const [rookiePlanet] = await t.db.select({ playerId: planets.controllerPlayerId }).from(planets).where(eq(planets.id, rookiePlanetId));
+    const [mePlanet] = await t.db.select({ playerId: planets.controllerPlayerId }).from(planets).where(eq(planets.id, planetId));
+    t.later(2 * 60 * 60_000);
+    await t.db.update(players)
+      .set({ lastActiveAt: t.clock.now() })
+      .where(eq(players.id, mePlanet!.playerId!));
+    await t.db.update(players)
+      .set({ lastActiveAt: new Date(t.clock.now().getTime() - 26 * 60 * 60_000) })
+      .where(eq(players.id, rookiePlanet!.playerId!));
+    await t.tick();
+    await t.tick();
+    const hours = await t.db.select().from(asteroidSpawnHours).where(eq(asteroidSpawnHours.seasonId, seasonId));
+    const latest = hours.at(-1)!;
+    expect(latest.levelWeights[3]).toBeCloseTo(1, 4);
+    expect(latest.levelWeights[1]).toBe(0);
+
+    // Finding 3: launch `me` (Band 3) at a Lv 3 rock and inspect Rookie's (Band 1) /api/galaxy/traffic.
+    // Rookie must NOT see `arrivesAt` (the rock's public race clock) for a rock outside Band 1.
+    const lv3Id = await rock();
+    const launched = await me.call('POST', '/api/mining/launch', { asteroidId: lv3Id, craft: 1 });
+    expect(launched.statusCode, launched.body).toBe(200);
+    const runId = z.object({ runId: z.string() }).parse(launched.json()).runId;
+    const traffic = z.object({ contacts: z.array(z.object({ id: z.string(), kind: z.string(), arrivesAt: z.string().optional() }).passthrough()) })
+      .parse((await rookie.call('GET', '/api/galaxy/traffic')).json());
+    const contact = traffic.contacts.find((c) => c.id === runId);
+    if (contact) expect(contact.arrivesAt).toBeUndefined();
+
+    // Finding 4: even if a legacy v2 world holds 2 Prospectors in DB, launchHarvest refuses craft > 1.
+    await t.db.update(units).set({ count: 2 }).where(and(eq(units.planetId, planetId), eq(units.hull, 'PROSPECTOR'), eq(units.location, 'home')));
+    const [debris] = await t.db.insert(debrisFields).values({
+      seasonId,
+      planetId,
+      x: 500,
+      y: 0,
+      z: 0,
+      alloy: 5_000,
+      crystal: 5_000,
+      deuterium: 0,
+      createdAt: t.clock.now(),
+    }).returning();
+    const harvestTwo = await me.call('POST', '/api/mining/harvest', { fieldId: debris!.id, craft: 2 });
+    expect(harvestTwo.statusCode, harvestTwo.body).toBe(400);
+    expect(harvestTwo.json()).toMatchObject({ error: 'NOT_ENOUGH_CRAFT' });
   });
 });

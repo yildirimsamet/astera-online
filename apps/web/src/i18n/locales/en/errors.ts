@@ -119,6 +119,7 @@ export const errors = {
   DEATH_STAR_EXISTS: 'This world has reached its Death Star capacity',
   DEATH_STAR_NOT_READY: 'No Death Star is ready on this world',
   DEATH_STAR_LOCKED: 'Death Star prerequisites are not met',
+  STRATEGIC_DISABLED: 'Strategic weapons are currently disabled',
   INTERCEPTOR_LOADED: "This world's pad is full: {{max}} charges",
   INTERCEPTOR_LOCKED: "Raise the Radar to level {{requiredRadar}} first, with an Uplink in orbit",
   PROBE_BATTERY_LOCKED: "Raise the Radar to level {{requiredRadar}} first, with an Uplink in orbit",

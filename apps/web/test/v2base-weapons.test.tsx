@@ -111,6 +111,8 @@ describe('what the weapons did, told', () => {
   it('a base’s refusals read in the player’s words', () => {
     expect(describeError(new ApiError('TARGET_SHIELDED', 'raw', 409, {}))).toBe(i18n.t('base2.refuse.TARGET_SHIELDED'));
     expect(describeError(new ApiError('UNDER_ATTACK', 'raw', 409, {}))).toBe(i18n.t('base2.refuse.UNDER_ATTACK'));
+    expect(describeError(new ApiError('STRATEGIC_DISABLED', 'raw', 403, {}))).toBe(i18n.t('errors.STRATEGIC_DISABLED'));
+    expect(describeError(new ApiError('STRATEGIC_DISABLED', 'raw', 403, {}))).not.toBe(i18n.t('errors.unknown'));
   });
 
   it('its EMP on the galaxy begins with its own hit', () => {

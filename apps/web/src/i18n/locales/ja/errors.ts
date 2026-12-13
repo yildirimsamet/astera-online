@@ -119,6 +119,7 @@ export const errors = {
   DEATH_STAR_EXISTS: "この世界は デス・スター の容量に達しました",
   DEATH_STAR_NOT_READY: "この世界では デス・スター の準備ができていません",
   DEATH_STAR_LOCKED: "デス・スター の前提条件が満たされていません",
+  STRATEGIC_DISABLED: "戦略兵器は現在無効です",
   INTERCEPTOR_LOADED: "この惑星の発射台は満杯です：最大{{max}}発",
   INTERCEPTOR_LOCKED: "先に軌道上にアップリンクを設置し、レーダーをレベル{{requiredRadar}}まで上げてください",
   PROBE_BATTERY_LOCKED: "先に軌道上にアップリンクを設置し、レーダーをレベル{{requiredRadar}}まで上げてください",

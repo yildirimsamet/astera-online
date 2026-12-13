@@ -1,3 +1,4 @@
+import { asteroidBandForKm } from '@astera/rules';
 import { discoveredAsteroidIndexes } from '../services/asteroidField.js';
 import type { CommanderTopology } from '../services/ownership.js';
 import { discoveredPirateIndexes } from '../services/pirateField.js';
@@ -22,6 +23,15 @@ export async function readTrafficView(projections: Projections, self: CommanderT
     projections.pirateSnapshot(self.seasonId, now),
     projections.personalPirateFor(self.playerId, self.seasonId),
   ]);
+  const miningIndexes = new Set(snapshot.miningRows.flatMap(({ run }) =>
+    run.asteroidIndex === null ? [] : [run.asteroidIndex]));
+  let onlyLevel: number | undefined;
+  if (snapshot.baseRaids !== undefined && miningIndexes.size > 0) {
+    const ownCore = snapshot.coreLevels.get(self.capitalPlanetId)
+      ?? (await projections.worlds(self.seasonId, now)).find((world) => world.id === self.capitalPlanetId)?.coreLevel
+      ?? 1;
+    onlyLevel = asteroidBandForKm(ownCore);
+  }
   return {
     contacts: projectGalaxyTraffic(
       snapshot,
@@ -32,8 +42,7 @@ export async function readTrafficView(projections: Projections, self: CommanderT
       sensors,
       // Traffic needs discovery only for rocks with actual flights. Solving
       // every retained orbit for every caller repeats the field endpoint's work.
-      discoveredAsteroidIndexes(mining, epochs, now, new Set(snapshot.miningRows.flatMap(({ run }) =>
-        run.asteroidIndex === null ? [] : [run.asteroidIndex]))),
+      discoveredAsteroidIndexes(mining, epochs, now, miningIndexes, onlyLevel),
       pirates,
       discoveredPirateIndexes(pirates, epochs, now),
       ownPirate,

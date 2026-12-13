@@ -93,6 +93,17 @@ describe('split mining view', () => {
     });
   });
 
+  it('preserves a v2 field-provided deuteriumShare even when status.isotopes has not caught up yet', () => {
+    const v2Field: MiningFieldView = {
+      ...field,
+      asteroids: [{ ...field.asteroids[0]!, isotopeRich: true, deuteriumShare: 0.006 }],
+    };
+    expect(mergeMiningViews(v2Field, { ...status, isotopes: [] })?.asteroids[0]).toMatchObject({
+      isotopeRich: true,
+      deuteriumShare: 0.006,
+    });
+  });
+
   it('preserves the server-defined next field change', () => {
     expect(mergeMiningViews(field, status)?.nextFieldChangeAt)
       .toEqual(new Date('2026-01-01T00:05:00.000Z'));

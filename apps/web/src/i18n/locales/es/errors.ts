@@ -119,6 +119,7 @@ export const errors = {
   DEATH_STAR_EXISTS: 'Este mundo ha alcanzado su capacidad de Estrella de la Muerte',
   DEATH_STAR_NOT_READY: 'Ninguna Estrella de la Muerte está lista en este mundo',
   DEATH_STAR_LOCKED: 'No se cumplen los requisitos previos de la Estrella de la Muerte',
+  STRATEGIC_DISABLED: 'Las armas estratégicas están desactivadas actualmente',
   INTERCEPTOR_LOADED: "La plataforma de este mundo está llena: {{max}} cargas",
   INTERCEPTOR_LOCKED: "Primero sube el Radar al nivel {{requiredRadar}}, con un enlace ascendente en órbita",
   PROBE_BATTERY_LOCKED: "Primero sube el Radar al nivel {{requiredRadar}}, con un enlace ascendente en órbita",

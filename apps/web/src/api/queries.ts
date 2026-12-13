@@ -519,7 +519,7 @@ export function mergeMiningViews(
       // research-gated response only adds its composition. OR also tolerates the two split requests landing from
       // adjacent snapshots without ever downgrading information already shown.
       isotopeRich: asteroid.isotopeRich || isotopeById.has(asteroid.id),
-      deuteriumShare: isotopeById.get(asteroid.id) ?? null,
+      deuteriumShare: isotopeById.get(asteroid.id) ?? asteroid.deuteriumShare ?? null,
     })),
     debris: field.debris,
     nextFieldChangeAt: field.nextFieldChangeAt,
