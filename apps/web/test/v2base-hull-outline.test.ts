@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { OUTLINE_VERTEX } from '../src/v2base/Hulls.js';
+import { TAUNT_VERTEX } from '../src/v2base/TauntRings.js';
 
 /**
  * Owner 2026-12-09 (M11): "gemilerin outline'ları kayıyor. Bakış açımıza göre dış çevresinde outline olmalı, kayıp bir
@@ -26,5 +27,11 @@ describe('a ship\'s border round its hull', () => {
   it('the battle\'s border is pushed back along the line of sight, as the galaxy\'s is', () => {
     expect(OUTLINE_VERTEX).toMatch(/seen\.xyz \+= normalize\(seen\.xyz\) \* [\d.]+ \* size;/);
     expect(OUTLINE_VERTEX).not.toMatch(/seen\.z \+= uNearer - /);
+  });
+
+  // T-16 (review 2026-12-11, GF-15): InstancedMesh has no instanceColor before setColorAt; unguarded use breaks shader compile.
+  it('guards instanceColor in the shield lure and barrier vertex shader', () => {
+    expect(TAUNT_VERTEX).toMatch(/#ifdef\s+USE_INSTANCING_COLOR[\s\S]*instanceColor[\s\S]*#else[\s\S]*#endif/);
+    expect(TAUNT_VERTEX).toMatch(/#ifdef\s+USE_INSTANCING[\s\S]*instanceMatrix[\s\S]*#endif/);
   });
 });

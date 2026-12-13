@@ -42,13 +42,21 @@ export interface TauntRingsHandle { draw: (rings: readonly TauntRing[], at: (idx
 const FRONT = (200 / 180) * Math.PI;
 const WALL_HIGH = 1.3;
 
-const VERTEX = /* glsl */`
+export const TAUNT_VERTEX = /* glsl */`
   varying vec2 vUv;
   varying vec3 vInk;
   void main() {
     vUv = uv;
-    vInk = instanceColor;
-    gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+    #ifdef USE_INSTANCING_COLOR
+      vInk = instanceColor;
+    #else
+      vInk = vec3(1.0);
+    #endif
+    vec4 local = vec4(position, 1.0);
+    #ifdef USE_INSTANCING
+      local = instanceMatrix * local;
+    #endif
+    gl_Position = projectionMatrix * modelViewMatrix * local;
   }`;
 const WALL_FRAGMENT = /* glsl */`
   uniform sampler2D uArt;
@@ -93,10 +101,11 @@ export function TauntRings({ ref }: { ref: Ref<TauntRingsHandle> }) {
     const geometry = new THREE.CylinderGeometry(1, 1, WALL_HIGH, 40, 1, true, Math.PI / 2 - FRONT / 2, FRONT).translate(0, WALL_HIGH / 2, 0);
     for (const art of [cellsArt!, ringArt!]) { art.wrapS = art.wrapT = THREE.RepeatWrapping; }
     const material = new THREE.ShaderMaterial({
-      vertexShader: VERTEX, fragmentShader: WALL_FRAGMENT, uniforms: { uArt: { value: cellsArt }, uTime: time },
+      vertexShader: TAUNT_VERTEX, fragmentShader: WALL_FRAGMENT, uniforms: { uArt: { value: cellsArt }, uTime: time },
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false,
     });
     const m = new THREE.InstancedMesh(geometry, material, MOST);
+    m.setColorAt(0, OURS);
     m.count = 0;
     m.frustumCulled = false;
     m.renderOrder = 1;
@@ -107,10 +116,11 @@ export function TauntRings({ ref }: { ref: Ref<TauntRingsHandle> }) {
     // A unit disc lying flat: the decoy field and its emitter ring.
     const geometry = new THREE.PlaneGeometry(2, 2);
     const material = new THREE.ShaderMaterial({
-      vertexShader: VERTEX, fragmentShader: LURE_FRAGMENT, uniforms: { uArt: { value: cellsArt }, uRing: { value: ringArt } },
+      vertexShader: TAUNT_VERTEX, fragmentShader: LURE_FRAGMENT, uniforms: { uArt: { value: cellsArt }, uRing: { value: ringArt } },
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
     });
     const m = new THREE.InstancedMesh(geometry, material, MOST);
+    m.setColorAt(0, OURS);
     m.count = 0;
     m.frustumCulled = false;
     m.renderOrder = 1;
