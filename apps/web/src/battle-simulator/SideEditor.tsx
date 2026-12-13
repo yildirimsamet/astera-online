@@ -1,12 +1,15 @@
 import { memo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { GROUND_HULLS, HULLS, MOBILE_HULLS, PIRATE, RESEARCH_PROJECTS, STARTER, fleetCount, hullTech, shipCanFight, type HullId } from '@astera/rules';
+import { GROUND_HULLS, HULLS, MOBILE_HULLS, MULTI_WORLD, PIRATE, RESEARCH_PROJECTS, STARTER, fleetCount, hullOfferedInRuleset, hullTech, shipCanFight, type HullId } from '@astera/rules';
 import { hullLabel, researchName } from '../i18n/names.js';
 import { HULL_ART } from '../ui/assets.js';
 import { COMBAT_RESEARCH, SIMULATION_UNIT_LIMIT, type BattleScenario, type SimulationParticipant } from './scenario.js';
 import { SimulationNumberInput } from './SimulationNumberInput.js';
 import { ClassChip } from '../ui/CounterMark.js';
 import { Toggle } from '../game-ui/index.js';
+
+// D-02: the v1 battle simulator only runs hulls playable in the live ruleset; v2 PHYSICAL/BASE hulls have 0/0 legacy stats.
+const MAIN_HULLS: readonly HullId[] = MOBILE_HULLS.filter(id => hullOfferedInRuleset(id, MULTI_WORLD.rulesetVersion));
 
 export const SideEditor = memo(function SideEditor({ side, scenario, update, invalidFields }: {
   side: 'attackers' | 'defenders'; scenario: BattleScenario; update: (mutate: (draft: BattleScenario) => void) => void;
@@ -16,7 +19,7 @@ export const SideEditor = memo(function SideEditor({ side, scenario, update, inv
   const owners = scenario[side], pirate = side === 'defenders' && scenario.pirateLevel > 0;
   // Aboard a ship the editor offers what this galaxy has: its hulls, its two research lines, one side each.
   const here = scenario.galaxy === 'STARTER';
-  const hullsHere = here ? STARTER.hulls : MOBILE_HULLS;
+  const hullsHere = here ? STARTER.hulls : MAIN_HULLS;
   const researchHere = here ? COMBAT_RESEARCH.filter(id => (STARTER.research.projects as readonly string[]).includes(id)) : COMBAT_RESEARCH;
   const editOwner = (index: number, change: (owner: SimulationParticipant) => void) => { update(draft => { change(draft[side][index]!); }); };
   const rows = (owner: SimulationParticipant, index: number, hulls: readonly HullId[]) => hulls.map(hull => {

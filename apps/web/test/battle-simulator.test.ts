@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { COMBAT, HULLS, PIRATE, activeBattleFleet, escapeFuel, fleetCount, mulberry32, pirateOverrun, resolveBattle, resolveMonumentCombat, shieldHp, shipShieldHp } from '@astera/rules';
+import { COMBAT, HULLS, MOBILE_HULLS, MULTI_WORLD, PIRATE, activeBattleFleet, escapeFuel, fleetCount, hullOfferedInRuleset, mulberry32, pirateOverrun, resolveBattle, resolveMonumentCombat, shieldHp, shipShieldHp } from '@astera/rules';
 import { DEFAULT_SCENARIO, SIMULATION_UNIT_LIMIT, escapedShipCount, scenarioSchema, simulateScenario } from '../src/battle-simulator/scenario.js';
 import { VOLLEY_SECONDS, buildReplayTimeline, sampleReplay, type ShotEvent } from '../src/battle-simulator/timeline.js';
 
@@ -96,6 +96,19 @@ describe('isolated battle simulator uses the real shared rules', () => {
     const run = simulateScenario(scenario);
     expect(run.escape).toBeNull();
     expect(run.recording.ships.filter(s => s.side === 'DEFENCE' && s.hull === 'DART')).toHaveLength(205);
+  });
+
+  // D-02 (review 2026-12-11): v2 PHYSICAL and BASE hulls cannot fight in the v1 simulator.
+  it('rejects v2 physical and base hulls at schema validation', () => {
+    const excluded = MOBILE_HULLS.filter(id => !hullOfferedInRuleset(id, MULTI_WORLD.rulesetVersion));
+    expect(excluded.length).toBeGreaterThan(0);
+    for (const id of excluded) {
+      const parsed = scenarioSchema.safeParse({
+        ...DEFAULT_SCENARIO,
+        attackers: [{ id: 'a', fleet: { [id]: 1 } }],
+      });
+      expect(parsed.success, id).toBe(false);
+    }
   });
 
   it.each([

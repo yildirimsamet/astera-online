@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import {
-  ALL_HULLS, BATTLE_REPLAY_RESEARCH, ESCAPE, HULLS, PIRATE, RESEARCH_PROJECTS, activeBattleFleet, createBattleRecording,
-  fleetCount, fleetEntries, mulberry32, partitionCombatFleet, pirateOverrun, resolveBattle, resolveMonumentCombat, resolveRaid, shieldHp, starterBattle, vesselAegisHp,
+  ALL_HULLS, BATTLE_REPLAY_RESEARCH, ESCAPE, HULLS, MULTI_WORLD, PIRATE, RESEARCH_PROJECTS, activeBattleFleet, createBattleRecording,
+  fleetCount, fleetEntries, hullOfferedInRuleset, mulberry32, partitionCombatFleet, pirateOverrun, resolveBattle, resolveMonumentCombat, resolveRaid, shieldHp, starterBattle, vesselAegisHp,
   type BattleRecording, type BattleReplayData, type BattleReplayOwner, type DefenderStack, type EscapeOutcome, type Fleet, type HullId, type HpDamageLot, type JointAttackerStack,
 } from '@astera/rules';
 
@@ -12,7 +12,7 @@ import {
  */
 export const SIMULATION_UNIT_LIMIT = 1000;
 export const COMBAT_RESEARCH = BATTLE_REPLAY_RESEARCH;
-const hull = z.string().refine((value): value is HullId => ALL_HULLS.some(id => id === value), 'unknown hull');
+const hull = z.string().refine((value): value is HullId => ALL_HULLS.some(id => id === value && hullOfferedInRuleset(id, MULTI_WORLD.rulesetVersion)), 'unknown hull');
 const fleet = z.record(hull, z.number().int().min(0).max(SIMULATION_UNIT_LIMIT)).default({});
 const health = z.record(hull, z.number().int().min(1).max(100)).default({});
 const level = (id: typeof COMBAT_RESEARCH[number]) => z.number().int().min(0).max(RESEARCH_PROJECTS[id].maxLevel).default(0);

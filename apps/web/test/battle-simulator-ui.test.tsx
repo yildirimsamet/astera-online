@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BattleSimulator } from '../src/battle-simulator/BattleSimulator.js';
 import { runSimulation } from '../src/battle-simulator/runner.js';
-import { HULLS, PIRATE } from '@astera/rules';
+import { HULLS, MOBILE_HULLS, MULTI_WORLD, PIRATE, hullOfferedInRuleset } from '@astera/rules';
 import { DEFAULT_SCENARIO, SIMULATION_UNIT_LIMIT, simulateScenario } from '../src/battle-simulator/scenario.js';
 
 vi.mock('../src/battle-simulator/BattleStage.js', () => ({ BattleStage: () => <div data-testid="battle-stage" /> }));
@@ -249,6 +249,22 @@ describe('battle simulator editor and replay', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Simulate (battle|again)$/ }));
     await waitFor(() => { expect(vi.mocked(runSimulation).mock.calls.at(-1)?.[0].defenders).toHaveLength(2); });
     expect(vi.mocked(runSimulation).mock.calls.at(-1)?.[0].automaticEscape).toBe(true);
+  });
+
+  // D-02 (review 2026-12-11): the v1 simulator must not offer v2 PHYSICAL/BASE hulls (atk/hp 0, RangeError in v1 combat).
+  it('offers only hulls playable in the v1 combat engine, hiding v2 physical and base hulls', async () => {
+    render(<BattleSimulator onLeave={vi.fn()} />);
+    await screen.findByTestId('battle-stage');
+    const attacker = screen.getByRole('tabpanel', { name: 'Attacker' });
+    const offered = MOBILE_HULLS.filter(id => hullOfferedInRuleset(id, MULTI_WORLD.rulesetVersion));
+    const excluded = MOBILE_HULLS.filter(id => !hullOfferedInRuleset(id, MULTI_WORLD.rulesetVersion));
+    expect(excluded.length).toBeGreaterThan(0);
+    for (const id of offered) {
+      expect(attacker.querySelector(`[data-sim-field="attackers.0.fleet.${id}"]`), id).not.toBeNull();
+    }
+    for (const id of excluded) {
+      expect(attacker.querySelector(`[data-sim-field="attackers.0.fleet.${id}"]`), id).toBeNull();
+    }
   });
 });
 
