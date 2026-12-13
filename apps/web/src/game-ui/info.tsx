@@ -18,7 +18,14 @@ const HUE_GLYPH: Record<StatHue, GlyphId> = {
   hp: 'shield', dps: 'attack', range: 'target', speed: 'speed', housing: 'bay', time: 'clock', splash: 'target', heal: 'repair', storage: 'crate',
 };
 
-const share = (n: number, of: number): number => (of > 0 ? Math.min(1, Math.max(0, n / of)) : 1);
+/** Non-zero Lv1 figures still show a visible stub and gain slice on wide multi-level scales (T-07). */
+const MIN_FILL = 0.05;
+const MIN_GAIN = 0.03;
+const share = (n: number, of: number): number => {
+  if (of <= 0) return 1;
+  if (n <= 0) return 0;
+  return Math.min(1, Math.max(MIN_FILL, n / of));
+};
 const pct = (n: number): string => `${String(Math.round(n * 1000) / 10)}%`;
 
 /** A painted icon, or the glyph drawn in the figure's colour while the picture is missing. */
@@ -54,7 +61,8 @@ export function StatBar({ hue, art, glyph, label, value, gain, now, next, max, m
   maxed?: string;
 }) {
   const fill = share(now, max);
-  const grown = next === null ? fill : Math.max(fill, share(next, max));
+  const rawGrown = next === null ? fill : Math.max(fill, share(next, max));
+  const grown = next !== null && next > now && fill < 1 ? Math.min(1, Math.max(rawGrown, fill + MIN_GAIN)) : rawGrown;
   const style: CssVars = { '--fill': pct(fill), '--gain': pct(grown - fill) };
   return (
     <div className="gk-statbar" data-hue={hue} style={style}>

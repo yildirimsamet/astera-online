@@ -19,3 +19,10 @@ export function nameTagOf(item: { kind: string; type: string; level: number }, d
   const army = armyView(doc, now);
   return { level, count: item.type === 'FLEET_HANGAR' ? army.room : army.capsules.slots };
 }
+
+/** Keeps a horizontally centred roof tag inside the viewport edges so edge buildings never clip their name. */
+export function clampTagX(x: number, tagWidth: number, screenWidth: number, pad = 8): number {
+  const half = tagWidth / 2 + pad;
+  if (half * 2 >= screenWidth) return screenWidth / 2;
+  return Math.min(screenWidth - half, Math.max(half, x));
+}

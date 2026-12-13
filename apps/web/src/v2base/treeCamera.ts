@@ -25,9 +25,10 @@ export function clampTreeView(c: TreeCamera, screen: TreeScreen): TreeCamera {
   return { zoom, x: axis(c.x, TREE_WORLD.width * zoom, screen.width), y: axis(c.y, TREE_WORLD.height * zoom, screen.height) };
 }
 
-/** The view a visit opens on: the trunk's middle node on the screen's middle, the trunk (names and all) sitting low and whole. */
+/** The view a visit opens on: the trunk's middle node on the screen's middle, fitting the whole tree width on phones so edge cards never clip. */
 export function initialTreeView(screen: TreeScreen): TreeCamera {
-  const zoom = TREE_ZOOM.start;
+  const fitWidth = (screen.width - 8) / TREE_WORLD.width;
+  const zoom = clamp(Math.min(TREE_ZOOM.start, fitWidth), TREE_ZOOM.min, TREE_ZOOM.max);
   const trunk = TREE_POSITIONS.WIDE_STORES;
   return clampTreeView({ zoom, x: screen.width / 2 - trunk.x * zoom, y: screen.height - 56 - (trunk.y + 90) * zoom }, screen);
 }

@@ -87,14 +87,21 @@ describe('TreeScreen canvas', () => {
   it('greys a locked node and says why: the trunk levels still missing, the chain step, the branch levels', () => {
     open(base({ ORE_YIELD: 1 }));
     expect(nodeButton('THRUSTERS')).toHaveAttribute('data-state', 'locked');
-    expect(nodeButton('THRUSTERS').textContent).toContain('1/4');
+    // T-11 (review 2026-12-11, UI-12): gate badge names the source branch + carries a lock glyph so "1/4" is not misread as level pips.
+    const branchMark = nodeButton('THRUSTERS').querySelector('.v2-tree__mark');
+    expect(branchMark?.textContent).toBe('Core 1/4');
+    expect(branchMark?.querySelector('svg')).not.toBeNull();
     expect(nodeButton('ORE_YIELD')).toHaveAttribute('data-state', 'open');
     cleanup();
     open(base({ ...TRUNK, THRUSTERS: 1 }));
     expect(nodeButton('FUEL_CYCLE')).toHaveAttribute('data-state', 'locked');
-    expect(nodeButton('FUEL_CYCLE').textContent).toContain('1/2');
+    const chainMark = nodeButton('FUEL_CYCLE').querySelector('.v2-tree__mark');
+    expect(chainMark?.textContent).toContain('1/2');
+    expect(chainMark?.querySelector('svg')).not.toBeNull();
     expect(nodeButton('SHIP_GUNS')).toHaveAttribute('data-state', 'open');
-    expect(nodeButton('SIEGE_MASTER').textContent).toContain('1/15');
+    const tipMark = nodeButton('SIEGE_MASTER').querySelector('.v2-tree__mark');
+    expect(tipMark?.textContent).toBe('Attack 1/15');
+    expect(tipMark?.querySelector('svg')).not.toBeNull();
   });
 
   it('shows the countdown on the node the Lab is working on, and the maxed ones as maxed', () => {

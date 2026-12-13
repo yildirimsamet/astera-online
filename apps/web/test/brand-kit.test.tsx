@@ -1,4 +1,6 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BRAND_RECALL } from '@astera/rules';
@@ -58,6 +60,18 @@ describe('the address quiz on the kit', () => {
     expect(oldPaint(dialog)).toEqual([]);
     const go = within(dialog).getByRole('button', { name: i18n.t('brand.continue') });
     expect(go).toHaveClass('gk-btn', 'gk-btn--action');
+  });
+
+  // T-14 (review 2026-12-11): resource labels in the quiz reward tray share consistent capitalisation in TR, and quietTitle kit sheets get the painted red close button.
+  it('capitalises reward resource labels consistently in Turkish and uses the kit close selector for quietTitle sheets', async () => {
+    await i18n.changeLanguage('tr');
+    quiz();
+    const dialog = screen.getByRole('dialog');
+    const labels = [...dialog.querySelectorAll('.gk-quizreward dt span')].map((el) => el.textContent);
+    expect(labels).toEqual(['Alaşım', 'Kristal', 'Döteryum']);
+    expect(dialog.querySelector('[data-sheet-close]')).toHaveClass('gk-round');
+    const css = readFileSync(resolve(process.cwd(), 'src/game-ui/game-ui.css'), 'utf8');
+    expect(css).toMatch(/\.gk-skin\s+\[data-sheet-close\]\.gk-round/);
   });
 });
 

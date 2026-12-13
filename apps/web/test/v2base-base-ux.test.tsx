@@ -7,6 +7,7 @@ import { droneOrbit } from '../src/v2base/terrain.js';
 import { tileFacts } from '../src/v2base/infoModel.js';
 import { ShopSheet } from '../src/v2base/ShopSheet.js';
 import { roofMarkVisible } from '../src/v2base/siteModel.js';
+import { clampTagX } from '../src/v2base/nameTag.js';
 
 const T0 = Date.UTC(2026, 11, 3);
 
@@ -61,5 +62,17 @@ describe('v2 base and shop UX fixes (T-09, T-03, T-04, T-06)', () => {
     expect(roofMarkVisible(job, false)).toBe(true);
     expect(roofMarkVisible(collect, true)).toBe(true);
     expect(roofMarkVisible(undefined, false)).toBe(false);
+  });
+
+  // T-19 (review 2026-12-11, UI-14): selected building nametag stays inside the screen edges instead of clipping at x < 0.
+  it('clamps the selected building nametag centre inside safe viewport edges', () => {
+    // 160 px wide tag at x=30 on a 350 px screen would start at -50 px; clamp keeps left >= 8 px (centre >= 88 px).
+    expect(clampTagX(30, 160, 350)).toBe(88);
+    // Right edge: centre <= 350 - 88 = 262 px.
+    expect(clampTagX(330, 160, 350)).toBe(262);
+    // Mid-screen stays untouched.
+    expect(clampTagX(180, 160, 350)).toBe(180);
+    // Tag wider than screen centres horizontally.
+    expect(clampTagX(10, 400, 350)).toBe(175);
   });
 });

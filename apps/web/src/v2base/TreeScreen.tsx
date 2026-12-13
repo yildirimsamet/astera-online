@@ -168,12 +168,15 @@ function gateText(t: TFunction, gate: TreeGate): string {
   }
 }
 
-/** A node's card: its picture, name, and at its foot the level pips, or why it is shut ("1/4", "Lab 5"), or the clock of its running level. */
+/** A node's card: its picture, name, and at its foot the level pips, or why it is shut ("Core 1/4", "Lab 5"), or the clock of its running level. */
 function NodeButton({ node, name, left, onPress }: { node: TreeNodeView; name: string; left: string | null; onPress: () => void }) {
   const { t } = useTranslation();
   const mark = node.gate === null ? null
     : node.gate.kind === 'lab' ? t('base2.army.labNeeds', { level: node.gate.level })
-      : `${String(node.gate.have)}/${String(node.gate.need)}`;
+      : node.gate.kind === 'branch' ? `${t('base2.tree.branches.TRUNK')} ${String(node.gate.have)}/${String(node.gate.need)}`
+        : node.gate.kind === 'tip' ? `${t(`base2.tree.branches.${node.branch}`)} ${String(node.gate.have)}/${String(node.gate.need)}`
+          : `${String(node.gate.have)}/${String(node.gate.need)}`;
+  const gateLocked = left === null && node.gate !== null && node.gate.kind !== 'lab';
   const box = treeBox(node.id);
   return (
     <button type="button" className="v2-tree__node" data-node={node.id} data-state={node.state} data-branch={node.branch} data-tip={node.tip ? '' : undefined}
@@ -186,7 +189,12 @@ function NodeButton({ node, name, left, onPress }: { node: TreeNodeView; name: s
       <span className="v2-tree__pips" aria-hidden="true">
         {Array.from({ length: node.max }, (_, i) => <i key={i} data-pip={i < node.level ? 'on' : 'off'} />)}
       </span>
-      {(left !== null || mark !== null) && <span className="gk-num v2-tree__mark">{left !== null && <Glyph id="clock" />}{left ?? mark}</span>}
+      {(left !== null || mark !== null) && (
+        <span className="gk-num v2-tree__mark" title={left === null && node.gate !== null ? gateText(t, node.gate) : undefined}>
+          {left !== null ? <Glyph id="clock" /> : gateLocked ? <Glyph id="lock" /> : null}
+          {left ?? mark}
+        </span>
+      )}
     </button>
   );
 }

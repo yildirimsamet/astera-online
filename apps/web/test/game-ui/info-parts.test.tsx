@@ -36,6 +36,20 @@ describe('the stat bar', () => {
     expect(bar.style.getPropertyValue('--gain')).toBe('0%');
   });
 
+  // T-07 (review 2026-12-11): Lv1 capacity bars with wide Lv1..Lv12 ranges still show a visible fill stub and gain slice.
+  it('shows a visible minimum fill and gain slice for tiny non-zero figures, while keeping true zero empty', () => {
+    const { container, rerender } = render(
+      <StatBar hue="storage" label="Alaşım kapasitesi" value="1.000" gain="+1.500" now={1000} next={2500} max={200_000} />,
+    );
+    const bar = container.querySelector<HTMLElement>('.gk-statbar')!;
+    expect(parseFloat(bar.style.getPropertyValue('--fill'))).toBeGreaterThanOrEqual(5);
+    expect(parseFloat(bar.style.getPropertyValue('--gain'))).toBeGreaterThanOrEqual(3);
+
+    rerender(<StatBar hue="storage" label="Boş" value="0" now={0} next={null} max={200_000} />);
+    expect(bar.style.getPropertyValue('--fill')).toBe('0%');
+    expect(bar.style.getPropertyValue('--gain')).toBe('0%');
+  });
+
   it('shows the painted icon and falls back to the glyph in its colour when the picture is missing', () => {
     const { container } = render(<StatBar hue="time" art="/stat-time.webp" glyph="clock" label="Süre" value="4 sa" now={1} next={null} max={1} />);
     const img = container.querySelector('img');

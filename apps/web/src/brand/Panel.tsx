@@ -42,13 +42,16 @@ export function BrandLockup() {
   </div>;
 }
 
+const capFirst = (word: string, locale?: string): string =>
+  word.length > 0 ? word.slice(0, 1).toLocaleUpperCase(locale) + word.slice(1) : word;
+
 /** The quiz's reward, first, on the kit's figures in each resource's colour (G13-d). */
 export function BrandRewardTray({ reward, label }: { reward: { alloy: number; crystal: number; deuterium: number }; label: string }) {
   const { t, i18n } = useTranslation();
   return <div className="gk-well gk-quizreward">
     <p className="gk-label">{label}</p>
     <dl>{(['alloy', 'crystal', 'deuterium'] as const).map(resource => <div key={resource} data-resource={resource}>
-      <dt><img src={RESOURCE_ART[resource]} alt="" draggable={false} /><span>{t(`vocabulary.resource.${resource}`)}</span></dt>
+      <dt><img src={RESOURCE_ART[resource]} alt="" draggable={false} /><span>{capFirst(t(`vocabulary.resource.${resource}`), i18n.resolvedLanguage)}</span></dt>
       <dd className="gk-num">+{reward[resource].toLocaleString(i18n.resolvedLanguage)}</dd>
     </div>)}</dl>
   </div>;

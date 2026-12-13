@@ -19271,10 +19271,14 @@ html[data-hud-stage="2"] [data-dock] {
 .gk-skin .gk-sheet__title { font-size: var(--gk-t-head); line-height: 26px; }
 .gk-skin .gk-sheet__title[data-long] { font-size: var(--gk-t-title); line-height: 22px; }
 .gk-skin .gk-sheet__meta { font-size: var(--gk-t-lead); }
-.gk-skin .gk-sheet__head > .gk-round { background: none; box-shadow: none; }
+.gk-skin .gk-sheet__head > .gk-round,
+.gk-skin [data-sheet-close].gk-round { background: none; box-shadow: none; }
 .gk-skin .gk-sheet__head > .gk-round::before,
-.gk-skin .gk-sheet__head > .gk-round::after { display: none; }
-.gk-skin .gk-sheet__head > .gk-round .gk-round__face {
+.gk-skin .gk-sheet__head > .gk-round::after,
+.gk-skin [data-sheet-close].gk-round::before,
+.gk-skin [data-sheet-close].gk-round::after { display: none; }
+.gk-skin .gk-sheet__head > .gk-round .gk-round__face,
+.gk-skin [data-sheet-close].gk-round .gk-round__face {
   width: 36px;
   height: 36px;
   border: 0;
@@ -19282,9 +19286,11 @@ html[data-hud-stage="2"] [data-dock] {
   background: url('/assets/v2base/kit/key-round.webp') center / contain no-repeat;
   box-shadow: none;
 }
-/* the close is the head's last key: the painted red one, its X painted on */
-.gk-skin .gk-sheet__head > .gk-round:last-child .gk-round__face { background-image: url('/assets/v2base/kit/close.webp'); }
-.gk-skin .gk-sheet__head > .gk-round:last-child .gk-round__face .gk-glyph { visibility: hidden; }
+/* the close is the head's last key (or any quietTitle sheet's close): the painted red one, its X painted on */
+.gk-skin .gk-sheet__head > .gk-round:last-child .gk-round__face,
+.gk-skin [data-sheet-close].gk-round .gk-round__face { background-image: url('/assets/v2base/kit/close.webp'); }
+.gk-skin .gk-sheet__head > .gk-round:last-child .gk-round__face .gk-glyph,
+.gk-skin [data-sheet-close].gk-round .gk-round__face .gk-glyph { visibility: hidden; }
 
 /* a figure: a card, its painted icon in a round socket, the words above a sunken bar */
 .gk-skin .gk-statbar {
