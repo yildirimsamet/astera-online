@@ -1,21 +1,19 @@
-import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { StoredResource } from '@astera/rules/base2d';
 import type { Mote } from './siegeFx.js';
 
 /**
  * THE LOOT, AS CARGO (owner 2026-12-06: "the resources flying to the capsule are ugly, simple, cheap"; 2026-12-07: nearly
- * invisible on a phone at the battle zoom; and the hatch-to-chunk bars "cut across the whole base", so no bars at all). VFX brief:
- *  - What happens: a storage is breached and 2 to 8 big chunks of its ore (1.4 tiles) burst out of it and tumble up; then each
- *    is lobbed on a slight arc to the rocket's hatch, faster and faster, a short tapered streak of its ore's colour (1.0 to 1.4
- *    tiles) streaming behind it like a thrown ember; at the hatch a small spark snaps, the ring flashes the ore's colour for
- *    0.25 s and a "+1,2K" rises over the rocket.
- *  - Library: chunks procedural low-poly meshes lit by the hulls' sky envMap (alloy = dark rock with hot orange veins, crystal =
- *    blue shards, deuterium = dark rock with acid-green veins, as in the status bar). Streak: the `COMET` frame of `siege-fx.webp`
- *    (a ragged-tailed comet), lying ALONG the chunk's way, never longer than 1.4 tiles. Landing: the sheet's `SPARK`.
- *  - Why: a solid, lit chunk thrown home with a comet tail reads as plunder in flight and says where it is going, with nothing
- *    drawn across the base; the spark and the number say it arrived and how much.
- * The motion (`chunkAt`), the streak (`trailOf`, `trailAlpha`) and the shapes (`chunkGeometry`) are pure; `LootChunks.tsx` draws them.
+ * invisible on a phone; "the hatch-to-chunk bars cut across the whole base", so no bars; 2026-12-11: the big rocks with comet
+ * tails "grow and stretch in the air, very ugly": small alloy, crystal and deuterium icons instead). VFX brief:
+ *  - What happens: a storage is breached and 2 to 8 small pieces of its resource pop up out of it, then each is pulled on a
+ *    slight arc into the rocket's hatch, faster and faster, shrinking a little as it goes in; at the hatch a small spark snaps,
+ *    the ring flashes the resource's colour for 0.25 s and a "+1,2K" rises over the rocket.
+ *  - Library: the cargo counter's own resource icons (`/assets/v2base/ui/{alloy,crystal,deuterium}.webp`), drawn as square
+ *    sprites that always face the eye, never stretched, never larger than they left; no trail, no ghosts. Landing: the
+ *    effects sheet's `SPARK`.
+ *  - Why: the very icon the player watches count up in the corner, flying into the rocket, reads at once as "this is my
+ *    cargo"; nothing is drawn across the base, and the spark and the number say it arrived and how much.
+ * The motion (`chunkAt`) is pure; `LootChunks.tsx` draws it.
  */
 export const CHUNK_POOL = 48;
 /** The burst: 0.32 s up and out, then 0.70 s of lob. */
@@ -28,20 +26,19 @@ export const STAGGER_S = 0.06;
 export const FLASH_S = 0.25;
 /** A chunk leaves the storage top this high. */
 export const CHUNK_FROM_H = 1.2;
-/** A chunk is this many tiles across at full size: nearly a Hunter (1.8), so a phone at the battle zoom still sees it. */
-export const CHUNK_TILES = 1.4;
-/** How hard the vein or crystal glows by itself: crystal less, so it stays blue instead of washing to white under the sky. */
-export const VEIN_GLOW = { ALLOY: 0.85, CRYSTAL: 0.12, DEUTERIUM: 0.85 } satisfies Record<StoredResource, number>;
-/** The motion tail: fainter, smaller copies of the chunk where it was a moment ago. Hard shapes, no blur. */
-export const GHOSTS = [{ lag: 0.035, scale: 0.75, opacity: 0.45 }, { lag: 0.07, scale: 0.5, opacity: 0.45 }] as const;
+/** An icon is this many tiles across as it leaves: well under a Hunter (1.8), still seen at the battle zoom on a phone. */
+export const ICON_TILES = 0.7;
+/** The icons: the cargo counter's own. */
+export const ICON_ART = {
+  ALLOY: '/assets/v2base/ui/alloy.webp', CRYSTAL: '/assets/v2base/ui/crystal.webp', DEUTERIUM: '/assets/v2base/ui/deuterium.webp',
+} as const satisfies Record<StoredResource, string>;
 
+/** Each resource's colour: the hatch ring's flash and the landing spark. */
 export const CHUNK_LOOK = {
-  rock: '#2a2724',
   vein: { ALLOY: '#ff7a1a', CRYSTAL: '#4fb4ff', DEUTERIUM: '#9cff3a' } satisfies Record<StoredResource, string>,
 } as const;
 
 const UP = 7, UP_SPREAD = 1.2, SIDE = 1.6, GRAVITY = -20;
-const SPIN_POP = 4, SPIN_END = 14;
 
 /** Two chunks, and one more per power of ten of what was taken: at most eight. */
 export function chunkCount(amount: number): number {
@@ -49,17 +46,6 @@ export function chunkCount(amount: number): number {
   return Math.min(8, 2 + Math.floor(Math.log10(n)));
 }
 
-/** The streak shows this fast once the lob begins. */
-export const TRAIL_IN_S = 0.08;
-/** How strong the streak behind a chunk is `t` seconds after the chunk was sent: none while it bursts, full as the lob begins, thinning to nothing at the landing. */
-export function trailAlpha(t: number): number {
-  if (t <= POP_S || t >= FLIGHT_S) return 0;
-  const locked = POP_S + TRAIL_IN_S;
-  return t < locked ? (t - POP_S) / TRAIL_IN_S : 1 - (t - locked) / (FLIGHT_S - locked);
-}
-/** The streak's length, in tiles: longer the faster the chunk goes, within these. */
-export const TRAIL_MIN = 1;
-export const TRAIL_MAX = 1.4;
 /** How high the lob rises over the straight way, in tiles. */
 export const LOB = 1.2;
 
@@ -74,77 +60,12 @@ function unit(a: number, b: number): number {
   return (h >>> 0) / 4294967296;
 }
 
-/** A rock: a dodecahedron with every corner pushed out or in by up to 18 %, by a hash of where the corner is, so faces that share a corner move it together. */
-function rock(seed: number): THREE.BufferGeometry {
-  const g = new THREE.DodecahedronGeometry(0.5, 0);
-  const p = g.getAttribute('position');
-  const key = (i: number) => `${p.getX(i).toFixed(4)},${p.getY(i).toFixed(4)},${p.getZ(i).toFixed(4)}`;
-  const push = new Map<string, number>();
-  const v = new THREE.Vector3();
-  for (let i = 0; i < p.count; i++) {
-    const k = key(i);
-    let f = push.get(k);
-    if (f === undefined) {
-      f = 1 + (unit(push.size + 1, seed) * 2 - 1) * 0.18;
-      push.set(k, f);
-    }
-    v.fromBufferAttribute(p, i).multiplyScalar(f);
-    p.setXYZ(i, v.x, v.y, v.z);
-  }
-  return g;
-}
-
-/** Four of the twelve faces (a third) are vein; the rest are rock. The vein faces come last, so two draw groups cover them. */
-function veined(g: THREE.BufferGeometry, seed: number): THREE.BufferGeometry {
-  const p = g.getAttribute('position');
-  const faces = p.count / 9; // a pentagon is three triangles, nine vertices
-  const order = Array.from({ length: faces }, (_, i) => i).sort((a, b) => unit(a, seed + 7) - unit(b, seed + 7));
-  const vein = new Set(order.slice(0, 4));
-  const rockFaces = Array.from({ length: faces }, (_, i) => i).filter((i) => !vein.has(i));
-  const out = new Float32Array(p.count * 3);
-  let at = 0;
-  for (const face of [...rockFaces, ...vein]) {
-    for (let i = face * 9; i < face * 9 + 9; i++) { out[at++] = p.getX(i); out[at++] = p.getY(i); out[at++] = p.getZ(i); }
-  }
-  const sorted = new THREE.BufferGeometry();
-  sorted.setAttribute('position', new THREE.BufferAttribute(out, 3));
-  sorted.addGroup(0, rockFaces.length * 9, 0);
-  sorted.addGroup(rockFaces.length * 9, vein.size * 9, 1);
-  sorted.computeVertexNormals();
-  return sorted;
-}
-
-/** Three long prisms leaning a little apart, all crystal. */
-function crystals(): THREE.BufferGeometry {
-  const lean: [number, number, number][] = [[0, 0, 0], [0.22, 0.8, 0.18], [-0.2, 2.1, -0.22]];
-  const shards = lean.map(([x, y, z], i) => {
-    const s = new THREE.OctahedronGeometry(0.5, 0);
-    s.scale(0.55, 2.2, 0.55);
-    s.rotateZ(x);
-    s.rotateY(y);
-    s.rotateX(z);
-    s.translate((i - 1) * 0.16, 0, (1 - i) * 0.1);
-    return s;
-  });
-  const merged = mergeGeometries(shards, false);
-  shards.forEach((s) => { s.dispose(); });
-  merged.clearGroups();
-  merged.addGroup(0, merged.getAttribute('position').count, 1);
-  merged.computeVertexNormals();
-  return merged;
-}
-
-/** The chunk's shape, made once per kind: material 0 is the rock, 1 the vein (or the crystal). */
-export function chunkGeometry(kind: StoredResource): THREE.BufferGeometry {
-  return kind === 'CRYSTAL' ? crystals() : veined(rock(1), 5);
-}
-
-export interface ChunkPose { x: number; h: number; z: number; scale: number; spin: number }
+export interface ChunkPose { x: number; h: number; z: number; scale: number }
 
 /**
  * Where a chunk is `t` seconds after it was sent. It bursts from the storage top (`from`, `CHUNK_FROM_H` high) up and out
- * under gravity for `POP_S`, then it is lobbed to the `hatch` (an arc `LOB` high) with an ease-in cubic, shrinking to half and spinning
- * faster, and it is on the hatch at `FLIGHT_S`. `seed` picks its way out.
+ * under gravity for `POP_S`, then it is lobbed to the `hatch` (an arc `LOB` high) with an ease-in cubic, shrinking to half,
+ * and it is on the hatch at `FLIGHT_S`. `seed` picks its way out.
  */
 export function chunkAt(t: number, from: { x: number; z: number }, hatch: { x: number; h: number; z: number }, seed: number): ChunkPose {
   const s = Math.max(0, t);
@@ -154,8 +75,7 @@ export function chunkAt(t: number, from: { x: number; z: number }, hatch: { x: n
   const px = from.x + Math.cos(way) * SIDE * pop;
   const pz = from.z + Math.sin(way) * SIDE * pop;
   const ph = CHUNK_FROM_H + vy * pop + 0.5 * GRAVITY * pop * pop;
-  const phase = unit(seed, 3) * Math.PI * 2;
-  if (s <= POP_S) return { x: px, h: ph, z: pz, scale: 1, spin: phase + SPIN_POP * s };
+  if (s <= POP_S) return { x: px, h: ph, z: pz, scale: 1 };
   const u = Math.min(1, (s - POP_S) / PULL_S);
   const k = u * u * u;
   return {
@@ -163,8 +83,6 @@ export function chunkAt(t: number, from: { x: number; z: number }, hatch: { x: n
     h: ph + (hatch.h - ph) * k + LOB * Math.sin(Math.PI * u),
     z: pz + (hatch.z - pz) * k,
     scale: 1 - 0.5 * k,
-    // The turn rate climbs from 4 to 14 radians a second across the pull.
-    spin: phase + SPIN_POP * POP_S + SPIN_POP * u * PULL_S + ((SPIN_END - SPIN_POP) * PULL_S * u * u) / 2 + (s > FLIGHT_S ? SPIN_END * (s - FLIGHT_S) : 0),
   };
 }
 
@@ -177,22 +95,6 @@ export const ringFlash = (seconds: number): number => (seconds < 0 ? 0 : Math.ma
 interface Flight { kind: StoredResource; share: number; start: number; from: { x: number; z: number }; hatch: { x: number; h: number; z: number }; seed: number }
 /** What a chunk brings: its share of the hit, and where the hatch it lands in is. */
 export interface Landing { kind: StoredResource; amount: number; hatch: Flight['hatch'] }
-/** The streak behind a chunk, tail to head, and how strong it is. */
-export interface Trail { alpha: number; tail: Spot; head: Spot }
-interface Spot { x: number; h: number; z: number }
-
-/** The chunk's streak `t` seconds in: it ends on the chunk and reaches back along the way it came, `TRAIL_MIN` to `TRAIL_MAX` long. */
-export function trailOf(t: number, from: { x: number; z: number }, hatch: Spot, seed: number): { tail: Spot; head: Spot } {
-  const now = chunkAt(t, from, hatch, seed);
-  const before = chunkAt(t - 0.04, from, hatch, seed);
-  const head = { x: now.x, h: now.h, z: now.z };
-  const d = { x: before.x - now.x, h: before.h - now.h, z: before.z - now.z };
-  const run = Math.hypot(d.x, d.h, d.z);
-  // The speed in tiles a second, over a quarter of a second: 4 tiles of way make the streak 1, 12 make it 1.4.
-  const length = Math.min(TRAIL_MAX, Math.max(TRAIL_MIN, TRAIL_MIN + ((run / 0.04) / 12) * (TRAIL_MAX - TRAIL_MIN)));
-  const k = run > 1e-9 ? length / run : 0;
-  return { head, tail: run > 1e-9 ? { x: head.x + d.x * k, h: head.h + d.h * k, z: head.z + d.z * k } : { ...head, x: head.x - length } };
-}
 
 /** The spark that snaps at the hatch as a chunk lands: where it is in grid tiles (`half` is half the grid), in the ore's colour. */
 export function landingSpark(l: Landing, half: number): Mote[] {
@@ -203,7 +105,7 @@ export function landingSpark(l: Landing, half: number): Mote[] {
   }];
 }
 
-export interface Posed { kind: StoredResource; seed: number; t: number; trail: Trail; pose: ChunkPose; from: Flight['from']; hatch: Flight['hatch'] }
+export interface Posed { kind: StoredResource; seed: number; t: number; pose: ChunkPose; from: Flight['from']; hatch: Flight['hatch'] }
 
 /** The chunks in the air: sends a burst, says where each is now, says which have landed. It owns no meshes. */
 export class Cargo {
@@ -226,7 +128,7 @@ export class Cargo {
     this.flights = this.flights.filter((f) => {
       const t = now - f.start;
       if (t >= FLIGHT_S) { landed.push({ kind: f.kind, amount: f.share, hatch: f.hatch }); return false; }
-      if (t >= 0) posed.push({ kind: f.kind, seed: f.seed, t, trail: { alpha: trailAlpha(t), ...trailOf(t, f.from, f.hatch, f.seed) }, pose: chunkAt(t, f.from, f.hatch, f.seed), from: f.from, hatch: f.hatch });
+      if (t >= 0) posed.push({ kind: f.kind, seed: f.seed, t, pose: chunkAt(t, f.from, f.hatch, f.seed), from: f.from, hatch: f.hatch });
       return true;
     });
     return { posed, landed };

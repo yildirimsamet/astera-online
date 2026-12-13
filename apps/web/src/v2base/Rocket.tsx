@@ -19,7 +19,7 @@ import type { ClanTagTier } from '../api/schemas.js';
 /**
  * THE CARGO ROCKET IN THE RAID (owner 2026-12-04 L10 / C4; the model and numbers are `rocket.ts`). It drops in when the
  * first ship does, burns to brake, opens its legs and stands in the outer strip; each hit that takes loot bursts chunks of ore
- * out of the building and the rocket's lob throws them home on a comet tail (`lootCargo.ts`); when the battle is over it lights up and climbs out. It takes no damage and the battle never reads it.
+ * out of the building and the rocket's pull draws them home as small resource icons (`lootCargo.ts`); when the battle is over it lights up and climbs out. It takes no damage and the battle never reads it.
  * `clan` is the raider's clan (owner 2026-12-07): with one, its flag is planted beside the rocket at touchdown (`flagLook.ts`); null, no flag.
  */
 const HALF = GRID.size / 2;
