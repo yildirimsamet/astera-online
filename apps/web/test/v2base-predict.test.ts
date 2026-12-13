@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { starterBase } from '@astera/rules/base2d';
 import { baseViewSchema } from '../src/api/v2Schemas.js';
+import { commandRequest } from '../src/api/v2Commands.js';
 import { newer, predict } from '../src/v2base/commands.js';
 
 /**
@@ -30,5 +31,25 @@ describe('v2 predicted commands', () => {
     expect(newer(view, { ...view, version: 3 })).toBe(true);
     expect(newer({ ...view, version: 5 }, { ...view, version: 4 })).toBe(false);
     expect(newer(undefined, view)).toBe(true);
+  });
+
+  // V-01 (review 2026-12-11, MP-02/EN-13): PLACE and MOVE must send `turned` on the wire just like LAYOUT does.
+  it('carries turned on the wire for PLACE and MOVE, omitting it when unset or false', () => {
+    expect(commandRequest({ kind: 'PLACE', type: 'FLEET_HANGAR', x: 10, y: 10, turned: true }))
+      .toEqual({ method: 'POST', path: '/api/v2/base/place', body: { type: 'FLEET_HANGAR', x: 10, y: 10, turned: true } });
+    expect(commandRequest({ kind: 'PLACE', type: 'FLEET_HANGAR', x: 10, y: 10 }))
+      .toEqual({ method: 'POST', path: '/api/v2/base/place', body: { type: 'FLEET_HANGAR', x: 10, y: 10 } });
+    expect(commandRequest({ kind: 'PLACE', type: 'FLEET_HANGAR', x: 10, y: 10, turned: false }))
+      .toEqual({ method: 'POST', path: '/api/v2/base/place', body: { type: 'FLEET_HANGAR', x: 10, y: 10 } });
+
+    expect(commandRequest({ kind: 'MOVE', id: 'n1', x: 7, y: 3, turned: true }))
+      .toEqual({ method: 'POST', path: '/api/v2/base/move', body: { id: 'n1', x: 7, y: 3, turned: true } });
+    expect(commandRequest({ kind: 'MOVE', id: 'n1', x: 7, y: 3 }))
+      .toEqual({ method: 'POST', path: '/api/v2/base/move', body: { id: 'n1', x: 7, y: 3 } });
+    expect(commandRequest({ kind: 'MOVE', id: 'n1', x: 7, y: 3, turned: false }))
+      .toEqual({ method: 'POST', path: '/api/v2/base/move', body: { id: 'n1', x: 7, y: 3 } });
+
+    expect(commandRequest({ kind: 'LAYOUT', moves: [{ id: 'n1', x: 7, y: 3, turned: true }] }))
+      .toEqual({ method: 'POST', path: '/api/v2/base/layout', body: { moves: [{ id: 'n1', x: 7, y: 3, turned: true }] } });
   });
 });

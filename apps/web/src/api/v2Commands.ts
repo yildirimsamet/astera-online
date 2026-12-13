@@ -1,6 +1,6 @@
 import type { BaseCommand } from '@astera/rules/base2d';
 
-type Body = string | number | boolean | readonly string[] | readonly { id: string; x: number; y: number }[];
+type Body = string | number | boolean | readonly string[] | readonly { id: string; x: number; y: number; turned?: boolean }[];
 
 /** The method, route and body that carry a command to the server (`apps/server/src/routes/v2/{base,army}.ts`). */
 export type CommandRequest =
@@ -11,8 +11,8 @@ const post = (path: string, body: Record<string, Body> = {}): CommandRequest => 
 
 export function commandRequest(cmd: BaseCommand): CommandRequest {
   switch (cmd.kind) {
-    case 'PLACE': return post('/api/v2/base/place', { type: cmd.type, x: cmd.x, y: cmd.y });
-    case 'MOVE': return post('/api/v2/base/move', { id: cmd.id, x: cmd.x, y: cmd.y });
+    case 'PLACE': return post('/api/v2/base/place', cmd.turned ? { type: cmd.type, x: cmd.x, y: cmd.y, turned: true } : { type: cmd.type, x: cmd.x, y: cmd.y });
+    case 'MOVE': return post('/api/v2/base/move', cmd.turned ? { id: cmd.id, x: cmd.x, y: cmd.y, turned: true } : { id: cmd.id, x: cmd.x, y: cmd.y });
     case 'LAYOUT': return post('/api/v2/base/layout', { moves: cmd.moves });
     case 'UPGRADE': return post('/api/v2/base/upgrade', cmd.pay === undefined ? { id: cmd.id } : { id: cmd.id, pay: cmd.pay });
     case 'UPGRADE_ROW': return post('/api/v2/base/upgrade-row', cmd.pay === undefined ? { ids: cmd.ids } : { ids: cmd.ids, pay: cmd.pay });
