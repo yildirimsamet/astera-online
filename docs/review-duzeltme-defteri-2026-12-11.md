@@ -40,9 +40,25 @@ Bu defter uzun işin hafızasıdır: her adımda önce bunu oku, karar ve bulguy
 - [x] V-01 (1f03f559). `PLACE` ve `MOVE` wire gövdelerinde `turned`.
 - [x] V-04 / V-05 (912c0779). `raid` ve v2 `build_complete` dar base okumalarına eşlendi.
 - [x] T-16 (bf15aa9e). `TauntRings.tsx` vertex shader `USE_INSTANCING_COLOR` / `USE_INSTANCING` koruması.
-- [ ] Kalan Faz C (teknik/UX): T-15 beyaz zemin; V-02 gölge; V-03 DPR; T-08/V-09 React `Warm` uyarısı; V-12 `setTimeout` cleanup; T-12 TR metinler; T-18 savaş `%`; T-13 depo dolu mesajı; T-09 dron; T-17 masaüstü zoom; T-03 / T-04 / T-06 / T-10 / T-11 / T-19 / T-07 / T-14 yerleşim/UI; V-07 / V-08 / V-10 / V-11 performans; kırmızı web testleri.
-- [ ] Yarım kalan 4 savaş maddesi (uncommitted WIP: ganimet ikonları `LootChunks`/`lootCargo`, `fieldHeight` geçiş yüksekliği, `TEAM_MARK` açıklığı + 4. madde owner'a sorulacak).
-- Owner'a sorulacaklar: 4. savaş maddesi (ve uncommitted WIP onayı), T-02 (3D bina çalışma/durma animasyonu), T-05 (SPORE/engeller), V-06 (`base-kit.glb` bölme/ön yükleme), V-14 (ölü kod silme). (Not: V-15 `.merge_file_MNQqUb` zaten temizlenmiş.)
+- [x] Yarım kalan 4 savaş maddesi (40822ff9, 5ab2dcde):
+  1. Ganimet kargosu küçük kaynak ikonu olarak çiziliyor (`LootChunks`, `lootCargo`, `Rocket`).
+  2. Sahadan kuşatmaya geçişte gemi yükseklik eşliği (`fieldHeight`, `SiegeLayer`).
+  3. Daha açık takım işaretleri (`TEAM_MARK` `l ∈ [0.68, 0.74]`).
+  4. Salıncak gibi yatış (banking) animasyonu tamamen kaldırıldı (`hullModel.ts`, `Hulls.tsx`, `v2base-hulls.test.ts`).
+- [x] T-15 (40fc61ba). **Kritik beyaz zemin / kaybolan gölge**: `Warm` içindeki `advance(0)` saat geri sarımının `BASE_GRADE.value`'yu negatife itip ACESFilmic'te beyaz patlamasına yol açması 4 katmanda düzeltildi (`cameraView.ts`, `CameraRig.tsx`, `BaseScene.tsx`, `Ground.tsx`).
+- [x] V-02 / V-03 / T-08 / V-09 / V-12 (8b907b2a). Gölge güncellemesi 8 Hz'e indirildi; `BaseScene` render quality DPR tavanına bağlandı; `useProgress` mikro-görevle ertelendi (`useLoadingActive`); `useCleared` / `useRaised` unmount timer temizliği eklendi.
+- [x] V-06 / V-07 / V-11 (66a45cf5). `FX_FRAME` / `FX_DRONE` / `OB_DEBRIS` 51,5 KB `fx-kit.glb`'ye ayrıldı (`base-kit.glb` 3,81 MB tembel fallback kaldı); sınır kayaları `MeshStandardMaterial` + `castShadow = false` yapıldı; tam örtülü galaksi `frameloop="never"` ile durduruldu.
+- [x] T-12 / T-18 / T-13 (0ca6129a). TR süre birimleri ve `Lab` yerelleştirildi (`ArmySheet`, `TreeScreen`); savaş yüzdesi `formatPercent` ile yerelleştirildi (`battle.tsx`); depo doluyken `ResourceSheet` doğru neden (`base2.site.storageFull`) gösteriyor.
+- [x] T-09 / T-17 / T-03 / T-04 / T-06 (2b312cc9). İnşaat dronu ayak izi dışına ve çatı üstüne alındı; masaüstü açılış zoom'u sınırlandı (`terrain.ts`); mağaza gövdesi sabit min-yükseklik aldı; mağaza kartında saatlik üretim (`/h`/`/sa`), kalp HP ikonu ve kompakt radar menzili; seçili binada yinelenen çatı iş etiketi gizlendi.
+- [x] T-10 / T-11 / T-19 / T-07 / T-14 (f832ccda). Araştırma ağacı 350 px telefonda tüm genişliği kesmeden açılıyor (`treeCamera.ts`); kilit rozetlerine kilit simgesi + kaynak dal adı eklendi (`TreeScreen.tsx`); seçili bina ad etiketi ekran kenarına kıstırılıyor (`nameTag.ts`, `NameTagMark.tsx`); 1. seviye küçük kapasite çubukları görünür taban + artış dilimi gösteriyor (`game-ui/info.tsx`); `BrandQuiz` TR kaynak adları büyük harfle eşitlendi ve `quietTitle` kit kapatma düğmesi kırmızı kit görseline bağlandı.
+- [x] Bilinen kırmızı web testleri + typecheck (55dfcf73). 8 testin tamamı yeşil (`FocusPanel` v2 `!baseGame` koruması geri geldi, `wiki/catalog.ts` v2 gemilerini filtreleyerek `Muhafız` çakışmasını çözdü, `game-ui.css` ve `AssetLab.tsx` ham renkler token'lara taşındı, `v2base-camera` ve `v2base-ship-names` kurulumları ve `attack-band` regex'i güncellendi). `tools/typecheck-parts.mjs` `testParts: 4` ile `@astera/web typecheck` 3 GiB sınırında 0 hatayla geçti.
+- [ ] Ertelenenler (owner kararları 2026-12-13):
+  - **T-02** (3D bina çalışma/durma görsel durumu): modeller değişeceği için bekliyor.
+  - **T-05** (SPORE ve engel modelleri): bekliyor.
+  - **V-14** (ölü kod silme): şuanlık duruyor. (Not: V-15 `.merge_file_MNQqUb` zaten temizlenmişti.)
+- [ ] İsteğe bağlı düşük öncelikli performans iyileştirmeleri:
+  - **V-08**: `V2Shell` 1 sn saat yenilemesinin alt bileşenlere daraltılması (`BuildingModels` bağımlılıksız `useLayoutEffect` kısmı V-02'de düzeltildi).
+  - **V-10**: `v2Schemas` / `en/base2.ts` entry paketinden tembel ayrılması (~55 KB gzip).
 
 ## Notlar
 
@@ -53,6 +69,6 @@ Bu defter uzun işin hafızasıdır: her adımda önce bunu oku, karar ve bulguy
 - Commit'lenmemiş dosyalara dokunan değişiklikler HEAD sürümüne ayrıca uygulanıp `update-index` ile stage edildi (handlers.ts, intel.ts, v2-tech.test.ts, base2d-miner-probe-speed.test.ts).
 - Bilinen kırmızı: rules `economy-adjustment` (1 test, önceden de kırmızı).
 - Owner 2026-12-11: worktree'deki commit'lenmemiş işin hepsi commit edildi (61ac5a3c sanat, 2846114b kod). `assets/source/` (ham modeller 1,3 GB), `docs/coc-study/`, `docs/astera-v2-game-design-brief.md` bilerek dışarıda.
-- HEAD'de de kırmızı olan web testleri (Faz C'de bakılacak): attack-band, public-sight-ui, wiki-publication, game-ui/tokens (AssetLab), v2/tokens (game-ui.css). Bilinenler: v2base-camera, v2base-ship-names, type-scale. `economy-adjustment` artık yeşil (G8'den kırmızıymış).
+- HEAD'de kırmızı olan web testlerinin tamamı (attack-band, public-sight-ui, wiki-publication, game-ui/tokens, v2/tokens, v2base-camera, v2base-ship-names, chat-type-scale) `55dfcf73` ile yeşile döndü (127/127 PASS). `economy-adjustment` de yeşil.
 - B3 notu: savaş kilidi `loadLocked(expectedPlayerId)` içinde (v2 dünyası). Yörüngede 12-03 kuralı korundu: inşaat serbest, yalnız yerleşim (taşıma) donuk. Ödeme = `lootLost` (savunanın gerçek kaybı).
 - B5 notu: düzeltme istemcide (OTA ile eski kabuklara da gider): `VESSEL_NOT_FOUND` = gemisiz.
