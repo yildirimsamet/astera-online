@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import i18n from '../../src/i18n/index.js';
 import { BattleResult, BattleScore, DeployBand, FLOAT_WORD_MS, FloatWord, HaulList, PickLine, TroopCard } from '../../src/game-ui/index.js';
 
 /** THE BATTLE'S READOUTS (owner 2026-12-03, 7): what is left to drop, how far the battle is, what is taken, why not. */
@@ -78,6 +79,17 @@ describe('the battle score', () => {
     const box = screen.getByRole('img', { name: '%43 yıkım, 3 yıldızdan 1' });
     expect(box.querySelectorAll('[data-earned="true"]')).toHaveLength(1);
     expect(box).toHaveTextContent('43%');
+  });
+
+  // T-18 (review 2026-12-11, UI-14): Turkish puts the percent sign before the number ("%43", not "43%").
+  it('formats the percentage according to the active language', async () => {
+    await i18n.changeLanguage('tr');
+    try {
+      render(<BattleScore percent={43} stars={1} label="%43 yıkım, 3 yıldızdan 1" caption="Yıkım" />);
+      expect(screen.getByRole('img', { name: '%43 yıkım, 3 yıldızdan 1' })).toHaveTextContent('%43');
+    } finally {
+      await i18n.changeLanguage('en');
+    }
   });
 });
 

@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
+import { percent as formatPercent } from '../lib/format.js';
 import { haptic } from '../lib/haptics.js';
 import { OWN_SOUND, playSound } from '../lib/sound.js';
 import { V2_ART } from '../ui/assets.js';
@@ -77,7 +78,7 @@ export function BattleScore({ percent, stars, label, caption }: { percent: numbe
   return (
     <div className="gk-score" role="img" aria-label={label}>
       <span className="gk-score__caption">{caption}</span>
-      <span className="gk-score__percent gk-display gk-num">{percent}%</span>
+      <span className="gk-score__percent gk-display gk-num">{formatPercent(percent / 100)}</span>
       <span className="gk-score__stars">
         {[0, 1, 2].map((i) => <img key={i} className="gk-score__star" data-earned={i < stars} src={i < stars ? V2_ART.star : V2_ART.starEmpty} alt="" draggable={false} />)}
       </span>

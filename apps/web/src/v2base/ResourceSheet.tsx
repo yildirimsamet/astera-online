@@ -23,6 +23,9 @@ export function ResourceSheet({ resource, doc, machines, onCollect, onClose }: {
   const v = resourceView(doc, machines, resource);
   const art = RESOURCE_ART[NAME[resource]];
   const ready = collectableIds(machines, resource).length > 0;
+  const storageFull = v.held >= v.cap;
+  // T-13 (review 2026-12-11, UI-12): when collectors hold ore but stores are full, name the real blocker.
+  const disabledReason = ready ? null : storageFull && v.waiting > 0 ? t('base2.site.storageFull') : t('base2.resource.nothing');
   return (
     <Sheet kit={{ tone: 'self', art }} title={t(`vocabulary.resource.${NAME[resource]}`)} detents={['fit']} placement="page" onClose={onClose}>
       <div className="grid gap-3">
@@ -36,7 +39,7 @@ export function ResourceSheet({ resource, doc, machines, onCollect, onClose }: {
           <StatPlaque glyph="mine" label={t('base2.resource.collectors')} value={String(v.collectors)}
             {...(v.stopped > 0 ? { tone: 'hostile' as const, sub: t('base2.resource.stopped', { count: v.stopped }) } : {})} />
         </div>
-        <GameButton tone="action" wide heavy glyph="crate" onPress={onCollect} disabledReason={ready ? null : t('base2.resource.nothing')}>{t('base2.resource.collectAll')}</GameButton>
+        <GameButton tone="action" wide heavy glyph="crate" onPress={onCollect} disabledReason={disabledReason}>{t('base2.resource.collectAll')}</GameButton>
       </div>
     </Sheet>
   );

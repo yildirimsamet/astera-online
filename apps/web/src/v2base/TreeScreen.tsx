@@ -5,7 +5,7 @@ import { treeNodeSpec, type BaseCommand, type BaseDoc, type TreeNodeId } from '@
 import { CostLine, GameButton, Glyph, StatusChip } from '../game-ui/index.js';
 import { compact } from '../lib/format.js';
 import { RESOURCE_ART } from '../ui/assets.js';
-import { countdown } from '../lib/time.js';
+import { countdown, roughDuration } from '../lib/time.js';
 import { useNativeBack } from '../platform/nativeBack.js';
 import { Sheet, SheetClose } from '../v2/kit/Sheet.js';
 import { itemArt } from './art.js';
@@ -226,8 +226,8 @@ function NodeSheet({ doc, id, now, held, name, onCommand, onClose }: {
               <span className="gk-num v2-tree-card__lv">{r.level}</span>
               <span className="v2-tree-card__eff">{effect(r.effect)}</span>
               <span className="gk-num v2-tree-card__cost"><img src={RESOURCE_ART[r.resource === 'CRYSTAL' ? 'crystal' : 'alloy']} alt="" draggable={false} />{compact(r.cost)}</span>
-              <span className="gk-num v2-tree-card__time">{clock(r.seconds)}</span>
-              <span className="gk-num v2-tree-card__lab">{`Lab ${String(r.lab)}`}</span>
+              <span className="gk-num v2-tree-card__time">{roughDuration(r.seconds / 60)}</span>
+              <span className="gk-num v2-tree-card__lab">{t('base2.army.labNeeds', { level: r.lab })}</span>
             </div>
           ))}
         </div>
@@ -235,11 +235,6 @@ function NodeSheet({ doc, id, now, held, name, onCommand, onClose }: {
     </Sheet>
   );
 }
-
-const clock = (seconds: number): string => {
-  const h = seconds / 3600;
-  return h >= 48 ? `${String(Math.round(h / 24))}d` : `${String(Math.round(h))}h`;
-};
 
 function Fig({ label, value, hot = false }: { label: string; value: string; hot?: boolean }) {
   return (

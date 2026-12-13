@@ -7,7 +7,7 @@ import {
   type ShipCardProps,
 } from '../game-ui/index.js';
 import { compact } from '../lib/format.js';
-import { countdown } from '../lib/time.js';
+import { countdown, duration } from '../lib/time.js';
 import { RESOURCE_ART } from '../ui/assets.js';
 import { capsuleArt, itemArt } from './art.js';
 import { shipArt } from './kitModels.js';
@@ -33,10 +33,11 @@ const TABS: readonly ArmyTab[] = ['SHIPYARD', 'LAB', 'REPAIR', 'CAPSULES'];
 const LAB_SEGMENTS: readonly LabSegment[] = ['SHIPS', 'TREE'];
 const artOf = (ship: ShipType): string => shipArt(ship);
 const PRICE_ART: Readonly<Record<string, string>> = { ALLOY: RESOURCE_ART.alloy, CRYSTAL: RESOURCE_ART.crystal, DEUTERIUM: RESOURCE_ART.deuterium };
-/** A training time as a clock, narrow enough for a card: 0:20, 1:30, 2h05. */
+/** Localized duration for a ship card (T-12: uses i18n units instead of hardcoded English "h"). */
 const clockOf = (seconds: number): string => {
-  const h = Math.floor(seconds / 3600), m = Math.floor((seconds % 3600) / 60), s = Math.floor(seconds % 60);
-  return h > 0 ? `${String(h)}:${String(m).padStart(2, '0')}h` : `${String(m)}:${String(s).padStart(2, '0')}`;
+  if (seconds >= 86_400) return duration(seconds / 60);
+  if (seconds >= 60 && seconds % 60 === 0 && seconds < 3600) return duration(seconds / 60);
+  return countdown(seconds * 1000);
 };
 const heldOf = (held: { alloy: number; crystal: number; deuterium: number; gem: number }, resource: string): number =>
   resource === 'ALLOY' ? held.alloy : resource === 'CRYSTAL' ? held.crystal : resource === 'DEUTERIUM' ? held.deuterium : held.gem;
