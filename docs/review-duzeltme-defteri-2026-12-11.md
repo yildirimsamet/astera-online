@@ -33,11 +33,16 @@ Bu defter uzun işin hafızasıdır: her adımda önce bunu oku, karar ve bulguy
 - [x] B3 (acb3519b). B-03 + owner kuralı: savaş kilidi. Detay yukarıda.
 - [x] B4 (6db93bb5). B-04: `openOrbit` ledger çifte yazımı.
 - [x] B5 (9e92d368). Y-05: eski Android kabuğu + v2 claim → `/api/starter/vessel` 404.
-- [ ] B6. D-02: savaş simülatöründen v2 gemileri.
+- [x] B6 (283d134f). D-02: savaş simülatöründen v2 gemileri filtrelendi (`SideEditor` + `scenarioSchema`).
 
 ### Faz C: frontend
-- [ ] V-01 `turned` PLACE/MOVE; V-04/V-05 olay eşleme; T-16 shader; T-15 beyaz zemin; V-02 gölge; V-03 DPR; V-06 kit ön yükleme; T-12 TR metinler; T-03 / T-10 / T-17 / T-19 yerleşim; T-09 dron; T-05 spore; diğer düşükler.
-- Owner'a sorulacaklar: T-01 (bina resimleri yeniden mi çizilsin, yoksa 3D'den mi üretilsin), T-02 (çalışma animasyonu tasarımı).
+- [x] T-01 (73aaf77d, b39f7cbb). Bilgi ve yükseltme sahnesinde 3D modeller; duvarlar resmini koruyor.
+- [x] V-01 (1f03f559). `PLACE` ve `MOVE` wire gövdelerinde `turned`.
+- [x] V-04 / V-05 (912c0779). `raid` ve v2 `build_complete` dar base okumalarına eşlendi.
+- [x] T-16 (bf15aa9e). `TauntRings.tsx` vertex shader `USE_INSTANCING_COLOR` / `USE_INSTANCING` koruması.
+- [ ] Kalan Faz C (teknik/UX): T-15 beyaz zemin; V-02 gölge; V-03 DPR; T-08/V-09 React `Warm` uyarısı; V-12 `setTimeout` cleanup; T-12 TR metinler; T-18 savaş `%`; T-13 depo dolu mesajı; T-09 dron; T-17 masaüstü zoom; T-03 / T-04 / T-06 / T-10 / T-11 / T-19 / T-07 / T-14 yerleşim/UI; V-07 / V-08 / V-10 / V-11 performans; kırmızı web testleri.
+- [ ] Yarım kalan 4 savaş maddesi (uncommitted WIP: ganimet ikonları `LootChunks`/`lootCargo`, `fieldHeight` geçiş yüksekliği, `TEAM_MARK` açıklığı + 4. madde owner'a sorulacak).
+- Owner'a sorulacaklar: 4. savaş maddesi (ve uncommitted WIP onayı), T-02 (3D bina çalışma/durma animasyonu), T-05 (SPORE/engeller), V-06 (`base-kit.glb` bölme/ön yükleme), V-14 (ölü kod silme). (Not: V-15 `.merge_file_MNQqUb` zaten temizlenmiş.)
 
 ## Notlar
 
