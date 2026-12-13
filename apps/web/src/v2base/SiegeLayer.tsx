@@ -18,7 +18,7 @@ import { KIT_OBSTACLES } from './kitModels.js';
 import { SiegeFx, type FxHandle } from './SiegeFx.js';
 import { CapsuleZones } from './CapsuleZones.js';
 import { LANDING_S, motesOf, statusMotes, shakeOf, SHIP_H, type Place } from './siegeFx.js';
-import { SHIP_BAR, barShown, bobOf, cruiseHeight, easeHeight, inTransit, shipLook } from './shipLook.js';
+import { SHIP_BAR, barShown, bobOf, cruiseHeight, easeHeight, fieldHeight, inTransit, shipLook } from './shipLook.js';
 import { battleSprites, chosenRings, fieldMarks, fieldMoments, fieldYaw, frameStage, lineUpYaw, targetMarks, tauntRings } from './battleView.js';
 import { BattleMarks, type BattleMarksHandle } from './BattleMarks.js';
 import { FieldFrames } from './FieldFrames.js';
@@ -166,7 +166,9 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame, clan = null }: {
     const alive = new Set<number>();
     for (const u of units) {
       const engine = siege?.units[u.idx];
-      const want = cruiseHeight({ idx: u.idx, jumper: engine?.jumper ?? false, atWall: engine?.target?.kind === 'WALL', moving: engine ? inTransit(engine) : false });
+      const want = engine
+        ? cruiseHeight({ idx: u.idx, jumper: engine.jumper, atWall: engine.target?.kind === 'WALL', moving: inTransit(engine) })
+        : fieldHeight(u.idx, u.ship);
       const was = flight.current.get(u.idx);
       flight.current.set(u.idx, { ship: u.ship, h: was ? easeHeight(was.h, want, step) : want });
       alive.add(u.idx);

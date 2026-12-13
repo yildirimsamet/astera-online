@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { SHIP_SIZE, SHIP_TYPES, type ShipType } from '@astera/rules/base2d';
 import { createSiege, deployShip, type SiegeUnit } from '@astera/rules/siege2d';
-import { AT_WALL, HIGH, HULL_COLOR, HULL_METAL, LOW, MARK_MAX_PX, MARK_MIN_PX, MARK_SIZE, OUTLINE_PX, SHIP_BAR, TEAM_MARK, TRANSIT_LIFT, alongHull, barShown, bobOf, cloakMaterial, cloakTint, cruiseHeight, easeHeight, flashOf, groundShadow, hullTint, inTransit, layerOf, markHeight, markPx, outlineOf, shipLook } from '../src/v2base/shipLook.js';
+import { AT_WALL, HIGH, HULL_COLOR, HULL_METAL, LOW, MARK_MAX_PX, MARK_MIN_PX, MARK_SIZE, OUTLINE_PX, SHIP_BAR, TEAM_MARK, TRANSIT_LIFT, alongHull, barShown, bobOf, cloakMaterial, cloakTint, cruiseHeight, easeHeight, fieldHeight, flashOf, groundShadow, hullTint, inTransit, layerOf, markHeight, markPx, outlineOf, shipLook } from '../src/v2base/shipLook.js';
 
 /**
  * A BATTLE YOU CAN READ (owner 2026-12-05). One place for how big a ship looks, how high it flies, where its nose
@@ -92,6 +92,18 @@ describe('ships in transit fly on their own layer (owner 2026-12-06, plan §3)',
     deployShip(s, { ship: 'SNIPER', level: 1, x: 10.5, y: 10.5 });
     return Object.assign(s.units[0]!, over);
   };
+
+  /** Owner 2026-12-11: "the ships suddenly rise as the base battle begins": the two phases must read as one battle. */
+  it('flies on the field at the very height the siege gives it the moment it lands there, every ship type', () => {
+    for (const ship of SHIP_TYPES) {
+      const s = createSiege({ layout: [], seed: 1 });
+      deployShip(s, { ship, level: 1, x: 10.5, y: 10.5 });
+      for (const u of s.units) {
+        const siegeFirst = cruiseHeight({ idx: u.idx, jumper: u.jumper, atWall: false, moving: inTransit(u) });
+        expect(fieldHeight(u.idx, ship), ship).toBeCloseTo(siegeFirst, 9);
+      }
+    }
+  });
 
   it('is in transit until it stands at its place for its target, and again when it leaves it', () => {
     expect(inTransit(unit({}))).toBe(true);
@@ -218,10 +230,11 @@ describe('v2 ships: type by its own colour, team by a mark, a border in the hull
     expect(blue.h * 360).toBeLessThanOrEqual(225);
     const redHue = red.h * 360;
     expect(redHue >= 345 || redHue <= 2).toBe(true);
+    // Owner 2026-12-11: "a little lighter; too dark, it jars": lighter, the same hues.
     for (const c of [blue, red]) {
       expect(c.s).toBeGreaterThanOrEqual(0.8);
-      expect(c.l).toBeGreaterThanOrEqual(0.55);
-      expect(c.l).toBeLessThanOrEqual(0.66);
+      expect(c.l).toBeGreaterThanOrEqual(0.68);
+      expect(c.l).toBeLessThanOrEqual(0.74);
     }
     expect(TEAM_MARK.ATTACK.toLowerCase()).not.toBe('#4fb2ff');
     expect(TEAM_MARK.DEFENSE.toLowerCase()).not.toBe('#ff4b3e');

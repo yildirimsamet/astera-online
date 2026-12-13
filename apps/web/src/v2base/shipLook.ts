@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { SHIP_SIZE, type ShipType } from '@astera/rules/base2d';
-import { placed, type SiegeUnit } from '@astera/rules/siege2d';
+import { placed, shipProfile, type SiegeUnit } from '@astera/rules/siege2d';
 
 /**
  * HOW A SHIP LOOKS AND FLIES (owner 2026-12-05: "bir savaşı okuyabilmeliyim"). One place for how wide a hull is drawn,
@@ -17,6 +17,9 @@ export const layerOf = (idx: number): number => (((idx * 0.6180339887) % 1) - 0.
 export const TRANSIT_LIFT = 1.1;
 export const cruiseHeight = (u: { idx: number; jumper: boolean; atWall: boolean; moving: boolean }): number =>
   (u.atWall ? AT_WALL : u.jumper ? HIGH : LOW) + layerOf(u.idx) + (u.moving ? TRANSIT_LIFT : 0);
+/** Height on the field before the siege starts: matches the siege's initial transit height so ships never jump up on handoff (owner 2026-12-11). */
+export const fieldHeight = (idx: number, ship: ShipType): number =>
+  cruiseHeight({ idx, jumper: shipProfile(ship, 1).jumper, atWall: false, moving: true });
 /** On its way: not yet in its place for the target it has, or more than 0.05 tiles from the place it claimed. */
 export const inTransit = (u: SiegeUnit): boolean => !placed(u) || (Number.isFinite(u.placeX) && Math.hypot(u.x - u.placeX, u.y - u.placeY) > 0.05);
 /** The height a ship has `seconds` on from `h`, reaching `want`: 95 % of the way in 0.45 s, going up or down. */
@@ -51,8 +54,8 @@ type Side = 'ATTACK' | 'DEFENSE';
 export const HULL_METAL = { metalness: 0.72, roughness: 0.32, selfLit: 0.08, sky: 3.6 } as const;
 /** The hull's instance tint: its own paint on either side, flashing brighter for a sixth of a second when hit. */
 export const hullTint = (_team: Side, flash: number): THREE.Color => new THREE.Color(1, 1, 1).multiplyScalar(1 + 1.6 * flash);
-/** Each side's mark over its ships: a clean azure and a crimson (owner 2026-12-09 M4: the sky blue and tomato read ugly). */
-export const TEAM_MARK = { ATTACK: '#3f8cff', DEFENSE: '#ff3352' } as const satisfies Record<Side, string>;
+/** Each side's mark over its ships: a clean azure and a crimson, lighter so they do not jar (owner 2026-12-09 M4, 2026-12-11). */
+export const TEAM_MARK = { ATTACK: '#6ba6ff', DEFENSE: '#ff6b81' } as const satisfies Record<Side, string>;
 /**
  * The mark's size: this many tiles across, so it grows and shrinks with the ships as the camera comes in or goes out
  * (owner 2026-12-09 M7); about 6.9 px at a big fleet's usual 11.5 px a tile, a little under the old fixed 8 (M4). It is

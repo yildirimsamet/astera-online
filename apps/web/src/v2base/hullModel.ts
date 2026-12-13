@@ -29,43 +29,15 @@ export function bakeHull(scene: THREE.Object3D, facing: Facing, pose?: CraftPose
   return { geometry, material };
 }
 
-/** The most a ship leans into a turn (radians), and how quickly it gets there and back. */
-export const BANK_MOST = 0.55;
-const BANK_PER_TURN = 0.32;
-const BANK_EASE = 7;
-
-/** Each ship's lean: it follows how fast its heading turns, the short way round, and eases back level. */
-export class Banking {
-  private at = new Map<number, { yaw: number; lean: number }>();
-
-  lean(idx: number, yaw: number, seconds: number): number {
-    const was = this.at.get(idx);
-    if (!was || seconds <= 0) {
-      this.at.set(idx, { yaw, lean: was?.lean ?? 0 });
-      return was?.lean ?? 0;
-    }
-    const turn = Math.atan2(Math.sin(yaw - was.yaw), Math.cos(yaw - was.yaw)) / seconds;
-    const want = Math.max(-BANK_MOST, Math.min(BANK_MOST, turn * BANK_PER_TURN));
-    const lean = was.lean + (want - was.lean) * (1 - Math.exp(-BANK_EASE * seconds));
-    this.at.set(idx, { yaw, lean });
-    return lean;
-  }
-
-  /** Only the ships still flying are remembered. */
-  keep(alive: ReadonlySet<number>): void {
-    for (const idx of this.at.keys()) if (!alive.has(idx)) this.at.delete(idx);
-  }
-}
-
 const TURN = new THREE.Quaternion();
 const EULER = new THREE.Euler(0, 0, 0, 'YXZ');
 const AT = new THREE.Vector3();
 const SIZE = new THREE.Vector3();
 
-/** A hull at (x, h, z), its nose along `yaw` (from +z towards +x), leaning `lean` into the turn, `size` across. */
-export function hullMatrix(out: THREE.Matrix4, x: number, h: number, z: number, yaw: number, lean: number, size: number, pitch = 0): THREE.Matrix4 {
-  // A growing heading turns towards +x, so that wing drops: a turn about the nose that takes +x down. A positive pitch drops the nose.
-  TURN.setFromEuler(EULER.set(pitch, yaw, -lean));
+/** A hull at (x, h, z), its nose along `yaw` (from +z towards +x), wings level (owner 2026-12-11: no banking sway), `size` across. */
+export function hullMatrix(out: THREE.Matrix4, x: number, h: number, z: number, yaw: number, size: number, pitch = 0): THREE.Matrix4 {
+  // A positive pitch drops the nose; roll stays zero so ships never swing side to side as they turn.
+  TURN.setFromEuler(EULER.set(pitch, yaw, 0));
   return out.compose(AT.set(x, h, z), TURN, SIZE.set(size, size, size));
 }
 
