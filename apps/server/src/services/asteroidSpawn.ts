@@ -2,7 +2,9 @@ import { and, desc, eq, gt, gte, isNotNull, isNull, lt, lte, sql } from 'drizzle
 import { z } from 'zod';
 import {
   ASTEROID_DYNAMIC,
+  asteroidBandForKm,
   baseApplies,
+  baseAsteroidLevelWeights,
   currentAsteroidGeneration,
   currentPirateGeneration,
   MULTI_WORLD,
@@ -25,6 +27,7 @@ import {
   players,
   scheduledEvents,
   seasons,
+  v2Bases,
 } from '../db/schema.js';
 import { publishShard } from '../stream/bus.js';
 import { schedule } from '../worker/queue.js';
@@ -282,6 +285,18 @@ export async function openAsteroidHour(
       })
       : null;
 
+    let levelWeights: readonly number[] = ASTEROID_DYNAMIC.levelWeights;
+    if (baseApplies(season.rulesetVersion)) {
+      const bases = await tx
+        .select({ km: v2Bases.km })
+        .from(v2Bases)
+        .innerJoin(planets, eq(planets.id, v2Bases.planetId))
+        .where(eq(planets.seasonId, season.id));
+      const bandCounts = [0, 0, 0, 0, 0, 0];
+      for (const row of bases) bandCounts[asteroidBandForKm(row.km)] = (bandCounts[asteroidBandForKm(row.km)] ?? 0) + 1;
+      levelWeights = baseAsteroidLevelWeights(bandCounts);
+    }
+
     const inserted = await tx.insert(asteroidSpawnHours).values({
       seasonId: season.id,
       hourStartsAt: hourStart,
@@ -289,8 +304,8 @@ export async function openAsteroidHour(
       activePlayers,
       eligiblePlayers,
       lanes,
-      levelWeights: ASTEROID_DYNAMIC.levelWeights,
-      generation: parseAsteroidGeneration(currentAsteroidGeneration()),
+      levelWeights: [...levelWeights],
+      generation: parseAsteroidGeneration(currentAsteroidGeneration(season.rulesetVersion)),
       pirateLane,
       createdAt: input.now,
     }).onConflictDoNothing().returning({ seasonId: asteroidSpawnHours.seasonId });

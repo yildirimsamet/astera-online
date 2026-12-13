@@ -56,6 +56,12 @@ describe('the mining cards on the kit', () => {
     expect(oldPaint(rail())).toEqual([]);
   });
 
+  it('formats sub-1% v2 deuterium shares with one decimal place instead of rounding to 0%', () => {
+    rock({ rock: { ...ROCK, deuteriumShare: 0.006, crystalShare: 0.5 }, craftAvailable: 1, craftHold: 12_000, derrickHold: 12_000 });
+    expect(document.body.textContent).toContain('0.6% Deuterium');
+    expect(document.body.textContent).not.toMatch(/\b0%\s+Deuterium/);
+  });
+
   it('choose how many craft go on the kit’s plates, and the send says the count', async () => {
     const user = userEvent.setup();
     const onSend = rock();

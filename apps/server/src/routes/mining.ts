@@ -2,10 +2,12 @@ import { and, eq, inArray } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import { asteroidBandForKm, baseApplies } from '@astera/rules';
 import { buildings, miningRuns, planets, players, playerResearch, satellites, seasons } from '../db/schema.js';
 import { GameError, orbitFromRows } from '../services/planet.js';
 import { techOf } from '../services/researchState.js';
 import {
+  baseMiningDockLevel,
   launchHarvest,
   launchMining,
   recallMining,
@@ -135,9 +137,12 @@ export function registerMiningRoutes(app: FastifyInstance): void {
       rows.flatMap((row) => row.run === null ? [] : [[row.run.id, row.run] as const]),
     ).values()];
     const cooldowns = await prospectorCooldowns(app.db, first.planetId, app.clock.now());
+    const isBase = baseApplies(first.rulesetVersion);
+    const dockLevel = isBase ? await baseMiningDockLevel(app.db, first.planetId, app.clock.now()) : undefined;
     return {
       seasonId: first.seasonId,
-      revealIsotopes: rows.some(
+      onlyLevel: isBase ? asteroidBandForKm(first.coreLevel ?? 1) : undefined,
+      revealIsotopes: isBase || rows.some(
         (row) => row.researchProjectId === 'ISOTOPE_SPECTROMETRY',
       ),
       playerId: first.playerId,
@@ -149,11 +154,12 @@ export function registerMiningRoutes(app: FastifyInstance): void {
         first.rulesetVersion,
         cooldowns.at(-1)?.readyAt ?? null,
         cooldowns,
+        dockLevel,
       ),
     };
   };
 
-  const fieldView = async (seasonId: string, playerId: string, revealIsotopes: boolean) => {
+  const fieldView = async (seasonId: string, playerId: string, revealIsotopes: boolean, onlyLevel?: number) => {
     const now = app.clock.now();
     const snapshot = await app.projections.miningSnapshot(seasonId, now);
     const epochs = await app.projections.historyFor(playerId, seasonId);
@@ -163,10 +169,12 @@ export function registerMiningRoutes(app: FastifyInstance): void {
       epochs,
       now,
       revealIsotopes,
+      onlyLevel,
     );
     // The commander's own rocks (plan 2026-11-20 §5.2), outside the shared snapshot and its cache.
-    const own = await personalRockViews(app.db, { seasonId, playerId, asteroidKey: snapshot.asteroidKey,
-      seasonStartsAt: snapshot.startsAt, now });
+    const own = (await personalRockViews(app.db, { seasonId, playerId, asteroidKey: snapshot.asteroidKey,
+      seasonStartsAt: snapshot.startsAt, now }))
+      .filter((rock) => onlyLevel === undefined || rock.level === onlyLevel);
     return {
       asteroids: [...field.asteroids.map((asteroid) => ({
         id: asteroid.id,
@@ -186,7 +194,7 @@ export function registerMiningRoutes(app: FastifyInstance): void {
         isotopeRich: asteroid.isotopeRich,
         deuteriumShare: asteroid.deuteriumShare === null
           ? null
-          : Math.round(asteroid.deuteriumShare * 100) / 100,
+          : Math.round(asteroid.deuteriumShare * 10_000) / 10_000,
       })), ...own],
       debris: projectVisibleDebris(snapshot, now).map((field) => ({
         id: field.id,
@@ -215,14 +223,26 @@ export function registerMiningRoutes(app: FastifyInstance): void {
     const own = await privateView(req.accountId!, query.planetId);
     return {
       ...own.view,
-      ...await fieldView(own.seasonId, own.playerId, own.revealIsotopes),
+      ...await fieldView(own.seasonId, own.playerId, own.revealIsotopes, own.onlyLevel),
     };
   });
 
   /** Caller-filtered field; shard invalidation is safe because the query reapplies fog. */
   app.get('/api/mining/field', { preHandler: requireAuth }, async (req) => {
     const commander = await app.projections.commander(req.accountId!);
-    return fieldView(commander.seasonId, commander.playerId, false);
+    const [seasonRow] = await app.db
+      .select({ rulesetVersion: seasons.rulesetVersion })
+      .from(seasons)
+      .where(eq(seasons.id, commander.seasonId))
+      .limit(1);
+    const isBase = baseApplies(seasonRow?.rulesetVersion ?? 0);
+    if (!isBase) return fieldView(commander.seasonId, commander.playerId, false);
+    const [coreRow] = await app.db
+      .select({ level: buildings.level })
+      .from(buildings)
+      .where(and(eq(buildings.planetId, commander.capitalPlanetId), eq(buildings.type, 'CORE')))
+      .limit(1);
+    return fieldView(commander.seasonId, commander.playerId, true, asteroidBandForKm(coreRow?.level ?? 1));
   });
 
   /** Caller-only hardware, isotope entitlement and active runs. */
@@ -230,7 +250,7 @@ export function registerMiningRoutes(app: FastifyInstance): void {
     const query = z.object({ planetId: z.string().uuid().optional() }).strict().parse(req.query);
     const own = await privateView(req.accountId!, query.planetId);
     const revealed = own.revealIsotopes
-      ? projectIsotopeKnowledge((await fieldView(own.seasonId, own.playerId, true)).asteroids)
+      ? projectIsotopeKnowledge((await fieldView(own.seasonId, own.playerId, true, own.onlyLevel)).asteroids)
       : [];
     return { ...own.view, isotopes: revealed };
   });

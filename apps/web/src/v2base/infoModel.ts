@@ -5,7 +5,7 @@ import { RESOURCE_ART, STAT_ART } from '../ui/assets.js';
 import { PROBE_DEFENCE, radarRange, radarRevealsOrigin, radarRevealsSize } from '@astera/rules';
 import {
   ASTERA_BUILDINGS, COC_BUILDINGS, COC_TRAPS, V2_HIDDEN_BUILDINGS, buildingStorage, capsuleSlots, cargoHold, collectorPerHour, collectorResource, isAsteraBuilding,
-  isBaseItemType, isTrap, levelsOf, limitAt, miningDockCraft, miningDockDerrick, needsFor, rampCharges, repairSpeed,
+  isBaseItemType, isTrap, levelsOf, limitAt, miningDockCraft, miningDockDerrick, miningDockHold, needsFor, rampCharges, repairSpeed,
   weaponsOf, type BaseItemType, type StoredResource, type TreeLevels,
 } from '@astera/rules/base2d';
 
@@ -76,6 +76,7 @@ export function infoOf(type: BaseItemType, level: number, tree?: TreeLevels): In
     if (needs) notes.push({ key: 'batteryNeeds', params: { level: needs.level, for: level + 1 } });
   }
   if (type === 'MINING_DOCK') {
+    add('holds', miningDockHold(level), next ? miningDockHold(level + 1) : undefined, miningDockHold(top));
     add('miners', miningDockCraft(level), next ? miningDockCraft(level + 1) : undefined, miningDockCraft(top));
     notes.push(miningDockDerrick(level) ? { key: 'dockDerrick' } : { key: 'dockDerrick', level: levels.findIndex((_, i) => miningDockDerrick(i + 1)) + 1 });
   }
@@ -108,7 +109,7 @@ export function infoOf(type: BaseItemType, level: number, tree?: TreeLevels): In
 }
 
 /** The number a building is raised for, in order: what it makes, keeps, houses, hurts, then how much it takes. */
-const HEADLINE: readonly StatId[] = ['perHour', 'storage.ALLOY', 'storage.CRYSTAL', 'storage.DEUTERIUM', 'housing', 'capsuleSlots', 'miners', 'mendSpeed', 'dps', 'damage', 'hp'];
+const HEADLINE: readonly StatId[] = ['perHour', 'storage.ALLOY', 'storage.CRYSTAL', 'storage.DEUTERIUM', 'housing', 'capsuleSlots', 'holds', 'miners', 'mendSpeed', 'dps', 'damage', 'hp'];
 
 /** The card's one line: that number now and at the next level; null when the next level changes none of them. */
 export function headlineOf(type: BaseItemType, level: number, tree?: TreeLevels): Stat | null {
@@ -121,7 +122,7 @@ export function headlineOf(type: BaseItemType, level: number, tree?: TreeLevels)
 }
 
 /** The mark a number wears when it is not a resource's. */
-export const STAT_GLYPH: Partial<Record<StatId, GlyphId>> = { hp: 'shield', dps: 'attack', damage: 'attack', range: 'target', deadZone: 'target', splash: 'target', housing: 'bay', capsuleSlots: 'bay', radarRange: 'eye', charges: 'target', refill: 'clock', miners: 'bay', mendSpeed: 'repair' };
+export const STAT_GLYPH: Partial<Record<StatId, GlyphId>> = { hp: 'shield', dps: 'attack', damage: 'attack', range: 'target', deadZone: 'target', splash: 'target', housing: 'bay', capsuleSlots: 'bay', holds: 'bay', radarRange: 'eye', charges: 'target', refill: 'clock', miners: 'bay', mendSpeed: 'repair' };
 const TILES: readonly StatId[] = ['range', 'deadZone', 'splash'];
 
 /** A number as a player reads it: distances in tiles. */

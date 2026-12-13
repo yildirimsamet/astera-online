@@ -1,7 +1,7 @@
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { BASE_RULESET_VERSION, asteroidActive, prospectorReturnSpeed, prospectorSpeed, travelExact } from '@astera/rules';
+import { BASE_ASTEROID_ORE_BY_LEVEL, BASE_RULESET_VERSION, asteroidActive, baseProspectorHold, prospectorReturnSpeed, prospectorSpeed, travelExact } from '@astera/rules';
 import type { BaseDoc } from '@astera/rules/base2d';
 import { asteroidSpawnHours, miningRuns, planets, units } from '../src/db/schema.js';
 import { asteroidId } from '../src/services/asteroidField.js';
@@ -17,10 +17,19 @@ afterAll(async () => { await (await testDb()).close(); });
  * old one, seen by everyone (the telescope is closed), with no pirate lane (closed for now); what a craft digs lands
  * in the base's storages, which take what they have room for.
  */
-const withDock = (doc: BaseDoc): BaseDoc => ({ ...doc,
-  econ: { ...doc.econ, buildings: [...doc.econ.buildings.map((b) => b.type === 'COMMAND_CENTER' ? { ...b, level: 5 } : b), { id: 'md', type: 'MINING_DOCK', level: 2 }] },
+const withDock = (km = 5, dockLevel = 3) => (doc: BaseDoc): BaseDoc => ({ ...doc,
+  econ: { ...doc.econ, buildings: [...doc.econ.buildings.filter((b) => b.type !== 'MINING_DOCK').map((b) => b.type === 'COMMAND_CENTER' ? { ...b, level: km } : b), { id: 'md', type: 'MINING_DOCK', level: dockLevel }] },
   placed: { ...doc.placed, md: { x: 30, y: 4 } } });
-const fieldSchema = z.object({ asteroids: z.array(z.object({ id: z.string() }).passthrough()) });
+const fieldSchema = z.object({
+  asteroids: z.array(z.object({
+    id: z.string(),
+    level: z.number(),
+    ore: z.number(),
+    oreRemaining: z.number(),
+    isotopeRich: z.boolean(),
+    deuteriumShare: z.number().nullable(),
+  }).passthrough()),
+});
 
 describe('v2 mining', () => {
   let t: Awaited<ReturnType<typeof v2App>>;
@@ -37,7 +46,7 @@ describe('v2 mining', () => {
     const [world] = await t.db.select().from(planets).where(eq(planets.id, planetId));
     if (!world) throw new Error('no world');
     seasonId = world.seasonId;
-    await t.setHome(me, { doc: withDock, resources: { ALLOY: 0, CRYSTAL: 0 } });
+    await t.setHome(me, { doc: withDock(5, 2), resources: { ALLOY: 0, CRYSTAL: 0 } });
   });
   afterEach(async () => { await t.close(); });
 
@@ -65,7 +74,7 @@ describe('v2 mining', () => {
   });
 
   const dig = async () => {
-    const sent = await me.call('POST', '/api/mining/launch', { asteroidId: await rock(), craft: 2 });
+    const sent = await me.call('POST', '/api/mining/launch', { asteroidId: await rock(), craft: 1 });
     expect(sent.statusCode, sent.body).toBe(200);
     for (let i = 0; i < 400; i++) {
       t.later(60_000);
@@ -80,7 +89,7 @@ describe('v2 mining', () => {
   it('flies the base season’s drill at G8 pace, out and laden home alike', async () => {
     const status = z.object({ craftSpeed: z.number() }).passthrough().parse((await me.call('GET', '/api/mining')).json());
     expect(status.craftSpeed).toBe(prospectorSpeed([], BASE_RULESET_VERSION));
-    const sent = await me.call('POST', '/api/mining/launch', { asteroidId: await rock(), craft: 2 });
+    const sent = await me.call('POST', '/api/mining/launch', { asteroidId: await rock(), craft: 1 });
     expect(sent.statusCode, sent.body).toBe(200);
     const [run] = await t.db.select().from(miningRuns).where(eq(miningRuns.planetId, planetId));
     if (!run) throw new Error('no run');
@@ -111,7 +120,7 @@ describe('v2 mining', () => {
     const [world] = await t.db.select().from(planets).where(eq(planets.id, planetId));
     expect([world?.bufferAlloy, world?.bufferCrystal]).toEqual([0, 0]);
     const [home] = await t.db.select().from(units).where(and(eq(units.planetId, planetId), eq(units.hull, 'PROSPECTOR'), eq(units.location, 'home')));
-    expect(home?.count).toBe(2);
+    expect(home?.count).toBe(1);
   });
 
   it('a full storage takes nothing more and what stands in it is kept', async () => {
@@ -119,5 +128,87 @@ describe('v2 mining', () => {
     await dig();
     const { doc } = await t.view(me);
     expect([doc.econ.resources.ALLOY, doc.econ.resources.CRYSTAL]).toEqual([10_000_000, 10_000_000]);
+  });
+
+  it('filters asteroids to each commander’s KM band, spawns fairly across populated bands with v2 ore, and mines isotope rocks without v1 research', async () => {
+    // Add a KM 1 commander (Band 1) alongside `me` at KM 5 (Band 3), with Mining Dock lv 3 (hold 12,000).
+    const rookie = await t.commander('Rookie');
+    await rookie.call('GET', '/api/v2/base');
+    await t.setHome(rookie, { doc: withDock(1, 1) });
+    await t.setHome(me, { doc: withDock(5, 3), resources: { ALLOY: 0, CRYSTAL: 0, DEUTERIUM: 0 } });
+
+    // Advance until both a Band 1 rock and a Band 3 rock (including an isotope-rich rock) have spawned.
+    let lv1Id: string | null = null;
+    let lv3Id: string | null = null;
+    let lv3IsoId: string | null = null;
+    for (let i = 0; i < 200 && (!lv1Id || !lv3Id || !lv3IsoId); i++) {
+      await t.tick();
+      const snapshot = await loadMiningSnapshot(t.db, seasonId, t.clock.now());
+      const at = minutesSince(snapshot.startsAt, t.clock.now());
+      for (const a of snapshot.asteroids) {
+        if (!asteroidActive(a, at) || a.expiresAt - at <= 45) continue;
+        if (a.level === 1 && !lv1Id) lv1Id = asteroidId(snapshot.asteroidKey, a.index);
+        if (a.level === 3 && !lv3Id) lv3Id = asteroidId(snapshot.asteroidKey, a.index);
+        if (a.level === 3 && a.isotopeRich && !lv3IsoId) lv3IsoId = asteroidId(snapshot.asteroidKey, a.index);
+      }
+      if (!lv1Id || !lv3Id || !lv3IsoId) {
+        t.later(15 * 60_000);
+        await me.call('GET', '/api/session');
+        await rookie.call('GET', '/api/session');
+      }
+    }
+    expect(lv1Id).not.toBeNull();
+    expect(lv3Id).not.toBeNull();
+    expect(lv3IsoId).not.toBeNull();
+
+    // Verify stored hour weights only populate Band 1 and Band 3 (no wasted Band 2/4/5 rocks).
+    const hours = await t.db.select().from(asteroidSpawnHours).where(eq(asteroidSpawnHours.seasonId, seasonId));
+    const latest = hours.at(-1)!;
+    expect(latest.levelWeights[1]).toBeCloseTo(0.5, 4);
+    expect(latest.levelWeights[3]).toBeCloseTo(0.5, 4);
+    expect([latest.levelWeights[2], latest.levelWeights[4], latest.levelWeights[5]]).toEqual([0, 0, 0]);
+    expect(latest.generation?.oreByLevel).toEqual([...BASE_ASTEROID_ORE_BY_LEVEL]);
+
+    // Rookie (KM 1 -> Band 1) sees ONLY Lv 1 rocks on both /api/mining and /api/mining/field.
+    for (const url of ['/api/mining', '/api/mining/field']) {
+      const rookieField = fieldSchema.parse((await rookie.call('GET', url)).json());
+      expect(rookieField.asteroids.length).toBeGreaterThan(0);
+      expect(rookieField.asteroids.every((a) => a.level === 1 && a.ore === BASE_ASTEROID_ORE_BY_LEVEL[1])).toBe(true);
+    }
+
+    // `me` (KM 5 -> Band 3) sees ONLY Lv 3 rocks and sees non-zero 4-decimal deuteriumShare on isotope rocks.
+    const meField = fieldSchema.parse((await me.call('GET', '/api/mining/field')).json());
+    expect(meField.asteroids.length).toBeGreaterThan(0);
+    expect(meField.asteroids.every((a) => a.level === 3 && a.ore === BASE_ASTEROID_ORE_BY_LEVEL[3])).toBe(true);
+    const isoView = meField.asteroids.find((a) => a.id === lv3IsoId);
+    expect(isoView?.deuteriumShare).not.toBeNull();
+    expect(isoView!.deuteriumShare!).toBeGreaterThanOrEqual(0.004);
+    expect(isoView!.deuteriumShare!).toBeLessThanOrEqual(0.008);
+
+    // Band enforcement: Rookie (KM 1) cannot launch at a Lv 3 rock.
+    const crossBand = await rookie.call('POST', '/api/mining/launch', { asteroidId: lv3Id!, craft: 1 });
+    expect(crossBand.statusCode, crossBand.body).toBe(404);
+    expect(crossBand.json()).toMatchObject({ error: 'ASTEROID_UNAVAILABLE' });
+
+    // Single-craft enforcement: craft: 2 is refused.
+    const tooMany = await me.call('POST', '/api/mining/launch', { asteroidId: lv3IsoId!, craft: 2 });
+    expect(tooMany.statusCode, tooMany.body).toBe(400);
+
+    // Launch 1 Prospector at the Lv 3 isotope rock without v1 ISOTOPE_SPECTROMETRY research!
+    const launched = await me.call('POST', '/api/mining/launch', { asteroidId: lv3IsoId!, craft: 1 });
+    expect(launched.statusCode, launched.body).toBe(200);
+    expect(launched.json()).toMatchObject({ capacity: baseProspectorHold(3) });
+
+    // Wait for return: brings home 12,000 ore (leaving 18,800 on the 30,800 rock) including non-zero Deuterium!
+    let done: typeof miningRuns.$inferSelect | undefined;
+    for (let i = 0; i < 400; i++) {
+      t.later(60_000);
+      await t.tick();
+      const [run] = await t.db.select().from(miningRuns).where(eq(miningRuns.planetId, planetId));
+      if (run?.status === 'done') { done = run; break; }
+    }
+    expect(done).toBeDefined();
+    expect(Math.round(done!.minedAlloy + done!.minedCrystal + done!.minedDeuterium)).toBe(baseProspectorHold(3));
+    expect(done!.minedDeuterium).toBeGreaterThan(0);
   });
 });

@@ -1,4 +1,5 @@
 import { ANTI_STRATEGIC, PROBE_DEFENCE } from '../constants.js';
+import { baseProspectorHold } from '../baseRuleset.js';
 import { COC_BUILDINGS, type CocLevel } from './cocData.generated.js';
 
 /**
@@ -71,15 +72,19 @@ export const PROBE_BATTERY_LEVELS: readonly CocLevel[] = [
 ].map(([cost, seconds], i) => ({ level: i + 1, km: i + 4, cost: cost!, resource: 'ALLOY', seconds: seconds!, hp: 600 + 100 * i }));
 
 /**
- * THE MINING DOCK (owner 2026-12-03: the miners and the collector in one dock, levelled there). Its level is how
- * many Prospectors the world holds, and from its third level it does what the old Derrick satellite did (the
- * Prospectors' hold ×2, their speed ×1.5). Numbers to be calibrated in play.
+ * THE MINING DOCK (owner 2026-12-03, rebalanced 2026-12-13): one upgradable Prospector per planet,
+ * unlocked from KM 1 across 5 levels (KM 1, 3, 5, 7, 9) matching the 5 asteroid bands. Each level
+ * raises the Prospector's hold (`miningDockHold`); from level 3 the Derrick also grants ×1.5 speed.
  */
 export const MINING_DOCK_LEVELS: readonly CocLevel[] = [
-  [2_000, 600], [20_000, 3_600], [80_000, 14_400], [250_000, 36_000],
-].map(([cost, seconds], i) => ({ level: i + 1, km: i + 2, cost: cost!, resource: 'ALLOY', seconds: seconds!, hp: 600 + 100 * i }));
-const DOCK_CRAFT = [0, 1, 2, 2, 3] as const;
-export const miningDockCraft = (level: number): number => DOCK_CRAFT[Math.max(0, Math.min(level, DOCK_CRAFT.length - 1))] ?? 0;
+  [300, 60, 1],
+  [10_000, 1_800, 3],
+  [60_000, 10_800, 5],
+  [250_000, 28_800, 7],
+  [600_000, 57_600, 9],
+].map(([cost, seconds, km], i) => ({ level: i + 1, km: km!, cost: cost!, resource: 'ALLOY', seconds: seconds!, hp: 600 + 100 * i }));
+export const miningDockCraft = (level: number): number => (level >= 1 ? 1 : 0);
+export const miningDockHold = baseProspectorHold;
 export const miningDockDerrick = (level: number): boolean => level >= 3;
 
 /**

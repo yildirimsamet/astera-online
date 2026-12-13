@@ -301,9 +301,13 @@ export function projectPlayerAsteroidField(
   epochs: readonly SensorEpoch[],
   now: Date,
   revealIsotopes: boolean,
+  onlyLevel?: number,
 ): { asteroids: PrivateAsteroidView[]; nextFieldChangeAt: Date | null } {
   const nowMinutes = minutesSince(snapshot.startsAt, now);
-  const asteroids = snapshot.asteroids
+  const candidates = onlyLevel === undefined
+    ? snapshot.asteroids
+    : snapshot.asteroids.filter((rock) => rock.level === onlyLevel);
+  const asteroids = candidates
     .filter((rock) => asteroidActive(rock, nowMinutes))
     .filter((rock) => orbitDiscoveredAt(rock, epochs, nowMinutes) !== null)
     .map((rock): PrivateAsteroidView => ({
@@ -326,7 +330,7 @@ export function projectPlayerAsteroidField(
     }))
     .filter((rock) => rock.oreRemaining > 0);
 
-  const nextDiscovery = nextAsteroidDiscoveryAt(snapshot.asteroids, epochs, nowMinutes);
+  const nextDiscovery = nextAsteroidDiscoveryAt(candidates, epochs, nowMinutes);
   const nextExpiry = asteroids.reduce<number | null>(
     (earliest, rock) => earliest === null || rock.expiresAt < earliest ? rock.expiresAt : earliest,
     null,

@@ -2592,7 +2592,8 @@ export function AsteroidFocus({
   const now = useNow();
   const { available: craftAvailable, resting } = craftReadiness(craftAtHome, craftReadyAt, craftCooldowns, now);
   const crystal = Math.round(rock.crystalShare * 100);
-  const deuterium = Math.round((rock.deuteriumShare ?? 0) * 100);
+  const rawDeut = (rock.deuteriumShare ?? 0) * 100;
+  const deuterium = rawDeut > 0 && rawDeut < 1 ? Math.round(rawDeut * 10) / 10 : Math.round(rawDeut);
   const needsSpectrometry = rock.isotopeRich && !isotopeAccess;
   // What a full squadron could actually take, which is the number that decides
   // how many to send — not the rock's total.

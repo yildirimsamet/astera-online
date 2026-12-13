@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { INTEL, PROBE_DEFENCE } from '../src/index.js';
-import { ASTERA_BUILDINGS, isAsteraBuilding, isBaseItemType, levelsOf, limitAt, miningDockCraft, miningDockDerrick, needsFor, repairSpeed, spanOf, startUpgrade, templateBase, topLevelAt, type BaseState } from '../src/base2d/index.js';
+import { ASTERA_BUILDINGS, isAsteraBuilding, isBaseItemType, levelsOf, limitAt, miningDockCraft, miningDockDerrick, miningDockHold, needsFor, repairSpeed, spanOf, startUpgrade, templateBase, topLevelAt, type BaseState } from '../src/base2d/index.js';
 import { createSiege } from '../src/siege2d/index.js';
 
 /**
@@ -90,13 +90,13 @@ describe('the Probe Battery asks for its radar', () => {
  * from its third level, does what the old Derrick satellite did (its hold and its speed).
  */
 describe('the Mining Dock', () => {
-  it('is an Astera building from KM 2, its craft rising with its level, the Derrick from level 3', () => {
+  it('is an Astera building from KM 1 with 5 upgradable levels, 1 Prospector per planet, rising hold, and Derrick speed from level 3', () => {
     expect(isAsteraBuilding('MINING_DOCK')).toBe(true);
-    expect(limitAt('MINING_DOCK', 1)).toBe(0);
-    expect(limitAt('MINING_DOCK', 2)).toBe(1);
-    expect(levelsOf('MINING_DOCK').map((l) => l.km)).toEqual([2, 3, 4, 5]);
-    expect([1, 2, 3, 4].map(miningDockCraft)).toEqual([1, 2, 2, 3]);
-    expect(miningDockCraft(0)).toBe(0);
+    expect(limitAt('MINING_DOCK', 0)).toBe(0);
+    expect(limitAt('MINING_DOCK', 1)).toBe(1);
+    expect(levelsOf('MINING_DOCK').map((l) => l.km)).toEqual([1, 3, 5, 7, 9]);
+    expect([0, 1, 2, 3, 4, 5].map(miningDockCraft)).toEqual([0, 1, 1, 1, 1, 1]);
+    expect([0, 1, 2, 3, 4, 5].map(miningDockHold)).toEqual([0, 700, 4_500, 12_000, 18_000, 25_000]);
     expect([2, 3].map(miningDockDerrick)).toEqual([false, true]);
   });
 

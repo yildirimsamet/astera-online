@@ -688,9 +688,10 @@ export function isotopeProfile(
     parameters.isotopeCadence * parameters.isotopeBonusCadence
   ) === bonusCycle * parameters.isotopeCadence + bonusSlot;
   const rich = eligible && (primary || bonus);
-  const minPercent = Math.round(parameters.isotopeShareMin * 100);
-  const maxPercent = Math.round(parameters.isotopeShareMax * 100);
-  const concentration = minPercent
-    + isotopeHash(seed ^ 0xa341316c, asteroidIndex) % (maxPercent - minPercent + 1);
-  return { rich, deuteriumShare: rich ? concentration / 100 : 0 };
+  const scale = parameters.isotopeShareMin < 0.01 || parameters.isotopeShareMax < 0.01 ? 1000 : 100;
+  const minUnits = Math.round(parameters.isotopeShareMin * scale);
+  const maxUnits = Math.round(parameters.isotopeShareMax * scale);
+  const concentration = minUnits
+    + isotopeHash(seed ^ 0xa341316c, asteroidIndex) % (maxUnits - minUnits + 1);
+  return { rich, deuteriumShare: rich ? concentration / scale : 0 };
 }

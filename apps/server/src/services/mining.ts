@@ -4,6 +4,7 @@ import { and, asc, eq, gt, inArray, isNotNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import {
   asteroidActive,
+  asteroidBandForKm,
   baseApplies,
   claimOre,
   hasFault,
@@ -36,9 +37,10 @@ import {
   orbitDiscoveredAt,
   type FaultSet,
 } from '@astera/rules';
+import { settleDoc } from '@astera/rules/base2d';
 import { addMinutes, atMinute, minutesSince, type Clock } from '../clock.js';
 import type { Db, Queryable, Tx } from '../db/client.js';
-import { asteroidClaims, debrisFields, miningRuns, planets, seasons, units } from '../db/schema.js';
+import { asteroidClaims, debrisFields, miningRuns, planets, seasons, units, v2Bases } from '../db/schema.js';
 import { applySpawnGate } from './spawnGateRead.js';
 import { assertFreeBay } from './flight.js';
 import { takeHomeHealth } from './homeHealth.js';
@@ -277,6 +279,14 @@ export async function visibleAsteroids(
   return projectVisibleAsteroids(await loadMiningSnapshot(db, seasonId, now), now, revealIsotopes);
 }
 
+/** Settled Mining Dock level for a v2 base world (0 if no dock is built). */
+export async function baseMiningDockLevel(db: Queryable, planetId: string, now: Date): Promise<number> {
+  const [row] = await db.select({ doc: v2Bases.doc }).from(v2Bases).where(eq(v2Bases.planetId, planetId)).limit(1);
+  if (!row) return 0;
+  const settled = settleDoc(row.doc, now.getTime());
+  return Math.max(0, ...settled.econ.buildings.filter((b) => b.type === 'MINING_DOCK').map((b) => b.level));
+}
+
 /** The caller-only half of mining, built identically for GET and launch POST. */
 export function projectPrivateMiningView(
   orbit: SatelliteSet,
@@ -290,13 +300,16 @@ export function projectPrivateMiningView(
   rulesetVersion: number,
   craftReadyAt: Date | null = null,
   craftCooldowns: readonly ProspectorCooldown[] = [],
+  baseDockLevel?: number,
 ) {
+  const craftHold = prospectorHold(orbit, tech, baseDockLevel);
   return {
     /** Whether the DERRICK is in orbit. D25 — hardware, never a level. */
     derrick: orbit.includes('DERRICK'),
     craftSpeed: prospectorSpeed(orbit, rulesetVersion),
-    craftHold: prospectorHold(orbit, tech),
-    derrickHold: prospectorHold(['DERRICK'], tech),
+    craftHold,
+    // In v2 the Derrick grants speed only; hold scales directly with the Mining Dock, so keep derrickHold equal to craftHold.
+    derrickHold: baseDockLevel !== undefined ? craftHold : prospectorHold(['DERRICK'], tech),
     craftReadyAt,
     craftCooldowns,
     runs: runs.map((run) => ({
@@ -343,11 +356,13 @@ export type MiningStatusView = ReturnType<typeof projectPrivateMiningView> & {
  */
 async function miningStatusAfterLaunch(
   tx: Tx,
-  origin: Pick<LockedPlanet, 'planetId' | 'playerId' | 'seasonId' | 'orbit' | 'now' | 'rulesetVersion'>,
+  origin: Pick<LockedPlanet, 'planetId' | 'playerId' | 'seasonId' | 'orbit' | 'now' | 'rulesetVersion' | 'buildings'>,
 ): Promise<MiningStatusView> {
   const runs = await activePlayerMiningRuns(tx, origin.playerId);
   const field = await fieldOf(tx, origin.seasonId, origin.now);
   const cooldowns = await prospectorCooldowns(tx, origin.planetId, origin.now);
+  const isBase = baseApplies(origin.rulesetVersion);
+  const dockLevel = isBase ? await baseMiningDockLevel(tx, origin.planetId, origin.now) : undefined;
   const view = projectPrivateMiningView(
     origin.orbit,
     runs,
@@ -356,9 +371,10 @@ async function miningStatusAfterLaunch(
     origin.rulesetVersion,
     cooldowns.at(-1)?.readyAt ?? null,
     cooldowns,
+    dockLevel,
   );
-  // The commander's spectrometry, not the world's. T7.
-  if (!(await hasResearch(tx, origin.playerId, 'ISOTOPE_SPECTROMETRY'))) {
+  // The commander's spectrometry, not the world's. T7. In v2 isotopes are open without v1 research.
+  if (!isBase && !(await hasResearch(tx, origin.playerId, 'ISOTOPE_SPECTROMETRY'))) {
     return { ...view, isotopes: [] };
   }
 
@@ -377,13 +393,14 @@ async function miningStatusAfterLaunch(
     epochs,
     origin.now,
     true,
+    isBase ? asteroidBandForKm(origin.buildings.CORE) : undefined,
   );
   const isotopes = projectIsotopeKnowledge(projected.asteroids.map((asteroid) => ({
     id: asteroid.id,
     isotopeRich: asteroid.isotopeRich,
     deuteriumShare: asteroid.deuteriumShare === null
       ? null
-      : Math.round(asteroid.deuteriumShare * 100) / 100,
+      : Math.round(asteroid.deuteriumShare * 10_000) / 10_000,
   })));
   return { ...view, isotopes };
 }
@@ -472,10 +489,13 @@ export async function launchMining(
       ? undefined
       : reachable.find((candidate) => candidate.index === asteroidIndex);
 
+    const isBase = baseApplies(origin.rulesetVersion);
     if (fromOpaqueId) {
       const epochs = await sensorHistoryForPlayer(tx, origin.playerId, origin.seasonId, field.startsAt);
       const personal = rock !== undefined && own.includes(rock);
+      const bandOk = !isBase || (rock !== undefined && rock.level === asteroidBandForKm(origin.buildings.CORE));
       const earned = rock !== undefined
+        && bandOk
         && asteroidActive(rock, nowMinutes)
         && (personal || orbitDiscoveredAt(rock, epochs, nowMinutes) !== null);
       if (!earned) {
@@ -489,6 +509,9 @@ export async function launchMining(
     if (!rock || asteroidIndex === null) {
       throw new GameError('NO_SUCH_ASTEROID', 'No such asteroid', 404);
     }
+    if (isBase && rock.level !== asteroidBandForKm(origin.buildings.CORE)) {
+      throw new GameError('ASTEROID_UNAVAILABLE', 'That asteroid is not available to your sensors', 404);
+    }
 
     /**
      * NO GATE ON SENDING. D25.
@@ -498,6 +521,11 @@ export async function launchMining(
      * whole permission; the DERRICK in orbit makes it faster and roomier.
      */
     const available = origin.homeFleet.PROSPECTOR ?? 0;
+    if (isBase && craft > 1) {
+      throw new GameError('NOT_ENOUGH_CRAFT', 'Only 1 Prospector may fly per world', 400, {
+        available: Math.min(1, available),
+      });
+    }
     if (available < craft) {
       throw new GameError('NOT_ENOUGH_CRAFT', `Only ${String(available)} Prospectors at home`, 400, {
         available,
@@ -515,6 +543,7 @@ export async function launchMining(
     }
     if (
       rock.isotopeRich
+      && !isBase
       && !(await hasResearch(tx, origin.playerId, 'ISOTOPE_SPECTROMETRY'))
     ) {
       throw new GameError(
@@ -555,7 +584,8 @@ export async function launchMining(
       prospectorReturnSpeed(origin.orbit, true, origin.rulesetVersion),
     );
     assertSeasonOpenThrough(origin, addMinutes(arriveAt, homeMinutes));
-    const holdEach = prospectorHold(origin.orbit, await techOf(tx, origin.playerId));
+    const dockLevel = isBase ? await baseMiningDockLevel(tx, planetId, origin.now) : undefined;
+    const holdEach = prospectorHold(origin.orbit, await techOf(tx, origin.playerId), dockLevel);
 
     const [run] = await tx
       .insert(miningRuns)
@@ -1547,7 +1577,8 @@ export async function launchHarvest(
     const homeMinutes = travelExact(dist, prospectorReturnSpeed(origin.orbit, true, origin.rulesetVersion));
     const arriveAt = addMinutes(origin.now, outbound);
     assertSeasonOpenThrough(origin, addMinutes(arriveAt, homeMinutes));
-    const holdEach = prospectorHold(origin.orbit, await techOf(tx, origin.playerId));
+    const dockLevel = baseApplies(origin.rulesetVersion) ? await baseMiningDockLevel(tx, planetId, origin.now) : undefined;
+    const holdEach = prospectorHold(origin.orbit, await techOf(tx, origin.playerId), dockLevel);
 
     const [run] = await tx
       .insert(miningRuns)

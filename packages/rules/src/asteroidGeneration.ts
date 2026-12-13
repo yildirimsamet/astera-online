@@ -1,4 +1,5 @@
 import { ASTEROID_DYNAMIC, ASTEROID_SHOWER_FRONT_LOAD, DEUTERIUM, GALAXY } from './constants.js';
+import { BASE_ASTEROID_CRYSTAL_SHARE, BASE_ASTEROID_ISOTOPE, BASE_ASTEROID_ORE_BY_LEVEL, baseApplies } from './baseRuleset.js';
 import type { IsotopeGenerationParameters } from './research.js';
 
 /** Version 1 fixes the RNG order, orbit sampler and isotope hash; change algorithms via a new version. */
@@ -46,26 +47,29 @@ export const LEGACY_ASTEROID_GENERATION: AsteroidGeneration = Object.freeze({
 });
 
 /** Capture once at hour creation; subsequent reads use the persisted copy. */
-export function currentAsteroidGeneration(): AsteroidGeneration {
+export function currentAsteroidGeneration(rulesetVersion?: number): AsteroidGeneration {
+  const isBase = rulesetVersion !== undefined && baseApplies(rulesetVersion);
   return {
     version: 1,
     frontLoadMinutes: ASTEROID_SHOWER_FRONT_LOAD.minutes,
-    levelUnlockByDay: [...ASTEROID_DYNAMIC.levelUnlockByDay],
-    oreByLevel: [...GALAXY.asteroidOreByLevel],
+    levelUnlockByDay: isBase ? [5] : [...ASTEROID_DYNAMIC.levelUnlockByDay],
+    oreByLevel: isBase ? [...BASE_ASTEROID_ORE_BY_LEVEL] : [...GALAXY.asteroidOreByLevel],
     orbitMin: GALAXY.asteroidOrbitMin,
     orbitMax: GALAXY.asteroidOrbitMax,
     speedMin: GALAXY.asteroidSpeedMin,
     speedMax: GALAXY.asteroidSpeedMax,
     lifeHoursMin: GALAXY.asteroidLifeHoursMin,
     lifeHoursMax: GALAXY.asteroidLifeHoursMax,
-    crystalShareMin: GALAXY.asteroidCrystalShareMin,
-    crystalShareMax: GALAXY.asteroidCrystalShareMax,
-    isotope: {
-      frontierStartsAtMinutes: DEUTERIUM.frontierStartsAtMinutes,
-      isotopeCadence: DEUTERIUM.isotopeCadence,
-      isotopeBonusCadence: DEUTERIUM.isotopeBonusCadence,
-      isotopeShareMin: DEUTERIUM.isotopeShareMin,
-      isotopeShareMax: DEUTERIUM.isotopeShareMax,
-    },
+    crystalShareMin: isBase ? BASE_ASTEROID_CRYSTAL_SHARE.min : GALAXY.asteroidCrystalShareMin,
+    crystalShareMax: isBase ? BASE_ASTEROID_CRYSTAL_SHARE.max : GALAXY.asteroidCrystalShareMax,
+    isotope: isBase
+      ? { ...BASE_ASTEROID_ISOTOPE }
+      : {
+          frontierStartsAtMinutes: DEUTERIUM.frontierStartsAtMinutes,
+          isotopeCadence: DEUTERIUM.isotopeCadence,
+          isotopeBonusCadence: DEUTERIUM.isotopeBonusCadence,
+          isotopeShareMin: DEUTERIUM.isotopeShareMin,
+          isotopeShareMax: DEUTERIUM.isotopeShareMax,
+        },
   };
 }

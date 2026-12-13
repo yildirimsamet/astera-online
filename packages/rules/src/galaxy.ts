@@ -8,7 +8,7 @@ import {
   PROBE,
   PROSPECTOR,
 } from './constants.js';
-import { BASE_PACE, baseApplies } from './baseRuleset.js';
+import { BASE_PACE, baseApplies, baseProspectorHold } from './baseRuleset.js';
 import { prospectorHoldMult, type TechLevels } from './tech.js';
 import { mulberry32, seededFrom } from './rng.js';
 import { drillHoldMult, drillSpeedMult } from './economy.js';
@@ -1255,8 +1255,10 @@ export const probeSpeed = (rulesetVersion: number): number =>
  * and the research lifts every craft they will ever own. See `prospectorHoldMult`
  * for why the two compound rather than share.
  */
-export const prospectorHold = (orbit: SatelliteSet, tech: TechLevels): number =>
-  PROSPECTOR.hold * drillHoldMult(orbit) * prospectorHoldMult(tech);
+export const prospectorHold = (orbit: SatelliteSet, tech: TechLevels, baseDockLevel?: number): number =>
+  baseDockLevel !== undefined
+    ? baseProspectorHold(baseDockLevel)
+    : PROSPECTOR.hold * drillHoldMult(orbit) * prospectorHoldMult(tech);
 
 /**
  * WAS THIS TRIP TOO SHORT TO HAVE COST ANYTHING? D183.
