@@ -46,7 +46,7 @@ import {
   siteCode,
   vesselHull,
 } from '@astera/rules';
-import { WEAPONS_WORKSHOP_LEVELS, belowReach, weaponsOf } from '@astera/rules/base2d';
+import { V2_STRATEGIC_WEAPONS_ENABLED, WEAPONS_WORKSHOP_LEVELS, belowReach, weaponsOf } from '@astera/rules/base2d';
 import type {
   AsteroidView,
   Contact,
@@ -1328,7 +1328,7 @@ export function PlanetFocus({
         Owner, 2026-11-16: it stands folded even before one exists, as the radiation strike does
         with "0 ready" — red beside the strike's yellow; opened, it says what building one takes.
       */}
-      {!baseGame && onDeathStar && !target.clanmate && (
+      {(!baseGame || V2_STRATEGIC_WEAPONS_ENABLED) && onDeathStar && !target.clanmate && (
         <DeathStarSection
           target={target}
           origin={planet}
@@ -1340,7 +1340,7 @@ export function PlanetFocus({
           honorTarget={deathStarHonor.data}
         />
       )}
-      {!baseGame && planet.radiationBombsAvailable && !target.clanmate && <RadiationBombControl collapsible origin={planet}
+      {(!baseGame || V2_STRATEGIC_WEAPONS_ENABLED) && planet.radiationBombsAvailable && !target.clanmate && <RadiationBombControl collapsible origin={planet}
         target={{ kind: 'PLANET', id: target.id }} targetName={anonymous ? t('focus.planet.unsurveyedTitle') : target.name}
         position={target.position} onLaunched={onClose}
         hasMoon={targetMoonInfo !== null}

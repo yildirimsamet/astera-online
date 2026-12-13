@@ -3,6 +3,7 @@ import { recordPlayerLegacyFact } from './legacyEvents.js';
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import { RADIATION_BOMB, baseApplies, RADIATION_BOMB_VISUAL, RADIATION_LEVEL_HP_PER_MINUTE, radiationBombBuildSeconds,
   distance, travelExact, visualLeg, worldRadius, monumentVisualScale, segmentsExposureHp, type FaultKind, type RadiationBombLevel, type Vec3, type WorldBody } from '@astera/rules';
+import { V2_STRATEGIC_WEAPONS_ENABLED } from '@astera/rules/base2d';
 import { addMinutes, type Clock } from '../clock.js';
 import type { Db, Tx } from '../db/client.js';
 import { buildings, hpRadiationSources, moons, planets, radiationBombFlights, seasons, strategicAssets } from '../db/schema.js';
@@ -37,6 +38,9 @@ export async function buildRadiationBomb(db: Db, planetId: string, level: Radiat
   return db.transaction(async tx => {
     const planet = await loadLocked(tx, planetId, clock, { expectedPlayerId });
     assertWorldOperational(planet);
+    if (baseApplies(planet.rulesetVersion) && !V2_STRATEGIC_WEAPONS_ENABLED) {
+      throw new GameError('STRATEGIC_DISABLED', 'Strategic weapons are currently disabled', 403);
+    }
     const [season] = await tx.select({ startsAt: seasons.radiationBombStartsAt }).from(seasons)
       .where(eq(seasons.id, planet.seasonId));
     if (!season?.startsAt || season.startsAt > planet.now) {
@@ -98,6 +102,9 @@ export async function launchRadiationBomb(db: Db, input: RadiationBombLaunch) {
       ...(input.target.kind === 'PLANET' ? [input.target.id] : [])]);
     const origin = await loadLocked(tx, input.originPlanetId, input.clock, { expectedPlayerId: input.playerId });
     assertWorldOperational(origin);
+    if (baseApplies(origin.rulesetVersion) && !V2_STRATEGIC_WEAPONS_ENABLED) {
+      throw new GameError('STRATEGIC_DISABLED', 'Strategic weapons are currently disabled', 403);
+    }
     assertOutsideSilentSpace(origin);
     const season = await lockSeason(tx, origin.seasonId);
     if (!season.radiationBombStartsAt || season.radiationBombStartsAt > origin.now) {

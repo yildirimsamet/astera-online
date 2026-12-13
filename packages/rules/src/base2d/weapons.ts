@@ -3,6 +3,17 @@ import { shipMaxHp } from './army.js';
 import type { ArmyShip, BaseDoc } from './doc.js';
 
 /**
+ * Strategic weapons in v2 (Radiation Bomb, Death Star, Weapons Workshop, Interception Ramp) are
+ * hidden until redesigned (owner 2026-12-13). Flip to `true` to re-enable without restoring deleted code.
+ */
+export const V2_STRATEGIC_WEAPONS_ENABLED = false;
+
+/** Base buildings hidden from v2 shop, placement, CC unlock previews, and templates while strategic weapons are off. */
+export const V2_HIDDEN_BUILDINGS: ReadonlySet<string> = V2_STRATEGIC_WEAPONS_ENABLED
+  ? new Set()
+  : new Set(['WEAPONS_WORKSHOP', 'INTERCEPT_RAMP']);
+
+/**
  * THE WEAPONS WORKSHOP'S WEAPONS (owner 2026-12-03, G7b). The old game's two strategic weapons, made on the base and
  * launched from the galaxy. Over a base the Death Star is an EMP: guns and barrier are silent for 15 minutes, and a
  * battle that starts in them is fought without either. The radiation bomb wounds every ship at home and kills none;

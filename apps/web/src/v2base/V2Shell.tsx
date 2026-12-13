@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
-import { GRID, applyCommand, canLeave, canTurn, isBaseItemType, layoutOf, levelsOf, limitAt, nextDockPrice, settleDoc, spanOf, type BaseCommand, type BaseItemType, type StoredResource } from '@astera/rules/base2d';
+import { GRID, V2_STRATEGIC_WEAPONS_ENABLED, applyCommand, canLeave, canTurn, isBaseItemType, layoutOf, levelsOf, limitAt, nextDockPrice, settleDoc, spanOf, type BaseCommand, type BaseItemType, type StoredResource } from '@astera/rules/base2d';
 import { useApi } from '../api/context.js';
 import { usePending } from '../api/queries.js';
 import { keys } from '../api/keys.js';
@@ -91,7 +91,7 @@ const ARMS = {
   WEAPONS_WORKSHOP: { label: 'base2.weapons.open', art: V2_ART.weapons },
   INTERCEPT_RAMP: { label: 'base2.ramp.open', art: V2_ART.ramp },
 } as const;
-const isArms = (type: string): type is keyof typeof ARMS => Object.hasOwn(ARMS, type);
+const isArms = (type: string): type is keyof typeof ARMS => V2_STRATEGIC_WEAPONS_ENABLED && Object.hasOwn(ARMS, type);
 
 export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk = null, onArmyAsk, onHands }: {
   /** On screen; else kept ready behind the galaxy. */
@@ -626,8 +626,8 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
           onCommand={(cmd) => { if (send(cmd) && (cmd.kind === 'TRAIN' || cmd.kind === 'FINISH_RESEARCH' || cmd.kind === 'MAKE_CAPSULE' || cmd.kind === 'REPAIR')) playSound(cmd.kind === 'REPAIR' ? 'repair' : 'build'); }} onClose={() => { setArmyTab(null); }} />
       )}
       {treeOpen && <TreeScreen doc={settled} now={now} held={have} onCommand={(cmd) => { if (send(cmd)) playSound('build'); }} onClose={() => { setTreeOpen(false); }} />}
-      {arming?.type === 'INTERCEPT_RAMP' && <RampHost level={arming.level} held={have} now={now} onClose={() => { setArming(null); }} />}
-      {arming?.type === 'WEAPONS_WORKSHOP' && <WeaponsHost level={arming.level} planetId={data.planetId} held={have} now={now} onClose={() => { setArming(null); }} />}
+      {V2_STRATEGIC_WEAPONS_ENABLED && arming?.type === 'INTERCEPT_RAMP' && <RampHost level={arming.level} held={have} now={now} onClose={() => { setArming(null); }} />}
+      {V2_STRATEGIC_WEAPONS_ENABLED && arming?.type === 'WEAPONS_WORKSHOP' && <WeaponsHost level={arming.level} planetId={data.planetId} held={have} now={now} onClose={() => { setArming(null); }} />}
       {calm && (
         <div className="v2-base__right">
           {turnedAway && <RoundButton small glyph="compass" label={t('base2.view.home')} onPress={() => { setHomeView((n) => n + 1); }} />}

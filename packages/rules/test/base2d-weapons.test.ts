@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BASE_EMP_MINUTES, BASE_INTERCEPTOR, BASE_WEAPONS, levelsOf, limitAt, needsFor, rampCharges, shipMaxHp, starterBase, storageCapacity, templateBase, weaponsOf, woundFleet, type BaseDoc } from '../src/base2d/index.js';
+import { BASE_EMP_MINUTES, BASE_INTERCEPTOR, BASE_WEAPONS, V2_HIDDEN_BUILDINGS, V2_STRATEGIC_WEAPONS_ENABLED, applyCommand, levelsOf, limitAt, needsFor, rampCharges, shipMaxHp, starterBase, storageCapacity, templateBase, weaponsOf, woundFleet, type BaseDoc } from '../src/base2d/index.js';
 import { interceptionRange } from '../src/index.js';
 import { createSiege, deployShip, stepSiege, type SiegeLayoutItem } from '../src/siege2d/index.js';
 
@@ -9,11 +9,11 @@ import { createSiege, deployShip, stepSiege, type SiegeLayoutItem } from '../src
  * kills none of it. What it can make rises with its level.
  */
 describe('the Weapons Workshop', () => {
-  it('stands from KM 6, a level a Command Center level; one on a ready base', () => {
+  it('stands from KM 6, a level a Command Center level; hidden from ready bases while strategic weapons are off', () => {
     expect(limitAt('WEAPONS_WORKSHOP', 5)).toBe(0);
     expect(limitAt('WEAPONS_WORKSHOP', 6)).toBe(1);
     expect(levelsOf('WEAPONS_WORKSHOP').map((l) => l.km)).toEqual([6, 7, 8, 9]);
-    expect(templateBase(9, 3).filter((i) => i.type === 'WEAPONS_WORKSHOP')).toHaveLength(1);
+    expect(templateBase(9, 3).filter((i) => i.type === 'WEAPONS_WORKSHOP')).toHaveLength(V2_STRATEGIC_WEAPONS_ENABLED ? 1 : 0);
   });
 
   it('a level makes more: bombs of 1, then 2, then a Death Star, then bombs of 3 and a second Death Star', () => {
@@ -54,7 +54,7 @@ describe('the Weapons Workshop', () => {
  * base may hold, each one shot at a Death Star or a bomb, over the radar that sees it come.
  */
 describe('the Interception Ramp', () => {
-  it('stands from KM 5, a level a Command Center level, each over a radar that can fire it; one on a ready base', () => {
+  it('stands from KM 5, a level a Command Center level, each over a radar that can fire it; hidden from ready bases while off', () => {
     expect(limitAt('INTERCEPT_RAMP', 4)).toBe(0);
     expect(limitAt('INTERCEPT_RAMP', 5)).toBe(1);
     expect(levelsOf('INTERCEPT_RAMP').map((l) => l.km)).toEqual([5, 6, 7, 8]);
@@ -64,7 +64,31 @@ describe('the Interception Ramp', () => {
       expect(levelsOf('RADAR_STATION')[radar.level - 1]!.km).toBeLessThanOrEqual(l.km);
       expect(interceptionRange(radar.level)).toBeGreaterThan(0);
     }
-    expect(templateBase(9, 3).filter((i) => i.type === 'INTERCEPT_RAMP')).toHaveLength(1);
+    expect(templateBase(9, 3).filter((i) => i.type === 'INTERCEPT_RAMP')).toHaveLength(V2_STRATEGIC_WEAPONS_ENABLED ? 1 : 0);
+  });
+
+  it('keeps Weapons Workshop and Interception Ramp hidden from placement while strategic weapons are off, leaving Probe Battery and Walls open', () => {
+    expect(V2_STRATEGIC_WEAPONS_ENABLED).toBe(false);
+    expect(V2_HIDDEN_BUILDINGS.has('WEAPONS_WORKSHOP')).toBe(true);
+    expect(V2_HIDDEN_BUILDINGS.has('INTERCEPT_RAMP')).toBe(true);
+    expect(V2_HIDDEN_BUILDINGS.has('PROBE_BATTERY')).toBe(false);
+    expect(V2_HIDDEN_BUILDINGS.has('ENERGY_WALL')).toBe(false);
+    const rich: BaseDoc = {
+      ...starterBase(0),
+      econ: {
+        ...starterBase(0).econ,
+        resources: { ALLOY: 10_000_000, CRYSTAL: 10_000_000, DEUTERIUM: 100_000 },
+        buildings: [
+          ...starterBase(0).econ.buildings.map((b) => (b.type === 'COMMAND_CENTER' ? { ...b, level: 9 } : b)),
+          { id: 'rs', type: 'RADAR_STATION', level: 6 },
+        ],
+      },
+      placed: { ...starterBase(0).placed, rs: { x: 4, y: 4 } },
+    };
+    expect(applyCommand(rich, { kind: 'PLACE', type: 'WEAPONS_WORKSHOP', x: 30, y: 4 }, 1000)).toMatchObject({ ok: false, code: 'LOCKED' });
+    expect(applyCommand(rich, { kind: 'PLACE', type: 'INTERCEPT_RAMP', x: 30, y: 10 }, 1000)).toMatchObject({ ok: false, code: 'LOCKED' });
+    expect(templateBase(9, 3).some((i) => i.type === 'PROBE_BATTERY')).toBe(true);
+    expect(templateBase(9, 3).some((i) => i.type === 'ENERGY_WALL')).toBe(true);
   });
 
   it('a level holds a charge more', () => {

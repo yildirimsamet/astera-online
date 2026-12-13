@@ -1,5 +1,6 @@
 import { GRID, canLeave, gateLimit, isTrap, limitAt, spanAt, spanOf, type BaseItemType } from './grid.js';
 import { levelsOf } from './settle.js';
+import { V2_HIDDEN_BUILDINGS } from './weapons.js';
 import type { LayoutItem } from './doc.js';
 
 /**
@@ -37,8 +38,9 @@ export function topLevelAt(type: BaseItemType, km: number): number {
   return top;
 }
 
-/** How many of a type a ready base at `km` holds: its limit, none while its first level is still locked. */
-const countAt = (type: BaseItemType, km: number): number => (topLevelAt(type, km) > 0 ? limitAt(type, km) : 0);
+/** How many of a type a ready base at `km` holds: its limit, none while hidden or before its first level opens. */
+const countAt = (type: BaseItemType, km: number): number =>
+  (V2_HIDDEN_BUILDINGS.has(type) || topLevelAt(type, km) <= 0 ? 0 : limitAt(type, km));
 
 const inside = (x: number, y: number, w: number, h = w): boolean =>
   x >= GRID.buildMin && y >= GRID.buildMin && x + w - 1 <= GRID.buildMax && y + h - 1 <= GRID.buildMax;

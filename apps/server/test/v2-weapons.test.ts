@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { BASE_INTERCEPTOR, BASE_WEAPONS, shipMaxHp, type ArmyShip, type BaseDoc } from '@astera/rules/base2d';
+import { BASE_INTERCEPTOR, BASE_WEAPONS, V2_STRATEGIC_WEAPONS_ENABLED, shipMaxHp, type ArmyShip, type BaseDoc } from '@astera/rules/base2d';
 import { hpRadiationSources, missions, notifications, planets, radiationBombFlights, satellites, strategicAssets, strategicInterceptions, v2Bases, v2Raids } from '../src/db/schema.js';
 import { abandonDeathStarBuild } from '../src/services/strategic.js';
 import { testDb } from './helpers.js';
@@ -26,7 +26,59 @@ const withWorkshop = (level: number) => (doc: BaseDoc): BaseDoc => ({ ...doc,
   placed: { ...doc.placed, ...(level > 0 ? { ww: { x: 30, y: 4 } } : {}) } });
 const launchedSchema = z.object({ arriveAt: z.string() }).passthrough();
 
-describe('v2 weapons workshop', () => {
+describe('v2 strategic weapons hidden (owner 2026-12-13)', () => {
+  let t: Awaited<ReturnType<typeof v2App>>;
+  type Commander = Awaited<ReturnType<Awaited<ReturnType<typeof v2App>>['commander']>>;
+  let atk: Commander;
+  let def: Commander;
+  beforeEach(async () => {
+    t = await v2App();
+    [atk, def] = [await t.commander('Raider'), await t.commander('Keeper')];
+    for (const [i, who] of [atk, def].entries()) {
+      await who.call('GET', '/api/v2/base');
+      await t.db.update(planets).set({ x: i * 1000, y: 0, z: 0 }).where(eq(planets.id, (await t.row(who)).planetId));
+      await t.setHome(who, { doc: withWorkshop(4), army: HULLS, resources: RICH });
+    }
+  });
+  afterEach(async () => { await t.close(); });
+
+  const home = async (who: Commander) => (await t.row(who)).planetId;
+
+  it('refuses building and launching Death Stars, Radiation Bombs, and Interceptors in v2 and reports radiationBombsAvailable false', async () => {
+    const atkHome = await home(atk);
+    const defHome = await home(def);
+    const view = await atk.call('GET', `/api/planets/${atkHome}`);
+    expect(view.statusCode, view.body).toBe(200);
+    expect(view.json()).toMatchObject({ radiationBombsAvailable: false });
+
+    const dsBuild = await atk.call('POST', `/api/planets/${atkHome}/death-star/build`, {});
+    expect(dsBuild.statusCode, dsBuild.body).toBe(403);
+    expect(dsBuild.json()).toMatchObject({ error: 'STRATEGIC_DISABLED' });
+
+    const bombBuild = await atk.call('POST', `/api/planets/${atkHome}/radiation-bombs/build`, { level: 1 });
+    expect(bombBuild.statusCode, bombBuild.body).toBe(403);
+    expect(bombBuild.json()).toMatchObject({ error: 'STRATEGIC_DISABLED' });
+
+    const rampBuild = await atk.call('POST', `/api/planets/${atkHome}/interceptor/build`, {});
+    expect(rampBuild.statusCode, rampBuild.body).toBe(403);
+    expect(rampBuild.json()).toMatchObject({ error: 'STRATEGIC_DISABLED' });
+
+    const dsLaunch = await atk.call('POST', '/api/death-star/launch', { originPlanetId: atkHome, targetPlanetId: defHome });
+    expect(dsLaunch.statusCode, dsLaunch.body).toBe(403);
+    expect(dsLaunch.json()).toMatchObject({ error: 'STRATEGIC_DISABLED' });
+
+    const bombLaunch = await t.app.inject({
+      method: 'POST',
+      url: '/api/radiation-bombs/launch',
+      headers: { ...atk.headers, 'idempotency-key': randomUUID() },
+      payload: { originPlanetId: atkHome, level: 1, target: { kind: 'PLANET', id: defHome } },
+    });
+    expect(bombLaunch.statusCode, bombLaunch.body).toBe(403);
+    expect(bombLaunch.json()).toMatchObject({ error: 'STRATEGIC_DISABLED' });
+  });
+});
+
+describe.runIf(V2_STRATEGIC_WEAPONS_ENABLED)('v2 weapons workshop', () => {
   let t: Awaited<ReturnType<typeof v2App>>;
   type Commander = Awaited<ReturnType<Awaited<ReturnType<typeof v2App>>['commander']>>;
   let atk: Commander;

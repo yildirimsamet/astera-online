@@ -19,7 +19,7 @@ import {
   type Resources,
   type WorldBody,
 } from '@astera/rules';
-import { BASE_EMP_MINUTES, BASE_INTERCEPTOR } from '@astera/rules/base2d';
+import { BASE_EMP_MINUTES, BASE_INTERCEPTOR, V2_STRATEGIC_WEAPONS_ENABLED } from '@astera/rules/base2d';
 import { addMinutes, type Clock } from '../clock.js';
 import type { Db, Tx } from '../db/client.js';
 import {
@@ -67,6 +67,9 @@ export async function buildDeathStar(db: Db, planetId: string, clock: Clock, exp
   return db.transaction(async (tx) => {
     const planet = await loadLocked(tx, planetId, clock, { expectedPlayerId });
     assertWorldOperational(planet);
+    if (baseApplies(planet.rulesetVersion) && !V2_STRATEGIC_WEAPONS_ENABLED) {
+      throw new GameError('STRATEGIC_DISABLED', 'Strategic weapons are currently disabled', 403);
+    }
     /** Over a base, the Weapons Workshop's level is what opens it (owner 2026-12-03). */
     const workshop = baseApplies(planet.rulesetVersion) ? await workshopMakes(tx, planetId) : null;
     if (workshop ? workshop.deathStars === 0 : (
@@ -166,6 +169,9 @@ export async function buildInterceptor(
   return db.transaction(async (tx) => {
     const planet = await loadLocked(tx, planetId, clock, { expectedPlayerId });
     assertWorldOperational(planet);
+    if (baseApplies(planet.rulesetVersion) && !V2_STRATEGIC_WEAPONS_ENABLED) {
+      throw new GameError('STRATEGIC_DISABLED', 'Strategic weapons are currently disabled', 403);
+    }
     /** Over a base, the Interception Ramp's level is what opens it and what it holds (owner 2026-12-03). */
     const ramp = baseApplies(planet.rulesetVersion) ? await rampHolds(tx, planetId) : null;
     /*
@@ -284,6 +290,9 @@ export async function launchDeathStar(
     await lockWorlds(tx, [capital.id, originPlanetId, targetPlanetId]);
     const origin = await loadLocked(tx, originPlanetId, clock, { expectedPlayerId });
     assertWorldOperational(origin);
+    if (baseApplies(origin.rulesetVersion) && !V2_STRATEGIC_WEAPONS_ENABLED) {
+      throw new GameError('STRATEGIC_DISABLED', 'Strategic weapons are currently disabled', 403);
+    }
     assertOutsideSilentSpace(origin);
     await assertFreeBay(tx, originPlanetId, origin.buildings.CORE, origin.faults);
 

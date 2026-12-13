@@ -209,9 +209,9 @@ export function hashBattle(state: BattleState): string {
 export function createBattle(input: BattleInput): BattleState {
   const defence = input.held.flatMap((h) => h.ships);
   const field = createField({ seed: input.seed, attack: { fleet: input.fleet, places: input.plan.places }, defence: { fleet: defence, formation: input.formation }, ...(input.boosts ? { boosts: input.boosts } : {}) });
-  // No walls any more (owner 2026-12-06), and the home fleet has had its fight on the field.
+  // The home fleet has had its fight on the field; walls stand in the siege (owner 2026-12-13).
   const siege = createSiege({
-    layout: input.layout.filter((i) => i.kind !== 'WALL'), seed: input.seed,
+    layout: input.layout, seed: input.seed,
     ...(input.silenced ? { silenced: true } : {}), ...(input.boosts ? { boosts: input.boosts } : {}),
   });
   return {

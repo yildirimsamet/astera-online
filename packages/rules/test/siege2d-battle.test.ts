@@ -79,10 +79,12 @@ describe('the two phases', () => {
     expect(r.ships.map((s) => s.alive)).toEqual([false, false]);
     expect(r.defenders).toHaveLength(6);
   });
-  it('there are no walls in the siege', () => {
+  it('walls from the layout stand in the siege with their hit points', () => {
     const walls: SiegeLayoutItem[] = Array.from({ length: 10 }, (_, i) => ({ id: `w${i}`, kind: 'WALL', type: 'ENERGY_WALL', level: 1, x: 10 + i, y: 30 }));
-    const b = battle({ layout: [...sampleKm5Base(), ...walls] });
-    expect(b.siege.walls.every((w) => w === 0)).toBe(true);
+    const layout = [...sampleKm5Base(), ...walls];
+    const b = battle({ layout });
+    const standing = layout.filter((i) => i.kind === 'WALL').length;
+    expect(b.siege.walls.filter((w) => w > 0)).toHaveLength(standing);
   });
   it('the whole battle, field and siege, lasts three minutes at most', () => {
     const b = runAll(battle({ fleet: sampleShips('SHIELD', 1, 1) }));

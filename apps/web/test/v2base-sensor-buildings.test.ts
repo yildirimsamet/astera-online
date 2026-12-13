@@ -34,8 +34,11 @@ describe('the sensor buildings on the base', () => {
     expect(one.notes).toContainEqual({ key: 'batteryNeeds', params: { level: PROBE_DEFENCE.levels[1].requiredRadar, for: 2 } });
   });
 
-  it('the Interception Ramp is sold with them; its card gives its charges, what it shoots, and the radar it asks for', () => {
-    expect(SHOP_TABS.DEFENSE).toContain('INTERCEPT_RAMP');
+  it('the Interception Ramp is hidden from the defence shop and CC unlock preview while off, keeping Probe Battery and Walls open and its card intact', () => {
+    expect(SHOP_TABS.DEFENSE).not.toContain('INTERCEPT_RAMP');
+    expect(SHOP_TABS.DEFENSE).toContain('PROBE_BATTERY');
+    expect(SHOP_TABS.DEFENSE).toContain('ENERGY_WALL');
+    expect(infoOf('COMMAND_CENTER', 4).unlocks.some((u) => u.type === 'INTERCEPT_RAMP')).toBe(false);
     expect(KIT_MODELS.INTERCEPT_RAMP[0]?.node).toBe('INTERCEPT_RAMP');
     expect(i18n.t('base2.items.INTERCEPT_RAMP')).not.toContain('base2.');
     const two = infoOf('INTERCEPT_RAMP', 2);

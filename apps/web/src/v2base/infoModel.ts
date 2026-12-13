@@ -4,7 +4,7 @@ import { full } from '../lib/format.js';
 import { RESOURCE_ART, STAT_ART } from '../ui/assets.js';
 import { PROBE_DEFENCE, radarRange, radarRevealsOrigin, radarRevealsSize } from '@astera/rules';
 import {
-  ASTERA_BUILDINGS, COC_BUILDINGS, COC_TRAPS, buildingStorage, capsuleSlots, cargoHold, collectorPerHour, collectorResource, isAsteraBuilding,
+  ASTERA_BUILDINGS, COC_BUILDINGS, COC_TRAPS, V2_HIDDEN_BUILDINGS, buildingStorage, capsuleSlots, cargoHold, collectorPerHour, collectorResource, isAsteraBuilding,
   isBaseItemType, isTrap, levelsOf, limitAt, miningDockCraft, miningDockDerrick, needsFor, rampCharges, repairSpeed,
   weaponsOf, type BaseItemType, type StoredResource, type TreeLevels,
 } from '@astera/rules/base2d';
@@ -101,6 +101,7 @@ export function infoOf(type: BaseItemType, level: number, tree?: TreeLevels): In
   }
   const unlocks = type === 'COMMAND_CENTER' && next
     ? Object.keys({ ...COC_BUILDINGS, ...COC_TRAPS, ...ASTERA_BUILDINGS }).filter(isBaseItemType)
+      .filter((t) => !V2_HIDDEN_BUILDINGS.has(t))
       .flatMap((t) => { const more = limitAt(t, level + 1) - limitAt(t, level); return more > 0 ? [{ type: t, more }] : []; })
     : [];
   return { level, nextLevel: next ? level + 1 : null, stats, notes, unlocks };

@@ -7,6 +7,7 @@ import type { ShipType } from './ships.js';
 import type { StoredResource } from './settle.js';
 import type { Formation } from '../siege2d/field.js';
 import type { TreeNodeId } from './tech.js';
+import { V2_HIDDEN_BUILDINGS } from './weapons.js';
 
 /**
  * THE BASE'S COMMANDS (notebook §10.7, step 4.4; EN-21). The server applies one under its row lock;
@@ -54,6 +55,7 @@ const withEcon = (doc: BaseDoc, econ: BaseDoc['econ']): BaseDoc => ({ ...doc, ec
 export function applyCommand(doc: BaseDoc, cmd: BaseCommand, now: number): CommandResult {
   switch (cmd.kind) {
     case 'PLACE': {
+      if (V2_HIDDEN_BUILDINGS.has(cmd.type)) return { ok: false, code: 'LOCKED' };
       const r = placeNew(doc, cmd.type, cmd.x, cmd.y, now, cmd.turned);
       if (r.ok) return { ok: true, doc: r.doc };
       return r.code === 'BAD_PLACE' ? { ok: false, code: r.code, params: firstError(r.errors) } : { ok: false, code: r.code };

@@ -51,7 +51,7 @@ import {
 import type { Clock } from '../clock.js';
 import type { Tx } from '../db/client.js';
 import { batchReads } from '../db/readBatch.js';
-import { econWithTech, storageCapacity } from '@astera/rules/base2d';
+import { V2_STRATEGIC_WEAPONS_ENABLED, econWithTech, storageCapacity } from '@astera/rules/base2d';
 import { buildOrders, galaxyEventOccurrences, intergalacticConvoyRuns, moonMoves, moons, players, probeBatteries, probeShots, strategicAssets, v2Bases } from '../db/schema.js';
 import { baysFor } from './flight.js';
 import { loadPlanetViewStates, type LockedPlanet } from './planet.js';
@@ -582,7 +582,8 @@ export function buildPlanetView(data: PlanetViewData) {
      * with `probeBatteryCharges`, so the refill ring moves without a refetch. Null: none built.
      */
     probeBattery: probeBattery ? probeBatteryView(probeBattery.row, probeBattery.recentShots, p.now) : null,
-    radiationBombsAvailable: !!p.radiationBombStartsAt && p.radiationBombStartsAt <= p.now,
+    radiationBombsAvailable: (!baseApplies(p.rulesetVersion) || V2_STRATEGIC_WEAPONS_ENABLED)
+      && !!p.radiationBombStartsAt && p.radiationBombStartsAt <= p.now,
     radiationBombs: assets.flatMap(row => {
       const level = radiationBombLevel(row.type);
       return level === null ? [] : [{ ...strategicView(row), level }];

@@ -337,19 +337,20 @@ describe('v2 live raid: scout, commit, finish, resolve', () => {
     ];
 
     it('from the scout on, the defender spends nothing from the galaxy either', async () => {
-      // A workshop so the weapons are on offer; in orbit (before the scout) the defender may still spend.
-      await t.setHome(def, { doc: (doc) => ({ ...doc,
-        econ: { ...doc.econ, buildings: [...doc.econ.buildings.map((b) => (b.type === 'COMMAND_CENTER' ? { ...b, level: 9 } : b)), { id: 'ww', type: 'WEAPONS_WORKSHOP' as const, level: 4 }] },
-        placed: { ...doc.placed, ww: { x: 36, y: 36 } } }), resources: { DEUTERIUM: 20_000 } });
-      // A weapon costs more than this base's stores hold: the test fills the world's stores past them.
+      const atkPlanet = (await t.row(atk)).planetId;
+      // In orbit (before the scout) the defender may still spend from the galaxy (e.g. launch a probe).
       await t.db.update(planets).set({ alloy: 2_000_000, crystal: 2_000_000, deuterium: 20_000 }).where(eq(planets.id, await defPlanet()));
-      const inOrbit = await def.call('POST', `/api/planets/${await defPlanet()}/radiation-bombs/build`, { level: 1 });
+      const inOrbit = await def.call('POST', '/api/intel/probe', { originPlanetId: await defPlanet(), targetPlanetId: atkPlanet });
       expect(inOrbit.statusCode, inOrbit.body).toBe(200);
       const [paid] = await t.db.select().from(planets).where(eq(planets.id, await defPlanet()));
       await post(atk, 'scout');
-      for (const r of await galaxySpends()) expect(r.json(), r.body).toMatchObject({ error: 'UNDER_ATTACK' });
+      for (const r of [...await galaxySpends(), await def.call('POST', '/api/intel/probe', { originPlanetId: await defPlanet(), targetPlanetId: atkPlanet })]) {
+        expect(r.json(), r.body).toMatchObject({ error: 'UNDER_ATTACK' });
+      }
       await commit();
-      for (const r of await galaxySpends()) expect(r.json(), r.body).toMatchObject({ error: 'UNDER_ATTACK' });
+      for (const r of [...await galaxySpends(), await def.call('POST', '/api/intel/probe', { originPlanetId: await defPlanet(), targetPlanetId: atkPlanet })]) {
+        expect(r.json(), r.body).toMatchObject({ error: 'UNDER_ATTACK' });
+      }
       const [world] = await t.db.select().from(planets).where(eq(planets.id, await defPlanet()));
       expect(world).toMatchObject({ alloy: paid!.alloy, crystal: paid!.crystal, deuterium: paid!.deuterium });
     });
