@@ -11,7 +11,12 @@ const SHOW_MS = 2200;
 /** THE MOMENT DEBRIS IS CLEARED, seen on this screen (owner 2026-12-03; CoC): what it paid stands where it was. */
 export function useCleared(doc: BaseDoc | undefined, moment: number): readonly ClearedNow[] {
   const before = useRef<BaseDoc | null>(null);
+  const timers = useRef(new Set<number>());
   const [cleared, setCleared] = useState<readonly ClearedNow[]>([]);
+  useEffect(() => () => {
+    for (const id of timers.current) window.clearTimeout(id);
+    timers.current.clear();
+  }, []);
   useEffect(() => {
     if (!doc) { before.current = null; return; }
     const now = settleDoc(doc, Math.max(moment, doc.econ.settledAt));
@@ -22,7 +27,11 @@ export function useCleared(doc: BaseDoc | undefined, moment: number): readonly C
     haptic('commit');
     const at = performance.now();
     setCleared((was) => [...was, ...fresh.map((c) => ({ ...c, at }))]);
-    window.setTimeout(() => { setCleared((was) => was.filter((c) => c.at !== at)); }, SHOW_MS);
+    const id = window.setTimeout(() => {
+      timers.current.delete(id);
+      setCleared((was) => was.filter((c) => c.at !== at));
+    }, SHOW_MS);
+    timers.current.add(id);
   }, [doc, moment]);
   return cleared;
 }

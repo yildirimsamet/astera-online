@@ -1,6 +1,7 @@
 import { act, cleanup, render, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ArrivalCurtain, SCENE_HOLD_MS, SCENE_SETTLE_MS, useSettled } from '../src/v2base/sceneReady.js';
+import { useProgress } from '@react-three/drei';
+import { ArrivalCurtain, SCENE_HOLD_MS, SCENE_SETTLE_MS, useLoadingActive, useSettled } from '../src/v2base/sceneReady.js';
 
 /**
  * When the arrival curtain may part: the field's pictures have stopped loading for a moment (one
@@ -57,5 +58,29 @@ describe('ArrivalCurtain', () => {
     expect(container.querySelector('.gk-curtain')?.getAttribute('data-open')).toBe('true');
     rerender(<ArrivalCurtain onReady={onReady} />);
     expect(onReady).toHaveBeenCalledTimes(1);
+  });
+
+  // T-08 / V-09 (review 2026-12-11): a loader calling useProgress.setState while another component renders must not warn.
+  it('updates without cross-component setState warnings when a sibling starts loading during render', async () => {
+    const err = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    let kicked = false;
+    function SiblingLoader() {
+      if (!kicked) {
+        kicked = true;
+        useProgress.setState({ active: true });
+      }
+      return null;
+    }
+    function Host() {
+      const active = useLoadingActive();
+      return <><span data-active={String(active)} /><SiblingLoader /></>;
+    }
+    const { container } = render(<Host />);
+    await act(async () => { await Promise.resolve(); });
+    expect(container.querySelector('[data-active]')?.getAttribute('data-active')).toBe('true');
+    const reactWarnings = err.mock.calls.filter((args) => String(args[0]).includes('Cannot update a component'));
+    expect(reactWarnings).toEqual([]);
+    useProgress.setState({ active: false });
+    err.mockRestore();
   });
 });

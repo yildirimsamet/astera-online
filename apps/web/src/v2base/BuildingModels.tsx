@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { phaseOf, type SceneItem } from './baseView.js';
-import { clipOf, idleLook, modelOf, modelTurn, shadowMoved } from './buildingModels.js';
+import { clipOf, idleLook, modelOf, modelTurn, shadowDue, shadowMoved } from './buildingModels.js';
 import { BUILDING_OUTLINE, buildingRim } from './buildingOutline.js';
 import { BuildingRig } from './buildingRig.js';
 import { smoothNormals } from './hullModel.js';
@@ -89,6 +89,8 @@ const MELT = /* glsl */`
 const RUIN = { squash: 0.32, sink: 0.05 } as const;
 
 const rooms = new WeakMap<THREE.WebGLRenderer, THREE.Texture>();
+/** Shared per-renderer timestamp so multiple animated building types share one shadow-pass rate limit (V-02). */
+const lastShadowAt = new WeakMap<THREE.WebGLRenderer, number>();
 /** The soft room light the base's models mirror, made once a renderer. */
 export function roomLight(gl: THREE.WebGLRenderer): THREE.Texture {
   const known = rooms.get(gl);
@@ -232,18 +234,25 @@ function TypeModels({ type, items, live, selectedId = null, lifted = false, moti
   const clock = useThree((s) => s.clock);
   useLayoutEffect(() => {
     draw(clock.elapsedTime);
+  }, [built, items, live, selectedId, lifted, motion, clock]); // eslint-disable-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => {
     gl.shadowMap.needsUpdate = true;
-  });
+    lastShadowAt.set(gl, clock.elapsedTime);
+  }, [built, items, lifted, gl, clock]);
   useLayoutEffect(() => () => { gl.shadowMap.needsUpdate = true; }, [gl]);
-  // A moving part's shadow is drawn again the frame it moves, not when something else next changes (M9).
+  // A moving part's shadow is drawn again when it moves (M9), throttled across the renderer (V-02) to avoid 60/s shadow passes.
   const seen = useMemo(() => built.meshes.map((m) => new Float32Array(m.instanceMatrix.array.length)), [built]);
   useFrame(({ clock: c }) => {
     built.melting.value = c.elapsedTime;
     if (!built.moving) return;
     draw(c.elapsedTime);
+    if (!shadowDue(lastShadowAt.get(gl) ?? Number.NEGATIVE_INFINITY, c.elapsedTime)) return;
     // Every mesh is compared (each keeps its own copy), so no early stop.
     const moved = built.meshes.map((m, j) => shadowMoved(seen[j]!, m.instanceMatrix.array)).includes(true);
-    if (moved) gl.shadowMap.needsUpdate = true;
+    if (moved) {
+      lastShadowAt.set(gl, c.elapsedTime);
+      gl.shadowMap.needsUpdate = true;
+    }
   });
   return <primitive object={built.group} />;
 }

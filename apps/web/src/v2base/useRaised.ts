@@ -11,7 +11,12 @@ const SHOW_MS = 2400;
 /** THE MOMENT A BUILDING REACHES ITS LEVEL, seen on this screen (not one found done on opening it). */
 export function useRaised(doc: BaseDoc | undefined, moment: number): readonly Raised[] {
   const before = useRef<BaseDoc | null>(null);
+  const timers = useRef(new Set<number>());
   const [raised, setRaised] = useState<readonly Raised[]>([]);
+  useEffect(() => () => {
+    for (const id of timers.current) window.clearTimeout(id);
+    timers.current.clear();
+  }, []);
   useEffect(() => {
     if (!doc) { before.current = null; return; }
     const now = settleDoc(doc, Math.max(moment, doc.econ.settledAt));
@@ -22,7 +27,11 @@ export function useRaised(doc: BaseDoc | undefined, moment: number): readonly Ra
     haptic('commit');
     const at = performance.now();
     setRaised((was) => [...was.filter((r) => !fresh.some((f) => f.id === r.id)), ...fresh.map((f) => ({ ...f, at }))]);
-    window.setTimeout(() => { setRaised((was) => was.filter((r) => r.at !== at)); }, SHOW_MS);
+    const id = window.setTimeout(() => {
+      timers.current.delete(id);
+      setRaised((was) => was.filter((r) => r.at !== at));
+    }, SHOW_MS);
+    timers.current.add(id);
   }, [doc, moment]);
   return raised;
 }

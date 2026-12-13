@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { shadowMoved } from '../src/v2base/buildingModels.js';
+import { SHADOW_MIN_GAP_S, shadowDue, shadowMoved } from '../src/v2base/buildingModels.js';
 
 /**
  * Owner 2026-12-09 (M9): "Üs'de … hareketli modellerin gölgeleri hareketi geç takip ediyor. Özellikle turretler."
@@ -28,5 +28,13 @@ describe('the base\'s shadows follow its moving parts', () => {
   it('more parts than were seen (a building placed) is a change', () => {
     const seen = new Float32Array(16);
     expect(shadowMoved(seen, new Float32Array(32))).toBe(true);
+  });
+
+  // V-02 (review 2026-12-11, EN-19): idle-animated buildings must not force 60 shadow passes/sec; cap to <= 10 Hz.
+  it('throttles continuous shadow redraws by at least SHADOW_MIN_GAP_S', () => {
+    expect(SHADOW_MIN_GAP_S).toBeGreaterThanOrEqual(0.1);
+    expect(shadowDue(Number.NEGATIVE_INFINITY, 0)).toBe(true);
+    expect(shadowDue(1.0, 1.0 + SHADOW_MIN_GAP_S * 0.5)).toBe(false);
+    expect(shadowDue(1.0, 1.0 + SHADOW_MIN_GAP_S)).toBe(true);
   });
 });

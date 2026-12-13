@@ -24,11 +24,35 @@ export function useSettled(active: boolean): boolean {
 }
 
 /**
+ * Reads drei's loading flag outside render via microtask-deferred subscription so a loader starting
+ * inside another component's render never triggers a cross-component setState warning (T-08 / V-09).
+ */
+export function useLoadingActive(): boolean {
+  const [active, setActive] = useState(() => useProgress.getState().active);
+  useEffect(() => {
+    let alive = true;
+    let queued = false;
+    const sync = (): void => {
+      if (queued) return;
+      queued = true;
+      queueMicrotask(() => {
+        queued = false;
+        if (alive) setActive(useProgress.getState().active);
+      });
+    };
+    sync();
+    const stop = useProgress.subscribe(sync);
+    return () => { alive = false; stop(); };
+  }, []);
+  return active;
+}
+
+/**
  * The dust over a field being arrived at, parting once three.js has stopped loading its pictures.
  * Mount it with the scene, so the wait starts when the scene does. `onReady` is told once, as it parts.
  */
 export function ArrivalCurtain({ onReady }: { onReady?: () => void }) {
-  const ready = useSettled(useProgress((s) => s.active));
+  const ready = useSettled(useLoadingActive());
   const told = useRef(false);
   useEffect(() => {
     if (!ready || told.current) return;

@@ -134,6 +134,14 @@ describe('the canvas spends what the preset says', () => {
     expect(canvas).toMatch(/dpr=\{\[1, dprCap\]\}/);
   });
 
+  // V-03 (review 2026-12-11, EN-19): the v2 base canvas must respect QUALITY_PRESETS and uiScale just like the galaxy.
+  it('applies the same quality preset and scaled DPR cap to the v2 base canvas', () => {
+    const baseScene = readFileSync('src/v2base/BaseScene.tsx', 'utf8');
+    expect(baseScene).toMatch(/useRenderQuality\(\)/);
+    expect(baseScene).toMatch(/useScaledDprCap\(preset\.dprCap\)/);
+    expect(baseScene).toMatch(/dpr=\{\[1, dprCap\]\}/);
+  });
+
   it('takes its multisampling from the same preset', () => {
     expect(canvas).toMatch(/multisampling=\{preset\.multisampling\}/);
   });

@@ -1,9 +1,11 @@
-import { useProgress } from '@react-three/drei';
 import { Canvas, useFrame, useLoader, useThree } from '@react-three/fiber';
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { whenIdle } from '../lib/idle.js';
+import { QUALITY_PRESETS, useRenderQuality } from '../lib/quality.js';
+import { useScaledDprCap } from '../lib/uiScale.js';
+import { useLoadingActive } from './sceneReady.js';
 import { texturesOf } from './warm.js';
 import { groupByNode, phaseOf, reachOf, type SceneItem } from './baseView.js';
 import { BuildingModels } from './BuildingModels.js';
@@ -78,6 +80,9 @@ const NO_HANDS: Hands = {};
 const NOTHING: readonly SceneItem[] = [];
 
 export function BaseScene({ items, selected = null, alsoSelected = [], wallArrows = [], panning = false, flagged = [], ghost = null, busy, live, motion, hands = NO_HANDS, movable = false, grid, focus = null, pose, awake = true, reach, turned, home, children }: Props) {
+  const quality = useRenderQuality();
+  const preset = QUALITY_PRESETS[quality];
+  const dprCap = useScaledDprCap(preset.dprCap);
   const selectedReach = selected ? reachOf(selected.type) : null;
   const held = ghost?.items ?? NOTHING;
   // Read at the moment of a gesture, so the camera never re-renders for it.
@@ -106,7 +111,7 @@ export function BaseScene({ items, selected = null, alsoSelected = [], wallArrow
     held.filter((i) => modelShown(i)), held.filter((i) => lookOf(i) && !modelShown(i)), held.filter((i) => !lookOf(i) && !modelShown(i)),
   ], [held]);
   return (
-    <Canvas frameloop={awake ? 'always' : 'never'} shadows="percentage" dpr={[1, 2]} gl={{ antialias: true, alpha: false }} style={{ touchAction: 'none' }}>
+    <Canvas frameloop={awake ? 'always' : 'never'} shadows="percentage" dpr={[1, dprCap]} gl={{ antialias: true, alpha: false }} style={{ touchAction: 'none' }}>
       <CameraRig focus={focus} hands={hand} awake={awake} {...(reach === undefined ? {} : { reach })} {...(pose === undefined ? {} : { pose })} {...(turned === undefined ? {} : { turned })} {...(home === undefined ? {} : { home })} />
       {!awake && <Warm />}
       {/* An airless moon: a hard sun from the upper left, the dust's own light coming back up. */}
@@ -144,7 +149,7 @@ export function BaseScene({ items, selected = null, alsoSelected = [], wallArrow
 /** Kept ready unseen: whenever something new stands in it, it is drawn once, so nothing is left to load or compile when it is shown. */
 function Warm() {
   const get = useThree((s) => s.get);
-  const active = useProgress((s) => s.active);
+  const active = useLoadingActive();
   useEffect(() => {
     if (active) return;
     let timer = 0;
