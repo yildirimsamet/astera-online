@@ -181,8 +181,9 @@ export function validatePlan(plan: BattlePlan, fleet: readonly FleetShip[]): Pla
  * v3.6: foes keep a tile between hulls, not 1.2, so lines shove each other a fifth less (owner 2026-12-09 M6).
  * v3.7: rectangular buildings (owner 2026-12-11): the Fleet Hangar stands on 4 × 3 tiles, turned or not; a Guardian
  *       flies back only to the edge of its slack, so a neighbour's push no longer makes it shake.
+ * v3.8: walls restored in the siege phase (owner 2026-12-13).
  */
-export const BATTLE_ENGINE = 'v3.7';
+export const BATTLE_ENGINE = 'v3.8';
 
 export interface BattleInput {
   layout: readonly SiegeLayoutItem[]; seed: number; fleet: readonly FleetShip[]; plan: BattlePlan;

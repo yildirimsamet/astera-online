@@ -40,6 +40,12 @@ const GOLDEN: Record<string, Record<string, string>> = {
     emptySky: '1e561b9d@1388 ATTACK 100% 3★',
     homeHolds: '38d283ea@544 DEFENSE 0% 0★',
   },
+  // 2026-12-13: walls restored in the siege phase.
+  'v3.8': {
+    fieldAndSiege: 'df8cbbf4@1925 ATTACK 100% 3★',
+    emptySky: 'bffddd1c@1602 ATTACK 100% 3★',
+    homeHolds: '91a539aa@544 DEFENSE 0% 0★',
+  },
 };
 
 describe('siege2d golden battles', () => {
