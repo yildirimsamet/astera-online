@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   NEUTRAL_REST_MS,
+  V2_STRATEGIC_WEAPONS_ENABLED,
   neutralFleet,
   neutralLoot,
   neutralProbeReport,
@@ -290,17 +291,19 @@ describe('v2 neutral ready bases (PvE)', () => {
     const report = intel.probeReports.find((r) => r.targetPlanetId === neutralId);
     expect(report?.base).toEqual(neutralProbeReport(3, neutralSeed(neutralId), 5));
 
-    // Death Star and Radiation Bomb against a neutral world in a base season remain refused (NOT_A_TARGET).
+    // Death Star and Radiation Bomb against a neutral world in a base season are refused.
+    const expectedStatus = V2_STRATEGIC_WEAPONS_ENABLED ? 409 : 403;
+    const expectedError = V2_STRATEGIC_WEAPONS_ENABLED ? 'NOT_A_TARGET' : 'STRATEGIC_DISABLED';
     const ds = await atk.call('POST', '/api/death-star/launch', { originPlanetId: originId, targetPlanetId: neutralId });
-    expect(ds.statusCode).toBe(409);
-    expect(ds.json()).toMatchObject({ error: 'NOT_A_TARGET' });
+    expect(ds.statusCode).toBe(expectedStatus);
+    expect(ds.json()).toMatchObject({ error: expectedError });
     const bomb = await t.app.inject({
       method: 'POST',
       url: '/api/radiation-bombs/launch',
       headers: { ...atk.headers, 'idempotency-key': randomUUID() },
       payload: { originPlanetId: originId, level: 1, target: { kind: 'PLANET', id: neutralId } },
     });
-    expect(bomb.statusCode).toBe(409);
-    expect(bomb.json()).toMatchObject({ error: 'NOT_A_TARGET' });
+    expect(bomb.statusCode).toBe(expectedStatus);
+    expect(bomb.json()).toMatchObject({ error: expectedError });
   });
 });
