@@ -1,7 +1,7 @@
 import type { TFunction } from 'i18next';
 import type { GlyphId, TileFact } from '../game-ui/index.js';
 import { full } from '../lib/format.js';
-import { RESOURCE_ART } from '../ui/assets.js';
+import { RESOURCE_ART, STAT_ART } from '../ui/assets.js';
 import { PROBE_DEFENCE, radarRange, radarRevealsOrigin, radarRevealsSize } from '@astera/rules';
 import {
   ASTERA_BUILDINGS, COC_BUILDINGS, COC_TRAPS, buildingStorage, capsuleSlots, cargoHold, collectorPerHour, collectorResource, isAsteraBuilding,
@@ -127,10 +127,18 @@ const TILES: readonly StatId[] = ['range', 'deadZone', 'splash'];
 export const figureOf = (id: StatId, n: number, t: TFunction): string =>
   (TILES.includes(id) ? t('base2.info.tiles', { n }) : id === 'radarRange' ? t('base2.info.units', { n: full(n) }) : id === 'refill' ? t('base2.info.minutes', { n }) : id === 'mendSpeed' ? t('base2.info.percent', { n }) : full(n));
 
+const tileFigure = (id: StatId, n: number, t: TFunction): string =>
+  (id === 'perHour' ? `${full(n)}${t('planetHero.perHourSuffix')}` : id === 'radarRange' ? full(n) : figureOf(id, n, t));
+
 const ART: Record<StoredResource, string> = { ALLOY: RESOURCE_ART.alloy, CRYSTAL: RESOURCE_ART.crystal, DEUTERIUM: RESOURCE_ART.deuterium };
 /** The figures on its card in the shop: what it does first, its hull last (a wall or a hangar is chosen by what it holds). */
 export function tileFacts(type: BaseItemType, t: TFunction, tree?: TreeLevels): TileFact[] {
   const { stats } = infoOf(type, 1, tree);
   const told = [...stats.filter((s) => s.id !== 'hp' && !TILES.includes(s.id)), ...stats.filter((s) => s.id === 'hp')].slice(0, 3);
-  return told.map((s) => ({ label: t(`base2.info.stats.${s.id}`), value: figureOf(s.id, s.now, t), ...(s.resource ? { art: ART[s.resource] } : { glyph: STAT_GLYPH[s.id] ?? 'shield' as const }) }));
+  // T-04: use STAT_ART.hp (heart) on shop tiles just like InfoSheet, and mark perHour with /h or /sa.
+  return told.map((s) => ({
+    label: t(`base2.info.stats.${s.id}`),
+    value: tileFigure(s.id, s.now, t),
+    ...(s.resource ? { art: ART[s.resource] } : s.id === 'hp' ? { art: STAT_ART.hp } : { glyph: STAT_GLYPH[s.id] ?? 'shield' as const }),
+  }));
 }

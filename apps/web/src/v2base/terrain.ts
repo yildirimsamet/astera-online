@@ -48,7 +48,15 @@ export function zoomRange(widthPx: number, heightPx: number, reach = FIELD, pose
     ? Math.min(widthPx / ACROSS.battle, fitZoom({ x: 0, z: 0 }, pose, size, middles, 0.5, widthPx / ACROSS.widest))
     : Math.min(widthPx / ACROSS.widest, whole);
   const max = Math.max(widthPx / ACROSS.closest, min * 1.8);
-  return { min, start: Math.min(max * 0.8, Math.max(min * 1.2, widthPx / ACROSS.opening)), max: Math.min(max, 110) };
+  // T-17 (review 2026-12-11, UI-14): base opening zoom on the short edge and cap at 1.45× min so desktop sees the base cleanly.
+  const opening = Math.min(widthPx, heightPx) / ACROSS.opening;
+  return { min, start: Math.min(max * 0.8, min * 1.45, Math.max(min * 1.2, opening)), max: Math.min(max, 110) };
+}
+
+/** T-09 (review 2026-12-11, UI-01/UI-07): place the construction drone outside the 3D building footprint and above its roof. */
+export function droneOrbit(item: { w: number; h: number }, roof: number): { front: number; top: number; sway: number } {
+  const half = Math.min(item.w, item.h) * 0.5;
+  return { front: half + 0.35, top: roof + 0.45, sway: half * 0.44 };
 }
 
 /** How large the marks over the roofs are drawn at `zoom`: they follow the camera, inside what can be read and pressed. */

@@ -14,7 +14,7 @@ import { timeLeft } from './hudModel.js';
 import { shipArt } from './kitModels.js';
 import { noteOnce, type Machine } from './machines.js';
 import { chimneysOf, roofOf } from './spriteModel.js';
-import type { SiteMark } from './siteModel.js';
+import { roofMarkVisible, type SiteMark } from './siteModel.js';
 import type { ClearedNow } from './useCleared.js';
 import type { Raised } from './useRaised.js';
 
@@ -70,12 +70,13 @@ export function MachineLayer({ machines, marks, raised, cleared, chosen, items, 
       {items.map((item) => {
         const up = raised.find((r) => r.id === item.id && said.has(r.id));
         const mark = marks.get(item.id);
-        if (!up && !mark) return null;
+        const showMark = roofMarkVisible(mark, chosen === item.id);
+        if (!up && !showMark) return null;
         return (
           <Html key={item.id} pointerEvents="none" style={UNTOUCHED} position={[item.wx, roofOf(item), item.wz]} zIndexRange={chosen === item.id ? [4, 3] : up ? [3, 2] : [1, 0]}>
             <div className={`v2-tag${up ? ' v2-tag--raised' : ''}`}>
               {up ? <SiteTag kind="note" text={t('base2.site.raised', { level: up.level })} />
-                : mark && <Mark mark={mark} now={now} onCollect={(box) => { onCollect(item.id, box); }} />}
+                : showMark && mark && <Mark mark={mark} now={now} onCollect={(box) => { onCollect(item.id, box); }} />}
             </div>
           </Html>
         );

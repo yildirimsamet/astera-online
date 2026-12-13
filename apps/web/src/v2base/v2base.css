@@ -158,6 +158,8 @@
 .v2-base__card .gk-ccard__actions { margin: 4px 4px 0; }
 .v2-base__card .gk-ccard__actions > * { flex: 1 1 0; }
 .v2-base .gk-sheet__body { padding-bottom: calc(var(--gk-s6) + env(safe-area-inset-bottom, 0px)); }
+/* T-03 (review 2026-12-11, UI-12): steady height across shop tabs so switching to TRAPS never drops the tab bar. */
+.v2-shop__body { min-height: min(520px, 64vh); align-content: start; }
 
 /* The galaxy over the base: its own dark until the canvas has drawn. */
 .v2-galaxy { background: #04060c; }

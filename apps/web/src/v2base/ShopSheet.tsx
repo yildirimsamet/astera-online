@@ -30,7 +30,7 @@ export function ShopSheet({ doc, held, tab: shelf = 'RESOURCES', onChoose, onClo
   if (about) return <InfoSheet type={about} level={1} {...(doc.tree ? { tree: doc.tree } : {})} onClose={() => { setAbout(null); }} />;
   return (
     <Sheet kit={{ tone: 'self' }} title={t('base2.shop.title')} detents={['fit']} placement="page" onClose={onClose}>
-      <div className="grid gap-3">
+      <div className="v2-shop__body grid gap-3">
         <GameTabs label={t('base2.shop.title')} value={tab} onChange={setTab}
           tabs={TABS.map((id) => ({ id, label: t(`base2.shop.tabs.${id}`) }))} />
         <TileGrid>

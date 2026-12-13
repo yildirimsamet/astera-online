@@ -18,7 +18,7 @@ import { EdgeLamps, GroundPlane, LAYER, SkyStars } from './Ground.js';
 import type { Motion } from './machines.js';
 import { SpriteLayer, type SpriteLive } from './SpriteLayer.js';
 import { lookOf, roofOf } from './spriteModel.js';
-import { NEAR_FADE, borderRocks, rockPiece, rockTint } from './terrain.js';
+import { NEAR_FADE, borderRocks, droneOrbit, rockPiece, rockTint } from './terrain.js';
 import { ATLAS, BASE_KIT, FX_KIT, isMesh, meshopt } from './useKitMesh.js';
 import { WallField } from './WallField.js';
 import { wallPostSpots, wallPosts, type WallArrow } from './wallModel.js';
@@ -439,16 +439,15 @@ function Construction({ item, frame, drone, frameMaterial, droneMaterial }: {
   const painted = lookOf(item) !== null;
   const tall = Math.min(item.span, 2.2);
   const roof = roofOf(item);
-  // In front of the building (towards the camera), two thirds up it: seen on it, not floating behind it.
-  const front = Math.min(item.w, item.h) * 0.42;
-  const top = Math.max(1.2, roof * 0.62);
+  // T-09: clear of the 3D model's footprint and above its roof so the drone never clips inside the walls.
+  const { front, top, sway } = droneOrbit(item, roof);
   const phase = phaseOf(item);
   useFrame(({ clock }) => {
     const g = hover.current;
     const s = spark.current;
     const t = clock.elapsedTime + phase;
     if (g) {
-      const along = Math.sin(t * 0.7) * Math.min(item.w, item.h) * 0.2;
+      const along = Math.sin(t * 0.7) * sway;
       g.position.set(front + along, top + Math.sin(t * 2.1) * 0.12, front - along);
       g.rotation.y = Math.PI * 1.25 + Math.sin(t * 0.5) * 0.4;
     }

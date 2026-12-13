@@ -51,6 +51,11 @@ describe('v2 base terrain: the camera over the land', () => {
     // A desk sees the whole field at once, from the base's own angle.
     const desk: View = { x: 0, z: 0, zoom: zoomRange(1440, 900).min, pose: ISO };
     for (const [x, z] of [[-FIELD, -FIELD], [FIELD, -FIELD], [FIELD, FIELD], [-FIELD, FIELD]] as const) expect(onScreen(desk, 1440, 900, x, z)).toBe(true);
+    // T-17 (review 2026-12-11, UI-14): desktop opens near the full base (~1.2–1.5x min), not 3.6x zoomed into one corner.
+    const deskRange = zoomRange(1440, 900);
+    expect(deskRange.start).toBeLessThanOrEqual(deskRange.min * 1.5 + 1e-6);
+    const phoneRange = zoomRange(350, 812);
+    expect(phoneRange.start).toBeCloseTo(14, 1);
   });
 
   it('keeps the place it looks at over the base wherever the finger drags it', () => {
