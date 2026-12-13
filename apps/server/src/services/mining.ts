@@ -493,7 +493,7 @@ export async function launchMining(
     if (fromOpaqueId) {
       const epochs = await sensorHistoryForPlayer(tx, origin.playerId, origin.seasonId, field.startsAt);
       const personal = rock !== undefined && own.includes(rock);
-      const bandOk = !isBase || (rock !== undefined && rock.level === asteroidBandForKm(origin.buildings.CORE));
+      const bandOk = !isBase || rock?.level === asteroidBandForKm(origin.buildings.CORE);
       const earned = rock !== undefined
         && bandOk
         && asteroidActive(rock, nowMinutes)

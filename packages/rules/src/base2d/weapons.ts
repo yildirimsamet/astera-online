@@ -6,7 +6,8 @@ import type { ArmyShip, BaseDoc } from './doc.js';
  * Strategic weapons in v2 (Radiation Bomb, Death Star, Weapons Workshop, Interception Ramp) are
  * hidden until redesigned (owner 2026-12-13). Flip to `true` to re-enable without restoring deleted code.
  */
-export const V2_STRATEGIC_WEAPONS_ENABLED = false;
+const V2_WEAPONS_FLAGS: Readonly<{ enabled: boolean }> = { enabled: false };
+export const V2_STRATEGIC_WEAPONS_ENABLED = V2_WEAPONS_FLAGS.enabled;
 
 /** Base buildings hidden from v2 shop, placement, CC unlock previews, and templates while strategic weapons are off. */
 export const V2_HIDDEN_BUILDINGS: ReadonlySet<string> = V2_STRATEGIC_WEAPONS_ENABLED
