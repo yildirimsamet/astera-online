@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { render, screen } from '@testing-library/react';
+import { V2_STRATEGIC_WEAPONS_ENABLED } from '@astera/rules/base2d';
 import { describe, expect, it, vi } from 'vitest';
 import type { GalaxyPlanet, IntelView } from '../src/api/schemas.js';
 import { dossier } from '../src/lib/dossier.js';
@@ -69,8 +70,10 @@ describe('closed rules in a base world’s card', () => {
   it('the card leaves out the Aegis rule, the firepower gauge and the old strikes in a base game', () => {
     const focus = src('src/galaxy/FocusPanel.tsx');
     expect(focus).toMatch(/\{!baseGame && !school && !gate\.aboard && !target\.clanmate/);
-    expect(focus).toMatch(/\{!baseGame && onDeathStar && !target\.clanmate/);
-    expect(focus).toMatch(/\{!baseGame && planet\.radiationBombsAvailable/);
+    // The strikes stay out of a base game while its strategic weapons are switched off (810c5d54, owner 2026-12-13).
+    expect(V2_STRATEGIC_WEAPONS_ENABLED).toBe(false);
+    expect(focus).toMatch(/\{\(!baseGame \|\| V2_STRATEGIC_WEAPONS_ENABLED\) && onDeathStar && !target\.clanmate/);
+    expect(focus).toMatch(/\{\(!baseGame \|\| V2_STRATEGIC_WEAPONS_ENABLED\) && planet\.radiationBombsAvailable/);
     expect(src('src/v2/hud/TargetDossier.tsx')).toMatch(/\{!publicSight && \(\s*<div className="gk-dossier__part">\s*<ForceRuler/);
     // The intel screen's watch shelf has no telescope in a base game.
     expect(src('src/screens/IntelScreen.tsx')).toMatch(/\{!baseGame && \(\s*<TelescopeShelf/);
