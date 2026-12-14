@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { SHIP_TYPES } from '@astera/rules/base2d';
 import { shipLook } from '../src/v2base/shipLook.js';
 import { FX_ART } from '../src/v2base/siegeFxArt.generated.js';
-import { FOE_JET, JET_FLICKER_RATE, OWN_JET, forwardPace, jetsOf } from '../src/v2base/exhaust.js';
+import { JET_FLICKER_RATE, forwardPace, jetsOf } from '../src/v2base/exhaust.js';
+import { FLEET_V2_ASSET_MANIFEST } from '../src/ui/fleet-v2-assets.js';
+import { KIT_SHIPS } from '../src/v2base/kitModels.js';
 import { SHELL_RADIUS } from '@astera/rules/siege2d';
 import { SHIP_H, motesOf, shakeOf, statusMotes, type Mote, type Place } from '../src/v2base/siegeFx.js';
 import type { SiegeMoment } from '../src/v2base/siegeView.js';
@@ -85,14 +87,30 @@ describe('v2 battle effects', () => {
     expect(maxStep).toBeLessThan(0.06);
   });
 
-  it('an engine says whose ship it is and stays short (owner 2026-12-06: the battle must read by eye)', () => {
+  it('an engine burns in its hull\'s own drive colour on either side, and stays short (owner 2026-12-15: by the model\'s colour)', () => {
     for (const ship of SHIP_TYPES) {
       const ours = jetsOf({ idx: 0, ship, x: 0, y: 0, team: 'ATTACK' }, 0, 4, 0);
       const theirs = jetsOf({ idx: 0, ship, x: 0, y: 0, team: 'DEFENSE' }, 0, 4, 0);
-      expect(new Set(ours.map((j) => j.color))).toEqual(new Set([OWN_JET]));
-      expect(new Set(theirs.map((j) => j.color))).toEqual(new Set([FOE_JET]));
+      const drive = FLEET_V2_ASSET_MANIFEST[KIT_SHIPS[ship]].trail.color;
+      expect(new Set(ours.map((j) => j.color)), ship).toEqual(new Set([drive]));
+      expect(new Set(theirs.map((j) => j.color)), ship).toEqual(new Set([drive]));
       // Flat out, a flame is shorter than its hull.
       for (const j of ours) expect(j.length, ship).toBeLessThan(shipLook(ship) * 0.75);
+    }
+  });
+
+  it('each hull burns from its own nozzles (2026-12-15 hulls, read off their sterns): that many jets, on its stern', () => {
+    const NOZZLES = { SWARM: 2, HUNTER: 2, BULWARK: 4, SHIELD: 4, REPAIR: 2, SNIPER: 4, BOMBER: 3, ASSASSIN: 1, LANCER: 2, SHREDDER: 2, GUARDIAN: 3 } as const;
+    for (const [ship, count] of Object.entries(NOZZLES) as [keyof typeof NOZZLES, number][]) {
+      const size = shipLook(ship);
+      const jets = jetsOf({ idx: 0, ship, x: 10, y: 10 }, 0, 0, 0);
+      expect(jets, ship).toHaveLength(count);
+      for (const j of jets) {
+        // nose along +y: the nozzle sits behind the middle, inside the hull's half-length, not past its tail
+        expect(10 - j.y, ship).toBeGreaterThan(size * 0.38);
+        expect(10 - j.y, ship).toBeLessThan(size * 0.5);
+        expect(Math.abs(j.x - 10), ship).toBeLessThan(size * 0.26);
+      }
     }
   });
 

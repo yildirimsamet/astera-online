@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { GRID } from '@astera/rules/base2d';
 import { FOE_RIM } from './kitModels.js';
 import type { TauntRing } from './battleView.js';
+import { SHIP_H } from './siegeFx.js';
 
 /**
  * A SHIELD'S LURE ON THE GROUND (meydan plan 2026-12-06; owner 2026-12-08: "neden effect yerine çizgi ile gösteriyoruz"). VFX
@@ -28,19 +29,21 @@ const TINT = new THREE.Color();
 const CELLS_ART = '/assets/vfx/library/em-barrier-rgb.webp';
 const RING_ART = '/assets/vfx/library/gate-ring-scifi.webp';
 
-export interface TauntRingsHandle { draw: (rings: readonly TauntRing[], at: (idx: number) => { x: number; y: number } | undefined) => void }
+export interface TauntRingsHandle { draw: (rings: readonly TauntRing[], at: (idx: number) => { x: number; y: number; h: number } | undefined) => void }
 
 /**
  * A SHIELD'S BARRIER FRONT (K1b / X4, owner 2026-12-07; owner 2026-12-08: an effect, not a line). VFX brief:
- * - What happens: the Kalkan's energy wall stands on its 200° front just past its hull, turned to its mark: a curved pane of
- *   hex cells with arcs crawling through it, a hard seam where it meets the deck, fading upward; worn, it dims; broken, gone.
+ * - What happens: the Kalkan's energy wall stands on its 200° front just past its hull, at the hull's own flying height,
+ *   turned to its mark: a curved pane of hex cells with arcs crawling through it; worn, it dims; broken, gone.
  * - Library: `em-barrier-rgb.webp` (Gabriel Aguiar `T_HexagonGrid02` + arcs), the same pane the base's energy walls use.
  *   Chosen over `t-hexagongrid02` (soft), `aegis-weave` (a fresnel bubble: a round glow) and the shield pack's curved frame
  *   (its textures are not in the library).
  * - Why: a player sees which way the wall faces and how much it has left — where to send the flankers, when to focus it.
  */
 const FRONT = (200 / 180) * Math.PI;
-const WALL_HIGH = 1.3;
+export const WALL_HIGH = 1.3;
+/** Where the pane's foot stands for a Shield flying at `h`: centred on its hull (owner 2026-12-15: not on the deck). */
+export const barrierFoot = (h: number): number => h - WALL_HIGH / 2;
 
 export const TAUNT_VERTEX = /* glsl */`
   varying vec2 vUv;
@@ -66,11 +69,11 @@ const WALL_FRAGMENT = /* glsl */`
   void main() {
     float cells = texture2D(uArt, vUv * vec2(3.2, 0.9)).g;
     float arcs = texture2D(uArt, vUv * vec2(1.4, 0.7) + uTime * vec2(0.05, 0.12)).r;
-    float rise = 1.0 - vUv.y;
-    float seam = step(vUv.y, 0.07);
+    // In the air the pane has no deck to meet: full at the hull's height, thinning to nothing above and below it.
+    float rise = 1.0 - abs(vUv.y - 0.5) * 2.0;
     float ends = step(0.015, vUv.x) * step(vUv.x, 0.985);
     float power = smoothstep(0.55, 0.9, arcs - cells * 0.15);
-    float light = (seam * 1.2 + ((1.0 - cells) * 0.5 + power * 1.3) * rise) * ends;
+    float light = ((1.0 - cells) * 0.5 + power * 1.3) * rise * ends;
     gl_FragColor = vec4(vInk * light, 1.0);
     #include <colorspace_fragment>
   }`;
@@ -133,7 +136,7 @@ export function TauntRings({ ref }: { ref: Ref<TauntRingsHandle> }) {
     draw: (rings, at) => {
       let n = 0, f = 0;
       for (const r of rings.slice(0, MOST)) {
-        const p = at(r.idx) ?? r;
+        const p = at(r.idx) ?? { ...r, h: SHIP_H };
         if (r.lure) {
           // The dashes creep round, slowly: it is working.
           TURN.setFromAxisAngle(UP, clock.t * (r.team === 'ATTACK' ? 0.35 : -0.35)).multiply(FLAT);
@@ -146,7 +149,7 @@ export function TauntRings({ ref }: { ref: Ref<TauntRingsHandle> }) {
           // The barrier: its width is what is left of it; it does not creep, it faces.
           TURN.setFromAxisAngle(UP, r.face);
           const reach = 1.45, thick = 0.35 + 0.65 * r.guard;
-          M.compose(AT.set(p.x - HALF, 0, p.y - HALF), TURN, SIZE.set(reach, 1, reach));
+          M.compose(AT.set(p.x - HALF, barrierFoot(p.h), p.y - HALF), TURN, SIZE.set(reach, 1, reach));
           fronts.mesh.setMatrixAt(f, M);
           fronts.mesh.setColorAt(f, TINT.copy(r.team === 'ATTACK' ? OURS : THEIRS).multiplyScalar(thick));
           f++;

@@ -152,15 +152,21 @@ describe('v2 ships: type by its own colour, team by a mark, a border in the hull
       // The same colour: the same hue (a grey hull keeps a grey border).
       if (a.s > 0.15) expect(Math.min(Math.abs(a.h - b.h), 1 - Math.abs(a.h - b.h))).toBeLessThan(0.02);
     }
-    // From the textures (owner: "texture'ı kırmızı olan geminin rengi kırmızı"): red Pike, purple Paladin, green Talon, orange Viper.
-    const hue = (ship: ShipType) => new THREE.Color(HULL_COLOR[ship]).getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace).h * 360;
-    expect(Math.min(hue('ASSASSIN'), 360 - hue('ASSASSIN'))).toBeLessThan(15);
-    expect(hue('GUARDIAN')).toBeGreaterThan(260);
-    expect(hue('GUARDIAN')).toBeLessThan(300);
+    // From the textures (owner: "texture'ı kırmızı olan geminin rengi kırmızı"; 2026-12-15 hulls measured off their renders).
+    const hsl = (ship: ShipType) => new THREE.Color(HULL_COLOR[ship]).getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace);
+    const hue = (ship: ShipType) => hsl(ship).h * 360;
+    const red = (ship: ShipType) => Math.min(hue(ship), 360 - hue(ship));
+    for (const ship of ['ASSASSIN', 'HUNTER', 'LANCER'] as const) expect(red(ship), ship).toBeLessThan(15);
+    for (const ship of ['SWARM', 'GUARDIAN'] as const) expect(hsl(ship).s, ship).toBeLessThan(0.12); // the white hulls
     expect(hue('SNIPER')).toBeGreaterThan(90);
     expect(hue('SNIPER')).toBeLessThan(150);
     expect(hue('BOMBER')).toBeGreaterThan(15);
     expect(hue('BOMBER')).toBeLessThan(40);
+    expect(hue('REPAIR')).toBeGreaterThan(35);
+    expect(hue('REPAIR')).toBeLessThan(55);
+    expect(hue('BULWARK')).toBeGreaterThan(195);
+    expect(hue('BULWARK')).toBeLessThan(230);
+    for (const ship of ['SHIELD', 'SHREDDER'] as const) { expect(hue(ship), ship).toBeGreaterThan(175); expect(hue(ship), ship).toBeLessThan(200); }
   });
 
   it('no two hulls wear the same colour', () => {

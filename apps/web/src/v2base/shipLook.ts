@@ -20,6 +20,10 @@ export const cruiseHeight = (u: { idx: number; jumper: boolean; atWall: boolean;
 /** Height on the field before the siege starts: matches the siege's initial transit height so ships never jump up on handoff (owner 2026-12-11). */
 export const fieldHeight = (idx: number, ship: ShipType): number =>
   cruiseHeight({ idx, jumper: shipProfile(ship, 1).jumper, atWall: false, moving: true });
+/** The height a ship is drawn at: the siege's cruise height once it has an engine unit there, else its field height. */
+export const flightHeight = (u: { idx: number; ship: ShipType }, engine?: SiegeUnit): number => engine
+  ? cruiseHeight({ idx: u.idx, jumper: engine.jumper, atWall: engine.target?.kind === 'WALL', moving: inTransit(engine) })
+  : fieldHeight(u.idx, u.ship);
 /** On its way: not yet in its place for the target it has, or more than 0.05 tiles from the place it claimed. */
 export const inTransit = (u: SiegeUnit): boolean => !placed(u) || (Number.isFinite(u.placeX) && Math.hypot(u.x - u.placeX, u.y - u.placeY) > 0.05);
 /** The height a ship has `seconds` on from `h`, reaching `want`: 95 % of the way in 0.45 s, going up or down. */
@@ -62,8 +66,8 @@ export const TEAM_MARK = { ATTACK: '#6ba6ff', DEFENSE: '#ff6b81' } as const sati
  * never smaller than a dot can be seen, nor bigger than a dot.
  */
 const MARK_TILES = 0.6;
-export const MARK_MIN_PX = 3.5;
-export const MARK_MAX_PX = 14;
+export const MARK_MIN_PX = 3;
+export const MARK_MAX_PX = 6;
 /** The mark's size in CSS pixels where a tile is `pxPerTile` across (the shader does the same per mark). */
 export const markPx = (pxPerTile: number): number => Math.min(MARK_MAX_PX, Math.max(MARK_MIN_PX, MARK_TILES * pxPerTile));
 /** The same numbers for the shader. */
@@ -73,7 +77,7 @@ export const MARK_SIZE = { tiles: MARK_TILES, min: MARK_MIN_PX, max: MARK_MAX_PX
  * toward the screen's top by `lift` from its middle. Seen straight down heights collapse, so a bar only raised over the
  * hull sat on its mark; standing off past the hull's edge it never covers the hull or the mark.
  */
-export const SHIP_BAR = { wide: 1.5, high: 0.34, lift: (ship: ShipType): number => shipLook(ship) / 2 + 0.4 } as const;
+export const SHIP_BAR = { wide: 1.5, high: 0.22, lift: (ship: ShipType): number => shipLook(ship) / 2 + 0.4 } as const;
 /** Where the mark floats: just over the hull. */
 export const markHeight = (height: number, ship: ShipType): number => height + shipLook(ship) * 0.75 + 0.2;
 /**
@@ -81,11 +85,12 @@ export const markHeight = (height: number, ship: ShipType): number => height + s
  * lifted to a mid tone and spread where two textures share a hue, so no two types wear the same.
  */
 export const HULL_COLOR = {
-  SWARM: '#2fa7b4', BULWARK: '#a87c42', SNIPER: '#4fae3a', SHIELD: '#5f8aa6', REPAIR: '#c8a93a', SHREDDER: '#d45a3a',
-  BOMBER: '#b8662a', HUNTER: '#8a959c', GUARDIAN: '#7b3fb0', ASSASSIN: '#c0392f', LANCER: '#8e2a40', VORTEX: '#9a82d0', EMP: '#3b74d0',
+  // 2026-12-15 hulls: measured off their renders (white Swarm, steel Bulwark, sage Sniper, teal Shield, …).
+  SWARM: '#aeb6bf', BULWARK: '#5d7f9e', SNIPER: '#7d9475', SHIELD: '#2f8fa0', REPAIR: '#c9a043', SHREDDER: '#3d8088',
+  BOMBER: '#c76a35', HUNTER: '#b8393a', GUARDIAN: '#b8b2a6', ASSASSIN: '#9c2f2d', LANCER: '#b0444c', VORTEX: '#9a82d0', EMP: '#3b74d0',
 } as const satisfies Record<ShipType, string>;
 /** The border round a ship, CSS pixels (owner 2026-12-08: a quarter thinner than 1.4, then a device pixel thinner). */
-export const OUTLINE_PX = 0.7;
+export const OUTLINE_PX = 0.5;
 /** The border round a ship: its own colour a tone lighter, either side (whose it is, the mark says). */
 export function outlineOf(ship: ShipType): THREE.Color {
   return rimOf(HULL_COLOR[ship]);

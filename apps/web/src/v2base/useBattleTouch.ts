@@ -2,19 +2,18 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { haptic } from '../lib/haptics.js';
 import { playSound } from '../lib/sound.js';
-import { canStream, gripShip, onChosenField, streamAt, tapBattle, type TapAnswer } from './battleTouch.js';
+import { canStream, gripShip, lineUpHeight, onChosenField, streamAt, tapBattle, type TapAnswer } from './battleTouch.js';
 import type { Hands, Point } from './CameraRig.js';
 import { Hush } from './dropFeel.js';
 import { moveChosen, type LiveRaid } from './liveRaid.js';
 import { refusalKey } from './names.js';
 import { atHeight } from './cameraView.js';
-import { SHIP_H } from './siegeFx.js';
 import { FIELD } from './terrain.js';
 
 /** Scene units to base tiles. */
 const tiles = (at: Point): { x: number; y: number } => ({ x: at.wx + FIELD, y: at.wz + FIELD });
-/** Where a hull drawn under this finger flies over the ground. */
-const hullTiles = (at: Point): { x: number; y: number } => tiles({ ...at, ...atHeight(at, SHIP_H, at.eye) });
+/** The finger's line of sight: the ground point under it at a given flying height. */
+const sightOf = (at: Point) => (height: number): { x: number; y: number } => tiles({ ...at, ...atHeight(at, height, at.eye) });
 
 /**
  * A FINGER ON THE BATTLE (GF-03 every input answers at once; meydan plan 2026-12-06, owner 2026-12-07). Choosing, a
@@ -42,7 +41,7 @@ export function useBattleTouch(session: () => LiveRaid | null, onTouched: (answe
       const s = session();
       if (!s) return;
       const { x, y } = tiles(at);
-      const answer = tapBattle(s, x, y, hullTiles(at));
+      const answer = tapBattle(s, x, y, sightOf(at));
       if (answer.did === 'NONE') { if (answer.why) say(answer.why); return; }
       playSound(answer.did === 'CAPSULE' ? 'launch' : 'tick', { key: 'battle-touch' });
       haptic('tap');
@@ -51,8 +50,7 @@ export function useBattleTouch(session: () => LiveRaid | null, onTouched: (answe
     },
     grip: (at) => {
       const s = session();
-      const { x, y } = hullTiles(at);
-      gripped.current = s ? gripShip(s, x, y) : null;
+      gripped.current = s ? gripShip(s, sightOf(at)) : null;
       if (gripped.current !== null) haptic('tap');
       return gripped.current !== null;
     },
@@ -61,7 +59,7 @@ export function useBattleTouch(session: () => LiveRaid | null, onTouched: (answe
       const k = gripped.current;
       if (!s || k === null) return;
       // The grabbed hull stays under the finger, so its place is the hull-height point.
-      const { x, y } = hullTiles(at);
+      const { x, y } = sightOf(at)(lineUpHeight(s, k));
       const f = onChosenField(s, x, y);
       // A place that would sit on another ship or leave the strip is passed over: the ships wait at the last good one.
       if (moveChosen(s, k, Math.round(f.x * 10) / 10, Math.round(f.y * 10) / 10)) touched.current({ did: 'CHOSEN' });
@@ -73,7 +71,7 @@ export function useBattleTouch(session: () => LiveRaid | null, onTouched: (answe
     canStream: (at) => {
       const s = session();
       const { x, y } = tiles(at);
-      return s !== null && canStream(s, x, y, hullTiles(at));
+      return s !== null && canStream(s, x, y, sightOf(at));
     },
     stream: (at) => {
       const s = session();

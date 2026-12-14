@@ -19,8 +19,8 @@
  */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join, relative } from 'node:path';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join, relative } from 'node:path';
 import { tmpdir } from 'node:os';
 import { writePlanetVersions } from './planet-versions.mjs';
 
@@ -274,27 +274,14 @@ const PATH_POLICY = {
   // sphere spends 17k triangles and a 4K plate on grooves that collapse below a
   // pixel in flight. Keep the silhouette and a 512px plate; simplify the surface.
   'ships/death_star.glb': { texture: 512, simplify: true, ratio: 0.35, error: 0.01 },
-  // Fleet V2 uses a 768px detail plate by default. These source textures
-  // encode at opposite ends of the content range, so keep all of them inside the
-  // owner's approximately 200–300 KB visual-quality envelope without changing geometry.
-  'ships/pike.glb': { texture: 800, simplify: false },
+  // Fleet V2 uses a 768px detail plate by default. This source texture encodes at
+  // the far end of the content range, so keep it inside the owner's approximately
+  // 200–300 KB visual-quality envelope without changing geometry.
   'ships/praetorian.glb': { texture: 736, simplify: false },
-  'ships/citadel.glb': { texture: 752, simplify: false },
-  // These three already shipped with 512px plates. Keep that approved VRAM and
-  // transfer footprint while applying the geometry ceiling; regenerating them at
-  // the roster default would make the files 25–61% larger for no flight-size gain.
+  // This one already shipped with a 512px plate. Keep that approved VRAM and
+  // transfer footprint while applying the geometry ceiling; regenerating it at
+  // the roster default would make the file larger for no flight-size gain.
   'ships/argosy.glb': { texture: 512, simplify: false },
-  'ships/corsair.glb': { texture: 512, simplify: false },
-  'ships/paladin.glb': { texture: 512, simplify: false },
-  /*
-    D200. At the ceiling's own 0.005 the simplifier stalls at 7,182 of 9,810 — its
-    arms and claws are long thin runs the error bound will not collapse — so this
-    row carries the cut itself at 0.01, where it lands on 4,994. 736 is the plate
-    that keeps the result inside the 300 KB envelope (768 lands at 301).
-  */
-  'ships/garbage-collector.glb': {
-    texture: 736, simplify: true, ratio: SHIP_TRIANGLE_CEILING / 9_810, error: 0.01,
-  },
 };
 
 /** The first path segment under SOURCE names the kind. */
@@ -551,12 +538,22 @@ for (const source of sources) {
   }
 }
 
-// Dart replaces an already-cached hull. Rebuilds must publish the bytes' new URLs too.
-if (!inspectOnly && sources.some((source) => relative(SOURCE, source).replaceAll('\\', '/') === 'ships/dart.glb')) {
-  const versions = Object.fromEntries(['dart.glb', 'dart_lod.glb'].map(name => [name,
-    createHash('sha256').update(readFileSync(join(OUT, 'ships', name))).digest('hex').slice(0, 10),
-  ]));
-  writeFileSync('apps/web/src/ui/dart-model-versions.json', `${JSON.stringify(versions, null, 2)}\n`);
+/*
+  A rebuilt hull replaces one already cached behind the immutable /assets headers, so
+  every fleet hull it rebuilds publishes its bytes' new URLs (`?v=` in fleet-v2-assets.ts).
+  Hulls not rebuilt in this run keep their entries.
+*/
+const VERSIONS = 'apps/web/src/ui/ship-model-versions.json';
+const rebuiltHulls = inspectOnly ? [] : sources
+  .map((source) => relative(SOURCE, source).replaceAll('\\', '/'))
+  .filter((rel) => FLEET_V2_MODEL_PATHS.has(rel));
+if (rebuiltHulls.length > 0) {
+  const versions = existsSync(VERSIONS) ? JSON.parse(readFileSync(VERSIONS, 'utf8')) : {};
+  for (const name of rebuiltHulls.flatMap((rel) => [basename(rel), basename(rel).replace(/\.glb$/, '_lod.glb')])) {
+    versions[name] = createHash('sha256').update(readFileSync(join(OUT, 'ships', name))).digest('hex').slice(0, 10);
+  }
+  const sorted = Object.fromEntries(Object.entries(versions).sort(([a], [b]) => a.localeCompare(b)));
+  writeFileSync(VERSIONS, `${JSON.stringify(sorted, null, 2)}\n`);
 }
 
 // The planet files are asked for by content hash: a new file must be a new URL.

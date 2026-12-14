@@ -367,6 +367,9 @@ function fleetShipAt(live: LiveRaid, k: number): { x: number; y: number } | null
 /** A thin ring on the ground under each chosen ship (owner 2026-12-07), as wide as the room the ship takes. */
 export interface ChosenRing { k: number; x: number; y: number; radius: number }
 export function chosenRings(live: LiveRaid): ChosenRing[] {
+  // The fleets fighting on the field take no orders: a ring there would promise one (owner 2026-12-15). The group stays
+  // chosen and its rings come back with the advance on the base, where a tap on a building sends it.
+  if (live.battle?.phase === 'FIELD') return [];
   return live.chosen.flatMap((k) => {
     const at = fleetShipAt(live, k);
     return at ? [{ k, ...at, radius: roomOf(live.fleet[k]!.ship) + 0.25 }] : [];

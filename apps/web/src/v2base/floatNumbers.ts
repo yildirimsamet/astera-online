@@ -2,7 +2,8 @@
  * REPAIR NUMBERS (owner 2026-12-06): on every heal a "+N" rises 0.8 tile over the healed ship in 0.9 s and fades; six at
  * most, the oldest going first. Pure: `SiegeLayer` draws them.
  */
-export interface Float { x: number; y: number; text: string; born: number }
+/** `h`: the height of the hull it rises from (the old fixed `SHIP_H + 0.7` floated inside the higher ships). */
+export interface Float { x: number; y: number; h?: number; text: string; born: number }
 
 export const FLOAT_S = 0.9;
 export const FLOAT_RISE = 0.8;

@@ -11,7 +11,8 @@ import { SHIP_H } from './siegeFx.js';
 const HALF = GRID.size / 2;
 /** The ally green, the same as the health bars. */
 const GREEN = '#62f0a0';
-const ABOVE = SHIP_H + 0.7;
+/** Over the hull it mended. */
+const ABOVE = 0.7;
 
 export interface HealHandle { add: (f: Float) => void; frame: (now: number) => void }
 
@@ -65,7 +66,7 @@ export function HealNumbers({ ref }: { ref: Ref<HealHandle> }) {
         const map = built.pictures.get(f.text) ?? null;
         if (sprite.material.map !== map) { sprite.material.map = map; sprite.material.needsUpdate = true; }
         sprite.material.opacity = at.alpha;
-        sprite.position.set(f.x - HALF, ABOVE + at.rise, f.y - HALF);
+        sprite.position.set(f.x - HALF, (f.h ?? SHIP_H) + ABOVE + at.rise, f.y - HALF);
         sprite.visible = map !== null;
       });
     },

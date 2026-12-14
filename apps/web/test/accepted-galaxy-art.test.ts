@@ -1,5 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
+import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
+import { HULL_COLOR } from '../src/v2base/shipLook.js';
 import { HULL_ART, HULL_MODEL, HULL_LOD_MODEL, MODEL, MODEL_FACING, PROBE_ART } from '../src/ui/assets.js';
 import { FLEET_V2_ASSET_MANIFEST } from '../src/ui/fleet-v2-assets.js';
 import { MONUMENT_MODELS } from '../src/galaxy/MonumentModel.js';
@@ -20,6 +22,34 @@ describe('owner-approved galaxy art selection', () => {
     expect(MODEL.drill).toBe('/assets/models/drills/drill.glb');
     expect(HULL_LOD_MODEL.PROSPECTOR).toBe(MODEL.drill);
     expect(HULL_ART.PROSPECTOR).toBe('/assets/images/drills/drill_1.png');
+  });
+
+  it('flies the 2026-12-15 hulls nose on -z, level, behind content-versioned URLs (owner pick)', () => {
+    const renewed = {
+      DART: 'dart', CORSAIR: 'corsair', STRONGHOLD: 'stronghold', CITADEL: 'citadel', GARBAGE_COLLECTOR: 'garbage-collector',
+      TALON: 'talon', VIPER: 'viper', PIKE: 'pike', BALLISTA: 'ballista', NULLIFIER: 'nullifier', PALADIN: 'paladin',
+    } as const;
+    for (const [hull, file] of Object.entries(renewed)) {
+      const asset = FLEET_V2_ASSET_MANIFEST[hull as keyof typeof renewed];
+      expect(asset.model, hull).toMatch(new RegExp(`^/assets/models/ships/${file}\\.glb\\?v=[a-f0-9]{10}$`));
+      expect(asset.lodModel, hull).toMatch(new RegExp(`^/assets/models/ships/${file}_lod\\.glb\\?v=[a-f0-9]{10}$`));
+      expect(asset.facing, hull).toBe('-z');
+      expect(asset.pose.rotation, hull).toEqual([0, 0, 0]);
+    }
+    // drives and glow take the hull's own colour, the one its border wears (owner 2026-12-15)
+    const ship = { DART: 'SWARM', CORSAIR: 'HUNTER', STRONGHOLD: 'BULWARK', CITADEL: 'SHIELD', GARBAGE_COLLECTOR: 'REPAIR', TALON: 'SNIPER',
+      VIPER: 'BOMBER', PIKE: 'ASSASSIN', BALLISTA: 'LANCER', NULLIFIER: 'SHREDDER', PALADIN: 'GUARDIAN' } as const;
+    const hsl = (hex: string) => new THREE.Color(hex).getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace);
+    for (const hull of Object.keys(renewed) as (keyof typeof renewed)[]) {
+      const own = hsl(HULL_COLOR[ship[hull]]), glow = hsl(FLEET_V2_ASSET_MANIFEST[hull].light.color);
+      expect(FLEET_V2_ASSET_MANIFEST[hull].trail.color, hull).toBe(FLEET_V2_ASSET_MANIFEST[hull].light.color);
+      if (own.s < 0.12) expect(glow.s, hull).toBeLessThan(0.45); // a white hull burns near-white
+      else expect(Math.min(Math.abs(own.h - glow.h), 1 - Math.abs(own.h - glow.h)), hull).toBeLessThan(0.04);
+      expect(glow.l, hull).toBeGreaterThan(own.l);
+    }
+    // the hulls not renewed keep their plain, already-cached URLs
+    expect(FLEET_V2_ASSET_MANIFEST.WARDEN.model).toBe('/assets/models/ships/warden.glb');
+    expect(FLEET_V2_ASSET_MANIFEST.SENTINEL.model).toBe('/assets/models/ships/sentinel.glb');
   });
 
   it('uses the older complete rocky ring and original abandoned station', () => {

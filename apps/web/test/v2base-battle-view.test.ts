@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { MEYDAN, TAUNT_RADIUS, fieldToWorld, queueBattleCapsules, sampleKm5Base, sampleShips, type FleetShip } from '@astera/rules/siege2d';
 import { ISO, screenOf, tacticalPose } from '../src/v2base/cameraView.js';
 import { FOLLOW_STEP, MARK, askFocus, cameraCue, lineUpYaw, scoreShown, battleForce, fieldFollow, fieldFrame, raidPose, battleSprites, chosenRings, fieldMarks, fieldMoments, fieldYaw, battleZones, fieldFrames, homeMiddle, neutralHatch, targetMarks, tauntRings } from '../src/v2base/battleView.js';
-import { advanceLive, beginBattle, cancelSide, chooseSide, chooseType, commitPlan, confirmSide, orderAt, placeAt, scoutSession, takeFieldEvents, tapShip, type LiveRaid } from '../src/v2base/liveRaid.js';
+import { advanceLive, beginBattle, cancelSide, chooseSide, chooseType, commitPlan, confirmSide, orderAt, placeAt, scoutSession, shipsAt, takeFieldEvents, tapShip, type LiveRaid } from '../src/v2base/liveRaid.js';
 import { FIELD, FIELD_REACH, lineUpZoom, zoomRange } from '../src/v2base/terrain.js';
 
 /**
@@ -513,15 +513,15 @@ describe('v2 battle view: what is chosen, what is ordered (owner 2026-12-07)', (
     expect(snipers.map((r) => r.k)).toEqual([1, 2]);
     expect(swarm[0]!.radius).toBeGreaterThan(snipers[0]!.radius);
   });
-  it('in the battle the ring goes with its ship; a lost ship has none', () => {
+  it('on the base the ring goes with its ship; a lost ship has none', () => {
     const s = live();
+    for (let i = 0; i < 6000 && s.battle!.phase !== 'SIEGE'; i++) advanceLive(s, 1000 / 30);
     tapShip(s, 1);
-    for (let i = 0; i < 20; i++) advanceLive(s, 1000 / 30);
     const ring = chosenRings(s)[0]!;
-    const body = s.battle!.field.ships.find((u) => u.team === 'ATTACK' && u.fleetIdx === 1)!;
-    const at = fieldToWorld(s.battle!.side, body.x, body.y);
+    const body = s.battle!.siege.units.find((u) => u.alive && u.team === 'ATTACK' && u.drop === 1)!;
+    const at = shipsAt(s.battle!).get(body.idx)!;
     expect(Math.hypot(ring.x - at.x, ring.y - at.y)).toBeLessThan(0.01);
-    body.alive = false;
+    for (const u of s.battle!.siege.units) if (u.drop === 1) u.alive = false;
     expect(chosenRings(s)).toEqual([]);
   });
   it('an order marks its building for 2.5 s, with lines from the ships sent for the first 0.8 s', () => {

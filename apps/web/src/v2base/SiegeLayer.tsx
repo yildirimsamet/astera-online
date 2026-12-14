@@ -18,7 +18,7 @@ import { KIT_OBSTACLES } from './kitModels.js';
 import { SiegeFx, type FxHandle } from './SiegeFx.js';
 import { CapsuleZones } from './CapsuleZones.js';
 import { LANDING_S, motesOf, statusMotes, shakeOf, SHIP_H, type Place } from './siegeFx.js';
-import { SHIP_BAR, barShown, bobOf, cruiseHeight, easeHeight, fieldHeight, inTransit, shipLook } from './shipLook.js';
+import { SHIP_BAR, barShown, bobOf, easeHeight, flightHeight, shipLook } from './shipLook.js';
 import { battleSprites, chosenRings, fieldMarks, fieldMoments, fieldYaw, frameStage, lineUpYaw, targetMarks, tauntRings } from './battleView.js';
 import { BattleMarks, type BattleMarksHandle } from './BattleMarks.js';
 import { FieldFrames } from './FieldFrames.js';
@@ -45,9 +45,9 @@ const HALF = GRID.size / 2;
 const CHUNKS = 60;
 const CHUNK_S = 1.1;
 /** The attacker's bar colour; buildings and defending ships wear the hostile one. */
-const ALLY_BAR = new THREE.Color('#5fe08a');
-const FOE_BAR = new THREE.Color('#ff6f4f');
-const GUARD_BAR = new THREE.Color('#8fe3ff');
+const ALLY_BAR = new THREE.Color('#339e33');
+const FOE_BAR = new THREE.Color('#ad3434');
+const GUARD_BAR = new THREE.Color('#aebabd');
 const BAR_BACK = new THREE.Color('#0b121c');
 const SMOKE_TINT = new THREE.Color('#4a4f59');
 /** A bar: the dark back and the fill, both anchored at their left end so the fill shrinks to the left. */
@@ -165,10 +165,7 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame, clan = null }: {
     const step = Math.min(delta, 0.1) * speed;
     const alive = new Set<number>();
     for (const u of units) {
-      const engine = siege?.units[u.idx];
-      const want = engine
-        ? cruiseHeight({ idx: u.idx, jumper: engine.jumper, atWall: engine.target?.kind === 'WALL', moving: inTransit(engine) })
-        : fieldHeight(u.idx, u.ship);
+      const want = flightHeight(u, siege?.units[u.idx]);
       const was = flight.current.get(u.idx);
       flight.current.set(u.idx, { ship: u.ship, h: was ? easeHeight(was.h, want, step) : want });
       alive.add(u.idx);
@@ -184,7 +181,7 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame, clan = null }: {
       if (m.kind === 'LAND') continue;
       if (m.kind === 'FALL') haptic(m.by === 'COMMAND_CENTER' ? 'thunk' : 'tap');
       if ((m.kind === 'BLOW' || m.kind === 'HEAL' || m.kind === 'SHOT') && m.from !== undefined) lastAct.set(m.from, clock.elapsedTime);
-      if (m.kind === 'HEAL' && m.amount !== undefined) heals.current?.add({ x: m.x1, y: m.y1, text: `+${String(m.amount)}`, born: clock.elapsedTime });
+      if (m.kind === 'HEAL' && m.amount !== undefined) heals.current?.add({ x: m.x1, y: m.y1, ...(m.to !== undefined ? { h: place(m.to)?.h } : {}), text: `+${String(m.amount)}`, born: clock.elapsedTime });
       fx.current?.spawn(motesOf(m, place));
       shake.current = Math.max(shake.current, shakeOf(m));
       if (m.kind === 'HIT' && m.id) motion.hit(m.id, performance.now());
@@ -206,7 +203,10 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame, clan = null }: {
     const drawn = landings.over(units, delta * speed).map((u) => ({ ...u, ...(drawnPos.get(u.idx) ?? {}), h: (flight.current.get(u.idx)?.h ?? SHIP_H) + bobOf(u.idx, clock.elapsedTime) }));
     fx.current?.step(delta * speed, statusMotes(drawn.filter((u) => !u.faded).map((u) => ({ ...u, jammed: u.jammed === true })), clock.elapsedTime));
     exhaust.current?.draw(drawn, headings, clock.elapsedTime, delta);
-    rings.current?.draw(tauntRings(live), (idx) => drawnPos.get(idx));
+    rings.current?.draw(tauntRings(live), (idx) => {
+      const at = drawnPos.get(idx);
+      return at && { ...at, h: (flight.current.get(idx)?.h ?? SHIP_H) + bobOf(idx, clock.elapsedTime) };
+    });
     marks.current?.draw({ fields: fieldMarks(live), rings: chosenRings(live), targets: targetMarks(live) }, clock.elapsedTime);
     // Each role moves in its own way: an offset on what is drawn, never on the engine's place (shadows stay under the place).
     const moved = drawn.map((u) => {

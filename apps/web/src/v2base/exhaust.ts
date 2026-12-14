@@ -1,4 +1,6 @@
 import type { ShipType } from '@astera/rules/base2d';
+import { FLEET_V2_ASSET_MANIFEST } from '../ui/fleet-v2-assets.js';
+import { KIT_SHIPS } from './kitModels.js';
 import { shipLook } from './shipLook.js';
 import { SHIP_H } from './siegeFx.js';
 
@@ -12,27 +14,27 @@ import { SHIP_H } from './siegeFx.js';
 interface Nozzles { side: readonly number[]; back: number; wide: number }
 /** Where a hull's nozzles are, as parts of its length: to each side of its middle, and back from it. */
 const NOZZLES: Readonly<Record<ShipType, Nozzles>> = {
-  SWARM: { side: [-0.12, 0.12], back: 0.3, wide: 0.15 },
-  SNIPER: { side: [-0.08, 0.08], back: 0.34, wide: 0.12 },
-  SHIELD: { side: [-0.17, 0, 0.17], back: 0.34, wide: 0.15 },
-  BOMBER: { side: [-0.12, 0.12], back: 0.3, wide: 0.17 },
-  BULWARK: { side: [-0.18, 0, 0.18], back: 0.34, wide: 0.16 },
-  SHREDDER: { side: [-0.12, 0.12], back: 0.34, wide: 0.14 },
-  HUNTER: { side: [-0.11, 0.11], back: 0.33, wide: 0.13 },
-  REPAIR: { side: [-0.28, 0.28], back: 0.2, wide: 0.17 },
-  GUARDIAN: { side: [-0.16, 0, 0.16], back: 0.34, wide: 0.15 },
-  ASSASSIN: { side: [-0.09, 0.09], back: 0.35, wide: 0.13 },
-  LANCER: { side: [-0.09, 0.09], back: 0.35, wide: 0.14 },
+  // 2026-12-15 hulls (owner pick): read off each stern's rear view, in the baked hull's units (0.5 = its widest reach).
+  SWARM: { side: [-0.123, 0.123], back: 0.4, wide: 0.13 },
+  SNIPER: { side: [-0.158, -0.066, 0.066, 0.158], back: 0.44, wide: 0.08 },
+  SHIELD: { side: [-0.248, -0.153, 0.153, 0.248], back: 0.41, wide: 0.065 },
+  BOMBER: { side: [-0.136, 0, 0.136], back: 0.42, wide: 0.09 },
+  BULWARK: { side: [-0.175, -0.097, 0.097, 0.175], back: 0.46, wide: 0.08 },
+  SHREDDER: { side: [-0.174, 0.174], back: 0.43, wide: 0.14 },
+  HUNTER: { side: [-0.08, 0.08], back: 0.4, wide: 0.09 },
+  REPAIR: { side: [-0.071, 0.071], back: 0.44, wide: 0.11 },
+  GUARDIAN: { side: [-0.11, 0, 0.11], back: 0.48, wide: 0.1 },
+  ASSASSIN: { side: [0], back: 0.41, wide: 0.17 },
+  LANCER: { side: [-0.101, 0.101], back: 0.455, wide: 0.14 },
   VORTEX: { side: [-0.1, 0.1], back: 0.34, wide: 0.14 },
   EMP: { side: [-0.15, 0.15], back: 0.36, wide: 0.15 },
 };
 /** The most nozzles a hull has. */
-export const MOST_NOZZLES = 3;
-/** Our drives and the enemy's. */
-export const OWN_JET = '#a9dcff';
-export const FOE_JET = '#ff8a3d';
+export const MOST_NOZZLES = 4;
+/** Each hull burns in its own drive colour, the galaxy's trail for it (owner 2026-12-15: "by the model's colour"); the mark tells the side. */
+const driveOf = (ship: ShipType): string => FLEET_V2_ASSET_MANIFEST[KIT_SHIPS[ship]].trail.color;
 /** Flame flicker angular rate (rad/s): half the old 31 rad/s so jets breathe cleanly instead of jittering (owner 2026-12-14). */
-export const JET_FLICKER_RATE = 15.5;
+export const JET_FLICKER_RATE = 4;
 
 export interface Jet { x: number; y: number; /** The hull's height. */ h: number; /** The way it burns. */ dx: number; dy: number; length: number; width: number; color: string }
 
@@ -55,7 +57,7 @@ export function jetsOf(u: { idx: number; ship: ShipType; x: number; y: number; h
     return {
       h: u.h ?? SHIP_H, x: u.x - fx * n.back * size + fy * side * size, y: u.y - fy * n.back * size - fx * side * size,
       dx: -fx, dy: -fy, length: size * (0.18 + 0.38 * push) * flicker, width: size * n.wide * 0.8 * (0.92 + 0.08 * Math.sin(t * 1.7)),
-      color: u.team === 'DEFENSE' ? FOE_JET : OWN_JET,
+      color: driveOf(u.ship),
     };
   });
 }

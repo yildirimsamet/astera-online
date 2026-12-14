@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { MEYDAN, fieldToWorld, sampleKm5Base, sampleShips, type FleetShip } from '@astera/rules/siege2d';
 import { SHIP_H } from '../src/v2base/siegeFx.js';
+import { flightHeight } from '../src/v2base/shipLook.js';
 import { canStream, gripShip, sideAt, streamAt, tapBattle } from '../src/v2base/battleTouch.js';
+import { chosenRings } from '../src/v2base/battleView.js';
 import { advanceLive, beginBattle, chooseSide, chooseType, commitPlan, confirmSide, scoutSession, selectCapsule, shipsAt, type LiveRaid } from '../src/v2base/liveRaid.js';
 
 /**
@@ -40,7 +42,7 @@ describe('v2 battle touch', () => {
     const west = fieldToWorld('W', 20, 15);
     expect(tapBattle(s, west.x, west.y)).toEqual({ did: 'SIDE' });
     expect(s).toMatchObject({ side: 'W', asking: true });
-    expect(gripShip(s, west.x, west.y)).toBeNull();
+    expect(gripShip(s, () => ({ x: west.x, y: west.y }))).toBeNull();
     expect(tapBattle(s, 20, 20)).toEqual({ did: 'NONE', why: null });
   });
   it('lining up, the field holds: a tap on another field does nothing', () => {
@@ -79,9 +81,9 @@ describe('v2 battle touch', () => {
     const s = lining();
     const spot = fieldToWorld('S', 20, FRONT + 4);
     tapBattle(s, spot.x, spot.y);
-    expect(gripShip(s, spot.x + 0.2, spot.y)).toBe(0);
+    expect(gripShip(s, () => ({ x: spot.x + 0.2, y: spot.y }))).toBe(0);
     const empty = fieldToWorld('S', 30, FRONT + 4);
-    expect(gripShip(s, empty.x, empty.y)).toBeNull();
+    expect(gripShip(s, () => ({ x: empty.x, y: empty.y }))).toBeNull();
   });
   it('in the siege a tap on my ship chooses it, a tap on a building sends it there', () => {
     const s = siege();
@@ -98,37 +100,68 @@ describe('v2 battle touch', () => {
     expect(tapBattle(s, cc.x + 0.5, cc.y + 0.5)).toEqual({ did: 'ORDER' });
     expect(s.commands.at(-1)).toMatchObject({ ships: [0], building: 'cc' });
   });
+  it('while the fleets fight on the field no order can be given: no ring is drawn and a ship cannot be chosen (owner 2026-12-15)', () => {
+    const s = lining();
+    const spot = fieldToWorld('S', 20, FRONT + 4);
+    tapBattle(s, spot.x, spot.y);
+    expect(tapBattle(s, spot.x, spot.y)).toEqual({ did: 'CHOSEN' });
+    expect(chosenRings(s)).toHaveLength(1);
+    commitPlan(s);
+    beginBattle(s, { seed: 2, layout, garrisons: [{ buildingId: 'fh1', ships: sampleShips('SNIPER', 1, 2) }], formation: 'STANDARD' });
+    advanceLive(s, 1000);
+    expect(s.battle!.phase).toBe('FIELD');
+    expect(chosenRings(s)).toEqual([]);
+    const at = shipsAt(s.battle!).get(0)!;
+    expect(tapBattle(s, at.x, at.y)).toEqual({ did: 'NONE', why: null });
+    // From the advance on the base, orders are back, and so is the ring of the group still chosen.
+    for (let i = 0; i < 6000 && s.battle!.phase === 'FIELD'; i++) advanceLive(s, 1000 / 30);
+    expect(chosenRings(s).length).toBeGreaterThan(0);
+  });
+  it('a ship is chosen where it is drawn, at its own flying height, not at a fixed one (owner 2026-12-15)', () => {
+    const s = siege();
+    const at = shipsAt(s.battle!).get(0)!;
+    const h = flightHeight({ idx: 0, ship: s.fleet[0]!.ship }, s.battle!.siege.units[0]);
+    expect(Math.abs(h - SHIP_H)).toBeGreaterThan(0.3); // ships do not fly at the old fixed height
+    // A slanted sight: each unit of height moves the finger's reading one tile back along x.
+    const sight = (gx: number, gy: number) => (height: number) => ({ x: gx + height, y: gy });
+    expect(tapBattle(s, at.x - h, at.y, sight(at.x - h, at.y))).toEqual({ did: 'CHOSEN' });
+    expect(s.chosen).toEqual([0]);
+    s.chosen = [];
+    // The finger on its shadow: right under the ship, its sight passes far past the hull at the hull's height.
+    tapBattle(s, at.x, at.y, sight(at.x, at.y));
+    expect(s.chosen).not.toContain(0);
+  });
   it('a ship is chosen by a finger on its hull, not on its shadow (owner 2026-12-07)', () => {
     const s = siege();
     const at = shipsAt(s.battle!).get(0)!;
     // The finger on the drawn hull: its ground reading lies SHIP_H short on both axes, its hull-height reading is the ship.
-    expect(tapBattle(s, at.x - SHIP_H, at.y - SHIP_H, at)).toEqual({ did: 'CHOSEN' });
+    expect(tapBattle(s, at.x - SHIP_H, at.y - SHIP_H, () => at)).toEqual({ did: 'CHOSEN' });
     expect(s.chosen).toEqual([0]);
     s.chosen = [];
     // The finger on its shadow: the ground reading is the ship's own ground point, its hull reading lies SHIP_H past it,
     // which is no longer the ship (a neighbour may be there, so only this ship is asked about).
-    tapBattle(s, at.x, at.y, { x: at.x + SHIP_H, y: at.y + SHIP_H });
+    tapBattle(s, at.x, at.y, () => ({ x: at.x + SHIP_H, y: at.y + SHIP_H }));
     expect(s.chosen).not.toContain(0);
   });
   it('buildings are still tapped on the ground, whatever the hull reading is', () => {
     const s = siege();
     const at = shipsAt(s.battle!).get(0)!;
-    tapBattle(s, at.x - SHIP_H, at.y - SHIP_H, at);
+    tapBattle(s, at.x - SHIP_H, at.y - SHIP_H, () => at);
     const cc = s.layout.find((i) => i.id === 'cc')!;
     const gx = cc.x + 0.5, gy = cc.y + 0.5;
-    expect(tapBattle(s, gx, gy, { x: gx + SHIP_H, y: gy + SHIP_H })).toEqual({ did: 'ORDER' });
+    expect(tapBattle(s, gx, gy, () => ({ x: gx + SHIP_H, y: gy + SHIP_H }))).toEqual({ did: 'ORDER' });
   });
   it('lining up, a placed ship is gripped by its hull and not by its shadow', () => {
     const s = lining();
     const spot = fieldToWorld('S', 20, FRONT + 4);
     tapBattle(s, spot.x, spot.y);
-    expect(gripShip(s, spot.x, spot.y)).toBe(0);
-    expect(gripShip(s, spot.x + SHIP_H, spot.y + SHIP_H)).toBeNull();
+    expect(gripShip(s, () => ({ x: spot.x, y: spot.y }))).toBe(0);
+    expect(gripShip(s, () => ({ x: spot.x + SHIP_H, y: spot.y + SHIP_H }))).toBeNull();
     chooseType(s, 'SNIPER');
     // A held finger on the hull does not stream another ship; a finger on the shadow's ground still can.
     const f = fieldToWorld('S', 30, FRONT + 4);
-    expect(canStream(s, f.x, f.y, { x: f.x + SHIP_H, y: f.y + SHIP_H })).toBe(true);
-    expect(canStream(s, spot.x - SHIP_H, spot.y - SHIP_H, spot)).toBe(false);
+    expect(canStream(s, f.x, f.y, () => ({ x: f.x + SHIP_H, y: f.y + SHIP_H }))).toBe(true);
+    expect(canStream(s, spot.x - SHIP_H, spot.y - SHIP_H, () => spot)).toBe(false);
   });
   it('while the fleet advances on the base, it is drawn on its way and a tap on a building already sends it there', () => {
     const s = scouted();
