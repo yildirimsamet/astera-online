@@ -133,6 +133,9 @@ güncellenir, `battleView` testleri regresyon olarak koşar.
   - Denge (owner 2026-12-15): Şarapnel `%16/20/24` → `%12/15/18` (Lv 3 Kalkan Sürü'yü yeniyordu). Tek tip Sürü KM 2'de
     %83 → Bulwark `19×2 @2.6` → `17×3 @3.2`; KM 2: IW_SWM 75, M_SWM 67; KM 3: M_SWM 57. RPS 4 kenar sağlam.
     Yeni kapı: hiçbir tek tip filo KM 2/3'te %70'i geçemez (`siege2d-early-balance`).
+- 2026-12-15 A3 bitti: `goalOf` iki katman — grup ilerleyişi, sonra `ROLE_GOAL[move]` (yaklaş / geri çekil / kanattan
+  dolaş / destek / eskort). Altın hash'ler aynı: davranış değişmedi. Süre aynı (200 barınmalık savaş tek işçide ~130 ms).
+  A4 (duvar/ayrışma) gereksiz: kapı 0 ihlal. A5 denge ölçümü A2'de yapıldı. Sıradaki: owner playtest (A6).
 
 ## 9. Review özeti
 

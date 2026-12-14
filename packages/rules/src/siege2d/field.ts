@@ -922,9 +922,15 @@ const advancing = (state: FieldState, u: FieldShip): FieldGroup | undefined => {
   return g && !g.engaged ? g : undefined;
 };
 
-function goalOf(state: FieldState, u: FieldShip, index: TickIndex): { x: number; sy: number; hold: boolean } {
+interface Goal { x: number; sy: number; hold: boolean }
+interface GoalCtx { state: FieldState; u: FieldShip; index: TickIndex; mark: FieldShip | undefined; here: Goal }
+
+/**
+ * Where a ship wants to be this tick. Two layers: while its group advances (it has not yet met the foe) the front,
+ * the escorts and the guns move with it; after that each kind of ship follows its own goal in `ROLE_GOAL`.
+ */
+function goalOf(state: FieldState, u: FieldShip, index: TickIndex): Goal {
   const here = { x: u.x, sy: u.sy, hold: true };
-  const back = u.team === 'ATTACK' ? 1 : -1;
   const mark = u.target >= 0 ? state.ships[u.target] : undefined;
   const pressed = u.move === 'KITE' && mark?.alive === true && gapOf(u, mark) < u.near;
   const group = advancing(state, u);
@@ -933,57 +939,73 @@ function goalOf(state: FieldState, u: FieldShip, index: TickIndex): { x: number;
     if (group.dx === 0 && group.dy === 0) return here;
     return { x: u.x + group.dx * STRIDE, sy: u.sy + group.dy * STRIDE, hold: false };
   }
-  if (u.move === 'SUPPORT') {
+  return ROLE_GOAL[u.move]({ state, u, index, mark, here });
+}
+
+/** Each kind of ship's own goal once it fights: a new kind of ship is one new entry here. */
+const ROLE_GOAL: Readonly<Record<Move, (c: GoalCtx) => Goal>> = {
+  CHARGE: (c) => approach(c),
+  KITE: (c) => backOff(c) ?? approach(c),
+  FLANK: (c) => swingRound(c) ?? approach(c),
+  SUPPORT: ({ state, u, index, here }) => {
     const w = ward(state, u, index.alive[u.team]);
     if (!w) return here;
     u.target = w.idx;
     if (gapOf(u, w) <= u.range * 0.85) return here;
+    const back = u.team === 'ATTACK' ? 1 : -1;
     return { x: w.x, sy: w.sy + back * (w.radius + u.radius + 1.2), hold: false };
-  }
-  if (u.move === 'ESCORT') {
+  },
+  ESCORT: ({ u, index, mark, here }) => {
     const w = pickBest(
       index.alive[u.team].filter((o) => o !== u && o.ship !== 'GUARDIAN' && o.heal === 0),
       (a, b) => isNearer(u, a, b),
     );
-    const t = u.target >= 0 ? state.ships[u.target] : undefined;
-    if (!w) return t?.alive ? { x: t.x, sy: t.sy, hold: gapOf(u, t) <= u.range } : here;
-    const threat = t?.alive ? t : w;
+    if (!w) return mark?.alive ? { x: mark.x, sy: mark.sy, hold: gapOf(u, mark) <= u.range } : here;
+    const threat = mark?.alive ? mark : w;
     const d = span(threat.x - w.x, threat.sy - w.sy);
     const lead = Math.min(1.6, d * 0.5);
     return d > 1e-6 ? { x: w.x + ((threat.x - w.x) / d) * lead, sy: w.sy + ((threat.sy - w.sy) / d) * lead, hold: false } : here;
-  }
-  const t = u.target >= 0 ? state.ships[u.target] : undefined;
-  if (!t?.alive) return here;
-  const gap = gapOf(u, t);
-  if (u.move === 'FLANK' && u.leg === 0) {
-    const lane = flankLane(index.alive[foeTeamOf(u.team)], u, t);
-    if (lane === null || Math.abs(u.sy - t.sy) < 2.5 || gap < 3) u.leg = 1;
-    else return { x: lane, sy: t.sy, hold: false };
-  }
-  if (u.move === 'KITE' && gap < u.near && state.tick < MEYDAN.chargeSeconds * MEYDAN.tickRate) {
-    const d = Math.max(1e-6, span(u.x - t.x, u.sy - t.sy));
-    const away = { x: u.x + ((u.x - t.x) / d) * 2.2, sy: u.sy + ((u.sy - t.sy) / d) * 2.2, hold: false };
-    // Backing off stops short of the far ends: pinned to a wall a gun has nowhere left to go; it stands and fires.
-    const room = MID_Y - u.radius - KITE_WALL;
-    if (Math.abs(away.sy) <= room) return away;
-    return Math.abs(u.sy) < room ? { x: away.x, sy: Math.sign(away.sy) * room, hold: false } : here;
-  }
-  if (gap <= u.range * 0.92) return here;
-  if (bodiesOf(u.ship) > 1 && RANK[t.ship] >= 1 && Math.abs(u.sy - t.sy) > 4) {
+  },
+};
+
+/** Close to firing range of the mark; a ship of many bodies comes at a heavy mark from its side. */
+function approach({ u, mark, here }: GoalCtx): Goal {
+  if (!mark?.alive || gapOf(u, mark) <= u.range * 0.92) return here;
+  if (bodiesOf(u.ship) > 1 && RANK[mark.ship] >= 1 && Math.abs(u.sy - mark.sy) > 4) {
     const side = u.x < MID ? -1 : 1;
-    return { x: Math.min(MEYDAN.width - 2, Math.max(2, t.x + side * 4.5)), sy: t.sy, hold: false };
+    return { x: Math.min(MEYDAN.width - 2, Math.max(2, mark.x + side * 4.5)), sy: mark.sy, hold: false };
   }
-  return { x: t.x, sy: t.sy, hold: false };
+  return { x: mark.x, sy: mark.sy, hold: false };
 }
 
+/** How far short of a far end a gun stops backing off. */
+const KITE_WALL = 3;
+
+/** A gun pressed inside its near band backs off in the charge's first seconds (null: it does not). */
+function backOff({ state, u, mark, here }: GoalCtx): Goal | null {
+  if (!mark?.alive || gapOf(u, mark) >= u.near || state.tick >= MEYDAN.chargeSeconds * MEYDAN.tickRate) return null;
+  const d = Math.max(1e-6, span(u.x - mark.x, u.sy - mark.sy));
+  const away = { x: u.x + ((u.x - mark.x) / d) * 2.2, sy: u.sy + ((u.sy - mark.sy) / d) * 2.2, hold: false };
+  // Backing off stops short of the far ends: pinned to a wall a gun has nowhere left to go; it stands and fires.
+  const room = MID_Y - u.radius - KITE_WALL;
+  if (Math.abs(away.sy) <= room) return away;
+  return Math.abs(u.sy) < room ? { x: away.x, sy: Math.sign(away.sy) * room, hold: false } : here;
+}
+
+/** A flanker's first leg: round the open end of the foe line level with its mark (null: it goes straight in). */
+function swingRound({ index, u, mark }: GoalCtx): Goal | null {
+  if (!mark?.alive || u.leg !== 0) return null;
+  const lane = flankLane(index.alive[foeTeamOf(u.team)], u, mark);
+  if (lane === null || Math.abs(u.sy - mark.sy) < 2.5 || gapOf(u, mark) < 3) { u.leg = 1; return null; }
+  return { x: lane, sy: mark.sy, hold: false };
+}
+
+const FLANK_CLEAR = 4;
 /**
  * Where a flanker swings round the foe's line: past an open end of it, `FLANK_CLEAR` tiles clear of its outermost
  * ship — the end nearer its mark when both are open. A line standing against one wall is rounded on its open side; a
  * line wall to wall has no end to round (null): the flanker goes straight at its mark, through the gaps.
  */
-/** How far short of a far end a gun stops backing off. */
-const KITE_WALL = 3;
-const FLANK_CLEAR = 4;
 function flankLane(foes: readonly FieldShip[], u: FieldShip, mark: FieldShip): number | null {
   const line = foes.filter((o) => o.move !== 'FLANK');
   if (line.length === 0) return null;
@@ -1001,7 +1023,7 @@ function flankLane(foes: readonly FieldShip[], u: FieldShip, mark: FieldShip): n
 const ARRIVE = 1.2;
 const GRIP = 5;
 
-function steer(state: FieldState, u: FieldShip, goal: { x: number; sy: number; hold: boolean }): void {
+function steer(state: FieldState, u: FieldShip, goal: Goal): void {
   let speed = u.speed;
   const group = u.move === 'SUPPORT' ? undefined : advancing(state, u);
   if (group) speed = Math.min(speed, group.speed);
@@ -1163,7 +1185,7 @@ export function stepField(state: FieldState): void {
   advance(state, index);
 
   const swarmLoad = { ATTACK: new Map<number, number>(), DEFENSE: new Map<number, number>() };
-  const goals: ({ x: number; sy: number; hold: boolean } | null)[] = state.ships.map((u) => {
+  const goals: (Goal | null)[] = state.ships.map((u) => {
     if (!u.alive) return null;
     if (u.cooldown > 0) u.cooldown--;
     if (u.jammed > 0) u.jammed--;
