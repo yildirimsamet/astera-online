@@ -667,6 +667,12 @@ export interface IsotopeGenerationParameters {
   isotopeBonusCadence: number;
   isotopeShareMin: number;
   isotopeShareMax: number;
+  /**
+   * A dynamic rock's index grows 100 000 an hour, a multiple of the cadence and its bonus cycle, so the lane alone never
+   * moves between hours. Set (base galaxies, review 2026-12-14), the hour turns it, so one rock in five is rich every
+   * season rather than all of them in some and none in others. Absent on the live galaxy's frozen generation.
+   */
+  rotateByHour?: true;
 }
 
 export function isotopeProfile(

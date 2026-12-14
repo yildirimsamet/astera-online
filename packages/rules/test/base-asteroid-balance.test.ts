@@ -12,7 +12,9 @@ import {
   baseProspectorHold,
   claimOre,
   currentAsteroidGeneration,
+  generateAsteroidHour,
   isotopeProfile,
+  MULTI_WORLD,
   prospectorHold,
 } from '../src/index.js';
 import { COC_BUILDINGS, collectorPerHour, limitAt, topLevelAt } from '../src/base2d/index.js';
@@ -116,5 +118,42 @@ describe('v2 asteroid economy, KM bands, fair spawning, and prospector scaling',
     // v2: hold comes straight from Mining Dock level even when Derrick is installed for speed.
     expect(prospectorHold(['DERRICK'], {}, 3)).toBe(12_000);
     expect(prospectorHold([], {}, 1)).toBe(700);
+  });
+});
+
+/**
+ * Review 2026-12-14: a dynamic rock's index grows 100 000 an hour, a multiple of the cadence (5) and of its bonus cycle (50),
+ * so its isotope lane never moved from hour to hour: in a small base galaxy (two rocks an hour) 54 % of seasons saw no
+ * deuterium-rich rock in 48 hours and the rest saw one every hour. The base generation turns the lane each hour.
+ */
+describe('isotope-rich rocks in a small base galaxy', () => {
+  const generation = currentAsteroidGeneration(BASE_RULESET_VERSION);
+  const richPerHour = (seed: number, hours: number, perHour: number): number[] => Array.from({ length: hours }, (_, hour) =>
+    generateAsteroidHour({
+      hourOrdinal: hour,
+      lanes: [{ fromMinute: hour * 60, untilMinute: hour * 60 + 60, count: perHour, frontCount: 0 }],
+      levelWeights: [0, 1, 0, 0, 0, 0],
+      generation,
+      rng: (() => { let x = seed * 9301 + hour; return () => { x = (x * 16807) % 2147483647; return x / 2147483647; }; })(),
+      isotopeSeed: seed * 7919,
+    }).filter((rock) => rock.isotopeRich).length);
+
+  it('the base generation stores that its lane turns each hour; the live galaxy keeps its own', () => {
+    expect(generation.isotope.rotateByHour).toBe(true);
+    expect(currentAsteroidGeneration(MULTI_WORLD.rulesetVersion).isotope.rotateByHour).toBeUndefined();
+  });
+
+  it('every season gets about one rich rock in five, never a drought longer than the cadence allows', () => {
+    for (let seed = 1; seed <= 300; seed++) {
+      for (const perHour of [1, 2]) {
+        const rich = richPerHour(seed, 50, perHour);
+        const total = rich.reduce((a, b) => a + b, 0);
+        expect(total, `seed ${String(seed)}, ${String(perHour)}/h`).toBeGreaterThanOrEqual(Math.floor((50 * perHour) / BASE_ASTEROID_ISOTOPE.isotopeCadence));
+        expect(total, `seed ${String(seed)}, ${String(perHour)}/h`).toBeLessThanOrEqual(Math.ceil((50 * perHour) / BASE_ASTEROID_ISOTOPE.isotopeCadence) + 2);
+        let dry = 0; let longest = 0;
+        for (const n of rich) { dry = n > 0 ? 0 : dry + 1; longest = Math.max(longest, dry); }
+        expect(longest, `seed ${String(seed)}, ${String(perHour)}/h`).toBeLessThan(BASE_ASTEROID_ISOTOPE.isotopeCadence);
+      }
+    }
   });
 });

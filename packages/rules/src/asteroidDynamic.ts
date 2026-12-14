@@ -197,7 +197,8 @@ export function generateAsteroidHour(input: GenerateAsteroidHourInput): Asteroid
         + rng() * (generation.lifeHoursMax - generation.lifeHoursMin)) * 60;
       const crystalShare = generation.crystalShareMin
         + rng() * (generation.crystalShareMax - generation.crystalShareMin);
-      const isotope = isotopeProfile(input.isotopeSeed, index, appearsAt, generation.isotope);
+      const isotopeIndex = generation.isotope.rotateByHour === true ? index + input.hourOrdinal : index;
+      const isotope = isotopeProfile(input.isotopeSeed, isotopeIndex, appearsAt, generation.isotope);
       rocks.push({
         index,
         level,

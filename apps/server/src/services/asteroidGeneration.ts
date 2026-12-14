@@ -19,6 +19,7 @@ export const asteroidGenerationSchema = z.object({
     isotopeCadence: z.number().int().positive(),
     isotopeBonusCadence: z.number().int().positive(),
     isotopeShareMin: share, isotopeShareMax: share,
+    rotateByHour: z.literal(true).optional(),
   }).strict(),
 }).strict().refine((value) => value.orbitMax >= value.orbitMin
   && value.speedMax >= value.speedMin && value.lifeHoursMax >= value.lifeHoursMin

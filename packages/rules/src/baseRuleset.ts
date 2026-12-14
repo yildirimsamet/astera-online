@@ -70,6 +70,7 @@ export const BASE_ASTEROID_ISOTOPE = {
   isotopeBonusCadence: 10,
   isotopeShareMin: 0.004,
   isotopeShareMax: 0.008,
+  rotateByHour: true,
 } as const;
 
 /**

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { currentAsteroidGeneration, LEGACY_ASTEROID_GENERATION } from '@astera/rules';
+import { BASE_RULESET_VERSION, currentAsteroidGeneration, LEGACY_ASTEROID_GENERATION, MULTI_WORLD } from '@astera/rules';
 import { parseAsteroidGeneration } from '../src/services/asteroidGeneration.js';
 import { asteroidId, privateAsteroidHour } from '../src/services/asteroidField.js';
 
@@ -14,6 +14,16 @@ describe('persisted asteroid generation', () => {
     { lifeHoursMin: 6, lifeHoursMax: 1 },
   ])('rejects corrupt or unsupported persisted settings: %j', (change) => {
     expect(() => parseAsteroidGeneration({ ...currentAsteroidGeneration(), ...change })).toThrow();
+  });
+
+  /** A base hour stores that its isotope lane turns each hour (review 2026-12-14); it must read back, not fail the hour. */
+  it('reads back what a base hour and a live hour store, and still refuses an unknown field', () => {
+    const base = currentAsteroidGeneration(BASE_RULESET_VERSION);
+    expect(parseAsteroidGeneration(JSON.parse(JSON.stringify(base)))).toEqual(base);
+    const live = currentAsteroidGeneration(MULTI_WORLD.rulesetVersion);
+    expect(parseAsteroidGeneration(JSON.parse(JSON.stringify(live)))).toEqual(live);
+    expect(() => parseAsteroidGeneration({ ...base, isotope: { ...base.isotope, rotateByHour: false } })).toThrow();
+    expect(() => parseAsteroidGeneration({ ...base, isotope: { ...base.isotope, surprise: 1 } })).toThrow();
   });
 
   it('includes the full generation snapshot in the cached hour while preserving public IDs', () => {

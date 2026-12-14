@@ -137,7 +137,8 @@ describe('v2 mining', () => {
     await t.setHome(rookie, { doc: withDock(1, 1) });
     await t.setHome(me, { doc: withDock(5, 3), resources: { ALLOY: 0, CRYSTAL: 0, DEUTERIUM: 0 } });
 
-    // Advance until both a Band 1 rock and a Band 3 rock (including an isotope-rich rock) have spawned.
+    // Advance until a Band 1 rock and a Band 3 rock (one of them isotope-rich) are in the sky TOGETHER: the checks below
+    // read the field at this moment, so a Band 1 rock seen hours earlier and gone since proves nothing.
     let lv1Id: string | null = null;
     let lv3Id: string | null = null;
     let lv3IsoId: string | null = null;
@@ -145,6 +146,7 @@ describe('v2 mining', () => {
       await t.tick();
       const snapshot = await loadMiningSnapshot(t.db, seasonId, t.clock.now());
       const at = minutesSince(snapshot.startsAt, t.clock.now());
+      lv1Id = lv3Id = lv3IsoId = null;
       for (const a of snapshot.asteroids) {
         if (!asteroidActive(a, at) || a.expiresAt - at <= 45) continue;
         if (a.level === 1 && !lv1Id) lv1Id = asteroidId(snapshot.asteroidKey, a.index);
