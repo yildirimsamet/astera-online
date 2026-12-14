@@ -187,11 +187,13 @@ export const base2 = {
   },
   ships: {
     SWARM: "Sürü",
+    BULWARK: "Zırhlı",
     SNIPER: "Nişancı",
     SHIELD: "Kalkan",
     BOMBER: "Bombacı",
     HUNTER: "Avcı",
     REPAIR: "Tamirci",
+    SHREDDER: "Aşındırıcı",
     GUARDIAN: "Muhafız",
     ASSASSIN: "Suikastçı",
     LANCER: "Mızrakçı",
@@ -201,11 +203,13 @@ export const base2 = {
   shipInfo: {
     role: {
       SWARM: "Ucuz ve kalabalık. Önde gidip ateşi üstüne çeker, en yakın binaya saldırır.",
+      BULWARK: "Düz zırhı küçük atışları sektirir, yakın menzilde iki hedefe birden vurur.",
       SNIPER: "Uzaktan vurur, dayanıksızdır. Önünde dayanıklı gemi ister.",
       SHIELD: "Çok dayanıklı. Kulelerin ateşini üstüne çekip arkadaki gemileri korur.",
       BOMBER: "Alan hasarı verir, yan yana binaları ve bariyeri hızla yıkar.",
       HUNTER: "Hızlı önleyici. Önce düşman gemilerini avlar, hafif gemileri parçalar.",
       REPAIR: "Savaşmaz. Yakındaki gemileri savaş boyunca onarır.",
+      SHREDDER: "Orta menzilden düşman zırhını eritir; zırhlı gemileri Sürü ateşine açar.",
       GUARDIAN: "Ağır refakatçi. Dost gemileri izler, yakındakilerin aldığı hasarı azaltır.",
       ASSASSIN: "Bariyerin üstünden geçer, doğrudan kulelere dalar.",
       LANCER: "Uzun menzilli delici. Ağır gemileri ve savunma kulelerini yarar.",

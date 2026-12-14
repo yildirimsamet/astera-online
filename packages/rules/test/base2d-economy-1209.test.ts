@@ -48,21 +48,21 @@ const stock = (s: BaseState): number => stockOf(s.buildings.find((b) => b.id ===
 
 describe('ship training time and deuterium (owner 2026-12-09)', () => {
   it('every ship trains in half as long again as before, in whole seconds', () => {
-    expect(SHIP_TYPES.map((t) => SHIPS[t].trainSeconds)).toEqual([30, 23, 53, 45, 45, 135, 68, 53, 68, 75, 75]);
+    expect(SHIP_TYPES.map((t) => SHIPS[t].trainSeconds)).toEqual([30, 42, 33, 48, 53, 54, 45, 45, 68, 53, 68, 75, 75]);
   });
 
   it('the crystal ships that open from KM 4 ask half their size in deuterium; the rest ask none', () => {
-    expect(SHIP_TYPES.map((t) => SHIPS[t].trainDeuterium)).toEqual([0, 0, 0, 2, 2, 7, 3, 0, 0, 0, 0]);
+    expect(SHIP_TYPES.map((t) => SHIPS[t].trainDeuterium)).toEqual([0, 0, 0, 0, 0, 0, 2, 2, 3, 0, 0, 0, 0]);
     for (const t of SHIP_TYPES) if (SHIPS[t].unlockKm < 4 || SHIPS[t].trainResource === 'DEUTERIUM') expect(SHIPS[t].trainDeuterium, t).toBe(0);
   });
 
   it('training pays crystal and deuterium up front and refuses without the deuterium', () => {
-    const r = ok(trainShips(army(), 'REPAIR', 2, T0));
-    expect(r.doc.econ.resources.CRYSTAL).toBe(1e6 - 2 * SHIPS.REPAIR.trainCost[0]!);
-    expect(r.doc.econ.resources.DEUTERIUM).toBe(1000 - 14);
-    expect(r.doc.training[0]).toMatchObject({ paid: SHIPS.REPAIR.trainCost[0], paidDeuterium: 7 });
+    const r = ok(trainShips(army(), 'GUARDIAN', 2, T0));
+    expect(r.doc.econ.resources.CRYSTAL).toBe(1e6 - 2 * SHIPS.GUARDIAN.trainCost[0]!);
+    expect(r.doc.econ.resources.DEUTERIUM).toBe(1000 - 6);
+    expect(r.doc.training[0]).toMatchObject({ paid: SHIPS.GUARDIAN.trainCost[0], paidDeuterium: 3 });
     const dry = army();
-    expect(trainShips({ ...dry, econ: { ...dry.econ, resources: { ...dry.econ.resources, DEUTERIUM: 13 } } }, 'REPAIR', 2, T0))
+    expect(trainShips({ ...dry, econ: { ...dry.econ, resources: { ...dry.econ.resources, DEUTERIUM: 5 } } }, 'GUARDIAN', 2, T0))
       .toEqual({ ok: false, code: 'NOT_ENOUGH' });
   });
 
@@ -74,10 +74,10 @@ describe('ship training time and deuterium (owner 2026-12-09)', () => {
   });
 
   it('cancelling gives back half the crystal and half the deuterium, rounded down', () => {
-    const r = ok(trainShips(army(), 'REPAIR', 1, T0));
+    const r = ok(trainShips(army(), 'GUARDIAN', 1, T0));
     const c = ok(cancelTraining(r.doc, 0, T0));
-    expect(c.doc.econ.resources.CRYSTAL).toBe(1e6 - SHIPS.REPAIR.trainCost[0]! + Math.floor(SHIPS.REPAIR.trainCost[0]! / 2));
-    expect(c.doc.econ.resources.DEUTERIUM).toBe(1000 - 7 + 3);
+    expect(c.doc.econ.resources.CRYSTAL).toBe(1e6 - SHIPS.GUARDIAN.trainCost[0]! + Math.floor(SHIPS.GUARDIAN.trainCost[0]! / 2));
+    expect(c.doc.econ.resources.DEUTERIUM).toBe(1000 - 3 + 1);
   });
 
   it('a queued ship from before the deuterium price cancels with crystal only', () => {

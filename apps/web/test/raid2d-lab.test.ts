@@ -11,7 +11,7 @@ import { advanceRaid, createRaidSession, dropAt, screenToTile, selectShip, trayO
 describe('raid2d lab session', () => {
   it('shows a tray of the fleet by ship, and drops the chosen one where the field allows', () => {
     const s = createRaidSession();
-    expect(trayOf(s).map((t) => [t.ship, t.left])).toEqual([['SWARM', 4], ['SNIPER', 8], ['SHIELD', 4], ['BOMBER', 3], ['REPAIR', 1], ['ASSASSIN', 3], ['VORTEX', 2], ['EMP', 2]]);
+    expect(trayOf(s).map((t) => [t.ship, t.left])).toEqual([['SWARM', 4], ['SNIPER', 8], ['SHIELD', 4], ['REPAIR', 1], ['BOMBER', 3], ['ASSASSIN', 3], ['VORTEX', 2], ['EMP', 2]]);
     expect(dropAt(s, 1, 1)).toEqual({ ok: false, code: 'NO_SHIP_CHOSEN' });
     selectShip(s, 'SHIELD');
     expect(dropAt(s, 1, 20)).toEqual({ ok: true });

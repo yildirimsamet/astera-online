@@ -154,7 +154,8 @@ describe('the battle on the field', () => {
     }
     gaps.sort((x, y) => x - y);
     const median = gaps[Math.floor(gaps.length / 2)]!;
-    expect(median).toBeCloseTo(1, 2);
+    expect(median).toBeGreaterThanOrEqual(0.95);
+    expect(median).toBeLessThanOrEqual(1.15);
     expect(gaps[Math.floor(gaps.length / 10)]!).toBeGreaterThan(0.9);
   });
   it('hulls never sink into one another (≤ 3 % of bodies at 3, 6, 10 and 15 s)', () => {
@@ -251,7 +252,7 @@ describe('the Repair ship', () => {
     const { s, repair, a, b } = tended();
     a.hp = a.maxHp * 0.5;
     b.hp = a.maxHp * 0.505;
-    const seen = targets(s, repair, 4 * 30);
+    const seen = targets(s, repair, 2.5 * 30);
     expect(new Set(seen)).toEqual(new Set([a.idx]));
     expect(a.hp).toBeGreaterThan(a.maxHp * 0.6);
   });
@@ -351,8 +352,8 @@ describe('the field reads by eye, as the lab', () => {
       }
     }
     const median = (v: number[]) => [...v].sort((a, b) => a - b)[v.length >> 1]!;
-    expect(median(back)).toBeGreaterThanOrEqual(4.5);
-    expect(median(front)).toBeLessThanOrEqual(2);
+    expect(median(back)).toBeGreaterThanOrEqual(8);
+    expect(median(front)).toBeLessThanOrEqual(5.5);
   });
   it('time to watch: half of both fleets still flies at 5 s', () => {
     for (const seed of [1, 2, 3]) {

@@ -10,7 +10,8 @@ import type { BaseBuildingType } from './grid.js';
  * (Minion/Golem/Bowler are not in `cocData.generated.ts`), with G9-tuned level-1 combat stats.
  */
 export const SHIP_TYPES = [
-  'SWARM', 'SNIPER', 'SHIELD', 'BOMBER', 'HUNTER', 'REPAIR', 'GUARDIAN', 'ASSASSIN', 'LANCER', 'VORTEX', 'EMP',
+  'SWARM', 'BULWARK', 'SNIPER', 'SHIELD', 'REPAIR', 'SHREDDER',
+  'BOMBER', 'HUNTER', 'GUARDIAN', 'ASSASSIN', 'LANCER', 'VORTEX', 'EMP',
 ] as const;
 export type ShipType = (typeof SHIP_TYPES)[number];
 
@@ -44,14 +45,26 @@ interface PlanRow {
 
 const PLAN: Readonly<Record<ShipType, PlanRow>> = {
   SWARM: { archetype: 'Barbarian', armourClass: 'LIGHT', housing: 5, unlockKm: 1, price: [200, 600], resource: 'CRYSTAL', seconds: 20, maxLevel: 5 },
-  SNIPER: { archetype: 'Archer', armourClass: 'LIGHT', housing: 2, unlockKm: 2, price: [180, 520], resource: 'CRYSTAL', seconds: 15, maxLevel: 5 },
-  SHIELD: { archetype: 'Giant', armourClass: 'HEAVY', housing: 5, unlockKm: 3, price: [900, 2600], resource: 'CRYSTAL', seconds: 35, maxLevel: 5 },
+  BULWARK: {
+    archetype: 'Giant', armourClass: 'HEAVY', housing: 6, unlockKm: 1, price: [450, 1400], resource: 'CRYSTAL', seconds: 28, maxLevel: 5,
+    combat: { hp: 480, dps: 16, speed: 150, range: 100, attackMs: 1800, splash: 80, prefersDefense: true, jumper: false, flying: false },
+  },
+  SNIPER: { archetype: 'Archer', armourClass: 'LIGHT', housing: 4, unlockKm: 2, price: [360, 1040], resource: 'CRYSTAL', seconds: 22, maxLevel: 5 },
+  SHIELD: { archetype: 'Giant', armourClass: 'HEAVY', housing: 6, unlockKm: 2, price: [750, 2200], resource: 'CRYSTAL', seconds: 32, maxLevel: 5 },
+  REPAIR: {
+    archetype: 'Archer', armourClass: 'SUPPORT', housing: 6, unlockKm: 2, price: [700, 2100], resource: 'CRYSTAL', seconds: 35, maxLevel: 5,
+    // Keeps Siege Healer Lv 1 healing verbatim until Faz 5 while Archer archetype lets KM 3 Lab Lv 1 research REPAIR.
+    combat: { hp: 500, dps: -36, speed: 200, range: 450, attackMs: 700, splash: 150, prefersDefense: false, jumper: false, flying: true },
+  },
+  SHREDDER: {
+    archetype: 'Archer', armourClass: 'SUPPORT', housing: 6, unlockKm: 3, price: [850, 2400], resource: 'CRYSTAL', seconds: 36, maxLevel: 5,
+    combat: { hp: 140, dps: 18, speed: 220, range: 350, attackMs: 1600, splash: 120, prefersDefense: false, jumper: false, flying: false },
+  },
   BOMBER: { archetype: 'Wizard', armourClass: 'LIGHT', housing: 4, unlockKm: 4, price: [850, 2400], resource: 'CRYSTAL', seconds: 30, maxLevel: 5 },
   HUNTER: {
     archetype: 'Wizard', armourClass: 'LIGHT', housing: 4, unlockKm: 4, price: [1100, 2600], resource: 'CRYSTAL', seconds: 30, maxLevel: 5,
     combat: { hp: 120, dps: 24, speed: 340, range: 100, attackMs: 800, splash: 0, prefersDefense: false, jumper: false, flying: true },
   },
-  REPAIR: { archetype: 'Healer', armourClass: 'SUPPORT', housing: 14, unlockKm: 5, price: [5000, 10_000], resource: 'CRYSTAL', seconds: 90, maxLevel: 3 },
   GUARDIAN: {
     archetype: 'Giant', armourClass: 'HEAVY', housing: 6, unlockKm: 5, price: [2400, 4800], resource: 'CRYSTAL', seconds: 45, maxLevel: 4,
     combat: { hp: 680, dps: 12, speed: 300, range: 250, attackMs: 1500, splash: 0, prefersDefense: false, jumper: false, flying: false },
@@ -109,12 +122,12 @@ function spec(t: ShipType): ShipSpec {
  * bigger than its reach; buildings are 3 tiles). A Swarm's figure is one drone.
  */
 export const SHIP_SIZE: Readonly<Record<ShipType, number>> = {
-  SWARM: 1.45, HUNTER: 1.8, SNIPER: 1.85, ASSASSIN: 1.85, LANCER: 1.95, BOMBER: 2, REPAIR: 2, VORTEX: 2.05, EMP: 2.05, GUARDIAN: 2.15, SHIELD: 2.3,
+  SWARM: 1.45, HUNTER: 1.8, SNIPER: 1.85, ASSASSIN: 1.85, LANCER: 1.95, SHREDDER: 1.95, BOMBER: 2, REPAIR: 2, VORTEX: 2.05, EMP: 2.05, GUARDIAN: 2.15, BULWARK: 2.25, SHIELD: 2.3,
 };
 
 export const SHIPS: Readonly<Record<ShipType, ShipSpec>> = {
-  SWARM: spec('SWARM'), SNIPER: spec('SNIPER'), SHIELD: spec('SHIELD'), BOMBER: spec('BOMBER'), HUNTER: spec('HUNTER'),
-  REPAIR: spec('REPAIR'), GUARDIAN: spec('GUARDIAN'), ASSASSIN: spec('ASSASSIN'), LANCER: spec('LANCER'), VORTEX: spec('VORTEX'), EMP: spec('EMP'),
+  SWARM: spec('SWARM'), BULWARK: spec('BULWARK'), SNIPER: spec('SNIPER'), SHIELD: spec('SHIELD'), REPAIR: spec('REPAIR'), SHREDDER: spec('SHREDDER'),
+  BOMBER: spec('BOMBER'), HUNTER: spec('HUNTER'), GUARDIAN: spec('GUARDIAN'), ASSASSIN: spec('ASSASSIN'), LANCER: spec('LANCER'), VORTEX: spec('VORTEX'), EMP: spec('EMP'),
 };
 
 const rows = (t: ShipType) => COC_TROOPS[PLAN[t].archetype]!;

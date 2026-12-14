@@ -2,7 +2,8 @@ import { ALL_HULLS, FLEET_V2_HULLS , MOBILE_HULLS } from '@astera/rules';
 import { describe, expect, it } from 'vitest';
 import { hullId } from '../src/api/schemas.js';
 
-const retired = ['WASP', 'LANCE', 'BULWARK', 'HAULER', 'RUNNER', 'BREACHER'] as const;
+// BULWARK was re-introduced as a v2 Base-season hull (`family: 'BASE'`); the rest remain retired.
+const retired = ['WASP', 'LANCE', 'HAULER', 'RUNNER', 'BREACHER'] as const;
 
 describe('Fleet V2 client boundary', () => {
   it('parses every current rules hull at the API edge', () => {

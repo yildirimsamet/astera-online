@@ -303,6 +303,20 @@ export const vocabulary = {
       pitch: "Muchos golpes pequeños abruman a una nave sola. El daño de área alcanza a varios drones a la vez.",
       detail: "Un Enjambre ocupa cinco espacios del Hangar, uno por dron. Cada dron cae rápido; los Bombarderos y las torretas Espina los reducen. Los drones perdidos cuentan como daño al grupo.",
     },
+    BULWARK: {
+      name: "Baluarte",
+      tag: "Muro blindado cercano",
+      role: "Un casco pesado de corto alcance cuyo blindaje fijo frena impactos pequeños y barre dos objetivos.",
+      pitch: "Detiene cargas de Enjambres. Vulnerable a disparos pesados de Francotirador y Corrosores.",
+      detail: "En lugar de barrera, el Baluarte lleva blindaje plano que resta una cantidad fija a cada impacto. El fuego rápido rebota, pero los disparos pesados lo perforan.",
+    },
+    SHREDDER: {
+      name: "Corrosor",
+      tag: "Apoyo corrosivo de blindaje",
+      role: "Dispara un pulso corrosivo de alcance medio que reduce temporalmente el blindaje enemigo en área.",
+      pitch: "Abre líneas blindadas al fuego del Enjambre. Frágil por sí solo y con daño directo modesto.",
+      detail: "El Corrosor no rompe líneas solo, pero al disolver el blindaje del Baluarte vuelve letal al Enjambre. Mantenlo protegido en la franja media.",
+    },
     BOMBER: {
       name: "Bombardero",
       tag: "Daño de área a distancia",

@@ -72,8 +72,8 @@ export function oldMixFleet(budget = 100): NamedFleet {
 }
 
 const LINE_RANK: Readonly<Record<ShipType, number>> = {
-  SHIELD: 0, VORTEX: 0, EMP: 0, SWARM: 0, ASSASSIN: 0, GUARDIAN: 0,
-  HUNTER: 1,
+  SHIELD: 0, BULWARK: 0, VORTEX: 0, EMP: 0, SWARM: 0, ASSASSIN: 0, GUARDIAN: 0,
+  HUNTER: 1, SHREDDER: 1,
   BOMBER: 2, SNIPER: 2, LANCER: 2, REPAIR: 3,
 };
 

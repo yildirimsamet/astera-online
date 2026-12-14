@@ -15,7 +15,8 @@ import { assertHullProductionAccess, hullProductionAccessible } from '../src/ser
 import { launchAttack } from '../src/services/mission.js';
 import { settlementFleet } from '../src/services/movement.js';
 
-const retired = ['WASP', 'LANCE', 'BULWARK', 'HAULER', 'RUNNER', 'BREACHER'] as const;
+// BULWARK came back as the v2 Early Game armored tank (Faz 2, 2026-12-14).
+const retired = ['WASP', 'LANCE', 'HAULER', 'RUNNER', 'BREACHER'] as const;
 
 describe('Fleet V2 server boundary', () => {
   it('accepts every current hull and rejects every retired ordinary hull', () => {

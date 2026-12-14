@@ -379,6 +379,20 @@ export const vocabulary = {
       pitch: "Beaucoup de petits coups submergent un vaisseau isolé. Les dégâts de zone touchent plusieurs drones à la fois.",
       detail: "Un Essaim occupe cinq places de Hangar, une par drone. Chaque drone tombe vite ; les Bombardiers et les tourelles Épine les éclaircissent. Les drones perdus comptent comme des dégâts à la meute.",
     },
+    BULWARK: {
+      name: "Rempart",
+      tag: "Mur blindé rapproché",
+      role: "Une coque lourde à courte portée dont le blindage fixe amortit les petits tirs et balaye deux cibles.",
+      pitch: "Écrase les charges d’Essaims. Vulnérable aux tirs lourds des Tireurs et aux Corrosifs.",
+      detail: "Sans barrière frontale, le Rempart porte un blindage fixe qui retire une valeur constante à chaque coup. Les tirs rapides ricochent, mais les tirs lourds le percent.",
+    },
+    SHREDDER: {
+      name: "Corrosif",
+      tag: "Soutien anti-blindage",
+      role: "Tire une impulsion corrosive à moyenne portée qui dissout temporairement le blindage ennemi en zone.",
+      pitch: "Ouvre les lignes blindées au feu des Essaims. Fragile seul et de dégâts directs modestes.",
+      detail: "Le Corrosif ne perce pas seul, mais en fondant le blindage du Rempart il rend l’Essaim dévastateur. Garde-le protégé à moyenne portée.",
+    },
     BOMBER: {
       name: "Bombardier",
       tag: "Dégâts de zone à distance",

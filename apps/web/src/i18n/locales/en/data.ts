@@ -303,6 +303,20 @@ export const vocabulary = {
       pitch: "Many small hits overwhelm a lone ship. Area damage hits several drones at once.",
       detail: "A Swarm takes five Hangar berths, one for each drone. Each drone falls quickly, and Bombers and Thorn turrets thin them out. Lost drones count as damage to the pack.",
     },
+    BULWARK: {
+      name: 'Bulwark',
+      tag: 'Armored close-range wall',
+      role: "A heavy close-range hull whose flat armor blunts rapid small hits and whose flak cleaves two targets.",
+      pitch: "Crushes Swarm rushes up close. Vulnerable to long-range Sniper rails and Shredder corrosion.",
+      detail: "Instead of a directional barrier, Bulwark carries thick flat armor that shaves a fixed amount off every hit. Light rapid fire bounces off, while heavy single shots punch straight through.",
+    },
+    SHREDDER: {
+      name: 'Shredder',
+      tag: 'Armor-stripping support',
+      role: "Fires a mid-range corrosive splash that temporarily strips flat armor from nearby enemies.",
+      pitch: "Opens armored front lines to Swarm fire. Fragile on its own and deals modest direct damage.",
+      detail: "Shredder rarely wins duels alone, but stripping Bulwark armor turns rapid Swarm fire lethal. Keep it protected in the mid-range band behind a front line.",
+    },
     BOMBER: {
       name: 'Bomber',
       tag: 'Area damage at range',

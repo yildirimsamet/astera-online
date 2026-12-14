@@ -188,11 +188,13 @@ export const base2 = {
   },
   ships: {
     SWARM: "Swarm",
+    BULWARK: "Bulwark",
     SNIPER: "Sniper",
     SHIELD: "Shield",
     BOMBER: "Bomber",
     HUNTER: "Hunter",
     REPAIR: "Repairer",
+    SHREDDER: "Shredder",
     GUARDIAN: "Warden",
     ASSASSIN: "Assassin",
     LANCER: "Lancer",
@@ -202,11 +204,13 @@ export const base2 = {
   shipInfo: {
     role: {
       SWARM: "Cheap and many. Goes first, draws fire and hits the nearest building.",
+      BULWARK: "Flat hull armor blunts rapid small hits and cleaves two close targets.",
       SNIPER: "Hits from afar but is fragile. Wants a tough ship in front.",
       SHIELD: "Very tough. Draws the towers’ fire and covers the ships behind it.",
       BOMBER: "Splash damage; tears down buildings side by side and the barrier fast.",
       HUNTER: "Fast interceptor that hunts enemy ships first and shreds light craft.",
       REPAIR: "Does not fight. Mends the ships near it through the battle.",
+      SHREDDER: "Mid-range corrosive pulse strips enemy armor so rapid fire melts heavy hulls.",
       GUARDIAN: "Heavy escort. Follows allies and cuts the damage nearby ships take.",
       ASSASSIN: "Passes over the barrier and dives straight at the towers.",
       LANCER: "Long-range piercer that breaks heavy ships and defense towers.",

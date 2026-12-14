@@ -548,12 +548,12 @@ export const PHYSICAL_SPEED: Readonly<Record<PhysicalHullId, number>> = {
   SWARM: 920, ASSASSIN: 860, SNIPER: 680, BOMBER: 640, EMP: 620, VORTEX: 580, REPAIR: 560, SHIELD: 480,
 };
 
-/** Galaxy flight profiles for the G9 base-season warships. */
+/** Galaxy flight profiles for base-season extra warships. */
 export const BASE_EXTRA_ROUND_TRIP: Readonly<Record<BaseExtraHullId, number>> = {
-  HUNTER: 15, GUARDIAN: 22, LANCER: 20,
+  BULWARK: 22, SHREDDER: 18, HUNTER: 15, GUARDIAN: 22, LANCER: 20,
 };
 export const BASE_EXTRA_SPEED: Readonly<Record<BaseExtraHullId, number>> = {
-  HUNTER: 820, GUARDIAN: 520, LANCER: 520,
+  BULWARK: 500, SHREDDER: 620, HUNTER: 820, GUARDIAN: 520, LANCER: 520,
 };
 
 /**

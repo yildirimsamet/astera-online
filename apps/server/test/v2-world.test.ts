@@ -150,16 +150,16 @@ describe('v2 base on a galaxy world', () => {
 
   it('a ship that is away still holds its place in the hangars', async () => {
     const me = await t.commander('Ada');
-    // One hangar holds 20: four Swarms fill it.
-    await yard(me, Array.from({ length: 4 }, () => ({ ship: 'SWARM' as const, level: 1, hpLost: 0 })), 50_000);
+    // One hangar holds 30 (A1, 2026-12-14): six Swarms fill it.
+    await yard(me, Array.from({ length: 6 }, () => ({ ship: 'SWARM' as const, level: 1, hpLost: 0 })), 50_000);
     expect((await me.call('POST', '/api/v2/shipyard/train', { ship: 'SWARM', count: 1 })).json()).toMatchObject({ error: 'NO_ROOM' });
     const { planet, player } = await worldOf(me);
-    await t.db.update(units).set({ count: 2 }).where(and(eq(units.planetId, planet.id), eq(units.hull, 'SWARM')));
+    await t.db.update(units).set({ count: 4 }).where(and(eq(units.planetId, planet.id), eq(units.hull, 'SWARM')));
     const [flight] = await t.db.insert(missions).values({ seasonId: planet.seasonId, kind: 'attack', ownerPlayerId: player.id, originPlanetId: planet.id, targetPlanetId: planet.id,
       fleet: { SWARM: 2 }, distance: 1, fuelPaid: 0, departAt: t.clock.now(), arriveAt: new Date(t.clock.now().getTime() + 60_000) }).returning();
     await t.db.insert(units).values({ planetId: planet.id, ownerPlayerId: player.id, hull: 'SWARM', location: flight!.id, count: 2 });
     const view = await base(me);
-    expect(view.doc.army).toHaveLength(2);
+    expect(view.doc.army).toHaveLength(4);
     expect(view.doc.away).toEqual({ SWARM: 2 });
     expect((await me.call('POST', '/api/v2/shipyard/train', { ship: 'SWARM', count: 1 })).json()).toMatchObject({ error: 'NO_ROOM' });
   });

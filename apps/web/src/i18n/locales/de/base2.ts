@@ -187,11 +187,13 @@ export const base2 = {
   },
   ships: {
     SWARM: "Schwarm",
+    BULWARK: "Bollwerk",
     SNIPER: "Scharfschütze",
     SHIELD: "Schild",
     BOMBER: "Bomber",
     HUNTER: "Jäger",
     REPAIR: "Reparateur",
+    SHREDDER: "Zersetzer",
     GUARDIAN: "Wächter",
     ASSASSIN: "Assassine",
     LANCER: "Lanzer",
@@ -201,11 +203,13 @@ export const base2 = {
   shipInfo: {
     role: {
       SWARM: "Billig und zahlreich. Fliegt voraus, zieht Feuer auf sich und greift das nächste Gebäude an.",
+      BULWARK: "Starke Panzerung dämpft kleine Treffer und spaltet zwei nahe Ziele zugleich.",
       SNIPER: "Trifft aus der Ferne, hält aber wenig aus. Braucht ein robustes Schiff davor.",
       SHIELD: "Sehr robust. Zieht das Feuer der Türme auf sich und deckt die Schiffe dahinter.",
       BOMBER: "Flächenschaden; zerstört benachbarte Gebäude und die Barriere schnell.",
       HUNTER: "Schneller Abfangjäger, der zuerst feindliche Schiffe jagt und leichte zerlegt.",
       REPAIR: "Kämpft nicht. Repariert während des Kampfes Schiffe in der Nähe.",
+      SHREDDER: "Ätzender Mittelstreckenimpuls reißt feindliche Panzerung auf.",
       GUARDIAN: "Schwere Eskorte. Folgt Verbündeten und mindert den Schaden naher Schiffe.",
       ASSASSIN: "Fliegt über die Barriere und stürzt sich direkt auf die Türme.",
       LANCER: "Durchschlag auf lange Distanz gegen schwere Schiffe und Verteidigungstürme.",

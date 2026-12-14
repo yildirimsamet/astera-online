@@ -11,18 +11,22 @@ import type { BaseBuilding } from '../src/base2d/settle.js';
  * come from each ship's CoC archetype. Hangars hold what CoC's Army Camp / Clan Castle hold.
  */
 describe('base2d ships and hangars', () => {
-  it('has the eleven ships with housing, unlock KM, armour class and max level', () => {
-    expect(SHIP_TYPES).toEqual(['SWARM', 'SNIPER', 'SHIELD', 'BOMBER', 'HUNTER', 'REPAIR', 'GUARDIAN', 'ASSASSIN', 'LANCER', 'VORTEX', 'EMP']);
-    expect(SHIP_TYPES.map((t) => SHIPS[t].housing)).toEqual([5, 2, 5, 4, 4, 14, 6, 5, 6, 8, 8]);
-    expect(SHIP_TYPES.map((t) => SHIPS[t].unlockKm)).toEqual([1, 2, 3, 4, 4, 5, 5, 6, 6, 7, 8]);
-    expect(SHIP_TYPES.map((t) => SHIPS[t].maxLevel)).toEqual([5, 5, 5, 5, 5, 3, 4, 4, 4, 3, 3]);
+  it('has the thirteen ships with housing, unlock KM, armour class and max level', () => {
+    expect(SHIP_TYPES).toEqual([
+      'SWARM', 'BULWARK', 'SNIPER', 'SHIELD', 'REPAIR', 'SHREDDER',
+      'BOMBER', 'HUNTER', 'GUARDIAN', 'ASSASSIN', 'LANCER', 'VORTEX', 'EMP',
+    ]);
+    expect(SHIP_TYPES.map((t) => SHIPS[t].housing)).toEqual([5, 6, 4, 6, 6, 6, 4, 4, 6, 5, 6, 8, 8]);
+    expect(SHIP_TYPES.map((t) => SHIPS[t].unlockKm)).toEqual([1, 1, 2, 2, 2, 3, 4, 4, 5, 6, 6, 7, 8]);
+    expect(SHIP_TYPES.map((t) => SHIPS[t].maxLevel)).toEqual([5, 5, 5, 5, 5, 5, 5, 5, 4, 4, 4, 3, 3]);
     expect(SHIP_TYPES.map((t) => SHIPS[t].armourClass)).toEqual([
-      'LIGHT', 'LIGHT', 'HEAVY', 'LIGHT', 'LIGHT', 'SUPPORT', 'HEAVY', 'LIGHT', 'LIGHT', 'HEAVY', 'HEAVY',
+      'LIGHT', 'HEAVY', 'LIGHT', 'HEAVY', 'SUPPORT', 'SUPPORT',
+      'LIGHT', 'LIGHT', 'HEAVY', 'LIGHT', 'LIGHT', 'HEAVY', 'HEAVY',
     ]);
   });
 
   it('a ship needs the first Shipyard level that its unlock KM allows', () => {
-    expect(SHIP_TYPES.map((t) => SHIPS[t].shipyardLevel)).toEqual([1, 2, 5, 6, 6, 7, 7, 8, 8, 9, 10]);
+    expect(SHIP_TYPES.map((t) => SHIPS[t].shipyardLevel)).toEqual([1, 1, 2, 2, 2, 5, 6, 6, 7, 8, 8, 9, 10]);
   });
 
   it('training costs run from the plan’s level-1 to max-level price, in crystal then deuterium', () => {
@@ -33,20 +37,21 @@ describe('base2d ships and hangars', () => {
     expect(SHIPS.GUARDIAN.trainCost[0]).toBeLessThanOrEqual(3360);
     expect(SHIPS.LANCER.trainCost[0]).toBeGreaterThanOrEqual(54);
     expect(SHIPS.LANCER.trainCost[0]).toBeLessThanOrEqual(126);
-    expect(SHIPS.REPAIR.trainCost).toEqual([5000, 7500, 10000]);
+    expect(SHIPS.REPAIR.trainCost).toEqual([700, 1050, 1400, 1750, 2100]);
     expect(SHIPS.ASSASSIN.trainCost).toEqual([35, 50, 65, 80]);
     expect(SHIP_TYPES.map((t) => SHIPS[t].trainResource)).toEqual([
-      'CRYSTAL', 'CRYSTAL', 'CRYSTAL', 'CRYSTAL', 'CRYSTAL', 'CRYSTAL', 'CRYSTAL', 'DEUTERIUM', 'DEUTERIUM', 'DEUTERIUM', 'DEUTERIUM',
+      'CRYSTAL', 'CRYSTAL', 'CRYSTAL', 'CRYSTAL', 'CRYSTAL', 'CRYSTAL',
+      'CRYSTAL', 'CRYSTAL', 'CRYSTAL', 'DEUTERIUM', 'DEUTERIUM', 'DEUTERIUM', 'DEUTERIUM',
     ]);
-    expect(SHIP_TYPES.map((t) => SHIPS[t].trainSeconds)).toEqual([30, 23, 53, 45, 45, 135, 68, 53, 68, 75, 75]);   // plan × 1.5 (owner 2026-12-09)
+    expect(SHIP_TYPES.map((t) => SHIPS[t].trainSeconds)).toEqual([30, 42, 33, 48, 53, 54, 45, 45, 68, 53, 68, 75, 75]);   // plan × 1.5 (owner 2026-12-09)
   });
 
   it('research to the next level costs what the CoC archetype costs and needs its lab level', () => {
     expect(researchStep('SWARM', 1)).toEqual({ toLevel: 2, cost: 10_000, resource: 'CRYSTAL', seconds: 1800, lab: 1 });
-    expect(researchStep('REPAIR', 2)).toEqual({ toLevel: 3, cost: 900_000, resource: 'CRYSTAL', seconds: 86_400, lab: 6 });
+    expect(researchStep('REPAIR', 1)).toMatchObject({ toLevel: 2, lab: 1 });
     expect(researchStep('ASSASSIN', 1)).toMatchObject({ cost: 2000, resource: 'DEUTERIUM', lab: 5 });
     expect(researchStep('SWARM', 5)).toBeNull();
-    expect(researchStep('REPAIR', 3)).toBeNull();
+    expect(researchStep('REPAIR', 5)).toBeNull();
   });
 
   it('every research step is reachable inside KM 1–10 (lab ≤ 8)', () => {
@@ -56,17 +61,19 @@ describe('base2d ships and hangars', () => {
   it('a level multiplies hit points and damage as the archetype grows; level 1 is ×1', () => {
     expect(shipStatMultipliers('SHIELD', 1)).toEqual({ hp: 1, damage: 1 });
     expect(shipStatMultipliers('SHIELD', 2)).toEqual({ hp: 500 / 400, damage: 15 / 12 });
-    expect(shipStatMultipliers('REPAIR', 3)).toEqual({ hp: 900 / 500, damage: 60 / 36 });   // healing grows the same way
+    expect(shipStatMultipliers('REPAIR', 1)).toEqual({ hp: 1, damage: 1 });
+    expect(shipStatMultipliers('REPAIR', 3).hp).toBeGreaterThan(1);
+    expect(shipStatMultipliers('REPAIR', 3).damage).toBeGreaterThan(1);
   });
 
   it('adds up housing, and what the hangars hold', () => {
-    expect(housingOf({ SWARM: 2, REPAIR: 1 })).toBe(24);
+    expect(housingOf({ SWARM: 2, REPAIR: 1 })).toBe(16);
     expect(housingOf({})).toBe(0);
     const b: BaseBuilding[] = [
       { id: 'a1', type: 'FLEET_HANGAR', level: 1 }, { id: 'a2', type: 'FLEET_HANGAR', level: 3 }, { id: 'a3', type: 'FLEET_HANGAR', level: 0 },
       { id: 'cc', type: 'CLAN_HANGAR', level: 2 },
     ];
-    expect(armyCapacity(b)).toBe(55);
+    expect(armyCapacity(b)).toBe(75); // 30 + 45 (A1)
     expect(clanHangarCapacity(b)).toBe(15);
   });
 });

@@ -33,9 +33,9 @@ describe('the army parked on its hangars', () => {
   });
 
   it('puts the biggest ships out first', () => {
-    const ships: ShipType[] = ['SNIPER', 'SNIPER', 'REPAIR', 'SNIPER', 'BOMBER', 'SNIPER'];
+    const ships: ShipType[] = ['SNIPER', 'SWARM', 'REPAIR', 'VORTEX', 'SNIPER', 'SNIPER'];
     const parked = parkedShips([hangar('a', 0)], army(ships), roomOf(ships, roomOf(ships, 0).used));
-    expect(parked.map((p) => p.ship)).toEqual(['REPAIR', 'BOMBER', 'SNIPER', 'SNIPER']);
+    expect(parked.map((p) => p.ship)).toEqual(['VORTEX', 'REPAIR', 'SWARM', 'SNIPER']);
   });
 
   it('spreads the army over every hangar, each ship inside its hangar', () => {

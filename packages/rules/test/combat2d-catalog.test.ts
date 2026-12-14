@@ -36,7 +36,7 @@ const LEGACY_COMBAT: readonly HullId[] = [
 ];
 const LOGISTICS: readonly HullId[] = ['COURIER', 'WAYFARER', 'ATLAS', 'ARGOSY', 'GARBAGE_COLLECTOR', 'PROSPECTOR'];
 const GROUND: readonly HullId[] = ['THORN', 'HARPOON', 'BASTION'];
-const BASE_EXTRA: readonly HullId[] = ['HUNTER', 'GUARDIAN', 'LANCER'];
+const BASE_EXTRA: readonly HullId[] = ['BULWARK', 'SHREDDER', 'HUNTER', 'GUARDIAN', 'LANCER'];
 
 /** The plan's ×1 recipes (owner decision 6, 2026-11-27): 100p = 1,000 A+2C+32D. The Swarm row is
  *  the five-drone pack the yard sells; the catalogue prices one drone (owner, 2026-11-28). */

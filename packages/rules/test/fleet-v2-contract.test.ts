@@ -161,7 +161,9 @@ describe('Fleet V2 catalog contract — D148', () => {
     expect(NON_COMBATANT_HULLS).toEqual(['PROSPECTOR']);
 
     for (const retired of retiredIds) {
-      expect(hullByRuntimeId(retired), retired).toBeUndefined();
+      // BULWARK was re-introduced strictly as a Base-season (`family: 'BASE'`) hull in v2 Early Game, never in Fleet V2.
+      const found = hullByRuntimeId(retired);
+      expect(found?.family === 'BASE' ? undefined : found, retired).toBeUndefined();
     }
   });
 

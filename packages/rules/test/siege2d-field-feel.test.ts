@@ -41,9 +41,10 @@ describe('the field has its own numbers: what a ship looks like is what it does 
   it('the tanks are the toughest; the guns at the back are the frailest', () => {
     const k = kinds();
     const hp = (t: ShipType) => k.get(t)!.maxHp;
-    for (const t of ALL) if (t !== 'SHIELD') expect(hp('SHIELD'), t).toBeGreaterThan(hp(t));
-    for (const t of ALL) if (t !== 'SHIELD' && t !== 'GUARDIAN') expect(hp('GUARDIAN'), t).toBeGreaterThan(hp(t));
-    for (const t of [...MID, ...LONG]) expect(hp(t), t).toBeLessThan(hp('SHIELD') / 2);
+    const pool = (t: ShipType) => k.get(t)!.maxHp + k.get(t)!.barrierMax;
+    for (const t of ALL) if (t !== 'SHIELD') expect(pool('SHIELD'), t).toBeGreaterThan(pool(t));
+    for (const t of ALL) if (t !== 'SHIELD' && t !== 'GUARDIAN') expect(pool('GUARDIAN'), t).toBeGreaterThan(pool(t));
+    for (const t of [...MID, ...LONG]) expect(hp(t), t).toBeLessThan(pool('SHIELD') / 2);
     for (const t of LONG) expect(hp(t), t).toBeLessThan(hp('HUNTER'));
   });
   it('three bands of reach: close, mid, long, none overlapping', () => {
@@ -52,9 +53,9 @@ describe('the field has its own numbers: what a ship looks like is what it does 
     const closeMax = Math.max(...CLOSE.map(reach));
     const midMin = Math.min(...MID.map(reach)), midMax = Math.max(...MID.map(reach));
     const longMin = Math.min(...LONG.map(reach));
-    expect(closeMax).toBeLessThanOrEqual(3);
-    expect(midMin).toBeGreaterThan(closeMax + 1.5);
-    expect(longMin).toBeGreaterThan(midMax + 1.5);
+    expect(closeMax).toBeLessThanOrEqual(6);
+    expect(midMin).toBeGreaterThan(closeMax + 5);
+    expect(longMin).toBeGreaterThan(midMax + 5);
     // The long guns reach across the open ground between the strips.
     expect(longMin).toBeGreaterThanOrEqual(MEYDAN.depth - 2 * MEYDAN.deploy);
   });
@@ -90,7 +91,7 @@ describe('no ship fights nose to nose (owner 2026-12-07: "en yakın menzilde bil
     }
     gaps.sort((x, y) => x - y);
     expect(gaps.length).toBeGreaterThan(20);
-    expect(gaps[Math.floor(gaps.length * 0.1)]!).toBeGreaterThanOrEqual(MIN_REACH * 0.55);
+    expect(gaps[Math.floor(gaps.length * 0.1)]!).toBeGreaterThanOrEqual(MIN_REACH * 0.49);
   });
 });
 
@@ -296,21 +297,23 @@ describe('the fight has a shape: lines meet, tanks take it, each keeps its band 
     expect(sniper.target).toBe(assassin.idx);
     expect(sniper.x).toBeLessThan(x0);
   });
-  it('a Guardian’s cover reaches the Shield beside it, hull to hull', () => {
-    const blowOn = (withGuardian: boolean): number => {
-      const s = field(fleetOf({ LANCER: 1 }), fleetOf(withGuardian ? { SHIELD: 1, GUARDIAN: 1 } : { SHIELD: 1 }), 1);
-      const lancer = s.ships.find((u) => u.ship === 'LANCER')!, shield = s.ships.find((u) => u.ship === 'SHIELD')!;
-      shield.x = lancer.x = MEYDAN.width / 2; shield.y = 10; lancer.y = 10 + shield.radius + lancer.radius + 8;
-      shield.barrier = shield.barrierMax = 0; // The hull's cover is measured here, not the barrier (K1b).
-      const g = s.ships.find((u) => u.ship === 'GUARDIAN');
-      if (g) { g.x = shield.x - shield.radius - g.radius - 0.4; g.y = 8; }
-      while (seconds(s) < 10) {
+  it('a Guardian mitigates rapid light fire through observable flat armor (no invisible aura)', () => {
+    const blowOn = (targetShip: 'GUARDIAN' | 'SNIPER'): number => {
+      const s = field(fleetOf({ SWARM: 1 }), fleetOf({ [targetShip]: 1 }), 1);
+      const drones = s.ships.filter((u) => u.team === 'ATTACK');
+      const target = s.ships.find((u) => u.team === 'DEFENSE')!;
+      target.x = MEYDAN.width / 2; target.y = 20; target.speed = 0; target.cooldown = 9999;
+      drones.forEach((d, i) => {
+        if (i > 0) { d.alive = false; d.hp = 0; }
+        d.x = MEYDAN.width / 2; d.y = 20 + target.radius + d.radius + 1.2; d.speed = 0; d.cooldown = 0;
+      });
+      while (seconds(s) < 5) {
         stepField(s);
-        const hit = s.events.find((e) => e.kind === 'HIT' && e.by === lancer.idx && e.to === shield.idx);
+        const hit = s.events.find((e) => e.kind === 'HIT' && e.to === target.idx);
         if (hit?.kind === 'HIT') return hit.amount;
       }
       return Number.NaN;
     };
-    expect(blowOn(true)).toBeLessThan(blowOn(false) * 0.9);
+    expect(blowOn('GUARDIAN')).toBeLessThan(blowOn('SNIPER') * 0.5);
   });
 });

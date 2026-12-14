@@ -43,6 +43,8 @@ export const PIRATE_ADMISSION_PRICES: Readonly<Record<HullId, Readonly<Resources
   REPAIR: { alloy: 300, crystal: 270, deuterium: 5 },
   VORTEX: { alloy: 220, crystal: 230, deuterium: 10 },
   EMP: { alloy: 200, crystal: 240, deuterium: 10 },
+  BULWARK: { alloy: 450, crystal: 220, deuterium: 0 },
+  SHREDDER: { alloy: 400, crystal: 320, deuterium: 0 },
   HUNTER: { alloy: 440, crystal: 280, deuterium: 0 },
   GUARDIAN: { alloy: 600, crystal: 520, deuterium: 5 },
   LANCER: { alloy: 420, crystal: 220, deuterium: 5 },

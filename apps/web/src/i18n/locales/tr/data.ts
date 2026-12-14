@@ -379,6 +379,20 @@ export const vocabulary = {
       pitch: "Çok sayıda küçük vuruş tek bir gemiyi bunaltır. Alan hasarı aynı anda birkaç dronu vurur.",
       detail: "Bir Sürü, her dron için bir tane olmak üzere beş Hangar yeri kaplar. Her dron çabuk düşer; Bombacılar ve Kirpi taretleri onları seyreltir. Kaybedilen dronlar paketin hasarı sayılır.",
     },
+    BULWARK: {
+      name: 'Zırhlı',
+      tag: 'Düz zırhlı ön hat',
+      role: "Kalın düz zırhıyla küçük atışları sektiren ve yakın mesafede iki hedefe birden vuran ağır gemidir.",
+      pitch: "Sürü dronlarını eritir. Uzun menzilli ağır Nişancı atışlarına ve zırh eriten Aşındırıcılara karşı açıktır.",
+      detail: "Zırhlı, Kalkan gibi bariyer açmaz; yerine her vuruştan sabit hasar düşen düz zırh taşır. Sürülerin seri hafif atışlarını etkisizleştirir ancak Nişancı gibi ağır tek vuruşlar zırhını kolayca deler.",
+    },
+    SHREDDER: {
+      name: 'Aşındırıcı',
+      tag: 'Zırh eriten destek',
+      role: "Orta menzilden alan etkili aşındırıcı atış yaparak düşman zırhını geçici olarak eritir.",
+      pitch: "Zırhlı ön hatları Sürü ateşine karşı savunmasız bırakır. Kendi hasarı ve gövdesi sınırlıdır.",
+      detail: "Aşındırıcı tek başına cepheyi yaramaz ama Zırhlıların düz zırhını indirerek Sürü dronlarının tam hasar vermesini sağlar. Ön hattın arkasında, orta menzilde kalır.",
+    },
     BOMBER: {
       name: 'Bombacı',
       tag: 'Uzaktan alan hasarı',

@@ -187,11 +187,13 @@ export const base2 = {
   },
   ships: {
     SWARM: "Essaim",
+    BULWARK: "Rempart",
     SNIPER: "Tireur",
     SHIELD: "Bouclier",
     BOMBER: "Bombardier",
     HUNTER: "Chasseur",
     REPAIR: "Réparateur",
+    SHREDDER: "Corrosif",
     GUARDIAN: "Gardien",
     ASSASSIN: "Assassin",
     LANCER: "Lancier",
@@ -201,11 +203,13 @@ export const base2 = {
   shipInfo: {
     role: {
       SWARM: "Peu cher et nombreux. Passe devant, attire les tirs et frappe le bâtiment le plus proche.",
+      BULWARK: "Son blindage fixe amortit les petits tirs et balaye deux cibles proches.",
       SNIPER: "Frappe de loin mais reste fragile. Il lui faut un vaisseau résistant devant.",
       SHIELD: "Très résistant. Attire le feu des tours et couvre les vaisseaux derrière lui.",
       BOMBER: "Dégâts de zone ; abat vite les bâtiments voisins et la barrière.",
       HUNTER: "Intercepteur rapide qui chasse d’abord les vaisseaux ennemis et déchire les légers.",
       REPAIR: "Ne combat pas. Répare les vaisseaux proches pendant la bataille.",
+      SHREDDER: "Impulsion corrosive à moyenne portée qui dissout le blindage ennemi.",
       GUARDIAN: "Escorte lourde. Suit les alliés et réduit les dégâts subis autour de lui.",
       ASSASSIN: "Passe par-dessus la barrière et fonce droit sur les tours.",
       LANCER: "Tir perçant à longue portée contre les vaisseaux lourds et les tours de défense.",

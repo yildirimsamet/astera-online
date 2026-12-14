@@ -16,8 +16,8 @@ const PRIORITY: readonly BattleCue[] = ['boomBig', 'boomShip', 'zap', 'blast', '
 /** At most this many voices from one frame. */
 const MOST = 4;
 
-const LIGHT = new Set(['SWARM', 'HUNTER', 'ASSASSIN', 'GUARDIAN']);
-const HEAVY = new Set(['SNIPER', 'LANCER', 'SHIELD']);
+const LIGHT = new Set(['SWARM', 'HUNTER', 'ASSASSIN', 'GUARDIAN', 'SHREDDER']);
+const HEAVY = new Set(['SNIPER', 'LANCER', 'SHIELD', 'BULWARK']);
 
 /** What a moment sounds like, before the place spreads it: null for a moment that is silent. */
 function soundOf(m: SiegeMoment): { cue: BattleCue; gain: number; rate: number } | null {

@@ -143,6 +143,7 @@ describe('v2 battle view: the Shield barrier is seen (K1b / X4, owner 2026-12-07
     const shield = b.field.ships.find((u) => u.ship === 'SHIELD')!;
     const foe = b.field.ships.find((u) => u.team !== shield.team)!;
     shield.target = foe.idx;
+    shield.face = Math.atan2(foe.y - shield.y, foe.x - shield.x);
     shield.barrier = shield.barrierMax * 0.4;
     const ring = tauntRings(s).find((r) => r.idx === shield.idx)!;
     const a = fieldToWorld(b.side, shield.x, shield.y), f = fieldToWorld(b.side, foe.x, foe.y);

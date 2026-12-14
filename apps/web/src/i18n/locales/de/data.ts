@@ -303,6 +303,20 @@ export const vocabulary = {
       pitch: "Viele kleine Treffer überwältigen ein einzelnes Schiff. Flächenschaden trifft mehrere Drohnen zugleich.",
       detail: "Ein Schwarm belegt fünf Hangarplätze, einen pro Drohne. Jede Drohne fällt schnell; Bomber und Dorn-Geschütze dünnen sie aus. Verlorene Drohnen zählen als Schaden am Rudel.",
     },
+    BULWARK: {
+      name: "Bollwerk",
+      tag: "Gepanzertes Nahkampfschiff",
+      role: "Ein schwerer Nahkampf-Rumpf, dessen feste Panzerung kleine Treffer dämpft und zwei nahe Ziele spaltet.",
+      pitch: "Zermalmt Schwarm-Angriffe. Verwundbar gegen schwere Scharfschützen und Zersetzer.",
+      detail: "Statt eines Schilds trägt das Bollwerk dicke Panzerung, die jeden Treffer um einen festen Wert senkt. Schnelles Kleinkaliber prallt ab, während schwere Schüsse durchschlagen.",
+    },
+    SHREDDER: {
+      name: "Zersetzer",
+      tag: "Panzerbrechende Unterstützung",
+      role: "Feuert aus mittlerer Distanz einen ätzenden Flächenimpuls, der feindliche Panzerung senkt.",
+      pitch: "Öffnet gepanzerte Frontlinien für Schwarm-Feuer. Allein verwundbar mit mäßigem Eigenschaden.",
+      detail: "Der Zersetzer gewinnt selten allein, macht aber Bollwerke für schnelle Salven verwundbar. Halte ihn im mittleren Band hinter deiner Front.",
+    },
     BOMBER: {
       name: "Bomber",
       tag: "Flächenschaden auf Distanz",

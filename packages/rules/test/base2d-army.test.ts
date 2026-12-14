@@ -34,7 +34,7 @@ describe('base2d army', () => {
     const r = ok(trainShips(base(), 'SWARM', 2, T0));
     expect(r.doc.econ.resources.CRYSTAL).toBe(1e6 - 2 * SHIPS.SWARM.trainCost[0]!);
     expect(r.doc.training.map((q) => q.readyAt)).toEqual([T0 + 30_000, T0 + 60_000]);
-    expect(trainShips(r.doc, 'SWARM', 3, T0)).toEqual({ ok: false, code: 'NO_ROOM' });   // 20 room, 5 each
+    expect(trainShips(r.doc, 'SWARM', 5, T0)).toEqual({ ok: false, code: 'NO_ROOM' });   // 30 room (A1), 5 each
     expect(trainShips(base(), 'SNIPER', 1, T0)).toEqual({ ok: false, code: 'LOCKED' });   // needs Shipyard 2
     expect(trainShips(starterBase(T0), 'SWARM', 1, T0)).toEqual({ ok: false, code: 'LOCKED' });
     expect(trainShips({ ...base(), econ: { ...base().econ, resources: { ALLOY: 0, CRYSTAL: 0, DEUTERIUM: 0 } } }, 'SWARM', 1, T0)).toEqual({ ok: false, code: 'NOT_ENOUGH' });

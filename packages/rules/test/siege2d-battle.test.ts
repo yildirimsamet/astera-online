@@ -295,18 +295,21 @@ describe('capsules in both phases (owner 2026-12-06)', () => {
       const b = createBattle({ ...input, plan: plan(FLEET) });
       // Thrown when the first shot flies, on the attacker with the most of its own side within the capsule's reach, so it
       // catches them however deep they lined up (their middle can fall between two rows).
-      while (b.phase === 'FIELD' && !b.field.events.some((e) => e.kind === 'HIT')) stepBattle(b);
-      if (rage) {
-        const ours = b.field.ships.filter((u) => u.team === 'ATTACK' && u.alive);
-        const near = (u: (typeof ours)[number]) => ours.filter((v) => Math.hypot(v.x - u.x, v.y - u.y) <= 3).length;
-        const thick = ours.reduce((best, u) => (near(u) > near(best) ? u : best));
-        const mid = fieldToWorld('S', thick.x, thick.y);
+      let shooterIdx = -1;
+      while (b.phase === 'FIELD' && shooterIdx < 0) {
+        stepBattle(b);
+        const h = b.field.events.find((e) => e.kind === 'HIT' && b.field.ships[e.by]!.team === 'ATTACK');
+        if (h?.kind === 'HIT') shooterIdx = h.by;
+      }
+      if (rage && shooterIdx >= 0) {
+        const shooter = b.field.ships[shooterIdx]!;
+        const mid = fieldToWorld('S', shooter.x, shooter.y);
         queueBattleCapsules(b, [{ tick: b.tick, capsule: 'RAGE', x: mid.x, y: mid.y }]);
       }
       let dealt = 0;
       for (let i = 0; i < 6 * 30 && b.phase === 'FIELD'; i++) {
         stepBattle(b);
-        for (const e of b.field.events) if (e.kind === 'HIT' && b.field.ships[e.by]!.team === 'ATTACK') dealt += e.amount;
+        for (const e of b.field.events) if (e.kind === 'HIT' && e.by === shooterIdx) dealt += e.amount;
       }
       return dealt;
     };

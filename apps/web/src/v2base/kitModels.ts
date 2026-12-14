@@ -81,7 +81,8 @@ export const KIT_FX = {
  * rendered whole from its own model at every heading (`tools/v2-base-fleet.mjs` → `fleet-sheet.webp`).
  */
 export const KIT_SHIPS: Readonly<Record<ShipType, MobileHullId>> = {
-  SWARM: 'DART', SNIPER: 'TALON', SHIELD: 'CITADEL', BOMBER: 'VIPER', HUNTER: 'CORSAIR', REPAIR: 'GARBAGE_COLLECTOR', GUARDIAN: 'PALADIN', ASSASSIN: 'PIKE', LANCER: 'BALLISTA', VORTEX: 'WARDEN', EMP: 'SENTINEL',
+  SWARM: 'DART', BULWARK: 'STRONGHOLD', SNIPER: 'TALON', SHIELD: 'CITADEL', REPAIR: 'GARBAGE_COLLECTOR', SHREDDER: 'NULLIFIER',
+  BOMBER: 'VIPER', HUNTER: 'CORSAIR', GUARDIAN: 'PALADIN', ASSASSIN: 'PIKE', LANCER: 'BALLISTA', VORTEX: 'WARDEN', EMP: 'SENTINEL',
 };
 export const shipArt = (type: ShipType): string => FLEET_V2_ASSET_MANIFEST[KIT_SHIPS[type]].icon;
 /**
@@ -97,9 +98,9 @@ export const rimOf = (type: ShipType, team: 'ATTACK' | 'DEFENSE', battle = false
 export const FLEET_SHEET_SHIPS = ['SWARM', 'SNIPER', 'SHIELD', 'BOMBER', 'REPAIR', 'ASSASSIN', 'VORTEX', 'EMP'] as const satisfies readonly ShipType[];
 type SheetShip = (typeof FLEET_SHEET_SHIPS)[number];
 const FLEET_SHEET_ROW = new Map<SheetShip, number>(FLEET_SHEET_SHIPS.map((s, i) => [s, i] as const));
-export const FLEET_SHEET_ALIAS: Readonly<Partial<Record<ShipType, SheetShip>>> = { HUNTER: 'ASSASSIN', GUARDIAN: 'SHIELD', LANCER: 'SNIPER' };
+export const FLEET_SHEET_ALIAS: Readonly<Partial<Record<ShipType, SheetShip>>> = { BULWARK: 'SHIELD', SHREDDER: 'EMP', HUNTER: 'ASSASSIN', GUARDIAN: 'SHIELD', LANCER: 'SNIPER' };
 export const FLEET_SHIP_TINT: Readonly<Partial<Record<ShipType, readonly [number, number, number]>>> = {
-  HUNTER: [1.22, 0.9, 0.52], GUARDIAN: [0.62, 1.18, 1.05], LANCER: [0.88, 0.84, 1.28],
+  BULWARK: [1.15, 0.96, 0.68], SHREDDER: [1.28, 0.72, 0.65], HUNTER: [1.22, 0.9, 0.52], GUARDIAN: [0.62, 1.18, 1.05], LANCER: [0.88, 0.84, 1.28],
 };
 export const sheetRowOf = (ship: ShipType): number => FLEET_SHEET_ROW.get(FLEET_SHEET_ALIAS[ship] ?? (ship as SheetShip)) ?? 0;
 /** Two rows for each baked ship: its headings, from nose-down-+z round. A ship's circle is this much of its cell. */

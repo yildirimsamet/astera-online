@@ -17,11 +17,11 @@ function armed(): BaseDoc {
 describe('v2 army view', () => {
   it('lists every ship: the ones the Shipyard trains with their price, the rest with the level that unlocks them', () => {
     const v = armyView(armed(), T0);
-    expect(v.ships).toHaveLength(11);
+    expect(v.ships).toHaveLength(13);
     const swarm = v.ships.find((s) => s.ship === 'SWARM');
     expect(swarm).toMatchObject({ locked: null, refusal: null, cost: SHIPS.SWARM.trainCost[0], resource: SHIPS.SWARM.trainResource, housing: SHIPS.SWARM.housing });
     expect(swarm?.deuterium).toBe(0);
-    expect(v.ships.find((s) => s.ship === 'REPAIR')?.deuterium).toBe(7);   // KM 4+ crystal ships also ask deuterium (owner 2026-12-09)
+    expect(v.ships.find((s) => s.ship === 'GUARDIAN')?.deuterium).toBe(3);   // KM 4+ crystal ships also ask deuterium (owner 2026-12-09)
     for (const ship of ['HUNTER', 'GUARDIAN', 'LANCER', 'EMP'] as const) {
       const row = v.ships.find((s) => s.ship === ship);
       expect(row?.locked).toBe(SHIPS[ship].shipyardLevel);

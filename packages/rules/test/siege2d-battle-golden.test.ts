@@ -46,6 +46,12 @@ const GOLDEN: Record<string, Record<string, string>> = {
     emptySky: 'bffddd1c@1602 ATTACK 100% 3★',
     homeHolds: '91a539aa@544 DEFENSE 0% 0★',
   },
+  // 2026-12-14: Meydan v4.0 (Faz 1 + Faz 2) — zero FIELD_VS, flat armor, true u.face barrier, K9 3-band ranges (5–6 / 12–18 / 24–28), Early 6 ships.
+  'v4.0': {
+    fieldAndSiege: 'dca8a378@1924 ATTACK 100% 3★',
+    emptySky: '5db37e02@1449 ATTACK 100% 3★',
+    homeHolds: 'b620483b@410 DEFENSE 0% 0★',
+  },
 };
 
 describe('siege2d golden battles', () => {

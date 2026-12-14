@@ -1,0 +1,669 @@
+/* Meydan WYSIWYG 3D Simulator (mobile-first, 350px+ phone & desktop). */
+.msim {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  font-family: var(--font-v2-ui, system-ui, -apple-system, sans-serif);
+  color: var(--gk-ink, #e9f2ff);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* ── Shared pills & glass surfaces ─────────────────────────────────────────── */
+.msim__glass {
+  background: rgb(9 15 26 / 92%);
+  border: 1px solid rgb(120 175 235 / 28%);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 48%);
+}
+
+.msim__badge {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgb(95 208 255 / 16%);
+  border: 1px solid rgb(95 208 255 / 44%);
+  color: #7ee0ff;
+  letter-spacing: 0.03em;
+  flex-shrink: 0;
+}
+
+.msim__pill {
+  appearance: none;
+  border: 1px solid rgb(140 175 215 / 28%);
+  background: rgb(18 28 46 / 82%);
+  color: #c5d9f0;
+  border-radius: 8px;
+  padding: 6px 10px;
+  min-height: 34px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background 0.12s, border-color 0.12s, color 0.12s;
+}
+
+.msim__pill:hover {
+  border-color: rgb(140 200 255 / 55%);
+  color: #fff;
+}
+
+.msim__pill[data-active='true'] {
+  background: rgb(62 162 232 / 32%);
+  border-color: #5fd0ff;
+  color: #fff;
+}
+
+.msim__pill[data-team='attack'][data-active='true'] {
+  background: rgb(62 162 232 / 34%);
+  border-color: #5fd0ff;
+}
+
+.msim__pill[data-team='defense'][data-active='true'] {
+  background: rgb(235 72 62 / 32%);
+  border-color: #ff6357;
+}
+
+.msim__pill--sm {
+  min-height: 28px;
+  padding: 4px 8px;
+  font-size: 11px;
+}
+
+/* ── Mobile-First Top Compact HUD Strip ───────────────────────────────────── */
+.msim__mtop {
+  position: absolute;
+  z-index: 14;
+  top: calc(env(safe-area-inset-top, 0px) + 8px);
+  left: 8px;
+  right: 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 12px;
+}
+
+.msim__score-strip {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.msim__score-nums {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.msim__score-atk { color: #78dcff; }
+.msim__score-def { color: #ff8075; }
+.msim__score-mid { color: #d6e6fa; font-size: 10px; opacity: 0.9; }
+
+.msim__split-bar {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3px;
+  height: 5px;
+}
+
+.msim__split-track {
+  height: 100%;
+  border-radius: 99px;
+  background: rgb(20 30 48 / 90%);
+  overflow: hidden;
+}
+
+.msim__split-track--atk {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.msim__icon-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 36px;
+  height: 34px;
+  padding: 0 8px;
+  border-radius: 8px;
+  border: 1px solid rgb(140 175 215 / 30%);
+  background: rgb(20 32 52 / 86%);
+  color: #e6f2ff;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  touch-action: manipulation;
+  flex-shrink: 0;
+}
+
+.msim__icon-btn[data-active='true'] {
+  border-color: #5fd0ff;
+  background: rgb(52 145 215 / 32%);
+}
+
+/* ── Mobile Floating Winner Banner (above thumb dock) ─────────────────────── */
+.msim__mwin {
+  position: absolute;
+  z-index: 13;
+  left: 8px;
+  right: 8px;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 72px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 12px;
+}
+
+.msim__mwin-label {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+}
+
+.msim__mwin[data-winner='ATTACK'] { border-color: rgb(95 208 255 / 60%); }
+.msim__mwin[data-winner='ATTACK'] .msim__mwin-label { color: #8ae5ff; }
+.msim__mwin[data-winner='DEFENSE'] { border-color: rgb(255 100 85 / 60%); }
+.msim__mwin[data-winner='DEFENSE'] .msim__mwin-label { color: #ff9488; }
+.msim__mwin[data-winner='DRAW'] { border-color: rgb(250 205 90 / 55%); }
+.msim__mwin[data-winner='DRAW'] .msim__mwin-label { color: #ffe49c; }
+
+.msim__mwin-acts {
+  display: flex;
+  gap: 6px;
+}
+
+/* ── Mobile Thumb-Zone Bottom Action Dock ─────────────────────────────────── */
+.msim__mdock {
+  position: absolute;
+  z-index: 14;
+  left: 8px;
+  right: 8px;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 8px);
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 6px;
+  padding: 6px;
+  border-radius: 14px;
+}
+
+.msim__mdock--live {
+  grid-template-columns: 1fr auto auto auto;
+}
+
+.msim__dock-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid rgb(140 175 215 / 30%);
+  background: rgb(20 32 52 / 90%);
+  color: #e6f2ff;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  touch-action: manipulation;
+  white-space: nowrap;
+}
+
+.msim__dock-btn--primary {
+  background: linear-gradient(180deg, #2fb4f0 0%, #1d86c8 100%);
+  border-color: #7ee3ff;
+  color: #041320;
+  font-size: 13px;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  box-shadow: 0 4px 16px rgb(47 180 240 / 35%);
+}
+
+.msim__dock-btn--primary:disabled {
+  opacity: 0.45;
+  box-shadow: none;
+}
+
+.msim__dock-btn--accent {
+  background: rgb(52 145 215 / 26%);
+  border-color: #5fd0ff;
+  color: #d6f5ff;
+}
+
+/* ── Mobile Mutual-Exclusion Bottom Sheet ─────────────────────────────────── */
+.msim__scrim {
+  position: absolute;
+  z-index: 19;
+  inset: 0;
+  background: rgb(4 9 18 / 55%);
+}
+
+.msim__sheet {
+  position: absolute;
+  z-index: 20;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  max-height: calc(var(--app-h, 100dvh) * 0.74);
+  display: flex;
+  flex-direction: column;
+  border-radius: 18px 18px 0 0;
+  border-bottom: none;
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 10px);
+  touch-action: pan-y;
+}
+
+.msim__sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 14px 8px;
+  border-bottom: 1px solid rgb(120 165 215 / 18%);
+  flex-shrink: 0;
+}
+
+.msim__sheet-title {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #eef6ff;
+}
+
+.msim__sheet-body {
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 10px 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* ── Desktop Top Bar & Side Panels (>= 761px) ─────────────────────────────── */
+.msim__top {
+  position: absolute;
+  z-index: 12;
+  top: 10px;
+  left: 10px;
+  right: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.msim__bar {
+  pointer-events: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 12px;
+}
+
+.msim__brand {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding-right: 4px;
+}
+
+.msim__title {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #f0f7ff;
+}
+
+.msim__sep {
+  width: 1px;
+  height: 20px;
+  background: rgb(140 175 215 / 24%);
+  margin: 0 2px;
+}
+
+.msim__speeds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.msim__drawer {
+  position: absolute;
+  z-index: 11;
+  top: 64px;
+  left: 10px;
+  bottom: 10px;
+  width: 332px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 14px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.msim__telemetry {
+  position: absolute;
+  z-index: 11;
+  top: 64px;
+  right: 10px;
+  width: 272px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 14px;
+  max-height: calc(var(--app-h, 100dvh) - 84px);
+  overflow-y: auto;
+}
+
+/* ── Shared Inner Section Styling (Mobile Sheet + Desktop Panels) ─────────── */
+.msim__section {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding-bottom: 9px;
+  border-bottom: 1px solid rgb(120 165 215 / 16%);
+}
+
+.msim__section:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.msim__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #93b3d6;
+}
+
+.msim__presets {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.msim__preset-note {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.35;
+  color: #9ab3cf;
+}
+
+.msim__tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.msim__meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.msim__housing {
+  font-size: 12px;
+  font-weight: 800;
+  color: #e6f2ff;
+}
+
+.msim__housing[data-team='attack'] { color: #78dcff; }
+.msim__housing[data-team='defense'] { color: #ff8075; }
+
+.msim__ships {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.msim__ship-row {
+  display: grid;
+  grid-template-columns: 32px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 7px;
+  border-radius: 9px;
+  background: rgb(16 26 42 / 76%);
+  border: 1px solid rgb(115 160 215 / 14%);
+}
+
+.msim__ship-row[data-nonzero='true'] {
+  border-color: rgb(110 190 255 / 42%);
+  background: rgb(22 36 58 / 90%);
+}
+
+.msim__ship-icon {
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+  border-radius: 6px;
+  background: rgb(8 14 24 / 72%);
+}
+
+.msim__ship-info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.msim__ship-name {
+  font-size: 12px;
+  font-weight: 700;
+  color: #edf5ff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.msim__ship-sub {
+  font-size: 10px;
+  color: #8ba5c4;
+}
+
+.msim__stepper {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.msim__step-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  border: 1px solid rgb(135 175 225 / 32%);
+  background: rgb(24 38 60 / 90%);
+  color: #eef6ff;
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.msim__step-btn:hover {
+  border-color: #6fd5ff;
+  background: rgb(38 62 96 / 95%);
+}
+
+.msim__step-val {
+  min-width: 24px;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Batch benchmark card */
+.msim__bench {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 10px;
+  background: rgb(13 22 36 / 88%);
+  border: 1px solid rgb(120 175 235 / 24%);
+}
+
+.msim__bench-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  text-align: center;
+}
+
+.msim__bench-stat {
+  display: flex;
+  flex-direction: column;
+  padding: 5px 4px;
+  border-radius: 7px;
+  background: rgb(8 14 24 / 72%);
+}
+
+.msim__bench-stat b {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.msim__bench-stat span {
+  font-size: 10px;
+  color: #8ea8c6;
+}
+
+.msim__bias {
+  font-size: 11px;
+  line-height: 1.35;
+  padding: 6px 8px;
+  border-radius: 7px;
+  background: rgb(255 170 60 / 14%);
+  border: 1px solid rgb(255 180 70 / 40%);
+  color: #ffd38a;
+}
+
+.msim__bias[data-ok='true'] {
+  background: rgb(80 220 140 / 12%);
+  border-color: rgb(95 224 138 / 38%);
+  color: #9bf2ba;
+}
+
+/* Live gauges & damage rows */
+.msim__gauge {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.msim__gauge-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.msim__track {
+  height: 7px;
+  border-radius: 99px;
+  background: rgb(20 30 48 / 90%);
+  overflow: hidden;
+}
+
+.msim__fill {
+  height: 100%;
+  border-radius: 99px;
+  transition: width 0.1s linear;
+}
+
+.msim__fill--atk { background: linear-gradient(90deg, #32a8f5, #6be2ff); }
+.msim__fill--def { background: linear-gradient(90deg, #df453a, #ff7e66); }
+.msim__fill--bar { background: linear-gradient(90deg, #62c5ff, #b3eeff); }
+
+.msim__dmg-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 12px;
+}
+
+.msim__dmg-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  color: #cfe0f5;
+}
+
+.msim__winner {
+  padding: 8px 10px;
+  border-radius: 10px;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  background: rgb(95 208 255 / 18%);
+  border: 1px solid rgb(95 208 255 / 50%);
+  color: #dcf6ff;
+}
+
+.msim__winner[data-winner='DEFENSE'] {
+  background: rgb(255 85 70 / 18%);
+  border-color: rgb(255 100 85 / 55%);
+  color: #ffd9d4;
+}
+
+.msim__winner[data-winner='DRAW'] {
+  background: rgb(250 205 90 / 16%);
+  border-color: rgb(250 205 90 / 50%);
+  color: #ffeab0;
+}
+
+.msim__hint {
+  position: absolute;
+  z-index: 10;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgb(9 15 26 / 82%);
+  border: 1px solid rgb(120 175 235 / 26%);
+  font-size: 11px;
+  color: #c7dcf5;
+  pointer-events: none;
+  white-space: nowrap;
+  max-width: calc(100vw - 24px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (min-width: 761px) {
+  .msim__step-btn {
+    width: 26px;
+    height: 26px;
+    font-size: 14px;
+  }
+}

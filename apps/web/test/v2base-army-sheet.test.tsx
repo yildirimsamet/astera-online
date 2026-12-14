@@ -32,7 +32,7 @@ describe('v2 army sheet', () => {
 
   it('a ship the Laboratory cannot raise yet names the Laboratory it needs, once', () => {
     open('LAB');
-    const tile = screen.getByRole('button', { name: /^Repairer/ });
+    const tile = screen.getByRole('button', { name: /^Assassin/ });
     expect(within(tile).getAllByText(/Lab \d/)).toHaveLength(1);
     expect(tile.textContent).not.toContain('too low');
   });

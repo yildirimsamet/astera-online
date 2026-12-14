@@ -34,15 +34,16 @@ describe('siege2d traps', () => {
 
   it('a Pulse Spring throws the heaviest ships off, up to 10 housing; the rest stay', () => {
     const s = createSiege({ layout: [trap('PULSE_SPRING', 20, 20)], seed: 1 });
-    deployShip(s, { ship: 'SNIPER', level: 1, x: 20.5, y: 20.5 });             // housing 2
+    deployShip(s, { ship: 'SNIPER', level: 1, x: 20.5, y: 20.5 });             // housing 4
     s.tick += 11;
-    deployShip(s, { ship: 'SHIELD', level: 1, x: 20.6, y: 20.5 });             // 5
+    deployShip(s, { ship: 'SHIELD', level: 1, x: 20.6, y: 20.5 });             // 6
     s.tick += 11;
-    deployShip(s, { ship: 'SHIELD', level: 1, x: 20.7, y: 20.5 });             // 5
+    deployShip(s, { ship: 'SHIELD', level: 1, x: 20.7, y: 20.5 });             // 6: overflows 10
     s.tick += 11;
-    deployShip(s, { ship: 'REPAIR', level: 1, x: 20.5, y: 20.8 });             // 14: too heavy
+    deployShip(s, { ship: 'REPAIR', level: 1, x: 20.5, y: 20.8 });             // 6: overflows 10
     stepSiege(s);
-    expect(s.units.map((u) => u.alive)).toEqual([true, false, false, true]);
+    // Throws heaviest that fit 10 housing: first SHIELD (6) + SNIPER (4) = 10; the other two (6 each) stay.
+    expect(s.units.map((u) => u.alive)).toEqual([false, false, true, true]);
     expect(s.units[1]!.hp).toBe(0);
   });
 

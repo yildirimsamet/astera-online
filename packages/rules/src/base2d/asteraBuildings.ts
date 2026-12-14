@@ -46,6 +46,14 @@ export const DEUTERIUM_STORAGE_LEVELS: readonly CocLevel[] = [
   ...COC_BUILDINGS.DEUTERIUM_STORAGE.levels.slice(1).map((l) => ({ ...l, level: l.level + EARLY_DEUTERIUM_STORAGE.length - 1 })),
 ];
 
+/**
+ * FLEET HANGAR CAPACITY LADDER (A1, 2026-12-14): monotonically increasing across Lv 1..8 so
+ * Early Game KM 1 = 30 (1×30), KM 2 = 40 (1×40), KM 3 = 90 (2×45) without breaking COC_COUNTS_PER_KM.
+ */
+const FLEET_HANGAR_HOUSING = [30, 40, 45, 50, 55, 60, 65, 70] as const;
+export const FLEET_HANGAR_LEVELS: readonly CocLevel[] = COC_BUILDINGS.FLEET_HANGAR.levels.map((l, i) =>
+  (i < FLEET_HANGAR_HOUSING.length ? { ...l, housing: FLEET_HANGAR_HOUSING[i]! } : l));
+
 /** A refinery or extractor holds twelve hours of its own output at every level (owner 2026-12-09). */
 export const COLLECTOR_HOLD_HOURS = 12;
 const holdingHours = (levels: readonly CocLevel[]): readonly CocLevel[] =>

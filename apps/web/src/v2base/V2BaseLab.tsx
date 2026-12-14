@@ -7,6 +7,7 @@ import { BaseScene } from './BaseScene.js';
 import { InfoSheet } from './InfoSheet.js';
 import { itemAt, nearestTile, sceneItems } from './baseView.js';
 import { beginBattle, commitPlan, scoutSession, type LiveRaid } from './liveRaid.js';
+import { MeydanSimScreen } from './MeydanSimScreen.js';
 import { PadRocket } from './PadRocket.js';
 import { ParkedFleet } from './ParkedFleet.js';
 import { PracticeRaidScreen } from './PracticeRaidScreen.js';
@@ -16,15 +17,18 @@ import './v2base.css';
 
 /**
  * `?v2base=1` (DEV): the 3D base scene on the starter base or a sample KM 5 base (step 4.2);
+ * `&sim=1`: the WYSIWYG 3D Meydan fleet-vs-fleet simulator running the real `@astera/rules/siege2d` engine;
  * `&practice=1`: the practice raid on the pirate outpost, `&practice=km5` a whole fleet on the sample base: a siege
  * without a raid's waits. On the scene: `&rocket=land|lift` plays the cargo rocket's landing or liftoff on the sample
  * base's pad 3.5 s after load, `&stage=TYPE&level=N` that thing's information sheet (its 3D stage), `&sounds=1` a page of buttons that play every cue (the sound room), `&fleet=arrive` makes 6 parked ships fly in then (the sample has no pad: the command centre's footprint stands in for a hangar).
  */
 export function V2BaseLab() {
-  const practice = new URLSearchParams(window.location.search).get('practice');
-  if (new URLSearchParams(window.location.search).get('sounds') === '1') return <SoundRoom />;
-  const stage = new URLSearchParams(window.location.search).get('stage');
-  if (stage !== null && isBaseItemType(stage)) return <InfoSheet type={stage} level={Number(new URLSearchParams(window.location.search).get('level') ?? 1)} onClose={() => undefined} />;
+  const params = new URLSearchParams(window.location.search);
+  const practice = params.get('practice');
+  if (params.get('sim') === '1') return <MeydanSimScreen />;
+  if (params.get('sounds') === '1') return <SoundRoom />;
+  const stage = params.get('stage');
+  if (stage !== null && isBaseItemType(stage)) return <InfoSheet type={stage} level={Number(params.get('level') ?? 1)} onClose={() => undefined} />;
   if (practice === '1') return <PracticeRaidScreen onDone={() => undefined} />;
   if (practice === 'km5') return <PracticeRaidScreen session={km5Raid} start={km5Battle} onDone={() => undefined} />;
   return <SceneLab />;

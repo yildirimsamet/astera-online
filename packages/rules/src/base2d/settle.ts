@@ -1,7 +1,7 @@
 import { COC_BUILDINGS, COC_TRAPS, type CocLevel } from './cocData.generated.js';
 import {
   ALLOY_REFINERY_LEVELS, ASTERA_BUILDINGS, COMMAND_CENTER_LEVELS, CRYSTAL_EXTRACTOR_LEVELS, DEUTERIUM_DRILL_LEVELS, DEUTERIUM_STORAGE_LEVELS,
-  isAsteraBuilding, needsFor,
+  FLEET_HANGAR_LEVELS, isAsteraBuilding, needsFor,
 } from './asteraBuildings.js';
 import { freeBuilders, speedUpGems } from './gems.js';
 import { isTrap, type BaseItemType } from './grid.js';
@@ -80,6 +80,7 @@ export function levelsOf(type: BaseItemType): readonly CocLevel[] {
   if (isTrap(type)) return TRAP_LEVELS[type] ?? COC_TRAPS[type].levels;
   if (isAsteraBuilding(type)) return ASTERA_BUILDINGS[type].levels;
   if (type === 'COMMAND_CENTER') return COMMAND_CENTER_LEVELS;
+  if (type === 'FLEET_HANGAR') return FLEET_HANGAR_LEVELS;
   if (type === 'DEUTERIUM_DRILL') return DEUTERIUM_DRILL_LEVELS;
   if (type === 'DEUTERIUM_STORAGE') return DEUTERIUM_STORAGE_LEVELS;
   if (type === 'ALLOY_REFINERY') return ALLOY_REFINERY_LEVELS;

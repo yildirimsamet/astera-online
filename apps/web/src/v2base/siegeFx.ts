@@ -72,14 +72,15 @@ const OURS = '#8fd6ff';
 const HEAL = '#62f0a0';
 const CONTROL = '#b48cff';
 const COLD: Readonly<Record<ShipType, string>> = {
-  SWARM: OURS, SNIPER: OURS, SHIELD: OURS, BOMBER: OURS, HUNTER: OURS, REPAIR: HEAL, GUARDIAN: OURS, ASSASSIN: OURS, LANCER: OURS, VORTEX: CONTROL, EMP: CONTROL,
+  SWARM: OURS, BULWARK: OURS, SNIPER: OURS, SHIELD: OURS, REPAIR: HEAL, SHREDDER: CONTROL,
+  BOMBER: OURS, HUNTER: OURS, GUARDIAN: OURS, ASSASSIN: OURS, LANCER: OURS, VORTEX: CONTROL, EMP: CONTROL,
 };
 const HOSTILE = '#ff8a5a';
 /** Room a ship takes, so its blast fits it. */
 // Twice the old size, as the hulls were doubled (owner 2026-12-05); a Swarm's drones half again.
 /** The blast of a ship with no drawn hull (nothing on the field to measure): tiles. */
-const BLAST: Readonly<Record<ShipType, number>> = { SWARM: 0.5, SNIPER: 1.1, SHIELD: 0.9, BOMBER: 0.8, HUNTER: 0.8, REPAIR: 0.8, GUARDIAN: 0.8, ASSASSIN: 0.9, LANCER: 1, VORTEX: 0.8, EMP: 0.8 };
-const BULK: Readonly<Record<ShipType, number>> = { SWARM: 0.56, SNIPER: 1.03, SHIELD: 1.5, BOMBER: 1.22, HUNTER: 1.13, REPAIR: 1.5, GUARDIAN: 1.5, ASSASSIN: 1.22, LANCER: 1.32, VORTEX: 1.41, EMP: 1.41 };
+const BLAST: Readonly<Record<ShipType, number>> = { SWARM: 0.5, BULWARK: 0.9, SNIPER: 1.1, SHIELD: 0.9, REPAIR: 0.8, SHREDDER: 0.85, BOMBER: 0.8, HUNTER: 0.8, GUARDIAN: 0.8, ASSASSIN: 0.9, LANCER: 1, VORTEX: 0.8, EMP: 0.8 };
+const BULK: Readonly<Record<ShipType, number>> = { SWARM: 0.56, BULWARK: 1.5, SNIPER: 1.03, SHIELD: 1.5, REPAIR: 1.5, SHREDDER: 1.35, BOMBER: 1.22, HUNTER: 1.13, GUARDIAN: 1.5, ASSASSIN: 1.22, LANCER: 1.32, VORTEX: 1.41, EMP: 1.41 };
 
 type At = readonly [number, number, number];
 const mote = (art: FxArt, at: At, over: Partial<Mote>): Mote => ({
@@ -191,6 +192,22 @@ function strikeMotes(by: ShipType, middle: At, b: At, color: string, nose?: At, 
       muzzle(a, b, blast, color, 0),
       mote('TEAR', a, { to: b, color, life: 0.2, size: [0.5, 0.5], wide: 2.2, reach: 'ALONG', play: false, fade: [0, 0] }),
       ...hit(b, 0.9, 0.2, turn),
+    ];
+    // BULWARK (VFX brief): short-range heavy flak shell that kicks wide metal sparks on impact to signal 2-target cleave.
+    // Assets: MUZZLE, TEAR slug, SPIKES cleave burst, hit shards. Why: visually separates close armored flak from Shield's single slug.
+    case 'BULWARK': return [
+      muzzle(a, b, blast, color, 0),
+      mote('TEAR', a, { to: b, color, life: 0.16, size: [0.46, 0.46], wide: 2.4, reach: 'ALONG', play: false, fade: [0, 0] }),
+      mote('SPIKES', b, { color, delay: 0.16, life: 0.22, size: [0.65, 1.15], turn, fade: [0, 0.45] }),
+      ...hit(b, 0.95, 0.16, turn),
+    ];
+    // SHREDDER (VFX brief): mid-range violet corrosive bolt that pops into a tight burst on impact so armor shred reads cleanly.
+    // Assets: MUZZLE, BOLT, BURST, hit shards. Why: keeps per-hit FX compact per owner 2026-12-06 clarity rule while signalling corrosion.
+    case 'SHREDDER': return [
+      muzzle(a, b, blast, color, 0),
+      mote('BOLT', a, { to: b, color, life: 0.2, size: [0.36, 0.36], wide: 3.0, reach: 'ALONG', play: false, fade: [0, 0] }),
+      mote('BURST', b, { color, delay: 0.2, life: 0.34, size: [0.65, 1.15], turn, fade: [0, 0.45] }),
+      ...hit(b, 0.85, 0.2, turn),
     ];
     case 'BOMBER': return [
       mote('COMET', a, { to: b, color, life: 0.26, lob: 1.1, size: [0.46, 0.5], wide: 2.1, reach: 'ALONG', play: false, fade: [0, 0] }),

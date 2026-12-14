@@ -12,7 +12,8 @@ import './raid2dLab.css';
  * open edge of the field, watch the siege run on the same rules the server replays.
  */
 const NAMES: Record<ShipType, string> = {
-  SWARM: 'Sürü', SNIPER: 'Nişancı', SHIELD: 'Kalkan', BOMBER: 'Bombacı', HUNTER: 'Avcı', REPAIR: 'Tamirci', GUARDIAN: 'Muhafız', ASSASSIN: 'Suikastçı', LANCER: 'Mızrakçı', VORTEX: 'Girdap', EMP: 'EMP',
+  SWARM: 'Sürü', BULWARK: 'Zırhlı', SNIPER: 'Nişancı', SHIELD: 'Kalkan', REPAIR: 'Tamirci', SHREDDER: 'Aşındırıcı',
+  BOMBER: 'Bombacı', HUNTER: 'Avcı', GUARDIAN: 'Muhafız', ASSASSIN: 'Suikastçı', LANCER: 'Mızrakçı', VORTEX: 'Girdap', EMP: 'EMP',
 };
 const REFUSAL: Record<string, string> = {
   RED_ZONE: 'Binaların dibine bırakılamaz', NO_SHIP_CHOSEN: 'Önce bir gemi seç', NO_SHIP_LEFT: 'Bu gemiden kalmadı',

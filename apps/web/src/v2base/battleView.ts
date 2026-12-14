@@ -1,6 +1,6 @@
 import { GRID } from '@astera/rules/base2d';
 import {
-  BASE_SIDES, FIELD_GAP, MEYDAN, TAUNT_RADIUS, bodiesOf, createField, fieldToWorld, isCapsuleCommand, isPlanCommand,
+  BASE_SIDES, FIELD_GAP, FIELD_ROLE, MEYDAN, TAUNT_RADIUS, bodiesOf, createField, fieldToWorld, isCapsuleCommand, isPlanCommand,
   type BaseSide, type BattleState, type FieldEvent, type FieldShip, type SiegeZone,
 } from '@astera/rules/siege2d';
 import { ISO, fitZoom, tacticalPose, type Pose } from './cameraView.js';
@@ -80,11 +80,9 @@ function fieldSprite(u: FieldShip): UnitSprite {
 /** A Shield's barrier left, 0–1: nothing while it is broken or jammed (K1b). */
 const guardOf = (u: FieldShip): number => (u.down > 0 || u.jammed > 0 || u.barrierMax <= 0 ? 0 : u.barrier / u.barrierMax);
 
-/** Where a field Shield's front looks, in base tiles: at its mark, or straight at the foe's side. */
+/** Where a field ship's true nose (`u.face`) looks, in base tiles: synced with `facesByNose` in `field.ts`. */
 function frontOf(b: BattleState, u: FieldShip): { x: number; y: number } {
-  const mark = u.target >= 0 ? b.field.ships[u.target] : undefined;
-  if (mark?.alive) return fieldToWorld(b.side, mark.x, mark.y);
-  return fieldToWorld(b.side, u.x, u.y + (u.team === 'ATTACK' ? -2 : 2));
+  return fieldToWorld(b.side, u.x + Math.cos(u.face) * 2, u.y + Math.sin(u.face) * 2);
 }
 
 /** The ground angle a ring turns to so its +x points from `a` to `b` (three.js turns about +y: x to −z). */
@@ -126,9 +124,8 @@ export function fieldMoments(b: BattleState, events: readonly FieldEvent[]): Sie
       out.push({ kind: e.kind === 'OVERLOAD' ? 'SHATTER' : 'RAISE', by: u.ship, from: u.idx, x0: p.x, y0: p.y, x1: f.x, y1: f.y, foe: u.team === 'DEFENSE' });
       continue;
     }
-    // A landing draws nothing more: the shot drew its own landing when it left (`flown`); a well's or a pulse's
-    // twist and discharge are in the Vortex's and the EMP's own strike.
-    if (e.kind === 'BURST' || e.kind === 'HIT' || e.kind === 'WELL' || e.kind === 'PULSE') continue;
+    // A landing draws nothing more here (VFX for DEFLECT/SHRED/SHRAPNEL wire in Faz 4).
+    if (e.kind === 'BURST' || e.kind === 'HIT' || e.kind === 'WELL' || e.kind === 'PULSE' || e.kind === 'DEFLECT' || e.kind === 'SHRED' || e.kind === 'SHRAPNEL') continue;
     const by = ships[e.by];
     if (!by) continue;
     const from = world(by.x, by.y);
@@ -247,22 +244,26 @@ export interface TauntRing {
   lure: boolean;
 }
 
-/** Where the Shields draw fire now: mine as I line up, both sides' on the field (a jammed one draws none), none in the siege. */
+/** Where taunting tanks draw fire and directional barriers face: separated by `taunts` vs `barrierMax > 0`. */
 export function tauntRings(live: LiveRaid): TauntRing[] {
   const b = live.battle;
   if (!b) {
-    // Each side's Shields face the other's field: mine the base, the home fleet's (seen in the scout) the attacker.
+    // Each side's front tanks face the other's field: mine the base, the home fleet's (seen in the scout) the attacker.
     const here = fieldToWorld(live.side, 0, 0);
     const face = { ATTACK: ringYaw(here, fieldToWorld(live.side, 0, -1)), DEFENSE: ringYaw(here, fieldToWorld(live.side, 0, 1)) };
-    return battleSprites(live).filter((u) => u.ship === 'SHIELD')
-      .map((u) => ({ idx: u.idx, x: u.x, y: u.y, radius: TAUNT_RADIUS, team: u.team, face: face[u.team], guard: 1, lure: u.team === 'ATTACK' }));
+    return battleSprites(live).filter((u) => FIELD_ROLE[u.ship].taunts || (FIELD_ROLE[u.ship].barrier ?? 0) > 0)
+      .map((u) => ({
+        idx: u.idx, x: u.x, y: u.y, radius: TAUNT_RADIUS, team: u.team, face: face[u.team],
+        guard: (FIELD_ROLE[u.ship].barrier ?? 0) > 0 ? 1 : 0,
+        lure: FIELD_ROLE[u.ship].taunts && u.team === 'ATTACK',
+      }));
   }
   if (b.phase === 'SIEGE') return [];
   const chosen = new Set(live.chosen);
-  return b.field.ships.filter((u) => u.alive && u.ship === 'SHIELD' && u.jammed === 0).map((u) => {
+  return b.field.ships.filter((u) => u.alive && (u.taunts || u.barrierMax > 0) && u.jammed === 0).map((u) => {
     const at = fieldToWorld(b.side, u.x, u.y);
-    const lure = u.team === 'ATTACK' && chosen.has(u.fleetIdx);
-    return { idx: u.idx, ...at, radius: TAUNT_RADIUS, team: u.team, face: ringYaw(at, frontOf(b, u)), guard: guardOf(u), lure };
+    const lure = u.taunts && u.team === 'ATTACK' && chosen.has(u.fleetIdx);
+    return { idx: u.idx, ...at, radius: TAUNT_RADIUS, team: u.team, face: ringYaw(at, frontOf(b, u)), guard: u.barrierMax > 0 ? guardOf(u) : 0, lure };
   });
 }
 
