@@ -1,0 +1,130 @@
+# Savaş — Game Design Review (2026-12-15)
+
+Owner isteği (2026-12-15): savaş akışı, görsel tasarım, UI/UX, VFX, atmosfer, oynanış ve anlaşılırlık için profesyonel
+bir game design review. Review tek seferde değil, ayrı turlarda ve her tur kendi merceğiyle yapıldı. Modeller artık
+premium (11 yeni gövde, `e954341d`). Atmosfer, prop'lar ve efektler de aynı çıtaya çıkmalı.
+
+**Kanıt:**
+- Gerçek oyun, `?v2base=1&practice=km5`, 350×812 ekran, DPR 2.
+- 26 kare, 70 saniye: açılış → alan seçimi → dizilim → meydan → kuşatma.
+- Fotoğraflar: `docs/savas-review-2026-12-15/` (`acilis`, `meydan`, `meydan-yakin`, `kusatma`, `kusatma-yakin`).
+- Kod envanteri: `siegeFx.ts` `motesOf`, `battleSound.ts`, `BaseScene.tsx` ışıkları.
+
+**El kitabı ilkeleri:**
+- Game feel: GF-01, GF-02, GF-03, GF-05, GF-06, GF-14, GF-15.
+- UI: UI-01, UI-02, UI-03, UI-15.
+- Animasyon ve tasarım: AN-03, DF-03, DF-12.
+- Ses: AU-01, AU-03, AU-05, AU-06, AU-07.
+
+"Basis: Elaboration" olan ilkeler ilke olarak kullanıldı; kanıt yerine konmadı. "İşe yarar" dediğim her öneri playtest
+ister.
+
+**Öncelik etiketleri:**
+- **P0:** Oyuncuyu yanıltıyor ya da kırık.
+- **P1:** Premium çıtanın altında, savaşın kalbinde.
+- **P2:** Cila.
+
+---
+
+## Tur 1 — Savaş akışı ve oynanış (DF-03, DF-12, GF-02)
+
+| # | Bulgu | Kanıt | Öneri | Öncelik |
+|---|---|---|---|---|
+| A1 | **Meydan fazında oyuncunun hiçbir kararı yok.** Dizilimden sonra yaklaşık 35 sn izleniyor: emir yok, seçim yok (2026-12-15'ten beri bilerek kapalı), kapsül yok. DF-12: anlamlı seçim yoksa izlemek sıkar. | `meydan.webp` kare 0–15 | Meydanda 1–2 karar anı ver. Seçenekler: (a) tek bir "geri çekil / bas" komutu; (b) kapsül (EMP, kalkan) atma; (c) hızlandırma butonu. En ucuzu (c), en derini (b). Owner'a sorulacak: temel döngüye dokunuyor. | P1 |
+| A2 | **Meydanda saat, skor ve güç dengesi yok.** HUD yalnız "END BATTLE" gösteriyor. Kuşatmada "Battle ends in" ve "Destroyed %" çıkıyor. Oyuncu meydanda kimin kazandığını yalnız gözle tahmin ediyor. | `meydan.webp` HUD | Meydanda ince bir güç barı (`ForceBalance` var, yalnız kuşatmada gösteriliyor) ve sağ kalan sayısı. | P1 |
+| A3 | **Meydan → kuşatma geçişi kesik.** Kamera ve sahne birden değişiyor; "kazandık, üsse iniyoruz" anı yok (GF-02 "resolution"). | kare 15 → 16 | 1,2 sn'lik geçiş: meydan kazanıldı vurgusu (kalan filo toplanır), kamera üsse süzülür, "KUŞATMA" sözcüğü. | P1 |
+| A4 | **Kuşatmada filo tek bir topak hâlinde yürüyor.** Gemiler binaların arasında üst üste biniyor ve rolleri okunmuyor. | `kusatma-yakin.webp` | Filo zekâsındaki grup mantığının kuşatmaya da taşınması (A6 sonrası). Playtest konusu. | P2 |
+| A5 | **Savaş sonu belirsiz.** Yüzde artıyor ama yıldız anları (%50, merkez binanın düşmesi) kutlanmıyor (UI-08). | `kusatma.webp` | Yıldız kazanılınca rozet ve ses ("slam"). | P1 |
+
+## Tur 2 — Okunabilirlik ve UI/UX (GF-15, UI-01, UI-15, AN-03)
+
+| # | Bulgu | Kanıt | Öneri | Öncelik |
+|---|---|---|---|---|
+| B1 | **Kart ikonları eski modelleri gösteriyor.** Alttaki asker kartları ve bilgi kartları hâlâ eski gövde render'ları: yeni gemiyle kart eşleşmiyor. | tepsideki kartlar | `card` ve `icon` webp'lerini 11 yeni gövdeden yeniden render et (`tools/fleet-v2-assets.mjs`). Entegrasyonun eksik kalan parçası. | **P0** |
+| B2 | **Meydan bir "ikon çorbası".** 40'tan fazla gemi, her birinin üstünde takım noktası, onlarca can barı. Çarpışma hattında kimin kimi vurduğu okunmuyor. GF-15'in okunabilirlik hiyerarşisi bozuk: süs (bar, nokta) tehditten daha baskın. | `meydan-yakin.webp` | Can barı yalnız hasar almış gemide ve kısa süre görünsün (UI-02). Takım noktası, gövdenin altında ince bir takım halkasına dönsün. Hasar almamış gemi yalnız siluetiyle okunsun (AN-03). | P1 |
+| B3 | **Meydan kamerası çok uzak.** Premium modeller ekranda yaklaşık 12 px; detay hiç görünmüyor. | `meydan.webp` | Çarpışma hattına yaklaşan dinamik kamera (GF-13): açılışta tüm alan, temas anında hatta zoom, sonra geri. | P1 |
+| B4 | **"Field" yazısı İngilizce ve ufacık.** Faz adı görünmüyor; dil TR olsa da lab İngilizce açılıyor. | kare 0 | Faz başlığı büyük ve kısa ömürlü: "MEYDAN" / "KUŞATMA". Lab'ın dil parametresi kontrol edilecek. | P2 |
+| B5 | **Takımlar yalnız renkle ayrılıyor** (mavi/kırmızı nokta). UI-01: renk tek kanal olmamalı. | — | Düşmanın işaretine şekil farkı ver (nokta / elmas). | P2 |
+| B6 | **Seçim halkası** artık yalnız emir verilebilen fazda görünüyor (2026-12-15). Ama kuşatmada "seç → binaya dokun" yolu öğretilmiyor. | — | İlk kuşatmada tek satırlık ipucu (kural: "show, then do"). | P2 |
+
+## Tur 3 — VFX ve oyun hissi (GF-01, GF-03, GF-05, GF-06; VFX briefi kuralı)
+
+Var olan efektler (`motesOf`):
+- Ateş: SHOT/BLOW (namlu + mermi + iz), LANCE.
+- Kalkan: GUARD/SHATTER/RAISE.
+- Modüller: DEFLECT/SHRED/SHRAPNEL.
+- Diğer: AIM, HEAL, LAND/OUT, LOSS, FALL, BREAK, TRAP.
+
+| # | Bulgu | Kanıt | Öneri | Öncelik |
+|---|---|---|---|---|
+| C1 | **Gemi vuruluyor ama gövdesi tepki vermiyor.** `HIT` ve `HURT` boş dönüyor. Vuruş yalnız merminin sonunda bir kıvılcım. GF-03'ün ilk üç adımı eksik: flash, squash, knockback. | `siegeFx.ts` `case 'HIT': case 'HURT': return []` | Gövdeye 2 karelik beyaz flash (`hullTint` flash var, bağla), vuruş yönünde 0,05 karelik itme, temas noktasından yönlü kıvılcım. Ucuz, büyük etki. | P1 |
+| C2 | **Patlamalar yumuşak turuncu toplar.** Owner kuralı (2026-11-18): "yumuşak yuvarlak parlama yasak". Gemi ölümü (LOSS) ve bina düşüşü (FALL) uzakta portakal lekesi gibi duruyor. | `meydan-yakin.webp` ortadaki iki turuncu daire | Katmanlı patlama (araştırma, 80.lv): (1) 1 karelik sert beyaz çekirdek; (2) flipbook ateş (`vfx-graph-hits-impacts-v2` `fire4-3x2`); (3) dışa uçan gövde parçaları (`shards` var ama küçük); (4) yere ince şok halkası (`unique-stylized-explosions-v1` mesh halkalar); (5) kalan duman ve kıvılcım. | P1 |
+| C3 | **Kalkanın vuruş anı zayıf.** GUARD bir yay çiziyor ama mermi kalkana çarptığında vuruş noktasında halkalanan dalga yok. | — | Altıgen duvarda temas noktasından yayılan ripple (shader: rim + desen + yayılan halka, araştırma). `TauntRings` shader'ına "son vuruş noktası" uniform'u eklenir. | P1 |
+| C4 | **Ölen gemi iz bırakmıyor.** Meydanda enkaz yok; 30 sn sonra alan boş. | `meydan.webp` kare 8+ | Ölen gövdenin kararmış parçası 6–10 sn yerde dursun, sönmekte olan kıvılcımla. Savaşın bedelini gösterir ve ölçek hissi verir. | P1 |
+| C5 | **Yıkılan bina sadece kararıyor.** Üstünde yangın, duman ya da çatlak yok. | `kusatma-yakin.webp` (kararmış kareler) | Yıkık binada sürekli ince duman sütunu, köz ışığı ve devrilmiş parça. Kalıcı. | P1 |
+| C6 | **Hit stop ve sarsıntı yok** (yalnız FALL/TRAP sarsıyor). Büyük anlar (Lancer'ın delici atışı, CC'nin düşüşü, Kalkan'ın kırılması) ağırlık hissi vermiyor. | `shakeOf` | Yalnız 3 büyük anda 40–60 ms yavaşlama ve yönlü küçük sarsıntı (GF-05/06). Kalabalık vuruşlarda asla. | P2 |
+| C7 | **Namlu ateşi gemiyi aydınlatmıyor.** Ateşler gövdede ve zeminde ışık yapmıyor; sahne düz kalıyor. | — | Tur 4, D2. | P1 |
+| C8 | **Heal ışını ince ve kısa**, tamir okunmuyor. | — | Tamir eden ile edilen arasında sürekli bir bağ (soluk dalgalanan ip) ve hedef gövdede yukarı süzülen yeşil parçacık. | P2 |
+| C9 | **Egzozlar** yeni gövdelerde doğru noktada ve gövde renginde (`e954341d`). Eksik: hızlanırken alev uzayıp parlaklaşıyor ama ısı titreşimi yok. | — | İsteğe bağlı; düşük öncelik. | P2 |
+
+**Her yeni efekt için VFX briefi zorunlu** (3 satır: fiziksel olarak ne oluyor, hangi asset, neden). Uygulama planında her
+C-maddesi kendi briefiyle gelecek.
+
+## Tur 4 — Atmosfer, ışık ve sahne
+
+| # | Bulgu | Kanıt | Öneri | Öncelik |
+|---|---|---|---|---|
+| D1 | **Post-process yok.** v2 sahnesinde bloom, renk derecelendirme ve vinyet hiç yok (galaksi `EffectComposer` kullanıyor, v2 kullanmıyor). Parlayan şeyler (egzoz, mermi, kalkan) "parlamıyor", yalnız açık renk. | `BaseScene.tsx` | Seçici, düşük maliyetli bloom: yalnız emissive katman, yarım çözünürlük. Bir de hafif ton eğrisi. Owner'ın "glow yasağı" yumuşak hale içindir; bu ise ışık kaynağının doğal taşması. **Owner'a sorulacak** (ödünleşim: S22'de ~1–2 ms). | P1 |
+| D2 | **Işık tek güneş + hemisfer.** Ateş, patlama ve kalkan sahneyi aydınlatmıyor. | `BaseScene.tsx:118,306` | Gerçek ışık yerine ucuz hile (memory: "perf tricks over lights"): zemine eklenen ışık kartları (additive, yüze bakan quad). Patlamada 0,3 sn turuncu, kalkanda mavi. | P1 |
+| D3 | **Meydan zemini üsle aynı karo deck.** Uzayda bir savaş alanı gibi değil, bir otopark gibi okunuyor; "yaşayan NASA fotoğrafı" hissi yok. | `meydan.webp` | Meydanın kendi kimliği: daha karanlık, uzayı gösteren açıklıkları olan bir platform; kenarda işaret ışıkları; uzak arka planda gezegen veya nebula. | P1 |
+| D4 | **Kuşatma çevresindeki kayalar "hamur" gibi** yuvarlak ve oyuncak gibi duruyor. Memory'deki "aggressive premium sci-fi, never cute" kuralıyla çelişiyor. | `acilis.webp` | Sert kırıklı asteroit kayaları ve kristal damarlar; renkleri soğuk tut. | P2 |
+| D5 | **Ortamda hareket yok.** Sahne savaş dışında donuk: duman, toz, uzak trafik, yanıp sönen işaret ışığı yok (AN-04). | — | Ucuz ortam hareketi: kaydırılan gürültüyle zemin sisi, ağır dönen radar, yanıp sönen pist ışıkları. | P2 |
+| D6 | **Gölgeler** gemilerin altında var ve yüksekliğe bağlı; iyi. Binalar da gölge düşürüyor. Değişiklik gerekmiyor. | — | — | — |
+
+## Tur 5 — Ses ve haptik (AU-01, AU-03, AU-05, AU-06, AU-07, GF-14)
+
+| # | Bulgu | Kanıt | Öneri | Öncelik |
+|---|---|---|---|---|
+| E1 | **Müzik ve ortam sesi yok.** Savaş sessiz bir tabanda geçiyor. | `battleSound.ts` | Uyarlanır müzik: meydan gerilimi, temas anında yükselen katman, kuşatma ritmi, zafer ve yenilgi stinger'ı (AU-07). Hazır pack kullanılabilir. | P1 |
+| E2 | **HEAL, LAND ve OUT sessiz.** | `battleSound.ts:47` | Tamir: yumuşak yükselen ton. İniş: ağır "thump". | P2 |
+| E3 | **Haptik yalnız bina düşüşünde.** | `SiegeLayer.tsx:182` | Kendi gemin ölünce kısa bir tap; yıldız kazanınca "success". | P2 |
+| E4 | **Ses önceliği ve voice limit** kalabalık çarpışmada belirsiz (AU-05). | — | Aynı ipucunun aynı anda en fazla 4 sesi; yakın ve büyük olay önde. | P2 |
+
+---
+
+## Özet ve önerilen sıra
+
+1. **P0 — B1:** Kart ve ikon görsellerini yeni gövdelerden yeniden render et. Bu, devam eden model entegrasyonunun parçası; sıradaki iş bu.
+2. **P1 game feel paketi (kod, sanat gerekmez):**
+   - C1: vuruş tepkisi.
+   - C2: katmanlı patlama, kütüphaneden.
+   - C3: kalkan ripple'ı.
+   - C4 ve C5: enkaz, yanan binalar.
+   - D2: ışık kartları.
+3. **P1 okunabilirlik:**
+   - B2: bar ve nokta azaltma.
+   - B3: dinamik kamera.
+   - A2: meydan güç barı.
+   - A3: faz geçişi.
+4. **Owner kararı gereken maddeler:**
+   - A1: meydanda karar (temel döngü).
+   - D1: post-process ve bloom (performans ve parlama ödünleşimi).
+   - D3: meydan sahnesinin kimliği (sanat yönü).
+   - E1: müzik kaynağı.
+5. **P2 cila:** geri kalanlar.
+
+Kütüphanede hazır olanlar (`~/Desktop/Coding/MyProjects/game-assets`):
+- `unique-stylized-explosions-v1`: flare dokuları, şok mesh'leri.
+- `vfx-graph-hits-impacts-v2`: ateş flipbook'u, flash'lar.
+- `unique-aoe-magic-v1`: `circlewave` flipbook, kırılma halkaları.
+- `space-combat-kit`: egzoz glow ve distortion.
+- `unique-projectiles-v1/v3`: beam ve trail.
+
+Kütüphanede eksik olan: yüksek kaliteli **gemi enkazı / gövde parçası mesh'leri** ve **savaş müziği**.
+
+**Kaynaklar (araştırma):**
+- 80.lv, katmanlı patlama döküm yazıları: impact explosion study, anime-style flipbook explosions.
+- gamedev.net shaderlab, "energy shield": rim + desen + ripple.
+- 80.lv, "dynamic hexagon shield".
+- realtimevfx.com sketch'leri.
+- Unity Asset Store, "Sci-Fi Tech VFX" (EMP halka filamenti).
