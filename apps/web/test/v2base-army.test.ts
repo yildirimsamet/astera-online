@@ -112,3 +112,40 @@ describe('v2 army queue cards', () => {
     expect(queueCards([], () => true, T0)).toEqual([]);
   });
 });
+
+/** Faz 4 (docs/filo-savas-tasarim-ve-yol-haritasi-2026-12-14.md §4): the Module Workshop shelf. */
+describe('v2 module workshop view', () => {
+  const shop = (over: Partial<BaseDoc> = {}): BaseDoc => {
+    const d = armed();
+    return { ...d, econ: { ...d.econ, resources: { ALLOY: 50_000, CRYSTAL: 50_000, DEUTERIUM: 0 }, buildings: [...d.econ.buildings, { id: 'mw', type: 'MODULE_WORKSHOP', level: 1 }] }, ...over };
+  };
+
+  it('without a workshop: level 0, no slot, every part refused for the missing workshop', () => {
+    const v = armyView(armed(), T0).workshop;
+    expect(v).toMatchObject({ level: 0, slots: 0, running: null });
+    expect(v.rows.every((r) => r.refusal === 'NO_WORKSHOP' && r.level === 0)).toBe(true);
+  });
+
+  it('lists each part with its level, its effect now and next, and the next level’s price', () => {
+    const v = armyView(shop({ modules: { FRACTURE_AMP: 1 } }), T0).workshop;
+    expect(v).toMatchObject({ level: 1, slots: 1 });
+    expect(v.rows.map((r) => r.module)).toEqual(['POWER_CORE', 'REINFORCED_HULL', 'FRACTURE_AMP', 'DEATH_SHRAPNEL']);
+    expect(v.rows.find((r) => r.module === 'POWER_CORE')).toMatchObject({ level: 1, effect: 8, nextEffect: 11, next: { cost: 12_000, resource: 'CRYSTAL', seconds: 1_800 }, refusal: null });
+    expect(v.rows.find((r) => r.module === 'DEATH_SHRAPNEL')).toMatchObject({ level: 0, effect: 0, nextEffect: 16, next: { cost: 8_000, resource: 'ALLOY', seconds: 900 } });
+    const top = armyView(shop({ modules: { POWER_CORE: 3 } }), T0).workshop.rows.find((r) => r.module === 'POWER_CORE');
+    expect(top).toMatchObject({ level: 3, effect: 14, nextEffect: null, next: null, refusal: 'MAX_LEVEL' });
+  });
+
+  it('a part in work shows its clock and gem price, and the others say the workshop is busy', () => {
+    const v = armyView(shop({ moduleQueue: { module: 'FRACTURE_AMP', toLevel: 1, endsAt: T0 + 60_000 } }), T0).workshop;
+    expect(v.running).toMatchObject({ module: 'FRACTURE_AMP', toLevel: 1, endsAt: T0 + 60_000 });
+    expect(v.running!.finishGems).toBeGreaterThan(0);
+    expect(v.rows.find((r) => r.module === 'POWER_CORE')?.refusal).toBe('BUSY');
+  });
+
+  it('each ship type shows what it wears and the owned parts it could wear', () => {
+    const v = armyView(shop({ modules: { FRACTURE_AMP: 2 }, loadouts: { SNIPER: ['FRACTURE_AMP'] } }), T0).workshop;
+    expect(v.loadouts.find((l) => l.ship === 'SNIPER')).toEqual({ ship: 'SNIPER', worn: ['FRACTURE_AMP'], options: ['POWER_CORE', 'REINFORCED_HULL', 'FRACTURE_AMP'] });
+    expect(v.loadouts.find((l) => l.ship === 'REPAIR')).toEqual({ ship: 'REPAIR', worn: [], options: ['POWER_CORE', 'REINFORCED_HULL'] });
+  });
+});

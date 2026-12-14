@@ -304,6 +304,7 @@ export const base2 = {
       LAB: "Investigación",
       REPAIR: "Astillero de reparación",
       CAPSULES: "Cápsulas",
+      WORKSHOP: "Taller",
     },
   },
   launch: {
@@ -425,6 +426,8 @@ export const base2 = {
     storyTitle: "¿Qué pasó?",
     storyTop: "Más daño: {{ship}}, {{amount}}",
     storyBlocked: "Tus Escudos pararon {{count}} disparos",
+    storyDeflected: "Tu blindaje desvió {{amount}} de daño",
+    storyShrapnel: "Tu metralla causó {{amount}} de daño",
     storyLost: "{{time}} · Perdiste {{count}} {{ship}}",
     storyLostShield: "{{time}} · Cayó tu Escudo, perdiste {{count}} {{ship}}",
     storyKilled: "{{time}} · El enemigo perdió {{count}} {{ship}}",
@@ -513,6 +516,19 @@ export const base2 = {
       EARLY_WARNING: { name: "Aviso Temprano", what: "Aviso de ataque" },
       BURIED_VAULTS: { name: "Bóvedas Ocultas", what: "Parte saqueable" },
       FORTRESS_SHIELD: { name: "Escudo de Fortaleza", what: "Daño a edificios en los primeros 30 s" },
+    },
+  },
+  modules: {
+    noWorkshop: "Construye primero un Taller de módulos",
+    parts: "Piezas",
+    fit: "Equipar naves · 1 pieza por tipo",
+    none: "Ninguna",
+    upgrading: "Mejorando",
+    items: {
+      POWER_CORE: { name: "Núcleo de energía", effect: "+{{value}} % de daño (reparación en la nave de reparación)" },
+      REINFORCED_HULL: { name: "Casco reforzado", effect: "+{{value}} % de casco" },
+      FRACTURE_AMP: { name: "Amplificador de fractura", effect: "+{{value}} % de daño a objetivos con blindaje roto o barrera caída" },
+      DEATH_SHRAPNEL: { name: "Metralla final", effect: "Al caer, daño de choque a enemigos cercanos: {{value}} % de su casco" },
     },
   },
   capsules: {

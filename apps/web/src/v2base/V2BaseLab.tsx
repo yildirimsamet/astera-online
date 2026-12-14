@@ -1,8 +1,10 @@
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import { GameButton } from '../game-ui/index.js';
 import { BATTLE_CUES, INTERFACE_CUES, playSound, useSoundEffects, type SoundCue } from '../lib/sound.js';
-import { SHIP_TYPES, cargoHold, isBaseItemType, layoutOf, starterBase, type LootTable } from '@astera/rules/base2d';
-import { FORMATIONS, sampleKm5Base, sampleKm5Garrisons, sampleShips, type Formation } from '@astera/rules/siege2d';
+import { SHIP_TYPES, cargoHold, isBaseItemType, layoutOf, settleDoc, starterBase, type BaseDoc, type LootTable } from '@astera/rules/base2d';
+import { FORMATIONS, sampleKm3Fleets, sampleKm5Base, sampleKm5Garrisons, sampleShips, type Formation } from '@astera/rules/siege2d';
+import { ArmySheet, type ArmyTab } from './ArmySheet.js';
+import { armyView } from './armyModel.js';
 import { BaseScene } from './BaseScene.js';
 import { InfoSheet } from './InfoSheet.js';
 import { itemAt, nearestTile, sceneItems } from './baseView.js';
@@ -11,6 +13,7 @@ import { MeydanSimScreen } from './MeydanSimScreen.js';
 import { PadRocket } from './PadRocket.js';
 import { ParkedFleet } from './ParkedFleet.js';
 import { PracticeRaidScreen } from './PracticeRaidScreen.js';
+import { treeView } from './treeModel.js';
 import type { RocketHome } from './rocketHome.js';
 import type { ArmyCounts, Parked } from './parkedModel.js';
 import './v2base.css';
@@ -18,7 +21,9 @@ import './v2base.css';
 /**
  * `?v2base=1` (DEV): the 3D base scene on the starter base or a sample KM 5 base (step 4.2);
  * `&sim=1`: the WYSIWYG 3D Meydan fleet-vs-fleet simulator running the real `@astera/rules/siege2d` engine;
- * `&practice=1`: the practice raid on the pirate outpost, `&practice=km5` a whole fleet on the sample base: a siege
+ * `&army=TAB` (SHIPYARD, LAB, REPAIR, CAPSULES, WORKSHOP): the army sheet on a starter base with every army building,
+ * six ship types and a part in work, to photograph a tab without a server;
+ * `&practice=1`: the practice raid on the pirate outpost, `&practice=km3` the KM 3 playtest (six Early ships, four parts a side), `&practice=km5` a whole fleet on the sample base: a siege
  * without a raid's waits. On the scene: `&rocket=land|lift` plays the cargo rocket's landing or liftoff on the sample
  * base's pad 3.5 s after load, `&stage=TYPE&level=N` that thing's information sheet (its 3D stage), `&sounds=1` a page of buttons that play every cue (the sound room), `&fleet=arrive` makes 6 parked ships fly in then (the sample has no pad: the command centre's footprint stands in for a hangar).
  */
@@ -27,11 +32,35 @@ export function V2BaseLab() {
   const practice = params.get('practice');
   if (params.get('sim') === '1') return <MeydanSimScreen />;
   if (params.get('sounds') === '1') return <SoundRoom />;
+  const army = params.get('army');
+  if (army !== null) return <ArmyLab tab={army as ArmyTab} />;
   const stage = params.get('stage');
   if (stage !== null && isBaseItemType(stage)) return <InfoSheet type={stage} level={Number(params.get('level') ?? 1)} onClose={() => undefined} />;
   if (practice === '1') return <PracticeRaidScreen onDone={() => undefined} />;
   if (practice === 'km5') return <PracticeRaidScreen session={km5Raid} start={km5Battle} onDone={() => undefined} />;
+  if (practice === 'km3') return <PracticeRaidScreen session={km3Raid} start={km5Battle} onDone={() => undefined} />;
   return <SceneLab />;
+}
+
+const ARMY_LAB_T0 = Date.UTC(2026, 11, 14);
+
+/** The army sheet on a sample doc: every army building at level 1, two of each Early ship, one part in work. */
+function ArmyLab({ tab: first }: { tab: ArmyTab }) {
+  const [tab, setTab] = useState(first);
+  const doc = useMemo((): BaseDoc => {
+    const d = starterBase(ARMY_LAB_T0);
+    const built = (['SHIPYARD', 'FLEET_HANGAR', 'RESEARCH_LAB', 'REPAIR_YARD', 'CAPSULE_LAB', 'MODULE_WORKSHOP'] as const).map((type) => ({ id: type, type, level: 1 }));
+    return settleDoc({
+      ...d, econ: { ...d.econ, buildings: [...d.econ.buildings, ...built] },
+      army: SHIP_TYPES.flatMap((ship) => [0, 1].map(() => ({ ship, level: 1, hpLost: 0 }))),
+      modules: { POWER_CORE: 1, REINFORCED_HULL: 2 }, loadouts: { SWARM: ['REINFORCED_HULL'] },
+      moduleQueue: { module: 'DEATH_SHRAPNEL', toLevel: 1, endsAt: ARMY_LAB_T0 + 9 * 60_000 },
+    }, ARMY_LAB_T0);
+  }, []);
+  return (
+    <ArmySheet view={armyView(doc, ARMY_LAB_T0)} tree={treeView(doc, ARMY_LAB_T0)} now={ARMY_LAB_T0} tab={tab} held={{ alloy: 20_000, crystal: 9_000, deuterium: 0, gem: 40 }}
+      onTab={setTab} onOpenTree={() => undefined} onCommand={() => undefined} onClose={() => undefined} />
+  );
 }
 
 /** A home fleet near the size of the attack, so the meydan can be judged; `&def=PINCER|HOOK|FORTRESS` lines it up. */
@@ -46,6 +75,12 @@ function km5Raid(): LiveRaid {
   const fleet = SHIP_TYPES.flatMap((ship) => sampleShips(ship, 1, ship === 'SWARM' ? 12 : 4));
   const { garrisons, formation } = km5Home();
   return scoutSession({ raidId: 'lab', layout: sampleKm5Base(), fleet, defence: { fleet: garrisons.flatMap((g) => g.ships), formation } });
+}
+
+/** The KM 3 playtest (Faz 4): six Early ships and four parts a side on the sample base, its home fleet in the standard line. */
+function km3Raid(): LiveRaid {
+  const { attack, home } = sampleKm3Fleets();
+  return scoutSession({ raidId: 'lab', layout: sampleKm5Base(), fleet: attack, defence: { fleet: home, formation: 'STANDARD' } });
 }
 
 /** Attack: the plan goes nowhere; the sample base's held ships meet the fleet in the defender's standard line. */

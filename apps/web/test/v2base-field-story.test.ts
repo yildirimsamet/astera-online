@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { FieldEvent } from '@astera/rules/siege2d';
+import type { TFunction } from 'i18next';
 import { newTally, storyOf, tallyField } from '../src/v2base/fieldStory.js';
+import { storyLines } from '../src/v2base/RaidEnd.js';
 
 /**
  * THE BATTLE'S REPORT CARD (savaş kalbi §5.3, S0.4; GF-05 / UI-07: the player learns why it went so): what did the most
@@ -51,7 +53,7 @@ describe('v2 battle report card', () => {
 
   it('a lone loss decides nothing; a battle with no events has an empty card', () => {
     expect(storyOf(run([[30, [{ kind: 'DOWN', to: 1 }]]]), 'ATTACK').moment).toBeNull();
-    expect(storyOf(newTally(), 'ATTACK')).toEqual({ top: null, blocked: 0, moment: null });
+    expect(storyOf(newTally(), 'ATTACK')).toEqual({ top: null, blocked: 0, deflected: 0, shrapnel: 0, moment: null });
   });
 
   it('losses far apart are not one moment, and a Shield lost long before does not count', () => {
@@ -60,4 +62,22 @@ describe('v2 battle report card', () => {
     const u = run([[0, [{ kind: 'OVERLOAD', to: 6 }]], [300, [{ kind: 'DOWN', to: 3 }, { kind: 'DOWN', to: 4 }]]]);
     expect(storyOf(u, 'ATTACK').moment).toEqual({ tick: 300, team: 'DEFENSE', ship: 'SNIPER', lost: 2, overload: false });
   });
+
+  it('adds what a side’s armour shrugged off and how much its shrapnel did (Faz 4)', () => {
+    const t = run([
+      [10, [{ kind: 'DEFLECT', by: 3, to: 0, absorbed: 12.4 }, { kind: 'DEFLECT', by: 4, to: 0, absorbed: 8 }, { kind: 'DEFLECT', by: 0, to: 3, absorbed: 5 }]],
+      [20, [{ kind: 'HIT', by: 1, to: 3, amount: 22 }, { kind: 'HIT', by: 1, to: 4, amount: 22 }, { kind: 'SHRAPNEL', by: 1, x: 10, y: 30, radius: 6 }]],
+      [30, [{ kind: 'HIT', by: 1, to: 5, amount: 9 }]],
+    ]);
+    expect(storyOf(t, 'ATTACK')).toMatchObject({ deflected: 20, shrapnel: 44 });
+    expect(storyOf(t, 'DEFENSE')).toMatchObject({ deflected: 5, shrapnel: 0 });
+  });
+
+  it('the card says the armour and shrapnel lines only when they happened', () => {
+    const t = ((key: string, v?: Record<string, unknown>) => `${key}:${JSON.stringify(v ?? {})}`) as unknown as TFunction;
+    const lines = storyLines({ top: null, blocked: 0, deflected: 1234, shrapnel: 56, moment: null }, 'ATTACK', t);
+    expect(lines).toEqual(['base2.live.storyDeflected:{"amount":"1,234"}', 'base2.live.storyShrapnel:{"amount":"56"}']);
+    expect(storyLines({ top: null, blocked: 0, deflected: 0, shrapnel: 0, moment: null }, 'ATTACK', t)).toEqual([]);
+  });
 });
+

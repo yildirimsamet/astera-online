@@ -1,7 +1,7 @@
 import {
-  CAPSULES, CAPSULE_TYPES, SHIPS, SHIP_TYPES, applyCommand, armyCapacity, capsuleCapacity, capsulesCount, rebuildCost, rebuildDeuterium,
-  researchLevel, researchStep, speedUpGems, trainSeconds,
-  type BaseCommand, type BaseDoc, type CapsuleType, type Researching, type ShipType, type StoredResource,
+  CAPSULES, CAPSULE_TYPES, MODULES, MODULE_IDS, MODULE_MAX_LEVEL, SHIPS, SHIP_TYPES, applyCommand, armyCapacity, capsuleCapacity, capsulesCount, rebuildCost, rebuildDeuterium,
+  moduleLevel, moduleSlots, researchLevel, researchStep, speedUpGems, trainSeconds, wornModules, workshopLevel,
+  type BaseCommand, type BaseDoc, type CapsuleType, type ModuleId, type Researching, type ShipType, type StoredResource,
 } from '@astera/rules/base2d';
 
 /**
@@ -36,6 +36,58 @@ export interface CapsuleRow {
   refusal: string | null;
   ready: number;
 }
+/** One part on the workshop shelf: its level, what it adds now and at the next level (one bucket per part), the next price. */
+export interface ModuleRow {
+  module: ModuleId;
+  level: number;
+  effect: number;
+  nextEffect: number | null;
+  next: { cost: number; resource: StoredResource; seconds: number } | null;
+  refusal: string | null;
+}
+/** What a ship type wears, and the owned parts it could wear. */
+export interface LoadoutRow { ship: ShipType; worn: ModuleId[]; options: ModuleId[] }
+export interface WorkshopView {
+  level: number;
+  slots: number;
+  running: { module: ModuleId; toLevel: number; endsAt: number; finishGems: number } | null;
+  rows: ModuleRow[];
+  loadouts: LoadoutRow[];
+}
+
+/** The part's one effect value at `level` (0 below level 1). */
+const effectAt = (id: ModuleId, level: number): number => {
+  const e = MODULES[id].effect;
+  const steps = e.dmgPct ?? e.hpPct ?? e.vsBrokenPct ?? e.deathBlastPct;
+  return level > 0 && steps ? steps[level - 1]! : 0;
+};
+
+function workshopOf(doc: BaseDoc, now: number): WorkshopView {
+  const level = workshopLevel(doc);
+  const owned = (id: ModuleId): number => moduleLevel(doc, id);
+  const q = doc.moduleQueue;
+  return {
+    level,
+    slots: moduleSlots(level),
+    running: q ? { ...q, finishGems: speedUpGems(Math.ceil((q.endsAt - now) / 1000)) } : null,
+    rows: MODULE_IDS.map((module): ModuleRow => {
+      const lv = owned(module);
+      const top = lv >= MODULE_MAX_LEVEL;
+      const price = top ? null : MODULES[module].prices[lv];
+      return {
+        module, level: lv, effect: effectAt(module, lv), nextEffect: top ? null : effectAt(module, lv + 1),
+        next: price ? { cost: price.cost, resource: MODULES[module].resource, seconds: price.seconds } : null,
+        refusal: refusalOf(doc, { kind: 'START_MODULE', module }, now),
+      };
+    }),
+    loadouts: SHIP_TYPES.map((ship): LoadoutRow => ({
+      ship,
+      worn: (doc.loadouts?.[ship] ?? []).filter((id) => owned(id) > 0),
+      options: MODULE_IDS.filter((id) => wornModules(ship, [id], owned, 1).length > 0),
+    })),
+  };
+}
+
 export interface ArmyView {
   room: { used: number; cap: number };
   queue: QueueItem<{ ship: ShipType }>[];
@@ -45,6 +97,8 @@ export interface ArmyView {
   /** Ships shot down defending the base (owner 2026-12-03): rebuilt in the dock at half price, twice as fast. */
   rebuild: { wrecks: WreckRow[]; queue: { ship: ShipType; readyAt: number }[] };
   /** Battle capsules made in the Capsule Lab (G7). */
+  /** The Module Workshop (Faz 4): parts to level, and what each ship type wears. */
+  workshop: WorkshopView;
   capsules: { labLevel: number; slots: { used: number; cap: number }; queue: QueueItem<{ capsule: CapsuleType }>[]; rows: CapsuleRow[] };
 }
 /** One order in a queue: what it is, what was paid for it (half comes back on a cancel), how long it takes and when it is done. */
@@ -123,6 +177,7 @@ export function armyView(doc: BaseDoc, now: number): ArmyView {
       }),
       queue: (doc.rebuild ?? []).map((q) => ({ ship: q.ship, readyAt: q.readyAt })),
     },
+    workshop: workshopOf(doc, now),
     capsules: {
       labLevel: capLab,
       slots: { used: capsulesCount(doc.capsules) + (doc.capsuleQueue ?? []).length, cap: capsuleCapacity(doc.econ.buildings) },

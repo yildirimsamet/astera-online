@@ -16,9 +16,9 @@ function base(): BaseDoc {
   return settleDoc({ ...doc, econ: { ...doc.econ, buildings: [...doc.econ.buildings, { id: 'ry', type: 'REPAIR_YARD', level: 1 }, { id: 'rl', type: 'RESEARCH_LAB', level: 1 }] },
     army: [0, 1, 2].map(() => ({ ship: 'SWARM' as const, level: 1, hpLost: 0 })) }, T0);
 }
-function open(tab: ArmyTab, doc = base()) {
+function open(tab: ArmyTab, doc = base(), gem = 0) {
   const onCommand = vi.fn<(cmd: BaseCommand) => void>();
-  render(<ArmySheet view={armyView(doc, T0)} tree={treeView(doc, T0)} onOpenTree={() => undefined} now={T0} tab={tab} held={{ alloy: 0, crystal: 0, deuterium: 0, gem: 0 }} onTab={() => undefined} onCommand={onCommand} onClose={() => undefined} />);
+  render(<ArmySheet view={armyView(doc, T0)} tree={treeView(doc, T0)} onOpenTree={() => undefined} now={T0} tab={tab} held={{ alloy: 0, crystal: 0, deuterium: 0, gem }} onTab={() => undefined} onCommand={onCommand} onClose={() => undefined} />);
   return onCommand;
 }
 
@@ -126,3 +126,54 @@ describe('v2 army sheet', () => {
   });
 });
 
+
+/** Faz 4: the Module Workshop shelf — level a part with one press, fit it to a ship type with one more. */
+describe('v2 army sheet: module workshop', () => {
+  const withShop = (over: Partial<BaseDoc> = {}): BaseDoc => {
+    const doc = base();
+    return { ...doc, econ: { ...doc.econ, buildings: [...doc.econ.buildings, { id: 'mw', type: 'MODULE_WORKSHOP', level: 1 }] }, ...over };
+  };
+
+  it('without a workshop the shelf says what to build', () => {
+    open('WORKSHOP');
+    expect(screen.getByText('Build a Module Workshop first')).toBeInTheDocument();
+  });
+
+  it('the army tabs fit five across a phone: a mark over each name', () => {
+    open('WORKSHOP');
+    expect(screen.getByRole('tablist').className).toContain('gk-tabs--stacked');
+  });
+
+  it('the part in work shows its clock, not a lock', () => {
+    open('WORKSHOP', withShop({ moduleQueue: { module: 'DEATH_SHRAPNEL', toLevel: 1, endsAt: T0 + 60_000 } }));
+    const tile = document.querySelector('[data-tile="part-DEATH_SHRAPNEL"]')!;
+    expect(tile.textContent).not.toMatch(/Already working/);
+    expect(tile.textContent).not.toMatch(/15m/); // the next level's 15-minute price stays hidden while one is in work
+  });
+
+  it('a part tile starts its next level with START_MODULE', () => {
+    const onCommand = open('WORKSHOP', withShop());
+    fireEvent.click(screen.getByRole('button', { name: /^Fracture Amp/ }));
+    expect(onCommand).toHaveBeenCalledWith({ kind: 'START_MODULE', module: 'FRACTURE_AMP' });
+  });
+
+  it('a part in work shows its clock and finishes for gems with FINISH_MODULE', () => {
+    const onCommand = open('WORKSHOP', withShop({ moduleQueue: { module: 'DEATH_SHRAPNEL', toLevel: 1, endsAt: T0 + 60_000 } }), 1_000);
+    expect(screen.getByText(/Death Shrapnel.*1/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Finish/ }));
+    expect(onCommand).toHaveBeenCalledWith({ kind: 'FINISH_MODULE' });
+  });
+
+  it('a ship type wears an owned part with one press, and takes it off with “None”', () => {
+    const onCommand = open('WORKSHOP', withShop({ loadouts: { SWARM: ['REINFORCED_HULL'] } }));
+    fireEvent.click(screen.getByRole('button', { name: /Swarm.*Reinforced Hull/ }));
+    const row = screen.getByRole('radiogroup', { name: /Swarm/ });
+    fireEvent.click(within(row).getByRole('radio', { name: 'Power Core' }));
+    expect(onCommand).toHaveBeenLastCalledWith({ kind: 'SET_LOADOUT', ship: 'SWARM', modules: ['POWER_CORE'] });
+    fireEvent.click(screen.getByRole('button', { name: /Swarm.*Reinforced Hull/ }));
+    fireEvent.click(within(screen.getByRole('radiogroup', { name: /Swarm/ })).getByRole('radio', { name: 'None' }));
+    expect(onCommand).toHaveBeenLastCalledWith({ kind: 'SET_LOADOUT', ship: 'SWARM', modules: [] });
+    fireEvent.click(screen.getByRole('button', { name: /Swarm.*Reinforced Hull/ }));
+    expect(within(screen.getByRole('radiogroup', { name: /Swarm/ })).queryByRole('radio', { name: 'Fracture Amp' })).toBeNull();
+  });
+});

@@ -1,4 +1,4 @@
-import { isBaseItemType, isTrap, type CapsuleType } from '@astera/rules/base2d';
+import { isBaseItemType, isTrap, type CapsuleType, type ModuleId } from '@astera/rules/base2d';
 import { sheetOf, tierOf } from './spriteModel.js';
 
 /** Temporary art aliases for buildings waiting for their own paintings (G7: Capsule Lab uses Weapons Workshop). */
@@ -20,3 +20,11 @@ export const CAPSULE_ART: Readonly<Record<CapsuleType, { art: string; color: str
   BREAKER: { art: '/assets/v2base/ui/ramp.webp', color: '#f5a623' },
 };
 export const capsuleArt = (capsule: CapsuleType): string => CAPSULE_ART[capsule].art;
+
+/** Each workshop part's painted icon (owner 2026-12-14, sources in assets/source/parts). */
+export const PART_ART: Readonly<Record<ModuleId, string>> = {
+  POWER_CORE: '/assets/v2base/parts/power-core.webp',
+  REINFORCED_HULL: '/assets/v2base/parts/reinforced-hull.webp',
+  FRACTURE_AMP: '/assets/v2base/parts/fracture-amp.webp',
+  DEATH_SHRAPNEL: '/assets/v2base/parts/death-shrapnel.webp',
+};

@@ -1,15 +1,15 @@
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { SHIPS, type BaseCommand, type CapsuleType, type ShipType, type TreeNodeId } from '@astera/rules/base2d';
+import { SHIPS, type BaseCommand, type CapsuleType, type ModuleId, type ShipType, type TreeNodeId } from '@astera/rules/base2d';
 import { shipProfile } from '@astera/rules/siege2d';
 import {
   Choices, CostLine, Dialog, EmptyState, GameButton, GameTabs, Glyph, PortraitTile, ProgressBar, RoomGauge, SectionTag, ShipCard,
-  type ShipCardProps,
+  type GlyphId, type ShipCardProps,
 } from '../game-ui/index.js';
 import { compact } from '../lib/format.js';
 import { countdown, duration, roughDuration } from '../lib/time.js';
 import { RESOURCE_ART } from '../ui/assets.js';
-import { capsuleArt, itemArt } from './art.js';
+import { PART_ART, capsuleArt, itemArt } from './art.js';
 import { shipArt } from './kitModels.js';
 import { Sheet } from '../v2/kit/Sheet.js';
 import type { ArmyView } from './armyModel.js';
@@ -27,9 +27,11 @@ import { treeArt, type TreeView } from './treeModel.js';
  * paid up front, into the hangars' room), the Lab raises a ship type or specialisation tech, the
  * Repair Yard mends the wounded and rebuilds the wrecks (owner 2026-12-02: wounds persist).
  */
-export type ArmyTab = 'SHIPYARD' | 'LAB' | 'REPAIR' | 'CAPSULES';
+export type ArmyTab = 'SHIPYARD' | 'LAB' | 'REPAIR' | 'CAPSULES' | 'WORKSHOP';
 type LabSegment = 'SHIPS' | 'TREE';
-const TABS: readonly ArmyTab[] = ['SHIPYARD', 'LAB', 'REPAIR', 'CAPSULES'];
+const TABS: readonly ArmyTab[] = ['SHIPYARD', 'LAB', 'REPAIR', 'CAPSULES', 'WORKSHOP'];
+/** Five across a phone: each name under its mark, so none breaks mid-word. */
+const TAB_GLYPH: Readonly<Record<ArmyTab, GlyphId>> = { SHIPYARD: 'rocket', LAB: 'flask', REPAIR: 'repair', CAPSULES: 'crate', WORKSHOP: 'settings' };
 const LAB_SEGMENTS: readonly LabSegment[] = ['SHIPS', 'TREE'];
 const artOf = (ship: ShipType): string => shipArt(ship);
 const PRICE_ART: Readonly<Record<string, string>> = { ALLOY: RESOURCE_ART.alloy, CRYSTAL: RESOURCE_ART.crystal, DEUTERIUM: RESOURCE_ART.deuterium };
@@ -62,6 +64,7 @@ export function ArmySheet({ view, tree, now, tab, held, onTab, onOpenTree, onCom
   const [about, setAbout] = useState<{ ship: ShipType; level: number; lab?: true } | null>(null);
   const [labSegment, setLabSegment] = useState<LabSegment>('SHIPS');
   const [capsuleInfo, setCapsuleInfo] = useState<CapsuleType | null>(null);
+  const [partInfo, setPartInfo] = useState<ModuleId | null>(null);
   const info = (ship: ShipType, level: number) => ({ label: t('base2.info.of', { name: name(ship) }), onPress: () => { setAbout({ ship, level }); } });
   /** What every ship card says before its footer: picture, name, what it is for, level, battle figures. */
   const cardOf = (ship: ShipType, level: number, stats: ShipCardProps['stats'], onInfo: ShipCardProps['info']): Omit<ShipCardProps, 'footer' | 'state' | 'onPress' | 'count'> => {
@@ -104,7 +107,7 @@ export function ArmySheet({ view, tree, now, tab, held, onTab, onOpenTree, onCom
   return (
     <Sheet kit={{ tone: 'self' }} title={t('base2.army.title')} detents={['fit']} placement="page" onClose={onClose}>
       <div className="grid gap-3">
-        <GameTabs label={t('base2.army.title')} value={tab} onChange={onTab} tabs={TABS.map((id) => ({ id, label: t(`base2.army.tabs.${id}`) }))} />
+        <GameTabs stacked label={t('base2.army.title')} value={tab} onChange={onTab} tabs={TABS.map((id) => ({ id, label: t(`base2.army.tabs.${id}`), glyph: { id: TAB_GLYPH[id] } }))} />
         {tab === 'SHIPYARD' && (
           <>
             <RoomGauge label={t('base2.army.room')} total={view.room.cap} home={view.room.used - queuedRoom} away={0} queued={queuedRoom}>
@@ -257,8 +260,93 @@ export function ArmySheet({ view, tree, now, tab, held, onTab, onOpenTree, onCom
             )}
           </>
         )}
+        {tab === 'WORKSHOP' && (
+          <Workshop view={view} now={now} held={held} onCommand={onCommand} partInfo={partInfo} onPartInfo={setPartInfo} />
+        )}
       </div>
     </Sheet>
+  );
+}
+
+const NO_PART = 'NONE';
+
+/** The Module Workshop (Faz 4): level a part with one press; fit an owned part to a ship type with one more. */
+function Workshop({ view, now, held, onCommand, partInfo, onPartInfo }: {
+  view: ArmyView;
+  now: number;
+  held: { alloy: number; crystal: number; deuterium: number; gem: number };
+  onCommand: (cmd: BaseCommand) => void;
+  partInfo: ModuleId | null;
+  onPartInfo: (id: ModuleId | null) => void;
+}) {
+  const { t } = useTranslation();
+  const shop = view.workshop;
+  const [fitting, setFitting] = useState<ShipType | null>(null);
+  if (shop.level === 0) return <EmptyState art={itemArt('MODULE_WORKSHOP', 1)} title={t('base2.modules.noWorkshop')} body="" />;
+  const partName = (id: ModuleId) => t(`base2.modules.items.${id}.name`);
+  const running = shop.running;
+  const ships = new Set(view.ships.filter((s) => s.locked === null || s.inArmy > 0).map((s) => s.ship));
+  const info = partInfo && shop.rows.find((r) => r.module === partInfo);
+  const fit = fitting && shop.loadouts.find((l) => l.ship === fitting);
+  return (
+    <>
+      {running && (
+        <Running art={PART_ART[running.module]} title={`${t('base2.modules.upgrading')}: ${partName(running.module)} · Lv ${String(running.toLevel)}`}
+          left={countdown(timeLeft(running.endsAt - now))} action={(
+            <GameButton tone="self" size="sm" heavy onPress={() => { onCommand({ kind: 'FINISH_MODULE' }); }}
+              cost={<CostLine cost={costOf('GEMS', running.finishGems)} held={held} />}
+              disabledReason={held.gem < running.finishGems ? t('base2.refuse.NOT_ENOUGH_GEMS') : null}
+              spoken={`${t('base2.card.finish')}: ${partName(running.module)}`}>{t('base2.builder.finish')}</GameButton>
+          )} />
+      )}
+      <SectionTag>{t('base2.modules.parts')}</SectionTag>
+      <div className="gk-army-grid">
+        {shop.rows.map((r) => (
+          <PortraitTile key={r.module} tile={`part-${r.module}`} family="scout" art={PART_ART[r.module]} name={partName(r.module)}
+            {...(r.level > 0 ? { count: `Lv ${String(r.level)}` } : {})}
+            info={{ label: t('base2.info.of', { name: partName(r.module) }), onPress: () => { onPartInfo(r.module); } }}
+            {...(running?.module === r.module ? { running: countdown(timeLeft(running.endsAt - now)) } : r.next ? { price: { art: PRICE_ART[r.next.resource] ?? RESOURCE_ART.crystal, amount: compact(r.next.cost), short: heldOf(held, r.next.resource) < r.next.cost, time: countdown(r.next.seconds * 1000) } } : { note: t('base2.army.maxed') })}
+            locked={r.refusal === null || r.refusal === 'NOT_ENOUGH' || r.refusal === 'MAX_LEVEL' || running?.module === r.module ? null : t(`base2.refuse.${refusalKey(r.refusal)}`)}
+            onPress={() => { onCommand({ kind: 'START_MODULE', module: r.module }); }} />
+        ))}
+      </div>
+      <SectionTag>{t('base2.modules.fit')}</SectionTag>
+      <div className="grid gap-1">
+        {/* Two presses (plan §5 Faz 4): the ship's row, then its part. One slot at Workshop 1; more slots come in Faz 6. */}
+        {shop.loadouts.filter((l) => ships.has(l.ship)).map((l) => {
+          const worn = l.worn[0];
+          return (
+            <button key={l.ship} type="button" className="gk-army-fit" onClick={() => { setFitting(l.ship); }}>
+              <img className="gk-army-fit__art" src={shipArt(l.ship)} alt="" draggable={false} />
+              <span className="gk-army-fit__ship">{t(`base2.ships.${l.ship}`)}</span>
+              {worn && <img className="gk-army-fit__part" src={PART_ART[worn]} alt="" draggable={false} />}
+              <span className="gk-army-fit__worn" data-empty={worn === undefined}>{worn ? partName(worn) : t('base2.modules.none')}</span>
+              <Glyph id="next" />
+            </button>
+          );
+        })}
+      </div>
+      {fit && (
+        <Dialog ribbon={t(`base2.ships.${fit.ship}`)} onBack={() => { setFitting(null); }}
+          actions={<GameButton tone="ghost" wide onPress={() => { setFitting(null); }}>{t('base2.army.close')}</GameButton>}>
+          <Choices size="sm" label={t(`base2.ships.${fit.ship}`)} value={fit.worn[0] ?? NO_PART}
+            options={[{ id: NO_PART, label: t('base2.modules.none') }, ...fit.options.map((id) => ({ id, label: partName(id) }))]}
+            onChange={(id) => { onCommand({ kind: 'SET_LOADOUT', ship: fit.ship, modules: id === NO_PART ? [] : [id] }); setFitting(null); }} />
+        </Dialog>
+      )}
+      {info && (
+        <Dialog ribbon={partName(info.module)} onBack={() => { onPartInfo(null); }}
+          actions={<GameButton tone="ghost" wide onPress={() => { onPartInfo(null); }}>{t('base2.army.close')}</GameButton>}>
+          <div className="grid justify-items-center gap-2">
+            <img className="h-16 w-16 object-contain" src={PART_ART[info.module]} alt="" draggable={false} />
+            <p className="m-0 text-center">{t(`base2.modules.items.${info.module}.effect`, { value: info.level > 0 ? info.effect : info.nextEffect })}</p>
+            {info.level > 0 && info.nextEffect !== null && (
+              <p className="gk-sub m-0 text-center">{`Lv ${String(info.level + 1)}: ${t(`base2.modules.items.${info.module}.effect`, { value: info.nextEffect })}`}</p>
+            )}
+          </div>
+        </Dialog>
+      )}
+    </>
   );
 }
 

@@ -404,6 +404,54 @@ function shatterOf(at: At, toward: readonly [number, number], bulk: number, colo
   ];
 }
 
+/**
+ * A round glances off flat armour (Faz 4; VFX brief). What happens: the shot strikes the plate and skips away sideways,
+ * the armour soaking most of it. Assets: `SPARK` at the hull, one `STREAK` glancing off. Why: "this gun does not go
+ * through this armour" — the player reads it and sends the ship that does.
+ */
+function deflectOf(at: At, from: readonly [number, number], color: string, turn: number): Mote[] {
+  const dx = at[0] - from[0], dy = at[1] - from[1];
+  const d = Math.hypot(dx, dy) || 1;
+  const side = Math.sin(turn * 5) >= 0 ? 1 : -1;
+  // off at ~60° from the way it came, to one side
+  const ox = (dx / d) * 0.5 + (-dy / d) * side * 0.87, oy = (dy / d) * 0.5 + (dx / d) * side * 0.87;
+  return [
+    spark(at, '#ffffff', 0.55, 0, turn),
+    mote('STREAK', at, { to: [at[0] + ox * 1.1, at[1] + oy * 1.1, at[2] + 0.2], color, life: 0.18, size: [0.14, 0.05], wide: 3, reach: 'ALONG', play: false, fade: [0, 0.5] }),
+  ];
+}
+
+/**
+ * A Shredder tears the armour open (Faz 4; VFX brief). What happens: the plates split and a crack opens in the hull,
+ * splinters flying. Assets: `CRACK` on the hull, three `STREAK` splinters. Why: torn armour is the target to finish —
+ * every gun, and the Fracture Amp, hits it harder.
+ */
+const shredOf = (at: At, bulk: number, turn: number): Mote[] => [
+  mote('CRACK', [at[0], at[1], at[2] + 0.05], { color: '#ffb070', glow: 0.4, life: 0.7, size: [bulk * 0.9, bulk * 0.9], turn, play: false, fade: [0, 0.4] }),
+  ...shards(at, '#ffc890', 3, bulk * 0.9, 0, turn),
+];
+
+/**
+ * A dying ship's shrapnel goes off (Faz 4, owner 2026-12-14 reach 6 field tiles; VFX brief). What happens: its charge
+ * bursts and hot splinters fly out flat to the real reach. Assets: `STREAK` splinters, `SPARK` at the heart, a still
+ * `DASHES` ring on the ground at the reach (no growing halo). Why: the player sees how far from a dying Swarm to stay.
+ */
+function shrapnelOf(at: At, reach: number, turn: number): Mote[] {
+  const bits = Array.from({ length: 12 }, (_, i) => {
+    const way = turn + (i / 12) * Math.PI * 2;
+    const far = reach * (0.8 + 0.2 * Math.abs(Math.sin(turn * 3 + i * 2.3)));
+    return mote('STREAK', at, {
+      to: [at[0] + Math.cos(way) * far, at[1] + Math.sin(way) * far, Math.max(0.3, at[2] - 0.4)], color: '#ffb040',
+      life: 0.3, size: [0.2, 0.06], wide: 3.4, reach: 'ALONG', play: false, fade: [0, 0.4],
+    });
+  });
+  return [
+    spark(at, '#ffe0a0', 0.9, 0, turn),
+    ...bits,
+    mote('DASHES', [at[0], at[1], 0.08], { ground: true, color: '#ffb040', glow: 0.3, life: 0.45, size: [reach * 2, reach * 2], spin: 0.6, play: false, fade: [0.05, 0.6] }),
+  ];
+}
+
 /** Where a ship is drawn: its place in the crowd, its height, which way it points, how wide it is. */
 export interface Place { x: number; y: number; h: number; yaw: number; width: number }
 
@@ -441,6 +489,9 @@ export function motesOf(m: SiegeMoment, place: (idx: number) => Place | undefine
       : shot(m.by, [x0, y0, m.by === 'ARC_PYLON' ? 2.2 : 1.6], [x1, y1, h1]);
     case 'GUARD': return guardOf([x1, y1, h1], [x0, y0], bulk, m.flight ?? 0, m.foe === true ? HOSTILE : COLD.SHIELD);
     case 'SHATTER': return shatterOf([x0, y0, h0], [x1, y1], bulk, m.foe === true ? HOSTILE : COLD.SHIELD);
+    case 'DEFLECT': return deflectOf([x1, y1, h1], [x0, y0], '#ffe7c0', turn);
+    case 'SHRED': return shredOf([x1, y1, h1], dst?.width ?? 1, turn);
+    case 'SHRAPNEL': return shrapnelOf([x0, y0, h0], m.reach ?? 1, turn);
     case 'RAISE': return [barrierArc([x0, y0, h0], [x1, y1], bulk, m.foe === true ? HOSTILE : COLD.SHIELD, { life: 0.6, fade: [0.45, 0.4] })];
     case 'AIM': return ship ? aimOf(ship, nose ?? [x0, y0, h0], [x1, y1, h1], m.aim ?? 0, m.foe === true ? HOSTILE : COLD[ship]) : [];
     case 'HEAL': return [

@@ -1,5 +1,6 @@
 import type { CocTrapId } from '../base2d/cocData.generated.js';
 import type { BaseBuildingType } from '../base2d/grid.js';
+import type { ModuleId } from '../base2d/modules.js';
 import type { ShipType } from '../base2d/ships.js';
 import type { FleetShip } from './drops.js';
 import type { SiegeLayoutItem } from './types.js';
@@ -54,4 +55,26 @@ export function sampleKm5Garrisons(): { buildingId: string; ships: FleetShip[] }
     { buildingId: 'fh1', ships: [...sampleShips('SHIELD', 1, 1), ...sampleShips('SNIPER', 1, 3)] },
     { buildingId: 'ch', ships: sampleShips('BOMBER', 1, 2) },
   ];
+}
+
+/** One part, level 1, on every ship of a type. */
+const wearing = (ships: FleetShip[], id: ModuleId): FleetShip[] => ships.map((s) => ({ ...s, modules: [{ id, level: 1 }] }));
+
+/**
+ * The practice field's KM 3 playtest (Faz 4): the six Early ships and the four Tier-1 parts on both sides, each side
+ * 90 room or less. The two sides wear the parts on different ships, so the player sees each part matter.
+ */
+export function sampleKm3Fleets(): { attack: FleetShip[]; home: FleetShip[] } {
+  return {
+    attack: [
+      ...wearing(sampleShips('SWARM', 1, 6), 'DEATH_SHRAPNEL'), ...wearing(sampleShips('BULWARK', 1, 2), 'REINFORCED_HULL'),
+      ...wearing(sampleShips('SNIPER', 1, 3), 'FRACTURE_AMP'), ...sampleShips('SHIELD', 1, 2),
+      ...wearing(sampleShips('REPAIR', 1, 1), 'POWER_CORE'), ...sampleShips('SHREDDER', 1, 2),
+    ],
+    home: [
+      ...sampleShips('SWARM', 1, 6), ...wearing(sampleShips('BULWARK', 1, 2), 'DEATH_SHRAPNEL'),
+      ...wearing(sampleShips('SNIPER', 1, 3), 'POWER_CORE'), ...wearing(sampleShips('SHIELD', 1, 2), 'REINFORCED_HULL'),
+      ...sampleShips('REPAIR', 1, 1), ...wearing(sampleShips('SHREDDER', 1, 2), 'FRACTURE_AMP'),
+    ],
+  };
 }

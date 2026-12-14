@@ -84,6 +84,7 @@ const OPENS: Partial<Record<string, { tab: ArmyTab; art: string }>> = {
   SHIPYARD: { tab: 'SHIPYARD', art: V2_ART.army }, RESEARCH_LAB: { tab: 'LAB', art: V2_ART.research },
   REPAIR_YARD: { tab: 'REPAIR', art: V2_ART.repair }, FLEET_HANGAR: { tab: 'SHIPYARD', art: V2_ART.army },
   CAPSULE_LAB: { tab: 'CAPSULES', art: V2_ART.weapons },
+  MODULE_WORKSHOP: { tab: 'WORKSHOP', art: V2_ART.weapons },
 };
 
 /** The weapon buildings: what opens each one's sheet. */

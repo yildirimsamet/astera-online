@@ -305,6 +305,7 @@ export const base2 = {
       LAB: "Research",
       REPAIR: "Repair Yard",
       CAPSULES: "Capsules",
+      WORKSHOP: "Workshop",
     },
   },
   launch: {
@@ -426,6 +427,8 @@ export const base2 = {
     storyTitle: "What happened?",
     storyTop: "Most damage: {{ship}}, {{amount}}",
     storyBlocked: "Your Shields stopped {{count}} shots",
+    storyDeflected: "Your armour shrugged off {{amount}} damage",
+    storyShrapnel: "Your shrapnel dealt {{amount}} damage",
     storyLost: "{{time}} · You lost {{count}} {{ship}}",
     storyLostShield: "{{time}} · Your Shield fell, you lost {{count}} {{ship}}",
     storyKilled: "{{time}} · The enemy lost {{count}} {{ship}}",
@@ -514,6 +517,19 @@ export const base2 = {
       EARLY_WARNING: { name: "Early Warning", what: "Attack warning" },
       BURIED_VAULTS: { name: "Buried Vaults", what: "Raidable share of stock" },
       FORTRESS_SHIELD: { name: "Fortress Shield", what: "Building damage in the first 30 s" },
+    },
+  },
+  modules: {
+    noWorkshop: "Build a Module Workshop first",
+    parts: "Parts",
+    fit: "Fit to ships · 1 part per type",
+    none: "None",
+    upgrading: "Upgrading",
+    items: {
+      POWER_CORE: { name: "Power Core", effect: "+{{value}}% damage (mending on a Repair ship)" },
+      REINFORCED_HULL: { name: "Reinforced Hull", effect: "+{{value}}% hull" },
+      FRACTURE_AMP: { name: "Fracture Amp", effect: "+{{value}}% damage to a target with broken armour or a downed barrier" },
+      DEATH_SHRAPNEL: { name: "Death Shrapnel", effect: "On death, shock to nearby foes worth {{value}}% of its hull" },
     },
   },
   capsules: {

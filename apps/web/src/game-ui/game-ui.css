@@ -20114,3 +20114,21 @@ html[data-hud-stage="2"] [data-dock] {
 .gk-force__side[data-side="ours"][data-low] { background: color-mix(in srgb, var(--gk-info) 50%, var(--gk-steel-lo)); }
 .gk-force__side[data-side="theirs"][data-low] { background: var(--gk-hostile-lip); }
 .gk-force__mid { position: absolute; top: -1px; bottom: -1px; left: calc(50% - 1px); width: 2px; background: var(--gk-ink); }
+
+/* the workshop's fit row (Faz 4): one plate per ship type — the ship, what it wears, a press opens the choice */
+.gk-army-fit {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--gk-hit);
+  padding: 4px 10px 4px 6px;
+  border: 1px solid transparent;
+  border-image: url('/assets/v2base/kit/row.webp') 43 56 43 38 fill / 12px 14px 12px 9px stretch;
+  color: var(--gk-ink);
+  text-align: left;
+}
+.gk-army-fit__art { flex: none; width: 36px; height: 36px; object-fit: contain; filter: drop-shadow(0 3px 2px var(--gk-metal-shadow)); }
+.gk-army-fit__ship { flex: 1; min-width: 0; font-size: var(--gk-t-small); }
+.gk-army-fit__part { flex: none; width: 22px; height: 22px; object-fit: contain; }
+.gk-army-fit__worn { font-size: var(--gk-t-small); color: var(--gk-self); }
+.gk-army-fit__worn[data-empty='true'] { color: var(--gk-ink-3); }

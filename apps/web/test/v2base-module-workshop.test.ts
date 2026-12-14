@@ -1,3 +1,6 @@
+import { existsSync } from 'node:fs';
+import { PART_ART } from '../src/v2base/art.js';
+import { SHOP_TABS } from '../src/v2base/shopModel.js';
 import { describe, expect, it } from 'vitest';
 import { starterBase, type BaseDoc } from '@astera/rules/base2d';
 import { commandRequest } from '../src/api/v2Commands.js';
@@ -23,6 +26,18 @@ describe('the Module Workshop on the client', () => {
     expect(commandRequest({ kind: 'FINISH_MODULE' })).toEqual({ method: 'POST', path: '/api/v2/modules/finish', body: {} });
     expect(commandRequest({ kind: 'SET_LOADOUT', ship: 'SNIPER', modules: ['POWER_CORE', 'FRACTURE_AMP'] }))
       .toEqual({ method: 'POST', path: '/api/v2/modules/loadout', body: { ship: 'SNIPER', modules: ['POWER_CORE', 'FRACTURE_AMP'] } });
+  });
+
+  it('each part has its own painted icon on disk (owner 2026-12-14)', () => {
+    for (const [id, url] of Object.entries(PART_ART)) {
+      expect(url, id).toMatch(/^\/assets\/v2base\/parts\/[a-z-]+\.webp$/);
+      expect(existsSync(`${process.cwd()}/public${url}`), id).toBe(true);
+    }
+  });
+
+  it('is sold in the shop’s Army tab, next to the Capsule Lab (Faz 4: its shelf exists now)', () => {
+    expect(SHOP_TABS.ARMY).toContain('MODULE_WORKSHOP');
+    expect(SHOP_TABS.ARMY.indexOf('MODULE_WORKSHOP')).toBe(SHOP_TABS.ARMY.indexOf('CAPSULE_LAB') + 1);
   });
 
   it('wears the Weapons Workshop’s model, one look per level (1, 2, 3), its painting and its kit model', () => {

@@ -124,8 +124,21 @@ export function fieldMoments(b: BattleState, events: readonly FieldEvent[]): Sie
       out.push({ kind: e.kind === 'OVERLOAD' ? 'SHATTER' : 'RAISE', by: u.ship, from: u.idx, x0: p.x, y0: p.y, x1: f.x, y1: f.y, foe: u.team === 'DEFENSE' });
       continue;
     }
-    // A landing draws nothing more here (VFX for DEFLECT/SHRED/SHRAPNEL wire in Faz 4).
-    if (e.kind === 'BURST' || e.kind === 'HIT' || e.kind === 'WELL' || e.kind === 'PULSE' || e.kind === 'DEFLECT' || e.kind === 'SHRED' || e.kind === 'SHRAPNEL') continue;
+    if (e.kind === 'SHRAPNEL') {
+      const by = ships[e.by];
+      const p = world(e.x, e.y), edge = world(e.x + e.radius, e.y);
+      out.push({ kind: 'SHRAPNEL', by: by?.ship ?? 'SWARM', x0: p.x, y0: p.y, x1: p.x, y1: p.y, reach: Math.hypot(edge.x - p.x, edge.y - p.y) });
+      continue;
+    }
+    if (e.kind === 'DEFLECT' || e.kind === 'SHRED') {
+      const by = ships[e.by], to = ships[e.to];
+      if (!by || !to) continue;
+      const a = world(by.x, by.y), p = world(to.x, to.y);
+      out.push({ kind: e.kind, by: by.ship, from: by.idx, to: to.idx, x0: a.x, y0: a.y, x1: p.x, y1: p.y });
+      continue;
+    }
+    // A landing draws nothing more here.
+    if (e.kind === 'BURST' || e.kind === 'HIT' || e.kind === 'WELL' || e.kind === 'PULSE') continue;
     const by = ships[e.by];
     if (!by) continue;
     const from = world(by.x, by.y);

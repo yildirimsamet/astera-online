@@ -304,6 +304,7 @@ export const base2 = {
       LAB: "Forschung",
       REPAIR: "Reparaturwerft",
       CAPSULES: "Kapseln",
+      WORKSHOP: "Werkstatt",
     },
   },
   launch: {
@@ -425,6 +426,8 @@ export const base2 = {
     storyTitle: "Was ist passiert?",
     storyTop: "Größter Schaden: {{ship}}, {{amount}}",
     storyBlocked: "Deine Schilde stoppten {{count}} Schüsse",
+    storyDeflected: "Deine Panzerung wehrte {{amount}} Schaden ab",
+    storyShrapnel: "Deine Splitter richteten {{amount}} Schaden an",
     storyLost: "{{time}} · Du hast {{count}} {{ship}} verloren",
     storyLostShield: "{{time}} · Dein Schild fiel, du hast {{count}} {{ship}} verloren",
     storyKilled: "{{time}} · Der Gegner verlor {{count}} {{ship}}",
@@ -513,6 +516,19 @@ export const base2 = {
       EARLY_WARNING: { name: "Frühwarnung", what: "Angriffswarnung" },
       BURIED_VAULTS: { name: "Vergrabene Tresore", what: "Plünderbarer Anteil" },
       FORTRESS_SHIELD: { name: "Festungsschild", what: "Gebäudeschaden in den ersten 30 s" },
+    },
+  },
+  modules: {
+    noWorkshop: "Baue zuerst eine Modulwerkstatt",
+    parts: "Module",
+    fit: "An Schiffe anbauen · 1 Modul pro Typ",
+    none: "Keins",
+    upgrading: "Wird verbessert",
+    items: {
+      POWER_CORE: { name: "Energiekern", effect: "+{{value}} % Schaden (Reparatur beim Reparaturschiff)" },
+      REINFORCED_HULL: { name: "Verstärkte Hülle", effect: "+{{value}} % Hülle" },
+      FRACTURE_AMP: { name: "Bruchverstärker", effect: "+{{value}} % Schaden gegen Ziele mit gebrochener Panzerung oder gefallener Barriere" },
+      DEATH_SHRAPNEL: { name: "Todessplitter", effect: "Beim Untergang Schockschaden an nahen Feinden: {{value}} % der eigenen Hülle" },
     },
   },
   capsules: {

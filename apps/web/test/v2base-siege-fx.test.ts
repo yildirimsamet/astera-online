@@ -349,6 +349,34 @@ describe('v2 battle effects', () => {
     expect(arc.fade[0]).toBeGreaterThan(0.2);
   });
 
+  it('a deflected round sparks on the armour and one streak glances off sideways (Faz 4)', () => {
+    const motes = motesOf(moment({ kind: 'DEFLECT', by: 'SWARM', from: 0, to: 1, x0: 10, y0: 4, x1: 10, y1: 10 }), none);
+    expect(motes.some((m) => m.art === 'SPARK' && m.from[1] === 10)).toBe(true);
+    const off = motes.filter((m) => m.art === 'STREAK');
+    expect(off).toHaveLength(1);
+    expect(Math.abs(off[0]!.to[0] - 10)).toBeGreaterThan(0.3); // glances sideways, not straight back
+  });
+
+  it('torn armour cracks on the hull and throws splinters (Faz 4)', () => {
+    const motes = motesOf(moment({ kind: 'SHRED', by: 'SHREDDER', from: 0, to: 1, x0: 10, y0: 4, x1: 10, y1: 10 }), none);
+    expect(motes.some((m) => m.art === 'CRACK' && m.from[1] === 10)).toBe(true);
+    expect(motes.filter((m) => m.art === 'STREAK').length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('shrapnel throws splinters out to its real reach and marks that reach with a still dashed ring, never a growing halo (Faz 4)', () => {
+    const motes = motesOf(moment({ kind: 'SHRAPNEL', by: 'SWARM', from: 0, x0: 10, y0: 10, x1: 10, y1: 10, reach: 5 }), none);
+    const bits = motes.filter((m) => m.art === 'STREAK');
+    expect(bits.length).toBeGreaterThanOrEqual(10);
+    const far = Math.max(...bits.map((m) => Math.hypot(m.to[0] - 10, m.to[1] - 10)));
+    expect(far).toBeGreaterThan(4);
+    expect(far).toBeLessThanOrEqual(5.01);
+    const ring = motes.find((m) => m.art === 'DASHES')!;
+    expect(ring.ground).toBe(true);
+    expect(ring.size[0]).toBe(ring.size[1]);
+    expect(ring.size[0]).toBeCloseTo(10, 6);
+    expect(motes.some((m) => m.art === 'RING' || m.art === 'BURST')).toBe(false);
+  });
+
   it('a lance is a charged head that runs the whole line, striking each ship it passes when it gets there (K2)', () => {
     const motes = motesOf(moment({ by: 'LANCER', x0: 10, y0: 30, x1: 10, y1: 10, flight: 0.6, through: [{ x: 10, y: 20, delay: 0.3 }, { x: 10, y: 15, delay: 0.45 }] }), none);
     const head = motes.find((m) => m.reach === 'ALONG' && m.to[1] === 10)!;

@@ -53,7 +53,7 @@ describe('the Launch Pad and its cargo rocket', () => {
 describe('the result\'s report card (savaş kalbi §5.3)', () => {
   it('tells the attacker who hurt most, what its Shields stopped and the moment that decided it, in every language', () => {
     const outcome = outcomeOf({ stars: 1, percent: 40, loot: { ALLOY: 0, CRYSTAL: 0, DEUTERIUM: 0 }, trophies: 0 });
-    const story = { top: { ship: 'SWARM' as const, amount: 1240 }, blocked: 7, moment: { tick: 14 * 30, team: 'ATTACK' as const, ship: 'SNIPER' as const, lost: 3, overload: true } };
+    const story = { top: { ship: 'SWARM' as const, amount: 1240 }, blocked: 7, deflected: 0, shrapnel: 0, moment: { tick: 14 * 30, team: 'ATTACK' as const, ship: 'SNIPER' as const, lost: 3, overload: true } };
     render(<RaidEnd outcome={outcome} fleet={[]} story={story} onDone={vi.fn()} />);
     const list = screen.getByRole('list', { name: i18n.t('base2.live.storyTitle') });
     const text = list.textContent;
@@ -61,13 +61,13 @@ describe('the result\'s report card (savaş kalbi §5.3)', () => {
     expect(text).toContain('0:14');
     expect(text).toContain(i18n.t('base2.ships.SNIPER'));
     for (const locale of [tr, en, de, es, fr, ja]) {
-      for (const key of ['storyTitle', 'storyTop', 'storyBlocked', 'storyLost', 'storyLostShield', 'storyKilled', 'storyKilledShield'] as const) expect(locale.live[key].length, key).toBeGreaterThan(0);
+      for (const key of ['storyTitle', 'storyTop', 'storyBlocked', 'storyDeflected', 'storyShrapnel', 'storyLost', 'storyLostShield', 'storyKilled', 'storyKilledShield'] as const) expect(locale.live[key].length, key).toBeGreaterThan(0);
     }
   });
 
   it('an empty card is not shown', () => {
     const outcome = outcomeOf({ stars: 0, percent: 0, loot: { ALLOY: 0, CRYSTAL: 0, DEUTERIUM: 0 }, trophies: 0 });
-    render(<RaidEnd outcome={outcome} fleet={[]} story={{ top: null, blocked: 0, moment: null }} onDone={vi.fn()} />);
+    render(<RaidEnd outcome={outcome} fleet={[]} story={{ top: null, blocked: 0, deflected: 0, shrapnel: 0, moment: null }} onDone={vi.fn()} />);
     expect(screen.queryByRole('list', { name: i18n.t('base2.live.storyTitle') })).toBeNull();
   });
 });

@@ -304,6 +304,7 @@ export const base2 = {
       LAB: "研究",
       REPAIR: "修理工廠",
       CAPSULES: "カプセル",
+      WORKSHOP: "工房",
     },
   },
   launch: {
@@ -425,6 +426,8 @@ export const base2 = {
     storyTitle: "何が起きた？",
     storyTop: "最大ダメージ：{{ship}} {{amount}}",
     storyBlocked: "シールドが{{count}}発を防いだ",
+    storyDeflected: "装甲が{{amount}}ダメージを弾いた",
+    storyShrapnel: "破片が{{amount}}ダメージを与えた",
     storyLost: "{{time}} · {{ship}}を{{count}}隻失った",
     storyLostShield: "{{time}} · シールドが落ち、{{ship}}を{{count}}隻失った",
     storyKilled: "{{time}} · 敵は{{ship}}を{{count}}隻失った",
@@ -513,6 +516,19 @@ export const base2 = {
       EARLY_WARNING: { name: "早期警報", what: "攻撃の警報" },
       BURIED_VAULTS: { name: "地中保管庫", what: "略奪される割合" },
       FORTRESS_SHIELD: { name: "要塞シールド", what: "最初の30秒の建物被害" },
+    },
+  },
+  modules: {
+    noWorkshop: "先にモジュール工房を建てよう",
+    parts: "パーツ",
+    fit: "艦に装着・艦種ごとに1つ",
+    none: "なし",
+    upgrading: "強化中",
+    items: {
+      POWER_CORE: { name: "パワーコア", effect: "ダメージ+{{value}}%（修理艦は修理量）" },
+      REINFORCED_HULL: { name: "強化装甲", effect: "耐久+{{value}}%" },
+      FRACTURE_AMP: { name: "破砕増幅器", effect: "装甲破損・バリア停止中の敵へダメージ+{{value}}%" },
+      DEATH_SHRAPNEL: { name: "死の破片", effect: "撃沈時、近くの敵に耐久の{{value}}%の衝撃ダメージ" },
     },
   },
   capsules: {

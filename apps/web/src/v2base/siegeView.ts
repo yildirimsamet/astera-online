@@ -40,7 +40,7 @@ export function fieldItems(layout: readonly LayoutItem[], siege: SiegeState | nu
  * and `to` the ships it is between (their drawn places are the crowd's).
  */
 export interface SiegeMoment {
-  kind: 'SHOT' | 'BLOW' | 'HEAL' | 'HIT' | 'TRAP' | 'FALL' | 'BREAK' | 'LAND' | 'OUT' | 'HURT' | 'LOSS' | 'AIM' | 'GUARD' | 'SHATTER' | 'RAISE';
+  kind: 'SHOT' | 'BLOW' | 'HEAL' | 'HIT' | 'TRAP' | 'FALL' | 'BREAK' | 'LAND' | 'OUT' | 'HURT' | 'LOSS' | 'AIM' | 'GUARD' | 'SHATTER' | 'RAISE' | 'DEFLECT' | 'SHRED' | 'SHRAPNEL';
   id?: string; by?: string; from?: number; to?: number;
   /** A building's side in tiles. */
   size?: number;
@@ -51,6 +51,8 @@ export interface SiegeMoment {
   aim?: number;
   /** A Lancer's lance (K2): where it strikes each ship it goes through, and when (seconds after it leaves). */
   through?: readonly { x: number; y: number; delay: number }[];
+  /** A death's shrapnel: how far (base tiles) its splinters reach. */
+  reach?: number;
   /** An aim's side: the defender's draws in the base's warm colour. */
   foe?: boolean;
   x0: number; y0: number; x1: number; y1: number;

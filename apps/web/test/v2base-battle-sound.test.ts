@@ -30,6 +30,12 @@ describe('what each moment sounds like', () => {
     for (const by of SHIP_TYPES.filter((s) => s !== 'REPAIR')) expect(only(moment({ by })), by).toHaveLength(1);
   });
 
+  it('a glancing round rings on metal, torn armour crunches, shrapnel goes off with a blast (Faz 4)', () => {
+    expect(one(moment({ kind: 'DEFLECT' }))?.cue).toBe('hitMetal');
+    expect(one(moment({ kind: 'SHRED' }))?.cue).toBe('crunch');
+    expect(one(moment({ kind: 'SHRAPNEL' }))?.cue).toBe('blast');
+  });
+
   it('each defence fires its own report', () => {
     for (const by of ['BASTION', 'HARPOON']) expect(one(moment({ kind: 'SHOT', by }))?.cue, by).toBe('gunHeavy');
     expect(one(moment({ kind: 'SHOT', by: 'THORN' }))?.cue).toBe('beam');

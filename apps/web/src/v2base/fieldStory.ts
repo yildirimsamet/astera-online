@@ -10,12 +10,17 @@ export interface FieldTally {
   blocked: Record<Team, number>;
   downs: { tick: number; team: Team; ship: ShipType }[];
   overloads: { tick: number; team: Team }[];
+  /** Damage each side's armour shrugged off (DEFLECT), and dealt by its dying ships' shrapnel (Faz 4). */
+  deflected: Record<Team, number>;
+  shrapnel: Record<Team, number>;
 }
 
 /** The battle's report card for one side (savaş kalbi §5.3): who hurt most, what its Shields stopped, what decided it. */
 export interface FieldStory {
   top: { ship: ShipType; amount: number } | null;
   blocked: number;
+  deflected: number;
+  shrapnel: number;
   /** The 3 s a side lost the most ships (2 or more), when it began, the type lost most, and if a Shield of theirs fell just before. */
   moment: { tick: number; team: Team; ship: ShipType; lost: number; overload: boolean } | null;
 }
@@ -25,7 +30,8 @@ const WINDOW = 3 * TICKS;
 /** A Shield down this long before the losses began is part of the moment. */
 const BEFORE = 2 * TICKS;
 
-export const newTally = (): FieldTally => ({ dealt: { ATTACK: {}, DEFENSE: {} }, blocked: { ATTACK: 0, DEFENSE: 0 }, downs: [], overloads: [] });
+export const newTally = (): FieldTally => ({ dealt: { ATTACK: {}, DEFENSE: {} }, blocked: { ATTACK: 0, DEFENSE: 0 }, downs: [], overloads: [],
+  deflected: { ATTACK: 0, DEFENSE: 0 }, shrapnel: { ATTACK: 0, DEFENSE: 0 } });
 
 export function tallyField(t: FieldTally, tick: number, events: readonly FieldEvent[], ships: readonly Ship[]): void {
   const of = (idx: number): Ship | undefined => ships.find((s) => s.idx === idx);
@@ -39,6 +45,13 @@ export function tallyField(t: FieldTally, tick: number, events: readonly FieldEv
     } else if (e.kind === 'DOWN') {
       const u = of(e.to);
       if (u) t.downs.push({ tick, team: u.team, ship: u.ship });
+    } else if (e.kind === 'DEFLECT') {
+      const wall = of(e.to);
+      if (wall) t.deflected[wall.team] += e.absorbed;
+    } else if (e.kind === 'SHRAPNEL') {
+      // A burst's hits come in the same tick, from the dead ship: it fires nothing else once dead.
+      const by = of(e.by);
+      if (by) t.shrapnel[by.team] += events.reduce((n, h) => n + (h.kind === 'HIT' && h.by === e.by ? h.amount : 0), 0);
     } else if (e.kind === 'OVERLOAD') {
       const u = of(e.to);
       if (u) t.overloads.push({ tick, team: u.team });
@@ -49,7 +62,8 @@ export function tallyField(t: FieldTally, tick: number, events: readonly FieldEv
 export function storyOf(t: FieldTally, team: Team): FieldStory {
   const dealt = Object.entries(t.dealt[team]) as [ShipType, number][];
   const best = dealt.reduce<[ShipType, number] | null>((a, d) => (a === null || d[1] > a[1] ? d : a), null);
-  return { top: best && { ship: best[0], amount: Math.round(best[1]) }, blocked: t.blocked[team], moment: momentOf(t) };
+  return { top: best && { ship: best[0], amount: Math.round(best[1]) }, blocked: t.blocked[team],
+    deflected: Math.round(t.deflected[team]), shrapnel: Math.round(t.shrapnel[team]), moment: momentOf(t) };
 }
 
 function momentOf(t: FieldTally): FieldStory['moment'] {

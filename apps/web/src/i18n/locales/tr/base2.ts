@@ -304,6 +304,7 @@ export const base2 = {
       LAB: "Araştırma",
       REPAIR: "Tamirhane",
       CAPSULES: "Kapsül",
+      WORKSHOP: "Atölye",
     },
   },
   launch: {
@@ -425,6 +426,8 @@ export const base2 = {
     storyTitle: "Neler oldu?",
     storyTop: "En çok hasarı {{ship}} verdi: {{amount}}",
     storyBlocked: "Kalkanların {{count}} atışı durdurdu",
+    storyDeflected: "Zırhın {{amount}} hasarı savuşturdu",
+    storyShrapnel: "Şarapnelin {{amount}} hasar verdi",
     storyLost: "{{time}} · {{count}} {{ship}} kaybettin",
     storyLostShield: "{{time}} · Kalkanın çöktü, {{count}} {{ship}} kaybettin",
     storyKilled: "{{time}} · Düşman {{count}} {{ship}} kaybetti",
@@ -513,6 +516,19 @@ export const base2 = {
       EARLY_WARNING: { name: "Erken Uyarı", what: "Saldırı uyarısı" },
       BURIED_VAULTS: { name: "Gömülü Kasalar", what: "Yağmalanabilir pay" },
       FORTRESS_SHIELD: { name: "Kale Kalkanı", what: "Kuşatmanın ilk 30 sn'sinde bina hasarı" },
+    },
+  },
+  modules: {
+    noWorkshop: "Önce Modül Atölyesi kur",
+    parts: "Parçalar",
+    fit: "Gemilere tak · tür başına 1 parça",
+    none: "Yok",
+    upgrading: "Geliştiriliyor",
+    items: {
+      POWER_CORE: { name: "Güç Çekirdeği", effect: "+%{{value}} hasar (Onarım gemisinde onarım)" },
+      REINFORCED_HULL: { name: "Takviyeli Gövde", effect: "+%{{value}} gövde" },
+      FRACTURE_AMP: { name: "Çatlak Yükseltici", effect: "Zırhı kırık ya da bariyeri düşmüş hedefe +%{{value}} hasar" },
+      DEATH_SHRAPNEL: { name: "Ölüm Şarapneli", effect: "Yok olurken yakındaki düşmanlara gövdesinin %{{value}} kadarı şok hasarı" },
     },
   },
   capsules: {

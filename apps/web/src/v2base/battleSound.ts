@@ -40,6 +40,9 @@ function soundOf(m: SiegeMoment): { cue: BattleCue; gain: number; rate: number }
     case 'GUARD': return null;
     case 'SHATTER': return { cue: 'zap', gain: 1, rate: 1.35 };
     case 'RAISE': return null;
+    case 'DEFLECT': return { cue: 'hitMetal', gain: 0.8, rate: 1.3 };
+    case 'SHRED': return { cue: 'crunch', gain: 0.7, rate: 1.2 };
+    case 'SHRAPNEL': return { cue: 'blast', gain: 0.9, rate: 1.15 };
     case 'FALL': return m.by === 'COMMAND_CENTER' ? { cue: 'boomBig', gain: 1, rate: 0.85 } : { cue: 'boomBig', gain: 0.8, rate: 1 };
     case 'HEAL': case 'HURT': case 'LAND': case 'OUT': return null;
   }

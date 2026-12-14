@@ -52,6 +52,8 @@ export function storyLines(story: FieldStory, team: 'ATTACK' | 'DEFENSE', t: TFu
   const out: string[] = [];
   if (story.top) out.push(t('base2.live.storyTop', { ship: t(`base2.ships.${story.top.ship}`), amount: full(story.top.amount) }));
   if (story.blocked > 0) out.push(t('base2.live.storyBlocked', { count: story.blocked }));
+  if (story.deflected > 0) out.push(t('base2.live.storyDeflected', { amount: full(story.deflected) }));
+  if (story.shrapnel > 0) out.push(t('base2.live.storyShrapnel', { amount: full(story.shrapnel) }));
   const m = story.moment;
   if (m) {
     const key = m.team === team ? (m.overload ? 'storyLostShield' : 'storyLost') : (m.overload ? 'storyKilledShield' : 'storyKilled');

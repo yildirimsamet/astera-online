@@ -187,6 +187,29 @@ describe('v2 battle view: the Shield barrier is seen (K1b / X4, owner 2026-12-07
   });
 });
 
+describe('v2 battle view: the parts’ and armour’s moments (Faz 4)', () => {
+  it('a deflected round, torn armour and a death’s shrapnel are moments at the right place; the shrapnel carries its reach', () => {
+    const s = live();
+    const b = s.battle!;
+    const [a, d] = [b.field.ships.find((u) => u.team === 'ATTACK')!, b.field.ships.find((u) => u.team === 'DEFENSE')!];
+    const out = fieldMoments(b, [
+      { kind: 'DEFLECT', by: a.idx, to: d.idx, absorbed: 9 },
+      { kind: 'SHRED', by: a.idx, to: d.idx, amount: 4, ticks: 40 },
+      { kind: 'SHRAPNEL', by: d.idx, x: d.x, y: d.y, radius: 6 },
+    ]);
+    expect(out.map((m) => m.kind)).toEqual(['DEFLECT', 'SHRED', 'SHRAPNEL']);
+    const at = fieldToWorld(b.side, d.x, d.y), from = fieldToWorld(b.side, a.x, a.y);
+    expect(out[0]).toMatchObject({ from: a.idx, to: d.idx });
+    expect(out[0]!.x0).toBeCloseTo(from.x, 6);
+    expect(out[0]!.x1).toBeCloseTo(at.x, 6);
+    expect(out[1]).toMatchObject({ to: d.idx });
+    expect(out[2]!.x0).toBeCloseTo(at.x, 6);
+    expect(out[2]!.y0).toBeCloseTo(at.y, 6);
+    const edge = fieldToWorld(b.side, d.x + 6, d.y);
+    expect(out[2]!.reach).toBeCloseTo(Math.hypot(edge.x - at.x, edge.y - at.y), 6);
+  });
+});
+
 describe('v2 battle view: a shot in three beats (owner 2026-12-07)', () => {
   it('an aim is drawn as an aim, a shot leaves with its flight time, and the landing draws nothing more', () => {
     const s = live();

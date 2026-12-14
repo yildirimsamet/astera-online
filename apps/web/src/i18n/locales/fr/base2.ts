@@ -304,6 +304,7 @@ export const base2 = {
       LAB: "Recherche",
       REPAIR: "Chantier de réparation",
       CAPSULES: "Capsules",
+      WORKSHOP: "Atelier",
     },
   },
   launch: {
@@ -425,6 +426,8 @@ export const base2 = {
     storyTitle: "Que s’est-il passé ?",
     storyTop: "Plus de dégâts : {{ship}}, {{amount}}",
     storyBlocked: "Tes Boucliers ont arrêté {{count}} tirs",
+    storyDeflected: "Ton blindage a encaissé {{amount}} dégâts",
+    storyShrapnel: "Tes éclats ont infligé {{amount}} dégâts",
     storyLost: "{{time}} · Tu as perdu {{count}} {{ship}}",
     storyLostShield: "{{time}} · Ton Bouclier est tombé, tu as perdu {{count}} {{ship}}",
     storyKilled: "{{time}} · L’ennemi a perdu {{count}} {{ship}}",
@@ -513,6 +516,19 @@ export const base2 = {
       EARLY_WARNING: { name: "Alerte Précoce", what: "Alerte d’attaque" },
       BURIED_VAULTS: { name: "Coffres Enfouis", what: "Part pillable" },
       FORTRESS_SHIELD: { name: "Bouclier de Forteresse", what: "Dégâts aux bâtiments pendant les 30 premières s" },
+    },
+  },
+  modules: {
+    noWorkshop: "Construis d'abord un Atelier de modules",
+    parts: "Pièces",
+    fit: "Équiper les vaisseaux · 1 pièce par type",
+    none: "Aucune",
+    upgrading: "Amélioration",
+    items: {
+      POWER_CORE: { name: "Noyau d'énergie", effect: "+{{value}} % de dégâts (réparation sur le vaisseau de réparation)" },
+      REINFORCED_HULL: { name: "Coque renforcée", effect: "+{{value}} % de coque" },
+      FRACTURE_AMP: { name: "Amplificateur de fracture", effect: "+{{value}} % de dégâts contre une cible au blindage brisé ou à la barrière tombée" },
+      DEATH_SHRAPNEL: { name: "Éclats mortels", effect: "À sa destruction, onde de choc sur les ennemis proches : {{value}} % de sa coque" },
     },
   },
   capsules: {
