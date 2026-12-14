@@ -183,7 +183,7 @@ export function validatePlan(plan: BattlePlan, fleet: readonly FleetShip[]): Pla
  *       flies back only to the edge of its slack, so a neighbour's push no longer makes it shake.
  * v3.8: walls restored in the siege phase (owner 2026-12-13).
  */
-export const BATTLE_ENGINE = 'v4.0';
+export const BATTLE_ENGINE = 'v4.0.1';
 
 export interface BattleInput {
   layout: readonly SiegeLayoutItem[]; seed: number; fleet: readonly FleetShip[]; plan: BattlePlan;

@@ -152,6 +152,8 @@ describe('Faz 2: Early Game 6 ships, 3-band ranges (K9), and Hangar ladder (A1)'
     expect(km2.timeouts, 'KM 2 stalemates').toBe(0);
     expect(km2.ranked[0]!.wr, `KM 2 top: ${km2.ranked[0]!.name}`).toBeLessThanOrEqual(0.84);
     expect(km2.ranked[0]!.name.startsWith('MONO_')).toBe(false);
+    // owner 2026-12-15: "%83 çok fazla, herkes tek tip Sürü yapar" — no one-ship fleet wins most of its fights, ties included
+    for (const r of km2.ranked) if (r.name.startsWith('MONO_')) expect(r.wr, `KM 2 ${r.name}`).toBeLessThanOrEqual(0.7);
 
     const km3 = runMeta({
       CORROSIVE_SWARM:  fleetOf({ SHIELD: 3, SHREDDER: 3, SWARM: 10 }),             // 86h
@@ -167,5 +169,6 @@ describe('Faz 2: Early Game 6 ships, 3-band ranges (K9), and Hangar ladder (A1)'
     expect(km3.ranked[0]!.wr, `KM 3 top: ${km3.ranked[0]!.name}`).toBeLessThanOrEqual(0.80);
     expect(km3.ranked[0]!.name.startsWith('MONO_')).toBe(false);
     expect(km3.ranked[1]!.name.startsWith('MONO_')).toBe(false);
+    for (const r of km3.ranked) if (r.name.startsWith('MONO_')) expect(r.wr, `KM 3 ${r.name}`).toBeLessThanOrEqual(0.7);
   });
 });

@@ -12,7 +12,7 @@ function stage(attack: readonly ShipType[], defence: readonly ShipType[]): { s: 
   const af = attack.map(one), df = defence.map(one);
   const s = createField({ seed: 1, attack: { fleet: af, places: formationPlaces(af, 'STANDARD', 'ATTACK') }, defence: { fleet: df, formation: 'STANDARD' } });
   for (const u of s.ships) u.speed = 0;
-  s.marching.ATTACK = s.marching.DEFENSE = false;
+  for (const g of s.groups) g.engaged = true;
   return { s, a: s.ships.filter((u) => u.team === 'ATTACK'), d: s.ships.filter((u) => u.team === 'DEFENSE') };
 }
 const put = (u: FieldShip, x: number, y: number): void => { u.x = x; u.y = y; };
@@ -30,7 +30,7 @@ describe('K1 the Shield stops the shots that cross its front (owner 2026-12-07: 
   it('a shot seen stopped is stopped: a barrier broken while it flies still takes it, the hull does not (R2-F8)', () => {
     const { s, a: [s1, s2], d: [shield, back] } = stage(['SNIPER', 'SNIPER'], ['SHIELD', 'SNIPER']);
     for (const u of s.ships) u.speed = 0;
-    s.marching.ATTACK = s.marching.DEFENSE = false;
+    for (const g of s.groups) g.engaged = true;
     put(back!, X, 8); put(shield!, X, 12); put(s1!, X, 18); put(s2!, X, 21.5);
     s1!.pick = s2!.pick = 'BACKLINE';
     s2!.cooldown = 20; // Stagger s2 so s1 fires first and s2 fires while s1's bolt is still in flight.

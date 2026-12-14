@@ -52,6 +52,13 @@ const GOLDEN: Record<string, Record<string, string>> = {
     emptySky: '5db37e02@1449 ATTACK 100% 3★',
     homeHolds: 'b620483b@410 DEFENSE 0% 0★',
   },
+  // 2026-12-15: v4.0.1 — the fleet mind (docs/filo-zekasi-plani-2026-12-14.md): groups advance at their nearest foe,
+  // no team march; flankers round the open end; guns stop backing off short of the wall; Bulwark cleaves 3 at 3.2 for 17.
+  'v4.0.1': {
+    fieldAndSiege: '069f61c2@1853 ATTACK 100% 3★',
+    emptySky: '5db37e02@1449 ATTACK 100% 3★',
+    homeHolds: 'eb5b9187@435 DEFENSE 0% 0★',
+  },
 };
 
 describe('siege2d golden battles', () => {

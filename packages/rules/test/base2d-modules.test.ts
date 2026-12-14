@@ -67,7 +67,7 @@ describe('the first four parts', () => {
     expect(MODULES.DEATH_SHRAPNEL).toMatchObject({
       workshopLevel: 1, resource: 'ALLOY',
       prices: [{ cost: 8_000, seconds: 900 }, { cost: 18_000, seconds: 2_700 }, { cost: 40_000, seconds: 10_800 }],
-      effect: { deathBlastPct: [16, 20, 24] },
+      effect: { deathBlastPct: [12, 15, 18] },
     });
     expect(MODULES.DEATH_SHRAPNEL.requires).toBeUndefined();
   });

@@ -45,7 +45,7 @@ export const MODULES: Readonly<Record<ModuleId, ModuleSpec>> = {
   DEATH_SHRAPNEL: {
     workshopLevel: 1, resource: 'ALLOY',
     prices: [{ cost: 8_000, seconds: 900 }, { cost: 18_000, seconds: 2_700 }, { cost: 40_000, seconds: 10_800 }],
-    effect: { deathBlastPct: [16, 20, 24] },
+    effect: { deathBlastPct: [12, 15, 18] },
   },
 };
 export const MODULE_MAX_LEVEL = 3;

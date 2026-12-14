@@ -132,7 +132,7 @@ describe('a shot you can see coming: aimed, then flying (owner 2026-12-07)', () 
   });
   it('a gun at the back locked on a far mark turns on a foe that reaches it, and backs off (R2-F6)', () => {
     const s = field(fleetOf({ SNIPER: 1 }), fleetOf({ SHIELD: 1, ASSASSIN: 1 }));
-    s.marching.ATTACK = s.marching.DEFENSE = false;
+    for (const g of s.groups) g.engaged = true;
     const sniper = s.ships.find((u) => u.ship === 'SNIPER')!, shield = s.ships.find((u) => u.ship === 'SHIELD')!;
     const assassin = s.ships.find((u) => u.ship === 'ASSASSIN')!;
     sniper.x = shield.x = MEYDAN.width / 2; sniper.y = 30;
@@ -204,8 +204,10 @@ describe('the fight has a shape: lines meet, tanks take it, each keeps its band 
   it('with no line to meet (a fleet all of Assassins), the home line does not march blind into the far wall (R2-F7)', () => {
     const atk = fleetOf({ ASSASSIN: 6 });
     const s = field(atk, fleetOf({ SHIELD: 3, HUNTER: 3, SNIPER: 4 }));
+    const start = s.ships.filter((u) => u.team === 'DEFENSE').map((u) => u.y);
     stepField(s);
-    expect(s.marching.DEFENSE).toBe(false);
+    // it sees no one: it holds where it stands
+    s.ships.filter((u) => u.team === 'DEFENSE').forEach((u, i) => { expect(Math.abs(u.y - start[i]!)).toBeLessThan(0.05); });
     for (let t = 0; t < 30 * MEYDAN.tickRate && !s.finished; t++) stepField(s);
     expect(s.ships.filter((u) => u.alive && u.team === 'DEFENSE' && u.y >= MEYDAN.depth - u.radius - 2).length).toBe(0);
   });
@@ -216,7 +218,7 @@ describe('the fight has a shape: lines meet, tanks take it, each keeps its band 
     for (const f of FORMATIONS) {
       const s = createField({ seed: 1, attack: { fleet: atk, places: wing }, defence: { fleet: def, formation: f } });
       let met = -1;
-      while (!s.finished && met < 0) { stepField(s); if (!s.marching.DEFENSE) met = s.tick; }
+      while (!s.finished && met < 0) { stepField(s); if (s.groups.some((g) => g.team === 'DEFENSE' && g.engaged)) met = s.tick; }
       expect(met, f).toBeGreaterThan(0);
       expect(met / MEYDAN.tickRate, f).toBeLessThan(20);
       expect(s.ships.filter((u) => u.alive && u.team === 'DEFENSE' && u.y >= MEYDAN.depth - u.radius - 2).length, f).toBe(0);

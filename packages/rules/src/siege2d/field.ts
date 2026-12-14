@@ -71,7 +71,7 @@ export interface FieldRoleSpec {
  */
 export const FIELD_ROLE: Readonly<Record<ShipType, FieldRoleSpec>> = {
   SWARM:    { range: 5.0,  near: 0,    speed: 4.4,  move: 'CHARGE',  pick: 'NEAREST',  hp: 62,  blow: 11,  every: 0.85, aim: 0.05, fly: 26, armor: 0, turnRate: 6.5, taunts: false },
-  BULWARK:  { range: 5.5,  near: 0,    speed: 1.95, move: 'CHARGE',  pick: 'NEAREST',  hp: 475, blow: 19,  every: 1.75, aim: 0.20, fly: 22, armor: 9, turnRate: 2.5, taunts: true, cleaveTargets: 2, cleaveRadius: 2.6 },
+  BULWARK:  { range: 5.5,  near: 0,    speed: 1.95, move: 'CHARGE',  pick: 'NEAREST',  hp: 475, blow: 17,  every: 1.75, aim: 0.20, fly: 22, armor: 9, turnRate: 2.5, taunts: true, cleaveTargets: 3, cleaveRadius: 3.2 },
   SHIELD:   { range: 5.5,  near: 0,    speed: 2.1,  move: 'CHARGE',  pick: 'NEAREST',  hp: 330, blow: 17,  every: 1.85, aim: 0.20, fly: 24, armor: 1, turnRate: 1.3, taunts: true, barrier: 430 },
   GUARDIAN: { range: 5.5,  near: 0,    speed: 2.5,  move: 'ESCORT',  pick: 'NEAREST',  hp: 520, blow: 18,  every: 1.75, aim: 0.20, fly: 24, armor: 7, turnRate: 2.6, taunts: true },
   HUNTER:   { range: 6.0,  near: 0,    speed: 3.8,  move: 'CHARGE',  pick: 'LIGHT',    hp: 210, blow: 22,  every: 0.90, aim: 0.10, fly: 28, armor: 1, turnRate: 5.5, taunts: false },
@@ -135,12 +135,26 @@ export interface FieldShip {
   attackTicks: number; hitDamage: number; heal: number;
   cooldown: number; target: number;
   stealth: number; struck: boolean;
+  /** Its group in `FieldState.groups` (-1: a flanker, which always goes on its own). */
+  group: number;
   leg: number;
   jammed: number;
   aiming: number; aimAt: number; aimTicks: number; fly: number;
   barrier: number; barrierMax: number; down: number; calm: number;
   /** Parts (Faz 3, modifiers.ts): extra % on a broken target; the Death Shrapnel blast still to go off (0 = none or spent). */
   vsBrokenPct: number; deathBlast: number;
+}
+/**
+ * A group (docs/filo-zekasi-plani-2026-12-14.md §5): the ships that started within reach of each other. Until it meets
+ * the foe it flies as one at its slowest front ship's speed, straight at the foe nearest its middle; then each ship
+ * fights on its own. A Pincer's wings are two groups, a Fortress one; a hand placement makes whatever groups it makes.
+ */
+export interface FieldGroup {
+  team: SiegeTeam;
+  members: readonly number[];
+  engaged: boolean;
+  /** Its advance this tick: speed (tiles/s, Infinity = each its own) and unit heading (x, sy). */
+  speed: number; dx: number; dy: number;
 }
 export interface FieldShell { x: number; y: number; sy: number; fromX: number; fromY: number; land: number; damage: number; team: SiegeTeam; by: number }
 export interface FieldBolt {
@@ -169,8 +183,8 @@ export type FieldEvent =
 
 export interface FieldState {
   seed: number; tick: number; ships: FieldShip[]; shells: FieldShell[]; bolts: FieldBolt[]; wells: FieldWell[];
-  marching: { ATTACK: boolean; DEFENSE: boolean };
-  pace: { ATTACK: { speed: number; dx: number }; DEFENSE: { speed: number; dx: number } };
+  /** Each side's groups: ships that stood together at the start advance together until they meet the foe (§ Movement). */
+  groups: FieldGroup[];
   zones: FieldZone[]; capsulesUsed: CapsuleCounts;
   events: FieldEvent[];
   finished: boolean; winner: SiegeTeam | null;
@@ -367,7 +381,7 @@ function lineUp(state: FieldState, team: SiegeTeam, fleet: readonly FleetShip[],
         radius: bodyRadius(f.ship), range: role.range, near: role.near, speed: role.speed, move: role.move, pick: role.pick,
         attackTicks, hitDamage: Math.max(0, blow), heal: Math.max(0, -blow),
         cooldown: Math.floor(chance(state.seed, lid, 7) * Math.min(attackTicks, 24)),
-        target: -1, stealth: f.ship === 'ASSASSIN' ? STEALTH_TICKS : 0, struck: false, leg: 0, jammed: 0,
+        target: -1, stealth: f.ship === 'ASSASSIN' ? STEALTH_TICKS : 0, struck: false, group: -1, leg: 0, jammed: 0,
         aiming: 0, aimAt: -1, aimTicks: Math.round(role.aim * MEYDAN.tickRate), fly: role.fly,
         barrier: baseBarrier, barrierMax: baseBarrier, down: 0, calm: 0,
         vsBrokenPct: fx.vsBrokenPct, deathBlast: deathBlastOf(maxHp, fx.deathBlastPct, bodies),
@@ -384,12 +398,14 @@ export function createField(input: {
 }): FieldState {
   const state: FieldState = {
     seed: input.seed, tick: 0, ships: [], shells: [], bolts: [], wells: [], zones: [], capsulesUsed: {}, events: [], finished: false, winner: null,
-    marching: { ATTACK: true, DEFENSE: true }, pace: { ATTACK: { speed: Infinity, dx: 0 }, DEFENSE: { speed: Infinity, dx: 0 } },
+    groups: [],
   };
   lineUp(state, 'ATTACK', input.attack.fleet, input.attack.places, input.boosts);
   lineUp(state, 'DEFENSE', input.defence.fleet, formationPlaces(input.defence.fleet, input.defence.formation, 'DEFENSE'));
   settle(state);
   syncPublicY(state);
+  formGroups(state, 'ATTACK');
+  formGroups(state, 'DEFENSE');
   return state;
 }
 
@@ -845,40 +861,77 @@ function healFatigue(tick: number): number {
 // ── Movement & Steering ───────────────────────────────────────────────────────────────────────────────────
 
 const CONTACT = 6.0;
-const MARCH_TURN = 4;
-const MARCH_OFF = 6;
+/** Ships whose centres stood this close at the start are one group (chains: a line is one group however long). */
+const GROUP_LINK = 7;
+/** How far ahead an advancing ship aims along its group's heading. */
+const STRIDE = 4;
 
-function march(state: FieldState, index: TickIndex): void {
-  if (!state.marching.ATTACK && !state.marching.DEFENSE) return;
-  const a = index.alive.ATTACK.filter((u) => u.move !== 'FLANK');
-  const d = index.alive.DEFENSE.filter((u) => u.move !== 'FLANK');
-  let met = a.length === 0 || d.length === 0 || state.tick >= MEYDAN.chargeSeconds * MEYDAN.tickRate;
-  if (!met) {
-    outer: for (const u of a) {
-      for (const o of d) {
-        if (gapOf(u, o) <= CONTACT) { met = true; break outer; }
-      }
-    }
+/** Group a side by where its ships stand at the start: single linkage, deterministic by `localId`. */
+function formGroups(state: FieldState, team: SiegeTeam): void {
+  const ships = state.ships.filter((u) => u.team === team && u.move !== 'FLANK').sort((a, b) => a.localId - b.localId);
+  const root = ships.map((_, i) => i);
+  const find = (i: number): number => (root[i] === i ? i : (root[i] = find(root[i]!)));
+  for (let i = 0; i < ships.length; i++) for (let j = i + 1; j < ships.length; j++) {
+    const a = ships[i]!, b = ships[j]!;
+    if ((a.x - b.x) * (a.x - b.x) + (a.sy - b.sy) * (a.sy - b.sy) <= GROUP_LINK * GROUP_LINK) root[find(j)] = find(i);
   }
-  if (met) { state.marching.ATTACK = state.marching.DEFENSE = false; return; }
-  const midX = (ships: readonly FieldShip[]): number => ships.reduce((n, u) => n + u.x, 0) / ships.length;
-  for (const [team, ships, seenFoes] of [['ATTACK', a, index.visible.DEFENSE], ['DEFENSE', d, index.visible.ATTACK]] as const) {
-    let minFront = Infinity;
-    for (const u of ships) if ((u.move === 'CHARGE' || u.move === 'ESCORT') && u.speed < minFront) minFront = u.speed;
-    const off = seenFoes.length > 0 ? midX(seenFoes) - midX(ships) : 0;
-    const dx = Math.abs(off) > MARCH_OFF ? Math.max(-MARCH_TURN, Math.min(MARCH_TURN, off)) : 0;
-    state.pace[team] = { speed: minFront, dx };
+  const byRoot = new Map<number, number[]>();
+  ships.forEach((u, i) => { const r = find(i); byRoot.set(r, [...(byRoot.get(r) ?? []), u.idx]); });
+  for (const members of [...byRoot.values()].sort((a, b) => state.ships[a[0]!]!.localId - state.ships[b[0]!]!.localId)) {
+    const g = state.groups.length;
+    state.groups.push({ team, members, engaged: false, speed: Infinity, dx: 0, dy: 0 });
+    for (const m of members) state.ships[m]!.group = g;
   }
 }
+
+/**
+ * Each group not yet in the fight flies at the foe nearest its middle, at its slowest front ship's speed, keeping its
+ * shape. It joins the fight (for good) when a front ship comes within `CONTACT` of a seen foe, or, a group with no front
+ * ship, when a gun has a foe in reach. A group that sees no foe holds.
+ */
+function advance(state: FieldState, index: TickIndex): void {
+  for (const g of state.groups) {
+    if (g.engaged) continue;
+    const ships = g.members.map((m) => state.ships[m]!).filter((u) => u.alive);
+    const foes = index.visible[foeTeamOf(g.team)];
+    if (ships.length === 0) { g.engaged = true; continue; }
+    const front = ships.filter((u) => u.move === 'CHARGE' || u.move === 'ESCORT');
+    const met = front.length > 0
+      ? front.some((u) => foes.some((o) => gapOf(u, o) <= CONTACT))
+      : ships.some((u) => u.hitDamage > 0 && foes.some((o) => gapOf(u, o) <= u.range));
+    if (met) { g.engaged = true; continue; }
+    g.speed = front.reduce((n, u) => Math.min(n, u.speed), Infinity);
+    if (foes.length === 0) { g.dx = g.dy = 0; continue; }
+    let cx = 0, cy = 0;
+    for (const u of ships) { cx += u.x; cy += u.sy; }
+    cx /= ships.length; cy /= ships.length;
+    let aim = foes[0]!, best = Infinity;
+    for (const o of foes) {
+      const d = (o.x - cx) * (o.x - cx) + (o.sy - cy) * (o.sy - cy);
+      if (d < best - EPS_TIE || (Math.abs(d - best) <= EPS_TIE && o.localId < aim.localId)) { aim = o; best = d; }
+    }
+    const d = span(aim.x - cx, aim.sy - cy);
+    g.dx = d > 1e-6 ? (aim.x - cx) / d : 0;
+    g.dy = d > 1e-6 ? (aim.sy - cy) / d : 0;
+  }
+}
+
+/** The group a ship advances with, while that group has not yet met the foe. */
+const advancing = (state: FieldState, u: FieldShip): FieldGroup | undefined => {
+  const g = u.group >= 0 ? state.groups[u.group] : undefined;
+  return g && !g.engaged ? g : undefined;
+};
 
 function goalOf(state: FieldState, u: FieldShip, index: TickIndex): { x: number; sy: number; hold: boolean } {
   const here = { x: u.x, sy: u.sy, hold: true };
   const back = u.team === 'ATTACK' ? 1 : -1;
   const mark = u.target >= 0 ? state.ships[u.target] : undefined;
   const pressed = u.move === 'KITE' && mark?.alive === true && gapOf(u, mark) < u.near;
-  if (state.marching[u.team] && !pressed && (u.move === 'CHARGE' || u.move === 'ESCORT' || u.move === 'KITE')) {
+  const group = advancing(state, u);
+  if (group && !pressed && (u.move === 'CHARGE' || u.move === 'ESCORT' || u.move === 'KITE')) {
     if (u.move === 'KITE' && mark?.alive && gapOf(u, mark) <= u.range * 0.92) return here;
-    return { x: u.x + state.pace[u.team].dx, sy: u.sy - back * 4, hold: false };
+    if (group.dx === 0 && group.dy === 0) return here;
+    return { x: u.x + group.dx * STRIDE, sy: u.sy + group.dy * STRIDE, hold: false };
   }
   if (u.move === 'SUPPORT') {
     const w = ward(state, u, index.alive[u.team]);
@@ -903,13 +956,17 @@ function goalOf(state: FieldState, u: FieldShip, index: TickIndex): { x: number;
   if (!t?.alive) return here;
   const gap = gapOf(u, t);
   if (u.move === 'FLANK' && u.leg === 0) {
-    const wingX = u.x < MEYDAN.width / 2 ? 1.5 : MEYDAN.width - 1.5;
-    if (Math.abs(u.sy - t.sy) < 2.5 || gap < 3) u.leg = 1;
-    else return { x: wingX, sy: t.sy, hold: false };
+    const lane = flankLane(index.alive[foeTeamOf(u.team)], u, t);
+    if (lane === null || Math.abs(u.sy - t.sy) < 2.5 || gap < 3) u.leg = 1;
+    else return { x: lane, sy: t.sy, hold: false };
   }
   if (u.move === 'KITE' && gap < u.near && state.tick < MEYDAN.chargeSeconds * MEYDAN.tickRate) {
     const d = Math.max(1e-6, span(u.x - t.x, u.sy - t.sy));
-    return { x: u.x + ((u.x - t.x) / d) * 2.2, sy: u.sy + ((u.sy - t.sy) / d) * 2.2, hold: false };
+    const away = { x: u.x + ((u.x - t.x) / d) * 2.2, sy: u.sy + ((u.sy - t.sy) / d) * 2.2, hold: false };
+    // Backing off stops short of the far ends: pinned to a wall a gun has nowhere left to go; it stands and fires.
+    const room = MID_Y - u.radius - KITE_WALL;
+    if (Math.abs(away.sy) <= room) return away;
+    return Math.abs(u.sy) < room ? { x: away.x, sy: Math.sign(away.sy) * room, hold: false } : here;
   }
   if (gap <= u.range * 0.92) return here;
   if (bodiesOf(u.ship) > 1 && RANK[t.ship] >= 1 && Math.abs(u.sy - t.sy) > 4) {
@@ -919,12 +976,35 @@ function goalOf(state: FieldState, u: FieldShip, index: TickIndex): { x: number;
   return { x: t.x, sy: t.sy, hold: false };
 }
 
+/**
+ * Where a flanker swings round the foe's line: past an open end of it, `FLANK_CLEAR` tiles clear of its outermost
+ * ship — the end nearer its mark when both are open. A line standing against one wall is rounded on its open side; a
+ * line wall to wall has no end to round (null): the flanker goes straight at its mark, through the gaps.
+ */
+/** How far short of a far end a gun stops backing off. */
+const KITE_WALL = 3;
+const FLANK_CLEAR = 4;
+function flankLane(foes: readonly FieldShip[], u: FieldShip, mark: FieldShip): number | null {
+  const line = foes.filter((o) => o.move !== 'FLANK');
+  if (line.length === 0) return null;
+  let lo = Infinity, hi = -Infinity;
+  for (const o of line) { lo = Math.min(lo, o.x - o.radius); hi = Math.max(hi, o.x + o.radius); }
+  const fits = (room: number) => room >= u.radius * 2 + 1;
+  const left = fits(lo) ? Math.max(1.5, lo - FLANK_CLEAR) : null;
+  const right = fits(MEYDAN.width - hi) ? Math.min(MEYDAN.width - 1.5, hi + FLANK_CLEAR) : null;
+  if (left === null || right === null) return left ?? right;
+  // both ends open: round the one nearer its mark
+  const dl = Math.abs(mark.x - lo), dr = Math.abs(mark.x - hi);
+  return Math.abs(dl - dr) > EPS_TIE ? (dl < dr ? left : right) : (u.x < (lo + hi) / 2 ? left : right);
+}
+
 const ARRIVE = 1.2;
 const GRIP = 5;
 
 function steer(state: FieldState, u: FieldShip, goal: { x: number; sy: number; hold: boolean }): void {
   let speed = u.speed;
-  if (state.marching[u.team] && u.move !== 'FLANK' && u.move !== 'SUPPORT') speed = Math.min(speed, state.pace[u.team].speed);
+  const group = u.move === 'SUPPORT' ? undefined : advancing(state, u);
+  if (group) speed = Math.min(speed, group.speed);
   if (u.team === 'ATTACK' && inZone(state, 'RAGE', u)) speed *= RAGE_SPEED;
   if (u.team === 'DEFENSE' && inZone(state, 'BLIGHT', u)) speed *= BLIGHT_SPEED;
   for (const w of state.wells) if (w.team !== u.team && span(u.x - w.x, u.sy - w.sy) <= WELL.radius) { speed *= 1 - WELL.slow; break; }
@@ -1080,7 +1160,7 @@ export function stepField(state: FieldState): void {
   resolveIncomingDamage(state, preIndex, blasts);
 
   const index = buildTickIndex(state);
-  march(state, index);
+  advance(state, index);
 
   const swarmLoad = { ATTACK: new Map<number, number>(), DEFENSE: new Map<number, number>() };
   const goals: ({ x: number; sy: number; hold: boolean } | null)[] = state.ships.map((u) => {

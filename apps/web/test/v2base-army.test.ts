@@ -131,7 +131,7 @@ describe('v2 module workshop view', () => {
     expect(v).toMatchObject({ level: 1, slots: 1 });
     expect(v.rows.map((r) => r.module)).toEqual(['POWER_CORE', 'REINFORCED_HULL', 'FRACTURE_AMP', 'DEATH_SHRAPNEL']);
     expect(v.rows.find((r) => r.module === 'POWER_CORE')).toMatchObject({ level: 1, effect: 8, nextEffect: 11, next: { cost: 12_000, resource: 'CRYSTAL', seconds: 1_800 }, refusal: null });
-    expect(v.rows.find((r) => r.module === 'DEATH_SHRAPNEL')).toMatchObject({ level: 0, effect: 0, nextEffect: 16, next: { cost: 8_000, resource: 'ALLOY', seconds: 900 } });
+    expect(v.rows.find((r) => r.module === 'DEATH_SHRAPNEL')).toMatchObject({ level: 0, effect: 0, nextEffect: 12, next: { cost: 8_000, resource: 'ALLOY', seconds: 900 } });
     const top = armyView(shop({ modules: { POWER_CORE: 3 } }), T0).workshop.rows.find((r) => r.module === 'POWER_CORE');
     expect(top).toMatchObject({ level: 3, effect: 14, nextEffect: null, next: null, refusal: 'MAX_LEVEL' });
   });

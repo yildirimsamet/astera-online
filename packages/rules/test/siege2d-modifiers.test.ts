@@ -2,6 +2,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { raisedBy, raisedHp } from '../src/base2d/tech.js';
+import { MODULES } from '../src/base2d/modules.js';
 import { shipLevelStats } from '../src/base2d/ships.js';
 import type { ShipType } from '../src/base2d/ships.js';
 import {
@@ -54,7 +55,7 @@ describe('moduleEffects: parts sum into buckets', () => {
   it('reads each part’s level from the table and adds same buckets together', () => {
     expect(moduleEffects(undefined)).toEqual({ dmgPct: 0, hpPct: 0, vsBrokenPct: 0, deathBlastPct: 0 });
     expect(moduleEffects([{ id: 'POWER_CORE', level: 2 }, { id: 'REINFORCED_HULL', level: 3 }])).toEqual({ dmgPct: 11, hpPct: 18, vsBrokenPct: 0, deathBlastPct: 0 });
-    expect(moduleEffects([{ id: 'FRACTURE_AMP', level: 1 }, { id: 'DEATH_SHRAPNEL', level: 3 }])).toEqual({ dmgPct: 0, hpPct: 0, vsBrokenPct: 18, deathBlastPct: 24 });
+    expect(moduleEffects([{ id: 'FRACTURE_AMP', level: 1 }, { id: 'DEATH_SHRAPNEL', level: 3 }])).toEqual({ dmgPct: 0, hpPct: 0, vsBrokenPct: 18, deathBlastPct: 18 });
   });
 });
 
@@ -116,7 +117,7 @@ describe('Death Shrapnel: a thermal shock where the ship dies', () => {
         expect(burst.has(e.by)).toBe(false);
         burst.set(e.by, s.tick);
         expect(diedAt.get(e.by)).toBe(s.tick - 1);
-        const damage = deathBlastOf(by.maxHp, 16, bodiesOf(by.ship));
+        const damage = deathBlastOf(by.maxHp, MODULES.DEATH_SHRAPNEL.effect.deathBlastPct![0], bodiesOf(by.ship));
         for (const h of s.events) {
           if (h.kind !== 'HIT' || h.by !== e.by) continue;
           const to = s.ships[h.to]!;
@@ -190,7 +191,7 @@ describe('parts in the siege (minimal: stats and the death burst)', () => {
     expect(fcc.hp).toBe(fcc.maxHp);
     hurtUnit(u, u.hp + 1);
     stepSiege(s);
-    const blast = deathBlastOf(u.maxHp, 24, bodiesOf(u.ship));
+    const blast = deathBlastOf(u.maxHp, MODULES.DEATH_SHRAPNEL.effect.deathBlastPct![2], bodiesOf(u.ship));
     expect(before - cc.hp).toBeCloseTo(blast, 9);
     const after = cc.hp;
     stepSiege(s);

@@ -30,8 +30,8 @@ function runMatch(attack: FleetShip[], defence: FleetShip[], aForm: Formation, d
 }
 
 describe('Meydan v4.0 core engine (Faz 1)', () => {
-  it('bumps BATTLE_ENGINE to v4.0 and exposes physical constants', () => {
-    expect(BATTLE_ENGINE).toBe('v4.0');
+  it('bumps BATTLE_ENGINE to v4.0.1 (fleet mind) and exposes physical constants', () => {
+    expect(BATTLE_ENGINE).toBe('v4.0.1');
     expect(ARMOR_FLOOR).toBeCloseTo(0.2, 5);
     expect(SWARM_LOCK_CAP).toBe(5);
   });
@@ -57,7 +57,7 @@ describe('Meydan v4.0 core engine (Faz 1)', () => {
       attack: { fleet: atk, places: [{ x: 24, y: 40 }] },
       defence: { fleet: def, formation: 'STANDARD' },
     });
-    s.marching.ATTACK = s.marching.DEFENSE = false;
+    for (const g of s.groups) g.engaged = true;
     const tank = s.ships.find((u) => u.team === 'DEFENSE')!;
     tank.speed = 0;
     tank.barrier = 0;
@@ -113,7 +113,7 @@ describe('Meydan v4.0 core engine (Faz 1)', () => {
       attack: { fleet: atk, places: [{ x: 24, y: 40 }] },
       defence: { fleet: def, formation: 'STANDARD' },
     });
-    s.marching.ATTACK = s.marching.DEFENSE = false;
+    for (const g of s.groups) g.engaged = true;
     const sniper = s.ships.find((u) => u.team === 'ATTACK')!;
     const shield = s.ships.find((u) => u.team === 'DEFENSE')!;
     sniper.speed = 0;
@@ -149,7 +149,7 @@ describe('Meydan v4.0 core engine (Faz 1)', () => {
       attack: { fleet: atk, places: formationPlaces(atk, 'STANDARD', 'ATTACK') },
       defence: { fleet: def, formation: 'STANDARD' },
     });
-    s.marching.ATTACK = s.marching.DEFENSE = false;
+    for (const g of s.groups) g.engaged = true;
     const shield = s.ships.find((u) => u.team === 'DEFENSE' && u.ship === 'SHIELD')!;
     const snipers = s.ships.filter((u) => u.team === 'DEFENSE' && u.ship === 'SNIPER');
     shield.x = 24; shield.y = 26;
@@ -172,7 +172,7 @@ describe('Meydan v4.0 core engine (Faz 1)', () => {
       attack: { fleet: atk, places: formationPlaces(atk, 'STANDARD', 'ATTACK') },
       defence: { fleet: def, formation: 'STANDARD' },
     });
-    s.marching.ATTACK = s.marching.DEFENSE = false;
+    for (const g of s.groups) g.engaged = true;
     const snipers = s.ships.filter((u) => u.team === 'ATTACK');
     const drones = s.ships.filter((u) => u.team === 'DEFENSE');
     snipers.forEach((sn, i) => { sn.x = 16 + i * 2; sn.y = 38; sn.speed = 0; sn.cooldown = 0; });
