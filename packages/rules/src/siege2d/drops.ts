@@ -1,6 +1,7 @@
 import { canDeployAt } from '../base2d/grid.js';
 import type { CapsuleCounts, CapsuleType } from '../base2d/capsules.js';
 import type { ShipType } from '../base2d/ships.js';
+import type { WornModule } from '../base2d/modules.js';
 import { SIEGE } from './setup.js';
 import type { SiegeState } from './types.js';
 
@@ -23,8 +24,9 @@ export function splitCommands(cmds: readonly SiegeCommand[]): { ships: DropComma
   return { ships, capsules };
 }
 
-export interface FleetShip { ship: ShipType; level: number; hpLost: number }
-export interface PlannedDrop extends DropCommand { level: number; hpLost: number }
+/** `modules`: the parts it wears, frozen when the fleet left (Faz 3, C1). */
+export interface FleetShip { ship: ShipType; level: number; hpLost: number; modules?: readonly WornModule[] }
+export interface PlannedDrop extends DropCommand { level: number; hpLost: number; modules?: readonly WornModule[] }
 export type DropRefusal = 'BAD_TICK' | 'OUT_OF_ORDER' | 'BAD_POSITION' | 'RED_ZONE' | 'NO_SHIP_LEFT';
 export type CapsuleDropRefusal = 'BAD_TICK' | 'OUT_OF_ORDER' | 'BAD_POSITION' | 'NOT_COMMITTED' | 'NO_CAPSULE_LEFT';
 
@@ -45,7 +47,8 @@ export function validateDrops(cmds: readonly DropCommand[], fleet: readonly Flee
     if (slot < 0) return { ok: false, index, code: 'NO_SHIP_LEFT' };
     used[slot] = true;
     last = c.tick;
-    drops.push({ tick: c.tick, ship: c.ship, x: c.x, y: c.y, level: fleet[slot]!.level, hpLost: fleet[slot]!.hpLost });
+    const f = fleet[slot]!;
+    drops.push({ tick: c.tick, ship: c.ship, x: c.x, y: c.y, level: f.level, hpLost: f.hpLost, ...(f.modules ? { modules: f.modules } : {}) });
   }
   return { ok: true, drops };
 }

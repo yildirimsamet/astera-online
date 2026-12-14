@@ -2,7 +2,7 @@ import { isBaseItemType, isTrap, type CapsuleType } from '@astera/rules/base2d';
 import { sheetOf, tierOf } from './spriteModel.js';
 
 /** Temporary art aliases for buildings waiting for their own paintings (G7: Capsule Lab uses Weapons Workshop). */
-const ART_ALIAS: Partial<Record<string, string>> = { CAPSULE_LAB: 'WEAPONS_WORKSHOP' };
+const ART_ALIAS: Partial<Record<string, string>> = { CAPSULE_LAB: 'WEAPONS_WORKSHOP', MODULE_WORKSHOP: 'WEAPONS_WORKSHOP' };
 
 /** A thing's picture for the shop, the cards and the lists, at the look it wears at `level`. */
 export function itemArt(type: string, level: number): string {

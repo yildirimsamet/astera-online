@@ -2,6 +2,7 @@ import { buyDock, clearObstacle, econWithTech, moveItem, moveMany, placeNew, typ
 import { gateLimit, type BaseItemType, type LayoutError } from './grid.js';
 import { cancelTraining, finishResearchNow, rebuildShips, startRepair, startNodeResearch, startResearch, trainShips } from './army.js';
 import { cancelCapsule, makeCapsule, type CapsuleType } from './capsules.js';
+import { finishModuleNow, setLoadout, startModule, type ModuleId } from './modules.js';
 import { collect, commandCenterLevel, finishNow, startUpgrade } from './settle.js';
 import type { ShipType } from './ships.js';
 import type { StoredResource } from './settle.js';
@@ -40,6 +41,9 @@ export type BaseCommand =
   | { kind: 'REBUILD'; ship: ShipType; count: number }
   | { kind: 'MAKE_CAPSULE'; capsule: CapsuleType }
   | { kind: 'CANCEL_CAPSULE'; index: number }
+  | { kind: 'START_MODULE'; module: ModuleId }
+  | { kind: 'FINISH_MODULE' }
+  | { kind: 'SET_LOADOUT'; ship: ShipType; modules: ModuleId[] }
   /** How the home fleet lines up on the field against a raid (meydan plan 2026-12-06): free, instant. */
   | { kind: 'FORMATION'; formation: Formation };
 
@@ -146,5 +150,17 @@ export function applyCommand(doc: BaseDoc, cmd: BaseCommand, now: number): Comma
     }
     case 'CANCEL_CAPSULE':
       return cancelCapsule(doc, cmd.index, now);
+    case 'START_MODULE': {
+      const r = startModule(doc, cmd.module, now);
+      return r.ok || r.code !== 'WORKSHOP_TOO_LOW' ? r : { ok: false, code: r.code, params: { level: r.level } };
+    }
+    case 'FINISH_MODULE': {
+      const r = finishModuleNow(doc, now);
+      return r.ok || r.code !== 'NOT_ENOUGH_GEMS' ? r : { ok: false, code: r.code, params: { price: r.price } };
+    }
+    case 'SET_LOADOUT': {
+      const r = setLoadout(doc, cmd.ship, cmd.modules);
+      return r.ok || r.code !== 'TOO_MANY' ? r : { ok: false, code: r.code, params: { slots: r.slots } };
+    }
   }
 }

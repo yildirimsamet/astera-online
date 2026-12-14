@@ -47,7 +47,7 @@ const SITE_SIZE = 3;
 export interface Look { sheet: string; frame: string; flip: boolean; scale: number }
 
 const DIRS = ['D', 'DL', 'L', 'UL', 'U'] as const;
-const SPRITE_ALIAS: Partial<Record<string, string>> = { CAPSULE_LAB: 'WEAPONS_WORKSHOP' };
+const SPRITE_ALIAS: Partial<Record<string, string>> = { CAPSULE_LAB: 'WEAPONS_WORKSHOP', MODULE_WORKSHOP: 'WEAPONS_WORKSHOP' };
 const fillName = (fill: number): string => (fill >= 0.85 ? 'FULL' : fill >= 0.2 ? 'HALF' : 'EMPTY');
 
 /** The painting a thing shows; null while it has none. */

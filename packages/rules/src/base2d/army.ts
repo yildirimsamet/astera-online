@@ -147,9 +147,9 @@ export function finishResearchNow(doc: BaseDoc, now: number):
   return { ok: true, doc: done.tree && Object.keys(done.tree).length > 0 ? { ...done, econ: { ...done.econ, tech: done.tree } } : done };
 }
 
-/** Raid survivors come home: wounds up to 20 % mend, heavier ones stay for the Repair Yard. */
+/** Raid survivors come home: wounds up to 20 % mend, heavier ones stay for the Repair Yard. Parts worn out stay off the army. */
 export function landFleet(doc: BaseDoc, ships: readonly ArmyShip[]): BaseDoc {
-  const landed = ships.map((s) => s.hpLost <= shipMaxHp(s.ship, s.level) * AUTO_MEND ? { ...s, hpLost: 0 } : { ...s });
+  const landed = ships.map((s): ArmyShip => ({ ship: s.ship, level: s.level, hpLost: s.hpLost <= shipMaxHp(s.ship, s.level) * AUTO_MEND ? 0 : s.hpLost }));
   return { ...doc, army: [...doc.army, ...landed] };
 }
 

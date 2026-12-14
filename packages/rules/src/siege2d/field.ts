@@ -5,6 +5,7 @@ import type { FleetShip } from './drops.js';
 import type { SiegeShipOutcome } from './result.js';
 import type { SiegeTeam } from './types.js';
 import { bodiesOf } from './units.js';
+import { DEATH_BLAST, deathBlastOf, moduleEffects, withPart } from './modifiers.js';
 import { chance } from './ways.js';
 import { detAtan2, detCos, detSin } from '../combat2d/detMath.js';
 
@@ -138,6 +139,8 @@ export interface FieldShip {
   jammed: number;
   aiming: number; aimAt: number; aimTicks: number; fly: number;
   barrier: number; barrierMax: number; down: number; calm: number;
+  /** Parts (Faz 3, modifiers.ts): extra % on a broken target; the Death Shrapnel blast still to go off (0 = none or spent). */
+  vsBrokenPct: number; deathBlast: number;
 }
 export interface FieldShell { x: number; y: number; sy: number; fromX: number; fromY: number; land: number; damage: number; team: SiegeTeam; by: number }
 export interface FieldBolt {
@@ -337,7 +340,8 @@ function lineUp(state: FieldState, team: SiegeTeam, fleet: readonly FleetShip[],
     const role = FIELD_ROLE[f.ship];
     const mult = levelMult(f.level);
     const share = Math.min(1, Math.max(0, f.hpLost / shipLevelStats(f.ship, f.level).hp));
-    const maxHp = raisedHp(role.hp * mult, boosts.shipHp);
+    const fx = moduleEffects(f.modules);
+    const maxHp = raisedHp(role.hp * mult, withPart(boosts.shipHp, fx.hpPct));
     const bodies = bodiesOf(f.ship);
     const toward = team === 'ATTACK' ? -1 : 1;
     const baseBarrier = role.barrier !== undefined ? role.barrier * mult : 0;
@@ -346,7 +350,7 @@ function lineUp(state: FieldState, team: SiegeTeam, fleet: readonly FleetShip[],
       const idx = state.ships.length;
       const lid = localId++;
       const attackTicks = Math.max(1, Math.round(role.every * MEYDAN.tickRate));
-      const blow = raisedBy(role.blow * mult, role.blow > 0 ? boosts.shipDmg : undefined);
+      const blow = raisedBy(role.blow * mult, withPart(role.blow > 0 ? boosts.shipDmg : undefined, fx.dmgPct));
       const x = snapBin(p.x + ox);
       const sy = team === 'ATTACK'
         ? snapBin((p.y - MID_Y) + oy)
@@ -366,6 +370,7 @@ function lineUp(state: FieldState, team: SiegeTeam, fleet: readonly FleetShip[],
         target: -1, stealth: f.ship === 'ASSASSIN' ? STEALTH_TICKS : 0, struck: false, leg: 0, jammed: 0,
         aiming: 0, aimAt: -1, aimTicks: Math.round(role.aim * MEYDAN.tickRate), fly: role.fly,
         barrier: baseBarrier, barrierMax: baseBarrier, down: 0, calm: 0,
+        vsBrokenPct: fx.vsBrokenPct, deathBlast: deathBlastOf(maxHp, fx.deathBlastPct, bodies),
       });
     }
   });
@@ -478,7 +483,7 @@ function choose(state: FieldState, u: FieldShip, index: TickIndex, swarmLoad: Ma
 
   // Swarm tank lock overflow (`SWARM_LOCK_CAP`): at most 5 drones lock onto one front taunting tank;
   // excess drones ignore capped tanks and spill around the flanks into the backline.
-  if (u.ship === 'SWARM') {
+  if (bodiesOf(u.ship) > 1) {
     let pick: FieldShip | undefined;
     for (const o of foes) {
       if (o.taunts && o.jammed === 0 && (swarmLoad.get(o.idx) ?? 0) >= SWARM_LOCK_CAP) continue;
@@ -708,14 +713,15 @@ function mendBarrier(state: FieldState, w: FieldShip): void {
 }
 
 /** Simultaneous damage resolution for all due shells & bolts this tick (zero order-dependent mirror bias). */
-function resolveIncomingDamage(state: FieldState, index: TickIndex): void {
+function resolveIncomingDamage(state: FieldState, index: TickIndex, blasts: readonly FieldShip[]): void {
   const n = state.ships.length;
   const hpDeltas = new Float64Array(n);
   const barDeltas = new Float64Array(n);
   const shredApply: { by: number; to: number; amt: number; ticks: number }[] = [];
 
   const queueHit = (by: FieldShip, target: FieldShip, blow: number, blocked: boolean): void => {
-    const raw = rawBlow(by, blow);
+    const plain = rawBlow(by, blow);
+    const raw = by.vsBrokenPct > 0 && (target.shredded > 0 || target.down > 0) ? plain * (1 + by.vsBrokenPct / 100) : plain;
     // R2-F8: a shot seen stopped as it left never leaks to the hull even if the barrier broke mid-flight.
     if (blocked) {
       if (target.down === 0) {
@@ -790,6 +796,18 @@ function resolveIncomingDamage(state: FieldState, index: TickIndex): void {
         state.events.push({ kind: 'SHRED', by: sh.by, to: o.idx, amount: sh.amt, ticks: sh.ticks });
       }
     }
+  }
+
+  // Death Shrapnel: a ship that died last tick bursts once; half the armor holds and no barrier is in the way.
+  for (const d of blasts) {
+    for (const o of index.alive[foeTeamOf(d.team)]) {
+      if (centreGap(o, d) > DEATH_BLAST.radius) continue;
+      const dealt = Math.max(d.deathBlast * ARMOR_FLOOR, d.deathBlast - Math.max(0, o.armor - o.shredded) * DEATH_BLAST.armorIgnore);
+      hpDeltas[o.idx]! += dealt;
+      state.events.push({ kind: 'HIT', by: d.idx, to: o.idx, amount: dealt });
+    }
+    state.events.push({ kind: 'SHRAPNEL', by: d.idx, x: d.x, y: MID_Y + d.sy, radius: DEATH_BLAST.radius });
+    d.deathBlast = 0;
   }
 
   // 4. Commit all barrier & hull deltas simultaneously
@@ -894,7 +912,7 @@ function goalOf(state: FieldState, u: FieldShip, index: TickIndex): { x: number;
     return { x: u.x + ((u.x - t.x) / d) * 2.2, sy: u.sy + ((u.sy - t.sy) / d) * 2.2, hold: false };
   }
   if (gap <= u.range * 0.92) return here;
-  if (u.ship === 'SWARM' && RANK[t.ship] >= 1 && Math.abs(u.sy - t.sy) > 4) {
+  if (bodiesOf(u.ship) > 1 && RANK[t.ship] >= 1 && Math.abs(u.sy - t.sy) > 4) {
     const side = u.x < MID ? -1 : 1;
     return { x: Math.min(MEYDAN.width - 2, Math.max(2, t.x + side * 4.5)), sy: t.sy, hold: false };
   }
@@ -1055,10 +1073,11 @@ export function stepField(state: FieldState): void {
   syncInternalY(state);
   if (end(state)) return;
 
+  const blasts = state.ships.filter((u) => !u.alive && u.deathBlast > 0);
   actZones(state);
   state.wells = state.wells.filter((w) => w.until > state.tick);
   const preIndex = buildTickIndex(state);
-  resolveIncomingDamage(state, preIndex);
+  resolveIncomingDamage(state, preIndex, blasts);
 
   const index = buildTickIndex(state);
   march(state, index);

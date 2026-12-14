@@ -1,4 +1,4 @@
-import { SHIPS, SHIP_TYPES, type ShipType } from '@astera/rules/base2d';
+import { MODULE_IDS, MODULE_MAX_LEVEL, SHIPS, SHIP_TYPES, wornModules, type ModuleId, type ShipType } from '@astera/rules/base2d';
 import {
   MEYDAN,
   createField,
@@ -27,6 +27,9 @@ export interface SimSideConfig {
   counts: Partial<Record<ShipType, number>>;
   level: number;
   formation: Formation;
+  /** The parts each ship type wears (Faz 3), all at `partLevel`; one slot, as a Tier-1 workshop gives. */
+  loadouts: Partial<Record<ShipType, readonly ModuleId[]>>;
+  partLevel: number;
 }
 
 export interface SimConfig {
@@ -48,6 +51,8 @@ const MAX_COUNT_PER_SHIP = 40;
 const MIN_LEVEL = 1;
 const MAX_LEVEL = 5;
 const MAX_BENCH_TICKS = MEYDAN.maxSeconds * MEYDAN.tickRate;
+/** Part slots a ship has in the simulator: the Tier-1 workshop's one. */
+const SIM_SLOTS = 1;
 
 export const SIM_PRESETS: readonly SimPreset[] = [
   {
@@ -55,8 +60,8 @@ export const SIM_PRESETS: readonly SimPreset[] = [
     label: 'Aşındıran Sürü vs Demir Duvar',
     note: 'KM 3 (90h) — 6 Early gemi + 3 menzil bandı (Yakın·Orta·Uzak) ve 3’lü sinerji testi',
     config: {
-      attack: { counts: { SHIELD: 3, SHREDDER: 3, SWARM: 10 }, level: 1, formation: 'STANDARD' },
-      defense: { counts: { BULWARK: 6, REPAIR: 2, SNIPER: 10 }, level: 1, formation: 'STANDARD' },
+      attack: { counts: { SHIELD: 3, SHREDDER: 3, SWARM: 10 }, level: 1, formation: 'STANDARD', loadouts: {}, partLevel: 1 },
+      defense: { counts: { BULWARK: 6, REPAIR: 2, SNIPER: 10 }, level: 1, formation: 'STANDARD', loadouts: {}, partLevel: 1 },
       seed: 1,
       fieldOnly: true,
     },
@@ -66,8 +71,8 @@ export const SIM_PRESETS: readonly SimPreset[] = [
     label: '6 Gemi Ayna (90h)',
     note: 'Tüm Early gemilerle birebir ayna — yön yanlılığı ve tam simetri testi',
     config: {
-      attack: { counts: { SHIELD: 3, BULWARK: 3, SWARM: 4, SNIPER: 4, REPAIR: 1, SHREDDER: 2 }, level: 1, formation: 'STANDARD' },
-      defense: { counts: { SHIELD: 3, BULWARK: 3, SWARM: 4, SNIPER: 4, REPAIR: 1, SHREDDER: 2 }, level: 1, formation: 'STANDARD' },
+      attack: { counts: { SHIELD: 3, BULWARK: 3, SWARM: 4, SNIPER: 4, REPAIR: 1, SHREDDER: 2 }, level: 1, formation: 'STANDARD', loadouts: {}, partLevel: 1 },
+      defense: { counts: { SHIELD: 3, BULWARK: 3, SWARM: 4, SNIPER: 4, REPAIR: 1, SHREDDER: 2 }, level: 1, formation: 'STANDARD', loadouts: {}, partLevel: 1 },
       seed: 1,
       fieldOnly: true,
     },
@@ -77,8 +82,8 @@ export const SIM_PRESETS: readonly SimPreset[] = [
     label: 'KM 2 Düello (40h)',
     note: 'Zırhlı+Tamirci+Nişancı vs Kalkan+Nişancı — erken oyun 3 bant ayrımı',
     config: {
-      attack: { counts: { BULWARK: 2, REPAIR: 2, SNIPER: 4 }, level: 1, formation: 'STANDARD' },
-      defense: { counts: { SHIELD: 3, SNIPER: 5 }, level: 1, formation: 'STANDARD' },
+      attack: { counts: { BULWARK: 2, REPAIR: 2, SNIPER: 4 }, level: 1, formation: 'STANDARD', loadouts: {}, partLevel: 1 },
+      defense: { counts: { SHIELD: 3, SNIPER: 5 }, level: 1, formation: 'STANDARD', loadouts: {}, partLevel: 1 },
       seed: 1,
       fieldOnly: true,
     },
@@ -88,8 +93,8 @@ export const SIM_PRESETS: readonly SimPreset[] = [
     label: 'Sürü vs Zırhlı (60h)',
     note: 'Düz zırh + 2 hedefli yarılma ile fiziksel taş-kağıt-makas testi',
     config: {
-      attack: { counts: { SWARM: 12 }, level: 1, formation: 'PINCER' },
-      defense: { counts: { BULWARK: 10 }, level: 1, formation: 'STANDARD' },
+      attack: { counts: { SWARM: 12 }, level: 1, formation: 'PINCER', loadouts: {}, partLevel: 1 },
+      defense: { counts: { BULWARK: 10 }, level: 1, formation: 'STANDARD', loadouts: {}, partLevel: 1 },
       seed: 1,
       fieldOnly: true,
     },
@@ -99,8 +104,8 @@ export const SIM_PRESETS: readonly SimPreset[] = [
 export function presetConfig(id: string): SimConfig {
   const found = SIM_PRESETS.find((p) => p.id === id) ?? SIM_PRESETS[0]!;
   return {
-    attack: { counts: { ...found.config.attack.counts }, level: found.config.attack.level, formation: found.config.attack.formation },
-    defense: { counts: { ...found.config.defense.counts }, level: found.config.defense.level, formation: found.config.defense.formation },
+    attack: copySide(found.config.attack),
+    defense: copySide(found.config.defense),
     seed: found.config.seed,
     fieldOnly: found.config.fieldOnly,
   };
@@ -122,7 +127,8 @@ export function buildSimFleet(side: SimSideConfig): FleetShip[] {
     const count = Math.max(0, Math.min(MAX_COUNT_PER_SHIP, Math.round(side.counts[ship] ?? 0)));
     if (count > 0) {
       const level = Math.min(clampedLevel, SHIPS[ship].maxLevel);
-      out.push(...sampleShips(ship, level, count));
+      const worn = wornModules(ship, side.loadouts[ship] ?? [], () => side.partLevel, SIM_SLOTS);
+      out.push(...sampleShips(ship, level, count).map((f) => (worn.length > 0 ? { ...f, modules: worn } : f)));
     }
   }
   return out;
@@ -148,12 +154,23 @@ export function withSideFormation(config: SimConfig, team: SimTeamKey, formation
   return { ...config, [team]: { ...config[team], formation } };
 }
 
+/** The parts a ship of this type can wear (the rules' own check: a part that needs a weapon skips a ship without one). */
+export const partsFor = (ship: ShipType): ModuleId[] => MODULE_IDS.filter((id) => wornModules(ship, [id], () => 1, 1).length > 0);
+
+/** Set (or with an empty list, clear) the parts a ship type wears on one side. */
+export function withLoadout(config: SimConfig, team: SimTeamKey, ship: ShipType, modules: readonly ModuleId[]): SimConfig {
+  const { [ship]: _gone, ...rest } = config[team].loadouts;
+  return { ...config, [team]: { ...config[team], loadouts: modules.length === 0 ? rest : { ...rest, [ship]: [...modules] } } };
+}
+
+export function withPartLevel(config: SimConfig, team: SimTeamKey, level: number): SimConfig {
+  return { ...config, [team]: { ...config[team], partLevel: Math.max(1, Math.min(MODULE_MAX_LEVEL, Math.round(level))) } };
+}
+
+const copySide = (side: SimSideConfig): SimSideConfig => ({ ...side, counts: { ...side.counts }, loadouts: { ...side.loadouts } });
+
 export function swapSides(config: SimConfig): SimConfig {
-  return {
-    ...config,
-    attack: { counts: { ...config.defense.counts }, level: config.defense.level, formation: config.defense.formation },
-    defense: { counts: { ...config.attack.counts }, level: config.attack.level, formation: config.attack.formation },
-  };
+  return { ...config, attack: copySide(config.defense), defense: copySide(config.attack) };
 }
 
 const SIM_LAYOUT: SiegeLayoutItem[] = sampleKm5Base();

@@ -4,6 +4,7 @@ import { commandCenterLevel, idleBuilders, settleBaseAt, startUpgrade, type Base
 import type { ShipType } from './ships.js';
 import type { TreeLevels } from './tech.js';
 import type { CapsuleCounts, CapsuleQueueItem } from './capsules.js';
+import { settleModules, type ModuleId, type ModuleQueue } from './modules.js';
 import { settleArmy, type Repairing, type Researching, type TrainingItem } from './army.js';
 import { COC_GLOBALS } from './cocData.generated.js';
 import type { Formation } from '../siege2d/field.js';
@@ -64,6 +65,12 @@ export interface BaseDoc {
   capsules?: CapsuleCounts;
   /** Battle capsules queued in the Capsule Lab, made one after another (G7). */
   capsuleQueue?: CapsuleQueueItem[];
+  /** Module Workshop parts owned, by level 1..3 (filo-savas plan §4.3); the free parts count as 1 once it stands. */
+  modules?: Partial<Record<ModuleId, number>>;
+  /** The one part being levelled in the Module Workshop. */
+  moduleQueue?: ModuleQueue | null;
+  /** The parts each ship type wears into battle (K3: one slot per workshop level, no part twice). */
+  loadouts?: Partial<Record<ShipType, readonly ModuleId[]>>;
   /** How the home fleet lines up on the field against a raid (meydan plan §2, owner 2026-12-06); absent = standard. */
   formation?: Formation;
 }
@@ -199,7 +206,7 @@ export function settleDoc(input: BaseDoc, now: number): BaseDoc {
   const pre = input.researching && 'node' in input.researching && input.researching.endsAt <= now && input.researching.endsAt > input.econ.settledAt
     ? { ...input, econ: settleBaseAt(econWithTech(input), input.researching.endsAt) }
     : { ...input, econ: econWithTech(input) };
-  const doc = settleArmy(pre, now);
+  const doc = settleModules(settleArmy(pre, now), now);
   const econ = settleBaseAt(econWithTech(doc), now);
   const done = doc.obstacles.filter((o) => o.clearEndsAt !== undefined && o.clearEndsAt <= now)
     .sort((a, b) => (a.clearEndsAt ?? 0) - (b.clearEndsAt ?? 0) || (a.id < b.id ? -1 : 1));
@@ -220,7 +227,7 @@ export function baseDueAt(doc: BaseDoc): number | null {
   const at = [
     ...doc.econ.buildings.map((b) => b.upgradeEndsAt),
     ...[...doc.training, ...(doc.rebuild ?? []), ...(doc.capsuleQueue ?? [])].map((q) => q.readyAt),
-    doc.researching?.endsAt, doc.repair?.endsAt,
+    doc.researching?.endsAt, doc.repair?.endsAt, doc.moduleQueue?.endsAt,
   ].filter((v) => v !== undefined);
   return at.length === 0 ? null : Math.min(...at);
 }

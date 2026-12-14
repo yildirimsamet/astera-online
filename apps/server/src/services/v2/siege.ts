@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
 import {
   COC_BUILDINGS, capsulesCount, cargoHold, defenders, isAsteraBuilding, layoutOf, lootTable, neutralFleet, neutralKm, neutralLoot,
-  neutralSeed, settleDoc, shieldAfterOwnAttack, battleBoosts, templateBase, type CapsuleCounts, type LayoutItem, type LootTable, type SiegeBoosts,
+  neutralSeed, settleDoc, shieldAfterOwnAttack, battleBoosts, templateBase, withoutModules, type CapsuleCounts, type LayoutItem, type LootTable, type SiegeBoosts,
 } from '@astera/rules/base2d';
 import { BATTLE_ENGINE, FORMATIONS, validateBattle, type BattleCommand, type BattlePlan, type FleetShip, type Formation } from '@astera/rules/siege2d';
 import type { Clock } from '../../clock.js';
@@ -33,7 +33,8 @@ type Hold = Record<'ALLOY' | 'CRYSTAL' | 'DEUTERIUM', number>;
  */
 export interface ScoutView extends RaidView { base?: { layout: LayoutItem[]; loot: Hold; hold: Hold; silenced: boolean; defence: Defence } }
 interface Defence { fleet: FleetShip[]; formation: Formation }
-const defenceOf = (garrisons: readonly { ships: readonly FleetShip[] }[], formation: Formation): Defence => ({ fleet: garrisons.flatMap((g) => g.ships), formation });
+/** The home fleet a scout sees: its ships and line-up, never its parts (C1: they open with the battle). */
+const defenceOf = (garrisons: readonly { ships: readonly FleetShip[] }[], formation: Formation): Defence => ({ fleet: withoutModules(garrisons.flatMap((g) => g.ships)), formation });
 export interface BattleView extends RaidView { seed: number; base: { layout: LayoutItem[]; garrisons: { buildingId: string; ships: unknown[] }[]; formation: Formation; loot: LootTable; hold: Hold; silenced: boolean; boosts?: SiegeBoosts } }
 /** What the attacker's cargo rocket can carry home (owner 2026-12-04, L10): its Launch Pad's level, now. */
 const holdOf = (atk: LockedRaid['atk'], now: Date): Hold => cargoHold(topLevel(settleDoc(docOf(atk), now.getTime()).econ.buildings, 'LAUNCH_PAD'));

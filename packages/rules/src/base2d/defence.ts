@@ -1,19 +1,20 @@
 import { landFleet, shipCanFight } from './army.js';
 import type { ArmyShip, BaseDoc } from './doc.js';
+import { equipFleet, type EquippedShip } from './modules.js';
 import { SHIPS, SHIP_TYPES, type ShipType } from './ships.js';
 
 /**
  * THE HOME FLEET DEFENDS (owner 2026-12-03). Every ship at home that can fight takes off from the Fleet Hangars when
  * the enemy comes near one; the clan's come out of their own building. The commander's own dead leave wrecks the
- * Repair Yard rebuilds (`rebuildShips`).
+ * Repair Yard rebuilds (`rebuildShips`). Own ships wear their type's parts (Faz 3); the clan's lent ships wear none.
  */
-export interface Held { buildingId: string; ships: ArmyShip[] }
+export interface Held { buildingId: string; ships: EquippedShip[] }
 
 export function defenders(doc: BaseDoc): Held[] {
   const built = (type: string) => doc.econ.buildings.filter((b) => b.type === type && b.level > 0);
   const hangars = built('FLEET_HANGAR');
   const fit = doc.army.filter(shipCanFight).sort((a, b) => SHIPS[b.ship].housing - SHIPS[a.ship].housing || SHIP_TYPES.indexOf(a.ship) - SHIP_TYPES.indexOf(b.ship));
-  const home = hangars.map((h, i): Held => ({ buildingId: h.id, ships: fit.filter((_, k) => k % hangars.length === i) }));
+  const home = hangars.map((h, i): Held => ({ buildingId: h.id, ships: equipFleet(doc, fit.filter((_, k) => k % hangars.length === i)) }));
   const clan = built('CLAN_HANGAR').slice(0, 1).map((b): Held => ({ buildingId: b.id, ships: doc.clanHangar }));
   return [...home, ...clan].filter((h) => h.ships.length > 0);
 }

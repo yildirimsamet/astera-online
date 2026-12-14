@@ -1,6 +1,6 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { SHIPS, SHIP_TYPES, type ShipType } from '@astera/rules/base2d';
+import { SHIPS, SHIP_TYPES, type ModuleId, type ShipType } from '@astera/rules/base2d';
 import { BATTLE_ENGINE, FORMATIONS, MEYDAN, fieldToWorld, type Formation } from '@astera/rules/siege2d';
 import { GameButton } from '../game-ui/index.js';
 import { playSound, useSoundEffects } from '../lib/sound.js';
@@ -13,11 +13,14 @@ import {
   SIM_PRESETS,
   createSimSession,
   housingTotal,
+  partsFor,
   presetConfig,
   runBatchBenchmark,
   snapshotFieldStats,
   startSimBattle,
   swapSides,
+  withLoadout,
+  withPartLevel,
   withShipCount,
   withSideFormation,
   withSideLevel,
@@ -32,6 +35,14 @@ import { useBattleTouch } from './useBattleTouch.js';
 import './meydanSim.css';
 
 const SPEEDS = [0.5, 1, 2, 4] as const;
+
+/** Short part names for the simulator's one-row picker (a DEV tool; the player-facing names come with Faz 4). */
+const PART_LABEL: Readonly<Record<ModuleId, string>> = {
+  POWER_CORE: 'Güç',
+  REINFORCED_HULL: 'Gövde',
+  FRACTURE_AMP: 'Çatlak',
+  DEATH_SHRAPNEL: 'Şarapnel',
+};
 
 const FORMATION_LABEL: Readonly<Record<Formation, string>> = {
   STANDARD: 'Standart',
@@ -235,6 +246,12 @@ export function MeydanSimScreen() {
             <span className="msim__step-val">Lv{activeSide.level}</span>
             <button type="button" className="msim__step-btn" onClick={() => { updateConfig(withSideLevel(config, editTeam, activeSide.level + 1)); }}>+</button>
           </div>
+          <div className="msim__stepper">
+            <span className="msim__ship-sub">Parça</span>
+            <button type="button" className="msim__step-btn" aria-label="Parça seviyesi azalt" onClick={() => { updateConfig(withPartLevel(config, editTeam, activeSide.partLevel - 1)); }}>-</button>
+            <span className="msim__step-val">Lv{activeSide.partLevel}</span>
+            <button type="button" className="msim__step-btn" aria-label="Parça seviyesi artır" onClick={() => { updateConfig(withPartLevel(config, editTeam, activeSide.partLevel + 1)); }}>+</button>
+          </div>
         </div>
 
         <div className="msim__speeds" role="group" aria-label="Formasyon">
@@ -282,6 +299,25 @@ export function MeydanSimScreen() {
                     +
                   </button>
                 </div>
+                {count > 0 && (
+                  <div className="msim__parts" role="group" aria-label={`${shipLabel(ship)} parçası`}>
+                    {[null, ...partsFor(ship)].map((part) => {
+                      const worn = activeSide.loadouts[ship]?.[0] ?? null;
+                      return (
+                        <button
+                          key={part ?? 'none'}
+                          type="button"
+                          className="msim__pill msim__pill--xs"
+                          data-team={editTeam}
+                          data-active={worn === part}
+                          onClick={() => { updateConfig(withLoadout(config, editTeam, ship, part ? [part] : [])); }}
+                        >
+                          {part ? PART_LABEL[part] : 'Yok'}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             );
           })}

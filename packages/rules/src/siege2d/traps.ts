@@ -3,6 +3,7 @@ import { SHIPS } from '../base2d/ships.js';
 import { raisedBy } from '../base2d/tech.js';
 import { hurtUnitWithAura, killUnit } from './defenses.js';
 import type { SiegeState, SiegeTrap, SiegeUnit } from './types.js';
+import { bodiesOf } from './units.js';
 
 /**
  * TRAPS (v2 §10.2e; CoC traps). One shot each, set off by the first attacking ship inside the
@@ -12,8 +13,8 @@ import type { SiegeState, SiegeTrap, SiegeUnit } from './types.js';
  */
 const sq = (v: number): number => v * v;
 const dSq = (t: SiegeTrap, u: SiegeUnit): number => sq(u.x - t.cx) + sq(u.y - t.cy);
-/** Housing one body takes: a Swarm drone is 1 of the Swarm's 5. */
-const bodyHousing = (u: SiegeUnit): number => (u.ship === 'SWARM' ? 1 : SHIPS[u.ship].housing);
+/** Housing one body takes: its ship's housing split over the ship's bodies (a Swarm drone is 1 of the Swarm's 5). */
+const bodyHousing = (u: SiegeUnit): number => SHIPS[u.ship].housing / bodiesOf(u.ship);
 
 function fire(state: SiegeState, t: SiegeTrap, attackers: readonly SiegeUnit[]): void {
   const data = COC_TRAPS[t.type];

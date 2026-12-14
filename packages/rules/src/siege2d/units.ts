@@ -4,6 +4,8 @@ import { SHIPS, shipLevelStats, type ShipArmourClass, type ShipType } from '../b
 import { FORTRESS_SHIELD_TICKS, raisedBy, raisedHp } from '../base2d/tech.js';
 import { GUARDIAN_AURA, actDefenses, hurtUnitWithAura } from './defenses.js';
 import type { CapsuleDrop } from './drops.js';
+import type { WornModule } from '../base2d/modules.js';
+import { DEATH_BLAST, deathBlastOf, moduleEffects, withPart } from './modifiers.js';
 import { aimAlong, beginTick, closedTiles, defenderField, flowField, homeExit, invalidateFields, nextDefenderStep, nextStep, segmentBarred } from './flow.js';
 import { actTraps } from './traps.js';
 import { ALARM_TILES, SCRAMBLE_TILES_PER_SEC, SIEGE } from './setup.js';
@@ -86,11 +88,13 @@ export function shipProfile(ship: ShipType, level: number): ShipProfile {
   };
 }
 
-export function deployShip(state: SiegeState, drop: { ship: ShipType; level: number; x: number; y: number; hpLost?: number; team?: SiegeTeam; homeIdx?: number }): void {
+export function deployShip(state: SiegeState, drop: { ship: ShipType; level: number; x: number; y: number; hpLost?: number; team?: SiegeTeam; homeIdx?: number; modules?: readonly WornModule[] }): void {
   const row = shipLevelStats(drop.ship, drop.level);
   const raider = (drop.team ?? 'ATTACK') === 'ATTACK';
-  const maxHp = raider ? raisedHp(row.hp, state.boosts.shipHp) : row.hp;
+  const fx = moduleEffects(drop.modules);
+  const maxHp = raisedHp(row.hp, withPart(raider ? state.boosts.shipHp : undefined, fx.hpPct));
   const c = combatOf(drop.ship);
+  const hitDamage = raisedBy((row.dps * c.attackMs) / 1000, withPart(raider && row.dps > 0 ? state.boosts.shipDmg : undefined, fx.dmgPct));
   const attackTicks = Math.round((c.attackMs * SIEGE.tickRate) / 1000);
   const role = ROLE[drop.ship] ?? {};
   const dropIdx = (drop.team ?? 'ATTACK') === 'ATTACK' ? state.drops++ : state.released++;
@@ -102,11 +106,11 @@ export function deployShip(state: SiegeState, drop: { ship: ShipType; level: num
     state.units.push({
       idx: state.units.length, team: drop.team ?? 'ATTACK', ship: drop.ship, level: drop.level, drop: dropIdx, x: at.x, y: at.y,
       hp: Math.max(1, maxHp - (drop.hpLost ?? 0)), maxHp, alive: true,
-      speed: c.speed / 100, range: c.range / 100, attackTicks, hitDamage: raider && row.dps > 0 ? raisedBy((row.dps * c.attackMs) / 1000, state.boosts.shipDmg) : (row.dps * c.attackMs) / 1000, splash: c.splash / 100,
+      speed: c.speed / 100, range: c.range / 100, attackTicks, hitDamage, splash: c.splash / 100,
       jumper: c.jumper || role.jumper === true, prefersDefense: c.prefersDefense,
       prefersShips: role.prefersShips === true, escort: role.escort === true,
       wallMult: role.wallMult ?? 1, healer: row.dps < 0, stealth: role.stealth ?? 0, blowEffect: role.blowEffect ?? null,
-      cooldown: 0, target: null, order: -1, homeIdx: drop.homeIdx ?? -1, lastFieldTile: -1, ...ownWay(state, state.units.length, c.range / 100), aim: 0, placedFor: -1, placeX: Number.NaN, placeY: Number.NaN, dropX: drop.x, dropY: drop.y, dropTick: state.tick,
+      cooldown: 0, target: null, order: -1, homeIdx: drop.homeIdx ?? -1, lastFieldTile: -1, ...ownWay(state, state.units.length, c.range / 100), aim: 0, placedFor: -1, placeX: Number.NaN, placeY: Number.NaN, dropX: drop.x, dropY: drop.y, dropTick: state.tick, deathBlast: deathBlastOf(maxHp, fx.deathBlastPct, bodies),
     });
   }
 }
@@ -154,6 +158,19 @@ function damageBuilding(state: SiegeState, b: SiegeBuilding, amount: number): vo
   if (!b.alive) return;
   b.hp -= state.boosts.shieldPct !== undefined && state.tick < FORTRESS_SHIELD_TICKS ? (amount * (100 - state.boosts.shieldPct)) / 100 : amount;
   if (b.hp <= 0) { b.hp = 0; b.alive = false; invalidateFields(state); }
+}
+
+/** Death Shrapnel: a unit that died last tick bursts once on the foes in reach; a raider's also on the buildings it touches. */
+function deathBurst(state: SiegeState, d: SiegeUnit): void {
+  const rSq = DEATH_BLAST.siegeRadius * DEATH_BLAST.siegeRadius;
+  for (const o of state.units) if (o.alive && o.team !== d.team && (o.x - d.x) * (o.x - d.x) + (o.y - d.y) * (o.y - d.y) <= rSq) hurtUnitWithAura(state, o, d.deathBlast);
+  if (d.team === 'ATTACK' && !state.openSpace) {
+    for (const b of state.buildings) {
+      const dx = Math.max(b.x - d.x, 0, d.x - (b.x + b.w)), dy = Math.max(b.y - d.y, 0, d.y - (b.y + b.h));
+      if (dx * dx + dy * dy <= rSq) damageBuilding(state, b, d.deathBlast);
+    }
+  }
+  d.deathBlast = 0;
 }
 
 /** What a blow does to defenses around the striker (EMP lock, Vortex slow). */
@@ -678,6 +695,7 @@ export function stepSiege(state: SiegeState): void {
   if (state.surrendered) { state.finished = true; return; }
   beginTick(state);
   if (!state.openSpace) unmaskLast(state);
+  for (const d of state.units) if (!d.alive && d.deathBlast > 0) deathBurst(state, d);
   let landed = 0;
   while (landed < state.pending.length && state.pending[landed]!.tick <= state.tick) {
     const drop = state.pending[landed++]!;

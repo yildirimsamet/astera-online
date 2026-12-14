@@ -97,6 +97,8 @@ export interface SiegeUnit {
   dropX: number;
   dropY: number;
   dropTick: number;
+  /** Death Shrapnel (Faz 3): the blast still to go off where it dies; 0 = none or spent. */
+  deathBlast: number;
   /** What it is going for: a building index, a wall tile (y·size + x), a unit, or nothing. */
   target: { kind: 'BUILDING' | 'WALL' | 'UNIT'; idx: number } | null;
   /** The building its commander told it to strike (−1 none): it goes for that one first (meydan plan §2, phase 2). */

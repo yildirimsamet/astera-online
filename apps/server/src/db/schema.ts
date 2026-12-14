@@ -23,7 +23,7 @@ import {
   uuid,
   type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
-import type { ArmyShip, BaseDoc, CapsuleCounts, LayoutItem, LootTable, ProbeReport, SiegeBoosts, StoredResource } from '@astera/rules/base2d';
+import type { ArmyShip, BaseDoc, CapsuleCounts, EquippedShip, LayoutItem, LootTable, ProbeReport, SiegeBoosts, StoredResource } from '@astera/rules/base2d';
 import type { BattleCommand, Formation } from '@astera/rules/siege2d';
 import type { AppliedCapsule, AsteroidSpec, CapsuleId, FleetSizeClass, HpDamageLots, MigrationCargo, MoonRarity, PirateSpec, StarterBattleRecord, WorldBody } from '@astera/rules';
 import type {
@@ -6435,7 +6435,7 @@ export const v2GemLedger = pgTable('v2_gem_ledger', {
 /** Over the target (`ORBIT_READY`), looking (`SCOUTING`), fighting (`ACTIVE`); fought (`RESOLVED`) or sent home unfought (`TURNED`). The flights either side are `missions`. */
 export type V2RaidStatus = 'ORBIT_READY' | 'SCOUTING' | 'ACTIVE' | 'RESOLVED' | 'TURNED';
 /** What the siege was fought on, frozen at commit: the defender's layout and held ships. */
-export interface V2RaidSnapshot { layout: LayoutItem[]; garrisons: { buildingId: string; ships: ArmyShip[] }[]; loot: LootTable;
+export interface V2RaidSnapshot { layout: LayoutItem[]; garrisons: { buildingId: string; ships: EquippedShip[] }[]; loot: LootTable;
   /** An EMP held the base when the battle opened (owner 2026-12-03): its guns and barrier are silent in it. */
   silenced?: boolean;
   /** Defender specialisation boosts frozen at scout (G2). */
@@ -6486,7 +6486,8 @@ export const v2Raids = pgTable('v2_raids', {
   defenderAccountId: uuid('defender_account_id').references(() => accounts.id, { onDelete: 'cascade' }),
   status: text('status').$type<V2RaidStatus>().notNull(),
   seed: integer('seed').notNull(),
-  fleet: jsonb('fleet').$type<ArmyShip[]>().notNull(),
+  /** The raider's ships, their parts frozen at orbit (Faz 3, C1). */
+  fleet: jsonb('fleet').$type<EquippedShip[]>().notNull(),
   /** Battle capsules carried into orbit with the raid fleet (G7). */
   capsules: jsonb('capsules').$type<CapsuleCounts>(),
   arrivesAt: timestamp('arrives_at', { withTimezone: true }).notNull(),

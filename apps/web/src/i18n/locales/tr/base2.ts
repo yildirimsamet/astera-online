@@ -35,6 +35,7 @@ export const base2 = {
     MINING_DOCK: "Kazı Rıhtımı",
     WEAPONS_WORKSHOP: "Silah Tezgâhı",
     CAPSULE_LAB: "Kapsül Laboratuvarı",
+    MODULE_WORKSHOP: "Modül Atölyesi",
     LAUNCH_PAD: "Fırlatma Rampası",
     INTERCEPT_RAMP: "Önleme Rampası",
     ENERGY_WALL: "Enerji Bariyeri",

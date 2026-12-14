@@ -122,3 +122,29 @@ describe('base2d home defence', () => {
     expect(applyCommand(one.doc, { kind: 'TRAIN', ship: 'SHIELD', count: room }, T0)).toMatchObject({ ok: false, code: 'NO_ROOM' });
   });
 });
+
+describe('the home fleet defends in its parts (Faz 3, C1)', () => {
+  const fitted = (over: Partial<BaseDoc> = {}): BaseDoc => {
+    const doc = base({ army: [ship('SNIPER'), ship('SWARM')], clanHangar: [ship('SHIELD')], ...over });
+    return { ...doc, modules: { FRACTURE_AMP: 2, POWER_CORE: 1 }, loadouts: { SNIPER: ['FRACTURE_AMP'] },
+      econ: { ...doc.econ, buildings: [...doc.econ.buildings, { id: 'mw', type: 'MODULE_WORKSHOP', level: 1 }] } };
+  };
+
+  it('its own ships wear the loadout of their type; the clan’s lent ships wear none', () => {
+    const out = defenders(fitted());
+    // The biggest first: a Swarm (5 housing) before a Sniper (4).
+    expect(out.find((g) => g.buildingId === 'h1')!.ships).toEqual([
+      { ship: 'SWARM', level: 1, hpLost: 0 },
+      { ship: 'SNIPER', level: 1, hpLost: 0, modules: [{ id: 'FRACTURE_AMP', level: 2 }] },
+    ]);
+    expect(out.find((g) => g.buildingId === 'clan')!.ships).toEqual([ship('SHIELD')]);
+  });
+
+  it('the ships that live come back down bare: no part sticks to the army', () => {
+    const doc = fitted();
+    const sent = defenders(doc);
+    const after = afterDefence(doc, sent, sent);
+    expect(after.army).toEqual([ship('SWARM'), ship('SNIPER')]);
+    expect(after.clanHangar).toEqual([ship('SHIELD')]);
+  });
+});

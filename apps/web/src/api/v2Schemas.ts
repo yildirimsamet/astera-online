@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CAPSULE_TYPES, SHIP_TYPES, TREE_NODE_IDS, isBaseItemType, isTrap, type BaseBuildingType, type BaseDoc, type CocTrapId, type LayoutItem } from '@astera/rules/base2d';
+import { CAPSULE_TYPES, MODULE_IDS, SHIP_TYPES, TREE_NODE_IDS, isBaseItemType, isTrap, type BaseBuildingType, type BaseDoc, type CocTrapId, type LayoutItem } from '@astera/rules/base2d';
 import { BASE_SIDES, FORMATIONS } from '@astera/rules/siege2d';
 
 /** The v2 base as the server sends it (`GET /api/v2/base` and every base mutation, plan §6.2). */
@@ -14,6 +14,9 @@ const boostsSchema = z.object({
   shieldPct: z.number().optional(), scrambleSecs: z.number().optional(), shipDmg: z.number().optional(), shipHp: z.number().optional(), takeoffTicks: z.number().int().positive().optional(),
 });
 const armyShip = z.object({ ship, level: z.number(), hpLost: z.number() });
+const moduleId = z.enum(MODULE_IDS);
+/** A ship as it fights: the parts it wears ride along, or the client's replay would not be the server's battle (Faz 3, C1). */
+const fightingShip = armyShip.extend({ modules: z.array(z.object({ id: moduleId, level: z.number().int().min(1).max(3) })).optional() });
 const resources = z.object({ ALLOY: z.number(), CRYSTAL: z.number(), DEUTERIUM: z.number() });
 const building = z.object({
   id: z.string(),
@@ -49,6 +52,9 @@ export const baseDocSchema: z.ZodType<BaseDoc, z.ZodTypeDef, unknown> = z.object
   capsules: capsuleCounts.optional(),
   capsuleQueue: z.array(capsuleQueueItem).optional(),
   formation: z.enum(FORMATIONS).optional(),
+  modules: z.record(moduleId, z.number().int().min(1).max(3)).optional(),
+  moduleQueue: z.object({ module: moduleId, toLevel: z.number().int(), endsAt: z.number() }).nullable().optional(),
+  loadouts: z.record(ship, z.array(moduleId)).optional(),
 });
 export const baseViewSchema = z.object({
   km: z.number(),
@@ -94,7 +100,7 @@ export const raidViewSchema = z.object({
     ticks: z.number().optional(),
     quit: z.boolean().optional(),
   }).nullable(),
-  fleet: z.array(armyShip).optional(),
+  fleet: z.array(fightingShip).optional(),
   capsules: capsuleCounts.optional(),
 });
 export type RaidView = z.infer<typeof raidViewSchema>;
@@ -125,7 +131,7 @@ export const battleViewSchema = raidViewSchema.extend({
   seed: z.number(),
   base: z.object({
     layout: z.array(layoutItemSchema),
-    garrisons: z.array(z.object({ buildingId: z.string(), ships: z.array(armyShip) })),
+    garrisons: z.array(z.object({ buildingId: z.string(), ships: z.array(fightingShip) })),
     // How the home fleet lines up on the field (meydan plan 2026-12-06): revealed with the battle.
     formation: formationSchema.default('STANDARD'),
     loot: z.object({ perBuilding: z.record(z.string(), raidResource.partial()), total: raidResource, cap: raidResource }),

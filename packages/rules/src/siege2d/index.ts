@@ -12,4 +12,5 @@ export * from './hash.js';
 export * from './samples.js';
 export * from './aftermath.js';
 export * from './field.js';
+export * from './modifiers.js';
 export * from './battle.js';

@@ -6,7 +6,7 @@ import { siegeResult, type SiegeResult } from './result.js';
 import { hashSiege } from './hash.js';
 import { SIEGE, createSiege } from './setup.js';
 import type { SiegeLayoutItem, SiegeState } from './types.js';
-import { deployShip, stepSiege, surrender } from './units.js';
+import { bodiesOf, deployShip, stepSiege, surrender } from './units.js';
 import { roomOf } from './ways.js';
 
 /**
@@ -82,8 +82,8 @@ function entryOf(x: number, y: number, front: number, per: number): { x: number;
   return { x: Math.min(size - 1, Math.max(1, (size - MEYDAN.width) / 2 + x)), y: size - inside };
 }
 
-/** Half the room a ship takes coming in: a Swarm's drones land on a ring round it (`dropPlace`). */
-const entryRoom = (ship: FleetShip['ship']): number => (ship === 'SWARM' ? 0.8 : 0) + roomOf(ship);
+/** Half the room a ship takes coming in: a many-bodied ship's drones land on a ring round it (`dropPlace`). */
+const entryRoom = (ship: FleetShip['ship']): number => (bodiesOf(ship) > 1 ? 0.8 : 0) + roomOf(ship);
 const ENTRY_STEP = 0.25;
 
 /** How far in from the edge a ship may come when the strip has no room left for it (R2-F10). */
@@ -283,11 +283,11 @@ function enterSiege(state: BattleState): void {
     const e = state.entries[k]!;
     const at = Number.isFinite(e.x) ? e : { x: e.fromX, y: e.fromY };
     const first = s.units.length;
-    deployShip(s, { ship: f.ship, level: f.level, x: Math.min(size - 0.01, Math.max(0.01, at.x)), y: Math.min(size - 0.01, Math.max(0.01, at.y)), hpLost: f.hpLost });
+    deployShip(s, { ship: f.ship, level: f.level, x: Math.min(size - 0.01, Math.max(0.01, at.x)), y: Math.min(size - 0.01, Math.max(0.01, at.y)), hpLost: f.hpLost, ...(f.modules ? { modules: f.modules } : {}) });
     const mine = bodies.filter((u) => u.fleetIdx === k);
     for (let i = first; i < s.units.length; i++) {
       const u = s.units[i]!, from = mine[i - first];
-      if (!from?.alive) { u.alive = false; u.hp = 0; } else u.hp = u.maxHp * (from.hp / from.maxHp);
+      if (!from?.alive) { u.alive = false; u.hp = 0; u.deathBlast = 0; } else u.hp = u.maxHp * (from.hp / from.maxHp);
     }
   });
   s.firstDropTick = state.tick;

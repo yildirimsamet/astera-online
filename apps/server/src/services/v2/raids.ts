@@ -2,7 +2,7 @@ import { randomInt } from 'node:crypto';
 import { alias } from 'drizzle-orm/pg-core';
 import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, lte, ne, or, sql } from 'drizzle-orm';
 import type { NeutralTier } from '@astera/rules';
-import { ORBIT_MS, SHIP_TYPES, capsulesCount, settleDoc, type ArmyShip, type CapsuleCounts } from '@astera/rules/base2d';
+import { ORBIT_MS, SHIP_TYPES, capsulesCount, equipFleet, settleDoc, type ArmyShip, type CapsuleCounts } from '@astera/rules/base2d';
 import { SCOUT_WINDOW_S } from '@astera/rules/siege2d';
 import type { Clock } from '../../clock.js';
 import type { Db, Queryable, Tx } from '../../db/client.js';
@@ -132,11 +132,11 @@ export async function openOrbit(tx: Tx, missionId: string, dueAt: Date): Promise
     const atk = rows.find((r) => r.planetId === mission.originPlanetId);
     const def = rows.find((r) => r.planetId === mission.targetPlanetId);
     if (!atk || !def) return false;
-    // Only read: the army as it stands now. Saving is the next real write's (settleRow books debris gems; B-04).
+    // Only read: the army as it stands now, its parts frozen on (C1). Saving is the next real write's (settleRow books debris gems; B-04).
     const doc = settleDoc(docOf(atk), at.getTime());
     const [raid] = await tx.insert(v2Raids).values({
       missionId, attackerAccountId: atk.accountId, defenderAccountId: def.accountId, status: 'ORBIT_READY', seed: randomInt(0, 2 ** 31 - 1),
-      fleet: armyOf(doc, ships), capsules: mission.battleCapsules ?? null, arrivesAt: at, orbitExpiresAt: new Date(at.getTime() + ORBIT_MS),
+      fleet: equipFleet(doc, armyOf(doc, ships)), capsules: mission.battleCapsules ?? null, arrivesAt: at, orbitExpiresAt: new Date(at.getTime() + ORBIT_MS),
     }).onConflictDoNothing({ target: v2Raids.missionId }).returning();
     if (raid && protectedAt(def, at)) await turnHome(tx, raid, at, 'SHIELDED');
     if (raid) {

@@ -11,6 +11,9 @@ import {
   snapshotFieldStats,
   startSimBattle,
   swapSides,
+  partsFor,
+  withLoadout,
+  withPartLevel,
   withShipCount,
   withSideLevel,
 } from '../src/v2base/meydanSim.js';
@@ -101,5 +104,43 @@ describe('Meydan WYSIWYG simulator model', () => {
     expect(lvlLow.defense.level).toBe(1);
     const lvlHigh = withSideLevel(base, 'defense', 99);
     expect(lvlHigh.defense.level).toBe(5);
+  });
+});
+
+describe('Meydan simulator: parts (Faz 3)', () => {
+  it('a side wears its loadout at the side’s part level through the real rules (one slot, weapons only where it fits)', () => {
+    let cfg = presetConfig('mirror-km3');
+    cfg = withLoadout(cfg, 'attack', 'SNIPER', ['FRACTURE_AMP']);
+    cfg = withLoadout(cfg, 'attack', 'REPAIR', ['FRACTURE_AMP']);
+    cfg = withPartLevel(cfg, 'attack', 3);
+    const fleet = buildSimFleet(cfg.attack);
+    const sniper = fleet.find((s) => s.ship === 'SNIPER');
+    if (sniper) expect(sniper.modules).toEqual([{ id: 'FRACTURE_AMP', level: 3 }]);
+    for (const s of fleet.filter((x) => x.ship === 'REPAIR')) expect(s.modules).toBeUndefined();
+    expect(buildSimFleet(cfg.defense).every((s) => s.modules === undefined)).toBe(true);
+    expect(withPartLevel(cfg, 'attack', 9).attack.partLevel).toBe(3);
+    expect(withPartLevel(cfg, 'attack', 0).attack.partLevel).toBe(1);
+  });
+
+  it('clears a loadout, swaps it with the sides, and a preset starts bare', () => {
+    const cfg = withLoadout(presetConfig('mirror-km3'), 'attack', 'SWARM', ['DEATH_SHRAPNEL']);
+    expect(swapSides(cfg).defense.loadouts).toEqual({ SWARM: ['DEATH_SHRAPNEL'] });
+    expect(swapSides(cfg).attack.loadouts).toEqual({});
+    expect(withLoadout(cfg, 'attack', 'SWARM', []).attack.loadouts).toEqual({});
+    for (const p of SIM_PRESETS) expect(presetConfig(p.id).attack.loadouts).toEqual({});
+  });
+
+  it('the parts reach the battle the simulator runs', () => {
+    const cfg = withLoadout(withShipCount(withShipCount(presetConfig('mirror-km3'), 'attack', 'SNIPER', 4), 'defense', 'SNIPER', 4), 'defense', 'SNIPER', ['REINFORCED_HULL']);
+    const live = createSimSession(cfg);
+    startSimBattle(live, cfg);
+    const field = live.battle!.field;
+    const hp = (team: 'ATTACK' | 'DEFENSE') => field.ships.find((u) => u.team === team && u.ship === 'SNIPER')!.maxHp;
+    expect(hp('DEFENSE')).toBeGreaterThan(hp('ATTACK'));
+  });
+
+  it('offers each ship only the parts it can wear', () => {
+    expect(partsFor('SNIPER')).toEqual(['POWER_CORE', 'REINFORCED_HULL', 'FRACTURE_AMP', 'DEATH_SHRAPNEL']);
+    expect(partsFor('REPAIR')).toEqual(['POWER_CORE', 'REINFORCED_HULL', 'DEATH_SHRAPNEL']);
   });
 });

@@ -70,6 +70,21 @@
   font-size: 11px;
 }
 
+.msim__pill--xs {
+  min-height: 26px;
+  padding: 3px 7px;
+  font-size: 10.5px;
+}
+
+/* One row of part choices under a ship row: spans the row's grid, scrolls sideways at 350 px rather than wrapping. */
+.msim__parts {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
 /* ── Mobile-First Top Compact HUD Strip ───────────────────────────────────── */
 .msim__mtop {
   position: absolute;
