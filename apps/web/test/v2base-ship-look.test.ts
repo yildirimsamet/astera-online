@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { SHIP_SIZE, SHIP_TYPES, type ShipType } from '@astera/rules/base2d';
 import { createSiege, deployShip, type SiegeUnit } from '@astera/rules/siege2d';
-import { AT_WALL, HIGH, HULL_COLOR, HULL_METAL, LOW, MARK_MAX_PX, MARK_MIN_PX, MARK_SIZE, OUTLINE_PX, SHIP_BAR, TEAM_MARK, TRANSIT_LIFT, alongHull, barShown, bobOf, cloakMaterial, cloakTint, cruiseHeight, easeHeight, fieldHeight, flashOf, groundShadow, hullTint, inTransit, layerOf, markHeight, markPx, outlineOf, shipLook } from '../src/v2base/shipLook.js';
+import { AT_WALL, CLOAK_LOOK, HIGH, HULL_COLOR, HULL_METAL, LOW, MARK_MAX_PX, MARK_MIN_PX, MARK_SIZE, OUTLINE_PX, SHIP_BAR, TEAM_MARK, TRANSIT_LIFT, alongHull, barShown, bobOf, cloakMaterial, cloakTint, cruiseHeight, easeHeight, fieldHeight, flashOf, groundShadow, hullTint, inTransit, layerOf, markHeight, markPx, outlineOf, shipLook } from '../src/v2base/shipLook.js';
 
 /**
  * A BATTLE YOU CAN READ (owner 2026-12-05). One place for how big a ship looks, how high it flies, where its nose
@@ -177,7 +177,7 @@ describe('v2 ships: type by its own colour, team by a mark, a border in the hull
    * bir şekilde yap." The Yarık's cloak: the hull bends the light, only its grazing edges shimmer, a wave running
    * through them; added light, never a solid shape. Here in its side's colour, so whose it is still reads.
    */
-  it('a ship in stealth is the Yarık\'s cloak: only its grazing edges shimmer, added light, in its side\'s colour', () => {
+  it('a ship in stealth is readable from above: a translucent silhouette with bright shimmering edges in its side\'s colour (owner 2026-12-09 M2, 2026-12-14)', () => {
     const cloak = cloakMaterial();
     expect(cloak.blending).toBe(THREE.AdditiveBlending);
     expect(cloak.transparent).toBe(true);
@@ -185,10 +185,17 @@ describe('v2 ships: type by its own colour, team by a mark, a border in the hull
     expect(cloak.toneMapped).toBe(false);
     expect(cloak.vertexShader).toContain('instanceMatrix');
     expect(cloak.vertexShader).toContain('instanceColor');
-    // The edge term (1 − |n·v|)³ and a wave running through it, as the Yarık's.
+    // Fresnel edge shimmer with a subtle ghost interior so top-down ships never fade out of sight.
     expect(cloak.fragmentShader).toMatch(/pow\(clamp\(1\.0 - abs\(dot\(/);
     expect(cloak.fragmentShader).toContain('uTime');
     expect(cloak.uniforms.uTime).toBeDefined();
+    expect(CLOAK_LOOK.core).toBeGreaterThanOrEqual(0.2);
+    expect(CLOAK_LOOK.core).toBeLessThanOrEqual(0.35);
+    expect(CLOAK_LOOK.rimPower).toBeLessThanOrEqual(1.8);
+    expect(CLOAK_LOOK.rimGain).toBeGreaterThanOrEqual(1.0);
+    expect(CLOAK_LOOK.waveBase - CLOAK_LOOK.waveAmp).toBeGreaterThanOrEqual(0.5);
+    expect(cloak.fragmentShader).toContain(CLOAK_LOOK.core.toFixed(2));
+    expect(cloak.fragmentShader).toContain(CLOAK_LOOK.rimPower.toFixed(2));
     const own = cloakTint('ATTACK'), foe = cloakTint('DEFENSE');
     expect(own.b).toBeGreaterThan(own.r);
     expect(foe.r).toBeGreaterThan(foe.b);

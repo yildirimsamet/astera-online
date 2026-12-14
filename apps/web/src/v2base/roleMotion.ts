@@ -3,11 +3,10 @@ import { bobOf } from './shipLook.js';
 
 /**
  * EACH ROLE SHOWS IN HOW IT MOVES (owner 2026-12-06, plan K7; refined 2026-12-14): a Bomber dives on its blow, a
- * Sniper/Lancer kicks back on its shot, the heavy ships hold the line, the field generators turn. Idle circling
- * (Swarm, Repair) and side-to-side strafe sway (Hunter, Assassin) are disabled so ships stay steady on their spot.
- * An offset on the DRAWN position, height and heading only (the engine's place stays true), from the clock and the
- * time since the ship last struck or healed. `seconds` is the shared clock; each ship runs its own, a little ahead by
- * its number.
+ * Sniper/Lancer kicks back on its shot, the heavy ships hold the line. Idle circling (Swarm, Repair), side-to-side
+ * strafe sway (Hunter, Assassin), and 360-degree axial spinning (Vortex, EMP, Shredder) are disabled so ships stay steady on
+ * their spot. An offset on the DRAWN position, height and heading only (the engine's place stays true), from the
+ * clock and the time since the ship last struck or healed.
  */
 export interface RoleMotion {
   /** Tiles along the world's x and z; the height in tiles. */
@@ -30,12 +29,14 @@ const pulse = (since: number, rise: number, fall: number): number =>
 
 /** `yaw` runs from +z towards +x: its nose points (sin yaw, cos yaw), its right (cos yaw, −sin yaw). */
 export function roleMotion(ship: ShipType, idx: number, seconds: number, sinceAct: number, yaw: number): RoleMotion {
-  const t = seconds + idx * 0.37;
   switch (ship) {
     case 'SWARM':
     case 'HUNTER':
     case 'ASSASSIN':
     case 'REPAIR':
+    case 'VORTEX':
+    case 'EMP':
+    case 'SHREDDER':
       return NONE;
     case 'BOMBER': {
       const dive = pulse(sinceAct, DIVE_S, DIVE_BACK_S);
@@ -45,10 +46,8 @@ export function roleMotion(ship: ShipType, idx: number, seconds: number, sinceAc
       const back = 0.25 * pulse(sinceAct, RECOIL_S, RECOIL_BACK_S);
       return { ...NONE, dx: 0 - Math.sin(yaw) * back, dz: 0 - Math.cos(yaw) * back };
     }
-    case 'SHIELD': case 'GUARDIAN':
+    case 'SHIELD': case 'BULWARK': case 'GUARDIAN':
       // The usual bob is in the drawn height already: hold the line with 0.6 of it.
       return { ...NONE, dh: -0.4 * bobOf(idx, seconds) };
-    case 'VORTEX': case 'EMP':
-      return { ...NONE, spin: 0.8 * t };
   }
 }

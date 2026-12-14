@@ -16,6 +16,8 @@ const NOZZLES: Readonly<Record<ShipType, Nozzles>> = {
   SNIPER: { side: [-0.08, 0.08], back: 0.34, wide: 0.12 },
   SHIELD: { side: [-0.17, 0, 0.17], back: 0.34, wide: 0.15 },
   BOMBER: { side: [-0.12, 0.12], back: 0.3, wide: 0.17 },
+  BULWARK: { side: [-0.18, 0, 0.18], back: 0.34, wide: 0.16 },
+  SHREDDER: { side: [-0.12, 0.12], back: 0.34, wide: 0.14 },
   HUNTER: { side: [-0.11, 0.11], back: 0.33, wide: 0.13 },
   REPAIR: { side: [-0.28, 0.28], back: 0.2, wide: 0.17 },
   GUARDIAN: { side: [-0.16, 0, 0.16], back: 0.34, wide: 0.15 },
@@ -29,6 +31,8 @@ export const MOST_NOZZLES = 3;
 /** Our drives and the enemy's. */
 export const OWN_JET = '#a9dcff';
 export const FOE_JET = '#ff8a3d';
+/** Flame flicker angular rate (rad/s): half the old 31 rad/s so jets breathe cleanly instead of jittering (owner 2026-12-14). */
+export const JET_FLICKER_RATE = 15.5;
 
 export interface Jet { x: number; y: number; /** The hull's height. */ h: number; /** The way it burns. */ dx: number; dy: number; length: number; width: number; color: string }
 
@@ -46,7 +50,7 @@ export function jetsOf(u: { idx: number; ship: ShipType; x: number; y: number; h
   const fx = Math.sin(yaw), fy = Math.cos(yaw);
   const push = Math.min(1, pace / 2.4);
   return n.side.map((side, i) => {
-    const t = seconds * 31 + u.idx * 2.1 + i * 4.7;
+    const t = seconds * JET_FLICKER_RATE + u.idx * 2.1 + i * 4.7;
     const flicker = 1 + 0.13 * Math.sin(t) + 0.09 * Math.sin(t * 2.37 + 1);
     return {
       h: u.h ?? SHIP_H, x: u.x - fx * n.back * size + fy * side * size, y: u.y - fy * n.back * size - fx * side * size,

@@ -77,16 +77,19 @@ describe('role motion', () => {
     }
   });
 
-  it('spins a Vortex and an EMP on the spot at 0.8 rad/s', () => {
-    for (const ship of ['VORTEX', 'EMP'] as const) {
-      const a = roleMotion(ship, 0, 1, still, 0), b = roleMotion(ship, 0, 2, still, 0);
-      expect(horizontal(a)).toBe(0);
-      expect(b.spin - a.spin).toBeCloseTo(0.8, 9);
+  it('keeps Vortex, EMP, and Shredder steady with no 360-degree axial spin (owner 2026-12-14)', () => {
+    for (const ship of ['VORTEX', 'EMP', 'SHREDDER'] as const) {
+      for (const t of [0, 1, 2.5, 8]) {
+        expect(roleMotion(ship, 0, t, still, 0.7)).toEqual({ dx: 0, dz: 0, dh: 0, pitch: 0, spin: 0 });
+      }
     }
   });
 
-  it('gives the others no spin, no pitch and no height change unless they act', () => {
-    for (const ship of ['SWARM', 'HUNTER', 'SNIPER', 'REPAIR', 'SHIELD'] as const) {
+  it('gives no ship any axial spin, and no pitch or height change unless it acts or holds the line', () => {
+    for (const ship of SHIP_TYPES) {
+      expect(roleMotion(ship, 1, 3, still, 0).spin).toBe(0);
+    }
+    for (const ship of ['SWARM', 'HUNTER', 'SNIPER', 'REPAIR', 'SHIELD', 'VORTEX', 'EMP'] as const) {
       const m = roleMotion(ship, 1, 3, still, 0);
       expect(m.spin).toBe(0);
       expect(m.pitch).toBe(0);

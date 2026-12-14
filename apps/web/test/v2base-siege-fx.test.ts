@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { SHIP_TYPES } from '@astera/rules/base2d';
 import { shipLook } from '../src/v2base/shipLook.js';
 import { FX_ART } from '../src/v2base/siegeFxArt.generated.js';
-import { FOE_JET, OWN_JET, forwardPace, jetsOf } from '../src/v2base/exhaust.js';
+import { FOE_JET, JET_FLICKER_RATE, OWN_JET, forwardPace, jetsOf } from '../src/v2base/exhaust.js';
 import { SHELL_RADIUS } from '@astera/rules/siege2d';
 import { SHIP_H, motesOf, shakeOf, statusMotes, type Mote, type Place } from '../src/v2base/siegeFx.js';
 import type { SiegeMoment } from '../src/v2base/siegeView.js';
@@ -66,13 +66,23 @@ describe('v2 battle effects', () => {
     expect(jetsOf({ idx: 0, ship: 'ASSASSIN', x: 10, y: 10, faded: false }, 0, 3, 1).length).toBeGreaterThan(0);
   });
 
-  it('its engines burn behind it: longer the faster it goes, never still (H6)', () => {
+  it('its engines burn behind it: longer the faster it goes, never still, at half the old flicker speed (H6, owner 2026-12-14)', () => {
+    expect(JET_FLICKER_RATE).toBeCloseTo(15.5, 6);
     const still = jetsOf({ idx: 0, ship: 'SWARM', x: 10, y: 10 }, 0, 0, 1);
     const fast = jetsOf({ idx: 0, ship: 'SWARM', x: 10, y: 10 }, 0, 3, 1);
     expect(still.length).toBeGreaterThan(0);
     // Yaw 0 flies down +y: the flame is at its −y end.
     for (const j of fast) { expect(j.y).toBeLessThan(10); expect(j.length).toBeGreaterThan(still[0]!.length); }
     expect(jetsOf({ idx: 0, ship: 'SWARM', x: 10, y: 10 }, 0, 3, 1.03)[0]!.length).not.toBe(fast[0]!.length);
+    // At half speed (15.5 rad/s), max length change over 0.01 s stays calm compared to the old 31 rad/s jitter.
+    let maxStep = 0;
+    let prev = jetsOf({ idx: 0, ship: 'SWARM', x: 10, y: 10 }, 0, 3, 0)[0]!.length;
+    for (let i = 1; i <= 100; i++) {
+      const cur = jetsOf({ idx: 0, ship: 'SWARM', x: 10, y: 10 }, 0, 3, i * 0.01)[0]!.length;
+      maxStep = Math.max(maxStep, Math.abs(cur - prev) / prev);
+      prev = cur;
+    }
+    expect(maxStep).toBeLessThan(0.06);
   });
 
   it('an engine says whose ship it is and stays short (owner 2026-12-06: the battle must read by eye)', () => {

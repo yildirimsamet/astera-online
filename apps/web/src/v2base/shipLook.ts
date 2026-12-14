@@ -81,8 +81,8 @@ export const markHeight = (height: number, ship: ShipType): number => height + s
  * lifted to a mid tone and spread where two textures share a hue, so no two types wear the same.
  */
 export const HULL_COLOR = {
-  SWARM: '#2fa7b4', SNIPER: '#4fae3a', SHIELD: '#5f8aa6', BOMBER: '#b8662a', HUNTER: '#8a959c', REPAIR: '#c8a93a',
-  GUARDIAN: '#7b3fb0', ASSASSIN: '#c0392f', LANCER: '#8e2a40', VORTEX: '#9a82d0', EMP: '#3b74d0',
+  SWARM: '#2fa7b4', BULWARK: '#a87c42', SNIPER: '#4fae3a', SHIELD: '#5f8aa6', REPAIR: '#c8a93a', SHREDDER: '#d45a3a',
+  BOMBER: '#b8662a', HUNTER: '#8a959c', GUARDIAN: '#7b3fb0', ASSASSIN: '#c0392f', LANCER: '#8e2a40', VORTEX: '#9a82d0', EMP: '#3b74d0',
 } as const satisfies Record<ShipType, string>;
 /** The border round a ship, CSS pixels (owner 2026-12-08: a quarter thinner than 1.4, then a device pixel thinner). */
 export const OUTLINE_PX = 0.7;
@@ -99,11 +99,24 @@ export function rimOf(hex: string): THREE.Color {
 }
 
 /**
- * A SHIP IN STEALTH (owner 2026-12-09 M2: "Yarıktaki görünmezlik effectini incele benzer uygun bir şekilde yap").
- * VFX brief: the hull bends the light round it, so it is gone but for the edges the light grazes, which shimmer as a
- * wave runs through them; the asset is the Yarık's own cloak (src/arena/render/ships.ts, `cloakMaterial`); it says
- * "a ship is here and cannot be aimed at" where a solid beating shape read as a red or blue toy.
+ * A SHIP IN STEALTH (owner 2026-12-09 M2, boosted 2026-12-14 for top-down readability): translucent ghost interior
+ * plus bright shimmering Fresnel edges in the ship's side colour so stealth units read clearly by eye without looking
+ * solid.
  */
+export const CLOAK_LOOK = {
+  /** Subtle interior ghost fill so flat top-facing plates remain readable from the isometric camera. */
+  core: 0.24,
+  /** Broad Fresnel falloff exponent (lower = wider, clearer silhouette rim). */
+  rimPower: 1.6,
+  /** Additive brightness multiplier on grazing silhouette edges. */
+  rimGain: 1.2,
+  /** White-hot highlight blend along the outer silhouette rim. */
+  rimHot: 0.35,
+  /** Shimmer wave centre and amplitude (stays >= 0.56 so the cloak never vanishes). */
+  waveBase: 0.78,
+  waveAmp: 0.22,
+  waveRate: 6.0,
+} as const;
 export const cloakTint = (team: Side): THREE.Color => new THREE.Color(TEAM_MARK[team]);
 /** `time`: seconds, shared with whoever draws it, so the wave runs. */
 export function cloakMaterial(time: { value: number } = { value: 0 }): THREE.ShaderMaterial {
@@ -137,9 +150,11 @@ export function cloakMaterial(time: { value: number } = { value: 0 }): THREE.Sha
       varying vec3 vV;
       varying vec3 vTint;
       void main() {
-        float edge = pow(clamp(1.0 - abs(dot(normalize(vN), normalize(vV))), 0.0, 1.0), 3.0);
-        float wave = 0.6 + 0.4 * sin(uTime * 9.0 + gl_FragCoord.y * 0.05);
-        gl_FragColor = vec4(vTint * edge * wave * 0.8, 1.0);
+        float edge = pow(clamp(1.0 - abs(dot(normalize(vN), normalize(vV))), 0.0, 1.0), ${CLOAK_LOOK.rimPower.toFixed(2)});
+        float wave = ${CLOAK_LOOK.waveBase.toFixed(2)} + ${CLOAK_LOOK.waveAmp.toFixed(2)} * sin(uTime * ${CLOAK_LOOK.waveRate.toFixed(2)} + gl_FragCoord.y * 0.06);
+        vec3 tone = mix(vTint, vec3(1.0), edge * ${CLOAK_LOOK.rimHot.toFixed(2)});
+        float energy = (${CLOAK_LOOK.core.toFixed(2)} + edge * ${CLOAK_LOOK.rimGain.toFixed(2)}) * wave;
+        gl_FragColor = vec4(tone * energy, 1.0);
       }`,
   });
 }
