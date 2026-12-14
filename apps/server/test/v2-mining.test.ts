@@ -59,7 +59,7 @@ describe('v2 mining', () => {
       if (usable) return asteroidId(snapshot.asteroidKey, usable.index);
       t.later(10 * 60_000);
       // Still playing: an hour counts who was here in it.
-      await me.call('GET', '/api/session');
+      expect((await me.call('GET', '/api/auth/me')).statusCode).toBe(200);
     }
     throw new Error('no asteroid crossed the galaxy');
   };
@@ -153,8 +153,8 @@ describe('v2 mining', () => {
       }
       if (!lv1Id || !lv3Id || !lv3IsoId) {
         t.later(15 * 60_000);
-        await me.call('GET', '/api/session');
-        await rookie.call('GET', '/api/session');
+        // Being seen keeps a commander in the hour's supply (presence stamps on /api/auth/me).
+        for (const who of [me, rookie]) expect((await who.call('GET', '/api/auth/me')).statusCode).toBe(200);
       }
     }
     expect(lv1Id).not.toBeNull();
