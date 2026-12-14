@@ -1,11 +1,10 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import * as hullModel from '../src/v2base/hullModel.js';
-import { bakeHull, hullMatrix, smoothNormals } from '../src/v2base/hullModel.js';
+import { Banking, BANK_MOST, bakeHull, hullMatrix, smoothNormals } from '../src/v2base/hullModel.js';
 
 /**
- * S1 (notebook, owner 2026-12-04): the raid's ships are the galaxy's own hulls in 3D, turning smoothly with wings
- * level (owner 2026-12-11: no banking/roll sway), the same size the pictures were (inside a circle one unit across).
+ * S1 (notebook, owner 2026-12-04): the raid's ships are the galaxy's own hulls in 3D, turning smoothly and leaning
+ * into their turns, the same size the pictures were (inside a circle one unit across).
  */
 const isMesh = (o: THREE.Object3D): o is THREE.Mesh => o instanceof THREE.Mesh;
 const longAlongMinusX = (): THREE.Object3D => {
@@ -47,35 +46,67 @@ describe('a hull baked for the raid', () => {
   });
 });
 
-/** Owner 2026-12-11: "Bazı gemilerde sağa sola sallanma animasyonu var. Salıncak gibi sallanıyorlar. Bu animasyonu istemiyorum." */
-describe('ships fly level without banking sway (owner 2026-12-11)', () => {
-  it('removes banking logic from hullModel so ships never roll when turning', () => {
-    expect('Banking' in hullModel).toBe(false);
-    expect('BANK_MOST' in hullModel).toBe(false);
+describe('a ship leaning into its turn', () => {
+  it('stays level flying straight', () => {
+    const bank = new Banking();
+    for (let i = 0; i < 30; i++) expect(bank.lean(1, 0.4, 1 / 30)).toBeCloseTo(0, 6);
   });
 
-  it('keeps both wings level at every heading', () => {
-    for (const yaw of [0, 0.7, Math.PI / 2, Math.PI, -1.2]) {
-      const m = hullMatrix(new THREE.Matrix4(), 3, 2, -4, yaw, 1.5);
-      const rightWing = new THREE.Vector3(0.5, 0, 0).applyMatrix4(m);
-      const leftWing = new THREE.Vector3(-0.5, 0, 0).applyMatrix4(m);
-      expect(rightWing.y).toBeCloseTo(2, 5);
-      expect(leftWing.y).toBeCloseTo(2, 5);
+  it('leans one way turning left and the other turning right, and never past the most', () => {
+    const left = new Banking();
+    const right = new Banking();
+    let l = 0;
+    let r = 0;
+    for (let i = 0; i <= 30; i++) {
+      l = left.lean(1, i * 0.2, 1 / 30);
+      r = right.lean(1, -i * 0.2, 1 / 30);
     }
+    expect(l).toBeGreaterThan(0.1);
+    expect(r).toBeLessThan(-0.1);
+    expect(Math.abs(l)).toBeLessThanOrEqual(BANK_MOST);
+    const hard = new Banking();
+    let h = 0;
+    for (let i = 0; i <= 60; i++) h = hard.lean(1, i * 3, 1 / 30);
+    expect(h).toBeCloseTo(BANK_MOST, 3);
+  });
+
+  it('turns the short way across the half turn and comes level again when the turn ends', () => {
+    const bank = new Banking();
+    bank.lean(1, Math.PI - 0.05, 1 / 30);
+    // Over the seam: a small left turn, not a whole turn right.
+    expect(bank.lean(1, -Math.PI + 0.05, 1 / 30)).toBeGreaterThan(0);
+    let settle = 1;
+    for (let i = 0; i < 90; i++) settle = bank.lean(1, -Math.PI + 0.05, 1 / 30);
+    expect(Math.abs(settle)).toBeLessThan(0.01);
+  });
+
+  it('forgets a ship that is gone', () => {
+    const bank = new Banking();
+    for (let i = 0; i <= 10; i++) bank.lean(1, i * 0.3, 1 / 30);
+    bank.keep(new Set([2]));
+    expect(bank.lean(1, 5, 1 / 30)).toBeCloseTo(0, 6);
   });
 });
 
 describe("a hull's place", () => {
   it('stands at its spot, sized, its nose along its heading', () => {
-    const m = hullMatrix(new THREE.Matrix4(), 3, 2, -4, Math.PI / 2, 1.5);
+    const m = hullMatrix(new THREE.Matrix4(), 3, 2, -4, Math.PI / 2, 0, 1.5);
     const nose = new THREE.Vector3(0, 0, 0.5).applyMatrix4(m);
     expect(nose.x).toBeCloseTo(3 + 0.75, 5);
     expect(nose.y).toBeCloseTo(2, 5);
     expect(nose.z).toBeCloseTo(-4, 5);
   });
 
-  it('pitches the nose downward without rolling the wings', () => {
-    const m = hullMatrix(new THREE.Matrix4(), 0, 2, 0, 0, 1, 0.35);
+  it('a lean drops the wing on the side it turns to (a growing heading turns towards +x)', () => {
+    const m = hullMatrix(new THREE.Matrix4(), 0, 0, 0, 0, 0.4, 1);
+    const turnSide = new THREE.Vector3(0.5, 0, 0).applyMatrix4(m);
+    const outside = new THREE.Vector3(-0.5, 0, 0).applyMatrix4(m);
+    expect(turnSide.y).toBeLessThan(0);
+    expect(outside.y).toBeGreaterThan(0);
+  });
+
+  it('pitches the nose downward without rolling the wings when lean is zero', () => {
+    const m = hullMatrix(new THREE.Matrix4(), 0, 2, 0, 0, 0, 1, 0.35);
     const nose = new THREE.Vector3(0, 0, 0.5).applyMatrix4(m);
     const rightWing = new THREE.Vector3(0.5, 0, 0).applyMatrix4(m);
     const leftWing = new THREE.Vector3(-0.5, 0, 0).applyMatrix4(m);

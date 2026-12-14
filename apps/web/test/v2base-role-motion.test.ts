@@ -23,12 +23,12 @@ describe('role motion', () => {
     for (const ship of SHIP_TYPES) expect(roleMotion(ship, 3, 12.4, 0.2, 1.1)).toEqual(roleMotion(ship, 3, 12.4, 0.2, 1.1));
   });
 
-  it('swirls a Swarm drone round its place on a circle of 0.28, a turn in 1.6 s, each drone in its own phase', () => {
-    for (const t of [0, 0.4, 1.1, 5]) expect(horizontal(roleMotion('SWARM', 2, t, still, 0))).toBeCloseTo(0.28, 9);
-    const a = roleMotion('SWARM', 2, 3, still, 0), b = roleMotion('SWARM', 2, 3 + 1.6, still, 0);
-    expect(a.dx).toBeCloseTo(b.dx, 9);
-    expect(a.dz).toBeCloseTo(b.dz, 9);
-    expect(roleMotion('SWARM', 2, 3, still, 0)).not.toEqual(roleMotion('SWARM', 3, 3, still, 0));
+  it('keeps Swarm and Repair ships steady on their place with no idle circling (owner 2026-12-14)', () => {
+    for (const ship of ['SWARM', 'REPAIR'] as const) {
+      for (const t of [0, 0.4, 1.1, 2.2, 5]) {
+        expect(roleMotion(ship, 2, t, still, 0.7)).toEqual({ dx: 0, dz: 0, dh: 0, pitch: 0, spin: 0 });
+      }
+    }
   });
 
   it('dives a Bomber on each blow: 0.9 down over 0.18 s, up again over 0.5 s, nose down 0.35 at the bottom', () => {
@@ -45,17 +45,14 @@ describe('role motion', () => {
     expect(after.pitch).toBe(0);
   });
 
-  it('strafes a Hunter and an Assassin side to side along their own right, 0.3 either way, a pass in 1.1 s', () => {
+  it('keeps Hunter and Assassin steady with no side-to-side strafe sway (owner 2026-12-14)', () => {
     for (const ship of ['HUNTER', 'ASSASSIN'] as const) {
-      let most = 0;
-      for (let t = 0; t < 2.2; t += 0.01) { const m = roleMotion(ship, 0, t, still, 0); most = Math.max(most, horizontal(m)); expect(m.dh).toBe(0); }
-      expect(most).toBeCloseTo(0.3, 2);
+      for (let t = 0; t < 2.2; t += 0.25) {
+        for (const yaw of [0, Math.PI / 2, -1.1]) {
+          expect(roleMotion(ship, 0, t, still, yaw)).toEqual({ dx: 0, dz: 0, dh: 0, pitch: 0, spin: 0 });
+        }
+      }
     }
-    // Heading 0 points +z, so its right is +x; heading π/2 points +x, so its right is -z.
-    const a = roleMotion('HUNTER', 0, 0.2, still, 0), b = roleMotion('HUNTER', 0, 0.2, still, Math.PI / 2);
-    expect(Math.abs(a.dz)).toBeLessThan(1e-9);
-    expect(Math.abs(b.dx)).toBeLessThan(1e-9);
-    expect(a.dx).toBeCloseTo(-b.dz, 9);
   });
 
   it('kicks a Sniper and a Lancer back on each blow: 0.25 back over 0.06 s, home over 0.4 s', () => {
@@ -78,12 +75,6 @@ describe('role motion', () => {
       // The usual bob is already in the drawn height: this takes 0.4 of it away.
       expect(m.dh).toBeCloseTo(-0.4 * bobOf(4, 7.3), 9);
     }
-  });
-
-  it('circles a Repair ship slowly: 0.2 across, a turn in 3 s', () => {
-    for (const t of [0, 1, 2.2]) expect(horizontal(roleMotion('REPAIR', 1, t, still, 0))).toBeCloseTo(0.2, 9);
-    const a = roleMotion('REPAIR', 1, 2, still, 0), b = roleMotion('REPAIR', 1, 5, still, 0);
-    expect(a.dx).toBeCloseTo(b.dx, 9);
   });
 
   it('spins a Vortex and an EMP on the spot at 0.8 rad/s', () => {

@@ -7,7 +7,7 @@ import { configureOpaqueTransparentBody } from '../galaxy/model.js';
 import { spaceSkyCube } from '../galaxy/SpaceLighting.js';
 import { FLEET_V2_ASSET_MANIFEST } from '../ui/fleet-v2-assets.js';
 import { DROP_FROM, MOST, type FleetHandle } from './Fleet.js';
-import { bakeHull, hullMatrix, smoothNormals } from './hullModel.js';
+import { Banking, bakeHull, hullMatrix, smoothNormals } from './hullModel.js';
 import { KIT_SHIPS } from './kitModels.js';
 import { SHIP_H } from './siegeFx.js';
 import { OUTLINE_FRAGMENT, outlineVertex } from './outlineShader.js';
@@ -204,10 +204,13 @@ export function Hulls({ ref, lift = SHIP_H, scale = 1, largest = Infinity, neare
     built.markPx.value.set(MARK_SIZE.min * dpr, MARK_SIZE.max * dpr);
   }, [built, size, dpr]);
   useLayoutEffect(() => () => { for (const o of built.owned) o.dispose(); }, [built]);
-  const state = useMemo(() => ({ matrix: new THREE.Matrix4(), mark: new THREE.Matrix4(), counts: new Map<ShipType, number>(), health: new Map<number, number>(), hitAt: new Map<number, number>(), tone: { ATTACK: new THREE.Color(TEAM_MARK.ATTACK), DEFENSE: new THREE.Color(TEAM_MARK.DEFENSE) } }), []);
+  const banking = useMemo(() => new Banking(), []);
+  const state = useMemo(() => ({ last: Number.NaN, matrix: new THREE.Matrix4(), mark: new THREE.Matrix4(), counts: new Map<ShipType, number>(), health: new Map<number, number>(), hitAt: new Map<number, number>(), tone: { ATTACK: new THREE.Color(TEAM_MARK.ATTACK), DEFENSE: new THREE.Color(TEAM_MARK.DEFENSE) } }), []);
 
   useImperativeHandle(ref, () => ({
     draw: (units, headings, seconds) => {
+      const dt = Number.isNaN(state.last) ? 0 : Math.max(0, Math.min(0.25, seconds - state.last));
+      state.last = seconds;
       built.cloakTime.value = seconds;
       state.counts.clear();
       let marked = 0;
@@ -220,8 +223,9 @@ export function Hulls({ ref, lift = SHIP_H, scale = 1, largest = Infinity, neare
         state.counts.set(u.ship, i + 1);
         alive.add(u.idx);
         const yaw = headings.yaw(u.idx) + (u.spin ?? 0);
+        const lean = banking.lean(u.idx, yaw, dt);
         const height = (u.h ?? lift + bobOf(u.idx, seconds) * scale) + (u.fall ?? 0) * DROP_FROM;
-        hullMatrix(state.matrix, u.x - HALF, height, u.y - HALF, yaw, Math.min(shipLook(u.ship) * scale, largest), u.pitch ?? 0);
+        hullMatrix(state.matrix, u.x - HALF, height, u.y - HALF, yaw, lean, Math.min(shipLook(u.ship) * scale, largest), u.pitch ?? 0);
         const before = state.health.get(u.idx);
         if (before !== undefined && u.health < before - 1e-6) state.hitAt.set(u.idx, seconds);
         state.health.set(u.idx, u.health);
@@ -242,6 +246,7 @@ export function Hulls({ ref, lift = SHIP_H, scale = 1, largest = Infinity, neare
       built.marks.count = marked;
       built.marks.instanceMatrix.needsUpdate = true;
       if (built.marks.instanceColor) built.marks.instanceColor.needsUpdate = true;
+      banking.keep(alive);
       for (const idx of state.health.keys()) if (!alive.has(idx)) { state.health.delete(idx); state.hitAt.delete(idx); }
       for (const [ship, hull] of built.hulls) {
         const n = state.counts.get(ship) ?? 0;
@@ -253,6 +258,6 @@ export function Hulls({ ref, lift = SHIP_H, scale = 1, largest = Infinity, neare
         }
       }
     },
-  }), [built, state, lift, scale, largest, flying]);
+  }), [built, banking, state, lift, scale, largest, flying]);
   return <primitive object={built.root} />;
 }
