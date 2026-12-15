@@ -15,6 +15,9 @@ import type { SiegeMoment } from '../src/v2base/siegeView.js';
  * for how long.
  */
 const none = (): Place | undefined => undefined;
+const channels = (hex: string): [number, number, number] => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as [number, number, number];
+/** Orange to red: a strong red, less green, little blue. */
+const fiery = (hex: string): boolean => { const [r, g, b] = channels(hex); return r >= 0xe0 && g < r - 0x40 && b < g; };
 const moment = (over: Partial<SiegeMoment>): SiegeMoment => ({ kind: 'BLOW', by: 'SWARM', from: 0, x0: 10, y0: 10, x1: 13, y1: 14, ...over });
 const look = (m: readonly Mote[]) => m.map((x) => `${x.art}:${x.color}`).sort().join('|');
 const DEFENSES = ['BASTION', 'HARPOON', 'MORTAR', 'THORN', 'ARC_PYLON'];
@@ -49,12 +52,16 @@ describe('v2 battle effects', () => {
       for (const hit of hits) expect(hit.delay, by).toBeGreaterThanOrEqual(Math.min(lands, 0.3) - 0.2);
       expect(motes.length, by).toBeLessThanOrEqual(14);
     }
-    // Gerekli yerde gerekli renk (owner 2026-12-06): one tone says "ours", violet says control; never a rainbow.
-    expect(colours.size).toBe(2);
+    // Gerekli yerde gerekli renk (owner 2026-12-06): one tone says "ours", violet says control; never a rainbow. The
+    // Bomber's bomb is fire, whoever drops it (owner 2026-12-15: "Bombardıman yani alev, ateş").
+    expect(colours.size).toBe(3);
+    const bomb = motesOf(moment({ by: 'BOMBER' }), none).find((m) => m.to[0] === 13 && m.from[0] !== 13)!;
+    expect(fiery(bomb.color), bomb.color).toBe(true);
+    expect(motesOf(moment({ kind: 'SHOT', by: 'BOMBER' }), none).find((m) => m.art === bomb.art)!.color).toBe(bomb.color);
     const control = motesOf(moment({ by: 'EMP' }), none).find((m) => m.to[0] === 13 && m.from[0] !== 13)!.color;
     expect(motesOf(moment({ by: 'VORTEX' }), none).find((m) => m.to[0] === 13 && m.from[0] !== 13)!.color).toBe(control);
     const ours = motesOf(moment({ by: 'SNIPER' }), none).find((m) => m.to[0] === 13 && m.from[0] !== 13)!.color;
-    expect(new Set(['SWARM', 'BOMBER', 'HUNTER', 'ASSASSIN', 'LANCER'].map((by) => motesOf(moment({ by }), none).find((m) => m.to[0] === 13 && m.from[0] !== 13)!.color))).toEqual(new Set([ours]));
+    expect(new Set(['SWARM', 'HUNTER', 'ASSASSIN', 'LANCER'].map((by) => motesOf(moment({ by }), none).find((m) => m.to[0] === 13 && m.from[0] !== 13)!.color))).toEqual(new Set([ours]));
     // Theirs all one warm tone, whatever fires it (the mortar's shell is a dark iron body, not a light).
     const theirs = new Set(DEFENSES.filter((by) => by !== 'MORTAR').flatMap((by) => motesOf(moment({ kind: 'SHOT', by, id: 'g' }), none)
       .filter((m) => m.to[0] === 13 && m.from[0] !== 13).map((m) => m.color)));
@@ -345,6 +352,7 @@ describe('v2 battle effects', () => {
     }
     const fall = motesOf(moment({ kind: 'AIM', by: 'BOMBER', aim: 0.45 }), none);
     expect(fall.some((m) => m.ground && m.from[0] === 13 && m.from[1] === 14)).toBe(true);
+    for (const m of fall) expect(fiery(m.color), m.color).toBe(true);
     expect(motesOf(moment({ kind: 'AIM', by: 'SWARM', aim: 0.08 }), none)).toEqual([]);
   });
 
@@ -437,6 +445,10 @@ describe('v2 battle: a lobbed shell marks where it lands', () => {
     expect(mark.size[1]).toBeCloseTo(SHELL_RADIUS * 2, 6);
     const theirs = motesOf({ ...shell, kind: 'SHOT' }, none).find((m) => m.art === 'DASHES')!;
     expect(theirs.color).not.toBe(mark.color);
+    // Both fire coloured (owner 2026-12-15: orange/red): ours orange, theirs red.
+    expect(fiery(mark.color), mark.color).toBe(true);
+    expect(fiery(theirs.color), theirs.color).toBe(true);
+    expect(channels(theirs.color)[1]).toBeLessThan(channels(mark.color)[1]);
   });
 
   it('a shot at a ship, or a shell with no flight, draws no mark', () => {

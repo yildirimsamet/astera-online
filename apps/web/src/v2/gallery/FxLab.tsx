@@ -56,9 +56,18 @@ const links = (now: number): Held[] => LINKS.flatMap((l, i) => {
   return tetherMotes([{ from: { x: x - 0.6, y: HALF + 1.6, h: SHIP_H, yaw: Math.PI / 2, width: 1.3 }, to: { x: x + 0.5 + sway, y: HALF - 1.4, h: SHIP_H + 0.6, yaw: 0, width: 1.2 }, since: now % 0.7 }])
     .map((h) => ({ ...h, mote: { ...h.mote, art: l.art } }));
 });
+/** `?show=bomb`: a Bomber's fire bomb and the mark where it falls, one candidate a column (owner 2026-12-15: fire, orange/red). */
+const BOMB_FIRE = '#ff7a2a', BOMB_MARK = '#ff4a26';
+const BOMBS: { label: string; body: Mote['art']; mark: Mote['art'] }[] = [
+  { label: 'COMET+DASHES', body: 'COMET', mark: 'DASHES' }, { label: 'FLAME+DASHES', body: 'FLAME', mark: 'DASHES' },
+  { label: 'FLAME+RING', body: 'FLAME', mark: 'RING' }, { label: 'TONGUE+SCORCH', body: 'TONGUE', mark: 'SCORCH' },
+];
+const bombOf = (b: (typeof BOMBS)[number], x: number): Mote[] => motesOf({ kind: 'BLOW', by: 'BOMBER', from: 0, x0: x - 3, y0: HALF + 3, x1: x, y1: HALF - 1, flight: 1.2 }, () => undefined)
+  .map((m) => (m.art === 'COMET' ? { ...m, art: b.body, color: BOMB_FIRE } : m.art === 'DASHES' ? { ...m, art: b.mark, color: BOMB_MARK } : m));
 const show = new URLSearchParams(window.location.search).get('show');
 const SHOW = show === 'tether' ? LINKS.map((l) => ({ label: l.label, spawn: (): Mote[] => [] }))
   : show === 'ruin' ? EMBERS.map((e) => ({ label: e.label, spawn: (): Mote[] => [] }))
+  : show === 'bomb' ? BOMBS.map((b) => ({ label: b.label, spawn: (x: number) => bombOf(b, x) }))
   : show === 'dust' ? DUSTS.map((d) => ({ label: d.label, spawn: d.at }))
   : COLUMNS.map((c) => ({ label: c.label, spawn: (x: number) => loss(x).flatMap(c.swap) }));
 

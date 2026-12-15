@@ -78,6 +78,13 @@ const COLD: Readonly<Record<ShipType, string>> = {
   BOMBER: OURS, HUNTER: OURS, GUARDIAN: OURS, ASSASSIN: OURS, LANCER: OURS, VORTEX: CONTROL, EMP: CONTROL,
 };
 const HOSTILE = '#ff8a5a';
+/**
+ * A Bomber's fire (owner 2026-12-15: "Bombardıman yani alev, ateş", orange/red): the bomb burns whoever drops it; the mark
+ * where it falls is orange for ours and red for theirs, so the side still reads. fx-lab `show=bomb`, picked of 4 (the
+ * comet body over FLAME and TONGUE, the dashed ring over the RING star and SCORCH).
+ */
+const BOMB_FIRE = '#ff7a2a';
+const BOMB_MARK = { ours: '#ff9a3c', theirs: '#ff3f2e' } as const;
 /** Room a ship takes, so its blast fits it. */
 // Twice the old size, as the hulls were doubled (owner 2026-12-05); a Swarm's drones half again.
 /** The blast of a ship with no drawn hull (nothing on the field to measure): tiles. */
@@ -233,10 +240,10 @@ function strikeMotes(by: ShipType, middle: At, b: At, color: string, nose?: At, 
       ...hit(b, 0.85, 0.2, turn),
     ];
     case 'BOMBER': return [
-      mote('COMET', a, { to: b, color, life: 0.26, lob: 1.1, size: [0.46, 0.5], wide: 2.1, reach: 'ALONG', play: false, fade: [0, 0] }),
+      mote('COMET', a, { to: b, color: BOMB_FIRE, life: 0.26, lob: 1.1, size: [0.46, 0.5], wide: 2.1, reach: 'ALONG', play: false, fade: [0, 0] }),
       ...hit(b, 1.5, 0.25, turn), ...boom(b, 2.2, 0.26),
       // The shock on the ground is as wide as the burst that hurts: the bomb's reach, read at a glance.
-      mote('WAVE', [b[0], b[1], 0.1], { ground: true, color: '#ffcf94', delay: 0.27, life: 0.3, size: [0.8, 3.2], turn, play: false, fade: [0, 0.6] }),
+      mote('WAVE', [b[0], b[1], 0.1], { ground: true, color: '#ffa86a', delay: 0.27, life: 0.3, size: [0.8, 3.2], turn, play: false, fade: [0, 0.6] }),
     ];
     case 'ASSASSIN': return [
       mote('TEAR', a, { to: b, color, life: 0.1, size: [0.3, 0.3], wide: 5, reach: 'ALONG', play: false, fade: [0, 0] }),
@@ -353,7 +360,7 @@ function aimOf(ship: ShipType, a: At, b: At, aim: number, color: string): Mote[]
     return [mote('LOCK', b, { color, life: aim, size: [2.6 * big, 1.5 * big], play: false, fade: [0.25, 0] })];
   }
   if (ship === 'BOMBER') {
-    return [mote('RING', [b[0], b[1], 0.1], { ground: true, color, life: aim, size: [3.6, 3.2], play: false, fade: [0.5, 0] })];
+    return [mote('RING', [b[0], b[1], 0.1], { ground: true, color: color === HOSTILE ? BOMB_MARK.theirs : BOMB_MARK.ours, life: aim, size: [3.6, 3.2], play: false, fade: [0.5, 0] })];
   }
   return [];
 }
@@ -505,10 +512,10 @@ export function motesOf(m: SiegeMoment, place: (idx: number) => Place | undefine
   const turn = turnOf(x0, y0);
   switch (m.kind) {
     case 'BLOW': if (m.through) return lanceOf(nose ?? [x0, y0, h0], [x1, y1, h0], m.flight ?? 0, m.through, COLD.LANCER, BLAST.LANCER);
-      return [...flown(strike(ship ?? 'SWARM', [x0, y0, h0], [x1, y1, m.to === undefined ? 0.8 : h1], COLD[ship ?? 'SWARM'], nose, src?.width), [x1, y1], m.flight), ...markOf(m, COLD.BOMBER)];
+      return [...flown(strike(ship ?? 'SWARM', [x0, y0, h0], [x1, y1, m.to === undefined ? 0.8 : h1], COLD[ship ?? 'SWARM'], nose, src?.width), [x1, y1], m.flight), ...markOf(m, BOMB_MARK.ours)];
     case 'SHOT': if (m.through) return lanceOf(nose ?? [x0, y0, h0], [x1, y1, h0], m.flight ?? 0, m.through, HOSTILE, BLAST.LANCER);
       return ship
-      ? [...flown(strike(ship, [x0, y0, h0], [x1, y1, m.to === undefined ? 0.8 : h1], HOSTILE, nose, src?.width), [x1, y1], m.flight), ...markOf(m, HOSTILE)]
+      ? [...flown(strike(ship, [x0, y0, h0], [x1, y1, m.to === undefined ? 0.8 : h1], HOSTILE, nose, src?.width), [x1, y1], m.flight), ...markOf(m, BOMB_MARK.theirs)]
       : shot(m.by, [x0, y0, m.by === 'ARC_PYLON' ? 2.2 : 1.6], [x1, y1, h1]);
     case 'GUARD': return guardOf([x1, y1, h1], [x0, y0], bulk, m.flight ?? 0, m.foe === true ? HOSTILE : COLD.SHIELD);
     case 'SHATTER': return shatterOf([x0, y0, h0], [x1, y1], bulk, m.foe === true ? HOSTILE : COLD.SHIELD);
