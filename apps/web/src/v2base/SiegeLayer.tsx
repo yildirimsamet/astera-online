@@ -207,7 +207,8 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame, clan = null }: {
       // One link a healer: a mend's splash reaches a few hulls at once, a fan of links would drown the fight (GF-15).
       if (m.kind === 'HEAL' && m.from !== undefined && m.to !== undefined && mends.current.get(m.from)?.at !== clock.elapsedTime) mends.current.set(m.from, { from: m.from, to: m.to, at: clock.elapsedTime });
       const lost = m.kind === 'LOSS' ? SHIP_TYPES.find((t) => t === m.by) : undefined;
-      if (lost) wrecks.current?.add(wreckPieces(m.x0 - HALF, m.y0 - HALF, SHIP_H, shipLook(lost)));
+      // The plates fall from where the hull flew, the height its blast is drawn at (siegeFx LOSS), not a fixed one.
+      if (lost) wrecks.current?.add(wreckPieces(m.x0 - HALF, m.y0 - HALF, (m.from === undefined ? undefined : place(m.from)?.h) ?? SHIP_H, shipLook(lost)));
     }
     knock(delta);
     if (battle && steps > 0) {
