@@ -13,8 +13,10 @@ describe('v2 base kit preload and rock material budget (V-06, V-07)', () => {
     expect(bytes).toBeLessThan(100_000);
     const buf = readFileSync(path);
     const jsonLen = buf.readUInt32LE(12);
-    const gltf = JSON.parse(buf.subarray(20, 20 + jsonLen).toString('utf8')) as { nodes: { name?: string }[] };
+    const gltf = JSON.parse(buf.subarray(20, 20 + jsonLen).toString('utf8')) as { nodes: { name?: string }[]; meshes: { primitives: { attributes: Record<string, number> }[] }[] };
     const names = new Set(gltf.nodes.map((n) => n.name));
+    // Their faces are painted from the kit atlas: without UVs every face reads one corner pixel, and the drone went black.
+    for (const m of gltf.meshes) for (const p of m.primitives) expect(Object.keys(p.attributes)).toContain('TEXCOORD_0');
     expect(names.has('FX_FRAME')).toBe(true);
     expect(names.has('FX_DRONE')).toBe(true);
     expect(names.has('OB_DEBRIS')).toBe(true);

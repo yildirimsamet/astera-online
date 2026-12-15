@@ -122,9 +122,11 @@ function SceneLab() {
   const parked: Parked[] = !arrive || !later || !hangar ? [] : ([[0.3, 0.3], [0.7, 0.7], [0.7, 0.3], [0.3, 0.7], [0.5, 0.5], [0.15, 0.85]] as const).map(([a, b], n) => (
     { ship: 'SWARM', hangar: hangar.id, wx: hangar.wx + (a - 0.5) * hangar.w, wz: hangar.wz + (b - 0.5) * hangar.h, key: `${hangar.id}:${String(n)}` }));
   const [picked, setPicked] = useState<string>('');
+  // `busy=1`: every building is being upgraded, so its builder drone shows.
+  const busy = useMemo(() => new Set(params.get('busy') === '1' ? items.filter((i) => i.kind === 'BUILDING').map((i) => i.id) : []), [items, params]);
   return (
     <div style={{ position: 'fixed', inset: 0 }}>
-      <BaseScene items={items} hands={{ tap: (at) => {
+      <BaseScene items={items} busy={busy} hands={{ tap: (at) => {
         const { tx, ty } = nearestTile(at.wx, at.wz);
         const item = itemAt(items, tx, ty);
         setPicked(`${String(tx)},${String(ty)} ${item ? `${item.type} Lv${String(item.level)}` : '—'}`);
