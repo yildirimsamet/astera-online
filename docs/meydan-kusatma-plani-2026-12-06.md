@@ -45,6 +45,7 @@ MP-05 (determinizm). ORCA/fizik motoru gerekmez: ayrışma + menzilde durma + ye
 - Savunanın evdeki filosu (ev + klan hangarı) kendi kayıtlı dizilişiyle (yoksa Standart) meydanın üse yakın ucunda
   belirir. Kuleler, binalar, tuzaklar karışmaz (owner madde 3).
 - Otomatik çarpışma; her rol kendi davranışıyla (§3). Kapsüller kullanılabilir.
+- **Değişti (owner, 2026-12-15):** Meydanda sınırlı odak emri verilebilir: en fazla 3 emir, aralarında en az 6 sn. Seçilen gemiler adı verilen düşman grubuna saldırır, grup ölünce kendi seçimlerine döner. Ayrıntı: `docs/meydan-odak-emri-plani-2026-12-15.md`.
 - 40 sn sonra herkes saldırıya geçer (oyalanma olmasın). Biri yok olunca biter.
 - Saldıran filo yok olursa savaş biter: %0, 0 yıldız. Savunanın evde filosu yoksa bu aşama atlanır.
 
