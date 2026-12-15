@@ -35,6 +35,16 @@ export const alongHull = (x: number, y: number, yaw: number, width: number, alon
   ({ x: x + Math.sin(yaw) * width * along, y: y + Math.cos(yaw) * width * along });
 /** 1 at the moment of a hit, 0 a sixth of a second later. */
 export const flashOf = (sinceHit: number): number => Math.max(0, 1 - sinceHit / 0.15);
+/**
+ * How far a hit ship is jolted sideways, tiles, `sinceHit` s after the blow (review 2026-12-15 C1; GF-03): the struck
+ * hull kicks, swings back smaller twice and settles in 0.18 s, so the eye finds which ship took it.
+ */
+const KNOCK_S = 0.18;
+export const knockOf = (sinceHit: number): number => {
+  if (sinceHit <= 0 || sinceHit >= KNOCK_S) return 0;
+  const k = sinceHit / KNOCK_S;
+  return 0.12 * (1 - k) * (1 - k) * Math.sin(k * Math.PI * 3);
+};
 /** Only a hurt ship carries a bar. */
 export const barShown = (health: number): boolean => health < 0.999;
 

@@ -42,7 +42,8 @@ const DUSTS: { label: string; at: (x: number) => Mote[] }[] = [
   { label: 'puffs', at: (x) => puffs(x, 2.4, '#7d7468', false) },
   { label: 'puffs+RING', at: (x) => [...puffs(x, 2.4, '#7d7468', false), { ...flat('RING', x, 1.8, '#ffb070'), life: 0.25 }] },
 ];
-const SHOW = new URLSearchParams(window.location.search).get('show') === 'dust' ? DUSTS.map((d) => ({ label: d.label, spawn: d.at }))
+const show = new URLSearchParams(window.location.search).get('show');
+const SHOW = show === 'dust' ? DUSTS.map((d) => ({ label: d.label, spawn: d.at }))
   : COLUMNS.map((c) => ({ label: c.label, spawn: (x: number) => loss(x).flatMap(c.swap) }));
 
 function Loop() {

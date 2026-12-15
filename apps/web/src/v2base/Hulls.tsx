@@ -11,7 +11,7 @@ import { bakeHull, hullMatrix, smoothNormals } from './hullModel.js';
 import { KIT_SHIPS } from './kitModels.js';
 import { SHIP_H } from './siegeFx.js';
 import { OUTLINE_FRAGMENT, outlineVertex } from './outlineShader.js';
-import { HULL_METAL, MARK_SIZE, OUTLINE_PX, TEAM_MARK, bobOf, cloakMaterial, cloakTint, flashOf, hullTint, markHeight, outlineOf, shipLook } from './shipLook.js';
+import { HULL_METAL, MARK_SIZE, OUTLINE_PX, TEAM_MARK, bobOf, cloakMaterial, cloakTint, flashOf, hullTint, knockOf, markHeight, outlineOf, shipLook } from './shipLook.js';
 import { meshopt } from './useKitMesh.js';
 
 /** A hull drawn too small to see (its slot kept, nothing shown). */
@@ -221,11 +221,14 @@ export function Hulls({ ref, lift = SHIP_H, scale = 1, largest = Infinity, neare
         alive.add(u.idx);
         const yaw = headings.yaw(u.idx) + (u.spin ?? 0);
         const height = (u.h ?? lift + bobOf(u.idx, seconds) * scale) + (u.fall ?? 0) * DROP_FROM;
-        hullMatrix(state.matrix, u.x - HALF, height, u.y - HALF, yaw, Math.min(shipLook(u.ship) * scale, largest), u.pitch ?? 0);
         const before = state.health.get(u.idx);
         if (before !== undefined && u.health < before - 1e-6) state.hitAt.set(u.idx, seconds);
         state.health.set(u.idx, u.health);
-        const flash = flashOf(seconds - (state.hitAt.get(u.idx) ?? -1));
+        const since = seconds - (state.hitAt.get(u.idx) ?? -1);
+        const flash = flashOf(since);
+        // The jolt runs across its nose: the hull's nose is -z turned by yaw about the up axis, so across is +x turned.
+        const knock = knockOf(since) * scale;
+        hullMatrix(state.matrix, u.x - HALF + Math.cos(yaw) * knock, height, u.y - HALF - Math.sin(yaw) * knock, yaw, Math.min(shipLook(u.ship) * scale, largest), u.pitch ?? 0);
         // In stealth only the cloak's shimmering edges are drawn (shipLook `cloakMaterial`), with no border and no mark.
         hull.cloak.setMatrixAt(i, u.faded ? state.matrix : HIDDEN);
         hull.cloak.setColorAt(i, cloakTint(u.team));

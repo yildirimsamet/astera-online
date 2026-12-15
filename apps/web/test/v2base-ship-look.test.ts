@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { SHIP_SIZE, SHIP_TYPES, type ShipType } from '@astera/rules/base2d';
 import { createSiege, deployShip, type SiegeUnit } from '@astera/rules/siege2d';
-import { AT_WALL, CLOAK_LOOK, HIGH, HULL_COLOR, HULL_METAL, LOW, MARK_MAX_PX, MARK_MIN_PX, MARK_SIZE, OUTLINE_PX, SHIP_BAR, TEAM_MARK, TRANSIT_LIFT, alongHull, barShown, bobOf, cloakMaterial, cloakTint, cruiseHeight, easeHeight, fieldHeight, flashOf, groundShadow, hullTint, inTransit, layerOf, markHeight, markPx, outlineOf, shipLook } from '../src/v2base/shipLook.js';
+import { AT_WALL, CLOAK_LOOK, HIGH, HULL_COLOR, HULL_METAL, LOW, MARK_MAX_PX, MARK_MIN_PX, MARK_SIZE, OUTLINE_PX, SHIP_BAR, TEAM_MARK, TRANSIT_LIFT, alongHull, barShown, bobOf, cloakMaterial, cloakTint, cruiseHeight, easeHeight, knockOf, fieldHeight, flashOf, groundShadow, hullTint, inTransit, layerOf, markHeight, markPx, outlineOf, shipLook } from '../src/v2base/shipLook.js';
 
 /**
  * A BATTLE YOU CAN READ (owner 2026-12-05). One place for how big a ship looks, how high it flies, where its nose
@@ -50,6 +50,25 @@ describe('how a ship looks and flies', () => {
     expect(flashOf(0.075)).toBeCloseTo(0.5, 9);
     expect(flashOf(0.15)).toBe(0);
     expect(flashOf(3)).toBe(0);
+  });
+
+  it('a hit ship jolts sideways and settles in 0.18 s, the jolt smaller each swing (review 2026-12-15 C1; GF-03)', () => {
+    expect(knockOf(0)).toBe(0);
+    const peaks: number[] = [0];
+    let last = 0;
+    for (let t = 0.002; t < 0.18; t += 0.002) {
+      const k = knockOf(t);
+      expect(Math.abs(k)).toBeLessThanOrEqual(0.14);
+      if (Math.sign(k) !== Math.sign(last) && last !== 0) peaks.push(0);
+      peaks[peaks.length - 1] = Math.max(peaks.at(-1) ?? 0, Math.abs(k));
+      last = k;
+    }
+    expect(peaks.length).toBe(3);
+    expect(peaks[0]).toBeGreaterThan(0.07);
+    for (let i = 1; i < peaks.length; i++) expect(peaks[i]).toBeLessThan(peaks[i - 1]!);
+    expect(knockOf(0.18)).toBe(0);
+    expect(knockOf(3)).toBe(0);
+    expect(knockOf(-1)).toBe(0);
   });
 
   it('shows a health bar only on a hurt ship', () => {
