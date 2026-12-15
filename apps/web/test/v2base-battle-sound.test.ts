@@ -3,7 +3,6 @@ import { SHIP_TYPES } from '@astera/rules/base2d';
 import { existsSync } from 'node:fs';
 import { battleCues } from '../src/v2base/battleSound.js';
 import { BATTLE_CUES } from '../src/lib/sound.js';
-// @ts-expect-error the audio tool is plain ESM JavaScript, typed by its use here
 import { CUES } from '../../../tools/v2-battle-audio.mjs';
 import type { SiegeMoment } from '../src/v2base/siegeView.js';
 
@@ -78,7 +77,8 @@ describe('what each moment sounds like', () => {
   });
 
   it('no battle sound lasts longer than 1.5 s (owner 2026-12-15); the rocket\'s burn is a flight, not a hit', () => {
-    for (const [cue, , keep] of CUES) if (cue !== 'rocketBurn') expect(keep, cue).toBeLessThanOrEqual(1.5);
+    // The tool is plain JavaScript: its rows read as (string | number)[].
+    for (const [cue, , keep] of CUES) if (cue !== 'rocketBurn') expect(Number(keep), String(cue)).toBeLessThanOrEqual(1.5);
     for (const cue of BATTLE_CUES) expect(existsSync(`public/assets/audio/battle/${cue}.mp3`), cue).toBe(true);
   });
 });

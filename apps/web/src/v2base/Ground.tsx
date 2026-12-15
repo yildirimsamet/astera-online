@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { GRID } from '@astera/rules/base2d';
 import { GROUNDS } from './spriteArt.generated.js';
 import { BASE_GRADE } from './cameraView.js';
+import { BATTLE_LIGHT, LIGHT_SLOTS } from './battleLight.js';
 import { CAMERA_FAR, GROUND_HALF, edgeLamps, groundZones, rimFade, skyStars, type Zone } from './terrain.js';
 
 /**
@@ -62,12 +63,16 @@ export function GroundPlane() {
       Object.assign(shader.uniforms, {
         uWild: { value: t.wild }, uWildN: { value: t.wildN }, uWild2: { value: t.wild2 }, uWild2N: { value: t.wild2N }, uBuild: { value: t.build }, uBuildN: { value: t.buildN },
         uDeck: { value: t.deck }, uDeckN: { value: t.deckN }, uSeen: BASE_GRADE,
+        uLightAt: BATTLE_LIGHT.at, uLightColor: BATTLE_LIGHT.color, uLights: BATTLE_LIGHT.count,
         uBase: { value: zone(base) }, uFields: { value: fields.map(zone) },
       });
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', `#include <common>
           uniform sampler2D uWild, uWildN, uWild2, uWild2N, uBuild, uBuildN, uDeck, uDeckN;
           uniform float uSeen;
+          uniform vec4 uLightAt[${String(LIGHT_SLOTS)}];
+          uniform vec3 uLightColor[${String(LIGHT_SLOTS)}];
+          uniform int uLights;
           uniform vec4 uBase;
           uniform vec4 uFields[${String(fields.length)}];
           float zoneEdge(vec2 p, vec4 r) {
@@ -105,7 +110,18 @@ export function GroundPlane() {
         .replace('#include <normal_fragment_maps>', `
           vec3 mapN = nrm * 2.0 - 1.0;
           mapN.xy *= normalScale;
-          normal = normalize(tbn * mapN);`);
+          normal = normalize(tbn * mapN);`)
+        // A battle's flashes (battleLight.ts, review D2): they light the ground's own colour, from where they burst, so
+        // the plates' raised edges catch the light and their seams stay dark. Nothing lit: the loop does not run.
+        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+          vec3 wHere = vec3(P.x - ${H.toFixed(1)}, 0.0, ${H.toFixed(1)} - P.y);
+          for (int i = 0; i < ${String(LIGHT_SLOTS)}; i++) {
+            if (i >= uLights) break;
+            vec3 toLight = uLightAt[i].xyz - wHere;
+            float fall = 1.0 - smoothstep(0.0, uLightAt[i].w, length(toLight.xz));
+            float face = max(dot(normal, normalize((viewMatrix * vec4(toLight, 0.0)).xyz)), 0.0);
+            totalEmissiveRadiance += (col * 6.0 + 0.03) * uLightColor[i] * fall * fall * (0.35 + 0.65 * face);
+          }`);
     };
     return m;
   }, [wild, wildN, wild2, wild2N, build, buildN, deck, deckN, gl]);

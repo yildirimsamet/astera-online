@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { GRID, SHIP_TYPES } from '@astera/rules/base2d';
 import { haptic } from '../lib/haptics.js';
 import { battleHaptic, starHaptic } from './battleHaptics.js';
+import { BATTLE_LIGHT, flashesOf, litSlots, type Lit } from './battleLight.js';
 import { playSound } from '../lib/sound.js';
 import { battleCues } from './battleSound.js';
 import { advanceLive, drawnAt, takeFieldEvents, type LiveRaid } from './liveRaid.js';
@@ -100,6 +101,8 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame, clan = null }: {
   const mends = useRef(new Map<number, { from: number; to: number; at: number }>());
   /** When one of my losses was last felt, and the stars last felt (review E3). */
   const lossFelt = useRef(Number.NEGATIVE_INFINITY);
+  // The flashes lighting the deck now (review D2).
+  const lights = useRef<Lit[]>([]);
   const starsFelt = useRef(0);
   const fire = useLoader(THREE.TextureLoader, FIRE);
   const fires = useRef(new Map<string, Plume>());
@@ -158,6 +161,8 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame, clan = null }: {
     camera.setViewOffset(size.width, size.height, Math.sin(t * 61) * force, Math.cos(t * 47) * force, size.width, size.height);
   };
   useLayoutEffect(() => () => { if (camera instanceof THREE.PerspectiveCamera) camera.clearViewOffset(); }, [camera]);
+  // The deck goes dark when the battle leaves.
+  useLayoutEffect(() => () => { BATTLE_LIGHT.count.value = 0; }, []);
 
   useFrame(({ clock }, delta) => {
     const root = group.current;
@@ -200,6 +205,7 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame, clan = null }: {
       if ((m.kind === 'BLOW' || m.kind === 'HEAL' || m.kind === 'SHOT') && m.from !== undefined) lastAct.set(m.from, clock.elapsedTime);
       if (m.kind === 'HEAL' && m.amount !== undefined) heals.current?.add({ x: m.x1, y: m.y1, ...(m.to !== undefined ? { h: place(m.to)?.h } : {}), text: `+${String(m.amount)}`, born: clock.elapsedTime });
       fx.current?.spawn(motesOf(m, place));
+      for (const flash of flashesOf(m, place)) lights.current.push({ flash, age: 0 });
       shake.current = Math.max(shake.current, shakeOf(m));
       if (m.kind === 'HIT' && m.id) motion.hit(m.id, performance.now());
       if (m.kind === 'SHOT' && m.id) motion.fired(m.id, performance.now());
@@ -211,6 +217,11 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame, clan = null }: {
       if (lost) wrecks.current?.add(wreckPieces(m.x0 - HALF, m.y0 - HALF, (m.from === undefined ? undefined : place(m.from)?.h) ?? SHIP_H, shipLook(lost)));
     }
     knock(delta);
+    for (const l of lights.current) l.age += Math.min(delta, 0.1);
+    const { slots, kept } = litSlots(lights.current);
+    lights.current = kept;
+    slots.forEach((l, i) => { BATTLE_LIGHT.at.value[i]?.set(l.x - HALF, l.h, l.y - HALF, l.reach); BATTLE_LIGHT.color.value[i]?.set(...l.color); });
+    BATTLE_LIGHT.count.value = slots.length;
     if (battle && steps > 0) {
       for (const c of battleCues(moments)) playSound(c.cue, { gain: c.gain, pan: c.pan, rate: c.rate });
       onFrame(moments);
