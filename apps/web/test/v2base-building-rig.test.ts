@@ -124,4 +124,31 @@ describe('a building model, drawn many times', () => {
     rig.pose('fire', 0.5);
     expect(at(rig.matrixOf(barrel)).z).toBeCloseTo(0.5, 5);
   });
+
+  it('names the spots a model marks for its effects (fx_*), and finds each where its moving part has carried it', () => {
+    const material = new THREE.MeshStandardMaterial();
+    const scene = new THREE.Group();
+    scene.add(new THREE.Mesh(new THREE.BoxGeometry(2, 0.2, 2), material));
+    const arm = new THREE.Group(); arm.name = 'arm_0'; arm.position.set(1, 0.2, 0);
+    arm.add(new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2, 1), material));
+    const tip = new THREE.Object3D(); tip.name = 'fx_weld_0'; tip.position.set(0, 0, 1);
+    arm.add(tip);
+    const stack = new THREE.Object3D(); stack.name = 'fx_smoke_0'; stack.position.set(-0.5, 1.5, 0);
+    scene.add(arm, stack);
+    const quarter = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2).toArray();
+    const sway = new THREE.QuaternionKeyframeTrack('arm_0.quaternion', [0, 1, 2], [0, 0, 0, 1, ...quarter, 0, 0, 0, 1]);
+    const rig = new BuildingRig(scene, [new THREE.AnimationClip('work', 2, [sway])]);
+    expect(rig.spots.map((s) => s.name).sort()).toEqual(['fx_smoke_0', 'fx_weld_0']);
+    // An empty is no part to draw.
+    expect(rig.parts.map((p) => p.node?.name ?? 'still').sort()).toEqual(['arm_0', 'still']);
+    const weld = rig.spots.find((s) => s.name === 'fx_weld_0')!;
+    const smoke = rig.spots.find((s) => s.name === 'fx_smoke_0')!;
+    const where = new THREE.Vector3();
+    rig.pose(null, 0);
+    expect(rig.spotAt(weld, where).toArray().map((v) => Number(v.toFixed(5)))).toEqual([1, 0.2, 1]);
+    rig.pose('work', 1);
+    // A quarter turn about the arm's root takes the tip from +z to +x.
+    expect(rig.spotAt(weld, where).toArray().map((v) => Number(v.toFixed(5)))).toEqual([2, 0.2, 0]);
+    expect(rig.spotAt(smoke, where).toArray().map((v) => Number(v.toFixed(5)))).toEqual([-0.5, 1.5, 0]);
+  });
 });

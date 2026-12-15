@@ -7,6 +7,7 @@ import { phaseOf, type SceneItem } from './baseView.js';
 import { clipOf, idleLook, modelOf, modelTurn, shadowDue, shadowMoved } from './buildingModels.js';
 import { BUILDING_OUTLINE, buildingRim } from './buildingOutline.js';
 import { BuildingRig } from './buildingRig.js';
+import { spotKind, type SpotKind } from './siegeFx.js';
 import { smoothNormals } from './hullModel.js';
 import { OUTLINE_FRAGMENT, outlineVertex } from './outlineShader.js';
 import type { Motion } from './machines.js';
@@ -30,7 +31,12 @@ interface Props {
   /** Held above the ground (being moved). */
   lifted?: boolean;
   motion?: ((item: SceneItem, seconds: number) => Motion | null) | undefined;
+  /** Told, every frame a building works, where each of its effect spots stands in the world (owner 2026-12-15). */
+  onSpot?: OnSpot | undefined;
 }
+export type OnSpot = (key: string, kind: SpotKind, at: THREE.Vector3, seconds: number, seed: number) => void;
+/** A building's lights while it is stopped or has nothing to do (spriteLive `off`): out, all but a glimmer. */
+const LIGHTS_OFF = 0.2;
 
 /**
  * How strongly the metal mirrors the soft room light. Owner 2026-12-09: under the base's sun and sky the PASS 6 graphite
@@ -123,7 +129,7 @@ export function BuildingModels(props: Props) {
   );
 }
 
-function TypeModels({ type, items, live, selectedId = null, lifted = false, motion }: Props & { type: string }) {
+function TypeModels({ type, items, live, selectedId = null, lifted = false, motion, onSpot }: Props & { type: string }) {
   const model = modelOf(type);
   const gltf = useLoader(GLTFLoader, model?.url ?? '', meshopt);
   const gl = useThree((s) => s.gl);
@@ -148,16 +154,22 @@ function TypeModels({ type, items, live, selectedId = null, lifted = false, moti
         m.emissiveIntensity *= NEON;
         const melt: unknown = source.userData.melt;
         if (melt === true && m.emissiveMap) m.defines = { ...m.defines, MELT: '' };
-        // A ruin's lights are out: the emissive follows the tone, gone below a third.
+        // A ruin's lights are out: the emissive follows the tone, gone below a third. A stopped building's too (aLit).
         m.onBeforeCompile = (shader) => {
           shader.uniforms.uMelt = melting;
-          shader.fragmentShader = `uniform float uMelt;\n${shader.fragmentShader}`.replace('#include <emissivemap_fragment>',
-            `#include <emissivemap_fragment>${MELT}\n#ifdef USE_INSTANCING_COLOR\ntotalEmissiveRadiance *= smoothstep(0.4, 0.9, vColor.r);\n#endif`);
+          shader.vertexShader = `attribute float aLit;\nvarying float vLit;\n${shader.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\nvLit = aLit;');
+          shader.fragmentShader = `uniform float uMelt;\nvarying float vLit;\n${shader.fragmentShader}`.replace('#include <emissivemap_fragment>',
+            `#include <emissivemap_fragment>${MELT}\n#ifdef USE_INSTANCING_COLOR\ntotalEmissiveRadiance *= smoothstep(0.4, 0.9, vColor.r);\n#endif\ntotalEmissiveRadiance *= vLit;`);
         };
       }
       materials.set(source, m);
       return m;
     };
+    const lights = rig.parts.map((part) => {
+      const lit = new THREE.InstancedBufferAttribute(new Float32Array(room).fill(1), 1);
+      part.geometry.setAttribute('aLit', lit);
+      return lit;
+    });
     const meshes = rig.parts.map((part) => {
       const mesh = new THREE.InstancedMesh(part.geometry, adapt(part.material), room);
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -188,7 +200,8 @@ function TypeModels({ type, items, live, selectedId = null, lifted = false, moti
     const group = new THREE.Group();
     group.add(...meshes, ...rims.filter((r) => r !== null));
     const all = [...materials.values(), ...(rimMaterial ? [rimMaterial] : [])];
-    return { rig, meshes, rims, ink, screen, group, materials: all, melting, moving: rig.parts.some((p) => p.node !== null) };
+    const spots = rig.spots.flatMap((spot) => { const kind = spotKind(spot.name); return kind ? [{ spot, kind }] : []; });
+    return { rig, meshes, rims, lights, spots, ink, screen, group, materials: all, melting, moving: rig.parts.some((p) => p.node !== null) };
   }, [gltf, gl, surface, room, lifted, type]);
   useLayoutEffect(() => {
     built.screen.set(size.width * dpr, size.height * dpr);
@@ -199,9 +212,9 @@ function TypeModels({ type, items, live, selectedId = null, lifted = false, moti
     for (const m of built.materials) m.dispose();
   }, [built]);
 
-  const place = useMemo(() => ({ at: new THREE.Matrix4(), part: new THREE.Matrix4(), tone: new THREE.Color(), rim: new THREE.Color() }), []);
+  const place = useMemo(() => ({ at: new THREE.Matrix4(), part: new THREE.Matrix4(), tone: new THREE.Color(), rim: new THREE.Color(), spot: new THREE.Vector3() }), []);
   const draw = (seconds: number) => {
-    const { rig, meshes, rims, ink } = built;
+    const { rig, meshes, rims, lights, spots, ink } = built;
     items.forEach((item, i) => {
       const l = live?.get(item.id) ?? {};
       const phase = phaseOf(item);
@@ -210,7 +223,11 @@ function TypeModels({ type, items, live, selectedId = null, lifted = false, moti
       rig.pose(clip, seconds + phase, { yaw: m?.heading ?? l.heading ?? outward(item) + (item.ruin ? 0 : idleLook(item, seconds)), recoil: m?.recoil });
       place.at.makeRotationY(modelTurn(item)).setPosition(item.wx, lifted ? LIFT : item.ruin ? -RUIN.sink : 0, item.wz);
       if (item.ruin) place.at.multiply(place.part.makeScale(1, RUIN.squash, 1));
+      if (onSpot && m !== null) {
+        for (const { spot, kind } of spots) onSpot(`${item.id}:${spot.name}`, kind, rig.spotAt(spot, place.spot).applyMatrix4(place.at), seconds, (phase / (Math.PI * 2) + spot.name.length * 0.137) % 1);
+      }
       const tone = item.ruin ? TONE.ruin : lifted ? TONE.lifted : item.id === selectedId ? TONE.chosen : TONE.still;
+      const lit = l.mode === 'off' && !lifted ? LIGHTS_OFF : 1;
       place.tone.setScalar(tone);
       if (ink) place.rim.copy(ink).multiplyScalar(tone);
       rig.parts.forEach((part, j) => {
@@ -218,6 +235,7 @@ function TypeModels({ type, items, live, selectedId = null, lifted = false, moti
         if (!mesh) return;
         mesh.setMatrixAt(i, place.part.multiplyMatrices(place.at, rig.matrixOf(part)));
         mesh.setColorAt(i, place.tone);
+        lights[j]?.setX(i, lit);
         const rim = rims[j];
         if (rim) {
           rim.setMatrixAt(i, place.part);
@@ -230,11 +248,12 @@ function TypeModels({ type, items, live, selectedId = null, lifted = false, moti
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     }
+    for (const lit of lights) lit.needsUpdate = true;
   };
   const clock = useThree((s) => s.clock);
   useLayoutEffect(() => {
     draw(clock.elapsedTime);
-  }, [built, items, live, selectedId, lifted, motion, clock]);
+  }, [built, items, live, selectedId, lifted, motion, onSpot, clock]);
   useLayoutEffect(() => {
     gl.shadowMap.needsUpdate = true;
     lastShadowAt.set(gl, clock.elapsedTime);
@@ -244,7 +263,8 @@ function TypeModels({ type, items, live, selectedId = null, lifted = false, moti
   const seen = useMemo(() => built.meshes.map((m) => new Float32Array(m.instanceMatrix.array.length)), [built]);
   useFrame(({ clock: c }) => {
     built.melting.value = c.elapsedTime;
-    if (!built.moving) return;
+    // A model moves, or gives off its work from where it stands (a refinery's stacks).
+    if (!built.moving && !(onSpot && built.spots.length > 0)) return;
     draw(c.elapsedTime);
     if (!shadowDue(lastShadowAt.get(gl) ?? Number.NEGATIVE_INFINITY, c.elapsedTime)) return;
     // Every mesh is compared (each keeps its own copy), so no early stop.

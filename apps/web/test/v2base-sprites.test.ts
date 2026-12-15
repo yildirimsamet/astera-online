@@ -161,6 +161,17 @@ describe('v2 sprites: what a picture shows of its work (owner 2026-12-03: every 
     expect(of(raised, 'ref1')).toMatchObject({ mode: 'off' });
   });
 
+  it('a yard or lab with nothing to do and a collector stopped for want of a collect go dark too; a working one lights (owner 2026-12-15)', () => {
+    const more: BaseDoc = { ...doc, econ: { ...doc.econ, buildings: [...doc.econ.buildings, { id: 'ry', type: 'REPAIR_YARD', level: 1 }, { id: 'sy', type: 'SHIPYARD', level: 1 }] } };
+    expect(of(more, 'ry')).toMatchObject({ mode: 'off' });
+    expect(of(more, 'sy')).toMatchObject({ mode: 'off' });
+    expect(of({ ...more, repair: { endsAt: T0 + 5000, ships: [] } }, 'ry')).toMatchObject({ mode: 'on' });
+    const lapsed = settleDoc(starterBase(T0), T0 + 25 * 3_600_000);
+    const later = (d: BaseDoc, id: string) => spriteLive(d, machinesOf(d, T0 + 25 * 3_600_000), T0 + 25 * 3_600_000).get(id);
+    expect(machinesOf(lapsed, T0 + 25 * 3_600_000).find((m) => m.id === 'ref1')?.state).toMatch(/STOPPED|FULL/);
+    expect(later(lapsed, 'ref1')).toMatchObject({ mode: 'off' });
+  });
+
   it('a storage shows how full its resource is', () => {
     const cap = storageCapacity(doc.econ).ALLOY;
     const at = (amount: number): number | undefined => {

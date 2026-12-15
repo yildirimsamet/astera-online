@@ -57,6 +57,19 @@ export function machinesOf(doc: BaseDoc, now: number): Machine[] {
     if (b.type === 'RESEARCH_LAB') {
       return [doc.researching && doc.researching.endsAt > now ? { ...blank, state: 'WORKING', endsAt: doc.researching.endsAt } : blank];
     }
+    // Owner 2026-12-15: the yards and labs at work must show it, as the shipyard does.
+    if (b.type === 'REPAIR_YARD') {
+      const head = doc.rebuild?.find((r) => r.readyAt > now);
+      if (doc.repair && doc.repair.endsAt > now) return [{ ...blank, state: 'WORKING', endsAt: doc.repair.endsAt }];
+      return [head ? { ...blank, state: 'WORKING', endsAt: head.readyAt, totalMs: head.seconds * 1000 } : blank];
+    }
+    if (b.type === 'CAPSULE_LAB') {
+      const head = doc.capsuleQueue?.find((c) => c.readyAt > now);
+      return [head ? { ...blank, state: 'WORKING', endsAt: head.readyAt, totalMs: head.seconds * 1000 } : blank];
+    }
+    if (b.type === 'MODULE_WORKSHOP') {
+      return [doc.moduleQueue && doc.moduleQueue.endsAt > now ? { ...blank, state: 'WORKING', endsAt: doc.moduleQueue.endsAt } : blank];
+    }
     return [];
   });
 }

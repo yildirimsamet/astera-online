@@ -1,5 +1,5 @@
 import { Canvas, useFrame, useLoader, useThree } from '@react-three/fiber';
-import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
+import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { whenIdle } from '../lib/idle.js';
@@ -8,7 +8,8 @@ import { useScaledDprCap } from '../lib/uiScale.js';
 import { useLoadingActive } from './sceneReady.js';
 import { downgradePhysical, texturesOf } from './warm.js';
 import { groupByNode, phaseOf, reachOf, type SceneItem } from './baseView.js';
-import { BuildingModels } from './BuildingModels.js';
+import { BaseFx, type SpotHandle } from './BaseFx.js';
+import { BuildingModels, type OnSpot } from './BuildingModels.js';
 import { modelShown } from './buildingModels.js';
 import { type Pose } from './cameraView.js';
 import { CameraRig, type Focus, type Hands } from './CameraRig.js';
@@ -90,6 +91,9 @@ export function BaseScene({ items, selected = null, alsoSelected = [], wallArrow
   useLayoutEffect(() => { hand.current = hands; }, [hands]);
   // What stands as agy's 3D model (savaş kalbi §12 Z2), what is painted, and what still stands as a kit part.
   // A line of walls stands on the posts at its ends; a gate stands on two edge posts, none in the middle.
+  // The working buildings' effects (owner 2026-12-15): the models say where, BaseFx draws them.
+  const work = useRef<SpotHandle>(null);
+  const onSpot = useCallback<OnSpot>((...spot) => { work.current?.spot(...spot); }, []);
   const [built, painted, models] = useMemo(() => {
     const shown = (i: SceneItem) => modelShown(i, live?.get(i.id));
     const posts = wallPosts(items);
@@ -134,7 +138,8 @@ export function BaseScene({ items, selected = null, alsoSelected = [], wallArrow
       {selected && held.length === 0 && selectedReach && <Reach x={selected.wx} z={selected.wz} reach={selectedReach} />}
       {held.map((i) => <Footprint key={`held:${i.id}`} x={i.wx} z={i.wz} w={i.w} h={i.h} color={ghost?.fits ? MARK.good : MARK.bad} fill={0.55} arrows={held.length === 1} />)}
       {held[0] && ghost?.reach && <Reach x={held[0].wx} z={held[0].wz} reach={ghost.reach} />}
-      <BuildingModels items={built} live={live} selectedId={held.length > 0 ? null : selected?.id ?? null} motion={motion} />
+      <BuildingModels items={built} live={live} selectedId={held.length > 0 ? null : selected?.id ?? null} motion={motion} onSpot={onSpot} />
+      <Suspense fallback={null}><BaseFx ref={work} /></Suspense>
       <SpriteLayer items={painted} live={live} selectedId={held.length > 0 ? null : selected?.id ?? null} motion={motion} />
       {(models.length > 0 || modelsHeld.length > 0) && (
         <Suspense fallback={null}>

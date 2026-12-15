@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useMemo, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { GameButton } from '../game-ui/index.js';
 import { BATTLE_CUES, INTERFACE_CUES, playSound, useSoundEffects, type SoundCue } from '../lib/sound.js';
 import { SHIP_TYPES, cargoHold, isBaseItemType, layoutOf, settleDoc, starterBase, type BaseDoc, type LootTable } from '@astera/rules/base2d';
@@ -10,7 +10,8 @@ import { HangarFleet } from './HangarFleet.js';
 import { InfoSheet } from './InfoSheet.js';
 import { UpgradeSheet } from './UpgradeSheet.js';
 import { cardOf } from './cardModel.js';
-import { itemAt, nearestTile, sceneItems } from './baseView.js';
+import { itemAt, nearestTile, sceneItems, type SceneItem } from './baseView.js';
+import { workMotion } from './machines.js';
 import { beginBattle, commitPlan, scoutSession, type LiveRaid } from './liveRaid.js';
 import { MeydanSimScreen } from './MeydanSimScreen.js';
 import { PadRocket } from './PadRocket.js';
@@ -135,9 +136,13 @@ function SceneLab() {
   const [picked, setPicked] = useState<string>('');
   // `busy=1`: every building is being upgraded, so its builder drone shows.
   const busy = useMemo(() => new Set(params.get('busy') === '1' ? items.filter((i) => i.kind === 'BUILDING').map((i) => i.id) : []), [items, params]);
+  // `work=1`: every other building at work, the rest stopped (owner 2026-12-15: the base must read alive at a glance).
+  const working = useMemo(() => new Set(params.get('work') === '1' ? items.filter((i, n) => i.kind === 'BUILDING' && n % 2 === 0).map((i) => i.id) : []), [items, params]);
+  const live = useMemo(() => new Map(params.get('work') === '1' ? items.filter((i) => i.kind === 'BUILDING').map((i) => [i.id, { mode: working.has(i.id) ? 'on' as const : 'off' as const }]) : []), [items, params, working]);
+  const motion = useCallback((item: SceneItem, seconds: number) => workMotion(working.has(item.id) ? 'WORKING' : null, seconds), [working]);
   return (
     <div style={{ position: 'fixed', inset: 0 }}>
-      <BaseScene items={items} busy={busy} hands={{ tap: (at) => {
+      <BaseScene items={items} busy={busy} live={live} motion={motion} hands={{ tap: (at) => {
         const { tx, ty } = nearestTile(at.wx, at.wz);
         const item = itemAt(items, tx, ty);
         setPicked(`${String(tx)},${String(ty)} ${item ? `${item.type} Lv${String(item.level)}` : '—'}`);

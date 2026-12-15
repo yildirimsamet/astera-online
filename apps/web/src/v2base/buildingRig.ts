@@ -70,8 +70,12 @@ function mergedOrEach(list: THREE.BufferGeometry[]): THREE.BufferGeometry[] {
   return [mergeGeometries(indexed ? list : list.map((g) => (g.index ? g.toNonIndexed() : g)))];
 }
 
+/** A spot a model marks for an effect: an empty named `fx_*` (owner 2026-12-15), riding the part it hangs from. */
+export interface Spot { name: string; node: THREE.Object3D }
+
 export class BuildingRig {
   readonly parts: Part[] = [];
+  readonly spots: Spot[] = [];
   private readonly root: THREE.Object3D;
   private readonly clips = new Map<string, Clip>();
   private readonly rest = new Map<THREE.Object3D, Rest>();
@@ -103,6 +107,7 @@ export class BuildingRig {
     const groups = new Map<THREE.Object3D | null, Map<THREE.Material, THREE.BufferGeometry[]>>();
     const toOwner = new THREE.Matrix4();
     scene.traverse((o) => {
+      if (o.name.startsWith('fx_')) this.spots.push({ name: o.name, node: o });
       if (!(o instanceof THREE.Mesh)) return;
       const geometry: unknown = o.geometry, material: unknown = o.material;
       if (!isGeometry(geometry) || !isMaterial(material)) return;
@@ -142,6 +147,11 @@ export class BuildingRig {
   }
 
   /** Where a part stands in the model's space at the last pose (the still parts never move). */
+  /** Where a spot stands in the model's space at the last pose. */
+  spotAt(spot: Spot, out: THREE.Vector3): THREE.Vector3 {
+    return out.setFromMatrixPosition(this.out.multiplyMatrices(this.fromRoot, spot.node.matrixWorld));
+  }
+
   matrixOf(part: Part): THREE.Matrix4 {
     return part.node ? this.out.multiplyMatrices(this.fromRoot, part.node.matrixWorld) : this.out.identity();
   }

@@ -651,6 +651,68 @@ export function rocketMotes(kind: 'TOUCHDOWN' | 'LIFTOFF', x: number, y: number)
   ];
 }
 
+/**
+ * THE BASE AT WORK (owner 2026-12-15: "Üs'de hiç animasyon hareket vs yok. Ölü gibi."): each working building gives off
+ * small effects from the spots its model marks (empties named `fx_*`, BuildingRig `spots`), on its own clock. VFX briefs
+ * in test/v2base-base-fx.test.ts: a refinery stack's exhaust (SMOKE), a pump's steam jets (SMOKE, light and quick), a
+ * drill's crystal chips (GLINT, SPARK), a robot arm's arc weld (GLINT, SPARK) in bursts while the arm holds.
+ */
+export type SpotKind = 'SMOKE' | 'STEAM' | 'CHIPS' | 'WELD';
+const SPOT_NAMES: readonly [string, SpotKind][] = [['fx_smoke', 'SMOKE'], ['fx_steam', 'STEAM'], ['fx_chips', 'CHIPS'], ['fx_weld', 'WELD']];
+export const spotKind = (name: string): SpotKind | null =>
+  SPOT_NAMES.find(([head]) => name === head || name.startsWith(`${head}_`))?.[1] ?? null;
+/** How often a spot gives off (s), and the part of each cycle it works in (a pump's stroke, an arm holding still). */
+const SPOT_BEAT: Readonly<Record<SpotKind, { every: number; cycle: number; on: number }>> = {
+  SMOKE: { every: 0.55, cycle: 1, on: 1 },
+  STEAM: { every: 0.12, cycle: 1.8, on: 0.45 },
+  CHIPS: { every: 0.11, cycle: 1, on: 1 },
+  WELD: { every: 0.07, cycle: 2.2, on: 1.1 },
+};
+/** A hidden tab's frames come back as one long one: a spot then gives at most this much of its work. */
+const SPOT_CATCH_UP = 0.25;
+const roll = (seed: number, k: number): number => { const v = Math.sin(seed * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); };
+
+/** The motes a working spot of this kind at `at` gives off from `from` to `to` (s), `seed` (0–1) its own offset. */
+export function spotMotes(kind: SpotKind, at: At, from: number, to: number, seed: number): Mote[] {
+  const { every, cycle, on } = SPOT_BEAT[kind];
+  const start = Math.max(from, to - SPOT_CATCH_UP);
+  const shift = seed * cycle;
+  const out: Mote[] = [];
+  // Beat k falls at k·every − shift; a window owns the beats past its start, up to and with its end, the same sum both ways.
+  for (let k = Math.floor((start + shift) / every) + 1, last = Math.floor((to + shift) / every); k <= last; k++) {
+    if ((k * every) % cycle >= on) continue;
+    const r = roll(seed, k), r2 = roll(seed + 0.5, k), way = r * Math.PI * 2;
+    const [x, y, h] = at;
+    if (kind === 'SMOKE') {
+      out.push(mote('SMOKE', at, {
+        to: [x + Math.cos(way) * 0.35, y + Math.sin(way) * 0.35, h + 1.5 + r2 * 0.5], color: '#8d929b', glow: 0, heat: true,
+        life: 2.4, size: [0.4, 1.3 + r2 * 0.4], turn: way, fade: [0.15, 0.6],
+      }));
+    } else if (kind === 'STEAM') {
+      out.push(mote('SMOKE', at, {
+        to: [x + Math.cos(way) * 0.7, y + Math.sin(way) * 0.7, h + 0.35 + r2 * 0.3], color: '#e4ebf2', glow: 0,
+        life: 0.6, size: [0.15, 0.6], turn: way, fade: [0.05, 0.6],
+      }));
+    } else if (kind === 'CHIPS') {
+      if (k % 2 === 0) out.push(mote('GLINT', at, { color: '#a8f4ff', life: 0.1, size: [0.26, 0.16], turn: way, fade: [0, 0.4] }));
+      out.push(mote('SPARK', at, {
+        to: [x + Math.cos(way) * 0.55, y + Math.sin(way) * 0.55, h - 0.2], lob: 0.12, color: '#6fe3ff', glow: 0.6,
+        life: 0.32, size: [0.14, 0.08], turn: way, fade: [0, 0.5],
+      }));
+    } else {
+      out.push(mote('GLINT', at, { color: '#d4e8ff', life: 0.06, size: [0.32, 0.2], turn: way, fade: [0, 0.5] }));
+      for (const side of [0, 1]) {
+        const w = way + side * Math.PI;
+        out.push(mote('SPARK', at, {
+          to: [x + Math.cos(w) * (0.2 + r2 * 0.25), y + Math.sin(w) * (0.2 + r2 * 0.25), h - 0.55], lob: 0.12, color: '#ffc46b',
+          life: 0.3, size: [0.12, 0.06], turn: w, fade: [0, 0.5],
+        }));
+      }
+    }
+  }
+  return out;
+}
+
 /** A ship as its state is drawn on it: where it flies, how whole it is, whether an EMP has it. */
 export interface ShipState { idx: number; ship: ShipType; x: number; y: number; h: number; health: number; jammed: boolean }
 /** A mote held on a ship this frame, `age` seconds into its loop. */

@@ -67,6 +67,17 @@ describe('v2 base machines', () => {
     expect(of({ ...yard, researching: { ship: 'SWARM', toLevel: 2, endsAt: T0 + 9000 } }, 'lab')).toMatchObject({ state: 'WORKING', endsAt: T0 + 9000 });
   });
 
+  it('a repair yard works while it mends or rebuilds, a capsule lab while it makes, a module workshop while it levels a part (owner 2026-12-15)', () => {
+    const d = base();
+    const more: BaseDoc = { ...d, econ: { ...d.econ, buildings: [...d.econ.buildings, { id: 'ry', type: 'REPAIR_YARD', level: 1 }, { id: 'cl', type: 'CAPSULE_LAB', level: 1 }, { id: 'mw', type: 'MODULE_WORKSHOP', level: 1 }] } };
+    for (const id of ['ry', 'cl', 'mw']) expect(of(more, id)?.state, id).toBe('IDLE');
+    expect(of({ ...more, repair: { endsAt: T0 + 5000, ships: [] } }, 'ry')).toMatchObject({ state: 'WORKING', endsAt: T0 + 5000 });
+    expect(of({ ...more, rebuild: [{ ship: 'SWARM', paid: 5, seconds: 10, readyAt: T0 + 4000 }] }, 'ry')).toMatchObject({ state: 'WORKING', endsAt: T0 + 4000, totalMs: 10000 });
+    expect(of({ ...more, repair: { endsAt: T0 - 1, ships: [] } }, 'ry')?.state, 'a mend already done').toBe('IDLE');
+    expect(of({ ...more, capsuleQueue: [{ capsule: 'RAGE', paid: 10, seconds: 60, readyAt: T0 + 6000 }] }, 'cl')).toMatchObject({ state: 'WORKING', endsAt: T0 + 6000, totalMs: 60000 });
+    expect(of({ ...more, moduleQueue: { module: 'POWER_CORE', toLevel: 2, endsAt: T0 + 7000 } }, 'mw')).toMatchObject({ state: 'WORKING', endsAt: T0 + 7000 });
+  });
+
   it('leaves out what neither makes nor works (walls, traps, storages)', () => {
     const d = base();
     const more: BaseDoc = { ...d, econ: { ...d.econ, buildings: [...d.econ.buildings, { id: 'w', type: 'ENERGY_WALL', level: 1 }, { id: 's', type: 'ALLOY_STORAGE', level: 1 }] } };

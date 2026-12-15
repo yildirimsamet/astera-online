@@ -13,8 +13,9 @@ const STORES: Readonly<Record<string, StoredResource>> = { ALLOY_STORAGE: 'ALLOY
 export function spriteLive(doc: BaseDoc, machines: readonly Machine[], now: number): Map<string, SpriteLive> {
   const out = new Map<string, SpriteLive>();
   for (const m of machines) {
+    // Owner 2026-12-15: what is stopped or has nothing to do reads at a glance, its lights out.
     if (m.state === 'RUNNING' || m.state === 'WORKING') out.set(m.id, { mode: 'on' });
-    else if (m.state === 'BUILDING' || (m.state === 'FULL' && !Object.hasOwn(STORES, m.type))) out.set(m.id, { mode: 'off' });
+    else if (m.state !== 'FULL' || !Object.hasOwn(STORES, m.type)) out.set(m.id, { mode: 'off' });
   }
   const room = storageCapacity(doc.econ);
   const docks: string[] = [];
