@@ -169,7 +169,20 @@ Kütüphanede eksik olan: yüksek kaliteli **gemi enkazı / gövde parçası mes
 
 ## Owner listesi 2026-12-15 gece 3 (iki büyük iş)
 
-1. "Hasar alan surların can'ı gözükmüyor. Hatta gemiler surlara ateş ediyor mu o bile belli değil. Bir suru kırmaya çalışırken hepsi bir noktaya toplanmaya çalışıyor, hepsi iç içe girmeye çalışıyor ve hafif dışarıda kalan gemiler o an ne yapacağını bilmiyormuş gibi deli gibi titriyor (bir sağ bir sol hızlı hızlı titriyor). Gemilerin üs'e saldırı aklını ve üs saldırı mekanikleri baştan sona incelenmeli."
+1. [`6f214828`] "Hasar alan surların can'ı gözükmüyor. Hatta gemiler surlara ateş ediyor mu o bile belli değil. Bir suru kırmaya çalışırken hepsi bir noktaya toplanmaya çalışıyor, hepsi iç içe girmeye çalışıyor ve hafif dışarıda kalan gemiler o an ne yapacağını bilmiyormuş gibi deli gibi titriyor (bir sağ bir sol hızlı hızlı titriyor). Gemilerin üs'e saldırı aklını ve üs saldırı mekanikleri baştan sona incelenmeli."
 2. "Üs'de hiç animasyon hareket vs yok. Ölü gibi. Çalışan rafinerilerde bir duman vs yok, kristal rafinerilerin matkapları dönebilir ve kristal kazıyormuş gibi efektler eklenebilir. Gemi üretilirken veya tamirhane aktifken, robotik kollar hafif hareket edebilir, kolların ucundan inceden kaynak yapıyormuş gibi kıvılcımlar çıkabilir, yer toplarının hiçbirinde dönme animasyonu yok... hepsini ben tek tek söylemeyeyim, incele not al ve yap. Biraz akıl et ve üs görünümünü canlandır. Bir bakışta neler aktif çalışıyor neler durmuş neler çalışmıyor anlaşılmalı. Modellerde düzenleme gerekli ise bir claude agent çalıştır blender mcp ile yapsın."
 
 Sıra: gece 2 listesi 3 (parça yuvaları) bitince 5 (optimizasyon planı, owner'a rapor), sonra gece 3 / 1 (kuşatma aklı, savaş kalbi), sonra gece 3 / 2 (üs canlılığı).
+
+### Gece 3 / 1: kuşatma aklının incelemesi (2026-12-16, motor v4.0.3)
+
+Bulgular, ölçümle (`packages/rules/test/siege2d-steady.test.ts`, 16 tohumlu karşılaştırma):
+
+- **Titreme kök nedeni.** Yürüyen bir gemiyi, yerini almış bir müttefik her tick tam geri itiyordu. Gemi bir sonraki tick yine içeri yürüyordu. Kare sınırında yolu her tick yön değiştirdi. Ölçüm: KM 3 güney saldırısında 410 yön dönüşü (HEAD), şimdi 23.
+- **Sura yığılma.** Sura vuran her gemi kare merkezine gidiyordu; yer ayırma (place) yalnız binalar içindi. Şimdi gemi, vurduğu sur parçasının etrafında ya da ±2 komşu ayakta parçanın etrafında yer alıyor; gedik genişliyor. Boş yer yoksa biraz geride bekliyor, içeri dalmıyor.
+- **Onarım gemisi.** Menzilin tam kenarında git-gel yapıyordu. Şimdi menzilin %75'ine kadar yaklaşıp orada duruyor (histerezis).
+- **İtme kuralı.** Yerinde duran gemi yürüyeni geri itmiyor, yalnız yana; yürüyen gemi yürüyeni yarı güçle geri itiyor. Kalabalık yine açılıyor.
+- **Denge.** 16 tohum ortalamasında yıkım yüzdesi ve süre aynı kaldı: capsulesRaid %47,3 → %47,6, 138 → 132 s; diğerleri %100. Sur kırılması 10,9 → 7,9 s.
+- **Görünürlük (web).** Hasarlı sur parçasının üstünde bina gibi can barı var. Her vuruşta parçanın alanı titreşiyor, çerçevesinden kıymık sıçrıyor (küçük ELECTRIC + SPARK + toz, BREAK'ten küçük).
+- **Yol bulma (değişmedi).** `flow.ts` her bina için bir mesafe alanı kurar; bir sur karesinin bedeli canına bağlıdır (`wallCost = 10 + hp/25`). Gemi açık yolu, yol yoksa sur halkasının en ucuz (zayıf, hasarlı) yerini seçer; önündeki ilk sur parçası hedefi olur. Bu kurala dokunmadım: titremeyle ilgisi yoktu.
+
