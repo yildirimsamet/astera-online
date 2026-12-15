@@ -4,6 +4,7 @@ import { GRID } from '@astera/rules/base2d';
 import { SiegeFx, type FxHandle } from '../../v2base/SiegeFx.js';
 import { SHIP_H, motesOf, ruinMotes, tetherMotes, type Held, type Mote } from '../../v2base/siegeFx.js';
 import type { SiegeMoment } from '../../v2base/siegeView.js';
+import { LAB } from '../../v2base/labLook.js';
 
 const HALF = GRID.size / 2;
 const GAP = 3.4;
@@ -37,10 +38,10 @@ const flat = (art: Mote['art'], x: number, size: number, color: string): Mote =>
 });
 /** `?show=dust`: a wreck's dust where it hits the floor, one candidate a column. */
 const DUSTS: { label: string; at: (x: number) => Mote[] }[] = [
-  { label: 'DUST ring', at: (x) => [flat('DUST', x, 2.4, '#8f95a0')] },
-  { label: 'RING spikes', at: (x) => [flat('RING', x, 2.4, '#b8a898')] },
-  { label: 'puffs', at: (x) => puffs(x, 2.4, '#7d7468', false) },
-  { label: 'puffs+RING', at: (x) => [...puffs(x, 2.4, '#7d7468', false), { ...flat('RING', x, 1.8, '#ffb070'), life: 0.25 }] },
+  { label: 'DUST ring', at: (x) => [flat('DUST', x, 2.4, LAB.dust)] },
+  { label: 'RING spikes', at: (x) => [flat('RING', x, 2.4, LAB.spikes)] },
+  { label: 'puffs', at: (x) => puffs(x, 2.4, LAB.smoke, false) },
+  { label: 'puffs+RING', at: (x) => [...puffs(x, 2.4, LAB.smoke, false), { ...flat('RING', x, 1.8, LAB.ember), life: 0.25 }] },
 ];
 /** `?show=ruin`: a fallen building's fire with its embers swapped, one candidate a column. */
 const EMBERS: { label: string; art: Mote['art'] }[] = [{ label: 'FLAME', art: 'FLAME' }, { label: 'SPARK', art: 'SPARK' }, { label: 'TONGUE', art: 'TONGUE' }, { label: 'none', art: 'FLAME' }];
@@ -83,16 +84,16 @@ function Loop() {
  */
 export function FxLab() {
   return (
-    <div style={{ position: 'fixed', inset: 0, background: '#0b1220' }}>
+    <div style={{ position: 'fixed', inset: 0, background: 'var(--color-v2-deep)' }}>
       <Canvas orthographic dpr={[1, 2]} camera={{ position: [0, 30, 12], zoom: 46, near: 0.1, far: 200 }} onCreated={({ camera }) => { camera.lookAt(0, 0, 0); }}>
         <mesh rotation={[-Math.PI / 2, 0, 0]}>
           <planeGeometry args={[60, 60]} />
-          <meshBasicMaterial color="#1b2330" />
+          <meshBasicMaterial color={LAB.floor} />
         </mesh>
-        <gridHelper args={[60, 30, '#2c3747', '#242e3c']} position={[0, 0.01, 0]} />
+        <gridHelper args={[60, 30, LAB.grid, LAB.gridFine]} position={[0, 0.01, 0]} />
         <Suspense fallback={null}><Loop /></Suspense>
       </Canvas>
-      <div style={{ position: 'absolute', top: 8, left: 0, right: 0, display: 'flex', justifyContent: 'space-around', color: '#9fc4ff', font: '600 10px/1.2 monospace' }}>
+      <div style={{ position: 'absolute', top: 8, left: 0, right: 0, display: 'flex', justifyContent: 'space-around', color: 'var(--color-v2-ink-2)', font: '600 10px/1.2 monospace' }}>
         {SHOW.map((c) => <span key={c.label}>{c.label}</span>)}
       </div>
     </div>

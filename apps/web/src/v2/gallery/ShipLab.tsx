@@ -9,6 +9,7 @@ import { FLEET_V2_ASSET_MANIFEST } from '../../ui/fleet-v2-assets.js';
 import { bakeHull } from '../../v2base/hullModel.js';
 import { KIT_SHIPS } from '../../v2base/kitModels.js';
 import { HULL_METAL } from '../../v2base/shipLook.js';
+import { LAB } from '../../v2base/labLook.js';
 import { meshopt } from '../../v2base/useKitMesh.js';
 
 interface Entry { label: string; url: string; facing: Facing; pose?: CraftPose }
@@ -33,14 +34,14 @@ export function ShipLab() {
   const spin = params.get('spin') !== '0';
   const rows = Math.ceil(entries.length / COLS);
   return (
-    <div style={{ position: 'fixed', inset: 0, background: '#0b1220', overflow: 'auto' }}>
+    <div style={{ position: 'fixed', inset: 0, background: 'var(--color-v2-deep)', overflow: 'auto' }}>
       <div style={{ position: 'relative', width: '100%', aspectRatio: `${String(COLS)} / ${String(rows)}` }}>
         <Canvas orthographic dpr={[1, 2]} gl={{ antialias: true }} style={{ position: 'absolute', inset: 0 }}
           camera={{ position: [0, 10, 4], zoom: 1, near: 0.1, far: 100 }}>
           <Fit cols={COLS} rows={rows} />
           <ambientLight intensity={0.55} />
           <directionalLight position={[3, 6, 2]} intensity={2.6} />
-          <directionalLight position={[-3, 2, -2]} intensity={1.1} color="#7cc8ff" />
+          <directionalLight position={[-3, 2, -2]} intensity={1.1} color={LAB.key} />
           {entries.map((e, i) => (
             <Suspense key={e.label} fallback={null}>
               <Cell at={[((i % COLS) - (COLS - 1) / 2) * CELL, 0, (Math.floor(i / COLS) - (rows - 1) / 2) * CELL]} spin={spin}>
@@ -51,7 +52,7 @@ export function ShipLab() {
         </Canvas>
         <div style={{ position: 'absolute', inset: 0, display: 'grid', gridTemplateColumns: `repeat(${String(COLS)}, 1fr)`, pointerEvents: 'none' }}>
           {entries.map((e) => (
-            <div key={e.label} style={{ color: '#9fc4ff', font: '600 10px/1.2 monospace', padding: 4 }}>{e.label}</div>
+            <div key={e.label} style={{ color: 'var(--color-v2-ink-2)', font: '600 10px/1.2 monospace', padding: 4 }}>{e.label}</div>
           ))}
         </div>
       </div>
