@@ -3,7 +3,7 @@ import {
   BASE_SIDES, FIELD_GAP, FIELD_ROLE, MEYDAN, TAUNT_RADIUS, bodiesOf, createField, fieldToWorld, isFocusCommand, isOrderCommand,
   type BaseSide, type BattleState, type FieldEvent, type FieldShip, type SiegeZone,
 } from '@astera/rules/siege2d';
-import { ISO, fitZoom, tacticalPose, type Pose } from './cameraView.js';
+import { ISO, TURN_MS, fitZoom, tacticalPose, type Pose } from './cameraView.js';
 import { flightHeight } from './shipLook.js';
 import { FIELD, lineUpZoom } from './terrain.js';
 import { canFocus, roomOf, shipsAt, type LiveRaid } from './liveRaid.js';
@@ -176,10 +176,35 @@ export function fieldMoments(b: BattleState, events: readonly FieldEvent[]): Sie
 
 /**
  * When the camera moves by itself in a fight (owner 2026-12-09 R5: "kendi kendine hareket ediyor … Yapmasın"): never on
- * the field, where the camera is the player's; once, when the field is over and the winners fly into the base
- * (`entered`: that move has been made).
+ * the field or in the siege, where the camera is the player's; only while the winners fly on into the base, when it
+ * goes with them (owner 2026-12-15 A3: the field flows on into the base, no cut).
  */
-export const cameraCue = (b: BattleState, entered: boolean): 'SIEGE' | null => (b.phase !== 'FIELD' && !entered ? 'SIEGE' : null);
+export const cameraCue = (b: BattleState): 'FOLLOW' | null => (b.phase === 'ENTRY' ? 'FOLLOW' : null);
+
+/**
+ * The look while the fleet flies on into the base (owner 2026-12-15 A3): from the middle of the ships flying in, eased
+ * on to `target` (the look over the base) as they get there; null off the way in.
+ */
+export function entryLook(b: BattleState, target: { x: number; z: number; zoom?: number }): { x: number; z: number; zoom?: number } | null {
+  if (b.phase !== 'ENTRY') return null;
+  const at = shipsAt(b);
+  let x = 0, y = 0, n = 0;
+  for (const u of b.field.ships) {
+    const p = u.alive && u.team === 'ATTACK' ? at.get(u.idx) : undefined;
+    if (p) { x += p.x; y += p.y; n++; }
+  }
+  if (n === 0) return target;
+  const t = Math.min(1, Math.max(0, (b.tick - b.entryAt) / Math.max(1, b.siegeAt - b.entryAt)));
+  const k = t * t * (3 - 2 * t);
+  const mx = x / n - FIELD, mz = y / n - FIELD;
+  return { x: mx + (target.x - mx) * k, z: mz + (target.z - mz) * k, zoom: target.zoom };
+}
+
+/** How long the camera's turn to `raidPose` takes: on the way in, the whole way (no snap); else the usual turn. */
+export function turnSpan(live: LiveRaid | null): number {
+  const b = live?.battle;
+  return b?.phase === 'ENTRY' ? ((b.siegeAt - b.entryAt) / MEYDAN.tickRate) * 1000 : TURN_MS;
+}
 
 /** How far (tiles) the fight's middle moves before the camera goes after it: a step, not a wobble. */
 export const FOLLOW_STEP = 3;

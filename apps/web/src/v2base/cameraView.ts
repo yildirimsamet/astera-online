@@ -38,9 +38,9 @@ export function turnedToward(from: Pose, to: Pose, k: number): Pose {
 /** How long the camera takes to turn to a new pose. */
 export const TURN_MS = 700;
 
-/** Where a turn from one pose to another stands `ms` after it began: eased out of the old angle and into the new. */
-export function turning(from: Pose, to: Pose, ms: number): Pose {
-  const t = Math.min(1, Math.max(0, ms / TURN_MS));
+/** Where a turn from one pose to another stands `ms` after it began (taking `span` ms): eased out of the old angle and into the new. */
+export function turning(from: Pose, to: Pose, ms: number, span = TURN_MS): Pose {
+  const t = Math.min(1, Math.max(0, ms / span));
   return t >= 1 ? to : turnedToward(from, to, t * t * (3 - 2 * t));
 }
 
