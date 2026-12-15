@@ -12,7 +12,7 @@ import type { SiegeMoment } from './siegeView.js';
 export interface BattleSound { cue: BattleCue; gain: number; pan: number; rate: number }
 
 /** Loudest first: when a frame is crowded the big sounds stay and the small ones go. */
-const PRIORITY: readonly BattleCue[] = ['boomBig', 'boomShip', 'zap', 'blast', 'crunch', 'gunHeavy', 'beam', 'gunLight', 'hitMetal'];
+const PRIORITY: readonly BattleCue[] = ['boomBig', 'boomShip', 'zap', 'blast', 'crunch', 'gunHeavy', 'beam', 'gunLight', 'hitMetal', 'mend'];
 /** At most this many voices from one frame. */
 const MOST = 4;
 
@@ -44,7 +44,8 @@ function soundOf(m: SiegeMoment): { cue: BattleCue; gain: number; rate: number }
     case 'SHRED': return { cue: 'crunch', gain: 0.7, rate: 1.2 };
     case 'SHRAPNEL': return { cue: 'blast', gain: 0.9, rate: 1.15 };
     case 'FALL': return m.by === 'COMMAND_CENTER' ? { cue: 'boomBig', gain: 1, rate: 0.85 } : { cue: 'boomBig', gain: 0.8, rate: 1 };
-    case 'HEAL': case 'HURT': case 'LAND': case 'OUT': return null;
+    case 'HEAL': return { cue: 'mend', gain: 0.55, rate: 1 };
+    case 'HURT': case 'LAND': case 'OUT': return null;
   }
 }
 

@@ -15,7 +15,10 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const PREFIX = 'universalvehiclecombat--demoassets--audio--';
-/** cue, source file after the prefix, seconds kept at most. */
+/**
+ * cue, source file after the prefix (or a path from the kit's folder, with a `/`), seconds kept at most. A battle
+ * sound lasts 1.5 s at most (owner 2026-12-15); the rocket's burn is its flight, not a hit.
+ */
 export const CUES = [
   ['gunLight', 'weapons--blaster.wav', 0.45],
   ['gunHeavy', 'weapons--energyweapon-heavy.wav', 0.8],
@@ -24,11 +27,13 @@ export const CUES = [
   ['hitMetal', 'collisions--collision-metallic.wav', 0.5],
   ['crunch', 'collisions--collision-metallic2.wav', 0.9],
   ['blast', 'explosions--explosion-small.wav', 1.2],
-  ['boomShip', 'explosions--explosion-medium.wav', 1.8],
-  ['boomBig', 'explosions--explosion-large.wav', 2.6],
+  ['boomShip', 'explosions--explosion-medium.wav', 1.4],
+  ['boomBig', 'explosions--explosion-large.wav', 1.5],
   ['rocketBurn', 'burn.wav', 3.2],
   // A chunk of loot landing in the rocket (owner 2026-12-06); one every 90 ms at most, so it stays short.
   ['loot', 'pickup.wav', 0.4],
+  // A Repair ship's mend (review E2): a soft rising shimmer, picked over the kit's 3.5 s power-up hum.
+  ['mend', '../stylized-vfx-bundle/stylized-aoe-vfx--audio--wav--sergi--sfx-vefects-stylized-aoe-heal-burst-01.wav', 1.0],
 ];
 const FADE = 0.06;
 
@@ -53,7 +58,7 @@ function main() {
   const out = resolve(dirname(fileURLToPath(import.meta.url)), '../apps/web/public/assets/audio/battle');
   mkdirSync(out, { recursive: true });
   for (const [cue, file, keep] of CUES) {
-    const input = join(source, PREFIX + file);
+    const input = join(source, file.includes('/') ? file : PREFIX + file);
     const length = Number(run('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'default=nw=1:nk=1', input]).trim());
     const target = join(out, `${cue}.mp3`);
     run('ffmpeg', ['-y', '-v', 'error', '-i', input, '-af', filterFor(keep, length), '-ac', '1', '-ar', '44100', '-c:a', 'libmp3lame', '-q:a', '4', target]);

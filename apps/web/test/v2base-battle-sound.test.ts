@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { SHIP_TYPES } from '@astera/rules/base2d';
+import { existsSync } from 'node:fs';
 import { battleCues } from '../src/v2base/battleSound.js';
+import { BATTLE_CUES } from '../src/lib/sound.js';
+// @ts-expect-error the audio tool is plain ESM JavaScript, typed by its use here
+import { CUES } from '../../../tools/v2-battle-audio.mjs';
 import type { SiegeMoment } from '../src/v2base/siegeView.js';
 
 /**
@@ -67,8 +71,15 @@ describe('what each moment sounds like', () => {
     near(other?.rate, 1);
   });
 
-  it('healing, hurting, landing and leaving make no battle sound', () => {
-    for (const kind of ['HEAL', 'HURT', 'LAND', 'OUT'] as const) expect(only(moment({ kind })), kind).toEqual([]);
+  it('a mend hums softly (review E2); hurting, landing and leaving make no battle sound', () => {
+    expect(one(moment({ kind: 'HEAL', by: 'REPAIR' }))).toMatchObject({ cue: 'mend' });
+    expect(one(moment({ kind: 'HEAL', by: 'REPAIR' }))!.gain).toBeLessThan(1);
+    for (const kind of ['HURT', 'LAND', 'OUT'] as const) expect(only(moment({ kind })), kind).toEqual([]);
+  });
+
+  it('no battle sound lasts longer than 1.5 s (owner 2026-12-15); the rocket\'s burn is a flight, not a hit', () => {
+    for (const [cue, , keep] of CUES) if (cue !== 'rocketBurn') expect(keep, cue).toBeLessThanOrEqual(1.5);
+    for (const cue of BATTLE_CUES) expect(existsSync(`public/assets/audio/battle/${cue}.mp3`), cue).toBe(true);
   });
 });
 
@@ -122,6 +133,6 @@ describe('a frame of many moments', () => {
 
   it('is silent for nothing, or for only moments that make no sound', () => {
     expect(battleCues([])).toEqual([]);
-    expect(battleCues([moment({ kind: 'HEAL' }), moment({ by: 'REPAIR' })])).toEqual([]);
+    expect(battleCues([moment({ kind: 'HURT' }), moment({ kind: 'AIM' })])).toEqual([]);
   });
 });
