@@ -347,9 +347,9 @@ describe('v2 live raid: the battle', () => {
     commitPlan(s);
     battle(s, [{ buildingId: 'fh1', ships: sampleShips('SWARM', 1, 1) }]);
     until(s, (x) => x.battle!.phase !== 'FIELD');
-    expect(s.battle!.field.events.length, 'the field ended on a fight').toBeGreaterThan(0);
+    // The field's last ticks are its last shots landing (v4.0.2): what they did is waiting to be taken.
     expect(s.battle!.finished, 'the fleet goes on to the siege').toBe(false);
-    takeFieldEvents(s);
+    expect(takeFieldEvents(s).length, 'the field ended on a fight').toBeGreaterThan(0);
     for (let i = 0; i < 30; i++) advanceLive(s, 1000 / 30);
     expect(takeFieldEvents(s)).toEqual([]);
   });
