@@ -117,7 +117,7 @@ export function BattleMarks({ ref }: { ref: Ref<BattleMarksHandle> }) {
         if (!t) return;
         // Locks on in a fifth of a second (age runs 0–1 over 2.5 s).
         const lock = Math.min(1, (t.age * 2.5) / 0.2);
-        s.position.set(t.x - HALF, 1.4 + t.size * 0.45, t.y - HALF);
+        s.position.set(t.x - HALF, t.height, t.y - HALF);
         s.scale.setScalar(Math.max(1.6, t.size * 0.9) * (1.5 - 0.5 * lock));
         s.material.opacity = t.age > 0.84 ? Math.max(0, (1 - t.age) / 0.16) : 1;
         for (const p of t.from) {

@@ -1,16 +1,17 @@
 import { BASE_SIDES, MEYDAN, bodiesOf, bodyRadius, fieldToWorld, inDeployZone, worldToField, type BaseSide } from '@astera/rules/siege2d';
 import { flightHeight } from './shipLook.js';
-import { chooseSide, fleetIdxOf, orderAt, placeAt, shipsAt, tapShip, throwAt, type LiveRaid, type ThrowAnswer } from './liveRaid.js';
+import { canFocus, chooseKin, chooseSide, fleetIdxOf, focusAt, orderAt, placeAt, shipsAt, tapShip, throwAt, type LiveRaid, type ThrowAnswer } from './liveRaid.js';
 
 /**
  * A FINGER ON THE BATTLE (meydan plan 2026-12-06, owner 2026-12-07), in base tiles. Choosing the field, a tap on one
  * asks "attack from here?"; lining up, a tap or a held finger on the strip puts ships of the card there, a tap on a
  * placed ship chooses it (again: its type), and a placed ship is gripped to drag it, its chosen fellows with it. Fighting: a chosen
- * capsule goes where the finger lands, a tap on one of my ships chooses it, and once the fleet advances on the base
- * a tap on a building sends the chosen ships at it.
+ * capsule goes where the finger lands; on the field, while a focus order can be given, a tap on my ship chooses it and
+ * its kind beside it and a tap on a foe sends them there (owner 2026-12-15); once the fleet advances on the base a tap
+ * on one of my ships chooses it and a tap on a building sends the chosen ships at it.
  */
 export type TapAnswer =
-  | { did: 'SIDE' | 'PLACED' | 'CHOSEN' | 'ORDER' | 'CAPSULE' }
+  | { did: 'SIDE' | 'PLACED' | 'CHOSEN' | 'ORDER' | 'FOCUS' | 'CAPSULE' }
   | { did: 'NONE'; why: 'CHOOSE_FIRST' | Exclude<ThrowAnswer, { ok: true }>['code'] | null };
 
 /** A point of the ground in base tiles. */
@@ -74,6 +75,20 @@ export function streamAt(s: LiveRaid, x: number, y: number): boolean {
   return placeAt(s, Math.round(f.x * 10) / 10, Math.round(f.y * 10) / 10) !== null;
 }
 
+/** On the field, the ship (either side's) whose hull lies under the finger's sight, or none. */
+function shipUnder(s: LiveRaid, sight: Sight): number | null {
+  const b = s.battle!;
+  let best: number | null = null;
+  let near = Infinity;
+  for (const [idx, at] of shipsAt(b)) {
+    const ship = b.field.ships[idx]!.ship;
+    const hull = sight(flightHeight({ idx, ship }));
+    const gap = Math.hypot(at.x - hull.x, at.y - hull.y) - bodyRadius(ship) - FINGER;
+    if (gap <= 0 && gap < near) { best = idx; near = gap; }
+  }
+  return best;
+}
+
 export function tapBattle(s: LiveRaid, x: number, y: number, sight: Sight = () => ({ x, y })): TapAnswer {
   if (s.phase === 'SCOUT') {
     if (s.step === 'SIDE') {
@@ -96,8 +111,15 @@ export function tapBattle(s: LiveRaid, x: number, y: number, sight: Sight = () =
     s.selectedCapsule = null;
     return { did: 'CAPSULE' };
   }
-  // On the field the fleets fight alone: nothing to choose, nothing to point at.
-  if (b.phase === 'FIELD') return { did: 'NONE', why: null };
+  if (b.phase === 'FIELD') {
+    // A focus order (owner 2026-12-15): only while one can be given; otherwise the fleets fight on their own.
+    if (!canFocus(s)) return { did: 'NONE', why: null };
+    const hit = shipUnder(s, sight);
+    if (hit === null) return { did: 'NONE', why: null };
+    if (b.field.ships[hit]!.team === 'ATTACK') { chooseKin(s, hit); return { did: 'CHOSEN' }; }
+    if (s.chosen.length === 0) return { did: 'NONE', why: 'CHOOSE_FIRST' };
+    return focusAt(s, hit) ? { did: 'FOCUS' } : { did: 'NONE', why: null };
+  }
   // One of my ships under the finger.
   let mine: number | null = null;
   let near = Infinity;

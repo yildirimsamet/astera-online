@@ -1,11 +1,12 @@
 import { GRID } from '@astera/rules/base2d';
 import {
-  BASE_SIDES, FIELD_GAP, FIELD_ROLE, MEYDAN, TAUNT_RADIUS, bodiesOf, createField, fieldToWorld, isOrderCommand,
+  BASE_SIDES, FIELD_GAP, FIELD_ROLE, MEYDAN, TAUNT_RADIUS, bodiesOf, createField, fieldToWorld, isFocusCommand, isOrderCommand,
   type BaseSide, type BattleState, type FieldEvent, type FieldShip, type SiegeZone,
 } from '@astera/rules/siege2d';
 import { ISO, fitZoom, tacticalPose, type Pose } from './cameraView.js';
+import { flightHeight } from './shipLook.js';
 import { FIELD, lineUpZoom } from './terrain.js';
-import { roomOf, shipsAt, type LiveRaid } from './liveRaid.js';
+import { canFocus, roomOf, shipsAt, type LiveRaid } from './liveRaid.js';
 import { unitSprites, type SiegeMoment, type UnitSprite } from './siegeView.js';
 
 /**
@@ -367,9 +368,9 @@ function fleetShipAt(live: LiveRaid, k: number): { x: number; y: number } | null
 /** A thin ring on the ground under each chosen ship (owner 2026-12-07), as wide as the room the ship takes. */
 export interface ChosenRing { k: number; x: number; y: number; radius: number }
 export function chosenRings(live: LiveRaid): ChosenRing[] {
-  // The fleets fighting on the field take no orders: a ring there would promise one (owner 2026-12-15). The group stays
-  // chosen and its rings come back with the advance on the base, where a tap on a building sends it.
-  if (live.battle?.phase === 'FIELD') return [];
+  // While the field takes no order (one just given, or none left) a ring there would promise one (owner 2026-12-15). The
+  // group stays chosen and its rings come back when it can be sent again.
+  if (live.battle?.phase === 'FIELD' && !canFocus(live)) return [];
   return live.chosen.flatMap((k) => {
     const at = fleetShipAt(live, k);
     return at ? [{ k, ...at, radius: roomOf(live.fleet[k]!.ship) + 0.25 }] : [];
@@ -380,19 +381,37 @@ export function chosenRings(live: LiveRaid): ChosenRing[] {
 const MARK_TICKS = 75;
 const LINE_TICKS = 24;
 
-/** An order's mark on its building: where, how far through its time (0–1), and the ships' lines while they last. */
-export interface TargetMark { building: string; x: number; y: number; size: number; age: number; from: { x: number; y: number }[] }
+/**
+ * An order's mark on what it was sent at (a building, or on the field a foe ship, `ship:<idx>`): where, how high, how far
+ * through its time (0–1), and the ships' lines while they last.
+ */
+export interface TargetMark { building: string; x: number; y: number; height: number; size: number; age: number; from: { x: number; y: number }[] }
 export function targetMarks(live: LiveRaid): TargetMark[] {
   const b = live.battle;
   if (!b) return [];
   const out: TargetMark[] = [];
   for (const c of live.commands) {
+    if (isFocusCommand(c)) {
+      // A focus order (owner 2026-12-15): each living foe of the group named, marked where it flies.
+      const ticks = b.tick - c.tick;
+      if (b.phase !== 'FIELD' || ticks < 0 || ticks >= MARK_TICKS) continue;
+      const at = shipsAt(b);
+      const from = ticks < LINE_TICKS ? c.ships.flatMap((k) => { const p = fleetShipAt(live, k); return p ? [p] : []; }) : [];
+      for (const u of b.field.ships) {
+        const p = at.get(u.idx);
+        if (!u.alive || u.team !== 'DEFENSE' || !c.foes.includes(u.fleetIdx) || !p) continue;
+        const first = !out.some((m) => m.from.length > 0);
+        out.push({ building: `ship:${u.idx}`, ...p, height: flightHeight(u) + 0.5, size: roomOf(u.ship) * 2, age: ticks / MARK_TICKS, from: first ? from : [] });
+      }
+      continue;
+    }
     if (!isOrderCommand(c)) continue;
     const ticks = b.tick - c.tick;
     const u = b.siege.buildings.find((x) => x.id === c.building);
     if (ticks < 0 || ticks >= MARK_TICKS || !u?.alive) continue;
     const from = ticks < LINE_TICKS ? c.ships.flatMap((k) => { const p = fleetShipAt(live, k); return p ? [p] : []; }) : [];
-    out.push({ building: u.id, x: u.cx, y: u.cy, size: Math.max(u.w, u.h), age: ticks / MARK_TICKS, from });
+    const size = Math.max(u.w, u.h);
+    out.push({ building: u.id, x: u.cx, y: u.cy, height: 1.4 + size * 0.45, size, age: ticks / MARK_TICKS, from });
   }
   return out;
 }

@@ -194,12 +194,15 @@ describe('v2 live raid: the battle', () => {
    * Owner 2026-12-09 (M8, answered: "Meydan savaşında gri"): once the field fight starts the ship cards cannot be taken
    * (there is nothing on the field to send them at); from the siege on they choose again, to send ships at buildings.
    */
-  it('the ship cards are shut while the field is fought, open while lining up and from the siege on', () => {
+  it('the ship cards are shut on the field once it takes no focus order, open while lining up and from the siege on', () => {
     const s = scouted();
     expect(cardsLocked(s)).toBe(false);
     commitPlan(s);
     battle(s, []);
     expect(s.battle!.phase).toBe('FIELD');
+    // A focus order can be given on the field (owner 2026-12-15): the cards stay open until they are spent.
+    expect(cardsLocked(s)).toBe(false);
+    s.commands.push(...[0, 1, 2].map((tick) => ({ tick, ships: [0], foes: [0] })));
     expect(cardsLocked(s)).toBe(true);
     chooseType(s, 'SNIPER');
     expect(s.chosenType, 'a shut card is not taken').toBeNull();

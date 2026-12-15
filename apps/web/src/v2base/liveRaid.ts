@@ -4,10 +4,10 @@ import {
 } from '@astera/rules/base2d';
 import { newTally, tallyField, type FieldTally } from './fieldStory.js';
 import {
-  SCOUT_STEP_S, SIEGE, battleResult, createBattle, fieldToWorld, formationPlaces, freeSpot as ruleFreeSpot, focusShips, isCapsuleCommand, isFocusCommand, isPlanCommand,
+  SCOUT_STEP_S, SIEGE, battleResult, createBattle, fieldToWorld, formationPlaces, freeSpot as ruleFreeSpot, FIELD_FOCUS_GAP_S, FIELD_FOCUS_MAX, MEYDAN, focusShips, isCapsuleCommand, isFocusCommand, isPlanCommand,
   landPlaces, onBattleGround, orderShips, placeFits, placeRoom, queueBattleCapsules, stepBattle, surrenderBattle,
   type BaseSide, type BattleCommand, type BattleState, type CapsuleDrop, type FieldEvent, type FieldPlace, type FleetShip, type Formation,
-  type OrderCommand, type PlanCommand, type SiegeLayoutItem, type SiegeState,
+  type FieldShip, type FocusCommand, type OrderCommand, type PlanCommand, type SiegeLayoutItem, type SiegeState,
 } from '@astera/rules/siege2d';
 
 /**
@@ -298,11 +298,58 @@ export function chooseShips(s: LiveRaid, ks: readonly number[]): void {
   s.selectedCapsule = null;
 }
 
+/** Ships of one kind this close (tiles) on the field are one group to a tap (owner 2026-12-15). */
+export const FOCUS_KIN = 6;
+
+/** Focus orders this battle still holds (owner 2026-12-15: three on the field). */
+export const focusLeft = (s: LiveRaid): number => FIELD_FOCUS_MAX - s.commands.filter(isFocusCommand).length;
+
+/** Seconds until the field takes another focus order (0: now). */
+export function focusWait(s: LiveRaid): number {
+  const last = s.commands.filter(isFocusCommand).at(-1);
+  if (!s.battle || !last) return 0;
+  return Math.max(0, (last.tick + FIELD_FOCUS_GAP_S * MEYDAN.tickRate - s.battle.tick) / MEYDAN.tickRate);
+}
+
+/** The field takes a focus order now: fought, one left, the last one long enough ago. */
+export function canFocus(s: LiveRaid): boolean {
+  const b = s.battle;
+  return s.phase === 'LIVE' && b?.phase === 'FIELD' && !b.field.finished && focusLeft(s) > 0 && focusWait(s) === 0;
+}
+
+/** The living ships of the kind of field ship `idx`, on its side, within `FOCUS_KIN` of it. */
+function kinOf(b: BattleState, idx: number): FieldShip[] {
+  const u = b.field.ships[idx];
+  if (!u) return [];
+  return b.field.ships.filter((o) => o.alive && o.team === u.team && o.ship === u.ship && Math.hypot(o.x - u.x, o.y - u.y) <= FOCUS_KIN);
+}
+
+/** A tap on my field ship `idx`: it and its kind beside it are chosen. */
+export function chooseKin(s: LiveRaid, idx: number): void {
+  if (!s.battle) return;
+  s.chosen = [...new Set(kinOf(s.battle, idx).map((u) => u.fleetIdx))];
+  s.chosenType = null;
+  s.selectedCapsule = null;
+}
+
+/** The chosen ships go for foe `idx` and its kind beside it: refused when the field takes no order now. */
+export function focusAt(s: LiveRaid, idx: number): FocusCommand | null {
+  const b = s.battle;
+  if (!b || !canFocus(s) || b.field.ships[idx]?.team !== 'DEFENSE') return null;
+  const alive = aliveFleet(s);
+  const ships = s.chosen.filter((k) => alive.has(k));
+  if (ships.length === 0) return null;
+  const order: FocusCommand = { tick: b.tick, ships, foes: [...new Set(kinOf(b, idx).map((u) => u.fleetIdx))] };
+  s.commands.push(order);
+  focusShips(b, order);
+  return order;
+}
+
 /**
- * The ship cards are shut while the field is fought (owner 2026-12-09 M8): nothing there takes an order; from the siege
- * on a card chooses ships to send at a building again. The player sees when ships answer to them.
+ * The ship cards are shut while the field takes no order (owner 2026-12-09 M8; from 2026-12-15 open while a focus order
+ * can be given): from the siege on a card chooses ships to send at a building again.
  */
-export const cardsLocked = (s: LiveRaid): boolean => s.battle?.phase === 'FIELD';
+export const cardsLocked = (s: LiveRaid): boolean => s.battle?.phase === 'FIELD' && !canFocus(s);
 
 export function chooseType(s: LiveRaid, ship: ShipType): void {
   if (cardsLocked(s)) return;

@@ -100,20 +100,21 @@ describe('v2 battle touch', () => {
     expect(tapBattle(s, cc.x + 0.5, cc.y + 0.5)).toEqual({ did: 'ORDER' });
     expect(s.commands.at(-1)).toMatchObject({ ships: [0], building: 'cc' });
   });
-  it('while the fleets fight on the field no order can be given: no ring is drawn and a ship cannot be chosen (owner 2026-12-15)', () => {
+  it('on the field a chosen group keeps its rings only while a focus order can be given (owner 2026-12-15)', () => {
     const s = lining();
     const spot = fieldToWorld('S', 20, FRONT + 4);
     tapBattle(s, spot.x, spot.y);
     expect(tapBattle(s, spot.x, spot.y)).toEqual({ did: 'CHOSEN' });
-    expect(chosenRings(s)).toHaveLength(1);
     commitPlan(s);
     beginBattle(s, { seed: 2, layout, garrisons: [{ buildingId: 'fh1', ships: sampleShips('SNIPER', 1, 2) }], formation: 'STANDARD' });
     advanceLive(s, 1000);
     expect(s.battle!.phase).toBe('FIELD');
+    expect(chosenRings(s)).toHaveLength(1);
+    // The orders spent, the field takes no finger and shows no ring; the group stays chosen for the advance on the base.
+    s.commands.push(...[0, 1, 2].map((i) => ({ tick: i, ships: [0], foes: [0] })));
     expect(chosenRings(s)).toEqual([]);
     const at = shipsAt(s.battle!).get(0)!;
     expect(tapBattle(s, at.x, at.y)).toEqual({ did: 'NONE', why: null });
-    // From the advance on the base, orders are back, and so is the ring of the group still chosen.
     for (let i = 0; i < 6000 && s.battle!.phase === 'FIELD'; i++) advanceLive(s, 1000 / 30);
     expect(chosenRings(s).length).toBeGreaterThan(0);
   });

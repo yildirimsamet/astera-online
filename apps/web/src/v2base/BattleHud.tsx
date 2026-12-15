@@ -2,7 +2,8 @@ import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { CapsuleType, ShipType, StoredResource } from '@astera/rules/base2d';
 import type { TFunction } from 'i18next';
-import { scoutTray, type LiveRaid } from './liveRaid.js';
+import { FIELD_FOCUS_MAX } from '@astera/rules/siege2d';
+import { canFocus, focusLeft, focusWait, scoutTray, type LiveRaid } from './liveRaid.js';
 import { BattleScore, DeployBand, Dialog, FloatWord, ForceBalance, GameButton, HaulList, PickLine, TroopCard } from '../game-ui/index.js';
 import { full } from '../lib/format.js';
 import { RESOURCE_ART } from '../ui/assets.js';
@@ -74,6 +75,20 @@ export function scoutHud(s: LiveRaid, t: TFunction, on: { yes: () => void; no: (
       : t(tray.some((c) => c.left > 0) ? 'base2.battle.pickCard' : 'base2.battle.allPlaced'),
     plan: { action: t('base2.live.attack'), onAction: on.attack }, ask: null, tray,
   };
+}
+
+/**
+ * On the field, the line over the cards says what a finger does there (owner 2026-12-15 focus orders): the orders left,
+ * the chosen waiting for a foe, the wait until the next, or that the fleet fights on its own. Off the field: none.
+ */
+export function fieldPick(s: LiveRaid, t: TFunction): string | null {
+  if (s.battle?.phase !== 'FIELD') return null;
+  const left = focusLeft(s);
+  if (left <= 0) return t('base2.battle.focusSpent');
+  if (!canFocus(s)) return t('base2.battle.focusWait', { seconds: Math.ceil(focusWait(s)) });
+  const first = s.chosen[0];
+  return first === undefined ? t('base2.battle.focusReady', { left, max: FIELD_FOCUS_MAX })
+    : t('base2.battle.focusChosen', { name: t(`base2.ships.${s.fleet[first]!.ship}`), count: s.chosen.length, left, max: FIELD_FOCUS_MAX });
 }
 
 const RESOURCES = [

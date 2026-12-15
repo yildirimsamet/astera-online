@@ -5,7 +5,7 @@ import { ArrivalCurtain } from './sceneReady.js';
 import { playSound } from '../lib/sound.js';
 import { countdown } from '../lib/time.js';
 import { BaseScene } from './BaseScene.js';
-import { BattleHud, scoutHud } from './BattleHud.js';
+import { BattleHud, fieldPick, scoutHud } from './BattleHud.js';
 import { LOOK_DEEP, battleForce, cameraCue, fieldFrame, raidPose, askFocus, scoreShown } from './battleView.js';
 import type { SceneItem } from './baseView.js';
 import type { Focus } from './CameraRig.js';
@@ -105,7 +105,7 @@ export function PracticeRaidScreen({ session = practiceSession, start = practice
         <BattleHud tray={tray} selected={live.chosenType} onSelect={(ship) => { chooseType(live, ship); redraw(); }} locked={cardsLocked(live)}
           capsules={battle ? capsuleTrayOf(live) : []} selectedCapsule={live.selectedCapsule} onSelectCapsule={(capsule) => { selectCapsule(live, capsule); redraw(); }}
           word={word ?? stage}
-          pickText={scout ? scout.pickText : null}
+          pickText={scout ? scout.pickText : fieldPick(live, t)}
           clock={score ? { label: t('base2.live.ends'), value: countdown(score.secondsLeft * 1000) } : null}
           score={score} force={force} haul={null} hint={null}
           plan={scout?.plan ?? null} ask={scout?.ask ?? null}

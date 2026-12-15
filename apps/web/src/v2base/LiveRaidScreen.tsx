@@ -15,7 +15,7 @@ import { playSound } from '../lib/sound.js';
 import { countdown } from '../lib/time.js';
 import { LoadingScreen } from '../shell/LoadingScreen.js';
 import { BaseScene } from './BaseScene.js';
-import { BattleHud, scoutHud } from './BattleHud.js';
+import { BattleHud, fieldPick, scoutHud } from './BattleHud.js';
 import { LOOK_DEEP, battleForce, cameraCue, fieldFrame, raidPose, askFocus, scoreShown } from './battleView.js';
 import type { SceneItem } from './baseView.js';
 import type { Focus } from './CameraRig.js';
@@ -314,7 +314,7 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
   }) : null;
   const pickText = !s ? null
     : scout ? scout.pickText
-      : chosenName ? t('base2.battle.chosen', { name: chosenName, count: s.chosen.length }) : null;
+      : fieldPick(s, t) ?? (chosenName ? t('base2.battle.chosen', { name: chosenName, count: s.chosen.length }) : null);
 
   return (
     <div className="v2-base">

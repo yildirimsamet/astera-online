@@ -9,8 +9,8 @@ import {
  * fight the field on their own"). While the fleets fight on the field the attacker may, a few times, point a group of
  * their ships at a group of the home fleet; the rest of the time the fleet's mind fights it.
  */
-const FLEET: FleetShip[] = [...sampleShips('HUNTER', 4, 3), ...sampleShips('SNIPER', 3, 3), ...sampleShips('BULWARK', 2, 3)];
-const HELD = [{ buildingId: 'fh1', ships: [...sampleShips('REPAIR', 2, 3), ...sampleShips('BULWARK', 3, 3), ...sampleShips('SNIPER', 2, 3)] }];
+const FLEET: FleetShip[] = [...sampleShips('HUNTER', 3, 4), ...sampleShips('SNIPER', 3, 3), ...sampleShips('BULWARK', 3, 2)];
+const HELD = [{ buildingId: 'fh1', ships: [...sampleShips('REPAIR', 3, 2), ...sampleShips('BULWARK', 3, 3), ...sampleShips('SNIPER', 3, 2)] }];
 const plan = { tick: 0 as const, side: 'S' as const, places: formationPlaces(FLEET, 'STANDARD', 'ATTACK') };
 const battle = (): BattleState => createBattle({ layout: sampleKm5Base(), seed: 4, fleet: FLEET, plan, held: HELD, formation: 'STANDARD' });
 const HUNTERS = [0, 1, 2, 3];
