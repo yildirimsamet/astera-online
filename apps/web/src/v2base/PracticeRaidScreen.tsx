@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MEYDAN, battleResult, fieldToWorld, fleetAfterBattle, type BaseSide } from '@astera/rules/siege2d';
 import { ArrivalCurtain } from './sceneReady.js';
@@ -6,7 +6,7 @@ import { playSound } from '../lib/sound.js';
 import { countdown } from '../lib/time.js';
 import { BaseScene } from './BaseScene.js';
 import { BattleHud, fieldPick, scoutHud } from './BattleHud.js';
-import { LOOK_DEEP, battleForce, cameraCue, entryLook, fieldFrame, raidPose, askFocus, scoreShown, turnSpan } from './battleView.js';
+import { LOOK_DEEP, battleForce, cameraCue, fieldFrame, raidPose, askFocus, scoreShown } from './battleView.js';
 import type { SceneItem } from './baseView.js';
 import type { Focus } from './CameraRig.js';
 import { cancelSide, capsuleTrayOf, cardsLocked, chooseType, confirmSide, endBattle, fleetTray, selectCapsule, type LiveRaid } from './liveRaid.js';
@@ -58,12 +58,16 @@ export function PracticeRaidScreen({ session = practiceSession, start = practice
   }, [siegeMotion, siege]);
   const fieldState = siege ? fieldKey(siege) : '';
   const items = useMemo(() => fieldItems(live.layout, siege), [live, siege, fieldState]);
+  const inSiege = useRef(false);
   const [stage, setStage] = useState<{ id: number; text: string } | null>(null);
   const onFrame = useCallback((moments: readonly SiegeMoment[]) => {
     if (battle?.finished) { if (!over) { setOver(true); playSound('rankup'); } return; }
-    // The camera is the player's on the field and in the siege (owner 2026-12-09 R5); the fleet that won the field flies
-    // on into the base and the camera goes with it, no cut and no word (owner 2026-12-15 A3).
-    if (battle && cameraCue(battle) === 'FOLLOW' && battle.tick % 4 === 0) setFocus(entryLook(battle, fieldFocus(live, LOOK_DEEP.advance)));
+    // The camera is the player's on the field (owner 2026-12-09 R5); the fleet that won it flies in: the camera goes
+    // to the base once, with no word over the screen (owner 2026-12-15), then it is the player's again.
+    if (battle && cameraCue(battle, inSiege.current) === 'SIEGE') {
+      inSiege.current = true;
+      setFocus(fieldFocus(live, LOOK_DEEP.advance));
+    }
     if (moments.some((m) => m.kind === 'FALL') || (battle?.tick ?? 0) % 8 === 0) setFrame((n) => n + 1);
   }, [battle, over, t]);
   const redraw = () => { setFrame((n) => n + 1); };
@@ -89,7 +93,7 @@ export function PracticeRaidScreen({ session = practiceSession, start = practice
   const tray = scout ? scout.tray : battle ? fleetTray(live).map((f) => ({ ship: f.ship, left: f.alive, level: f.level })) : [];
   return (
     <div className="v2-base">
-      <BaseScene items={items} motion={move} hands={hands} focus={focus} pose={raidPose(live)} turnMs={turnSpan(live)} reach={FIELD_REACH}>
+      <BaseScene items={items} motion={move} hands={hands} focus={focus} pose={raidPose(live)} reach={FIELD_REACH}>
         {!ended && (
           <Suspense fallback={null}>
             <SiegeLayer motion={siegeMotion} live={live} onFrame={onFrame} clan={clan} />

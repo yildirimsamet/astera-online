@@ -3,7 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { findSceneTap } from '../lib/sceneTap.js';
-import { BASE_GRADE, FOV_Y, ISO, PAINTED_SEEN, TURN_MS, backOf, eyeAxes, eyeOf, gradeStep, groundAt, paintedSeen, panned, pinched, steady, turnable, turnedAway, turning, twisted, type Pose, type View } from './cameraView.js';
+import { BASE_GRADE, FOV_Y, ISO, PAINTED_SEEN, backOf, eyeAxes, eyeOf, gradeStep, groundAt, paintedSeen, panned, pinched, steady, turnable, turnedAway, turning, twisted, type Pose, type View } from './cameraView.js';
 import { Gestures, type Gesture } from './gestures.js';
 import { CAMERA_FAR, FIELD, glide, nameScale, tagScale, viewClamp, zoomRange } from './terrain.js';
 
@@ -56,13 +56,11 @@ export interface Hands {
  * a roof), two pinch about their middle, a flung base glides on; what it shows never leaves the land. One reader
  * owns every pointer (`Gestures`), so a second finger can never make the view leap.
  */
-export const CameraRig = memo(function CameraRig({ focus = null, pose = ISO, turnMs = TURN_MS, hands, awake = true, reach = FIELD, turned, home = 0 }: {
+export const CameraRig = memo(function CameraRig({ focus = null, pose = ISO, hands, awake = true, reach = FIELD, turned, home = 0 }: {
   /** Glide there once (a new object, a new glide); a finger on the base ends it. */
   focus?: Focus | null;
   /** The angle to look from: the base's isometric one, or a field's tactical one in a battle; the camera turns to it (fingers never stop a turn). */
   pose?: Pose;
-  /** How long a turn to a new `pose` takes (ms). */
-  turnMs?: number;
   hands: { current: Hands };
   /** On screen. Coming there, the camera comes down from its furthest view. */
   awake?: boolean;
@@ -80,8 +78,6 @@ export const CameraRig = memo(function CameraRig({ focus = null, pose = ISO, tur
   const view = useRef<View>({ x: 0, z: 0, zoom: opening, pose: ISO });
   const toPose = useRef(pose);
   toPose.current = pose;
-  const span = useRef(turnMs);
-  span.current = turnMs;
   /**
    * How far the player has turned the base round from `pose` (owner 2026-12-08); it stays where let go and its angle
    * never changes (owner 2026-12-09 night). A field's square look drops it.
@@ -296,7 +292,7 @@ export const CameraRig = memo(function CameraRig({ focus = null, pose = ISO, tur
     const to = steady({ ...view.current, pose: want.current }, get().size).pose;
     if (!samePose(view.current.pose, to)) {
       if (!turn_.current || !samePose(turn_.current.to, to)) turn_.current = { from: view.current.pose, to, at: performance.now() };
-      show({ ...view.current, pose: turning(turn_.current.from, to, performance.now() - turn_.current.at, span.current) });
+      show({ ...view.current, pose: turning(turn_.current.from, to, performance.now() - turn_.current.at) });
     } else turn_.current = null;
     if (!goal.current) return;
     const g = goal.current;

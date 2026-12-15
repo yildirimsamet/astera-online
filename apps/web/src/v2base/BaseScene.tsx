@@ -66,8 +66,6 @@ interface Props {
   awake?: boolean;
   /** The camera's angle (`raidPose`: square on to a field in a battle); isometric when not given. */
   pose?: Pose | undefined;
-  /** How long the camera's turn to a new `pose` takes (ms; `CameraRig`). */
-  turnMs?: number | undefined;
   /** How far out the camera may go (`FIELD_REACH` in a battle: over the battlefields). */
   reach?: number;
   /** Told, when a turn is let go, whether the base is turned away from its first facing. */
@@ -81,7 +79,7 @@ interface Props {
 const NO_HANDS: Hands = {};
 const NOTHING: readonly SceneItem[] = [];
 
-export function BaseScene({ items, selected = null, alsoSelected = [], wallArrows = [], panning = false, flagged = [], ghost = null, busy, live, motion, hands = NO_HANDS, movable = false, grid, focus = null, pose, turnMs, awake = true, reach, turned, home, children }: Props) {
+export function BaseScene({ items, selected = null, alsoSelected = [], wallArrows = [], panning = false, flagged = [], ghost = null, busy, live, motion, hands = NO_HANDS, movable = false, grid, focus = null, pose, awake = true, reach, turned, home, children }: Props) {
   const quality = useRenderQuality();
   const preset = QUALITY_PRESETS[quality];
   const dprCap = useScaledDprCap(preset.dprCap);
@@ -114,7 +112,7 @@ export function BaseScene({ items, selected = null, alsoSelected = [], wallArrow
   ], [held]);
   return (
     <Canvas frameloop={awake ? 'always' : 'never'} shadows="percentage" dpr={[1, dprCap]} gl={{ antialias: true, alpha: false }} style={{ touchAction: 'none' }}>
-      <CameraRig focus={focus} hands={hand} awake={awake} {...(reach === undefined ? {} : { reach })} {...(pose === undefined ? {} : { pose })} {...(turnMs === undefined ? {} : { turnMs })} {...(turned === undefined ? {} : { turned })} {...(home === undefined ? {} : { home })} />
+      <CameraRig focus={focus} hands={hand} awake={awake} {...(reach === undefined ? {} : { reach })} {...(pose === undefined ? {} : { pose })} {...(turned === undefined ? {} : { turned })} {...(home === undefined ? {} : { home })} />
       {!awake && <Warm />}
       {/* An airless moon: a hard sun from the upper left, the dust's own light coming back up. */}
       <hemisphereLight args={['#d3def5', '#9aa0ab', 1.35]} />

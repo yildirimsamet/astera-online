@@ -16,7 +16,7 @@ import { countdown } from '../lib/time.js';
 import { LoadingScreen } from '../shell/LoadingScreen.js';
 import { BaseScene } from './BaseScene.js';
 import { BattleHud, fieldPick, scoutHud } from './BattleHud.js';
-import { LOOK_DEEP, battleForce, cameraCue, entryLook, fieldFrame, raidPose, askFocus, scoreShown, turnSpan } from './battleView.js';
+import { LOOK_DEEP, battleForce, cameraCue, fieldFrame, raidPose, askFocus, scoreShown } from './battleView.js';
 import type { SceneItem } from './baseView.js';
 import type { Focus } from './CameraRig.js';
 import { roomOf } from './hudModel.js';
@@ -86,6 +86,7 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
   const [clock, setClock] = useState(() => Date.now());
   const [focus, setFocus] = useState<Focus | null>(null);
   const [stage, setStage] = useState<{ id: number; text: string } | null>(null);
+  const inSiege = useRef(false);
   /** How long a scout come back to (A) had already run: its clock goes on from there, it does not start again. */
   const scoutedFor = useRef(0);
   const seen = useCallback(() => { seenAt.current = Date.now() - scoutedFor.current; setClock(Date.now()); }, []);
@@ -216,9 +217,12 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
   const onFrame = useCallback((moments: readonly SiegeMoment[]) => {
     const s = live.current;
     if (s?.battle?.finished) { void finish(); return; }
-    // The camera is the player's on the field and in the siege (owner 2026-12-09 R5); the fleet that won the field flies
-    // on into the base and the camera goes with it, no cut and no word (owner 2026-12-15 A3).
-    if (s?.battle && cameraCue(s.battle) === 'FOLLOW' && s.battle.tick % 4 === 0) setFocus(entryLook(s.battle, overField(s.battle.side, LOOK_DEEP.advance)));
+    // The camera is the player's on the field (owner 2026-12-09 R5); the fleet that won it flies in: the camera goes
+    // to the base once, with no word over the screen (owner 2026-12-15), then it is the player's again.
+    if (s?.battle && cameraCue(s.battle, inSiege.current) === 'SIEGE') {
+      inSiege.current = true;
+      setFocus(overField(s.battle.side, LOOK_DEEP.advance));
+    }
     const now = performance.now();
     if (moments.some((m) => m.kind === 'FALL' || m.kind === 'LOSS') || now - lastDraw.current > 250) {
       lastDraw.current = now;
@@ -313,7 +317,7 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
 
   return (
     <div className="v2-base">
-      <BaseScene items={items} motion={move} hands={hands} focus={focus} pose={raidPose(live.current)} turnMs={turnSpan(live.current)} reach={FIELD_REACH}>
+      <BaseScene items={items} motion={move} hands={hands} focus={focus} pose={raidPose(live.current)} reach={FIELD_REACH}>
         {s && (open || ((phase === 'SETTLING' || phase === 'RESULT') && !lifted)) && (
           <Suspense fallback={null}>
             <SiegeLayer motion={siegeMotion} live={s} onFrame={onFrame} clan={membership ? { tag: membership.tag } : null} />

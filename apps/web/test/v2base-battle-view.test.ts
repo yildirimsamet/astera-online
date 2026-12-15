@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { MEYDAN, TAUNT_RADIUS, fieldToWorld, queueBattleCapsules, sampleKm5Base, sampleShips, type FleetShip } from '@astera/rules/siege2d';
 import { readFileSync } from 'node:fs';
-import { ISO, TURN_MS, screenOf, tacticalPose, turning } from '../src/v2base/cameraView.js';
-import { FOLLOW_STEP, MARK, askFocus, cameraCue, entryLook, turnSpan, lineUpYaw, scoreShown, battleForce, fieldFollow, fieldFrame, raidPose, battleSprites, chosenRings, fieldMarks, fieldMoments, fieldYaw, battleZones, fieldFrames, homeMiddle, neutralHatch, targetMarks, tauntRings } from '../src/v2base/battleView.js';
+import { ISO, screenOf, tacticalPose } from '../src/v2base/cameraView.js';
+import { FOLLOW_STEP, MARK, askFocus, cameraCue, lineUpYaw, scoreShown, battleForce, fieldFollow, fieldFrame, raidPose, battleSprites, chosenRings, fieldMarks, fieldMoments, fieldYaw, battleZones, fieldFrames, homeMiddle, neutralHatch, targetMarks, tauntRings } from '../src/v2base/battleView.js';
 import { advanceLive, beginBattle, cancelSide, chooseSide, chooseType, commitPlan, confirmSide, orderAt, placeAt, scoutSession, shipsAt, takeFieldEvents, tapShip, type LiveRaid } from '../src/v2base/liveRaid.js';
 import { FIELD, FIELD_REACH, lineUpZoom, zoomRange } from '../src/v2base/terrain.js';
 
@@ -249,77 +249,18 @@ describe('v2 battle view: a shot in three beats (owner 2026-12-07)', () => {
  * itself once, when the winners fly into the base (the scene itself changes there).
  */
 describe('v2 battle view: the camera is the player\'s through the fight (owner 2026-12-09 R5)', () => {
-  it('asks for no move while the field or the siege is fought; it goes with the fleet only on its way in', () => {
+  it('asks for no move while the field is fought; once, as the winners fly into the base, it goes there; then it is free', () => {
+    // Owner 2026-12-15: following the fleet all the way in was slow and held the camera; the old single move was enough.
     const s = live();
-    const phases = new Set<string>();
+    let entered = false;
+    const cues: string[] = [];
     for (let i = 0; i < 400 && !s.battle!.finished; i++) {
-      const cue = cameraCue(s.battle!);
-      expect(cue).toBe(s.battle!.phase === 'ENTRY' ? 'FOLLOW' : null);
-      phases.add(s.battle!.phase);
+      const cue = cameraCue(s.battle!, entered);
+      if (s.battle!.phase === 'FIELD') expect(cue).toBeNull();
+      if (cue) { cues.push(cue); entered = true; }
       advanceLive(s, 250);
     }
-    expect(phases.has('ENTRY')).toBe(true);
-  });
-});
-
-/**
- * Owner 2026-12-15 (review A3): "Meydan -> Üs savaşına geçişi ikinci bir aşama olarak değil savaş'ın devamı olarak
- * hissettirmek istiyorum." The winners fly on into the base and the camera goes with them: no word over the screen, no
- * cut; the look starts on the fleet and ends on the base, and the tilt from straight down to the base's angle takes the
- * whole way in.
- */
-describe('v2 battle view: the field flows on into the base (owner 2026-12-15 A3)', () => {
-  const entering = () => {
-    const s = live();
-    for (let i = 0; i < 4000 && s.battle!.phase === 'FIELD'; i++) advanceLive(s, 1000 / 30);
-    expect(s.battle!.phase).toBe('ENTRY');
-    return s;
-  };
-  const target = { x: 1, z: 2, zoom: 30 };
-  const fleetMiddle = (s: LiveRaid) => {
-    const at = [...shipsAt(s.battle!)].filter(([idx]) => s.battle!.field.ships[idx]!.team === 'ATTACK' && s.battle!.field.ships[idx]!.alive).map(([, p]) => p);
-    return { x: at.reduce((n, p) => n + p.x, 0) / at.length - FIELD, z: at.reduce((n, p) => n + p.y, 0) / at.length - FIELD };
-  };
-
-  it('the look starts on the fleet and ends on the base, nearer the base every step', () => {
-    const s = entering();
-    const b = s.battle!;
-    const first = entryLook(b, target)!;
-    const mid = fleetMiddle(s);
-    expect(Math.hypot(first.x - mid.x, first.z - mid.z)).toBeLessThan(1);
-    let was = Infinity;
-    while (b.phase === 'ENTRY') {
-      const look = entryLook(b, target)!;
-      const gap = Math.hypot(look.x - target.x, look.z - target.z);
-      expect(gap).toBeLessThanOrEqual(was + 0.5);
-      was = gap;
-      expect(look.zoom).toBe(target.zoom);
-      advanceLive(s, 1000 / 30);
-    }
-    expect(was).toBeLessThan(1.5);
-    expect(entryLook(b, target)).toBeNull();
-  });
-
-  it('the tilt to the base takes the whole way in, not a snap', () => {
-    const s = entering();
-    const b = s.battle!;
-    expect(raidPose(s)).toEqual(ISO);
-    expect(turnSpan(s)).toBeCloseTo(((b.siegeAt - b.entryAt) / 30) * 1000, 0);
-    expect(turnSpan(s)).toBeGreaterThan(TURN_MS);
-    for (let i = 0; i < 4000 && b.phase === 'ENTRY'; i++) advanceLive(s, 1000 / 30);
-    expect(turnSpan(s)).toBe(TURN_MS);
-  });
-
-  it('a turn can be given its own length', () => {
-    const west = { yaw: -Math.PI / 4, pitch: ISO.pitch };
-    expect(turning(ISO, west, TURN_MS, TURN_MS * 4)).not.toEqual(west);
-    expect(turning(ISO, west, TURN_MS * 4, TURN_MS * 4)).toBe(west);
-  });
-
-  it('no word is thrown over the screen when the fleet goes on into the base', () => {
-    for (const f of ['src/v2base/LiveRaidScreen.tsx', 'src/v2base/PracticeRaidScreen.tsx']) {
-      expect(readFileSync(f, 'utf8')).not.toContain("'base2.battle.siege'");
-    }
+    expect(cues).toEqual(['SIEGE']);
   });
 });
 
