@@ -6,6 +6,7 @@ import { V2_ART } from '../ui/assets.js';
 import { useOwnPress } from '../ui/kit/useOwnPress.js';
 import { Glyph, LevelStars } from './icons.js';
 import type { CssVars } from './style.js';
+import { PartSlots, type PartSlotView } from './PartSlots.js';
 import { useHaulCount } from './haulCount.js';
 
 /**
@@ -18,7 +19,7 @@ import { useHaulCount } from './haulCount.js';
  * count top right, the level bottom left in stars, a stripe under it in its colour. No name: the pick line says it. The chosen
  * one rises and wears corner brackets; a spent one greys out but can still be pressed to say so.
  */
-export function TroopCard({ name, art, left, level, levelLabel, accent, selected, pick = null, locked = false, onSelect }: {
+export function TroopCard({ name, art, left, level, levelLabel, accent, selected, pick = null, locked = false, onSelect, parts = [] }: {
   name: string;
   art: string;
   left: number;
@@ -32,11 +33,13 @@ export function TroopCard({ name, art, left, level, levelLabel, accent, selected
   /** Shut for now: greyed and not pressed (owner 2026-12-09 M8: the ship cards while the field is fought). */
   locked?: boolean;
   onSelect: () => void;
+  /** The parts the type wears (owner 2026-12-15), each opening on its own press, even while the card is shut. */
+  parts?: readonly PartSlotView[];
 }) {
   const own = useOwnPress(() => { playSound('tap'); haptic('tap'); onSelect(); });
   const spoken = levelLabel ? `${name}, ${levelLabel}, ×${String(left)}` : `${name}, ×${String(left)}`;
   const style: CssVars = accent ? { '--stripe': accent } : {};
-  return (
+  const card = (
     <button type="button" {...OWN_SOUND} className="gk-troop" style={style}
       aria-pressed={selected} data-spent={left === 0} data-locked={locked} disabled={locked} aria-label={spoken}
       onPointerDown={own.onPointerDown} onClick={own.onClick}>
@@ -48,6 +51,8 @@ export function TroopCard({ name, art, left, level, levelLabel, accent, selected
       </span>
     </button>
   );
+  if (parts.length === 0) return card;
+  return <span className="gk-troop-slot">{card}<PartSlots slots={parts} size="sm" /></span>;
 }
 
 /**

@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { CapsuleType, ShipType, StoredResource } from '@astera/rules/base2d';
+import type { CapsuleType, ModuleId, ShipType, StoredResource, WornModule } from '@astera/rules/base2d';
 import type { TFunction } from 'i18next';
 import { FIELD_FOCUS_MAX } from '@astera/rules/siege2d';
 import { canFocus, focusLeft, focusWait, scoutTray, type LiveRaid } from './liveRaid.js';
@@ -8,6 +8,7 @@ import { BattleScore, DeployBand, Dialog, FloatWord, ForceBalance, GameButton, H
 import { full } from '../lib/format.js';
 import { RESOURCE_ART } from '../ui/assets.js';
 import { CAPSULE_ART } from './art.js';
+import { PartDialog, usePartViews } from './PartDialog.js';
 import { shipArt } from './kitModels.js';
 import { troopPick } from './troopPick.js';
 import './troopPick.css';
@@ -21,7 +22,8 @@ export interface BattleHudProps {
   clock: { label: string; value: string } | null;
   score: { percent: number; stars: number } | null;
   haul: { title: string; amounts: Readonly<Record<StoredResource, number>> } | null;
-  tray: readonly { ship: ShipType; left: number; level: number }[];
+  /** The fleet's cards; `parts`, what the type wears (owner 2026-12-15), frozen when the fleet left. */
+  tray: readonly { ship: ShipType; left: number; level: number; parts?: readonly WornModule[] }[];
   selected: ShipType | null;
   onSelect: (ship: ShipType) => void;
   capsules?: readonly { capsule: CapsuleType; left: number }[];
@@ -100,6 +102,10 @@ const RESOURCES = [
 export function BattleHud({ clock, score, haul, tray, selected, onSelect, capsules = [], selectedCapsule = null, onSelectCapsule, word, hint, out, extra, force = null, plan = null, ask = null, pickText, locked = false }: BattleHudProps) {
   const { t } = useTranslation();
   const [asking, setAsking] = useState(false);
+  const [part, setPart] = useState<{ module: ModuleId; level: number } | null>(null);
+  const { views } = usePartViews();
+  const partsOf = (worn: readonly WornModule[] = []) =>
+    views(worn.map((m) => ({ kind: 'PART' as const, module: m.id, level: m.level })), (module, level) => { setPart({ module, level }); });
   // A force meter or a score only runs once the fleet has landed: until then the cards place ships and choose none.
   const battleOn = force !== null || score !== null;
   const chosenShip = tray.find((b) => b.ship === selected);
@@ -146,7 +152,7 @@ export function BattleHud({ clock, score, haul, tray, selected, onSelect, capsul
             <DeployBand groups={[
               tray.length > 0 && tray.map((b) => (
                 <TroopCard key={b.ship} name={t(`base2.ships.${b.ship}`)} art={shipArt(b.ship)} left={b.left} level={b.level}
-                  levelLabel={t('base2.card.level', { level: b.level })} selected={!locked && selected === b.ship} pick={troopPick(battleOn && !locked, b.left, selected === b.ship)} locked={locked} onSelect={() => { onSelect(b.ship); }} />
+                  levelLabel={t('base2.card.level', { level: b.level })} selected={!locked && selected === b.ship} pick={troopPick(battleOn && !locked, b.left, selected === b.ship)} locked={locked} onSelect={() => { onSelect(b.ship); }} parts={partsOf(b.parts)} />
               )),
               capsules.length > 0 && capsules.map((c) => (
                 <TroopCard key={c.capsule} name={t(`base2.capsules.items.${c.capsule}.name`)}
@@ -166,6 +172,7 @@ export function BattleHud({ clock, score, haul, tray, selected, onSelect, capsul
           <p>{out.note ?? t('base2.live.endNote')}</p>
         </Dialog>
       )}
+      {part && <PartDialog module={part.module} level={part.level} onClose={() => { setPart(null); }} />}
     </>
   );
 }

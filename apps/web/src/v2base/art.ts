@@ -28,3 +28,7 @@ export const PART_ART: Readonly<Record<ModuleId, string>> = {
   FRACTURE_AMP: '/assets/v2base/parts/fracture-amp.webp',
   DEATH_SHRAPNEL: '/assets/v2base/parts/death-shrapnel.webp',
 };
+/** Each part's rim colour in a ship's slot, from its painted glow (owner 2026-12-15, "attachment sistemi gibi"). */
+export const PART_TINT: Readonly<Record<ModuleId, string>> = {
+  POWER_CORE: '#3fa9ff', REINFORCED_HULL: '#a9b6c4', FRACTURE_AMP: '#ff4a3a', DEATH_SHRAPNEL: '#ff9a2e',
+};

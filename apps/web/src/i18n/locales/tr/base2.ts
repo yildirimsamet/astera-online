@@ -526,7 +526,9 @@ export const base2 = {
   modules: {
     noWorkshop: "Önce Modül Atölyesi kur",
     parts: "Parçalar",
-    fit: "Gemilere tak · tür başına 1 parça",
+    slotPart: "{{name}}, {{level}}. seviye", slotEmpty: "Boş yuva", slotLocked: "Modül Atölyesi {{level}} ile açılır", takeOff: "Çıkar",
+    worn: "Takılı",
+    fit: "Gemilere tak",
     none: "Yok",
     upgrading: "Geliştiriliyor",
     items: {

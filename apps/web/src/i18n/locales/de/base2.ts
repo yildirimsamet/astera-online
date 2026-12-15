@@ -526,7 +526,9 @@ export const base2 = {
   modules: {
     noWorkshop: "Baue zuerst eine Modulwerkstatt",
     parts: "Module",
-    fit: "An Schiffe anbauen · 1 Modul pro Typ",
+    slotPart: "{{name}}, Stufe {{level}}", slotEmpty: "Freier Platz", slotLocked: "Öffnet mit Modulwerkstatt {{level}}", takeOff: "Abnehmen",
+    worn: "Angebaut",
+    fit: "An Schiffe anbauen",
     none: "Keins",
     upgrading: "Wird verbessert",
     items: {

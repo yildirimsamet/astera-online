@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SHIPS, applyCommand, rebuildCost, settleDoc, starterBase, type BaseDoc } from '@astera/rules/base2d';
-import { armyView, hangarFleet, queueCards, readyArmy } from '../src/v2base/armyModel.js';
+import { armyView, hangarFleet, partEffect, partSlots, queueCards, readyArmy, refit } from '../src/v2base/armyModel.js';
 
 /**
  * v2 STEP 4.5 (notebook §10.7). One army screen with three shelves — Shipyard, Lab and the
@@ -164,5 +164,35 @@ describe('v2 module workshop view', () => {
     const v = armyView(shop({ modules: { FRACTURE_AMP: 2 }, loadouts: { SNIPER: ['FRACTURE_AMP'] } }), T0).workshop;
     expect(v.loadouts.find((l) => l.ship === 'SNIPER')).toEqual({ ship: 'SNIPER', worn: ['FRACTURE_AMP'], options: ['POWER_CORE', 'REINFORCED_HULL', 'FRACTURE_AMP'] });
     expect(v.loadouts.find((l) => l.ship === 'REPAIR')).toEqual({ ship: 'REPAIR', worn: [], options: ['POWER_CORE', 'REINFORCED_HULL'] });
+  });
+
+  /** Owner 2026-12-15: "attachment sistemi gibi" — every ship card shows its part slots, what is worn in each. */
+  it('a ship type’s slots: one open per workshop level holding what it wears, the rest shut until the workshop rises', () => {
+    const at = (level: number, over: Partial<BaseDoc> = {}) => {
+      const d = shop(over);
+      return armyView({ ...d, econ: { ...d.econ, buildings: d.econ.buildings.map((b) => (b.type === 'MODULE_WORKSHOP' ? { ...b, level } : b)) } }, T0).workshop;
+    };
+    expect(partSlots(at(1, { modules: { FRACTURE_AMP: 2 }, loadouts: { SNIPER: ['FRACTURE_AMP'] } }), 'SNIPER')).toEqual([
+      { kind: 'PART', module: 'FRACTURE_AMP', level: 2 }, { kind: 'LOCKED', opensAt: 2 }, { kind: 'LOCKED', opensAt: 3 },
+    ]);
+    expect(partSlots(at(2, { loadouts: { SNIPER: ['POWER_CORE'] } }), 'SNIPER')).toEqual([
+      { kind: 'PART', module: 'POWER_CORE', level: 1 }, { kind: 'EMPTY' }, { kind: 'LOCKED', opensAt: 3 },
+    ]);
+    expect(partSlots(at(3), 'SWARM')).toEqual([{ kind: 'EMPTY' }, { kind: 'EMPTY' }, { kind: 'EMPTY' }]);
+    expect(partSlots(armyView(armed(), T0).workshop, 'SNIPER')).toEqual([]);
+  });
+
+  it('fitting one slot keeps the others in order; emptying one closes the gap; a part already worn elsewhere moves', () => {
+    expect(refit(['POWER_CORE'], 1, 'FRACTURE_AMP')).toEqual(['POWER_CORE', 'FRACTURE_AMP']);
+    expect(refit(['POWER_CORE', 'FRACTURE_AMP'], 0, 'REINFORCED_HULL')).toEqual(['REINFORCED_HULL', 'FRACTURE_AMP']);
+    expect(refit(['POWER_CORE', 'FRACTURE_AMP'], 0, null)).toEqual(['FRACTURE_AMP']);
+    expect(refit(['POWER_CORE', 'FRACTURE_AMP'], 1, 'POWER_CORE')).toEqual(['POWER_CORE']);
+    expect(refit([], 2, 'POWER_CORE')).toEqual(['POWER_CORE']);
+  });
+
+  it('names a part’s one effect at a level, 0 below level 1', () => {
+    expect(partEffect('POWER_CORE', 2)).toBe(11);
+    expect(partEffect('DEATH_SHRAPNEL', 3)).toBe(18);
+    expect(partEffect('FRACTURE_AMP', 0)).toBe(0);
   });
 });

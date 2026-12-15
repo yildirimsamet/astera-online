@@ -150,3 +150,14 @@ describe('what the fleet cost', () => {
     expect(fleetReport([ship('SWARM'), ship('SHIELD')], [drop('SWARM')], [ship('SWARM'), ship('SHIELD')])).toEqual([{ ship: 'SWARM', used: 1, lost: 0 }]);
   });
 });
+
+/** Owner 2026-12-15: in battle each ship card shows the parts its type wears; a tap on one tells what it does. */
+describe('the battle screen: parts on the cards', () => {
+  it('shows a card\'s worn parts, and a part opens its information without choosing the card', () => {
+    const onSelect = vi.fn();
+    render(<BattleHud {...base} selected={null} onSelect={onSelect} tray={[{ ship: 'SWARM', left: 2, level: 1, parts: [{ id: 'POWER_CORE', level: 2 }] }]} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Power Core, level 2' }));
+    expect(screen.getByRole('dialog', { name: /Power Core/ })).toBeInTheDocument();
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+});

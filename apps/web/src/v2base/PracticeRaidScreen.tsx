@@ -90,7 +90,7 @@ export function PracticeRaidScreen({ session = practiceSession, start = practice
     no: () => { cancelSide(live); redraw(); },
     attack,
   }) : null;
-  const tray = scout ? scout.tray : battle ? fleetTray(live).map((f) => ({ ship: f.ship, left: f.alive, level: f.level })) : [];
+  const tray = scout ? scout.tray : battle ? fleetTray(live).map((f) => ({ ship: f.ship, left: f.alive, level: f.level, parts: f.parts })) : [];
   return (
     <div className="v2-base">
       <BaseScene items={items} motion={move} hands={hands} focus={focus} pose={raidPose(live)} reach={FIELD_REACH}>

@@ -301,7 +301,7 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
   const force = battle ? meter.observe(battleForce(battle)) : null;
   const carried = (amounts: Record<StoredResource, number>) => (hold ? { ALLOY: Math.min(amounts.ALLOY, hold.ALLOY), CRYSTAL: Math.min(amounts.CRYSTAL, hold.CRYSTAL), DEUTERIUM: Math.min(amounts.DEUTERIUM, hold.DEUTERIUM) } : amounts);
   const loot = !s || phase === 'RESULT' || phase === 'GONE' ? null : siege && battle && s.loot ? liveLoot(siege, s.loot, hold ?? undefined) : s.offer && carried(s.offer);
-  const tray = s && battle ? fleetTray(s).map((f) => ({ ship: f.ship, left: f.alive, level: f.level })) : [];
+  const tray = s && battle ? fleetTray(s).map((f) => ({ ship: f.ship, left: f.alive, level: f.level, parts: f.parts })) : [];
   const chooseCard = (ship: ShipType) => { if (s) { chooseType(s, ship); redraw(); } };
   const chooseCapsule = (capsule: CapsuleType) => { if (s) { selectCapsule(s, capsule); redraw(); } };
   const retreat = () => {

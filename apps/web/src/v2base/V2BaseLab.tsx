@@ -60,11 +60,11 @@ function ArmyLab({ tab: first }: { tab: ArmyTab }) {
   const [tab, setTab] = useState(first);
   const doc = useMemo((): BaseDoc => {
     const d = starterBase(ARMY_LAB_T0);
-    const built = (['SHIPYARD', 'FLEET_HANGAR', 'RESEARCH_LAB', 'REPAIR_YARD', 'CAPSULE_LAB', 'MODULE_WORKSHOP'] as const).map((type) => ({ id: type, type, level: 1 }));
+    const built = (['SHIPYARD', 'FLEET_HANGAR', 'RESEARCH_LAB', 'REPAIR_YARD', 'CAPSULE_LAB', 'MODULE_WORKSHOP'] as const).map((type) => ({ id: type, type, level: type === 'MODULE_WORKSHOP' ? 2 : 1 }));
     return settleDoc({
       ...d, econ: { ...d.econ, buildings: [...d.econ.buildings, ...built] },
       army: SHIP_TYPES.flatMap((ship) => [0, 1].map(() => ({ ship, level: 1, hpLost: 0 }))),
-      modules: { POWER_CORE: 1, REINFORCED_HULL: 2 }, loadouts: { SWARM: ['REINFORCED_HULL'] },
+      modules: { POWER_CORE: 1, REINFORCED_HULL: 2, FRACTURE_AMP: 1 }, loadouts: { SWARM: ['REINFORCED_HULL', 'POWER_CORE'], SNIPER: ['FRACTURE_AMP'] },
       moduleQueue: { module: 'DEATH_SHRAPNEL', toLevel: 1, endsAt: ARMY_LAB_T0 + 9 * 60_000 },
     }, ARMY_LAB_T0);
   }, []);

@@ -2,6 +2,7 @@ import { haptic } from '../lib/haptics.js';
 import { OWN_SOUND, playSound } from '../lib/sound.js';
 import { useOwnPress } from '../ui/kit/useOwnPress.js';
 import { Glyph, LevelStars, type GlyphId } from './icons.js';
+import { PartSlots, type PartSlotView } from './PartSlots.js';
 
 /**
  * THE SHIP CARD (owner 2026-12-05, Army page): a ship's picture in a bright bay, its name, what it is for, the figures it
@@ -33,11 +34,13 @@ export interface ShipCardProps {
   state: ShipCardState;
   info: { label: string; onPress: () => void };
   onPress: () => void;
+  /** The ship type's part slots under the card (owner 2026-12-15); none without a workshop. */
+  parts?: readonly PartSlotView[];
 }
 
 const footerText = (f: ShipCardFooter): string => (f.kind === 'price' ? `${f.amount}${f.also ? ` + ${f.also.amount}` : ''}. ${f.roomLabel}` : f.text);
 
-export function ShipCard({ ship, art, name, role, overWalls, overWallsLabel, overWallsArt, level, maxLevel, levelLabel, count = 0, stats, footer, state, info, onPress }: ShipCardProps) {
+export function ShipCard({ ship, art, name, role, overWalls, overWallsLabel, overWallsArt, level, maxLevel, levelLabel, count = 0, stats, footer, state, info, onPress, parts = [] }: ShipCardProps) {
   const own = useOwnPress(() => {
     playSound('tap');
     haptic('tap');
@@ -76,6 +79,7 @@ export function ShipCard({ ship, art, name, role, overWalls, overWallsLabel, ove
           {footer.kind === 'note' && <span className="gk-shipcard__note">{footer.text}</span>}
         </span>
       </button>
+      {parts.length > 0 && <PartSlots slots={parts} />}
       <button type="button" className="gk-shipcard__info" aria-label={info.label} onClick={() => { playSound('tap'); haptic('tap'); info.onPress(); }}>
         <Glyph id="help" />
       </button>

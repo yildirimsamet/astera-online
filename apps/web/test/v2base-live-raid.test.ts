@@ -424,3 +424,14 @@ describe('v2 live raid: the report card is kept while it fights (savaş kalbi §
     expect(s.tally.downs.length).toBe(lost);
   });
 });
+
+/** Owner 2026-12-15: the battle's ship cards show the parts each type wears, frozen when the fleet left. */
+describe('v2 live raid: the parts on the battle cards', () => {
+  it('names the parts a type wears, none for a type without', () => {
+    const fleet = FLEET.map((f) => (f.ship === 'SNIPER' ? { ...f, modules: [{ id: 'FRACTURE_AMP' as const, level: 2 }, { id: 'POWER_CORE' as const, level: 1 }] } : f));
+    const s = scouted(fleet);
+    expect(fleetTray(s).find((t) => t.ship === 'SNIPER')?.parts).toEqual([{ id: 'FRACTURE_AMP', level: 2 }, { id: 'POWER_CORE', level: 1 }]);
+    expect(fleetTray(s).find((t) => t.ship === 'SWARM')?.parts).toEqual([]);
+    expect(scoutTray(s).find((t) => t.ship === 'SNIPER')?.parts).toHaveLength(2);
+  });
+});

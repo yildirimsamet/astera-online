@@ -641,7 +641,7 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
         <InfoSheet type={info.type} level={info.level}
           {...(settled.tree ? { tree: settled.tree } : {})}
           {...(info.type === 'FLEET_HANGAR' && !canLeave(layoutOf(settled), info.id) ? { warning: t('base2.info.noWayOut') } : {})}
-          {...(info.type === 'FLEET_HANGAR' ? { foot: <HangarFleet army={settled.army} /> } : {})}
+          {...(info.type === 'FLEET_HANGAR' ? { foot: <HangarFleet army={settled.army} workshop={armyView(settled, now).workshop} /> } : {})}
           onClose={() => { setInfo(null); }} />
       )}
       {buildersOpen && <BuilderSheet doc={settled} now={now} idle={hud.builders.idle} held={have} gems={settled.econ.gems} onCommand={send} onGo={go} onClose={() => { setBuildersOpen(false); }} />}

@@ -164,16 +164,35 @@ describe('v2 army sheet: module workshop', () => {
     expect(onCommand).toHaveBeenCalledWith({ kind: 'FINISH_MODULE' });
   });
 
-  it('a ship type wears an owned part with one press, and takes it off with “None”', () => {
+  /** Owner 2026-12-15, "attachment sistemi gibi": every ship row has its slots; a slot opens a picker of parts with their pictures. */
+  it('a ship type wears an owned part from its slot, and takes it off from the same slot', () => {
     const onCommand = open('WORKSHOP', withShop({ loadouts: { SWARM: ['REINFORCED_HULL'] } }));
-    fireEvent.click(screen.getByRole('button', { name: /Swarm.*Reinforced Hull/ }));
-    const row = screen.getByRole('radiogroup', { name: /Swarm/ });
-    fireEvent.click(within(row).getByRole('radio', { name: 'Power Core' }));
+    const row = document.querySelector<HTMLElement>('[data-fit="SWARM"]')!;
+    fireEvent.click(within(row).getByRole('button', { name: 'Reinforced Hull, level 1' }));
+    const picker = screen.getByRole('dialog', { name: /Swarm/ });
+    fireEvent.click(within(picker).getByRole('button', { name: /^Power Core/ }));
     expect(onCommand).toHaveBeenLastCalledWith({ kind: 'SET_LOADOUT', ship: 'SWARM', modules: ['POWER_CORE'] });
-    fireEvent.click(screen.getByRole('button', { name: /Swarm.*Reinforced Hull/ }));
-    fireEvent.click(within(screen.getByRole('radiogroup', { name: /Swarm/ })).getByRole('radio', { name: 'None' }));
+    fireEvent.click(within(row).getByRole('button', { name: 'Reinforced Hull, level 1' }));
+    fireEvent.click(within(screen.getByRole('dialog', { name: /Swarm/ })).getByRole('button', { name: 'Take off' }));
     expect(onCommand).toHaveBeenLastCalledWith({ kind: 'SET_LOADOUT', ship: 'SWARM', modules: [] });
-    fireEvent.click(screen.getByRole('button', { name: /Swarm.*Reinforced Hull/ }));
-    expect(within(screen.getByRole('radiogroup', { name: /Swarm/ })).queryByRole('radio', { name: 'Fracture Amp' })).toBeNull();
+    fireEvent.click(within(row).getByRole('button', { name: 'Reinforced Hull, level 1' }));
+    expect(within(screen.getByRole('dialog', { name: /Swarm/ })).queryByRole('button', { name: /^Fracture Amp/ })).toBeNull();
   });
+
+  it('a slot the workshop has yet to open shows a lock that names the level opening it', () => {
+    open('WORKSHOP', withShop());
+    const row = document.querySelector<HTMLElement>('[data-fit="SWARM"]')!;
+    expect(within(row).getByRole('button', { name: 'Empty slot' })).toBeInTheDocument();
+    expect(within(row).getByLabelText('Opens at Module Workshop 2')).toBeInTheDocument();
+    expect(within(row).getByLabelText('Opens at Module Workshop 3')).toBeInTheDocument();
+  });
+
+  it('the Shipyard\'s ship cards show the slots too; a worn part tells what it does', () => {
+    const doc = withShop({ loadouts: { SWARM: ['REINFORCED_HULL'] } });
+    open('SHIPYARD', { ...doc, econ: { ...doc.econ, buildings: [...doc.econ.buildings, { id: 'sy', type: 'SHIPYARD', level: 1 }] } });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Reinforced Hull, level 1' })[0]!);
+    const about = screen.getByRole('dialog', { name: /Reinforced Hull/ });
+    expect(about.textContent).toMatch(/hull/i);
+  });
+
 });

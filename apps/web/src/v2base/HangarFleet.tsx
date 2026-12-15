@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { ArmyShip, ShipType } from '@astera/rules/base2d';
+import type { ArmyShip, ModuleId, ShipType } from '@astera/rules/base2d';
 import { EmptyState, SectionTag, ShipCard } from '../game-ui/index.js';
-import { hangarFleet } from './armyModel.js';
+import { hangarFleet, partSlots, type WorkshopView } from './armyModel.js';
+import { PartDialog, usePartViews } from './PartDialog.js';
 import { itemArt } from './art.js';
 import { useShipCards } from './shipCards.js';
 import { ShipInfoSheet } from './ShipInfoSheet.js';
@@ -10,12 +11,15 @@ import { ShipInfoSheet } from './ShipInfoSheet.js';
 /**
  * THE FLEET AT HAND, at the foot of a Fleet Hangar's sheet (owner 2026-12-15: "o anda elimdeki filoyu gösteren section,
  * gemi kartlarından"). A card a ship type, as the Shipyard shows it: how many, its level, its figures; the footer says how
- * many are hurt, or that all are ready. A tap opens the ship's information.
+ * many are hurt, or that all are ready. A tap opens the ship's information. Under it, the parts the type wears; a part
+ * tells what it does (fitting is the workshop's).
  */
-export function HangarFleet({ army }: { army: readonly ArmyShip[] }) {
+export function HangarFleet({ army, workshop }: { army: readonly ArmyShip[]; workshop?: WorkshopView }) {
   const { t } = useTranslation();
   const { cardOf, figures } = useShipCards();
   const [about, setAbout] = useState<{ ship: ShipType; level: number } | null>(null);
+  const [part, setPart] = useState<{ module: ModuleId; level: number } | null>(null);
+  const { views } = usePartViews();
   const rows = hangarFleet(army);
   const room = rows.reduce((n, r) => n + r.room, 0);
   return (
@@ -29,11 +33,12 @@ export function HangarFleet({ army }: { army: readonly ArmyShip[] }) {
               const open = () => { setAbout({ ship: r.ship, level: r.level }); };
               return (
                 <ShipCard key={r.ship} {...cardOf(r.ship, r.level, figures(r.ship, r.level, 'TRAIN'), { label: t('base2.info.of', { name: t(`base2.ships.${r.ship}`) }), onPress: open })}
-                  count={r.count} state="ready" footer={{ kind: 'note', text: r.hurt > 0 ? t('base2.info.fleetHurt', { count: r.hurt }) : t('base2.info.fleetReady') }} onPress={open} />
+                  count={r.count} state="ready" {...(workshop ? { parts: views(partSlots(workshop, r.ship), (module, level) => { setPart({ module, level }); }) } : {})} footer={{ kind: 'note', text: r.hurt > 0 ? t('base2.info.fleetHurt', { count: r.hurt }) : t('base2.info.fleetReady') }} onPress={open} />
               );
             })}
           </div>
         )}
+      {part && <PartDialog module={part.module} level={part.level} onClose={() => { setPart(null); }} />}
       {about && <ShipInfoSheet ship={about.ship} level={about.level} onClose={() => { setAbout(null); }} />}
     </>
   );

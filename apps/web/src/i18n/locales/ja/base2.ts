@@ -526,7 +526,9 @@ export const base2 = {
   modules: {
     noWorkshop: "先にモジュール工房を建てよう",
     parts: "パーツ",
-    fit: "艦に装着・艦種ごとに1つ",
+    slotPart: "{{name}}・レベル{{level}}", slotEmpty: "空きスロット", slotLocked: "モジュール工房{{level}}で開放", takeOff: "外す",
+    worn: "装着中",
+    fit: "艦に装着",
     none: "なし",
     upgrading: "強化中",
     items: {

@@ -100,3 +100,33 @@ describe('ShipCard', () => {
     expect(full.container.querySelector('[data-state="full"]')).not.toBeNull();
   });
 });
+
+/** Owner 2026-12-15: "attachment sistemi gibi" — the part slots under a ship card; a tap on a part tells what it is. */
+describe('ShipCard part slots', () => {
+  it('shows each slot under the card: a worn part as its picture and level, an empty one, a shut one; a part opens on its own press', () => {
+    const open = vi.fn();
+    const fit = vi.fn();
+    const onPress = vi.fn();
+    const { container } = render(<ShipCard {...base({ onPress, parts: [
+      { kind: 'part', art: '/core.png', level: 2, label: 'Power Core, level 2', onPress: open },
+      { kind: 'empty', label: 'Empty slot', onPress: fit },
+      { kind: 'locked', label: 'Opens at Module Workshop 3' },
+    ] })} />);
+    const slots = container.querySelectorAll('.gk-parts__slot');
+    expect(slots).toHaveLength(3);
+    expect([...slots].map((x) => x.getAttribute('data-kind'))).toEqual(['part', 'empty', 'locked']);
+    expect(within(slots[0] as HTMLElement).getByText('2')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Power Core, level 2' }));
+    expect(open).toHaveBeenCalledOnce();
+    expect(onPress).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Empty slot' }));
+    expect(fit).toHaveBeenCalledOnce();
+    expect(screen.queryByRole('button', { name: 'Opens at Module Workshop 3' })).toBeNull();
+    expect(screen.getByLabelText('Opens at Module Workshop 3')).toBeInTheDocument();
+  });
+
+  it('a card without slots draws no slot row', () => {
+    const { container } = render(<ShipCard {...base()} />);
+    expect(container.querySelector('.gk-parts')).toBeNull();
+  });
+});

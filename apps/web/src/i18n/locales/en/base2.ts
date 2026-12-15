@@ -527,7 +527,9 @@ export const base2 = {
   modules: {
     noWorkshop: "Build a Module Workshop first",
     parts: "Parts",
-    fit: "Fit to ships · 1 part per type",
+    slotPart: "{{name}}, level {{level}}", slotEmpty: "Empty slot", slotLocked: "Opens at Module Workshop {{level}}", takeOff: "Take off",
+    worn: "Fitted",
+    fit: "Fit to ships",
     none: "None",
     upgrading: "Upgrading",
     items: {

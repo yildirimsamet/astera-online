@@ -20132,3 +20132,46 @@ html[data-hud-stage="2"] [data-dock] {
 .gk-army-fit__part { flex: none; width: 22px; height: 22px; object-fit: contain; }
 .gk-army-fit__worn { font-size: var(--gk-t-small); color: var(--gk-self); }
 .gk-army-fit__worn[data-empty='true'] { color: var(--gk-ink-3); }
+.gk-army-fit[data-worn] { opacity: 0.9; box-shadow: inset 3px 0 0 var(--gk-self); }
+
+/* A SHIP'S PART SLOTS (owner 2026-12-15, "attachment sistemi gibi"): recessed sockets under a ship card. A worn part sits
+   in a rim of its own colour with its level in the corner; an open slot is a socket with a plus; a shut one a lock. */
+.gk-parts { display: flex; justify-content: center; gap: 4px; }
+.gk-parts__slot {
+  --tint: var(--gk-info);
+  --size: 26px;
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--size);
+  height: var(--size);
+  padding: 0;
+  border: 0;
+  color: var(--gk-silver-lo);
+  background: linear-gradient(180deg, var(--gk-outline) 0%, var(--gk-metal-3) 100%);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gk-ink) 14%, transparent), inset 0 2px 3px var(--gk-outline);
+  clip-path: polygon(0 0, calc(100% - 4px) 0, 100% 4px, 100% 100%, 4px 100%, 0 calc(100% - 4px));
+  -webkit-tap-highlight-color: transparent;
+}
+.gk-parts__slot[data-kind="part"] {
+  background: radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--tint) 30%, var(--gk-metal-3)) 0%, var(--gk-outline) 75%);
+  box-shadow: inset 0 0 0 1.5px var(--tint), inset 0 2px 3px var(--gk-outline);
+}
+.gk-parts__slot[data-kind="part"]:active { transform: translateY(1px); }
+.gk-parts__slot img { width: 86%; height: 86%; object-fit: contain; filter: drop-shadow(0 1px 1px var(--gk-outline)); }
+.gk-parts__slot[data-kind="empty"] { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gk-info) 45%, transparent), inset 0 2px 3px var(--gk-outline); }
+.gk-parts__slot[data-kind="empty"] .gk-glyph { width: 12px; height: 12px; color: color-mix(in srgb, var(--gk-info) 80%, transparent); }
+.gk-parts__slot[data-kind="locked"] { opacity: 0.55; }
+.gk-parts__slot[data-kind="locked"] .gk-glyph { width: 11px; height: 11px; }
+.gk-parts__level { position: absolute; right: 1px; bottom: 0; font-size: var(--gk-t-floor); font-weight: 700; line-height: 1; color: var(--gk-ink); }
+/* under a ship card: a strip of its own beneath the foot */
+.gk-shipcard > .gk-parts { margin: 0 1px 1px; padding: 4px 4px 5px; background: var(--gk-metal-3); }
+/* in battle: small sockets under the troop card; the hit area is larger than the socket */
+.gk-parts[data-size="sm"] { gap: 2px; margin-top: 2px; }
+.gk-parts[data-size="sm"] .gk-parts__slot { --size: 17px; overflow: visible; clip-path: none; }
+.gk-parts[data-size="sm"] .gk-parts__slot[data-kind="part"]::before { content: ''; position: absolute; inset: -5px -1px; }
+.gk-parts[data-size="sm"] .gk-parts__level { right: -1px; bottom: -2px; }
+.gk-troop-slot { display: flex; flex: 0 0 auto; flex-direction: column; align-items: center; scroll-snap-align: start; }
+/* with parts under some cards, every card stands on one top line and the sockets hang under theirs */
+.gk-deckband:has(.gk-parts) { align-items: flex-start; }

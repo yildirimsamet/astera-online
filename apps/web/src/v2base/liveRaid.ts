@@ -1,6 +1,6 @@
 import {
   CAPSULE_TYPES, SHIP_TYPES, isEarlyQuit,
-  type CapsuleCounts, type CapsuleType, type LootTable, type ShipType, type SiegeBoosts, type StoredResource,
+  type CapsuleCounts, type CapsuleType, type LootTable, type ShipType, type WornModule, type SiegeBoosts, type StoredResource,
 } from '@astera/rules/base2d';
 import { newTally, tallyField, type FieldTally } from './fieldStory.js';
 import {
@@ -144,8 +144,8 @@ const firstToPlace = (s: LiveRaid): ShipType | null => SHIP_TYPES.find((ship) =>
 export const unplacedOf = (s: LiveRaid, ship: ShipType): number => s.fleet.filter((f, k) => f.ship === ship && s.places[k] === null).length;
 
 /** Lining up, the cards: every type of the fleet with the ships still to place. */
-export function scoutTray(s: LiveRaid): { ship: ShipType; left: number; level: number }[] {
-  return fleetTray(s).map((c) => ({ ship: c.ship, left: unplacedOf(s, c.ship), level: c.level }));
+export function scoutTray(s: LiveRaid): { ship: ShipType; left: number; level: number; parts: readonly WornModule[] }[] {
+  return fleetTray(s).map((c) => ({ ship: c.ship, left: unplacedOf(s, c.ship), level: c.level, parts: c.parts }));
 }
 
 /**
@@ -263,12 +263,14 @@ export function beginBattle(s: LiveRaid, battle: {
 // ── The battle ────────────────────────────────────────────────────────────────────────────────────────────
 
 /** Every ship of the fleet by type: how many there are, how many still fly, at what level. */
-export function fleetTray(s: LiveRaid): { ship: ShipType; total: number; alive: number; level: number }[] {
+export function fleetTray(s: LiveRaid): { ship: ShipType; total: number; alive: number; level: number; parts: readonly WornModule[] }[] {
   const alive = aliveFleet(s);
   return SHIP_TYPES.flatMap((ship) => {
     const mine = s.fleet.flatMap((f, k) => (f.ship === ship ? [k] : []));
     if (mine.length === 0) return [];
-    return [{ ship, total: mine.length, alive: mine.filter((k) => alive.has(k)).length, level: s.fleet[mine[0]!]!.level }];
+    const first = s.fleet[mine[0]!]!;
+    // The parts a type wears were frozen on every ship of it when the fleet left (C1): the first one names them.
+    return [{ ship, total: mine.length, alive: mine.filter((k) => alive.has(k)).length, level: first.level, parts: first.modules ?? [] }];
   });
 }
 

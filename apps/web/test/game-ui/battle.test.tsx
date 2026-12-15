@@ -131,3 +131,17 @@ describe('the battle result with its ships', () => {
     expect(list).not.toHaveTextContent('−0');
   });
 });
+
+/** Owner 2026-12-15: in battle too, a ship card shows the parts its type wears; a tap on one says what it is. */
+describe('a troop card\'s parts', () => {
+  it('shows each worn part under the card and opens it on its own press, even while the card is shut', () => {
+    const pick = vi.fn();
+    const open = vi.fn();
+    const { container } = render(<TroopCard name="Kalkan" art="/s.webp" left={3} selected={false} locked onSelect={pick}
+      parts={[{ kind: 'part', art: '/core.png', level: 2, label: 'Güç Çekirdeği, 2. seviye', onPress: open }]} />);
+    expect(container.querySelectorAll('.gk-parts__slot')).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Güç Çekirdeği, 2. seviye' }));
+    expect(open).toHaveBeenCalledOnce();
+    expect(pick).not.toHaveBeenCalled();
+  });
+});

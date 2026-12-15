@@ -2,8 +2,8 @@ import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SHIPS, type BaseCommand, type CapsuleType, type ModuleId, type ShipType, type TreeNodeId } from '@astera/rules/base2d';
 import {
-  Choices, CostLine, Dialog, EmptyState, GameButton, GameTabs, Glyph, PortraitTile, ProgressBar, RoomGauge, SectionTag, ShipCard,
-  type GlyphId,
+  Choices, CostLine, Dialog, EmptyState, GameButton, GameTabs, Glyph, PartSlots, PortraitTile, ProgressBar, RoomGauge, SectionTag, ShipCard,
+  type GlyphId, type PartSlotView,
 } from '../game-ui/index.js';
 import { compact } from '../lib/format.js';
 import { cardClock, countdown } from '../lib/time.js';
@@ -11,7 +11,8 @@ import { RESOURCE_ART } from '../ui/assets.js';
 import { PART_ART, capsuleArt, itemArt } from './art.js';
 import { shipArt } from './kitModels.js';
 import { Sheet } from '../v2/kit/Sheet.js';
-import type { ArmyView } from './armyModel.js';
+import { partEffect, partSlots, refit, type ArmyView } from './armyModel.js';
+import { PartDialog, usePartViews } from './PartDialog.js';
 import { costOf } from './cost.js';
 import { timeLeft } from './hudModel.js';
 import { refusalKey } from './names.js';
@@ -55,7 +56,11 @@ export function ArmySheet({ view, tree, now, tab, held, onTab, onOpenTree, onCom
   const [about, setAbout] = useState<{ ship: ShipType; level: number; lab?: true } | null>(null);
   const [labSegment, setLabSegment] = useState<LabSegment>('SHIPS');
   const [capsuleInfo, setCapsuleInfo] = useState<CapsuleType | null>(null);
-  const [partInfo, setPartInfo] = useState<ModuleId | null>(null);
+  /** A worn part's information, or the slot of a ship type being fitted (owner 2026-12-15, "attachment sistemi gibi"). */
+  const [partInfo, setPartInfo] = useState<{ module: ModuleId; level: number } | null>(null);
+  const [fitting, setFitting] = useState<{ ship: ShipType; slot: number } | null>(null);
+  const { views } = usePartViews();
+  const slotsOf = (ship: ShipType) => views(partSlots(view.workshop, ship), (module, level) => { setPartInfo({ module, level }); }, (slot) => { setFitting({ ship, slot }); });
   const info = (ship: ShipType, level: number) => ({ label: t('base2.info.of', { name: name(ship) }), onPress: () => { setAbout({ ship, level }); } });
   const { cardOf, figures } = useShipCards();
   const running = view.lab.researching;
@@ -99,7 +104,7 @@ export function ArmySheet({ view, tree, now, tab, held, onTab, onOpenTree, onCom
                 const about = info(s.ship, s.level);
                 const short = heldOf(held, s.resource) < s.cost;
                 const also = s.deuterium > 0 ? { also: { art: RESOURCE_ART.deuterium, amount: compact(s.deuterium), short: held.deuterium < s.deuterium } } : {};
-                const base = { ...cardOf(s.ship, s.level, [...figures(s.ship, s.level, 'TRAIN'), { glyph: 'clock', value: cardClock(s.seconds), label: t('base2.army.trainTime') }], about), count: s.inArmy };
+                const base = { ...cardOf(s.ship, s.level, [...figures(s.ship, s.level, 'TRAIN'), { glyph: 'clock', value: cardClock(s.seconds), label: t('base2.army.trainTime') }], about), count: s.inArmy, ...(s.locked === null ? { parts: slotsOf(s.ship) } : {}) };
                 const place = () => { if (reason === null) onCommand({ kind: 'TRAIN', ship: s.ship, count: 1 }); else about.onPress(); };
                 if (s.locked !== null && reason !== null) return <ShipCard key={s.ship} {...base} state="locked" footer={{ kind: 'locked', text: reason }} onPress={place} />;
                 if (s.refusal === 'NO_ROOM' && reason !== null) return <ShipCard key={s.ship} {...base} state="full" footer={{ kind: 'note', text: reason }} onPress={place} />;
@@ -237,33 +242,31 @@ export function ArmySheet({ view, tree, now, tab, held, onTab, onOpenTree, onCom
           </>
         )}
         {tab === 'WORKSHOP' && (
-          <Workshop view={view} now={now} held={held} onCommand={onCommand} partInfo={partInfo} onPartInfo={setPartInfo} />
+          <Workshop view={view} now={now} held={held} onCommand={onCommand} onPartInfo={setPartInfo}
+            slotsOf={(ship) => views(partSlots(view.workshop, ship), (_m, _l, slot) => { setFitting({ ship, slot }); }, (slot) => { setFitting({ ship, slot }); })} />
         )}
       </div>
+      {fitting && <FitDialog view={view} ship={fitting.ship} slot={fitting.slot} onCommand={onCommand} onClose={() => { setFitting(null); }} />}
+      {partInfo && <PartDialog module={partInfo.module} level={partInfo.level} onClose={() => { setPartInfo(null); }} />}
     </Sheet>
   );
 }
 
-const NO_PART = 'NONE';
-
-/** The Module Workshop (Faz 4): level a part with one press; fit an owned part to a ship type with one more. */
-function Workshop({ view, now, held, onCommand, partInfo, onPartInfo }: {
+/** The Module Workshop (Faz 4): level a part with one press; fit owned parts into a ship type's slots. */
+function Workshop({ view, now, held, onCommand, onPartInfo, slotsOf }: {
   view: ArmyView;
   now: number;
   held: { alloy: number; crystal: number; deuterium: number; gem: number };
   onCommand: (cmd: BaseCommand) => void;
-  partInfo: ModuleId | null;
-  onPartInfo: (id: ModuleId | null) => void;
+  onPartInfo: (part: { module: ModuleId; level: number }) => void;
+  slotsOf: (ship: ShipType) => PartSlotView[];
 }) {
   const { t } = useTranslation();
   const shop = view.workshop;
-  const [fitting, setFitting] = useState<ShipType | null>(null);
   if (shop.level === 0) return <EmptyState art={itemArt('MODULE_WORKSHOP', 1)} title={t('base2.modules.noWorkshop')} body="" />;
   const partName = (id: ModuleId) => t(`base2.modules.items.${id}.name`);
   const running = shop.running;
   const ships = new Set(view.ships.filter((s) => s.locked === null || s.inArmy > 0).map((s) => s.ship));
-  const info = partInfo && shop.rows.find((r) => r.module === partInfo);
-  const fit = fitting && shop.loadouts.find((l) => l.ship === fitting);
   return (
     <>
       {running && (
@@ -280,7 +283,7 @@ function Workshop({ view, now, held, onCommand, partInfo, onPartInfo }: {
         {shop.rows.map((r) => (
           <PortraitTile key={r.module} tile={`part-${r.module}`} family="scout" art={PART_ART[r.module]} name={partName(r.module)}
             {...(r.level > 0 ? { count: `Lv ${String(r.level)}` } : {})}
-            info={{ label: t('base2.info.of', { name: partName(r.module) }), onPress: () => { onPartInfo(r.module); } }}
+            info={{ label: t('base2.info.of', { name: partName(r.module) }), onPress: () => { onPartInfo({ module: r.module, level: r.level }); } }}
             {...(running?.module === r.module ? { running: countdown(timeLeft(running.endsAt - now)) } : r.next ? { price: { art: PRICE_ART[r.next.resource] ?? RESOURCE_ART.crystal, amount: compact(r.next.cost), short: heldOf(held, r.next.resource) < r.next.cost, time: countdown(r.next.seconds * 1000) } } : { note: t('base2.army.maxed') })}
             locked={r.refusal === null || r.refusal === 'NOT_ENOUGH' || r.refusal === 'MAX_LEVEL' || running?.module === r.module ? null : t(`base2.refuse.${refusalKey(r.refusal)}`)}
             onPress={() => { onCommand({ kind: 'START_MODULE', module: r.module }); }} />
@@ -288,41 +291,54 @@ function Workshop({ view, now, held, onCommand, partInfo, onPartInfo }: {
       </div>
       <SectionTag>{t('base2.modules.fit')}</SectionTag>
       <div className="grid gap-1">
-        {/* Two presses (plan §5 Faz 4): the ship's row, then its part. One slot at Workshop 1; more slots come in Faz 6. */}
-        {shop.loadouts.filter((l) => ships.has(l.ship)).map((l) => {
-          const worn = l.worn[0];
-          return (
-            <button key={l.ship} type="button" className="gk-army-fit" onClick={() => { setFitting(l.ship); }}>
-              <img className="gk-army-fit__art" src={shipArt(l.ship)} alt="" draggable={false} />
-              <span className="gk-army-fit__ship">{t(`base2.ships.${l.ship}`)}</span>
-              {worn && <img className="gk-army-fit__part" src={PART_ART[worn]} alt="" draggable={false} />}
-              <span className="gk-army-fit__worn" data-empty={worn === undefined}>{worn ? partName(worn) : t('base2.modules.none')}</span>
-              <Glyph id="next" />
-            </button>
-          );
-        })}
-      </div>
-      {fit && (
-        <Dialog ribbon={t(`base2.ships.${fit.ship}`)} onBack={() => { setFitting(null); }}
-          actions={<GameButton tone="ghost" wide onPress={() => { setFitting(null); }}>{t('base2.army.close')}</GameButton>}>
-          <Choices size="sm" label={t(`base2.ships.${fit.ship}`)} value={fit.worn[0] ?? NO_PART}
-            options={[{ id: NO_PART, label: t('base2.modules.none') }, ...fit.options.map((id) => ({ id, label: partName(id) }))]}
-            onChange={(id) => { onCommand({ kind: 'SET_LOADOUT', ship: fit.ship, modules: id === NO_PART ? [] : [id] }); setFitting(null); }} />
-        </Dialog>
-      )}
-      {info && (
-        <Dialog ribbon={partName(info.module)} onBack={() => { onPartInfo(null); }}
-          actions={<GameButton tone="ghost" wide onPress={() => { onPartInfo(null); }}>{t('base2.army.close')}</GameButton>}>
-          <div className="grid justify-items-center gap-2">
-            <img className="h-16 w-16 object-contain" src={PART_ART[info.module]} alt="" draggable={false} />
-            <p className="m-0 text-center">{t(`base2.modules.items.${info.module}.effect`, { value: info.level > 0 ? info.effect : info.nextEffect })}</p>
-            {info.level > 0 && info.nextEffect !== null && (
-              <p className="gk-sub m-0 text-center">{`Lv ${String(info.level + 1)}: ${t(`base2.modules.items.${info.module}.effect`, { value: info.nextEffect })}`}</p>
-            )}
+        {/* A row a ship type: its slots, one per workshop level; any open slot, worn or empty, opens the parts that fit it (owner 2026-12-15). */}
+        {shop.loadouts.filter((l) => ships.has(l.ship)).map((l) => (
+          <div key={l.ship} className="gk-army-fit" data-fit={l.ship}>
+            <img className="gk-army-fit__art" src={shipArt(l.ship)} alt="" draggable={false} />
+            <span className="gk-army-fit__ship">{t(`base2.ships.${l.ship}`)}</span>
+            <PartSlots slots={slotsOf(l.ship)} />
           </div>
-        </Dialog>
-      )}
+        ))}
+      </div>
     </>
+  );
+}
+
+/** The parts that fit a ship type's slot, each with its picture and what it does; the worn one can be taken off. */
+function FitDialog({ view, ship, slot, onCommand, onClose }: { view: ArmyView; ship: ShipType; slot: number; onCommand: (cmd: BaseCommand) => void; onClose: () => void }) {
+  const { t } = useTranslation();
+  const fit = view.workshop.loadouts.find((l) => l.ship === ship);
+  if (!fit) return null;
+  const here = fit.worn[slot];
+  const levelOf = (id: ModuleId) => view.workshop.rows.find((r) => r.module === id)?.level ?? 1;
+  const set = (module: ModuleId | null) => { onCommand({ kind: 'SET_LOADOUT', ship, modules: refit(fit.worn, slot, module) }); onClose(); };
+  return (
+    <Dialog ribbon={t(`base2.ships.${ship}`)} onBack={onClose}
+      actions={<>
+        {here !== undefined && <GameButton tone="danger" wide onPress={() => { set(null); }}>{t('base2.modules.takeOff')}</GameButton>}
+        <GameButton tone="ghost" wide onPress={onClose}>{t('base2.army.close')}</GameButton>
+      </>}>
+      <div className="grid gap-1">
+        {here !== undefined && (
+          <div className="gk-army-fit" data-worn>
+            <img className="gk-army-fit__art" src={PART_ART[here]} alt="" draggable={false} />
+            <span className="gk-army-fit__ship">{t(`base2.modules.items.${here}.name`)}
+              <span className="gk-sub block">{t(`base2.modules.items.${here}.effect`, { value: partEffect(here, levelOf(here)) })}</span>
+            </span>
+            <span className="gk-army-fit__worn">{t('base2.modules.worn')}</span>
+          </div>
+        )}
+        {fit.options.filter((id) => id !== here).map((id) => (
+          <button key={id} type="button" className="gk-army-fit" onClick={() => { set(id); }}>
+            <img className="gk-army-fit__art" src={PART_ART[id]} alt="" draggable={false} />
+            <span className="gk-army-fit__ship">{t(`base2.modules.items.${id}.name`)}
+              <span className="gk-sub block">{t(`base2.modules.items.${id}.effect`, { value: partEffect(id, levelOf(id)) })}</span>
+            </span>
+            <span className="gk-num">{`Lv ${String(levelOf(id))}`}</span>
+          </button>
+        ))}
+      </div>
+    </Dialog>
   );
 }
 

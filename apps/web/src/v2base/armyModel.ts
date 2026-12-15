@@ -55,8 +55,29 @@ export interface WorkshopView {
   loadouts: LoadoutRow[];
 }
 
+/** One part slot of a ship type (owner 2026-12-15, "attachment sistemi gibi"): a worn part, an open slot, or one the workshop has yet to open. */
+export type PartSlot = { kind: 'PART'; module: ModuleId; level: number } | { kind: 'EMPTY' } | { kind: 'LOCKED'; opensAt: number };
+
+/** A ship type's slots, one per workshop level up to the most; none without a workshop. */
+export function partSlots(w: WorkshopView, ship: ShipType): PartSlot[] {
+  if (w.level === 0) return [];
+  const worn = w.loadouts.find((l) => l.ship === ship)?.worn ?? [];
+  return Array.from({ length: MODULE_MAX_LEVEL }, (_, i): PartSlot => {
+    if (i >= w.slots) return { kind: 'LOCKED', opensAt: i + 1 };
+    const module = worn[i];
+    return module === undefined ? { kind: 'EMPTY' } : { kind: 'PART', module, level: w.rows.find((r) => r.module === module)?.level ?? 1 };
+  });
+}
+
+/** A loadout with slot `index` holding `module` (or emptied with null): a part worn in another slot moves, the gaps close. */
+export function refit(worn: readonly ModuleId[], index: number, module: ModuleId | null): ModuleId[] {
+  const slots: (ModuleId | null)[] = worn.map((m) => (m === module ? null : m));
+  slots[index] = module;
+  return slots.filter((m): m is ModuleId => m !== null);
+}
+
 /** The part's one effect value at `level` (0 below level 1). */
-const effectAt = (id: ModuleId, level: number): number => {
+export const partEffect = (id: ModuleId, level: number): number => {
   const e = MODULES[id].effect;
   const steps = e.dmgPct ?? e.hpPct ?? e.vsBrokenPct ?? e.deathBlastPct;
   return level > 0 && steps ? steps[level - 1]! : 0;
@@ -75,7 +96,7 @@ function workshopOf(doc: BaseDoc, now: number): WorkshopView {
       const top = lv >= MODULE_MAX_LEVEL;
       const price = top ? null : MODULES[module].prices[lv];
       return {
-        module, level: lv, effect: effectAt(module, lv), nextEffect: top ? null : effectAt(module, lv + 1),
+        module, level: lv, effect: partEffect(module, lv), nextEffect: top ? null : partEffect(module, lv + 1),
         next: price ? { cost: price.cost, resource: MODULES[module].resource, seconds: price.seconds } : null,
         refusal: refusalOf(doc, { kind: 'START_MODULE', module }, now),
       };

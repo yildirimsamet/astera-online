@@ -526,7 +526,9 @@ export const base2 = {
   modules: {
     noWorkshop: "Construye primero un Taller de módulos",
     parts: "Piezas",
-    fit: "Equipar naves · 1 pieza por tipo",
+    slotPart: "{{name}}, nivel {{level}}", slotEmpty: "Ranura libre", slotLocked: "Se abre con el Taller de Módulos {{level}}", takeOff: "Quitar",
+    worn: "Equipada",
+    fit: "Equipar naves",
     none: "Ninguna",
     upgrading: "Mejorando",
     items: {

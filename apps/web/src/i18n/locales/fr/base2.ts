@@ -526,7 +526,9 @@ export const base2 = {
   modules: {
     noWorkshop: "Construis d'abord un Atelier de modules",
     parts: "Pièces",
-    fit: "Équiper les vaisseaux · 1 pièce par type",
+    slotPart: "{{name}}, niveau {{level}}", slotEmpty: "Emplacement libre", slotLocked: "S’ouvre avec l’Atelier de modules {{level}}", takeOff: "Retirer",
+    worn: "Équipée",
+    fit: "Équiper les vaisseaux",
     none: "Aucune",
     upgrading: "Amélioration",
     items: {
