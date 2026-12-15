@@ -6,7 +6,7 @@ import { JET_FLICKER_RATE, forwardPace, jetsOf } from '../src/v2base/exhaust.js'
 import { FLEET_V2_ASSET_MANIFEST } from '../src/ui/fleet-v2-assets.js';
 import { KIT_SHIPS } from '../src/v2base/kitModels.js';
 import { SHELL_RADIUS } from '@astera/rules/siege2d';
-import { SHIP_H, fireOf, motesOf, shakeOf, statusMotes, type Mote, type Place } from '../src/v2base/siegeFx.js';
+import { SHIP_H, fireOf, motesOf, ruinMotes, shakeOf, statusMotes, type Mote, type Place } from '../src/v2base/siegeFx.js';
 import type { SiegeMoment } from '../src/v2base/siegeView.js';
 
 /**
@@ -539,5 +539,52 @@ describe('v2 battle: a blast cools and breaks up', () => {
     const shot = motesOf(moment({ kind: 'BLOW', by: 'SWARM' }), none)[0]!;
     expect(shot.cool).toBe(false);
     for (const t of [0, 0.5, 1]) expect(fireOf(shot, t)).toEqual({ heat: 1, erode: 0 });
+  });
+});
+
+/**
+ * A fallen building keeps burning (review 2026-12-15 C5; VFX brief): before, a ruin only darkened. Now its fire smoulders
+ * on for the rest of the battle — a dark smoke column rising and leaning, and embers glowing low in the rubble.
+ */
+describe('v2 battle: a ruin burns on', () => {
+  const building = (over: Partial<Parameters<typeof ruinMotes>[0][number]> = {}) =>
+    ({ id: 'b1', type: 'ALLOY_REFINERY', cx: 20, cy: 14, w: 3, h: 3, alive: false, ...over });
+
+  it('a standing building and a broken wall do not burn', () => {
+    expect(ruinMotes([building({ alive: true })], 5)).toEqual([]);
+    expect(ruinMotes([building({ type: 'ENERGY_WALL', w: 1, h: 1 })], 5)).toEqual([]);
+  });
+
+  it('smoke rises from it, grey and dull (dark soot vanishes on the dark floor), staggered so the column never breaks', () => {
+    const held = ruinMotes([building()], 5);
+    const smoke = held.filter((h) => h.mote.art === 'SMOKE');
+    expect(smoke.length).toBeGreaterThanOrEqual(3);
+    for (const h of smoke) {
+      expect(h.mote.glow).toBe(0);
+      expect(h.mote.to[2]).toBeGreaterThan(h.mote.from[2] + 1);
+      const [r, g, b] = [1, 3, 5].map((i) => parseInt(h.mote.color.slice(i, i + 2), 16));
+      expect(r!).toBeLessThan(0x80);
+      expect(Math.max(r!, g!, b!) - Math.min(r!, g!, b!)).toBeLessThan(0x18);
+      expect(Math.hypot(h.mote.from[0] - 20, h.mote.from[1] - 14)).toBeLessThan(1.6);
+    }
+    const ages = smoke.map((h) => h.age / h.mote.life);
+    expect(Math.max(...ages) - Math.min(...ages)).toBeGreaterThan(0.3);
+  });
+
+  it('embers glow low in the rubble in a fire\'s colour', () => {
+    const embers = ruinMotes([building()], 5).filter((h) => h.mote.art !== 'SMOKE');
+    expect(embers.length).toBeGreaterThan(0);
+    for (const h of embers) {
+      expect(h.mote.from[2]).toBeLessThan(0.8);
+      expect(parseInt(h.mote.color.slice(1, 3), 16)).toBeGreaterThan(0xc0);
+    }
+  });
+
+  it('a bigger ruin smokes higher; each ruin is out of step with the next', () => {
+    const top = (b: ReturnType<typeof building>) => Math.max(...ruinMotes([b], 5).filter((h) => h.mote.art === 'SMOKE').map((h) => h.mote.to[2]));
+    expect(top(building({ w: 4, h: 4 }))).toBeGreaterThan(top(building({ w: 2, h: 2 })));
+    const a = ruinMotes([building({ id: 'a' })], 5)[0]!.age;
+    const b = ruinMotes([building({ id: 'zz' })], 5)[0]!.age;
+    expect(a).not.toBeCloseTo(b, 3);
   });
 });

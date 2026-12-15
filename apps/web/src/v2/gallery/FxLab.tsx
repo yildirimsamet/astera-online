@@ -2,7 +2,7 @@ import { Canvas, useFrame } from '@react-three/fiber';
 import { Suspense, useRef } from 'react';
 import { GRID } from '@astera/rules/base2d';
 import { SiegeFx, type FxHandle } from '../../v2base/SiegeFx.js';
-import { SHIP_H, motesOf, type Mote } from '../../v2base/siegeFx.js';
+import { SHIP_H, motesOf, ruinMotes, type Held, type Mote } from '../../v2base/siegeFx.js';
 import type { SiegeMoment } from '../../v2base/siegeView.js';
 
 const HALF = GRID.size / 2;
@@ -42,8 +42,14 @@ const DUSTS: { label: string; at: (x: number) => Mote[] }[] = [
   { label: 'puffs', at: (x) => puffs(x, 2.4, '#7d7468', false) },
   { label: 'puffs+RING', at: (x) => [...puffs(x, 2.4, '#7d7468', false), { ...flat('RING', x, 1.8, '#ffb070'), life: 0.25 }] },
 ];
+/** `?show=ruin`: a fallen building's fire with its embers swapped, one candidate a column. */
+const EMBERS: { label: string; art: Mote['art'] }[] = [{ label: 'FLAME', art: 'FLAME' }, { label: 'SPARK', art: 'SPARK' }, { label: 'TONGUE', art: 'TONGUE' }, { label: 'none', art: 'FLAME' }];
+const ruins = (now: number): Held[] => EMBERS.flatMap((e, i) => ruinMotes([{ id: e.label, type: 'ALLOY_REFINERY', cx: HALF + (i - 1.5) * GAP, cy: HALF, w: 3, h: 3, alive: false }], now)
+  .filter((h) => e.label !== 'none' || h.mote.art === 'SMOKE')
+  .map((h) => (h.mote.art === 'FLAME' ? { ...h, mote: { ...h.mote, art: e.art } } : h)));
 const show = new URLSearchParams(window.location.search).get('show');
-const SHOW = show === 'dust' ? DUSTS.map((d) => ({ label: d.label, spawn: d.at }))
+const SHOW = show === 'ruin' ? EMBERS.map((e) => ({ label: e.label, spawn: (): Mote[] => [] }))
+  : show === 'dust' ? DUSTS.map((d) => ({ label: d.label, spawn: d.at }))
   : COLUMNS.map((c) => ({ label: c.label, spawn: (x: number) => loss(x).flatMap(c.swap) }));
 
 function Loop() {
@@ -56,7 +62,7 @@ function Loop() {
       clock.current = 0;
       SHOW.forEach((c, i) => { fx.current?.spawn(c.spawn(HALF + (i - (SHOW.length - 1) / 2) * GAP)); });
     }
-    fx.current?.step(s);
+    fx.current?.step(s, show === 'ruin' ? ruins(performance.now() / 1000) : undefined);
   });
   return <SiegeFx ref={fx} />;
 }

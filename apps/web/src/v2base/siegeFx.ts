@@ -651,6 +651,47 @@ const SPARK_LIFE = 0.5;
  * - A quarter left: sparks spit from it too (`SPARK`): one more hit.
  * Each ship's loops start at their own point, so a jammed line does not crackle in step.
  */
+/** A building as the siege holds it, for its ruin's fire (`ruinMotes`). */
+export interface RuinSite { id: string; type: string; cx: number; cy: number; w: number; h: number; alive: boolean }
+const RUIN_SMOKE_LIFE = 3.2;
+const EMBER_LIFE = 0.9;
+
+/**
+ * A fallen building burns on for the rest of the battle (review 2026-12-15 C5; VFX brief). What happens: its fuel and
+ * cabling smoulder in the rubble, throwing a dark column of smoke that rises and leans, with embers glowing low. Asset:
+ * `SMOKE` (`t-smoke01`) three staggered puffs; embers `FLAME` (`impactflame01`), picked in fx-lab over `SPARK` and
+ * `TONGUE`. Why: a ruin that only darkens reads as switched off; one that burns reads as destroyed.
+ */
+export function ruinMotes(sites: readonly RuinSite[], now: number): Held[] {
+  const out: Held[] = [];
+  for (const b of sites) {
+    if (b.alive || b.type === 'ENERGY_WALL') continue;
+    let seed = 0;
+    for (const c of b.id) seed = (seed * 31 + c.charCodeAt(0)) % 9973;
+    const phase = (seed * 0.6180339887) % 1;
+    const span = Math.max(b.w, b.h);
+    const lean = phase * Math.PI * 2;
+    for (let k = 0; k < 3; k++) {
+      const off = ((k * 0.37 + phase) % 1 - 0.5) * span * 0.4;
+      const from: At = [b.cx + off, b.cy - off * 0.6, 0.4];
+      const to: At = [from[0] + Math.cos(lean) * span * 0.35, from[1] + Math.sin(lean) * span * 0.35, 0.4 + span * 1.1];
+      out.push({
+        mote: mote('SMOKE', from, { to, color: '#6b655f', glow: 0, heat: true, life: RUIN_SMOKE_LIFE, size: [span * 0.45, span * 1.05], turn: lean + k, fade: [0.15, 0.55] }),
+        age: (((now / RUIN_SMOKE_LIFE) + phase + k / 3) % 1) * RUIN_SMOKE_LIFE,
+      });
+    }
+    for (let k = 0; k < 2; k++) {
+      const a = lean + k * 2.6;
+      const at: At = [b.cx + Math.cos(a) * span * 0.2, b.cy + Math.sin(a) * span * 0.2, 0.35];
+      out.push({
+        mote: mote('FLAME', at, { color: '#ff7a2a', glow: 0.3, life: EMBER_LIFE, size: [span * 0.34, span * 0.46], turn: a, fade: [0.2, 0.5] }),
+        age: (((now / EMBER_LIFE) + phase + k * 0.5) % 1) * EMBER_LIFE,
+      });
+    }
+  }
+  return out;
+}
+
 export function statusMotes(ships: readonly ShipState[], now: number): Held[] {
   const out: Held[] = [];
   for (const s of ships) {
