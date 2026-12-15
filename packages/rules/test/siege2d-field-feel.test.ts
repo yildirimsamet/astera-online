@@ -19,8 +19,9 @@ const field = (attack: readonly FleetShip[], defence: readonly FleetShip[], seed
 const seconds = (s: FieldState): number => s.tick / MEYDAN.tickRate;
 const gap = (a: FieldShip, b: FieldShip): number => Math.sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y)) - a.radius - b.radius;
 const CLOSE: readonly ShipType[] = ['SWARM', 'SHIELD', 'GUARDIAN', 'HUNTER', 'ASSASSIN'];
-const MID: readonly ShipType[] = ['VORTEX', 'EMP', 'REPAIR'];
-const LONG: readonly ShipType[] = ['SNIPER', 'LANCER', 'BOMBER'];
+// The Bomber flies in the mid band (owner 2026-12-15: "menzil mesafesi fazla, orta mesafeye çek").
+const MID: readonly ShipType[] = ['VORTEX', 'EMP', 'REPAIR', 'BOMBER'];
+const LONG: readonly ShipType[] = ['SNIPER', 'LANCER'];
 const ALL: readonly ShipType[] = [...CLOSE, ...MID, ...LONG];
 /** One of each kind on the attacking side, nobody against it: their numbers as the field gives them. */
 const kinds = (): Map<ShipType, FieldShip> => {

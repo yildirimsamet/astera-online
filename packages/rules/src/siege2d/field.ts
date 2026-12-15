@@ -80,7 +80,8 @@ export const FIELD_ROLE: Readonly<Record<ShipType, FieldRoleSpec>> = {
   VORTEX:   { range: 15.0, near: 8.0,  speed: 2.1,  move: 'KITE',    pick: 'DENSEST',  hp: 300, blow: 24,  every: 4.05, aim: 0.45, fly: 22, armor: 2, turnRate: 3.5, taunts: false },
   SHREDDER: { range: 16.0, near: 8.5,  speed: 2.3,  move: 'KITE',    pick: 'ARMORED',  hp: 165, blow: 13,  every: 1.55, aim: 0.22, fly: 32, armor: 1, turnRate: 4.0, taunts: false, shredAmount: 9, shredSecs: 5.5 },
   EMP:      { range: 16.5, near: 8.5,  speed: 2.1,  move: 'KITE',    pick: 'DENSEST',  hp: 290, blow: 22,  every: 3.65, aim: 0.45, fly: 26, armor: 2, turnRate: 3.5, taunts: false },
-  BOMBER:   { range: 24.5, near: 12.5, speed: 1.8,  move: 'KITE',    pick: 'DENSEST',  hp: 155, blow: 44,  every: 3.25, aim: 0.45, fly: 12.5, armor: 0, turnRate: 3.0, taunts: false },
+  // Mid band (owner 2026-12-15: "orta mesafeye çek"): it lobs from behind the line, not from across the field.
+  BOMBER:   { range: 16.0, near: 8.5,  speed: 1.8,  move: 'KITE',    pick: 'DENSEST',  hp: 155, blow: 44,  every: 3.25, aim: 0.45, fly: 12.5, armor: 0, turnRate: 3.0, taunts: false },
   LANCER:   { range: 26.0, near: 13.0, speed: 1.85, move: 'KITE',    pick: 'ARMORED',  hp: 200, blow: 95,  every: 3.40, aim: 0.55, fly: 40, armor: 1, turnRate: 3.5, taunts: false },
   SNIPER:   { range: 27.0, near: 13.5, speed: 2.0,  move: 'KITE',    pick: 'ARMORED',  hp: 112, blow: 52,  every: 3.00, aim: 0.40, fly: 44, armor: 0, turnRate: 4.0, taunts: false },
 };
@@ -198,8 +199,8 @@ type Rank = 0 | 1 | 2;
 /** 3 tactical ranks matching the 3 range bands (K9): 0 = Close/Front, 1 = Mid/Support & Control, 2 = Long/Artillery. */
 const RANK: Readonly<Record<ShipType, Rank>> = {
   SHIELD: 0, BULWARK: 0, GUARDIAN: 0, SWARM: 0, HUNTER: 0, ASSASSIN: 0,
-  REPAIR: 1, SHREDDER: 1, VORTEX: 1, EMP: 1,
-  BOMBER: 2, LANCER: 2, SNIPER: 2,
+  REPAIR: 1, SHREDDER: 1, VORTEX: 1, EMP: 1, BOMBER: 1,
+  LANCER: 2, SNIPER: 2,
 };
 interface Segment { cx: number; width: number }
 const MID = MEYDAN.width / 2;
@@ -1275,7 +1276,10 @@ export function stepField(state: FieldState): void {
 function end(state: FieldState): boolean {
   const a = state.ships.some((u) => u.team === 'ATTACK' && fights(u));
   const d = state.ships.some((u) => u.team === 'DEFENSE' && fights(u));
-  if (a && d && state.tick < MEYDAN.maxSeconds * MEYDAN.tickRate) return false;
+  const timeUp = state.tick >= MEYDAN.maxSeconds * MEYDAN.tickRate;
+  if (a && d && !timeUp) return false;
+  // The last shots land first (owner 2026-12-15: "son kurşun düşünce bitmeli"): a bolt in the air can still kill.
+  if (!timeUp && (state.shells.length > 0 || state.bolts.length > 0)) return false;
   state.finished = true;
   state.winner = a && !d ? 'ATTACK' : d && !a ? 'DEFENSE' : null;
   return true;

@@ -59,6 +59,13 @@ const GOLDEN: Record<string, Record<string, string>> = {
     emptySky: '5db37e02@1449 ATTACK 100% 3★',
     homeHolds: 'eb5b9187@435 DEFENSE 0% 0★',
   },
+  // 2026-12-15: v4.0.2 — the Bomber flies in the mid band (range 16, near 8.5, mid rank); the field ends only once its
+  // last shells and bolts have landed (owner: "son kurşun düşünce bitmeli").
+  'v4.0.2': {
+    fieldAndSiege: '916ea25e@1917 ATTACK 100% 3★',
+    emptySky: '86a376f2@1601 ATTACK 100% 3★',
+    homeHolds: '3b11c488@451 DEFENSE 0% 0★',
+  },
 };
 
 describe('siege2d golden battles', () => {

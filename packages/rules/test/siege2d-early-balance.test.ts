@@ -63,8 +63,9 @@ describe('Faz 2: Early Game 6 ships, 3-band ranges (K9), and Hangar ladder (A1)'
 
   it('enforces the owner 3-band range contract (K9): Close 5–6, Mid 12–18, Long 24–28', () => {
     const close: ShipType[] = ['SWARM', 'BULWARK', 'SHIELD', 'GUARDIAN', 'ASSASSIN', 'HUNTER'];
-    const mid: ShipType[] = ['REPAIR', 'SHREDDER', 'VORTEX', 'EMP'];
-    const long: ShipType[] = ['BOMBER', 'LANCER', 'SNIPER'];
+    // The Bomber moved to the mid band (owner 2026-12-15).
+    const mid: ShipType[] = ['REPAIR', 'SHREDDER', 'VORTEX', 'EMP', 'BOMBER'];
+    const long: ShipType[] = ['LANCER', 'SNIPER'];
 
     for (const s of close) {
       expect(FIELD_ROLE[s].range, `${s} close`).toBeGreaterThanOrEqual(5.0);
