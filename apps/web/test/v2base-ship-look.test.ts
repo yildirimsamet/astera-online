@@ -169,8 +169,15 @@ describe('v2 ships: type by its own colour, team by a mark, a border in the hull
     expect(hullTint('DEFENSE', 1).r).toBeGreaterThan(1.5);
   });
 
+  it('a white hull is bordered in black (owner 2026-12-15: "Beyaz gemilerin outline rengi siyah olmalı")', () => {
+    for (const ship of ['SWARM', 'GUARDIAN'] as const) {
+      const l = outlineOf(ship).getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace).l;
+      expect(l, ship).toBeLessThan(0.1);
+    }
+  });
+
   it('each hull wears the colour of its own texture, and its border is that colour a tone lighter', () => {
-    for (const ship of SHIP_TYPES) {
+    for (const ship of SHIP_TYPES.filter((t) => t !== 'SWARM' && t !== 'GUARDIAN')) {
       const own = new THREE.Color(HULL_COLOR[ship]);
       const border = outlineOf(ship);
       const a = own.getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace), b = border.getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace);

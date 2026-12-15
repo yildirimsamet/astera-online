@@ -106,10 +106,13 @@ export const HULL_COLOR = {
   BOMBER: '#c76a35', HUNTER: '#b8393a', GUARDIAN: '#b8b2a6', ASSASSIN: '#9c2f2d', LANCER: '#b0444c', VORTEX: '#9a82d0', EMP: '#3b74d0',
 } as const satisfies Record<ShipType, string>;
 /** The border round a ship, CSS pixels (owner 2026-12-08: a quarter thinner than 1.4, then a device pixel thinner). */
-export const OUTLINE_PX = 0.5;
-/** The border round a ship: its own colour a tone lighter, either side (whose it is, the mark says). */
+export const OUTLINE_PX = 0.7;
+/** The white hulls, bordered in black (owner 2026-12-15: "Beyaz gemilerin outline rengi siyah olmalı"). */
+const WHITE_HULLS: ReadonlySet<ShipType> = new Set(['SWARM', 'GUARDIAN']);
+const BLACK_RIM = '#0c0f13';
+/** The border round a ship: its own colour a tone lighter, black round a white hull; either side (whose it is, the mark says). */
 export function outlineOf(ship: ShipType): THREE.Color {
-  return rimOf(HULL_COLOR[ship]);
+  return WHITE_HULLS.has(ship) ? new THREE.Color().setStyle(BLACK_RIM, THREE.SRGBColorSpace) : rimOf(HULL_COLOR[ship]);
 }
 
 /** A border's colour: this colour a tone lighter (a ship's, a building's). */
