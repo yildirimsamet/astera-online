@@ -9,6 +9,7 @@ const HALF = GRID.size / 2;
 const GAP = 3.4;
 const LOOP_S = 2.4;
 
+
 /** A ship lost over the middle of the lab, as the battle draws it. */
 const loss = (x: number): Mote[] => {
   const m: SiegeMoment = { kind: 'LOSS', by: 'SHIELD', from: 0, x0: x, y0: HALF, x1: x, y1: HALF };
@@ -21,6 +22,29 @@ const COLUMNS: { label: string; swap: (m: Mote) => Mote[] }[] = [
   { label: 'now', swap: (m) => [m] },
 ];
 
+const GROUND = 0.08;
+const puffs = (x: number, size: number, color: string, flat: boolean): Mote[] => Array.from({ length: 6 }, (_, k) => {
+  const a = k * 1.047 + 0.3;
+  const far = size * 0.45;
+  return {
+    art: 'SMOKE', from: [x, HALF, GROUND + 0.05], to: [x + Math.cos(a) * far, HALF + Math.sin(a) * far, GROUND + (flat ? 0.05 : 0.5)], lob: 0, delay: k * 0.015,
+    life: 0.75, size: [size * 0.25, size * 0.5], wide: 1, reach: 'FACE', turn: a, spin: 0.6, ground: flat, color, glow: 0, heat: true, cool: false, play: true, fade: [0.05, 0.6],
+  };
+});
+const flat = (art: Mote['art'], x: number, size: number, color: string): Mote => ({
+  art, from: [x, HALF, GROUND], to: [x, HALF, GROUND], lob: 0, delay: 0, life: 0.5, size: [size * 0.6, size], wide: 1, reach: 'FACE', turn: 0.4, spin: 0, ground: true,
+  color, glow: 0.12, heat: false, cool: false, play: true, fade: [0.05, 0.5],
+});
+/** `?show=dust`: a wreck's dust where it hits the floor, one candidate a column. */
+const DUSTS: { label: string; at: (x: number) => Mote[] }[] = [
+  { label: 'DUST ring', at: (x) => [flat('DUST', x, 2.4, '#8f95a0')] },
+  { label: 'RING spikes', at: (x) => [flat('RING', x, 2.4, '#b8a898')] },
+  { label: 'puffs', at: (x) => puffs(x, 2.4, '#7d7468', false) },
+  { label: 'puffs+RING', at: (x) => [...puffs(x, 2.4, '#7d7468', false), { ...flat('RING', x, 1.8, '#ffb070'), life: 0.25 }] },
+];
+const SHOW = new URLSearchParams(window.location.search).get('show') === 'dust' ? DUSTS.map((d) => ({ label: d.label, spawn: d.at }))
+  : COLUMNS.map((c) => ({ label: c.label, spawn: (x: number) => loss(x).flatMap(c.swap) }));
+
 function Loop() {
   const fx = useRef<FxHandle>(null);
   const clock = useRef(LOOP_S);
@@ -29,7 +53,7 @@ function Loop() {
     clock.current += s;
     if (clock.current >= LOOP_S) {
       clock.current = 0;
-      COLUMNS.forEach((c, i) => { fx.current?.spawn(loss(HALF + (i - (COLUMNS.length - 1) / 2) * GAP).flatMap(c.swap)); });
+      SHOW.forEach((c, i) => { fx.current?.spawn(c.spawn(HALF + (i - (SHOW.length - 1) / 2) * GAP)); });
     }
     fx.current?.step(s);
   });
@@ -53,7 +77,7 @@ export function FxLab() {
         <Suspense fallback={null}><Loop /></Suspense>
       </Canvas>
       <div style={{ position: 'absolute', top: 8, left: 0, right: 0, display: 'flex', justifyContent: 'space-around', color: '#9fc4ff', font: '600 10px/1.2 monospace' }}>
-        {COLUMNS.map((c) => <span key={c.label}>{c.label}</span>)}
+        {SHOW.map((c) => <span key={c.label}>{c.label}</span>)}
       </div>
     </div>
   );

@@ -114,12 +114,29 @@ const death = (at: At, size: number): Mote[] => [
     to: [at[0], at[1], at[2] + size * 0.2 + size * 0.55], color: '#2a2420', glow: 0, heat: true, delay: 0.7, life: 1.1, size: [size * 0.45, size * 0.9], fade: [0.2, 0.5],
   }),
 ];
-const dust = (at: At, size: number, delay: number, color: string, life = 0.5): Mote =>
-  mote('DUST', [at[0], at[1], 0.08], { ground: true, color, glow: 0.12, delay, life, size: [size * 0.6, size], fade: [0.05, 0.5] });
-
-const isShip = (by: string | undefined): by is ShipType => by !== undefined && Object.hasOwn(COLD, by);
 /** A different turn for each, the same every time it is drawn. */
 const turnOf = (x: number, y: number): number => (x * 1.7 + y * 2.9) % 6.283;
+/**
+ * Dust kicked off the floor (VFX brief, fx-lab 2026-12-15). What happens: a blow or a landing throws the floor's grit
+ * outward and up in clumps that roll and thin. Asset: `SMOKE` (`t-smoke01`) as six clumps, each its own way, reach and
+ * size; picked of 4 (the soft `whiteshockwave01` ring, `impactring01` spikes, clumps, clumps with spikes). Why: a ring
+ * of light reads as a glow halo; clumps read as matter, thrown.
+ */
+const dust = (at: At, size: number, delay: number, color: string, life = 0.5): Mote[] => {
+  const seed = turnOf(at[0], at[1]);
+  return Array.from({ length: 6 }, (_, k) => {
+    const wobble = Math.sin(seed * 3.1 + k * 2.39);
+    const way = seed + k * 1.047 + wobble * 0.35;
+    const reach = size * 0.45 * (1 + 0.15 * Math.sin(seed + k * 1.7));
+    const bulk = 1 + 0.15 * Math.cos(seed * 1.3 + k * 2.1);
+    return mote('SMOKE', [at[0], at[1], 0.12], {
+      to: [at[0] + Math.cos(way) * reach, at[1] + Math.sin(way) * reach, 0.12 + size * 0.2], color, glow: 0, heat: true, turn: way, spin: 0.6,
+      delay: delay + k * 0.015, life: life * 1.5, size: [size * 0.25 * bulk, size * 0.5 * bulk], fade: [0.05, 0.6],
+    });
+  });
+};
+
+const isShip = (by: string | undefined): by is ShipType => by !== undefined && Object.hasOwn(COLD, by);
 
 /** Bits of hot metal thrown off what is struck, falling. */
 const shards = (at: At, color: string, count: number, reach: number, delay: number, turn: number): Mote[] =>
@@ -275,7 +292,7 @@ function shot(by: string | undefined, a: At, b: At): Mote[] {
     case 'MORTAR': return [
       mote('FLAME', a, { color, life: 0.22, size: [1.2, 1.6], turn }),
       mote('BLADE', a, { to: b, color: '#3a2a20', glow: 0, life: 0.34, lob: 4.5, size: [0.42, 0.42], wide: 1.4, reach: 'ALONG', play: false, fade: [0, 0] }),
-      ...boom(b, 3.4, 0.34), dust(b, 4, 0.34, '#9a9088'),
+      ...boom(b, 3.4, 0.34), ...dust(b, 4, 0.34, '#9a9088'),
     ];
     case 'THORN': return [
       muzzle(a, b, 0.7, color, 0),
@@ -508,10 +525,10 @@ export function motesOf(m: SiegeMoment, place: (idx: number) => Place | undefine
     ];
     case 'LAND': return [
       mote('BLADE', [x0, y0, h0 + 8], { to: [x0, y0, h0 + 0.4], color: '#7fe6ff', life: LANDING_S * 0.62, size: [bulk * 0.16, bulk * 0.28], wide: 7, reach: 'ALONG', play: false, fade: [0.1, 0.4] }),
-      dust([x0, y0, 0], bulk * 2.1, LANDING_S * 0.72, '#b9c4d4'),
+      ...dust([x0, y0, 0], bulk * 2.1, LANDING_S * 0.72, '#b9c4d4'),
       mote('RING', [x0, y0, 0.1], { ground: true, color: '#7fe6ff', delay: LANDING_S * 0.72, life: 0.28, size: [bulk * 0.7, bulk * 1.7], turn, fade: [0, 0.5] }),
     ];
-    case 'OUT': return [dust([x0, y0, 0], bulk * 1.6, 0, '#b09a8c'), mote('RING', [x0, y0, 0.1], { ground: true, color: HOSTILE, life: 0.3, size: [bulk * 0.7, bulk * 1.7], turn, fade: [0, 0.5] })];
+    case 'OUT': return [...dust([x0, y0, 0], bulk * 1.6, 0, '#b09a8c'), mote('RING', [x0, y0, 0.1], { ground: true, color: HOSTILE, life: 0.3, size: [bulk * 0.7, bulk * 1.7], turn, fade: [0, 0.5] })];
     case 'LOSS': return [
       ...death([x0, y0, h0], bulk * 1.6),
       ...shards([x0, y0, h0], '#ffd9a0', 7, bulk * 1.5, 0.03, turn),
@@ -520,7 +537,7 @@ export function motesOf(m: SiegeMoment, place: (idx: number) => Place | undefine
         to: [x0 + Math.cos(turn) * bulk * 0.8, y0 + Math.sin(turn) * bulk * 0.8, 0.1], color: '#ff8a3a', delay: 0.06, life: 0.42, lob: 0.3,
         size: [bulk * 0.42, bulk * 0.3], wide: 2, reach: 'ALONG', play: false, fade: [0, 0.1],
       }),
-      dust([x0 + Math.cos(turn) * bulk * 0.8, y0 + Math.sin(turn) * bulk * 0.8, 0], bulk * 1.5, 0.46, '#8f95a0'),
+      ...dust([x0 + Math.cos(turn) * bulk * 0.8, y0 + Math.sin(turn) * bulk * 0.8, 0], bulk * 1.5, 0.46, '#7d7468'),
       mote('SCORCH', [x0 + Math.cos(turn) * bulk * 0.8, y0 + Math.sin(turn) * bulk * 0.8, 0.07], { ground: true, color: '#1c1410', glow: 0, delay: 0.46, life: 4, size: [bulk * 1.3, bulk * 1.3], turn, play: false, fade: [0.02, 0.5] }),
     ];
     case 'FALL': {
@@ -533,7 +550,7 @@ export function motesOf(m: SiegeMoment, place: (idx: number) => Place | undefine
         ...boom([x0 + size * 0.22, y0 - size * 0.18, size * 0.2], size * 1.0, 0.12, '#ff8a2a'),
         ...boom([x0 - size * 0.24, y0 + size * 0.16, size * 0.2], size * 0.9, 0.2, '#e8481c'),
         mote('RING', [x0, y0, size * 0.35], { color: '#ffe2b4', life: 0.26, size: [size * 0.8, size * 2], turn, fade: [0, 0.5] }),
-        dust([x0, y0, 0], size * 2.1, 0.05, '#a4a8b0', 0.75),
+        ...dust([x0, y0, 0], size * 2.1, 0.05, '#a4a8b0', 0.75),
         mote('TONGUE', [x0, y0, size * 0.35], { color: '#ff9a3c', delay: 0.2, life: 0.9, size: [size * 0.7, size * 0.9], fade: [0.1, 0.4] }),
         mote('SMOKE', [x0, y0, size * 0.5], { to: [x0, y0, size * 0.5 + 2], color: '#565b64', glow: 0, heat: true, delay: 0.3, life: 1.3, size: [size, size * 1.7], fade: [0.2, 0.5] }),
         mote('CRACK', [x0, y0, 0.07], { ground: true, color: '#ff8a3a', glow: 0.5, life: 5, size: [size * 1.5, size * 1.5], turn, play: false, fade: [0, 0.85] }),
@@ -542,13 +559,13 @@ export function motesOf(m: SiegeMoment, place: (idx: number) => Place | undefine
     case 'BREAK': return [
       mote('ELECTRIC', [x0, y0, 0.7], { color: '#7cc4ff', life: 0.32, size: [1.6, 1.6], turn, fade: [0, 0.3] }),
       spark([x0, y0, 0.7], '#9fd6ff', 1.5, 0, turn),
-      dust([x0, y0, 0], 1.5, 0.04, '#9aa4b4'),
+      ...dust([x0, y0, 0], 1.5, 0.04, '#9aa4b4'),
     ];
     case 'TRAP': return m.by === 'PULSE_SPRING'
-      ? [mote('RING', [x0, y0, 0.12], { ground: true, color: '#ffb05a', life: 0.34, size: [0.6, 3], turn, fade: [0, 0.4] }), dust([x0, y0, 0], 2, 0, '#b0a090')]
+      ? [mote('RING', [x0, y0, 0.12], { ground: true, color: '#ffb05a', life: 0.34, size: [0.6, 3], turn, fade: [0, 0.4] }), ...dust([x0, y0, 0], 2, 0, '#b0a090')]
       : m.by === 'EMP_TRAP'
-        ? [...boom([x0, y0, 0.5], 4, 0, '#ffb44a'), mote('ELECTRIC', [x0, y0, 0.6], { color: '#ffe27a', life: 0.4, size: [4, 4], turn, fade: [0, 0.3] }), dust([x0, y0, 0], 5, 0.04, '#a0988c', 0.7)]
-        : [...boom([x0, y0, 0.4], 2.8, 0), dust([x0, y0, 0], 3.4, 0.03, '#a0988c', 0.6)];
+        ? [...boom([x0, y0, 0.5], 4, 0, '#ffb44a'), mote('ELECTRIC', [x0, y0, 0.6], { color: '#ffe27a', life: 0.4, size: [4, 4], turn, fade: [0, 0.3] }), ...dust([x0, y0, 0], 5, 0.04, '#a0988c', 0.7)]
+        : [...boom([x0, y0, 0.4], 2.8, 0), ...dust([x0, y0, 0], 3.4, 0.03, '#a0988c', 0.6)];
     case 'HIT':
     case 'HURT': return [];
   }
@@ -605,11 +622,11 @@ export function rocketMotes(kind: 'TOUCHDOWN' | 'LIFTOFF', x: number, y: number)
   if (lift) {
     return [
       mote('SPIKES', [x, y, 0.3 * SCALE], { color: '#ffffff', life: 0.12, size: [1.2 * SCALE, 2.2 * SCALE], fade: [0, 0.5] }),
-      ...smoke, dust([x, y, 0], 6 * SCALE, 0, '#8f949c', 1),
+      ...smoke, ...dust([x, y, 0], 6 * SCALE, 0, '#8f949c', 1),
     ];
   }
   return [
-    dust([x, y, 0], 5 * SCALE, 0, '#8f949c', 0.8), ...smoke,
+    ...dust([x, y, 0], 5 * SCALE, 0, '#8f949c', 0.8), ...smoke,
     mote('RING', [x, y, 0.1], { ground: true, color: '#c9d3df', life: 0.35, size: [1 * SCALE, 4.5 * SCALE], fade: [0, 0.5] }),
     // It scorches the ground for the whole battle.
     mote('SCORCH', [x, y, 0.07], { ground: true, color: '#1c1410', glow: 0, life: 999, size: [2.4 * SCALE, 2.4 * SCALE], play: false, fade: [0.02, 0] }),

@@ -18,6 +18,11 @@ const none = (): Place | undefined => undefined;
 const moment = (over: Partial<SiegeMoment>): SiegeMoment => ({ kind: 'BLOW', by: 'SWARM', from: 0, x0: 10, y0: 10, x1: 13, y1: 14, ...over });
 const look = (m: readonly Mote[]) => m.map((x) => `${x.art}:${x.color}`).sort().join('|');
 const DEFENSES = ['BASTION', 'HARPOON', 'MORTAR', 'THORN', 'ARC_PYLON'];
+/** Dust kicked off the floor (fx-lab 2026-12-15): puffs that start on the ground and roll outward, after `after` s. */
+const rolls = (motes: readonly Mote[], after = -1): Mote[] => motes.filter((m) => {
+  if (m.art !== 'SMOKE' || m.from[2] > 0.2 || m.delay <= after) return false;
+  return Math.hypot(m.to[0] - m.from[0], m.to[1] - m.from[1]) > 0.1;
+});
 
 describe('v2 battle effects', () => {
   it('every ship type strikes with a look of its own', () => {
@@ -60,7 +65,7 @@ describe('v2 battle effects', () => {
     expect(SHIP_H).toBeGreaterThan(1.8);
     const motes = motesOf(moment({ kind: 'LOSS', by: 'SNIPER', from: 3 }), none);
     expect(motes.some((m) => m.from[2] >= SHIP_H && m.to[2] < 0.5 && m.life > 0.3)).toBe(true);
-    expect(motes.some((m) => m.ground && m.art === 'DUST' && m.delay > 0.3)).toBe(true);
+    expect(rolls(motes, 0.3).length).toBeGreaterThanOrEqual(5);
   });
 
   it('a ship in stealth burns no flames: its engines would give it away (owner 2026-12-09 M2, as the Yarık\'s cloak)', () => {
@@ -139,7 +144,8 @@ describe('v2 battle effects', () => {
     for (const m of fire) expect(m.glow).toBeLessThanOrEqual(0.15);
     // The rolling fireball only ever burns inside the core, after it (fx-lab 2026-12-15), never on its own.
     for (const m of motes.filter((x) => x.art === 'BOOM')) expect(m.delay).toBeGreaterThan(fire[0]!.delay);
-    const soot = motes.filter((m) => m.art === 'SMOKE' && m.glow === 0);
+    // Soot rises from the blast in the air; the floor's dust (`rolls`) is the wreck's, apart.
+    const soot = motes.filter((m) => m.art === 'SMOKE' && m.glow === 0 && m.from[2] > 0.2);
     expect(soot.length).toBeGreaterThan(0);
     for (const m of soot) { expect(m.to[2]).toBeGreaterThan(m.from[2]); expect(parseInt(m.color.slice(1, 3), 16)).toBeLessThan(0x40); }
     expect(motes.filter((m) => m.art === 'STREAK').length).toBeGreaterThanOrEqual(5);
@@ -182,7 +188,7 @@ describe('v2 battle effects', () => {
 
   it('a ship dropped stirs the ground where it comes down, as it touches down', () => {
     const motes = motesOf(moment({ kind: 'LAND', by: 'SHIELD', from: 2 }), none);
-    expect(motes.some((m) => m.ground && m.art === 'DUST' && m.delay > 0)).toBe(true);
+    expect(rolls(motes, 0).length).toBeGreaterThanOrEqual(5);
   });
 
   it('a Swarm lands as one, not as five clouds', () => {
@@ -195,7 +201,8 @@ describe('v2 battle effects', () => {
   it('a fall bursts, rolls dust over the ground and leaves a cracked floor for a while; a bigger building a bigger one', () => {
     const small = motesOf(moment({ kind: 'FALL', by: 'ARC_PYLON', id: 'a', size: 2 }), none);
     const big = motesOf(moment({ kind: 'FALL', by: 'COMMAND_CENTER', id: 'c', size: 4 }), none);
-    for (const art of ['BOOM', 'DUST', 'CRACK'] as const) expect(small.some((m) => m.art === art), art).toBe(true);
+    for (const art of ['BOOM', 'CRACK'] as const) expect(small.some((m) => m.art === art), art).toBe(true);
+    expect(rolls(small).length).toBeGreaterThanOrEqual(5);
     expect(small.find((m) => m.art === 'CRACK')!.life).toBeGreaterThan(3);
     expect(big.find((m) => m.art === 'BOOM')!.size[1]).toBeGreaterThan(small.find((m) => m.art === 'BOOM')!.size[1]);
   });
@@ -493,6 +500,17 @@ describe('v2 battle: a blast cools and breaks up', () => {
       expect(now.erode).toBeGreaterThanOrEqual(last.erode);
       last = now;
     }
+  });
+
+  it('dust is puffs rolling off the floor, never the soft ring (fx-lab 2026-12-15, picked of 4; no glow halo)', () => {
+    const kinds: SiegeMoment['kind'][] = ['SHOT', 'BLOW', 'HEAL', 'TRAP', 'FALL', 'BREAK', 'LAND', 'OUT', 'LOSS'];
+    const all = kinds.flatMap((kind) => [...SHIP_TYPES, ...DEFENSES].flatMap((by) => motesOf(moment({ kind, by, id: 'g', size: 2 }), none)));
+    expect(all.some((m) => m.art === 'DUST')).toBe(false);
+    const puffs = rolls(motesOf(moment({ kind: 'OUT', by: 'SHIELD', from: 2 }), none));
+    // Not a flower: each puff its own way out, its own size.
+    expect(new Set(puffs.map((m) => Math.round(Math.hypot(m.to[0] - m.from[0], m.to[1] - m.from[1]) * 100))).size).toBeGreaterThan(2);
+    expect(new Set(puffs.map((m) => Math.round(m.size[1] * 100))).size).toBeGreaterThan(2);
+    for (const m of puffs) expect(m.glow).toBe(0);
   });
 
   it('a lost ship burns in two layers: the spiked core, then a rolling fireball inside it (fx-lab 2026-12-15, picked of 4)', () => {
