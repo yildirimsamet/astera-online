@@ -158,3 +158,11 @@ Kütüphanede eksik olan: yüksek kaliteli **gemi enkazı / gövde parçası mes
 - 80.lv, "dynamic hexagon shield".
 - realtimevfx.com sketch'leri.
 - Unity Asset Store, "Sci-Fi Tech VFX" (EMP halka filamenti).
+
+## Owner listesi 2026-12-15 gece 2 (sırayla; 5. en son)
+
+1. "Savaş ekranında gezegenin üstüne sis/pus çöküyor gibi oluyor, bir beyazlık ekleniyor. O neyse beğenmedim kaldır onu."
+2. "atölyedeki parçalara falan tıklayınca açılan modalların altındaki bu çerçeve ters. Düzeltilmesi gerekli."
+3. "Parçaların bir icon olarak gözükmesini tasarlanmasını istiyorum. Gemi kartlarının altında slotlar olmalı. Hangi gemiye hangi parçayı taktığım iconlarla gözükmeli. Yani UI/UX diğer oyunlardaki attachment sistemi gibi tasarlanmalı! Savaşta, hangar ekranında vs. gemi kartlarında hangi türde ne takılı görebilmeliyim. Gemi kartının üstündeki parça icon'larına tıklayınca da modal ile ne olduğu gösterilmeli."
+4. "Savaşta, meydan savaşından üs savaşına geçiş kötü olmuş beğenmedim. Eski hali yeterliydi (kamera daha hızlı açı değiştiriyordu ve filoya bir kez odak yapılıyordu sonra kamera serbest bırakılıyordu). Şu anda kamera hem çok çok yavaş açı değiştiriyor, hem de bu açı değiştirme süresince kamerayı hareket ettiremiyorum, odak zorla filoyu takip ediyor."
+5. "optimizasyon sorunları var. Cihaz baya zorlanıyor. İnternetten benzer problemler ve çözümleri için araştırma yap. Sonra bana optimizasyon planını sun: her madde için ne yapacaksın, ne işe yarayacak, görünüşte bir değişiklik/kalite düşüşü olacak mı."
