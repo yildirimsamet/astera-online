@@ -71,7 +71,9 @@ describe('v2 builders at a glance', () => {
   });
 
   it('suggests what can be raised, what the stores can pay for first, the same thing at the same level once', () => {
-    const d: BaseDoc = { ...base(), econ: { ...base().econ, resources: { ALLOY: 1_000, CRYSTAL: 1_000, DEUTERIUM: 0 } } };
+    // At Command Center 2, so the starter's collectors may rise (the Command Center itself waits for its base, 2026-12-15).
+    const km2 = withBuilding(base(), 'cc', { level: 2 });
+    const d: BaseDoc = { ...km2, econ: { ...km2.econ, resources: { ALLOY: 1_000, CRYSTAL: 1_000, DEUTERIUM: 0 } } };
     const list = suggestionsOf(d, T0);
     expect(list.length).toBeGreaterThan(0);
     const ready = list.map((s) => s.ready);

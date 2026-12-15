@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyCommand, settleDoc, speedUpGems, starterBase, type BaseDoc } from '@astera/rules/base2d';
+import { applyCommand, ccBlockers, settleDoc, speedUpGems, starterBase, type BaseDoc } from '@astera/rules/base2d';
 import { commandRequest } from '../src/api/v2Commands.js';
 import { cardOf, clearRow, rowCardOf, selectItem, selectedIds, toggleRowSelection, wallRow } from '../src/v2base/cardModel.js';
 
@@ -11,13 +11,26 @@ import { cardOf, clearRow, rowCardOf, selectItem, selectedIds, toggleRowSelectio
 const T0 = Date.UTC(2026, 11, 2);
 const base = (): BaseDoc => settleDoc(starterBase(T0), T0);
 const rich = (): BaseDoc => ({ ...base(), econ: { ...base().econ, resources: { ALLOY: 5000, CRYSTAL: 5000, DEUTERIUM: 0 } } });
+/** With the rest of what Command Center 1 allows built, so the Command Center may rise (owner 2026-12-15). */
+function built(doc: BaseDoc): BaseDoc {
+  const rest = ccBlockers(doc.econ).flatMap((b) => Array.from({ length: b.missing }, (_, i) => ({ id: `${b.type}${String(i)}`, type: b.type, level: 1 })));
+  return { ...doc, econ: { ...doc.econ, buildings: [...doc.econ.buildings, ...rest] }, placed: { ...doc.placed, ...Object.fromEntries(rest.map((b, i) => [b.id, { x: 3 + i * 4, y: 34 }])) } };
+}
 
 describe('v2 building card', () => {
   it('names the next level of the Command Center, its price and time, and the refusal the rules give', () => {
     const card = cardOf(base(), 'cc', T0);
     expect(card).toMatchObject({ type: 'COMMAND_CENTER', kind: 'BUILDING', level: 1, upgrading: null });
-    expect(card?.next).toMatchObject({ level: 2, cost: 1000, resource: 'ALLOY', seconds: 10, refusal: 'NOT_ENOUGH' });
-    expect(cardOf(rich(), 'cc', T0)?.next?.refusal).toBeNull();
+    expect(card?.next).toMatchObject({ level: 2, cost: 1000, resource: 'ALLOY', seconds: 10, refusal: 'BUILD_FIRST' });
+    expect(cardOf(built(base()), 'cc', T0)?.next?.refusal).toBe('NOT_ENOUGH');
+    expect(cardOf(built(rich()), 'cc', T0)?.next?.refusal).toBeNull();
+  });
+
+  it('names what the Command Center waits for: every building its level allows, built (owner 2026-12-15)', () => {
+    expect(cardOf(base(), 'cc', T0)?.next?.blockers).toEqual(ccBlockers(base().econ));
+    expect(cardOf(base(), 'cc', T0)?.next?.blockers?.length).toBeGreaterThan(0);
+    expect(cardOf(built(rich()), 'cc', T0)?.next?.blockers).toBeUndefined();
+    expect(cardOf(base(), 'ref1', T0)?.next?.blockers).toBeUndefined();
   });
 
   it('tells a level the Command Center has not unlocked yet', () => {
@@ -25,7 +38,7 @@ describe('v2 building card', () => {
   });
 
   it('while upgrading: the end, the whole time, and the gems to finish now', () => {
-    const up = applyCommand(rich(), { kind: 'UPGRADE', id: 'cc' }, T0);
+    const up = applyCommand(built(rich()), { kind: 'UPGRADE', id: 'cc' }, T0);
     if (!up.ok) throw new Error(up.code);
     const card = cardOf(up.doc, 'cc', T0 + 4_000);
     expect(card?.upgrading).toEqual({ endsAt: T0 + 10_000, totalMs: 10_000, finishGems: speedUpGems(6) });
@@ -202,5 +215,12 @@ describe('v2 wall row (comparison row 21)', () => {
       expect(selectedIds(sel)).toEqual([]);
       expect(selectItem('b')).toEqual({ kind: 'single', id: 'b' });
     });
+  });
+});
+
+describe('the refusal of a Command Center that waits for its base', () => {
+  it('maps to its own line', async () => {
+    const { refusalKey } = await import('../src/v2base/names.js');
+    expect(refusalKey('BUILD_FIRST')).toBe('BUILD_FIRST');
   });
 });

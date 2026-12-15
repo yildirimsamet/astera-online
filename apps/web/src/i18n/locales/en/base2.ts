@@ -9,7 +9,7 @@ export const base2 = {
   unreachable: "Could not reach your base",
   retry: "Try again",
   info: {
-    open: "Info", of: "Information: {{name}}", next: "Level {{level}}", unlocks: "New at level {{level}}", tiles: "{{n}} tiles", units: "{{n}} units", minutes: "{{n}} min", percent: "{{n}}%", from: "Level {{level}}", fleet: "Fleet in the hangars", fleetRoom: "{{n}} room", fleetEmpty: "Hangars empty", fleetEmptyBody: "Train ships at the Shipyard; they park here.", fleetHurt: "{{count}} damaged", fleetReady: "Ready", noWayOut: "Fleet trapped: wall is closed. Turn a wall piece into a gate.",
+    open: "Info", of: "Information: {{name}}", next: "Level {{level}}", unlocks: "New at level {{level}}", tiles: "{{n}} tiles", units: "{{n}} units", minutes: "{{n}} min", percent: "{{n}}%", from: "Level {{level}}", fleet: "Fleet in the hangars", fleetRoom: "{{n}} room", fleetEmpty: "Hangars empty", fleetEmptyBody: "Train ships at the Shipyard; they park here.", fleetHurt: "{{count}} damaged", fleetReady: "Ready", buildFirst: "Build these first", noWayOut: "Fleet trapped: wall is closed. Turn a wall piece into a gate.",
     stats: { hp: "Hit points", dps: "Damage per second", damage: "Blast damage", range: "Range", deadZone: "Blind area", splash: "Blast area", perHour: "Output per hour", holds: "Holds", housing: "Ship space", capsuleSlots: "Capsule space", radarRange: "Warning range", charges: "Shots", refill: "Refill time", miners: "Prospectors", mendSpeed: "Repair speed", storage: { ALLOY: "Alloy capacity", CRYSTAL: "Crystal capacity", DEUTERIUM: "Deuterium capacity" }, cargo: { ALLOY: "Cargo: Alloy", CRYSTAL: "Cargo: Crystal", DEUTERIUM: "Cargo: Deuterium" } },
     notes: { radarWarns: "Warns you when a fleet coming for you enters its range", radarSize: "Tells how big an incoming fleet is", radarOrigin: "Tells where a fleet comes from and which ships it carries", batteryNeeds: "Level {{for}} needs Radar Station {{level}}", rampShoots: "Shoots down an incoming Death Star or radiation bomb", dockDerrick: "Your Prospector flies half again as fast", makesBomb: "Makes radiation bombs of level {{bomb}}", makesStar: "Makes the Death Star", secondStar: "Holds two Death Stars", padCarries: "Home of the cargo rocket. It flies with every raid and carries the loot home; its level sets how much." },
   },
@@ -125,6 +125,7 @@ export const base2 = {
     ENEMY_IN_ORBIT: "An enemy fleet is in orbit: the layout stays as it is",
     UNDER_ATTACK: "Your base is under attack",
     NO_WRECK: "No wreck of this ship",
+    BUILD_FIRST: "Build what is missing first",
     NEEDS_BUILDING: "Raise the Radar Station first",
     NOT_ACTIVE: "This battle is over",
     BAD_COMMANDS: "That order was not accepted",

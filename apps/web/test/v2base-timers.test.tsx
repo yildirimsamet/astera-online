@@ -53,9 +53,11 @@ describe('v2 base transient celebration timers (V-12)', () => {
     const base = starterBase(t0);
     base.econ.resources.ALLOY = 100_000;
     base.econ.resources.CRYSTAL = 100_000;
-    const up = applyCommand(base, { kind: 'UPGRADE', id: 'cc' }, t0);
+    // A refinery at Command Center 2 (the Command Center itself waits for its base, owner 2026-12-15).
+    base.econ.buildings = base.econ.buildings.map((b) => (b.id === 'cc' ? { ...b, level: 2 } : b));
+    const up = applyCommand(base, { kind: 'UPGRADE', id: 'ref1' }, t0);
     if (!up.ok) throw new Error('expected UPGRADE to succeed');
-    const doneAt = up.doc.econ.buildings.find((b) => b.id === 'cc')!.upgradeEndsAt!;
+    const doneAt = up.doc.econ.buildings.find((b) => b.id === 'ref1')!.upgradeEndsAt!;
 
     const { result, rerender, unmount } = renderHook(
       ({ moment }) => useRaised(up.doc, moment),

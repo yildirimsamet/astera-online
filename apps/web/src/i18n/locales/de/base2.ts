@@ -8,7 +8,7 @@ export const base2 = {
   unreachable: "Deine Basis ist nicht erreichbar",
   retry: "Erneut versuchen",
   info: {
-    open: "Info", of: "Info: {{name}}", next: "Stufe {{level}}", unlocks: "Neu mit Stufe {{level}}", tiles: "{{n}} Felder", units: "{{n}} Einheiten", minutes: "{{n}} Min.", percent: "{{n}} %", from: "Stufe {{level}}", fleet: "Flotte im Hangar", fleetRoom: "{{n}} Platz", fleetEmpty: "Hangar leer", fleetEmptyBody: "Bau Schiffe in der Werft; sie parken hier.", fleetHurt: "{{count}} beschädigt", fleetReady: "Bereit", noWayOut: "Flotte kommt nicht raus: Mauer ist zu. Mach ein Mauerstück zum Tor.",
+    open: "Info", of: "Info: {{name}}", next: "Stufe {{level}}", unlocks: "Neu mit Stufe {{level}}", tiles: "{{n}} Felder", units: "{{n}} Einheiten", minutes: "{{n}} Min.", percent: "{{n}} %", from: "Stufe {{level}}", fleet: "Flotte im Hangar", fleetRoom: "{{n}} Platz", fleetEmpty: "Hangar leer", fleetEmptyBody: "Bau Schiffe in der Werft; sie parken hier.", fleetHurt: "{{count}} beschädigt", fleetReady: "Bereit", buildFirst: "Erst diese bauen", noWayOut: "Flotte kommt nicht raus: Mauer ist zu. Mach ein Mauerstück zum Tor.",
     stats: { hp: "Haltbarkeit", dps: "Schaden pro Sekunde", damage: "Explosionsschaden", range: "Reichweite", deadZone: "Toter Bereich", splash: "Wirkungsbereich", perHour: "Produktion pro Stunde", holds: "Fasst", housing: "Schiffsplätze", capsuleSlots: "Kapselplätze", radarRange: "Warnreichweite", charges: "Schüsse", refill: "Nachladezeit", miners: "Prospektoren", mendSpeed: "Reparaturtempo", storage: { ALLOY: "Legierungskapazität", CRYSTAL: "Kristallkapazität", DEUTERIUM: "Deuteriumkapazität" }, cargo: { ALLOY: "Fracht: Legierung", CRYSTAL: "Fracht: Kristall", DEUTERIUM: "Fracht: Deuterium" } },
     notes: { radarWarns: "Warnt dich, wenn eine Flotte auf dem Weg zu dir in Reichweite kommt", radarSize: "Zeigt, wie groß eine anrückende Flotte ist", radarOrigin: "Zeigt, woher eine Flotte kommt und welche Schiffe sie trägt", batteryNeeds: "Stufe {{for}} braucht Radarstation {{level}}", rampShoots: "Schießt einen anfliegenden Todesstern oder eine Strahlenbombe ab", dockDerrick: "Dein Prospektor fliegt anderthalbmal so schnell", makesBomb: "Baut Strahlenbomben der Stufe {{bomb}}", makesStar: "Baut den Todesstern", secondStar: "Fasst zwei Todessterne", padCarries: "Heimat der Frachtrakete. Sie fliegt mit jedem Angriff und bringt die Beute heim; ihre Stufe bestimmt, wie viel." },
   },
@@ -124,6 +124,7 @@ export const base2 = {
     ENEMY_IN_ORBIT: "Eine feindliche Flotte ist im Orbit: Das Layout bleibt, wie es ist",
     UNDER_ATTACK: "Deine Basis wird angegriffen",
     NO_WRECK: "Kein Wrack dieses Schiffs",
+    BUILD_FIRST: "Erst Fehlendes bauen",
     NEEDS_BUILDING: "Baue zuerst die Radarstation aus",
     NOT_ACTIVE: "Dieser Kampf ist vorbei",
     BAD_COMMANDS: "Dieser Befehl wurde nicht angenommen",

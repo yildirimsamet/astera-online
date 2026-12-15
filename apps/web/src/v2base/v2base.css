@@ -149,6 +149,7 @@
 }
 .v2-info__next { color: var(--gk-good); font-size: var(--gk-t-floor); }
 .v2-info__new { display: grid; justify-items: center; gap: 2px; text-align: center; }
+button.v2-info__new { background: none; border: 0; padding: 0; color: inherit; cursor: pointer; }
 .v2-info__new .gk-label { font-size: var(--gk-t-tag); letter-spacing: 0; }
 .v2-info__new img { width: 52px; height: 52px; object-fit: contain; }
 .v2-info__new .gk-num { color: var(--gk-good); }

@@ -18,6 +18,12 @@ export const SHOP_TABS = {
 } as const satisfies Record<string, readonly BaseItemType[]>;
 export type ShopTab = keyof typeof SHOP_TABS;
 
+/** The shelf that sells a building, if any. */
+export function shelfOf(type: BaseItemType): ShopTab | null {
+  const tabs = Object.keys(SHOP_TABS) as ShopTab[];
+  return tabs.find((tab) => (SHOP_TABS[tab] as readonly BaseItemType[]).includes(type)) ?? null;
+}
+
 export interface ShopEntry {
   type: BaseItemType;
   built: number;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyCommand, layoutOf, limitAt, settleDoc, starterBase, validateLayout, commandCenterLevel, spanOf, type BaseDoc, type PlacedItem } from '@astera/rules/base2d';
-import { SHOP_TABS, fitsAt, freeSpot, clampOrigin, ghostItem, nextWallSpot, shopEntries } from '../src/v2base/shopModel.js';
+import { SHOP_TABS, shelfOf, fitsAt, freeSpot, clampOrigin, ghostItem, nextWallSpot, shopEntries } from '../src/v2base/shopModel.js';
 
 /**
  * v2 STEP 4.4c (notebook §10.7). The shop lists what the Command Center allows: how many are up
@@ -121,5 +121,14 @@ describe('v2 shop pictures (owner 2026-12-03: the shop showed the old model of a
   it('shows a painted building as its first look, the same picture the field shows', () => {
     const refinery = shopEntries(base(), 'RESOURCES').find((e) => e.type === 'ALLOY_REFINERY');
     expect(refinery?.art).toBe('/assets/v2base/icons/ALLOY_REFINERY_1.webp');
+  });
+});
+
+describe('the shelf a building is sold on (owner 2026-12-15: a missing building opens the shop at it)', () => {
+  it('names the shelf that sells it', () => {
+    expect(shelfOf('ALLOY_STORAGE')).toBe('RESOURCES');
+    expect(shelfOf('BASTION')).toBe('DEFENSE');
+    expect(shelfOf('SHIPYARD')).toBe('ARMY');
+    expect(shelfOf('PLASMA_MINE')).toBe('TRAPS');
   });
 });

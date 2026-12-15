@@ -18,13 +18,15 @@ import { buildingView } from './statView.js';
  * rules refuse says why on the press.
  */
 
-export function UpgradeSheet({ type, card, tree, held, gems, onConfirm, onClose }: {
+export function UpgradeSheet({ type, card, tree, held, gems, onConfirm, onBuild, onClose }: {
   type: BaseItemType;
   card: Card;
   tree?: TreeLevels;
   held: Record<StoredResource, number>;
   gems: number;
   onConfirm: (pay?: StoredResource) => void;
+  /** A building the Command Center waits for was tapped: open the shop at it. */
+  onBuild?: (type: BaseItemType) => void;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
@@ -56,6 +58,20 @@ export function UpgradeSheet({ type, card, tree, held, gems, onConfirm, onClose 
       )}>
       <div className="grid gap-3">
         <UnitStage art={itemArt(type, next.level)} label={t(`base2.items.${type}`)} {...(type === 'ENERGY_WALL' ? {} : { figure: <BuildingFigure type={type} level={next.level} /> })}><LevelBadge level={next.level} /></UnitStage>
+        {next.blockers && (
+          <>
+            {/* The Command Center rises only over a built base (owner 2026-12-15): what is missing, a tap to build it. */}
+            <SectionTag aside={<span className="gk-num">{String(next.blockers.reduce((n, b) => n + b.missing, 0))}</span>}>{t('base2.info.buildFirst')}</SectionTag>
+            <div className="grid grid-cols-4 gap-2">
+              {next.blockers.map((b) => (
+                <button key={b.type} type="button" className="v2-info__new" onClick={() => { onBuild?.(b.type); }}>
+                  <img src={itemArt(b.type, 1)} alt="" draggable={false} />
+                  <span className="gk-label">{t(`base2.items.${b.type}`)}</span><span className="gk-num">{`×${String(b.missing)}`}</span>
+                </button>
+              ))}
+            </div>
+          </>
+        )}
         <StatBlock view={view} bars={gains} />
         {info.unlocks.length > 0 && (
           <>

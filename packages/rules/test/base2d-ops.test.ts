@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyCommand, collectorResource, layoutOf, settleDoc, starterBase, type BaseDoc } from '../src/base2d/index.js';
+import { applyCommand, ccBlockers, collectorResource, layoutOf, settleDoc, starterBase, type BaseDoc } from '../src/base2d/index.js';
 
 /**
  * v2 STEP 4.4 (notebook §10.7, EN-21). One command table for the base: the server applies it
@@ -9,6 +9,11 @@ import { applyCommand, collectorResource, layoutOf, settleDoc, starterBase, type
 const T0 = Date.UTC(2026, 11, 2);
 const base = (): BaseDoc => settleDoc(starterBase(T0), T0);
 /** Rich enough for the Command Center's next level (1,000 alloy). */
+/** With the rest of what Command Center 1 allows built, so the Command Center may rise (owner 2026-12-15). */
+function built(doc: BaseDoc): BaseDoc {
+  const rest = ccBlockers(doc.econ).flatMap((b) => Array.from({ length: b.missing }, (_, i) => ({ id: `${b.type}${String(i)}`, type: b.type, level: 1 })));
+  return { ...doc, econ: { ...doc.econ, buildings: [...doc.econ.buildings, ...rest] }, placed: { ...doc.placed, ...Object.fromEntries(rest.map((b, i) => [b.id, { x: 3 + i * 4, y: 34 }])) } };
+}
 const rich = (): BaseDoc => ({ ...base(), econ: { ...base().econ, resources: { ALLOY: 5000, CRYSTAL: 5000, DEUTERIUM: 0 } } });
 
 describe('base2d commands', () => {
@@ -29,7 +34,7 @@ describe('base2d commands', () => {
   it('moves, upgrades, finishes with gems and collects', () => {
     const moved = applyCommand(base(), { kind: 'MOVE', id: 'ref1', x: 9, y: 4 }, T0);
     expect(moved.ok && moved.doc.placed.ref1).toEqual({ x: 9, y: 4 });
-    const up = applyCommand(rich(), { kind: 'UPGRADE', id: 'cc' }, T0);
+    const up = applyCommand(built(rich()), { kind: 'UPGRADE', id: 'cc' }, T0);
     if (!up.ok) throw new Error(up.code);
     expect(up.doc.econ.buildings.find((b) => b.id === 'cc')?.upgradeEndsAt).toBeGreaterThan(T0);
     const done = applyCommand(up.doc, { kind: 'FINISH', id: 'cc' }, T0);
@@ -59,7 +64,7 @@ describe('base2d commands', () => {
   });
 
   it('refuses with the rules codes: a busy builder, a missing item, too few gems', () => {
-    const up = applyCommand(rich(), { kind: 'UPGRADE', id: 'cc' }, T0);
+    const up = applyCommand(built(rich()), { kind: 'UPGRADE', id: 'cc' }, T0);
     if (!up.ok) throw new Error(up.code);
     expect(applyCommand(up.doc, { kind: 'CLEAR', id: up.doc.obstacles[0]!.id }, T0)).toMatchObject({ ok: false, code: 'NO_BUILDER' });
     expect(applyCommand(base(), { kind: 'UPGRADE', id: 'ref1' }, T0)).toMatchObject({ ok: false, code: 'KM_TOO_LOW' });

@@ -23,7 +23,8 @@ describe('v2 predicted commands', () => {
   });
 
   it('hands back the refusal and leaves the base alone', () => {
-    expect(predict(view, { kind: 'UPGRADE', id: 'cc' }, T0)).toEqual({ ok: false, code: 'NOT_ENOUGH' });
+    // The Command Center waits for the base first (owner 2026-12-15); the prediction says so, as the server would.
+    expect(predict(view, { kind: 'UPGRADE', id: 'cc' }, T0)).toEqual({ ok: false, code: 'BUILD_FIRST' });
   });
 
   it('takes a server answer only when it is not older than what the phone holds', () => {

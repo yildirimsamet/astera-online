@@ -32,9 +32,11 @@ describe('v2 a chosen thing’s presses', () => {
   });
 
   it('while it is raised: information and finishing it now, never a second upgrade', () => {
-    const r = applyCommand(rich(), { kind: 'UPGRADE', id: 'cc' }, T0);
+    // A refinery at Command Center 2 (the Command Center itself waits for its base, owner 2026-12-15).
+    const km2: BaseDoc = { ...rich(), econ: { ...rich().econ, buildings: rich().econ.buildings.map((b) => (b.id === 'cc' ? { ...b, level: 2 } : b)) } };
+    const r = applyCommand(km2, { kind: 'UPGRADE', id: 'ref1' }, T0);
     if (!r.ok) throw new Error(r.code);
-    expect(of(r.doc, 'cc')).toEqual(['info', 'finish']);
+    expect(of(r.doc, 'ref1')).toEqual(['info', 'finish']);
   });
 
   it('debris can only be cleared, and while it is cleared there is nothing to press', () => {

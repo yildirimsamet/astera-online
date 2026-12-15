@@ -36,7 +36,7 @@ import { PracticeRaidScreen } from './PracticeRaidScreen.js';
 import { readFlags, tutorialOn, tutorialStep, writeFlags, type TutorialFlags, type TutorialStep } from './tutorial.js';
 import { useBaseGame } from './baseGame.js';
 import { baseAlarm } from './raidModel.js';
-import { clampOrigin, fitsAt, freeSpot, ghostItem, nextWallSpot, placedOf, shopNews, type ShopTab } from './shopModel.js';
+import { clampOrigin, fitsAt, freeSpot, ghostItem, nextWallSpot, placedOf, shelfOf, shopNews, type ShopTab } from './shopModel.js';
 import { pickWallArrow, placeWallLine, previewWallCount, wallArrows, wallLineTiles, type WallPlaceSender } from './wallModel.js';
 import { pickItem, roofOf } from './spriteModel.js';
 import { maskAt } from './SpriteLayer.js';
@@ -670,6 +670,7 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
       )}
       {lifting && isBaseItemType(lifting.type) && (
         <UpgradeSheet type={lifting.type} card={lifting} {...(settled.tree ? { tree: settled.tree } : {})} held={settled.econ.resources} gems={settled.econ.gems} onClose={() => { setRaising(null); }}
+          onBuild={(type) => { setRaising(null); onShopShelf(shelfOf(type)); }}
           onConfirm={(pay) => {
             const cmd: BaseCommand = lifting.row
               ? (pay ? { kind: 'UPGRADE_ROW', ids: lifting.row, pay } : { kind: 'UPGRADE_ROW', ids: lifting.row })

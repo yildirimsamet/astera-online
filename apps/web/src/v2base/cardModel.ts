@@ -1,6 +1,6 @@
 import {
-  OBSTACLES, applyCommand, buildSeconds, collectorResource, commandCenterLevel, gateLimit, isTrap, levelsOf, speedUpGems, stockOf,
-  type BaseCommand, type BaseDoc, type StoredResource,
+  OBSTACLES, applyCommand, buildSeconds, ccBlockers, collectorResource, commandCenterLevel, gateLimit, isTrap, levelsOf, speedUpGems, stockOf,
+  type BaseCommand, type BaseDoc, type BaseItemType, type StoredResource,
 } from '@astera/rules/base2d';
 
 /**
@@ -17,6 +17,8 @@ export interface Card {
   /** The next level; null at the last one (and for debris). */
   next: {
     level: number; km: number; cost: number; resource: string; altResource?: StoredResource; pay?: StoredResource; seconds: number; refusal: string | null;
+    /** A Command Center's: the buildings its level allows that are not built yet (owner 2026-12-15). */
+    blockers?: { type: BaseItemType; missing: number }[];
   } | null;
   collect: { resource: StoredResource; amount: number } | null;
   clear: { cost: number; resource: StoredResource; seconds: number; refusal: string | null } | null;
@@ -69,6 +71,7 @@ export function cardOf(doc: BaseDoc, id: string, now: number): Card | null {
   const gates = doc.gates ?? [];
   const gate = kind === 'WALL' ? { on: gates.includes(id), used: gates.length, limit: gateLimit(commandCenterLevel(doc.econ)) } : undefined;
   const altResource = upcoming && isStored(upcoming.altResource) ? upcoming.altResource : undefined;
+  const blockers = b.type === 'COMMAND_CENTER' ? ccBlockers(doc.econ) : [];
   const pay = upcoming && isStored(upcoming.resource) ? pickPayResource(upcoming.resource, altResource, upcoming.cost, doc.econ.resources) : undefined;
   return {
     id, type: b.type, kind, level: b.level, upgrading,
@@ -77,6 +80,7 @@ export function cardOf(doc: BaseDoc, id: string, now: number): Card | null {
           level: upcoming.level, km: upcoming.km, cost: upcoming.cost, resource: upcoming.resource,
           ...(altResource ? { altResource } : {}), ...(pay ? { pay } : {}),
           seconds, refusal: refusalOf(doc, pay ? { kind: 'UPGRADE', id, pay } : { kind: 'UPGRADE', id }, now),
+          ...(b.type === 'COMMAND_CENTER' && blockers.length > 0 ? { blockers } : {}),
         }
       : null,
     collect: resource !== undefined && held > 0 ? { resource, amount: held } : null,

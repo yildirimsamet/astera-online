@@ -14,6 +14,9 @@ import { speedUpGems } from '../src/base2d/gems.js';
  */
 const H = 3_600_000;
 const T0 = 1_000_000_000_000;
+/** The rest of what Command Center 1 allows, built: the Command Center rises only over a built base (owner 2026-12-15). */
+const KM1_REST: BaseBuilding[] = (['CRYSTAL_EXTRACTOR', 'CRYSTAL_STORAGE', 'SHIPYARD', 'FLEET_HANGAR', 'BASTION', 'REPAIR_YARD', 'MINING_DOCK', 'LAUNCH_PAD'] as const)
+  .map((type, i) => ({ id: `k${String(i)}`, type, level: 1 }));
 const base = (extra: BaseBuilding[] = [], over: Partial<BaseState> = {}): BaseState => ({
   buildings: [
     { id: 'cc', type: 'COMMAND_CENTER', level: 1 },
@@ -74,7 +77,7 @@ describe('base2d settle', () => {
   });
 
   it('starting an upgrade pays, takes a builder and sets the timer; refusals say why', () => {
-    const r = startUpgrade(base([], { resources: { ALLOY: 2000, CRYSTAL: 500, DEUTERIUM: 0 } }), 'cc', T0);
+    const r = startUpgrade(base(KM1_REST, { resources: { ALLOY: 2000, CRYSTAL: 500, DEUTERIUM: 0 } }), 'cc', T0);
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(r.state.resources.ALLOY).toBe(1000);
@@ -82,7 +85,7 @@ describe('base2d settle', () => {
     const withSite: BaseState = { ...r.state, buildings: [...r.state.buildings, { id: 'site', type: 'BASTION', level: 0 }] };
     expect(startUpgrade(withSite, 'site', T0)).toEqual({ ok: false, code: 'NO_BUILDER' });   // a new building needs one too
     expect(startUpgrade(r.state, 'cc', T0)).toEqual({ ok: false, code: 'BUSY' });
-    expect(startUpgrade(base(), 'cc', T0)).toEqual({ ok: false, code: 'NOT_ENOUGH' });
+    expect(startUpgrade(base(KM1_REST), 'cc', T0)).toEqual({ ok: false, code: 'NOT_ENOUGH' });
     expect(startUpgrade(base(), 'nope', T0)).toEqual({ ok: false, code: 'NO_SUCH_BUILDING' });
     expect(startUpgrade(base([{ id: 'm9', type: 'ALLOY_REFINERY', level: 2 }], { resources: { ALLOY: 0, CRYSTAL: 5000, DEUTERIUM: 0 } }), 'm9', T0))
       .toEqual({ ok: false, code: 'KM_TOO_LOW' });
@@ -140,7 +143,7 @@ describe('base2d settle', () => {
   });
 
   it('a finished Command Center raises the level the base counts as', () => {
-    const s = base([], { resources: { ALLOY: 2000, CRYSTAL: 0, DEUTERIUM: 0 } });
+    const s = base(KM1_REST, { resources: { ALLOY: 2000, CRYSTAL: 0, DEUTERIUM: 0 } });
     const r = startUpgrade(s, 'cc', T0);
     if (!r.ok) throw new Error(r.code);
     expect(commandCenterLevel(r.state)).toBe(1);

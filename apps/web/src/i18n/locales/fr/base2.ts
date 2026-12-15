@@ -8,7 +8,7 @@ export const base2 = {
   unreachable: "Impossible de joindre ta base",
   retry: "Réessayer",
   info: {
-    open: "Infos", of: "Infos : {{name}}", next: "Niveau {{level}}", unlocks: "Nouveautés du niveau {{level}}", tiles: "{{n}} cases", units: "{{n}} unités", minutes: "{{n}} min", percent: "{{n}} %", from: "Niveau {{level}}", fleet: "Flotte au hangar", fleetRoom: "{{n}} places", fleetEmpty: "Hangars vides", fleetEmptyBody: "Construis des vaisseaux au Chantier ; ils se garent ici.", fleetHurt: "{{count}} endommagés", fleetReady: "Prête", noWayOut: "Flotte bloquée : le mur est fermé. Transforme un morceau de mur en porte.",
+    open: "Infos", of: "Infos : {{name}}", next: "Niveau {{level}}", unlocks: "Nouveautés du niveau {{level}}", tiles: "{{n}} cases", units: "{{n}} unités", minutes: "{{n}} min", percent: "{{n}} %", from: "Niveau {{level}}", fleet: "Flotte au hangar", fleetRoom: "{{n}} places", fleetEmpty: "Hangars vides", fleetEmptyBody: "Construis des vaisseaux au Chantier ; ils se garent ici.", fleetHurt: "{{count}} endommagés", fleetReady: "Prête", buildFirst: "Construis d’abord ceci", noWayOut: "Flotte bloquée : le mur est fermé. Transforme un morceau de mur en porte.",
     stats: { hp: "Résistance", dps: "Dégâts par seconde", damage: "Dégâts d'explosion", range: "Portée", deadZone: "Zone aveugle", splash: "Zone d'effet", perHour: "Production par heure", holds: "Contient", housing: "Places de vaisseaux", capsuleSlots: "Places de capsules", radarRange: "Portée d’alerte", charges: "Tirs", refill: "Recharge", miners: "Prospecteurs", mendSpeed: "Vitesse de réparation", storage: { ALLOY: "Capacité d'alliage", CRYSTAL: "Capacité de cristal", DEUTERIUM: "Capacité de deutérium" }, cargo: { ALLOY: "Cargaison : Alliage", CRYSTAL: "Cargaison : Cristal", DEUTERIUM: "Cargaison : Deutérium" } },
     notes: { radarWarns: "T’avertit quand une flotte qui vient vers toi entre dans sa portée", radarSize: "Indique la taille d’une flotte en approche", radarOrigin: "Indique d’où vient une flotte et quels vaisseaux elle transporte", batteryNeeds: "Le niveau {{for}} demande la station radar {{level}}", rampShoots: "Abat une Étoile de la Mort ou une bombe à radiations en approche", dockDerrick: "Votre prospecteur vole une fois et demie plus vite", makesBomb: "Fabrique des bombes à radiation de niveau {{bomb}}", makesStar: "Fabrique l’Étoile de la Mort", secondStar: "Garde deux Étoiles de la Mort", padCarries: "Le foyer de la fusée cargo. Elle part avec chaque attaque et rapporte le butin ; son niveau fixe combien." },
   },
@@ -124,6 +124,7 @@ export const base2 = {
     ENEMY_IN_ORBIT: "Une flotte ennemie est en orbite : la disposition reste telle quelle",
     UNDER_ATTACK: "Ta base est attaquée",
     NO_WRECK: "Aucune épave de ce vaisseau",
+    BUILD_FIRST: "Construis d’abord ce qui manque",
     NEEDS_BUILDING: "Améliore d’abord la station radar",
     NOT_ACTIVE: "Ce combat est terminé",
     BAD_COMMANDS: "Cet ordre a été refusé",

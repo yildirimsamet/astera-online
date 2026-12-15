@@ -8,6 +8,8 @@ import { armyView } from './armyModel.js';
 import { BaseScene } from './BaseScene.js';
 import { HangarFleet } from './HangarFleet.js';
 import { InfoSheet } from './InfoSheet.js';
+import { UpgradeSheet } from './UpgradeSheet.js';
+import { cardOf } from './cardModel.js';
 import { itemAt, nearestTile, sceneItems } from './baseView.js';
 import { beginBattle, commitPlan, scoutSession, type LiveRaid } from './liveRaid.js';
 import { MeydanSimScreen } from './MeydanSimScreen.js';
@@ -38,6 +40,12 @@ export function V2BaseLab() {
   const stage = params.get('stage');
   // `&fleet=1` on a Fleet Hangar: its sheet closes with a sample fleet at hand.
   const fleet = params.get('fleet') === '1' ? [...Array.from({ length: 6 }, () => ({ ship: 'SWARM' as const, level: 2, hpLost: 0 })), { ship: 'SNIPER' as const, level: 1, hpLost: 4 }, { ship: 'SNIPER' as const, level: 1, hpLost: 0 }, { ship: 'REPAIR' as const, level: 1, hpLost: 0 }] : [];
+  // `?v2base=1&raise=cc`: the starter base's Command Center upgrade, with what it waits for.
+  if (params.get('raise') === 'cc') {
+    const doc = starterBase(Date.now());
+    const card = cardOf(doc, 'cc', Date.now());
+    if (card) return <UpgradeSheet type="COMMAND_CENTER" card={card} held={doc.econ.resources} gems={doc.econ.gems} onConfirm={() => undefined} onBuild={() => undefined} onClose={() => undefined} />;
+  }
   if (stage !== null && isBaseItemType(stage)) return <InfoSheet type={stage} level={Number(params.get('level') ?? 1)} {...(stage === 'FLEET_HANGAR' && params.has('fleet') ? { foot: <HangarFleet army={fleet} /> } : {})} onClose={() => undefined} />;
   if (practice === '1') return <PracticeRaidScreen onDone={() => undefined} />;
   if (practice === 'km5') return <PracticeRaidScreen session={km5Raid} start={km5Battle} onDone={() => undefined} />;

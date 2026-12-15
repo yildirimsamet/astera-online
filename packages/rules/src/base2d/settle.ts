@@ -4,7 +4,8 @@ import {
   FLEET_HANGAR_LEVELS, isAsteraBuilding, needsFor,
 } from './asteraBuildings.js';
 import { freeBuilders, speedUpGems } from './gems.js';
-import { isTrap, type BaseItemType } from './grid.js';
+import { V2_HIDDEN_BUILDINGS } from './weapons.js';
+import { isBaseItemType, isTrap, limitAt, type BaseItemType } from './grid.js';
 import { droneSeconds, oreYield, wideStores, type TreeLevels } from './tech.js';
 
 /**
@@ -38,7 +39,7 @@ export interface BaseState {
   /** Research tree levels of this base (derived from `BaseDoc.tree`, never stored twice). */
   tech?: TreeLevels;
 }
-export type UpgradeRefusal = 'NO_SUCH_BUILDING' | 'MAX_LEVEL' | 'BUSY' | 'WRONG_RESOURCE' | 'BUY_WITH_GEMS' | 'KM_TOO_LOW' | 'NEEDS_BUILDING' | 'NO_BUILDER' | 'NOT_ENOUGH';
+export type UpgradeRefusal = 'NO_SUCH_BUILDING' | 'MAX_LEVEL' | 'BUSY' | 'WRONG_RESOURCE' | 'BUY_WITH_GEMS' | 'KM_TOO_LOW' | 'NEEDS_BUILDING' | 'BUILD_FIRST' | 'NO_BUILDER' | 'NOT_ENOUGH';
 type Result<C extends string> = { ok: true; state: BaseState } | { ok: false; code: C };
 
 const HOUR = 3_600_000;
@@ -176,6 +177,27 @@ export const idleBuilders = (state: BaseState, now: number): number => freeBuild
  * Start building or upgrading `id` to its next level, paid in its resource (or, where CoC allows,
  * `pay` = its alternative, e.g. a level-5+ wall in crystal). A collector is collected first.
  */
+/**
+ * Every building a commander can put up for resources: not walls or traps, not the gem-bought docks, not the Clan Hangar
+ * (none is sold until after the first release, owner 2026-12-04), not the strategic weapons while they are off. Read at
+ * call time: `weapons.ts` reaches back here through the army's modules.
+ */
+const raised = (): BaseItemType[] => [...Object.keys(COC_BUILDINGS), ...Object.keys(ASTERA_BUILDINGS)].filter(isBaseItemType)
+  .filter((type) => type !== 'COMMAND_CENTER' && type !== 'ENERGY_WALL' && type !== 'CLAN_HANGAR' && !isTrap(type)
+    && !V2_HIDDEN_BUILDINGS.has(type) && levelsOf(type)[0]?.resource !== 'GEMS');
+
+/**
+ * What the Command Center waits for before it rises (owner 2026-12-15): every building its level allows, every copy, at
+ * level 1 or more. A building still going up (level 0) is not built yet; one upgrading from level 1 is.
+ */
+export function ccBlockers(state: BaseState): { type: BaseItemType; missing: number }[] {
+  const km = commandCenterLevel(state);
+  return raised().flatMap((type) => {
+    const missing = limitAt(type, km) - state.buildings.filter((b) => b.type === type && b.level >= 1).length;
+    return missing > 0 ? [{ type, missing }] : [];
+  });
+}
+
 export function startUpgrade(state: BaseState, id: string, now: number, pay?: StoredResource): Result<UpgradeRefusal> {
   let s = settleBaseAt(state, now);
   const b = s.buildings.find((x) => x.id === id);
@@ -189,6 +211,7 @@ export function startUpgrade(state: BaseState, id: string, now: number, pay?: St
   if (next.km > commandCenterLevel(s)) return { ok: false, code: 'KM_TOO_LOW' };
   const needs = needsFor(b.type, b.level + 1);
   if (needs && !s.buildings.some((x) => x.type === needs.type && x.level >= needs.level)) return { ok: false, code: 'NEEDS_BUILDING' };
+  if (b.type === 'COMMAND_CENTER' && ccBlockers(s).length > 0) return { ok: false, code: 'BUILD_FIRST' };
   if (idleBuilders(s, now) === 0) return { ok: false, code: 'NO_BUILDER' };
   if (COLLECTS[b.type] !== undefined) s = collect(s, id);
   if (s.resources[resource] < next.cost) return { ok: false, code: 'NOT_ENOUGH' };

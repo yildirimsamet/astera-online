@@ -8,7 +8,7 @@ export const base2 = {
   unreachable: "No se pudo llegar a tu base",
   retry: "Reintentar",
   info: {
-    open: "Info", of: "Información: {{name}}", next: "Nivel {{level}}", unlocks: "Novedades del nivel {{level}}", tiles: "{{n}} casillas", units: "{{n}} unidades", minutes: "{{n}} min", percent: "{{n}} %", from: "Nivel {{level}}", fleet: "Flota en los hangares", fleetRoom: "{{n}} espacio", fleetEmpty: "Hangares vacíos", fleetEmptyBody: "Entrena naves en el Astillero; aparcan aquí.", fleetHurt: "{{count}} dañadas", fleetReady: "Lista", noWayOut: "La flota no puede salir: el muro está cerrado. Convierte un tramo en puerta.",
+    open: "Info", of: "Información: {{name}}", next: "Nivel {{level}}", unlocks: "Novedades del nivel {{level}}", tiles: "{{n}} casillas", units: "{{n}} unidades", minutes: "{{n}} min", percent: "{{n}} %", from: "Nivel {{level}}", fleet: "Flota en los hangares", fleetRoom: "{{n}} espacio", fleetEmpty: "Hangares vacíos", fleetEmptyBody: "Entrena naves en el Astillero; aparcan aquí.", fleetHurt: "{{count}} dañadas", fleetReady: "Lista", buildFirst: "Construye esto antes", noWayOut: "La flota no puede salir: el muro está cerrado. Convierte un tramo en puerta.",
     stats: { hp: "Resistencia", dps: "Daño por segundo", damage: "Daño de explosión", range: "Alcance", deadZone: "Zona ciega", splash: "Área de efecto", perHour: "Producción por hora", holds: "Almacena", housing: "Espacio de naves", capsuleSlots: "Espacio de cápsulas", radarRange: "Alcance de alerta", charges: "Disparos", refill: "Recarga", miners: "Prospectores", mendSpeed: "Velocidad de reparación", storage: { ALLOY: "Capacidad de aleación", CRYSTAL: "Capacidad de cristal", DEUTERIUM: "Capacidad de deuterio" }, cargo: { ALLOY: "Carga: Aleación", CRYSTAL: "Carga: Cristal", DEUTERIUM: "Carga: Deuterio" } },
     notes: { radarWarns: "Te avisa cuando una flota que viene hacia ti entra en su alcance", radarSize: "Indica el tamaño de una flota que se acerca", radarOrigin: "Indica de dónde viene una flota y qué naves lleva", batteryNeeds: "El nivel {{for}} necesita la estación de radar {{level}}", rampShoots: "Derriba una Estrella de la Muerte o una bomba de radiación que se acerca", dockDerrick: "Tu prospector vuela una vez y media más rápido", makesBomb: "Fabrica bombas de radiación de nivel {{bomb}}", makesStar: "Fabrica la Estrella de la Muerte", secondStar: "Guarda dos Estrellas de la Muerte", padCarries: "Hogar del cohete de carga. Vuela con cada ataque y trae el botín; su nivel fija cuánto lleva." },
   },
@@ -124,6 +124,7 @@ export const base2 = {
     ENEMY_IN_ORBIT: "Hay una flota enemiga en órbita: la disposición se queda como está",
     UNDER_ATTACK: "Tu base está bajo ataque",
     NO_WRECK: "No hay restos de esta nave",
+    BUILD_FIRST: "Construye antes lo que falta",
     NEEDS_BUILDING: "Mejora primero la estación de radar",
     NOT_ACTIVE: "Esta batalla ha terminado",
     BAD_COMMANDS: "Esa orden no se aceptó",
