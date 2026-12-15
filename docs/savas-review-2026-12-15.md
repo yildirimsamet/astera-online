@@ -105,7 +105,8 @@ C-maddesi kendi briefiyle gelecek.
 - **Kısmen vardı:** C1. Beyaz flash zaten bağlıydı; eksik olan itme `95842b6b` ile eklendi.
 - **Sonradan yapıldı:** A2 (`2009d52e`), B2 (`947a423c`), C6 (`320900d3`), C8 (`10e8091d`), E3 (`2db6b354`), E2 tamir sesi + tüm savaş sesleri ≤1,5 sn (`602d3d8c`). C3 zaten vardı.
 - **Owner kararları (2026-12-15 akşam):** B3 hayır, kamera kendi kendine hareket etmez. D2 evet: hafif, cihazı yormayan, çirkin olmayan. Savaş sesleri en fazla 1–1,5 sn.
-- **Sırada (savaş):** D2 + C7 (ışık kartları), E2 iniş sesi.
+- **D2 + C7 yapıldı** (`be20cafb`): patlama, düşen bina, tuzak, bomba ve kırılan bariyer zemini 0,3 sn aydınlatıyor; meydanda ve üste aynı zemin. E2 iniş sesi artık gereksiz: filo meydandan uçarak giriyor, iniş anı yok.
+- **Açık:** bloom + ışığın S22 kare süresi ölçümü.
 
 ## Owner listesi 2026-12-15 gece (savaş güzelleştirmesi bitince, sırayla)
 
