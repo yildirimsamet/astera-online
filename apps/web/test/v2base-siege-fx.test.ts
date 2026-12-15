@@ -213,6 +213,14 @@ describe('v2 battle effects', () => {
     expect(shakeOf(moment({ kind: 'TRAP', by: 'EMP_TRAP' }))).toBeGreaterThan(0);
   });
 
+  it('a Shield\'s barrier breaking and a Lancer\'s lance shake it a little; a plain shot or a loss never (review C6, GF-05)', () => {
+    expect(shakeOf(moment({ kind: 'SHATTER', by: 'SHIELD' }))).toBeGreaterThan(0);
+    expect(shakeOf(moment({ kind: 'SHOT', by: 'LANCER', through: [{ x: 1, y: 1, delay: 0.1 }] }))).toBeGreaterThan(0);
+    expect(shakeOf(moment({ kind: 'SHOT', by: 'LANCER', through: [{ x: 1, y: 1, delay: 0.1 }] }))).toBeLessThan(shakeOf(moment({ kind: 'FALL', by: 'COMMAND_CENTER' })));
+    expect(shakeOf(moment({ kind: 'SHOT', by: 'HUNTER' }))).toBe(0);
+    expect(shakeOf(moment({ kind: 'LOSS', by: 'BULWARK' }))).toBe(0);
+  });
+
   it('a hit on a building and a hurt ship draw nothing of their own (the blow already did)', () => {
     expect(motesOf(moment({ kind: 'HIT', id: 'b' }), none)).toEqual([]);
     expect(motesOf(moment({ kind: 'HURT' }), none)).toEqual([]);

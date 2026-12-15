@@ -571,9 +571,14 @@ export function motesOf(m: SiegeMoment, place: (idx: number) => Place | undefine
   }
 }
 
-/** How hard a moment shakes the view, 0–1. */
+/**
+ * How hard a moment shakes the view, 0–1. Only the big ones (GF-05/06, review C6): a building's fall, a big trap, a
+ * Shield's barrier breaking, a Lancer's lance; never the crowd of ordinary shots and losses.
+ */
 export function shakeOf(m: SiegeMoment): number {
   if (m.kind === 'FALL') return m.by === 'COMMAND_CENTER' ? 1 : 0.35;
+  if (m.kind === 'SHATTER') return 0.3;
+  if (m.kind === 'SHOT' && m.through !== undefined) return 0.25;
   return m.kind === 'TRAP' && m.by !== 'PULSE_SPRING' ? 0.3 : 0;
 }
 
