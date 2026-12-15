@@ -19265,7 +19265,7 @@ html[data-hud-stage="2"] [data-dock] {
 }
 .gk-sheet.gk-skin::before, .gk-skin .gk-sheet::before, .gk-skin .gk-dialog::before { top: -12px; background-image: url('/assets/v2base/kit/crest-top.webp'); }
 /* a dialog's top carries its ribbon title, so its crest sits on the bottom edge (owner 2026-12-07: it covered the ribbon) */
-.gk-skin .gk-dialog::before { top: auto; bottom: -11px; background-image: url('/assets/v2base/kit/crest-bottom.webp'); }
+.gk-skin .gk-dialog::before { top: auto; bottom: -11px; background-image: url('/assets/v2base/kit/crest-bottom.webp'); scale: 1 -1; } /* hangs from the edge, wide side up (owner 2026-12-15: it stood upside down) */
 .gk-sheet.gk-skin::after, .gk-skin .gk-sheet::after { bottom: -12px; background-image: url('/assets/v2base/kit/crest-bottom.webp'); }
 .gk-skin .gk-sheet__grab { display: none; }
 .gk-skin .gk-sheet__title { font-size: var(--gk-t-head); line-height: 26px; }
