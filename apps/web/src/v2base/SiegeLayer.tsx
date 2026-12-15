@@ -25,7 +25,7 @@ import { battleSprites, chosenRings, fieldMarks, fieldMoments, fieldYaw, frameSt
 import { BattleMarks, type BattleMarksHandle } from './BattleMarks.js';
 import { FieldFrames } from './FieldFrames.js';
 import { TauntRings, type TauntRingsHandle } from './TauntRings.js';
-import { Headings, SiegeWatcher, buildingBars, liveScore, type SiegeMoment, type SiegeMotion, type UnitSprite } from './siegeView.js';
+import { Headings, SiegeWatcher, buildingBars, liveScore, wallBars, type SiegeMoment, type SiegeMotion, type UnitSprite } from './siegeView.js';
 import { FX_KIT, useKitMesh } from './useKitMesh.js';
 import { WRECK_S, pieceAt, wreckPieces, type WreckPiece } from './wreckPieces.js';
 
@@ -282,6 +282,12 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame, clan = null }: {
         barAt(`${key}g`, top.addScaledVector(SCREEN_UP, SHIP_BAR.high * 0.9), SHIP_BAR.wide, u.guard, GUARD_BAR);
         hurt.add(`${key}g`);
       }
+    }
+    // A struck wall piece shows what is left of it, like a building (owner 2026-12-15), a short bar over the piece.
+    for (const w of wallBars(siege)) {
+      const key = `w${String(w.tile)}`;
+      barAt(key, world(w.x, w.y, 1.6), 1.1, w.health, FOE_BAR);
+      hurt.add(key);
     }
     for (const b of buildingBars(siege)) {
       const key = `b${b.id}`;

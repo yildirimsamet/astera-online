@@ -19,6 +19,8 @@ import type { SiegeBuilding, SiegeState, SiegeTeam, SiegeUnit } from './types.js
 const N = SIEGE.size;
 /** Body radius: units strike one another from reach + this. */
 const BODY = 0.5;
+/** How far inside its reach a mender closes before it holds, as a part of its reach. */
+const HOLD = 0.75;
 /** An attacker turns on a defending ship this close (CoC `CHAR_VS_CHAR_RADIUS_FOR_ATTACKER`). */
 const RETALIATE = 7;
 /** HUNTER scans for enemy ships (LIGHT first) within this radius before buildings (G9). */
@@ -110,7 +112,7 @@ export function deployShip(state: SiegeState, drop: { ship: ShipType; level: num
       jumper: c.jumper || role.jumper === true, prefersDefense: c.prefersDefense,
       prefersShips: role.prefersShips === true, escort: role.escort === true,
       wallMult: role.wallMult ?? 1, healer: row.dps < 0, stealth: role.stealth ?? 0, blowEffect: role.blowEffect ?? null,
-      cooldown: 0, target: null, order: -1, homeIdx: drop.homeIdx ?? -1, lastFieldTile: -1, ...ownWay(state, state.units.length, c.range / 100), aim: 0, placedFor: -1, placeX: Number.NaN, placeY: Number.NaN, dropX: drop.x, dropY: drop.y, dropTick: state.tick, deathBlast: deathBlastOf(maxHp, fx.deathBlastPct, bodies),
+      cooldown: 0, target: null, order: -1, homeIdx: drop.homeIdx ?? -1, lastFieldTile: -1, ...ownWay(state, state.units.length, c.range / 100), aim: 0, placedFor: -1, closing: false, placeX: Number.NaN, placeY: Number.NaN, dropX: drop.x, dropY: drop.y, dropTick: state.tick, deathBlast: deathBlastOf(maxHp, fx.deathBlastPct, bodies),
     });
   }
 }
@@ -565,14 +567,47 @@ function actHealer(state: SiegeState, u: SiegeUnit): void {
   const hurt = best !== undefined && best.hp < best.maxHp;
   u.target = best ? { kind: 'UNIT', idx: best.idx } : null;
   if (!best) return;
+  // It closes to well inside its reach and holds there until the ship it follows draws out of reach: on the edge of
+  // reach it walked in and was pushed out by turns, and shook (owner 2026-12-15).
   const reach = u.range + BODY;
-  if (unitDistSq(u, best) > reach * reach) { moveToward(state, u, best.x, best.y); return; }
-  if (!hurt || u.cooldown > 0) return;
+  const far = unitDistSq(u, best) > reach * reach;
+  if (far) u.closing = true;
+  if (u.closing && unitDistSq(u, best) > (HOLD * reach) * (HOLD * reach)) moveToward(state, u, best.x, best.y);
+  else u.closing = false;
+  if (far || !hurt || u.cooldown > 0) return;
   u.cooldown = u.attackTicks;
   const r = u.splash * u.splash, bx = best.x, by = best.y;
   for (const o of state.units) {
     if (o.alive && o.team === u.team && !o.healer && (o.x - bx) * (o.x - bx) + (o.y - by) * (o.y - by) <= r) o.hp = Math.min(o.maxHp, o.hp - u.hitDamage);
   }
+}
+
+/** How far past its reach a ship striking a wall piece starts looking for its place, and waits when there is none. */
+const WALL_WAIT = 1.5;
+
+/**
+ * A place round the wall piece a ship strikes, else round a standing piece beside it on the same wall (up to two away,
+ * `close` to the ship, nearest first): the breach widens rather than the crowd piling up. False when none: it keeps its piece.
+ */
+function wallPlace(state: SiegeState, u: SiegeUnit, close: (tile: number) => boolean): boolean {
+  const first = u.target!.idx;
+  const fx = first % N, fy = (first - fx) / N;
+  const near: number[] = [first];
+  for (const k of [1, 2]) for (const [dx, dy] of [[k, 0], [-k, 0], [0, k], [0, -k]] as const) {
+    const x = fx + dx, y = fy + dy;
+    if (x < 0 || y < 0 || x >= N || y >= N) continue;
+    const tile = y * N + x;
+    if (state.walls[tile]! > 0 && state.gates[tile] === 0) near.push(tile);
+  }
+  const dist = (tile: number): number => { const dx = (tile % N) + 0.5 - u.x, dy = Math.floor(tile / N) + 0.5 - u.y; return Math.sqrt(dx * dx + dy * dy); };
+  const order = [first, ...near.slice(1).sort((a, b) => dist(a) - dist(b) || a - b)];
+  for (const tile of order) {
+    if (tile !== first && !close(tile)) continue;
+    u.target = { kind: 'WALL', idx: tile };
+    if (claimPlace(state, u, { x: tile % N, y: Math.floor(tile / N), w: 1, h: 1 })) return true;
+  }
+  u.target = { kind: 'WALL', idx: first };
+  return false;
 }
 
 /** One tick of an attacking ship: (re)target, then hit if in reach, else walk the shared path. */
@@ -608,9 +643,16 @@ function actAttacker(state: SiegeState, u: SiegeUnit): void {
   }
   if (!u.target || u.hitDamage <= 0) return;
   if (u.target.kind === 'WALL') {
+    // A wall piece is struck like a building (owner 2026-12-15: "hepsi bir noktaya toplanmaya çalışıyor"): each ship
+    // near it takes its own place round it, or round a piece beside it when that one is full. With none free it waits
+    // where it is, a little way off, until one frees; walking in to be pushed out again made it shake.
+    const close = (tile: number): boolean => edgeDistSq(u.x, u.y, tile % N, Math.floor(tile / N), 1, 1) <= (u.range + WALL_WAIT) * (u.range + WALL_WAIT);
+    if (!placed(u) && close(u.target.idx)) wallPlace(state, u, close);
     const wx = u.target.idx % N, wy = (u.target.idx - wx) / N;
+    // All the way to its place: a place lies on the edge of reach, a body's room from the others'.
+    if (placed(u) && Number.isFinite(u.placeX) && (u.placeX !== u.x || u.placeY !== u.y)) moveToward(state, u, u.placeX, u.placeY);
+    else if (!placed(u) && !close(u.target.idx)) moveToward(state, u, wx + 0.5, wy + 0.5);
     if (inReach(state, u, u.x, u.y)) {
-      takePlace(state, u);
       if (u.cooldown === 0 && u.aim === 0) {
         const mult = dmgMultOf(state, u);
         const vs = damageVs(u.ship, 'WALL');
@@ -620,7 +662,7 @@ function actAttacker(state: SiegeState, u: SiegeUnit): void {
         u.cooldown = u.attackTicks;
         blowAftermath(state, u);
       }
-    } else moveToward(state, u, wx + 0.5, wy + 0.5);
+    }
     return;
   }
   const b = state.buildings[u.target.idx]!;
@@ -713,13 +755,15 @@ export function stepSiege(state: SiegeState): void {
   }
   actZones(state);
   releaseGarrisons(state);
+  const before = new Float64Array(2 * state.units.length);
+  for (const u of state.units) { before[2 * u.idx] = u.x; before[2 * u.idx + 1] = u.y; }
   for (const u of state.units) {
     if (!u.alive) continue;
     if (state.openSpace) actOpenSpace(state, u);
     else if (u.team === 'ATTACK') actAttacker(state, u);
     else actDefender(state, u);
   }
-  spreadOut(state, (u, x, y) => inReach(state, u, x, y));
+  spreadOut(state, (u, x, y) => inReach(state, u, x, y), before);
   actTraps(state);
   actDefenses(state);
   state.tick++;

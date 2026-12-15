@@ -66,6 +66,13 @@ const GOLDEN: Record<string, Record<string, string>> = {
     emptySky: '86a376f2@1601 ATTACK 100% 3★',
     homeHolds: '3b11c488@451 DEFENSE 0% 0★',
   },
+  // 2026-12-15: v4.0.3 — in the siege, ships striking a wall take places round the piece or the pieces beside it; a
+  // walking ship is no longer pushed straight back against its walk; a mender holds inside its reach (no shake).
+  'v4.0.3': {
+    fieldAndSiege: 'b2322657@1888 ATTACK 100% 3★',
+    emptySky: 'fab846d3@1544 ATTACK 100% 3★',
+    homeHolds: '3b11c488@451 DEFENSE 0% 0★',
+  },
 };
 
 describe('siege2d golden battles', () => {

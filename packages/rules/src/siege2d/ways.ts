@@ -1,7 +1,7 @@
 import { SHIP_SIZE, type ShipType } from '../base2d/ships.js';
 import { SIEGE } from './setup.js';
 import { closedTiles, segmentBarred } from './flow.js';
-import type { SiegeBuilding, SiegeState, SiegeUnit } from './types.js';
+import type { SiegeState, SiegeUnit } from './types.js';
 import { detAtan2, detCos, detSin } from '../combat2d/detMath.js';
 
 /**
@@ -27,6 +27,8 @@ const PLACE_MARGIN = 1e-6;
 const GIVE = 0.6;
 /** Below this a push is not worth a step: a settled crowd stands still. */
 const STILL = 0.02;
+/** The part of a walking ship's push from another walking ship that still holds it back (the rest is let go). */
+const HOLD_BACK = 0.5;
 /** A Swarm's five places round its drop, on a circle of radius 0.8 so landed drones do not overlap. */
 const RING: readonly (readonly [number, number])[] = [[0, -0.8], [0.7608, -0.2472], [0.4702, 0.6472], [-0.4702, 0.6472], [-0.7608, -0.2472]];
 const DIRS: readonly (readonly [number, number])[] = [[1, 0], [0.7071067811865476, 0.7071067811865476], [0, 1], [-0.7071067811865476, 0.7071067811865476], [-1, 0], [-0.7071067811865476, -0.7071067811865476], [0, -1], [0.7071067811865476, -0.7071067811865476]];
@@ -89,9 +91,12 @@ function mayStand(state: SiegeState, u: SiegeUnit, closed: Uint8Array, x: number
 
 /**
  * Ships of one side standing in one another's room move apart, slower than they fly. One in its place
- * with its target in reach stays; one against a wall or a building slides along it.
+ * with its target in reach stays; one against a wall or a building slides along it. One that walked this tick (from
+ * where it stood, `before`: x, y per unit) is pushed back against its walk by a ship standing in its place never, by
+ * another walking ship only half as hard; aside, as ever. Pushed straight back, it walked in again the next tick, and
+ * shook (owner 2026-12-15).
  */
-export function spreadOut(state: SiegeState, inReach: (u: SiegeUnit, x: number, y: number) => boolean): void {
+export function spreadOut(state: SiegeState, inReach: (u: SiegeUnit, x: number, y: number) => boolean, before?: Float64Array): void {
   const head = new Int32Array(N * N).fill(-1);
   const next = new Int32Array(state.units.length).fill(-1);
   let alive = 0;
@@ -108,7 +113,7 @@ export function spreadOut(state: SiegeState, inReach: (u: SiegeUnit, x: number, 
     if (!u.alive) continue;
     // One in its place, with its target in reach, is not pushed out of it (plan K4): the others make room for it.
     if (placed(u) && inReach(u, u.x, u.y)) continue;
-    let px = 0, py = 0;
+    let px = 0, py = 0, sx0 = 0, sy0 = 0;
     const tx = Math.floor(u.x), ty = Math.floor(u.y);
     for (let y = Math.max(0, ty - 1); y <= Math.min(N - 1, ty + 1); y++) for (let x = Math.max(0, tx - 1); x <= Math.min(N - 1, tx + 1); x++) {
       for (let i = head[y * N + x]!; i >= 0; i = next[i]!) {
@@ -121,10 +126,30 @@ export function spreadOut(state: SiegeState, inReach: (u: SiegeUnit, x: number, 
         const d = Math.sqrt(dx * dx + dy * dy);
         if (d >= room) continue;
         const away = d > 1e-6 ? [dx / d, dy / d] as const : DIRS[Math.floor(chance(state.seed, u.idx, 4) * 8)]!;
+        // One standing in its place is a fixed thing in the way; its push is kept apart (see below).
+        if (placed(o)) { sx0 += away[0] * (1 - d / room); sy0 += away[1] * (1 - d / room); continue; }
         px += away[0] * (1 - d / room);
         py += away[1] * (1 - d / room);
       }
     }
+    if (before && !placed(u)) {
+      const wx = u.x - before[2 * u.idx]!, wy = u.y - before[2 * u.idx + 1]!;
+      const walk = Math.sqrt(wx * wx + wy * wy);
+      const back = walk > 1e-9 ? (sx0 * wx + sy0 * wy) / walk : 0;
+      if (back < 0) {
+        // The push of a placed ship against its walk goes; what pushes it aside stays, so it slides round it.
+        sx0 -= (back * wx) / walk;
+        sy0 -= (back * wy) / walk;
+      }
+      // Another walking ship holds it back only half as hard: a crowd still spreads, and none walks in and out by turns.
+      const held = walk > 1e-9 ? (px * wx + py * wy) / walk : 0;
+      if (held < 0) {
+        px -= ((1 - HOLD_BACK) * held * wx) / walk;
+        py -= ((1 - HOLD_BACK) * held * wy) / walk;
+      }
+    }
+    px += sx0;
+    py += sy0;
     const push = Math.sqrt(px * px + py * py);
     if (push < STILL) continue;
     const step = Math.min(1, push) * GIVE * u.speed * SIEGE.dt;
@@ -141,7 +166,7 @@ export function spreadOut(state: SiegeState, inReach: (u: SiegeUnit, x: number, 
 
 
 /** A building's tiles: `w` along x, `h` along y. */
-interface Box { x: number; y: number; w: number; h: number }
+export interface Box { x: number; y: number; w: number; h: number }
 
 /** The length of the line round a building of `w` × `h` tiles, `d` tiles from its edge: four sides and four quarter circles. */
 export const ringLength = (b: { w: number; h: number }, d: number): number => 2 * (b.w + b.h) + 2 * Math.PI * d;
@@ -217,7 +242,7 @@ type Spot = 'FREE' | 'GROUND' | 'CROWDED';
  * straight line, and a body's room away from every place already taken. A ranged ship that finds the ground bad at its
  * own distance tries the same point at its full reach. False when there is none: it stands where it is.
  */
-export function claimPlace(state: SiegeState, u: SiegeUnit, b: SiegeBuilding): boolean {
+export function claimPlace(state: SiegeState, u: SiegeUnit, b: Box): boolean {
   const closed = closedTiles(state, -1);
   const own = roomOf(u.ship);
   const spot = (px: number, py: number): Spot => {

@@ -9,11 +9,12 @@ import { SIEGE_SCENARIOS } from './fixtures/siegeScenarios.js';
  * (`node tools/combat2d-cross-engine.mjs`). Re-pin only for an intended rule change.
  */
 const GOLDEN: Record<string, string> = {
-  // 2026-12-11 (v3.7): the Fleet Hangar is 4 × 3; a Guardian flies back only to the edge of its slack (g9 alone).
-  km5Mixed: '1b56aa58@4642 100% 3★',
-  specialsRaid: '0f62a95b@1592 100% 3★',
-  capsulesRaid: '3aae0ac1@4176 51% 2★',
-  g9SynergyRaid: 'f154aa2d@2284 100% 3★',
+  // 2026-12-15 (v4.0.3): wall places, no shake (owner 2026-12-15). Over 16 seeds each scenario's mean destruction is
+  // as before (capsulesRaid 47.3 % then, 47.6 % now; the rest 100 %); this one seed lands lower, by chance.
+  km5Mixed: '05067d9d@4621 100% 3★',
+  specialsRaid: 'df00e60e@2138 100% 3★',
+  capsulesRaid: '0085d82f@3716 48% 0★',
+  g9SynergyRaid: '4e156295@2106 100% 3★',
 };
 
 describe('siege2d golden sieges', () => {

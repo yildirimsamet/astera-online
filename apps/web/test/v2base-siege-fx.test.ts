@@ -634,3 +634,20 @@ describe('a mending link', () => {
     expect(link!.mote.fade[1]).toBeGreaterThan(0);
   });
 });
+
+/**
+ * Owner 2026-12-15: whether ships strike a wall could not be told. VFX brief — a blow lands on an energy-wall piece: its
+ * field flickers where it is struck and chips of its frame fly off (library: the BREAK's `ELECTRIC`, spark and dust from
+ * siege-fx.webp, smaller); the wall's own break, told small, so each blow on it reads and its fall still reads bigger.
+ */
+describe('a blow on a wall piece', () => {
+  it('flickers and chips where it lands, smaller than the piece breaking, and a building\'s hit stays bare', () => {
+    const chip = motesOf(moment({ kind: 'HIT', wall: true }), none);
+    const brk = motesOf(moment({ kind: 'BREAK' }), none);
+    expect(chip.length).toBeGreaterThan(0);
+    expect(chip.some((m) => m.art === 'ELECTRIC')).toBe(true);
+    const biggest = (ms: readonly { size: readonly number[] }[]) => Math.max(...ms.map((m) => Math.max(...m.size)));
+    expect(biggest(chip)).toBeLessThan(biggest(brk));
+    expect(motesOf(moment({ kind: 'HIT', id: 'st' }), none)).toEqual([]);
+  });
+});

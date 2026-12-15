@@ -573,7 +573,13 @@ export function motesOf(m: SiegeMoment, place: (idx: number) => Place | undefine
       : m.by === 'EMP_TRAP'
         ? [...boom([x0, y0, 0.5], 4, 0, '#ffb44a'), mote('ELECTRIC', [x0, y0, 0.6], { color: '#ffe27a', life: 0.4, size: [4, 4], turn, fade: [0, 0.3] }), ...dust([x0, y0, 0], 5, 0.04, '#a0988c', 0.7)]
         : [...boom([x0, y0, 0.4], 2.8, 0), ...dust([x0, y0, 0], 3.4, 0.03, '#a0988c', 0.6)];
-    case 'HIT':
+    // A blow on a wall piece (owner 2026-12-15): the barrier's field flickers where it lands and chips fly off its frame,
+    // the piece's break told small.
+    case 'HIT': return m.wall ? [
+      mote('ELECTRIC', [x0, y0, 0.8], { color: '#7cc4ff', life: 0.2, size: [0.75, 0.75], turn, fade: [0, 0.3] }),
+      spark([x0, y0, 0.8], '#cfe8ff', 0.7, 0, turn),
+      ...dust([x0, y0, 0.2], 0.5, 0.02, '#9aa4b4', 0.3).slice(0, 3),
+    ] : [];
     case 'HURT': return [];
   }
 }

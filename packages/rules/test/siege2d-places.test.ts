@@ -136,7 +136,9 @@ describe('ships in their places', () => {
         run(s, seconds - s.tick / SIEGE.tickRate);
         const there = attackers(s).filter(atPlace);
         there.forEach((a, i) => {
-          for (const o of there.slice(i + 1)) expect(gap(a, o), `${a.ship}/${o.ship} at ${String(seconds)} s`).toBeGreaterThanOrEqual(0.98 * (roomOf(a.ship) + roomOf(o.ship)));
+          // Places lie a body's room apart; a ship counts as in its place within 0.05 of it (`atPlace`), so two may
+          // stand up to 0.1 nearer (2026-12-15: a SHIELD and a HUNTER 0.037 and 0.025 off places 1.732 apart).
+          for (const o of there.slice(i + 1)) expect(gap(a, o), `${a.ship}/${o.ship} at ${String(seconds)} s`).toBeGreaterThanOrEqual(roomOf(a.ship) + roomOf(o.ship) - 0.1);
         });
       }
     }

@@ -35,7 +35,7 @@ export function fieldItems(layout: readonly LayoutItem[], siege: SiegeState | nu
 
 /**
  * SHOT: a defense (or a defending ship) fires; BLOW: an attacking ship strikes; HEAL: a Repair ship mends; HIT: a
- * building (`id`) loses health; TRAP: a trap goes off; FALL: a building falls; BREAK: a wall piece goes; LAND: a ship
+ * building (`id`) or a wall piece (`wall`, where it stands) loses health; TRAP: a trap goes off; FALL: a building falls; BREAK: a wall piece goes; LAND: a ship
  * is dropped; OUT: a garrison ship comes out; HURT, LOSS: a ship is hit, or lost. `by` is the type that acts, `from`
  * and `to` the ships it is between (their drawn places are the crowd's).
  */
@@ -55,6 +55,8 @@ export interface SiegeMoment {
   reach?: number;
   /** An aim's side: the defender's draws in the base's warm colour. */
   foe?: boolean;
+  /** A HIT on a wall piece rather than a building (owner 2026-12-15: the blows on a wall could not be told). */
+  wall?: boolean;
   x0: number; y0: number; x1: number; y1: number;
 }
 
@@ -67,6 +69,7 @@ export class SiegeWatcher {
   private alive: boolean[] = [];
   private hp: number[] = [];
   private walls: Uint8Array | null = null;
+  private wallHp: Float64Array | null = null;
 
   observe(s: SiegeState): SiegeMoment[] {
     const out: SiegeMoment[] = [];
@@ -105,6 +108,15 @@ export class SiegeWatcher {
       if ((this.alive[b.idx] ?? true) && !b.alive) out.push({ kind: 'FALL', size: Math.max(b.w, b.h), ...at });
       this.alive[b.idx] = b.alive;
     }
+    const wallHp = this.wallHp ??= Float64Array.from(s.walls);
+    for (let i = 0; i < wallHp.length; i++) {
+      const hp = s.walls[i]!;
+      if (hp > 0 && hp < wallHp[i]!) {
+        const x = (i % N) + 0.5, y = Math.floor(i / N) + 0.5;
+        out.push({ kind: 'HIT', wall: true, x0: x, y0: y, x1: x, y1: y });
+      }
+      wallHp[i] = hp;
+    }
     const walls = this.walls ??= Uint8Array.from(s.walls, (hp) => (hp > 0 ? 1 : 0));
     for (let i = 0; i < walls.length; i++) {
       if (!walls[i] || s.walls[i]! > 0) continue;
@@ -135,6 +147,18 @@ function aimOf(s: SiegeState, { idx, target }: Pick<SiegeState['units'][number],
   if (target.kind === 'WALL') return { x: (target.idx % N) + 0.5, y: Math.floor(target.idx / N) + 0.5 };
   const u = s.units[target.idx];
   return u ? drawnAt?.(u.idx) ?? { x: u.x, y: u.y } : null;
+}
+
+/** A hurt wall piece still standing, by its tile: what is left of it, 0–1 (owner 2026-12-15). */
+export interface WallBar { tile: number; x: number; y: number; health: number }
+
+export function wallBars(s: SiegeState): WallBar[] {
+  const out: WallBar[] = [];
+  for (let i = 0; i < s.walls.length; i++) {
+    const hp = s.walls[i]!, max = s.wallMaxHp[i]!;
+    if (hp > 0 && hp < max) out.push({ tile: i, x: (i % N) + 0.5, y: Math.floor(i / N) + 0.5, health: hp / max });
+  }
+  return out;
 }
 
 /** A hurt building still standing (CoC shows its bar only once it is hit); at half health or less it smokes, at a quarter it burns. */

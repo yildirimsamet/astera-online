@@ -90,7 +90,9 @@ export interface SiegeUnit {
   stand: number;
   aim: number;
   placedFor: number;
-  /** The place round its building target it stands in (NaN none): see `claimPlace`. */
+  /** A mender drawing in on the ship it follows, until well inside its reach (`actHealer`). */
+  closing: boolean;
+  /** The place round its building or wall target it stands in (NaN none): see `claimPlace`. */
   placeX: number;
   placeY: number;
   /** Where and when it was dropped: the next drop on the same spot lands on a spiral round it (`spiralDrop`). */
