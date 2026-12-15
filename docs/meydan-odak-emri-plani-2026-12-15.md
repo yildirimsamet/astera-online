@@ -43,3 +43,7 @@ El kitabı ilkeleri:
 - 2026-12-15: Meydandaki her filo indeksi tek bir gemidir (`BULWARK ×4` dört ayrı indekstir). Bu yüzden "grup" bir indeks listesidir.
 - 2026-12-15: Kuşatma emri (`OrderCommand`) `building` alanını taşır, odak emri `foes` alanını. Tip ayrımı alan adına göredir.
 - 2026-12-15: Motor sürümü değişmez. Eski kayıtlarda odak emri olmadığı için tekrar oynatma aynı kalır (R5).
+- 2026-12-15: Commit'ler: kurallar ve sunucu `8f5d8fd7`, dokunma W1–W3 `19294211`, geçiş W4 `9bc3685e`. Tümü uygulandı ve 350 px'te ekranda doğrulandı.
+- 2026-12-15: Grup, dokunulan gemiyle aynı türden olan ve ona `FOCUS_KIN = 6` karo içinde duran gemilerdir. Destek gemileri (`move === 'SUPPORT'`) odak emri almaz.
+- 2026-12-15: W4'te giriş sırasında kamera her 4 tick'te bir filonun ortasından üsse doğru süzülür. Yatma hareketi tek bir dönüştür ve giriş süresi boyunca sürer (`turnSpan`).
+- Açık: 3 emir ve 6 sn değerleri playtest'le ayarlanacak (owner).

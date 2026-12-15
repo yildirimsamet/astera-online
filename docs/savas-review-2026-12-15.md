@@ -92,6 +92,19 @@ C-maddesi kendi briefiyle gelecek.
 
 ---
 
+## İlerleme (2026-12-15)
+
+- **Yapıldı:**
+  - A1: sınırlı odak emri, `docs/meydan-odak-emri-plani-2026-12-15.md`.
+  - A3: kesintisiz geçiş, `9bc3685e`.
+  - B1: kart ve ikonlar, `5d4c0086`.
+  - C2: patlamalar soğuyor ve dağılıyor (`34ccb653`), toz topakları (`a3c2a28c`), zemin dalgası (`75b1228b`).
+  - C4: enkaz, `39591b7a`.
+  - C5: yıkık bina yanıyor, `265e8a9a`.
+  - D1: seçici bloom, `908fd469`. S22'de kare süresi ölçümü açık.
+- **Kısmen vardı:** C1. Beyaz flash zaten bağlıydı; eksik olan itme `95842b6b` ile eklendi.
+- **Sırada:** A2, B2, B3, C3, C6, C8, D2, E2, E3.
+
 ## Özet ve önerilen sıra
 
 1. **P0 — B1:** Kart ve ikon görsellerini yeni gövdelerden yeniden render et. Bu, devam eden model entegrasyonunun parçası; sıradaki iş bu.
