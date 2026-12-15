@@ -41,7 +41,8 @@ describe('upright relief faces', () => {
 });
 
 it('uses the full hull facing/pose for a LOD miniature and keeps its engine frame in the same unit space', async () => {
-  const source = new THREE.Group();source.add(new THREE.Mesh(new THREE.BoxGeometry(2, 0.3, 0.6), new THREE.MeshStandardMaterial()));
+  // A hull long along its native nose axis (the renewed Dart's is -z, 2026-12-15): posed, it lies long along z.
+  const source = new THREE.Group();source.add(new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.3, 2), new THREE.MeshStandardMaterial()));
   const full = HULL_MODEL.DART;
   const expected = posedCraft(source, MODEL_FACING[full]!, MODEL_POSE[full]);
   const award = await buildAward({ kind: 'craft', url: HULL_LOD_MODEL.DART, engines: full, flame: true, size: 0.7 }, 'bronze', null);

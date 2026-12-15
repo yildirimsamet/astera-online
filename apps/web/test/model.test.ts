@@ -346,7 +346,8 @@ describe('the facing table', () => {
 
   it('keeps Wayfarer and Nullifier on their measured native nose axes', () => {
     expect(MODEL_FACING[MODEL.wayfarer]).toBe('+x');
-    expect(MODEL_FACING[MODEL.nullifier]).toBe('-x');
+    // The renewed Nullifier hull (2026-12-15) is exported nose along -z like the other renewed hulls.
+    expect(MODEL_FACING[MODEL.nullifier]).toBe('-z');
   });
 
   it('does not register retired fleet models as runtime craft', () => {
@@ -385,8 +386,9 @@ describe('the facing table', () => {
       rotation: [0, 0, 0],
       height: 0.12 / 0.7,
     });
+    // The renewed Citadel hull (2026-12-15) sits level, nose forward, with no authored tilt.
     expect(MODEL_POSE[HULL_MODEL.CITADEL]).toEqual({
-      rotation: [-13, 180, 0],
+      rotation: [0, 0, 0],
       height: 0.21 / 2.5,
     });
     expect(Object.keys(MODEL_POSE)).toHaveLength(LIVE_MOBILE_HULLS.length);

@@ -36,7 +36,8 @@ describe('flight identity colours', () => {
    */
   it('keeps cargo green, the Nullifier red and the Death Star its own red', () => {
     expect(HULL_LIGHT.WAYFARER.glow).toBe('#0bc089');
-    expect(HULL_LIGHT.NULLIFIER.glow).toBe('#ff3f52');
+    // The renewed Nullifier hull burns its own cyan (owner 2026-12-15, e954341d: drives in each hull's colour).
+    expect(HULL_LIGHT.NULLIFIER.glow).toBe('#5fd8e0');
     expect(DEATH_STAR_LIGHT.glow).toBe('#ff274d');
     expect(new Set([
       HULL_LIGHT.DART.glow,
