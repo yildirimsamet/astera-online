@@ -2,7 +2,7 @@ import type { ClanTagTier } from '../api/schemas.js';
 import { useFrame, useLoader, useThree } from '@react-three/fiber';
 import { Suspense, useImperativeHandle, useLayoutEffect, useMemo, useRef, type Ref } from 'react';
 import * as THREE from 'three';
-import { GRID } from '@astera/rules/base2d';
+import { GRID, SHIP_TYPES } from '@astera/rules/base2d';
 import { haptic } from '../lib/haptics.js';
 import { playSound } from '../lib/sound.js';
 import { battleCues } from './battleSound.js';
@@ -25,6 +25,7 @@ import { FieldFrames } from './FieldFrames.js';
 import { TauntRings, type TauntRingsHandle } from './TauntRings.js';
 import { Headings, SiegeWatcher, buildingBars, type SiegeMoment, type SiegeMotion, type UnitSprite } from './siegeView.js';
 import { FX_KIT, useKitMesh } from './useKitMesh.js';
+import { WRECK_S, pieceAt, wreckPieces, type WreckPiece } from './wreckPieces.js';
 
 /**
  * THE LIVE SIEGE IN THE 3D BASE (notebook §10.7, step 4.7b; 5.7; §10.10). Runs the battle each frame and draws
@@ -82,6 +83,7 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame, clan = null }: {
   /** When each ship last struck or healed (the clock's seconds), for its drawn motion. */
   const lastAct = useMemo(() => new Map<number, number>(), []);
   const chunks = useRef<ChunksHandle>(null);
+  const wrecks = useRef<WrecksHandle>(null);
   const fx = useRef<FxHandle>(null);
   const drawnPos = useMemo(() => new Map<number, { x: number; y: number }>(), []);
   const landings = useMemo(() => new Landings(), []);
@@ -187,6 +189,8 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame, clan = null }: {
       if (m.kind === 'HIT' && m.id) motion.hit(m.id, performance.now());
       if (m.kind === 'SHOT' && m.id) motion.fired(m.id, performance.now());
       if (m.kind === 'FALL') chunks.current?.burst(m.x0 - HALF, m.y0 - HALF);
+      const lost = m.kind === 'LOSS' ? SHIP_TYPES.find((t) => t === m.by) : undefined;
+      if (lost) wrecks.current?.add(wreckPieces(m.x0 - HALF, m.y0 - HALF, SHIP_H, shipLook(lost)));
     }
     knock(delta);
     if (battle && steps > 0) {
@@ -305,6 +309,7 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame, clan = null }: {
       {/* agy's model loads on its own: the battle never waits for it. */}
       <Suspense fallback={null}><Rocket live={live} speed={speed} spawn={(m) => fx.current?.spawn(m)} clan={clan} /></Suspense>
       <Chunks ref={chunks} />
+      <Wrecks ref={wrecks} />
       <CapsuleZones live={live} />
       <SiegeFx ref={fx} />
     </>
@@ -367,4 +372,44 @@ function Chunks({ ref }: { ref: Ref<ChunksHandle> }) {
   });
   if (!kit) return null;
   return <instancedMesh ref={im} args={[kit.mesh.geometry, kit.material, CHUNKS]} count={0} frustumCulled={false} raycast={() => undefined} />;
+}
+
+interface WrecksHandle { add: (pieces: readonly WreckPiece[]) => void }
+const WRECKS = 160;
+
+/**
+ * What is left of the ships lost (review 2026-12-15 C4; VFX brief). What happens: a lost hull's torn plates fall from
+ * where it flew and lie scorched on the floor for a while, then sink out. Asset: the fx kit's `DEBRIS` chunks, burnt
+ * dark. Why: the field keeps the battle's cost in sight; before, it was bare 30 s in, as if nothing had died.
+ */
+function Wrecks({ ref }: { ref: Ref<WrecksHandle> }) {
+  const kit = useKitMesh(KIT_OBSTACLES.DEBRIS?.node ?? '', FX_KIT);
+  const burnt = useMemo(() => {
+    if (!kit) return null;
+    const m = kit.material.clone();
+    if ('color' in m && m.color instanceof THREE.Color) m.color.multiplyScalar(0.55);
+    return m;
+  }, [kit]);
+  useLayoutEffect(() => () => burnt?.dispose(), [burnt]);
+  const im = useRef<THREE.InstancedMesh>(null);
+  const lying = useRef<{ piece: WreckPiece; age: number }[]>([]);
+  useImperativeHandle(ref, () => ({
+    add: (pieces) => { lying.current = [...lying.current, ...pieces.map((piece) => ({ piece, age: 0 }))].slice(-WRECKS); },
+  }), []);
+  useFrame((_, delta) => {
+    const mesh = im.current;
+    if (!mesh || !kit) return;
+    lying.current = lying.current.filter((w) => { w.age += delta; return w.age < WRECK_S; });
+    lying.current.forEach((w, i) => {
+      const at = pieceAt(w.piece, w.age);
+      const size = w.piece.size;
+      TURN.setFromEuler(LEAN.set(at.turn, at.turn * 0.6, at.turn * 0.3));
+      PLACE.compose(AT.set(at.x, at.y, at.z), TURN, SIZE.set(size, size * 0.6, size)).multiply(kit.mesh.matrixWorld);
+      mesh.setMatrixAt(i, PLACE);
+    });
+    mesh.count = lying.current.length;
+    mesh.instanceMatrix.needsUpdate = true;
+  });
+  if (!kit || !burnt) return null;
+  return <instancedMesh ref={im} args={[kit.mesh.geometry, burnt, WRECKS]} count={0} frustumCulled={false} raycast={() => undefined} />;
 }
