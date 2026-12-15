@@ -6,7 +6,7 @@ import { JET_FLICKER_RATE, forwardPace, jetsOf } from '../src/v2base/exhaust.js'
 import { FLEET_V2_ASSET_MANIFEST } from '../src/ui/fleet-v2-assets.js';
 import { KIT_SHIPS } from '../src/v2base/kitModels.js';
 import { SHELL_RADIUS } from '@astera/rules/siege2d';
-import { SHIP_H, fireOf, motesOf, ruinMotes, shakeOf, statusMotes, type Mote, type Place } from '../src/v2base/siegeFx.js';
+import { SHIP_H, TETHER_S, fireOf, motesOf, ruinMotes, shakeOf, statusMotes, tetherMotes, type Mote, type Place } from '../src/v2base/siegeFx.js';
 import type { SiegeMoment } from '../src/v2base/siegeView.js';
 
 /**
@@ -594,5 +594,31 @@ describe('v2 battle: a ruin burns on', () => {
     const a = ruinMotes([building({ id: 'a' })], 5)[0]!.age;
     const b = ruinMotes([building({ id: 'zz' })], 5)[0]!.age;
     expect(a).not.toBeCloseTo(b, 3);
+  });
+});
+
+/**
+ * A MENDING LINK (review C8; VFX brief): while a Repair ship keeps mending, a thin green link runs from its nose to the
+ * hull it mends and follows both; with no mend for a second it is gone. The short flash per mend stays.
+ */
+describe('a mending link', () => {
+  const healer: Place = { x: 10, y: 10, h: 2, yaw: 0, width: 1.4 };
+  const mended: Place = { x: 14, y: 11, h: 3, yaw: 0, width: 1.2 };
+
+  it('runs from the healer\'s nose to the mended hull while mends keep coming', () => {
+    const [link, ...rest] = tetherMotes([{ from: healer, to: mended, since: 0.2 }]);
+    expect(rest).toEqual([]);
+    expect(link!.mote.reach).toBe('BEAM');
+    expect(Math.hypot(link!.mote.from[0] - healer.x, link!.mote.from[1] - healer.y)).toBeGreaterThan(0.3);
+    expect(link!.mote.to).toEqual([mended.x, mended.y, mended.h]);
+    expect(link!.mote.color).toMatch(/^#[0-9a-f]{6}$/i);
+    expect(link!.age).toBeCloseTo(0.2);
+    expect(link!.mote.life).toBe(TETHER_S);
+  });
+
+  it('is gone once no mend has come for a while, and fades out on the way', () => {
+    expect(tetherMotes([{ from: healer, to: mended, since: TETHER_S + 0.01 }])).toEqual([]);
+    const [link] = tetherMotes([{ from: healer, to: mended, since: 0 }]);
+    expect(link!.mote.fade[1]).toBeGreaterThan(0);
   });
 });

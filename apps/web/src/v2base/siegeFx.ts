@@ -661,6 +661,27 @@ export interface RuinSite { id: string; type: string; cx: number; cy: number; w:
 const RUIN_SMOKE_LIFE = 3.2;
 const EMBER_LIFE = 0.9;
 
+/** How long a mending link holds after the last mend (s): a Repair ship mends every 0.7 s, so a working link never drops. */
+export const TETHER_S = 1;
+/** The look of a mending link (picked in fx-lab against PLASMA, RAIL and LINE). */
+export const TETHER_ART: Mote['art'] = 'TWIST';
+/** A healer and the hull it mends, where each is drawn now, and how long since its last mend there (s). */
+export interface MendLink { from: Place; to: Place; since: number }
+
+/**
+ * Mending links (review C8; VFX brief): a thin green link from each mending Repair ship's nose to the hull it mends,
+ * redrawn where both are every frame, fading over `TETHER_S` unless the next mend renews it.
+ */
+export function tetherMotes(links: readonly MendLink[]): Held[] {
+  return links.filter((l) => l.since < TETHER_S).map((l) => {
+    const tip = alongHull(l.from.x, l.from.y, l.from.yaw, l.from.width, 0.42);
+    return {
+      mote: mote(TETHER_ART, [tip.x, tip.y, l.from.h], { to: [l.to.x, l.to.y, l.to.h], color: COLD.REPAIR, life: TETHER_S, size: [0.5, 0.22], reach: 'BEAM', play: false, fade: [0, 0.45] }),
+      age: l.since,
+    };
+  });
+}
+
 /**
  * A fallen building burns on for the rest of the battle (review 2026-12-15 C5; VFX brief). What happens: its fuel and
  * cabling smoulder in the rubble, throwing a dark column of smoke that rises and leans, with embers glowing low. Asset:

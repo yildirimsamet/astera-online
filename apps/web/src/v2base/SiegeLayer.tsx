@@ -17,7 +17,7 @@ import { Rocket } from './Rocket.js';
 import { KIT_OBSTACLES } from './kitModels.js';
 import { SiegeFx, type FxHandle } from './SiegeFx.js';
 import { CapsuleZones } from './CapsuleZones.js';
-import { LANDING_S, motesOf, ruinMotes, statusMotes, shakeOf, SHIP_H, type Place } from './siegeFx.js';
+import { LANDING_S, TETHER_S, motesOf, ruinMotes, statusMotes, shakeOf, tetherMotes, SHIP_H, type MendLink, type Place } from './siegeFx.js';
 import { BAR_HOLD_S, SHIP_BAR, barShown, bobOf, easeHeight, flightHeight, shipLook } from './shipLook.js';
 import { battleSprites, chosenRings, fieldMarks, fieldMoments, fieldYaw, frameStage, lineUpYaw, targetMarks, tauntRings } from './battleView.js';
 import { BattleMarks, type BattleMarksHandle } from './BattleMarks.js';
@@ -95,6 +95,8 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame, clan = null }: {
   const plumes = useRef(new Map<string, Plume>());
   /** Each ship's hull + barrier last seen and when it last dropped (s, the clock's), for its bars (review B2). */
   const struck = useRef(new Map<number, { level: number; at: number }>());
+  /** Each healer's last mend: whom, and when (s, the clock's), for its link (review C8). */
+  const mends = useRef(new Map<number, { from: number; to: number; at: number }>());
   const fire = useLoader(THREE.TextureLoader, FIRE);
   const fires = useRef(new Map<string, Plume>());
   const watcher = useMemo(() => new SiegeWatcher(), []);
@@ -192,6 +194,8 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame, clan = null }: {
       if (m.kind === 'HIT' && m.id) motion.hit(m.id, performance.now());
       if (m.kind === 'SHOT' && m.id) motion.fired(m.id, performance.now());
       if (m.kind === 'FALL') chunks.current?.burst(m.x0 - HALF, m.y0 - HALF);
+      // One link a healer: a mend's splash reaches a few hulls at once, a fan of links would drown the fight (GF-15).
+      if (m.kind === 'HEAL' && m.from !== undefined && m.to !== undefined && mends.current.get(m.from)?.at !== clock.elapsedTime) mends.current.set(m.from, { from: m.from, to: m.to, at: clock.elapsedTime });
       const lost = m.kind === 'LOSS' ? SHIP_TYPES.find((t) => t === m.by) : undefined;
       if (lost) wrecks.current?.add(wreckPieces(m.x0 - HALF, m.y0 - HALF, SHIP_H, shipLook(lost)));
     }
@@ -210,6 +214,7 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame, clan = null }: {
     const drawn = landings.over(units, delta * speed).map((u) => ({ ...u, ...(drawnPos.get(u.idx) ?? {}), h: (flight.current.get(u.idx)?.h ?? SHIP_H) + bobOf(u.idx, clock.elapsedTime) }));
     fx.current?.step(delta * speed, [
       ...statusMotes(drawn.filter((u) => !u.faded).map((u) => ({ ...u, jammed: u.jammed === true })), clock.elapsedTime),
+      ...tetherMotes(linksOf(mends.current, place, clock.elapsedTime)),
       ...(siege && !onField ? ruinMotes(siege.buildings, clock.elapsedTime) : []),
     ]);
     exhaust.current?.draw(drawn, headings, clock.elapsedTime, delta);
@@ -422,4 +427,15 @@ function Wrecks({ ref }: { ref: Ref<WrecksHandle> }) {
   });
   if (!kit || !burnt) return null;
   return <instancedMesh ref={im} args={[kit.mesh.geometry, burnt, WRECKS]} count={0} frustumCulled={false} raycast={() => undefined} />;
+}
+
+/** The mending links still held, where their ships are drawn now; a link past its time, or with a ship gone, is dropped. */
+function linksOf(mends: Map<number, { from: number; to: number; at: number }>, place: (idx: number) => Place | undefined, now: number): MendLink[] {
+  const out: MendLink[] = [];
+  for (const [key, m] of mends) {
+    const from = place(m.from), to = place(m.to);
+    if (!from || !to || now - m.at >= TETHER_S) { mends.delete(key); continue; }
+    out.push({ from, to, since: now - m.at });
+  }
+  return out;
 }

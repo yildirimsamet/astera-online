@@ -2,7 +2,7 @@ import { Canvas, useFrame } from '@react-three/fiber';
 import { Suspense, useRef } from 'react';
 import { GRID } from '@astera/rules/base2d';
 import { SiegeFx, type FxHandle } from '../../v2base/SiegeFx.js';
-import { SHIP_H, motesOf, ruinMotes, type Held, type Mote } from '../../v2base/siegeFx.js';
+import { SHIP_H, motesOf, ruinMotes, tetherMotes, type Held, type Mote } from '../../v2base/siegeFx.js';
 import type { SiegeMoment } from '../../v2base/siegeView.js';
 
 const HALF = GRID.size / 2;
@@ -47,8 +47,17 @@ const EMBERS: { label: string; art: Mote['art'] }[] = [{ label: 'FLAME', art: 'F
 const ruins = (now: number): Held[] => EMBERS.flatMap((e, i) => ruinMotes([{ id: e.label, type: 'ALLOY_REFINERY', cx: HALF + (i - 1.5) * GAP, cy: HALF, w: 3, h: 3, alive: false }], now)
   .filter((h) => e.label !== 'none' || h.mote.art === 'SMOKE')
   .map((h) => (h.mote.art === 'FLAME' ? { ...h, mote: { ...h.mote, art: e.art } } : h)));
+/** `?show=tether`: a mending link, one candidate beam a column, renewed every 0.7 s like a Repair ship's mends. */
+const LINKS: { label: string; art: Mote['art'] }[] = [{ label: 'TWIST', art: 'TWIST' }, { label: 'PLASMA', art: 'PLASMA' }, { label: 'RAIL', art: 'RAIL' }, { label: 'LINE', art: 'LINE' }];
+const links = (now: number): Held[] => LINKS.flatMap((l, i) => {
+  const x = HALF + (i - 1.5) * GAP;
+  const sway = Math.sin(now * 1.3 + i) * 0.4;
+  return tetherMotes([{ from: { x: x - 0.6, y: HALF + 1.6, h: SHIP_H, yaw: Math.PI / 2, width: 1.3 }, to: { x: x + 0.5 + sway, y: HALF - 1.4, h: SHIP_H + 0.6, yaw: 0, width: 1.2 }, since: now % 0.7 }])
+    .map((h) => ({ ...h, mote: { ...h.mote, art: l.art } }));
+});
 const show = new URLSearchParams(window.location.search).get('show');
-const SHOW = show === 'ruin' ? EMBERS.map((e) => ({ label: e.label, spawn: (): Mote[] => [] }))
+const SHOW = show === 'tether' ? LINKS.map((l) => ({ label: l.label, spawn: (): Mote[] => [] }))
+  : show === 'ruin' ? EMBERS.map((e) => ({ label: e.label, spawn: (): Mote[] => [] }))
   : show === 'dust' ? DUSTS.map((d) => ({ label: d.label, spawn: d.at }))
   : COLUMNS.map((c) => ({ label: c.label, spawn: (x: number) => loss(x).flatMap(c.swap) }));
 
@@ -62,7 +71,7 @@ function Loop() {
       clock.current = 0;
       SHOW.forEach((c, i) => { fx.current?.spawn(c.spawn(HALF + (i - (SHOW.length - 1) / 2) * GAP)); });
     }
-    fx.current?.step(s, show === 'ruin' ? ruins(performance.now() / 1000) : undefined);
+    fx.current?.step(s, show === 'ruin' ? ruins(performance.now() / 1000) : show === 'tether' ? links(performance.now() / 1000) : undefined);
   });
   return <SiegeFx ref={fx} />;
 }
