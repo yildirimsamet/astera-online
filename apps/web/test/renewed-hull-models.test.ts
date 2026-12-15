@@ -1,10 +1,12 @@
 // @vitest-environment node
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { describe, expect, it } from 'vitest';
 import { HULL_MODEL, HULL_LOD_MODEL, MODEL_FACING, MODEL_POSE } from '../src/ui/assets.js';
+import { FLEET_V2_ASSET_MANIFEST } from '../src/ui/fleet-v2-assets.js';
 import { posedCraft } from '../src/galaxy/model.js';
 import { nativeEngineAnchors } from '../src/galaxy/engineAnchors.js';
 
@@ -56,5 +58,19 @@ describe('the renewed hulls as shipped', () => {
       expect(Math.abs(hit!.point.z - port[2]), `${hull}: nozzle ${port.join(',')}`).toBeLessThan(0.06);
       expect(hit!.point.z).toBeLessThan(-0.2); // a wing pod's drive may end ahead of the tail
     }
+  });
+});
+
+/**
+ * The cards and icons are pictures of the renewed hulls (review 2026-12-15 B1: the troop cards still showed the old
+ * ships). Each is drawn from the hull itself (tools/v2-ship-cards.py), and its URL carries its content version so the
+ * phone's immutable /assets cache cannot keep the old picture.
+ */
+describe('the renewed hulls\' pictures', () => {
+  const sha = (url: string): string => createHash('sha256').update(readFileSync(`public${url.split('?')[0]}`)).digest('hex').slice(0, 10);
+
+  it.each(HULLS)('%s: card and icon carry their own content version', (hull) => {
+    const a = FLEET_V2_ASSET_MANIFEST[hull];
+    for (const url of [a.card, a.icon]) expect(url).toBe(`${url.split('?')[0]}?v=${sha(url)}`);
   });
 });

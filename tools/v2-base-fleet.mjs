@@ -28,7 +28,7 @@ await MeshoptDecoder.ready;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder });
 const AXIS = { '+z': 0, '-z': Math.PI, '-x': Math.PI / 2, '+x': -Math.PI / 2 };
 
-for (const [type, { source }] of Object.entries(KIT_SHIPS)) {
+for (const [type, source] of Object.entries(KIT_SHIPS)) {
   const asset = FLEET_V2_ASSET_MANIFEST[source];
   const doc = await io.read(resolve('apps/web/public', asset.model.split('?')[0].slice(1)));
   await doc.transform(dequantize(), flatten());

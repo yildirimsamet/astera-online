@@ -282,6 +282,12 @@ const PATH_POLICY = {
   // transfer footprint while applying the geometry ceiling; regenerating it at
   // the roster default would make the file larger for no flight-size gain.
   'ships/argosy.glb': { texture: 512, simplify: false },
+  // The hulls renewed on 2026-12-15 carry a baked-AO plate whose 768px encode lands at 310–440 KB; 512px brings them
+  // back inside the 300 KB transfer budget (the Pike's denser geometry needs 448px), finer than a pixel still at the
+  // battle's and the galaxy's closest zoom.
+  ...Object.fromEntries(['stronghold', 'citadel', 'garbage-collector', 'talon', 'viper', 'ballista', 'nullifier', 'paladin']
+    .map((id) => [`ships/${id}.glb`, { texture: 512, simplify: false }])),
+  'ships/pike.glb': { texture: 448, simplify: false },
 };
 
 /** The first path segment under SOURCE names the kind. */

@@ -3,6 +3,9 @@
 a cold edge from behind. Paint that is bright and coloured glows by itself.
 
     ~/Desktop/Blender-5.2.2/blender -b -P tools/v2-base-fleet-render.py -- <dir> [only]
+
+With `portrait` among the arguments it draws instead each hull's card picture (review 2026-12-15 B1): one 768 px frame,
+nose up, three-quarters from above and behind, the paint at full size, into `<dir>/cards/<TYPE>.png`.
 """
 import math
 import sys
@@ -12,9 +15,11 @@ import bpy
 from mathutils import Vector
 
 ARGS = sys.argv[sys.argv.index('--') + 1:]
+PORTRAIT = 'portrait' in ARGS
+ARGS = [a for a in ARGS if a != 'portrait']
 DIR = Path(ARGS[0])
 ONLY = ARGS[1] if len(ARGS) > 1 else None
-TURNS, CELL, FRAME = 24, 384, 1.06
+TURNS, CELL, FRAME = (1, 768, 1.12) if PORTRAIT else (24, 384, 1.06)
 SHAPES = 128
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -64,7 +69,8 @@ def sun(way, strength, color, size):
 cam = bpy.data.cameras.new('cam')
 cam.type, cam.ortho_scale = 'ORTHO', FRAME
 cam_o = bpy.data.objects.new('cam', cam)
-pitch, yaw = math.atan(1 / math.sqrt(2)), math.radians(45)
+# A card looks from above and behind the tail, turned a little, so the nose points up the picture (ships face -y here).
+pitch, yaw = (math.radians(58), math.radians(180 - 28)) if PORTRAIT else (math.atan(1 / math.sqrt(2)), math.radians(45))
 eye = Vector((math.sin(yaw) * math.cos(pitch), -math.cos(yaw) * math.cos(pitch), math.sin(pitch))) * 5
 cam_o.location = eye
 cam_o.rotation_euler = (-eye).to_track_quat('-Z', 'Y').to_euler()
@@ -136,13 +142,13 @@ for glb in sorted(DIR.glob('*.glb')):
             o.parent = pivot
     # What is finer than a pixel on the phone only glitters there: the paint keeps its large shapes.
     for image in bpy.data.images:
-        if image.size[0] > SHAPES:
+        if not PORTRAIT and image.size[0] > SHAPES:
             image.scale(SHAPES, SHAPES)
     for m in {s.material for o in made if o.type == 'MESH' for s in o.material_slots if s.material}:
         glow(m)
     for k in range(TURNS):
         pivot.rotation_euler = (0, 0, 2 * math.pi * k / TURNS)
-        scene.render.filepath = str(DIR / 'frames' / f'{glb.stem}_{k:02d}.png')
+        scene.render.filepath = str(DIR / 'cards' / f'{glb.stem}.png') if PORTRAIT else str(DIR / 'frames' / f'{glb.stem}_{k:02d}.png')
         bpy.ops.render.render(write_still=True)
     for o in [*made, pivot]:
         bpy.data.objects.remove(o, do_unlink=True)

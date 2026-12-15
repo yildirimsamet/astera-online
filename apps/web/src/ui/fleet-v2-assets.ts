@@ -23,15 +23,20 @@ export interface FleetV2Asset {
 
 type Presentation = Pick<FleetV2Asset, 'facing' | 'scale' | 'light' | 'trail'>;
 
-/** A replaced hull's content version (`tools/models.mjs`), so its new bytes beat the immutable /assets cache. */
-const versioned = (file: string): string => {
-  const v = (shipVersions as Readonly<Record<string, string>>)[file];
-  return v === undefined ? `/assets/models/ships/${file}` : `/assets/models/ships/${file}?v=${v}`;
+/**
+ * A replaced hull's or picture's content version (`tools/models.mjs`, `tools/v2-ship-cards.py`), so its new bytes beat
+ * the immutable /assets cache. Models are keyed by file name, pictures by their path under /assets.
+ */
+const stamp = (url: string, key: string): string => {
+  const v = (shipVersions as Readonly<Record<string, string>>)[key];
+  return v === undefined ? url : `${url}?v=${v}`;
 };
+const versioned = (file: string): string => stamp(`/assets/models/ships/${file}`, file);
+const picture = (path: string): string => stamp(`/assets/${path}`, path);
 
 const asset = (id: string, presentation: Presentation, pose: CraftPose): FleetV2Asset => ({
-  card: `/assets/images/ships/${id}.webp`,
-  icon: `/assets/images/ships/icons/${id}.webp`,
+  card: picture(`images/ships/${id}.webp`),
+  icon: picture(`images/ships/icons/${id}.webp`),
   model: versioned(`${id}.glb`),
   lodModel: versioned(`${id}_lod.glb`),
   ...presentation,

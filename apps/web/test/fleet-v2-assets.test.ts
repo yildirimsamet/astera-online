@@ -89,8 +89,8 @@ describe('Fleet V2 canonical assets', () => {
   it('uses unique canonical runtime URLs rather than staging spellings', () => {
     const entries = Object.values(manifest ?? {});
     for (const asset of entries) {
-      expect(asset.card).toMatch(/^\/assets\/images\/ships\/[a-z0-9-]+\.webp$/);
-      expect(asset.icon).toMatch(/^\/assets\/images\/ships\/icons\/[a-z0-9-]+\.webp$/);
+      expect(asset.card).toMatch(/^\/assets\/images\/ships\/[a-z0-9-]+\.webp(?:\?v=[a-f0-9]{10})?$/);
+      expect(asset.icon).toMatch(/^\/assets\/images\/ships\/icons\/[a-z0-9-]+\.webp(?:\?v=[a-f0-9]{10})?$/);
       expect(asset.model).toMatch(/^\/assets\/models\/ships\/[a-z0-9-]+\.glb(?:\?v=[a-f0-9]{10})?$/);
       expect(asset.lodModel).toMatch(/^\/assets\/models\/ships\/[a-z0-9-]+_lod\.glb(?:\?v=[a-f0-9]{10})?$/);
       expect(`${asset.card} ${asset.icon} ${asset.model} ${asset.lodModel}`)
@@ -104,11 +104,12 @@ describe('Fleet V2 canonical assets', () => {
     expect(new Set(entries.map(({ lodModel }) => lodModel)).size).toBe(entries.length);
   });
 
-  it('replaces cached Dart geometry in flight and awards while retaining its card, icon and tier', () => {
+  it('replaces cached Dart geometry and pictures in flight and awards while retaining its tier', () => {
     const dart = manifest?.DART;
     if (!dart) throw new Error('No Dart asset');
-    expect(dart.card).toBe('/assets/images/ships/dart.webp');
-    expect(dart.icon).toBe('/assets/images/ships/icons/dart.webp');
+    // Its pictures were drawn anew from the renewed hull (review 2026-12-15 B1), versioned past the cache.
+    expect(dart.card).toMatch(/^\/assets\/images\/ships\/dart\.webp\?v=[0-9a-f]{10}$/);
+    expect(dart.icon).toMatch(/^\/assets\/images\/ships\/icons\/dart\.webp\?v=[0-9a-f]{10}$/);
     expect(dart.scale).toBe(0.7);
     for (const url of [dart.model, dart.lodModel]) {
       const hash = createHash('sha256').update(readFileSync(served(url))).digest('hex').slice(0, 10);
@@ -157,7 +158,7 @@ describe('Fleet V2 canonical assets', () => {
       expect(json.extensionsRequired, `${id} texture transport`).toContain('EXT_texture_webp');
       expect(json.materials?.length, `${id} material`).toBeGreaterThan(0);
       // The replacement Dart is authored with one colour atlas, rather than three PBR maps.
-      expect(json.images, `${id} texture count`).toHaveLength(id === 'DART' ? 1 : 3);
+      expect(json.images, `${id} texture count`).toHaveLength(3);
       expect(json.images?.every((image) => image.mimeType === 'image/webp'))
         .toBe(true);
     }
@@ -180,7 +181,7 @@ describe('Fleet V2 canonical assets', () => {
       expect(low.extensionsRequired, `${id} LOD mesh transport`)
         .toContain('EXT_meshopt_compression');
       expect(low.extensionsRequired, `${id} LOD texture transport`).toContain('EXT_texture_webp');
-      expect(low.images, `${id} LOD texture count`).toHaveLength(id === 'DART' ? 1 : 3);
+      expect(low.images, `${id} LOD texture count`).toHaveLength(3);
       expect(low.images?.every((image) => image.mimeType === 'image/webp')).toBe(true);
       expect(statSync(lowPath).size / 1024, `${id} LOD transfer`).toBeLessThan(160);
     }
@@ -217,27 +218,28 @@ describe('Fleet V2 canonical assets', () => {
       SENTINEL: { rotation: [0, 0, 0], height: 0.1 },
       WAYFARER: { rotation: [0, 0, 0], height: 0.12 },
       TEMPEST: { rotation: [0, 0, 0], height: 0.15 },
-      BALLISTA: { rotation: [-10.5, 0, 0], height: 0.09 },
+      BALLISTA: { rotation: [0, 0, 0], height: 0.09 },
       LEVIATHAN: { rotation: [0, 0, 0], height: 0.15 },
       PRAETORIAN: { rotation: [0, 0, 0], height: 0.16 },
       ATLAS: { rotation: [-15, 0, 0], height: 0.12 },
-      NULLIFIER: { rotation: [12, 0, 0], height: 0 },
+      NULLIFIER: { rotation: [0, 0, 0], height: 0 },
       GARBAGE_COLLECTOR: { rotation: [0, 0, 0], height: 0.12 },
       CATACLYSM: { rotation: [11.5, 0, 90], height: 0.13 },
       CORSAIR: { rotation: [0, 0, 0], height: 0.14 },
-      CITADEL: { rotation: [-13, 180, 0], height: 0.21 },
+      CITADEL: { rotation: [0, 0, 0], height: 0.21 },
       PALADIN: { rotation: [0, 0, 0], height: 0.13 },
       ARGOSY: { rotation: [0, 0, 0], height: 0.12 },
     });
   });
 
   it('pins the nose axes measured in the six-side viewer', () => {
+    // The eleven hulls renewed on 2026-12-15 were posed nose to -z by tools/polish_ship.py (ShipLab-checked).
     const measured = {
-      DART: '-x', PIKE: '+x', RAMPART: '+x', WARDEN: '+x', COURIER: '+x',
-      VIPER: '+x', TALON: '+x', STRONGHOLD: '+z', SENTINEL: '+z', WAYFARER: '+x',
-      TEMPEST: '+x', BALLISTA: '+z', LEVIATHAN: '+x', PRAETORIAN: '+z', ATLAS: '+z',
-      NULLIFIER: '-x', GARBAGE_COLLECTOR: '+z', CATACLYSM: '-x', CORSAIR: '-x',
-      CITADEL: '-z', PALADIN: '-x', ARGOSY: '-x',
+      DART: '-z', PIKE: '-z', RAMPART: '+x', WARDEN: '+x', COURIER: '+x',
+      VIPER: '-z', TALON: '-z', STRONGHOLD: '-z', SENTINEL: '+z', WAYFARER: '+x',
+      TEMPEST: '+x', BALLISTA: '-z', LEVIATHAN: '+x', PRAETORIAN: '+z', ATLAS: '+z',
+      NULLIFIER: '-z', GARBAGE_COLLECTOR: '-z', CATACLYSM: '-x', CORSAIR: '-z',
+      CITADEL: '-z', PALADIN: '-z', ARGOSY: '-x',
     } as const;
     expect(Object.fromEntries(
       Object.entries(manifest ?? {}).map(([id, asset]) => [id, asset.facing]),
