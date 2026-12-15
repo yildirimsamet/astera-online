@@ -103,7 +103,23 @@ C-maddesi kendi briefiyle gelecek.
   - C5: yıkık bina yanıyor, `265e8a9a`.
   - D1: seçici bloom, `908fd469`. S22'de kare süresi ölçümü açık.
 - **Kısmen vardı:** C1. Beyaz flash zaten bağlıydı; eksik olan itme `95842b6b` ile eklendi.
-- **Sırada:** A2, B2, B3, C3, C6, C8, D2, E2, E3.
+- **Sonradan yapıldı:** A2 (`2009d52e`), B2 (`947a423c`), C6 (`320900d3`), C8 (`10e8091d`), E3 (`2db6b354`), E2 tamir sesi + tüm savaş sesleri ≤1,5 sn (`602d3d8c`). C3 zaten vardı.
+- **Owner kararları (2026-12-15 akşam):** B3 hayır, kamera kendi kendine hareket etmez. D2 evet: hafif, cihazı yormayan, çirkin olmayan. Savaş sesleri en fazla 1–1,5 sn.
+- **Sırada (savaş):** D2 + C7 (ışık kartları), E2 iniş sesi.
+
+## Owner listesi 2026-12-15 gece (savaş güzelleştirmesi bitince, sırayla)
+
+Owner'ın sözleri kısaltılmadan maddelendi; her madde bitince yanına commit yazılır.
+
+1. "bina yapımı animasyonları resim olarak kalmış. Bu iş için 2 model mi lazım? Neler lazım. Örnek resimler nerede? Onlardan model yaptırayım." Ayrıca "drone simsiyah gözüküyor. Bunada bir çözüm bul."
+2. "Bir filo hangarının bilgi sheetini açtığımda en alt kısımda o anda elimdeki filoyu gösteren section yapılmalı. Gemi kartlarından falan oluşmalı."
+3. "Beyaz gemilerin outline rengi siyah olmalı."
+4. "Bombardıman uçağının menzil mesafesi fazla, orta mesafeye çek."
+5. "Bombardıman ateş effecti ile düşeceği yeri gösteren alan effecti: turuncu/kırmızı gibi olmalı. Bombardıman yani alev, ateş."
+6. "Savaş: havadaki son kurşun düşünce bitmeli. Yani yarım kalmamalı."
+7. "Yeterli kaynağım varsa sürekli komuta merkezi seviyesi atlatabiliyorum. Komuta merkezi seviye atlatabilmek için: komuta merkezi seviye atlamasıyla kilidi açılan binaların tamamlanması, en azından seviye 1 bile olsa hepsinin yapılmış olması gerek. Oyuncuya neye ihtiyacı olduğu güzelce gösterilmeli."
+8. "bazı gemilerin altı dümdüz, kağıt gibi. Bu altı dümdüz olan gemileri bir claude agent'a versen blender mcp ile alt kısımlarını birazcık da olsa bir şeyler yapabilir mi? Dümdüz olmasın yeter."
+9. "gemi kartlarındaki statlar iç içe girmiş." (Ordu ekranı, kilitli kartlar: SUİKASTÇI, MIZRAKÇI, EMP satırları.)
 
 ## Özet ve önerilen sıra
 
