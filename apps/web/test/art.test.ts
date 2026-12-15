@@ -38,7 +38,8 @@ import {
  * what the browser actually fetches.
  */
 
-const served = (url: string): string => resolve(process.cwd(), 'public', url.replace(/^\//, ''));
+// A content version (`?v=`) is the cache key, not part of the file's path.
+const served = (url: string): string => resolve(process.cwd(), 'public', url.replace(/^\//, '').replace(/\?.*$/, ''));
 
 /**
  * Every tier an uncapped ladder can be in, and levels that land in each. The three

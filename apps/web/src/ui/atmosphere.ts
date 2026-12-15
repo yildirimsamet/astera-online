@@ -141,5 +141,6 @@ const CARD_SCENES: Readonly<Record<string, AtmosphereArt>> = {
 
 /** Exact tier and subject mapping. Unknown objects retain their accurate original render. */
 export function cardScene(src: string | null | undefined): AtmosphereArt | undefined {
-  return src ? CARD_SCENES[src] : undefined;
+  // A card's content version (`?v=`, fleet-v2-assets) is not part of which picture it is.
+  return src ? CARD_SCENES[src.split('?')[0] ?? src] : undefined;
 }
