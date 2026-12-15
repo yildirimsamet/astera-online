@@ -21,6 +21,7 @@ import { LANDING_S, motesOf, ruinMotes, statusMotes, shakeOf, SHIP_H, type Place
 import { SHIP_BAR, barShown, bobOf, easeHeight, flightHeight, shipLook } from './shipLook.js';
 import { battleSprites, chosenRings, fieldMarks, fieldMoments, fieldYaw, frameStage, lineUpYaw, targetMarks, tauntRings } from './battleView.js';
 import { BattleMarks, type BattleMarksHandle } from './BattleMarks.js';
+import { BattleBloom } from './BattleBloom.js';
 import { FieldFrames } from './FieldFrames.js';
 import { TauntRings, type TauntRingsHandle } from './TauntRings.js';
 import { Headings, SiegeWatcher, buildingBars, type SiegeMoment, type SiegeMotion, type UnitSprite } from './siegeView.js';
@@ -310,6 +311,7 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame, clan = null }: {
       <Suspense fallback={null}><Rocket live={live} speed={speed} spawn={(m) => fx.current?.spawn(m)} clan={clan} /></Suspense>
       <Chunks ref={chunks} />
       <Wrecks ref={wrecks} />
+      <BattleBloom />
       <CapsuleZones live={live} />
       <SiegeFx ref={fx} />
     </>
