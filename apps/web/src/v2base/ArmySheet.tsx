@@ -1,10 +1,9 @@
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SHIPS, type BaseCommand, type CapsuleType, type ModuleId, type ShipType, type TreeNodeId } from '@astera/rules/base2d';
-import { shipProfile } from '@astera/rules/siege2d';
 import {
   Choices, CostLine, Dialog, EmptyState, GameButton, GameTabs, Glyph, PortraitTile, ProgressBar, RoomGauge, SectionTag, ShipCard,
-  type GlyphId, type ShipCardProps,
+  type GlyphId,
 } from '../game-ui/index.js';
 import { compact } from '../lib/format.js';
 import { cardClock, countdown } from '../lib/time.js';
@@ -16,8 +15,7 @@ import type { ArmyView } from './armyModel.js';
 import { costOf } from './cost.js';
 import { timeLeft } from './hudModel.js';
 import { refusalKey } from './names.js';
-import { shipFacts } from './shipInfo.js';
-import { familyOf, roleOf } from './shipRole.js';
+import { useShipCards } from './shipCards.js';
 import { ShipInfoSheet } from './ShipInfoSheet.js';
 import { TrainQueue } from './TrainQueue.js';
 import { treeArt, type TreeView } from './treeModel.js';
@@ -59,22 +57,7 @@ export function ArmySheet({ view, tree, now, tab, held, onTab, onOpenTree, onCom
   const [capsuleInfo, setCapsuleInfo] = useState<CapsuleType | null>(null);
   const [partInfo, setPartInfo] = useState<ModuleId | null>(null);
   const info = (ship: ShipType, level: number) => ({ label: t('base2.info.of', { name: name(ship) }), onPress: () => { setAbout({ ship, level }); } });
-  /** What every ship card says before its footer: picture, name, what it is for, level, battle figures. */
-  const cardOf = (ship: ShipType, level: number, stats: ShipCardProps['stats'], onInfo: ShipCardProps['info']): Omit<ShipCardProps, 'footer' | 'state' | 'onPress' | 'count'> => {
-    const profile = shipProfile(ship, level);
-    const role = roleOf(profile);
-    return {
-      ship, art: artOf(ship), name: name(ship), role: { label: t(`base2.army.role.${role}`), family: familyOf(role) },
-      overWalls: profile.jumper, overWallsLabel: t('base2.army.overWalls'), overWallsArt: itemArt('ENERGY_WALL', 1), level, maxLevel: SHIPS[ship].maxLevel, levelLabel: t('base2.army.levelShort', { level }), stats, info: onInfo,
-    };
-  };
-  /** Training shows what a ship has; the Lab shows only what the next level adds (the card is narrow, the info sheet has both). */
-  const figures = (ship: ShipType, level: number, of: 'TRAIN' | 'RESEARCH'): ShipCardProps['stats'] =>
-    shipFacts(ship, level, of, t).flatMap((f): ShipCardProps['stats'] => {
-      if (f.glyph === undefined || f.glyph === 'bay') return [];
-      if (of === 'RESEARCH') return f.gain === undefined ? [] : [{ glyph: f.glyph, value: f.gain, label: `${f.label} ${f.value} ${f.gain}`, lit: true }];
-      return [{ glyph: f.glyph, value: f.value, label: f.label }];
-    });
+  const { cardOf, figures } = useShipCards();
   const running = view.lab.researching;
   if (about) {
     const row = about.lab ? view.lab.rows.find((r) => r.ship === about.ship) : undefined;

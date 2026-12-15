@@ -6,6 +6,7 @@ import { FORMATIONS, sampleKm3Fleets, sampleKm5Base, sampleKm5Garrisons, sampleS
 import { ArmySheet, type ArmyTab } from './ArmySheet.js';
 import { armyView } from './armyModel.js';
 import { BaseScene } from './BaseScene.js';
+import { HangarFleet } from './HangarFleet.js';
 import { InfoSheet } from './InfoSheet.js';
 import { itemAt, nearestTile, sceneItems } from './baseView.js';
 import { beginBattle, commitPlan, scoutSession, type LiveRaid } from './liveRaid.js';
@@ -35,7 +36,9 @@ export function V2BaseLab() {
   const army = params.get('army');
   if (army !== null) return <ArmyLab tab={army as ArmyTab} />;
   const stage = params.get('stage');
-  if (stage !== null && isBaseItemType(stage)) return <InfoSheet type={stage} level={Number(params.get('level') ?? 1)} onClose={() => undefined} />;
+  // `&fleet=1` on a Fleet Hangar: its sheet closes with a sample fleet at hand.
+  const fleet = params.get('fleet') === '1' ? [...Array.from({ length: 6 }, () => ({ ship: 'SWARM' as const, level: 2, hpLost: 0 })), { ship: 'SNIPER' as const, level: 1, hpLost: 4 }, { ship: 'SNIPER' as const, level: 1, hpLost: 0 }, { ship: 'REPAIR' as const, level: 1, hpLost: 0 }] : [];
+  if (stage !== null && isBaseItemType(stage)) return <InfoSheet type={stage} level={Number(params.get('level') ?? 1)} {...(stage === 'FLEET_HANGAR' && params.has('fleet') ? { foot: <HangarFleet army={fleet} /> } : {})} onClose={() => undefined} />;
   if (practice === '1') return <PracticeRaidScreen onDone={() => undefined} />;
   if (practice === 'km5') return <PracticeRaidScreen session={km5Raid} start={km5Battle} onDone={() => undefined} />;
   if (practice === 'km3') return <PracticeRaidScreen session={km3Raid} start={km5Battle} onDone={() => undefined} />;

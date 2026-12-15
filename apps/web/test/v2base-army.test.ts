@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SHIPS, applyCommand, rebuildCost, settleDoc, starterBase, type BaseDoc } from '@astera/rules/base2d';
-import { armyView, queueCards, readyArmy } from '../src/v2base/armyModel.js';
+import { armyView, hangarFleet, queueCards, readyArmy } from '../src/v2base/armyModel.js';
 
 /**
  * v2 STEP 4.5 (notebook §10.7). One army screen with three shelves — Shipyard, Lab and the
@@ -93,6 +93,23 @@ describe('v2 army ready to fly (comparison row 10)', () => {
 });
 
 /** Owner 2026-12-05 (U5): the queue reads as CoC's — one card per run of the same ship, only the first one's clock runs. */
+describe('the fleet in the hangars (owner 2026-12-15: the hangar sheet shows the fleet at hand)', () => {
+  it('one card a ship type, in the army\'s order, with how many, its level, how many are hurt and the room they take', () => {
+    const fleet = hangarFleet([
+      { ship: 'SNIPER', level: 2, hpLost: 0 }, { ship: 'SWARM', level: 1, hpLost: 0 }, { ship: 'SNIPER', level: 2, hpLost: 5 },
+      { ship: 'SWARM', level: 1, hpLost: 0 }, { ship: 'SWARM', level: 1, hpLost: 3 },
+    ]);
+    expect(fleet).toEqual([
+      { ship: 'SWARM', level: 1, count: 3, hurt: 1, room: 3 * SHIPS.SWARM.housing },
+      { ship: 'SNIPER', level: 2, count: 2, hurt: 1, room: 2 * SHIPS.SNIPER.housing },
+    ]);
+  });
+
+  it('is empty with no ships', () => {
+    expect(hangarFleet([])).toEqual([]);
+  });
+});
+
 describe('v2 army queue cards', () => {
   const item = (ship: 'SWARM' | 'SNIPER', at: number) => ({ ship, paid: ship === 'SWARM' ? 200 : 180, seconds: 20, readyAt: T0 + at * 1000 });
   const queue = [item('SWARM', 20), item('SWARM', 40), item('SNIPER', 60), item('SWARM', 80)];

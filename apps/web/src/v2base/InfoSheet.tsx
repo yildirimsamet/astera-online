@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { BaseItemType, TreeLevels } from '@astera/rules/base2d';
 import { Banner, LevelBadge, SectionTag, UnitStage } from '../game-ui/index.js';
@@ -10,9 +11,10 @@ import { buildingView } from './statView.js';
 
 /**
  * A BUILDING'S INFORMATION (notebook 5.6, D1): the building big on its stage, its growing figures as bars with what
- * the next level makes of them, its fixed ones as facts, its notes, and what a Command Center level brings.
+ * the next level makes of them, its fixed ones as facts, its notes, and what a Command Center level brings. `foot` closes
+ * it with what the building holds now (a Fleet Hangar: the fleet at hand).
  */
-export function InfoSheet({ type, level, tree, warning, onClose }: { type: BaseItemType; level: number; tree?: TreeLevels; warning?: string; onClose: () => void }) {
+export function InfoSheet({ type, level, tree, warning, foot, onClose }: { type: BaseItemType; level: number; tree?: TreeLevels; warning?: string; foot?: ReactNode; onClose: () => void }) {
   const { t } = useTranslation();
   const info = infoOf(type, level, tree);
   const name = t(`base2.items.${type}`);
@@ -44,6 +46,7 @@ export function InfoSheet({ type, level, tree, warning, onClose }: { type: BaseI
             </div>
           </>
         )}
+        {foot}
       </div>
     </Sheet>
   );

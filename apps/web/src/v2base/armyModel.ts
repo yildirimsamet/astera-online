@@ -1,7 +1,7 @@
 import {
   CAPSULES, CAPSULE_TYPES, MODULES, MODULE_IDS, MODULE_MAX_LEVEL, SHIPS, SHIP_TYPES, applyCommand, armyCapacity, capsuleCapacity, capsulesCount, rebuildCost, rebuildDeuterium,
   moduleLevel, moduleSlots, researchLevel, researchStep, speedUpGems, trainSeconds, wornModules, workshopLevel,
-  type BaseCommand, type BaseDoc, type CapsuleType, type ModuleId, type Researching, type ShipType, type StoredResource,
+  type ArmyShip, type BaseCommand, type BaseDoc, type CapsuleType, type ModuleId, type Researching, type ShipType, type StoredResource,
 } from '@astera/rules/base2d';
 
 /**
@@ -129,6 +129,18 @@ const refusalOf = (doc: BaseDoc, cmd: BaseCommand, now: number): string | null =
   return r.ok ? null : r.code;
 };
 const housingOf = (ships: readonly { ship: ShipType }[]): number => ships.reduce((n, s) => n + SHIPS[s.ship].housing, 0);
+
+/** One ship type in the hangars: how many, at what level, how many are hurt, and the room they take. */
+export interface HangarRow { ship: ShipType; level: number; count: number; hurt: number; room: number }
+
+/** The fleet at hand, a row a ship type in the army's order (owner 2026-12-15: the hangar sheet shows it). */
+export function hangarFleet(army: readonly ArmyShip[]): HangarRow[] {
+  return SHIP_TYPES.flatMap((ship) => {
+    const of = army.filter((a) => a.ship === ship);
+    if (of.length === 0) return [];
+    return [{ ship, level: Math.max(...of.map((a) => a.level)), count: of.length, hurt: of.filter((a) => a.hpLost > 0).length, room: of.length * SHIPS[ship].housing }];
+  });
+}
 
 /** The army that can fly now, against the hangar room: trained ships only (not queued, not in the dock). */
 export function readyArmy(doc: BaseDoc): { used: number; cap: number } {

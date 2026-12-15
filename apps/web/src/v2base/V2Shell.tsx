@@ -53,6 +53,7 @@ import { ResourceSheet } from './ResourceSheet.js';
 import { collectableIds } from './resourceModel.js';
 import { marksOf } from './siteModel.js';
 import { useBaseCommand, type Refusal } from './useBaseCommand.js';
+import { HangarFleet } from './HangarFleet.js';
 import { InfoSheet } from './InfoSheet.js';
 import { MachineLayer } from './MachineLayer.js';
 import { ParkedFleet } from './ParkedFleet.js';
@@ -640,6 +641,7 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
         <InfoSheet type={info.type} level={info.level}
           {...(settled.tree ? { tree: settled.tree } : {})}
           {...(info.type === 'FLEET_HANGAR' && !canLeave(layoutOf(settled), info.id) ? { warning: t('base2.info.noWayOut') } : {})}
+          {...(info.type === 'FLEET_HANGAR' ? { foot: <HangarFleet army={settled.army} /> } : {})}
           onClose={() => { setInfo(null); }} />
       )}
       {buildersOpen && <BuilderSheet doc={settled} now={now} idle={hud.builders.idle} held={have} gems={settled.econ.gems} onCommand={send} onGo={go} onClose={() => { setBuildersOpen(false); }} />}
