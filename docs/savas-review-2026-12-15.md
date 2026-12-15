@@ -112,15 +112,15 @@ C-maddesi kendi briefiyle gelecek.
 
 Owner'ın sözleri kısaltılmadan maddelendi; her madde bitince yanına commit yazılır.
 
-1. "bina yapımı animasyonları resim olarak kalmış. Bu iş için 2 model mi lazım? Neler lazım. Örnek resimler nerede? Onlardan model yaptırayım." Ayrıca "drone simsiyah gözüküyor. Bunada bir çözüm bul."
-2. "Bir filo hangarının bilgi sheetini açtığımda en alt kısımda o anda elimdeki filoyu gösteren section yapılmalı. Gemi kartlarından falan oluşmalı."
-3. "Beyaz gemilerin outline rengi siyah olmalı."
-4. "Bombardıman uçağının menzil mesafesi fazla, orta mesafeye çek."
-5. "Bombardıman ateş effecti ile düşeceği yeri gösteren alan effecti: turuncu/kırmızı gibi olmalı. Bombardıman yani alev, ateş."
-6. "Savaş: havadaki son kurşun düşünce bitmeli. Yani yarım kalmamalı."
-7. "Yeterli kaynağım varsa sürekli komuta merkezi seviyesi atlatabiliyorum. Komuta merkezi seviye atlatabilmek için: komuta merkezi seviye atlamasıyla kilidi açılan binaların tamamlanması, en azından seviye 1 bile olsa hepsinin yapılmış olması gerek. Oyuncuya neye ihtiyacı olduğu güzelce gösterilmeli."
-8. "bazı gemilerin altı dümdüz, kağıt gibi. Bu altı dümdüz olan gemileri bir claude agent'a versen blender mcp ile alt kısımlarını birazcık da olsa bir şeyler yapabilir mi? Dümdüz olmasın yeter."
-9. "gemi kartlarındaki statlar iç içe girmiş." (Ordu ekranı, kilitli kartlar: SUİKASTÇI, MIZRAKÇI, EMP satırları.)
+1. [drone `25e59ae7`; inşaat modelleri owner'da, referanslar `astera-art/v2base/model-refs-2026-12-15/`] "bina yapımı animasyonları resim olarak kalmış. Bu iş için 2 model mi lazım? Neler lazım. Örnek resimler nerede? Onlardan model yaptırayım." Ayrıca "drone simsiyah gözüküyor. Bunada bir çözüm bul."
+2. [`e84d25ce`] "Bir filo hangarının bilgi sheetini açtığımda en alt kısımda o anda elimdeki filoyu gösteren section yapılmalı. Gemi kartlarından falan oluşmalı."
+3. [`f8828583`] "Beyaz gemilerin outline rengi siyah olmalı."
+4. [`5167be4f`] "Bombardıman uçağının menzil mesafesi fazla, orta mesafeye çek."
+5. [`74582743`] "Bombardıman ateş effecti ile düşeceği yeri gösteren alan effecti: turuncu/kırmızı gibi olmalı. Bombardıman yani alev, ateş."
+6. [`5167be4f`] "Savaş: havadaki son kurşun düşünce bitmeli. Yani yarım kalmamalı."
+7. [`81c1bcd9`] "Yeterli kaynağım varsa sürekli komuta merkezi seviyesi atlatabiliyorum. Komuta merkezi seviye atlatabilmek için: komuta merkezi seviye atlamasıyla kilidi açılan binaların tamamlanması, en azından seviye 1 bile olsa hepsinin yapılmış olması gerek. Oyuncuya neye ihtiyacı olduğu güzelce gösterilmeli."
+8. [ölçüldü: CORSAIR, STRONGHOLD, DART, PALADIN, VIPER düz; owner kararı bekliyor] "bazı gemilerin altı dümdüz, kağıt gibi. Bu altı dümdüz olan gemileri bir claude agent'a versen blender mcp ile alt kısımlarını birazcık da olsa bir şeyler yapabilir mi? Dümdüz olmasın yeter."
+9. [`5211ceb4`] "gemi kartlarındaki statlar iç içe girmiş." (Ordu ekranı, kilitli kartlar: SUİKASTÇI, MIZRAKÇI, EMP satırları.)
 
 ## Özet ve önerilen sıra
 
