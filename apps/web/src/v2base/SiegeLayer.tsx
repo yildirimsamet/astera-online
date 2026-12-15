@@ -18,7 +18,7 @@ import { KIT_OBSTACLES } from './kitModels.js';
 import { SiegeFx, type FxHandle } from './SiegeFx.js';
 import { CapsuleZones } from './CapsuleZones.js';
 import { LANDING_S, motesOf, ruinMotes, statusMotes, shakeOf, SHIP_H, type Place } from './siegeFx.js';
-import { SHIP_BAR, barShown, bobOf, easeHeight, flightHeight, shipLook } from './shipLook.js';
+import { BAR_HOLD_S, SHIP_BAR, barShown, bobOf, easeHeight, flightHeight, shipLook } from './shipLook.js';
 import { battleSprites, chosenRings, fieldMarks, fieldMoments, fieldYaw, frameStage, lineUpYaw, targetMarks, tauntRings } from './battleView.js';
 import { BattleMarks, type BattleMarksHandle } from './BattleMarks.js';
 import { BattleBloom } from './BattleBloom.js';
@@ -93,6 +93,8 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame, clan = null }: {
   const flight = useRef(new Map<number, { ship: UnitSprite['ship']; h: number }>());
   const bars = useRef(new Map<string, Bar>());
   const plumes = useRef(new Map<string, Plume>());
+  /** Each ship's hull + barrier last seen and when it last dropped (s, the clock's), for its bars (review B2). */
+  const struck = useRef(new Map<number, { level: number; at: number }>());
   const fire = useLoader(THREE.TextureLoader, FIRE);
   const fires = useRef(new Map<string, Plume>());
   const watcher = useMemo(() => new SiegeWatcher(), []);
@@ -233,9 +235,15 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame, clan = null }: {
     if (SCREEN_UP.lengthSq() < 1e-6) SCREEN_UP.set(0, 0, -1);
     SCREEN_UP.normalize();
     for (const u of drawn) {
-      // A Shield's barrier is worn before its hull: its bars show as soon as either is (K1b).
-      const worn = u.guard !== undefined && u.guard < 1;
-      if (!barShown(u.health) && !worn) continue;
+      // A hit is a drop in either the hull or a Shield's barrier (K1b); the bars show just after one (review B2).
+      const was = struck.current.get(u.idx);
+      const now = u.health + (u.guard ?? 0);
+      if (was && now < was.level - 1e-6) was.at = clock.elapsedTime;
+      if (!was) struck.current.set(u.idx, { level: now, at: Number.NEGATIVE_INFINITY });
+      else was.level = now;
+      const since = clock.elapsedTime - (struck.current.get(u.idx)?.at ?? Number.NEGATIVE_INFINITY);
+      const worn = u.guard !== undefined && u.guard < 1 && since < BAR_HOLD_S;
+      if (!barShown(u.health, since) && !worn) continue;
       const key = `u${String(u.idx)}`;
       // Off the hull toward the screen's top, clear of it and of its mark: seen straight down a bar only raised over
       // the hull sat on the mark (owner 2026-12-09 R4).

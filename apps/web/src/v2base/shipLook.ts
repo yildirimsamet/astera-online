@@ -45,8 +45,14 @@ export const knockOf = (sinceHit: number): number => {
   const k = sinceHit / KNOCK_S;
   return 0.12 * (1 - k) * (1 - k) * Math.sin(k * Math.PI * 3);
 };
-/** Only a hurt ship carries a bar. */
-export const barShown = (health: number): boolean => health < 0.999;
+/**
+ * How long a hurt ship's bar stays after a hit (s), and the health under which it stays for good (review B2, UI-02,
+ * GF-15: forty bars at once drowned the fight; a bar says "just hit" or "about to go").
+ */
+export const BAR_HOLD_S = 2.5;
+export const BAR_LOW = 0.35;
+/** A hurt ship carries a bar just after it is hit (`sinceHit` s ago) or while it is near its end. */
+export const barShown = (health: number, sinceHit: number): boolean => health < 0.999 && (sinceHit < BAR_HOLD_S || health < BAR_LOW);
 
 /**
  * The shadow under a flying ship: a hard dark ellipse on the deck at the ship's engine point, 0.8 of its hull wide and

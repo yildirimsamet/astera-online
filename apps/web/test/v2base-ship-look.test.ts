@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { SHIP_SIZE, SHIP_TYPES, type ShipType } from '@astera/rules/base2d';
 import { createSiege, deployShip, type SiegeUnit } from '@astera/rules/siege2d';
-import { AT_WALL, CLOAK_LOOK, HIGH, HULL_COLOR, HULL_METAL, LOW, MARK_MAX_PX, MARK_MIN_PX, MARK_SIZE, OUTLINE_PX, SHIP_BAR, TEAM_MARK, TRANSIT_LIFT, alongHull, barShown, bobOf, cloakMaterial, cloakTint, cruiseHeight, easeHeight, knockOf, fieldHeight, flashOf, groundShadow, hullTint, inTransit, layerOf, markHeight, markPx, outlineOf, shipLook } from '../src/v2base/shipLook.js';
+import { AT_WALL, CLOAK_LOOK, HIGH, HULL_COLOR, HULL_METAL, LOW, MARK_MAX_PX, MARK_MIN_PX, MARK_SIZE, OUTLINE_PX, SHIP_BAR, TEAM_MARK, TRANSIT_LIFT, alongHull, BAR_HOLD_S, BAR_LOW, barShown, bobOf, cloakMaterial, cloakTint, cruiseHeight, easeHeight, knockOf, fieldHeight, flashOf, groundShadow, hullTint, inTransit, layerOf, markHeight, markPx, outlineOf, shipLook } from '../src/v2base/shipLook.js';
 
 /**
  * A BATTLE YOU CAN READ (owner 2026-12-05). One place for how big a ship looks, how high it flies, where its nose
@@ -72,10 +72,18 @@ describe('how a ship looks and flies', () => {
   });
 
   it('shows a health bar only on a hurt ship', () => {
-    expect(barShown(1)).toBe(false);
-    expect(barShown(0.9995)).toBe(false);
-    expect(barShown(0.99)).toBe(true);
-    expect(barShown(0.2)).toBe(true);
+    expect(barShown(1, 0)).toBe(false);
+    expect(barShown(0.9995, 0)).toBe(false);
+    expect(barShown(0.99, 0)).toBe(true);
+    expect(barShown(0.2, 0)).toBe(true);
+  });
+
+  it('a hurt ship\'s bar shows just after a hit, then goes; a ship near its end keeps it (review B2, UI-02, GF-15)', () => {
+    expect(barShown(0.8, BAR_HOLD_S - 0.1)).toBe(true);
+    expect(barShown(0.8, BAR_HOLD_S + 0.1)).toBe(false);
+    expect(barShown(0.8, Number.POSITIVE_INFINITY)).toBe(false);
+    expect(barShown(BAR_LOW - 0.01, Number.POSITIVE_INFINITY)).toBe(true);
+    expect(barShown(1, 0)).toBe(false);
   });
 });
 
