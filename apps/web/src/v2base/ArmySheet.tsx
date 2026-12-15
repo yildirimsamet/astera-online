@@ -7,7 +7,7 @@ import {
   type GlyphId, type ShipCardProps,
 } from '../game-ui/index.js';
 import { compact } from '../lib/format.js';
-import { countdown, duration, roughDuration } from '../lib/time.js';
+import { cardClock, countdown } from '../lib/time.js';
 import { RESOURCE_ART } from '../ui/assets.js';
 import { PART_ART, capsuleArt, itemArt } from './art.js';
 import { shipArt } from './kitModels.js';
@@ -35,13 +35,6 @@ const TAB_GLYPH: Readonly<Record<ArmyTab, GlyphId>> = { SHIPYARD: 'rocket', LAB:
 const LAB_SEGMENTS: readonly LabSegment[] = ['SHIPS', 'TREE'];
 const artOf = (ship: ShipType): string => shipArt(ship);
 const PRICE_ART: Readonly<Record<string, string>> = { ALLOY: RESOURCE_ART.alloy, CRYSTAL: RESOURCE_ART.crystal, DEUTERIUM: RESOURCE_ART.deuterium };
-/** Localized duration for a ship card (T-12: uses i18n units instead of hardcoded English "h"). */
-const clockOf = (seconds: number): string => {
-  if (seconds >= 86_400) return duration(seconds / 60);
-  if (seconds >= 3600 && seconds % 3600 === 0) return roughDuration(seconds / 60);
-  if (seconds >= 60 && seconds % 60 === 0 && seconds < 3600) return duration(seconds / 60);
-  return countdown(seconds * 1000);
-};
 const heldOf = (held: { alloy: number; crystal: number; deuterium: number; gem: number }, resource: string): number =>
   resource === 'ALLOY' ? held.alloy : resource === 'CRYSTAL' ? held.crystal : resource === 'DEUTERIUM' ? held.deuterium : held.gem;
 export function ArmySheet({ view, tree, now, tab, held, onTab, onOpenTree, onCommand, onClose }: {
@@ -123,7 +116,7 @@ export function ArmySheet({ view, tree, now, tab, held, onTab, onOpenTree, onCom
                 const about = info(s.ship, s.level);
                 const short = heldOf(held, s.resource) < s.cost;
                 const also = s.deuterium > 0 ? { also: { art: RESOURCE_ART.deuterium, amount: compact(s.deuterium), short: held.deuterium < s.deuterium } } : {};
-                const base = { ...cardOf(s.ship, s.level, [...figures(s.ship, s.level, 'TRAIN'), { glyph: 'clock', value: clockOf(s.seconds), label: t('base2.army.trainTime') }], about), count: s.inArmy };
+                const base = { ...cardOf(s.ship, s.level, [...figures(s.ship, s.level, 'TRAIN'), { glyph: 'clock', value: cardClock(s.seconds), label: t('base2.army.trainTime') }], about), count: s.inArmy };
                 const place = () => { if (reason === null) onCommand({ kind: 'TRAIN', ship: s.ship, count: 1 }); else about.onPress(); };
                 if (s.locked !== null && reason !== null) return <ShipCard key={s.ship} {...base} state="locked" footer={{ kind: 'locked', text: reason }} onPress={place} />;
                 if (s.refusal === 'NO_ROOM' && reason !== null) return <ShipCard key={s.ship} {...base} state="full" footer={{ kind: 'note', text: reason }} onPress={place} />;
@@ -163,7 +156,7 @@ export function ArmySheet({ view, tree, now, tab, held, onTab, onOpenTree, onCom
                       const short = heldOf(held, r.next.resource) < r.next.cost;
                       return (
                         <ShipCard key={r.ship} {...base} state={short ? 'short' : 'ready'}
-                          footer={{ kind: 'price', art: PRICE_ART[r.next.resource] ?? RESOURCE_ART.crystal, amount: compact(r.next.cost), short, room: clockOf(r.next.seconds), roomLabel: countdown(r.next.seconds * 1000), roomGlyph: 'clock' }} />
+                          footer={{ kind: 'price', art: PRICE_ART[r.next.resource] ?? RESOURCE_ART.crystal, amount: compact(r.next.cost), short, room: cardClock(r.next.seconds), roomLabel: countdown(r.next.seconds * 1000), roomGlyph: 'clock' }} />
                       );
                     })}
                   </div>

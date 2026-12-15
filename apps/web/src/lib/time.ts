@@ -223,3 +223,15 @@ export function dayClock(at: Date, now: number): string {
   if (days === 1) return i18n.t('units.yesterdayAt', { time });
   return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(at);
 }
+
+/**
+ * A ship card's training time (owner 2026-12-15: its figures ran into each other): seconds up to 99, as short as "45 sn";
+ * whole minutes and hours in their usual shape; a day and longer in days and hours.
+ */
+export function cardClock(seconds: number): string {
+  if (seconds < 100) return i18n.t('units.seconds', { s: Math.round(seconds) });
+  if (seconds >= 86_400) return duration(seconds / 60);
+  if (seconds >= 3600 && seconds % 3600 === 0) return roughDuration(seconds / 60);
+  if (seconds % 60 === 0 && seconds < 3600) return duration(seconds / 60);
+  return countdown(seconds * 1000);
+}
