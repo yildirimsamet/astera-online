@@ -6,7 +6,7 @@ import { JET_FLICKER_RATE, forwardPace, jetsOf } from '../src/v2base/exhaust.js'
 import { FLEET_V2_ASSET_MANIFEST } from '../src/ui/fleet-v2-assets.js';
 import { KIT_SHIPS } from '../src/v2base/kitModels.js';
 import { SHELL_RADIUS } from '@astera/rules/siege2d';
-import { SHIP_H, motesOf, shakeOf, statusMotes, type Mote, type Place } from '../src/v2base/siegeFx.js';
+import { SHIP_H, fireOf, motesOf, shakeOf, statusMotes, type Mote, type Place } from '../src/v2base/siegeFx.js';
 import type { SiegeMoment } from '../src/v2base/siegeView.js';
 
 /**
@@ -137,7 +137,8 @@ describe('v2 battle effects', () => {
     expect(fire[0]!.play).toBe(true);
     expect(fire[0]!.delay).toBeLessThanOrEqual(0.02);
     for (const m of fire) expect(m.glow).toBeLessThanOrEqual(0.15);
-    expect(motes.some((m) => m.art === 'BOOM')).toBe(false);
+    // The rolling fireball only ever burns inside the core, after it (fx-lab 2026-12-15), never on its own.
+    for (const m of motes.filter((x) => x.art === 'BOOM')) expect(m.delay).toBeGreaterThan(fire[0]!.delay);
     const soot = motes.filter((m) => m.art === 'SMOKE' && m.glow === 0);
     expect(soot.length).toBeGreaterThan(0);
     for (const m of soot) { expect(m.to[2]).toBeGreaterThan(m.from[2]); expect(parseInt(m.color.slice(1, 3), 16)).toBeLessThan(0x40); }
@@ -460,5 +461,53 @@ describe('v2 battle: a ship wears its state', () => {
     const smoke = statusMotes([ship({ health: 0.4 })], 1)[0]!.mote;
     expect(smoke.glow).toBe(0);
     expect(smoke.to[2]).toBeGreaterThan(smoke.from[2]);
+  });
+});
+
+/**
+ * A fireball cools and breaks up (review 2026-12-15 C2; GF-15). Before: one heat ramp for its whole life, so a blast stayed
+ * white-hot until it faded — a soft orange ball. Now its fire cools (white, yellow, red, soot) and its dim edges eat away.
+ */
+describe('v2 battle: a blast cools and breaks up', () => {
+  const blasts = () => [
+    ...motesOf(moment({ kind: 'LOSS', by: 'SHIELD', from: 3 }), none).filter((m) => m.art === 'DEATH'),
+    ...motesOf(moment({ kind: 'FALL', by: 'COMMAND_CENTER', id: 'c', size: 4 }), none).filter((m) => m.art === 'BOOM'),
+  ];
+
+  it('the blasts of a lost ship and a fallen building cool', () => {
+    const all = blasts();
+    expect(all.length).toBeGreaterThan(0);
+    for (const m of all) expect(m.cool, m.art).toBe(true);
+  });
+
+  it('starts white-hot and whole, ends cooled and eaten away, never warming again', () => {
+    const m = blasts()[0]!;
+    expect(fireOf(m, 0)).toEqual({ heat: 1, erode: 0 });
+    const end = fireOf(m, 1);
+    expect(end.heat).toBeLessThanOrEqual(0.45);
+    expect(end.erode).toBeGreaterThanOrEqual(0.6);
+    let last = fireOf(m, 0);
+    for (let t = 0.05; t <= 1.0001; t += 0.05) {
+      const now = fireOf(m, t);
+      expect(now.heat).toBeLessThanOrEqual(last.heat);
+      expect(now.erode).toBeGreaterThanOrEqual(last.erode);
+      last = now;
+    }
+  });
+
+  it('a lost ship burns in two layers: the spiked core, then a rolling fireball inside it (fx-lab 2026-12-15, picked of 4)', () => {
+    const motes = motesOf(moment({ kind: 'LOSS', by: 'SHIELD', from: 3 }), none);
+    const core = motes.find((m) => m.art === 'DEATH')!;
+    const roll = motes.find((m) => m.art === 'BOOM')!;
+    expect(roll.cool).toBe(true);
+    expect(roll.delay).toBeGreaterThan(core.delay);
+    expect(roll.size[1]).toBeLessThan(core.size[1]);
+    expect(roll.from[2]).toBeGreaterThan(core.from[2]);
+  });
+
+  it('a mote that does not cool keeps its fire for its whole life', () => {
+    const shot = motesOf(moment({ kind: 'BLOW', by: 'SWARM' }), none)[0]!;
+    expect(shot.cool).toBe(false);
+    for (const t of [0, 0.5, 1]) expect(fireOf(shot, t)).toEqual({ heat: 1, erode: 0 });
   });
 });

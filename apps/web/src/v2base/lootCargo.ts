@@ -101,7 +101,7 @@ export function landingSpark(l: Landing, half: number): Mote[] {
   const at = [l.hatch.x + half, l.hatch.z + half, l.hatch.h] as const;
   return [{
     art: 'SPARK', from: at, to: at, lob: 0, delay: 0, life: 0.24, size: [0.9, 1.5], wide: 1, reach: 'FACE', turn: l.hatch.x, spin: 0, ground: false,
-    color: CHUNK_LOOK.vein[l.kind], glow: 1, heat: false, play: true, fade: [0, 0.35],
+    color: CHUNK_LOOK.vein[l.kind], glow: 1, heat: false, cool: false, play: true, fade: [0, 0.35],
   }];
 }
 

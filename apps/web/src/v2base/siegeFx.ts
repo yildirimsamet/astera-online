@@ -53,6 +53,8 @@ export interface Mote {
   glow: number;
   /** Coloured by how bright the picture is (fire), not one colour. */
   heat: boolean;
+  /** A fireball that cools as it lives (white, yellow, red, soot) and whose dim edges eat away (`fireOf`). */
+  cool: boolean;
   /** PLAY its frames once over its life, or hold the first. */
   play: boolean;
   /** Parts of its life spent coming in and going out. */
@@ -85,13 +87,13 @@ const BULK: Readonly<Record<ShipType, number>> = { SWARM: 0.56, BULWARK: 1.5, SN
 type At = readonly [number, number, number];
 const mote = (art: FxArt, at: At, over: Partial<Mote>): Mote => ({
   art, from: at, to: at, lob: 0, delay: 0, life: 0.3, size: [1, 1], wide: 1, reach: 'FACE', turn: 0, spin: 0, ground: false,
-  color: '#ffffff', glow: 1, heat: false, play: true, fade: [0, 0.35], ...over,
+  color: '#ffffff', glow: 1, heat: false, cool: false, play: true, fade: [0, 0.35], ...over,
 });
 const spark = (at: At, color: string, size: number, delay: number, turn = 0): Mote =>
   mote('SPARK', at, { color, delay, life: 0.24, size: [size * 0.6, size], turn });
 /** A detonation (owner 2026-12-05, hard, not a soft puff): a covering fireball, red-hot at its rim, then black soot rising. */
 const boom = (at: At, size: number, delay: number, color = '#ff6a1a'): Mote[] => [
-  mote('BOOM', [at[0], at[1], at[2] + size * 0.12], { color, heat: true, glow: 0.1, delay, life: 0.62, size: [size * 0.75, size], fade: [0, 0.25] }),
+  mote('BOOM', [at[0], at[1], at[2] + size * 0.12], { color, heat: true, cool: true, glow: 0.1, delay, life: 0.62, size: [size * 0.75, size], fade: [0, 0.25] }),
   mote('SMOKE', [at[0], at[1], at[2] + size * 0.2], {
     to: [at[0], at[1], at[2] + size * 0.2 + size * 0.45], color: '#2a2420', glow: 0, heat: true, delay: delay + 0.22, life: 0.9, size: [size * 0.45, size * 0.9], fade: [0.2, 0.5],
   }),
@@ -99,11 +101,15 @@ const boom = (at: At, size: number, delay: number, color = '#ff6a1a'): Mote[] =>
 /**
  * A warship blows apart (savaş kalbi §10.5, B1 E1; VFX brief). What happens: the reactor lets go, a spiked white-hot core
  * tears out, rolls into a fireball throwing ejecta, then collapses into dark smoke that rises. Asset: `DEATH`, Astera's
- * own render (assets/source/battle-fx/ship-death, Blender), coloured by heat, then the soot of `boom`. Why: the battle's
+ * own render (assets/source/battle-fx/ship-death, Blender), with `BOOM` (space-combat-kit `explosionanimated`) rolling
+ * inside it, both cooling white, yellow, red, soot and breaking up (`fireOf`), then the soot of `boom`. Why: the battle's
  * biggest moment reads as one hard event at 350 px, not a soft puff (owner 2026-12-05).
  */
 const death = (at: At, size: number): Mote[] => [
-  mote('DEATH', [at[0], at[1], at[2] + size * 0.1], { color: '#ff6a1a', heat: true, glow: 0.1, life: 1.7, size: [size, size], fade: [0, 0.1] }),
+  mote('DEATH', [at[0], at[1], at[2] + size * 0.1], { color: '#ff6a1a', heat: true, cool: true, glow: 0.1, life: 1.3, size: [size, size], fade: [0, 0.1] }),
+  // Inside the core a fireball rolls (fx-lab 2026-12-15: of DEATH alone, BOOM alone, smoke as fire and both, both read
+  // deepest — white-hot pockets inside a darkening rim).
+  mote('BOOM', [at[0], at[1], at[2] + size * 0.1 + 0.05], { color: '#ff6a1a', heat: true, cool: true, glow: 0.1, delay: 0.1, life: 1.25, size: [size * 0.55, size * 0.95], fade: [0, 0.1] }),
   mote('SMOKE', [at[0], at[1], at[2] + size * 0.2], {
     to: [at[0], at[1], at[2] + size * 0.2 + size * 0.55], color: '#2a2420', glow: 0, heat: true, delay: 0.7, life: 1.1, size: [size * 0.45, size * 0.9], fade: [0.2, 0.5],
   }),
@@ -552,6 +558,19 @@ export function motesOf(m: SiegeMoment, place: (idx: number) => Place | undefine
 export function shakeOf(m: SiegeMoment): number {
   if (m.kind === 'FALL') return m.by === 'COMMAND_CENTER' ? 1 : 0.35;
   return m.kind === 'TRAP' && m.by !== 'PULSE_SPRING' ? 0.3 : 0;
+}
+
+/**
+ * How hot a cooling fireball still is and how much of its dim edge is eaten, `t` (0–1) through its life (review 2026-12-15
+ * C2). `heat` scales the picture's brightness before the fire ramp (1: as drawn, white-hot core); `erode`: brightness under
+ * which it is gone. A flash first, then it cools and breaks up from its edges inward, as a real blast does.
+ */
+export function fireOf(m: Mote, t: number): { heat: number; erode: number } {
+  if (!m.cool) return { heat: 1, erode: 0 };
+  const k = Math.min(1, Math.max(0, t));
+  const cooled = Math.min(1, Math.max(0, (k - 0.08) / 0.84));
+  const eaten = Math.min(1, Math.max(0, (k - 0.3) / 0.7));
+  return { heat: 1 - 0.6 * cooled * cooled * (3 - 2 * cooled), erode: 0.7 * eaten };
 }
 
 /** Where a mote is, `t` (0–1) through its life. */

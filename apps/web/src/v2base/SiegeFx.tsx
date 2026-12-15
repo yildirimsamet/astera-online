@@ -3,7 +3,7 @@ import { useImperativeHandle, useLayoutEffect, useMemo, useRef, type Ref } from 
 import * as THREE from 'three';
 import { GRID } from '@astera/rules/base2d';
 import { FX_ART, FX_SIZE } from './siegeFxArt.generated.js';
-import { SIEGE_FX_SHEET, moteAt, type Held, type Mote } from './siegeFx.js';
+import { SIEGE_FX_SHEET, fireOf, moteAt, type Held, type Mote } from './siegeFx.js';
 
 /**
  * THE BATTLE'S EFFECTS, DRAWN: every mote of `siegeFx` in two instanced draws (those on the ground under the ships,
@@ -19,10 +19,10 @@ const VERTEX = /* glsl */`
   attribute vec4 aShape; // width, height, turn, 1 = lies on the ground, 2 = along its way, 3 = stretched from end to end
   attribute vec4 aFrame;
   attribute vec4 aColor;
-  attribute vec2 aKind; // glow, heat
+  attribute vec4 aKind; // glow, heat (2: a cooling fireball's ramp), how hot it still is, how much of its dim edge is eaten (fireOf)
   varying vec2 vUv;
   varying vec4 vColor;
-  varying vec2 vKind;
+  varying vec4 vKind;
   void main() {
     vUv = aFrame.xy + (position.xy + 0.5) * aFrame.zw;
     vColor = aColor;
@@ -54,15 +54,24 @@ const FRAGMENT = /* glsl */`
   uniform sampler2D uSheet;
   varying vec2 vUv;
   varying vec4 vColor;
-  varying vec2 vKind;
+  varying vec4 vKind;
   void main() {
     vec4 t = texture2D(uSheet, vUv);
-    float lum = t.r;
+    // A cooling fireball (fireOf): its dim edge eats away first, then the rest dims through the ramp to soot.
+    float a = t.a * vColor.a * (vKind.w > 0.0 ? smoothstep(vKind.w, vKind.w + 0.12, t.r) : 1.0);
+    float lum = t.r * vKind.z;
     vec3 fire = lum < 0.55 ? mix(vec3(0.05, 0.045, 0.045), vColor.rgb, lum / 0.55) : mix(vColor.rgb, vec3(1.0, 0.96, 0.86), (lum - 0.55) / 0.45);
+    if (vKind.y > 1.5) {
+      // A fireball's own ramp: soot, deep red, its colour, yellow, white-hot (a blackbody's order, so it reads as heat).
+      float k = lum * lum * (3.0 - 2.0 * lum);
+      fire = k < 0.25 ? mix(vec3(0.03, 0.02, 0.02), vec3(0.4, 0.05, 0.02), k / 0.25)
+        : k < 0.5 ? mix(vec3(0.4, 0.05, 0.02), vColor.rgb, (k - 0.25) / 0.25)
+        : k < 0.78 ? mix(vColor.rgb, vec3(1.0, 0.8, 0.32), (k - 0.5) / 0.28)
+        : mix(vec3(1.0, 0.8, 0.32), vec3(1.0, 0.98, 0.9), (k - 0.78) / 0.22);
+    }
     // A lit mark's core is white-hot; its edge keeps its colour.
     vec3 lit = mix(vColor.rgb, vec3(1.0), smoothstep(0.82, 1.0, t.a) * 0.55 * vKind.x);
-    vec3 c = mix(lit, fire, vKind.y);
-    float a = t.a * vColor.a;
+    vec3 c = mix(lit, fire, min(vKind.y, 1.0));
     if (a < 0.01) discard;
     gl_FragColor = vec4(c * a, a * (1.0 - vKind.x));
     #include <colorspace_fragment>
@@ -82,7 +91,7 @@ function batch(sheet: THREE.Texture, ground: boolean): Batch {
     g.setAttribute(name, attribute);
     return a;
   };
-  const arrays = { at: of('aAt', 3), way: of('aWay', 3), shape: of('aShape', 4), frame: of('aFrame', 4), color: of('aColor', 4), kind: of('aKind', 2) };
+  const arrays = { at: of('aAt', 3), way: of('aWay', 3), shape: of('aShape', 4), frame: of('aFrame', 4), color: of('aColor', 4), kind: of('aKind', 4) };
   g.instanceCount = 0;
   const material = new THREE.ShaderMaterial({
     vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true, depthWrite: false, depthTest: ground, toneMapped: false,
@@ -161,5 +170,6 @@ function write(b: Batch, { mote: m, age, tone }: Flying): void {
   const [x, y, w, h] = frames[m.play ? Math.min(frames.length - 1, Math.floor(t * frames.length)) : 0] ?? frames[0];
   b.frame.set([x / FX_SIZE[0], 1 - (y + h) / FX_SIZE[1], w / FX_SIZE[0], h / FX_SIZE[1]], i * 4);
   b.color.set([tone.r, tone.g, tone.b, p.alpha], i * 4);
-  b.kind.set([m.glow, m.heat ? 1 : 0], i * 2);
+  const fire = fireOf(m, t);
+  b.kind.set([m.glow, m.cool ? 2 : m.heat ? 1 : 0, fire.heat, fire.erode], i * 4);
 }

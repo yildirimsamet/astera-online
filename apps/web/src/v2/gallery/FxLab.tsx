@@ -1,0 +1,60 @@
+import { Canvas, useFrame } from '@react-three/fiber';
+import { Suspense, useRef } from 'react';
+import { GRID } from '@astera/rules/base2d';
+import { SiegeFx, type FxHandle } from '../../v2base/SiegeFx.js';
+import { SHIP_H, motesOf, type Mote } from '../../v2base/siegeFx.js';
+import type { SiegeMoment } from '../../v2base/siegeView.js';
+
+const HALF = GRID.size / 2;
+const GAP = 3.4;
+const LOOP_S = 2.4;
+
+/** A ship lost over the middle of the lab, as the battle draws it. */
+const loss = (x: number): Mote[] => {
+  const m: SiegeMoment = { kind: 'LOSS', by: 'SHIELD', from: 0, x0: x, y0: HALF, x1: x, y1: HALF };
+  return motesOf(m, () => ({ x, y: HALF, h: SHIP_H, yaw: 0, width: 1.2 }));
+};
+
+/** Each column swaps the fireball of a lost ship for one candidate (`?view=fx-lab`). */
+const COLUMNS: { label: string; swap: (m: Mote) => Mote[] }[] = [
+  { label: 'before', swap: (m) => (m.art === 'BOOM' ? [] : [m.art === 'DEATH' ? { ...m, cool: false, life: 1.7 } : m]) },
+  { label: 'now', swap: (m) => [m] },
+];
+
+function Loop() {
+  const fx = useRef<FxHandle>(null);
+  const clock = useRef(LOOP_S);
+  useFrame((_, dt) => {
+    const s = Math.min(dt, 0.05) * (Number(new URLSearchParams(window.location.search).get('speed')) || 1);
+    clock.current += s;
+    if (clock.current >= LOOP_S) {
+      clock.current = 0;
+      COLUMNS.forEach((c, i) => { fx.current?.spawn(loss(HALF + (i - (COLUMNS.length - 1) / 2) * GAP).flatMap(c.swap)); });
+    }
+    fx.current?.step(s);
+  });
+  return <SiegeFx ref={fx} />;
+}
+
+/**
+ * THE FX LAB (`v2-gallery.html?view=fx-lab`; review 2026-12-15 C2): a lost ship's blast, once per column with a different
+ * fireball, side by side over a battle-dark floor at the battle's scale, looping. `speed=0.25` slows it down.
+ * Development only; nothing here is imported by the game.
+ */
+export function FxLab() {
+  return (
+    <div style={{ position: 'fixed', inset: 0, background: '#0b1220' }}>
+      <Canvas orthographic dpr={[1, 2]} camera={{ position: [0, 30, 12], zoom: 46, near: 0.1, far: 200 }} onCreated={({ camera }) => { camera.lookAt(0, 0, 0); }}>
+        <mesh rotation={[-Math.PI / 2, 0, 0]}>
+          <planeGeometry args={[60, 60]} />
+          <meshBasicMaterial color="#1b2330" />
+        </mesh>
+        <gridHelper args={[60, 30, '#2c3747', '#242e3c']} position={[0, 0.01, 0]} />
+        <Suspense fallback={null}><Loop /></Suspense>
+      </Canvas>
+      <div style={{ position: 'absolute', top: 8, left: 0, right: 0, display: 'flex', justifyContent: 'space-around', color: '#9fc4ff', font: '600 10px/1.2 monospace' }}>
+        {COLUMNS.map((c) => <span key={c.label}>{c.label}</span>)}
+      </div>
+    </div>
+  );
+}
