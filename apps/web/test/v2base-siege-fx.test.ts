@@ -513,6 +513,18 @@ describe('v2 battle: a blast cools and breaks up', () => {
     for (const m of puffs) expect(m.glow).toBe(0);
   });
 
+  it('a blast\'s floor wave is the torn ring-burst, never the soft shockwave disc (fx-lab 2026-12-15, picked of 4)', () => {
+    const bomb = motesOf(moment({ kind: 'BLOW', by: 'BOMBER' }), none);
+    const fall = motesOf(moment({ kind: 'FALL', by: 'COMMAND_CENTER', id: 'c', size: 4 }), none);
+    for (const motes of [bomb, fall]) {
+      const wave = motes.find((m) => m.art === 'WAVE')!;
+      expect(wave.ground).toBe(true);
+    }
+    // The bomb's wave still reaches as far as its burst hurts.
+    expect(bomb.find((m) => m.art === 'WAVE')!.size[1]).toBeCloseTo(3.2, 6);
+    expect(Object.hasOwn(FX_ART, 'SHOCK')).toBe(false);
+  });
+
   it('a lost ship burns in two layers: the spiked core, then a rolling fireball inside it (fx-lab 2026-12-15, picked of 4)', () => {
     const motes = motesOf(moment({ kind: 'LOSS', by: 'SHIELD', from: 3 }), none);
     const core = motes.find((m) => m.art === 'DEATH')!;

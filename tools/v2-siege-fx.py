@@ -60,7 +60,9 @@ ONES = {
     'SLASH': T + 'unique-projectiles-v2/textures--slash02.png',
     'TWIST': T + 'unique-projectiles-v2/textures--trail06.png',
     'TWIRL': T + 'unique-projectiles-v3/textures--twirl01.png',
-    'SHOCK': K + 'explosions--art--explosionshockwave.png',
+    # A blast's pressure wave tearing along the floor (fx-lab 2026-12-15: picked over the soft `explosionshockwave` disc,
+    # `circlewave02` and the `impactring01` spikes).
+    'WAVE': T + 'stylized-vfx-bundle/stylized-aoe-vfx--shared--textures--t-vfx-ring-burst-01.tga',
     'SCORCH': T + 'unique-stylized-explosions-v1/textures--groundcracksmall01.png',
     'MUZZLE': K + 'muzzleflash--muzzlespit.png',
 }
@@ -87,7 +89,7 @@ def cut(im: Image.Image, least: int) -> Image.Image:
 
 
 STREAKS = {'BOLT', 'LINE', 'PULSE', 'RAIL', 'PLASMA', 'COMET', 'TEAR', 'STREAK', 'TWIST', 'MUZZLE'}
-LARGE = {'CRACK': 224, 'SHOCK': 176, 'RAIL': 256, 'PLASMA': 256, 'TWIST': 256, 'LINE': 256, 'MUZZLE': 128}
+LARGE = {'CRACK': 224, 'WAVE': 176, 'RAIL': 256, 'PLASMA': 256, 'TWIST': 256, 'LINE': 256, 'MUZZLE': 128}
 # Drawn standing up with the root at the bottom; a beam runs along u, so it is laid on its side, root to the left.
 SIDEWAYS = {'MUZZLE'}
 

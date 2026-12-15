@@ -236,7 +236,7 @@ function strikeMotes(by: ShipType, middle: At, b: At, color: string, nose?: At, 
       mote('COMET', a, { to: b, color, life: 0.26, lob: 1.1, size: [0.46, 0.5], wide: 2.1, reach: 'ALONG', play: false, fade: [0, 0] }),
       ...hit(b, 1.5, 0.25, turn), ...boom(b, 2.2, 0.26),
       // The shock on the ground is as wide as the burst that hurts: the bomb's reach, read at a glance.
-      mote('SHOCK', [b[0], b[1], 0.1], { ground: true, color: '#ffcf94', delay: 0.27, life: 0.3, size: [0.8, 3.2], turn, play: false, fade: [0, 0.6] }),
+      mote('WAVE', [b[0], b[1], 0.1], { ground: true, color: '#ffcf94', delay: 0.27, life: 0.3, size: [0.8, 3.2], turn, play: false, fade: [0, 0.6] }),
     ];
     case 'ASSASSIN': return [
       mote('TEAR', a, { to: b, color, life: 0.1, size: [0.3, 0.3], wide: 5, reach: 'ALONG', play: false, fade: [0, 0] }),
@@ -546,7 +546,7 @@ export function motesOf(m: SiegeMoment, place: (idx: number) => Place | undefine
         glint([x0, y0, size * 0.4], size * 1.3, 0, turn),
       ...boom([x0, y0, size * 0.3], size * 1.8, 0.02),
       ...shards([x0, y0, size * 0.4], '#ffd9a0', 10, size * 1.3, 0.03, turn),
-      mote('SHOCK', [x0, y0, 0.1], { ground: true, color: '#ffd9a8', delay: 0.04, life: 0.42, size: [size, size * 3], turn, play: false, fade: [0, 0.6] }),
+      mote('WAVE', [x0, y0, 0.1], { ground: true, color: '#ffd9a8', delay: 0.04, life: 0.42, size: [size, size * 3], turn, play: false, fade: [0, 0.6] }),
         ...boom([x0 + size * 0.22, y0 - size * 0.18, size * 0.2], size * 1.0, 0.12, '#ff8a2a'),
         ...boom([x0 - size * 0.24, y0 + size * 0.16, size * 0.2], size * 0.9, 0.2, '#e8481c'),
         mote('RING', [x0, y0, size * 0.35], { color: '#ffe2b4', life: 0.26, size: [size * 0.8, size * 2], turn, fade: [0, 0.5] }),
