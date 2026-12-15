@@ -111,10 +111,10 @@ export function BattleHud({ clock, score, haul, tray, selected, onSelect, capsul
     <>
       <div className="v2-battle__top">
         {haul && <HaulList title={haul.title} rows={RESOURCES.map((r) => ({ art: r.art, label: t(r.label), value: full(haul.amounts[r.id]), amount: haul.amounts[r.id], format: full }))} />}
-        {clock && (
+        {(clock || force) && (
           <div className="v2-battle__clock">
-            <span className="gk-display">{clock.label}</span>
-            <b className="gk-display gk-num">{clock.value}</b>
+            {clock && <span className="gk-display">{clock.label}</span>}
+            {clock && <b className="gk-display gk-num">{clock.value}</b>}
             {force && <ForceBalance ours={force.ours} theirs={force.theirs} label={t('base2.battle.force', { ours: Math.round(force.ours * 100), theirs: Math.round(force.theirs * 100) })} />}
           </div>
         )}

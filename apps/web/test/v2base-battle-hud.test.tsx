@@ -35,6 +35,13 @@ describe('the battle screen', () => {
     expect(top?.contains(screen.getByRole('img', { name: /62.*30/ }))).toBe(true);
   });
 
+  it('on the field, with no clock yet, still shows who is winning at the top (review A2, 2026-12-15)', () => {
+    render(<BattleHud {...base} clock={null} score={null} force={{ ours: 0.7, theirs: 0.45 }} />);
+    const bar = screen.getByRole('img', { name: /70.*45/ });
+    expect(document.querySelector('.v2-battle__top')?.contains(bar)).toBe(true);
+    expect(screen.queryByText('Savaş bitişi')).toBeNull();
+  });
+
   it('asks before it ends a battle under way, and goes on when told no', () => {
     const out = vi.fn();
     render(<BattleHud {...base} out={{ label: 'Savaşı bitir', ask: true, onOut: out }} />);
