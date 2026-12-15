@@ -98,7 +98,7 @@ function addCommands(raid: RaidRow, next: readonly BattleCommand[], elapsedTicks
   const late = next.findIndex((d) => d.tick < heardTicks - LATE_TICKS);
   if (late >= 0) throw badCommands(late, 'LATE');
   const all = [...raid.commands, ...next];
-  const checked = validateBattle(all, raid.fleet, raid.capsules ?? {});
+  const checked = validateBattle(all, raid.fleet, raid.capsules ?? {}, raid.snapshot?.garrisons ?? []);
   if (!checked.ok) throw badCommands(Math.max(0, checked.index - raid.commands.length), checked.code);
   return all;
 }

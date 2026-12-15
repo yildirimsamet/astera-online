@@ -151,6 +151,9 @@ describe('v2 live raid: scout, commit, finish, resolve', () => {
     expect((await post(atk, 'checkpoint', { commands: [{ tick: 10, ships: [5], building: 'cc' }] })).json()).toMatchObject({ error: 'BAD_COMMANDS', params: { code: 'OUT_OF_ORDER' } });
     expect((await post(atk, 'checkpoint', { commands: [{ tick: 900, ships: [5], building: 'cc' }] })).json()).toMatchObject({ error: 'BAD_COMMANDS', params: { code: 'FUTURE' } });
     expect((await post(atk, 'checkpoint', { commands: [{ tick: 100, ships: [99], building: 'cc' }] })).json()).toMatchObject({ error: 'BAD_COMMANDS', params: { code: 'BAD_ORDER' } });
+    // A focus order on the field (owner 2026-12-15): known ships at known home-fleet ships, else refused.
+    expect((await post(atk, 'checkpoint', { commands: [{ tick: 100, ships: [0], foes: [99] }] })).json()).toMatchObject({ error: 'BAD_COMMANDS', params: { code: 'BAD_FOCUS' } });
+    expect((await post(atk, 'checkpoint', { commands: [{ tick: 100, ships: [0], foes: [0] }] })).statusCode).toBe(200);
     t.later(2 * SEC);
     const before = { atk: await t.view(atk), def: await t.view(def) };
     const done = await post(atk, 'finish', { commands: LATER });

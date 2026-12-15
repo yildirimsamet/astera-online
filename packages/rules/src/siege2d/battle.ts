@@ -1,7 +1,7 @@
 import type { CapsuleDrop, CapsuleDropRefusal, FleetShip } from './drops.js';
 import { CANNOT_FIGHT, shipMaxHp } from '../base2d/army.js';
 import { CAPSULE_TYPES, type CapsuleCounts } from '../base2d/capsules.js';
-import { MEYDAN, createField, fieldOutcome, placeFits, stepField, throwCapsule, type FieldPlace, type FieldState, type Formation } from './field.js';
+import { MEYDAN, createField, fieldOutcome, focusField, placeFits, stepField, throwCapsule, type FieldPlace, type FieldState, type Formation } from './field.js';
 import { siegeResult, type SiegeResult } from './result.js';
 import { hashSiege } from './hash.js';
 import { SIEGE, createSiege } from './setup.js';
@@ -27,6 +27,14 @@ export const ENTRY = { speed: 8, minTicks: 30, maxTicks: 300 } as const;
 export interface BattlePlan { side: BaseSide; places: readonly FieldPlace[] }
 /** Fleet ships (by their place in the fleet) told to strike a building (its layout id) from `tick` on. */
 export interface OrderCommand { tick: number; ships: readonly number[]; building: string }
+/**
+ * Fleet ships (by their place in the fleet) told on the field to strike a group of the home fleet (by their places in it)
+ * from `tick` on (owner 2026-12-15, docs/meydan-odak-emri-plani-2026-12-15.md).
+ */
+export interface FocusCommand { tick: number; ships: readonly number[]; foes: readonly number[] }
+/** Focus orders one battle may hold, and the least time between two (owner 2026-12-15: decisions, not reflexes). */
+export const FIELD_FOCUS_MAX = 3;
+export const FIELD_FOCUS_GAP_S = 6;
 export interface HeldShips { buildingId: string; ships: readonly FleetShip[] }
 
 export interface BattleState {
@@ -42,6 +50,8 @@ export interface BattleState {
   /** Where each fleet ship stood when the field ended (world tiles) and where it comes in (NaN: lost there). */
   entries: { fromX: number; fromY: number; x: number; y: number }[];
   orders: OrderCommand[];
+  /** Focus orders not given yet (`focusShips`); one due after the field is over is dropped. */
+  focuses: FocusCommand[];
   /** Capsules not thrown yet: on the field while the fleets fight there, else into the siege. */
   capsules: CapsuleDrop[];
   surrendered: boolean;
@@ -217,13 +227,26 @@ export function createBattle(input: BattleInput): BattleState {
   });
   return {
     seed: input.seed, side: input.plan.side, fleet: input.fleet, held: input.held, tick: 0, phase: 'FIELD', field, siege,
-    siegeAt: -1, entryAt: -1, entries: [], orders: [], capsules: [], surrendered: false, finished: false,
+    siegeAt: -1, entryAt: -1, entries: [], orders: [], focuses: [], capsules: [], surrendered: false, finished: false,
   };
 }
 
 export function orderShips(state: BattleState, order: OrderCommand): void {
   state.orders.push(order);
   state.orders.sort((a, b) => a.tick - b.tick);
+}
+
+export function focusShips(state: BattleState, order: FocusCommand): void {
+  state.focuses.push(order);
+  state.focuses.sort((a, b) => a.tick - b.tick);
+}
+
+/** Focus orders due now: given on the field while the fleets fight there, dropped once it is over. */
+function focusDue(state: BattleState): void {
+  while (state.focuses.length > 0 && state.focuses[0]!.tick <= state.tick) {
+    const o = state.focuses.shift()!;
+    if (state.phase === 'FIELD' && !state.field.finished) focusField(state.field, o.ships, o.foes);
+  }
 }
 
 export function queueBattleCapsules(state: BattleState, drops: readonly CapsuleDrop[]): void {
@@ -309,6 +332,7 @@ export function stepBattle(state: BattleState): void {
   if (state.finished) return;
   if (state.surrendered && state.phase !== 'SIEGE') { state.finished = true; return; }
   throwDue(state);
+  focusDue(state);
   if (state.phase === 'FIELD') {
     stepField(state.field);
     state.tick = state.field.tick;
@@ -376,22 +400,28 @@ export function heldAfterBattle(held: readonly HeldShips[], result: SiegeResult)
 
 /** The first command of every battle: the side and where each fleet ship lines up (it is sent with the commit). */
 export interface PlanCommand extends BattlePlan { tick: 0 }
-export type BattleCommand = PlanCommand | OrderCommand | CapsuleDrop;
+export type BattleCommand = PlanCommand | OrderCommand | FocusCommand | CapsuleDrop;
 export const isPlanCommand = (c: BattleCommand): c is PlanCommand => 'side' in c;
 export const isOrderCommand = (c: BattleCommand): c is OrderCommand => 'building' in c;
+export const isFocusCommand = (c: BattleCommand): c is FocusCommand => 'foes' in c;
 export const isCapsuleCommand = (c: BattleCommand): c is CapsuleDrop => 'capsule' in c;
-export type BattleRefusal = 'NO_PLAN' | 'BAD_PLAN' | 'BAD_ORDER' | 'OUT_OF_ORDER' | 'TOO_MANY' | CapsuleDropRefusal;
+export type BattleRefusal = 'NO_PLAN' | 'BAD_PLAN' | 'BAD_ORDER' | 'BAD_FOCUS' | 'TOO_MANY_FOCUS' | 'FOCUS_TOO_SOON' | 'OUT_OF_ORDER' | 'TOO_MANY' | CapsuleDropRefusal;
 
 /** Orders and capsules one battle may hold (R2 S1): far above a player's three minutes, far below a flood. */
 export const MAX_BATTLE_COMMANDS = 600;
 
 /** One plan first; then orders (known fleet places, each once, one at least) and capsules (within what was brought), in time order, at most `MAX_BATTLE_COMMANDS`. */
-export function validateBattle(cmds: readonly BattleCommand[], fleet: readonly FleetShip[], brought: CapsuleCounts):
+export function validateBattle(cmds: readonly BattleCommand[], fleet: readonly FleetShip[], brought: CapsuleCounts, held: readonly HeldShips[] = []):
   { ok: true } | { ok: false; index: number; code: BattleRefusal } {
   const first = cmds[0];
   if (!first || !isPlanCommand(first)) return { ok: false, index: 0, code: 'NO_PLAN' };
   if (validatePlan(first, fleet)) return { ok: false, index: 0, code: 'BAD_PLAN' };
   const left: CapsuleCounts = { ...brought };
+  const homeFleet = held.reduce((n, h) => n + h.ships.length, 0);
+  const listOf = (list: readonly number[], size: number): boolean =>
+    list.length > 0 && list.every((k) => Number.isInteger(k) && k >= 0 && k < size) && new Set(list).size === list.length;
+  let focuses = 0;
+  let lastFocus = -Infinity;
   let last = 0;
   for (let index = 1; index < cmds.length; index++) {
     const c = cmds[index]!;
@@ -400,6 +430,13 @@ export function validateBattle(cmds: readonly BattleCommand[], fleet: readonly F
     if (!Number.isInteger(c.tick) || c.tick < 0 || c.tick >= SIEGE.maxTicks) return { ok: false, index, code: 'BAD_TICK' };
     if (c.tick < last) return { ok: false, index, code: 'OUT_OF_ORDER' };
     last = c.tick;
+    if (isFocusCommand(c)) {
+      if (!listOf(c.ships, fleet.length) || !listOf(c.foes, homeFleet)) return { ok: false, index, code: 'BAD_FOCUS' };
+      if (++focuses > FIELD_FOCUS_MAX) return { ok: false, index, code: 'TOO_MANY_FOCUS' };
+      if (c.tick - lastFocus < FIELD_FOCUS_GAP_S * MEYDAN.tickRate) return { ok: false, index, code: 'FOCUS_TOO_SOON' };
+      lastFocus = c.tick;
+      continue;
+    }
     if (isOrderCommand(c)) {
       if (c.ships.length === 0 || c.ships.some((k) => !Number.isInteger(k) || k < 0 || k >= fleet.length) || new Set(c.ships).size !== c.ships.length) {
         return { ok: false, index, code: 'BAD_ORDER' };
@@ -419,7 +456,7 @@ export function runBattle(input: Omit<Parameters<typeof createBattle>[0], 'plan'
   const plan = cmds.find(isPlanCommand);
   if (!plan) throw new Error('a battle needs its plan');
   const state = createBattle({ ...input, plan });
-  for (const c of cmds) if (isOrderCommand(c)) orderShips(state, c);
+  for (const c of cmds) if (isOrderCommand(c)) orderShips(state, c); else if (isFocusCommand(c)) focusShips(state, c);
   queueBattleCapsules(state, cmds.filter(isCapsuleCommand));
   while (!state.finished) {
     if (endTick !== null && state.tick >= endTick) surrenderBattle(state);

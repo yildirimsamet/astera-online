@@ -143,6 +143,8 @@ export interface FieldShip {
   barrier: number; barrierMax: number; down: number; calm: number;
   /** Parts (Faz 3, modifiers.ts): extra % on a broken target; the Death Shrapnel blast still to go off (0 = none or spent). */
   vsBrokenPct: number; deathBlast: number;
+  /** The foe group it was told to strike (their fleet places, `focusField`); empty: its own mind picks. */
+  focus: number[];
 }
 /**
  * A group (docs/filo-zekasi-plani-2026-12-14.md §5): the ships that started within reach of each other. Until it meets
@@ -377,7 +379,7 @@ function lineUp(state: FieldState, team: SiegeTeam, fleet: readonly FleetShip[],
         taunts: role.taunts, turnRate: role.turnRate,
         cleaveTargets: role.cleaveTargets ?? 1, cleaveRadius: role.cleaveRadius ?? 0,
         shredAmount: role.shredAmount ?? 0, shredTicksApply: Math.round((role.shredSecs ?? 0) * MEYDAN.tickRate),
-        incomingDmg: 0,
+        incomingDmg: 0, focus: [],
         radius: bodyRadius(f.ship), range: role.range, near: role.near, speed: role.speed, move: role.move, pick: role.pick,
         attackTicks, hitDamage: Math.max(0, blow), heal: Math.max(0, -blow),
         cooldown: Math.floor(chance(state.seed, lid, 7) * Math.min(attackTicks, 24)),
@@ -485,6 +487,16 @@ function crowdAround(allies: readonly FieldShip[], at: FieldShip, r: number): nu
 function choose(state: FieldState, u: FieldShip, index: TickIndex, swarmLoad: Map<number, number>): number {
   const foeTeam = foeTeamOf(u.team);
   const foes = index.visible[foeTeam];
+  // A focus order (owner 2026-12-15): the nearest seen ship of the group named. The group gone, its own mind again; the
+  // group alive but unseen (cloaked), its own mind for now, the order kept.
+  if (u.focus.length > 0) {
+    if (!state.ships.some((o) => o.alive && o.team === foeTeam && u.focus.includes(o.fleetIdx))) u.focus = [];
+    else {
+      let pick: FieldShip | undefined;
+      for (const o of foes) if (u.focus.includes(o.fleetIdx) && (!pick || isNearer(u, o, pick))) pick = o;
+      if (pick) return pick.idx;
+    }
+  }
   if (foes.length === 0) return -1;
 
   // A kiting backliner pressed at close quarters turns on its immediate threat.
@@ -1168,6 +1180,14 @@ function actZones(state: FieldState): void {
 }
 
 // ── Main Step ─────────────────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Points the attacker's fleet places `ships` at the home fleet's places `foes` (owner 2026-12-15): their living fighting
+ * ships (not the menders) strike that group, nearest first, until it is gone.
+ */
+export function focusField(state: FieldState, ships: readonly number[], foes: readonly number[]): void {
+  for (const u of state.ships) if (u.alive && u.team === 'ATTACK' && u.move !== 'SUPPORT' && ships.includes(u.fleetIdx)) u.focus = [...foes];
+}
 
 export function stepField(state: FieldState): void {
   state.events = [];

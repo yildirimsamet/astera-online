@@ -54,6 +54,10 @@ describe('v2 replay', () => {
       garrisons: sampleKm5Garrisons(), formation: 'PINCER', fleet, commands });
     expect(replay.commands).toHaveLength(2);
     expect(replay.formation).toBe('PINCER');
+    // A focus order on the field (owner 2026-12-15) comes back as it was sent, not as a siege order.
+    const focused = replaySchema.parse({ engineVersion: 'v4.0.1', replayable: true, status: 'RESOLVED', result: null, seed: 5, layout,
+      garrisons: sampleKm5Garrisons(), formation: 'PINCER', fleet, commands: [...commands, { tick: 450, ships: [2], foes: [0, 1] }] });
+    expect(focused.commands?.[2]).toEqual({ tick: 450, ships: [2], foes: [0, 1] });
     expect(replaySchema.parse({ engineVersion: 'v2.0', replayable: false, status: 'RESOLVED', result: { stars: 1 } }).layout).toBeUndefined();
     const log = raidLogSchema.parse([{ id: 'r', missionId: 'm', role: 'DEFENDER', status: 'RESOLVED', planetId: 'p', arrivesAt: 'b', orbitExpiresAt: 'c',
       busy: false, aborted: null, result: { stars: 2, percent: 60, trophies: -10 }, opponent: 'Vega', resolvedAt: '2026-12-02T12:00:00.000Z' }]);

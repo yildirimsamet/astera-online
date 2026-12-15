@@ -4,7 +4,7 @@ import {
 } from '@astera/rules/base2d';
 import { newTally, tallyField, type FieldTally } from './fieldStory.js';
 import {
-  SCOUT_STEP_S, SIEGE, battleResult, createBattle, fieldToWorld, formationPlaces, freeSpot as ruleFreeSpot, isCapsuleCommand, isPlanCommand,
+  SCOUT_STEP_S, SIEGE, battleResult, createBattle, fieldToWorld, formationPlaces, freeSpot as ruleFreeSpot, focusShips, isCapsuleCommand, isFocusCommand, isPlanCommand,
   landPlaces, onBattleGround, orderShips, placeFits, placeRoom, queueBattleCapsules, stepBattle, surrenderBattle,
   type BaseSide, type BattleCommand, type BattleState, type CapsuleDrop, type FieldEvent, type FieldPlace, type FleetShip, type Formation,
   type OrderCommand, type PlanCommand, type SiegeLayoutItem, type SiegeState,
@@ -252,6 +252,7 @@ export function beginBattle(s: LiveRaid, battle: {
   if (s.commands.length === 0) { s.commands = [plan]; s.sent = 1; }
   for (const c of s.commands) if (!isPlanCommand(c)) {
     if (isCapsuleCommand(c)) queueBattleCapsules(s.battle, [c]);
+    else if (isFocusCommand(c)) focusShips(s.battle, c);
     else orderShips(s.battle, c);
   }
   // The ships chosen while lining up stay chosen (a group picked there is sent at a building); the card in hand goes.

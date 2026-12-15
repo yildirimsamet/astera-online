@@ -1,6 +1,6 @@
 import { GRID } from '@astera/rules/base2d';
 import {
-  BASE_SIDES, FIELD_GAP, FIELD_ROLE, MEYDAN, TAUNT_RADIUS, bodiesOf, createField, fieldToWorld, isCapsuleCommand, isPlanCommand,
+  BASE_SIDES, FIELD_GAP, FIELD_ROLE, MEYDAN, TAUNT_RADIUS, bodiesOf, createField, fieldToWorld, isOrderCommand,
   type BaseSide, type BattleState, type FieldEvent, type FieldShip, type SiegeZone,
 } from '@astera/rules/siege2d';
 import { ISO, fitZoom, tacticalPose, type Pose } from './cameraView.js';
@@ -387,7 +387,7 @@ export function targetMarks(live: LiveRaid): TargetMark[] {
   if (!b) return [];
   const out: TargetMark[] = [];
   for (const c of live.commands) {
-    if (isPlanCommand(c) || isCapsuleCommand(c)) continue;
+    if (!isOrderCommand(c)) continue;
     const ticks = b.tick - c.tick;
     const u = b.siege.buildings.find((x) => x.id === c.building);
     if (ticks < 0 || ticks >= MARK_TICKS || !u?.alive) continue;

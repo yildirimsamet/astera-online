@@ -143,8 +143,9 @@ export const battleViewSchema = raidViewSchema.extend({
 
 const planSchema = z.object({ tick: z.literal(0), side: z.enum(BASE_SIDES), places: z.array(z.object({ x: z.number(), y: z.number() })) });
 const orderSchema = z.object({ tick: z.number(), ships: z.array(z.number()), building: z.string() });
+const focusSchema = z.object({ tick: z.number(), ships: z.array(z.number()), foes: z.array(z.number()) });
 const capsuleDropSchema = z.object({ tick: z.number(), capsule, x: z.number(), y: z.number() });
-const commandSchema = z.union([planSchema, orderSchema, capsuleDropSchema]);
+const commandSchema = z.union([planSchema, orderSchema, focusSchema, capsuleDropSchema]);
 /** `GET /api/v2/raids/:id/replay`: the stored inputs, or only the summary for an older engine. */
 export const replaySchema = z.object({
   engineVersion: z.string(),

@@ -26,7 +26,7 @@ export async function resolveRaid(tx: Tx, locked: LockedRaid, now: Date, endTick
   const { raid: r, atk, target } = locked;
   const snap = r.snapshot;
   if (!snap) throw new Error(`raid ${r.id} has no snapshot to fight on`);
-  const checked = validateBattle(r.commands, r.fleet, r.capsules ?? {});
+  const checked = validateBattle(r.commands, r.fleet, r.capsules ?? {}, snap.garrisons);
   if (!checked.ok) throw new Error(`raid ${r.id} stored an invalid command: ${checked.code}`);
   const battle = runBattle({
     layout: snap.layout, seed: r.seed, fleet: r.fleet, held: snap.garrisons, formation: snap.formation ?? 'STANDARD',
