@@ -74,7 +74,7 @@ export class SiegeWatcher {
       const at = { by: u.ship, from: u.idx, x0: u.x, y0: u.y, x1: u.x, y1: u.y };
       const was = this.unitHp[u.idx];
       if (was === undefined) out.push({ kind: u.team === 'ATTACK' ? 'LAND' : 'OUT', ...at });
-      else if (was > 0 && !u.alive) out.push({ kind: 'LOSS', ...at });
+      else if (was > 0 && !u.alive) out.push({ kind: 'LOSS', ...at, foe: u.team === 'DEFENSE' });
       else if (u.alive && u.hp < was) out.push({ kind: 'HURT', ...at });
       this.unitHp[u.idx] = u.alive ? u.hp : 0;
     }

@@ -137,7 +137,7 @@ describe('v2 live raid: who hits what, and what is hurt (notebook 10.8)', () => 
     expect(w.observe(s)).toEqual([{ kind: 'HURT', by: 'SWARM', from: 0, x0: 10, y0: 11, x1: 10, y1: 11 }]);
     s.units[0]!.hp = 0;
     s.units[0]!.alive = false;
-    expect(w.observe(s)).toEqual([{ kind: 'LOSS', by: 'SWARM', from: 0, x0: 10, y0: 11, x1: 10, y1: 11 }]);
+    expect(w.observe(s)).toEqual([{ kind: 'LOSS', by: 'SWARM', from: 0, x0: 10, y0: 11, x1: 10, y1: 11, foe: false }]);
     expect(w.observe(s)).toEqual([]);
   });
 

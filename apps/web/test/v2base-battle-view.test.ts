@@ -175,6 +175,14 @@ describe('v2 battle view: the Shield barrier is seen (K1b / X4, owner 2026-12-07
     expect(tauntRings(s).some((r) => r.lure)).toBe(false);
     expect(tauntRings(s).filter((r) => r.guard > 0).map((r) => r.idx)).toEqual([mine.idx]);
   });
+  it('a ship lost says whose it was (review E3: only my own losses are felt)', () => {
+    const s = live();
+    const b = s.battle!;
+    const mine = b.field.ships.find((u) => u.team === 'ATTACK')!;
+    const theirs = b.field.ships.find((u) => u.team === 'DEFENSE')!;
+    const out = fieldMoments(b, [{ kind: 'DOWN', to: mine.idx }, { kind: 'DOWN', to: theirs.idx }]);
+    expect(out.map((m) => [m.kind, m.foe])).toEqual([['LOSS', false], ['LOSS', true]]);
+  });
   it('the barrier breaking and coming back are moments at the Shield, toward its front', () => {
     const s = live();
     const b = s.battle!;

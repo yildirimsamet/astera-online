@@ -4,6 +4,7 @@ import { Suspense, useImperativeHandle, useLayoutEffect, useMemo, useRef, type R
 import * as THREE from 'three';
 import { GRID, SHIP_TYPES } from '@astera/rules/base2d';
 import { haptic } from '../lib/haptics.js';
+import { battleHaptic, starHaptic } from './battleHaptics.js';
 import { playSound } from '../lib/sound.js';
 import { battleCues } from './battleSound.js';
 import { advanceLive, drawnAt, takeFieldEvents, type LiveRaid } from './liveRaid.js';
@@ -24,7 +25,7 @@ import { BattleMarks, type BattleMarksHandle } from './BattleMarks.js';
 import { BattleBloom } from './BattleBloom.js';
 import { FieldFrames } from './FieldFrames.js';
 import { TauntRings, type TauntRingsHandle } from './TauntRings.js';
-import { Headings, SiegeWatcher, buildingBars, type SiegeMoment, type SiegeMotion, type UnitSprite } from './siegeView.js';
+import { Headings, SiegeWatcher, buildingBars, liveScore, type SiegeMoment, type SiegeMotion, type UnitSprite } from './siegeView.js';
 import { FX_KIT, useKitMesh } from './useKitMesh.js';
 import { WRECK_S, pieceAt, wreckPieces, type WreckPiece } from './wreckPieces.js';
 
@@ -97,6 +98,9 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame, clan = null }: {
   const struck = useRef(new Map<number, { level: number; at: number }>());
   /** Each healer's last mend: whom, and when (s, the clock's), for its link (review C8). */
   const mends = useRef(new Map<number, { from: number; to: number; at: number }>());
+  /** When one of my losses was last felt, and the stars last felt (review E3). */
+  const lossFelt = useRef(Number.NEGATIVE_INFINITY);
+  const starsFelt = useRef(0);
   const fire = useLoader(THREE.TextureLoader, FIRE);
   const fires = useRef(new Map<string, Plume>());
   const watcher = useMemo(() => new SiegeWatcher(), []);
@@ -183,10 +187,16 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame, clan = null }: {
       const f = flight.current.get(idx);
       return at && f ? { x: at.x, y: at.y, h: f.h + bobOf(idx, clock.elapsedTime), yaw: headings.yaw(idx), width: shipLook(f.ship) } : undefined;
     };
+    // What the hand feels this frame (review E3): a fall, one of my losses now and then, a star won.
+    const felt = battleHaptic(moments, clock.elapsedTime - lossFelt.current);
+    if (felt) { haptic(felt); if (felt === 'tap' && moments.some((m) => m.kind === 'LOSS')) lossFelt.current = clock.elapsedTime; }
+    const stars = siege ? liveScore(siege).stars : 0;
+    const won = starHaptic(starsFelt.current, stars);
+    if (won) haptic(won);
+    starsFelt.current = stars;
     for (const m of moments) {
       // The fleet flies in from its field: nothing lands.
       if (m.kind === 'LAND') continue;
-      if (m.kind === 'FALL') haptic(m.by === 'COMMAND_CENTER' ? 'thunk' : 'tap');
       if ((m.kind === 'BLOW' || m.kind === 'HEAL' || m.kind === 'SHOT') && m.from !== undefined) lastAct.set(m.from, clock.elapsedTime);
       if (m.kind === 'HEAL' && m.amount !== undefined) heals.current?.add({ x: m.x1, y: m.y1, ...(m.to !== undefined ? { h: place(m.to)?.h } : {}), text: `+${String(m.amount)}`, born: clock.elapsedTime });
       fx.current?.spawn(motesOf(m, place));

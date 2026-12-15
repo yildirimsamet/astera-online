@@ -115,7 +115,7 @@ export function fieldMoments(b: BattleState, events: readonly FieldEvent[]): Sie
       const u = ships[e.to];
       if (!u) continue;
       const p = world(u.x, u.y);
-      out.push({ kind: 'LOSS', by: u.ship, from: u.idx, x0: p.x, y0: p.y, x1: p.x, y1: p.y });
+      out.push({ kind: 'LOSS', by: u.ship, from: u.idx, x0: p.x, y0: p.y, x1: p.x, y1: p.y, foe: u.team === 'DEFENSE' });
       continue;
     }
     if (e.kind === 'OVERLOAD' || e.kind === 'RAISE') {
