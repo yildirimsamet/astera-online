@@ -238,24 +238,31 @@ type Spot = 'FREE' | 'GROUND' | 'CROWDED';
 /**
  * Every ship that fires at a building takes its own place round it (plan K2): on the line `d` tiles off the building's
  * edge, at the first free point from the one nearest to it, going out both ways in steps of half a body. A point is free
- * when it is on the field, off every standing building, not on a wall (for a ship that cannot fly over), reachable in a
+ * when it is on the field, off every standing building, not on a wall (for a ship that cannot fly over), not in a breach, reachable in a
  * straight line, and a body's room away from every place already taken. A ranged ship that finds the ground bad at its
  * own distance tries the same point at its full reach. False when there is none: it stands where it is.
  */
+function spotOf(state: SiegeState, u: SiegeUnit, closed: Uint8Array, px: number, py: number): Spot {
+  if (px < 0.5 || py < 0.5 || px > N - 0.5 || py > N - 0.5) return 'GROUND';
+  const tile = Math.floor(py) * N + Math.floor(px);
+  if (closed[tile] === 1 || (!u.jumper && state.walls[tile]! > 0)) return 'GROUND';
+  // A broken wall piece is the way through for all behind it: no one stands in it (owner 2026-12-16).
+  if (state.wallMaxHp[tile]! > 0 && state.walls[tile]! <= 0) return 'GROUND';
+  if (!u.jumper && segmentBarred(state, closed, undefined, u.x, u.y, px, py)) return 'GROUND';
+  const own = roomOf(u.ship);
+  for (const o of state.units) {
+    if (o === u || !o.alive || o.team !== u.team || !placed(o)) continue;
+    // One that found no place stands where it is: that spot is taken as surely as a place.
+    const ox = Number.isFinite(o.placeX) ? o.placeX : o.x, oy = Number.isFinite(o.placeX) ? o.placeY : o.y;
+    if (Math.sqrt((px - ox) * (px - ox) + (py - oy) * (py - oy)) < own + roomOf(o.ship)) return 'CROWDED';
+  }
+  return 'FREE';
+}
+
 export function claimPlace(state: SiegeState, u: SiegeUnit, b: Box): boolean {
   const closed = closedTiles(state, -1);
   const own = roomOf(u.ship);
-  const spot = (px: number, py: number): Spot => {
-    if (px < 0.5 || py < 0.5 || px > N - 0.5 || py > N - 0.5) return 'GROUND';
-    const tile = Math.floor(py) * N + Math.floor(px);
-    if (closed[tile] === 1 || (!u.jumper && state.walls[tile]! > 0)) return 'GROUND';
-    if (!u.jumper && segmentBarred(state, closed, undefined, u.x, u.y, px, py)) return 'GROUND';
-    for (const o of state.units) {
-      if (o === u || !o.alive || o.team !== u.team || !placed(o) || !Number.isFinite(o.placeX)) continue;
-      if (Math.sqrt((px - o.placeX) * (px - o.placeX) + (py - o.placeY) * (py - o.placeY)) < own + roomOf(o.ship)) return 'CROWDED';
-    }
-    return 'FREE';
-  };
+  const spot = (px: number, py: number): Spot => spotOf(state, u, closed, px, py);
   // A hair inside its reach, so rounding cannot leave the place just out of it.
   const reach = u.range - PLACE_MARGIN;
   const d = reach * u.stand;
@@ -280,6 +287,32 @@ export function claimPlace(state: SiegeState, u: SiegeUnit, b: Box): boolean {
   return false;
 }
 
+
+/** How far from where it stands a ship looks for a place of its own when the line round its building has none. */
+const NEAR_LOOK = 3;
+
+/**
+ * With no free point on the line round its building (walls and others' places on it), a ship in reach takes the free
+ * point nearest to where it stands from which the building is still in reach, on a spiral out from itself (owner
+ * 2026-12-16: "iç içe yığılıyor"; a crowd let stand where it came made a pile). False when there is none in NEAR_LOOK.
+ */
+export function placeNear(state: SiegeState, u: SiegeUnit, b: Box): boolean {
+  const closed = closedTiles(state, -1);
+  const reach = u.range - PLACE_MARGIN;
+  const gap = roomOf(u.ship) / 2;
+  const count = Math.ceil((NEAR_LOOK / gap) * (NEAR_LOOK / gap));
+  for (let k = 0; k <= count; k++) {
+    const r = gap * Math.sqrt(k);
+    const px = u.x + r * detCos(k * GOLDEN_ANGLE), py = u.y + r * detSin(k * GOLDEN_ANGLE);
+    const ex = Math.max(b.x - px, 0, px - b.x - b.w), ey = Math.max(b.y - py, 0, py - b.y - b.h);
+    if (ex * ex + ey * ey > reach * reach || spotOf(state, u, closed, px, py) !== 'FREE') continue;
+    u.placeX = px;
+    u.placeY = py;
+    takePlace(state, u);
+    return true;
+  }
+  return false;
+}
 
 /** Drops this close together and this soon after one another share a spot, so they land on a spiral round it. */
 const SPIRAL_NEAR = 0.3;

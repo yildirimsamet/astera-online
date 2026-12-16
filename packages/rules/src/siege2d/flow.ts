@@ -264,6 +264,24 @@ function lineBarred(x0: number, y0: number, x1: number, y1: number, barred: (tx:
 
 /** How many steps of its path ahead a ship looks for a straight way. */
 const SIGHT = 8;
+/** This close to the point it aimed at, a ship has reached it and aims anew. */
+const KEEP_REACHED = 0.3;
+/** How much room a ship wants either side of a new straight way before it takes it. */
+const CLEAR = 0.2;
+/** How far either side of its middle a way it already took may still be open for it to keep it. */
+const KEEP_SLACK = 0.1;
+
+/** Of a straight way's middle line and the two lines `side` either side of it, how many pass nothing barred. */
+function openLines(x0: number, y0: number, x1: number, y1: number, barred: (tx: number, ty: number) => boolean, side: number): number {
+  const open = lineBarred(x0, y0, x1, y1, barred) ? 0 : 1;
+  const dx = x1 - x0, dy = y1 - y0;
+  const len = Math.sqrt(dx * dx + dy * dy);
+  if (len < 1e-9) return 3 * open;
+  const nx = (-dy / len) * side, ny = (dx / len) * side;
+  return open + (lineBarred(x0 + nx, y0 + ny, x1 + nx, y1 + ny, barred) ? 0 : 1) + (lineBarred(x0 - nx, y0 - ny, x1 - nx, y1 - ny, barred) ? 0 : 1);
+}
+const clearLine = (x0: number, y0: number, x1: number, y1: number, barred: (tx: number, ty: number) => boolean): boolean =>
+  openLines(x0, y0, x1, y1, barred, CLEAR) === 3;
 
 /**
  * WHERE A SHIP HEADS (owner 2026-12-05: "neden zig zag yaparak ilerliyorlar?"). Steering for the middle of the next
@@ -271,13 +289,18 @@ const SIGHT = 8;
  * furthest of them it reaches in a straight line past nothing `barred`, off the tile's middle by its own `lane`.
  * Open ground is crossed in one line; it bends only round what is in its way. A `goal` in plain sight (the middle
  * of the building it goes for) is flown at straight.
+ *
+ * By a corner the line to a far point came and went with each small step, and a ship aiming anew each tick turned
+ * back and forth between two points there (owner 2026-12-16). So it takes a new straight way only with CLEAR room
+ * either side of it, and keeps the point it aimed at last (`kept`) while some line of its body (KEEP_SLACK) still
+ * passes to it, it has not reached it, and it lies ahead: the way the far end of its path does (a near step may lie
+ * aside, or a lane's width behind, where the path turns round a corner).
  */
 export function aimAlong(
   x: number, y: number, first: { x: number; y: number }, lane: { x: number; y: number },
   next: (at: { x: number; y: number }) => { x: number; y: number } | null, barred: (tx: number, ty: number) => boolean,
-  goal?: { x: number; y: number },
+  goal?: { x: number; y: number }, kept?: { x: number; y: number },
 ): { x: number; y: number } {
-  if (goal && !lineBarred(x, y, goal.x + lane.x, goal.y + lane.y, barred)) return { x: goal.x + lane.x, y: goal.y + lane.y };
   const path = [first];
   let at = first;
   for (let k = 1; k < SIGHT; k++) {
@@ -286,10 +309,24 @@ export function aimAlong(
     path.push(step);
     at = step;
   }
+  const fresh = freshAim(x, y, path, lane, barred, goal);
+  if (!kept || !Number.isFinite(kept.x)) return fresh;
+  const far = path[path.length - 1]!;
+  const kx = kept.x - x, ky = kept.y - y, hx = far.x + 0.5 - x, hy = far.y + 0.5 - y;
+  if (kx * kx + ky * ky <= KEEP_REACHED * KEEP_REACHED || kx * hx + ky * hy <= 0 || openLines(x, y, kept.x, kept.y, barred, KEEP_SLACK) === 0) return fresh;
+  return kept;
+}
+
+function freshAim(
+  x: number, y: number, path: readonly { x: number; y: number }[], lane: { x: number; y: number },
+  barred: (tx: number, ty: number) => boolean, goal?: { x: number; y: number },
+): { x: number; y: number } {
+  if (goal && clearLine(x, y, goal.x + lane.x, goal.y + lane.y, barred)) return { x: goal.x + lane.x, y: goal.y + lane.y };
+  const first = path[0]!;
   for (let i = path.length - 1; i > 0; i--) {
     const p = path[i]!;
     const px = p.x + 0.5 + lane.x, py = p.y + 0.5 + lane.y;
-    if (!lineBarred(x, y, px, py, barred)) return { x: px, y: py };
+    if (clearLine(x, y, px, py, barred)) return { x: px, y: py };
   }
   return { x: first.x + 0.5 + lane.x, y: first.y + 0.5 + lane.y };
 }

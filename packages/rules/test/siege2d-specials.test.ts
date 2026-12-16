@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BaseBuildingType } from '../src/base2d/grid.js';
+import { levelsOf } from '../src/base2d/index.js';
 import { createSiege, deployShip, queueDrops, stepSiege, wallAt, type SiegeLayoutItem, type SiegeState } from '../src/siege2d/index.js';
 
 /**
@@ -29,7 +30,8 @@ describe('siege2d ship specials', () => {
   });
 
   it('the Bomber hits a wall four times as hard, the EMP three times', () => {
-    // A wide level-5 ring (1 200 hp) so the Bomber's 3-tile reach cannot touch the store over it.
+    // A wide level-5 ring so the Bomber's 3-tile reach cannot touch the store over it.
+    const full = levelsOf('ENERGY_WALL')[4]!.hp!;
     const wide: SiegeLayoutItem[] = [B('st', 'ALLOY_STORAGE', 20, 20)];
     for (let i = 16; i <= 26; i++) wide.push(W(i, 16, 5), W(i, 26, 5));
     for (let i = 17; i <= 25; i++) wide.push(W(16, i, 5), W(26, i, 5));
@@ -37,9 +39,9 @@ describe('siege2d ship specials', () => {
       const s = createSiege({ layout: wide, seed: 1 });
       deployShip(s, { ship, level: 1, x: 21.5, y: 31.5 });
       const u = s.units[0]!;
-      for (let i = 0; i < 600 && wallAt(s, 21, 26) === 1200; i++) stepSiege(s);
+      for (let i = 0; i < 600 && wallAt(s, 21, 26) === full; i++) stepSiege(s);
       expect(u.target?.kind, ship).toBe('WALL');
-      expect(1200 - wallAt(s, 21, 26), ship).toBeCloseTo(mult * u.hitDamage, 9);
+      expect(full - wallAt(s, 21, 26), ship).toBeCloseTo(mult * u.hitDamage, 9);
     }
   });
 

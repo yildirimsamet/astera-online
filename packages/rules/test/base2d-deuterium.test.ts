@@ -18,8 +18,8 @@ describe('deuterium early on', () => {
     expect(kept).toHaveLength(10);
     for (let i = 1; i < kept.length; i++) expect(kept[i]).toBeGreaterThan(kept[i - 1]!);
     expect(kept[6]).toBe(COC_BUILDINGS.COMMAND_CENTER.levels[6]!.storage!.DEUTERIUM);
-    // The rest of the Command Center is CoC's.
-    expect(levelsOf('COMMAND_CENTER').map(({ storage: _s, ...l }) => l)).toEqual(COC_BUILDINGS.COMMAND_CENTER.levels.map(({ storage: _s, ...l }) => l));
+    // The rest of the Command Center is CoC's, but for its hp (BUILDING_HP_TUNE, owner 2026-12-16).
+    expect(levelsOf('COMMAND_CENTER').map(({ storage: _s, hp: _h, ...l }) => l)).toEqual(COC_BUILDINGS.COMMAND_CENTER.levels.map(({ storage: _s, hp: _h, ...l }) => l));
   });
 
   it('one drill from KM 2, its first levels before CoC’s seven', () => {

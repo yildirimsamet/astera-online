@@ -20,10 +20,11 @@ describe('siege2d setup', () => {
     expect(SIEGE).toMatchObject({ tickRate: 30, maxTicks: 5400, size: 42 });
   });
 
-  it('places every built building with its CoC hit points and centre; a level-0 site is not there', () => {
+  it('places every built building with its tuned hit points and centre; a level-0 site is not there', () => {
     const s = createSiege({ layout, seed: 1 });
     expect(s.buildings.map((b) => b.id)).toEqual(['cc', 'c1']);
-    expect(s.buildings[0]).toMatchObject({ type: 'COMMAND_CENTER', hp: 800, maxHp: 800, cx: 21, cy: 21, w: 4, h: 4, alive: true, isDefense: false });
+    // CoC's 800 for a level-2 Command Center, × BUILDING_HP_TUNE 0.85 (owner 2026-12-16).
+    expect(s.buildings[0]).toMatchObject({ type: 'COMMAND_CENTER', hp: 680, maxHp: 680, cx: 21, cy: 21, w: 4, h: 4, alive: true, isDefense: false });
     expect(s.buildings[1]).toMatchObject({ type: 'BASTION', hp: 357, cx: 11.5, cy: 11.5, w: 3, h: 3, isDefense: true });
   });
 

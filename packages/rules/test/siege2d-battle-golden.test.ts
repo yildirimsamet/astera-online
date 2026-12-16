@@ -73,6 +73,13 @@ const GOLDEN: Record<string, Record<string, string>> = {
     emptySky: 'fab846d3@1544 ATTACK 100% 3★',
     homeHolds: '3b11c488@451 DEFENSE 0% 0★',
   },
+  // 2026-12-16: v4.0.4 — softer walls (WALL_HP) and CoC buildings (×0.85); in the siege a ship keeps its aim at a
+  // corner, strikes a wall in its way to an ordered building, never stands in a breach, and finds room near itself.
+  'v4.0.4': {
+    fieldAndSiege: 'dd3445dc@1709 ATTACK 100% 3★',
+    emptySky: '46497a56@1496 ATTACK 100% 3★',
+    homeHolds: 'c7f34488@451 DEFENSE 0% 0★',
+  },
 };
 
 describe('siege2d golden battles', () => {

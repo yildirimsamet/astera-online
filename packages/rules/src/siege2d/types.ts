@@ -95,6 +95,10 @@ export interface SiegeUnit {
   /** The place round its building or wall target it stands in (NaN none): see `claimPlace`. */
   placeX: number;
   placeY: number;
+  /** The point it last aimed at walking to building `wayFor` (−1 none), kept by `aimAlong` at a corner. */
+  wayX: number;
+  wayY: number;
+  wayFor: number;
   /** Where and when it was dropped: the next drop on the same spot lands on a spiral round it (`spiralDrop`). */
   dropX: number;
   dropY: number;

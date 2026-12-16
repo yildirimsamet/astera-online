@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SIEGE, beginTick, createSiege, flowField, invalidateFields, nextStep, wallCost, type SiegeLayoutItem } from '../src/siege2d/index.js';
+import { SIEGE, aimAlong, beginTick, createSiege, flowField, invalidateFields, nextStep, wallCost, type SiegeLayoutItem } from '../src/siege2d/index.js';
 
 /**
  * v2 STEP 2.3 (plan §4.2, LD-06). One distance field per target building, shared by every ship
@@ -79,5 +79,42 @@ describe('siege2d flow field', () => {
     const f2 = flowField(s, 0, false);
     expect(f2).not.toBe(f1);
     expect(at(f2, 21, 23)).toBe(1);
+  });
+});
+
+/**
+ * Owner 2026-12-16 (ships piling and turning back and forth by a breach): at a corner the straight line to a far point
+ * comes and goes with each small step, so a ship aiming anew each tick turned between two points. It keeps the point it
+ * aimed at while it still sees it, has not reached it, and that point lies the same way as the fresh one.
+ */
+describe('siege2d aimAlong: a ship keeps its aim at a corner', () => {
+  // A wall along y = 26 with a breach at x = 19; the ship is south of it, beside the breach.
+  const barred = (tx: number, ty: number): boolean => ty === 26 && tx !== 19;
+  const path = (at: { x: number; y: number }): { x: number; y: number } | null => (at.y > 20 ? { x: 19, y: at.y - 1 } : null);
+  const lane = { x: -0.1, y: 0.19 };
+
+  it('keeps a point it still sees, has not reached, and that lies the way the fresh aim does', () => {
+    // By the corner the breach is seen only by a hair: a fresh aim takes the tile before it, a kept one stays.
+    const kept = { x: 19.4, y: 26.69 };
+    const fresh = aimAlong(20.18, 27.14, { x: 19, y: 27 }, lane, path, barred);
+    expect(fresh).toEqual({ x: 19.4, y: 27.69 });
+    expect(aimAlong(20.18, 27.14, { x: 19, y: 27 }, lane, path, barred, undefined, kept)).toEqual(kept);
+  });
+
+  it('keeps a far point past a corner its middle line grazes, while its path first turns aside there', () => {
+    // North of the wall, pushed a hair into the tile beside the breach: its path goes aside to the breach, then south.
+    const south = (at: { x: number; y: number }): { x: number; y: number } | null => (at.y < 32 ? { x: 19, y: at.y + 1 } : null);
+    const kept = { x: 19.6, y: 31.35 };
+    expect(aimAlong(20.03, 25.75, { x: 19, y: 25 }, lane, south, barred)).not.toEqual(kept);
+    expect(aimAlong(20.03, 25.75, { x: 19, y: 25 }, lane, south, barred, undefined, kept)).toEqual(kept);
+  });
+
+  it('drops a point behind it, one out of sight, and one it has reached', () => {
+    const fresh = aimAlong(19.5, 25.2, { x: 19, y: 24 }, lane, path, barred);
+    expect(aimAlong(19.5, 25.2, { x: 19, y: 24 }, lane, path, barred, undefined, { x: 19.4, y: 26.69 })).toEqual(fresh);
+    expect(aimAlong(20.6, 27.1, { x: 19, y: 27 }, lane, path, barred, undefined, { x: 22.5, y: 25.5 }))
+      .toEqual(aimAlong(20.6, 27.1, { x: 19, y: 27 }, lane, path, barred));
+    expect(aimAlong(19.45, 26.75, { x: 19, y: 26 }, lane, path, barred, undefined, { x: 19.4, y: 26.69 }))
+      .toEqual(aimAlong(19.45, 26.75, { x: 19, y: 26 }, lane, path, barred));
   });
 });

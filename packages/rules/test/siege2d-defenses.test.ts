@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BaseBuildingType } from '../src/base2d/grid.js';
-import { COC_BUILDINGS, GUN_TUNE, levelsOf } from '../src/base2d/index.js';
+import { BUILDING_HP_TUNE, COC_BUILDINGS, GUN_TUNE, WALL_HP, levelsOf } from '../src/base2d/index.js';
 import { SIEGE, createSiege, deployShip, flowField, stepSiege, type SiegeLayoutItem, type SiegeState } from '../src/siege2d/index.js';
 
 /**
@@ -20,6 +20,26 @@ describe('siege2d defenses', () => {
     expect(tuned.hp).toBe(Math.round(raw.hp! * GUN_TUNE.hp));
     expect(tuned.dps).toBe(Math.round(raw.dps! * GUN_TUNE.dps * 10) / 10);
     expect([tuned.hp, tuned.dps]).toEqual([255, 5.3]);
+  });
+
+  it('a wall piece stands as long as WALL_HP says, in the siege as on its sheet (owner 2026-12-16: "sur cok guclu, canı fazla")', () => {
+    // Three average ships of the level's Command Center break a piece in about ten seconds (SB-19); each level still adds.
+    expect(WALL_HP).toEqual([100, 200, 400, 500, 600, 1000, 1300, 1600, 1800, 2000, 2400]);
+    expect(levelsOf('ENERGY_WALL').map((l) => l.hp)).toEqual(WALL_HP);
+    expect(levelsOf('ENERGY_WALL').map((l) => l.hp)).toHaveLength(COC_BUILDINGS.ENERGY_WALL.levels.length);
+    const s = createSiege({ layout: [{ id: 'w', kind: 'WALL', type: 'ENERGY_WALL', level: 8, x: 20, y: 20 }], seed: 1 });
+    expect(s.walls[20 * SIEGE.size + 20]).toBe(1600);
+  });
+
+  it('every CoC building but a defence or a wall stands BUILDING_HP_TUNE of its hp (owner 2026-12-16: "Üs çok kuvvetli")', () => {
+    expect(BUILDING_HP_TUNE).toBe(0.85);
+    expect(levelsOf('ALLOY_STORAGE')[5]!.hp).toBe(Math.round(COC_BUILDINGS.ALLOY_STORAGE.levels[5]!.hp! * BUILDING_HP_TUNE));
+    expect(levelsOf('RESEARCH_LAB')[0]!.hp).toBe(Math.round(COC_BUILDINGS.RESEARCH_LAB.levels[0]!.hp! * BUILDING_HP_TUNE));
+    expect(levelsOf('COMMAND_CENTER')[0]!.hp).toBe(Math.round(COC_BUILDINGS.COMMAND_CENTER.levels[0]!.hp! * BUILDING_HP_TUNE));
+    // Defences keep GUN_TUNE alone.
+    expect(levelsOf('BASTION')[0]!.hp).toBe(255);
+    const s = createSiege({ layout: [B('st', 'ALLOY_STORAGE', 20, 20, 6)], seed: 1 });
+    expect(s.buildings[0]!.maxHp).toBe(levelsOf('ALLOY_STORAGE')[5]!.hp);
   });
 
   it('a Bastion (Cannon) hits the nearest ship in range for tuned DPS × reload every reload', () => {

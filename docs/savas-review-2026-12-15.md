@@ -186,3 +186,40 @@ Bulgular, ölçümle (`packages/rules/test/siege2d-steady.test.ts`, 16 tohumlu k
 - **Görünürlük (web).** Hasarlı sur parçasının üstünde bina gibi can barı var. Her vuruşta parçanın alanı titreşiyor, çerçevesinden kıymık sıçrıyor (küçük ELECTRIC + SPARK + toz, BREAK'ten küçük).
 - **Yol bulma (değişmedi).** `flow.ts` her bina için bir mesafe alanı kurar; bir sur karesinin bedeli canına bağlıdır (`wallCost = 10 + hp/25`). Gemi açık yolu, yol yoksa sur halkasının en ucuz (zayıf, hasarlı) yerini seçer; önündeki ilk sur parçası hedefi olur. Bu kurala dokunmadım: titremeyle ilgisi yoktu.
 
+
+## Owner listesi 2026-12-16 (sırayla)
+
+> "1.Üsdeki binaların savaş dengesini ayarla. Binaların canlarını vs ayarlayalım. Üs çok kuvvetli gibi biraz zayıflatılması gerek diye düşünüyorum. Mesela sur cok guclu, canı fazla. 2. [Image #22] gemilerim sur'a ateş ederken iç içe yığılıyor, sapıtıyorlar. Gemilerin üs savaşındaki akılları, yaptıkları hareketleri vs hepsini düzgünce incele. || Sonra mid-game savaş gemileri ve gemi parçalarına geçelim."
+
+> "İki önemli task daha: 1.Build menüsündeki tüm tablardaki kartların tasarımı güncellenmeli. Şuanda tasarımları hem eski, hem basit, hem çirkin. Hem de resimleri de yanlış. 2. Sonda yolladigim bir gezegenin üs'sünü yolladigim andaki snapshot'ına göre görebilmeliyim. Filo gözükmemeli. Filo bilgisi sonda raporunda oldugu gibi kalmalı. Yani tahmini çalışmalı. Galaksi ekraninda bir gezegene tikladigimda acılan focus sheetinde ve sonda raporunda -> o gezegenin üssünü inceleme ekranını açacagımız bir buton olmalı. Daha once hic sonda yollamamışsam incelenmemeli. Inceledigim üs'ün hangi tarih ve saatte sonda yolladigim halinin snapshot'ı oldugu oyuncuya gösterilmeli."
+
+- [x] 1 + 2: engine v4.0.4 (below).
+- [ ] Mid-game warships and ship parts.
+- [ ] Build menu cards: new design and the right pictures, every tab.
+- [ ] Probe snapshot: view a planet's base as the probe saw it (no fleet; fleet stays the report's estimate); a button in the galaxy focus sheet and the probe report; nothing without a probe; the snapshot's date and time shown.
+
+### 2026-12-16: base balance and siege mind (engine v4.0.4)
+
+Measured with full battles, KM 3–8, a realistic fleet (85 % of hangar room, ships one level under the Lab's top), 12 seeds; SB-19 (balance from targets), SB-16 (breakpoints).
+
+- **Walls:** CoC's wall hp grows ×1.5 a level while ships gain little, and Astera bases hold a third more pieces (L9). At KM 8 ships spent 57 % of the siege at walls. New `WALL_HP` (100, 200, 400, 500, 600, 1000, 1300, 1600, 1800, 2000, 2400): three average ships of the level's KM break a piece in about ten seconds; each level still adds.
+- **Buildings:** every CoC building but defences and walls ×0.85 (`BUILDING_HP_TUNE`); defences keep `GUN_TUNE`, Astera's own buildings keep theirs.
+
+| KM | before (destroyed / stars / at walls) | after |
+| --- | --- | --- |
+| 4 | 74 % / 1.8 / 16 % | 80 % / 2.0 / 13 % |
+| 5 | 82 % / 2.2 / 20 % | 91 % / 2.4 / 18 % |
+| 6 | 73 % / 2.0 / 34 % | 79 % / 2.1 / 25 % |
+| 7 | 69 % / 2.0 / 39 % | 65 % / 1.8 / 30 % |
+| 8 | 51 % / 1.2 / 57 % | 52 % / 1.4 / 45 % |
+
+Battles end on time, not on a dead fleet. KM 7–8 stay hard whatever the wall hp (half hp moved KM 8 by a few points): 230 and 300 pieces make layered pens. Open options for the owner: fewer pieces at KM 7–8 (changes L9), or mid-game ships that break or pass walls (next task).
+
+**Siege mind (Image #22), root causes and fixes:**
+
+1. An order to a building behind walls put the target back on the building every tick, so the ship never struck the wall in its way and shook in front of it (hundreds of shakes per Sniper). Now it strikes the piece in its way and goes back to the ordered building when the piece falls.
+2. Ships that found no place round their building stood where they were with no place: immune to pushes and unseen by others choosing places, so they piled up. Now they take the nearest free point in reach (`placeNear`), and with none they strike a wall piece in reach, which widens the way.
+3. A broken wall piece could be taken as a place, so a ship stood in the breach and blocked it. A breach is no longer a place.
+4. At a corner the straight line to a far point came and went with each step, and a ship turned back and forth between two aims. A new straight way now needs 0.2 tiles clear either side. The last aim is kept while some line of the body (±0.1) still passes to it, it is not reached, and it lies the way the far end of the path does.
+
+With the owner's fleet (12 Snipers ordered at the Command Center, 8 runs), shakes went from hundreds to 0 and ships overlapping inside each other from 2.1 to 0.3 a tick. The shake test counts moves of 0.02 tile a tick or more; a mender's 0.01 tremble is under a pixel. Golden raids over 16 seeds: 100 / 100 / 47.6 / 100 %, and they end sooner.

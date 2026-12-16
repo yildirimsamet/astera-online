@@ -9,7 +9,7 @@ import { DEATH_BLAST, deathBlastOf, moduleEffects, withPart } from './modifiers.
 import { aimAlong, beginTick, closedTiles, defenderField, flowField, homeExit, invalidateFields, nextDefenderStep, nextStep, segmentBarred } from './flow.js';
 import { actTraps } from './traps.js';
 import { ALARM_TILES, SCRAMBLE_TILES_PER_SEC, SIEGE } from './setup.js';
-import { claimPlace, dropPlace, ownWay, placed, ringLength, roomOf, spiralDrop, spreadOut, takePlace } from './ways.js';
+import { claimPlace, dropPlace, ownWay, placeNear, placed, ringLength, roomOf, spiralDrop, spreadOut, takePlace } from './ways.js';
 import type { SiegeBuilding, SiegeState, SiegeTeam, SiegeUnit } from './types.js';
 
 /**
@@ -112,7 +112,7 @@ export function deployShip(state: SiegeState, drop: { ship: ShipType; level: num
       jumper: c.jumper || role.jumper === true, prefersDefense: c.prefersDefense,
       prefersShips: role.prefersShips === true, escort: role.escort === true,
       wallMult: role.wallMult ?? 1, healer: row.dps < 0, stealth: role.stealth ?? 0, blowEffect: role.blowEffect ?? null,
-      cooldown: 0, target: null, order: -1, homeIdx: drop.homeIdx ?? -1, lastFieldTile: -1, ...ownWay(state, state.units.length, c.range / 100), aim: 0, placedFor: -1, closing: false, placeX: Number.NaN, placeY: Number.NaN, dropX: drop.x, dropY: drop.y, dropTick: state.tick, deathBlast: deathBlastOf(maxHp, fx.deathBlastPct, bodies),
+      cooldown: 0, target: null, order: -1, homeIdx: drop.homeIdx ?? -1, lastFieldTile: -1, ...ownWay(state, state.units.length, c.range / 100), aim: 0, placedFor: -1, closing: false, placeX: Number.NaN, placeY: Number.NaN, wayX: Number.NaN, wayY: Number.NaN, wayFor: -1, dropX: drop.x, dropY: drop.y, dropTick: state.tick, deathBlast: deathBlastOf(maxHp, fx.deathBlastPct, bodies),
     });
   }
 }
@@ -610,6 +610,19 @@ function wallPlace(state: SiegeState, u: SiegeUnit, close: (tile: number) => boo
   return false;
 }
 
+/** The standing wall piece nearest the ship that it can strike from where it is; -1 if none. */
+function wallInReach(state: SiegeState, u: SiegeUnit): number {
+  const r = Math.ceil(u.range) + 1, cx = Math.floor(u.x), cy = Math.floor(u.y);
+  let best = -1, bestD = u.range * u.range;
+  for (let y = Math.max(0, cy - r); y <= Math.min(N - 1, cy + r); y++) for (let x = Math.max(0, cx - r); x <= Math.min(N - 1, cx + r); x++) {
+    const tile = y * N + x;
+    if (state.walls[tile]! <= 0) continue;
+    const d = edgeDistSq(u.x, u.y, x, y, 1, 1);
+    if (d <= bestD) { best = tile; bestD = d; }
+  }
+  return best;
+}
+
 /** One tick of an attacking ship: (re)target, then hit if in reach, else walk the shared path. */
 function actAttacker(state: SiegeState, u: SiegeUnit): void {
   if (u.stealth > 0) u.stealth--;
@@ -628,9 +641,11 @@ function actAttacker(state: SiegeState, u: SiegeUnit): void {
     if (foe) { u.target = { kind: 'UNIT', idx: foe.idx }; fightUnit(state, u, foe); return; }
     if (u.target?.kind === 'UNIT') u.target = null;
   }
-  // Its commander's order comes first while that building stands (meydan plan §2, phase 2).
+  // Its commander's order comes first while that building stands (meydan plan §2, phase 2); a wall piece in its way
+  // there it strikes until the piece falls. Put back on the building each tick, it never struck the wall and only shook
+  // before it until others broke through (owner 2026-12-16).
   if (u.order >= 0 && !state.buildings[u.order]!.alive) u.order = -1;
-  if (u.order >= 0 && (u.target?.kind !== 'BUILDING' || u.target.idx !== u.order)) {
+  if (u.order >= 0 && u.target?.kind !== 'WALL' && (u.target?.kind !== 'BUILDING' || u.target.idx !== u.order)) {
     u.target = { kind: 'BUILDING', idx: u.order };
     u.placedFor = -1;
     u.placeX = Number.NaN;
@@ -638,7 +653,7 @@ function actAttacker(state: SiegeState, u: SiegeUnit): void {
   }
   const t = u.target;
   if (!t || (t.kind === 'BUILDING' && !state.buildings[t.idx]!.alive) || (t.kind === 'WALL' && state.walls[t.idx]! <= 0)) {
-    const idx = chooseBuilding(state, u);
+    const idx = u.order >= 0 ? u.order : chooseBuilding(state, u);
     u.target = idx >= 0 ? { kind: 'BUILDING', idx } : null;
   }
   if (!u.target || u.hitDamage <= 0) return;
@@ -673,7 +688,13 @@ function actAttacker(state: SiegeState, u: SiegeUnit): void {
   // In reach it comes on to its own distance, unless a wall or a way round would cost it that.
   const deep = near <= u.range * u.stand * u.range * u.stand;
   if (within && (placed(u) || deep || !step || barred || edgeDistSq(step.x + 0.5, step.y + 0.5, b.x, b.y, b.w, b.h) > near)) {
-    if (!placed(u) && !claimPlace(state, u, b)) takePlace(state, u);
+    if (!placed(u) && !claimPlace(state, u, b) && !placeNear(state, u, b)) {
+      // No room at its building: it widens the way meanwhile at a wall piece in its reach, else it stands where it is.
+      // Let stand, a crowd at a narrow breach piled up on itself (owner 2026-12-16: "iç içe yığılıyor").
+      const piece = u.jumper ? -1 : wallInReach(state, u);
+      if (piece >= 0) { u.target = { kind: 'WALL', idx: piece }; return; }
+      takePlace(state, u);
+    }
     // In its place it walks the last of the way, and fires meanwhile if its target is still in reach.
     else if (Number.isFinite(u.placeX) && Math.sqrt((u.placeX - u.x) * (u.placeX - u.x) + (u.placeY - u.y) * (u.placeY - u.y)) > PLACE_TOLERANCE) moveToward(state, u, u.placeX, u.placeY);
     if (u.cooldown === 0 && u.aim === 0 && inReach(state, u, u.x, u.y)) {
@@ -692,7 +713,10 @@ function actAttacker(state: SiegeState, u: SiegeUnit): void {
   const shut = (x: number, y: number): boolean => x < 0 || y < 0 || x >= N || y >= N || field[y * N + x] === Number.POSITIVE_INFINITY
     || (!u.jumper && state.walls[y * N + x]! > 0);
   const aim = aimAlong(u.x, u.y, step, { x: u.laneX, y: u.laneY }, (at) => nextStep(state, field, at.x + 0.5, at.y + 0.5, u.jumper), shut,
-    { x: b.x + b.w / 2, y: b.y + b.h / 2 });
+    { x: b.x + b.w / 2, y: b.y + b.h / 2 }, u.wayFor === b.idx ? { x: u.wayX, y: u.wayY } : undefined);
+  u.wayX = aim.x;
+  u.wayY = aim.y;
+  u.wayFor = b.idx;
   moveToward(state, u, aim.x, aim.y);
 }
 

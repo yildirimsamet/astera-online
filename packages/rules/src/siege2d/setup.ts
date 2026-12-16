@@ -36,7 +36,7 @@ export function createSiege(input: {
   for (const item of input.layout) {
     if (item.kind === 'OBSTACLE' || item.level < 1) continue;
     if (item.kind === 'WALL') {
-      const raw = COC_BUILDINGS.ENERGY_WALL.levels[item.level - 1]?.hp ?? 0;
+      const raw = levelsOf('ENERGY_WALL')[item.level - 1]?.hp ?? 0;
       const hp = raisedHp(raw, boosts.wallHp);
       const tile = item.y * SIEGE.size + item.x;
       walls[tile] = input.silenced ? 0 : hp;

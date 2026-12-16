@@ -55,7 +55,7 @@ describe('siege2d end and result', () => {
   it('reports destruction, the Command Center star, how much of each building fell, and each ship', () => {
     const s = createSiege({ layout: [B('cc', 'COMMAND_CENTER', 30, 30), B('st', 'ALLOY_STORAGE', 5, 5), B('c2', 'CRYSTAL_STORAGE', 10, 5)], seed: 1 });
     s.buildings[0]!.alive = false; s.buildings[0]!.hp = 0;
-    s.buildings[1]!.hp = 50;                                                          // 150 → 50: two thirds fell
+    s.buildings[1]!.hp = 32;                                                          // 128 → 32: three quarters fell
     deployShip(s, { ship: 'SHIELD', level: 1, x: 1, y: 1, hpLost: 40 });
     deployShip(s, { ship: 'SWARM', level: 1, x: 1, y: 1 });
     s.units[0]!.hp = 300;
@@ -64,7 +64,8 @@ describe('siege2d end and result', () => {
     expect(r.percent).toBe(33);
     expect(r.commandCenterDestroyed).toBe(true);
     expect(r.stars).toBe(1);
-    expect(r.destroyed).toEqual({ cc: 1, st: 2 / 3, c2: 0 });
+    expect(s.buildings[1]!.maxHp).toBe(128);                                          // CoC's 150 × 0.85
+    expect(r.destroyed).toEqual({ cc: 1, st: 3 / 4, c2: 0 });
     expect(r.ships).toEqual([
       { drop: 0, ship: 'SHIELD', level: 1, alive: true, hpLost: 100 },
       { drop: 1, ship: 'SWARM', level: 1, alive: true, hpLost: (5 * 45 - 70) / 5 },

@@ -58,9 +58,18 @@ const GUN_TYPES = ['BASTION', 'HARPOON', 'MORTAR', 'THORN', 'ARC_PYLON'] as cons
 const CRYSTAL_PAID: ReadonlySet<BaseItemType> = new Set<BaseItemType>([
   ...GUN_TYPES, 'PLASMA_MINE', 'PULSE_SPRING', 'EMP_TRAP',
 ]);
+/**
+ * A wall piece's hp by level (owner 2026-12-16: "sur cok guclu, canı fazla"). CoC's walls grow ×1.5 a level while ships
+ * gain little, and Astera bases hold a third more pieces (L9): at KM 8 ships spent over half the siege at walls. Here three
+ * average ships of the level's Command Center break a piece in about ten seconds (SB-19), and each level still adds.
+ */
+export const WALL_HP: readonly number[] = [100, 200, 400, 500, 600, 1000, 1300, 1600, 1800, 2000, 2400];
+/** Every CoC building but a defence (GUN_TUNE) or a wall stands this share of its hp (owner 2026-12-16: "Üs çok kuvvetli");
+ *  Astera's own buildings keep the hp they were given. */
+export const BUILDING_HP_TUNE = 0.85;
 /** Walls may be paid in either alloy or crystal at every level (G6). */
-const WALL_EITHER: readonly CocLevel[] = COC_BUILDINGS.ENERGY_WALL.levels.map((l): CocLevel => ({
-  ...l, resource: 'ALLOY', altResource: 'CRYSTAL',
+const WALL_EITHER: readonly CocLevel[] = COC_BUILDINGS.ENERGY_WALL.levels.map((l, i): CocLevel => ({
+  ...l, resource: 'ALLOY', altResource: 'CRYSTAL', hp: WALL_HP[i]!,
 }));
 const TUNED_GUN_LEVELS: Partial<Record<BaseItemType, readonly CocLevel[]>> = Object.fromEntries(
   GUN_TYPES.map((type) => [type, COC_BUILDINGS[type].levels.map((l): CocLevel => ({
@@ -77,7 +86,7 @@ const TRAP_LEVELS: Partial<Record<BaseItemType, readonly CocLevel[]>> = Object.f
   }))]),
 );
 
-export function levelsOf(type: BaseItemType): readonly CocLevel[] {
+function rawLevelsOf(type: BaseItemType): readonly CocLevel[] {
   if (isTrap(type)) return TRAP_LEVELS[type] ?? COC_TRAPS[type].levels;
   if (isAsteraBuilding(type)) return ASTERA_BUILDINGS[type].levels;
   if (type === 'COMMAND_CENTER') return COMMAND_CENTER_LEVELS;
@@ -86,8 +95,21 @@ export function levelsOf(type: BaseItemType): readonly CocLevel[] {
   if (type === 'DEUTERIUM_STORAGE') return DEUTERIUM_STORAGE_LEVELS;
   if (type === 'ALLOY_REFINERY') return ALLOY_REFINERY_LEVELS;
   if (type === 'CRYSTAL_EXTRACTOR') return CRYSTAL_EXTRACTOR_LEVELS;
+  return COC_BUILDINGS[type].levels;
+}
+
+const TUNED_LEVELS = new Map<BaseItemType, readonly CocLevel[]>();
+
+export function levelsOf(type: BaseItemType): readonly CocLevel[] {
   if (type === 'ENERGY_WALL') return WALL_EITHER;
-  return TUNED_GUN_LEVELS[type] ?? COC_BUILDINGS[type].levels;
+  const gun = TUNED_GUN_LEVELS[type];
+  if (gun || isTrap(type) || isAsteraBuilding(type)) return gun ?? rawLevelsOf(type);
+  let tuned = TUNED_LEVELS.get(type);
+  if (!tuned) {
+    tuned = rawLevelsOf(type).map((l): CocLevel => (l.hp === undefined ? l : { ...l, hp: Math.round(l.hp * BUILDING_HP_TUNE) }));
+    TUNED_LEVELS.set(type, tuned);
+  }
+  return tuned;
 }
 const at = (b: BaseBuilding, level = b.level): CocLevel | undefined => levelsOf(b.type)[level - 1];
 

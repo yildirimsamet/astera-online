@@ -193,7 +193,7 @@ export function validatePlan(plan: BattlePlan, fleet: readonly FleetShip[]): Pla
  *       flies back only to the edge of its slack, so a neighbour's push no longer makes it shake.
  * v3.8: walls restored in the siege phase (owner 2026-12-13).
  */
-export const BATTLE_ENGINE = 'v4.0.3';
+export const BATTLE_ENGINE = 'v4.0.4';
 
 export interface BattleInput {
   layout: readonly SiegeLayoutItem[]; seed: number; fleet: readonly FleetShip[]; plan: BattlePlan;
@@ -324,7 +324,12 @@ function applyOrders(state: BattleState): void {
     const b = state.siege.buildings.find((x) => x.id === o.building);
     // Not to a building not yet seen (R2-F4): a hidden pylon is no one's to point at until it shows itself.
     if (!b?.alive || !b.revealed) continue;
-    for (const u of state.siege.units) if (u.alive && u.team === 'ATTACK' && o.ships.includes(u.drop)) u.order = b.idx;
+    // Told now, it leaves what it was striking, a wall piece too, for the building.
+    for (const u of state.siege.units) {
+      if (!u.alive || u.team !== 'ATTACK' || !o.ships.includes(u.drop)) continue;
+      u.order = b.idx;
+      if (u.target?.kind === 'WALL') u.target = null;
+    }
   }
 }
 
