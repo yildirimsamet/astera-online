@@ -1,0 +1,45 @@
+import { describe, expect, it } from 'vitest';
+import * as base from '../src/base2d/index.js';
+import { GUN_BASE, WALL_BASE, fleetStrength, levelsOf, limitAt, type BaseItemType } from '../src/base2d/index.js';
+import { levelMult } from '../src/siege2d/index.js';
+
+/**
+ * Faz 5 G4 (owner 2026-12-16: "yer toplarının saldırı gücünü de düşürebiliriz"; order: guns first). CoC's gun rows grow
+ * about 30 % a KM while an Astera fleet grows with its room and its lab: a ready base's guns dealt, per unit of fleet,
+ * ×6.6 more at KM10 than at KM3. A gun now grows as a ship grows (levelMult), from its own first-level damage.
+ */
+const GUNS = ['BASTION', 'HARPOON', 'MORTAR', 'THORN', 'ARC_PYLON'] as const;
+const topAt = (t: BaseItemType, km: number) => levelsOf(t).filter((l) => l.km <= km).at(-1);
+/** What every gun of a ready base at `km` deals per second, per unit of the fleet that KM fields. */
+const perStrength = (km: number): number =>
+  GUNS.reduce((n, t) => n + limitAt(t, km) * (topAt(t, km)?.dps ?? 0), 0) / fleetStrength(km);
+
+describe('Faz 5 G4: guns on the fleet’s scale', () => {
+  it('the CoC gun tune and the wall table are gone', () => {
+    expect('GUN_TUNE' in base).toBe(false);
+    expect('WALL_HP' in base).toBe(false);
+  });
+
+  it('a wall piece grows as a ship grows: the few ships at a piece hit +8 % a level, not the whole fleet', () => {
+    // Measured 2026-12-16: wall hp per unit of fleet ×7.7 from KM2 to KM8 (CoC-like rows); at KM8 ships spent half the
+    // siege at walls and ran out of time.
+    for (const l of levelsOf('ENERGY_WALL')) expect(l.hp, `L${String(l.level)}`).toBe(Math.round(WALL_BASE * levelMult(l.level)));
+  });
+
+  it('a gun grows as a ship grows: its first-level damage × levelMult', () => {
+    for (const t of GUNS) {
+      for (const l of levelsOf(t)) expect(l.dps, `${t} L${String(l.level)}`).toBeCloseTo(GUN_BASE[t] * levelMult(l.level), 1);
+    }
+  });
+
+  it('the fleet a KM fields is its hangars’ room × the ship level its lab reaches', () => {
+    expect(fleetStrength(2)).toBe(40);
+    expect(fleetStrength(3)).toBeCloseTo(90 * levelMult(2), 6);
+    expect(fleetStrength(8)).toBeCloseTo(240 * levelMult(7), 6);
+  });
+
+  it('a ready base’s guns per unit of fleet stay within ×2.3 from KM3 to KM10 (CoC rows: ×6.6)', () => {
+    const r = [3, 4, 5, 6, 7, 8, 9, 10].map(perStrength);
+    expect(Math.max(...r) / Math.min(...r)).toBeLessThanOrEqual(2.3);
+  });
+});

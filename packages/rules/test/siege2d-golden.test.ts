@@ -11,10 +11,10 @@ import { SIEGE_SCENARIOS } from './fixtures/siegeScenarios.js';
 const GOLDEN: Record<string, string> = {
   // 2026-12-16 (v4.1, Faz 5 step 5.2): a ship is its field ship in the siege (hp, blow, reload, armour, barrier, reach
   // × 0.25, pace × 0.75); no class multipliers, no Guardian aura. Defences and buildings are retuned in step 5.4.
-  km5Mixed: '12755c6a@2269 100% 3★',
-  specialsRaid: '00eab5b2@1302 32% 0★',
-  capsulesRaid: '5acbcbed@3527 100% 3★',
-  g9SynergyRaid: '4f6ec978@4027 100% 3★',
+  km5Mixed: 'f0b4306a@5400 45% 0★',
+  specialsRaid: '16f7cfb7@1410 16% 0★',
+  capsulesRaid: '54b081b5@4241 45% 0★',
+  g9SynergyRaid: '5cac224e@1045 19% 0★',
 };
 
 describe('siege2d golden sieges', () => {

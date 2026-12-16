@@ -82,11 +82,12 @@ const GOLDEN: Record<string, Record<string, string>> = {
   },
   // 2026-12-16: v4.1 (Faz 5) — one ship in both battles: the siege takes the field's hp, blow, reload, armour, barrier
   // and mender fatigue; reach × 0.25 and pace × 0.75; the class multipliers and the Guardian aura are gone. The field
-  // is untouched (homeHolds keeps its pin).
+  // is untouched. Faz 5.4 (same engine, not yet shipped): guns and walls grow +8 % a level like a ship (GUN_BASE,
+  // WALL_BASE), so the siege layout's numbers move every pin.
   'v4.1': {
-    fieldAndSiege: '7477666d@2082 ATTACK 100% 3★',
-    emptySky: '708b4633@1642 ATTACK 100% 3★',
-    homeHolds: 'c7f34488@451 DEFENSE 0% 0★',
+    fieldAndSiege: '2090a6d7@2706 ATTACK 100% 3★',
+    emptySky: '5063e95e@1944 ATTACK 100% 3★',
+    homeHolds: '32054488@451 DEFENSE 0% 0★',
   },
 };
 

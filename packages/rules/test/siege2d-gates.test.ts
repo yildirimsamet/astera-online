@@ -134,7 +134,7 @@ describe('siege2d wall gates (G1)', () => {
     deployShip(s, { ship: 'SHIELD', level: 1, x: 21.5, y: 30.5, team: 'ATTACK' });
     run(s, 150);
     expect(s.units[0]!.target?.kind).toBe('WALL');
-    run(s, 60 * 30);
+    run(s, 120 * 30);
     expect(wallAt(s, 21, 23)).toBe(0);
     expect(s.buildings[0]!.alive).toBe(false);
   });

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { levelsOf } from '../src/base2d/index.js';
 import { SIEGE, createSiege, wallAt, type SiegeLayoutItem } from '../src/siege2d/index.js';
 
 /**
@@ -37,8 +38,8 @@ describe('siege2d setup', () => {
 
   it('keeps walls as a tile grid with their level’s hit points', () => {
     const s = createSiege({ layout, seed: 1 });
-    expect(wallAt(s, 18, 18)).toBe(200);
-    expect(wallAt(s, 18, 19)).toBe(100);
+    expect(wallAt(s, 18, 18)).toBe(levelsOf('ENERGY_WALL')[1]!.hp);
+    expect(wallAt(s, 18, 19)).toBe(levelsOf('ENERGY_WALL')[0]!.hp);
     expect(wallAt(s, 17, 18)).toBe(0);
     expect(wallAt(s, -1, 0)).toBe(0);
   });

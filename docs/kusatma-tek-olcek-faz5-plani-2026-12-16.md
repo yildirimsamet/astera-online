@@ -273,3 +273,20 @@ Answers 2026-12-16 (§0 item 4): Q1 yes, the owner asks for exactly this ("bir g
   - Home fleet of half the room (a raider who picks a target it beats clearly): the winner enters with 70–80 %. Stars by KM 2–8: 3.00, 3.00, 3.00, 3.00, 2.67, 1.83, 0.50.
   - So the defences are too weak for the target at KM2–5 and too strong at KM8: the curve, not the level, is wrong (§1.2). G5 is measured on the half-room winner; the equal-room winner is reported apart as the pyrrhic line.
   - `siege2d-fleet-duel` (G9 open-space counter thresholds) is removed: it measured `DAMAGE_VS`, which G2 removes. The open-space and garrison code it ran stays until the owner decides (dead in production since 2026-12-13).
+- 2026-12-16 step 5.4a (guns): §3.3's `FLEET_POWER(km) × DEFENCE_SHARE(type)` is wrong as written. A ready base's gun count grows about as fast as the fleet's room × level (KM2 3 guns at room 40, KM8 ~16 at 240), so a per-gun value tied to the fleet multiplies the count in again. A gun now grows as a ship grows: `GUN_BASE[type] × levelMult(level)` (+8 % a level). The type ratios come from CoC's KM8 rows. Guns per unit of fleet: CoC rows ×6.6 from KM3 to KM10, the ship rule ×2.2. The rest of the rise is the Fleet Hangar standing at 240 room through KM7–8 (level 7 opens at KM9).
+- 2026-12-16: after 5.2 the guns barely matter. Half-room winner, B (Bastion L1 dps) = 20:
+  - the fleet ends the siege with 53–70 % of its hull at KM2–7, and every gun falls;
+  - one level lower on every gun changes nothing (KM7 94 % to 90 %, KM8 51 % to 53 %);
+  - share of ship time aimed at walls / guns / other buildings: KM2 1/20/79, KM5 16/23/54, KM7 29/23/42, KM8 45/27/21;
+  - KM7–8 run into the siege's time limit (about 150 s), held by walls.
+  So the gun base goes up (ships now carry field hulls, 3–5× the CoC rows'), and walls are the KM7–8 knob (owner order: guns, then building hp, then walls).
+- 2026-12-16 gun base sweep (half-room winner, stars KM2–8): B 20 → 3, 3, 3, 3, 3, 2.33, 0.5; B 80 → 0.33, 2.33, 0.17, 1.0, 0.17, 0, 0; B 45 → 2.5, 3.0, 1.83, 2.5, 2.17, 0.67, 0.17. The response is steep; KM7–8 hit the time limit at any B.
+- 2026-12-16 building and wall hp against the fleet (`zz-hp`, template base seed 1): building hp per unit of fleet strength stays flat, 121–192 from KM1 to KM10. CoC's building rows already track the fleet's room, so BUILDING_HP_TUNE stays and step "building hp" changes nothing. Wall hp per unit of fleet: KM2 175, KM5 411, KM6 716, KM8 1351, KM10 1934 (pieces 35 → 370, piece hp 200 → 2400). A piece is broken by the few ships at it, whose blows grow +8 % a level. So a piece now grows as a ship grows: `WALL_BASE × levelMult(level)`, with WALL_BASE 450 (L1 450, L5 594, L8 702, L11 810; was 100 … 2400). WALL_HP is gone.
+- 2026-12-16, B 45 with the wall curve (half-room winner), stars KM2–8: 2.5, 3.0, 1.5, 2.5, 2.33, 1.17, 0.5.
+  - Mean 1.93 ✓; 0★ 12 % ✓; 3★ 45 % ✗ (target 5–25 %).
+  - KM8 wall share fell from 50 % to 32 %.
+  - KM7–8 stay hard: the fleet ends with 6–12 %, the guns 18–38 % up, and the clock runs out (the siege gets about 150 s after a longer field).
+  - More room at KM7–8 (260 / 280, as if hangar L7 and L8 opened there) moves KM7 to 1.33 and leaves KM8 at 0.5, so the hangar stall is not the main cause.
+  - Next: capsules (5.6) go into the tournament — the free Field Mend in every raid, and the lab ones from KM3. Then B and the late guns (Arc 1.44, Thorn 0.61 weights) are re-tuned to G5 in 5.5.
+- 2026-12-16 ready-base gun dps per unit of fleet (B 45), KM1–10: 1.50, 3.80, 1.77, 2.06, 2.03, 2.04, 2.63, 3.40, 3.66, 3.88. Flat over KM3–6, then the gun count jumps (KM6 10 guns, KM7 16, KM8 20; the Arc Pylon arrives) while the fleet barely grows (hangar room 240 at KM7 and KM8, lab +1). This is the structural cause of the KM7–8 stars; it is tuned in 5.5 with the capsules in the tournament.
+- 2026-12-16 5.4 committed: GUN_BASE × levelMult, WALL_BASE × levelMult, fleetStrength; the goldens re-pinned on v4.1 (not shipped). Fixture raids got much harder: km5Mixed 100 % 3★ → 45 % 0★, g9SynergyRaid 100 % → 19 %. These are pins, not targets; G5 is judged by the tournament.

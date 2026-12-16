@@ -59,7 +59,7 @@ describe('siege2d ships', () => {
     deployShip(s, { ship: 'SHIELD', level: 1, x: 21.5, y: 30.5 });
     run(s, 150);                                                                         // 5.5 tiles at 1.5/s, then at the wall
     expect(s.units[0]!.target?.kind).toBe('WALL');
-    run(s, 60 * 30);
+    run(s, 120 * 30);
     expect(wallAt(s, 21, 23)).toBe(0);
     expect(s.buildings[0]!.alive).toBe(false);
     const j = createSiege({ layout: ring, seed: 1 });
@@ -70,7 +70,7 @@ describe('siege2d ships', () => {
   });
 
   it('moves on to the next nearest building after a kill, and runs the same way twice', () => {
-    const layout = [B('a', 'ALLOY_STORAGE', 6, 6), B('b', 'CRYSTAL_STORAGE', 6, 14), B('c', 'BASTION', 30, 30)];
+    const layout = [B('a', 'ALLOY_STORAGE', 6, 6), B('b', 'CRYSTAL_STORAGE', 6, 14), B('c', 'SHIPYARD', 30, 30)];
     const go = (): SiegeState => {
       const s = createSiege({ layout, seed: 1 });
       deployShip(s, { ship: 'SWARM', level: 1, x: 1.5, y: 7.5 });

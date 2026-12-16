@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { levelsOf } from '../src/base2d/index.js';
 import { SIEGE, aimAlong, beginTick, createSiege, flowField, invalidateFields, nextStep, wallCost, type SiegeLayoutItem } from '../src/siege2d/index.js';
 
 /**
@@ -33,7 +34,7 @@ describe('siege2d flow field', () => {
     for (let i = 19; i <= 23; i++) ring.push(wall(i, 19), wall(i, 23));
     for (let i = 20; i <= 22; i++) ring.push(wall(19, i), wall(23, i));
     const closed = flowField(createSiege({ layout: ring, seed: 1 }), 0, false);
-    expect(at(closed, 21, 24)).toBe(1 + 14);                        // straight through the wall below
+    expect(at(closed, 21, 24)).toBe(1 + wallCost(levelsOf('ENERGY_WALL')[0]!.hp!));   // straight through the wall below
     const open = flowField(createSiege({ layout: ring.filter((w) => w.id !== 'w21_23'), seed: 1 }), 0, false);
     expect(at(open, 21, 24)).toBe(2);                               // through the gap
     const jumper = flowField(createSiege({ layout: ring, seed: 1 }), 0, true);

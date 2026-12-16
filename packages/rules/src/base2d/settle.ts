@@ -7,6 +7,7 @@ import { freeBuilders, speedUpGems } from './gems.js';
 import { V2_HIDDEN_BUILDINGS } from './weapons.js';
 import { isBaseItemType, isTrap, limitAt, type BaseItemType } from './grid.js';
 import { droneSeconds, oreYield, wideStores, type TreeLevels } from './tech.js';
+import { levelMult } from '../siege2d/roles.js';
 
 /**
  * LAZY BASE SETTLEMENT (v2 plan §3.6, PE-09). No cron ticks a base: `settleBaseAt` works out
@@ -51,32 +52,39 @@ const COLLECTS: Partial<Record<BaseItemType, StoredResource>> = {
   ALLOY_REFINERY: 'ALLOY', CRYSTAL_EXTRACTOR: 'CRYSTAL', DEUTERIUM_DRILL: 'DEUTERIUM',
 };
 
-/** Soften defence buildings against CoC's raw numbers without editing cocData.generated.ts (G1 §4). */
-export const GUN_TUNE = { hp: 0.85, dps: 0.75 } as const;
 const GUN_TYPES = ['BASTION', 'HARPOON', 'MORTAR', 'THORN', 'ARC_PYLON'] as const;
+/**
+ * A gun's first-level damage per second (Faz 5 G4, owner 2026-12-16: "yer toplarının saldırı gücünü de düşürebiliriz").
+ * A gun grows as a ship grows (levelMult, +8 % of its first level a level), so a base's guns keep pace with the fleet its
+ * KM fields instead of CoC's 30 % a KM. The types keep CoC's strength to one another at KM 8 (Mortar splashes, Thorn
+ * sees stealth). Tuned by the realistic-fleet tournament (step 5.5).
+ */
+export const GUN_BASE: Readonly<Record<(typeof GUN_TYPES)[number], number>> = {
+  BASTION: 45, HARPOON: 44.3, MORTAR: 9.5, THORN: 27.6, ARC_PYLON: 64.8,
+};
 /** Defences and traps paid in crystal instead of alloy to balance the two sinks (G6). */
 const CRYSTAL_PAID: ReadonlySet<BaseItemType> = new Set<BaseItemType>([
   ...GUN_TYPES, 'PLASMA_MINE', 'PULSE_SPRING', 'EMP_TRAP',
 ]);
 /**
- * A wall piece's hp by level (owner 2026-12-16: "sur cok guclu, canı fazla"). CoC's walls grow ×1.5 a level while ships
- * gain little, and Astera bases hold a third more pieces (L9): at KM 8 ships spent over half the siege at walls. Here three
- * average ships of the level's Command Center break a piece in about ten seconds (SB-19), and each level still adds.
+ * A wall piece's first-level hp (owner 2026-12-16: "sur cok guclu, canı fazla"; Faz 5 G4). A piece is broken by the few
+ * ships at it, whose blows grow +8 % a level, so a piece grows as a ship grows (levelMult), not with the whole fleet:
+ * CoC-like rows gave wall hp per unit of fleet ×7.7 from KM2 to KM8, and at KM8 ships spent half the siege at walls.
  */
-export const WALL_HP: readonly number[] = [100, 200, 400, 500, 600, 1000, 1300, 1600, 1800, 2000, 2400];
-/** Every CoC building but a defence (GUN_TUNE) or a wall stands this share of its hp (owner 2026-12-16: "Üs çok kuvvetli");
+export const WALL_BASE = 450;
+/** Every CoC building but a wall stands this share of its hp (owner 2026-12-16: "Üs çok kuvvetli");
  *  Astera's own buildings keep the hp they were given. */
 export const BUILDING_HP_TUNE = 0.85;
 /** Walls may be paid in either alloy or crystal at every level (G6). */
-const WALL_EITHER: readonly CocLevel[] = COC_BUILDINGS.ENERGY_WALL.levels.map((l, i): CocLevel => ({
-  ...l, resource: 'ALLOY', altResource: 'CRYSTAL', hp: WALL_HP[i]!,
+const WALL_EITHER: readonly CocLevel[] = COC_BUILDINGS.ENERGY_WALL.levels.map((l): CocLevel => ({
+  ...l, resource: 'ALLOY', altResource: 'CRYSTAL', hp: Math.round(WALL_BASE * levelMult(l.level)),
 }));
 const TUNED_GUN_LEVELS: Partial<Record<BaseItemType, readonly CocLevel[]>> = Object.fromEntries(
   GUN_TYPES.map((type) => [type, COC_BUILDINGS[type].levels.map((l): CocLevel => ({
     ...l,
     ...(CRYSTAL_PAID.has(type) ? { resource: 'CRYSTAL' as const } : {}),
-    ...(l.hp === undefined ? {} : { hp: Math.round(l.hp * GUN_TUNE.hp) }),
-    ...(l.dps === undefined ? {} : { dps: Math.round(l.dps * GUN_TUNE.dps * 10) / 10 }),
+    ...(l.hp === undefined ? {} : { hp: Math.round(l.hp * BUILDING_HP_TUNE) }),
+    ...(l.dps === undefined ? {} : { dps: Math.round(GUN_BASE[type] * levelMult(l.level) * 10) / 10 }),
   }))]),
 );
 const TRAP_LEVELS: Partial<Record<BaseItemType, readonly CocLevel[]>> = Object.fromEntries(
@@ -112,6 +120,16 @@ export function levelsOf(type: BaseItemType): readonly CocLevel[] {
   return tuned;
 }
 const at = (b: BaseBuilding, level = b.level): CocLevel | undefined => levelsOf(b.type)[level - 1];
+
+/**
+ * The fleet a ready base at `km` fields, in room × ship level (Faz 5 G4): every Fleet Hangar it may hold at its top
+ * level, times levelMult of the ship level its Research Lab reaches (a lab level opens the next ship level).
+ */
+export function fleetStrength(km: number): number {
+  const reached = (type: BaseItemType): CocLevel[] => levelsOf(type).filter((l) => l.km <= km);
+  const room = limitAt('FLEET_HANGAR', km) * (reached('FLEET_HANGAR').at(-1)?.housing ?? 0);
+  return room * levelMult(1 + reached('RESEARCH_LAB').length);
+}
 
 /** A collector's stock in whole resource units. */
 /** What a collector makes (undefined for every other building). */
