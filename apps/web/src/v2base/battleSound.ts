@@ -12,10 +12,14 @@ import type { SiegeMoment } from './siegeView.js';
 export interface BattleSound { cue: BattleCue; gain: number; pan: number; rate: number }
 
 /** Loudest first: when a frame is crowded the big sounds stay and the small ones go. */
-const PRIORITY: readonly BattleCue[] = ['boomBig', 'boomShip', 'zap', 'blast', 'crunch', 'gunHeavy', 'beam', 'gunLight', 'hitMetal', 'mend'];
+const PRIORITY: readonly BattleCue[] = ['capBreaker', 'capPlasma', 'capRage', 'capBlight', 'capSmoke', 'capMend', 'boomBig', 'boomShip', 'zap', 'blast', 'crunch', 'gunHeavy', 'beam', 'gunLight', 'hitMetal', 'mend'];
 /** At most this many voices from one frame. */
 const MOST = 4;
 
+const CAPSULE_CUE: Readonly<Record<string, { cue: BattleCue; gain: number; rate: number }>> = {
+  RAGE: { cue: 'capRage', gain: 1, rate: 1 }, MEND: { cue: 'capMend', gain: 1, rate: 1 }, FIELD_MEND: { cue: 'capMend', gain: 0.7, rate: 1.12 },
+  BLIGHT: { cue: 'capBlight', gain: 1, rate: 1 }, BREAKER: { cue: 'capBreaker', gain: 1, rate: 1 }, SMOKE: { cue: 'capSmoke', gain: 1, rate: 1 },
+};
 const LIGHT = new Set(['SWARM', 'HUNTER', 'ASSASSIN', 'GUARDIAN', 'SHREDDER']);
 const HEAVY = new Set(['SNIPER', 'LANCER', 'SHIELD', 'BULWARK']);
 
@@ -45,6 +49,9 @@ function soundOf(m: SiegeMoment): { cue: BattleCue; gain: number; rate: number }
     case 'SHRAPNEL': return { cue: 'blast', gain: 0.9, rate: 1.15 };
     case 'FALL': return m.by === 'COMMAND_CENTER' ? { cue: 'boomBig', gain: 1, rate: 0.85 } : { cue: 'boomBig', gain: 0.8, rate: 1 };
     case 'HEAL': return { cue: 'mend', gain: 0.55, rate: 1 };
+    // A capsule the player threw is heard over the guns (Faz 5 step 5.8b); Plasma's sound is its bolts.
+    case 'DROP': return m.by === 'PLASMA' ? null : CAPSULE_CUE[m.by ?? ''] ?? null;
+    case 'BOLT': return { cue: 'capPlasma', gain: 1, rate: 1 };
     case 'HURT': case 'LAND': case 'OUT': return null;
   }
 }

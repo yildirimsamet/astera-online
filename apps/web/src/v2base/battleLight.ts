@@ -31,6 +31,10 @@ export const LIGHT_SLOTS = 8;
 const FIRE = [1, 0.52, 0.18] as const;
 const SHIELD = [0.3, 0.62, 1] as const;
 const BARRIER = [0.42, 0.7, 1] as const;
+/** Each capsule's light, linear (CAPSULE_ART colours); Smoke none: it is matter, not a blast. */
+const CAPSULE_LIGHT: Readonly<Record<string, Flash['color']>> = {
+  RAGE: [1, 0.25, 0.55], MEND: [0.3, 1, 0.5], FIELD_MEND: [0.3, 1, 0.5], PLASMA: [0.4, 0.85, 1], BLIGHT: [0.6, 0.9, 0.15], BREAKER: [1, 0.62, 0.15],
+};
 /** Seconds a flash takes to flare. */
 const FLARE_S = 0.03;
 
@@ -53,6 +57,9 @@ export function flashesOf(m: SiegeMoment, place: (idx: number) => Place | undefi
     case 'SHATTER': return at(m.x0, m.y0, src?.h ?? SHIP_H, 2 + bulk * 2.5, SHIELD, 1.1, 0.3);
     case 'BREAK': return at(m.x0, m.y0, 1, 3.5, BARRIER, 0.9, 0.28);
     case 'BLOW': return m.by === 'BOMBER' ? at(m.x1, m.y1, 0.8, 3.5, FIRE, 1, 0.3, m.flight ?? 0) : [];
+    // A capsule lights the deck where it lands (Faz 5 step 5.8b), in its own colour; a Plasma bolt as it strikes.
+    case 'DROP': { const c = CAPSULE_LIGHT[m.by ?? '']; return c ? at(m.x1, m.y1, 0.6, 4, c, 1, 0.32, m.flight ?? 0) : []; }
+    case 'BOLT': return at(m.x1, m.y1, 1.5, 4.5, CAPSULE_LIGHT.PLASMA!, 1.4, 0.26);
     case 'SHOT': return m.by === 'MORTAR' ? at(m.x1, m.y1, 0.8, 3.5, FIRE, 1, 0.3, m.flight ?? 0) : [];
     default: return [];
   }

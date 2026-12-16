@@ -22,7 +22,7 @@ import { SiegeFx, type FxHandle } from './SiegeFx.js';
 import { CapsuleZones } from './CapsuleZones.js';
 import { LANDING_S, TETHER_S, motesOf, ruinMotes, statusMotes, shakeOf, tetherMotes, SHIP_H, type MendLink, type Place } from './siegeFx.js';
 import { BAR_HOLD_S, SHIP_BAR, barShown, bobOf, easeHeight, flightHeight, shipLook } from './shipLook.js';
-import { battleSprites, chosenRings, fieldMarks, fieldMoments, fieldYaw, frameStage, lineUpYaw, targetMarks, tauntRings } from './battleView.js';
+import { CapsuleWatcher, battleSprites, battleZones, chosenRings, fieldMarks, fieldMoments, fieldYaw, frameStage, lineUpYaw, targetMarks, tauntRings } from './battleView.js';
 import { BattleMarks, type BattleMarksHandle } from './BattleMarks.js';
 import { FieldFrames } from './FieldFrames.js';
 import { TauntRings, type TauntRingsHandle } from './TauntRings.js';
@@ -109,6 +109,7 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame, clan = null, skin
   const fire = useLoader(THREE.TextureLoader, FIRE);
   const fires = useRef(new Map<string, Plume>());
   const watcher = useMemo(() => new SiegeWatcher(), []);
+  const capsules = useMemo(() => new CapsuleWatcher(), []);
 
   useLayoutEffect(() => () => {
     for (const b of bars.current.values()) { b.back.material.dispose(); b.fill.material.dispose(); }
@@ -174,9 +175,11 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame, clan = null, skin
     const steps = battle ? advanceLive(live, Math.min(delta, 0.25) * 1000 * speed) : 0;
     // The fleets meet on the field first (its moments), then the siege's (meydan plan 2026-12-06).
     const onField = battle !== null && battle.phase !== 'SIEGE';
-    const fieldNews = battle ? fieldMoments(battle, takeFieldEvents(live)) : [];
-    const moments = siege && steps > 0 ? [...fieldNews, ...watcher.observe(siege)] : fieldNews;
     const units = battleSprites(live);
+    const fieldNews = battle ? fieldMoments(battle, takeFieldEvents(live)) : [];
+    // A capsule's throw and a Plasma bolt (Faz 5 step 5.8b), on the field and in the siege alike.
+    const thrown = battle && steps > 0 ? capsules.observe(battleZones(live), units) : [];
+    const moments = siege && steps > 0 ? [...fieldNews, ...thrown, ...watcher.observe(siege)] : [...fieldNews, ...thrown];
     // Ships are drawn where the engine puts them: one step behind, blended, so they glide between the 30 Hz steps.
     drawnPos.clear();
     for (const u of units) drawnPos.set(u.idx, battle ? drawnAt(live, u) : { x: u.x, y: u.y });

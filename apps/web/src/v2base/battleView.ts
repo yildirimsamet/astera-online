@@ -1,9 +1,10 @@
-import { GRID } from '@astera/rules/base2d';
+import { CAPSULES, GRID, type CapsuleType } from '@astera/rules/base2d';
 import {
   BASE_SIDES, FIELD_GAP, FIELD_ROLE, MEYDAN, TAUNT_RADIUS, bodiesOf, createField, fieldToWorld, isFocusCommand, isOrderCommand,
   type BaseSide, type BattleState, type FieldEvent, type FieldShip, type SiegeState, type SiegeZone,
 } from '@astera/rules/siege2d';
 import { ISO, fitZoom, tacticalPose, type Pose } from './cameraView.js';
+import { DROP_S } from './siegeFx.js';
 import { flightHeight } from './shipLook.js';
 import { FIELD, lineUpZoom } from './terrain.js';
 import { canFocus, roomOf, shipsAt, type LiveRaid } from './liveRaid.js';
@@ -294,14 +295,83 @@ export function siegeRings(s: SiegeState): TauntRing[] {
 }
 
 /** The capsules lying now: those thrown on the field (turned onto the base's tiles), then the siege's own. */
+/** Field zones are numbered from here (`battleZones`): their ticks are the field's, not the siege's. */
+export const FIELD_ZONE_ID = 10_000;
+
 export function battleZones(live: LiveRaid): SiegeZone[] {
   const b = live.battle;
   if (!b) return [];
   const field = b.phase === 'SIEGE' ? [] : b.field.zones.map((z, i): SiegeZone => ({
-    id: 10_000 + i, capsule: z.capsule, ...fieldToWorld(b.side, z.x, z.y), radius: z.radius,
+    id: FIELD_ZONE_ID + i, capsule: z.capsule, ...fieldToWorld(b.side, z.x, z.y), radius: z.radius,
     startTick: z.from, endTick: z.until, nextBoltTick: z.nextBolt, boltsLeft: z.boltsLeft,
   }));
   return [...field, ...b.siege.zones];
+}
+
+/**
+ * The capsules' beats (Faz 5 step 5.8b): a capsule just thrown flies from the nearest of my ships (DROP; with none left it
+ * falls from the sky), and each Plasma strike is its own BOLT. A zone is known by what and where it is and when it was
+ * thrown, never by its place in the list: the field's zones are renumbered as old ones go.
+ */
+export class CapsuleWatcher {
+  private seen = new Map<string, number>();
+
+  observe(zones: readonly SiegeZone[], ships: readonly UnitSprite[]): SiegeMoment[] {
+    const out: SiegeMoment[] = [];
+    const now = new Map<string, number>();
+    for (const z of zones) {
+      const key = `${z.capsule}:${String(z.startTick)}:${String(z.x)}:${String(z.y)}`;
+      const bolts = this.seen.get(key);
+      now.set(key, z.boltsLeft);
+      const at = { x1: z.x, y1: z.y };
+      if (bolts === undefined) {
+        const from = nearest(ships.filter((u) => u.team === 'ATTACK'), z);
+        out.push({ kind: 'DROP', by: z.capsule, ...(from ? { from: from.idx, x0: from.x, y0: from.y } : { x0: z.x, y0: z.y }), ...at, flight: DROP_S });
+      }
+      const struck = z.capsule === 'PLASMA' ? (bolts ?? PLASMA_BOLTS) - z.boltsLeft : 0;
+      for (let i = 0; i < struck; i++) out.push({ kind: 'BOLT', by: z.capsule, x0: z.x, y0: z.y, ...at });
+    }
+    this.seen = now;
+    return out;
+  }
+}
+
+const PLASMA_BOLTS = CAPSULES.PLASMA.bolts ?? 3;
+
+function nearest<T extends { x: number; y: number }>(all: readonly T[], at: { x: number; y: number }): T | undefined {
+  let best: T | undefined;
+  for (const u of all) if (!best || Math.hypot(u.x - at.x, u.y - at.y) < Math.hypot(best.x - at.x, best.y - at.y)) best = u;
+  return best;
+}
+
+/** How much of a zone's time is left, 0–1: its ring counts it down (decision support: when to throw the next). */
+export function zoneLeft(z: Pick<SiegeZone, 'startTick' | 'endTick'>, tick: number): number {
+  if (z.endTick <= z.startTick) return 0;
+  return Math.min(1, Math.max(0, (z.endTick - tick) / (z.endTick - z.startTick)));
+}
+
+/** A gun's footprint, as the rules test a Blight cloud against it (`defenses.ts` `blighted`). */
+export interface GunSpot { x: number; y: number; w: number; h: number; cx: number; cy: number }
+export interface ZoneBite { capsule: CapsuleType; idx?: number; x: number; y: number }
+
+/**
+ * What each zone touches now, as the rules do: Rage and the mends my ships inside, Blight the enemy's ships inside and
+ * the guns it reaches any part of (owner 2026-12-16: "Kuşatmada toplara etki etsin"). Smoke, Plasma and Breaker bite
+ * through their own beats, not each hull.
+ */
+export function zoneBites(zones: readonly SiegeZone[], ships: readonly UnitSprite[], guns: readonly GunSpot[]): ZoneBite[] {
+  const out: ZoneBite[] = [];
+  for (const z of zones) {
+    const team = z.capsule === 'BLIGHT' ? 'DEFENSE' : z.capsule === 'RAGE' || z.capsule === 'MEND' || z.capsule === 'FIELD_MEND' ? 'ATTACK' : null;
+    if (!team) continue;
+    for (const u of ships) if (u.team === team && Math.hypot(u.x - z.x, u.y - z.y) <= z.radius) out.push({ capsule: z.capsule, idx: u.idx, x: u.x, y: u.y });
+    if (z.capsule !== 'BLIGHT') continue;
+    for (const g of guns) {
+      const dx = Math.max(g.x - z.x, 0, z.x - (g.x + g.w)), dy = Math.max(g.y - z.y, 0, z.y - (g.y + g.h));
+      if (dx * dx + dy * dy <= z.radius * z.radius) out.push({ capsule: z.capsule, x: g.cx, y: g.cy });
+    }
+  }
+  return out;
 }
 
 /** A field drawn on the ground: the chosen one, my deploy strip on it, the neutral strip between the sides, or another side's field to tap. */

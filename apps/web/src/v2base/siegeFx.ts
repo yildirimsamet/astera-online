@@ -1,5 +1,7 @@
 import type { ShipType } from '@astera/rules/base2d';
 import { SHELL_RADIUS } from '@astera/rules/siege2d';
+import type { CapsuleType } from '@astera/rules/base2d';
+import { CAPSULE_ART } from './art.js';
 import type { FxArt } from './siegeFxArt.generated.js';
 import { SCALE } from './rocket.js';
 import { alongHull } from './shipLook.js';
@@ -516,6 +518,110 @@ function breathOf(a: At, b: At, flight: number | undefined, width: number | unde
 }
 
 /** What a moment draws. `place` is where a ship is drawn, when it is on the field. */
+/** How long a thrown capsule flies before it lands (Faz 5 step 5.8b); its sound swells to this moment. */
+export const DROP_S = 0.25;
+
+const isCapsule = (by: string | undefined): by is CapsuleType => by !== undefined && Object.hasOwn(CAPSULE_ART, by);
+
+/**
+ * THE CAPSULES' BEATS (Faz 5 step 5.8b; owner 2026-12-16: "Şuanda basit kalmışlar. Oyuncuya geçen his sıfır"). VFX briefs,
+ * each picked against 2–3 stand-ins in the sheet (fx-lab looks at 350 px):
+ * - THROW. What happens: a sealed canister is fired from the nearest of my ships and arcs onto the spot, burning; with no
+ *   ship left it falls from orbit. Asset: `COMET` (`projectile` head with its tail; over `BOLT` and `STREAK`, which read as
+ *   gunfire). Why: the player sees their own act travel and land — the zone opens where something arrived, not by magic.
+ * - RAGE. What happens: the canister splits and its overdrive charge vents: a hard shock runs along the deck and jagged
+ *   red-violet tongues tear upward. Asset: `WAVE` (`whiteshockwave01`) on the ground, `SPIKES` (`t-impact`), `TONGUE`
+ *   rising, `STREAK` ejecta (over `STAR` and `RING`, soft). Why: violent, upward and hot reads as "faster, harder" at once.
+ * - MEND / FIELD MEND. What happens: the canister opens and a nanite cloud bursts across the deck; repair crosses lift off.
+ *   Asset: `WAVE` green on the ground, `PLUS` crosses rising, `SPARK` (over `PETALS`, cute, and `GLINT`, a twinkle). Why: the
+ *   cross is the one sign every player reads as repair. The free one is smaller and quicker.
+ * - BLIGHT. What happens: the canister bursts and spills a heavy corrosive vapour that rolls low across the deck, staining
+ *   it. Asset: `SMOKE` clumps (`dust`, glow 0) in acid green, `BURST`, `SCORCH` (over `TWIST` and `VORTEX`, which read as
+ *   pull). Why: low, heavy, sickly matter says "poison over their hulls", never a buff.
+ * - BREAKER. What happens: a shaped charge slams into the deck: the floor cracks open, chunks fly, a shock wave runs out.
+ *   Asset: `CRACK` (`groundcrack01`), `WAVE`, `SPIKES`, `STREAK` chunks, `dust` (over `SCORCH` alone and `BOOM`, which reads
+ *   as a ship's death). Why: a broken floor says "structure breaks here" — walls and gates.
+ * - SMOKE. What happens: the canister pops and blows out thick grey smoke that rolls out to fill the zone. Asset: `BURST`
+ *   pop, `SMOKE` clumps and rising banks, glow 0, covering (over `DUST`, too thin, and `SCORCH`). Why: it hides what is
+ *   behind it, as the rule does (no sight across its edge).
+ * - PLASMA. What happens: the fleet paints the spot and an orbital battery fires three bolts straight down onto it. Asset:
+ *   `DASHES` mark (`polygon-scifi-space` circle-dashes), `PLASMA` beam from the sky, `ELECTRIC`, `SPIKES`, `SCORCH`, `STREAK`
+ *   (over `BOLT`, too short, and `RAIL`, sideways). Why: one bolt per strike, counted on sight, each with its own sound.
+ */
+function dropOf(m: SiegeMoment, from: At, end: At, capsule: CapsuleType): Mote[] {
+  const color = CAPSULE_ART[capsule].color;
+  const d = m.flight ?? DROP_S;
+  const [x, y] = end;
+  const turn = turnOf(x, y);
+  if (capsule === 'PLASMA') {
+    return [
+      mote('DASHES', [x, y, 0.08], { ground: true, color, glow: 0.4, life: 1.1, size: [2.6, 3], spin: 1.4, play: false, fade: [0.05, 0.2] }),
+      mote('LOCK', [x, y, 0.1], { ground: true, color, glow: 0.5, life: 1.1, size: [1.4, 1.1], play: false, fade: [0, 0.25] }),
+      mote('STREAK', [x, y, 0.15], { to: [x, y, 12], color, life: 0.18, size: [0.12, 0.12], wide: 30, reach: 'ALONG', play: false, fade: [0, 0.4] }),
+    ];
+  }
+  const sky = from[0] === x && from[1] === y;
+  const throwFrom: At = sky ? [x, y, 9] : from;
+  const canister = mote('COMET', throwFrom, { to: [x, y, 0.3], color, lob: sky ? 0 : 2.2, life: d, size: [0.55, 0.55], wide: 2.4, reach: 'ALONG', play: false, fade: [0, 0] });
+  const ground = (art: FxArt, size: readonly [number, number], life: number, glow = 0.6): Mote =>
+    mote(art, [x, y, 0.07], { ground: true, color, glow, delay: d, life, size, turn, fade: [0, 0.5] });
+  const rise = (art: FxArt, k: number, of: number, reach: number, h: number, size: number, life: number): Mote => {
+    const way = turn + (k / of) * Math.PI * 2;
+    const at: At = [x + Math.cos(way) * reach, y + Math.sin(way) * reach, 0.2];
+    return mote(art, at, { to: [at[0], at[1], h], color, delay: d + k * 0.03, life, size: [size, size], fade: [0.1, 0.45] });
+  };
+  switch (capsule) {
+    case 'RAGE': return [canister,
+      ground('WAVE', [0.6, 6], 0.38),
+      mote('SPIKES', [x, y, 0.6], { color, delay: d, life: 0.24, size: [1.4, 2.6], turn, fade: [0, 0.4] }),
+      ...Array.from({ length: 4 }, (_, k) => rise('TONGUE', k, 4, 1.2, 2.4, 1.1, 0.5)),
+      ...shards([x, y, 0.4], color, 8, 2.6, d, turn),
+    ];
+    case 'MEND': case 'FIELD_MEND': {
+      const r = capsule === 'MEND' ? 1 : 0.8;
+      return [canister,
+        ground('WAVE', [0.6, 6 * r], 0.42),
+        spark([x, y, 0.5], '#d8ffe8', 1.4 * r, d, turn),
+        ...Array.from({ length: 5 }, (_, k) => rise('PLUS', k, 5, 1.4 * r, 2.2, 0.55 * r, 0.9)),
+      ];
+    }
+    case 'BLIGHT': return [canister,
+      mote('BURST', [x, y, 0.5], { color, delay: d, life: 0.26, size: [0.8, 1.8], turn, fade: [0, 0.4] }),
+      ground('SCORCH', [6, 6], 2.2, 0.15),
+      ...dust([x, y, 0], 6, d, '#7d9a1c', 0.95),
+    ];
+    case 'BREAKER': return [canister,
+      ground('CRACK', [7, 7], 3, 0.5),
+      ground('WAVE', [0.6, 7], 0.34),
+      mote('SPIKES', [x, y, 0.5], { color: '#fff0d0', delay: d, life: 0.2, size: [1.6, 2.8], turn, fade: [0, 0.4] }),
+      ...shards([x, y, 0.5], color, 12, 3.2, d, turn),
+      ...dust([x, y, 0], 4.5, d + 0.03, '#9a8c78', 0.7),
+    ];
+    case 'SMOKE': return [canister,
+      mote('BURST', [x, y, 0.4], { color: '#e8eef4', delay: d, life: 0.2, size: [0.6, 1.4], turn, fade: [0, 0.4] }),
+      ...dust([x, y, 0], 7, d, '#8a929c', 1.3),
+      ...Array.from({ length: 4 }, (_, k) => mote('SMOKE', [x + Math.cos(turn + k * 1.57) * 1.2, y + Math.sin(turn + k * 1.57) * 1.2, 0.3], {
+        to: [x + Math.cos(turn + k * 1.57) * 2.2, y + Math.sin(turn + k * 1.57) * 2.2, 1.4], color: '#7c848e', glow: 0, heat: true, turn: turn + k,
+        delay: d + 0.05 + k * 0.04, life: 1.6, size: [1.6, 3], fade: [0.1, 0.55],
+      })),
+    ];
+  }
+}
+
+/** One of a Plasma capsule's strikes: a bolt straight down from orbit, the deck scorched and spraying where it lands. */
+function boltOf(x: number, y: number): Mote[] {
+  const color = CAPSULE_ART.PLASMA.color;
+  const turn = turnOf(x, y);
+  return [
+    mote('PLASMA', [x, y, 12], { to: [x, y, 0.15], color, life: 0.22, size: [1.1, 1.1], reach: 'BEAM', play: false, fade: [0, 0.5] }),
+    mote('ELECTRIC', [x, y, 6], { to: [x, y, 0.2], color: '#d8f4ff', life: 0.2, size: [1.4, 1.4], reach: 'BEAM', fade: [0, 0.4] }),
+    mote('SPIKES', [x, y, 0.5], { color: '#e8f8ff', life: 0.2, size: [1.4, 2.4], turn, fade: [0, 0.4] }),
+    mote('WAVE', [x, y, 0.08], { ground: true, color, glow: 0.6, life: 0.3, size: [0.5, 3.4], turn, fade: [0, 0.5] }),
+    mote('SCORCH', [x, y, 0.06], { ground: true, color: '#3a3a44', glow: 0, life: 2.4, size: [1.8, 1.8], turn, play: false, fade: [0, 0.6] }),
+    ...shards([x, y, 0.4], color, 6, 2, 0, turn),
+  ];
+}
+
 /**
  * Where a lobbed shell will land (savaş kalbi §10.5 lane 1; DS: a telegraph you can step out of; VFX brief). What
  * happens: the gunners' fire-control paints the mark on the ground, a dashed ring that closes to the blast's reach
@@ -554,6 +660,8 @@ export function motesOf(m: SiegeMoment, place: (idx: number) => Place | undefine
     case 'DEFLECT': return deflectOf([x1, y1, h1], [x0, y0], '#ffe7c0', turn);
     case 'SHRED': return shredOf([x1, y1, h1], dst?.width ?? 1, turn);
     case 'SHRAPNEL': return shrapnelOf([x0, y0, h0], m.reach ?? 1, turn);
+    case 'DROP': return isCapsule(m.by) ? dropOf(m, src ? [src.x, src.y, src.h] : [m.x0, m.y0, SHIP_H], [m.x1, m.y1, 0], m.by) : [];
+    case 'BOLT': return boltOf(m.x1, m.y1);
     case 'RAISE': return [barrierArc([x0, y0, h0], [x1, y1], bulk, m.foe === true ? HOSTILE : COLD.SHIELD, { life: 0.6, fade: [0.45, 0.4] })];
     case 'AIM': return ship ? aimOf(ship, nose ?? [x0, y0, h0], [x1, y1, h1], m.aim ?? 0, m.foe === true ? HOSTILE : COLD[ship]) : [];
     case 'HEAL': return [
@@ -623,6 +731,8 @@ export function motesOf(m: SiegeMoment, place: (idx: number) => Place | undefine
 export function shakeOf(m: SiegeMoment): number {
   if (m.kind === 'FALL') return m.by === 'COMMAND_CENTER' ? 1 : 0.35;
   if (m.kind === 'SHATTER') return 0.3;
+  if (m.kind === 'DROP') return m.by === 'BREAKER' ? 0.4 : 0;
+  if (m.kind === 'BOLT') return 0.25;
   if (m.kind === 'SHOT' && m.through !== undefined) return 0.25;
   return m.kind === 'TRAP' && m.by !== 'PULSE_SPRING' ? 0.3 : 0;
 }

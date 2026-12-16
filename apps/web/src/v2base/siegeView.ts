@@ -37,10 +37,11 @@ export function fieldItems(layout: readonly LayoutItem[], siege: SiegeState | nu
  * SHOT: a defense (or a defending ship) fires; BLOW: an attacking ship strikes; HEAL: a Repair ship mends; HIT: a
  * building (`id`) or a wall piece (`wall`, where it stands) loses health; TRAP: a trap goes off; FALL: a building falls; BREAK: a wall piece goes; LAND: a ship
  * is dropped; OUT: a garrison ship comes out; HURT, LOSS: a ship is hit, or lost. `by` is the type that acts, `from`
- * and `to` the ships it is between (their drawn places are the crowd's).
+ * and `to` the ships it is between (their drawn places are the crowd's). DROP: a capsule (`by`) is thrown from ship `from`
+ * and lands at (x1, y1) after `flight` s; BOLT: one of a Plasma capsule's strikes (`CapsuleWatcher`).
  */
 export interface SiegeMoment {
-  kind: 'SHOT' | 'BLOW' | 'HEAL' | 'HIT' | 'TRAP' | 'FALL' | 'BREAK' | 'LAND' | 'OUT' | 'HURT' | 'LOSS' | 'AIM' | 'GUARD' | 'SHATTER' | 'RAISE' | 'DEFLECT' | 'SHRED' | 'SHRAPNEL';
+  kind: 'SHOT' | 'BLOW' | 'HEAL' | 'HIT' | 'TRAP' | 'FALL' | 'BREAK' | 'LAND' | 'OUT' | 'HURT' | 'LOSS' | 'AIM' | 'GUARD' | 'SHATTER' | 'RAISE' | 'DEFLECT' | 'SHRED' | 'SHRAPNEL' | 'DROP' | 'BOLT';
   id?: string; by?: string; from?: number; to?: number;
   /** A building's side in tiles. */
   size?: number;

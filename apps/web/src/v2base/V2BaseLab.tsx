@@ -101,7 +101,9 @@ function km5Home(): { garrisons: ReturnType<typeof sampleKm5Garrisons>; formatio
 function km5Raid(): LiveRaid {
   const fleet = SHIP_TYPES.flatMap((ship) => sampleShips(ship, 1, ship === 'SWARM' ? 12 : 4));
   const { garrisons, formation } = km5Home();
-  return scoutSession({ raidId: 'lab', layout: sampleKm5Base(), fleet, defence: { fleet: garrisons.flatMap((g) => g.ships), formation } });
+  // One of every capsule, so their beats can be seen (Faz 5 step 5.8b).
+  const capsules = { RAGE: 1, MEND: 1, PLASMA: 1, BLIGHT: 1, BREAKER: 1, SMOKE: 1, FIELD_MEND: 1 };
+  return scoutSession({ raidId: 'lab', layout: sampleKm5Base(), fleet, capsules, defence: { fleet: garrisons.flatMap((g) => g.ships), formation } });
 }
 
 /** The KM 3 playtest (Faz 4): six Early ships and four parts a side on the sample base, its home fleet in the standard line. */
