@@ -72,6 +72,8 @@ describe('v2 battle capsules: make, cancel, raid launch, drop, replay, homecomin
   it('makes and cancels capsules via /api/v2/capsules routes', async () => {
     // Locked capsule (BLIGHT needs lab 3, base has lab 2)
     expect((await atk.call('POST', '/api/v2/capsules/make', { capsule: 'BLIGHT' })).json()).toMatchObject({ error: 'LOCKED', params: { level: 3 } });
+    // The free FIELD_MEND is never made (Faz 5)
+    expect((await atk.call('POST', '/api/v2/capsules/make', { capsule: 'FIELD_MEND' })).statusCode).toBe(400);
 
     const before = await t.view(atk);
     const m1 = await atk.call('POST', '/api/v2/capsules/make', { capsule: 'RAGE' });
@@ -121,7 +123,7 @@ describe('v2 battle capsules: make, cancel, raid launch, drop, replay, homecomin
     await t.tick();
     const raids = z.array(z.object({ id: z.string(), capsules: z.record(z.number()).optional() }).passthrough()).parse((await atk.call('GET', '/api/v2/raids')).json());
     const raidId = raids[0]!.id;
-    expect(raids[0]!.capsules).toEqual({ RAGE: 2 });
+    expect(raids[0]!.capsules).toEqual({ RAGE: 2, FIELD_MEND: 1 });   // every raid carries the free one (Faz 5)
 
     await atk.call('POST', `/api/v2/raids/${raidId}/scout`);
     // A capsule before the battle is committed is refused
@@ -149,7 +151,7 @@ describe('v2 battle capsules: make, cancel, raid launch, drop, replay, homecomin
     // Defender sees capsule drop in replay and capsulesUsed in battle log
     const replay = (await def.call('GET', `/api/v2/raids/${raidId}/replay`)).json<{ commands: unknown[]; capsules?: Record<string, number>; result?: { capsulesUsed?: Record<string, number> } }>();
     expect(replay.commands).toContainEqual(capDrop);
-    expect(replay.capsules).toEqual({ RAGE: 2 });
+    expect(replay.capsules).toEqual({ RAGE: 2, FIELD_MEND: 1 });
     expect(replay.result?.capsulesUsed).toEqual({ RAGE: 1 });
     const defLog = (await def.call('GET', '/api/v2/raids/log')).json<{ result?: { capsulesUsed?: Record<string, number> } }[]>();
     expect(defLog[0]?.result?.capsulesUsed).toEqual({ RAGE: 1 });
@@ -200,5 +202,8 @@ describe('v2 battle capsules: make, cancel, raid launch, drop, replay, homecomin
     expect((await atk.call('POST', `/api/v2/raids/${raidId2}/commit`, { plan: await t.plan(raidId2) })).statusCode).toBe(200);
     const refused = await atk.call('POST', `/api/v2/raids/${raidId2}/checkpoint`, { commands: [{ tick: 10, capsule: 'RAGE', x: 10, y: 10 }] });
     expect(refused.json()).toMatchObject({ error: 'BAD_COMMANDS', params: { code: 'NO_CAPSULE_LEFT' } });
+    // …but the free FIELD_MEND rides along with every raid (Faz 5)
+    const free = await atk.call('POST', `/api/v2/raids/${raidId2}/checkpoint`, { commands: [{ tick: 10, capsule: 'FIELD_MEND', x: 5, y: 20 }] });
+    expect(free.statusCode, free.body).toBe(200);
   });
 });

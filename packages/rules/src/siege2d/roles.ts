@@ -116,3 +116,19 @@ export function mendFatigue(seconds: number): number {
   const t = Math.min(1, (seconds - CHARGE_SECONDS) / (MEND_FATIGUE_END_S - CHARGE_SECONDS));
   return 1 - t * (1 - MEND_FATIGUE_FLOOR);
 }
+
+/**
+ * SMOKE (Faz 5, owner 2026-12-16: "Duman olabilir"): a defender's sight never crosses a cloud's edge, on the field and in
+ * the siege alike. From inside it sees only inside; from outside it never sees in. Raiders see through their own smoke.
+ */
+export function smokeParts(
+  zones: readonly { capsule: string; x: number; y: number; radius: number }[], ax: number, ay: number, bx: number, by: number,
+): boolean {
+  for (const z of zones) {
+    if (z.capsule !== 'SMOKE') continue;
+    const r = z.radius * z.radius;
+    const a = (ax - z.x) * (ax - z.x) + (ay - z.y) * (ay - z.y), b = (bx - z.x) * (bx - z.x) + (by - z.y) * (by - z.y);
+    if ((a <= r) !== (b <= r)) return true;
+  }
+  return false;
+}

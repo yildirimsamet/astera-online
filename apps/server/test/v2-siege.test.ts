@@ -301,8 +301,11 @@ describe('v2 live raid: scout, commit, finish, resolve', () => {
       ({ ...doc, econ: { ...doc.econ, buildings: doc.econ.buildings.map((b) => (b.type === 'LAUNCH_PAD' ? { ...b, level } : b)) } });
 
     it('a haul over the hold pays the hold, and the defender loses only that', async () => {
-      // The pad lies in ruins by the time the battle ends: its rocket holds nothing (cargoHold(0)).
+      // The pad lies in ruins by the time the battle ends: its rocket holds nothing (cargoHold(0)). The defender's guns are
+      // taken away so the raid surely takes alloy: this is about the hold, not the fight (Faz 5 made the guns stronger).
       await t.setHome(atk, { doc: padAt(0) });
+      const guns = new Set(['BASTION', 'HARPOON', 'MORTAR', 'THORN', 'ARC_PYLON']);
+      await t.setHome(def, { doc: (doc) => ({ ...doc, econ: { ...doc.econ, buildings: doc.econ.buildings.filter((b) => !guns.has(b.type)) } }) });
       const { out, before, after, taken } = await fightAll();
       const hold = cargoHold(0);
       expect(taken.total.ALLOY, 'this raid takes more than the rocket holds').toBeGreaterThan(hold.ALLOY);

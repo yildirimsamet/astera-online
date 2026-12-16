@@ -557,11 +557,13 @@ export const base2 = {
     cancelTitle: "Produktion abbrechen",
     cancelBody: "{{ship}} aus der Produktion nehmen? Die Hälfte der gezahlten {{paid}}, {{refund}}, bekommst du zurück.",
     items: {
-      RAGE: { name: "Wut", effect: "Schiffe +30 % Schaden, +20 % Tempo (8 Sek.)" },
-      MEND: { name: "Reparaturfeld", effect: "Heilt Schiffe 4 %/Sek. (8 Sek.)" },
-      PLASMA: { name: "Plasmaschlag", effect: "3 Blitze: 180 Schaden an Gebäuden & Verteidigern" },
+      RAGE: { name: "Wut", effect: "Schiffe +35 % Schaden, +25 % Tempo (8 Sek.)" },
+      MEND: { name: "Reparaturfeld", effect: "Heilt Schiffe 5 %/Sek. (8 Sek.)" },
+      PLASMA: { name: "Plasmaschlag", effect: "3 Blitze, je 12 % der Max-HP von Gebäuden & Verteidigern" },
       BLIGHT: { name: "Ätzwolke", effect: "Zersetzt & verlangsamt Verteidiger (10 Sek.)" },
-      BREAKER: { name: "Schildbrecher", effect: "30 % Schaden an Mauern, 8 % an Gebäuden" },
+      BREAKER: { name: "Schildbrecher", effect: "40 % Schaden an Mauern, 10 % an Gebäuden" },
+      SMOKE: { name: "Rauch", effect: "Verteidigung feuert nicht über den Wolkenrand (8 Sek.)" },
+      FIELD_MEND: { name: "Feldflicken", effect: "1 gratis pro Angriff: heilt Schiffe 2 %/Sek. (6 Sek.)" },
     },
   },
 };

@@ -1,7 +1,7 @@
 import { buyDock, clearObstacle, econWithTech, moveItem, moveMany, placeNew, type BaseDoc, type Move } from './doc.js';
 import { gateLimit, type BaseItemType, type LayoutError } from './grid.js';
 import { cancelTraining, finishResearchNow, rebuildShips, startRepair, startNodeResearch, startResearch, trainShips } from './army.js';
-import { cancelCapsule, makeCapsule, type CapsuleType } from './capsules.js';
+import { cancelCapsule, makeCapsule, type LabCapsuleType } from './capsules.js';
 import { finishModuleNow, setLoadout, startModule, type ModuleId } from './modules.js';
 import { collect, commandCenterLevel, finishNow, startUpgrade } from './settle.js';
 import type { ShipType } from './ships.js';
@@ -39,7 +39,7 @@ export type BaseCommand =
   | { kind: 'FINISH_RESEARCH' }
   | { kind: 'REPAIR' }
   | { kind: 'REBUILD'; ship: ShipType; count: number }
-  | { kind: 'MAKE_CAPSULE'; capsule: CapsuleType }
+  | { kind: 'MAKE_CAPSULE'; capsule: LabCapsuleType }
   | { kind: 'CANCEL_CAPSULE'; index: number }
   | { kind: 'START_MODULE'; module: ModuleId }
   | { kind: 'FINISH_MODULE' }

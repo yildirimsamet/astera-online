@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ASTERA_BUILDINGS, CAPSULES, CAPSULE_LAB_LEVELS, CAPSULE_TYPES, applyCommand, baseDueAt, capsuleCapacity,
+  ASTERA_BUILDINGS, CAPSULES, CAPSULE_LAB_LEVELS, CAPSULE_TYPES, LAB_CAPSULES, applyCommand, baseDueAt, capsuleCapacity,
   capsuleSlots, deployMask, isAsteraBuilding, isBaseItemType, levelsOf, limitAt, returnCapsules, spanOf,
   settleDoc, starterBase, takeCapsules, templateBase, type BaseBuilding, type BaseDoc,
 } from '../src/base2d/index.js';
@@ -32,36 +32,41 @@ function baseWithLab(labLevel: number, resources = { ALLOY: 1_000_000, CRYSTAL: 
 const bare = (s: SiegeState): void => { for (const u of s.units) Object.assign(u, { armor: 0, barrier: 0, barrierMax: 0 }); };
 
 describe('Capsule Lab and capsule production rules', () => {
-  it('defines CAPSULE_LAB as a 3x3 Astera building with 5 levels (KM 4..8), slots 2/3/3/4/5, placed in templates', () => {
+  it('defines CAPSULE_LAB as a 3x3 Astera building with 5 levels (KM 3..7, owner 2026-12-16), slots 2/3/4/4/5, placed in templates', () => {
     expect(isAsteraBuilding('CAPSULE_LAB')).toBe(true);
     expect(isBaseItemType('CAPSULE_LAB')).toBe(true);
     expect(spanOf('CAPSULE_LAB')).toEqual({ w: 3, h: 3 });
     expect(ASTERA_BUILDINGS.CAPSULE_LAB.footprint).toBe(3);
-    expect(limitAt('CAPSULE_LAB', 3)).toBe(0);
-    expect(limitAt('CAPSULE_LAB', 4)).toBe(1);
+    expect(limitAt('CAPSULE_LAB', 2)).toBe(0);
+    expect(limitAt('CAPSULE_LAB', 3)).toBe(1);
     expect(limitAt('CAPSULE_LAB', 8)).toBe(1);
 
     expect(CAPSULE_LAB_LEVELS).toHaveLength(5);
-    expect(levelsOf('CAPSULE_LAB').map((l) => l.km)).toEqual([4, 5, 6, 7, 8]);
+    expect(levelsOf('CAPSULE_LAB').map((l) => l.km)).toEqual([3, 4, 5, 6, 7]);
     expect(levelsOf('CAPSULE_LAB').map((l) => l.cost)).toEqual([15_000, 60_000, 200_000, 500_000, 1_200_000]);
     expect(levelsOf('CAPSULE_LAB').map((l) => l.seconds)).toEqual([3_600, 21_600, 43_200, 86_400, 172_800]);
     expect(levelsOf('CAPSULE_LAB').map((l) => l.hp)).toEqual([450, 500, 550, 600, 650]);
     expect(levelsOf('CAPSULE_LAB').every((l) => l.resource === 'CRYSTAL')).toBe(true);
-    expect([0, 1, 2, 3, 4, 5].map(capsuleSlots)).toEqual([0, 2, 3, 3, 4, 5]);
-    expect(capsuleCapacity(baseWithLab(3).econ.buildings)).toBe(3);
+    expect([0, 1, 2, 3, 4, 5].map(capsuleSlots)).toEqual([0, 2, 3, 4, 4, 5]);
+    expect(capsuleCapacity(baseWithLab(3).econ.buildings)).toBe(4);
 
-    expect(templateBase(3, 7).filter((i) => i.type === 'CAPSULE_LAB')).toHaveLength(0);
-    expect(templateBase(4, 7).filter((i) => i.type === 'CAPSULE_LAB')).toHaveLength(1);
+    expect(templateBase(2, 7).filter((i) => i.type === 'CAPSULE_LAB')).toHaveLength(0);
+    expect(templateBase(3, 7).filter((i) => i.type === 'CAPSULE_LAB')).toHaveLength(1);
     expect(templateBase(8, 7).filter((i) => i.type === 'CAPSULE_LAB')).toHaveLength(1);
   });
 
-  it('defines all five capsule specs with exact prices, unlock levels and durations', () => {
-    expect(CAPSULE_TYPES).toEqual(['RAGE', 'MEND', 'PLASMA', 'BLIGHT', 'BREAKER']);
-    expect(CAPSULES.RAGE).toMatchObject({ labLevel: 1, cost: 4_000, resource: 'CRYSTAL', seconds: 300, durationSeconds: 8, radius: 3 });
-    expect(CAPSULES.MEND).toMatchObject({ labLevel: 1, cost: 4_000, resource: 'CRYSTAL', seconds: 300, durationSeconds: 8, radius: 3 });
-    expect(CAPSULES.PLASMA).toMatchObject({ labLevel: 2, cost: 5_000, resource: 'CRYSTAL', seconds: 360, radius: 1.5, bolts: 3, boltIntervalSeconds: 0.4, boltDamage: 180 });
-    expect(CAPSULES.BLIGHT).toMatchObject({ labLevel: 3, cost: 60, resource: 'DEUTERIUM', seconds: 480, durationSeconds: 10, radius: 3 });
-    expect(CAPSULES.BREAKER).toMatchObject({ labLevel: 4, cost: 80, resource: 'DEUTERIUM', seconds: 480, radius: 3.5 });
+  // Faz 5 (owner 2026-12-16): half the price, 3 min to make, the old five a little stronger, SMOKE and a free FIELD_MEND.
+  it('defines every capsule spec with exact prices, unlock levels and durations', () => {
+    expect(CAPSULE_TYPES).toEqual(['RAGE', 'MEND', 'PLASMA', 'BLIGHT', 'BREAKER', 'SMOKE', 'FIELD_MEND']);
+    expect(LAB_CAPSULES).toEqual(['RAGE', 'MEND', 'PLASMA', 'BLIGHT', 'BREAKER', 'SMOKE']);
+    expect(CAPSULES.RAGE).toMatchObject({ labLevel: 1, cost: 2_000, resource: 'CRYSTAL', seconds: 180, durationSeconds: 8, radius: 3, damagePct: 35, speedPct: 25 });
+    expect(CAPSULES.MEND).toMatchObject({ labLevel: 1, cost: 2_000, resource: 'CRYSTAL', seconds: 180, durationSeconds: 8, radius: 3, healPctPerSecond: 5 });
+    expect(CAPSULES.PLASMA).toMatchObject({ labLevel: 2, cost: 2_500, resource: 'CRYSTAL', seconds: 180, radius: 1.5, bolts: 3, boltIntervalSeconds: 0.4, boltMaxHpPct: 12 });
+    expect(CAPSULES.PLASMA).not.toHaveProperty('boltDamage');
+    expect(CAPSULES.SMOKE).toMatchObject({ labLevel: 2, cost: 2_500, resource: 'CRYSTAL', seconds: 180, durationSeconds: 8, radius: 3.5 });
+    expect(CAPSULES.BLIGHT).toMatchObject({ labLevel: 3, cost: 30, resource: 'DEUTERIUM', seconds: 180, durationSeconds: 10, radius: 3, damagePctPerSecond: 6, slowPct: 30, fireSlowPct: 20 });
+    expect(CAPSULES.BREAKER).toMatchObject({ labLevel: 4, cost: 40, resource: 'DEUTERIUM', seconds: 180, radius: 3.5, wallMaxHpPct: 40, buildingMaxHpPct: 10 });
+    expect(CAPSULES.FIELD_MEND).toMatchObject({ labLevel: 0, cost: 0, seconds: 0, durationSeconds: 6, radius: 2.5, healPctPerSecond: 2 });
   });
 
   it('MAKE_CAPSULE checks lab, unlock level, room and resources; settles sequentially; CANCEL_CAPSULE refunds half and shifts queue', () => {
@@ -71,40 +76,40 @@ describe('Capsule Lab and capsule production rules', () => {
 
     const r1 = applyCommand(baseWithLab(1), { kind: 'MAKE_CAPSULE', capsule: 'RAGE' }, T0);
     if (!r1.ok) throw new Error(r1.code);
-    expect(r1.doc.econ.resources.CRYSTAL).toBe(1_000_000 - 4_000);
+    expect(r1.doc.econ.resources.CRYSTAL).toBe(1_000_000 - 2_000);
     expect(r1.doc.capsuleQueue).toHaveLength(1);
-    expect(r1.doc.capsuleQueue![0]!.readyAt).toBe(T0 + 300_000);
-    expect(baseDueAt(r1.doc)).toBe(T0 + 300_000);
+    expect(r1.doc.capsuleQueue![0]!.readyAt).toBe(T0 + 180_000);
+    expect(baseDueAt(r1.doc)).toBe(T0 + 180_000);
 
     const r2 = applyCommand(r1.doc, { kind: 'MAKE_CAPSULE', capsule: 'MEND' }, T0);
     if (!r2.ok) throw new Error(r2.code);
-    expect(r2.doc.capsuleQueue!.map((q) => q.readyAt)).toEqual([T0 + 300_000, T0 + 600_000]);
+    expect(r2.doc.capsuleQueue!.map((q) => q.readyAt)).toEqual([T0 + 180_000, T0 + 360_000]);
     // Lab level 1 has 2 slots; 3rd is refused
     expect(applyCommand(r2.doc, { kind: 'MAKE_CAPSULE', capsule: 'RAGE' }, T0)).toEqual({ ok: false, code: 'NO_ROOM' });
 
-    // Cancel first item 60 s in: half of its 4000 crystal back (owner 2026-12-05), second pulls forward by remaining 240 s
+    // Cancel first item 60 s in: half of its 2000 crystal back (owner 2026-12-05), second pulls forward by remaining 120 s
     const cancelled = applyCommand(r2.doc, { kind: 'CANCEL_CAPSULE', index: 0 }, T0 + 60_000);
     if (!cancelled.ok) throw new Error(cancelled.code);
-    expect(cancelled.doc.econ.resources.CRYSTAL).toBe(1_000_000 - 8_000 + 2_000);
+    expect(cancelled.doc.econ.resources.CRYSTAL).toBe(1_000_000 - 4_000 + 1_000);
     // A waiting one: half its price, rounded down.
-    const odd = { ...r2.doc, capsuleQueue: r2.doc.capsuleQueue!.map((q, i) => (i === 1 ? { ...q, paid: 4_001 } : q)) };
+    const odd = { ...r2.doc, capsuleQueue: r2.doc.capsuleQueue!.map((q, i) => (i === 1 ? { ...q, paid: 2_001 } : q)) };
     const waiting = applyCommand(odd, { kind: 'CANCEL_CAPSULE', index: 1 }, T0 + 60_000);
     if (!waiting.ok) throw new Error(waiting.code);
-    expect(waiting.doc.econ.resources.CRYSTAL).toBe(1_000_000 - 8_000 + 2_000);
+    expect(waiting.doc.econ.resources.CRYSTAL).toBe(1_000_000 - 4_000 + 1_000);
     expect(cancelled.doc.capsuleQueue).toHaveLength(1);
     expect(cancelled.doc.capsuleQueue![0]!.capsule).toBe('MEND');
-    expect(cancelled.doc.capsuleQueue![0]!.readyAt).toBe(T0 + 60_000 + 300_000);
+    expect(cancelled.doc.capsuleQueue![0]!.readyAt).toBe(T0 + 60_000 + 180_000);
     expect(applyCommand(cancelled.doc, { kind: 'CANCEL_CAPSULE', index: 5 }, T0)).toEqual({ ok: false, code: 'NO_SUCH_ITEM' });
 
     // Settle finishes queued capsules
-    const done = settleDoc(r2.doc, T0 + 300_000);
+    const done = settleDoc(r2.doc, T0 + 180_000);
     expect(done.capsules).toEqual({ RAGE: 1 });
     expect(done.capsuleQueue).toHaveLength(1);
-    const allDone = settleDoc(r2.doc, T0 + 600_000);
+    const allDone = settleDoc(r2.doc, T0 + 360_000);
     expect(allDone.capsules).toEqual({ RAGE: 1, MEND: 1 });
     expect(allDone.capsuleQueue).toEqual([]);
     // Ready capsules count toward room
-    expect(applyCommand(allDone, { kind: 'MAKE_CAPSULE', capsule: 'RAGE' }, T0 + 600_000)).toEqual({ ok: false, code: 'NO_ROOM' });
+    expect(applyCommand(allDone, { kind: 'MAKE_CAPSULE', capsule: 'RAGE' }, T0 + 360_000)).toEqual({ ok: false, code: 'NO_ROOM' });
 
     // takeCapsules and returnCapsules
     const taken = takeCapsules(allDone, { RAGE: 1 });
@@ -143,7 +148,7 @@ describe('siege2d capsules validation and effects', () => {
     ], { RAGE: 2 }, 0)).toEqual({ ok: false, index: 1, code: 'OUT_OF_ORDER' });
   });
 
-  it('RAGE gives attacking ships +30% damage and +20% speed inside radius 3, lost outside and after 8 s', () => {
+  it('RAGE gives attacking ships +35% damage and +25% speed inside radius 3, lost outside and after 8 s', () => {
     // Compare distance moved in 1 tick with vs without RAGE
     const layout: SiegeLayoutItem[] = [B('cc', 'COMMAND_CENTER', 5, 30, 20)];
     const plain = createSiege({ layout, seed: 1, reserve: 1 });
@@ -158,7 +163,7 @@ describe('siege2d capsules validation and effects', () => {
     const uRaged = raged.units[0]!;
     const dPlain = Math.hypot(uPlain.x - 5, uPlain.y - 22);
     const dRaged = Math.hypot(uRaged.x - 5, uRaged.y - 22);
-    expect(dRaged).toBeCloseTo(dPlain * 1.2, 6);
+    expect(dRaged).toBeCloseTo(dPlain * 1.25, 6);
 
     // Damage test: attacker right next to CC, compare first blow hp loss
     const dmgLayout: SiegeLayoutItem[] = [B('cc', 'COMMAND_CENTER', 5, 20, 20)];
@@ -174,7 +179,7 @@ describe('siege2d capsules validation and effects', () => {
     const lossPlain = maxHp - pDmg.buildings[0]!.hp;
     const lossRaged = maxHp - rDmg.buildings[0]!.hp;
     expect(lossPlain).toBeGreaterThan(0);
-    expect(lossRaged).toBeCloseTo(lossPlain * 1.3, 6);
+    expect(lossRaged).toBeCloseTo(lossPlain * 1.35, 6);
 
     // RAGE ends after exactly 8 s (240 ticks)
     const expLayout: SiegeLayoutItem[] = [B('cc', 'COMMAND_CENTER', 5, 20, 20)];
@@ -199,7 +204,7 @@ describe('siege2d capsules validation and effects', () => {
     expect(maxHp - far.buildings[0]!.hp).toBeCloseTo(lossPlain, 6);
   });
 
-  it('MEND heals attacking ships 4% maxHp/s (Swarm drones each) for 8 s and never overheals', () => {
+  it('MEND heals attacking ships 5% maxHp/s (Swarm drones each) for 8 s and never overheals', () => {
     const layout: SiegeLayoutItem[] = [B('cc', 'COMMAND_CENTER', 5, 35, 35)];
     const s = createSiege({ layout, seed: 1, reserve: 2 });
     // Wounded Swarm (5 drones, each wounded by 50%) and full-HP Shield
@@ -213,7 +218,7 @@ describe('siege2d capsules validation and effects', () => {
     const drones = s.units.filter((u) => u.ship === 'SWARM');
     const shield = s.units.find((u) => u.ship === 'SHIELD')!;
     expect(drones).toHaveLength(5);
-    const expectedTickHeal = (drones[0]!.maxHp * 0.04) / SIEGE.tickRate;
+    const expectedTickHeal = (drones[0]!.maxHp * 0.05) / SIEGE.tickRate;
     for (const d of drones) {
       expect(d.hp).toBeCloseTo(d.maxHp - 20 + expectedTickHeal, 6);
     }
@@ -228,10 +233,10 @@ describe('siege2d capsules validation and effects', () => {
     for (let i = 0; i < 30; i++) stepSiege(s2);
     const sh = s2.units[0]!;
     expect(startHp).toBe(0);
-    expect(sh.hp).toBeCloseTo(sh.maxHp - 200 + sh.maxHp * 0.04, 6);
+    expect(sh.hp).toBeCloseTo(sh.maxHp - 200 + sh.maxHp * 0.05, 6);
     // Run rest of 8 s (210 more ticks = 240 total) and check capped at maxHp
     for (let i = 0; i < 210; i++) stepSiege(s2);
-    expect(sh.hp).toBeCloseTo(Math.min(sh.maxHp, sh.maxHp - 200 + sh.maxHp * 0.32), 5);
+    expect(sh.hp).toBeCloseTo(Math.min(sh.maxHp, sh.maxHp - 200 + sh.maxHp * 0.4), 5);
     // Next tick: zone expired, no more healing
     const hpAfter8s = sh.hp;
     stepSiege(s2);
@@ -239,53 +244,51 @@ describe('siege2d capsules validation and effects', () => {
     expect(sh.hp).toBe(hpAfter8s);
   });
 
-  it('PLASMA strikes 3 bolts 0.4 s apart (180 dmg each) to buildings (not walls) and DEFENDING ships within 1.5 tiles', () => {
+  // Faz 5 (owner 2026-12-16): a bolt takes a share of what it hits, so one capsule matters as much at KM 8 as at KM 3.
+  it('PLASMA strikes 3 bolts 0.4 s apart, each 12% of max hp, to buildings (not walls) and DEFENDING ships within 1.5 tiles', () => {
     const layout: SiegeLayoutItem[] = [
       B('cc', 'COMMAND_CENTER', 5, 30, 30),
-      B('hut', 'BUILDER_DOCK', 1, 18, 18), // 2x2 at 18..20, hp 250 -> destroyed on 2nd bolt (360 >= 250)
+      B('hut', 'BUILDER_DOCK', 1, 18, 18), // 2x2 at 18..20
       W('w1', 4, 19, 20), // wall adjacent to drop point (19, 19.5) -> must NOT take damage
     ];
     const s = createSiege({ layout, seed: 1, reserve: 1 });
-    // Drop attacker far away to commit, and one attacker right at drop point (must NOT be hurt)
     queueDrops(s, [{ tick: 0, ship: 'SHIELD', level: 1, hpLost: 0, x: 19, y: 19 }]);
     queueCapsuleDrops(s, [{ tick: 1, capsule: 'PLASMA', x: 19, y: 19 }]);
-    // Place a defending SHIELD right at (19.5, 19.5) (maxHp 300+ -> survives 1 bolt, dies on 2nd/3rd)
     deployShip(s, { ship: 'SHIELD', level: 2, x: 19.5, y: 19.5, team: 'DEFENSE' });
 
     stepSiege(s); // tick 0 -> attacker lands
     const atk = s.units.find((u) => u.team === 'ATTACK')!;
     const def = s.units.find((u) => u.team === 'DEFENSE')!;
-    // Keep attacker away from defender melee so only PLASMA acts on def/hut
     atk.x = 19; atk.y = 19;
+    atk.hitDamage = 0; // only the bolts touch the hut
     const wallBefore = wallAt(s, 19, 20);
     const hut = s.buildings.find((b) => b.id === 'hut')!;
     const hutMax = hut.maxHp;
     const defHpBefore = def.hp;
     const atkHpBefore = atk.hp;
 
-    // Tick 1: Bolt 1 fires (180 dmg)
+    // Tick 1: bolt 1 takes 12% of each one's max hp
     stepSiege(s);
-    expect(hut.hp).toBe(Math.max(0, hutMax - 180));
-    expect(def.hp).toBeLessThanOrEqual(defHpBefore - 180);
+    expect(hut.hp).toBeCloseTo(hutMax * 0.88, 6);
+    expect(def.hp).toBeLessThanOrEqual(defHpBefore - def.maxHp * 0.12 + 1e-9);
     expect(wallAt(s, 19, 20)).toBe(wallBefore);
-    // Attacker was NOT hit by PLASMA (may only take normal defender melee if any, so test isolated without melee)
     expect(atk.hp).toBeGreaterThanOrEqual(atkHpBefore - def.hitDamage);
 
-    // Tick 2..12: no bolt fires between tick 1 and tick 13 (0.4 s = 12 ticks)
+    // Tick 2..12: no bolt between tick 1 and tick 13 (0.4 s = 12 ticks)
     const hutAfterBolt1 = hut.hp;
     for (let t = 2; t < 13; t++) stepSiege(s);
     expect(hut.hp).toBe(hutAfterBolt1);
 
-    // Tick 13 (+0.4 s): Bolt 2 fires (another 180 dmg -> hut falls!)
+    // Tick 13 (+0.4 s): bolt 2, then bolt 3: 36% in all, the wall untouched
     stepSiege(s);
-    expect(hut.alive).toBe(false);
-    expect(hut.hp).toBe(0);
+    expect(hut.hp).toBeCloseTo(hutMax * 0.76, 6);
+    for (let t = 14; t < 26; t++) stepSiege(s);
+    expect(hut.hp).toBeCloseTo(hutMax * 0.64, 6);
     expect(wallAt(s, 19, 20)).toBe(wallBefore);
-    expect(siegeResult(s).destroyed.hut).toBe(1);
     expect(siegeResult(s).capsulesUsed).toEqual({ PLASMA: 1 });
   });
 
-  it('BLIGHT damages defending ships 5% maxHp/s, slows move 30% and fire 20% for 10 s, never touches attackers', () => {
+  it('BLIGHT damages defending ships 6% maxHp/s, slows move 30% and fire 20% for 10 s, never touches attackers', () => {
     const layout: SiegeLayoutItem[] = [B('cc', 'COMMAND_CENTER', 5, 35, 35)];
     const plain = createSiege({ layout, seed: 1, reserve: 1 });
     queueDrops(plain, [{ tick: 0, ship: 'SHIELD', level: 1, hpLost: 0, x: 5, y: 5 }]);
@@ -311,8 +314,8 @@ describe('siege2d capsules validation and effects', () => {
     expect(bAtk.x).toBe(pAtk.x);
     expect(bAtk.y).toBe(pAtk.y);
 
-    // Defender loses 5%/s = 0.05/30 per tick and moves 30% slower (0.7x)
-    expect(bDef.hp).toBeCloseTo(bDef.maxHp - (bDef.maxHp * 0.05) / SIEGE.tickRate, 6);
+    // Defender loses 6%/s = 0.06/30 per tick and moves 30% slower (0.7x)
+    expect(bDef.hp).toBeCloseTo(bDef.maxHp - (bDef.maxHp * 0.06) / SIEGE.tickRate, 6);
     const dPlain = Math.hypot(pDef.x - 20, pDef.y - 20);
     const dBlight = Math.hypot(bDef.x - 20, bDef.y - 20);
     expect(dBlight).toBeCloseTo(dPlain * 0.7, 6);
@@ -353,7 +356,7 @@ describe('siege2d capsules validation and effects', () => {
     expect(hitsBlight / hitsPlain).toBeCloseTo(0.8, 1);
   });
 
-  it('BREAKER takes 30% maxHp from walls and gates and 8% maxHp from buildings (never below 1 hp)', () => {
+  it('BREAKER takes 40% maxHp from walls and gates and 10% maxHp from buildings (never below 1 hp)', () => {
     const layout: SiegeLayoutItem[] = [
       B('cc', 'COMMAND_CENTER', 5, 19, 19),
       W('w1', 4, 18, 20),
@@ -369,9 +372,9 @@ describe('siege2d capsules validation and effects', () => {
     const ccMax = cc.maxHp;
 
     stepSiege(s);
-    expect(wallAt(s, 18, 20)).toBeCloseTo(wMax * 0.7, 6);
-    expect(wallAt(s, 18, 21)).toBeCloseTo(gMax * 0.7, 6);
-    expect(cc.hp).toBeCloseTo(ccMax * 0.92, 6);
+    expect(wallAt(s, 18, 20)).toBeCloseTo(wMax * 0.6, 6);
+    expect(wallAt(s, 18, 21)).toBeCloseTo(gMax * 0.6, 6);
+    expect(cc.hp).toBeCloseTo(ccMax * 0.9, 6);
 
     // Drop 3 more BREAKERs on the gate and low-HP building: gate breaks (0), building clamps at 1 hp
     cc.hp = 20;
@@ -411,5 +414,6 @@ describe('siege2d capsules validation and effects', () => {
 
     expect(capsulesAfter({ RAGE: 2, MEND: 1 }, { RAGE: 1 })).toEqual({ RAGE: 1, MEND: 1 });
     expect(capsulesAfter({ RAGE: 1 }, { RAGE: 1 })).toEqual({});
+    expect(capsulesAfter({ RAGE: 1, FIELD_MEND: 1 }, {})).toEqual({ RAGE: 1 });
   });
 });

@@ -114,18 +114,18 @@ export const INTERCEPT_RAMP_LEVELS: readonly CocLevel[] = [
 export const rampCharges = (level: number): number => Math.max(0, Math.min(level, INTERCEPT_RAMP_LEVELS.length));
 
 /**
- * THE CAPSULE LAB (owner 2026-12-04, G7): makes battle capsules carried with raid fleets. Levels 1–5 at KM 4–8,
- * holding 2/3/3/4/5 slots (1 slot per capsule).
+ * THE CAPSULE LAB (owner 2026-12-04, G7): makes battle capsules carried with raid fleets. Levels 1–5 at KM 3–7 (Faz 5,
+ * owner 2026-12-16: "Kapsül lab km3'te açılsın"), holding 2/3/4/4/5 slots (1 slot per capsule).
  */
 export const CAPSULE_LAB_LEVELS: readonly CocLevel[] = [
   [15_000, 3_600], [60_000, 21_600], [200_000, 43_200], [500_000, 86_400], [1_200_000, 172_800],
-].map(([cost, seconds], i) => ({ level: i + 1, km: i + 4, cost: cost!, resource: 'CRYSTAL', seconds: seconds!, hp: 450 + 50 * i }));
+].map(([cost, seconds], i) => ({ level: i + 1, km: i + 3, cost: cost!, resource: 'CRYSTAL', seconds: seconds!, hp: 450 + 50 * i }));
 /**
  * THE MODULE WORKSHOP (docs/filo-savas-tasarim-ve-yol-haritasi-2026-12-14.md §4.1, K7): levels ship parts one at a time
  * and gives one part slot per level (modules.ts). Lv 2 (KM 5) and Lv 3 (KM 7) come with the Mid/End parts (Faz 6/7).
  */
 export const MODULE_WORKSHOP_LEVELS: readonly CocLevel[] = [{ level: 1, km: 3, cost: 6_000, resource: 'ALLOY', seconds: 600, hp: 500 }];
-const CAPSULE_SLOTS = [0, 2, 3, 3, 4, 5] as const;
+const CAPSULE_SLOTS = [0, 2, 3, 4, 4, 5] as const;
 export const capsuleSlots = (level: number): number => CAPSULE_SLOTS[Math.max(0, Math.min(level, CAPSULE_SLOTS.length - 1))] ?? 0;
 
 /**

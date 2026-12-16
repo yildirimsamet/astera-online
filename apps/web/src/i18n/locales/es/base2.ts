@@ -557,11 +557,13 @@ export const base2 = {
     cancelTitle: "Cancelar producción",
     cancelBody: "¿Quitar {{ship}} de la producción? Recuperas la mitad de los {{paid}} pagados: {{refund}}.",
     items: {
-      RAGE: { name: "Furia", effect: "Naves +30 % daño, +20 % velocidad (8 s)" },
-      MEND: { name: "Campo de reparación", effect: "Repara naves 4 %/s (8 s)" },
-      PLASMA: { name: "Impacto de plasma", effect: "3 rayos: 180 de daño a edificios y defensores" },
+      RAGE: { name: "Furia", effect: "Naves +35 % daño, +25 % velocidad (8 s)" },
+      MEND: { name: "Campo de reparación", effect: "Repara naves 5 %/s (8 s)" },
+      PLASMA: { name: "Impacto de plasma", effect: "3 rayos, cada uno 12 % de la vida máx. de edificios y defensores" },
       BLIGHT: { name: "Nube corrosiva", effect: "Corroe y frena a defensores (10 s)" },
-      BREAKER: { name: "Rompeescudos", effect: "30 % de daño a muros, 8 % a edificios" },
+      BREAKER: { name: "Rompeescudos", effect: "40 % de daño a muros, 10 % a edificios" },
+      SMOKE: { name: "Humo", effect: "La defensa no dispara a través del borde de la nube (8 s)" },
+      FIELD_MEND: { name: "Parche de campo", effect: "1 gratis por ataque: repara naves 2 %/s (6 s)" },
     },
   },
 };

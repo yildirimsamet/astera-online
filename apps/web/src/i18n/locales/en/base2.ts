@@ -558,11 +558,13 @@ export const base2 = {
     cancelTitle: "Cancel production",
     cancelBody: "Take {{ship}} out of production? Half of the {{paid}} you paid, {{refund}}, comes back.",
     items: {
-      RAGE: { name: "Rage", effect: "Ships +30% damage, +20% speed (8 s)" },
-      MEND: { name: "Mend Field", effect: "Heals ships 4%/s (8 s)" },
-      PLASMA: { name: "Plasma Strike", effect: "3 bolts: 180 dmg to buildings & defenders" },
+      RAGE: { name: "Rage", effect: "Ships +35% damage, +25% speed (8 s)" },
+      MEND: { name: "Mend Field", effect: "Heals ships 5%/s (8 s)" },
+      PLASMA: { name: "Plasma Strike", effect: "3 bolts, each 12% of max hp to buildings & defenders" },
       BLIGHT: { name: "Blight Cloud", effect: "Corrodes & slows defenders (10 s)" },
-      BREAKER: { name: "Shield Breaker", effect: "30% dmg to walls, 8% to buildings" },
+      BREAKER: { name: "Shield Breaker", effect: "40% dmg to walls, 10% to buildings" },
+      SMOKE: { name: "Smoke", effect: "Defences can’t fire across the cloud’s edge (8 s)" },
+      FIELD_MEND: { name: "Field Patch", effect: "1 free every raid: heals ships 2%/s (6 s)" },
     },
   },
 };

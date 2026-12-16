@@ -557,11 +557,13 @@ export const base2 = {
     cancelTitle: "Annuler la production",
     cancelBody: "Retirer {{ship}} de la production ? La moitié des {{paid}} payés, {{refund}}, te revient.",
     items: {
-      RAGE: { name: "Fureur", effect: "Vaisseaux +30 % dégâts, +20 % vitesse (8 s)" },
-      MEND: { name: "Champ de réparation", effect: "Répare les vaisseaux 4 %/s (8 s)" },
-      PLASMA: { name: "Frappe plasma", effect: "3 éclairs : 180 dégâts aux bâtiments et défenseurs" },
+      RAGE: { name: "Fureur", effect: "Vaisseaux +35 % dégâts, +25 % vitesse (8 s)" },
+      MEND: { name: "Champ de réparation", effect: "Répare les vaisseaux 5 %/s (8 s)" },
+      PLASMA: { name: "Frappe plasma", effect: "3 éclairs, chacun 12 % des PV max des bâtiments et défenseurs" },
       BLIGHT: { name: "Nuage corrosif", effect: "Ronge et ralentit les défenseurs (10 s)" },
-      BREAKER: { name: "Brise-bouclier", effect: "30 % dégâts aux murs, 8 % aux bâtiments" },
+      BREAKER: { name: "Brise-bouclier", effect: "40 % dégâts aux murs, 10 % aux bâtiments" },
+      SMOKE: { name: "Fumée", effect: "La défense ne tire pas à travers le bord du nuage (8 s)" },
+      FIELD_MEND: { name: "Rustine de terrain", effect: "1 gratuite par raid : répare les vaisseaux 2 %/s (6 s)" },
     },
   },
 };

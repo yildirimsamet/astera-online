@@ -278,7 +278,7 @@ describe('capsules in both phases (owner 2026-12-06)', () => {
     const before = shield.hp;
     queueBattleCapsules(b, [{ tick: b.tick, capsule: 'PLASMA', x: at.x, y: at.y }]);
     for (let i = 0; i < 20; i++) stepBattle(b);
-    expect(before - shield.hp).toBeGreaterThanOrEqual(180);
+    expect(before - shield.hp).toBeGreaterThanOrEqual(shield.maxHp * 0.24 - 1e-6);   // two bolts in 20 ticks, 12 % of max hp each (Faz 5)
     expect(battleResult(b).capsulesUsed).toEqual({ PLASMA: 1 });
   });
   it('a ship comes into the siege as hurt as the field left it, as a share of its hull (owner 2026-12-07)', () => {

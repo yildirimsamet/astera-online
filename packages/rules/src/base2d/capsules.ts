@@ -7,7 +7,14 @@ import type { BaseBuilding, BaseState, StoredResource } from './settle.js';
  * BATTLE CAPSULES (owner 2026-12-04, G7): made one after another in the Capsule Lab, carried with a raid fleet,
  * dropped during battle; unused ones return home. All radii in tiles, times in seconds (converted at 30 ticks/s).
  */
-export const CAPSULE_TYPES = ['RAGE', 'MEND', 'PLASMA', 'BLIGHT', 'BREAKER'] as const;
+export const LAB_CAPSULES = ['RAGE', 'MEND', 'PLASMA', 'BLIGHT', 'BREAKER', 'SMOKE'] as const;
+export type LabCapsuleType = (typeof LAB_CAPSULES)[number];
+/**
+ * The free capsule (Faz 5, owner 2026-12-16: "default hep olan ve paralı kapsüllere göre biraz daha zayıf ücretsiz bir
+ * kapsül"): every raid carries one; it is never made, kept, counted against the lab's room or brought home.
+ */
+export const FREE_CAPSULE = 'FIELD_MEND';
+export const CAPSULE_TYPES = [...LAB_CAPSULES, FREE_CAPSULE] as const;
 export type CapsuleType = (typeof CAPSULE_TYPES)[number];
 export type CapsuleCounts = Partial<Record<CapsuleType, number>>;
 
@@ -24,7 +31,8 @@ export interface CapsuleSpec {
   healPctPerSecond?: number;
   bolts?: number;
   boltIntervalSeconds?: number;
-  boltDamage?: number;
+  /** PLASMA: each bolt takes this share of the max hp of what it hits (Faz 5: one scale from KM 3 to KM 8). */
+  boltMaxHpPct?: number;
   damagePctPerSecond?: number;
   slowPct?: number;
   fireSlowPct?: number;
@@ -32,13 +40,22 @@ export interface CapsuleSpec {
   buildingMaxHpPct?: number;
 }
 
+/**
+ * Faz 5 (owner 2026-12-16: "fiyatlar yarıya insin", "var olan kapsüllerin özelliklerine biraz buff"): half the old price,
+ * 3 min to make, the old five a little stronger. SMOKE cuts the defender's sight at its edge (field and siege alike).
+ */
 export const CAPSULES: Readonly<Record<CapsuleType, CapsuleSpec>> = {
-  RAGE: { labLevel: 1, cost: 4_000, resource: 'CRYSTAL', seconds: 300, durationSeconds: 8, radius: 3, damagePct: 30, speedPct: 20 },
-  MEND: { labLevel: 1, cost: 4_000, resource: 'CRYSTAL', seconds: 300, durationSeconds: 8, radius: 3, healPctPerSecond: 4 },
-  PLASMA: { labLevel: 2, cost: 5_000, resource: 'CRYSTAL', seconds: 360, durationSeconds: 0.8, radius: 1.5, bolts: 3, boltIntervalSeconds: 0.4, boltDamage: 180 },
-  BLIGHT: { labLevel: 3, cost: 60, resource: 'DEUTERIUM', seconds: 480, durationSeconds: 10, radius: 3, damagePctPerSecond: 5, slowPct: 30, fireSlowPct: 20 },
-  BREAKER: { labLevel: 4, cost: 80, resource: 'DEUTERIUM', seconds: 480, durationSeconds: 0, radius: 3.5, wallMaxHpPct: 30, buildingMaxHpPct: 8 },
+  RAGE: { labLevel: 1, cost: 2_000, resource: 'CRYSTAL', seconds: 180, durationSeconds: 8, radius: 3, damagePct: 35, speedPct: 25 },
+  MEND: { labLevel: 1, cost: 2_000, resource: 'CRYSTAL', seconds: 180, durationSeconds: 8, radius: 3, healPctPerSecond: 5 },
+  PLASMA: { labLevel: 2, cost: 2_500, resource: 'CRYSTAL', seconds: 180, durationSeconds: 0.8, radius: 1.5, bolts: 3, boltIntervalSeconds: 0.4, boltMaxHpPct: 12 },
+  BLIGHT: { labLevel: 3, cost: 30, resource: 'DEUTERIUM', seconds: 180, durationSeconds: 10, radius: 3, damagePctPerSecond: 6, slowPct: 30, fireSlowPct: 20 },
+  BREAKER: { labLevel: 4, cost: 40, resource: 'DEUTERIUM', seconds: 180, durationSeconds: 0, radius: 3.5, wallMaxHpPct: 40, buildingMaxHpPct: 10 },
+  SMOKE: { labLevel: 2, cost: 2_500, resource: 'CRYSTAL', seconds: 180, durationSeconds: 8, radius: 3.5 },
+  FIELD_MEND: { labLevel: 0, cost: 0, resource: 'CRYSTAL', seconds: 0, durationSeconds: 6, radius: 2.5, healPctPerSecond: 2 },
 };
+
+/** What a raid takes into battle: the capsules taken from the base, and the free one. */
+export const withFreeCapsules = (taken: CapsuleCounts): CapsuleCounts => ({ ...taken, [FREE_CAPSULE]: 1 });
 
 export const isCapsuleType = (v: string): v is CapsuleType => Object.hasOwn(CAPSULES, v);
 
@@ -56,14 +73,14 @@ export const capsuleCapacity = (buildings: readonly Pick<BaseBuilding, 'type' | 
 export function capsulesCount(counts?: CapsuleCounts): number {
   if (!counts) return 0;
   let total = 0;
-  for (const type of CAPSULE_TYPES) total += Math.max(0, counts[type] ?? 0);
+  for (const type of LAB_CAPSULES) total += Math.max(0, counts[type] ?? 0);
   return total;
 }
 
 const pay = (econ: BaseState, resource: StoredResource, amount: number): BaseState =>
   ({ ...econ, resources: { ...econ.resources, [resource]: econ.resources[resource] - amount } });
 
-export function makeCapsule(doc: BaseDoc, capsule: CapsuleType, now: number):
+export function makeCapsule(doc: BaseDoc, capsule: LabCapsuleType, now: number):
   | { ok: true; doc: BaseDoc }
   | { ok: false; code: 'NO_LAB' | 'NO_ROOM' | 'NOT_ENOUGH' }
   | { ok: false; code: 'LOCKED'; level: number } {
@@ -107,9 +124,10 @@ export function settleCapsules(doc: BaseDoc, now: number): BaseDoc {
 /** Remove requested battle capsules from the base doc at raid launch. */
 export function takeCapsules(doc: BaseDoc, requested: CapsuleCounts):
   { ok: true; doc: BaseDoc; taken: CapsuleCounts } | { ok: false; code: 'BAD_CAPSULES' | 'NOT_ENOUGH_CAPSULES' } {
+  if ((requested[FREE_CAPSULE] ?? 0) !== 0) return { ok: false, code: 'BAD_CAPSULES' };
   const taken: CapsuleCounts = {};
   const next: CapsuleCounts = {};
-  for (const type of CAPSULE_TYPES) {
+  for (const type of LAB_CAPSULES) {
     const have = doc.capsules?.[type] ?? 0;
     const n = requested[type] ?? 0;
     if (!Number.isInteger(n) || n < 0) return { ok: false, code: 'BAD_CAPSULES' };
@@ -125,7 +143,7 @@ export function takeCapsules(doc: BaseDoc, requested: CapsuleCounts):
 export function returnCapsules(doc: BaseDoc, returning?: CapsuleCounts | null): BaseDoc {
   if (!returning || capsulesCount(returning) === 0) return doc;
   const capsules: CapsuleCounts = { ...doc.capsules };
-  for (const type of CAPSULE_TYPES) {
+  for (const type of LAB_CAPSULES) {
     const n = returning[type] ?? 0;
     if (n > 0) capsules[type] = (capsules[type] ?? 0) + n;
   }

@@ -4,7 +4,7 @@ import { levelsOf } from '../base2d/settle.js';
 import { raisedBy } from '../base2d/tech.js';
 import { SHIP_SIZE } from '../base2d/ships.js';
 import { invalidateFields } from './flow.js';
-import { BARRIER, BARRIER_REACH, armourDealt, facesFrom } from './roles.js';
+import { BARRIER, BARRIER_REACH, armourDealt, facesFrom, smokeParts } from './roles.js';
 import { SIEGE } from './setup.js';
 import type { SiegeBuilding, SiegeState, SiegeUnit } from './types.js';
 
@@ -79,7 +79,10 @@ function actDefense(state: SiegeState, b: SiegeBuilding): void {
   const max = sq(weapon.range / 100);
   const min = sq(weapon.minRange / 100);
   const seesStealth = b.type === 'THORN';
-  const fits = (u: SiegeUnit): boolean => { const d = distSq(b, u); return d <= max && d >= min && (u.stealth === 0 || seesStealth); };
+  const fits = (u: SiegeUnit): boolean => {
+    const d = distSq(b, u);
+    return d <= max && d >= min && (u.stealth === 0 || seesStealth) && !smokeParts(state.zones, b.cx, b.cy, u.x, u.y);
+  };
   if (b.cooldown > 0 && (b.slowed === 0 || state.tick % 2 === 0)) b.cooldown--;
   const kept = b.targetIdx >= 0 ? state.units[b.targetIdx] : undefined;
   if (!kept?.alive || !fits(kept)) {

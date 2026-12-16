@@ -8,7 +8,7 @@ import { DEATH_BLAST, deathBlastOf, moduleEffects, withPart } from './modifiers.
 import { detAtan2 } from '../combat2d/detMath.js';
 import { aimAlong, beginTick, closedTiles, defenderField, flowField, homeExit, invalidateFields, nextDefenderStep, nextStep, segmentBarred } from './flow.js';
 import { actTraps } from './traps.js';
-import { BARRIER, FIELD_ROLE, FIRST_STRIKE, PULSE, armourDealt, attackTicksOf, mendFatigue, SIEGE_PACE, SIEGE_REACH, STEALTH_SECONDS, WELL, levelMult, splashOf } from './roles.js';
+import { BARRIER, FIELD_ROLE, FIRST_STRIKE, PULSE, armourDealt, attackTicksOf, mendFatigue, SIEGE_PACE, SIEGE_REACH, STEALTH_SECONDS, WELL, levelMult, smokeParts, splashOf } from './roles.js';
 import { ALARM_TILES, SCRAMBLE_TILES_PER_SEC, SIEGE } from './setup.js';
 import { claimPlace, dropPlace, ownWay, placeNear, placed, ringLength, roomOf, spiralDrop, spreadOut, takePlace } from './ways.js';
 import type { SiegeBuilding, SiegeState, SiegeTeam, SiegeUnit } from './types.js';
@@ -244,8 +244,8 @@ function actZones(state: SiegeState): void {
   state.zones = state.zones.filter((z) => z.endTick > state.tick);
   for (const z of state.zones) {
     const rSq = z.radius * z.radius;
-    if (z.capsule === 'MEND') {
-      const rate = (CAPSULES.MEND.healPctPerSecond ?? 4) / (100 * SIEGE.tickRate);
+    if (z.capsule === 'MEND' || z.capsule === 'FIELD_MEND') {
+      const rate = (CAPSULES[z.capsule].healPctPerSecond ?? 0) / (100 * SIEGE.tickRate);
       for (const u of state.units) {
         if (u.alive && u.team === 'ATTACK' && (u.x - z.x) * (u.x - z.x) + (u.y - z.y) * (u.y - z.y) <= rSq) {
           u.hp = Math.min(u.maxHp, u.hp + u.maxHp * rate);
@@ -259,13 +259,13 @@ function actZones(state: SiegeState): void {
         }
       }
     } else if (z.capsule === 'PLASMA' && z.boltsLeft > 0 && state.tick >= z.nextBoltTick) {
-      const dmg = CAPSULES.PLASMA.boltDamage ?? 180;
+      const share = (CAPSULES.PLASMA.boltMaxHpPct ?? 0) / 100;
       const step = Math.round((CAPSULES.PLASMA.boltIntervalSeconds ?? 0.4) * SIEGE.tickRate);
       for (const b of state.buildings) {
-        if (b.alive && edgeDistSq(z.x, z.y, b.x, b.y, b.w, b.h) <= rSq) damageBuilding(state, b, dmg);
+        if (b.alive && edgeDistSq(z.x, z.y, b.x, b.y, b.w, b.h) <= rSq) damageBuilding(state, b, b.maxHp * share);
       }
       for (const u of state.units) {
-        if (u.alive && u.team === 'DEFENSE' && (u.x - z.x) * (u.x - z.x) + (u.y - z.y) * (u.y - z.y) <= rSq) hurtUnit(u, dmg);
+        if (u.alive && u.team === 'DEFENSE' && (u.x - z.x) * (u.x - z.x) + (u.y - z.y) * (u.y - z.y) <= rSq) hurtUnit(u, u.maxHp * share);
       }
       z.boltsLeft--;
       z.nextBoltTick = state.tick + step;
@@ -314,6 +314,7 @@ function nearestFoe(state: SiegeState, u: SiegeUnit, within: number, armour?: Sh
   for (const o of state.units) {
     if (!o.alive || o.team === u.team) continue;
     if (armour !== undefined && SHIPS[o.ship].armourClass !== armour) continue;
+    if (u.team === 'DEFENSE' && smokeParts(state.zones, u.x, u.y, o.x, o.y)) continue;
     const d = unitDistSq(u, o);
     if (d <= maxSq && (!best || d < unitDistSq(u, best))) best = o;
   }

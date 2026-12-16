@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import {
-  COC_BUILDINGS, capsulesCount, cargoHold, defenders, isAsteraBuilding, layoutOf, lootTable, neutralFleet, neutralKm, neutralLoot,
+  COC_BUILDINGS, cargoHold, defenders, isAsteraBuilding, layoutOf, lootTable, neutralFleet, neutralKm, neutralLoot,
   neutralSeed, settleDoc, shieldAfterOwnAttack, battleBoosts, templateBase, withoutModules, type CapsuleCounts, type LayoutItem, type LootTable, type SiegeBoosts,
 } from '@astera/rules/base2d';
 import { BATTLE_ENGINE, FORMATIONS, validateBattle, type BattleCommand, type BattlePlan, type FleetShip, type Formation } from '@astera/rules/siege2d';
@@ -231,7 +231,7 @@ export async function raidReplay(db: Db, accountId: string, raidId: string): Pro
   if (r.engineVersion !== V2_ENGINE_VERSION) return { ...summary, replayable: false };
   return {
     ...summary, replayable: true, seed: r.seed, layout: r.snapshot.layout, garrisons: r.snapshot.garrisons, formation: r.snapshot.formation ?? 'STANDARD', fleet: r.fleet,
-    ...(r.capsules && capsulesCount(r.capsules) > 0 ? { capsules: r.capsules } : {}),
+    ...(r.capsules && Object.values(r.capsules).some((n) => n > 0) ? { capsules: r.capsules } : {}),
     silenced: r.snapshot.silenced ?? false, ...(r.snapshot.boosts ? { boosts: r.snapshot.boosts } : {}), commands: r.commands,
   };
 }

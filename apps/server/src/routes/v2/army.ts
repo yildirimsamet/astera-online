@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { CAPSULE_TYPES, MODULE_IDS, SHIP_TYPES, TREE_NODE_IDS, applyCommand, type BaseCommand } from '@astera/rules/base2d';
+import { LAB_CAPSULES, MODULE_IDS, SHIP_TYPES, TREE_NODE_IDS, applyCommand, type BaseCommand } from '@astera/rules/base2d';
 import { FORMATIONS } from '@astera/rules/siege2d';
 import { mutateBase, type BaseOp } from '../../services/v2/base.js';
 import { settleMyRaids } from '../../services/v2/raids.js';
@@ -12,7 +12,7 @@ const trainBody = z.object({ ship, count });
 const queueParams = z.object({ index: z.coerce.number().int().min(0).max(1000) });
 const researchBody = z.object({ ship });
 const nodeBody = z.object({ node: z.enum(TREE_NODE_IDS) });
-const capsuleBody = z.object({ capsule: z.enum(CAPSULE_TYPES) });
+const capsuleBody = z.object({ capsule: z.enum(LAB_CAPSULES) });
 const formationBody = z.object({ formation: z.enum(FORMATIONS) });
 const moduleBody = z.object({ module: z.enum(MODULE_IDS) });
 const loadoutBody = z.object({ ship, modules: z.array(z.enum(MODULE_IDS)).max(MODULE_IDS.length) });

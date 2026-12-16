@@ -1,7 +1,7 @@
 import {
-  CAPSULES, CAPSULE_TYPES, MODULES, MODULE_IDS, MODULE_MAX_LEVEL, SHIPS, SHIP_TYPES, applyCommand, armyCapacity, capsuleCapacity, capsulesCount, rebuildCost, rebuildDeuterium,
+  CAPSULES, LAB_CAPSULES, MODULES, MODULE_IDS, MODULE_MAX_LEVEL, SHIPS, SHIP_TYPES, applyCommand, armyCapacity, capsuleCapacity, capsulesCount, rebuildCost, rebuildDeuterium,
   moduleLevel, moduleSlots, researchLevel, researchStep, speedUpGems, trainSeconds, wornModules, workshopLevel,
-  type ArmyShip, type BaseCommand, type BaseDoc, type CapsuleType, type ModuleId, type Researching, type ShipType, type StoredResource,
+  type ArmyShip, type BaseCommand, type BaseDoc, type CapsuleType, type LabCapsuleType, type ModuleId, type Researching, type ShipType, type StoredResource,
 } from '@astera/rules/base2d';
 
 /**
@@ -27,7 +27,7 @@ export interface ShipRow {
 export interface LabRow { ship: ShipType; level: number; next: { cost: number; resource: string; seconds: number; lab: number } | null; refusal: string | null }
 export type RunningResearch = Researching & { finishGems: number };
 export interface CapsuleRow {
-  capsule: CapsuleType;
+  capsule: LabCapsuleType;
   cost: number;
   resource: StoredResource;
   seconds: number;
@@ -215,7 +215,7 @@ export function armyView(doc: BaseDoc, now: number): ArmyView {
       labLevel: capLab,
       slots: { used: capsulesCount(doc.capsules) + (doc.capsuleQueue ?? []).length, cap: capsuleCapacity(doc.econ.buildings) },
       queue: (doc.capsuleQueue ?? []).map((q) => ({ capsule: q.capsule, paid: q.paid, resource: CAPSULES[q.capsule].resource, seconds: q.seconds, readyAt: q.readyAt })),
-      rows: CAPSULE_TYPES.map((capsule): CapsuleRow => {
+      rows: LAB_CAPSULES.map((capsule): CapsuleRow => {
         const spec = CAPSULES[capsule];
         return {
           capsule, cost: spec.cost, resource: spec.resource, seconds: spec.seconds,

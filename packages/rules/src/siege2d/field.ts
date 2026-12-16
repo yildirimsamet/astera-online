@@ -7,7 +7,7 @@ import type { SiegeTeam } from './types.js';
 import { bodiesOf } from './units.js';
 import { DEATH_BLAST, deathBlastOf, moduleEffects, withPart } from './modifiers.js';
 import { chance } from './ways.js';
-import { ARMOR_FLOOR, BARRIER, BARRIER_REACH, CHARGE_SECONDS, FIELD_ROLE, FIRST_STRIKE, armourDealt, attackTicksOf, facesFrom, mendFatigue, MEND_SPLASH, PULSE, SHELL_RADIUS, STEALTH_SECONDS, WELL, levelMult, type Move, type Pick } from './roles.js';
+import { ARMOR_FLOOR, BARRIER, BARRIER_REACH, CHARGE_SECONDS, FIELD_ROLE, FIRST_STRIKE, armourDealt, attackTicksOf, facesFrom, mendFatigue, MEND_SPLASH, PULSE, SHELL_RADIUS, STEALTH_SECONDS, WELL, levelMult, smokeParts, type Move, type Pick } from './roles.js';
 import { detAtan2, detCos, detSin } from '../combat2d/detMath.js';
 
 /** A distance with plain arithmetic: `Math.hypot` is not the same to the last bit in every JS engine (R2 D1). */
@@ -368,6 +368,9 @@ function syncPublicY(state: FieldState): void {
 const gapOf = (a: FieldShip, b: FieldShip): number => span(a.x - b.x, a.sy - b.sy) - a.radius - b.radius;
 const centreGap = (a: { x: number; sy: number }, b: { x: number; sy: number }): number => span(a.x - b.x, a.sy - b.sy);
 const seen = (u: FieldShip): boolean => u.alive && u.stealth === 0;
+/** `by` may see `u`: alive, not cloaked, and (for a defender) no smoke cloud's edge between them (roles.ts smokeParts). */
+const sees = (state: FieldState, by: FieldShip, u: FieldShip): boolean =>
+  seen(u) && (by.team === 'ATTACK' || !smokeParts(state.zones, by.x, by.sy + MID_Y, u.x, u.sy + MID_Y));
 const fights = (u: FieldShip): boolean => u.alive && u.hitDamage > 0;
 const isBack = (u: FieldShip): boolean => u.move === 'KITE' || u.move === 'SUPPORT';
 const barrierUp = (w: FieldShip): boolean => w.barrier > 0 && w.down === 0 && w.jammed === 0;
@@ -426,7 +429,7 @@ function crowdAround(allies: readonly FieldShip[], at: FieldShip, r: number): nu
 
 function choose(state: FieldState, u: FieldShip, index: TickIndex, swarmLoad: Map<number, number>): number {
   const foeTeam = foeTeamOf(u.team);
-  const foes = index.visible[foeTeam];
+  const foes = u.team === 'DEFENSE' && state.zones.length > 0 ? index.visible[foeTeam].filter((o) => sees(state, u, o)) : index.visible[foeTeam];
   // A focus order (owner 2026-12-15): the nearest seen ship of the group named. The group gone, its own mind again; the
   // group alive but unseen (cloaked), its own mind for now, the order kept.
   if (u.focus.length > 0) {
@@ -465,7 +468,7 @@ function choose(state: FieldState, u: FieldShip, index: TickIndex, swarmLoad: Ma
   // Keep current target if still visible, in reach, and not already doomed by incoming bolts.
   const kept = u.target >= 0 ? state.ships[u.target] : undefined;
   const keptEffectiveHp = kept ? kept.hp + (kept.down === 0 ? kept.barrier : 0) : 0;
-  if (kept && seen(kept) && kept.team !== u.team && gapOf(u, kept) <= u.range + 2.5 && keptEffectiveHp > kept.incomingDmg * 0.95) {
+  if (kept && sees(state, u, kept) && kept.team !== u.team && gapOf(u, kept) <= u.range + 2.5 && keptEffectiveHp > kept.incomingDmg * 0.95) {
     return kept.idx;
   }
 
@@ -521,7 +524,7 @@ function choose(state: FieldState, u: FieldShip, index: TickIndex, swarmLoad: Ma
   if (!best.taunts && u.pick !== 'BACKLINE') {
     let tank: FieldShip | undefined;
     for (const o of index.taunters[foeTeam]) {
-      if (span(o.x - best.x, o.sy - best.sy) <= TAUNT_RADIUS && gapOf(u, o) <= u.range + 3) {
+      if (span(o.x - best.x, o.sy - best.sy) <= TAUNT_RADIUS && gapOf(u, o) <= u.range + 3 && sees(state, u, o)) {
         if (!tank || isNearer(u, o, tank)) tank = o;
       }
     }
@@ -1081,8 +1084,8 @@ function actZones(state: FieldState): void {
   for (const z of state.zones) {
     const zsy = z.y - MID_Y;
     const inside = (u: FieldShip): boolean => u.alive && span(u.x - z.x, u.sy - zsy) <= z.radius;
-    if (z.capsule === 'MEND') {
-      const rate = (CAPSULES.MEND.healPctPerSecond ?? 0) / 100 / MEYDAN.tickRate;
+    if (z.capsule === 'MEND' || z.capsule === 'FIELD_MEND') {
+      const rate = (CAPSULES[z.capsule].healPctPerSecond ?? 0) / 100 / MEYDAN.tickRate;
       for (const u of state.ships) if (u.team === 'ATTACK' && inside(u)) u.hp = Math.min(u.maxHp, u.hp + u.maxHp * rate);
     } else if (z.capsule === 'BLIGHT') {
       const rate = (CAPSULES.BLIGHT.damagePctPerSecond ?? 0) / 100 / MEYDAN.tickRate;
@@ -1092,10 +1095,10 @@ function actZones(state: FieldState): void {
         if (u.hp <= 0) { u.hp = 0; u.alive = false; state.events.push({ kind: 'DOWN', to: u.idx }); }
       }
     } else if (z.capsule === 'PLASMA' && z.boltsLeft > 0 && state.tick >= z.nextBolt) {
-      const damage = CAPSULES.PLASMA.boltDamage ?? 0;
+      const share = (CAPSULES.PLASMA.boltMaxHpPct ?? 0) / 100;
       for (const u of state.ships) {
         if (u.team !== 'DEFENSE' || !inside(u)) continue;
-        u.hp -= damage;
+        u.hp -= u.maxHp * share;
         if (u.hp <= 0) { u.hp = 0; u.alive = false; state.events.push({ kind: 'DOWN', to: u.idx }); }
       }
       z.boltsLeft--;
@@ -1157,7 +1160,7 @@ export function stepField(state: FieldState): void {
     if (!u.alive) continue;
     if (u.aiming > 0) {
       const mark = state.ships[u.aimAt];
-      if (!mark?.alive || !seen(mark) || gapOf(u, mark) > u.range + 1.5) { u.aiming = 0; u.aimAt = -1; u.cooldown = 0; continue; }
+      if (!mark?.alive || !sees(state, u, mark) || gapOf(u, mark) > u.range + 1.5) { u.aiming = 0; u.aimAt = -1; u.cooldown = 0; continue; }
       if (--u.aiming === 0) release(state, u, mark, postIndex, pendingBolts);
       continue;
     }
@@ -1176,7 +1179,7 @@ export function stepField(state: FieldState): void {
           }
         }
       }
-    } else if (t.team !== u.team && seen(t) && gapOf(u, t) <= u.range) {
+    } else if (t.team !== u.team && sees(state, u, t) && gapOf(u, t) <= u.range) {
       aim(state, u, t, postIndex, pendingBolts);
     }
   }

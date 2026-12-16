@@ -81,7 +81,8 @@ describe('capsule model, shop, and ArmySheet tab', () => {
       ['PLASMA', null, null, 0],
       ['BLIGHT', 3, 'LOCKED', 0],
       ['BREAKER', 4, 'LOCKED', 0],
-    ]);
+      ['SMOKE', null, null, 0],
+    ]);   // the free FIELD_MEND is never made, so it has no row
 
     const full = armyView(labDoc(1, { capsules: { RAGE: 2 } }), T0);
     expect(full.capsules.slots).toEqual({ used: 2, cap: 2 });
@@ -224,11 +225,14 @@ describe('locales for battle capsules (all 6 languages)', () => {
     expect(trBase2.army.tabs.CAPSULES).toBe('Kapsül');
     expect(trBase2.capsules.slots).toBe('Kapsül yeri');
     expect(trBase2.refuse.NOT_COMMITTED).toBe('Önce saldırıyı başlat.');
-    expect(trBase2.capsules.items.RAGE).toEqual({ name: 'Öfke', effect: 'Gemilere +%30 hasar, +%20 hız (8 sn)' });
-    expect(trBase2.capsules.items.MEND).toEqual({ name: 'Onarım Alanı', effect: 'Gemileri saniyede %4 onarır (8 sn)' });
-    expect(trBase2.capsules.items.PLASMA).toEqual({ name: 'Plazma Çarpması', effect: '3 yıldırım: bina ve savunan gemilere 180 hasar' });
+    // Faz 5 (owner 2026-12-16): the old five a little stronger, SMOKE and the free FIELD_MEND.
+    expect(trBase2.capsules.items.RAGE).toEqual({ name: 'Öfke', effect: 'Gemilere +%35 hasar, +%25 hız (8 sn)' });
+    expect(trBase2.capsules.items.MEND).toEqual({ name: 'Onarım Alanı', effect: 'Gemileri saniyede %5 onarır (8 sn)' });
+    expect(trBase2.capsules.items.PLASMA).toEqual({ name: 'Plazma Çarpması', effect: '3 yıldırım: her biri bina ve savunan gemilerin canının %12’si' });
     expect(trBase2.capsules.items.BLIGHT).toEqual({ name: 'Bozucu Bulut', effect: 'Savunan gemileri eritir ve yavaşlatır (10 sn)' });
-    expect(trBase2.capsules.items.BREAKER).toEqual({ name: 'Kalkan Kırıcı', effect: 'Surlara %30, binalara %8 hasar' });
+    expect(trBase2.capsules.items.BREAKER).toEqual({ name: 'Kalkan Kırıcı', effect: 'Surlara %40, binalara %10 hasar' });
+    expect(trBase2.capsules.items.SMOKE).toEqual({ name: 'Duman', effect: 'Savunma bulutun kenarından öteye ateş edemez (8 sn)' });
+    expect(trBase2.capsules.items.FIELD_MEND).toEqual({ name: 'Saha Onarımı', effect: 'Her akında 1 tane ücretsiz: gemileri saniyede %2 onarır (6 sn)' });
 
     for (const loc of [enBase2, trBase2, deBase2, esBase2, frBase2, jaBase2]) {
       expect(loc.items.CAPSULE_LAB).toBeTruthy();

@@ -2,8 +2,8 @@ import { randomInt } from 'node:crypto';
 import { alias } from 'drizzle-orm/pg-core';
 import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, lte, ne, or, sql } from 'drizzle-orm';
 import type { NeutralTier } from '@astera/rules';
-import { ORBIT_MS, SHIP_TYPES, capsulesCount, equipFleet, settleDoc, type ArmyShip, type CapsuleCounts } from '@astera/rules/base2d';
-import { SCOUT_WINDOW_S } from '@astera/rules/siege2d';
+import { ORBIT_MS, SHIP_TYPES, equipFleet, settleDoc, withFreeCapsules, type ArmyShip, type CapsuleCounts } from '@astera/rules/base2d';
+import { SCOUT_WINDOW_S, capsulesAfter } from '@astera/rules/siege2d';
 import type { Clock } from '../../clock.js';
 import type { Db, Queryable, Tx } from '../../db/client.js';
 import { accounts, missions, neutralPlanetState, planets, v2Bases, v2NeutralBases, v2Raids, type V2RaidResult, type V2RaidStatus } from '../../db/schema.js';
@@ -89,7 +89,7 @@ function viewOf(row: Awaited<ReturnType<typeof seenRaids>>[number], viewer: stri
     aborted: raid.result?.aborted ?? null,
     result: raid.resolvedAt ? raid.result : null,
     ...(attacker ? { fleet: raid.fleet } : {}),
-    ...(attacker && raid.capsules && capsulesCount(raid.capsules) > 0 ? { capsules: raid.capsules } : {}),
+    ...(attacker && raid.capsules && Object.values(raid.capsules).some((n) => n > 0) ? { capsules: raid.capsules } : {}),
   };
 }
 
@@ -136,7 +136,7 @@ export async function openOrbit(tx: Tx, missionId: string, dueAt: Date): Promise
     const doc = settleDoc(docOf(atk), at.getTime());
     const [raid] = await tx.insert(v2Raids).values({
       missionId, attackerAccountId: atk.accountId, defenderAccountId: def.accountId, status: 'ORBIT_READY', seed: randomInt(0, 2 ** 31 - 1),
-      fleet: equipFleet(doc, armyOf(doc, ships)), capsules: mission.battleCapsules ?? null, arrivesAt: at, orbitExpiresAt: new Date(at.getTime() + ORBIT_MS),
+      fleet: equipFleet(doc, armyOf(doc, ships)), capsules: withFreeCapsules(mission.battleCapsules ?? {}), arrivesAt: at, orbitExpiresAt: new Date(at.getTime() + ORBIT_MS),
     }).onConflictDoNothing({ target: v2Raids.missionId }).returning();
     if (raid && protectedAt(def, at)) await turnHome(tx, raid, at, 'SHIELDED');
     if (raid) {
@@ -159,7 +159,7 @@ export async function openOrbit(tx: Tx, missionId: string, dueAt: Date): Promise
   const doc = settleDoc(docOf(atk), at.getTime());
   const [raid] = await tx.insert(v2Raids).values({
     missionId, attackerAccountId: atk.accountId, defenderAccountId: null, status: 'ORBIT_READY', seed: randomInt(0, 2 ** 31 - 1),
-    fleet: armyOf(doc, ships), capsules: mission.battleCapsules ?? null, arrivesAt: at, orbitExpiresAt: new Date(at.getTime() + ORBIT_MS),
+    fleet: armyOf(doc, ships), capsules: withFreeCapsules(mission.battleCapsules ?? {}), arrivesAt: at, orbitExpiresAt: new Date(at.getTime() + ORBIT_MS),
   }).onConflictDoNothing({ target: v2Raids.missionId }).returning();
   if (raid && neutral.restUntil !== null && neutral.restUntil > at) await turnHome(tx, raid, at, 'RESTING');
   if (raid) {
@@ -169,9 +169,9 @@ export async function openOrbit(tx: Tx, missionId: string, dueAt: Date): Promise
   return true;
 }
 
-/** A raid that ends unfought: every ship and carried capsule flies home from `at`. */
+/** A raid that ends unfought: every ship and carried capsule flies home from `at` (the free one is not kept). */
 export async function turnHome(tx: Tx, raid: RaidRow, at: Date, aborted: NonNullable<V2RaidResult['aborted']>): Promise<RaidRow> {
-  await flyHome(tx, raid.missionId, raid.fleet, at, undefined, raid.capsules);
+  await flyHome(tx, raid.missionId, raid.fleet, at, undefined, capsulesAfter(raid.capsules, null));
   const [next] = await tx.update(v2Raids).set({ status: 'TURNED', result: { aborted } }).where(eq(v2Raids.id, raid.id)).returning();
   if (!next) throw new Error(`raid ${raid.id} vanished under lock`);
   return next;

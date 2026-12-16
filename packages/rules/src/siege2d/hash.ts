@@ -7,7 +7,7 @@ import type { SiegeState } from './types.js';
  * traps, garrisons, active capsule zones, and the tick.
  */
 const view = new DataView(new ArrayBuffer(8));
-const CAPSULE_CODE: Record<CapsuleType, number> = { RAGE: 1, MEND: 2, PLASMA: 3, BLIGHT: 4, BREAKER: 5 };
+const CAPSULE_CODE: Record<CapsuleType, number> = { RAGE: 1, MEND: 2, PLASMA: 3, BLIGHT: 4, BREAKER: 5, SMOKE: 6, FIELD_MEND: 7 };
 
 export function hashSiege(state: SiegeState): string {
   let h = 0x811c9dc5;

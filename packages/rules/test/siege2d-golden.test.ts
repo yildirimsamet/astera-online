@@ -13,7 +13,7 @@ const GOLDEN: Record<string, string> = {
   // × 0.25, pace × 0.75); no class multipliers, no Guardian aura. Defences and buildings are retuned in step 5.4.
   km5Mixed: 'f0b4306a@5400 45% 0★',
   specialsRaid: '16f7cfb7@1410 16% 0★',
-  capsulesRaid: '54b081b5@4241 45% 0★',
+  capsulesRaid: '52e7a34b@1663 19% 0★',
   g9SynergyRaid: '5cac224e@1045 19% 0★',
 };
 

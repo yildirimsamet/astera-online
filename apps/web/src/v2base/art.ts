@@ -21,6 +21,9 @@ export const CAPSULE_ART: Readonly<Record<CapsuleType, { art: string; color: str
   PLASMA: { art: '/assets/v2base/ui/weapons.webp', color: '#58d8ff' },
   BLIGHT: { art: '/assets/ui/icons/capsule-veil.webp', color: '#a6d82a' },
   BREAKER: { art: '/assets/v2base/ui/ramp.webp', color: '#f5a623' },
+  // Faz 5: stand-in icons until step 5.8b paints every capsule's own.
+  SMOKE: { art: '/assets/ui/icons/capsule-veil.webp', color: '#9aa7b4' },
+  FIELD_MEND: { art: '/assets/v2base/ui/repair.webp', color: '#3ce67a' },
 };
 export const capsuleArt = (capsule: CapsuleType): string => CAPSULE_ART[capsule].art;
 

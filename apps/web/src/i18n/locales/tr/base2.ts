@@ -557,11 +557,13 @@ export const base2 = {
     cancelTitle: "Üretimi iptal et",
     cancelBody: "{{ship}} üretimden çıkarılsın mı? Ödediğin {{paid}} bedelin yarısı, {{refund}}, geri verilir.",
     items: {
-      RAGE: { name: "Öfke", effect: "Gemilere +%30 hasar, +%20 hız (8 sn)" },
-      MEND: { name: "Onarım Alanı", effect: "Gemileri saniyede %4 onarır (8 sn)" },
-      PLASMA: { name: "Plazma Çarpması", effect: "3 yıldırım: bina ve savunan gemilere 180 hasar" },
+      RAGE: { name: "Öfke", effect: "Gemilere +%35 hasar, +%25 hız (8 sn)" },
+      MEND: { name: "Onarım Alanı", effect: "Gemileri saniyede %5 onarır (8 sn)" },
+      PLASMA: { name: "Plazma Çarpması", effect: "3 yıldırım: her biri bina ve savunan gemilerin canının %12’si" },
       BLIGHT: { name: "Bozucu Bulut", effect: "Savunan gemileri eritir ve yavaşlatır (10 sn)" },
-      BREAKER: { name: "Kalkan Kırıcı", effect: "Surlara %30, binalara %8 hasar" },
+      BREAKER: { name: "Kalkan Kırıcı", effect: "Surlara %40, binalara %10 hasar" },
+      SMOKE: { name: "Duman", effect: "Savunma bulutun kenarından öteye ateş edemez (8 sn)" },
+      FIELD_MEND: { name: "Saha Onarımı", effect: "Her akında 1 tane ücretsiz: gemileri saniyede %2 onarır (6 sn)" },
     },
   },
 };

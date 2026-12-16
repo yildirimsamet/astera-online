@@ -55,6 +55,8 @@ const ZONE_COLOR: Readonly<Record<CapsuleType, THREE.Color>> = {
   PLASMA: new THREE.Color('#58d8ff'),
   BLIGHT: new THREE.Color('#a6d82a'),
   BREAKER: new THREE.Color('#f5a623'),
+  SMOKE: new THREE.Color('#9aa7b4'),
+  FIELD_MEND: new THREE.Color('#3ce67a'),
 };
 
 const M4 = new THREE.Matrix4();
@@ -177,7 +179,7 @@ export function CapsuleZones({ live }: { live: LiveRaid }) {
           M4.compose(POS.set(wx + Math.cos(ang) * rad, 0.15 + phase * 2.1, wz + Math.sin(ang) * rad), FACE_CAM, SCALE.set(sz, sz * 1.3, 1));
           rageRef.current.setMatrixAt(rageCount++, M4);
         }
-      } else if (z.capsule === 'MEND' && mendRef.current) {
+      } else if ((z.capsule === 'MEND' || z.capsule === 'FIELD_MEND') && mendRef.current) {
         for (let i = 0; i < MEND_PER_ZONE && mendCount < MAX_ZONES * MEND_PER_ZONE; i++) {
           const ang = seed01(z.id * 89, i) * Math.PI * 2;
           const rad = Math.sqrt(seed01(z.id * 43, i + 11)) * (z.radius - 0.2);

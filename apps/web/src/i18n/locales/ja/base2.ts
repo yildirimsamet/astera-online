@@ -557,11 +557,13 @@ export const base2 = {
     cancelTitle: "生産を中止",
     cancelBody: "{{ship}}を生産から外しますか？支払った{{paid}}の半分、{{refund}}が戻ります。",
     items: {
-      RAGE: { name: "激昂", effect: "艦の攻撃+30%、速度+20%（8秒）" },
-      MEND: { name: "修復フィールド", effect: "味方艦を毎秒4%回復（8秒）" },
-      PLASMA: { name: "プラズマ落雷", effect: "3連撃：建物と防衛艦に180ダメージ" },
+      RAGE: { name: "激昂", effect: "艦の攻撃+35%、速度+25%（8秒）" },
+      MEND: { name: "修復フィールド", effect: "味方艦を毎秒5%回復（8秒）" },
+      PLASMA: { name: "プラズマ落雷", effect: "3連撃：各撃で建物と防衛艦の最大HPの12%" },
       BLIGHT: { name: "腐食雲", effect: "防衛艦を毎秒削り減速させる（10秒）" },
-      BREAKER: { name: "障壁破砕", effect: "壁に30%、建物に8%ダメージ" },
+      BREAKER: { name: "障壁破砕", effect: "壁に40%、建物に10%ダメージ" },
+      SMOKE: { name: "煙幕", effect: "防衛は雲の境界を越えて撃てない（8秒）" },
+      FIELD_MEND: { name: "応急修理", effect: "襲撃ごとに1つ無料：味方艦を毎秒2%回復（6秒）" },
     },
   },
 };
