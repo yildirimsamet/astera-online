@@ -330,3 +330,9 @@ Answers 2026-12-16 (§0 item 4): Q1 yes, the owner asks for exactly this ("bir g
   - Sound: six new cues (`capRage`, `capMend`, `capPlasma`, `capBlight`, `capBreaker`, `capSmoke`), cut by `tools/v2-battle-audio.mjs` with a skip so each peak meets the landing; the free mend plays `capMend` softer. Light on the deck per capsule; Breaker and bolts shake the view.
   - VFX briefs and the 2–3 candidates per effect are in `siegeFx.ts` (THE CAPSULES' BEATS) and `CapsuleZones.tsx` (SMOKE); sound picks in the audio tool. Checked in the KM5 practice at 350 px (the lab now brings one of each capsule); no console errors. The S22 look is the owner's playtest.
   - Left: SMOKE and FIELD_MEND still use stand-in icons (`art.ts`).
+- 2026-12-16 **Step 5.9 — full gate** (at 5274a951, with another agent's uncommitted fleet-mind work, engine v4.2, in the tree):
+  - Server, 4 shards on own `_test` DBs: 7,238 passed; red: `asterium-schema` (known enum order), `clan-war-battle` (known flaky), `probe-defence` "one charge shoots down exactly one of two probes" (flaky under load: 36/36 alone).
+  - Rules: red only in the uncommitted v4.2 work (goldens on v4.2, `siege2d-fleet-craft`, `combat2d-determinism`, `siege2d-early-balance`) and the known `combat2d-core` T8 and field-v4 300 ms CPU check.
+  - Web: 14,233 passed; red only the known foreign set (`v2base-pipeline-model` 28, `v2base-building-models` 3, `v2base-ship-look` 3, `v2base-info-sheets`, `v2base-siege-fx` JET, `game-ui/type-scale`) plus `v2/tokens` (raw colours in `FxLab.tsx` and `RocketLab.tsx`, other agents' labs).
+  - Typecheck and lint clean on every file Faz 5 touched.
+  - Faz 5 is done except the painted icons for SMOKE and FIELD_MEND (stand-ins in `art.ts`).
