@@ -60,7 +60,7 @@ const GUN_TYPES = ['BASTION', 'HARPOON', 'MORTAR', 'THORN', 'ARC_PYLON'] as cons
  * sees stealth). Tuned by the realistic-fleet tournament (step 5.5).
  */
 export const GUN_BASE: Readonly<Record<(typeof GUN_TYPES)[number], number>> = {
-  BASTION: 45, HARPOON: 44.3, MORTAR: 9.5, THORN: 27.6, ARC_PYLON: 64.8,
+  BASTION: 40, HARPOON: 39.4, MORTAR: 8.4, THORN: 24.5, ARC_PYLON: 57.6,
 };
 /** Defences and traps paid in crystal instead of alloy to balance the two sinks (G6). */
 const CRYSTAL_PAID: ReadonlySet<BaseItemType> = new Set<BaseItemType>([
@@ -71,7 +71,7 @@ const CRYSTAL_PAID: ReadonlySet<BaseItemType> = new Set<BaseItemType>([
  * ships at it, whose blows grow +8 % a level, so a piece grows as a ship grows (levelMult), not with the whole fleet:
  * CoC-like rows gave wall hp per unit of fleet ×7.7 from KM2 to KM8, and at KM8 ships spent half the siege at walls.
  */
-export const WALL_BASE = 450;
+export const WALL_BASE = 950;
 /** Every CoC building but a wall stands this share of its hp (owner 2026-12-16: "Üs çok kuvvetli");
  *  Astera's own buildings keep the hp they were given. */
 export const BUILDING_HP_TUNE = 0.85;

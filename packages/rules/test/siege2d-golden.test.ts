@@ -13,10 +13,11 @@ const GOLDEN: Record<string, string> = {
   // × 0.25, pace × 0.75); no class multipliers, no Guardian aura. Defences and buildings are retuned in step 5.4.
   // 2026-12-16 (owner: the siege's garrison code is gone): no home ship leaves a hangar in the siege any more; the
   // home fleet fights on the field (battle-golden). These raids now meet guns, walls and traps only.
-  km5Mixed: '387ecae6@3474 70% 2★',
-  specialsRaid: 'ce914b0b@2539 22% 0★',
-  capsulesRaid: '6ded64a9@2638 61% 2★',
-  g9SynergyRaid: '823045e4@4709 61% 1★',
+  // 2026-12-16 (step 5.5): guns at B 40 (GUN_BASE), walls at 950 (WALL_BASE), from the realistic-fleet tournament (G5).
+  km5Mixed: '9b512d50@5032 70% 2★',
+  specialsRaid: '33cc3313@2356 22% 0★',
+  capsulesRaid: '3483cb40@4793 61% 2★',
+  g9SynergyRaid: '8e0cf0dd@4794 61% 1★',
 };
 
 describe('siege2d golden sieges', () => {

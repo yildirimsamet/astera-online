@@ -273,7 +273,7 @@ describe('tree strings in every locale', () => {
       for (const k of ['TRUNK', 'ATTACK', 'DEFENCE'] as const) expect(b.tree.branches[k], `${lang} ${k}`).toBeTruthy();
       for (const k of ['branch', 'chain', 'tip'] as const) expect(b.tree.gate[k], `${lang} gate ${k}`).toContain('{{need}}');
       for (const k of ['BRANCH_LOCKED', 'CHAIN_LOCKED', 'TIP_LOCKED'] as const) expect(b.refuse[k], `${lang} ${k}`).toBeTruthy();
-      expect(Object.keys(b.tree.units).sort(), lang).toEqual(['min', 'pct', 'sec', 'slot']);
+      expect(Object.keys(b.tree.units).sort(), lang).toEqual(['min', 'pct', 'slot']);
     }
   });
 

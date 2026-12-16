@@ -32,6 +32,13 @@ describe('Faz 5 G4: guns on the fleet’s scale', () => {
     }
   });
 
+  // Step 5.5 (realistic-fleet tournament with capsules, KM4–6 × 10 seeds): 1.77★, 3★ 23 %, 0★ 13 % (G5); all defences one
+  // level lower give +7.6 points (owner 2026-12-16: "Yeterli say"; "KM2–3 kolay kalsın"). Walls hold the clock, guns the fleet.
+  it('holds the step 5.5 tuning: guns at about 40 dps a level-1 Bastion, walls at 950', () => {
+    expect(GUN_BASE).toEqual({ BASTION: 40, HARPOON: 39.4, MORTAR: 8.4, THORN: 24.5, ARC_PYLON: 57.6 });
+    expect(WALL_BASE).toBe(950);
+  });
+
   it('the fleet a KM fields is its hangars’ room × the ship level its lab reaches', () => {
     expect(fleetStrength(2)).toBe(40);
     expect(fleetStrength(3)).toBeCloseTo(90 * levelMult(2), 6);
