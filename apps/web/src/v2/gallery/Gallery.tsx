@@ -52,6 +52,7 @@ import { GallerySupport } from './GallerySupport.js';
 import { GalleryMonument } from './GalleryMonument.js';
 import { GalleryAbandon } from './GalleryAbandon.js';
 import { GalleryReports } from './GalleryReports.js';
+import { GalleryBattleLog } from './GalleryBattleLog.js';
 import { GalleryChat } from './GalleryChat.js';
 import { GalleryCommunity } from './GalleryCommunity.js';
 import { GalleryReplay } from './GalleryReplay.js';
@@ -1467,6 +1468,7 @@ function Views({ view }: { view: string }) {
   if (view.startsWith('report-sheet')) return <GalleryReports view={view} />;
   if (view.startsWith('monument-sheet')) return <GalleryMonument capsules={view === 'monument-sheet-capsules'} />;
   if (view === 'abandon-colony') return <GalleryAbandon />;
+  if (view === 'battle-log') return <GalleryBattleLog />;
   if (view.startsWith('replay-')) return <GalleryReplay view={view} />;
   if (view === 'chat' || view.startsWith('chat-')) return <GalleryChat view={view} />;
   if (view === 'feedback' || view.startsWith('announcements')) return <GalleryCommunity view={view} />;

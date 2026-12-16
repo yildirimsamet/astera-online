@@ -459,6 +459,7 @@ export const base2 = {
     outcome: "{{stars}} Sterne · {{percent}} % · Trophäen {{trophies}}",
     outcomeNeutral: "{{stars}} Sterne · {{percent}} %",
     capsulesUsed: "{{count}} Kapseln",
+    defence: { granted: "Erhalten", shield: "Schild", guard: "Schutz", boost: "Produktion ×2", wrecks: "{{count}} Schiffe abgeschossen, Neubau", loot: "Geraubt", lootShare: "{{share}} % der Obergrenze", lootNone: "Nichts geraubt" },
     watch: "Ansehen",
     oldEngine: "Ältere Version: nur die Zusammenfassung ist da",
     speed: "Tempo",

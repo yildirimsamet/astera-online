@@ -459,6 +459,7 @@ export const base2 = {
     outcome: "{{stars}} yıldız · %{{percent}} · kupa {{trophies}}",
     outcomeNeutral: "{{stars}} yıldız · %{{percent}}",
     capsulesUsed: "{{count}} kapsül",
+    defence: { granted: "Kazandığın", shield: "Kalkan", guard: "Koruma", boost: "Üretim ×2", wrecks: "{{count}} gemi düştü, yeniden yapımı", loot: "Giden yük", lootShare: "üst sınırın %{{share}} kadarı", lootNone: "Yük gitmedi" },
     watch: "İzle",
     oldEngine: "Önceki sürüm: yalnız savaş özeti var",
     speed: "Hız",

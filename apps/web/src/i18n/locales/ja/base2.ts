@@ -459,6 +459,7 @@ export const base2 = {
     outcome: "星{{stars}} · {{percent}}% · トロフィー{{trophies}}",
     outcomeNeutral: "星{{stars}} · {{percent}}%",
     capsulesUsed: "カプセル{{count}}個",
+    defence: { granted: "獲得", shield: "シールド", guard: "ガード", boost: "生産×2", wrecks: "{{count}}隻撃墜・再建", loot: "奪われた資源", lootShare: "上限の{{share}}%", lootNone: "奪われた資源なし" },
     watch: "観る",
     oldEngine: "旧バージョン：概要のみ残っています",
     speed: "速度",

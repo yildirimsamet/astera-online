@@ -72,6 +72,17 @@ export const baseViewSchema = z.object({
 export type BaseViewWire = z.infer<typeof baseViewSchema>;
 
 const raidResource = z.object({ ALLOY: z.number(), CRYSTAL: z.number(), DEUTERIUM: z.number() });
+/** What a player defender got and lost (Faz 5 G8): shield, guard and boost granted, the ships shot down with their rebuild bill, the loot lost against the cap. */
+const defenceReport = z.object({
+  shieldUntil: z.string().optional(),
+  guardUntil: z.string().optional(),
+  boostUntil: z.string().optional(),
+  wrecks: z.record(ship, z.number()),
+  rebuild: z.object({ cost: raidResource, seconds: z.number() }),
+  lootLost: raidResource,
+  lootCap: raidResource,
+});
+export type DefenceReport = z.infer<typeof defenceReport>;
 /** Each side's ship skins (owner 2026-12-16); an older server sends none. */
 const raidSkinsSchema = z.object({ ATTACK: shipCosmeticEquipmentSchema, DEFENSE: shipCosmeticEquipmentSchema });
 export type RaidSkins = z.infer<typeof raidSkinsSchema>;
@@ -103,6 +114,7 @@ export const raidViewSchema = z.object({
     capsulesUsed: capsuleCounts.optional(),
     ticks: z.number().optional(),
     quit: z.boolean().optional(),
+    defence: defenceReport.optional(),
   }).nullable(),
   fleet: z.array(fightingShip).optional(),
   capsules: capsuleCounts.optional(),

@@ -339,3 +339,8 @@ button.v2-info__new { background: none; border: 0; padding: 0; color: inherit; c
   color: var(--gk-ink-2);
 }
 .v2-scout__words .gk-peek__rule { display: grid; gap: 2px; margin: var(--gk-s1) 0 0; padding: var(--gk-s1) var(--gk-s2); font-size: var(--gk-t-floor); }
+
+/* Faz 5 G8: the defence report under a defence in the battle log — what it gave, then what it cost. */
+.v2-defence { display: flex; flex-direction: column; gap: var(--gk-s1); margin-top: var(--gk-s1); }
+.v2-defence__grants { display: flex; flex-wrap: wrap; gap: var(--gk-s1); }
+.v2-defence__line { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--gk-s2); }

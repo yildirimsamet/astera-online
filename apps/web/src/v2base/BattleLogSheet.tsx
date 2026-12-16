@@ -8,12 +8,14 @@ import { full } from '../lib/format.js';
 import { countdown } from '../lib/time.js';
 import { Sheet } from '../v2/kit/Sheet.js';
 import { itemArt } from './art.js';
+import { DefenceReport } from './DefenceReport.js';
 import { raidShowsTrophies } from './raidModel.js';
 import { logOutcome } from './replay.js';
 
 /**
  * THE BATTLE LOG (notebook §10.7, step 4.8; CoC's attack and defence log). Every fought raid both
- * ways, newest first: who, how it went (stars, destruction, trophies) and a press to watch it again.
+ * ways, newest first: who, how it went (stars, destruction, trophies) and a press to watch it again. Under a
+ * defence, what it gave and cost the defender (`DefenceReport`, Faz 5 G8).
  */
 export function BattleLogSheet({ now, onWatch, onClose }: { now: number; onWatch: (id: string) => void; onClose: () => void }) {
   const { t } = useTranslation();
@@ -30,7 +32,9 @@ export function BattleLogSheet({ now, onWatch, onClose }: { now: number; onWatch
             const baseDetail = raidShowsTrophies(e)
               ? t('base2.log.outcome', { stars: e.result?.stars ?? 0, percent: e.result?.percent ?? 0, trophies: `${shown >= 0 ? '+' : ''}${full(shown)}` })
               : t('base2.log.outcomeNeutral', { stars: e.result?.stars ?? 0, percent: e.result?.percent ?? 0 });
-            const detail = capsUsed > 0 ? `${baseDetail} · ${t('base2.log.capsulesUsed', { count: capsUsed })}` : baseDetail;
+            const line = capsUsed > 0 ? `${baseDetail} · ${t('base2.log.capsulesUsed', { count: capsUsed })}` : baseDetail;
+            const defence = e.role === 'DEFENDER' ? e.result?.defence : undefined;
+            const detail = defence ? <>{line}<DefenceReport report={defence} now={now} /></> : line;
             return (
               <li key={e.id}>
                 <NewsRow glyph={e.role === 'ATTACKER' ? 'attack' : 'shield'} tone={e.role === 'ATTACKER' ? 'info' : 'hostile'} outcome={logOutcome(e)}
