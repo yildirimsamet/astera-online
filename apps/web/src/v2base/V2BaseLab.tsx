@@ -23,6 +23,7 @@ import { PracticeRaidScreen } from './PracticeRaidScreen.js';
 import { treeView } from './treeModel.js';
 import type { RocketHome } from './rocketHome.js';
 import type { ArmyCounts, Parked } from './parkedModel.js';
+import { OwnSkins } from './shipSkin.js';
 import './v2base.css';
 
 /**
@@ -61,11 +62,13 @@ export function V2BaseLab() {
   }
   if (stage !== null && isBaseItemType(stage)) return <InfoSheet type={stage} level={Number(params.get('level') ?? 1)} {...(stage === 'FLEET_HANGAR' && params.has('fleet') ? { foot: <HangarFleet army={fleet} /> } : {})} onClose={() => undefined} />;
   if (practice === '1') return <PracticeRaidScreen onDone={() => undefined} />;
-  if (practice === 'km5') return <PracticeRaidScreen session={km5Raid} start={km5Battle} onDone={() => undefined} />;
+  // `&skin=dragon`: the attackers' Snipers in the dragon skin (owner 2026-12-16), to judge its look and its fire.
+  if (practice === 'km5') return <OwnSkins.Provider value={params.get('skin') === 'dragon' ? LAB_DRAGON : {}}><PracticeRaidScreen session={km5Raid} start={km5Battle} onDone={() => undefined} /></OwnSkins.Provider>;
   if (practice === 'km3') return <PracticeRaidScreen session={km3Raid} start={km5Battle} onDone={() => undefined} />;
   return <SceneLab />;
 }
 
+const LAB_DRAGON = { SNIPER: 'ship-red-dragon' } as const;
 const ARMY_LAB_T0 = Date.UTC(2026, 11, 14);
 
 /** The army sheet on a sample doc: every army building at level 1, two of each Early ship, one part in work. */

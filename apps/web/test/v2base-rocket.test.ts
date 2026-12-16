@@ -5,8 +5,9 @@ import { createSiege, sampleKm5Base } from '@astera/rules/siege2d';
 import { scoutSession } from '../src/v2base/liveRaid.js';
 import {
   DESCENT_S, DROP_H, FLAME_TOP, HATCH_H, IGNITION_S, ROCKET_H, SCALE,
-  descentAt, liftoffAt, liftoffDue, rocketFrom, rocketSpot, setLegs, shadowAt, shadowRadius,
+  descentAt, liftoffAt, liftoffDue, rocketFrom, rocketSpot, setLegs, shadowAt, shadowRadius, ROCKET_FLAME, rocketFlame,
 } from '../src/v2base/rocket.js';
+import { ENGINE_FLAME_VARIANTS } from '../src/vfx/engineFlames.js';
 import { rocketMotes } from '../src/v2base/siegeFx.js';
 
 /**
@@ -120,6 +121,23 @@ describe('agy\'s model, as the game moves it (owner 2026-12-08: "çok basit ve �
     expect(FLAME_TOP).toBe(0);
     expect(HATCH_H).toBeCloseTo(2.94, 9);
     expect(r.root.getObjectById(r.flame.id)).toBeUndefined();
+  });
+
+  it('burns the studio\'s volume flame (owner 2026-12-16: the cone was amateur), out of the tail and down, full on', () => {
+    expect(ENGINE_FLAME_VARIANTS).toContain(ROCKET_FLAME.variant);
+    const slot = rocketFlame(2.6, 7);
+    expect(slot.variant).toBe(ROCKET_FLAME.variant);
+    expect(slot.length).toBe(2.6);
+    expect(slot.nozzleRadius).toBe(ROCKET_FLAME.radius);
+    expect(slot.throttle).toBe(1);
+    // The flame's own exhaust axis is −Z: in the rocket (nose +Y) it must point straight down, out of the engine exit.
+    const out = new THREE.Vector3(0, 0, -1).transformDirection(slot.matrix);
+    expect(out.x).toBeCloseTo(0, 9);
+    expect(out.y).toBeCloseTo(-1, 9);
+    expect(out.z).toBeCloseTo(0, 9);
+    expect(new THREE.Vector3().setFromMatrixPosition(slot.matrix).length()).toBe(0);
+    const r = rocketFrom(contractModel());
+    expect(r.flame).toBeInstanceOf(THREE.Group);
   });
 
   it('stows its four legs up along the body as the model ships them, and unfolds them 35° out, feet on the ground', () => {

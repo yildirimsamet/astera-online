@@ -2,7 +2,7 @@ import { useFrame } from '@react-three/fiber';
 import { useLayoutEffect } from 'react';
 import type * as THREE from 'three';
 import { FLAME_TOP, ROCKET_H, setLegs } from '../v2base/rocket.js';
-import { useRocketLook } from '../v2base/rocketLook.js';
+import { burnFlame, useRocketLook } from '../v2base/rocketLook.js';
 import { CARGO_ROCKET_LENGTH } from './cargoRocket.js';
 
 /** The hulls of a flight draw at this render order; the rocket's own order (5) is moved up to stand among them. */
@@ -29,8 +29,7 @@ export default function CargoRocket({ at, base }: { at: [number, number, number]
     look.shadow.visible = false;
   }, [look]);
   useFrame(({ clock }) => {
-    look.flameMaterial.uniforms.uTime!.value = clock.elapsedTime;
-    look.rocket.flame.scale.set(1, 3.2 * (0.88 + 0.12 * Math.sin(clock.elapsedTime * 47)), 1);
+    burnFlame(look, 3.2, clock.elapsedTime);
   });
   // Built nose up (+Y, flame down); turned a quarter turn so the nose leads along +Z.
   return <group name="flight-cargo-rocket" position={at} scale={length / ROCKET_H} rotation={[Math.PI / 2, 0, 0]}>

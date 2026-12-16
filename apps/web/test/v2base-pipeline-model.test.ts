@@ -15,8 +15,12 @@ const Gltf = z.object({
   images: z.array(z.object({ mimeType: z.string().optional() })).optional(),
   extensionsUsed: z.array(z.string()).optional(),
   meshes: z.array(z.object({ primitives: z.array(z.object({ attributes: z.record(z.string(), z.number()) })) })),
-  nodes: z.array(z.object({ name: z.string().optional(), children: z.array(z.number()).optional(), rotation: z.array(z.number()).optional() })).optional(),
-  accessors: z.array(z.object({ componentType: z.number(), normalized: z.boolean().optional() })),
+  nodes: z.array(z.object({
+    name: z.string().optional(), children: z.array(z.number()).optional(), rotation: z.array(z.number()).optional(),
+    translation: z.array(z.number()).optional(), scale: z.array(z.number()).optional(), mesh: z.number().optional(),
+  })).optional(),
+  accessors: z.array(z.object({ componentType: z.number(), normalized: z.boolean().optional(), min: z.array(z.number()).optional(), max: z.array(z.number()).optional() })),
+  scenes: z.array(z.object({ nodes: z.array(z.number()) })).optional(),
 });
 
 function gltfOf(path: string): z.infer<typeof Gltf> {
@@ -74,6 +78,31 @@ describe('a shipped image-to-3D building', () => {
     const parent = nodes.find((n) => n.children?.includes(yaw));
     expect(parent).toBeDefined();
     expect(nodes[yaw]?.rotation ?? [0, 0, 0, 1]).toEqual([0, 0, 0, 1]);
+  });
+
+  // A gun's base is drawn still and its head turned (buildingRig.ts): a barrel end left in the base stays pointing one way
+  // while the head turns (harpoon_3, 2026-12-16: its harpoon tip and rear thruster were cut outside the head).
+  it.each(['harpoon', 'harpoon_2', 'harpoon_3'])('%s keeps its whole barrel on its head: the still base stays under the barrel and on its tiles', (id) => {
+    const gltf = gltfOf(resolve(`public/assets/v2base/buildings/${id}.glb`));
+    const nodes = gltf.nodes ?? [];
+    const yaw = nodes.find((n) => n.name === 'yaw');
+    const recoil = nodes.find((n) => n.name === 'recoil');
+    const barrel = (yaw?.translation?.[1] ?? 0) + (recoil?.translation?.[1] ?? 0);
+    expect(recoil).toBeDefined();
+    const still = (gltf.scenes?.[0]?.nodes ?? []).map((i) => nodes[i]).filter((n) => n?.mesh !== undefined && !n.name?.endsWith('_pad'));
+    expect(still.length).toBeGreaterThan(0);
+    for (const node of still) {
+      const mesh = gltf.meshes[node?.mesh ?? -1];
+      const position = gltf.accessors[mesh?.primitives[0]?.attributes.POSITION ?? -1];
+      expect(node?.rotation).toBeUndefined();
+      const unit = position?.normalized && position.componentType === 5122 ? 1 / 32767 : 1;
+      const at = (k: number, v: number | undefined) => (node?.translation?.[k] ?? 0) + (node?.scale?.[k] ?? 1) * (v ?? 0) * unit;
+      expect(at(1, position?.max?.[1])).toBeLessThan(barrel);
+      for (const k of [0, 2]) {
+        expect(at(k, position?.min?.[k])).toBeGreaterThanOrEqual(-1.4);
+        expect(at(k, position?.max?.[k])).toBeLessThanOrEqual(1.4);
+      }
+    }
   });
 
   // Owner 2026-12-10, "alaşım rafineriye lav akma": its melt glows from an emissive map, marked for the flowing glow.

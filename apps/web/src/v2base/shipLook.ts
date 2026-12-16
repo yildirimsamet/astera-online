@@ -103,7 +103,7 @@ export const markHeight = (height: number, ship: ShipType): number => height + s
 export const HULL_COLOR = {
   // 2026-12-15 hulls: measured off their renders (white Swarm, steel Bulwark, sage Sniper, teal Shield, …).
   SWARM: '#aeb6bf', BULWARK: '#5d7f9e', SNIPER: '#7d9475', SHIELD: '#2f8fa0', REPAIR: '#c9a043', SHREDDER: '#3d8088',
-  BOMBER: '#c76a35', HUNTER: '#b8393a', GUARDIAN: '#b8b2a6', ASSASSIN: '#9c2f2d', LANCER: '#b0444c', VORTEX: '#9a82d0', EMP: '#3b74d0',
+  BOMBER: '#c76a35', HUNTER: '#b8393a', GUARDIAN: '#b8b2a6', ASSASSIN: '#9c2f2d', LANCER: '#b0444c', VORTEX: '#a07a48', EMP: '#8a5cd6',
 } as const satisfies Record<ShipType, string>;
 /** The border round a ship, CSS pixels (owner 2026-12-08: a quarter thinner than 1.4, then a device pixel thinner). */
 export const OUTLINE_PX = 0.7;

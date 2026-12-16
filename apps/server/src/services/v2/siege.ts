@@ -10,7 +10,7 @@ import { accounts, missions, planets, v2Bases, v2NeutralBases, v2Raids, type V2R
 import { GameError } from '../planet.js';
 import { publish, publishShard } from '../../stream/bus.js';
 import { docOf, saveBase, settleRow, topLevel } from './base.js';
-import { lockRaid, raidView, underAttackIdOf, type LockedRaid, type RaidRow, type RaidView } from './raids.js';
+import { lockRaid, raidSkins, raidView, underAttackIdOf, type LockedRaid, type RaidRow, type RaidSkins, type RaidView } from './raids.js';
 import { resolveRaid } from './resolve.js';
 
 /**
@@ -198,6 +198,8 @@ export interface ReplayView {
   silenced?: boolean;
   boosts?: SiegeBoosts;
   commands?: BattleCommand[];
+  /** Each side's ship skins (owner 2026-12-16), so a replay shows the ships as they fought. */
+  skins?: RaidSkins;
 }
 
 /**
@@ -233,5 +235,6 @@ export async function raidReplay(db: Db, accountId: string, raidId: string): Pro
     ...summary, replayable: true, seed: r.seed, layout: r.snapshot.layout, garrisons: r.snapshot.garrisons, formation: r.snapshot.formation ?? 'STANDARD', fleet: r.fleet,
     ...(r.capsules && Object.values(r.capsules).some((n) => n > 0) ? { capsules: r.capsules } : {}),
     silenced: r.snapshot.silenced ?? false, ...(r.snapshot.boosts ? { boosts: r.snapshot.boosts } : {}), commands: r.commands,
+    skins: await raidSkins(db, r),
   };
 }

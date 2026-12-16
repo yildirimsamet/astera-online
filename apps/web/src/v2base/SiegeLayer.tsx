@@ -12,7 +12,8 @@ import { advanceLive, drawnAt, takeFieldEvents, type LiveRaid } from './liveRaid
 import { Exhaust, type ExhaustHandle } from './Exhaust.js';
 import { GroundShadows, type ShadowHandle } from './GroundShadows.js';
 import { HealNumbers, type HealHandle } from './HealNumbers.js';
-import { Hulls } from './Hulls.js';
+import { Hulls, type SideSkins } from './Hulls.js';
+import { breathesFire } from './shipSkin.js';
 import type { FleetHandle } from './Fleet.js';
 import { roleMotion } from './roleMotion.js';
 import { Rocket } from './Rocket.js';
@@ -60,8 +61,10 @@ const SMOKE_FRAMES = 64;
 
 const world = (x: number, y: number, h: number): THREE.Vector3 => new THREE.Vector3(x - HALF, h, y - HALF);
 
-export function SiegeLayer({ live, motion, speed = 1, onFrame, clan = null }: {
+export function SiegeLayer({ live, motion, speed = 1, onFrame, clan = null, skins }: {
   live: LiveRaid;
+  /** Each side's ship skins (owner 2026-12-16); none, every hull its own. */
+  skins?: SideSkins;
   /** The raider's clan: its flag stands beside the cargo rocket (`Rocket.tsx`). Null, none (a replay's raider is not the viewer). */
   clan?: { tag: string; tier?: ClanTagTier | null | undefined } | null;
   /** Told of every hit, so what is struck dips. */
@@ -91,7 +94,7 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame, clan = null }: {
   const landings = useMemo(() => new Landings(), []);
   const shake = useRef(0);
   /** Each ship's cruise height, eased toward the one it should fly at (over walls, along them, at a wall). */
-  const flight = useRef(new Map<number, { ship: UnitSprite['ship']; h: number }>());
+  const flight = useRef(new Map<number, { ship: UnitSprite['ship']; team: UnitSprite['team']; h: number }>());
   const bars = useRef(new Map<string, Bar>());
   const plumes = useRef(new Map<string, Plume>());
   /** Each ship's hull + barrier last seen and when it last dropped (s, the clock's), for its bars (review B2). */
@@ -182,14 +185,14 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame, clan = null }: {
     for (const u of units) {
       const want = flightHeight(u, siege?.units[u.idx]);
       const was = flight.current.get(u.idx);
-      flight.current.set(u.idx, { ship: u.ship, h: was ? easeHeight(was.h, want, step) : want });
+      flight.current.set(u.idx, { ship: u.ship, team: u.team, h: was ? easeHeight(was.h, want, step) : want });
       alive.add(u.idx);
     }
     for (const idx of flight.current.keys()) if (!alive.has(idx)) flight.current.delete(idx);
     const place = (idx: number): Place | undefined => {
       const at = drawnPos.get(idx);
       const f = flight.current.get(idx);
-      return at && f ? { x: at.x, y: at.y, h: f.h + bobOf(idx, clock.elapsedTime), yaw: headings.yaw(idx), width: shipLook(f.ship) } : undefined;
+      return at && f ? { x: at.x, y: at.y, h: f.h + bobOf(idx, clock.elapsedTime), yaw: headings.yaw(idx), width: shipLook(f.ship), ...(breathesFire(f.ship, skins?.[f.team]) ? { fire: true } : {}) } : undefined;
     };
     // What the hand feels this frame (review E3): a fall, one of my losses now and then, a star won.
     const felt = battleHaptic(moments, clock.elapsedTime - lossFelt.current);
@@ -345,7 +348,7 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame, clan = null }: {
       <BattleMarks ref={marks} />
       <Exhaust ref={exhaust} />
       <GroundShadows ref={shadows} />
-      <Hulls ref={hulls} />
+      <Hulls ref={hulls} skins={skins} />
       <HealNumbers ref={heals} />
       {/* agy's model loads on its own: the battle never waits for it. */}
       <Suspense fallback={null}><Rocket live={live} speed={speed} spawn={(m) => fx.current?.spawn(m)} clan={clan} /></Suspense>

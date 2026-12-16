@@ -5,7 +5,7 @@ import { BattleResult, type BattleResultRow } from '../game-ui/index.js';
 import { full } from '../lib/format.js';
 import { countdown } from '../lib/time.js';
 import { RESOURCE_ART, V2_ART } from '../ui/assets.js';
-import { shipArt } from './kitModels.js';
+import { useShipArt } from './shipSkin.js';
 import type { FieldStory } from './fieldStory.js';
 import { lootFit, type Outcome, type fleetReport } from './outcome.js';
 
@@ -25,6 +25,7 @@ export function RaidEnd({ outcome, trophies = true, fleet, room, homeMs, full: f
   homeMs?: number | undefined;
   onDone: () => void;
 }) {
+  const shipArt = useShipArt();
   const { t } = useTranslation();
   const fit = room ? lootFit(outcome.loot, room) : {};
   const warn = (r: StoredResource) => { const n = fit[r]; return n === undefined ? {} : { warn: n === 0 ? t('base2.live.noRoom') : t('base2.live.fits', { amount: full(n) }) }; };

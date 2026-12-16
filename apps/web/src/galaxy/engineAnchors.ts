@@ -24,10 +24,11 @@ const ANCHORS: Readonly<Record<string, readonly Vec3Tuple[]>> = {
   [FLEET_V2_ASSET_MANIFEST.BALLISTA.model]: [[0.107, 0.06, -0.482], [-0.107, 0.06, -0.482]],
   [FLEET_V2_ASSET_MANIFEST.NULLIFIER.model]: [[0.19, 0, -0.47], [-0.19, 0, -0.47]],
   [FLEET_V2_ASSET_MANIFEST.PALADIN.model]: [[0.11, 0.03, -0.477], [0, 0.03, -0.488], [-0.11, 0.03, -0.477]],
+  // 2026-12-16 (owner): Girdap's and EMP's own new hulls, their two main drives read off a ray from behind.
+  [FLEET_V2_ASSET_MANIFEST.WARDEN.model]: [[0.15, 0.04, -0.441], [-0.15, 0.04, -0.441]],
+  [FLEET_V2_ASSET_MANIFEST.SENTINEL.model]: [[0.0553, 0, -0.447], [-0.0553, 0, -0.447]],
   '/assets/models/ships/rampart.glb': [[0, 0.1281, -0.363]],
-  '/assets/models/ships/warden.glb': [[0.1138, 0.0397, -0.394], [-0.1165, 0.0397, -0.392]],
   '/assets/models/ships/courier.glb': [[0.214, 0.1958, -0.486], [-0.214, 0.1958, -0.486]],
-  '/assets/models/ships/sentinel.glb': [[0.1246, 0.2235, -0.49], [-0.1246, 0.2235, -0.49]],
   '/assets/models/ships/wayfarer.glb': [[0.1408, 0.1312, -0.493], [-0.1435, 0.1312, -0.493]],
   '/assets/models/ships/tempest.glb': [[0.1435, 0.0675, -0.48], [-0.1435, 0.0675, -0.48]],
   '/assets/models/ships/leviathan.glb': [[0.1219, 0.0594, -0.5], [-0.1246, 0.0594, -0.5]],

@@ -8,9 +8,9 @@ import type { Marker } from '../src/galaxy/Squadrons.js';
 import { HULLS, MOBILE_HULLS } from '@astera/rules';
 
 describe('shared flight and equipped-engine attachments', () => {
-  const markers: Marker[] = (['CORSAIR', 'CITADEL', 'VIPER', 'LEVIATHAN', 'DART'] as const)
+  const markers: Marker[] = (['SNIPER', 'CITADEL', 'VIPER', 'LEVIATHAN', 'DART'] as const)
     .map(hull => ({ hull, filled: 1, ordinal: 0 }));
-  const skins = { CORSAIR: 'ship-red-dragon', CITADEL: 'ship-shark', VIPER: 'ship-scorpion', LEVIATHAN: 'ship-stingray' } as const;
+  const skins = { SNIPER: 'ship-red-dragon', CITADEL: 'ship-shark', VIPER: 'ship-scorpion', LEVIATHAN: 'ship-stingray' } as const;
 
   it('uses the equipped body’s own ports for both ordinary and purchased engine effects', () => {
     const units = formationEngineUnits(markers, [[3, 2, -5]], 2, skins, .8);
@@ -23,13 +23,13 @@ describe('shared flight and equipped-engine attachments', () => {
     expect(units[0]?.at).toEqual([3, 2, -5]);
     expect(units[1]?.at).toEqual([0, 0, 0]);
     expect(units[4]?.nozzles).toEqual(nativeEngineAnchors(HULL_MODEL.DART));
-    // The inherited Corsair pose would move this skin's engine well above its own mouth.
-    expect(hullPoseLift('CORSAIR')).toBeGreaterThan(0);
+    // The inherited Sniper pose would move this skin's engine well above its own mouth.
+    expect(hullPoseLift('SNIPER')).toBeGreaterThan(0);
     expect(units[0]?.nozzles[0]?.[1]).toBeLessThan(0);
   });
 
   it('restores stock ports when equipment is absent or mapped to the wrong hull', () => {
-    const units = formationEngineUnits(markers, [], 1, { CORSAIR: 'ship-shark' });
+    const units = formationEngineUnits(markers, [], 1, { SNIPER: 'ship-shark' });
     for (const [index, marker] of markers.entries()) {
       expect(units[index]?.nozzles).toEqual(nativeEngineAnchors(HULL_MODEL[marker.hull]));
     }

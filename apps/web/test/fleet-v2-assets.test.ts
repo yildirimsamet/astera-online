@@ -210,7 +210,7 @@ describe('Fleet V2 canonical assets', () => {
       DART: { rotation: [0, 0, 0], height: 0.12 },
       PIKE: { rotation: [0, 0, 0], height: 0.14 },
       RAMPART: { rotation: [0, 0, 0], height: 0.12 },
-      WARDEN: { rotation: [1, 0, 0], height: 0.06 },
+      WARDEN: { rotation: [0, 0, 0], height: 0.06 },
       COURIER: { rotation: [0, 0, 0], height: 0.12 },
       VIPER: { rotation: [0, 0, 0], height: 0.15 },
       TALON: { rotation: [0, 0, 0], height: 0.1 },
@@ -233,10 +233,11 @@ describe('Fleet V2 canonical assets', () => {
   });
 
   it('pins the nose axes measured in the six-side viewer', () => {
-    // The eleven hulls renewed on 2026-12-15 were posed nose to -z by tools/polish_ship.py (ShipLab-checked).
+    // The eleven hulls renewed on 2026-12-15, and the Girdap (WARDEN) and EMP (SENTINEL) hulls renewed 2026-12-16, were
+    // posed nose to -z by tools/polish_ship.py (ShipLab-checked).
     const measured = {
-      DART: '-z', PIKE: '-z', RAMPART: '+x', WARDEN: '+x', COURIER: '+x',
-      VIPER: '-z', TALON: '-z', STRONGHOLD: '-z', SENTINEL: '+z', WAYFARER: '+x',
+      DART: '-z', PIKE: '-z', RAMPART: '+x', WARDEN: '-z', COURIER: '+x',
+      VIPER: '-z', TALON: '-z', STRONGHOLD: '-z', SENTINEL: '-z', WAYFARER: '+x',
       TEMPEST: '+x', BALLISTA: '-z', LEVIATHAN: '+x', PRAETORIAN: '+z', ATLAS: '+z',
       NULLIFIER: '-z', GARBAGE_COLLECTOR: '-z', CATACLYSM: '-x', CORSAIR: '-z',
       CITADEL: '-z', PALADIN: '-z', ARGOSY: '-x',

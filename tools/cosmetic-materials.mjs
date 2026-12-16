@@ -3,8 +3,13 @@ import { createRequire } from 'node:module';
 import { realpathSync } from 'node:fs';
 import { applyUvTransform } from './monument-textures.mjs';
 
+/**
+ * Masters that bring their own light map, painted where it belongs (the renewed dragon's white neon eyes, owner
+ * 2026-12-16): kept as authored, never re-derived from the paint.
+ */
+export const AUTHORED_LIGHT_SKINS = ['red-dragon'];
+
 export const SKIN_PALETTES = {
-  'red-dragon': { cool: [111, 240, 250], warm: [255, 99, 66], coolLight: .24, warmLight: .1, redPaint: 1.16 },
   scorpion: { cool: [152, 114, 239], warm: [255, 171, 76], coolLight: .21, warmLight: .14 },
   shark: { cool: [69, 213, 250], warm: [222, 157, 74], coolLight: .25, warmLight: .05 },
   stingray: { cool: [61, 229, 203], warm: [99, 239, 208], coolLight: .23, warmLight: .09 },
@@ -13,7 +18,6 @@ export const SKIN_PALETTES = {
 
 /** Measured mesh intersections in the six-side viewer; normalized authored model space. */
 const FEATURES = {
-  'red-dragon': [-1, 1].map(sign => ({ center: [-.372, .0015, sign * .039], radius: [.024, .013, .014], color: [36, 190, 255] })),
   shark: [-1, 1].map(sign => ({ center: [-.398, -.024, sign * .035], radius: [.023, .021, .015], color: [68, 218, 255] })),
   stingray: [-1, 1].map(sign => ({ center: [sign * .049, -.006, .246], radius: [.016, .020, .025], color: [90, 255, 215] })),
   scorpion: [
@@ -103,19 +107,27 @@ export function polishSkinPixels(source, palette) {
         color[index + channel] = Math.round(source[index + channel] * .3 + accent[channel] * brightness * .7);
         emissive[index + channel] = Math.round(accent[channel] * brightness * light);
       }
-    } else if (palette.redPaint && r > g * 1.8 && r > b * 1.8 && r > 65) {
-      color[index] = Math.min(255, Math.round(r * palette.redPaint));
     }
   }
   return { color, emissive };
 }
 
 export async function polishCosmeticMaterial(document, name) {
+  const authored = AUTHORED_LIGHT_SKINS.includes(name);
   const palette = SKIN_PALETTES[name];
-  if (!palette) throw new Error(`No approved cosmetic palette: ${name}`);
+  if (!palette && !authored) throw new Error(`No approved cosmetic palette: ${name}`);
   const fromCli = createRequire(`${realpathSync('node_modules/@gltf-transform/cli')}/`);
   const sharp = fromCli('sharp');
   const { KHRMaterialsEmissiveStrength } = fromCli('@gltf-transform/extensions');
+  if (authored) {
+    for (const material of document.getRoot().listMaterials()) {
+      if (!material.getEmissiveTexture()) throw new Error(`${name}: an authored-light master needs its own emissive map`);
+      material.setEmissiveFactor([1, 1, 1]);
+      material.setExtension('KHR_materials_emissive_strength', document.createExtension(KHRMaterialsEmissiveStrength)
+        .createEmissiveStrength().setEmissiveStrength(3));
+    }
+    return;
+  }
   for (const material of document.getRoot().listMaterials()) {
     const base = material.getBaseColorTexture();
     if (!base) throw new Error(`${name}: a cosmetic needs its authored surface map`);

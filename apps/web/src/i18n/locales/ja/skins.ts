@@ -11,7 +11,7 @@ export const skins = {
   "productship-scorpion": "スコーピオン",
   "productship-shark": "ホエール",
   "productship-stingray": "スティングレイ",
-  "storyRedDragonSHIP": "鮮やかな深紅の装甲、鋭い翼、繊細なアイスブルーのパネルライト。",
+  "storyRedDragonSHIP": "深紅の装甲、鋭い翼、白いネオンの目。ビームではなく炎を吐く。",
   "storyScorpionSHIP": "暗い金属の爪、琥珀色の装飾、紫に光る尾。",
   "storySharkSHIP": "鋼の船体に冷たいシアンのパネルと鋭いひれ。",
   "storyStingraySHIP": "幅広い暗色の翼を走る繊細なターコイズの光。",

@@ -11,7 +11,7 @@ import { full } from '../lib/format.js';
 import { phaseOf, type SceneItem } from './baseView.js';
 import { flyResource } from './flyResource.js';
 import { timeLeft } from './hudModel.js';
-import { shipArt } from './kitModels.js';
+import { useShipArt } from './shipSkin.js';
 import { noteOnce, type Machine } from './machines.js';
 import { chimneysOf, roofOf } from './spriteModel.js';
 import { roofMarkVisible, type SiteMark } from './siteModel.js';
@@ -114,6 +114,7 @@ function Won({ cleared }: { cleared: ClearedNow }) {
 }
 
 function Mark({ mark, now, onCollect }: { mark: SiteMark; now: number; onCollect: (from: DOMRect) => void }) {
+  const shipArt = useShipArt();
   const { t } = useTranslation();
   const box = useRef<HTMLDivElement>(null);
   switch (mark.kind) {

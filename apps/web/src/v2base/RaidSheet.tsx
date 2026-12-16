@@ -8,7 +8,7 @@ import type { RaidView } from '../api/v2Schemas.js';
 import { GameButton, SectionTag } from '../game-ui/index.js';
 import { playSound } from '../lib/sound.js';
 import { countdown } from '../lib/time.js';
-import { shipArt } from './kitModels.js';
+import { useShipArt } from './shipSkin.js';
 import { Sheet } from '../v2/kit/Sheet.js';
 import { raidStatus } from './raidModel.js';
 import type { Refusal } from './useBaseCommand.js';
@@ -33,6 +33,7 @@ export function RaidSheet({ raid, now, onRefused, onAttack, onClose }: {
 }
 
 function Under({ raid, now, onRefused, onAttack }: { raid: RaidView; now: number; onRefused: (r: Refusal) => void; onAttack: () => void }) {
+  const shipArt = useShipArt();
   const { t } = useTranslation();
   const api = useApi();
   const client = useQueryClient();

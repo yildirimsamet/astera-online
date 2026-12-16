@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GRID, type ResourceAmounts, type StoredResource } from '@astera/rules/base2d';
+import type { EngineFlameOptions, EngineFlameVariant } from '../vfx/engineFlames.js';
 import type { LiveRaid } from './liveRaid.js';
 
 /**
@@ -21,6 +22,17 @@ export const ROCKET_MODEL = '/assets/v2base/rocket/cargo_rocket.glb';
 export const HATCH_H = 2.94;
 /** The engine exit, where the flame starts (model units, the model's `flame` empty). */
 export const FLAME_TOP = 0;
+/**
+ * Its exhaust (owner 2026-12-16: the cone was "çok amatörce"): the studio's volume flame the Yarık ships burn
+ * (`src/vfx/engineFlames.ts`), in one of its recipes, as wide as the engine bell (model units).
+ */
+export const ROCKET_FLAME: { variant: EngineFlameVariant; radius: number } = { variant: 'cryo', radius: 0.22 };
+/** The flame laid in the rocket's frame (nose +Y): at the engine exit, its exhaust (the flame's −Z) straight down. */
+const FLAME_DOWN = new THREE.Matrix4().makeRotationX(-Math.PI / 2);
+/** Its one flame slot at `length` model units, full on (`seed` keeps two rockets' flames apart). */
+export function rocketFlame(length: number, seed: number): EngineFlameOptions {
+  return { variant: ROCKET_FLAME.variant, matrix: FLAME_DOWN, length, nozzleRadius: ROCKET_FLAME.radius, throttle: 1, seed };
+}
 /** The body's radius across its middle (model units). */
 const BODY_R = 0.6;
 export const DROP_H = 28;
@@ -71,7 +83,7 @@ export function lootGrowth(prev: Record<string, ResourceAmounts>, next: Record<s
 }
 
 /** The rocket as the game moves it: its model under `root`, the hull mesh, the four leg pivots and the flame (kept apart). */
-export interface Rocket { root: THREE.Group; hull: THREE.Mesh; legs: THREE.Object3D[]; flame: THREE.Mesh }
+export interface Rocket { root: THREE.Group; hull: THREE.Mesh; legs: THREE.Object3D[]; flame: THREE.Group }
 
 /** The soft dark under it: darker and wider as it comes down (`h` its height above the ground). */
 export function shadowAt(h: number): { alpha: number; scale: number } {
@@ -103,7 +115,8 @@ export function rocketFrom(model: THREE.Object3D): Rocket {
   });
   const root = new THREE.Group();
   root.add(copy);
-  const flame = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.45, 1, 16, 1, true).translate(0, -0.5, 0));
+  // The flame's place, kept apart from the hull; `useRocketLook` lights the volume flame in it.
+  const flame = new THREE.Group();
   flame.visible = false;
   const rocket = { root, hull, legs, flame };
   setLegs(rocket, 0);

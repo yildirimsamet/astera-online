@@ -1,5 +1,5 @@
 import type { SceneItem } from './baseView.js';
-import { BUILDING_MODELS } from './buildingModels.generated.js';
+import { BUILDING_MODELS, BUILDING_TIER_MODELS, type BuildingModelEntry } from './buildingModels.generated.js';
 import type { Live } from './spriteModel.js';
 
 /**
@@ -8,14 +8,72 @@ import type { Live } from './spriteModel.js';
  */
 export interface BuildingModel { url: string; half: number; deep: number; top: number; below: number; clips: readonly string[]; ink: string | null }
 
+const toModel = (m: BuildingModelEntry): BuildingModel => ({
+  url: `/assets/v2base/buildings/${m.file}.glb`, half: m.half, deep: m.deep, top: m.top, below: m.below, clips: m.clips, ink: m.ink,
+});
+
 const MODELS: Readonly<Record<string, BuildingModel>> = Object.fromEntries(
-  Object.entries(BUILDING_MODELS).map(([type, m]) => [type, { url: `/assets/v2base/buildings/${m.file}.glb`, half: m.half, deep: m.deep, top: m.top, below: m.below, clips: m.clips, ink: m.ink }]),
+  Object.entries(BUILDING_MODELS).map(([type, m]) => [type, toModel(m)]),
 );
+const TIER_MODELS: Readonly<Record<string, BuildingModel>> = Object.fromEntries(
+  Object.entries(BUILDING_TIER_MODELS).map(([key, m]) => [key, toModel(m)]),
+);
+
+/** Visual tier thresholds for 3D building models (4–5 level buildings advance at 2/4, CC at 3/6, longer ladders at 4/8). */
+const MODEL_TIER_FROM: Readonly<Record<string, readonly [number, number]>> = {
+  COMMAND_CENTER: [3, 6],
+  BUILDER_DOCK: [2, 4],
+  CAPSULE_LAB: [2, 4],
+  INTERCEPT_RAMP: [2, 4],
+  MINING_DOCK: [2, 4],
+  PROBE_BATTERY: [2, 4],
+  WEAPONS_WORKSHOP: [2, 4],
+  MODULE_WORKSHOP: [2, 3],
+};
+
+/** Buildings wearing another's models until their own arrive (K7: the Module Workshop wears the Weapons Workshop's). */
+const MODEL_ALIAS: Readonly<Partial<Record<string, string>>> = { MODULE_WORKSHOP: 'WEAPONS_WORKSHOP' };
+const modelSource = (type: string): string => MODEL_ALIAS[type] ?? type;
+
+export function modelTier(type: string, level: number): 1 | 2 | 3 {
+  const [second, third] = MODEL_TIER_FROM[type] ?? [4, 8];
+  return level >= third ? 3 : level >= second ? 2 : 1;
+}
 
 /** How far a model turns where it stands: a turned rectangle a quarter (`sceneItems`); a wall's line turn is its kit post's. */
 export const modelTurn = (item: Pick<SceneItem, 'kind' | 'yaw'>): number => (item.kind === 'BUILDING' ? item.yaw : 0);
 
-export const modelOf = (type: string): BuildingModel | null => (Object.hasOwn(MODELS, type) ? MODELS[type] ?? null : null);
+const DIRECTIONAL_DEFENSES: ReadonlySet<string> = new Set([
+  'BASTION', 'HARPOON', 'MORTAR', 'THORN', 'PROBE_BATTERY', 'INTERCEPT_RAMP',
+]);
+
+/**
+ * Nearest cardinal base-edge heading for static defense weapons (whose models face `+Z` at `yaw = 0`).
+ * Snapping to 90° steps keeps square base pads flush with the tile grid while aiming barrels toward the closest edge.
+ */
+export function defenseEdgeYaw(item: Pick<SceneItem, 'type' | 'wx' | 'wz'>): number {
+  if (!DIRECTIONAL_DEFENSES.has(item.type)) return 0;
+  if (Math.abs(item.wx) < 1e-3 && Math.abs(item.wz) < 1e-3) return 0;
+  if (Math.abs(item.wz) >= Math.abs(item.wx)) return item.wz >= 0 ? 0 : Math.PI;
+  return item.wx >= 0 ? Math.PI / 2 : -Math.PI / 2;
+}
+
+export function modelOf(type: string, level = 1): BuildingModel | null {
+  const src = modelSource(type);
+  if (!Object.hasOwn(MODELS, src)) return null;
+  const tier = modelTier(type, level);
+  if (tier > 1) {
+    const key = `${src}_${String(tier)}`;
+    if (Object.hasOwn(TIER_MODELS, key)) return TIER_MODELS[key] ?? null;
+  }
+  return MODELS[src] ?? null;
+}
+
+/** Instancing bucket key for `BuildingModels` so tiers of the same building type render with their own GLB. */
+export function modelKey(type: string, level = 1): string {
+  const tier = modelTier(type, level);
+  return tier > 1 && Object.hasOwn(TIER_MODELS, `${modelSource(type)}_${String(tier)}`) ? `${type}_${String(tier)}` : type;
+}
 
 /**
  * A model framed on an info stage (owner 2026-12-11, T-01: as the ships show). It turns, so what it sweeps is its footprint's
@@ -34,9 +92,9 @@ export function figureFrame(model: Pick<BuildingModel, 'half' | 'deep' | 'top' |
   return { scale, lift: model.below * scale + FIGURE_BOX.foot };
 }
 
-/** Buildings, traps and debris (owner 2026-12-11) stand as models; walls keep their own line, a building site its scaffold. */
+/** Buildings, traps, walls (posts) and debris stand as 3D models; a building site keeps its scaffold. */
 export const modelShown = (item: Pick<SceneItem, 'kind' | 'type'>, live: Live = {}): boolean =>
-  item.kind !== 'WALL' && live.site === undefined && modelOf(item.type) !== null;
+  live.site === undefined && modelOf(item.type) !== null;
 
 /** The loop a model plays: its work while it works, else its idle, else none (it stands still). */
 export function clipOf(type: string, working: boolean): string | null {

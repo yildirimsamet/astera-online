@@ -11,7 +11,7 @@ export const skins = {
   "productship-scorpion": "Akrep",
   "productship-shark": "Balina",
   "productship-stingray": "Vatoz",
-  "storyRedDragonSHIP": "Kızıl zırh ve keskin kanatlar arasında buz mavisi kor gözler.",
+  "storyRedDragonSHIP": "Kızıl zırh, keskin kanatlar ve beyaz neon gözler. Işın değil, alev püskürtür.",
   "storyScorpionSHIP": "Mor kor gözler, kehribar zırh hatları ve kızgın bir iğne.",
   "storySharkSHIP": "Çelik gövde, camgöbeği kor gözler ve kanat uçlarından süzülen çift motor izi.",
   "storyStingraySHIP": "Koyu kanatlara işlenmiş turkuaz hatlar ve yeşim kor gözler.",

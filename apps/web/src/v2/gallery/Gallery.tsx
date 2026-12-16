@@ -3,6 +3,7 @@ import { GalleryMoon } from './GalleryMoon.js';
 import { GameKitGallery, isKitView } from './GameKitGallery.js';
 import { D1DraftGallery } from './D1DraftGallery.js';
 import { AssetLab } from './AssetLab.js';
+import { RocketLab } from './RocketLab.js';
 import { ShipLab } from './ShipLab.js';
 import { FxLab } from './FxLab.js';
 import { CommanderPresenceGallery } from './CommanderPresenceGallery.js';
@@ -1607,11 +1608,11 @@ function Views({ view }: { view: string }) {
     const [engineId, flagId] = view.slice('cosmetic-fleet:'.length).split(':');
     return <CosmeticFleetGallery engineId={engineId} flagId={flagId} />;
   }
-  if (view === 'ship-skin-fleet') return <CosmeticFleetGallery shipSkins={{ CORSAIR: 'ship-red-dragon', CITADEL: 'ship-shark', VIPER: 'ship-scorpion', LEVIATHAN: 'ship-stingray' }} />;
+  if (view === 'ship-skin-fleet') return <CosmeticFleetGallery shipSkins={{ SNIPER: 'ship-red-dragon', CITADEL: 'ship-shark', VIPER: 'ship-scorpion', LEVIATHAN: 'ship-stingray' }} />;
   if (view === 'ship-skin-inventory') return <Sheet detents={['full']} bleed kit={{ art: artIconSrc('cos-planet'), tone: 'self' }} eyebrow={t('skins.collection')} title={t('menu.skinsInventoryLabel')} onClose={noop}>
     <SkinInventoryContent onEquip={noop} onEquipCosmetic={noop} onOpenShop={noop} pending={null} failure={null}
       collection={{ ownedSkinIds: [], ownedCosmeticIds: ['ship-red-dragon', 'ship-shark', 'ship-scorpion', 'ship-stingray'], planets: [],
-        equipment: { SHIP: { CORSAIR: 'ship-red-dragon', CITADEL: 'ship-shark', VIPER: 'ship-scorpion', LEVIATHAN: 'ship-stingray' } } }} />
+        equipment: { SHIP: { SNIPER: 'ship-red-dragon', CITADEL: 'ship-shark', VIPER: 'ship-scorpion', LEVIATHAN: 'ship-stingray' } } }} />
   </Sheet>;
   if (view.startsWith('cosmetic-card:')) {
     const [id = '', angle] = view.slice('cosmetic-card:'.length).split(':');
@@ -2066,6 +2067,7 @@ export function Gallery({ view }: { view: string | null }) {
   if (view !== null && isKitView(view)) return <GameKitGallery view={view} />;
   if (view === 'asset-lab') return <AssetLab />;
   if (view === 'ship-lab') return <ShipLab />;
+  if (view === 'rocket-lab') return <RocketLab />;
   if (view === 'fx-lab') return <FxLab />;
   if (view === 'd1-draft') return <D1DraftGallery />;
   if (view === 'commander-presence') return <CommanderPresenceGallery />;

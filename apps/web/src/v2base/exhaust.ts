@@ -26,8 +26,9 @@ const NOZZLES: Readonly<Record<ShipType, Nozzles>> = {
   GUARDIAN: { side: [-0.11, 0, 0.11], back: 0.48, wide: 0.1 },
   ASSASSIN: { side: [0], back: 0.41, wide: 0.17 },
   LANCER: { side: [-0.101, 0.101], back: 0.455, wide: 0.14 },
-  VORTEX: { side: [-0.1, 0.1], back: 0.34, wide: 0.14 },
-  EMP: { side: [-0.15, 0.15], back: 0.36, wide: 0.15 },
+  // 2026-12-16 (owner): Girdap's and EMP's own new hulls.
+  VORTEX: { side: [-0.15, 0.15], back: 0.44, wide: 0.12 },
+  EMP: { side: [-0.055, 0.055], back: 0.44, wide: 0.1 },
 };
 /** The most nozzles a hull has. */
 export const MOST_NOZZLES = 4;

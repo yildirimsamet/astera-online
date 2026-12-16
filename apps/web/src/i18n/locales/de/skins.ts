@@ -11,7 +11,7 @@ export const skins = {
   "productship-scorpion": "Skorpion",
   "productship-shark": "Wal",
   "productship-stingray": "Rochen",
-  "storyRedDragonSHIP": "Leuchtend rote Panzerung, scharfe Flügel und feine eisblaue Panellichter.",
+  "storyRedDragonSHIP": "Rote Panzerung, scharfe Flügel und weiße Neonaugen. Statt eines Strahls speit er Feuer.",
   "storyScorpionSHIP": "Dunkle Metallklauen, bernsteinfarbene Akzente und ein violett beleuchteter Schwanz.",
   "storySharkSHIP": "Kühle cyanfarbene Paneele und scharfe Flossen auf einem Stahlrumpf.",
   "storyStingraySHIP": "Feine türkisfarbene Lichtakzente ziehen sich über breite, dunkle Flügel.",

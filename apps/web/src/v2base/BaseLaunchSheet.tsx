@@ -18,7 +18,7 @@ import { describe, useToast } from '../ui/Toast.js';
 import { Figure, Figures } from '../v2/kit/Figure.js';
 import { Sheet } from '../v2/kit/Sheet.js';
 import { capsuleArt, itemArt } from './art.js';
-import { shipArt } from './kitModels.js';
+import { useShipArt } from './shipSkin.js';
 import { baseLaunchPlan, wholeFleet } from './launchPlan.js';
 import { rocketHome, rocketRefusal } from './rocketHome.js';
 
@@ -35,6 +35,7 @@ export function BaseLaunchSheet({ planet, target, title, neutral = false, onLaun
   onLaunched: () => void;
   onClose: () => void;
 }) {
+  const shipArt = useShipArt();
   const { t } = useTranslation();
   const say = useToast();
   const api = useApi();

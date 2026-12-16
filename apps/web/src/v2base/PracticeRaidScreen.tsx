@@ -1,7 +1,8 @@
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MEYDAN, battleResult, fieldToWorld, fleetAfterBattle, type BaseSide } from '@astera/rules/siege2d';
 import { ArrivalCurtain } from './sceneReady.js';
+import { OwnSkins } from './shipSkin.js';
 import { playSound } from '../lib/sound.js';
 import { countdown } from '../lib/time.js';
 import { BaseScene } from './BaseScene.js';
@@ -34,6 +35,8 @@ export function PracticeRaidScreen({ session = practiceSession, start = practice
   clan?: { tag: string } | null;
 }) {
   const { t } = useTranslation();
+  const own = useContext(OwnSkins);
+  const skins = useMemo(() => ({ ATTACK: own }), [own]);
   const [live] = useState(session);
   const [, setFrame] = useState(0);
   const [over, setOver] = useState(false);
@@ -96,7 +99,7 @@ export function PracticeRaidScreen({ session = practiceSession, start = practice
       <BaseScene items={items} motion={move} hands={hands} focus={focus} pose={raidPose(live)} reach={FIELD_REACH}>
         {!ended && (
           <Suspense fallback={null}>
-            <SiegeLayer motion={siegeMotion} live={live} onFrame={onFrame} clan={clan} />
+            <SiegeLayer motion={siegeMotion} live={live} onFrame={onFrame} clan={clan} skins={skins} />
           </Suspense>
         )}
       </BaseScene>

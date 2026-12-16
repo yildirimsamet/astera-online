@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { phaseOf, type SceneItem } from './baseView.js';
-import { clipOf, idleLook, modelOf, modelTurn, shadowDue, shadowMoved } from './buildingModels.js';
+import { clipOf, defenseEdgeYaw, idleLook, modelKey, modelOf, modelTurn, shadowDue, shadowMoved } from './buildingModels.js';
 import { BUILDING_OUTLINE, buildingRim } from './buildingOutline.js';
 import { BuildingRig } from './buildingRig.js';
 import { spotKind, type SpotKind } from './siegeFx.js';
@@ -109,28 +109,30 @@ export function roomLight(gl: THREE.WebGLRenderer): THREE.Texture {
 }
 
 export function BuildingModels(props: Props) {
-  const byType = useMemo(() => {
-    const out = new Map<string, SceneItem[]>();
+  const byModel = useMemo(() => {
+    const out = new Map<string, { type: string; level: number; items: SceneItem[] }>();
     for (const item of props.items) {
-      if (!modelOf(item.type)) continue;
-      const list = out.get(item.type);
-      if (list) list.push(item); else out.set(item.type, [item]);
+      if (!modelOf(item.type, item.level)) continue;
+      const key = modelKey(item.type, item.level);
+      const bucket = out.get(key);
+      if (bucket) bucket.items.push(item);
+      else out.set(key, { type: item.type, level: item.level, items: [item] });
     }
     return out;
   }, [props.items]);
   return (
     <>
-      {[...byType].map(([type, items]) => (
-        <Suspense key={type} fallback={null}>
-          <TypeModels {...props} type={type} items={items} />
+      {[...byModel].map(([key, bucket]) => (
+        <Suspense key={key} fallback={null}>
+          <TypeModels {...props} type={bucket.type} level={bucket.level} items={bucket.items} />
         </Suspense>
       ))}
     </>
   );
 }
 
-function TypeModels({ type, items, live, selectedId = null, lifted = false, motion, onSpot }: Props & { type: string }) {
-  const model = modelOf(type);
+function TypeModels({ type, level, items, live, selectedId = null, lifted = false, motion, onSpot }: Props & { type: string; level: number }) {
+  const model = modelOf(type, level);
   const gltf = useLoader(GLTFLoader, model?.url ?? '', meshopt);
   const gl = useThree((s) => s.gl);
   const size = useThree((s) => s.size);
@@ -181,7 +183,7 @@ function TypeModels({ type, items, live, selectedId = null, lifted = false, moti
       return mesh;
     });
     // Its border (buildingOutline.ts): each part drawn again from behind, pushed out to a thin line in its own paint.
-    const ink = buildingRim(type);
+    const ink = buildingRim(type, level);
     const screen = new THREE.Vector2(1, 1);
     const rimMaterial = ink ? new THREE.ShaderMaterial({
       vertexShader: outlineVertex(BUILDING_OUTLINE.back.toFixed(2)), fragmentShader: OUTLINE_FRAGMENT,
@@ -202,7 +204,7 @@ function TypeModels({ type, items, live, selectedId = null, lifted = false, moti
     const all = [...materials.values(), ...(rimMaterial ? [rimMaterial] : [])];
     const spots = rig.spots.flatMap((spot) => { const kind = spotKind(spot.name); return kind ? [{ spot, kind }] : []; });
     return { rig, meshes, rims, lights, spots, ink, screen, group, materials: all, melting, moving: rig.parts.some((p) => p.node !== null) };
-  }, [gltf, gl, surface, room, lifted, type]);
+  }, [gltf, gl, surface, room, lifted, type, level]);
   useLayoutEffect(() => {
     built.screen.set(size.width * dpr, size.height * dpr);
   }, [built, size, dpr]);
@@ -221,7 +223,8 @@ function TypeModels({ type, items, live, selectedId = null, lifted = false, moti
       const m = item.ruin ? null : motion?.(item, seconds + phase) ?? null;
       const clip = item.ruin ? null : clipOf(type, m !== null);
       rig.pose(clip, seconds + phase, { yaw: m?.heading ?? l.heading ?? outward(item) + (item.ruin ? 0 : idleLook(item, seconds)), recoil: m?.recoil });
-      place.at.makeRotationY(modelTurn(item)).setPosition(item.wx, lifted ? LIFT : item.ruin ? -RUIN.sink : 0, item.wz);
+      const baseTurn = modelTurn(item) + (built.moving ? 0 : defenseEdgeYaw(item));
+      place.at.makeRotationY(baseTurn).setPosition(item.wx, lifted ? LIFT : item.ruin ? -RUIN.sink : 0, item.wz);
       if (item.ruin) place.at.multiply(place.part.makeScale(1, RUIN.squash, 1));
       if (onSpot && m !== null) {
         for (const { spot, kind } of spots) onSpot(`${item.id}:${spot.name}`, kind, rig.spotAt(spot, place.spot).applyMatrix4(place.at), seconds, (phase / (Math.PI * 2) + spot.name.length * 0.137) % 1);

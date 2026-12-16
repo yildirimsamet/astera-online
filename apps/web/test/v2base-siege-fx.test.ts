@@ -187,6 +187,26 @@ describe('v2 battle effects', () => {
     expect(motes.some((m) => m.from[0] === 20 && m.from[1] === 21)).toBe(true);
   });
 
+  /** Owner 2026-12-16: the dragon-skinned Sniper's shot is "ışın değil alev": a stream of fire, not the rail. */
+  it('a Sniper in the dragon skin breathes a stream of fire from its mouth to the target instead of the rail', () => {
+    const place = (fire: boolean) => (idx: number): Place | undefined =>
+      (idx === 4 ? { x: 1, y: 2, h: SHIP_H, yaw: 0, width: 2, ...(fire ? { fire: true } : {}) } : idx === 7 ? { x: 9, y: 2, h: SHIP_H, yaw: 0, width: 2 } : undefined);
+    for (const kind of ['BLOW', 'SHOT'] as const) {
+      const rail = motesOf(moment({ kind, by: 'SNIPER', from: 4, to: 7 }), place(false));
+      expect(rail.some((m) => m.art === 'RAIL')).toBe(true);
+      const fire = motesOf(moment({ kind, by: 'SNIPER', from: 4, to: 7 }), place(true));
+      expect(fire.some((m) => m.art === 'RAIL' || m.art === 'LINE')).toBe(false);
+      // A stream: several burning puffs leave the mouth one after another, swelling as they fly to the target.
+      const stream = fire.filter((m) => m.heat && m.from[0] < 5 && m.to[0] > 5);
+      expect(stream.length).toBeGreaterThanOrEqual(5);
+      expect(new Set(stream.map((m) => m.delay)).size).toBe(stream.length);
+      for (const m of stream) expect(m.size[1]).toBeGreaterThan(m.size[0]);
+      expect(stream.every((m) => fiery(m.color))).toBe(true);
+      // and it lands: the target burns
+      expect(fire.some((m) => m.from[0] === 9 && m.heat)).toBe(true);
+    }
+  });
+
   it('a Repair ship’s touch is green and never a weapon', () => {
     const motes = motesOf(moment({ kind: 'HEAL', by: 'REPAIR', from: 0, to: 1 }), none);
     expect(motes.some((m) => m.art === 'PLUS')).toBe(true);

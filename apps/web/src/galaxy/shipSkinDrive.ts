@@ -10,7 +10,8 @@ interface Drive {
 
 /** Measured surface points, centered and normalized to one unit, nose on +Z. */
 export const SHIP_SKIN_DRIVES: Record<ShipSkinId, Drive> = {
-  'ship-red-dragon': { slots: [{ position: [0, -.032, -.405], yaw: 0 }], width: .26, length: .24 },
+  // 2026-12-16: the renewed dragon's one big tail nozzle, its lip read by rays from behind.
+  'ship-red-dragon': { slots: [{ position: [0, -.01, -.44], yaw: 0 }], width: .2, length: .24 },
   'ship-scorpion': { slots: [
     { position: [-.06, -.10, -.310], yaw: 0 }, { position: [.06, -.10, -.310], yaw: 0 },
   ], width: .17, length: .20 },

@@ -53,21 +53,24 @@ describe('multi-category cosmetics', () => {
   });
   it('binds the four commissioned models to their approved hulls, never to another hull', () => {
     for (const [id, hull, name] of [
-      ['ship-red-dragon', 'CORSAIR', 'red-dragon'],
+      // 2026-12-16 (owner): the Korsan is retired, so the dragon is now the Nişancı's look.
+      ['ship-red-dragon', 'SNIPER', 'red-dragon'],
       ['ship-scorpion', 'VIPER', 'scorpion'],
       ['ship-shark', 'CITADEL', 'shark'],
       ['ship-stingray', 'LEVIATHAN', 'stingray'],
     ] as const) {
       const item = shipCosmeticForHull(hull, id);
-      expect(item).toMatchObject({ category: 'SHIP', hull, free: false,
-        model: `/assets/models/ships/skins/${name}/model.glb`,
-        lodModel: `/assets/models/ships/skins/${name}/model_lod.glb`,
-        previewModel: `/assets/models/ships/skins/${name}/model_preview.glb`,
-      });
+      expect(item).toMatchObject({ category: 'SHIP', hull, free: false });
+      // A renewed master carries its content version (`?v=`), so the phone's immutable /assets cache cannot keep the old one.
+      for (const [key, suffix] of [['model', ''], ['lodModel', '_lod'], ['previewModel', '_preview']] as const) {
+        expect(item?.[key]).toMatch(new RegExp(`^/assets/models/ships/skins/${name}/model${suffix}\\.glb(\\?v=[a-f0-9]{10})?$`));
+      }
+      if (name === 'red-dragon') expect(item?.model).toMatch(/\?v=[a-f0-9]{10}$/);
       expect(shipCosmeticForHull('DART', id)).toBeNull();
       expect(canEquipCosmetic(id, 'SHIP', [])).toBe(false);
       expect(canEquipCosmetic(id, 'SHIP', [id])).toBe(true);
     }
+    expect(shipCosmeticForHull('CORSAIR', 'ship-red-dragon')).toBeNull();
     for (const id of ['ring-aurora', 'constructor', 'missing', null, undefined]) {
       expect(shipCosmeticForHull('CORSAIR', id)).toBeNull();
     }

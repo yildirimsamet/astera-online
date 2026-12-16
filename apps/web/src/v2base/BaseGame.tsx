@@ -25,6 +25,8 @@ import { orbitCall } from './OrbitCall.js';
 import { nextRefresh, unfinishedRaid } from './raidModel.js';
 import type { Refusal } from './useBaseCommand.js';
 import { V2Shell } from './V2Shell.js';
+import { useSkins } from '../api/queries.js';
+import { OwnSkins } from './shipSkin.js';
 
 /**
  * THE BASE GAME OVER THE OLD GALAXY (owner 2026-12-03: "evren → galaksi → üs"). On a v2 server the galaxy, its
@@ -50,6 +52,9 @@ export function BaseGameHost({ open, warm = false, onOpen, onClose, children }: 
   const client = useQueryClient();
   const raidsQuery = useQuery({ queryKey: keys.v2Raids, queryFn: () => api.v2Raids(), refetchInterval: 30_000 });
   const raids = useMemo(() => raidsQuery.data ?? [], [raidsQuery.data]);
+  // The skins the commander wears on their own ships (owner 2026-12-16): base, cards and battles show them.
+  const skinsQuery = useSkins();
+  const ownSkins = useMemo(() => skinsQuery.data?.equipment?.SHIP ?? {}, [skinsQuery.data]);
   const [fighting, setFighting] = useState<RaidView | null>(null);
   // A page that dropped or was refreshed mid-raid goes back to its scout or battle (A); one closed here stays closed.
   const closed = useRef(new Set<string>());
@@ -136,6 +141,7 @@ export function BaseGameHost({ open, warm = false, onOpen, onClose, children }: 
     </Suspense>
   );
   return (
+    <OwnSkins.Provider value={ownSkins}>
     <BaseGameContext.Provider value={value}>
       {/* The base lies inside the shell, over the galaxy and under its dock and pages (owner 2026-12-04, K5). */}
       <BaseScreenContext.Provider value={base}>
@@ -149,5 +155,6 @@ export function BaseGameHost({ open, warm = false, onOpen, onClose, children }: 
         {fighting && <LiveRaidScreen raid={fighting} onRefused={onRefused} onDone={() => { closed.current.add(fighting.id); setFighting(null); }} />}
       </Suspense>
     </BaseGameContext.Provider>
+    </OwnSkins.Provider>
   );
 }

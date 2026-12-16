@@ -18,8 +18,8 @@ it('does not leak cosmetics through radar, effect-only battles, or other craft t
 });
 
 it('shows a model skin only for a disclosed hull actually in this flight', () => {
-  const looks = new Map([['flight', { shipSkins: { CORSAIR: 'ship-red-dragon' as const, CITADEL: 'ship-shark' as const } }]]);
-  expect(decorateCosmeticContacts([{ ...base, kind: 'fleet', fleet: { CITADEL: 2, CORSAIR: 0 } }], looks)[0]?.appearance)
+  const looks = new Map([['flight', { shipSkins: { SNIPER: 'ship-red-dragon' as const, CITADEL: 'ship-shark' as const } }]]);
+  expect(decorateCosmeticContacts([{ ...base, kind: 'fleet', fleet: { CITADEL: 2, SNIPER: 0 } }], looks)[0]?.appearance)
     .toEqual({ shipSkins: { CITADEL: 'ship-shark' } });
   for (const contact of [
     { ...base, kind: 'fleet' as const }, { ...base, kind: 'unknown' as const, fleet: { CITADEL: 2 } },

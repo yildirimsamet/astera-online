@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { expect, it } from 'vitest';
 import { z } from 'zod';
 import { createHash } from 'node:crypto';
-import { COSMETICS, EFFECT_SKIN_IDS } from '@astera/rules';
+import { COSMETICS, EFFECT_SKIN_IDS, cosmeticById } from '@astera/rules';
 
 it('ships actual product cards and valid model files for every non-planet cosmetic', () => {
   for (const id of EFFECT_SKIN_IDS) {
@@ -12,10 +12,10 @@ it('ships actual product cards and valid model files for every non-planet cosmet
     expect(file.byteLength, id).toBeGreaterThan(1000);
   }
   for (const item of COSMETICS) if (item.model) {
-    const path = resolve('public', item.model.slice(1));
+    const path = resolve('public', item.model.split('?')[0]!.slice(1));
     expect(existsSync(path), item.id).toBe(true);
     expect(item.previewModel).toBeTruthy();
-    expect(existsSync(resolve('public', item.previewModel!.slice(1)))).toBe(true);
+    expect(existsSync(resolve('public', item.previewModel!.split('?')[0]!.slice(1)))).toBe(true);
     const file = readFileSync(path);
     expect(file.toString('ascii', 0, 4)).toBe('glTF');
     const jsonLength = file.readUInt32LE(12);
@@ -31,7 +31,8 @@ it('ships actual product cards and valid model files for every non-planet cosmet
 
 it('organizes ship masters without changing their supplied contents and delivers bounded flight/LOD models', () => {
   const sources = [
-    ['red-dragon', 'ce2f63008ef5'], ['scorpion', 'f044d82b0845'],
+    // 2026-12-16 (owner): the renewed dragon, polished, white neon eyes (its own authored light).
+    ['red-dragon', 'eabf6c17d06c'], ['scorpion', 'f044d82b0845'],
     ['shark', '50a708c8edb0'], ['stingray', 'ee7046b0c639'],
   ];
   const schema = z.object({
@@ -55,4 +56,16 @@ it('organizes ship masters without changing their supplied contents and delivers
     const card = readFileSync(resolve('public/assets/images/cosmetics/ships', `ship-${name}.webp`));
     expect(card.toString('ascii', 8, 12)).toBe('WEBP');
   }
+});
+
+it('stamps a renewed skin\'s URLs with its built model\'s content, so a rebuild cannot hide behind the phone\'s cache', () => {
+  for (const item of COSMETICS) {
+    const version = item.model?.split('?v=')[1];
+    if (!item.model || version === undefined) continue;
+    const built = readFileSync(resolve('public', item.model.split('?')[0]!.slice(1)));
+    expect(createHash('sha256').update(built).digest('hex').slice(0, 10), item.id).toBe(version);
+    expect(item.lodModel?.endsWith(`?v=${version}`), item.id).toBe(true);
+    expect(item.previewModel?.endsWith(`?v=${version}`), item.id).toBe(true);
+  }
+  expect(cosmeticById('ship-red-dragon')?.model).toContain('?v=');
 });

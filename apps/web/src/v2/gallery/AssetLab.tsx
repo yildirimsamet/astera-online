@@ -13,7 +13,9 @@ const SurfaceLab = lazy(() => import('../../v2base/SurfaceLab.js').then(m => ({ 
 export function AssetLab() {
   const params = new URLSearchParams(window.location.search);
   if (params.get('lab') === '1') return <Suspense fallback={null}><SurfaceLab initialModel={params.get('b')} /></Suspense>;
-  const items = labItems(labTypes(params.get('b')), Number(params.get('cols') ?? 6));
+  const tierParam = params.get('tier');
+  const tier = tierParam === 'all' ? 'all' : tierParam === '2' ? 2 : tierParam === '3' ? 3 : 1;
+  const items = labItems(labTypes(params.get('b')), Number(params.get('cols') ?? (tier === 'all' ? 9 : 6)), tier);
   const zoom = Number(params.get('z') ?? 32);
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'var(--v2-void)' }}>

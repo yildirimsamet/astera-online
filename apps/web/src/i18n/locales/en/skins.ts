@@ -11,7 +11,7 @@ export const skins = {
   "productship-scorpion": "Scorpion",
   "productship-shark": "Whale",
   "productship-stingray": "Stingray",
-  "storyRedDragonSHIP": "Vivid crimson armour, razor wings and fine ice-blue panel lights.",
+  "storyRedDragonSHIP": "Crimson armour, razor wings and white neon eyes. It breathes fire, not a beam.",
   "storyScorpionSHIP": "Dark metallic claws, amber accents and a violet-lit tail.",
   "storySharkSHIP": "Cold cyan panels and sharp fins over a steel hull.",
   "storyStingraySHIP": "Fine turquoise light accents cross broad, dark wings.",

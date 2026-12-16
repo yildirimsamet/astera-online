@@ -285,7 +285,8 @@ const PATH_POLICY = {
   // The hulls renewed on 2026-12-15 carry a baked-AO plate whose 768px encode lands at 310–440 KB; 512px brings them
   // back inside the 300 KB transfer budget (the Pike's denser geometry needs 448px), finer than a pixel still at the
   // battle's and the galaxy's closest zoom.
-  ...Object.fromEntries(['stronghold', 'citadel', 'garbage-collector', 'talon', 'viper', 'ballista', 'nullifier', 'paladin']
+  // The Girdap (warden) and EMP (sentinel) hulls renewed 2026-12-16 encode at 347/372 KB at 768px: the same 512px plate.
+  ...Object.fromEntries(['stronghold', 'citadel', 'garbage-collector', 'talon', 'viper', 'ballista', 'nullifier', 'paladin', 'warden', 'sentinel']
     .map((id) => [`ships/${id}.glb`, { texture: 512, simplify: false }])),
   'ships/pike.glb': { texture: 448, simplify: false },
 };

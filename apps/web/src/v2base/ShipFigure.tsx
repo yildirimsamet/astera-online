@@ -1,12 +1,11 @@
 import { Canvas, useFrame, useLoader, useThree } from '@react-three/fiber';
-import { Suspense, useEffect, useMemo, useRef } from 'react';
+import { Suspense, useContext, useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { ShipType } from '@astera/rules/base2d';
 import { spaceSkyCube } from '../galaxy/SpaceLighting.js';
-import { FLEET_V2_ASSET_MANIFEST } from '../ui/fleet-v2-assets.js';
 import { bakeHull } from './hullModel.js';
-import { KIT_SHIPS } from './kitModels.js';
+import { OwnSkins, shipDress } from './shipSkin.js';
 import { meshopt } from './useKitMesh.js';
 
 /**
@@ -30,7 +29,9 @@ export function ShipFigure({ ship }: { ship: ShipType }) {
 const SPIN = 0.45;
 
 function Hull({ ship }: { ship: ShipType }) {
-  const asset = FLEET_V2_ASSET_MANIFEST[KIT_SHIPS[ship]];
+  // The commander's own ship: in the skin they wear on it (owner 2026-12-16).
+  const skins = useContext(OwnSkins);
+  const asset = useMemo(() => shipDress(ship, skins), [ship, skins]);
   const gltf = useLoader(GLTFLoader, asset.model, meshopt);
   const gl = useThree((s) => s.gl);
   const turn = useRef<THREE.Group>(null);

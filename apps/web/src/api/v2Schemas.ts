@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { CAPSULE_TYPES, MODULE_IDS, SHIP_TYPES, TREE_NODE_IDS, isBaseItemType, isTrap, type BaseBuildingType, type BaseDoc, type CocTrapId, type LayoutItem } from '@astera/rules/base2d';
 import { BASE_SIDES, FORMATIONS } from '@astera/rules/siege2d';
+import { shipCosmeticEquipmentSchema } from './schemas.js';
 
 /** The v2 base as the server sends it (`GET /api/v2/base` and every base mutation, plan §6.2). */
 const ship = z.enum(SHIP_TYPES);
@@ -71,6 +72,9 @@ export const baseViewSchema = z.object({
 export type BaseViewWire = z.infer<typeof baseViewSchema>;
 
 const raidResource = z.object({ ALLOY: z.number(), CRYSTAL: z.number(), DEUTERIUM: z.number() });
+/** Each side's ship skins (owner 2026-12-16); an older server sends none. */
+const raidSkinsSchema = z.object({ ATTACK: shipCosmeticEquipmentSchema, DEFENSE: shipCosmeticEquipmentSchema });
+export type RaidSkins = z.infer<typeof raidSkinsSchema>;
 /** One raid as either side sees it (`apps/server/src/services/v2/raids.ts` `raidView`); the defender is not sent the fleet. */
 export const raidViewSchema = z.object({
   id: z.string(),
@@ -102,6 +106,7 @@ export const raidViewSchema = z.object({
   }).nullable(),
   fleet: z.array(fightingShip).optional(),
   capsules: capsuleCounts.optional(),
+  skins: raidSkinsSchema.optional(),
 });
 export type RaidView = z.infer<typeof raidViewSchema>;
 export const raidListSchema = z.array(raidViewSchema);
@@ -167,6 +172,7 @@ export const replaySchema = z.object({
   silenced: z.boolean().default(false),
   boosts: boostsSchema.optional(),
   commands: z.array(commandSchema).optional(),
+  skins: raidSkinsSchema.optional(),
 });
 export type ReplayView = z.infer<typeof replaySchema>;
 /** `POST /api/v2/raids/:id/resume`: a dropped page's scout (how long it has run) or battle (every order so far, how long it has run). */

@@ -61,15 +61,19 @@ describe('planet skin ownership and equipment', () => {
       })).statusCode).toBe(200);
     }
     expect((await equip('ship-shark', 'CORSAIR')).statusCode).toBe(400);
+    expect((await equip('ship-red-dragon', 'CORSAIR')).statusCode).toBe(400);
     expect((await equip(null)).statusCode).toBe(400);
     expect((await equip(null, 'unknown-hull')).statusCode).toBe(400);
     expect((await equip(null, '__proto__')).statusCode).toBe(400);
     const results = await Promise.all([equip('ship-red-dragon'), equip('ship-shark', 'CITADEL')]);
     expect(results.map(result => result.statusCode)).toEqual([200, 200]);
     const read = async () => skinCollectionSchema.parse((await app.inject({ method: 'GET', url: '/api/skins', headers: player })).json());
-    expect((await read()).equipment).toEqual({ SHIP: { CORSAIR: 'ship-red-dragon', CITADEL: 'ship-shark' } });
+    expect((await read()).equipment).toEqual({ SHIP: { SNIPER: 'ship-red-dragon', CITADEL: 'ship-shark' } });
     expect((await equip(null, 'CITADEL')).statusCode).toBe(200);
-    expect((await read()).equipment).toEqual({ SHIP: { CORSAIR: 'ship-red-dragon' } });
+    expect((await read()).equipment).toEqual({ SHIP: { SNIPER: 'ship-red-dragon' } });
+    // A dragon worn on the retired Korsan before 2026-12-16 is read on the Nişancı, its new hull, never dropped.
+    await fixture.db.update(accounts).set({ cosmeticEquipment: { SHIP: { CORSAIR: 'ship-red-dragon' } } }).where(eq(accounts.id, fixture.accountIds[1]!));
+    expect((await read()).equipment).toEqual({ SHIP: { SNIPER: 'ship-red-dragon' } });
     await fixture.db.update(cosmeticEntitlements).set({ revokedAt: fixture.clock.now() })
       .where(eq(cosmeticEntitlements.cosmeticId, 'ship-red-dragon'));
     expect((await read()).equipment).toEqual({});

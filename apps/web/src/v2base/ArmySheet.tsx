@@ -9,7 +9,7 @@ import { compact } from '../lib/format.js';
 import { cardClock, countdown } from '../lib/time.js';
 import { RESOURCE_ART } from '../ui/assets.js';
 import { PART_ART, capsuleArt, itemArt } from './art.js';
-import { shipArt } from './kitModels.js';
+import { useShipArt } from './shipSkin.js';
 import { Sheet } from '../v2/kit/Sheet.js';
 import { partEffect, partSlots, refit, type ArmyView } from './armyModel.js';
 import { PartDialog, usePartViews } from './PartDialog.js';
@@ -32,7 +32,6 @@ const TABS: readonly ArmyTab[] = ['SHIPYARD', 'LAB', 'REPAIR', 'CAPSULES', 'WORK
 /** Five across a phone: each name under its mark, so none breaks mid-word. */
 const TAB_GLYPH: Readonly<Record<ArmyTab, GlyphId>> = { SHIPYARD: 'rocket', LAB: 'flask', REPAIR: 'repair', CAPSULES: 'crate', WORKSHOP: 'settings' };
 const LAB_SEGMENTS: readonly LabSegment[] = ['SHIPS', 'TREE'];
-const artOf = (ship: ShipType): string => shipArt(ship);
 const PRICE_ART: Readonly<Record<string, string>> = { ALLOY: RESOURCE_ART.alloy, CRYSTAL: RESOURCE_ART.crystal, DEUTERIUM: RESOURCE_ART.deuterium };
 const heldOf = (held: { alloy: number; crystal: number; deuterium: number; gem: number }, resource: string): number =>
   resource === 'ALLOY' ? held.alloy : resource === 'CRYSTAL' ? held.crystal : resource === 'DEUTERIUM' ? held.deuterium : held.gem;
@@ -48,6 +47,7 @@ export function ArmySheet({ view, tree, now, tab, held, onTab, onOpenTree, onCom
   onCommand: (cmd: BaseCommand) => void;
   onClose: () => void;
 }) {
+  const artOf = useShipArt();
   const { t } = useTranslation();
   const why = (code: string | null) => (code === null || code === 'NOT_ENOUGH' ? null : t(`base2.refuse.${refusalKey(code)}`));
   const name = (ship: ShipType) => t(`base2.ships.${ship}`);
@@ -169,13 +169,13 @@ export function ArmySheet({ view, tree, now, tab, held, onTab, onOpenTree, onCom
         {tab === 'REPAIR' && (
           <>
             {view.repair.refusal === 'NO_YARD' ? <EmptyState art={itemArt('REPAIR_YARD', 1)} title={t('base2.refuse.NO_YARD')} body="" /> : view.repair.endsAt !== null ? (
-              <Running art={shipArt('REPAIR')} title={t('base2.army.repairing')} left={countdown(view.repair.endsAt - now)} />
+              <Running art={artOf('REPAIR')} title={t('base2.army.repairing')} left={countdown(view.repair.endsAt - now)} />
             ) : (
               view.repair.wounded === 0 ? (
                 // Beside wrecks to rebuild the empty dock is one quiet line, not the page.
                 view.rebuild.wrecks.length + view.rebuild.queue.length > 0
                   ? <p className="gk-label">{t('base2.army.noWounded')}</p>
-                  : <EmptyState art={shipArt('REPAIR')} title={t('base2.army.noWounded')} body="" />
+                  : <EmptyState art={artOf('REPAIR')} title={t('base2.army.noWounded')} body="" />
               ) : (
                 <div className="grid gap-2">
                   <p>{t('base2.army.wounded', { count: view.repair.wounded })}</p>
@@ -261,6 +261,7 @@ function Workshop({ view, now, held, onCommand, onPartInfo, slotsOf }: {
   onPartInfo: (part: { module: ModuleId; level: number }) => void;
   slotsOf: (ship: ShipType) => PartSlotView[];
 }) {
+  const shipArt = useShipArt();
   const { t } = useTranslation();
   const shop = view.workshop;
   if (shop.level === 0) return <EmptyState art={itemArt('MODULE_WORKSHOP', 1)} title={t('base2.modules.noWorkshop')} body="" />;

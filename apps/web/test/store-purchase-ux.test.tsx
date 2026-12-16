@@ -53,7 +53,7 @@ function show({ getPricing = () => Promise.resolve(response(pricing)),
 it('lets customers compare server prices and hull compatibility on ship, ring and probe cards before selecting them', async () => {
   show();
   const dragon = await screen.findByRole('button', { name: /^Dragon.*€4.49/ });
-  expect(dragon).toHaveTextContent('For Corsair');
+  expect(dragon).toHaveTextContent('For Sniper');
   expect(screen.getByRole('button', { name: /^Whale.*€5.99/ })).toHaveTextContent('For Citadel');
   expect(screen.getByText('One payment · while Astera Online operates')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: /^Planet rings/ }));

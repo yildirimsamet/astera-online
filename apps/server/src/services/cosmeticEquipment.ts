@@ -17,7 +17,10 @@ function validateEquipment(source: CosmeticEquipment, owned: readonly string[]):
   const ships: ShipCosmeticEquipment = {};
   for (const hull of MOBILE_HULLS) {
     const id = source.SHIP?.[hull];
-    if (id && shipCosmeticForHull(hull, id) && owned.includes(id)) ships[hull] = id;
+    if (!id || !owned.includes(id)) continue;
+    // A skin moved to another hull (the dragon, Korsan to Nişancı, owner 2026-12-16) follows it, unless that slot has its own.
+    const home = shipCosmeticForHull(hull, id) ? hull : cosmeticById(id)?.hull;
+    if (home && (home === hull || !source.SHIP?.[home])) ships[home] = id;
   }
   if (Object.keys(ships).length) equipment.SHIP = ships;
   return equipment;

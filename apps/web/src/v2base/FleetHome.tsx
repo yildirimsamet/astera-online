@@ -8,7 +8,7 @@ import { full } from '../lib/format.js';
 import { armyView } from './armyModel.js';
 import type { ArmyTab } from './ArmySheet.js';
 import { useBaseGame } from './baseGame.js';
-import { shipArt } from './kitModels.js';
+import { useShipArt } from './shipSkin.js';
 
 /** The ships at home by kind and level: the most first, then in the Army's order, the higher level first. */
 export function homeShips(army: BaseDoc['army']): { ship: ShipType; level: number; count: number }[] {
@@ -28,6 +28,7 @@ export function homeShips(army: BaseDoc['army']): { ship: ShipType; level: numbe
  * A ship card opens the Shipyard, where ships are made.
  */
 export function FleetHome({ doc, now, onArmy }: { doc: BaseDoc; now: number; onArmy: (tab: ArmyTab) => void }) {
+  const shipArt = useShipArt();
   const { t } = useTranslation();
   const view = armyView(doc, now);
   const rows = homeShips(doc.army);

@@ -31,7 +31,7 @@ export function CosmeticFleetGallery({ shipSkins, engineId, flagId }: { shipSkin
     const now = serverNow();
     const arriveAt = new Date(now + 30 * 60_000);
     return [{ id: 'cosmetic-flight', kind: 'fleet', targetName: 'Preview', minutesRemaining: 30, arriveAt,
-      fleet: shipSkins ? { DART: 1, CORSAIR: 1, CITADEL: 1, VIPER: 1, LEVIATHAN: 1 } : { DART: 8 * PER_MODEL, VIPER: 4 * PER_MODEL, COURIER: 4 * PER_MODEL },
+      fleet: shipSkins ? { DART: 1, SNIPER: 1, CITADEL: 1, VIPER: 1, LEVIATHAN: 1 } : { DART: 8 * PER_MODEL, VIPER: 4 * PER_MODEL, COURIER: 4 * PER_MODEL },
       path: { from: { x: shipSkins ? -10 : -100, y: 0, z: 0 }, to: { x: shipSkins ? 10 : 100, y: 0, z: 0 }, departAt: new Date(now - 30 * 60_000), arriveAt },
     }];
   }, [shipSkins]);

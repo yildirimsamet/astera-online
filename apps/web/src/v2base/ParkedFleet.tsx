@@ -1,11 +1,12 @@
 import { useFrame } from '@react-three/fiber';
-import { useEffect, useMemo, useRef } from 'react';
+import { useContext, useEffect, useMemo, useRef } from 'react';
 import { GRID, spanOf } from '@astera/rules/base2d';
 import { ARRIVAL_S, ARRIVAL_STAGGER_S, PARK_SCALE, arrivalAt, arrivalOrigins, newArrivals, parkedLimit, trainedSince, type ArmyCounts, type Origin, type Parked, type Yard } from './parkedModel.js';
 import type { UnitSprite } from './siegeView.js';
 import type { FleetHandle } from './Fleet.js';
 import { GroundShadows, type ShadowHandle } from './GroundShadows.js';
 import { Hulls } from './Hulls.js';
+import { OwnSkins } from './shipSkin.js';
 
 const HALF = GRID.size / 2;
 /** Parked ships sit on their circles, smaller than in flight, nose to the viewer's left so their shapes read. */
@@ -23,6 +24,9 @@ const NEARER = 2;
  */
 export function ParkedFleet({ parked, counts, yards }: { parked: readonly Parked[]; counts: ArmyCounts; yards: readonly Yard[] }) {
   const hulls = useRef<FleetHandle>(null);
+  // The commander's own ships in the skins they wear (owner 2026-12-16).
+  const own = useContext(OwnSkins);
+  const skins = useMemo(() => ({ ATTACK: own }), [own]);
   const shadows = useRef<ShadowHandle>(null);
   const units = useMemo(() => parked.map((p, idx): UnitSprite => ({ idx, ship: p.ship, team: 'ATTACK', x: p.wx + HALF, y: p.wz + HALF, health: 1, faded: false })), [parked]);
   // A ship not seen here before flies in from the sky (the first look just shows them standing).
@@ -60,7 +64,7 @@ export function ParkedFleet({ parked, counts, yards }: { parked: readonly Parked
   return (
     <>
       <GroundShadows ref={shadows} />
-      <Hulls ref={hulls} lift={LIFT} scale={PARK_SCALE} largest={LARGEST} nearer={NEARER} flying={false} />
+      <Hulls ref={hulls} lift={LIFT} scale={PARK_SCALE} largest={LARGEST} nearer={NEARER} flying={false} skins={skins} />
     </>
   );
 }

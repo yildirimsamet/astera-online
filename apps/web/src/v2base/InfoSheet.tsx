@@ -22,8 +22,7 @@ export function InfoSheet({ type, level, tree, warning, foot, onClose }: { type:
     <Sheet kit={{ tone: 'self', meta: t('base2.card.level', { level }) }} title={name} detents={['fit']} placement="page" onClose={onClose}>
       <div className="grid gap-2">
         {warning !== undefined && <Banner variant="strip" tone="warn" glyph="warn" title={warning} />}
-        {/* walls stand in the base as their own line, never as a lone block: their stage keeps the picture */}
-        <UnitStage art={itemArt(type, level)} label={name} {...(type === 'ENERGY_WALL' ? {} : { figure: <BuildingFigure type={type} level={level} /> })}><LevelBadge level={level} /></UnitStage>
+        <UnitStage art={itemArt(type, level)} label={name} figure={<BuildingFigure type={type} level={level} />}><LevelBadge level={level} /></UnitStage>
         <StatBlock view={buildingView(type, level, tree, t)} />
         {info.notes.length > 0 && (
           <div className="grid gap-1">

@@ -1,7 +1,7 @@
 import { randomInt } from 'node:crypto';
 import { alias } from 'drizzle-orm/pg-core';
 import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, lte, ne, or, sql } from 'drizzle-orm';
-import type { NeutralTier } from '@astera/rules';
+import type { NeutralTier, ShipCosmeticEquipment } from '@astera/rules';
 import { ORBIT_MS, SHIP_TYPES, equipFleet, settleDoc, withFreeCapsules, type ArmyShip, type CapsuleCounts } from '@astera/rules/base2d';
 import { SCOUT_WINDOW_S, capsulesAfter } from '@astera/rules/siege2d';
 import type { Clock } from '../../clock.js';
@@ -10,6 +10,7 @@ import { accounts, missions, neutralPlanetState, planets, v2Bases, v2NeutralBase
 import { publish, publishShard } from '../../stream/bus.js';
 import { turnMissionHome } from '../movement.js';
 import { GameError } from '../planet.js';
+import { accountCosmeticEquipment } from '../cosmeticEquipment.js';
 import { docOf, lockBases, type BaseRow } from './base.js';
 import { flyHome } from './homecoming.js';
 import { OVER_TARGET, protectedAt } from './raidRules.js';
@@ -50,6 +51,15 @@ export interface RaidView {
   fleet?: ArmyShip[];
   /** The attacker's carried battle capsules; a defender is not told before the fight (G7). */
   capsules?: CapsuleCounts;
+  /** Each side's ship skins, as its commander owns and wears them (owner 2026-12-16): on one raid, never in a list. */
+  skins?: RaidSkins;
+}
+export interface RaidSkins { ATTACK: ShipCosmeticEquipment; DEFENSE: ShipCosmeticEquipment }
+
+/** The skins both commanders wear (a neutral base wears none), checked against what each owns now. */
+export async function raidSkins(q: Queryable, raid: Pick<RaidRow, 'attackerAccountId' | 'defenderAccountId'>): Promise<RaidSkins> {
+  const looks = await accountCosmeticEquipment(q, [raid.attackerAccountId, ...(raid.defenderAccountId ? [raid.defenderAccountId] : [])]);
+  return { ATTACK: looks.get(raid.attackerAccountId)?.SHIP ?? {}, DEFENSE: (raid.defenderAccountId ? looks.get(raid.defenderAccountId)?.SHIP : undefined) ?? {} };
 }
 
 const attackerAccount = alias(accounts, 'raid_attacker');
@@ -96,7 +106,7 @@ function viewOf(row: Awaited<ReturnType<typeof seenRaids>>[number], viewer: stri
 export async function raidView(q: Queryable, raidId: string, viewer: string): Promise<RaidView> {
   const [row] = await seenRaids(q).where(eq(v2Raids.id, raidId));
   if (!row) throw new GameError('NOT_FOUND', 'No such raid', 404);
-  return viewOf(row, viewer);
+  return { ...viewOf(row, viewer), skins: await raidSkins(q, row.raid) };
 }
 
 const toTier = (raw: number | null | undefined): NeutralTier => (raw === 2 ? 2 : raw === 3 ? 3 : 1);

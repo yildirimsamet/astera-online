@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { CapsuleType, ShipType, StoredResource } from '@astera/rules/base2d';
 import { MEYDAN, SCOUT_WINDOW_S, fieldToWorld, type BaseSide } from '@astera/rules/siege2d';
@@ -7,7 +7,7 @@ import { ApiError } from '../api/client.js';
 import { useApi } from '../api/context.js';
 import { useClanBadge } from '../api/queries.js';
 import { keys } from '../api/keys.js';
-import type { RaidView } from '../api/v2Schemas.js';
+import type { RaidSkins, RaidView } from '../api/v2Schemas.js';
 import { ContextCard, GameButton } from '../game-ui/index.js';
 import { ArrivalCurtain } from './sceneReady.js';
 import { serverNow } from '../lib/clock.js';
@@ -31,6 +31,7 @@ import { RAID_READS, raidShowsTrophies } from './raidModel.js';
 import { replaySession } from './replay.js';
 import { useLiftoffHold } from './useLiftoffHold.js';
 import { SiegeLayer } from './SiegeLayer.js';
+import { OwnSkins } from './shipSkin.js';
 import { useBattleTouch } from './useBattleTouch.js';
 import { FIELD, FIELD_REACH, lineUpZoom, zoomRange } from './terrain.js';
 import { ForceMeter, SiegeMotion, fieldItems, fieldKey, holdReached, liveLoot, liveScore, type SiegeMoment } from './siegeView.js';
@@ -82,6 +83,10 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
   const lifted = useLiftoffHold(phase === 'SETTLING' || phase === 'RESULT');
   const [, setFrame] = useState(0);
   const [result, setResult] = useState<RaidView | null>(null);
+  // Each side's ship skins, as the server sent them with the scout or the battle (owner 2026-12-16); mine until then.
+  const [sentSkins, setSentSkins] = useState<RaidSkins | undefined>(raid.skins);
+  const ownSkins = useContext(OwnSkins);
+  const skins = useMemo(() => sentSkins ?? { ATTACK: ownSkins }, [sentSkins, ownSkins]);
   const [gone, setGone] = useState<string | null>(null);
   const [clock, setClock] = useState(() => Date.now());
   const [focus, setFocus] = useState<Focus | null>(null);
@@ -103,6 +108,7 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
     // A raid already scouted or fought: the page dropped or was refreshed, so it comes back to where it stands (A).
     if (raid.status === 'SCOUTING' || raid.status === 'ACTIVE') {
       api.v2ResumeRaid(raid.id).then((view) => {
+        if (view.skins) setSentSkins(view.skins);
         if (view.status === 'ACTIVE') {
           live.current = replaySession({
             raidId: raid.id, seed: view.seed, layout: view.base.layout, garrisons: view.base.garrisons, formation: view.base.formation,
@@ -128,6 +134,7 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
       return;
     }
     api.v2ScoutRaid(raid.id).then((view) => {
+      if (view.skins) setSentSkins(view.skins);
       if (!view.base) {
         setGone(t(view.aborted === 'SHIELDED' ? 'base2.live.shielded' : view.aborted === 'RESTING' ? 'base2.live.resting' : 'base2.live.expired'));
         setPhase('GONE');
@@ -320,7 +327,7 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
       <BaseScene items={items} motion={move} hands={hands} focus={focus} pose={raidPose(live.current)} reach={FIELD_REACH}>
         {s && (open || ((phase === 'SETTLING' || phase === 'RESULT') && !lifted)) && (
           <Suspense fallback={null}>
-            <SiegeLayer motion={siegeMotion} live={s} onFrame={onFrame} clan={membership ? { tag: membership.tag } : null} />
+            <SiegeLayer motion={siegeMotion} live={s} onFrame={onFrame} clan={membership ? { tag: membership.tag } : null} skins={skins} />
           </Suspense>
         )}
       </BaseScene>

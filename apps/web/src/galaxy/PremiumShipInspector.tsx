@@ -48,7 +48,7 @@ export const INSPECTION_CRAFT = [
   { id: 'PALADIN', label: 'Paladin · mevcut model' },
   { id: 'ARGOSY', label: 'Argosy · mevcut model' },
   { id: 'CATACLYSM', label: 'Cataclysm · mevcut model' },
-  { id: 'ship-red-dragon', label: 'Ejder · Korsan görünümü' },
+  { id: 'ship-red-dragon', label: 'Ejder · Nişancı görünümü' },
   { id: 'ship-shark', label: 'Balina · Kale görünümü' },
   { id: 'ship-scorpion', label: 'Akrep · Engerek görünümü' },
   { id: 'ship-stingray', label: 'Vatoz · Leviathan görünümü' },

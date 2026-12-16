@@ -106,8 +106,8 @@ export function BaseScene({ items, selected = null, alsoSelected = [], wallArrow
         ...(p.dark ? { dark: true } : {}),
       }));
     return [
-      items.filter(shown),
-      [...items.filter((i) => lookOf(i) && !bare(i) && !shown(i)), ...gatePosts],
+      [...items.filter((i) => !bare(i) && shown(i)), ...gatePosts.filter(shown)],
+      [...items.filter((i) => lookOf(i) && !bare(i) && !shown(i)), ...gatePosts.filter((g) => !shown(g))],
       items.filter((i) => !lookOf(i) && !shown(i)),
     ];
   }, [items, selected?.id, live]);

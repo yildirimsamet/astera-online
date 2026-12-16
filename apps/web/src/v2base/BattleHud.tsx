@@ -9,7 +9,7 @@ import { full } from '../lib/format.js';
 import { RESOURCE_ART } from '../ui/assets.js';
 import { CAPSULE_ART } from './art.js';
 import { PartDialog, usePartViews } from './PartDialog.js';
-import { shipArt } from './kitModels.js';
+import { useShipArt } from './shipSkin.js';
 import { troopPick } from './troopPick.js';
 import './troopPick.css';
 
@@ -100,6 +100,7 @@ const RESOURCES = [
 ] as const;
 
 export function BattleHud({ clock, score, haul, tray, selected, onSelect, capsules = [], selectedCapsule = null, onSelectCapsule, word, hint, out, extra, force = null, plan = null, ask = null, pickText, locked = false }: BattleHudProps) {
+  const shipArt = useShipArt();
   const { t } = useTranslation();
   const [asking, setAsking] = useState(false);
   const [part, setPart] = useState<{ module: ModuleId; level: number } | null>(null);

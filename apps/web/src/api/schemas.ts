@@ -2010,7 +2010,7 @@ export const galaxySchema = z.object({
 
 const planetSkinId = z.enum(PLANET_SKIN_IDS);
 const mobileHull = hullId.exclude(['BASTION', 'HARPOON', 'THORN', 'PROSPECTOR']);
-const shipCosmeticEquipmentSchema = z.record(mobileHull, z.enum(SHIP_SKIN_IDS));
+export const shipCosmeticEquipmentSchema = z.record(mobileHull, z.enum(SHIP_SKIN_IDS));
 const cosmeticEquipmentSchema = z.object({
   PLANET: z.enum(COSMETIC_IDS).optional(), RING: z.enum(COSMETIC_IDS).optional(),
   PROBE: z.enum(COSMETIC_IDS).optional(), MINER: z.enum(COSMETIC_IDS).optional(),

@@ -9,12 +9,12 @@ import { rimOf } from './shipLook.js';
  * it shows only at the outer edge. Its colour is the model's own paint (`ink`, measured by
  * assets/pipeline/intake.py) a tone lighter.
  */
-export const BUILDING_OUTLINE = { devicePx: 1, back: 0.3 } as const;
+export const BUILDING_OUTLINE = { devicePx: 0.5, back: 0.3 } as const;
 
 /** The model's own paint (sRGB hex), or null for a model that carries none (agy's, still waiting for its take). */
-export const inkOf = (type: string): string | null => modelOf(type)?.ink ?? null;
+export const inkOf = (type: string, level = 1): string | null => modelOf(type, level)?.ink ?? null;
 
-export function buildingRim(type: string): THREE.Color | null {
-  const ink = inkOf(type);
+export function buildingRim(type: string, level = 1): THREE.Color | null {
+  const ink = inkOf(type, level);
   return ink === null ? null : rimOf(ink);
 }

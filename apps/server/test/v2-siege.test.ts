@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { EARLY_QUIT, capTaken, cargoHold, lootTaken, storageCapacity, trophyOffer, type ArmyShip, type BaseDoc } from '@astera/rules/base2d';
 import { battleResult, formationPlaces, runBattle, sampleKm5Base, sampleKm5Garrisons } from '@astera/rules/siege2d';
-import { missions, planets, v2Raids } from '../src/db/schema.js';
+import { accounts, cosmeticEntitlements, missions, planets, v2Raids } from '../src/db/schema.js';
 import { V2_ENGINE_VERSION } from '../src/services/v2/siege.js';
 import { testDb } from './helpers.js';
 import { v2App } from './v2helpers.js';
@@ -461,6 +461,23 @@ describe('v2 live raid: scout, commit, finish, resolve', () => {
       expect(raid.result?.quit).toBeUndefined();
       expect(BANS).not.toContain(await refusal(def));
     });
+  });
+
+  /** Owner 2026-12-16: "Rakip oyuncularda skinli halini görecek" — each side's ships wear their own commander's skins. */
+  it('the scout, the battle and the replay carry each side\'s ship skins, never a skin its commander does not own', async () => {
+    const dress = async (who: Commander, owned: boolean) => {
+      if (owned) await t.db.insert(cosmeticEntitlements).values({ accountId: who.id, cosmeticId: 'ship-red-dragon', source: 'MANUAL', orderRef: `dragon-${who.id}` });
+      await t.db.update(accounts).set({ cosmeticEquipment: { SHIP: { SNIPER: 'ship-red-dragon' } } }).where(eq(accounts.id, who.id));
+    };
+    await dress(atk, true);
+    await dress(def, false);
+    const skinned = { ATTACK: { SNIPER: 'ship-red-dragon' }, DEFENSE: {} };
+    expect((await post(atk, 'scout')).json()).toMatchObject({ skins: skinned });
+    expect((await commit()).json()).toMatchObject({ skins: skinned });
+    await t.db.insert(cosmeticEntitlements).values({ accountId: def.id, cosmeticId: 'ship-red-dragon', source: 'MANUAL', orderRef: 'dragon-def' });
+    const both = { ATTACK: { SNIPER: 'ship-red-dragon' }, DEFENSE: { SNIPER: 'ship-red-dragon' } };
+    expect((await post(atk, 'resume')).json()).toMatchObject({ skins: both });
+    expect((await def.call('GET', `/api/v2/raids/${raidId}/replay`)).json()).toMatchObject({ skins: both });
   });
 
   it('both sides can fetch the replay once the battle is live; it re-fights to the stored result; a stranger cannot; an old engine gives only the summary', async () => {

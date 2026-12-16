@@ -305,7 +305,8 @@ button.v2-info__new { background: none; border: 0; padding: 0; color: inherit; c
 .v2-fhome__hurt-text svg { width: 16px; height: 16px; }
 
 
-/* THE BASE AS THE PROBE SAW IT (owner 2026-12-16): whose base, the moment of the look, what a probe cannot see. */
+/* THE BASE AS THE PROBE SAW IT (owner 2026-12-16): whose base and how long ago the look was, in a calm bar; what a
+   probe cannot see waits behind its "?". */
 .v2-scout__bar {
   position: absolute;
   z-index: 3;
@@ -313,28 +314,28 @@ button.v2-info__new { background: none; border: 0; padding: 0; color: inherit; c
   left: var(--gk-gutter);
   right: var(--gk-gutter);
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: var(--gk-s2);
-  padding: var(--gk-s2);
+  padding: var(--gk-s1) var(--gk-s2);
 }
-.v2-scout__words { display: grid; gap: 2px; min-width: 0; }
+.v2-scout__words { flex: 1; display: grid; min-width: 0; }
 .v2-scout__title {
   font-family: var(--gk-font-display);
-  font-size: var(--gk-t-lead);
+  font-size: var(--gk-t-body);
   font-weight: 700;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--gk-ink);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.v2-scout__words .gk-peek__row { min-height: 0; gap: var(--gk-s1); }
+.v2-scout__words .gk-peek__row > .gk-glyph { width: 13px; height: 13px; flex: none; color: var(--gk-ink-2); }
 .v2-scout__stamp {
-  display: flex;
-  align-items: center;
-  gap: var(--gk-s1);
   font-size: var(--gk-t-small);
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
-  color: var(--gk-ink);
+  color: var(--gk-ink-2);
 }
-.v2-scout__stamp .gk-glyph { width: 14px; height: 14px; flex: none; }
-.v2-scout__note { font-size: var(--gk-t-floor); color: var(--gk-ink-2); }
+.v2-scout__words .gk-peek__rule { display: grid; gap: 2px; margin: var(--gk-s1) 0 0; padding: var(--gk-s1) var(--gk-s2); font-size: var(--gk-t-floor); }

@@ -64,9 +64,13 @@ const BOMBS: { label: string; body: Mote['art']; mark: Mote['art'] }[] = [
 ];
 const bombOf = (b: (typeof BOMBS)[number], x: number): Mote[] => motesOf({ kind: 'BLOW', by: 'BOMBER', from: 0, x0: x - 3, y0: HALF + 3, x1: x, y1: HALF - 1, flight: 1.2 }, () => undefined)
   .map((m) => (m.art === 'COMET' ? { ...m, art: b.body, color: BOMB_FIRE } : m.art === 'DASHES' ? { ...m, art: b.mark, color: BOMB_MARK } : m));
+/** `?show=breath`: a Sniper's rail beside the dragon skin's fire (owner 2026-12-16: "ışın değil alev"). */
+const breathOf = (fire: boolean, x: number): Mote[] => motesOf({ kind: 'BLOW', by: 'SNIPER', from: 0, to: 1, x0: x - 2, y0: HALF + 4, x1: x, y1: HALF - 2, flight: 0.3 },
+  (idx) => (idx === 0 ? { x: x - 2, y: HALF + 4, h: SHIP_H, yaw: Math.atan2(-2, 6), width: 1.6, ...(fire ? { fire: true } : {}) } : { x, y: HALF - 2, h: SHIP_H, yaw: 0, width: 1.6 }));
 const show = new URLSearchParams(window.location.search).get('show');
 const SHOW = show === 'tether' ? LINKS.map((l) => ({ label: l.label, spawn: (): Mote[] => [] }))
   : show === 'ruin' ? EMBERS.map((e) => ({ label: e.label, spawn: (): Mote[] => [] }))
+  : show === 'breath' ? [false, true].map((fire) => ({ label: fire ? 'dragon fire' : 'rail', spawn: (x: number) => breathOf(fire, x) }))
   : show === 'bomb' ? BOMBS.map((b) => ({ label: b.label, spawn: (x: number) => bombOf(b, x) }))
   : show === 'dust' ? DUSTS.map((d) => ({ label: d.label, spawn: d.at }))
   : COLUMNS.map((c) => ({ label: c.label, spawn: (x: number) => loss(x).flatMap(c.swap) }));

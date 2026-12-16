@@ -3,13 +3,14 @@ import { SHIPS, type ShipType } from '@astera/rules/base2d';
 import { shipProfile } from '@astera/rules/siege2d';
 import type { ShipCardProps } from '../game-ui/index.js';
 import { itemArt } from './art.js';
-import { shipArt } from './kitModels.js';
+import { useShipArt } from './shipSkin.js';
 import { shipFacts } from './shipInfo.js';
 import { familyOf, roleOf } from './shipRole.js';
 
 /** What every ship card says before its footer, shared by the army shelves and the hangar's fleet. */
 export function useShipCards() {
   const { t } = useTranslation();
+  const shipArt = useShipArt();
   /** Picture, name, what it is for, level, battle figures. */
   const cardOf = (ship: ShipType, level: number, stats: ShipCardProps['stats'], onInfo: ShipCardProps['info']): Omit<ShipCardProps, 'footer' | 'state' | 'onPress' | 'count'> => {
     const profile = shipProfile(ship, level);

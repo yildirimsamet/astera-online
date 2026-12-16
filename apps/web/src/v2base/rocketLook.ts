@@ -3,32 +3,22 @@ import { useLayoutEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { configureOpaqueTransparentBody } from '../galaxy/model.js';
+import { ENGINE_FLAME_NOISE_URL, EngineFlameBatch } from '../vfx/engineFlames.js';
 import { spaceSkyCube } from '../galaxy/SpaceLighting.js';
 import { REFLECTION, roomLight } from './BuildingModels.js';
 import { ORDER, RIM_FRAGMENT, RIM_VERTEX } from './Hulls.js';
 import { rimOf } from './kitModels.js';
-import { FLAME_TOP, ROCKET_MODEL, rocketFrom, setLegs, shadowAt, shadowRadius, type Rocket } from './rocket.js';
+import { FLAME_TOP, ROCKET_MODEL, rocketFlame, rocketFrom, setLegs, shadowAt, shadowRadius, type Rocket } from './rocket.js';
 import { meshopt } from './useKitMesh.js';
 
 /**
- * HOW THE CARGO ROCKET LOOKS, ONCE (owner 2026-12-05; agy's model since 2026-12-09): the model lit by the hulls' sky, its
- * cyan rim, flame and contact shadow. The raid (`Rocket.tsx`), the base (`PadRocket.tsx`) and a flight in the galaxy
+ * HOW THE CARGO ROCKET LOOKS, ONCE (owner 2026-12-05; agy's model since 2026-12-09, polished titanium since 2026-12-16):
+ * the model lit by the hulls' sky, its cyan rim, its volume flame (`ROCKET_FLAME`) and contact shadow. The raid (`Rocket.tsx`), the base (`PadRocket.tsx`) and a flight in the galaxy
  * (`CargoRocket.tsx`) all draw it through here.
  */
 export const FLAME_VERTEX = /* glsl */`
   varying vec2 vUv;
   void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
-const FLAME_FRAGMENT = /* glsl */`
-  uniform float uTime;
-  varying vec2 vUv;
-  void main() {
-    float along = 1.0 - vUv.y;
-    vec3 hot = vec3(1.0, 0.957, 0.847);
-    vec3 warm = vec3(1.0, 0.478, 0.172);
-    vec3 col = mix(hot, warm, smoothstep(0.0, 0.55, along));
-    float alpha = pow(1.0 - along, 1.6);
-    gl_FragColor = vec4(col, alpha * (0.88 + 0.12 * sin(uTime * 47.0)));
-  }`;
 
 /** The edge of a contact shadow, as a GLSL expression of `vUv`: a hard ellipse, a little lighter at its rim. The ships' shadows use it too. */
 export const SHADOW_DISC = 'step(length(vUv - 0.5) * 2.0, 1.0) * (1.0 - 0.35 * length(vUv - 0.5) * 2.0)';
@@ -41,7 +31,8 @@ export interface RocketLook {
   /** The rocket, its flame and its shadow: add anything else that moves with them here. */
   group: THREE.Group;
   screen: THREE.Vector2;
-  flameMaterial: THREE.ShaderMaterial;
+  /** The volume flame at the engine exit, inside `rocket.flame`: lit by `burnFlame`. */
+  flames: EngineFlameBatch;
   shadow: THREE.Mesh;
   shadowMaterial: THREE.ShaderMaterial;
   /** The hulls' sky as a lighting map, and the cyan of the rocket's rings (`NEON`): the loot is lit by the one and flashes the other. */
@@ -56,6 +47,7 @@ export function useRocketLook(scale: number): RocketLook {
   const size = useThree((s) => s.size);
   const dpr = useThree((s) => s.viewport.dpr);
   const gltf = useLoader(GLTFLoader, ROCKET_MODEL, meshopt);
+  const noise = useLoader(THREE.TextureLoader, ENGINE_FLAME_NOISE_URL);
   const built = useMemo(() => {
     const owned: { dispose: () => void }[] = [];
     const rocket = rocketFrom(gltf.scene);
@@ -87,11 +79,11 @@ export function useRocketLook(scale: number): RocketLook {
       vertexShader: RIM_VERTEX, fragmentShader: RIM_FRAGMENT, uniforms: { uScreen: { value: screen }, uNearer: { value: 0 } },
       transparent: true, depthWrite: false, side: THREE.BackSide, blending: THREE.AdditiveBlending, toneMapped: false,
     });
-    const flameMaterial = new THREE.ShaderMaterial({
-      vertexShader: FLAME_VERTEX, fragmentShader: FLAME_FRAGMENT, uniforms: { uTime: { value: 0 } },
-      transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
-    });
-    owned.push(skin, rimMaterial, flameMaterial, rocket.flame.geometry);
+    noise.wrapS = noise.wrapT = THREE.RepeatWrapping;
+    const flames = new EngineFlameBatch(noise, { capacity: 1, quality: 'standard' });
+    // Its GPU parts only, as the materials here: a remount (React's strict mode runs effects twice) draws them again, where
+    // `flames.dispose()` would retire the batch for good.
+    owned.push(skin, rimMaterial, flames.mesh.geometry, flames.mesh.material);
 
     // Every part wears the skin; the hull also wears the hulls' rim, drawn just before it.
     rocket.root.traverse((part) => { if (part instanceof THREE.Mesh) { part.material = skin; part.renderOrder = ORDER; part.raycast = () => undefined; } });
@@ -105,9 +97,8 @@ export function useRocketLook(scale: number): RocketLook {
     rim.renderOrder = ORDER - 0.1;
     rocket.root.scale.setScalar(scale);
     rocket.root.visible = false;
-    rocket.flame.material = flameMaterial;
-    rocket.flame.frustumCulled = false;
-    rocket.flame.renderOrder = ORDER + 0.5;
+    flames.mesh.renderOrder = ORDER + 0.5;
+    rocket.flame.add(flames.mesh);
 
     // A hard-edged dark ellipse on the ground, so it stands on something and shows where it will land.
     const shadowMaterial = new THREE.ShaderMaterial({
@@ -124,11 +115,17 @@ export function useRocketLook(scale: number): RocketLook {
     owned.push(shadowMaterial, shadow.geometry);
     const group = new THREE.Group();
     group.add(rocket.root, rocket.flame, shadow);
-    return { rocket, group, screen, flameMaterial, shadow, shadowMaterial, sky, neon, owned };
-  }, [gl, gltf, scale]);
+    return { rocket, group, screen, flames, shadow, shadowMaterial, sky, neon, owned };
+  }, [gl, gltf, noise, scale]);
   useLayoutEffect(() => { built.screen.set(size.width * dpr, size.height * dpr); }, [built, size, dpr]);
   useLayoutEffect(() => () => { for (const o of built.owned) o.dispose(); }, [built]);
   return built;
+}
+
+/** Lights the flame `length` model units long (it scales with `rocket.flame`) at `seconds` on its clock. */
+export function burnFlame(look: RocketLook, length: number, seconds: number): void {
+  look.flames.set(0, rocketFlame(length, 7));
+  look.flames.update(seconds);
 }
 
 /** Hides the whole rocket: hull, flame, shadow. */
@@ -155,7 +152,7 @@ export function poseRocket(
   rocket.flame.visible = pose.burn;
   if (pose.burn) {
     rocket.flame.position.set(at.x, base + pose.h + FLAME_TOP * scale, at.z);
-    rocket.flame.scale.set(scale, flameLength * scale * (0.88 + 0.12 * Math.sin(seconds * 47)), scale);
-    look.flameMaterial.uniforms.uTime!.value = seconds;
+    rocket.flame.scale.setScalar(scale);
+    burnFlame(look, flameLength, seconds);
   }
 }

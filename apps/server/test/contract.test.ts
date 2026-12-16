@@ -338,7 +338,7 @@ describe('every payload the client parses', () => {
     expect(response.statusCode).toBe(200);
     const collection = skinCollectionSchema.parse(response.json());
     expect(collection.ownedCosmeticIds?.sort()).toEqual(['ring-helios', 'ship-red-dragon']);
-    expect(collection).toMatchObject({ ownedSkinIds: [], equipment: { SHIP: { CORSAIR: 'ship-red-dragon' }, RING: 'ring-helios' } });
+    expect(collection).toMatchObject({ ownedSkinIds: [], equipment: { SHIP: { SNIPER: 'ship-red-dragon' }, RING: 'ring-helios' } });
     expect(collection.planets.some(planet => planet.id === f.planetIds[0])).toBe(true);
   });
 

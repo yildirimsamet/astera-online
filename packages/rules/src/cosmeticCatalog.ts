@@ -33,12 +33,16 @@ export interface CosmeticDefinition {
   readonly accent: string;
 }
 const effect = (id: EffectSkinId, category: CosmeticCategory, style: CosmeticStyle, accent: string, free = false): CosmeticDefinition => ({ id, category, style, accent, free });
-const ship = (id: ShipSkinId, name: string, hull: MobileHullId, accent: string): CosmeticDefinition => ({
-  id, category: 'SHIP', free: false, hull, accent,
-  model: `/assets/models/ships/skins/${name}/model.glb`,
-  lodModel: `/assets/models/ships/skins/${name}/model_lod.glb`,
-  previewModel: `/assets/models/ships/skins/${name}/model_preview.glb`,
-});
+/** `version`: a renewed master's built content (`?v=`), so the phone's immutable /assets cache cannot keep the old model. */
+const ship = (id: ShipSkinId, name: string, hull: MobileHullId, accent: string, version?: string): CosmeticDefinition => {
+  const v = version === undefined ? '' : `?v=${version}`;
+  return {
+    id, category: 'SHIP', free: false, hull, accent,
+    model: `/assets/models/ships/skins/${name}/model.glb${v}`,
+    lodModel: `/assets/models/ships/skins/${name}/model_lod.glb${v}`,
+    previewModel: `/assets/models/ships/skins/${name}/model_preview.glb${v}`,
+  };
+};
 export const COSMETICS: readonly CosmeticDefinition[] = [
   ...PLANET_SKIN_IDS.map((id): CosmeticDefinition => ({ id, category: 'PLANET', free: false, accent: '#d7b875' })),
   effect('ring-aurora', 'RING', 'aurora', '#68f5d0'),
@@ -80,7 +84,8 @@ export const COSMETICS: readonly CosmeticDefinition[] = [
   effect('flag-tiger', 'FLAG', 'tiger', '#e8f6ff'),
   effect('flag-scorpion', 'FLAG', 'scorpion', '#ffbf3f'),
   { ...effect('probe-ufo', 'PROBE', 'ufo', '#84e7ff'), model: '/assets/models/probes/probe_ufo.glb', previewModel: '/assets/models/probes/probe_ufo_preview.glb' },
-  ship('ship-red-dragon', 'red-dragon', 'CORSAIR', '#ff675d'),
+  // 2026-12-16 (owner): the Korsan is retired; the renewed dragon (white neon eyes) is now the Nişancı's look.
+  ship('ship-red-dragon', 'red-dragon', 'SNIPER', '#ff675d', 'f7242a2c21'),
   ship('ship-scorpion', 'scorpion', 'VIPER', '#e6b55b'),
   ship('ship-shark', 'shark', 'CITADEL', '#6ae2ff'),
   ship('ship-stingray', 'stingray', 'LEVIATHAN', '#6aefd8'),

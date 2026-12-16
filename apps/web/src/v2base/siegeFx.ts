@@ -482,8 +482,38 @@ function shrapnelOf(at: At, reach: number, turn: number): Mote[] {
   ];
 }
 
-/** Where a ship is drawn: its place in the crowd, its height, which way it points, how wide it is. */
-export interface Place { x: number; y: number; h: number; yaw: number; width: number }
+/** Where a ship is drawn: its place in the crowd, its height, which way it points, how wide it is; `fire`, it breathes fire. */
+export interface Place { x: number; y: number; h: number; yaw: number; width: number; fire?: boolean }
+
+/**
+ * A dragon breathes fire (owner 2026-12-16: the dragon-skinned Sniper, "ışın değil alev"; VFX brief). What happens:
+ * pressurised fuel leaves the dragon's mouth, lights in the air and rolls to the target as a swelling, turning stream of
+ * flame; where it lands the plate burns and throws sparks, a little smoke rising. Assets: `BOOM` (`explosionanimated`)
+ * puffs one after another, swelling as they fly (fx-lab `show=breath` 2026-12-16, picked of 5: FLAME read as stars, TONGUE
+ * as smoke), a `FLAME` at the mouth, `hit` and a burning `FLAME` with `SMOKE` on the target. Why: a thick, hot, moving
+ * orange stream reads as fire breathed, not a beam; the shot's owner still reads by its mark.
+ */
+const BREATH = '#ff7a2a';
+const BREATH_PUFFS = 10;
+function breathOf(a: At, b: At, flight: number | undefined, width: number | undefined): Mote[] {
+  const turn = turnOf(b[0], b[1]);
+  const big = width === undefined ? 1 : Math.min(1.3, Math.max(0.7, width * 0.3));
+  // The stream's head reaches the target when the shot does.
+  const reach = flight ?? 0.28;
+  const gap = 0.025;
+  const puffs = Array.from({ length: BREATH_PUFFS }, (_, k) => mote('BOOM', a, {
+    to: b, color: BREATH, heat: true, glow: 0.25, delay: k * gap, life: reach, size: [0.75 * big, 2.4 * big],
+    turn: turn + k * 0.9, spin: 3, fade: [0, 0.3],
+  }));
+  const lands = reach + (BREATH_PUFFS - 1) * gap * 0.5;
+  return [
+    mote('FLAME', a, { color: BREATH, heat: true, glow: 0.3, life: reach + BREATH_PUFFS * gap, size: [0.45 * big, 0.6 * big], turn, fade: [0, 0.3] }),
+    ...puffs,
+    ...hit(b, 1.2, reach, turn),
+    mote('FLAME', b, { color: BREATH, heat: true, cool: true, glow: 0.2, delay: reach, life: 0.45, size: [0.9 * big, 1.5 * big], turn, fade: [0, 0.35] }),
+    mote('SMOKE', [b[0], b[1], b[2] + 0.2], { to: [b[0], b[1], b[2] + 0.8], color: '#2a2420', glow: 0, heat: true, delay: lands, life: 0.8, size: [0.4, 0.9], fade: [0.2, 0.5] }),
+  ];
+}
 
 /** What a moment draws. `place` is where a ship is drawn, when it is on the field. */
 /**
@@ -512,8 +542,10 @@ export function motesOf(m: SiegeMoment, place: (idx: number) => Place | undefine
   const turn = turnOf(x0, y0);
   switch (m.kind) {
     case 'BLOW': if (m.through) return lanceOf(nose ?? [x0, y0, h0], [x1, y1, h0], m.flight ?? 0, m.through, COLD.LANCER, BLAST.LANCER);
+      if (ship === 'SNIPER' && src?.fire) return breathOf(nose ?? [x0, y0, h0], [x1, y1, m.to === undefined ? 0.8 : h1], m.flight, src.width);
       return [...flown(strike(ship ?? 'SWARM', [x0, y0, h0], [x1, y1, m.to === undefined ? 0.8 : h1], COLD[ship ?? 'SWARM'], nose, src?.width), [x1, y1], m.flight), ...markOf(m, BOMB_MARK.ours)];
     case 'SHOT': if (m.through) return lanceOf(nose ?? [x0, y0, h0], [x1, y1, h0], m.flight ?? 0, m.through, HOSTILE, BLAST.LANCER);
+      if (ship === 'SNIPER' && src?.fire) return breathOf(nose ?? [x0, y0, h0], [x1, y1, m.to === undefined ? 0.8 : h1], m.flight, src.width);
       return ship
       ? [...flown(strike(ship, [x0, y0, h0], [x1, y1, m.to === undefined ? 0.8 : h1], HOSTILE, nose, src?.width), [x1, y1], m.flight), ...markOf(m, BOMB_MARK.theirs)]
       : shot(m.by, [x0, y0, m.by === 'ARC_PYLON' ? 2.2 : 1.6], [x1, y1, h1]);

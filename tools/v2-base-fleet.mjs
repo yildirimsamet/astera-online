@@ -12,8 +12,9 @@ import { realpathSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { createRequire } from 'node:module';
 import * as T from '../apps/web/node_modules/three/build/three.module.js';
+import { COSMETICS } from '../packages/rules/src/index.ts';
 import { KIT_SHIPS } from '../apps/web/src/v2base/kitModels.ts';
-import { FLEET_V2_ASSET_MANIFEST } from '../apps/web/src/ui/fleet-v2-assets.ts';
+import { shipDress } from '../apps/web/src/v2base/shipSkin.ts';
 
 const gltfRequire = createRequire(realpathSync(new URL('../node_modules/@gltf-transform/cli/package.json', import.meta.url)));
 const { NodeIO } = gltfRequire('@gltf-transform/core');
@@ -28,8 +29,14 @@ await MeshoptDecoder.ready;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder });
 const AXIS = { '+z': 0, '-z': Math.PI, '-x': Math.PI / 2, '+x': -Math.PI / 2 };
 
-for (const [type, source] of Object.entries(KIT_SHIPS)) {
-  const asset = FLEET_V2_ASSET_MANIFEST[source];
+// Every type's own hull, then each skin made for a type as `<TYPE>.<skin>` (owner 2026-12-16: its cards show the skin).
+const looks = [
+  ...Object.keys(KIT_SHIPS).map((type) => [type, shipDress(type)]),
+  ...COSMETICS.filter((c) => c.category === 'SHIP' && c.hull in KIT_SHIPS)
+    .map((c) => [`${c.hull}.${c.id.replace(/^ship-/, '')}`, shipDress(c.hull, { [c.hull]: c.id })]),
+];
+for (const [type, asset] of looks) {
+  const source = asset.model.split('?')[0].split('/').slice(-2).join('/');
   const doc = await io.read(resolve('apps/web/public', asset.model.split('?')[0].slice(1)));
   await doc.transform(dequantize(), flatten());
   for (const e of doc.getRoot().listExtensionsUsed()) if (e.extensionName === 'EXT_meshopt_compression') e.dispose();

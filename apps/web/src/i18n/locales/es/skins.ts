@@ -11,7 +11,7 @@ export const skins = {
   "productship-scorpion": "Escorpión",
   "productship-shark": "Ballena",
   "productship-stingray": "Mantarraya",
-  "storyRedDragonSHIP": "Blindaje rojo intenso, alas afiladas y finas luces azul hielo.",
+  "storyRedDragonSHIP": "Blindaje carmesí, alas afiladas y ojos de neón blanco. Escupe fuego, no un rayo.",
   "storyScorpionSHIP": "Pinzas de metal oscuro, detalles ámbar y una cola iluminada en violeta.",
   "storySharkSHIP": "Paneles cian frío y aletas afiladas sobre un casco de acero.",
   "storyStingraySHIP": "Finos detalles de luz turquesa recorren amplias alas oscuras.",

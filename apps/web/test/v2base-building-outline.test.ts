@@ -41,7 +41,7 @@ describe('the border round a building', () => {
     expect(buildingRim('NOT_A_BUILDING')).toBeNull();
   });
 
-  it('is one screen pixel wide on every screen (owner 2026-12-10: "1px’e düşür")', () => {
-    expect(BUILDING_OUTLINE.devicePx).toBe(1);
+  it('is 0.5 screen pixels wide on every screen (owner 2026-12-13: "outline\'ı 0.5px\'e düşür")', () => {
+    expect(BUILDING_OUTLINE.devicePx).toBe(0.5);
   });
 });

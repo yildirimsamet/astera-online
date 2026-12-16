@@ -32,7 +32,8 @@ const stamp = (url: string, key: string): string => {
   return v === undefined ? url : `${url}?v=${v}`;
 };
 const versioned = (file: string): string => stamp(`/assets/models/ships/${file}`, file);
-const picture = (path: string): string => stamp(`/assets/${path}`, path);
+/** A ship picture under /assets with its content version (also a skin's v2 card, `v2base/shipSkin.ts`). */
+export const picture = (path: string): string => stamp(`/assets/${path}`, path);
 
 const asset = (id: string, presentation: Presentation, pose: CraftPose): FleetV2Asset => ({
   card: picture(`images/ships/${id}.webp`),
@@ -82,13 +83,15 @@ const LEGACY_FLEET_ASSETS = {
   DART: asset('dart', offensive('-z', 0.7, '#dfe6ee', 0.72), calibrated(0, 0, 0, 0.12)),
   PIKE: asset('pike', offensive('-z', 0.7, '#ff3f52', 0.78), calibrated(0, 0, 0, 0.14)),
   RAMPART: asset('rampart', defensive('+x', 0.7, '#35d9e5', 0.82), calibrated(0, 0, 0, 0.12)),
-  WARDEN: asset('warden', defensive('+x', 0.7, '#AD78ED', 0.76), calibrated(1, 0, 0, 0.06)),
+  // 2026-12-16 (owner): Girdap's own hull (bronze and black, amber drives), nose on -z and level like the renewed set.
+  WARDEN: asset('warden', defensive('-z', 0.7, '#ffae4a', 0.76), calibrated(0, 0, 0, 0.06)),
   COURIER: asset('courier', cargo('+x', 0.7, 0.74), calibrated(0, 0, 0, 0.12)),
 
   VIPER: asset('viper', offensive('-z', 1.25, '#ff8a3d', 0.76), calibrated(0, 0, 0, 0.15)),
   TALON: asset('talon', offensive('-z', 1.25, '#a8e08f', 0.84), calibrated(0, 0, 0, 0.1)),
   STRONGHOLD: asset('stronghold', defensive('-z', 1.25, '#7fb4ff', 0.94), calibrated(0, 0, 0, 0.09)),
-  SENTINEL: asset('sentinel', defensive('+z', 1.25, '#3FAEF4', 0.86), calibrated(0, 0, 0, 0.1)),
+  // 2026-12-16 (owner): EMP's own hull (white and violet, violet drives).
+  SENTINEL: asset('sentinel', defensive('-z', 1.25, '#b47bff', 0.86), calibrated(0, 0, 0, 0.1)),
   WAYFARER: asset('wayfarer', cargo('+x', 1.25, 0.86), calibrated(0, 0, 0, 0.12)),
 
   TEMPEST: asset('tempest', offensive('+x', 1.85, '#0A75BC', 0.8), calibrated(0, 0, 0, 0.15)),

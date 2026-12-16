@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { ShipType } from '@astera/rules/base2d';
 import { GameButton, LevelBadge, UnitStage } from '../game-ui/index.js';
 import { Sheet } from '../v2/kit/Sheet.js';
-import { shipArt } from './kitModels.js';
+import { useShipArt } from './shipSkin.js';
 import { ShipFigure } from './ShipFigure.js';
 import { StatBlock } from './StatBlock.js';
 import { shipView } from './statView.js';
@@ -16,6 +16,7 @@ export interface ResearchOffer { cost: ReactNode; refusal: string | null; onRese
  * bars (with what the next level adds only when the Lab offers the research), its fixed figures and traits as facts; from the Lab, the research on one press.
  */
 export function ShipInfoSheet({ ship, level, research, onClose }: { ship: ShipType; level: number; research?: ResearchOffer; onClose: () => void }) {
+  const shipArt = useShipArt();
   const { t } = useTranslation();
   const name = t(`base2.ships.${ship}`);
   return (

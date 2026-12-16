@@ -187,3 +187,66 @@ ACCURACY
 - Every view shows exactly the same building: same parts, positions and proportions. Do not redesign anything between views. The top view is a true orthographic projection of the footprint.
 - Real geometry stays simple: bevelled blocks, wedges, cylinders, rings and layered plates a 3D artist can build without guessing. Panel seams, bolts and small grilles are shallow surface detail, not geometry.
 ```
+
+@izometrik_bilim_kurgu stilini kullanarak resim oluştur.
+
+BASE_FOOTPRINT:
+ACCENT_COLOR:
+
+Building: Bastion, [BASE_FOOTPRINT]: a heavy cannon turret on a round armoured base.
+
+
+Autonomous Level Progression (3 levels: L1 -> L2 -> L3):
+Before generating, analyze the building's specific function and invent logical, functional upgrades for each tier (e.g., multiplying core functional modules like silos/turrets/cores/rings, adding vertical tiers, or upgrading armor silhouettes). Do NOT just add tiny surface details—each level MUST be instantly distinguishable from a zoomed-out strategy game camera by silhouette, height, and color mass alone:
+
+- Level 1 (Basic / Starter): Intentionally restrained, low-profile, and utilitarian. Occupies only ~60% of the base pad, leaving visible empty floor margin. Uses a simple, bare-bones silhouette with exposed industrial framing, minimal armor, matte dark metal, very subtle accent colour ([ACCENT_COLOR] on ~10% of surfaces), and small/dim light strips. Hold back advanced features for higher tiers.
+- Level 2 (Reinforced / Mid-Tier): Noticeably taller and wider (~80% of the base pad). Clearly changes the outer silhouette by adding a second vertical tier or symmetrical functional side-modules/wings appropriate to the building's role. Heavier beveled armor plating, cleaner tech look, accent colour ([ACCENT_COLOR] on ~25% of surfaces), and brighter, larger light strips.
+- Level 3 (Elite / Max-Tier): Imposing, tall, heavily fortified silhouette filling ~95% of the base pad. Dramatic structural evolution of the building's core function (larger/multiplied functional units, prominent perimeter armor / heavy buttresses or heavy armored shields, elevated central crown/core). Bold accent colour ([ACCENT_COLOR] on ~40% of surfaces) and prominent, unmistakably high-tech glowing energy elements.
+
+Image Count: 3
+
+AI tools that generate 3D models from images create a model based on what they see, while inferring the parts that are not visible. Therefore, the perspective of all details on the object must be accurate, consistent, and symmetrical.
+
+The image will be turned into a 3D model with AI tools, so:
+1. There should be a single building or object. The object must appear large within the frame, be entirely visible, and have some empty space around it.
+2. In a symmetrical design, the right and left sides must be mirror images of each other. The central axis must be positioned exactly in the middle, and the camera must be aligned directly facing this axis.
+3. An orthographic camera must be used. Avoid wide-angle, fisheye, extreme perspective, or tilted camera angles.
+4. Use soft lighting that clearly reveals the surfaces. Avoid harsh shadows, blown-out highlights, excessive glare, or smoke/haze.
+5. A white, light gray, or solid-colored background is preferred. The image should be free of ground elements, surrounding objects, text, or decorative effects.
+
+Errors to avoid:
+Error | Likely outcome
+-Tilted camera | Distorted (skewed) geometry
+-Inconsistent right and left sides | Asymmetrical model
+-Inconsistent multi-view images | Merging issues and deformation
+-Intense lighting and glow | Missing or corrupted surfaces
+-Dark shadows | Black spots and surface errors
+-Extremely fine details | Missing or fused components
+-Multiple objects | Objects blending into one another
+
+
+@izometrik_bilim_kurgu stilini kullanarak resim oluştur.
+
+BASE_FOOTPRINT: 3x3
+Building: Bastion, [BASE_FOOTPRINT]: a heavy cannon turret on a round armoured base (cannon barrel pointing straight forward along the central axis).
+Accent colour: burnt orange #c4621f (everything else as in the reference).
+Image count: 3, Level 1, Level 2, Level 3.
+
+Autonomous Level Progression (L1 -> L2 -> L3):
+
+Before generating, analyze the building's specific function and invent logical, functional upgrades for each tier (e.g., multiplying core functional modules like barrels/silos/cores/rings, adding vertical tiers, or upgrading armor silhouettes). Do NOT just add tiny surface details—each level MUST be instantly distinguishable from a zoomed-out strategy game camera by silhouette, height, and color mass alone:
+
+Level 1 (Basic / Starter): Intentionally restrained, low-profile, and utilitarian. Occupies only ~60% of the [BASE_FOOTPRINT] footprint, leaving visible empty armored floor margin. Simple, bare-bones silhouette with exposed industrial framing, minimal armor, matte dark metal, subtle accent colour (~10% of surfaces), and minimal indicator lights. Hold back advanced features for higher tiers.
+
+Level 2 (Reinforced / Mid-Tier): Noticeably taller and bulkier (~80% of the [BASE_FOOTPRINT] footprint). Clearly alters the outer silhouette by adding a second vertical tier or symmetrical functional modules/shields appropriate to the building's role. Heavier beveled armor plating, accent colour on ~25% of surfaces, and larger cleanly contained light strips.
+
+Level 3 (Elite / Max-Tier): Imposing, tall, heavily fortified silhouette filling ~95% of the [BASE_FOOTPRINT] footprint. Dramatic structural evolution of the building's core function (larger or multiplied functional units, heavy layered armor buttresses/shields, elevated central crown or core). Bold accent colour on ~40% of surfaces and larger, cleanly contained emissive energy panels (no bloom or glare).
+
+3D Model Generation Constraints:
+The image will be turned into a 3D model with AI tools, so perspective and details must be accurate, consistent, and symmetrical:
+- Single building/object only, large in the frame, entirely visible, with comfortable empty margin around it.
+- Strict bilateral symmetry: left and right sides must be exact mirror images along the vertical central axis, with the camera aligned directly facing this axis.
+- True orthographic camera only. No wide-angle, fisheye, perspective distortion, or tilted angles.
+- Soft, even studio lighting that clearly reveals all surfaces. No harsh dark shadows, blown-out highlights, bloom, glare, smoke, or haze.
+- Solid uniform light gray background. Free of ground clutter, surrounding objects, text, or decorative effects.
+- Clean, chunky geometry with no overly tiny or fragile details that could fuse or disappear in 3D reconstruction.

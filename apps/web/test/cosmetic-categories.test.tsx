@@ -18,7 +18,7 @@ it('lets customers inspect separate model and effect categories without exposing
   expect(screen.getByTestId('cosmetic-preview')).toHaveTextContent('flag-aurora');
   fireEvent.click(screen.getByRole('button', { name: /^ships/i }));
   expect(screen.getByTestId('cosmetic-preview')).toHaveTextContent('ship-red-dragon');
-  expect(screen.getAllByText('For Corsair')).toHaveLength(2);
+  expect(screen.getAllByText('For Sniper')).toHaveLength(2);
   fireEvent.click(screen.getByRole('button', { name: /whale/i }));
   expect(screen.getByTestId('cosmetic-preview')).toHaveTextContent('ship-shark');
   expect(screen.getAllByText('For Citadel')).not.toHaveLength(0);
@@ -28,7 +28,7 @@ it('inventory equips and resets only the selected ship type while preserving oth
   const equip = vi.fn();
   render(<SkinInventoryContent collection={{ ...collection,
     ownedCosmeticIds: ['ship-shark', 'ship-red-dragon'],
-    equipment: { SHIP: { CORSAIR: 'ship-red-dragon', CITADEL: 'ship-shark' } },
+    equipment: { SHIP: { SNIPER: 'ship-red-dragon', CITADEL: 'ship-shark' } },
   }} onEquip={vi.fn()} onEquipCosmetic={equip} pending={null} failure={null} onOpenShop={vi.fn()} />);
   fireEvent.click(screen.getByRole('button', { name: /^ships/i }));
   fireEvent.click(screen.getByRole('button', { name: /whale/i }));

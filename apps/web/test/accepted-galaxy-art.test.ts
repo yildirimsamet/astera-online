@@ -24,10 +24,12 @@ describe('owner-approved galaxy art selection', () => {
     expect(HULL_ART.PROSPECTOR).toBe('/assets/images/drills/drill_1.png');
   });
 
-  it('flies the 2026-12-15 hulls nose on -z, level, behind content-versioned URLs (owner pick)', () => {
+  it('flies the 2026-12-15 and 2026-12-16 hulls nose on -z, level, behind content-versioned URLs (owner pick)', () => {
     const renewed = {
       DART: 'dart', CORSAIR: 'corsair', STRONGHOLD: 'stronghold', CITADEL: 'citadel', GARBAGE_COLLECTOR: 'garbage-collector',
       TALON: 'talon', VIPER: 'viper', PIKE: 'pike', BALLISTA: 'ballista', NULLIFIER: 'nullifier', PALADIN: 'paladin',
+      // 2026-12-16 (owner): Girdap's and EMP's own new hulls.
+      WARDEN: 'warden', SENTINEL: 'sentinel',
     } as const;
     for (const [hull, file] of Object.entries(renewed)) {
       const asset = FLEET_V2_ASSET_MANIFEST[hull as keyof typeof renewed];
@@ -38,7 +40,7 @@ describe('owner-approved galaxy art selection', () => {
     }
     // drives and glow take the hull's own colour, the one its border wears (owner 2026-12-15)
     const ship = { DART: 'SWARM', CORSAIR: 'HUNTER', STRONGHOLD: 'BULWARK', CITADEL: 'SHIELD', GARBAGE_COLLECTOR: 'REPAIR', TALON: 'SNIPER',
-      VIPER: 'BOMBER', PIKE: 'ASSASSIN', BALLISTA: 'LANCER', NULLIFIER: 'SHREDDER', PALADIN: 'GUARDIAN' } as const;
+      VIPER: 'BOMBER', PIKE: 'ASSASSIN', BALLISTA: 'LANCER', NULLIFIER: 'SHREDDER', PALADIN: 'GUARDIAN', WARDEN: 'VORTEX', SENTINEL: 'EMP' } as const;
     const hsl = (hex: string) => new THREE.Color(hex).getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace);
     for (const hull of Object.keys(renewed) as (keyof typeof renewed)[]) {
       const own = hsl(HULL_COLOR[ship[hull]]), glow = hsl(FLEET_V2_ASSET_MANIFEST[hull].light.color);
@@ -48,8 +50,8 @@ describe('owner-approved galaxy art selection', () => {
       expect(glow.l, hull).toBeGreaterThan(own.l);
     }
     // the hulls not renewed keep their plain, already-cached URLs
-    expect(FLEET_V2_ASSET_MANIFEST.WARDEN.model).toBe('/assets/models/ships/warden.glb');
-    expect(FLEET_V2_ASSET_MANIFEST.SENTINEL.model).toBe('/assets/models/ships/sentinel.glb');
+    expect(FLEET_V2_ASSET_MANIFEST.RAMPART.model).toBe('/assets/models/ships/rampart.glb');
+    expect(FLEET_V2_ASSET_MANIFEST.COURIER.model).toBe('/assets/models/ships/courier.glb');
   });
 
   it('uses the older complete rocky ring and original abandoned station', () => {

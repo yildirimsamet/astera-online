@@ -2,13 +2,13 @@ import { useLoader, useThree } from '@react-three/fiber';
 import { useImperativeHandle, useLayoutEffect, useMemo, type Ref } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import type { ShipCosmeticEquipment } from '@astera/rules';
 import { GRID, SHIP_TYPES, type ShipType } from '@astera/rules/base2d';
 import { configureOpaqueTransparentBody } from '../galaxy/model.js';
 import { spaceSkyCube } from '../galaxy/SpaceLighting.js';
-import { FLEET_V2_ASSET_MANIFEST } from '../ui/fleet-v2-assets.js';
 import { DROP_FROM, MOST, type FleetHandle } from './Fleet.js';
 import { bakeHull, hullMatrix, smoothNormals } from './hullModel.js';
-import { KIT_SHIPS } from './kitModels.js';
+import { shipDress, type ShipDress } from './shipSkin.js';
 import { SHIP_H } from './siegeFx.js';
 import { OUTLINE_FRAGMENT, outlineVertex } from './outlineShader.js';
 import { HULL_METAL, MARK_SIZE, OUTLINE_PX, TEAM_MARK, bobOf, cloakMaterial, cloakTint, flashOf, hullTint, knockOf, markHeight, outlineOf, shipLook } from './shipLook.js';
@@ -26,7 +26,11 @@ const HIDDEN = new THREE.Matrix4().makeScale(0, 0, 0);
  * drawn `nearer` the viewer by that much, past its own pad's painting. Their soft shadows stay `Fleet`'s.
  */
 const HALF = GRID.size / 2;
-const FILES = SHIP_TYPES.map((s) => FLEET_V2_ASSET_MANIFEST[KIT_SHIPS[s]].model);
+type Team = 'ATTACK' | 'DEFENSE';
+const TEAMS: readonly Team[] = ['ATTACK', 'DEFENSE'];
+/** Each side's ship skins (owner 2026-12-16: the opponent sees them too); none, every hull its own. */
+export type SideSkins = Partial<Record<Team, ShipCosmeticEquipment>>;
+const lookKey = (team: Team, ship: ShipType): string => `${team}|${ship}`;
 /** How far behind the hull its border is pushed (× the ship's size), so it never shows inside its own silhouette. */
 const OUTLINE_BACK = 0.7;
 /** The rocket's rim (`rocketLook`): this many device pixels outside its hull, this bright (additive, as the galaxy's). */
@@ -107,10 +111,18 @@ interface Hull { body: THREE.InstancedMesh; rim: THREE.InstancedMesh; cloak: THR
 /** The marks are one draw for every ship. */
 const MARK_ORDER = ORDER + 0.5;
 
-export function Hulls({ ref, lift = SHIP_H, scale = 1, largest = Infinity, nearer = 0, flying = true }: {
-  ref: Ref<FleetHandle>; lift?: number; scale?: number; largest?: number; nearer?: number; flying?: boolean;
+export function Hulls({ ref, lift = SHIP_H, scale = 1, largest = Infinity, nearer = 0, flying = true, skins }: {
+  ref: Ref<FleetHandle>; lift?: number; scale?: number; largest?: number; nearer?: number; flying?: boolean; skins?: SideSkins;
 }) {
-  const gltfs = useLoader(GLTFLoader, FILES, meshopt);
+  // One drawn hull for each model in play: a type's own, and each skin a side wears on it.
+  const looks = useMemo(() => {
+    const byKey = new Map<string, ShipDress>();
+    for (const team of TEAMS) for (const ship of SHIP_TYPES) byKey.set(lookKey(team, ship), shipDress(ship, skins?.[team]));
+    const models = new Map<string, ShipDress>();
+    for (const dress of byKey.values()) models.set(dress.model, dress);
+    return { byKey, models: [...models.values()] };
+  }, [skins]);
+  const gltfs = useLoader(GLTFLoader, looks.models.map((d) => d.model), meshopt);
   const size = useThree((s) => s.size);
   const gl = useThree((s) => s.gl);
   const dpr = useThree((s) => s.viewport.dpr);
@@ -156,9 +168,8 @@ export function Hulls({ ref, lift = SHIP_H, scale = 1, largest = Infinity, neare
     cube.dispose();
     pmrem.dispose();
     owned.push(sky);
-    const hulls = new Map<ShipType, Hull>();
-    SHIP_TYPES.forEach((ship, i) => {
-      const asset = FLEET_V2_ASSET_MANIFEST[KIT_SHIPS[ship]];
+    const hulls = new Map<string, Hull>();
+    looks.models.forEach((asset, i) => {
       const gltf = gltfs[i];
       if (!gltf) return;
       const { geometry, material } = bakeHull(gltf.scene, asset.facing, asset.pose);
@@ -193,18 +204,18 @@ export function Hulls({ ref, lift = SHIP_H, scale = 1, largest = Infinity, neare
         root.add(mesh);
         return mesh;
       };
-      hulls.set(ship, { rim: make(rimMaterial, ORDER - 0.1), body: make(skin, ORDER), cloak: make(cloak, ORDER + 0.1) });
+      hulls.set(asset.model, { rim: make(rimMaterial, ORDER - 0.1), body: make(skin, ORDER), cloak: make(cloak, ORDER + 0.1) });
       owned.push(geometry, skin);
     });
     return { root, hulls, owned, screen, px, markPx, marks, cloakTime };
-  }, [gltfs, gl, flying, nearer]);
+  }, [gltfs, gl, flying, nearer, looks]);
   useLayoutEffect(() => {
     built.screen.set(size.width * dpr, size.height * dpr);
     built.px.value = OUTLINE_PX * dpr;
     built.markPx.value.set(MARK_SIZE.min * dpr, MARK_SIZE.max * dpr);
   }, [built, size, dpr]);
   useLayoutEffect(() => () => { for (const o of built.owned) o.dispose(); }, [built]);
-  const state = useMemo(() => ({ matrix: new THREE.Matrix4(), mark: new THREE.Matrix4(), counts: new Map<ShipType, number>(), health: new Map<number, number>(), hitAt: new Map<number, number>(), tone: { ATTACK: new THREE.Color(TEAM_MARK.ATTACK), DEFENSE: new THREE.Color(TEAM_MARK.DEFENSE) } }), []);
+  const state = useMemo(() => ({ matrix: new THREE.Matrix4(), mark: new THREE.Matrix4(), counts: new Map<string, number>(), health: new Map<number, number>(), hitAt: new Map<number, number>(), tone: { ATTACK: new THREE.Color(TEAM_MARK.ATTACK), DEFENSE: new THREE.Color(TEAM_MARK.DEFENSE) } }), []);
 
   useImperativeHandle(ref, () => ({
     draw: (units, headings, seconds) => {
@@ -213,11 +224,12 @@ export function Hulls({ ref, lift = SHIP_H, scale = 1, largest = Infinity, neare
       let marked = 0;
       const alive = new Set<number>();
       for (const u of units) {
-        const hull = built.hulls.get(u.ship);
-        if (!hull) continue;
-        const i = state.counts.get(u.ship) ?? 0;
+        const model = looks.byKey.get(lookKey(u.team, u.ship))?.model;
+        const hull = model === undefined ? undefined : built.hulls.get(model);
+        if (!model || !hull) continue;
+        const i = state.counts.get(model) ?? 0;
         if (i >= MOST) continue;
-        state.counts.set(u.ship, i + 1);
+        state.counts.set(model, i + 1);
         alive.add(u.idx);
         const yaw = headings.yaw(u.idx) + (u.spin ?? 0);
         const height = (u.h ?? lift + bobOf(u.idx, seconds) * scale) + (u.fall ?? 0) * DROP_FROM;
@@ -246,8 +258,8 @@ export function Hulls({ ref, lift = SHIP_H, scale = 1, largest = Infinity, neare
       built.marks.instanceMatrix.needsUpdate = true;
       if (built.marks.instanceColor) built.marks.instanceColor.needsUpdate = true;
       for (const idx of state.health.keys()) if (!alive.has(idx)) { state.health.delete(idx); state.hitAt.delete(idx); }
-      for (const [ship, hull] of built.hulls) {
-        const n = state.counts.get(ship) ?? 0;
+      for (const [model, hull] of built.hulls) {
+        const n = state.counts.get(model) ?? 0;
         for (const mesh of [hull.body, hull.rim, hull.cloak]) {
           mesh.count = n;
           mesh.visible = n > 0;
@@ -256,6 +268,6 @@ export function Hulls({ ref, lift = SHIP_H, scale = 1, largest = Infinity, neare
         }
       }
     },
-  }), [built, state, lift, scale, largest, flying]);
+  }), [built, state, lift, scale, largest, flying, looks]);
   return <primitive object={built.root} />;
 }

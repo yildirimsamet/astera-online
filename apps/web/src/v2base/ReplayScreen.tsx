@@ -86,7 +86,7 @@ function Playback({ raidId, replay, onClose }: { raidId: string; replay: ReplayV
       <BaseScene items={items} motion={move} focus={focus} pose={raidPose(live)} reach={FIELD_REACH}>
         {live && !held && (
           <Suspense fallback={null}>
-            <SiegeLayer motion={siegeMotion} live={live} speed={Number(speed)} onFrame={onFrame} />
+            <SiegeLayer motion={siegeMotion} live={live} speed={Number(speed)} onFrame={onFrame} {...(replay.skins ? { skins: replay.skins } : {})} />
           </Suspense>
         )}
       </BaseScene>

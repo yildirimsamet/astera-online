@@ -124,18 +124,18 @@ describe('ship model failures stay inside the visual', () => {
   });
 
   it('keeps the existing base-model fallback when a cosmetic fails, and contains its failure too', () => {
-    const equipment: ShipCosmeticEquipment = { CORSAIR: 'ship-red-dragon' };
-    const { model } = shipHullModels('CORSAIR', equipment);
+    const equipment: ShipCosmeticEquipment = { SNIPER: 'ship-red-dragon' };
+    const { model } = shipHullModels('SNIPER', equipment);
     assets.failures.set(model, 'fetch responded with 404');
     const body = (key: string) => <ErrorBoundary><button>Galaxy</button>
-      <FormationHulls key={key} markers={[{ hull: 'CORSAIR', ordinal: 0, filled: 1 }]} slots={[[0, 0, 0]]}
+      <FormationHulls key={key} markers={[{ hull: 'SNIPER', ordinal: 0, filled: 1 }]} slots={[[0, 0, 0]]}
         scale={1} aimDistance={{ current: 100 }} focused={false} shipSkins={equipment} />
     </ErrorBoundary>;
     const view = render(body('cosmetic-failed'));
-    expect(view.container.querySelector('[name="formation-hulls-corsair"]')).not.toBeNull();
-    assets.failures.set(HULL_MODEL.CORSAIR, 'fetch responded with 404');
+    expect(view.container.querySelector('[name="formation-hulls-sniper"]')).not.toBeNull();
+    assets.failures.set(HULL_MODEL.SNIPER, 'fetch responded with 404');
     view.rerender(body('both-failed'));
     expect(screen.getByRole('button', { name: 'Galaxy' })).toBeInTheDocument();
-    expect(view.container.querySelector('[name="formation-hulls-corsair"]')).toBeNull();
+    expect(view.container.querySelector('[name="formation-hulls-sniper"]')).toBeNull();
   });
 });

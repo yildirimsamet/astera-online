@@ -28,7 +28,7 @@ const SPIN = 0.45;
 
 function Turning({ type, level }: { type: BaseItemType; level: number }) {
   const turn = useRef<THREE.Group>(null);
-  const model = modelOf(type);
+  const model = modelOf(type, level);
   const item = useMemo((): SceneItem => ({
     id: 'stage', kind: Object.hasOwn(COC_TRAPS, type) ? 'TRAP' : 'BUILDING', type, node: '', level,
     x: 0, y: 0, w: 1, h: 1, span: 1, wx: 0, wz: 0, yaw: 0,
