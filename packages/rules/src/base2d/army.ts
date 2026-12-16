@@ -74,6 +74,24 @@ function lineUp(line: readonly TrainingItem[], item: Omit<TrainingItem, 'readyAt
 export const REBUILD_SHARE = 0.5;
 export const rebuildCost = (doc: BaseDoc, ship: ShipType): number => Math.ceil(SHIPS[ship].trainCost[researchLevel(doc, ship) - 1]! * REBUILD_SHARE);
 export const rebuildDeuterium = (ship: ShipType): number => Math.ceil(SHIPS[ship].trainDeuterium * REBUILD_SHARE);
+/** Seconds the Repair Yard at `yard` takes to rebuild one wreck. */
+const rebuildSeconds = (ship: ShipType, yard: number): number => (SHIPS[ship].trainSeconds * REBUILD_SHARE) / repairSpeed(yard);
+
+/**
+ * What rebuilding `wrecks` costs and how long the Repair Yard's line takes at its level (Faz 5 G8: the defence report
+ * shows it). The same price and time `rebuildShips` charges.
+ */
+export function rebuildBill(doc: BaseDoc, wrecks: Partial<Record<ShipType, number>>): { cost: Record<StoredResource, number>; seconds: number } {
+  const yard = builtLevel(doc.econ, 'REPAIR_YARD');
+  const cost = { ALLOY: 0, CRYSTAL: 0, DEUTERIUM: 0 };
+  let seconds = 0;
+  for (const [ship, n] of Object.entries(wrecks) as [ShipType, number][]) {
+    cost[SHIPS[ship].trainResource] += rebuildCost(doc, ship) * n;
+    cost.DEUTERIUM += rebuildDeuterium(ship) * n;
+    seconds += rebuildSeconds(ship, yard) * n;
+  }
+  return { cost, seconds };
+}
 
 /** The Repair Yard rebuilds ships shot down defending the base, on a line of its own. */
 export function rebuildShips(doc: BaseDoc, ship: ShipType, count: number, now: number): Done | { ok: false; code: 'BAD_COUNT' | 'NO_YARD' | 'NO_WRECK' | 'NO_ROOM' | 'NOT_ENOUGH' } {
@@ -89,7 +107,7 @@ export function rebuildShips(doc: BaseDoc, ship: ShipType, count: number, now: n
   const econ = payShips(doc.econ, ship, each, deuterium, count);
   if (!econ) return { ok: false, code: 'NOT_ENOUGH' };
   return { ok: true, doc: { ...doc, econ, wrecks: { ...doc.wrecks, [ship]: left },
-    rebuild: lineUp(doc.rebuild ?? [], { ship, paid: each, ...deuteriumPaid(deuterium), seconds: (spec.trainSeconds * REBUILD_SHARE) / repairSpeed(yard) }, count, now) } };
+    rebuild: lineUp(doc.rebuild ?? [], { ship, paid: each, ...deuteriumPaid(deuterium), seconds: rebuildSeconds(ship, yard) }, count, now) } };
 }
 
 /** Take a ship out of the queue: half its price back (owner 2026-12-05), the ones after it start sooner (CoC). */

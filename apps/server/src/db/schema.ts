@@ -23,7 +23,7 @@ import {
   uuid,
   type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
-import type { ArmyShip, BaseDoc, BaseReading, CapsuleCounts, EquippedShip, LayoutItem, LootTable, SiegeBoosts, StoredResource } from '@astera/rules/base2d';
+import type { ArmyShip, BaseDoc, BaseReading, CapsuleCounts, EquippedShip, LayoutItem, LootTable, ShipType, SiegeBoosts, StoredResource } from '@astera/rules/base2d';
 import type { BattleCommand, Formation } from '@astera/rules/siege2d';
 import type { AppliedCapsule, AsteroidSpec, CapsuleId, FleetSizeClass, HpDamageLots, MigrationCargo, MoonRarity, PirateSpec, StarterBattleRecord, WorldBody } from '@astera/rules';
 import type {
@@ -6462,6 +6462,23 @@ export interface V2RaidResult {
   /** Battle capsules landed during the siege (G7). */
   capsulesUsed?: CapsuleCounts;
   ticks?: number;
+  /** What a player defender got and lost (Faz 5 G8); absent on neutral raids. */
+  defence?: V2DefenceReport;
+}
+/** The defence report's block (Faz 5 G8): it reports what the server settled, no rule of its own. */
+export interface V2DefenceReport {
+  /** Granted by this defence (`protectionAfterDefence`); absent when none was. */
+  shieldUntil?: string;
+  guardUntil?: string;
+  /** ×2 production until then. */
+  boostUntil?: string;
+  /** Home ships shot down: wrecks for the Repair Yard. */
+  wrecks: Partial<Record<ShipType, number>>;
+  /** What rebuilding them costs and takes at the yard's level (`rebuildBill`). */
+  rebuild: { cost: Record<StoredResource, number>; seconds: number };
+  /** What the defender really lost, and the most the raid could have taken (frozen at the scout). */
+  lootLost: Record<StoredResource, number>;
+  lootCap: Record<StoredResource, number>;
 }
 
 /**

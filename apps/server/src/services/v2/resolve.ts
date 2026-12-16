@@ -1,8 +1,8 @@
 import { eq } from 'drizzle-orm';
-import { NEUTRAL_REST_MS, afterDefence, applyLootLoss, lootLost, applyWideHold, capTaken, capsulesCount, cargoHold, fieldRepairPct, lootTaken, isEarlyQuit, protectionAfterDefence, quitTrophies, settleDoc, trophyOffer, trophyResult, type BaseDoc } from '@astera/rules/base2d';
+import { NEUTRAL_REST_MS, SHIP_TYPES, afterDefence, applyLootLoss, lootLost, applyWideHold, capTaken, capsulesCount, cargoHold, fieldRepairPct, lootTaken, isEarlyQuit, protectionAfterDefence, quitTrophies, rebuildBill, settleDoc, trophyOffer, trophyResult, type BaseDoc, type ShipType } from '@astera/rules/base2d';
 import { battleResult, capsulesAfter, fleetAfterBattle, heldAfterBattle, runBattle, validateBattle } from '@astera/rules/siege2d';
 import type { Tx } from '../../db/client.js';
-import { v2Bases, v2NeutralBases, v2Raids } from '../../db/schema.js';
+import { v2Bases, v2NeutralBases, v2Raids, type V2DefenceReport } from '../../db/schema.js';
 import { publishShard } from '../../stream/bus.js';
 import { docOf, saveBase, settleRow, topLevel } from './base.js';
 import { flyHome } from './homecoming.js';
@@ -15,12 +15,24 @@ import { clearTheSky, giveBackTime, type LockedRaid, type RaidRow } from './raid
  * onto the fleet's flight home, trophies both ways, the defender's shield, guard and comeback
  * boost, the home fleet's dead (wrecks for the dock) and wounded, the attackers that live (wounded). A base
  * that comes under a shield by it has its sky cleared: every other fleet bound for it turns home.
+ * The defender's report (Faz 5 G8) carries what they got and lost: shield, guard, boost, wrecks with their rebuild
+ * bill, and the loot lost against the most the raid could take.
  * Neutral targets (G4): loot only, no trophies or shield changes; >= 1 star puts the world to rest for 12 h
  * and clears its sky; 0 stars leaves it open at once.
  * `endTick`: the attacker surrendered there; null = no more commands, the battle plays out. Surrendering in the first
  * 30 s without a star is an early quit (owner 2026-12-08): the loss trophies, none to the defender, and bans at launch.
  */
 const max = (a: Date | null, b: number | undefined): Date | null => b === undefined ? a : new Date(Math.max(a?.getTime() ?? 0, b));
+
+/** Wrecks this defence added: the home ships shot down. */
+function newWrecks(before: BaseDoc, after: BaseDoc): Partial<Record<ShipType, number>> {
+  const out: Partial<Record<ShipType, number>> = {};
+  for (const ship of SHIP_TYPES) {
+    const n = (after.wrecks?.[ship] ?? 0) - (before.wrecks?.[ship] ?? 0);
+    if (n > 0) out[ship] = n;
+  }
+  return out;
+}
 
 export async function resolveRaid(tx: Tx, locked: LockedRaid, now: Date, endTick: number | null): Promise<RaidRow> {
   const { raid: r, atk, target } = locked;
@@ -82,7 +94,16 @@ export async function resolveRaid(tx: Tx, locked: LockedRaid, now: Date, endTick
   const robbed = applyLootLoss(settled.econ, taken);
   const doc: BaseDoc = { ...defended, econ: { ...robbed, boostUntil: Math.max(settled.econ.boostUntil, guard.boostUntil ?? 0) } };
   // The raider is paid what the defender really lost (B-03): loot frozen at the scout never mints what is gone.
-  const paid = applyWideHold(lootLost(settled.econ, robbed), atkSettled.tree);
+  const lost = lootLost(settled.econ, robbed);
+  const paid = applyWideHold(lost, atkSettled.tree);
+  const wrecks = newWrecks(settled, defended);
+  const { shieldUntil, guardUntil, boostUntil } = guard;
+  const defence: V2DefenceReport = {
+    ...(shieldUntil !== undefined ? { shieldUntil: new Date(shieldUntil).toISOString() } : {}),
+    ...(guardUntil !== undefined ? { guardUntil: new Date(guardUntil).toISOString() } : {}),
+    ...(boostUntil !== undefined ? { boostUntil: new Date(boostUntil).toISOString() } : {}),
+    wrecks, rebuild: rebuildBill(defended, wrecks), lootLost: lost, lootCap: snap.loot.total,
+  };
   await saveBase(tx, def, doc, now, {
     trophies: defTrophies, underAttackRaidId: null, shieldUntil: max(def.shieldUntil, guard.shieldUntil), guardUntil: max(def.guardUntil, guard.guardUntil),
   });
@@ -94,7 +115,7 @@ export async function resolveRaid(tx: Tx, locked: LockedRaid, now: Date, endTick
     result: { survivors, stars: fought.stars, percent: fought.percent, commandCenterDestroyed: fought.commandCenterDestroyed,
       loot: paid, trophies: atkTrophies - atk.trophies, defenderTrophies: defTrophies - def.trophies, ticks: fought.ticks, ...(quit ? { quit } : {}),
       ...(usedCaps ? { capsulesUsed: usedCaps } : {}),
-      ...(homeAt ? { homeAt: homeAt.toISOString() } : {}) },
+      ...(homeAt ? { homeAt: homeAt.toISOString() } : {}), defence },
   }).where(eq(v2Raids.id, r.id)).returning();
   if (!next) throw new Error(`raid ${r.id} vanished under lock`);
   if (guard.shieldUntil !== undefined || guard.guardUntil !== undefined) await clearTheSky(tx, def.planetId, now, 'SHIELDED');
