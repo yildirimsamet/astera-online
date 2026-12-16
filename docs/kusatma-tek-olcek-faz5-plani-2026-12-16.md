@@ -1,0 +1,256 @@
+# Faz 5: one scale for the siege (engine v4.1), the raider's edge, and fair defence
+
+- **Date:** 2026-12-16
+- **Parent plan:** [filo-savas-tasarim-ve-yol-haritasi-2026-12-14.md](filo-savas-tasarim-ve-yol-haritasi-2026-12-14.md) §5 Faz 5 (K6)
+- **Status:** plan, waiting for the owner's answers in §7. No code yet.
+- **Handbook:** DI-02 (fair failure), SB-04 and SB-18 (one stat pipeline), SB-19 (time to kill), PE-01 (front-loaded levels), DI-08 (control fades).
+
+## 0. Owner orders (verbatim)
+
+1. "Faz 5 önemli tamam önce faz 5'i yap. Yalnız şuanki yapımızda saldıran'a bir avantaj, buff, boost vs. gibi bir şeyler düşünmeliyiz. Yoksa savunan her türlü çok avantajlı oluyor çünkü savunanda hem filo var hem yer savunması var (yer topları, surlar vs.) Akıl edecegimiz şey: savunan için çok fazla adaletsiz hissettirmemeli, oyuncular bu fikre okey olmalı. Sence ne yapabiliriz? Kapsül kullanımını yaygınlaştırmak mesela nasıl fikir? Yada başka fikrin var mı?"
+2. "1 ve 4 yapalım bence, çünkü yedek dalga'yı kimsenin kullanacagını düşünmüyorum. muhtemelen şöyle olacak: oyuncular bütün varını savaşın ilk aşamasında sahaya dökecekler çünkü yenmek isteyecekler. Yani yedek dalga ile nöbet filosunu şuanlık boşverim diye düşünüyorum. Sen ne düşünüyorsun? Kapsüller için: filo ile farklı taktiksel uyum sağlayabilecek yeni kapsüller ekleyebiliriz, gerekli ise var olan kapsüllerin özelliklerinde değişikligede gidebiliriz. Dedigin gibi default hep olan ve paralı kapsüllere göre biraz daha zayıf ücretsiz bir kapsül ekleyebiliriz. || Kapsül buff'ına ek olarak: üs binalarının canlarını, sur'ların canlarını düşürebiliriz diye düşünüyorum. Hatta yer toplarının saldırı gücünüde düşürebiliriz. Böylece herkes için adil olur. Mantık şuna döner -> meydan savaş'ını kazandıktan sonra -> üs savaşı biraz daha kolay geçer. (aşırı basit olsun demiyorum ama belki yarı yarıya kolaylaştırabiliriz diye düşünüyorum) Sen bu konuda ne düşünüyorsun?"
+3. "Okey, notlarını al başla"
+
+Agreed in chat on 2026-12-16:
+- (1) Capsules are the raider's edge.
+- (4) The defender fairness package.
+- The base gets easier after a won field. This is tuned to a target inside Faz 5, not by a flat ×0.5.
+- Target: a field winner averages about 2 stars in the siege. 3 stars is hard but possible. A defence upgrade still visibly changes the result.
+- Parked: the reserve wave and the guard fleet.
+
+## 1. What is wrong today (measured 2026-12-16)
+
+### 1.1 One ship, two different ships
+
+The field reads `FIELD_ROLE` (field.ts). The siege reads CoC archetype rows (`shipLevelStats`, `combatOf`). At level 1:
+
+| Ship | Field hp / dps / reach | Siege hp / dps / reach | Siege at max level |
+|---|---|---|---|
+| SNIPER | 112 / 17.3 / 27 | 22 / 8 / 3.5 | 40 / 20 |
+| BOMBER | 155 / 13.5 / 16 | 75 / 50 / 3 | 165 / 170 |
+| VORTEX | 300 / 5.9 / 15 | 750 / 94 / 0.5 | 950 / 119 |
+| EMP | 290 / 6.0 / 16.5 | 750 / 94 / 0.5 | 950 / 119 |
+| HUNTER | 210 / 24.4 / 6 | 120 / 24 / 1 | 264 / 82 |
+| BULWARK | 475 / 9.7 / 5.5 | 480 / 16 / 1 | 1080 / 41 |
+
+Other gaps:
+- **Armour and barriers:** flat armour, the facing barrier, the Shredder's armour break and the Swarm lock cap do not exist in the siege.
+- **Hidden multipliers:** the siege still carries `DAMAGE_VS` (HUNTER ×0.3 against buildings, LANCER ×2.5 against defences) and the Guardian's −35 % aura. Plan rule 1 ("sıfır gizli çarpan") removed both from the field.
+- **Level growth:** the field grows ×1.32 by level 5 (`LEVEL_STEP 0.08`); the siege grows ×2.3 (CoC Barbarian 45 → 105 hp).
+
+The result: a player learns a ship on the field and meets a different ship at the walls.
+
+### 1.2 Defences outgrow the fleet
+
+The template base for each KM (`templateBase`, every defence at its KM's top level), against the fleet room at that KM:
+
+| KM | Fleet room | Defences | Total defence dps | dps per fleet room | Building hp (no defences, no walls) |
+|---|---|---|---|---|---|
+| 1 | 30 | 1 | 5 | 0.17 | 3,459 |
+| 2 | 30 | 3 | 28 | 0.93 | 6,624 |
+| 3 | 90 | 4 | 43 | 0.48 | 13,190 |
+| 4 | 95 | 5 | 75 | 0.79 | 20,148 |
+| 5 | 160 | 8 | 152 | 0.95 | 24,177 |
+| 6 | 180 | 10 | 209 | 1.16 | 28,259 |
+| 7 | 240 | 16 | 427 | 1.78 | 31,609 |
+| 8 | 230 | 20 | 726 | 3.16 | 38,907 |
+| 10 | 275 | 25 | 1,270 | 4.62 | 45,780 |
+
+A fleet's power per room grows only by ship level (×1.32), research and parts. Defence dps per fleet room grows ×19 from KM1 to KM10, and ×2.7 from KM6 to KM8 alone. Fleet Hangar level 7 opens only at KM9, so the fleet room barely moves from KM6 to KM8. This, together with the 230 and 300 wall pieces, is why KM7–8 sieges stall (65 % and 52 % destruction).
+
+### 1.3 The defender is favoured by structure
+
+Equal fleets on the field are a coin flip by design (the mirror rule). The field winner then meets the walls and guns with what is left. Raiding an equal player is therefore a losing bet before any number is tuned.
+
+## 2. Goals and success criteria (each becomes a test)
+
+| # | Criterion | Proof |
+|---|---|---|
+| G1 | One ship has one stat line in both battles: hp, damage per hit, hit interval, armour, barrier, cleave, armour break and level growth come from one source. | Unit test: `shipProfile` and the siege unit equal the field ship for every ship at levels 1 and max. |
+| G2 | No hidden multiplier in the siege: `DAMAGE_VS` and `GUARDIAN_AURA` are gone. | grep test plus the siege suites. |
+| G3 | Siege reach and pace come from the field by one stated conversion, and the three reach bands stay three bands. | Test: every ship's siege reach is its field reach × `SIEGE_REACH`; the long band stays inside the longest gun's range. |
+| G4 | Defences, buildings and walls follow one curve tied to the fleet a KM can field, not CoC rows. | Test: dps per fleet room and hp per fleet dps stay within a stated band from KM1 to KM10. |
+| G5 | Siege target: a realistic field winner averages 1.7–2.3 stars at KM 2–8; 3 stars in 5–25 % of runs; 0 stars in at most 15 %. | Tournament test, 6 seeds per KM (short; the wider probe stays outside the suite). |
+| G6 | Upgrades matter: the same base with every defence one level lower gives the same fleet at least 8 points more destruction. | Tournament test. |
+| G7 | Capsules: the free capsule is in every raid, and each new capsule wins a fight its absence loses in a named set-up. | Rules tests per capsule, field and siege. |
+| G8 | The defender sees what they got: the defence report shows the shield and guard granted, the production boost, the ships sent to the Repair Yard with rebuild cost and time, and the loot taken against the cap. | Server test on the report payload plus a 350 px screenshot. |
+| G9 | The field's balance does not move: the KM 2 and KM 3 early-balance tournaments stay green, and the mirror stays bit-exact. | Existing `siege2d-early-balance` and mirror tests. |
+
+## 3. Design
+
+### 3.1 One ship (G1, G2)
+
+**Stats.** The siege unit takes `FIELD_ROLE` hp, `blow`, `every`, `armor` and `barrier`, scaled by the same `levelMult` and the same stat pipeline (`resolveUnitStats`: level, then flat, then one additive pct bucket for research and parts, then clamp, then round). `shipLevelStats` and the `combat` overrides in `ships.ts` go away.
+
+**Damage.** Defence shots against ships use the field formula: `max(raw × 0.20, raw − armour)`.
+
+**Barrier.** A SHIELD's facing barrier soaks defence shots that come from its front arc. The arc, down time and refill are the field's (`BARRIER`). The siege view draws the arc the same way the field does.
+
+**Siege verbs** (shown on the ship card, no hidden numbers):
+
+| Ship | Verb |
+|---|---|
+| SWARM | Jumps walls (kept). |
+| BOMBER | Breaks walls; `wallMult` is kept as the stated verb "breaks walls ×4". |
+| EMP | Locks defences (kept). |
+| VORTEX | Slows defence reload (kept). |
+| ASSASSIN | Stealth (kept). |
+| GUARDIAN | Escort (kept). The −35 % aura is replaced by armour 7, as on the field. |
+| HUNTER | Loses ×0.3 against buildings. In Faz 6 it gets the point-defence verb. |
+| LANCER | Loses ×2.5 against defences. Its 95-damage blow pierces plating (§3.3), which gives the same job without a hidden number. |
+| REPAIR | Mends hull with the field's fatigue curve (SB-03). |
+| SHREDDER | Its armour break works on plating (§3.3), so the Shredder has a job at the walls. |
+
+### 3.2 Reach and pace (G3)
+
+The field is 48 × 64 tiles; the base is 42 tiles with guns reaching 7–11 tiles. One conversion: `SIEGE_REACH = 0.25` and `SIEGE_PACE = 0.75` (tuned in step 5.2, stated in one place).
+
+| Band | Field reach | Siege reach |
+|---|---|---|
+| Close | 5–6 | 1.25–1.5 |
+| Mid | 12–18 | 3–4.5 |
+| Long | 24–28 | 6–7 |
+
+The long band stays under the Bastion (9), Harpoon (10) and Mortar (11), so artillery still has to step into gun range.
+
+### 3.3 Defences, buildings and walls on one curve (G4, G5, G6)
+
+**Kept from CoC:** costs, times, counts per KM, gate KMs, reload times and ranges.
+
+**Replaced:** the battle values.
+- Defence dps per level becomes `FLEET_POWER(km of that level) × DEFENCE_SHARE(type)`.
+- Building and wall hp per level become `FLEET_DPS(km) × SECONDS_TO_BREAK(type)`.
+- `FLEET_POWER(km)` is the realistic fleet a KM fields: room × the average field dps per room × the level that KM's lab reaches.
+- The per-type shares and seconds are the tuning knobs.
+- `GUN_TUNE`, `BUILDING_HP_TUNE` and today's `WALL_HP` fold into this curve and disappear.
+
+**Plating (recommended).** Walls and defences get flat armour, buildings get none. Example: walls 6, Bastion 3, Harpoon 4, Thorn 5, Arc Pylon 6, Mortar 2; tuned by tournament.
+
+The early-game rock-paper-scissors then carries into the siege with no new rule:
+- Swarm strips storages and the Command Center fast but bounces off plated guns.
+- Sniper and Lancer pierce plating.
+- Shredder breaks plating so the Swarm can bite.
+- Bomber breaks walls.
+
+Players then plan a raid with the same knowledge they use on the field. Cost: one more number on the building card ("Kaplama 4").
+
+**Order of tuning** (owner wish "yer toplarının saldırı gücünü de düşürebiliriz"):
+1. Gun damage first, so the raider's fleet lives longer and the battle length stays.
+2. Then building hp.
+3. Then walls, only at KM7–8 if the gate still fails.
+
+**Measuring fleet.** The siege is measured with a realistic field winner, not a full hangar:
+1. The KM's fleet fights an equal-room home fleet on the field (both at that KM's lab level, the plan's mix).
+2. Whatever wins goes into the siege.
+3. Seeds where the defender wins the field count as 0 stars in a separate "raid success" line. They are not part of G5.
+
+### 3.4 Capsules: the raider's edge (G7)
+
+**Rule.** A capsule may not copy a ship's verb (plan rule 5).
+- No barrier overload: EMP jams barriers.
+- No taunt decoy: Bulwark and Shield taunt.
+- No pull or slow well: Vortex does that.
+
+**New capsules (proposal, owner picks):**
+
+| Capsule | Field | Siege | Why it fits the fleet |
+|---|---|---|---|
+| **SMOKE** (Duman), 3.5 tiles, 8 s | Enemy ships inside see nothing beyond 6 tiles. | Defences inside cannot fire past the cloud. | Close-band ships (Bulwark, Swarm) walk up to a Sniper line or a gun nest without being shot on the way. It answers the long band without a stat change. |
+| **SCANNER** (Tarayıcı), 4 tiles, 10 s | Reveals stealth: the defender's Assassins show and can be targeted. | Shows and sets off hidden traps; hidden guns wake without their first-shot surprise. | It answers ambush play on both sides of the battle. |
+| **FIELD MEND** (Saha Onarımı), free, 1 per raid, no slot, no lab needed | A weak MEND: 2 %/s for 6 s, 2.5 tiles. | Same. | Every raider, even at KM1–3 before the Capsule Lab, has one decision to make with a capsule and learns the tool. Paid MEND stays clearly better (4 %/s, 8 s, 3 tiles). |
+
+**Existing five, reviewed on the single scale:**
+- **PLASMA:** fixed bolt damage 180 is too much at KM4 and too little at KM8. It becomes a share of the target's max hp (or a KM-scaled figure).
+- **BLIGHT:** keeps its percentage.
+- **BREAKER:** keeps its percentages and also removes plating in the zone for 6 s.
+- **RAGE and MEND:** unchanged.
+
+**Wider use:**
+- Capsule Lab level 1 at KM3 instead of KM4.
+- Slots 2/3/4/4/5.
+- Paid capsule price about half of today's; build time 3 min.
+- Numbers to tune with the economy notes (`astera-v2-economy-1209`).
+
+### 3.5 Fair defence (G8)
+
+The rules already grant the defender, after a defence:
+- 4 h of shield at 25–49 % destruction;
+- 8 h of shield, 1 h of guard and 6 h of ×2 production at 50 % or more, or when the Command Center falls.
+
+Dead home ships become wrecks for the Repair Yard. Loot is capped per raid.
+
+None of this is on the defence report. The report gets one compact block (350 px, kit parts only):
+- the shield and guard granted, with time left;
+- the production boost;
+- "N ships to the Repair Yard", with rebuild cost and time;
+- loot taken against the cap.
+
+No rule change. If the playtest shows defenders still feel robbed, the next lever is a softer wreck rebuild price. That is owner's call later.
+
+### 3.6 Client and server
+
+**Rules:**
+- `BATTLE_ENGINE = 'v4.1'`.
+- Goldens are re-pinned with a short note.
+
+**Server:**
+- Replays from v4.0.x are marked not replayable (existing path).
+- The neutral garrison stays 35 % but uses the new ship values automatically.
+- The free capsule is added to `brought` by the server, never trusted from the client.
+
+**Web:**
+- Ship cards and the info sheets read the one profile.
+- The siege view draws the barrier arc, deflect sparks and plating chips on defences.
+- The capsule tray shows the free capsule.
+- The new capsule art follows the asset library first.
+- One VFX brief per new effect.
+
+**i18n:** 6 languages for the new capsule and plating strings. No bot wording.
+
+## 4. What does not change
+
+- Field balance (`FIELD_ROLE`) does not change.
+- The mirror rule does not change.
+- Wall counts per KM (`WALLS_AT`, owner 2026-12-04) do not change.
+- Economy costs and times do not change, except the capsule prices in §3.4.
+- The reserve wave and the guard fleet stay parked.
+
+## 5. Steps (TDD each: failing test, code, passing test)
+
+| Step | Work | Check |
+|---|---|---|
+| 5.1 | One profile: siege units built from `FIELD_ROLE` + `levelMult` + pipeline; drop `combat` overrides and `shipLevelStats` growth. | G1 tests; field suites unchanged (G9). |
+| 5.2 | Siege reach and pace conversion; damage formula with armour; barrier arc against defence shots; remove `DAMAGE_VS` and the aura. | G2, G3 tests; siege AI suites (steady, flow, ways). |
+| 5.3 | Plating on walls and defences; Shredder break and Breaker on plating. Only if the owner says yes (§7 Q2). | Rules tests per verb. |
+| 5.4 | Defence and building curve; drop `GUN_TUNE`, `BUILDING_HP_TUNE`, `WALL_HP`. | G4 test. |
+| 5.5 | Realistic-fleet tournament; tune shares and seconds to G5 and G6. | G5, G6 tests; probe across 12 seeds outside the suite. |
+| 5.6 | Capsules: free capsule, the owner's picks, PLASMA rescale, lab and slot changes. | G7 tests; server `brought` test. |
+| 5.7 | Server: engine v4.1, replays, neutral garrison, free capsule; defence report payload. | Server v2 suite on its own `_test` DB; G8 payload test. |
+| 5.8 | Web: profile cards, siege barrier and plating visuals, capsule tray, defence report block; VFX briefs; i18n. | Web suites; 350 px screenshots. |
+| 5.9 | Full gate: rules, web and server suites, typecheck, lint; review doc and parent plan updated. | `pnpm verify` result reported honestly. |
+
+## 6. Risks
+
+- **The field and siege interact through carried hp.** A change in siege hp scale changes the share carried. The share is already a ratio (`hp / maxHp`), so it holds.
+- **Neutral bases and practice samples** rebalance with the curve. The practice presets are re-checked by playing them.
+- **Plating adds one number per building.** If it reads as clutter in the 350 px sheet, it shows only on defences and walls.
+- **The tournament is a model of players, not players.** G5 numbers are a starting point; the owner's playtest decides.
+
+## 7. Questions for the owner
+
+1. **The 2026-12-02 decision "CoC numbers verbatim" changes.** Steps 5.1 and 5.4 replace the CoC battle values (ship hp and dps, defence dps, building and wall hp) with one Astera scale. Costs, times, counts and KM gates stay CoC. Benefits:
+   - a ship is the same ship in both battles;
+   - KM7–8 stop stalling;
+   - the "easier after a won field" target can be tuned at all.
+
+   Do we change it?
+2. **Plating** on walls and defences (§3.3): yes or no?
+3. **Capsules:** which of SMOKE, SCANNER and FIELD MEND? Is the Capsule Lab moved to KM3 at half price?
+4. **Target:** 1.7–2.3 stars average, 3 stars in 5–25 % of runs, defence upgrade worth at least 8 points. Right?
+
+## 8. Notebook
+
+- 2026-12-16: measurements in §1 were taken with scratch probes `zz-scale` and `zz-power` (in the session scratchpad, not in the repo). The template base carries no wall pieces, so wall hp is measured separately when tuning.
+- 2026-12-16: the siege runs on a 42-tile grid at 30 ticks/s with a 180 s limit; the field is 48 × 64.
+- 2026-12-16: the Capsule Lab opens at KM4 today (`CAPSULE_LAB_LEVELS` km = level + 3); slots 2/3/3/4/5; capsules work on the field (`throwCapsule`) and in the siege.
+- 2026-12-16: defender protection already exists in `protectionAfterDefence` (trophies.ts); only the report lacks it.
