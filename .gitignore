@@ -35,3 +35,6 @@ astera-ref-assets/
 # X DM announcements (tools/x-dm.mjs): API key, X session cookie, recipient list and send log.
 .x-dm/
 apps/server/.n1/
+
+# Building source models (.blend and full-size GLBs, ~1.3 GB): kept on disk only (owner 2026-12-16).
+assets/source/models/buildings/
