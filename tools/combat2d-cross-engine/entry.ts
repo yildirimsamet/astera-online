@@ -34,7 +34,7 @@ function trace(): Record<string, string> {
     const sc = build();
     const drops = validateDrops(sc.drops, sc.fleet, deployMask(sc.layout));
     if (!drops.ok) throw new Error(`${name}: ${drops.code}`);
-    const state = createSiege({ layout: sc.layout, garrisons: sc.garrisons, seed: 7, reserve: drops.drops.length });
+    const state = createSiege({ layout: sc.layout, seed: 7, reserve: drops.drops.length });
     queueDrops(state, drops.drops);
     if (sc.capsuleDrops && sc.capsuleDrops.length > 0) {
       const capDrops = validateCapsuleDrops(sc.capsuleDrops, sc.capsules ?? {}, drops.drops[0]?.tick ?? null);

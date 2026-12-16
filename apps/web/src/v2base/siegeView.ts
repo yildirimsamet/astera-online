@@ -330,7 +330,7 @@ export interface ForceLeft { ours: number; theirs: number }
 
 /**
  * WHO IS WINNING (owner 2026-12-05). Ours: the ships flying plus those not yet dropped (`reserve`). Theirs: the defences
- * still standing, their own ships flying and the ones still inside a hangar. Only what the siege itself holds is read.
+ * still standing and any of their ships flying. Only what the siege itself holds is read.
  */
 export function forceLeft(s: SiegeState | null, reserve: readonly { ship: ShipType; left: number; level: number }[]): ForceLeft {
   let ours = reserve.reduce((n, r) => n + shipProfile(r.ship, r.level).hp * Math.max(0, r.left), 0);
@@ -342,7 +342,6 @@ export function forceLeft(s: SiegeState | null, reserve: readonly { ship: ShipTy
     else theirs += u.hp;
   }
   for (const b of s.buildings) if (b.isDefense && b.alive) theirs += b.hp;
-  for (const g of s.garrisons) g.ships.forEach((f, i) => { if (g.drops[i] === -1) theirs += Math.max(0, shipProfile(f.ship, f.level).hp - f.hpLost); });
   return { ours, theirs };
 }
 

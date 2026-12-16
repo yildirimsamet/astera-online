@@ -81,7 +81,8 @@ describe('treeView: edges', () => {
     expect(edgeOf(doc, 'HUB', 'BRANCH_ATTACK')).toBeDefined();
     expect(edgeOf(doc, 'HUB', 'BRANCH_DEFENCE')).toBeDefined();
     for (const end of ['FAST_PROBE', 'HULL_PLATE', 'FIELD_REPAIR']) expect(edgeOf(doc, end as TreeNodeId, 'SIEGE_MASTER')).toBeDefined();
-    for (const end of ['BARRIER_POWER', 'SCRAMBLE', 'BURIED_VAULTS']) expect(edgeOf(doc, end as TreeNodeId, 'FORTRESS_SHIELD')).toBeDefined();
+    // SCRAMBLE is gone (owner 2026-12-16): Trap Charge ends the turret chain.
+    for (const end of ['BARRIER_POWER', 'TRAP_CHARGE', 'BURIED_VAULTS']) expect(edgeOf(doc, end as TreeNodeId, 'FORTRESS_SHIELD')).toBeDefined();
     const ids = treeView(doc, T0).edges.map((e) => e.id);
     expect(new Set(ids).size).toBe(ids.length);
   });
@@ -179,7 +180,7 @@ describe('treeView: node states and why a node is locked', () => {
     expect(branches).toEqual({
       TRUNK: { levels: 4, max: 12, open: true },
       ATTACK: { levels: 3, max: 25, open: true },
-      DEFENCE: { levels: 1, max: 25, open: true },
+      DEFENCE: { levels: 1, max: 22, open: true },
     });
     expect(treeView(base({ ORE_YIELD: 1 }), T0).branches.ATTACK.open).toBe(false);
   });
@@ -226,7 +227,6 @@ describe('effectParts and keepSignedPercent', () => {
     expect(effectParts('THRUSTERS')).toEqual({ sign: '−', unit: 'pct' });
     expect(effectParts('FIELD_REPAIR')).toEqual({ sign: '', unit: 'pct' });
     expect(effectParts('EARLY_WARNING')).toEqual({ sign: '+', unit: 'min' });
-    expect(effectParts('SCRAMBLE')).toEqual({ sign: '', unit: 'sec' });
     expect(effectParts('SIEGE_MASTER')).toEqual({ sign: '+', unit: 'slot' });
     expect(effectParts('FORTRESS_SHIELD')).toEqual({ sign: '−', unit: 'pct' });
     for (const id of TREE_NODE_IDS) expect(treeNodeSpec(id).effect.length).toBeGreaterThan(0);

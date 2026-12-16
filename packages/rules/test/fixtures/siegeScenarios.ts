@@ -1,6 +1,6 @@
 import type { CapsuleCounts } from '../../src/base2d/capsules.js';
 import type { ShipType } from '../../src/base2d/ships.js';
-import { sampleKm5Base, sampleKm5Garrisons, sampleShips, type CapsuleDrop, type DropCommand, type FleetShip, type SiegeLayoutItem } from '../../src/siege2d/index.js';
+import { sampleKm5Base, sampleShips, type CapsuleDrop, type DropCommand, type FleetShip, type SiegeLayoutItem } from '../../src/siege2d/index.js';
 
 /**
  * Fixed sieges for the golden hashes (siege2d-golden.test.ts) and the cross-engine tool
@@ -8,7 +8,6 @@ import { sampleKm5Base, sampleKm5Garrisons, sampleShips, type CapsuleDrop, type 
  */
 export interface SiegeScenario {
   layout: SiegeLayoutItem[];
-  garrisons: { buildingId: string; ships: FleetShip[] }[];
   fleet: FleetShip[];
   drops: DropCommand[];
   capsules?: CapsuleCounts;
@@ -21,7 +20,7 @@ const line = (ship: ShipType, n: number, tick: number, x: (i: number) => number,
 
 export const SIEGE_SCENARIOS: Record<string, () => SiegeScenario> = {
   km5Mixed: () => ({
-    layout: sampleKm5Base(), garrisons: sampleKm5Garrisons(),
+    layout: sampleKm5Base(),
     fleet: [...ships('SHIELD', 2, 4, 30), ...ships('SWARM', 2, 6), ...ships('SNIPER', 2, 8), ...ships('BOMBER', 2, 3), ...ships('REPAIR', 1, 1)],
     drops: [
       ...line('SHIELD', 4, 0, () => 1, (i) => 17 + i * 2),
@@ -32,7 +31,7 @@ export const SIEGE_SCENARIOS: Record<string, () => SiegeScenario> = {
     ],
   }),
   specialsRaid: () => ({
-    layout: sampleKm5Base(), garrisons: sampleKm5Garrisons(),
+    layout: sampleKm5Base(),
     fleet: [...ships('ASSASSIN', 1, 4), ...ships('VORTEX', 1, 2), ...ships('EMP', 1, 2), ...ships('BOMBER', 1, 2), ...ships('SWARM', 1, 4)],
     drops: [
       ...line('EMP', 2, 0, (i) => 19 + i * 3, () => 40.5),
@@ -43,7 +42,7 @@ export const SIEGE_SCENARIOS: Record<string, () => SiegeScenario> = {
     ],
   }),
   capsulesRaid: () => ({
-    layout: sampleKm5Base(), garrisons: sampleKm5Garrisons(),
+    layout: sampleKm5Base(),
     fleet: [...ships('SHIELD', 2, 4), ...ships('SNIPER', 2, 8), ...ships('SWARM', 2, 4)],
     drops: [
       ...line('SHIELD', 4, 0, () => 1, (i) => 17 + i * 2),
@@ -61,10 +60,6 @@ export const SIEGE_SCENARIOS: Record<string, () => SiegeScenario> = {
   }),
   g9SynergyRaid: () => ({
     layout: sampleKm5Base(),
-    garrisons: [
-      { buildingId: 'fh1', ships: [...ships('GUARDIAN', 2, 1), ...ships('HUNTER', 2, 2), ...ships('SNIPER', 2, 3)] },
-      { buildingId: 'ch', ships: [...ships('SHIELD', 2, 1), ...ships('BOMBER', 2, 1)] },
-    ],
     fleet: [...ships('GUARDIAN', 2, 3), ...ships('HUNTER', 2, 6), ...ships('LANCER', 2, 4), ...ships('SNIPER', 2, 6), ...ships('SWARM', 2, 4)],
     drops: [
       ...line('GUARDIAN', 3, 0, () => 1, (i) => 17 + i * 3),

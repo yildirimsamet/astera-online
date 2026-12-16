@@ -30,14 +30,15 @@ Gövde (herkes). Gövdede toplam 4 seviye olunca iki dal açılır. Dal içinde 
 | Savunma | Zırh | Bariyer gücü `BARRIER_POWER` | enerji duvarı dayanıklılığı | +8 / +14 / +18 / +20 % | HARD_WALLS |
 | Savunma | Taret | Taret ateşi `TURRET_FIRE` | taret hasarı | +4 / +7 / +9 / +10 % | yeni |
 | Savunma | Taret | Tuzak yükü `TRAP_CHARGE` | tuzak hasarı | +8 / +14 / +18 / +20 % | yeni |
-| Savunma | Taret | Acil kalkış `SCRAMBLE` | savunma filosu erken kalkar | 1 / 2 / 3 sn | SWIFT_TAKEOFF |
 | Savunma | Radar | Erken uyarı `EARLY_WARNING` | saldırı uyarısı | +1 / +2 / +3 dk | EARLY_WARNING |
 | Savunma | Radar | Gömülü depo `BURIED_VAULTS` | yağmalanabilir pay | −5 / −10 / −15 % | BURIED_VAULTS |
 | Savunma | UÇ | Kale Kalkanı `FORTRESS_SHIELD` | savaşın ilk 30 sn'si binalar %20 az hasar alır | tek seviye, Savunma'da ≥15 sv | yeni |
 
-Zincir sırası: Motor `THRUSTERS → FUEL_CYCLE → FAST_PROBE`; Silah `SHIP_GUNS → HULL_PLATE`; Ganimet `WIDE_HOLD → FIELD_REPAIR`; Zırh `HARD_BUILDINGS → BARRIER_POWER`; Taret `TURRET_FIRE → TRAP_CHARGE → SCRAMBLE`; Radar `EARLY_WARNING → BURIED_VAULTS`.
+Zincir sırası: Motor `THRUSTERS → FUEL_CYCLE → FAST_PROBE`; Silah `SHIP_GUNS → HULL_PLATE`; Ganimet `WIDE_HOLD → FIELD_REPAIR`; Zırh `HARD_BUILDINGS → BARRIER_POWER`; Taret `TURRET_FIRE → TRAP_CHARGE`; Radar `EARLY_WARNING → BURIED_VAULTS`.
 
-Seviye toplamı: Gövde 12, Saldırı 25, Savunma 25, iki uç. Uç, o dalda 25 seviyenin 15'ini ister.
+Seviye toplamı: Gövde 12, Saldırı 25, Savunma 22, iki uç. Uç, o dalın seviyelerinden 15'ini ister.
+
+**2026-12-16 (owner):** Acil kalkış `SCRAMBLE` kaldırıldı: "Düğümü kaldır. Oyun daha çıkmadı." Yalnız kuşatmadaki garnizonu hızlandırıyordu; savunma filosu 2026-12-13'ten beri sahada savaşıyor, o yüzden etkisi kalmamıştı.
 
 Eski ağaçtan düşenler: `SERIAL_YARD` (eğitim −%15), `FOG`, `KEEN_EYE`. Gözcü dalı ileride üçüncü dal olarak dönebilir.
 

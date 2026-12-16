@@ -84,7 +84,7 @@ describe('tree-boosted numbers across sheets, launch plan, siege, schemas and pr
     const rep = replaySession({ raidId: 'r1', seed: 1, layout, garrisons: [], formation: 'STANDARD', fleet: [{ ship: 'SWARM', level: 1, hpLost: 0 }], commands: [], boosts: { buildingHp: 10 } });
     expect(rep.siege!.buildings[0]!.maxHp).toBe(s.siege!.buildings[0]!.maxHp);
 
-    const boosts = { buildingHp: 10, wallHp: 14, scrambleSecs: 2, takeoffTicks: 21 };
+    const boosts = { buildingHp: 10, wallHp: 14, shieldPct: 20 };
     expect(battleViewSchema.shape.base.shape.boosts.parse(boosts)).toEqual(boosts);
     expect(replaySchema.shape.boosts.parse({ buildingHp: 10 })).toEqual({ buildingHp: 10 });
   });

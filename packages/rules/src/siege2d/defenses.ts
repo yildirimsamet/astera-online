@@ -1,3 +1,4 @@
+import { CAPSULES } from '../base2d/capsules.js';
 import { COC_BUILDINGS } from '../base2d/cocData.generated.js';
 import { isAsteraBuilding } from '../base2d/asteraBuildings.js';
 import { levelsOf } from '../base2d/settle.js';
@@ -13,11 +14,23 @@ import type { SiegeBuilding, SiegeState, SiegeUnit } from './types.js';
  * ship while that ship stays alive and inside, else takes the nearest one (ties by drop order).
  * A blow lands at once (the shell's flight is the client's picture) for DPS × reload, splashing
  * every attacker within the splash radius of the mark. A hidden one wakes when a ship comes
- * within its trigger radius. An EMP-locked defense waits; a Vortex-slowed one reloads at half speed;
+ * within its trigger radius. An EMP-locked defense waits; a Vortex-slowed one reloads at half speed; one a Blight cloud
+ * touches reloads 20 % slower (owner 2026-12-16: the siege holds no home ship, so Blight works on the guns);
  * an Assassin in its first 5 s is seen only by the Thorn.
  */
 const sq = (v: number): number => v * v;
 const distSq = (b: SiegeBuilding, u: SiegeUnit): number => (u.x - b.cx) * (u.x - b.cx) + (u.y - b.cy) * (u.y - b.cy);
+const BLIGHT_FIRE = 1 + (CAPSULES.BLIGHT.fireSlowPct ?? 0) / 100;
+
+/** Whether a Blight cloud reaches any part of the building. */
+function blighted(state: SiegeState, b: SiegeBuilding): boolean {
+  for (const z of state.zones) {
+    if (z.capsule !== 'BLIGHT') continue;
+    const dx = Math.max(b.x - z.x, 0, z.x - (b.x + b.w)), dy = Math.max(b.y - z.y, 0, z.y - (b.y + b.h));
+    if (dx * dx + dy * dy <= z.radius * z.radius) return true;
+  }
+  return false;
+}
 
 export function killUnit(u: SiegeUnit): void {
   u.hp = 0;
@@ -93,7 +106,8 @@ function actDefense(state: SiegeState, b: SiegeBuilding): void {
   if (b.targetIdx < 0 || b.cooldown > 0) return;
   const mark = state.units[b.targetIdx]!;
   const blow = raisedBy((level.dps * weapon.attackMs) / 1000, state.boosts.turretDmg);
-  b.cooldown = Math.round((weapon.attackMs * SIEGE.tickRate) / 1000);
+  const reload = Math.round((weapon.attackMs * SIEGE.tickRate) / 1000);
+  b.cooldown = blighted(state, b) ? Math.round(reload * BLIGHT_FIRE) : reload;
   if (weapon.splash > 0) {
     const r = sq(weapon.splash / 100);
     const mx = mark.x, my = mark.y;

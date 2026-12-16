@@ -1,5 +1,5 @@
 import { SIEGE } from './setup.js';
-import type { SiegeBuilding, SiegeState } from './types.js';
+import type { SiegeState } from './types.js';
 
 /**
  * PATHS (v2 plan §4.2, LD-06). One distance field per target building, shared by every ship going
@@ -86,8 +86,6 @@ function build(state: SiegeState, targetIdx: number, ignoreWalls: boolean): Floa
 
 /** Stale fields rebuilt per tick at most; the rest keep serving until their turn (EN-19). */
 const REBUILDS_PER_TICK = 2;
-/** Cached defender fields untouched for this many ticks are dropped so the map stays small. */
-const DEFENDER_FIELD_TTL = 60;
 
 /**
  * The distance field toward building `targetIdx`. A missing one is always built; a stale one
@@ -106,68 +104,14 @@ export function flowField(state: SiegeState, targetIdx: number, ignoreWalls: boo
   return field;
 }
 
-/** Dijkstra toward one tile for a defending ship: standing buildings and non-gate walls are closed; gates cost 1. */
-function buildDefender(state: SiegeState, targetTile: number): Float64Array {
-  const dist = new Float64Array(N * N).fill(Number.POSITIVE_INFINITY);
-  const closed = closedTiles(state, -1);
-  const open = (x: number, y: number): boolean => {
-    if (x < 0 || y < 0 || x >= N || y >= N) return false;
-    const i = y * N + x;
-    return closed[i] === 0 && (state.walls[i]! <= 0 || state.gates[i] === 1);
-  };
-  const heap = new Heap();
-  dist[targetTile] = 0;
-  heap.push(0, targetTile);
-  while (heap.size > 0) {
-    const [d, i] = heap.pop();
-    if (d > dist[i]!) continue;
-    const x = i % N, y = (i - x) / N;
-    for (const [dx, dy] of STEPS) {
-      const nx = x + dx, ny = y + dy;
-      if (!open(nx, ny)) continue;
-      let step = 1;
-      if (dx !== 0 && dy !== 0) {
-        if (!open(x + dx, y) || !open(x, y + dy)) continue;
-        step = DIAGONAL;
-      }
-      const n = ny * N + nx;
-      if (d + step < dist[n]!) { dist[n] = d + step; heap.push(d + step, n); }
-    }
-  }
-  return dist;
-}
-
-/** Cached defender distance field toward `targetTile`; null when not cached and this tick's rebuild budget is spent. */
-export function defenderField(state: SiegeState, targetTile: number): Float64Array | null {
-  const entry = state.defenderFields.get(targetTile);
-  if (entry) {
-    entry.usedAt = state.tick;
-    if (entry.stale && state.rebuildsLeft > 0) {
-      state.rebuildsLeft--;
-      entry.field = buildDefender(state, targetTile);
-      entry.stale = false;
-    }
-    return entry.field;
-  }
-  if (state.rebuildsLeft <= 0) return null;
-  state.rebuildsLeft--;
-  const field = buildDefender(state, targetTile);
-  state.defenderFields.set(targetTile, { field, stale: false, usedAt: state.tick });
-  return field;
-}
-
 /** Call whenever a wall or building falls or a hidden one shows: every field goes stale. */
 export function invalidateFields(state: SiegeState): void {
   for (const key of state.fields.keys()) state.stale.add(key);
-  for (const entry of state.defenderFields.values()) entry.stale = true;
 }
 
-/** Start of a tick: refill the rebuild budget and drop defender fields idle for 60 ticks. */
+/** Start of a tick: refill the rebuild budget. */
 export function beginTick(state: SiegeState): void {
   state.rebuildsLeft = REBUILDS_PER_TICK;
-  for (const [tile, entry] of state.defenderFields) {
-    if (state.tick - entry.usedAt >= DEFENDER_FIELD_TTL) state.defenderFields.delete(tile);
-  }
 }
 
 /** The neighbouring tile that gets a ship at (x, y) closest by a step the field allows, or null once it is on 0 or boxed in. */
@@ -190,37 +134,10 @@ export function nextStep(state: SiegeState, field: Float64Array, x: number, y: n
   return out;
 }
 
-/** Next open tile along a defender field: standing buildings and non-gate walls are barred, gates are open. */
-export function nextDefenderStep(state: SiegeState, field: Float64Array, closed: Uint8Array, x: number, y: number): { x: number; y: number } | null {
-  const tx = Math.floor(x), ty = Math.floor(y);
-  const barred = (i: number): boolean => field[i] === Number.POSITIVE_INFINITY || closed[i] === 1 || (state.walls[i]! > 0 && state.gates[i] === 0);
-  let best = field[ty * N + tx] ?? Number.POSITIVE_INFINITY;
-  if (best === 0) return null;
-  let out: { x: number; y: number } | null = null;
-  for (const [dx, dy] of STEPS) {
-    const nx = tx + dx, ny = ty + dy;
-    if (nx < 0 || ny < 0 || nx >= N || ny >= N) continue;
-    const n = ny * N + nx;
-    if (barred(n)) continue;
-    const d = field[n]!;
-    if (d >= best) continue;
-    if (dx !== 0 && dy !== 0 && (barred(ty * N + nx) || barred(ny * N + tx))) continue;
-    best = d;
-    out = { x: nx, y: ny };
-  }
-  return out;
-}
-
-/** Whether the straight segment from (x0, y0) to (x1, y1) crosses any tile barred to a defender (its own `home` is open). */
-export function segmentBarred(
-  state: SiegeState, closed: Uint8Array, home: SiegeBuilding | undefined,
-  x0: number, y0: number, x1: number, y1: number,
-): boolean {
-  const inHome = (tx: number, ty: number): boolean =>
-    home !== undefined && tx >= home.x && tx < home.x + home.w && ty >= home.y && ty < home.y + home.h;
+/** Whether the straight segment from (x0, y0) to (x1, y1) crosses a standing building or a non-gate wall. */
+export function segmentBarred(state: SiegeState, closed: Uint8Array, x0: number, y0: number, x1: number, y1: number): boolean {
   const barred = (tx: number, ty: number): boolean => {
     if (tx < 0 || ty < 0 || tx >= N || ty >= N) return true;
-    if (inHome(tx, ty)) return false;
     const i = ty * N + tx;
     return closed[i] === 1 || (state.walls[i]! > 0 && state.gates[i] === 0);
   };
@@ -329,27 +246,4 @@ function freshAim(
     if (clearLine(x, y, px, py, barred)) return { x: px, y: py };
   }
   return { x: first.x + 0.5 + lane.x, y: first.y + 0.5 + lane.y };
-}
-
-/** Best open tile orthogonally bordering `home` along `field`, so a defender can step out of its own hangar. */
-export function homeExit(
-  state: SiegeState, field: Float64Array, closed: Uint8Array, home: SiegeBuilding,
-): { dist: number; inX: number; inY: number; outX: number; outY: number } | null {
-  let best: { dist: number; inX: number; inY: number; outX: number; outY: number } | null = null;
-  const check = (inX: number, inY: number, outX: number, outY: number): void => {
-    if (outX < 0 || outY < 0 || outX >= N || outY >= N) return;
-    const i = outY * N + outX;
-    if (closed[i] === 1 || (state.walls[i]! > 0 && state.gates[i] === 0)) return;
-    const dist = field[i]!;
-    if (dist < (best?.dist ?? Number.POSITIVE_INFINITY)) best = { dist, inX, inY, outX, outY };
-  };
-  for (let x = home.x; x < home.x + home.w; x++) {
-    check(x, home.y, x, home.y - 1);
-    check(x, home.y + home.h - 1, x, home.y + home.h);
-  }
-  for (let y = home.y; y < home.y + home.h; y++) {
-    check(home.x, y, home.x - 1, y);
-    check(home.x + home.w - 1, y, home.x + home.w, y);
-  }
-  return best;
 }

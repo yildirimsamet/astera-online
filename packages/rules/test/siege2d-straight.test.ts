@@ -59,7 +59,7 @@ describe('a ship on its way', () => {
       const sc = build();
       const d = validateDrops(sc.drops, sc.fleet, deployMask(sc.layout));
       if (!d.ok) throw new Error(d.code);
-      const s = createSiege({ layout: sc.layout, garrisons: sc.garrisons, seed: 7, reserve: d.drops.length });
+      const s = createSiege({ layout: sc.layout, seed: 7, reserve: d.drops.length });
       queueDrops(s, d.drops);
       const last = new Map<number, { x: number; y: number; h?: number; sharp?: { t: number; sign: number } }>();
       let moves = 0, zig = 0;

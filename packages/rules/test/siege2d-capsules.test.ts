@@ -5,8 +5,8 @@ import {
   settleDoc, starterBase, takeCapsules, templateBase, type BaseBuilding, type BaseDoc,
 } from '../src/base2d/index.js';
 import {
-  SIEGE, capsulesAfter, createSiege, deployShip, hashSiege, queueCapsuleDrops, queueDrops, siegeResult,
-  stepSiege, validateCapsuleDrops, validateDrops, wallAt, type CapsuleDrop, type SiegeLayoutItem, type SiegeState,
+  SIEGE, capsulesAfter, createSiege, hashSiege, queueCapsuleDrops, queueDrops, siegeResult,
+  stepSiege, validateCapsuleDrops, validateDrops, wallAt, type CapsuleDrop, type SiegeLayoutItem,
 } from '../src/siege2d/index.js';
 
 const T0 = 1_000_000;
@@ -28,8 +28,6 @@ function baseWithLab(labLevel: number, resources = { ALLOY: 1_000_000, CRYSTAL: 
   };
 }
 
-/** A bare hull: this test is about the gun, trap or capsule, not the ship's armour or barrier (siege2d-one-ship). */
-const bare = (s: SiegeState): void => { for (const u of s.units) Object.assign(u, { armor: 0, barrier: 0, barrierMax: 0 }); };
 
 describe('Capsule Lab and capsule production rules', () => {
   it('defines CAPSULE_LAB as a 3x3 Astera building with 5 levels (KM 3..7, owner 2026-12-16), slots 2/3/4/4/5, placed in templates', () => {
@@ -245,7 +243,7 @@ describe('siege2d capsules validation and effects', () => {
   });
 
   // Faz 5 (owner 2026-12-16): a bolt takes a share of what it hits, so one capsule matters as much at KM 8 as at KM 3.
-  it('PLASMA strikes 3 bolts 0.4 s apart, each 12% of max hp, to buildings (not walls) and DEFENDING ships within 1.5 tiles', () => {
+  it('PLASMA strikes 3 bolts 0.4 s apart, each 12% of max hp, to buildings (not walls) within 1.5 tiles', () => {
     const layout: SiegeLayoutItem[] = [
       B('cc', 'COMMAND_CENTER', 5, 30, 30),
       B('hut', 'BUILDER_DOCK', 1, 18, 18), // 2x2 at 18..20
@@ -254,25 +252,21 @@ describe('siege2d capsules validation and effects', () => {
     const s = createSiege({ layout, seed: 1, reserve: 1 });
     queueDrops(s, [{ tick: 0, ship: 'SHIELD', level: 1, hpLost: 0, x: 19, y: 19 }]);
     queueCapsuleDrops(s, [{ tick: 1, capsule: 'PLASMA', x: 19, y: 19 }]);
-    deployShip(s, { ship: 'SHIELD', level: 2, x: 19.5, y: 19.5, team: 'DEFENSE' });
 
     stepSiege(s); // tick 0 -> attacker lands
     const atk = s.units.find((u) => u.team === 'ATTACK')!;
-    const def = s.units.find((u) => u.team === 'DEFENSE')!;
     atk.x = 19; atk.y = 19;
     atk.hitDamage = 0; // only the bolts touch the hut
     const wallBefore = wallAt(s, 19, 20);
     const hut = s.buildings.find((b) => b.id === 'hut')!;
     const hutMax = hut.maxHp;
-    const defHpBefore = def.hp;
     const atkHpBefore = atk.hp;
 
-    // Tick 1: bolt 1 takes 12% of each one's max hp
+    // Tick 1: bolt 1 takes 12% of the hut's max hp; the raider under it is untouched
     stepSiege(s);
     expect(hut.hp).toBeCloseTo(hutMax * 0.88, 6);
-    expect(def.hp).toBeLessThanOrEqual(defHpBefore - def.maxHp * 0.12 + 1e-9);
     expect(wallAt(s, 19, 20)).toBe(wallBefore);
-    expect(atk.hp).toBeGreaterThanOrEqual(atkHpBefore - def.hitDamage);
+    expect(atk.hp).toBe(atkHpBefore);
 
     // Tick 2..12: no bolt between tick 1 and tick 13 (0.4 s = 12 ticks)
     const hutAfterBolt1 = hut.hp;
@@ -286,74 +280,6 @@ describe('siege2d capsules validation and effects', () => {
     expect(hut.hp).toBeCloseTo(hutMax * 0.64, 6);
     expect(wallAt(s, 19, 20)).toBe(wallBefore);
     expect(siegeResult(s).capsulesUsed).toEqual({ PLASMA: 1 });
-  });
-
-  it('BLIGHT damages defending ships 6% maxHp/s, slows move 30% and fire 20% for 10 s, never touches attackers', () => {
-    const layout: SiegeLayoutItem[] = [B('cc', 'COMMAND_CENTER', 5, 35, 35)];
-    const plain = createSiege({ layout, seed: 1, reserve: 1 });
-    queueDrops(plain, [{ tick: 0, ship: 'SHIELD', level: 1, hpLost: 0, x: 5, y: 5 }]);
-    deployShip(plain, { ship: 'SHIELD', level: 2, x: 20, y: 20, team: 'DEFENSE' });
-
-    const blighted = createSiege({ layout, seed: 1, reserve: 1 });
-    queueDrops(blighted, [{ tick: 0, ship: 'SHIELD', level: 1, hpLost: 0, x: 5, y: 5 }]);
-    deployShip(blighted, { ship: 'SHIELD', level: 2, x: 20, y: 20, team: 'DEFENSE' });
-    queueCapsuleDrops(blighted, [
-      { tick: 0, capsule: 'BLIGHT', x: 20, y: 20 },
-      { tick: 0, capsule: 'BLIGHT', x: 5, y: 5 }, // right on attacker -> must NOT touch attacker
-    ]);
-
-    stepSiege(plain);
-    stepSiege(blighted);
-    const pDef = plain.units.find((u) => u.team === 'DEFENSE')!;
-    const bDef = blighted.units.find((u) => u.team === 'DEFENSE')!;
-    const pAtk = plain.units.find((u) => u.team === 'ATTACK')!;
-    const bAtk = blighted.units.find((u) => u.team === 'ATTACK')!;
-
-    // Attacker completely untouched (same position and HP)
-    expect(bAtk.hp).toBe(pAtk.hp);
-    expect(bAtk.x).toBe(pAtk.x);
-    expect(bAtk.y).toBe(pAtk.y);
-
-    // Defender loses 6%/s = 0.06/30 per tick and moves 30% slower (0.7x)
-    expect(bDef.hp).toBeCloseTo(bDef.maxHp - (bDef.maxHp * 0.06) / SIEGE.tickRate, 6);
-    const dPlain = Math.hypot(pDef.x - 20, pDef.y - 20);
-    const dBlight = Math.hypot(bDef.x - 20, bDef.y - 20);
-    expect(dBlight).toBeCloseTo(dPlain * 0.7, 6);
-
-    // Fire rate 20% slower: place defender adjacent to attacker, count blows over 200 ticks
-    const firePlain = createSiege({ layout, seed: 1, reserve: 1 });
-    queueDrops(firePlain, [{ tick: 0, ship: 'SHIELD', level: 5, hpLost: 0, x: 10, y: 10 }]);
-    deployShip(firePlain, { ship: 'SNIPER', level: 1, x: 12, y: 10, team: 'DEFENSE' });
-
-    const fireBlight = createSiege({ layout, seed: 1, reserve: 1 });
-    queueDrops(fireBlight, [{ tick: 0, ship: 'SHIELD', level: 5, hpLost: 0, x: 10, y: 10 }]);
-    deployShip(fireBlight, { ship: 'SNIPER', level: 1, x: 12, y: 10, team: 'DEFENSE' });
-    queueCapsuleDrops(fireBlight, [{ tick: 0, capsule: 'BLIGHT', x: 12, y: 10 }]);
-
-    // Freeze attacker HP high so it doesn't die and doesn't kill sniper
-    stepSiege(firePlain);
-    stepSiege(fireBlight);
-    bare(firePlain); bare(fireBlight);
-    const atkP = firePlain.units.find((u) => u.team === 'ATTACK')!;
-    const atkB = fireBlight.units.find((u) => u.team === 'ATTACK')!;
-    const snpP = firePlain.units.find((u) => u.team === 'DEFENSE')!;
-    const snpB = fireBlight.units.find((u) => u.team === 'DEFENSE')!;
-    atkP.hitDamage = 0; atkB.hitDamage = 0;
-    atkP.hp = 100_000; atkP.maxHp = 100_000;
-    atkB.hp = 100_000; atkB.maxHp = 100_000;
-    snpB.hp = 100_000; snpB.maxHp = 100_000;
-    snpP.cooldown = 0; snpB.cooldown = 0;
-    snpP.aim = 0; snpB.aim = 0;
-    // One blow a second, so 5 s show the 20 % slower fire (a Sniper reloads in 3 s).
-    snpP.attackTicks = 30; snpB.attackTicks = 30;
-
-    for (let i = 0; i < 150; i++) stepSiege(firePlain);
-    for (let i = 0; i < 150; i++) stepSiege(fireBlight);
-    const hitsPlain = Math.round((100_000 - atkP.hp) / snpP.hitDamage);
-    const hitsBlight = Math.round((100_000 - atkB.hp) / snpB.hitDamage);
-    expect(hitsPlain).toBeGreaterThan(3);
-    expect(hitsBlight).toBeLessThan(hitsPlain);
-    expect(hitsBlight / hitsPlain).toBeCloseTo(0.8, 1);
   });
 
   it('BREAKER takes 40% maxHp from walls and gates and 10% maxHp from buildings (never below 1 hp)', () => {

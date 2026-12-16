@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FORTRESS_SHIELD_TICKS, type SiegeBoosts } from '../src/base2d/tech.js';
-import { createField, createSiege, deployShip, hashSiege, stepSiege, TAKEOFF_TICKS, type SiegeLayoutItem, type SiegeState } from '../src/siege2d/index.js';
+import { createField, createSiege, deployShip, hashSiege, stepSiege, type SiegeLayoutItem, type SiegeState } from '../src/siege2d/index.js';
 
 const LAYOUT: SiegeLayoutItem[] = [
   { id: 'cc', kind: 'BUILDING', type: 'COMMAND_CENTER', x: 18, y: 18, level: 3 },
@@ -14,18 +14,9 @@ const LAYOUT: SiegeLayoutItem[] = [
 const bare = (s: SiegeState): void => { for (const u of s.units) Object.assign(u, { armor: 0, barrier: 0, barrierMax: 0 }); };
 
 describe('siege2d research tree boosts', () => {
-  it('boosts every building hp (buildingHp), wall & gate hp (wallHp), and hangar takeoff cadence (takeoffTicks)', () => {
-    const plain = createSiege({
-      layout: LAYOUT,
-      seed: 1,
-      garrisons: [{ buildingId: 'fh', ships: [{ ship: 'SWARM', level: 1, hpLost: 0 }, { ship: 'SWARM', level: 1, hpLost: 0 }] }],
-    });
-    const boosted = createSiege({
-      layout: LAYOUT,
-      seed: 1,
-      garrisons: [{ buildingId: 'fh', ships: [{ ship: 'SWARM', level: 1, hpLost: 0 }, { ship: 'SWARM', level: 1, hpLost: 0 }] }],
-      boosts: { buildingHp: 10, wallHp: 15, takeoffTicks: 21 },
-    });
+  it('boosts every building hp (buildingHp) and wall & gate hp (wallHp)', () => {
+    const plain = createSiege({ layout: LAYOUT, seed: 1 });
+    const boosted = createSiege({ layout: LAYOUT, seed: 1, boosts: { buildingHp: 10, wallHp: 15 } });
 
     // Every building (Command Center too) gets +10 % hp
     const plainCc = plain.buildings.find((b) => b.id === 'cc')!.maxHp;
@@ -42,44 +33,6 @@ describe('siege2d research tree boosts', () => {
     expect(boosted.wallMaxHp[wallTile]).toBe(expectedWall);
     expect(boosted.walls[gateTile]).toBe(expectedWall);
     expect(boosted.wallMaxHp[gateTile]).toBe(expectedWall);
-
-    // A faster hangar launches the second home ship after 21 ticks instead of 30
-    deployShip(plain, { ship: 'SHIELD', level: 1, x: 25, y: 15 });
-    deployShip(boosted, { ship: 'SHIELD', level: 1, x: 25, y: 15 });
-    stepSiege(plain);
-    stepSiege(boosted);
-    expect(plain.garrisons[0]!.launched).toBe(1);
-    expect(boosted.garrisons[0]!.launched).toBe(1);
-    expect(plain.garrisons[0]!.nextTick).toBe(TAKEOFF_TICKS);
-    expect(boosted.garrisons[0]!.nextTick).toBe(21);
-
-    for (let i = 0; i < 21; i++) {
-      stepSiege(plain);
-      stepSiege(boosted);
-    }
-    expect(boosted.garrisons[0]!.launched).toBe(2);
-    expect(plain.garrisons[0]!.launched).toBe(1);
-  });
-
-  it('SCRAMBLE: the hangar sounds its alarm 8 tiles (one second of the raider\'s advance) farther out per level', () => {
-    const launchedWith = (scrambleSecs: number | undefined, dist: number) => {
-      const s = createSiege({
-        layout: LAYOUT, seed: 1,
-        garrisons: [{ buildingId: 'fh', ships: [{ ship: 'SWARM', level: 1, hpLost: 0 }] }],
-        ...(scrambleSecs === undefined ? {} : { boosts: { scrambleSecs } }),
-      });
-      const fh = s.buildings.find((b) => b.id === 'fh')!;
-      deployShip(s, { ship: 'SHIELD', level: 1, x: fh.cx + dist, y: fh.cy });
-      stepSiege(s);
-      return s.garrisons[0]!.launched;
-    };
-    expect(launchedWith(undefined, 12)).toBe(0);
-    expect(launchedWith(1, 12)).toBe(1);
-    expect(launchedWith(1, 20)).toBe(0);
-    expect(launchedWith(2, 20)).toBe(1);
-    expect(launchedWith(3, 30)).toBe(1);
-    expect(launchedWith(undefined, 9)).toBe(1);
-    expect(launchedWith(2, 30)).toBe(0);
   });
 
   it('a siege without boosts behaves identically to before', () => {
@@ -117,19 +70,16 @@ describe('siege2d research tree boosts', () => {
     expect(hit({ trapDmg: 20 })).toBeCloseTo(plain * 1.2, 6);
   });
 
-  it('SHIP_GUNS raises raider blows, HULL_PLATE raises raider hit points (rounded half up); the home fleet is not boosted', () => {
+  it('SHIP_GUNS raises raider blows, HULL_PLATE raises raider hit points (rounded half up)', () => {
     const fresh = (boosts: SiegeBoosts | undefined) => {
       const s = createSiege({ layout: LAYOUT, seed: 5, ...(boosts ? { boosts } : {}) });
       deployShip(s, { ship: 'SNIPER', level: 1, x: 10, y: 10 });
-      deployShip(s, { ship: 'SNIPER', level: 1, x: 12, y: 10, team: 'DEFENSE' });
       return s;
     };
     const plain = fresh(undefined), boosted = fresh({ shipDmg: 7, shipHp: 9 });
     expect(boosted.units[0]!.hitDamage).toBeCloseTo(plain.units[0]!.hitDamage * 1.07, 9);
     expect(boosted.units[0]!.maxHp).toBe(Math.floor((plain.units[0]!.maxHp * 109 + 50) / 100));
     expect(boosted.units[0]!.hp).toBe(boosted.units[0]!.maxHp);
-    expect(boosted.units[1]!.hitDamage).toBe(plain.units[1]!.hitDamage);
-    expect(boosted.units[1]!.maxHp).toBe(plain.units[1]!.maxHp);
     // a wound is kept in hit points
     const hurt = createSiege({ layout: LAYOUT, seed: 5, boosts: { shipHp: 10 } });
     deployShip(hurt, { ship: 'SNIPER', level: 1, x: 10, y: 10, hpLost: 5 });

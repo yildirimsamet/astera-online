@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   SHIPS, TREE_NODES, TREE_NODE_IDS, applyCommand, applyWideHold, battleBoosts, buildSeconds, capsuleCapacity,
-  collectorPerHour, earlyWarningMinutes, fieldRepairPct, levelsOf, lootTable, makeCapsule, nodeCost, nodeEffect, nodeLevel,
+  collectorPerHour, earlyWarningMinutes, isTreeNodeId, fieldRepairPct, levelsOf, lootTable, makeCapsule, nodeCost, nodeEffect, nodeLevel,
   probeSpeedMult, raidFuelCost, raidSpeedMult, settleDoc, shipMaxHp, siegeBoosts, starterBase, stockOf,
   shipCanFight, storageCapacity, trainSeconds, treeNodeSpec, type BaseBuilding, type BaseDoc, type TreeNodeId,
 } from '../src/base2d/index.js';
@@ -59,19 +59,20 @@ describe('tree catalogue', () => {
     expect(table('BARRIER_POWER')).toEqual([8, 14, 18, 20]);
     expect(table('TURRET_FIRE')).toEqual([4, 7, 9, 10]);
     expect(table('TRAP_CHARGE')).toEqual([8, 14, 18, 20]);
-    expect(table('SCRAMBLE')).toEqual([1, 2, 3]);
     expect(table('EARLY_WARNING')).toEqual([1, 2, 3]);
     expect(table('BURIED_VAULTS')).toEqual([5, 10, 15]);
     expect(table('FORTRESS_SHIELD')).toEqual([20]);
   });
 
-  it('totals 12 trunk, 25 attack and 25 defence levels plus two single-level tips', () => {
-    expect(TREE_NODE_IDS).toHaveLength(19);
+  // SCRAMBLE is gone (owner 2026-12-16): it only sped the siege garrison, which left the siege on 2026-12-13.
+  it('totals 12 trunk, 25 attack and 22 defence levels plus two single-level tips; SCRAMBLE is gone', () => {
+    expect(TREE_NODE_IDS).toHaveLength(18);
+    expect(isTreeNodeId('SCRAMBLE')).toBe(false);
     const total = (branch: string, tip: boolean) =>
       TREE_NODES.filter((n) => n.branch === branch && n.tip === tip).reduce((n, s) => n + s.effect.length, 0);
     expect(total('TRUNK', false)).toBe(12);
     expect(total('ATTACK', false)).toBe(25);
-    expect(total('DEFENCE', false)).toBe(25);
+    expect(total('DEFENCE', false)).toBe(22);
     expect(TREE_NODES.filter((n) => n.tip).map((n) => [n.id, n.branch, n.effect.length])).toEqual([['SIEGE_MASTER', 'ATTACK', 1], ['FORTRESS_SHIELD', 'DEFENCE', 1]]);
   });
 
@@ -81,7 +82,7 @@ describe('tree catalogue', () => {
     expect([prereq('SHIP_GUNS'), prereq('HULL_PLATE')]).toEqual([null, 'SHIP_GUNS']);
     expect([prereq('WIDE_HOLD'), prereq('FIELD_REPAIR')]).toEqual([null, 'WIDE_HOLD']);
     expect([prereq('HARD_BUILDINGS'), prereq('BARRIER_POWER')]).toEqual([null, 'HARD_BUILDINGS']);
-    expect([prereq('TURRET_FIRE'), prereq('TRAP_CHARGE'), prereq('SCRAMBLE')]).toEqual([null, 'TURRET_FIRE', 'TRAP_CHARGE']);
+    expect([prereq('TURRET_FIRE'), prereq('TRAP_CHARGE')]).toEqual([null, 'TURRET_FIRE']);
     expect([prereq('EARLY_WARNING'), prereq('BURIED_VAULTS')]).toEqual([null, 'EARLY_WARNING']);
     for (const id of ['ORE_YIELD', 'WIDE_STORES', 'BUILD_DRONES', 'SIEGE_MASTER', 'FORTRESS_SHIELD'] as const) expect(prereq(id)).toBeNull();
   });
@@ -100,7 +101,7 @@ describe('cost, time and lab gate', () => {
   // Row multipliers 1 / 1 / 1.4 / 1.8 on 25 / 90 / 260 / 650 thousand and 2 / 6 / 14 / 30 hours.
   const rows: [TreeNodeId, number, number, number][] = [
     ['ORE_YIELD', 0, 1, 1], ['THRUSTERS', 1, 1, 3], ['FUEL_CYCLE', 2, 1.4, 5], ['FAST_PROBE', 3, 1.8, 7], ['SHIP_GUNS', 1, 1, 3],
-    ['HULL_PLATE', 2, 1.4, 5], ['TURRET_FIRE', 1, 1, 3], ['TRAP_CHARGE', 2, 1.4, 5], ['SCRAMBLE', 3, 1.8, 7],
+    ['HULL_PLATE', 2, 1.4, 5], ['TURRET_FIRE', 1, 1, 3], ['TRAP_CHARGE', 2, 1.4, 5],
   ];
   it('prices every level by the row multiplier', () => {
     for (const [id, row, mult] of rows) {
@@ -175,7 +176,7 @@ describe('RESEARCH_NODE', () => {
     expect(start(base({ ...FOUR_TRUNK, THRUSTERS: 1 }), 'FUEL_CYCLE')).toEqual({ ok: false, code: 'CHAIN_LOCKED' });
     expect(start(base({ ...FOUR_TRUNK, THRUSTERS: 2 }), 'FUEL_CYCLE').ok).toBe(true);
     expect(start(base(FOUR_TRUNK), 'FUEL_CYCLE')).toEqual({ ok: false, code: 'CHAIN_LOCKED' });
-    expect(start(base({ ...FOUR_TRUNK, TURRET_FIRE: 2, TRAP_CHARGE: 1 }), 'SCRAMBLE')).toEqual({ ok: false, code: 'CHAIN_LOCKED' });
+    expect(start(base({ ...FOUR_TRUNK, TURRET_FIRE: 1 }), 'TRAP_CHARGE')).toEqual({ ok: false, code: 'CHAIN_LOCKED' });
   });
 
   it('opens a tip only with 15 levels in its own branch', () => {
@@ -198,9 +199,8 @@ describe('RESEARCH_NODE', () => {
     expect(start(base({ ...FOUR_TRUNK, TURRET_FIRE: 2 }, 5), 'TRAP_CHARGE').ok).toBe(true);
   });
 
-  it('the formula puts level 3 of the two last-row nodes (FAST_PROBE, SCRAMBLE) at Lab 9, past the Lab\'s last level 8', () => {
+  it('the formula puts level 3 of the last-row node FAST_PROBE at Lab 9, past the Lab\'s last level 8', () => {
     expect(nodeCost('FAST_PROBE', 3).lab).toBe(9);
-    expect(nodeCost('SCRAMBLE', 3).lab).toBe(9);
     expect(start(base({ ...FOUR_TRUNK, THRUSTERS: 2, FUEL_CYCLE: 2, FAST_PROBE: 2 }, 8), 'FAST_PROBE')).toEqual({ ok: false, code: 'LAB_TOO_LOW', params: { level: 9 } });
   });
 

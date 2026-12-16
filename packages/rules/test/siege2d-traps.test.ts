@@ -55,13 +55,6 @@ describe('siege2d traps', () => {
     expect(s.units[1]!.hp).toBe(0);
   });
 
-  it('defending ships never set a trap off', () => {
-    const s = createSiege({ layout: [trap('PLASMA_MINE', 20, 20)], seed: 1 });
-    deployShip(s, { ship: 'SHIELD', level: 1, x: 20.5, y: 20.5, team: 'DEFENSE' });
-    stepSiege(s);
-    expect(s.traps[0]!.armed).toBe(true);
-  });
-
   it('from level 2 the Spring also blasts the ships it could not throw', () => {
     const s = createSiege({ layout: [trap('PULSE_SPRING', 20, 20, 2)], seed: 1 });    // 12 housing, 250 damage
     deployShip(s, { ship: 'SHIELD', level: 1, x: 20.5, y: 20.5 });

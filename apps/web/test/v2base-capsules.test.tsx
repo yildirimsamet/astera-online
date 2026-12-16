@@ -229,7 +229,7 @@ describe('locales for battle capsules (all 6 languages)', () => {
     expect(trBase2.capsules.items.RAGE).toEqual({ name: 'Öfke', effect: 'Gemilere +%35 hasar, +%25 hız (8 sn)' });
     expect(trBase2.capsules.items.MEND).toEqual({ name: 'Onarım Alanı', effect: 'Gemileri saniyede %5 onarır (8 sn)' });
     expect(trBase2.capsules.items.PLASMA).toEqual({ name: 'Plazma Çarpması', effect: '3 yıldırım: her biri bina ve savunan gemilerin canının %12’si' });
-    expect(trBase2.capsules.items.BLIGHT).toEqual({ name: 'Bozucu Bulut', effect: 'Savunan gemileri eritir ve yavaşlatır (10 sn)' });
+    expect(trBase2.capsules.items.BLIGHT).toEqual({ name: 'Bozucu Bulut', effect: 'Savunan gemileri eritir, topları yavaşlatır (10 sn)' });
     expect(trBase2.capsules.items.BREAKER).toEqual({ name: 'Kalkan Kırıcı', effect: 'Surlara %40, binalara %10 hasar' });
     expect(trBase2.capsules.items.SMOKE).toEqual({ name: 'Duman', effect: 'Savunma bulutun kenarından öteye ateş edemez (8 sn)' });
     expect(trBase2.capsules.items.FIELD_MEND).toEqual({ name: 'Saha Onarımı', effect: 'Her akında 1 tane ücretsiz: gemileri saniyede %2 onarır (6 sn)' });

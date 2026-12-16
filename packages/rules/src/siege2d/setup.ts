@@ -3,13 +3,9 @@ import { GRID, spanAt } from '../base2d/grid.js';
 import { levelsOf } from '../base2d/settle.js';
 import { isAsteraBuilding } from '../base2d/asteraBuildings.js';
 import { raisedHp, type SiegeBoosts } from '../base2d/tech.js';
-import type { FleetShip } from './drops.js';
 import type { SiegeBuilding, SiegeLayoutItem, SiegeState, SiegeTrap } from './types.js';
 
-export const SIEGE = { tickRate: 30, dt: 1 / 30, maxTicks: 180 * 30, size: GRID.size, takeoffTicks: 30 } as const;
-/** A hangar sounds its alarm when a raider comes this close (tiles), and SCRAMBLE adds a second of the advance per level. */
-export const ALARM_TILES = 10;
-export const SCRAMBLE_TILES_PER_SEC = 8;
+export const SIEGE = { tickRate: 30, dt: 1 / 30, maxTicks: 180 * 30, size: GRID.size } as const;
 
 const isDefense = (b: SiegeLayoutItem): boolean => b.kind === 'BUILDING' && !isAsteraBuilding(b.type) && COC_BUILDINGS[b.type].combat !== undefined;
 
@@ -18,14 +14,10 @@ export function createSiege(input: {
   layout: readonly SiegeLayoutItem[];
   seed: number;
   reserve?: number;
-  /** Ships held in a Garrison Bay or Clan Hangar of the layout, by building id. */
-  garrisons?: readonly { buildingId: string; ships: readonly FleetShip[] }[];
   /** An EMP holds the base (owner 2026-12-03): its guns stay silent and its barrier is down for the whole battle. */
   silenced?: boolean;
   /** Research tree boosts (docs/arastirma-agaci-plani-2026-12-06.md): whole percents, see `SiegeBoosts`. */
   boosts?: SiegeBoosts;
-  /** Open-space fleet-vs-fleet mode (G9): symmetric targeting across the field, ends when one team is eliminated. */
-  openSpace?: boolean;
 }): SiegeState {
   const walls = new Float64Array(SIEGE.size * SIEGE.size);
   const wallMaxHp = new Float64Array(SIEGE.size * SIEGE.size);
@@ -61,12 +53,7 @@ export function createSiege(input: {
       cooldown: 0, targetIdx: -1, revealed: !hidden, locked: input.silenced ? SIEGE.maxTicks : 0, slowed: 0,
     });
   }
-  const garrisons = (input.garrisons ?? []).flatMap((g) => {
-    const b = buildings.find((x) => x.id === g.buildingId);
-    return b ? [{ buildingIdx: b.idx, ships: [...g.ships], alarmed: false, launched: 0, nextTick: -1, drops: g.ships.map(() => -1) }] : [];
-  });
-  const takeoffTicks = boosts.takeoffTicks ?? SIEGE.takeoffTicks;
-  return { openSpace: input.openSpace === true, seed: input.seed, tick: 0, finished: false, buildings, walls, wallMaxHp, gates, traps, units: [], countedBuildings: buildings.length, pending: [], pendingCapsules: [], zones: [], nextZoneId: 0, capsulesUsed: {}, firstDropTick: null, drops: 0, reserve: input.reserve ?? 0, garrisons, released: 0, takeoffTicks, boosts, surrendered: false, fields: new Map(), stale: new Set(), defenderFields: new Map(), rebuildsLeft: 2 };
+  return { seed: input.seed, tick: 0, finished: false, buildings, walls, wallMaxHp, gates, traps, units: [], countedBuildings: buildings.length, pending: [], pendingCapsules: [], zones: [], nextZoneId: 0, capsulesUsed: {}, firstDropTick: null, drops: 0, reserve: input.reserve ?? 0, boosts, surrendered: false, fields: new Map(), stale: new Set(), rebuildsLeft: 2 };
 }
 
 /** Wall hit points on a tile (0 when there is none or the tile is off the field). */

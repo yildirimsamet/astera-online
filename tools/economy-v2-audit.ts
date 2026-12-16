@@ -1,6 +1,10 @@
 /**
  * G5 — Astera v2 Economy Audit (read-only measurement, single process, no DB, deterministic).
  * Run: npx tsx tools/economy-v2-audit.ts
+ *
+ * Stale since 2026-12-13: the home fleet fights on the field (siege2d/battle.ts createBattle), not in the siege, and
+ * the siege's garrison code is gone (owner 2026-12-16). This audit still runs the siege alone, so `garrisons` reaches
+ * no battle and the 50 % home-fleet rows equal the 0 % rows until it moves to createBattle.
  */
 import { availableParallelism } from 'node:os';
 import { Worker, isMainThread, parentPort } from 'node:worker_threads';
@@ -678,7 +682,7 @@ function runSingleSide(input: {
   side: Side;
   distanceUnits: number;
 }): SingleBattleMetrics {
-  const { attackerKm, attackerArmy, layout, mask, garrisons, loot, seed, side, distanceUnits } = input;
+  const { attackerKm, attackerArmy, layout, mask, loot, seed, side, distanceUnits } = input;
   const cmds = buildSideDrops(attackerArmy.ships, mask, side);
   const checked = validateDrops(cmds, attackerArmy.ships, mask);
   if (!checked.ok) {
@@ -688,7 +692,6 @@ function runSingleSide(input: {
     layout,
     seed: seed * 10 + SIDES.indexOf(side),
     reserve: checked.drops.length,
-    garrisons,
   });
   queueDrops(siege, checked.drops);
   while (!siege.finished) stepSiege(siege);

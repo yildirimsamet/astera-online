@@ -1,6 +1,6 @@
 import { SHIP_TYPES, deployMask, type ShipType } from '@astera/rules/base2d';
 import {
-  createSiege, queueDrops, sampleKm5Base, sampleKm5Garrisons, sampleShips, stepSiege, validateDrops,
+  createSiege, queueDrops, sampleKm5Base, sampleShips, stepSiege, validateDrops,
   type DropCommand, type DropRefusal, type FleetShip, type SiegeLayoutItem, type SiegeState,
 } from '@astera/rules/siege2d';
 
@@ -32,7 +32,7 @@ export function createRaidSession(): RaidSession {
   const fleet = LAB_FLEET.map((f) => ({ ...f }));
   return {
     layout, mask: deployMask(layout), fleet, drops: [], selected: null, carry: 0,
-    siege: createSiege({ layout, garrisons: sampleKm5Garrisons(), seed: 7, reserve: fleet.length }),
+    siege: createSiege({ layout, seed: 7, reserve: fleet.length }),
   };
 }
 

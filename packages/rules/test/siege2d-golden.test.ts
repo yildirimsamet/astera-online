@@ -11,10 +11,12 @@ import { SIEGE_SCENARIOS } from './fixtures/siegeScenarios.js';
 const GOLDEN: Record<string, string> = {
   // 2026-12-16 (v4.1, Faz 5 step 5.2): a ship is its field ship in the siege (hp, blow, reload, armour, barrier, reach
   // × 0.25, pace × 0.75); no class multipliers, no Guardian aura. Defences and buildings are retuned in step 5.4.
-  km5Mixed: 'f0b4306a@5400 45% 0★',
-  specialsRaid: '16f7cfb7@1410 16% 0★',
-  capsulesRaid: '52e7a34b@1663 19% 0★',
-  g9SynergyRaid: '5cac224e@1045 19% 0★',
+  // 2026-12-16 (owner: the siege's garrison code is gone): no home ship leaves a hangar in the siege any more; the
+  // home fleet fights on the field (battle-golden). These raids now meet guns, walls and traps only.
+  km5Mixed: '387ecae6@3474 70% 2★',
+  specialsRaid: 'ce914b0b@2539 22% 0★',
+  capsulesRaid: '6ded64a9@2638 61% 2★',
+  g9SynergyRaid: '823045e4@4709 61% 1★',
 };
 
 describe('siege2d golden sieges', () => {
@@ -24,7 +26,7 @@ describe('siege2d golden sieges', () => {
       expect(validateLayout(sc.layout, 5)).toEqual({ ok: true });
       const drops = validateDrops(sc.drops, sc.fleet, deployMask(sc.layout));
       if (!drops.ok) throw new Error(`${drops.code} at ${String(drops.index)}`);
-      const s = createSiege({ layout: sc.layout, garrisons: sc.garrisons, seed: 7, reserve: drops.drops.length });
+      const s = createSiege({ layout: sc.layout, seed: 7, reserve: drops.drops.length });
       queueDrops(s, drops.drops);
       if (sc.capsuleDrops && sc.capsuleDrops.length > 0) {
         const capDrops = validateCapsuleDrops(sc.capsuleDrops, sc.capsules ?? {}, drops.drops[0]?.tick ?? null);

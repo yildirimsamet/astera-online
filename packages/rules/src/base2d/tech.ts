@@ -4,7 +4,8 @@ import type { StoredResource } from './settle.js';
 /**
  * THE RESEARCH TREE (docs/arastirma-agaci-plani-2026-12-06.md). A common trunk, then two branches (Attack, Defence)
  * that open once the trunk holds 4 levels. Every node has levels; inside a chain the next node opens when the one
- * before it is at level 2; a branch tip needs 15 of the branch's 25 levels. The Research Lab runs one job at a time,
+ * before it is at level 2; a branch tip needs 15 of the branch's levels (Attack 25, Defence 22 since SCRAMBLE went,
+ * owner 2026-12-16). The Research Lab runs one job at a time,
  * ships and nodes alike. Effects are read from here only: `nodeLevel` and `nodeEffect`.
  */
 export type TreeBranch = 'TRUNK' | 'ATTACK' | 'DEFENCE';
@@ -12,7 +13,7 @@ export type TreeBranch = 'TRUNK' | 'ATTACK' | 'DEFENCE';
 export const TREE_NODE_IDS = [
   'ORE_YIELD', 'WIDE_STORES', 'BUILD_DRONES',
   'THRUSTERS', 'FUEL_CYCLE', 'FAST_PROBE', 'SHIP_GUNS', 'HULL_PLATE', 'WIDE_HOLD', 'FIELD_REPAIR', 'SIEGE_MASTER',
-  'HARD_BUILDINGS', 'BARRIER_POWER', 'TURRET_FIRE', 'TRAP_CHARGE', 'SCRAMBLE', 'EARLY_WARNING', 'BURIED_VAULTS', 'FORTRESS_SHIELD',
+  'HARD_BUILDINGS', 'BARRIER_POWER', 'TURRET_FIRE', 'TRAP_CHARGE', 'EARLY_WARNING', 'BURIED_VAULTS', 'FORTRESS_SHIELD',
 ] as const;
 
 export type TreeNodeId = (typeof TREE_NODE_IDS)[number];
@@ -55,7 +56,6 @@ export const TREE_NODES: readonly TreeNodeSpec[] = [
   node('BARRIER_POWER', 'DEFENCE', 2, 'HARD_BUILDINGS', PCT_B),
   node('TURRET_FIRE', 'DEFENCE', 1, null, PCT_A),
   node('TRAP_CHARGE', 'DEFENCE', 2, 'TURRET_FIRE', PCT_B),
-  node('SCRAMBLE', 'DEFENCE', 3, 'TRAP_CHARGE', [1, 2, 3]),
   node('EARLY_WARNING', 'DEFENCE', 1, null, [1, 2, 3]),
   node('BURIED_VAULTS', 'DEFENCE', 2, 'EARLY_WARNING', [5, 10, 15]),
   tip('FORTRESS_SHIELD', 'DEFENCE'),
@@ -156,8 +156,7 @@ export const extraCapsuleSlots = (tree?: TreeLevels): number => effectIn(tree, '
 /**
  * Battle boosts, whole percents. The base's own (defender) boosts: buildingHp (HARD_BUILDINGS, every building but
  * walls), wallHp (BARRIER_POWER, walls and gates), turretDmg (TURRET_FIRE), trapDmg (TRAP_CHARGE), shieldPct
- * (FORTRESS_SHIELD: buildings take that much less damage for the first 30 s), scrambleSecs (SCRAMBLE: a hangar's
- * alarm sounds that many seconds of the raider's advance sooner), takeoffTicks (hangar cadence).
+ * (FORTRESS_SHIELD: buildings take that much less damage for the first 30 s).
  * The raider's own: shipDmg (SHIP_GUNS) and shipHp (HULL_PLATE) on the fleet it sends.
  */
 export interface SiegeBoosts {
@@ -166,8 +165,6 @@ export interface SiegeBoosts {
   turretDmg?: number;
   trapDmg?: number;
   shieldPct?: number;
-  scrambleSecs?: number;
-  takeoffTicks?: number;
   shipDmg?: number;
   shipHp?: number;
 }
@@ -180,10 +177,10 @@ export const raisedBy = (value: number, pct: number | undefined): number => (pct
 /** Battle ticks FORTRESS_SHIELD lasts: the siege's first 30 s (30 ticks a second). */
 export const FORTRESS_SHIELD_TICKS = 30 * 30;
 
-type DefenderBoost = 'buildingHp' | 'wallHp' | 'turretDmg' | 'trapDmg' | 'shieldPct' | 'scrambleSecs';
+type DefenderBoost = 'buildingHp' | 'wallHp' | 'turretDmg' | 'trapDmg' | 'shieldPct';
 type AttackerBoost = 'shipDmg' | 'shipHp';
 const DEFENDER_BOOSTS: readonly (readonly [DefenderBoost, TreeNodeId])[] = [
-  ['buildingHp', 'HARD_BUILDINGS'], ['wallHp', 'BARRIER_POWER'], ['turretDmg', 'TURRET_FIRE'], ['trapDmg', 'TRAP_CHARGE'], ['shieldPct', 'FORTRESS_SHIELD'], ['scrambleSecs', 'SCRAMBLE'],
+  ['buildingHp', 'HARD_BUILDINGS'], ['wallHp', 'BARRIER_POWER'], ['turretDmg', 'TURRET_FIRE'], ['trapDmg', 'TRAP_CHARGE'], ['shieldPct', 'FORTRESS_SHIELD'],
 ];
 const ATTACKER_BOOSTS: readonly (readonly [AttackerBoost, TreeNodeId])[] = [['shipDmg', 'SHIP_GUNS'], ['shipHp', 'HULL_PLATE']];
 

@@ -47,7 +47,6 @@ export const TREE_POSITIONS: Readonly<Record<TreeNodeId | 'BRANCH_ATTACK' | 'BRA
   BARRIER_POWER: { x: COLUMN.ZIRH, y: ROW_Y[2] },
   TURRET_FIRE: { x: COLUMN.TARET, y: ROW_Y[1] },
   TRAP_CHARGE: { x: COLUMN.TARET, y: ROW_Y[2] },
-  SCRAMBLE: { x: COLUMN.TARET, y: ROW_Y[3] },
   EARLY_WARNING: { x: COLUMN.RADAR, y: ROW_Y[1] },
   BURIED_VAULTS: { x: COLUMN.RADAR, y: ROW_Y[2] },
   FORTRESS_SHIELD: { x: COLUMN.TARET, y: TIP_Y },
@@ -232,14 +231,14 @@ export function nodeCard(doc: BaseDoc, id: TreeNodeId, now: number): NodeCard {
   };
 }
 
-export type EffectUnit = 'pct' | 'min' | 'sec' | 'slot';
+export type EffectUnit = 'pct' | 'min' | 'slot';
 const EFFECT_PARTS: Readonly<Record<TreeNodeId, { sign: '+' | '−' | ''; unit: EffectUnit }>> = {
   ORE_YIELD: { sign: '+', unit: 'pct' }, WIDE_STORES: { sign: '+', unit: 'pct' }, BUILD_DRONES: { sign: '−', unit: 'pct' },
   THRUSTERS: { sign: '−', unit: 'pct' }, FUEL_CYCLE: { sign: '−', unit: 'pct' }, FAST_PROBE: { sign: '+', unit: 'pct' },
   SHIP_GUNS: { sign: '+', unit: 'pct' }, HULL_PLATE: { sign: '+', unit: 'pct' }, WIDE_HOLD: { sign: '+', unit: 'pct' },
   FIELD_REPAIR: { sign: '', unit: 'pct' }, SIEGE_MASTER: { sign: '+', unit: 'slot' },
   HARD_BUILDINGS: { sign: '+', unit: 'pct' }, BARRIER_POWER: { sign: '+', unit: 'pct' }, TURRET_FIRE: { sign: '+', unit: 'pct' },
-  TRAP_CHARGE: { sign: '+', unit: 'pct' }, SCRAMBLE: { sign: '', unit: 'sec' }, EARLY_WARNING: { sign: '+', unit: 'min' },
+  TRAP_CHARGE: { sign: '+', unit: 'pct' }, EARLY_WARNING: { sign: '+', unit: 'min' },
   BURIED_VAULTS: { sign: '−', unit: 'pct' }, FORTRESS_SHIELD: { sign: '−', unit: 'pct' },
 };
 /** The sign and unit an effect number of `id` is written with ("−8 %", "+1 min", "2 s"). */

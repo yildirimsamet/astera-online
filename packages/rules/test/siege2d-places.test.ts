@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { SHIP_SIZE, SHIP_TYPES } from '../src/base2d/index.js';
 import type { BaseBuildingType } from '../src/base2d/grid.js';
 import {
-  SIEGE, createSiege, deployShip, hashSiege, placed, sampleKm5Base, sampleKm5Garrisons, shipProfile, stepSiege,
+  SIEGE, createSiege, deployShip, hashSiege, placed, sampleKm5Base, shipProfile, stepSiege,
   type SiegeLayoutItem, type SiegeState, type SiegeUnit,
 } from '../src/siege2d/index.js';
 import { claimPlace, ringLength, ringParam, ringPoint, roomOf } from '../src/siege2d/ways.js';
@@ -28,7 +28,7 @@ const atPlace = (u: SiegeUnit): boolean => placed(u) && claimed(u) && Math.hypot
 
 /** The 2026-12-06 audit fleet: 15 ships dropped in a blob on the west of the sample base. */
 function blob(seed: number): SiegeState {
-  const s = createSiege({ layout: sampleKm5Base(), seed, garrisons: sampleKm5Garrisons() });
+  const s = createSiege({ layout: sampleKm5Base(), seed });
   const fleet: [string, number][] = [['SNIPER', 6], ['SHIELD', 2], ['SWARM', 3], ['BOMBER', 2], ['HUNTER', 2]];
   for (const [ship, n] of fleet) for (let i = 0; i < n; i++) deployShip(s, { ship: ship as never, level: 1, x: 8.5 + (i % 3) * 0.6, y: 21.5 });
   return s;

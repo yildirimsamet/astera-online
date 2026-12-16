@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createSiege, hashSiege, queueDrops, sampleKm5Base, sampleKm5Garrisons, stepSiege, validateDrops } from '@astera/rules/siege2d';
+import { createSiege, hashSiege, queueDrops, sampleKm5Base, stepSiege, validateDrops } from '@astera/rules/siege2d';
 import { deployMask } from '@astera/rules/base2d';
 import { advanceRaid, createRaidSession, dropAt, screenToTile, selectShip, trayOf } from '../src/raid2d-lab/raidSession.js';
 
@@ -48,7 +48,7 @@ describe('raid2d lab session', () => {
     const layout = sampleKm5Base();
     const v = validateDrops(s.drops, s.fleet, deployMask(layout));
     if (!v.ok) throw new Error(v.code);
-    const replay = createSiege({ layout, garrisons: sampleKm5Garrisons(), seed: 7, reserve: s.fleet.length });
+    const replay = createSiege({ layout, seed: 7, reserve: s.fleet.length });
     queueDrops(replay, v.drops);
     while (!replay.finished) stepSiege(replay);
     expect(hashSiege(replay)).toBe(hashSiege(s.siege));

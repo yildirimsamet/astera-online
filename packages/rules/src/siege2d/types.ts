@@ -3,7 +3,7 @@ import type { CapsuleCounts, CapsuleType } from '../base2d/capsules.js';
 import type { CocTrapId } from '../base2d/cocData.generated.js';
 import type { ShipType } from '../base2d/ships.js';
 import type { SiegeBoosts } from '../base2d/tech.js';
-import type { CapsuleDrop, FleetShip, PlannedDrop } from './drops.js';
+import type { CapsuleDrop, PlannedDrop } from './drops.js';
 
 /**
  * BASE SIEGE (v2 plan §4, §10.2e): a CoC-model attack on a 42×42 tile base. Pure data; one
@@ -122,21 +122,6 @@ export interface SiegeUnit {
   target: { kind: 'BUILDING' | 'WALL' | 'UNIT'; idx: number } | null;
   /** The building its commander told it to strike (−1 none): it goes for that one first (meydan plan §2, phase 2). */
   order: number;
-  /** Garrison building index a defending ship came out of (−1 none); its tiles stay open to it so it can leave. */
-  homeIdx: number;
-  /** Last foe tile whose defender field this ship followed (−1 none), kept for budget-spent ticks. */
-  lastFieldTile: number;
-}
-
-/** The defender's held ships in one hangar (Fleet Hangar, Clan Hangar): launched one by one once alarmed while standing. */
-export interface SiegeGarrison {
-  buildingIdx: number;
-  ships: FleetShip[];
-  alarmed: boolean;
-  launched: number;
-  nextTick: number;
-  /** Defender drop index assigned to each ship (`-1` while still inside). */
-  drops: number[];
 }
 
 /** An active battle capsule zone on the field (G7). */
@@ -154,8 +139,6 @@ export interface SiegeZone {
 }
 
 export interface SiegeState {
-  /** Open-space fleet-vs-fleet mode (G9): no buildings/walls, both teams engage symmetrically until one side falls. */
-  openSpace: boolean;
   seed: number;
   tick: number;
   finished: boolean;
@@ -182,12 +165,6 @@ export interface SiegeState {
   /** Drops made so far, and ships the attacker still holds back (the battle ends when none is left and all are down). */
   drops: number;
   reserve: number;
-  /** The defender's held ships (Fleet Hangar, Clan Hangar): out one by one once alarmed while the building stands. */
-  garrisons: SiegeGarrison[];
-  /** Defending ships let out so far (their drop numbers). */
-  released: number;
-  /** Ticks between ships taking off from an alarmed hangar (default 30 = 1 s; fewer with SCRAMBLE). */
-  takeoffTicks: number;
   /** The research tree's boosts for this battle (empty = none). */
   boosts: SiegeBoosts;
   surrendered: boolean;
@@ -195,7 +172,5 @@ export interface SiegeState {
   fields: Map<string, Float64Array>;
   /** Fields made stale by a fall, rebuilt a few a tick (`rebuildsLeft`) so one fall never stalls a frame. */
   stale: Set<string>;
-  /** Cached defender distance fields by foe tile (`y·42 + x`), dropped after 60 idle ticks. */
-  defenderFields: Map<number, { field: Float64Array; stale: boolean; usedAt: number }>;
   rebuildsLeft: number;
 }

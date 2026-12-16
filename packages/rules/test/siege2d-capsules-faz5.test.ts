@@ -4,7 +4,7 @@ import {
 } from '../src/base2d/index.js';
 import type { ShipType } from '../src/base2d/ships.js';
 import {
-  SIEGE, capsulesAfter, createField, createSiege, formationPlaces, queueCapsuleDrops, queueDrops, stepField,
+  MEYDAN, SIEGE, capsulesAfter, createField, createSiege, formationPlaces, queueCapsuleDrops, queueDrops, stepField,
   stepSiege, throwCapsule, validateCapsuleDrops, type FieldState, type FleetShip, type SiegeLayoutItem,
 } from '../src/siege2d/index.js';
 
@@ -54,6 +54,33 @@ describe('the free FIELD_MEND', () => {
     const healed = (c: 'MEND' | 'FIELD_MEND'): number =>
       (CAPSULES[c].healPctPerSecond ?? 0) * CAPSULES[c].durationSeconds * CAPSULES[c].radius ** 2;
     expect(healed('FIELD_MEND')).toBeLessThan(healed('MEND') / 3);
+  });
+});
+
+describe('BLIGHT in the siege works on the guns (owner 2026-12-16: "Kuşatmada toplara etki etsin")', () => {
+  // A Bastion at 20..23 (centre 21.5, 21.5) and a ship 5 tiles south of it, in its range.
+  const reloadAfterFirstShot = (blight?: { x: number; y: number }): number => {
+    const s = createSiege({ layout: [B('g', 'BASTION', 1, 20, 20), B('cc', 'COMMAND_CENTER', 1, 2, 2)], seed: 1, reserve: 1 });
+    queueDrops(s, [{ tick: 0, ship: 'SHIELD', level: 1, hpLost: 0, x: 21.5, y: 26.5 }]);
+    if (blight) queueCapsuleDrops(s, [{ tick: 0, capsule: 'BLIGHT', ...blight }]);
+    const g = s.buildings[0]!;
+    for (let i = 0; i < 5 * SIEGE.tickRate && g.cooldown === 0; i++) {
+      stepSiege(s);
+      s.units[0]!.x = 21.5; s.units[0]!.y = 26.5;
+    }
+    return g.cooldown;
+  };
+
+  it('a gun the cloud touches reloads 20 % slower; one outside it does not; the raider it covers is untouched', () => {
+    const plain = reloadAfterFirstShot();
+    expect(plain).toBeGreaterThan(0);
+    expect(reloadAfterFirstShot({ x: 21.5, y: 21.5 })).toBe(Math.round(plain * (1 + (CAPSULES.BLIGHT.fireSlowPct ?? 0) / 100)));
+    expect(reloadAfterFirstShot({ x: 21.5, y: 26.5 })).toBe(plain);
+    const s = createSiege({ layout: [B('cc', 'COMMAND_CENTER', 1, 2, 2)], seed: 1, reserve: 1 });
+    queueDrops(s, [{ tick: 0, ship: 'SHIELD', level: 1, hpLost: 0, x: 21.5, y: 26.5 }]);
+    queueCapsuleDrops(s, [{ tick: 0, capsule: 'BLIGHT', x: 21.5, y: 26.5 }]);
+    stepSiege(s); stepSiege(s);
+    expect(s.units[0]!.hp).toBe(s.units[0]!.maxHp);
   });
 });
 
@@ -112,5 +139,31 @@ describe('SMOKE: sight never crosses the cloud’s edge for the defender', () =>
     throwCapsule(onAtk, 'SMOKE', a.x, a.y);
     stepField(onAtk);
     expect(onAtk.ships.find((u) => u.team === 'DEFENSE')!.target).toBe(-1);
+  });
+
+  // The siege holds no home ship since 2026-12-13, so Blight works on the field only (owner 2026-12-16: garrison code gone).
+  it('BLIGHT on the field: a home ship inside loses 6 % of its max hp a second and moves 30 % slower; a raider inside is untouched', () => {
+    // A Shield, not a Sniper, at home: it closes on the raider from the first tick, so its pace shows.
+    const make = (): FieldState => createField({
+      seed: 7, attack: { fleet: one('SNIPER'), places: formationPlaces(one('SNIPER'), 'STANDARD', 'ATTACK') },
+      defence: { fleet: one('SHIELD'), formation: 'STANDARD' },
+    });
+    const plain = make(), blighted = make();
+    const side = (f: FieldState, team: 'ATTACK' | 'DEFENSE') => f.ships.find((u) => u.team === team)!;
+    const [pd, bd, ba] = [side(plain, 'DEFENSE'), side(blighted, 'DEFENSE'), side(blighted, 'ATTACK')];
+    const from = { x: bd.x, sy: bd.sy };
+    throwCapsule(blighted, 'BLIGHT', bd.x, bd.y);
+    throwCapsule(blighted, 'BLIGHT', ba.x, ba.y);
+    stepField(plain);
+    stepField(blighted);
+    expect(pd.hp).toBe(pd.maxHp);
+    expect(bd.hp).toBeCloseTo(bd.maxHp * (1 - 0.06 / MEYDAN.tickRate), 9);
+    expect(ba.hp).toBe(ba.maxHp);
+    // Both home ships close on the raider together; the one in the cloud covers less ground.
+    const moved = (u: { x: number; sy: number }) => Math.hypot(u.x - from.x, u.sy - from.sy);
+    for (let t = 0; t < 10 * MEYDAN.tickRate && moved(pd) < 1; t++) { stepField(plain); stepField(blighted); }
+    expect(moved(pd)).toBeGreaterThanOrEqual(1);
+    expect(moved(bd)).toBeGreaterThan(0);
+    expect(moved(bd)).toBeLessThan(moved(pd) * 0.8);
   });
 });
