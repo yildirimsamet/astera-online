@@ -10,6 +10,7 @@
 1. "Faz 5 önemli tamam önce faz 5'i yap. Yalnız şuanki yapımızda saldıran'a bir avantaj, buff, boost vs. gibi bir şeyler düşünmeliyiz. Yoksa savunan her türlü çok avantajlı oluyor çünkü savunanda hem filo var hem yer savunması var (yer topları, surlar vs.) Akıl edecegimiz şey: savunan için çok fazla adaletsiz hissettirmemeli, oyuncular bu fikre okey olmalı. Sence ne yapabiliriz? Kapsül kullanımını yaygınlaştırmak mesela nasıl fikir? Yada başka fikrin var mı?"
 2. "1 ve 4 yapalım bence, çünkü yedek dalga'yı kimsenin kullanacagını düşünmüyorum. muhtemelen şöyle olacak: oyuncular bütün varını savaşın ilk aşamasında sahaya dökecekler çünkü yenmek isteyecekler. Yani yedek dalga ile nöbet filosunu şuanlık boşverim diye düşünüyorum. Sen ne düşünüyorsun? Kapsüller için: filo ile farklı taktiksel uyum sağlayabilecek yeni kapsüller ekleyebiliriz, gerekli ise var olan kapsüllerin özelliklerinde değişikligede gidebiliriz. Dedigin gibi default hep olan ve paralı kapsüllere göre biraz daha zayıf ücretsiz bir kapsül ekleyebiliriz. || Kapsül buff'ına ek olarak: üs binalarının canlarını, sur'ların canlarını düşürebiliriz diye düşünüyorum. Hatta yer toplarının saldırı gücünüde düşürebiliriz. Böylece herkes için adil olur. Mantık şuna döner -> meydan savaş'ını kazandıktan sonra -> üs savaşı biraz daha kolay geçer. (aşırı basit olsun demiyorum ama belki yarı yarıya kolaylaştırabiliriz diye düşünüyorum) Sen bu konuda ne düşünüyorsun?"
 3. "Okey, notlarını al başla"
+4. Answers to §7: "1. Gemilerin farklı davranması olayını iptal etsek olmaz mı? Yani bir gemi neyse o olsun. Meydan'da farklı, üs savaşında farklı davranmasın istiyorum. Böyle yapamaz mıyız? Böyle yapsak zor mu olur sıkıntı mı olur? 2. Kaplama dedigin ne anlayamadım. 3. Duman olabilir. Tarayıcı gereksiz -> gemiler cogunlukla otomatik hareket ediyor, gizli tuzaklar vs kimsenin umrunda değil. Saha onarımı olabilir. Diger var olan kapsüllerinde özelliklerine biraz buff verebiliriz. 4. Hedefler doğru gibi"
 
 Agreed in chat on 2026-12-16:
 - (1) Capsules are the raider's edge.
@@ -151,15 +152,14 @@ Players then plan a raid with the same knowledge they use on the field. Cost: on
 - No taunt decoy: Bulwark and Shield taunt.
 - No pull or slow well: Vortex does that.
 
-**New capsules (proposal, owner picks):**
+**New capsules (owner 2026-12-16: SMOKE and FIELD MEND yes; SCANNER dropped, "gizli tuzaklar vs kimsenin umrunda değil"):**
 
 | Capsule | Field | Siege | Why it fits the fleet |
 |---|---|---|---|
 | **SMOKE** (Duman), 3.5 tiles, 8 s | Enemy ships inside see nothing beyond 6 tiles. | Defences inside cannot fire past the cloud. | Close-band ships (Bulwark, Swarm) walk up to a Sniper line or a gun nest without being shot on the way. It answers the long band without a stat change. |
-| **SCANNER** (Tarayıcı), 4 tiles, 10 s | Reveals stealth: the defender's Assassins show and can be targeted. | Shows and sets off hidden traps; hidden guns wake without their first-shot surprise. | It answers ambush play on both sides of the battle. |
 | **FIELD MEND** (Saha Onarımı), free, 1 per raid, no slot, no lab needed | A weak MEND: 2 %/s for 6 s, 2.5 tiles. | Same. | Every raider, even at KM1–3 before the Capsule Lab, has one decision to make with a capsule and learns the tool. Paid MEND stays clearly better (4 %/s, 8 s, 3 tiles). |
 
-**Existing five, reviewed on the single scale:**
+**Existing five, reviewed on the single scale and buffed a little (owner: "Diger var olan kapsüllerinde özelliklerine biraz buff verebiliriz"; each buff measured in 5.6):**
 - **PLASMA:** fixed bolt damage 180 is too much at KM4 and too little at KM8. It becomes a share of the target's max hp (or a KM-scaled figure).
 - **BLIGHT:** keeps its percentage.
 - **BREAKER:** keeps its percentages and also removes plating in the zone for 6 s.
@@ -237,6 +237,8 @@ No rule change. If the playtest shows defenders still feel robbed, the next leve
 - **The tournament is a model of players, not players.** G5 numbers are a starting point; the owner's playtest decides.
 
 ## 7. Questions for the owner
+
+Answers 2026-12-16 (§0 item 4): Q1 yes, the owner asks for exactly this ("bir gemi neyse o olsun"); Q2 explained again, waiting; Q3 SMOKE + FIELD MEND, no SCANNER, buff the five, lab move and price still open; Q4 yes.
 
 1. **The 2026-12-02 decision "CoC numbers verbatim" changes.** Steps 5.1 and 5.4 replace the CoC battle values (ship hp and dps, defence dps, building and wall hp) with one Astera scale. Costs, times, counts and KM gates stay CoC. Benefits:
    - a ship is the same ship in both battles;
