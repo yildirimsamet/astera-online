@@ -80,6 +80,14 @@ const GOLDEN: Record<string, Record<string, string>> = {
     emptySky: '46497a56@1496 ATTACK 100% 3★',
     homeHolds: 'c7f34488@451 DEFENSE 0% 0★',
   },
+  // 2026-12-16: v4.1 (Faz 5) — one ship in both battles: the siege takes the field's hp, blow, reload, armour, barrier
+  // and mender fatigue; reach × 0.25 and pace × 0.75; the class multipliers and the Guardian aura are gone. The field
+  // is untouched (homeHolds keeps its pin).
+  'v4.1': {
+    fieldAndSiege: '7477666d@2082 ATTACK 100% 3★',
+    emptySky: '708b4633@1642 ATTACK 100% 3★',
+    homeHolds: 'c7f34488@451 DEFENSE 0% 0★',
+  },
 };
 
 describe('siege2d golden battles', () => {

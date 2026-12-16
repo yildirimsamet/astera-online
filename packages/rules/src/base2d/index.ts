@@ -7,8 +7,8 @@ export * from './settle.js';
 export * from './loot.js';
 export * from './trophies.js';
 export {
-  SHIP_TYPES, SHIPS, SHIP_SIZE, researchStep, shipStatMultipliers, shipLevelStats, housingOf, armyCapacity, clanHangarCapacity,
-  type ShipType, type ShipSpec, type ShipArmourClass, type ShipCombatBase,
+  SHIP_TYPES, SHIPS, SHIP_SIZE, researchStep, shipLevelStats, housingOf, armyCapacity, clanHangarCapacity,
+  type ShipType, type ShipSpec, type ShipArmourClass,
 } from './ships.js';
 export * from './doc.js';
 export * from './army.js';

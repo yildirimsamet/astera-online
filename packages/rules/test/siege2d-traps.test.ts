@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CocTrapId } from '../src/base2d/cocData.generated.js';
-import { createSiege, deployShip, stepSiege, type SiegeLayoutItem } from '../src/siege2d/index.js';
+import { FIELD_ROLE, createSiege, deployShip, stepSiege, type SiegeLayoutItem, type SiegeState } from '../src/siege2d/index.js';
 
 /**
  * v2 STEP 2.6 (plan §10.5; CoC traps). A trap fires once, the moment an attacking ship comes
@@ -10,26 +10,34 @@ import { createSiege, deployShip, stepSiege, type SiegeLayoutItem } from '../src
  */
 const trap = (type: CocTrapId, x: number, y: number, level = 1): SiegeLayoutItem => ({ id: 't', kind: 'TRAP', type, level, x, y });
 
+/** A Shield's level-1 hull: the field's (Faz 5, one ship). */
+const SHIELD_HP = FIELD_ROLE.SHIELD.hp;
+
+/** A bare hull: this test is about the gun, trap or capsule, not the ship's armour or barrier (siege2d-one-ship). */
+const bare = (s: SiegeState): void => { for (const u of s.units) Object.assign(u, { armor: 0, barrier: 0, barrierMax: 0 }); };
+
 describe('siege2d traps', () => {
   it('a Plasma Mine waits for a ship within 1.5 tiles, then blasts all within 3 tiles once', () => {
     const s = createSiege({ layout: [trap('PLASMA_MINE', 20, 20)], seed: 1 });   // centre 20.5
     deployShip(s, { ship: 'SHIELD', level: 1, x: 20.5, y: 22.5 });             // 2 tiles: not yet
     deployShip(s, { ship: 'SHIELD', level: 1, x: 23, y: 20.5 });               // 2.5 tiles
+    bare(s);
     stepSiege(s);
     expect(s.traps[0]!.armed).toBe(true);
     s.units[0]!.y = 21.6;
     stepSiege(s);
     expect(s.traps[0]!.armed).toBe(false);
-    expect(s.units.map((u) => u.hp)).toEqual([380, 380]);
+    expect(s.units.map((u) => u.hp)).toEqual([SHIELD_HP - 20, SHIELD_HP - 20]);
     stepSiege(s);
-    expect(s.units.map((u) => u.hp)).toEqual([380, 380]);
+    expect(s.units.map((u) => u.hp)).toEqual([SHIELD_HP - 20, SHIELD_HP - 20]);
   });
 
   it('an EMP Trap blasts 175 within 3 tiles', () => {
     const s = createSiege({ layout: [trap('EMP_TRAP', 20, 20)], seed: 1 });     // 2×2, centre 21
     deployShip(s, { ship: 'SHIELD', level: 1, x: 21, y: 22.5 });
+    bare(s);
     stepSiege(s);
-    expect(s.units[0]!.hp).toBe(400 - 175);
+    expect(s.units[0]!.hp).toBe(SHIELD_HP - 175);
   });
 
   it('a Pulse Spring throws the heaviest ships off, up to 10 housing; the rest stay', () => {
@@ -61,7 +69,8 @@ describe('siege2d traps', () => {
     deployShip(s, { ship: 'SHIELD', level: 1, x: 20.6, y: 20.5 });
     s.tick += 11;
     deployShip(s, { ship: 'SHIELD', level: 1, x: 20.7, y: 20.5 });
+    bare(s);
     stepSiege(s);
-    expect(s.units.map((u) => [u.alive, u.hp])).toEqual([[false, 0], [false, 0], [true, 150]]);
+    expect(s.units.map((u) => [u.alive, u.hp])).toEqual([[false, 0], [false, 0], [true, SHIELD_HP - 250]]);
   });
 });

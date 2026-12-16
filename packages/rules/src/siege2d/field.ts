@@ -7,6 +7,7 @@ import type { SiegeTeam } from './types.js';
 import { bodiesOf } from './units.js';
 import { DEATH_BLAST, deathBlastOf, moduleEffects, withPart } from './modifiers.js';
 import { chance } from './ways.js';
+import { ARMOR_FLOOR, BARRIER, BARRIER_REACH, CHARGE_SECONDS, FIELD_ROLE, FIRST_STRIKE, armourDealt, attackTicksOf, facesFrom, mendFatigue, MEND_SPLASH, PULSE, SHELL_RADIUS, STEALTH_SECONDS, WELL, levelMult, type Move, type Pick } from './roles.js';
 import { detAtan2, detCos, detSin } from '../combat2d/detMath.js';
 
 /** A distance with plain arithmetic: `Math.hypot` is not the same to the last bit in every JS engine (R2 D1). */
@@ -21,7 +22,7 @@ const span = (dx: number, dy: number): number => Math.sqrt(dx * dx + dy * dy);
  * healing fatigue after `chargeSeconds` (`SB-03`), and exact mirror symmetry via internal centered `sy ∈ [-32, +32]`
  * while external coordinates stay `y ∈ [0, 64]`.
  */
-export const MEYDAN = { width: 48, depth: 64, deploy: 27, neutral: 10, setback: 6, maxSeconds: 180, chargeSeconds: 40, tickRate: 30 } as const;
+export const MEYDAN = { width: 48, depth: 64, deploy: 27, neutral: 10, setback: 6, maxSeconds: 180, chargeSeconds: CHARGE_SECONDS, tickRate: 30 } as const;
 const MID_Y = MEYDAN.depth / 2;
 /** The scout before a battle, in seconds: to choose the field, then to line the fleet up by hand (owner 2026-12-09: 1:30). */
 export const SCOUT_STEP_S = { SIDE: 60, FORM: 90 } as const;
@@ -31,79 +32,19 @@ const DT = 1 / MEYDAN.tickRate;
 export const FORMATIONS = ['STANDARD', 'PINCER', 'HOOK', 'FORTRESS'] as const;
 export type Formation = (typeof FORMATIONS)[number];
 
-/** Minimum share of raw damage that always penetrates flat armor (observable deflect floor). */
-export const ARMOR_FLOOR = 0.20;
 /** Maximum Swarm drones that lock onto a single front taunting tank; excess drones overflow around the flanks. */
 export const SWARM_LOCK_CAP = 5;
-/** Healing fatigue window (`SB-03`): after `chargeSeconds`, healing tapers from 100% down to 35% by 100s to prevent stalemates. */
-const HEAL_FATIGUE_END_S = 100;
-const HEAL_FATIGUE_FLOOR = 0.35;
 
-type Move = 'CHARGE' | 'KITE' | 'FLANK' | 'SUPPORT' | 'ESCORT';
-type Pick = 'NEAREST' | 'HEAVIEST' | 'ARMORED' | 'DENSEST' | 'LIGHT' | 'BACKLINE';
-
-export interface FieldRoleSpec {
-  readonly range: number;
-  readonly near: number;
-  readonly speed: number;
-  readonly move: Move;
-  readonly pick: Pick;
-  readonly hp: number;
-  readonly blow: number;
-  readonly every: number;
-  readonly aim: number;
-  readonly fly: number;
-  readonly armor: number;
-  readonly turnRate: number;
-  readonly taunts: boolean;
-  readonly barrier?: number;
-  readonly cleaveTargets?: number;
-  readonly cleaveRadius?: number;
-  readonly shredAmount?: number;
-  readonly shredSecs?: number;
-}
-
-/**
- * THE FIELD'S PHYSICAL SPECS (v4.0 + K9 3-Band Range Contract).
- * - Close (Melee / Tanks & Brawlers): 5.0–6.0 tiles
- * - Mid (Support & Control):          12.0–18.0 tiles
- * - Long (Fragile High-DPS Artillery): 24.0–28.0 tiles
- */
-export const FIELD_ROLE: Readonly<Record<ShipType, FieldRoleSpec>> = {
-  SWARM:    { range: 5.0,  near: 0,    speed: 4.4,  move: 'CHARGE',  pick: 'NEAREST',  hp: 62,  blow: 11,  every: 0.85, aim: 0.05, fly: 26, armor: 0, turnRate: 6.5, taunts: false },
-  BULWARK:  { range: 5.5,  near: 0,    speed: 1.95, move: 'CHARGE',  pick: 'NEAREST',  hp: 475, blow: 17,  every: 1.75, aim: 0.20, fly: 22, armor: 9, turnRate: 2.5, taunts: true, cleaveTargets: 3, cleaveRadius: 3.2 },
-  SHIELD:   { range: 5.5,  near: 0,    speed: 2.1,  move: 'CHARGE',  pick: 'NEAREST',  hp: 330, blow: 17,  every: 1.85, aim: 0.20, fly: 24, armor: 1, turnRate: 1.3, taunts: true, barrier: 430 },
-  GUARDIAN: { range: 5.5,  near: 0,    speed: 2.5,  move: 'ESCORT',  pick: 'NEAREST',  hp: 520, blow: 18,  every: 1.75, aim: 0.20, fly: 24, armor: 7, turnRate: 2.6, taunts: true },
-  HUNTER:   { range: 6.0,  near: 0,    speed: 3.8,  move: 'CHARGE',  pick: 'LIGHT',    hp: 210, blow: 22,  every: 0.90, aim: 0.10, fly: 28, armor: 1, turnRate: 5.5, taunts: false },
-  ASSASSIN: { range: 5.0,  near: 0,    speed: 4.5,  move: 'FLANK',   pick: 'BACKLINE', hp: 220, blow: 42,  every: 1.48, aim: 0.18, fly: 28, armor: 0, turnRate: 5.5, taunts: false },
-  REPAIR:   { range: 13.5, near: 7.0,  speed: 2.3,  move: 'SUPPORT', pick: 'NEAREST',  hp: 165, blow: -19.5, every: 0.90, aim: 0,    fly: 0,  armor: 1, turnRate: 4.0, taunts: false },
-  VORTEX:   { range: 15.0, near: 8.0,  speed: 2.1,  move: 'KITE',    pick: 'DENSEST',  hp: 300, blow: 24,  every: 4.05, aim: 0.45, fly: 22, armor: 2, turnRate: 3.5, taunts: false },
-  SHREDDER: { range: 16.0, near: 8.5,  speed: 2.3,  move: 'KITE',    pick: 'ARMORED',  hp: 165, blow: 13,  every: 1.55, aim: 0.22, fly: 32, armor: 1, turnRate: 4.0, taunts: false, shredAmount: 9, shredSecs: 5.5 },
-  EMP:      { range: 16.5, near: 8.5,  speed: 2.1,  move: 'KITE',    pick: 'DENSEST',  hp: 290, blow: 22,  every: 3.65, aim: 0.45, fly: 26, armor: 2, turnRate: 3.5, taunts: false },
-  // Mid band (owner 2026-12-15: "orta mesafeye çek"): it lobs from behind the line, not from across the field.
-  BOMBER:   { range: 16.0, near: 8.5,  speed: 1.8,  move: 'KITE',    pick: 'DENSEST',  hp: 155, blow: 44,  every: 3.25, aim: 0.45, fly: 12.5, armor: 0, turnRate: 3.0, taunts: false },
-  LANCER:   { range: 26.0, near: 13.0, speed: 1.85, move: 'KITE',    pick: 'ARMORED',  hp: 200, blow: 95,  every: 3.40, aim: 0.55, fly: 40, armor: 1, turnRate: 3.5, taunts: false },
-  SNIPER:   { range: 27.0, near: 13.5, speed: 2.0,  move: 'KITE',    pick: 'ARMORED',  hp: 112, blow: 52,  every: 3.00, aim: 0.40, fly: 44, armor: 0, turnRate: 4.0, taunts: false },
-};
 
 /** The least reach any ship has, hull to hull (owner 2026-12-07: "en yakın menzilde bile dip dibe girmesin"). */
 export const MIN_REACH = 2;
 const STANDOFF = MIN_REACH * 0.5;
-const LEVEL_STEP = 0.08;
-const levelMult = (level: number): number => 1 + LEVEL_STEP * (Math.max(1, level) - 1);
 /** A Guardian covers the ships of its side this close to it, hull to hull. */
 export const COVER_GAP = 2.6;
 /** A taunting tank draws fire aimed at an ally within this radius (centre to centre). */
 export const TAUNT_RADIUS = 4.4;
-export const SHELL_RADIUS = 1.8;
-/** A Vortex well and an EMP pulse. */
-export const WELL = { radius: 3, ticks: 75, slow: 0.45, pull: 1.1 } as const;
-export const PULSE = { radius: 2.8, ticks: 90, damage: 0.6 } as const;
-/** An Assassin stays unseen until it aims or this long; its first blow lands 1.75 times. */
-const STEALTH_TICKS = 10 * 30;
-const FIRST_STRIKE = 1.75;
-/** A Repair ship's mend reaches allies within this radius of its ward. */
-const MEND_SPLASH = 1.8;
+/** An Assassin stays unseen until it aims or STEALTH_SECONDS; its first blow lands 1.75 times. */
+const STEALTH_TICKS = STEALTH_SECONDS * 30;
 /** How far a ship reaches round, in tiles: its hull's half width. */
 export const bodyRadius = (ship: ShipType): number => 0.5 * SHIP_SIZE[ship];
 
@@ -347,8 +288,6 @@ function lay(fleet: readonly FleetShip[], formation: Formation, spread: number):
 
 const RING: readonly (readonly [number, number])[] = [[0, 0], [0.875, 0], [-0.875, 0], [0.5, 0.75], [-0.5, 0.75]];
 
-/** K1b directional barrier parameters (Starsector-style overload & calm regeneration). */
-export const BARRIER = { max: 430, downSeconds: 3.8, raised: 0.5, calmSeconds: 2.2, mendPerSecond: 38 } as const;
 
 function lineUp(state: FieldState, team: SiegeTeam, fleet: readonly FleetShip[], places: readonly FieldPlace[], boosts: SiegeBoosts = {}): void {
   let localId = 0;
@@ -366,7 +305,7 @@ function lineUp(state: FieldState, team: SiegeTeam, fleet: readonly FleetShip[],
       const [ox, oy] = bodies > 1 ? RING[b]! : [0, 0];
       const idx = state.ships.length;
       const lid = localId++;
-      const attackTicks = Math.max(1, Math.round(role.every * MEYDAN.tickRate));
+      const attackTicks = attackTicksOf(f.ship);
       const blow = raisedBy(role.blow * mult, withPart(role.blow > 0 ? boosts.shipDmg : undefined, fx.dmgPct));
       const x = snapBin(p.x + ox);
       const sy = team === 'ATTACK'
@@ -629,9 +568,7 @@ function rawBlow(by: FieldShip, blow: number): number {
 
 /** Flat armor mitigation with `ARMOR_FLOOR` (20%) penetration floor. */
 function applyFlatArmor(raw: number, target: FieldShip): { dealt: number; absorbed: number } {
-  const effArmor = Math.max(0, target.armor - target.shredded);
-  if (effArmor <= 0) return { dealt: raw, absorbed: 0 };
-  const dealt = Math.max(raw * ARMOR_FLOOR, raw - effArmor);
+  const dealt = armourDealt(raw, target.armor - target.shredded);
   return { dealt, absorbed: Math.max(0, raw - dealt) };
 }
 
@@ -647,16 +584,10 @@ function aim(state: FieldState, u: FieldShip, mark: FieldShip, index: TickIndex,
   state.events.push({ kind: 'AIM', by: u.idx, to: mark.idx, ticks: u.aimTicks });
 }
 
-/** A barrier's front cone: cos(95°) ≈ -0.0872 → 190° arc centred on the ship's true nose (`u.face`). */
-const FRONT_COS = -0.0872;
-const BARRIER_REACH = 0.65;
 
 /** True nose-facing check (`u.face`): barrier rotates smoothly at `turnRate` and NEVER teleports to `u.target`. */
 function facesByNose(w: FieldShip, from: { x: number; sy: number }): boolean {
-  const fx = detCos(w.face), fy = detSin(w.face);
-  const sx = from.x - w.x, sy = from.sy - w.sy;
-  const sl = span(sx, sy);
-  return sl < 1e-6 || (fx * sx + fy * sy) / sl >= FRONT_COS;
+  return facesFrom(w.face, from.x - w.x, from.sy - w.sy);
 }
 
 function shieldInWay(u: FieldShip, mark: FieldShip, barriers: readonly FieldShip[]): FieldShip | undefined {
@@ -863,13 +794,7 @@ function resolveIncomingDamage(state: FieldState, index: TickIndex, blasts: read
   }
 }
 
-/** Healing effectiveness multiplier with fatigue after `MEYDAN.chargeSeconds` (`SB-03`). */
-function healFatigue(tick: number): number {
-  const secs = tick / MEYDAN.tickRate;
-  if (secs <= MEYDAN.chargeSeconds) return 1;
-  const t = Math.min(1, (secs - MEYDAN.chargeSeconds) / (HEAL_FATIGUE_END_S - MEYDAN.chargeSeconds));
-  return 1 - t * (1 - HEAL_FATIGUE_FLOOR);
-}
+const healFatigue = (tick: number): number => mendFatigue(tick / MEYDAN.tickRate);
 
 // ── Movement & Steering ───────────────────────────────────────────────────────────────────────────────────
 

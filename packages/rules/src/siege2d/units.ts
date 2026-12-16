@@ -1,20 +1,21 @@
 import { CAPSULES, type CapsuleType } from '../base2d/capsules.js';
-import { COC_TROOP_COMBAT } from '../base2d/cocData.generated.js';
-import { SHIPS, shipLevelStats, type ShipArmourClass, type ShipType } from '../base2d/ships.js';
+import { SHIPS, type ShipArmourClass, type ShipType } from '../base2d/ships.js';
 import { FORTRESS_SHIELD_TICKS, raisedBy, raisedHp } from '../base2d/tech.js';
-import { GUARDIAN_AURA, actDefenses, hurtUnitWithAura } from './defenses.js';
+import { actDefenses, hurtUnit, shootShip } from './defenses.js';
 import type { CapsuleDrop } from './drops.js';
 import type { WornModule } from '../base2d/modules.js';
 import { DEATH_BLAST, deathBlastOf, moduleEffects, withPart } from './modifiers.js';
+import { detAtan2 } from '../combat2d/detMath.js';
 import { aimAlong, beginTick, closedTiles, defenderField, flowField, homeExit, invalidateFields, nextDefenderStep, nextStep, segmentBarred } from './flow.js';
 import { actTraps } from './traps.js';
+import { BARRIER, FIELD_ROLE, FIRST_STRIKE, PULSE, armourDealt, attackTicksOf, mendFatigue, SIEGE_PACE, SIEGE_REACH, STEALTH_SECONDS, WELL, levelMult, splashOf } from './roles.js';
 import { ALARM_TILES, SCRAMBLE_TILES_PER_SEC, SIEGE } from './setup.js';
 import { claimPlace, dropPlace, ownWay, placeNear, placed, ringLength, roomOf, spiralDrop, spreadOut, takePlace } from './ways.js';
 import type { SiegeBuilding, SiegeState, SiegeTeam, SiegeUnit } from './types.js';
 
 /**
- * SHIPS IN A SIEGE (v2 §10.2e). Numbers are the CoC archetype's at the ship's Lab level: hit
- * points and DPS by level; speed and reach in CoC units (÷100 = tiles); a blow every `attackMs`.
+ * SHIPS IN A SIEGE (v2 §10.2e). A ship is the field's ship (roles.ts, Faz 5 G1): its hit points, blow, reload and
+ * level growth are the same; its reach and pace are the field's times SIEGE_REACH and SIEGE_PACE.
  */
 const N = SIEGE.size;
 /** Body radius: units strike one another from reach + this. */
@@ -29,18 +30,8 @@ export const HUNT_RADIUS = 6;
 const ESCORT_LEASH = 1.4;
 /** How far a Guardian may drift from its guard spot before it flies back (tiles). */
 const GUARD_SLACK = 0.6;
-/** Target categories for the single G9 counter multiplier table. */
-export type TargetClass = ShipArmourClass | 'BUILDING' | 'DEFENSE' | 'WALL';
-/** Damage multiplier by shooter ship or armour class against target class (default 1, G9). */
-export const DAMAGE_VS: Readonly<Partial<Record<ShipType | ShipArmourClass, Readonly<Partial<Record<TargetClass, number>>>>>> = {
-  HUNTER: { LIGHT: 2.5, HEAVY: 1, SUPPORT: 1, BUILDING: 0.3, DEFENSE: 0.3, WALL: 0.3 },
-  LANCER: { HEAVY: 2.5, LIGHT: 0.6, SUPPORT: 1, DEFENSE: 2.5, BUILDING: 1, WALL: 1 },
-};
-export function damageVs(shooter: ShipType, target: TargetClass): number {
-  const byShip = DAMAGE_VS[shooter]?.[target];
-  if (byShip !== undefined) return byShip;
-  return DAMAGE_VS[SHIPS[shooter].armourClass]?.[target] ?? 1;
-}
+/** A Guardian keeps within this of the ship it escorts (tiles). */
+const ESCORT_RADIUS = 2.5;
 /** A Fleet Hangar or Clan Hangar alarms when an attacker is this close (plan §3.1). */
 /** Ticks between ships taking off from an alarmed hangar (1 second at 30 ticks/s). */
 export const TAKEOFF_TICKS = SIEGE.takeoffTicks;
@@ -48,23 +39,22 @@ export const TAKEOFF_TICKS = SIEGE.takeoffTicks;
 const BODIES: Partial<Record<ShipType, number>> = { SWARM: 5 };
 export const bodiesOf = (ship: ShipType): number => BODIES[ship] ?? 1;
 /**
- * PLAN §3.5 ROLES on top of the archetype. SNIPER keeps the Archer's CoC reach (3.5), not the
- * plan's 7.8, and SHIELD has no extra front shield here: CoC numbers win (owner 2026-12-02).
+ * WHAT A SHIP DOES AT A BASE, on top of its stat line (plan §3.5): verbs that only a base has a target for. The
+ * Swarm and the Assassin go over walls (a Repair ship flies over them as a healer, ways.ts).
+ * It goes for the guns first when on the field it draws fire (a tank), goes for armour or the back line, or when its
+ * blow acts on guns: at a base the guns are what fights back.
  */
 const ROLE: Partial<Record<ShipType, { jumper?: true; wallMult?: number; stealth?: number; blowEffect?: 'EMP' | 'VORTEX'; prefersShips?: true; escort?: true }>> = {
   SWARM: { jumper: true },
   BOMBER: { wallMult: 4 },
   HUNTER: { prefersShips: true },
   GUARDIAN: { escort: true },
-  ASSASSIN: { stealth: 5 * 30 },
+  ASSASSIN: { jumper: true, stealth: STEALTH_SECONDS * SIEGE.tickRate },
   VORTEX: { blowEffect: 'VORTEX' },
   EMP: { wallMult: 3, blowEffect: 'EMP' },
 };
-/** An EMP blow locks defenses within 2.6 tiles for 2 s; a Vortex blow halves the reload of those within 2 tiles for 3 s. */
-const EMP_LOCK = { radius: 2.6, ticks: 2 * 30 };
-const VORTEX_SLOW = { radius: 2, ticks: 3 * 30 };
-
-export const combatOf = (ship: ShipType) => SHIPS[ship].combat ?? COC_TROOP_COMBAT[SHIPS[ship].archetype]!;
+const prefersDefenseOf = (ship: ShipType): boolean =>
+  FIELD_ROLE[ship].taunts || FIELD_ROLE[ship].pick === 'ARMORED' || FIELD_ROLE[ship].pick === 'BACKLINE' || ROLE[ship]?.blowEffect !== undefined;
 
 /** What a ship is in a battle at that level, in tiles and seconds: the figures its card shows (owner 2026-12-04). */
 export interface ShipProfile {
@@ -72,47 +62,48 @@ export interface ShipProfile {
   armourClass: ShipArmourClass;
   prefersDefense: boolean; prefersShips: boolean; escort: boolean; jumper: boolean; wallMult: number;
   stealthSeconds: number; effect: 'EMP' | 'VORTEX' | null;
-  auraRadius: number; auraReduction: number;
+  armor: number; barrier: number;
 }
 export function shipProfile(ship: ShipType, level: number): ShipProfile {
-  const row = shipLevelStats(ship, level);
-  const c = combatOf(ship);
+  const r = FIELD_ROLE[ship], m = levelMult(level);
   const role = ROLE[ship] ?? {};
   const bodies = bodiesOf(ship);
+  const perSecond = (blow: number): number => (Math.max(0, blow) * m * bodies * SIEGE.tickRate) / attackTicksOf(ship);
   return {
-    bodies, hp: row.hp * bodies, dps: Math.max(0, row.dps) * bodies, heal: Math.max(0, -row.dps) * bodies,
-    range: c.range / 100, splash: c.splash / 100, speed: c.speed / 100,
+    bodies, hp: r.hp * m * bodies, dps: perSecond(r.blow), heal: perSecond(-r.blow),
+    range: r.range * SIEGE_REACH, splash: splashOf(ship), speed: r.speed * SIEGE_PACE,
     armourClass: SHIPS[ship].armourClass,
-    prefersDefense: c.prefersDefense, prefersShips: role.prefersShips === true, escort: role.escort === true,
-    jumper: c.jumper || role.jumper === true, wallMult: role.wallMult ?? 1, stealthSeconds: (role.stealth ?? 0) / SIEGE.tickRate, effect: role.blowEffect ?? null,
-    auraRadius: ship === 'GUARDIAN' ? GUARDIAN_AURA.radius : 0,
-    auraReduction: ship === 'GUARDIAN' ? GUARDIAN_AURA.damageReduction : 0,
+    prefersDefense: prefersDefenseOf(ship), prefersShips: role.prefersShips === true, escort: role.escort === true,
+    jumper: role.jumper === true, wallMult: role.wallMult ?? 1, stealthSeconds: (role.stealth ?? 0) / SIEGE.tickRate, effect: role.blowEffect ?? null,
+    armor: r.armor, barrier: (r.barrier ?? 0) * m,
   };
 }
 
 export function deployShip(state: SiegeState, drop: { ship: ShipType; level: number; x: number; y: number; hpLost?: number; team?: SiegeTeam; homeIdx?: number; modules?: readonly WornModule[] }): void {
-  const row = shipLevelStats(drop.ship, drop.level);
+  const r = FIELD_ROLE[drop.ship], m = levelMult(drop.level);
   const raider = (drop.team ?? 'ATTACK') === 'ATTACK';
   const fx = moduleEffects(drop.modules);
-  const maxHp = raisedHp(row.hp, withPart(raider ? state.boosts.shipHp : undefined, fx.hpPct));
-  const c = combatOf(drop.ship);
-  const hitDamage = raisedBy((row.dps * c.attackMs) / 1000, withPart(raider && row.dps > 0 ? state.boosts.shipDmg : undefined, fx.dmgPct));
-  const attackTicks = Math.round((c.attackMs * SIEGE.tickRate) / 1000);
+  // The field's pipeline (field.ts lineUp): level, then research and parts in one bucket.
+  const maxHp = raisedHp(r.hp * m, withPart(raider ? state.boosts.shipHp : undefined, fx.hpPct));
+  const hitDamage = raisedBy(r.blow * m, withPart(raider && r.blow > 0 ? state.boosts.shipDmg : undefined, fx.dmgPct));
+  const attackTicks = attackTicksOf(drop.ship);
+  const range = r.range * SIEGE_REACH;
   const role = ROLE[drop.ship] ?? {};
   const dropIdx = (drop.team ?? 'ATTACK') === 'ATTACK' ? state.drops++ : state.released++;
   const bodies = bodiesOf(drop.ship);
   const team = drop.team ?? 'ATTACK';
-  const spot = spiralDrop(state, team, drop.ship, c.jumper || role.jumper === true, drop.x, drop.y);
+  const spot = spiralDrop(state, team, drop.ship, role.jumper === true, drop.x, drop.y);
   for (let i = 0; i < bodies; i++) {
     const at = dropPlace(spot.x, spot.y, i, bodies);
     state.units.push({
       idx: state.units.length, team: drop.team ?? 'ATTACK', ship: drop.ship, level: drop.level, drop: dropIdx, x: at.x, y: at.y,
       hp: Math.max(1, maxHp - (drop.hpLost ?? 0)), maxHp, alive: true,
-      speed: c.speed / 100, range: c.range / 100, attackTicks, hitDamage, splash: c.splash / 100,
-      jumper: c.jumper || role.jumper === true, prefersDefense: c.prefersDefense,
+      speed: r.speed * SIEGE_PACE, range, attackTicks, hitDamage, splash: splashOf(drop.ship),
+      jumper: role.jumper === true, prefersDefense: prefersDefenseOf(drop.ship),
       prefersShips: role.prefersShips === true, escort: role.escort === true,
-      wallMult: role.wallMult ?? 1, healer: row.dps < 0, stealth: role.stealth ?? 0, blowEffect: role.blowEffect ?? null,
-      cooldown: 0, target: null, order: -1, homeIdx: drop.homeIdx ?? -1, lastFieldTile: -1, ...ownWay(state, state.units.length, c.range / 100), aim: 0, placedFor: -1, closing: false, placeX: Number.NaN, placeY: Number.NaN, wayX: Number.NaN, wayY: Number.NaN, wayFor: -1, dropX: drop.x, dropY: drop.y, dropTick: state.tick, deathBlast: deathBlastOf(maxHp, fx.deathBlastPct, bodies),
+      wallMult: role.wallMult ?? 1, healer: r.blow < 0, stealth: role.stealth ?? 0, blowEffect: role.blowEffect ?? null,
+      cooldown: 0, struck: false, armor: r.armor, face: faceIn(drop.x, drop.y), turnRate: r.turnRate,
+      barrier: (r.barrier ?? 0) * m, barrierMax: (r.barrier ?? 0) * m, down: 0, calm: 0, target: null, order: -1, homeIdx: drop.homeIdx ?? -1, lastFieldTile: -1, ...ownWay(state, state.units.length, range), aim: 0, placedFor: -1, closing: false, placeX: Number.NaN, placeY: Number.NaN, wayX: Number.NaN, wayY: Number.NaN, wayFor: -1, dropX: drop.x, dropY: drop.y, dropTick: state.tick, deathBlast: deathBlastOf(maxHp, fx.deathBlastPct, bodies),
     });
   }
 }
@@ -165,7 +156,7 @@ function damageBuilding(state: SiegeState, b: SiegeBuilding, amount: number): vo
 /** Death Shrapnel: a unit that died last tick bursts once on the foes in reach; a raider's also on the buildings it touches. */
 function deathBurst(state: SiegeState, d: SiegeUnit): void {
   const rSq = DEATH_BLAST.siegeRadius * DEATH_BLAST.siegeRadius;
-  for (const o of state.units) if (o.alive && o.team !== d.team && (o.x - d.x) * (o.x - d.x) + (o.y - d.y) * (o.y - d.y) <= rSq) hurtUnitWithAura(state, o, d.deathBlast);
+  for (const o of state.units) if (o.alive && o.team !== d.team && (o.x - d.x) * (o.x - d.x) + (o.y - d.y) * (o.y - d.y) <= rSq) hurtUnit(o, armourDealt(d.deathBlast, o.armor * DEATH_BLAST.armorIgnore));
   if (d.team === 'ATTACK' && !state.openSpace) {
     for (const b of state.buildings) {
       const dx = Math.max(b.x - d.x, 0, d.x - (b.x + b.w)), dy = Math.max(b.y - d.y, 0, d.y - (b.y + b.h));
@@ -175,12 +166,17 @@ function deathBurst(state: SiegeState, d: SiegeUnit): void {
   d.deathBlast = 0;
 }
 
-/** What a blow does to defenses around the striker (EMP lock, Vortex slow). */
-function blowAftermath(state: SiegeState, u: SiegeUnit): void {
+/**
+ * What a blow does after it lands at (mx, my), as on the field (roles.ts): an Assassin's first blow shows it; an EMP's
+ * pulse locks the guns round its mark, a Vortex's well slows their reload.
+ */
+function blowAftermath(state: SiegeState, u: SiegeUnit, mx: number, my: number): void {
+  u.struck = true;
+  u.stealth = 0;
   if (!u.blowEffect) return;
-  const effect = u.blowEffect === 'EMP' ? EMP_LOCK : VORTEX_SLOW;
+  const effect = u.blowEffect === 'EMP' ? PULSE : WELL;
   for (const b of state.buildings) {
-    if (!b.alive || !b.isDefense || edgeDistSq(u.x, u.y, b.x, b.y, b.w, b.h) > effect.radius * effect.radius) continue;
+    if (!b.alive || !b.isDefense || edgeDistSq(mx, my, b.x, b.y, b.w, b.h) > effect.radius * effect.radius) continue;
     if (u.blowEffect === 'EMP') b.locked = Math.max(b.locked, effect.ticks);
     else b.slowed = Math.max(b.slowed, effect.ticks);
   }
@@ -212,8 +208,9 @@ function speedMultOf(state: SiegeState, u: SiegeUnit): number {
 }
 
 function dmgMultOf(state: SiegeState, u: SiegeUnit): number {
-  if (state.zones.length === 0 || u.team !== 'ATTACK') return 1;
-  return inZone(state, 'RAGE', u.x, u.y) ? RAGE_DMG : 1;
+  const first = u.ship === 'ASSASSIN' && !u.struck ? FIRST_STRIKE : 1;
+  if (state.zones.length === 0 || u.team !== 'ATTACK') return first;
+  return inZone(state, 'RAGE', u.x, u.y) ? RAGE_DMG * first : first;
 }
 
 function spawnZone(state: SiegeState, drop: CapsuleDrop): void {
@@ -258,7 +255,7 @@ function actZones(state: SiegeState): void {
       const rate = (CAPSULES.BLIGHT.damagePctPerSecond ?? 5) / (100 * SIEGE.tickRate);
       for (const u of state.units) {
         if (u.alive && u.team === 'DEFENSE' && (u.x - z.x) * (u.x - z.x) + (u.y - z.y) * (u.y - z.y) <= rSq) {
-          hurtUnitWithAura(state, u, u.maxHp * rate);
+          hurtUnit(u, u.maxHp * rate);
         }
       }
     } else if (z.capsule === 'PLASMA' && z.boltsLeft > 0 && state.tick >= z.nextBoltTick) {
@@ -268,7 +265,7 @@ function actZones(state: SiegeState): void {
         if (b.alive && edgeDistSq(z.x, z.y, b.x, b.y, b.w, b.h) <= rSq) damageBuilding(state, b, dmg);
       }
       for (const u of state.units) {
-        if (u.alive && u.team === 'DEFENSE' && (u.x - z.x) * (u.x - z.x) + (u.y - z.y) * (u.y - z.y) <= rSq) hurtUnitWithAura(state, u, dmg);
+        if (u.alive && u.team === 'DEFENSE' && (u.x - z.x) * (u.x - z.x) + (u.y - z.y) * (u.y - z.y) <= rSq) hurtUnit(u, dmg);
       }
       z.boltsLeft--;
       z.nextBoltTick = state.tick + step;
@@ -345,20 +342,13 @@ function strikeUnit(state: SiegeState, u: SiegeUnit, foe: SiegeUnit): void {
   takePlace(state, u);
   if (u.cooldown > 0 || u.aim > 0) return;
   u.cooldown = u.attackTicks;
-  blowAftermath(state, u);
   const mult = dmgMultOf(state, u);
+  blowAftermath(state, u, foe.x, foe.y);
   const blow = mult === 1 ? u.hitDamage : u.hitDamage * mult;
-  if (u.splash <= 0) {
-    const vs = damageVs(u.ship, SHIPS[foe.ship].armourClass);
-    hurtUnitWithAura(state, foe, vs === 1 ? blow : blow * vs);
-    return;
-  }
+  if (u.splash <= 0) { shootShip(state, foe, blow, u.x, u.y); return; }
   const fx = foe.x, fy = foe.y, r = u.splash * u.splash;
   for (const o of state.units) {
-    if (o.alive && o.team === foe.team && (o.x - fx) * (o.x - fx) + (o.y - fy) * (o.y - fy) <= r) {
-      const vs = damageVs(u.ship, SHIPS[o.ship].armourClass);
-      hurtUnitWithAura(state, o, vs === 1 ? blow : blow * vs);
-    }
+    if (o.alive && o.team === foe.team && (o.x - fx) * (o.x - fx) + (o.y - fy) * (o.y - fy) <= r) shootShip(state, o, blow, u.x, u.y);
   }
 }
 
@@ -397,7 +387,7 @@ function actGuardian(state: SiegeState, u: SiegeUnit): boolean {
   }
   const dWardSq = unitDistSq(u, ward);
   const dGuardSq = (gx - u.x) * (gx - u.x) + (gy - u.y) * (gy - u.y);
-  if (dWardSq > (GUARDIAN_AURA.radius - 0.3) * (GUARDIAN_AURA.radius - 0.3) || dGuardSq > ESCORT_LEASH * ESCORT_LEASH) {
+  if (dWardSq > (ESCORT_RADIUS - 0.3) * (ESCORT_RADIUS - 0.3) || dGuardSq > ESCORT_LEASH * ESCORT_LEASH) {
     u.target = { kind: 'UNIT', idx: ward.idx };
     moveToward(state, u, gx, gy);
     return true;
@@ -420,11 +410,9 @@ function actGuardian(state: SiegeState, u: SiegeUnit): boolean {
       takePlace(state, u);
       if (u.cooldown === 0 && u.aim === 0) {
         const mult = dmgMultOf(state, u);
-        const vs = damageVs(u.ship, bestB.isDefense ? 'DEFENSE' : 'BUILDING');
-        const base = mult === 1 ? u.hitDamage : u.hitDamage * mult;
-        damageBuilding(state, bestB, vs === 1 ? base : base * vs);
+        damageBuilding(state, bestB, mult === 1 ? u.hitDamage : u.hitDamage * mult);
         u.cooldown = u.attackTicks;
-        blowAftermath(state, u);
+        blowAftermath(state, u, bestB.cx, bestB.cy);
       }
       return true;
     }
@@ -576,9 +564,11 @@ function actHealer(state: SiegeState, u: SiegeUnit): void {
   else u.closing = false;
   if (far || !hurt || u.cooldown > 0) return;
   u.cooldown = u.attackTicks;
+  // It tires as on the field (SB-03), counted from the siege's first ship.
+  const mend = -u.hitDamage * mendFatigue((state.tick - (state.firstDropTick ?? state.tick)) / SIEGE.tickRate);
   const r = u.splash * u.splash, bx = best.x, by = best.y;
   for (const o of state.units) {
-    if (o.alive && o.team === u.team && !o.healer && (o.x - bx) * (o.x - bx) + (o.y - by) * (o.y - by) <= r) o.hp = Math.min(o.maxHp, o.hp - u.hitDamage);
+    if (o.alive && o.team === u.team && !o.healer && (o.x - bx) * (o.x - bx) + (o.y - by) * (o.y - by) <= r) o.hp = Math.min(o.maxHp, o.hp + mend);
   }
 }
 
@@ -670,12 +660,9 @@ function actAttacker(state: SiegeState, u: SiegeUnit): void {
     if (inReach(state, u, u.x, u.y)) {
       if (u.cooldown === 0 && u.aim === 0) {
         const mult = dmgMultOf(state, u);
-        const vs = damageVs(u.ship, 'WALL');
-        const base = mult === 1 ? u.hitDamage * u.wallMult : u.hitDamage * u.wallMult * mult;
-        const wallDmg = vs === 1 ? base : base * vs;
-        damageWall(state, u.target.idx, wallDmg);
+        damageWall(state, u.target.idx, mult === 1 ? u.hitDamage * u.wallMult : u.hitDamage * u.wallMult * mult);
         u.cooldown = u.attackTicks;
-        blowAftermath(state, u);
+        blowAftermath(state, u, wx + 0.5, wy + 0.5);
       }
     }
     return;
@@ -699,11 +686,9 @@ function actAttacker(state: SiegeState, u: SiegeUnit): void {
     else if (Number.isFinite(u.placeX) && Math.sqrt((u.placeX - u.x) * (u.placeX - u.x) + (u.placeY - u.y) * (u.placeY - u.y)) > PLACE_TOLERANCE) moveToward(state, u, u.placeX, u.placeY);
     if (u.cooldown === 0 && u.aim === 0 && inReach(state, u, u.x, u.y)) {
       const mult = dmgMultOf(state, u);
-      const vs = damageVs(u.ship, b.isDefense ? 'DEFENSE' : 'BUILDING');
-      const base = mult === 1 ? u.hitDamage : u.hitDamage * mult;
-      damageBuilding(state, b, vs === 1 ? base : base * vs);
+      damageBuilding(state, b, mult === 1 ? u.hitDamage : u.hitDamage * mult);
       u.cooldown = u.attackTicks;
-      blowAftermath(state, u);
+      blowAftermath(state, u, b.cx, b.cy);
     }
     return;
   }
@@ -756,6 +741,44 @@ function unmaskLast(state: SiegeState): void {
   if (shown) invalidateFields(state);
 }
 
+/** A ship comes in with its nose to the middle of the base. */
+const faceIn = (x: number, y: number): number => detAtan2(N / 2 - y, N / 2 - x);
+
+/** Where it strikes: its target's middle (a wall piece's, a building's, a ship's). */
+function markOf(state: SiegeState, u: SiegeUnit): { x: number; y: number } | null {
+  const t = u.target;
+  if (!t) return null;
+  if (t.kind === 'WALL') return { x: (t.idx % N) + 0.5, y: Math.floor(t.idx / N) + 0.5 };
+  if (t.kind === 'BUILDING') { const b = state.buildings[t.idx]!; return { x: b.cx, y: b.cy }; }
+  const o = state.units[t.idx]!;
+  return { x: o.x, y: o.y };
+}
+
+/**
+ * Its nose turns, at its turn rate, as on the field: to its mark when it has one in reach or is standing, else the
+ * way it moved. A barrier covers the arc round the nose.
+ */
+function turnNose(state: SiegeState, u: SiegeUnit, px: number, py: number): void {
+  const mx = u.x - px, my = u.y - py;
+  const moved = mx * mx + my * my > 1e-8;
+  const mark = markOf(state, u);
+  const goal = mark && (!moved || inReach(state, u, u.x, u.y)) ? detAtan2(mark.y - u.y, mark.x - u.x) : moved ? detAtan2(my, mx) : u.face;
+  let d = goal - u.face;
+  while (d > Math.PI) d -= 2 * Math.PI;
+  while (d < -Math.PI) d += 2 * Math.PI;
+  const most = u.turnRate * SIEGE.dt;
+  u.face += Math.max(-most, Math.min(most, d));
+}
+
+/** A barrier, as on the field: down for its overload, back at half; whole again after a calm. */
+function mendBarrier(w: SiegeUnit): void {
+  if (w.down > 0) {
+    if (--w.down === 0) { w.barrier = w.barrierMax * BARRIER.raised; w.calm = 0; }
+    return;
+  }
+  if (++w.calm >= BARRIER.calmSeconds * SIEGE.tickRate) w.barrier = Math.min(w.barrierMax, w.barrier + BARRIER.mendPerSecond * SIEGE.dt);
+}
+
 export function stepSiege(state: SiegeState): void {
   if (state.finished) return;
   if (state.surrendered) { state.finished = true; return; }
@@ -788,6 +811,11 @@ export function stepSiege(state: SiegeState): void {
     else actDefender(state, u);
   }
   spreadOut(state, (u, x, y) => inReach(state, u, x, y), before);
+  for (const u of state.units) {
+    if (!u.alive) continue;
+    turnNose(state, u, before[2 * u.idx]!, before[2 * u.idx + 1]!);
+    if (u.barrierMax > 0) mendBarrier(u);
+  }
   actTraps(state);
   actDefenses(state);
   state.tick++;

@@ -2,7 +2,9 @@ import { COC_BUILDINGS } from '../base2d/cocData.generated.js';
 import { isAsteraBuilding } from '../base2d/asteraBuildings.js';
 import { levelsOf } from '../base2d/settle.js';
 import { raisedBy } from '../base2d/tech.js';
+import { SHIP_SIZE } from '../base2d/ships.js';
 import { invalidateFields } from './flow.js';
+import { BARRIER, BARRIER_REACH, armourDealt, facesFrom } from './roles.js';
 import { SIEGE } from './setup.js';
 import type { SiegeBuilding, SiegeState, SiegeUnit } from './types.js';
 
@@ -17,20 +19,6 @@ import type { SiegeBuilding, SiegeState, SiegeUnit } from './types.js';
 const sq = (v: number): number => v * v;
 const distSq = (b: SiegeBuilding, u: SiegeUnit): number => (u.x - b.cx) * (u.x - b.cx) + (u.y - b.cy) * (u.y - b.cy);
 
-/** GUARDIAN protective aura (G9): allies within 2.5 tiles take −35 % damage, non-stacking (does not cover Guardians). */
-export const GUARDIAN_AURA = { radius: 2.5, damageReduction: 0.35 } as const;
-
-export function guardianAuraMult(state: SiegeState, target: SiegeUnit): number {
-  if (target.ship === 'GUARDIAN') return 1;
-  const rSq = GUARDIAN_AURA.radius * GUARDIAN_AURA.radius;
-  for (const o of state.units) {
-    if (!o.alive || o.team !== target.team || o.ship !== 'GUARDIAN') continue;
-    const dx = o.x - target.x, dy = o.y - target.y;
-    if (dx * dx + dy * dy <= rSq) return 1 - GUARDIAN_AURA.damageReduction;
-  }
-  return 1;
-}
-
 export function killUnit(u: SiegeUnit): void {
   u.hp = 0;
   u.alive = false;
@@ -42,10 +30,36 @@ export function hurtUnit(u: SiegeUnit, amount: number): void {
   if (u.hp <= 0) killUnit(u);
 }
 
-/** Apply damage to a unit after checking any nearby friendly Guardian's aura. */
-export function hurtUnitWithAura(state: SiegeState, u: SiegeUnit, amount: number): void {
-  const mult = guardianAuraMult(state, u);
-  hurtUnit(u, mult === 1 ? amount : amount * mult);
+const barrierUp = (w: SiegeUnit): boolean => w.alive && w.barrierMax > 0 && w.barrier > 0 && w.down === 0;
+
+/**
+ * The barrier a shot from (fx, fy) at `mark` meets, as on the field: a raised one whose arc faces the shooter and
+ * that stands in the line of fire, the nearest to the shooter first; else the mark's own; else none.
+ */
+function barrierInWay(state: SiegeState, mark: SiegeUnit, fx: number, fy: number): SiegeUnit | undefined {
+  const lx = mark.x - fx, ly = mark.y - fy, len2 = lx * lx + ly * ly;
+  let best: SiegeUnit | undefined, bestT = 1;
+  if (len2 > 1e-9) {
+    for (const w of state.units) {
+      if (w === mark || w.team !== mark.team || !barrierUp(w)) continue;
+      const t = ((w.x - fx) * lx + (w.y - fy) * ly) / len2;
+      if (t <= 0 || t >= bestT) continue;
+      const px = fx + lx * t - w.x, py = fy + ly * t - w.y, reach = 0.5 * SHIP_SIZE[w.ship] + BARRIER_REACH;
+      if (px * px + py * py > reach * reach || !facesFrom(w.face, fx - w.x, fy - w.y)) continue;
+      best = w; bestT = t;
+    }
+  }
+  if (best) return best;
+  return barrierUp(mark) && facesFrom(mark.face, fx - mark.x, fy - mark.y) ? mark : undefined;
+}
+
+/** A blow from (fx, fy) on a ship: a barrier in the way takes it whole; else the hull, less its armour. */
+export function shootShip(state: SiegeState, mark: SiegeUnit, blow: number, fx: number, fy: number): void {
+  const w = barrierInWay(state, mark, fx, fy);
+  if (!w) { hurtUnit(mark, armourDealt(blow, mark.armor)); return; }
+  w.barrier -= blow;
+  w.calm = 0;
+  if (w.barrier <= 0) { w.barrier = 0; w.down = Math.round(BARRIER.downSeconds * SIEGE.tickRate); }
 }
 
 function actDefense(state: SiegeState, b: SiegeBuilding): void {
@@ -80,8 +94,8 @@ function actDefense(state: SiegeState, b: SiegeBuilding): void {
   if (weapon.splash > 0) {
     const r = sq(weapon.splash / 100);
     const mx = mark.x, my = mark.y;
-    for (const u of attackers) if ((u.x - mx) * (u.x - mx) + (u.y - my) * (u.y - my) <= r) hurtUnitWithAura(state, u, blow);
-  } else hurtUnitWithAura(state, mark, blow);
+    for (const u of attackers) if ((u.x - mx) * (u.x - mx) + (u.y - my) * (u.y - my) <= r) shootShip(state, u, blow, b.cx, b.cy);
+  } else shootShip(state, mark, blow, b.cx, b.cy);
 }
 
 /** Every standing defense, in layout order. */

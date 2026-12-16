@@ -223,11 +223,10 @@ export const base2 = {
     trait: "Özellik",
     traits: {
       bodies: "Savaşa {{n}} drona ayrılarak girer", jumps: "Bariyerin üstünden geçer", defenses: "Önce savunma binalarına saldırır",
-      walls: "Bariyere {{n}} kat hasar verir", stealth: "İndikten sonra {{n}} saniye görünmezdir",
-      emp: "Vuruşu yakındaki kuleleri 2 saniye susturur", vortex: "Vuruşu yakındaki kuleleri 3 saniye yavaşlatır",
-      vsLight: "Hafif gemilere karşı güçlü", huntsShips: "Binalardan önce yakındaki gemileri avlar",
-      weakVsBuildings: "Bina ve bariyerlere daha az hasar verir", vsHeavy: "Ağır gemilere karşı güçlü",
-      aura: "Yakındaki gemileri korur",
+      walls: "Bariyere {{n}} kat hasar verir", stealth: "İlk vuruşuna kadar görünmezdir, en fazla {{n}} saniye",
+      emp: "Vuruşu hedefinin çevresindeki kuleleri {{n}} saniye susturur", vortex: "Vuruşu hedefinin çevresindeki kuleleri {{n}} saniye yavaşlatır",
+      huntsShips: "Binalardan önce yakındaki gemileri avlar",
+      armor: "{{n}} zırh: ona gelen her vuruştan {{n}} hasar düşer", shield: "Önden gelen atışları tutan {{n}} puanlık enerji kalkanı açar",
     },
   },
   ramp: {

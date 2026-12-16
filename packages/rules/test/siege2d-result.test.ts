@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BaseBuildingType } from '../src/base2d/grid.js';
-import { createSiege, deployShip, queueDrops, siegeResult, stepSiege, surrender, type PlannedDrop, type SiegeLayoutItem, type SiegeState } from '../src/siege2d/index.js';
+import { FIELD_ROLE, createSiege, deployShip, queueDrops, siegeResult, stepSiege, surrender, type PlannedDrop, type SiegeLayoutItem, type SiegeState } from '../src/siege2d/index.js';
 
 /**
  * v2 STEP 2.8 (plan §4.3). A siege ends at 180 s, at 100 %, when every ship is down with none
@@ -67,8 +67,8 @@ describe('siege2d end and result', () => {
     expect(s.buildings[1]!.maxHp).toBe(128);                                          // CoC's 150 × 0.85
     expect(r.destroyed).toEqual({ cc: 1, st: 3 / 4, c2: 0 });
     expect(r.ships).toEqual([
-      { drop: 0, ship: 'SHIELD', level: 1, alive: true, hpLost: 100 },
-      { drop: 1, ship: 'SWARM', level: 1, alive: true, hpLost: (5 * 45 - 70) / 5 },
+      { drop: 0, ship: 'SHIELD', level: 1, alive: true, hpLost: FIELD_ROLE.SHIELD.hp - 300 },
+      { drop: 1, ship: 'SWARM', level: 1, alive: true, hpLost: (5 * FIELD_ROLE.SWARM.hp - 70) / 5 },
     ]);
   });
 });

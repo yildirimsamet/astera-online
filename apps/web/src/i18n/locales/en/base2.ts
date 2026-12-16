@@ -224,11 +224,10 @@ export const base2 = {
     trait: "Trait",
     traits: {
       bodies: "Splits into {{n}} drones in battle", jumps: "Passes over the barrier", defenses: "Attacks defenses first",
-      walls: "Deals {{n}}× damage to the barrier", stealth: "Invisible for {{n}} seconds after landing",
-      emp: "Its blow silences nearby towers for 2 seconds", vortex: "Its blow slows nearby towers for 3 seconds",
-      vsLight: "Strong against light ships", huntsShips: "Hunts nearby ships before buildings",
-      weakVsBuildings: "Deals less damage to buildings and barriers", vsHeavy: "Strong against heavy ships",
-      aura: "Protects nearby ships",
+      walls: "Deals {{n}}× damage to the barrier", stealth: "Unseen until its first blow, {{n}} seconds at most",
+      emp: "Its blow silences the towers round its target for {{n}} seconds", vortex: "Its blow slows the towers round its target for {{n}} seconds",
+      huntsShips: "Hunts nearby ships before buildings",
+      armor: "Armour {{n}}: every hit on it loses {{n}} damage", shield: "Raises a {{n}}-point energy shield that stops shots from the front",
     },
   },
   ramp: {

@@ -223,11 +223,10 @@ export const base2 = {
     trait: "Particularité",
     traits: {
       bodies: "Se sépare en {{n}} drones au combat", jumps: "Passe par-dessus la barrière", defenses: "Attaque d’abord les défenses",
-      walls: "Inflige {{n}}× dégâts à la barrière", stealth: "Invisible {{n}} secondes après l’atterrissage",
-      emp: "Son coup coupe les tours proches 2 secondes", vortex: "Son coup ralentit les tours proches 3 secondes",
-      vsLight: "Fort contre les vaisseaux légers", huntsShips: "Chasse les vaisseaux proches avant les bâtiments",
-      weakVsBuildings: "Inflige moins de dégâts aux bâtiments et barrières", vsHeavy: "Fort contre les vaisseaux lourds",
-      aura: "Protège les vaisseaux proches",
+      walls: "Inflige {{n}}× dégâts à la barrière", stealth: "Invisible jusqu’à son premier coup, {{n}} secondes au plus",
+      emp: "Son coup coupe les tours autour de sa cible {{n}} secondes", vortex: "Son coup ralentit les tours autour de sa cible {{n}} secondes",
+      huntsShips: "Chasse les vaisseaux proches avant les bâtiments",
+      armor: "Blindage {{n}} : chaque coup reçu perd {{n}} dégâts", shield: "Déploie un bouclier d’énergie de {{n}} points qui arrête les tirs de face",
     },
   },
   ramp: {

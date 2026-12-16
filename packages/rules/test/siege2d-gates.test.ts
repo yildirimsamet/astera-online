@@ -27,6 +27,9 @@ function walledRing(opts?: { gate?: [number, number]; gap?: [number, number]; le
   return out;
 }
 
+/** A bare hull: this test is about the gun, trap or capsule, not the ship's armour or barrier (siege2d-one-ship). */
+const bare = (s: SiegeState): void => { for (const u of s.units) Object.assign(u, { armor: 0, barrier: 0, barrierMax: 0 }); };
+
 describe('siege2d wall gates (G1)', () => {
   it('holds a non-jumper melee defender inside a closed ring without hitting an attacker outside', () => {
     const layout = [...walledRing(), B('south', 'ALLOY_STORAGE', 19, 35, 6)];
@@ -50,6 +53,7 @@ describe('siege2d wall gates (G1)', () => {
     // SNIPER has range 3.5 (+0.5 body = 4.0). At y=24.5 inside, attacker at y=27.5 is 3 tiles away (in range across wall y=25).
     deployShip(s, { ship: 'SNIPER', level: 1, x: 20.5, y: 24.5, team: 'DEFENSE' });
     deployShip(s, { ship: 'SHIELD', level: 1, x: 20.5, y: 27.5, team: 'ATTACK' });
+    bare(s);
     const def = s.units[0]!;
     const atk = s.units[1]!;
     const startHp = atk.hp;
@@ -106,6 +110,7 @@ describe('siege2d wall gates (G1)', () => {
     const s = createSiege({ layout, seed: 3 });
     deployShip(s, { ship: 'ASSASSIN', level: 1, x: 20.5, y: 23.5, team: 'DEFENSE' });
     deployShip(s, { ship: 'SHIELD', level: 1, x: 20.5, y: 32.5, team: 'ATTACK' });
+    bare(s);
     const atk = s.units[1]!;
     const hp0 = atk.hp;
     run(s, 10 * 30);

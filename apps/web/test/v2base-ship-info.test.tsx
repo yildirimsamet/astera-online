@@ -36,7 +36,7 @@ describe('what a card says', () => {
     open('LAB');
     const gain = shipProfile('SWARM', 2).hp - shipProfile('SWARM', 1).hp;
     fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${i18n.t('base2.ships.SWARM')}`) }));
-    expect(document.body.textContent).toContain(`+${String(gain)}`);
+    expect(document.body.textContent).toContain(`+${String(Math.round(gain))}`);
   });
 
   it('its information opens over the list and closes back to it', () => {
@@ -85,19 +85,21 @@ describe('a ship’s traits', () => {
     expect(shipTraits('ASSASSIN', 1).map((x) => x.key)).toContain('stealth');
     expect(shipTraits('EMP', 1).map((x) => x.key)).toContain('emp');
     expect(shipTraits('VORTEX', 1).map((x) => x.key)).toContain('vortex');
-    expect(shipTraits('HUNTER', 1).map((x) => x.key)).toEqual(['vsLight', 'huntsShips', 'weakVsBuildings']);
-    expect(shipTraits('GUARDIAN', 1).map((x) => x.key)).toEqual(['aura']);
-    expect(shipTraits('LANCER', 1).map((x) => x.key)).toEqual(['vsHeavy']);
+    // Faz 5 (G2): no hidden class multiplier or aura; armour and the Shield's barrier are what the card says.
+    expect(shipTraits('HUNTER', 1).map((x) => x.key)).toEqual(['huntsShips']);
+    expect(shipTraits('BULWARK', 1)).toContainEqual({ key: 'armor', n: 9 });
+    expect(shipTraits('GUARDIAN', 1)).toContainEqual({ key: 'armor', n: 7 });
+    expect(shipTraits('SHIELD', 1)).toContainEqual({ key: 'shield', n: 430 });
+    expect(shipTraits('EMP', 1)).toContainEqual({ key: 'emp', n: 3 });
   });
 
-  it('shows exact Turkish names and counter lines for HUNTER, GUARDIAN and LANCER', () => {
+  it('shows exact Turkish names and the armour and shield lines', () => {
     const tr = i18n.getFixedT('tr');
     expect(tr('base2.ships.HUNTER')).toBe('Avcı');
     expect(tr('base2.ships.GUARDIAN')).toBe('Muhafız');
     expect(tr('base2.ships.LANCER')).toBe('Mızrakçı');
-    expect(tr('base2.shipInfo.traits.vsLight')).toBe('Hafif gemilere karşı güçlü');
-    expect(tr('base2.shipInfo.traits.vsHeavy')).toBe('Ağır gemilere karşı güçlü');
-    expect(tr('base2.shipInfo.traits.aura')).toBe('Yakındaki gemileri korur');
+    expect(tr('base2.shipInfo.traits.armor', { n: 9 })).toBe('9 zırh: ona gelen her vuruştan 9 hasar düşer');
+    expect(tr('base2.shipInfo.traits.shield', { n: 430 })).toBe('Önden gelen atışları tutan 430 puanlık enerji kalkanı açar');
   });
 
   it('every ship has a name and role line in every language', () => {

@@ -11,6 +11,7 @@
 2. "1 ve 4 yapalım bence, çünkü yedek dalga'yı kimsenin kullanacagını düşünmüyorum. muhtemelen şöyle olacak: oyuncular bütün varını savaşın ilk aşamasında sahaya dökecekler çünkü yenmek isteyecekler. Yani yedek dalga ile nöbet filosunu şuanlık boşverim diye düşünüyorum. Sen ne düşünüyorsun? Kapsüller için: filo ile farklı taktiksel uyum sağlayabilecek yeni kapsüller ekleyebiliriz, gerekli ise var olan kapsüllerin özelliklerinde değişikligede gidebiliriz. Dedigin gibi default hep olan ve paralı kapsüllere göre biraz daha zayıf ücretsiz bir kapsül ekleyebiliriz. || Kapsül buff'ına ek olarak: üs binalarının canlarını, sur'ların canlarını düşürebiliriz diye düşünüyorum. Hatta yer toplarının saldırı gücünüde düşürebiliriz. Böylece herkes için adil olur. Mantık şuna döner -> meydan savaş'ını kazandıktan sonra -> üs savaşı biraz daha kolay geçer. (aşırı basit olsun demiyorum ama belki yarı yarıya kolaylaştırabiliriz diye düşünüyorum) Sen bu konuda ne düşünüyorsun?"
 3. "Okey, notlarını al başla"
 4. Answers to §7: "1. Gemilerin farklı davranması olayını iptal etsek olmaz mı? Yani bir gemi neyse o olsun. Meydan'da farklı, üs savaşında farklı davranmasın istiyorum. Böyle yapamaz mıyız? Böyle yapsak zor mu olur sıkıntı mı olur? 2. Kaplama dedigin ne anlayamadım. 3. Duman olabilir. Tarayıcı gereksiz -> gemiler cogunlukla otomatik hareket ediyor, gizli tuzaklar vs kimsenin umrunda değil. Saha onarımı olabilir. Diger var olan kapsüllerinde özelliklerine biraz buff verebiliriz. 4. Hedefler doğru gibi"
+5. "Kapsül lab km3'te açılsın, fiyatlar yarıya insin okey. Ayrıca kapsül effectleride baştan doğru düzgün kaliteli seçilmeli. Şuanda basit kalmışlar. Oyuncuya geçen his sıfır."
 
 Agreed in chat on 2026-12-16:
 - (1) Capsules are the raider's edge.
@@ -170,6 +171,16 @@ Players then plan a raid with the same knowledge they use on the field. Cost: on
 - Slots 2/3/4/4/5.
 - Paid capsule price about half of today's; build time 3 min.
 - Numbers to tune with the economy notes (`astera-v2-economy-1209`).
+- Owner 2026-12-16 (§0 item 5): lab at KM3 and half prices approved.
+
+**Capsule effects, redone from the start (owner: "Şuanda basit kalmışlar. Oyuncuya geçen his sıfır").** Every capsule, old and new, gets:
+- a 3-line VFX brief: what physically happens in the world at that moment, which library asset (path), and why it tells this event;
+- a search of the asset library (`game-assets/find.py`), comparing 2–3 candidates per effect before picking;
+- three beats: the throw (the capsule flies from the fleet and lands), the zone (what lives inside it for its whole duration), and the bite (the frame where it hits something);
+- one sound of 1.5 s or less;
+- a check on the phone (S22) and at 350 px.
+
+No soft round glow and no growing halo. This is step 5.8b.
 
 ### 3.5 Fair defence (G8)
 
@@ -227,6 +238,7 @@ No rule change. If the playtest shows defenders still feel robbed, the next leve
 | 5.6 | Capsules: free capsule, the owner's picks, PLASMA rescale, lab and slot changes. | G7 tests; server `brought` test. |
 | 5.7 | Server: engine v4.1, replays, neutral garrison, free capsule; defence report payload. | Server v2 suite on its own `_test` DB; G8 payload test. |
 | 5.8 | Web: profile cards, siege barrier and plating visuals, capsule tray, defence report block; VFX briefs; i18n. | Web suites; 350 px screenshots. |
+| 5.8b | Capsule effects redone, all seven: brief, library pick from 2–3 candidates, throw, zone and bite beats, sound. | Briefs in the delivery note; S22 and 350 px look. |
 | 5.9 | Full gate: rules, web and server suites, typecheck, lint; review doc and parent plan updated. | `pnpm verify` result reported honestly. |
 
 ## 6. Risks
@@ -238,7 +250,7 @@ No rule change. If the playtest shows defenders still feel robbed, the next leve
 
 ## 7. Questions for the owner
 
-Answers 2026-12-16 (§0 item 4): Q1 yes, the owner asks for exactly this ("bir gemi neyse o olsun"); Q2 explained again, waiting; Q3 SMOKE + FIELD MEND, no SCANNER, buff the five, lab move and price still open; Q4 yes.
+Answers 2026-12-16 (§0 item 4): Q1 yes, the owner asks for exactly this ("bir gemi neyse o olsun"); Q2 explained again, waiting; Q3 SMOKE + FIELD MEND, no SCANNER, buff the five, lab at KM3 and half price (item 5); Q4 yes. Capsule effects redone (item 5, step 5.8b).
 
 1. **The 2026-12-02 decision "CoC numbers verbatim" changes.** Steps 5.1 and 5.4 replace the CoC battle values (ship hp and dps, defence dps, building and wall hp) with one Astera scale. Costs, times, counts and KM gates stay CoC. Benefits:
    - a ship is the same ship in both battles;
@@ -256,3 +268,8 @@ Answers 2026-12-16 (§0 item 4): Q1 yes, the owner asks for exactly this ("bir g
 - 2026-12-16: the siege runs on a 42-tile grid at 30 ticks/s with a 180 s limit; the field is 48 × 64.
 - 2026-12-16: the Capsule Lab opens at KM4 today (`CAPSULE_LAB_LEVELS` km = level + 3); slots 2/3/3/4/5; capsules work on the field (`throwCapsule`) and in the siege.
 - 2026-12-16: defender protection already exists in `protectionAfterDefence` (trophies.ts); only the report lacks it.
+- 2026-12-16 (after 5.1–5.2, engine v4.1): tournament probe `zz-tour` (scratchpad `probes/`; template base per KM, 6 seeds, the KM's lab levels, attack mix Shield 18 / Bulwark 12 / Sniper 30 / Swarm 10 / Repair 10 / Bomber 10 / Shredder 5 / Hunter 5 % of room, home mix without Bomber).
+  - Home fleet of equal room: the field is a near mirror; the winner enters the siege with 7–35 % of its hull, and the siege gives 0★ from KM5 to KM8 (KM3 1.67★). At KM4 the attack mix loses every field.
+  - Home fleet of half the room (a raider who picks a target it beats clearly): the winner enters with 70–80 %. Stars by KM 2–8: 3.00, 3.00, 3.00, 3.00, 2.67, 1.83, 0.50.
+  - So the defences are too weak for the target at KM2–5 and too strong at KM8: the curve, not the level, is wrong (§1.2). G5 is measured on the half-room winner; the equal-room winner is reported apart as the pyrrhic line.
+  - `siege2d-fleet-duel` (G9 open-space counter thresholds) is removed: it measured `DAMAGE_VS`, which G2 removes. The open-space and garrison code it ran stays until the owner decides (dead in production since 2026-12-13).

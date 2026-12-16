@@ -6,7 +6,7 @@ import {
 } from '../src/base2d/index.js';
 import {
   SIEGE, capsulesAfter, createSiege, deployShip, hashSiege, queueCapsuleDrops, queueDrops, siegeResult,
-  stepSiege, validateCapsuleDrops, validateDrops, wallAt, type CapsuleDrop, type SiegeLayoutItem,
+  stepSiege, validateCapsuleDrops, validateDrops, wallAt, type CapsuleDrop, type SiegeLayoutItem, type SiegeState,
 } from '../src/siege2d/index.js';
 
 const T0 = 1_000_000;
@@ -27,6 +27,9 @@ function baseWithLab(labLevel: number, resources = { ALLOY: 1_000_000, CRYSTAL: 
     },
   };
 }
+
+/** A bare hull: this test is about the gun, trap or capsule, not the ship's armour or barrier (siege2d-one-ship). */
+const bare = (s: SiegeState): void => { for (const u of s.units) Object.assign(u, { armor: 0, barrier: 0, barrierMax: 0 }); };
 
 describe('Capsule Lab and capsule production rules', () => {
   it('defines CAPSULE_LAB as a 3x3 Astera building with 5 levels (KM 4..8), slots 2/3/3/4/5, placed in templates', () => {
@@ -327,6 +330,7 @@ describe('siege2d capsules validation and effects', () => {
     // Freeze attacker HP high so it doesn't die and doesn't kill sniper
     stepSiege(firePlain);
     stepSiege(fireBlight);
+    bare(firePlain); bare(fireBlight);
     const atkP = firePlain.units.find((u) => u.team === 'ATTACK')!;
     const atkB = fireBlight.units.find((u) => u.team === 'ATTACK')!;
     const snpP = firePlain.units.find((u) => u.team === 'DEFENSE')!;
@@ -337,6 +341,8 @@ describe('siege2d capsules validation and effects', () => {
     snpB.hp = 100_000; snpB.maxHp = 100_000;
     snpP.cooldown = 0; snpB.cooldown = 0;
     snpP.aim = 0; snpB.aim = 0;
+    // One blow a second, so 5 s show the 20 % slower fire (a Sniper reloads in 3 s).
+    snpP.attackTicks = 30; snpB.attackTicks = 30;
 
     for (let i = 0; i < 150; i++) stepSiege(firePlain);
     for (let i = 0; i < 150; i++) stepSiege(fireBlight);

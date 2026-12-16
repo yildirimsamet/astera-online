@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  SHIPS, SHIP_TYPES, armyCapacity, clanHangarCapacity, housingOf, researchStep, shipStatMultipliers,
+  SHIPS, SHIP_TYPES, armyCapacity, clanHangarCapacity, housingOf, researchStep, shipLevelStats,
 } from '../src/base2d/ships.js';
 import type { BaseBuilding } from '../src/base2d/settle.js';
 
@@ -58,12 +58,11 @@ describe('base2d ships and hangars', () => {
     for (const t of SHIP_TYPES) for (let l = 1; l < SHIPS[t].maxLevel; l++) expect(researchStep(t, l)!.lab, `${t} ${String(l)}`).toBeLessThanOrEqual(8);
   });
 
-  it('a level multiplies hit points and damage as the archetype grows; level 1 is ×1', () => {
-    expect(shipStatMultipliers('SHIELD', 1)).toEqual({ hp: 1, damage: 1 });
-    expect(shipStatMultipliers('SHIELD', 2)).toEqual({ hp: 500 / 400, damage: 15 / 12 });
-    expect(shipStatMultipliers('REPAIR', 1)).toEqual({ hp: 1, damage: 1 });
-    expect(shipStatMultipliers('REPAIR', 3).hp).toBeGreaterThan(1);
-    expect(shipStatMultipliers('REPAIR', 3).damage).toBeGreaterThan(1);
+  it('a level adds the one step to hit points and damage (Faz 5: the field growth, not the archetype)', () => {
+    expect(shipLevelStats('SHIELD', 2).hp / shipLevelStats('SHIELD', 1).hp).toBeCloseTo(1.08, 9);
+    expect(shipLevelStats('SHIELD', 2).dps / shipLevelStats('SHIELD', 1).dps).toBeCloseTo(1.08, 9);
+    expect(shipLevelStats('REPAIR', 3).hp / shipLevelStats('REPAIR', 1).hp).toBeCloseTo(1.16, 9);
+    expect(shipLevelStats('REPAIR', 3).dps).toBeLessThan(0);
   });
 
   it('adds up housing, and what the hangars hold', () => {

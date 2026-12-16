@@ -52,7 +52,7 @@ describe('a ship as bars and facts', () => {
     const view = shipView('BOMBER', 2, t, { ahead: true });
     expect(view.bars.map((b) => b.id)).toEqual(['dps', 'hp']);
     const hp = shipStats('BOMBER', 2).find((s) => s.id === 'hp')!;
-    expect(view.bars.find((b) => b.id === 'hp')).toMatchObject({ now: hp.now, next: hp.next, max: hp.max, gain: `+${String((hp.next ?? 0) - hp.now)}` });
+    expect(view.bars.find((b) => b.id === 'hp')).toMatchObject({ now: hp.now, next: hp.next, max: hp.max, gain: `+${String(Math.round((hp.next ?? 0) - hp.now))}` });
     expect(view.facts.filter((f) => f.wide !== true).map((f) => f.id)).toEqual(['range', 'splash', 'speed', 'housing']);
     expect(view.facts.find((f) => f.id === 'speed')?.art).toBe(STAT_ART.speed);
     expect(view.facts.filter((f) => f.wide === true).length).toBeGreaterThan(0);

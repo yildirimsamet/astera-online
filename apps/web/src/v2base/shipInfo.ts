@@ -1,13 +1,13 @@
 import type { TFunction } from 'i18next';
 import { SHIPS, type ShipType } from '@astera/rules/base2d';
-import { damageVs, shipProfile } from '@astera/rules/siege2d';
+import { PULSE, WELL, shipProfile } from '@astera/rules/siege2d';
 import type { GlyphId, TileFact } from '../game-ui/index.js';
 import { full } from '../lib/format.js';
 
 /** WHAT A SHIP'S CARD SAYS (owner 2026-12-04, K4): the figures the battle fights with and what the next level adds. */
 /** `max`: the figure at the ship's last level, the full length of its bar (D1). */
 export interface ShipStat { id: 'hp' | 'dps' | 'heal' | 'range' | 'splash' | 'speed' | 'housing'; glyph: GlyphId; now: number; next: number | null; max: number }
-export interface ShipTrait { key: 'bodies' | 'jumps' | 'defenses' | 'walls' | 'stealth' | 'emp' | 'vortex' | 'vsLight' | 'huntsShips' | 'weakVsBuildings' | 'vsHeavy' | 'aura'; n?: number }
+export interface ShipTrait { key: 'bodies' | 'jumps' | 'defenses' | 'walls' | 'stealth' | 'emp' | 'vortex' | 'huntsShips' | 'armor' | 'shield'; n?: number }
 
 const tenth = (n: number): number => Math.round(n * 10) / 10;
 
@@ -34,12 +34,10 @@ export function shipTraits(ship: ShipType, level: number): ShipTrait[] {
     ...(p.prefersDefense ? [{ key: 'defenses' as const }] : []),
     ...(p.wallMult > 1 ? [{ key: 'walls' as const, n: p.wallMult }] : []),
     ...(p.stealthSeconds > 0 ? [{ key: 'stealth' as const, n: p.stealthSeconds }] : []),
-    ...(p.effect === 'EMP' ? [{ key: 'emp' as const }] : p.effect === 'VORTEX' ? [{ key: 'vortex' as const }] : []),
-    ...(damageVs(ship, 'LIGHT') > 1 ? [{ key: 'vsLight' as const }] : []),
+    ...(p.effect === 'EMP' ? [{ key: 'emp' as const, n: PULSE.ticks / 30 }] : p.effect === 'VORTEX' ? [{ key: 'vortex' as const, n: WELL.ticks / 30 }] : []),
     ...(p.prefersShips ? [{ key: 'huntsShips' as const }] : []),
-    ...(damageVs(ship, 'BUILDING') < 1 ? [{ key: 'weakVsBuildings' as const }] : []),
-    ...(damageVs(ship, 'HEAVY') > 1 ? [{ key: 'vsHeavy' as const }] : []),
-    ...(p.auraReduction > 0 ? [{ key: 'aura' as const, n: Math.round(p.auraReduction * 100) }] : []),
+    ...(p.armor > 1 ? [{ key: 'armor' as const, n: p.armor }] : []),
+    ...(p.barrier > 0 ? [{ key: 'shield' as const, n: Math.round(p.barrier) }] : []),
   ];
 }
 

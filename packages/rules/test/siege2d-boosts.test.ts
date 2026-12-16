@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FORTRESS_SHIELD_TICKS, type SiegeBoosts } from '../src/base2d/tech.js';
-import { createField, createSiege, deployShip, hashSiege, stepSiege, TAKEOFF_TICKS, type SiegeLayoutItem } from '../src/siege2d/index.js';
+import { createField, createSiege, deployShip, hashSiege, stepSiege, TAKEOFF_TICKS, type SiegeLayoutItem, type SiegeState } from '../src/siege2d/index.js';
 
 const LAYOUT: SiegeLayoutItem[] = [
   { id: 'cc', kind: 'BUILDING', type: 'COMMAND_CENTER', x: 18, y: 18, level: 3 },
@@ -9,6 +9,9 @@ const LAYOUT: SiegeLayoutItem[] = [
   { id: 'w1', kind: 'WALL', type: 'ENERGY_WALL', x: 13, y: 18, level: 3 },
   { id: 'g1', kind: 'WALL', type: 'ENERGY_WALL', x: 13, y: 19, level: 3, gate: true },
 ];
+
+/** A bare hull: this test is about the gun, trap or capsule, not the ship's armour or barrier (siege2d-one-ship). */
+const bare = (s: SiegeState): void => { for (const u of s.units) Object.assign(u, { armor: 0, barrier: 0, barrierMax: 0 }); };
 
 describe('siege2d research tree boosts', () => {
   it('boosts every building hp (buildingHp), wall & gate hp (wallHp), and hangar takeoff cadence (takeoffTicks)', () => {
@@ -89,6 +92,7 @@ describe('siege2d research tree boosts', () => {
     const run = (boosts: SiegeBoosts | undefined) => {
       const s = createSiege({ layout: LAYOUT, seed: 3, ...(boosts ? { boosts } : {}) });
       deployShip(s, { ship: 'SHIELD', level: 1, x: 15, y: 20 });
+      bare(s);
       const shield = s.units[0]!;
       for (let i = 0; i < 90; i++) stepSiege(s);
       return shield.maxHp - shield.hp;
@@ -104,6 +108,7 @@ describe('siege2d research tree boosts', () => {
     const hit = (boosts: SiegeBoosts | undefined) => {
       const s = createSiege({ layout, seed: 3, ...(boosts ? { boosts } : {}) });
       deployShip(s, { ship: 'SHIELD', level: 1, x: 15, y: 21 });
+      bare(s);
       for (let i = 0; i < 20; i++) stepSiege(s);
       return s.units[0]!.maxHp - s.units[0]!.hp;
     };

@@ -223,11 +223,10 @@ export const base2 = {
     trait: "Rasgo",
     traits: {
       bodies: "Se divide en {{n}} drones en la batalla", jumps: "Pasa por encima de la barrera", defenses: "Ataca primero las defensas",
-      walls: "Hace {{n}}× daño a la barrera", stealth: "Invisible {{n}} segundos tras aterrizar",
-      emp: "Su golpe silencia las torres cercanas 2 segundos", vortex: "Su golpe ralentiza las torres cercanas 3 segundos",
-      vsLight: "Fuerte contra naves ligeras", huntsShips: "Caza naves cercanas antes que edificios",
-      weakVsBuildings: "Hace menos daño a edificios y barreras", vsHeavy: "Fuerte contra naves pesadas",
-      aura: "Protege a las naves cercanas",
+      walls: "Hace {{n}}× daño a la barrera", stealth: "Invisible hasta su primer golpe, {{n}} segundos como máximo",
+      emp: "Su golpe silencia las torres alrededor de su objetivo {{n}} segundos", vortex: "Su golpe ralentiza las torres alrededor de su objetivo {{n}} segundos",
+      huntsShips: "Caza naves cercanas antes que edificios",
+      armor: "Blindaje {{n}}: cada golpe que recibe pierde {{n}} de daño", shield: "Despliega un escudo de energía de {{n}} puntos que detiene los disparos frontales",
     },
   },
   ramp: {

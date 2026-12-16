@@ -15,7 +15,7 @@ import { ROLES, familyOf, roleOf } from '../src/v2base/shipRole.js';
 const plain: ShipProfile = {
   bodies: 1, hp: 100, dps: 10, heal: 0, range: 1, splash: 0, speed: 2, armourClass: 'LIGHT',
   prefersDefense: false, prefersShips: false, escort: false, jumper: false, wallMult: 1,
-  stealthSeconds: 0, effect: null, auraRadius: 0, auraReduction: 0,
+  stealthSeconds: 0, effect: null, armor: 0, barrier: 0,
 };
 const with_ = (over: Partial<ShipProfile>): ShipProfile => ({ ...plain, ...over });
 

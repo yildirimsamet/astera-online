@@ -223,11 +223,10 @@ export const base2 = {
     trait: "Merkmal",
     traits: {
       bodies: "Teilt sich im Kampf in {{n}} Drohnen", jumps: "Fliegt über die Barriere", defenses: "Greift zuerst Verteidigungen an",
-      walls: "Fügt der Barriere {{n}}-fachen Schaden zu", stealth: "Nach der Landung {{n}} Sekunden unsichtbar",
-      emp: "Der Treffer legt nahe Türme 2 Sekunden lahm", vortex: "Der Treffer bremst nahe Türme 3 Sekunden",
-      vsLight: "Stark gegen leichte Schiffe", huntsShips: "Jagt nahe Schiffe vor Gebäuden",
-      weakVsBuildings: "Macht weniger Schaden an Gebäuden und Barrieren", vsHeavy: "Stark gegen schwere Schiffe",
-      aura: "Schützt nahe Schiffe",
+      walls: "Fügt der Barriere {{n}}-fachen Schaden zu", stealth: "Bis zum ersten Treffer unsichtbar, höchstens {{n}} Sekunden",
+      emp: "Der Treffer legt die Türme um sein Ziel {{n}} Sekunden lahm", vortex: "Der Treffer bremst die Türme um sein Ziel {{n}} Sekunden",
+      huntsShips: "Jagt nahe Schiffe vor Gebäuden",
+      armor: "Panzerung {{n}}: jeder Treffer verliert {{n}} Schaden", shield: "Baut einen Energieschild mit {{n}} Punkten auf, der Schüsse von vorn abfängt",
     },
   },
   ramp: {

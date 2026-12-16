@@ -9,13 +9,12 @@ import { SIEGE_SCENARIOS } from './fixtures/siegeScenarios.js';
  * (`node tools/combat2d-cross-engine.mjs`). Re-pin only for an intended rule change.
  */
 const GOLDEN: Record<string, string> = {
-  // 2026-12-16 (v4.0.4): softer walls (WALL_HP) and buildings (×0.85); ships keep their aim at corners, strike a wall
-  // in their way to an ordered building, stand off breaches (owner 2026-12-16). Over 16 seeds: 100 %, 100 %, 47.6 %
-  // (47.1 % before), 100 %; the raids end sooner (km5Mixed 70 s from 93 s).
-  km5Mixed: '22322743@2071 100% 3★',
-  specialsRaid: '0689442a@1696 100% 3★',
-  capsulesRaid: 'a08b1feb@4374 48% 0★',
-  g9SynergyRaid: 'abfd55fd@2052 100% 3★',
+  // 2026-12-16 (v4.1, Faz 5 step 5.2): a ship is its field ship in the siege (hp, blow, reload, armour, barrier, reach
+  // × 0.25, pace × 0.75); no class multipliers, no Guardian aura. Defences and buildings are retuned in step 5.4.
+  km5Mixed: '12755c6a@2269 100% 3★',
+  specialsRaid: '00eab5b2@1302 32% 0★',
+  capsulesRaid: '5acbcbed@3527 100% 3★',
+  g9SynergyRaid: '4f6ec978@4027 100% 3★',
 };
 
 describe('siege2d golden sieges', () => {

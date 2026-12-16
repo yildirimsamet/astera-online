@@ -127,9 +127,10 @@ describe('siege2d home fleet and clan hangar', () => {
     deployShip(s, { ship: 'SHIELD', level: 1, x: 21.5, y: 29.5 });
     run(s, 10 * 30);
     const attacker = s.units[0]!;
-    expect(attacker.hp).toBeLessThan(400);
+    expect(attacker.hp).toBeLessThan(attacker.maxHp);
     expect(attacker.target?.kind === 'UNIT' || !attacker.alive || s.units.filter((u) => u.team === 'DEFENSE').every((u) => !u.alive)).toBe(true);
-    expect(s.units.filter((u) => u.team === 'DEFENSE').some((u) => u.hp < u.maxHp)).toBe(true);
+    // Its blows land on a hull or on a defending Shield's barrier.
+    expect(s.units.filter((u) => u.team === 'DEFENSE').some((u) => u.hp < u.maxHp || u.barrier < u.barrierMax)).toBe(true);
   });
 
   it('reports the defenders apart and leaves the attacker’s drop numbers alone', () => {

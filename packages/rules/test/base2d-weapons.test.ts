@@ -45,7 +45,10 @@ describe('the Weapons Workshop', () => {
     expect(hit.doc.army[0]!.hpLost).toBe(Math.round(max * 0.35));
     expect(hit.doc.army[1]!.hpLost).toBe(max - 1);
     expect(hit.doc.away).toEqual({ SHIELD: 2 });
-    expect([1, 2, 3].map((l) => woundFleet(doc, l as 1 | 2 | 3).doc.army[0]!.hpLost / max)).toEqual([0.2, 0.35, 0.5]);
+    // Whole hit points: a share lands within one point of 20 / 35 / 50 %.
+    for (const [i, share] of [0.2, 0.35, 0.5].entries()) {
+      expect(Math.abs(woundFleet(doc, (i + 1) as 1 | 2 | 3).doc.army[0]!.hpLost - share * max)).toBeLessThanOrEqual(1);
+    }
   });
 });
 

@@ -1,0 +1,118 @@
+import type { ShipType } from '../base2d/ships.js';
+import { detCos, detSin } from '../combat2d/detMath.js';
+
+/**
+ * ONE SHIP, ONE STAT LINE (Faz 5, docs/kusatma-tek-olcek-faz5-plani-2026-12-16.md G1; owner 2026-12-16: "bir gemi neyse
+ * o olsun"). The field and the siege both read a ship from here: hit points, blow, reload, armour, barrier and level
+ * growth are the same in both battles. The siege only shrinks reach and pace, each by one stated factor.
+ */
+export type Move = 'CHARGE' | 'KITE' | 'FLANK' | 'SUPPORT' | 'ESCORT';
+export type Pick = 'NEAREST' | 'HEAVIEST' | 'ARMORED' | 'DENSEST' | 'LIGHT' | 'BACKLINE';
+
+export interface FieldRoleSpec {
+  readonly range: number;
+  readonly near: number;
+  readonly speed: number;
+  readonly move: Move;
+  readonly pick: Pick;
+  readonly hp: number;
+  readonly blow: number;
+  readonly every: number;
+  readonly aim: number;
+  readonly fly: number;
+  readonly armor: number;
+  readonly turnRate: number;
+  readonly taunts: boolean;
+  readonly barrier?: number;
+  readonly cleaveTargets?: number;
+  readonly cleaveRadius?: number;
+  readonly shredAmount?: number;
+  readonly shredSecs?: number;
+}
+
+/**
+ * THE FIELD'S PHYSICAL SPECS (v4.0 + K9 3-Band Range Contract).
+ * - Close (Melee / Tanks & Brawlers): 5.0–6.0 tiles
+ * - Mid (Support & Control):          12.0–18.0 tiles
+ * - Long (Fragile High-DPS Artillery): 24.0–28.0 tiles
+ */
+export const FIELD_ROLE: Readonly<Record<ShipType, FieldRoleSpec>> = {
+  SWARM:    { range: 5.0,  near: 0,    speed: 4.4,  move: 'CHARGE',  pick: 'NEAREST',  hp: 62,  blow: 11,  every: 0.85, aim: 0.05, fly: 26, armor: 0, turnRate: 6.5, taunts: false },
+  BULWARK:  { range: 5.5,  near: 0,    speed: 1.95, move: 'CHARGE',  pick: 'NEAREST',  hp: 475, blow: 17,  every: 1.75, aim: 0.20, fly: 22, armor: 9, turnRate: 2.5, taunts: true, cleaveTargets: 3, cleaveRadius: 3.2 },
+  SHIELD:   { range: 5.5,  near: 0,    speed: 2.1,  move: 'CHARGE',  pick: 'NEAREST',  hp: 330, blow: 17,  every: 1.85, aim: 0.20, fly: 24, armor: 1, turnRate: 1.3, taunts: true, barrier: 430 },
+  GUARDIAN: { range: 5.5,  near: 0,    speed: 2.5,  move: 'ESCORT',  pick: 'NEAREST',  hp: 520, blow: 18,  every: 1.75, aim: 0.20, fly: 24, armor: 7, turnRate: 2.6, taunts: true },
+  HUNTER:   { range: 6.0,  near: 0,    speed: 3.8,  move: 'CHARGE',  pick: 'LIGHT',    hp: 210, blow: 22,  every: 0.90, aim: 0.10, fly: 28, armor: 1, turnRate: 5.5, taunts: false },
+  ASSASSIN: { range: 5.0,  near: 0,    speed: 4.5,  move: 'FLANK',   pick: 'BACKLINE', hp: 220, blow: 42,  every: 1.48, aim: 0.18, fly: 28, armor: 0, turnRate: 5.5, taunts: false },
+  REPAIR:   { range: 13.5, near: 7.0,  speed: 2.3,  move: 'SUPPORT', pick: 'NEAREST',  hp: 165, blow: -19.5, every: 0.90, aim: 0,    fly: 0,  armor: 1, turnRate: 4.0, taunts: false },
+  VORTEX:   { range: 15.0, near: 8.0,  speed: 2.1,  move: 'KITE',    pick: 'DENSEST',  hp: 300, blow: 24,  every: 4.05, aim: 0.45, fly: 22, armor: 2, turnRate: 3.5, taunts: false },
+  SHREDDER: { range: 16.0, near: 8.5,  speed: 2.3,  move: 'KITE',    pick: 'ARMORED',  hp: 165, blow: 13,  every: 1.55, aim: 0.22, fly: 32, armor: 1, turnRate: 4.0, taunts: false, shredAmount: 9, shredSecs: 5.5 },
+  EMP:      { range: 16.5, near: 8.5,  speed: 2.1,  move: 'KITE',    pick: 'DENSEST',  hp: 290, blow: 22,  every: 3.65, aim: 0.45, fly: 26, armor: 2, turnRate: 3.5, taunts: false },
+  // Mid band (owner 2026-12-15: "orta mesafeye çek"): it lobs from behind the line, not from across the field.
+  BOMBER:   { range: 16.0, near: 8.5,  speed: 1.8,  move: 'KITE',    pick: 'DENSEST',  hp: 155, blow: 44,  every: 3.25, aim: 0.45, fly: 12.5, armor: 0, turnRate: 3.0, taunts: false },
+  LANCER:   { range: 26.0, near: 13.0, speed: 1.85, move: 'KITE',    pick: 'ARMORED',  hp: 200, blow: 95,  every: 3.40, aim: 0.55, fly: 40, armor: 1, turnRate: 3.5, taunts: false },
+  SNIPER:   { range: 27.0, near: 13.5, speed: 2.0,  move: 'KITE',    pick: 'ARMORED',  hp: 112, blow: 52,  every: 3.00, aim: 0.40, fly: 44, armor: 0, turnRate: 4.0, taunts: false },
+};
+
+/** Ticks between a ship's blows (both battles run at 30 ticks a second). */
+export const attackTicksOf = (ship: ShipType): number => Math.max(1, Math.round(FIELD_ROLE[ship].every * 30));
+
+/** What a level adds to a ship's hit points and blow, in both battles (PE-01: every level the same step). */
+export const LEVEL_STEP = 0.08;
+export const levelMult = (level: number): number => 1 + LEVEL_STEP * (Math.max(1, level) - 1);
+
+/**
+ * The base is 42 tiles with guns reaching 7–11 tiles; the field is 48 × 64 with reaches to 28. In the siege every
+ * ship's reach is its field reach times SIEGE_REACH, so the three bands keep their order and the long band stays
+ * inside the guns' reach; its pace is its field pace times SIEGE_PACE. Bodies and areas keep their size.
+ */
+export const SIEGE_REACH = 0.25;
+export const SIEGE_PACE = 0.75;
+
+/** An Assassin stays unseen until it strikes or this long, in both battles; its first blow lands FIRST_STRIKE times. */
+export const STEALTH_SECONDS = 10;
+export const FIRST_STRIKE = 1.75;
+/**
+ * A Vortex well and an EMP pulse, round the mark of the blow, in both battles. On the field the well slows and pulls
+ * ships and the pulse jams them; at a base the well slows the guns' reload and the pulse locks them.
+ */
+export const WELL = { radius: 3, ticks: 75, slow: 0.45, pull: 1.1 } as const;
+export const PULSE = { radius: 2.8, ticks: 90, damage: 0.6 } as const;
+/** A Bomber's shell bursts over this radius. */
+export const SHELL_RADIUS = 1.8;
+/** A Repair ship's mend reaches allies within this radius of its ward. */
+export const MEND_SPLASH = 1.8;
+
+/** The area a ship's blow covers: a Repair ship's mend, a Bomber's shell, a Bulwark's cleave; 0 for a single mark. */
+export function splashOf(ship: ShipType): number {
+  if (ship === 'REPAIR') return MEND_SPLASH;
+  if (ship === 'BOMBER') return SHELL_RADIUS;
+  return FIELD_ROLE[ship].cleaveRadius ?? 0;
+}
+
+/** Minimum share of raw damage that always penetrates flat armour (observable deflect floor). */
+export const ARMOR_FLOOR = 0.20;
+/** What a blow of `raw` leaves after flat `armour` (both battles; the floor always gets through). */
+export const armourDealt = (raw: number, armour: number): number => (armour <= 0 ? raw : Math.max(raw * ARMOR_FLOOR, raw - armour));
+
+/** K1b directional barrier (Starsector-style overload and calm regeneration), both battles. */
+export const BARRIER = { max: 430, downSeconds: 3.8, raised: 0.5, calmSeconds: 2.2, mendPerSecond: 38 } as const;
+/** A barrier's front cone: cos(95°) ≈ -0.0872, a 190° arc round the ship's true nose. */
+export const FRONT_COS = -0.0872;
+/** A barrier covers a shot passing this far outside its ship's hull. */
+export const BARRIER_REACH = 0.65;
+/** Whether a ship whose nose points at `face` has (dx, dy), the way to the shooter, inside its barrier's arc. */
+export function facesFrom(face: number, dx: number, dy: number): boolean {
+  const l = Math.sqrt(dx * dx + dy * dy);
+  return l < 1e-6 || (detCos(face) * dx + detSin(face) * dy) / l >= FRONT_COS;
+}
+
+/** The charge: the first seconds of a battle; after it a mender tires (SB-03). */
+export const CHARGE_SECONDS = 40;
+const MEND_FATIGUE_END_S = 100;
+const MEND_FATIGUE_FLOOR = 0.35;
+/** A mend's strength `seconds` into a battle (or a siege): whole through the charge, down to 35 % by 100 s. */
+export function mendFatigue(seconds: number): number {
+  if (seconds <= CHARGE_SECONDS) return 1;
+  const t = Math.min(1, (seconds - CHARGE_SECONDS) / (MEND_FATIGUE_END_S - CHARGE_SECONDS));
+  return 1 - t * (1 - MEND_FATIGUE_FLOOR);
+}

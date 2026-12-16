@@ -79,7 +79,20 @@ export interface SiegeUnit {
    *  what its blows do to defenses nearby. */
   wallMult: number;
   healer: boolean;
+  /** Ticks it stays unseen: till its first blow at most (roles.ts STEALTH_SECONDS). */
   stealth: number;
+  /** It has landed a blow: an Assassin's first one lands FIRST_STRIKE times, as on the field. */
+  struck: boolean;
+  /** The field's flat armour (roles.ts): every gun, trap and ship blow loses this much, the floor always gets through. */
+  armor: number;
+  /** Where its nose points (radians, x right, y down) and how fast it turns: a barrier covers the arc round the nose. */
+  face: number;
+  turnRate: number;
+  /** A Shield's barrier, as on the field: soaks shots from its front arc; broken, it is down for the overload. */
+  barrier: number;
+  barrierMax: number;
+  down: number;
+  calm: number;
   blowEffect: 'EMP' | 'VORTEX' | null;
   cooldown: number;
   /** Its own way (ways.ts): where in a tile it flies, its pace against its speed, how far into its reach it stops;

@@ -36,7 +36,7 @@ describe('the Lab as a wall of pictures', () => {
     fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${i18n.t('base2.ships.SWARM')}`) }));
     const gain = shipProfile('SWARM', 2).hp - shipProfile('SWARM', 1).hp;
     expect(document.querySelector('.gk-unitstage')).not.toBeNull();
-    expect(screen.getByText(`+${String(gain)}`)).toBeInTheDocument();
+    expect(screen.getByText(`+${String(Math.round(gain))}`)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: new RegExp(i18n.t('base2.card.upgrade'), 'i') }));
     expect(onCommand).toHaveBeenLastCalledWith({ kind: 'RESEARCH', ship: 'SWARM' });
   });

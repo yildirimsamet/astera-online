@@ -31,7 +31,7 @@ function runMatch(attack: FleetShip[], defence: FleetShip[], aForm: Formation, d
 
 describe('Meydan v4.0 core engine (Faz 1)', () => {
   it('bumps BATTLE_ENGINE to v4.0.4 (siege: softer walls and buildings, ships keep their aim and their way) and exposes physical constants', () => {
-    expect(BATTLE_ENGINE).toBe('v4.0.4');
+    expect(BATTLE_ENGINE).toBe('v4.1');
     expect(ARMOR_FLOOR).toBeCloseTo(0.2, 5);
     expect(SWARM_LOCK_CAP).toBe(5);
   });
