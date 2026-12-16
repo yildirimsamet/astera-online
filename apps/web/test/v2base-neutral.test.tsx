@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -205,6 +205,26 @@ describe('neutral ready base UI surfaces', () => {
     low.unmount();
     wrap(focus(3));
     expect(document.querySelector<HTMLButtonElement>('[data-attack]')?.disabled).toBe(false);
+  });
+
+  /** Owner 2026-12-16: the focus sheet opens the base as the newest probe saw it, and says why not before one has. */
+  it('opens the base as the newest probe saw it from the focus sheet, and stays shut before any probe', () => {
+    const scout = vi.fn();
+    const base = { km: 5, loot: { ALLOY: 1, CRYSTAL: 1, DEUTERIUM: 0 }, guns: [], fleet: { SWARM: { low: 2, high: 5 } }, scouted: true };
+    const probe = (missionId: string, minutesAgo: number) => ({ missionId, targetPlanetId: 'b1', targetName: 'Kestrel-4', targetUsername: 'Vex', at: new Date(NOW - minutesAgo * 60_000),
+      accuracy: 0.6, detected: false, stock: { low: 1, high: 2 }, deuteriumStock: null, defence: { low: 1, high: 2 }, fleetSize: { low: 1, high: 2 }, fleetHome: true, base });
+    const intel = { watching: [], radarLog: [], probeCooldowns: [], probeCost: { alloy: 1, crystal: 1, deuterium: 0 }, probeReports: [probe('m-old', 90), probe('m-new', 5)] };
+    const focus = (withIntel: boolean) => (
+      <PlanetFocus target={neutralTarget({ id: 'b1', name: 'Kestrel-4', kind: 'CAPITAL', owner: 'Vex', neutralBase: undefined, coreLevel: 5 })}
+        planet={planetView({ buildings: { ...planetView().buildings, CORE: 5 } })} intel={withIntel ? intel : undefined} reports={[]} rivalSlot={null}
+        now={NOW} open={false} onToggle={vi.fn()} onClose={vi.fn()} onAttack={vi.fn()} onLaunched={vi.fn()} onInstallTelescope={vi.fn()} />
+    );
+    const seen = wrap(focus(true), { game: { ...baseGameValue(), scout } });
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(i18n.t('base2.scout.open')) }));
+    expect(scout).toHaveBeenCalledWith({ planetId: 'b1', missionId: 'm-new', title: 'Vex · Kestrel-4' });
+    seen.unmount();
+    wrap(focus(false), { game: { ...baseGameValue(), scout } });
+    expect(screen.getByRole('button', { name: i18n.t('base2.scout.needProbe') })).toBeDisabled();
   });
 
   it('greys the attack key on a base someone else is already attacking (owner 2026-12-08: one attacker at a time)', () => {

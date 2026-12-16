@@ -127,6 +127,10 @@ export const scoutViewSchema = raidViewSchema.extend({
   }).optional(),
 });
 /** `POST /api/v2/raids/:id/commit`: the whole base and the seed, to fight the server's own siege. */
+/** A base as one of the commander's probes saw it (owner 2026-12-16): when, its Command Center level, and its layout. */
+export const scoutedBaseSchema = z.object({ planetId: z.string(), at: z.coerce.date(), km: z.number().int().nonnegative(), layout: z.array(layoutItemSchema) });
+export type ScoutedBase = z.infer<typeof scoutedBaseSchema>;
+
 export const battleViewSchema = raidViewSchema.extend({
   seed: z.number(),
   base: z.object({

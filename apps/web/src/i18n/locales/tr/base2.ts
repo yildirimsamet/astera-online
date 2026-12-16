@@ -169,6 +169,15 @@ export const base2 = {
     bases_one: "{{count}} üs",
     bases_other: "{{count}} üs",
   },
+  scout: {
+    open: "Üssü incele",
+    needProbe: "Önce sonda gönder",
+    needNewProbe: "Yeni sonda gönder",
+    close: "Geri",
+    none: "Bu üssün sonda görüntüsü yok.",
+    taken: "Sonda görüntüsü · {{when}}",
+    noFleet: "Filo görünmez: tahmini sonda raporunda.",
+  },
   shop: {
     news: "{{count}} kurulabilir",
     title: "İnşa Et",

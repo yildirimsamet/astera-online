@@ -4,6 +4,7 @@ import { BASE_EMP_MINUTES, type StoredResource } from '@astera/rules/base2d';
 import type { RaidView } from '../api/v2Schemas.js';
 import type { ShopTab } from './shopModel.js';
 import type { ArmyTab } from './ArmySheet.js';
+import type { ScoutTarget } from './ScoutScreen.js';
 
 /** The base game over the old galaxy (`BaseGame.tsx`); null on a v1 server, where the old game is untouched. */
 export interface BaseGame {
@@ -25,6 +26,8 @@ export interface BaseGame {
   openShop: (tab: ShopTab) => void;
   /** The base's Army sheet, open on one tab (the Fleet page's At home goes there, owner 2026-12-09 S3); test hosts may leave it out. */
   openArmy?: (tab: ArmyTab) => void;
+  /** The base as the commander's probe saw it, over everything (owner 2026-12-16); test hosts may leave it out. */
+  scout?: (target: ScoutTarget & { title: string }) => void;
   /** The base's own hands are busy (placing, moving, editing): the dock and the tools stand aside. */
   handsOn: boolean;
   /** The raid whose orders sheet is open on the base: the fleet strip under the bar opens it, the shell draws it. */

@@ -2904,7 +2904,10 @@ export const intelSchema = z.object({
         km: z.number().int().nonnegative(),
         loot: z.object({ ALLOY: z.number().nonnegative(), CRYSTAL: z.number().nonnegative(), DEUTERIUM: z.number().nonnegative() }),
         guns: z.array(z.object({ type: z.string(), level: z.number().int().positive(), count: z.number().int().positive() })),
-        fleet: z.record(z.string(), z.number().int().nonnegative()),
+        /** A band per ship type since 2026-12-16 ("tahmini çalışmalı"); an older report holds the exact count. */
+        fleet: z.record(z.string(), z.union([z.number().int().nonnegative(), band])),
+        /** Its layout was kept: the scout view opens on it (owner 2026-12-16). */
+        scouted: z.boolean().optional(),
         blurred: z.boolean().optional(),
         traps: z.number().int().nonnegative().optional(),
         gates: z.number().int().nonnegative().optional(),

@@ -23,7 +23,7 @@ import {
   uuid,
   type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
-import type { ArmyShip, BaseDoc, CapsuleCounts, EquippedShip, LayoutItem, LootTable, ProbeReport, SiegeBoosts, StoredResource } from '@astera/rules/base2d';
+import type { ArmyShip, BaseDoc, BaseReading, CapsuleCounts, EquippedShip, LayoutItem, LootTable, SiegeBoosts, StoredResource } from '@astera/rules/base2d';
 import type { BattleCommand, Formation } from '@astera/rules/siege2d';
 import type { AppliedCapsule, AsteroidSpec, CapsuleId, FleetSizeClass, HpDamageLots, MigrationCargo, MoonRarity, PirateSpec, StarterBattleRecord, WorldBody } from '@astera/rules';
 import type {
@@ -4020,8 +4020,8 @@ export const probeReports = pgTable('probe_reports', {
     satellites: string[];
     shielded: boolean;
     /** The moon at the look (S23, S53): its rarity exactly, its fleet as a band. Absent where there is none. */
-    /** A base season's world read as a base (G6b): the loot this sender would find, the guns, the fleet at home. */
-    base?: ProbeReport;
+    /** A base season's world read as a base (G6b): the loot this sender would find, the guns, the fleet at home (a band per type since 2026-12-16). */
+    base?: BaseReading;
     moon?: ProbeMoonReading;
     /** The rarity the observer now remembers (S53); kept when the record becomes a world memory. */
     moonRarity?: MoonRarity;
@@ -6463,6 +6463,15 @@ export interface V2RaidResult {
   capsulesUsed?: CapsuleCounts;
   ticks?: number;
 }
+
+/**
+ * THE BASE A PROBE SAW (owner 2026-12-16): its layout at the probe's moment, without traps and hidden guns, for the
+ * scout view. Kept beside its report rather than in it, so the intel list does not carry every layout.
+ */
+export const v2ProbeLayouts = pgTable('v2_probe_layouts', {
+  reportId: uuid('report_id').primaryKey().references(() => probeReports.id, { onDelete: 'cascade' }),
+  layout: jsonb('layout').$type<LayoutItem[]>().notNull(),
+});
 
 /** Per-world raid state for a neutral ready base (G4): created lazily on first raid. */
 export const v2NeutralBases = pgTable('v2_neutral_bases', {

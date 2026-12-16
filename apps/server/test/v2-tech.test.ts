@@ -189,9 +189,12 @@ describe('v2 research tree & finish research over the API', () => {
     expect((homeLeg!.arriveAt.getTime() - homeLeg!.departAt.getTime()) / MIN).toBeCloseTo(travelExact(2_000, probeSpeed(BASE_RULESET_VERSION)), 3);
     t.later(60 * MIN);
     await t.tick();
-    const report = (await atk.call('GET', '/api/intel')).json<{ probeReports: { base?: { blurred?: boolean; fleet: Record<string, number>; traps?: number } }[] }>().probeReports[0]?.base;
+    const report = (await atk.call('GET', '/api/intel')).json<{ probeReports: { base?: { blurred?: boolean; fleet: Record<string, { low: number; high: number }>; traps?: number } }[] }>().probeReports[0]?.base;
     expect(report?.blurred).toBeUndefined();
-    expect(report?.fleet).toEqual({ SWARM: 12 });
+    // The fleet at home is a band per type (owner 2026-12-16), holding the true 12.
+    expect(Object.keys(report?.fleet ?? {})).toEqual(['SWARM']);
+    expect(report?.fleet.SWARM?.low).toBeLessThanOrEqual(12);
+    expect(report?.fleet.SWARM?.high).toBeGreaterThanOrEqual(12);
     expect(report?.traps).toBeUndefined();
 
     await t.setHome(atk, { doc: (doc) => ({ ...doc, tree: { FAST_PROBE: 3 } }), resources: { ALLOY: 5_000, CRYSTAL: 5_000 } });

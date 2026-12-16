@@ -169,6 +169,15 @@ export const base2 = {
     bases_one: "基地{{count}}",
     bases_other: "基地{{count}}",
   },
+  scout: {
+    open: "基地を見る",
+    needProbe: "先に探査機を送る",
+    needNewProbe: "新しい探査機を送る",
+    close: "戻る",
+    none: "この基地を見た探査機はありません。",
+    taken: "探査機の映像 · {{when}}",
+    noFleet: "艦隊は表示されません。探査報告が推定します。",
+  },
   shop: {
     news: "建設可能 {{count}}",
     title: "建設",

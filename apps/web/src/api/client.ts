@@ -46,7 +46,7 @@ import { createNativeAuthTransport, isSessionPath, type AuthTransport } from '..
 import { CHAT_MEDIA } from '@astera/rules';
 import { adminChatScopesSchema, adminPlayersSchema, adminMuteSchema, adminMaskSchema, type AdminMuteInput, type AdminMaskInput } from './adminSchemas.js';
 import { authCapabilitiesSchema } from './starterSchemas.js';
-import { baseViewSchema, battleViewSchema, raidListSchema, raidLogSchema, raidViewSchema, replaySchema, resumeSchema, scoutViewSchema } from './v2Schemas.js';
+import { baseViewSchema, battleViewSchema, raidListSchema, raidLogSchema, raidViewSchema, replaySchema, resumeSchema, scoutViewSchema, scoutedBaseSchema } from './v2Schemas.js';
 import { commandRequest } from './v2Commands.js';
 import type { BaseCommand, CapsuleCounts } from '@astera/rules/base2d';
 import type { BattleCommand, PlanCommand } from '@astera/rules/siege2d';
@@ -718,6 +718,9 @@ export class Api {
   v2FinishRaid = (id: string, end: { commands: BattleCommand[]; endTick?: number }) =>
     this.send(`/api/v2/raids/${encodeURIComponent(id)}/finish`, raidViewSchema, { method: 'POST', body: end });
   v2RaidLog = () => this.send('/api/v2/raids/log', raidLogSchema);
+  /** The base as the commander's newest probe saw it, or the probe of `missionId` (owner 2026-12-16). */
+  v2ScoutedBase = (planetId: string, missionId?: string) =>
+    this.send(`/api/v2/scout/${encodeURIComponent(planetId)}${missionId === undefined ? '' : `?mission=${encodeURIComponent(missionId)}`}`, scoutedBaseSchema);
   v2Replay = (id: string) => this.send(`/api/v2/raids/${encodeURIComponent(id)}/replay`, replaySchema);
   v2Base = () => this.send('/api/v2/base', baseViewSchema);
 

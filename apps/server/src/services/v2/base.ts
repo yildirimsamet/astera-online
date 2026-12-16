@@ -1,6 +1,6 @@
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import type { NeutralTier } from '@astera/rules';
-import { baseDueAt, commandCenterLevel, earlyWarningMinutes, miningDockCraft, miningDockDerrick, neutralKm, neutralProbeReport, neutralSeed, probeReport, settleDoc, starterBase, type BaseDoc, type ProbeReport } from '@astera/rules/base2d';
+import { baseDueAt, commandCenterLevel, earlyWarningMinutes, layoutOf, miningDockCraft, miningDockDerrick, neutralKm, neutralProbeReport, neutralSeed, probeReport, scoutLayout, settleDoc, starterBase, templateBase, type BaseDoc, type LayoutItem, type ProbeReport } from '@astera/rules/base2d';
 import type { Clock } from '../../clock.js';
 import type { Db, Tx } from '../../db/client.js';
 import { neutralPlanetState, planets, scheduledEvents, v2Bases, v2GemLedger } from '../../db/schema.js';
@@ -157,13 +157,15 @@ async function writeDock(tx: Tx, row: BaseRow, doc: BaseDoc): Promise<void> {
 
 /**
  * A PROBE OVER A BASE (G6b, owner 2026-12-03): what CoC's scouting shows this sender, the loot it would find, the
- * guns and the fleet at home, as the base stood when the probe arrived. Undefined where the world holds no base.
+ * guns and the fleet at home, as the base stood when the probe arrived; and the base itself as it stood then, without
+ * what a probe cannot see (`scoutLayout`, owner 2026-12-16). Undefined where the world holds no base.
  */
-export async function probeBase(tx: Tx, targetPlanetId: string, originPlanetId: string, now: Date): Promise<ProbeReport | undefined> {
+export async function probeBase(tx: Tx, targetPlanetId: string, originPlanetId: string, now: Date): Promise<{ report: ProbeReport; layout: LayoutItem[] } | undefined> {
   const [row] = await tx.select().from(v2Bases).where(eq(v2Bases.planetId, targetPlanetId));
   const [sender] = await tx.select({ km: v2Bases.km, doc: v2Bases.doc }).from(v2Bases).where(eq(v2Bases.planetId, originPlanetId));
   if (row) {
-    return probeReport(settleDoc(hydrate(row.doc, await readHome(tx, targetPlanetId)), now.getTime()), sender?.km ?? 1);
+    const doc = settleDoc(hydrate(row.doc, await readHome(tx, targetPlanetId)), now.getTime());
+    return { report: probeReport(doc, sender?.km ?? 1), layout: scoutLayout(layoutOf(doc)) };
   }
   if (!sender) return undefined;
   const [target] = await tx.select({ kind: planets.kind, tier: neutralPlanetState.tier }).from(planets)
@@ -171,7 +173,9 @@ export async function probeBase(tx: Tx, targetPlanetId: string, originPlanetId: 
     .where(eq(planets.id, targetPlanetId));
   if (target?.kind !== 'NEUTRAL') return undefined;
   const tier: NeutralTier = target.tier === 2 ? 2 : target.tier === 3 ? 3 : 1;
-  return neutralProbeReport(neutralKm(tier), neutralSeed(targetPlanetId), sender.km);
+  const km = neutralKm(tier);
+  const seed = neutralSeed(targetPlanetId);
+  return { report: neutralProbeReport(km, seed, sender.km), layout: scoutLayout(templateBase(km, seed)) };
 }
 
 /** `base_due`: something on the base is done; write it, so the galaxy holds it from this moment. */

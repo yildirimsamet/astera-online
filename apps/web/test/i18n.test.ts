@@ -370,6 +370,7 @@ const IDENTICAL_ON_PURPOSE = new Set([
   // A name, a level and a count: no words of their own (v2 G6b).
   'dossier.base.gun',
   'dossier.base.ship',
+  'dossier.base.shipBand',
   // Nothing but placeholders and separators — no words of their own.
   'planet.queue.segment',
   'notifications.composition',

@@ -14,6 +14,7 @@ import { useToast } from '../ui/Toast.js';
 import { LoadingScreen } from '../shell/LoadingScreen.js';
 import { LiveRaidScreen } from './LiveRaidScreen.js';
 import { ReplayScreen } from './ReplayScreen.js';
+import { ScoutScreen, type ScoutTarget } from './ScoutScreen.js';
 import { refusalKey } from './names.js';
 import type { StoredResource } from '@astera/rules/base2d';
 import type { ShopTab } from './shopModel.js';
@@ -102,6 +103,8 @@ export function BaseGameHost({ open, warm = false, onOpen, onClose, children }: 
   const [shelf, setShelf] = useState<ShopTab | null>(null);
   const [armyAsk, setArmyAsk] = useState<ArmyTab | null>(null);
   const [handsOn, setHandsOn] = useState(false);
+  const [scouting, setScouting] = useState<(ScoutTarget & { title: string }) | null>(null);
+  const scout = useCallback((target: ScoutTarget & { title: string }) => { setScouting(target); }, []);
   const [ordersFor, setOrdersFor] = useState<string | null>(null);
   const openOrders = useCallback((raidId: string) => { setOrdersFor(raidId); }, []);
   const closeOrders = useCallback(() => { setOrdersFor(null); }, []);
@@ -113,8 +116,10 @@ export function BaseGameHost({ open, warm = false, onOpen, onClose, children }: 
     openStore: (resource) => { opener.current(); setStory(resource); },
     openShop: (tab) => { opener.current(); setShelf(tab); },
     openArmy: (tab) => { opener.current(); setArmyAsk(tab); },
-  }), [raids, attack, abort, aborting, watch, open, handsOn, ordersFor, openOrders, closeOrders]);
-  const covered = fighting !== null || watching !== null;
+    scout,
+  }), [raids, attack, abort, aborting, watch, open, handsOn, ordersFor, openOrders, closeOrders, scout]);
+  // A scouted base holds a GPU context of its own, as a battle does.
+  const covered = fighting !== null || watching !== null || scouting !== null;
   const hidden = open || covered;
   // Built once, then kept: rebuilding it (a new GPU context, its programs and pictures) froze a slow phone for 1.7 s.
   const [built, setBuilt] = useState(open);
@@ -139,6 +144,7 @@ export function BaseGameHost({ open, warm = false, onOpen, onClose, children }: 
       </BaseScreenContext.Provider>
       {/* A boundary of its own: the game under it never waits for a battle's pictures. */}
       <Suspense fallback={covered ? <div className="v2-base"><LoadingScreen caption={t('base2.loading')} /></div> : null}>
+        {scouting !== null && <ScoutScreen target={scouting} title={scouting.title} onClose={() => { setScouting(null); }} />}
         {watching !== null && <ReplayScreen raidId={watching} onClose={() => { setWatching(null); }} />}
         {fighting && <LiveRaidScreen raid={fighting} onRefused={onRefused} onDone={() => { closed.current.add(fighting.id); setFighting(null); }} />}
       </Suspense>

@@ -9,6 +9,7 @@ import { ApiProvider } from '../src/api/context.js';
 import { duration, staleness } from '../src/lib/time.js';
 import { vesselSchema } from '../src/api/starterSchemas.js';
 import { IntelScreen } from '../src/screens/IntelScreen.js';
+import { BaseGameContext, type BaseGame } from '../src/v2base/baseGame.js';
 import { wireVessel } from './starterVesselFixture.js';
 
 /**
@@ -148,6 +149,8 @@ const show = (opts: {
   onFocusRival?: (planetId: string) => void;
   onOpenDossier?: (planetId: string) => void;
   probeCost?: { alloy: number; crystal: number; deuterium: number };
+  /** A base season (v2): the game's door to a scouted base. */
+  scout?: BaseGame['scout'];
 }) => {
   const { wrapper: Wrapper, queries } = harness();
   queries.setQueryData(['galaxy'], galaxy(opts.worlds));
@@ -169,8 +172,11 @@ const show = (opts: {
         {...(opts.onOpenDossier ? { onOpenDossier: opts.onOpenDossier } : {})}
       />
     </Wrapper>,
+    opts.scout ? { wrapper: ({ children }: { children: ReactNode }) => <BaseGameContext.Provider value={v2Game(opts.scout)}>{children}</BaseGameContext.Provider> } : {},
   );
 };
+
+const v2Game = (scout: BaseGame['scout']): BaseGame => ({ raids: [], attack: vi.fn(), abort: vi.fn(), aborting: null, watch: vi.fn(), openBase: vi.fn(), toGalaxy: vi.fn(), onBase: false, openStore: vi.fn(), openShop: vi.fn(), handsOn: false, ordersFor: null, openOrders: vi.fn(), closeOrders: vi.fn(), ...(scout ? { scout } : {}) });
 
 const shelf = async (name: 'Watch' | 'Probe reports' | 'Battle reports' | 'Radar') => {
   await userEvent.click(screen.getByRole('tab', { name }));
@@ -575,6 +581,28 @@ describe('the report shelves', () => {
     expect(screen.getByRole('tab', { name: 'Probe reports' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByRole('tabpanel', { name: 'Probe reports' })).toBeVisible();
     expect(screen.queryByRole('tabpanel', { name: 'Battle reports' })).not.toBeInTheDocument();
+  });
+
+  /** Owner 2026-12-16: a probe report over a base opens the base as that probe saw it. */
+  it('a probe report over a base opens that probe’s view of it; an older one asks for a new probe', async () => {
+    const scout = vi.fn();
+    const base = { km: 3, loot: { ALLOY: 1, CRYSTAL: 1, DEUTERIUM: 0 }, guns: [], fleet: { SWARM: { low: 2, high: 5 } }, scouted: true };
+    show({ telescope: 1, watching: 0, worlds: 20, scout, probes: [
+      report(10, 20, { missionId: 'm-new', base }),
+      report(10, 20, { targetPlanetId: 'q1', targetName: 'World 1', missionId: 'm-old', at: new Date(Date.now() - 3_600_000), base: { ...base, fleet: { SWARM: 3 }, scouted: undefined } }),
+    ] });
+    await shelf('Probe reports');
+    const doors = screen.getAllByRole('button', { name: /View base|Send a new probe/ });
+    expect(doors).toHaveLength(2);
+    await userEvent.click(doors[0]!);
+    expect(scout).toHaveBeenCalledWith({ planetId: 'q0', missionId: 'm-new', title: 'Someone · World 0' });
+    expect(doors[1]).toBeDisabled();
+  });
+
+  it('a probe report off a base season has no door to a base', async () => {
+    show({ telescope: 1, watching: 0, worlds: 20, probes: [report(10, 20, { missionId: 'm1' })] });
+    await shelf('Probe reports');
+    expect(screen.queryByRole('button', { name: /View base|Send a new probe/ })).not.toBeInTheDocument();
   });
 
   it('opens battle reports with one tap and hides the probe panel', async () => {

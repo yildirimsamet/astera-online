@@ -1,7 +1,7 @@
 import { COC_BUILDINGS } from './cocData.generated.js';
-import { econWithTech, type BaseDoc } from './doc.js';
+import { econWithTech, type BaseDoc, type LayoutItem } from './doc.js';
 import type { BaseItemType } from './grid.js';
-import type { ShipType } from './ships.js';
+import { SHIP_TYPES, type ShipType } from './ships.js';
 import { lootTable } from './loot.js';
 import { commandCenterLevel, type StoredResource } from './settle.js';
 
@@ -23,6 +23,7 @@ export interface ProbeReport {
   gates?: number;
 }
 const GUNS: ReadonlySet<string> = new Set(Object.entries(COC_BUILDINGS).flatMap(([type, b]) => (b.combat && !b.combat.hidden ? [type] : [])));
+const HIDDEN: ReadonlySet<string> = new Set(Object.entries(COC_BUILDINGS).flatMap(([type, b]) => (b.combat?.hidden ? [type] : [])));
 
 export function probeReport(doc: BaseDoc, senderKm: number): ProbeReport {
   const guns = new Map<BaseItemType, { type: BaseItemType; level: number; count: number }>();
@@ -35,4 +36,32 @@ export function probeReport(doc: BaseDoc, senderKm: number): ProbeReport {
   for (const s of doc.army) fleet[s.ship] = (fleet[s.ship] ?? 0) + 1;
   const loot = lootTable(econWithTech(doc), senderKm).total;
   return { km: commandCenterLevel(doc.econ), loot, guns: [...guns.values()], fleet };
+}
+
+/** A count a probe read: the true one lies in [low, high]. */
+export interface CountBand { low: number; high: number }
+
+/**
+ * What a probe report keeps of a base (owner 2026-12-16): the fleet at home as a band per ship type (`fleetReading`), as
+ * uncertain as the probe's other readings; `scouted` when the base's layout was kept with it for the scout view. Reports
+ * written before hold exact counts and no layout.
+ */
+export type BaseReading = Omit<ProbeReport, 'fleet'> & { fleet: Partial<Record<ShipType, number | CountBand>>; scouted?: true };
+
+/** The fleet at home read as one band per ship type present; `band` reads one count (the probe's accuracy and its noise). */
+export function fleetReading(fleet: Partial<Record<ShipType, number>>, band: (count: number, ship: ShipType) => CountBand): Partial<Record<ShipType, CountBand>> {
+  const out: Partial<Record<ShipType, CountBand>> = {};
+  for (const ship of SHIP_TYPES) {
+    const count = fleet[ship] ?? 0;
+    if (count > 0) out[ship] = band(count, ship);
+  }
+  return out;
+}
+
+/**
+ * The base as a probe sees it (owner 2026-12-16, CoC's scouting): every building, wall and obstacle where it stands at
+ * its level; traps and hidden guns (the Arc Pylon) stay out, as the report's gun list leaves them out.
+ */
+export function scoutLayout(layout: readonly LayoutItem[]): LayoutItem[] {
+  return layout.filter((item) => item.kind !== 'TRAP' && !HIDDEN.has(item.type));
 }

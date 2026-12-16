@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { applyCommand, isBaseItemType, type BaseCommand } from '@astera/rules/base2d';
 import { baseView, mutateBase, openBase, type BaseOp } from '../../services/v2/base.js';
 import { settleMyRaids } from '../../services/v2/raids.js';
+import { readScout } from '../../services/v2/scout.js';
 import { markSeen } from '../../services/v2/silentSpace.js';
 import { requireAuth } from '../auth.js';
 
@@ -21,6 +22,8 @@ const rowBody = z.object({ ids: z.array(id).min(1).max(42), pay: z.enum(['ALLOY'
 const gateBody = z.object({ id, on: z.boolean() });
 const spotBody = z.object({ x: tile, y: tile });
 const obstacleParams = z.object({ id });
+const scoutParams = z.object({ planetId: z.string().uuid() });
+const scoutQuery = z.object({ mission: z.string().uuid().optional() });
 
 /** v2 base routes (plan §6.2); registered only on a v2 server. Every mutation answers with the new view. */
 export function registerV2BaseRoutes(app: FastifyInstance): void {
@@ -34,6 +37,13 @@ export function registerV2BaseRoutes(app: FastifyInstance): void {
     const row = await openBase(app.db, req.accountId!, app.clock);
     await markSeen(app.db, row, app.clock);
     return baseView(row, app.clock.now().getTime());
+  });
+
+  // The base as the commander's probe saw it (owner 2026-12-16): the newest, or the one of `?mission=`.
+  app.get('/api/v2/scout/:planetId', { preHandler: requireAuth }, async (req) => {
+    const { planetId } = scoutParams.parse(req.params);
+    const { mission } = scoutQuery.parse(req.query);
+    return readScout(app.db, req.accountId!, planetId, mission);
   });
 
   const command = (url: string, reason: string, parse: (req: FastifyRequest) => BaseCommand) => {

@@ -282,9 +282,12 @@ function baseFacts(report: ProbeReport, base: NonNullable<ProbeReport['base']>, 
       : base.guns.map((g) => i18n.t('dossier.base.gun', { name: i18n.t(`base2.items.${itemKey(g.type)}`), level: g.level, count: g.count })).join(' · '),
     note: i18n.t('dossier.base.gunsNote'),
   });
+  // A band per type since 2026-12-16 (owner: "tahmini çalışmalı"); an older report's exact count keeps its old line.
   const ships = SHIP_TYPES.flatMap((ship) => {
-    const n = base.fleet[ship] ?? 0;
-    return n > 0 ? [i18n.t('dossier.base.ship', { name: hullLabelFor(ship, true), count: `${pre}${String(n)}` })] : [];
+    const read = base.fleet[ship];
+    if (read === undefined) return [];
+    if (typeof read !== 'number') return read.high > 0 ? [i18n.t('dossier.base.shipBand', { name: hullLabelFor(ship, true), low: read.low, high: read.high })] : [];
+    return read > 0 ? [i18n.t('dossier.base.ship', { name: hullLabelFor(ship, true), count: `${pre}${String(read)}` })] : [];
   });
   facts.push({
     key: 'homeFleet', label: i18n.t('dossier.base.fleetLabel'), source: 'probe', ageMinutes: age,

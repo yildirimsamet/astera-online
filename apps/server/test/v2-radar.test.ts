@@ -101,12 +101,15 @@ describe('v2 radar station and probe battery', () => {
     await t.tick();
     const intel = z.object({ probeReports: z.array(z.object({ base: z.object({
       km: z.number(), loot: z.record(z.string(), z.number()), guns: z.array(z.object({ type: z.string(), level: z.number(), count: z.number() })),
-      fleet: z.record(z.string(), z.number()) }).optional() }).passthrough()) })
+      fleet: z.record(z.string(), z.object({ low: z.number(), high: z.number() })) }).optional() }).passthrough()) })
       .parse((await atk.call('GET', '/api/intel')).json());
     expect(intel.probeReports).toHaveLength(1);
     const base = intel.probeReports[0]?.base;
     expect(base?.guns).toContainEqual({ type: 'BASTION', level: 2, count: 1 });
-    expect(base?.fleet).toEqual({ SHIELD: 1 });
+    // Owner 2026-12-16: the fleet is read as a band per type, as the other readings ("tahmini çalışmalı").
+    expect(Object.keys(base?.fleet ?? {})).toEqual(['SHIELD']);
+    expect(base?.fleet.SHIELD?.low).toBeLessThanOrEqual(1);
+    expect(base?.fleet.SHIELD?.high).toBeGreaterThanOrEqual(1);
     expect(base?.loot.ALLOY).toBeGreaterThan(0);
   });
 

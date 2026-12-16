@@ -713,7 +713,7 @@ export const dossier = {
   interceptorEmpty: "Aucune charge",
   interceptorEmptyNote:
     "Aucun intercepteur chargé au moment du passage de la sonde. Des munitions ont pu être ajoutées depuis.",
-  base: { lootLabel: "Butin à prendre", lootValue: "{{alloy}} alliage · {{crystal}} cristal · {{deuterium}} deutérium", lootNote: "Le maximum que tu pourrais prendre en attaquant maintenant.", gunsLabel: "Tours", noGuns: "Aucune tour en vue", gun: "{{name}} {{level}} ×{{count}}", gunsNote: "Les tours cachées et les pièges n’apparaissent pas à une sonde.", fleetLabel: "Flotte à la base", noFleet: "Aucun vaisseau à la base", ship: "{{name}} ×{{count}}", fleetNote: "Toute la flotte à la base défend.", trapsGatesLabel: "Pièges et portes", trapsGatesValue: "Pièges {{traps}} · Portes {{gates}}", trapsGatesNote: "Comptés grâce à Œil Perçant." },
+  base: { lootLabel: "Butin à prendre", lootValue: "{{alloy}} alliage · {{crystal}} cristal · {{deuterium}} deutérium", lootNote: "Le maximum que tu pourrais prendre en attaquant maintenant.", gunsLabel: "Tours", noGuns: "Aucune tour en vue", gun: "{{name}} {{level}} ×{{count}}", gunsNote: "Les tours cachées et les pièges n’apparaissent pas à une sonde.", fleetLabel: "Flotte à la base", noFleet: "Aucun vaisseau à la base", ship: "{{name}} ×{{count}}", shipBand: "{{name}} {{low}}–{{high}}", fleetNote: "Toute la flotte à la base défend.", trapsGatesLabel: "Pièges et portes", trapsGatesValue: "Pièges {{traps}} · Portes {{gates}}", trapsGatesNote: "Comptés grâce à Œil Perçant." },
   probeBatteryLabel: "Batterie anti-sondes",
   probeBatteryCount: "{{ready}}/{{capacity}} charges prêtes",
   probeBatteryNone: "Aucune",

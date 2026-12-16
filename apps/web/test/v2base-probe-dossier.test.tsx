@@ -39,6 +39,19 @@ describe('a probe over a base', () => {
     expect(facts.find((f) => f.key === 'homeFleet')?.value).toContain('12');
   });
 
+  /** Owner 2026-12-16: the fleet is read as an estimate ("tahmini çalışmalı"), a band per ship type. */
+  it('reads the fleet at home as a band per type; an older report’s exact count stays as it was', () => {
+    const banded = report({ base: { km: 6, loot: { ALLOY: 0, CRYSTAL: 0, DEUTERIUM: 0 }, guns: [], fleet: { SWARM: { low: 9, high: 15 }, SHIELD: { low: 2, high: 4 } }, scouted: true } });
+    const parsed = intelSchema.parse({ watching: [], radarLog: [], probeCooldowns: [], probeCost: { alloy: 1, crystal: 1, deuterium: 0 },
+      probeReports: [{ ...banded, at: new Date(NOW).toISOString() }] });
+    expect(parsed.probeReports[0]?.base?.scouted).toBe(true);
+    const value = read(banded).facts.find((f) => f.key === 'homeFleet')?.value ?? '';
+    expect(value).toContain('9–15');
+    expect(value).toContain('2–4');
+    expect(value).not.toContain('×');
+    expect(read(report()).facts.find((f) => f.key === 'homeFleet')?.value).toContain('×12');
+  });
+
   it('an empty base says so', () => {
     const facts = read(report({ base: { km: 1, loot: { ALLOY: 0, CRYSTAL: 0, DEUTERIUM: 0 }, guns: [], fleet: {} } })).facts;
     expect(facts.find((f) => f.key === 'guns')?.value).not.toBe('');

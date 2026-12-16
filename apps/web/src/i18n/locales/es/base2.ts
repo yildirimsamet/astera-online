@@ -169,6 +169,15 @@ export const base2 = {
     bases_one: "{{count}} base",
     bases_other: "{{count}} bases",
   },
+  scout: {
+    open: "Ver base",
+    needProbe: "Envía antes una sonda",
+    needNewProbe: "Envía una sonda nueva",
+    close: "Volver",
+    none: "Ninguna sonda ha visto esta base.",
+    taken: "Vista de sonda · {{when}}",
+    noFleet: "Sin flota a la vista: el informe de sonda la estima.",
+  },
   shop: {
     news: "{{count}} por construir",
     title: "Construir",

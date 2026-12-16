@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { starterBase, type BaseDoc } from '../src/base2d/doc.js';
 import { lootTable } from '../src/base2d/loot.js';
-import { probeReport } from '../src/base2d/probe.js';
+import { fleetReading, probeReport, scoutLayout } from '../src/base2d/probe.js';
+import type { LayoutItem } from '../src/base2d/doc.js';
 
 /**
  * A PROBE (owner 2026-12-03, item 5: "sonda, filo galaksiden gezegenlere tıklayarak… gönderilmeye devam
@@ -35,5 +36,32 @@ describe('base2d probe', () => {
     const doc: BaseDoc = { ...start, army: [{ ship: 'SWARM', level: 1, hpLost: 0 }, { ship: 'SWARM', level: 2, hpLost: 5 }, { ship: 'SHIELD', level: 1, hpLost: 0 }] };
     expect(probeReport(doc, 1).fleet).toEqual({ SWARM: 2, SHIELD: 1 });
     expect(probeReport(start, 1).fleet).toEqual({});
+  });
+});
+
+/**
+ * THE BASE AS THE PROBE SAW IT (owner 2026-12-16): "sonda yolladığım bir gezegenin üssünü yolladığım andaki snapshot'ına
+ * göre görebilmeliyim… Filo gözükmemeli… tahmini çalışmalı." The layout is kept as it stood, without what a probe
+ * cannot see (traps and the hidden Arc Pylon, owner the same day: "gizli kalsın"); the fleet is read as a band per type.
+ */
+describe('base2d scout view', () => {
+  const at = (id: string, type: string, x: number, y: number, level: number, kind: LayoutItem['kind'] = 'BUILDING'): LayoutItem =>
+    ({ id, kind, type, x, y, level } as LayoutItem);
+
+  it('keeps every building, wall and obstacle where it stood at its level, and leaves out traps and the hidden Arc Pylon', () => {
+    const layout: LayoutItem[] = [
+      at('cc', 'COMMAND_CENTER', 18, 18, 4), at('bs', 'BASTION', 10, 10, 3), at('site', 'MORTAR', 14, 10, 0),
+      at('w1', 'ENERGY_WALL', 9, 9, 2, 'WALL'), at('arc', 'ARC_PYLON', 22, 22, 1),
+      at('mine', 'PLASMA_MINE', 5, 5, 1, 'TRAP'), at('emp', 'EMP_TRAP', 6, 5, 1, 'TRAP'),
+      { id: 'o1', kind: 'OBSTACLE', type: 'DEBRIS', x: 30, y: 30, size: 2, level: 0 },
+    ];
+    expect(scoutLayout(layout).map((i) => i.id)).toEqual(['cc', 'bs', 'site', 'w1', 'o1']);
+    expect(scoutLayout(layout).find((i) => i.id === 'bs')).toEqual(at('bs', 'BASTION', 10, 10, 3));
+  });
+
+  it('reads the fleet at home as one band per ship type that holds the true count, and names no type that is absent', () => {
+    const bands = fleetReading({ SWARM: 6, SHIELD: 1, SNIPER: 0 }, (n) => ({ low: n - 1, high: n + 2 }));
+    expect(bands).toEqual({ SWARM: { low: 5, high: 8 }, SHIELD: { low: 0, high: 3 } });
+    expect(fleetReading({}, () => ({ low: 0, high: 0 }))).toEqual({});
   });
 });

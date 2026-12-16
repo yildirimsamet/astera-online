@@ -1,5 +1,6 @@
 import { useReadReportSignals } from '../session/useReadReportSignals.js';
 import { useBaseGame } from '../v2base/baseGame.js';
+import { ScoutDoor } from '../v2base/ScoutScreen.js';
 import { GameActions } from '../session/seasonLock.js';
 import {
   GALAXY,
@@ -748,6 +749,8 @@ function ProbeReport({ report, minutes, yours, aboard, hunt, onOpenDossier }: {
   onOpenDossier?: (planetId: string) => void;
 }) {
   const { t } = useTranslation();
+  // A base season: the base as this probe saw it (owner 2026-12-16).
+  const onScout = useBaseGame()?.scout;
   const open = (): void => { playSound('tap'); haptic('tap'); onOpenDossier?.(report.targetPlanetId); };
   const head = useOwnPress(open);
   const door = useOwnPress(open);
@@ -791,6 +794,10 @@ function ProbeReport({ report, minutes, yours, aboard, hunt, onOpenDossier }: {
           <Glyph id="attack" />
           {t('starter.intel.attack')}
         </button>
+      )}
+      {onScout && report.base && (
+        <ScoutDoor report={report} now={Date.now()} className="gk-btn--wide"
+          onOpen={(target) => { onScout({ ...target, title: [report.targetUsername, report.targetName].filter((n, i, all) => all.indexOf(n) === i).join(' · ') }); }} />
       )}
       {(report.detected || (onOpenDossier && !outpost)) && (
         <div className="gk-probe__foot">

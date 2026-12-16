@@ -57,6 +57,7 @@ import type {
   MiningRun,
   PendingThread,
   PlanetView,
+  ProbeReport,
   Report,
   RivalSummary,
   PublicMonument,
@@ -103,6 +104,7 @@ import {
 } from '../lib/dossier.js';
 import { countdown, duration, staleness, useNow } from '../lib/time.js';
 import { useBaseGame, useEmpMinutes } from '../v2base/baseGame.js';
+import { ScoutDoor } from '../v2base/ScoutScreen.js';
 import { neutralBaseState, quitBans, raidStatus } from '../v2base/raidModel.js';
 import { flightModifiers, reachMinutes, techOf } from '../lib/navigation.js';
 import { rateAnchor } from '../lib/trade.js';
@@ -901,6 +903,17 @@ export function PlanetFocus({
     target.vacation ? <span className="gk-inote gk-inote--plate gk-focus__half" data-tone="self">{t('vacation.title')}</span> : <ProbeControl target={target} intel={intel} onLaunched={onLaunched} />
   );
   /*
+    THE BASE AS THE PROBE SAW IT (owner 2026-12-16, CoC's scouting): on a base season, the newest probe's look at this
+    base opens over everything; shut, saying why, before any probe has been there.
+  */
+  const scoutReport = intel?.probeReports
+    .filter((r) => r.targetPlanetId === target.id)
+    .reduce<ProbeReport | undefined>((newest, r) => (newest && newest.at >= r.at ? newest : r), undefined);
+  const scoutControl = game?.scout && !target.clanmate && !target.isSelf && target.body !== 'OUTPOST' && target.body !== 'VESSEL' && (
+    <ScoutDoor report={scoutReport} now={now} className="gk-focus__wide"
+      onOpen={(at) => { game.scout?.({ ...at, title: target.kind === 'NEUTRAL' || target.owner === target.name ? target.name : `${target.owner} · ${target.name}` }); }} />
+  );
+  /*
     THE RIVAL MARK, A CHIP IN THE DOSSIER'S HEADER (M2, the mock) rather than a slab among
     the commitments. A new mark needs a surveyed, non-neutral, non-clanmate world.
     An existing mark may always be removed, even if the world leaves sight or its
@@ -1071,6 +1084,7 @@ export function PlanetFocus({
             {probeControl}
             {attackControl}
           </div>
+          {scoutControl}
         </>
       )}
       /**
@@ -1168,6 +1182,7 @@ export function PlanetFocus({
               {attackControl}
             </div>
           )}
+          {scoutControl}
           </>
         )}
     >

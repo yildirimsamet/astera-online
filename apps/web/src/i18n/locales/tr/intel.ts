@@ -634,7 +634,7 @@ export const dossier = {
   interceptorCountNote: "Her şarj bir Ölüm Yıldızı’nı imha eder; birinin geçmesi için aynı anda {{needed}} silah gerekir. O zamandan beri şarj eklemiş olabilirler.",
   interceptorEmpty: 'Şarj yok',
   interceptorEmptyNote: 'Sonda anında yüklü önleyici yoktu. O zamandan beri mühimmat yüklemiş olabilirler.',
-  base: { lootLabel: "Alınabilecek ganimet", lootValue: "{{alloy}} alaşım · {{crystal}} kristal · {{deuterium}} döteryum", lootNote: "Şimdi saldırsan alabileceğin en çok.", gunsLabel: "Kuleler", noGuns: "Görünen kule yok", gun: "{{name}} {{level}} ×{{count}}", gunsNote: "Gizli kuleler ve tuzaklar sondaya görünmez.", fleetLabel: "Evdeki filo", noFleet: "Evde gemi yok", ship: "{{name}} ×{{count}}", fleetNote: "Evdeki filonun tamamı savunur.", trapsGatesLabel: "Tuzak ve kapılar", trapsGatesValue: "Tuzak {{traps}} · Kapı {{gates}}", trapsGatesNote: "Keskin Göz ile sayıldı." },
+  base: { lootLabel: "Alınabilecek ganimet", lootValue: "{{alloy}} alaşım · {{crystal}} kristal · {{deuterium}} döteryum", lootNote: "Şimdi saldırsan alabileceğin en çok.", gunsLabel: "Kuleler", noGuns: "Görünen kule yok", gun: "{{name}} {{level}} ×{{count}}", gunsNote: "Gizli kuleler ve tuzaklar sondaya görünmez.", fleetLabel: "Evdeki filo", noFleet: "Evde gemi yok", ship: "{{name}} ×{{count}}", shipBand: "{{name}} {{low}}–{{high}}", fleetNote: "Evdeki filonun tamamı savunur.", trapsGatesLabel: "Tuzak ve kapılar", trapsGatesValue: "Tuzak {{traps}} · Kapı {{gates}}", trapsGatesNote: "Keskin Göz ile sayıldı." },
   probeBatteryLabel: "Sonda bataryası",
   probeBatteryCount: "{{ready}}/{{capacity}} şarj hazır",
   probeBatteryNone: "Yok",

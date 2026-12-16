@@ -63,7 +63,7 @@ import {
   probeRetargetMinutes,
   BASE_PROBE_RETARGET_MINUTES,
 } from '@astera/rules';
-import { probeSpeedMult, settleDoc } from '@astera/rules/base2d';
+import { SHIP_TYPES, fleetReading, probeSpeedMult, settleDoc } from '@astera/rules/base2d';
 import { clanLevelOf } from './clanPerks.js';
 import { addMinutes, minutesSince, type Clock } from '../clock.js';
 import type { Db, Queryable, Tx } from '../db/client.js';
@@ -88,6 +88,7 @@ import {
   type ProbeSupportReading,
   probeBatteries,
   v2Bases,
+  v2ProbeLayouts,
 } from '../db/schema.js';
 import { standingSupportAt } from './clanSupportView.js';
 import { activeClanMembership } from './clanCombat.js';
@@ -1332,8 +1333,17 @@ export async function resolveProbe(
   const moon = await seasonHasMoons(tx, target.seasonId)
     ? await probeMoon(tx, target.id, (count) => fuzzBand(count, accuracy, seededFrom(mission.id, 0x300_f1e)), now)
     : undefined;
-  // A base season's world is a base (G6b): the probe reads it as one.
-  const base = await probeBase(tx, target.id, mission.originPlanetId, now);
+  // A base season's world is a base (G6b): the probe reads it as one. Its fleet at home is read as a band per ship type,
+  // as uncertain as the readings above (owner 2026-12-16: "tahmini çalışmalı"), and its layout is kept for the scout view.
+  const scouted = await probeBase(tx, target.id, mission.originPlanetId, now);
+  const base = scouted && {
+    ...scouted.report,
+    fleet: fleetReading(scouted.report.fleet, (count, ship) => {
+      const read = fuzzBand(count, accuracy, seededFrom(mission.id, 0xf1ee_700 + SHIP_TYPES.indexOf(ship)));
+      return { low: read.low, high: read.high };
+    }),
+    scouted: true as const,
+  };
   const silhouette = outside
     ? {
       ...silhouetteOf(outside),
@@ -1349,7 +1359,7 @@ export async function resolveProbe(
     }
     : null;
 
-  await tx.insert(probeReports).values({
+  const [written] = await tx.insert(probeReports).values({
     observerPlayerId: mission.ownerPlayerId,
     targetPlanetId: target.id,
     missionId: mission.id,
@@ -1388,7 +1398,8 @@ export async function resolveProbe(
     // instant — that is what was measured, and it is what the target's radar had
     // its chance against — but the observer learns none of it yet.
     deliveredAt: null,
-  });
+  }).returning({ id: probeReports.id });
+  if (scouted && written) await tx.insert(v2ProbeLayouts).values({ reportId: written.id, layout: scouted.layout });
 
   // The target's radar log always gets a row; what the target may READ from it is
   // decided at read time by their radar level, never here.

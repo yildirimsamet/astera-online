@@ -9,6 +9,7 @@ import {
   neutralLoot,
   neutralProbeReport,
   neutralSeed,
+  scoutLayout,
   storageCapacity,
   templateBase,
   type ArmyShip,
@@ -289,7 +290,19 @@ describe('v2 neutral ready bases (PvE)', () => {
     await t.tick();
     const intel = (await atk.call('GET', '/api/intel')).json<{ probeReports: { targetPlanetId: string; base?: unknown }[] }>();
     const report = intel.probeReports.find((r) => r.targetPlanetId === neutralId);
-    expect(report?.base).toEqual(neutralProbeReport(3, neutralSeed(neutralId), 5));
+    // The fleet is read as a band per type (owner 2026-12-16); the rest is the template's, and its layout is kept.
+    const { fleet, ...rest } = neutralProbeReport(3, neutralSeed(neutralId), 5);
+    expect(report?.base).toMatchObject({ ...rest, scouted: true });
+    const bands = z.object({ fleet: z.record(z.string(), z.object({ low: z.number(), high: z.number() })) }).parse(report?.base).fleet;
+    expect(Object.keys(bands).sort()).toEqual(Object.keys(fleet).sort());
+    for (const [ship, count] of Object.entries(fleet)) {
+      expect(bands[ship]!.low).toBeLessThanOrEqual(count);
+      expect(bands[ship]!.high).toBeGreaterThanOrEqual(count);
+    }
+    const scoutView = await atk.call('GET', `/api/v2/scout/${neutralId}`);
+    expect(scoutView.statusCode, scoutView.body).toBe(200);
+    expect(scoutView.json<{ layout: { id: string }[] }>().layout.map((i) => i.id))
+      .toEqual(scoutLayout(templateBase(3, neutralSeed(neutralId))).map((i) => i.id));
 
     // Death Star and Radiation Bomb against a neutral world in a base season are refused.
     const expectedStatus = V2_STRATEGIC_WEAPONS_ENABLED ? 409 : 403;
