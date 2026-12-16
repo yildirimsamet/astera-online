@@ -11,6 +11,9 @@ export function itemArt(type: string, level: number): string {
   return `/assets/v2base/icons/${tiered ? `${src}_${String(tierOf(src, level))}` : src}.webp`;
 }
 
+/** A thing's photograph as its 3D model stands on the base (owner 2026-12-16): the build menu's pictures, from `tools/v2-building-icons.mjs`. */
+export const modelArt = (type: string): string => `/assets/v2base/icons/model/${type}.webp`;
+
 /** Crisp accent colour and icon for each battle capsule (no soft glow). */
 export const CAPSULE_ART: Readonly<Record<CapsuleType, { art: string; color: string }>> = {
   RAGE: { art: '/assets/v2base/ui/attack.webp', color: '#e0367a' },

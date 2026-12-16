@@ -68,14 +68,20 @@ export function TileGrid({ label, children }: { label?: string; children: ReactN
 }
 
 /**
- * A THING TO BUY ON THE BASE (v2 step 4.4c). Its picture, name, how many stand of how many, and
- * its price. A tile that cannot be bought yet shows its reason where the price goes, reads as
- * disabled and does not act; the reason is also in its name for a reader.
+ * A THING TO BUY ON THE BASE (v2 step 4.4c; redrawn 2026-12-16, owner: "eski, basit, çirkin"). A cut card in the ship
+ * cards' language: a bay where the thing stands as its 3D model (its shelf's colour on the bay's floor line), how many
+ * stand of how many, its name, the two or three figures it is chosen by, and a foot with its price and time. The card
+ * says its state at a glance (`data-state`): ready, locked (a dark outline and the reason where the price goes), or
+ * done (every one the Command Center allows already stands). Only a ready card acts; the reason is in its name for a
+ * reader, and the information press opens either way.
  */
 /** A figure on a card: what it is, how much, and what the level on sale adds. */
 export interface TileFact { glyph?: GlyphId; art?: string; label: string; value: string; gain?: string }
 
-export function ShopTile({ tile, art, name, count, cost, facts = [], info, locked = null, onPress }: {
+/** The shelf a card is sold on: the colour of its bay's floor line. */
+export type ShopFamily = 'resource' | 'defense' | 'army' | 'trap';
+
+export function ShopTile({ tile, art, name, count, cost, facts = [], info, locked = null, done = false, owned = false, unlock, family, onPress }: {
   tile: string;
   art: string;
   name: string;
@@ -86,7 +92,15 @@ export function ShopTile({ tile, art, name, count, cost, facts = [], info, locke
   facts?: readonly TileFact[];
   /** Opens all there is to know about it, locked or not. */
   info?: { label: string; onPress: () => void };
+  /** Why it cannot be bought now. */
   locked?: string | null;
+  /** With `locked`: the reason is that every one allowed already stands, not a lock. */
+  done?: boolean;
+  /** With `locked`: one already stands, so its model shows (dimmed) rather than a dark outline. */
+  owned?: boolean;
+  /** With `locked`: the reason drawn small, the building that opens it and its level ("🔒 [Command Center] 2"). */
+  unlock?: { art: string; level: number };
+  family?: ShopFamily;
   onPress: () => void;
 }) {
   const own = useOwnPress(() => {
@@ -95,9 +109,10 @@ export function ShopTile({ tile, art, name, count, cost, facts = [], info, locke
     haptic('tap');
     onPress();
   });
+  const state = locked === null ? 'ready' : done ? 'done' : owned ? 'full' : 'locked';
   const spoken = facts.map((f) => [f.label, f.value, ...(f.gain === undefined ? [] : [f.gain])].join(' '));
   return (
-    <div className="gk-bshop gk-cut" data-tile={tile} {...(locked === null ? {} : { 'data-locked': '' })}>
+    <div className="gk-bshop" data-tile={tile} data-state={state} {...(family === undefined ? {} : { 'data-family': family })} {...(locked === null ? {} : { 'data-locked': '' })}>
       <button
         type="button"
         {...OWN_SOUND}
@@ -107,23 +122,28 @@ export function ShopTile({ tile, art, name, count, cost, facts = [], info, locke
         onPointerDown={own.onPointerDown}
         onClick={own.onClick}
       >
-        <span className="gk-bshop__pic">
+        <span className="gk-bshop__bay">
           <img className="gk-bshop__art" src={art} alt="" draggable={false} />
-          {count !== undefined && <span className="gk-bshop__count gk-num">{count}</span>}
+          {count !== undefined && <span className="gk-bshop__count gk-num gk-outlined">{count}</span>}
         </span>
+        <span className="gk-bshop__name">{name}</span>
         {facts.length > 0 && (
           <span className="gk-bshop__facts" data-facts="">
             {facts.map((f) => (
-              <span key={f.label} className="gk-bshop__fact">
+              <span key={f.label} className="gk-bshop__fact gk-num">
                 {f.art !== undefined ? <img src={f.art} alt="" draggable={false} /> : f.glyph && <Glyph id={f.glyph} />}
-                <span className="gk-num">{f.value}</span>
-                {f.gain !== undefined && <span className="gk-bshop__gain gk-num">{f.gain}</span>}
+                {f.value}
+                {f.gain !== undefined && <span className="gk-bshop__gain">{f.gain}</span>}
               </span>
             ))}
           </span>
         )}
-        <span className="gk-bshop__name">{name}</span>
-        <span className="gk-bshop__price">{locked === null ? cost : <LockBadge reason={locked} />}</span>
+        <span className="gk-bshop__foot">
+          {locked === null ? cost
+            : done ? <span className="gk-bshop__done"><Glyph id="check" />{locked}</span>
+            : unlock ? <span className="gk-bshop__unlock gk-num" title={locked}><Glyph id="lock" /><img src={unlock.art} alt="" draggable={false} />{unlock.level}</span>
+            : <LockBadge reason={locked} />}
+        </span>
       </button>
       {info && <button type="button" className="gk-bshop__info" aria-label={info.label} onClick={() => { playSound('tap'); haptic('tap'); info.onPress(); }}><Glyph id="help" /></button>}
     </div>

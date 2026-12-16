@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { applyCommand, layoutOf, limitAt, settleDoc, starterBase, validateLayout, commandCenterLevel, spanOf, type BaseDoc, type PlacedItem } from '@astera/rules/base2d';
 import { SHOP_TABS, shelfOf, fitsAt, freeSpot, clampOrigin, ghostItem, nextWallSpot, shopEntries } from '../src/v2base/shopModel.js';
@@ -117,10 +119,14 @@ describe('v2 wall chain (CoC)', () => {
 });
 
 
-describe('v2 shop pictures (owner 2026-12-03: the shop showed the old model of a painted building)', () => {
-  it('shows a painted building as its first look, the same picture the field shows', () => {
-    const refinery = shopEntries(base(), 'RESOURCES').find((e) => e.type === 'ALLOY_REFINERY');
-    expect(refinery?.art).toBe('/assets/v2base/icons/ALLOY_REFINERY_1.webp');
+describe('v2 shop pictures (owner 2026-12-16: the build menu showed old paintings, not the models the base stands)', () => {
+  it('shows every thing it sells as a photograph of its own 3D model', () => {
+    for (const tab of Object.keys(SHOP_TABS) as (keyof typeof SHOP_TABS)[]) {
+      for (const entry of shopEntries(base(), tab)) {
+        expect(entry.art).toBe(`/assets/v2base/icons/model/${entry.type}.webp`);
+        expect(existsSync(resolve('public', `.${entry.art}`)), entry.type).toBe(true);
+      }
+    }
   });
 });
 

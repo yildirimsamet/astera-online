@@ -18483,43 +18483,115 @@ html[data-hud-stage="2"] [data-dock] {
 .gk-moonportrait[data-closed] .gk-moonportrait__surface { filter: grayscale(1) brightness(0.55); animation-play-state: paused; }
 @keyframes gk-moon-turn { to { transform: translateX(-136px); } }
 
-/* v2 base shop tile (step 4.4c; facts and information 2026-12-04): the model's picture with the figures it is chosen
-   by beside it, its name, the price (or the lock) along the foot; the information press in the corner. */
+/* ── THE BUILD CARD (v2 shop; redrawn 2026-12-16, owner: "eski, basit, çirkin") — the ship card's language: a cut card,
+   a blueprint bay where the thing stands as its 3D model over a floor line in its shelf's colour, its name, its figures,
+   one foot with the price or the reason. The wrapper is the edge (its clip-path cuts two corners); the press inside is
+   the ground, cut the same, one pixel in. Ready cards wear a lit edge; locked ones show the model as a dark outline. */
+.gk-bshop-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .gk-bshop {
+  --shelf: var(--gk-info);
+  --edge: color-mix(in srgb, var(--gk-info) 16%, transparent);
   position: relative;
-  color: var(--gk-ink);
-  background: linear-gradient(180deg, var(--gk-metal-3), var(--gk-glass-2));
-  transition: transform var(--gk-quick) var(--gk-ease), filter var(--gk-quick) var(--gk-ease);
+  min-width: 0;
+  background: var(--edge);
+  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px));
+  transition: transform var(--gk-quick) var(--gk-ease);
 }
+.gk-bshop[data-family='resource'] { --shelf: var(--gk-gold); }
+.gk-bshop[data-family='defense'] { --shelf: var(--gk-hostile-hi); }
+.gk-bshop[data-family='army'] { --shelf: var(--gk-info); }
+.gk-bshop[data-family='trap'] { --shelf: var(--gk-warn); }
+.gk-bshop[data-state='ready'] { --edge: color-mix(in srgb, var(--shelf) 72%, transparent); }
 .gk-bshop:has(.gk-bshop__go:active) { transform: scale(0.97); }
-.gk-bshop[data-locked] .gk-bshop__go { filter: saturate(0.35) brightness(0.8); }
 .gk-bshop__go {
-  display: grid;
-  grid-template: 64px auto auto / auto minmax(0, 1fr);
-  gap: var(--gk-s1) var(--gk-s1);
-  width: 100%;
-  height: 100%;
-  padding: var(--gk-s2) var(--gk-s2) var(--gk-s3);
+  display: flex;
+  flex-direction: column;
+  width: calc(100% - 2px);
+  height: calc(100% - 2px);
+  margin: 1px;
+  padding: 0;
   border: 0;
-  background: none;
-  color: inherit;
+  color: var(--gk-ink);
+  font: inherit;
   text-align: left;
+  background: linear-gradient(180deg, var(--gk-metal-2) 0%, var(--gk-metal-3) 75%);
+  clip-path: polygon(0 0, calc(100% - 7px) 0, 100% 7px, 100% 100%, 7px 100%, 0 calc(100% - 7px));
   -webkit-tap-highlight-color: transparent;
 }
-.gk-bshop__pic { position: relative; width: 64px; height: 64px; }
-.gk-bshop__pic:only-of-type, .gk-bshop__go:not(:has(.gk-bshop__facts)) .gk-bshop__pic { grid-column: 1 / -1; justify-self: center; }
-.gk-bshop__art { width: 64px; height: 64px; object-fit: contain; }
-.gk-bshop__count { position: absolute; left: -2px; top: -3px; padding: 0 4px; border-radius: 3px; font-size: var(--gk-t-floor); color: var(--gk-ink); background: var(--gk-tag-smoke); }
-.gk-bshop__facts { display: grid; align-content: end; gap: 3px; min-width: 0; padding-bottom: 2px; }
-.gk-bshop__fact { display: flex; align-items: center; gap: 4px; min-width: 0; font-size: var(--gk-t-small); line-height: 1.1; }
-.gk-bshop__fact img, .gk-bshop__fact .gk-glyph { flex: 0 0 auto; width: 13px; height: 13px; object-fit: contain; }
+.gk-bshop[data-state='ready'] .gk-bshop__go { box-shadow: inset 0 1px 0 color-mix(in srgb, var(--gk-ink) 18%, transparent); }
+/* the bay: a blueprint grid, the floor line in the shelf's colour two thirds down, the model standing on it */
+.gk-bshop__bay {
+  position: relative;
+  display: block;
+  height: 92px;
+  background:
+    linear-gradient(180deg, transparent 78%, color-mix(in srgb, var(--shelf) 55%, transparent) 78%, color-mix(in srgb, var(--shelf) 55%, transparent) calc(78% + 1px), transparent calc(78% + 1px)),
+    linear-gradient(180deg, transparent 78%, color-mix(in srgb, var(--gk-outline) 45%, transparent) 78%),
+    repeating-linear-gradient(0deg, color-mix(in srgb, var(--gk-ink) 5%, transparent) 0 1px, transparent 1px 10px),
+    repeating-linear-gradient(90deg, color-mix(in srgb, var(--gk-ink) 5%, transparent) 0 1px, transparent 1px 10px);
+}
+.gk-bshop__art {
+  position: absolute;
+  inset: 6px 6px 4px;
+  width: calc(100% - 12px);
+  height: calc(100% - 10px);
+  object-fit: contain;
+  object-position: center bottom;
+  filter: drop-shadow(0 4px 3px color-mix(in srgb, var(--gk-outline) 70%, transparent));
+}
+.gk-bshop:is([data-state='done'], [data-state='full']) .gk-bshop__art { opacity: 0.55; filter: saturate(0.4) drop-shadow(0 4px 3px color-mix(in srgb, var(--gk-outline) 70%, transparent)); }
+.gk-bshop[data-state='locked'] .gk-bshop__art {
+  filter: brightness(0.08) drop-shadow(1px 0 0 color-mix(in srgb, var(--gk-self) 75%, transparent)) drop-shadow(-1px 0 0 color-mix(in srgb, var(--gk-self) 75%, transparent)) drop-shadow(0 1px 0 color-mix(in srgb, var(--gk-self) 75%, transparent)) drop-shadow(0 -1px 0 color-mix(in srgb, var(--gk-self) 75%, transparent));
+}
+.gk-bshop__count { position: absolute; top: 5px; left: 7px; font-size: var(--gk-t-floor); font-weight: 700; line-height: 1; color: var(--gk-ink); }
+.gk-bshop[data-state='ready'] .gk-bshop__count { color: var(--gk-self-hi); }
+.gk-bshop__name {
+  display: -webkit-box;
+  min-height: calc(2 * 1.2em);
+  overflow: hidden;
+  margin-top: 4px;
+  padding: 0 6px;
+  font-family: var(--gk-font-display);
+  font-size: var(--gk-t-floor);
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  line-height: 1.2;
+  text-transform: uppercase;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+.gk-bshop__facts { display: flex; flex-wrap: wrap; gap: 2px 5px; padding: 3px 6px 5px; }
+.gk-bshop__fact { display: inline-flex; align-items: center; gap: 2px; min-width: 0; font-family: var(--gk-font-display); font-size: var(--gk-t-floor); font-weight: 700; line-height: 1; white-space: nowrap; }
+.gk-bshop__fact img, .gk-bshop__fact .gk-glyph { flex: none; width: 11px; height: 11px; object-fit: contain; }
 .gk-bshop__fact .gk-glyph { color: var(--gk-ink-2); }
-.gk-bshop__gain { color: var(--gk-good); }
-.gk-bshop__name { grid-column: 1 / -1; font-size: var(--gk-t-small); font-weight: 600; line-height: 1.15; }
-.gk-bshop__price { grid-column: 1 / -1; min-height: 18px; font-size: var(--gk-t-small); }
-/* A 26 px mark in a 44 px press. */
-.gk-bshop__info { position: absolute; right: -4px; top: -6px; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: var(--gk-ink); -webkit-tap-highlight-color: transparent; }
-.gk-bshop__info .gk-glyph { width: 20px; height: 20px; padding: 3px; border-radius: 4px; background: var(--gk-steel-lo); box-shadow: 0 0 0 1px var(--gk-glass-edge); }
+.gk-bshop__gain { color: var(--gk-self-hi); }
+/* the foot: the price and the time, or the reason, on a dark strip along the bottom */
+.gk-bshop__foot {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: 24px;
+  margin-top: auto;
+  padding: 2px 6px;
+  background: color-mix(in srgb, var(--gk-outline) 35%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--gk-ink) 6%, transparent);
+  font-size: var(--gk-t-small);
+  font-weight: 700;
+}
+.gk-bshop__foot .gk-cost { gap: 1px 5px; font-size: var(--gk-t-small); }
+.gk-bshop__foot .gk-cost img { width: 14px; height: 14px; }
+.gk-bshop__foot .gk-lock { gap: 2px; padding: 0; border: 0; background: none; box-shadow: none; overflow: hidden; color: var(--gk-silver-lo); font-size: var(--gk-t-floor); white-space: nowrap; text-overflow: ellipsis; }
+.gk-bshop__foot .gk-lock .gk-glyph { flex: none; width: 11px; height: 11px; }
+.gk-bshop__unlock { display: inline-flex; align-items: center; gap: 3px; color: var(--gk-silver-lo); font-family: var(--gk-font-display); font-size: var(--gk-t-small); line-height: 1; }
+.gk-bshop__unlock .gk-glyph { flex: none; width: 11px; height: 11px; }
+.gk-bshop__unlock img { flex: none; width: 20px; height: 20px; object-fit: contain; }
+.gk-bshop__done { display: inline-flex; align-items: center; gap: 2px; color: var(--gk-good); font-size: var(--gk-t-floor); white-space: nowrap; }
+.gk-bshop__done .gk-glyph { flex: none; width: 11px; height: 11px; }
+/* A 20 px mark in a 32 px press, as on the ship card. */
+.gk-bshop__info { position: absolute; top: 2px; right: 2px; z-index: 2; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; background: none; color: var(--gk-ink); -webkit-tap-highlight-color: transparent; }
+.gk-bshop__info .gk-glyph { width: 20px; height: 20px; padding: 3px; border-radius: 4px; background: linear-gradient(180deg, var(--gk-steel-hi), var(--gk-steel-lo)); box-shadow: 0 0 0 1px var(--gk-outline), 0 2px 0 var(--gk-outline); }
 .gk-bshop__info:active .gk-glyph { transform: translateY(1px); }
 
 /* A building's roof tag (SiteTag), in the world over the base (owner 2026-12-03): few words, small, still,

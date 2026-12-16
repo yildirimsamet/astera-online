@@ -9,6 +9,9 @@ import { BaseScene } from './BaseScene.js';
 import { HangarFleet } from './HangarFleet.js';
 import { InfoSheet } from './InfoSheet.js';
 import { UpgradeSheet } from './UpgradeSheet.js';
+import { IconShot } from './IconShot.js';
+import { ShopSheet } from './ShopSheet.js';
+import { SHOP_TABS, type ShopTab } from './shopModel.js';
 import { cardOf } from './cardModel.js';
 import { itemAt, nearestTile, sceneItems, type SceneItem } from './baseView.js';
 import { workMotion } from './machines.js';
@@ -46,6 +49,15 @@ export function V2BaseLab() {
     const doc = starterBase(Date.now());
     const card = cardOf(doc, 'cc', Date.now());
     if (card) return <UpgradeSheet type="COMMAND_CENTER" card={card} held={doc.econ.resources} gems={doc.econ.gems} onConfirm={() => undefined} onBuild={() => undefined} onClose={() => undefined} />;
+  }
+  // `?v2base=1&icon=TYPE&level=N`: one building as the shop's picture (tools/v2-building-icons.mjs).
+  const icon = params.get('icon');
+  if (icon !== null && isBaseItemType(icon)) return <IconShot type={icon} level={Number(params.get('level') ?? 1)} />;
+  // `?v2base=1&shop=TAB`: the build menu on that shelf, on the starter base with resources to spare.
+  const shop = params.get('shop');
+  if (shop !== null) {
+    const doc = starterBase(Date.now());
+    return <ShopSheet doc={doc} held={{ alloy: 50_000, crystal: 50_000, deuterium: 5_000, gem: 500 }} tab={shop in SHOP_TABS ? shop as ShopTab : 'RESOURCES'} onChoose={() => undefined} onClose={() => undefined} />;
   }
   if (stage !== null && isBaseItemType(stage)) return <InfoSheet type={stage} level={Number(params.get('level') ?? 1)} {...(stage === 'FLEET_HANGAR' && params.has('fleet') ? { foot: <HangarFleet army={fleet} /> } : {})} onClose={() => undefined} />;
   if (practice === '1') return <PracticeRaidScreen onDone={() => undefined} />;

@@ -2,7 +2,7 @@ import {
   GRID, V2_STRATEGIC_WEAPONS_ENABLED, buildSeconds, canTurn, commandCenterLevel, isTrap, layoutOf, levelsOf, limitAt, nextDockPrice, spanOf, validateLayout,
   type BaseDoc, type BaseItemType, type PlacedItem,
 } from '@astera/rules/base2d';
-import { itemArt } from './art.js';
+import { modelArt } from './art.js';
 import { sceneItems, type SceneItem } from './baseView.js';
 
 /**
@@ -33,7 +33,7 @@ export interface ShopEntry {
   cost: number;
   resource: string;
   seconds: number;
-  /** Its picture: a painted building's first look, or its plain icon. */
+  /** Its picture: its 3D model as the base stands it. */
   art: string;
 }
 
@@ -46,7 +46,7 @@ export function shopEntries(doc: BaseDoc, tab: ShopTab): ShopEntry[] {
     const limit = limitAt(type, km);
     let unlockKm: number | null = null;
     if (built >= limit) for (let k = km + 1; k <= MAX_KM && unlockKm === null; k++) if (limitAt(type, k) > built) unlockKm = k;
-    const art = itemArt(type, 1);
+    const art = modelArt(type);
     if (type === 'BUILDER_DOCK') return { type, built, limit, unlockKm, cost: nextDockPrice(built) ?? 0, resource: 'GEMS', seconds: 0, art };
     const first = levelsOf(type)[0];
     return { type, built, limit, unlockKm, cost: first?.cost ?? 0, resource: first?.resource ?? 'ALLOY', seconds: buildSeconds(type, 1, doc.tree), art };

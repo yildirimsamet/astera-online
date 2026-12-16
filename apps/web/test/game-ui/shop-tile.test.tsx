@@ -51,4 +51,34 @@ describe('the shop tile', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Bilgi' }));
     expect(onInfo).toHaveBeenCalledTimes(1);
   });
+
+  /** Owner 2026-12-16: the cards were old, plain and ugly; the new card says its state at a glance, as the ship cards do. */
+  it('wears its state and its shelf: ready, locked, or every one already built', () => {
+    const { container, rerender } = render(<ShopTile tile="BASTION" family="defense" art="/b.webp" name="Bastiyon" count="0/1" cost={<span data-cost="">250</span>} onPress={() => undefined} />);
+    const card = () => container.querySelector('[data-tile]');
+    expect(card()).toHaveAttribute('data-state', 'ready');
+    expect(card()).toHaveAttribute('data-family', 'defense');
+    rerender(<ShopTile tile="BASTION" family="defense" art="/b.webp" name="Bastiyon" count="0/0" cost={null} locked="Komuta Merkezi 3" onPress={() => undefined} />);
+    expect(card()).toHaveAttribute('data-state', 'locked');
+  });
+
+  it('a thing whose every one stands says so without a lock, and a press does nothing', () => {
+    const onPress = vi.fn();
+    const { container } = render(<ShopTile tile="ALLOY_REFINERY" art="/r.webp" name="Rafineri" count="1/1" cost={<span data-cost="">300</span>} locked="Hepsi kurulu" done onPress={onPress} />);
+    expect(container.querySelector('[data-tile]')).toHaveAttribute('data-state', 'done');
+    expect(screen.getByText('Hepsi kurulu')).toBeInTheDocument();
+    expect(container.querySelector('[data-cost]')).toBeNull();
+    expect(container.querySelector('.gk-lock')).toBeNull();
+    fireEvent.click(screen.getByRole('button'));
+    expect(onPress).not.toHaveBeenCalled();
+  });
+
+  it('one that stands but may not have another yet shows its model, not an outline, and the level that opens the next as a small mark', () => {
+    const { container } = render(<ShopTile tile="ALLOY_REFINERY" art="/r.webp" name="Rafineri" count="1/1" cost={null} locked="Komuta Merkezi 2" owned unlock={{ art: '/cc.webp', level: 2 }} onPress={() => undefined} />);
+    expect(container.querySelector('[data-tile]')).toHaveAttribute('data-state', 'full');
+    const mark = container.querySelector('.gk-bshop__unlock');
+    expect(mark?.querySelector('img')?.getAttribute('src')).toBe('/cc.webp');
+    expect(mark?.textContent).toBe('2');
+    expect(screen.getByRole('button', { name: /Komuta Merkezi 2/ })).toHaveAttribute('aria-disabled', 'true');
+  });
 });
