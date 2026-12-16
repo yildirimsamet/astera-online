@@ -136,9 +136,11 @@ function SceneLab() {
   const [picked, setPicked] = useState<string>('');
   // `busy=1`: every building is being upgraded, so its builder drone shows.
   const busy = useMemo(() => new Set(params.get('busy') === '1' ? items.filter((i) => i.kind === 'BUILDING').map((i) => i.id) : []), [items, params]);
-  // `work=1`: every other building at work, the rest stopped (owner 2026-12-15: the base must read alive at a glance).
-  const working = useMemo(() => new Set(params.get('work') === '1' ? items.filter((i, n) => i.kind === 'BUILDING' && n % 2 === 0).map((i) => i.id) : []), [items, params]);
-  const live = useMemo(() => new Map(params.get('work') === '1' ? items.filter((i) => i.kind === 'BUILDING').map((i) => [i.id, { mode: working.has(i.id) ? 'on' as const : 'off' as const }]) : []), [items, params, working]);
+  // `work=1`: every other building at work, the rest stopped (owner 2026-12-15: the base must read alive at a glance);
+  // `work=all`: every one at work.
+  const work = params.get('work');
+  const working = useMemo(() => new Set(work === '1' || work === 'all' ? items.filter((i, n) => i.kind === 'BUILDING' && (work === 'all' || n % 2 === 0)).map((i) => i.id) : []), [items, work]);
+  const live = useMemo(() => new Map(work === '1' || work === 'all' ? items.filter((i) => i.kind === 'BUILDING').map((i) => [i.id, { mode: working.has(i.id) ? 'on' as const : 'off' as const }]) : []), [items, work, working]);
   const motion = useCallback((item: SceneItem, seconds: number) => workMotion(working.has(item.id) ? 'WORKING' : null, seconds), [working]);
   return (
     <div style={{ position: 'fixed', inset: 0 }}>
