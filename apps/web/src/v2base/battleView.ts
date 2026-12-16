@@ -1,13 +1,13 @@
 import { GRID } from '@astera/rules/base2d';
 import {
   BASE_SIDES, FIELD_GAP, FIELD_ROLE, MEYDAN, TAUNT_RADIUS, bodiesOf, createField, fieldToWorld, isFocusCommand, isOrderCommand,
-  type BaseSide, type BattleState, type FieldEvent, type FieldShip, type SiegeZone,
+  type BaseSide, type BattleState, type FieldEvent, type FieldShip, type SiegeState, type SiegeZone,
 } from '@astera/rules/siege2d';
 import { ISO, fitZoom, tacticalPose, type Pose } from './cameraView.js';
 import { flightHeight } from './shipLook.js';
 import { FIELD, lineUpZoom } from './terrain.js';
 import { canFocus, roomOf, shipsAt, type LiveRaid } from './liveRaid.js';
-import { unitSprites, type SiegeMoment, type UnitSprite } from './siegeView.js';
+import { barrierLeft, unitSprites, type SiegeMoment, type UnitSprite } from './siegeView.js';
 
 /**
  * THE MEYDAN ON SCREEN (meydan plan 2026-12-06). Before the battle the fleet hovers where it will line up on the
@@ -273,13 +273,24 @@ export function tauntRings(live: LiveRaid): TauntRing[] {
         lure: FIELD_ROLE[u.ship].taunts && u.team === 'ATTACK',
       }));
   }
-  if (b.phase === 'SIEGE') return [];
+  if (b.phase === 'SIEGE') return siegeRings(b.siege);
   const chosen = new Set(live.chosen);
   return b.field.ships.filter((u) => u.alive && (u.taunts || u.barrierMax > 0) && u.jammed === 0).map((u) => {
     const at = fieldToWorld(b.side, u.x, u.y);
     const lure = u.taunts && u.team === 'ATTACK' && chosen.has(u.fleetIdx);
     return { idx: u.idx, ...at, radius: TAUNT_RADIUS, team: u.team, face: ringYaw(at, frontOf(b, u)), guard: u.barrierMax > 0 ? guardOf(u) : 0, lure };
   });
+}
+
+/**
+ * In the siege a Shield's barrier works as on the field (Faz 5 step 5.2), so its arc stands round it the same way: facing
+ * its nose, as wide as what is left. No lure: the siege has no taunt.
+ */
+export function siegeRings(s: SiegeState): TauntRing[] {
+  return s.units.filter((u) => u.alive && u.barrierMax > 0).map((u) => ({
+    idx: u.idx, x: u.x, y: u.y, radius: TAUNT_RADIUS, team: u.team,
+    face: ringYaw(u, { x: u.x + Math.cos(u.face), y: u.y + Math.sin(u.face) }), guard: barrierLeft(u), lure: false,
+  }));
 }
 
 /** The capsules lying now: those thrown on the field (turned onto the base's tiles), then the siege's own. */

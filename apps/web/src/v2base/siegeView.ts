@@ -1,5 +1,5 @@
 import { destructionPercent, lootTaken, starsOf, type LayoutItem, type LootTable, type ShipType, type StoredResource } from '@astera/rules/base2d';
-import { SIEGE, placed, shipProfile, siegeResult, type SiegeState } from '@astera/rules/siege2d';
+import { SIEGE, placed, shipProfile, siegeResult, type SiegeState, type SiegeUnit } from '@astera/rules/siege2d';
 import { sceneItems, type SceneItem } from './baseView.js';
 import { KIT_OBSTACLES } from './kitModels.js';
 import type { Motion } from './machines.js';
@@ -60,6 +60,13 @@ export interface SiegeMoment {
   x0: number; y0: number; x1: number; y1: number;
 }
 
+/** A gun's bolt in the siege flies about this long (siegeFx `shot`): a stopped one lights the barrier as it lands. */
+const GUARD_FLIGHT = 0.15;
+
+/** A Shield's barrier left, 0–1: nothing while it is down (as on the field, K1b). */
+export const barrierLeft = (u: Pick<SiegeUnit, 'barrier' | 'barrierMax' | 'down'>): number =>
+  (u.down > 0 || u.barrierMax <= 0 ? 0 : u.barrier / u.barrierMax);
+
 /** Compares each frame with the last: who just fired, landed, fell, broke or was lost. */
 export class SiegeWatcher {
   private cooldown: number[] = [];
@@ -70,6 +77,8 @@ export class SiegeWatcher {
   private hp: number[] = [];
   private walls: Uint8Array | null = null;
   private wallHp: Float64Array | null = null;
+  private barrier: number[] = [];
+  private down: number[] = [];
 
   observe(s: SiegeState): SiegeMoment[] {
     const out: SiegeMoment[] = [];
@@ -96,6 +105,24 @@ export class SiegeWatcher {
         });
       }
       this.unitCooldown[u.idx] = u.cooldown;
+    }
+    // A Shield's barrier, as on the field (Faz 5): a shot it stopped, its breaking, its coming back (K1/K1b).
+    const shots = out.filter((m) => m.kind === 'SHOT');
+    for (const u of s.units) {
+      if (u.barrierMax <= 0) continue;
+      const wasBarrier = this.barrier[u.idx], wasDown = this.down[u.idx] ?? 0;
+      this.barrier[u.idx] = u.barrier;
+      this.down[u.idx] = u.down;
+      if (!u.alive || wasBarrier === undefined) continue;
+      const front = { x1: u.x + Math.cos(u.face), y1: u.y + Math.sin(u.face) };
+      if (wasDown === 0 && u.down > 0) out.push({ kind: 'SHATTER', by: u.ship, from: u.idx, x0: u.x, y0: u.y, ...front });
+      else if (wasDown > 0 && u.down === 0) out.push({ kind: 'RAISE', by: u.ship, from: u.idx, x0: u.x, y0: u.y, ...front });
+      else if (u.down === 0 && u.barrier < wasBarrier) {
+        // The gun that fired nearest it this frame, or (none seen) its front, which is where a stopped shot comes from.
+        const gun = shots.reduce<SiegeMoment | null>((a, m) => (!a || Math.hypot(m.x0 - u.x, m.y0 - u.y) < Math.hypot(a.x0 - u.x, a.y0 - u.y) ? m : a), null);
+        const from = gun ? { x0: gun.x0, y0: gun.y0 } : { x0: front.x1, y0: front.y1 };
+        out.push({ kind: 'GUARD', by: u.ship, to: u.idx, ...from, x1: u.x, y1: u.y, flight: GUARD_FLIGHT });
+      }
     }
     for (const t of s.traps) {
       if ((this.armed[t.idx] ?? true) && !t.armed) out.push({ kind: 'TRAP', by: t.type, x0: t.cx, y0: t.cy, x1: t.cx, y1: t.cy });
@@ -176,6 +203,7 @@ export interface UnitSprite { idx: number; ship: ShipType; team: 'ATTACK' | 'DEF
 export function unitSprites(s: SiegeState): UnitSprite[] {
   return s.units.filter((u) => u.alive).map((u) => ({
     idx: u.idx, ship: u.ship, team: u.team, x: u.x, y: u.y, health: u.maxHp > 0 ? u.hp / u.maxHp : 0, faded: u.stealth > 0,
+    ...(u.barrierMax > 0 ? { guard: barrierLeft(u) } : {}),
   }));
 }
 
