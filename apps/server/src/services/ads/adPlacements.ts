@@ -1,6 +1,19 @@
+import { eq } from 'drizzle-orm';
 import { z } from 'zod';
-import type { AdPlacementId } from '@astera/rules';
+import {
+  AD_QUEUE_SPEEDUP_FALLBACK_GEMS,
+  AD_QUEUE_SPEEDUP_MIN_REMAINING_MS,
+  AD_QUEUE_SPEEDUP_MS,
+  AD_SHOP_GEMS_REWARD,
+  type AdPlacementId,
+} from '@astera/rules';
+import { queueRemainingMs, reduceQueueTime, type QueueSpeedupTarget } from '@astera/rules/base2d';
 import type { Tx } from '../../db/client.js';
+import { v2Bases } from '../../db/schema.js';
+import { publish } from '../../stream/bus.js';
+import { docOf, lockBases, saveBase, settleRow } from '../v2/base.js';
+import { creditAccountGems } from '../v2/gems.js';
+import { readHome } from '../v2/world.js';
 
 /**
  * WHAT EACH WATCH-TO-EARN PLACEMENT DOES, ONE HANDLER PER PLACEMENT.
@@ -14,6 +27,8 @@ import type { Tx } from '../../db/client.js';
 export interface AdSeat {
   accountId: string;
   playerId: string | null;
+  /** Populated during `grant` so reward ledger lines can reference the exact `ad_watches.id`. */
+  watchId?: string;
 }
 
 export type AdGrantResult =
@@ -43,6 +58,77 @@ const testSignal: AdPlacementHandler = {
   grant: () => Promise.resolve({ kind: 'granted', outcome: { kind: 'test' } }),
 };
 
+/** Owner 2026-12-18: Store rewarded offer — +5 gems per ad, up to 3/day. */
+const v2ShopGems: AdPlacementHandler = {
+  context: z.object({}).strict(),
+  precondition: () => Promise.resolve(null),
+  grant: async (tx, seat, _context, now) => {
+    const ref = seat.watchId ?? `ad:${seat.accountId}:${String(now.getTime())}`;
+    await creditAccountGems(tx, seat.accountId, AD_SHOP_GEMS_REWARD, 'AD_REWARD', ref, now);
+    return { kind: 'granted', outcome: { kind: 'gems', gems: AD_SHOP_GEMS_REWARD } };
+  },
+};
+
+const queueSpeedupContext = z.discriminatedUnion('targetKind', [
+  z.object({ targetKind: z.literal('building'), buildingId: z.string().min(1).max(64) }).strict(),
+  z.object({ targetKind: z.literal('research') }).strict(),
+  z.object({ targetKind: z.literal('module') }).strict(),
+]);
+
+type QueueSpeedupContext = z.infer<typeof queueSpeedupContext>;
+
+const toSpeedupTarget = (ctx: QueueSpeedupContext): QueueSpeedupTarget =>
+  ctx.targetKind === 'building'
+    ? { kind: 'building', buildingId: ctx.buildingId }
+    : { kind: ctx.targetKind };
+
+/**
+ * Owner 2026-12-18: Active queue speedup — -30 min off a running building, research or module job,
+ * up to 5/day. If the job finished while the ad played, pays 5 gems fallback so a watched ad is never lost.
+ */
+const v2QueueSpeedup: AdPlacementHandler = {
+  context: queueSpeedupContext,
+  precondition: async (tx, seat, rawContext, now) => {
+    const ctx = queueSpeedupContext.parse(rawContext);
+    const [row] = await tx.select().from(v2Bases).where(eq(v2Bases.accountId, seat.accountId)).limit(1);
+    if (!row) return 'AD_TARGET_NOT_ACTIVE';
+    const doc = docOf({ ...row, home: await readHome(tx, row.planetId) });
+    const remaining = queueRemainingMs(doc, toSpeedupTarget(ctx), now.getTime());
+    if (remaining <= 0) return 'AD_TARGET_NOT_ACTIVE';
+    if (remaining <= AD_QUEUE_SPEEDUP_MIN_REMAINING_MS) return 'AD_TARGET_ALMOST_DONE';
+    return null;
+  },
+  grant: async (tx, seat, rawContext, now) => {
+    const ctx = queueSpeedupContext.parse(rawContext);
+    const ref = seat.watchId ?? `ad:${seat.accountId}:${String(now.getTime())}`;
+    const [row] = await lockBases(tx, [seat.accountId]);
+    if (!row) {
+      await creditAccountGems(tx, seat.accountId, AD_QUEUE_SPEEDUP_FALLBACK_GEMS, 'AD_REWARD_FALLBACK', ref, now);
+      return { kind: 'granted', outcome: { kind: 'gems_fallback', gems: AD_QUEUE_SPEEDUP_FALLBACK_GEMS } };
+    }
+    if (row.underAttackRaidId) return { kind: 'retry', reason: 'UNDER_ATTACK' };
+    const settled = await settleRow(tx, row, now);
+    const reduced = reduceQueueTime(settled, toSpeedupTarget(ctx), AD_QUEUE_SPEEDUP_MS, now.getTime());
+    if (!reduced.ok) {
+      await creditAccountGems(tx, seat.accountId, AD_QUEUE_SPEEDUP_FALLBACK_GEMS, 'AD_REWARD_FALLBACK', ref, now);
+      return { kind: 'granted', outcome: { kind: 'gems_fallback', gems: AD_QUEUE_SPEEDUP_FALLBACK_GEMS } };
+    }
+    await saveBase(tx, row, reduced.doc, now);
+    await publish(tx, row.home.playerId, 'build_complete');
+    return {
+      kind: 'granted',
+      outcome: {
+        kind: 'speedup',
+        targetKind: ctx.targetKind,
+        seconds: Math.round(reduced.reducedMs / 1000),
+        finished: reduced.finished,
+      },
+    };
+  },
+};
+
 export const AD_HANDLERS: Record<AdPlacementId, AdPlacementHandler> = {
   'test.signal': testSignal,
+  'v2.shop_gems': v2ShopGems,
+  'v2.queue_speedup': v2QueueSpeedup,
 };

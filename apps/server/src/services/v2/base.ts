@@ -48,21 +48,24 @@ export interface BaseView {
   doc: BaseDoc;
 }
 
+/** The commander's base, built on first use inside an existing transaction; returns it locked for update. */
+export async function ensureBaseInTx(tx: Tx, accountId: string, now: Date): Promise<BaseRow> {
+  const existing = await lockBases(tx, [accountId]);
+  if (existing[0]) return existing[0];
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext('v2_base'))`);
+  const found = await tx.select({ accountId: v2Bases.accountId }).from(v2Bases).where(eq(v2Bases.accountId, accountId));
+  if (found.length === 0) {
+    const planetId = await seatCommander(tx, accountId, now);
+    await tx.insert(v2Bases).values({ accountId, planetId, doc: storedDoc(starterBase(now.getTime())), seenAt: now });
+  }
+  const [row] = await lockBases(tx, [accountId]);
+  if (!row) throw new Error('v2 base vanished after insert');
+  return row;
+}
+
 /** The commander's base, built on first use; racing first reads all get the one row. */
 export async function openBase(db: Db, accountId: string, clock: Clock): Promise<BaseRow> {
-  return await readBase(db, accountId) ?? db.transaction(async (tx) => {
-    // One builder at a time, so two new bases never take the same seat.
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('v2_base'))`);
-    const found = await tx.select().from(v2Bases).where(eq(v2Bases.accountId, accountId));
-    if (found.length === 0) {
-      const now = clock.now();
-      const planetId = await seatCommander(tx, accountId, now);
-      await tx.insert(v2Bases).values({ accountId, planetId, doc: storedDoc(starterBase(now.getTime())), seenAt: now });
-    }
-    const [row] = await lockBases(tx, [accountId]);
-    if (!row) throw new Error('v2 base vanished after insert');
-    return row;
-  });
+  return await readBase(db, accountId) ?? db.transaction((tx) => ensureBaseInTx(tx, accountId, clock.now()));
 }
 
 /** One look at a base and its world at one instant, without locking either. */

@@ -296,6 +296,8 @@ export const errors = {
   AD_PLACEMENT_COOLDOWN: 'Bu ödül henüz hazır değil.',
   AD_MIN_GAP: 'Sonraki reklamdan önce biraz bekle.',
   AD_TICKET_UNKNOWN: 'Bu reklam izlemesi bulunamadı.',
+  AD_TARGET_NOT_ACTIVE: 'Hızlandırılacak aktif bir işlem yok.',
+  AD_TARGET_ALMOST_DONE: 'Bu işlem bitmek üzere; reklama gerek yok.',
   RESEARCH_CEILING: "Döteryum Sentezinin {{rung}}. seviyesi, Döteryum Rafinerisini en fazla {{ceiling}}. seviyeye açıyor. Önce araştırmayı ilerlet.",
   RESEARCH_ALREADY_COMPLETE: 'Bu araştırmayı zaten tamamladın',
   RESEARCH_NOT_DISCOVERED: 'Bu araştırmayı henüz keşfetmedin',

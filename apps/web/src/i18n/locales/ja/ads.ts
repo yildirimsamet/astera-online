@@ -43,4 +43,8 @@ export const ads = {
   privacyHint: 'Googleの同意設定',
   testTitle: 'テスト放送',
   testReward: 'テスト信号（ゲーム報酬なし）',
+  shopGemsTitle: '毎日の無料ジェム',
+  shopGemsReward: '+5 ジェム',
+  queueSpeedupTitle: '作業を短縮',
+  queueSpeedupReward: '-30分（完了時は+5ジェム）',
 };

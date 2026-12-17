@@ -22,3 +22,4 @@ export * from './weapons.js';
 export * from './tech.js';
 export * from './capsules.js';
 export * from './modules.js';
+export * from './queueSpeedup.js';

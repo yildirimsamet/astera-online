@@ -1,0 +1,50 @@
+import { describe, expect, it } from 'vitest';
+import {
+  COSMETICS,
+  GEM_PACKS,
+  GEM_PACK_IDS,
+  PLAY_STORE_PRODUCTS,
+  gemPackById,
+  isGemPackId,
+  playSkuForStoreItem,
+  storeItemForPlaySku,
+} from '../src/index.js';
+
+describe('CoC gem packs and Google Play / RevenueCat SKU mapping', () => {
+  it('defines the 6 Clash of Clans gem pack tiers and USD prices', () => {
+    expect(GEM_PACK_IDS).toEqual(['gems-80', 'gems-500', 'gems-1200', 'gems-2500', 'gems-6500', 'gems-14000']);
+    expect(GEM_PACKS.map((p) => [p.id, p.gems, p.usdCents])).toEqual([
+      ['gems-80', 80, 99],
+      ['gems-500', 500, 499],
+      ['gems-1200', 1200, 999],
+      ['gems-2500', 2500, 1999],
+      ['gems-6500', 6500, 4999],
+      ['gems-14000', 14000, 9999],
+    ]);
+    expect(isGemPackId('gems-500')).toBe(true);
+    expect(isGemPackId('planet-lava')).toBe(false);
+    expect(gemPackById('gems-500')?.gems).toBe(500);
+  });
+
+  it('maps every paid cosmetic, the elemental bundle, and all 6 gem packs to valid unique Play SKUs', () => {
+    const paidCosmetics = COSMETICS.filter((c) => !c.free).map((c) => c.id);
+    // 48 paid individual cosmetics + 1 bundle = 49 cosmetic offers + 6 gem packs = 55 Play SKUs.
+    expect(paidCosmetics.length).toBe(48);
+    expect(PLAY_STORE_PRODUCTS.length).toBe(55);
+
+    const skus = new Set<string>();
+    for (const product of PLAY_STORE_PRODUCTS) {
+      // Google Play product IDs: lowercase letters, digits, underscores, dots; starts with letter/digit.
+      expect(product.playSku).toMatch(/^[a-z0-9][a-z0-9._]{2,99}$/);
+      expect(skus.has(product.playSku)).toBe(false);
+      skus.add(product.playSku);
+      expect(playSkuForStoreItem(product.itemId)).toBe(product.playSku);
+      expect(storeItemForPlaySku(product.playSku)).toEqual(product);
+    }
+
+    // Free flags are never mapped to paid Play SKUs.
+    for (const free of COSMETICS.filter((c) => c.free)) {
+      expect(playSkuForStoreItem(free.id)).toBeNull();
+    }
+  });
+});

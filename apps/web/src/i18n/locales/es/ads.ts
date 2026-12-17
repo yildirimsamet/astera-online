@@ -43,4 +43,8 @@ export const ads = {
   privacyHint: 'Opciones de consentimiento de Google',
   testTitle: 'Emisión de prueba',
   testReward: 'Una señal de prueba (sin recompensa de juego)',
+  shopGemsTitle: 'Gemas diarias gratis',
+  shopGemsReward: '+5 Gemas',
+  queueSpeedupTitle: 'Acelerar trabajo',
+  queueSpeedupReward: '-30 min (o +5 Gemas si termina)',
 };

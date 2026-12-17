@@ -327,6 +327,8 @@ export const errors = {
   AD_PLACEMENT_COOLDOWN: 'Diese Belohnung ist noch nicht bereit.',
   AD_MIN_GAP: 'Warte kurz vor der nächsten Werbung.',
   AD_TICKET_UNKNOWN: 'Dieses Ansehen wurde nicht gefunden.',
+  AD_TARGET_NOT_ACTIVE: 'Es läuft kein aktiver Auftrag zum Beschleunigen.',
+  AD_TARGET_ALMOST_DONE: 'Dieser Auftrag ist fast fertig; keine Werbung nötig.',
   RESEARCH_CEILING: "Deuteriumsynthese Stufe {{rung}} erlaubt eine Deuterium-Raffinerie bis Stufe {{ceiling}}. Erhöhe zuerst die Forschungsstufe.",
   RESEARCH_ALREADY_COMPLETE: 'Diese Forschung ist bereits abgeschlossen',
   RESEARCH_NOT_DISCOVERED: 'Diese Forschung wurde nicht entdeckt',

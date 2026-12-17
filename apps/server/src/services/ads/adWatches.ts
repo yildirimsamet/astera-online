@@ -259,7 +259,7 @@ async function grantFor(tx: Tx, watch: typeof adWatches.$inferSelect, now: Date)
   const handler = AD_HANDLERS[watch.placement];
   const context = handler.context.safeParse(watch.context);
   if (!context.success) return { kind: 'void', reason: 'CONTEXT_INVALID' };
-  return handler.grant(tx, { accountId: watch.accountId, playerId: watch.playerId }, context.data, now);
+  return handler.grant(tx, { accountId: watch.accountId, playerId: watch.playerId, watchId: watch.id }, context.data, now);
 }
 
 /** Hand a confirmed watch to its placement. Safe to call any number of times. */

@@ -327,6 +327,8 @@ export const errors = {
   AD_PLACEMENT_COOLDOWN: 'This reward is not ready yet.',
   AD_MIN_GAP: 'Wait a moment before the next ad.',
   AD_TICKET_UNKNOWN: 'This ad watch could not be found.',
+  AD_TARGET_NOT_ACTIVE: 'There is no active work to speed up.',
+  AD_TARGET_ALMOST_DONE: 'This work is almost done; no ad needed.',
   RESEARCH_CEILING: "Deuterium Synthesis level {{rung}} allows Deuterium Refinery up to L{{ceiling}}. Raise the research level first.",
   RESEARCH_ALREADY_COMPLETE: 'That research is already complete',
   RESEARCH_NOT_DISCOVERED: 'That research has not been discovered',

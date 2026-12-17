@@ -327,6 +327,8 @@ export const errors = {
   AD_PLACEMENT_COOLDOWN: 'この報酬はまだ準備できていません。',
   AD_MIN_GAP: '次の広告まで少しお待ちください。',
   AD_TICKET_UNKNOWN: 'この視聴は見つかりませんでした。',
+  AD_TARGET_NOT_ACTIVE: '短縮できる進行中の作業がありません。',
+  AD_TARGET_ALMOST_DONE: 'この作業はもうすぐ完了するため広告は不要です。',
   RESEARCH_CEILING: "重水素合成L{{rung}}では、重水素精製所をL{{ceiling}}まで建設できます。先に研究レベルを上げてください。",
   RESEARCH_ALREADY_COMPLETE: "その研究はすでに完了しています",
   RESEARCH_NOT_DISCOVERED: "その研究は発見されていません",

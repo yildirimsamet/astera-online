@@ -51,4 +51,8 @@ export const ads = {
   privacyHint: 'Google’s consent choices',
   testTitle: 'Test broadcast',
   testReward: 'A test signal (no game reward)',
+  shopGemsTitle: 'Free daily gems',
+  shopGemsReward: '+5 Gems',
+  queueSpeedupTitle: 'Speed up work',
+  queueSpeedupReward: '-30 min (or +5 Gems if finished)',
 };

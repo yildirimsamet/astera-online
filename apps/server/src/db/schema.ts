@@ -6458,7 +6458,11 @@ export const v2Bases = pgTable('v2_bases', {
   index('v2_bases_seen_idx').on(t.seenAt).where(sql`${t.silentSince} is null`),
 ]);
 
-/** Every gem in or out (gems are sold for money, owner 2026-12-02): the balance after each line. */
+/**
+ * Every gem in or out (gems are sold for money, owner 2026-12-02): the balance after each line.
+ * Refunds on already-spent gems create negative gem debt (owner 2026-12-18, CoC model); positive
+ * credits pay that debt down while normal spending (`delta < 0`, non-refund) requires `balance >= 0`.
+ */
 export const v2GemLedger = pgTable('v2_gem_ledger', {
   id: bigserial('id', { mode: 'number' }).primaryKey(),
   accountId: uuid('account_id').notNull().references(() => accounts.id, { onDelete: 'cascade' }),
@@ -6468,8 +6472,36 @@ export const v2GemLedger = pgTable('v2_gem_ledger', {
   ref: text('ref'),
   at: timestamp('at', { withTimezone: true }).notNull(),
 }, (t) => [
-  check('v2_gem_ledger_balance', sql`${t.balance} >= 0`),
+  check(
+    'v2_gem_ledger_balance',
+    sql`${t.balance} >= 0 OR ${t.delta} > 0 OR ${t.reason} IN ('IAP_REFUND', 'POLAR_REFUND', 'SHOPIER_REFUND')`,
+  ),
   index('v2_gem_ledger_account_idx').on(t.accountId, t.at),
+  uniqueIndex('v2_gem_ledger_reason_ref_uniq').on(t.reason, t.ref).where(sql`${t.ref} IS NOT NULL`),
+]);
+
+/**
+ * RevenueCat IAP webhook & REST-sync ledger (owner 2026-12-18).
+ * Every Google Play / App Store transaction is deduplicated by both `id` (event id) and
+ * `(store_transaction_id, type)` so retried webhooks and client syncs never double-grant (EN-03, EN-09).
+ */
+export const revenuecatEvents = pgTable('revenuecat_events', {
+  id: text('id').primaryKey(),
+  type: text('type').notNull(),
+  accountId: uuid('account_id').references(() => accounts.id, { onDelete: 'set null' }),
+  productId: text('product_id').notNull(),
+  storeTransactionId: text('store_transaction_id'),
+  environment: text('environment').notNull(),
+  currency: text('currency'),
+  priceInPurchasedCurrency: real('price_in_purchased_currency'),
+  priceUsd: real('price_usd'),
+  status: text('status').$type<'PROCESSED' | 'IGNORED' | 'REVERSED'>().notNull(),
+  payload: jsonb('payload').$type<Record<string, unknown>>().notNull(),
+  processedAt: timestamp('processed_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  check('revenuecat_events_status_check', sql`${t.status} IN ('PROCESSED', 'IGNORED', 'REVERSED')`),
+  uniqueIndex('revenuecat_events_tx_type_uniq').on(t.storeTransactionId, t.type).where(sql`${t.storeTransactionId} IS NOT NULL`),
+  index('revenuecat_events_account_idx').on(t.accountId, t.processedAt),
 ]);
 
 /** Over the target (`ORBIT_READY`), looking (`SCOUTING`), fighting (`ACTIVE`); fought (`RESOLVED`) or sent home unfought (`TURNED`). The flights either side are `missions`. */

@@ -43,4 +43,8 @@ export const ads = {
   privacyHint: 'Google izin seçenekleri',
   testTitle: 'Test yayını',
   testReward: 'Test sinyali (oyun ödülü yok)',
+  shopGemsTitle: 'Günlük ücretsiz elmas',
+  shopGemsReward: '+5 Elmas',
+  queueSpeedupTitle: 'Süreyi kısalt',
+  queueSpeedupReward: '-30 dk (iş biterse +5 Elmas)',
 };

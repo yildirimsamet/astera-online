@@ -1,7 +1,11 @@
 import { useTranslation } from 'react-i18next';
+import { useQueryClient } from '@tanstack/react-query';
+import { AD_QUEUE_SPEEDUP_MIN_REMAINING_MS } from '@astera/rules';
 import type { BaseCommand, BaseDoc } from '@astera/rules/base2d';
+import { keys } from '../api/keys.js';
 import { Banner, CostLine, GameButton, SectionTag, SiteRow } from '../game-ui/index.js';
 import { countdown } from '../lib/time.js';
+import { RewardedOffer } from '../ui/RewardedOffer.js';
 import { Sheet } from '../v2/kit/Sheet.js';
 import { itemArt } from './art.js';
 import { jobsOf, suggestionsOf } from './buildersModel.js';
@@ -26,9 +30,11 @@ export function BuilderSheet({ doc, now, idle, held, gems, onCommand, onGo, onCl
   onClose: () => void;
 }) {
   const { t } = useTranslation();
+  const queryClient = useQueryClient();
   const jobs = jobsOf(doc, now);
   const next = suggestionsOf(doc, now).slice(0, MOST);
   const name = (type: string) => t(`base2.items.${itemKey(type)}`);
+  const firstSpeedupJob = jobs.find((j) => j.toLevel > 0 && j.endsAt - now > AD_QUEUE_SPEEDUP_MIN_REMAINING_MS);
   return (
     <Sheet kit={{ tone: 'self', meta: t('base2.builders', { idle, total: idle + jobs.length }) }} title={t('base2.builder.title')} detents={['fit']} placement="page" onClose={onClose}>
       <div className="grid gap-3">
@@ -45,6 +51,15 @@ export function BuilderSheet({ doc, now, idle, held, gems, onCommand, onGo, onCl
               ) : undefined}
               onPress={() => { onGo(j.id); }} />
           ))}
+          {firstSpeedupJob && (
+            <RewardedOffer
+              placement="v2.queue_speedup"
+              title={`${t('ads.queueSpeedupTitle')}: ${name(firstSpeedupJob.type)}`}
+              reward={t('ads.queueSpeedupReward')}
+              context={{ targetKind: 'building', buildingId: firstSpeedupJob.id }}
+              onGranted={() => { void queryClient.invalidateQueries({ queryKey: keys.v2Base }); }}
+            />
+          )}
         </div>
         {next.length > 0 && (
           <>

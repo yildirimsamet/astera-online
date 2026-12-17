@@ -1996,6 +1996,13 @@
       "when": 1797551268613,
       "tag": "0284_ad_watches",
       "breakpoints": true
+    },
+    {
+      "idx": 285,
+      "version": "7",
+      "when": 1797551541254,
+      "tag": "0285_revenuecat_iap",
+      "breakpoints": true
     }
   ]
 }

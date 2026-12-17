@@ -327,6 +327,8 @@ export const errors = {
   AD_PLACEMENT_COOLDOWN: 'Esta recompensa aún no está lista.',
   AD_MIN_GAP: 'Espera un momento antes del siguiente anuncio.',
   AD_TICKET_UNKNOWN: 'No se encontró esta visualización.',
+  AD_TARGET_NOT_ACTIVE: 'No hay ningún trabajo activo para acelerar.',
+  AD_TARGET_ALMOST_DONE: 'Este trabajo está casi listo; no hace falta anuncio.',
   RESEARCH_CEILING: "Síntesis de deuterio nivel {{rung}} permite una Refinería de Deuterio hasta nivel {{ceiling}}. Primero aumenta el nivel de investigación.",
   RESEARCH_ALREADY_COMPLETE: 'Esa investigación ya está completa',
   RESEARCH_NOT_DISCOVERED: 'Esa investigación no ha sido descubierta',

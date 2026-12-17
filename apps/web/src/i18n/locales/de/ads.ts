@@ -43,4 +43,8 @@ export const ads = {
   privacyHint: 'Einwilligungsoptionen von Google',
   testTitle: 'Testsendung',
   testReward: 'Ein Testsignal (keine Spielbelohnung)',
+  shopGemsTitle: 'Tägliche Gratis-Edelsteine',
+  shopGemsReward: '+5 Edelsteine',
+  queueSpeedupTitle: 'Bauzeit verkürzen',
+  queueSpeedupReward: '-30 Min. (oder +5 Edelsteine falls fertig)',
 };

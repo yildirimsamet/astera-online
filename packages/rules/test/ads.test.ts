@@ -4,6 +4,10 @@ import {
   AD_HOUR_MS,
   AD_LIMITS,
   AD_PLACEMENTS,
+  AD_QUEUE_SPEEDUP_FALLBACK_GEMS,
+  AD_QUEUE_SPEEDUP_MIN_REMAINING_MS,
+  AD_QUEUE_SPEEDUP_MS,
+  AD_SHOP_GEMS_REWARD,
   adAllowance,
   type AdPlacementRule,
   type AdWatch,
@@ -109,5 +113,14 @@ describe('ad allowance — the owner caps of 2026-11-10', () => {
   it('reports the latest watch whatever order the history arrives in', () => {
     const result = adAllowance([test(-2 * MIN), test(-90 * MIN), test(-30 * MIN)], signal, NOW);
     expect(result).toMatchObject({ lastWatchedAt: NOW - 2 * MIN, placementLastWatchedAt: NOW - 2 * MIN });
+  });
+
+  it('defines live v2 placements with the owner reward and daily limits (2026-12-18)', () => {
+    expect(AD_PLACEMENTS['v2.shop_gems']).toEqual({ perDay: 3, cooldownMs: 0, testOnly: false });
+    expect(AD_PLACEMENTS['v2.queue_speedup']).toEqual({ perDay: 5, cooldownMs: 0, testOnly: false });
+    expect(AD_SHOP_GEMS_REWARD).toBe(5);
+    expect(AD_QUEUE_SPEEDUP_MS).toBe(30 * MIN);
+    expect(AD_QUEUE_SPEEDUP_MIN_REMAINING_MS).toBe(60_000);
+    expect(AD_QUEUE_SPEEDUP_FALLBACK_GEMS).toBe(5);
   });
 });
