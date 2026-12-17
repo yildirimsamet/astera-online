@@ -42,6 +42,8 @@ import { registerRewardRoutes } from './routes/rewards.js';
 import { registerDailyQuestRoutes } from './routes/dailyQuests.js';
 import { registerSynthesisRoutes } from './routes/synthesis.js';
 import { registerWelcomeRoutes } from './routes/welcome.js';
+import { registerAdRoutes } from './routes/ads.js';
+import { AdmobKeyRing, type FetchAdmobKeys } from './services/ads/admobSsv.js';
 import { registerBrandRecallRoutes } from './routes/brandRecall.js';
 import { registerIntelRoutes } from './routes/intel.js';
 import { registerGalaxyRoutes } from './routes/galaxy.js';
@@ -171,6 +173,8 @@ export interface BuildAppOptions {
   logger?: FastifyBaseLogger;
   db?: Db;
   mailer?: TransactionalMailer;
+  /** Google's AdMob verifier-key file; tests hand in their own. */
+  admobKeys?: FetchAdmobKeys;
 }
 
 export interface BuiltApp {
@@ -608,6 +612,7 @@ export function buildApp(opts: BuildAppOptions): BuiltApp {
     registerDailyQuestRoutes(app);
     registerSynthesisRoutes(app);
     registerWelcomeRoutes(app);
+    registerAdRoutes(app, opts.env, new AdmobKeyRing(opts.admobKeys));
     registerIntelRoutes(app);
     registerGalaxyRoutes(app);
     registerMonumentRoutes(app);

@@ -4,6 +4,7 @@ import { RAID_APPROACH_PAYLOAD_KIND, RAID_ORBIT_LAST_KIND, RAID_ORBIT_READY_KIND
 import { settleBaseAt } from '../services/v2/base.js';
 import { z } from 'zod';
 import { MOON_LOCATION, PLANET_LOCATION } from '../services/unitLocation.js';
+import { settleAdWatchLater } from '../services/ads/adWatches.js';
 import { prepareBattleReplay, persistBattleReplay } from '../services/battleReplay.js';
 import { shipReadyNotice } from '../services/arenaReady.js';
 import { finishArenaTeamSeason } from '../services/arenaTeams.js';
@@ -3442,6 +3443,10 @@ export const HANDLERS: Partial<Record<EventRow['kind'], Handler>> = {
         throw error;
       }
     }
+  },
+  ad_settle: async ({ db, clock }, event) => {
+    if (!event.refId) throw new Error('ad_settle without refId');
+    await settleAdWatchLater(db, event.refId, clock.now());
   },
   paid_alert: async ({ db, clock }, event) => {
     if (!event.refId) throw new Error('paid_alert without refId');

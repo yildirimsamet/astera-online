@@ -111,6 +111,14 @@ const schema = z.object({
     try { return parseServiceAccount(value.trim()); }
     catch { ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'FCM_SERVICE_ACCOUNT is not a base64 Firebase service-account key' }); return z.NEVER; }
   }),
+  /** Rewarded ads (AdMob, Android). Off until the operator turns them on. 2026-11-10. */
+  ADMOB_ENABLED: z.enum(['true', 'false']).default('false').transform(value => value === 'true'),
+  /** The rewarded ad unit clients load; served by the API so it can change without an app release. */
+  ADMOB_REWARDED_AD_UNIT: z.literal('').or(z.string().regex(/^ca-app-pub-\d{16}\/\d{10}$/)).default(''),
+  /** Keys the opaque user id Google sees in place of the account id. */
+  ADMOB_SSV_USER_SECRET: z.string().default(''),
+  /** Dev and stage: offer the `test.signal` placement and its Google-free completion route. */
+  ADS_TEST_PLACEMENT: z.enum(['true', 'false']).default('false').transform(value => value === 'true'),
   /** Public folder of `<item>.jpg`; Shopier fetches the product image from here (jpg/png only). */
   SHOPIER_IMAGE_BASE_URL: z.literal('').or(z.string().url().startsWith('https://')).default('')
     .transform(value => value.replace(/\/+$/, '')),
@@ -318,6 +326,9 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
   }
   if (parsed.data.NODE_ENV === 'production' && parsed.data.NATIVE_APP_ORIGINS.includes('http://localhost')) {
     throw new Error('The HTTP native-local origin is not allowed in production');
+  }
+  if (parsed.data.ADMOB_ENABLED && (!parsed.data.ADMOB_REWARDED_AD_UNIT || parsed.data.ADMOB_SSV_USER_SECRET.length < 32)) {
+    throw new Error('ADMOB_ENABLED requires ADMOB_REWARDED_AD_UNIT and a 32-character ADMOB_SSV_USER_SECRET');
   }
   if (parsed.data.NODE_ENV === 'production' && parsed.data.ARENA_DEV) {
     throw new Error('ARENA_DEV cannot be enabled in production');

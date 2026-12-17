@@ -99,6 +99,8 @@ export const keys = {
   rewards: ['rewards'],
   dailyQuests: ['dailyQuests'],
   synthesis: ['synthesis'],
+  /** Rewarded ads: the account's rights and every offered placement. */
+  ads: ['ads'],
   mining: ['mining'],
   /** The pirates this commander can see, from one of their worlds. D150. */
   pirates: ['pirates'],

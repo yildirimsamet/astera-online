@@ -1,0 +1,20 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+/**
+ * The Android app can show rewarded ads through Google Mobile Ads. Play reviews the
+ * privacy policy against the SDK's data use, so both language versions say what is
+ * sent, that watching is optional, and where the ad privacy choice is reopened.
+ */
+const page = (name: string) => readFileSync(resolve(import.meta.dirname, '../public', name), 'utf8');
+
+describe('the privacy policy covers rewarded ads in the Android app', () => {
+  it.each([
+    ['privacy.html', /Google Mobile Ads/, /Advertising ID/, /optional/i, /Ad privacy/],
+    ['gizlilik-politikasi.html', /Google Mobile Ads/, /Reklam Kimliği/, /isteğe bağlı/i, /Reklam gizliliği/],
+  ])('%s', (name, ...expected) => {
+    const html = page(name);
+    for (const pattern of expected) expect(html).toMatch(pattern);
+  });
+});

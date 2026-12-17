@@ -25,6 +25,8 @@ function requireFirebase(path: string): void {
 }
 
 /** Node-only signing inputs. Passwords never become VITE variables or artifact metadata. */
+const ADMOB_SAMPLE_APP_ID = 'ca-app-pub-3940256099942544~3347511713';
+
 export function androidRelease(env: Record<string, string | undefined>, repositoryRoot: string) {
   if (env.VITE_ASTERA_PLATFORM !== 'native-production') throw new Error('Android release requires native-production');
   mobileBuild(env);
@@ -39,6 +41,9 @@ export function androidRelease(env: Record<string, string | undefined>, reposito
   if (!versionName.trim() || /[\r\n\0]/.test(versionName)) throw new Error('Invalid ASTERA_ANDROID_VERSION_NAME');
   const keyAlias = required('ASTERA_ANDROID_KEY_ALIAS');
   if (!/^[a-zA-Z0-9._-]{1,64}$/.test(keyAlias)) throw new Error('Invalid ASTERA_ANDROID_KEY_ALIAS');
+  // Google's sample App ID serves only test ads; a store build must carry the real one.
+  const admobAppId = required('ASTERA_ADMOB_APP_ID');
+  if (!/^ca-app-pub-\d{16}~\d{10}$/.test(admobAppId) || admobAppId === ADMOB_SAMPLE_APP_ID) throw new Error('Invalid ASTERA_ADMOB_APP_ID');
   const repository = realpathSync(repositoryRoot);
   const privateFile = (name: string, input = required(name)): string => {
     if (!isAbsolute(input)) throw new Error(`${name} must be an absolute private file path`);

@@ -113,6 +113,7 @@ import { SkinInventoryContent } from '../../screens/SkinInventoryScreen.js';
 import AdminPanel from '../../screens/AdminPanel.js';
 import { PLANET_SKIN_CATALOG, SKIN_COLLECTIONS } from '../../ui/skinCatalog.js';
 import { PLANET_SKIN_IDS, REWARD_CHAINS, welcomeBox, type PlanetSkinId, type WelcomeBoxReward } from '@astera/rules';
+import { RewardedOfferGallery } from './RewardedOfferGallery.js';
 
 /**
  * THE v2 GALLERY — every kit and HUD piece with fixture data, for the camera.
@@ -1595,6 +1596,7 @@ function Views({ view }: { view: string }) {
   if (view === 'clan-pact') return <GalleryClan tab="overview" outside pact />;
   // G12-a: the Yarık team over the clan's overview, as the leader's lobby (the audit answers `/arena/team`).
   if (view === 'clan-arena') return <GalleryClan tab="overview" arena />;
+  if (view === 'rewarded-offer') return <RewardedOfferGallery />;
   if (view === 'menu' || view === 'menu-settings' || view === 'menu-academy' || view === 'menu-community' || view === 'menu-ended') return <GalleryCommander page={view} />;
   if (view === 'leaderboard') return <GalleryCommander page="leaderboard" />;
   if (view === 'leaderboard-archive') return <GalleryCommander page="leaderboard-archive" />;

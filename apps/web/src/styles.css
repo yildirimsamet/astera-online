@@ -701,6 +701,19 @@ html:lang(ja) {
   }
 }
 
+/** A rewarded ad paid out: a ring thrown off the receiving dish. */
+@keyframes signal-burst {
+  from {
+    transform: scale(0.6);
+    opacity: 0.95;
+  }
+
+  to {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+}
+
 /** Loading: a light passing under a plate rather than a spinner. */
 @keyframes shimmer {
   from {

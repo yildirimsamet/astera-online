@@ -88,6 +88,11 @@ x-api: &api
     SHOPIER_WEBHOOK_TOKENS: ${SHOPIER_WEBHOOK_TOKENS:-}
     SHOPIER_PRICES: ${SHOPIER_PRICES:-}
     SHOPIER_IMAGE_BASE_URL: ${SHOPIER_IMAGE_BASE_URL:-}
+    ADMOB_ENABLED: ${ADMOB_ENABLED:-false}
+    ADMOB_REWARDED_AD_UNIT: ${ADMOB_REWARDED_AD_UNIT:-}
+    ADMOB_SSV_USER_SECRET: ${ADMOB_SSV_USER_SECRET:-}
+    # The test broadcast pays nothing and is completed by the server itself: never in production.
+    ADS_TEST_PLACEMENT: 'false'
     CHAT_MEDIA_DIR: /data/chat-media
     ADMIN_USERNAMES: ${ADMIN_USERNAMES:-}
     ANALYTICS_ENABLED: ${ANALYTICS_ENABLED:-false}

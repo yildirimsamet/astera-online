@@ -11,6 +11,8 @@ if (!appIds.containsKey(mobileTarget) || capacitorConfig.appId != appIds[mobileT
 
 // Store builds are explicit and use private, repository-external signing files.
 def storeRelease = providers.gradleProperty('asteraStoreRelease').orNull == 'true'
+// Google's sample App ID serves only test ads: debug, local and staging builds use it; a store build must not.
+def admobSampleAppId = 'ca-app-pub-3940256099942544~3347511713'
 def releaseInputs = [:]
 if (storeRelease) {
     def api = new URI(capacitorConfig.plugins?.AsteraSession?.apiUrl ?: '')
@@ -37,6 +39,10 @@ if (storeRelease) {
         throw new GradleException('Invalid ASTERA_ANDROID_VERSION_NAME')
     }
     if (!(alias ==~ /[a-zA-Z0-9._-]{1,64}/)) throw new GradleException('Invalid ASTERA_ANDROID_KEY_ALIAS')
+    def admob = required('ASTERA_ADMOB_APP_ID')
+    if (!(admob ==~ /ca-app-pub-[0-9]{16}~[0-9]{10}/) || admob == admobSampleAppId) {
+        throw new GradleException('Invalid ASTERA_ADMOB_APP_ID')
+    }
     def repository = rootProject.projectDir.parentFile.parentFile.parentFile.canonicalFile.toPath()
     def privateFile = { name ->
         def input = new File(required(name))
@@ -57,7 +63,7 @@ if (storeRelease) {
         throw new GradleException('Empty ASTERA_ANDROID_PASSWORD_FILE')
     }
     releaseInputs = [versionCode: code.toInteger(), versionName: version,
-        keystore: keystore, password: lines.first(), alias: alias]
+        keystore: keystore, password: lines.first(), alias: alias, admobAppId: admob]
 }
 
 android {
@@ -65,7 +71,8 @@ android {
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
         applicationId capacitorConfig.appId
-        manifestPlaceholders = [asteraAppName: capacitorConfig.appName]
+        manifestPlaceholders = [asteraAppName: capacitorConfig.appName,
+            admobAppId: storeRelease ? releaseInputs.admobAppId : admobSampleAppId]
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode storeRelease ? releaseInputs.versionCode : 1
@@ -119,6 +126,9 @@ dependencies {
     // 5.5 requires compileSdk 37; 5.4 is the latest compatible with this API 36 host.
     implementation "com.squareup.okhttp3:okhttp:5.4.0"
     implementation project(':capacitor-android')
+    // Rewarded ads only (ads/AsteraAdsPlugin): started on the first offer, never at launch.
+    implementation "com.google.android.gms:play-services-ads:25.5.0"
+    implementation "com.google.android.ump:user-messaging-platform:4.0.0"
     testImplementation "junit:junit:$junitVersion"
     // JVM tests use a real JSON parser; Android's unit-test jar contains stubs.
     testImplementation "org.json:json:20250517"

@@ -289,6 +289,9 @@ export function readsForPrivateEvent(kind: string): readonly (readonly string[])
     /** A mission began or an operator granted a reward while this commander was online. */
     case 'reward':
       return [keys.rewards];
+    /** A rewarded ad this commander watched was settled; a placement's own target rides its own read. */
+    case 'ad':
+      return [keys.ads];
     /** A Shopier look paid in another tab arrived, or a refund took it back. */
     case 'cosmetics':
       return [keys.skins];

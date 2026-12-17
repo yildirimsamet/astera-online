@@ -21,7 +21,8 @@ export function resolveCapabilities(platform: Runtime, buildTarget: string) {
     thirdPartyEmbeds: web,
     // A bridge alone does not mean these services have been integrated or configured.
     storeBilling: false,
-    nativeRewardedAds: false,
+    /** AdMob rewarded ads: Android app only, hidden on the web (owner 2026-11-10). */
+    nativeRewardedAds: platform === 'android',
     /** Free queue alerts scheduled on the phone (Bildirim Merkezi, decision 3). */
     localNotifications: platform === 'android',
     nativePush: platform === 'android',

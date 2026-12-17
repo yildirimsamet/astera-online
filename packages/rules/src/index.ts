@@ -75,6 +75,7 @@ export * from './intergalacticConvoy.js';
 export * from './pirates.js';
 export * from './trade.js';
 export * from './rewards.js';
+export * from './ads.js';
 export * from './brandRecall.js';
 export * from './seasonRankRewards.js';
 export * from './legacy.js';

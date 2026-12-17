@@ -5,6 +5,7 @@ import { accountSecurity } from './accountSecurity.js';
 import { unknownSignal } from './unknownSignal.js';
 import { honorBenefits } from './honorBenefits.js';
 import { vacation } from './vacation.js';
+import { ads } from './ads.js';
 import { legacy } from './legacy.js';
 import { notificationCenter } from './notificationCenter.js';
 import { arena } from './arena.js';
@@ -63,6 +64,7 @@ export const en = {
   monument,
   silentSpace,
   vacation, legacy, notificationCenter,
+  ads,
   academy,
   landing,
   servers,

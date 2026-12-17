@@ -26,7 +26,15 @@ type EventStatus = typeof eventStatus.enumValues[number];
  * folded into GLOBAL, because teaching the next reader that "galaxy-wide" and
  * "bolted to one clan" are the same category is how the next event gets it wrong.
  */
-type Policy = 'PERSONAL' | 'BLOCKER' | 'GLOBAL' | 'NEUTRAL' | 'WORLD' | 'CLAN' | 'MONUMENT';
+/**
+ * `ACCOUNT` IS THE EIGHTH, AND IT ARRIVED WITH REWARDED ADS. 2026-11-10.
+ *
+ * A rewarded-ad settle belongs to the account's ad ledger (`ad_watches`), keyed by
+ * the watch, never by the galaxy it was scheduled in. Wherever the commander goes,
+ * the event pays the same watch — KEEP — and its retries schedule into whichever
+ * season the commander then sits in.
+ */
+type Policy = 'PERSONAL' | 'BLOCKER' | 'GLOBAL' | 'NEUTRAL' | 'WORLD' | 'CLAN' | 'MONUMENT' | 'ACCOUNT';
 export type TransferEventDisposition = 'MOVE' | 'KEEP' | 'DEFER' | 'RECONCILE';
 
 /** Every new persisted kind must decide its transfer semantics before compilation. */
@@ -94,6 +102,7 @@ export const TRANSFER_EVENT_POLICIES = {
   moon_gate_ready: 'WORLD',
   // Pending Honor Tier -4 production boundary sync blocks transfer until applied.
   honor_penalty_sync: 'BLOCKER', base_due: 'BLOCKER',
+  ad_settle: 'ACCOUNT',
 } as const satisfies Record<EventKind, Policy>;
 
 /**
@@ -112,7 +121,7 @@ export function transferEventDisposition(
   if (status === 'done') return 'KEEP';
   const policies: Readonly<Record<string, Policy | undefined>> = TRANSFER_EVENT_POLICIES;
   const policy = policies[kind];
-  if (policy === 'GLOBAL' || policy === 'WORLD' || policy === 'CLAN' || policy === 'MONUMENT') return 'KEEP';
+  if (policy === 'GLOBAL' || policy === 'WORLD' || policy === 'CLAN' || policy === 'MONUMENT' || policy === 'ACCOUNT') return 'KEEP';
   if (status !== 'pending') return 'DEFER';
   if (policy === 'PERSONAL') return resolveAt > now ? 'MOVE' : 'DEFER';
   if (policy === 'NEUTRAL') return 'RECONCILE';

@@ -43,6 +43,8 @@ import { AsteraSigil } from '../brand/Identity.js';
 import { Flag } from '../v2/identity/Flag.js';
 import { ATMOSPHERE } from '../ui/atmosphere.js';
 import { capabilities } from '../platform/runtime.js';
+import { nativeAds } from '../platform/ads.js';
+import { RewardedOffer } from '../ui/RewardedOffer.js';
 import { SimulatorHost } from '../battle-simulator/SimulatorHost.js';
 
 import { openProfile } from './profileRoute.js';
@@ -371,7 +373,7 @@ export function MenuPanel({
                 Google's certified message and only Google can reopen it; elsewhere the game's own
                 notice comes up.
               */}
-              {(analyticsAvailable() || platform.webAds || platform.webAnalytics) && (
+              {(analyticsAvailable() || platform.webAds || platform.webAnalytics || nativeAds.privacyRequired()) && (
                 <Plate className="grid gap-1 p-1.5">
                   <AnalyticsSetting />
                   {(platform.webAds || platform.webAnalytics) && (
@@ -379,8 +381,16 @@ export function MenuPanel({
                       <SettingLink label={t('consent.menuRowLabel')} name={t('consent.menuLabel')} value={t(consentHint)} onPress={() => { if (!reopenGoogleCmp()) openConsentNotice(); }} />
                     </span>
                   )}
+                  {/* The app's own ad consent lives in Google's form; where Google requires a way back (EEA, UK), this is it. */}
+                  {nativeAds.privacyRequired() && (
+                    <span data-ad-privacy="" className="block px-1.5">
+                      <SettingLink label={t('ads.privacyRow')} name={t('ads.privacyOpen')} value={t('ads.privacyHint')} onPress={() => { void nativeAds.privacyOptions().catch(() => { haptic('warn'); }); }} />
+                    </span>
+                  )}
                 </Plate>
               )}
+              {/* Dev and stage only: the server offers the test broadcast nowhere else. */}
+              <RewardedOffer className="mt-2" placement="test.signal" title={t('ads.testTitle')} reward={t('ads.testReward')} />
             </section>
           )}
         </>

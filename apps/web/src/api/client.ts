@@ -15,6 +15,7 @@ import { COSMETIC_IDS, type AlertTiming, type CosmeticCategory, type CosmeticId,
 import { cosmeticEquipSchema } from './schemas.js';
 import { vacationSchema } from './schemas.js';
 import { notificationCenterSchema } from './notificationCenterSchemas.js';
+import { adStatusSchema, adTestCompletionSchema, adTicketSchema, adTicketStatusSchema } from './adSchemas.js';
 import { honorTargetSchema } from './schemas.js';
 import { legacyAwardDetailSchema, legacyCollectionSchema, legacyProfileSchema, legacyProgressSchema, legacyRevealedSchema, legacyRevealsSchema, legacySeasonsSchema } from './legacySchemas.js';
 import { returnStatusSchema } from './schemas.js';
@@ -1578,6 +1579,18 @@ export class Api {
     });
 
   rewards = () => this.send('/api/rewards', rewardsSchema);
+
+  /** Rewarded ads: may this account watch now, and for which rewards. */
+  ads = () => this.send('/api/ads', adStatusSchema);
+
+  openAdTicket = (placement: string, context: Record<string, unknown>) =>
+    this.send('/api/ads/tickets', adTicketSchema, { method: 'POST', body: { placement, context } });
+
+  adTicket = (ticketId: string) => this.send(`/api/ads/tickets/${encodeURIComponent(ticketId)}`, adTicketStatusSchema);
+
+  /** Dev and stage only: the server stands in for Google on a test placement. */
+  completeTestAd = (ticketId: string) =>
+    this.send(`/api/ads/dev/complete/${encodeURIComponent(ticketId)}`, adTestCompletionSchema, { method: 'POST', body: {} });
 
   /**
    * `send()` serialises. A second `JSON.stringify` here would be a compile error,
