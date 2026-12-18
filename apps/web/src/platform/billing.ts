@@ -1,4 +1,4 @@
-import { PURCHASE_TYPE, Purchases, type PurchasesStoreProduct } from '@revenuecat/purchases-capacitor';
+import { PRODUCT_CATEGORY, Purchases, type PurchasesStoreProduct } from '@revenuecat/purchases-capacitor';
 import { capabilities } from './runtime.js';
 
 /**
@@ -60,7 +60,7 @@ export const nativeBilling: NativeBilling = {
     if (!capabilities().storeBilling || playSkus.length === 0) return {};
     const { products } = await Purchases.getProducts({
       productIdentifiers: [...playSkus],
-      type: PURCHASE_TYPE.INAPP,
+      type: PRODUCT_CATEGORY.NON_SUBSCRIPTION,
     });
     const out: Record<string, StoreProductQuote> = {};
     for (const product of products) {

@@ -68,7 +68,7 @@ describe('v2 queue speedup (AdMob rewarded reduction)', () => {
     const base = starterBase(T0);
     const doc: BaseDoc = {
       ...base,
-      researching: { node: 'HULL_ARMOR', toLevel: 1, endsAt: T0 + 40 * MIN },
+      researching: { node: 'ORE_YIELD', toLevel: 1, endsAt: T0 + 40 * MIN },
     };
     const r1 = reduceQueueTime(doc, { kind: 'research' }, 30 * MIN, T0);
     expect(r1.ok).toBe(true);
@@ -81,8 +81,8 @@ describe('v2 queue speedup (AdMob rewarded reduction)', () => {
     if (!r2.ok) return;
     expect(r2.finished).toBe(true);
     expect(r2.doc.researching).toBeNull();
-    expect(r2.doc.tree?.HULL_ARMOR).toBe(1);
-    expect(r2.doc.econ.tech?.HULL_ARMOR).toBe(1);
+    expect(r2.doc.tree?.ORE_YIELD).toBe(1);
+    expect(r2.doc.econ.tech?.ORE_YIELD).toBe(1);
   });
 
   it('reduces and finishes active module workshop upgrades', () => {
@@ -108,7 +108,7 @@ describe('v2 queue speedup (AdMob rewarded reduction)', () => {
     const indebted: BaseDoc = {
       ...base,
       econ: { ...base.econ, gems: -300 },
-      researching: { node: 'HULL_ARMOR', toLevel: 1, endsAt: T0 + 40 * MIN },
+      researching: { node: 'ORE_YIELD', toLevel: 1, endsAt: T0 + 40 * MIN },
       moduleQueue: { module: 'POWER_CORE', toLevel: 2, endsAt: T0 + 20 * MIN },
     };
     const ccId = indebted.econ.buildings.find((b) => b.type === 'COMMAND_CENTER')!.id;

@@ -23,6 +23,10 @@ interface ImportMetaEnv {
   readonly VITE_ASTERA_REFERENCE_ART?: string;
   /** Explicitly built visual-test sandbox; never set for a public build. */
   readonly VITE_VISUAL_TEST?: string;
+  /** Target platform baked into mobile builds (`android` or `web`). */
+  readonly VITE_ASTERA_PLATFORM?: string;
+  /** RevenueCat Android public SDK key (`goog_...`). Unset disables Android IAP. */
+  readonly VITE_REVENUECAT_ANDROID_KEY?: string;
 }
 
 interface ImportMeta {

@@ -161,9 +161,9 @@ export const SURFACES: GameSurface[] = [
   { id: 'donate', what: 'Bağış', files: ['screens/DonateScreen.tsx'], reach: ['gallery:donate'], group: 'G6' },
   {
     id: 'shop',
-    what: 'Mağaza: kaplamalar, önizleme, koleksiyon, ödeme',
-    files: ['screens/SkinsScreen.tsx', 'screens/SkinPreview.tsx', 'screens/CosmeticCollection.tsx', 'screens/CosmeticNavigation.tsx', 'screens/CosmeticPreview.tsx', 'screens/ShipSkinDrive.tsx', 'screens/ShopierCheckout.tsx'],
-    reach: ['gallery:skin-shop', 'gallery:skin-shop-live', 'gallery:shopier-checkout'],
+    what: 'Mağaza: kaplamalar, elmas paketleri, önizleme, koleksiyon, ödeme ve ödüllü reklam',
+    files: ['screens/SkinsScreen.tsx', 'screens/GemShopContent.tsx', 'screens/SkinPreview.tsx', 'screens/CosmeticCollection.tsx', 'screens/CosmeticNavigation.tsx', 'screens/CosmeticPreview.tsx', 'screens/ShipSkinDrive.tsx', 'screens/ShopierCheckout.tsx'],
+    reach: ['gallery:skin-shop', 'gallery:skin-shop-live', 'gallery:shopier-checkout', 'gallery:rewarded-offer'],
     group: 'G6',
   },
   { id: 'inventory', what: 'Envanter: sahip olunan kaplamalar', files: ['screens/SkinInventoryScreen.tsx'], reach: ['gallery:skin-inventory', 'gallery:skin-inventory-empty', 'gallery:ship-skin-inventory'], group: 'G6' },

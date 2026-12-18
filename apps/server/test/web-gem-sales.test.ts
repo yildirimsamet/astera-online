@@ -47,7 +47,7 @@ describe('Web gem pack sales (Polar & Shopier consumable repeat purchases + nega
     auth = { authorization: `Bearer ${await tokens.issueAccess(accountId)}` };
 
     let counter = 0;
-    fetchMock = vi.fn((input: RequestInfo | URL) => {
+    fetchMock = vi.fn((input: string | URL | Request) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
       if (url.includes('polar.sh/v1/checkouts')) {
         counter += 1;

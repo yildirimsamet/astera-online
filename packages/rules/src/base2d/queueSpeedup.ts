@@ -37,7 +37,7 @@ export function reduceQueueTime(
 
   if (target.kind === 'building') {
     const b = s.econ.buildings.find((item) => item.id === target.buildingId);
-    if (!b || b.upgradeEndsAt === undefined || b.upgradeEndsAt <= now) return { ok: false, code: 'NOT_ACTIVE' };
+    if (b?.upgradeEndsAt === undefined || b.upgradeEndsAt <= now) return { ok: false, code: 'NOT_ACTIVE' };
     const remaining = b.upgradeEndsAt - now;
     const nextEnd = Math.max(now, b.upgradeEndsAt - reduceMs);
     const updated: BaseDoc = {

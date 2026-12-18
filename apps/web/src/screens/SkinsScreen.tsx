@@ -3,6 +3,7 @@ import {
   GEM_PACK_IDS,
   PLAY_STORE_PRODUCTS,
   cosmeticById,
+  isGemPackId,
   playSkuForStoreItem,
   type CosmeticCategory,
   type CosmeticId,
@@ -14,7 +15,7 @@ import {
 import { useEffect, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { z } from 'zod';
-import type { polarPricingSchema, skinCollectionSchema } from '../api/schemas.js';
+import type { skinCollectionSchema } from '../api/schemas.js';
 import { useApi } from '../api/context.js';
 import {
   useOpenShopierCheckout,
@@ -58,9 +59,8 @@ import { GemShopContent, type GemPriceQuote } from './GemShopContent.js';
 import SkinInventoryScreen from './SkinInventoryScreen.js';
 
 type Collection = z.infer<typeof skinCollectionSchema>;
-type Pricing = z.infer<typeof polarPricingSchema>;
 type ItemId = StoreItemId;
-type PriceQuote = { formatted: string; currencyCode: string };
+interface PriceQuote { formatted: string; currencyCode: string }
 type PriceMap = Partial<Record<ItemId, PriceQuote>>;
 const EUR_ONLY_COUNTRY_SKINS = new Set<ItemId>(
   SKIN_COLLECTIONS.country.ids.filter((id) => id !== 'planet-turkey'),
@@ -104,7 +104,7 @@ export function SkinShopContent(props: Parameters<typeof PlanetShopContent>[0] &
   restoreMessage?: { tone: 'info' | 'warn'; text: string };
 }) {
   const { t } = useTranslation();
-  const hasGems = props.showGemsTab ?? (props.gems !== undefined || GEM_PACK_IDS.some((id) => Boolean(props.prices?.[id] || props.shopier?.prices[id])));
+  const hasGems = props.showGemsTab ?? (props.gems !== undefined || GEM_PACK_IDS.some((id) => Boolean(props.prices?.[id] ?? props.shopier?.prices[id])));
   const [section, setSection] = useState<'cosmetics' | 'gems'>('cosmetics');
   const [category, setCategory] = useState<CosmeticCategory>(props.initialId ? cosmeticById(props.initialId)?.category ?? 'PLANET' : 'PLANET');
   const owned = props.collection.ownedCosmeticIds ?? props.collection.ownedSkinIds;
@@ -172,7 +172,9 @@ export function SkinShopContent(props: Parameters<typeof PlanetShopContent>[0] &
         </div>}
         {category === 'PLANET' ? <PlanetShopContent {...props} /> : <CosmeticCollection key={category}
           category={category} inventory={false} owned={owned} onTry={props.onTry} initialId={props.initialId} equipment={props.collection.equipment ?? {}} onOpenOther={props.onOpenInventory}
-          prices={props.prices} purchaseError={props.purchaseError} purchase={purchase} />}
+          prices={props.prices}
+          purchaseError={props.purchaseError && !isGemPackId(props.purchaseError.itemId) ? { itemId: props.purchaseError.itemId, message: props.purchaseError.message } : undefined}
+          purchase={purchase} />}
         {props.onRestore && (
           <div className="p-2">
             <GameButton tone="ghost" size="sm" wide pending={props.restoring} onPress={() => { void props.onRestore?.(); }}>
@@ -235,7 +237,8 @@ function PlanetShopContent({
   };
   const [status, setStatus] = useState<PlanetSkinStatus>('NORMAL');
   const locale = t('units.numberLocale');
-  const currency: Currency = prices['planet-lava']?.currencyCode ?? (countryCode ? 'EUR' : 'TRY');
+  const rawCurrency = prices['planet-lava']?.currencyCode;
+  const currency: Currency = rawCurrency === 'EUR' || rawCurrency === 'TRY' ? rawCurrency : (countryCode ? 'EUR' : 'TRY');
   const quoteFor = (itemId: ItemId): PriceQuote | undefined => {
     const quote = prices[itemId];
     return EUR_ONLY_COUNTRY_SKINS.has(itemId) && quote?.currencyCode !== 'EUR' ? undefined : quote;
@@ -460,7 +463,7 @@ export default function SkinsScreen({ commander, onOpenInventory, onTry, initial
 function WebSkinsScreen({ commander, onOpenInventory, onTry, initialId }: { commander: string; onOpenInventory: () => void; onTry?: (id: CosmeticId) => void; initialId?: CosmeticId }) {
   const { t } = useTranslation();
   const collection = useSkins();
-  const baseHud = useBaseHud();
+  const baseHud = useBaseHud(true);
   const shop = usePolarShop();
   const pricing = usePolarPricing();
   const purchase = usePurchasePolarSkin();
@@ -492,7 +495,7 @@ function NativeSkinsScreen({ commander, onOpenInventory, onTry, initialId }: { c
   const { t } = useTranslation();
   const api = useApi();
   const collection = useSkins();
-  const baseHud = useBaseHud();
+  const baseHud = useBaseHud(true);
   const sync = useSyncRevenueCat();
   const [products, setProducts] = useState<Record<string, StoreProductQuote>>({});
   const [pricingState, setPricingState] = useState<'loading' | 'error' | 'ready'>('loading');
@@ -503,7 +506,7 @@ function NativeSkinsScreen({ commander, onOpenInventory, onTry, initialId }: { c
   const [reloadTick, setReloadTick] = useState(0);
 
   useEffect(() => {
-    let active = true;
+    const alive = { current: true };
     const accountId = api.accountId;
     if (!accountId) { setPricingState('error'); return; }
     setPricingState('loading');
@@ -513,14 +516,14 @@ function NativeSkinsScreen({ commander, onOpenInventory, onTry, initialId }: { c
         const ids = await nativeMeta.getAttributionIds();
         if (ids.fbAnonId) await nativeBilling.setAttributionIds({ fbAnonId: ids.fbAnonId });
         const loaded = await nativeBilling.loadProducts(PLAY_STORE_PRODUCTS.map((p) => p.playSku));
-        if (!active) return;
+        if (!alive.current) return;
         setProducts(loaded);
         setPricingState('ready');
       } catch {
-        if (active) setPricingState('error');
+        if (alive.current) setPricingState('error');
       }
     })();
-    return () => { active = false; };
+    return () => { alive.current = false; };
   }, [api.accountId, reloadTick]);
 
   const prices: PriceMap = {};
@@ -540,7 +543,7 @@ function NativeSkinsScreen({ commander, onOpenInventory, onTry, initialId }: { c
       await nativeBilling.purchase(quote.product);
       await sync.mutateAsync();
       playSound('confirm');
-      haptic('confirm');
+      haptic('commit');
     } catch (reason) {
       const cancelled = typeof reason === 'object' && reason !== null && 'userCancelled' in reason && (reason as { userCancelled?: boolean }).userCancelled === true;
       if (!cancelled) {
