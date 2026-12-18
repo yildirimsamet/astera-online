@@ -197,4 +197,13 @@ export const skins = {
   "storytigerFLAG": "Üç pençe izinin yardığı yeşim kumaş üzerinde, buz mavisi gözlü ve kükreyen bir ak kaplan.",
   "productflag-scorpion": "Kehribar Akrep",
   "storyscorpionFLAG": "Kehribar bir akrep, altıgen dokulu kumaşta mor zehirli iğnesini kaldırır. Akrep gemisiyle takım olur.",
+  gemsTab: "Elmas",
+  gemsTitle: "Elmas paketleri",
+  gemsHint: "Elmaslar ek inşaat dronu açar ve aktif süreleri hızlandırır. Doğrudan kaynak veya gemi satılmaz.",
+  gemsPackLabel: "{{count}} Elmas",
+  gemsDebtTitle: "Elmas bakiyen {{balance}}",
+  gemsDebtBody: "Harcanmış bir satın almanın iadesi nedeniyle bakiyen eksiye düştü. Kazandığın veya aldığın elmaslar önce bu borcu kapatır.",
+  restorePurchases: "Satın almaları geri yükle",
+  restoreDone: "Satın almaların hesabınla eşitlendi.",
+  restoreFailed: "Satın almalar şu an geri yüklenemedi. Birazdan tekrar dene.",
 } as const;

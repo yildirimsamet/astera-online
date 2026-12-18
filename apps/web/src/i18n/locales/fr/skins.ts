@@ -205,4 +205,13 @@ export const skins = {
   "storytigerFLAG": "Un tigre blanc rugissant aux yeux bleu glacier sur un drap de jade lacéré de trois griffures.",
   "productflag-scorpion": "Scorpion d’ambre",
   "storyscorpionFLAG": "Un scorpion d’ambre dresse un dard au venin violet sur un drap tissé d’hexagones, assorti au vaisseau Scorpion.",
+  gemsTab: "Gemmes",
+  gemsTitle: "Packs de gemmes",
+  gemsHint: "Les gemmes débloquent des drones constructeurs et accélèrent les délais actifs. Aucune ressource ni vaisseau n’est vendu.",
+  gemsPackLabel: "{{count}} Gemmes",
+  gemsDebtTitle: "Solde de gemmes : {{balance}}",
+  gemsDebtBody: "Un achat précédent a été remboursé après dépense. Les gemmes gagnées ou achetées combleront d’abord ce solde.",
+  restorePurchases: "Restaurer les achats",
+  restoreDone: "Achats synchronisés avec ton compte.",
+  restoreFailed: "Impossible de restaurer les achats pour le moment.",
 } as const;

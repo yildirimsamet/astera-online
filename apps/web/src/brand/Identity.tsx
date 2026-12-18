@@ -17,7 +17,7 @@ export function AsteraSigil({ className = '' }: { className?: string }) {
 
 export function BrandMasthead({ onShop }: { onShop?: () => void }) {
   const { t } = useTranslation();
-  const showShop = Boolean(onShop) && capabilities().webCheckout;
+  const showShop = Boolean(onShop) && capabilities().shopAvailable;
   return <div className={`brand-masthead${showShop ? ' brand-masthead-with-shop' : ''}`}>
     <div className="brand-masthead-lockup" aria-label="Astera Online">
       <AsteraSigil className="brand-masthead-sigil" />

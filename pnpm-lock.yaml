@@ -167,6 +167,9 @@ importers:
       '@react-three/postprocessing':
         specifier: ^3.0.5
         version: 3.0.5(@react-three/fiber@9.7.0(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)(three@0.185.1))(@types/three@0.185.4)(postprocessing@6.39.4(three@0.185.1))(react@19.2.8)(three@0.185.1)
+      '@revenuecat/purchases-capacitor':
+        specifier: ^15.3.1
+        version: 15.3.1(@capacitor/core@8.5.3)
       '@sentry/react':
         specifier: 11.10.0
         version: 11.10.0(react@19.2.8)
@@ -1931,6 +1934,14 @@ packages:
       postprocessing: ^6.36.0
       react: ^19.2.0
       three: '>= 0.182.0'
+
+  '@revenuecat/purchases-capacitor@15.3.1':
+    resolution: {integrity: sha512-Lp/CxOiXy3C3m49OgzyBTO81l88btzzXX/I6cO4zpXuWQquOqDMxIGGfPopLDNR1EHgSmBPKQJ39iZ3tsdwjIw==}
+    peerDependencies:
+      '@capacitor/core': '>=8.0.0'
+
+  '@revenuecat/purchases-typescript-internal-esm@21.10.0':
+    resolution: {integrity: sha512-fxCQtB9mSyj9KnY3YGwH3IyJBqNdlpzRr5l7Esn6gfBJmEK9kdRbgXLW68l4WgomjfK/X036dh1Rw9P/59cuSw==}
 
   '@rolldown/pluginutils@1.0.0-beta.27':
     resolution: {integrity: sha512-+d0F4MKMCbeVUJwG96uQ4SgAznZNSq93I3V+9NHA4OpvqG8mRCpGdKmK8l/dl02h2CCDHwW2FqilnTyDcAnqjA==}
@@ -6267,6 +6278,13 @@ snapshots:
       three: 0.185.1
     transitivePeerDependencies:
       - '@types/three'
+
+  '@revenuecat/purchases-capacitor@15.3.1(@capacitor/core@8.5.3)':
+    dependencies:
+      '@capacitor/core': 8.5.3
+      '@revenuecat/purchases-typescript-internal-esm': 21.10.0
+
+  '@revenuecat/purchases-typescript-internal-esm@21.10.0': {}
 
   '@rolldown/pluginutils@1.0.0-beta.27': {}
 

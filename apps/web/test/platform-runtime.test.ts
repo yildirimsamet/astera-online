@@ -36,6 +36,23 @@ describe('one platform boundary for web, PWA, Android and iOS', () => {
     }
   });
 
+  it('enables store billing in the Android app only when a RevenueCat Google key is configured', () => {
+    expect(resolveCapabilities('android', 'native-production', { revenueCatKey: 'goog_live_abc123' })).toMatchObject({
+      storeBilling: true,
+      shopAvailable: true,
+      webCheckout: false,
+    });
+    expect(resolveCapabilities('web', 'web', { revenueCatKey: 'goog_live_abc123' })).toMatchObject({
+      storeBilling: false,
+      shopAvailable: true,
+      webCheckout: true,
+    });
+    expect(resolveCapabilities('ios', 'native-production', { revenueCatKey: 'goog_live_abc123' })).toMatchObject({
+      storeBilling: false,
+      shopAvailable: false,
+    });
+  });
+
   it('offers rewarded ads in the Android app only, hidden on the web (owner 2026-11-10)', () => {
     expect(resolveCapabilities('android', 'native-production').nativeRewardedAds).toBe(true);
     for (const platform of ['web', 'ios', 'unsupported-native'] as const) {

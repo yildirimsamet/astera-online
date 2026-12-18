@@ -1814,7 +1814,7 @@ export function GalaxyView({
                   <ViewChip layersOn={(!baseGame && showTelescopeReach) || (hasRadar && showRadarReach)} onOpen={() => { setViewOpen(true); }} />
                 </div>}
                 {!onBase && showGuidance && <HomeChip onHome={homeKey} aboard={gate.aboard} />}
-                {!ship && showGuidance && capabilities().webCheckout && <ShopChip onOpen={() => { onPanel('skin-shop'); }} />}
+                {!ship && showGuidance && capabilities().shopAvailable && <ShopChip onOpen={() => { onPanel('skin-shop'); }} />}
                 {showGuidance && <GiftChip waiting={rewardsWaiting} onOpen={() => { onPanel('rewards'); }} />}
                 {showGuidance && !ship && dailyKey && <DailyChip {...dailyKey} onOpen={() => { setRewardsTab('daily'); onPanel('rewards'); }} />}
                 {!ship && bellButton}

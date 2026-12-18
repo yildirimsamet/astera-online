@@ -11,7 +11,7 @@ export function CosmeticNavigation({ active, onShop, onInventory }: {
 }) {
   const { t } = useTranslation();
   const root = useRef<HTMLDivElement>(null);
-  const showShop = capabilities().webCheckout;
+  const showShop = capabilities().shopAvailable;
   useEffect(() => {
     if (!showShop) return;
     root.current?.querySelector<HTMLButtonElement>('[aria-selected="true"]')?.focus({ preventScroll: true });

@@ -197,4 +197,13 @@ export const skins = {
   "storytigerFLAG": "Un tigre blanco rugiente de ojos azul hielo sobre tela de jade rasgada por tres zarpazos.",
   "productflag-scorpion": "Escorpión de ámbar",
   "storyscorpionFLAG": "Un escorpión de ámbar alza un aguijón de veneno violeta sobre tela hexagonal, a juego con la nave Escorpión.",
+  gemsTab: "Gemas",
+  gemsTitle: "Paquetes de gemas",
+  gemsHint: "Las gemas desbloquean drones constructores y aceleran tiempos activos. Nunca se venden recursos ni naves.",
+  gemsPackLabel: "{{count}} Gemas",
+  gemsDebtTitle: "Saldo de gemas: {{balance}}",
+  gemsDebtBody: "Se reembolsó una compra después de gastar sus gemas. Las gemas que consigas o compres saldarán primero esta diferencia.",
+  restorePurchases: "Restaurar compras",
+  restoreDone: "Compras sincronizadas con tu cuenta.",
+  restoreFailed: "No se pudieron restaurar las compras ahora. Inténtalo de nuevo.",
 } as const;

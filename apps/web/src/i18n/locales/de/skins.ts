@@ -197,4 +197,13 @@ export const skins = {
   "storytigerFLAG": "Ein brüllender weißer Tiger mit eisblauen Augen auf Jadetuch, von drei Krallenspuren zerrissen.",
   "productflag-scorpion": "Bernsteinskorpion",
   "storyscorpionFLAG": "Ein Bernsteinskorpion hebt einen violetten Giftstachel über sechseckig gewebtem Tuch, passend zum Skorpion-Schiff.",
+  gemsTab: "Edelsteine",
+  gemsTitle: "Edelstein-Pakete",
+  gemsHint: "Edelsteine schalten Baudrohnen frei und verkürzen laufende Zeiten. Rohstoffe und Schiffe werden nie verkauft.",
+  gemsPackLabel: "{{count}} Edelsteine",
+  gemsDebtTitle: "Edelstein-Guthaben: {{balance}}",
+  gemsDebtBody: "Ein früherer Kauf wurde nach Verbrauch erstattet. Neue Edelsteine gleichen zuerst diesen Betrag aus.",
+  restorePurchases: "Käufe wiederherstellen",
+  restoreDone: "Käufe mit deinem Konto abgeglichen.",
+  restoreFailed: "Käufe konnten gerade nicht wiederhergestellt werden.",
 } as const;

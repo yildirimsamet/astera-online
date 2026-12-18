@@ -197,4 +197,13 @@ export const skins = {
   "storytigerFLAG": "三本の爪痕が裂く翡翠の布に、氷青の眼で咆える白虎。",
   "productflag-scorpion": "琥珀の蠍",
   "storyscorpionFLAG": "六角織りの布の上で、琥珀の蠍が紫毒の針を掲げる。スコーピオン船と揃う意匠。",
+  gemsTab: "ジェム",
+  gemsTitle: "ジェムパック",
+  gemsHint: "ジェムは建設ドローンの追加や待機時間の短縮に使います。資源や艦船の直接販売はありません。",
+  gemsPackLabel: "{{count}} ジェム",
+  gemsDebtTitle: "ジェム残高: {{balance}}",
+  gemsDebtBody: "使用済み購入の返金により残高がマイナスです。獲得・購入したジェムが先に相殺されます。",
+  restorePurchases: "購入を復元",
+  restoreDone: "購入履歴をアカウントと同期しました。",
+  restoreFailed: "購入の復元に失敗しました。しばらくしてから再度お試しください。",
 } as const;

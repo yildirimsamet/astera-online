@@ -197,4 +197,13 @@ export const skins = {
   "storytigerFLAG": "A roaring white tiger with ice-blue eyes on jade cloth slashed by three claw marks.",
   "productflag-scorpion": "Amber Scorpion",
   "storyscorpionFLAG": "An amber scorpion arches a violet-venom sting over hex-woven cloth, matching the Scorpion ship.",
+  gemsTab: "Gems",
+  gemsTitle: "Gem packs",
+  gemsHint: "Gems unlock extra builder drones and speed up active timers. Resources and ships are never sold for gems.",
+  gemsPackLabel: "{{count}} Gems",
+  gemsDebtTitle: "Gem balance is {{balance}}",
+  gemsDebtBody: "A previous purchase was refunded after its gems were spent. Earned or purchased gems will clear this balance first.",
+  restorePurchases: "Restore purchases",
+  restoreDone: "Purchases synced with your account.",
+  restoreFailed: "Could not restore purchases right now. Try again shortly.",
 } as const;

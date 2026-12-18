@@ -229,7 +229,7 @@ export function MenuPanel({
           {(!gate.aboard || platform.notificationCenter) && <section className="grid gap-2">
             <SectionTag>{t('skins.collection')}</SectionTag>
             <TileGrid>
-              {!gate.aboard && platform.webCheckout && <MenuTile tile="shop" tone="premium" glyph="star" art={SHOP_POSTER} artAt="60% 45%"
+              {!gate.aboard && platform.shopAvailable && <MenuTile tile="shop" tone="premium" glyph="star" art={SHOP_POSTER} artAt="60% 45%"
                 label={t('menu.skinsShopLabel')} hint={t('menu.skinsShopHint')} onPress={() => { onOpen('skin-shop'); }} />}
               {!gate.aboard && <MenuTile tile="inventory" glyph="bay" art={ATMOSPHERE.inventory.src} artAt={ATMOSPHERE.inventory.position}
                 label={t('menu.skinsInventoryLabel')} hint={t('menu.skinsInventoryHint')} onPress={() => { onOpen('skin-inventory'); }} />}

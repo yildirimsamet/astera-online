@@ -11,8 +11,8 @@ import { reportIfInsideWindow, reportMaintenance } from '../platform/maintenance
 import { accountSecuritySchema, securityChallengeSchema, securityCompleteSchema, accountDeletionStatusSchema, accountDeletionSubmittedSchema, moonBuildSchema, moonHopSchema, moonJumpSchema, moonRetargetSchema, moonScanSchema, moonScansSchema } from './schemas.js';
 import { contentReportReceiptSchema, contentReportQueueSchema, contentReportDecisionSchema, communityBlocksSchema, communityBlockResultSchema, type ReportTarget, type ReportReason } from './contentReportSchemas.js';
 import { unknownSignalsSchema, unknownSignalDetailsSchema, unknownSignalLaunchSchema, unknownSignalRecallSchema, newcomerScenarioResponseSchema } from './schemas.js';
-import { COSMETIC_IDS, type AlertTiming, type CosmeticCategory, type CosmeticId, type MobileHullId, type PaidAlertKind, type VesselHull } from '@astera/rules';
-import { cosmeticEquipSchema } from './schemas.js';
+import { COSMETIC_IDS, type AlertTiming, type CosmeticCategory, type CosmeticId, type MobileHullId, type PaidAlertKind, type StoreItemId, type VesselHull } from '@astera/rules';
+import { cosmeticEquipSchema, revenueCatSyncSchema } from './schemas.js';
 import { vacationSchema } from './schemas.js';
 import { notificationCenterSchema } from './notificationCenterSchemas.js';
 import { adStatusSchema, adTestCompletionSchema, adTicketSchema, adTicketStatusSchema } from './adSchemas.js';
@@ -423,6 +423,10 @@ export class Api {
 
   get accessToken(): string | null {
     return this.token;
+  }
+
+  get accountId(): string | null {
+    return this.sessionAccountId;
   }
 
   get verifiedEmail(): string | undefined {
@@ -953,12 +957,15 @@ export class Api {
     this.send('/api/skins/purchase', skinPurchaseSchema, { method: 'POST', body: { itemId } });
   polarShop = () => this.send('/api/skins/polar-shop', polarShopSchema);
   polarPricing = () => this.send('/api/skins/polar-pricing', polarPricingSchema);
-  purchasePolarSkin = (itemId: CosmeticId | 'bundle') =>
+  purchasePolarSkin = (itemId: StoreItemId) =>
     this.send('/api/skins/polar-purchase', polarPurchaseSchema, { method: 'POST', body: { itemId } });
   shopierShop = () => this.send('/api/skins/shopier-shop', shopierShopSchema);
   /** This commander's own Shopier page for the item; asking again returns the same one. */
-  shopierCheckout = (itemId: CosmeticId | 'bundle') =>
+  shopierCheckout = (itemId: StoreItemId) =>
     this.send('/api/skins/shopier-checkout', shopierCheckoutSchema, { method: 'POST', body: { itemId } });
+  /** Verify and apply completed RevenueCat / Google Play IAP purchases on the server. */
+  syncRevenueCat = () =>
+    this.send('/api/store/revenuecat/sync', revenueCatSyncSchema, { method: 'POST', body: {} });
   shopierQueue = () => this.send('/api/admin/shopier/orders', shopierQueueSchema);
   shopierGrant = (orderId: string, username: string) =>
     this.send(`/api/admin/shopier/orders/${encodeURIComponent(orderId)}/grant`, shopierOrderActionSchema, { method: 'POST', body: { username } });

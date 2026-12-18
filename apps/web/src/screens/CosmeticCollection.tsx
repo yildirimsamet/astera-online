@@ -75,7 +75,7 @@ export function CosmeticCollection({ category, inventory, owned, equipment, onOp
       art={artIconSrc(CATEGORY_ART[category])}
       title={t(inventory ? 'skins.categoryEmpty' : 'skins.modelsComing')}
       body={t(inventory ? 'skins.categoryEmptyHint' : 'skins.modelsComingHint')}
-      action={inventory && capabilities().webCheckout ? <GameButton tone="action" onPress={onOpenOther}>{t('skins.openShop')}</GameButton> : undefined}
+      action={inventory && capabilities().shopAvailable ? <GameButton tone="action" onPress={onOpenOther}>{t('skins.openShop')}</GameButton> : undefined}
     />
   </section>;
   const isOwned = selected.free || owned.includes(selected.id);

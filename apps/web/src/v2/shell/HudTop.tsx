@@ -49,6 +49,8 @@ export interface HudTopProps {
   onWorlds: () => void;
   /** A resource meter: the economy detail. */
   onEconomy: () => void;
+  /** The gem pill: open the Gem store (owner 2026-12-18). */
+  onGems?: () => void;
   /** The Now line's timers sheet, held by the shell. */
   nowOpen: boolean;
   onNow: (open: boolean) => void;
@@ -69,7 +71,7 @@ export interface HudTopProps {
  * presentational pieces never fetch. The stores are projected so the meters move
  * between fetches the way the old header's did.
  */
-export function HudTop({ commander, onCommander, onWorlds, onEconomy, nowOpen, onNow, onFocusCraft, tabs, galaxy = false, onBase = false }: HudTopProps) {
+export function HudTop({ commander, onCommander, onWorlds, onEconomy, onGems, nowOpen, onNow, onFocusCraft, tabs, galaxy = false, onBase = false }: HudTopProps) {
   const { t, i18n } = useTranslation();
   const now = useNow(1_000);
   const school = useSchoolPresentation();
@@ -206,6 +208,7 @@ export function HudTop({ commander, onCommander, onWorlds, onEconomy, nowOpen, o
         transfer={transfer?.planetId === data?.planet.id ? transfer : null}
         commander={{ initials: initials(commander, i18n.language), name: commander }}
         onResource={game ? (resource) => { game.openStore(STORE[resource]); } : onEconomy}
+        {...(onGems ? { onGems } : {})}
         onCommander={onCommander}
         {...(tabs === undefined ? {} : { tabs })}
       />

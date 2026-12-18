@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { CosmeticId } from '@astera/rules';
+import type { StoreItemId } from '@astera/rules';
 import { ApiError } from '../api/client.js';
 import { describeError } from '../i18n/errors.js';
 import { Banner, GameButton, Glyph } from '../game-ui/index.js';
 import { haptic } from '../lib/haptics.js';
 import { OWN_SOUND, playSound } from '../lib/sound.js';
 
-type ItemId = CosmeticId | 'bundle';
+type ItemId = StoreItemId;
 export interface ShopierPage { url: string }
 export interface ShopierOffer {
   /** Kuruş, and only for items that have a Shopier price. */

@@ -64,7 +64,7 @@ function PlanetInventoryContent({
 }) {
   const { t } = useTranslation();
   const owned = collection.ownedSkinIds;
-  const showShop = capabilities().webCheckout;
+  const showShop = capabilities().shopAvailable;
 
   return (
     <div className="gk-closet">
