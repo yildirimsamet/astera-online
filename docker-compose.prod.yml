@@ -93,6 +93,11 @@ x-api: &api
     ADMOB_SSV_USER_SECRET: ${ADMOB_SSV_USER_SECRET:-}
     # The test broadcast pays nothing and is completed by the server itself: never in production.
     ADS_TEST_PLACEMENT: 'false'
+    REVENUECAT_ENABLED: ${REVENUECAT_ENABLED:-false}
+    REVENUECAT_WEBHOOK_SECRET: ${REVENUECAT_WEBHOOK_SECRET:-}
+    REVENUECAT_SECRET_API_KEY: ${REVENUECAT_SECRET_API_KEY:-}
+    # License Tester / sandbox purchases never grant real gems or cosmetics in production.
+    REVENUECAT_ACCEPT_SANDBOX: 'false'
     CHAT_MEDIA_DIR: /data/chat-media
     ADMIN_USERNAMES: ${ADMIN_USERNAMES:-}
     ANALYTICS_ENABLED: ${ANALYTICS_ENABLED:-false}

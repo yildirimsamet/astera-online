@@ -87,6 +87,8 @@ import { registerCosmeticRoutes } from './routes/cosmetics.js';
 import { registerPaddleRoutes } from './routes/paddle.js';
 import { registerPolarRoutes } from './routes/polar.js';
 import { registerShopierRoutes } from './routes/shopier.js';
+import { registerRevenueCatRoutes } from './routes/revenuecat.js';
+import type { RevenueCatFetch } from './services/revenuecat.js';
 import { registerV2ArmyRoutes } from './routes/v2/army.js';
 import { registerEngineGate } from './routes/engineGate.js';
 import { registerV2BaseRoutes } from './routes/v2/base.js';
@@ -175,6 +177,8 @@ export interface BuildAppOptions {
   mailer?: TransactionalMailer;
   /** Google's AdMob verifier-key file; tests hand in their own. */
   admobKeys?: FetchAdmobKeys;
+  /** RevenueCat REST subscriber fetch; tests hand in their own. */
+  revenuecatFetch?: RevenueCatFetch;
 }
 
 export interface BuiltApp {
@@ -637,6 +641,7 @@ export function buildApp(opts: BuildAppOptions): BuiltApp {
     registerPaddleRoutes(app, opts.env);
     registerPolarRoutes(app, opts.env);
     registerShopierRoutes(app, opts.env);
+    registerRevenueCatRoutes(app, opts.env, opts.revenuecatFetch);
     if (opts.env.ASTERA_ENGINE_MODE === 'v2') { registerEngineGate(app); registerV2BaseRoutes(app); registerV2ArmyRoutes(app); registerV2RaidRoutes(app); }
   });
 

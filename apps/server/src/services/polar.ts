@@ -1,12 +1,14 @@
-import { EXTRA_COSMETIC_IDS, type CosmeticId, type PlanetSkinId } from '@astera/rules';
+import { EXTRA_COSMETIC_IDS, GEM_PACK_IDS, type CosmeticId, type GemPackId, type PlanetSkinId } from '@astera/rules';
 import type { Env } from '../env.js';
 import { isIP } from 'node:net';
 import { z } from 'zod';
 import { GameError } from './planet.js';
 
+const POLAR_DYNAMIC_IDS = [...EXTRA_COSMETIC_IDS, ...GEM_PACK_IDS] as const;
+
 export function productIdsFor(env: Env): Partial<Record<PolarItemId, string>> {
   return {
-    ...Object.fromEntries(EXTRA_COSMETIC_IDS.flatMap(id => { const item = env.POLAR_COSMETIC_PRODUCTS[id]; return item ? [[id, item.productId]] : []; })),
+    ...Object.fromEntries(POLAR_DYNAMIC_IDS.flatMap(id => { const item = env.POLAR_COSMETIC_PRODUCTS[id]; return item ? [[id, item.productId]] : []; })),
     'planet-lava': env.POLAR_PRODUCT_LAVA,
     'planet-ice': env.POLAR_PRODUCT_ICE,
     'planet-toxic': env.POLAR_PRODUCT_TOXIC,
@@ -27,7 +29,7 @@ export function polarReady(env: Env): boolean {
     && Object.values(productIdsFor(env)).every(id => Boolean(id));
 }
 
-export type PolarItemId = CosmeticId | 'bundle';
+export type PolarItemId = CosmeticId | 'bundle' | GemPackId;
 
 const euroPrices: Record<PlanetSkinId | 'bundle', number> = {
   'planet-lava': 299, 'planet-ice': 299, 'planet-toxic': 299, 'planet-desert': 299,
@@ -68,7 +70,7 @@ export async function polarPricingForIp(ip: string, env?: Env) {
       : { currencyCode: 'TRY', formatted: `₺${lira / 100}`, amount: lira };
   }
   if (env) {
-    for (const id of EXTRA_COSMETIC_IDS) {
+    for (const id of POLAR_DYNAMIC_IDS) {
       const item = env.POLAR_COSMETIC_PRODUCTS[id];
       if (!item) continue;
       const currencyCode = countryCode === 'TR' && item.tryAmount !== undefined ? 'TRY' : 'EUR';

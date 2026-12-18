@@ -23,6 +23,8 @@ x-stage-environment: &stage-environment
   SHOPIER_WEBHOOK_TOKENS: ''
   # Stage proves the rewarded-ad path end to end with the test broadcast (dev complete).
   ADS_TEST_PLACEMENT: ${ADS_TEST_PLACEMENT:-false}
+  # Stage accepts Play License Tester sandbox purchases via RevenueCat.
+  REVENUECAT_ACCEPT_SANDBOX: ${REVENUECAT_ACCEPT_SANDBOX:-true}
 
 x-stage-api: &stage-api
   image: ${ASTERA_STAGE_IMAGE:?Set a commit-tagged ASTERA_STAGE_IMAGE in the stage environment}
