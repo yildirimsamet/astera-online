@@ -17,7 +17,7 @@
 | **K-4** | **Web'de Elmas Satışı** | **Evet, birlikte açılacak.** Hem Android (RevenueCat / Google Play) hem Web (Polar + Shopier) aynı sunucu Elmas yükleme servisini (`creditAccountGems`) kullanır. |
 | **K-5** | **Harcanmış Elmas İadesi (Refund)** | **Negatif Elmas borcu (Supercell/CoC modeli) + tekrarlayan iadede admin uyarısı.** İade sonrası bakiye eksiye düşebilir (ör. `-400`); borç sıfırlanana kadar yeni Elmas harcaması engellenir, kazanılan/alınan yeni Elmaslar borçtan düşer. |
 | **K-6** | **Meta Ads Kapsamı** | **Yalnız Android App Promotion.** Meta Android SDK (`facebook-core`) + `AsteraMetaPlugin` + **RevenueCat → Meta Ads** sunucu tarafı `Purchase` aktarımı kurulur. **Web'e Meta Pixel / CAPI / nginx CSP / `CONSENT_VERSION` değişikliği YAPILMAYACAK.** |
-| **K-7** | **Android Meta SDK Gizlilik Politikası** | **Dengeli (ilk ekranda popup yok):** Temel kurulum ve olay ölçümü (`Install Referrer`, `ActivateApp`, `CompleteRegistration`, `CompletedTutorial`, `InitiatedCheckout`) açılışta çalışır; kişisel reklam kimliği (`AdvertiserIDCollectionEnabled` / GAID) yalnız UMP/gizlilik onayı alındığında açılır ve Menü'den kapatma seçeneği sunulur. `Purchase` olayları çift sayımı önlemek için yalnız RevenueCat üzerinden sunucu tarafında gider. |
+| **K-7** | **Android Meta SDK Gizlilik Politikası** | **Revize — owner, 2026-12-18 (CoC tarzı Önemli bilgi):** Android uygulaması ilk açılışta tek bir "Önemli bilgi" penceresi gösterir (Kullanım Koşulları, Gizlilik Politikası, **Kabul et**; `shell/AppNotice.tsx`, sürüm `APP_NOTICE_VERSION`). Kabul et → Google UMP izin kontrolü (AB/İngiltere'de Google formu) → Meta SDK başlar; GAID (`AdvertiserIDCollectionEnabled`) UMP reklama izin veriyorsa ilk kurulum olayından itibaren **açıktır**. Ayarlar'daki *Kampanya reklam kimliği* satırı kapatır/açar ve UMP'nin önüne geçer. Meta otomatik olay kaydı (`AutoLogAppEventsEnabled`) kalıcı **kapalı**; kurulum/açılış `activateApp` ile elle kaydedilir. `Purchase` olayları çift sayımı önlemek için yalnız RevenueCat üzerinden sunucu tarafında gider. *Eski hâli (popup yok, GAID varsayılan kapalı) Meta'nın reklamdan gelen kurulumları eşleştirmesini zayıflattığı için değiştirildi.* |
 | **K-8** | **Elmas Hızlandırma Sınırı** | **CoC modeli (mevcut kod korunur):** Tüm bina, araştırma ve modül süreleri Elmasla hızlandırılabilir; doğrudan kaynak (Alaşım/Kristal/Döteryum) veya gemi/stratejik silah üretimi Elmasla satın alınamaz. |
 | **K-9** | **Worktree & AAB Stratejisi** | **Tek imzalı Play Store AAB:** Önce `blindspace-astera-v2`'deki gerçek savaş/AI değişiklikleri commit edilip `zz-*` geçici script'leri temizlenir; `blindspace-admob` kurtarma commit'i ile `feat/astera-v2` üzerine `cherry-pick` edilir; AdMob + RevenueCat + Meta SDK tek AAB sürümünde birlikte yayına girer. |
 
@@ -207,7 +207,7 @@ K-6 kararı gereği Web'e Meta Pixel / CAPI / nginx CSP / `CONSENT_VERSION` değ
 1. **Kurulum ve Oyun İçi Olaylar (Meta Android SDK):**
    - `com.facebook.android:facebook-core` (yalnız core — Login/Share yok, hafif APK).
    - Google Play Install Referrer otomatik okunur → uygulama hangi Meta reklamından indirildi bilinir.
-   - Açılışta (popup çıkarmadan — K-7): `ActivateApp` çalışır; `AdvertiserIDCollectionEnabled` (kişisel GAID) varsayılan **`false`** başlar ve yalnız UMP/gizlilik onayı alındığında `true` yapılır. Menü'deki gizlilik bölümünde reklam ölçümünü kapatma düğmesi bulunur.
+   - İlk açılışta Önemli bilgi penceresi (K-7 revize): Kabul et → UMP → `AsteraMeta.start({ adTracking })` → `activateApp`. GAID, UMP reklama izin veriyorsa açık başlar; Ayarlar'daki satır kapatır. Sonraki açılışlarda pencere çıkmaz, SDK doğrudan başlar.
    - Gönderilen standart olaylar:
      - `fb_mobile_complete_registration` (hesap oluşturma / claim)
      - `fb_mobile_tutorial_completion` (v2 başlangıç/eğitim tamamlanması)
@@ -224,11 +224,11 @@ K-6 kararı gereği Web'e Meta Pixel / CAPI / nginx CSP / `CONSENT_VERSION` değ
    - `androidRelease.ts`: Store AAB derlemesinde `ASTERA_META_APP_ID` ve `ASTERA_META_CLIENT_TOKEN` doğrulaması (debug/local/staging'de güvenli boş/test davranışı).
 2. **`apps/web/android/app/src/main/AndroidManifest.xml`:**
    - `com.facebook.sdk.ApplicationId`, `com.facebook.sdk.ClientToken`.
-   - `com.facebook.sdk.AutoInitEnabled=true`, `com.facebook.sdk.AutoLogAppEventsEnabled=true`, **`com.facebook.sdk.AdvertiserIDCollectionEnabled=false`** (K-7 gereği GAID yalnız rıza sonrası koddan açılır!).
+   - `com.facebook.sdk.AutoInitEnabled=false`, **`com.facebook.sdk.AutoLogAppEventsEnabled=false`** (açık olursa SDK Google Play satın almalarını da kaydeder ve RevenueCat ile çift sayar), `com.facebook.sdk.AdvertiserIDCollectionEnabled=false`; üçü de `start` içinde koddan ayarlanır.
    - `<queries><package android:name="com.facebook.katana" /></queries>`.
 3. **`AsteraMetaPlugin.java` + `MainActivity.java` + `apps/web/src/platform/meta.ts`:**
    - `MainActivity.java`'ya `registerPlugin(AsteraMetaPlugin.class)` kaydı.
-   - Metotlar: `getAttributionIds()` (`fbAnonId`, izinliyse `gpsAdId`), `setAdTrackingEnabled({ enabled })` (`FacebookSdk.setAdvertiserIDCollectionEnabled(enabled)`), `logEvent({ name, params })`.
+   - Metotlar: `start({ adTracking })` (Önemli bilgi kabulünden sonra SDK başlatma + `activateApp`), `getAttributionIds()` (`fbAnonId`, izinliyse `gpsAdId`), `setAdTrackingEnabled({ enabled })` (`FacebookSdk.setAdvertiserIDCollectionEnabled(enabled)`), `logEvent({ name, params })`.
    - `AsteraAdsPlugin` UMP onayı değiştiğinde ve Menü'deki gizlilik anahtarından `setAdTrackingEnabled` güncellenir; `billing.ts` başlarken `getAttributionIds()` çıktısını RevenueCat'e (`$fbAnonId`, `$gpsAdId`) aktarır.
    - Web ortamında `platform/meta.ts` tamamen no-op'tur (sıfır bundle ve ağ maliyeti).
 4. **Gizlilik Politikası (`privacy.html` & `gizlilik-politikasi.html`):**

@@ -135,6 +135,7 @@ export const skins = {
   empty: 'No controlled planets are available in this season.',
   loadError: 'Your skin collection could not be loaded. Try opening this page again.',
   checkoutError: 'Checkout could not start. Please try again or reopen the shop.',
+  purchasePending: "Payment received. The item reaches your account within a few minutes. No need to buy it again.",
   lava: 'Lava',
   ice: 'Ice',
   toxic: 'Toxic',

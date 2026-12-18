@@ -27,6 +27,7 @@ import type * as HapticsModule from '../src/lib/haptics.js';
 const native = vi.hoisted(() => ({
   available: vi.fn(() => true),
   prepare: vi.fn(() => Promise.resolve({ canRequestAds: true, privacyOptionsRequired: false })),
+  consent: vi.fn(() => Promise.resolve({ canRequestAds: true, privacyOptionsRequired: false })),
   load: vi.fn(() => Promise.resolve()),
   show: vi.fn(() => Promise.resolve({ earned: true })),
   privacyOptions: vi.fn(() => Promise.resolve()),

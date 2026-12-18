@@ -2,16 +2,19 @@ import { registerPlugin } from '@capacitor/core';
 import { runtime } from './runtime.js';
 
 /**
- * META ANDROID APP EVENTS ADAPTER (owner 2026-12-18, K-6 & K-7).
+ * META ANDROID APP EVENTS ADAPTER (owner 2026-12-18, K-6 & K-7 revised).
  *
- * Completely silent on web. On Android, forwards standard non-purchase app events and
- * provides `fbAnonId` so RevenueCat can forward verified Google Play IAP `Purchase` events
- * server-side to Meta Ads without double-counting.
+ * Completely silent on web. On Android the SDK starts only when the app's Important notice
+ * has been accepted (`shell/AppNotice.tsx` calls `start`), so the install event Meta matches
+ * to a campaign carries the Advertising ID wherever Google's consent check allows ads. It
+ * forwards standard non-purchase app events and provides `fbAnonId` so RevenueCat can forward
+ * verified Google Play IAP `Purchase` events server-side to Meta Ads without double-counting.
  */
 export interface AsteraMetaBridge {
   getAttributionIds: () => Promise<{ fbAnonId: string | null; adTrackingEnabled: boolean }>;
   setAdTrackingEnabled: (options: { enabled: boolean }) => Promise<void>;
   logEvent: (options: { name: string; params?: Record<string, string> }) => Promise<void>;
+  start: (options: { adTracking: boolean }) => Promise<void>;
 }
 
 const nativePlugin = registerPlugin<AsteraMetaBridge>('AsteraMeta');
@@ -20,6 +23,8 @@ export interface NativeMeta {
   available: () => boolean;
   getAttributionIds: () => Promise<{ fbAnonId: string | null; adTrackingEnabled: boolean }>;
   setAdTrackingEnabled: (enabled: boolean) => Promise<void>;
+  /** Starts the SDK after the Important notice; the Advertising ID follows consent unless Settings chose. */
+  start: (canRequestAds: boolean) => Promise<void>;
   /** Syncs Meta GAID collection with UMP consent unless the player explicitly opted out in Settings. */
   syncFromConsent: (canRequestAds: boolean) => Promise<void>;
   readAdTrackingPreference: () => boolean;
@@ -54,6 +59,12 @@ const writeTutorialLogged = (): void => {
 
 export function createNativeMeta(bridge: AsteraMetaBridge = nativePlugin): NativeMeta {
   const isAndroid = (): boolean => runtime() === 'android';
+  /** The last consent answer this launch; the Settings row shows what is actually in effect. */
+  let consented = false;
+  const effective = (canRequestAds: boolean): boolean => {
+    const stored = readStored();
+    return stored === null ? canRequestAds : stored === '1';
+  };
 
   const setAdTrackingEnabled = async (enabled: boolean): Promise<void> => {
     if (!isAndroid()) return;
@@ -75,13 +86,20 @@ export function createNativeMeta(bridge: AsteraMetaBridge = nativePlugin): Nativ
 
     setAdTrackingEnabled,
 
+    async start(canRequestAds: boolean) {
+      if (!isAndroid()) return;
+      consented = canRequestAds;
+      await bridge.start({ adTracking: effective(canRequestAds) }).catch(() => undefined);
+    },
+
     async syncFromConsent(canRequestAds: boolean) {
       if (!isAndroid()) return;
+      consented = canRequestAds;
       if (readStored() === '0') return;
       await bridge.setAdTrackingEnabled({ enabled: canRequestAds }).catch(() => undefined);
     },
 
-    readAdTrackingPreference: () => readStored() === '1',
+    readAdTrackingPreference: () => effective(consented),
 
     async logRegistration() {
       if (!isAndroid()) return;

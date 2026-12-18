@@ -47,6 +47,7 @@ import { dismissProfile, leaveProfile, useProfileRoute } from './shell/profileRo
 import { ProfileHost } from './shell/ProfileHost.js';
 import { commanderKnownHere } from './lib/returning.js';
 import type { StripFocus } from './lib/airborne.js';
+import { AppNotice } from './shell/AppNotice.js';
 import {
   nextPanelFocus,
   nextPanelStop,
@@ -393,5 +394,7 @@ export function App() {
   return <LiveUpdateGate key="game">
     <Suspense fallback={null}><JumpScene /></Suspense><Suspense fallback={<LoadingScreen caption={t('loading.contact')} />}><SessionApp /></Suspense>
     <UpdateReadyCard />
+    {/* Android only: terms, privacy and Agree on the first launch; Agree starts the Meta SDK (K-7 revised). */}
+    <AppNotice />
   </LiveUpdateGate>;
 }

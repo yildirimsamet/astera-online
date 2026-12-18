@@ -50,4 +50,12 @@ export const ads = {
   metaTrackingRow: 'Kampagnen-Werbe-ID',
   metaTrackingOn: 'An',
   metaTrackingOff: 'Aus',
+  notice: {
+    title: "Hinweis",
+    body: "Um weiterzuspielen, akzeptiere die Nutzungsbedingungen und die Datenschutzerklärung.",
+    adId: "Die Werbe-ID deines Geräts misst, welche Anzeige dich zum Spiel gebracht hat. Du schaltest sie unter Einstellungen mit Kampagnen-Werbe-ID aus.",
+    terms: "Nutzungsbedingungen",
+    privacy: "Datenschutzerklärung",
+    agree: "Akzeptieren",
+  },
 };

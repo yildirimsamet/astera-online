@@ -123,6 +123,7 @@ describe('the AsteraAds bridge', () => {
 
   const plugin = (over: Partial<AsteraAdsPlugin> = {}): AsteraAdsPlugin => ({
     prepare: vi.fn(() => Promise.resolve({ canRequestAds: true, privacyOptionsRequired: true })),
+    consent: vi.fn(() => Promise.resolve({ canRequestAds: true, privacyOptionsRequired: true })),
     load: vi.fn(() => Promise.resolve({})),
     show: vi.fn(() => Promise.resolve({ earned: true })),
     privacyOptions: vi.fn(() => Promise.resolve({})),
@@ -173,6 +174,27 @@ describe('the AsteraAds bridge', () => {
     localStorage.setItem('astera.ads.privacy.v1', '1');
     expect(createNativeAds(plugin()).privacyRequired()).toBe(false);
     localStorage.clear();
+  });
+
+  /** Owner 2026-12-18: the Important notice asks Google's consent check at launch, without starting the ad SDK. */
+  it('asks the consent check alone, and remembers the way back to it', async () => {
+    asAndroid();
+    localStorage.clear();
+    const native = plugin();
+    const ads = createNativeAds(native);
+    expect(await ads.consent()).toEqual({ canRequestAds: true, privacyOptionsRequired: true });
+    expect(native.consent).toHaveBeenCalledTimes(1);
+    expect(native.prepare).not.toHaveBeenCalled();
+    expect(ads.privacyRequired()).toBe(true);
+    localStorage.clear();
+  });
+
+  it('answers the consent check as "no ads" where it cannot be asked', async () => {
+    asAndroid(false);
+    expect(await createNativeAds(plugin()).consent()).toEqual({ canRequestAds: false, privacyOptionsRequired: false });
+    asAndroid();
+    const broken = createNativeAds(plugin({ consent: vi.fn(() => Promise.reject(new Error('offline'))) }));
+    expect(await broken.consent()).toEqual({ canRequestAds: false, privacyOptionsRequired: false });
   });
 
   it('keeps the native error code', async () => {

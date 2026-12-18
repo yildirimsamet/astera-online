@@ -135,6 +135,7 @@ export const skins = {
   empty: 'No hay planetas controlados disponibles en esta temporada.',
   loadError: 'No se pudo cargar su colección de máscaras. Intente abrir esta página nuevamente.',
   checkoutError: 'No se pudo iniciar el pago. Inténtalo de nuevo o vuelve a abrir la tienda.',
+  purchasePending: "Pago recibido. El artículo llega a tu cuenta en unos minutos. No hace falta volver a comprarlo.",
   lava: 'Lava',
   ice: 'Hielo',
   toxic: 'Tóxico',

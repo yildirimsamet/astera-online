@@ -50,4 +50,12 @@ export const ads = {
   metaTrackingRow: 'Kampanya reklam kimliği',
   metaTrackingOn: 'Açık',
   metaTrackingOff: 'Kapalı',
+  notice: {
+    title: "Önemli bilgi",
+    body: "Oyuna devam etmek için Kullanım Koşulları'nı ve Gizlilik Politikası'nı kabul et.",
+    adId: "Cihazının reklam kimliği, oyunu bulduğun reklamı ölçmek için kullanılır. Ayarlar'daki Kampanya reklam kimliği satırından kapatabilirsin.",
+    terms: "Kullanım Koşulları",
+    privacy: "Gizlilik Politikası",
+    agree: "Kabul et",
+  },
 };

@@ -62,7 +62,7 @@
             android:name="com.google.android.gms.ads.flag.OPTIMIZE_AD_LOADING"
             android:value="true" />
 
-        <!-- Meta App Events (AsteraMetaPlugin). AutoInit is disabled so unconfigured dev builds stay silent; GAID stays off until consent. -->
+        <!-- Meta App Events (AsteraMetaPlugin). Nothing starts before the app's Important notice is accepted; then `start` sets the Advertising ID from Google's consent check. -->
         <meta-data
             android:name="com.facebook.sdk.ApplicationId"
             android:value="${facebookAppId}" />
@@ -71,6 +71,10 @@
             android:value="${facebookClientToken}" />
         <meta-data
             android:name="com.facebook.sdk.AutoInitEnabled"
+            android:value="false" />
+        <!-- Off for good: RevenueCat sends purchases to Meta from the server; the app logs installs and launches itself. -->
+        <meta-data
+            android:name="com.facebook.sdk.AutoLogAppEventsEnabled"
             android:value="false" />
         <meta-data
             android:name="com.facebook.sdk.AdvertiserIDCollectionEnabled"

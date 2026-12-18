@@ -53,6 +53,7 @@ import { describeError } from '../i18n/errors.js';
 import { ShopierPayButton, ShopierProgress, shopierPrice, useShopierCheckout, type ShopierOffer } from './ShopierCheckout.js';
 import { capabilities } from '../platform/runtime.js';
 import { nativeBilling, type StoreProductQuote } from '../platform/billing.js';
+import { buyThenSync } from '../lib/storePurchase.js';
 import { nativeMeta } from '../platform/meta.js';
 import { useBaseHud } from '../v2base/useBaseHud.js';
 import { GemShopContent, type GemPriceQuote } from './GemShopContent.js';
@@ -539,21 +540,13 @@ function NativeSkinsScreen({ commander, onOpenInventory, onTry, initialId }: { c
     setPurchaseError(undefined);
     setPurchasing(true);
     void nativeMeta.logInitiatedCheckout(itemId);
-    try {
-      await nativeBilling.purchase(quote.product);
-      await sync.mutateAsync();
+    const outcome = await buyThenSync(() => nativeBilling.purchase(quote.product), () => sync.mutateAsync());
+    setPurchasing(false);
+    if (outcome === 'delivered') {
       playSound('confirm');
       haptic('commit');
-    } catch (reason) {
-      const cancelled = typeof reason === 'object' && reason !== null && 'userCancelled' in reason && (reason as { userCancelled?: boolean }).userCancelled === true;
-      if (!cancelled) {
-        setPurchaseError({
-          itemId,
-          message: reason instanceof ApiError ? describeError(reason) : t('skins.checkoutError'),
-        });
-      }
-    } finally {
-      setPurchasing(false);
+    } else if (outcome !== 'cancelled') {
+      setPurchaseError({ itemId, message: t(outcome === 'paidPending' ? 'skins.purchasePending' : 'skins.checkoutError') });
     }
   };
 

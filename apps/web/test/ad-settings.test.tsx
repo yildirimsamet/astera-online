@@ -24,6 +24,7 @@ import type { NativeMeta } from '../src/platform/meta.js';
 const native = vi.hoisted(() => ({
   available: vi.fn(() => true),
   prepare: vi.fn(() => Promise.resolve({ canRequestAds: true, privacyOptionsRequired: true })),
+  consent: vi.fn(() => Promise.resolve({ canRequestAds: true, privacyOptionsRequired: true })),
   load: vi.fn(() => Promise.resolve()),
   show: vi.fn(() => Promise.resolve({ earned: true })),
   privacyOptions: vi.fn(() => Promise.resolve()),
@@ -39,6 +40,7 @@ const meta = vi.hoisted(() => ({
   logRegistration: vi.fn(() => Promise.resolve()),
   logTutorialComplete: vi.fn(() => Promise.resolve()),
   logInitiatedCheckout: vi.fn(() => Promise.resolve()),
+  start: vi.fn(() => Promise.resolve()),
 }));
 
 vi.mock('../src/platform/ads.js', async (original) => ({

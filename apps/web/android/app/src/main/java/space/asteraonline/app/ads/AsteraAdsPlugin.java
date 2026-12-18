@@ -23,8 +23,9 @@ import java.util.concurrent.atomic.AtomicBoolean;
 /**
  * REWARDED ADS, AND NOTHING ELSE (apps/web/src/platform/ads.ts).
  *
- * Nothing runs at launch: the first offer calls {@code prepare}, which asks Google's
- * consent check and only then starts the SDK. One ad is held at a time and shown
+ * The ad SDK does not start at launch: the first offer calls {@code prepare}, which asks
+ * Google's consent check and only then starts the SDK. {@code consent} asks the same check
+ * for the app's Important notice without starting anything. One ad is held at a time and shown
  * once. The verification ids go to Google with the ad; Google calls the server, and
  * only that call grants. {@code earned} here only tells the screen to wait for it.
  */
@@ -36,22 +37,36 @@ public final class AsteraAdsPlugin extends Plugin {
     private long heldAt;
 
     @PluginMethod public void prepare(PluginCall call) {
+        askConsent(consent -> prepared(call, consent));
+    }
+
+    /** The app's Important notice (owner 2026-12-18): Google's consent check alone, the ad SDK stays off. */
+    @PluginMethod public void consent(PluginCall call) {
+        askConsent(consent -> call.resolve(answerFor(consent)));
+    }
+
+    /** Google's consent check, with its form only where the law needs one. */
+    private void askConsent(java.util.function.Consumer<ConsentInformation> then) {
         Activity activity = getActivity();
         ConsentInformation consent = UserMessagingPlatform.getConsentInformation(activity);
         ConsentRequestParameters parameters = new ConsentRequestParameters.Builder().build();
         // A failed consent update still answers: canRequestAds keeps the last known choice.
         activity.runOnUiThread(() -> consent.requestConsentInfoUpdate(activity, parameters,
-            () -> UserMessagingPlatform.loadAndShowConsentFormIfRequired(activity, formError -> prepared(call, consent)),
-            updateError -> prepared(call, consent)));
+            () -> UserMessagingPlatform.loadAndShowConsentFormIfRequired(activity, formError -> then.accept(consent)),
+            updateError -> then.accept(consent)));
+    }
+
+    private static JSObject answerFor(ConsentInformation consent) {
+        JSObject answer = new JSObject();
+        answer.put("canRequestAds", consent.canRequestAds());
+        answer.put("privacyOptionsRequired",
+            consent.getPrivacyOptionsRequirementStatus() == ConsentInformation.PrivacyOptionsRequirementStatus.REQUIRED);
+        return answer;
     }
 
     private void prepared(PluginCall call, ConsentInformation consent) {
-        boolean allowed = consent.canRequestAds();
-        JSObject answer = new JSObject();
-        answer.put("canRequestAds", allowed);
-        answer.put("privacyOptionsRequired",
-            consent.getPrivacyOptionsRequirementStatus() == ConsentInformation.PrivacyOptionsRequirementStatus.REQUIRED);
-        if (!allowed || !started.compareAndSet(false, true)) { call.resolve(answer); return; }
+        JSObject answer = answerFor(consent);
+        if (!consent.canRequestAds() || !started.compareAndSet(false, true)) { call.resolve(answer); return; }
         // Google asks for initialisation off the main thread; the first load waits for it on its own.
         new Thread(() -> MobileAds.initialize(getContext(), status -> call.resolve(answer)), "astera-ads-init").start();
     }

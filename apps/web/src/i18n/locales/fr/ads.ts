@@ -50,4 +50,12 @@ export const ads = {
   metaTrackingRow: 'Identifiant publicitaire',
   metaTrackingOn: 'Activé',
   metaTrackingOff: 'Désactivé',
+  notice: {
+    title: "Avis important",
+    body: "Pour continuer à jouer, accepte les conditions d'utilisation et la politique de confidentialité.",
+    adId: "L'identifiant publicitaire de ton appareil sert à mesurer la pub qui t'a amené au jeu. Désactive-le avec Identifiant publicitaire dans Paramètres.",
+    terms: "Conditions d'utilisation",
+    privacy: "Politique de confidentialité",
+    agree: "Accepter",
+  },
 };

@@ -13,6 +13,8 @@ import { capabilities } from './runtime.js';
  */
 export interface AsteraAdsPlugin {
   prepare: () => Promise<unknown>;
+  /** Google's consent check alone (form where required), without starting the ad SDK. */
+  consent: () => Promise<unknown>;
   load: (input: { adUnitId: string }) => Promise<unknown>;
   show: (input: { adUnitId: string; userId: string; customData: string }) => Promise<unknown>;
   privacyOptions: () => Promise<unknown>;
@@ -53,6 +55,8 @@ const failure = (error: unknown): AdFailure => {
 export interface NativeAds {
   available: () => boolean;
   prepare: () => Promise<AdsPrepared>;
+  /** The Important notice's consent check: never throws, and "no ads" wherever it cannot be asked. */
+  consent: () => Promise<AdsPrepared>;
   load: (adUnitId: string) => Promise<void>;
   show: (input: { adUnitId: string; userId: string; customData: string }) => Promise<{ earned: boolean }>;
   privacyOptions: () => Promise<void>;
@@ -78,6 +82,17 @@ export function createNativeAds(plugin: AsteraAdsPlugin = registerPlugin<AsteraA
         throw failure(error);
       });
       return prepared;
+    },
+    consent: async () => {
+      const refused: AdsPrepared = { canRequestAds: false, privacyOptionsRequired: false };
+      if (!available()) return refused;
+      try {
+        const parsed = preparedSchema.parse(await plugin.consent());
+        remember(parsed.privacyOptionsRequired);
+        return parsed;
+      } catch {
+        return refused;
+      }
     },
     load: async (adUnitId) => {
       guard();

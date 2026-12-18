@@ -50,4 +50,12 @@ export const ads = {
   metaTrackingRow: 'キャンペーン広告ID',
   metaTrackingOn: 'オン',
   metaTrackingOff: 'オフ',
+  notice: {
+    title: "重要なお知らせ",
+    body: "プレイを続けるには、利用規約とプライバシーポリシーに同意してください。",
+    adId: "端末の広告IDは、このゲームを知った広告の効果測定に使われます。設定の「キャンペーン広告ID」でオフにできます。",
+    terms: "利用規約",
+    privacy: "プライバシーポリシー",
+    agree: "同意する",
+  },
 };

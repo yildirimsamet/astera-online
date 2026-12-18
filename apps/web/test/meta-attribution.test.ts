@@ -15,6 +15,7 @@ describe('Android Meta App Events bridge (K-6, K-7)', () => {
       getAttributionIds: vi.fn(),
       setAdTrackingEnabled: vi.fn(),
       logEvent: vi.fn(),
+      start: vi.fn(),
     };
     const meta = createNativeMeta(plugin);
     expect(meta.available()).toBe(false);
@@ -23,6 +24,8 @@ describe('Android Meta App Events bridge (K-6, K-7)', () => {
     await meta.logRegistration();
     await meta.logTutorialComplete();
     await meta.logInitiatedCheckout('gems-500');
+    await meta.start(true);
+    expect(plugin.start).not.toHaveBeenCalled();
     expect(plugin.getAttributionIds).not.toHaveBeenCalled();
     expect(plugin.setAdTrackingEnabled).not.toHaveBeenCalled();
     expect(plugin.logEvent).not.toHaveBeenCalled();
@@ -35,6 +38,7 @@ describe('Android Meta App Events bridge (K-6, K-7)', () => {
       getAttributionIds: vi.fn(() => Promise.resolve({ fbAnonId: 'fb-anon-123', adTrackingEnabled: false })),
       setAdTrackingEnabled: vi.fn(() => Promise.resolve()),
       logEvent: vi.fn(() => Promise.resolve()),
+      start: vi.fn(() => Promise.resolve()),
     };
     const meta = createNativeMeta(plugin);
     expect(meta.available()).toBe(true);
@@ -60,6 +64,7 @@ describe('Android Meta App Events bridge (K-6, K-7)', () => {
       getAttributionIds: vi.fn(),
       setAdTrackingEnabled: vi.fn(() => Promise.resolve()),
       logEvent: vi.fn(),
+      start: vi.fn(() => Promise.resolve()),
     };
     const meta = createNativeMeta(plugin);
     await meta.setAdTrackingEnabled(false);
@@ -68,5 +73,57 @@ describe('Android Meta App Events bridge (K-6, K-7)', () => {
 
     await meta.syncFromConsent(true);
     expect(plugin.setAdTrackingEnabled).not.toHaveBeenCalled();
+  });
+
+  /**
+   * Owner 2026-12-18 (K-7 revised): the SDK starts once the app's Important notice is accepted,
+   * and the Advertising ID goes with the very first launch event wherever Google's consent check
+   * allows ads — the install is what Meta matches to the campaign.
+   */
+  describe('start after the Important notice', () => {
+    const android = () => {
+      vi.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(true);
+      vi.spyOn(Capacitor, 'getPlatform').mockReturnValue('android');
+      return {
+        getAttributionIds: vi.fn(),
+        setAdTrackingEnabled: vi.fn(() => Promise.resolve()),
+        logEvent: vi.fn(),
+        start: vi.fn(() => Promise.resolve()),
+      };
+    };
+
+    it('starts with the Advertising ID on where consent allows ads and the player made no choice', async () => {
+      const plugin = android();
+      const meta = createNativeMeta(plugin);
+      expect(meta.readAdTrackingPreference()).toBe(false);
+      await meta.start(true);
+      expect(plugin.start).toHaveBeenCalledWith({ adTracking: true });
+      expect(meta.readAdTrackingPreference()).toBe(true);
+    });
+
+    it('starts without the Advertising ID where consent refuses ads', async () => {
+      const plugin = android();
+      const meta = createNativeMeta(plugin);
+      await meta.start(false);
+      expect(plugin.start).toHaveBeenCalledWith({ adTracking: false });
+      expect(meta.readAdTrackingPreference()).toBe(false);
+    });
+
+    it('keeps the Settings choice over the consent answer, both ways', async () => {
+      const plugin = android();
+      const meta = createNativeMeta(plugin);
+      await meta.setAdTrackingEnabled(false);
+      await meta.start(true);
+      expect(plugin.start).toHaveBeenLastCalledWith({ adTracking: false });
+      await meta.setAdTrackingEnabled(true);
+      await meta.start(false);
+      expect(plugin.start).toHaveBeenLastCalledWith({ adTracking: true });
+    });
+
+    it('never throws when the bridge is missing', async () => {
+      const plugin = android();
+      plugin.start.mockImplementation(() => Promise.reject(new Error('not implemented')));
+      await expect(createNativeMeta(plugin).start(true)).resolves.toBeUndefined();
+    });
   });
 });

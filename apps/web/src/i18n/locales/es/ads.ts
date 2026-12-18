@@ -50,4 +50,12 @@ export const ads = {
   metaTrackingRow: 'ID de campaña',
   metaTrackingOn: 'Activado',
   metaTrackingOff: 'Desactivado',
+  notice: {
+    title: "Aviso",
+    body: "Para seguir jugando, acepta los Términos del servicio y la Política de privacidad.",
+    adId: "El ID de publicidad de tu dispositivo mide qué anuncio te trajo al juego. Desactívalo con ID de campaña en Ajustes.",
+    terms: "Términos del servicio",
+    privacy: "Política de privacidad",
+    agree: "Aceptar",
+  },
 };
