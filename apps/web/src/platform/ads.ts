@@ -1,5 +1,6 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { z } from 'zod';
+import { nativeMeta } from './meta.js';
 import { capabilities } from './runtime.js';
 
 /**
@@ -70,6 +71,7 @@ export function createNativeAds(plugin: AsteraAdsPlugin = registerPlugin<AsteraA
       prepared ??= plugin.prepare().then((answer) => {
         const parsed = preparedSchema.parse(answer);
         remember(parsed.privacyOptionsRequired);
+        void nativeMeta.syncFromConsent(parsed.canRequestAds);
         return parsed;
       }).catch((error: unknown) => {
         prepared = null;

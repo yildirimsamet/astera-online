@@ -61,6 +61,20 @@ it.each(['ca-app-pub-3940256099942544~3347511713', 'ca-app-pub-1234567890123456/
   expect(() => androidRelease(env, project)).toThrow(/ASTERA_ADMOB_APP_ID/);
 });
 
+it('validates RevenueCat and Meta Ads Android release inputs when provided', () => {
+  env.VITE_REVENUECAT_ANDROID_KEY = 'appl_wrong_platform';
+  expect(() => androidRelease(env, project)).toThrow(/VITE_REVENUECAT_ANDROID_KEY/);
+  env.VITE_REVENUECAT_ANDROID_KEY = 'goog_live_valid_key_123';
+  expect(() => androidRelease(env, project)).not.toThrow();
+
+  env.ASTERA_META_APP_ID = '123456789012345';
+  expect(() => androidRelease(env, project)).toThrow(/ASTERA_META_CLIENT_TOKEN/);
+  env.ASTERA_META_CLIENT_TOKEN = 'short';
+  expect(() => androidRelease(env, project)).toThrow(/ASTERA_META_CLIENT_TOKEN/);
+  env.ASTERA_META_CLIENT_TOKEN = 'abcdef1234567890abcdef1234567890';
+  expect(() => androidRelease(env, project)).not.toThrow();
+});
+
 it.each(['0', '-1', '1.5', '2100000001', 'NaN', '', '1;unexpected-command'])('rejects a malformed or out-of-range version code: %s', value => {
   env.ASTERA_ANDROID_VERSION_CODE = value;
   expect(() => androidRelease(env, project)).toThrow(/ASTERA_ANDROID_VERSION_CODE/);

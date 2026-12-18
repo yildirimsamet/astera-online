@@ -52,6 +52,7 @@ import { describeError } from '../i18n/errors.js';
 import { ShopierPayButton, ShopierProgress, shopierPrice, useShopierCheckout, type ShopierOffer } from './ShopierCheckout.js';
 import { capabilities } from '../platform/runtime.js';
 import { nativeBilling, type StoreProductQuote } from '../platform/billing.js';
+import { nativeMeta } from '../platform/meta.js';
 import { useBaseHud } from '../v2base/useBaseHud.js';
 import { GemShopContent, type GemPriceQuote } from './GemShopContent.js';
 import SkinInventoryScreen from './SkinInventoryScreen.js';
@@ -509,6 +510,8 @@ function NativeSkinsScreen({ commander, onOpenInventory, onTry, initialId }: { c
     void (async () => {
       try {
         await nativeBilling.configure(accountId);
+        const ids = await nativeMeta.getAttributionIds();
+        if (ids.fbAnonId) await nativeBilling.setAttributionIds({ fbAnonId: ids.fbAnonId });
         const loaded = await nativeBilling.loadProducts(PLAY_STORE_PRODUCTS.map((p) => p.playSku));
         if (!active) return;
         setProducts(loaded);
@@ -532,6 +535,7 @@ function NativeSkinsScreen({ commander, onOpenInventory, onTry, initialId }: { c
     if (!quote || purchasing) return;
     setPurchaseError(undefined);
     setPurchasing(true);
+    void nativeMeta.logInitiatedCheckout(itemId);
     try {
       await nativeBilling.purchase(quote.product);
       await sync.mutateAsync();

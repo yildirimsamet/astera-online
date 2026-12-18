@@ -47,4 +47,7 @@ export const ads = {
   shopGemsReward: '+5 Edelsteine',
   queueSpeedupTitle: 'Bauzeit verkürzen',
   queueSpeedupReward: '-30 Min. (oder +5 Edelsteine falls fertig)',
+  metaTrackingRow: 'Kampagnen-Werbe-ID',
+  metaTrackingOn: 'An',
+  metaTrackingOff: 'Aus',
 };

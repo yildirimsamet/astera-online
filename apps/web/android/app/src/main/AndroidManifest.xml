@@ -61,7 +61,25 @@
         <meta-data
             android:name="com.google.android.gms.ads.flag.OPTIMIZE_AD_LOADING"
             android:value="true" />
+
+        <!-- Meta App Events (AsteraMetaPlugin). AutoInit is disabled so unconfigured dev builds stay silent; GAID stays off until consent. -->
+        <meta-data
+            android:name="com.facebook.sdk.ApplicationId"
+            android:value="${facebookAppId}" />
+        <meta-data
+            android:name="com.facebook.sdk.ClientToken"
+            android:value="${facebookClientToken}" />
+        <meta-data
+            android:name="com.facebook.sdk.AutoInitEnabled"
+            android:value="false" />
+        <meta-data
+            android:name="com.facebook.sdk.AdvertiserIDCollectionEnabled"
+            android:value="false" />
     </application>
+
+    <queries>
+        <package android:name="com.facebook.katana" />
+    </queries>
 
     <!-- Permissions -->
 

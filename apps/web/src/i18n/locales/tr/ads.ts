@@ -47,4 +47,7 @@ export const ads = {
   shopGemsReward: '+5 Elmas',
   queueSpeedupTitle: 'Süreyi kısalt',
   queueSpeedupReward: '-30 dk (iş biterse +5 Elmas)',
+  metaTrackingRow: 'Kampanya reklam kimliği',
+  metaTrackingOn: 'Açık',
+  metaTrackingOff: 'Kapalı',
 };

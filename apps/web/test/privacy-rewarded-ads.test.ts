@@ -9,10 +9,10 @@ import { describe, expect, it } from 'vitest';
  */
 const page = (name: string) => readFileSync(resolve(import.meta.dirname, '../public', name), 'utf8');
 
-describe('the privacy policy covers rewarded ads in the Android app', () => {
+describe('the privacy policy covers Android monetization and attribution SDKs', () => {
   it.each([
-    ['privacy.html', /Google Mobile Ads/, /Advertising ID/, /optional/i, /Ad privacy/],
-    ['gizlilik-politikasi.html', /Google Mobile Ads/, /Reklam Kimliği/, /isteğe bağlı/i, /Reklam gizliliği/],
+    ['privacy.html', /Google Mobile Ads/, /Advertising ID/, /optional/i, /Ad privacy/, /RevenueCat/, /Meta SDK/],
+    ['gizlilik-politikasi.html', /Google Mobile Ads/, /Reklam Kimliği/, /isteğe bağlı/i, /Reklam gizliliği/, /RevenueCat/, /Meta SDK/],
   ])('%s', (name, ...expected) => {
     const html = page(name);
     for (const pattern of expected) expect(html).toMatch(pattern);

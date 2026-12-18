@@ -9,6 +9,8 @@ import type { NativeAds } from '../src/platform/ads.js';
 import { MenuPanel } from '../src/shell/MenuPanel.js';
 import i18n from '../src/i18n/index.js';
 import type * as AdsModule from '../src/platform/ads.js';
+import type * as MetaModule from '../src/platform/meta.js';
+import type { NativeMeta } from '../src/platform/meta.js';
 
 /**
  * SETTINGS, ON A PHONE THAT SHOWS ADS.
@@ -28,9 +30,24 @@ const native = vi.hoisted(() => ({
   privacyRequired: vi.fn(() => true),
 }));
 
+const meta = vi.hoisted(() => ({
+  available: vi.fn(() => true),
+  getAttributionIds: vi.fn(() => Promise.resolve({ fbAnonId: null, adTrackingEnabled: false })),
+  setAdTrackingEnabled: vi.fn(() => Promise.resolve()),
+  syncFromConsent: vi.fn(() => Promise.resolve()),
+  readAdTrackingPreference: vi.fn(() => false),
+  logRegistration: vi.fn(() => Promise.resolve()),
+  logTutorialComplete: vi.fn(() => Promise.resolve()),
+  logInitiatedCheckout: vi.fn(() => Promise.resolve()),
+}));
+
 vi.mock('../src/platform/ads.js', async (original) => ({
   ...(await original<typeof AdsModule>()),
   nativeAds: native satisfies NativeAds,
+}));
+vi.mock('../src/platform/meta.js', async (original) => ({
+  ...(await original<typeof MetaModule>()),
+  nativeMeta: meta satisfies NativeMeta,
 }));
 
 const offering = (placements: AdStatus['placements']): AdStatus => ({
@@ -63,6 +80,8 @@ beforeEach(() => {
   adStatus = offering([]);
   native.available.mockReturnValue(true);
   native.privacyRequired.mockReturnValue(true);
+  meta.available.mockReturnValue(true);
+  meta.readAdTrackingPreference.mockReturnValue(false);
 });
 afterEach(() => { vi.clearAllMocks(); });
 
@@ -78,6 +97,13 @@ describe('ad privacy in Settings', () => {
     native.privacyRequired.mockReturnValue(false);
     settings();
     expect(screen.queryByRole('button', { name: new RegExp(i18n.t('ads.privacyOpen')) })).toBeNull();
+  });
+
+  it('lets the player toggle Android ad measurement tracking in Settings', async () => {
+    settings();
+    const toggle = screen.getByRole('button', { name: new RegExp(i18n.t('ads.metaTrackingRow')) });
+    fireEvent.click(toggle);
+    await waitFor(() => { expect(meta.setAdTrackingEnabled).toHaveBeenCalledWith(true); });
   });
 });
 

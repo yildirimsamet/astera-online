@@ -47,4 +47,7 @@ export const ads = {
   shopGemsReward: '+5 Gemas',
   queueSpeedupTitle: 'Acelerar trabajo',
   queueSpeedupReward: '-30 min (o +5 Gemas si termina)',
+  metaTrackingRow: 'ID de campaña',
+  metaTrackingOn: 'Activado',
+  metaTrackingOff: 'Desactivado',
 };

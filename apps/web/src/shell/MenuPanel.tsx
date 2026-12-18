@@ -44,6 +44,7 @@ import { Flag } from '../v2/identity/Flag.js';
 import { ATMOSPHERE } from '../ui/atmosphere.js';
 import { capabilities } from '../platform/runtime.js';
 import { nativeAds } from '../platform/ads.js';
+import { nativeMeta } from '../platform/meta.js';
 import { RewardedOffer } from '../ui/RewardedOffer.js';
 import { SimulatorHost } from '../battle-simulator/SimulatorHost.js';
 
@@ -133,6 +134,12 @@ export function MenuPanel({
   const announcementData = useAnnouncements().data;
   const announcementWaiting = announcementData?.announcements.filter((row) => !row.seen).length ?? 0;
   const [centerOpen, setCenterOpen] = useState(false);
+  const [metaTracking, setMetaTracking] = useState(() => nativeMeta.readAdTrackingPreference());
+  const toggleMetaTracking = (): void => {
+    const next = !metaTracking;
+    setMetaTracking(next);
+    void nativeMeta.setAdTrackingEnabled(next);
+  };
   const center = useNotificationCenter(platform.notificationCenter).data;
   // Built, and the next attack alert at the commander's timing would not go out.
   const centerCovers = center?.built === true ? Math.floor(center.wallet / center.prices.incoming_attack[center.timing]) : null;
@@ -373,7 +380,7 @@ export function MenuPanel({
                 Google's certified message and only Google can reopen it; elsewhere the game's own
                 notice comes up.
               */}
-              {(analyticsAvailable() || platform.webAds || platform.webAnalytics || nativeAds.privacyRequired()) && (
+              {(analyticsAvailable() || platform.webAds || platform.webAnalytics || nativeAds.privacyRequired() || nativeMeta.available()) && (
                 <Plate className="grid gap-1 p-1.5">
                   <AnalyticsSetting />
                   {(platform.webAds || platform.webAnalytics) && (
@@ -385,6 +392,17 @@ export function MenuPanel({
                   {nativeAds.privacyRequired() && (
                     <span data-ad-privacy="" className="block px-1.5">
                       <SettingLink label={t('ads.privacyRow')} name={t('ads.privacyOpen')} value={t('ads.privacyHint')} onPress={() => { void nativeAds.privacyOptions().catch(() => { haptic('warn'); }); }} />
+                    </span>
+                  )}
+                  {/* Android Meta SDK GAID collection toggle (owner 2026-12-18, K-7). */}
+                  {nativeMeta.available() && (
+                    <span data-meta-tracking="" className="block px-1.5">
+                      <SettingLink
+                        label={t('ads.metaTrackingRow')}
+                        name={t('ads.metaTrackingRow')}
+                        value={t(metaTracking ? 'ads.metaTrackingOn' : 'ads.metaTrackingOff')}
+                        onPress={toggleMetaTracking}
+                      />
                     </span>
                   )}
                 </Plate>

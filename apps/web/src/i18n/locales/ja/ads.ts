@@ -47,4 +47,7 @@ export const ads = {
   shopGemsReward: '+5 ジェム',
   queueSpeedupTitle: '作業を短縮',
   queueSpeedupReward: '-30分（完了時は+5ジェム）',
+  metaTrackingRow: 'キャンペーン広告ID',
+  metaTrackingOn: 'オン',
+  metaTrackingOff: 'オフ',
 };

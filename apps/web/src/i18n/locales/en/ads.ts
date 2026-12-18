@@ -55,4 +55,7 @@ export const ads = {
   shopGemsReward: '+5 Gems',
   queueSpeedupTitle: 'Speed up work',
   queueSpeedupReward: '-30 min (or +5 Gems if finished)',
+  metaTrackingRow: 'Campaign ad ID',
+  metaTrackingOn: 'On',
+  metaTrackingOff: 'Off',
 };
