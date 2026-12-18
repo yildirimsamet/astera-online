@@ -278,3 +278,52 @@ K-6 kararı gereği Web'e Meta Pixel / CAPI / nginx CSP / `CONSENT_VERSION` değ
 - **`EN-09` & `EN-21` (Never trust the client; server learns from provider):** AdMob ödülü yalnız Google SSV ile, IAP teslimatı yalnız RevenueCat Webhook / REST API v2 doğrulamasıyla yapılır.
 - **`EN-15` (Infrastructure you do not need yet):** İlk çıkışta ücretli MMP eklenmez; doğrudan Meta Android SDK + RevenueCat bağlantısı kullanılır.
 - **`UI-06` & `UI-08`:** Satın alma/reklam bekleme durumu net gösterilir; teslim edilen Elmaslar üst çubuğa görsel geri bildirimle işlenir.
+
+---
+
+## 9. Uygulama Kaydı, Doğrulama Özeti ve Kalan Operasyonel Adımlar (2026-12-18)
+
+Tüm kod, şema göçleri, Android native eklentileri ve otomatik testler izole worktree `/home/yildirim/Desktop/Coding/MyProjects/blindspace-v2-monetization` üzerinde `feat/v2-monetization-meta` dalında (`feat/astera-v2` `ccf3c521` tabanından) tamamlanmıştır. Aktif geliştirme yapılan `blindspace-astera-v2` dizinine dokunulmamıştır.
+
+### 9.1 Tamamlanan Commitler (`feat/v2-monetization-meta`)
+1. `4fc94877` — `feat(admob): port rewarded ads infrastructure to astera-v2 (migration 0284)`: Eski `blindspace-admob` çalışması (`7928c7cc` yedek commit'i üzerinden) `astera-v2` üstüne taşındı; çakışmalar çözüldü ve `0284_ad_watches.sql` üretildi.
+2. `c446b437` — `feat(admob,v2): add v2.shop_gems and v2.queue_speedup placements, gem ledger service, and migration 0285`: `v2.shop_gems` (5 Elmas, 3/gün) + `v2.queue_speedup` (-30 dk, 5/gün, iş bittiyse 5 Elmas `AD_REWARD_FALLBACK`), CoC 6 Elmas paketi + 55 Google Play SKU eşlemesi, `0285_revenuecat_iap.sql` (negatif borç + `revenuecat_events` + idempotency), atomik `creditAccountGems`/`reverseAccountGems` servisleri ve `BuilderSheet` UI bağlantısı eklendi.
+3. `e17e546a` — `feat(store): add RevenueCat IAP backend and Web Elmas support for Polar & Shopier`: `/api/store/config`, `/api/revenuecat/webhook`, `/api/store/revenuecat/sync` rotaları, negatif borç + tekrarlı iade `IAP_REPEAT_REFUND_ALERT` denetimi, prod'da sabit `REVENUECAT_ACCEPT_SANDBOX=false` ve Polar/Shopier web Elmas paket desteği eklendi.
+4. `c89163fe` — `feat(web,android): open store on Android via RevenueCat, add Gems tab, TopBar entry, and Play IAP CSV tool`: `@revenuecat/purchases-capacitor@15.3.1`, `billing.ts`, `GemShopContent.tsx`, `TopBar` → Elmas mağazası girişi, Android mağaza kapılarının (`shopAvailable`) açılması, `Restore Purchases`, 6 dil i18n ve 55 SKU CSV üreten `tools/play-iap-csv.ts` eklendi.
+5. `47c591de` — `feat(android,meta): add Android Meta SDK bridge, privacy controls, and Capacitor plugin sync`: `com.facebook.android:facebook-core:18.0.3`, `AsteraMetaPlugin.java`, `MetaRules.java`, `meta.ts` (`fb_mobile_complete_registration`, `fb_mobile_tutorial_completion`, `fb_mobile_initiated_checkout`; `Purchase` yalnız RevenueCat sunucusundan), UMP + Ayarlar GAID kontrolü, `privacy.html` / `gizlilik-politikasi.html` güncellemeleri ve `cap update android` Gradle eşitlemesi eklendi.
+6. `538c611b` — `fix(verify): resolve typecheck, eslint, and ui-audit inventory items for v2 monetization`: Tüm workspace TypeScript, ESLint ve `ui-audit` envanter düzeltmeleri tamamlandı.
+
+### 9.2 Doğrulama Sonuçları
+- **Typecheck (`pnpm -r typecheck`):** `packages/rules`, `packages/ui-audit`, `packages/sim`, `apps/server`, `apps/web` (5/5 parça) — **0 hata**.
+- **ESLint:** Dalın dokunduğu tüm dosyalarda **0 hata, 0 uyarı** (`v2base-battle-view.test.ts` ve `tools/economy-v2-audit.ts` üzerindeki bulgular `ccf3c521` tabanında önceden mevcuttur, dokunulmamıştır).
+- **Android Gradle JVM Testleri (`./gradlew testDebugUnitTest`, JDK 21):** **28/28 PASS** (`AdRulesTest` 4/4, `MetaRulesTest` 2/2, `SessionEngineTest` 12/12, `SessionHttpTest` 9/9, `ExampleUnitTest` 1/1); `:revenuecat-purchases-capacitor` ve `facebook-core:18.0.3` derlendi.
+- **Üretim Vite Derlemesi (`pnpm --filter @astera/web build`):** **PASS** (17.02s, 3.244 modül).
+- **Otomatik Testler:**
+  - `packages/rules`: **4.594 + 12 PASS** (tüm `ads`, `base2d-queue-speedup`, `gem-store` testleri dahil).
+  - `apps/server`: **44/44 dosya, 464/464 test PASS** (tüm `ads*`, `admob*`, `revenuecat`, `web-gem-sales`, `polar*`, `shopier*`, `v2-*`, `contract`, `env*`, `migrations*`, `web-import-boundary`, `stage-deployment`).
+  - `apps/web`: **23/23 dosya, 425/425 test PASS** (`i18n` 120/120, `ad-settings`, `rewarded-offer`, `rewarded-ad`, `billing-and-gem-shop`, `meta-attribution`, `platform-runtime`, `android-release-config`, `mobile-android`, `native-artifact`, `privacy-rewarded-ads`, `skins*`, `shopier*`, `cosmetic*`, `menu*`, `v2base-hud`, `v2base-shop`, `consent*`).
+  - `tools/play-iap-csv.test.ts`: **1/1 PASS**.
+- **Diff Denetimi:** 0 açık `any`, oyuncu metinleri/gizlilik sayfalarında 0 yasak ifade.
+
+### 9.3 Canlıya Çıkış İçin Kalan Sahip (Konsol / Sunucu / Rebase) İşlemleri
+1. **Paralel `feat/astera-v2` Birleştirmesi:** `blindspace-astera-v2` geliştirmesi durduğunda:
+   - `git rebase feat/astera-v2` (veya PR merge) yapın; göç sırası çakışırsa `0284`/`0285` numaralarını `pnpm --filter @astera/server db:generate` ile güncelleyin.
+2. **Google Play Console (55 IAP):**
+   - CSV üretin: `pnpm exec tsx tools/play-iap-csv.ts > play-iap-55.csv` ve Play Console → *Products → In-app products → Import* ile 55 ürünü (6 consumable Elmas + 49 non-consumable Kozmetik) içeri aktarıp etkinleştirin.
+   - Play Billing Service Account JSON'ını oluşturup RevenueCat'e yükleyin; License Testers ekleyin; Data Safety formunda AdMob + RevenueCat + Meta SDK beyanlarını onaylayın.
+3. **RevenueCat Dashboard:**
+   - Android uygulaması (`space.asteraonline.app`) oluşturun, Play Service Account'u bağlayın, 55 ürünü içe aktarın.
+   - Public Android SDK anahtarını (`goog_...`) `VITE_REVENUECAT_ANDROID_KEY` olarak, Secret API Key (`sk_...`) ve Webhook Bearer sırrını prod/stage `.env`'e (`REVENUECAT_ENABLED=true`, `REVENUECAT_WEBHOOK_SECRET`, `REVENUECAT_SECRET_API_KEY`) girin.
+   - Webhook URL'i tanımlayın: `https://api.asteraonline.space/api/revenuecat/webhook` (Bearer auth).
+   - **RevenueCat → Integrations → Meta Ads** entegrasyonunu açıp Meta App ID + CAPI/App Events bağlantısını etkinleştirin (böylece `Purchase` sunucudan tek kez iletilir).
+4. **AdMob & Cloudflare:**
+   - AdMob'da Rewarded Ad Unit oluşturup SSV callback URL'ini `https://api.asteraonline.space/api/ads/admob/ssv` olarak doğrulayın; Cloudflare WAF'ta bu path için bot-challenge muafiyeti verin.
+   - UMP GDPR mesajını yayınlayın; `.env` içinde `ADMOB_APP_ID`, `ADMOB_REWARDED_UNIT_ID` ve doğrulama sonrası `ADMOB_ENABLED=true` ayarlayın.
+5. **Meta Developers & Ads Manager:**
+   - Meta App Dashboard'da Android platformu (`space.asteraonline.app`) + Play App Signing SHA-1'den üretilen Key Hash'i ekleyin; Client Token'ı alın (`ASTERA_META_APP_ID`, `ASTERA_META_CLIENT_TOKEN`).
+   - Uygulamayı Live moda alın ve Ads Manager'da Android App Promotion kampanyasını `CompleteRegistration` / `Purchase` dönüşümleriyle başlatın.
+6. **Web Elmas Satışı (Polar + Shopier — isteğe bağlı kademeli açılış):**
+   - Polar'da 6 Elmas paketi oluşturup `POLAR_COSMETIC_PRODUCTS` haritasına `gems-80`..`gems-14000` ekleyin.
+   - Shopier için 6 adet 1200px JPEG'i `apps/web/public/assets/images/shopier/gems-*.jpg` altına ekleyip `SHOPIER_PRICES` env'ine tanımlayın.
+7. **Tek İmzalı AAB Derleme:**
+   - Tüm gizli değişkenler ayarlıyken `pnpm --filter @astera/web android:release` komutuyla tek store AAB'yi üretip Internal Testing → Production'a yayınlayın.
