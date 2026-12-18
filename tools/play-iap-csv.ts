@@ -11,7 +11,7 @@ import { COSMETICS, GEM_PACKS, PLAY_STORE_PRODUCTS, type PlayStoreProduct } from
 const CSV_HEADER =
   'Product ID,Published State,Purchase Type,Auto Translate,Locale; Title; Description,Auto Fill Prices,Price,Pricing Template ID';
 
-const COSMETIC_EUR_CENTS: Record<string, number> = {
+export const COSMETIC_EUR_CENTS: Readonly<Record<string, number>> = {
   PLANET: 299,
   RING: 199,
   ENGINE: 249,
@@ -25,7 +25,7 @@ function escapeCsv(value: string): string {
   return /[",\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
 }
 
-function titleAndDescription(product: PlayStoreProduct): { enTitle: string; enDesc: string; trTitle: string; trDesc: string } {
+export function titleAndDescription(product: PlayStoreProduct): { enTitle: string; enDesc: string; trTitle: string; trDesc: string } {
   if (product.kind === 'gems') {
     const count = product.gems.toLocaleString('en-US');
     const trCount = product.gems.toLocaleString('tr-TR');

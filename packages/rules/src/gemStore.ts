@@ -29,17 +29,17 @@ export interface GemPackDefinition {
   readonly usdCents: number;
   /** Default EUR price in cents for Web Polar / Play Console CSV baseline. */
   readonly eurCents: number;
-  /** Default TRY price in kuruş (CoC Turkey tier baseline). */
+  /** TRY price in kuruş: Clash of Clans Turkey store, copied by the owner 2026-12-18 (Play TR + Shopier). */
   readonly tryKurus: number;
 }
 
 export const GEM_PACKS: readonly GemPackDefinition[] = [
-  { id: 'gems-80', playSku: 'astera_gems_80', gems: 80, usdCents: 99, eurCents: 119, tryKurus: 3999 },
-  { id: 'gems-500', playSku: 'astera_gems_500', gems: 500, usdCents: 499, eurCents: 599, tryKurus: 19999 },
-  { id: 'gems-1200', playSku: 'astera_gems_1200', gems: 1200, usdCents: 999, eurCents: 1199, tryKurus: 39999 },
-  { id: 'gems-2500', playSku: 'astera_gems_2500', gems: 2500, usdCents: 1999, eurCents: 2399, tryKurus: 79999 },
-  { id: 'gems-6500', playSku: 'astera_gems_6500', gems: 6500, usdCents: 4999, eurCents: 5999, tryKurus: 199999 },
-  { id: 'gems-14000', playSku: 'astera_gems_14000', gems: 14000, usdCents: 9999, eurCents: 11999, tryKurus: 399999 },
+  { id: 'gems-80', playSku: 'astera_gems_80', gems: 80, usdCents: 99, eurCents: 119, tryKurus: 1500 },
+  { id: 'gems-500', playSku: 'astera_gems_500', gems: 500, usdCents: 499, eurCents: 599, tryKurus: 7900 },
+  { id: 'gems-1200', playSku: 'astera_gems_1200', gems: 1200, usdCents: 999, eurCents: 1199, tryKurus: 15900 },
+  { id: 'gems-2500', playSku: 'astera_gems_2500', gems: 2500, usdCents: 1999, eurCents: 2399, tryKurus: 32900 },
+  { id: 'gems-6500', playSku: 'astera_gems_6500', gems: 6500, usdCents: 4999, eurCents: 5999, tryKurus: 81900 },
+  { id: 'gems-14000', playSku: 'astera_gems_14000', gems: 14000, usdCents: 9999, eurCents: 11999, tryKurus: 159900 },
 ];
 
 const GEM_PACK_BY_ID = new Map<string, GemPackDefinition>(GEM_PACKS.map((p) => [p.id, p]));

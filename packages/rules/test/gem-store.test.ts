@@ -26,6 +26,17 @@ describe('CoC gem packs and Google Play / RevenueCat SKU mapping', () => {
     expect(gemPackById('gems-500')?.gems).toBe(500);
   });
 
+  it('prices the packs at Clash of Clans Turkey lira and the euro web tier (owner 2026-12-18)', () => {
+    expect(GEM_PACKS.map((p) => [p.id, p.tryKurus, p.eurCents])).toEqual([
+      ['gems-80', 1500, 119],
+      ['gems-500', 7900, 599],
+      ['gems-1200', 15900, 1199],
+      ['gems-2500', 32900, 2399],
+      ['gems-6500', 81900, 5999],
+      ['gems-14000', 159900, 11999],
+    ]);
+  });
+
   it('maps every paid cosmetic, the elemental bundle, and all 6 gem packs to valid unique Play SKUs', () => {
     const paidCosmetics = COSMETICS.filter((c) => !c.free).map((c) => c.id);
     // 48 paid individual cosmetics + 1 bundle = 49 cosmetic offers + 6 gem packs = 55 Play SKUs.

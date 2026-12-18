@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { parseEnv } from 'node:util';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { EXTRA_COSMETIC_IDS, cosmeticById } from '@astera/rules';
+import { EXTRA_COSMETIC_IDS, GEM_PACKS, cosmeticById, isGemPackId } from '@astera/rules';
 import { loadEnv } from '../src/env.js';
 import { polarPricingForIp } from '../src/services/polar.js';
 
@@ -20,7 +20,7 @@ afterEach(() => { vi.unstubAllGlobals(); });
 
 describe('approved Polar cosmetic launch catalogue', () => {
   it.each(['sandbox', 'production'] as const)('prices every paid cosmetic exactly once in %s and excludes included flags', async environment => {
-    const products = await catalogue(environment);
+    const products = Object.fromEntries(Object.entries(await catalogue(environment)).filter(([id]) => !isGemPackId(id)));
     expect(Object.keys(products).sort()).toEqual(paid.map(item => item.id).sort());
     expect(new Set(Object.values(products).map(item => item.productId)).size).toBe(paid.length);
     for (const item of paid) {
@@ -31,6 +31,15 @@ describe('approved Polar cosmetic launch catalogue', () => {
       expect(products[item.id]).toMatchObject(expected);
     }
     for (const id of ['flag-vanguard', 'flag-orbit', 'flag-bastion', 'flag-meridian'] as const) expect(products[id]).toBeUndefined();
+  });
+
+  it('sells the six gem packs live in euro only: Turkey buys gems through Shopier (owner 2026-12-18)', async () => {
+    const products = await catalogue('production');
+    for (const pack of GEM_PACKS) {
+      expect(products[pack.id], pack.id).toMatchObject({ eurAmount: pack.eurCents });
+      expect(products[pack.id]?.tryAmount, pack.id).toBeUndefined();
+    }
+    expect(new Set(Object.values(products).map(item => item.productId)).size).toBe(Object.keys(products).length);
   });
 
   it.each(['flag-vanguard', 'flag-orbit', 'flag-bastion', 'flag-meridian'])('rejects a paid provider mapping for included standard %s', id => {
