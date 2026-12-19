@@ -7,7 +7,6 @@
  * 24 hours, so a closed offer always says when the next ad is free, not "tomorrow".
  */
 export const ads = {
-  watch: 'Watch an ad',
   watchFor: 'Watch an ad: {{reward}} ({{left}} left today)',
   speedupShort: '−{{minutes}} min',
   freeGems: 'Free gems',
@@ -15,22 +14,6 @@ export const ads = {
   collectorShort: '1 hour of output',
   comebackWhy: 'Comeback bonus: in the last 24 h you lost more than you won.',
   comebackShort: '+25% loot',
-  rewardLabel: 'Reward',
-  rightsHour: 'This hour {{hour}}/{{perHour}}',
-  rightsDay: 'Today {{day}}/{{perDay}}',
-  rightsLabel: 'Ads left: {{hour}} of {{perHour}} this hour, {{day}} of {{perDay}} in 24 hours',
-  blocked: {
-    HOURLY_CAP: 'Hourly ads used · next in {{time}}',
-    DAILY_CAP: '24-hour ads used · next in {{time}}',
-    PLACEMENT_DAILY_CAP: 'Reward used up · next in {{time}}',
-    PLACEMENT_COOLDOWN: 'Recharging · ready in {{time}}',
-    MIN_GAP: 'Next ad in {{time}}',
-  },
-  phase: {
-    opening: 'Getting the ad ready…',
-    showing: 'Ad playing…',
-    verifying: 'Confirming the watch…',
-  },
   granted: 'Reward received: {{reward}}',
   pending: 'Still being confirmed. The reward arrives once the watch is confirmed.',
   skipped: 'The ad closed before the end. No reward this time.',
@@ -56,12 +39,8 @@ export const ads = {
   privacyRow: 'Ad privacy',
   privacyOpen: 'Review your ad privacy choices',
   privacyHint: 'Google’s consent choices',
-  testTitle: 'Test broadcast',
   testReward: 'A test signal (no game reward)',
-  shopGemsTitle: 'Free daily gems',
   shopGemsReward: '+5 Gems',
-  queueSpeedupTitle: 'Speed up work',
-  queueSpeedupReward: '-30 min (or +5 Gems if finished)',
   metaTrackingRow: 'Campaign ad ID',
   metaTrackingOn: 'On',
   metaTrackingOff: 'Off',

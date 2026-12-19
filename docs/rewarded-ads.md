@@ -2,7 +2,7 @@
 
 Bu belge reklam altyapısının kurallarını ve yeni bir "izle → kazan" eklemenin sözleşmesini tutar.
 Mekanik için kesin kaynak kod ve testlerdir: `packages/rules/src/ads.ts`, `apps/server/src/services/ads/`,
-`apps/web/src/ui/RewardedOffer.tsx`.
+`apps/web/src/ui/AdButton.tsx`.
 
 ## Owner kararları (2026-11-10)
 
@@ -36,7 +36,7 @@ SSV, biletin verilişinden sonraki 60 dk içinde gelirse kabul edilir; izlenmiş
    - `context`: Zod şeması (`.strict()`); hedefi tanımlar.
    - `precondition`: bilet açılırken ret kodu veya `null`.
    - `grant`: **total** olmalı. `granted` (verilen şey `outcome`'a yazılır), `void` (neden) veya `retry` (geçici engel) döner. Hedef kaybolduysa sessizce düşmez.
-3. Ekran: `<RewardedOffer placement=… title=… reward=… context=… onGranted=… />`. Ödül reklamdan önce yazılır.
+3. Ekran: kitin küçük `<AdButton placement=… reward=… context=… onGranted=… />` düğmesi (tek reklam kontrolü; eski büyük kart 2026-12-19'da silindi). Ödül reklamdan önce yazılır.
    `onGranted` ödülün dünyadaki karşılığını gösterir.
 4. Yansımalar: servis testi, 6 dil metni (`locales/*/ads.ts`, yeni ret kodları `errors.ts`), Wiki/yardım. Bot ifadesi yasak.
 

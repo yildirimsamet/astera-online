@@ -45,7 +45,7 @@ import { ATMOSPHERE } from '../ui/atmosphere.js';
 import { capabilities } from '../platform/runtime.js';
 import { nativeAds } from '../platform/ads.js';
 import { nativeMeta } from '../platform/meta.js';
-import { RewardedOffer } from '../ui/RewardedOffer.js';
+import { AdButton } from '../ui/AdButton.js';
 import { SimulatorHost } from '../battle-simulator/SimulatorHost.js';
 
 import { openProfile } from './profileRoute.js';
@@ -408,7 +408,7 @@ export function MenuPanel({
                 </Plate>
               )}
               {/* Dev and stage only: the server offers the test broadcast nowhere else. */}
-              <RewardedOffer className="mt-2" placement="test.signal" title={t('ads.testTitle')} reward={t('ads.testReward')} />
+              <div className="mt-2"><AdButton placement="test.signal" reward={t('ads.testReward')} wide /></div>
             </section>
           )}
         </>

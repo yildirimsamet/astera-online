@@ -2,11 +2,12 @@ import type { ReactNode } from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Api } from '../src/api/client.js';
+import { Api, ApiError } from '../src/api/client.js';
 import { ApiProvider } from '../src/api/context.js';
 import type { AdStatus } from '../src/api/adSchemas.js';
-import { type NativeAds } from '../src/platform/ads.js';
+import { AdFailure, type NativeAds } from '../src/platform/ads.js';
 import { playSound } from '../src/lib/sound.js';
+import { haptic } from '../src/lib/haptics.js';
 import { ToastProvider } from '../src/ui/Toast.js';
 import { AdButton, SpeedupAd } from '../src/ui/AdButton.js';
 import { FreeGemsTile } from '../src/screens/GemShopContent.js';
@@ -205,5 +206,49 @@ describe('the comeback bonus at a raid\'s end', () => {
     await waitFor(() => { expect(api.v2RaidComeback).toHaveBeenCalledWith(RAID); });
     await new Promise((resolve) => { setTimeout(resolve, 20); });
     expect(container).toBeEmptyDOMElement();
+  });
+});
+
+/** Carried over from the old big card's tests (owner 2026-12-19: the card is gone, the small press does it all). */
+describe('the ad button — what a watch comes to', () => {
+  const tap = async () => { fireEvent.click(await screen.findByRole('button', { name: new RegExp(i18n.t('ads.watchFor', { reward: '−30 dk', left: 4 }).replace(/[()]/g, '.')) })); };
+
+  it('asks the server again the moment a short wait is over', async () => {
+    vi.mocked(api.ads).mockResolvedValueOnce(status({ available: false, reason: 'MIN_GAP', retryAt: new Date(Date.now() + 900).toISOString() }));
+    press();
+    await waitFor(() => { expect(api.ads).toHaveBeenCalledTimes(2); }, { timeout: 3_000 });
+    expect(await screen.findByRole('button')).not.toBeDisabled();
+  });
+
+  it('says an ad closed early pays nothing, and asks nothing of the server', async () => {
+    native.show.mockResolvedValueOnce({ earned: false });
+    press();
+    await tap();
+    expect(await screen.findByText(i18n.t('ads.skipped'))).toBeInTheDocument();
+    expect(api.adTicket).not.toHaveBeenCalled();
+    expect(playSound).not.toHaveBeenCalledWith('claim');
+  });
+
+  it('says there is no ad to show when none could be loaded', async () => {
+    native.load.mockRejectedValueOnce(new AdFailure('NO_FILL'));
+    press();
+    await tap();
+    expect(await screen.findByText(i18n.t('ads.failed.NO_FILL'))).toBeInTheDocument();
+    expect(haptic).toHaveBeenCalledWith('warn');
+  });
+
+  it('says why a watched ad did not count', async () => {
+    vi.mocked(api.adTicket).mockResolvedValue({ id: TICKET, placement: PLACEMENT, status: 'VOID', outcome: { reason: 'HOURLY_CAP' },
+      issuedAt: new Date().toISOString(), expiresAt: new Date().toISOString(), verifiedAt: new Date().toISOString(), grantedAt: null });
+    press();
+    await tap();
+    expect(await screen.findByText(i18n.t('ads.void', { reason: i18n.t('ads.voidReason.HOURLY_CAP') }))).toBeInTheDocument();
+  });
+
+  it('turns a refusal the server made at the press into its own sentence', async () => {
+    vi.mocked(api.openAdTicket).mockRejectedValueOnce(new ApiError('AD_DAILY_CAP', 'You have watched every ad for today', 409));
+    press();
+    await tap();
+    expect(await screen.findByText(i18n.t('errors.AD_DAILY_CAP'))).toBeInTheDocument();
   });
 });

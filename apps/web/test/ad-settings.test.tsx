@@ -7,6 +7,7 @@ import { ApiProvider } from '../src/api/context.js';
 import type { AdStatus } from '../src/api/adSchemas.js';
 import type { NativeAds } from '../src/platform/ads.js';
 import { MenuPanel } from '../src/shell/MenuPanel.js';
+import { ToastProvider } from '../src/ui/Toast.js';
 import i18n from '../src/i18n/index.js';
 import type * as AdsModule from '../src/platform/ads.js';
 import type * as MetaModule from '../src/platform/meta.js';
@@ -72,7 +73,7 @@ const settings = () => {
   const api = new Api({ fetch });
   const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const wrapper = ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={queries}><ApiProvider api={api}>{children}</ApiProvider></QueryClientProvider>
+    <QueryClientProvider client={queries}><ApiProvider api={api}><ToastProvider>{children}</ToastProvider></ApiProvider></QueryClientProvider>
   );
   render(<MenuPanel galaxy="Vantage" shard="EU-1" endsAt={null} onOpen={vi.fn()} onSignOut={vi.fn()} />, { wrapper });
   fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${i18n.t('menu.navigation.settings')}\\.`) }));
@@ -113,14 +114,15 @@ describe('the test broadcast in Settings', () => {
   it('appears where the server offers the test reward', async () => {
     adStatus = offering([TEST_SIGNAL]);
     settings();
-    expect(await screen.findByText(i18n.t('ads.testTitle'))).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /watch an ad/i })).toBeInTheDocument();
+    // The kit's small ad press, as on every game surface (owner 2026-12-19: the old big card is gone).
+    expect(await screen.findByRole('button', { name: i18n.t('ads.watchFor', { reward: i18n.t('ads.testReward'), left: 10 }) })).toBeInTheDocument();
+    expect(document.querySelector('[data-testid="rewarded-offer"]')).toBeNull();
   });
 
   it('is absent where the server does not offer it', async () => {
     settings();
     await new Promise((resolve) => { setTimeout(resolve, 30); });
-    expect(screen.queryByText(i18n.t('ads.testTitle'))).toBeNull();
+    expect(screen.queryByText(i18n.t('ads.testReward'))).toBeNull();
   });
 
   it('is absent where the device cannot show ads, without asking the server', async () => {
@@ -129,6 +131,6 @@ describe('the test broadcast in Settings', () => {
     adStatus = offering([TEST_SIGNAL]);
     settings();
     await new Promise((resolve) => { setTimeout(resolve, 30); });
-    expect(screen.queryByText(i18n.t('ads.testTitle'))).toBeNull();
+    expect(screen.queryByText(i18n.t('ads.testReward'))).toBeNull();
   });
 });

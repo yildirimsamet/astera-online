@@ -1,23 +1,48 @@
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
-import { AD_QUEUE_SPEEDUP_MIN_REMAINING_MS, AD_QUEUE_SPEEDUP_MS, type AdRefusal } from '@astera/rules';
+import type { TFunction } from 'i18next';
+import { AD_QUEUE_SPEEDUP_MIN_REMAINING_MS, AD_QUEUE_SPEEDUP_MS, AD_REFUSALS, type AdRefusal } from '@astera/rules';
 import { useAdStatus, useRewardedAd } from '../api/ads.js';
 import type { AdStatus } from '../api/adSchemas.js';
+import { ApiError } from '../api/client.js';
 import { keys } from '../api/keys.js';
 import { ActionTile, GameButton } from '../game-ui/index.js';
+import { describeError } from '../i18n/errors.js';
 import { haptic } from '../lib/haptics.js';
 import type { RewardedPhase } from '../lib/rewardedAd.js';
 import { playSound } from '../lib/sound.js';
 import { countdown, useNow } from '../lib/time.js';
 import { nativeAds } from '../platform/ads.js';
-import { refusal, resultLine } from './RewardedOffer.js';
 import { useToast } from './Toast.js';
 
 /** The day is spent: the press leaves the screen until tomorrow instead of counting down for hours. */
 const SPENT: readonly AdRefusal[] = ['DAILY_CAP', 'PLACEMENT_DAILY_CAP'];
 const LIVE: readonly RewardedPhase['kind'][] = ['opening', 'showing', 'verifying'];
+/** A small margin past the reopening instant, so the server's clock agrees with ours. */
 const REOPEN_SLACK_MS = 250;
+
+const VOID_REASONS = ['HOURLY_CAP', 'DAILY_CAP', 'PLACEMENT_DAILY_CAP', 'PLACEMENT_COOLDOWN', 'MIN_GAP', 'CONTEXT_INVALID', 'RETIRED', 'UNDELIVERABLE'] as const;
+const voidReason = (reason: string) => VOID_REASONS.find((known) => known === reason) ?? 'other';
+const NATIVE_FAILURES = ['NO_FILL', 'CONSENT', 'UNAVAILABLE', 'NOT_READY', 'FAILED'] as const;
+const nativeFailure = (code: string) => NATIVE_FAILURES.find((known) => known === code);
+const refusal = (entry: AdStatus['placements'][number]): AdRefusal | null =>
+  entry.available ? null : AD_REFUSALS.find((known) => known === entry.reason) ?? null;
+
+/** What a finished watch says: the reward landed, is on its way, was closed early, did not count, or failed. */
+function resultText(phase: RewardedPhase, reward: string, t: TFunction): string | null {
+  switch (phase.kind) {
+    case 'granted': return t('ads.granted', { reward });
+    case 'pending': return t('ads.pending');
+    case 'skipped': return t('ads.skipped');
+    case 'void': return t('ads.void', { reason: t(`ads.voidReason.${voidReason(phase.reason)}`) });
+    case 'failed': {
+      const known = nativeFailure(phase.code);
+      return known ? t(`ads.failed.${known}`) : describeError(new ApiError(phase.code, '', 0));
+    }
+    default: return null;
+  }
+}
 
 export interface AdSlot {
   /** The press may be drawn at all: a device with ads, a server offering this reward, rights left today. */
@@ -67,8 +92,8 @@ export function useAdSlot(placement: string, reward: string, context?: Record<st
     } else if (phase.kind === 'void' || phase.kind === 'failed') {
       haptic('warn');
     }
-    const line = resultLine(phase, reward, t);
-    if (line) toast(line.text, phase.kind === 'void' || phase.kind === 'failed' ? 'warn' : 'info');
+    const line = resultText(phase, reward, t);
+    if (line) toast(line, phase.kind === 'void' || phase.kind === 'failed' ? 'warn' : 'info');
   }, [client, phase, onGranted, reward, t, toast]);
 
   const busy = LIVE.includes(phase.kind);
