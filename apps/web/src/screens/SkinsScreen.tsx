@@ -100,13 +100,15 @@ const STARS = [
 export function SkinShopContent(props: Parameters<typeof PlanetShopContent>[0] & {
   gems?: number;
   showGemsTab?: boolean;
+  /** The shelf it opens on: the HUD's gem counter opens the gems (owner 2026-12-18). */
+  initialSection?: 'cosmetics' | 'gems';
   onRestore?: () => void | Promise<void>;
   restoring?: boolean;
   restoreMessage?: { tone: 'info' | 'warn'; text: string };
 }) {
   const { t } = useTranslation();
   const hasGems = props.showGemsTab ?? (props.gems !== undefined || GEM_PACK_IDS.some((id) => Boolean(props.prices?.[id] ?? props.shopier?.prices[id])));
-  const [section, setSection] = useState<'cosmetics' | 'gems'>('cosmetics');
+  const [section, setSection] = useState<'cosmetics' | 'gems'>(hasGems ? props.initialSection ?? 'cosmetics' : 'cosmetics');
   const [category, setCategory] = useState<CosmeticCategory>(props.initialId ? cosmeticById(props.initialId)?.category ?? 'PLANET' : 'PLANET');
   const owned = props.collection.ownedCosmeticIds ?? props.collection.ownedSkinIds;
   const pricingReady = !props.pricingState || props.pricingState === 'ready';
@@ -141,7 +143,7 @@ export function SkinShopContent(props: Parameters<typeof PlanetShopContent>[0] &
         <GameTabs
           label={t('skins.collection')}
           tabs={[
-            { id: 'cosmetics', label: t('menu.skinsShopLabel') },
+            { id: 'cosmetics', label: t('skins.looksTab') },
             { id: 'gems', label: t('skins.gemsTab') },
           ]}
           value={section}
@@ -449,19 +451,19 @@ function SkinCard({ id, chosen, owned, price, onPick }: { id: PlanetSkinId; chos
   );
 }
 
-export default function SkinsScreen({ commander, onOpenInventory, onTry, initialId }: { commander: string; onOpenInventory: () => void; onTry?: (id: CosmeticId) => void; initialId?: CosmeticId }) {
+export default function SkinsScreen({ commander, onOpenInventory, onTry, initialId, initialSection }: { commander: string; onOpenInventory: () => void; onTry?: (id: CosmeticId) => void; initialId?: CosmeticId; initialSection?: 'cosmetics' | 'gems' }) {
   const platform = capabilities();
   // Do not mount web pricing/checkout hooks in an app, including a stale shop route.
   if (platform.webCheckout) {
-    return <WebSkinsScreen commander={commander} onOpenInventory={onOpenInventory} onTry={onTry} initialId={initialId} />;
+    return <WebSkinsScreen commander={commander} onOpenInventory={onOpenInventory} onTry={onTry} initialId={initialId} initialSection={initialSection} />;
   }
   if (platform.storeBilling) {
-    return <NativeSkinsScreen commander={commander} onOpenInventory={onOpenInventory} onTry={onTry} initialId={initialId} />;
+    return <NativeSkinsScreen commander={commander} onOpenInventory={onOpenInventory} onTry={onTry} initialId={initialId} initialSection={initialSection} />;
   }
   return <SkinInventoryScreen onOpenShop={onOpenInventory} />;
 }
 
-function WebSkinsScreen({ commander, onOpenInventory, onTry, initialId }: { commander: string; onOpenInventory: () => void; onTry?: (id: CosmeticId) => void; initialId?: CosmeticId }) {
+function WebSkinsScreen({ commander, onOpenInventory, onTry, initialId, initialSection }: { commander: string; onOpenInventory: () => void; onTry?: (id: CosmeticId) => void; initialId?: CosmeticId; initialSection?: 'cosmetics' | 'gems' }) {
   const { t } = useTranslation();
   const collection = useSkins();
   const baseHud = useBaseHud(true);
@@ -481,7 +483,7 @@ function WebSkinsScreen({ commander, onOpenInventory, onTry, initialId }: { comm
   };
   if (collection.isPending) return <Waiting>{t('skins.collection')}</Waiting>;
   if (!collection.data) return <div className="gk gk-shopfront__status"><Banner tone="warn" role="alert" title={t('skins.loadError')} /></div>;
-  return <SkinShopContent collection={collection.data} commander={commander} onOpenInventory={onOpenInventory} onTry={onTry} initialId={initialId}
+  return <SkinShopContent collection={collection.data} commander={commander} onOpenInventory={onOpenInventory} onTry={onTry} initialId={initialId} initialSection={initialSection}
     gems={baseHud?.gems}
     prices={pricing.data?.prices} countryCode={pricing.data?.countryCode ?? 'ZZ'}
     enabled={Boolean(shop.data?.enabled)} pending={purchase.isPending}
@@ -492,7 +494,7 @@ function WebSkinsScreen({ commander, onOpenInventory, onTry, initialId }: { comm
     shopier={shopierShop.data?.enabled ? { prices: shopierShop.data.prices, requestCheckout: itemId => shopierCheckout.mutateAsync(itemId) } : undefined} />;
 }
 
-function NativeSkinsScreen({ commander, onOpenInventory, onTry, initialId }: { commander: string; onOpenInventory: () => void; onTry?: (id: CosmeticId) => void; initialId?: CosmeticId }) {
+function NativeSkinsScreen({ commander, onOpenInventory, onTry, initialId, initialSection }: { commander: string; onOpenInventory: () => void; onTry?: (id: CosmeticId) => void; initialId?: CosmeticId; initialSection?: 'cosmetics' | 'gems' }) {
   const { t } = useTranslation();
   const api = useApi();
   const collection = useSkins();
@@ -574,6 +576,7 @@ function NativeSkinsScreen({ commander, onOpenInventory, onTry, initialId }: { c
       onOpenInventory={onOpenInventory}
       onTry={onTry}
       initialId={initialId}
+      initialSection={initialSection}
       gems={baseHud?.gems}
       showGemsTab
       prices={prices}

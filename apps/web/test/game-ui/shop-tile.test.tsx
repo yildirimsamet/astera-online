@@ -81,4 +81,17 @@ describe('the shop tile', () => {
     expect(mark?.textContent).toBe('2');
     expect(screen.getByRole('button', { name: /Komuta Merkezi 2/ })).toHaveAttribute('aria-disabled', 'true');
   });
+
+  /** Owner 2026-12-19: the gem store's packs are painted scenes (CoC), so the picture fills its bay. */
+  it('a scene card lets its picture fill the bay and wears the gem shelf', () => {
+    const { container } = render(<ShopTile tile="gems-80" family="gem" scene art="/g.webp" name="Bir avuç Elmas" cost={<span data-cost="">₺15</span>} onPress={() => undefined} />);
+    const card = container.querySelector('[data-tile]');
+    expect(card).toHaveAttribute('data-scene', '');
+    expect(card).toHaveAttribute('data-family', 'gem');
+  });
+
+  it('a price given in words is spoken with the name', () => {
+    render(<ShopTile tile="gems-80" art="/g.webp" name="Bir avuç Elmas" cost={<span>₺15</span>} costLabel="₺15" onPress={() => undefined} />);
+    expect(screen.getByRole('button', { name: 'Bir avuç Elmas. ₺15' })).toBeInTheDocument();
+  });
 });

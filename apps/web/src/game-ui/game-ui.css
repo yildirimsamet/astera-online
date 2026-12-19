@@ -16970,6 +16970,11 @@ a.gk-donate__card:active { transform: scale(0.96); filter: brightness(1.15); }
   background: var(--gk-void);
   color: var(--gk-ink);
 }
+/* the gem store (owner 2026-12-19): the CoC shelf of painted packs inside the store */
+.gk-gemshop { display: grid; gap: var(--gk-s3); max-width: 42rem; margin: 0 auto; padding: var(--gk-s2) var(--gk-gutter) var(--gk-s5); }
+.gk-gemshop > .gk-note { margin: calc(-1 * var(--gk-s2)) 0 0; }
+.gk-gemshop .gk-bshop__bay { height: auto; aspect-ratio: 1; }
+.gk-gemshop__pay { display: grid; gap: var(--gk-s2); }
 .gk-shopfront__status {
   max-width: 42rem;
   margin: 0 auto var(--gk-s3);
@@ -18501,6 +18506,7 @@ html[data-hud-stage="2"] [data-dock] {
 .gk-bshop[data-family='defense'] { --shelf: var(--gk-hostile-hi); }
 .gk-bshop[data-family='army'] { --shelf: var(--gk-info); }
 .gk-bshop[data-family='trap'] { --shelf: var(--gk-warn); }
+.gk-bshop[data-family='gem'] { --shelf: var(--gk-gem); }
 .gk-bshop[data-state='ready'] { --edge: color-mix(in srgb, var(--shelf) 72%, transparent); }
 .gk-bshop:has(.gk-bshop__go:active) { transform: scale(0.97); }
 .gk-bshop__go {
@@ -18539,6 +18545,9 @@ html[data-hud-stage="2"] [data-dock] {
   object-position: center bottom;
   filter: drop-shadow(0 4px 3px color-mix(in srgb, var(--gk-outline) 70%, transparent));
 }
+/* a painted scene (the gem store's packs): the picture is the bay, no blueprint behind it */
+.gk-bshop[data-scene] .gk-bshop__bay { background: var(--gk-metal-3); }
+.gk-bshop[data-scene] .gk-bshop__art { inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center; filter: none; }
 .gk-bshop:is([data-state='done'], [data-state='full']) .gk-bshop__art { opacity: 0.55; filter: saturate(0.4) drop-shadow(0 4px 3px color-mix(in srgb, var(--gk-outline) 70%, transparent)); }
 .gk-bshop[data-state='locked'] .gk-bshop__art {
   filter: brightness(0.08) drop-shadow(1px 0 0 color-mix(in srgb, var(--gk-self) 75%, transparent)) drop-shadow(-1px 0 0 color-mix(in srgb, var(--gk-self) 75%, transparent)) drop-shadow(0 1px 0 color-mix(in srgb, var(--gk-self) 75%, transparent)) drop-shadow(0 -1px 0 color-mix(in srgb, var(--gk-self) 75%, transparent));

@@ -1,12 +1,13 @@
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
 import { GEM_PACKS, type GemPackId } from '@astera/rules';
 import { keys } from '../api/keys.js';
-import { Banner, GameButton, Plate, SectionTag } from '../game-ui/index.js';
+import { Banner, GameButton, SectionTag, ShopTile } from '../game-ui/index.js';
 import { full } from '../lib/format.js';
 import { V2_ART } from '../ui/assets.js';
 import { RewardedOffer } from '../ui/RewardedOffer.js';
-import { ShopierPayButton, ShopierProgress, useShopierCheckout, type ShopierOffer } from './ShopierCheckout.js';
+import { ShopierProgress, shopierPrice, useShopierCheckout, type ShopierOffer } from './ShopierCheckout.js';
 
 export interface GemPriceQuote {
   formatted: string;
@@ -27,10 +28,15 @@ export interface GemShopContentProps {
   onRestore?: () => void | Promise<void>;
 }
 
+/** Each pack's painted scene, a handful up to a vault (owner 2026-12-19). */
+const packArt = (id: GemPackId): string => `/assets/v2base/ui/gems/${id}.webp`;
+
 /**
- * GEM STORE (owner 2026-12-18): Clash of Clans 6-pack gem ladder (80..14,000), honest localized
- * prices (ML-05), rewarded daily ad offer on Android (`v2.shop_gems`), negative-debt notice after
- * refunds (CoC model), and Restore Purchases button (EN-09).
+ * GEM STORE (owner 2026-12-18, CoC shelf 2026-12-19): the six Clash of Clans packs (80..14,000)
+ * as painted shop cards, one press buys (the store's own sheet confirms). Honest localized prices
+ * (ML-05), the rewarded daily ad offer on Android (`v2.shop_gems`), the debt notice after refunds
+ * (CoC model) and Restore Purchases (EN-09). In Turkey on the web Shopier in lira is the card's
+ * price, and the euro card checkout stays offered under the pack being paid.
  */
 export function GemShopContent({
   gems,
@@ -48,21 +54,16 @@ export function GemShopContent({
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const checkout = useShopierCheckout(shopier);
+  const [paying, setPaying] = useState<GemPackId | null>(null);
+  const liraOf = (id: GemPackId): number | undefined => countryCode === 'TR' ? shopier?.prices[id] : undefined;
+  const payingQuote = paying ? prices[paying] : undefined;
 
   return (
-    <div className="grid gap-3 p-2" data-gem-shop="">
+    <div className="gk-gemshop" data-gem-shop="">
       {gems !== undefined && gems < 0 && (
-        <Banner
-          tone="warn"
-          role="alert"
-          title={t('skins.gemsDebtTitle', { balance: full(gems) })}
-          body={t('skins.gemsDebtBody')}
-        />
+        <Banner tone="warn" role="alert" title={t('skins.gemsDebtTitle', { balance: full(gems) })} body={t('skins.gemsDebtBody')} />
       )}
-
-      {restoreMessage && (
-        <Banner tone={restoreMessage.tone} role="status" title={restoreMessage.text} />
-      )}
+      {restoreMessage && <Banner tone={restoreMessage.tone} role="status" title={restoreMessage.text} />}
 
       <RewardedOffer
         placement="v2.shop_gems"
@@ -72,80 +73,58 @@ export function GemShopContent({
       />
 
       <SectionTag>{t('skins.gemsTitle')}</SectionTag>
-      <p className="text-caption text-v2-ink-2">{t('skins.gemsHint')}</p>
+      <p className="gk-note">{t('skins.gemsHint')}</p>
 
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+      <div className="gk-bshop-grid">
         {GEM_PACKS.map((pack) => {
-          const quote = prices[pack.id];
-          const lira = countryCode === 'TR' ? shopier?.prices[pack.id] : undefined;
-          const label = t('skins.gemsPackLabel', { count: full(pack.gems) });
-          const errorForPack = purchaseError?.itemId === pack.id ? purchaseError.message : null;
+          const lira = liraOf(pack.id);
+          const quote = enabled ? prices[pack.id] : undefined;
+          const price = lira !== undefined ? shopierPrice(lira, t('units.numberLocale')) : quote?.formatted;
           return (
-            <Plate key={pack.id} className="grid gap-2 p-2.5">
-              <div className="flex items-center gap-2">
-                <img src={V2_ART.gem} alt="" className="size-7 shrink-0 object-contain" decoding="async" />
-                <div className="min-w-0">
-                  <div className="gk-num text-base font-bold text-v2-ink">{full(pack.gems)}</div>
-                  <div className="truncate text-caption text-v2-ink-2">{label}</div>
-                </div>
-              </div>
-
-              {lira !== undefined ? (
-                <div className="grid gap-1.5">
-                  <ShopierPayButton amount={lira} state={checkout.of(pack.id)} onPress={() => { void checkout.start(pack.id); }} wide />
-                  <ShopierProgress state={checkout.of(pack.id)} />
-                  {enabled && quote && (
-                    <GameButton
-                      tone="ghost"
-                      size="sm"
-                      wide
-                      pending={pending}
-                      disabledReason={pending ? t('skins.checkoutStarting') : null}
-                      spoken={`${label} · ${quote.formatted}`}
-                      onPress={() => { void onPurchase(pack.id); }}
-                    >
-                      {quote.formatted}
-                    </GameButton>
-                  )}
-                </div>
-              ) : enabled && quote ? (
-                <GameButton
-                  tone="action"
-                  heavy
-                  wide
-                  pending={pending}
-                  disabledReason={pending ? t('skins.checkoutStarting') : null}
-                  spoken={`${label} · ${quote.formatted}`}
-                  onPress={() => { void onPurchase(pack.id); }}
-                >
-                  {quote.formatted}
-                </GameButton>
-              ) : (
-                <GameButton wide disabledReason={t('skins.onSaleSoon')} onPress={() => undefined}>
-                  {t('skins.onSaleSoon')}
-                </GameButton>
-              )}
-
-              {errorForPack && (
-                <p role="alert" className="text-caption text-v2-warn">{errorForPack}</p>
-              )}
-            </Plate>
+            <ShopTile
+              key={pack.id}
+              tile={pack.id}
+              family="gem"
+              scene
+              art={packArt(pack.id)}
+              name={t(`skins.pack-${pack.id}`)}
+              facts={[{ art: V2_ART.gem, label: t('skins.gemsTab'), value: full(pack.gems) }]}
+              cost={price === undefined ? null : <span className="gk-num">{price}</span>}
+              {...(price === undefined ? {} : { costLabel: price })}
+              locked={price === undefined ? t('skins.onSaleSoon') : null}
+              onPress={() => {
+                if (pending) return;
+                if (lira !== undefined) {
+                  setPaying(pack.id);
+                  void checkout.start(pack.id);
+                } else {
+                  void onPurchase(pack.id);
+                }
+              }}
+            />
           );
         })}
       </div>
 
-      {onRestore && (
-        <div className="pt-1">
-          <GameButton
-            tone="ghost"
-            size="sm"
-            wide
-            pending={restoring}
-            onPress={() => { void onRestore(); }}
-          >
-            {t('skins.restorePurchases')}
-          </GameButton>
+      {pending && <Banner tone="info" role="status" title={t('skins.checkoutStarting')} />}
+      {purchaseError && <Banner tone="warn" role="alert" title={purchaseError.message} />}
+      {paying && (
+        <div className="gk-gemshop__pay">
+          <SectionTag>{t(`skins.pack-${paying}`)}</SectionTag>
+          <ShopierProgress state={checkout.of(paying)} waiting={t('skins.shopierWaitingGems')} />
+          {payingQuote && (
+            <GameButton tone="ghost" wide pending={pending} disabledReason={pending ? t('skins.checkoutStarting') : null}
+              onPress={() => { void onPurchase(paying); }}>
+              {t('skins.buy', { price: payingQuote.formatted })}
+            </GameButton>
+          )}
         </div>
+      )}
+
+      {onRestore && (
+        <GameButton tone="ghost" size="sm" wide pending={restoring} onPress={() => { void onRestore(); }}>
+          {t('skins.restorePurchases')}
+        </GameButton>
       )}
     </div>
   );

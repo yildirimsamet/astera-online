@@ -39,7 +39,7 @@ vi.mock('../../src/v2/shell/HudTop.js', () => ({
   HudTop: (p: {
     onCommander: () => void; onWorlds: () => void; onEconomy: () => void;
     nowOpen: boolean; onNow: (open: boolean) => void;
-    onFocusCraft: (focus: { kind: 'thread'; key: string }) => void; tabs?: ReactNode;
+    onFocusCraft: (focus: { kind: 'thread'; key: string }) => void; tabs?: ReactNode; onGems?: () => void;
   }) => (
     <div>
       {p.tabs !== undefined && <div aria-label="top tabs">{p.tabs}</div>}
@@ -50,6 +50,7 @@ vi.mock('../../src/v2/shell/HudTop.js', () => ({
       <button type="button" onClick={p.onCommander}>chip</button>
       <button type="button" onClick={p.onWorlds}>world mark</button>
       <button type="button" onClick={p.onEconomy}>meter</button>
+      {p.onGems && <button type="button" onClick={p.onGems}>gem counter</button>}
     </div>
   ),
 }));
@@ -212,6 +213,13 @@ describe('the shell on a desk', () => {
 
 /** E11: 1–5 are the tabs, Space brings the camera to the selection, Esc lets go of it. */
 describe('the desk keyboard in the shell', () => {
+  /** Owner 2026-12-18: the gem counter opens the store on its gem shelf, not on the looks. */
+  it('opens the store on the gem shelf from the gem counter', () => {
+    shell();
+    fireEvent.click(screen.getByRole('button', { name: 'gem counter' }));
+    expect(onPanel).toHaveBeenLastCalledWith('skin-shop', 'gems', undefined, undefined);
+  });
+
   it('opens the five tabs by their numbers', () => {
     shell();
     fireEvent.keyDown(window, { key: '2' });

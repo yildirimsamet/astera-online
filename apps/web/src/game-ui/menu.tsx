@@ -79,15 +79,17 @@ export function TileGrid({ label, children }: { label?: string; children: ReactN
 export interface TileFact { glyph?: GlyphId; art?: string; label: string; value: string; gain?: string }
 
 /** The shelf a card is sold on: the colour of its bay's floor line. */
-export type ShopFamily = 'resource' | 'defense' | 'army' | 'trap';
+export type ShopFamily = 'resource' | 'defense' | 'army' | 'trap' | 'gem';
 
-export function ShopTile({ tile, art, name, count, cost, facts = [], info, locked = null, done = false, owned = false, unlock, family, onPress }: {
+export function ShopTile({ tile, art, name, count, cost, costLabel, facts = [], info, locked = null, done = false, owned = false, unlock, family, scene = false, onPress }: {
   tile: string;
   art: string;
   name: string;
   /** "1/2": how many stand of how many the Command Center allows. */
   count?: string;
   cost: ReactNode;
+  /** The price in words, spoken after the name and figures (a drawn price is not read aloud). */
+  costLabel?: string;
   /** The two or three figures it is chosen by. */
   facts?: readonly TileFact[];
   /** Opens all there is to know about it, locked or not. */
@@ -101,6 +103,8 @@ export function ShopTile({ tile, art, name, count, cost, facts = [], info, locke
   /** With `locked`: the reason drawn small, the building that opens it and its level ("🔒 [Command Center] 2"). */
   unlock?: { art: string; level: number };
   family?: ShopFamily;
+  /** A painted scene rather than a model: the picture fills its bay (the gem store's packs). */
+  scene?: boolean;
   onPress: () => void;
 }) {
   const own = useOwnPress(() => {
@@ -112,11 +116,11 @@ export function ShopTile({ tile, art, name, count, cost, facts = [], info, locke
   const state = locked === null ? 'ready' : done ? 'done' : owned ? 'full' : 'locked';
   const spoken = facts.map((f) => [f.label, f.value, ...(f.gain === undefined ? [] : [f.gain])].join(' '));
   return (
-    <div className="gk-bshop" data-tile={tile} data-state={state} {...(family === undefined ? {} : { 'data-family': family })} {...(locked === null ? {} : { 'data-locked': '' })}>
+    <div className="gk-bshop" data-tile={tile} data-state={state} {...(family === undefined ? {} : { 'data-family': family })} {...(scene ? { 'data-scene': '' } : {})} {...(locked === null ? {} : { 'data-locked': '' })}>
       <button
         type="button"
         {...OWN_SOUND}
-        aria-label={[name, ...(count === undefined ? [] : [count]), ...spoken, ...(locked === null ? [] : [locked])].join('. ')}
+        aria-label={[name, ...(count === undefined ? [] : [count]), ...spoken, ...(locked === null ? (costLabel === undefined ? [] : [costLabel]) : [locked])].join('. ')}
         aria-disabled={locked !== null}
         className="gk-bshop__go"
         onPointerDown={own.onPointerDown}

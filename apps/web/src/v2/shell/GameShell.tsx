@@ -292,7 +292,7 @@ export function GameShell({ accountId, commander, panel, onPanel, onFocusPlanet,
           setWorldsRequest((n) => n + 1);
         }}
         onEconomy={() => { route('planet', undefined, undefined, { group: 'grow' }); }}
-        {...(capabilities().shopAvailable ? { onGems: () => { route('skin-shop'); } } : {})}
+        {...(capabilities().shopAvailable ? { onGems: () => { route('skin-shop', 'gems'); } } : {})}
         nowOpen={nowOpen}
         onNow={setNowOpen}
         onFocusCraft={onFocusCraft}

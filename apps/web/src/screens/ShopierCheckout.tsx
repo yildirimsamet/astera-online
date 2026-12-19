@@ -60,12 +60,13 @@ export function ShopierPayButton({ amount, state, onPress, wide = false }: {
 }
 
 /** What follows the press: the commander's own page — or why it could not be opened. */
-export function ShopierProgress({ state }: { state: ShopierState | null }) {
+/** `waiting`: what arrives by itself once paid, when it is not a look (the gem packs). */
+export function ShopierProgress({ state, waiting }: { state: ShopierState | null; waiting?: string }) {
   if (state?.status === 'error') return <Banner tone="warn" role="alert" title={state.message} />;
-  return state?.status === 'ready' ? <ShopierPagePanel url={state.url} /> : null;
+  return state?.status === 'ready' ? <ShopierPagePanel url={state.url} {...(waiting === undefined ? {} : { waiting })} /> : null;
 }
 
-function ShopierPagePanel({ url }: ShopierPage) {
+function ShopierPagePanel({ url, waiting }: ShopierPage & { waiting?: string }) {
   const { t } = useTranslation();
   return (
     <section aria-label={t('skins.shopierPanelTitle')} className="gk-cut gk-shopier">
@@ -77,7 +78,7 @@ function ShopierPagePanel({ url }: ShopierPage) {
         <span className="gk-btn__glyph"><Glyph id="share" /></span>
       </a>
       <p className="gk-shopier__line"><Glyph id="help" /><span>{t('skins.shopierWhy')}</span></p>
-      <p role="status" className="gk-shopier__line gk-shopier__line--wait"><Glyph id="clock" /><span>{t('skins.shopierWaiting')}</span></p>
+      <p role="status" className="gk-shopier__line gk-shopier__line--wait"><Glyph id="clock" /><span>{waiting ?? t('skins.shopierWaiting')}</span></p>
     </section>
   );
 }

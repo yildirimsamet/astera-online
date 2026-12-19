@@ -7,6 +7,30 @@
 
 ---
 
+## 0. Kurulum durumu — 2026-12-19 (bu bölüm aşağıdakilerden günceldir)
+
+**Kimlikler (gizli değil):**
+- Play paket: `space.asteraonline.app`; uygulama imzalama SHA-1 `36:DA:E9:27:44:2A:E6:86:8E:B3:8E:8E:70:77:97:5A:EE:9C:D0:19`, Meta key hash `NtrpJ0Qq5oaOs46OcHeXWu6c0Bk=`.
+- AdMob App ID (`ASTERA_ADMOB_APP_ID`, AAB derlemesi): `ca-app-pub-2743431608715099~4210667075`.
+- AdMob ödüllü birim (`ADMOB_REWARDED_AD_UNIT`, sunucu `.env`): `ca-app-pub-2743431608715099/6599573995`. SSV callback henüz girilmedi: canlı sunucu v1, adres v2 yayınında açılınca girilecek.
+- RevenueCat proje `587a8aaa`, Android app `appdbfc2a9d84`; webhook `whintgrf110f84a23a249be82d20a35fb8516ed` → `https://asteraonline.space/api/revenuecat/webhook` (**disabled**; v2 sunucusu canlıya çıkınca açılır). `api.asteraonline.space` 301 ile apex'e yönlenir; webhook/SSV adresleri apex olmalı.
+- Google Cloud proje `gen-lang-client-0801168936`; Pub/Sub konu `projects/gen-lang-client-0801168936/topics/Play-Store-Notifications` (Play yayıncı izni var, RevenueCat abone; Play RTDN "tüm tek seferlik ürünler" ile açık).
+
+**Gizli dosyalar (`~/.config/astera/`, 600; sohbete/commit'e girmez):**
+- `play-service-account.json` (Play API + Pub/Sub Admin), `revenuecat-webhook.secret` (`REVENUECAT_WEBHOOK_SECRET`; RevenueCat'te `Bearer <secret>` girildi), `revenuecat-secret.key` (`REVENUECAT_SECRET_API_KEY`, v1 `sk_`; henüz gerçek çağrıyla denenmedi), `admob-ssv-user.secret` (`ADMOB_SSV_USER_SECRET`).
+
+**Biten:**
+- Play: v20 (1.0.19) iç testte; 52 tek seferlik ürün aktif (`tools/play-iap-sync.ts --apply`); reklam kimliği beyanı "Evet" (Analiz + Reklam/pazarlama); lisans testi hesabı eklendi.
+- RevenueCat: Play kimlik bilgileri yeşil; 52 ürün (Elmas consumable, kozmetik non-consumable). Offering yok: istemci ürünleri SKU ile yüklüyor.
+- Polar: 6 Elmas ürünü; Akrep/Balina/Vatoz arşivlendi (owner 2026-12-19, `c581e3d5`).
+- Canlı site: `app-ads.txt` yayında (web+OTA `19247b95`); AdMob doğrulaması Google taramasını bekliyor.
+- Elmas mağazası CoC rafı (owner 2026-12-19): Mağaza → Elmas sekmesi altı boyalı paket kartı (`ShopTile scene`, `public/assets/v2base/ui/gems/*.webp`); HUD Elmas sayacı mağazayı doğrudan Elmas sekmesinde açar (`PanelStop 'gems'`). Shopier Elmas: 6 adet 1200 px JPEG (`public/assets/images/shopier/gems-*.jpg`) ve TL fiyatları (`SHOPIER_PRICES`, CoC TR = `tryKurus`) env örneklerinde; canlı `.env`'e v2 yayınında girilir.
+
+**Sahipte kalan:** AdMob UMP (AB onay) mesajı; Meta Android platformu + App ID + Client Token + otomatik olay kaydını kapatma; RevenueCat Meta entegrasyonu; Play "reklam içerir" ve Veri güvenliği beyanları.
+**Sonra:** stage provası (telefon, lisans testi satın alımı, iade, ödüllü reklam, Meta Test Events), `feat/astera-v2` ile birleştirme, yayın günü `.env` + webhook açma + AdMob SSV girme.
+
+---
+
 ## 1. Kritik Kural & Worktree Haritası
 
 > **ASLA `/home/yildirim/Desktop/Coding/MyProjects/blindspace-astera-v2` dizinine dokunma / dosya yazma!** Orada paralel v2 geliştirmesi aktif olarak devam ediyor. Tüm çalışmalar yalnız `blindspace-v2-monetization` içinde yürütülmelidir.
@@ -109,7 +133,7 @@ Sahip ile `/grill-me` üzerinden kesinleştirilen kurallar (2026-12-18):
      - `blindspace-v2-monetization` içinde `git rebase feat/astera-v2` (veya merge) yap.
      - **Göç numarası kontrolü (KRİTİK):** `feat/astera-v2` yeni göç (`0284_*` veya sonrası) eklediyse `apps/server/drizzle/0284_ad_watches.sql` ve `0285_revenuecat_iap.sql` (ve `meta/` snapshot'ları) yeniden numaralandırılmalı (`pnpm --filter @astera/server db:generate` ile taze üretip eski `0284`/`0285`'i sil).
      - `pnpm -r typecheck`, `pnpm --filter @astera/web build`, Android `./gradlew testDebugUnitTest` ve server/web monetizasyon testlerini tekrar koş.
-2. **İsteğe Bağlı — Web Shopier Elmas Görselleri (Sahip Web'de Shopier ile Elmas satmak isterse):**
+2. **BİTTİ (2026-12-19, bkz. §0) — Web Shopier Elmas Görselleri (Sahip Web'de Shopier ile Elmas satmak isterse):**
    - Şu an `apps/server/src/env.ts` `SHOPIER_PRICES` içinde `gems-80`..`gems-14000` kabul ediyor, ancak `.env.production.example` içine henüz eklenmedi çünkü `apps/server/test/shopier-env.test.ts:82` `.env.production.example`'daki her ürün için `apps/web/public/assets/images/shopier/<item>.jpg` (1200px JPEG) varlığını zorunlu kılar.
    - Sahip 6 adet Elmas paketi JPEG'ini verdiğinde/ürettirdiğinde `apps/web/public/assets/images/shopier/gems-*.jpg` altına koyup `.env.production.example`'daki `SHOPIER_PRICES`'a ekle ve `shopier-env.test.ts` çalıştır.
 3. **Stage Provası & Görsel Kontrol (`node tools/visual.mjs`):**
