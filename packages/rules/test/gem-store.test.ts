@@ -6,6 +6,7 @@ import {
   PLAY_STORE_PRODUCTS,
   gemPackById,
   isGemPackId,
+  isRetiredCosmetic,
   playSkuForStoreItem,
   storeItemForPlaySku,
 } from '../src/index.js';
@@ -39,9 +40,9 @@ describe('CoC gem packs and Google Play / RevenueCat SKU mapping', () => {
 
   it('maps every paid cosmetic, the elemental bundle, and all 6 gem packs to valid unique Play SKUs', () => {
     const paidCosmetics = COSMETICS.filter((c) => !c.free).map((c) => c.id);
-    // 48 paid individual cosmetics + 1 bundle = 49 cosmetic offers + 6 gem packs = 55 Play SKUs.
+    // 48 paid individual cosmetics, 3 retired ships (owner 2026-12-19) = 45 + 1 bundle + 6 gem packs = 52 Play SKUs.
     expect(paidCosmetics.length).toBe(48);
-    expect(PLAY_STORE_PRODUCTS.length).toBe(55);
+    expect(PLAY_STORE_PRODUCTS.length).toBe(52);
 
     const skus = new Set<string>();
     for (const product of PLAY_STORE_PRODUCTS) {
@@ -57,5 +58,14 @@ describe('CoC gem packs and Google Play / RevenueCat SKU mapping', () => {
     for (const free of COSMETICS.filter((c) => c.free)) {
       expect(playSkuForStoreItem(free.id)).toBeNull();
     }
+  });
+
+  it('stops selling the Scorpion, Shark and Stingray and keeps the Red Dragon on sale (owner 2026-12-19)', () => {
+    expect(COSMETICS.filter((c) => isRetiredCosmetic(c.id)).map((c) => c.id)).toEqual(['ship-scorpion', 'ship-shark', 'ship-stingray']);
+    for (const id of ['ship-scorpion', 'ship-shark', 'ship-stingray']) expect(playSkuForStoreItem(id)).toBeNull();
+    expect(isRetiredCosmetic('ship-red-dragon')).toBe(false);
+    expect(playSkuForStoreItem('ship-red-dragon')).toBe('astera_cosmetic_ship_red_dragon');
+    expect(isRetiredCosmetic('bundle')).toBe(false);
+    expect(isRetiredCosmetic('gems-80')).toBe(false);
   });
 });

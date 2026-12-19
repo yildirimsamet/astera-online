@@ -20,7 +20,6 @@ const response = (body: unknown, status = 200) => new Response(JSON.stringify(bo
 const pricing = { countryCode: 'DE', prices: {
   'planet-lava': { formatted: '€2.99', currencyCode: 'EUR', amount: 299 },
   'ship-red-dragon': { formatted: '€4.49', currencyCode: 'EUR', amount: 449 },
-  'ship-shark': { formatted: '€5.99', currencyCode: 'EUR', amount: 599 },
   'ring-aurora': { formatted: '€3.49', currencyCode: 'EUR', amount: 349 },
   'ring-helios': { formatted: '€3.99', currencyCode: 'EUR', amount: 399 },
   'probe-ufo': { formatted: '€2.49', currencyCode: 'EUR', amount: 249 },
@@ -54,7 +53,7 @@ it('lets customers compare server prices and hull compatibility on ship, ring an
   show();
   const dragon = await screen.findByRole('button', { name: /^Dragon.*€4.49/ });
   expect(dragon).toHaveTextContent('For Sniper');
-  expect(screen.getByRole('button', { name: /^Whale.*€5.99/ })).toHaveTextContent('For Citadel');
+  expect(screen.queryByRole('button', { name: /^Whale/ })).not.toBeInTheDocument();
   expect(screen.getByText('One payment · while Astera Online operates')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: /^Planet rings/ }));
   expect(screen.getByRole('button', { name: /^Aurora.*€3.49/ })).toBeInTheDocument();
@@ -105,9 +104,10 @@ it.each(['SKIN_ALREADY_OWNED', 'SKIN_SHOP_CLOSED', 'SKIN_CHECKOUT_IN_PROGRESS', 
     expect(alert).toHaveTextContent(i18n.t(`errors.${code}`));
     expect(alert).not.toHaveTextContent('Private payment diagnostic');
     expect(navigation).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: /^Whale/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Planet rings/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Aurora/ }));
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Buy with Polar · €5.99' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Buy with Polar · €3.49' })).toBeEnabled();
   },
 );
 

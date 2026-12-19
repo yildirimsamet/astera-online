@@ -19,9 +19,9 @@ it('lets customers inspect separate model and effect categories without exposing
   fireEvent.click(screen.getByRole('button', { name: /^ships/i }));
   expect(screen.getByTestId('cosmetic-preview')).toHaveTextContent('ship-red-dragon');
   expect(screen.getAllByText('For Sniper')).toHaveLength(2);
-  fireEvent.click(screen.getByRole('button', { name: /whale/i }));
-  expect(screen.getByTestId('cosmetic-preview')).toHaveTextContent('ship-shark');
-  expect(screen.getAllByText('For Citadel')).not.toHaveLength(0);
+  // Owner 2026-12-19: the Whale, Scorpion and Stingray are off sale; only the Dragon is on the store's ship shelf.
+  expect(screen.queryByRole('button', { name: /whale/i })).not.toBeInTheDocument();
+  expect(screen.queryByText('For Citadel')).not.toBeInTheDocument();
 });
 
 it('inventory equips and resets only the selected ship type while preserving other ship looks', () => {

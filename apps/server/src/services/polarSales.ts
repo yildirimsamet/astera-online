@@ -1,7 +1,7 @@
 import { deferLegacyRefresh } from './legacy.js';
 import { and, eq, inArray, isNull, lte, or } from 'drizzle-orm';
 import { z } from 'zod';
-import { COSMETIC_IDS, GEM_PACK_IDS, gemPackById, isGemPackId, type CosmeticId } from '@astera/rules';
+import { COSMETIC_IDS, GEM_PACK_IDS, gemPackById, isGemPackId, isRetiredCosmetic, type CosmeticId } from '@astera/rules';
 import type { Db } from '../db/client.js';
 import { accounts, cosmeticEntitlements, planets, players, polarReversals,
   polarSkinOrders, polarWebhookEvents } from '../db/schema.js';
@@ -21,6 +21,7 @@ const CHECKOUT_START_TIMEOUT_MS = 60_000;
 /** A local intent is written before contacting Polar so even a fast webhook can find its owner. */
 export async function startPolarPurchase(db: Db, env: Env, accountId: string, itemId: PolarItemId, ip: string) {
   if (!polarReady(env)) throw new GameError('SKIN_SHOP_CLOSED', 'Skin sales are not available yet', 503);
+  if (isRetiredCosmetic(itemId)) throw new GameError('ITEM_RETIRED', 'This look is no longer sold', 410);
   const quote = await polarPricingForIp(ip, env);
   const price = quote.prices[itemId];
   const productId = productIdsFor(env)[itemId];

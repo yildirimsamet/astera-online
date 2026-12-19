@@ -31,7 +31,7 @@ const HOUR = 3_600_000;
 const orderToken = randomBytes(24).toString('hex');
 const refundToken = randomBytes(24).toString('hex');
 const prices = { 'planet-lava': 9900, 'planet-ice': 9900, bundle: 27900, 'ring-aurora': 4900, 'ring-helios': 4900,
-  'ring-saturn': 4900, 'engine-aurora': 4900 };
+  'ring-saturn': 4900, 'engine-aurora': 4900, 'ship-shark': 9900 };
 const IMAGES = 'https://asteraonline.space/assets/images/shopier';
 
 afterAll(async () => { const { close } = await testDb(); await close(); });
@@ -254,6 +254,14 @@ describe('Shopier sales', () => {
       expect((await checkoutFor('bundle')).statusCode).toBe(409);
       expect((await checkoutFor('ring-aurora')).statusCode).toBe(200);
       expect(creates()).toHaveLength(1);
+    });
+
+    it('no longer opens a product for a retired ship look, even with a price set (owner 2026-12-19)', async () => {
+      const response = await checkoutFor('ship-shark');
+      expect(response.statusCode).toBe(410);
+      expect(response.json()).toMatchObject({ error: 'ITEM_RETIRED' });
+      expect(creates()).toHaveLength(0);
+      expect(await checkoutRows()).toEqual([]);
     });
 
     it('reports a Shopier failure and tries afresh on the next press', async () => {

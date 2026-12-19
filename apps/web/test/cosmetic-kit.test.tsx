@@ -135,3 +135,27 @@ describe('the cosmetic shelves on the kit', () => {
     }
   });
 });
+
+/** Owner 2026-12-19: the Scorpion, Whale and Stingray are off sale; the Dragon stays. Owners keep theirs. */
+describe('retired ship looks in the store', () => {
+  const shelf = () => [...document.querySelectorAll('.gk-shop__card')].map((card) => card.textContent);
+  it('shows only the Dragon on the store shelf to a commander who owns none', () => {
+    render(<CosmeticCollection category="SHIP" inventory={false} owned={[]} equipment={{}} onOpenOther={vi.fn()} />);
+    const names = shelf().join('|');
+    expect(names).toContain('Dragon');
+    for (const gone of ['Scorpion', 'Whale', 'Stingray']) expect(names).not.toContain(gone);
+  });
+
+  it('still shows a retired look its owner bought', () => {
+    render(<CosmeticCollection category="SHIP" inventory={false} owned={['ship-shark']} equipment={{}} onOpenOther={vi.fn()} />);
+    const names = shelf().join('|');
+    expect(names).toContain('Whale');
+    expect(names).not.toContain('Scorpion');
+  });
+
+  it('counts the store ship shelf without the retired looks', () => {
+    render(<CosmeticCategories active="SHIP" onChange={vi.fn()} owned={[]} inventory={false} />);
+    const ships = screen.getByRole('button', { name: /^ships/i });
+    expect(ships.querySelector('.gk-cosmo__catcount')).toHaveTextContent('01');
+  });
+});

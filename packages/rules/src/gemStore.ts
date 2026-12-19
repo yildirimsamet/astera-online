@@ -1,4 +1,4 @@
-import { COSMETICS, type CosmeticId } from './cosmeticCatalog.js';
+import { COSMETICS, isRetiredCosmetic, type CosmeticId } from './cosmeticCatalog.js';
 
 /**
  * GEM PACKS & GOOGLE PLAY / REVENUECAT STORE CATALOG (owner 2026-12-18).
@@ -6,9 +6,9 @@ import { COSMETICS, type CosmeticId } from './cosmeticCatalog.js';
  * The 6 gem packs follow Clash of Clans' exact tier & USD price ladder:
  *   80 ($0.99), 500 ($4.99), 1,200 ($9.99), 2,500 ($19.99), 6,500 ($49.99), 14,000 ($99.99).
  *
- * Every paid cosmetic (48 individual + 1 elemental bundle = 49 offers) and every gem pack (6)
+ * Every paid cosmetic on sale (45 individual + 1 elemental bundle = 46 offers) and every gem pack (6)
  * maps deterministically to a unique Google Play product ID (`[a-z0-9_]+`) used in Play Console
- * and RevenueCat Offerings. Free flags have no store SKU.
+ * and RevenueCat Offerings. Free flags and retired looks (owner 2026-12-19) have no store SKU.
  */
 export const GEM_PACK_IDS = [
   'gems-80',
@@ -64,7 +64,7 @@ export const PLAY_STORE_PRODUCTS: readonly PlayStoreProduct[] = [
     gems: pack.gems,
   })),
   { kind: 'cosmetic', consumable: false, itemId: 'bundle', playSku: toCosmeticPlaySku('bundle') },
-  ...COSMETICS.filter((c) => !c.free).map((c): PlayStoreProduct => ({
+  ...COSMETICS.filter((c) => !c.free && !isRetiredCosmetic(c.id)).map((c): PlayStoreProduct => ({
     kind: 'cosmetic',
     consumable: false,
     itemId: c.id,

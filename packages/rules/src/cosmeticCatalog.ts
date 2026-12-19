@@ -31,6 +31,8 @@ export interface CosmeticDefinition {
   readonly lodModel?: string;
   readonly hull?: MobileHullId;
   readonly accent: string;
+  /** Off sale (owner 2026-12-19): no store shows or sells it; commanders who bought it keep and wear it. */
+  readonly retired?: true;
 }
 const effect = (id: EffectSkinId, category: CosmeticCategory, style: CosmeticStyle, accent: string, free = false): CosmeticDefinition => ({ id, category, style, accent, free });
 /** `version`: a renewed master's built content (`?v=`), so the phone's immutable /assets cache cannot keep the old model. */
@@ -86,11 +88,13 @@ export const COSMETICS: readonly CosmeticDefinition[] = [
   { ...effect('probe-ufo', 'PROBE', 'ufo', '#84e7ff'), model: '/assets/models/probes/probe_ufo.glb', previewModel: '/assets/models/probes/probe_ufo_preview.glb' },
   // 2026-12-16 (owner): the Korsan is retired; the renewed dragon (white neon eyes) is now the Nişancı's look.
   ship('ship-red-dragon', 'red-dragon', 'SNIPER', '#ff675d', 'f7242a2c21'),
-  ship('ship-scorpion', 'scorpion', 'VIPER', '#e6b55b'),
-  ship('ship-shark', 'shark', 'CITADEL', '#6ae2ff'),
-  ship('ship-stingray', 'stingray', 'LEVIATHAN', '#6aefd8'),
+  // 2026-12-19 (owner): only the dragon stays on sale; the other three ship looks are retired.
+  { ...ship('ship-scorpion', 'scorpion', 'VIPER', '#e6b55b'), retired: true },
+  { ...ship('ship-shark', 'shark', 'CITADEL', '#6ae2ff'), retired: true },
+  { ...ship('ship-stingray', 'stingray', 'LEVIATHAN', '#6aefd8'), retired: true },
 ];
 const BY_ID = new Map<string, CosmeticDefinition>(COSMETICS.map(item => [item.id, item]));
+export const isRetiredCosmetic = (id: string): boolean => BY_ID.get(id)?.retired === true;
 export const cosmeticById = (id: string): CosmeticDefinition | null => BY_ID.get(id) ?? null;
 export const cosmeticsInCategory = (category: CosmeticCategory): readonly CosmeticDefinition[] => COSMETICS.filter(item => item.category === category);
 /** Omit ownership to browse the shop; pass it to browse accessible inventory items. */

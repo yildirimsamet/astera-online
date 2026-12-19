@@ -1,7 +1,7 @@
 import { deferLegacyRefresh } from './legacy.js';
 import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, like, lte, ne, notInArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
-import { COSMETIC_IDS, GEM_PACK_IDS, cosmeticById, gemPackById, isGemPackId, type CosmeticCategory, type CosmeticId } from '@astera/rules';
+import { COSMETIC_IDS, GEM_PACK_IDS, cosmeticById, gemPackById, isGemPackId, isRetiredCosmetic, type CosmeticCategory, type CosmeticId } from '@astera/rules';
 import { normaliseUsername } from '../auth/credentials.js';
 import type { Db, Tx } from '../db/client.js';
 import { accounts, cosmeticEntitlements, planets, players, shopierCheckouts, shopierOrders,
@@ -55,6 +55,7 @@ export function shopierShop(env: Env) {
  */
 export async function startShopierCheckout(db: Db, env: Env, accountId: string, itemId: ShopierItemId, now: Date) {
   if (!shopierReady(env)) throw new GameError('SKIN_SHOP_CLOSED', 'Skin sales are not available yet', 503);
+  if (isRetiredCosmetic(itemId)) throw new GameError('ITEM_RETIRED', 'This look is no longer sold', 410);
   const amount = env.SHOPIER_PRICES[itemId];
   if (!amount) throw new GameError('SHOPIER_PRODUCT_MISSING', 'This item is not sold on Shopier', 404);
   const expiresAt = new Date(now.getTime() + CHECKOUT_LIFETIME_MS);

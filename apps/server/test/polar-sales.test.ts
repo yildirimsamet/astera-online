@@ -10,6 +10,7 @@ import { seedWorld, testDb, testEnv, type Fixture } from './helpers.js';
 
 const ringProductId = '17734747-6204-4a58-bec2-ff49c52e1aa1';
 const sharkProductId = '88621909-3a6b-4f87-bcaa-d7cfe19bcd56';
+const dragonProductId = '5b1f0c2e-8d4a-4c1e-9f37-2a6b8e0d4c71';
 const secret = `whsec_${randomBytes(32).toString('base64')}`;
 const products = {
   POLAR_PRODUCT_LAVA: 'f372f658-e927-4051-b758-e5fa10d09f5f',
@@ -54,7 +55,7 @@ describe('Polar skin sales', () => {
     }));
     const built = buildApp({ env: testEnv({ ...products, POLAR_ENV: 'sandbox', POLAR_CHECKOUT_ENABLED: 'true',
       POLAR_ACCESS_TOKEN: 'polar_oat_test', POLAR_WEBHOOK_SECRET: secret,
-      POLAR_COSMETIC_PRODUCTS: JSON.stringify({ 'ring-aurora': { productId: ringProductId, eurAmount: 299, tryAmount: 9900 }, 'ship-shark': { productId: sharkProductId, eurAmount: 299, tryAmount: 9900 } }),
+      POLAR_COSMETIC_PRODUCTS: JSON.stringify({ 'ring-aurora': { productId: ringProductId, eurAmount: 299, tryAmount: 9900 }, 'ship-shark': { productId: sharkProductId, eurAmount: 299, tryAmount: 9900 }, 'ship-red-dragon': { productId: dragonProductId, eurAmount: 299, tryAmount: 9900 } }),
       POLAR_RETURN_URL: 'http://localhost:5173/' }), db: fixture.db,
       clock: fixture.clock, logger: pino({ level: 'silent' }) });
     app = built.app;
@@ -124,17 +125,23 @@ describe('Polar skin sales', () => {
     expect((await collection()).json()).toMatchObject({ ownedCosmeticIds: [], equipment: {} });
   });
 
+  it('no longer opens a checkout for a retired ship look, even with a configured product (owner 2026-12-19)', async () => {
+    const response = await purchase('ship-shark');
+    expect(response.statusCode).toBe(410);
+    expect(response.json()).toMatchObject({ error: 'ITEM_RETIRED' });
+    expect(checkoutCalls).toHaveLength(0);
+  });
+
   it('sells the configured ship model, equips its hull, and removes its appearance after a signed refund', async () => {
-    expect((await purchase('ship-red-dragon')).statusCode).toBe(503);
-    expect((await purchase('ship-shark')).statusCode).toBe(200);
+    expect((await purchase('ship-red-dragon')).statusCode).toBe(200);
     const [intent] = await fixture.db.select().from(polarSkinOrders).where(eq(polarSkinOrders.checkoutId, checkoutId));
-    const data = { ...paid(intent!.id, 'planet-lava'), product_id: sharkProductId };
+    const data = { ...paid(intent!.id, 'planet-lava'), product_id: dragonProductId };
     await webhook('order.paid', data);
     expect((await app.inject({ method: 'POST', url: '/api/cosmetics/equip', headers: { authorization },
-      payload: { category: 'SHIP', cosmeticId: 'ship-shark' },
+      payload: { category: 'SHIP', cosmeticId: 'ship-red-dragon' },
     })).statusCode).toBe(200);
     const read = () => app.inject({ method: 'GET', url: '/api/skins', headers: { authorization } });
-    expect((await read()).json()).toMatchObject({ equipment: { SHIP: { CITADEL: 'ship-shark' } } });
+    expect((await read()).json()).toMatchObject({ equipment: { SHIP: { SNIPER: 'ship-red-dragon' } } });
     await webhook('order.refunded', { ...data, status: 'refunded', refunded_amount: 9900 });
     expect((await read()).json()).toMatchObject({ ownedCosmeticIds: [], equipment: {} });
   });
