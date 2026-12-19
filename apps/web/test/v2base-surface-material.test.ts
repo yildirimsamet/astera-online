@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { describe, expect, it } from 'vitest';
-import { injectSurface, isSurface, layerData, readSurfaceMeta, surfaceMaterial, SURF_UV_SPAN } from '../src/v2base/surfaceMaterial.js';
+import { describe, expect, it, vi } from 'vitest';
+import { arrayTexture, injectSurface, isSurface, readSurfaceMeta, surfaceMaterial, SURF_UV_SPAN } from '../src/v2base/surfaceMaterial.js';
 
 /**
  * Owner 2026-12-10, the shared-surface pipeline: every new building model carries what each face is made of on its
@@ -21,13 +21,25 @@ describe('the shared surface material', () => {
     expect(() => readSurfaceMeta({ ...META, layers: [] })).toThrow();
   });
 
-  it('keeps one channel of detail and two of normal from the stacked picture', () => {
-    // 2 layers of 2 × 2 px, RGBA, top to bottom: pixel k has R = k, G = 100 + k.
-    const rgba = new Uint8ClampedArray(2 * 2 * 2 * 4);
-    for (let k = 0; k < 8; k++) rgba.set([k, 100 + k, 200, 255], k * 4);
-    expect([...layerData(rgba, 2, 2, 1)]).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
-    expect([...layerData(rgba, 2, 2, 2)].slice(0, 6)).toEqual([0, 100, 1, 101, 2, 102]);
-    expect(() => layerData(rgba, 3, 2, 1)).toThrow();
+  it('lays the stacked picture straight into the texture array: one channel of detail, two of normal', () => {
+    // Optimisation 2026-12-18: the picture went through a 2D canvas and back (drawImage + getImageData + a copy loop,
+    // ~0.5 s of a battle opening at 4× CPU). WebGL 2 takes the picture itself, sliced top to bottom into its layers.
+    const read = vi.spyOn(HTMLCanvasElement.prototype, 'getContext');
+    const image = document.createElement('img');
+    image.width = 2;
+    image.height = 4;
+    const detail = arrayTexture(image, META, 1);
+    const normal = arrayTexture(image, META, 2);
+    expect(read).not.toHaveBeenCalled();
+    read.mockRestore();
+    expect(detail.image).toEqual({ data: image, width: 2, height: 2, depth: 2 });
+    expect(detail.isDataArrayTexture).toBe(true);
+    expect(detail.flipY).toBe(false);
+    expect(detail.format).toBe(THREE.RedFormat);
+    expect(normal.format).toBe(THREE.RGFormat);
+    expect(normal.image.data).toBe(image);
+    image.height = 6;
+    expect(() => arrayTexture(image, META, 1)).toThrow();
   });
 
   it("draws each face from its corners: tint, layer, metal, roughness, light, wear, ao and edge", () => {

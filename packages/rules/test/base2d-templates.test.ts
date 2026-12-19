@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   isAsteraBuilding,
-  COC_BUILDINGS, COC_COUNTS_PER_KM, canLeave, gateLimit, isBaseItemType, levelsOf, limitAt, spanAt, templateBase, validateLayout,
+  COC_BUILDINGS, COC_COUNTS_PER_KM, V2_HIDDEN_BUILDINGS, V2_WALLS_ENABLED, canLeave, gateLimit, isBaseItemType, levelsOf, limitAt, spanAt, templateBase, validateLayout,
   type BaseItemType, type LayoutItem,
 } from '../src/base2d/index.js';
 import { sampleKm5Base } from '../src/siege2d/samples.js';
@@ -36,8 +36,8 @@ describe('v2 base templates', () => {
     for (const km of KMS) {
       const base = templateBase(km, 3);
       for (const type of Object.keys(COC_COUNTS_PER_KM[km] ?? {}).filter(isBaseItemType)) {
-        // A type whose first level the Command Center does not yet allow cannot stand (CoC's Clan Castle at TH1).
-        expect(base.filter((i) => i.type === type).length, `km ${String(km)} ${type}`).toBe(maxLevel(type, km) > 0 ? limitAt(type, km) : 0);
+        // A type whose first level the Command Center does not yet allow cannot stand (CoC's Clan Castle at TH1); a hidden one never does.
+        expect(base.filter((i) => i.type === type).length, `km ${String(km)} ${type}`).toBe(!V2_HIDDEN_BUILDINGS.has(type) && maxLevel(type, km) > 0 ? limitAt(type, km) : 0);
       }
       expect(base.filter((i) => i.type === 'REPAIR_YARD').length).toBe(limitAt('REPAIR_YARD', km));
       for (const i of base) {
@@ -78,11 +78,11 @@ describe('v2 base templates', () => {
     }
   });
 
-  it('places gates within limit on KM 3..8 templates and lets every FLEET_HANGAR reach (0,0)', () => {
+  it('places gates within limit on KM 3..8 templates (none while walls are hidden) and lets every FLEET_HANGAR reach (0,0)', () => {
     for (const km of [3, 4, 5, 6, 7, 8]) for (const seed of [1, 2, 3, 4, 5, 6]) {
       const base = templateBase(km, seed);
       const gates = base.filter((i) => i.kind === 'WALL' && i.gate === true);
-      expect(gates.length, `km ${String(km)} seed ${String(seed)}`).toBeGreaterThan(0);
+      expect(gates.length > 0, `km ${String(km)} seed ${String(seed)}`).toBe(V2_WALLS_ENABLED);
       expect(gates.length, `km ${String(km)} seed ${String(seed)}`).toBeLessThanOrEqual(gateLimit(km));
       for (const h of base.filter((i) => i.kind === 'BUILDING' && i.type === 'FLEET_HANGAR')) {
         expect(canLeave(base, h.id), `km ${String(km)} seed ${String(seed)} ${h.id}`).toBe(true);

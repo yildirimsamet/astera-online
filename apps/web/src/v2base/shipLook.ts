@@ -55,6 +55,29 @@ export const BAR_LOW = 0.35;
 export const barShown = (health: number, sinceHit: number): boolean => health < 0.999 && (sinceHit < BAR_HOLD_S || health < BAR_LOW);
 
 /**
+ * The white piece behind a hurt ship's bar (savaş okunabilirliği R3, UI-02): the bar drops to the truth at once, the
+ * piece holds what the hit took for `hold` s, then melts at `rate` bars a second, so the eye sees how much went.
+ */
+export const BAR_GHOST = { hold: 0.4, rate: 1.2 } as const;
+/** Where the white piece ends now, from where it ended (`ghost`), the bar (`health`), the time since the last drop and the frame. */
+export const barGhost = (ghost: number, health: number, sinceDrop: number, dt: number): number =>
+  health >= ghost ? health : sinceDrop < BAR_GHOST.hold ? ghost : Math.max(health, ghost - BAR_GHOST.rate * dt);
+
+/** A broken barrier's return (R3): five dashes along the bar, lit in turn as the wait passes (`back` 0 just broken, 1 raised). */
+const REFILL_DASHES = 5;
+const DASH_FILL = 0.7;
+export const refillDashes = (back: number): { from: number; width: number; lit: number }[] => {
+  const step = 1 / REFILL_DASHES;
+  const out: { from: number; width: number; lit: number }[] = [];
+  for (let i = 0; i < REFILL_DASHES; i++) {
+    const lit = Math.min(1, Math.max(0, back * REFILL_DASHES - i));
+    if (lit <= 0) break;
+    out.push({ from: i * step, width: step * DASH_FILL, lit });
+  }
+  return out;
+};
+
+/**
  * The shadow under a flying ship: a hard dark ellipse on the deck at the ship's engine point, 0.8 of its hull wide and
  * 0.55 long, lighter the higher it flies (never under 0.42, so it reads on the dark deck). VFX brief: the ship blocks the light, so a dark ellipse lies
  * under it (what); the shader is the rocket's contact shadow, no library asset (library); on an isometric view a flying
@@ -72,10 +95,23 @@ export function groundShadow(ship: ShipType, h: number): { width: number; length
 type Side = 'ATTACK' | 'DEFENSE';
 /** The hulls' metal: shiny, catching the sky's reflection; barely lit by itself. */
 export const HULL_METAL = { metalness: 0.72, roughness: 0.32, selfLit: 0.08, sky: 3.6 } as const;
-/** The hull's instance tint: its own paint on either side, flashing brighter for a sixth of a second when hit. */
-export const hullTint = (_team: Side, flash: number): THREE.Color => new THREE.Color(1, 1, 1).multiplyScalar(1 + 1.6 * flash);
+/** The hull's instance tint: its own paint on either side, `dim` of it (`hullDim`), flashing brighter for a sixth of a second when hit. */
+export const hullTint = (_team: Side, flash: number, dim = 1): THREE.Color => new THREE.Color(dim, dim, dim).multiplyScalar(1 + 1.6 * flash);
+/**
+ * The hulls in battle (savaş okunabilirliği R9, owner 2026-12-17: "yapalım ama beğenmezsem geri alırız"; 1 and 1 put it
+ * back): a white hull is bare titanium, `white` of its paint, so it no longer outshines the fire and the marks; every
+ * hull keeps `saturation` of its colour, so the effects own the strong colours.
+ */
+export const BATTLE_HULL: { readonly white: number; readonly saturation: number } = { white: 0.8, saturation: 0.75 };
+/** How much of its paint a hull shows: a white one a fifth less in battle, any hull all of it at the base. */
+export const hullDim = (ship: ShipType, battle: boolean): number => (battle && WHITE_HULLS.has(ship) ? BATTLE_HULL.white : 1);
 /** Each side's mark over its ships: a clean azure and a crimson, lighter so they do not jar (owner 2026-12-09 M4, 2026-12-11). */
 export const TEAM_MARK = { ATTACK: '#6ba6ff', DEFENSE: '#ff6b81' } as const satisfies Record<Side, string>;
+/**
+ * Each side's mark's shape (savaş okunabilirliği R7): mine a dot, theirs a diamond, so a side reads without its colour.
+ * `reach` is the corner's distance from the middle against the dot's radius 1, the two of the same area (π = 2·reach²).
+ */
+export const TEAM_SHAPE = { ATTACK: { diamond: false, reach: 1 }, DEFENSE: { diamond: true, reach: Math.sqrt(Math.PI / 2) } } as const satisfies Record<Side, { diamond: boolean; reach: number }>;
 /**
  * The mark's size: this many tiles across, so it grows and shrinks with the ships as the camera comes in or goes out
  * (owner 2026-12-09 M7); about 6.9 px at a big fleet's usual 11.5 px a tile, a little under the old fixed 8 (M4). It is

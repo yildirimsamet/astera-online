@@ -3,7 +3,7 @@ import { SHIP_TYPES } from '@astera/rules/base2d';
 import { existsSync } from 'node:fs';
 import { battleCues } from '../src/v2base/battleSound.js';
 import { BATTLE_CUES } from '../src/lib/sound.js';
-import { CUES } from '../../../tools/v2-battle-audio.mjs';
+import { CUES, filterFor } from '../../../tools/v2-battle-audio.mjs';
 import type { SiegeMoment } from '../src/v2base/siegeView.js';
 
 /**
@@ -33,10 +33,20 @@ describe('what each moment sounds like', () => {
     for (const by of SHIP_TYPES.filter((s) => s !== 'REPAIR')) expect(only(moment({ by })), by).toHaveLength(1);
   });
 
-  it('a glancing round rings on metal, torn armour crunches, shrapnel goes off with a blast (Faz 4)', () => {
-    expect(one(moment({ kind: 'DEFLECT' }))?.cue).toBe('hitMetal');
+  it('a glancing round pings off the plate, torn armour crunches, shrapnel goes off with a blast (Faz 4, savaş okunabilirliği R1)', () => {
+    expect(one(moment({ kind: 'DEFLECT' }))?.cue).toBe('ping');
     expect(one(moment({ kind: 'SHRED' }))?.cue).toBe('crunch');
     expect(one(moment({ kind: 'SHRAPNEL' }))?.cue).toBe('blast');
+  });
+
+  it('a barrier that stops a round rings with its own sound; a round landing on a ship\'s hull adds none to the gun\'s (R1)', () => {
+    expect(one(moment({ kind: 'GUARD', by: 'SHIELD' }))?.cue).toBe('block');
+    // The barrier stops the round where it lands, a flight after the gun fired: the sound waits for it.
+    expect(one(moment({ kind: 'GUARD', by: 'SHIELD', flight: 0.3 }))?.delay).toBe(0.3);
+    expect(one(moment({ kind: 'DEFLECT' }))?.delay, 'a glance is told as it lands').toBeUndefined();
+    expect(only(moment({ kind: 'HIT', by: 'SWARM', to: 3, amount: 9, weight: 0.1 }))).toEqual([]);
+    // An Assassin's first strike (R8) cuts with its own sharp sound.
+    expect(one(moment({ kind: 'HIT', by: 'ASSASSIN', to: 3, amount: 73, weight: 0.3, first: true }))?.cue).toBe('strike');
   });
 
   it('each defence fires its own report', () => {
@@ -73,6 +83,8 @@ describe('what each moment sounds like', () => {
   it('a mend hums softly (review E2); hurting, landing and leaving make no battle sound', () => {
     expect(one(moment({ kind: 'HEAL', by: 'REPAIR' }))).toMatchObject({ cue: 'mend' });
     expect(one(moment({ kind: 'HEAL', by: 'REPAIR' }))!.gain).toBeLessThan(1);
+    // A mend's splash onto its neighbours (savaş okunabilirliği R2) is the same mend: one sound, not a run of them.
+    expect(only(moment({ kind: 'HEAL', by: 'REPAIR', splash: true }))).toEqual([]);
     for (const kind of ['HURT', 'LAND', 'OUT'] as const) expect(only(moment({ kind })), kind).toEqual([]);
   });
 
@@ -80,6 +92,18 @@ describe('what each moment sounds like', () => {
     // The tool is plain JavaScript: its rows read as (string | number)[].
     for (const [cue, , keep] of CUES) if (cue !== 'rocketBurn') expect(Number(keep), String(cue)).toBeLessThanOrEqual(1.5);
     for (const cue of BATTLE_CUES) expect(existsSync(`public/assets/audio/battle/${cue}.mp3`), cue).toBe(true);
+  });
+});
+
+describe('the mend sounds like a mend, not a warning (owner 2026-12-17)', () => {
+  it('is a warm swell, not the bell that rang over and over like an alarm', () => {
+    const mend = CUES.find(([cue]) => cue === 'mend')!;
+    expect(String(mend[1])).toContain('heal-area-end');
+  });
+
+  it('a sound cut from the middle of its source fades in, so it does not click; one cut from its start keeps its attack', () => {
+    expect(filterFor(0.7, 2, 0.5)).toContain('afade=t=in');
+    expect(filterFor(0.5, 2)).not.toContain('afade=t=in');
   });
 });
 

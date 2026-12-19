@@ -45,7 +45,7 @@ export interface SiegeMoment {
   id?: string; by?: string; from?: number; to?: number;
   /** A building's side in tiles. */
   size?: number;
-  /** A heal: how much it mended each ship it reached, rounded. */
+  /** A heal: how much it mended each ship it reached, rounded. A round landing on a ship: how much it took. */
   amount?: number;
   /** On the field: seconds a shot flies before it lands; seconds a gun aims before it fires (owner 2026-12-07). */
   flight?: number;
@@ -54,10 +54,33 @@ export interface SiegeMoment {
   through?: readonly { x: number; y: number; delay: number }[];
   /** A death's shrapnel: how far (base tiles) its splinters reach. */
   reach?: number;
+  /** A Guardian's dome stopped the shot (at its edge, x1/y1), broke or came back (G3): its reach in base tiles. */
+  dome?: number;
   /** An aim's side: the defender's draws in the base's warm colour. */
   foe?: boolean;
   /** A HIT on a wall piece rather than a building (owner 2026-12-15: the blows on a wall could not be told). */
   wall?: boolean;
+  /**
+   * A field shot (savaş okunabilirliği R1, 2026-12-17): the engine tells each round's landing as its own moment (HIT,
+   * DEFLECT, GUARD), so the shot draws its flight and its weapon's mark, never the hull's hurt.
+   */
+  hurtApart?: boolean;
+  /** A field shot a Shield's barrier stops on its way: it ends on the barrier and nothing lands on the hull. */
+  blocked?: boolean;
+  /** A round landing on a ship (HIT, DEFLECT): the share of the ship's whole health it took, 0–1. */
+  weight?: number;
+  /** A glancing round (DEFLECT): the share of its blow that got through the armour, 0–1. */
+  share?: number;
+  /** A mend (R2): its strength now, the rules' mend fatigue, 1 whole to 0.35 at the floor. */
+  pace?: number;
+  /** A hit in a big moment (R4): a Lancer's pierce, a Bomber's burst, a wreck's shrapnel; its damage is told as a number. */
+  an?: 'LANCE' | 'BOMB' | 'WRECK';
+  /** An Assassin's first round that lands (R8): heavy, torn, with its own sound and a "!" number. */
+  first?: boolean;
+  /** A mend's splash on a hull beside the one it was meant for: only its crosses rise, one flow a healer (GF-15). */
+  splash?: boolean;
+  /** A Bulwark's cleave (R6): the ships its blast swept into from the one it struck, and where they are (base tiles). */
+  sweep?: readonly { idx: number; x: number; y: number }[];
   x0: number; y0: number; x1: number; y1: number;
 }
 
@@ -116,13 +139,18 @@ export class SiegeWatcher {
       this.down[u.idx] = u.down;
       if (!u.alive || wasBarrier === undefined) continue;
       const front = { x1: u.x + Math.cos(u.face), y1: u.y + Math.sin(u.face) };
-      if (wasDown === 0 && u.down > 0) out.push({ kind: 'SHATTER', by: u.ship, from: u.idx, x0: u.x, y0: u.y, ...front });
-      else if (wasDown > 0 && u.down === 0) out.push({ kind: 'RAISE', by: u.ship, from: u.idx, x0: u.x, y0: u.y, ...front });
+      const dome = u.dome > 0 ? { dome: u.dome } : {};
+      if (wasDown === 0 && u.down > 0) out.push({ kind: 'SHATTER', by: u.ship, from: u.idx, x0: u.x, y0: u.y, ...front, ...dome });
+      else if (wasDown > 0 && u.down === 0) out.push({ kind: 'RAISE', by: u.ship, from: u.idx, x0: u.x, y0: u.y, ...front, ...dome });
       else if (u.down === 0 && u.barrier < wasBarrier) {
         // The gun that fired nearest it this frame, or (none seen) its front, which is where a stopped shot comes from.
         const gun = shots.reduce<SiegeMoment | null>((a, m) => (!a || Math.hypot(m.x0 - u.x, m.y0 - u.y) < Math.hypot(a.x0 - u.x, a.y0 - u.y) ? m : a), null);
         const from = gun ? { x0: gun.x0, y0: gun.y0 } : { x0: front.x1, y0: front.y1 };
-        out.push({ kind: 'GUARD', by: u.ship, to: u.idx, ...from, x1: u.x, y1: u.y, flight: GUARD_FLIGHT });
+        if (u.dome > 0) {
+          // A Guardian's dome stops it at its edge, on the way in from the gun (G3): drawn there (no `to`).
+          const d = Math.hypot(from.x0 - u.x, from.y0 - u.y) || 1;
+          out.push({ kind: 'GUARD', by: u.ship, ...from, x1: u.x + ((from.x0 - u.x) / d) * u.dome, y1: u.y + ((from.y0 - u.y) / d) * u.dome, flight: GUARD_FLIGHT, dome: u.dome });
+        } else out.push({ kind: 'GUARD', by: u.ship, to: u.idx, ...from, x1: u.x, y1: u.y, flight: GUARD_FLIGHT });
       }
     }
     for (const t of s.traps) {
@@ -199,7 +227,7 @@ export function buildingBars(s: SiegeState): BuildingBar[] {
   });
 }
 
-export interface UnitSprite { idx: number; ship: ShipType; team: 'ATTACK' | 'DEFENSE'; x: number; y: number; health: number; faded: boolean; /** A Shield's barrier left, 0–1 (0 while broken); none for other ships (K1b). */ guard?: number; /** An EMP has it: it cannot fire or hold a barrier. */ jammed?: boolean; /** 1 high above, 0 down. */ fall?: number; /** The height it is drawn at, before the fall. */ h?: number; /** Nose down, and turn about its own up axis (radians): a role's drawn motion. */ pitch?: number; spin?: number; }
+export interface UnitSprite { idx: number; ship: ShipType; team: 'ATTACK' | 'DEFENSE'; x: number; y: number; health: number; faded: boolean; /** A Shield's barrier left, 0–1 (0 while broken); none for other ships (K1b). */ guard?: number; /** A broken barrier's return, 0 just broken to 1 raised (R3); none while it stands. */ back?: number; /** An EMP has it: it cannot fire or hold a barrier. */ jammed?: boolean; /** Its armour is torn (a Shredder's), for as long as it lasts (R5). */ shredded?: boolean; /** A Rage capsule drives it (R5): its engines burn red-violet. */ raged?: boolean; /** 1 high above, 0 down. */ fall?: number; /** The height it is drawn at, before the fall. */ h?: number; /** Nose down, and turn about its own up axis (radians): a role's drawn motion. */ pitch?: number; spin?: number; }
 
 export function unitSprites(s: SiegeState): UnitSprite[] {
   return s.units.filter((u) => u.alive).map((u) => ({
@@ -289,9 +317,15 @@ export function liveLoot(s: SiegeState, table: LootTable, hold?: Readonly<Record
   return hold ? { ALLOY: Math.min(taken.ALLOY, hold.ALLOY), CRYSTAL: Math.min(taken.CRYSTAL, hold.CRYSTAL), DEUTERIUM: Math.min(taken.DEUTERIUM, hold.DEUTERIUM) } : taken;
 }
 
-/** The rocket is full: some resource taken has reached what it holds of it. */
+/** How full the haul's rocket is, 0–1 (owner 2026-12-17): what was taken over all the raid could carry off. */
+export function cargoFill(taken: Readonly<Record<StoredResource, number>>, most: Readonly<Record<StoredResource, number>>): number {
+  const all = most.ALLOY + most.CRYSTAL + most.DEUTERIUM;
+  return all > 0 ? Math.min(1, (taken.ALLOY + taken.CRYSTAL + taken.DEUTERIUM) / all) : 0;
+}
+
+/** The rocket is full: every resource it holds has reached its hold; one full resource leaves room for the rest (owner 2026-12-17). */
 export const holdReached = (taken: Readonly<Record<StoredResource, number>>, hold: Readonly<Record<StoredResource, number>>): boolean =>
-  (['ALLOY', 'CRYSTAL', 'DEUTERIUM'] as const).some((r) => taken[r] > 0 && taken[r] >= hold[r]);
+  hold.ALLOY + hold.CRYSTAL + hold.DEUTERIUM > 0 && (['ALLOY', 'CRYSTAL', 'DEUTERIUM'] as const).every((r) => taken[r] >= hold[r]);
 
 /** Guns whose head turns (their models' `yaw` node, assets/pipeline/takes.py); the rest shoot up or all round. */
 const TURNS: readonly string[] = ['BASTION', 'HARPOON', 'MORTAR', 'THORN', 'PROBE_BATTERY'];

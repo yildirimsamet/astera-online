@@ -23,7 +23,8 @@ export const FLAT = {
 const GROUND = '/assets/v2base/ground/';
 /**
  * Metres one picture covers: the two dust plains (laid at different sizes and turns and mixed, so neither's repeat
- * shows), the base's ground, the battle pad (6 × 6 marked slabs of 4 m, so they line up with the tiles).
+ * shows), the base's ground, the battle deck (3 × 3 calm plates of 8 m, so they line up with the tiles; owner 2026-12-17:
+ * nothing painted on it under the fight, tools/v2-deck.py).
  */
 const SPAN = { wild: 41, wild2: 57, build: 24, deck: 24 } as const;
 /** The battle grade (savaş kalbi §10.4-1): grey this much, keep this much of the value. */
@@ -40,7 +41,7 @@ const BATTLE_GRADE = { desaturate: 0.4, value: 0.62 } as const;
  * a place and stay under the ships in value. On a battle's field (`BASE_GRADE` gone: its steep look) it takes the battle grade.
  */
 export function GroundPlane() {
-  const files = ['wild', 'wild-n', 'wild2', 'wild2-n', 'build', 'build-n', 'apron', 'apron-n'].map((n) => `${GROUND}${n}.webp`);
+  const files = ['wild', 'wild-n', 'wild2', 'wild2-n', 'build', 'build-n', 'deck', 'deck-n'].map((n) => `${GROUND}${n}.webp`);
   const [wild, wildN, wild2, wild2N, build, buildN, deck, deckN] = useLoader(THREE.TextureLoader, files);
   const gl = useThree((s) => s.gl);
   const material = useMemo(() => {

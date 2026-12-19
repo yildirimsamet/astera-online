@@ -220,10 +220,35 @@ function overMeydan(x: number, z: number, width: number): boolean {
   return MEYDANS.some((m) => x + r > m.x0 && x - r < m.x1 && z + r > m.z0 && z - r < m.z1);
 }
 
-/** The land's rocks for a base, grown from its seed: none on the field, none off the land, few on top of another. */
+/** The widest rock there is: two rocks this far apart (centre to centre) never crowd each other. */
+const ROCK_REACH = Math.max(...KINDS.map((k) => ROCK_KINDS[k].width[1]));
+const grown = new Map<number, readonly Rock[]>();
+
+/**
+ * The land's rocks for a base, grown from its seed: none on the field, none off the land, few on top of another.
+ * Grown once a seed (the base, then a battle on it, show the same land); each caller gets its own copies.
+ */
 export function borderRocks(seed: number): Rock[] {
+  let rocks = grown.get(seed);
+  if (!rocks) { rocks = growRocks(seed); grown.set(seed, rocks); }
+  return rocks.map((r) => ({ ...r }));
+}
+
+function growRocks(seed: number): Rock[] {
   const random = rng(seed);
   const out: Rock[] = [];
+  // The rocks placed so far by square of ROCK_REACH: a crowding rock is always in the square or one next to it
+  // (optimisation 2026-12-18: each was checked against every rock before it, ~0.2 s of a battle opening at 4× CPU).
+  const near = new Map<string, Rock[]>();
+  const cell = (v: number) => Math.floor(v / ROCK_REACH);
+  const crowded = (x: number, z: number, width: number): boolean => {
+    for (let i = cell(x) - 1; i <= cell(x) + 1; i++) {
+      for (let j = cell(z) - 1; j <= cell(z) + 1; j++) {
+        if (near.get(`${String(i)},${String(j)}`)?.some((r) => Math.hypot(r.x - x, r.z - z) < (r.width + width) * 0.42)) return true;
+      }
+    }
+    return false;
+  };
   // The big ones first, so the small ones fill what is left.
   ([2, 1, 0] as const).forEach((b) => {
     const band = BANDS[b];
@@ -242,8 +267,12 @@ export function borderRocks(seed: number): Rock[] {
       const ring = Math.max(Math.abs(x), Math.abs(z));
       if (ring < band.from || ring + width / 2 > TERRAIN_HALF || overField(x, z, width) || overMeydan(x, z, width)) continue;
       if (b === 0 && rockPiece({ kind, model, width }).tall > NEAR_TALL) continue;
-      if (out.some((r) => Math.hypot(r.x - x, r.z - z) < (r.width + width) * 0.42)) continue;
-      out.push({ kind, model, x, z, width, yaw });
+      if (crowded(x, z, width)) continue;
+      const rock: Rock = { kind, model, x, z, width, yaw };
+      out.push(rock);
+      const key = `${String(cell(x))},${String(cell(z))}`;
+      const here = near.get(key);
+      if (here) here.push(rock); else near.set(key, [rock]);
       placed++;
     }
   });

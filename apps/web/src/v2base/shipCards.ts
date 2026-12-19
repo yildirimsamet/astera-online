@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { SHIPS, type ShipType } from '@astera/rules/base2d';
+import { SHIPS, V2_WALLS_ENABLED, type ShipType } from '@astera/rules/base2d';
 import { shipProfile } from '@astera/rules/siege2d';
 import type { ShipCardProps } from '../game-ui/index.js';
 import { itemArt } from './art.js';
@@ -17,7 +17,7 @@ export function useShipCards() {
     const role = roleOf(profile);
     return {
       ship, art: shipArt(ship), name: t(`base2.ships.${ship}`), role: { label: t(`base2.army.role.${role}`), family: familyOf(role) },
-      overWalls: profile.jumper, overWallsLabel: t('base2.army.overWalls'), overWallsArt: itemArt('ENERGY_WALL', 1), level, maxLevel: SHIPS[ship].maxLevel, levelLabel: t('base2.army.levelShort', { level }), stats, info: onInfo,
+      overWalls: V2_WALLS_ENABLED && profile.jumper, overWallsLabel: t('base2.army.overWalls'), overWallsArt: itemArt('ENERGY_WALL', 1), level, maxLevel: SHIPS[ship].maxLevel, levelLabel: t('base2.army.levelShort', { level }), stats, info: onInfo,
     };
   };
   /** Training shows what a ship has; the Lab shows only what the next level adds (the card is narrow, the info sheet has both). */

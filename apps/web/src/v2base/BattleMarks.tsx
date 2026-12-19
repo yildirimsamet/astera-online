@@ -2,7 +2,7 @@ import { useLoader } from '@react-three/fiber';
 import { useImperativeHandle, useLayoutEffect, useMemo, type Ref } from 'react';
 import * as THREE from 'three';
 import { GRID } from '@astera/rules/base2d';
-import { MARK, type ChosenRing, type FieldMark, type TargetMark } from './battleView.js';
+import { MARK, TRAIL, orderTrail, type ChosenRing, type FieldMark, type TargetMark } from './battleView.js';
 import { OWN_RIM } from './kitModels.js';
 
 /**
@@ -14,20 +14,29 @@ import { OWN_RIM } from './kitModels.js';
  *   lit one after another from the far one in (the way the fleet would go). Asset: `battle/field-chevron.webp`
  *   (Synty Military Combat HUD arrow). Why: "attack from here, toward the base", with no words, on the ground the
  *   finger has to touch; the field touched turns ours and stops running (owner 2026-12-07: centred, no swords/hand).
- * - Chosen ring. Physically: a thin hard line on the ground round the room a chosen ship takes, in our ice tone. No
- *   asset (a ring). Why: which of my ships the next order goes to, read at a glance under the ship itself.
- * - Target mark. Physically: a targeting reticle locks onto the building (drops from wide to tight in a fifth of a
- *   second), holds, then fades; thin red lines run from the ships sent to it for the first 0.8 s. Asset:
- *   `battle/target-mark.webp` (Synty Military Combat HUD "targeted"). Why: "these ships took this order", at once.
+ * - Chosen ring. Physically: a hard band painted on the ground round the room a chosen ship takes, in our ice tone,
+ *   over a dark rim so it reads on a lit deck too (owner 2026-12-18: bolder). No asset (a ring). Why: which of my ships
+ *   the next order goes to, read at a glance under the ship itself.
+ * - Target lock. Physically: four corner brackets pinch onto the target (wide and turned 45° to tight and square in a
+ *   fifth of a second), hold, then fade. Asset: `battle/target-lock.webp` (Space Combat Kit `targetbox2`, picked over
+ *   its L-bracket `targetbox` and the Synty hex rings: the solid corners still read at phone size). Why: "this one", the
+ *   RTS attack-order mark the player already knows (owner 2026-12-18: the old reticle and red lines looked ugly).
+ * - Order trail. Physically: one line of chevrons painted on the ground from the middle of the ships sent to the
+ *   target's edge, a light running along it toward the target, for the first 0.8 s. Asset: `battle/field-chevron.webp`
+ *   (the fields' own arrow). Why: "these go there" as one stroke, not a web of lines, in the same arrow as the fields.
  */
 const HALF = GRID.size / 2;
 const CHEVRON_TEX = '/assets/v2base/battle/field-chevron.webp';
 const CHEVRONS = 3;
-const TARGET_TEX = '/assets/v2base/battle/target-mark.webp';
+const TARGET_TEX = '/assets/v2base/battle/target-lock.webp';
 const MOST_RINGS = 64;
 const MOST_TARGETS = 6;
-const MOST_LINES = 64;
+const MOST_TRAIL = MOST_TARGETS * TRAIL.most;
+/** The trail stands while a mark's ships are given (`LINE_TICKS` of `MARK_TICKS`, 0.8 of 2.5 s) and fades out over its last 0.2 s. */
+const TRAIL_END = 0.32;
+const TRAIL_FADE = 0.08;
 const FOE = new THREE.Color('#ff4a3d');
+const RIM = new THREE.Color('#05070a');
 const COOL = new THREE.Color('#dbe6f2');
 const OURS = new THREE.Color(OWN_RIM);
 const M = new THREE.Matrix4();
@@ -52,33 +61,44 @@ export function BattleMarks({ ref }: { ref: Ref<BattleMarksHandle> }) {
       mesh.visible = false;
       return { mesh, material };
     }));
-    const ringGeometry = new THREE.RingGeometry(0.94, 1, 48, 1);
-    const ringMaterial = new THREE.MeshBasicMaterial({ color: OURS, transparent: true, opacity: 0.75, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
+    const ringGeometry = new THREE.RingGeometry(0.84, 1, 48, 1);
+    const ringMaterial = new THREE.MeshBasicMaterial({ color: OURS, transparent: true, opacity: 0.95, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
     const rings = new THREE.InstancedMesh(ringGeometry, ringMaterial, MOST_RINGS);
     rings.count = 0;
     rings.frustumCulled = false;
-    rings.renderOrder = 2;
+    rings.renderOrder = 3;
+    // The dark rim under it, a little wider each way, so the band reads on a bright deck too.
+    const rimGeometry = new THREE.RingGeometry(0.78, 1.06, 48, 1);
+    const rimMaterial = new THREE.MeshBasicMaterial({ color: RIM, transparent: true, opacity: 0.55, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
+    const rims = new THREE.InstancedMesh(rimGeometry, rimMaterial, MOST_RINGS);
+    rims.count = 0;
+    rims.frustumCulled = false;
+    rims.renderOrder = 2;
     const targets = Array.from({ length: MOST_TARGETS }, () => {
       const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: targetMap!, color: FOE, transparent: true, depthTest: false, depthWrite: false, toneMapped: false }));
       s.visible = false;
       s.renderOrder = 5;
       return s;
     });
-    const lineGeometry = new THREE.BufferGeometry();
-    const linePoints = new THREE.BufferAttribute(new Float32Array(MOST_LINES * 6), 3);
-    lineGeometry.setAttribute('position', linePoints);
-    const lineMaterial = new THREE.LineBasicMaterial({ color: FOE, transparent: true, opacity: 0.7, depthWrite: false, toneMapped: false });
-    const lines = new THREE.LineSegments(lineGeometry, lineMaterial);
-    lines.frustumCulled = false;
-    lines.renderOrder = 2;
-    return { quad, fields, ringGeometry, ringMaterial, rings, targets, lineGeometry, linePoints, lineMaterial, lines };
+    const trail = Array.from({ length: MOST_TRAIL }, () => {
+      const material = flatMaterial(chevronMap!);
+      material.color.copy(OURS);
+      const mesh = new THREE.Mesh(quad, material);
+      mesh.renderOrder = 2;
+      mesh.frustumCulled = false;
+      mesh.visible = false;
+      mesh.scale.setScalar(TRAIL.size);
+      return { mesh, material };
+    });
+    return { quad, fields, ringGeometry, ringMaterial, rings, rimGeometry, rimMaterial, rims, targets, trail };
   }, [chevronMap, targetMap]);
   useLayoutEffect(() => () => {
     parts.quad.dispose();
     for (const f of parts.fields) for (const c of f) c.material.dispose();
     parts.ringGeometry.dispose(); parts.ringMaterial.dispose();
+    parts.rimGeometry.dispose(); parts.rimMaterial.dispose();
     for (const t of parts.targets) t.material.dispose();
-    parts.lineGeometry.dispose(); parts.lineMaterial.dispose();
+    for (const c of parts.trail) c.material.dispose();
   }, [parts]);
   useImperativeHandle(ref, () => ({
     draw: ({ fields, rings, targets }, seconds) => {
@@ -105,38 +125,50 @@ export function BattleMarks({ ref }: { ref: Ref<BattleMarksHandle> }) {
       let n = 0;
       for (const r of rings.slice(0, MOST_RINGS)) {
         M.compose(AT.set(r.x - HALF, 0.07, r.y - HALF), TURN, SIZE.set(r.radius, r.radius, r.radius));
-        parts.rings.setMatrixAt(n++, M);
+        parts.rings.setMatrixAt(n, M);
+        parts.rims.setMatrixAt(n++, M);
       }
       parts.rings.count = n;
+      parts.rims.count = n;
       parts.rings.instanceMatrix.needsUpdate = true;
-      const at = parts.linePoints;
-      let lineCount = 0;
+      parts.rims.instanceMatrix.needsUpdate = true;
+      let used = 0;
       parts.targets.forEach((s, i) => {
         const t = targets[i];
         s.visible = t !== undefined;
         if (!t) return;
-        // Locks on in a fifth of a second (age runs 0–1 over 2.5 s).
+        // Pinches on in a fifth of a second (age runs 0–1 over 2.5 s): wide and turned, to tight and square.
         const lock = Math.min(1, (t.age * 2.5) / 0.2);
+        const ease = 1 - (1 - lock) ** 3;
         s.position.set(t.x - HALF, t.height, t.y - HALF);
-        s.scale.setScalar(Math.max(1.6, t.size * 0.9) * (1.5 - 0.5 * lock));
+        s.scale.setScalar(Math.max(1.6, t.size * 0.9) * (1.7 - 0.7 * ease));
+        s.material.rotation = (Math.PI / 4) * (1 - ease);
         s.material.opacity = t.age > 0.84 ? Math.max(0, (1 - t.age) / 0.16) : 1;
-        for (const p of t.from) {
-          if (lineCount >= MOST_LINES) break;
-          at.setXYZ(lineCount * 2, p.x - HALF, 0.1, p.y - HALF);
-          at.setXYZ(lineCount * 2 + 1, t.x - HALF, 0.1, t.y - HALF);
-          lineCount++;
-        }
+        // The trail, while its ships are given: a light runs along it toward the target, once every 0.6 s.
+        const { dir, points } = orderTrail(t);
+        if (points.length === 0) return;
+        const yaw = Math.atan2(-dir.y, dir.x);
+        const fade = Math.min(1, t.age / 0.03, Math.max(0, (TRAIL_END - t.age) / TRAIL_FADE));
+        points.forEach((p, k) => {
+          const c = parts.trail[used++];
+          if (!c) return;
+          c.mesh.visible = true;
+          c.mesh.position.set(p.x - HALF, 0.09, p.y - HALF);
+          c.mesh.rotation.set(-Math.PI / 2, yaw, 0, 'YXZ');
+          const phase = (((seconds / 0.6 - k / points.length) % 1) + 1) % 1;
+          c.material.opacity = (0.45 + 0.55 * Math.max(0, 1 - phase * 2.2)) * fade;
+        });
       });
-      at.needsUpdate = true;
-      parts.lineGeometry.setDrawRange(0, lineCount * 2);
+      for (let k = used; k < parts.trail.length; k++) parts.trail[k]!.mesh.visible = false;
     },
   }), [parts]);
   return (
     <>
       {parts.fields.map((f, i) => <group key={i}>{f.map((c, k) => <primitive key={k} object={c.mesh} />)}</group>)}
+      <primitive object={parts.rims} />
       <primitive object={parts.rings} />
       {parts.targets.map((s, i) => <primitive key={i} object={s} />)}
-      <primitive object={parts.lines} />
+      {parts.trail.map((c, i) => <primitive key={`t${String(i)}`} object={c.mesh} />)}
     </>
   );
 }

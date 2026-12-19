@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { applyCommand, layoutOf, limitAt, settleDoc, starterBase, validateLayout, commandCenterLevel, spanOf, type BaseDoc, type PlacedItem } from '@astera/rules/base2d';
+import { V2_WALLS_ENABLED, applyCommand, layoutOf, limitAt, settleDoc, starterBase, validateLayout, commandCenterLevel, spanOf, type BaseDoc, type PlacedItem } from '@astera/rules/base2d';
 import { SHOP_TABS, shelfOf, fitsAt, freeSpot, clampOrigin, ghostItem, nextWallSpot, shopEntries } from '../src/v2base/shopModel.js';
 
 /**
@@ -88,7 +88,8 @@ describe('v2 shop', () => {
   });
 });
 
-describe('v2 wall chain (CoC)', () => {
+// Walls are hidden for the first release (owner 2026-12-17): the chain is kept, and tested again once they are back.
+describe.runIf(V2_WALLS_ENABLED)('v2 wall chain (CoC)', () => {
   /** Command Center 2 (walls open), rich, with walls placed at the given tiles. */
   function walled(tiles: readonly [number, number][]): BaseDoc {
     const d = base();

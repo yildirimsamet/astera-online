@@ -52,4 +52,35 @@ describe('BattleResult', () => {
     expect(screen.getByRole('listitem')).toHaveAccessibleName('Alaşım 520. Depo dolu, kaybolur');
     expect(screen.getByText('Filo 2 dk sonra üste')).toBeInTheDocument();
   });
+
+  /** Owner 2026-12-17: on a short screen the button went under the browser's bar; the same warning stood three times. */
+  it('keeps its button out of the part that scrolls, so it is always on screen', () => {
+    const { container } = render(<BattleResult tone="win" title="Zafer" stars={3} starsLabel="x" rows={rows} action={{ label: 'Üsse dön', onPress: () => undefined }} />);
+    const button = screen.getByRole('button', { name: 'Üsse dön' });
+    expect(container.querySelector('.gk-result__body')?.contains(button)).toBe(false);
+    expect(container.querySelector('.gk-result__foot')?.contains(button)).toBe(true);
+  });
+
+  it('says a warning several rows share once, naming the rows', () => {
+    const warn = 'Depo dolu, kaybolur';
+    render(<BattleResult tone="win" title="Zafer" stars={3} starsLabel="x" action={{ label: 'Üsse dön', onPress: () => undefined }} rows={[
+      { label: 'Alaşım', value: 9, format: String, warn }, { label: 'Kristal', value: 9, format: String, warn }, { label: 'Döteryum', value: 9, format: String },
+    ]} />);
+    expect(screen.getAllByText(`Alaşım, Kristal: ${warn}`)).toHaveLength(1);
+    expect(screen.getByLabelText(`Kristal 9. ${warn}`)).toBeTruthy();
+  });
+
+  it('opens a ship type\'s report from its card, and marks the one that did the most', () => {
+    const open = vi.fn();
+    render(<BattleResult tone="win" title="Zafer" stars={3} starsLabel="x" rows={[]} action={{ label: 'Üsse dön', onPress: () => undefined }}
+      ships={{ title: 'Filo', hint: 'Dokun: gemi raporu', list: [
+        { art: '/a.webp', label: 'Sürü: 18 gönderildi, 8 kayıp', used: 18, lost: 8, best: true, onOpen: open },
+        { art: '/b.webp', label: 'Kalkan: 2 gönderildi, 0 kayıp', used: 2, lost: 0 },
+      ] }} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Sürü: 18 gönderildi, 8 kayıp' }));
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: 'Sürü: 18 gönderildi, 8 kayıp' }).getAttribute('data-best')).toBe('true');
+    expect(screen.queryByRole('button', { name: 'Kalkan: 2 gönderildi, 0 kayıp' })).toBeNull();
+    expect(screen.getByText('Dokun: gemi raporu')).toBeTruthy();
+  });
 });

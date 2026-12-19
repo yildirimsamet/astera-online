@@ -217,7 +217,7 @@ export interface TeamTelemetry {
 }
 
 export interface FieldTelemetry {
-  phase: 'PREP' | 'FIELD' | 'ENTRY' | 'SIEGE' | 'DONE';
+  phase: 'PREP' | 'FIELD' | 'SIEGE' | 'DONE';
   seconds: number;
   fieldFinished: boolean;
   fieldWinner: 'ATTACK' | 'DEFENSE' | 'DRAW' | null;

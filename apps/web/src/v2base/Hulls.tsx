@@ -7,11 +7,12 @@ import { GRID, SHIP_TYPES, type ShipType } from '@astera/rules/base2d';
 import { configureOpaqueTransparentBody } from '../galaxy/model.js';
 import { spaceSkyCube } from '../galaxy/SpaceLighting.js';
 import { DROP_FROM, MOST, type FleetHandle } from './Fleet.js';
-import { bakeHull, hullMatrix, smoothNormals } from './hullModel.js';
+import { Banking, bakeHull, hullMatrix } from './hullModel.js';
+import { uploadFirst } from './instanceUpload.js';
 import { shipDress, type ShipDress } from './shipSkin.js';
 import { SHIP_H } from './siegeFx.js';
 import { OUTLINE_FRAGMENT, outlineVertex } from './outlineShader.js';
-import { HULL_METAL, MARK_SIZE, OUTLINE_PX, TEAM_MARK, bobOf, cloakMaterial, cloakTint, flashOf, hullTint, knockOf, markHeight, outlineOf, shipLook } from './shipLook.js';
+import { HULL_METAL, MARK_SIZE, OUTLINE_PX, TEAM_MARK, TEAM_SHAPE, bobOf, cloakMaterial, cloakTint, flashOf, hullDim, hullTint, knockOf, BATTLE_HULL, markHeight, outlineOf, shipLook } from './shipLook.js';
 import { meshopt } from './useKitMesh.js';
 
 /** A hull drawn too small to see (its slot kept, nothing shown). */
@@ -73,15 +74,19 @@ export const OUTLINE_VERTEX = outlineVertex(`${OUTLINE_BACK.toFixed(2)} * size`)
 /**
  * Each side's mark over its ships (owner 2026-12-08: "tepesine ufak, çok göze batmayan mavi / kırmızı"): a small
  * downward wedge, the same size on screen at every zoom, edged dark so it reads on any ground. Not on a ship in stealth.
+ * Theirs is a diamond of the same area (`TEAM_SHAPE`, savaş okunabilirliği R7), mine a dot: a side reads by shape too.
  */
 const MARK_VERTEX = /* glsl */`
   uniform vec2 uScreen;
   uniform float uTiles;
   uniform vec2 uPx;
+  attribute float aReach;
   varying vec2 vUv;
   varying vec3 vInk;
+  varying float vDiamond;
   void main() {
     vUv = position.xy * 2.0;
+    vDiamond = step(1.001, aReach);
     #ifdef USE_INSTANCING_COLOR
       vInk = instanceColor;
     #else
@@ -91,15 +96,16 @@ const MARK_VERTEX = /* glsl */`
     // As many tiles across as \`MARK_SIZE\` says, seen at this depth (device pixels a tile), kept between a dot's least and most.
     float perTile = projectionMatrix[1][1] * 0.5 * uScreen.y / clip.w;
     float px = clamp(uTiles * perTile, uPx.x, uPx.y);
-    clip.xy += position.xy * px * 2.0 / uScreen * clip.w;
+    clip.xy += position.xy * px * aReach * 2.0 / uScreen * clip.w;
     gl_Position = clip;
   }`;
 const MARK_FRAGMENT = /* glsl */`
   varying vec2 vUv;
   varying vec3 vInk;
-  // A solid dot in the side's colour with a thin dark ring, crisp at its edge (owner 2026-12-09: the example a dot).
+  varying float vDiamond;
+  // A solid dot (or diamond) in the side's colour with a thin dark ring, crisp at its edge (owner 2026-12-09: the example a dot).
   void main() {
-    float r = length(vUv);
+    float r = mix(length(vUv), abs(vUv.x) + abs(vUv.y), vDiamond);
     float edge = fwidth(r);
     float outer = 1.0 - smoothstep(1.0 - edge, 1.0, r);
     if (outer < 0.01) discard;
@@ -152,7 +158,10 @@ export function Hulls({ ref, lift = SHIP_H, scale = 1, largest = Infinity, neare
       vertexShader: MARK_VERTEX, fragmentShader: MARK_FRAGMENT, uniforms: { uScreen: { value: screen }, uTiles: { value: MARK_SIZE.tiles }, uPx: markPx },
       transparent: true, depthWrite: false, depthTest: false, toneMapped: false,
     });
-    const marks = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), markMaterial, MOST * SHIP_TYPES.length);
+    const markGeometry = new THREE.PlaneGeometry(1, 1);
+    const reach = new THREE.InstancedBufferAttribute(new Float32Array(MOST * SHIP_TYPES.length).fill(1), 1).setUsage(THREE.DynamicDrawUsage);
+    markGeometry.setAttribute('aReach', reach);
+    const marks = new THREE.InstancedMesh(markGeometry, markMaterial, MOST * SHIP_TYPES.length);
     marks.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     marks.setColorAt(0, new THREE.Color(TEAM_MARK.ATTACK));
     marks.count = 0;
@@ -173,7 +182,6 @@ export function Hulls({ ref, lift = SHIP_H, scale = 1, largest = Infinity, neare
       const gltf = gltfs[i];
       if (!gltf) return;
       const { geometry, material } = bakeHull(gltf.scene, asset.facing, asset.pose);
-      geometry.setAttribute('aSmooth', new THREE.BufferAttribute(smoothNormals(geometry), 3));
       const skin = material.clone();
       if (skin instanceof THREE.MeshStandardMaterial) {
         // Bare titanium (owner 2026-12-08): the hull's own paint, shiny metal catching the galaxy's sky, barely self-lit.
@@ -185,6 +193,13 @@ export function Hulls({ ref, lift = SHIP_H, scale = 1, largest = Infinity, neare
         skin.emissive = new THREE.Color().setScalar(HULL_METAL.selfLit);
       }
       configureOpaqueTransparentBody(skin);
+      // In battle the paint keeps `BATTLE_HULL.saturation` of its colour (R9): the effects own the strong colours.
+      if (flying && BATTLE_HULL.saturation < 1) {
+        skin.onBeforeCompile = (shader) => {
+          shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>',
+            `#include <map_fragment>\ndiffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722))), diffuseColor.rgb, ${BATTLE_HULL.saturation.toFixed(3)});`);
+        };
+      }
       if (nearer !== 0) {
         skin.onBeforeCompile = (shader) => {
           shader.uniforms.uNearer = { value: nearer };
@@ -207,7 +222,7 @@ export function Hulls({ ref, lift = SHIP_H, scale = 1, largest = Infinity, neare
       hulls.set(asset.model, { rim: make(rimMaterial, ORDER - 0.1), body: make(skin, ORDER), cloak: make(cloak, ORDER + 0.1) });
       owned.push(geometry, skin);
     });
-    return { root, hulls, owned, screen, px, markPx, marks, cloakTime };
+    return { root, hulls, owned, screen, px, markPx, marks, reach, cloakTime };
   }, [gltfs, gl, flying, nearer, looks]);
   useLayoutEffect(() => {
     built.screen.set(size.width * dpr, size.height * dpr);
@@ -215,10 +230,13 @@ export function Hulls({ ref, lift = SHIP_H, scale = 1, largest = Infinity, neare
     built.markPx.value.set(MARK_SIZE.min * dpr, MARK_SIZE.max * dpr);
   }, [built, size, dpr]);
   useLayoutEffect(() => () => { for (const o of built.owned) o.dispose(); }, [built]);
-  const state = useMemo(() => ({ matrix: new THREE.Matrix4(), mark: new THREE.Matrix4(), counts: new Map<string, number>(), health: new Map<number, number>(), hitAt: new Map<number, number>(), tone: { ATTACK: new THREE.Color(TEAM_MARK.ATTACK), DEFENSE: new THREE.Color(TEAM_MARK.DEFENSE) } }), []);
+  const banking = useMemo(() => new Banking(), []);
+  const state = useMemo(() => ({ last: Number.NaN, matrix: new THREE.Matrix4(), mark: new THREE.Matrix4(), counts: new Map<string, number>(), health: new Map<number, number>(), hitAt: new Map<number, number>(), tone: { ATTACK: new THREE.Color(TEAM_MARK.ATTACK), DEFENSE: new THREE.Color(TEAM_MARK.DEFENSE) } }), []);
 
   useImperativeHandle(ref, () => ({
     draw: (units, headings, seconds) => {
+      const dt = Number.isNaN(state.last) ? 0 : Math.max(0, Math.min(0.25, seconds - state.last));
+      state.last = seconds;
       built.cloakTime.value = seconds;
       state.counts.clear();
       let marked = 0;
@@ -231,6 +249,8 @@ export function Hulls({ ref, lift = SHIP_H, scale = 1, largest = Infinity, neare
         if (i >= MOST) continue;
         state.counts.set(model, i + 1);
         alive.add(u.idx);
+        // The lean follows where the ship is going, not a hull's own spin (the Vortex, the EMP), which would tilt it for good.
+        const lean = banking.lean(u.idx, headings.yaw(u.idx), dt);
         const yaw = headings.yaw(u.idx) + (u.spin ?? 0);
         const height = (u.h ?? lift + bobOf(u.idx, seconds) * scale) + (u.fall ?? 0) * DROP_FROM;
         const before = state.health.get(u.idx);
@@ -240,34 +260,38 @@ export function Hulls({ ref, lift = SHIP_H, scale = 1, largest = Infinity, neare
         const flash = flashOf(since);
         // The jolt runs across its nose: the hull's nose is -z turned by yaw about the up axis, so across is +x turned.
         const knock = knockOf(since) * scale;
-        hullMatrix(state.matrix, u.x - HALF + Math.cos(yaw) * knock, height, u.y - HALF - Math.sin(yaw) * knock, yaw, Math.min(shipLook(u.ship) * scale, largest), u.pitch ?? 0);
+        hullMatrix(state.matrix, u.x - HALF + Math.cos(yaw) * knock, height, u.y - HALF - Math.sin(yaw) * knock, yaw, Math.min(shipLook(u.ship) * scale, largest), u.pitch ?? 0, lean);
         // In stealth only the cloak's shimmering edges are drawn (shipLook `cloakMaterial`), with no border and no mark.
         hull.cloak.setMatrixAt(i, u.faded ? state.matrix : HIDDEN);
         hull.cloak.setColorAt(i, cloakTint(u.team));
         hull.body.setMatrixAt(i, u.faded ? HIDDEN : state.matrix);
         hull.rim.setMatrixAt(i, u.faded ? HIDDEN : state.matrix);
-        hull.body.setColorAt(i, hullTint(u.team, flash));
+        hull.body.setColorAt(i, hullTint(u.team, flash, hullDim(u.ship, flying)));
         hull.rim.setColorAt(i, outlineOf(u.ship));
         if (!u.faded && flying && marked < built.marks.instanceMatrix.count) {
           built.marks.setMatrixAt(marked, state.mark.makeTranslation(u.x - HALF, markHeight(height, u.ship), u.y - HALF));
           built.marks.setColorAt(marked, state.tone[u.team]);
+          built.reach.setX(marked, TEAM_SHAPE[u.team].reach);
           marked++;
         }
       }
       built.marks.count = marked;
-      built.marks.instanceMatrix.needsUpdate = true;
-      if (built.marks.instanceColor) built.marks.instanceColor.needsUpdate = true;
+      // Only the slots drawn this frame go to the GPU (optimisation 2026-12-18: all 420 of each went, ~1.7 MB a frame).
+      uploadFirst(built.reach, marked);
+      uploadFirst(built.marks.instanceMatrix, marked);
+      if (built.marks.instanceColor) uploadFirst(built.marks.instanceColor, marked);
+      banking.keep(alive);
       for (const idx of state.health.keys()) if (!alive.has(idx)) { state.health.delete(idx); state.hitAt.delete(idx); }
       for (const [model, hull] of built.hulls) {
         const n = state.counts.get(model) ?? 0;
         for (const mesh of [hull.body, hull.rim, hull.cloak]) {
           mesh.count = n;
           mesh.visible = n > 0;
-          mesh.instanceMatrix.needsUpdate = true;
-          if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+          uploadFirst(mesh.instanceMatrix, n);
+          if (mesh.instanceColor) uploadFirst(mesh.instanceColor, n);
         }
       }
     },
-  }), [built, state, lift, scale, largest, flying, looks]);
+  }), [built, banking, state, lift, scale, largest, flying, looks]);
   return <primitive object={built.root} />;
 }

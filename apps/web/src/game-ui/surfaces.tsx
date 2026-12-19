@@ -228,7 +228,7 @@ export function CoachMark({
  * its own row. It beats only for an enemy: a card that always moves is a card nobody reads.
  */
 export function ContextCard({
-  tone, glyph, eyebrow, title, timer, children, actions, tools, onDismiss, dismissLabel, onFold, foldLabel,
+  tone, glyph, eyebrow, title, timer, children, actions, tools, onDismiss, dismissLabel, onFold, foldLabel, inline = false,
 }: {
   tone: TimerTone;
   glyph: GlyphId;
@@ -247,9 +247,11 @@ export function ContextCard({
   /** Fold it to one line (a suggestion, at the size the player chose). */
   onFold?: () => void;
   foldLabel?: string;
+  /** Its one press beside the title, not on a row of its own: a short card for a call that waits (owner 2026-12-18). */
+  inline?: boolean;
 }) {
   return (
-    <section aria-label={eyebrow} data-tone={tone} className={`gk-ccard gk-cut gk-cut--${tone}`}>
+    <section aria-label={eyebrow} data-tone={tone} {...(inline ? { 'data-inline': '' } : {})} className={`gk-ccard gk-cut gk-cut--${tone}`}>
       <div className="gk-ccard__head">
         <Timer remaining={timer?.remaining ?? 0} total={timer?.total ?? 0} glyph={glyph} tone={tone} beat={tone === 'hostile'} />
         <span className="gk-ccard__heading">

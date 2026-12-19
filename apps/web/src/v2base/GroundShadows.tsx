@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { GRID, type ShipType } from '@astera/rules/base2d';
 import { SHADOW_DISC } from './rocketLook.js';
 import { groundShadow } from './shipLook.js';
+import { uploadFirst } from './instanceUpload.js';
 
 /**
  * THE SHADOWS UNDER SHIPS (owner 2026-12-06; the numbers are `groundShadow`). VFX brief:
@@ -57,8 +58,8 @@ export function GroundShadows({ ref }: { ref: Ref<ShadowHandle> }) {
         built.alpha.setX(i, it.alpha ?? shadow.alpha);
       }
       built.mesh.count = n;
-      built.mesh.instanceMatrix.needsUpdate = true;
-      built.alpha.needsUpdate = true;
+      uploadFirst(built.mesh.instanceMatrix, n);
+      uploadFirst(built.alpha, n);
     },
   }), [built]);
   return <primitive object={built.mesh} />;

@@ -17768,6 +17768,9 @@ html[data-hud-stage="2"] [data-dock] {
   text-overflow: clip;
   line-height: 1.38;
 }
+/* A call that waits (owner 2026-12-18): its press beside the title, two rows in all. */
+.gk-ccard[data-inline] { grid-template-areas: "head head head" ". title actions" ". body body"; }
+.gk-ccard[data-inline] .gk-ccard__title { align-self: center; }
 .gk-ccard .gk-btn--sm { min-height: 31px; padding-inline: var(--gk-s2); font-size: var(--gk-t-small); }
 .gk-ccard .gk-btn--sm .gk-glyph { width: 14px; height: 14px; }
 .gk-crow { padding: 3px 0; }
@@ -17788,9 +17791,8 @@ html[data-hud-stage="2"] [data-dock] {
   border: 2px solid var(--gk-self);
   border-radius: 50%;
   box-shadow: 0 0 14px color-mix(in srgb, var(--gk-self) 60%, transparent), inset 0 0 10px color-mix(in srgb, var(--gk-self) 40%, transparent);
-  animation: gk-beacon-ring 1.2s var(--gk-ease) 2 both;
+  animation: gk-beacon-ring 1.2s var(--gk-ease) 1 both;
 }
-.gk-beacon__ring--late { animation-delay: 0.35s; }
 @keyframes gk-beacon-ring {
   0% { transform: scale(0.25); opacity: 0; }
   25% { opacity: 1; }
@@ -18678,17 +18680,20 @@ html[data-hud-stage="2"] [data-dock] {
   background: var(--gk-scrim);
   animation: gk-result-fade 220ms ease-out both;
 }
-.gk-result__stage { display: grid; justify-items: center; width: min(100%, 320px); animation: gk-result-rise 320ms var(--gk-pop) both; }
+/* The stage never outgrows the screen: the plate's body scrolls, its button stays (owner 2026-12-17). */
+.gk-result__stage { display: grid; grid-template-rows: auto minmax(0, 1fr); justify-items: center; width: min(100%, 320px); max-height: 100%; min-height: 0; animation: gk-result-rise 320ms var(--gk-pop) both; }
 .gk-result__panel {
   --cut: 14px;
   width: 100%;
+  min-height: 0;
   display: grid;
-  justify-items: center;
-  gap: 8px;
-  padding: 44px 12px 12px;
+  grid-template-rows: minmax(0, 1fr) auto;
+  padding: 44px 0 0;
   background: linear-gradient(180deg, var(--gk-glass), var(--gk-glass-2));
   border: 1px solid var(--gk-glass-edge);
 }
+.gk-result__body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: grid; justify-items: center; align-content: start; gap: 8px; padding: 0 12px 10px; }
+.gk-result__foot { padding: 10px 12px 12px; border-top: 1px solid var(--gk-glass-edge); background: var(--gk-glass-2); }
 .gk-result__title {
   margin: 0;
   font-size: var(--gk-t-hero);
@@ -18706,23 +18711,25 @@ html[data-hud-stage="2"] [data-dock] {
 .gk-result__won { transform: scale(0); animation: gk-result-star 360ms var(--gk-pop) both; }
 /* A star cut from metal: ten flat facets, light and dark by turns, on a dark edge. */
 .gk-result__detail { margin: 0; font-size: var(--gk-t-lead); color: var(--gk-ink); }
-.gk-result__rows { list-style: none; margin: 2px 0 4px; padding: 0; width: 100%; display: grid; gap: 4px; }
+/* What was won: one row of chips, each a resource's picture and its figure. */
+.gk-result__rows { list-style: none; margin: 2px 0 0; padding: 0; width: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 4px; }
 .gk-result__row {
+  position: relative;
   display: grid;
-  grid-template-columns: 22px 1fr auto;
-  align-items: center;
-  gap: 8px;
-  padding: 5px 8px;
+  justify-items: center;
+  align-content: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 6px 4px 5px;
   background: var(--gk-glass-2);
   border: 1px solid var(--gk-glass-edge);
 }
 .gk-result__row img, .gk-result__row .gk-glyph { width: 22px; height: 22px; object-fit: contain; }
-.gk-result__warn { grid-column: 2 / -1; display: flex; align-items: center; gap: 4px; justify-content: flex-end; margin-top: -6px; font-size: var(--gk-t-small); color: var(--gk-warn); }
-.gk-result__row .gk-result__warn .gk-glyph, .gk-result__note .gk-glyph { width: 13px; height: 13px; }
-.gk-result__note { display: flex; align-items: center; gap: 5px; margin: 0; font-size: var(--gk-t-small); color: var(--gk-ink-2); }
+.gk-result__flag { position: absolute; top: 2px; right: 3px; display: grid; color: var(--gk-warn); }
+.gk-result__flag .gk-glyph, .gk-result__note .gk-glyph { width: 13px; height: 13px; flex: none; }
+.gk-result__note { display: flex; align-items: center; gap: 5px; margin: 0; font-size: var(--gk-t-small); line-height: 1.3; color: var(--gk-ink-2); text-align: start; }
 .gk-result__note[data-warn] { color: var(--gk-warn); }
-.gk-result__label { font-size: var(--gk-t-body); color: var(--gk-ink); }
-.gk-result__value { font-size: var(--gk-t-number); color: var(--gk-ink); }
+.gk-result__value { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--gk-t-lead); line-height: 1.1; color: var(--gk-ink); }
 .gk-result__row[data-tone='good'] .gk-result__value { color: var(--gk-good); }
 .gk-result__row[data-tone='bad'] .gk-result__value { color: var(--gk-hostile); }
 @keyframes gk-result-fade { from { opacity: 0; } }
@@ -18754,6 +18761,20 @@ html[data-hud-stage="2"] [data-dock] {
 }
 .gk-curtain[data-open='true'] .gk-curtain__puff { animation: gk-curtain-puff 900ms cubic-bezier(0.5, 0, 0.75, 0) both; }
 @keyframes gk-curtain-churn { to { rotate: calc(var(--turn) / 10); scale: 1.06; } }
+/* The wait at its foot: 15 frames of a hex being traced, quiet over the dust (owner 2026-12-18: göze batmayan). */
+.gk-curtain__wait {
+  position: absolute;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 34px);
+  width: 26px;
+  height: 26px;
+  translate: -50% 0;
+  background: url('/assets/ui/wait-hex.webp') 0 0 / auto 100% no-repeat;
+  filter: sepia(0.4) brightness(0.95);
+  opacity: 0.55;
+  animation: gk-curtain-wait 900ms steps(15) infinite;
+}
+@keyframes gk-curtain-wait { to { background-position-x: -390px; } }
 @keyframes gk-curtain-clear { 0%, 25% { background-color: var(--gk-dust-deep); } 70%, 100% { background-color: transparent; } }
 @keyframes gk-curtain-puff {
   0% { transform: translate(0, 0) rotate(0) scale(1.05); opacity: 1; }
@@ -18964,6 +18985,97 @@ html[data-hud-stage="2"] [data-dock] {
   paint-order: stroke fill;
 }
 
+/*
+ * A CAPSULE IS A POWER (owner 2026-12-18). Round, unlike the square ship cards: a machined gunmetal bezel (a conic sheen,
+ * hard edges) round a socket filled in the capsule's own colour, darkening downward. Chosen it rises and a 2 px ring in its
+ * colour stands off the bezel; spent it goes grey. Nothing glows past the bezel.
+ */
+/* As wide as its powers (the ground beside it stays tappable); more than fit scroll sideways. */
+.gk-skillbar {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  justify-self: start;
+  min-width: 0;
+  max-width: 100%;
+  padding: 10px var(--gk-gutter) 2px;
+  pointer-events: auto;
+  overflow: auto hidden;
+  scrollbar-width: none;
+  touch-action: pan-x;
+}
+.gk-skillbar::-webkit-scrollbar { display: none; }
+.gk-skillbar > * { flex: none; }
+.gk-skill__orb {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--gk-skill);
+  height: var(--gk-skill);
+  padding: 3px;
+  border-radius: 50%;
+  background: conic-gradient(from 200deg, var(--gk-metal-edge), var(--gk-deck-card-top) 22%, var(--gk-plate-edge) 40%, var(--gk-deck-card-foot) 62%, var(--gk-metal-edge) 82%);
+  box-shadow: 0 0 0 1px var(--gk-deck-ink), 0 3px 3px var(--gk-deck-ink);
+}
+.gk-skill__orb::before {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--skill) 55%, var(--gk-deck-card-top)), color-mix(in srgb, var(--skill) 18%, var(--gk-deck-card-foot)) 70%);
+  box-shadow: inset 0 0 0 1px var(--gk-deck-ink), inset 0 2px 0 color-mix(in srgb, var(--skill) 60%, white 20%);
+}
+.gk-skill__orb--lg { width: var(--gk-skill-lg); height: var(--gk-skill-lg); }
+.gk-skill__art { position: relative; width: 74%; height: 74%; object-fit: contain; filter: drop-shadow(0 1px 1px var(--gk-deck-ink)); }
+.gk-skill {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: calc(var(--gk-skill) + 6px);
+  height: calc(var(--gk-skill) + 6px);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: var(--gk-ink);
+  background: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 120ms ease-out;
+}
+.gk-skill:active .gk-skill__orb { transform: scale(0.92); }
+.gk-skill__count {
+  position: absolute;
+  right: -2px;
+  bottom: -1px;
+  min-width: 20px;
+  padding: 1px 4px;
+  font-size: var(--gk-t-small);
+  line-height: 1.1;
+  text-align: center;
+  background: var(--gk-deck-chip);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--skill) 70%, transparent);
+  clip-path: polygon(4px 0, 100% 0, 100% calc(100% - 4px), calc(100% - 4px) 100%, 0 100%, 0 4px);
+}
+.gk-skill[aria-pressed='true'] { transform: translateY(-5px); }
+.gk-skill[aria-pressed='true'] .gk-skill__orb { outline: 2px solid var(--skill); outline-offset: 2px; }
+.gk-skill:focus-visible { outline: 2px solid var(--gk-self); outline-offset: 3px; }
+.gk-skill[data-spent='true'] .gk-skill__orb { filter: grayscale(1) brightness(0.55); }
+.gk-skill[data-spent='true'] .gk-skill__count { color: var(--gk-deck-spent); }
+
+/* The power taken along, in the attack sheet: orb, name over what it does, and the count. */
+.gk-skillpick { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 9px; padding: 6px 6px 6px 7px; }
+.gk-skillpick[data-chosen] { box-shadow: inset 2px 0 0 var(--gk-self); }
+.gk-skillpick__words { display: grid; gap: 1px; min-width: 0; }
+.gk-skillpick__name { font-size: var(--gk-t-body); line-height: 1.1; }
+.gk-skillpick__effect { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: var(--gk-t-small); line-height: 1.25; color: var(--gk-ink-2); }
+.gk-skillpick__count { display: flex; align-items: center; gap: 3px; }
+.gk-skillpick__field { width: 26px; padding: 0; border: 0; text-align: center; font: inherit; font-family: var(--gk-font-display); font-weight: var(--gk-display-weight); font-size: var(--gk-t-lead); color: var(--gk-ink); background: none; appearance: none; outline: none; }
+.gk-skillpick__field:focus-visible { box-shadow: 0 0 0 2px var(--gk-self-hi); }
+.gk-skillpick:not([data-chosen]) .gk-skillpick__field { color: var(--gk-ink-3); }
+.gk-skillpick__have { margin-right: 2px; font-size: var(--gk-t-small); color: var(--gk-ink-3); }
+.gk-skillpick:not([data-chosen]) .gk-skillpick__less, .gk-skillpick[data-full] .gk-skillpick__more { opacity: 0.35; pointer-events: none; }
+
 .gk-score { display: grid; justify-items: center; min-width: 92px; padding: 3px 9px 6px; border: 1px solid var(--gk-metal-edge); border-radius: var(--gk-r-lg); color: var(--gk-ink); background: var(--gk-scrim); }
 .gk-score__caption { font-size: var(--gk-t-floor); color: var(--gk-ink-2); }
 .gk-score__percent { font-size: var(--gk-t-head); line-height: 1; }
@@ -18982,13 +19094,41 @@ html[data-hud-stage="2"] [data-dock] {
 .gk-haul img[data-grew] { animation: gk-haul-punch 250ms ease-out; }
 @keyframes gk-haul-punch { 0%, 100% { transform: scale(1); } 40% { transform: scale(1.22); } }
 
+/*
+ * THE CARGO ROCKET beside the haul (owner 2026-12-17): the raid's own rocket, dark while empty. What was taken fills it
+ * from the engines up: below --fill the hull is lit and a gold load tints it through its own shape (the rocket is the
+ * mask), so the plating still shows. Full, the rocket wears a gold edge.
+ */
+.gk-haul[data-cargo] { grid-template-columns: auto auto; column-gap: 7px; align-items: center; }
+.gk-haul[data-cargo] > .gk-cargo { grid-row: 1 / span 2; }
+.gk-cargo { position: relative; display: block; width: 26px; height: 74px; }
+.gk-cargo > * { position: absolute; inset: 0; width: 100%; height: 100%; }
+.gk-haul .gk-cargo img { width: 100%; height: 100%; object-fit: contain; }
+.gk-cargo__hull { filter: brightness(0.42) saturate(0.3) drop-shadow(0 0 1px var(--gk-outline)) drop-shadow(0 1px 0 var(--gk-outline)); }
+.gk-cargo__lit { clip-path: inset(calc(100% - var(--fill)) 0 0 0); filter: brightness(1.15); transition: clip-path 300ms var(--gk-ease); }
+.gk-cargo__load {
+  background: linear-gradient(to top, var(--gk-gold-lo), var(--gk-gold));
+  clip-path: inset(calc(100% - var(--fill)) 0 0 0);
+  mask: url('/assets/v2base/ui/cargo-rocket.webp') center / contain no-repeat;
+  mix-blend-mode: multiply;
+  transition: clip-path 300ms var(--gk-ease);
+}
+.gk-cargo[data-full] .gk-cargo__hull { filter: brightness(0.42) saturate(0.3) drop-shadow(0 0 1px var(--gk-gold)) drop-shadow(0 0 1px var(--gk-gold)); }
+
 .gk-floatword { display: grid; justify-items: center; min-height: 24px; pointer-events: none; }
 .gk-floatword > span { padding: 0 8px; font-size: var(--gk-t-title); line-height: 1.15; text-align: center; color: var(--gk-hostile-hi); -webkit-text-stroke: 4px var(--gk-outline); paint-order: stroke fill; animation: gk-floatword 1800ms var(--gk-ease) both; }
 @keyframes gk-floatword { 0% { transform: scale(0.7); opacity: 0; } 8% { transform: scale(1.06); opacity: 1; } 14% { transform: none; } 78% { transform: translateY(-4px); opacity: 1; } 100% { transform: translateY(-16px); opacity: 0; } }
 
-.gk-result__fleet { display: grid; gap: 4px; justify-items: center; }
+.gk-result__fleet { display: grid; gap: 9px; justify-items: center; }
 .gk-result__fleet ul { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; margin: 0; padding: 0; list-style: none; }
 .gk-result__fleet li { position: relative; display: grid; place-items: center; width: 50px; height: 50px; border: 1px solid var(--gk-metal-edge); border-radius: var(--gk-r-lg); background: linear-gradient(180deg, var(--gk-steel), var(--gk-steel-lo)); }
+.gk-result__fleet li[data-best] { border-color: var(--gk-self); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gk-self) 45%, transparent); }
+.gk-result__ship { position: absolute; inset: -1px; display: grid; place-items: center; padding: 0; border: 0; border-radius: inherit; background: none; color: inherit; cursor: pointer; transition: transform var(--gk-press) var(--gk-ease); }
+.gk-result__ship:active { transform: scale(0.94); }
+.gk-result__ship:focus-visible { outline: 2px solid var(--gk-self); outline-offset: 2px; }
+.gk-result__best { position: absolute; top: -6px; right: -6px; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--gk-self); color: var(--gk-outline); box-shadow: 0 0 0 2px var(--gk-outline); }
+.gk-result__best .gk-glyph { width: 12px; height: 12px; }
+.gk-result__hint { font-size: var(--gk-t-floor); color: var(--gk-ink-2); }
 .gk-result__fleet img { width: 42px; height: 36px; object-fit: contain; }
 .gk-result__story { display: grid; gap: 3px; width: 100%; }
 .gk-result__story ul { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
@@ -19337,7 +19477,7 @@ html[data-hud-stage="2"] [data-dock] {
 }
 .gk-sheet.gk-skin::before, .gk-skin .gk-sheet::before, .gk-skin .gk-dialog::before { top: -12px; background-image: url('/assets/v2base/kit/crest-top.webp'); }
 /* a dialog's top carries its ribbon title, so its crest sits on the bottom edge (owner 2026-12-07: it covered the ribbon) */
-.gk-skin .gk-dialog::before { top: auto; bottom: -11px; background-image: url('/assets/v2base/kit/crest-bottom.webp'); scale: 1 -1; } /* hangs from the edge, wide side up (owner 2026-12-15: it stood upside down) */
+.gk-skin .gk-dialog::before { top: auto; bottom: -11px; background-image: url('/assets/v2base/kit/crest-bottom.webp'); } /* stands up from the edge like a sheet's bottom crest (owner 2026-12-18: the 12-15 flip hung it upside down) */
 .gk-sheet.gk-skin::after, .gk-skin .gk-sheet::after { bottom: -12px; background-image: url('/assets/v2base/kit/crest-bottom.webp'); }
 .gk-skin .gk-sheet__grab { display: none; }
 .gk-skin .gk-sheet__title { font-size: var(--gk-t-head); line-height: 26px; }
@@ -20247,3 +20387,12 @@ html[data-hud-stage="2"] [data-dock] {
 .gk-troop-slot { display: flex; flex: 0 0 auto; flex-direction: column; align-items: center; scroll-snap-align: start; }
 /* with parts under some cards, every card stands on one top line and the sockets hang under theirs */
 .gk-deckband:has(.gk-parts) { align-items: flex-start; }
+
+/* A ship type's battle report (owner 2026-12-17): who, how many went and fell, then each figure as a bar. */
+.gk-shipreport { display: grid; gap: 6px; width: min(100%, 300px); }
+.gk-shipreport__head { display: grid; grid-template-columns: auto 56px minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+.gk-shipreport__art { width: 56px; height: 48px; object-fit: contain; filter: drop-shadow(0 2px 0 var(--gk-outline)); }
+.gk-shipreport__who { display: grid; gap: 2px; font-size: var(--gk-t-body); color: var(--gk-ink); text-align: start; }
+.gk-shipreport__best { font-size: var(--gk-t-small); color: var(--gk-self); }
+.gk-shipreport__kills { margin: 0; font-size: var(--gk-t-body); color: var(--gk-ink); text-align: start; }
+.gk-shipreport__note { margin: 0; font-size: var(--gk-t-floor); line-height: 1.3; color: var(--gk-ink-2); text-align: start; }

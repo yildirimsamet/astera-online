@@ -37,6 +37,13 @@ describe('v2 army sheet', () => {
     expect(tile.textContent).not.toContain('too low');
   });
 
+  it('a crystal research shows its deuterium beside the crystal, a hundredth of it (owner 2026-12-18)', () => {
+    expect(armyView(base(), T0).lab.rows.find((r) => r.ship === 'SWARM')?.next).toMatchObject({ cost: 10_000, resource: 'CRYSTAL', deuterium: 100 });
+    open('LAB');
+    const tile = screen.getByRole('button', { name: /^Swarm/ });
+    expect([...tile.querySelectorAll('[data-price]')].map((e) => e.textContent)).toEqual(['10K', '100']);
+  });
+
   /**
    * Owner 2026-12-09 S2: "Gemi üretince layout shift oluyor. Buraya kuyruğun geldiği alana dashed borderlı bir kuyruk
    * alanı ekleyelim. Gemi yokken de boş olarak kalmaya devam etsin." The queue row stands there empty too, so the first

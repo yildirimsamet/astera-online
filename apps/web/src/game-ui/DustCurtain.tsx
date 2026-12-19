@@ -10,7 +10,8 @@ const PUFFS: readonly (readonly [number, number])[] = [
  * ARRIVING OVER A TARGET. VFX brief: the fleet comes down on the base; the dust its approach raised
  * covers the screen and parts from the middle to the edges, uncovering the field. Library: Synty fog
  * cloud (`synty-fog-cloud.webp`), tinted to the moon's dust. Says: you are there now. It holds closed
- * until the field is `ready` (drawn), so it never parts over an empty field; once open it is gone.
+ * until the field is `ready` (drawn), so it never parts over an empty field; once open it is gone. While it holds, a
+ * small hex is traced round at its foot (GUI Pro Survival Clean loader, `assets/ui/wait-hex.webp`).
  */
 export function DustCurtain({ ready }: { ready: boolean }) {
   const [open, setOpen] = useState(false);
@@ -23,6 +24,8 @@ export function DustCurtain({ ready }: { ready: boolean }) {
         const style = { left: `${String(x)}%`, top: `${String(y)}%`, '--dx': `${String(dx)}vw`, '--dy': `${String(dy)}vh`, '--turn': `${String((i % 2 ? 1 : -1) * (12 + i * 3))}deg` } as CSSProperties;
         return <img key={`${String(x)}:${String(y)}`} className="gk-curtain__puff" src={PUFF} alt="" draggable={false} style={style} />;
       })}
+      {/* Still settling (owner 2026-12-18): a small hex traced round at its foot, quiet, so the wait reads as work. */}
+      {!ready && <span className="gk-curtain__wait" />}
     </div>
   );
 }

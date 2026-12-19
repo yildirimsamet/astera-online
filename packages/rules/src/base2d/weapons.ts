@@ -1,6 +1,7 @@
 import type { RadiationBombLevel, RadiationBombType } from '../radiationBomb.js';
 import { shipMaxHp } from './army.js';
 import type { ArmyShip, BaseDoc } from './doc.js';
+import { V2_WALLS_ENABLED } from './flags.js';
 
 /**
  * Strategic weapons in v2 (Radiation Bomb, Death Star, Weapons Workshop, Interception Ramp) are
@@ -9,10 +10,11 @@ import type { ArmyShip, BaseDoc } from './doc.js';
 const V2_WEAPONS_FLAGS: Readonly<{ enabled: boolean }> = { enabled: false };
 export const V2_STRATEGIC_WEAPONS_ENABLED = V2_WEAPONS_FLAGS.enabled;
 
-/** Base buildings hidden from v2 shop, placement, CC unlock previews, and templates while strategic weapons are off. */
-export const V2_HIDDEN_BUILDINGS: ReadonlySet<string> = V2_STRATEGIC_WEAPONS_ENABLED
-  ? new Set()
-  : new Set(['WEAPONS_WORKSHOP', 'INTERCEPT_RAMP']);
+/** Base buildings hidden from v2 shop, placement, CC unlock previews, and templates: strategic weapons and walls while off. */
+export const V2_HIDDEN_BUILDINGS: ReadonlySet<string> = new Set([
+  ...(V2_STRATEGIC_WEAPONS_ENABLED ? [] : ['WEAPONS_WORKSHOP', 'INTERCEPT_RAMP']),
+  ...(V2_WALLS_ENABLED ? [] : ['ENERGY_WALL']),
+]);
 
 /**
  * THE WEAPONS WORKSHOP'S WEAPONS (owner 2026-12-03, G7b). The old game's two strategic weapons, made on the base and

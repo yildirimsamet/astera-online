@@ -7,11 +7,17 @@ import type { SiegeTeam } from './types.js';
 import { bodiesOf } from './units.js';
 import { DEATH_BLAST, deathBlastOf, moduleEffects, withPart } from './modifiers.js';
 import { chance } from './ways.js';
-import { ARMOR_FLOOR, BARRIER, BARRIER_REACH, CHARGE_SECONDS, FIELD_ROLE, FIRST_STRIKE, armourDealt, attackTicksOf, facesFrom, mendFatigue, MEND_SPLASH, PULSE, SHELL_RADIUS, STEALTH_SECONDS, WELL, levelMult, smokeParts, type Move, type Pick } from './roles.js';
+import { ARMOR_FLOOR, DOME, KITE_WALL, MEYDAN, barrierClock, FIELD_ROLE, FIRST_STRIKE, LANCE, armourDealt, attackTicksOf, mendFatigue, MEND_SPLASH, PULSE, SHELL_MIN_FLIGHT, SHELL_RADIUS, SHRED_RADIUS, STEALTH_SECONDS, WELL, levelMult, smokeParts, type Move, type Pick } from './roles.js';
 import { detAtan2, detCos, detSin } from '../combat2d/detMath.js';
+import {
+  EPS_TIE, STRIKE_SLACK, barrierUp, blowOn, domeInWay, rawBlow, farStoppable, finished, gapOf, hasFront, isBack, lanceStop, lanceThrough, marching, note, span, strikersOf, threatSide,
+  tollOf, wallFor,
+  wrapAngle,
+} from './mind/board.js';
+import { bestFor, burstAt, drawnTo, meantBy, soon, weighs, worthOf, type Sight } from './mind/utility.js';
+import { COMMAND_TICKS, command } from './mind/commander.js';
 
 /** A distance with plain arithmetic: `Math.hypot` is not the same to the last bit in every JS engine (R2 D1). */
-const span = (dx: number, dy: number): number => Math.sqrt(dx * dx + dy * dy);
 
 /**
  * THE FIELD (meydan v4.0; docs/filo-savas-tasarim-ve-yol-haritasi-2026-12-14.md).
@@ -22,7 +28,6 @@ const span = (dx: number, dy: number): number => Math.sqrt(dx * dx + dy * dy);
  * healing fatigue after `chargeSeconds` (`SB-03`), and exact mirror symmetry via internal centered `sy ∈ [-32, +32]`
  * while external coordinates stay `y ∈ [0, 64]`.
  */
-export const MEYDAN = { width: 48, depth: 64, deploy: 27, neutral: 10, setback: 6, maxSeconds: 180, chargeSeconds: CHARGE_SECONDS, tickRate: 30 } as const;
 const MID_Y = MEYDAN.depth / 2;
 /** The scout before a battle, in seconds: to choose the field, then to line the fleet up by hand (owner 2026-12-09: 1:30). */
 export const SCOUT_STEP_S = { SIDE: 60, FORM: 90 } as const;
@@ -39,10 +44,6 @@ export const SWARM_LOCK_CAP = 5;
 /** The least reach any ship has, hull to hull (owner 2026-12-07: "en yakın menzilde bile dip dibe girmesin"). */
 export const MIN_REACH = 2;
 const STANDOFF = MIN_REACH * 0.5;
-/** A Guardian covers the ships of its side this close to it, hull to hull. */
-export const COVER_GAP = 2.6;
-/** A taunting tank draws fire aimed at an ally within this radius (centre to centre). */
-export const TAUNT_RADIUS = 4.4;
 /** An Assassin stays unseen until it aims or STEALTH_SECONDS; its first blow lands 1.75 times. */
 const STEALTH_TICKS = STEALTH_SECONDS * 30;
 /** How far a ship reaches round, in tiles: its hull's half width. */
@@ -63,6 +64,13 @@ export interface FieldShip {
   vx: number; vy: number;
   /** Where its nose points, radians (0 = +x): along its flight, or at its target while it holds. */
   face: number;
+  /** How fast the nose is turning, a share of `turnRate` (signed): the nose has weight, so it speeds up and settles. */
+  spin: number;
+  /**
+   * On a way of its own (`steer`): not while it holds or keeps station on another ship — drift, pushes and the way of
+   * what it keeps station on are not a way of its own.
+   */
+  onWay: boolean;
   hp: number; maxHp: number; alive: boolean;
   /** Flat armor & active armor shred debuff. */
   armor: number; shredded: number; shredTicks: number;
@@ -71,8 +79,12 @@ export interface FieldShip {
   /** Optional close-range cleave & armor shred on hit. */
   cleaveTargets: number; cleaveRadius: number;
   shredAmount: number; shredTicksApply: number;
-  /** Pending projectile damage already flying toward this ship (overkill prevention). */
+  /**
+   * The ledger (Zero-K's overkill prevention): what the blows on their way to this ship will take off it, after armour
+   * (`tollOf`) — shots in flight (`incomingDmg`) and shots being aimed at it (`aimedDmg`).
+   */
   incomingDmg: number;
+  aimedDmg: number;
   radius: number; range: number; near: number; speed: number; move: Move; pick: Pick;
   attackTicks: number; hitDamage: number; heal: number;
   cooldown: number; target: number;
@@ -81,12 +93,32 @@ export interface FieldShip {
   group: number;
   leg: number;
   jammed: number;
+  /** Ticks on end its way to its mark has been barred by a foe's hull (`barrer`); 0: it is getting on. */
+  barred: number;
+  /** The foe whose hull bars its way while `barred` (-1: none). */
+  bar: number;
   aiming: number; aimAt: number; aimTicks: number; fly: number;
+  /** What its aim, while it lasts, holds in its mark's ledger (`aimedDmg`). */
+  aimToll: number;
   barrier: number; barrierMax: number; down: number; calm: number;
+  /** A team dome's radius round it (the Guardian's, `DOME`); 0: its barrier, if any, is a Shield's front round the nose. */
+  dome: number;
   /** Parts (Faz 3, modifiers.ts): extra % on a broken target; the Death Shrapnel blast still to go off (0 = none or spent). */
   vsBrokenPct: number; deathBlast: number;
   /** The foe group it was told to strike (their fleet places, `focusField`); empty: its own mind picks. */
   focus: number[];
+  /** The ally it looks after (a Guardian's ward, or the ship a Shield screens, handed out by its side's commander); -1: none. */
+  ward: number;
+  /** A Guardian's post, from its ward (`commander.ts` `guard`): where its dome takes the most under it. */
+  postX: number; postSy: number;
+  /** What the fire on it takes a second, after armour; fades slowly once the fire stops (`mind/board.ts` `sense`). */
+  threat: number;
+  /** Of `threat`, what comes from far guns whose shots a barrier stops (what a Shield can screen); fades alike. */
+  farThreat: number;
+  /** The ship its fire was meant for when a taunt drew it off (-1: its fire goes where it chose). */
+  drawnOff: number;
+  /** The foe its side's commander sent it at (a diver on the back line, or whoever strikes its ward); -1: none. */
+  peel: number;
 }
 /**
  * A group (docs/filo-zekasi-plani-2026-12-14.md §5): the ships that started within reach of each other. Until it meets
@@ -100,10 +132,15 @@ export interface FieldGroup {
   /** Its advance this tick: speed (tiles/s, Infinity = each its own) and unit heading (x, sy). */
   speed: number; dx: number; dy: number;
 }
-export interface FieldShell { x: number; y: number; sy: number; fromX: number; fromY: number; land: number; damage: number; team: SiegeTeam; by: number }
+/** A Bomber's shell: it bursts where it falls, or on the edge of the dome it met on its way (`dome`, that dome's ship; -1 none). */
+export interface FieldShell { x: number; y: number; sy: number; fromX: number; fromY: number; land: number; damage: number; team: SiegeTeam; by: number; dome: number }
 export interface FieldBolt {
   by: number; to: number; land: number; blow: number; blocked: boolean;
+  /** What it holds in its mark's ledger (`incomingDmg`) until it lands. */
+  toll: number;
   cleaveTargets: number; cleaveRadius: number; shred: number; shredTicks: number;
+  /** Stopped on a dome: where on its edge, from the dome's ship (it moves with it); a pulse or a well comes about there. */
+  edge?: { dx: number; dsy: number };
 }
 export interface FieldWell { x: number; y: number; sy: number; until: number; team: SiegeTeam }
 export interface FieldZone { capsule: CapsuleType; x: number; y: number; radius: number; from: number; until: number; nextBolt: number; boltsLeft: number }
@@ -116,7 +153,7 @@ export type FieldEvent =
   | { kind: 'AIM'; by: number; to: number; ticks: number }
   | { kind: 'SHOT'; by: number; to: number; flight: number }
   | { kind: 'LANCE'; by: number; to: number; x: number; y: number; flight: number; through: readonly number[] }
-  | { kind: 'BLOCK'; by: number; to: number; meant: number; flight: number }
+  | { kind: 'BLOCK'; by: number; to: number; meant: number; flight: number; x: number; y: number }
   | { kind: 'OVERLOAD'; to: number }
   | { kind: 'RAISE'; to: number }
   | { kind: 'SHELL'; by: number; x: number; y: number; flight: number }
@@ -125,7 +162,15 @@ export type FieldEvent =
   | { kind: 'PULSE'; by: number; x: number; y: number }
   | { kind: 'DOWN'; to: number };
 
+/**
+ * Why a ship chose what it chose (the AI lab, docs/savas-zekasi-plani-2026-12-16.md F0b). Kept only when the field
+ * is made with `trace: true`, and only when a choice changes; it never feeds back into the battle.
+ */
+export interface FieldNote { tick: number; ship: number; kind: 'TARGET' | 'MEND' | 'GUARD'; to: number; why: string }
+
 export interface FieldState {
+  /** Choices and their reasons (AI lab only; absent in real battles). */
+  trace?: FieldNote[];
   seed: number; tick: number; ships: FieldShip[]; shells: FieldShell[]; bolts: FieldBolt[]; wells: FieldWell[];
   /** Each side's groups: ships that stood together at the start advance together until they meet the foe (§ Movement). */
   groups: FieldGroup[];
@@ -300,7 +345,7 @@ function lineUp(state: FieldState, team: SiegeTeam, fleet: readonly FleetShip[],
     const maxHp = raisedHp(role.hp * mult, withPart(boosts.shipHp, fx.hpPct));
     const bodies = bodiesOf(f.ship);
     const toward = team === 'ATTACK' ? -1 : 1;
-    const baseBarrier = role.barrier !== undefined ? role.barrier * mult : 0;
+    const baseBarrier = (role.barrier ?? role.dome ?? 0) * mult;
     for (let b = 0; b < bodies; b++) {
       const [ox, oy] = bodies > 1 ? RING[b]! : [0, 0];
       const idx = state.ships.length;
@@ -313,19 +358,19 @@ function lineUp(state: FieldState, team: SiegeTeam, fleet: readonly FleetShip[],
         : -snapBin(((MEYDAN.depth - p.y) - MID_Y) + oy);
       state.ships.push({
         idx, localId: lid, team, ship: f.ship, level: f.level, fleetIdx,
-        x, y: MID_Y + sy, sy, vx: 0, vy: 0, face: toward > 0 ? Math.PI / 2 : -Math.PI / 2,
+        x, y: MID_Y + sy, sy, vx: 0, vy: 0, face: toward > 0 ? Math.PI / 2 : -Math.PI / 2, spin: 0, onWay: false,
         hp: Math.max(1, maxHp * (1 - share)), maxHp, alive: true,
         armor: role.armor, shredded: 0, shredTicks: 0,
         taunts: role.taunts, turnRate: role.turnRate,
         cleaveTargets: role.cleaveTargets ?? 1, cleaveRadius: role.cleaveRadius ?? 0,
         shredAmount: role.shredAmount ?? 0, shredTicksApply: Math.round((role.shredSecs ?? 0) * MEYDAN.tickRate),
-        incomingDmg: 0, focus: [],
+        incomingDmg: 0, aimedDmg: 0, focus: [], ward: -1, threat: 0, farThreat: 0, drawnOff: -1, peel: -1,
         radius: bodyRadius(f.ship), range: role.range, near: role.near, speed: role.speed, move: role.move, pick: role.pick,
         attackTicks, hitDamage: Math.max(0, blow), heal: Math.max(0, -blow),
         cooldown: Math.floor(chance(state.seed, lid, 7) * Math.min(attackTicks, 24)),
-        target: -1, stealth: f.ship === 'ASSASSIN' ? STEALTH_TICKS : 0, struck: false, group: -1, leg: 0, jammed: 0,
-        aiming: 0, aimAt: -1, aimTicks: Math.round(role.aim * MEYDAN.tickRate), fly: role.fly,
-        barrier: baseBarrier, barrierMax: baseBarrier, down: 0, calm: 0,
+        target: -1, stealth: f.ship === 'ASSASSIN' ? STEALTH_TICKS : 0, struck: false, group: -1, leg: 0, jammed: 0, barred: 0, bar: -1,
+        aiming: 0, aimAt: -1, aimTicks: Math.round(role.aim * MEYDAN.tickRate), fly: role.fly, aimToll: 0,
+        barrier: baseBarrier, barrierMax: baseBarrier, down: 0, calm: 0, dome: role.dome !== undefined ? DOME.radius : 0, postX: 0, postSy: 0,
         vsBrokenPct: fx.vsBrokenPct, deathBlast: deathBlastOf(maxHp, fx.deathBlastPct, bodies),
       });
     }
@@ -335,15 +380,19 @@ function lineUp(state: FieldState, team: SiegeTeam, fleet: readonly FleetShip[],
 export function createField(input: {
   seed: number;
   attack: { fleet: readonly FleetShip[]; places: readonly FieldPlace[] };
-  defence: { fleet: readonly FleetShip[]; formation: Formation };
+  /** The home fleet in a formation, or laid out by hand (`places`, public coordinates; the AI lab's scenarios). */
+  defence: { fleet: readonly FleetShip[]; formation: Formation; places?: readonly FieldPlace[] };
   boosts?: SiegeBoosts;
+  /** Keep a trace of every ship's choices and reasons (`FieldState.trace`; the AI lab). */
+  trace?: boolean;
 }): FieldState {
   const state: FieldState = {
     seed: input.seed, tick: 0, ships: [], shells: [], bolts: [], wells: [], zones: [], capsulesUsed: {}, events: [], finished: false, winner: null,
     groups: [],
+    ...(input.trace ? { trace: [] } : {}),
   };
   lineUp(state, 'ATTACK', input.attack.fleet, input.attack.places, input.boosts);
-  lineUp(state, 'DEFENSE', input.defence.fleet, formationPlaces(input.defence.fleet, input.defence.formation, 'DEFENSE'));
+  lineUp(state, 'DEFENSE', input.defence.fleet, input.defence.places ?? formationPlaces(input.defence.fleet, input.defence.formation, 'DEFENSE'));
   settle(state);
   syncPublicY(state);
   formGroups(state, 'ATTACK');
@@ -365,15 +414,12 @@ function syncPublicY(state: FieldState): void {
   for (const w of state.wells) w.y = MID_Y + w.sy;
 }
 
-const gapOf = (a: FieldShip, b: FieldShip): number => span(a.x - b.x, a.sy - b.sy) - a.radius - b.radius;
 const centreGap = (a: { x: number; sy: number }, b: { x: number; sy: number }): number => span(a.x - b.x, a.sy - b.sy);
 const seen = (u: FieldShip): boolean => u.alive && u.stealth === 0;
 /** `by` may see `u`: alive, not cloaked, and (for a defender) no smoke cloud's edge between them (roles.ts smokeParts). */
 const sees = (state: FieldState, by: FieldShip, u: FieldShip): boolean =>
   seen(u) && (by.team === 'ATTACK' || !smokeParts(state.zones, by.x, by.sy + MID_Y, u.x, u.sy + MID_Y));
 const fights = (u: FieldShip): boolean => u.alive && u.hitDamage > 0;
-const isBack = (u: FieldShip): boolean => u.move === 'KITE' || u.move === 'SUPPORT';
-const barrierUp = (w: FieldShip): boolean => w.barrier > 0 && w.down === 0 && w.jammed === 0;
 const foeTeamOf = (team: SiegeTeam): SiegeTeam => (team === 'ATTACK' ? 'DEFENSE' : 'ATTACK');
 
 interface TickIndex {
@@ -402,32 +448,68 @@ function buildTickIndex(state: FieldState): TickIndex {
 
 // ── Targeting ─────────────────────────────────────────────────────────────────────────────────────────────
 
-const EPS_TIE = 1e-9;
+/** The wounds a mend landing on `at` mends: `at`'s, and those of the ships within `MEND_SPLASH` of it. */
+const woundsAround = (side: readonly FieldShip[], at: FieldShip): FieldShip[] =>
+  side.filter((o) => o.heal === 0 && o.hp < o.maxHp && (o === at || span(o.x - at.x, o.sy - at.sy) <= MEND_SPLASH));
 
-function pickBest<T>(items: readonly T[], better: (cand: T, best: T) => boolean): T | undefined {
-  let best: T | undefined;
-  for (const item of items) {
-    if (best === undefined || better(item, best)) best = item;
+/**
+ * Where a mender's mend lands (docs/savas-zekasi-plani-2026-12-16.md §6): on its patient — its side's commander's
+ * choice, where it stands — when there is a wound there to mend in its reach; else on the ship in its reach that lacks
+ * the most, a target of chance, as a turret picks its own (Endless Sky). A mend is never lost while a ship it can reach
+ * is hurt, and its patient stays its patient.
+ */
+function mendLanding(u: FieldShip, patient: FieldShip | undefined, side: readonly FieldShip[]): FieldShip[] {
+  if (patient?.alive && patient.team === u.team && gapOf(u, patient) <= u.range) {
+    const there = woundsAround(side, patient);
+    if (there.length > 0) return there;
   }
-  return best;
-}
-
-function isNearer(u: FieldShip, a: FieldShip, b: FieldShip): boolean {
-  const ga = gapOf(u, a), gb = gapOf(u, b);
-  return Math.abs(ga - gb) > EPS_TIE ? ga < gb : a.localId < b.localId;
-}
-
-function crowdAround(allies: readonly FieldShip[], at: FieldShip, r: number): number {
-  const r2 = r * r;
-  let n = 0;
-  for (const o of allies) {
-    const dx = o.x - at.x, dy = o.sy - at.sy;
-    if (dx * dx + dy * dy <= r2) n++;
+  let best: FieldShip | undefined;
+  let lack = 0;
+  for (const o of side) {
+    if (o.heal > 0 || o.hp >= o.maxHp || gapOf(u, o) > u.range) continue;
+    const l = 1 - o.hp / o.maxHp;
+    if (!best || (Math.abs(l - lack) > EPS_TIE ? l > lack : o.localId < best.localId)) { best = o; lack = l; }
   }
-  return n;
+  return best ? woundsAround(side, best) : [];
 }
 
-function choose(state: FieldState, u: FieldShip, index: TickIndex, swarmLoad: Map<number, number>): number {
+interface Choice { idx: number; why: string; meant?: number }
+const NONE: Choice = { idx: -1, why: 'no foe in sight' };
+
+/**
+ * Drone locks on taunting tanks (`SWARM_LOCK_CAP`), a team's for one tick. A drone already on a tank keeps its lock
+ * first (lowest `localId` first), so who holds the five does not depend on the order the drones think in.
+ */
+interface SwarmLocks { load: Map<number, number>; held: Set<number> }
+function swarmLocks(state: FieldState, team: SiegeTeam): SwarmLocks {
+  const load = new Map<number, number>(), held = new Set<number>();
+  for (const u of state.ships) {
+    if (!u.alive || u.team !== team || bodiesOf(u.ship) <= 1 || u.target < 0) continue;
+    const t = state.ships[u.target]!;
+    if (!t.alive || !t.taunts || t.jammed > 0 || t.team === team || (load.get(t.idx) ?? 0) >= SWARM_LOCK_CAP) continue;
+    load.set(t.idx, (load.get(t.idx) ?? 0) + 1);
+    held.add(u.idx);
+  }
+  return { load, held };
+}
+
+/** A gun turns on a foe this deep inside its near band, and lets it go only once it is out past `PRESS_LET_GO`. */
+const PRESS = 0.55;
+export const PRESS_LET_GO = 0.75;
+/**
+ * A gun whose job weighs its foes (mind/utility.ts `weighs`) and whose pick is out of its reach — on its way, or waiting
+ * — thinks again on its turn this often, in ticks (twice a second, its turn set by its `localId`): Endless Sky's
+ * "each ship only switches targets about twice a second, so that it can focus on one ship".
+ */
+const RETHINK_TICKS = 15;
+
+/** What `team` sees of the field as its guns choose this tick (mind/utility.ts `Sight`). */
+function sightOf(state: FieldState, team: SiegeTeam, index: TickIndex): Sight {
+  const foeTeam = foeTeamOf(team);
+  return { barriers: index.barriers[foeTeam], strikers: strikersOf(state, foeTeam), back: index.alive[team].filter(isBack) };
+}
+
+function choose(state: FieldState, u: FieldShip, index: TickIndex, locks: SwarmLocks, sight: Sight, comesReady: boolean): Choice {
   const foeTeam = foeTeamOf(u.team);
   const foes = u.team === 'DEFENSE' && state.zones.length > 0 ? index.visible[foeTeam].filter((o) => sees(state, u, o)) : index.visible[foeTeam];
   // A focus order (owner 2026-12-15): the nearest seen ship of the group named. The group gone, its own mind again; the
@@ -435,138 +517,144 @@ function choose(state: FieldState, u: FieldShip, index: TickIndex, swarmLoad: Ma
   if (u.focus.length > 0) {
     if (!state.ships.some((o) => o.alive && o.team === foeTeam && u.focus.includes(o.fleetIdx))) u.focus = [];
     else {
-      let pick: FieldShip | undefined;
-      for (const o of foes) if (u.focus.includes(o.fleetIdx) && (!pick || isNearer(u, o, pick))) pick = o;
-      if (pick) return pick.idx;
+      const pick = bestFor(u, foes, { admit: (o) => u.focus.includes(o.fleetIdx) });
+      if (pick) return { idx: pick.idx, why: 'focus order' };
     }
   }
-  if (foes.length === 0) return -1;
+  if (foes.length === 0) return NONE;
 
-  // A kiting backliner pressed at close quarters turns on its immediate threat.
-  if (u.move === 'KITE') {
-    const limit = u.near * 0.55;
-    let threat: FieldShip | undefined;
-    for (const o of foes) {
-      if (gapOf(u, o) < limit && (!threat || isNearer(u, o, threat))) threat = o;
+  // Sent by its side's commander (mind/commander.ts) at a diver on the back line.
+  // A drone sent off the tank it is locked on gives up its lock; one sent at that very tank keeps it, and one sent at a
+  // tank from elsewhere takes a place in its lock, as `swarmLocks` counts them next tick.
+  const sent = u.peel >= 0 ? state.ships[u.peel] : undefined;
+  if (sent && foes.includes(sent)) {
+    if (sent.idx !== u.target) {
+      if (locks.held.delete(u.idx)) locks.load.set(u.target, locks.load.get(u.target)! - 1);
+      if (bodiesOf(u.ship) > 1 && sent.taunts && sent.jammed === 0) locks.load.set(sent.idx, (locks.load.get(sent.idx) ?? 0) + 1);
     }
-    if (threat) return threat.idx;
+    return { idx: sent.idx, why: 'peel: turns on a diver at the back line' };
+  }
+
+  // Its way to its mark barred by a foe's hull (`barrer`) for a second: it turns on the foe in its way (a unit on the
+  // move fights what blocks it). Two ships nose to nose of one mirror slide no way off each other: they fight it out.
+  const bar = u.barred >= BARRED_TICKS ? state.ships[u.bar] : undefined;
+  if (bar && foes.includes(bar)) return { idx: bar.idx, why: 'barred: turns on the foe in its way' };
+
+  // A kiting backliner pressed at close quarters turns on its immediate threat, and stays on it until it is clear of it
+  // (`PRESS_LET_GO`), so a threat on the edge of its near band does not pull it to and fro.
+  if (u.move === 'KITE') {
+    const now = u.target >= 0 ? state.ships[u.target] : undefined;
+    if (now && foes.includes(now) && gapOf(u, now) < u.near * PRESS_LET_GO) {
+      return { idx: now.idx, why: 'pressed: stays on its threat' };
+    }
+    const threat = bestFor(u, foes, { admit: (o) => gapOf(u, o) < u.near * PRESS });
+    if (threat) return { idx: threat.idx, why: 'pressed: turns on the nearest threat' };
   }
 
   // Swarm tank lock overflow (`SWARM_LOCK_CAP`): at most 5 drones lock onto one front taunting tank;
   // excess drones ignore capped tanks and spill around the flanks into the backline.
   if (bodiesOf(u.ship) > 1) {
-    let pick: FieldShip | undefined;
-    for (const o of foes) {
-      if (o.taunts && o.jammed === 0 && (swarmLoad.get(o.idx) ?? 0) >= SWARM_LOCK_CAP) continue;
-      if (!pick || isNearer(u, o, pick)) pick = o;
+    const mine = locks.held.has(u.idx) ? u.target : -1;
+    const pick = bestFor(u, foes, { admit: (o) => !(o.taunts && o.jammed === 0 && o.idx !== mine && (locks.load.get(o.idx) ?? 0) >= SWARM_LOCK_CAP) })
+      ?? bestFor(u, foes)!;
+    if (pick.idx !== mine) {
+      if (mine >= 0) { locks.load.set(mine, locks.load.get(mine)! - 1); locks.held.delete(u.idx); }
+      if (pick.taunts && pick.jammed === 0) locks.load.set(pick.idx, (locks.load.get(pick.idx) ?? 0) + 1);
     }
-    pick ??= pickBest(foes, (a, b) => isNearer(u, a, b))!;
-    if (pick.taunts && pick.jammed === 0) swarmLoad.set(pick.idx, (swarmLoad.get(pick.idx) ?? 0) + 1);
-    return pick.idx;
+    return { idx: pick.idx, why: pick.idx === mine ? 'keeps its lock' : pick.taunts ? 'nearest tank with a free lock' : 'nearest (tanks full: overflow)' };
   }
 
-  // Keep current target if still visible, in reach, and not already doomed by incoming bolts.
-  const kept = u.target >= 0 ? state.ships[u.target] : undefined;
-  const keptEffectiveHp = kept ? kept.hp + (kept.down === 0 ? kept.barrier : 0) : 0;
-  if (kept && sees(state, u, kept) && kept.team !== u.team && gapOf(u, kept) <= u.range + 2.5 && keptEffectiveHp > kept.incomingDmg * 0.95) {
-    return kept.idx;
+  // Keep the ship it means to strike (its target, or the ship a taunt drew it off) while seen, in reach, and not
+  // finished by shots already in flight. Another gun's aim at it does not part it from it: an aim can still be let go,
+  // so it holds its fire until that aim flies or is let go, rather than turning away and back (A → B → A). A gun whose
+  // job weighs its foes holds its pick out of reach too: it picks again as its gun comes ready on a pick in its reach
+  // (its next shot's mark: one choice a shot, its nose and course steady while it reloads), and on its turn
+  // (`RETHINK_TICKS`) while its pick is still out of reach; always its pick `KEEP` worthier.
+  const mine = meantBy(u);
+  const kept = mine >= 0 ? state.ships[mine] : undefined;
+  const sure = kept !== undefined && sees(state, u, kept) && kept.team !== u.team && !finished(kept, true);
+  const near = sure && gapOf(u, kept) <= u.range + 2.5;
+  const holds = weighs(u) ? sure && !(near ? comesReady : (state.tick + u.localId) % RETHINK_TICKS === 0) : near;
+  if (holds) return taunted(state, u, index, { idx: kept!.idx, why: near ? 'kept: in reach, not doomed' : 'kept: on its way' });
+  const dropped = !state.trace || !kept?.alive || kept.team === u.team || sure ? ''
+    : !sees(state, u, kept) ? ' (lost sight of its target)'
+      : gapOf(u, kept) > u.range + 2.5 ? ' (its target out of reach)' : ' (its target doomed)';
+
+  // The guns with a job: the foe worth most to it, the sooner the better (mind/utility.ts), none the ledger finishes.
+  if (weighs(u)) {
+    const best = bestFor(u, foes, {
+      admit: (o) => !finished(o, o.idx === mine),
+      weigh: (o, t) => worthOf(u, o, foes, sight, MEYDAN.tickRate) * soon(t),
+    }) ?? bestFor(u, foes)!;
+    return taunted(state, u, index, { idx: best.idx, why: `${u.pick.toLowerCase()}: worth most, soonest${dropped}` });
   }
 
+  // The front keeps to the foe at hand (in reach, not finished); the flankers go for the back line.
+  if (u.pick === 'BACKLINE') {
+    const back = foes.filter(isBack);
+    return taunted(state, u, index, { idx: bestFor(u, back.length > 0 ? back : foes)!.idx, why: `backline pick${dropped}` });
+  }
   const reach = u.range + 4;
   const inReach: FieldShip[] = [];
   const notDoomed: FieldShip[] = [];
   for (const o of foes) {
     if (gapOf(u, o) <= reach) {
       inReach.push(o);
-      if (o.hp + (o.down === 0 ? o.barrier : 0) > o.incomingDmg * 0.95) notDoomed.push(o);
+      if (!finished(o)) notDoomed.push(o);
     }
   }
   const pool = notDoomed.length > 0 ? notDoomed : (inReach.length > 0 ? inReach : foes);
-
-  let best: FieldShip;
-  switch (u.pick) {
-    case 'ARMORED': {
-      const score = (o: FieldShip): number => Math.max(0, o.armor - o.shredded) * 55 + o.maxHp * 0.6;
-      best = pickBest(pool, (a, b) => {
-        const d = score(a) - score(b);
-        return Math.abs(d) > EPS_TIE ? d > 0 : isNearer(u, a, b);
-      })!;
-      break;
-    }
-    case 'HEAVIEST':
-      best = pickBest(pool, (a, b) => {
-        const d = a.maxHp - b.maxHp;
-        return Math.abs(d) > EPS_TIE ? d > 0 : isNearer(u, a, b);
-      })!;
-      break;
-    case 'DENSEST': {
-      best = pickBest(pool, (a, b) => {
-        const d = crowdAround(foes, a, 2.2) - crowdAround(foes, b, 2.2);
-        return d !== 0 ? d > 0 : isNearer(u, a, b);
-      })!;
-      break;
-    }
-    case 'LIGHT': {
-      const light = pool.filter((o) => o.armor <= 1 && !o.taunts && gapOf(u, o) <= 8);
-      best = pickBest(light.length > 0 ? light : pool, (a, b) => isNearer(u, a, b))!;
-      break;
-    }
-    case 'BACKLINE': {
-      const back = foes.filter(isBack);
-      best = pickBest(back.length > 0 ? back : foes, (a, b) => isNearer(u, a, b))!;
-      break;
-    }
-    default:
-      best = pickBest(pool, (a, b) => isNearer(u, a, b))!;
-  }
-
-  // Taunt interception: any alive, unjammed taunter within TAUNT_RADIUS of the target draws the fire.
-  if (!best.taunts && u.pick !== 'BACKLINE') {
-    let tank: FieldShip | undefined;
-    for (const o of index.taunters[foeTeam]) {
-      if (span(o.x - best.x, o.sy - best.sy) <= TAUNT_RADIUS && gapOf(u, o) <= u.range + 3 && sees(state, u, o)) {
-        if (!tank || isNearer(u, o, tank)) tank = o;
-      }
-    }
-    if (tank) return tank.idx;
-  }
-  return best.idx;
+  const best = bestFor(u, pool)!;
+  return taunted(state, u, index, { idx: best.idx, why: `${u.pick.toLowerCase()} pick${pool === foes ? '' : pool === inReach ? ' in reach' : ' in reach, not doomed'}${dropped}` });
 }
 
-const WARD_SWITCH = 0.25;
-function ward(state: FieldState, u: FieldShip, allies: readonly FieldShip[]): FieldShip | undefined {
-  const reach = u.range + 6;
-  const part = (o: FieldShip): number => o.hp / o.maxHp;
-  let worst: FieldShip | undefined;
-  for (const o of allies) {
-    if (o === u || o.heal > 0 || o.hp >= o.maxHp || gapOf(u, o) > reach) continue;
-    if (!worst) { worst = o; continue; }
-    const dp = part(o) - part(worst);
-    if (dp < -EPS_TIE || (Math.abs(dp) <= EPS_TIE && (o.armor > worst.armor || (o.armor === worst.armor && o.localId < worst.localId)))) {
-      worst = o;
-    }
-  }
-  const now = u.target >= 0 ? state.ships[u.target] : undefined;
-  if (now && now.alive && now.team === u.team && now !== u && now.heal === 0 && gapOf(u, now) <= reach) {
-    if (now.hp < now.maxHp && !(worst && part(worst) < part(now) - WARD_SWITCH)) return now;
-    if (!worst) return now;
-  }
-  if (worst) return worst;
-  return pickBest(
-    allies.filter((o) => o !== u && o.heal === 0),
-    (a, b) => {
-      const da = a.armor - b.armor;
-      if (da !== 0) return da > 0;
-      return isNearer(u, a, b);
-    },
-  );
+/**
+ * A taunt, a physical rule on every decision (owner's call delegated, 2026-12-17: a Guardian that comes beside a ship
+ * under fire takes that fire at once, as its card says): a seen, unjammed taunter within `TAUNT_RADIUS` of the ship a
+ * gun means to strike draws its fire, and the gun remembers whom it meant (`drawnOff`). A gun already drawn holds on its
+ * taunter until it is `KEEP` past that reach, so a tank on the edge of it does not pull the gun to and fro; once the
+ * taunter is gone, the fire goes back to the ship it was meant for. Guns that strike the back line are not drawn.
+ */
+function taunted(state: FieldState, u: FieldShip, index: TickIndex, meant: Choice): Choice {
+  const mark = state.ships[meant.idx]!;
+  const tank = drawnTo(u, mark, index.taunters[foeTeamOf(u.team)], (t) => sees(state, u, t));
+  return tank ? { idx: tank.idx, why: `taunted (meant: ${meant.why} #${String(mark.idx)})`, meant: mark.idx } : meant;
 }
 
 // ── Damage, Armor, True Nose-Facing Barrier ───────────────────────────────────────────────────────────────
 
-/** Physical damage after jammed debuff (zero hidden class multipliers or invisible auras). */
-function rawBlow(by: FieldShip, blow: number): number {
-  return by.jammed > 0 ? blow * PULSE.damage : blow;
+/** A ship's blow as it looses it: raised in a Rage zone, its first a FIRST_STRIKE from an Assassin, weaker while jammed. */
+function blowOf(state: FieldState, u: FieldShip): number {
+  let blow = u.hitDamage;
+  if (u.team === 'ATTACK' && inZone(state, 'RAGE', u)) blow *= RAGE_DAMAGE;
+  if (u.ship === 'ASSASSIN' && !u.struck) blow *= FIRST_STRIKE;
+  return rawBlow(u, blow);
+}
+
+/** A ship stops aiming: what its aim held in its mark's ledger comes out. */
+function letGo(state: FieldState, u: FieldShip): void {
+  const mark = u.aimAt >= 0 ? state.ships[u.aimAt] : undefined;
+  if (mark) mark.aimedDmg = Math.max(0, mark.aimedDmg - u.aimToll);
+  u.aiming = 0; u.aimAt = -1; u.aimToll = 0;
+}
+
+/** A bolt leaves: it goes into its mark's ledger at once, so the next gun this tick sees it. */
+function loose(u: FieldShip, to: FieldShip, land: number, blow: number, blocked: boolean, pendingBolts: FieldBolt[], cleave: boolean): void {
+  const toll = tollOf(u, to, blow, blocked);
+  to.incomingDmg += toll;
+  pendingBolts.push({
+    by: u.idx, to: to.idx, land, blow, blocked, toll,
+    cleaveTargets: cleave ? u.cleaveTargets : 1, cleaveRadius: cleave ? u.cleaveRadius : 0,
+    shred: cleave ? u.shredAmount : 0, shredTicks: cleave ? u.shredTicksApply : 0,
+  });
+}
+
+/** A ship falls: it is down, and its aim, if it was aiming, comes out of its mark's ledger. */
+function fall(state: FieldState, u: FieldShip): void {
+  u.hp = 0;
+  u.alive = false;
+  if (u.aiming > 0) letGo(state, u);
+  state.events.push({ kind: 'DOWN', to: u.idx });
 }
 
 /** Flat armor mitigation with `ARMOR_FLOOR` (20%) penetration floor. */
@@ -584,95 +672,63 @@ function aim(state: FieldState, u: FieldShip, mark: FieldShip, index: TickIndex,
   if (u.aimTicks === 0) { release(state, u, mark, index, pendingBolts); return; }
   u.aiming = u.aimTicks;
   u.aimAt = mark.idx;
+  u.aimToll = tollOf(u, mark, blowOf(state, u), false);
+  mark.aimedDmg += u.aimToll;
   state.events.push({ kind: 'AIM', by: u.idx, to: mark.idx, ticks: u.aimTicks });
 }
 
 
-/** True nose-facing check (`u.face`): barrier rotates smoothly at `turnRate` and NEVER teleports to `u.target`. */
-function facesByNose(w: FieldShip, from: { x: number; sy: number }): boolean {
-  return facesFrom(w.face, from.x - w.x, from.sy - w.sy);
-}
-
-function shieldInWay(u: FieldShip, mark: FieldShip, barriers: readonly FieldShip[]): FieldShip | undefined {
-  const lx = mark.x - u.x, ly = mark.sy - u.sy, len2 = lx * lx + ly * ly;
-  if (len2 < 1e-9) return undefined;
-  let best: FieldShip | undefined, bestT = 1;
-  for (const w of barriers) {
-    if (w === mark) continue;
-    const t = ((w.x - u.x) * lx + (w.sy - u.sy) * ly) / len2;
-    if (t <= 0 || t >= bestT) continue;
-    const px = u.x + lx * t - w.x, py = u.sy + ly * t - w.sy, reach = w.radius + BARRIER_REACH;
-    if (px * px + py * py > reach * reach) continue;
-    if (!facesByNose(w, u)) continue;
-    best = w; bestT = t;
-  }
-  return best;
-}
-
 function release(state: FieldState, u: FieldShip, mark: FieldShip, index: TickIndex, pendingBolts: FieldBolt[]): void {
-  let blow = u.hitDamage;
-  if (u.team === 'ATTACK' && inZone(state, 'RAGE', u)) blow *= RAGE_DAMAGE;
-  if (u.ship === 'ASSASSIN' && !u.struck) blow *= FIRST_STRIKE;
+  const blow = blowOf(state, u);
   u.stealth = 0;
   u.struck = true;
   const flight = flightOf(u, mark);
   if (u.ship === 'BOMBER') {
-    state.shells.push({ x: mark.x, y: MID_Y + mark.sy, sy: mark.sy, fromX: u.x, fromY: MID_Y + u.sy, land: state.tick + flight, damage: blow, team: u.team, by: u.idx });
-    state.events.push({ kind: 'SHELL', by: u.idx, x: mark.x, y: MID_Y + mark.sy, flight });
+    // thrown where its burst takes the most round its mark when it lands (mind/utility.ts)
+    // a dome on its way stops it at the edge, as it stops a bolt (Zero-K: a shell meets the shield and bursts there)
+    const aimed = burstAt(u, mark, index.visible[mark.team], 0);
+    const dome = domeInWay(u, aimed, index.barriers[mark.team]);
+    const at = dome ? { x: u.x + (aimed.x - u.x) * dome.t, sy: u.sy + (aimed.sy - u.sy) * dome.t } : aimed;
+    const fall = Math.max(Math.round(SHELL_MIN_FLIGHT * MEYDAN.tickRate), flightOf(u, at));
+    state.shells.push({ x: at.x, y: MID_Y + at.sy, sy: at.sy, fromX: u.x, fromY: MID_Y + u.sy, land: state.tick + fall, damage: blow, team: u.team, by: u.idx, dome: dome ? dome.w.idx : -1 });
+    state.events.push({ kind: 'SHELL', by: u.idx, x: at.x, y: MID_Y + at.sy, flight: fall });
     return;
   }
   if (u.ship === 'LANCER') { lance(state, u, mark, blow, index, pendingBolts); return; }
-  const wall = shieldInWay(u, mark, index.barriers[mark.team])
-    ?? (mark.barrierMax > 0 && barrierUp(mark) && facesByNose(mark, u) ? mark : undefined);
+  const wall = wallFor(u, mark, index.barriers[mark.team]);
   if (wall) {
-    const stop = flightOf(u, wall);
-    pendingBolts.push({
-      by: u.idx, to: wall.idx, land: state.tick + stop, blow, blocked: true,
-      cleaveTargets: u.cleaveTargets, cleaveRadius: u.cleaveRadius, shred: u.shredAmount, shredTicks: u.shredTicksApply,
-    });
-    state.events.push({ kind: 'SHOT', by: u.idx, to: wall.idx, flight: stop });
-    state.events.push({ kind: 'BLOCK', by: u.idx, to: wall.idx, meant: mark.idx, flight: stop });
+    const stop = flightOf(u, wall), w = wall.by;
+    // a blow a dome stops ends on it: nothing round its ship under the dome is cleaved, shredded or struck
+    loose(u, w, state.tick + stop, blow, true, pendingBolts, w.dome === 0);
+    if (w.dome > 0) pendingBolts[pendingBolts.length - 1]!.edge = { dx: wall.x - w.x, dsy: wall.sy - w.sy };
+    state.events.push({ kind: 'SHOT', by: u.idx, to: w.idx, flight: stop });
+    state.events.push({ kind: 'BLOCK', by: u.idx, to: w.idx, meant: mark.idx, flight: stop, x: wall.x, y: MID_Y + wall.sy });
     return;
   }
-  pendingBolts.push({
-    by: u.idx, to: mark.idx, land: state.tick + flight, blow, blocked: false,
-    cleaveTargets: u.cleaveTargets, cleaveRadius: u.cleaveRadius, shred: u.shredAmount, shredTicks: u.shredTicksApply,
-  });
+  loose(u, mark, state.tick + flight, blow, false, pendingBolts, true);
   state.events.push({ kind: 'SHOT', by: u.idx, to: mark.idx, flight });
 }
-
-const LANCE = { past: 1.5, wide: 0.35, share: 0.7 } as const;
 
 function lance(state: FieldState, u: FieldShip, mark: FieldShip, blow: number, index: TickIndex, pendingBolts: FieldBolt[]): void {
   const len = centreGap(u, mark) || 1;
   const dx = (mark.x - u.x) / len, dy = (mark.sy - u.sy) / len;
   const reach = u.range + u.radius + LANCE.past;
-  const through = index.visible[foeTeamOf(u.team)]
-    .map((v) => ({ v, t: (v.x - u.x) * dx + (v.sy - u.sy) * dy }))
-    .filter(({ v, t }) => {
-      if (t <= 0 || t > reach + v.radius) return false;
-      const px = v.x - u.x - dx * t, py = v.sy - u.sy - dy * t, wide = v.radius + LANCE.wide;
-      return px * px + py * py <= wide * wide;
-    })
-    .sort((a, b) => (Math.abs(a.t - b.t) > EPS_TIE ? a.t - b.t : a.v.localId - b.v.localId))
-    .map(({ v }) => v);
+  const through = lanceThrough(u, mark, index.visible[foeTeamOf(u.team)]);
   for (const v of through) {
-    const blocked = v.barrierMax > 0 && barrierUp(v) && facesByNose(v, u);
-    pendingBolts.push({
-      by: u.idx, to: v.idx, land: state.tick + flightOf(u, v), blow: v === mark ? blow : blow * LANCE.share, blocked,
-      cleaveTargets: 1, cleaveRadius: 0, shred: 0, shredTicks: 0,
-    });
+    const stop = lanceStop(u, v, index.barriers[v.team]);
+    loose(u, stop ?? v, state.tick + flightOf(u, v), v === mark ? blow : blow * LANCE.share, stop !== undefined, pendingBolts, false);
   }
   const endX = u.x + dx * reach, endSy = u.sy + dy * reach;
   state.events.push({ kind: 'LANCE', by: u.idx, to: mark.idx, x: endX, y: MID_Y + endSy, flight: flightOf(u, { x: endX, sy: endSy }), through: through.map((v) => v.idx) });
 }
 
 function mendBarrier(state: FieldState, w: FieldShip): void {
+  const clock = barrierClock(w.dome);
   if (w.down > 0) {
-    if (--w.down === 0) { w.barrier = w.barrierMax * BARRIER.raised; w.calm = 0; state.events.push({ kind: 'RAISE', to: w.idx }); }
+    if (--w.down === 0) { w.barrier = w.barrierMax * clock.raised; w.calm = 0; state.events.push({ kind: 'RAISE', to: w.idx }); }
     return;
   }
-  if (++w.calm >= BARRIER.calmSeconds * MEYDAN.tickRate) w.barrier = Math.min(w.barrierMax, w.barrier + BARRIER.mendPerSecond * DT);
+  if (++w.calm >= clock.calmSeconds * MEYDAN.tickRate) w.barrier = Math.min(w.barrierMax, w.barrier + clock.mendPerSecond * DT);
 }
 
 /** Simultaneous damage resolution for all due shells & bolts this tick (zero order-dependent mirror bias). */
@@ -681,10 +737,13 @@ function resolveIncomingDamage(state: FieldState, index: TickIndex, blasts: read
   const hpDeltas = new Float64Array(n);
   const barDeltas = new Float64Array(n);
   const shredApply: { by: number; to: number; amt: number; ticks: number }[] = [];
+  // domes an EMP reached this tick: popped whole, however full (owner K2: "EMP kubbeyi tek vuruşta patlatır")
+  const popped = new Set<number>();
+  // ships a pulse reached this tick: jammed once every blow has landed, as all else here
+  const jams: FieldShip[] = [];
 
   const queueHit = (by: FieldShip, target: FieldShip, blow: number, blocked: boolean): void => {
-    const plain = rawBlow(by, blow);
-    const raw = by.vsBrokenPct > 0 && (target.shredded > 0 || target.down > 0) ? plain * (1 + by.vsBrokenPct / 100) : plain;
+    const raw = blowOn(by, target, blow);
     // R2-F8: a shot seen stopped as it left never leaks to the hull even if the barrier broke mid-flight.
     if (blocked) {
       if (target.down === 0) {
@@ -707,7 +766,11 @@ function resolveIncomingDamage(state: FieldState, index: TickIndex, blasts: read
     for (const s of state.shells) {
       if (s.land > state.tick) { kept.push(s); continue; }
       const by = state.ships[s.by]!;
+      // on a dome's edge the dome takes it once, as it takes a bolt; what stands under it takes nothing
+      const dome = s.dome >= 0 ? state.ships[s.dome]! : undefined;
+      if (dome?.alive) queueHit(by, dome, s.damage, true);
       for (const o of index.alive[foeTeamOf(s.team)]) {
+        if (dome && span(o.x - dome.x, o.sy - dome.sy) <= dome.dome) continue;
         if (span(o.x - s.x, o.sy - s.sy) <= SHELL_RADIUS + o.radius * 0.5) queueHit(by, o, s.damage, false);
       }
       state.events.push({ kind: 'BURST', by: s.by, x: s.x, y: MID_Y + s.sy });
@@ -721,7 +784,7 @@ function resolveIncomingDamage(state: FieldState, index: TickIndex, blasts: read
     for (const b of state.bolts) {
       if (b.land > state.tick) { kept.push(b); continue; }
       const by = state.ships[b.by]!, to = state.ships[b.to]!;
-      to.incomingDmg = Math.max(0, to.incomingDmg - b.blow);
+      to.incomingDmg = Math.max(0, to.incomingDmg - b.toll);
       if (!to.alive) continue;
       queueHit(by, to, b.blow, b.blocked);
 
@@ -738,22 +801,29 @@ function resolveIncomingDamage(state: FieldState, index: TickIndex, blasts: read
 
       if (b.shred > 0) shredApply.push({ by: by.idx, to: to.idx, amt: b.shred, ticks: b.shredTicks });
 
+      // a well or a pulse comes about where the shot lands: on its mark, or on the dome's edge that stopped it
+      const at = b.edge ? { x: to.x + b.edge.dx, sy: to.sy + b.edge.dsy } : to;
       if (by.ship === 'VORTEX') {
-        state.wells.push({ x: to.x, y: MID_Y + to.sy, sy: to.sy, until: state.tick + WELL.ticks, team: by.team });
-        state.events.push({ kind: 'WELL', by: by.idx, x: to.x, y: MID_Y + to.sy });
+        state.wells.push({ x: at.x, y: MID_Y + at.sy, sy: at.sy, until: state.tick + WELL.ticks, team: by.team });
+        state.events.push({ kind: 'WELL', by: by.idx, x: at.x, y: MID_Y + at.sy });
       } else if (by.ship === 'EMP') {
-        for (const o of index.alive[foeTeamOf(by.team)]) if (centreGap(o, to) <= PULSE.radius) o.jammed = PULSE.ticks;
-        state.events.push({ kind: 'PULSE', by: by.idx, x: to.x, y: MID_Y + to.sy });
+        if (b.edge) popped.add(to.idx);
+        for (const o of index.alive[foeTeamOf(by.team)]) {
+          if (centreGap(o, at) > PULSE.radius) continue;
+          jams.push(o);
+          if (o.dome > 0) popped.add(o.idx);
+        }
+        state.events.push({ kind: 'PULSE', by: by.idx, x: at.x, y: MID_Y + at.sy });
       }
     }
     state.bolts = kept;
   }
 
-  // 3. Apply armor shred AoE (3.4-tile radius so Shredder cracks clustered armored front lines cleanly)
+  // 3. Apply armor shred AoE (`SHRED_RADIUS`, so a Shredder cracks a clustered armoured front line)
   for (const sh of shredApply) {
     const center = state.ships[sh.to]!;
     for (const o of index.alive[center.team]) {
-      if (span(o.x - center.x, o.sy - center.sy) <= 3.4) {
+      if (span(o.x - center.x, o.sy - center.sy) <= SHRED_RADIUS) {
         o.shredded = Math.max(o.shredded, sh.amt);
         o.shredTicks = Math.max(o.shredTicks, sh.ticks);
         state.events.push({ kind: 'SHRED', by: sh.by, to: o.idx, amount: sh.amt, ticks: sh.ticks });
@@ -773,26 +843,23 @@ function resolveIncomingDamage(state: FieldState, index: TickIndex, blasts: read
     d.deathBlast = 0;
   }
 
-  // 4. Commit all barrier & hull deltas simultaneously
+  // 4. Commit all barrier & hull deltas and jams simultaneously
+  for (const o of jams) o.jammed = PULSE.ticks;
   for (const u of state.ships) {
     if (!u.alive) continue;
     const bd = barDeltas[u.idx]!;
-    if (bd > 0) {
-      u.barrier -= bd;
+    if ((bd > 0 || popped.has(u.idx)) && u.down === 0 && u.barrierMax > 0) {
+      u.barrier = popped.has(u.idx) ? 0 : u.barrier - bd;
       if (u.barrier <= 0) {
         u.barrier = 0;
-        u.down = Math.round(BARRIER.downSeconds * MEYDAN.tickRate);
+        u.down = Math.round(barrierClock(u.dome).downSeconds * MEYDAN.tickRate);
         state.events.push({ kind: 'OVERLOAD', to: u.idx });
       }
     }
     const hd = hpDeltas[u.idx]!;
     if (hd > 0) {
       u.hp -= hd;
-      if (u.hp <= 0) {
-        u.hp = 0;
-        u.alive = false;
-        state.events.push({ kind: 'DOWN', to: u.idx });
-      }
+      if (u.hp <= 0) fall(state, u);
     }
   }
 }
@@ -857,13 +924,8 @@ function advance(state: FieldState, index: TickIndex): void {
   }
 }
 
-/** The group a ship advances with, while that group has not yet met the foe. */
-const advancing = (state: FieldState, u: FieldShip): FieldGroup | undefined => {
-  const g = u.group >= 0 ? state.groups[u.group] : undefined;
-  return g && !g.engaged ? g : undefined;
-};
-
-interface Goal { x: number; sy: number; hold: boolean }
+/** Where a ship heads; `hold`: it stays where it is; `by`: a ship it keeps station on (it matches that ship's way). */
+interface Goal { x: number; sy: number; hold: boolean; by?: FieldShip }
 interface GoalCtx { state: FieldState; u: FieldShip; index: TickIndex; mark: FieldShip | undefined; here: Goal }
 
 /**
@@ -874,7 +936,7 @@ function goalOf(state: FieldState, u: FieldShip, index: TickIndex): Goal {
   const here = { x: u.x, sy: u.sy, hold: true };
   const mark = u.target >= 0 ? state.ships[u.target] : undefined;
   const pressed = u.move === 'KITE' && mark?.alive === true && gapOf(u, mark) < u.near;
-  const group = advancing(state, u);
+  const group = marching(state, u);
   if (group && !pressed && (u.move === 'CHARGE' || u.move === 'ESCORT' || u.move === 'KITE')) {
     if (u.move === 'KITE' && mark?.alive && gapOf(u, mark) <= u.range * 0.92) return here;
     if (group.dx === 0 && group.dy === 0) return here;
@@ -885,29 +947,50 @@ function goalOf(state: FieldState, u: FieldShip, index: TickIndex): Goal {
 
 /** Each kind of ship's own goal once it fights: a new kind of ship is one new entry here. */
 const ROLE_GOAL: Readonly<Record<Move, (c: GoalCtx) => Goal>> = {
-  CHARGE: (c) => approach(c),
+  CHARGE: (c) => screenAcross(c) ?? approach(c),
   KITE: (c) => backOff(c) ?? approach(c),
   FLANK: (c) => swingRound(c) ?? approach(c),
-  SUPPORT: ({ state, u, index, here }) => {
-    const w = ward(state, u, index.alive[u.team]);
-    if (!w) return here;
-    u.target = w.idx;
+  SUPPORT: ({ state, u, here }) => {
+    // its patient, or the ship it stands by: its side's commander chose (mind/commander.ts)
+    const w = u.target >= 0 ? state.ships[u.target] : undefined;
+    if (!w?.alive || w.team !== u.team) return here;
     if (gapOf(u, w) <= u.range * 0.85) return here;
     const back = u.team === 'ATTACK' ? 1 : -1;
     return { x: w.x, sy: w.sy + back * (w.radius + u.radius + 1.2), hold: false };
   },
-  ESCORT: ({ u, index, mark, here }) => {
-    const w = pickBest(
-      index.alive[u.team].filter((o) => o !== u && o.ship !== 'GUARDIAN' && o.heal === 0),
-      (a, b) => isNearer(u, a, b),
-    );
-    if (!w) return mark?.alive ? { x: mark.x, sy: mark.sy, hold: gapOf(u, mark) <= u.range } : here;
-    const threat = mark?.alive ? mark : w;
-    const d = span(threat.x - w.x, threat.sy - w.sy);
-    const lead = Math.min(1.6, d * 0.5);
-    return d > 1e-6 ? { x: w.x + ((threat.x - w.x) / d) * lead, sy: w.sy + ((threat.sy - w.sy) / d) * lead, hold: false } : here;
+  ESCORT: ({ state, u, mark, here }) => {
+    const w = u.ward >= 0 ? state.ships[u.ward] : undefined;
+    if (!w?.alive) return mark?.alive ? { x: mark.x, sy: mark.sy, hold: gapOf(u, mark) <= u.range } : here;
+    // at its post (mind/commander.ts guard: where its dome takes the most under it), keeping station on its ward as it moves
+    return { x: w.x + u.postX, sy: w.sy + u.postSy, hold: false, by: w };
   },
 };
+
+/** A Shield stands this far off the hull of the ship it screens, across the far fire. */
+const SCREEN_GAP = 0.3;
+
+/**
+ * The way the far fire comes on the ship a Shield screens (`mind/commander.ts` `screen`): from the far guns striking it
+ * now, else from those that could (a lull between their picks); none: it screens no ship.
+ */
+function screenSide(state: FieldState, u: FieldShip): { x: number; sy: number } | undefined {
+  const w = hasFront(u) && u.ward >= 0 ? state.ships[u.ward] : undefined;
+  if (!w?.alive || w.team !== u.team) return undefined;
+  const striking = (f: FieldShip): boolean => farStoppable(f) && f.target === w.idx && gapOf(f, w) <= f.range + STRIKE_SLACK;
+  return threatSide(state, w, MEYDAN.tickRate, striking) ?? threatSide(state, w, MEYDAN.tickRate, farStoppable);
+}
+
+/**
+ * A Shield screening a ship stands against its hull across the far guns' fire on it, keeping station on it: every
+ * line from those guns to the ship runs through its barrier (null: it screens none, or no far gun is in sight).
+ */
+function screenAcross({ state, u }: GoalCtx): Goal | null {
+  const side = screenSide(state, u);
+  if (!side) return null;
+  const w = state.ships[u.ward]!;
+  const reach = w.radius + u.radius + SCREEN_GAP;
+  return { x: w.x + side.x * reach, sy: w.sy + side.sy * reach, hold: false, by: w };
+}
 
 /** Close to firing range of the mark; a ship of many bodies comes at a heavy mark from its side. */
 function approach({ u, mark, here }: GoalCtx): Goal {
@@ -919,18 +1002,17 @@ function approach({ u, mark, here }: GoalCtx): Goal {
   return { x: mark.x, sy: mark.sy, hold: false };
 }
 
-/** How far short of a far end a gun stops backing off. */
-const KITE_WALL = 3;
 
 /** A gun pressed inside its near band backs off in the charge's first seconds (null: it does not). */
-function backOff({ state, u, mark, here }: GoalCtx): Goal | null {
+function backOff({ state, u, mark }: GoalCtx): Goal | null {
   if (!mark?.alive || gapOf(u, mark) >= u.near || state.tick >= MEYDAN.chargeSeconds * MEYDAN.tickRate) return null;
   const d = Math.max(1e-6, span(u.x - mark.x, u.sy - mark.sy));
   const away = { x: u.x + ((u.x - mark.x) / d) * 2.2, sy: u.sy + ((u.sy - mark.sy) / d) * 2.2, hold: false };
-  // Backing off stops short of the far ends: pinned to a wall a gun has nowhere left to go; it stands and fires.
+  // Backing off stops short of the far ends: pinned to a wall a gun has nowhere left to go; it stands and fires on its
+  // stop line, and steps back onto it when its own ships crowd it past.
   const room = MID_Y - u.radius - KITE_WALL;
   if (Math.abs(away.sy) <= room) return away;
-  return Math.abs(u.sy) < room ? { x: away.x, sy: Math.sign(away.sy) * room, hold: false } : here;
+  return Math.abs(u.sy) < room ? { x: away.x, sy: Math.sign(away.sy) * room, hold: false } : { x: u.x, sy: Math.sign(u.sy) * room, hold: false };
 }
 
 /** A flanker's first leg: round the open end of the foe line level with its mark (null: it goes straight in). */
@@ -966,15 +1048,22 @@ const GRIP = 5;
 
 function steer(state: FieldState, u: FieldShip, goal: Goal): void {
   let speed = u.speed;
-  const group = u.move === 'SUPPORT' ? undefined : advancing(state, u);
+  const group = u.move === 'SUPPORT' ? undefined : marching(state, u);
   if (group) speed = Math.min(speed, group.speed);
   if (u.team === 'ATTACK' && inZone(state, 'RAGE', u)) speed *= RAGE_SPEED;
   if (u.team === 'DEFENSE' && inZone(state, 'BLIGHT', u)) speed *= BLIGHT_SPEED;
   for (const w of state.wells) if (w.team !== u.team && span(u.x - w.x, u.sy - w.sy) <= WELL.radius) { speed *= 1 - WELL.slow; break; }
   const dx = goal.x - u.x, dy = goal.sy - u.sy;
   const d = span(dx, dy);
+  u.onWay = !goal.hold && !goal.by;
   const want = goal.hold || d < 1e-6 ? 0 : speed * Math.min(1, d / ARRIVE);
-  const wx = d < 1e-6 ? 0 : (dx / d) * want, wy = d < 1e-6 ? 0 : (dy / d) * want;
+  let wx = d < 1e-6 ? 0 : (dx / d) * want, wy = d < 1e-6 ? 0 : (dy / d) * want;
+  // keeping station (Reynolds' offset pursuit): its anchor's way, and the rest of the road closed as it arrives
+  if (goal.by) {
+    wx += goal.by.vx; wy += goal.by.vy;
+    const w = span(wx, wy);
+    if (w > speed) { wx *= speed / w; wy *= speed / w; }
+  }
   const k = Math.min(1, DT * GRIP);
   u.vx += (wx - u.vx) * k;
   u.vy += (wy - u.vy) * k;
@@ -987,20 +1076,55 @@ function steer(state: FieldState, u: FieldShip, goal: Goal): void {
   }
 }
 
+/** A nose on its target stays on it this far past firing range (a ship on the edge of reach does not swing to and fro). */
+export const AIM_SLACK = 1.5;
+/** How much faster a turning nose may turn each tick, a share of `turnRate` (Endless Sky's turn damping, ×2 for 30 Hz). */
+const SPIN_UP = 0.05;
+
+
+/**
+ * The nose turns to where it wants to look (`desiredFace`). It has weight
+ * (Endless Sky, AI.cpp "Avoid turn jitter"): a nose that turns back, or wants to turn faster, speeds up `SPIN_UP` a tick
+ * from where it was instead of snapping, so a small doubt shows as a stillness, never as a twitch.
+ */
 function turnNose(state: FieldState, u: FieldShip): void {
-  const t = u.target >= 0 ? state.ships[u.target] : undefined;
-  const moving = span(u.vx, u.vy) > 0.25 * u.speed;
-  const desired = t?.alive && (!moving || gapOf(u, t) <= u.range)
-    ? detAtan2(t.sy - u.sy, t.x - u.x)
-    : moving ? detAtan2(u.vy, u.vx) : u.face;
-  let turn = desired - u.face;
-  while (turn > Math.PI) turn -= 2 * Math.PI;
-  while (turn < -Math.PI) turn += 2 * Math.PI;
+  // a Shield screening a ship holds its barrier into the fire it screens (plan §5.7)
+  const fire = screenSide(state, u);
+  const desired = fire ? detAtan2(fire.sy, fire.x) : desiredFace(u, u.target >= 0 ? state.ships[u.target] : undefined);
   const step = u.turnRate * DT;
-  u.face += Math.max(-step, Math.min(step, turn));
+  const want = step > 0 ? wrapAngle(desired - u.face) / step : 0;
+  const last = Math.abs(u.spin), wanted = Math.abs(want);
+  const turned = last > 0 && Math.sign(u.spin) !== Math.sign(want);
+  let spin: number;
+  if (last > 0 && wanted > 0 && (turned || (last < 1 && wanted > last))) spin = Math.sign(want) * ((turned ? 0 : last) + Math.min(SPIN_UP, wanted));
+  else spin = Math.max(-1, Math.min(1, want));
+  u.spin = spin;
+  u.face += spin * step;
+}
+
+/** As far as a ship flies while its nose turns half round. */
+const noseBand = (u: FieldShip): number => (u.speed * Math.PI) / u.turnRate;
+
+/**
+ * Where the nose wants to look (plan §5.7): along its flight, at its mark, or between the two by weight — never a
+ * choice between two looks that a hair more way or distance would flip. The mark weighs in full from reach out to
+ * `AIM_SLACK` past it, and less over a `noseBand` beyond, so that the nose is on its mark as the ship comes into reach.
+ * That is on a way of its own (`onWay`); holding or keeping station it looks at its mark wherever it is (Starsector: in
+ * a fight a ship faces its foe as it moves about, and turns along its way to travel), and with no mark keeps its look.
+ */
+export function desiredFace(u: FieldShip, t: FieldShip | undefined): number {
+  const flight = span(u.vx, u.vy) > 1e-9 ? detAtan2(u.vy, u.vx) : u.face;
+  if (!t?.alive) return u.onWay ? flight : u.face;
+  const bearing = detAtan2(t.sy - u.sy, t.x - u.x);
+  if (!u.onWay) return bearing;
+  const past = gapOf(u, t) - u.range - AIM_SLACK;
+  const near = past <= 0 ? 1 : Math.max(0, 1 - past / noseBand(u));
+  return flight + near * wrapAngle(bearing - flight);
 }
 
 const CELL = 4;
+/** A ship all but stopped stands firmer in a crowd (`settle`). */
+const still = (u: FieldShip): boolean => u.vx * u.vx + u.vy * u.vy < 0.04;
 function settle(state: FieldState): void {
   const cols = Math.ceil(MEYDAN.width / CELL) + 1, rows = Math.ceil(MEYDAN.depth / CELL) + 1;
   const n = state.ships.length;
@@ -1039,7 +1163,6 @@ function settle(state: FieldState): void {
               d = span(dx, dy) || 1;
             }
             const over = room - Math.min(d, room);
-            const still = (u: FieldShip): boolean => u.vx * u.vx + u.vy * u.vy < 0.04;
             const firm = a.team === b.team ? 3 : 1000;
             const ma = a.radius * a.radius * (still(a) ? firm : 1);
             const mb = b.radius * b.radius * (still(b) ? firm : 1);
@@ -1092,14 +1215,14 @@ function actZones(state: FieldState): void {
       for (const u of state.ships) {
         if (u.team !== 'DEFENSE' || !inside(u)) continue;
         u.hp -= u.maxHp * rate;
-        if (u.hp <= 0) { u.hp = 0; u.alive = false; state.events.push({ kind: 'DOWN', to: u.idx }); }
+        if (u.hp <= 0) fall(state, u);
       }
     } else if (z.capsule === 'PLASMA' && z.boltsLeft > 0 && state.tick >= z.nextBolt) {
       const share = (CAPSULES.PLASMA.boltMaxHpPct ?? 0) / 100;
       for (const u of state.ships) {
         if (u.team !== 'DEFENSE' || !inside(u)) continue;
         u.hp -= u.maxHp * share;
-        if (u.hp <= 0) { u.hp = 0; u.alive = false; state.events.push({ kind: 'DOWN', to: u.idx }); }
+        if (u.hp <= 0) fall(state, u);
       }
       z.boltsLeft--;
       z.nextBolt = state.tick + Math.round((CAPSULES.PLASMA.boltIntervalSeconds ?? 0.4) * MEYDAN.tickRate);
@@ -1130,23 +1253,49 @@ export function stepField(state: FieldState): void {
   const preIndex = buildTickIndex(state);
   resolveIncomingDamage(state, preIndex, blasts);
 
-  const index = buildTickIndex(state);
-  advance(state, index);
-
-  const swarmLoad = { ATTACK: new Map<number, number>(), DEFENSE: new Map<number, number>() };
-  const goals: (Goal | null)[] = state.ships.map((u) => {
-    if (!u.alive) return null;
+  // Every ship's clocks run down before anything reads the field this tick, so every mind — the commanders, the drone
+  // locks, each gun — reads the same field whatever its place in the order (mirror symmetry): a barrier raised, a jam
+  // or a cloak run out this tick is seen alike by all.
+  const comesReady = state.ships.map((u) => {
+    if (!u.alive) return false;
+    // its gun comes ready this tick: the moment a gun with a job picks its next mark
+    const ready = u.cooldown === 1;
     if (u.cooldown > 0) u.cooldown--;
     if (u.jammed > 0) u.jammed--;
     if (u.stealth > 0) u.stealth--;
     if (u.shredTicks > 0 && --u.shredTicks === 0) u.shredded = 0;
     if (u.barrierMax > 0) mendBarrier(state, u);
-    if (u.move !== 'SUPPORT' && u.aiming === 0) u.target = choose(state, u, index, swarmLoad[u.team]);
-    return goalOf(state, u, index);
+    return ready;
   });
 
+  const index = buildTickIndex(state);
+  advance(state, index);
+  if (state.tick % COMMAND_TICKS === 0) {
+    command(state, 'ATTACK', MEYDAN.tickRate);
+    command(state, 'DEFENSE', MEYDAN.tickRate);
+  }
+
+  const locks = { ATTACK: swarmLocks(state, 'ATTACK'), DEFENSE: swarmLocks(state, 'DEFENSE') };
+  const sights = { ATTACK: sightOf(state, 'ATTACK', index), DEFENSE: sightOf(state, 'DEFENSE', index) };
+  // Every ship picks its mark, then every ship picks where to go: a ship's place may read the others' marks (a Shield
+  // stands across the far guns striking its ship), and both sides read this tick's marks alike (mirror symmetry).
+  for (const u of state.ships) {
+    if (!u.alive || u.move === 'SUPPORT' || u.aiming > 0) continue;
+    const c = choose(state, u, index, locks[u.team], sights[u.team], comesReady[u.idx]!);
+    note(state, u, 'TARGET', u.target, c.idx, c.why);
+    u.drawnOff = c.meant ?? -1;
+    u.target = c.idx;
+  }
+  const goals: (Goal | null)[] = state.ships.map((u) => (u.alive ? goalOf(state, u, index) : null));
+
   // 2-pass movement -> nose turn so both sides observe identical positions before aiming/blocking.
-  for (const u of state.ships) { const goal = goals[u.idx]; if (goal) steer(state, u, goal); }
+  const was = new Float64Array(2 * state.ships.length);
+  for (const u of state.ships) { was[2 * u.idx] = u.x; was[2 * u.idx + 1] = u.sy; }
+  for (const u of state.ships) {
+    const goal = goals[u.idx];
+    if (goal) steer(state, u, goal);
+    else u.onWay = false;
+  }
   for (const u of state.ships) if (u.alive) turnNose(state, u);
 
   // Actions: fire into pendingBolts buffer, mend into healDeltas buffer.
@@ -1160,45 +1309,82 @@ export function stepField(state: FieldState): void {
     if (!u.alive) continue;
     if (u.aiming > 0) {
       const mark = state.ships[u.aimAt];
-      if (!mark?.alive || !sees(state, u, mark) || gapOf(u, mark) > u.range + 1.5) { u.aiming = 0; u.aimAt = -1; u.cooldown = 0; continue; }
-      if (--u.aiming === 0) release(state, u, mark, postIndex, pendingBolts);
+      // the mark gone, out of sight or reach, or finished by shots already flying: the aim is let go, the gun ready
+      if (!mark?.alive || !sees(state, u, mark) || gapOf(u, mark) > u.range + 1.5 || finished(mark, true)) { letGo(state, u); u.cooldown = 0; continue; }
+      if (--u.aiming === 0) { letGo(state, u); release(state, u, mark, postIndex, pendingBolts); }
       continue;
     }
     if (u.cooldown > 0) continue;
     const t = u.target >= 0 ? state.ships[u.target] : undefined;
-    if (!t?.alive) continue;
     if (u.heal > 0) {
-      if (u.jammed === 0 && t.team === u.team && gapOf(u, t) <= u.range) {
-        const recipients = postIndex.alive[u.team].filter((o) => o.heal === 0 && o.hp < o.maxHp && (o === t || span(o.x - t.x, o.sy - t.sy) <= MEND_SPLASH));
-        if (recipients.length > 0) {
-          u.cooldown = u.attackTicks;
-          const amount = u.heal * fatigue;
-          for (const o of recipients) {
-            healDeltas[o.idx]! += amount;
-            healEvents.push({ by: u.idx, to: o.idx, amount });
-          }
+      const recipients = u.jammed === 0 ? mendLanding(u, t, postIndex.alive[u.team]) : [];
+      if (recipients.length > 0) {
+        u.cooldown = u.attackTicks;
+        const amount = u.heal * fatigue;
+        for (const o of recipients) {
+          healDeltas[o.idx]! += amount;
+          healEvents.push({ by: u.idx, to: o.idx, amount });
         }
       }
-    } else if (t.team !== u.team && sees(state, u, t) && gapOf(u, t) <= u.range) {
+      continue;
+    }
+    if (!t?.alive) continue;
+    // no shot at a ship the ledger already finishes (Zero-K's overkill prevention)
+    if (t.team !== u.team && sees(state, u, t) && gapOf(u, t) <= u.range && !finished(t)) {
       aim(state, u, t, postIndex, pendingBolts);
     }
   }
 
-  for (const b of pendingBolts) {
-    state.bolts.push(b);
-    state.ships[b.to]!.incomingDmg += b.blow;
-  }
+  for (const b of pendingBolts) state.bolts.push(b);
+  // A mend shows what it put back: menders on one ship share what fitted under its full hit points.
+  const landed = new Float64Array(state.ships.length);
   for (const u of state.ships) {
     if (!u.alive) continue;
     const h = healDeltas[u.idx]!;
-    if (h > 0) u.hp = Math.min(u.maxHp, u.hp + h);
+    if (h <= 0) continue;
+    const put = Math.min(h, u.maxHp - u.hp);
+    landed[u.idx] = put / h;
+    u.hp += put;
   }
-  for (const he of healEvents) state.events.push({ kind: 'HEAL', by: he.by, to: he.to, amount: he.amount });
+  for (const he of healEvents) state.events.push({ kind: 'HEAL', by: he.by, to: he.to, amount: he.amount * landed[he.to]! });
 
   settle(state);
+  for (const u of state.ships) {
+    const by = u.alive ? barrer(state, u, span(u.x - was[2 * u.idx]!, u.sy - was[2 * u.idx + 1]!)) : undefined;
+    u.barred = by ? u.barred + 1 : 0;
+    u.bar = by ? by.idx : -1;
+  }
   syncPublicY(state);
   state.tick++;
   end(state);
+}
+
+/** A ship barred this long (`barred`) turns on the foe in its way. */
+const BARRED_TICKS = MEYDAN.tickRate;
+/** Getting on slower than this share of its pace, it is barred. */
+const BARRED_PACE = 0.2;
+/** A foe's hull this far past the standoff between foes still touches it. */
+const BARRED_TOUCH = 0.25;
+/** In its way: within 60° of the way it flies. */
+const BARRED_AHEAD = 0.5;
+
+/**
+ * The foe that bars a ship's way this tick: on its own way to a mark out of its reach, it got on (`moved`, tiles this
+ * tick) less than `BARRED_PACE` of its pace, a foe's hull touching it ahead — the nearest such, ties by `localId`.
+ */
+function barrer(state: FieldState, u: FieldShip, moved: number): FieldShip | undefined {
+  const mark = u.target >= 0 ? state.ships[u.target] : undefined;
+  if (!u.onWay || u.hitDamage <= 0 || !mark?.alive || mark.team === u.team || gapOf(u, mark) <= u.range) return undefined;
+  const way = span(u.vx, u.vy);
+  if (way < 1e-6 || moved >= BARRED_PACE * u.speed * DT) return undefined;
+  let best: FieldShip | undefined, bestGap = Infinity;
+  for (const o of state.ships) {
+    if (!o.alive || o.team === u.team) continue;
+    const g = gapOf(u, o), c = centreGap(u, o);
+    if (g > STANDOFF + BARRED_TOUCH || c < 1e-6 || ((o.x - u.x) * u.vx + (o.sy - u.sy) * u.vy) / (c * way) < BARRED_AHEAD) continue;
+    if (g < bestGap - EPS_TIE || (Math.abs(g - bestGap) <= EPS_TIE && o.localId < best!.localId)) { best = o; bestGap = g; }
+  }
+  return best;
 }
 
 function end(state: FieldState): boolean {

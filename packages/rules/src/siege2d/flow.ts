@@ -210,13 +210,14 @@ const clearLine = (x0: number, y0: number, x1: number, y1: number, barred: (tx: 
  * By a corner the line to a far point came and went with each small step, and a ship aiming anew each tick turned
  * back and forth between two points there (owner 2026-12-16). So it takes a new straight way only with CLEAR room
  * either side of it, and keeps the point it aimed at last (`kept`) while some line of its body (KEEP_SLACK) still
- * passes to it, it has not reached it, and it lies ahead: the way the far end of its path does (a near step may lie
- * aside, or a lane's width behind, where the path turns round a corner).
+ * passes to it, it has not reached it, and it lies ahead: on ground with less of the way left to go (`toGo`, the
+ * path's own measure) than the ground it stands on. A near step may lie aside, or a lane's width behind, where the
+ * path turns round a corner, and the far end of its path may lie behind it where the way turns back round a wall.
  */
 export function aimAlong(
   x: number, y: number, first: { x: number; y: number }, lane: { x: number; y: number },
   next: (at: { x: number; y: number }) => { x: number; y: number } | null, barred: (tx: number, ty: number) => boolean,
-  goal?: { x: number; y: number }, kept?: { x: number; y: number },
+  toGo: (tx: number, ty: number) => number, goal?: { x: number; y: number }, kept?: { x: number; y: number },
 ): { x: number; y: number } {
   const path = [first];
   let at = first;
@@ -228,9 +229,9 @@ export function aimAlong(
   }
   const fresh = freshAim(x, y, path, lane, barred, goal);
   if (!kept || !Number.isFinite(kept.x)) return fresh;
-  const far = path[path.length - 1]!;
-  const kx = kept.x - x, ky = kept.y - y, hx = far.x + 0.5 - x, hy = far.y + 0.5 - y;
-  if (kx * kx + ky * ky <= KEEP_REACHED * KEEP_REACHED || kx * hx + ky * hy <= 0 || openLines(x, y, kept.x, kept.y, barred, KEEP_SLACK) === 0) return fresh;
+  const kx = kept.x - x, ky = kept.y - y;
+  const ahead = toGo(Math.floor(kept.x), Math.floor(kept.y)) < toGo(Math.floor(x), Math.floor(y));
+  if (kx * kx + ky * ky <= KEEP_REACHED * KEEP_REACHED || !ahead || openLines(x, y, kept.x, kept.y, barred, KEEP_SLACK) === 0) return fresh;
   return kept;
 }
 

@@ -5,7 +5,7 @@
  *
  *   node tools/v2-battle-audio.mjs ~/Desktop/Coding/MyProjects/game-assets/library/audio/sfx/space-combat-kit [cue …]
  *
- * Each source loses its leading silence, is cut to its length with a 60 ms fade-out, high-passed at 50 Hz, made mono at
+ * Each source loses its leading silence, is cut to its length with a 60 ms fade-out (and a 30 ms fade-in when cut from its middle), high-passed at 50 Hz, made mono at
  * 44.1 kHz, levelled to -16 LUFS and encoded as MP3 (VBR q4). It prints each cue's final length and size.
  */
 import { execFileSync } from 'node:child_process';
@@ -35,7 +35,18 @@ export const CUES = [
   // A chunk of loot landing in the rocket (owner 2026-12-06); one every 90 ms at most, so it stays short.
   ['loot', 'pickup.wav', 0.4],
   // A Repair ship's mend (review E2): a soft rising shimmer, picked over the kit's 3.5 s power-up hum.
-  ['mend', '../stylized-vfx-bundle/stylized-aoe-vfx--audio--wav--sergi--sfx-vefects-stylized-aoe-heal-burst-01.wav', 1.0],
+  // A mend (owner 2026-12-17: the heal-burst's rising hiss and bell rang like a warning): the warm low swell of a heal
+  // area's close, from its fullest part; no chime.
+  ['mend', `${AOE}sergi--sfx-vefects-stylized-aoe-heal-area-end-01.wav`, 0.7, 0.55],
+  // What became of a round (savaş okunabilirliği R1, 2026-12-17), picked by spectrogram of 5 each. A barrier stopping it:
+  // Kenney forceField_002, the brightest hum of the five (over 000/001/003/004), its 0.14 s swell skipped so the hum meets
+  // the round. A round glancing off: Kenney laserSmall_001, a falling ping in 0.24 s (over impactMetal_000–004, dull
+  // thuds with nothing over 500 Hz, and laserSmall_002, a longer fall that reads as a shot).
+  ['block', '../kenney-sci-fi-sounds/audio--forcefield-002.ogg', 0.45, 0.1],
+  ['ping', '../kenney-sci-fi-sounds/audio--lasersmall-001.ogg', 0.3],
+  // An Assassin's first strike (R8): Vefects slash-circle generic, one tight bright cut that dies fast (over slash dark,
+  // electric and circle electric/dark, broad and 1.4–1.7 s long).
+  ['strike', '../stylized-vfx-bundle/stylized-vfx--sounds--slashes-piercing--wav--sfx-slash-circle-generic.wav', 0.5, 0.04],
   // The capsules (Faz 5 step 5.8b): each lands with its own sound, swelling to the landing (DROP_S, 0.25 s). Picked of
   // 3 each by fit and by where the energy sits in the first 1.5 s: RAGE fire-burst (over buff-cast, bright and cute, and the
   // kit's 3.5 s power-up hum), MEND heal-burst-02 (over light-burst and the Repair ship's heal-burst-01), PLASMA
@@ -58,6 +69,8 @@ export function filterFor(keep, length, skip = 0) {
     'silenceremove=start_periods=1:start_threshold=-50dB',
     `atrim=start=${skip.toFixed(3)}:end=${(skip + kept).toFixed(3)}`,
     'asetpts=PTS-STARTPTS',
+    // Cut from the middle, it would start with a click.
+    ...(skip > 0 ? ['afade=t=in:st=0:d=0.03'] : []),
     `afade=t=out:st=${Math.max(0, kept - FADE).toFixed(3)}:d=${FADE}`,
     'highpass=f=50',
     'loudnorm=I=-16:TP=-1.5:LRA=11',

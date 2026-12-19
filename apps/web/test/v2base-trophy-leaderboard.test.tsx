@@ -31,6 +31,8 @@ describe('trophy ranking UI in a base season', () => {
       { rank: 2, playerId: 'p2', username: 'Bora', country: 'DE', planetId: 'w2', planetName: 'Altair', score: 800, km: 4, clan: null },
     ];
     client.setQueryData(['leaderboard'], { ranking: 'TROPHIES', honorEnabled: false, ladder, you: ladder[0] });
+    // A season's paid prize left over from v1 is not the base game's (owner 2026-12-18: no seasons any more).
+    client.setQueryData(['season'], { seasonReward: { ranking: 'HONOR', sourceSeasonId: 's1', displayRank: 1, rewardPlace: 1, programVersion: 1, alloy: 1, crystal: 1, deuterium: 1 } });
     const Wrapper = ({ children }: { children: ReactNode }) => (
       <QueryClientProvider client={client}>
         <ApiProvider api={api}>
@@ -41,8 +43,10 @@ describe('trophy ranking UI in a base season', () => {
       </QueryClientProvider>
     );
 
-    render(<Wrapper><LeaderboardScreen onFocusPlanet={vi.fn()} /></Wrapper>);
-    expect(screen.getByText('Kupa Sıralaması')).toBeInTheDocument();
+    const { container } = render(<Wrapper><LeaderboardScreen onFocusPlanet={vi.fn()} /></Wrapper>);
+    // The sheet's title already names it: no second heading over the list (owner 2026-12-18).
+    expect(screen.queryByText('Kupa Sıralaması')).toBeNull();
+    expect(container.querySelector('[data-season-prize-receipt]')).toBeNull();
     const list = screen.getByRole('list', { name: 'Kupa Sıralaması' });
     expect(within(list).getByText('Ayla')).toBeInTheDocument();
     expect(within(list).getByText('Komuta Merkezi 5')).toBeInTheDocument();

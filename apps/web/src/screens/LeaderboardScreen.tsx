@@ -109,7 +109,6 @@ export function LeaderboardScreen({ onFocusPlanet }: {
         amount: honorScore(BigInt(next.score) - BigInt(board.data.you.score)), commander: next.username,
       })}</p> : null}
     </div> : null}
-    {trophies ? <SectionTag as="h2">{t('leaderboard.trophyTitle')}</SectionTag> : null}
     <div className="gk-lb__search">
       <input
         type="search"
@@ -193,7 +192,8 @@ export function LeaderboardScreen({ onFocusPlanet }: {
 
   return (
     <div data-v2-leaderboard className="gk gk-lb">
-      <SeasonRewardReceipt receipt={season.data?.seasonReward} />
+      {/* The base game has no seasons (owner 2026-12-18): a v1 season's paid prize stays off its trophy board. */}
+      {trophies ? null : <SeasonRewardReceipt receipt={season.data?.seasonReward} />}
       {!trophies && board.data.honorEnabled ? <GameTabs<'HONOR' | 'DOMINION'>
         label={t('leaderboard.rankingChoice')}
         value={board.data.ranking === 'HONOR' ? 'HONOR' : 'DOMINION'}

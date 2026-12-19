@@ -46,7 +46,10 @@ export function forwardPace(dx: number, dy: number, yaw: number, seconds: number
 }
 
 /** A ship's flames: `yaw` as `Headings` gives it, `pace` in tiles a second; none in stealth (owner 2026-12-09 M2). */
-export function jetsOf(u: { idx: number; ship: ShipType; x: number; y: number; h?: number; team?: 'ATTACK' | 'DEFENSE'; faded?: boolean }, yaw: number, pace: number, seconds: number): Jet[] {
+/** A Rage capsule's drive (R5): its own red-violet (the capsule's `#e0367a`), hotter to read over the engines' own. */
+export const RAGE_JET = '#ff4a9a';
+
+export function jetsOf(u: { idx: number; ship: ShipType; x: number; y: number; h?: number; team?: 'ATTACK' | 'DEFENSE'; faded?: boolean; raged?: boolean }, yaw: number, pace: number, seconds: number): Jet[] {
   if (u.faded) return [];
   const n = NOZZLES[u.ship];
   const size = shipLook(u.ship);
@@ -58,7 +61,7 @@ export function jetsOf(u: { idx: number; ship: ShipType; x: number; y: number; h
     return {
       h: u.h ?? SHIP_H, x: u.x - fx * n.back * size + fy * side * size, y: u.y - fy * n.back * size - fx * side * size,
       dx: -fx, dy: -fy, length: size * (0.18 + 0.38 * push) * flicker, width: size * n.wide * 0.8 * (0.92 + 0.08 * Math.sin(t * 1.7)),
-      color: driveOf(u.ship),
+      color: u.raged === true ? RAGE_JET : driveOf(u.ship),
     };
   });
 }

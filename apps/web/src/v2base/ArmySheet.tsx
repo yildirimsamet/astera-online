@@ -11,7 +11,7 @@ import { RESOURCE_ART } from '../ui/assets.js';
 import { PART_ART, capsuleArt, itemArt } from './art.js';
 import { useShipArt } from './shipSkin.js';
 import { Sheet } from '../v2/kit/Sheet.js';
-import { partEffect, partSlots, refit, type ArmyView } from './armyModel.js';
+import { capsuleEffectKey, partEffect, partSlots, refit, type ArmyView } from './armyModel.js';
 import { PartDialog, usePartViews } from './PartDialog.js';
 import { costOf } from './cost.js';
 import { timeLeft } from './hudModel.js';
@@ -71,7 +71,7 @@ export function ArmySheet({ view, tree, now, tab, held, onTab, onOpenTree, onCom
       <ShipInfoSheet ship={about.ship} level={about.level} onClose={() => { setAbout(null); }}
         {...(row && next ? {
           research: {
-            cost: <CostLine cost={costOf(next.resource, next.cost)} held={held} time={<span className="gk-num">{countdown(next.seconds * 1000)}</span>} />,
+            cost: <CostLine cost={{ ...costOf(next.resource, next.cost), ...(next.deuterium > 0 ? { deuterium: next.deuterium } : {}) }} held={held} time={<span className="gk-num">{countdown(next.seconds * 1000)}</span>} />,
             refusal: row.refusal === 'LAB_TOO_LOW' ? t('base2.army.labNeeds', { level: next.lab }) : why(row.refusal),
             onResearch: () => { onCommand({ kind: 'RESEARCH', ship: about.ship }); setAbout(null); },
           },
@@ -142,9 +142,11 @@ export function ArmySheet({ view, tree, now, tab, held, onTab, onOpenTree, onCom
                       if (here) return <ShipCard key={r.ship} {...base} state="ready" footer={{ kind: 'running', text: countdown(timeLeft(running.endsAt - now)) }} />;
                       if (r.next === null) return <ShipCard key={r.ship} {...base} state="ready" footer={{ kind: 'note', text: t('base2.army.maxed') }} />;
                       const short = heldOf(held, r.next.resource) < r.next.cost;
+                      // A crystal step's deuterium beside it (owner 2026-12-18), as a ship's training shows it.
+                      const also = r.next.deuterium > 0 ? { also: { art: RESOURCE_ART.deuterium, amount: compact(r.next.deuterium), short: held.deuterium < r.next.deuterium } } : {};
                       return (
-                        <ShipCard key={r.ship} {...base} state={short ? 'short' : 'ready'}
-                          footer={{ kind: 'price', art: PRICE_ART[r.next.resource] ?? RESOURCE_ART.crystal, amount: compact(r.next.cost), short, room: cardClock(r.next.seconds), roomLabel: countdown(r.next.seconds * 1000), roomGlyph: 'clock' }} />
+                        <ShipCard key={r.ship} {...base} state={short || (also.also?.short ?? false) ? 'short' : 'ready'}
+                          footer={{ kind: 'price', art: PRICE_ART[r.next.resource] ?? RESOURCE_ART.crystal, amount: compact(r.next.cost), short, ...also, room: cardClock(r.next.seconds), roomLabel: countdown(r.next.seconds * 1000), roomGlyph: 'clock' }} />
                       );
                     })}
                   </div>
@@ -233,7 +235,7 @@ export function ArmySheet({ view, tree, now, tab, held, onTab, onOpenTree, onCom
                     actions={<GameButton tone="ghost" wide onPress={() => { setCapsuleInfo(null); }}>{t('base2.army.close')}</GameButton>}>
                     <div className="grid justify-items-center gap-2">
                       <img className="h-16 w-16 object-contain" src={capsuleArt(capsuleInfo)} alt="" draggable={false} />
-                      <p className="m-0 text-center">{t(`base2.capsules.items.${capsuleInfo}.effect`)}</p>
+                      <p className="m-0 text-center">{t(capsuleEffectKey(capsuleInfo))}</p>
                     </div>
                   </Dialog>
                 )}

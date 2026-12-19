@@ -1,7 +1,7 @@
 import { CAPSULES, GRID, type CapsuleType } from '@astera/rules/base2d';
 import {
-  BASE_SIDES, FIELD_GAP, FIELD_ROLE, MEYDAN, TAUNT_RADIUS, bodiesOf, createField, fieldToWorld, isFocusCommand, isOrderCommand,
-  type BaseSide, type BattleState, type FieldEvent, type FieldShip, type SiegeState, type SiegeZone,
+  BASE_SIDES, DOME, FIELD_GAP, WELL, FIELD_ROLE, MEYDAN, TAUNT_RADIUS, barrierClock, bodiesOf, createField, fieldToWorld, isFocusCommand, isOrderCommand, mendFatigue,
+  type BaseSide, type BattleState, type FieldEvent, type FieldShip, type FieldZone, type SiegeState, type SiegeZone,
 } from '@astera/rules/siege2d';
 import { ISO, fitZoom, tacticalPose, type Pose } from './cameraView.js';
 import { DROP_S } from './siegeFx.js';
@@ -70,13 +70,22 @@ export function battleSprites(live: LiveRaid): UnitSprite[] {
   const at = shipsAt(b);
   return b.field.ships.flatMap((u) => {
     const p = at.get(u.idx);
-    return u.alive && p ? [{ ...fieldSprite(u), x: p.x, y: p.y }] : [];
+    return u.alive && p ? [{ ...fieldSprite(u, b.field.zones), x: p.x, y: p.y }] : [];
   });
 }
 
-function fieldSprite(u: FieldShip): UnitSprite {
-  const sprite: UnitSprite = { idx: u.idx, ship: u.ship, team: u.team, x: u.x, y: u.y, health: u.maxHp > 0 ? u.hp / u.maxHp : 0, faded: u.stealth > 0, ...(u.jammed > 0 ? { jammed: true } : {}) };
-  return u.barrierMax > 0 ? { ...sprite, guard: guardOf(u) } : sprite;
+/**
+ * A ship as drawn. One state mark a ship (R5): jammed over torn armour over a Rage capsule's drive. Rage lifts only the
+ * attackers inside its reach, as the rules' `inZone` measures it.
+ */
+function fieldSprite(u: FieldShip, zones: readonly FieldZone[] = []): UnitSprite {
+  const raged = u.team === 'ATTACK' && u.jammed === 0 && u.shredTicks === 0 && zones.some((z) => z.capsule === 'RAGE' && Math.hypot(u.x - z.x, u.y - z.y) <= z.radius);
+  const sprite: UnitSprite = {
+    idx: u.idx, ship: u.ship, team: u.team, x: u.x, y: u.y, health: u.maxHp > 0 ? u.hp / u.maxHp : 0, faded: u.stealth > 0,
+    ...(u.jammed > 0 ? { jammed: true } : {}), ...(u.jammed === 0 && u.shredTicks > 0 ? { shredded: true } : {}), ...(raged ? { raged: true } : {}),
+  };
+  if (u.barrierMax <= 0) return sprite;
+  return { ...sprite, guard: guardOf(u), ...(u.down > 0 ? { back: 1 - u.down / (barrierClock(u.dome).downSeconds * MEYDAN.tickRate) } : {}) };
 }
 
 /** A Shield's barrier left, 0–1: nothing while it is broken or jammed (K1b). */
@@ -106,12 +115,60 @@ export function fieldYaw(b: BattleState, u: Pick<FieldShip, 'x' | 'y' | 'face'>)
   return Math.atan2(c.x - a.x, c.y - a.y);
 }
 
-/** The field's events as the siege's moments, in base tiles. */
+/** A hit's big moment (R4), by what made it: a Lancer's pierce, a Bomber's burst, or a ship gone (its wreck's shrapnel). */
+const bigMoment = (by: FieldShip): { an?: 'LANCE' | 'BOMB' | 'WRECK' } =>
+  (!by.alive ? { an: 'WRECK' } : by.ship === 'LANCER' ? { an: 'LANCE' } : by.ship === 'BOMBER' ? { an: 'BOMB' } : {});
+
+/**
+ * An Assassin's first strike (savaş okunabilirliği R8): the rules strike it harder once, on its first release, and tell
+ * no more. `seen` keeps the Assassins that have fired, `armed` those whose first round is still flying; the first round
+ * of theirs that lands is marked `first`. One a barrier stopped never lands, so it arms nothing. Keeps both sets.
+ */
+export function firstStrikes(seen: Set<number>, armed: Set<number>, moments: readonly SiegeMoment[]): SiegeMoment[] {
+  return moments.map((m) => {
+    if (m.from === undefined || m.by !== 'ASSASSIN') return m;
+    if (m.kind === 'BLOW' || m.kind === 'SHOT') {
+      if (!seen.has(m.from)) { seen.add(m.from); if (m.blocked !== true) armed.add(m.from); }
+      return m;
+    }
+    if ((m.kind === 'HIT' || m.kind === 'DEFLECT') && armed.delete(m.from)) return { ...m, first: true };
+    return m;
+  });
+}
+
+/**
+ * The field's events as the siege's moments, in base tiles. One shot, one outcome (savaş okunabilirliği R1, R6): a shot
+ * draws its flight; where it lands is its own moment, as the engine tells it when it lands — a HIT on the hull, a
+ * glancing DEFLECT (the hit and the armour's share folded into one), or, for a shot a barrier stopped, the GUARD. A
+ * Bulwark's hits one after another are one cleave: the first carries the ships the blast swept into.
+ */
 export function fieldMoments(b: BattleState, events: readonly FieldEvent[]): SiegeMoment[] {
   const ships = b.field.ships;
   const world = (x: number, y: number) => fieldToWorld(b.side, x, y);
   const out: SiegeMoment[] = [];
-  for (const e of events) {
+  // The Bulwark whose hits are running one after another, and the first of them, which carries the sweep.
+  const cleave: { by: number; first: SiegeMoment | undefined } = { by: -1, first: undefined };
+  for (let i = 0; i < events.length; i++) {
+    const e = events[i]!;
+    if (e.kind === 'HIT') {
+      const by = ships[e.by], to = ships[e.to];
+      if (!by || !to) continue;
+      const next = events[i + 1];
+      const glance = next?.kind === 'DEFLECT' && next.by === e.by && next.to === e.to ? next : undefined;
+      if (glance) i++;
+      const a = world(by.x, by.y), p = world(to.x, to.y);
+      const m: SiegeMoment = {
+        kind: glance ? 'DEFLECT' : 'HIT', by: by.ship, from: by.idx, to: to.idx, x0: a.x, y0: a.y, x1: p.x, y1: p.y,
+        amount: e.amount, weight: to.maxHp > 0 ? e.amount / to.maxHp : 0, foe: by.team === 'DEFENSE', ...bigMoment(by),
+        ...(glance ? { share: e.amount / (e.amount + glance.absorbed) } : {}),
+      };
+      const first = cleave.by === e.by && by.ship === 'BULWARK' ? cleave.first : undefined;
+      if (first) first.sweep = [...(first.sweep ?? []), { idx: to.idx, x: p.x, y: p.y }];
+      else { cleave.by = e.by; cleave.first = m; }
+      out.push(m);
+      continue;
+    }
+    cleave.by = -1;
     if (e.kind === 'DOWN') {
       const u = ships[e.to];
       if (!u) continue;
@@ -123,7 +180,7 @@ export function fieldMoments(b: BattleState, events: readonly FieldEvent[]): Sie
       const u = ships[e.to];
       if (!u) continue;
       const p = world(u.x, u.y), f = frontOf(b, u);
-      out.push({ kind: e.kind === 'OVERLOAD' ? 'SHATTER' : 'RAISE', by: u.ship, from: u.idx, x0: p.x, y0: p.y, x1: f.x, y1: f.y, foe: u.team === 'DEFENSE' });
+      out.push({ kind: e.kind === 'OVERLOAD' ? 'SHATTER' : 'RAISE', by: u.ship, from: u.idx, x0: p.x, y0: p.y, x1: f.x, y1: f.y, foe: u.team === 'DEFENSE', ...(u.dome > 0 ? { dome: u.dome } : {}) });
       continue;
     }
     if (e.kind === 'SHRAPNEL') {
@@ -139,8 +196,8 @@ export function fieldMoments(b: BattleState, events: readonly FieldEvent[]): Sie
       out.push({ kind: e.kind, by: by.ship, from: by.idx, to: to.idx, x0: a.x, y0: a.y, x1: p.x, y1: p.y });
       continue;
     }
-    // A landing draws nothing more here.
-    if (e.kind === 'BURST' || e.kind === 'HIT' || e.kind === 'WELL' || e.kind === 'PULSE') continue;
+    // A shell's burst, a well and a pulse are drawn by the shot that made them; the ships they hurt by their own HITs.
+    if (e.kind === 'BURST' || e.kind === 'WELL' || e.kind === 'PULSE') continue;
     const by = ships[e.by];
     if (!by) continue;
     const from = world(by.x, by.y);
@@ -155,22 +212,37 @@ export function fieldMoments(b: BattleState, events: readonly FieldEvent[]): Sie
         return [{ x: p.x, y: p.y, delay: flight * Math.min(1, Math.hypot(p.x - from.x, p.y - from.y) / run) }];
       });
       // No `to`: the beam is drawn to the end of its run, not cut at its mark (R2-F1).
-      out.push({ kind, by: by.ship, from: by.idx, x0: from.x, y0: from.y, x1: end.x, y1: end.y, flight, through });
+      out.push({ kind, by: by.ship, from: by.idx, x0: from.x, y0: from.y, x1: end.x, y1: end.y, flight, through, hurtApart: true });
       continue;
     }
     if (e.kind === 'SHELL') {
       const p = world(e.x, e.y);
-      out.push({ kind, by: by.ship, from: by.idx, x0: from.x, y0: from.y, x1: p.x, y1: p.y, flight: e.flight / MEYDAN.tickRate });
+      out.push({ kind, by: by.ship, from: by.idx, x0: from.x, y0: from.y, x1: p.x, y1: p.y, flight: e.flight / MEYDAN.tickRate, hurtApart: true });
       continue;
     }
     const to = ships[e.to];
     if (!to) continue;
     const p = world(to.x, to.y);
     const at = { by: by.ship, from: by.idx, to: to.idx, x0: from.x, y0: from.y, x1: p.x, y1: p.y };
-    if (e.kind === 'BLOCK') out.push({ kind: 'GUARD', ...at, by: to.ship, flight: e.flight / MEYDAN.tickRate, foe: to.team === 'DEFENSE' });
-    else if (e.kind === 'HEAL') out.push({ kind, ...at, amount: Math.round(e.amount) });
+    if (e.kind === 'BLOCK') {
+      const stopped = { by: to.ship, flight: e.flight / MEYDAN.tickRate, foe: to.team === 'DEFENSE' };
+      // A Guardian's dome stops it at its edge, where the rules say (G3): drawn there, not moved with the Guardian (no `to`).
+      if (to.dome > 0) { const edge = world(e.x, e.y); out.push({ kind: 'GUARD', from: by.idx, x0: from.x, y0: from.y, x1: edge.x, y1: edge.y, ...stopped, dome: to.dome }); }
+      else out.push({ kind: 'GUARD', ...at, ...stopped });
+    }
+    else if (e.kind === 'HEAL') {
+      // The rules tell a mend's splash right after its mark, from the same healer.
+      const splash = out.some((m) => m.kind === 'HEAL' && m.from === by.idx);
+      const to = ships[e.to];
+      out.push({ kind, ...at, amount: Math.round(e.amount), weight: to && to.maxHp > 0 ? e.amount / to.maxHp : 0, pace: mendFatigue(b.field.tick / MEYDAN.tickRate), ...(splash ? { splash: true } : {}) });
+    }
     else if (e.kind === 'AIM') out.push({ kind: 'AIM', ...at, aim: e.ticks / MEYDAN.tickRate, foe: by.team === 'DEFENSE' });
-    else out.push({ kind, ...at, flight: e.flight / MEYDAN.tickRate });
+    else {
+      // The engine tells a stopped shot right after it: SHOT, then BLOCK from the same gun.
+      const next = events[i + 1];
+      const blocked = next?.kind === 'BLOCK' && next.by === e.by;
+      out.push({ kind, ...at, flight: e.flight / MEYDAN.tickRate, hurtApart: true, ...(blocked ? { blocked: true } : {}) });
+    }
   }
   return out;
 }
@@ -252,9 +324,11 @@ export interface TauntRing {
   idx: number; x: number; y: number; radius: number; team: FieldShip['team'];
   /** The barrier's front: its ground angle (`ringYaw`), and what is left of it, 0–1 (K1b). */
   face: number; guard: number;
+  /** A Guardian's dome (G3): its reach in base tiles, the barrier being all round it; 0 for a Shield's front. */
+  dome: number;
   /**
-   * Whether its lure's dashed ring is drawn: round mine while lining up, and in the fight only round a Shield the player
-   * has chosen (savaş kalbi §10.4-4: a reach always on is noise under the swarm; owner 2026-12-09 M1: the home fleet's
+   * Whether its lure's dashed ring is drawn: never while lining up (owner 2026-12-18), and in the fight only round a Shield
+   * the player has chosen (savaş kalbi §10.4-4: a reach always on is noise under the swarm; owner 2026-12-09 M1: the home fleet's
    * piled into one red smear, "Effect'e boğmamalıyız").
    */
   lure: boolean;
@@ -267,11 +341,13 @@ export function tauntRings(live: LiveRaid): TauntRing[] {
     // Each side's front tanks face the other's field: mine the base, the home fleet's (seen in the scout) the attacker.
     const here = fieldToWorld(live.side, 0, 0);
     const face = { ATTACK: ringYaw(here, fieldToWorld(live.side, 0, -1)), DEFENSE: ringYaw(here, fieldToWorld(live.side, 0, 1)) };
-    return battleSprites(live).filter((u) => FIELD_ROLE[u.ship].taunts || (FIELD_ROLE[u.ship].barrier ?? 0) > 0)
+    return battleSprites(live).filter((u) => FIELD_ROLE[u.ship].taunts || (FIELD_ROLE[u.ship].barrier ?? FIELD_ROLE[u.ship].dome ?? 0) > 0)
       .map((u) => ({
         idx: u.idx, x: u.x, y: u.y, radius: TAUNT_RADIUS, team: u.team, face: face[u.team],
-        guard: (FIELD_ROLE[u.ship].barrier ?? 0) > 0 ? 1 : 0,
-        lure: FIELD_ROLE[u.ship].taunts && u.team === 'ATTACK',
+        guard: (FIELD_ROLE[u.ship].barrier ?? FIELD_ROLE[u.ship].dome ?? 0) > 0 ? 1 : 0,
+        dome: FIELD_ROLE[u.ship].dome !== undefined ? DOME.radius : 0,
+        // No lure while lining up (owner 2026-12-18: the rings over every Shield read as nothing); only its wall.
+        lure: false,
       }));
   }
   if (b.phase === 'SIEGE') return siegeRings(b.siege);
@@ -279,7 +355,7 @@ export function tauntRings(live: LiveRaid): TauntRing[] {
   return b.field.ships.filter((u) => u.alive && (u.taunts || u.barrierMax > 0) && u.jammed === 0).map((u) => {
     const at = fieldToWorld(b.side, u.x, u.y);
     const lure = u.taunts && u.team === 'ATTACK' && chosen.has(u.fleetIdx);
-    return { idx: u.idx, ...at, radius: TAUNT_RADIUS, team: u.team, face: ringYaw(at, frontOf(b, u)), guard: u.barrierMax > 0 ? guardOf(u) : 0, lure };
+    return { idx: u.idx, ...at, radius: TAUNT_RADIUS, team: u.team, face: ringYaw(at, frontOf(b, u)), guard: u.barrierMax > 0 ? guardOf(u) : 0, dome: u.dome, lure };
   });
 }
 
@@ -290,11 +366,18 @@ export function tauntRings(live: LiveRaid): TauntRing[] {
 export function siegeRings(s: SiegeState): TauntRing[] {
   return s.units.filter((u) => u.alive && u.barrierMax > 0).map((u) => ({
     idx: u.idx, x: u.x, y: u.y, radius: TAUNT_RADIUS, team: u.team,
-    face: ringYaw(u, { x: u.x + Math.cos(u.face), y: u.y + Math.sin(u.face) }), guard: barrierLeft(u), lure: false,
+    face: ringYaw(u, { x: u.x + Math.cos(u.face), y: u.y + Math.sin(u.face) }), guard: barrierLeft(u), dome: u.dome, lure: false,
   }));
 }
 
 /** The capsules lying now: those thrown on the field (turned onto the base's tiles), then the siege's own. */
+/** Each Vortex well still open on the field (R5): where it is on the base, its reach (tiles) and its seconds left. */
+export function battleWells(live: LiveRaid): { x: number; y: number; radius: number; left: number }[] {
+  const b = live.battle;
+  if (b?.phase !== 'FIELD') return [];
+  return b.field.wells.filter((w) => w.until > b.field.tick).map((w) => ({ ...fieldToWorld(b.side, w.x, w.y), radius: WELL.radius, left: (w.until - b.field.tick) / MEYDAN.tickRate }));
+}
+
 /** Field zones are numbered from here (`battleZones`): their ticks are the field's, not the siege's. */
 export const FIELD_ZONE_ID = 10_000;
 
@@ -467,6 +550,28 @@ const LINE_TICKS = 24;
  * An order's mark on what it was sent at (a building, or on the field a foe ship, `ship:<idx>`): where, how high, how far
  * through its time (0–1), and the ships' lines while they last.
  */
+/**
+ * THE ORDER'S TRAIL (owner 2026-12-18: the red lines from each ship looked ugly). One line of chevrons on the ground from
+ * the middle of the ships sent to just short of the target's edge, `gap` apart, pointing at it; the farthest are dropped
+ * past `most`, so the trail always ends at the target.
+ */
+export const TRAIL = { gap: 2.4, most: 7, size: 1.9 } as const;
+export function orderTrail(m: TargetMark): { dir: { x: number; y: number }; points: { x: number; y: number }[] } {
+  const n = m.from.length;
+  const sx = m.from.reduce((a, p) => a + p.x, 0) / Math.max(1, n);
+  const sy = m.from.reduce((a, p) => a + p.y, 0) / Math.max(1, n);
+  const dx = m.x - sx, dy = m.y - sy, d = Math.hypot(dx, dy) || 1;
+  const dir = { x: dx / d, y: dy / d };
+  const stop = d - m.size * 0.6;
+  if (n === 0 || stop < TRAIL.gap * 2) return { dir, points: [] };
+  const count = Math.min(TRAIL.most, Math.floor(stop / TRAIL.gap));
+  const points = Array.from({ length: count }, (_, i) => {
+    const along = stop - (count - 1 - i) * TRAIL.gap;
+    return { x: sx + dir.x * along, y: sy + dir.y * along };
+  });
+  return { dir, points };
+}
+
 export interface TargetMark { building: string; x: number; y: number; height: number; size: number; age: number; from: { x: number; y: number }[] }
 export function targetMarks(live: LiveRaid): TargetMark[] {
   const b = live.battle;

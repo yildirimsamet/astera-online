@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  TREE_NODES, TREE_NODE_IDS, applyCommand, nodeCost, settleDoc, speedUpGems, starterBase, treeNodeSpec,
+  TREE_NODES, TREE_NODE_IDS, V2_HIDDEN_TREE_NODES, V2_WALLS_ENABLED, applyCommand, nodeCost, settleDoc, speedUpGems, starterBase, treeNodeSpec,
   type BaseDoc, type TreeLevels, type TreeNodeId,
 } from '@astera/rules/base2d';
 import {
@@ -73,7 +73,8 @@ describe('treeView: edges', () => {
 
   it('has an edge from every chain node to the one before it, from the trunk to the hub, the hub to both roots, the roots to every chain head and the chain ends to their tip', () => {
     const doc = base();
-    for (const n of TREE_NODES) {
+    // A node closed while walls are hidden (owner 2026-12-17) has no edges: the chain before it ends the branch.
+    for (const n of TREE_NODES.filter((m) => !V2_HIDDEN_TREE_NODES.has(m.id))) {
       if (n.prereq !== null) expect(edgeOf(doc, n.prereq, n.id)).toBeDefined();
       if (n.branch === 'TRUNK') expect(edgeOf(doc, n.id, 'HUB')).toBeDefined();
       if (n.branch !== 'TRUNK' && !n.tip && n.prereq === null) expect(edgeOf(doc, n.branch === 'ATTACK' ? 'BRANCH_ATTACK' : 'BRANCH_DEFENCE', n.id)).toBeDefined();
@@ -82,7 +83,7 @@ describe('treeView: edges', () => {
     expect(edgeOf(doc, 'HUB', 'BRANCH_DEFENCE')).toBeDefined();
     for (const end of ['FAST_PROBE', 'HULL_PLATE', 'FIELD_REPAIR']) expect(edgeOf(doc, end as TreeNodeId, 'SIEGE_MASTER')).toBeDefined();
     // SCRAMBLE is gone (owner 2026-12-16): Trap Charge ends the turret chain.
-    for (const end of ['BARRIER_POWER', 'TRAP_CHARGE', 'BURIED_VAULTS']) expect(edgeOf(doc, end as TreeNodeId, 'FORTRESS_SHIELD')).toBeDefined();
+    for (const end of [V2_WALLS_ENABLED ? 'BARRIER_POWER' : 'HARD_BUILDINGS', 'TRAP_CHARGE', 'BURIED_VAULTS']) expect(edgeOf(doc, end as TreeNodeId, 'FORTRESS_SHIELD')).toBeDefined();
     const ids = treeView(doc, T0).edges.map((e) => e.id);
     expect(new Set(ids).size).toBe(ids.length);
   });
@@ -110,7 +111,7 @@ describe('treeView: edges', () => {
   it('tags each edge with its branch so the screen can paint it in the branch colour', () => {
     const edges = treeView(base(), T0).edges;
     expect(edges.find((e) => e.to === 'FUEL_CYCLE')!.branch).toBe('ATTACK');
-    expect(edges.find((e) => e.to === 'BARRIER_POWER')!.branch).toBe('DEFENCE');
+    expect(edges.find((e) => e.to === 'TRAP_CHARGE')!.branch).toBe('DEFENCE');
     expect(edges.find((e) => e.from === 'ORE_YIELD')!.branch).toBe('TRUNK');
     expect(edges.find((e) => e.to === 'BRANCH_DEFENCE')!.branch).toBe('DEFENCE');
   });
@@ -180,7 +181,7 @@ describe('treeView: node states and why a node is locked', () => {
     expect(branches).toEqual({
       TRUNK: { levels: 4, max: 12, open: true },
       ATTACK: { levels: 3, max: 25, open: true },
-      DEFENCE: { levels: 1, max: 22, open: true },
+      DEFENCE: { levels: 1, max: V2_WALLS_ENABLED ? 22 : 18, open: true },
     });
     expect(treeView(base({ ORE_YIELD: 1 }), T0).branches.ATTACK.open).toBe(false);
   });
@@ -247,6 +248,8 @@ describe('effectParts and keepSignedPercent', () => {
  */
 describe('tree cards and their routes', () => {
   const slots = [...TREE_NODE_IDS, 'BRANCH_ATTACK', 'BRANCH_DEFENCE'] as const;
+  /** A closed node's card is not drawn: a line may pass its empty place. */
+  const hidden: ReadonlySet<string> = V2_HIDDEN_TREE_NODES;
   const overlaps = (a: TreeBox, b: TreeBox) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 
   it('lays the cards apart and inside the canvas', () => {
@@ -280,7 +283,7 @@ describe('tree cards and their routes', () => {
     for (const e of treeView(base(), T0).edges) {
       const route = edgeRoute(e);
       for (const s of slots) {
-        if (s === e.from || s === e.to) continue;
+        if (s === e.from || s === e.to || hidden.has(s)) continue;
         const box = treeBox(s);
         for (let i = 1; i < route.length; i++) {
           const [p, q] = [route[i - 1]!, route[i]!];

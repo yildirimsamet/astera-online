@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PROBE_DEFENCE, radarRange } from '@astera/rules';
+import { V2_WALLS_ENABLED } from '@astera/rules/base2d';
 import i18n from '../src/i18n/index.js';
 import { infoOf } from '../src/v2base/infoModel.js';
 import { KIT_MODELS } from '../src/v2base/kitModels.js';
@@ -34,10 +35,11 @@ describe('the sensor buildings on the base', () => {
     expect(one.notes).toContainEqual({ key: 'batteryNeeds', params: { level: PROBE_DEFENCE.levels[1].requiredRadar, for: 2 } });
   });
 
-  it('the Interception Ramp is hidden from the defence shop and CC unlock preview while off, keeping Probe Battery and Walls open and its card intact', () => {
+  it('the Interception Ramp is hidden from the defence shop and CC unlock preview while off, keeping Probe Battery open and its card intact (walls: `v2base-walls-hidden.test.tsx`)', () => {
     expect(SHOP_TABS.DEFENSE).not.toContain('INTERCEPT_RAMP');
     expect(SHOP_TABS.DEFENSE).toContain('PROBE_BATTERY');
-    expect(SHOP_TABS.DEFENSE).toContain('ENERGY_WALL');
+    const defence: readonly string[] = SHOP_TABS.DEFENSE;
+    expect(defence.includes('ENERGY_WALL')).toBe(V2_WALLS_ENABLED);
     expect(infoOf('COMMAND_CENTER', 4).unlocks.some((u) => u.type === 'INTERCEPT_RAMP')).toBe(false);
     expect(KIT_MODELS.INTERCEPT_RAMP[0]?.node).toBe('INTERCEPT_RAMP');
     expect(i18n.t('base2.items.INTERCEPT_RAMP')).not.toContain('base2.');

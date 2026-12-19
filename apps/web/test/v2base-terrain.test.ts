@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { GRID } from '@astera/rules/base2d';
 import { LAND_MODELS } from '../src/v2base/landModels.generated.js';
@@ -318,5 +319,30 @@ describe('v2 ground zones', () => {
       const apart = f.x0 >= base.x1 || f.x1 <= base.x0 || f.z0 >= base.z1 || f.z1 <= base.z0;
       expect(apart, side).toBe(true);
     }
+  });
+});
+
+/**
+ * Optimisation 2026-12-18: the land's ~650 rocks were checked each against every rock placed before it (~0.2 s of a
+ * battle opening at 4× CPU). The quicker check must grow the very same land: these fingerprints were taken from the
+ * code before the change.
+ */
+describe('the border rocks, grown quicker', () => {
+  it('grows the very same rocks for a seed as before', () => {
+    const golden: [number, number, string][] = [[1, 649, '34e0498c34df60c3'], [7, 652, '8b086dd67aa79234'], [42, 646, '0077591eaa9e1e71'], [9001, 647, '70b434aed83eb365'], [123456, 653, '1342801189891c76']];
+    for (const [seed, count, print] of golden) {
+      const rocks = borderRocks(seed);
+      expect(rocks.length).toBe(count);
+      expect(createHash('sha256').update(JSON.stringify(rocks)).digest('hex').slice(0, 16)).toBe(print);
+    }
+  });
+
+  it('grows a seed once: the next screen reuses the land, each caller its own list', () => {
+    const first = borderRocks(31);
+    const again = borderRocks(31);
+    expect(again).toEqual(first);
+    expect(again).not.toBe(first);
+    first.pop();
+    expect(borderRocks(31)).toEqual(again);
   });
 });

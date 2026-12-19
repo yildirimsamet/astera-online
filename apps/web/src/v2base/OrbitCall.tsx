@@ -7,7 +7,8 @@ import { myRaids, raidDisplayTitle, raidStatus } from './raidModel.js';
 
 /**
  * THE FLEET OVER ITS TARGET, CALLED ON THE GALAXY (owner 2026-12-03: the battle starts here too, without going to the
- * base). One press starts it; folded it stays a strip, and behind a selection a chip, until the orbit ends.
+ * base). One press starts it; folded it stays a strip, and behind a selection a chip, until the orbit ends. Red and short
+ * (owner 2026-12-18: "dikkat çekmeli, gözden kaçmamalı", it stood too big): the press beside the title.
  */
 export const orbitCall = (raids: readonly RaidView[]): RaidView | null => myRaids(raids).find((r) => r.status === 'ORBIT_READY') ?? null;
 
@@ -28,16 +29,16 @@ export function OrbitCall({ raid, world, now, onAttack, onLook }: {
   const title = raidDisplayTitle(raid, world);
   if (folded) {
     return (
-      <ContextStrip tone="self" glyph="attack" eyebrow={eyebrow} title={left === null ? title : `${title} · ${countdown(left)}`}
+      <ContextStrip tone="hostile" glyph="attack" eyebrow={eyebrow} title={left === null ? title : `${title} · ${countdown(left)}`}
         label={t('directives.show')} onPress={() => { setFolded(false); }} />
     );
   }
   return (
-    <ContextCard tone="self" glyph="attack" eyebrow={eyebrow} title={title}
+    <ContextCard tone="hostile" inline glyph="attack" eyebrow={eyebrow} title={title}
       {...(left === null ? {} : { timer: { remaining: left, total: status.totalMs, text: countdown(left) } })}
       tools={<RoundButton small glyph="eye" label={t('slot.look')} onPress={onLook} />}
       dismissLabel={t('slot.dismiss')} onDismiss={() => { setFolded(true); }}
-      {...(status.canAttack ? { actions: <GameButton tone="action" heavy wide glyph="attack" onPress={onAttack}>{t('base2.raid.begin')}</GameButton> } : {})}
+      {...(status.canAttack ? { actions: <GameButton tone="action" size="sm" heavy glyph="attack" onPress={onAttack}>{t('base2.raid.begin')}</GameButton> } : {})}
     >
       {status.waiting ? t('base2.raid.waiting') : undefined}
     </ContextCard>

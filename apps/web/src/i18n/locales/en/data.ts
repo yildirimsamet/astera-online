@@ -354,10 +354,10 @@ export const vocabulary = {
     },
     GUARDIAN: {
       name: "Warden",
-      tag: "Shields nearby ships",
-      role: "A heavy escort that follows friendly ships and cuts the damage they take nearby.",
-      pitch: "Makes Snipers and Bombers last far longer under fire. Its own damage is low.",
-      detail: "Warden stays beside the nearest friendly ship and nearby allies take less damage. Lancers pierce it; keep it away from them.",
+      tag: "Covers allies with its dome",
+      role: "A heavy escort that stays beside friendly ships and raises a protective dome around itself.",
+      pitch: "Snipers and Bombers under its dome are safe from fire coming in from outside. Its own damage is low.",
+      detail: "Warden moves beside the allies under the most fire and raises its dome. The dome stops shots from outside; an enemy that gets inside fires freely. Worn out, the dome drops for a while; an EMP drops it at once.",
     },
     LANCER: {
       name: 'Lancer',

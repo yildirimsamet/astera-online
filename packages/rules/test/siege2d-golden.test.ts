@@ -14,10 +14,17 @@ const GOLDEN: Record<string, string> = {
   // 2026-12-16 (owner: the siege's garrison code is gone): no home ship leaves a hangar in the siege any more; the
   // home fleet fights on the field (battle-golden). These raids now meet guns, walls and traps only.
   // 2026-12-16 (step 5.5): guns at B 40 (GUN_BASE), walls at 950 (WALL_BASE), from the realistic-fleet tournament (G5).
-  km5Mixed: '9b512d50@5032 70% 2★',
-  specialsRaid: '33cc3313@2356 22% 0★',
-  capsulesRaid: '3483cb40@4793 61% 2★',
-  g9SynergyRaid: '8e0cf0dd@4794 61% 1★',
+  // 2026-12-17 (v4.2): a ship keeps the point it aims at through a breach whose way turns back round a wall beyond
+  // (flow `aimAlong` judges "ahead" by the way left to go, not by the far end of its path).
+  // 2026-12-17 (owner K2, docs/savas-zekasi-plani-2026-12-16.md §6 G3): the Guardian's dome takes the guns' shots at
+  // the ships under it (g9: 61 % 1★ → 100 % 3★ with a pool of 220; calibrated in a step of its own).
+  // 2026-12-17 (F6, same plan §6): the siege's menders and Guardians take the field's commander (mind/siegeCommander.ts):
+  // menders spread over the hurt, a Guardian sits by the most valuable group (owner B); a mend lands as on the field
+  // (`mendLanding`). Results alike, times moved.
+  km5Mixed: 'ab2bff11@5030 70% 2★',
+  specialsRaid: 'd5216897@2354 22% 0★',
+  capsulesRaid: 'dcda77b2@4822 67% 2★',
+  g9SynergyRaid: '8144f7d7@2427 100% 3★',
 };
 
 describe('siege2d golden sieges', () => {

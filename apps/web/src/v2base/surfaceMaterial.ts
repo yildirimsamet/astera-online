@@ -27,29 +27,39 @@ export type SurfaceShade = z.infer<typeof Shade>;
 /** surfaces.json, as the pipeline wrote it. */
 export const readSurfaceMeta = (raw: unknown): SurfaceMeta => Meta.parse(raw);
 
-/** The stacked picture (layer 0 on top, RGBA) as one texture array's bytes: R alone (detail) or R and G (normal). */
-export function layerData(rgba: Uint8ClampedArray, layers: number, size: number, channels: 1 | 2): Uint8Array {
-  const pixels = layers * size * size;
-  if (rgba.length !== pixels * 4) throw new Error(`surfaces: ${String(rgba.length / 4)} px, expected ${String(pixels)}`);
-  const out = new Uint8Array(pixels * channels);
-  for (let p = 0; p < pixels; p++) for (let c = 0; c < channels; c++) out[p * channels + c] = rgba[p * 4 + c] ?? 0;
-  return out;
+/** The stacked picture as a texture array's image: its layers sliced top to bottom. */
+interface Stacked { data: HTMLImageElement; width: number; height: number; depth: number }
+
+/**
+ * A texture array laid from one picture as WebGL 2 uploads it: three tells an array texture by `isDataArrayTexture` and
+ * hands its `image.data` to `texSubImage3D`, which takes a picture as well as bytes and slices it into the layers,
+ * keeping the channels the format names. Optimisation 2026-12-18: no 2D canvas read back and copy (`getImageData`),
+ * ~0.5 s of a battle opening at 4× CPU.
+ */
+export class PictureArrayTexture extends THREE.Texture<Stacked> {
+  readonly isDataArrayTexture = true;
+  wrapR: THREE.Wrapping = THREE.ClampToEdgeWrapping;
+  // Unflipped, as a data array is: flipped, the stack would come out with its layers in reverse.
+  override flipY = false;
+  readonly layerUpdates = new Set<number>();
 }
 
-export function arrayTexture(image: HTMLImageElement, meta: SurfaceMeta, channels: 1 | 2): THREE.DataArrayTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = image.width;
-  canvas.height = image.height;
-  const context = canvas.getContext('2d', { willReadFrequently: true });
-  if (!context) throw new Error('surfaces: no 2D canvas');
-  context.drawImage(image, 0, 0);
-  const rgba = context.getImageData(0, 0, image.width, image.height).data;
-  return layerTexture(layerData(rgba, meta.layers.length, meta.size, channels), meta.size, meta.layers.length, channels);
+/** The stacked picture (layer 0 on top) as one texture array: R alone (detail) or R and G (normal). */
+export function arrayTexture(image: HTMLImageElement, meta: SurfaceMeta, channels: 1 | 2): PictureArrayTexture {
+  const { size, layers } = meta;
+  if (image.width !== size || image.height !== size * layers.length) {
+    throw new Error(`surfaces: ${String(image.width)} × ${String(image.height)} px, expected ${String(size)} × ${String(size * layers.length)}`);
+  }
+  return layered(new PictureArrayTexture({ data: image, width: size, height: size, depth: layers.length }), channels);
 }
 
 /** Square layers of one (detail) or two (normal) channels as the surface material samples them. */
 export function layerTexture(data: Uint8Array, size: number, layers: number, channels: 1 | 2): THREE.DataArrayTexture {
-  const texture = new THREE.DataArrayTexture(data, size, size, layers);
+  return layered(new THREE.DataArrayTexture(data, size, size, layers), channels);
+}
+
+/** How the surface material samples its layers. */
+function layered<T extends THREE.Texture>(texture: T, channels: 1 | 2): T {
   texture.format = channels === 1 ? THREE.RedFormat : THREE.RGFormat;
   texture.colorSpace = THREE.NoColorSpace;
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
@@ -141,7 +151,7 @@ function swap(source: string, chunk: string, by: string): string {
 }
 
 /** Teaches three's standard material to read a face from its corners, the shared arrays and the building's bake. */
-export function injectSurface(shader: Shader, detail: THREE.DataArrayTexture, normal: THREE.DataArrayTexture, shade: SurfaceShade,
+export function injectSurface(shader: Shader, detail: THREE.Texture, normal: THREE.Texture, shade: SurfaceShade,
   bake: THREE.Texture | null = null): void {
   if (bake) shader.uniforms.surfBake = { value: bake };
   shader.uniforms.surfDetail = { value: detail };
@@ -163,7 +173,7 @@ export function injectSurface(shader: Shader, detail: THREE.DataArrayTexture, no
  * The material the pipeline buildings draw with: one program for all of them, a second for those with a bake (each
  * baked building its own material over that program, differing only in its bake texture).
  */
-export function surfaceMaterial(detail: THREE.DataArrayTexture, normal: THREE.DataArrayTexture, meta: SurfaceMeta,
+export function surfaceMaterial(detail: THREE.Texture, normal: THREE.Texture, meta: SurfaceMeta,
   env: THREE.Texture | null, reflection: number, bake: THREE.Texture | null = null): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ name: SURFACE, envMap: env, envMapIntensity: reflection });
   if (bake) m.defines = { SURF_BAKE: '' };

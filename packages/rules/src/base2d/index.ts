@@ -19,6 +19,7 @@ export * from './probe.js';
 export * from './templates.js';
 export * from './neutral.js';
 export * from './weapons.js';
+export * from './flags.js';
 export * from './tech.js';
 export * from './capsules.js';
 export * from './modules.js';

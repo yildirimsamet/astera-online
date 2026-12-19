@@ -47,11 +47,20 @@ describe('base2d ships and hangars', () => {
   });
 
   it('research to the next level costs what the CoC archetype costs and needs its lab level', () => {
-    expect(researchStep('SWARM', 1)).toEqual({ toLevel: 2, cost: 10_000, resource: 'CRYSTAL', seconds: 1800, lab: 1 });
+    expect(researchStep('SWARM', 1)).toEqual({ toLevel: 2, cost: 10_000, resource: 'CRYSTAL', deuterium: 100, seconds: 1800, lab: 1 });
     expect(researchStep('REPAIR', 1)).toMatchObject({ toLevel: 2, lab: 1 });
-    expect(researchStep('ASSASSIN', 1)).toMatchObject({ cost: 2000, resource: 'DEUTERIUM', lab: 5 });
+    expect(researchStep('ASSASSIN', 1)).toMatchObject({ cost: 2000, resource: 'DEUTERIUM', deuterium: 0, lab: 5 });
     expect(researchStep('SWARM', 5)).toBeNull();
     expect(researchStep('REPAIR', 5)).toBeNull();
+  });
+
+  it('a crystal research step also asks one hundredth of its crystal in deuterium (owner 2026-12-18)', () => {
+    for (const t of SHIP_TYPES) {
+      for (let l = 1; l < SHIPS[t].maxLevel; l++) {
+        const step = researchStep(t, l)!;
+        expect(step.deuterium, `${t} ${String(l)}`).toBe(step.resource === 'CRYSTAL' ? Math.ceil(step.cost / 100) : 0);
+      }
+    }
   });
 
   it('every research step is reachable inside KM 1–10 (lab ≤ 8)', () => {

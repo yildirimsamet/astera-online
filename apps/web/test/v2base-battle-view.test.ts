@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { MEYDAN, TAUNT_RADIUS, fieldToWorld, queueBattleCapsules, sampleKm5Base, sampleShips, type FleetShip } from '@astera/rules/siege2d';
+import { BARRIER, MEYDAN, TAUNT_RADIUS, fieldToWorld, mendFatigue, queueBattleCapsules, sampleKm5Base, sampleShips, type FleetShip } from '@astera/rules/siege2d';
 import { readFileSync } from 'node:fs';
 import { ISO, screenOf, tacticalPose } from '../src/v2base/cameraView.js';
-import { FOLLOW_STEP, MARK, askFocus, cameraCue, lineUpYaw, scoreShown, battleForce, fieldFollow, fieldFrame, raidPose, battleSprites, chosenRings, fieldMarks, fieldMoments, fieldYaw, battleZones, fieldFrames, homeMiddle, neutralHatch, targetMarks, tauntRings } from '../src/v2base/battleView.js';
+import { FOLLOW_STEP, MARK, askFocus, cameraCue, lineUpYaw, scoreShown, battleForce, fieldFollow, fieldFrame, raidPose, battleSprites, battleWells, chosenRings, fieldMarks, fieldMoments, firstStrikes, fieldYaw, battleZones, fieldFrames, homeMiddle, neutralHatch, orderTrail, TRAIL, targetMarks, tauntRings } from '../src/v2base/battleView.js';
 import { advanceLive, beginBattle, cancelSide, chooseSide, chooseType, commitPlan, confirmSide, orderAt, placeAt, scoutSession, shipsAt, takeFieldEvents, tapShip, type LiveRaid } from '../src/v2base/liveRaid.js';
+import type { SiegeMoment } from '../src/v2base/siegeView.js';
 import { FIELD, FIELD_REACH, lineUpZoom, zoomRange } from '../src/v2base/terrain.js';
 
 /**
@@ -47,10 +48,11 @@ describe('v2 battle view: the fleets on the field', () => {
     const rings = tauntRings(s);
     const mine = rings.find((r) => r.team === 'ATTACK')!, theirs = rings.find((r) => r.team === 'DEFENSE')!;
     expect(Math.abs(Math.abs(mine.face - theirs.face) - Math.PI)).toBeLessThan(1e-9);
-    // Owner 2026-12-09 (M1, "Effect'e boğmamalıyız"): the home Shields' lure fields piled into one red smear; while
-    // lining up only mine show their reach, the home fleet's only their wall.
-    expect(mine.lure).toBe(true);
+    // Owner 2026-12-09 (M1, "Effect'e boğmamalıyız"): the home Shields' lure fields piled into one red smear; owner
+    // 2026-12-18 ("bir halt anlaşılmıyor"): while lining up no lure shows at all, each Shield only its wall.
+    expect(mine.lure).toBe(false);
     expect(theirs.lure).toBe(false);
+    expect(mine.guard).toBe(1);
     expect(theirs.guard).toBe(1);
   });
   it('the camera over a touched field looks at the middle of the home fleet', () => {
@@ -154,15 +156,19 @@ describe('v2 battle view: the Shield barrier is seen (K1b / X4, owner 2026-12-07
     expect(battleSprites(s).find((u) => u.ship !== 'SHIELD')!.guard).toBeUndefined();
     shield.down = 30;
     expect(tauntRings(s).find((r) => r.idx === shield.idx)!.guard).toBe(0);
+    // R3: a broken barrier's sprite tells how near its return is, 0 just broken to 1 raised.
+    expect(battleSprites(s).find((u) => u.idx === shield.idx)!.back).toBeCloseTo(1 - 30 / (BARRIER.downSeconds * MEYDAN.tickRate), 9);
+    shield.down = 0;
+    expect(battleSprites(s).find((u) => u.idx === shield.idx)!.back).toBeUndefined();
   });
-  it('my lure rings show while lining up, and in the fight only round a Shield the player has chosen (savaş kalbi §10.4-4)', () => {
+  it('no lure ring while lining up (owner 2026-12-18); in the fight only round a Shield the player has chosen (savaş kalbi §10.4-4)', () => {
     const before = scouted();
     chooseSide(before, 'S');
     confirmSide(before);
     chooseType(before, 'SHIELD');
     expect(placeAt(before, 24, FRONT + 6)).not.toBeNull();
     expect(tauntRings(before).length).toBeGreaterThan(0);
-    expect(tauntRings(before).filter((r) => r.team === 'ATTACK').every((r) => r.lure)).toBe(true);
+    expect(tauntRings(before).some((r) => r.lure)).toBe(false);
     const s = live();
     const b = s.battle!;
     expect(tauntRings(s).some((r) => r.lure)).toBe(false);
@@ -219,8 +225,197 @@ describe('v2 battle view: the parts’ and armour’s moments (Faz 4)', () => {
   });
 });
 
+/**
+ * ONE SHOT, ONE OUTCOME (savaş okunabilirliği 2026-12-17 R1, R6). A round that lands on the hull, one the armour turns
+ * and one a barrier stops must never look alike: the field's engine says which happened, when the round lands, so the
+ * shot draws its flight and each landing draws itself, sized by what it really did.
+ */
+describe('v2 battle view: one shot, one outcome (savaş okunabilirliği R1, R6)', () => {
+  const pair = (b: NonNullable<LiveRaid['battle']>) => [b.field.ships.find((u) => u.team === 'ATTACK')!, b.field.ships.find((u) => u.team === 'DEFENSE')!] as const;
+
+  it('a field shot, lance and shell leave their landing to its own moment', () => {
+    const b = live().battle!;
+    const [a, d] = pair(b);
+    const out = fieldMoments(b, [
+      { kind: 'SHOT', by: a.idx, to: d.idx, flight: 15 },
+      { kind: 'LANCE', by: a.idx, to: d.idx, x: d.x, y: d.y - 3, flight: 18, through: [d.idx] },
+      { kind: 'SHELL', by: a.idx, x: d.x, y: d.y, flight: 20 },
+    ]);
+    expect(out.map((m) => m.hurtApart)).toEqual([true, true, true]);
+    expect(out.some((m) => m.blocked)).toBe(false);
+  });
+
+  it('a hit lands on the struck ship as its own moment: how much it took, and what share of its whole health', () => {
+    const b = live().battle!;
+    const [a, d] = pair(b);
+    const [m] = fieldMoments(b, [{ kind: 'HIT', by: a.idx, to: d.idx, amount: 12 }]);
+    const at = fieldToWorld(b.side, d.x, d.y);
+    expect(m).toMatchObject({ kind: 'HIT', by: a.ship, from: a.idx, to: d.idx, amount: 12 });
+    expect(m!.weight).toBeCloseTo(12 / d.maxHp, 9);
+    expect(m!.x1).toBeCloseTo(at.x, 6);
+    expect(m!.y1).toBeCloseTo(at.y, 6);
+    expect(m!.foe, 'my blow on their ship').toBe(false);
+  });
+
+  it('a hit the armour turned is one glancing moment that carries the share of the blow that got through', () => {
+    const b = live().battle!;
+    const [a, d] = pair(b);
+    const out = fieldMoments(b, [{ kind: 'HIT', by: a.idx, to: d.idx, amount: 4 }, { kind: 'DEFLECT', by: a.idx, to: d.idx, absorbed: 12 }]);
+    expect(out).toHaveLength(1);
+    expect(out[0]).toMatchObject({ kind: 'DEFLECT', from: a.idx, to: d.idx, amount: 4 });
+    expect(out[0]!.share).toBeCloseTo(4 / 16, 9);
+    expect(out[0]!.weight).toBeCloseTo(4 / d.maxHp, 9);
+    // Another shooter's glance right after is its own moment, not folded into this hit.
+    const two = fieldMoments(b, [{ kind: 'HIT', by: a.idx, to: d.idx, amount: 4 }, { kind: 'DEFLECT', by: d.idx, to: a.idx, absorbed: 12 }]);
+    expect(two.map((m) => m.kind)).toEqual(['HIT', 'DEFLECT']);
+  });
+
+  it('a shot a barrier stops is marked blocked, and the barrier still lights as the shot lands', () => {
+    const b = live().battle!;
+    const [a, d] = pair(b);
+    const out = fieldMoments(b, [
+      { kind: 'SHOT', by: a.idx, to: d.idx, flight: 12 },
+      { kind: 'BLOCK', by: a.idx, to: d.idx, meant: d.idx, flight: 12, x: d.x, y: d.y },
+      { kind: 'SHOT', by: d.idx, to: a.idx, flight: 12 },
+    ]);
+    expect(out.map((m) => [m.kind, m.blocked === true])).toEqual([['BLOW', true], ['GUARD', false], ['SHOT', false]]);
+  });
+
+  it('a Bulwark\'s blow that cleaves: its first hit carries the ships the blast swept into, where they are', () => {
+    const fleet: FleetShip[] = [...sampleShips('BULWARK', 1, 1)];
+    const s = scoutSession({ raidId: 'r', layout, fleet });
+    chooseSide(s, 'S');
+    commitPlan(s);
+    beginBattle(s, { seed: 4, layout, garrisons: [{ buildingId: 'fh1', ships: sampleShips('SNIPER', 1, 3) }], formation: 'STANDARD' });
+    const b = s.battle!;
+    const bulwark = b.field.ships.find((u) => u.ship === 'BULWARK')!;
+    const [d1, d2, d3] = b.field.ships.filter((u) => u.team === 'DEFENSE');
+    const out = fieldMoments(b, [
+      { kind: 'HIT', by: bulwark.idx, to: d1!.idx, amount: 17 },
+      { kind: 'HIT', by: bulwark.idx, to: d2!.idx, amount: 14 },
+      { kind: 'DEFLECT', by: bulwark.idx, to: d2!.idx, absorbed: 9 },
+      { kind: 'HIT', by: bulwark.idx, to: d3!.idx, amount: 14 },
+    ]);
+    expect(out.map((m) => m.kind)).toEqual(['HIT', 'DEFLECT', 'HIT']);
+    const w2 = fieldToWorld(b.side, d2!.x, d2!.y);
+    expect(out[0]!.sweep?.map((p) => p.idx)).toEqual([d2!.idx, d3!.idx]);
+    expect(out[0]!.sweep![0]!.x).toBeCloseTo(w2.x, 6);
+    expect(out[1]!.sweep).toBeUndefined();
+    expect(out[2]!.sweep).toBeUndefined();
+  });
+
+  it('hits by other ships one after another never sweep: a Bomber\'s burst is each ship its own hit', () => {
+    const b = live().battle!;
+    const [a, d] = pair(b);
+    const other = b.field.ships.find((u) => u.team === 'ATTACK' && u.idx !== a.idx)!;
+    const out = fieldMoments(b, [
+      { kind: 'HIT', by: a.idx, to: d.idx, amount: 5 },
+      { kind: 'HIT', by: a.idx, to: other.idx, amount: 5 },
+    ]);
+    expect(out.every((m) => m.sweep === undefined)).toBe(true);
+  });
+});
+
+describe('v2 battle view: the big moments, and an Assassin\'s first strike (savaş okunabilirliği R4, R8)', () => {
+  it('a hit is marked as a big moment by what made it: a Lancer\'s pierce, a Bomber\'s burst, a wreck\'s shrapnel', () => {
+    const fleet: FleetShip[] = [...sampleShips('LANCER', 1, 1), ...sampleShips('BOMBER', 1, 1), ...sampleShips('HUNTER', 1, 1)];
+    const s = scoutSession({ raidId: 'r', layout, fleet });
+    chooseSide(s, 'S');
+    commitPlan(s);
+    beginBattle(s, { seed: 4, layout, garrisons: [{ buildingId: 'fh1', ships: sampleShips('SNIPER', 1, 3) }], formation: 'STANDARD' });
+    const b = s.battle!;
+    const of = (ship: string) => b.field.ships.find((u) => u.ship === ship)!;
+    const d = b.field.ships.find((u) => u.team === 'DEFENSE')!;
+    const an = (by: number) => fieldMoments(b, [{ kind: 'HIT', by, to: d.idx, amount: 30 }])[0]!.an;
+    expect(an(of('LANCER').idx)).toBe('LANCE');
+    expect(an(of('BOMBER').idx)).toBe('BOMB');
+    expect(an(of('HUNTER').idx)).toBeUndefined();
+    of('HUNTER').alive = false;
+    expect(an(of('HUNTER').idx), 'its wreck\'s shrapnel').toBe('WRECK');
+  });
+
+  it('a mend carries the share of the mended hull\'s whole health it gave back', () => {
+    const b = live().battle!;
+    const [a] = b.field.ships.filter((u) => u.team === 'ATTACK');
+    expect(fieldMoments(b, [{ kind: 'HEAL', by: a!.idx, to: a!.idx, amount: 6 }])[0]!.weight).toBeCloseTo(6 / a!.maxHp, 9);
+  });
+
+  it('an Assassin\'s first round that lands is its first strike; the next ones are not, nor one a barrier stopped', () => {
+    const seen = new Set<number>(), armed = new Set<number>();
+    const blow = (from: number, over: Partial<SiegeMoment> = {}): SiegeMoment => ({ kind: 'BLOW', by: 'ASSASSIN', from, x0: 0, y0: 0, x1: 1, y1: 1, ...over });
+    const hit = (from: number): SiegeMoment => ({ kind: 'HIT', by: 'ASSASSIN', from, to: 9, x0: 0, y0: 0, x1: 1, y1: 1, amount: 73, weight: 0.3 });
+    expect(firstStrikes(seen, armed, [blow(1)]).some((m) => m.first)).toBe(false);
+    expect(firstStrikes(seen, armed, [hit(1)])[0]!.first).toBe(true);
+    expect(firstStrikes(seen, armed, [blow(1), hit(1)]).some((m) => m.first)).toBe(false);
+    firstStrikes(seen, armed, [blow(2, { blocked: true })]);
+    expect(firstStrikes(seen, armed, [hit(2)])[0]!.first).toBeUndefined();
+    // A defending Assassin's first shot counts the same; other ships never.
+    expect(firstStrikes(seen, armed, [{ ...blow(3), kind: 'SHOT' }, hit(3)])[1]!.first).toBe(true);
+    expect(firstStrikes(seen, armed, [{ ...blow(4), by: 'HUNTER' }, { ...hit(4), by: 'HUNTER' }])[1]!.first).toBeUndefined();
+  });
+});
+
+describe('v2 battle view: what lasts on the field (savaş okunabilirliği R5)', () => {
+  it('a ship whose armour is torn says so for as long as it is torn', () => {
+    const s = live();
+    const d = s.battle!.field.ships.find((u) => u.team === 'DEFENSE')!;
+    expect(battleSprites(s).find((u) => u.idx === d.idx)!.shredded).toBeUndefined();
+    d.shredTicks = 40;
+    expect(battleSprites(s).find((u) => u.idx === d.idx)!.shredded).toBe(true);
+  });
+
+  it('an attacking ship inside a Rage capsule\'s reach is driven by it; one jammed or torn shows that instead; a defender never', () => {
+    const s = live();
+    const b = s.battle!;
+    const a = b.field.ships.find((u) => u.team === 'ATTACK')!;
+    const d = b.field.ships.find((u) => u.team === 'DEFENSE')!;
+    const raged = (idx: number) => battleSprites(s).find((u) => u.idx === idx)!.raged;
+    expect(raged(a.idx)).toBeUndefined();
+    for (const u of [a, d]) b.field.zones.push({ capsule: 'RAGE', x: u.x, y: u.y, radius: 2, from: b.field.tick, until: b.field.tick + 90, nextBolt: 0, boltsLeft: 0 });
+    expect(raged(a.idx)).toBe(true);
+    expect(raged(d.idx)).toBeUndefined();
+    a.shredTicks = 10;
+    expect(raged(a.idx)).toBeUndefined();
+  });
+
+  it('each Vortex well still open, where it is on the base, how wide, and how long it has left', () => {
+    const s = live();
+    const b = s.battle!;
+    expect(battleWells(s)).toEqual([]);
+    b.field.wells.push({ x: 20, y: 30, sy: 0, until: b.field.tick + 45, team: 'ATTACK' });
+    b.field.wells.push({ x: 20, y: 30, sy: 0, until: b.field.tick, team: 'ATTACK' });
+    const at = fieldToWorld(b.side, 20, 30);
+    const [w, ...rest] = battleWells(s);
+    expect(rest).toEqual([]);
+    expect(w!.x).toBeCloseTo(at.x, 6);
+    expect(w!.y).toBeCloseTo(at.y, 6);
+    expect(w!.radius).toBe(3);
+    expect(w!.left).toBeCloseTo(1.5, 9);
+  });
+});
+
+describe('v2 battle view: a mend tells how strong it still is (savaş okunabilirliği R2)', () => {
+  it('a mend carries the rules\' mend fatigue at the battle\'s time: whole in the charge, tired by 100 s', () => {
+    const b = live().battle!;
+    const [a] = b.field.ships.filter((u) => u.team === 'ATTACK');
+    const heal = () => fieldMoments(b, [{ kind: 'HEAL', by: a!.idx, to: a!.idx, amount: 19.5 }])[0]!;
+    expect(heal().pace).toBe(1);
+    b.field.tick = 100 * MEYDAN.tickRate;
+    expect(heal().pace).toBeCloseTo(mendFatigue(100), 9);
+  });
+
+  it('a mend\'s splash on the hulls beside its mark is told as splash: one flow a healer, not a fan (GF-15)', () => {
+    const b = live().battle!;
+    const [a, c] = b.field.ships.filter((u) => u.team === 'ATTACK');
+    const out = fieldMoments(b, [
+      { kind: 'HEAL', by: a!.idx, to: c!.idx, amount: 19.5 }, { kind: 'HEAL', by: a!.idx, to: a!.idx, amount: 6 }, { kind: 'HEAL', by: c!.idx, to: a!.idx, amount: 6 },
+    ]);
+    expect(out.map((m) => m.splash === true)).toEqual([false, true, false]);
+  });
+});
+
 describe('v2 battle view: a shot in three beats (owner 2026-12-07)', () => {
-  it('an aim is drawn as an aim, a shot leaves with its flight time, and the landing draws nothing more', () => {
+  it('an aim is drawn as an aim, a shot leaves with its flight time, and its landing is a moment of its own', () => {
     const s = live();
     const b = s.battle!;
     const [a, d] = [b.field.ships.find((u) => u.team === 'ATTACK')!, b.field.ships.find((u) => u.team === 'DEFENSE')!];
@@ -229,7 +424,8 @@ describe('v2 battle view: a shot in three beats (owner 2026-12-07)', () => {
       { kind: 'SHOT', by: a.idx, to: d.idx, flight: 15 },
       { kind: 'HIT', by: a.idx, to: d.idx, amount: 10 },
     ]);
-    expect(out.map((m) => m.kind)).toEqual(['AIM', 'BLOW']);
+    // Savaş okunabilirliği R1 (2026-12-17): the hull's hurt is drawn when the round lands, from what it really did.
+    expect(out.map((m) => m.kind)).toEqual(['AIM', 'BLOW', 'HIT']);
     expect(out[0]!.aim).toBeCloseTo(12 / MEYDAN.tickRate, 6);
     expect(out[1]!.flight).toBeCloseTo(15 / MEYDAN.tickRate, 6);
   });
@@ -237,7 +433,7 @@ describe('v2 battle view: a shot in three beats (owner 2026-12-07)', () => {
     const s = live();
     const b = s.battle!;
     const [a, d] = [b.field.ships.find((u) => u.team === 'ATTACK')!, b.field.ships.find((u) => u.team === 'DEFENSE')!];
-    const [g] = fieldMoments(b, [{ kind: 'BLOCK', by: a.idx, to: d.idx, meant: d.idx, flight: 12 }]);
+    const [g] = fieldMoments(b, [{ kind: 'BLOCK', by: a.idx, to: d.idx, meant: d.idx, flight: 12, x: d.x, y: d.y }]);
     expect(g).toMatchObject({ kind: 'GUARD', from: a.idx, to: d.idx });
     expect(g!.flight).toBeCloseTo(12 / MEYDAN.tickRate, 6);
   });
@@ -548,6 +744,25 @@ describe('v2 battle view: what is chosen, what is ordered (owner 2026-12-07)', (
     expect(targetMarks(s)[0]!.from).toEqual([]);
     for (let i = 0; i < 46; i++) advanceLive(s, 1000 / 30);
     expect(targetMarks(s)).toEqual([]);
+  });
+  it('an order draws one trail of chevrons from the middle of the ships sent to short of the target (owner 2026-12-18: no web of red lines)', () => {
+    const mark = { building: 'cc', x: 30, y: 10, height: 3, size: 4, age: 0, from: [{ x: 0, y: 8 }, { x: 0, y: 12 }] };
+    const trail = orderTrail(mark);
+    expect(trail.dir.x).toBeCloseTo(1);
+    expect(trail.dir.y).toBeCloseTo(0);
+    expect(trail.points.length).toBeGreaterThan(3);
+    expect(trail.points.length).toBeLessThanOrEqual(TRAIL.most);
+    for (const p of trail.points) expect(p.y).toBeCloseTo(10);
+    // Nearest the target last, short of its edge; evenly spaced.
+    const xs = trail.points.map((p) => p.x);
+    expect(xs).toEqual([...xs].sort((a, b) => a - b));
+    expect(xs.at(-1)!).toBeLessThanOrEqual(30 - mark.size * 0.6 + 1e-9);
+    expect(xs[1]! - xs[0]!).toBeCloseTo(TRAIL.gap);
+    // A target too near, or no ships to start from, has no trail.
+    expect(orderTrail({ ...mark, from: [] }).points).toEqual([]);
+    expect(orderTrail({ ...mark, from: [{ x: 28, y: 10 }] }).points).toEqual([]);
+    // A long way holds no more than the most it draws, packed toward the target.
+    expect(orderTrail({ ...mark, x: 400 }).points).toHaveLength(TRAIL.most);
   });
 });
 

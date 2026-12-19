@@ -59,6 +59,7 @@ export function MenuPanel({
   endsAt,
   ended = false,
   hasSeasonResult = false,
+  seasonless = false,
   inSilentSpace = false,
   rivals = [],
   onFocusRival,
@@ -80,6 +81,8 @@ export function MenuPanel({
   endsAt: Date | null;
   ended?: boolean;
   hasSeasonResult?: boolean;
+  /** The base game: no seasons (owner 2026-12-18), so no season clock or heading, and the board is the trophy ranking. */
+  seasonless?: boolean;
   inSilentSpace?: boolean;
   /**
    * EVERY MARK THIS COMMANDER IS KEEPING, IN SLOT ORDER. D183.
@@ -198,7 +201,7 @@ export function MenuPanel({
             </a>
             <div data-menu-context className="gk-idcard__context">
               <span className="flex min-w-0 items-center gap-1.5"><Glyph id="colony" /><span className="break-words">{galaxy ?? t('galaxy.commander.galaxyUnknown')}{shard && shard !== galaxy ? ` · ${shard}` : ''}</span></span>
-              {!gate.aboard && <span className="flex items-center gap-1.5"><Glyph id="clock" />{t(ended ? 'seasonRecap.seasonLabel' : 'galaxy.commander.endsLabel')} <strong className="gk-num">{seasonTime}</strong></span>}
+              {!gate.aboard && !seasonless && <span className="flex items-center gap-1.5"><Glyph id="clock" />{t(ended ? 'seasonRecap.seasonLabel' : 'galaxy.commander.endsLabel')} <strong className="gk-num">{seasonTime}</strong></span>}
             </div>
           </div>
           {/* Owner 2026-11-06: aboard, the menu tells the story and where the ship stands in it. */}
@@ -215,10 +218,10 @@ export function MenuPanel({
               label={t('seasonRecap.menuLabel')} hint={t('seasonRecap.menuHint')} status={t('seasonRecap.menuHint')} onPress={() => { onOpen('recap'); }} />}
           </TileGrid>}
           {!gate.aboard && <section className="grid gap-2">
-            <SectionTag>{t('menu.seasonHeading')}</SectionTag>
+            {!seasonless && <SectionTag>{t('menu.seasonHeading')}</SectionTag>}
             <TileGrid>
               <MenuTile tile="leaderboard" glyph="ranking" art={ATMOSPHERE.commander.src} artAt={ATMOSPHERE.commander.position}
-                label={t('menu.leaderboardLabel')} hint={t('menu.leaderboardHint')} onPress={() => { onOpen('leaderboard'); }} />
+                label={t('menu.leaderboardLabel')} hint={t(seasonless ? 'leaderboard.trophyTitle' : 'menu.leaderboardHint')} onPress={() => { onOpen('leaderboard'); }} />
               <MenuTile tile="rewards" glyph="crate" art={ATMOSPHERE.rewards.src} artAt={ATMOSPHERE.rewards.position}
                 label={t('menu.rewardsLabel')} hint={t('menu.rewardsHint')} news={{ count: waiting, said: t('menu.navigation.rewardsReady', { count: waiting }) }}
                 onPress={() => { onOpen('rewards'); }} />

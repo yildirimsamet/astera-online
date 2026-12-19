@@ -2,12 +2,12 @@ import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { HULLS, fleetCount, hullFuelRate, partitionCombatFleet, type Fleet, type MissionPace, type Vec3 } from '@astera/rules';
-import { CAPSULE_TYPES, ORBIT_MS, SHIP_TYPES, capsulesCount, settleDoc, type CapsuleCounts } from '@astera/rules/base2d';
+import { CAPSULE_TYPES, SHIP_TYPES, capsulesCount, researchLevel, settleDoc, type CapsuleCounts } from '@astera/rules/base2d';
 import { useApi } from '../api/context.js';
 import { keys } from '../api/keys.js';
 import type { PlanetView } from '../api/schemas.js';
 import { useLaunch, usePending } from '../api/queries.js';
-import { EmptyState, GameHold, Glyph, InfoPeek, SectionTag, UnitCard } from '../game-ui/index.js';
+import { EmptyState, GameHold, SectionTag, SkillPick, UnitCard } from '../game-ui/index.js';
 import { serverNow } from '../lib/clock.js';
 import { compact, decimal } from '../lib/format.js';
 import { flightModifiers } from '../lib/navigation.js';
@@ -17,10 +17,11 @@ import { SpendBar } from '../ui/SpendBar.js';
 import { describe, useToast } from '../ui/Toast.js';
 import { Figure, Figures } from '../v2/kit/Figure.js';
 import { Sheet } from '../v2/kit/Sheet.js';
-import { capsuleArt, itemArt } from './art.js';
+import { CAPSULE_ART, itemArt } from './art.js';
 import { useShipArt } from './shipSkin.js';
 import { baseLaunchPlan, wholeFleet } from './launchPlan.js';
 import { rocketHome, rocketRefusal } from './rocketHome.js';
+import { shipStats } from './shipInfo.js';
 
 /**
  * THE FLEET LEAVES FOR A BASE (owner 2026-12-03: "uçuşlar eskisi gibi"; notebook §11 G5). The ships, how fast, the
@@ -84,10 +85,6 @@ export function BaseLaunchSheet({ planet, target, title, neutral = false, onLaun
       eyebrow={[t(neutral ? 'base2.neutral.label' : 'base2.launch.title'), planet.planet.name, t('launch.range', { d: plan.distance.toFixed(0) })].join(' · ')}
       footer={(
         <div className="gk gk-launch__commit">
-          <div className="gk-launch__price">
-            <InfoPeek about={t('base2.launch.about')} lead={<Glyph id="clock" />} fact={<span>{t('base2.launch.orbit', { minutes: ORBIT_MS / 60_000 })}</span>}
-              rule={<p className="gk-sub">{t('base2.launch.recall')}</p>} />
-          </div>
           <SpendBar inline stock={planet.planet.deuterium} spend={plan.fuel} tone="deuterium" label={t('launch.fuel')} />
           <GameHold weight="spends" glyph="attack" commitSound="impact" label={t('base2.launch.send', { count: total })}
             disabledReason={launch.isPending ? t('launch.launching') : plan.refusal && t(`base2.launch.${plan.refusal}`)} onCommit={commit} />
@@ -96,23 +93,33 @@ export function BaseLaunchSheet({ planet, target, title, neutral = false, onLaun
       <div className="gk gk-launch">
         {types.length === 0 ? <EmptyState art={itemArt('SHIPYARD', 1)} title={t('base2.raid.noShips')} body="" /> : (
           <div className="gk-unitgrid">
-            {types.map((s) => (
-              <UnitCard key={s} name={t(`base2.ships.${s}`)} art={shipArt(s)} home={ready[s] ?? 0} chosen={sending[s] ?? 0}
-                onChange={(n) => { setSending((was) => ({ ...was, [s]: n })); }}
-                stats={[
-                  { id: 'speed', glyph: 'speed', label: t('action.statSpeed'), value: compact(HULLS[s].speed) },
-                  { id: 'fuel', glyph: 'fuel', label: t('action.statFuelPer'), value: decimal(hullFuelRate(s)) },
-                ]} />
-            ))}
+            {types.map((s) => {
+              // What it hits (or mends) and how much it holds, at its researched level (owner 2026-12-18), then speed and fuel.
+              const figures = shipStats(s, settled ? researchLevel(settled, s) : 1);
+              const hits = figures.find((f) => f.id === 'dps') ?? figures.find((f) => f.id === 'heal');
+              const hull = figures.find((f) => f.id === 'hp');
+              return (
+                <UnitCard key={s} name={t(`base2.ships.${s}`)} art={shipArt(s)} home={ready[s] ?? 0} chosen={sending[s] ?? 0}
+                  onChange={(n) => { setSending((was) => ({ ...was, [s]: n })); }}
+                  stats={[
+                    ...(hits ? [{ id: 'attack', glyph: hits.glyph, label: t(`base2.shipInfo.stats.${hits.id}`), value: compact(hits.now) }] : []),
+                    ...(hull ? [{ id: 'hull', glyph: hull.glyph, label: t('base2.shipInfo.stats.hp'), value: compact(hull.now) }] : []),
+                    { id: 'speed', glyph: 'speed', label: t('action.statSpeed'), value: compact(HULLS[s].speed) },
+                    { id: 'fuel', glyph: 'fuel', label: t('action.statFuelPer'), value: decimal(hullFuelRate(s)) },
+                  ]} />
+              );
+            })}
           </div>
         )}
         {capsuleTypes.length > 0 && (
           <div className="grid gap-2">
             <SectionTag>{t('base2.army.tabs.CAPSULES')}</SectionTag>
-            <div className="gk-unitgrid">
+            {/* A capsule is a power to throw in the battle, not a ship (owner 2026-12-18): its orb, what it does, how many. */}
+            <div className="grid gap-1.5">
               {capsuleTypes.map((c) => (
-                <UnitCard key={c} name={t(`base2.capsules.items.${c}.name`)} art={capsuleArt(c)}
-                  home={readyCapsules[c] ?? 0} chosen={Math.min(readyCapsules[c] ?? 0, chosenCapsules[c] ?? 0)}
+                <SkillPick key={c} data-capsule={c} name={t(`base2.capsules.items.${c}.name`)} effect={t(`base2.capsules.items.${c}.effect`)}
+                  art={CAPSULE_ART[c].art} accent={CAPSULE_ART[c].color}
+                  have={readyCapsules[c] ?? 0} chosen={Math.min(readyCapsules[c] ?? 0, chosenCapsules[c] ?? 0)}
                   onChange={(n) => { setChosenCapsules((was) => ({ ...was, [c]: n })); }} />
               ))}
             </div>

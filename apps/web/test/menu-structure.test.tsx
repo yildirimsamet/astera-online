@@ -199,6 +199,14 @@ describe('the compact commander menu', () => {
     expect(screen.getByRole('link', { name: new RegExp(`^${i18n.t('menu.navigation.account')}\\.`) })).toHaveAttribute('href', '/profile');
   });
 
+  it('in the base game says nothing of seasons: no season clock, no season heading (owner 2026-12-18)', () => {
+    const view = show({ seasonless: true });
+    expect(view.container.querySelector('[data-menu-context]')).toHaveTextContent('Vantage');
+    expect(view.container.querySelector('[data-menu-context]')).not.toHaveTextContent(i18n.t('galaxy.commander.endsLabel'));
+    expect(screen.queryByText(i18n.t('menu.seasonHeading'))).toBeNull();
+    expect(screen.getByRole('button', { name: named(i18n.t('menu.leaderboardLabel'), i18n.t('leaderboard.trophyTitle')) })).toBeInTheDocument();
+  });
+
   /** G1-b (owner 2026-11-14): the brand strip left the game screen; full screen came here, beside install. */
   it('keeps full screen in reach at the foot of the menu, beside install', () => {
     const view = show();

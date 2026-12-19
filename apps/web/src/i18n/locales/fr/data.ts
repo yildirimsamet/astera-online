@@ -430,10 +430,10 @@ export const vocabulary = {
     },
     GUARDIAN: {
       name: "Gardien",
-      tag: "Protège les vaisseaux proches",
-      role: "Une escorte lourde qui suit les vaisseaux alliés et réduit les dégâts qu’ils subissent près d’elle.",
-      pitch: "Fait tenir les Tireurs et les Bombardiers bien plus longtemps sous le feu. Ses propres dégâts sont faibles.",
-      detail: "Le Gardien reste près du vaisseau allié le plus proche et les alliés voisins subissent moins de dégâts. Les Lanciers le transpercent.",
+      tag: "Couvre les alliés de son dôme",
+      role: "Une escorte lourde qui reste près des vaisseaux alliés et déploie un dôme protecteur autour d’elle.",
+      pitch: "Les Tireurs et les Bombardiers sous son dôme sont à l’abri des tirs venus de l’extérieur. Ses propres dégâts sont faibles.",
+      detail: "Le Gardien se place près des alliés les plus visés et déploie son dôme. Le dôme arrête les tirs venus de l’extérieur ; un ennemi qui entre tire librement. Usé, le dôme tombe un moment ; un EMP le coupe aussitôt.",
     },
     LANCER: {
       name: "Lancier",

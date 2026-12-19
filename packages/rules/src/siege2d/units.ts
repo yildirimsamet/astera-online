@@ -1,14 +1,15 @@
 import { CAPSULES, type CapsuleType } from '../base2d/capsules.js';
 import { SHIPS, type ShipArmourClass, type ShipType } from '../base2d/ships.js';
 import { FORTRESS_SHIELD_TICKS, raisedBy, raisedHp } from '../base2d/tech.js';
-import { actDefenses, hurtUnit, shootShip } from './defenses.js';
+import { actDefenses, burstOn, hurtUnit, shootShip } from './defenses.js';
 import type { CapsuleDrop } from './drops.js';
 import type { WornModule } from '../base2d/modules.js';
 import { DEATH_BLAST, deathBlastOf, moduleEffects, withPart } from './modifiers.js';
 import { detAtan2 } from '../combat2d/detMath.js';
 import { aimAlong, beginTick, flowField, invalidateFields, nextStep } from './flow.js';
 import { actTraps } from './traps.js';
-import { BARRIER, FIELD_ROLE, FIRST_STRIKE, PULSE, armourDealt, attackTicksOf, mendFatigue, SIEGE_PACE, SIEGE_REACH, STEALTH_SECONDS, WELL, levelMult, splashOf } from './roles.js';
+import { GUARD_SLACK, commandSiege, siegeCommands } from './mind/siegeCommander.js';
+import { DOME, FIELD_ROLE, barrierClock, FIRST_STRIKE, PULSE, armourDealt, attackTicksOf, mendFatigue, SIEGE_PACE, SIEGE_REACH, STEALTH_SECONDS, WELL, levelMult, splashOf } from './roles.js';
 import { SIEGE } from './setup.js';
 import { claimPlace, dropPlace, ownWay, placeNear, placed, ringLength, roomOf, spiralDrop, spreadOut, takePlace } from './ways.js';
 import type { SiegeBuilding, SiegeState, SiegeUnit } from './types.js';
@@ -26,12 +27,8 @@ const HOLD = 0.75;
 const RETALIATE = 7;
 /** HUNTER scans for enemy ships (LIGHT first) within this radius before buildings (G9). */
 export const HUNT_RADIUS = 6;
-/** GUARDIAN stays within this leash of its escorted ally (inside its 2.5-tile aura) while firing. */
+/** GUARDIAN stays within this leash of its post (by a ship of its side, under its dome, `DOME`) while firing. */
 const ESCORT_LEASH = 1.4;
-/** How far a Guardian may drift from its guard spot before it flies back (tiles). */
-const GUARD_SLACK = 0.6;
-/** A Guardian keeps within this of the ship it escorts (tiles). */
-const ESCORT_RADIUS = 2.5;
 /** A Fleet Hangar or Clan Hangar alarms when an attacker is this close (plan §3.1). */
 /** Ticks between ships taking off from an alarmed hangar (1 second at 30 ticks/s). */
 /** Ships a drop puts on the field: a Swarm is five drones (plan §3.5). */
@@ -62,6 +59,8 @@ export interface ShipProfile {
   prefersDefense: boolean; prefersShips: boolean; escort: boolean; jumper: boolean; wallMult: number;
   stealthSeconds: number; effect: 'EMP' | 'VORTEX' | null;
   armor: number; barrier: number;
+  /** The pool of its team dome (the Guardian's, `DOME`); 0: none. */
+  dome: number;
 }
 export function shipProfile(ship: ShipType, level: number): ShipProfile {
   const r = FIELD_ROLE[ship], m = levelMult(level);
@@ -74,11 +73,16 @@ export function shipProfile(ship: ShipType, level: number): ShipProfile {
     armourClass: SHIPS[ship].armourClass,
     prefersDefense: prefersDefenseOf(ship), prefersShips: role.prefersShips === true, escort: role.escort === true,
     jumper: role.jumper === true, wallMult: role.wallMult ?? 1, stealthSeconds: (role.stealth ?? 0) / SIEGE.tickRate, effect: role.blowEffect ?? null,
-    armor: r.armor, barrier: (r.barrier ?? 0) * m,
+    armor: r.armor, barrier: (r.barrier ?? 0) * m, dome: (r.dome ?? 0) * m,
   };
 }
 
-export function deployShip(state: SiegeState, drop: { ship: ShipType; level: number; x: number; y: number; hpLost?: number; modules?: readonly WornModule[] }): void {
+/**
+ * A ship comes into the siege: dropped at (x, y), its bodies on a ring round its spot; or, come on from the field,
+ * each body where it stood there, its nose as it was (`at`, one a body).
+ */
+export function deployShip(state: SiegeState, drop: { ship: ShipType; level: number; x: number; y: number; hpLost?: number; modules?: readonly WornModule[] },
+  at?: readonly { x: number; y: number; face: number }[]): void {
   const r = FIELD_ROLE[drop.ship], m = levelMult(drop.level);
   const fx = moduleEffects(drop.modules);
   // The field's pipeline (field.ts lineUp): level, then research and parts in one bucket.
@@ -89,18 +93,18 @@ export function deployShip(state: SiegeState, drop: { ship: ShipType; level: num
   const role = ROLE[drop.ship] ?? {};
   const dropIdx = state.drops++;
   const bodies = bodiesOf(drop.ship);
-  const spot = spiralDrop(state, 'ATTACK', drop.ship, role.jumper === true, drop.x, drop.y);
+  const spot = at ? drop : spiralDrop(state, 'ATTACK', drop.ship, role.jumper === true, drop.x, drop.y);
   for (let i = 0; i < bodies; i++) {
-    const at = dropPlace(spot.x, spot.y, i, bodies);
+    const p = at?.[i] ?? { ...dropPlace(spot.x, spot.y, i, bodies), face: faceIn(drop.x, drop.y) };
     state.units.push({
-      idx: state.units.length, team: 'ATTACK', ship: drop.ship, level: drop.level, drop: dropIdx, x: at.x, y: at.y,
+      idx: state.units.length, team: 'ATTACK', ship: drop.ship, level: drop.level, drop: dropIdx, x: p.x, y: p.y,
       hp: Math.max(1, maxHp - (drop.hpLost ?? 0)), maxHp, alive: true,
       speed: r.speed * SIEGE_PACE, range, attackTicks, hitDamage, splash: splashOf(drop.ship),
       jumper: role.jumper === true, prefersDefense: prefersDefenseOf(drop.ship),
       prefersShips: role.prefersShips === true, escort: role.escort === true,
       wallMult: role.wallMult ?? 1, healer: r.blow < 0, stealth: role.stealth ?? 0, blowEffect: role.blowEffect ?? null,
-      cooldown: 0, struck: false, armor: r.armor, face: faceIn(drop.x, drop.y), turnRate: r.turnRate,
-      barrier: (r.barrier ?? 0) * m, barrierMax: (r.barrier ?? 0) * m, down: 0, calm: 0, target: null, order: -1, ...ownWay(state, state.units.length, range), aim: 0, placedFor: -1, closing: false, placeX: Number.NaN, placeY: Number.NaN, wayX: Number.NaN, wayY: Number.NaN, wayFor: -1, dropX: drop.x, dropY: drop.y, dropTick: state.tick, deathBlast: deathBlastOf(maxHp, fx.deathBlastPct, bodies),
+      cooldown: 0, struck: false, armor: r.armor, face: p.face, turnRate: r.turnRate,
+      barrier: (r.barrier ?? r.dome ?? 0) * m, barrierMax: (r.barrier ?? r.dome ?? 0) * m, down: 0, calm: 0, dome: r.dome !== undefined ? DOME.radius : 0, target: null, order: -1, ...ownWay(state, state.units.length, range), aim: 0, placedFor: -1, closing: false, ward: -1, postX: 0, postY: 0, placeX: Number.NaN, placeY: Number.NaN, wayX: Number.NaN, wayY: Number.NaN, wayFor: -1, dropX: drop.x, dropY: drop.y, dropTick: state.tick, deathBlast: deathBlastOf(maxHp, fx.deathBlastPct, bodies),
     });
   }
 }
@@ -111,6 +115,35 @@ function edgeDistSq(px: number, py: number, x: number, y: number, w: number, h: 
   const dy = Math.max(y - py, 0, py - (y + h));
   return dx * dx + dy * dy;
 }
+
+/** Off the base: a fleet come on from the field (owner 2026-12-17) flies over open space, nothing there to go round. */
+const offBase = (u: SiegeUnit): boolean => u.x < 0 || u.y < 0 || u.x >= N || u.y >= N;
+
+/**
+ * Where a ship off the base comes in on its way along `field`: the open tile of the base's edge (not under a building,
+ * nor a wall for a ship that cannot cross one) it reaches soonest — straight there, then along the way. The shortest
+ * way, for nothing stands out there. −1 if no edge tile leads on. Ties go to the lower tile (both sides alike).
+ */
+function doorOf(state: SiegeState, u: SiegeUnit, field: Float64Array): number {
+  let best = -1, bestCost = Number.POSITIVE_INFINITY;
+  const consider = (x: number, y: number): void => {
+    const tile = y * N + x, rest = field[tile]!;
+    // under a building: another's is shut to the way (Infinity), the one it goes for is where the way ends (0)
+    if (rest === Number.POSITIVE_INFINITY || rest === 0 || (!u.jumper && state.walls[tile]! > 0)) return;
+    const dx = x + 0.5 - u.x, dy = y + 0.5 - u.y;
+    const cost = Math.sqrt(dx * dx + dy * dy) + rest;
+    if (cost < bestCost || (cost === bestCost && tile < best)) { best = tile; bestCost = cost; }
+  };
+  for (let x = 0; x < N; x++) { consider(x, 0); consider(x, N - 1); }
+  for (let y = 1; y < N - 1; y++) { consider(0, y); consider(N - 1, y); }
+  return best;
+}
+
+/** Can the ship get to building `b` from where it is (along the way, or in by the edge from off the base)? */
+const canReach = (state: SiegeState, u: SiegeUnit, b: SiegeBuilding): boolean => {
+  const field = flowField(state, b.idx, u.jumper);
+  return offBase(u) ? doorOf(state, u, field) >= 0 : field[Math.floor(u.y) * N + Math.floor(u.x)]! < Number.POSITIVE_INFINITY;
+};
 
 /** A building with no room left on its line sends the next ship to one of this many nearest. */
 const OVERFLOW_TO = 3;
@@ -128,7 +161,7 @@ function chooseBuilding(state: SiegeState, u: SiegeUnit): number {
       .sort((a, b) => centreDistSq(u, a) - centreDistSq(u, b) || a.idx - b.idx);
     const near: SiegeBuilding[] = [];
     for (const b of order) {
-      if (flowField(state, b.idx, u.jumper)[Math.floor(u.y) * N + Math.floor(u.x)]! < Number.POSITIVE_INFINITY) near.push(b);
+      if (canReach(state, u, b)) near.push(b);
       if (near.length === OVERFLOW_TO) break;
     }
     if (near.length === 0) return -1;
@@ -319,10 +352,7 @@ function strikeUnit(state: SiegeState, u: SiegeUnit, foe: SiegeUnit): void {
   blowAftermath(state, u, foe.x, foe.y);
   const blow = mult === 1 ? u.hitDamage : u.hitDamage * mult;
   if (u.splash <= 0) { shootShip(state, foe, blow, u.x, u.y); return; }
-  const fx = foe.x, fy = foe.y, r = u.splash * u.splash;
-  for (const o of state.units) {
-    if (o.alive && o.team === foe.team && (o.x - fx) * (o.x - fx) + (o.y - fy) * (o.y - fy) <= r) shootShip(state, o, blow, u.x, u.y);
-  }
+  burstOn(state, state.units.filter((o) => o.alive && o.team === foe.team), blow, u.x, u.y, foe.x, foe.y, u.splash * u.splash);
 }
 
 /** Fight a ship: strike from reach + body (splashing its side), else close in. */
@@ -332,35 +362,17 @@ function fightUnit(state: SiegeState, u: SiegeUnit, foe: SiegeUnit): void {
   strikeUnit(state, u, foe);
 }
 
-/** Nearest friendly non-Guardian, non-Repair ship to escort (like REPAIR picks its patient, G9). */
-function nearestWard(state: SiegeState, u: SiegeUnit): SiegeUnit | undefined {
-  let best: SiegeUnit | undefined;
-  for (const o of state.units) {
-    if (!o.alive || o.team !== u.team || o.escort || o.healer) continue;
-    if (!best || unitDistSq(u, o) < unitDistSq(u, best)) best = o;
-  }
-  return best;
-}
-
-/** GUARDIAN escort behaviour (G9): screens on the enemy-facing side of its nearest friendly non-Guardian/non-Repair ship (inside its 2.5-tile aura) and fires in reach. */
+/**
+ * GUARDIAN (owner K2, the dome): keeps to the post its side's commander gave it by a ship of its side (owner 2026-12-17:
+ * B, by the most valuable group; mind/siegeCommander.ts) and fires in reach. With no post it fights as any ship.
+ */
 function actGuardian(state: SiegeState, u: SiegeUnit): boolean {
-  const ward = nearestWard(state, u);
-  if (!ward) return false;
+  const ward = u.ward >= 0 ? state.units[u.ward] : undefined;
+  if (!ward?.alive) return false;
   wait(state, u);
-  const threat = nearestFoe(state, ward, RETALIATE);
-  let gx = ward.x, gy = ward.y;
-  if (threat) {
-    const dx = threat.x - ward.x, dy = threat.y - ward.y;
-    const d = Math.sqrt(dx * dx + dy * dy);
-    if (d > 1e-6) {
-      const lead = Math.min(1.2, d * 0.5);
-      gx = Math.min(N - 0.5, Math.max(0.5, ward.x + (dx / d) * lead));
-      gy = Math.min(N - 0.5, Math.max(0.5, ward.y + (dy / d) * lead));
-    }
-  }
-  const dWardSq = unitDistSq(u, ward);
+  const gx = ward.x + u.postX, gy = ward.y + u.postY;
   const dGuardSq = (gx - u.x) * (gx - u.x) + (gy - u.y) * (gy - u.y);
-  if (dWardSq > (ESCORT_RADIUS - 0.3) * (ESCORT_RADIUS - 0.3) || dGuardSq > ESCORT_LEASH * ESCORT_LEASH) {
+  if (dGuardSq > ESCORT_LEASH * ESCORT_LEASH) {
     u.target = { kind: 'UNIT', idx: ward.idx };
     moveToward(state, u, gx, gy);
     return true;
@@ -401,9 +413,9 @@ function actGuardian(state: SiegeState, u: SiegeUnit): boolean {
 }
 
 /**
- * A Repair ship (CoC Healer): goes to the nearest hurt ship of its side (else the nearest one) and,
- * in reach, restores |DPS| × reload to every ship of its side within its splash of that one. It
- * never heals another Repair ship and never strikes.
+ * A Repair ship (CoC Healer): goes to its patient — its side's commander's choice (mind/siegeCommander.ts), else the
+ * nearest hurt ship of its side, else the nearest one — and restores |DPS| × reload to every ship of its side within its
+ * splash of where its mend lands (`mendLanding`). It never heals another Repair ship and never strikes.
  */
 function actHealer(state: SiegeState, u: SiegeUnit): void {
   wait(state, u);
@@ -415,7 +427,6 @@ function actHealer(state: SiegeState, u: SiegeUnit): void {
   const nearest = (list: SiegeUnit[]): SiegeUnit | undefined =>
     list.reduce<SiegeUnit | undefined>((b, o) => (!b || unitDistSq(u, o) < unitDistSq(u, b) ? o : b), undefined);
   const best = kept && kept.hp < kept.maxHp ? kept : nearest(allies.filter((o) => o.hp < o.maxHp)) ?? kept ?? nearest(allies);
-  const hurt = best !== undefined && best.hp < best.maxHp;
   u.target = best ? { kind: 'UNIT', idx: best.idx } : null;
   if (!best) return;
   // It closes to well inside its reach and holds there until the ship it follows draws out of reach: on the edge of
@@ -425,14 +436,34 @@ function actHealer(state: SiegeState, u: SiegeUnit): void {
   if (far) u.closing = true;
   if (u.closing && unitDistSq(u, best) > (HOLD * reach) * (HOLD * reach)) moveToward(state, u, best.x, best.y);
   else u.closing = false;
-  if (far || !hurt || u.cooldown > 0) return;
+  if (u.cooldown > 0) return;
+  const at = mendLanding(state, u, best, reach);
+  if (!at) return;
   u.cooldown = u.attackTicks;
   // It tires as on the field (SB-03), counted from the siege's first ship.
   const mend = -u.hitDamage * mendFatigue((state.tick - (state.firstDropTick ?? state.tick)) / SIEGE.tickRate);
-  const r = u.splash * u.splash, bx = best.x, by = best.y;
+  const r = u.splash * u.splash, bx = at.x, by = at.y;
   for (const o of state.units) {
     if (o.alive && o.team === u.team && !o.healer && (o.x - bx) * (o.x - bx) + (o.y - by) * (o.y - by) <= r) o.hp = Math.min(o.maxHp, o.hp + mend);
   }
+}
+
+/**
+ * Where a mender's mend lands, as on the field (field.ts `mendLanding`; owner 2026-12-17: no field/siege split): on its
+ * patient when a wound is there in its reach; else on the ship in its reach that lacks the most. A mend is never lost
+ * while a ship it can reach is hurt, and its patient stays its patient.
+ */
+function mendLanding(state: SiegeState, u: SiegeUnit, patient: SiegeUnit, reach: number): SiegeUnit | undefined {
+  const mine = (o: SiegeUnit): boolean => o.alive && o.team === u.team && !o.healer;
+  const r = u.splash * u.splash;
+  if (unitDistSq(u, patient) <= reach * reach && state.units.some((o) => mine(o) && o.hp < o.maxHp && unitDistSq(o, patient) <= r)) return patient;
+  let best: SiegeUnit | undefined, lack = 0;
+  for (const o of state.units) {
+    if (!mine(o) || o.hp >= o.maxHp || unitDistSq(u, o) > reach * reach) continue;
+    const l = 1 - o.hp / o.maxHp;
+    if (!best || l > lack) { best = o; lack = l; }
+  }
+  return best;
 }
 
 /** How far past its reach a ship striking a wall piece starts looking for its place, and waits when there is none. */
@@ -533,7 +564,14 @@ function actAttacker(state: SiegeState, u: SiegeUnit): void {
   const b = state.buildings[u.target.idx]!;
   const near = edgeDistSq(u.x, u.y, b.x, b.y, b.w, b.h);
   const within = near <= u.range * u.range;
-  const step = within && placed(u) ? null : nextStep(state, flowField(state, b.idx, u.jumper), u.x, u.y, u.jumper);
+  // Off the base and out of reach, it flies straight on to its way in (owner 2026-12-17): nothing there to go round.
+  if (!within && offBase(u)) {
+    const door = doorOf(state, u, flowField(state, b.idx, u.jumper));
+    if (door >= 0) moveToward(state, u, (door % N) + 0.5, Math.floor(door / N) + 0.5);
+    else moveToward(state, u, b.cx, b.cy);
+    return;
+  }
+  const step = (within && placed(u)) || offBase(u) ? null : nextStep(state, flowField(state, b.idx, u.jumper), u.x, u.y, u.jumper);
   const barred = step !== null && !u.jumper && state.walls[step.y * N + step.x]! > 0;
   // In reach it comes on to its own distance, unless a wall or a way round would cost it that.
   const deep = near <= u.range * u.stand * u.range * u.stand;
@@ -560,7 +598,8 @@ function actAttacker(state: SiegeState, u: SiegeUnit): void {
   const field = flowField(state, b.idx, u.jumper);
   const shut = (x: number, y: number): boolean => x < 0 || y < 0 || x >= N || y >= N || field[y * N + x] === Number.POSITIVE_INFINITY
     || (!u.jumper && state.walls[y * N + x]! > 0);
-  const aim = aimAlong(u.x, u.y, step, { x: u.laneX, y: u.laneY }, (at) => nextStep(state, field, at.x + 0.5, at.y + 0.5, u.jumper), shut,
+  const toGo = (x: number, y: number): number => (x < 0 || y < 0 || x >= N || y >= N ? Number.POSITIVE_INFINITY : field[y * N + x]!);
+  const aim = aimAlong(u.x, u.y, step, { x: u.laneX, y: u.laneY }, (at) => nextStep(state, field, at.x + 0.5, at.y + 0.5, u.jumper), shut, toGo,
     { x: b.x + b.w / 2, y: b.y + b.h / 2 }, u.wayFor === b.idx ? { x: u.wayX, y: u.wayY } : undefined);
   u.wayX = aim.x;
   u.wayY = aim.y;
@@ -632,13 +671,14 @@ function turnNose(state: SiegeState, u: SiegeUnit, px: number, py: number): void
   u.face += Math.max(-most, Math.min(most, d));
 }
 
-/** A barrier, as on the field: down for its overload, back at half; whole again after a calm. */
+/** A barrier or a dome, as on the field: down for its overload, back at its raised share; whole again after a calm. */
 function mendBarrier(w: SiegeUnit): void {
+  const clock = barrierClock(w.dome);
   if (w.down > 0) {
-    if (--w.down === 0) { w.barrier = w.barrierMax * BARRIER.raised; w.calm = 0; }
+    if (--w.down === 0) { w.barrier = w.barrierMax * clock.raised; w.calm = 0; }
     return;
   }
-  if (++w.calm >= BARRIER.calmSeconds * SIEGE.tickRate) w.barrier = Math.min(w.barrierMax, w.barrier + BARRIER.mendPerSecond * SIEGE.dt);
+  if (++w.calm >= clock.calmSeconds * SIEGE.tickRate) w.barrier = Math.min(w.barrierMax, w.barrier + clock.mendPerSecond * SIEGE.dt);
 }
 
 export function stepSiege(state: SiegeState): void {
@@ -663,6 +703,7 @@ export function stepSiege(state: SiegeState): void {
     if (capsLanded > 0) state.pendingCapsules.splice(0, capsLanded);
   }
   actZones(state);
+  if (siegeCommands(state)) commandSiege(state);
   const before = new Float64Array(2 * state.units.length);
   for (const u of state.units) { before[2 * u.idx] = u.x; before[2 * u.idx + 1] = u.y; }
   for (const u of state.units) {

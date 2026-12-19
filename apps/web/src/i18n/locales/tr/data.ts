@@ -430,10 +430,10 @@ export const vocabulary = {
     },
     GUARDIAN: {
       name: "Muhafız",
-      tag: "Yakındaki gemileri korur",
-      role: "Dost gemileri izleyen ve yanındakilerin aldığı hasarı azaltan ağır bir refakatçidir.",
-      pitch: "Nişancı ve Bombacıların ateş altında çok daha uzun dayanmasını sağlar. Kendi hasarı düşüktür.",
-      detail: "Muhafız en yakın dost geminin yanında kalır, yakındaki dostlar daha az hasar alır. Mızrakçılar onu deler; onlardan uzak tut.",
+      tag: "Kubbesiyle dostlarını korur",
+      role: "Dostlarının yanında duran ve çevresine koruyucu kubbe açan ağır bir refakatçidir.",
+      pitch: "Kubbesinin altındaki Nişancı ve Bombacılar dışarıdan gelen ateşten korunur. Kendi hasarı düşüktür.",
+      detail: "Muhafız en çok ateş altındaki dostlarının yanına geçip kubbe açar. Kubbe dışarıdan gelen atışları durdurur; içeri giren düşman serbestçe vurur. Yıpranan kubbe bir süre kapanır, EMP onu hemen düşürür.",
     },
     LANCER: {
       name: 'Mızrakçı',

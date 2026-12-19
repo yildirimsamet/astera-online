@@ -100,8 +100,6 @@
   text-overflow: ellipsis;
 }
 /* Production stopped (owner 2026-12-09): the warning reads whole, the way back waits at the bottom between the thumbs. */
-.v2-base__stopped { right: var(--gk-gutter); }
-.v2-base__stopped .gk-banner__title { overflow: visible; }
 .v2-base__start {
   position: absolute;
   z-index: 3;

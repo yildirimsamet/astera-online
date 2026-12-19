@@ -1,9 +1,10 @@
 import { Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MEYDAN, battleResult, fieldToWorld, fleetAfterBattle, type BaseSide } from '@astera/rules/siege2d';
-import { ArrivalCurtain } from './sceneReady.js';
+import { ArrivalCurtain, ScenePending } from './sceneReady.js';
 import { OwnSkins } from './shipSkin.js';
 import { playSound } from '../lib/sound.js';
+import { nextWordId } from '../game-ui/index.js';
 import { countdown } from '../lib/time.js';
 import { BaseScene } from './BaseScene.js';
 import { BattleHud, fieldPick, scoutHud } from './BattleHud.js';
@@ -18,7 +19,7 @@ import { FIELD, FIELD_REACH, lineUpZoom, zoomRange } from './terrain.js';
 import { ForceMeter, SiegeMotion, fieldItems, fieldKey, liveScore, type SiegeMoment } from './siegeView.js';
 import { fleetReport, outcomeOf } from './outcome.js';
 import { RaidEnd } from './RaidEnd.js';
-import { storyOf } from './fieldStory.js';
+import { deedsOf, storyOf } from './fieldStory.js';
 import { practiceBattle, practiceSession } from './tutorial.js';
 
 /**
@@ -34,6 +35,9 @@ export function PracticeRaidScreen({ session = practiceSession, start = practice
   /** The practising commander's clan, for its flag. The lab mounts this outside the providers, so it is handed in, not queried. */
   clan?: { tag: string } | null;
 }) {
+  // The dust parts once the scene's shaders are compiled behind it (optimisation 2026-12-18, `SceneShaders`).
+  const [warm, setWarm] = useState(false);
+  const warmed = useCallback(() => { setWarm(true); }, []);
   const { t } = useTranslation();
   const own = useContext(OwnSkins);
   const skins = useMemo(() => ({ ATTACK: own }), [own]);
@@ -66,10 +70,11 @@ export function PracticeRaidScreen({ session = practiceSession, start = practice
   const onFrame = useCallback((moments: readonly SiegeMoment[]) => {
     if (battle?.finished) { if (!over) { setOver(true); playSound('rankup'); } return; }
     // The camera is the player's on the field (owner 2026-12-09 R5); the fleet that won it flies in: the camera goes
-    // to the base once, with no word over the screen (owner 2026-12-15), then it is the player's again.
+    // to the base once, then it is the player's again. The siege is named once, as the field ends (owner 2026-12-17).
     if (battle && cameraCue(battle, inSiege.current) === 'SIEGE') {
       inSiege.current = true;
       setFocus(fieldFocus(live, LOOK_DEEP.advance));
+      setStage({ id: nextWordId(), text: t('base2.battle.siege') });
     }
     if (moments.some((m) => m.kind === 'FALL') || (battle?.tick ?? 0) % 8 === 0) setFrame((n) => n + 1);
   }, [battle, over, t]);
@@ -79,7 +84,7 @@ export function PracticeRaidScreen({ session = practiceSession, start = practice
   });
   const attack = () => {
     start(live);
-    setStage((was) => ({ id: (was?.id ?? 0) + 1, text: t('base2.battle.field') }));
+    setStage({ id: nextWordId(), text: t('base2.battle.field') });
     const frame = live.battle && fieldFrame(live.battle, { width: window.innerWidth, height: window.innerHeight });
     setFocus(frame ? { x: frame.x - FIELD, z: frame.y - FIELD, zoom: frame.zoom } : fieldFocus(live, MEYDAN.depth / 2));
     playSound('launch');
@@ -96,9 +101,9 @@ export function PracticeRaidScreen({ session = practiceSession, start = practice
   const tray = scout ? scout.tray : battle ? fleetTray(live).map((f) => ({ ship: f.ship, left: f.alive, level: f.level, parts: f.parts })) : [];
   return (
     <div className="v2-base">
-      <BaseScene items={items} motion={move} hands={hands} focus={focus} pose={raidPose(live)} reach={FIELD_REACH}>
+      <BaseScene items={items} motion={move} hands={hands} focus={focus} pose={raidPose(live)} reach={FIELD_REACH} onWarm={warmed}>
         {!ended && (
-          <Suspense fallback={null}>
+          <Suspense fallback={<ScenePending />}>
             <SiegeLayer motion={siegeMotion} live={live} onFrame={onFrame} clan={clan} skins={skins} />
           </Suspense>
         )}
@@ -114,9 +119,9 @@ export function PracticeRaidScreen({ session = practiceSession, start = practice
           out={battle ? { label: t('base2.live.end'), ask: true, onOut: () => { endBattle(live); setOver(true); } }
             : { label: t('base2.live.retreat'), ask: false, onOut: onDone }} />
       )}
-      <ArrivalCurtain />
+      <ArrivalCurtain warm={warm} />
       {ended && (
-        <RaidEnd story={storyOf(live.tally, 'ATTACK')} outcome={outcomeOf({ stars: score?.stars ?? 0, percent: score?.percent ?? 0 })} trophies={false}
+        <RaidEnd story={storyOf(live.tally, 'ATTACK')} deeds={deedsOf(live.tally, 'ATTACK')} outcome={outcomeOf({ stars: score?.stars ?? 0, percent: score?.percent ?? 0 })} trophies={false}
           fleet={battle ? fleetReport(live.fleet, live.fleet, fleetAfterBattle(live.fleet, battleResult(battle))) : []} onDone={onDone} />
       )}
     </div>

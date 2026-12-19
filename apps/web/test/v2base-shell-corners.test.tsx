@@ -35,7 +35,7 @@ vi.mock('../src/v2base/BaseScene.js', () => ({
     return <div data-testid="base-scene" />;
   },
 }));
-vi.mock('../src/v2base/sceneReady.js', () => ({ ArrivalCurtain: () => null }));
+vi.mock('../src/v2base/sceneReady.js', () => ({ ArrivalCurtain: () => null, ScenePending: () => null }));
 vi.mock('../src/v2base/MachineLayer.js', () => ({ MachineLayer: () => null }));
 vi.mock('../src/v2base/ParkedFleet.js', () => ({ ParkedFleet: () => null }));
 vi.mock('../src/v2base/PlaceMarks.js', () => ({ PlaceMarks: () => null }));
@@ -112,6 +112,19 @@ describe('V2Shell base corners', () => {
     await screen.findByTestId('base-scene');
     expect(container.querySelector('.v2-base__raid')).toBeNull();
     expect(screen.queryByRole('button', { name: new RegExp(i18n.t('base2.raid.status')) })).toBeNull();
+  });
+
+  it('says production stopped as a chip in the top row, not a banner over the base; a press says why (owner 2026-12-18)', async () => {
+    const long = T0 - 25 * 3_600_000;
+    api.v2Base.mockResolvedValue({ ...baseData(), doc: settleDoc(starterBase(long), long) });
+    const { container } = renderShell([]);
+    const chip = await screen.findByRole('button', { name: i18n.t('base2.stopped.title') });
+    expect(container.querySelector('.v2-base__chips')).toContainElement(chip);
+    expect(container.querySelector('.v2-base__stopped')).toBeNull();
+    expect(screen.queryByText(i18n.t('base2.stopped.body'))).toBeNull();
+    await userEvent.click(chip);
+    expect(await screen.findByText(i18n.t('base2.stopped.body'))).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: i18n.t('base2.stopped.start') })).toBeInTheDocument();
   });
 
   it('shows the raid orders sheet when the shell is told to open them, and closes it through the game', async () => {

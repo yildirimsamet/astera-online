@@ -1,5 +1,5 @@
 import {
-  GRID, V2_STRATEGIC_WEAPONS_ENABLED, buildSeconds, canTurn, commandCenterLevel, isTrap, layoutOf, levelsOf, limitAt, nextDockPrice, spanOf, validateLayout,
+  GRID, V2_STRATEGIC_WEAPONS_ENABLED, V2_WALLS_ENABLED, buildSeconds, canTurn, commandCenterLevel, isTrap, layoutOf, levelsOf, limitAt, nextDockPrice, spanOf, validateLayout,
   type BaseDoc, type BaseItemType, type PlacedItem,
 } from '@astera/rules/base2d';
 import { modelArt } from './art.js';
@@ -11,7 +11,7 @@ import { sceneItems, type SceneItem } from './baseView.js';
  */
 export const SHOP_TABS = {
   RESOURCES: ['ALLOY_REFINERY', 'CRYSTAL_EXTRACTOR', 'DEUTERIUM_DRILL', 'ALLOY_STORAGE', 'CRYSTAL_STORAGE', 'DEUTERIUM_STORAGE', 'MINING_DOCK', 'BUILDER_DOCK'],
-  DEFENSE: ['BASTION', 'HARPOON', 'MORTAR', 'THORN', 'ARC_PYLON', 'RADAR_STATION', 'PROBE_BATTERY', ...(V2_STRATEGIC_WEAPONS_ENABLED ? ['INTERCEPT_RAMP'] as const : []), 'ENERGY_WALL'],
+  DEFENSE: ['BASTION', 'HARPOON', 'MORTAR', 'THORN', 'ARC_PYLON', 'RADAR_STATION', 'PROBE_BATTERY', ...(V2_STRATEGIC_WEAPONS_ENABLED ? ['INTERCEPT_RAMP'] as const : []), ...(V2_WALLS_ENABLED ? ['ENERGY_WALL'] as const : [])],
   // The Clan Hangar waits for after the first release (owner 2026-12-04): one that stands is kept, none is sold.
   ARMY: ['SHIPYARD', 'FLEET_HANGAR', 'LAUNCH_PAD', 'RESEARCH_LAB', 'CAPSULE_LAB', 'MODULE_WORKSHOP', 'REPAIR_YARD', ...(V2_STRATEGIC_WEAPONS_ENABLED ? ['WEAPONS_WORKSHOP'] as const : [])],
   TRAPS: ['PLASMA_MINE', 'PULSE_SPRING', 'EMP_TRAP'],

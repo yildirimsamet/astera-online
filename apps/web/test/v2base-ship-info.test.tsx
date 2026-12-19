@@ -1,12 +1,12 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { SHIP_TYPES, starterBase, settleDoc } from '@astera/rules/base2d';
+import { SHIP_TYPES, V2_WALLS_ENABLED, starterBase, settleDoc } from '@astera/rules/base2d';
 import { shipProfile } from '@astera/rules/siege2d';
 import i18n from '../src/i18n/index.js';
 import { LANGUAGES } from '../src/i18n/languages.js';
 import { ArmySheet, type ArmyTab } from '../src/v2base/ArmySheet.js';
 import { armyView } from '../src/v2base/armyModel.js';
-import { shipStats, shipTraits } from '../src/v2base/shipInfo.js';
+import { shipLineKey, shipStats, shipTraits } from '../src/v2base/shipInfo.js';
 import { ShopSheet } from '../src/v2base/ShopSheet.js';
 import { treeView } from '../src/v2base/treeModel.js';
 
@@ -42,8 +42,8 @@ describe('what a card says', () => {
   it('its information opens over the list and closes back to it', () => {
     open('SHIPYARD');
     fireEvent.click(screen.getByRole('button', { name: i18n.t('base2.info.of', { name: i18n.t('base2.ships.BOMBER') }) }));
-    expect(document.body.textContent).toContain(i18n.t('base2.shipInfo.role.BOMBER'));
-    expect(document.body.textContent).toContain(i18n.t('base2.shipInfo.traits.walls', { n: 4 }));
+    expect(document.body.textContent).toContain(i18n.t(shipLineKey('BOMBER')));
+    expect(document.body.textContent.includes(i18n.t('base2.shipInfo.traits.walls', { n: 4 }))).toBe(V2_WALLS_ENABLED);
   });
 
   it('a building to build: its first figures, and its information', () => {
@@ -80,7 +80,7 @@ describe('a ship’s figures as bars', () => {
 
 describe('a ship’s traits', () => {
   it('come from the rules the battle runs', () => {
-    expect(shipTraits('SWARM', 1).map((x) => x.key)).toEqual(['bodies', 'jumps']);
+    expect(shipTraits('SWARM', 1).map((x) => x.key)).toEqual(V2_WALLS_ENABLED ? ['bodies', 'jumps'] : ['bodies']);
     expect(shipTraits('SHIELD', 1).map((x) => x.key)).toContain('defenses');
     expect(shipTraits('ASSASSIN', 1).map((x) => x.key)).toContain('stealth');
     expect(shipTraits('EMP', 1).map((x) => x.key)).toContain('emp');

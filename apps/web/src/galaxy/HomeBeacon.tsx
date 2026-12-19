@@ -20,13 +20,12 @@ export function useBeaconPulse(signal: number): boolean {
   return lit;
 }
 
-/** Rings that open out from the home world, and what it is. */
+/** One ring that opens out from the home world, once (owner 2026-12-18), and what it is. */
 export function HomeBeaconMark() {
   const { t } = useTranslation();
   return (
     <span data-home-beacon className="gk gk-beacon" aria-hidden="true">
       <span className="gk-beacon__ring" />
-      <span className="gk-beacon__ring gk-beacon__ring--late" />
       <span className="gk-beacon__label gk-display">{t('view.youAreHere')}</span>
     </span>
   );

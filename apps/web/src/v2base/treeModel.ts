@@ -1,5 +1,5 @@
 import {
-  BRANCH_OPENS_AT, TIP_NEEDS, TREE_NODES, applyCommand, branchLevels, levelIn, nodeCost, nodeEffect, speedUpGems, treeNodeMaxLevel, treeNodeSpec,
+  BRANCH_OPENS_AT, TIP_NEEDS, TREE_NODES, V2_HIDDEN_TREE_NODES, applyCommand, branchLevels, levelIn, nodeCost, nodeEffect, speedUpGems, treeNodeMaxLevel, treeNodeSpec,
   type BaseDoc, type StoredResource, type TreeBranch, type TreeNodeId,
 } from '@astera/rules/base2d';
 
@@ -162,17 +162,20 @@ function nodeOf(doc: BaseDoc, id: TreeNodeId, now: number, running: TreeView['ru
   return { ...base, state: 'open', gate: lab > 0 && lab < price.lab ? { kind: 'lab', level: price.lab } : null };
 }
 
+/** The nodes the tree shows: none the rules close while what it raises is hidden (walls, owner 2026-12-17). */
+const SHOWN = TREE_NODES.filter((n) => !V2_HIDDEN_TREE_NODES.has(n.id));
+
 function edgesOf(doc: BaseDoc): TreeEdge[] {
   const trunk = branchLevels(doc.tree, 'TRUNK');
   const open = trunk >= BRANCH_OPENS_AT;
   const edges: TreeEdge[] = [];
   const add = (from: TreeSlot, to: TreeSlot, branch: TreeBranch, lit: boolean) => edges.push({ id: `${from}>${to}`, from, to, branch, lit });
-  const chainEnds = new Set(TREE_NODES.filter((n) => !n.tip && !TREE_NODES.some((m) => m.prereq === n.id)).map((n) => n.id));
-  for (const n of TREE_NODES) {
+  const chainEnds = new Set(SHOWN.filter((n) => !n.tip && !SHOWN.some((m) => m.prereq === n.id)).map((n) => n.id));
+  for (const n of SHOWN) {
     if (n.branch === 'TRUNK') add(n.id, 'HUB', 'TRUNK', levelIn(doc.tree, n.id) > 0);
   }
   for (const branch of ['ATTACK', 'DEFENCE'] as const) add('HUB', rootOf(branch), branch, open);
-  for (const n of TREE_NODES) {
+  for (const n of SHOWN) {
     if (n.branch === 'TRUNK') continue;
     if (n.tip) {
       const lit = branchLevels(doc.tree, n.branch) >= TIP_NEEDS;
@@ -188,10 +191,10 @@ export function treeView(doc: BaseDoc, now: number): TreeView {
   const running = job && 'node' in job ? { node: job.node, toLevel: job.toLevel, endsAt: job.endsAt } : null;
   const branches = Object.fromEntries(BRANCHES.map((branch) => [branch, {
     levels: branchLevels(doc.tree, branch),
-    max: TREE_NODES.filter((n) => n.branch === branch && !n.tip).reduce((sum, n) => sum + n.effect.length, 0),
+    max: SHOWN.filter((n) => n.branch === branch && !n.tip).reduce((sum, n) => sum + n.effect.length, 0),
     open: branch === 'TRUNK' || branchLevels(doc.tree, 'TRUNK') >= BRANCH_OPENS_AT,
   }])) as TreeView['branches'];
-  return { nodes: TREE_NODES.map((n) => nodeOf(doc, n.id, now, running)), edges: edgesOf(doc), running, branches };
+  return { nodes: SHOWN.map((n) => nodeOf(doc, n.id, now, running)), edges: edgesOf(doc), running, branches };
 }
 
 export interface NodePrice { cost: number; resource: StoredResource; seconds: number; lab: number }

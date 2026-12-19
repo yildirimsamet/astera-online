@@ -2,6 +2,7 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { haptic } from '../lib/haptics.js';
 import { playSound } from '../lib/sound.js';
+import { nextWordId } from '../game-ui/index.js';
 import { canStream, gripShip, lineUpHeight, onChosenField, streamAt, tapBattle, type TapAnswer } from './battleTouch.js';
 import type { Hands, Point } from './CameraRig.js';
 import { Hush } from './dropFeel.js';
@@ -34,7 +35,7 @@ export function useBattleTouch(session: () => LiveRaid | null, onTouched: (answe
     if (!hush.heard(code, performance.now())) return;
     playSound('refuse');
     haptic('warn');
-    setWord((was) => ({ id: (was?.id ?? 0) + 1, text: t(`base2.refuse.${refusalKey(code)}`, { km: '' }) }));
+    setWord({ id: nextWordId(), text: t(`base2.refuse.${refusalKey(code)}`, { km: '' }) });
   }, [hush, t]);
   const hands = useMemo((): Hands => ({
     tap: (at) => {

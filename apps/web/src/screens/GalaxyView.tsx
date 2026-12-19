@@ -199,6 +199,7 @@ import { FeedbackScreen } from './FeedbackScreen.js';
 import { DonateScreen } from './DonateScreen.js';
 import { MenuPanel, type MenuPage } from '../shell/MenuPanel.jsx';
 import { SeasonArchiveScreen } from './SeasonArchiveScreen.js';
+import { LeaderboardScreen } from './LeaderboardScreen.js';
 import { Waiting } from '../ui/kit/index.js';
 import { describe, useToast } from '../ui/Toast.js';
 import { GALAXY_ASSETS, usePreload } from '../lib/preload.js';
@@ -2541,6 +2542,7 @@ export function GalaxyView({
             ended={season.data?.status === 'frozen'}
             inSilentSpace={returnStatus.data?.placement?.role === 'WAITING'}
             hasSeasonResult={recapResult != null}
+            seasonless={baseGame}
             /*
               EVERY MARK, IN SLOT ORDER, WITH ITS WORLD RESOLVED WHERE THERE IS ONE.
               D183.
@@ -2608,12 +2610,22 @@ export function GalaxyView({
             onPanel(null);
           }}
         >
-          <SeasonArchiveScreen
-            onFocusPlanet={(planetId) => {
-              onPanel(null);
-              focusPlanet(planetId);
-            }}
-          />
+          {/* The base game has no past seasons to browse (owner 2026-12-18): only its live trophy ranking. */}
+          {baseGame ? (
+            <LeaderboardScreen
+              onFocusPlanet={(planetId) => {
+                onPanel(null);
+                focusPlanet(planetId);
+              }}
+            />
+          ) : (
+            <SeasonArchiveScreen
+              onFocusPlanet={(planetId) => {
+                onPanel(null);
+                focusPlanet(planetId);
+              }}
+            />
+          )}
         </V2Sheet>
       )}
 

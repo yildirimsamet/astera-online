@@ -51,11 +51,38 @@ function unpacked(geometry: THREE.BufferGeometry): THREE.BufferGeometry {
     }
     const size = attribute.itemSize;
     const values = new Float32Array(attribute.count * size);
-    for (let i = 0; i < attribute.count; i++) for (let k = 0; k < size; k++) values[i * size + k] = attribute.getComponent(i, k);
+    if (!fromInts(attribute, values)) for (let i = 0; i < attribute.count; i++) for (let k = 0; k < size; k++) values[i * size + k] = attribute.getComponent(i, k);
     out.setAttribute(name, new THREE.BufferAttribute(values, size));
   }
   for (const group of geometry.groups) out.addGroup(group.start, group.count, group.materialIndex);
   return out;
+}
+
+/** What a normalized int of each kind is divided by (`MathUtils.denormalize`), and whether it is signed. */
+const NORMS: readonly [new (...args: never[]) => ArrayLike<number>, number, boolean][] = [
+  [Int8Array, 127, true], [Int16Array, 32767, true], [Int32Array, 2147483647, true],
+  [Uint8Array, 255, false], [Uint16Array, 65535, false], [Uint32Array, 4294967295, false],
+];
+
+/**
+ * An attribute's ints into floats straight from its array (its own, or the woven buffer it shares), as `getComponent`
+ * gives them (optimisation 2026-12-18: one call per component was ~0.2 s of a battle opening at 4× CPU). False for an
+ * array kind it does not know.
+ */
+function fromInts(attribute: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, out: Float32Array): boolean {
+  const woven = attribute instanceof THREE.InterleavedBufferAttribute;
+  const array: ArrayLike<number> = woven ? attribute.data.array : attribute.array;
+  const norm = NORMS.find(([kind]) => array instanceof kind);
+  if (!norm) return false;
+  const [, by, signed] = norm;
+  const size = attribute.itemSize;
+  const stride = woven ? attribute.data.stride : size;
+  const offset = woven ? attribute.offset : 0;
+  const read = !attribute.normalized ? (v: number) => v : signed ? (v: number) => Math.max(v / by, -1) : (v: number) => v / by;
+  for (let i = 0; i < attribute.count; i++) {
+    for (let k = 0; k < size; k++) out[i * size + k] = read(array[i * stride + offset + k] ?? 0);
+  }
+  return true;
 }
 
 const isGeometry = (v: unknown): v is THREE.BufferGeometry => v instanceof THREE.BufferGeometry;

@@ -71,11 +71,12 @@ export function BaseGameHost({ open, warm = false, onOpen, onClose, children }: 
     }, Math.max(0, next - serverNow()) + 400);
     return () => { window.clearTimeout(timer); };
   }, [next, client]);
-  // A fleet that has just come over its target says so, wherever the commander is.
+  // A fleet that has just come over its target says so, wherever the commander is: two beeps and two light buzzes
+  // (owner 2026-12-18, "dıt dıt").
   const calledId = orbitCall(raids)?.id ?? null;
   useEffect(() => {
     if (calledId === null) return;
-    playSound('alert');
+    playSound('call');
     haptic('warn');
   }, [calledId]);
   const opener = useRef(onOpen);

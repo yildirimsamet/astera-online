@@ -55,7 +55,8 @@ describe('a ship as bars and facts', () => {
     expect(view.bars.find((b) => b.id === 'hp')).toMatchObject({ now: hp.now, next: hp.next, max: hp.max, gain: `+${String(Math.round((hp.next ?? 0) - hp.now))}` });
     expect(view.facts.filter((f) => f.wide !== true).map((f) => f.id)).toEqual(['range', 'splash', 'speed', 'housing']);
     expect(view.facts.find((f) => f.id === 'speed')?.art).toBe(STAT_ART.speed);
-    expect(view.facts.filter((f) => f.wide === true).length).toBeGreaterThan(0);
+    // The Swarm's drones are a trait on any day; the Bomber's walls only while walls are shown (owner 2026-12-17).
+    expect(shipView('SWARM', 2, t, { ahead: true }).facts.filter((f) => f.wide === true).length).toBeGreaterThan(0);
   });
 
   it('a mender’s bar is what it mends', () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SHIP_TYPES } from '@astera/rules/base2d';
+import { SHIP_TYPES, V2_WALLS_ENABLED } from '@astera/rules/base2d';
 import { shipProfile, type ShipProfile } from '@astera/rules/siege2d';
 import { de } from '../src/i18n/locales/de/index.js';
 import { en } from '../src/i18n/locales/en/index.js';
@@ -15,7 +15,7 @@ import { ROLES, familyOf, roleOf } from '../src/v2base/shipRole.js';
 const plain: ShipProfile = {
   bodies: 1, hp: 100, dps: 10, heal: 0, range: 1, splash: 0, speed: 2, armourClass: 'LIGHT',
   prefersDefense: false, prefersShips: false, escort: false, jumper: false, wallMult: 1,
-  stealthSeconds: 0, effect: null, armor: 0, barrier: 0,
+  stealthSeconds: 0, effect: null, armor: 0, barrier: 0, dome: 0,
 };
 const with_ = (over: Partial<ShipProfile>): ShipProfile => ({ ...plain, ...over });
 
@@ -27,7 +27,9 @@ describe('a ship\'s role, read off its profile', () => {
   it('a vortex slows, before stealth', () => { expect(roleOf(with_({ effect: 'VORTEX', stealthSeconds: 3 }))).toBe('vortex'); });
   it('a stealth ship strikes unseen, before hunting', () => { expect(roleOf(with_({ stealthSeconds: 2, prefersShips: true }))).toBe('stealth'); });
   it('a ship hunter hunts ships, before wall breaking', () => { expect(roleOf(with_({ prefersShips: true, wallMult: 3 }))).toBe('shipHunter'); });
-  it('a wall breaker breaks walls, before hunting defences', () => { expect(roleOf(with_({ wallMult: 2, prefersDefense: true }))).toBe('wallBreaker'); });
+  it('a wall breaker breaks walls, before hunting defences (none while walls are hidden, owner 2026-12-17)', () => {
+    expect(roleOf(with_({ wallMult: 2, prefersDefense: true }))).toBe(V2_WALLS_ENABLED ? 'wallBreaker' : 'defenceHunter');
+  });
   it('a defence hunter hunts defences, before area damage', () => { expect(roleOf(with_({ prefersDefense: true, splash: 2 }))).toBe('defenceHunter'); });
   it('area damage comes before long range', () => { expect(roleOf(with_({ splash: 1, range: 5 }))).toBe('splash'); });
   it('a range of 3 tiles is long range, before armour', () => {

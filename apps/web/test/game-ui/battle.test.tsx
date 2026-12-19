@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../../src/i18n/index.js';
-import { BattleResult, BattleScore, DeployBand, FLOAT_WORD_MS, FloatWord, HaulList, PickLine, TroopCard } from '../../src/game-ui/index.js';
+import { BattleResult, BattleScore, DeployBand, FLOAT_WORD_MS, FloatWord, nextWordId, HaulList, PickLine, TroopCard } from '../../src/game-ui/index.js';
 
 /** THE BATTLE'S READOUTS (owner 2026-12-03, 7): what is left to drop, how far the battle is, what is taken, why not. */
 describe('a troop card', () => {
@@ -94,6 +94,16 @@ describe('the battle score', () => {
 });
 
 describe('the haul', () => {
+  it('stands the cargo rocket beside the lines, filled as far as it is, and says how full (owner 2026-12-17)', () => {
+    const { container, rerender } = render(<HaulList title="Kargo" cargo={{ fill: 0.4, label: 'Kargo roketi %40 dolu' }} rows={[{ art: '/a.webp', label: 'Alaşım', value: '400' }]} />);
+    const rocket = screen.getByRole('img', { name: 'Kargo roketi %40 dolu' });
+    expect(rocket.style.getPropertyValue('--fill')).toBe('40%');
+    expect(rocket.hasAttribute('data-full')).toBe(false);
+    rerender(<HaulList title="Kargo" cargo={{ fill: 1.3, label: 'Kargo roketi dolu' }} rows={[{ art: '/a.webp', label: 'Alaşım', value: '1.000' }]} />);
+    expect(screen.getByRole('img', { name: 'Kargo roketi dolu' }).style.getPropertyValue('--fill')).toBe('100%');
+    expect(container.querySelector('[data-full]')).not.toBeNull();
+  });
+
   it('lists what can be taken, a line for each', () => {
     render(<HaulList title="Alınabilecek" rows={[{ art: '/a.webp', label: 'Alaşım', value: '1.200' }, { art: '/c.webp', label: 'Kristal', value: '300' }]} />);
     const list = screen.getByRole('list', { name: 'Alınabilecek' });
@@ -117,6 +127,23 @@ describe('a floating word', () => {
     act(() => { vi.advanceTimersByTime(FLOAT_WORD_MS + 50); });
     rerender(<FloatWord word={{ id: 2, text: 'Bir' }} />);
     expect(screen.getByRole('status')).toHaveTextContent('Bir');
+  });
+
+  it('never comes back once it has gone or been replaced (owner 2026-12-17: the siege word came again on every tap)', () => {
+    const stage = { id: 1, text: 'Kuşatma' };
+    const { rerender } = render(<FloatWord word={stage} />);
+    act(() => { vi.advanceTimersByTime(FLOAT_WORD_MS + 50); });
+    rerender(<FloatWord word={{ id: 2, text: 'Buraya indiremezsin' }} />);
+    rerender(<FloatWord word={stage} />);
+    expect(screen.getByRole('status')).toHaveTextContent('');
+    rerender(<FloatWord word={{ id: 3, text: 'Kargo' }} />);
+    rerender(<FloatWord word={null} />);
+    rerender(<FloatWord word={{ id: 3, text: 'Kargo' }} />);
+    expect(screen.getByRole('status')).toHaveTextContent('');
+  });
+
+  it('gives every word its own id, whoever says it', () => {
+    expect(nextWordId()).not.toBe(nextWordId());
   });
 });
 

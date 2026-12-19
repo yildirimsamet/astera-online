@@ -185,14 +185,108 @@ const hit = (at: At, size: number, delay: number, turn: number): Mote[] => {
   ];
 };
 
-/** A ship's blow, from where it flies to what it strikes. */
-function strike(by: ShipType, middle: At, b: At, color: string, nose?: At, width?: number): Mote[] {
-  const motes = strikeMotes(by, middle, b, color, nose, width);
+/**
+ * How much of a ship's whole health one round took, in three bands (savaş okunabilirliği R1): under 6 % light, under
+ * 15 % medium, more heavy. A Swarm's round on a Bulwark is light (2 %), a Sniper's medium (9 %), a Lancer's heavy (18 %).
+ */
+export const HIT_BANDS = [0.06, 0.15] as const;
+const HIT_SIZE = [0.5, 0.8, 1.15] as const;
+const HIT_BITS = [2, 3, 4] as const;
+const bandOf = (weight: number): 0 | 1 | 2 => (weight < HIT_BANDS[0] ? 0 : weight < HIT_BANDS[1] ? 1 : 2);
+/** A glancing round's pop is this much of a full one at least, however little got through. */
+const GLANCE_LEAST = 0.35;
+/** How far a glancing round skips off the plate (tiles): far enough to read at the battle's zoom. */
+const SKIP = 1.8;
+
+/**
+ * A round lands on a ship's hull (savaş okunabilirliği R1; VFX brief). What happens: the round punches into the plate,
+ * a small fireball pops with hot bits thrown off, bigger the more of the ship it tore away. Asset: `HULL` (Astera's own
+ * render, assets/source/battle-fx/hull-hit) and `shards` (`trail01`). Why: the size of the pop reads as "how much did
+ * that hurt", the one thing a player wants of a hit; drawn when the engine says it landed, on the ship it really hit.
+ */
+function impactOf(at: At, weight: number, turn: number, scale = 1, bits = true): Mote[] {
+  const band = bandOf(weight);
+  const size = HIT_SIZE[band] * scale;
+  return [
+    mote('HULL', at, { color: '#ff8a3a', heat: true, glow: 0.2, life: 0.32, size: [size, size], turn, fade: [0, 0.2] }),
+    ...(bits ? shards(at, '#ffc98a', HIT_BITS[band], size * 1.1, 0, turn) : []),
+  ];
+}
+
+/**
+ * An Assassin's first strike (savaş okunabilirliği R8; VFX brief). What happens: the blade out of stealth opens the hull
+ * in one stroke, a bright sickle cut across it, gone in a blink. Asset: `CRESCENT`, picked in fx-lab `show=tear` over
+ * `SLASH` (reads as a round splash), `BLADE` (cut off) and `TEAR` (square edges), in the Assassin's colour. Why: the one hit that is a crit reads apart from every other — no screen freeze
+ * in a hundred-ship fight, just the tear, the heavy pop, its own sound and a "!" number.
+ */
+export const TEAR_ART: Mote['art'] = 'CRESCENT';
+function tearOf(at: At, color: string): Mote[] {
+  return [mote(TEAR_ART, [at[0], at[1], at[2] + 0.2], { color, life: 0.18, size: [0.8, 1.9], wide: 1, turn: 0, play: false, glow: 0.35, fade: [0, 0.35] })];
+}
+
+/**
+ * A round the armour turns (savaş okunabilirliği R1, Faz 4; VFX brief). What happens: the round strikes the plate at an
+ * angle, a white spark where steel meets steel, a small pop for what got through, and the round skips off to one side.
+ * Assets: `HULL` scaled by the share that went in, `SPARK` (`t-impact02`) white, one long `STREAK` (`trail01`). Why:
+ * "this gun does not go through this armour" — the player sees the round fly away and sends the ship that does.
+ */
+function glanceOf(at: At, from: readonly [number, number], weight: number, share: number, turn: number): Mote[] {
+  const dx = at[0] - from[0], dy = at[1] - from[1];
+  const d = Math.hypot(dx, dy) || 1;
+  const side = Math.sin(turn * 5) >= 0 ? 1 : -1;
+  // Off at ~60° from the way it came, to one side.
+  const ox = (dx / d) * 0.5 + (-dy / d) * side * 0.87, oy = (dy / d) * 0.5 + (dx / d) * side * 0.87;
+  return [
+    ...impactOf(at, weight, turn, Math.max(GLANCE_LEAST, Math.min(1, share)), false),
+    spark(at, '#ffffff', 0.55, 0, turn),
+    mote('STREAK', at, { to: [at[0] + ox * SKIP, at[1] + oy * SKIP, at[2] + 0.25], color: '#e9eef5', life: 0.22, size: [0.16, 0.06], wide: 3.4, reach: 'ALONG', play: false, fade: [0, 0.5] }),
+  ];
+}
+
+/**
+ * A Bulwark's flak shell bursts on one ship and its blast sweeps into the ships beside it (R6; VFX brief). What happens:
+ * the blast front runs out sideways from the struck hull to each neighbour it reaches, there and gone. Asset: `STREAK`
+ * (`trail01`), one each way, in the shooter's colour. Why: three hits at once read as one blow spreading, not three
+ * guns; the player sees why ships packed tight against a Bulwark all hurt.
+ */
+function sweepOf(at: At, sweep: readonly { idx: number; x: number; y: number }[], place: (idx: number) => Place | undefined, color: string): Mote[] {
+  return sweep.map((p) => {
+    const there = place(p.idx);
+    return mote('STREAK', at, { to: [there?.x ?? p.x, there?.y ?? p.y, there?.h ?? at[2]], color, life: 0.14, size: [0.34, 0.14], wide: 3, reach: 'ALONG', play: false, fade: [0, 0.3] });
+  });
+}
+
+/** How long a mend's flow takes from the healer to the hull (s). */
+export const MEND_FLOW_S = 0.35;
+/** The look of a mend's packets (picked in fx-lab `show=mend`). */
+export const MEND_ART: Mote['art'] = 'STREAK';
+
+/**
+ * A mend (savaş okunabilirliği R2, owner 2026-12-17; VFX brief; replaces the standing link of review C8). What happens:
+ * the Repair ship fires a short burst of repair packets at the ally's hull, on a low arc, and they sink into it. Asset:
+ * `STREAK` (`trail01`), small and thin, in the mend's green. Why: the eye learns "this ship is being kept alive, by that
+ * one" from a flicker that is there and gone, never a line held across the fight in front of the threats. A tired
+ * mender (the rules' mend fatigue) sends fewer packets: 3, then 2, then 1.
+ */
+function mendFlowOf(a: At, b: At, pace: number): Mote[] {
+  const count = pace >= 0.85 ? 3 : pace >= 0.55 ? 2 : 1;
+  const run = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  const life = 0.25;
+  const step = (MEND_FLOW_S - life) / 2;
+  return Array.from({ length: count }, (_, i) => mote(MEND_ART, a, {
+    to: b, lob: Math.min(0.9, 0.12 * run), delay: i * step, life, size: [0.16, 0.08], wide: 2.6, color: COLD.REPAIR, reach: 'ALONG', play: false, fade: [0.1, 0.3],
+  }));
+}
+
+/** A ship's blow, from where it flies to what it strikes; `land`, whether it draws the hull's hurt where it strikes. */
+function strike(by: ShipType, middle: At, b: At, color: string, nose?: At, width?: number, land = true): Mote[] {
+  const motes = strikeMotes(by, middle, b, color, nose, width, land);
   // A ship's tracer is a hull's worth thicker once the hulls are drawn big (owner 2026-12-05).
   return width === undefined ? motes : motes.map((m) => (m.art === 'MUZZLE' ? m : m.reach === 'ALONG' ? { ...m, wide: m.wide * 1.6 } : m.reach === 'BEAM' ? { ...m, size: [m.size[0], m.size[1] * 1.6] as const } : m));
 }
 
-function strikeMotes(by: ShipType, middle: At, b: At, color: string, nose?: At, width?: number): Mote[] {
+function strikeMotes(by: ShipType, middle: At, b: At, color: string, nose?: At, width?: number, land = true): Mote[] {
+  const struck = (at: At, size: number, delay: number, turn: number): Mote[] => (land ? hit(at, size, delay, turn) : []);
   const turn = turnOf(b[0] + middle[1], b[1] + middle[0]);
   const from = nose ?? middle;
   const dx = b[0] - from[0], dy = b[1] - from[1];
@@ -212,18 +306,18 @@ function strikeMotes(by: ShipType, middle: At, b: At, color: string, nose?: At, 
           mote('PULSE', gun, { to: b, color, delay: i * 0.07, life: 0.12, size: [0.15, 0.15], wide: 4, reach: 'ALONG', play: false, fade: [0, 0] }),
         ];
       }),
-      ...hit(b, 0.55, 0.12, turn),
+      ...struck(b, 0.55, 0.12, turn),
     ];
     case 'SNIPER': return [
       muzzle(a, b, blast, color, 0),
       mote('RAIL', a, { to: b, color, life: 0.3, size: [0.62, 0.12], reach: 'BEAM', play: false, fade: [0, 0.75] }),
       mote('LINE', a, { to: b, color: '#ffffff', life: 0.1, size: [0.12, 0.05], reach: 'BEAM', play: false, fade: [0, 0.5] }),
-      ...hit(b, 1.5, 0, turn),
+      ...struck(b, 1.5, 0, turn),
     ];
     case 'SHIELD': return [
       muzzle(a, b, blast, color, 0),
       mote('TEAR', a, { to: b, color, life: 0.2, size: [0.5, 0.5], wide: 2.2, reach: 'ALONG', play: false, fade: [0, 0] }),
-      ...hit(b, 0.9, 0.2, turn),
+      ...struck(b, 0.9, 0.2, turn),
     ];
     // BULWARK (VFX brief): short-range heavy flak shell that kicks wide metal sparks on impact to signal 2-target cleave.
     // Assets: MUZZLE, TEAR slug, SPIKES cleave burst, hit shards. Why: visually separates close armored flak from Shield's single slug.
@@ -231,7 +325,7 @@ function strikeMotes(by: ShipType, middle: At, b: At, color: string, nose?: At, 
       muzzle(a, b, blast, color, 0),
       mote('TEAR', a, { to: b, color, life: 0.16, size: [0.46, 0.46], wide: 2.4, reach: 'ALONG', play: false, fade: [0, 0] }),
       mote('SPIKES', b, { color, delay: 0.16, life: 0.22, size: [0.65, 1.15], turn, fade: [0, 0.45] }),
-      ...hit(b, 0.95, 0.16, turn),
+      ...struck(b, 0.95, 0.16, turn),
     ];
     // SHREDDER (VFX brief): mid-range violet corrosive bolt that pops into a tight burst on impact so armor shred reads cleanly.
     // Assets: MUZZLE, BOLT, BURST, hit shards. Why: keeps per-hit FX compact per owner 2026-12-06 clarity rule while signalling corrosion.
@@ -239,11 +333,11 @@ function strikeMotes(by: ShipType, middle: At, b: At, color: string, nose?: At, 
       muzzle(a, b, blast, color, 0),
       mote('BOLT', a, { to: b, color, life: 0.2, size: [0.36, 0.36], wide: 3.0, reach: 'ALONG', play: false, fade: [0, 0] }),
       mote('BURST', b, { color, delay: 0.2, life: 0.34, size: [0.65, 1.15], turn, fade: [0, 0.45] }),
-      ...hit(b, 0.85, 0.2, turn),
+      ...struck(b, 0.85, 0.2, turn),
     ];
     case 'BOMBER': return [
       mote('COMET', a, { to: b, color: BOMB_FIRE, life: 0.26, lob: 1.1, size: [0.46, 0.5], wide: 2.1, reach: 'ALONG', play: false, fade: [0, 0] }),
-      ...hit(b, 1.5, 0.25, turn), ...boom(b, 2.2, 0.26),
+      ...struck(b, 1.5, 0.25, turn), ...boom(b, 2.2, 0.26),
       // The shock on the ground is as wide as the burst that hurts: the bomb's reach, read at a glance.
       mote('WAVE', [b[0], b[1], 0.1], { ground: true, color: '#ffa86a', delay: 0.27, life: 0.3, size: [0.8, 3.2], turn, play: false, fade: [0, 0.6] }),
     ];
@@ -251,7 +345,7 @@ function strikeMotes(by: ShipType, middle: At, b: At, color: string, nose?: At, 
       mote('TEAR', a, { to: b, color, life: 0.1, size: [0.3, 0.3], wide: 5, reach: 'ALONG', play: false, fade: [0, 0] }),
       mote('SLASH', b, { color, delay: 0.07, life: 0.2, size: [0.8, 1.2], turn: turn + 0.8, play: false, fade: [0, 0.5] }),
       mote('CRESCENT', b, { color: '#ffffff', delay: 0.1, life: 0.18, size: [0.8, 1.1], turn, spin: 7, play: false, fade: [0, 0.6] }),
-      ...hit(b, 0.9, 0.1, turn),
+      ...struck(b, 0.9, 0.1, turn),
     ];
     case 'VORTEX': return [
       mote('TWIRL', a, { color, life: 0.26, size: [0.9, 0.3], turn, spin: 14, play: false, fade: [0, 0.4] }),
@@ -265,24 +359,24 @@ function strikeMotes(by: ShipType, middle: At, b: At, color: string, nose?: At, 
       mote('ELECTRIC', beside(a, 0.12), { to: b, color: '#ffffff', delay: 0.05, life: 0.2, size: [0.6, 0.6], reach: 'BEAM', fade: [0, 0.3] }),
       mote('BURST', b, { color, delay: 0.05, life: 0.42, size: [0.6, 1.2], turn, fade: [0, 0.4] }),
       mote('ELECTRIC', b, { color, delay: 0.1, life: 0.34, size: [1.1, 1.1], turn, fade: [0, 0.3] }),
-      ...hit(b, 1.0, 0.04, turn),
+      ...struck(b, 1.0, 0.04, turn),
     ];
     case 'HUNTER': return [
       muzzle(a, b, blast, color, 0),
       mote('BOLT', a, { to: b, color, life: 0.14, size: [0.3, 0.3], wide: 3.4, reach: 'ALONG', play: false, fade: [0, 0] }),
-      ...hit(b, 1.1, 0.14, turn),
+      ...struck(b, 1.1, 0.14, turn),
     ];
     case 'GUARDIAN': return [
       muzzle(a, b, blast, color, 0),
       mote('PULSE', a, { to: b, color, life: 0.18, size: [0.32, 0.32], wide: 2.6, reach: 'ALONG', play: false, fade: [0, 0] }),
       mote('SPIKES', b, { color, delay: 0.18, life: 0.2, size: [0.6, 1.0], turn, fade: [0, 0.4] }),
-      ...hit(b, 0.75, 0.18, turn),
+      ...struck(b, 0.75, 0.18, turn),
     ];
     // A lance of plasma, thicker and slower to fade than the Sniper's hair-thin rail: the shape tells them apart.
     case 'LANCER': return [
       muzzle(a, b, blast, color, 0),
       mote('PLASMA', a, { to: b, color, glow: 0.5, life: 0.26, size: [0.3, 0.16], reach: 'BEAM', play: false, fade: [0.1, 0.5] }),
-      ...hit(b, 1.5, 0, turn),
+      ...struck(b, 1.5, 0, turn),
     ];
     case 'REPAIR': return [spark(b, color, 0.8, 0, turn)];
   }
@@ -367,6 +461,8 @@ function aimOf(ship: ShipType, a: At, b: At, aim: number, color: string): Mote[]
   return [];
 }
 
+/** How far in front of a Shield's middle its barrier stands, as a share of the hull's room (`BULK`). */
+const BARRIER_AT = 0.62;
 /**
  * A Shield stops a shot on its front (K1, owner 2026-12-07; VFX brief). What happens: the round meets the energy barrier a
  * little in front of the hull, the barrier's hex cells light along the arc that faces the shooter and the round bursts on
@@ -377,7 +473,7 @@ function guardOf(at: At, shooter: readonly [number, number], bulk: number, fligh
   const dx = shooter[0] - at[0], dy = shooter[1] - at[1];
   const d = Math.hypot(dx, dy) || 1;
   const turn = Math.atan2(-dx, -dy);
-  const r = bulk * 0.62;
+  const r = bulk * BARRIER_AT;
   const hit: At = [at[0] + (dx / d) * r, at[1] + (dy / d) * r, at[2]];
   return [
     barrierArc(at, shooter, bulk, color, { delay: flight, life: 0.42, fade: [0.05, 0.7] }),
@@ -393,13 +489,13 @@ function guardOf(at: At, shooter: readonly [number, number], bulk: number, fligh
  * (`impactflame01`), a long `PLASMA` head travelling along (`flare02`, not a beam laid end to end), `hit` (`t-impact02`
  * spikes + `trail01` shards). Why: the player sees one shot punch through a lined-up fleet — the reason not to stack.
  */
-function lanceOf(a: At, end: At, flight: number, through: readonly { x: number; y: number; delay: number }[], color: string, blast: number): Mote[] {
+function lanceOf(a: At, end: At, flight: number, through: readonly { x: number; y: number; delay: number }[], color: string, blast: number, land = true): Mote[] {
   const turn = turnOf(end[0], end[1]);
   return [
     muzzle(a, end, blast * 1.3, color, 0),
     mote('PLASMA', a, { to: end, color, glow: 0.6, life: flight, size: [0.5, 0.24], wide: 6, reach: 'ALONG', play: false, fade: [0, 0.15] }),
     mote('STREAK', a, { to: end, color: '#ffffff', life: flight, size: [0.22, 0.08], wide: 9, reach: 'ALONG', play: false, fade: [0, 0.2] }),
-    ...through.flatMap((p) => hit([p.x, p.y, a[2]], 1.6, p.delay, turn)),
+    ...(land ? through.flatMap((p) => hit([p.x, p.y, a[2]], 1.6, p.delay, turn)) : []),
   ];
 }
 
@@ -437,20 +533,40 @@ function shatterOf(at: At, toward: readonly [number, number], bulk: number, colo
 }
 
 /**
- * A round glances off flat armour (Faz 4; VFX brief). What happens: the shot strikes the plate and skips away sideways,
- * the armour soaking most of it. Assets: `SPARK` at the hull, one `STREAK` glancing off. Why: "this gun does not go
- * through this armour" — the player reads it and sends the ship that does.
+ * A shot stops on a Guardian's dome (G3; VFX brief). What happens: the round meets the dome's edge out from the ships
+ * it covers; the hex cells there light and a wave runs out through them, sparks thrown back at the gun. Assets: `HEX`
+ * (Astera's hex-cell render, the Shield's own hit) and `SPARK` at the stop point the rules give. Why: the player sees
+ * where the dome is struck and that the ships under it are not — and which side the fire comes from.
  */
-function deflectOf(at: At, from: readonly [number, number], color: string, turn: number): Mote[] {
-  const dx = at[0] - from[0], dy = at[1] - from[1];
-  const d = Math.hypot(dx, dy) || 1;
-  const side = Math.sin(turn * 5) >= 0 ? 1 : -1;
-  // off at ~60° from the way it came, to one side
-  const ox = (dx / d) * 0.5 + (-dy / d) * side * 0.87, oy = (dy / d) * 0.5 + (dx / d) * side * 0.87;
+function domeHitOf(at: At, shooter: readonly [number, number], bulk: number, flight: number, color: string): Mote[] {
+  const turn = Math.atan2(-(shooter[0] - at[0]), -(shooter[1] - at[1]));
   return [
-    spark(at, '#ffffff', 0.55, 0, turn),
-    mote('STREAK', at, { to: [at[0] + ox * 1.1, at[1] + oy * 1.1, at[2] + 0.2], color, life: 0.18, size: [0.14, 0.05], wide: 3, reach: 'ALONG', play: false, fade: [0, 0.5] }),
+    mote('HEX', at, { color, delay: flight, life: 0.45, size: [bulk * 1.1, bulk * 1.1], turn, fade: [0, 0.3] }),
+    mote('SPARK', at, { color, delay: flight, life: 0.24, size: [bulk * 0.5, bulk * 0.5], turn, fade: [0, 0.5] }),
   ];
+}
+
+/**
+ * A Guardian's dome breaks (G3; VFX brief). What happens: worn through, its plates burst off all round its edge at once
+ * and are thrown outwards, a short-circuit crackling at four points; the ships under it stand bare. Assets: `STREAK`
+ * shards (`trail01`), `ELECTRIC` (`electricline01`), as the Shield's break. Why: the moment it falls is the moment to
+ * strike the ships it covered, from any side.
+ */
+function domeShatterOf(at: At, reach: number, color: string): Mote[] {
+  const bits = Array.from({ length: 12 }, (_, i) => {
+    const way = (i / 12) * Math.PI * 2;
+    const from: At = [at[0] + Math.cos(way) * reach, at[1] + Math.sin(way) * reach, at[2]];
+    const far = reach + 1.1 + 0.35 * (i % 3);
+    return mote('STREAK', from, {
+      to: [at[0] + Math.cos(way) * far, at[1] + Math.sin(way) * far, Math.max(0.05, at[2] - 0.5)], color, delay: 0.03 * (i % 4), lob: 0.3,
+      life: 0.36, size: [0.2, 0.07], wide: 3, reach: 'ALONG', play: false, fade: [0, 0.5],
+    });
+  });
+  const sparks = [0, 1, 2, 3].map((k) => {
+    const way = (k / 4) * Math.PI * 2 + Math.PI / 4;
+    return mote('ELECTRIC', [at[0] + Math.cos(way) * reach, at[1] + Math.sin(way) * reach, at[2]], { color, delay: 0.02, life: 0.3, size: [1.2, 1.2], turn: way, fade: [0, 0.4] });
+  });
+  return [...bits, ...sparks];
 }
 
 /**
@@ -497,7 +613,7 @@ export interface Place { x: number; y: number; h: number; yaw: number; width: nu
  */
 const BREATH = '#ff7a2a';
 const BREATH_PUFFS = 10;
-function breathOf(a: At, b: At, flight: number | undefined, width: number | undefined): Mote[] {
+function breathOf(a: At, b: At, flight: number | undefined, width: number | undefined, land = true): Mote[] {
   const turn = turnOf(b[0], b[1]);
   const big = width === undefined ? 1 : Math.min(1.3, Math.max(0.7, width * 0.3));
   // The stream's head reaches the target when the shot does.
@@ -511,7 +627,7 @@ function breathOf(a: At, b: At, flight: number | undefined, width: number | unde
   return [
     mote('FLAME', a, { color: BREATH, heat: true, glow: 0.3, life: reach + BREATH_PUFFS * gap, size: [0.45 * big, 0.6 * big], turn, fade: [0, 0.3] }),
     ...puffs,
-    ...hit(b, 1.2, reach, turn),
+    ...(land ? hit(b, 1.2, reach, turn) : []),
     mote('FLAME', b, { color: BREATH, heat: true, cool: true, glow: 0.2, delay: reach, life: 0.45, size: [0.9 * big, 1.5 * big], turn, fade: [0, 0.35] }),
     mote('SMOKE', [b[0], b[1], b[2] + 0.2], { to: [b[0], b[1], b[2] + 0.8], color: '#2a2420', glow: 0, heat: true, delay: lands, life: 0.8, size: [0.4, 0.9], fade: [0.2, 0.5] }),
   ];
@@ -646,28 +762,36 @@ export function motesOf(m: SiegeMoment, place: (idx: number) => Place | undefine
   const ship = isShip(m.by) ? m.by : null;
   const bulk = ship ? BULK[ship] : 1;
   const turn = turnOf(x0, y0);
+  // On the field the landing is its own moment (savaş okunabilirliği R1): the shot draws no hull hurt. One a barrier
+  // stops ends on the barrier, in front of the Shield toward the shooter, and nothing of it lands on the hull.
+  const land = m.hurtApart !== true;
+  const stop = m.blocked === true ? BULK.SHIELD * BARRIER_AT / (Math.hypot(x0 - x1, y0 - y1) || 1) : 0;
+  const ex = x1 + (x0 - x1) * stop, ey = y1 + (y0 - y1) * stop;
+  const ended = (motes: Mote[]): Mote[] => (m.blocked === true ? motes.filter((x) => !(x.from[0] === ex && x.from[1] === ey)) : motes);
+  const fired = (color: string, mark: string): Mote[] => {
+    if (m.through) return lanceOf(nose ?? [x0, y0, h0], [x1, y1, h0], m.flight ?? 0, m.through, color, BLAST.LANCER, land);
+    if (ship === 'SNIPER' && src?.fire) return ended(breathOf(nose ?? [x0, y0, h0], [ex, ey, m.to === undefined ? 0.8 : h1], m.flight, src.width, land));
+    return [...ended(flown(strike(ship ?? 'SWARM', [x0, y0, h0], [ex, ey, m.to === undefined ? 0.8 : h1], color, nose, src?.width, land), [ex, ey], m.flight)), ...markOf(m, mark)];
+  };
   switch (m.kind) {
-    case 'BLOW': if (m.through) return lanceOf(nose ?? [x0, y0, h0], [x1, y1, h0], m.flight ?? 0, m.through, COLD.LANCER, BLAST.LANCER);
-      if (ship === 'SNIPER' && src?.fire) return breathOf(nose ?? [x0, y0, h0], [x1, y1, m.to === undefined ? 0.8 : h1], m.flight, src.width);
-      return [...flown(strike(ship ?? 'SWARM', [x0, y0, h0], [x1, y1, m.to === undefined ? 0.8 : h1], COLD[ship ?? 'SWARM'], nose, src?.width), [x1, y1], m.flight), ...markOf(m, BOMB_MARK.ours)];
-    case 'SHOT': if (m.through) return lanceOf(nose ?? [x0, y0, h0], [x1, y1, h0], m.flight ?? 0, m.through, HOSTILE, BLAST.LANCER);
-      if (ship === 'SNIPER' && src?.fire) return breathOf(nose ?? [x0, y0, h0], [x1, y1, m.to === undefined ? 0.8 : h1], m.flight, src.width);
-      return ship
-      ? [...flown(strike(ship, [x0, y0, h0], [x1, y1, m.to === undefined ? 0.8 : h1], HOSTILE, nose, src?.width), [x1, y1], m.flight), ...markOf(m, BOMB_MARK.theirs)]
-      : shot(m.by, [x0, y0, m.by === 'ARC_PYLON' ? 2.2 : 1.6], [x1, y1, h1]);
-    case 'GUARD': return guardOf([x1, y1, h1], [x0, y0], bulk, m.flight ?? 0, m.foe === true ? HOSTILE : COLD.SHIELD);
-    case 'SHATTER': return shatterOf([x0, y0, h0], [x1, y1], bulk, m.foe === true ? HOSTILE : COLD.SHIELD);
-    case 'DEFLECT': return deflectOf([x1, y1, h1], [x0, y0], '#ffe7c0', turn);
+    case 'BLOW': return fired(COLD[ship ?? 'SWARM'], BOMB_MARK.ours);
+    case 'SHOT': return ship ? fired(HOSTILE, BOMB_MARK.theirs) : shot(m.by, [x0, y0, m.by === 'ARC_PYLON' ? 2.2 : 1.6], [x1, y1, h1]);
+    case 'GUARD': return m.dome ? domeHitOf([x1, y1, h1], [x0, y0], bulk, m.flight ?? 0, m.foe === true ? HOSTILE : COLD.SHIELD)
+      : guardOf([x1, y1, h1], [x0, y0], bulk, m.flight ?? 0, m.foe === true ? HOSTILE : COLD.SHIELD);
+    case 'SHATTER': return m.dome ? domeShatterOf([x0, y0, h0], m.dome, m.foe === true ? HOSTILE : COLD.SHIELD)
+      : shatterOf([x0, y0, h0], [x1, y1], bulk, m.foe === true ? HOSTILE : COLD.SHIELD);
+    case 'DEFLECT': return glanceOf([x1, y1, h1], [x0, y0], m.weight ?? HIT_BANDS[0], m.share ?? 0, turn);
     case 'SHRED': return shredOf([x1, y1, h1], dst?.width ?? 1, turn);
     case 'SHRAPNEL': return shrapnelOf([x0, y0, h0], m.reach ?? 1, turn);
     case 'DROP': return isCapsule(m.by) ? dropOf(m, src ? [src.x, src.y, src.h] : [m.x0, m.y0, SHIP_H], [m.x1, m.y1, 0], m.by) : [];
     case 'BOLT': return boltOf(m.x1, m.y1);
-    case 'RAISE': return [barrierArc([x0, y0, h0], [x1, y1], bulk, m.foe === true ? HOSTILE : COLD.SHIELD, { life: 0.6, fade: [0.45, 0.4] })];
+    // A dome rises on its own, cell row by cell row (`TauntRings`); a Shield's arc fades in.
+    case 'RAISE': return m.dome ? [] : [barrierArc([x0, y0, h0], [x1, y1], bulk, m.foe === true ? HOSTILE : COLD.SHIELD, { life: 0.6, fade: [0.45, 0.4] })];
     case 'AIM': return ship ? aimOf(ship, nose ?? [x0, y0, h0], [x1, y1, h1], m.aim ?? 0, m.foe === true ? HOSTILE : COLD[ship]) : [];
     case 'HEAL': return [
-      mote('PLASMA', nose ?? [x0, y0, h0], { to: [x1, y1, h1], color: COLD.REPAIR, life: 0.45, size: [0.4, 0.22], reach: 'BEAM', play: false, fade: [0.2, 0.4] }),
+      ...(m.splash === true ? [] : mendFlowOf(nose ?? [x0, y0, h0], [x1, y1, h1], m.pace ?? 1)),
       ...[0, 1].map((i) => mote('PLUS', [x1 + i * 0.5 - 0.25, y1, h1 + 0.3], {
-        to: [x1 + i * 0.5 - 0.25, y1, h1 + 1.5], color: COLD.REPAIR, delay: i * 0.12, life: 0.6, size: [0.34, 0.5], play: false, fade: [0.15, 0.4],
+        to: [x1 + i * 0.5 - 0.25, y1, h1 + 1.5], color: COLD.REPAIR, delay: MEND_FLOW_S * 0.6 + i * 0.12, life: 0.6, size: [0.34, 0.5], play: false, fade: [0.15, 0.4],
       })),
     ];
     case 'LAND': return [
@@ -715,7 +839,12 @@ export function motesOf(m: SiegeMoment, place: (idx: number) => Place | undefine
         : [...boom([x0, y0, 0.4], 2.8, 0), ...dust([x0, y0, 0], 3.4, 0.03, '#a0988c', 0.6)];
     // A blow on a wall piece (owner 2026-12-15): the barrier's field flickers where it lands and chips fly off its frame,
     // the piece's break told small.
-    case 'HIT': return m.wall ? [
+    case 'HIT': if (m.weight !== undefined) {
+      const sweep = m.sweep ? sweepOf([x1, y1, h1], m.sweep, place, m.foe === true ? HOSTILE : COLD[ship ?? 'SWARM']) : [];
+      if (m.first === true) return [...impactOf([x1, y1, h1], Math.max(m.weight, HIT_BANDS[1]), turn), ...tearOf([x1, y1, h1], m.foe === true ? HOSTILE : COLD.ASSASSIN)];
+      return [...impactOf([x1, y1, h1], m.weight, turn), ...sweep];
+    }
+      return m.wall ? [
       mote('ELECTRIC', [x0, y0, 0.8], { color: '#7cc4ff', life: 0.2, size: [0.75, 0.75], turn, fade: [0, 0.3] }),
       spark([x0, y0, 0.8], '#cfe8ff', 0.7, 0, turn),
       ...dust([x0, y0, 0.2], 0.5, 0.02, '#9aa4b4', 0.3).slice(0, 3),
@@ -856,7 +985,7 @@ export function spotMotes(kind: SpotKind, at: At, from: number, to: number, seed
 }
 
 /** A ship as its state is drawn on it: where it flies, how whole it is, whether an EMP has it. */
-export interface ShipState { idx: number; ship: ShipType; x: number; y: number; h: number; health: number; jammed: boolean }
+export interface ShipState { idx: number; ship: ShipType; x: number; y: number; h: number; health: number; jammed: boolean; shredded?: boolean }
 /** A mote held on a ship this frame, `age` seconds into its loop. */
 export interface Held { mote: Mote; age: number }
 /** The EMP arc's loop: 16 frames at 24 a second (B1 E5). */
@@ -877,27 +1006,6 @@ const SPARK_LIFE = 0.5;
 export interface RuinSite { id: string; type: string; cx: number; cy: number; w: number; h: number; alive: boolean }
 const RUIN_SMOKE_LIFE = 3.2;
 const EMBER_LIFE = 0.9;
-
-/** How long a mending link holds after the last mend (s): a Repair ship mends every 0.7 s, so a working link never drops. */
-export const TETHER_S = 1;
-/** The look of a mending link (picked in fx-lab against PLASMA, RAIL and LINE). */
-export const TETHER_ART: Mote['art'] = 'TWIST';
-/** A healer and the hull it mends, where each is drawn now, and how long since its last mend there (s). */
-export interface MendLink { from: Place; to: Place; since: number }
-
-/**
- * Mending links (review C8; VFX brief): a thin green link from each mending Repair ship's nose to the hull it mends,
- * redrawn where both are every frame, fading over `TETHER_S` unless the next mend renews it.
- */
-export function tetherMotes(links: readonly MendLink[]): Held[] {
-  return links.filter((l) => l.since < TETHER_S).map((l) => {
-    const tip = alongHull(l.from.x, l.from.y, l.from.yaw, l.from.width, 0.42);
-    return {
-      mote: mote(TETHER_ART, [tip.x, tip.y, l.from.h], { to: [l.to.x, l.to.y, l.to.h], color: COLD.REPAIR, life: TETHER_S, size: [0.5, 0.22], reach: 'BEAM', play: false, fade: [0, 0.45] }),
-      age: l.since,
-    };
-  });
-}
 
 /**
  * A fallen building burns on for the rest of the battle (review 2026-12-15 C5; VFX brief). What happens: its fuel and
@@ -935,6 +1043,27 @@ export function ruinMotes(sites: readonly RuinSite[], now: number): Held[] {
   return out;
 }
 
+/** How long one breath of torn armour's glow lasts before it comes round again (s). */
+const CRACK_LIFE = 1.2;
+/** A Vortex well's life (s): the rules' `WELL.ticks`. */
+export const WELL_S = 2.5;
+const WELL_FADE_S = 0.3;
+
+/**
+ * A Vortex well (savaş okunabilirliği R5; VFX brief). What happens: where the round landed, space twists — a slow dark
+ * violet swirl as wide as the well's reach, dragging and slowing the ships in it, gone when it closes. Asset: `VORTEX`
+ * (`t-vortex-1`), flat on the deck, picked in fx-lab `show=well` over `TWIRL` and `WAVE`. Why: the player sees where not
+ * to fly and why those ships crawl, for exactly as long as it holds.
+ */
+export function wellMotes(wells: readonly { x: number; y: number; radius: number; left: number }[]): Held[] {
+  return wells.filter((w) => w.left > 0).map((w) => ({
+    mote: mote(WELL_ART, [w.x, w.y, 0.06], { color: '#4a2f8a', glow: 0, life: WELL_S, size: [w.radius * 2, w.radius * 2], ground: true, spin: 0.9, play: false, fade: [0.08, WELL_FADE_S / WELL_S] }),
+    age: Math.max(0, WELL_S - w.left),
+  }));
+}
+/** The look of a well (fx-lab `show=well`). */
+export const WELL_ART: Mote['art'] = 'VORTEX';
+
 export function statusMotes(ships: readonly ShipState[], now: number): Held[] {
   const out: Held[] = [];
   for (const s of ships) {
@@ -944,6 +1073,11 @@ export function statusMotes(ships: readonly ShipState[], now: number): Held[] {
     if (s.jammed) {
       const arc = mote('ARC', [s.x, s.y, s.h + 0.05], { color: '#c9b8ff', life: ARC_LIFE, size: [bulk * 1.55, bulk * 1.55], turn: phase * Math.PI * 2, fade: [0, 0] });
       out.push({ mote: arc, age: loop(ARC_LIFE) });
+    } else if (s.shredded === true) {
+      // Torn armour (R5; VFX brief): the Shredder's teeth left the plates split, their edges glowing hot while it lasts.
+      // `CRACK` (Astera's render), hot orange, on the hull. One state mark a ship: a jam outranks it.
+      const seams = mote('CRACK', [s.x, s.y, s.h + 0.08], { color: '#ff7a3a', glow: 0.25, life: CRACK_LIFE, size: [bulk * 1.1, bulk * 1.1], turn: phase * Math.PI * 2, play: false, fade: [0.15, 0.15] });
+      out.push({ mote: seams, age: loop(CRACK_LIFE) });
     }
     if (s.ship === 'SWARM' || s.health > 0.5) continue;
     out.push({

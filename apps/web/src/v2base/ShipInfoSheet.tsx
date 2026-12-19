@@ -7,6 +7,7 @@ import { useShipArt } from './shipSkin.js';
 import { ShipFigure } from './ShipFigure.js';
 import { StatBlock } from './StatBlock.js';
 import { shipView } from './statView.js';
+import { shipLineKey } from './shipInfo.js';
 
 /** The research a ship's sheet offers from the Lab: its price line, why it cannot start (if it cannot), the press. */
 export interface ResearchOffer { cost: ReactNode; refusal: string | null; onResearch: () => void }
@@ -30,7 +31,7 @@ export function ShipInfoSheet({ ship, level, research, onClose }: { ship: ShipTy
       } : {})}>
       <div className="grid gap-2">
         <UnitStage art={shipArt(ship)} label={name} figure={<ShipFigure ship={ship} />}><LevelBadge level={level} /></UnitStage>
-        <p className="gk-sub m-0">{t(`base2.shipInfo.role.${ship}`)}</p>
+        <p className="gk-sub m-0">{t(shipLineKey(ship))}</p>
         <StatBlock view={shipView(ship, level, t, { ahead: research !== undefined })} />
       </div>
     </Sheet>

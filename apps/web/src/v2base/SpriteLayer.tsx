@@ -7,6 +7,7 @@ import { FLAT, LAYER } from './Ground.js';
 import type { Motion } from './machines.js';
 import type { SpriteSheet } from './spriteArt.generated.js';
 import { UNIT, bySheet, lookOf, sheetOf, type Live, type Look, type MaskOf } from './spriteModel.js';
+import { ScenePending } from './sceneReady.js';
 
 /**
  * THE PAINTED BASE, DRAWN. One instanced draw for each sheet: a quad facing the camera, as deep as its
@@ -152,7 +153,7 @@ export function SpriteLayer({ items, ...rest }: Props) {
     <>
       <Shades items={items} lifted={rest.lifted ?? false} />
       {[...sheets].map(([sheet, list]) => (
-        <Suspense key={`${sheet}:${String(list.length)}`} fallback={null}><Sheet name={sheet} items={list} {...rest} /></Suspense>
+        <Suspense key={`${sheet}:${String(list.length)}`} fallback={<ScenePending />}><Sheet name={sheet} items={list} {...rest} /></Suspense>
       ))}
     </>
   );

@@ -69,21 +69,30 @@ export function takePlace(state: SiegeState, u: SiegeUnit): void {
   u.aim = Math.floor(chance(state.seed, u.idx, u.placedFor + 16) * Math.min(AIM_TICKS, u.attackTicks / 2));
 }
 
-/** Not if a standing building or (for those that cannot fly over) a standing wall is in the way, unless it is already there. */
+const offBase = (x: number, y: number): boolean => x < 0 || y < 0 || x >= N || y >= N;
+
+/**
+ * Not if a standing building or (for those that cannot fly over) a standing wall is in the way, unless it is already
+ * there. Off the base nothing is in the way, but a ship on it stays on it.
+ */
 function mayStand(state: SiegeState, u: SiegeUnit, closed: Uint8Array, x: number, y: number): boolean {
-  if (x < 0 || y < 0 || x >= N || y >= N) return false;
+  if (offBase(x, y)) return offBase(u.x, u.y);
   const barred = (tile: number): boolean => closed[tile] === 1 || (!u.jumper && state.walls[tile]! > 0);
-  const from = Math.floor(u.y) * N + Math.floor(u.x);
   const to = Math.floor(y) * N + Math.floor(x);
+  if (offBase(u.x, u.y)) return !barred(to);
+  const from = Math.floor(u.y) * N + Math.floor(u.x);
   return from === to || barred(from) || !barred(to);
 }
+
+/** A ship's bucket for who stands near it: its tile, the base's tiles wrapped round for those off it (a far one shares a bucket only by chance, and its distance tells). */
+const bucketOf = (x: number, y: number): number => (((Math.floor(y) % N) + N) % N) * N + (((Math.floor(x) % N) + N) % N);
 
 /**
  * Ships of one side standing in one another's room move apart, slower than they fly. One in its place
  * with its target in reach stays; one against a wall or a building slides along it. One that walked this tick (from
  * where it stood, `before`: x, y per unit) is pushed back against its walk by a ship standing in its place never, by
  * another walking ship only half as hard; aside, as ever. Pushed straight back, it walked in again the next tick, and
- * shook (owner 2026-12-15).
+ * shook (owner 2026-12-15). Ships still off the base (come on from the field, owner 2026-12-17) spread out alike.
  */
 export function spreadOut(state: SiegeState, inReach: (u: SiegeUnit, x: number, y: number) => boolean, before?: Float64Array): void {
   const head = new Int32Array(N * N).fill(-1);
@@ -91,9 +100,9 @@ export function spreadOut(state: SiegeState, inReach: (u: SiegeUnit, x: number, 
   let alive = 0;
   for (const u of state.units) {
     if (!u.alive) continue;
-    const tile = Math.floor(u.y) * N + Math.floor(u.x);
-    next[u.idx] = head[tile]!;
-    head[tile] = u.idx;
+    const bucket = bucketOf(u.x, u.y);
+    next[u.idx] = head[bucket]!;
+    head[bucket] = u.idx;
     alive++;
   }
   if (alive < 2) return;
@@ -104,8 +113,8 @@ export function spreadOut(state: SiegeState, inReach: (u: SiegeUnit, x: number, 
     if (placed(u) && inReach(u, u.x, u.y)) continue;
     let px = 0, py = 0, sx0 = 0, sy0 = 0;
     const tx = Math.floor(u.x), ty = Math.floor(u.y);
-    for (let y = Math.max(0, ty - 1); y <= Math.min(N - 1, ty + 1); y++) for (let x = Math.max(0, tx - 1); x <= Math.min(N - 1, tx + 1); x++) {
-      for (let i = head[y * N + x]!; i >= 0; i = next[i]!) {
+    for (let y = ty - 1; y <= ty + 1; y++) for (let x = tx - 1; x <= tx + 1; x++) {
+      for (let i = head[bucketOf(x, y)]!; i >= 0; i = next[i]!) {
         const o = state.units[i]!;
         if (o === u || o.team !== u.team) continue;
         // An escort keeps by the ship it screens: pushing it off only to fly it back made it shake (owner 2026-12-05).

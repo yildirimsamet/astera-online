@@ -152,3 +152,69 @@ describe('a building model, drawn many times', () => {
     expect(rig.spotAt(smoke, where).toArray().map((v) => Number(v.toFixed(5)))).toEqual([-0.5, 1.5, 0]);
   });
 });
+
+/**
+ * Optimisation 2026-12-18: a packed file's corners (normalized ints) were read back one component at a time through
+ * three's accessors (~0.2 s of a battle opening at 4× CPU). Read straight from the array, every float must come out
+ * exactly as before: the oracle is the old way, `getComponent` into floats, then the same move into the rig's space.
+ */
+describe('a packed model, unpacked quicker', () => {
+  function packed(): THREE.BufferGeometry {
+    let seed = 7;
+    const next = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    const n = 97;
+    const ints = <T extends Int8Array | Int16Array | Uint8Array | Uint16Array>(make: new (length: number) => T, size: number, lo: number, hi: number): T => {
+      const a = new make(n * size);
+      for (let i = 0; i < a.length; i++) a[i] = Math.round(lo + next() * (hi - lo));
+      a[0] = lo; // the most negative int: clamped to −1
+      return a;
+    };
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(ints(Int16Array, 3, -32768, 32767), 3, true));
+    g.setAttribute('normal', new THREE.BufferAttribute(ints(Int8Array, 3, -128, 127), 3, true));
+    g.setAttribute('tangent', new THREE.BufferAttribute(ints(Int8Array, 4, -128, 127), 4, true));
+    g.setAttribute('uv', new THREE.BufferAttribute(ints(Uint16Array, 2, 0, 65535), 2, true));
+    g.setAttribute('color', new THREE.BufferAttribute(ints(Uint8Array, 4, 0, 255), 4, true));
+    g.setAttribute('_mat', new THREE.BufferAttribute(ints(Uint16Array, 4, 0, 400), 4, false));
+    g.setAttribute('plain', new THREE.BufferAttribute(new Float32Array(n * 2).map(() => next() * 9 - 3), 2));
+    const woven = new THREE.InterleavedBuffer(ints(Int16Array, 4, -32768, 32767), 4);
+    g.setAttribute('woven', new THREE.InterleavedBufferAttribute(woven, 2, 1, true));
+    g.setIndex(Array.from({ length: n }, (_, i) => (i * 7) % n));
+    return g;
+  }
+
+  function oracle(geometry: THREE.BufferGeometry, matrix: THREE.Matrix4): THREE.BufferGeometry {
+    const out = new THREE.BufferGeometry();
+    if (geometry.index) out.setIndex(geometry.index.clone());
+    for (const [name, attribute] of Object.entries(geometry.attributes)) {
+      const size = attribute.itemSize;
+      const values = new Float32Array(attribute.count * size);
+      for (let i = 0; i < attribute.count; i++) for (let k = 0; k < size; k++) values[i * size + k] = attribute.getComponent(i, k);
+      out.setAttribute(name, new THREE.BufferAttribute(values, size));
+    }
+    return out.applyMatrix4(matrix);
+  }
+
+  it('gives every corner exactly the floats it had before', () => {
+    const geometry = packed();
+    const scene = new THREE.Group();
+    const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial());
+    mesh.position.set(0.3, -1.2, 2.5);
+    mesh.rotation.set(0.4, -1.1, 0.25);
+    mesh.scale.set(1.7, 0.6, 2.2);
+    scene.add(mesh);
+    const rig = new BuildingRig(scene, []);
+    scene.updateMatrixWorld(true);
+    const want = oracle(geometry, mesh.matrixWorld);
+    const got = rig.parts[0]?.geometry;
+    expect(got).toBeDefined();
+    expect(Object.keys(got?.attributes ?? {}).sort()).toEqual(Object.keys(want.attributes).sort());
+    for (const [name, attribute] of Object.entries(want.attributes)) {
+      expect(Array.from(got?.getAttribute(name).array ?? []), name).toEqual(Array.from(attribute.array));
+      expect(got?.getAttribute(name).itemSize, name).toBe(attribute.itemSize);
+    }
+    expect(Array.from(got?.index?.array ?? [])).toEqual(Array.from(want.index?.array ?? []));
+    // the file's own geometry is left as it was
+    expect(geometry.getAttribute('position').array).toBeInstanceOf(Int16Array);
+  });
+});

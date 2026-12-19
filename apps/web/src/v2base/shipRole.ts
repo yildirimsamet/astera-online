@@ -1,3 +1,4 @@
+import { V2_WALLS_ENABLED } from '@astera/rules/base2d';
 import type { ShipProfile } from '@astera/rules/siege2d';
 
 /** WHAT A SHIP IS FOR (owner 2026-12-05): the one line on its card, read off the battle's own figures. */
@@ -5,7 +6,7 @@ export const ROLES = ['repair', 'escort', 'emp', 'vortex', 'stealth', 'shipHunte
 export type RoleId = (typeof ROLES)[number];
 export type RoleFamily = 'offence' | 'support' | 'control' | 'mobility' | 'armour';
 
-/** First match wins. Flying over walls is a badge of its own, not a role. */
+/** First match wins. Flying over walls is a badge of its own, not a role; no ship is a wall breaker while walls are hidden (owner 2026-12-17). */
 export function roleOf(p: ShipProfile): RoleId {
   if (p.heal > 0) return 'repair';
   if (p.escort) return 'escort';
@@ -13,7 +14,7 @@ export function roleOf(p: ShipProfile): RoleId {
   if (p.effect === 'VORTEX') return 'vortex';
   if (p.stealthSeconds > 0) return 'stealth';
   if (p.prefersShips) return 'shipHunter';
-  if (p.wallMult > 1) return 'wallBreaker';
+  if (V2_WALLS_ENABLED && p.wallMult > 1) return 'wallBreaker';
   if (p.prefersDefense) return 'defenceHunter';
   if (p.splash > 0) return 'splash';
   if (p.range >= 3) return 'longRange';

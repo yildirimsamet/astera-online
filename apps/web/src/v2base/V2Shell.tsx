@@ -30,7 +30,7 @@ import { TreeScreen } from './TreeScreen.js';
 import { treeView } from './treeModel.js';
 import { readLogSeen, unseenDefences, writeLogSeen } from './replay.js';
 import { RaidSheet } from './RaidSheet.js';
-import { ArrivalCurtain } from './sceneReady.js';
+import { ArrivalCurtain, ScenePending } from './sceneReady.js';
 import { BattleLogSheet } from './BattleLogSheet.js';
 import { PracticeRaidScreen } from './PracticeRaidScreen.js';
 import { readFlags, tutorialOn, tutorialStep, writeFlags, type TutorialFlags, type TutorialStep } from './tutorial.js';
@@ -110,6 +110,9 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
   /** Placing, carrying or editing: the hands are on the field and the shell's dock stands aside. */
   onHands: (busy: boolean) => void;
 }) {
+  // The dust parts once the scene's shaders are compiled behind it (optimisation 2026-12-18, `SceneShaders`).
+  const [warm, setWarm] = useState(false);
+  const warmed = useCallback(() => { setWarm(true); }, []);
   useAppScreen();
   const api = useApi();
   const { t } = useTranslation();
@@ -180,6 +183,8 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
     setFlags((was) => { const next = { ...was, ...more }; writeFlags(next); return next; });
   }, []);
   const [refusal, setRefusal] = useState<Refusal | null>(null);
+  // The stopped chip's press: why it stopped, said for a moment on the notices' layer (owner 2026-12-18).
+  const [stoppedWhy, setStoppedWhy] = useState(false);
   const game = useBaseGame();
   const raids = game?.raids ?? [];
   const incoming = usePending().data?.pending;
@@ -220,6 +225,11 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
     const timer = window.setTimeout(() => { setRefusal(null); }, 2600);
     return () => { window.clearTimeout(timer); };
   }, [refusal]);
+  useEffect(() => {
+    if (!stoppedWhy) return;
+    const timer = window.setTimeout(() => { setStoppedWhy(false); }, 3600);
+    return () => { window.clearTimeout(timer); };
+  }, [stoppedWhy]);
   const busyHands = placing !== null || carry !== null || draft !== null || wallDrag !== null;
   useEffect(() => { onHands(busyHands); }, [onHands, busyHands]);
 
@@ -544,9 +554,14 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
   const have = { alloy: settled.econ.resources.ALLOY, crystal: settled.econ.resources.CRYSTAL, deuterium: settled.econ.resources.DEUTERIUM, gem: settled.econ.gems };
   const toastCode = refusal?.code === 'BAD_PLACE' && refusal.params?.reason === 'OVER_LIMIT' ? 'WALL_LIMIT' : refusal?.code;
   // On the notices' own layer, over the corner tools, where every notice comes in (owner 2026-12-08).
-  const toast = refusal && toastCode !== undefined && createPortal(
+  const toast = refusal && toastCode !== undefined ? createPortal(
     <div className="gk v2-base__toast">
       <Banner variant="toast" tone="warn" glyph="warn" title={t(`base2.refuse.${refusalKey(toastCode)}`, { km: refusal.params?.km ?? '', limit: refusal.params?.limit ?? (toastCode === 'WALL_LIMIT' ? limitAt('ENERGY_WALL', hud.km) : '') })} />
+    </div>,
+    document.body,
+  ) : stoppedWhy && stopped && createPortal(
+    <div className="gk v2-base__toast">
+      <Banner variant="toast" tone="warn" glyph="warn" role="status" title={t('base2.stopped.title')} body={t('base2.stopped.body')} />
     </div>,
     document.body,
   );
@@ -566,16 +581,16 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
   return (
     <div className="v2-base" data-away={!shown} data-hands={busyHands}>
       <BaseScene awake={shown} items={standing} focus={focus} busy={busyIds(settled, now)} live={live} motion={motion} selected={selected ?? marked} alsoSelected={rowItems} wallArrows={arrows} panning={panning} movable={chosen.length > 0}
-        flagged={trouble ? items.filter((i) => trouble.has(i.id) && !carriedIds.has(i.id)) : []} ghost={ghost} grid={ghost !== null || draft !== null || wallDrag !== null} hands={hands} turned={setTurnedAway} home={homeView}>
-        {parked.length > 0 && <Suspense fallback={null}><ParkedFleet parked={parked} counts={counts} yards={yards} /></Suspense>}
-        <Suspense fallback={null}><PadRocket pad={pad} home={home} /></Suspense>
+        flagged={trouble ? items.filter((i) => trouble.has(i.id) && !carriedIds.has(i.id)) : []} ghost={ghost} grid={ghost !== null || draft !== null || wallDrag !== null} hands={hands} turned={setTurnedAway} home={homeView} onWarm={warmed}>
+        {parked.length > 0 && <Suspense fallback={<ScenePending />}><ParkedFleet parked={parked} counts={counts} yards={yards} /></Suspense>}
+        <Suspense fallback={<ScenePending />}><PadRocket pad={pad} home={home} /></Suspense>
         {placing && held[0] && <PlaceMarks item={held[0]} fits={ghost?.fits ?? false} onConfirm={confirm} onCancel={() => { setPlacing(null); }}
           {...(canTurn(placing.type) ? { onTurn: turnPlacing } : {})} />}
         {/* The chosen building's name and level stand over it, CoC's way (owner 2026-12-09 S1); a wall line keeps its row title. */}
         {selected && card && !card.row && !carry && !wallDrag && <NameTagMark item={selected} name={t(`base2.items.${itemKey(selected.type)}`)} tag={nameTagOf(selected, settled, now)} />}
-        {!ghost && !draft && <Suspense fallback={null}><MachineLayer raised={raised} cleared={cleared} machines={machines} marks={marks} items={items} now={now} onCollect={collect} chosen={selected?.id} /></Suspense>}
+        {!ghost && !draft && <Suspense fallback={<ScenePending />}><MachineLayer raised={raised} cleared={cleared} machines={machines} marks={marks} items={items} now={now} onCollect={collect} chosen={selected?.id} /></Suspense>}
       </BaseScene>
-      <ArrivalCurtain />
+      <ArrivalCurtain warm={warm} />
       <div className="v2-base__chips">
         <StatusChip glyph="home" tone="self" label={t('base2.km', { level: hud.km })} value={String(hud.km)} />
         <StatusChip glyph="star" art={V2_ART.trophy} tone="info" label={t('base2.trophies', { value: full(hud.trophies) })} value={full(hud.trophies)} />
@@ -588,6 +603,10 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
         {hud.shieldLeftMs > 0 && (
           <StatusChip glyph="shield" tone="good" label={t('base2.shield', { time: countdown(hud.shieldLeftMs) })} value={countdown(hud.shieldLeftMs)} />
         )}
+        {/* Stopped collectors are a state of the base, said in its row (owner 2026-12-18: no banner over the base). */}
+        {stopped && (
+          <StatusChip glyph="warn" tone="warn" named label={t('base2.stopped.title')} value={t('base2.stopped.title')} onPress={() => { setStoppedWhy(true); }} />
+        )}
       </div>
       {toast}
       {placing && (
@@ -598,9 +617,6 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
       {siren}
       {calm && !alarm && stopped && (
         <>
-          <div className="v2-base__alarm v2-base__stopped">
-            <Banner variant="strip" tone="warn" glyph="warn" role="status" title={t('base2.stopped.title')} body={t('base2.stopped.body')} />
-          </div>
           <div className="v2-base__start">
             <GameButton tone="action" glyph="next" onPress={() => { send({ kind: 'START_PRODUCTION' }); }}>{t('base2.stopped.start')}</GameButton>
           </div>

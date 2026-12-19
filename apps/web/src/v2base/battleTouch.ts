@@ -1,6 +1,6 @@
 import { BASE_SIDES, MEYDAN, bodiesOf, bodyRadius, fieldToWorld, inDeployZone, worldToField, type BaseSide } from '@astera/rules/siege2d';
 import { flightHeight } from './shipLook.js';
-import { canFocus, chooseKin, chooseSide, fleetIdxOf, focusAt, orderAt, placeAt, shipsAt, tapShip, throwAt, type LiveRaid, type ThrowAnswer } from './liveRaid.js';
+import { canFocus, chooseKin, chooseSide, clearChoice, fleetIdxOf, focusAt, orderAt, placeAt, shipsAt, tapShip, throwAt, type LiveRaid, type ThrowAnswer } from './liveRaid.js';
 
 /**
  * A FINGER ON THE BATTLE (meydan plan 2026-12-06, owner 2026-12-07), in base tiles. Choosing the field, a tap on one
@@ -8,10 +8,11 @@ import { canFocus, chooseKin, chooseSide, fleetIdxOf, focusAt, orderAt, placeAt,
  * placed ship chooses it (again: its type), and a placed ship is gripped to drag it, its chosen fellows with it. Fighting: a chosen
  * capsule goes where the finger lands; on the field, while a focus order can be given, a tap on my ship chooses it and
  * its kind beside it and a tap on a foe sends them there (owner 2026-12-15); once the fleet advances on the base a tap
- * on one of my ships chooses it and a tap on a building sends the chosen ships at it.
+ * on one of my ships chooses it and a tap on a building sends the chosen ships at it. A tap on nothing it could act on lets
+ * go of what is chosen (owner 2026-12-18), except while the field takes no order: that group is kept for the siege.
  */
 export type TapAnswer =
-  | { did: 'SIDE' | 'PLACED' | 'CHOSEN' | 'ORDER' | 'FOCUS' | 'CAPSULE' }
+  | { did: 'SIDE' | 'PLACED' | 'CHOSEN' | 'ORDER' | 'FOCUS' | 'CAPSULE' | 'CLEARED' }
   | { did: 'NONE'; why: 'CHOOSE_FIRST' | Exclude<ThrowAnswer, { ok: true }>['code'] | null };
 
 /** A point of the ground in base tiles. */
@@ -89,6 +90,14 @@ function shipUnder(s: LiveRaid, sight: Sight): number | null {
   return best;
 }
 
+/** Nothing to act on under the finger: what is chosen is let go (`card` too: the lining-up card or the fight's type). */
+function letGo(s: LiveRaid, card: boolean): TapAnswer {
+  if (s.chosen.length === 0 && (!card || s.chosenType === null)) return { did: 'NONE', why: null };
+  if (card) clearChoice(s);
+  else s.chosen = [];
+  return { did: 'CLEARED' };
+}
+
 export function tapBattle(s: LiveRaid, x: number, y: number, sight: Sight = () => ({ x, y })): TapAnswer {
   if (s.phase === 'SCOUT') {
     if (s.step === 'SIDE') {
@@ -100,7 +109,9 @@ export function tapBattle(s: LiveRaid, x: number, y: number, sight: Sight = () =
     const k = gripShip(s, sight);
     if (k !== null) { tapShip(s, k); return { did: 'CHOSEN' }; }
     const f = onChosenField(s, x, y);
-    if (!inDeployZone('ATTACK', f.x, f.y)) return { did: 'NONE', why: null };
+    if (!inDeployZone('ATTACK', f.x, f.y)) return letGo(s, true);
+    // A placed ship chosen: the tap beside it lets it go; the card stays for the next tap.
+    if (s.chosen.length > 0) return letGo(s, false);
     return placeAt(s, Math.round(f.x * 10) / 10, Math.round(f.y * 10) / 10) === null ? { did: 'NONE', why: null } : { did: 'PLACED' };
   }
   const b = s.battle;
@@ -115,7 +126,7 @@ export function tapBattle(s: LiveRaid, x: number, y: number, sight: Sight = () =
     // A focus order (owner 2026-12-15): only while one can be given; otherwise the fleets fight on their own.
     if (!canFocus(s)) return { did: 'NONE', why: null };
     const hit = shipUnder(s, sight);
-    if (hit === null) return { did: 'NONE', why: null };
+    if (hit === null) return letGo(s, true);
     if (b.field.ships[hit]!.team === 'ATTACK') { chooseKin(s, hit); return { did: 'CHOSEN' }; }
     if (s.chosen.length === 0) return { did: 'NONE', why: 'CHOOSE_FIRST' };
     return focusAt(s, hit) ? { did: 'FOCUS' } : { did: 'NONE', why: null };
@@ -133,7 +144,7 @@ export function tapBattle(s: LiveRaid, x: number, y: number, sight: Sight = () =
   }
   if (mine !== null) { tapShip(s, mine); return { did: 'CHOSEN' }; }
   const building = b.siege.buildings.find((u) => u.alive && x >= u.x && x < u.x + u.w && y >= u.y && y < u.y + u.h);
-  if (!building) return { did: 'NONE', why: null };
+  if (!building) return letGo(s, true);
   if (s.chosen.length === 0) return { did: 'NONE', why: 'CHOOSE_FIRST' };
   return orderAt(s, building.id) ? { did: 'ORDER' } : { did: 'NONE', why: null };
 }

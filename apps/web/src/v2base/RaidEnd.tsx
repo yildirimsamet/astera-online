@@ -1,22 +1,26 @@
 import type { TFunction } from 'i18next';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { StoredResource } from '@astera/rules/base2d';
+import type { ShipType, StoredResource } from '@astera/rules/base2d';
 import { BattleResult, type BattleResultRow } from '../game-ui/index.js';
 import { full } from '../lib/format.js';
 import { countdown } from '../lib/time.js';
 import { RESOURCE_ART, V2_ART } from '../ui/assets.js';
 import { useShipArt } from './shipSkin.js';
-import type { FieldStory } from './fieldStory.js';
+import type { Deeds, FieldStory } from './fieldStory.js';
+import { ShipReport } from './ShipReport.js';
 import { lootFit, type Outcome, type fleetReport } from './outcome.js';
 
 const ART = { ALLOY: RESOURCE_ART.alloy, CRYSTAL: RESOURCE_ART.crystal, DEUTERIUM: RESOURCE_ART.deuterium } as const;
 const LABEL = { ALLOY: 'statusBar.alloyLabel', CRYSTAL: 'statusBar.crystalLabel', DEUTERIUM: 'statusBar.deuteriumLabel' } as const;
 
 /** The end of a raid (live or practice): the kit's battle result with this raid's stars, loot and trophies. */
-export function RaidEnd({ outcome, trophies = true, fleet, room, homeMs, full: filled = false, story, onDone }: {
+export function RaidEnd({ outcome, trophies = true, fleet, room, homeMs, full: filled = false, story, deeds, onDone }: {
   outcome: Outcome; trophies?: boolean; fleet: ReturnType<typeof fleetReport>;
   /** The field's report card, from the attacker's side (savaş kalbi §5.3). */
   story?: FieldStory | undefined;
+  /** Each ship type's part on the field (owner 2026-12-17): its card opens its report. */
+  deeds?: Partial<Record<ShipType, Deeds>> | undefined;
   /** The cargo rocket filled: what it could not hold stayed with the defender (owner 2026-12-04, L10). */
   full?: boolean;
   /** What the commander's stores have room for; what does not fit is lost when the fleet lands (owner 2026-12-04). */
@@ -27,23 +31,29 @@ export function RaidEnd({ outcome, trophies = true, fleet, room, homeMs, full: f
 }) {
   const shipArt = useShipArt();
   const { t } = useTranslation();
+  const [open, setOpen] = useState<number | null>(null);
   const fit = room ? lootFit(outcome.loot, room) : {};
+  // The type that did the fleet the most harm wears the mark.
+  const top = deeds ? fleet.reduce<ShipType | null>((a, f) => ((deeds[f.ship]?.dealt ?? 0) > (a === null ? 0 : deeds[a]?.dealt ?? 0) ? f.ship : a), null) : null;
   const warn = (r: StoredResource) => { const n = fit[r]; return n === undefined ? {} : { warn: n === 0 ? t('base2.live.noRoom') : t('base2.live.fits', { amount: full(n) }) }; };
   const rows: BattleResultRow[] = [
     ...outcome.loot.map((l): BattleResultRow => ({ art: ART[l.resource], label: t(LABEL[l.resource]), value: l.amount, format: (n) => `+${full(n)}`, tone: 'good', ...warn(l.resource) })),
     ...(trophies ? [{ art: V2_ART.trophy, label: t('base2.live.trophyRow'), value: Math.abs(outcome.trophies),
       format: (n: number) => `${outcome.trophies < 0 ? '−' : '+'}${full(n)}`, tone: outcome.trophies < 0 ? 'bad' as const : 'good' as const }] : []),
   ];
-  return (
+  return (<>
     <BattleResult tone={outcome.win ? 'win' : 'loss'} title={t(outcome.win ? 'base2.live.victory' : 'base2.live.defeat')}
       stars={outcome.stars} starsLabel={t('base2.live.starsOf', { stars: outcome.stars })}
       detail={t('base2.live.destroyed', { percent: outcome.percent })} rows={rows}
       {...(filled || outcome.quit ? { aside: [filled ? t('base2.live.cargoLeft') : '', outcome.quit ? t(trophies ? 'base2.live.quitRow' : 'base2.live.quitRowNeutral') : ''].filter(Boolean).join(' ') } : {})}
       {...(homeMs === undefined ? {} : { note: t(homeMs > 0 ? 'base2.live.homeIn' : 'base2.live.homeNow', { time: countdown(homeMs) }) })}
-      ships={{ title: t('base2.live.fleet'), list: fleet.map((f) => ({ art: shipArt(f.ship), used: f.used, lost: f.lost, label: t('base2.live.shipUsed', { name: t(`base2.ships.${f.ship}`), used: f.used, lost: f.lost }) })) }}
+      ships={{ title: t('base2.live.fleet'), ...(deeds ? { hint: t('base2.live.report.hint') } : {}),
+        list: fleet.map((f, i) => ({ art: shipArt(f.ship), used: f.used, lost: f.lost, label: t('base2.live.shipUsed', { name: t(`base2.ships.${f.ship}`), used: f.used, lost: f.lost }),
+          ...(f.ship === top ? { best: true } : {}), ...(deeds ? { onOpen: () => { setOpen(i); } } : {}) })) }}
       {...(story ? { story: { title: t('base2.live.storyTitle'), lines: storyLines(story, 'ATTACK', t) } } : {})}
       action={{ label: t('base2.live.home'), onPress: onDone }} />
-  );
+    {deeds && open !== null && <ShipReport list={fleet} at={open} deeds={deeds} art={shipArt} onAt={setOpen} onClose={() => { setOpen(null); }} />}
+  </>);
 }
 
 const clock = (tick: number): string => { const sec = Math.floor(tick / 30); return `${String(Math.floor(sec / 60))}:${String(sec % 60).padStart(2, '0')}`; };

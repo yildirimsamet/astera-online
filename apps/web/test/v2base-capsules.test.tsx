@@ -136,6 +136,15 @@ describe('BaseLaunchSheet includes capsules', () => {
       </QueryClientProvider>,
     );
 
+    // Owner 2026-12-18: no orbit line in the footer; each ship card says what it hits and holds; a capsule reads as a power.
+    expect(document.querySelector('.gk-launch__price')).toBeNull();
+    expect([...document.querySelector('[data-unit-stats]')!.querySelectorAll('[data-stat]')].map((e) => e.getAttribute('data-stat'))).toEqual(['attack', 'hull', 'speed', 'fuel']);
+    const rage = document.querySelector('.gk-skillpick[data-capsule="RAGE"]')!;
+    expect(rage).not.toBeNull();
+    expect(rage.querySelector('.gk-skill__orb')).not.toBeNull();
+    expect(within(rage as HTMLElement).getByText(enBase2.capsules.items.RAGE.effect)).toBeInTheDocument();
+    expect(document.querySelector('.gk-unit [data-capsule]')).toBeNull();
+
     const rageInput = screen.getByLabelText(/Rage/i, { selector: 'input' });
     fireEvent.change(rageInput, { target: { value: '1' } });
     expect(rageInput).toHaveValue('1');
@@ -174,7 +183,7 @@ describe('BattleHud, liveRaid and replay with capsules', () => {
     expect(throwAt(s, 20, 20)).toEqual({ ok: false, code: 'NO_CAPSULE_LEFT' });
   });
 
-  it('renders capsule cards in the shape of the ship cards, after a divider, in BattleHud, and practice + replay carry capsules', () => {
+  it('renders capsules as round powers in their own row over the ship cards (owner 2026-12-18), and practice + replay carry capsules', () => {
     const onSelectCap = vi.fn();
     render(
       <BattleHud
@@ -183,15 +192,19 @@ describe('BattleHud, liveRaid and replay with capsules', () => {
         capsules={[{ capsule: 'RAGE', left: 2 }, { capsule: 'MEND', left: 0 }]} selectedCapsule={null} onSelectCapsule={onSelectCap}
       />,
     );
-    const buttons = screen.getAllByRole('button');
-    expect(buttons).toHaveLength(3);
-    expect(buttons[1]).toHaveClass('gk-troop');
-    expect(buttons[1]).not.toHaveClass('gk-troop--round');
-    expect(buttons[1]!.previousElementSibling).toHaveClass('gk-deckband__divider');
-    expect(buttons[0]!.nextElementSibling).toHaveClass('gk-deckband__divider');
-    expect(within(buttons[1]!).getByText('×2')).toBeInTheDocument();
-    expect(buttons[2]).toHaveAttribute('data-spent', 'true');
-    fireEvent.click(buttons[1]!);
+    expect(screen.getAllByRole('button')).toHaveLength(3);
+    const rage = screen.getByRole('button', { name: new RegExp(`^${enBase2.capsules.items.RAGE.name}`) });
+    const mend = screen.getByRole('button', { name: new RegExp(`^${enBase2.capsules.items.MEND.name}`) });
+    expect(rage).toHaveClass('gk-skill');
+    const bar = rage.closest('.gk-skillbar')!;
+    const band = document.querySelector('.gk-deckband')!;
+    expect(bar).not.toBeNull();
+    expect(band.contains(rage)).toBe(false);
+    expect(bar.compareDocumentPosition(band) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(document.querySelector('.gk-deckband__divider')).toBeNull();
+    expect(within(rage).getByText('×2')).toBeInTheDocument();
+    expect(mend).toHaveAttribute('data-spent', 'true');
+    fireEvent.click(rage);
     expect(onSelectCap).toHaveBeenCalledWith('RAGE');
 
     // Practice session includes capsules
@@ -230,7 +243,7 @@ describe('locales for battle capsules (all 6 languages)', () => {
     expect(trBase2.capsules.items.MEND).toEqual({ name: 'Onarım Alanı', effect: 'Gemileri saniyede %5 onarır (8 sn)' });
     expect(trBase2.capsules.items.PLASMA).toEqual({ name: 'Plazma Çarpması', effect: '3 yıldırım: her biri bina ve savunan gemilerin canının %12’si' });
     expect(trBase2.capsules.items.BLIGHT).toEqual({ name: 'Bozucu Bulut', effect: 'Savunan gemileri eritir, topları yavaşlatır (10 sn)' });
-    expect(trBase2.capsules.items.BREAKER).toEqual({ name: 'Kalkan Kırıcı', effect: 'Surlara %40, binalara %10 hasar' });
+    expect(trBase2.capsules.items.BREAKER).toEqual({ name: 'Kalkan Kırıcı', effect: 'Surlara %40, binalara %10 hasar', effectNoWalls: 'Binalara %10 hasar' });
     expect(trBase2.capsules.items.SMOKE).toEqual({ name: 'Duman', effect: 'Savunma bulutun kenarından öteye ateş edemez (8 sn)' });
     expect(trBase2.capsules.items.FIELD_MEND).toEqual({ name: 'Saha Onarımı', effect: 'Her akında 1 tane ücretsiz: gemileri saniyede %2 onarır (6 sn)' });
 

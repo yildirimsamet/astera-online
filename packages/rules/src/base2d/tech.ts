@@ -1,5 +1,6 @@
 import type { BaseDoc } from './doc.js';
 import type { StoredResource } from './settle.js';
+import { V2_WALLS_ENABLED } from './flags.js';
 
 /**
  * THE RESEARCH TREE (docs/arastirma-agaci-plani-2026-12-06.md). A common trunk, then two branches (Attack, Defence)
@@ -17,6 +18,9 @@ export const TREE_NODE_IDS = [
 ] as const;
 
 export type TreeNodeId = (typeof TREE_NODE_IDS)[number];
+
+/** Research not offered nor started while what it raises is hidden: Barrier Power hardens only walls (`flags.ts`). */
+export const V2_HIDDEN_TREE_NODES: ReadonlySet<TreeNodeId> = new Set<TreeNodeId>(V2_WALLS_ENABLED ? [] : ['BARRIER_POWER']);
 
 /** Node levels by id: the document's whole research state. A missing node is level 0. */
 export type TreeLevels = Partial<Record<TreeNodeId, number>>;

@@ -101,6 +101,7 @@ describe('the field rules at a base (G2)', () => {
       const s = createSiege({ layout: [B('c', 'BASTION', 20, 20)], seed: 1 });
       deployShip(s, { ship, level: 1, x: 21.5, y: 29.5 });
       still(s);
+      for (const u of s.units) Object.assign(u, { barrier: 0, barrierMax: 0 }); // the hull's armour, not the Guardian's dome
       stepSiege(s);
       const hit = s.units.find((u) => u.hp < u.maxHp)!;
       expect(hit.maxHp - hit.hp, ship).toBeCloseTo(Math.max(blow * ARMOR_FLOOR, blow - FIELD_ROLE[ship].armor), 9);

@@ -22,8 +22,11 @@ export interface BattleResultRow {
   warn?: string;
 }
 
-/** A kind of ship sent in: how many, how many did not come back; `label` says both. */
-export interface BattleResultShip { art: string; label: string; used: number; lost: number }
+/**
+ * A kind of ship sent in: how many, how many did not come back; `label` says both. With `onOpen` its card opens its
+ * report; `best` marks the type that did the most.
+ */
+export interface BattleResultShip { art: string; label: string; used: number; lost: number; best?: boolean; onOpen?: () => void }
 
 export interface BattleResultProps {
   tone: 'win' | 'loss';
@@ -39,7 +42,8 @@ export interface BattleResultProps {
   aside?: string;
   /** Where the won things are now (the fleet carries them home). */
   note?: string;
-  ships?: { title: string; list: readonly BattleResultShip[] };
+  /** `hint` says what a press on a card does. */
+  ships?: { title: string; hint?: string; list: readonly BattleResultShip[] };
   /** What happened, a few short lines under a heading (savaş kalbi §5.3: the report card). */
   story?: { title: string; lines: readonly string[] };
   action: { label: string; onPress: () => void };
@@ -48,7 +52,8 @@ export interface BattleResultProps {
 /**
  * THE END OF A BATTLE (UI-07 three beats, UI-08 a rare moment gets its own panel): the field darkens,
  * the outcome is named, the earned stars pop in one by one with a tick and a buzz each, then what was
- * won counts up. The reader hears the full figures at once; one press goes home.
+ * won counts up. The reader hears the full figures at once; one press goes home. What is won sits in one
+ * row of chips, a warning several share is said once; the plate scrolls, its button never does (owner 2026-12-17).
  */
 export function BattleResult({ tone, title, stars, starsLabel, detail, rows, aside, note, ships, story, action }: BattleResultProps) {
   const earned = Math.max(0, Math.min(3, Math.round(stars)));
@@ -64,6 +69,7 @@ export function BattleResult({ tone, title, stars, starsLabel, detail, rows, asi
       {/* Over the plate's edge: the plate's cut corners clip what is inside it. */}
       <img className="gk-result__crest" src={tone === 'win' ? V2_ART.victory : V2_ART.defeat} alt="" draggable={false} />
       <div className="gk-result__panel gk-cut">
+        <div className="gk-result__body">
         <h2 className="gk-result__title gk-display">{title}</h2>
         <div className="gk-result__stars" role="img" aria-label={starsLabel}>
           {[0, 1, 2].map((i) => (
@@ -77,29 +83,36 @@ export function BattleResult({ tone, title, stars, starsLabel, detail, rows, asi
         {rows.length > 0 && (
           <ul className="gk-result__rows">
             {rows.map((r) => (
-              <li key={r.label} className="gk-result__row" data-tone={r.tone} aria-label={[`${r.label} ${r.format(r.value)}`, ...(r.warn === undefined ? [] : [r.warn])].join('. ')}>
+              <li key={r.label} className="gk-result__row" data-tone={r.tone} data-warn={r.warn !== undefined || undefined} aria-label={[`${r.label} ${r.format(r.value)}`, ...(r.warn === undefined ? [] : [r.warn])].join('. ')}>
                 {r.art !== undefined ? <img src={r.art} alt="" draggable={false} /> : r.glyph && <Glyph id={r.glyph} />}
-                <span className="gk-result__label" aria-hidden="true">{r.label}</span>
                 <span className="gk-result__value gk-num" aria-hidden="true">{r.format(Math.round(r.value * counted))}</span>
-                {r.warn !== undefined && <span className="gk-result__warn" aria-hidden="true"><Glyph id="warn" />{r.warn}</span>}
+                {r.warn !== undefined && <span className="gk-result__flag" aria-hidden="true"><Glyph id="warn" /></span>}
               </li>
             ))}
           </ul>
         )}
+        {warnings(rows).map((w) => <p key={w} className="gk-result__note" data-warn="" aria-hidden="true"><Glyph id="warn" />{w}</p>)}
         {aside !== undefined && <p className="gk-result__note" data-warn=""><Glyph id="warn" />{aside}</p>}
         {note !== undefined && <p className="gk-result__note"><Glyph id="clock" />{note}</p>}
         {ships && ships.list.length > 0 && (
           <div className="gk-result__fleet">
             <span className="gk-label">{ships.title}</span>
             <ul aria-label={ships.title}>
-              {ships.list.map((s) => (
-                <li key={s.label} aria-label={s.label}>
+              {ships.list.map((s) => {
+                const face = (<>
                   <img src={s.art} alt="" draggable={false} />
                   <span className="gk-result__used gk-display gk-num" aria-hidden="true">×{s.used}</span>
                   {s.lost > 0 && <span className="gk-result__lost gk-display gk-num" aria-hidden="true">−{s.lost}</span>}
-                </li>
-              ))}
+                  {s.best === true && <span className="gk-result__best" aria-hidden="true"><Glyph id="star" /></span>}
+                </>);
+                return (
+                  <li key={s.label} {...(s.onOpen ? {} : { 'aria-label': s.label })} data-best={s.best === true || undefined}>
+                    {s.onOpen ? <button type="button" className="gk-result__ship" aria-label={s.label} data-best={s.best === true || undefined} onClick={s.onOpen}>{face}</button> : face}
+                  </li>
+                );
+              })}
             </ul>
+            {ships.hint !== undefined && <span className="gk-result__hint">{ships.hint}</span>}
           </div>
         )}
         {story && story.lines.length > 0 && (
@@ -110,11 +123,21 @@ export function BattleResult({ tone, title, stars, starsLabel, detail, rows, asi
             </ul>
           </div>
         )}
-        <GameButton tone="action" heavy glyph="home" wide onPress={action.onPress}>{action.label}</GameButton>
+        </div>
+        <div className="gk-result__foot">
+          <GameButton tone="action" heavy glyph="home" wide onPress={action.onPress}>{action.label}</GameButton>
+        </div>
       </div>
       </section>
     </div>
   );
+}
+
+/** Each warning once, after the rows it is about ("Alaşım, Kristal: Depo dolu, kaybolur"). */
+function warnings(rows: readonly BattleResultRow[]): string[] {
+  const by = new Map<string, string[]>();
+  for (const r of rows) if (r.warn !== undefined) by.set(r.warn, [...(by.get(r.warn) ?? []), r.label]);
+  return [...by].map(([warn, labels]) => `${labels.join(', ')}: ${warn}`);
 }
 
 /** 0 → 1 over `COUNT_MS`, starting after `delayMs`: how far the won figures have counted. */

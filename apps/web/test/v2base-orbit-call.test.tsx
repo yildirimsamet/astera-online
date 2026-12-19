@@ -37,6 +37,14 @@ describe('the fleet over its target, on the galaxy', () => {
     expect(onAttack).toHaveBeenCalledTimes(1);
   });
 
+  it('is red and short: the attack sits on the title\'s row, not on a row of its own (owner 2026-12-18)', () => {
+    const { container } = render(<OrbitCall raid={raid()} world="Thistle" now={T0} onAttack={vi.fn()} onLook={vi.fn()} />);
+    const card = container.querySelector('.gk-ccard')!;
+    expect(card).toHaveAttribute('data-tone', 'hostile');
+    expect(card).toHaveAttribute('data-inline');
+    expect(screen.getByRole('button', { name: attackName })).not.toHaveClass('gk-btn--wide');
+  });
+
   it('folded, it stays a strip that opens it again: the call is never lost', async () => {
     render(<OrbitCall raid={raid()} now={T0} onAttack={vi.fn()} onLook={vi.fn()} />);
     await userEvent.click(screen.getByRole('button', { name: i18n.t('slot.dismiss') }));

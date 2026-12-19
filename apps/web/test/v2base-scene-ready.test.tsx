@@ -84,3 +84,40 @@ describe('ArrivalCurtain', () => {
     err.mockRestore();
   });
 });
+
+/**
+ * Optimisation 2026-12-18 (owner: "shader'ları yükleyip öyle ekranı açalım"): the dust also waits for the scene's shaders,
+ * compiled together behind it instead of one by one in the first frames; a quiet hex turns at its foot while it waits.
+ */
+describe('ArrivalCurtain waiting for the shaders', () => {
+  const curtain = (c: HTMLElement) => c.querySelector('.gk-curtain')?.getAttribute('data-open');
+
+  it('stays closed while the shaders compile, though nothing is loading', () => {
+    const { container } = render(<ArrivalCurtain warm={false} />);
+    act(() => { vi.advanceTimersByTime(SCENE_SETTLE_MS * 4); });
+    expect(curtain(container)).toBe('false');
+  });
+
+  it('parts as soon as the shaders are ready, with no second wait', () => {
+    const { container, rerender } = render(<ArrivalCurtain warm={false} />);
+    act(() => { vi.advanceTimersByTime(SCENE_SETTLE_MS); });
+    rerender(<ArrivalCurtain warm />);
+    expect(curtain(container)).toBe('true');
+  });
+
+  it('still parts at the hold limit if the shaders never finish', () => {
+    const { container } = render(<ArrivalCurtain warm={false} />);
+    act(() => { vi.advanceTimersByTime(SCENE_HOLD_MS - 1); });
+    expect(curtain(container)).toBe('false');
+    act(() => { vi.advanceTimersByTime(1); });
+    expect(curtain(container)).toBe('true');
+  });
+
+  it('shows the waiting hex only while it holds closed', () => {
+    const { container, rerender } = render(<ArrivalCurtain warm={false} />);
+    expect(container.querySelector('.gk-curtain__wait')).not.toBeNull();
+    rerender(<ArrivalCurtain warm />);
+    act(() => { vi.advanceTimersByTime(SCENE_SETTLE_MS); });
+    expect(container.querySelector('.gk-curtain__wait')).toBeNull();
+  });
+});

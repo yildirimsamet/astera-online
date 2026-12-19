@@ -9,23 +9,28 @@ type KitCue = 'rattle' | 'unseal' | 'rankup' | 'tick' | 'charge' | 'refuse' | 'l
 type WorkCue = 'place' | 'build' | 'repair';
 /** The raid's own reports (owner 2026-12-05, Space Combat Kit audio; `tools/v2-battle-audio.mjs`), in their own folder. */
 export type BattleCue = 'gunLight' | 'gunHeavy' | 'beam' | 'zap' | 'hitMetal' | 'crunch' | 'blast' | 'boomShip' | 'boomBig' | 'rocketBurn' | 'loot' | 'mend'
-  | 'capRage' | 'capMend' | 'capPlasma' | 'capBlight' | 'capBreaker' | 'capSmoke';
+  | 'block' | 'ping' | 'strike' | 'capRage' | 'capMend' | 'capPlasma' | 'capBlight' | 'capBreaker' | 'capSmoke';
 export const BATTLE_CUES: readonly BattleCue[] = ['gunLight', 'gunHeavy', 'beam', 'zap', 'hitMetal', 'crunch', 'blast', 'boomShip', 'boomBig', 'rocketBurn', 'loot', 'mend',
-  'capRage', 'capMend', 'capPlasma', 'capBlight', 'capBreaker', 'capSmoke'];
-type FileCue = 'tap' | 'confirm' | 'alert' | 'launch' | 'cargo' | 'weapon' | 'shield' | 'impact' | 'strategic' | 'mining' | KitCue | WorkCue | BattleCue;
+  'block', 'ping', 'strike', 'capRage', 'capMend', 'capPlasma', 'capBlight', 'capBreaker', 'capSmoke'];
+// `call`: the fleet over its target (owner 2026-12-18, "dıt dıt"), two short beeps — scifi-sfx-50 `beep-01` twice.
+type FileCue = 'tap' | 'confirm' | 'alert' | 'call' | 'launch' | 'cargo' | 'weapon' | 'shield' | 'impact' | 'strategic' | 'mining' | KitCue | WorkCue | BattleCue;
 export type SoundCue = FileCue | SynthCue;
-const CUES: readonly FileCue[] = ['tap', 'confirm', 'alert', 'launch', 'cargo', 'weapon', 'shield', 'impact', 'strategic', 'mining',
+const CUES: readonly FileCue[] = ['tap', 'confirm', 'alert', 'call', 'launch', 'cargo', 'weapon', 'shield', 'impact', 'strategic', 'mining',
   'rattle', 'unseal', 'rankup', 'tick', 'charge', 'refuse', 'lever', 'tab', 'place', 'build', 'repair', ...BATTLE_CUES];
-const COOLDOWN: Record<SoundCue, number> = { tap: 55, confirm: 450, alert: 1400, launch: 900, cargo: 650, weapon: 240, shield: 500, impact: 500, strategic: 3000, mining: 1100,
+const COOLDOWN: Record<SoundCue, number> = { tap: 55, confirm: 450, alert: 1400, call: 1400, launch: 900, cargo: 650, weapon: 240, shield: 500, impact: 500, strategic: 3000, mining: 1100,
   rattle: 300, unseal: 1200, rankup: 2000, tick: 30, charge: 400, refuse: 350, lever: 250, tab: 80, place: 120, build: 250, repair: 300,
   switch: 400, ignite: 1500, weld: 300, warp: 1500, claim: 1200, crate: 600, arc: 300,
-  gunLight: 70, gunHeavy: 140, beam: 120, zap: 300, hitMetal: 90, crunch: 250, blast: 160, boomShip: 120, boomBig: 260, rocketBurn: 1500, loot: 90, mend: 400,
+  gunLight: 70, gunHeavy: 140, beam: 120, zap: 300, hitMetal: 90, crunch: 250, blast: 160, boomShip: 120, boomBig: 260, rocketBurn: 1500, loot: 90, mend: 900, block: 150, ping: 120, strike: 200,
   capRage: 200, capMend: 200, capPlasma: 150, capBlight: 200, capBreaker: 200, capSmoke: 200 };
-const MIX: Record<SoundCue, number> = { tap: 0.55, confirm: 0.7, alert: 0.7, launch: 0.8, cargo: 0.75, weapon: 0.42, shield: 0.65, impact: 0.75, strategic: 0.9, mining: 0.55,
+const MIX: Record<SoundCue, number> = { tap: 0.55, confirm: 0.7, alert: 0.7, call: 0.75, launch: 0.8, cargo: 0.75, weapon: 0.42, shield: 0.65, impact: 0.75, strategic: 0.9, mining: 0.55,
   rattle: 0.7, unseal: 0.8, rankup: 0.85, tick: 0.5, charge: 0.6, refuse: 0.65, lever: 0.8, tab: 0.55, place: 0.7, build: 0.6, repair: 0.7,
   switch: 0.85, ignite: 0.8, weld: 0.5, warp: 0.85, claim: 0.75, crate: 0.8, arc: 0.5,
   // Shots are many: they stay under the explosions.
   gunLight: 0.32, gunHeavy: 0.45, beam: 0.38, zap: 0.5, hitMetal: 0.22, crunch: 0.5, blast: 0.55, boomShip: 0.6, boomBig: 0.85, rocketBurn: 0.7, loot: 0.3, mend: 0.4,
+  // What became of a round (savaş okunabilirliği R1): a barrier's hum over the guns, a glancing round's ping under them.
+  block: 0.45, ping: 0.28,
+  // An Assassin's first strike (R8): rare, and it cuts over the guns.
+  strike: 0.6,
   // A capsule is the player's own act: it stands over the guns, under a building's fall.
   capRage: 0.7, capMend: 0.6, capPlasma: 0.7, capBlight: 0.65, capBreaker: 0.8, capSmoke: 0.6 };
 const DEFAULT_VOLUME = 0.5;
@@ -62,6 +67,8 @@ export interface SoundOptions {
   rate?: number;
   /** Cut the cue to this length, with a short fade so it does not click. */
   seconds?: number;
+  /** Start it this many seconds from now (a round's flight), so the sound meets what it is the sound of. */
+  delay?: number;
 }
 
 /** How long a cue waits for the audio to open: long enough for a finger to lift, not long enough to sound late. */
@@ -161,7 +168,7 @@ class SoundMixer {
   }
 
   play(cue: SoundCue, options: SoundOptions): void {
-    const { gain = 1, pan = 0, key, seconds, rate = 1 } = options;
+    const { gain = 1, pan = 0, key, seconds, rate = 1, delay = 0 } = options;
     const context = this.context, master = this.master, buffer = this.buffers.get(cue);
     if (context?.state !== 'running' && cue !== 'tap' && !this.disposed && preference.enabled && preference.volume > 0) {
       this.waiting = { cue, options, at: performance.now() };
@@ -197,9 +204,10 @@ class SoundMixer {
     const release = () => { this.voices.delete(voice); voice.disconnect(); level.disconnect(); panner.disconnect(); };
     voice.onended = release;
     try {
-      voice.start();
+      const at = context.currentTime + (Number.isFinite(delay) ? Math.max(0, delay) : 0);
+      voice.start(at);
       if (seconds !== undefined) {
-        const end = context.currentTime + seconds;
+        const end = at + seconds;
         level.gain.setValueAtTime(level.gain.value, end - FADE_SECONDS);
         level.gain.linearRampToValueAtTime(0, end);
         voice.stop(end);

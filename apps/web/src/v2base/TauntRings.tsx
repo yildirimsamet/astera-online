@@ -1,6 +1,7 @@
 import { useFrame, useLoader } from '@react-three/fiber';
 import { useImperativeHandle, useLayoutEffect, useMemo, type Ref } from 'react';
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { GRID } from '@astera/rules/base2d';
 import { FOE_RIM } from './kitModels.js';
 import type { TauntRing } from './battleView.js';
@@ -28,6 +29,7 @@ const SIZE = new THREE.Vector3();
 const TINT = new THREE.Color();
 const CELLS_ART = '/assets/vfx/library/em-barrier-rgb.webp';
 const RING_ART = '/assets/vfx/library/gate-ring-scifi.webp';
+const DOME_ART = '/assets/vfx/guardian-dome.glb';
 
 export interface TauntRingsHandle { draw: (rings: readonly TauntRing[], at: (idx: number) => { x: number; y: number; h: number } | undefined) => void }
 
@@ -96,9 +98,96 @@ const LURE_FRAGMENT = /* glsl */`
     #include <colorspace_fragment>
   }`;
 
+/**
+ * A GUARDIAN'S DOME (owner K2, docs/savas-zekasi-plani-2026-12-16.md §6 G3). VFX brief:
+ * - What happens: the Guardian's generator holds a dome of hard hex plates round it, over the ships beside it; foe fire
+ *   from outside stops on it (`domeHitOf` lights the plate struck). As it wears its plates go out one by one; broken, it
+ *   bursts off (`domeShatterOf`); back up, its plates come on again row by row from the deck.
+ * - Library: `assets/source/battle-fx/guardian-dome/guardian-dome-raw.glb` (91 plates with gaps, each vertex carrying its
+ *   plate's id and centre), tinted as the Shield's front. No texture: the plates and their rims are the cells.
+ * - Why: the player sees which ships the dome covers, how much it has left, and when it falls — the moment to dive in.
+ */
+const DOME_VERTEX = /* glsl */`
+  attribute float _cell_id;
+  attribute vec3 _cell_centre;
+  attribute float aLeft;
+  attribute float aRise;
+  varying vec3 vInk;
+  varying vec3 vLocal;
+  varying vec3 vCentre;
+  varying float vCorner;
+  varying float vCell;
+  varying float vLeft;
+  varying float vRise;
+  void main() {
+    #ifdef USE_INSTANCING_COLOR
+      vInk = instanceColor;
+    #else
+      vInk = vec3(1.0);
+    #endif
+    vLocal = position;
+    vCentre = _cell_centre;
+    vCorner = length(position - _cell_centre); // every vertex is a plate's corner
+    vCell = _cell_id;
+    vLeft = aLeft;
+    vRise = aRise;
+    gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+  }`;
+const DOME_FRAGMENT = /* glsl */`
+  uniform float uTime;
+  varying vec3 vInk;
+  varying vec3 vLocal;
+  varying vec3 vCentre;
+  varying float vCorner;
+  varying float vCell;
+  varying float vLeft;
+  varying float vRise;
+  float hash(float n) { return fract(sin(n * 12.9898 + 1.7) * 43758.5453); }
+  void main() {
+    float h = hash(vCell);
+    // worn, its plates go out one by one; raised again, rows come on from the deck up
+    if (h > vLeft || vCentre.y > vRise * 1.02) discard;
+    float d = length(vLocal - vCentre) / max(vCorner, 1e-4);
+    float rim = smoothstep(0.72, 0.9, d);
+    // a charge steps from plate to plate: a hard on/off, nothing that swells
+    float charge = step(0.9, fract(h * 7.0 + uTime * 0.3));
+    // faint: the ships under it must read through it (owner 2026-12-09: "Effect'e boğmamalıyız")
+    gl_FragColor = vec4(vInk * (0.025 + rim * 0.2 + charge * 0.06), 1.0);
+    #include <colorspace_fragment>
+  }`;
+/** The dome's height over its reach: it stands over the ships flying in it (`SHIP_H`), not as high as it is wide. */
+const DOME_RISE = 0.75;
+/** Seconds a dome takes to come on again, deck to top. */
+const DOME_RAISE_S = 0.5;
+
 export function TauntRings({ ref }: { ref: Ref<TauntRingsHandle> }) {
   const [cellsArt, ringArt] = useLoader(THREE.TextureLoader, [CELLS_ART, RING_ART]);
+  const domeArt = useLoader(GLTFLoader, DOME_ART);
   const time = useMemo(() => ({ value: 0 }), []);
+  const domes = useMemo(() => {
+    let source: THREE.BufferGeometry | undefined;
+    domeArt.scene.traverse((o) => {
+      if (source || !(o instanceof THREE.Mesh)) return;
+      const geometry: unknown = o.geometry;
+      if (geometry instanceof THREE.BufferGeometry) source = geometry;
+    });
+    const geometry = (source ?? new THREE.BufferGeometry()).clone();
+    const left = new THREE.InstancedBufferAttribute(new Float32Array(MOST), 1);
+    const rise = new THREE.InstancedBufferAttribute(new Float32Array(MOST), 1);
+    geometry.setAttribute('aLeft', left);
+    geometry.setAttribute('aRise', rise);
+    const material = new THREE.ShaderMaterial({
+      vertexShader: DOME_VERTEX, fragmentShader: DOME_FRAGMENT, uniforms: { uTime: time },
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false,
+    });
+    const m = new THREE.InstancedMesh(geometry, material, MOST);
+    m.setColorAt(0, OURS);
+    m.count = 0;
+    m.frustumCulled = false;
+    m.renderOrder = 1;
+    return { mesh: m, geometry, material, left, rise, raisedAt: new Map<number, number>() };
+  }, [domeArt, time]);
+  useLayoutEffect(() => () => { domes.geometry.dispose(); domes.material.dispose(); }, [domes]);
   const fronts = useMemo(() => {
     // An open curved pane, 200° of a unit circle, standing on the deck; its middle faces +x, like the old flat front.
     const geometry = new THREE.CylinderGeometry(1, 1, WALL_HIGH, 40, 1, true, Math.PI / 2 - FRONT / 2, FRONT).translate(0, WALL_HIGH / 2, 0);
@@ -134,7 +223,8 @@ export function TauntRings({ ref }: { ref: Ref<TauntRingsHandle> }) {
   useFrame((_, delta) => { clock.t += delta; time.value = clock.t; });
   useImperativeHandle(ref, () => ({
     draw: (rings, at) => {
-      let n = 0, f = 0;
+      let n = 0, f = 0, d = 0;
+      const standing = new Set<number>();
       for (const r of rings.slice(0, MOST)) {
         const p = at(r.idx) ?? { ...r, h: SHIP_H };
         if (r.lure) {
@@ -144,6 +234,20 @@ export function TauntRings({ ref }: { ref: Ref<TauntRingsHandle> }) {
           mesh.setMatrixAt(n, M);
           mesh.setColorAt(n, TINT.copy(r.team === 'ATTACK' ? OURS : THEIRS).multiplyScalar(0.4));
           n++;
+        }
+        if (r.dome > 0) {
+          // The dome: on the deck under the Guardian, round it; what is left of it is how many plates still stand.
+          if (r.guard <= 0) { domes.raisedAt.delete(r.idx); continue; }
+          const since = domes.raisedAt.get(r.idx) ?? clock.t;
+          standing.add(r.idx);
+          domes.raisedAt.set(r.idx, since);
+          M.compose(AT.set(p.x - HALF, 0.05, p.y - HALF), TURN.identity(), SIZE.set(r.dome, r.dome * DOME_RISE, r.dome));
+          domes.mesh.setMatrixAt(d, M);
+          domes.mesh.setColorAt(d, TINT.copy(r.team === 'ATTACK' ? OURS : THEIRS));
+          domes.left.setX(d, r.guard);
+          domes.rise.setX(d, Math.min(1, (clock.t - since) / DOME_RAISE_S));
+          d++;
+          continue;
         }
         if (r.guard > 0) {
           // The barrier: its width is what is left of it; it does not creep, it faces.
@@ -155,6 +259,12 @@ export function TauntRings({ ref }: { ref: Ref<TauntRingsHandle> }) {
           f++;
         }
       }
+      for (const idx of domes.raisedAt.keys()) if (!standing.has(idx)) domes.raisedAt.delete(idx);
+      domes.mesh.count = d;
+      domes.mesh.instanceMatrix.needsUpdate = true;
+      if (domes.mesh.instanceColor) domes.mesh.instanceColor.needsUpdate = true;
+      domes.left.needsUpdate = true;
+      domes.rise.needsUpdate = true;
       fronts.mesh.count = f;
       fronts.mesh.instanceMatrix.needsUpdate = true;
       if (fronts.mesh.instanceColor) fronts.mesh.instanceColor.needsUpdate = true;
@@ -162,6 +272,6 @@ export function TauntRings({ ref }: { ref: Ref<TauntRingsHandle> }) {
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     },
-  }), [mesh, clock, fronts, time]);
-  return <><primitive object={mesh} /><primitive object={fronts.mesh} /></>;
+  }), [mesh, clock, fronts, domes, time]);
+  return <><primitive object={mesh} /><primitive object={fronts.mesh} /><primitive object={domes.mesh} /></>;
 }

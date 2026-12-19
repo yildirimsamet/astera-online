@@ -75,6 +75,11 @@ describe('base2d army', () => {
     const withArmy = { ...lab(step.lab), army: [{ ship: 'SWARM' as const, level: 1, hpLost: 3 }] };
     const r = ok(startResearch(withArmy, 'SWARM', T0));
     expect(r.doc.econ.resources[step.resource === 'GEMS' ? 'CRYSTAL' : step.resource]).toBe(1e6 - step.cost);
+    // A crystal step pays its hundredth in deuterium too (owner 2026-12-18).
+    expect(step.deuterium).toBe(step.cost / 100);
+    expect(r.doc.econ.resources.DEUTERIUM).toBe(1e6 - step.deuterium);
+    const dry = { ...withArmy, econ: { ...withArmy.econ, resources: { ...withArmy.econ.resources, DEUTERIUM: step.deuterium - 1 } } };
+    expect(startResearch(dry, 'SWARM', T0)).toEqual({ ok: false, code: 'NOT_ENOUGH' });
     expect(startResearch(r.doc, 'SNIPER', T0)).toEqual({ ok: false, code: 'BUSY' });
     const done = settleDoc(r.doc, T0 + step.seconds * 1000);
     expect(done.research.SWARM).toBe(2);

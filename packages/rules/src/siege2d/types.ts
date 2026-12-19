@@ -73,7 +73,7 @@ export interface SiegeUnit {
   prefersDefense: boolean;
   /** Hunts enemy ships (LIGHT first within 6 tiles) before buildings (HUNTER, G9). */
   prefersShips: boolean;
-  /** Escorts nearest friendly non-Guardian/non-Repair ship to keep them in its aura (GUARDIAN, G9). */
+  /** Escorts nearest friendly non-Guardian/non-Repair ship to keep it under its dome (GUARDIAN, G9; dome owner K2). */
   escort: boolean;
   /** Plan §3.5 roles: wall damage multiplier; heals instead of fighting; ticks unseen by defenses (the Thorn sees);
    *  what its blows do to defenses nearby. */
@@ -93,6 +93,8 @@ export interface SiegeUnit {
   barrierMax: number;
   down: number;
   calm: number;
+  /** A team dome's radius round it (the Guardian's, `DOME`), its pool in `barrier`; 0: a front round the nose, if any. */
+  dome: number;
   blowEffect: 'EMP' | 'VORTEX' | null;
   cooldown: number;
   /** Its own way (ways.ts): where in a tile it flies, its pace against its speed, how far into its reach it stops;
@@ -105,6 +107,11 @@ export interface SiegeUnit {
   placedFor: number;
   /** A mender drawing in on the ship it follows, until well inside its reach (`actHealer`). */
   closing: boolean;
+  /** A Guardian's post (mind/siegeCommander.ts): the ship of its side it is set by (−1 none) and where by it, in tiles
+   *  off that ship's middle. */
+  ward: number;
+  postX: number;
+  postY: number;
   /** The place round its building or wall target it stands in (NaN none): see `claimPlace`. */
   placeX: number;
   placeY: number;

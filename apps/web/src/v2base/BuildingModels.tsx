@@ -16,6 +16,7 @@ import { outward } from './spriteModel.js';
 import { studioLight } from './studioLight.js';
 import { arrayTexture, isSurface, readSurfaceMeta, SURFACE_URL, surfaceMaterial } from './surfaceMaterial.js';
 import { meshopt } from './useKitMesh.js';
+import { ScenePending } from './sceneReady.js';
 
 /**
  * THE BASE IN 3D, DRAWN (savaş kalbi §12 Z2; owner 2026-12-08). Each building type is agy's Blender model, drawn as
@@ -123,7 +124,7 @@ export function BuildingModels(props: Props) {
   return (
     <>
       {[...byModel].map(([key, bucket]) => (
-        <Suspense key={key} fallback={null}>
+        <Suspense key={key} fallback={<ScenePending />}>
           <TypeModels {...props} type={bucket.type} level={bucket.level} items={bucket.items} />
         </Suspense>
       ))}

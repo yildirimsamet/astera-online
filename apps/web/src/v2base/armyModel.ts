@@ -1,8 +1,12 @@
 import {
-  CAPSULES, LAB_CAPSULES, MODULES, MODULE_IDS, MODULE_MAX_LEVEL, SHIPS, SHIP_TYPES, applyCommand, armyCapacity, capsuleCapacity, capsulesCount, rebuildCost, rebuildDeuterium,
+  CAPSULES, LAB_CAPSULES, MODULES, V2_WALLS_ENABLED, MODULE_IDS, MODULE_MAX_LEVEL, SHIPS, SHIP_TYPES, applyCommand, armyCapacity, capsuleCapacity, capsulesCount, rebuildCost, rebuildDeuterium,
   moduleLevel, moduleSlots, researchLevel, researchStep, speedUpGems, trainSeconds, wornModules, workshopLevel,
   type ArmyShip, type BaseCommand, type BaseDoc, type CapsuleType, type LabCapsuleType, type ModuleId, type Researching, type ShipType, type StoredResource,
 } from '@astera/rules/base2d';
+
+/** What a capsule does: the Shield Breaker without the walls it mostly breaks while walls are hidden (owner 2026-12-17). */
+export const capsuleEffectKey = (capsule: CapsuleType) =>
+  (!V2_WALLS_ENABLED && capsule === 'BREAKER' ? 'base2.capsules.items.BREAKER.effectNoWalls' as const : `base2.capsules.items.${capsule}.effect` as const);
 
 /**
  * THE ARMY SCREEN'S NUMBERS (notebook §10.7, step 4.5). Shipyard, Lab and the Repair Yard
@@ -24,7 +28,7 @@ export interface ShipRow {
   inArmy: number;
   wounded: number;
 }
-export interface LabRow { ship: ShipType; level: number; next: { cost: number; resource: string; seconds: number; lab: number } | null; refusal: string | null }
+export interface LabRow { ship: ShipType; level: number; next: { cost: number; resource: string; deuterium: number; seconds: number; lab: number } | null; refusal: string | null }
 export type RunningResearch = Researching & { finishGems: number };
 export interface CapsuleRow {
   capsule: LabCapsuleType;
@@ -188,7 +192,7 @@ export function armyView(doc: BaseDoc, now: number): ArmyView {
   const lab = SHIP_TYPES.map((ship): LabRow => {
     const level = researchLevel(doc, ship);
     const step = researchStep(ship, level);
-    return { ship, level, next: step && { cost: step.cost, resource: step.resource, seconds: step.seconds, lab: step.lab }, refusal: refusalOf(doc, { kind: 'RESEARCH', ship }, now) };
+    return { ship, level, next: step && { cost: step.cost, resource: step.resource, deuterium: step.deuterium, seconds: step.seconds, lab: step.lab }, refusal: refusalOf(doc, { kind: 'RESEARCH', ship }, now) };
   });
   return {
     room: {

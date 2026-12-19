@@ -3,7 +3,7 @@ import { repairSpeed } from './asteraBuildings.js';
 import { speedUpGems } from './gems.js';
 import type { BaseBuildingType } from './grid.js';
 import type { BaseState, StoredResource } from './settle.js';
-import { BRANCH_OPENS_AT, TIP_NEEDS, branchLevels, levelIn, nodeCost, treeNodeMaxLevel, treeNodeSpec, type TreeNodeId } from './tech.js';
+import { BRANCH_OPENS_AT, TIP_NEEDS, V2_HIDDEN_TREE_NODES, branchLevels, levelIn, nodeCost, treeNodeMaxLevel, treeNodeSpec, type TreeNodeId } from './tech.js';
 import { queueRefund, settleCapsules } from './capsules.js';
 import type { ArmyShip, BaseDoc } from './doc.js';
 
@@ -128,15 +128,17 @@ export function startResearch(doc: BaseDoc, ship: ShipType, now: number): Done |
   if (!step) return { ok: false, code: 'MAX_LEVEL' };
   if (lab < step.lab) return { ok: false, code: 'LAB_TOO_LOW' };
   const resource = step.resource;
-  if (resource === 'GEMS' || doc.econ.resources[resource] < step.cost) return { ok: false, code: 'NOT_ENOUGH' };
-  return { ok: true, doc: { ...doc, econ: pay(doc.econ, resource, step.cost), researching: { ship, toLevel: step.toLevel, endsAt: now + step.seconds * 1000 } } };
+  if (resource === 'GEMS' || doc.econ.resources[resource] < step.cost || doc.econ.resources.DEUTERIUM < step.deuterium) return { ok: false, code: 'NOT_ENOUGH' };
+  const econ = pay(pay(doc.econ, resource, step.cost), 'DEUTERIUM', step.deuterium);
+  return { ok: true, doc: { ...doc, econ, researching: { ship, toLevel: step.toLevel, endsAt: now + step.seconds * 1000 } } };
 }
 
 /** The next level of a tree node, in the one Research Lab (a ship or a node, one job at a time). */
 export function startNodeResearch(doc: BaseDoc, node: TreeNodeId, now: number):
   | Done
-  | { ok: false; code: 'NO_LAB' | 'BUSY' | 'MAX_LEVEL' | 'BRANCH_LOCKED' | 'CHAIN_LOCKED' | 'TIP_LOCKED' | 'NOT_ENOUGH' }
+  | { ok: false; code: 'LOCKED' | 'NO_LAB' | 'BUSY' | 'MAX_LEVEL' | 'BRANCH_LOCKED' | 'CHAIN_LOCKED' | 'TIP_LOCKED' | 'NOT_ENOUGH' }
   | { ok: false; code: 'LAB_TOO_LOW'; level: number } {
+  if (V2_HIDDEN_TREE_NODES.has(node)) return { ok: false, code: 'LOCKED' };
   const lab = builtLevel(doc.econ, 'RESEARCH_LAB');
   if (lab === 0) return { ok: false, code: 'NO_LAB' };
   if (doc.researching) return { ok: false, code: 'BUSY' };

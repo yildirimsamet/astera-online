@@ -24,6 +24,8 @@ export interface FieldRoleSpec {
   readonly turnRate: number;
   readonly taunts: boolean;
   readonly barrier?: number;
+  /** The pool of a team dome round the ship (the Guardian's, `DOME`); a ship has a barrier or a dome, not both. */
+  readonly dome?: number;
   readonly cleaveTargets?: number;
   readonly cleaveRadius?: number;
   readonly shredAmount?: number;
@@ -40,7 +42,7 @@ export const FIELD_ROLE: Readonly<Record<ShipType, FieldRoleSpec>> = {
   SWARM:    { range: 5.0,  near: 0,    speed: 4.4,  move: 'CHARGE',  pick: 'NEAREST',  hp: 62,  blow: 11,  every: 0.85, aim: 0.05, fly: 26, armor: 0, turnRate: 6.5, taunts: false },
   BULWARK:  { range: 5.5,  near: 0,    speed: 1.95, move: 'CHARGE',  pick: 'NEAREST',  hp: 475, blow: 17,  every: 1.75, aim: 0.20, fly: 22, armor: 9, turnRate: 2.5, taunts: true, cleaveTargets: 3, cleaveRadius: 3.2 },
   SHIELD:   { range: 5.5,  near: 0,    speed: 2.1,  move: 'CHARGE',  pick: 'NEAREST',  hp: 330, blow: 17,  every: 1.85, aim: 0.20, fly: 24, armor: 1, turnRate: 1.3, taunts: true, barrier: 430 },
-  GUARDIAN: { range: 5.5,  near: 0,    speed: 2.5,  move: 'ESCORT',  pick: 'NEAREST',  hp: 520, blow: 18,  every: 1.75, aim: 0.20, fly: 24, armor: 7, turnRate: 2.6, taunts: true },
+  GUARDIAN: { range: 5.5,  near: 0,    speed: 2.5,  move: 'ESCORT',  pick: 'NEAREST',  hp: 520, blow: 18,  every: 1.75, aim: 0.20, fly: 24, armor: 7, turnRate: 2.6, taunts: false, dome: 220 },
   HUNTER:   { range: 6.0,  near: 0,    speed: 3.8,  move: 'CHARGE',  pick: 'LIGHT',    hp: 210, blow: 22,  every: 0.90, aim: 0.10, fly: 28, armor: 1, turnRate: 5.5, taunts: false },
   ASSASSIN: { range: 5.0,  near: 0,    speed: 4.5,  move: 'FLANK',   pick: 'BACKLINE', hp: 220, blow: 42,  every: 1.48, aim: 0.18, fly: 28, armor: 0, turnRate: 5.5, taunts: false },
   REPAIR:   { range: 13.5, near: 7.0,  speed: 2.3,  move: 'SUPPORT', pick: 'NEAREST',  hp: 165, blow: -19.5, every: 0.90, aim: 0,    fly: 0,  armor: 1, turnRate: 4.0, taunts: false },
@@ -79,8 +81,20 @@ export const WELL = { radius: 3, ticks: 75, slow: 0.45, pull: 1.1 } as const;
 export const PULSE = { radius: 2.8, ticks: 90, damage: 0.6 } as const;
 /** A Bomber's shell bursts over this radius. */
 export const SHELL_RADIUS = 1.8;
+/** A Bomber's shell is lobbed: it flies at least this long (s), however near it falls, so a ship that turns sometimes
+ *  gets out (owner 2026-12-17, question 7: 0.7–0.8 s). */
+export const SHELL_MIN_FLIGHT = 0.75;
+/** A Shredder's round strips the armour of every ship within this radius of the ship it lands on. */
+export const SHRED_RADIUS = 3.4;
+/**
+ * A Lancer's lance runs `past` its reach, strikes every ship within `wide` of its line (past the hull), and strikes those
+ * beyond its mark with `share` of its blow.
+ */
+export const LANCE = { past: 1.5, wide: 0.35, share: 0.7 } as const;
 /** A Repair ship's mend reaches allies within this radius of its ward. */
 export const MEND_SPLASH = 1.8;
+/** A taunting tank draws fire aimed at an ally within this radius (centre to centre). */
+export const TAUNT_RADIUS = 4.4;
 
 /** The area a ship's blow covers: a Repair ship's mend, a Bomber's shell, a Bulwark's cleave; 0 for a single mark. */
 export function splashOf(ship: ShipType): number {
@@ -96,6 +110,33 @@ export const armourDealt = (raw: number, armour: number): number => (armour <= 0
 
 /** K1b directional barrier (Starsector-style overload and calm regeneration), both battles. */
 export const BARRIER = { max: 430, downSeconds: 3.8, raised: 0.5, calmSeconds: 2.2, mendPerSecond: 38 } as const;
+/**
+ * The Guardian's team dome (owner K2 2026-12-08; docs/savas-zekasi-plani-2026-12-16.md §6 G3): a circle of `radius` round
+ * it that stops every foe shot coming into it from outside (Spring's exterior shield, FAF's bubble, Winston's dome). The
+ * same in both battles: a body is the same size in both, so the dome is not shrunk with reach. Its pool wears, breaks and
+ * comes back as a Shield's barrier does, on its own clock. Its pool (the role's `dome`) is about half a Shield's barrier,
+ * as Winston's dome is about half Reinhardt's: the Shield stays the toughest ship (owner 2026-12-07), and the pool fills
+ * from empty in the same time as the Shield's. The radius covers a tight three (one beside, two on the diagonal) from a
+ * post beside them. Starting numbers; calibration is a step of its own.
+ */
+export const DOME = { radius: 4.5, downSeconds: 5, raised: 0.5, calmSeconds: 2.2, mendPerSecond: 20 } as const;
+/**
+ * Where a shot from (fx, fy) to (tx, ty) comes into a dome of radius `r` round (cx, cy), as a share of the line (0–1)
+ * (Ericson, Real-Time Collision Detection §5.3.2, segment against sphere); none if it is fired from under the dome
+ * (a dome stops only what comes in from outside) or ends short of the edge. Both battles.
+ */
+export function domeEntry(fx: number, fy: number, tx: number, ty: number, cx: number, cy: number, r: number): number | undefined {
+  const lx = tx - fx, ly = ty - fy, a = lx * lx + ly * ly;
+  const mx = fx - cx, my = fy - cy, c = mx * mx + my * my - r * r;
+  if (a < 1e-9 || c <= 0) return undefined;
+  const b = mx * lx + my * ly, disc = b * b - a * c;
+  if (b >= 0 || disc < 0) return undefined;
+  const t = (-b - Math.sqrt(disc)) / a;
+  return t <= 1 ? t : undefined;
+}
+/** The clock a barrier keeps as it breaks and mends: a dome's (`dome`, its radius, above 0) or a Shield's front's. */
+export const barrierClock = (dome: number): { readonly downSeconds: number; readonly raised: number; readonly calmSeconds: number; readonly mendPerSecond: number } =>
+  (dome > 0 ? DOME : BARRIER);
 /** A barrier's front cone: cos(95°) ≈ -0.0872, a 190° arc round the ship's true nose. */
 export const FRONT_COS = -0.0872;
 /** A barrier covers a shot passing this far outside its ship's hull. */
@@ -108,6 +149,10 @@ export function facesFrom(face: number, dx: number, dy: number): boolean {
 
 /** The charge: the first seconds of a battle; after it a mender tires (SB-03). */
 export const CHARGE_SECONDS = 40;
+/** The field (meydan): its size in tiles, the deploy and neutral bands, its clock (field.ts). */
+export const MEYDAN = { width: 48, depth: 64, deploy: 27, neutral: 10, setback: 6, maxSeconds: 180, chargeSeconds: CHARGE_SECONDS, tickRate: 30 } as const;
+/** How far short of a far end of the field a gun stops backing off (and a Guardian takes no post). */
+export const KITE_WALL = 3;
 const MEND_FATIGUE_END_S = 100;
 const MEND_FATIGUE_FLOOR = 0.35;
 /** A mend's strength `seconds` into a battle (or a siege): whole through the charge, down to 35 % by 100 s. */

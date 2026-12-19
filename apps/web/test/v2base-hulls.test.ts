@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import * as hullModel from '../src/v2base/hullModel.js';
-import { bakeHull, hullMatrix, smoothNormals } from '../src/v2base/hullModel.js';
+import { BANK_MOST, BANK_ROLL_RATE, Banking, bakeHull, hullMatrix, smoothNormals } from '../src/v2base/hullModel.js';
 
 /**
  * S1 (notebook, owner 2026-12-04): the raid's ships are the galaxy's own hulls in 3D, turning smoothly with wings
@@ -47,20 +46,75 @@ describe('a hull baked for the raid', () => {
   });
 });
 
-/** Owner 2026-12-11: "Bazı gemilerde sağa sola sallanma animasyonu var. Salıncak gibi sallanıyorlar. Bu animasyonu istemiyorum." */
-describe('ships fly level without banking sway (owner 2026-12-11)', () => {
-  it('removes banking logic from hullModel so ships never roll when turning', () => {
-    expect('Banking' in hullModel).toBe(false);
-    expect('BANK_MOST' in hullModel).toBe(false);
+/**
+ * BANKING, BACK WITHOUT THE SWING (owner 2026-12-17: "Gemiler hareket ederken o yöne doğru hafif yatıyordu. O özelliği
+ * geri getir." — and 2026-12-11: "Salıncak gibi sallanıyorlar. Bu animasyonu istemiyorum."). A ship leans a little into
+ * a turn it holds; a heading that only wobbles, or flips side to side, leaves it level or rolls it over slowly.
+ */
+describe('a ship leaning into its turn, never swinging (owner 2026-12-17)', () => {
+  const run = (bank: Banking, yawAt: (t: number) => number, seconds: number, from = 0): number[] => {
+    const out: number[] = [];
+    for (let i = 1; i <= Math.round(seconds * 30); i++) out.push(bank.lean(1, yawAt(from + i / 30), 1 / 30));
+    return out;
+  };
+
+  it('stays level flying straight', () => {
+    const bank = new Banking();
+    for (const l of run(bank, () => 0.4, 1)) expect(l).toBeCloseTo(0, 6);
   });
 
-  it('keeps both wings level at every heading', () => {
+  it('leans gently into a turn it holds, left one way and right the other, never past the most', () => {
+    const left = run(new Banking(), (t) => t * 1.5, 1.5).at(-1) ?? 0;
+    const right = run(new Banking(), (t) => -t * 1.5, 1.5).at(-1) ?? 0;
+    expect(left).toBeGreaterThan(0.12);
+    expect(right).toBeLessThan(-0.12);
+    const hard = run(new Banking(), (t) => t * 6, 3);
+    expect(Math.max(...hard)).toBeLessThanOrEqual(BANK_MOST + 1e-9);
+    expect(hard.at(-1)).toBeCloseTo(BANK_MOST, 2);
+    // "hafif": a slight lean, under 20 degrees.
+    expect(BANK_MOST).toBeLessThan((20 * Math.PI) / 180);
+  });
+
+  it('does not rock on a heading that only wobbles (a ship steering round its neighbours)', () => {
+    const wobble = run(new Banking(), (t) => 0.12 * Math.sin(t * 2 * Math.PI * 2.5), 3);
+    for (const l of wobble) expect(Math.abs(l)).toBeLessThan(0.02);
+  });
+
+  it('rolls over slowly when a turn flips side, never snapping from one wing to the other', () => {
+    const bank = new Banking();
+    const into = run(bank, (t) => t * 3, 2);
+    const back = run(bank, (t) => 6 - (t - 2) * 3, 2, 2);
+    const all = [...into, ...back];
+    for (let i = 1; i < all.length; i++) expect(Math.abs((all[i] ?? 0) - (all[i - 1] ?? 0))).toBeLessThanOrEqual(BANK_ROLL_RATE / 30 + 1e-9);
+    expect(back.at(-1) ?? 0).toBeLessThan(-0.12);
+  });
+
+  it('turns the short way across the half turn and comes level again when the turn ends', () => {
+    const bank = new Banking();
+    const over = run(bank, (t) => Math.atan2(Math.sin(Math.PI - 0.6 + t * 1.5), Math.cos(Math.PI - 0.6 + t * 1.5)), 0.8);
+    expect(over.at(-1) ?? 0).toBeGreaterThan(0.05);
+    const settle = run(bank, () => Math.PI - 0.6 + 1.2, 3);
+    expect(Math.abs(settle.at(-1) ?? 1)).toBeLessThan(0.01);
+  });
+
+  it('forgets a ship that is gone', () => {
+    const bank = new Banking();
+    run(bank, (t) => t * 3, 1);
+    bank.keep(new Set([2]));
+    expect(bank.lean(1, 5, 1 / 30)).toBeCloseTo(0, 6);
+  });
+
+  it('a lean drops the wing on the side it turns to (a growing heading turns towards +x)', () => {
+    const m = hullMatrix(new THREE.Matrix4(), 0, 0, 0, 0, 1, 0, 0.25);
+    expect(new THREE.Vector3(0.5, 0, 0).applyMatrix4(m).y).toBeLessThan(0);
+    expect(new THREE.Vector3(-0.5, 0, 0).applyMatrix4(m).y).toBeGreaterThan(0);
+  });
+
+  it('keeps both wings level at every heading with no lean', () => {
     for (const yaw of [0, 0.7, Math.PI / 2, Math.PI, -1.2]) {
       const m = hullMatrix(new THREE.Matrix4(), 3, 2, -4, yaw, 1.5);
-      const rightWing = new THREE.Vector3(0.5, 0, 0).applyMatrix4(m);
-      const leftWing = new THREE.Vector3(-0.5, 0, 0).applyMatrix4(m);
-      expect(rightWing.y).toBeCloseTo(2, 5);
-      expect(leftWing.y).toBeCloseTo(2, 5);
+      expect(new THREE.Vector3(0.5, 0, 0).applyMatrix4(m).y).toBeCloseTo(2, 5);
+      expect(new THREE.Vector3(-0.5, 0, 0).applyMatrix4(m).y).toBeCloseTo(2, 5);
     }
   });
 });

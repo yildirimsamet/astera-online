@@ -46,7 +46,9 @@ describe('combat2d determinism', () => {
 
   it('the engine calls no engine-defined Math function and no ** operator', () => {
     const banned = /Math\.(atan2|atan|asin|acos|sin|cos|tan|exp|expm1|log|log1p|log2|log10|pow|hypot|cbrt|sinh|cosh|tanh|random)\b|\*\*(?!\/)/;
-    const offenders = SRCS.flatMap((src) => readdirSync(src).filter((f) => f.endsWith('.ts') && f !== 'detMath.ts').map((f) => join(src, f)))
+    // every file of the engine, its sub-folders too (siege2d/mind: the commanders)
+    const offenders = SRCS.flatMap((src) => readdirSync(src, { recursive: true, encoding: 'utf8' })
+      .filter((f) => f.endsWith('.ts') && !f.endsWith('detMath.ts')).map((f) => join(src, f)))
       .flatMap((f) => readFileSync(f, 'utf8').split('\n')
         .map((line, i) => ({ f, i: i + 1, line: line.replace(/\/\/.*$/, '').replace(/^\s*\/?\*.*$/, '') }))
         .filter(({ line }) => banned.test(line)).map(({ f, i }) => `${f}:${String(i)}`));

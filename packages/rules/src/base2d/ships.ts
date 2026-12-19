@@ -110,10 +110,14 @@ export const SHIPS: Readonly<Record<ShipType, ShipSpec>> = {
 const rows = (t: ShipType) => COC_TROOPS[PLAN[t].archetype]!;
 
 /** Research from `level` to the next: the archetype's price and the lab level the next level needs; null at max. */
-export function researchStep(t: ShipType, level: number): { toLevel: number; cost: number; resource: CocResource; seconds: number; lab: number } | null {
+/** A crystal research step's deuterium: one hundredth of its crystal (owner 2026-12-18). */
+const RESEARCH_DEUTERIUM_SHARE = 1 / 100;
+
+export function researchStep(t: ShipType, level: number): { toLevel: number; cost: number; resource: CocResource; deuterium: number; seconds: number; lab: number } | null {
   if (level < 1 || level >= SHIPS[t].maxLevel) return null;
   const from = rows(t)[level - 1]!;
-  return { toLevel: level + 1, cost: from.researchCost, resource: from.researchResource, seconds: from.researchSeconds, lab: rows(t)[level]!.lab };
+  const deuterium = from.researchResource === 'CRYSTAL' ? Math.ceil(from.researchCost * RESEARCH_DEUTERIUM_SHARE) : 0;
+  return { toLevel: level + 1, cost: from.researchCost, resource: from.researchResource, deuterium, seconds: from.researchSeconds, lab: rows(t)[level]!.lab };
 }
 
 /** One body's hit points and damage per second (healing, negative, for REPAIR) at `level`: the field's line, both battles. */

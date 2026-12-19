@@ -98,7 +98,7 @@ describe('no ship fights nose to nose (owner 2026-12-07: "en yakın menzilde bil
 
 describe('a shot you can see coming: aimed, then flying (owner 2026-12-07)', () => {
   it('a Sniper aims for a beat before it fires, and its shot lands a moment later', () => {
-    const { s, a } = duel('SNIPER', 'GUARDIAN', 9); // Not a Shield: its barrier takes shots without a HIT (K1b).
+    const { s, a } = duel('SNIPER', 'BULWARK', 9); // Not a Shield or a Guardian: a barrier or a dome takes shots without a HIT (K1b, K2).
     let aimAt = -1, shotAt = -1, hitAt = -1;
     while (hitAt < 0 && seconds(s) < 10) {
       stepField(s);
@@ -113,7 +113,7 @@ describe('a shot you can see coming: aimed, then flying (owner 2026-12-07)', () 
     expect(hitAt - shotAt).toBeGreaterThanOrEqual(0.2 * MEYDAN.tickRate);
   });
   it('the aim is part of its beat, not added to it: a Sniper fires every `every` seconds (R2-F5)', () => {
-    const { s, a, d } = duel('SNIPER', 'GUARDIAN', 9);
+    const { s, a, d } = duel('SNIPER', 'BULWARK', 9);
     d.hp = d.maxHp = 1e6;
     const shots: number[] = [];
     while (shots.length < 3 && seconds(s) < 20) {
@@ -123,7 +123,7 @@ describe('a shot you can see coming: aimed, then flying (owner 2026-12-07)', () 
     expect(shots[2]! - shots[1]!).toBe(a.attackTicks);
   });
   it('an aim let go (its mark out of reach) costs no beat: the next mark is aimed at once (R2-F5)', () => {
-    const { s, a, d } = duel('SNIPER', 'GUARDIAN', 9);
+    const { s, a, d } = duel('SNIPER', 'BULWARK', 9);
     while (a.aiming === 0 && seconds(s) < 10) stepField(s);
     expect(a.aiming).toBeGreaterThan(0);
     d.y = a.y - a.range - 10;
@@ -150,7 +150,7 @@ describe('a shot you can see coming: aimed, then flying (owner 2026-12-07)', () 
     expect(gap(sniper, assassin)).toBeGreaterThan(before);
   });
   it('the SHOT says how long it flies, and the HIT comes then', () => {
-    const { s, a } = duel('SNIPER', 'GUARDIAN', 8); // Not a Shield (K1b); not a Lancer (its LANCE, K2).
+    const { s, a } = duel('SNIPER', 'BULWARK', 8); // Not a Shield or a Guardian (K1b, the dome); not a Lancer (its LANCE, K2).
     let flight = -1, shotAt = -1, hitAt = -1;
     while (hitAt < 0 && seconds(s) < 10) {
       stepField(s);
@@ -162,7 +162,10 @@ describe('a shot you can see coming: aimed, then flying (owner 2026-12-07)', () 
     expect(flight).toBeGreaterThan(0);
     expect(Math.abs(hitAt - shotAt - flight)).toBeLessThanOrEqual(1);
   });
-  it('a Bomber’s shell falls where its mark was when it was thrown, after a long flight: a fast ship can get out', () => {
+  // Plan Z5 (docs/savas-zekasi-plani-2026-12-16.md): the Bomber throws where its mark will be when the shell lands,
+  // flying on as it flies; the shell does not follow it, so a ship that turns gets out. Owner 2026-12-17 (question 7):
+  // a shell flies at least 0.7 s, even at a ship coming at the Bomber, so a ship that turns sometimes gets out.
+  it('a Bomber’s shell falls where it was thrown, after a long flight: a ship that turns can get out', () => {
     const { s, a } = duel('BOMBER', 'HUNTER', 8);
     let shell: { x: number; y: number; flight: number; at: number } | null = null;
     let burst: { x: number; y: number; at: number } | null = null;
@@ -176,7 +179,7 @@ describe('a shot you can see coming: aimed, then flying (owner 2026-12-07)', () 
     expect(shell && burst).toBeTruthy();
     expect(burst!.x).toBeCloseTo(shell!.x, 6);
     expect(burst!.y).toBeCloseTo(shell!.y, 6);
-    expect(shell!.flight).toBeGreaterThanOrEqual(0.6 * MEYDAN.tickRate);
+    expect(shell!.flight).toBeGreaterThanOrEqual(0.7 * MEYDAN.tickRate);
     expect(Math.abs(burst!.at - shell!.at - shell!.flight)).toBeLessThanOrEqual(1);
   });
 });
@@ -192,6 +195,36 @@ describe('the fight has a shape: lines meet, tanks take it, each keeps its band 
         expect(a.hp, `${ship} at ${String(s.tick)}`).toBe(d.hp);
       }
       expect(s.winner, ship).toBeNull();
+    }
+  });
+  it('a whole late fleet mirrored stays a mirror at every tick, with EMPs pulsing on both sides (R2-F9)', () => {
+    // Both EMPs' shots landed on one tick: the first pulse jammed the other EMP, and its shot already in flight lost
+    // 40 % (notebook 2026-12-17, F5 lab watch: mirror-late, seed 1, tick 653).
+    const late = fleetOf({ BULWARK: 1, SHIELD: 2, ASSASSIN: 2, HUNTER: 2, LANCER: 2, VORTEX: 1, BOMBER: 1, GUARDIAN: 2, REPAIR: 2, EMP: 1, SHREDDER: 1 }, 1);
+    const s = field(late, late);
+    const twin = new Map(s.ships.filter((u) => u.team === 'ATTACK').map((a) => [a, s.ships.find((d) => d.team === 'DEFENSE' && d.localId === a.localId)!]));
+    while (!s.finished && seconds(s) < 30) {
+      stepField(s);
+      for (const [a, d] of twin) {
+        expect(a.hp, `${a.ship}#${String(a.localId)} hull at ${String(s.tick)}`).toBe(d.hp);
+        expect(a.barrier, `${a.ship}#${String(a.localId)} barrier at ${String(s.tick)}`).toBe(d.barrier);
+      }
+    }
+  });
+  it('a shot lands for what it held as it left: a jam weakens what a ship looses while jammed, not a shot on its way', () => {
+    for (const jamAt of ['in flight', 'as it leaves'] as const) {
+      const { s, a } = duel('SNIPER', 'BULWARK', 10);
+      let toll = -1;
+      while (!s.finished && seconds(s) < 20) {
+        const before = s.bolts.length;
+        if (jamAt === 'as it leaves' && toll < 0) a.jammed = 5;
+        stepField(s);
+        const left = s.bolts.slice(before).find((b) => b.by === a.idx);
+        if (left && toll < 0) { toll = left.toll; a.jammed = jamAt === 'in flight' ? 60 : 0; }
+        const hit = s.events.find((e) => e.kind === 'HIT' && e.by === a.idx);
+        if (hit?.kind === 'HIT') { expect(hit.amount, jamAt).toBeCloseTo(toll, 9); break; }
+      }
+      expect(toll, jamAt).toBeGreaterThan(0);
     }
   });
   it('every line-up stands across the middle of the field, not off to one side (R2-F7)', () => {

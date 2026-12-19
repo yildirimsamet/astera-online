@@ -144,9 +144,17 @@ to its white alpha, resized to 256 px and saved as WebP; nothing else was change
 | `field-chevron.webp` | v2 battle: the three chevrons on each field you may attack from, pointing at the base | `interfacemilitarycombathud--sprites--hud--spr-hud-militarycombat-arrow-01-clean.png` | Interface - Military Combat HUD (v1.0.0) | Synty Studios | Synty (Unity Asset Store) |
 | `../ui/pick-reticle.webp` | v2 battle: the corner reticle on a ship card whose ships can be chosen now | `interfacemilitarycombathud--sprites--icons-status--icon-militarycombat-status-targeted-01-clean.png` | Interface - Military Combat HUD (v1.0.0) | Synty Studios | Synty (Unity Asset Store) |
 | `target-mark.webp` | v2 battle: the red reticle that locks on a building you order ships at | `icon-militarycombat-status-targeted-01-clean.png` | Interface - Military Combat HUD (v1.0.0) | Synty Studios | Synty (Unity Asset Store) |
+| `target-lock.webp` | v2 battle: the four corner brackets that pinch onto what you order ships at (owner 2026-12-18) | `universalvehiclecombat--demoassets--ui--general--targetbox2.png` | Space Combat Kit (v2.8.1) | VSX Games | VSX Games (Unity Asset Store) |
+| `../../ui/wait-hex.webp` | the arrival dust: the small hex traced round at its foot while the scene and its shaders get ready (its 15 frames side by side, 96 px each) | `resourcesdata--animation--loading-spinner-{0..14}.png` | GUI Pro - Survival Clean (v2.0.8) | Layer Lab | Layer Lab (Unity Asset Store) |
 
 ## Battle sounds (`apps/web/public/assets/audio/battle/*.mp3`)
 
 | Cues | Source | Author | Changed |
 | --- | --- | --- | --- |
 | `gunLight`, `gunHeavy`, `beam`, `zap`, `hitMetal`, `crunch`, `blast`, `boomShip`, `boomBig`, `rocketBurn`, `loot` | Space Combat Kit (v2.8.1) audio, from the owner's asset library (licence confirmed by the owner, 2026-11-12) | VSX Games | trimmed, high-passed, mono, levelled to -16 LUFS, MP3 (`tools/v2-battle-audio.mjs`) |
+
+## Call sound (`apps/web/public/assets/audio/premium/call-v1.mp3`)
+
+| Cue | Source | Changed |
+| --- | --- | --- |
+| `call` (the fleet over its target, owner 2026-12-18) | Sci-Fi SFX (50) `beep-01.ogg`, from the owner's asset library | first 0.12 s twice with a 75 ms gap, high-passed at 300 Hz, mono, peak -14.8 dBFS, MP3 96 kbps |

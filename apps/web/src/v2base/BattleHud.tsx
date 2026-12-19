@@ -4,7 +4,7 @@ import type { CapsuleType, ModuleId, ShipType, StoredResource, WornModule } from
 import type { TFunction } from 'i18next';
 import { FIELD_FOCUS_MAX } from '@astera/rules/siege2d';
 import { canFocus, focusLeft, focusWait, scoutTray, type LiveRaid } from './liveRaid.js';
-import { BattleScore, DeployBand, Dialog, FloatWord, ForceBalance, GameButton, HaulList, PickLine, TroopCard } from '../game-ui/index.js';
+import { BattleScore, DeployBand, Dialog, FloatWord, ForceBalance, GameButton, HaulList, PickLine, SkillBar, SkillButton, TroopCard } from '../game-ui/index.js';
 import { full } from '../lib/format.js';
 import { RESOURCE_ART } from '../ui/assets.js';
 import { CAPSULE_ART } from './art.js';
@@ -21,7 +21,8 @@ import './troopPick.css';
 export interface BattleHudProps {
   clock: { label: string; value: string } | null;
   score: { percent: number; stars: number } | null;
-  haul: { title: string; amounts: Readonly<Record<StoredResource, number>> } | null;
+  /** `fill`, how full the cargo rocket is (0–1, owner 2026-12-17): given, the rocket stands beside the lines. */
+  haul: { title: string; amounts: Readonly<Record<StoredResource, number>>; fill?: number | undefined } | null;
   /** The fleet's cards; `parts`, what the type wears (owner 2026-12-15), frozen when the fleet left. */
   tray: readonly { ship: ShipType; left: number; level: number; parts?: readonly WornModule[] }[];
   selected: ShipType | null;
@@ -117,7 +118,8 @@ export function BattleHud({ clock, score, haul, tray, selected, onSelect, capsul
   return (
     <>
       <div className="v2-battle__top">
-        {haul && <HaulList title={haul.title} rows={RESOURCES.map((r) => ({ art: r.art, label: t(r.label), value: full(haul.amounts[r.id]), amount: haul.amounts[r.id], format: full }))} />}
+        {haul && <HaulList title={haul.title} rows={RESOURCES.map((r) => ({ art: r.art, label: t(r.label), value: full(haul.amounts[r.id]), amount: haul.amounts[r.id], format: full }))}
+          {...(haul.fill !== undefined ? { cargo: { fill: haul.fill, label: t('base2.live.cargoFill', { percent: Math.round(haul.fill * 100) }) } } : {})} />}
         {(clock !== null || force !== null) && (
           <div className="v2-battle__clock">
             {clock && <span className="gk-display">{clock.label}</span>}
@@ -146,22 +148,24 @@ export function BattleHud({ clock, score, haul, tray, selected, onSelect, capsul
           {plan && <GameButton tone="action" heavy glyph="attack" className="v2-battle__attack" pending={plan.onAction === null} onPress={() => { plan.onAction?.(); }}>{plan.action}</GameButton>}
           {score && <BattleScore percent={score.percent} stars={score.stars} caption={t('base2.live.damage')} label={t('base2.live.scoreOf', { ...score })} />}
         </div>
-        {tray.length === 0 && capsules.length === 0 && pick && <PickLine text={pick} />}
-        {(tray.length > 0 || capsules.length > 0) && (
-          <>
-            <PickLine text={pick} />
-            <DeployBand groups={[
-              tray.length > 0 && tray.map((b) => (
-                <TroopCard key={b.ship} name={t(`base2.ships.${b.ship}`)} art={shipArt(b.ship)} left={b.left} level={b.level}
-                  levelLabel={t('base2.card.level', { level: b.level })} selected={!locked && selected === b.ship} pick={troopPick(battleOn && !locked, b.left, selected === b.ship)} locked={locked} onSelect={() => { onSelect(b.ship); }} parts={partsOf(b.parts)} />
-              )),
-              capsules.length > 0 && capsules.map((c) => (
-                <TroopCard key={c.capsule} name={t(`base2.capsules.items.${c.capsule}.name`)}
-                  art={CAPSULE_ART[c.capsule].art} accent={CAPSULE_ART[c.capsule].color} left={c.left}
-                  selected={selectedCapsule === c.capsule} onSelect={() => { onSelectCapsule?.(c.capsule); }} />
-              )),
-            ]} />
-          </>
+        <PickLine text={pick} />
+        {/* The capsules are powers, round, in their own row over the ship cards (owner 2026-12-18). */}
+        {capsules.length > 0 && (
+          <SkillBar label={t('base2.army.tabs.CAPSULES')}>
+            {capsules.map((c) => (
+              <SkillButton key={c.capsule} name={t(`base2.capsules.items.${c.capsule}.name`)}
+                art={CAPSULE_ART[c.capsule].art} accent={CAPSULE_ART[c.capsule].color} left={c.left}
+                selected={selectedCapsule === c.capsule} onSelect={() => { onSelectCapsule?.(c.capsule); }} />
+            ))}
+          </SkillBar>
+        )}
+        {tray.length > 0 && (
+          <DeployBand groups={[
+            tray.map((b) => (
+              <TroopCard key={b.ship} name={t(`base2.ships.${b.ship}`)} art={shipArt(b.ship)} left={b.left} level={b.level}
+                levelLabel={t('base2.card.level', { level: b.level })} selected={!locked && selected === b.ship} pick={troopPick(battleOn && !locked, b.left, selected === b.ship)} locked={locked} onSelect={() => { onSelect(b.ship); }} parts={partsOf(b.parts)} />
+            )),
+          ]} />
         )}
       </div>
       {asking && out && (

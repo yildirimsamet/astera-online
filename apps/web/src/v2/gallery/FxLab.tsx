@@ -2,7 +2,7 @@ import { Canvas, useFrame } from '@react-three/fiber';
 import { Suspense, useRef } from 'react';
 import { GRID } from '@astera/rules/base2d';
 import { SiegeFx, type FxHandle } from '../../v2base/SiegeFx.js';
-import { SHIP_H, motesOf, ruinMotes, tetherMotes, type Held, type Mote } from '../../v2base/siegeFx.js';
+import { SHIP_H, TEAR_ART, WELL_S, motesOf, ruinMotes, statusMotes, wellMotes, type Held, type Mote } from '../../v2base/siegeFx.js';
 import type { SiegeMoment } from '../../v2base/siegeView.js';
 import { LAB } from '../../v2base/labLook.js';
 
@@ -48,14 +48,11 @@ const EMBERS: { label: string; art: Mote['art'] }[] = [{ label: 'FLAME', art: 'F
 const ruins = (now: number): Held[] => EMBERS.flatMap((e, i) => ruinMotes([{ id: e.label, type: 'ALLOY_REFINERY', cx: HALF + (i - 1.5) * GAP, cy: HALF, w: 3, h: 3, alive: false }], now)
   .filter((h) => e.label !== 'none' || h.mote.art === 'SMOKE')
   .map((h) => (h.mote.art === 'FLAME' ? { ...h, mote: { ...h.mote, art: e.art } } : h)));
-/** `?show=tether`: a mending link, one candidate beam a column, renewed every 0.7 s like a Repair ship's mends. */
-const LINKS: { label: string; art: Mote['art'] }[] = [{ label: 'TWIST', art: 'TWIST' }, { label: 'PLASMA', art: 'PLASMA' }, { label: 'RAIL', art: 'RAIL' }, { label: 'LINE', art: 'LINE' }];
-const links = (now: number): Held[] => LINKS.flatMap((l, i) => {
-  const x = HALF + (i - 1.5) * GAP;
-  const sway = Math.sin(now * 1.3 + i) * 0.4;
-  return tetherMotes([{ from: { x: x - 0.6, y: HALF + 1.6, h: SHIP_H, yaw: Math.PI / 2, width: 1.3 }, to: { x: x + 0.5 + sway, y: HALF - 1.4, h: SHIP_H + 0.6, yaw: 0, width: 1.2 }, since: now % 0.7 }])
-    .map((h) => ({ ...h, mote: { ...h.mote, art: l.art } }));
-});
+/** `?show=mend` (savaş okunabilirliği R2): a mend's flow, one candidate packet a column, a mend every 0.9 s like a Repair ship's. */
+const PACKETS: { label: string; art: Mote['art'] }[] = [{ label: 'STREAK', art: 'STREAK' }, { label: 'PLUS', art: 'PLUS' }, { label: 'BOLT', art: 'BOLT' }, { label: 'DASHES', art: 'DASHES' }];
+const mendOf = (art: Mote['art'], x: number): Mote[] => motesOf({ kind: 'HEAL', by: 'REPAIR', from: 0, to: 1, x0: x - 0.6, y0: HALF + 2.4, x1: x + 0.5, y1: HALF - 1.4 },
+  (idx) => (idx === 0 ? { x: x - 0.6, y: HALF + 2.4, h: SHIP_H, yaw: Math.PI, width: 1.3 } : { x: x + 0.5, y: HALF - 1.4, h: SHIP_H, yaw: 0, width: 1.2 }))
+  .map((m) => (m.reach === 'ALONG' ? { ...m, art } : m));
 /** `?show=bomb`: a Bomber's fire bomb and the mark where it falls, one candidate a column (owner 2026-12-15: fire, orange/red). */
 const BOMB_FIRE = '#ff7a2a', BOMB_MARK = '#ff4a26';
 const BOMBS: { label: string; body: Mote['art']; mark: Mote['art'] }[] = [
@@ -67,8 +64,46 @@ const bombOf = (b: (typeof BOMBS)[number], x: number): Mote[] => motesOf({ kind:
 /** `?show=breath`: a Sniper's rail beside the dragon skin's fire (owner 2026-12-16: "ışın değil alev"). */
 const breathOf = (fire: boolean, x: number): Mote[] => motesOf({ kind: 'BLOW', by: 'SNIPER', from: 0, to: 1, x0: x - 2, y0: HALF + 4, x1: x, y1: HALF - 2, flight: 0.3 },
   (idx) => (idx === 0 ? { x: x - 2, y: HALF + 4, h: SHIP_H, yaw: Math.atan2(-2, 6), width: 1.6, ...(fire ? { fire: true } : {}) } : { x, y: HALF - 2, h: SHIP_H, yaw: 0, width: 1.6 }));
-const show = new URLSearchParams(window.location.search).get('show');
-const SHOW = show === 'tether' ? LINKS.map((l) => ({ label: l.label, spawn: (): Mote[] => [] }))
+/**
+ * `?show=impact` (savaş okunabilirliği R1, R6): one shot, one outcome — a round flies up the column and lands as the
+ * engine tells it: a light and a heavy hull hit, a glancing round, a round a barrier stops, a Bulwark's cleave.
+ */
+const FLIGHT = 0.35;
+const later = (motes: Mote[], by: number): Mote[] => motes.map((m) => ({ ...m, delay: m.delay + by }));
+const fired = (by: SiegeMoment['by'], x: number, over: Partial<SiegeMoment> = {}): Mote[] =>
+  motesOf({ kind: 'BLOW', by, from: 0, to: 1, x0: x, y0: HALF + 5, x1: x, y1: HALF, flight: FLIGHT, hurtApart: true, ...over }, () => undefined);
+const landed = (kind: 'HIT' | 'DEFLECT', by: SiegeMoment['by'], x: number, over: Partial<SiegeMoment>): Mote[] =>
+  later(motesOf({ kind, by, from: 0, to: 1, x0: x, y0: HALF + 5, x1: x, y1: HALF, amount: 10, ...over }, () => undefined), FLIGHT);
+const IMPACTS: { label: string; at: (x: number) => Mote[] }[] = [
+  { label: 'hit light (Swarm)', at: (x) => [...fired('SWARM', x), ...landed('HIT', 'SWARM', x, { weight: 0.03 })] },
+  { label: 'hit heavy (Hunter)', at: (x) => [...fired('HUNTER', x), ...landed('HIT', 'HUNTER', x, { weight: 0.2 })] },
+  { label: 'glance 30%', at: (x) => [...fired('SWARM', x), ...landed('DEFLECT', 'SWARM', x, { weight: 0.03, share: 0.3 })] },
+  { label: 'blocked', at: (x) => [...fired('HUNTER', x, { blocked: true }), ...motesOf({ kind: 'GUARD', by: 'SHIELD', from: 0, to: 1, x0: x, y0: HALF + 5, x1: x, y1: HALF, flight: FLIGHT }, () => undefined)] },
+  { label: 'cleave', at: (x) => [...fired('BULWARK', x), ...landed('HIT', 'BULWARK', x, { weight: 0.08, sweep: [{ idx: 2, x: x + 1.3, y: HALF - 0.6 }, { idx: 3, x: x - 1.2, y: HALF - 0.9 }] })] },
+];
+/** `?show=well` (savaş okunabilirliği R5): a Vortex well on the deck, one candidate art a column; `?show=state`: torn armour's seams and a first strike. */
+const WELLS: Mote['art'][] = ['VORTEX', 'TWIRL', 'TWIST', 'WAVE'];
+const wells = (now: number): Held[] => WELLS.flatMap((art, i) => wellMotes([{ x: HALF + (i - 1.5) * GAP, y: HALF, radius: 3, left: WELL_S - (now % WELL_S) }])
+  .map((h) => ({ ...h, mote: { ...h.mote, art } })));
+const STATES = ['torn', 'first strike', 'jammed'] as const;
+const states = (now: number): Held[] => statusMotes([
+  { idx: 1, ship: 'HUNTER', x: HALF - GAP, y: HALF, h: SHIP_H, health: 1, jammed: false, shredded: true },
+  { idx: 3, ship: 'HUNTER', x: HALF + GAP, y: HALF, h: SHIP_H, health: 1, jammed: true },
+], now);
+/** `?show=tear` (R8): an Assassin's first strike, one candidate cut a column. */
+const TEARS: { label: string; art: Mote['art']; size: [number, number] }[] = [
+  { label: 'SLASH thin', art: 'SLASH', size: [0.5, 1.8] }, { label: 'BLADE', art: 'BLADE', size: [0.5, 1.8] },
+  { label: 'CRESCENT', art: 'CRESCENT', size: [0.6, 1.6] }, { label: 'TEAR', art: 'TEAR', size: [0.5, 1.8] },
+];
+const params = new URLSearchParams(window.location.search);
+const show = params.get('show');
+const SHOW = show === 'impact' ? IMPACTS.map((c) => ({ label: c.label, spawn: c.at }))
+  : show === 'well' ? WELLS.map((art) => ({ label: art, spawn: (): Mote[] => [] }))
+  : show === 'state' ? STATES.map((label) => ({ label, spawn: (x: number): Mote[] => (label === 'first strike'
+    ? motesOf({ kind: 'HIT', by: 'ASSASSIN', from: 0, to: 1, x0: x, y0: HALF + 4, x1: x, y1: HALF, amount: 73, weight: 0.05, first: true }, () => undefined) : []) }))
+  : show === 'tear' ? TEARS.map((t) => ({ label: t.label, spawn: (x: number): Mote[] => motesOf({ kind: 'HIT', by: 'ASSASSIN', from: 0, to: 1, x0: x, y0: HALF + 4, x1: x, y1: HALF, amount: 73, weight: 0.05, first: true }, () => undefined)
+    .map((m) => (m.art === TEAR_ART ? { ...m, art: t.art, size: t.size } : m)) }))
+  : show === 'mend' ? PACKETS.map((c) => ({ label: c.label, spawn: (x: number) => mendOf(c.art, x) }))
   : show === 'ruin' ? EMBERS.map((e) => ({ label: e.label, spawn: (): Mote[] => [] }))
   : show === 'breath' ? [false, true].map((fire) => ({ label: fire ? 'dragon fire' : 'rail', spawn: (x: number) => breathOf(fire, x) }))
   : show === 'bomb' ? BOMBS.map((b) => ({ label: b.label, spawn: (x: number) => bombOf(b, x) }))
@@ -85,20 +120,22 @@ function Loop() {
       clock.current = 0;
       SHOW.forEach((c, i) => { fx.current?.spawn(c.spawn(HALF + (i - (SHOW.length - 1) / 2) * GAP)); });
     }
-    fx.current?.step(s, show === 'ruin' ? ruins(performance.now() / 1000) : show === 'tether' ? links(performance.now() / 1000) : undefined);
+    const now = performance.now() / 1000;
+    fx.current?.step(s, show === 'ruin' ? ruins(now) : show === 'well' ? wells(now) : show === 'state' ? states(now) : undefined);
   });
   return <SiegeFx ref={fx} />;
 }
 
 /**
  * THE FX LAB (`v2-gallery.html?view=fx-lab`; review 2026-12-15 C2): a lost ship's blast, once per column with a different
- * fireball, side by side over a battle-dark floor at the battle's scale, looping. `speed=0.25` slows it down.
+ * fireball, side by side over a battle-dark floor at the battle's scale, looping. `speed=0.25` slows it down; `zoom=12`
+ * is the battle's opening zoom (px a tile), `top` looks straight down as the battle does.
  * Development only; nothing here is imported by the game.
  */
 export function FxLab() {
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'var(--color-v2-deep)' }}>
-      <Canvas orthographic dpr={[1, 2]} camera={{ position: [0, 30, 12], zoom: 46, near: 0.1, far: 200 }} onCreated={({ camera }) => { camera.lookAt(0, 0, 0); }}>
+      <Canvas orthographic dpr={[1, 2]} camera={{ position: params.has('top') ? [0, 30, 1] : [0, 30, 12], zoom: Number(params.get('zoom')) || 46, near: 0.1, far: 200 }} onCreated={({ camera }) => { camera.lookAt(0, 0, 0); }}>
         <mesh rotation={[-Math.PI / 2, 0, 0]}>
           <planeGeometry args={[60, 60]} />
           <meshBasicMaterial color={LAB.floor} />

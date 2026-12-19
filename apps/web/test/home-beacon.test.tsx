@@ -42,4 +42,9 @@ describe('the mark', () => {
     expect(screen.getByText('You are here')).toBeInTheDocument();
     expect(document.querySelector('[data-home-beacon]')).not.toBeNull();
   });
+
+  it('opens one ring, once (owner 2026-12-18: "bir kez oluşsun")', () => {
+    render(<HomeBeaconMark />);
+    expect(document.querySelectorAll('.gk-beacon__ring')).toHaveLength(1);
+  });
 });

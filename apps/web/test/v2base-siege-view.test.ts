@@ -3,7 +3,7 @@ import { lootTaken } from '@astera/rules/base2d';
 import { createSiege, sampleKm5Base, siegeResult, type SiegeState } from '@astera/rules/siege2d';
 import { sceneItems } from '../src/v2base/baseView.js';
 import { KIT_OBSTACLES } from '../src/v2base/kitModels.js';
-import { Headings, RECOIL, SiegeMotion, SiegeWatcher, buildingBars, wallBars, fieldItems, fieldKey, gunAims, holdReached, liveLoot, liveScore, strikeSpot, unitSprites } from '../src/v2base/siegeView.js';
+import { Headings, RECOIL, SiegeMotion, SiegeWatcher, buildingBars, wallBars, fieldItems, fieldKey, gunAims, holdReached, cargoFill, liveLoot, liveScore, strikeSpot, unitSprites } from '../src/v2base/siegeView.js';
 
 /**
  * v2 STEP 4.7b (notebook §10.7). What the live raid draws from the siege each frame: standing
@@ -50,7 +50,7 @@ describe('v2 live raid moments', () => {
   it('tells a shot, a sprung trap and a fall once each, where they happen', () => {
     const s = fresh();
     s.units.push({ idx: 0, team: 'ATTACK', ship: 'SWARM', level: 1, drop: 0, x: 10, y: 11, hp: 10, maxHp: 10, alive: true, speed: 1, range: 1,
-      attackTicks: 30, hitDamage: 1, splash: 0, jumper: false, prefersDefense: false, prefersShips: false, escort: false, wallMult: 1, healer: false, stealth: 0, blowEffect: null, cooldown: 0, target: null, laneX: 0, laneY: 0, pace: 1, stand: 1, aim: 0, placedFor: -1, closing: false, struck: false, armor: 0, face: 0, turnRate: 6, barrier: 0, barrierMax: 0, down: 0, calm: 0, placeX: Number.NaN, placeY: Number.NaN, wayX: Number.NaN, wayY: Number.NaN, wayFor: -1, dropX: 0, dropY: 0, dropTick: 0, deathBlast: 0, order: -1 });
+      attackTicks: 30, hitDamage: 1, splash: 0, jumper: false, prefersDefense: false, prefersShips: false, escort: false, wallMult: 1, healer: false, stealth: 0, blowEffect: null, cooldown: 0, target: null, laneX: 0, laneY: 0, pace: 1, stand: 1, aim: 0, placedFor: -1, closing: false, ward: -1, postX: 0, postY: 0, struck: false, armor: 0, face: 0, turnRate: 6, barrier: 0, barrierMax: 0, dome: 0, down: 0, calm: 0, placeX: Number.NaN, placeY: Number.NaN, wayX: Number.NaN, wayY: Number.NaN, wayFor: -1, dropX: 0, dropY: 0, dropTick: 0, deathBlast: 0, order: -1 });
     const w = new SiegeWatcher();
     w.observe(s);
     const gun = s.buildings.find((b) => b.isDefense && b.revealed)!;
@@ -71,7 +71,7 @@ describe('v2 live raid moments', () => {
   it('lists the living ships with their side, place and share of health left', () => {
     const s = fresh();
     s.units.push({ idx: 0, team: 'DEFENSE', ship: 'SNIPER', level: 1, drop: 0, x: 5, y: 6, hp: 5, maxHp: 10, alive: true, speed: 1, range: 1,
-      attackTicks: 30, hitDamage: 1, splash: 0, jumper: false, prefersDefense: false, prefersShips: false, escort: false, wallMult: 1, healer: false, stealth: 0, blowEffect: null, cooldown: 0, target: null, laneX: 0, laneY: 0, pace: 1, stand: 1, aim: 0, placedFor: -1, closing: false, struck: false, armor: 0, face: 0, turnRate: 6, barrier: 0, barrierMax: 0, down: 0, calm: 0, placeX: Number.NaN, placeY: Number.NaN, wayX: Number.NaN, wayY: Number.NaN, wayFor: -1, dropX: 0, dropY: 0, dropTick: 0, deathBlast: 0, order: -1 });
+      attackTicks: 30, hitDamage: 1, splash: 0, jumper: false, prefersDefense: false, prefersShips: false, escort: false, wallMult: 1, healer: false, stealth: 0, blowEffect: null, cooldown: 0, target: null, laneX: 0, laneY: 0, pace: 1, stand: 1, aim: 0, placedFor: -1, closing: false, ward: -1, postX: 0, postY: 0, struck: false, armor: 0, face: 0, turnRate: 6, barrier: 0, barrierMax: 0, dome: 0, down: 0, calm: 0, placeX: Number.NaN, placeY: Number.NaN, wayX: Number.NaN, wayY: Number.NaN, wayFor: -1, dropX: 0, dropY: 0, dropTick: 0, deathBlast: 0, order: -1 });
     s.units.push({ ...s.units[0]!, idx: 1, alive: false });
     expect(unitSprites(s)).toEqual([{ idx: 0, ship: 'SNIPER', team: 'DEFENSE', x: 5, y: 6, health: 0.5, faded: false }]);
   });
@@ -81,7 +81,7 @@ describe('v2 live raid: who hits what, and what is hurt (notebook 10.8)', () => 
   const ship = (over: Partial<SiegeState['units'][number]>): SiegeState['units'][number] => ({
     idx: 0, team: 'ATTACK', ship: 'SWARM', level: 1, drop: 0, x: 10, y: 11, hp: 10, maxHp: 10, alive: true, speed: 1, range: 1,
     attackTicks: 30, hitDamage: 1, splash: 0, jumper: false, prefersDefense: false, prefersShips: false, escort: false, wallMult: 1, healer: false, stealth: 0, blowEffect: null,
-    cooldown: 0, target: null, laneX: 0, laneY: 0, pace: 1, stand: 1, aim: 0, placedFor: -1, closing: false, struck: false, armor: 0, face: 0, turnRate: 6, barrier: 0, barrierMax: 0, down: 0, calm: 0, placeX: Number.NaN, placeY: Number.NaN, wayX: Number.NaN, wayY: Number.NaN, wayFor: -1, dropX: 0, dropY: 0, dropTick: 0, deathBlast: 0, order: -1, ...over,
+    cooldown: 0, target: null, laneX: 0, laneY: 0, pace: 1, stand: 1, aim: 0, placedFor: -1, closing: false, ward: -1, postX: 0, postY: 0, struck: false, armor: 0, face: 0, turnRate: 6, barrier: 0, barrierMax: 0, dome: 0, down: 0, calm: 0, placeX: Number.NaN, placeY: Number.NaN, wayX: Number.NaN, wayY: Number.NaN, wayFor: -1, dropX: 0, dropY: 0, dropTick: 0, deathBlast: 0, order: -1, ...over,
   });
 
   it('tells each ship blow from the ship to what it strikes: a building, a wall tile, a ship', () => {
@@ -204,7 +204,7 @@ describe('v2 live raid score', () => {
 describe('v2 live raid: what turns and what is hit (5.7)', () => {
   const ship = (over: Partial<SiegeState['units'][number]> = {}): SiegeState['units'][number] => ({
     idx: 0, team: 'ATTACK', ship: 'SWARM', level: 1, drop: 0, x: 10, y: 10, hp: 10, maxHp: 10, alive: true, speed: 1, range: 1,
-    attackTicks: 30, hitDamage: 1, splash: 0, jumper: false, prefersDefense: false, prefersShips: false, escort: false, wallMult: 1, healer: false, stealth: 0, blowEffect: null, cooldown: 0, target: null, laneX: 0, laneY: 0, pace: 1, stand: 1, aim: 0, placedFor: -1, closing: false, struck: false, armor: 0, face: 0, turnRate: 6, barrier: 0, barrierMax: 0, down: 0, calm: 0, placeX: Number.NaN, placeY: Number.NaN, wayX: Number.NaN, wayY: Number.NaN, wayFor: -1, dropX: 0, dropY: 0, dropTick: 0, deathBlast: 0, order: -1, ...over,
+    attackTicks: 30, hitDamage: 1, splash: 0, jumper: false, prefersDefense: false, prefersShips: false, escort: false, wallMult: 1, healer: false, stealth: 0, blowEffect: null, cooldown: 0, target: null, laneX: 0, laneY: 0, pace: 1, stand: 1, aim: 0, placedFor: -1, closing: false, ward: -1, postX: 0, postY: 0, struck: false, armor: 0, face: 0, turnRate: 6, barrier: 0, barrierMax: 0, dome: 0, down: 0, calm: 0, placeX: Number.NaN, placeY: Number.NaN, wayX: Number.NaN, wayY: Number.NaN, wayFor: -1, dropX: 0, dropY: 0, dropTick: 0, deathBlast: 0, order: -1, ...over,
   });
 
   it('a ship faces the way it flies, then what it strikes, the short way round', () => {
@@ -352,12 +352,15 @@ describe('v2 live raid: what turns and what is hit (5.7)', () => {
     expect(liveLoot(s, table, { ALLOY: 300, CRYSTAL: 300, DEUTERIUM: 20 })).toEqual({ ALLOY: 300, CRYSTAL: 100, DEUTERIUM: 0 });
   });
 
-  it('says the rocket is full once a resource reaches its hold, not before', () => {
+  it('says the rocket is full only once every resource it carries has reached its hold (owner 2026-12-17)', () => {
     const hold = { ALLOY: 300, CRYSTAL: 300, DEUTERIUM: 20 };
-    expect(holdReached({ ALLOY: 299, CRYSTAL: 0, DEUTERIUM: 0 }, hold)).toBe(false);
+    expect(holdReached({ ALLOY: 299, CRYSTAL: 300, DEUTERIUM: 20 }, hold)).toBe(false);
     expect(holdReached({ ALLOY: 0, CRYSTAL: 0, DEUTERIUM: 0 }, { ALLOY: 0, CRYSTAL: 0, DEUTERIUM: 0 })).toBe(false);
-    expect(holdReached({ ALLOY: 300, CRYSTAL: 0, DEUTERIUM: 0 }, hold)).toBe(true);
-    expect(holdReached({ ALLOY: 0, CRYSTAL: 0, DEUTERIUM: 25 }, hold)).toBe(true);
+    expect(holdReached({ ALLOY: 0, CRYSTAL: 300, DEUTERIUM: 0 }, hold)).toBe(false);
+    expect(holdReached({ ALLOY: 300, CRYSTAL: 0, DEUTERIUM: 25 }, hold)).toBe(false);
+    expect(holdReached({ ALLOY: 300, CRYSTAL: 300, DEUTERIUM: 20 }, hold)).toBe(true);
+    // A resource the rocket holds none of is no room left.
+    expect(holdReached({ ALLOY: 300, CRYSTAL: 300, DEUTERIUM: 0 }, { ...hold, DEUTERIUM: 0 })).toBe(true);
   });
 });
 
@@ -382,7 +385,7 @@ describe('v2 live raid: how a building moves in battle (5.7)', () => {
     const unit = s.units.length;
     s.units.push({ idx: unit, team: 'ATTACK', ship: 'SWARM', level: 1, drop: 0, x: 3, y: 4, hp: 10, maxHp: 10, alive: true, speed: 1, range: 1,
       attackTicks: 30, hitDamage: 1, splash: 0, jumper: false, prefersDefense: false, prefersShips: false, escort: false, wallMult: 1, healer: false, stealth: 0, blowEffect: null, cooldown: 0, target: null,
-      laneX: 0, laneY: 0, pace: 1, stand: 1, aim: 0, placedFor: -1, closing: false, struck: false, armor: 0, face: 0, turnRate: 6, barrier: 0, barrierMax: 0, down: 0, calm: 0, placeX: Number.NaN, placeY: Number.NaN, wayX: Number.NaN, wayY: Number.NaN, wayFor: -1, dropX: 0, dropY: 0, dropTick: 0, deathBlast: 0, order: -1 });
+      laneX: 0, laneY: 0, pace: 1, stand: 1, aim: 0, placedFor: -1, closing: false, ward: -1, postX: 0, postY: 0, struck: false, armor: 0, face: 0, turnRate: 6, barrier: 0, barrierMax: 0, dome: 0, down: 0, calm: 0, placeX: Number.NaN, placeY: Number.NaN, wayX: Number.NaN, wayY: Number.NaN, wayFor: -1, dropX: 0, dropY: 0, dropTick: 0, deathBlast: 0, order: -1 });
     for (const b of s.buildings) if (b.isDefense) b.targetIdx = unit;
     const m = new SiegeMotion();
     for (const type of ['BASTION', 'HARPOON', 'MORTAR', 'THORN']) {
@@ -401,7 +404,7 @@ describe('v2 live raid: how a building moves in battle (5.7)', () => {
     const harpoon = items.find((i) => i.type === 'HARPOON')!;
     s.units.push({ idx: 0, team: 'ATTACK', ship: 'SWARM', level: 1, drop: 0, x: 3, y: 4, hp: 10, maxHp: 10, alive: true, speed: 1, range: 1,
       attackTicks: 30, hitDamage: 1, splash: 0, jumper: false, prefersDefense: false, prefersShips: false, escort: false, wallMult: 1, healer: false, stealth: 0, blowEffect: null, cooldown: 0, target: null,
-      laneX: 0, laneY: 0, pace: 1, stand: 1, aim: 0, placedFor: -1, closing: false, struck: false, armor: 0, face: 0, turnRate: 6, barrier: 0, barrierMax: 0, down: 0, calm: 0, placeX: Number.NaN, placeY: Number.NaN, wayX: Number.NaN, wayY: Number.NaN, wayFor: -1, dropX: 0, dropY: 0, dropTick: 0, deathBlast: 0, order: -1 });
+      laneX: 0, laneY: 0, pace: 1, stand: 1, aim: 0, placedFor: -1, closing: false, ward: -1, postX: 0, postY: 0, struck: false, armor: 0, face: 0, turnRate: 6, barrier: 0, barrierMax: 0, dome: 0, down: 0, calm: 0, placeX: Number.NaN, placeY: Number.NaN, wayX: Number.NaN, wayY: Number.NaN, wayFor: -1, dropX: 0, dropY: 0, dropTick: 0, deathBlast: 0, order: -1 });
     for (const b of s.buildings) if (b.isDefense) b.targetIdx = 0;
     const m = new SiegeMotion();
     let at = null;
@@ -428,5 +431,20 @@ describe('v2 live raid: when the field is drawn again', () => {
     s.traps[0]!.armed = false; next();
     const hidden = s.buildings.find((b) => !b.revealed);
     if (hidden) { hidden.revealed = true; next(); }
+  });
+});
+
+/** The haul's rocket (owner 2026-12-17): it fills with what was taken, against all the raid could carry off. */
+describe('how full the cargo rocket is', () => {
+  const most = { ALLOY: 1000, CRYSTAL: 1000, DEUTERIUM: 20 };
+  it('is what was taken over what could be, empty before and full at the top', () => {
+    expect(cargoFill({ ALLOY: 0, CRYSTAL: 0, DEUTERIUM: 0 }, most)).toBe(0);
+    expect(cargoFill({ ALLOY: 500, CRYSTAL: 510, DEUTERIUM: 0 }, most)).toBeCloseTo(1010 / 2020, 9);
+    expect(cargoFill(most, most)).toBe(1);
+  });
+
+  it('never runs past full, and a raid with nothing to take is empty', () => {
+    expect(cargoFill({ ALLOY: 5000, CRYSTAL: 0, DEUTERIUM: 0 }, most)).toBe(1);
+    expect(cargoFill({ ALLOY: 0, CRYSTAL: 0, DEUTERIUM: 0 }, { ALLOY: 0, CRYSTAL: 0, DEUTERIUM: 0 })).toBe(0);
   });
 });

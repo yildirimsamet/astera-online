@@ -11,7 +11,7 @@ import { battleCues } from './battleSound.js';
 import { advanceLive, drawnAt, takeFieldEvents, type LiveRaid } from './liveRaid.js';
 import { Exhaust, type ExhaustHandle } from './Exhaust.js';
 import { GroundShadows, type ShadowHandle } from './GroundShadows.js';
-import { HealNumbers, type HealHandle } from './HealNumbers.js';
+import { BattleNumbers, type NumbersHandle } from './BattleNumbers.js';
 import { Hulls, type SideSkins } from './Hulls.js';
 import { breathesFire } from './shipSkin.js';
 import type { FleetHandle } from './Fleet.js';
@@ -20,9 +20,9 @@ import { Rocket } from './Rocket.js';
 import { KIT_OBSTACLES } from './kitModels.js';
 import { SiegeFx, type FxHandle } from './SiegeFx.js';
 import { CapsuleZones } from './CapsuleZones.js';
-import { LANDING_S, TETHER_S, motesOf, ruinMotes, statusMotes, shakeOf, tetherMotes, SHIP_H, type MendLink, type Place } from './siegeFx.js';
-import { BAR_HOLD_S, SHIP_BAR, barShown, bobOf, easeHeight, flightHeight, shipLook } from './shipLook.js';
-import { CapsuleWatcher, battleSprites, battleZones, chosenRings, fieldMarks, fieldMoments, fieldYaw, frameStage, lineUpYaw, targetMarks, tauntRings } from './battleView.js';
+import { LANDING_S, motesOf, ruinMotes, statusMotes, wellMotes, shakeOf, SHIP_H, type Place } from './siegeFx.js';
+import { BAR_HOLD_S, SHIP_BAR, barGhost, barShown, refillDashes, bobOf, easeHeight, flightHeight, shipLook } from './shipLook.js';
+import { CapsuleWatcher, battleSprites, battleWells, battleZones, chosenRings, fieldMarks, fieldMoments, fieldYaw, firstStrikes, frameStage, lineUpYaw, targetMarks, tauntRings } from './battleView.js';
 import { BattleMarks, type BattleMarksHandle } from './BattleMarks.js';
 import { FieldFrames } from './FieldFrames.js';
 import { TauntRings, type TauntRingsHandle } from './TauntRings.js';
@@ -51,11 +51,14 @@ const CHUNK_S = 1.1;
 /** The attacker's bar colour; buildings and defending ships wear the hostile one. */
 const ALLY_BAR = new THREE.Color('#339e33');
 const FOE_BAR = new THREE.Color('#ad3434');
-const GUARD_BAR = new THREE.Color('#aebabd');
+// A barrier's own cold blue, apart from either team's bar (savaş okunabilirliği R3).
+const GUARD_BAR = new THREE.Color('#6cc4ff');
+/** What a hit took, held behind the bar a moment (R3, UI-02). */
+const GHOST_BAR = new THREE.Color('#f2f6fa');
 const BAR_BACK = new THREE.Color('#0b121c');
 const SMOKE_TINT = new THREE.Color('#4a4f59');
-/** A bar: the dark back and the fill, both anchored at their left end so the fill shrinks to the left. */
-interface Bar { back: THREE.Sprite; fill: THREE.Sprite; width: number }
+/** A bar: the dark back, what the last hits took (white) and the fill, all anchored at their left end so they shrink to the left. */
+interface Bar { back: THREE.Sprite; ghost: THREE.Sprite; fill: THREE.Sprite; width: number }
 interface Plume { sprite: THREE.Sprite; texture: THREE.Texture; age: number }
 const SMOKE_FRAMES = 64;
 
@@ -84,7 +87,9 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame, clan = null, skin
   const rings = useRef<TauntRingsHandle>(null);
   const marks = useRef<BattleMarksHandle>(null);
   const shadows = useRef<ShadowHandle>(null);
-  const heals = useRef<HealHandle>(null);
+  const numbers = useRef<NumbersHandle>(null);
+  /** The Assassins that have fired in this battle, and those whose first round still flies (R8, `firstStrikes`). */
+  const strikes = useRef({ battle: null as object | null, seen: new Set<number>(), armed: new Set<number>() });
   /** When each ship last struck or healed (the clock's seconds), for its drawn motion. */
   const lastAct = useMemo(() => new Map<number, number>(), []);
   const chunks = useRef<ChunksHandle>(null);
@@ -98,9 +103,7 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame, clan = null, skin
   const bars = useRef(new Map<string, Bar>());
   const plumes = useRef(new Map<string, Plume>());
   /** Each ship's hull + barrier last seen and when it last dropped (s, the clock's), for its bars (review B2). */
-  const struck = useRef(new Map<number, { level: number; at: number }>());
-  /** Each healer's last mend: whom, and when (s, the clock's), for its link (review C8). */
-  const mends = useRef(new Map<number, { from: number; to: number; at: number }>());
+  const struck = useRef(new Map<number, { level: number; at: number; ghost: number }>());
   /** When one of my losses was last felt, and the stars last felt (review E3). */
   const lossFelt = useRef(Number.NEGATIVE_INFINITY);
   // The flashes lighting the deck now (review D2).
@@ -112,12 +115,12 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame, clan = null, skin
   const capsules = useMemo(() => new CapsuleWatcher(), []);
 
   useLayoutEffect(() => () => {
-    for (const b of bars.current.values()) { b.back.material.dispose(); b.fill.material.dispose(); }
+    for (const b of bars.current.values()) { b.back.material.dispose(); b.ghost.material.dispose(); b.fill.material.dispose(); }
     for (const p of [...plumes.current.values(), ...fires.current.values()]) { p.sprite.material.dispose(); p.texture.dispose(); }
   }, []);
 
-  /** A bar's two sprites, kept by key, placed at `at` and filled to `health`; drawn over everything near it. */
-  const barAt = (key: string, at: THREE.Vector3, width: number, health: number, color: THREE.Color) => {
+  /** A bar's sprites, kept by key, centred at `at` and filled to `health`, white to `ghost`; drawn over everything near it. */
+  const barAt = (key: string, at: THREE.Vector3, width: number, health: number, color: THREE.Color, ghost = health) => {
     const root = group.current;
     if (!root) return;
     let bar = bars.current.get(key);
@@ -129,7 +132,7 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame, clan = null, skin
         root.add(sp);
         return sp;
       };
-      bar = { back: make(BAR_BACK, 10), fill: make(color, 11), width };
+      bar = { back: make(BAR_BACK, 10), ghost: make(GHOST_BAR, 10.5), fill: make(color, 11), width };
       bar.back.material.opacity = 0.85;
       bars.current.set(key, bar);
     }
@@ -137,16 +140,20 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame, clan = null, skin
     const h = SHIP_BAR.high;
     bar.back.scale.set(width, h, 1);
     bar.fill.scale.set(Math.max(0.001, width * health), h * 0.7, 1);
+    bar.ghost.visible = ghost > health + 1e-3;
+    bar.ghost.scale.set(Math.max(0.001, width * ghost), h * 0.7, 1);
     // Half its width to the left as the camera sees it (it turns square on to a field).
     RIGHT.setFromMatrixColumn(camera.matrixWorld, 0).multiplyScalar(width / 2);
     bar.back.position.set(at.x - RIGHT.x, at.y - RIGHT.y, at.z - RIGHT.z);
     bar.fill.position.copy(bar.back.position);
+    bar.ghost.position.copy(bar.back.position);
   };
   const dropBars = (keep: ReadonlySet<string>) => {
     for (const [key, bar] of bars.current) {
       if (keep.has(key)) continue;
-      group.current?.remove(bar.back, bar.fill);
+      group.current?.remove(bar.back, bar.ghost, bar.fill);
       bar.back.material.dispose();
+      bar.ghost.material.dispose();
       bar.fill.material.dispose();
       bars.current.delete(key);
     }
@@ -176,7 +183,8 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame, clan = null, skin
     // The fleets meet on the field first (its moments), then the siege's (meydan plan 2026-12-06).
     const onField = battle !== null && battle.phase !== 'SIEGE';
     const units = battleSprites(live);
-    const fieldNews = battle ? fieldMoments(battle, takeFieldEvents(live)) : [];
+    if (strikes.current.battle !== battle) strikes.current = { battle, seen: new Set(), armed: new Set() };
+    const fieldNews = battle ? firstStrikes(strikes.current.seen, strikes.current.armed, fieldMoments(battle, takeFieldEvents(live))) : [];
     // A capsule's throw and a Plasma bolt (Faz 5 step 5.8b), on the field and in the siege alike.
     const thrown = battle && steps > 0 ? capsules.observe(battleZones(live), units) : [];
     const moments = siege && steps > 0 ? [...fieldNews, ...thrown, ...watcher.observe(siege)] : [...fieldNews, ...thrown];
@@ -208,15 +216,18 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame, clan = null, skin
       // The fleet flies in from its field: nothing lands.
       if (m.kind === 'LAND') continue;
       if ((m.kind === 'BLOW' || m.kind === 'HEAL' || m.kind === 'SHOT') && m.from !== undefined) lastAct.set(m.from, clock.elapsedTime);
-      if (m.kind === 'HEAL' && m.amount !== undefined) heals.current?.add({ x: m.x1, y: m.y1, ...(m.to !== undefined ? { h: place(m.to)?.h } : {}), text: `+${String(m.amount)}`, born: clock.elapsedTime });
+      // The numbers (R4): a ship's mends, and a big moment's damage, where it struck.
+      const over = m.to !== undefined ? place(m.to)?.h : undefined;
+      if (m.kind === 'HEAL' && m.amount !== undefined) numbers.current?.add({ key: `h${String(m.to ?? m.x1)}`, tone: 'HEAL', x: m.x1, y: m.y1, ...(over !== undefined ? { h: over } : {}), amount: m.amount, weight: m.weight ?? 1 }, clock.elapsedTime);
+      if ((m.kind === 'HIT' || m.kind === 'DEFLECT') && (m.an !== undefined || m.first === true) && m.amount !== undefined && m.from !== undefined) {
+        numbers.current?.add({ key: `d${String(m.from)}`, tone: 'HIT', x: m.x1, y: m.y1, ...(over !== undefined ? { h: over } : {}), amount: m.amount, weight: m.weight ?? 0, ...(m.first === true ? { first: true } : {}) }, clock.elapsedTime);
+      }
       fx.current?.spawn(motesOf(m, place));
       for (const flash of flashesOf(m, place)) lights.current.push({ flash, age: 0 });
       shake.current = Math.max(shake.current, shakeOf(m));
       if (m.kind === 'HIT' && m.id) motion.hit(m.id, performance.now());
       if (m.kind === 'SHOT' && m.id) motion.fired(m.id, performance.now());
       if (m.kind === 'FALL') chunks.current?.burst(m.x0 - HALF, m.y0 - HALF);
-      // One link a healer: a mend's splash reaches a few hulls at once, a fan of links would drown the fight (GF-15).
-      if (m.kind === 'HEAL' && m.from !== undefined && m.to !== undefined && mends.current.get(m.from)?.at !== clock.elapsedTime) mends.current.set(m.from, { from: m.from, to: m.to, at: clock.elapsedTime });
       const lost = m.kind === 'LOSS' ? SHIP_TYPES.find((t) => t === m.by) : undefined;
       // The plates fall from where the hull flew, the height its blast is drawn at (siegeFx LOSS), not a fixed one.
       if (lost) wrecks.current?.add(wreckPieces(m.x0 - HALF, m.y0 - HALF, (m.from === undefined ? undefined : place(m.from)?.h) ?? SHIP_H, shipLook(lost)));
@@ -228,7 +239,7 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame, clan = null, skin
     slots.forEach((l, i) => { BATTLE_LIGHT.at.value[i]?.set(l.x - HALF, l.h, l.y - HALF, l.reach); BATTLE_LIGHT.color.value[i]?.set(...l.color); });
     BATTLE_LIGHT.count.value = slots.length;
     if (battle && steps > 0) {
-      for (const c of battleCues(moments)) playSound(c.cue, { gain: c.gain, pan: c.pan, rate: c.rate });
+      for (const c of battleCues(moments)) playSound(c.cue, { gain: c.gain, pan: c.pan, rate: c.rate, delay: c.delay });
       onFrame(moments);
     }
     if (battle && onField) {
@@ -241,8 +252,8 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame, clan = null, skin
     const drawn = landings.over(units, delta * speed).map((u) => ({ ...u, ...(drawnPos.get(u.idx) ?? {}), h: (flight.current.get(u.idx)?.h ?? SHIP_H) + bobOf(u.idx, clock.elapsedTime) }));
     fx.current?.step(delta * speed, [
       ...statusMotes(drawn.filter((u) => !u.faded).map((u) => ({ ...u, jammed: u.jammed === true })), clock.elapsedTime),
-      ...tetherMotes(linksOf(mends.current, place, clock.elapsedTime)),
       ...(siege && !onField ? ruinMotes(siege.buildings, clock.elapsedTime) : []),
+      ...wellMotes(battleWells(live)),
     ]);
     exhaust.current?.draw(drawn, headings, clock.elapsedTime, delta);
     rings.current?.draw(tauntRings(live), (idx) => {
@@ -257,7 +268,7 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame, clan = null, skin
       return { ...u, x: u.x + m.dx, y: u.y + m.dz, h: u.h + m.dh, pitch: m.pitch, spin: m.spin };
     });
     shadows.current?.draw(drawn.filter((u) => !u.faded).map((u) => ({ ship: u.ship, x: u.x, y: u.y, h: u.h, yaw: headings.yaw(u.idx) })));
-    heals.current?.frame(clock.elapsedTime);
+    numbers.current?.frame(clock.elapsedTime);
     hulls.current?.draw(moved, headings, clock.elapsedTime);
     if (!siege) return;
     const hurt = new Set<string>();
@@ -271,22 +282,37 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame, clan = null, skin
       const was = struck.current.get(u.idx);
       const now = u.health + (u.guard ?? 0);
       if (was && now < was.level - 1e-6) was.at = clock.elapsedTime;
-      if (!was) struck.current.set(u.idx, { level: now, at: Number.NEGATIVE_INFINITY });
+      if (!was) struck.current.set(u.idx, { level: now, at: Number.NEGATIVE_INFINITY, ghost: u.health });
       else was.level = now;
       const since = clock.elapsedTime - (struck.current.get(u.idx)?.at ?? Number.NEGATIVE_INFINITY);
+      // What the last hits took melts behind the bar even while it is hidden, so a bar that comes back starts true.
+      const mark = struck.current.get(u.idx)!;
+      mark.ghost = barGhost(mark.ghost, u.health, since, delta * speed);
       const worn = u.guard !== undefined && u.guard < 1 && since < BAR_HOLD_S;
-      if (!barShown(u.health, since) && !worn) continue;
+      // A broken barrier keeps its countdown in view until it is back (R3).
+      if (!barShown(u.health, since) && !worn && u.back === undefined) continue;
       const key = `u${String(u.idx)}`;
       // Off the hull toward the screen's top, clear of it and of its mark: seen straight down a bar only raised over
       // the hull sat on the mark (owner 2026-12-09 R4).
       const lift = SHIP_BAR.lift(u.ship);
       const top = world(u.x, u.y, u.h + shipLook(u.ship) * 0.35).addScaledVector(SCREEN_UP, lift);
-      barAt(key, top, SHIP_BAR.wide, u.health, u.team === 'ATTACK' ? ALLY_BAR : FOE_BAR);
+      barAt(key, top, SHIP_BAR.wide, u.health, u.team === 'ATTACK' ? ALLY_BAR : FOE_BAR, mark.ghost);
       hurt.add(key);
       // The barrier: a thin cold bar over the hull's; empty while broken.
+      // A broken one (R3): its return counted in dashes that light in turn, where the bar was.
       if (u.guard !== undefined) {
-        barAt(`${key}g`, top.addScaledVector(SCREEN_UP, SHIP_BAR.high * 0.9), SHIP_BAR.wide, u.guard, GUARD_BAR);
-        hurt.add(`${key}g`);
+        const at = top.addScaledVector(SCREEN_UP, SHIP_BAR.high * 0.9);
+        if (u.back === undefined) {
+          barAt(`${key}g`, at, SHIP_BAR.wide, u.guard, GUARD_BAR);
+          hurt.add(`${key}g`);
+        } else {
+          SIDE.setFromMatrixColumn(camera.matrixWorld, 0).normalize();
+          for (const [i, d] of refillDashes(u.back).entries()) {
+            const dash = `${key}g${String(i)}`;
+            barAt(dash, at.clone().addScaledVector(SIDE, (d.from + d.width / 2 - 0.5) * SHIP_BAR.wide), SHIP_BAR.wide * d.width, d.lit, GUARD_BAR);
+            hurt.add(dash);
+          }
+        }
       }
     }
     // A struck wall piece shows what is left of it, like a building (owner 2026-12-15), a short bar over the piece.
@@ -352,7 +378,7 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame, clan = null, skin
       <Exhaust ref={exhaust} />
       <GroundShadows ref={shadows} />
       <Hulls ref={hulls} skins={skins} />
-      <HealNumbers ref={heals} />
+      <BattleNumbers ref={numbers} />
       {/* agy's model loads on its own: the battle never waits for it. */}
       <Suspense fallback={null}><Rocket live={live} speed={speed} spawn={(m) => fx.current?.spawn(m)} clan={clan} /></Suspense>
       <Chunks ref={chunks} />
@@ -384,6 +410,7 @@ const PLACE = new THREE.Matrix4();
 const AT = new THREE.Vector3();
 const TURN = new THREE.Quaternion();
 const RIGHT = new THREE.Vector3();
+const SIDE = new THREE.Vector3();
 /** The screen's top as a way along the ground, this frame. */
 const SCREEN_UP = new THREE.Vector3();
 const LEAN = new THREE.Euler();
@@ -461,13 +488,3 @@ function Wrecks({ ref }: { ref: Ref<WrecksHandle> }) {
   return <instancedMesh ref={im} args={[kit.mesh.geometry, burnt, WRECKS]} count={0} frustumCulled={false} raycast={() => undefined} />;
 }
 
-/** The mending links still held, where their ships are drawn now; a link past its time, or with a ship gone, is dropped. */
-function linksOf(mends: Map<number, { from: number; to: number; at: number }>, place: (idx: number) => Place | undefined, now: number): MendLink[] {
-  const out: MendLink[] = [];
-  for (const [key, m] of mends) {
-    const from = place(m.from), to = place(m.to);
-    if (!from || !to || now - m.at >= TETHER_S) { mends.delete(key); continue; }
-    out.push({ from, to, since: now - m.at });
-  }
-  return out;
-}

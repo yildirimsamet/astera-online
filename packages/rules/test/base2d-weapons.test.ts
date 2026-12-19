@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BASE_EMP_MINUTES, BASE_INTERCEPTOR, BASE_WEAPONS, V2_HIDDEN_BUILDINGS, V2_STRATEGIC_WEAPONS_ENABLED, applyCommand, levelsOf, limitAt, needsFor, rampCharges, shipMaxHp, starterBase, storageCapacity, templateBase, weaponsOf, woundFleet, type BaseDoc } from '../src/base2d/index.js';
+import { BASE_EMP_MINUTES, BASE_INTERCEPTOR, BASE_WEAPONS, V2_HIDDEN_BUILDINGS, V2_STRATEGIC_WEAPONS_ENABLED, V2_WALLS_ENABLED, applyCommand, levelsOf, limitAt, needsFor, rampCharges, shipMaxHp, starterBase, storageCapacity, templateBase, weaponsOf, woundFleet, type BaseDoc } from '../src/base2d/index.js';
 import { interceptionRange } from '../src/index.js';
 import { createSiege, deployShip, stepSiege, type SiegeLayoutItem } from '../src/siege2d/index.js';
 
@@ -70,12 +70,12 @@ describe('the Interception Ramp', () => {
     expect(templateBase(9, 3).filter((i) => i.type === 'INTERCEPT_RAMP')).toHaveLength(V2_STRATEGIC_WEAPONS_ENABLED ? 1 : 0);
   });
 
-  it('keeps Weapons Workshop and Interception Ramp hidden from placement while strategic weapons are off, leaving Probe Battery and Walls open', () => {
+  it('keeps Weapons Workshop and Interception Ramp hidden from placement while strategic weapons are off, leaving Probe Battery open (walls: `base2d-walls-hidden.test.ts`)', () => {
     expect(V2_STRATEGIC_WEAPONS_ENABLED).toBe(false);
     expect(V2_HIDDEN_BUILDINGS.has('WEAPONS_WORKSHOP')).toBe(true);
     expect(V2_HIDDEN_BUILDINGS.has('INTERCEPT_RAMP')).toBe(true);
     expect(V2_HIDDEN_BUILDINGS.has('PROBE_BATTERY')).toBe(false);
-    expect(V2_HIDDEN_BUILDINGS.has('ENERGY_WALL')).toBe(false);
+    expect(V2_HIDDEN_BUILDINGS.has('ENERGY_WALL')).toBe(!V2_WALLS_ENABLED);
     const rich: BaseDoc = {
       ...starterBase(0),
       econ: {
@@ -91,7 +91,7 @@ describe('the Interception Ramp', () => {
     expect(applyCommand(rich, { kind: 'PLACE', type: 'WEAPONS_WORKSHOP', x: 30, y: 4 }, 1000)).toMatchObject({ ok: false, code: 'LOCKED' });
     expect(applyCommand(rich, { kind: 'PLACE', type: 'INTERCEPT_RAMP', x: 30, y: 10 }, 1000)).toMatchObject({ ok: false, code: 'LOCKED' });
     expect(templateBase(9, 3).some((i) => i.type === 'PROBE_BATTERY')).toBe(true);
-    expect(templateBase(9, 3).some((i) => i.type === 'ENERGY_WALL')).toBe(true);
+    expect(templateBase(9, 3).some((i) => i.type === 'ENERGY_WALL')).toBe(V2_WALLS_ENABLED);
   });
 
   it('a level holds a charge more', () => {

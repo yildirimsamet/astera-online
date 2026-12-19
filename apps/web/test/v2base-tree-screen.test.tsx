@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  TREE_NODE_IDS, applyCommand, nodeCost, settleDoc, speedUpGems, starterBase,
+  TREE_NODE_IDS, V2_HIDDEN_TREE_NODES, applyCommand, nodeCost, settleDoc, speedUpGems, starterBase,
   type BaseCommand, type BaseDoc, type TreeLevels, type TreeNodeId,
 } from '@astera/rules/base2d';
 import { ArmySheet } from '../src/v2base/ArmySheet.js';
@@ -62,7 +62,7 @@ const researchButton = (): HTMLElement => {
 describe('TreeScreen canvas', () => {
   it('draws every node with its own painting, two branch roots, and the levels as pips', () => {
     open(base({ ...TRUNK, THRUSTERS: 2 }));
-    for (const id of TREE_NODE_IDS) {
+    for (const id of TREE_NODE_IDS.filter((n) => !V2_HIDDEN_TREE_NODES.has(n))) {
       const el = nodeButton(id);
       expect(el.querySelector('img')?.getAttribute('src')).toBe(`/assets/v2base/tree/${id}.webp`);
     }

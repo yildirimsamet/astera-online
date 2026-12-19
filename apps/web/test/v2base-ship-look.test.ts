@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { SHIP_SIZE, SHIP_TYPES, type ShipType } from '@astera/rules/base2d';
 import { createSiege, deployShip, type SiegeUnit } from '@astera/rules/siege2d';
-import { AT_WALL, CLOAK_LOOK, HIGH, HULL_COLOR, HULL_METAL, LOW, MARK_MAX_PX, MARK_MIN_PX, MARK_SIZE, OUTLINE_PX, SHIP_BAR, TEAM_MARK, TRANSIT_LIFT, alongHull, BAR_HOLD_S, BAR_LOW, barShown, bobOf, cloakMaterial, cloakTint, cruiseHeight, easeHeight, knockOf, fieldHeight, flashOf, groundShadow, hullTint, inTransit, layerOf, markHeight, markPx, outlineOf, shipLook } from '../src/v2base/shipLook.js';
+import { AT_WALL, BATTLE_HULL, CLOAK_LOOK, HIGH, HULL_COLOR, HULL_METAL, LOW, MARK_MAX_PX, MARK_MIN_PX, MARK_SIZE, OUTLINE_PX, SHIP_BAR, TEAM_MARK, TEAM_SHAPE, TRANSIT_LIFT, alongHull, BAR_GHOST, BAR_HOLD_S, BAR_LOW, barGhost, barShown, refillDashes, bobOf, cloakMaterial, cloakTint, cruiseHeight, easeHeight, knockOf, fieldHeight, flashOf, groundShadow, hullDim, hullTint, inTransit, layerOf, markHeight, markPx, outlineOf, shipLook } from '../src/v2base/shipLook.js';
 
 /**
  * A BATTLE YOU CAN READ (owner 2026-12-05). One place for how big a ship looks, how high it flies, where its nose
@@ -87,6 +87,54 @@ describe('how a ship looks and flies', () => {
   });
 });
 
+describe('hulls in battle are calmer metal (savaş okunabilirliği R9, owner 2026-12-17: "beğenmezsem geri alırız")', () => {
+  it('in battle a white hull is a fifth darker, the others as painted; at the base every hull as painted', () => {
+    expect(BATTLE_HULL).toEqual({ white: 0.8, saturation: 0.75 });
+    expect(hullDim('SWARM', true)).toBe(0.8);
+    expect(hullDim('GUARDIAN', true)).toBe(0.8);
+    expect(hullDim('HUNTER', true)).toBe(1);
+    expect(hullDim('SWARM', false)).toBe(1);
+  });
+});
+
+describe('a side is told by its mark\'s shape too (savaş okunabilirliği R7, colour-blind safe)', () => {
+  it('mine a dot, theirs a diamond, the diamond as big as the dot so neither shouts', () => {
+    expect(TEAM_SHAPE.ATTACK.diamond).toBe(false);
+    expect(TEAM_SHAPE.DEFENSE.diamond).toBe(true);
+    // A dot of radius 1 against a diamond reaching `reach` corner to middle: the same area.
+    expect(TEAM_SHAPE.ATTACK.reach).toBe(1);
+    expect(2 * TEAM_SHAPE.DEFENSE.reach ** 2).toBeCloseTo(Math.PI, 9);
+  });
+});
+
+/**
+ * WHAT A HIT TOOK, AND WHEN A BARRIER COMES BACK (savaş okunabilirliği R3, UI-02). The bar drops to the truth at once;
+ * a white piece behind it holds what the hit took for a moment, then melts away, so the eye sees how much went. A broken
+ * barrier's bar fills in dashes as its return comes nearer.
+ */
+describe('a hurt ship\'s bar tells what the hit took (R3)', () => {
+  it('the white piece holds what the hit took for a moment, then melts at a steady pace down to the bar', () => {
+    expect(BAR_GHOST).toEqual({ hold: 0.4, rate: 1.2 });
+    expect(barGhost(0.9, 0.6, 0.1, 1 / 60), 'held just after the hit').toBe(0.9);
+    expect(barGhost(0.9, 0.6, BAR_GHOST.hold + 0.01, 0.1)).toBeCloseTo(0.9 - BAR_GHOST.rate * 0.1, 9);
+    expect(barGhost(0.62, 0.6, 2, 0.1), 'never under the bar').toBe(0.6);
+  });
+
+  it('a mend lifts the bar over the white piece: nothing is left behind it', () => {
+    expect(barGhost(0.5, 0.7, 0.1, 1 / 60)).toBe(0.7);
+  });
+
+  it('a broken barrier\'s bar fills in five dashes as its return nears, each lit as its share of the wait passes', () => {
+    expect(refillDashes(0)).toEqual([]);
+    const half = refillDashes(0.5);
+    expect(half.map((d) => d.lit)).toEqual([1, 1, 0.5]);
+    for (const d of half) expect(d.from + d.width, 'a gap after each').toBeLessThan(d.from + 0.2 + 1e-9);
+    expect(refillDashes(1).map((d) => d.lit)).toEqual([1, 1, 1, 1, 1]);
+    expect(refillDashes(1)[4]!.from).toBeCloseTo(0.8, 9);
+    for (const d of refillDashes(1)) expect(d.width).toBeCloseTo(0.2 * 0.7, 9);
+  });
+});
+
 describe('the shadow under a flying ship (owner 2026-12-06)', () => {
   it('is 0.8 of the hull wide and 0.55 long, whatever the height', () => {
     for (const ship of SHIP_TYPES) for (const h of [0, 2, 6]) {
@@ -167,6 +215,8 @@ describe('v2 ships: type by its own colour, team by a mark, a border in the hull
     expect(hullTint('ATTACK', 0).getHex()).toBe(hullTint('DEFENSE', 0).getHex());
     expect(hullTint('ATTACK', 0).getHex()).toBe(0xffffff);
     expect(hullTint('DEFENSE', 1).r).toBeGreaterThan(1.5);
+    // Savaş okunabilirliği R9 (owner 2026-12-17, may be taken back): in battle a white hull is bare titanium, a fifth darker.
+    expect(hullTint('ATTACK', 0, 0.8).getHex()).toBe(new THREE.Color(0.8, 0.8, 0.8).getHex());
   });
 
   it('a white hull is bordered in black (owner 2026-12-15: "Beyaz gemilerin outline rengi siyah olmalı")', () => {

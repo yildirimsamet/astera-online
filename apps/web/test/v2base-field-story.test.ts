@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { FieldEvent } from '@astera/rules/siege2d';
 import type { TFunction } from 'i18next';
-import { newTally, storyOf, tallyField } from '../src/v2base/fieldStory.js';
+import { deedsOf, newTally, storyOf, tallyField } from '../src/v2base/fieldStory.js';
 import { storyLines } from '../src/v2base/RaidEnd.js';
 
 /**
@@ -35,7 +35,7 @@ describe('v2 battle report card', () => {
   });
 
   it('counts the shots a side\'s Shields stopped', () => {
-    const t = run([[5, [{ kind: 'BLOCK', by: 3, to: 2, meant: 0, flight: 4 }, { kind: 'BLOCK', by: 4, to: 2, meant: 1, flight: 4 }, { kind: 'BLOCK', by: 0, to: 6, meant: 3, flight: 4 }]]]);
+    const t = run([[5, [{ kind: 'BLOCK', by: 3, to: 2, meant: 0, flight: 4, x: 0, y: 0 }, { kind: 'BLOCK', by: 4, to: 2, meant: 1, flight: 4, x: 0, y: 0 }, { kind: 'BLOCK', by: 0, to: 6, meant: 3, flight: 4, x: 0, y: 0 }]]]);
     expect(storyOf(t, 'ATTACK').blocked).toBe(2);
     expect(storyOf(t, 'DEFENSE').blocked).toBe(1);
   });
@@ -81,3 +81,35 @@ describe('v2 battle report card', () => {
   });
 });
 
+
+/**
+ * EACH SHIP'S PART (owner 2026-12-17: "hangi gemi ne yaptı, ne kadar vurdu, ne kadar heal attı"): what each ship type of a
+ * side did on the field — the harm it did and took, what it mended, the rounds its barriers stopped, what its armour
+ * shrugged off, and the ships it finished.
+ */
+describe('v2 battle report: each ship type\'s part', () => {
+  it('adds the harm a type did and the harm it took', () => {
+    const t = run([[10, [{ kind: 'HIT', by: 0, to: 3, amount: 40 }, { kind: 'HIT', by: 0, to: 4, amount: 10 }, { kind: 'HIT', by: 3, to: 1, amount: 25 }]]]);
+    expect(deedsOf(t, 'ATTACK').SNIPER).toMatchObject({ dealt: 50, taken: 0 });
+    expect(deedsOf(t, 'ATTACK').SWARM).toMatchObject({ dealt: 0, taken: 25 });
+    expect(deedsOf(t, 'DEFENSE').SNIPER).toMatchObject({ dealt: 25, taken: 50 });
+  });
+
+  it('adds what a type mended, the rounds its barriers stopped and the harm its armour shrugged off', () => {
+    const t = run([[5, [
+      { kind: 'HEAL', by: 2, to: 0, amount: 12 }, { kind: 'HEAL', by: 2, to: 1, amount: 8 },
+      { kind: 'BLOCK', by: 3, to: 2, meant: 0, flight: 4, x: 0, y: 0 }, { kind: 'DEFLECT', by: 3, to: 2, absorbed: 9 },
+    ]]]);
+    expect(deedsOf(t, 'ATTACK').SHIELD).toMatchObject({ healed: 20, blocked: 1, absorbed: 9 });
+  });
+
+  it('gives a ship\'s fall to the type that struck it last; one that fell to nothing is no one\'s', () => {
+    const t = run([
+      [10, [{ kind: 'HIT', by: 1, to: 3, amount: 5 }]],
+      [11, [{ kind: 'HIT', by: 0, to: 3, amount: 50 }, { kind: 'DOWN', to: 3 }]],
+      [12, [{ kind: 'DOWN', to: 4 }]],
+    ]);
+    expect(deedsOf(t, 'ATTACK').SNIPER?.kills).toBe(1);
+    expect(deedsOf(t, 'ATTACK').SWARM?.kills ?? 0).toBe(0);
+  });
+});

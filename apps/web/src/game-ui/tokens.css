@@ -175,6 +175,9 @@
   --gk-troop-w: 54px;
   --gk-troop-h: 66px;
   --gk-neon: var(--gk-self);
+  /* a capsule's round power button over the tray (owner 2026-12-18), and its orb in the attack sheet */
+  --gk-skill: 46px;
+  --gk-skill-lg: 42px;
   /* the deploy band and its cards: dark gunmetal with thin cool edges (owner 2026-12-06, 75.png) */
   --gk-deck-card-top: #1b2330;
   --gk-deck-card-foot: #0d1219;

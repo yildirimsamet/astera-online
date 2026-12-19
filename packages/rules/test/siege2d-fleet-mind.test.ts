@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ShipType } from '../src/base2d/ships.js';
 import {
-  FORMATIONS, MEYDAN, createField, formationPlaces, stepField,
+  FORMATIONS, KITE_WALL, MEYDAN, createField, formationPlaces, stepField,
   type FieldPlace, type FieldShip, type FieldState, type FleetShip, type Formation,
 } from '../src/siege2d/index.js';
 
@@ -12,7 +12,8 @@ import {
  * - D3 idle: an armed ship that sees a foe and has none in reach, within 3 s, fires, or flies at its mark (at least 40%
  *   of its speed toward it), or closes on the foe nearest it (≥ 1 tile in the 3 s; a line advancing as one does this).
  *   Chasing a mark that backs off counts as intent; flying past or waiting does not. A flanker's wide swing counts at
- *   25% (D2's detour); a ship whose mark is itself at the wall may follow it there, an escort may stay by its ward.
+ *   25% (D2's detour); a ship whose mark is itself at the wall may follow it there, an escort may stay by its ward, and
+ *   so may a Shield screening a ship its commander gave it while far guns strike it (savas-zekasi plan §5.5).
  * - D3 wall: no ship sits against the far walls for 2 s with no foe in reach.
  * - D4 flank: an Assassin reaches the back line and hits a long gun.
  *
@@ -79,7 +80,8 @@ function watch(s: FieldState): string[] {
       w.wall = walled(u) && !inReach && !going && !excused ? w.wall + 1 : 0;
       if (w.wall > WALL_TICKS) flag(u, 'WALL');
       // idle: armed, sees a foe, none in reach, neither firing nor flying at its mark
-      const armed = u.hitDamage > 0 && u.move !== 'SUPPORT' && u.move !== 'ESCORT';
+      const screening = u.barrierMax > 0 && u.ward >= 0;
+      const armed = u.hitDamage > 0 && u.move !== 'SUPPORT' && u.move !== 'ESCORT' && !screening;
       if (!armed || foes.length === 0 || inReach) { w.idle = 0; w.near = []; continue; }
       w.near.push(nearest);
       if (w.near.length > IDLE_TICKS) w.near.shift();
@@ -162,6 +164,25 @@ describe('the fleet mind: every ship fights with intent (plan §4)', () => {
     expect(worst).toBeGreaterThan(WALL_BAND);
   });
 
+  it('a gun at its stop line before the far wall steps back onto it when its own ships crowd it past', () => {
+    const a = fleetOf({ LANCER: 3 });
+    const s = createField({ seed: 1, attack: { fleet: a, places: a.map((_, i) => ({ x: 20 + i * 3, y: 50 })) }, defence: { fleet: fleetOf({ SNIPER: 1 }), formation: 'STANDARD' } });
+    for (const g of s.groups) g.engaged = true;
+    const [pinned, left, right] = s.ships.filter((u) => u.team === 'ATTACK');
+    const foe = s.ships.find((u) => u.team === 'DEFENSE')!;
+    const put = (u: FieldShip, x: number, y: number): void => { u.x = x; u.y = y; u.sy = y - MEYDAN.depth / 2; };
+    const line = MEYDAN.depth - pinned!.radius - KITE_WALL;
+    // the two behind just touch it, and back off into it
+    const behind = Math.sqrt((2 * pinned!.radius + 0.1) ** 2 - 0.6 ** 2);
+    put(pinned!, 24, line);
+    put(left!, 23.4, line - behind);
+    put(right!, 24.6, line - behind);
+    put(foe, 24, line - 10);
+    foe.maxHp = foe.hp = 1e6; // the fight lasts
+    for (let t = 0; t < 4 * TICK; t++) stepField(s);
+    expect(MEYDAN.depth - pinned!.y - pinned!.radius).toBeGreaterThan(KITE_WALL - 0.02);
+  });
+
   it('against a line wall to wall, a flanker goes for its mark the short way, not round the far end', () => {
     const late = COMPS[4]![1];
     const s = placed(late, HANDS[1]![1], late, 'PINCER', 1);
@@ -169,6 +190,24 @@ describe('the fleet mind: every ship fights with intent (plan §4)', () => {
     for (let t = 0; t < 4 * TICK && !s.finished; t++) stepField(s);
     const mark = s.ships[a.target]!;
     expect(Math.sign(a.vx) === Math.sign(mark.x - a.x) || Math.abs(mark.x - a.x) < 3, `${mark.ship} at ${mark.x.toFixed(1)}, flanker at ${a.x.toFixed(1)} going ${a.vx.toFixed(2)}`).toBe(true);
+  });
+  it('a ship whose way a foe\'s hull bars turns on it: two flankers nose to nose do not stand off till time runs out', () => {
+    // F5 lab watch (mirror-late, seed 3): two mirrored Assassins met head on and pushed for 177 s, never firing.
+    const pair = (back: ShipType): FleetShip[] => fleetOf({ ASSASSIN: 1, [back]: 1 });
+    const s = createField({
+      seed: 1,
+      attack: { fleet: pair('REPAIR'), places: [{ x: 24, y: 40 }, { x: 24, y: 60 }] },
+      defence: { fleet: pair('REPAIR'), formation: 'STANDARD', places: [{ x: 24, y: 24 }, { x: 24, y: 4 }] },
+    });
+    const [a, d] = [s.ships.find((u) => u.team === 'ATTACK' && u.ship === 'ASSASSIN')!, s.ships.find((u) => u.team === 'DEFENSE' && u.ship === 'ASSASSIN')!];
+    let met = -1;
+    while (!s.finished && met < 0 && s.tick < 30 * TICK) {
+      stepField(s);
+      if (s.events.some((e) => e.kind === 'HIT' && ((e.by === a.idx && e.to === d.idx) || (e.by === d.idx && e.to === a.idx)))) met = s.tick;
+    }
+    // They meet cloaked (`STEALTH_SECONDS`, 10 s): no ship turns on a foe it cannot see.
+    expect(met, 'the two Assassins strike each other within 12 s').toBeGreaterThan(0);
+    expect(met).toBeLessThanOrEqual(12 * TICK);
   });
 });
 

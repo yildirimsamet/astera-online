@@ -118,9 +118,23 @@ function HaulLine({ row }: { row: HaulRow }) {
 }
 
 /** What can be taken, or has been: a picture and a figure on each line, straight on the field. */
-export function HaulList({ title, rows }: { title: string; rows: readonly HaulRow[] }) {
+/**
+ * The haul beside its cargo rocket (owner 2026-12-17: "kaynak kapsülü = taşıyabileceğim ve yağmalayabileceğim kaynak").
+ * The rocket is the raid's own model; it stands dark and lights up from its engines to its nose as it fills with what
+ * was taken (`fill` 0–1), its cargo glowing gold behind the hull; `label` says how full.
+ */
+export function HaulList({ title, rows, cargo }: { title: string; rows: readonly HaulRow[]; cargo?: { fill: number; label: string } }) {
+  const fill = cargo ? Math.min(1, Math.max(0, cargo.fill)) : 0;
+  const level: CssVars = { '--fill': `${String(Math.round(fill * 1000) / 10)}%` };
   return (
-    <div className="gk-haul">
+    <div className="gk-haul" data-cargo={cargo !== undefined || undefined}>
+      {cargo && (
+        <span className="gk-cargo" role="img" aria-label={cargo.label} style={level} {...(fill >= 1 ? { 'data-full': '' } : {})}>
+          <img className="gk-cargo__hull" src={CARGO_ROCKET} alt="" draggable={false} />
+          <img className="gk-cargo__lit" src={CARGO_ROCKET} alt="" draggable={false} />
+          <span className="gk-cargo__load" />
+        </span>
+      )}
       <span className="gk-haul__title gk-display" aria-hidden="true">{title}</span>
       <ul aria-label={title}>
         {rows.map((r) => <HaulLine key={r.label} row={r} />)}
@@ -129,20 +143,35 @@ export function HaulList({ title, rows }: { title: string; rows: readonly HaulRo
   );
 }
 
+/** The raid's cargo rocket, photographed from its model (`tools/v2-cargo-rocket-icon.py`). */
+const CARGO_ROCKET = '/assets/v2base/ui/cargo-rocket.webp';
+
 export const FLOAT_WORD_MS = 1800;
 
-/** Why a finger did nothing: a red word over the field for a moment. A new `id` says it again. */
+let wordCount = 0;
+/** A fresh `FloatWord` id: every word on one screen, whoever says it, gets its own. */
+export const nextWordId = (): number => ++wordCount;
+
+/**
+ * Why a finger did nothing: a red word over the field for a moment. A new `id` says it again; an id that has gone or
+ * been replaced never comes back, even when the screen falls back to an older word (owner 2026-12-17).
+ */
 export function FloatWord({ word }: { word: { id: number; text: string } | null }) {
-  const [gone, setGone] = useState<number | null>(null);
+  const [gone, setGone] = useState<ReadonlySet<number>>(() => new Set());
+  const [last, setLast] = useState<number | null>(null);
   const id = word?.id ?? null;
+  if (id !== last) {
+    setLast(id);
+    if (last !== null) setGone(new Set(gone).add(last));
+  }
   useEffect(() => {
     if (id === null) return;
-    const timer = window.setTimeout(() => { setGone(id); }, FLOAT_WORD_MS);
+    const timer = window.setTimeout(() => { setGone((was) => new Set(was).add(id)); }, FLOAT_WORD_MS);
     return () => { window.clearTimeout(timer); };
   }, [id]);
   return (
     <div role="status" className="gk-floatword">
-      {word && gone !== word.id && <span key={word.id} className="gk-display">{word.text}</span>}
+      {word && !gone.has(word.id) && <span key={word.id} className="gk-display">{word.text}</span>}
     </div>
   );
 }

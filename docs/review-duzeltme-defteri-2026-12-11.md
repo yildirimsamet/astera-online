@@ -44,7 +44,7 @@ Bu defter uzun işin hafızasıdır: her adımda önce bunu oku, karar ve bulguy
   1. Ganimet kargosu küçük kaynak ikonu olarak çiziliyor (`LootChunks`, `lootCargo`, `Rocket`).
   2. Sahadan kuşatmaya geçişte gemi yükseklik eşliği (`fieldHeight`, `SiegeLayer`).
   3. Daha açık takım işaretleri (`TEAM_MARK` `l ∈ [0.68, 0.74]`).
-  4. Salıncak gibi yatış (banking) animasyonu tamamen kaldırıldı (`hullModel.ts`, `Hulls.tsx`, `v2base-hulls.test.ts`).
+  4. Salıncak gibi yatış (banking) animasyonu tamamen kaldırıldı (`hullModel.ts`, `Hulls.tsx`, `v2base-hulls.test.ts`). **2026-12-17:** Owner hafif yatışı geri istedi. Sallanmayı önleyen biçimde geri geldi: yumuşatma, ölü bölge, yatış hızı sınırı. Ayrıntı `savas-okunabilirlik-plani-2026-12-17.md` §9.
 - [x] T-15 (40fc61ba). **Kritik beyaz zemin / kaybolan gölge**: `Warm` içindeki `advance(0)` saat geri sarımının `BASE_GRADE.value`'yu negatife itip ACESFilmic'te beyaz patlamasına yol açması 4 katmanda düzeltildi (`cameraView.ts`, `CameraRig.tsx`, `BaseScene.tsx`, `Ground.tsx`).
 - [x] V-02 / V-03 / T-08 / V-09 / V-12 (8b907b2a). Gölge güncellemesi 8 Hz'e indirildi; `BaseScene` render quality DPR tavanına bağlandı; `useProgress` mikro-görevle ertelendi (`useLoadingActive`); `useCleared` / `useRaised` unmount timer temizliği eklendi.
 - [x] V-06 / V-07 / V-11 (66a45cf5). `FX_FRAME` / `FX_DRONE` / `OB_DEBRIS` 51,5 KB `fx-kit.glb`'ye ayrıldı (`base-kit.glb` 3,81 MB tembel fallback kaldı); sınır kayaları `MeshStandardMaterial` + `castShadow = false` yapıldı; tam örtülü galaksi `frameloop="never"` ile durduruldu.

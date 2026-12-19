@@ -3,8 +3,9 @@ The v2 ground's materials (savaş kalbi §12 Z2), from the owner's source art in
 each picture made seamless (a half-turned copy blended in over its edges), scaled to 1024, and a normal map derived
 from its brightness (wrap-aware, so it tiles too). Out: apps/web/public/assets/v2base/ground/<name>.webp, <name>-n.webp.
 
-  python3 -I tools/v2-ground.py
+  python3 -I tools/v2-ground.py [name ...]   (only these grounds; all when none is named)
 """
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -18,8 +19,9 @@ SIZE = 1024
 # Owner 2026-12-08: the first pebbly ground read as mud and shimmered at phone zoom; these are calm, wide surfaces.
 GROUNDS = {
     'wild': ('dust-1.png', True, 3.0), 'wild2': ('dust-2.png', True, 3.0),
-    # Owner 2026-12-08: the marked slabs are the battle pad; the base waits for a calmer, gridless ground (slab-1 until then).
-    'build': ('slab-1.png', False, 7.0), 'apron': ('slab-1.png', False, 7.0),
+    # The base waits for a calmer, gridless ground (slab-1 until then). Owner 2026-12-17: the battle deck is calm plates
+    # (tools/v2-deck.py), no stripes or arrows under the fight.
+    'build': ('slab-1.png', False, 7.0), 'deck': ('deck-1.png', False, 7.0),
 }
 EDGE = 0.14
 
@@ -45,9 +47,11 @@ def normals(a: np.ndarray, strength: float) -> np.ndarray:
     return n * 0.5 + 0.5
 
 
-def main() -> None:
+def main(only: list[str]) -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     for name, (file, blend, strength) in GROUNDS.items():
+        if only and name not in only:
+            continue
         img = Image.open(SRC / file).convert('RGB').resize((SIZE, SIZE), Image.LANCZOS)
         a = np.asarray(img).astype(np.float32) / 255
         if blend:
@@ -58,4 +62,4 @@ def main() -> None:
 
 
 if __name__ == '__main__':
-    main()
+    main(sys.argv[1:])

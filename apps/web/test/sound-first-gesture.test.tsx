@@ -116,7 +116,7 @@ describe('the battle cues and their rate', () => {
     fireEvent.pointerDown(document.body);
     await settle();
     const urls = fetched.mock.calls.map((call) => String((call as unknown[])[0]));
-    for (const cue of ['gunLight', 'gunHeavy', 'beam', 'zap', 'hitMetal', 'crunch', 'blast', 'boomShip', 'boomBig', 'rocketBurn', 'loot']) {
+    for (const cue of ['gunLight', 'gunHeavy', 'beam', 'zap', 'hitMetal', 'crunch', 'blast', 'boomShip', 'boomBig', 'rocketBurn', 'loot', 'block', 'ping']) {
       expect(urls).toContain(`/assets/audio/battle/${cue}.mp3`);
     }
     expect(urls).toContain('/assets/audio/premium/tap-v1.mp3');
@@ -134,5 +134,17 @@ describe('the battle cues and their rate', () => {
     expect(started[2]?.playbackRate.value).toBe(0.5);
     playSound('crate');
     expect(started[3]?.playbackRate.value).toBe(1);
+  });
+
+  it('starts a cue later when asked, so a sound meets what it is the sound of (savaş okunabilirliği R1)', async () => {
+    renderHook(() => { useSoundEffects(); });
+    fireEvent.pointerDown(document.body);
+    await settle();
+    playSound('weld', { delay: 0.4 });
+    expect(started[0]?.start).toHaveBeenCalledWith(0.4);
+    playSound('warp');
+    expect(started[1]?.start).toHaveBeenCalledWith(0);
+    playSound('claim', { delay: -2 });
+    expect(started[2]?.start, 'never in the past').toHaveBeenCalledWith(0);
   });
 });

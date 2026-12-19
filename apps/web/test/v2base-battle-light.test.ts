@@ -16,12 +16,16 @@ const warm = (f: Flash) => f.color[0] > f.color[2];
 const cold = (f: Flash) => f.color[2] > f.color[0];
 
 describe('what lights the deck', () => {
-  it('a lost ship flares warm where it burst, for about a third of a second', () => {
+  it('a lost ship flares warm where it burst, a short flare that does not wash the fight (savaş okunabilirliği R9)', () => {
     const f = one(moment({ kind: 'LOSS', by: 'BULWARK' }));
     expect(warm(f)).toBe(true);
     expect([f.x, f.y]).toEqual([10, 10]);
-    expect(f.life).toBeGreaterThanOrEqual(0.25);
-    expect(f.life).toBeLessThanOrEqual(0.45);
+    expect(f.life).toBe(0.18);
+  });
+
+  it('a falling building\'s flash is short too: a quarter second, the command centre\'s a third (R9)', () => {
+    expect(one(moment({ kind: 'FALL', by: 'HANGAR', size: 3 })).life).toBe(0.25);
+    expect(one(moment({ kind: 'FALL', by: 'COMMAND_CENTER', size: 4 })).life).toBe(0.35);
   });
 
   it('a bigger hull lights more deck; a falling building more still, the command centre most', () => {

@@ -354,10 +354,10 @@ export const vocabulary = {
     },
     GUARDIAN: {
       name: "Guardián",
-      tag: "Protege naves cercanas",
-      role: "Una escolta pesada que sigue a las naves aliadas y reduce el daño que reciben cerca de ella.",
-      pitch: "Hace que Francotiradores y Bombarderos aguanten mucho más bajo fuego. Su propio daño es bajo.",
-      detail: "El Guardián se queda junto a la nave aliada más cercana y los aliados próximos reciben menos daño. Los Lanceros lo perforan.",
+      tag: "Cubre a los aliados con su cúpula",
+      role: "Una escolta pesada que se queda junto a las naves aliadas y despliega una cúpula protectora a su alrededor.",
+      pitch: "Los Francotiradores y Bombarderos bajo su cúpula están a salvo del fuego que llega de fuera. Su propio daño es bajo.",
+      detail: "El Guardián se coloca junto a los aliados que reciben más fuego y despliega su cúpula. La cúpula detiene los disparos de fuera; un enemigo que entra dispara libremente. Desgastada, la cúpula cae un tiempo; un EMP la apaga al instante.",
     },
     LANCER: {
       name: "Lancero",

@@ -132,7 +132,7 @@ describe('K1b the Shield barrier holds, breaks under focused fire, and comes bac
 
 describe('K2 the Lancer pierces: its lance goes through every ship on its line (notebook §11.3)', () => {
   it('ships lined up behind its mark are struck too, the farther ones as the lance reaches them', () => {
-    const { s, a: [lancer], d: [front, back] } = stage(['LANCER'], ['GUARDIAN', 'SNIPER']);
+    const { s, a: [lancer], d: [front, back] } = stage(['LANCER'], ['BULWARK', 'SNIPER']); // no barrier, no dome
     put(lancer!, X, 22); put(front!, X, 14); put(back!, X + 0.3, 11.5);
     lancer!.pick = 'NEAREST';
     const at = new Map<number, number>();
@@ -149,7 +149,7 @@ describe('K2 the Lancer pierces: its lance goes through every ship on its line (
     expect(at.get(back!.idx)!).toBeGreaterThan(at.get(front!.idx)!);
   });
   it('a ship beside the line is not struck', () => {
-    const { s, a: [lancer], d: [front, aside] } = stage(['LANCER'], ['GUARDIAN', 'SNIPER']);
+    const { s, a: [lancer], d: [front, aside] } = stage(['LANCER'], ['BULWARK', 'SNIPER']);
     put(lancer!, X, 22); put(front!, X, 14); put(aside!, X + 4, 11.5);
     lancer!.pick = 'NEAREST';
     expect(hitsOn(s, 4).get(aside!.idx) ?? 0).toBe(0);
@@ -173,7 +173,7 @@ describe('K2 the Lancer pierces: its lance goes through every ship on its line (
     expect(lance.worn).toBeGreaterThan(round.worn * 1.5);
   });
   it('a ship standing in front of a Shield is struck by a lance aimed at the Shield (R2 P10)', () => {
-    const { s, a: [lancer], d: [guard, shield] } = stage(['LANCER'], ['GUARDIAN', 'SHIELD']);
+    const { s, a: [lancer], d: [guard, shield] } = stage(['LANCER'], ['BULWARK', 'SHIELD']); // a Guardian's dome would take it
     put(lancer!, X, 26); put(guard!, X, 21); put(shield!, X, 16);
     lancer!.pick = 'HEAVIEST';
     const lances: { to: number; through: readonly number[] }[] = [];

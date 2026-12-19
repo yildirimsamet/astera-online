@@ -13,7 +13,13 @@ export interface FieldTally {
   /** Damage each side's armour shrugged off (DEFLECT), and dealt by its dying ships' shrapnel (Faz 4). */
   deflected: Record<Team, number>;
   shrapnel: Record<Team, number>;
+  /** Each ship type's part (owner 2026-12-17), and who struck each ship last (its fall is theirs). */
+  deeds: Record<Team, Partial<Record<ShipType, Deeds>>>;
+  lastBy: Record<number, number>;
 }
+
+/** What a ship type of a side did on the field: harm done and taken, hull mended, rounds stopped, harm shrugged off, ships finished. */
+export interface Deeds { dealt: number; taken: number; healed: number; blocked: number; absorbed: number; kills: number }
 
 /** The battle's report card for one side (savaş kalbi §5.3): who hurt most, what its Shields stopped, what decided it. */
 export interface FieldStory {
@@ -31,7 +37,18 @@ const WINDOW = 3 * TICKS;
 const BEFORE = 2 * TICKS;
 
 export const newTally = (): FieldTally => ({ dealt: { ATTACK: {}, DEFENSE: {} }, blocked: { ATTACK: 0, DEFENSE: 0 }, downs: [], overloads: [],
-  deflected: { ATTACK: 0, DEFENSE: 0 }, shrapnel: { ATTACK: 0, DEFENSE: 0 } });
+  deflected: { ATTACK: 0, DEFENSE: 0 }, shrapnel: { ATTACK: 0, DEFENSE: 0 }, deeds: { ATTACK: {}, DEFENSE: {} }, lastBy: {} });
+
+const NONE: Deeds = { dealt: 0, taken: 0, healed: 0, blocked: 0, absorbed: 0, kills: 0 };
+/** Adds `n` to one of a ship's type's deeds. */
+function credit(t: FieldTally, u: Ship | undefined, key: keyof Deeds, n: number): void {
+  if (!u) return;
+  const d = t.deeds[u.team][u.ship] ??= { ...NONE };
+  d[key] += n;
+}
+
+/** Each ship type's part for `team`. */
+export const deedsOf = (t: FieldTally, team: Team): Partial<Record<ShipType, Deeds>> => t.deeds[team];
 
 export function tallyField(t: FieldTally, tick: number, events: readonly FieldEvent[], ships: readonly Ship[]): void {
   const of = (idx: number): Ship | undefined => ships.find((s) => s.idx === idx);
@@ -39,15 +56,24 @@ export function tallyField(t: FieldTally, tick: number, events: readonly FieldEv
     if (e.kind === 'HIT') {
       const by = of(e.by);
       if (by) t.dealt[by.team][by.ship] = (t.dealt[by.team][by.ship] ?? 0) + e.amount;
+      credit(t, by, 'dealt', e.amount);
+      credit(t, of(e.to), 'taken', e.amount);
+      t.lastBy[e.to] = e.by;
+    } else if (e.kind === 'HEAL') {
+      credit(t, of(e.by), 'healed', e.amount);
     } else if (e.kind === 'BLOCK') {
       const wall = of(e.to);
       if (wall) t.blocked[wall.team]++;
+      credit(t, wall, 'blocked', 1);
     } else if (e.kind === 'DOWN') {
       const u = of(e.to);
       if (u) t.downs.push({ tick, team: u.team, ship: u.ship });
+      const last = t.lastBy[e.to];
+      if (last !== undefined) credit(t, of(last), 'kills', 1);
     } else if (e.kind === 'DEFLECT') {
       const wall = of(e.to);
       if (wall) t.deflected[wall.team] += e.absorbed;
+      credit(t, wall, 'absorbed', e.absorbed);
     } else if (e.kind === 'SHRAPNEL') {
       // A burst's hits come in the same tick, from the dead ship: it fires nothing else once dead.
       const by = of(e.by);

@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { SHIP_TYPES } from '@astera/rules/base2d';
 import { shipLook } from '../src/v2base/shipLook.js';
 import { FX_ART } from '../src/v2base/siegeFxArt.generated.js';
-import { JET_FLICKER_RATE, forwardPace, jetsOf } from '../src/v2base/exhaust.js';
+import { JET_FLICKER_RATE, RAGE_JET, forwardPace, jetsOf } from '../src/v2base/exhaust.js';
 import { FLEET_V2_ASSET_MANIFEST } from '../src/ui/fleet-v2-assets.js';
 import { KIT_SHIPS } from '../src/v2base/kitModels.js';
 import { SHELL_RADIUS } from '@astera/rules/siege2d';
-import { SHIP_H, TETHER_S, fireOf, motesOf, ruinMotes, shakeOf, statusMotes, tetherMotes, type Mote, type Place } from '../src/v2base/siegeFx.js';
+import { MEND_FLOW_S, SHIP_H, fireOf, motesOf, ruinMotes, shakeOf, statusMotes, wellMotes, TEAR_ART, WELL_S, type Mote, type Place } from '../src/v2base/siegeFx.js';
 import type { SiegeMoment } from '../src/v2base/siegeView.js';
 
 /**
@@ -78,6 +78,13 @@ describe('v2 battle effects', () => {
   it('a ship in stealth burns no flames: its engines would give it away (owner 2026-12-09 M2, as the Yarık\'s cloak)', () => {
     expect(jetsOf({ idx: 0, ship: 'ASSASSIN', x: 10, y: 10, faded: true }, 0, 3, 1)).toEqual([]);
     expect(jetsOf({ idx: 0, ship: 'ASSASSIN', x: 10, y: 10, faded: false }, 0, 3, 1).length).toBeGreaterThan(0);
+  });
+
+  it('burns red-violet while a Rage capsule drives it (savaş okunabilirliği R5)', () => {
+    const plain = jetsOf({ idx: 0, ship: 'HUNTER', x: 10, y: 10 }, 0, 3, 1);
+    const raged = jetsOf({ idx: 0, ship: 'HUNTER', x: 10, y: 10, raged: true }, 0, 3, 1);
+    expect(raged.every((j) => j.color === RAGE_JET)).toBe(true);
+    expect(plain.some((j) => j.color === RAGE_JET)).toBe(false);
   });
 
   it('its engines burn behind it: longer the faster it goes, never still, at half the old flicker speed (H6, owner 2026-12-14)', () => {
@@ -453,6 +460,102 @@ describe('v2 battle effects', () => {
 });
 
 
+/**
+ * ONE SHOT, ONE OUTCOME (savaş okunabilirliği 2026-12-17 R1, R6). On the field the round's landing is its own moment:
+ * a hull hit pops hot, sized by how much of the ship it took; a glancing one pops smaller and its round skips away; a
+ * stopped one ends on the barrier and puts nothing on the hull.
+ */
+describe('v2 battle: one shot, one outcome (savaş okunabilirliği R1, R6)', () => {
+  const hull = (motes: readonly Mote[]): Mote[] => motes.filter((m) => m.art === 'HULL');
+  const onShip = (motes: readonly Mote[], x: number, y: number): Mote[] => motes.filter((m) => Math.hypot(m.from[0] - x, m.from[1] - y) < 0.01);
+
+  it('a field shot draws its flight and its weapon\'s mark, never the hull\'s hurt: that is its own moment', () => {
+    for (const by of SHIP_TYPES.filter((t) => t !== 'REPAIR')) {
+      const field = motesOf(moment({ by, to: 1, flight: 0.5, hurtApart: true }), none);
+      expect(hull(field), by).toEqual([]);
+      expect(field.some((m) => m.reach === 'ALONG' && m.to[0] === 13), `${by} still flies`).toBe(true);
+      // The siege has no landing moments: there the blow still lands by itself (a Vortex's twist never popped).
+      if (by !== 'VORTEX') expect(hull(motesOf(moment({ by, to: 1 }), none)).length, `${by} in the siege`).toBeGreaterThan(0);
+    }
+    const lance = motesOf(moment({ by: 'LANCER', x0: 10, y0: 30, x1: 10, y1: 10, flight: 0.6, through: [{ x: 10, y: 20, delay: 0.3 }], hurtApart: true }), none);
+    expect(onShip(lance, 10, 20), 'the lance strikes no ship on its line by itself').toEqual([]);
+  });
+
+  it('a hit pops on the hull it lands on, bigger as it takes more of the ship: light, medium, heavy', () => {
+    const pop = (weight: number) => motesOf(moment({ kind: 'HIT', by: 'HUNTER', from: 0, to: 1, x0: 10, y0: 4, x1: 10, y1: 10, amount: 9, weight }), none);
+    const [light, medium, heavy] = [pop(0.03), pop(0.1), pop(0.3)];
+    const size = (m: readonly Mote[]) => Math.max(...hull(m).map((x) => x.size[1]));
+    expect(hull(light)).toHaveLength(1);
+    expect(hull(light)[0]!.from[1]).toBe(10);
+    expect(hull(light)[0]!.delay).toBe(0);
+    expect(size(light)).toBeLessThan(size(medium));
+    expect(size(medium)).toBeLessThan(size(heavy));
+    expect(size(light)).toBeLessThanOrEqual(0.6);
+    expect(size(heavy)).toBeGreaterThanOrEqual(1.1);
+    expect(size(heavy), 'one blow never hides the fight (owner 2026-12-06)').toBeLessThanOrEqual(1.2);
+    const bits = (m: readonly Mote[]) => m.filter((x) => x.art === 'STREAK').length;
+    expect(bits(light)).toBeLessThan(bits(heavy));
+    // The same weight a step either side of a band edge lands in the band.
+    expect(size(pop(0.059))).toBeCloseTo(size(light), 9);
+    expect(size(pop(0.06))).toBeCloseTo(size(medium), 9);
+    expect(size(pop(0.15))).toBeCloseTo(size(heavy), 9);
+    // A hit with no weight (a building's, the siege's) draws as before: nothing on a building, a flicker on a wall.
+    expect(motesOf(moment({ kind: 'HIT', id: 'b1', x0: 10, y0: 10, x1: 10, y1: 10 }), none)).toEqual([]);
+  });
+
+  it('a glancing hit pops smaller by the share that got through, never under a third, and its round skips off sideways', () => {
+    const at = { from: 0, to: 1, x0: 10, y0: 4, x1: 10, y1: 10, amount: 4, weight: 0.1 };
+    const plain = Math.max(...hull(motesOf(moment({ kind: 'HIT', by: 'SWARM', ...at }), none)).map((m) => m.size[1]));
+    const glance = (share: number) => motesOf(moment({ kind: 'DEFLECT', by: 'SWARM', ...at, share }), none);
+    const half = glance(0.5);
+    expect(Math.max(...hull(half).map((m) => m.size[1]))).toBeCloseTo(plain * 0.5, 9);
+    expect(Math.max(...hull(glance(0.05)).map((m) => m.size[1]))).toBeCloseTo(plain * 0.35, 9);
+    const skip = half.filter((m) => m.art === 'STREAK' && m.reach === 'ALONG' && Math.hypot(m.to[0] - m.from[0], m.to[1] - m.from[1]) >= 1.6);
+    expect(skip, 'one round skipping off, far enough to read').toHaveLength(1);
+    expect(Math.abs(skip[0]!.to[0] - 10), 'off to a side, not straight back').toBeGreaterThan(0.8);
+    expect(skip[0]!.life).toBeLessThanOrEqual(0.25);
+    expect(half.some((m) => m.art === 'SPARK' && m.color === '#ffffff'), 'a white spark where it struck the plate').toBe(true);
+  });
+
+  it('a blocked shot ends on the barrier in front of the Shield and puts nothing on its hull', () => {
+    for (const by of SHIP_TYPES.filter((t) => t !== 'REPAIR' && t !== 'BOMBER' && t !== 'LANCER')) {
+      const motes = motesOf(moment({ by, from: 0, to: 1, x0: 10, y0: 20, x1: 10, y1: 10, flight: 0.4, hurtApart: true, blocked: true }), none);
+      expect(onShip(motes, 10, 10), by).toEqual([]);
+      const round = motes.filter((m) => m.reach === 'ALONG' && m.from[1] > 10.5);
+      expect(round.length, `${by} still flies`).toBeGreaterThan(0);
+      for (const m of round) expect(m.to[1], `${by} ends on the barrier, toward the shooter`).toBeGreaterThan(10.5);
+    }
+  });
+
+  it('a cleave sweeps from the struck ship into each ship beside it, in the shooter\'s colour, and is gone at once', () => {
+    const sweep = [{ idx: 2, x: 12, y: 10 }, { idx: 3, x: 8, y: 11 }];
+    const motes = motesOf(moment({ kind: 'HIT', by: 'BULWARK', from: 0, to: 1, x0: 10, y0: 4, x1: 10, y1: 10, amount: 17, weight: 0.1, sweep }), none);
+    for (const p of sweep) {
+      const run = motes.filter((m) => m.from[0] === 10 && m.from[1] === 10 && m.to[0] === p.x && m.to[1] === p.y);
+      expect(run.length, String(p.idx)).toBeGreaterThan(0);
+      for (const m of run) expect(m.delay + m.life).toBeLessThanOrEqual(0.3);
+    }
+    const theirs = motesOf(moment({ kind: 'HIT', by: 'BULWARK', from: 0, to: 1, x0: 10, y0: 4, x1: 10, y1: 10, amount: 17, weight: 0.1, sweep, foe: true }), none);
+    const colour = (m: readonly Mote[]) => m.find((x) => x.to[0] === 12 && x.to[1] === 10)!.color;
+    expect(colour(theirs)).not.toBe(colour(motes));
+  });
+});
+
+describe('v2 battle: an Assassin\'s first strike (savaş okunabilirliği R8)', () => {
+  it('lands as a heavy hit whatever it took, with a sickle cut across the hull in its colour, there and gone in 0.2 s', () => {
+    const at = { kind: 'HIT' as const, by: 'ASSASSIN' as const, from: 0, to: 1, x0: 10, y0: 4, x1: 10, y1: 10, amount: 73, weight: 0.03 };
+    const plain = motesOf(moment(at), none);
+    const first = motesOf(moment({ ...at, first: true }), none);
+    const big = (m: readonly Mote[]) => Math.max(...m.filter((x) => x.art === 'HULL').map((x) => x.size[1]));
+    expect(big(first)).toBeGreaterThan(big(plain));
+    expect(big(first)).toBeGreaterThanOrEqual(1.1);
+    const tear = first.filter((m) => m.art === TEAR_ART);
+    expect(tear).toHaveLength(1);
+    expect(tear[0]!.delay + tear[0]!.life).toBeLessThanOrEqual(0.2);
+    expect(plain.some((m) => m.art === TEAR_ART)).toBe(false);
+  });
+});
+
 describe('v2 battle: a lobbed shell marks where it lands', () => {
   it('a Bomber\'s shell draws a dashed ring on the ground at its mark, closing to the blast\'s reach as it falls (decision support: step out)', () => {
     const shell = moment({ kind: 'BLOW', by: 'BOMBER', to: undefined, x1: 20, y1: 22, flight: 1.2 });
@@ -477,10 +580,47 @@ describe('v2 battle: a lobbed shell marks where it lands', () => {
   });
 });
 
+/**
+ * A VORTEX WELL (savaş okunabilirliği R5; VFX brief): where a Vortex's round lands, space twists for 2.5 s and drags
+ * and slows the ships in it. Drawn from the rules' wells: a dark violet swirl on the deck, its reach wide, turning slowly,
+ * gone over its last 0.3 s.
+ */
+describe('v2 battle: a Vortex well on the deck', () => {
+  it('lies on the deck where the well is, as wide as its reach, turning, held as far into its life as it has run', () => {
+    expect(WELL_S).toBe(2.5);
+    const [w, ...rest] = wellMotes([{ x: 8, y: 9, radius: 3, left: 2 }]);
+    expect(rest).toEqual([]);
+    expect(w!.mote.ground).toBe(true);
+    expect(w!.mote.from).toEqual([8, 9, expect.any(Number)]);
+    expect(w!.mote.size[1]).toBeCloseTo(6, 6);
+    expect(w!.mote.spin).not.toBe(0);
+    expect(w!.mote.life).toBe(WELL_S);
+    expect(w!.age).toBeCloseTo(0.5, 9);
+    // Gone over its last 0.3 s.
+    expect(w!.mote.fade[1] * WELL_S).toBeCloseTo(0.3, 6);
+  });
+
+  it('a well that has run out is not drawn', () => {
+    expect(wellMotes([{ x: 8, y: 9, radius: 3, left: 0 }])).toEqual([]);
+  });
+});
+
 /** Savaş kalbi §10.5 lane 3: what a ship is going through stays drawn on it while it lasts (the old `battleView` gap). */
 describe('v2 battle: a ship wears its state', () => {
   const ship = (over: Partial<Parameters<typeof statusMotes>[0][number]> = {}) =>
     ({ idx: 1, ship: 'SNIPER' as const, x: 10, y: 12, h: 1.4, health: 1, jammed: false, ...over });
+
+  it('torn armour glows in hot seams on the hull for as long as it is torn (savaş okunabilirliği R5)', () => {
+    const torn = statusMotes([ship({ shredded: true })], 1).filter((h) => h.mote.art === 'CRACK');
+    expect(torn).toHaveLength(1);
+    expect(torn[0]!.mote.color).toMatch(/^#ff/i);
+    expect(statusMotes([ship()], 1).some((h) => h.mote.art === 'CRACK')).toBe(false);
+  });
+
+  it('one state mark a ship at a time: a jam over torn armour; the smoke of its wounds apart (R5)', () => {
+    const arts = statusMotes([ship({ jammed: true, shredded: true, health: 0.4 })], 1).map((h) => h.mote.art).sort();
+    expect(arts).toEqual(['ARC', 'SMOKE']);
+  });
 
   it('a whole, free ship carries nothing', () => {
     expect(statusMotes([ship()], 3)).toEqual([]);
@@ -630,28 +770,53 @@ describe('v2 battle: a ruin burns on', () => {
 });
 
 /**
- * A MENDING LINK (review C8; VFX brief): while a Repair ship keeps mending, a thin green link runs from its nose to the
- * hull it mends and follows both; with no mend for a second it is gone. The short flash per mend stays.
+ * A MEND'S FLOW (savaş okunabilirliği R2, owner 2026-12-17: "görünüm olarak kısa akışa çevirebiliriz"): each mend sends a
+ * few small green packets on a short arc from the Repair ship's nose to the hull it mends, there and gone in 0.35 s. No
+ * standing link: a mend is feedback, never in front of a threat. A tired mender (`pace`, the rules' mend fatigue) sends
+ * fewer.
  */
-describe('a mending link', () => {
+describe('a mend\'s flow', () => {
   const healer: Place = { x: 10, y: 10, h: 2, yaw: 0, width: 1.4 };
   const mended: Place = { x: 14, y: 11, h: 3, yaw: 0, width: 1.2 };
+  const place = (idx: number) => (idx === 0 ? healer : idx === 1 ? mended : undefined);
+  const heal = (over: Partial<SiegeMoment> = {}) => motesOf(moment({ kind: 'HEAL', by: 'REPAIR', from: 0, to: 1, x0: 10, y0: 10, x1: 14, y1: 11, ...over }), place);
+  const packets = (motes: readonly Mote[]) => motes.filter((m) => m.reach === 'ALONG');
 
-  it('runs from the healer\'s nose to the mended hull while mends keep coming', () => {
-    const [link, ...rest] = tetherMotes([{ from: healer, to: mended, since: 0.2 }]);
-    expect(rest).toEqual([]);
-    expect(link!.mote.reach).toBe('BEAM');
-    expect(Math.hypot(link!.mote.from[0] - healer.x, link!.mote.from[1] - healer.y)).toBeGreaterThan(0.3);
-    expect(link!.mote.to).toEqual([mended.x, mended.y, mended.h]);
-    expect(link!.mote.color).toMatch(/^#[0-9a-f]{6}$/i);
-    expect(link!.age).toBeCloseTo(0.2);
-    expect(link!.mote.life).toBe(TETHER_S);
+  it('flows in a few small packets on a short arc from the healer\'s nose to the mended hull, gone within 0.35 s', () => {
+    const motes = heal();
+    expect(MEND_FLOW_S).toBe(0.35);
+    const flow = packets(motes);
+    expect(flow).toHaveLength(3);
+    for (const m of flow) {
+      expect(Math.hypot(m.from[0] - healer.x, m.from[1] - healer.y), 'from the nose, not the middle').toBeGreaterThan(0.3);
+      expect(m.to).toEqual([mended.x, mended.y, mended.h]);
+      expect(m.lob, 'a short arc').toBeGreaterThan(0);
+      expect(m.delay + m.life).toBeLessThanOrEqual(MEND_FLOW_S + 1e-9);
+      expect(m.size[1], 'small').toBeLessThanOrEqual(0.2);
+    }
+    expect(new Set(flow.map((m) => m.delay)).size, 'one after another').toBe(3);
   });
 
-  it('is gone once no mend has come for a while, and fades out on the way', () => {
-    expect(tetherMotes([{ from: healer, to: mended, since: TETHER_S + 0.01 }])).toEqual([]);
-    const [link] = tetherMotes([{ from: healer, to: mended, since: 0 }]);
-    expect(link!.mote.fade[1]).toBeGreaterThan(0);
+  it('draws no line between them: nothing stretched from end to end', () => {
+    expect(heal().filter((m) => m.reach === 'BEAM')).toEqual([]);
+  });
+
+  it('its crosses still rise off the mended hull as the flow arrives', () => {
+    const plus = heal().filter((m) => m.art === 'PLUS');
+    expect(plus.length).toBeGreaterThan(0);
+    for (const m of plus) expect(m.delay).toBeGreaterThanOrEqual(MEND_FLOW_S * 0.5);
+  });
+
+  it('a tired mender sends fewer packets: three at full strength, two past the charge, one near the floor', () => {
+    expect(packets(heal({ pace: 1 }))).toHaveLength(3);
+    expect(packets(heal({ pace: 0.7 }))).toHaveLength(2);
+    expect(packets(heal({ pace: 0.4 }))).toHaveLength(1);
+  });
+
+  it('a mend\'s splash on a hull beside its mark draws only the rising crosses', () => {
+    const splash = heal({ splash: true });
+    expect(packets(splash)).toEqual([]);
+    expect(splash.some((m) => m.art === 'PLUS')).toBe(true);
   });
 });
 

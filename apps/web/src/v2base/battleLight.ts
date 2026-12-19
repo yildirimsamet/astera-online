@@ -9,7 +9,7 @@ import type { SiegeMoment } from './siegeView.js';
  * numbers (`BATTLE_LIGHT`) and lights its own picture and normal map with them, so raised plates catch it and seams stay dark.
  *
  * VFX brief: what, a blast's light falling from where it burst onto the plates around it for a third of a second; asset, no
- * picture, the ground's own art (`ground/apron*.webp`) lit by the shader; why, the deck answers the fight, warm for fire,
+ * picture, the ground's own art (`ground/deck*.webp`) lit by the shader; why, the deck answers the fight, warm for fire,
  * blue for a shield, and its size tells how heavy the blow was.
  */
 export interface Flash {
@@ -48,10 +48,11 @@ export function flashesOf(m: SiegeMoment, place: (idx: number) => Place | undefi
   const at = (x: number, y: number, h: number, reach: number, color: Flash['color'], peak: number, life: number, delay = 0): Flash[] =>
     [{ x, y, h, reach, color, peak, life, delay }];
   switch (m.kind) {
-    case 'LOSS': return at(src?.x ?? m.x0, src?.y ?? m.y0, src?.h ?? SHIP_H, 2.5 + bulk * 2.5, FIRE, 1.2, 0.34);
+    // Short (savaş okunabilirliği R9): the burst lights the deck and is gone, never a wash over the fight.
+    case 'LOSS': return at(src?.x ?? m.x0, src?.y ?? m.y0, src?.h ?? SHIP_H, 2.5 + bulk * 2.5, FIRE, 1.2, 0.18);
     case 'FALL': {
       const cc = m.by === 'COMMAND_CENTER';
-      return at(m.x0, m.y0, (m.size ?? 3) * 0.6, (m.size ?? 3) * (cc ? 3 : 2.4), FIRE, cc ? 1.8 : 1.5, cc ? 0.6 : 0.45);
+      return at(m.x0, m.y0, (m.size ?? 3) * 0.6, (m.size ?? 3) * (cc ? 3 : 2.4), FIRE, cc ? 1.8 : 1.5, cc ? 0.35 : 0.25);
     }
     case 'TRAP': return m.by === 'PULSE_SPRING' ? [] : at(m.x1, m.y1, 1.2, 5, FIRE, 1.3, 0.36);
     case 'SHATTER': return at(m.x0, m.y0, src?.h ?? SHIP_H, 2 + bulk * 2.5, SHIELD, 1.1, 0.3);

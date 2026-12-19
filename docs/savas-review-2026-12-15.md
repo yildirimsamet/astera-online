@@ -64,7 +64,7 @@ Var olan efektler (`motesOf`):
 | C5 | **Yıkılan bina sadece kararıyor.** Üstünde yangın, duman ya da çatlak yok. | `kusatma-yakin.webp` (kararmış kareler) | Yıkık binada sürekli ince duman sütunu, köz ışığı ve devrilmiş parça. Kalıcı. | P1 |
 | C6 | **Hit stop ve sarsıntı yok** (yalnız FALL/TRAP sarsıyor). Büyük anlar (Lancer'ın delici atışı, CC'nin düşüşü, Kalkan'ın kırılması) ağırlık hissi vermiyor. | `shakeOf` | Yalnız 3 büyük anda 40–60 ms yavaşlama ve yönlü küçük sarsıntı (GF-05/06). Kalabalık vuruşlarda asla. | P2 |
 | C7 | **Namlu ateşi gemiyi aydınlatmıyor.** Ateşler gövdede ve zeminde ışık yapmıyor; sahne düz kalıyor. | — | Tur 4, D2. | P1 |
-| C8 | **Heal ışını ince ve kısa**, tamir okunmuyor. | — | Tamir eden ile edilen arasında sürekli bir bağ (soluk dalgalanan ip) ve hedef gövdede yukarı süzülen yeşil parçacık. | P2 |
+| C8 | **Heal ışını ince ve kısa**, tamir okunmuyor. | — | ~~Tamir eden ile edilen arasında sürekli bir bağ (soluk dalgalanan ip) ve hedef gövdede yukarı süzülen yeşil parçacık.~~ **Yerini R2 aldı (2026-12-17):** sürekli ip cepheyi yeşil çizgilerle boğuyordu; artık 0,35 sn'lik kısa akış (`STREAK` paketleri, sayısı tamirin gücünü söyler) ve gövdede `PLUS`. Bkz. `savas-okunabilirlik-plani-2026-12-17.md` R2. | P2 |
 | C9 | **Egzozlar** yeni gövdelerde doğru noktada ve gövde renginde (`e954341d`). Eksik: hızlanırken alev uzayıp parlaklaşıyor ama ısı titreşimi yok. | — | İsteğe bağlı; düşük öncelik. | P2 |
 
 **Her yeni efekt için VFX briefi zorunlu** (3 satır: fiziksel olarak ne oluyor, hangi asset, neden). Uygulama planında her
@@ -106,6 +106,7 @@ C-maddesi kendi briefiyle gelecek.
 - **Sonradan yapıldı:** A2 (`2009d52e`), B2 (`947a423c`), C6 (`320900d3`), C8 (`10e8091d`), E3 (`2db6b354`), E2 tamir sesi + tüm savaş sesleri ≤1,5 sn (`602d3d8c`). C3 zaten vardı.
 - **Owner kararları (2026-12-15 akşam):** B3 hayır, kamera kendi kendine hareket etmez. D2 evet: hafif, cihazı yormayan, çirkin olmayan. Savaş sesleri en fazla 1–1,5 sn.
 - **D2 + C7 yapıldı** (`be20cafb`): patlama, düşen bina, tuzak, bomba ve kırılan bariyer zemini 0,3 sn aydınlatıyor; meydanda ve üste aynı zemin. E2 iniş sesi artık gereksiz: filo meydandan uçarak giriyor, iniş anı yok.
+- **D2 kısaldı (2026-12-17, okunabilirlik):** kayıp kartı 0,34 → 0,18 sn, düşen bina 0,45 → 0,25 sn (KO 0,6 → 0,35); zemin her vuruşta yanıp sönmesin.
 - **Açık:** bloom + ışığın S22 kare süresi ölçümü.
 
 ## Owner listesi 2026-12-15 gece (savaş güzelleştirmesi bitince, sırayla)

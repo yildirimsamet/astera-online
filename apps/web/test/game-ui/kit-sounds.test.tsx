@@ -25,7 +25,7 @@ beforeEach(() => { vi.mocked(playSound).mockClear(); });
 afterEach(() => { vi.useRealTimers(); });
 
 describe('the picked sounds', () => {
-  it.each(['rattle', 'unseal', 'rankup', 'tick', 'charge', 'refuse', 'lever', 'tab'])('ships %s as a file the mixer loads', (cue) => {
+  it.each(['rattle', 'unseal', 'rankup', 'tick', 'charge', 'refuse', 'lever', 'tab', 'call'])('ships %s as a file the mixer loads', (cue) => {
     expect(existsSync(`public/assets/audio/premium/${cue}-v1.mp3`)).toBe(true);
   });
 });

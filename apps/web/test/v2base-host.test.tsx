@@ -7,6 +7,9 @@ import { useContext } from 'react';
 import { BaseScreenContext, useBaseGame } from '../src/v2base/baseGame.js';
 
 const api = vi.hoisted(() => ({ v2Raids: vi.fn(), v2RaidLog: vi.fn() }));
+const felt = vi.hoisted(() => ({ playSound: vi.fn(), haptic: vi.fn() }));
+vi.mock('../src/lib/sound.js', async (actual) => ({ ...await actual<Record<string, unknown>>(), playSound: felt.playSound }));
+vi.mock('../src/lib/haptics.js', async (actual) => ({ ...await actual<Record<string, unknown>>(), haptic: felt.haptic }));
 vi.mock('../src/api/context.js', () => ({ useApi: () => api }));
 vi.mock('../src/ui/Toast.js', () => ({ useToast: () => () => undefined }));
 vi.mock('../src/v2base/V2Shell.js', () => ({ V2Shell: ({ shown, story, onHands }: { shown: boolean; story: string | null; onHands: (busy: boolean) => void }) => <><button type="button" data-shown={shown} data-story={story ?? ''}>base screen</button><button type="button" onClick={() => { onHands(true); }}>place</button></> }));
@@ -45,6 +48,16 @@ const host = (open: boolean, over: { onOpen?: () => void; onClose?: () => void; 
 describe('v2 base over the galaxy', () => {
   beforeEach(() => { api.v2Raids.mockResolvedValue([raid]); });
   afterEach(() => { cleanup(); });
+
+  it('a fleet come over its target beeps twice and buzzes lightly, once (owner 2026-12-18: "dıt dıt")', async () => {
+    felt.playSound.mockClear();
+    felt.haptic.mockClear();
+    render(host(false));
+    await screen.findByText('galaxy 1');
+    await waitFor(() => { expect(felt.playSound).toHaveBeenCalledWith('call'); });
+    expect(felt.playSound.mock.calls.filter(([cue]) => cue === 'call')).toHaveLength(1);
+    expect(felt.haptic).toHaveBeenCalledWith('warn');
+  });
 
   it('a v1 server has no base game', () => {
     render(<Galaxy />);

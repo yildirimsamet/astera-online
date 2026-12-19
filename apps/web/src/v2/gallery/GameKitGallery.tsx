@@ -13,7 +13,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import {
   ActionRow, ActionTile, Banner, BottomNav, CLAN_LEVEL_ART, MenuTile, ShopTile, SiteRow, SiteTag, TileGrid, CargoBar, Chip, ClanEmblem, ClanLevelBadge, CoachMark, ContextCard, ContextStrip, CostLine, CountBadge, CutPlate, DropGroup, DropPanel, PickRow, Tally, NewsList, NewsRow, Dialog, Dot, Emblem, EmptyState, GainStat, GameButton, GameHold,
   FLAG_IDS, FreeSlot, GameTabs, Glyph, HonorBadge, InfoPeek, LanguagePicker, LevelBadge, Lever, ListRow, LockBadge, Medallion, MultiplierBadge, Plate, ProgressBar, QueueSlot, RangeBars,
-  BattleResult, BattleScore, DeployBand, DustCurtain, FloatWord, HaulList, PickLine, TroopCard, ResourceHud, RewardPod, RoundButton, SectionTag, StatusChip, SheetFrame, Slider, SpendBar, StatPlaque, StoreGauge, TextField, Timer, TimerPlate, TimerRow, Toggle, UnitBay, UnitCard, WorldCard,
+  BattleResult, BattleScore, DeployBand, DustCurtain, FloatWord, HaulList, PickLine, TroopCard, ResourceHud, SkillBar, SkillButton, SkillPick, RewardPod, RoundButton, SectionTag, StatusChip, SheetFrame, Slider, SpendBar, StatPlaque, StoreGauge, TextField, Timer, TimerPlate, TimerRow, Toggle, UnitBay, UnitCard, WorldCard,
   Well, ART_ICONS, ArtIcon, DOCK_ART, GLYPH_IDS, artIconSrc, type FlagId, type HudResource, FactGrid, ForceBalance, PortraitTile, ShipCard, StatBar, UnitStage,
 } from '../../game-ui/index.js';
 import type { Language } from '../../i18n/languages.js';
@@ -388,6 +388,13 @@ function ContextParts() {
       >
         Görüşte · 39 gemi
       </ContextCard>
+      <ContextCard
+        tone="hostile" inline glyph="attack" eyebrow="Filon hedefin üstünde" title="Thistle-263"
+        timer={{ remaining: 265, total: 300, text: '4 dk 25 sn' }}
+        actions={<GameButton tone="action" size="sm" heavy glyph="attack" onPress={noop}>Savaşı başlat</GameButton>}
+        tools={<RoundButton small glyph="eye" label="Bak" onPress={noop} />}
+        dismissLabel="Kapat" onDismiss={noop}
+      />
       <ContextCard tone="self" glyph="asteroid" eyebrow="Galaksi olayı" title="Asteroid yağmuru" timer={{ remaining: 1_800, total: 5_400 }} dismissLabel="Kapat" onDismiss={noop}>
         Oluşma ×2 · 30 dk 00 sn kaldı
       </ContextCard>
@@ -724,23 +731,33 @@ function CurtainDemo() {
 function BattleDemo() {
   const [chosen, setChosen] = useState<number | null>(0);
   const [word, setWord] = useState<{ id: number; text: string } | null>(null);
+  const [power, setPower] = useState<string | null>(null);
+  const [taken, setTaken] = useState(1);
   return (
     <div className="gk-well grid gap-2 p-2">
-      <div className="flex items-start justify-between">
-        <HaulList title="Alınabilecek" rows={[{ art: RESOURCE_ART.alloy, label: 'Alaşım', value: '128.400' }, { art: RESOURCE_ART.crystal, label: 'Kristal', value: '96.250' }]} />
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        {[0, 0.4, 1].map((fill) => (
+          <HaulList key={fill} title={fill === 0 ? 'Alınabilecek' : 'Kargo'} cargo={{ fill, label: `Kargo roketi %${String(fill * 100)} dolu` }}
+            rows={[{ art: RESOURCE_ART.alloy, label: 'Alaşım', value: '128.400' }, { art: RESOURCE_ART.crystal, label: 'Kristal', value: '96.250' }, { art: RESOURCE_ART.deuterium, label: 'Döteryum', value: '19' }]} />
+        ))}
         <BattleScore percent={66} stars={2} caption="Yıkım" label="%66 yıkım, 3 yıldızdan 2" />
       </div>
       <FloatWord word={word} />
       <PickLine text={chosen === null ? null : `${SHIP_ROW[chosen]!.name} · Seviye ${String(chosen + 1)} · ×${String(SHIP_ROW[chosen]!.left)} kaldı`} />
+      <SkillBar label="Kapsüller">
+        {CAPSULE_ROW.map((cap) => (
+          <SkillButton key={cap.name} name={cap.name} art={CAPSULE_ART[cap.type].art} accent={CAPSULE_ART[cap.type].color} left={cap.left}
+            selected={power === cap.type} onSelect={() => { setPower((was) => (was === cap.type ? null : cap.type)); }} />
+        ))}
+      </SkillBar>
       <DeployBand groups={[
         SHIP_ROW.map((ship, i) => (
           <TroopCard key={ship.name} name={ship.name} art={shipArt(ship.type)} left={ship.left} level={i + 1} levelLabel={`Seviye ${String(i + 1)}`} selected={chosen === i}
             onSelect={() => { setChosen(i); setWord((w) => ({ id: (w?.id ?? 0) + 1, text: 'Binaya bu kadar yakına inilmez' })); }} />
         )),
-        CAPSULE_ROW.map((cap) => (
-          <TroopCard key={cap.name} name={cap.name} art={CAPSULE_ART[cap.type].art} accent={CAPSULE_ART[cap.type].color} left={cap.left} selected={false} onSelect={() => undefined} />
-        )),
       ]} />
+      <SkillPick name="Öfke" effect="Alandaki gemiler 10 sn daha hızlı ve sert vurur" art={CAPSULE_ART.RAGE.art} accent={CAPSULE_ART.RAGE.color}
+        have={3} chosen={taken} onChange={setTaken} />
     </div>
   );
 }
@@ -766,12 +783,13 @@ function ResultDemo() {
         <BattleResult key={round} tone={win ? 'win' : 'loss'} title={win ? 'Zafer' : 'Yenilgi'} stars={win ? 2 : 0} starsLabel={win ? '3 yıldızdan 2' : '3 yıldızdan 0'}
           detail={win ? '%66 yıkım' : '%31 yıkım'}
           rows={win ? [
-            { art: RESOURCE_ART.alloy, label: 'Alaşım', value: 128_400, format: tr, warn: 'Depoya 40.000 sığar, gerisi kaybolur' },
-            { art: RESOURCE_ART.crystal, label: 'Kristal', value: 96_250, format: tr },
+            { art: RESOURCE_ART.alloy, label: 'Alaşım', value: 128_400, format: tr, warn: 'Depo dolu, kaybolur' },
+            { art: RESOURCE_ART.crystal, label: 'Kristal', value: 96_250, format: tr, warn: 'Depo dolu, kaybolur' },
+            { art: RESOURCE_ART.deuterium, label: 'Döteryum', value: 19, format: tr, warn: 'Depoya 10 sığar, gerisi kaybolur' },
             { art: V2_ART.trophy, label: 'Kupa', value: 14, format: (n) => `+${String(n)}`, tone: 'good' },
           ] : [{ art: V2_ART.trophy, label: 'Kupa', value: 9, format: (n) => `−${String(n)}`, tone: 'bad' }]}
           {...(win ? { note: 'Filo ganimetle 2 dk 10 sn sonra üste' } : {})}
-          ships={{ title: 'Filo', list: [{ art: shipArt('SWARM'), label: 'Sürü: 12 gönderildi, 5 kayıp', used: 12, lost: 5 }, { art: shipArt('SNIPER'), label: 'Nişancı: 4 gönderildi, 0 kayıp', used: 4, lost: 0 }] }}
+          ships={{ title: 'Filo', hint: 'Gemiye dokun: ne yaptığını gör', list: [{ art: shipArt('SWARM'), label: 'Sürü: 12 gönderildi, 5 kayıp', used: 12, lost: 5, best: true, onOpen: () => undefined }, { art: shipArt('SNIPER'), label: 'Nişancı: 4 gönderildi, 0 kayıp', used: 4, lost: 0, onOpen: () => undefined }] }}
           action={{ label: 'Üsse dön', onPress: () => { setRound((n) => n + 1); } }} />
       </div>
       <div className="flex justify-center gap-2">

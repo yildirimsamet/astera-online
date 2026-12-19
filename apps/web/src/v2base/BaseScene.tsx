@@ -5,7 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { whenIdle } from '../lib/idle.js';
 import { QUALITY_PRESETS, useRenderQuality } from '../lib/quality.js';
 import { useScaledDprCap } from '../lib/uiScale.js';
-import { useLoadingActive } from './sceneReady.js';
+import { SceneLoading, ScenePending, SceneShaders, useLoadingActive } from './sceneReady.js';
 import { downgradePhysical, texturesOf } from './warm.js';
 import { groupByNode, phaseOf, reachOf, type SceneItem } from './baseView.js';
 import { BaseFx, type SpotHandle } from './BaseFx.js';
@@ -75,12 +75,14 @@ interface Props {
   home?: number;
   /** More of the world drawn with the base (the live raid's ships and effects). */
   children?: ReactNode;
+  /** Given: the scene is not drawn until its shaders are compiled behind the arrival dust, then this is told once (`SceneShaders`). */
+  onWarm?: () => void;
 }
 
 const NO_HANDS: Hands = {};
 const NOTHING: readonly SceneItem[] = [];
 
-export function BaseScene({ items, selected = null, alsoSelected = [], wallArrows = [], panning = false, flagged = [], ghost = null, busy, live, motion, hands = NO_HANDS, movable = false, grid, focus = null, pose, awake = true, reach, turned, home, children }: Props) {
+export function BaseScene({ items, selected = null, alsoSelected = [], wallArrows = [], panning = false, flagged = [], ghost = null, busy, live, motion, hands = NO_HANDS, movable = false, grid, focus = null, pose, awake = true, reach, turned, home, children, onWarm }: Props) {
   const quality = useRenderQuality();
   const preset = QUALITY_PRESETS[quality];
   const dprCap = useScaledDprCap(preset.dprCap);
@@ -116,20 +118,22 @@ export function BaseScene({ items, selected = null, alsoSelected = [], wallArrow
   ], [held]);
   return (
     <Canvas frameloop={awake ? 'always' : 'never'} shadows="percentage" dpr={[1, dprCap]} gl={{ antialias: true, alpha: false }} style={{ touchAction: 'none' }}>
+      <SceneLoading>
       <CameraRig focus={focus} hands={hand} awake={awake} {...(reach === undefined ? {} : { reach })} {...(pose === undefined ? {} : { pose })} {...(turned === undefined ? {} : { turned })} {...(home === undefined ? {} : { home })} />
       {!awake && <Warm />}
+      {onWarm && <SceneShaders onWarm={onWarm} />}
       {/* An airless moon: a hard sun from the upper left, the dust's own light coming back up. */}
       <hemisphereLight args={['#d3def5', '#9aa0ab', 1.35]} />
       <Sun />
       <SkyStars />
-      <Suspense fallback={null}><GroundPlane /></Suspense>
+      <Suspense fallback={<ScenePending />}><GroundPlane /></Suspense>
       <EdgeLamps />
       {grid !== undefined && <HomeGrid items={items} held={held} shown={grid} />}
-      <Suspense fallback={null}>
+      <Suspense fallback={<ScenePending />}>
         <Land seed={LAND_SEED} />
       </Suspense>
       <Slabs items={models} />
-      <Suspense fallback={null}><WallField items={items} /></Suspense>
+      <Suspense fallback={<ScenePending />}><WallField items={items} /></Suspense>
       {ghost?.left?.map((i) => <Footprint key={`left:${i.id}`} x={i.wx} z={i.wz} w={i.w} h={i.h} color={MARK.left} fill={0.3} faint />)}
       {selected && held.length === 0 && <Footprint x={selected.wx} z={selected.wz} w={selected.w} h={selected.h} color={MARK.self} fill={0.12} arrows={movable && wallArrows.length === 0} />}
       {held.length === 0 && !panning && wallArrows.length > 0 && <WallArrows arrows={wallArrows} />}
@@ -139,21 +143,22 @@ export function BaseScene({ items, selected = null, alsoSelected = [], wallArrow
       {held.map((i) => <Footprint key={`held:${i.id}`} x={i.wx} z={i.wz} w={i.w} h={i.h} color={ghost?.fits ? MARK.good : MARK.bad} fill={0.55} arrows={held.length === 1} />)}
       {held[0] && ghost?.reach && <Reach x={held[0].wx} z={held[0].wz} reach={ghost.reach} />}
       <BuildingModels items={built} live={live} selectedId={held.length > 0 ? null : selected?.id ?? null} motion={motion} onSpot={onSpot} />
-      <Suspense fallback={null}><BaseFx ref={work} /></Suspense>
+      <Suspense fallback={<ScenePending />}><BaseFx ref={work} /></Suspense>
       <SpriteLayer items={painted} live={live} selectedId={held.length > 0 ? null : selected?.id ?? null} motion={motion} />
       {(models.length > 0 || modelsHeld.length > 0) && (
-        <Suspense fallback={null}>
+        <Suspense fallback={<ScenePending />}>
           <Kit items={models} ghost={modelsHeld} motion={motion} />
         </Suspense>
       )}
       {busy && busy.size > 0 && (
-        <Suspense fallback={null}>
+        <Suspense fallback={<ScenePending />}>
           <BusySites busy={busy} sites={items} />
         </Suspense>
       )}
       {builtHeld.length > 0 && <BuildingModels items={builtHeld} lifted />}
       {lifted.length > 0 && <SpriteLayer items={lifted} lifted />}
       {children}
+      </SceneLoading>
     </Canvas>
   );
 }

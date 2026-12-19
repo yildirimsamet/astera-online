@@ -89,6 +89,26 @@ const GOLDEN: Record<string, Record<string, string>> = {
     emptySky: '5c757ab2@1855 ATTACK 100% 3★',
     homeHolds: '110e7488@451 DEFENSE 0% 0★',
   },
+  // 2026-12-16: v4.2 — the fleet's craft (docs/savas-zekasi-plani-2026-12-16.md). F1: a ship sticks with its pick, drones
+  // keep their locks, a pressed gun stays on its threat, the nose has weight, a mend shows what it put back. Not yet
+  // shipped: F2–F4 move these pins as they land. 2026-12-17, F2: the side's commander (menders, Guardians, peel) at
+  // 2 Hz, a taunt on every decision, foes ranged by time to fire, the nose weighed between flight and mark, a gun back
+  // onto its stop line, a mend lands where it can, no shot at a ship the ledger (in flight and aimed, after armour)
+  // already finishes; in the siege a ship keeps its aim through a breach whose way turns back. F3: each gun weighs its
+  // foes by what its weapon does where its shot lands (mind/utility.ts), the Bomber leads its mark (plan Z5), the clocks
+  // run down before anything reads the field, a drone peeling the tank it is locked on keeps its lock. F4: a Shield
+  // screens the ship the far guns strike (it leaves the march for it), every ship picks its mark before any picks its
+  // place; the commitment measured (a ship holds its pick half again as firmly, a mender a quarter), and a Shield keeps
+  // screening a ship whose far fire its taunt draws. The siege begins as the field is won, each ship flying on from where
+  // it stood at its own pace (owner 2026-12-17). F6: the siege's menders and Guardians take the field's commander (who
+  // mends whom, where each Guardian's dome sits; mind/siegeCommander.ts), a mend lands as on the field (`mendLanding`).
+  // Owner 2026-12-17 (questions 1–17): a Bomber's shell flies at least 0.75 s and a Bomber weighs a dome on its way, a
+  // Shredder weighs armour nobody strikes yet half a gun, a fighter holds a peel twice as firmly.
+  'v4.2': {
+    fieldAndSiege: 'c55853f9@5301 ATTACK 100% 3★',
+    emptySky: 'c243e0ee@4299 ATTACK 100% 3★',
+    homeHolds: 'af998a97@436 DEFENSE 0% 0★',
+  },
 };
 
 describe('siege2d golden battles', () => {

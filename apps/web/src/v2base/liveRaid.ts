@@ -443,18 +443,6 @@ export function takeOutbox(s: LiveRaid): BattleCommand[] {
 export function shipsAt(b: BattleState): Map<number, { x: number; y: number }> {
   const out = new Map<number, { x: number; y: number }>();
   if (b.phase === 'SIEGE') { for (const u of b.siege.units) if (u.alive) out.set(u.idx, { x: u.x, y: u.y }); return out; }
-  if (b.phase === 'ENTRY') {
-    // The advance: from where each stood on the field to its place inside the edge.
-    const k = Math.min(1, Math.max(0, (b.tick - b.entryAt) / Math.max(1, b.siegeAt - b.entryAt)));
-    const ease = k * k * (3 - 2 * k);
-    for (const u of b.field.ships) {
-      if (!u.alive || u.team !== 'ATTACK') continue;
-      const e = b.entries[u.fleetIdx]!;
-      const from = fieldToWorld(b.side, u.x, u.y);
-      out.set(u.idx, Number.isFinite(e.x) ? { x: from.x + (e.x - e.fromX) * ease, y: from.y + (e.y - e.fromY) * ease } : from);
-    }
-    return out;
-  }
   for (const u of b.field.ships) if (u.alive) out.set(u.idx, fieldToWorld(b.side, u.x, u.y));
   return out;
 }

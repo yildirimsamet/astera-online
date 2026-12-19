@@ -92,30 +92,52 @@ describe('siege2d aimAlong: a ship keeps its aim at a corner', () => {
   // A wall along y = 26 with a breach at x = 19; the ship is south of it, beside the breach.
   const barred = (tx: number, ty: number): boolean => ty === 26 && tx !== 19;
   const path = (at: { x: number; y: number }): { x: number; y: number } | null => (at.y > 20 ? { x: 19, y: at.y - 1 } : null);
+  /** What is left of the way from a tile: to the breach's column, then north to y = 20 (south to y = 32 for `south`). */
+  const north = (tx: number, ty: number): number => ty - 20 + Math.abs(tx - 19);
   const lane = { x: -0.1, y: 0.19 };
 
   it('keeps a point it still sees, has not reached, and that lies the way the fresh aim does', () => {
     // By the corner the breach is seen only by a hair: a fresh aim takes the tile before it, a kept one stays.
     const kept = { x: 19.4, y: 26.69 };
-    const fresh = aimAlong(20.18, 27.14, { x: 19, y: 27 }, lane, path, barred);
+    const fresh = aimAlong(20.18, 27.14, { x: 19, y: 27 }, lane, path, barred, north);
     expect(fresh).toEqual({ x: 19.4, y: 27.69 });
-    expect(aimAlong(20.18, 27.14, { x: 19, y: 27 }, lane, path, barred, undefined, kept)).toEqual(kept);
+    expect(aimAlong(20.18, 27.14, { x: 19, y: 27 }, lane, path, barred, north, undefined, kept)).toEqual(kept);
   });
 
   it('keeps a far point past a corner its middle line grazes, while its path first turns aside there', () => {
     // North of the wall, pushed a hair into the tile beside the breach: its path goes aside to the breach, then south.
     const south = (at: { x: number; y: number }): { x: number; y: number } | null => (at.y < 32 ? { x: 19, y: at.y + 1 } : null);
+    const toSouth = (tx: number, ty: number): number => 32 - ty + Math.abs(tx - 19);
     const kept = { x: 19.6, y: 31.35 };
-    expect(aimAlong(20.03, 25.75, { x: 19, y: 25 }, lane, south, barred)).not.toEqual(kept);
-    expect(aimAlong(20.03, 25.75, { x: 19, y: 25 }, lane, south, barred, undefined, kept)).toEqual(kept);
+    expect(aimAlong(20.03, 25.75, { x: 19, y: 25 }, lane, south, barred, toSouth)).not.toEqual(kept);
+    expect(aimAlong(20.03, 25.75, { x: 19, y: 25 }, lane, south, barred, toSouth, undefined, kept)).toEqual(kept);
+  });
+
+  it('keeps a point in a breach its path turns back from beyond, round the wall\'s far side (owner 2026-12-16: a Sniper there turned to and fro)', () => {
+    // A wall west (x = 15, from y = 15 south) and one north (y = 15, from x = 17 east), the breach between at (16, 15):
+    // the way goes north through the breach, west past the first wall's end, and back south down its far side.
+    const barredU = (tx: number, ty: number): boolean => (tx === 15 && ty >= 15) || (ty === 15 && tx >= 17);
+    const uTurn = (at: { x: number; y: number }): { x: number; y: number } | null => {
+      if (at.x >= 17 && at.y === 16) return { x: 16, y: 16 };
+      if (at.x === 16 && at.y >= 15) return { x: 16, y: at.y - 1 };
+      if (at.y === 14 && at.x > 14) return { x: at.x - 1, y: 14 };
+      return at.x === 14 && at.y < 20 ? { x: 14, y: at.y + 1 } : null;
+    };
+    const toGoU = (tx: number, ty: number): number => (tx <= 14 ? 20 - ty + 14 - tx : ty <= 14 ? 6 + tx - 14 + 14 - ty : 8 + ty - 14 + tx - 16);
+    const laneU = { x: 0.3, y: 0.28 };
+    // Pushed a hair east, into the tile whose first step is back west: the breach is seen only by a hair, and the far
+    // end of its path lies behind it.
+    const kept = { x: 16 + 0.5 + laneU.x, y: 15 + 0.5 + laneU.y };
+    expect(aimAlong(17.01, 16.73, { x: 16, y: 16 }, laneU, uTurn, barredU, toGoU)).toEqual({ x: 16 + 0.5 + laneU.x, y: 16 + 0.5 + laneU.y });
+    expect(aimAlong(17.01, 16.73, { x: 16, y: 16 }, laneU, uTurn, barredU, toGoU, undefined, kept)).toEqual(kept);
   });
 
   it('drops a point behind it, one out of sight, and one it has reached', () => {
-    const fresh = aimAlong(19.5, 25.2, { x: 19, y: 24 }, lane, path, barred);
-    expect(aimAlong(19.5, 25.2, { x: 19, y: 24 }, lane, path, barred, undefined, { x: 19.4, y: 26.69 })).toEqual(fresh);
-    expect(aimAlong(20.6, 27.1, { x: 19, y: 27 }, lane, path, barred, undefined, { x: 22.5, y: 25.5 }))
-      .toEqual(aimAlong(20.6, 27.1, { x: 19, y: 27 }, lane, path, barred));
-    expect(aimAlong(19.45, 26.75, { x: 19, y: 26 }, lane, path, barred, undefined, { x: 19.4, y: 26.69 }))
-      .toEqual(aimAlong(19.45, 26.75, { x: 19, y: 26 }, lane, path, barred));
+    const fresh = aimAlong(19.5, 25.2, { x: 19, y: 24 }, lane, path, barred, north);
+    expect(aimAlong(19.5, 25.2, { x: 19, y: 24 }, lane, path, barred, north, undefined, { x: 19.4, y: 26.69 })).toEqual(fresh);
+    expect(aimAlong(20.6, 27.1, { x: 19, y: 27 }, lane, path, barred, north, undefined, { x: 22.5, y: 25.5 }))
+      .toEqual(aimAlong(20.6, 27.1, { x: 19, y: 27 }, lane, path, barred, north));
+    expect(aimAlong(19.45, 26.75, { x: 19, y: 26 }, lane, path, barred, north, undefined, { x: 19.4, y: 26.69 }))
+      .toEqual(aimAlong(19.45, 26.75, { x: 19, y: 26 }, lane, path, barred, north));
   });
 });

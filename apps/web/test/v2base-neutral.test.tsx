@@ -259,8 +259,10 @@ describe('neutral ready base UI surfaces', () => {
         onDone={vi.fn()}
       />,
     );
-    expect(screen.queryByText(i18n.t('base2.live.trophyRow'))).toBeNull();
-    expect(screen.getByText(i18n.t('statusBar.alloyLabel'))).toBeInTheDocument();
+    // Each haul chip is named by its resource (the label is spoken, the chip shows its picture and figure).
+    const named = (label: string) => screen.queryAllByRole('listitem').filter((li) => li.getAttribute('aria-label')?.startsWith(`${label} `));
+    expect(named(i18n.t('base2.live.trophyRow'))).toHaveLength(0);
+    expect(named(i18n.t('statusBar.alloyLabel'))).toHaveLength(1);
   });
 
   it('shows world name without trophies in BattleLogSheet for neutral raids and keeps trophies for player raids', () => {

@@ -65,6 +65,19 @@ function start(): void {
       return;
     }
   }
+  if (import.meta.env.DEV && new URLSearchParams(window.location.search).get('fieldai') === '1') {
+    const labRoot = document.getElementById('root');
+    if (labRoot) {
+      void import('./fieldai-lab/FieldAiLab.js').then(({ FieldAiLab }) => {
+        createRoot(labRoot).render(
+          <StrictMode>
+            <FieldAiLab />
+          </StrictMode>,
+        );
+      });
+      return;
+    }
+  }
   if (import.meta.env.DEV && new URLSearchParams(window.location.search).get('combat2d') === '1') {
     const labRoot = document.getElementById('root');
     if (labRoot) {
