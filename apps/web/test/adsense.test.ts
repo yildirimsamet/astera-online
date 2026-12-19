@@ -120,6 +120,18 @@ describe('ads.txt', () => {
 });
 
 /**
+ * AdMob reads `/app-ads.txt` on the developer website named in the Play listing,
+ * and limits an app's ads until it finds the publisher there. One Google account
+ * holds both AdSense and AdMob under the same publisher id.
+ */
+describe('app-ads.txt', () => {
+  it('declares the same publisher for the Android app, as a direct seller', async () => {
+    const appAdsTxt = await readFile(resolve(webRoot, 'public/app-ads.txt'), 'utf8');
+    expect(appAdsTxt).toContain(`google.com, ${ADSENSE_CLIENT.replace(/^ca-/, '')}, DIRECT, f08c47fec0942fa0`);
+  });
+});
+
+/**
  * The pasted snippet must never be committed into the page itself. A hardcoded
  * tag fires on every dev server and in every test browser — a third-party request
  * leaving a machine that never asked for one — which is exactly what the plugin's
