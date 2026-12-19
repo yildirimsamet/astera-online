@@ -314,10 +314,10 @@ Tüm kod, şema göçleri, Android native eklentileri ve otomatik testler izole 
 3. **RevenueCat Dashboard:**
    - Android uygulaması (`space.asteraonline.app`) oluşturun, Play Service Account'u bağlayın, 55 ürünü içe aktarın.
    - Public Android SDK anahtarını (`goog_...`) `VITE_REVENUECAT_ANDROID_KEY` olarak, Secret API Key (`sk_...`) ve Webhook Bearer sırrını prod/stage `.env`'e (`REVENUECAT_ENABLED=true`, `REVENUECAT_WEBHOOK_SECRET`, `REVENUECAT_SECRET_API_KEY`) girin.
-   - Webhook URL'i tanımlayın: `https://api.asteraonline.space/api/revenuecat/webhook` (Bearer auth).
+   - Webhook URL'i tanımlayın: `https://asteraonline.space/api/revenuecat/webhook` (Bearer auth).
    - **RevenueCat → Integrations → Meta Ads** entegrasyonunu açıp Meta App ID + CAPI/App Events bağlantısını etkinleştirin (böylece `Purchase` sunucudan tek kez iletilir).
 4. **AdMob & Cloudflare:**
-   - AdMob'da Rewarded Ad Unit oluşturup SSV callback URL'ini `https://api.asteraonline.space/api/ads/admob/ssv` olarak doğrulayın; Cloudflare WAF'ta bu path için bot-challenge muafiyeti verin.
+   - AdMob'da Rewarded Ad Unit oluşturup SSV callback URL'ini `https://asteraonline.space/api/ads/admob/ssv` olarak doğrulayın; Cloudflare WAF'ta bu path için bot-challenge muafiyeti verin.
    - UMP GDPR mesajını yayınlayın; `.env` içinde `ADMOB_APP_ID`, `ADMOB_REWARDED_UNIT_ID` ve doğrulama sonrası `ADMOB_ENABLED=true` ayarlayın.
 5. **Meta Developers & Ads Manager:**
    - Meta App Dashboard'da Android platformu (`space.asteraonline.app`) + Play App Signing SHA-1'den üretilen Key Hash'i ekleyin; Client Token'ı alın (`ASTERA_META_APP_ID`, `ASTERA_META_CLIENT_TOKEN`).

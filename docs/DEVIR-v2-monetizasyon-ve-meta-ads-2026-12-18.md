@@ -151,14 +151,14 @@ Aşağıdaki adımlar kod dışı hesap/panel erişimi gerektirir; sahip bunlar�
    - **Public Android API Key** (`goog_...`) → Android AAB build için `VITE_REVENUECAT_ANDROID_KEY`.
    - **Secret API Key (v2)** (`sk_...`) → Sunucu `.env`: `REVENUECAT_SECRET_API_KEY`.
    - **Webhook** ekle:
-     - URL: `https://api.asteraonline.space/api/revenuecat/webhook`
+     - URL: `https://asteraonline.space/api/revenuecat/webhook`
      - Authorization Header: `Bearer <en az 16 karakterlik güçlü rastgele sır>` → Sunucu `.env`: `REVENUECAT_WEBHOOK_SECRET`.
    - **Integrations → Meta Ads** bölümünü aç, Meta App ID + CAPI/App Events bağlantısını aktif et (böylece `Purchase` sunucudan tek kez Meta'ya gider).
 
 3. **Google AdMob & Cloudflare:**
    - AdMob'da Android uygulaması (`ca-app-pub-XXXXXXXXXXXXXXXX~YYYYYYYYYY`) ve 1 adet **Rewarded Ad Unit** (`ca-app-pub-XXXXXXXXXXXXXXXX/ZZZZZZZZZZ`) oluştur.
    - Ad Unit ayarlarında **Server-side verification (SSV)** aç:
-     - Callback URL: `https://api.asteraonline.space/api/ads/admob/ssv`
+     - Callback URL: `https://asteraonline.space/api/ads/admob/ssv`
      - Doğrulama için **Cloudflare WAF**'ta `GET /api/ads/admob/ssv` yoluna bot-challenge / managed-challenge muafiyeti tanımla.
    - AdMob *Privacy & messaging* bölümünde **GDPR (UMP)** mesajını yayınla.
    - En az 32 karakterlik rastgele sır üret (`openssl rand -hex 24`) → `ADMOB_SSV_USER_SECRET`.
