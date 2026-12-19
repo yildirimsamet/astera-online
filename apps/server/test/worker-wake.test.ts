@@ -97,6 +97,7 @@ beforeEach(() => {
   vi.spyOn(spawnGates, 'advanceSpawnGates').mockResolvedValue(0);
   vi.spyOn(signals, 'repairUnknownSignals').mockResolvedValue(undefined);
   vi.spyOn(adWatches, 'pruneAdWatches').mockResolvedValue(undefined);
+  vi.spyOn(adWatches, 'sweepAdWatches').mockResolvedValue(undefined);
   handledAt = [];
   stall = held();
   started = Date.now();

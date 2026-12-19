@@ -136,6 +136,7 @@ export const skins = {
   empty: 'In dieser Saison sind keine kontrollierten Planeten verfügbar.',
   loadError: 'Deine Skin-Sammlung konnte nicht geladen werden. Öffne diese Seite noch einmal.',
   checkoutError: 'Der Checkout konnte nicht gestartet werden. Bitte versuche es erneut oder öffne den Shop neu.',
+  paymentPending: "Google bestätigt die Zahlung noch. Danach kommt der Artikel von selbst auf dein Konto; kaufe ihn nicht erneut.",
   purchasePending: "Zahlung erhalten. Der Artikel ist in wenigen Minuten auf deinem Konto. Du musst ihn nicht erneut kaufen.",
   lava: 'Lava',
   ice: 'Eis',

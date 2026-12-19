@@ -15,7 +15,7 @@ import type { Env } from '../env.js';
 import { publishShard } from '../stream/bus.js';
 import { deferLegacyRefresh } from './legacy.js';
 import { GameError } from './planet.js';
-import { creditAccountGems, reverseAccountGems } from './v2/gems.js';
+import { creditAccountGems, gemsSold, reverseAccountGems } from './v2/gems.js';
 
 const ELEMENTAL_BUNDLE_SKINS: readonly CosmeticId[] = [
   'planet-lava',
@@ -235,6 +235,8 @@ export async function processRevenueCatWebhook(
 
     if (isPurchase) {
       if (product.kind === 'gems') {
+        // Refused, not dropped: the whole event rolls back and the store delivers it again once the server runs v2.
+        if (!gemsSold(env)) throw new GameError('GEMS_UNAVAILABLE', 'Gems are not sold on this server yet', 503);
         await creditAccountGems(tx, accountId, product.gems, 'IAP_REVENUECAT', txId, now);
       } else {
         await grantCosmeticsInTx(tx, accountId, product.itemId, txId, now);
@@ -301,7 +303,10 @@ export async function syncRevenueCatSubscriber(
     if (!storeItemForPlaySku(productId)) continue;
     for (const p of purchases) {
       if (p.is_sandbox && !env.REVENUECAT_ACCEPT_SANDBOX) continue;
-      const txId = p.store_transaction_id ?? p.id;
+      // The webhook keys a purchase by the store's order id; one without it is left to the webhook, never
+      // credited a second time under RevenueCat's own id.
+      const txId = p.store_transaction_id;
+      if (!txId) continue;
       const res = await processRevenueCatWebhook(db, env, {
         api_version: '1.0',
         event: {

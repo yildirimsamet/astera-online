@@ -7,12 +7,12 @@ import {
   AD_SHOP_GEMS_REWARD,
   type AdPlacementId,
 } from '@astera/rules';
-import { collectorHour, queueRemainingMs, reduceQueueTime, storageCapacity, type QueueSpeedupTarget, type StoredResource } from '@astera/rules/base2d';
+import { collectorHour, queueRemainingMs, reduceQueueTime, storageCapacity, type BaseDoc, type QueueSpeedupTarget, type StoredResource } from '@astera/rules/base2d';
 import type { Tx } from '../../db/client.js';
 import { v2Bases } from '../../db/schema.js';
 import { publish } from '../../stream/bus.js';
-import { docOf, lockBases, saveBase, settleRow } from '../v2/base.js';
-import { creditAccountGems } from '../v2/gems.js';
+import { docOf, lockBases, saveBase, settleRow, type BaseRow } from '../v2/base.js';
+import { creditAccountGems, creditSettledGems } from '../v2/gems.js';
 import { readHome } from '../v2/world.js';
 import { comebackQuote, pays } from './comeback.js';
 
@@ -110,10 +110,7 @@ const v2QueueSpeedup: AdPlacementHandler = {
     if (row.underAttackRaidId) return { kind: 'retry', reason: 'UNDER_ATTACK' };
     const settled = await settleRow(tx, row, now);
     const reduced = reduceQueueTime(settled, toSpeedupTarget(ctx), AD_QUEUE_SPEEDUP_MS, now.getTime());
-    if (!reduced.ok) {
-      await creditAccountGems(tx, seat.accountId, AD_QUEUE_SPEEDUP_FALLBACK_GEMS, 'AD_REWARD_FALLBACK', ref, now);
-      return { kind: 'granted', outcome: { kind: 'gems_fallback', gems: AD_QUEUE_SPEEDUP_FALLBACK_GEMS } };
-    }
+    if (!reduced.ok) return gemStandIn(tx, seat, now, { row, settled });
     await saveBase(tx, row, reduced.doc, now);
     await publish(tx, row.home.playerId, 'build_complete');
     return {
@@ -129,9 +126,11 @@ const v2QueueSpeedup: AdPlacementHandler = {
 };
 
 /** A watched ad whose reward can no longer land is paid in gems, never thrown away (the queue speedup's stand-in). */
-async function gemStandIn(tx: Tx, seat: AdSeat, now: Date): Promise<AdGrantResult> {
+async function gemStandIn(tx: Tx, seat: AdSeat, now: Date, base?: { row: BaseRow; settled: BaseDoc }): Promise<AdGrantResult> {
   const ref = seat.watchId ?? `ad:${seat.accountId}:${String(now.getTime())}`;
-  await creditAccountGems(tx, seat.accountId, AD_QUEUE_SPEEDUP_FALLBACK_GEMS, 'AD_REWARD_FALLBACK', ref, now);
+  // A base this grant already settled is credited as settled, so its debris gems are booked once (review 2026-12-19).
+  if (base) await creditSettledGems(tx, base.row, base.settled, AD_QUEUE_SPEEDUP_FALLBACK_GEMS, 'AD_REWARD_FALLBACK', ref, now);
+  else await creditAccountGems(tx, seat.accountId, AD_QUEUE_SPEEDUP_FALLBACK_GEMS, 'AD_REWARD_FALLBACK', ref, now);
   return { kind: 'granted', outcome: { kind: 'gems_fallback', gems: AD_QUEUE_SPEEDUP_FALLBACK_GEMS } };
 }
 
@@ -154,7 +153,7 @@ const v2CollectorBoost: AdPlacementHandler = {
     if (row.underAttackRaidId) return { kind: 'retry', reason: 'UNDER_ATTACK' };
     const settled = await settleRow(tx, row, now);
     const { doc, gained } = collectorHour(settled, now.getTime());
-    if (!pays(gained)) return gemStandIn(tx, seat, now);
+    if (!pays(gained)) return gemStandIn(tx, seat, now, { row, settled });
     await saveBase(tx, row, doc, now);
     await publish(tx, row.home.playerId, 'build_complete');
     return { kind: 'granted', outcome: { kind: 'collector', gained } };
@@ -188,7 +187,7 @@ const v2ComebackBonus: AdPlacementHandler = {
     const cap = storageCapacity(settled.econ);
     const bonus: Record<StoredResource, number> = { ALLOY: 0, CRYSTAL: 0, DEUTERIUM: 0 };
     for (const r of ['ALLOY', 'CRYSTAL', 'DEUTERIUM'] as const) bonus[r] = Math.max(0, Math.min(quote.bonus[r], cap[r] - settled.econ.resources[r]));
-    if (!pays(bonus)) return gemStandIn(tx, seat, now);
+    if (!pays(bonus)) return gemStandIn(tx, seat, now, { row, settled });
     const resources = { ...settled.econ.resources };
     for (const r of ['ALLOY', 'CRYSTAL', 'DEUTERIUM'] as const) resources[r] += bonus[r];
     await saveBase(tx, row, { ...settled, econ: { ...settled.econ, resources } }, now);

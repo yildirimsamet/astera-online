@@ -154,6 +154,8 @@ export async function processPolarEvent(db: Db, webhookId: string, payload: unkn
       .where(eq(polarSkinOrders.id, intent.id));
     if (!intent.accountId) return;
     if (isGemPackId(item.data)) {
+      // Only gems that were given are taken back: a refund ahead of its payment leaves the payment to find the reversal.
+      if (intent.status !== 'COMPLETED') return;
       const pack = gemPackById(item.data)!;
       await reverseAccountGems(tx, intent.accountId, pack.gems, 'POLAR_REFUND', data.id, new Date());
       return;

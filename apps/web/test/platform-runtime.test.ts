@@ -53,6 +53,13 @@ describe('one platform boundary for web, PWA, Android and iOS', () => {
     });
   });
 
+  it('keeps the store closed in an older app that has no billing plugin, whatever key the bundle carries (review 2026-12-19)', () => {
+    expect(resolveCapabilities('android', 'native-production', { revenueCatKey: 'goog_live_abc123', billingPlugin: false })).toMatchObject({
+      storeBilling: false,
+      shopAvailable: false,
+    });
+  });
+
   it('offers rewarded ads in the Android app only, hidden on the web (owner 2026-11-10)', () => {
     expect(resolveCapabilities('android', 'native-production').nativeRewardedAds).toBe(true);
     for (const platform of ['web', 'ios', 'unsupported-native'] as const) {

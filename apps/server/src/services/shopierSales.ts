@@ -10,7 +10,7 @@ import type { Env } from '../env.js';
 import { publish, publishShard } from '../stream/bus.js';
 import { GameError } from './planet.js';
 import { closeShopierOrder, createShopierProduct, deleteShopierProduct, listShopierOrders, shopierReady } from './shopier.js';
-import { creditAccountGems, reverseAccountGems } from './v2/gems.js';
+import { creditAccountGems, gemsSold, reverseAccountGems } from './v2/gems.js';
 
 export const shopierItemIds = [...COSMETIC_IDS, 'bundle', ...GEM_PACK_IDS] as const;
 type ShopierItemId = (typeof shopierItemIds)[number];
@@ -45,7 +45,8 @@ const titleFor = (itemId: ShopierItemId): string => {
 /** Prices the store may show beside a Shopier press, in kuruş. Nothing while closed. */
 export function shopierShop(env: Env) {
   if (!shopierReady(env)) return { enabled: false, prices: {} };
-  return { enabled: true, prices: env.SHOPIER_PRICES };
+  if (gemsSold(env)) return { enabled: true, prices: env.SHOPIER_PRICES };
+  return { enabled: true, prices: Object.fromEntries(Object.entries(env.SHOPIER_PRICES).filter(([id]) => !isGemPackId(id))) };
 }
 
 /**
@@ -56,7 +57,7 @@ export function shopierShop(env: Env) {
 export async function startShopierCheckout(db: Db, env: Env, accountId: string, itemId: ShopierItemId, now: Date) {
   if (!shopierReady(env)) throw new GameError('SKIN_SHOP_CLOSED', 'Skin sales are not available yet', 503);
   if (isRetiredCosmetic(itemId)) throw new GameError('ITEM_RETIRED', 'This look is no longer sold', 410);
-  const amount = env.SHOPIER_PRICES[itemId];
+  const amount = isGemPackId(itemId) && !gemsSold(env) ? undefined : env.SHOPIER_PRICES[itemId];
   if (!amount) throw new GameError('SHOPIER_PRODUCT_MISSING', 'This item is not sold on Shopier', 404);
   const expiresAt = new Date(now.getTime() + CHECKOUT_LIFETIME_MS);
   const offer = { amount, currency: 'TRY' as const, expiresAt };
@@ -262,12 +263,7 @@ export async function processShopierEvent(db: Db, env: Env, webhookId: string, e
         return null;
       }
       if (existing.status === 'REFUNDED') return null;
-      if (existing.itemId && isGemPackId(existing.itemId) && existing.accountId) {
-        const pack = gemPackById(existing.itemId)!;
-        await reverseAccountGems(tx, existing.accountId, pack.gems, 'SHOPIER_REFUND', orderId, new Date());
-      } else {
-        await revokeOrder(tx, orderId);
-      }
+      await takeBack(tx, existing, 'SHOPIER_REFUND');
       await tx.update(shopierOrders).set({ status: 'REFUNDED' }).where(eq(shopierOrders.orderId, orderId));
     }
     return null;
@@ -287,6 +283,19 @@ export async function shopierQueue(db: Db) {
   return { orders: rows.map(({ row, username }) => ({ orderId: row.orderId, status: row.status, reason: row.reason,
     itemId: row.itemId, username, note: row.note, total: row.total, currency: row.currency,
     receivedAt: row.receivedAt, closed: row.closedAt !== null })) };
+}
+
+/**
+ * What an order gave, taken back (a refund or the operator's chargeback revoke). A gem pack is taken back only
+ * from an order that delivered it (MATCHED or RESOLVED): a queued, dismissed or already revoked order gave no gems.
+ */
+async function takeBack(tx: Tx, row: typeof shopierOrders.$inferSelect, reason: 'SHOPIER_REFUND'): Promise<void> {
+  if (row.itemId && isGemPackId(row.itemId)) {
+    if (!row.accountId || (row.status !== 'MATCHED' && row.status !== 'RESOLVED')) return;
+    await reverseAccountGems(tx, row.accountId, gemPackById(row.itemId)!.gems, reason, row.orderId, new Date());
+    return;
+  }
+  await revokeOrder(tx, row.orderId);
 }
 
 async function lockedOrder(tx: Tx, orderId: string) {
@@ -333,7 +342,7 @@ export async function revokeShopierOrder(db: Db, orderId: string) {
     if (row.status !== 'MATCHED' && row.status !== 'RESOLVED') {
       throw new GameError('SHOPIER_ORDER_NOT_DELIVERED', 'Only a delivered order can be revoked', 409);
     }
-    await revokeOrder(tx, orderId);
+    await takeBack(tx, row, 'SHOPIER_REFUND');
     await tx.update(shopierOrders).set({ status: 'REVOKED' }).where(eq(shopierOrders.orderId, orderId));
   });
   return { orderId };

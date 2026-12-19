@@ -31,9 +31,26 @@ describe('Android Meta App Events bridge (K-6, K-7)', () => {
     expect(plugin.logEvent).not.toHaveBeenCalled();
   });
 
+  it('stays silent in an older Android app that has no Meta plugin (review 2026-12-19)', async () => {
+    vi.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(true);
+    vi.spyOn(Capacitor, 'getPlatform').mockReturnValue('android');
+    vi.spyOn(Capacitor, 'isPluginAvailable').mockReturnValue(true);
+    vi.spyOn(Capacitor, 'isPluginAvailable').mockReturnValue(false);
+    const plugin = { getAttributionIds: vi.fn(), setAdTrackingEnabled: vi.fn(), logEvent: vi.fn(), start: vi.fn() };
+    const meta = createNativeMeta(plugin);
+    expect(meta.available()).toBe(false);
+    await meta.start(true);
+    await meta.setAdTrackingEnabled(true);
+    await meta.logRegistration();
+    expect(plugin.start).not.toHaveBeenCalled();
+    expect(plugin.setAdTrackingEnabled).not.toHaveBeenCalled();
+    expect(plugin.logEvent).not.toHaveBeenCalled();
+  });
+
   it('forwards standard Android app events and attribution IDs on Android', async () => {
     vi.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(true);
     vi.spyOn(Capacitor, 'getPlatform').mockReturnValue('android');
+    vi.spyOn(Capacitor, 'isPluginAvailable').mockReturnValue(true);
     const plugin = {
       getAttributionIds: vi.fn(() => Promise.resolve({ fbAnonId: 'fb-anon-123', adTrackingEnabled: false })),
       setAdTrackingEnabled: vi.fn(() => Promise.resolve()),
@@ -60,6 +77,7 @@ describe('Android Meta App Events bridge (K-6, K-7)', () => {
   it('respects an explicit Settings opt-out when UMP sync runs', async () => {
     vi.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(true);
     vi.spyOn(Capacitor, 'getPlatform').mockReturnValue('android');
+    vi.spyOn(Capacitor, 'isPluginAvailable').mockReturnValue(true);
     const plugin = {
       getAttributionIds: vi.fn(),
       setAdTrackingEnabled: vi.fn(() => Promise.resolve()),
@@ -84,6 +102,7 @@ describe('Android Meta App Events bridge (K-6, K-7)', () => {
     const android = () => {
       vi.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(true);
       vi.spyOn(Capacitor, 'getPlatform').mockReturnValue('android');
+      vi.spyOn(Capacitor, 'isPluginAvailable').mockReturnValue(true);
       return {
         getAttributionIds: vi.fn(),
         setAdTrackingEnabled: vi.fn(() => Promise.resolve()),

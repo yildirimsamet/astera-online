@@ -8,13 +8,14 @@ import {
   verifyRevenueCatAuth,
   type RevenueCatFetch,
 } from '../services/revenuecat.js';
+import { gemsSold } from '../services/v2/gems.js';
 import { requireAuth } from './auth.js';
 
 export function registerRevenueCatRoutes(app: FastifyInstance, env: Env, fetchImpl?: RevenueCatFetch): void {
   app.get('/api/store/config', () => ({
     revenuecatEnabled: env.REVENUECAT_ENABLED,
-    gems: GEM_PACKS,
-    playSkus: PLAY_STORE_PRODUCTS,
+    gems: gemsSold(env) ? GEM_PACKS : [],
+    playSkus: gemsSold(env) ? PLAY_STORE_PRODUCTS : PLAY_STORE_PRODUCTS.filter((p) => p.kind !== 'gems'),
   }));
 
   app.post('/api/revenuecat/webhook', { bodyLimit: 256 * 1024 }, async (req) => {

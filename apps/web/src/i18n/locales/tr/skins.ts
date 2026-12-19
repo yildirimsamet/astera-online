@@ -136,6 +136,7 @@ export const skins = {
   empty: 'Bu sezonda kontrol ettiğin bir gezegen yok.',
   loadError: 'Skin koleksiyonun yüklenemedi. Sayfayı yeniden açıp dene.',
   checkoutError: 'Ödeme ekranı açılamadı. Tekrar dene veya mağazayı yeniden aç.',
+  paymentPending: "Ödeme Google'da onay bekliyor. Onaylanınca ürün kendiliğinden hesabına geçer; tekrar satın alma.",
   purchasePending: "Ödeme alındı. Ürün birkaç dakika içinde hesabına geçer. Tekrar satın almana gerek yok.",
   lava: 'Lav',
   ice: 'Buz',

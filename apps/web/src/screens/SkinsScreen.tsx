@@ -204,6 +204,7 @@ function PlanetShopContent({
   pricingState = 'ready',
   onPurchase = () => undefined,
   shopier,
+  storePrices = false,
 }: {
   collection: Collection;
   commander: string;
@@ -214,6 +215,11 @@ function PlanetShopContent({
   countryCode?: string;
   /** Polar checkout is enabled. */
   enabled?: boolean;
+  /**
+   * The prices are the app store's own, in the player's money (Play): the euro-only rule of the web's country
+   * looks (Polar sells them in euros only) does not apply (review 2026-12-19).
+   */
+  storePrices?: boolean;
   /** A checkout is being created: its press waits rather than vanishing. */
   pending?: boolean;
   purchaseError?: { itemId: ItemId; message: string };
@@ -244,7 +250,7 @@ function PlanetShopContent({
   const currency: Currency = rawCurrency === 'EUR' || rawCurrency === 'TRY' ? rawCurrency : (countryCode ? 'EUR' : 'TRY');
   const quoteFor = (itemId: ItemId): PriceQuote | undefined => {
     const quote = prices[itemId];
-    return EUR_ONLY_COUNTRY_SKINS.has(itemId) && quote?.currencyCode !== 'EUR' ? undefined : quote;
+    return !storePrices && EUR_ONLY_COUNTRY_SKINS.has(itemId) && quote?.currencyCode !== 'EUR' ? undefined : quote;
   };
   const checkout = useShopierCheckout(shopier);
   const shopierAmount = (itemId: ItemId): number | undefined =>
@@ -548,7 +554,7 @@ function NativeSkinsScreen({ commander, onOpenInventory, onTry, initialId, initi
       playSound('confirm');
       haptic('commit');
     } else if (outcome !== 'cancelled') {
-      setPurchaseError({ itemId, message: t(outcome === 'paidPending' ? 'skins.purchasePending' : 'skins.checkoutError') });
+      setPurchaseError({ itemId, message: t(outcome === 'paidPending' ? 'skins.purchasePending' : outcome === 'paymentPending' ? 'skins.paymentPending' : 'skins.checkoutError') });
     }
   };
 
@@ -580,6 +586,7 @@ function NativeSkinsScreen({ commander, onOpenInventory, onTry, initialId, initi
       gems={baseHud?.gems}
       showGemsTab
       prices={prices}
+      storePrices
       enabled
       pending={purchasing || sync.isPending}
       purchaseError={purchaseError}

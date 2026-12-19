@@ -3,7 +3,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { adWatches, scheduledEvents } from '../src/db/schema.js';
 import type { AdGrantResult } from '../src/services/ads/adPlacements.js';
 import { adUserId } from '../src/services/ads/admobSsv.js';
-import { issueAdTicket, pruneAdWatches, recordAdmobWatch, type AdSettings } from '../src/services/ads/adWatches.js';
+import { issueAdTicket, pruneAdWatches, recordAdmobWatch, sweepAdWatches, type AdSettings } from '../src/services/ads/adWatches.js';
 import { HANDLERS } from '../src/worker/handlers.js';
 import { seedWorld, testDb, type Fixture } from './helpers.js';
 import type * as Placements from '../src/services/ads/adPlacements.js';
@@ -115,6 +115,23 @@ describe('settling a confirmed ad', () => {
     grant.next.push(() => Promise.resolve({ kind: 'retry', reason: 'VACATION_ACTIVE' }));
     await runDue(id);
     expect(await row(id)).toMatchObject({ status: 'VOID', outcome: { reason: 'UNDELIVERABLE' } });
+  });
+
+  /** Review 2026-12-19: a watch with no seat has no settle event to carry it; the hourly sweep does. */
+  it('settles a seatless watch whose reward could not land at once, from the sweep', async () => {
+    const ticket = await issueAdTicket(fixture.db, settings, account, 'test.signal', {}, fixture.clock.now());
+    await fixture.db.update(adWatches).set({ playerId: null }).where(eq(adWatches.id, ticket.ticketId));
+    grant.next.push(() => Promise.resolve({ kind: 'retry', reason: 'UNDER_ATTACK' }));
+    expect(await recordAdmobWatch(fixture.db, settings, {
+      adUnit: '5224354917', customData: ticket.ticketId, userId: adUserId(settings.userSecret, account),
+      transactionId: `tx-${ticket.ticketId}`, timestamp: fixture.clock.now().getTime(), keyId: '1',
+    }, fixture.clock.now(), () => undefined)).toBe('VERIFIED');
+    expect(await settleEvents(ticket.ticketId)).toEqual([]);
+    await sweepAdWatches(fixture.db, fixture.clock.now());
+    expect((await row(ticket.ticketId)).status).toBe('VERIFIED');
+    fixture.clock.advance(16);
+    await sweepAdWatches(fixture.db, fixture.clock.now());
+    expect(await row(ticket.ticketId)).toMatchObject({ status: 'GRANTED', outcome: { kind: 'test' } });
   });
 
   it('forgets unconfirmed tickets after two days and the ledger after ninety', async () => {

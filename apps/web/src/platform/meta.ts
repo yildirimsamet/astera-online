@@ -1,4 +1,4 @@
-import { registerPlugin } from '@capacitor/core';
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import { runtime } from './runtime.js';
 
 /**
@@ -58,7 +58,8 @@ const writeTutorialLogged = (): void => {
 };
 
 export function createNativeMeta(bridge: AsteraMetaBridge = nativePlugin): NativeMeta {
-  const isAndroid = (): boolean => runtime() === 'android';
+  // An older app reached by OTA may lack the Meta plugin: then there is no Meta at all (review 2026-12-19).
+  const isAndroid = (): boolean => runtime() === 'android' && Capacitor.isPluginAvailable('AsteraMeta');
   /** The last consent answer this launch; the Settings row shows what is actually in effect. */
   let consented = false;
   const effective = (canRequestAds: boolean): boolean => {

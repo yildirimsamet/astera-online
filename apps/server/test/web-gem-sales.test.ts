@@ -6,8 +6,9 @@ import { STARTING_GEMS } from '@astera/rules/base2d';
 import { buildApp } from '../src/app.js';
 import { TokenService } from '../src/auth/tokens.js';
 import { FixedClock } from '../src/clock.js';
-import { polarSkinOrders, shopierCheckouts, v2Bases } from '../src/db/schema.js';
+import { polarSkinOrders, shopierCheckouts, shopierOrders, v2Bases } from '../src/db/schema.js';
 import { processPolarEvent } from '../src/services/polarSales.js';
+import { revokeShopierOrder } from '../src/services/shopierSales.js';
 import { makeAccount, testDb, testEnv, truncateAll } from './helpers.js';
 
 const POLAR_GEMS_500_ID = '11111111-1111-4111-8111-111111111500';
@@ -218,5 +219,50 @@ describe('Web gem pack sales (Polar & Shopier consumable repeat purchases + nega
 
     const [afterBase] = await db.select().from(v2Bases).where(eq(v2Bases.accountId, accountId));
     expect(afterBase!.doc.econ.gems).toBe(-450);
+  });
+
+  const gems = async () => (await db.select().from(v2Bases).where(eq(v2Bases.accountId, accountId)))[0]!.doc.econ.gems;
+  const signShopier = (body: string) => createHmac('sha256', SHOPIER_WEBHOOK_TOKEN).update(body).digest('hex');
+  const shopier = (event: string, id: string, body: string) => app.inject({ method: 'POST', url: '/api/shopier/webhook', payload: body,
+    headers: { 'content-type': 'application/json', 'shopier-event': event, 'shopier-webhook-id': id, 'shopier-signature': signShopier(body) } });
+  const shopierOrder = async (id: string, total: string) => {
+    expect((await app.inject({ method: 'POST', url: '/api/skins/shopier-checkout', headers: auth, payload: { itemId: 'gems-500' } })).statusCode).toBe(200);
+    const [co] = await db.select().from(shopierCheckouts).where(eq(shopierCheckouts.accountId, accountId));
+    return shopier('order.created', `sh-${id}`, JSON.stringify({ id, status: 'unfulfilled', paymentStatus: 'paid', currency: 'TRY',
+      totals: { total }, lineItems: [{ productId: co!.productId!, quantity: 1 }] }));
+  };
+
+  it('Polar: a refund that arrives before its payment takes back nothing, and the payment then gives nothing', async () => {
+    expect((await app.inject({ method: 'GET', url: '/api/v2/base', headers: auth })).statusCode).toBe(200);
+    expect((await app.inject({ method: 'POST', url: '/api/skins/polar-purchase', headers: auth, payload: { itemId: 'gems-500' } })).statusCode).toBe(200);
+    const [intent] = await db.select().from(polarSkinOrders).where(eq(polarSkinOrders.accountId, accountId));
+    const order = { id: randomUUID(), checkout_id: intent!.checkoutId!, product_id: POLAR_GEMS_500_ID,
+      metadata: { astera_order_id: intent!.id }, customer: { external_id: accountId } };
+    await processPolarEvent(db, 'wh-early-refund', { type: 'order.refunded', data: { ...order, status: 'refunded' } });
+    expect(await gems()).toBe(STARTING_GEMS);
+    await processPolarEvent(db, 'wh-late-paid', { type: 'order.paid', data: { ...order, paid: true } });
+    expect(await gems()).toBe(STARTING_GEMS);
+    const [after] = await db.select().from(polarSkinOrders).where(eq(polarSkinOrders.id, intent!.id));
+    expect(after!.status).toBe('REVOKED');
+  });
+
+  it('Shopier: refunding an order that was never delivered takes no gems', async () => {
+    expect((await app.inject({ method: 'GET', url: '/api/v2/base', headers: auth })).statusCode).toBe(200);
+    expect((await shopierOrder('900101', '1.00')).statusCode).toBe(200);
+    const [queued] = await db.select().from(shopierOrders).where(eq(shopierOrders.orderId, '900101'));
+    expect(queued!.status).toBe('UNMATCHED');
+    expect(await gems()).toBe(STARTING_GEMS);
+    expect((await shopier('refund.updated', 'sh-ref-undelivered', JSON.stringify({ type: 'full', status: 'succeeded', orderId: '900101' }))).statusCode).toBe(200);
+    expect(await gems()).toBe(STARTING_GEMS);
+  });
+
+  it('Shopier: the operator\'s chargeback revoke takes the pack\'s gems back, and a later refund takes nothing more', async () => {
+    expect((await app.inject({ method: 'GET', url: '/api/v2/base', headers: auth })).statusCode).toBe(200);
+    await shopierOrder('900102', '199.99');
+    expect(await gems()).toBe(STARTING_GEMS + 500);
+    await revokeShopierOrder(db, '900102');
+    expect(await gems()).toBe(STARTING_GEMS);
+    await shopier('refund.updated', 'sh-ref-after-revoke', JSON.stringify({ type: 'full', status: 'succeeded', orderId: '900102' }));
+    expect(await gems()).toBe(STARTING_GEMS);
   });
 });

@@ -198,6 +198,16 @@ describe('RevenueCat IAP webhooks, REST sync, and compose guards', () => {
     expect(events.length).toBeGreaterThanOrEqual(2);
   });
 
+  it('leaves a purchase without a store order id to the webhook, so the two never credit it under different ids', async () => {
+    expect((await app.inject({ method: 'GET', url: '/api/v2/base', headers: auth })).statusCode).toBe(200);
+    await postWebhook(rcEvent({ id: 'evt-first', transaction_id: 'GPA.NOID.1', product_id: 'astera_gems_500' }));
+    restSubscriberResponse = { subscriber: { non_subscriptions: {
+      astera_gems_500: [{ id: 'rc-internal-1', is_sandbox: false, purchase_date: '2026-12-18T12:00:00Z' }],
+    } } };
+    const synced = await app.inject({ method: 'POST', url: '/api/store/revenuecat/sync', headers: auth });
+    expect(synced.json()).toMatchObject({ synced: 0, gems: STARTING_GEMS + 500 });
+  });
+
   it('locks REVENUECAT_ACCEPT_SANDBOX to false in docker-compose.prod.yml and exposes /api/store/config', async () => {
     const prodCompose = readFileSync(resolve(import.meta.dirname, '../../../docker-compose.prod.yml'), 'utf8');
     expect(prodCompose).toContain("REVENUECAT_ACCEPT_SANDBOX: 'false'");

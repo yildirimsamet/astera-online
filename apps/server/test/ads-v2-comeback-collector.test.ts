@@ -1,8 +1,8 @@
 import { eq, sql } from 'drizzle-orm';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { AD_QUEUE_SPEEDUP_FALLBACK_GEMS } from '@astera/rules';
-import { collectorPerHour, storageCapacity, type StoredResource } from '@astera/rules/base2d';
-import { adWatches, missions, type v2Bases, v2Raids, type V2RaidResult } from '../src/db/schema.js';
+import { collectorPerHour, OBSTACLE_GEMS, storageCapacity, type StoredResource } from '@astera/rules/base2d';
+import { adWatches, missions, type v2Bases, v2GemLedger, v2Raids, type V2RaidResult } from '../src/db/schema.js';
 import { AD_HANDLERS } from '../src/services/ads/adPlacements.js';
 import { testDb } from './helpers.js';
 import { v2App } from './v2helpers.js';
@@ -72,6 +72,24 @@ describe('v2 collector boost and comeback bonus', () => {
       const out = await run((tx) => AD_HANDLERS['v2.collector_boost'].grant(tx, seat(me.row.accountId), {}, t.clock.now()));
       expect(out).toMatchObject({ kind: 'granted', outcome: { kind: 'gems_fallback', gems: AD_QUEUE_SPEEDUP_FALLBACK_GEMS } });
     });
+  });
+
+  /** Review 2026-12-19: a gem stand-in after a settle books a cleared debris's gems once, and the ledger adds up to the balance. */
+  it('a gem stand-in books a finished debris clear once on the ledger', async () => {
+    expect(OBSTACLE_GEMS[0]).toBeGreaterThan(0);
+    const me = await founded('Clearer');
+    await t.setHome(me.who, { resources: res(5000, 5000, 5000) });
+    expect((await me.who.call('POST', '/api/v2/base/obstacles/ob1/clear')).statusCode).toBe(200);
+    t.later(10_000);
+    const row = await t.row(me.who);
+    // A raid with nothing to pay: the comeback ad falls back to gems after settling the base.
+    const out = await run((tx) => AD_HANDLERS['v2.comeback_bonus'].grant(tx, seat(row.accountId, '00000000-0000-4000-8000-000000000abc'),
+      { raidId: '00000000-0000-4000-8000-000000000def' }, t.clock.now()));
+    expect(out).toMatchObject({ outcome: { kind: 'gems_fallback' } });
+    const lines = await t.db.select().from(v2GemLedger).where(eq(v2GemLedger.accountId, row.accountId));
+    expect(lines.filter((l) => l.reason === 'OBSTACLE')).toHaveLength(1);
+    const gems = (await t.view(me.who)).doc.econ.gems;
+    expect(gems - row.doc.econ.gems).toBe(lines.filter((l) => l.at >= t.clock.now()).reduce((sum, l) => sum + l.delta, 0));
   });
 
   describe('comeback bonus', () => {

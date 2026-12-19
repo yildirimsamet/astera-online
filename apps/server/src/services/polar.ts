@@ -1,8 +1,9 @@
-import { EXTRA_COSMETIC_IDS, GEM_PACK_IDS, type CosmeticId, type GemPackId, type PlanetSkinId } from '@astera/rules';
+import { EXTRA_COSMETIC_IDS, GEM_PACK_IDS, isGemPackId, type CosmeticId, type GemPackId, type PlanetSkinId } from '@astera/rules';
 import type { Env } from '../env.js';
 import { isIP } from 'node:net';
 import { z } from 'zod';
 import { GameError } from './planet.js';
+import { gemsSold } from './v2/gems.js';
 
 const POLAR_DYNAMIC_IDS = [...EXTRA_COSMETIC_IDS, ...GEM_PACK_IDS] as const;
 
@@ -72,7 +73,7 @@ export async function polarPricingForIp(ip: string, env?: Env) {
   if (env) {
     for (const id of POLAR_DYNAMIC_IDS) {
       const item = env.POLAR_COSMETIC_PRODUCTS[id];
-      if (!item) continue;
+      if (!item || (isGemPackId(id) && !gemsSold(env))) continue;
       const currencyCode = countryCode === 'TR' && item.tryAmount !== undefined ? 'TRY' : 'EUR';
       const amount = currencyCode === 'TRY' ? item.tryAmount! : item.eurAmount;
       prices[id] = { currencyCode, amount, formatted: new Intl.NumberFormat(currencyCode === 'TRY' ? 'tr-TR' : 'en-IE', { style: 'currency', currency: currencyCode }).format(amount / 100) };

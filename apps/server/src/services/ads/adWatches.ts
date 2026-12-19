@@ -1,4 +1,4 @@
-import { and, eq, gt, lt, or, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, lt, or, sql } from 'drizzle-orm';
 import {
   AD_DAY_MS,
   AD_LIMITS,
@@ -310,6 +310,20 @@ export async function completeTestAd(db: Db, settings: AdSettings, accountId: st
     timestamp: now.getTime(),
     keyId: 'test',
   }, now);
+}
+
+const SWEEP_BATCH = 100;
+
+/**
+ * The safety net under the settle events (review 2026-12-19): a confirmed watch still unsettled after a retry
+ * interval is tried again here. A watch with no seat has no event to carry it, so only this reaches it; after a
+ * week of "not now" it is voided as UNDELIVERABLE, as an event-driven one is.
+ */
+export async function sweepAdWatches(db: Db, now: Date): Promise<void> {
+  const stuck = await db.select({ id: adWatches.id }).from(adWatches)
+    .where(and(eq(adWatches.status, 'VERIFIED'), lt(adWatches.verifiedAt, new Date(now.getTime() - SETTLE_RETRY_MS))))
+    .orderBy(asc(adWatches.verifiedAt)).limit(SWEEP_BATCH);
+  for (const { id } of stuck) await settleAdWatchLater(db, id, now);
 }
 
 /** Unconfirmed tickets go after two days; the ledger keeps 90 days of watches. */

@@ -32,4 +32,11 @@ describe('buying in the Android store', () => {
     expect(await buyThenSync(() => Promise.reject(Object.assign(new Error('x'), { userCancelled: false })), sync)).toBe('failed');
     expect(sync).not.toHaveBeenCalled();
   });
+
+  it('reports a payment Google is still waiting on as pending, never as failed, and does not sync yet', async () => {
+    const sync = vi.fn(() => Promise.resolve());
+    const pending = Object.assign(new Error('pending'), { code: '20', userCancelled: false });
+    expect(await buyThenSync(() => Promise.reject(pending), sync)).toBe('paymentPending');
+    expect(sync).not.toHaveBeenCalled();
+  });
 });

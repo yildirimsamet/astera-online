@@ -12,6 +12,8 @@ export function runtime(): Runtime {
 export interface CapabilityOptions {
   /** RevenueCat Android public API key (`goog_...`); store billing stays closed without it. */
   revenueCatKey?: string;
+  /** The app carries RevenueCat's native plugin; an older app reached by OTA may not (review 2026-12-19). */
+  billingPlugin?: boolean;
 }
 
 const isGoogleRcKey = (key: string | undefined): boolean =>
@@ -20,7 +22,7 @@ const isGoogleRcKey = (key: string | undefined): boolean =>
 /** Build/runtime disagreement closes optional services, not the game itself. */
 export function resolveCapabilities(platform: Runtime, buildTarget: string, options: CapabilityOptions = {}) {
   const web = platform === 'web' && buildTarget === 'web';
-  const storeBilling = platform === 'android' && isGoogleRcKey(options.revenueCatKey);
+  const storeBilling = platform === 'android' && isGoogleRcKey(options.revenueCatKey) && options.billingPlugin !== false;
   return {
     pwaInstall: web,
     browserFullscreen: web,
@@ -45,4 +47,5 @@ export function resolveCapabilities(platform: Runtime, buildTarget: string, opti
 /** Read on use so live-reload still honours its native host. Imports have no native calls. */
 export const capabilities = () => resolveCapabilities(runtime(), import.meta.env.VITE_ASTERA_PLATFORM ?? 'web', {
   revenueCatKey: import.meta.env.VITE_REVENUECAT_ANDROID_KEY ?? '',
+  billingPlugin: Capacitor.isPluginAvailable('Purchases'),
 });

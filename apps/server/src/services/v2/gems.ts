@@ -1,8 +1,16 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { Tx } from '../../db/client.js';
+import type { Env } from '../../env.js';
 import { adminActions, v2GemLedger } from '../../db/schema.js';
 import { publish } from '../../stream/bus.js';
-import { ensureBaseInTx, saveBase, settleRow } from './base.js';
+import { settleDoc, type BaseDoc } from '@astera/rules/base2d';
+import { docOf, ensureBaseInTx, saveBase, settleRow, type BaseRow } from './base.js';
+
+/**
+ * Gems live on a v2 base (review 2026-12-19): a server running the v1 galaxy sells no gem pack and credits none,
+ * since a credit seats a v2 commander for a player of the v1 galaxy.
+ */
+export const gemsSold = (env: Pick<Env, 'ASTERA_ENGINE_MODE'>): boolean => env.ASTERA_ENGINE_MODE === 'v2';
 
 export type GemCreditReason =
   | 'AD_REWARD'
@@ -32,17 +40,38 @@ export async function creditAccountGems(
 ): Promise<{ applied: boolean; balance: number }> {
   if (!Number.isInteger(amount) || amount <= 0) throw new Error(`Invalid gem credit amount: ${String(amount)}`);
   const row = await ensureBaseInTx(tx, accountId, now);
-  const [seen] = await tx
-    .select({ id: v2GemLedger.id })
-    .from(v2GemLedger)
-    .where(and(eq(v2GemLedger.reason, reason), eq(v2GemLedger.ref, ref)))
-    .limit(1);
-  const settled = await settleRow(tx, row, now);
-  if (seen) return { applied: false, balance: settled.econ.gems };
+  // A replay writes nothing, not even the settle's debris line: the balance is only read.
+  if (await seenRef(tx, reason, ref)) return { applied: false, balance: settleDoc(docOf(row), now.getTime()).econ.gems };
+  return creditSettledGems(tx, row, await settleRow(tx, row, now), amount, reason, ref, now);
+}
 
+const seenRef = async (tx: Tx, reason: string, ref: string): Promise<boolean> => {
+  const [seen] = await tx.select({ id: v2GemLedger.id }).from(v2GemLedger)
+    .where(and(eq(v2GemLedger.reason, reason), eq(v2GemLedger.ref, ref))).limit(1);
+  return seen !== undefined;
+};
+
+/**
+ * Credit gems onto a base its caller has already locked and settled (`settleRow` booked that settle's debris
+ * gems). The settled document is always saved, credit or not, so the same debris line is never booked twice.
+ */
+export async function creditSettledGems(
+  tx: Tx,
+  row: BaseRow,
+  settled: BaseDoc,
+  amount: number,
+  reason: GemCreditReason,
+  ref: string,
+  now: Date,
+): Promise<{ applied: boolean; balance: number }> {
+  if (!Number.isInteger(amount) || amount <= 0) throw new Error(`Invalid gem credit amount: ${String(amount)}`);
+  if (await seenRef(tx, reason, ref)) {
+    await saveBase(tx, row, settled, now);
+    return { applied: false, balance: settled.econ.gems };
+  }
   const nextBalance = settled.econ.gems + amount;
   const nextDoc = { ...settled, econ: { ...settled.econ, gems: nextBalance } };
-  await tx.insert(v2GemLedger).values({ accountId, delta: amount, balance: nextBalance, reason, ref, at: now });
+  await tx.insert(v2GemLedger).values({ accountId: row.accountId, delta: amount, balance: nextBalance, reason, ref, at: now });
   await saveBase(tx, row, nextDoc, now);
   await publish(tx, row.home.playerId, 'build_complete');
   return { applied: true, balance: nextBalance };
@@ -65,13 +94,8 @@ export async function reverseAccountGems(
 ): Promise<{ applied: boolean; balance: number; repeatRefundAlert: boolean }> {
   if (!Number.isInteger(amount) || amount <= 0) throw new Error(`Invalid gem refund amount: ${String(amount)}`);
   const row = await ensureBaseInTx(tx, accountId, now);
-  const [seen] = await tx
-    .select({ id: v2GemLedger.id })
-    .from(v2GemLedger)
-    .where(and(eq(v2GemLedger.reason, reason), eq(v2GemLedger.ref, ref)))
-    .limit(1);
+  if (await seenRef(tx, reason, ref)) return { applied: false, balance: settleDoc(docOf(row), now.getTime()).econ.gems, repeatRefundAlert: false };
   const settled = await settleRow(tx, row, now);
-  if (seen) return { applied: false, balance: settled.econ.gems, repeatRefundAlert: false };
 
   const nextBalance = settled.econ.gems - amount;
   const nextDoc = { ...settled, econ: { ...settled.econ, gems: nextBalance } };

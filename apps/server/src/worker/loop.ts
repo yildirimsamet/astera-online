@@ -30,7 +30,7 @@ import { repairUnknownSignals } from '../services/unknownSignal.js';
 import { processMediaDeletionQueue } from '../services/mediaErasure.js';
 import { pruneErasureJournal } from '../services/erasureJournal.js';
 import { expireContentReports } from '../services/contentReports.js';
-import { pruneAdWatches } from '../services/ads/adWatches.js';
+import { pruneAdWatches, sweepAdWatches } from '../services/ads/adWatches.js';
 import { SampleWindow } from '../services/runtimeMetrics.js';
 
 export interface WorkerOptions {
@@ -355,6 +355,7 @@ export class EventWorker {
       this.adPruneAt = now.getTime();
       try {
         await pruneAdWatches(this.db, now);
+        await sweepAdWatches(this.db, now);
       } catch (err) {
         this.log.error({ err }, 'ad ledger trim failed; it retries next hour');
       }

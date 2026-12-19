@@ -144,6 +144,7 @@ export const skins = {
   loadError:
     "Impossible de charger ta collection d’apparences. Rouvre la page et réessaie.",
   checkoutError: 'Le paiement ne peut pas démarrer. Réessaie ou rouvre la boutique.',
+  paymentPending: "Google confirme encore le paiement. Une fois validé, l'article arrive tout seul sur ton compte ; ne le rachète pas.",
   purchasePending: "Paiement reçu. L'article arrive sur ton compte d'ici quelques minutes. Inutile de le racheter.",
   lava: "Lave",
   ice: "Glace",
