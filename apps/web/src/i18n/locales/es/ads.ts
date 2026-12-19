@@ -1,5 +1,12 @@
 export const ads = {
   watch: 'Ver un anuncio',
+  watchFor: 'Ver un anuncio: {{reward}} (quedan {{left}} hoy)',
+  speedupShort: '−{{minutes}} min',
+  freeGems: 'Gemas gratis',
+  free: 'Gratis',
+  collectorShort: '1 hora de producción',
+  comebackWhy: 'Bono de remontada: en las últimas 24 h perdiste más de lo que ganaste.',
+  comebackShort: '+25 % de botín',
   rewardLabel: 'Recompensa',
   rightsHour: 'Esta hora {{hour}}/{{perHour}}',
   rightsDay: 'Hoy {{day}}/{{perDay}}',

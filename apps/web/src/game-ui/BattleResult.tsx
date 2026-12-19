@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { haptic } from '../lib/haptics.js';
 import { playSound } from '../lib/sound.js';
 import { V2_ART } from '../ui/assets.js';
@@ -42,6 +42,8 @@ export interface BattleResultProps {
   ships?: { title: string; list: readonly BattleResultShip[] };
   /** What happened, a few short lines under a heading (savaş kalbi §5.3: the report card). */
   story?: { title: string; lines: readonly string[] };
+  /** One offer over the way home (the comeback bonus ad, owner 2026-12-19). */
+  offer?: ReactNode;
   action: { label: string; onPress: () => void };
 }
 
@@ -50,7 +52,7 @@ export interface BattleResultProps {
  * the outcome is named, the earned stars pop in one by one with a tick and a buzz each, then what was
  * won counts up. The reader hears the full figures at once; one press goes home.
  */
-export function BattleResult({ tone, title, stars, starsLabel, detail, rows, aside, note, ships, story, action }: BattleResultProps) {
+export function BattleResult({ tone, title, stars, starsLabel, detail, rows, aside, note, ships, story, offer, action }: BattleResultProps) {
   const earned = Math.max(0, Math.min(3, Math.round(stars)));
   const counted = useCountUp(earned * STAR_STEP_MS + 200);
   useEffect(() => {
@@ -110,6 +112,7 @@ export function BattleResult({ tone, title, stars, starsLabel, detail, rows, asi
             </ul>
           </div>
         )}
+        {offer}
         <GameButton tone="action" heavy glyph="home" wide onPress={action.onPress}>{action.label}</GameButton>
       </div>
       </section>

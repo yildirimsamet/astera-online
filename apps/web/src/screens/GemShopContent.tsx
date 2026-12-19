@@ -1,12 +1,11 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useQueryClient } from '@tanstack/react-query';
-import { GEM_PACKS, type GemPackId } from '@astera/rules';
-import { keys } from '../api/keys.js';
-import { Banner, GameButton, SectionTag, ShopTile } from '../game-ui/index.js';
+import { AD_SHOP_GEMS_REWARD, GEM_PACKS, type GemPackId } from '@astera/rules';
+import { Banner, GameButton, Glyph, SectionTag, ShopTile } from '../game-ui/index.js';
 import { full } from '../lib/format.js';
 import { V2_ART } from '../ui/assets.js';
-import { RewardedOffer } from '../ui/RewardedOffer.js';
+import { useAdSlot } from '../ui/AdButton.js';
+import { nativeAds } from '../platform/ads.js';
 import { ShopierProgress, shopierPrice, useShopierCheckout, type ShopierOffer } from './ShopierCheckout.js';
 
 export interface GemPriceQuote {
@@ -52,7 +51,6 @@ export function GemShopContent({
   onRestore,
 }: GemShopContentProps) {
   const { t } = useTranslation();
-  const queryClient = useQueryClient();
   const checkout = useShopierCheckout(shopier);
   const [paying, setPaying] = useState<GemPackId | null>(null);
   const liraOf = (id: GemPackId): number | undefined => countryCode === 'TR' ? shopier?.prices[id] : undefined;
@@ -65,17 +63,11 @@ export function GemShopContent({
       )}
       {restoreMessage && <Banner tone={restoreMessage.tone} role="status" title={restoreMessage.text} />}
 
-      <RewardedOffer
-        placement="v2.shop_gems"
-        title={t('ads.shopGemsTitle')}
-        reward={t('ads.shopGemsReward')}
-        onGranted={() => { void queryClient.invalidateQueries({ queryKey: keys.v2Base }); }}
-      />
-
       <SectionTag>{t('skins.gemsTitle')}</SectionTag>
       <p className="gk-note">{t('skins.gemsHint')}</p>
 
       <div className="gk-bshop-grid">
+        <FreeGemsTile />
         {GEM_PACKS.map((pack) => {
           const lira = liraOf(pack.id);
           const quote = enabled ? prices[pack.id] : undefined;
@@ -127,5 +119,28 @@ export function GemShopContent({
         </GameButton>
       )}
     </div>
+  );
+}
+
+/**
+ * THE SHELF'S FREE CARD (owner 2026-12-19): the first card pays 5 gems for an ad, priced "▶ Free". A short wait
+ * stands where the price goes; once the day's ads are spent the card leaves the shelf.
+ */
+export function FreeGemsTile() {
+  return nativeAds.available() ? <FreeGemsCard /> : null;
+}
+
+function FreeGemsCard() {
+  const { t } = useTranslation();
+  const reward = t('ads.shopGemsReward');
+  const slot = useAdSlot('v2.shop_gems', reward, {});
+  if (!slot.shown) return null;
+  const face = slot.busy ? '…' : t('ads.free');
+  return (
+    <ShopTile tile="free-gems" family="gem" scene art={packArt('gems-80')} name={t('ads.freeGems')}
+      facts={[{ art: V2_ART.gem, label: t('skins.gemsTab'), value: full(AD_SHOP_GEMS_REWARD) }]}
+      cost={<span className="gk-num gk-cost__free"><Glyph id="play" className="gk-glyph gk-cost__play" />{face}</span>}
+      costLabel={t('ads.watchFor', { reward, left: slot.left })}
+      locked={slot.wait} onPress={slot.start} />
   );
 }

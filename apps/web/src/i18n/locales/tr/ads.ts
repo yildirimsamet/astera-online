@@ -1,5 +1,12 @@
 export const ads = {
   watch: 'Reklam izle',
+  watchFor: 'Reklam izle: {{reward}} (bugün {{left}} hak)',
+  speedupShort: '−{{minutes}} dk',
+  freeGems: 'Ücretsiz Elmas',
+  free: 'Bedava',
+  collectorShort: '1 saatlik üretim',
+  comebackWhy: 'Toparlanma bonusu: son 24 saatte senden çalınan, kazandığından fazla.',
+  comebackShort: '+%25 ganimet',
   rewardLabel: 'Ödül',
   rightsHour: 'Bu saat {{hour}}/{{perHour}}',
   rightsDay: 'Bugün {{day}}/{{perDay}}',

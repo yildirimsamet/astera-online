@@ -645,7 +645,7 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
           onClose={() => { setInfo(null); }} />
       )}
       {buildersOpen && <BuilderSheet doc={settled} now={now} idle={hud.builders.idle} held={have} gems={settled.econ.gems} onCommand={send} onGo={go} onClose={() => { setBuildersOpen(false); }} />}
-      {story && <ResourceSheet resource={story} doc={settled} machines={machines} onClose={() => { onStory(null); }}
+      {story && <ResourceSheet resource={story} doc={settled} now={now} machines={machines} onClose={() => { onStory(null); }}
         onCollect={() => { const from = document.querySelector(`[data-pill="${RESOURCE_NAME[story]}"]`)?.getBoundingClientRect(); onStory(null); if (from) collectAll(story, from); }} />}
       {(shopOpen || shopShelf) && <ShopSheet doc={settled} held={have} {...(shopShelf ? { tab: shopShelf } : {})} onChoose={choose} onClose={() => { setShopOpen(false); onShopShelf(null); }} />}
       {draft && !placing && (

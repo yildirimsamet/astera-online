@@ -1,11 +1,8 @@
 import { useTranslation } from 'react-i18next';
-import { useQueryClient } from '@tanstack/react-query';
-import { AD_QUEUE_SPEEDUP_MIN_REMAINING_MS } from '@astera/rules';
 import type { BaseCommand, BaseDoc } from '@astera/rules/base2d';
-import { keys } from '../api/keys.js';
 import { Banner, CostLine, GameButton, SectionTag, SiteRow } from '../game-ui/index.js';
 import { countdown } from '../lib/time.js';
-import { RewardedOffer } from '../ui/RewardedOffer.js';
+import { SpeedupAd } from '../ui/AdButton.js';
 import { Sheet } from '../v2/kit/Sheet.js';
 import { itemArt } from './art.js';
 import { jobsOf, suggestionsOf } from './buildersModel.js';
@@ -30,11 +27,9 @@ export function BuilderSheet({ doc, now, idle, held, gems, onCommand, onGo, onCl
   onClose: () => void;
 }) {
   const { t } = useTranslation();
-  const queryClient = useQueryClient();
   const jobs = jobsOf(doc, now);
   const next = suggestionsOf(doc, now).slice(0, MOST);
   const name = (type: string) => t(`base2.items.${itemKey(type)}`);
-  const firstSpeedupJob = jobs.find((j) => j.toLevel > 0 && j.endsAt - now > AD_QUEUE_SPEEDUP_MIN_REMAINING_MS);
   return (
     <Sheet kit={{ tone: 'self', meta: t('base2.builders', { idle, total: idle + jobs.length }) }} title={t('base2.builder.title')} detents={['fit']} placement="page" onClose={onClose}>
       <div className="grid gap-3">
@@ -46,20 +41,14 @@ export function BuilderSheet({ doc, now, idle, held, gems, onCommand, onGo, onCl
               sub={j.toLevel > 1 ? t('base2.builder.to', { from: j.toLevel - 1, to: j.toLevel }) : t(j.toLevel === 1 ? 'base2.builder.first' : 'base2.card.clearing')}
               progress={j.totalMs > 0 ? 1 - (j.endsAt - now) / j.totalMs : 0} time={countdown(timeLeft(j.endsAt - now))}
               action={j.toLevel > 0 ? (
+                <span className="gk-srow__acts">
+                <SpeedupAd target={{ targetKind: 'building', buildingId: j.id }} endsAt={j.endsAt} now={now} />
                 <GameButton tone="self" size="sm" heavy onPress={() => { onCommand({ kind: 'FINISH', id: j.id }); }} cost={<CostLine cost={costOf('GEMS', j.finishGems)} held={held} />}
                   disabledReason={gems < j.finishGems ? t('base2.refuse.NOT_ENOUGH_GEMS') : null} spoken={`${t('base2.card.finish')}: ${name(j.type)}`}>{t('base2.builder.finish')}</GameButton>
+                </span>
               ) : undefined}
               onPress={() => { onGo(j.id); }} />
           ))}
-          {firstSpeedupJob && (
-            <RewardedOffer
-              placement="v2.queue_speedup"
-              title={`${t('ads.queueSpeedupTitle')}: ${name(firstSpeedupJob.type)}`}
-              reward={t('ads.queueSpeedupReward')}
-              context={{ targetKind: 'building', buildingId: firstSpeedupJob.id }}
-              onGranted={() => { void queryClient.invalidateQueries({ queryKey: keys.v2Base }); }}
-            />
-          )}
         </div>
         {next.length > 0 && (
           <>

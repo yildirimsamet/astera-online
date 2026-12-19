@@ -8,6 +8,13 @@
  */
 export const ads = {
   watch: 'Watch an ad',
+  watchFor: 'Watch an ad: {{reward}} ({{left}} left today)',
+  speedupShort: '−{{minutes}} min',
+  freeGems: 'Free gems',
+  free: 'Free',
+  collectorShort: '1 hour of output',
+  comebackWhy: 'Comeback bonus: in the last 24 h you lost more than you won.',
+  comebackShort: '+25% loot',
   rewardLabel: 'Reward',
   rightsHour: 'This hour {{hour}}/{{perHour}}',
   rightsDay: 'Today {{day}}/{{perDay}}',

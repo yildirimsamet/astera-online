@@ -29,13 +29,24 @@ export const AD_QUEUE_SPEEDUP_MS = 30 * 60_000;
 export const AD_QUEUE_SPEEDUP_MIN_REMAINING_MS = 60_000;
 export const AD_QUEUE_SPEEDUP_FALLBACK_GEMS = 5;
 
-export const AD_PLACEMENT_IDS = ['test.signal', 'v2.shop_gems', 'v2.queue_speedup'] as const;
+/*
+ * Owner decisions (2026-12-19):
+ *   - `v2.collector_boost`: every working collector's hour of output lands in storage now, up to 2/day.
+ *   - `v2.comeback_bonus`: a commander robbed of more than they won in the last 24 h takes +25 % of a won
+ *     raid's loot from the system (the defender loses nothing more), never past that net loss, up to 3/day.
+ */
+export const AD_COMEBACK_SHARE = 0.25;
+export const AD_COMEBACK_WINDOW_MS = AD_DAY_MS;
+
+export const AD_PLACEMENT_IDS = ['test.signal', 'v2.shop_gems', 'v2.queue_speedup', 'v2.collector_boost', 'v2.comeback_bonus'] as const;
 export type AdPlacementId = typeof AD_PLACEMENT_IDS[number];
 
 export const AD_PLACEMENTS: Record<AdPlacementId, { perDay: number; cooldownMs: number; testOnly: boolean }> = {
   'test.signal': { perDay: 10, cooldownMs: 0, testOnly: true },
   'v2.shop_gems': { perDay: 3, cooldownMs: 0, testOnly: false },
   'v2.queue_speedup': { perDay: 5, cooldownMs: 0, testOnly: false },
+  'v2.collector_boost': { perDay: 2, cooldownMs: 0, testOnly: false },
+  'v2.comeback_bonus': { perDay: 3, cooldownMs: 0, testOnly: false },
 };
 
 export const isAdPlacementId = (value: string): value is AdPlacementId => AD_PLACEMENT_IDS.some((id) => id === value);

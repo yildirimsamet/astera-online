@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import type { StoredResource } from '@astera/rules/base2d';
@@ -13,7 +14,7 @@ const ART = { ALLOY: RESOURCE_ART.alloy, CRYSTAL: RESOURCE_ART.crystal, DEUTERIU
 const LABEL = { ALLOY: 'statusBar.alloyLabel', CRYSTAL: 'statusBar.crystalLabel', DEUTERIUM: 'statusBar.deuteriumLabel' } as const;
 
 /** The end of a raid (live or practice): the kit's battle result with this raid's stars, loot and trophies. */
-export function RaidEnd({ outcome, trophies = true, fleet, room, homeMs, full: filled = false, story, onDone }: {
+export function RaidEnd({ outcome, trophies = true, fleet, room, homeMs, full: filled = false, story, offer, onDone }: {
   outcome: Outcome; trophies?: boolean; fleet: ReturnType<typeof fleetReport>;
   /** The field's report card, from the attacker's side (savaş kalbi §5.3). */
   story?: FieldStory | undefined;
@@ -23,6 +24,8 @@ export function RaidEnd({ outcome, trophies = true, fleet, room, homeMs, full: f
   room?: Readonly<Record<StoredResource, number>> | undefined;
   /** How long until the fleet lands with it. */
   homeMs?: number | undefined;
+  /** Over the way home: the comeback bonus ad of a won raid. */
+  offer?: ReactNode;
   onDone: () => void;
 }) {
   const shipArt = useShipArt();
@@ -42,7 +45,7 @@ export function RaidEnd({ outcome, trophies = true, fleet, room, homeMs, full: f
       {...(homeMs === undefined ? {} : { note: t(homeMs > 0 ? 'base2.live.homeIn' : 'base2.live.homeNow', { time: countdown(homeMs) }) })}
       ships={{ title: t('base2.live.fleet'), list: fleet.map((f) => ({ art: shipArt(f.ship), used: f.used, lost: f.lost, label: t('base2.live.shipUsed', { name: t(`base2.ships.${f.ship}`), used: f.used, lost: f.lost }) })) }}
       {...(story ? { story: { title: t('base2.live.storyTitle'), lines: storyLines(story, 'ATTACK', t) } } : {})}
-      action={{ label: t('base2.live.home'), onPress: onDone }} />
+      offer={offer} action={{ label: t('base2.live.home'), onPress: onDone }} />
   );
 }
 

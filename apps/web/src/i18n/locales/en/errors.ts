@@ -329,6 +329,8 @@ export const errors = {
   AD_TICKET_UNKNOWN: 'This ad watch could not be found.',
   AD_TARGET_NOT_ACTIVE: 'There is no active work to speed up.',
   AD_TARGET_ALMOST_DONE: 'This work is almost done; no ad needed.',
+  AD_STORAGE_FULL: 'Your stores are full; spend some or build more storage first.',
+  AD_NO_COMEBACK: 'There is no comeback bonus for this raid.',
   RESEARCH_CEILING: "Deuterium Synthesis level {{rung}} allows Deuterium Refinery up to L{{ceiling}}. Raise the research level first.",
   RESEARCH_ALREADY_COMPLETE: 'That research is already complete',
   RESEARCH_NOT_DISCOVERED: 'That research has not been discovered',

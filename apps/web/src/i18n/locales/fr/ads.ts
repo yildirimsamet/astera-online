@@ -1,5 +1,12 @@
 export const ads = {
   watch: 'Regarder une pub',
+  watchFor: 'Regarder une pub : {{reward}} ({{left}} restantes aujourd’hui)',
+  speedupShort: '−{{minutes}} min',
+  freeGems: 'Gemmes gratuites',
+  free: 'Gratuit',
+  collectorShort: '1 heure de production',
+  comebackWhy: 'Bonus de retour : ces dernières 24 h, tu as perdu plus que tu n’as gagné.',
+  comebackShort: '+25 % de butin',
   rewardLabel: 'Récompense',
   rightsHour: 'Cette heure {{hour}}/{{perHour}}',
   rightsDay: 'Aujourd’hui {{day}}/{{perDay}}',

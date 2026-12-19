@@ -329,6 +329,8 @@ export const errors = {
   AD_TICKET_UNKNOWN: 'No se encontró esta visualización.',
   AD_TARGET_NOT_ACTIVE: 'No hay ningún trabajo activo para acelerar.',
   AD_TARGET_ALMOST_DONE: 'Este trabajo está casi listo; no hace falta anuncio.',
+  AD_STORAGE_FULL: 'Tus almacenes están llenos; gasta algo o amplíalos primero.',
+  AD_NO_COMEBACK: 'No hay bono de remontada para este asalto.',
   RESEARCH_CEILING: "Síntesis de deuterio nivel {{rung}} permite una Refinería de Deuterio hasta nivel {{ceiling}}. Primero aumenta el nivel de investigación.",
   RESEARCH_ALREADY_COMPLETE: 'Esa investigación ya está completa',
   RESEARCH_NOT_DISCOVERED: 'Esa investigación no ha sido descubierta',

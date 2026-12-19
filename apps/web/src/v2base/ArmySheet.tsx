@@ -17,6 +17,7 @@ import { costOf } from './cost.js';
 import { timeLeft } from './hudModel.js';
 import { refusalKey } from './names.js';
 import { useShipCards } from './shipCards.js';
+import { SpeedupAd } from '../ui/AdButton.js';
 import { ShipInfoSheet } from './ShipInfoSheet.js';
 import { TrainQueue } from './TrainQueue.js';
 import { treeArt, type TreeView } from './treeModel.js';
@@ -122,10 +123,13 @@ export function ArmySheet({ view, tree, now, tab, held, onTab, onOpenTree, onCom
           <>
             {running && runningTitle !== null && (
               <Running art={'node' in running ? treeArt(running.node) : artOf(running.ship)} title={runningTitle} left={countdown(timeLeft(running.endsAt - now))} action={(
+                <span className="gk-srow__acts">
+                <SpeedupAd target={{ targetKind: 'research' }} endsAt={running.endsAt} now={now} />
                 <GameButton tone="self" size="sm" heavy onPress={() => { onCommand({ kind: 'FINISH_RESEARCH' }); }}
                   cost={<CostLine cost={costOf('GEMS', running.finishGems)} held={held} />}
                   disabledReason={held.gem < running.finishGems ? t('base2.refuse.NOT_ENOUGH_GEMS') : null}
                   spoken={`${t('base2.card.finish')}: ${runningTitle}`}>{t('base2.builder.finish')}</GameButton>
+                </span>
               )} />
             )}
             {noLab ? <EmptyState art={itemArt('RESEARCH_LAB', 1)} title={t('base2.refuse.NO_LAB')} body="" /> : (
@@ -273,10 +277,13 @@ function Workshop({ view, now, held, onCommand, onPartInfo, slotsOf }: {
       {running && (
         <Running art={PART_ART[running.module]} title={`${t('base2.modules.upgrading')}: ${partName(running.module)} · Lv ${String(running.toLevel)}`}
           left={countdown(timeLeft(running.endsAt - now))} action={(
+                <span className="gk-srow__acts">
+                <SpeedupAd target={{ targetKind: 'module' }} endsAt={running.endsAt} now={now} />
             <GameButton tone="self" size="sm" heavy onPress={() => { onCommand({ kind: 'FINISH_MODULE' }); }}
               cost={<CostLine cost={costOf('GEMS', running.finishGems)} held={held} />}
               disabledReason={held.gem < running.finishGems ? t('base2.refuse.NOT_ENOUGH_GEMS') : null}
               spoken={`${t('base2.card.finish')}: ${partName(running.module)}`}>{t('base2.builder.finish')}</GameButton>
+                </span>
           )} />
       )}
       <SectionTag>{t('base2.modules.parts')}</SectionTag>

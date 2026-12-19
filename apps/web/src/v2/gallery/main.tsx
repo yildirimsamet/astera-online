@@ -7,6 +7,7 @@ import { syncDocumentLanguage } from '../../i18n/document.js';
 import { Api } from '../../api/client.js';
 import { ApiProvider } from '../../api/context.js';
 import { ToastProvider } from '../../ui/Toast.js';
+import { nativeAds } from '../../platform/ads.js';
 import { Gallery } from './Gallery.js';
 import { PlanetCardRender } from './PlanetModelsGallery.js';
 import '../../styles.css';
@@ -37,6 +38,17 @@ if (card !== null) {
   document.body.style.background = 'transparent';
 }
 const api = new Api({ fetch: () => new Promise<Response>(() => undefined) });
+/* `&ads=1` plays a device with rewarded ads and a server offering every reward (the watch-to-earn presses, owner 2026-12-19). */
+if (params.has('ads')) {
+  nativeAds.available = () => true;
+  const place = (id: string, remainingToday: number) => ({ id, available: true, reason: null, retryAt: null, remainingToday, lastWatchedAt: null });
+  api.ads = () => Promise.resolve({
+    enabled: true, adUnitId: 'ca-app-pub-3940256099942544/5224354917', limits: { perHour: 3, perDay: 10, minGapSeconds: 30 },
+    account: { available: true, reason: null, retryAt: null, hourLeft: 3, dayLeft: 10, lastWatchedAt: null },
+    placements: [place('v2.shop_gems', 3), place('v2.queue_speedup', 5), place('v2.collector_boost', 2), place('v2.comeback_bonus', 3)],
+  });
+  api.v2RaidComeback = () => Promise.resolve({ bonus: { ALLOY: 1_000, CRYSTAL: 500, DEUTERIUM: 0 }, netLoss: { ALLOY: 9_000, CRYSTAL: 2_000, DEUTERIUM: 0 } });
+}
 
 const root = document.getElementById('root');
 if (root) {

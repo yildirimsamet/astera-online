@@ -1,5 +1,12 @@
 export const ads = {
   watch: '広告を見る',
+  watchFor: '広告を見る：{{reward}}（今日あと{{left}}回）',
+  speedupShort: '−{{minutes}}分',
+  freeGems: '無料ジェム',
+  free: '無料',
+  collectorShort: '1時間分の生産',
+  comebackWhy: '巻き返しボーナス：直近24時間で奪われた量が獲得量を上回っています。',
+  comebackShort: '戦利品+25%',
   rewardLabel: '報酬',
   rightsHour: 'この1時間 {{hour}}/{{perHour}}',
   rightsDay: '今日 {{day}}/{{perDay}}',

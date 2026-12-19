@@ -126,13 +126,15 @@ describe('rewarded ads service', () => {
         { id: 'test.signal', available: true, reason: null, retryAt: null, remainingToday: 10, lastWatchedAt: null },
         { id: 'v2.shop_gems', available: true, reason: null, retryAt: null, remainingToday: 3, lastWatchedAt: null },
         { id: 'v2.queue_speedup', available: true, reason: null, retryAt: null, remainingToday: 5, lastWatchedAt: null },
+        { id: 'v2.collector_boost', available: true, reason: null, retryAt: null, remainingToday: 2, lastWatchedAt: null },
+        { id: 'v2.comeback_bonus', available: true, reason: null, retryAt: null, remainingToday: 3, lastWatchedAt: null },
       ],
     });
   });
 
   it('hides the test reward unless the environment offers it', async () => {
     await start({ ADS_TEST_PLACEMENT: 'false' });
-    expect((await status()).placements.map((p) => p.id)).toEqual(['v2.shop_gems', 'v2.queue_speedup']);
+    expect((await status()).placements.map((p) => p.id)).toEqual(['v2.shop_gems', 'v2.queue_speedup', 'v2.collector_boost', 'v2.comeback_bonus']);
     const refused = await ticket();
     expect(refused.statusCode).toBe(404);
     expect(refused.json<{ error: string }>().error).toBe('AD_PLACEMENT_UNKNOWN');

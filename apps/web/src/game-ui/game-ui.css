@@ -18665,6 +18665,9 @@ html[data-hud-stage="2"] [data-dock] {
 .gk-srow[data-dim] .gk-srow__art img { filter: grayscale(0.7) brightness(0.75); }
 .gk-srow__go { display: flex; align-items: center; gap: var(--gk-s2); flex: 1; min-width: 0; min-height: 52px; padding: 0; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; }
 .gk-srow__go:active { transform: translateY(1px); }
+.gk-srow__acts { display: flex; flex-direction: column; align-items: stretch; gap: var(--gk-s1); flex: none; }
+.gk-cost__free { display: inline-flex; align-items: center; gap: 3px; }
+.gk-cost__play { width: 1em; height: 1em; flex: none; }
 .gk-srow__art { position: relative; flex: 0 0 auto; width: 52px; height: 52px; }
 .gk-srow__art img { width: 100%; height: 100%; object-fit: contain; }
 .gk-srow__count { position: absolute; right: -2px; bottom: -2px; padding: 0 4px; border-radius: 4px; font-size: var(--gk-t-tag); color: var(--gk-ink); background: var(--gk-glass-2); }
@@ -18730,6 +18733,11 @@ html[data-hud-stage="2"] [data-dock] {
 .gk-result__row .gk-result__warn .gk-glyph, .gk-result__note .gk-glyph { width: 13px; height: 13px; }
 .gk-result__note { display: flex; align-items: center; gap: 5px; margin: 0; font-size: var(--gk-t-small); color: var(--gk-ink-2); }
 .gk-result__note[data-warn] { color: var(--gk-warn); }
+.gk-comeback { display: grid; gap: var(--gk-s1); padding: var(--gk-s2); border-radius: var(--gk-r-sm); background: var(--gk-metal-3); border: 1px solid var(--gk-metal-edge); }
+.gk-comeback__why { margin: 0; font-size: var(--gk-t-small); color: var(--gk-ink-2); }
+.gk-comeback__pays { display: flex; flex-wrap: wrap; gap: var(--gk-s2); margin: 0; font-weight: 700; color: var(--gk-good); }
+.gk-comeback__pays span { display: inline-flex; align-items: center; gap: 3px; }
+.gk-comeback__pays img { width: 18px; height: 18px; }
 .gk-result__label { font-size: var(--gk-t-body); color: var(--gk-ink); }
 .gk-result__value { font-size: var(--gk-t-number); color: var(--gk-ink); }
 .gk-result__row[data-tone='good'] .gk-result__value { color: var(--gk-good); }

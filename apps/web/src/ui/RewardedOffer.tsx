@@ -61,7 +61,7 @@ const VOID_REASONS = ['HOURLY_CAP', 'DAILY_CAP', 'PLACEMENT_DAILY_CAP', 'PLACEME
 const voidReason = (reason: string) => VOID_REASONS.find((known) => known === reason) ?? 'other';
 const NATIVE_FAILURES = ['NO_FILL', 'CONSENT', 'UNAVAILABLE', 'NOT_READY', 'FAILED'] as const;
 const nativeFailure = (code: string) => NATIVE_FAILURES.find((known) => known === code);
-const refusal = (entry: Entry): AdRefusal | null =>
+export const refusal = (entry: Entry): AdRefusal | null =>
   entry.available ? null : AD_REFUSALS.find((known) => known === entry.reason) ?? null;
 
 /** A small margin past the reopening instant, so the server's clock agrees with ours. */
@@ -210,7 +210,8 @@ function ClosedOffer({ reason, retryAt }: { reason: AdRefusal; retryAt: number |
   );
 }
 
-function resultLine(phase: RewardedPhase, reward: string, t: TFunction): { text: string; tone: string } | null {
+/** What a finished watch says, shared with the small `AdButton`. */
+export function resultLine(phase: RewardedPhase, reward: string, t: TFunction): { text: string; tone: string } | null {
   switch (phase.kind) {
     case 'granted': return { text: t('ads.granted', { reward }), tone: 'font-semibold text-v2-self' };
     case 'pending': return { text: t('ads.pending'), tone: 'text-v2-ink-2' };

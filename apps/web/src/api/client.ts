@@ -47,7 +47,7 @@ import { createNativeAuthTransport, isSessionPath, type AuthTransport } from '..
 import { CHAT_MEDIA } from '@astera/rules';
 import { adminChatScopesSchema, adminPlayersSchema, adminMuteSchema, adminMaskSchema, type AdminMuteInput, type AdminMaskInput } from './adminSchemas.js';
 import { authCapabilitiesSchema } from './starterSchemas.js';
-import { baseViewSchema, battleViewSchema, raidListSchema, raidLogSchema, raidViewSchema, replaySchema, resumeSchema, scoutViewSchema, scoutedBaseSchema } from './v2Schemas.js';
+import { baseViewSchema, battleViewSchema, comebackQuoteSchema, raidListSchema, raidLogSchema, raidViewSchema, replaySchema, resumeSchema, scoutViewSchema, scoutedBaseSchema } from './v2Schemas.js';
 import { commandRequest } from './v2Commands.js';
 import type { BaseCommand, CapsuleCounts } from '@astera/rules/base2d';
 import type { BattleCommand, PlanCommand } from '@astera/rules/siege2d';
@@ -727,6 +727,7 @@ export class Api {
   v2ScoutedBase = (planetId: string, missionId?: string) =>
     this.send(`/api/v2/scout/${encodeURIComponent(planetId)}${missionId === undefined ? '' : `?mission=${encodeURIComponent(missionId)}`}`, scoutedBaseSchema);
   v2Replay = (id: string) => this.send(`/api/v2/raids/${encodeURIComponent(id)}/replay`, replaySchema);
+  v2RaidComeback = (id: string) => this.send(`/api/v2/raids/${encodeURIComponent(id)}/comeback`, comebackQuoteSchema);
   v2Base = () => this.send('/api/v2/base', baseViewSchema);
 
   /** v2: one base command (place, move, upgrade, finish, collect, buy a dock, clear); answers with the new base. */

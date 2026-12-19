@@ -114,6 +114,7 @@ import AdminPanel from '../../screens/AdminPanel.js';
 import { PLANET_SKIN_CATALOG, SKIN_COLLECTIONS } from '../../ui/skinCatalog.js';
 import { GEM_PACKS, PLANET_SKIN_IDS, REWARD_CHAINS, welcomeBox, type PlanetSkinId, type WelcomeBoxReward } from '@astera/rules';
 import { RewardedOfferGallery } from './RewardedOfferGallery.js';
+import { AD_PLACE_VIEWS, AdPlacesGallery } from './AdPlacesGallery.js';
 import { AppNotice } from '../../shell/AppNotice.js';
 
 /**
@@ -1598,6 +1599,8 @@ function Views({ view }: { view: string }) {
   // G12-a: the Yarık team over the clan's overview, as the leader's lobby (the audit answers `/arena/team`).
   if (view === 'clan-arena') return <GalleryClan tab="overview" arena />;
   if (view === 'rewarded-offer') return <RewardedOfferGallery />;
+  const adPlace = AD_PLACE_VIEWS.find((v) => v === view);
+  if (adPlace) return <AdPlacesGallery view={adPlace} />;
   // The Android app's first-launch notice, as the app shows it; Agree here starts nothing.
   if (view === 'app-notice') return <AppNotice deps={{ available: () => true, consent: () => Promise.resolve({ canRequestAds: false }), start: () => Promise.resolve() }} />;
   if (view === 'menu' || view === 'menu-settings' || view === 'menu-academy' || view === 'menu-community' || view === 'menu-ended') return <GalleryCommander page={view} />;

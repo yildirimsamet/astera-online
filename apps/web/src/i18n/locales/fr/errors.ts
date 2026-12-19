@@ -297,6 +297,8 @@
   AD_TICKET_UNKNOWN: 'Ce visionnage est introuvable.',
   AD_TARGET_NOT_ACTIVE: 'Aucun travail actif à accélérer.',
   AD_TARGET_ALMOST_DONE: 'Ce travail est presque terminé ; inutile de regarder une pub.',
+  AD_STORAGE_FULL: 'Tes entrepôts sont pleins ; dépense d’abord ou agrandis-les.',
+  AD_NO_COMEBACK: 'Aucun bonus de retour pour ce raid.',
   RESEARCH_CEILING: "Synthèse du Deutérium niveau {{rung}} permet une Raffinerie de Deutérium jusqu’au niveau {{ceiling}}. Augmente d’abord le niveau de recherche.",
   RESEARCH_ALREADY_COMPLETE: 'Tu as déjà terminé cette recherche',
   RESEARCH_NOT_DISCOVERED: 'Tu n’as pas encore découvert cette recherche',

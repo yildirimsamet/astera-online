@@ -10,6 +10,7 @@ import { useNativeBack } from '../platform/nativeBack.js';
 import { Sheet, SheetClose } from '../v2/kit/Sheet.js';
 import { itemArt } from './art.js';
 import { costOf } from './cost.js';
+import { SpeedupAd } from '../ui/AdButton.js';
 import { timeLeft } from './hudModel.js';
 import { refusalKey } from './names.js';
 import {
@@ -262,9 +263,12 @@ function RunningRow({ card, name, now, held, t, onFinish }: {
     <div className="v2-tree-card__running">
       <span>{t('base2.tree.researching', { level: job.toLevel })}</span>
       <span className="gk-num">{countdown(timeLeft(job.endsAt - now))}</span>
+      <span className="gk-srow__acts">
+      <SpeedupAd target={{ targetKind: 'research' }} endsAt={job.endsAt} now={now} />
       <GameButton tone="self" size="sm" heavy onPress={onFinish} cost={<CostLine cost={costOf('GEMS', job.finishGems)} held={held} />}
         disabledReason={held.gem < job.finishGems ? t('base2.refuse.NOT_ENOUGH_GEMS') : null}
         spoken={`${t('base2.card.finish')}: ${name}`}>{t('base2.builder.finish')}</GameButton>
+      </span>
     </div>
   );
 }
