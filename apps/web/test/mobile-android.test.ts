@@ -77,4 +77,54 @@ describe('the local Android host', () => {
     expect(existsSync(resolve('android', 'app/src/main/res/drawable/splash.png'))).toBe(false);
     expect(existsSync(resolve('android', 'app/src/main/res/drawable-v24/ic_launcher_foreground.xml'))).toBe(false);
   });
+
+  it('carries the AdMob App ID as a build placeholder and keeps Google\'s SDK from starting at launch', () => {
+    const manifest = new DOMParser().parseFromString(readAndroid('app/src/main/AndroidManifest.xml'), 'text/xml');
+    const meta = (name: string) => Array.from(manifest.getElementsByTagName('meta-data'))
+      .find((node) => node.getAttribute('android:name') === name)?.getAttribute('android:value');
+    expect(meta('com.google.android.gms.ads.APPLICATION_ID')).toBe('${admobAppId}');
+    expect(meta('com.google.android.gms.ads.DELAY_APP_MEASUREMENT_INIT')).toBe('true');
+    const gradle = readAndroid('app/build.gradle');
+    // Debug, local and staging builds serve Google's test ads; only a store build reads the real ID.
+    expect(gradle).toContain("ca-app-pub-3940256099942544~3347511713");
+    expect(gradle).toMatch(/required\('ASTERA_ADMOB_APP_ID'\)/);
+  });
+
+  it('registers the rewarded-ad bridge the web layer calls AsteraAds', () => {
+    const host = readAndroid('app/src/main/java/space/asteraonline/app/debug/MainActivity.java');
+    expect(host).toContain('registerPlugin(AsteraAdsPlugin.class)');
+    expect(readAndroid('app/src/main/java/space/asteraonline/app/ads/AsteraAdsPlugin.java')).toContain('@CapacitorPlugin(name = "AsteraAds")');
+  });
+
+  /**
+   * Meta App Events (owner 2026-12-18, K-7 revised). RevenueCat sends every Google Play purchase
+   * to Meta from the server; the SDK's own purchase logging would count each one twice, so
+   * automatic logging stays off and the app logs installs and launches itself. Nothing starts
+   * before the Important notice is accepted.
+   */
+  it('keeps Meta automatic event logging off and starts the SDK only when the notice is accepted', () => {
+    const manifest = new DOMParser().parseFromString(readAndroid('app/src/main/AndroidManifest.xml'), 'text/xml');
+    const meta = (name: string) => [...manifest.querySelectorAll('meta-data')]
+      .find((node) => node.getAttribute('android:name') === name)?.getAttribute('android:value');
+    expect(meta('com.facebook.sdk.AutoLogAppEventsEnabled')).toBe('false');
+    expect(meta('com.facebook.sdk.AutoInitEnabled')).toBe('false');
+    expect(meta('com.facebook.sdk.AdvertiserIDCollectionEnabled')).toBe('false');
+    const plugin = readAndroid('app/src/main/java/space/asteraonline/app/meta/AsteraMetaPlugin.java');
+    expect(plugin).not.toContain('setAutoLogAppEventsEnabled(true)');
+    expect(plugin).not.toMatch(/public void load\(\)/);
+    expect(plugin).toMatch(/@PluginMethod\s+public void start\(PluginCall call\)/);
+    expect(plugin).toContain('FacebookSdk.fullyInitialize()');
+    expect(plugin).toContain('AppEventsLogger.activateApp(');
+  });
+
+  it('asks Google\'s consent check for the notice without starting the ad SDK', () => {
+    const plugin = readAndroid('app/src/main/java/space/asteraonline/app/ads/AsteraAdsPlugin.java');
+    const consent = /@PluginMethod public void consent\(PluginCall call\) \{([\s\S]*?)\n {4}\}/.exec(plugin)?.[1] ?? '';
+    expect(consent).not.toContain('MobileAds.initialize');
+    expect(consent).not.toContain('prepared(');
+    const ask = /private void askConsent\([\s\S]*?\n {4}\}/.exec(plugin)?.[0] ?? '';
+    expect(ask).toContain('requestConsentInfoUpdate');
+    expect(ask).not.toContain('MobileAds.initialize');
+  });
 });
+

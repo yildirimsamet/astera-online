@@ -204,6 +204,8 @@ export const eventKind = pgEnum('event_kind', [
   'synthesis_complete',
   /** Something on a v2 base is done by itself: a ship, an upgrade, a repair (notebook §11 G1). */
   'base_due',
+  /** A Google-confirmed rewarded ad whose reward could not land at once. 2026-11-10. */
+  'ad_settle',
 ]);
 /**
  * APPEND-ONLY, AND THE ORDER IS THE ENUM'S PHYSICAL IDENTITY.
@@ -5106,6 +5108,44 @@ export const accountRewards = pgTable('account_rewards', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [primaryKey({ columns: [t.accountId, t.rewardId] })]);
 
+/**
+ * ONE REWARDED AD, FROM THE TICKET TO THE REWARD. 2026-11-10.
+ *
+ * The row id is the ticket and travels to AdMob as `custom_data`. Opening a ticket
+ * spends nothing: only `verified_at`, written when Google's signed callback arrives,
+ * counts against the account caps (`adAllowance`). Nothing else is counted anywhere.
+ * `transaction_id` is Google's, so a retried callback lands on the same row.
+ */
+export const adWatches = pgTable('ad_watches', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  accountId: uuid('account_id').notNull().references(() => accounts.id, { onDelete: 'cascade' }),
+  /** The seat the reward is aimed at, as it stood when the ticket was opened. */
+  playerId: uuid('player_id').references(() => players.id, { onDelete: 'set null' }),
+  placement: text('placement').notNull(),
+  /** Placement-specific target; its handler parses it. */
+  context: jsonb('context').$type<Record<string, unknown>>().notNull().default({}),
+  status: text('status').$type<'ISSUED' | 'VERIFIED' | 'GRANTED' | 'VOID'>().notNull().default('ISSUED'),
+  issuedAt: timestamp('issued_at', { withTimezone: true }).notNull(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  verifiedAt: timestamp('verified_at', { withTimezone: true }),
+  grantedAt: timestamp('granted_at', { withTimezone: true }),
+  transactionId: text('transaction_id'),
+  adUnit: text('ad_unit'),
+  /** What the reward was, or why none came. */
+  outcome: jsonb('outcome').$type<Record<string, unknown>>(),
+}, (t) => [
+  uniqueIndex('ad_watches_transaction_idx').on(t.transactionId),
+  index('ad_watches_verified_idx').on(t.accountId, t.verifiedAt).where(sql`${t.verifiedAt} IS NOT NULL`),
+  index('ad_watches_issued_idx').on(t.issuedAt),
+  // A deleted commander sets its watches' seat to null; the key needs its own index for that.
+  index('ad_watches_player_idx').on(t.playerId),
+  check('ad_watches_status_check', sql`${t.status} IN ('ISSUED', 'VERIFIED', 'GRANTED', 'VOID')`),
+  // Only an unconfirmed ticket lacks Google's confirmation; a VOID watch was still watched.
+  check('ad_watches_verified_check', sql`(${t.status} = 'ISSUED') = (${t.verifiedAt} IS NULL)`),
+  check('ad_watches_transaction_check', sql`(${t.verifiedAt} IS NULL) = (${t.transactionId} IS NULL)`),
+  check('ad_watches_granted_check', sql`(${t.status} = 'GRANTED') = (${t.grantedAt} IS NOT NULL)`),
+]);
+
 /** Durable cadence/cursor shared by every worker replica. */
 export const silentSpaceMaintenance = pgTable('silent_space_maintenance', {
   id: integer('id').primaryKey(),
@@ -6418,7 +6458,11 @@ export const v2Bases = pgTable('v2_bases', {
   index('v2_bases_seen_idx').on(t.seenAt).where(sql`${t.silentSince} is null`),
 ]);
 
-/** Every gem in or out (gems are sold for money, owner 2026-12-02): the balance after each line. */
+/**
+ * Every gem in or out (gems are sold for money, owner 2026-12-02): the balance after each line.
+ * Refunds on already-spent gems create negative gem debt (owner 2026-12-18, CoC model); positive
+ * credits pay that debt down while normal spending (`delta < 0`, non-refund) requires `balance >= 0`.
+ */
 export const v2GemLedger = pgTable('v2_gem_ledger', {
   id: bigserial('id', { mode: 'number' }).primaryKey(),
   accountId: uuid('account_id').notNull().references(() => accounts.id, { onDelete: 'cascade' }),
@@ -6428,8 +6472,36 @@ export const v2GemLedger = pgTable('v2_gem_ledger', {
   ref: text('ref'),
   at: timestamp('at', { withTimezone: true }).notNull(),
 }, (t) => [
-  check('v2_gem_ledger_balance', sql`${t.balance} >= 0`),
+  check(
+    'v2_gem_ledger_balance',
+    sql`${t.balance} >= 0 OR ${t.delta} > 0 OR ${t.reason} IN ('IAP_REFUND', 'POLAR_REFUND', 'SHOPIER_REFUND')`,
+  ),
   index('v2_gem_ledger_account_idx').on(t.accountId, t.at),
+  uniqueIndex('v2_gem_ledger_reason_ref_uniq').on(t.reason, t.ref).where(sql`${t.ref} IS NOT NULL`),
+]);
+
+/**
+ * RevenueCat IAP webhook & REST-sync ledger (owner 2026-12-18).
+ * Every Google Play / App Store transaction is deduplicated by both `id` (event id) and
+ * `(store_transaction_id, type)` so retried webhooks and client syncs never double-grant (EN-03, EN-09).
+ */
+export const revenuecatEvents = pgTable('revenuecat_events', {
+  id: text('id').primaryKey(),
+  type: text('type').notNull(),
+  accountId: uuid('account_id').references(() => accounts.id, { onDelete: 'set null' }),
+  productId: text('product_id').notNull(),
+  storeTransactionId: text('store_transaction_id'),
+  environment: text('environment').notNull(),
+  currency: text('currency'),
+  priceInPurchasedCurrency: real('price_in_purchased_currency'),
+  priceUsd: real('price_usd'),
+  status: text('status').$type<'PROCESSED' | 'IGNORED' | 'REVERSED'>().notNull(),
+  payload: jsonb('payload').$type<Record<string, unknown>>().notNull(),
+  processedAt: timestamp('processed_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  check('revenuecat_events_status_check', sql`${t.status} IN ('PROCESSED', 'IGNORED', 'REVERSED')`),
+  uniqueIndex('revenuecat_events_tx_type_uniq').on(t.storeTransactionId, t.type).where(sql`${t.storeTransactionId} IS NOT NULL`),
+  index('revenuecat_events_account_idx').on(t.accountId, t.processedAt),
 ]);
 
 /** Over the target (`ORBIT_READY`), looking (`SCOUTING`), fighting (`ACTIVE`); fought (`RESOLVED`) or sent home unfought (`TURNED`). The flights either side are `missions`. */

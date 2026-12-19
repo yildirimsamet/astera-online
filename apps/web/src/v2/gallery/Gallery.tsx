@@ -112,7 +112,9 @@ import { LandingRewards } from '../../starter/LandingRewards.js';
 import { SkinInventoryContent } from '../../screens/SkinInventoryScreen.js';
 import AdminPanel from '../../screens/AdminPanel.js';
 import { PLANET_SKIN_CATALOG, SKIN_COLLECTIONS } from '../../ui/skinCatalog.js';
-import { PLANET_SKIN_IDS, REWARD_CHAINS, welcomeBox, type PlanetSkinId, type WelcomeBoxReward } from '@astera/rules';
+import { GEM_PACKS, PLANET_SKIN_IDS, REWARD_CHAINS, welcomeBox, type PlanetSkinId, type WelcomeBoxReward } from '@astera/rules';
+import { AD_PLACE_VIEWS, AdPlacesGallery } from './AdPlacesGallery.js';
+import { AppNotice } from '../../shell/AppNotice.js';
 
 /**
  * THE v2 GALLERY — every kit and HUD piece with fixture data, for the camera.
@@ -1595,6 +1597,10 @@ function Views({ view }: { view: string }) {
   if (view === 'clan-pact') return <GalleryClan tab="overview" outside pact />;
   // G12-a: the Yarık team over the clan's overview, as the leader's lobby (the audit answers `/arena/team`).
   if (view === 'clan-arena') return <GalleryClan tab="overview" arena />;
+  const adPlace = AD_PLACE_VIEWS.find((v) => v === view);
+  if (adPlace) return <AdPlacesGallery view={adPlace} />;
+  // The Android app's first-launch notice, as the app shows it; Agree here starts nothing.
+  if (view === 'app-notice') return <AppNotice deps={{ available: () => true, consent: () => Promise.resolve({ canRequestAds: false }), start: () => Promise.resolve() }} />;
   if (view === 'menu' || view === 'menu-settings' || view === 'menu-academy' || view === 'menu-community' || view === 'menu-ended') return <GalleryCommander page={view} />;
   if (view === 'leaderboard') return <GalleryCommander page="leaderboard" />;
   if (view === 'leaderboard-archive') return <GalleryCommander page="leaderboard-archive" />;
@@ -1639,6 +1645,20 @@ function Views({ view }: { view: string }) {
           onPurchase={noop} countryCode="TR"
           prices={{ ...Object.fromEntries(PLANET_SKIN_IDS.map((id) => [id, euroCountries.has(id) ? euroQuote : liraQuote])),
             bundle: { formatted: '₺279', currencyCode: 'TRY' } }} />
+      </Sheet>
+    );
+  }
+  // The gem store's CoC shelf (owner 2026-12-19): Play prices, or Turkey on the web (Shopier in lira).
+  if (view === 'gem-shop' || view === 'gem-shop-tr') {
+    const tr = view === 'gem-shop-tr';
+    const euro = Object.fromEntries(GEM_PACKS.map((p) => [p.id, { formatted: `€${(p.eurCents / 100).toFixed(2)}`, currencyCode: 'EUR' }]));
+    return (
+      <Sheet detents={['full']} bleed kit={{ art: artIconSrc('menu-shop'), tone: 'self' }} eyebrow={t('skins.collection')} title={t('menu.skinsShopLabel')} onClose={noop}>
+        <SkinShopContent collection={{ ownedSkinIds: [], planets: [] }} commander="Samet" onOpenInventory={noop} enabled onPurchase={noop}
+          showGemsTab initialSection="gems" gems={1240} prices={euro} {...(tr ? {
+            countryCode: 'TR',
+            shopier: { prices: Object.fromEntries(GEM_PACKS.map((p) => [p.id, p.tryKurus])), requestCheckout: () => Promise.resolve({ url: 'https://shopier.example' }) },
+          } : {})} />
       </Sheet>
     );
   }

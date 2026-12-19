@@ -449,3 +449,7 @@ describe('v2 player events stay narrow', () => {
     expect(readsForPlayerEvent('build_complete', false)).toEqual([keys.planets, keys.pending, keys.rewards, keys.galaxy]);
   });
 });
+
+it('rereads the ad status, and only that, when a watched ad was settled', () => {
+  expect(readsForPrivateEvent('private:ad')).toEqual([keys.ads]);
+});

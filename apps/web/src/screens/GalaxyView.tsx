@@ -333,7 +333,8 @@ export type Panel = 'planet' | 'moon' | 'research' | 'ship' | 'intel' | 'report'
  * notification opens its own report directly (owner instruction), and lands on
  * this shelf only when that exact fight cannot be found.
  */
-export type PanelStop = 'probes' | 'battles';
+/** A shelf inside a page: Intel's probes or battles, the store's gems. */
+export type PanelStop = 'probes' | 'battles' | 'gems';
 
 export function GalaxyView({
   panel,
@@ -1815,7 +1816,7 @@ export function GalaxyView({
                   <ViewChip layersOn={(!baseGame && showTelescopeReach) || (hasRadar && showRadarReach)} onOpen={() => { setViewOpen(true); }} />
                 </div>}
                 {!onBase && showGuidance && <HomeChip onHome={homeKey} aboard={gate.aboard} />}
-                {!ship && showGuidance && capabilities().webCheckout && <ShopChip onOpen={() => { onPanel('skin-shop'); }} />}
+                {!ship && showGuidance && capabilities().shopAvailable && <ShopChip onOpen={() => { onPanel('skin-shop'); }} />}
                 {showGuidance && <GiftChip waiting={rewardsWaiting} onOpen={() => { onPanel('rewards'); }} />}
                 {showGuidance && !ship && dailyKey && <DailyChip {...dailyKey} onOpen={() => { setRewardsTab('daily'); onPanel('rewards'); }} />}
                 {!ship && bellButton}
@@ -2691,7 +2692,7 @@ export function GalaxyView({
           onClose={() => { onPanel(null); }}
         >
           <Suspense fallback={<Waiting>{t('menu.skinsShopLabel')}</Waiting>}>
-            <SkinsScreen commander={commander} initialId={shopSelection} onTry={trialWorlds.length ? tryCosmetic : undefined} onOpenInventory={() => { onPanel('skin-inventory'); }} />
+            <SkinsScreen commander={commander} initialId={shopSelection} {...(panelStop?.stop === 'gems' ? { initialSection: 'gems' as const } : {})} onTry={trialWorlds.length ? tryCosmetic : undefined} onOpenInventory={() => { onPanel('skin-inventory'); }} />
           </Suspense>
         </V2Sheet>
       )}
@@ -2790,7 +2791,7 @@ export function GalaxyView({
           }}
         >
           <IntelScreen
-            {...(panelStop ? { open: panelStop } : {})}
+            {...(panelStop && panelStop.stop !== 'gems' ? { open: { ...panelStop, stop: panelStop.stop } } : {})}
             {...reportDoors}
             rivals={rivalMenuRows(season.data?.rivals ?? [], planets)}
             onFocusRival={(planetId) => {

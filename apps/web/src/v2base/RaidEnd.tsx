@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { TFunction } from 'i18next';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -15,7 +16,7 @@ const ART = { ALLOY: RESOURCE_ART.alloy, CRYSTAL: RESOURCE_ART.crystal, DEUTERIU
 const LABEL = { ALLOY: 'statusBar.alloyLabel', CRYSTAL: 'statusBar.crystalLabel', DEUTERIUM: 'statusBar.deuteriumLabel' } as const;
 
 /** The end of a raid (live or practice): the kit's battle result with this raid's stars, loot and trophies. */
-export function RaidEnd({ outcome, trophies = true, fleet, room, homeMs, full: filled = false, story, deeds, onDone }: {
+export function RaidEnd({ outcome, trophies = true, fleet, room, homeMs, full: filled = false, story, deeds, offer, onDone }: {
   outcome: Outcome; trophies?: boolean; fleet: ReturnType<typeof fleetReport>;
   /** The field's report card, from the attacker's side (savaş kalbi §5.3). */
   story?: FieldStory | undefined;
@@ -27,6 +28,8 @@ export function RaidEnd({ outcome, trophies = true, fleet, room, homeMs, full: f
   room?: Readonly<Record<StoredResource, number>> | undefined;
   /** How long until the fleet lands with it. */
   homeMs?: number | undefined;
+  /** Over the way home: the comeback bonus ad of a won raid. */
+  offer?: ReactNode;
   onDone: () => void;
 }) {
   const shipArt = useShipArt();
@@ -51,7 +54,7 @@ export function RaidEnd({ outcome, trophies = true, fleet, room, homeMs, full: f
         list: fleet.map((f, i) => ({ art: shipArt(f.ship), used: f.used, lost: f.lost, label: t('base2.live.shipUsed', { name: t(`base2.ships.${f.ship}`), used: f.used, lost: f.lost }),
           ...(f.ship === top ? { best: true } : {}), ...(deeds ? { onOpen: () => { setOpen(i); } } : {}) })) }}
       {...(story ? { story: { title: t('base2.live.storyTitle'), lines: storyLines(story, 'ATTACK', t) } } : {})}
-      action={{ label: t('base2.live.home'), onPress: onDone }} />
+      offer={offer} action={{ label: t('base2.live.home'), onPress: onDone }} />
     {deeds && open !== null && <ShipReport list={fleet} at={open} deeds={deeds} art={shipArt} onAt={setOpen} onClose={() => { setOpen(null); }} />}
   </>);
 }

@@ -9,6 +9,7 @@ import { keys } from '../api/keys.js';
 import { meSchema, type ClaimIntent, type ClaimResult, type Me, type Preview } from '../api/schemas.js';
 import type { CountryCode, VesselHull } from '@astera/rules';
 import { track } from '../lib/analytics.js';
+import { nativeMeta } from '../platform/meta.js';
 import { rememberCommander } from '../lib/returning.js';
 import { consumeTrainingIntent, dismissFirstVisitTraining, wantsFirstVisitTraining } from '../lib/firstVisit.js';
 import { academyPreview } from '../onboarding/academyWorld.js';
@@ -455,6 +456,7 @@ export function useSession({ autoTraining = false }: { autoTraining?: boolean } 
       // The other door. A commander who played the rehearsal first and is only now
       // becoming an account — the conversion this whole onboarding exists for.
       track('sign_up', { method: 'rehearsal' });
+      void nativeMeta.logRegistration();
       // A v2 server seats nobody: the new account settles as a sign-in does, and the v2 gate opens its base.
       if (result.placement === null && !result.vessel) {
         const me = await api.me();

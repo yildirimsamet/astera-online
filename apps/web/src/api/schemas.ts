@@ -2049,6 +2049,11 @@ export const polarPurchaseSchema = z.object({ checkoutId: z.string().uuid(),
     const url = new URL(value);
     return url.protocol === 'https:' && (url.hostname === 'polar.sh' || url.hostname.endsWith('.polar.sh'));
   }) });
+export const revenueCatSyncSchema = z.object({
+  synced: z.number().int().nonnegative(),
+  gems: z.number().int().nullable(),
+  ownedCosmeticIds: z.array(z.string()),
+});
 /** Shopier sells in lira: prices are kuruş, only for items with a Shopier product. */
 export const shopierShopSchema = z.object({ enabled: z.boolean(), prices: z.record(z.number().int().positive()) });
 /** This commander's own hidden Shopier product: paying on it is what names the buyer. */

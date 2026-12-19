@@ -15,6 +15,7 @@ import { closeFocus } from './focusClose.js';
 import { useDirecting } from '../director/director.js';
 import { SHOT_HOME_MS } from '../director/shotPose.js';
 import { scrollHeld } from '../../lib/scrollHold.js';
+import { nativeMeta } from '../../platform/meta.js';
 
 const CHAPTER = {
   1: 'starter.tutorial.chapter.1', 2: 'starter.tutorial.chapter.2', 3: 'starter.tutorial.chapter.3', 4: 'starter.tutorial.chapter.4',
@@ -375,7 +376,7 @@ function LiveCoach({ tutorial, onSkip }: { tutorial: CoachTutorial; onSkip: () =
       altLabel: t('starter.tutorial.jumpLater'), onAlt: () => { playSound('confirm'); haptic('tap'); ack('jumpAsk'); ack('jumpGo'); },
     }
     : reading
-    ? { actionLabel: t('starter.tutorial.next'), onAction: () => { playSound('confirm'); haptic('tap'); ack(step.id); if (step.id === 'report') closeFocus(); } }
+    ? { actionLabel: t('starter.tutorial.next'), onAction: () => { playSound('confirm'); haptic('tap'); ack(step.id); if (step.id === 'report') closeFocus(); if (step.id === 'farewell') void nativeMeta.logTutorialComplete(); } }
     : away ? { actionLabel: t('starter.tutorial.ok'), onAction: () => { haptic('tap'); setSteppedAside(step.id); } } : {};
   // The hand comes after the card, so one pointing into the card is drawn over it (owner playtest 2026-11-07).
   return (

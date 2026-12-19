@@ -1,8 +1,9 @@
 import { useTranslation } from 'react-i18next';
-import type { BaseDoc, StoredResource } from '@astera/rules/base2d';
+import { collectorHour, type BaseDoc, type StoredResource } from '@astera/rules/base2d';
 import { GameButton, ProgressBar, StatPlaque } from '../game-ui/index.js';
 import { full } from '../lib/format.js';
 import { countdown } from '../lib/time.js';
+import { AdButton } from '../ui/AdButton.js';
 import { RESOURCE_ART } from '../ui/assets.js';
 import { Sheet } from '../v2/kit/Sheet.js';
 import type { Machine } from './machines.js';
@@ -12,14 +13,17 @@ import { collectableIds, resourceView } from './resourceModel.js';
 const NAME = { ALLOY: 'alloy', CRYSTAL: 'crystal', DEUTERIUM: 'deuterium' } as const;
 const TONE = { ALLOY: 'alloy', CRYSTAL: 'crystal', DEUTERIUM: 'deut' } as const;
 
-export function ResourceSheet({ resource, doc, machines, onCollect, onClose }: {
+export function ResourceSheet({ resource, doc, now, machines, onCollect, onClose }: {
   resource: StoredResource;
   doc: BaseDoc;
+  now: number;
   machines: readonly Machine[];
   onCollect: () => void;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
+  // The collector boost ad (owner 2026-12-19): an hour of every collector's output, offered while the stores have room for some of it.
+  const boost = collectorHour(doc, now).gained;
   const v = resourceView(doc, machines, resource);
   const art = RESOURCE_ART[NAME[resource]];
   const ready = collectableIds(machines, resource).length > 0;
@@ -40,6 +44,7 @@ export function ResourceSheet({ resource, doc, machines, onCollect, onClose }: {
             {...(v.stopped > 0 ? { tone: 'hostile' as const, sub: t('base2.resource.stopped', { count: v.stopped }) } : {})} />
         </div>
         <GameButton tone="action" wide heavy glyph="crate" onPress={onCollect} disabledReason={disabledReason}>{t('base2.resource.collectAll')}</GameButton>
+        {(boost.ALLOY > 0 || boost.CRYSTAL > 0 || boost.DEUTERIUM > 0) && <AdButton placement="v2.collector_boost" reward={t('ads.collectorShort')} wide />}
       </div>
     </Sheet>
   );

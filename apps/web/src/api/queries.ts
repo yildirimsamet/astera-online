@@ -6,7 +6,7 @@ import { noteMaintenanceWindow } from '../platform/maintenanceGate.js';
 import { refreshQueries } from './refreshQueries.js';
 import { playSound } from '../lib/sound.js';
 import { ApiError, type MaintenanceAction, type MaintenanceSelection, type RepairRequest } from './client.js';
-import type { CosmeticCategory, CosmeticId, HonorBenefitTier, MobileHullId } from '@astera/rules';
+import type { CosmeticCategory, CosmeticId, HonorBenefitTier, MobileHullId, StoreItemId } from '@astera/rules';
 import type { CapsuleCounts } from '@astera/rules/base2d';
 import { useEffect, useMemo, useRef } from 'react';
 import {
@@ -334,7 +334,7 @@ export function usePolarPricing() {
 
 export function usePurchasePolarSkin() {
   const api = useApi();
-  return useMutation({ mutationFn: (itemId: CosmeticId | 'bundle') => api.purchasePolarSkin(itemId) });
+  return useMutation({ mutationFn: (itemId: StoreItemId) => api.purchasePolarSkin(itemId) });
 }
 
 export function useShopierShop() {
@@ -344,7 +344,19 @@ export function useShopierShop() {
 
 export function useOpenShopierCheckout() {
   const api = useApi();
-  return useMutation({ mutationFn: (itemId: CosmeticId | 'bundle') => api.shopierCheckout(itemId) });
+  return useMutation({ mutationFn: (itemId: StoreItemId) => api.shopierCheckout(itemId) });
+}
+
+export function useSyncRevenueCat() {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.syncRevenueCat(),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: keys.skins });
+      void qc.invalidateQueries({ queryKey: keys.v2Base });
+    },
+  });
 }
 
 export function useShopierQueue() {

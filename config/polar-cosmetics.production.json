@@ -193,5 +193,29 @@
     "productId": "520e77b2-1520-497b-bd0e-91d3cd351d40",
     "eurAmount": 199,
     "tryAmount": 4900
+  },
+  "gems-80": {
+    "productId": "92054282-044a-4a0f-a77c-48fae4d86950",
+    "eurAmount": 119
+  },
+  "gems-500": {
+    "productId": "52f08254-6a6f-461d-8236-984766a5ef89",
+    "eurAmount": 599
+  },
+  "gems-1200": {
+    "productId": "b7a87081-9405-4690-a0d8-59725cd74dba",
+    "eurAmount": 1199
+  },
+  "gems-2500": {
+    "productId": "0ef63e13-432d-436e-84ab-37dd0e13fab5",
+    "eurAmount": 2399
+  },
+  "gems-6500": {
+    "productId": "35a67039-3b10-41f5-9742-2e3b75871e8f",
+    "eurAmount": 5999
+  },
+  "gems-14000": {
+    "productId": "dc4eb2c5-b0ac-4ab7-9049-08e1ce95772a",
+    "eurAmount": 11999
   }
 }

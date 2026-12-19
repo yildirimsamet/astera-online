@@ -42,6 +42,8 @@ import { registerRewardRoutes } from './routes/rewards.js';
 import { registerDailyQuestRoutes } from './routes/dailyQuests.js';
 import { registerSynthesisRoutes } from './routes/synthesis.js';
 import { registerWelcomeRoutes } from './routes/welcome.js';
+import { registerAdRoutes } from './routes/ads.js';
+import { AdmobKeyRing, type FetchAdmobKeys } from './services/ads/admobSsv.js';
 import { registerBrandRecallRoutes } from './routes/brandRecall.js';
 import { registerIntelRoutes } from './routes/intel.js';
 import { registerGalaxyRoutes } from './routes/galaxy.js';
@@ -85,6 +87,8 @@ import { registerCosmeticRoutes } from './routes/cosmetics.js';
 import { registerPaddleRoutes } from './routes/paddle.js';
 import { registerPolarRoutes } from './routes/polar.js';
 import { registerShopierRoutes } from './routes/shopier.js';
+import { registerRevenueCatRoutes } from './routes/revenuecat.js';
+import type { RevenueCatFetch } from './services/revenuecat.js';
 import { registerV2ArmyRoutes } from './routes/v2/army.js';
 import { registerEngineGate } from './routes/engineGate.js';
 import { registerV2BaseRoutes } from './routes/v2/base.js';
@@ -171,6 +175,10 @@ export interface BuildAppOptions {
   logger?: FastifyBaseLogger;
   db?: Db;
   mailer?: TransactionalMailer;
+  /** Google's AdMob verifier-key file; tests hand in their own. */
+  admobKeys?: FetchAdmobKeys;
+  /** RevenueCat REST subscriber fetch; tests hand in their own. */
+  revenuecatFetch?: RevenueCatFetch;
 }
 
 export interface BuiltApp {
@@ -608,6 +616,7 @@ export function buildApp(opts: BuildAppOptions): BuiltApp {
     registerDailyQuestRoutes(app);
     registerSynthesisRoutes(app);
     registerWelcomeRoutes(app);
+    registerAdRoutes(app, opts.env, new AdmobKeyRing(opts.admobKeys));
     registerIntelRoutes(app);
     registerGalaxyRoutes(app);
     registerMonumentRoutes(app);
@@ -632,6 +641,7 @@ export function buildApp(opts: BuildAppOptions): BuiltApp {
     registerPaddleRoutes(app, opts.env);
     registerPolarRoutes(app, opts.env);
     registerShopierRoutes(app, opts.env);
+    registerRevenueCatRoutes(app, opts.env, opts.revenuecatFetch);
     if (opts.env.ASTERA_ENGINE_MODE === 'v2') { registerEngineGate(app); registerV2BaseRoutes(app); registerV2ArmyRoutes(app); registerV2RaidRoutes(app); }
   });
 

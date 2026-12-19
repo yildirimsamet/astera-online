@@ -25,6 +25,7 @@ import {
   scoutSession, selectCapsule, takeOutbox, type LiveRaid,
 } from './liveRaid.js';
 import { fleetReport, outcomeOf } from './outcome.js';
+import { ComebackOffer } from './ComebackOffer.js';
 import { RaidEnd } from './RaidEnd.js';
 import { deedsOf, storyOf } from './fieldStory.js';
 import { RAID_READS, raidShowsTrophies } from './raidModel.js';
@@ -351,7 +352,7 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
       )}
       <ArrivalCurtain onReady={seen} warm={warm} />
       {phase === 'RESULT' && lifted && result?.result && <RaidEnd story={s ? storyOf(s.tally, 'ATTACK') : undefined} deeds={s ? deedsOf(s.tally, 'ATTACK') : undefined} outcome={outcomeOf(result.result)} trophies={raidShowsTrophies(raid)} fleet={s ? fleetReport(s.fleet, s.fleet, result.result.survivors ?? s.fleet) : []}
-        room={room} full={filled} homeMs={result.result.homeAt === undefined ? undefined : Math.max(0, Date.parse(result.result.homeAt) - serverNow())} onDone={onDone} />}
+        room={room} full={filled} offer={(result.result.stars ?? 0) > 0 ? <ComebackOffer raidId={raid.id} /> : undefined} homeMs={result.result.homeAt === undefined ? undefined : Math.max(0, Date.parse(result.result.homeAt) - serverNow())} onDone={onDone} />}
       {(phase === 'SETTLING' || phase === 'GONE' || (phase === 'RESULT' && !result?.result)) && (
         <div className="v2-base__card">
           <Outcome phase={phase} target={raid.opponent} gone={gone} onDone={onDone} />

@@ -11,10 +11,11 @@ import { reportIfInsideWindow, reportMaintenance } from '../platform/maintenance
 import { accountSecuritySchema, securityChallengeSchema, securityCompleteSchema, accountDeletionStatusSchema, accountDeletionSubmittedSchema, moonBuildSchema, moonHopSchema, moonJumpSchema, moonRetargetSchema, moonScanSchema, moonScansSchema } from './schemas.js';
 import { contentReportReceiptSchema, contentReportQueueSchema, contentReportDecisionSchema, communityBlocksSchema, communityBlockResultSchema, type ReportTarget, type ReportReason } from './contentReportSchemas.js';
 import { unknownSignalsSchema, unknownSignalDetailsSchema, unknownSignalLaunchSchema, unknownSignalRecallSchema, newcomerScenarioResponseSchema } from './schemas.js';
-import { COSMETIC_IDS, type AlertTiming, type CosmeticCategory, type CosmeticId, type MobileHullId, type PaidAlertKind, type VesselHull } from '@astera/rules';
-import { cosmeticEquipSchema } from './schemas.js';
+import { COSMETIC_IDS, type AlertTiming, type CosmeticCategory, type CosmeticId, type MobileHullId, type PaidAlertKind, type StoreItemId, type VesselHull } from '@astera/rules';
+import { cosmeticEquipSchema, revenueCatSyncSchema } from './schemas.js';
 import { vacationSchema } from './schemas.js';
 import { notificationCenterSchema } from './notificationCenterSchemas.js';
+import { adStatusSchema, adTestCompletionSchema, adTicketSchema, adTicketStatusSchema } from './adSchemas.js';
 import { honorTargetSchema } from './schemas.js';
 import { legacyAwardDetailSchema, legacyCollectionSchema, legacyProfileSchema, legacyProgressSchema, legacyRevealedSchema, legacyRevealsSchema, legacySeasonsSchema } from './legacySchemas.js';
 import { returnStatusSchema } from './schemas.js';
@@ -46,7 +47,7 @@ import { createNativeAuthTransport, isSessionPath, type AuthTransport } from '..
 import { CHAT_MEDIA } from '@astera/rules';
 import { adminChatScopesSchema, adminPlayersSchema, adminMuteSchema, adminMaskSchema, type AdminMuteInput, type AdminMaskInput } from './adminSchemas.js';
 import { authCapabilitiesSchema } from './starterSchemas.js';
-import { baseViewSchema, battleViewSchema, raidListSchema, raidLogSchema, raidViewSchema, replaySchema, resumeSchema, scoutViewSchema, scoutedBaseSchema } from './v2Schemas.js';
+import { baseViewSchema, battleViewSchema, comebackQuoteSchema, raidListSchema, raidLogSchema, raidViewSchema, replaySchema, resumeSchema, scoutViewSchema, scoutedBaseSchema } from './v2Schemas.js';
 import { commandRequest } from './v2Commands.js';
 import type { BaseCommand, CapsuleCounts } from '@astera/rules/base2d';
 import type { BattleCommand, PlanCommand } from '@astera/rules/siege2d';
@@ -424,6 +425,10 @@ export class Api {
     return this.token;
   }
 
+  get accountId(): string | null {
+    return this.sessionAccountId;
+  }
+
   get verifiedEmail(): string | undefined {
     return this.emailForLogin;
   }
@@ -722,6 +727,7 @@ export class Api {
   v2ScoutedBase = (planetId: string, missionId?: string) =>
     this.send(`/api/v2/scout/${encodeURIComponent(planetId)}${missionId === undefined ? '' : `?mission=${encodeURIComponent(missionId)}`}`, scoutedBaseSchema);
   v2Replay = (id: string) => this.send(`/api/v2/raids/${encodeURIComponent(id)}/replay`, replaySchema);
+  v2RaidComeback = (id: string) => this.send(`/api/v2/raids/${encodeURIComponent(id)}/comeback`, comebackQuoteSchema);
   v2Base = () => this.send('/api/v2/base', baseViewSchema);
 
   /** v2: one base command (place, move, upgrade, finish, collect, buy a dock, clear); answers with the new base. */
@@ -952,12 +958,15 @@ export class Api {
     this.send('/api/skins/purchase', skinPurchaseSchema, { method: 'POST', body: { itemId } });
   polarShop = () => this.send('/api/skins/polar-shop', polarShopSchema);
   polarPricing = () => this.send('/api/skins/polar-pricing', polarPricingSchema);
-  purchasePolarSkin = (itemId: CosmeticId | 'bundle') =>
+  purchasePolarSkin = (itemId: StoreItemId) =>
     this.send('/api/skins/polar-purchase', polarPurchaseSchema, { method: 'POST', body: { itemId } });
   shopierShop = () => this.send('/api/skins/shopier-shop', shopierShopSchema);
   /** This commander's own Shopier page for the item; asking again returns the same one. */
-  shopierCheckout = (itemId: CosmeticId | 'bundle') =>
+  shopierCheckout = (itemId: StoreItemId) =>
     this.send('/api/skins/shopier-checkout', shopierCheckoutSchema, { method: 'POST', body: { itemId } });
+  /** Verify and apply completed RevenueCat / Google Play IAP purchases on the server. */
+  syncRevenueCat = () =>
+    this.send('/api/store/revenuecat/sync', revenueCatSyncSchema, { method: 'POST', body: {} });
   shopierQueue = () => this.send('/api/admin/shopier/orders', shopierQueueSchema);
   shopierGrant = (orderId: string, username: string) =>
     this.send(`/api/admin/shopier/orders/${encodeURIComponent(orderId)}/grant`, shopierOrderActionSchema, { method: 'POST', body: { username } });
@@ -1578,6 +1587,18 @@ export class Api {
     });
 
   rewards = () => this.send('/api/rewards', rewardsSchema);
+
+  /** Rewarded ads: may this account watch now, and for which rewards. */
+  ads = () => this.send('/api/ads', adStatusSchema);
+
+  openAdTicket = (placement: string, context: Record<string, unknown>) =>
+    this.send('/api/ads/tickets', adTicketSchema, { method: 'POST', body: { placement, context } });
+
+  adTicket = (ticketId: string) => this.send(`/api/ads/tickets/${encodeURIComponent(ticketId)}`, adTicketStatusSchema);
+
+  /** Dev and stage only: the server stands in for Google on a test placement. */
+  completeTestAd = (ticketId: string) =>
+    this.send(`/api/ads/dev/complete/${encodeURIComponent(ticketId)}`, adTestCompletionSchema, { method: 'POST', body: {} });
 
   /**
    * `send()` serialises. A second `JSON.stringify` here would be a compile error,

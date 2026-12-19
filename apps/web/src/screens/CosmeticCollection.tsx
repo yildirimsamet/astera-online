@@ -1,7 +1,7 @@
 import { cosmeticCopy, cosmeticCard, COSMETIC_SCOPE } from '../ui/cosmeticCopy.js';
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { cosmeticCategoriesFor, cosmeticsInCategory, type CosmeticCategory, type CosmeticId, type CosmeticEquipment, type CosmeticDefinition, type MobileHullId } from '@astera/rules';
+import { cosmeticCategoriesFor, cosmeticsInCategory, isRetiredCosmetic, type CosmeticCategory, type CosmeticId, type CosmeticEquipment, type CosmeticDefinition, type MobileHullId } from '@astera/rules';
 import { CosmeticPreview } from './CosmeticPreview.jsx';
 import { hullLabel } from '../i18n/names.js';
 import { capabilities } from '../platform/runtime.js';
@@ -9,6 +9,10 @@ import { Banner, EmptyState, GameButton, Glyph, artIconSrc, type ArtIconId } fro
 import { haptic } from '../lib/haptics.js';
 import { OWN_SOUND, playSound } from '../lib/sound.js';
 import { useOwnPress } from '../ui/kit/useOwnPress.js';
+
+/** The inventory holds what the commander has; the store hides retired looks (owner 2026-12-19) from all but their owners. */
+const shelfItems = (category: CosmeticCategory, inventory: boolean, owned: readonly string[]): readonly CosmeticDefinition[] =>
+  cosmeticsInCategory(category).filter(item => item.free || owned.includes(item.id) || (!inventory && !isRetiredCosmetic(item.id)));
 
 /** Each shelf's painting: the same art the menu's tiles wear for it. */
 const CATEGORY_ART: Readonly<Record<CosmeticCategory, ArtIconId>> = {
@@ -21,8 +25,7 @@ export function CosmeticCategories({ active, onChange, owned, inventory }: {
   const { t } = useTranslation();
   return <nav aria-label={t('skins.categories')} className="gk-cosmo__cats">
     {cosmeticCategoriesFor(inventory ? owned : undefined).map(category => {
-      const items = cosmeticsInCategory(category);
-      const count = inventory ? items.filter(item => item.free || owned.includes(item.id)).length : items.length;
+      const count = shelfItems(category, inventory, owned).length;
       return <CategoryPlate key={category} category={category} count={count} on={active === category} onPress={() => { onChange(category); }} />;
     })}
   </nav>;
@@ -55,7 +58,7 @@ export function CosmeticCollection({ category, inventory, owned, equipment, onOp
   purchaseError?: { itemId: CosmeticId | 'bundle'; message: string };
 }) {
   const { t } = useTranslation();
-  const items = cosmeticsInCategory(category).filter(item => !inventory || item.free || owned.includes(item.id));
+  const items = shelfItems(category, inventory, owned);
   const worn = (item: CosmeticDefinition): boolean => item.category === 'SHIP'
     ? Boolean(item.hull && equipment.SHIP?.[item.hull] === item.id) : equipment[item.category] === item.id;
   const [selection, setSelection] = useState<CosmeticId | undefined>(initialId ?? (!inventory && category === 'FLAG' ? items.find(item => !item.free)?.id : items.find(worn)?.id ?? items[0]?.id));
@@ -75,7 +78,7 @@ export function CosmeticCollection({ category, inventory, owned, equipment, onOp
       art={artIconSrc(CATEGORY_ART[category])}
       title={t(inventory ? 'skins.categoryEmpty' : 'skins.modelsComing')}
       body={t(inventory ? 'skins.categoryEmptyHint' : 'skins.modelsComingHint')}
-      action={inventory && capabilities().webCheckout ? <GameButton tone="action" onPress={onOpenOther}>{t('skins.openShop')}</GameButton> : undefined}
+      action={inventory && capabilities().shopAvailable ? <GameButton tone="action" onPress={onOpenOther}>{t('skins.openShop')}</GameButton> : undefined}
     />
   </section>;
   const isOwned = selected.free || owned.includes(selected.id);

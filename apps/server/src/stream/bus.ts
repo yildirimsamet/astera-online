@@ -631,6 +631,11 @@ export async function publishStrategicSight(tx: Queryable, playerId: string): Pr
   await publish(tx, playerId, `${PRIVATE_PREFIX}strategic-sight`);
 }
 
+/** A rewarded ad this commander watched was settled: granted or refused. */
+export async function publishAd(tx: Queryable, playerId: string): Promise<void> {
+  await publish(tx, playerId, `${PRIVATE_PREFIX}ad`);
+}
+
 /** Reward progress changed while this commander may be watching another device. */
 export async function publishReward(tx: Queryable, playerId: string): Promise<void> {
   await publish(tx, playerId, `${PRIVATE_PREFIX}reward`);

@@ -30,10 +30,42 @@ describe('one platform boundary for web, PWA, Android and iOS', () => {
     expect(resolveCapabilities('web', target)).toMatchObject({ pwaInstall: false, browserFullscreen: false, webCheckout: false, webAds: false, webAnalytics: false });
   });
 
-  it('does not enable store or advertising SDKs just because a native bridge exists', () => {
+  it('does not enable store billing just because a native bridge exists', () => {
     for (const platform of ['web', 'android', 'ios', 'unsupported-native'] as const) {
-      expect(resolveCapabilities(platform, 'native-production')).toMatchObject({ storeBilling: false, nativeRewardedAds: false });
+      expect(resolveCapabilities(platform, 'native-production')).toMatchObject({ storeBilling: false });
     }
+  });
+
+  it('enables store billing in the Android app only when a RevenueCat Google key is configured', () => {
+    expect(resolveCapabilities('android', 'native-production', { revenueCatKey: 'goog_live_abc123' })).toMatchObject({
+      storeBilling: true,
+      shopAvailable: true,
+      webCheckout: false,
+    });
+    expect(resolveCapabilities('web', 'web', { revenueCatKey: 'goog_live_abc123' })).toMatchObject({
+      storeBilling: false,
+      shopAvailable: true,
+      webCheckout: true,
+    });
+    expect(resolveCapabilities('ios', 'native-production', { revenueCatKey: 'goog_live_abc123' })).toMatchObject({
+      storeBilling: false,
+      shopAvailable: false,
+    });
+  });
+
+  it('keeps the store closed in an older app that has no billing plugin, whatever key the bundle carries (review 2026-12-19)', () => {
+    expect(resolveCapabilities('android', 'native-production', { revenueCatKey: 'goog_live_abc123', billingPlugin: false })).toMatchObject({
+      storeBilling: false,
+      shopAvailable: false,
+    });
+  });
+
+  it('offers rewarded ads in the Android app only, hidden on the web (owner 2026-11-10)', () => {
+    expect(resolveCapabilities('android', 'native-production').nativeRewardedAds).toBe(true);
+    for (const platform of ['web', 'ios', 'unsupported-native'] as const) {
+      expect(resolveCapabilities(platform, 'native-production').nativeRewardedAds).toBe(false);
+    }
+    expect(resolveCapabilities('web', 'web').nativeRewardedAds).toBe(false);
   });
 
   it('sends paid raid alerts by push in the Android app only (owner 2026-10-31)', () => {

@@ -4,6 +4,7 @@ import { CAPSULE_TYPES } from '@astera/rules/base2d';
 import { BASE_SIDES } from '@astera/rules/siege2d';
 import { abortRaid, myRaids, raidLog } from '../../services/v2/raids.js';
 import { checkpointRaid, commitRaid, finishRaid, raidReplay, resumeRaid, scoutRaid } from '../../services/v2/siege.js';
+import { comebackQuote } from '../../services/ads/comeback.js';
 import { requireAuth } from '../auth.js';
 
 const raidParams = z.object({ id: z.string().uuid() });
@@ -25,6 +26,9 @@ export function registerV2RaidRoutes(app: FastifyInstance): void {
   app.get('/api/v2/raids/log', { preHandler: requireAuth }, async (req) => raidLog(app.db, req.accountId!, app.clock));
   app.post('/api/v2/raids/:id/abort', { preHandler: requireAuth }, async (req) =>
     abortRaid(app.db, req.accountId!, raidParams.parse(req.params).id, app.clock));
+  // What the comeback bonus ad would pay for this raid now (owner 2026-12-19); all zero when it pays nothing.
+  app.get('/api/v2/raids/:id/comeback', { preHandler: requireAuth }, async (req) =>
+    app.db.transaction((tx) => comebackQuote(tx, req.accountId!, raidParams.parse(req.params).id, app.clock.now())));
   app.get('/api/v2/raids/:id/replay', { preHandler: requireAuth }, async (req) =>
     raidReplay(app.db, req.accountId!, raidParams.parse(req.params).id));
   app.post('/api/v2/raids/:id/scout', { preHandler: requireAuth }, async (req) =>

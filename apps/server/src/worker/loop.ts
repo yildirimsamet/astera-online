@@ -30,6 +30,7 @@ import { repairUnknownSignals } from '../services/unknownSignal.js';
 import { processMediaDeletionQueue } from '../services/mediaErasure.js';
 import { pruneErasureJournal } from '../services/erasureJournal.js';
 import { expireContentReports } from '../services/contentReports.js';
+import { pruneAdWatches, sweepAdWatches } from '../services/ads/adWatches.js';
 import { SampleWindow } from '../services/runtimeMetrics.js';
 
 export interface WorkerOptions {
@@ -137,6 +138,8 @@ export interface WorkerStatus {
  */
 const SWEEP_EVERY_MS = 30_000;
 const STARTER_RETENTION_EVERY_MS = 60 * 60 * 1000;
+/** The rewarded-ad ledger keeps days, so an hourly trim is plenty. */
+const AD_PRUNE_EVERY_MS = 60 * 60 * 1000;
 /** Spawn gate decisions (owner rule 2026-10-17): a planned birth waits at most this long to be shown. */
 const SPAWN_GATE_EVERY_MS = 15_000;
 /**
@@ -168,6 +171,7 @@ export class EventWorker {
   /** When the stranded sweep last ran. `-Infinity` so the first tick always does. */
   private sweptAt = -Infinity;
   private starterRetentionAt = -Infinity;
+  private adPruneAt = -Infinity;
   /**
    * When the bot roster was last looked at.
    *
@@ -344,6 +348,16 @@ export class EventWorker {
         } catch (err) {
           this.log.error({ err, sweep }, 'starter sweep failed; the queue carries on regardless');
         }
+      }
+    }
+
+    if (now.getTime() - this.adPruneAt >= AD_PRUNE_EVERY_MS) {
+      this.adPruneAt = now.getTime();
+      try {
+        await pruneAdWatches(this.db, now);
+        await sweepAdWatches(this.db, now);
+      } catch (err) {
+        this.log.error({ err }, 'ad ledger trim failed; it retries next hour');
       }
     }
 

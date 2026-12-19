@@ -1,7 +1,7 @@
 import { deferLegacyRefresh } from './legacy.js';
 import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, like, lte, ne, notInArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
-import { COSMETIC_IDS, cosmeticById, type CosmeticCategory, type CosmeticId } from '@astera/rules';
+import { COSMETIC_IDS, GEM_PACK_IDS, cosmeticById, gemPackById, isGemPackId, isRetiredCosmetic, type CosmeticCategory, type CosmeticId } from '@astera/rules';
 import { normaliseUsername } from '../auth/credentials.js';
 import type { Db, Tx } from '../db/client.js';
 import { accounts, cosmeticEntitlements, planets, players, shopierCheckouts, shopierOrders,
@@ -10,13 +10,16 @@ import type { Env } from '../env.js';
 import { publish, publishShard } from '../stream/bus.js';
 import { GameError } from './planet.js';
 import { closeShopierOrder, createShopierProduct, deleteShopierProduct, listShopierOrders, shopierReady } from './shopier.js';
+import { creditAccountGems, gemsSold, reverseAccountGems } from './v2/gems.js';
 
-export const shopierItemIds = [...COSMETIC_IDS, 'bundle'] as const;
+export const shopierItemIds = [...COSMETIC_IDS, 'bundle', ...GEM_PACK_IDS] as const;
 type ShopierItemId = (typeof shopierItemIds)[number];
 const elementalIds = ['planet-lava', 'planet-ice', 'planet-toxic', 'planet-desert'] as const;
-const skinsFor = (itemId: ShopierItemId): readonly CosmeticId[] => itemId === 'bundle' ? elementalIds : [itemId];
+const skinsFor = (itemId: ShopierItemId): readonly CosmeticId[] =>
+  isGemPackId(itemId) ? [] : itemId === 'bundle' ? elementalIds : [itemId];
 /** The set and its four looks cannot both be open: paying both would buy a look twice. */
-const overlapping = (itemId: ShopierItemId): readonly ShopierItemId[] => itemId === 'bundle'
+const overlapping = (itemId: ShopierItemId): readonly ShopierItemId[] => isGemPackId(itemId)
+  ? [itemId] : itemId === 'bundle'
   ? ['bundle', ...elementalIds] : elementalIds.some(id => id === itemId) ? [itemId, 'bundle'] : [itemId];
 
 /** Owner 2026-10-29: an unpaid product stays open 48 hours, counted again from every press. */
@@ -34,13 +37,16 @@ const TITLES: Record<CosmeticCategory | 'bundle', string> = {
   PLANET: 'Gezegen görünümü', RING: 'Gezegen halkası görünümü', SHIP: 'Gemi görünümü', PROBE: 'Probe görünümü',
   MINER: 'Kazıcı görünümü', ENGINE: 'Motor alevi görünümü', FLAG: 'Klan bayrağı', bundle: '4\'lü gezegen görünümü paketi',
 };
-const titleFor = (itemId: ShopierItemId): string =>
-  `Astera Online · ${TITLES[itemId === 'bundle' ? 'bundle' : cosmeticById(itemId)?.category ?? 'PLANET']}`;
+const titleFor = (itemId: ShopierItemId): string => {
+  if (isGemPackId(itemId)) return `Astera Online · ${String(gemPackById(itemId)!.gems)} Elmas`;
+  return `Astera Online · ${TITLES[itemId === 'bundle' ? 'bundle' : cosmeticById(itemId)?.category ?? 'PLANET']}`;
+};
 
 /** Prices the store may show beside a Shopier press, in kuruş. Nothing while closed. */
 export function shopierShop(env: Env) {
   if (!shopierReady(env)) return { enabled: false, prices: {} };
-  return { enabled: true, prices: env.SHOPIER_PRICES };
+  if (gemsSold(env)) return { enabled: true, prices: env.SHOPIER_PRICES };
+  return { enabled: true, prices: Object.fromEntries(Object.entries(env.SHOPIER_PRICES).filter(([id]) => !isGemPackId(id))) };
 }
 
 /**
@@ -50,7 +56,8 @@ export function shopierShop(env: Env) {
  */
 export async function startShopierCheckout(db: Db, env: Env, accountId: string, itemId: ShopierItemId, now: Date) {
   if (!shopierReady(env)) throw new GameError('SKIN_SHOP_CLOSED', 'Skin sales are not available yet', 503);
-  const amount = env.SHOPIER_PRICES[itemId];
+  if (isRetiredCosmetic(itemId)) throw new GameError('ITEM_RETIRED', 'This look is no longer sold', 410);
+  const amount = isGemPackId(itemId) && !gemsSold(env) ? undefined : env.SHOPIER_PRICES[itemId];
   if (!amount) throw new GameError('SHOPIER_PRODUCT_MISSING', 'This item is not sold on Shopier', 404);
   const expiresAt = new Date(now.getTime() + CHECKOUT_LIFETIME_MS);
   const offer = { amount, currency: 'TRY' as const, expiresAt };
@@ -58,10 +65,12 @@ export async function startShopierCheckout(db: Db, env: Env, accountId: string, 
     const [account] = await tx.select({ id: accounts.id }).from(accounts)
       .where(eq(accounts.id, accountId)).for('update').limit(1);
     if (!account) throw new GameError('ACCOUNT_NOT_FOUND', 'Account not found', 404);
-    const [owned] = await tx.select({ id: cosmeticEntitlements.id }).from(cosmeticEntitlements)
-      .where(and(eq(cosmeticEntitlements.accountId, accountId),
-        inArray(cosmeticEntitlements.cosmeticId, skinsFor(itemId)), isNull(cosmeticEntitlements.revokedAt))).limit(1);
-    if (owned) throw new GameError('SKIN_ALREADY_OWNED', 'This account already owns part of this offer', 409);
+    if (!isGemPackId(itemId)) {
+      const [owned] = await tx.select({ id: cosmeticEntitlements.id }).from(cosmeticEntitlements)
+        .where(and(eq(cosmeticEntitlements.accountId, accountId),
+          inArray(cosmeticEntitlements.cosmeticId, skinsFor(itemId)), isNull(cosmeticEntitlements.revokedAt))).limit(1);
+      if (owned) throw new GameError('SKIN_ALREADY_OWNED', 'This account already owns part of this offer', 409);
+    }
     // Kept, not deleted: a product that did appear late can still be paid and must still deliver.
     await tx.update(shopierCheckouts).set({ status: 'FAILED' }).where(and(eq(shopierCheckouts.accountId, accountId),
       eq(shopierCheckouts.status, 'PENDING'), lte(shopierCheckouts.createdAt, new Date(now.getTime() - CHECKOUT_START_TIMEOUT_MS))));
@@ -143,8 +152,13 @@ async function tellOwner(tx: Tx, accountId: string): Promise<void> {
   for (const { id } of commanders) await publish(tx, id, 'private:cosmetics');
 }
 
-/** Rights for one order; replays insert nothing. Returns how many looks were new. */
+/** Rights for one order; replays insert nothing. Returns how many items were new. */
 async function grantOrder(tx: Tx, accountId: string, itemId: ShopierItemId, orderId: string): Promise<number> {
+  if (isGemPackId(itemId)) {
+    const pack = gemPackById(itemId)!;
+    const res = await creditAccountGems(tx, accountId, pack.gems, 'SHOPIER', orderId, new Date());
+    return res.applied ? 1 : 0;
+  }
   let granted = 0;
   for (const cosmeticId of skinsFor(itemId)) {
     const inserted = await tx.insert(cosmeticEntitlements).values({ accountId, cosmeticId, source: 'SHOPIER',
@@ -249,7 +263,7 @@ export async function processShopierEvent(db: Db, env: Env, webhookId: string, e
         return null;
       }
       if (existing.status === 'REFUNDED') return null;
-      await revokeOrder(tx, orderId);
+      await takeBack(tx, existing, 'SHOPIER_REFUND');
       await tx.update(shopierOrders).set({ status: 'REFUNDED' }).where(eq(shopierOrders.orderId, orderId));
     }
     return null;
@@ -269,6 +283,19 @@ export async function shopierQueue(db: Db) {
   return { orders: rows.map(({ row, username }) => ({ orderId: row.orderId, status: row.status, reason: row.reason,
     itemId: row.itemId, username, note: row.note, total: row.total, currency: row.currency,
     receivedAt: row.receivedAt, closed: row.closedAt !== null })) };
+}
+
+/**
+ * What an order gave, taken back (a refund or the operator's chargeback revoke). A gem pack is taken back only
+ * from an order that delivered it (MATCHED or RESOLVED): a queued, dismissed or already revoked order gave no gems.
+ */
+async function takeBack(tx: Tx, row: typeof shopierOrders.$inferSelect, reason: 'SHOPIER_REFUND'): Promise<void> {
+  if (row.itemId && isGemPackId(row.itemId)) {
+    if (!row.accountId || (row.status !== 'MATCHED' && row.status !== 'RESOLVED')) return;
+    await reverseAccountGems(tx, row.accountId, gemPackById(row.itemId)!.gems, reason, row.orderId, new Date());
+    return;
+  }
+  await revokeOrder(tx, row.orderId);
 }
 
 async function lockedOrder(tx: Tx, orderId: string) {
@@ -315,7 +342,7 @@ export async function revokeShopierOrder(db: Db, orderId: string) {
     if (row.status !== 'MATCHED' && row.status !== 'RESOLVED') {
       throw new GameError('SHOPIER_ORDER_NOT_DELIVERED', 'Only a delivered order can be revoked', 409);
     }
-    await revokeOrder(tx, orderId);
+    await takeBack(tx, row, 'SHOPIER_REFUND');
     await tx.update(shopierOrders).set({ status: 'REVOKED' }).where(eq(shopierOrders.orderId, orderId));
   });
   return { orderId };

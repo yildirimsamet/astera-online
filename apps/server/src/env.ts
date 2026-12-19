@@ -1,6 +1,6 @@
 import { dirname, join } from 'node:path';
 import { z } from 'zod';
-import { COSMETIC_IDS, ENGINE_MODES, EXTRA_COSMETIC_IDS, cosmeticById, MULTI_WORLD } from '@astera/rules';
+import { COSMETIC_IDS, ENGINE_MODES, EXTRA_COSMETIC_IDS, GEM_PACK_IDS, cosmeticById, MULTI_WORLD } from '@astera/rules';
 import { ARENA_MAX_SEATS } from '@astera/rules/arena';
 import { BOTS } from './services/bots/personas.js';
 import { parseServiceAccount, type ServiceAccount } from './services/fcm.js';
@@ -87,7 +87,7 @@ const schema = z.object({
   POLAR_COSMETIC_PRODUCTS: z.string().default('{}').transform((value, ctx): unknown => {
     try { return JSON.parse(value.trim() || '{}') as unknown; }
     catch { ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Invalid cosmetic product JSON' }); return z.NEVER; }
-  }).pipe(z.record(z.enum(EXTRA_COSMETIC_IDS), z.object({
+  }).pipe(z.record(z.enum([...EXTRA_COSMETIC_IDS, ...GEM_PACK_IDS]), z.object({
     productId: z.string().uuid(), eurAmount: z.number().int().positive(), tryAmount: z.number().int().positive().optional(),
   }).strict()).refine(items => Object.keys(items).every(id => !cosmeticById(id)?.free), 'Free cosmetics cannot have a price')),
   POLAR_RETURN_URL: z.string().url().default('http://localhost:5173/'),
@@ -100,7 +100,7 @@ const schema = z.object({
   SHOPIER_PRICES: z.string().default('{}').transform((value, ctx): unknown => {
     try { return JSON.parse(value.trim() || '{}') as unknown; }
     catch { ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Invalid Shopier price JSON' }); return z.NEVER; }
-  }).pipe(z.record(z.enum([...COSMETIC_IDS, 'bundle']), z.number().int().positive())
+  }).pipe(z.record(z.enum([...COSMETIC_IDS, 'bundle', ...GEM_PACK_IDS]), z.number().int().positive())
     .refine(items => Object.keys(items).every(id => !cosmeticById(id)?.free), 'Free cosmetics cannot have a price')),
   /** Crash reports (Sentry, `src/crashReports.ts`): compose passes the api project's DSN; empty sends nothing. */
   SENTRY_DSN: z.literal('').or(z.string().url().startsWith('https://')).default(''),
@@ -111,6 +111,22 @@ const schema = z.object({
     try { return parseServiceAccount(value.trim()); }
     catch { ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'FCM_SERVICE_ACCOUNT is not a base64 Firebase service-account key' }); return z.NEVER; }
   }),
+  /** Rewarded ads (AdMob, Android). Off until the operator turns them on. 2026-11-10. */
+  ADMOB_ENABLED: z.enum(['true', 'false']).default('false').transform(value => value === 'true'),
+  /** The rewarded ad unit clients load; served by the API so it can change without an app release. */
+  ADMOB_REWARDED_AD_UNIT: z.literal('').or(z.string().regex(/^ca-app-pub-\d{16}\/\d{10}$/)).default(''),
+  /** Keys the opaque user id Google sees in place of the account id. */
+  ADMOB_SSV_USER_SECRET: z.string().default(''),
+  /** Dev and stage: offer the `test.signal` placement and its Google-free completion route. */
+  ADS_TEST_PLACEMENT: z.enum(['true', 'false']).default('false').transform(value => value === 'true'),
+  /** RevenueCat IAP (Google Play Billing, Android). Off until webhook & keys are configured. 2026-12-18. */
+  REVENUECAT_ENABLED: z.enum(['true', 'false']).default('false').transform(value => value === 'true'),
+  /** Shared Bearer authorization header secret verified on `POST /api/revenuecat/webhook`. */
+  REVENUECAT_WEBHOOK_SECRET: z.string().default(''),
+  /** RevenueCat Secret REST API key (`sk_...`) used by `POST /api/store/revenuecat/sync`. */
+  REVENUECAT_SECRET_API_KEY: z.string().default(''),
+  /** Accept SANDBOX purchases (License Testers on stage/dev only; prod compose pins this to false). */
+  REVENUECAT_ACCEPT_SANDBOX: z.enum(['true', 'false']).default('false').transform(value => value === 'true'),
   /** Public folder of `<item>.jpg`; Shopier fetches the product image from here (jpg/png only). */
   SHOPIER_IMAGE_BASE_URL: z.literal('').or(z.string().url().startsWith('https://')).default('')
     .transform(value => value.replace(/\/+$/, '')),
@@ -318,6 +334,12 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
   }
   if (parsed.data.NODE_ENV === 'production' && parsed.data.NATIVE_APP_ORIGINS.includes('http://localhost')) {
     throw new Error('The HTTP native-local origin is not allowed in production');
+  }
+  if (parsed.data.ADMOB_ENABLED && (!parsed.data.ADMOB_REWARDED_AD_UNIT || parsed.data.ADMOB_SSV_USER_SECRET.length < 32)) {
+    throw new Error('ADMOB_ENABLED requires ADMOB_REWARDED_AD_UNIT and a 32-character ADMOB_SSV_USER_SECRET');
+  }
+  if (parsed.data.REVENUECAT_ENABLED && parsed.data.REVENUECAT_WEBHOOK_SECRET.length < 16) {
+    throw new Error('REVENUECAT_ENABLED requires a 16+ character REVENUECAT_WEBHOOK_SECRET');
   }
   if (parsed.data.NODE_ENV === 'production' && parsed.data.ARENA_DEV) {
     throw new Error('ARENA_DEV cannot be enabled in production');

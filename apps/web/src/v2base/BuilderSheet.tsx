@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import type { BaseCommand, BaseDoc } from '@astera/rules/base2d';
 import { Banner, CostLine, GameButton, SectionTag, SiteRow } from '../game-ui/index.js';
 import { countdown } from '../lib/time.js';
+import { SpeedupAd } from '../ui/AdButton.js';
 import { Sheet } from '../v2/kit/Sheet.js';
 import { itemArt } from './art.js';
 import { jobsOf, suggestionsOf } from './buildersModel.js';
@@ -40,8 +41,11 @@ export function BuilderSheet({ doc, now, idle, held, gems, onCommand, onGo, onCl
               sub={j.toLevel > 1 ? t('base2.builder.to', { from: j.toLevel - 1, to: j.toLevel }) : t(j.toLevel === 1 ? 'base2.builder.first' : 'base2.card.clearing')}
               progress={j.totalMs > 0 ? 1 - (j.endsAt - now) / j.totalMs : 0} time={countdown(timeLeft(j.endsAt - now))}
               action={j.toLevel > 0 ? (
+                <span className="gk-srow__acts">
+                <SpeedupAd target={{ targetKind: 'building', buildingId: j.id }} endsAt={j.endsAt} now={now} />
                 <GameButton tone="self" size="sm" heavy onPress={() => { onCommand({ kind: 'FINISH', id: j.id }); }} cost={<CostLine cost={costOf('GEMS', j.finishGems)} held={held} />}
                   disabledReason={gems < j.finishGems ? t('base2.refuse.NOT_ENOUGH_GEMS') : null} spoken={`${t('base2.card.finish')}: ${name(j.type)}`}>{t('base2.builder.finish')}</GameButton>
+                </span>
               ) : undefined}
               onPress={() => { onGo(j.id); }} />
           ))}

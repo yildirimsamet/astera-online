@@ -499,6 +499,8 @@ function MenuParts() {
           info={{ label: 'Bilgi: Sürü', onPress: noop }} cost={<CostLine cost={{ alloy: 0, crystal: 200 }} />} onPress={noop} />
         <ShopTile tile="ALLOY_STORAGE" art="/assets/v2base/icons/ALLOY_STORAGE.webp" name="Alaşım Deposu" count="0/1"
           cost={<CostLine cost={{ alloy: 300, crystal: 0 }} />} onPress={noop} />
+        <ShopTile tile="gems-1200" family="gem" scene art="/assets/v2base/ui/gems/gems-1200.webp" name="Elmas kesesi" facts={[{ art: V2_ART.gem, label: 'Elmas', value: '1.200' }]}
+          cost={<span className="gk-num">₺159</span>} costLabel="₺159" onPress={noop} />
         <ActionRow title="Tershane (5. seviye)">
           <ActionTile art={V2_ART.info} label="Bilgi" onPress={noop} />
           <ActionTile art={V2_ART.upgrade} label="Yükselt" cost={<CostLine cost={{ alloy: 250000, crystal: 0 }} />} onPress={noop} />

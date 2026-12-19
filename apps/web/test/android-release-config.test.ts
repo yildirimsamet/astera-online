@@ -27,7 +27,8 @@ beforeEach(() => {
   env = { VITE_ASTERA_PLATFORM: 'native-production', VITE_ASTERA_API_URL: 'https://asteraonline.space',
     ASTERA_ANDROID_KEYSTORE_PATH: keystore, ASTERA_ANDROID_PASSWORD_FILE: passwordFile,
     ASTERA_ANDROID_KEY_ALIAS: 'astera-upload', ASTERA_ANDROID_VERSION_CODE: '1', ASTERA_ANDROID_VERSION_NAME: '1.0.0',
-    HOME: join(directory, 'home'), ASTERA_ANDROID_PREVIOUS_AAB: 'none' };
+    HOME: join(directory, 'home'), ASTERA_ANDROID_PREVIOUS_AAB: 'none',
+    ASTERA_ADMOB_APP_ID: 'ca-app-pub-1234567890123456~1234567890' };
 });
 afterEach(() => { rmSync(directory, { recursive: true, force: true }); });
 
@@ -49,9 +50,29 @@ it.each(['http://api.example.com', 'https://user:secret@api.example.com', 'https
   expect(() => androidRelease(env, project)).toThrow(/API|origin|HTTPS/);
 });
 
-it.each(['ASTERA_ANDROID_KEYSTORE_PATH', 'ASTERA_ANDROID_PASSWORD_FILE', 'ASTERA_ANDROID_KEY_ALIAS', 'ASTERA_ANDROID_VERSION_CODE', 'ASTERA_ANDROID_VERSION_NAME'])('requires the explicit %s input', field => {
+it.each(['ASTERA_ANDROID_KEYSTORE_PATH', 'ASTERA_ANDROID_PASSWORD_FILE', 'ASTERA_ANDROID_KEY_ALIAS', 'ASTERA_ANDROID_VERSION_CODE', 'ASTERA_ANDROID_VERSION_NAME', 'ASTERA_ADMOB_APP_ID'])('requires the explicit %s input', field => {
   env[field] = undefined;
   expect(() => androidRelease(env, project)).toThrow(field);
+});
+
+// Google's sample App ID serves only test ads: a store build carrying it would never earn.
+it.each(['ca-app-pub-3940256099942544~3347511713', 'ca-app-pub-1234567890123456/1234567890', 'ca-app-pub-123~456', 'pub-1234567890123456~1234567890'])('rejects a sample or malformed AdMob App ID: %s', value => {
+  env.ASTERA_ADMOB_APP_ID = value;
+  expect(() => androidRelease(env, project)).toThrow(/ASTERA_ADMOB_APP_ID/);
+});
+
+it('validates RevenueCat and Meta Ads Android release inputs when provided', () => {
+  env.VITE_REVENUECAT_ANDROID_KEY = 'appl_wrong_platform';
+  expect(() => androidRelease(env, project)).toThrow(/VITE_REVENUECAT_ANDROID_KEY/);
+  env.VITE_REVENUECAT_ANDROID_KEY = 'goog_live_valid_key_123';
+  expect(() => androidRelease(env, project)).not.toThrow();
+
+  env.ASTERA_META_APP_ID = '123456789012345';
+  expect(() => androidRelease(env, project)).toThrow(/ASTERA_META_CLIENT_TOKEN/);
+  env.ASTERA_META_CLIENT_TOKEN = 'short';
+  expect(() => androidRelease(env, project)).toThrow(/ASTERA_META_CLIENT_TOKEN/);
+  env.ASTERA_META_CLIENT_TOKEN = 'abcdef1234567890abcdef1234567890';
+  expect(() => androidRelease(env, project)).not.toThrow();
 });
 
 it.each(['0', '-1', '1.5', '2100000001', 'NaN', '', '1;unexpected-command'])('rejects a malformed or out-of-range version code: %s', value => {

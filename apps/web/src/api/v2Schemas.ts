@@ -196,3 +196,7 @@ export type ResumeView = z.infer<typeof resumeSchema>;
 /** `GET /api/v2/raids/log`: fought raids both ways, newest first. */
 export const raidLogSchema = z.array(raidViewSchema.omit({ fleet: true }).extend({ resolvedAt: z.string() }));
 export type RaidLogEntry = z.infer<typeof raidLogSchema>[number];
+
+const amountsSchema = z.object({ ALLOY: z.number().int().nonnegative(), CRYSTAL: z.number().int().nonnegative(), DEUTERIUM: z.number().int().nonnegative() });
+/** What the comeback bonus ad would pay for a won raid now, and the last day's loss still to make up (owner 2026-12-19). */
+export const comebackQuoteSchema = z.object({ bonus: amountsSchema, netLoss: amountsSchema });

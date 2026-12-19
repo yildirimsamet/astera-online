@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { OBSTACLE_GEMS, type StoredResource } from '@astera/rules/base2d';
 import { ActionRow, ActionTile, CostLine } from '../game-ui/index.js';
 import { compact } from '../lib/format.js';
+import { SpeedupAd } from '../ui/AdButton.js';
 import { RESOURCE_ART, V2_ART } from '../ui/assets.js';
 import { countdown } from '../lib/time.js';
 import { actionsOf, type ActionId } from './actionModel.js';
@@ -54,9 +55,10 @@ export function BuildingActions({ card, now, held, gems, open, row, onAction }: 
             <ActionTile key={id} art={V2_ART.upgrade} label={t('base2.card.upgrade')} onPress={press}
               cost={<CostLine cost={costOf(card.next.pay ?? card.next.resource, card.next.cost)} held={have} />} />
           );
-          case 'finish': return card.upgrading && (
-            <ActionTile key={id} art={V2_ART.finish} tone="good" label={t('base2.card.finish')} onPress={press} cost={<CostLine cost={costOf('GEMS', card.upgrading.finishGems)} held={have} />} />
-          );
+          case 'finish': return card.upgrading && [
+            <ActionTile key={id} art={V2_ART.finish} tone="good" label={t('base2.card.finish')} onPress={press} cost={<CostLine cost={costOf('GEMS', card.upgrading.finishGems)} held={have} />} />,
+            card.kind !== 'OBSTACLE' && <SpeedupAd key="ad" tile target={{ targetKind: 'building', buildingId: card.id }} endsAt={card.upgrading.endsAt} now={now} />,
+          ];
           case 'clear': return card.clear && (
             <ActionTile key={id} art={V2_ART.clear} label={t('base2.card.clear')} onPress={press} cost={<CostLine cost={costOf(card.clear.resource, card.clear.cost)} held={have} />} />
           );

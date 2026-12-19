@@ -161,8 +161,8 @@ export const SURFACES: GameSurface[] = [
   { id: 'donate', what: 'Bağış', files: ['screens/DonateScreen.tsx'], reach: ['gallery:donate'], group: 'G6' },
   {
     id: 'shop',
-    what: 'Mağaza: kaplamalar, önizleme, koleksiyon, ödeme',
-    files: ['screens/SkinsScreen.tsx', 'screens/SkinPreview.tsx', 'screens/CosmeticCollection.tsx', 'screens/CosmeticNavigation.tsx', 'screens/CosmeticPreview.tsx', 'screens/ShipSkinDrive.tsx', 'screens/ShopierCheckout.tsx'],
+    what: 'Mağaza: kaplamalar, elmas paketleri, önizleme, koleksiyon, ödeme ve ödüllü reklam',
+    files: ['screens/SkinsScreen.tsx', 'screens/GemShopContent.tsx', 'screens/SkinPreview.tsx', 'screens/CosmeticCollection.tsx', 'screens/CosmeticNavigation.tsx', 'screens/CosmeticPreview.tsx', 'screens/ShipSkinDrive.tsx', 'screens/ShopierCheckout.tsx'],
     reach: ['gallery:skin-shop', 'gallery:skin-shop-live', 'gallery:shopier-checkout'],
     group: 'G6',
   },
@@ -190,9 +190,9 @@ export const SURFACES: GameSurface[] = [
   // Before the game: front door, training, loading, faults.
   {
     id: 'landing',
-    what: 'Ön kapı, giriş/kayıt, şifre sıfırlama, çerez izni',
-    files: ['screens/LandingScreen.tsx', 'landing/LandingScene.tsx', 'landing/public/PublicLandingScreen.tsx', 'landing/public/PublicLanding.tsx', 'landing/public/WebLandingGate.tsx', 'landing/public/ConsentPlacement.tsx', 'shell/ConsentNotice.tsx', 'screens/LandingAuthDialog.tsx', 'screens/PasswordResetSheet.tsx'],
-    reach: ['landing:front', 'landing:sign-in', 'landing:password-reset', 'gallery:password-reset', 'gallery:front-door', 'landing:consent', 'landing:guide', 'landing:legal'],
+    what: 'Ön kapı, giriş/kayıt, şifre sıfırlama, çerez izni, uygulamanın Önemli bilgi penceresi',
+    files: ['screens/LandingScreen.tsx', 'landing/LandingScene.tsx', 'landing/public/PublicLandingScreen.tsx', 'landing/public/PublicLanding.tsx', 'landing/public/WebLandingGate.tsx', 'landing/public/ConsentPlacement.tsx', 'shell/ConsentNotice.tsx', 'shell/AppNotice.tsx', 'screens/LandingAuthDialog.tsx', 'screens/PasswordResetSheet.tsx'],
+    reach: ['landing:front', 'landing:sign-in', 'landing:password-reset', 'gallery:password-reset', 'gallery:front-door', 'gallery:app-notice', 'landing:consent', 'landing:guide', 'landing:legal'],
     group: 'G13',
   },
   { id: 'loading', what: 'Yükleme ekranı', files: ['shell/LoadingScreen.tsx'], reach: ['landing:loading'], group: 'G13', unreached: ['galaksi yükleme örtüsü (tarama / harita / yükseltme)'] },

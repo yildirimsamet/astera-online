@@ -1,11 +1,31 @@
 import { CosmeticCategories, CosmeticCollection } from './CosmeticCollection.jsx';
-import { cosmeticById, type CosmeticCategory, type CosmeticId } from '@astera/rules';
-import { useState, type CSSProperties } from 'react';
+import {
+  GEM_PACK_IDS,
+  PLAY_STORE_PRODUCTS,
+  cosmeticById,
+  isGemPackId,
+  playSkuForStoreItem,
+  type CosmeticCategory,
+  type CosmeticId,
+  type GemPackId,
+  type PlanetSkinId,
+  type PlanetSkinStatus,
+  type StoreItemId,
+} from '@astera/rules';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
-import { type PlanetSkinId, type PlanetSkinStatus } from '@astera/rules';
 import type { z } from 'zod';
-import type { polarPricingSchema, skinCollectionSchema } from '../api/schemas.js';
-import { usePolarPricing, usePolarShop, usePurchasePolarSkin, useOpenShopierCheckout, useShopierShop, useSkins } from '../api/queries.js';
+import type { skinCollectionSchema } from '../api/schemas.js';
+import { useApi } from '../api/context.js';
+import {
+  useOpenShopierCheckout,
+  usePolarPricing,
+  usePolarShop,
+  usePurchasePolarSkin,
+  useShopierShop,
+  useSkins,
+  useSyncRevenueCat,
+} from '../api/queries.js';
 import {
   BUNDLE_PRICE,
   SKIN_PRICE,
@@ -32,12 +52,16 @@ import { ApiError } from '../api/client.js';
 import { describeError } from '../i18n/errors.js';
 import { ShopierPayButton, ShopierProgress, shopierPrice, useShopierCheckout, type ShopierOffer } from './ShopierCheckout.js';
 import { capabilities } from '../platform/runtime.js';
+import { nativeBilling, type StoreProductQuote } from '../platform/billing.js';
+import { buyThenSync } from '../lib/storePurchase.js';
+import { nativeMeta } from '../platform/meta.js';
+import { useBaseHud } from '../v2base/useBaseHud.js';
+import { GemShopContent, type GemPriceQuote } from './GemShopContent.js';
 import SkinInventoryScreen from './SkinInventoryScreen.js';
 
 type Collection = z.infer<typeof skinCollectionSchema>;
-type Pricing = z.infer<typeof polarPricingSchema>;
-type ItemId = CosmeticId | 'bundle';
-type PriceQuote = Pick<Pricing['prices'][string], 'formatted' | 'currencyCode'>;
+type ItemId = StoreItemId;
+interface PriceQuote { formatted: string; currencyCode: string }
 type PriceMap = Partial<Record<ItemId, PriceQuote>>;
 const EUR_ONLY_COUNTRY_SKINS = new Set<ItemId>(
   SKIN_COLLECTIONS.country.ids.filter((id) => id !== 'planet-turkey'),
@@ -73,8 +97,18 @@ const STARS = [
  * with a Shopier product is paid there first (owner 2026-10-16: Polar's fixed fee takes half of
  * a ₺49–99 sale) and Polar stays below it as the second way.
  */
-export function SkinShopContent(props: Parameters<typeof PlanetShopContent>[0]) {
+export function SkinShopContent(props: Parameters<typeof PlanetShopContent>[0] & {
+  gems?: number;
+  showGemsTab?: boolean;
+  /** The shelf it opens on: the HUD's gem counter opens the gems (owner 2026-12-18). */
+  initialSection?: 'cosmetics' | 'gems';
+  onRestore?: () => void | Promise<void>;
+  restoring?: boolean;
+  restoreMessage?: { tone: 'info' | 'warn'; text: string };
+}) {
   const { t } = useTranslation();
+  const hasGems = props.showGemsTab ?? (props.gems !== undefined || GEM_PACK_IDS.some((id) => Boolean(props.prices?.[id] ?? props.shopier?.prices[id])));
+  const [section, setSection] = useState<'cosmetics' | 'gems'>(hasGems ? props.initialSection ?? 'cosmetics' : 'cosmetics');
   const [category, setCategory] = useState<CosmeticCategory>(props.initialId ? cosmeticById(props.initialId)?.category ?? 'PLANET' : 'PLANET');
   const owned = props.collection.ownedCosmeticIds ?? props.collection.ownedSkinIds;
   const pricingReady = !props.pricingState || props.pricingState === 'ready';
@@ -96,18 +130,63 @@ export function SkinShopContent(props: Parameters<typeof PlanetShopContent>[0]) 
       {polar}
     </div>;
   };
+  const gemPrices: Partial<Record<GemPackId, GemPriceQuote>> = {};
+  for (const id of GEM_PACK_IDS) {
+    const q = props.prices?.[id];
+    if (q) gemPrices[id] = q;
+  }
   const pricingFailed = props.pricingState === 'error';
   return <div className="gk gk-shopfront">
     <CosmeticNavigation active="shop" onShop={() => undefined} onInventory={props.onOpenInventory} />
-    <CosmeticCategories active={category} onChange={setCategory} owned={owned} inventory={false} />
-    {props.enabled && !pricingReady && <div className="gk-shopfront__status">
-      <Banner tone={pricingFailed ? 'warn' : 'info'} role={pricingFailed ? 'alert' : 'status'}
-        title={t(pricingFailed ? 'skins.pricingError' : 'skins.priceLoading')}
-        action={pricingFailed && props.onRetryPricing ? <GameButton size="sm" glyph="refresh" onPress={props.onRetryPricing}>{t('skins.retryPrices')}</GameButton> : undefined} />
-    </div>}
-    {category === 'PLANET' ? <PlanetShopContent {...props} /> : <CosmeticCollection key={category}
-      category={category} inventory={false} owned={owned} onTry={props.onTry} initialId={props.initialId} equipment={props.collection.equipment ?? {}} onOpenOther={props.onOpenInventory}
-      prices={props.prices} purchaseError={props.purchaseError} purchase={purchase} />}
+    {hasGems && (
+      <div className="px-2 pb-1">
+        <GameTabs
+          label={t('skins.collection')}
+          tabs={[
+            { id: 'cosmetics', label: t('skins.looksTab') },
+            { id: 'gems', label: t('skins.gemsTab') },
+          ]}
+          value={section}
+          onChange={(id) => { setSection(id === 'gems' ? 'gems' : 'cosmetics'); }}
+        />
+      </div>
+    )}
+    {section === 'gems' ? (
+      <GemShopContent
+        gems={props.gems}
+        enabled={Boolean(props.enabled) && pricingReady}
+        pending={props.pending}
+        countryCode={props.countryCode}
+        prices={gemPrices}
+        shopier={props.shopier}
+        purchaseError={props.purchaseError}
+        restoreMessage={props.restoreMessage}
+        restoring={props.restoring}
+        onPurchase={(packId) => props.onPurchase?.(packId)}
+        onRestore={props.onRestore}
+      />
+    ) : (
+      <>
+        <CosmeticCategories active={category} onChange={setCategory} owned={owned} inventory={false} />
+        {props.enabled && !pricingReady && <div className="gk-shopfront__status">
+          <Banner tone={pricingFailed ? 'warn' : 'info'} role={pricingFailed ? 'alert' : 'status'}
+            title={t(pricingFailed ? 'skins.pricingError' : 'skins.priceLoading')}
+            action={pricingFailed && props.onRetryPricing ? <GameButton size="sm" glyph="refresh" onPress={props.onRetryPricing}>{t('skins.retryPrices')}</GameButton> : undefined} />
+        </div>}
+        {category === 'PLANET' ? <PlanetShopContent {...props} /> : <CosmeticCollection key={category}
+          category={category} inventory={false} owned={owned} onTry={props.onTry} initialId={props.initialId} equipment={props.collection.equipment ?? {}} onOpenOther={props.onOpenInventory}
+          prices={props.prices}
+          purchaseError={props.purchaseError && !isGemPackId(props.purchaseError.itemId) ? { itemId: props.purchaseError.itemId, message: props.purchaseError.message } : undefined}
+          purchase={purchase} />}
+        {props.onRestore && (
+          <div className="p-2">
+            <GameButton tone="ghost" size="sm" wide pending={props.restoring} onPress={() => { void props.onRestore?.(); }}>
+              {t('skins.restorePurchases')}
+            </GameButton>
+          </div>
+        )}
+      </>
+    )}
   </div>;
 }
 
@@ -125,6 +204,7 @@ function PlanetShopContent({
   pricingState = 'ready',
   onPurchase = () => undefined,
   shopier,
+  storePrices = false,
 }: {
   collection: Collection;
   commander: string;
@@ -135,6 +215,11 @@ function PlanetShopContent({
   countryCode?: string;
   /** Polar checkout is enabled. */
   enabled?: boolean;
+  /**
+   * The prices are the app store's own, in the player's money (Play): the euro-only rule of the web's country
+   * looks (Polar sells them in euros only) does not apply (review 2026-12-19).
+   */
+  storePrices?: boolean;
   /** A checkout is being created: its press waits rather than vanishing. */
   pending?: boolean;
   purchaseError?: { itemId: ItemId; message: string };
@@ -161,10 +246,11 @@ function PlanetShopContent({
   };
   const [status, setStatus] = useState<PlanetSkinStatus>('NORMAL');
   const locale = t('units.numberLocale');
-  const currency: Currency = prices['planet-lava']?.currencyCode ?? (countryCode ? 'EUR' : 'TRY');
+  const rawCurrency = prices['planet-lava']?.currencyCode;
+  const currency: Currency = rawCurrency === 'EUR' || rawCurrency === 'TRY' ? rawCurrency : (countryCode ? 'EUR' : 'TRY');
   const quoteFor = (itemId: ItemId): PriceQuote | undefined => {
     const quote = prices[itemId];
-    return EUR_ONLY_COUNTRY_SKINS.has(itemId) && quote?.currencyCode !== 'EUR' ? undefined : quote;
+    return !storePrices && EUR_ONLY_COUNTRY_SKINS.has(itemId) && quote?.currencyCode !== 'EUR' ? undefined : quote;
   };
   const checkout = useShopierCheckout(shopier);
   const shopierAmount = (itemId: ItemId): number | undefined =>
@@ -371,16 +457,22 @@ function SkinCard({ id, chosen, owned, price, onPick }: { id: PlanetSkinId; chos
   );
 }
 
-export default function SkinsScreen({ commander, onOpenInventory, onTry, initialId }: { commander: string; onOpenInventory: () => void; onTry?: (id: CosmeticId) => void; initialId?: CosmeticId }) {
+export default function SkinsScreen({ commander, onOpenInventory, onTry, initialId, initialSection }: { commander: string; onOpenInventory: () => void; onTry?: (id: CosmeticId) => void; initialId?: CosmeticId; initialSection?: 'cosmetics' | 'gems' }) {
+  const platform = capabilities();
   // Do not mount web pricing/checkout hooks in an app, including a stale shop route.
-  return capabilities().webCheckout
-    ? <WebSkinsScreen commander={commander} onOpenInventory={onOpenInventory} onTry={onTry} initialId={initialId} />
-    : <SkinInventoryScreen onOpenShop={onOpenInventory} />;
+  if (platform.webCheckout) {
+    return <WebSkinsScreen commander={commander} onOpenInventory={onOpenInventory} onTry={onTry} initialId={initialId} initialSection={initialSection} />;
+  }
+  if (platform.storeBilling) {
+    return <NativeSkinsScreen commander={commander} onOpenInventory={onOpenInventory} onTry={onTry} initialId={initialId} initialSection={initialSection} />;
+  }
+  return <SkinInventoryScreen onOpenShop={onOpenInventory} />;
 }
 
-function WebSkinsScreen({ commander, onOpenInventory, onTry, initialId }: { commander: string; onOpenInventory: () => void; onTry?: (id: CosmeticId) => void; initialId?: CosmeticId }) {
+function WebSkinsScreen({ commander, onOpenInventory, onTry, initialId, initialSection }: { commander: string; onOpenInventory: () => void; onTry?: (id: CosmeticId) => void; initialId?: CosmeticId; initialSection?: 'cosmetics' | 'gems' }) {
   const { t } = useTranslation();
   const collection = useSkins();
+  const baseHud = useBaseHud(true);
   const shop = usePolarShop();
   const pricing = usePolarPricing();
   const purchase = usePurchasePolarSkin();
@@ -397,7 +489,8 @@ function WebSkinsScreen({ commander, onOpenInventory, onTry, initialId }: { comm
   };
   if (collection.isPending) return <Waiting>{t('skins.collection')}</Waiting>;
   if (!collection.data) return <div className="gk gk-shopfront__status"><Banner tone="warn" role="alert" title={t('skins.loadError')} /></div>;
-  return <SkinShopContent collection={collection.data} commander={commander} onOpenInventory={onOpenInventory} onTry={onTry} initialId={initialId}
+  return <SkinShopContent collection={collection.data} commander={commander} onOpenInventory={onOpenInventory} onTry={onTry} initialId={initialId} initialSection={initialSection}
+    gems={baseHud?.gems}
     prices={pricing.data?.prices} countryCode={pricing.data?.countryCode ?? 'ZZ'}
     enabled={Boolean(shop.data?.enabled)} pending={purchase.isPending}
     purchaseError={checkoutFailure ? { itemId: checkoutFailure.itemId,
@@ -405,4 +498,104 @@ function WebSkinsScreen({ commander, onOpenInventory, onTry, initialId }: { comm
     pricingState={pricing.isPending || (pricing.isFetching && !pricing.data) ? 'loading' : pricing.isError ? 'error' : 'ready'}
     onRetryPricing={() => { void pricing.refetch(); }} onPurchase={onPurchase}
     shopier={shopierShop.data?.enabled ? { prices: shopierShop.data.prices, requestCheckout: itemId => shopierCheckout.mutateAsync(itemId) } : undefined} />;
+}
+
+function NativeSkinsScreen({ commander, onOpenInventory, onTry, initialId, initialSection }: { commander: string; onOpenInventory: () => void; onTry?: (id: CosmeticId) => void; initialId?: CosmeticId; initialSection?: 'cosmetics' | 'gems' }) {
+  const { t } = useTranslation();
+  const api = useApi();
+  const collection = useSkins();
+  const baseHud = useBaseHud(true);
+  const sync = useSyncRevenueCat();
+  const [products, setProducts] = useState<Record<string, StoreProductQuote>>({});
+  const [pricingState, setPricingState] = useState<'loading' | 'error' | 'ready'>('loading');
+  const [purchasing, setPurchasing] = useState(false);
+  const [restoring, setRestoring] = useState(false);
+  const [purchaseError, setPurchaseError] = useState<{ itemId: ItemId; message: string } | undefined>();
+  const [restoreMessage, setRestoreMessage] = useState<{ tone: 'info' | 'warn'; text: string } | undefined>();
+  const [reloadTick, setReloadTick] = useState(0);
+
+  useEffect(() => {
+    const alive = { current: true };
+    const accountId = api.accountId;
+    if (!accountId) { setPricingState('error'); return; }
+    setPricingState('loading');
+    void (async () => {
+      try {
+        await nativeBilling.configure(accountId);
+        const ids = await nativeMeta.getAttributionIds();
+        if (ids.fbAnonId) await nativeBilling.setAttributionIds({ fbAnonId: ids.fbAnonId });
+        const loaded = await nativeBilling.loadProducts(PLAY_STORE_PRODUCTS.map((p) => p.playSku));
+        if (!alive.current) return;
+        setProducts(loaded);
+        setPricingState('ready');
+      } catch {
+        if (alive.current) setPricingState('error');
+      }
+    })();
+    return () => { alive.current = false; };
+  }, [api.accountId, reloadTick]);
+
+  const prices: PriceMap = {};
+  for (const item of PLAY_STORE_PRODUCTS) {
+    const quote = products[item.playSku];
+    if (quote) prices[item.itemId] = { formatted: quote.formatted, currencyCode: quote.currencyCode };
+  }
+
+  const onPurchase = async (itemId: ItemId): Promise<void> => {
+    const sku = playSkuForStoreItem(itemId);
+    const quote = sku ? products[sku] : undefined;
+    if (!quote || purchasing) return;
+    setPurchaseError(undefined);
+    setPurchasing(true);
+    void nativeMeta.logInitiatedCheckout(itemId);
+    const outcome = await buyThenSync(() => nativeBilling.purchase(quote.product), () => sync.mutateAsync());
+    setPurchasing(false);
+    if (outcome === 'delivered') {
+      playSound('confirm');
+      haptic('commit');
+    } else if (outcome !== 'cancelled') {
+      setPurchaseError({ itemId, message: t(outcome === 'paidPending' ? 'skins.purchasePending' : outcome === 'paymentPending' ? 'skins.paymentPending' : 'skins.checkoutError') });
+    }
+  };
+
+  const onRestore = async (): Promise<void> => {
+    if (restoring) return;
+    setRestoring(true);
+    setRestoreMessage(undefined);
+    try {
+      await nativeBilling.restore();
+      await sync.mutateAsync();
+      setRestoreMessage({ tone: 'info', text: t('skins.restoreDone') });
+    } catch {
+      setRestoreMessage({ tone: 'warn', text: t('skins.restoreFailed') });
+    } finally {
+      setRestoring(false);
+    }
+  };
+
+  if (collection.isPending) return <Waiting>{t('skins.collection')}</Waiting>;
+  if (!collection.data) return <div className="gk gk-shopfront__status"><Banner tone="warn" role="alert" title={t('skins.loadError')} /></div>;
+  return (
+    <SkinShopContent
+      collection={collection.data}
+      commander={commander}
+      onOpenInventory={onOpenInventory}
+      onTry={onTry}
+      initialId={initialId}
+      initialSection={initialSection}
+      gems={baseHud?.gems}
+      showGemsTab
+      prices={prices}
+      storePrices
+      enabled
+      pending={purchasing || sync.isPending}
+      purchaseError={purchaseError}
+      pricingState={pricingState}
+      onRetryPricing={() => { setReloadTick((n) => n + 1); }}
+      onPurchase={onPurchase}
+      onRestore={onRestore}
+      restoring={restoring}
+      restoreMessage={restoreMessage}
+    />
+  );
 }

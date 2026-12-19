@@ -1,7 +1,7 @@
 import { deferLegacyRefresh } from './legacy.js';
 import { and, eq, inArray, isNull, lte, or } from 'drizzle-orm';
 import { z } from 'zod';
-import { COSMETIC_IDS, type CosmeticId } from '@astera/rules';
+import { COSMETIC_IDS, GEM_PACK_IDS, gemPackById, isGemPackId, isRetiredCosmetic, type CosmeticId } from '@astera/rules';
 import type { Db } from '../db/client.js';
 import { accounts, cosmeticEntitlements, planets, players, polarReversals,
   polarSkinOrders, polarWebhookEvents } from '../db/schema.js';
@@ -9,16 +9,19 @@ import type { Env } from '../env.js';
 import { publishShard } from '../stream/bus.js';
 import { GameError } from './planet.js';
 import { createPolarCheckoutSession, polarPricingForIp, polarReady, productIdsFor, type PolarItemId } from './polar.js';
+import { creditAccountGems, reverseAccountGems } from './v2/gems.js';
 
-export const polarItemIds = [...COSMETIC_IDS, 'bundle'] as const;
+export const polarItemIds = [...COSMETIC_IDS, 'bundle', ...GEM_PACK_IDS] as const;
 const elementalIds = ['planet-lava', 'planet-ice', 'planet-toxic', 'planet-desert'] as const;
-const skinsFor = (itemId: PolarItemId): readonly CosmeticId[] => itemId === 'bundle' ? elementalIds : [itemId];
+const skinsFor = (itemId: PolarItemId): readonly CosmeticId[] =>
+  isGemPackId(itemId) ? [] : itemId === 'bundle' ? elementalIds : [itemId];
 // Polar requests time out after 8s; leave room for persistence before recovering a crashed start.
 const CHECKOUT_START_TIMEOUT_MS = 60_000;
 
 /** A local intent is written before contacting Polar so even a fast webhook can find its owner. */
 export async function startPolarPurchase(db: Db, env: Env, accountId: string, itemId: PolarItemId, ip: string) {
   if (!polarReady(env)) throw new GameError('SKIN_SHOP_CLOSED', 'Skin sales are not available yet', 503);
+  if (isRetiredCosmetic(itemId)) throw new GameError('ITEM_RETIRED', 'This look is no longer sold', 410);
   const quote = await polarPricingForIp(ip, env);
   const price = quote.prices[itemId];
   const productId = productIdsFor(env)[itemId];
@@ -29,10 +32,12 @@ export async function startPolarPurchase(db: Db, env: Env, accountId: string, it
     const [account] = await tx.select({ id: accounts.id }).from(accounts)
       .where(eq(accounts.id, accountId)).for('update').limit(1);
     if (!account) throw new GameError('ACCOUNT_NOT_FOUND', 'Account not found', 404);
-    const [owned] = await tx.select({ id: cosmeticEntitlements.id }).from(cosmeticEntitlements)
-      .where(and(eq(cosmeticEntitlements.accountId, accountId),
-        inArray(cosmeticEntitlements.cosmeticId, skinsFor(itemId)), isNull(cosmeticEntitlements.revokedAt))).limit(1);
-    if (owned) throw new GameError('SKIN_ALREADY_OWNED', 'This account already owns part of this offer', 409);
+    if (!isGemPackId(itemId)) {
+      const [owned] = await tx.select({ id: cosmeticEntitlements.id }).from(cosmeticEntitlements)
+        .where(and(eq(cosmeticEntitlements.accountId, accountId),
+          inArray(cosmeticEntitlements.cosmeticId, skinsFor(itemId)), isNull(cosmeticEntitlements.revokedAt))).limit(1);
+      if (owned) throw new GameError('SKIN_ALREADY_OWNED', 'This account already owns part of this offer', 409);
+    }
     const now = Date.now();
     // Recover every overlap under the account lock. Keep the intent for a late paid/refunded webhook.
     await tx.update(polarSkinOrders).set({ status: 'FAILED' }).where(and(
@@ -117,9 +122,14 @@ export async function processPolarEvent(db: Db, webhookId: string, payload: unkn
           .where(eq(polarSkinOrders.id, intent.id));
         return;
       }
-      for (const skinId of skinsFor(item.data)) {
-        await tx.insert(cosmeticEntitlements).values({ accountId: intent.accountId, cosmeticId: skinId,
-          source: 'POLAR', orderRef: `${data.id}:${skinId}` }).onConflictDoNothing();
+      if (isGemPackId(item.data)) {
+        const pack = gemPackById(item.data)!;
+        await creditAccountGems(tx, intent.accountId, pack.gems, 'POLAR', data.id, new Date());
+      } else {
+        for (const skinId of skinsFor(item.data)) {
+          await tx.insert(cosmeticEntitlements).values({ accountId: intent.accountId, cosmeticId: skinId,
+            source: 'POLAR', orderRef: `${data.id}:${skinId}` }).onConflictDoNothing();
+        }
       }
       await tx.update(polarSkinOrders).set({ checkoutId: data.checkout_id, orderId: data.id, status: 'COMPLETED' })
         .where(eq(polarSkinOrders.id, intent.id));
@@ -143,6 +153,13 @@ export async function processPolarEvent(db: Db, webhookId: string, payload: unkn
     await tx.update(polarSkinOrders).set({ checkoutId: data.checkout_id, orderId: data.id, status: 'REVOKED' })
       .where(eq(polarSkinOrders.id, intent.id));
     if (!intent.accountId) return;
+    if (isGemPackId(item.data)) {
+      // Only gems that were given are taken back: a refund ahead of its payment leaves the payment to find the reversal.
+      if (intent.status !== 'COMPLETED') return;
+      const pack = gemPackById(item.data)!;
+      await reverseAccountGems(tx, intent.accountId, pack.gems, 'POLAR_REFUND', data.id, new Date());
+      return;
+    }
     deferLegacyRefresh(tx, intent.accountId, new Date());
     for (const skinId of skinsFor(item.data)) {
       await tx.update(cosmeticEntitlements).set({ revokedAt: new Date() }).where(and(

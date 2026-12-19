@@ -96,7 +96,7 @@ describe('v2 base localization and storage-full feedback (T-12, T-13)', () => {
       },
     }, T0 + 3_600_000);
     const machines = machinesOf(fullDoc, T0 + 3_600_000);
-    render(<ResourceSheet resource="ALLOY" doc={fullDoc} machines={machines} onCollect={vi.fn()} onClose={vi.fn()} />);
+    render(<ResourceSheet resource="ALLOY" doc={fullDoc} now={T0 + 3_600_000} machines={machines} onCollect={vi.fn()} onClose={vi.fn()} />);
     const btn = screen.getByRole('button', { name: /Storage full/i });
     expect(btn).toBeDisabled();
     expect(btn).not.toHaveTextContent(/Nothing to collect/i);
@@ -112,7 +112,7 @@ describe('v2 base localization and storage-full feedback (T-12, T-13)', () => {
       },
     }, T0);
     const machines = machinesOf(emptyDoc, T0);
-    render(<ResourceSheet resource="ALLOY" doc={emptyDoc} machines={machines} onCollect={vi.fn()} onClose={vi.fn()} />);
+    render(<ResourceSheet resource="ALLOY" doc={emptyDoc} now={T0} machines={machines} onCollect={vi.fn()} onClose={vi.fn()} />);
     const btn = screen.getByRole('button', { name: /Nothing to collect/i });
     expect(btn).toBeDisabled();
   });

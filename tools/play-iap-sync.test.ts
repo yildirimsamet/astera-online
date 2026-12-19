@@ -1,0 +1,70 @@
+import { describe, expect, it } from 'vitest';
+import { PLAY_STORE_PRODUCTS, type PlayStoreProduct } from '../packages/rules/src/index.js';
+import { playBasePrice, playOneTimeProduct, type RegionPrices } from './play-iap-sync.js';
+
+const product = (playSku: string): PlayStoreProduct => {
+  const found = PLAY_STORE_PRODUCTS.find((p) => p.playSku === playSku);
+  if (!found) throw new Error(`missing ${playSku}`);
+  return found;
+};
+
+const converted: RegionPrices = {
+  regionsVersion: '2025/03',
+  regions: {
+    TR: { currencyCode: 'TRY', units: '44', nanos: 990000000 },
+    DE: { currencyCode: 'EUR', units: '1', nanos: 190000000 },
+    US: { currencyCode: 'USD', units: '0', nanos: 990000000 },
+  },
+  usd: { currencyCode: 'USD', units: '0', nanos: 990000000 },
+  eur: { currencyCode: 'EUR', units: '1', nanos: 190000000 },
+};
+
+describe('Google Play one-time products (owner prices 2026-12-18)', () => {
+  it('bases gem packs on the Clash of Clans USD ladder and cosmetics on the web euro price', () => {
+    expect(playBasePrice(product('astera_gems_80'))).toEqual({ currencyCode: 'USD', units: '0', nanos: 990000000 });
+    expect(playBasePrice(product('astera_gems_14000'))).toEqual({ currencyCode: 'USD', units: '99', nanos: 990000000 });
+    expect(playBasePrice(product('astera_cosmetic_engine_ion'))).toEqual({ currencyCode: 'EUR', units: '2', nanos: 490000000 });
+    expect(playBasePrice(product('astera_cosmetic_bundle'))).toEqual({ currencyCode: 'EUR', units: '8', nanos: 490000000 });
+  });
+
+  it('overrides Turkey with the lira the owner set, keeps the converted price elsewhere', () => {
+    const body = playOneTimeProduct(product('astera_gems_80'), converted);
+    const option = body.purchaseOptions[0];
+    const tr = option?.regionalPricingAndAvailabilityConfigs.find((c) => c.regionCode === 'TR');
+    const de = option?.regionalPricingAndAvailabilityConfigs.find((c) => c.regionCode === 'DE');
+    expect(tr?.price).toEqual({ currencyCode: 'TRY', units: '15', nanos: 0 });
+    expect(de?.price).toEqual({ currencyCode: 'EUR', units: '1', nanos: 190000000 });
+    expect(option?.regionalPricingAndAvailabilityConfigs.every((c) => c.availability === 'AVAILABLE')).toBe(true);
+    expect(body.regionsVersion).toEqual({ version: '2025/03' });
+
+    const engine = playOneTimeProduct(product('astera_cosmetic_engine_ion'), converted);
+    expect(engine.purchaseOptions[0]?.regionalPricingAndAvailabilityConfigs.find((c) => c.regionCode === 'TR')?.price)
+      .toEqual({ currencyCode: 'TRY', units: '69', nanos: 0 });
+    const bundle = playOneTimeProduct(product('astera_cosmetic_bundle'), converted);
+    expect(bundle.purchaseOptions[0]?.regionalPricingAndAvailabilityConfigs.find((c) => c.regionCode === 'TR')?.price)
+      .toEqual({ currencyCode: 'TRY', units: '279', nanos: 0 });
+  });
+
+  it('uses one legacy-compatible buy option so RevenueCat and Billing see a plain in-app product', () => {
+    const body = playOneTimeProduct(product('astera_gems_500'), converted);
+    expect(body.productId).toBe('astera_gems_500');
+    expect(body.packageName).toBe('space.asteraonline.app');
+    expect(body.purchaseOptions).toHaveLength(1);
+    expect(body.purchaseOptions[0]?.buyOption).toEqual({ legacyCompatible: true, multiQuantityEnabled: false });
+    expect(body.purchaseOptions[0]?.newRegionsConfig).toEqual({ usdPrice: converted.usd, eurPrice: converted.eur, availability: 'AVAILABLE' });
+    expect(body.listings.map((l) => l.languageCode)).toEqual(['en-US', 'tr-TR']);
+    expect(body.listings.find((l) => l.languageCode === 'tr-TR')?.title).toBe('500 Elmas');
+    for (const listing of body.listings) {
+      expect(listing.title.length).toBeLessThanOrEqual(55);
+      expect(listing.description.length).toBeLessThanOrEqual(200);
+    }
+  });
+
+  it('builds a body for every one of the 55 products', () => {
+    for (const p of PLAY_STORE_PRODUCTS) {
+      const body = playOneTimeProduct(p, converted);
+      expect(body.productId).toBe(p.playSku);
+      expect(body.purchaseOptions[0]?.regionalPricingAndAvailabilityConfigs.find((c) => c.regionCode === 'TR')?.price.currencyCode).toBe('TRY');
+    }
+  });
+});

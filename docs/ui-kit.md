@@ -56,7 +56,7 @@ Değerlerin kaynağı `tokens.css`'tir. Aşağıdaki özet 2026-11-26 tarihlidir
 | Geri alınamayan veya harcayan taahhüt | `GameHold` (`weight` ile) |
 | Menünün kapısı | `Medallion` |
 | Seçilen şeyin eylemleri | `ActionRow` + `ActionTile` (kare resimli düğme, fiyat üst kenarda; üs köşeleri için daha küçük ve daha şeffaf `size="corner"`); sayının artışı `GainStat`. Düğme köşeleri kesik, koyu metal levhadır; rengi kenarındadır (`self` Galaksi, `action` İnşa Et), dünyayı hafif gösterir (`--see`). Resimler eski galaksi ikonlarının elinden: koyu metal, kehribar ışık, camgöbeği dikiş (K5) |
-| Satın alma / eğitim / araştırma kartı | `ShopTile`: resim, `facts` (2–3 sayı, artış yeşil), `info` (ayrıntı düğmesi, kilitliyken de açılır), fiyat ya da kilit |
+| Satın alma / eğitim / araştırma kartı | `ShopTile`: resim, `facts` (2–3 sayı, artış yeşil), `info` (ayrıntı düğmesi, kilitliyken de açılır), fiyat ya da kilit (`costLabel` fiyatı sesli okutur). Boyalı sahne resmi (Elmas paketleri) `scene` ile yuvayı doldurur; `family="gem"` Elmas rafının rengidir |
 | Galakside dokunulan gezegen | `WorldCard` (resim, sahibi, herkesin gördüğü bilgiler, sonda raporu, gönderilecekler) |
 | Savaş alanı | `DeployBand` alt şerit (kart grupları, aralarında ince ayraç; ileride hedef işareti üçüncü grup), `TroopCard` şerit kartı (54×66, köşeleri kesik; adı yok: sayı sağ üst, seviye sol alt, alt çizgi kendi renginde; seçilince 6 px kalkar, dört köşe işareti; biten gri), `PickLine` şeridin üstündeki seçili satırı, `BattleScore` yıkım + yıldız, `HaulList` ganimet, `FloatWord` neden olmadığını söyleyen kırmızı yazı, `BattleResult` sonuç (`warn` satırda ters giden, `note` ganimetin yolu) |
 

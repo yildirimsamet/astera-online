@@ -43,6 +43,9 @@ import { AsteraSigil } from '../brand/Identity.js';
 import { Flag } from '../v2/identity/Flag.js';
 import { ATMOSPHERE } from '../ui/atmosphere.js';
 import { capabilities } from '../platform/runtime.js';
+import { nativeAds } from '../platform/ads.js';
+import { nativeMeta } from '../platform/meta.js';
+import { AdButton } from '../ui/AdButton.js';
 import { SimulatorHost } from '../battle-simulator/SimulatorHost.js';
 
 import { openProfile } from './profileRoute.js';
@@ -134,6 +137,12 @@ export function MenuPanel({
   const announcementData = useAnnouncements().data;
   const announcementWaiting = announcementData?.announcements.filter((row) => !row.seen).length ?? 0;
   const [centerOpen, setCenterOpen] = useState(false);
+  const [metaTracking, setMetaTracking] = useState(() => nativeMeta.readAdTrackingPreference());
+  const toggleMetaTracking = (): void => {
+    const next = !metaTracking;
+    setMetaTracking(next);
+    void nativeMeta.setAdTrackingEnabled(next);
+  };
   const center = useNotificationCenter(platform.notificationCenter).data;
   // Built, and the next attack alert at the commander's timing would not go out.
   const centerCovers = center?.built === true ? Math.floor(center.wallet / center.prices.incoming_attack[center.timing]) : null;
@@ -230,7 +239,7 @@ export function MenuPanel({
           {(!gate.aboard || platform.notificationCenter) && <section className="grid gap-2">
             <SectionTag>{t('skins.collection')}</SectionTag>
             <TileGrid>
-              {!gate.aboard && platform.webCheckout && <MenuTile tile="shop" tone="premium" glyph="star" art={SHOP_POSTER} artAt="60% 45%"
+              {!gate.aboard && platform.shopAvailable && <MenuTile tile="shop" tone="premium" glyph="star" art={SHOP_POSTER} artAt="60% 45%"
                 label={t('menu.skinsShopLabel')} hint={t('menu.skinsShopHint')} onPress={() => { onOpen('skin-shop'); }} />}
               {!gate.aboard && <MenuTile tile="inventory" glyph="bay" art={ATMOSPHERE.inventory.src} artAt={ATMOSPHERE.inventory.position}
                 label={t('menu.skinsInventoryLabel')} hint={t('menu.skinsInventoryHint')} onPress={() => { onOpen('skin-inventory'); }} />}
@@ -374,7 +383,7 @@ export function MenuPanel({
                 Google's certified message and only Google can reopen it; elsewhere the game's own
                 notice comes up.
               */}
-              {(analyticsAvailable() || platform.webAds || platform.webAnalytics) && (
+              {(analyticsAvailable() || platform.webAds || platform.webAnalytics || nativeAds.privacyRequired() || nativeMeta.available()) && (
                 <Plate className="grid gap-1 p-1.5">
                   <AnalyticsSetting />
                   {(platform.webAds || platform.webAnalytics) && (
@@ -382,8 +391,27 @@ export function MenuPanel({
                       <SettingLink label={t('consent.menuRowLabel')} name={t('consent.menuLabel')} value={t(consentHint)} onPress={() => { if (!reopenGoogleCmp()) openConsentNotice(); }} />
                     </span>
                   )}
+                  {/* The app's own ad consent lives in Google's form; where Google requires a way back (EEA, UK), this is it. */}
+                  {nativeAds.privacyRequired() && (
+                    <span data-ad-privacy="" className="block px-1.5">
+                      <SettingLink label={t('ads.privacyRow')} name={t('ads.privacyOpen')} value={t('ads.privacyHint')} onPress={() => { void nativeAds.privacyOptions().catch(() => { haptic('warn'); }); }} />
+                    </span>
+                  )}
+                  {/* Android Meta SDK GAID collection toggle (owner 2026-12-18, K-7). */}
+                  {nativeMeta.available() && (
+                    <span data-meta-tracking="" className="block px-1.5">
+                      <SettingLink
+                        label={t('ads.metaTrackingRow')}
+                        name={t('ads.metaTrackingRow')}
+                        value={t(metaTracking ? 'ads.metaTrackingOn' : 'ads.metaTrackingOff')}
+                        onPress={toggleMetaTracking}
+                      />
+                    </span>
+                  )}
                 </Plate>
               )}
+              {/* Dev and stage only: the server offers the test broadcast nowhere else. */}
+              <div className="mt-2"><AdButton placement="test.signal" reward={t('ads.testReward')} wide /></div>
             </section>
           )}
         </>

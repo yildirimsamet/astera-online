@@ -29,6 +29,7 @@
     "@react-three/drei": "^10.7.8",
     "@react-three/fiber": "^9.7.0",
     "@react-three/postprocessing": "^3.0.5",
+    "@revenuecat/purchases-capacitor": "^15.3.1",
     "@sentry/react": "11.10.0",
     "@tanstack/react-query": "^5.62.7",
     "@tiptap/extension-image": "^3.30.5",

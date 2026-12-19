@@ -10,6 +10,8 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('../src/lib/polarCheckout.js', () => ({ navigateToPolarCheckout: mocks.navigate }));
 vi.mock('../src/screens/SkinPreview.js', () => ({ SkinPreview: () => <div>Skin preview</div> }));
+// The shop reads the base's Gem balance (v2); this file tests the Polar checkout, not the balance.
+vi.mock('../src/v2base/useBaseHud.js', () => ({ useBaseHud: () => null }));
 vi.mock('../src/api/queries.js', () => ({
   useSkins: () => ({ data: { ownedSkinIds: [], planets: [] }, isPending: false }),
   usePolarShop: () => ({ data: { enabled: true } }),

@@ -1,0 +1,4 @@
+# Authorized sellers for the Android app (AdMob). AdMob looks for this file on the
+# developer website in the Play listing. The publisher must match the AdMob account
+# and `public/ads.txt` (one Google account, one publisher id); a test holds them together.
+google.com, pub-2743431608715099, DIRECT, f08c47fec0942fa0

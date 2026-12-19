@@ -30,6 +30,8 @@ export interface TopBarProps {
   commander: { initials: string; name: string };
   /** A pill with nothing to collect, or no room to collect it into: the economy, where a store is raised. */
   onResource: (resource: Resource) => void;
+  /** Pressing the gem counter opens the Gems store tab (owner 2026-12-18). */
+  onGems?: () => void;
   /** The medallion: the menu. */
   onCommander: () => void;
   /** E11 · K10: on a desk the five tabs sit here, between the stores and the medallion. */
@@ -59,7 +61,7 @@ const TONE = { alloy: 'alloy', crystal: 'crystal', deuterium: 'deut' } as const 
  * THE MEDALLION ENDS THE BAR (owner, 2026-11-14): the menu took the bell's place there, and
  * the bell came down to the galaxy beside the chat, where a thumb reaches it.
  */
-export function TopBar({ stock, gems, hidden = [], works, transfer = null, commander, onResource, onCommander, tabs }: TopBarProps) {
+export function TopBar({ stock, gems, hidden = [], works, transfer = null, commander, onResource, onGems, onCommander, tabs }: TopBarProps) {
   const { t } = useTranslation();
   const state = works?.state;
   const waiting = state ? WORKS_RESOURCES.filter((resource) => state.each[resource] >= 1) : [];
@@ -105,7 +107,7 @@ export function TopBar({ stock, gems, hidden = [], works, transfer = null, comma
     <header className="gk-hudbar" data-flat="">
       {/* On a desk the pills keep a phone's reach; a 600 px bar would read no better than 160. */}
       <div data-works-line="" data-guide="works" className={`min-w-0 flex-1 ${tabs === undefined ? '' : 'max-w-[34rem]'}`}>
-        <ResourceHud items={gems === undefined ? items : [...items, { id: 'gem', art: V2_ART.gem, amount: figure(gems), tone: 'gem', label: t('base2.gems', { value: full(gems) }) }]} />
+        <ResourceHud items={gems === undefined ? items : [...items, { id: 'gem', art: V2_ART.gem, amount: figure(gems), tone: 'gem', label: t('base2.gems', { value: full(gems) }), ...(onGems ? { onPress: onGems } : {}) }]} />
       </div>
       {tabs !== undefined && <div className="ml-auto flex h-full shrink-0">{tabs}</div>}
       <Medallion initials={commander.initials} label={t('statusBar.menuHint', { name: commander.name })} onPress={onCommander} />

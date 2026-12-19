@@ -175,6 +175,15 @@ describe('the skin store', () => {
     expect(card(/germany/i)).toHaveTextContent('€2.99');
   });
 
+  it('in the app, sells a country look at the Play store\'s own price in any currency (review 2026-12-19)', () => {
+    const play = Object.fromEntries(Object.keys(prices).map((id) => [id, { formatted: '₺129,99', currencyCode: 'TRY' }]));
+    const { onPurchase } = shop({ collection: none, prices: play, storePrices: true });
+    fireEvent.click(screen.getByRole('tab', { name: /country worlds/i }));
+    fireEvent.click(card(/germany/i));
+    fireEvent.click(screen.getByRole('button', { name: /buy.*129,99/i }));
+    expect(onPurchase).toHaveBeenCalledWith('planet-germany');
+  });
+
   it('keeps every non-Turkey country look in EUR when location pricing is unavailable', () => {
     shop({ collection: none, prices: {}, enabled: false });
     fireEvent.click(screen.getByRole('tab', { name: /country worlds/i }));

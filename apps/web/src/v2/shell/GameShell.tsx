@@ -24,6 +24,7 @@ import { tabLockLine } from '../../starter/shipCopy.js';
 import { useToast } from '../../ui/Toast.js';
 import { HudDock } from './HudDock.js';
 import { HudTop } from './HudTop.js';
+import { capabilities } from '../../platform/runtime.js';
 import { OutlineHost } from './OutlineHost.js';
 import { RecallHost } from '../../brand/RecallHost.js';
 import { useAttentionBusy } from '../../shell/attention/store.js';
@@ -291,6 +292,7 @@ export function GameShell({ accountId, commander, panel, onPanel, onFocusPlanet,
           setWorldsRequest((n) => n + 1);
         }}
         onEconomy={() => { route('planet', undefined, undefined, { group: 'grow' }); }}
+        {...(capabilities().shopAvailable ? { onGems: () => { route('skin-shop', 'gems'); } } : {})}
         nowOpen={nowOpen}
         onNow={setNowOpen}
         onFocusCraft={onFocusCraft}

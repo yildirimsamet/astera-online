@@ -9,9 +9,20 @@ export function runtime(): Runtime {
   return platform === 'android' || platform === 'ios' ? platform : 'unsupported-native';
 }
 
+export interface CapabilityOptions {
+  /** RevenueCat Android public API key (`goog_...`); store billing stays closed without it. */
+  revenueCatKey?: string;
+  /** The app carries RevenueCat's native plugin; an older app reached by OTA may not (review 2026-12-19). */
+  billingPlugin?: boolean;
+}
+
+const isGoogleRcKey = (key: string | undefined): boolean =>
+  typeof key === 'string' && /^goog_[a-zA-Z0-9_-]{6,}$/.test(key.trim());
+
 /** Build/runtime disagreement closes optional services, not the game itself. */
-export function resolveCapabilities(platform: Runtime, buildTarget: string) {
+export function resolveCapabilities(platform: Runtime, buildTarget: string, options: CapabilityOptions = {}) {
   const web = platform === 'web' && buildTarget === 'web';
+  const storeBilling = platform === 'android' && isGoogleRcKey(options.revenueCatKey) && options.billingPlugin !== false;
   return {
     pwaInstall: web,
     browserFullscreen: web,
@@ -19,9 +30,12 @@ export function resolveCapabilities(platform: Runtime, buildTarget: string) {
     webAds: web,
     webAnalytics: web,
     thirdPartyEmbeds: web,
-    // A bridge alone does not mean these services have been integrated or configured.
-    storeBilling: false,
-    nativeRewardedAds: false,
+    // Android store billing opens only when a real RevenueCat Google key is configured.
+    storeBilling,
+    /** Either web checkout (Polar/Shopier) or Android store billing (RevenueCat/Play) is open. */
+    shopAvailable: web || storeBilling,
+    /** Rewarded ads (AdMob, Android app only; owner 2026-11-10). Never on the web. */
+    nativeRewardedAds: platform === 'android',
     /** Free queue alerts scheduled on the phone (Bildirim Merkezi, decision 3). */
     localNotifications: platform === 'android',
     nativePush: platform === 'android',
@@ -31,4 +45,7 @@ export function resolveCapabilities(platform: Runtime, buildTarget: string) {
 }
 
 /** Read on use so live-reload still honours its native host. Imports have no native calls. */
-export const capabilities = () => resolveCapabilities(runtime(), import.meta.env.VITE_ASTERA_PLATFORM ?? 'web');
+export const capabilities = () => resolveCapabilities(runtime(), import.meta.env.VITE_ASTERA_PLATFORM ?? 'web', {
+  revenueCatKey: import.meta.env.VITE_REVENUECAT_ANDROID_KEY ?? '',
+  billingPlugin: Capacitor.isPluginAvailable('Purchases'),
+});
