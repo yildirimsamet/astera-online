@@ -11,7 +11,7 @@ import { RewardsScreen } from '../src/screens/RewardsScreen.js';
 
 type State = 'locked' | 'claimable' | 'claimed';
 const chain = (id: string, metric: string, progress: number, tiers: [number, State][]): RewardChainView => ({
-  id, metric, scope: 'season', progress, tiers: tiers.map(([goal, state]) => ({ id: `${id}:${String(goal)}`, goal, alloy: 200, crystal: 70, state })),
+  id, metric, scope: 'season', progress, tiers: tiers.map(([goal, state]) => ({ id: `${id}:${String(goal)}`, goal, alloy: 200, crystal: 70, deuterium: 0, gems: 0, state })),
 });
 const show = (chains: RewardChainView[], onGo = vi.fn()) => {
   const api = new Api({ fetch: vi.fn() as unknown as typeof globalThis.fetch });

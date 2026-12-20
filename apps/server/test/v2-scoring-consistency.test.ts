@@ -59,11 +59,12 @@ describe('v2 trophy scoring consistency across galaxy podium and clans', () => {
 
   it('scores and sorts clan directory, public profile, own clan view and clan strength by v2 member trophies', async () => {
     const now = t.clock.now();
-    const [pA, pB, pC] = await Promise.all([a, b, c].map(async (who) => {
+    const loadPlayer = async (who: { id: string }) => {
       const [row] = await t.db.select({ id: players.id, seasonId: players.seasonId })
         .from(players).where(eq(players.accountId, who.id));
       return row!;
-    }));
+    };
+    const [pA, pB, pC] = await Promise.all([loadPlayer(a), loadPlayer(b), loadPlayer(c)]);
     const seasonId = pA.seasonId;
 
     // Clan 1 (Alpha): created first, high v1 dominion on clan row, low v2 trophies (100).

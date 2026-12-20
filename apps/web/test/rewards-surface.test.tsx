@@ -37,6 +37,8 @@ const tier = (goal: number, state: 'locked' | 'claimable' | 'claimed', chain = '
   goal,
   alloy: 200,
   crystal: 70,
+  deuterium: 0,
+  gems: 0,
   state,
 });
 

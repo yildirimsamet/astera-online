@@ -55,7 +55,7 @@ describe('v2 CoC-style onboarding (6 steps)', () => {
     expect(tutorialShopTab('ARMY', withHangar)).toBeNull();
 
     // Training queued OR ship ready advances straight to PRACTICE
-    const training: BaseDoc = { ...withHangar, training: [{ ship: 'SWARM', count: 1, startsAt: T0, endsAt: T0 + 20_000 }] };
+    const training: BaseDoc = { ...withHangar, training: [{ ship: 'SWARM', paid: 50, seconds: 20, readyAt: T0 + 20_000 }] };
     expect(tutorialStep(training, {}, 0)).toBe('PRACTICE');
     expect(tutorialFocusControl('PRACTICE', training)).toBe('ATTACK');
 

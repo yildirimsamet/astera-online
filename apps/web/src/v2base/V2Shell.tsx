@@ -254,7 +254,7 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
   const canAutoOpenWelcome = shown && !draft && !placing && !carry && !wallDrag && !selection && !armyTab && !treeOpen && arming === null && !shopOpen && !shopShelf && !(game?.ordersFor) && !logOpen && !buildersOpen && !story && !welcomeOpen && !alarm && !stopped;
   useEffect(() => {
     if (!canAutoOpenWelcome || lesson !== 'WELCOME' || welcomeAutoShown.current) return;
-    if (!welcome || welcome.box == null) return;
+    if (welcome?.box == null) return;
     welcomeAutoShown.current = true;
     setWelcomeOpen(true);
   }, [canAutoOpenWelcome, lesson, welcome]);

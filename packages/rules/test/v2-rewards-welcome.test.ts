@@ -20,7 +20,7 @@ describe('v2 welcome week table', () => {
     expect(() => v2WelcomeBox(0)).toThrow();
     expect(() => v2WelcomeBox(8)).toThrow();
 
-    const totals = V2_WELCOME_WEEK.rewards.reduce(
+    const totals = V2_WELCOME_WEEK.rewards.reduce<{ alloy: number; crystal: number; deuterium: number; gems: number }>(
       (sum, box) => ({
         alloy: sum.alloy + box.alloy,
         crystal: sum.crystal + box.crystal,

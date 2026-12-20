@@ -12,19 +12,19 @@ import { BaseGameContext, type BaseGame } from '../src/v2base/baseGame.js';
 
 const BASE_GAME: BaseGame = {
   raids: [],
-  attack: () => {},
-  abort: () => {},
+  attack: () => undefined,
+  abort: () => undefined,
   aborting: null,
-  watch: () => {},
-  openBase: () => {},
-  toGalaxy: () => {},
+  watch: () => undefined,
+  openBase: () => undefined,
+  toGalaxy: () => undefined,
   onBase: false,
-  openStore: () => {},
-  openShop: () => {},
+  openStore: () => undefined,
+  openShop: () => undefined,
   handsOn: false,
   ordersFor: null,
-  openOrders: () => {},
-  closeOrders: () => {},
+  openOrders: () => undefined,
+  closeOrders: () => undefined,
 };
 
 beforeEach(async () => { await i18n.changeLanguage('en'); });

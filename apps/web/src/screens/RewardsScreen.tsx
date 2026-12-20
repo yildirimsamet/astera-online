@@ -159,7 +159,7 @@ function RewardGoals({ commander, onGo }: { commander: string; onGo?: ((gate: Re
           alloy: result.granted.alloy,
           crystal: result.granted.crystal,
           deuterium: result.granted.deuterium,
-          gems: result.granted.gems ?? 0,
+          gems: result.granted.gems,
           state: 'claimed',
         });
         const baseMsg = t('rewards.granted', { alloy: compact(result.granted.alloy), crystal: compact(result.granted.crystal) });

@@ -114,12 +114,12 @@ describe('Faz 4: v2 welcome week & milestone rewards', () => {
     await t.db.insert(v2Raids).values([
       {
         missionId: m1!.id, attackerAccountId: me.id, defenderAccountId: null,
-        planetId: row.planetId, status: 'RESOLVED', seed: 1, fleet: [], arrivesAt: now, orbitExpiresAt: now, resolvedAt: now,
+        status: 'RESOLVED' as const, seed: 1, fleet: [], arrivesAt: now, orbitExpiresAt: now, resolvedAt: now,
         result: { stars: 2, percent: 65, loot: { ALLOY: 100, CRYSTAL: 100, DEUTERIUM: 0 }, trophies: 12, defenderTrophies: 0, survivors: [] },
       },
       {
         missionId: m2!.id, attackerAccountId: me.id, defenderAccountId: null,
-        planetId: row.planetId, status: 'RESOLVED', seed: 2, fleet: [], arrivesAt: now, orbitExpiresAt: now, resolvedAt: now,
+        status: 'RESOLVED' as const, seed: 2, fleet: [], arrivesAt: now, orbitExpiresAt: now, resolvedAt: now,
         result: { stars: 0, percent: 10, loot: { ALLOY: 0, CRYSTAL: 0, DEUTERIUM: 0 }, trophies: 0, defenderTrophies: 0, survivors: [] },
       },
     ]);

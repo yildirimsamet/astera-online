@@ -6,7 +6,7 @@ const nextRewardGoal = (chains: RewardChainView[]) => { const goal = pick(chains
 
 type State = 'locked' | 'claimable' | 'claimed';
 const chain = (id: string, metric: string, progress: number, tiers: [number, number, State][]): RewardChainView => ({
-  id, metric, scope: 'season', progress, tiers: tiers.map(([goal, alloy, state]) => ({ id: `${id}:${String(goal)}`, goal, alloy, crystal: 0, state })),
+  id, metric, scope: 'season', progress, tiers: tiers.map(([goal, alloy, state]) => ({ id: `${id}:${String(goal)}`, goal, alloy, crystal: 0, deuterium: 0, gems: 0, state })),
 });
 
 /** WHERE A GOAL IS PLAYED (plan 2026-11-06 §7.1): each chain names the place that moves it. */

@@ -26,9 +26,9 @@ const harness = (answer: unknown = {}) => {
   return { Wrapper, queries, api, fetcher };
 };
 type State = 'locked' | 'claimable' | 'claimed';
-const tier = (chain: string, goal: number, state: State) => ({ id: `${chain}:${String(goal)}`, goal, alloy: 200, crystal: 70, state });
+const tier = (chain: string, goal: number, state: State) => ({ id: `${chain}:${String(goal)}`, goal, alloy: 200, crystal: 70, deuterium: 0, gems: 0, state });
 const core = (states: State[]): RewardChainView => ({ id: 'CORE', metric: 'level', scope: 'season', progress: 3, tiers: [2, 3, 5].map((goal, i) => tier('CORE', goal, states[i]!)) });
-const social = (state: State): RewardChainView => ({ id: 'SOCIAL', metric: 'grant', scope: 'account', progress: 0, tiers: [{ id: 'SOCIAL:1', goal: 1, alloy: 1000, crystal: 500, state }] });
+const social = (state: State): RewardChainView => ({ id: 'SOCIAL', metric: 'grant', scope: 'account', progress: 0, tiers: [{ id: 'SOCIAL:1', goal: 1, alloy: 1000, crystal: 500, deuterium: 0, gems: 0, state }] });
 const view = (chains: RewardChainView[]) => ({ chains, claimable: chains.flatMap(chain => chain.tiers).filter(one => one.state === 'claimable').length });
 
 beforeEach(() => { localStorage.clear(); sound.playSound.mockClear(); haptics.haptic.mockClear(); });

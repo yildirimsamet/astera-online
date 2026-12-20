@@ -190,7 +190,7 @@ export function academyRewards(world: AcademyWorld): RewardsView {
     const tiers = chain.tiers.flatMap((tier) => {
       const id = rewardId(chain.id, tier.goal);
       if (id !== current && !paid.has(id)) return [];
-      return [{ id, goal: tier.goal, alloy: tier.reward.alloy, crystal: tier.reward.crystal,
+      return [{ id, goal: tier.goal, alloy: tier.reward.alloy, crystal: tier.reward.crystal, deuterium: 0, gems: 0,
         state: paid.has(id) ? 'claimed' as const : 'claimable' as const }];
     });
     return tiers.length ? [{ id: chain.id, metric: chain.metric, scope: chain.scope,

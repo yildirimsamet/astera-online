@@ -19,19 +19,19 @@ vi.mock('../src/legacy/snapshot.js', () => ({ useAwardSnapshot: () => null }));
 
 const BASE_GAME: BaseGame = {
   raids: [],
-  attack: () => {},
-  abort: () => {},
+  attack: () => undefined,
+  abort: () => undefined,
   aborting: null,
-  watch: () => {},
-  openBase: () => {},
-  toGalaxy: () => {},
+  watch: () => undefined,
+  openBase: () => undefined,
+  toGalaxy: () => undefined,
   onBase: false,
-  openStore: () => {},
-  openShop: () => {},
+  openStore: () => undefined,
+  openShop: () => undefined,
   handsOn: false,
   ordersFor: null,
-  openOrders: () => {},
-  closeOrders: () => {},
+  openOrders: () => undefined,
+  closeOrders: () => undefined,
 };
 
 function wrap(v2: boolean) {
@@ -74,7 +74,7 @@ describe('Faz 3B: v2 mining B-05, stream HUD invalidation and v1 UI cleanup', ()
   });
 
   it('hides season countdown, wipe note, Legacy card and Vacation door on ProfilePage in v2', () => {
-    render(<ProfilePage name="Orion" onBack={() => {}} onSignOut={() => {}} />, { wrapper: wrap(true) });
+    render(<ProfilePage name="Orion" onBack={() => undefined} onSignOut={() => undefined} />, { wrapper: wrap(true) });
     expect(document.querySelector('[data-menu-season]')).toBeNull();
     expect(screen.queryByText(i18n.t('galaxy.commander.wipeNote'))).toBeNull();
     expect(screen.queryByRole('button', { name: i18n.t('legacy.profile.mine') })).toBeNull();
@@ -104,11 +104,13 @@ describe('Faz 3B: v2 mining B-05, stream HUD invalidation and v1 UI cleanup', ()
     render(
       <MenuPanel
         page="home"
+        galaxy="EU-1"
+        shard="EU-1"
         endsAt={null}
-        onPageChange={() => {}}
-        onOpen={() => {}}
-        onSignOut={() => {}}
-        onReplayAcademy={() => {}}
+        onPageChange={() => undefined}
+        onOpen={() => undefined}
+        onSignOut={() => undefined}
+        onReplayAcademy={() => undefined}
         seasonless
       />,
       { wrapper: wrap(true) },
@@ -117,16 +119,17 @@ describe('Faz 3B: v2 mining B-05, stream HUD invalidation and v1 UI cleanup', ()
   });
 
   it('renders compass glyph instead of telescope art on ViewChip in v2', () => {
-    const { container } = render(<ViewChip layersOn={false} onOpen={() => {}} baseGame />);
+    const { container } = render(<ViewChip layersOn={false} onOpen={() => undefined} baseGame />);
     expect(container.querySelector('img[src*="hud-view"]')).toBeNull();
     expect(container.querySelector('svg')).not.toBeNull();
   });
 
   it('hides closed v1 events (Trade, Convoy, Signals) on GalaxyEventsGuide in v2', () => {
-    render(<GalaxyEventsGuide onClose={() => {}} />, { wrapper: wrap(true) });
+    render(<GalaxyEventsGuide onClose={() => undefined} />, { wrapper: wrap(true) });
     expect(screen.getByText(i18n.t('galaxy.eventsGuide.asteroid.title'))).toBeVisible();
     expect(screen.queryByText(i18n.t('galaxy.eventsGuide.trade.title'))).toBeNull();
     expect(screen.queryByText(i18n.t('galaxy.eventsGuide.convoy.title'))).toBeNull();
-    expect(screen.queryByText(i18n.t('galaxy.eventsGuide.signals.title'))).toBeNull();
+    expect(screen.queryByText(i18n.t('galaxy.eventsGuide.rift.title'))).toBeNull();
+    expect(screen.queryByText(i18n.t('galaxy.eventsGuide.storm.title'))).toBeNull();
   });
 });

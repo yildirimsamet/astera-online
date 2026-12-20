@@ -553,7 +553,7 @@ export async function claimReward(
     const now = clock.now();
     return db.transaction(async (tx) => {
       const [row] = await lockBases(tx, [v2Owner.accountId]);
-      if (!row || row.planetId !== planetId) throw new GameError('PLANET_NOT_OWNED', 'That world has no commander', 403);
+      if (row?.planetId !== planetId) throw new GameError('PLANET_NOT_OWNED', 'That world has no commander', 403);
       if (row.underAttackRaidId !== null) throw new GameError('UNDER_ATTACK', 'Your base is under attack', 409);
       const standing: Standing = {
         planetId: row.planetId,
@@ -688,7 +688,7 @@ export async function claimAllRewards(
     const now = clock.now();
     return db.transaction(async (tx) => {
       const [row] = await lockBases(tx, [v2Owner.accountId]);
-      if (!row || row.planetId !== planetId) throw new GameError('PLANET_NOT_OWNED', 'That world has no commander', 403);
+      if (row?.planetId !== planetId) throw new GameError('PLANET_NOT_OWNED', 'That world has no commander', 403);
       if (row.underAttackRaidId !== null) throw new GameError('UNDER_ATTACK', 'Your base is under attack', 409);
       const standing: Standing = {
         planetId: row.planetId,
