@@ -11,7 +11,6 @@ import { haptic } from '../lib/haptics.js';
 import { OWN_SOUND, playSound } from '../lib/sound.js';
 import { useOwnPress } from '../ui/kit/useOwnPress.js';
 import { Banner, CostLine, EmptyState, GameButton, GameTabs, Glyph, InfoPeek, ProgressBar, RewardPod, artIconSrc, type GlyphId } from '../game-ui/index.js';
-import { V2_ART } from '../ui/assets.js';
 import { describe, useToast } from '../ui/Toast.js';
 import { nextRewardGoal, rewardGate, type RewardGate } from '../lib/rewardGates.js';
 import { WelcomeWeek } from './WelcomeWeek.js';
@@ -31,18 +30,22 @@ type KnownChain = RewardChainView & { id: AnyRewardChainId };
 const known = (chain: RewardChainView): chain is KnownChain =>
   ALL_REWARD_CHAIN_IDS.some((id) => id === chain.id);
 
+function chainCopyKey(id: AnyRewardChainId, baseGame: boolean): AnyRewardChainId | 'CORE_V2' | 'RAID_V2' {
+  if (baseGame && id === 'CORE') return 'CORE_V2';
+  if (baseGame && id === 'RAID') return 'RAID_V2';
+  return id;
+}
+
 function PrizeLine({ alloy, crystal, deuterium = 0, gems = 0 }: { alloy: number; crystal: number; deuterium?: number; gems?: number }) {
-  const { t } = useTranslation();
   return (
-    <span className="inline-flex flex-wrap items-center gap-2">
-      <CostLine cost={{ alloy, crystal, ...(deuterium > 0 ? { deuterium } : {}) }} />
-      {gems > 0 && (
-        <span data-gem-reward="" className="gk-cost__item" aria-label={`${compact(gems)} ${t('skins.gemsTab')}`}>
-          <img src={V2_ART.gem} alt="" className="gk-cost__art" draggable={false} />
-          <span className="gk-num">{compact(gems)}</span>
-        </span>
-      )}
-    </span>
+    <CostLine
+      cost={{
+        alloy,
+        crystal,
+        ...(deuterium > 0 ? { deuterium } : {}),
+        ...(gems > 0 ? { gem: gems } : {}),
+      }}
+    />
   );
 }
 
@@ -185,7 +188,7 @@ function RewardGoals({ commander, onGo }: { commander: string; onGo?: ((gate: Re
           <span className="gk-label gk-rewards__podkey">{t('rewards.podTask')}:</span>
           <span className="gk-rewards__podval gk-display">
             <Glyph id={podChain ? CHAIN_GLYPH[podChain.id] : 'crate'} />
-            <span>{podChain ? `${t(`rewards.chains.${podChain.id}.name`)}${podChain.metric === 'grant' ? '' : ` · ${goalText(t, podChain.metric, pod.goal)}`}` : t('rewards.summaryReady')}</span>
+            <span>{podChain ? `${t(`rewards.chains.${chainCopyKey(podChain.id, baseGame)}.name`)}${podChain.metric === 'grant' ? '' : ` · ${goalText(t, podChain.metric, pod.goal)}`}` : t('rewards.summaryReady')}</span>
           </span>
         </div>
         <div className="gk-rewards__podrow">
@@ -214,7 +217,7 @@ function RewardGoals({ commander, onGo }: { commander: string; onGo?: ((gate: Re
     {!boxReady && <WelcomeWeek />}
     {next && nextGate && handleGo && <div data-testid="reward-next">
       <Banner tone="info" variant="strip" glyph={CHAIN_GLYPH[next.chain.id]}
-        title={t('rewards.next', { name: t(`rewards.chains.${next.chain.id}.name`), count: next.left })}
+        title={t('rewards.next', { name: t(`rewards.chains.${chainCopyKey(next.chain.id, baseGame)}.name`), count: next.left })}
         action={<GoButton onGo={() => { handleGo(nextGate); }} />} />
     </div>}
     <p className="gk-copy">{t('rewards.intro')}</p>
@@ -222,7 +225,7 @@ function RewardGoals({ commander, onGo }: { commander: string; onGo?: ((gate: Re
     <ul className="gk-rewards__list">
         {chains.map((chain) => chain.metric === 'grant'
           ? <SocialCard key={chain.id} chain={chain} commander={commander} claiming={claiming} onClaim={onClaim} />
-          : <GoalCard key={chain.id} chain={chain} expanded={ladder.isOpen(chain.id)} onToggle={() => { ladder.toggle(chain.id); }} claiming={claiming} onClaim={onClaim} onGo={handleGo} />)}
+          : <GoalCard key={chain.id} chain={chain} baseGame={baseGame} expanded={ladder.isOpen(chain.id)} onToggle={() => { ladder.toggle(chain.id); }} claiming={claiming} onClaim={onClaim} onGo={handleGo} />)}
     </ul>
   </div>;
 }
@@ -233,8 +236,8 @@ function GoButton({ onGo }: { onGo: () => void }) {
   return <GameButton size="sm" tone="steel" glyph="next" onPress={() => { playSound('tap'); haptic('tap'); onGo(); }}>{t('rewards.go')}</GameButton>;
 }
 
-function GoalCard({ chain, expanded, onToggle, claiming, onClaim, onGo }: {
-  chain: KnownChain; expanded: boolean; onToggle: () => void; claiming: string | null; onClaim: (id: string) => void;
+function GoalCard({ chain, baseGame, expanded, onToggle, claiming, onClaim, onGo }: {
+  chain: KnownChain; baseGame: boolean; expanded: boolean; onToggle: () => void; claiming: string | null; onClaim: (id: string) => void;
   onGo?: ((gate: RewardGate) => void) | undefined;
 }) {
   const { t } = useTranslation();
@@ -245,7 +248,8 @@ function GoalCard({ chain, expanded, onToggle, claiming, onClaim, onGo }: {
   const standing = done ? t('rewards.progressDone') : chain.metric === 'level'
     ? t('rewards.progressLevel', { have: chain.progress })
     : next ? t('rewards.progressCount', { have: chain.progress, need: next.goal }) : full(chain.progress);
-  const name = t(`rewards.chains.${chain.id}.name`);
+  const copyKey = chainCopyKey(chain.id, baseGame);
+  const name = t(`rewards.chains.${copyKey}.name`);
   // Every earned payout stays pressable; only history and later locked tiers fold away.
   const visible = expanded ? chain.tiers : chain.tiers.filter((tier) => tier.state === 'claimable' || tier === next);
   const panelId = `reward-tiers-${chain.id}`;
@@ -262,7 +266,7 @@ function GoalCard({ chain, expanded, onToggle, claiming, onClaim, onGo }: {
             <span className="gk-reward__standing gk-num" {...(waiting ? { 'data-on': '' } : {})}>{standing}</span>
             {gate && onGo && !done && <GoButton onGo={() => { onGo(gate); }} />}
           </div>
-          <p className="gk-reward__tag">{t(`rewards.chains.${chain.id}.tag`)}</p>
+          <p className="gk-reward__tag">{t(`rewards.chains.${copyKey}.tag`)}</p>
           <div className="gk-reward__steps" role="img" aria-label={`${t('rewards.summaryClaimed')}: ${String(taken)} / ${String(chain.tiers.length)}`}>
             {chain.tiers.map((tier) => <span key={tier.id} aria-hidden="true" data-state={tier.state} />)}
           </div>

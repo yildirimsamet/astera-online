@@ -56,6 +56,24 @@ describe('Faz 4: v2 welcome board and rewards UI', () => {
             { id: 'TROPHIES:600', goal: 600, alloy: 40_000, crystal: 40_000, deuterium: 400, gems: 10, state: 'locked' },
           ],
         },
+        {
+          id: 'CORE',
+          metric: 'level',
+          scope: 'season',
+          progress: 1,
+          tiers: [
+            { id: 'CORE:2', goal: 2, alloy: 1_500, crystal: 1_500, deuterium: 0, gems: 5, state: 'locked' },
+          ],
+        },
+        {
+          id: 'RAID',
+          metric: 'count',
+          scope: 'season',
+          progress: 0,
+          tiers: [
+            { id: 'RAID:1', goal: 1, alloy: 1_000, crystal: 1_000, deuterium: 0, gems: 2, state: 'locked' },
+          ],
+        },
       ],
     };
     const welcomePayload = {
@@ -86,9 +104,14 @@ describe('Faz 4: v2 welcome board and rewards UI', () => {
       </QueryClientProvider>
     );
     render(<RewardsScreen commander="Orion" />, { wrapper });
-    // TROPHIES chain card is rendered and gem payout is shown; no Daily Quests tab
+    // TROPHIES chain card is rendered and gem payout uses CostLine .gk-cost__part (not unstyled .gk-cost__art); no Daily Quests tab
     expect(await screen.findByText(i18n.t('rewards.chains.TROPHIES.name'))).toBeVisible();
+    expect(screen.getByText(i18n.t('rewards.chains.CORE_V2.name'))).toBeVisible();
+    expect(screen.getByText(i18n.t('rewards.chains.RAID_V2.name'))).toBeVisible();
     expect(screen.queryByRole('tab', { name: i18n.t('rewards.tabs.daily') })).toBeNull();
-    expect(document.querySelector('[data-gem-reward]')).not.toBeNull();
+    const gemReward = document.querySelector('[data-reward-tier="TROPHIES:250"] [data-gem-reward]');
+    expect(gemReward).not.toBeNull();
+    expect(gemReward?.classList.contains('gk-cost__part')).toBe(true);
+    expect(document.querySelector('.gk-cost__art')).toBeNull();
   });
 });

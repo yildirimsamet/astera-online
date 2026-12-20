@@ -29,7 +29,7 @@ export const rewards = {
   /** The supply pod over the list: the next ready payout, opened by a tap (C34). */
   welcome: {
     board: 'Neuer Kommandant · 7 Kisten',
-    rule: 'Jede Kiste gewährt steigende feste Ressourcen; Tag 3 bringt den Helios-Planetenring, ab Tag 4 Deuterium und Tag 7 den Titan-Antrieb. Die nächste ist {{gap}} Stunden nach dem Öffnen bereit und wartet auf dich.',
+    rule: 'Jede Kiste gewährt steigende Ressourcen und Edelsteine; Tag 3 bringt den Helios-Planetenring, ab Tag 4 Deuterium und Tag 7 den Titan-Antrieb. Die nächste ist {{gap}} Stunden nach dem Öffnen bereit und wartet auf dich.',
     title: 'Kommandantenkiste {{box}}/{{of}}',
     opened: 'Geöffnet',
     ready: 'Bereit',
@@ -97,8 +97,10 @@ export const rewards = {
     PIRATE: { name: 'Piraten besiegt', tag: 'Besiege verschiedene Piraten und bring deine Schiffe zurück' },
     PROBE: { name: 'Sonden entsandt', tag: 'Erkunde dein Ziel, bevor du angreifst' },
     RAID: { name: 'Welten überfallen', tag: 'Greif verschiedene Welten an' },
+    RAID_V2: { name: 'Gewonnene Überfälle', tag: 'Gewinne Basisüberfälle mit mindestens 1 Stern' },
     TROPHIES: { name: 'Trophäen gesammelt', tag: 'Steige durch Basisgefechte in der Rangliste auf' },
     CORE: { name: 'Kommandokern ausgebaut', tag: "Erhöhe Gebäudestufengrenzen, außer beim Hangar" },
+    CORE_V2: { name: 'Kommandozentrale', tag: 'Baue die Kommandozentrale aus, um neue Gebäude und Stufen freizuschalten' },
     SHIPYARD: { name: 'Werft', tag: 'Öffnet schwerere Rümpfe' },
     REFINERY: { name: 'Legierungsraffinerie', tag: 'Mehr Legierung pro Stunde' },
     EXTRACTOR: { name: 'Kristallextraktor', tag: 'Mehr Kristall pro Stunde' },

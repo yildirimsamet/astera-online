@@ -136,7 +136,7 @@ export function ClanScreen({ initialTab = 'overview', onOpenClanChat, arena }: {
   const liveHome = useLiveClanHome(home.data);
   const member: ClanMemberHome | null = liveHome?.state === 'MEMBER' ? liveHome : null;
 
-  const depot = useClanDepot(home.data !== undefined);
+  const depot = useClanDepot(!baseGame && home.data !== undefined);
   const events = useClanEvents(member?.clan.mature === true && tab === 'overview');
   const standings = useClanLeaderboard(member !== null && tab === 'overview');
   const aid = useClanAid(!baseGame && member !== null && tab === 'aid');
@@ -254,6 +254,7 @@ export function ClanScreen({ initialTab = 'overview', onOpenClanChat, arena }: {
 
 function ClanHeader({ home }: { home: ClanMemberHome }) {
   const { t } = useTranslation();
+  const baseGame = useBaseGame() !== null;
   /*
     THE CLAN'S IDENTITY IN ONE CARD. D5: the tag as its badge in the allies' colour, the
     name, the role, the motto, and the two figures a member reads it for — how full the
@@ -271,9 +272,11 @@ function ClanHeader({ home }: { home: ClanMemberHome }) {
         <p className="gk-sub">{home.clan.description || t('clan.noDescription')}</p>
         <dl className="gk-clan__facts">
           <div><dt>{t('clan.membersCountLabel')}</dt><dd className="gk-num">{`${String(home.members.length)} / ${String(CLAN.maxMembers)}`}</dd></div>
-          <div><dt>{t('clan.scoreLabel')}</dt>
-            <dd className="gk-num" data-tone={home.clan.score > 0 ? 'self' : home.clan.score < 0 ? 'hostile' : 'plain'}>
-              {home.clan.score === 0 ? full(0) : signed(home.clan.score)}
+          <div><dt>{t(baseGame ? 'clan.v2ScoreLabel' : 'clan.scoreLabel')}</dt>
+            <dd className="gk-num" data-tone={home.clan.score > 0 ? 'self' : !baseGame && home.clan.score < 0 ? 'hostile' : 'plain'}>
+              {baseGame
+                ? <span className="inline-flex items-center gap-1"><img src={V2_ART.trophy} alt="" className="gk-scores__icon" />{full(home.clan.score)}</span>
+                : home.clan.score === 0 ? full(0) : signed(home.clan.score)}
             </dd></div>
         </dl>
       </div>
@@ -303,6 +306,7 @@ function ClanOutside({
   depot: Resources;
 }) {
   const { t } = useTranslation();
+  const baseGame = useBaseGame() !== null;
   const [searchDraft, setSearchDraft] = useState('');
   const [search, setSearch] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
@@ -352,11 +356,11 @@ function ClanOutside({
       <header className="gk-guild__hero">
         <AtmosphereImage art={ATMOSPHERE.clan} />
         <h3 className="gk-guild__title">{t('clan.outside.title')}</h3>
-        <p className="gk-sub">{t('clan.outside.body')}</p>
+        <p className="gk-sub">{t(baseGame ? 'clan.outside.v2Body' : 'clan.outside.body')}</p>
       </header>
 
       <div className="gk-clan__panel gk-clan__parts">
-        {hasDepot ? (
+        {!baseGame && hasDepot ? (
           <section data-former-depot className="gk-well gk-clan__depot gk-clan__owed" aria-label={t('clan.depot.formerHeading')}>
             <span className="gk-clan__owedwords">
               <span className="gk-label">{t('clan.depot.formerHeading')}</span>
@@ -507,10 +511,10 @@ function ClanOutside({
                         </span>
                         <span className="gk-sub gk-guild__motto">{clan.description || t('clan.noDescription')}</span>
                         <span className="gk-guild__meta">
-                          {t('clan.directory.meta', {
+                          {t(baseGame ? 'clan.directory.v2Meta' : 'clan.directory.meta', {
                             leader: clan.leaderName,
                             members: clan.memberCount,
-                            score: clan.score === 0 ? full(0) : signed(clan.score),
+                            score: baseGame ? full(clan.score) : clan.score === 0 ? full(0) : signed(clan.score),
                           })}
                         </span>
                       </span>
@@ -606,6 +610,7 @@ function ClanProfile({
   onClose: () => void;
 }) {
   const { t } = useTranslation();
+  const baseGame = useBaseGame() !== null;
   const profile = useClanProfile(clanId);
   const clan = profile.data;
   const refused = clan ? refusal(clan) : null;
@@ -634,10 +639,10 @@ function ClanProfile({
             <p className="gk-sub">{clan.description || t('clan.noDescription')}</p>
             <p className="gk-guild__meta">
               {clan.level !== null ? <span className="gk-chip gk-crewlist__chip" data-tone="self">{t('clanWar.level', { level: clan.level })}</span> : null}
-              {t('clan.directory.meta', {
+              {t(baseGame ? 'clan.directory.v2Meta' : 'clan.directory.meta', {
                 leader: clan.leaderName,
                 members: clan.memberCount,
-                score: clan.score === 0 ? full(0) : signed(clan.score),
+                score: baseGame ? full(clan.score) : clan.score === 0 ? full(0) : signed(clan.score),
               })}
             </p>
           </div>
@@ -646,7 +651,7 @@ function ClanProfile({
             Dominion. Three facts, one row — the same shape the clan's own crew list takes.
           */}
           <section className="gk-clan__part">
-            <SectionTag as="h3" aside={t('seasonRecap.dominion')}>{t('clan.profile.roster', { count: clan.members.length })}</SectionTag>
+            <SectionTag as="h3" aside={t(baseGame ? 'base2.trophies' : 'seasonRecap.dominion')}>{t('clan.profile.roster', { count: clan.members.length })}</SectionTag>
             <ol className="gk-well gk-crewlist">
               {clan.members.map((mate) => (
                 <li key={mate.playerId} data-clan-member={mate.playerId} className="gk-crewlist__row gk-guild__mate">
@@ -654,8 +659,8 @@ function ClanProfile({
                     <strong>{mate.username}</strong>
                     {mate.role === 'LEADER' ? <span className="gk-chip gk-clan__role">{t('clan.profile.leader')}</span> : null}
                   </span>
-                  <span className="gk-num gk-guild__dominion" data-tone={mate.dominion > 0 ? 'self' : mate.dominion < 0 ? 'hostile' : 'plain'}>
-                    {mate.dominion === 0 ? full(0) : signed(mate.dominion)}
+                  <span className="gk-num gk-guild__dominion" data-tone={mate.dominion > 0 ? 'self' : !baseGame && mate.dominion < 0 ? 'hostile' : 'plain'}>
+                    {baseGame ? full(mate.dominion) : mate.dominion === 0 ? full(0) : signed(mate.dominion)}
                   </span>
                 </li>
               ))}
@@ -669,7 +674,16 @@ function ClanProfile({
 
 function ClanBenefits({ member = false }: { member?: boolean }) {
   const { t } = useTranslation();
-  const list = (
+  const baseGame = useBaseGame() !== null;
+  const list = baseGame ? (
+    <div className="gk-benefits">
+      <Benefit featured glyph="ranking" title={t('clan.benefits.v2TrophyTitle')} body={t('clan.benefits.v2TrophyBody')} />
+      <div className="gk-benefits__small">
+        <Benefit glyph="chat" title={t('clan.benefits.chatTitle')} body={t('clan.benefits.v2ChatBody')} />
+        <Benefit glyph="shield" title={t('clan.benefits.safeTitle')} body={t('clan.benefits.safeBody')} />
+      </div>
+    </div>
+  ) : (
     <div className="gk-benefits">
       <Benefit featured glyph="support" title={t('clan.benefits.supportTitle')} body={t('clan.benefits.supportBody')} />
       <Benefit featured glyph="attack" title={t('clan.benefits.warTitle')} body={t('clan.benefits.warBody')} />
@@ -705,6 +719,7 @@ function Benefit({ glyph, title, body, featured = false }: { glyph: GlyphId; tit
 function FoundClan({ home, actions }: { home: ClanOutsideHome; actions: Actions }) {
   const policy = useCommunityPolicy();
   const { t } = useTranslation();
+  const baseGame = useBaseGame() !== null;
   const [name, setName] = useState('');
   const [tag, setTag] = useState('');
   const [description, setDescription] = useState('');
@@ -735,7 +750,7 @@ function FoundClan({ home, actions }: { home: ClanOutsideHome; actions: Actions 
         <div className="gk-guild__gates">
           <span className="gk-chip gk-crewlist__chip" data-tone={coreReady ? 'self' : 'warn'}>
             <Glyph id={coreReady ? 'check' : 'lock'} />
-            {t('clan.found.core', { current: home.creation.coreLevel, required: home.creation.requiredCoreLevel })}
+            {t(baseGame ? 'clan.found.v2Core' : 'clan.found.core', { current: home.creation.coreLevel, required: home.creation.requiredCoreLevel })}
           </span>
           <FoundingPrice cost={home.creation.cost} />
         </div>
@@ -745,13 +760,13 @@ function FoundClan({ home, actions }: { home: ClanOutsideHome; actions: Actions 
           </p>
         ) : null}
         {gateOpen ? null : <>
-          <p className="gk-sub">{t('clan.outside.requirements', { level: home.creation.requiredCoreLevel })}</p>
+          <p className="gk-sub">{t(baseGame ? 'clan.outside.v2Requirements' : 'clan.outside.requirements', { level: home.creation.requiredCoreLevel })}</p>
           <GameButton tone="action" wide glyph="lock" spoken={t('clan.found.submit')} disabledReason={refusal} onPress={() => undefined}>
             {t('clan.found.submit')}
           </GameButton>
         </>}
         {gateOpen ? <>
-        <p className="gk-inote" data-tone="warn"><Glyph id="warn" />{t('clan.found.identityNote')}</p>
+        <p className="gk-inote" data-tone="warn"><Glyph id="warn" />{t(baseGame ? 'clan.found.v2IdentityNote' : 'clan.found.identityNote')}</p>
 
         <CommunityPolicyGate policy={policy}><form onSubmit={submit} className="gk-clan__part">
           <div className="gk-guild__ident">
@@ -823,6 +838,7 @@ function ClanOverview({
   actions: Actions;
 }) {
   const { t } = useTranslation();
+  const baseGame = useBaseGame() !== null;
   const now = useNow(30_000);
   const history = events.data?.pages.flatMap((page) => page.events) ?? [];
 
@@ -830,7 +846,7 @@ function ClanOverview({
     <div className="gk-clan__parts">
       <ClanSeats members={home.members} now={now} />
 
-      {!home.clan.mature ? (
+      {!baseGame && (!home.clan.mature ? (
         <div className="gk-well gk-clan__state">
           <p className="gk-inote" data-tone="self"><Glyph id="clock" />{t('clan.adaptation.title')}</p>
           <p className="gk-sub">{t('clan.adaptation.openNow')}</p>
@@ -841,14 +857,14 @@ function ClanOverview({
           <p className="gk-inote" data-tone="good"><Glyph id="check" />{t('clan.adaptation.readyTitle')}</p>
           <p className="gk-sub">{t('clan.adaptation.readyBody')}</p>
         </div>
-      )}
+      ))}
 
       <ClanBenefits member />
-      <p className="gk-inote" data-tone="warn"><Glyph id="attack" /><span><b>{t('clan.rules.limitTitle')}</b> {t('clan.rules.limitBody')}</span></p>
+      {!baseGame && <p className="gk-inote" data-tone="warn"><Glyph id="attack" /><span><b>{t('clan.rules.limitTitle')}</b> {t('clan.rules.limitBody')}</span></p>}
 
       <ClanStandings home={home} standings={standings} />
 
-      <section className="gk-clan__part">
+      {!baseGame && <section className="gk-clan__part">
         <SectionTag as="h3">{t('clan.depot.heading')}</SectionTag>
         {depot.isError ? (
           <Unreachable what={t('clan.depot.heading')} onRetry={() => { void depot.refetch(); }} />
@@ -868,7 +884,7 @@ function ClanOverview({
             {actions.claimDepot.isError ? <p role="alert" className="gk-inote" data-tone="warn">{describeError(actions.claimDepot.error)}</p> : null}
           </div>
         )}
-      </section>
+      </section>}
 
       <section className="gk-clan__part">
         <SectionTag as="h3">{t('clan.history.heading')}</SectionTag>
@@ -915,6 +931,7 @@ function ClanStrengthPanel({
 
 function ClanStrengthView({ strength }: { strength: ClanStrength }) {
   const { t } = useTranslation();
+  const baseGame = useBaseGame() !== null;
   const largest = Math.max(1, ...strength.composition.map((entry) => entry.count));
   /**
    * The clan's strongest member, so every bar in the roster shares one scale.
@@ -938,9 +955,14 @@ function ClanStrengthView({ strength }: { strength: ClanStrength }) {
       <section className="gk-well gk-might">
         <p className="gk-label gk-tone-self">[{strength.clan.tag}] {strength.clan.name}</p>
         <h2 className="gk-might__title">{t('clan.strength.title')}</h2>
-        <p className="gk-sub">{t('clan.strength.body')}</p>
+        <p className="gk-sub">{t(baseGame ? 'clan.strength.v2Body' : 'clan.strength.body')}</p>
         <dl className="gk-figures gk-figures--two gk-might__head">
-          {figure(t('clan.strength.memberDominion'), full(strength.totals.memberDominion), 'self', t('clan.strength.memberDominionHint'))}
+          {figure(
+            t(baseGame ? 'clan.strength.v2MemberTrophies' : 'clan.strength.memberDominion'),
+            full(strength.totals.memberDominion),
+            'self',
+            t(baseGame ? 'clan.strength.v2MemberTrophiesHint' : 'clan.strength.memberDominionHint'),
+          )}
           {figure(t('clan.strength.ships'), full(strength.totals.ships), 'crystal', t('clan.strength.shipsHint'))}
         </dl>
       </section>
@@ -948,12 +970,15 @@ function ClanStrengthView({ strength }: { strength: ClanStrength }) {
       <section className="gk-clan__part">
         <SectionTag as="h3">{t('clan.strength.totalsHeading')}</SectionTag>
         <dl className="gk-well gk-figures gk-figures--two gk-might__totals">
-          {figure(t('clan.strength.clanDominion'),
-            strength.totals.clanDominion === 0 ? full(0) : signed(strength.totals.clanDominion),
-            strength.totals.clanDominion > 0 ? 'self' : undefined, t('clan.strength.clanDominionHint'))}
-          {figure(t('clan.strength.worlds'), full(strength.totals.worlds))}
+          {figure(
+            t(baseGame ? 'clan.strength.v2ClanTrophies' : 'clan.strength.clanDominion'),
+            baseGame ? full(strength.totals.clanDominion) : strength.totals.clanDominion === 0 ? full(0) : signed(strength.totals.clanDominion),
+            strength.totals.clanDominion > 0 ? 'self' : undefined,
+            t(baseGame ? 'clan.strength.v2ClanTrophiesHint' : 'clan.strength.clanDominionHint'),
+          )}
+          {!baseGame && figure(t('clan.strength.worlds'), full(strength.totals.worlds))}
           {figure(t('clan.strength.fleetValue'), full(strength.totals.fleetValue), 'alloy')}
-          {figure(t('clan.strength.groundDefences'), full(strength.totals.groundDefences))}
+          {!baseGame && figure(t('clan.strength.groundDefences'), full(strength.totals.groundDefences))}
           {figure(t('clan.strength.activeFlights'), full(strength.totals.activeFlights),
             strength.totals.activeFlights > 0 ? 'crystal' : undefined, t('clan.strength.activeFlightsHint'), true)}
         </dl>
@@ -993,7 +1018,9 @@ function ClanStrengthView({ strength }: { strength: ClanStrength }) {
         <SectionTag as="h3" aside={t('clan.strength.membersCount', { count: strength.members.length })}>{t('clan.strength.membersHeading')}</SectionTag>
         <ol className="gk-well gk-might__list">
           {strength.members.map((member) => {
-            const line = t('clan.strength.memberLine', { dominion: full(member.dominion), ships: full(member.ships), worlds: full(member.worlds) });
+            const line = baseGame
+              ? t('clan.strength.v2MemberLine', { trophies: full(member.dominion), ships: full(member.ships) })
+              : t('clan.strength.memberLine', { dominion: full(member.dominion), ships: full(member.ships), worlds: full(member.worlds) });
             return (
               <li key={member.playerId} className="gk-might__member">
                 <span className="gk-might__name">{member.username}</span>
@@ -1123,8 +1150,9 @@ function ClanMembers({
 }) {
   const policy = useCommunityPolicy();
   const { t } = useTranslation();
+  const baseGame = useBaseGame() !== null;
   const [confirm, setConfirm] = useState<{ kind: 'kick' | 'leadership' | 'leave' | 'disband'; member?: Member } | null>(null);
-  const treasury = useClanWar(confirm?.kind === 'disband' && home.clan.role === 'LEADER');
+  const treasury = useClanWar(!baseGame && confirm?.kind === 'disband' && home.clan.role === 'LEADER');
   const burn = treasury.data?.treasury;
   const burnsTreasury = burn !== undefined
     && burn.alloy + burn.crystal + burn.deuterium > 0;

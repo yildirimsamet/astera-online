@@ -29,7 +29,7 @@ export const rewards = {
   /** The supply pod over the list: the next ready payout, opened by a tap (C34). */
   welcome: {
     board: 'Nuevo comandante · 7 cajas',
-    rule: 'Cada caja entrega recursos fijos crecientes; el día 3 añade el anillo planetario Helios, desde el día 4 deuterio y el día 7 el Impulso Titán. La siguiente está lista {{gap}} horas después de abrir una, y te espera.',
+    rule: 'Cada caja entrega recursos crecientes y gemas; el día 3 añade el anillo planetario Helios, desde el día 4 deuterio y el día 7 el Impulso Titán. La siguiente está lista {{gap}} horas después de abrir una, y te espera.',
     title: 'Caja de comandante {{box}}/{{of}}',
     opened: 'Abierta',
     ready: 'Lista',
@@ -97,8 +97,10 @@ export const rewards = {
     PIRATE: { name: 'Piratas derrotados', tag: 'Vence a distintos piratas y trae tus naves de vuelta' },
     PROBE: { name: 'Sondas enviadas', tag: 'Explora antes de atacar' },
     RAID: { name: 'Mundos asaltados', tag: 'Ataca mundos distintos' },
+    RAID_V2: { name: 'Incursiones ganadas', tag: 'Gana incursiones de base con al menos 1 estrella' },
     TROPHIES: { name: 'Trofeos obtenidos', tag: 'Sube en la clasificación con batallas de base' },
     CORE: { name: 'Núcleo de Mando mejorado', tag: "Aumenta el límite de los edificios, salvo el Hangar" },
+    CORE_V2: { name: 'Centro de Mando', tag: 'Mejora el Centro de Mando para desbloquear edificios y niveles' },
     SHIPYARD: { name: 'Astillero', tag: 'Abre cascos más pesados' },
     REFINERY: { name: 'Refinería de Aleaciones', tag: 'Más aleación cada hora' },
     EXTRACTOR: { name: 'Extractor de Cristal', tag: 'Más cristal cada hora' },

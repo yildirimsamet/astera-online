@@ -10,6 +10,7 @@ export const clan = {
   charactersLeft: "{{count}} caractères restants",
   membersCountLabel: "Équipe",
   scoreLabel: "Domination du clan",
+  v2ScoreLabel: "Trophées du clan",
   resources: {
     alloy: "Alliage",
     crystal: "Cristal",
@@ -28,13 +29,18 @@ export const clan = {
     waiting: "Évaluation des forces de toute l’équipe",
     title: "Quelle est notre puissance collective ?",
     body: "Vois d’un coup d’œil les mondes, les flottes et les défenses terrestres contrôlés par ton équipe. Il s’agit de totaux communs, pas d’un bonus de combat.",
+    v2Body: "Vois d’un coup d’œil les trophées et les flottes de ton équipe. Il s’agit de totaux communs, pas d’un bonus de combat.",
     memberDominion: "Domination de l’équipe",
     memberDominionHint: "Total des membres actuels",
+    v2MemberTrophies: "Trophées de l’équipe",
+    v2MemberTrophiesHint: "Total des membres actuels",
     ships: "Flotte totale",
     shipsHint: "Tous les vaisseaux en vol, où qu’ils soient",
     totalsHeading: "Sous le contrôle de l’équipe",
     clanDominion: "Domination du clan",
     clanDominionHint: "Gagnée ensemble après l’adaptation",
+    v2ClanTrophies: "Trophées du clan",
+    v2ClanTrophiesHint: "Total combiné des trophées de l’équipe",
     worlds: "Mondes contrôlés",
     fleetValue: "Investissement dans la flotte",
     groundDefences: "Défenses terrestres",
@@ -48,12 +54,16 @@ export const clan = {
     membersCount: "{{count}} commandants",
     memberLine:
       "Domination {{dominion}} · Flotte {{ships}} · Mondes {{worlds}}",
+    v2MemberLine: "Trophées {{trophies}} · Flotte {{ships}}",
   },
   outside: {
     eyebrow: "Clans saisonniers",
+    v2Eyebrow: "Clans",
     title: "Cinq commandants. Plus loin ensemble.",
     body: "Défendez vos mondes, réunissez vos flottes et disputez les monuments avec votre équipe.",
+    v2Body: "Grimpez ensemble au classement des trophées, planifiez vos raids et échangez dans un chat privé.",
     requirements: "Fonder exige un Noyau de commandement de niveau {{level}} et ces ressources sur ta capitale. Rejoindre ne coûte aucun frais de fondation.",
+    v2Requirements: "Fonder exige un Centre de commandement de niveau {{level}} et ces ressources dans ta base. Rejoindre ne coûte aucun frais de fondation.",
     joinAction: "Trouver mon équipe",
     foundAction: "Fonder mon clan",
     tabs: { label: 'Options de clan', find: 'Trouver', found: 'Fonder', why: 'Pourquoi ?' },
@@ -79,6 +89,9 @@ export const clan = {
     monumentBody: "Combattez dans le même camp et tenez un monument. La puissance des vaisseaux armés fixe la part de deutérium ; les radiations endommagent les vaisseaux stationnés.",
     chatTitle: "Discussion privée du clan",
     chatBody: "Planifiez cibles, soutien et heures d’arrivée dans une discussion réservée à votre équipe.",
+    v2ChatBody: "Planifiez vos bases, cibles de raid et horaires dans une discussion réservée à votre équipe.",
+    v2TrophyTitle: "Grimpez ensemble au classement des trophées",
+    v2TrophyBody: "Les trophées de ton équipe s’additionnent au classement des clans. Cinq commandants sous un même tag.",
     waitingNote: "La discussion et la protection contre les tirs alliés commencent dès l’adhésion. Les membres qui rejoignent un clan attendent {{hours}} heures pour l’aide, le partage du butin, le soutien et les contributions aux attaques communes.",
   },
   tagTier: {
@@ -141,6 +154,7 @@ export const clan = {
     empty:
       "Aucun clan ne correspond à cette recherche. Efface la recherche ou crée ton propre clan.",
     meta: "Chef {{leader}} · {{members}}/5 membres · {{score}} Domination",
+    v2Meta: "Chef {{leader}} · {{members}}/5 membres · {{score}} Trophées",
     inspect: "Voir le clan {{clan}}",
     applyTo: "Postuler auprès du clan {{clan}}",
     apply: "Postuler",
@@ -155,11 +169,14 @@ export const clan = {
   found: {
     heading: "Créer ton propre clan",
     core: "Noyau de Commandement {{current}} / {{required}}",
+    v2Core: "Centre de commandement {{current}} / {{required}}",
     cost: "Coût de création",
     locked:
       "Les actions de clan seront de nouveau disponibles dans {{duration}}.",
     identityNote:
       "Le nom et le tag du clan deviennent définitifs après sa création. Choisis avec soin l’identité que ton équipe portera cette saison.",
+    v2IdentityNote:
+      "Le nom et le tag du clan deviennent définitifs après sa création. Choisis avec soin l’identité de ton équipe.",
     nameLabel: "Nom du clan",
     namePlaceholder: "Gardiens de l’Orbite",
     tagLabel: "Tag court",

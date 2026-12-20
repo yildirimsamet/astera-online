@@ -1,4 +1,5 @@
 import { haptic } from '../lib/haptics.js';
+import { useBaseGame } from '../v2base/baseGame.js';
 import { isStarterMode } from '../starter/transport.js';
 import { firstTimeOnly } from '../starter/vesselAnalytics.js';
 import type { ChatMedia } from '@astera/rules';
@@ -873,7 +874,8 @@ export function useGoalRewardsWaiting(): number {
  * counted by two neighbouring keys.
  */
 export function useRewardsWaiting(): number {
-  return useGoalRewardsWaiting() + (useDailyQuests().data?.claimable ?? 0);
+  const baseGame = useBaseGame() !== null;
+  return useGoalRewardsWaiting() + (useDailyQuests(!baseGame).data?.claimable ?? 0);
 }
 
 /** Opens the next box; the store it fell into (the ship's or the capital's) is read again. */
@@ -1203,6 +1205,7 @@ export function useClanActions() {
     onMutate: capitalLane.enter,
     onSuccess: async (result) => {
       await applyPlanet(result.planet);
+      void client.invalidateQueries({ queryKey: keys.v2Base });
       refreshPublicClan();
     },
     onSettled: (_data, _error, _vars, turn) => { capitalLane.leave(turn); },

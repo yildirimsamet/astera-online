@@ -1,4 +1,4 @@
-import { storageCapacity } from '@astera/rules/base2d';
+import { econWithTech, storageCapacity } from '@astera/rules/base2d';
 import { useBaseGame } from '../v2base/baseGame.js';
 import { V2_ART } from '../ui/assets.js';
 import { useBaseFocus } from '../v2base/useBaseFocus.js';
@@ -1271,6 +1271,7 @@ export function GalaxyView({
     (planetId: string, intent: 'focus' | 'select' = 'focus') => {
       const target = planets.find((candidate) => candidate.id === planetId);
       if (!target) return;
+      game?.toGalaxy();
       const next: Focus = { kind: 'planet', id: planetId };
       const ownedId = controlledWorldId(planets, planetId);
       const selection = planetFocusSelection(activePlanetId, ownedId, intent);
@@ -1283,7 +1284,7 @@ export function GalaxyView({
       setAttacking(false);
       onFocused?.(next);
     },
-    [activePlanetId, onFocused, planets, selectPlanet],
+    [activePlanetId, game, onFocused, planets, selectPlanet],
   );
   const handledFocusRequest = useRef<number | null>(null);
   useEffect(() => {
@@ -1508,6 +1509,7 @@ export function GalaxyView({
     if (gate.kind === 'hangar') { onPanel('ship'); return; }
     if (gate.kind === 'build') { setRequestedPlanetGroup(gate.group); setRequestedItem(gate.item); onPanel('planet'); return; }
     onPanel(null);
+    game?.toGalaxy();
     if (gate.kind === 'probe') {
       const id = probeTarget(planets, activeWorldPosition);
       if (id) focusPlanet(id);
@@ -2737,7 +2739,7 @@ export function GalaxyView({
           bleed
           detents={['fit']}
           placement="page"
-          eyebrow={t('clan.outside.eyebrow')}
+          eyebrow={t(baseGame ? 'clan.outside.v2Eyebrow' : 'clan.outside.eyebrow')}
           headerArt={ATMOSPHERE.clan}
           kit={{ art: artIconSrc('menu-clan'), tone: 'self' }}
           title={t('clan.title')}
@@ -3146,7 +3148,7 @@ function useHaulHome(): { homeFor: (reach: number | null) => (haul: { alloy: num
   const now = useNow(1_000);
   if (baseGame) {
     const doc = v2Base.data?.doc;
-    const caps = doc ? storageCapacity(doc.econ) : null;
+    const caps = doc ? storageCapacity(econWithTech(doc)) : null;
     const resources = doc?.econ.resources ?? null;
     const homeFor = (reach: number | null) => (haul: { alloy: number; crystal: number; deuterium: number }) =>
       resources && caps && reach !== null ? haulAtBase({ resources, caps }, haul) : null;

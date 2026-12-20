@@ -2557,6 +2557,9 @@ button.gk-trow:focus-visible {
   height: 14px;
   object-fit: contain;
 }
+.gk-cost__part[data-gem-reward] {
+  color: var(--gk-gem, #34d399);
+}
 /* what the store cannot pay yet: the warning colour and a dotted line, never colour alone */
 .gk-cost__part[data-short] {
   color: var(--gk-warn);

@@ -579,7 +579,12 @@ export function CostLine({ cost, held, time }: { cost: Cost; held?: Cost; time?:
         if (amount <= 0) return null;
         const short = held !== undefined && amount > (held[resource] ?? 0);
         return (
-          <span key={resource} className="gk-cost__part gk-num" {...(short ? { 'data-short': '' } : {})}>
+          <span
+            key={resource}
+            className="gk-cost__part gk-num"
+            {...(short ? { 'data-short': '' } : {})}
+            {...(resource === 'gem' ? { 'data-gem-reward': '' } : {})}
+          >
             <img src={COST_ART[resource]} alt="" draggable={false} />
             {compact(amount)}
           </span>

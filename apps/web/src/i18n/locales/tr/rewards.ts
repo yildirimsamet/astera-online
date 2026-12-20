@@ -28,7 +28,7 @@ export const rewards = {
   /** The supply pod over the list: the next ready payout, opened by a tap (C34). */
   welcome: {
     board: 'Yeni Komutan · 7 Kutu',
-    rule: 'Her kutu artan miktarda sabit kaynak verir; 3. günde Helios gezegen halkası, 4. günden itibaren döteryum, 7. günde Titan İtkisi motor alevi eklenir. Yenisi açtıktan {{gap}} saat sonra hazır; beklerse kaybolmaz.',
+    rule: 'Her kutu artan miktarda kaynak ve Elmas verir; 3. günde Helios gezegen halkası, 4. günden itibaren döteryum, 7. günde Titan İtkisi motor alevi eklenir. Yenisi açtıktan {{gap}} saat sonra hazır; beklerse kaybolmaz.',
     title: 'Komutan kutusu {{box}}/{{of}}',
     opened: 'Açıldı',
     ready: 'Hazır',
@@ -93,8 +93,10 @@ export const rewards = {
     PIRATE: { name: 'Yenilen korsanlar', tag: 'Farklı korsanları yen; gemilerin sağ kalsın' },
     PROBE: { name: 'Yollanan sondalar', tag: 'Hedefe gitmeden önce bilgi topla' },
     RAID: { name: 'Akın yapılan dünyalar', tag: 'Her farklı dünya bir kez sayılır' },
+    RAID_V2: { name: 'Kazanılan baskınlar', tag: 'En az 1 yıldızla kazanılan üs baskınları sayılır' },
     TROPHIES: { name: 'Kupa topla', tag: 'Üs savaşlarıyla kupa sıralamasında yüksel' },
     CORE: { name: 'Komuta Çekirdeği', tag: "Hangar dışındaki binaların seviye sınırını yükselt" },
+    CORE_V2: { name: 'Komuta Merkezi', tag: 'Yeni binaların ve yüksek seviyelerin kilidini aç' },
     SHIPYARD: { name: 'Tersane', tag: 'Yeni gemi sınıfları ve daha hızlı üretim' },
     REFINERY: { name: 'Alaşım Rafinerisi', tag: 'Saat başı alaşım' },
     EXTRACTOR: { name: 'Kristal Ocağı', tag: 'Saat başı kristal' },

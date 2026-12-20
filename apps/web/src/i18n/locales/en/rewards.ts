@@ -29,7 +29,7 @@ export const rewards = {
   /** The supply pod over the list: the next ready payout, opened by a tap (C34). */
   welcome: {
     board: 'New Commander · 7 Boxes',
-    rule: 'Each box grants an escalating fixed cache; day 3 adds the Helios planet ring, day 4+ adds deuterium, and day 7 adds the Titan Drive engine flame. The next is ready {{gap}} hours after you open one, and it waits for you.',
+    rule: 'Each box grants escalating resources and Gems; day 3 adds the Helios planet ring, day 4+ adds deuterium, and day 7 adds the Titan Drive engine flame. The next is ready {{gap}} hours after you open one, and it waits for you.',
     title: 'Commander box {{box}}/{{of}}',
     opened: 'Opened',
     ready: 'Ready',
@@ -97,8 +97,10 @@ export const rewards = {
     PIRATE: { name: 'Pirates defeated', tag: 'Win against different crews and bring ships home' },
     PROBE: { name: 'Probes sent', tag: 'Look before you leap' },
     RAID: { name: 'Worlds raided', tag: 'Different worlds, not the same one twice' },
+    RAID_V2: { name: 'Raids won', tag: 'Win base raids with at least 1 star' },
     TROPHIES: { name: 'Trophies earned', tag: 'Climb the trophy ladder in base battles' },
     CORE: { name: 'Command Core', tag: "Raise building level limits, except for the Hangar" },
+    CORE_V2: { name: 'Command Center', tag: 'Upgrade your Command Center to unlock new buildings and levels' },
     SHIPYARD: { name: 'Shipyard', tag: 'Opens heavier hulls' },
     REFINERY: { name: 'Alloy Refinery', tag: 'Alloy every hour' },
     EXTRACTOR: { name: 'Crystal Extractor', tag: 'Crystal every hour' },

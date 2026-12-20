@@ -28,7 +28,7 @@ export const rewards = {
   /** The supply pod over the list: the next ready payout, opened by a tap (C34). */
   welcome: {
     board: 'Nouveau commandant · 7 caisses',
-    rule: 'Chaque caisse offre un lot fixe croissant ; le jour 3 ajoute l’anneau planétaire Hélios, dès le jour 4 du deutérium, et le jour 7 la propulsion Titan. La suivante est prête {{gap}} heures après en avoir ouvert une, et elle t\'attend.',
+    rule: 'Chaque caisse offre des ressources croissantes et des gemmes ; le jour 3 ajoute l’anneau planétaire Hélios, dès le jour 4 du deutérium, et le jour 7 la propulsion Titan. La suivante est prête {{gap}} heures après en avoir ouvert une, et elle t\'attend.',
     title: 'Caisse du commandant {{box}}/{{of}}',
     opened: 'Ouverte',
     ready: 'Prête',
@@ -104,6 +104,10 @@ export const rewards = {
       name: "Mondes attaqués",
       tag: "Chaque monde différent compte une fois",
     },
+    RAID_V2: {
+      name: "Raids remportés",
+      tag: "Remporte des raids de base avec au moins 1 étoile",
+    },
     TROPHIES: {
       name: "Trophées gagnés",
       tag: "Grimpez dans le classement grâce aux batailles de base",
@@ -111,6 +115,10 @@ export const rewards = {
     CORE: {
       name: "Noyau de Commandement",
       tag: "Augmente la limite de niveau des bâtiments, sauf le Hangar",
+    },
+    CORE_V2: {
+      name: "Centre de commandement",
+      tag: "Améliore le Centre de commandement pour débloquer bâtiments et niveaux",
     },
     SHIPYARD: {
       name: "Chantier spatial",
