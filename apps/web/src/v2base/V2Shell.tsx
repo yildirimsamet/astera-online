@@ -580,8 +580,8 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
   const lessonSub = lesson === 'ARMY' ? armySubStep(settled) : null;
   const lessonTitle = lesson === null ? '' : lessonWaiting
     ? t('base2.tutorial.BUILDING')
-    : lesson === 'ARMY' && lessonSub !== null && lessonSub !== 'WAIT'
-      ? t(`base2.tutorial.ARMY_${lessonSub}`)
+    : lesson === 'ARMY'
+      ? t(`base2.tutorial.ARMY_${lessonSub === 'SHIPYARD' || lessonSub === 'HANGAR' ? lessonSub : 'TRAIN'}`)
       : t(`base2.tutorial.${lesson}`);
   const openShopForTutorial = () => {
     if (lessonShopTab) onShopShelf(lessonShopTab);
