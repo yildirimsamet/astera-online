@@ -74,9 +74,9 @@ export function ShipCard({ ship, art, name, role, overWalls, overWallsLabel, ove
               <span className="gk-shipcard__room gk-num" title={footer.roomLabel}><Glyph id={footer.roomGlyph ?? 'bay'} />{footer.room}</span>
             </>
           )}
-          {footer.kind === 'locked' && <span className="gk-shipcard__note"><Glyph id="lock" />{footer.text}</span>}
-          {footer.kind === 'running' && <span className="gk-shipcard__note gk-num"><Glyph id="clock" />{footer.text}</span>}
-          {footer.kind === 'note' && <span className="gk-shipcard__note">{footer.text}</span>}
+          {footer.kind === 'locked' && <span className="gk-shipcard__note"><Glyph id="lock" /><span className="gk-shipcard__notetext">{footer.text}</span></span>}
+          {footer.kind === 'running' && <span className="gk-shipcard__note gk-num"><Glyph id="clock" /><span className="gk-shipcard__notetext">{footer.text}</span></span>}
+          {footer.kind === 'note' && <span className="gk-shipcard__note"><span className="gk-shipcard__notetext">{footer.text}</span></span>}
         </span>
       </button>
       {parts.length > 0 && <PartSlots slots={parts} />}

@@ -15,12 +15,12 @@ import { Glyph, RoundButton, SectionTag, Toggle, artIconSrc } from '../../game-u
  * foot says a sensor's reach is drawn on the map, as the old teal ring did.
  * `data-view-chip` is its handle for the Academy and the visual tools.
  */
-export function ViewChip({ layersOn, onOpen, baseGame = false }: { layersOn: boolean; onOpen: () => void; baseGame?: boolean }) {
+export function ViewChip({ layersOn, onOpen }: { layersOn: boolean; onOpen: () => void }) {
   const { t } = useTranslation();
   return (
     <span data-view-chip="" className="pointer-events-auto inline-grid">
       <RoundButton
-        {...(baseGame ? { glyph: 'compass' as const } : { art: artIconSrc('hud-view') })}
+        art={artIconSrc('hud-view')}
         label={t('view.chip')}
         lit={layersOn}
         onPress={onOpen}

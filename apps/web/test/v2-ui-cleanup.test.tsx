@@ -118,10 +118,9 @@ describe('Faz 3B: v2 mining B-05, stream HUD invalidation and v1 UI cleanup', ()
     expect(document.querySelector('[data-menu-tile="academy"]')).toBeNull();
   });
 
-  it('renders compass glyph instead of telescope art on ViewChip in v2', () => {
-    const { container } = render(<ViewChip layersOn={false} onOpen={() => undefined} baseGame />);
-    expect(container.querySelector('img[src*="hud-view"]')).toBeNull();
-    expect(container.querySelector('svg')).not.toBeNull();
+  it('renders the painted telescope art (hud-view) on ViewChip', () => {
+    const { container } = render(<ViewChip layersOn={false} onOpen={() => undefined} />);
+    expect(container.querySelector('img[src*="hud-view"]')).not.toBeNull();
   });
 
   it('hides closed v1 events (Trade, Convoy, Signals) on GalaxyEventsGuide in v2', () => {

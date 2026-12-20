@@ -51,6 +51,12 @@ import { baseViewSchema, battleViewSchema, comebackQuoteSchema, raidListSchema, 
 import { commandRequest } from './v2Commands.js';
 import type { BaseCommand, CapsuleCounts } from '@astera/rules/base2d';
 import type { BattleCommand, PlanCommand } from '@astera/rules/siege2d';
+
+/** One recorded pre-register v2 sandbox command sent on onboarding claim for server replay. */
+export interface V2SandboxStep {
+  elapsedMs: number;
+  cmd: BaseCommand;
+}
 import { adminDeletionQueueSchema, adminDeletionCompletedSchema, adminDeletionMediaSchema, adminStarterSchema } from './adminSchemas.js';
 import {
   tradeRecallSchema,
@@ -861,6 +867,7 @@ export class Api {
     countryCode?: CountryCode,
     policy?: CommunityPolicyConsent,
     vesselHull?: VesselHull,
+    v2Commands?: readonly V2SandboxStep[],
   ) {
     const proof = communityPolicyConsentSchema.safeParse(policy);
     if (!proof.success) throw new ApiError('COMMUNITY_POLICY_REQUIRED', 'Explicit agreement is required', 403);
@@ -879,6 +886,7 @@ export class Api {
         ...(countryCode === undefined ? {} : { countryCode }),
         // The hull the prologue showed is the hull the server hands over.
         ...(vesselHull === undefined ? {} : { vesselHull }),
+        ...(v2Commands && v2Commands.length > 0 ? { v2Commands } : {}),
         ...(typeof progress === 'number' ? { step: progress } : { intents: progress }),
       },
       retryOnExpiry: false,

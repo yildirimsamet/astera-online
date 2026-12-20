@@ -28,8 +28,10 @@
   /* Space at infinity: the camera is orthographic, so the sky stays put as the base pans (Synty skybox 02, CREDITS.md). */
   background: linear-gradient(rgb(7 13 24 / 30%), rgb(7 13 24 / 30%)), url('/assets/v2base/sky.webp') center / cover, #070d18;
 }
-.v2-shell .v2-base { --v2-top-h: inherit; --v2-dock-h: inherit; }
-.v2-shell .v2-base[data-hands='true'] { --v2-dock-h: 0px; }
+.v2-shell .v2-base,
+.v2-sandbox-root .v2-base { --v2-top-h: inherit; --v2-dock-h: inherit; }
+.v2-shell .v2-base[data-hands='true'],
+.v2-sandbox-root .v2-base[data-hands='true'] { --v2-dock-h: 0px; }
 .v2-base[data-away='true'] { visibility: hidden; opacity: 0; pointer-events: none; transition: opacity 0.26s ease-out, visibility 0s 0.26s; }
 .v2-base--message { display: grid; place-items: center; padding: var(--gk-gutter); }
 .v2-base__chips {
@@ -63,8 +65,8 @@
   pointer-events: none;
 }
 /* The new building's no and yes, over its roof. */
-.v2-place { display: flex; gap: 26px; width: max-content; transform: translate(-50%, -100%); }
-.v2-place > * { scale: 1.2; }
+.v2-place { display: flex; gap: 26px; width: max-content; transform: translate(-50%, -100%); pointer-events: none; }
+.v2-place > * { scale: 1.2; pointer-events: auto; }
 .v2-up__hero { display: grid; place-items: center; height: 128px; border-radius: var(--gk-r-md); background: url('/assets/v2base/art/GROUND_FIELD.webp') center / 260px; box-shadow: inset 0 0 0 1px var(--gk-metal-edge), inset 0 -18px 26px var(--gk-metal-shadow); }
 .v2-up__hero img { height: 122px; object-fit: contain; }
 .v2-base__toast {
@@ -99,25 +101,61 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* Onboarding banner meta row + crisp bracket cue (Faz 5; no blurred glow/halo per VFX rule). */
-.v2-tutorial__meta {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--gk-s2);
-  margin-top: 2px;
+/* CoC-style NPC onboarding coach, single-target click lock, and animated pointer cues (owner 2026-12-20). */
+.v2-npc-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 58;
+  background: rgb(5 10 18 / 58%);
 }
-.v2-tutorial__skip {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--gk-ink-2);
-  font: inherit;
-  font-size: var(--gk-t-floor);
-  text-decoration: underline;
-  text-underline-offset: 2px;
-  cursor: pointer;
+.v2-npc-coach {
+  z-index: 64;
+  max-width: 480px;
 }
-.v2-tutorial__skip:hover { color: var(--gk-ink); }
+.v2-npc-coach[data-v2-dock='center'] {
+  top: 50%;
+  bottom: auto;
+  transform: translateY(-50%);
+}
+.v2-npc-coach[data-v2-dock='top'] {
+  top: calc(var(--v2-top-h, 48px) + 46px);
+  bottom: auto;
+}
+.v2-npc-coach[data-v2-dock='sheet'] {
+  top: calc(env(safe-area-inset-top, 0px) + 8px);
+  bottom: auto;
+}
+.v2-npc-coach[data-v2-dock='top'] .v2-npc-speech,
+.v2-npc-coach[data-v2-dock='sheet'] .v2-npc-speech {
+  margin-right: 54px;
+  padding: 8px 11px 4px;
+}
+.v2-npc-coach[data-v2-dock='top'] .v2-npc-portrait,
+.v2-npc-coach[data-v2-dock='sheet'] .v2-npc-portrait {
+  width: 80px;
+  height: 108px;
+}
+.v2-npc-coach[data-v2-dock='top'] .school-line,
+.v2-npc-coach[data-v2-dock='sheet'] .school-line {
+  min-height: 0;
+  margin-top: 3px;
+}
+.v2-npc-coach[data-v2-dock='top'] .school-line::before,
+.v2-npc-coach[data-v2-dock='top'] .school-line p,
+.v2-npc-coach[data-v2-dock='sheet'] .school-line::before,
+.v2-npc-coach[data-v2-dock='sheet'] .school-line p {
+  font-size: 13px;
+  line-height: 1.38;
+}
+.v2-npc-actions {
+  min-height: 36px;
+}
+/* Dim and lock non-target cards/buttons during guided onboarding steps. */
+.v2-tutorial-dim {
+  opacity: 0.3;
+  filter: saturate(0.4);
+  pointer-events: none;
+}
 .v2-tutorial__cue {
   position: relative;
   display: inline-grid;
@@ -132,16 +170,138 @@
   bottom: calc(100% + 7px);
   width: 0;
   height: 0;
-  border-left: 6px solid transparent;
-  border-right: 6px solid transparent;
-  border-top: 7px solid var(--gk-gold);
+  border-left: 7px solid transparent;
+  border-right: 7px solid transparent;
+  border-top: 8px solid var(--gk-gold);
   transform: translateX(-50%);
   pointer-events: none;
-  animation: v2-cue-bob 1.1s ease-in-out infinite;
+  animation: v2-cue-bob 0.9s ease-in-out infinite;
+}
+/* Crisp gold frame around active tutorial target cards/buttons inside sheets & dialogs. */
+[data-tutorial-target='active']:not(.school-next) {
+  outline: 2px solid var(--gk-gold);
+  outline-offset: 2px;
+  border-radius: var(--gk-r-md);
+}
+/* Lock shared galaxy corner tools & non-base tabs while guided v2 onboarding is active. */
+.v2-shell[data-tutorial-locked='true'] [data-galaxy-top-corners],
+.v2-shell[data-tutorial-locked='true'] [data-now-float] {
+  visibility: hidden;
+  pointer-events: none;
+}
+.v2-shell[data-tutorial-locked='true'] [data-dock] button:not([aria-current='page']) {
+  opacity: 0.35;
+  filter: grayscale(0.6);
+}
+/* Sandbox TopBar + Locked Dock chrome (pre-register 3D base). */
+.v2-sandbox-root {
+  position: relative;
+  width: 100%;
+  height: var(--app-h, 100dvh);
+  overflow: hidden;
+  background: #070d18;
+  --v2-top-h: calc(48px + env(safe-area-inset-top, 0px));
+  --v2-dock-h: calc(56px + env(safe-area-inset-bottom, 0px));
+}
+.v2-sandbox-top {
+  position: fixed;
+  z-index: 40;
+  inset: 0 0 auto;
+  padding-top: env(safe-area-inset-top, 0px);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-inline: 8px;
+  height: var(--v2-top-h);
+  background: linear-gradient(180deg, rgb(9 18 32 / 96%), rgb(7 14 26 / 88%));
+  border-bottom: 1px solid rgb(135 222 239 / 22%);
+}
+.v2-sandbox-res {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+.v2-sandbox-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 7px;
+  border-radius: 8px;
+  background: rgb(15 28 48 / 90%);
+  border: 1px solid rgb(135 222 239 / 18%);
+  color: #edf4f9;
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.v2-sandbox-pill img {
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+}
+.v2-sandbox-signin {
+  flex: none;
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid rgb(221 198 140 / 45%);
+  background: rgb(18 34 54 / 92%);
+  color: #f3dfb0;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.v2-sandbox-signin:hover {
+  background: rgb(26 48 76 / 96%);
+}
+.v2-sandbox-dock {
+  position: fixed;
+  z-index: 40;
+  inset: auto 0 0;
+  height: var(--v2-dock-h);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: center;
+  background: linear-gradient(180deg, rgb(10 20 34 / 95%), rgb(6 12 22 / 98%));
+  border-top: 1px solid rgb(135 222 239 / 22%);
+}
+.v2-sandbox-dock__tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  height: 100%;
+  border: 0;
+  background: none;
+  color: #8ba0b3;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  opacity: 0.35;
+  filter: grayscale(0.6);
+  cursor: not-allowed;
+}
+.v2-sandbox-dock__tab[data-active='true'] {
+  opacity: 1;
+  filter: none;
+  color: #87deef;
+  cursor: default;
+}
+.v2-sandbox-dock__tab img {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
 }
 @keyframes v2-cue-bob {
   0%, 100% { transform: translate(-50%, 0); }
-  50% { transform: translate(-50%, -4px); }
+  50% { transform: translate(-50%, -5px); }
 }
 /* Production stopped (owner 2026-12-09): the warning reads whole, the way back waits at the bottom between the thumbs. */
 .v2-base__start {

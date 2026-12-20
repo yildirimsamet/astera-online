@@ -20308,7 +20308,8 @@ html[data-hud-stage="2"] [data-dock] {
 .gk-shipcard__price[data-short] { color: var(--gk-hostile-hi); }
 .gk-shipcard__room { color: var(--gk-stat-housing); }
 .gk-shipcard__room .gk-glyph, .gk-shipcard__note .gk-glyph { flex: none; width: 12px; height: 12px; }
-.gk-shipcard__note { gap: 2px; font-size: var(--gk-t-floor); overflow: hidden; text-overflow: ellipsis; color: var(--gk-silver-lo); }
+.gk-shipcard__note { gap: 2px; max-width: 100%; font-size: var(--gk-t-floor); overflow: hidden; color: var(--gk-silver-lo); }
+.gk-shipcard__notetext { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gk-shipcard__foot[data-kind="running"] .gk-shipcard__note { color: var(--gk-action); }
 .gk-shipcard__foot[data-kind="note"] .gk-shipcard__note { color: var(--gk-gold); }
 .gk-shipcard__info {

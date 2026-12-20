@@ -3,7 +3,7 @@ import { refreshQueries } from '../api/refreshQueries.js';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useApi } from '../api/context.js';
-import { ApiError, type Api } from '../api/client.js';
+import { ApiError, type Api, type V2SandboxStep } from '../api/client.js';
 import { describeError } from '../i18n/errors.js';
 import { keys } from '../api/keys.js';
 import { meSchema, type ClaimIntent, type ClaimResult, type Me, type Preview } from '../api/schemas.js';
@@ -448,9 +448,10 @@ export function useSession({ autoTraining = false }: { autoTraining?: boolean } 
       countryCode?: CountryCode,
       policy?: CommunityPolicyConsent,
       vesselHull?: VesselHull,
+      v2Commands?: readonly V2SandboxStep[],
     ): Promise<void> => {
       const startedAt = ++revision.current;
-      const result = await api.claim(username, password, intents, countryCode, policy, vesselHull);
+      const result = await api.claim(username, password, intents, countryCode, policy, vesselHull, v2Commands);
       if (startedAt !== revision.current) return;
       rememberCommander();
       // The other door. A commander who played the rehearsal first and is only now
@@ -557,6 +558,20 @@ export function useSession({ autoTraining = false }: { autoTraining?: boolean } 
     });
   }, [api, queries, session, settle]);
 
+  /** Inline sign-in from the v2 guest sandbox modal: keeps sandbox mounted if credentials fail. */
+  const loginFromRehearsal = useCallback(
+    async (username: string, password: string): Promise<void> => {
+      const startedAt = ++revision.current;
+      await api.login(username, password);
+      if (startedAt !== revision.current) return;
+      track('login', { method: 'rehearsal' });
+      const me = await api.me();
+      if (startedAt !== revision.current) return;
+      await settle(me);
+    },
+    [api, settle],
+  );
+
   return {
     session,
     resumed,
@@ -567,6 +582,7 @@ export function useSession({ autoTraining = false }: { autoTraining?: boolean } 
     rehearse,
     leaveRehearsal,
     signInInstead,
+    loginFromRehearsal,
     claim,
     updateCountry,
     setStarterGuide,

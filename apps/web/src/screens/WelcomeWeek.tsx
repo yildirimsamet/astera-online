@@ -95,7 +95,7 @@ function Crate({ big, opened, opening }: { big: boolean; opened: boolean; openin
   );
 }
 
-function Box({ cell, opening, fresh, onOpen }: { cell: WelcomeCell; opening: boolean; fresh: boolean; onOpen: () => void }) {
+function Box({ cell, opening, fresh, guideTarget = false, onOpen }: { cell: WelcomeCell; opening: boolean; fresh: boolean; guideTarget?: boolean; onOpen: () => void }) {
   const { t } = useTranslation();
   const [holding, setHolding] = useState(false);
   const timer = useRef<number | null>(null);
@@ -148,7 +148,7 @@ function Box({ cell, opening, fresh, onOpen }: { cell: WelcomeCell; opening: boo
   if (cell.state === 'ready' || opening) {
     const purse = cell.holds ? `${compact(cell.holds.crystal)} ${t('vocabulary.resource.crystal')}, ${compact(cell.holds.alloy)} ${t('vocabulary.resource.alloy')}` : '';
     return (
-      <div className="ww-cell" {...marks} {...(holding ? { 'data-holding': '' } : {})}>
+      <div className="ww-cell" {...marks} {...(holding ? { 'data-holding': '' } : {})} {...(guideTarget && cell.state === 'ready' && !opening ? { 'data-tutorial-target': 'active' } : {})}>
         <button type="button" className="ww-hit" disabled={opening}
           aria-label={`${title} · ${t('rewards.welcome.ready')}. ${t('rewards.welcome.hold')}: ${purse}`}
           onPointerDown={start} onPointerUp={stop} onPointerLeave={stop} onPointerCancel={stop}
@@ -168,7 +168,7 @@ function Box({ cell, opening, fresh, onOpen }: { cell: WelcomeCell; opening: boo
  * holds, the wait for the next, and those ahead at today's output, the seventh the big gold one. The
  * ready crate opens where it stands, with the crate's own hold. `titled` off: the host names it.
  */
-export function WelcomeWeek({ titled = true, onOpened }: { titled?: boolean; onOpened?: (box: number) => void }) {
+export function WelcomeWeek({ titled = true, guideClaim = false, onOpened }: { titled?: boolean; guideClaim?: boolean; onOpened?: (box: number) => void }) {
   const { t } = useTranslation();
   const baseGame = useBaseGame() !== null;
   const say = useToast();
@@ -229,7 +229,7 @@ export function WelcomeWeek({ titled = true, onOpened }: { titled?: boolean; onO
         </div>
       )}
       <div className="ww-grid">
-        {board.map(cell => <Box key={cell.box} cell={cell} opening={opening === cell.box} fresh={fresh === cell.box} onOpen={() => { openBox(cell.box); }} />)}
+        {board.map(cell => <Box key={cell.box} cell={cell} opening={opening === cell.box} fresh={fresh === cell.box} guideTarget={guideClaim} onOpen={() => { openBox(cell.box); }} />)}
       </div>
       {poured && (
         <p data-testid="welcome-poured" className="ww-poured" aria-live="polite">

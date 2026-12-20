@@ -24,6 +24,7 @@ import { useNow } from '../../lib/time.js';
 import { describe, useToast } from '../../ui/Toast.js';
 import { NowLine } from '../hud/NowLine.js';
 import { useBaseGame } from '../../v2base/baseGame.js';
+import { nudgeV2Coach } from '../../v2base/V2TutorialCoach.js';
 import { STORE, baseStock } from '../../v2base/hudModel.js';
 import { useBaseHud } from '../../v2base/useBaseHud.js';
 import { orbitCall } from '../../v2base/OrbitCall.js';
@@ -207,7 +208,7 @@ export function HudTop({ commander, onCommander, onWorlds, onEconomy, onGems, no
         {...(works ? { works } : {})}
         transfer={transfer?.planetId === data?.planet.id ? transfer : null}
         commander={{ initials: initials(commander, i18n.language), name: commander }}
-        onResource={game ? (resource) => { game.openStore(STORE[resource]); } : onEconomy}
+        onResource={game ? (resource) => { if (game.tutorialLocked) { nudgeV2Coach('refuse'); return; } game.openStore(STORE[resource]); } : onEconomy}
         {...(onGems ? { onGems } : {})}
         onCommander={onCommander}
         {...(tabs === undefined ? {} : { tabs })}

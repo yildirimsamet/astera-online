@@ -1,6 +1,6 @@
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import type { NeutralTier } from '@astera/rules';
-import { baseDueAt, commandCenterLevel, earlyWarningMinutes, layoutOf, miningDockCraft, miningDockDerrick, neutralKm, neutralProbeReport, neutralSeed, probeReport, scoutLayout, settleDoc, starterBase, templateBase, type BaseDoc, type LayoutItem, type ProbeReport } from '@astera/rules/base2d';
+import { applyCommand, baseDueAt, commandCenterLevel, earlyWarningMinutes, layoutOf, miningDockCraft, miningDockDerrick, neutralKm, neutralProbeReport, neutralSeed, probeReport, scoutLayout, settleDoc, starterBase, templateBase, type BaseCommand, type BaseDoc, type LayoutItem, type ProbeReport } from '@astera/rules/base2d';
 import type { Clock } from '../../clock.js';
 import type { Db, Tx } from '../../db/client.js';
 import { neutralPlanetState, planets, scheduledEvents, v2Bases, v2GemLedger } from '../../db/schema.js';
@@ -190,6 +190,61 @@ export async function settleBaseAt(db: Db, planetId: string, clock: Clock): Prom
     const now = clock.now();
     await saveBase(tx, row, await settleRow(tx, row, now), now);
     await publish(tx, row.home.playerId, 'build_complete');
+  });
+}
+
+export interface SandboxReplayStep {
+  elapsedMs: number;
+  cmd: BaseCommand;
+}
+
+const MAX_SANDBOX_ELAPSED_MS = 10 * 60 * 1000;
+
+/**
+ * Turn a guest's pre-register sandbox base into their real seated v2 base (owner 2026-12-20).
+ * Every step replays through `@astera/rules/base2d` against the real `starterBase` with a bounded
+ * relative clock (<= 10 min) so exact coordinates, gem finishes, and trained ships transfer faithfully
+ * without trusting client state. If the account already owns a base, nothing is overwritten.
+ */
+export async function replayV2Sandbox(db: Db, accountId: string, clock: Clock, steps: readonly SandboxReplayStep[]): Promise<BaseView> {
+  return db.transaction(async (tx) => {
+    const existing = await lockBases(tx, [accountId]);
+    const now = clock.now();
+    const nowMs = now.getTime();
+    if (existing[0]) return baseView(existing[0], nowMs);
+
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('v2_base'))`);
+    const found = await tx.select({ accountId: v2Bases.accountId }).from(v2Bases).where(eq(v2Bases.accountId, accountId));
+    if (found.length > 0) {
+      const [row] = await lockBases(tx, [accountId]);
+      if (!row) throw new Error('v2 base vanished under lock');
+      return baseView(row, nowMs);
+    }
+
+    const totalElapsed = steps.reduce((max, s) => Math.max(max, Math.min(MAX_SANDBOX_ELAPSED_MS, Math.max(0, Math.trunc(s.elapsedMs)))), 0);
+    const startedAt = nowMs - totalElapsed;
+    const planetId = await seatCommander(tx, accountId, now);
+    await tx.insert(v2Bases).values({ accountId, planetId, doc: storedDoc(starterBase(startedAt)), seenAt: now });
+    const [row] = await lockBases(tx, [accountId]);
+    if (!row) throw new Error('v2 base vanished after sandbox insert');
+
+    let doc = docOf(row);
+    const startGems = doc.econ.gems;
+    let cursor = startedAt;
+    for (const step of steps) {
+      const clamped = Math.min(MAX_SANDBOX_ELAPSED_MS, Math.max(0, Math.trunc(step.elapsedMs)));
+      const at = Math.min(nowMs, Math.max(cursor, startedAt + clamped));
+      cursor = at;
+      const settled = settleDoc(doc, at);
+      const res = applyCommand(settled, step.cmd, at);
+      if (res.ok) doc = res.doc;
+    }
+    doc = settleDoc(doc, nowMs);
+    const delta = doc.econ.gems - startGems;
+    if (delta !== 0) {
+      await tx.insert(v2GemLedger).values({ accountId, delta, balance: doc.econ.gems, reason: 'ONBOARDING', at: now });
+    }
+    return baseView(await saveBase(tx, row, doc, now), nowMs);
   });
 }
 

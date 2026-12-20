@@ -30,6 +30,8 @@ export interface BaseGame {
   scout?: (target: ScoutTarget & { title: string }) => void;
   /** The base's own hands are busy (placing, moving, editing): the dock and the tools stand aside. */
   handsOn: boolean;
+  /** Guided v2 onboarding is active: lock Galaxy, other dock tabs, and top-bar shortcuts until finished. */
+  tutorialLocked?: boolean;
   /** The raid whose orders sheet is open on the base: the fleet strip under the bar opens it, the shell draws it. */
   ordersFor: string | null;
   openOrders: (raidId: string) => void;

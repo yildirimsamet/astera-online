@@ -1,4 +1,5 @@
 import type { EngineMode } from '@astera/rules';
+import { isBaseItemType, SHIP_TYPES, type BaseCommand } from '@astera/rules/base2d';
 import { and, eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
@@ -16,6 +17,7 @@ import { currentPlacement, listServers, resolveJoinTarget } from '../services/se
 import { onboardingIntentSchema } from '../schemas/fleet.js';
 import { enlistVessel, starterStanding } from '../services/starter/enlist.js';
 import { readVessel } from '../services/starter/vessel.js';
+import { replayV2Sandbox, type SandboxReplayStep } from '../services/v2/base.js';
 import { openSession } from './auth.js';
 
 /**
@@ -53,11 +55,58 @@ const intent = onboardingIntentSchema;
  * small enough that nobody can hand an unauthenticated endpoint a thousand
  * transactions to run.
  */
+const tileCoord = z.number().int().min(0).max(41);
+const itemIdStr = z.string().min(1).max(64);
+const sandboxCmdSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('PLACE'), type: z.string().refine(isBaseItemType), x: tileCoord, y: tileCoord, turned: z.boolean().optional() }).strict(),
+  z.object({ kind: z.literal('MOVE'), id: itemIdStr, x: tileCoord, y: tileCoord, turned: z.boolean().optional() }).strict(),
+  z.object({
+    kind: z.literal('LAYOUT'),
+    moves: z.array(z.object({ id: itemIdStr, x: tileCoord, y: tileCoord, turned: z.boolean().optional() }).strict()).min(1).max(60),
+  }).strict(),
+  z.object({ kind: z.literal('FINISH'), id: itemIdStr }).strict(),
+  z.object({ kind: z.literal('COLLECT'), id: itemIdStr }).strict(),
+  z.object({ kind: z.literal('BUY_DOCK'), x: tileCoord, y: tileCoord }).strict(),
+  z.object({ kind: z.literal('TRAIN'), ship: z.enum(SHIP_TYPES), count: z.number().int().min(1).max(20) }).strict(),
+  z.object({ kind: z.literal('CANCEL_TRAIN'), index: z.number().int().min(0).max(50) }).strict(),
+  z.object({ kind: z.literal('CLEAR'), id: itemIdStr }).strict(),
+]);
+const v2SandboxStepSchema = z.object({
+  elapsedMs: z.number().int().min(0).max(600_000),
+  cmd: sandboxCmdSchema,
+}).strict();
+
+function toSandboxCommand(raw: z.infer<typeof sandboxCmdSchema>): BaseCommand {
+  switch (raw.kind) {
+    case 'PLACE':
+      return raw.turned === undefined
+        ? { kind: 'PLACE', type: raw.type, x: raw.x, y: raw.y }
+        : { kind: 'PLACE', type: raw.type, x: raw.x, y: raw.y, turned: raw.turned };
+    case 'MOVE':
+      return raw.turned === undefined
+        ? { kind: 'MOVE', id: raw.id, x: raw.x, y: raw.y }
+        : { kind: 'MOVE', id: raw.id, x: raw.x, y: raw.y, turned: raw.turned };
+    case 'LAYOUT':
+      return {
+        kind: 'LAYOUT',
+        moves: raw.moves.map((m) => (m.turned === undefined ? { id: m.id, x: m.x, y: m.y } : { id: m.id, x: m.x, y: m.y, turned: m.turned })),
+      };
+    case 'FINISH': return { kind: 'FINISH', id: raw.id };
+    case 'COLLECT': return { kind: 'COLLECT', id: raw.id };
+    case 'BUY_DOCK': return { kind: 'BUY_DOCK', x: raw.x, y: raw.y };
+    case 'TRAIN': return { kind: 'TRAIN', ship: raw.ship, count: raw.count };
+    case 'CANCEL_TRAIN': return { kind: 'CANCEL_TRAIN', index: raw.index };
+    case 'CLEAR': return { kind: 'CLEAR', id: raw.id };
+  }
+}
+
 const claimBody = registerBody.extend({
   intents: z.array(intent).max(12).default([]),
   /** The hull the prologue flew to and offered (owner 2026-11-06): the ship shown is the ship given. */
   vesselHull: z.enum(VESSEL_HULLS).optional(),
   step: z.number().int().min(0).max(ACADEMY_STEPS.length).optional(),
+  /** Ordered commands played on the v2 guest sandbox base before registration (owner 2026-12-20). */
+  v2Commands: z.array(v2SandboxStepSchema).max(30).optional(),
 }).strict().refine((body) => body.step === undefined || body.intents.length === 0, {
   message: 'Choose Academy or legacy intents, never both',
 });
@@ -89,10 +138,15 @@ export function registerOnboardingRoutes(app: FastifyInstance, firstGameShieldEn
     queueServerAnalytics(app, req, { accountId: account.id, name: created ? 'account_created' : 'authenticated_existing' });
 
     /**
-     * A v2 SERVER HAS NO SEATS AND NO STARTER SHIP (notebook 5.3): the account and its session are
-     * the whole claim; the base is founded on the first `/api/v2/base` read.
+     * A v2 SERVER HAS NO STARTER SHIP (notebook 5.3): if the visitor played the pre-register 3D
+     * sandbox base (`v2Commands`), replay their exact placements, gem finishes, and trained fleet
+     * onto their newly seated galaxy planet right here so they continue without losing a tile.
      */
     if (engineMode === 'v2') {
+      if (body.v2Commands && body.v2Commands.length > 0) {
+        const steps: SandboxReplayStep[] = body.v2Commands.map((s) => ({ elapsedMs: s.elapsedMs, cmd: toSandboxCommand(s.cmd) }));
+        await replayV2Sandbox(app.db, account.id, app.clock, steps);
+      }
       return { ...await sessionOpener(app, reply, account), starterGuideOff: account.starterGuideOff, placement: null, applied: [], planet: null, vessel: null };
     }
 

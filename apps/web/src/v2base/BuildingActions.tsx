@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { OBSTACLE_GEMS, type StoredResource } from '@astera/rules/base2d';
 import { ActionRow, ActionTile, CostLine } from '../game-ui/index.js';
@@ -25,12 +26,14 @@ interface Props {
   open?: { label: string; art: string } | undefined;
   /** It is a wall with a line through it; `lit` once the line is chosen. */
   row: boolean;
+  /** When onboarding guides one specific action (e.g. 'finish' or 'collect'), dim/lock all other actions. */
+  guideAction?: ActionId | null;
   onAction: (action: ActionId) => void;
 }
 
 const RESOURCE_KEY = { ALLOY: 'alloy', CRYSTAL: 'crystal', DEUTERIUM: 'deuterium' } as const;
 
-export function BuildingActions({ card, now, held, gems, open, row, onAction }: Props) {
+export function BuildingActions({ card, now, held, gems, open, row, guideAction = null, onAction }: Props) {
   const { t } = useTranslation();
   const have = { alloy: held.ALLOY, crystal: held.CRYSTAL, deuterium: held.DEUTERIUM, gem: gems };
   const name = t(`base2.items.${itemKey(card.type)}`);
@@ -48,30 +51,35 @@ export function BuildingActions({ card, now, held, gems, open, row, onAction }: 
     <ActionRow title={title} quiet={!card.row} {...(note === undefined ? {} : { note })}
       {...(card.upgrading ? { timer: { remaining: card.upgrading.endsAt - now, total: card.upgrading.totalMs, text: countdown(timeLeft(card.upgrading.endsAt - now)) } } : {})}>
       {actionsOf(card, { open: open !== undefined, row }).map((id) => {
-        const press = () => { onAction(id); };
+        const isTarget = guideAction !== null && id === guideAction;
+        const dimmed = guideAction !== null && !isTarget;
+        const press = () => { if (!dimmed) onAction(id); };
+        const wrap = (node: ReactNode) => (
+          <span key={id} className={dimmed ? 'v2-tutorial-dim inline-flex' : 'inline-flex'} {...(isTarget ? { 'data-tutorial-target': 'active' } : {})}>{node}</span>
+        );
         switch (id) {
-          case 'info': return <ActionTile key={id} art={V2_ART.info} label={t('base2.info.open')} onPress={press} />;
-          case 'upgrade': return card.next && (
-            <ActionTile key={id} art={V2_ART.upgrade} label={t('base2.card.upgrade')} onPress={press}
-              cost={<CostLine cost={costOf(card.next.pay ?? card.next.resource, card.next.cost)} held={have} />} />
+          case 'info': return wrap(<ActionTile art={V2_ART.info} label={t('base2.info.open')} onPress={press} />);
+          case 'upgrade': return card.next && wrap(
+            <ActionTile art={V2_ART.upgrade} label={t('base2.card.upgrade')} onPress={press}
+              cost={<CostLine cost={costOf(card.next.pay ?? card.next.resource, card.next.cost)} held={have} />} />,
           );
           case 'finish': return card.upgrading && [
-            <ActionTile key={id} art={V2_ART.finish} tone="good" label={t('base2.card.finish')} onPress={press} cost={<CostLine cost={costOf('GEMS', card.upgrading.finishGems)} held={have} />} />,
-            card.kind !== 'OBSTACLE' && <SpeedupAd key="ad" tile target={{ targetKind: 'building', buildingId: card.id }} endsAt={card.upgrading.endsAt} now={now} />,
+            wrap(<ActionTile art={V2_ART.finish} tone="good" label={t('base2.card.finish')} onPress={press} cost={<CostLine cost={costOf('GEMS', card.upgrading.finishGems)} held={have} />} />),
+            !guideAction && card.kind !== 'OBSTACLE' && <SpeedupAd key="ad" tile target={{ targetKind: 'building', buildingId: card.id }} endsAt={card.upgrading.endsAt} now={now} />,
           ];
-          case 'clear': return card.clear && (
-            <ActionTile key={id} art={V2_ART.clear} label={t('base2.card.clear')} onPress={press} cost={<CostLine cost={costOf(card.clear.resource, card.clear.cost)} held={have} />} />
+          case 'clear': return card.clear && wrap(
+            <ActionTile art={V2_ART.clear} label={t('base2.card.clear')} onPress={press} cost={<CostLine cost={costOf(card.clear.resource, card.clear.cost)} held={have} />} />,
           );
-          case 'open': return open && <ActionTile key={id} art={open.art} label={open.label} onPress={press} />;
-          case 'row': return <ActionTile key={id} art={V2_ART.row} label={t('base2.card.row')} lit={card.row !== undefined} onPress={press} />;
-          case 'collect': return card.collect && (
-            <ActionTile key={id} art={RESOURCE_ART[RESOURCE_KEY[card.collect.resource]]} label={t('base2.card.collect')} onPress={press}
-              cost={<span className="gk-cost gk-num">{`+${compact(card.collect.amount)}`}</span>} />
+          case 'open': return open && wrap(<ActionTile art={open.art} label={open.label} onPress={press} />);
+          case 'row': return wrap(<ActionTile art={V2_ART.row} label={t('base2.card.row')} lit={card.row !== undefined} onPress={press} />);
+          case 'collect': return card.collect && wrap(
+            <ActionTile art={RESOURCE_ART[RESOURCE_KEY[card.collect.resource]]} label={t('base2.card.collect')} onPress={press}
+              cost={<span className="gk-cost gk-num">{`+${compact(card.collect.amount)}`}</span>} />,
           );
-          case 'turn': return <ActionTile key={id} glyph="refresh" label={t('base2.place.turn')} onPress={press} />;
-          case 'gate': return card.gate && (
-            <ActionTile key={id} art={V2_ART.row} label={t(card.gate.on ? 'base2.card.gateOff' : 'base2.card.gateOn')} lit={card.gate.on}
-              cost={<span className="gk-cost gk-num">{`${String(card.gate.used)}/${String(card.gate.limit)}`}</span>} onPress={press} />
+          case 'turn': return wrap(<ActionTile glyph="refresh" label={t('base2.place.turn')} onPress={press} />);
+          case 'gate': return card.gate && wrap(
+            <ActionTile art={V2_ART.row} label={t(card.gate.on ? 'base2.card.gateOff' : 'base2.card.gateOn')} lit={card.gate.on}
+              cost={<span className="gk-cost gk-num">{`${String(card.gate.used)}/${String(card.gate.limit)}`}</span>} onPress={press} />,
           );
         }
       })}

@@ -30,6 +30,7 @@ import { RecallHost } from '../../brand/RecallHost.js';
 import { useAttentionBusy } from '../../shell/attention/store.js';
 import { useAppScreen } from '../../lib/appHeight.js';
 import { BaseScreenContext, useBaseGame } from '../../v2base/baseGame.js';
+import { nudgeV2Coach } from '../../v2base/V2TutorialCoach.js';
 
 /** Open a page: the panel, its shelf, the report, the row — as the app's router takes it. */
 export type ShellRoute = (
@@ -223,6 +224,10 @@ export function GameShell({ accountId, commander, panel, onPanel, onFocusPlanet,
   };
 
   const onSelectTab = (tab: DockTab): void => {
+    if (game?.tutorialLocked && tab !== 'base') {
+      nudgeV2Coach('refuse');
+      return;
+    }
     // Here and not on the dock, so a keyboard shortcut meets the same lock.
     const lock = gate.tabLock(tab);
     if (lock) {
@@ -280,21 +285,23 @@ export function GameShell({ accountId, commander, panel, onPanel, onFocusPlanet,
     <StarterLesson.Provider value={guideOff ? null : tutorial?.answer ?? null}>
     <div
       className="v2-shell relative z-10 flex h-dvh flex-col overflow-hidden bg-v2-void"
+      {...(game?.tutorialLocked ? { 'data-tutorial-locked': 'true' } : {})}
       {...(topHeight === null ? {} : { style: { '--v2-top-h': `${String(topHeight)}px` } as CSSProperties })}
     >
       {/* Over the galaxy, which runs under it (GalaxyView); higher still over the base. */}
       <div ref={top} data-shell-top="" className={`relative shrink-0 ${game?.onBase ? 'z-[36]' : 'z-20'}`}>
       <HudTop
         commander={commander}
-        onCommander={() => { route('menu'); }}
+        onCommander={() => { if (game?.tutorialLocked) { nudgeV2Coach('refuse'); return; } route('menu'); }}
         onWorlds={() => {
+          if (game?.tutorialLocked) { nudgeV2Coach('refuse'); return; }
           clearPages();
           setWorldsRequest((n) => n + 1);
         }}
-        onEconomy={() => { route('planet', undefined, undefined, { group: 'grow' }); }}
-        {...(capabilities().shopAvailable ? { onGems: () => { route('skin-shop', 'gems'); } } : {})}
+        onEconomy={() => { if (game?.tutorialLocked) { nudgeV2Coach('refuse'); return; } route('planet', undefined, undefined, { group: 'grow' }); }}
+        {...(capabilities().shopAvailable ? { onGems: () => { if (game?.tutorialLocked) { nudgeV2Coach('refuse'); return; } route('skin-shop', 'gems'); } } : {})}
         nowOpen={nowOpen}
-        onNow={setNowOpen}
+        onNow={(open) => { if (game?.tutorialLocked) { nudgeV2Coach('refuse'); return; } setNowOpen(open); }}
         onFocusCraft={onFocusCraft}
         galaxy={panel === null && !bell && !chatOpen && !fleetOpen}
         onBase={game?.onBase === true}

@@ -109,6 +109,7 @@ export function BaseGameHost({ open, warm = false, onOpen, onClose, children }: 
   const [shelf, setShelf] = useState<ShopTab | null>(null);
   const [armyAsk, setArmyAsk] = useState<ArmyTab | null>(null);
   const [handsOn, setHandsOn] = useState(false);
+  const [tutorialLocked, setTutorialLocked] = useState(false);
   const [scouting, setScouting] = useState<(ScoutTarget & { title: string }) | null>(null);
   const scout = useCallback((target: ScoutTarget & { title: string }) => { setScouting(target); }, []);
   const [ordersFor, setOrdersFor] = useState<string | null>(null);
@@ -116,14 +117,14 @@ export function BaseGameHost({ open, warm = false, onOpen, onClose, children }: 
   const closeOrders = useCallback(() => { setOrdersFor(null); }, []);
   useEffect(() => { if (!open) setOrdersFor(null); }, [open]);
   const value = useMemo<BaseGame>(() => ({
-    raids, attack, abort, aborting, watch, onBase: open, handsOn: open && handsOn, ordersFor, openOrders, closeOrders,
+    raids, attack, abort, aborting, watch, onBase: open, handsOn: open && handsOn, tutorialLocked: open && tutorialLocked, ordersFor, openOrders, closeOrders,
     openBase: () => { opener.current(); },
     toGalaxy: () => { closer.current(); },
     openStore: (resource) => { opener.current(); setStory(resource); },
     openShop: (tab) => { opener.current(); setShelf(tab); },
     openArmy: (tab) => { opener.current(); setArmyAsk(tab); },
     scout,
-  }), [raids, attack, abort, aborting, watch, open, handsOn, ordersFor, openOrders, closeOrders, scout]);
+  }), [raids, attack, abort, aborting, watch, open, handsOn, tutorialLocked, ordersFor, openOrders, closeOrders, scout]);
   // A scouted base holds a GPU context of its own, as a battle does.
   const covered = fighting !== null || watching !== null || scouting !== null;
   const hidden = open || covered;
@@ -138,7 +139,7 @@ export function BaseGameHost({ open, warm = false, onOpen, onClose, children }: 
   // Not under a battle: that holds a GPU context of its own.
   const base = built && !covered && (
     <Suspense fallback={open ? <div className="v2-base"><LoadingScreen caption={t('base2.loading')} /></div> : null}>
-      <V2Shell shown={open} story={story} onStory={setStory} shopShelf={shelf} onShopShelf={setShelf} armyAsk={armyAsk} onArmyAsk={setArmyAsk} onHands={setHandsOn} />
+      <V2Shell shown={open} story={story} onStory={setStory} shopShelf={shelf} onShopShelf={setShelf} armyAsk={armyAsk} onArmyAsk={setArmyAsk} onHands={setHandsOn} onTutorialLock={setTutorialLocked} />
     </Suspense>
   );
   return (

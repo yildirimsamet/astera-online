@@ -1,6 +1,7 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { V2SandboxStep } from '../src/api/client.js';
 import i18n from '../src/i18n/index.js';
 
 const authCapabilities = vi.fn();
@@ -10,6 +11,24 @@ vi.mock('../src/onboarding/flightSchool/FlightSchool.js', () => ({
 }));
 vi.mock('../src/onboarding/prologue/Prologue.js', () => ({
   Prologue: () => <div data-testid="v1-prologue">v1 prologue</div>,
+}));
+vi.mock('../src/v2base/V2SandboxDoor.js', () => ({
+  V2SandboxDoor: ({
+    onClaim,
+    onLogin,
+  }: {
+    onClaim: (u: string, p: string, c: undefined, pol: undefined, cmds: readonly V2SandboxStep[]) => Promise<void>;
+    onLogin: (u: string, p: string) => Promise<void>;
+  }) => (
+    <div data-testid="v2-sandbox-door">
+      <button type="button" onClick={() => { void onClaim('OrionV2', 'StrongPass123!', undefined, undefined, [{ elapsedMs: 1000, cmd: { kind: 'PLACE', type: 'BASTION', x: 10, y: 10 } }]); }}>
+        claim-sandbox
+      </button>
+      <button type="button" onClick={() => { void onLogin('ReturningCmdr', 'StrongPass123!'); }}>
+        login-sandbox
+      </button>
+    </div>
+  ),
 }));
 
 const { TrainingDoor } = await import('../src/onboarding/TrainingDoor.js');
@@ -21,23 +40,23 @@ beforeEach(async () => {
 afterEach(() => { cleanup(); });
 
 describe('TrainingDoor in v2 mode', () => {
-  it('opens ClaimDialog directly instead of v1 FlightSchool or Prologue when server reports engineMode: v2', async () => {
+  it('opens the playable 3D V2SandboxDoor instead of v1 FlightSchool/Prologue and forwards recorded v2Commands on claim', async () => {
     authCapabilities.mockResolvedValue({ engineMode: 'v2', starterGalaxy: false });
     const onClaim = vi.fn().mockResolvedValue(undefined);
+    const onLogin = vi.fn().mockResolvedValue(undefined);
     const onSignIn = vi.fn();
-    render(<TrainingDoor onClaim={onClaim} onSignIn={onSignIn} onLeave={() => undefined} />);
+    render(<TrainingDoor onClaim={onClaim} onLogin={onLogin} onSignIn={onSignIn} onLeave={() => undefined} />);
 
-    expect(await screen.findByTestId('v2-claim-door')).toBeInTheDocument();
+    expect(await screen.findByTestId('v2-sandbox-door')).toBeInTheDocument();
     expect(screen.queryByTestId('v1-flight-school')).toBeNull();
     expect(screen.queryByTestId('v1-prologue')).toBeNull();
 
-    // Two-step ClaimDialog: name -> password -> submit calls onClaim with empty v1 intents
-    await userEvent.type(screen.getByLabelText(i18n.t('onboarding.claim.nameLabel')), 'OrionV2');
-    await userEvent.click(screen.getByRole('button', { name: i18n.t('onboarding.claim.next') }));
-    await userEvent.type(screen.getByLabelText(i18n.t('onboarding.claim.passwordLabel')), 'StrongPass123!');
-    await userEvent.click(screen.getByRole('button', { name: i18n.t('onboarding.claim.submit') }));
-
+    await userEvent.click(screen.getByRole('button', { name: 'claim-sandbox' }));
     expect(onClaim).toHaveBeenCalledTimes(1);
-    expect(onClaim.mock.calls[0]?.slice(0, 3)).toEqual(['OrionV2', 'StrongPass123!', []]);
+    expect(onClaim.mock.calls[0]?.[0]).toBe('OrionV2');
+    expect(onClaim.mock.calls[0]?.[6]).toEqual([{ elapsedMs: 1000, cmd: { kind: 'PLACE', type: 'BASTION', x: 10, y: 10 } }]);
+
+    await userEvent.click(screen.getByRole('button', { name: 'login-sandbox' }));
+    expect(onLogin).toHaveBeenCalledWith('ReturningCmdr', 'StrongPass123!');
   });
 });

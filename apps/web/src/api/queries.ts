@@ -435,11 +435,12 @@ export function useIntel() {
  * not have to move: sixty seconds was already the right answer for a read whose
  * every real change is announced.
  */
-export function usePending() {
+export function usePending(enabled = true) {
   const api = useApi();
   return useQuery({
     queryKey: keys.pending,
     queryFn: api.pending,
+    enabled,
     staleTime: 30_000,
     refetchInterval: safetyNetMs,
   });

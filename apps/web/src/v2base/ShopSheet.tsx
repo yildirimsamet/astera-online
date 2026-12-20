@@ -19,32 +19,43 @@ const TABS = Object.keys(SHOP_TABS).filter((k): k is ShopTab => k in SHOP_TABS);
 /** Each shelf's colour on its cards' floor line. */
 const FAMILY: Readonly<Record<ShopTab, ShopFamily>> = { RESOURCES: 'resource', DEFENSE: 'defense', ARMY: 'army', TRAPS: 'trap' };
 
-export function ShopSheet({ doc, held, tab: shelf = 'RESOURCES', onChoose, onClose }: {
+export function ShopSheet({ doc, held, tab: shelf = 'RESOURCES', guideTarget = null, onChoose, onClose }: {
   doc: BaseDoc;
   held: { alloy: number; crystal: number; deuterium: number; gem: number };
   /** The shelf it opens on. */
   tab?: ShopTab;
+  /** When onboarding guides the player to buy one specific building, lock all other tabs and cards. */
+  guideTarget?: BaseItemType | null;
   onChoose: (type: BaseItemType) => void;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
   const [tab, setTab] = useState<ShopTab>(shelf);
   const [about, setAbout] = useState<BaseItemType | null>(null);
-  if (about) return <InfoSheet type={about} level={1} {...(doc.tree ? { tree: doc.tree } : {})} onClose={() => { setAbout(null); }} />;
+  const activeTab = guideTarget ? shelf : tab;
+  if (about && !guideTarget) return <InfoSheet type={about} level={1} {...(doc.tree ? { tree: doc.tree } : {})} onClose={() => { setAbout(null); }} />;
   return (
-    <Sheet kit={{ tone: 'self' }} title={t('base2.shop.title')} detents={['fit']} placement="page" onClose={onClose}>
+    <Sheet kit={{ tone: 'self' }} title={t('base2.shop.title')} detents={['fit']} placement="page" onClose={guideTarget ? () => undefined : onClose}>
       <div className="v2-shop__body grid gap-3">
-        <GameTabs label={t('base2.shop.title')} value={tab} onChange={setTab}
-          tabs={TABS.map((id) => ({ id, label: t(`base2.shop.tabs.${id}`) }))} />
-        <div role="group" className="gk-bshop-grid" aria-label={t(`base2.shop.tabs.${tab}`)}>
-          {shopEntries(doc, tab).map((e) => {
+        <div className={guideTarget ? 'v2-tutorial-dim' : undefined}>
+          <GameTabs label={t('base2.shop.title')} value={activeTab} onChange={(next) => { if (!guideTarget) setTab(next); }}
+            tabs={TABS.map((id) => ({ id, label: t(`base2.shop.tabs.${id}`) }))} />
+        </div>
+        <div role="group" className="gk-bshop-grid" aria-label={t(`base2.shop.tabs.${activeTab}`)}>
+          {shopEntries(doc, activeTab).map((e) => {
             const done = e.built >= e.limit && e.unlockKm === null;
             const locked = e.built < e.limit ? null : done ? t('base2.shop.allBuilt') : t('base2.shop.needsKm', { km: e.unlockKm });
+            const isTarget = guideTarget !== null && e.type === guideTarget;
+            const dimmed = guideTarget !== null && !isTarget;
             return (
-              <ShopTile key={e.type} tile={e.type} family={FAMILY[tab]} done={done} owned={e.built > 0}
-                {...(locked !== null && !done && e.unlockKm !== null ? { unlock: { art: modelArt('COMMAND_CENTER'), level: e.unlockKm } } : {})} art={e.art} name={t(`base2.items.${e.type}`)}
-                count={`${String(e.built)}/${String(e.limit)}`} locked={locked} facts={tileFacts(e.type, t, doc.tree)} info={{ label: t('base2.info.of', { name: t(`base2.items.${e.type}`) }), onPress: () => { setAbout(e.type); } }} onPress={() => { onChoose(e.type); }}
-                cost={<CostLine cost={costOf(e.resource, e.cost)} held={held} {...(e.seconds > 0 ? { time: <span className="gk-num">{cardClock(e.seconds)}</span> } : {})} />} />
+              <div key={e.type} className={dimmed ? 'v2-tutorial-dim' : undefined} {...(isTarget ? { 'data-tutorial-target': 'active' } : {})}>
+                <ShopTile tile={e.type} family={FAMILY[activeTab]} done={done} owned={e.built > 0}
+                  {...(locked !== null && !done && e.unlockKm !== null ? { unlock: { art: modelArt('COMMAND_CENTER'), level: e.unlockKm } } : {})} art={e.art} name={t(`base2.items.${e.type}`)}
+                  count={`${String(e.built)}/${String(e.limit)}`} locked={locked} facts={tileFacts(e.type, t, doc.tree)}
+                  {...(guideTarget ? {} : { info: { label: t('base2.info.of', { name: t(`base2.items.${e.type}`) }), onPress: () => { setAbout(e.type); } } })}
+                  onPress={() => { if (!dimmed) onChoose(e.type); }}
+                  cost={<CostLine cost={costOf(e.resource, e.cost)} held={held} {...(e.seconds > 0 ? { time: <span className="gk-num">{cardClock(e.seconds)}</span> } : {})} />} />
+              </div>
             );
           })}
         </div>

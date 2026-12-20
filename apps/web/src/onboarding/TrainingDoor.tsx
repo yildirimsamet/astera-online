@@ -1,56 +1,37 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { useApi } from '../api/context.js';
+import type { V2SandboxStep } from '../api/client.js';
 import type { CommunityPolicyConsent } from '../api/communityPolicySchemas.js';
 import type { ClaimIntent } from '../api/schemas.js';
-import { describeError } from '../i18n/errors.js';
-import { FrontDoorArt } from '../landing/FrontDoorArt.js';
-import { ClaimDialog } from './ClaimDialog.js';
 import type { CountryCode, VesselHull } from '@astera/rules';
 
 const FlightSchool = lazy(() => import('./flightSchool/FlightSchool.js').then(module => ({ default: module.FlightSchool })));
 const Prologue = lazy(() => import('./prologue/Prologue.js').then(module => ({ default: module.Prologue })));
 const Handbook = lazy(() => import('./prologue/Handbook.js').then(module => ({ default: module.Handbook })));
+const V2SandboxDoor = lazy(() => import('../v2base/V2SandboxDoor.js').then(module => ({ default: module.V2SandboxDoor })));
 
 /** How long the first screen will wait to be told. It is a choice of local onboarding doors, not a login. */
 const ASK_MS = 2_500;
 
-function V2ClaimDoor({
-  onClaim,
-  onSignIn,
-}: {
-  onClaim: (username: string, password: string, progress: readonly ClaimIntent[], country?: CountryCode, policy?: CommunityPolicyConsent, hull?: VesselHull) => Promise<void>;
-  onSignIn: () => void;
-}) {
-  const [error, setError] = useState<string | undefined>(undefined);
-  return (
-    <main data-testid="v2-claim-door" className="relative h-dvh w-full overflow-hidden bg-v2-void">
-      <FrontDoorArt onReady={() => undefined} />
-      <ClaimDialog
-        planetName="Astera"
-        {...(error !== undefined ? { error } : {})}
-        onClaim={async (username, password, country, policy) => {
-          setError(undefined);
-          try {
-            await onClaim(username, password, [], country, policy);
-          } catch (err) {
-            setError(describeError(err));
-            throw err;
-          }
-        }}
-        onSignIn={onSignIn}
-      />
-    </main>
-  );
-}
-
 /**
  * WHICH TUTORIAL A NEWCOMER GETS.
- * - v2 server (`engineMode === 'v2'`): bypass the retired v1 Academy/Prologue and open ClaimDialog
- *   directly so the commander lands straight on their live 3D v2 base and plays the 6-step CoC onboarding.
+ * - v2 server (`engineMode === 'v2'`): drop fresh visitors straight onto the playable 3D guest
+ *   sandbox base (`V2SandboxDoor`) with the Commander NPC — no upfront login wall; mandatory
+ *   Register / Sign-In opens when launching the test battle, then replays their exact base into
+ *   the real galaxy.
  * - v1 server: the prologue when starter ships are open; the old school otherwise.
  */
 export function TrainingDoor(props: {
-  onClaim: (username: string, password: string, progress: readonly ClaimIntent[], country?: CountryCode, policy?: CommunityPolicyConsent, hull?: VesselHull) => Promise<void>;
+  onClaim: (
+    username: string,
+    password: string,
+    progress: readonly ClaimIntent[],
+    country?: CountryCode,
+    policy?: CommunityPolicyConsent,
+    hull?: VesselHull,
+    v2Commands?: readonly V2SandboxStep[],
+  ) => Promise<void>;
+  onLogin?: (username: string, password: string) => Promise<void>;
   onSignIn: () => void;
   onLeave: () => void;
   replay?: boolean;
@@ -75,7 +56,17 @@ export function TrainingDoor(props: {
     return () => { settled = true; clearTimeout(timer); };
   }, [api, props.replay]);
   if (door === 'asking') return <main data-testid="training-door" className="h-dvh w-full bg-v2-void" />;
-  if (door === 'v2') return <V2ClaimDoor onClaim={props.onClaim} onSignIn={props.onSignIn} />;
+  if (door === 'v2') {
+    return (
+      <Suspense fallback={<main data-testid="v2-sandbox-loading" className="h-dvh w-full bg-v2-void" />}>
+        <V2SandboxDoor
+          onClaim={(username, password, country, policy, v2Commands) =>
+            props.onClaim(username, password, [], country, policy, undefined, v2Commands)}
+          onLogin={props.onLogin ?? (() => { props.onSignIn(); return Promise.resolve(); })}
+        />
+      </Suspense>
+    );
+  }
   return (
     <Suspense fallback={<main className="h-dvh w-full bg-v2-void" />}>
       {door === 'school' ? <FlightSchool {...props} /> : props.replay ? <Handbook onClose={props.onLeave} /> : <Prologue {...props} />}

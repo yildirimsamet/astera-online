@@ -1817,7 +1817,7 @@ export function GalaxyView({
               <HudTools label={t('view.tools')}>
                 {/* Owner 2026-11-16: "Telescope-Gezegen, Mağaza-Ödül, Alarm" — two to a row, the bell under them. */}
                 {!onBase && gate.open('telescope') && <div data-sensor-toggles className="pointer-events-none">
-                  <ViewChip layersOn={(!baseGame && showTelescopeReach) || (hasRadar && showRadarReach)} baseGame={baseGame} onOpen={() => { setViewOpen(true); }} />
+                  <ViewChip layersOn={(!baseGame && showTelescopeReach) || (hasRadar && showRadarReach)} onOpen={() => { setViewOpen(true); }} />
                 </div>}
                 {!onBase && showGuidance && <HomeChip onHome={homeKey} aboard={gate.aboard} />}
                 {!ship && showGuidance && capabilities().shopAvailable && <ShopChip onOpen={() => { onPanel('skin-shop'); }} />}
