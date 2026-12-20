@@ -93,6 +93,7 @@ export const rewards = {
     PIRATE: { name: 'Yenilen korsanlar', tag: 'Farklı korsanları yen; gemilerin sağ kalsın' },
     PROBE: { name: 'Yollanan sondalar', tag: 'Hedefe gitmeden önce bilgi topla' },
     RAID: { name: 'Akın yapılan dünyalar', tag: 'Her farklı dünya bir kez sayılır' },
+    TROPHIES: { name: 'Kupa topla', tag: 'Üs savaşlarıyla kupa sıralamasında yüksel' },
     CORE: { name: 'Komuta Çekirdeği', tag: "Hangar dışındaki binaların seviye sınırını yükselt" },
     SHIPYARD: { name: 'Tersane', tag: 'Yeni gemi sınıfları ve daha hızlı üretim' },
     REFINERY: { name: 'Alaşım Rafinerisi', tag: 'Saat başı alaşım' },

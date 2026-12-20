@@ -1,4 +1,4 @@
-import { WELCOME_WEEK, welcomeBox, type CosmeticId } from '@astera/rules';
+import { WELCOME_WEEK, v2WelcomeBox, welcomeBox, type CosmeticId } from '@astera/rules';
 
 export type WelcomeCellState = 'opened' | 'ready' | 'waiting' | 'later';
 
@@ -6,6 +6,7 @@ export interface WelcomeHolds {
   alloy: number;
   crystal: number;
   deuterium: number;
+  gems?: number;
   cosmeticId?: CosmeticId;
 }
 
@@ -26,32 +27,34 @@ interface WelcomeState {
   opened: number;
   box: number | null;
   readyAt: Date | null;
-  preview: { alloy: number; crystal: number; deuterium?: number; cosmeticId?: string } | null;
+  preview: { alloy: number; crystal: number; deuterium?: number; gems?: number; cosmeticId?: string } | null;
 }
 
 /**
- * NEW COMMANDER 7 DAYS AS ONE BOARD (owner 2026-11-18; updated 2026-11-23).
+ * NEW COMMANDER 7 DAYS AS ONE BOARD (owner 2026-11-18; updated 2026-11-23, v2 2026-12-20).
  * Each box 1–7 holds a fixed escalating resource cache (plus deuterium on days 4–7,
- * `ring-helios` on day 3, and `engine-titan` on day 7).
+ * modest Gems in v2, `ring-helios` on day 3, and `engine-titan` on day 7).
  */
-export function welcomeBoard(state: WelcomeState | null | undefined, nowMs: number): WelcomeCell[] | null {
+export function welcomeBoard(state: WelcomeState | null | undefined, nowMs: number, baseGame = false): WelcomeCell[] | null {
   if (!state) return null;
   const { box: next, preview, readyAt } = state;
   return WELCOME_WEEK.rewards.map((_, index) => {
     const box = index + 1;
     const big = box === WELCOME_WEEK.boxes;
-    const fixed = welcomeBox(box);
+    const fixed = baseGame ? v2WelcomeBox(box) : welcomeBox(box);
     const cosmeticProp = fixed.cosmeticId ? { cosmeticId: fixed.cosmeticId } : {};
     if (next === null || box < next) {
       return { box, state: 'opened', holds: null, ...cosmeticProp, readyInMs: null, big };
     }
     if (box === next) {
       const wait = readyAt === null ? 0 : readyAt.getTime() - nowMs;
+      const gems = preview?.gems ?? fixed.gems;
       const holds: WelcomeHolds = preview
         ? {
             alloy: preview.alloy,
             crystal: preview.crystal,
             deuterium: preview.deuterium ?? fixed.deuterium,
+            ...(gems && gems > 0 ? { gems } : {}),
             ...(fixed.cosmeticId ? { cosmeticId: fixed.cosmeticId } : {}),
           }
         : fixed;

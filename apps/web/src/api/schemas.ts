@@ -1571,6 +1571,8 @@ export const rewardTier = z.object({
   goal: z.number(),
   alloy: z.number(),
   crystal: z.number(),
+  deuterium: z.number().optional().default(0),
+  gems: z.number().optional().default(0),
   state: z.enum(['locked', 'claimable', 'claimed']),
 });
 
@@ -1600,7 +1602,7 @@ export const rewardsSchema = z.object({
 });
 
 export const rewardClaimSchema = z.object({
-  granted: resources,
+  granted: resources.extend({ gems: z.number().optional().default(0) }),
   rewards: rewardsSchema,
   ...withPlanet,
 });
@@ -1638,6 +1640,7 @@ const welcomeBoxRewardSchema = z.object({
   alloy: z.number(),
   crystal: z.number(),
   deuterium: z.number().optional().default(0),
+  gems: z.number().optional().default(0),
   cosmeticId: z.string().optional(),
 });
 

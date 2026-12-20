@@ -1,23 +1,33 @@
-import { cosmeticById, welcomeBox, welcomeNext, type CosmeticId } from '@astera/rules';
+import { cosmeticById, v2WelcomeBox, welcomeBox, welcomeNext, type CosmeticId } from '@astera/rules';
 import { eq } from 'drizzle-orm';
 import type { Clock } from '../clock.js';
 import type { Db, Queryable, Tx } from '../db/client.js';
-import { accounts, cosmeticEntitlements, players, vessels, welcomeWeek } from '../db/schema.js';
-import { publishShard } from '../stream/bus.js';
+import { accounts, cosmeticEntitlements, planets, players, v2Bases, vessels, welcomeWeek } from '../db/schema.js';
+import { publish, publishShard } from '../stream/bus.js';
 import { capitalPlanet } from './ownership.js';
 import { GameError, refreshWealth, saveResources, withPlanetLock } from './planet.js';
+import { lockBases, saveBase, settleRow } from './v2/base.js';
+import { creditSettledGems } from './v2/gems.js';
 
 /**
- * Where the box goes: the capital of a commander who came by colony ship and has landed. Null aboard
- * (plan 2026-11-18 S6: the week starts at the landing) and for an account that never had a ship.
+ * Where the box goes:
+ *  - In v2 (owner 2026-12-20): every v2 base account is eligible immediately, with no starter vessel required.
+ *  - In v1: the capital of a commander who came by colony ship and has landed (never aboard).
  */
 async function destination(q: Queryable, accountId: string) {
+  const [base] = await q.select({ planetId: v2Bases.planetId, seasonId: planets.seasonId })
+    .from(v2Bases)
+    .innerJoin(planets, eq(planets.id, v2Bases.planetId))
+    .where(eq(v2Bases.accountId, accountId))
+    .limit(1);
+  if (base) return { planetId: base.planetId, seasonId: base.seasonId, v2: true as const };
+
   const [ship] = await q.select({ status: vessels.status }).from(vessels).where(eq(vessels.accountId, accountId));
   if (ship?.status !== 'DEPARTED') return null;
   const [player] = await q.select({ id: players.id, seasonId: players.seasonId }).from(players).where(eq(players.accountId, accountId)).limit(1);
   if (!player) return null;
   const capital = await capitalPlanet(q, player.id);
-  return { planetId: capital.id, seasonId: player.seasonId };
+  return { planetId: capital.id, seasonId: player.seasonId, v2: false as const };
 }
 
 /** The welcome week as the panel draws it, or null for an account it is not for. */
@@ -33,7 +43,7 @@ export async function welcomeView(db: Db, accountId: string, now: Date) {
       box: next.box,
       // Ready "now" reads as now; a later moment as itself.
       readyAt: next.readyAtMs === null ? null : new Date(Math.max(next.readyAtMs, now.getTime())).toISOString(),
-      preview: next.box === null ? null : welcomeBox(next.box),
+      preview: next.box === null ? null : (to.v2 ? v2WelcomeBox(next.box) : welcomeBox(next.box)),
     },
   };
 }
@@ -77,11 +87,43 @@ async function grantWelcomeCosmetic(
   await publishShard(tx, seasonId, 'world');
 }
 
-/** Opens the next box into the capital's store (and cosmetic inventory on days 3 & 7), in the transaction that counts it. */
+/** Opens the next box into the capital's store (and gems/cosmetics in v2), in the transaction that counts it. */
 export async function openWelcomeBox(db: Db, accountId: string, clock: Clock) {
   const to = await destination(db, accountId);
   if (!to) throw new GameError('WELCOME_NOT_ELIGIBLE', 'This account has no welcome week', 404);
   const now = clock.now();
+  if (to.v2) {
+    const granted = await db.transaction(async (tx) => {
+      const [row] = await lockBases(tx, [accountId]);
+      if (!row) throw new GameError('WELCOME_NOT_ELIGIBLE', 'This account has no welcome week', 404);
+      if (row.underAttackRaidId !== null) throw new GameError('UNDER_ATTACK', 'Your base is under attack', 409);
+      const boxIndex = await takeBox(tx, accountId, now);
+      const box = v2WelcomeBox(boxIndex);
+      const settled = await settleRow(tx, row, now);
+      const withResources = {
+        ...settled,
+        econ: {
+          ...settled.econ,
+          resources: {
+            ALLOY: settled.econ.resources.ALLOY + box.alloy,
+            CRYSTAL: settled.econ.resources.CRYSTAL + box.crystal,
+            DEUTERIUM: settled.econ.resources.DEUTERIUM + box.deuterium,
+          },
+        },
+      };
+      if (box.gems && box.gems > 0) {
+        await creditSettledGems(tx, row, withResources, box.gems, 'WELCOME_BOX', `welcome:${accountId}:${String(boxIndex)}`, now);
+      } else {
+        await saveBase(tx, row, withResources, now);
+        await publish(tx, row.home.playerId, 'build_complete');
+      }
+      if (box.cosmeticId) {
+        await grantWelcomeCosmetic(tx, accountId, to.seasonId, boxIndex, box.cosmeticId, now);
+      }
+      return box;
+    });
+    return { granted, ...(await welcomeView(db, accountId, now)) };
+  }
   const granted = await withPlanetLock(db, to.planetId, clock, async (tx, planet) => {
     const boxIndex = await takeBox(tx, accountId, now);
     const box = welcomeBox(boxIndex);

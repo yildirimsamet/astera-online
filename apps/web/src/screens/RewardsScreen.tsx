@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import { REWARD_CHAIN_IDS, type RewardChainId } from '@astera/rules';
+import { ALL_REWARD_CHAIN_IDS, type AnyRewardChainId } from '@astera/rules';
 import { useClaimAllRewards, useClaimReward, useDailyQuests, useGoalRewardsWaiting, usePlanet, useRewards, useWelcome } from '../api/queries.js';
 import { useWorld } from '../api/world.js';
 import type { RewardChainView, RewardTierView } from '../api/schemas.js';
@@ -11,14 +11,15 @@ import { haptic } from '../lib/haptics.js';
 import { OWN_SOUND, playSound } from '../lib/sound.js';
 import { useOwnPress } from '../ui/kit/useOwnPress.js';
 import { Banner, CostLine, EmptyState, GameButton, GameTabs, Glyph, InfoPeek, ProgressBar, RewardPod, artIconSrc, type GlyphId } from '../game-ui/index.js';
+import { V2_ART } from '../ui/assets.js';
 import { describe, useToast } from '../ui/Toast.js';
 import { nextRewardGoal, rewardGate, type RewardGate } from '../lib/rewardGates.js';
 import { WelcomeWeek } from './WelcomeWeek.js';
 import { DailyQuests } from './DailyQuests.js';
 import { useBaseGame } from '../v2base/baseGame.js';
 
-const CHAIN_GLYPH: Record<RewardChainId, GlyphId> = {
-  PROBE: 'eye', RAID: 'attack', CORE: 'home', SHIPYARD: 'rocket',
+const CHAIN_GLYPH: Record<AnyRewardChainId, GlyphId> = {
+  PROBE: 'eye', RAID: 'attack', TROPHIES: 'ranking', CORE: 'home', SHIPYARD: 'rocket',
   REFINERY: 'fuel', EXTRACTOR: 'mine', SHIPS: 'rocket', AEGIS: 'shield',
   VAULT: 'lock', PIRATE: 'pirate', MINE: 'asteroid', SALVAGE: 'debris', SOCIAL: 'crate',
 };
@@ -26,9 +27,24 @@ const CHAIN_GLYPH: Record<RewardChainId, GlyphId> = {
 /** How long an opened pod keeps what was in it on show before the next one stands in its place. */
 const LOOT_MS = 1800;
 
-type KnownChain = RewardChainView & { id: RewardChainId };
+type KnownChain = RewardChainView & { id: AnyRewardChainId };
 const known = (chain: RewardChainView): chain is KnownChain =>
-  REWARD_CHAIN_IDS.some((id) => id === chain.id);
+  ALL_REWARD_CHAIN_IDS.some((id) => id === chain.id);
+
+function PrizeLine({ alloy, crystal, deuterium = 0, gems = 0 }: { alloy: number; crystal: number; deuterium?: number; gems?: number }) {
+  const { t } = useTranslation();
+  return (
+    <span className="inline-flex flex-wrap items-center gap-2">
+      <CostLine cost={{ alloy, crystal, ...(deuterium > 0 ? { deuterium } : {}) }} />
+      {gems > 0 && (
+        <span data-gem-reward="" className="gk-cost__item" aria-label={`${compact(gems)} ${t('skins.gemsTab')}`}>
+          <img src={V2_ART.gem} alt="" className="gk-cost__art" draggable={false} />
+          <span className="gk-num">{compact(gems)}</span>
+        </span>
+      )}
+    </span>
+  );
+}
 
 export type RewardsTab = 'daily' | 'goals';
 
@@ -36,14 +52,15 @@ export type RewardsTab = 'daily' | 'goals';
  * THE REWARDS SHEET IN TWO TABS (owner, 2026-11-24): Daily holds the day's quests, Goals the standing milestone
  * ladders and the commander's seven boxes. The daily list has its own key on the galaxy and opens there; every
  * other way in lands on the goals, as the sheet always did. Each tab carries the count of what waits behind it.
- * With no daily list from the server there are no tabs at all: the goals, exactly as before.
+ * With no daily list from the server (or in v2 where Daily Quests are closed) there are no tabs at all.
  */
 export function RewardsScreen({ commander, onGo, initialTab }: { commander: string; onGo?: (gate: RewardGate) => void; initialTab?: RewardsTab }) {
   const { t } = useTranslation();
-  const daily = useDailyQuests().data;
+  const baseGame = useBaseGame() !== null;
+  const daily = useDailyQuests(!baseGame).data;
   const goalsWaiting = useGoalRewardsWaiting();
-  const [tab, setTab] = useState<RewardsTab>(initialTab ?? 'goals');
-  if (!daily || daily.quests.length === 0) return <RewardGoals commander={commander} onGo={onGo} />;
+  const [tab, setTab] = useState<RewardsTab>(baseGame ? 'goals' : (initialTab ?? 'goals'));
+  if (baseGame || !daily || daily.quests.length === 0) return <RewardGoals commander={commander} onGo={onGo} />;
   return <div className="gk-rewards gk-rewards--tabs">
     <GameTabs
       label={t('rewards.tabs.label')}
@@ -64,7 +81,14 @@ export function RewardsScreen({ commander, onGo, initialTab }: { commander: stri
 /** The server owns progress and credits. This surface makes the next act and payout legible. */
 function RewardGoals({ commander, onGo }: { commander: string; onGo?: ((gate: RewardGate) => void) | undefined }) {
   const { t } = useTranslation();
-  const baseGame = useBaseGame() !== null;
+  const game = useBaseGame();
+  const baseGame = game !== null;
+  const handleGo = onGo
+    ? (gate: RewardGate) => {
+        if (game && gate.kind === 'build') { game.openBase(); return; }
+        onGo(gate);
+      }
+    : undefined;
   const { data, isPending, isError, refetch } = useRewards();
   const welcome = useWelcome().data?.welcome;
   const boxReady = welcome?.box != null && welcome.readyAt !== null && welcome.readyAt.getTime() <= Date.now();
@@ -116,7 +140,10 @@ function RewardGoals({ commander, onGo }: { commander: string; onGo?: ((gate: Re
   const onClaim = (id: string) => {
     haptic('commit');
     claim.mutate(id, {
-      onSuccess: (result) => { say(t('rewards.granted', { alloy: compact(result.granted.alloy), crystal: compact(result.granted.crystal) })); },
+      onSuccess: (result) => {
+        const baseMsg = t('rewards.granted', { alloy: compact(result.granted.alloy), crystal: compact(result.granted.crystal) });
+        say(result.granted.gems ? `${baseMsg} · +${compact(result.granted.gems)} ${t('skins.gemsTab')}` : baseMsg);
+      },
       onError: (error) => { say(describe(error), 'error'); },
     });
   };
@@ -126,8 +153,17 @@ function RewardGoals({ commander, onGo }: { commander: string; onGo?: ((gate: Re
     claimAll.mutate(undefined, {
       onSuccess: (result) => {
         playSound('unseal');
-        setOpened({ id: 'all', goal: 0, alloy: result.granted.alloy, crystal: result.granted.crystal, state: 'claimed' });
-        say(t('rewards.granted', { alloy: compact(result.granted.alloy), crystal: compact(result.granted.crystal) }));
+        setOpened({
+          id: 'all',
+          goal: 0,
+          alloy: result.granted.alloy,
+          crystal: result.granted.crystal,
+          deuterium: result.granted.deuterium,
+          gems: result.granted.gems ?? 0,
+          state: 'claimed',
+        });
+        const baseMsg = t('rewards.granted', { alloy: compact(result.granted.alloy), crystal: compact(result.granted.crystal) });
+        say(result.granted.gems ? `${baseMsg} · +${compact(result.granted.gems)} ${t('skins.gemsTab')}` : baseMsg);
       },
       onError: (error) => { say(describe(error), 'error'); },
     });
@@ -154,12 +190,12 @@ function RewardGoals({ commander, onGo }: { commander: string; onGo?: ((gate: Re
         </div>
         <div className="gk-rewards__podrow">
           <span className="gk-label gk-rewards__podkey">{t('rewards.podPrize')}:</span>
-          <CostLine cost={{ alloy: pod.alloy, crystal: pod.crystal }} />
+          <PrizeLine alloy={pod.alloy} crystal={pod.crystal} deuterium={pod.deuterium} gems={pod.gems} />
         </div>
       </div>}
       <RewardPod key={pod.id} label={t('rewards.openPod')} opened={opened !== null}
         onOpen={() => { setOpened(pod); onClaim(pod.id); }}>
-        <CostLine cost={{ alloy: pod.alloy, crystal: pod.crystal }} />
+        <PrizeLine alloy={pod.alloy} crystal={pod.crystal} deuterium={pod.deuterium} gems={pod.gems} />
       </RewardPod>
       {opened === null && ready.length > 1 && <GameButton tone="self" wide heavy glyph="crate" pending={claimAll.isPending}
         disabledReason={claim.isPending ? t('rewards.takeAll', { count: ready.length }) : null}
@@ -176,17 +212,17 @@ function RewardGoals({ commander, onGo }: { commander: string; onGo?: ((gate: Re
       </div>
     </dl>
     {!boxReady && <WelcomeWeek />}
-    {next && nextGate && onGo && <div data-testid="reward-next">
+    {next && nextGate && handleGo && <div data-testid="reward-next">
       <Banner tone="info" variant="strip" glyph={CHAIN_GLYPH[next.chain.id]}
         title={t('rewards.next', { name: t(`rewards.chains.${next.chain.id}.name`), count: next.left })}
-        action={<GoButton onGo={() => { onGo(nextGate); }} />} />
+        action={<GoButton onGo={() => { handleGo(nextGate); }} />} />
     </div>}
     <p className="gk-copy">{t('rewards.intro')}</p>
     {overflowing && <Banner tone="warn" title={t(baseGame ? 'rewards.overCapBase' : 'rewards.overCap')} />}
     <ul className="gk-rewards__list">
         {chains.map((chain) => chain.metric === 'grant'
           ? <SocialCard key={chain.id} chain={chain} commander={commander} claiming={claiming} onClaim={onClaim} />
-          : <GoalCard key={chain.id} chain={chain} expanded={ladder.isOpen(chain.id)} onToggle={() => { ladder.toggle(chain.id); }} claiming={claiming} onClaim={onClaim} onGo={onGo} />)}
+          : <GoalCard key={chain.id} chain={chain} expanded={ladder.isOpen(chain.id)} onToggle={() => { ladder.toggle(chain.id); }} claiming={claiming} onClaim={onClaim} onGo={handleGo} />)}
     </ul>
   </div>;
 }
@@ -265,7 +301,7 @@ function SocialCard({ chain, commander, claiming, onClaim }: {
           {!taken && chain.scope === 'account' && <p className="gk-reward__tag">{t('rewards.chains.SOCIAL.tag')}</p>}
         </div>
       </div>
-      <div className="gk-well gk-reward__prize"><CostLine cost={{ alloy: tier.alloy, crystal: tier.crystal }} /></div>
+      <div className="gk-well gk-reward__prize"><PrizeLine alloy={tier.alloy} crystal={tier.crystal} deuterium={tier.deuterium} gems={tier.gems} /></div>
       {/* The steps are one tap away; the prize line above says what it is worth. */}
       {!taken && <InfoPeek about={t('rewards.social.how')} fact={<span className="gk-reward__tag">{t('rewards.social.howFact')}</span>}
         rule={<>
@@ -312,7 +348,7 @@ function TierRow({ tier, metric, progress, claiming, onClaim }: {
       </span>
     </div>
     <div className="gk-reward__tierline">
-      <CostLine cost={{ alloy: tier.alloy, crystal: tier.crystal }} />
+      <PrizeLine alloy={tier.alloy} crystal={tier.crystal} deuterium={tier.deuterium} gems={tier.gems} />
       {ready && <span data-reward-claim={tier.id}><GameButton size="sm" tone="action" heavy glyph="crate" pending={claiming === tier.id}
         disabledReason={resting(claiming, tier.id, t('rewards.claim'))} onPress={() => { onClaim(tier.id); }}>{t('rewards.claim')}</GameButton></span>}
     </div>

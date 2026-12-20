@@ -657,7 +657,7 @@ export function useClaimReward() {
       client.setQueryData(keys.rewards, result.rewards);
       // Wealth moved with the grant, and a store that just crossed a tier changes
       // this world's silhouette on everybody else's disc.
-      invalidate(keys.leaderboard, keys.galaxy);
+      invalidate(keys.leaderboard, keys.galaxy, keys.v2Base);
     },
     onSettled: (_data, _error, _id, turn) => { lane.leave(turn); },
   });
@@ -742,7 +742,7 @@ export function useClaimAllRewards() {
     onSuccess: async (result) => {
       await Promise.all([apply(result.planet), client.cancelQueries({ queryKey: keys.rewards })]);
       client.setQueryData(keys.rewards, result.rewards);
-      invalidate(keys.leaderboard, keys.galaxy);
+      invalidate(keys.leaderboard, keys.galaxy, keys.v2Base);
     },
     onSettled: (_data, _error, _variables, turn) => { lane.leave(turn); },
   });
@@ -885,6 +885,7 @@ export function useOpenWelcome() {
     onSuccess: (result) => {
       client.setQueryData(keys.welcome, { welcome: result.welcome });
       void client.invalidateQueries({ queryKey: keys.planet });
+      void client.invalidateQueries({ queryKey: keys.v2Base });
       if (result.granted.cosmeticId) {
         void client.invalidateQueries({ queryKey: keys.skins });
         void client.invalidateQueries({ queryKey: keys.galaxy });

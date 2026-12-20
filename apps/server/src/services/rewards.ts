@@ -1,13 +1,16 @@
 import { and, eq, isNull, or, sql } from 'drizzle-orm';
 import {
   REWARD_CHAINS,
+  V2_REWARD_CHAINS,
+  baseApplies,
   fleetCount,
   academyCheckpoint,
   findRewardTier,
+  findV2RewardTier,
   rewardId,
+  type AnyRewardChainId,
   type Fleet,
   type RewardChain,
-  type RewardChainId,
   type RewardMetric,
   type RewardScope,
 } from '@astera/rules';
@@ -24,6 +27,10 @@ import {
   planets,
   players,
   rewardGrants,
+  seasons,
+  v2Bases,
+  v2GemLedger,
+  v2Raids,
 } from '../db/schema.js';
 import {
   GameError,
@@ -35,7 +42,9 @@ import {
   type LockedPlanet,
 } from './planet.js';
 import { type planetView, loadPlanetViewData, buildPlanetResult } from './planetView.js';
-import { publishReward } from '../stream/bus.js';
+import { publish, publishReward } from '../stream/bus.js';
+import { lockBases, saveBase, settleRow } from './v2/base.js';
+import { creditSettledGems } from './v2/gems.js';
 
 /**
  * WHAT THE PLAYER HAS DONE, AND WHAT THE GAME OWES THEM FOR IT.
@@ -76,6 +85,10 @@ interface Standing {
   aegis: number;
   builtDarts: number;
   academyStep: number | null;
+  /** v2 base progress (owner 2026-12-20): when v2 is true, the 6 v2 milestone chains apply. */
+  v2: boolean;
+  v2Km: number;
+  v2Trophies: number;
 }
 
 /**
@@ -195,7 +208,7 @@ async function accountGrantsOf(tx: Tx, accountId: string): Promise<Ledger> {
 export type RewardState = 'locked' | 'claimable' | 'claimed';
 
 export interface RewardChainView {
-  id: RewardChainId;
+  id: AnyRewardChainId;
   metric: RewardMetric;
   /** Season-scoped chains start again with the world; account-scoped ones never do. */
   scope: RewardScope;
@@ -206,6 +219,7 @@ export interface RewardChainView {
     alloy: number;
     crystal: number;
     deuterium: number;
+    gems?: number;
     state: RewardState;
   }[];
 }
@@ -216,6 +230,19 @@ export interface RewardsView {
   claimable: number;
 }
 
+/** v2 raids won (>= 1 star), covering both neutral bases and PvP raids. */
+async function v2RaidVictories(tx: Tx, accountId: string): Promise<number> {
+  const [row] = await tx
+    .select({ n: sql<number>`count(*)::int` })
+    .from(v2Raids)
+    .where(and(
+      eq(v2Raids.attackerAccountId, accountId),
+      eq(v2Raids.status, 'RESOLVED'),
+      sql`coalesce((${v2Raids.result}->>'stars')::int, 0) >= 1`,
+    ));
+  return row?.n ?? 0;
+}
+
 /**
  * Build the whole panel. Reads only; safe to call inside any transaction.
  *
@@ -224,6 +251,58 @@ export interface RewardsView {
  * re-locking a row it owns and re-running the economy advance for nothing.
  */
 async function assemble(tx: Tx, standing: Standing): Promise<RewardsView> {
+  if (standing.v2) {
+    const [flights, mining, seasonGrants, accountGrants, raidsWon] = await Promise.all([
+      flightCounts(tx, standing.planetId),
+      miningCounts(tx, standing.planetId),
+      seasonGrantsOf(tx, standing.playerId),
+      accountGrantsOf(tx, standing.accountId),
+      v2RaidVictories(tx, standing.accountId),
+    ]);
+    const ledgerFor = (scope: RewardScope): Ledger => (scope === 'account' ? accountGrants : seasonGrants);
+    const progressOf = (id: (typeof V2_REWARD_CHAINS)[number]['id']): number => {
+      switch (id) {
+        case 'SOCIAL': return accountGrants.has(rewardId('SOCIAL', 1)) ? 1 : 0;
+        case 'CORE': return standing.v2Km;
+        case 'RAID': return raidsWon;
+        case 'MINE': return mining.rocks;
+        case 'PROBE': return flights.probes;
+        case 'TROPHIES': return standing.v2Trophies;
+      }
+    };
+    let claimable = 0;
+    const chains: RewardChainView[] = V2_REWARD_CHAINS.map((chain) => {
+      const progress = progressOf(chain.id);
+      const ledger = ledgerFor(chain.scope);
+      return {
+        id: chain.id,
+        metric: chain.metric,
+        scope: chain.scope,
+        progress,
+        tiers: chain.tiers.map((t) => {
+          const id = `${chain.id}:${String(t.goal)}`;
+          const grant = ledger.get(id);
+          const state: RewardState = grant?.claimed
+            ? 'claimed'
+            : progress >= t.goal
+              ? 'claimable'
+              : 'locked';
+          if (state === 'claimable') claimable += 1;
+          return {
+            id,
+            goal: t.goal,
+            alloy: t.reward.alloy,
+            crystal: t.reward.crystal,
+            deuterium: t.reward.deuterium,
+            gems: t.gems ?? 0,
+            state,
+          };
+        }),
+      };
+    });
+    return { chains, claimable };
+  }
+
   const [flights, mining, seasonGrants, accountGrants, pirates] = await Promise.all([
     flightCounts(tx, standing.planetId),
     miningCounts(tx, standing.planetId),
@@ -334,6 +413,10 @@ async function standingOf(tx: Tx, planet: LockedPlanet): Promise<Standing> {
     throw new GameError('PLANET_NOT_OWNED', 'That world has no commander', 403);
   }
   const builtEver: Fleet = worldRows[0]?.builtEver ?? {};
+  const v2 = baseApplies(planet.rulesetVersion);
+  const v2Row = v2
+    ? (await tx.select({ km: v2Bases.km, trophies: v2Bases.trophies }).from(v2Bases).where(eq(v2Bases.accountId, accountId)).limit(1))[0]
+    : undefined;
 
   return {
     planetId: planet.planetId,
@@ -343,6 +426,9 @@ async function standingOf(tx: Tx, planet: LockedPlanet): Promise<Standing> {
     aegis: planet.instruments.AEGIS ?? 0,
     builtDarts: builtEver.DART ?? 0,
     academyStep: worldRows[0]?.academyStep ?? null,
+    v2,
+    v2Km: v2Row?.km ?? 1,
+    v2Trophies: v2Row?.trophies ?? 0,
   };
 }
 
@@ -437,16 +523,92 @@ async function writeClaim(
   return written.length > 0;
 }
 
+/** Resolve whether a capital belongs to a v2 base season (rulesetVersion >= BASE_RULESET_VERSION). */
+async function v2OwnerOf(db: Db, planetId: string): Promise<{ accountId: string } | null> {
+  const [row] = await db
+    .select({ accountId: players.accountId, rulesetVersion: seasons.rulesetVersion })
+    .from(planets)
+    .innerJoin(seasons, eq(seasons.id, planets.seasonId))
+    .innerJoin(players, eq(players.id, planets.controllerPlayerId))
+    .where(eq(planets.id, planetId))
+    .limit(1);
+  if (!row || !baseApplies(row.rulesetVersion)) return null;
+  return { accountId: row.accountId };
+}
+
 export async function claimReward(
   db: Db,
   planetId: string,
   id: string,
   clock: Clock,
 ): Promise<{
-  granted: { alloy: number; crystal: number; deuterium: number };
+  granted: { alloy: number; crystal: number; deuterium: number; gems?: number };
   rewards: RewardsView;
   planet: Awaited<ReturnType<typeof planetView>>;
 }> {
+  const v2Owner = await v2OwnerOf(db, planetId);
+  if (v2Owner) {
+    const ref = findV2RewardTier(id);
+    if (!ref) throw new GameError('NO_SUCH_REWARD', 'No such reward', 404);
+    const now = clock.now();
+    return db.transaction(async (tx) => {
+      const [row] = await lockBases(tx, [v2Owner.accountId]);
+      if (!row || row.planetId !== planetId) throw new GameError('PLANET_NOT_OWNED', 'That world has no commander', 403);
+      if (row.underAttackRaidId !== null) throw new GameError('UNDER_ATTACK', 'Your base is under attack', 409);
+      const standing: Standing = {
+        planetId: row.planetId,
+        playerId: row.home.playerId,
+        accountId: row.accountId,
+        levels: {},
+        aegis: 0,
+        builtDarts: 0,
+        academyStep: null,
+        v2: true,
+        v2Km: row.km,
+        v2Trophies: row.trophies,
+      };
+      const view = await assemble(tx, standing);
+      const tier = view.chains.find((c) => c.id === ref.chain.id)?.tiers.find((t) => t.id === ref.id);
+      if (!tier) throw new GameError('NO_SUCH_REWARD', 'No such reward', 404);
+      if (tier.state === 'claimed') throw new GameError('REWARD_TAKEN', 'You have already taken that reward');
+      if (tier.state === 'locked') {
+        throw ref.chain.metric === 'grant'
+          ? new GameError('REWARD_NOT_GRANTED', 'That reward has not been unlocked for you')
+          : new GameError('REWARD_LOCKED', 'You have not earned that yet', 400, {
+              goal: tier.goal,
+              progress: view.chains.find((c) => c.id === ref.chain.id)?.progress ?? 0,
+            });
+      }
+      if (!(await writeClaim(tx, ref.chain.scope, standing, { now, playerId: row.home.playerId }, ref.id, tier))) {
+        throw new GameError('REWARD_TAKEN', 'You have already taken that reward');
+      }
+      const settled = await settleRow(tx, row, now);
+      const withResources = {
+        ...settled,
+        econ: {
+          ...settled.econ,
+          resources: {
+            ALLOY: settled.econ.resources.ALLOY + tier.alloy,
+            CRYSTAL: settled.econ.resources.CRYSTAL + tier.crystal,
+            DEUTERIUM: settled.econ.resources.DEUTERIUM + tier.deuterium,
+          },
+        },
+      };
+      const gems = tier.gems ?? 0;
+      if (gems > 0) {
+        await creditSettledGems(tx, row, withResources, gems, 'MILESTONE_REWARD', `reward:${row.accountId}:${ref.id}`, now);
+      } else {
+        await saveBase(tx, row, withResources, now);
+        await publish(tx, row.home.playerId, 'build_complete');
+      }
+      return {
+        granted: { alloy: tier.alloy, crystal: tier.crystal, deuterium: tier.deuterium, gems },
+        rewards: await assemble(tx, standing),
+        planet: await loadPlanetViewData(tx, planetId, clock),
+      };
+    }).then(buildPlanetResult);
+  }
+
   const ref = findRewardTier(id);
   if (!ref) throw new GameError('NO_SUCH_REWARD', 'No such reward', 404);
   /**
@@ -516,11 +678,90 @@ export async function claimAllRewards(
   planetId: string,
   clock: Clock,
 ): Promise<{
-  granted: { alloy: number; crystal: number; deuterium: number };
+  granted: { alloy: number; crystal: number; deuterium: number; gems?: number };
   count: number;
   rewards: RewardsView;
   planet: Awaited<ReturnType<typeof planetView>>;
 }> {
+  const v2Owner = await v2OwnerOf(db, planetId);
+  if (v2Owner) {
+    const now = clock.now();
+    return db.transaction(async (tx) => {
+      const [row] = await lockBases(tx, [v2Owner.accountId]);
+      if (!row || row.planetId !== planetId) throw new GameError('PLANET_NOT_OWNED', 'That world has no commander', 403);
+      if (row.underAttackRaidId !== null) throw new GameError('UNDER_ATTACK', 'Your base is under attack', 409);
+      const standing: Standing = {
+        planetId: row.planetId,
+        playerId: row.home.playerId,
+        accountId: row.accountId,
+        levels: {},
+        aegis: 0,
+        builtDarts: 0,
+        academyStep: null,
+        v2: true,
+        v2Km: row.km,
+        v2Trophies: row.trophies,
+      };
+      const view = await assemble(tx, standing);
+      const granted = { alloy: 0, crystal: 0, deuterium: 0, gems: 0 };
+      const gemEntries: { ref: string; amount: number }[] = [];
+      let count = 0;
+      for (const chain of view.chains) {
+        for (const tier of chain.tiers) {
+          if (tier.state !== 'claimable') continue;
+          if (!(await writeClaim(tx, chain.scope, standing, { now, playerId: row.home.playerId }, tier.id, tier))) continue;
+          granted.alloy += tier.alloy;
+          granted.crystal += tier.crystal;
+          granted.deuterium += tier.deuterium;
+          const tierGems = tier.gems ?? 0;
+          if (tierGems > 0) {
+            granted.gems += tierGems;
+            gemEntries.push({ ref: `reward:${row.accountId}:${tier.id}`, amount: tierGems });
+          }
+          count += 1;
+        }
+      }
+      if (count === 0) throw new GameError('REWARD_NONE', 'Nothing is waiting to be taken');
+
+      const settled = await settleRow(tx, row, now);
+      let runningGems = settled.econ.gems;
+      for (const entry of gemEntries) {
+        const [seen] = await tx.select({ id: v2GemLedger.id }).from(v2GemLedger)
+          .where(and(eq(v2GemLedger.reason, 'MILESTONE_REWARD'), eq(v2GemLedger.ref, entry.ref))).limit(1);
+        if (seen) continue;
+        runningGems += entry.amount;
+        await tx.insert(v2GemLedger).values({
+          accountId: row.accountId,
+          delta: entry.amount,
+          balance: runningGems,
+          reason: 'MILESTONE_REWARD',
+          ref: entry.ref,
+          at: now,
+        });
+      }
+      const finalDoc = {
+        ...settled,
+        econ: {
+          ...settled.econ,
+          gems: runningGems,
+          resources: {
+            ALLOY: settled.econ.resources.ALLOY + granted.alloy,
+            CRYSTAL: settled.econ.resources.CRYSTAL + granted.crystal,
+            DEUTERIUM: settled.econ.resources.DEUTERIUM + granted.deuterium,
+          },
+        },
+      };
+      await saveBase(tx, row, finalDoc, now);
+      await publish(tx, row.home.playerId, 'build_complete');
+      return {
+        granted,
+        count,
+        rewards: await assemble(tx, standing),
+        planet: await loadPlanetViewData(tx, planetId, clock),
+      };
+    }).then(buildPlanetResult);
+  }
+
   return withPlanetLock(db, planetId, clock, async (tx, planet) => {
     assertWorldOperational(planet);
     const standing = await standingOf(tx, planet);
@@ -586,7 +827,7 @@ export async function grantReward(
   username: string,
   id: string,
 ): Promise<{ player: string; already: boolean }> {
-  const ref = findRewardTier(id);
+  const ref = findRewardTier(id) ?? findV2RewardTier(id);
   if (!ref) throw new GameError('NO_SUCH_REWARD', 'No such reward', 404);
 
   return db.transaction(async (tx) => {

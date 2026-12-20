@@ -139,10 +139,28 @@ export interface RewardTier {
   /** The cumulative figure that unlocks it. */
   goal: number;
   reward: Resources;
+  /** Optional Gem bonus (v2 milestone rewards, owner 2026-12-20). */
+  gems?: number;
 }
 
-export interface RewardChain {
-  id: RewardChainId;
+export type V2RewardChainId = 'SOCIAL' | 'CORE' | 'RAID' | 'MINE' | 'PROBE' | 'TROPHIES';
+export const V2_REWARD_CHAIN_IDS: readonly V2RewardChainId[] = [
+  'SOCIAL',
+  'CORE',
+  'RAID',
+  'MINE',
+  'PROBE',
+  'TROPHIES',
+] as const;
+
+export type AnyRewardChainId = RewardChainId | 'TROPHIES';
+export const ALL_REWARD_CHAIN_IDS: readonly AnyRewardChainId[] = [
+  ...REWARD_CHAIN_IDS,
+  'TROPHIES',
+] as const;
+
+export interface RewardChain<Id extends string = RewardChainId> {
+  id: Id;
   metric: RewardMetric;
   /** Where the once-only record lives: the season's player, or the account. */
   scope: RewardScope;
@@ -459,3 +477,92 @@ export const rewardPurse = (): Resources =>
     },
     { alloy: 0, crystal: 0, deuterium: 0 },
   );
+
+/**
+ * v2 MILESTONE REWARDS (owner 2026-12-20): 6 v2-native chains (SOCIAL, CORE, RAID, MINE, PROBE, TROPHIES)
+ * scaled to the v2 base economy with modest Gem grants (248 total across all 20 tiers).
+ */
+const v2Purse = (alloy: number, crystal: number, deuterium = 0): Resources => ({ alloy, crystal, deuterium });
+
+const V2_CHAINS_MAP: Record<V2RewardChainId, RewardChain<V2RewardChainId>> = {
+  SOCIAL: {
+    id: 'SOCIAL',
+    metric: 'grant',
+    scope: 'account',
+    tiers: [{ goal: 1, reward: v2Purse(2_000, 2_000), gems: 15 }],
+  },
+  CORE: {
+    id: 'CORE',
+    metric: 'level',
+    scope: 'season',
+    tiers: [
+      { goal: 2, reward: v2Purse(1_000, 1_000), gems: 5 },
+      { goal: 4, reward: v2Purse(15_000, 15_000), gems: 10 },
+      { goal: 6, reward: v2Purse(80_000, 80_000, 500), gems: 15 },
+      { goal: 8, reward: v2Purse(250_000, 250_000, 2_000), gems: 25 },
+      { goal: 10, reward: v2Purse(500_000, 500_000, 5_000), gems: 40 },
+    ],
+  },
+  RAID: {
+    id: 'RAID',
+    metric: 'count',
+    scope: 'season',
+    tiers: [
+      { goal: 1, reward: v2Purse(1_500, 1_500), gems: 5 },
+      { goal: 5, reward: v2Purse(8_000, 8_000), gems: 8 },
+      { goal: 20, reward: v2Purse(35_000, 35_000, 300), gems: 12 },
+      { goal: 50, reward: v2Purse(100_000, 100_000, 1_000), gems: 20 },
+    ],
+  },
+  MINE: {
+    id: 'MINE',
+    metric: 'count',
+    scope: 'season',
+    tiers: [
+      { goal: 1, reward: v2Purse(800, 800), gems: 3 },
+      { goal: 5, reward: v2Purse(4_000, 4_000), gems: 5 },
+      { goal: 20, reward: v2Purse(20_000, 20_000), gems: 10 },
+      { goal: 50, reward: v2Purse(60_000, 60_000), gems: 15 },
+    ],
+  },
+  PROBE: {
+    id: 'PROBE',
+    metric: 'count',
+    scope: 'season',
+    tiers: [
+      { goal: 1, reward: v2Purse(5_000, 5_000), gems: 5 },
+      { goal: 5, reward: v2Purse(15_000, 15_000), gems: 8 },
+      { goal: 20, reward: v2Purse(40_000, 40_000), gems: 12 },
+    ],
+  },
+  TROPHIES: {
+    id: 'TROPHIES',
+    metric: 'count',
+    scope: 'season',
+    tiers: [
+      { goal: 250, reward: v2Purse(10_000, 10_000), gems: 5 },
+      { goal: 600, reward: v2Purse(40_000, 40_000, 400), gems: 10 },
+      { goal: 1_200, reward: v2Purse(120_000, 120_000, 1_500), gems: 20 },
+    ],
+  },
+};
+
+export const V2_REWARD_CHAINS: readonly RewardChain<V2RewardChainId>[] = V2_REWARD_CHAIN_IDS.map((id) => V2_CHAINS_MAP[id]);
+
+export interface V2RewardTierRef {
+  id: string;
+  chain: RewardChain<V2RewardChainId>;
+  tier: RewardTier;
+}
+
+export function findV2RewardTier(id: string): V2RewardTierRef | null {
+  const parts = id.split(':');
+  if (parts.length !== 2) return null;
+  const [chainId, goalText] = parts;
+  const chain = V2_REWARD_CHAINS.find((c) => c.id === chainId);
+  if (!chain || goalText === undefined) return null;
+  const goal = Number(goalText);
+  if (!Number.isInteger(goal) || String(goal) !== goalText) return null;
+  const tier = chain.tiers.find((t) => t.goal === goal);
+  return tier ? { id: `${chain.id}:${String(tier.goal)}`, chain, tier } : null;
+}

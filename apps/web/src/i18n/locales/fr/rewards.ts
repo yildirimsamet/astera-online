@@ -104,6 +104,10 @@ export const rewards = {
       name: "Mondes attaqués",
       tag: "Chaque monde différent compte une fois",
     },
+    TROPHIES: {
+      name: "Trophées gagnés",
+      tag: "Grimpez dans le classement grâce aux batailles de base",
+    },
     CORE: {
       name: "Noyau de Commandement",
       tag: "Augmente la limite de niveau des bâtiments, sauf le Hangar",

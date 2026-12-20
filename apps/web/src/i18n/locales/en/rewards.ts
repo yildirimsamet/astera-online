@@ -97,6 +97,7 @@ export const rewards = {
     PIRATE: { name: 'Pirates defeated', tag: 'Win against different crews and bring ships home' },
     PROBE: { name: 'Probes sent', tag: 'Look before you leap' },
     RAID: { name: 'Worlds raided', tag: 'Different worlds, not the same one twice' },
+    TROPHIES: { name: 'Trophies earned', tag: 'Climb the trophy ladder in base battles' },
     CORE: { name: 'Command Core', tag: "Raise building level limits, except for the Hangar" },
     SHIPYARD: { name: 'Shipyard', tag: 'Opens heavier hulls' },
     REFINERY: { name: 'Alloy Refinery', tag: 'Alloy every hour' },

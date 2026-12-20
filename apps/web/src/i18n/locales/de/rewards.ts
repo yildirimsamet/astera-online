@@ -97,6 +97,7 @@ export const rewards = {
     PIRATE: { name: 'Piraten besiegt', tag: 'Besiege verschiedene Piraten und bring deine Schiffe zurück' },
     PROBE: { name: 'Sonden entsandt', tag: 'Erkunde dein Ziel, bevor du angreifst' },
     RAID: { name: 'Welten überfallen', tag: 'Greif verschiedene Welten an' },
+    TROPHIES: { name: 'Trophäen gesammelt', tag: 'Steige durch Basisgefechte in der Rangliste auf' },
     CORE: { name: 'Kommandokern ausgebaut', tag: "Erhöhe Gebäudestufengrenzen, außer beim Hangar" },
     SHIPYARD: { name: 'Werft', tag: 'Öffnet schwerere Rümpfe' },
     REFINERY: { name: 'Legierungsraffinerie', tag: 'Mehr Legierung pro Stunde' },

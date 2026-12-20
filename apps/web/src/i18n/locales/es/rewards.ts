@@ -97,6 +97,7 @@ export const rewards = {
     PIRATE: { name: 'Piratas derrotados', tag: 'Vence a distintos piratas y trae tus naves de vuelta' },
     PROBE: { name: 'Sondas enviadas', tag: 'Explora antes de atacar' },
     RAID: { name: 'Mundos asaltados', tag: 'Ataca mundos distintos' },
+    TROPHIES: { name: 'Trofeos obtenidos', tag: 'Sube en la clasificación con batallas de base' },
     CORE: { name: 'Núcleo de Mando mejorado', tag: "Aumenta el límite de los edificios, salvo el Hangar" },
     SHIPYARD: { name: 'Astillero', tag: 'Abre cascos más pesados' },
     REFINERY: { name: 'Refinería de Aleaciones', tag: 'Más aleación cada hora' },

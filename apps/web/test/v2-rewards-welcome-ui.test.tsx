@@ -1,0 +1,94 @@
+import type { ReactNode } from 'react';
+import { render, screen } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { Api } from '../src/api/client.js';
+import { ApiProvider } from '../src/api/context.js';
+import i18n from '../src/i18n/index.js';
+import { welcomeBoard } from '../src/screens/welcomeBoard.js';
+import { RewardsScreen } from '../src/screens/RewardsScreen.js';
+import { ToastProvider } from '../src/ui/Toast.js';
+import { BaseGameContext, type BaseGame } from '../src/v2base/baseGame.js';
+
+const BASE_GAME: BaseGame = {
+  raids: [],
+  attack: () => {},
+  abort: () => {},
+  aborting: null,
+  watch: () => {},
+  openBase: () => {},
+  toGalaxy: () => {},
+  onBase: false,
+  openStore: () => {},
+  openShop: () => {},
+  handsOn: false,
+  ordersFor: null,
+  openOrders: () => {},
+  closeOrders: () => {},
+};
+
+beforeEach(async () => { await i18n.changeLanguage('en'); });
+
+describe('Faz 4: v2 welcome board and rewards UI', () => {
+  it('uses v2 escalating resource + gem payouts on welcomeBoard when baseGame is true', () => {
+    const cells = welcomeBoard({
+      opened: 0,
+      box: 1,
+      readyAt: new Date('2026-12-20T00:00:00.000Z'),
+      preview: { alloy: 1_000, crystal: 1_000, deuterium: 0, gems: 5 },
+    }, Date.parse('2026-12-20T00:00:00.000Z'), true);
+    expect(cells).toHaveLength(7);
+    expect(cells![0]?.holds).toMatchObject({ alloy: 1_000, crystal: 1_000, deuterium: 0, gems: 5 });
+    expect(cells![6]?.holds).toMatchObject({ alloy: 25_000, crystal: 25_000, deuterium: 750, gems: 15, cosmeticId: 'engine-titan' });
+  });
+
+  it('renders v2 TROPHIES chain with gem badge and hides Daily Quests tab in v2 RewardsScreen', async () => {
+    const rewardsPayload = {
+      claimable: 1,
+      chains: [
+        {
+          id: 'TROPHIES',
+          metric: 'count',
+          scope: 'season',
+          progress: 260,
+          tiers: [
+            { id: 'TROPHIES:250', goal: 250, alloy: 10_000, crystal: 10_000, deuterium: 0, gems: 5, state: 'claimable' },
+            { id: 'TROPHIES:600', goal: 600, alloy: 40_000, crystal: 40_000, deuterium: 400, gems: 10, state: 'locked' },
+          ],
+        },
+      ],
+    };
+    const welcomePayload = {
+      welcome: {
+        opened: 0,
+        box: 1,
+        readyAt: '2026-12-20T00:00:00.000Z',
+        preview: { alloy: 1_000, crystal: 1_000, deuterium: 0, gems: 5 },
+      },
+    };
+    const api = new Api({
+      fetch: (input) => {
+        const path = new URL(input instanceof Request ? input.url : input, 'http://x').pathname;
+        const body = path === '/api/rewards' ? JSON.stringify(rewardsPayload)
+          : path === '/api/welcome' ? JSON.stringify(welcomePayload)
+            : '{}';
+        return Promise.resolve(new Response(body, { headers: { 'content-type': 'application/json' } }));
+      },
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>
+        <ApiProvider api={api}>
+          <ToastProvider>
+            <BaseGameContext.Provider value={BASE_GAME}>{children}</BaseGameContext.Provider>
+          </ToastProvider>
+        </ApiProvider>
+      </QueryClientProvider>
+    );
+    render(<RewardsScreen commander="Orion" />, { wrapper });
+    // TROPHIES chain card is rendered and gem payout is shown; no Daily Quests tab
+    expect(await screen.findByText(i18n.t('rewards.chains.TROPHIES.name'))).toBeVisible();
+    expect(screen.queryByRole('tab', { name: i18n.t('rewards.tabs.daily') })).toBeNull();
+    expect(document.querySelector('[data-gem-reward]')).not.toBeNull();
+  });
+});

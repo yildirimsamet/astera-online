@@ -8,8 +8,9 @@ import { compact } from '../lib/format.js';
 import { haptic } from '../lib/haptics.js';
 import { playSound } from '../lib/sound.js';
 import { roughDuration, useNow } from '../lib/time.js';
-import { RESOURCE_ART } from '../ui/assets.js';
+import { RESOURCE_ART, V2_ART } from '../ui/assets.js';
 import { describe, useToast } from '../ui/Toast.js';
+import { useBaseGame } from '../v2base/baseGame.js';
 import { welcomeBoard, type WelcomeCell } from './welcomeBoard.js';
 import './welcome.css';
 
@@ -32,7 +33,7 @@ const OPEN_MS = 1_100;
 const POURED_MS = 2_600;
 const SPARKS = Array.from({ length: 8 }, (_, i) => ({ '--a': `${String(i * 45 + 20)}deg`, animationDelay: `${String((i % 3) * 30)}ms` }) as CSSProperties);
 
-interface Purse { alloy: number; crystal: number; deuterium?: number; cosmeticId?: string }
+interface Purse { alloy: number; crystal: number; deuterium?: number; gems?: number; cosmeticId?: string }
 
 function SkinBadge({ cosmeticId }: { cosmeticId: string }) {
   const { t } = useTranslation();
@@ -62,6 +63,12 @@ function Holds({ holds }: { holds: Purse }) {
           </span>
         );
       })}
+      {holds.gems && holds.gems > 0 ? (
+        <span className="ww-hold ww-hold--gems" data-gem-reward="" aria-label={`${compact(holds.gems)} ${t('skins.gemsTab')}`}>
+          <img src={V2_ART.gem} alt="" draggable={false} />
+          {compact(holds.gems)}
+        </span>
+      ) : null}
     </span>
   );
 }
@@ -161,8 +168,9 @@ function Box({ cell, opening, fresh, onOpen }: { cell: WelcomeCell; opening: boo
  * holds, the wait for the next, and those ahead at today's output, the seventh the big gold one. The
  * ready crate opens where it stands, with the crate's own hold. `titled` off: the host names it.
  */
-export function WelcomeWeek({ titled = true }: { titled?: boolean }) {
+export function WelcomeWeek({ titled = true, onOpened }: { titled?: boolean; onOpened?: (box: number) => void }) {
   const { t } = useTranslation();
+  const baseGame = useBaseGame() !== null;
   const say = useToast();
   const now = useNow(30_000);
   const welcome = useWelcome().data?.welcome;
@@ -183,7 +191,7 @@ export function WelcomeWeek({ titled = true }: { titled?: boolean }) {
     return () => { window.clearTimeout(clear); };
   }, [poured]);
 
-  const board = welcomeBoard(welcome, now);
+  const board = welcomeBoard(welcome, now, baseGame);
   if (!board || (welcome?.box == null && opening === null && !poured)) return null;
   const opened = board.filter(cell => cell.state === 'opened').length;
 
@@ -192,7 +200,10 @@ export function WelcomeWeek({ titled = true }: { titled?: boolean }) {
     haptic('commit');
     setOpening(box);
     open.mutate(undefined, {
-      onSuccess: (result) => { setPoured(result.granted); },
+      onSuccess: (result) => {
+        setPoured(result.granted);
+        onOpened?.(box);
+      },
       onError: (error) => { setOpening(null); say(describe(error), 'error'); },
     });
   };
@@ -227,6 +238,7 @@ export function WelcomeWeek({ titled = true }: { titled?: boolean }) {
               `+${compact(poured.crystal)} ${t('vocabulary.resource.crystal')}`,
               `+${compact(poured.alloy)} ${t('vocabulary.resource.alloy')}`,
               ...(poured.deuterium && poured.deuterium > 0 ? [`+${compact(poured.deuterium)} ${t('vocabulary.resource.deuterium')}`] : []),
+              ...(poured.gems && poured.gems > 0 ? [`+${compact(poured.gems)} ${t('skins.gemsTab')}`] : []),
               ...(poured.cosmeticId ? [poured.cosmeticId === 'ring-helios' ? t('rewards.welcome.skinRingHelios') : t('rewards.welcome.skinEngineTitan')] : []),
             ].join(' · '),
           })}

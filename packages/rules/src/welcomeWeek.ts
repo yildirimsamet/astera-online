@@ -15,6 +15,7 @@ import type { Resources } from './types.js';
  *  - Box 7 (Big Box) grants the `engine-titan` engine trail cosmetic alongside the grand resource cache.
  */
 export interface WelcomeBoxReward extends Resources {
+  readonly gems?: number;
   readonly cosmeticId?: CosmeticId;
 }
 
@@ -53,5 +54,40 @@ export function welcomeNext(opened: number, lastOpenedAtMs: number | null): { bo
 export function welcomeBox(index: number): WelcomeBoxReward {
   const reward = WELCOME_WEEK.rewards[index - 1];
   if (reward === undefined) throw new Error(`No welcome box ${String(index)}`);
+  return { ...reward };
+}
+
+/**
+ * v2 New Commander 7 Days (owner 2026-12-20): scaled to v2 base economy + modest Gems (53 total)
+ * and the two welcome cosmetics (`ring-helios` on Day 3, `engine-titan` on Day 7).
+ */
+const V2_BOX_REWARDS: readonly [
+  WelcomeBoxReward,
+  WelcomeBoxReward,
+  WelcomeBoxReward,
+  WelcomeBoxReward,
+  WelcomeBoxReward,
+  WelcomeBoxReward,
+  WelcomeBoxReward,
+] = [
+  { alloy: 1_000, crystal: 1_000, deuterium: 0, gems: 5 },
+  { alloy: 2_000, crystal: 2_000, deuterium: 0, gems: 5 },
+  { alloy: 4_000, crystal: 4_000, deuterium: 0, gems: 5, cosmeticId: 'ring-helios' },
+  { alloy: 6_000, crystal: 6_000, deuterium: 150, gems: 5 },
+  { alloy: 10_000, crystal: 10_000, deuterium: 250, gems: 8 },
+  { alloy: 15_000, crystal: 15_000, deuterium: 400, gems: 10 },
+  { alloy: 25_000, crystal: 25_000, deuterium: 750, gems: 15, cosmeticId: 'engine-titan' },
+] as const;
+
+export const V2_WELCOME_WEEK = {
+  boxes: 7,
+  gapHours: 20,
+  rewards: V2_BOX_REWARDS,
+} as const;
+
+/** Fixed escalating v2 welcome reward held by box `index` (1–7). */
+export function v2WelcomeBox(index: number): WelcomeBoxReward {
+  const reward = V2_WELCOME_WEEK.rewards[index - 1];
+  if (reward === undefined) throw new Error(`No v2 welcome box ${String(index)}`);
   return { ...reward };
 }

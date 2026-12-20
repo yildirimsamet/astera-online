@@ -1,4 +1,4 @@
-import type { RewardChainId } from '@astera/rules';
+import type { AnyRewardChainId } from '@astera/rules';
 import type { RewardChainView } from '../api/schemas.js';
 import type { PlanetGroup } from './directives.js';
 
@@ -10,12 +10,13 @@ export type RewardGate =
   | { kind: 'probe' | 'mine' | 'salvage' | 'pirate' | 'intel' | 'hangar' }
   | { kind: 'build'; group: PlanetGroup; item: string };
 
-const GATES: Record<RewardChainId, RewardGate | null> = {
+const GATES: Record<AnyRewardChainId, RewardGate | null> = {
   PROBE: { kind: 'probe' },
   MINE: { kind: 'mine' },
   SALVAGE: { kind: 'salvage' },
   PIRATE: { kind: 'pirate' },
   RAID: { kind: 'intel' },
+  TROPHIES: { kind: 'intel' },
   CORE: { kind: 'build', group: 'grow', item: 'CORE' },
   REFINERY: { kind: 'build', group: 'grow', item: 'REFINERY' },
   EXTRACTOR: { kind: 'build', group: 'grow', item: 'EXTRACTOR' },
@@ -27,9 +28,9 @@ const GATES: Record<RewardChainId, RewardGate | null> = {
   SOCIAL: null,
 };
 
-export const rewardGate = (chain: RewardChainId): RewardGate | null => GATES[chain];
+export const rewardGate = (chain: AnyRewardChainId): RewardGate | null => GATES[chain];
 
-const ACTS: readonly string[] = ['PROBE', 'MINE', 'SALVAGE', 'PIRATE', 'RAID'];
+const ACTS: readonly string[] = ['PROBE', 'MINE', 'SALVAGE', 'PIRATE', 'RAID', 'TROPHIES'];
 
 /**
  * THE NEXT GOAL, DETERMINISTIC (§7.1). Nothing while a tier is waiting: the pod says that. Otherwise the act

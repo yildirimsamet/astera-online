@@ -97,6 +97,7 @@ export const rewards = {
     PIRATE: { name: "海賊を撃破", tag: "異なる海賊に勝ち、艦船を帰還させる" },
     PROBE: { name: "探査機を派遣", tag: "攻撃前に相手の情報を集める" },
     RAID: { name: "惑星を襲撃", tag: "異なる惑星を襲撃する" },
+    TROPHIES: { name: "トロフィー獲得", tag: "基地戦で勝利してランキングを駆け上がろう" },
     CORE: { name: "司令中枢", tag: "格納庫以外の建物のレベル上限を上げる" },
     SHIPYARD: { name: "造船所", tag: "より大型の艦船を建造できるようにする" },
     REFINERY: { name: "合金精錬所", tag: "時間あたりの合金生産量を増やす" },
