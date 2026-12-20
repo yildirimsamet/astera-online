@@ -143,6 +143,12 @@ describe('v1 write routes in v2 mode', () => {
     } finally { await arena.close(); }
   });
 
+  it('reports engineMode: v2 and starterGalaxy: false on /api/auth/capabilities so newcomers bypass the v1 Academy', async () => {
+    const res = await t.app.inject({ method: 'GET', url: '/api/auth/capabilities' });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ engineMode: 'v2', starterGalaxy: false });
+  });
+
   it('keeps the account whole after a join attempt: one commander, /me and the base answer', async () => {
     expect((await me.call('POST', '/api/servers/EU-1/join', {})).statusCode).toBe(404);
     expect((await me.call('GET', '/api/auth/me')).statusCode).toBe(200);

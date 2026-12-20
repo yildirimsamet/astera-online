@@ -150,4 +150,7 @@ export const inboundSchema = z.object({
 export type Departure = z.infer<typeof departuresSchema>['departures'][number];
 
 /** Optional on the wire: an older server does not know the word, and that means no. */
-export const authCapabilitiesSchema = z.object({ starterGalaxy: z.boolean().optional() });
+export const authCapabilitiesSchema = z.object({
+  starterGalaxy: z.boolean().optional(),
+  engineMode: z.enum(['v1', 'v2']).optional(),
+});
