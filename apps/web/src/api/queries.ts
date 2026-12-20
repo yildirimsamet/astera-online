@@ -854,9 +854,9 @@ export function useClanProfile(clanId: string | null) {
 }
 
 /** New Commander 7 Days: the next box. Its readiness is read off `readyAt`, so a slow refresh is enough. */
-export function useWelcome() {
+export function useWelcome(enabled = true) {
   const api = useApi();
-  return useQuery({ queryKey: keys.welcome, queryFn: api.welcome, staleTime: 60_000 });
+  return useQuery({ queryKey: keys.welcome, queryFn: api.welcome, staleTime: 60_000, enabled });
 }
 
 /** What the gift icon counts: the goal tiers waiting, and the welcome week's box when it is ready. */

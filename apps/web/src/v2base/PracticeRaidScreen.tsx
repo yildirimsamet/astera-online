@@ -23,7 +23,7 @@ import { deedsOf, storyOf } from './fieldStory.js';
 import { practiceBattle, practiceSession } from './tutorial.js';
 
 /**
- * THE PRACTICE RAID (notebook §10.7, step 4.9; meydan plan 2026-12-06). The live raid's screen on a pirate outpost
+ * THE PRACTICE RAID (Faz 5; meydan plan 2026-12-06). The live raid's screen on a neutral outpost
  * with five lent Swarms, run on the phone alone: pick a side and a formation, attack; nothing is sent, nothing is
  * won or lost but the lesson.
  */

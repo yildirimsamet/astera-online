@@ -2,18 +2,21 @@ import { useQuery } from '@tanstack/react-query';
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
-import { GRID, V2_STRATEGIC_WEAPONS_ENABLED, applyCommand, canLeave, canTurn, isBaseItemType, layoutOf, levelsOf, limitAt, nextDockPrice, settleDoc, spanOf, type BaseCommand, type BaseItemType, type StoredResource } from '@astera/rules/base2d';
+import { GRID, V2_STRATEGIC_WEAPONS_ENABLED, applyCommand, canLeave, canTurn, commandCenterLevel, isBaseItemType, layoutOf, levelsOf, limitAt, nextDockPrice, settleDoc, spanOf, type BaseCommand, type BaseItemType, type StoredResource } from '@astera/rules/base2d';
 import { useApi } from '../api/context.js';
-import { usePending } from '../api/queries.js';
+import { usePending, useWelcome } from '../api/queries.js';
 import { keys } from '../api/keys.js';
-import { ActionRow, ActionTile, Banner, Chip, ContextCard, CostLine, Dialog, GameButton, RoundButton, StatusChip } from '../game-ui/index.js';
+import { ActionRow, ActionTile, Banner, ContextCard, CostLine, Dialog, GameButton, RoundButton, StatusChip } from '../game-ui/index.js';
 import { haptic } from '../lib/haptics.js';
 import { playSound } from '../lib/sound.js';
 import { full } from '../lib/format.js';
 import { countdown } from '../lib/time.js';
 import { useAppScreen } from '../lib/appHeight.js';
+import { nativeMeta } from '../platform/meta.js';
+import { WelcomeWeek } from '../screens/WelcomeWeek.js';
 import { LoadingScreen } from '../shell/LoadingScreen.js';
 import { V2_ART } from '../ui/assets.js';
+import { Sheet } from '../v2/kit/Sheet.js';
 import { BaseScene } from './BaseScene.js';
 import { BuildingActions } from './BuildingActions.js';
 import type { ActionId } from './actionModel.js';
@@ -33,7 +36,10 @@ import { RaidSheet } from './RaidSheet.js';
 import { ArrivalCurtain, ScenePending } from './sceneReady.js';
 import { BattleLogSheet } from './BattleLogSheet.js';
 import { PracticeRaidScreen } from './PracticeRaidScreen.js';
-import { readFlags, tutorialOn, tutorialStep, writeFlags, type TutorialFlags, type TutorialStep } from './tutorial.js';
+import {
+  TUTORIAL_STEPS, armySubStep, readFlags, tutorialFocusControl, tutorialOn, tutorialShopTab, tutorialStep, writeFlags,
+  type TutorialFlags, type TutorialStep,
+} from './tutorial.js';
 import { useBaseGame } from './baseGame.js';
 import { baseAlarm } from './raidModel.js';
 import { clampOrigin, fitsAt, freeSpot, ghostItem, nextWallSpot, placedOf, shelfOf, shopNews, type ShopTab } from './shopModel.js';
@@ -76,9 +82,10 @@ import './v2base.css';
  */
 const RESOURCE_NAME = { ALLOY: 'alloy', CRYSTAL: 'crystal', DEUTERIUM: 'deuterium' } as const;
 
-const LESSONS: readonly TutorialStep[] = ['DOCK', 'TOWER', 'COLLECT', 'PRACTICE', 'KM2'];
 /** The building a lesson asks the commander to tap, marked on the base. */
-const LESSON_MARK: Readonly<Record<TutorialStep, string | null>> = { DOCK: null, TOWER: null, COLLECT: 'ALLOY_REFINERY', PRACTICE: null, KM2: 'COMMAND_CENTER' };
+const LESSON_MARK: Readonly<Record<TutorialStep, string | null>> = {
+  TOWER: null, ARMY: null, PRACTICE: null, DOCK: null, COLLECT: 'ALLOY_REFINERY', WELCOME: null,
+};
 
 /** The army shelf a building opens from its card. */
 const OPENS: Partial<Record<string, { tab: ArmyTab; art: string }>> = {
@@ -179,9 +186,16 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
   const [logOpen, setLogOpen] = useState(false);
   const [flags, setFlags] = useState<TutorialFlags>(readFlags);
   const [practicing, setPracticing] = useState(false);
+  const [welcomeOpen, setWelcomeOpen] = useState(false);
+  const welcomeAutoShown = useRef(false);
+  const hadLesson = useRef(false);
   const learn = useCallback((more: TutorialFlags) => {
     setFlags((was) => { const next = { ...was, ...more }; writeFlags(next); return next; });
   }, []);
+  const needsWelcome = shown && tutorialOn() && !flags.skipped && !flags.welcomeDone && (data ? commandCenterLevel(data.doc.econ) < 2 : false);
+  const welcomeQuery = useWelcome(needsWelcome);
+  const welcome = welcomeQuery.data?.welcome;
+  const welcomeDoneOnServer = welcomeQuery.isSuccess && (!welcome || welcome.opened >= 1);
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   // The stopped chip's press: why it stopped, said for a moment on the notices' layer (owner 2026-12-18).
   const [stoppedWhy, setStoppedWhy] = useState(false);
@@ -218,7 +232,7 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
     wallDragRef.current = null;
     setTreeOpen(false);
     for (const clear of [setSelection, setPicked, setDraft, setArmyTab, setArming, setPlacing, setCarried, setWallDragged, setRaising, setFinishing, onStory, onShopShelf, setFocus, setInfo, setRefusal]) clear(null);
-    for (const close of [setShopOpen, setBuildersOpen, setLogOpen, setPracticing, setPanning]) close(false);
+    for (const close of [setShopOpen, setBuildersOpen, setLogOpen, setPracticing, setPanning, setWelcomeOpen]) close(false);
   }, [shown, refetch, onStory, onShopShelf]);
   useEffect(() => {
     if (!refusal) return;
@@ -232,8 +246,30 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
   }, [stoppedWhy]);
   const busyHands = placing !== null || carry !== null || draft !== null || wallDrag !== null;
   useEffect(() => { onHands(busyHands); }, [onHands, busyHands]);
+  const settled = data ? settleDoc(data.doc, Math.max(now, data.doc.econ.settledAt)) : null;
+  const stopped = settled ? productionStopped(settled, now) : false;
+  const lesson = settled && tutorialOn()
+    ? tutorialStep(settled, flags, welcomeDoneOnServer ? 1 : (welcome?.opened ?? 0))
+    : null;
+  const canAutoOpenWelcome = shown && !draft && !placing && !carry && !wallDrag && !selection && !armyTab && !treeOpen && arming === null && !shopOpen && !shopShelf && !(game?.ordersFor) && !logOpen && !buildersOpen && !story && !welcomeOpen && !alarm && !stopped;
+  useEffect(() => {
+    if (!canAutoOpenWelcome || lesson !== 'WELCOME' || welcomeAutoShown.current) return;
+    if (!welcome || welcome.box == null) return;
+    welcomeAutoShown.current = true;
+    setWelcomeOpen(true);
+  }, [canAutoOpenWelcome, lesson, welcome]);
+  useEffect(() => {
+    if (lesson !== null) {
+      hadLesson.current = true;
+      return;
+    }
+    if (hadLesson.current && !flags.skipped) {
+      hadLesson.current = false;
+      void nativeMeta.logTutorialComplete();
+    }
+  }, [lesson, flags.skipped]);
 
-  if (!data) {
+  if (!data || !settled) {
     if (!shown) return null;
     if (!query.isError) return <LoadingScreen caption={t('base2.loading')} />;
     return (
@@ -245,7 +281,6 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
   }
 
   const hud = hudOf(data, now);
-  const settled = settleDoc(data.doc, Math.max(now, data.doc.econ.settledAt));
   // While editing, the field stands as the draft has it.
   const field = draft ? editedDoc(settled, draft) : settled;
   const drawn = draft ? sceneItems(layoutOf(field)) : baseItems;
@@ -254,8 +289,6 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
   const trouble = draft ? layoutTrouble(settled, draft) : null;
   const moved = draft ? draftMoves(settled, draft).length : 0;
   const machines = machinesOf(settled, now);
-  // Owner 2026-12-09: 24 hours without a collect stops every collector; the player restarts them by hand.
-  const stopped = productionStopped(settled, now);
   const marks = new Map(marksOf(settled, machines, now).map((m) => [m.id, m.mark]));
   const news = shopNews(settled);
   const stateOf = new Map(machines.map((m) => [m.id, m.state]));
@@ -541,14 +574,22 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
   const ordersOpen = ordersRaid !== null;
   // A battle's screen of its own, over the shell's bar and dock.
   if (practicing) return createPortal(<PracticeRaidScreen onDone={() => { setPracticing(false); learn({ practiced: true }); }} />, document.body);
-  const lesson = tutorialOn() ? tutorialStep(settled, flags) : null;
+  const focusControl = lesson ? tutorialFocusControl(lesson, settled) : null;
+  const lessonShopTab = lesson ? tutorialShopTab(lesson, settled) : null;
+  const lessonTitle = lesson === null ? '' : lesson === 'ARMY'
+    ? t(`base2.tutorial.ARMY_${armySubStep(settled)}`)
+    : t(`base2.tutorial.${lesson}`);
+  const openShopForTutorial = () => {
+    if (lessonShopTab) onShopShelf(lessonShopTab);
+    else setShopOpen(true);
+  };
   const flyable = readyArmy(settled);
   const parked = parkedShips(standing, settled.army, flyable);
   const counts: ArmyCounts = { training: settled.training.length, army: settled.army.length };
   const yards: Yard[] = standing.filter((i) => i.type === 'SHIPYARD' && i.level > 0).map((i) => ({ wx: i.wx, wz: i.wz, roof: roofOf(i, live.get(i.id)) }));
   const pad = standing.find((i) => i.type === 'LAUNCH_PAD' && i.level > 0) ?? null;
   const home = rocketHome(pad !== null, raids, now, incoming ?? []);
-  const calm = !draft && !placing && !carry && !wallDrag && !card && !armyTab && !treeOpen && arming === null && !shopOpen && !shopShelf && !ordersOpen && !logOpen && !buildersOpen && !story;
+  const calm = !draft && !placing && !carry && !wallDrag && !card && !armyTab && !treeOpen && arming === null && !shopOpen && !shopShelf && !ordersOpen && !logOpen && !buildersOpen && !story && !welcomeOpen;
   const markType = calm && lesson ? LESSON_MARK[lesson] : null;
   const marked = markType ? items.find((i) => i.type === markType) ?? null : null;
   const have = { alloy: settled.econ.resources.ALLOY, crystal: settled.econ.resources.CRYSTAL, deuterium: settled.econ.resources.DEUTERIUM, gem: settled.econ.gems };
@@ -623,18 +664,32 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
         </>
       )}
       {calm && !alarm && !stopped && lesson && (
-        <div className="v2-base__alarm">
-          <Banner variant="strip" tone="info" glyph="help" title={t(`base2.tutorial.${lesson}`)}
-            body={<span className="gk-num">{t('base2.tutorial.step', { n: LESSONS.indexOf(lesson) + 1 })}</span>}
-            action={lesson === 'PRACTICE'
-              ? <GameButton tone="action" glyph="attack" onPress={() => { setPracticing(true); }}>{t('base2.tutorial.go')}</GameButton>
-              : <Chip label={t('base2.tutorial.skip')} onPress={() => { learn({ skipped: true }); }}>{t('base2.tutorial.skip')}</Chip>} />
+        <div className="v2-base__alarm" data-testid="v2-tutorial-banner" data-step={lesson}>
+          <Banner variant="strip" tone="info" glyph="help" title={lessonTitle}
+            body={(
+              <span className="v2-tutorial__meta">
+                <span className="gk-num">{t('base2.tutorial.step', { n: TUTORIAL_STEPS.indexOf(lesson) + 1 })}</span>
+                <button type="button" className="v2-tutorial__skip" onClick={() => { learn({ skipped: true }); }}>{t('base2.tutorial.skip')}</button>
+              </span>
+            )}
+            {...(focusControl === 'BUILD' ? {
+              action: <GameButton tone="action" onPress={openShopForTutorial}>{t('base2.tutorial.openBuild')}</GameButton>,
+            } : focusControl === 'ARMY' ? {
+              action: <GameButton tone="action" onPress={() => { setArmyTab('SHIPYARD'); }}>{t('base2.tutorial.openArmy')}</GameButton>,
+            } : focusControl === 'ATTACK' ? {
+              action: <GameButton tone="action" glyph="attack" onPress={() => { setPracticing(true); }}>{t('base2.tutorial.go')}</GameButton>,
+            } : focusControl === 'WELCOME' ? {
+              action: <GameButton tone="action" glyph="crate" onPress={() => { setWelcomeOpen(true); }}>{t('base2.tutorial.openWelcome')}</GameButton>,
+            } : {})} />
         </div>
       )}
       {calm && (
         <div className="v2-base__left">
           <RoundButton art={V2_ART.log} label={t('base2.log.open')} count={unseen} onPress={openLog} />
-          <RoundButton art={V2_ART.army} label={t('base2.army.open')} onPress={() => { setArmyTab('SHIPYARD'); }} />
+          <div className={focusControl === 'ARMY' && !alarm && !stopped ? 'v2-tutorial__cue' : undefined}
+            {...(focusControl === 'ARMY' && !alarm && !stopped ? { 'data-tutorial-cue': 'army' } : {})}>
+            <RoundButton art={V2_ART.army} label={t('base2.army.open')} onPress={() => { setArmyTab('SHIPYARD'); }} />
+          </div>
         </div>
       )}
       {logOpen && <BattleLogSheet now={now} onWatch={(id) => { setLogOpen(false); game?.watch(id); }} onClose={() => { setLogOpen(false); }} />}
@@ -649,9 +704,24 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
       {calm && (
         <div className="v2-base__right">
           {turnedAway && <RoundButton small glyph="compass" label={t('base2.view.home')} onPress={() => { setHomeView((n) => n + 1); }} />}
-          <ActionTile size="corner" art={V2_ART.build} tone="action" label={t('base2.shop.open')} news={news}
-            {...(news > 0 ? { spoken: `${t('base2.shop.open')} · ${t('base2.shop.news', { count: news })}` } : {})} onPress={() => { setShopOpen(true); }} />
+          <div className={focusControl === 'BUILD' && !alarm && !stopped ? 'v2-tutorial__cue' : undefined}
+            {...(focusControl === 'BUILD' && !alarm && !stopped ? { 'data-tutorial-cue': 'build' } : {})}>
+            <ActionTile size="corner" art={V2_ART.build} tone="action" label={t('base2.shop.open')} news={news}
+              {...(news > 0 ? { spoken: `${t('base2.shop.open')} · ${t('base2.shop.news', { count: news })}` } : {})} onPress={openShopForTutorial} />
+          </div>
         </div>
+      )}
+      {welcomeOpen && (
+        <Sheet kit={{ tone: 'self', art: V2_ART.gem }} eyebrow={t('base2.tutorial.welcomeEyebrow')} title={t('base2.tutorial.welcomeTitle')}
+          detents={['fit']} placement="dialog" onClose={() => { setWelcomeOpen(false); }}
+          {...(flags.welcomeDone ? { footer: <GameButton tone="action" heavy onPress={() => { setWelcomeOpen(false); }}>{t('base2.tutorial.done')}</GameButton> } : {})}>
+          <WelcomeWeek titled={false} onOpened={() => {
+            learn({ welcomeDone: true });
+            playSound('claim');
+            haptic('thunk');
+            void nativeMeta.logTutorialComplete();
+          }} />
+        </Sheet>
       )}
       {info && isBaseItemType(info.type) && (
         <InfoSheet type={info.type} level={info.level}

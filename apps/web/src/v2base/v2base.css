@@ -99,6 +99,53 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* Onboarding banner meta row + crisp bracket cue (Faz 5; no blurred glow/halo per VFX rule). */
+.v2-tutorial__meta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gk-s2);
+  margin-top: 2px;
+}
+.v2-tutorial__skip {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--gk-ink-2);
+  font: inherit;
+  font-size: var(--gk-t-floor);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.v2-tutorial__skip:hover { color: var(--gk-ink); }
+.v2-tutorial__cue {
+  position: relative;
+  display: inline-grid;
+  border-radius: var(--gk-r-md);
+  outline: 2px solid var(--gk-gold);
+  outline-offset: 3px;
+}
+.v2-tutorial__cue::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 7px);
+  width: 0;
+  height: 0;
+  border-left: 6px solid transparent;
+  border-right: 6px solid transparent;
+  border-top: 7px solid var(--gk-gold);
+  transform: translateX(-50%);
+  pointer-events: none;
+  animation: v2-cue-bob 1.1s ease-in-out infinite;
+}
+@keyframes v2-cue-bob {
+  0%, 100% { transform: translate(-50%, 0); }
+  50% { transform: translate(-50%, -4px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .v2-tutorial__cue::before { animation: none; }
+}
 /* Production stopped (owner 2026-12-09): the warning reads whole, the way back waits at the bottom between the thumbs. */
 .v2-base__start {
   position: absolute;

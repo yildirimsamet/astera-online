@@ -1,45 +1,107 @@
 import { describe, expect, it } from 'vitest';
 import { settleDoc, starterBase, type BaseDoc } from '@astera/rules/base2d';
 import { advanceLive, chooseSide } from '../src/v2base/liveRaid.js';
-import { PRACTICE_FLEET, practiceBattle, practiceSession, tutorialStep } from '../src/v2base/tutorial.js';
+import {
+  PRACTICE_FLEET,
+  TUTORIAL_STEPS,
+  armySubStep,
+  practiceBattle,
+  practiceSession,
+  tutorialFocusControl,
+  tutorialOn,
+  tutorialShopTab,
+  tutorialStep,
+} from '../src/v2base/tutorial.js';
 import { liveScore } from '../src/v2base/siegeView.js';
 
 /**
- * v2 STEP 4.9 (notebook §10.7; plan §3.4, "KM 1 → KM 2" tutorial; DF-04, DF-10). Five lessons,
- * one idea each, read from the base itself so a commander who already did one skips it: the
- * second builder drone, a Bastion, collecting, a practice raid on a pirate outpost, Command
- * Center 2. It can be skipped; once done it is gone.
+ * Faz 5 — CoC-style live v2 onboarding (owner 2026-12-20; DF-04, DF-10, PE-01, PE-10):
+ * 6 short playable steps on the live 3D base ending with the 7-day Welcome Week showcase
+ * and Day-1 box claim (+1,000 A/C + 5 Gems -> ready for KM 2).
  */
-const T0 = Date.UTC(2026, 11, 2);
+const T0 = Date.UTC(2026, 11, 20);
 const start = (): BaseDoc => settleDoc(starterBase(T0), T0);
-const add = (d: BaseDoc, type: 'BUILDER_DOCK' | 'BASTION', id: string): BaseDoc =>
+const add = (d: BaseDoc, type: 'BUILDER_DOCK' | 'BASTION' | 'SHIPYARD' | 'FLEET_HANGAR', id: string): BaseDoc =>
   ({ ...d, econ: { ...d.econ, buildings: [...d.econ.buildings, { id, type, level: 1 }] } });
 
-describe('v2 tutorial steps', () => {
-  it('starts with the second drone and goes lesson by lesson', () => {
+describe('v2 CoC-style onboarding (6 steps)', () => {
+  it('is switched on and walks through TOWER -> ARMY (SHIPYARD/HANGAR/TRAIN) -> PRACTICE -> DOCK -> COLLECT -> WELCOME', () => {
+    expect(tutorialOn()).toBe(true);
+    expect(TUTORIAL_STEPS).toEqual(['TOWER', 'ARMY', 'PRACTICE', 'DOCK', 'COLLECT', 'WELCOME']);
+
     const d = start();
-    expect(tutorialStep(d, {})).toBe('DOCK');
-    const docked = add(d, 'BUILDER_DOCK', 'dock2');
-    expect(tutorialStep(docked, {})).toBe('TOWER');
-    const towered = add(docked, 'BASTION', 'b1');
-    expect(tutorialStep(towered, {})).toBe('COLLECT');
-    expect(tutorialStep(towered, { collected: true })).toBe('PRACTICE');
-    expect(tutorialStep(towered, { collected: true, practiced: true })).toBe('KM2');
-    const km2 = { ...towered, econ: { ...towered.econ, buildings: towered.econ.buildings.map((b) => (b.type === 'COMMAND_CENTER' ? { ...b, level: 2 } : b)) } };
-    expect(tutorialStep(km2, { collected: true, practiced: true })).toBeNull();
+    // 1. TOWER
+    expect(tutorialStep(d, {}, 0)).toBe('TOWER');
+    expect(tutorialFocusControl('TOWER', d)).toBe('BUILD');
+    expect(tutorialShopTab('TOWER', d)).toBe('DEFENSE');
+
+    // 2. ARMY: Shipyard -> Fleet Hangar -> Train 1 Swarm
+    const towered = add(d, 'BASTION', 'b1');
+    expect(tutorialStep(towered, {}, 0)).toBe('ARMY');
+    expect(armySubStep(towered)).toBe('SHIPYARD');
+    expect(tutorialFocusControl('ARMY', towered)).toBe('BUILD');
+    expect(tutorialShopTab('ARMY', towered)).toBe('ARMY');
+
+    const withYard = add(towered, 'SHIPYARD', 'sy1');
+    expect(tutorialStep(withYard, {}, 0)).toBe('ARMY');
+    expect(armySubStep(withYard)).toBe('HANGAR');
+    expect(tutorialFocusControl('ARMY', withYard)).toBe('BUILD');
+    expect(tutorialShopTab('ARMY', withYard)).toBe('ARMY');
+
+    const withHangar = add(withYard, 'FLEET_HANGAR', 'fh1');
+    expect(tutorialStep(withHangar, {}, 0)).toBe('ARMY');
+    expect(armySubStep(withHangar)).toBe('TRAIN');
+    expect(tutorialFocusControl('ARMY', withHangar)).toBe('ARMY');
+    expect(tutorialShopTab('ARMY', withHangar)).toBeNull();
+
+    // Training queued OR ship ready advances straight to PRACTICE
+    const training: BaseDoc = { ...withHangar, training: [{ ship: 'SWARM', count: 1, startsAt: T0, endsAt: T0 + 20_000 }] };
+    expect(tutorialStep(training, {}, 0)).toBe('PRACTICE');
+    expect(tutorialFocusControl('PRACTICE', training)).toBe('ATTACK');
+
+    // 3. PRACTICE -> 4. DOCK
+    expect(tutorialStep(training, { practiced: true }, 0)).toBe('DOCK');
+    expect(tutorialFocusControl('DOCK', training)).toBe('BUILD');
+    expect(tutorialShopTab('DOCK', training)).toBe('RESOURCES');
+
+    // 4. DOCK -> 5. COLLECT
+    const docked = add(training, 'BUILDER_DOCK', 'dock2');
+    expect(tutorialStep(docked, { practiced: true }, 0)).toBe('COLLECT');
+    expect(tutorialFocusControl('COLLECT', docked)).toBe('COLLECT');
+
+    // 5. COLLECT -> 6. WELCOME
+    expect(tutorialStep(docked, { practiced: true, collected: true }, 0)).toBe('WELCOME');
+    expect(tutorialFocusControl('WELCOME', docked)).toBe('WELCOME');
+
+    // 6. WELCOME box 1 claimed -> tutorial complete (null)
+    expect(tutorialStep(docked, { practiced: true, collected: true }, 1)).toBeNull();
+    expect(tutorialStep(docked, { practiced: true, collected: true, welcomeDone: true }, 0)).toBeNull();
   });
 
-  it('skips a lesson the base shows is learnt, and all of them once skipped or past Command Center 1', () => {
-    expect(tutorialStep(add(start(), 'BASTION', 'b1'), {})).toBe('DOCK');
-    expect(tutorialStep(start(), { skipped: true })).toBeNull();
+  it('handles out-of-order play without soft-locking, respects Skip, and never opens on KM 2+ bases', () => {
+    // Player built Hangar + Shipyard + trained a Swarm before Bastion -> still asks TOWER first, then skips ARMY straight to PRACTICE.
+    const backwards: BaseDoc = {
+      ...add(add(start(), 'SHIPYARD', 'sy1'), 'FLEET_HANGAR', 'fh1'),
+      army: [{ ship: 'SWARM', level: 1, hpLost: 0 }],
+    };
+    expect(tutorialStep(backwards, {}, 0)).toBe('TOWER');
+    expect(tutorialStep(add(backwards, 'BASTION', 'b1'), {}, 0)).toBe('PRACTICE');
+
+    // Skip always exits immediately
+    expect(tutorialStep(start(), { skipped: true }, 0)).toBeNull();
+
+    // Veteran KM 2+ bases never trigger onboarding
     const d = start();
-    const km3 = { ...d, econ: { ...d.econ, buildings: d.econ.buildings.map((b) => (b.type === 'COMMAND_CENTER' ? { ...b, level: 3 } : b)) } };
-    expect(tutorialStep(km3, {})).toBeNull();
+    const km2: BaseDoc = {
+      ...d,
+      econ: { ...d.econ, buildings: d.econ.buildings.map((b) => (b.type === 'COMMAND_CENTER' ? { ...b, level: 2 } : b)) },
+    };
+    expect(tutorialStep(km2, {}, 0)).toBeNull();
   });
 });
 
-describe('v2 practice raid', () => {
-  it('lends five Swarms and the pirate outpost falls to them: the first raid is a win', () => {
+describe('v2 practice raid (neutral outpost)', () => {
+  it('lends five Swarms and the neutral outpost falls to them: the first raid is a 3-star win', () => {
     expect(PRACTICE_FLEET.filter((s) => s.ship === 'SWARM')).toHaveLength(5);
     const s = practiceSession();
     expect(s.phase).toBe('SCOUT');

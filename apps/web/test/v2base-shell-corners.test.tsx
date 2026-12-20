@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { settleDoc, starterBase } from '@astera/rules/base2d';
 import type { RaidView } from '../src/api/v2Schemas.js';
 import i18n from '../src/i18n/index.js';
+import { ToastProvider } from '../src/ui/Toast.js';
 import { BaseGameContext, type BaseGame } from '../src/v2base/baseGame.js';
 
 const T0 = Date.UTC(2026, 11, 4, 12);
@@ -20,6 +21,8 @@ const api = vi.hoisted(() => ({
   v2Base: vi.fn(),
   v2RaidLog: vi.fn(),
   v2Command: vi.fn(),
+  welcome: vi.fn(),
+  openWelcome: vi.fn(),
 }));
 vi.mock('../src/api/context.js', () => ({ useApi: () => api }));
 vi.mock('../src/api/queries.js', async () => {
@@ -63,7 +66,13 @@ const myRaid: RaidView = {
   result: null,
 };
 
-function renderShell(raids: readonly RaidView[], onGalaxy = vi.fn(), ordersFor: string | null = null, closeOrders = vi.fn()) {
+function renderShell(
+  raids: readonly RaidView[],
+  onGalaxy = vi.fn(),
+  ordersFor: string | null = null,
+  closeOrders = vi.fn(),
+  onShopShelf = vi.fn(),
+) {
   const game: BaseGame = {
     raids,
     attack: vi.fn(),
@@ -79,19 +88,24 @@ function renderShell(raids: readonly RaidView[], onGalaxy = vi.fn(), ordersFor: 
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <BaseGameContext.Provider value={game}>
-        <V2Shell shown story={null} onStory={() => undefined} shopShelf={null} onShopShelf={() => undefined} onHands={() => undefined} />
-      </BaseGameContext.Provider>
+      <ToastProvider>
+        <BaseGameContext.Provider value={game}>
+          <V2Shell shown story={null} onStory={() => undefined} shopShelf={null} onShopShelf={onShopShelf} onHands={() => undefined} />
+        </BaseGameContext.Provider>
+      </ToastProvider>
     </QueryClientProvider>,
   );
 }
 
 describe('V2Shell base corners', () => {
   beforeEach(() => {
+    localStorage.clear();
     api.v2Base.mockResolvedValue(baseData());
     api.v2RaidLog.mockResolvedValue([]);
+    api.welcome.mockResolvedValue({ welcome: null });
+    api.openWelcome.mockResolvedValue({ box: 1, granted: { alloy: 1000, crystal: 1000, gems: 5 } });
   });
-  afterEach(() => { cleanup(); });
+  afterEach(() => { cleanup(); localStorage.clear(); });
 
   it('keeps only the Build corner tile; the way to the galaxy is the dock (owner 2026-12-05)', async () => {
     renderShell([myRaid], vi.fn());
@@ -154,5 +168,52 @@ describe('V2Shell base corners', () => {
     renderShell([myRaid], vi.fn(), 'gone');
     await screen.findByTestId('base-scene');
     expect(screen.queryByRole('dialog', { name: /raid orders/ })).toBeNull();
+  });
+
+  it('shows Faz 5 onboarding Step 1 (TOWER) with Build cue, opens Defense shelf, and respects Skip', async () => {
+    const onShopShelf = vi.fn();
+    const { container } = renderShell([], vi.fn(), null, vi.fn(), onShopShelf);
+    const banner = await screen.findByTestId('v2-tutorial-banner');
+    expect(banner).toHaveAttribute('data-step', 'TOWER');
+    expect(container.querySelector('[data-tutorial-cue="build"]')).not.toBeNull();
+
+    await userEvent.click(screen.getByRole('button', { name: i18n.t('base2.tutorial.openBuild') }));
+    expect(onShopShelf).toHaveBeenCalledWith('DEFENSE');
+
+    await userEvent.click(screen.getByRole('button', { name: i18n.t('base2.tutorial.skip') }));
+    expect(screen.queryByTestId('v2-tutorial-banner')).toBeNull();
+    expect(container.querySelector('[data-tutorial-cue]')).toBeNull();
+  });
+
+  it('auto-opens the 7-day Welcome Rewards showcase on Step 6 (WELCOME)', async () => {
+    const d = settleDoc(starterBase(T0), T0);
+    const readyDoc = {
+      ...d,
+      econ: {
+        ...d.econ,
+        buildings: [
+          ...d.econ.buildings,
+          { id: 'b1', type: 'BASTION', level: 1 },
+          { id: 'sy1', type: 'SHIPYARD', level: 1 },
+          { id: 'fh1', type: 'FLEET_HANGAR', level: 1 },
+          { id: 'dock2', type: 'BUILDER_DOCK', level: 1 },
+        ],
+      },
+      army: [{ ship: 'SWARM' as const, level: 1, hpLost: 0 }],
+    };
+    localStorage.setItem('astera.v2.tutorial', JSON.stringify({ practiced: true, collected: true }));
+    api.v2Base.mockResolvedValue({ ...baseData(), doc: readyDoc });
+    api.welcome.mockResolvedValue({
+      welcome: {
+        opened: 0,
+        box: 1,
+        readyAt: new Date(T0 - 1_000),
+        payout: { alloy: 1000, crystal: 1000, deuterium: 0, gems: 5 },
+        daysLeft: 7,
+      },
+    });
+    renderShell([]);
+    expect(await screen.findByText(i18n.t('base2.tutorial.welcomeTitle'))).toBeInTheDocument();
+    expect(screen.getByTestId('welcome-week')).toBeInTheDocument();
   });
 });
