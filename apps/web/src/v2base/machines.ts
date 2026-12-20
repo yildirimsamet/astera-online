@@ -31,7 +31,7 @@ const STORES: Partial<Record<BaseItemType, StoredResource>> = { ALLOY_STORAGE: '
 /** Every collector stopped: 24 hours have passed since the last collect (owner 2026-12-09). */
 export const productionStopped = (doc: BaseDoc, now: number): boolean => now >= productionStopsAt(doc.econ);
 
-export function machinesOf(doc: BaseDoc, now: number): Machine[] {
+export function machinesOf(doc: BaseDoc, now: number, minFill = WORTH_A_TAP): Machine[] {
   const room = storageCapacity(doc.econ);
   const stopped = productionStopped(doc, now);
   return doc.econ.buildings.flatMap((b): Machine[] => {
@@ -45,8 +45,9 @@ export function machinesOf(doc: BaseDoc, now: number): Machine[] {
       const amount = stockOf(b);
       const fill = Math.min(1, amount / most);
       const storageFull = doc.econ.resources[resource] >= room[resource];
+      const ready = minFill === 0 ? amount >= 1 : fill >= minFill;
       return [{ ...blank, state: fill >= 1 ? 'FULL' : stopped ? 'STOPPED' : 'RUNNING', fill, storageFull,
-        collect: fill >= WORTH_A_TAP && !storageFull ? { resource, amount } : null }];
+        collect: ready && !storageFull ? { resource, amount } : null }];
     }
     const keeps = STORES[b.type];
     if (keeps) return doc.econ.resources[keeps] >= room[keeps] ? [{ ...blank, state: 'FULL', fill: 1, storageFull: true }] : [];

@@ -11,7 +11,9 @@ import {
   tutorialOn,
   tutorialShopTab,
   tutorialStep,
+  tutorialWaiting,
 } from '../src/v2base/tutorial.js';
+import { machinesOf } from '../src/v2base/machines.js';
 import { liveScore } from '../src/v2base/siegeView.js';
 
 /**
@@ -97,6 +99,37 @@ describe('v2 CoC-style onboarding (6 steps)', () => {
       econ: { ...d.econ, buildings: d.econ.buildings.map((b) => (b.type === 'COMMAND_CENTER' ? { ...b, level: 2 } : b)) },
     };
     expect(tutorialStep(km2, {}, 0)).toBeNull();
+  });
+
+  it('waits while level-0 onboarding buildings finish so players never hit NO_BUILDER or NO_ROOM, and allows Step 5 collect at >= 1 stock', () => {
+    const d = start();
+    // Bastion still building (level 0) stays on TOWER in waiting state with no premature Shop CTA
+    const buildingBastion: BaseDoc = {
+      ...d,
+      econ: { ...d.econ, buildings: [...d.econ.buildings, { id: 'b1', type: 'BASTION', level: 0, upgradeEndsAt: T0 + 5_000 }] },
+    };
+    expect(tutorialStep(buildingBastion, {}, 0)).toBe('TOWER');
+    expect(tutorialWaiting('TOWER', buildingBastion)).toBe(true);
+    expect(tutorialFocusControl('TOWER', buildingBastion)).toBeNull();
+    expect(tutorialShopTab('TOWER', buildingBastion)).toBeNull();
+
+    // Fleet Hangar still building (level 0) stays on ARMY WAIT rather than jumping to TRAIN (which would fail with NO_ROOM)
+    const withYard = add(add(d, 'BASTION', 'b1'), 'SHIPYARD', 'sy1');
+    const buildingHangar: BaseDoc = {
+      ...withYard,
+      econ: { ...withYard.econ, buildings: [...withYard.econ.buildings, { id: 'fh1', type: 'FLEET_HANGAR', level: 0, upgradeEndsAt: T0 + 60_000 }] },
+    };
+    expect(tutorialStep(buildingHangar, {}, 0)).toBe('ARMY');
+    expect(armySubStep(buildingHangar)).toBe('WAIT');
+    expect(tutorialWaiting('ARMY', buildingHangar)).toBe(true);
+    expect(tutorialFocusControl('ARMY', buildingHangar)).toBeNull();
+
+    // Step 5 (COLLECT): after just 2 minutes (far below 10% WORTH_A_TAP = 72 min), minFill=0 offers collect immediately
+    const twoMinLater = settleDoc(starterBase(T0), T0 + 120_000);
+    const normalMachines = machinesOf(twoMinLater, T0 + 120_000);
+    const collectLessonMachines = machinesOf(twoMinLater, T0 + 120_000, 0);
+    expect(normalMachines.find((m) => m.type === 'ALLOY_REFINERY')?.collect).toBeNull();
+    expect(collectLessonMachines.find((m) => m.type === 'ALLOY_REFINERY')?.collect?.amount).toBeGreaterThanOrEqual(1);
   });
 });
 

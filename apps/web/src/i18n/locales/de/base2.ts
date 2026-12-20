@@ -491,6 +491,7 @@ export const base2 = {
     PRACTICE: "Greif den neutralen Außenposten mit 5 geliehenen Schwärmen an",
     DOCK: "Hol dir eine zweite Baudrohne: zwei Aufträge laufen gleichzeitig",
     COLLECT: "Tippe auf die markierte Raffinerie und sammle Legierung ein",
+    BUILDING: "Bau läuft: der nächste Schritt öffnet sich sofort nach Fertigstellung",
     WELCOME: "Öffne deine 7-Tage-Willkommensbelohnung: Tag 1 bereitet Kommandozentrale 2 vor",
     welcomeEyebrow: "Letzter Schritt",
     welcomeTitle: "7-Tage-Willkommensbelohnungen",

@@ -491,6 +491,7 @@ export const base2 = {
     PRACTICE: "Ataca el puesto neutral con 5 enjambres prestados para aprender el asalto",
     DOCK: "Consigue un segundo dron constructor: dos obras a la vez",
     COLLECT: "Toca la refinería marcada para recoger aleación",
+    BUILDING: "Construcción en curso: el siguiente paso se abre en cuanto termine",
     WELCOME: "Abre tus recompensas de bienvenida de 7 días: el día 1 te prepara para Centro de Mando 2",
     welcomeEyebrow: "Último paso",
     welcomeTitle: "Recompensas de bienvenida (7 días)",

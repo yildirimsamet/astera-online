@@ -491,6 +491,7 @@ export const base2 = {
     PRACTICE: "Nötr karakola 5 kiralık Sürü ile saldır: üs baskınını burada öğren",
     DOCK: "İkinci inşaat dronunu al: iki inşaat aynı anda yürür",
     COLLECT: "İşaretli rafineriye dokun ve alaşımı topla: depon dolar",
+    BUILDING: "İnşaat sürüyor: tamamlanır tamamlanmaz sıradaki adım açılır",
     WELCOME: "7 günlük Hoş Geldin ödülünü aç: ilk kutun Komuta Merkezi 2’ye hazırlar",
     welcomeEyebrow: "Son adım",
     welcomeTitle: "7 Günlük Hoş Geldin Ödülleri",

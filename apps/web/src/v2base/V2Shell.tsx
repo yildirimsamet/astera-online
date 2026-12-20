@@ -37,7 +37,7 @@ import { ArrivalCurtain, ScenePending } from './sceneReady.js';
 import { BattleLogSheet } from './BattleLogSheet.js';
 import { PracticeRaidScreen } from './PracticeRaidScreen.js';
 import {
-  TUTORIAL_STEPS, armySubStep, readFlags, tutorialFocusControl, tutorialOn, tutorialShopTab, tutorialStep, writeFlags,
+  TUTORIAL_STEPS, armySubStep, readFlags, tutorialFocusControl, tutorialOn, tutorialShopTab, tutorialStep, tutorialWaiting, writeFlags,
   type TutorialFlags, type TutorialStep,
 } from './tutorial.js';
 import { useBaseGame } from './baseGame.js';
@@ -288,7 +288,7 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
   const items = hud.empLeftMs > 0 ? darkened(drawn) : drawn;
   const trouble = draft ? layoutTrouble(settled, draft) : null;
   const moved = draft ? draftMoves(settled, draft).length : 0;
-  const machines = machinesOf(settled, now);
+  const machines = machinesOf(settled, now, lesson === 'COLLECT' ? 0 : undefined);
   const marks = new Map(marksOf(settled, machines, now).map((m) => [m.id, m.mark]));
   const news = shopNews(settled);
   const stateOf = new Map(machines.map((m) => [m.id, m.state]));
@@ -576,9 +576,13 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
   if (practicing) return createPortal(<PracticeRaidScreen onDone={() => { setPracticing(false); learn({ practiced: true }); }} />, document.body);
   const focusControl = lesson ? tutorialFocusControl(lesson, settled) : null;
   const lessonShopTab = lesson ? tutorialShopTab(lesson, settled) : null;
-  const lessonTitle = lesson === null ? '' : lesson === 'ARMY'
-    ? t(`base2.tutorial.ARMY_${armySubStep(settled)}`)
-    : t(`base2.tutorial.${lesson}`);
+  const lessonWaiting = lesson !== null && tutorialWaiting(lesson, settled);
+  const lessonSub = lesson === 'ARMY' ? armySubStep(settled) : null;
+  const lessonTitle = lesson === null ? '' : lessonWaiting
+    ? t('base2.tutorial.BUILDING')
+    : lesson === 'ARMY' && lessonSub !== null && lessonSub !== 'WAIT'
+      ? t(`base2.tutorial.ARMY_${lessonSub}`)
+      : t(`base2.tutorial.${lesson}`);
   const openShopForTutorial = () => {
     if (lessonShopTab) onShopShelf(lessonShopTab);
     else setShopOpen(true);
@@ -719,7 +723,6 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
             learn({ welcomeDone: true });
             playSound('claim');
             haptic('thunk');
-            void nativeMeta.logTutorialComplete();
           }} />
         </Sheet>
       )}

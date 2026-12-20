@@ -1,7 +1,8 @@
 import { TrainingDoor } from './onboarding/TrainingDoor.js';
 import { onlineManager, useQuery } from '@tanstack/react-query';
 import { gameCovered, sceneOwnsSession, useJump, useJumpPressed } from './starter/jump.js';
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { settleDoc } from '@astera/rules/base2d';
 import { useAnalyticsScreen } from './lib/playerAnalytics/useAnalyticsScreen.js';
 import { useTranslation } from 'react-i18next';
 import { useSession } from './session/useSession.js';
@@ -18,6 +19,7 @@ import { ApiError } from './api/client.js';
 import { keys } from './api/keys.js';
 import { gateOf } from './v2base/gate.js';
 import { atGalaxy, opened, shownPanel, type Place } from './v2base/place.js';
+import { readFlags, tutorialOn, tutorialStep } from './v2base/tutorial.js';
 import { LandingScreen } from './screens/LandingScreen.jsx';
 const StarterPreview = lazy(() => import('./starter/StarterPreview.js'));
 const BattleSimulator = lazy(() => import('./battle-simulator/BattleSimulator.js').then(module => ({ default: module.BattleSimulator })));
@@ -163,6 +165,18 @@ function SessionApp() {
   useLiveAlerts(ready && !academyReplay);
 
   const [place, setPlace] = useState<Place>({ panel: door === 'leave' ? 'ship' : null, base: false });
+  // Brand-new v2 commanders (onboarding active, KM 1) land straight on their 3D base so Step 1 starts immediately.
+  const autoOpenedBase = useRef(false);
+  useEffect(() => {
+    if (!signedIn) { autoOpenedBase.current = false; return; }
+    if (!ready || gate !== 'v2' || !v2Probe.data || autoOpenedBase.current) return;
+    autoOpenedBase.current = true;
+    if (!tutorialOn()) return;
+    const settled = settleDoc(v2Probe.data.doc, Math.max(Date.now(), v2Probe.data.doc.econ.settledAt));
+    if (tutorialStep(settled, readFlags()) !== null) {
+      setPlace((current) => (current.base || current.panel !== null ? current : { panel: null, base: true }));
+    }
+  }, [signedIn, ready, gate, v2Probe.data]);
   const panel = shownPanel(place);
   const toGalaxy = useCallback(() => { setPlace(atGalaxy()); }, []);
   const analyticsToken = useCallback(() => api.accessToken, [api]);

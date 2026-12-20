@@ -18,32 +18,43 @@ export function tutorialOn(): boolean {
 
 export const TUTORIAL_STEPS = ['TOWER', 'ARMY', 'PRACTICE', 'DOCK', 'COLLECT', 'WELCOME'] as const;
 export type TutorialStep = (typeof TUTORIAL_STEPS)[number];
-export type ArmySubStep = 'SHIPYARD' | 'HANGAR' | 'TRAIN';
+export type ArmySubStep = 'SHIPYARD' | 'HANGAR' | 'TRAIN' | 'WAIT';
 export type TutorialControl = 'BUILD' | 'ARMY' | 'ATTACK' | 'COLLECT' | 'WELCOME';
 export interface TutorialFlags { collected?: boolean; practiced?: boolean; skipped?: boolean; welcomeDone?: boolean }
 
-const has = (doc: BaseDoc, type: string, n = 1): boolean => doc.econ.buildings.filter((b) => b.type === type).length >= n;
+const hasBuilt = (doc: BaseDoc, type: string, n = 1): boolean =>
+  doc.econ.buildings.filter((b) => b.type === type && b.level >= 1).length >= n;
+const isBuilding = (doc: BaseDoc, type: string): boolean =>
+  doc.econ.buildings.some((b) => b.type === type && b.level === 0);
 
-/** Which part of Step 2 (ARMY) the commander needs next. */
+/** Which part of Step 2 (ARMY) the commander needs next. Waits while a prerequisite is still constructing at level 0. */
 export function armySubStep(doc: BaseDoc): ArmySubStep {
-  if (!has(doc, 'SHIPYARD')) return 'SHIPYARD';
-  if (!has(doc, 'FLEET_HANGAR')) return 'HANGAR';
+  if (!hasBuilt(doc, 'SHIPYARD')) return isBuilding(doc, 'SHIPYARD') ? 'WAIT' : 'SHIPYARD';
+  if (!hasBuilt(doc, 'FLEET_HANGAR')) return isBuilding(doc, 'FLEET_HANGAR') ? 'WAIT' : 'HANGAR';
   return 'TRAIN';
 }
 
 export function tutorialStep(doc: BaseDoc, flags: TutorialFlags, welcomeOpened = 0): TutorialStep | null {
   if (flags.skipped || flags.welcomeDone || commandCenterLevel(doc.econ) >= 2) return null;
-  if (!has(doc, 'BASTION')) return 'TOWER';
+  if (!hasBuilt(doc, 'BASTION')) return 'TOWER';
   if (doc.army.length === 0 && doc.training.length === 0) return 'ARMY';
   if (!flags.practiced) return 'PRACTICE';
-  if (!has(doc, 'BUILDER_DOCK', 2)) return 'DOCK';
+  if (!hasBuilt(doc, 'BUILDER_DOCK', 2)) return 'DOCK';
   if (!flags.collected) return 'COLLECT';
   if (welcomeOpened < 1) return 'WELCOME';
   return null;
 }
 
-/** Which HUD control the current onboarding step points the commander at. */
-export function tutorialFocusControl(step: TutorialStep, doc: BaseDoc): TutorialControl {
+/** True while the current step's building is actively under construction (level 0), avoiding premature NO_BUILDER/NO_ROOM taps. */
+export function tutorialWaiting(step: TutorialStep, doc: BaseDoc): boolean {
+  if (step === 'TOWER') return isBuilding(doc, 'BASTION');
+  if (step === 'ARMY') return armySubStep(doc) === 'WAIT';
+  return false;
+}
+
+/** Which HUD control the current onboarding step points the commander at (null while waiting on active construction). */
+export function tutorialFocusControl(step: TutorialStep, doc: BaseDoc): TutorialControl | null {
+  if (tutorialWaiting(step, doc)) return null;
   switch (step) {
     case 'TOWER': return 'BUILD';
     case 'ARMY': return armySubStep(doc) === 'TRAIN' ? 'ARMY' : 'BUILD';
@@ -56,6 +67,7 @@ export function tutorialFocusControl(step: TutorialStep, doc: BaseDoc): Tutorial
 
 /** Which shop shelf the current step opens when the commander taps Build (or the banner CTA). */
 export function tutorialShopTab(step: TutorialStep, doc: BaseDoc): ShopTab | null {
+  if (tutorialWaiting(step, doc)) return null;
   if (step === 'TOWER') return 'DEFENSE';
   if (step === 'ARMY') return armySubStep(doc) === 'TRAIN' ? null : 'ARMY';
   if (step === 'DOCK') return 'RESOURCES';

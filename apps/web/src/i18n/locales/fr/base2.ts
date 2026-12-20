@@ -491,6 +491,7 @@ export const base2 = {
     PRACTICE: "Attaque l’avant-poste neutre avec 5 essaims prêtés pour apprendre le raid",
     DOCK: "Prends un deuxième drone de construction : deux chantiers à la fois",
     COLLECT: "Touche la raffinerie marquée pour récolter l’alliage",
+    BUILDING: "Construction en cours : l’étape suivante s’ouvre dès qu’elle est terminée",
     WELCOME: "Ouvre tes récompenses de bienvenue sur 7 jours : le jour 1 prépare le centre niveau 2",
     welcomeEyebrow: "Dernière étape",
     welcomeTitle: "Récompenses de bienvenue (7 jours)",

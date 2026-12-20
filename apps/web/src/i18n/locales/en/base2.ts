@@ -492,6 +492,7 @@ export const base2 = {
     PRACTICE: "Raid the neutral outpost with 5 lent Swarms: learn to attack here",
     DOCK: "Get a second builder drone: two jobs run at once",
     COLLECT: "Tap the marked refinery to collect alloy: your storage fills",
+    BUILDING: "Building in progress: the next step opens as soon as it finishes",
     WELCOME: "Open your 7-day Welcome rewards: Day 1 gets you ready for Command Center 2",
     welcomeEyebrow: "Final step",
     welcomeTitle: "7-Day Welcome Rewards",

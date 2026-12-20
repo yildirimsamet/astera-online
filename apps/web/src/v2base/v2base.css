@@ -143,9 +143,6 @@
   0%, 100% { transform: translate(-50%, 0); }
   50% { transform: translate(-50%, -4px); }
 }
-@media (prefers-reduced-motion: reduce) {
-  .v2-tutorial__cue::before { animation: none; }
-}
 /* Production stopped (owner 2026-12-09): the warning reads whole, the way back waits at the bottom between the thumbs. */
 .v2-base__start {
   position: absolute;
