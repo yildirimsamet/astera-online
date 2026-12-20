@@ -126,4 +126,48 @@ describe('v2 trophy scoring consistency across galaxy podium and clans', () => {
       { playerId: pC.id, dominion: 250 },
     ]);
   });
+
+  it('founds a v2 clan at KM 3 (not KM 7), blocks UNDER_ATTACK, creates level null, and debits v2_bases', async () => {
+    const postCreate = (key: string) => t.app.inject({
+      method: 'POST', url: '/api/clan/create',
+      headers: { ...a.headers, 'idempotency-key': key },
+      payload: { name: 'Vanguard Three', tag: 'VG3', description: 'v2', recruiting: true },
+    });
+    // At KM 1: creationState reports requiredCoreLevel = 3 (v2 KM 3), founding fails with CLAN_CORE_REQUIRED.
+    const homeBefore = (await a.call('GET', '/api/clan/me')).json<{ creation: { coreLevel: number; requiredCoreLevel: number } }>();
+    expect(homeBefore.creation.requiredCoreLevel).toBe(3);
+
+    const tooLow = await postCreate('clan-low-0001');
+    expect(tooLow.statusCode, tooLow.body).toBe(409);
+    expect(tooLow.json()).toMatchObject({ error: 'CLAN_CORE_REQUIRED' });
+
+    // Upgrade to KM 3 with 3,000 Alloy / 2,000 Crystal
+    await t.setHome(a, {
+      doc: (doc) => ({
+        ...doc,
+        econ: {
+          ...doc.econ,
+          buildings: doc.econ.buildings.map((b) => (b.type === 'COMMAND_CENTER' ? { ...b, level: 3 } : b)),
+          resources: { ALLOY: 3_000, CRYSTAL: 2_000, DEUTERIUM: 50 },
+        },
+      }),
+    });
+
+    // Blocked while UNDER_ATTACK
+    await t.db.update(v2Bases).set({ underAttackRaidId: '00000000-0000-4000-8000-000000000099' }).where(eq(v2Bases.accountId, a.id));
+    const blocked = await postCreate('clan-atk-0002');
+    expect(blocked.statusCode, blocked.body).toBe(409);
+    expect(blocked.json()).toMatchObject({ error: 'UNDER_ATTACK' });
+    await t.db.update(v2Bases).set({ underAttackRaidId: null }).where(eq(v2Bases.accountId, a.id));
+
+    // Succeeds at KM 3, creates clan with level = null (no v1 war level), debits 2,000 A / 1,000 C from v2_bases
+    const ok = await postCreate('clan-ok-0003');
+    expect(ok.statusCode, ok.body).toBe(200);
+    const createdClanId = ok.json<{ clanId: string }>().clanId;
+    const [clanRow] = await t.db.select({ level: clans.level }).from(clans).where(eq(clans.id, createdClanId));
+    expect(clanRow?.level).toBeNull();
+    const baseAfter = await t.view(a);
+    expect(baseAfter.doc.econ.resources.ALLOY).toBe(1_000);
+    expect(baseAfter.doc.econ.resources.CRYSTAL).toBe(1_000);
+  });
 });

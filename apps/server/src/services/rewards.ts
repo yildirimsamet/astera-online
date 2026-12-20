@@ -14,6 +14,7 @@ import {
   type RewardMetric,
   type RewardScope,
 } from '@astera/rules';
+import { commandCenterLevel, settleDoc } from '@astera/rules/base2d';
 import type { Clock } from '../clock.js';
 import type { Db, Tx } from '../db/client.js';
 import { normaliseUsername } from '../auth/credentials.js';
@@ -45,6 +46,7 @@ import { type planetView, loadPlanetViewData, buildPlanetResult } from './planet
 import { publish, publishReward } from '../stream/bus.js';
 import { lockBases, saveBase, settleRow } from './v2/base.js';
 import { creditSettledGems } from './v2/gems.js';
+import { settleMyRaids } from './v2/raids.js';
 
 /**
  * WHAT THE PLAYER HAS DONE, AND WHAT THE GAME OWES THEM FOR IT.
@@ -108,24 +110,16 @@ interface Standing {
  * neither filter — but the swap is precisely why this reads `kind` explicitly
  * instead of "every mission that left here".
  */
-async function flightCounts(tx: Tx, planetId: string): Promise<{ probes: number; raided: number }> {
+async function flightCounts(tx: Tx, planetId: string, playerId: string): Promise<{ probes: number; raided: number }> {
   const rows = await tx
     .select({
-      probes: sql<number>`count(*) filter (where ${missions.kind} = 'probe')::int`,
+      // Only outbound probes owned by this commander count — returning enemy probes carry originPlanetId = target!
+      probes: sql<number>`count(*) filter (where ${missions.kind} = 'probe' and ${missions.parentMissionId} is null and ${missions.ownerPlayerId} = ${playerId})::int`,
       // A raid called back (K8) raided nothing: it turned before it arrived.
       raided: sql<number>`count(distinct ${missions.targetPlanetId})
                           filter (where ${missions.kind} = 'attack' and ${missions.recalledAt} is null)::int`,
     })
     .from(missions)
-    /**
-     * A CANCELLED MISSION IS NOT AN ACT THE PLAYER PERFORMED.
-     *
-     * `abandon()` writes that status when a flight's scheduled event has failed
-     * permanently: the ships are handed back, nothing was fought and nothing was
-     * scouted. Counting it would pay a reward for a SERVER FAULT — quietly, and
-     * only on the days something was already going wrong, which is the worst
-     * possible time to also be handing out alloy.
-     */
     .where(
       and(eq(missions.originPlanetId, planetId), sql`${missions.status} <> 'cancelled'`),
     );
@@ -135,17 +129,13 @@ async function flightCounts(tx: Tx, planetId: string): Promise<{ probes: number;
 /**
  * MINING RUNS THAT REACHED WHAT THEY WERE AIMED AT.
  *
- * `status <> 'outbound'` is the whole rule and it is not pedantry. A run in the
- * air has decided nothing — the rock may be stripped by the time the craft gets
- * there, which is the race D19 exists to create — so counting the LAUNCH would
- * pay for pressing a button. `outbound` becomes `returning` in the arrival
- * handler, at the moment the ore is actually claimed.
+ * Recalled runs (`recalledAt IS NOT NULL`) turned back before contact and must never count.
  */
 async function miningCounts(tx: Tx, planetId: string): Promise<{ rocks: number; wrecks: number }> {
   const rows = await tx
     .select({ kind: miningRuns.targetKind, n: sql<number>`count(*)::int` })
     .from(miningRuns)
-    .where(and(eq(miningRuns.planetId, planetId), sql`${miningRuns.status} <> 'outbound'`))
+    .where(and(eq(miningRuns.planetId, planetId), sql`${miningRuns.status} <> 'outbound'`, isNull(miningRuns.recalledAt)))
     .groupBy(miningRuns.targetKind);
   const of = (k: string): number => rows.find((r) => r.kind === k)?.n ?? 0;
   return { rocks: of('asteroid'), wrecks: of('debris') };
@@ -253,7 +243,7 @@ async function v2RaidVictories(tx: Tx, accountId: string): Promise<number> {
 async function assemble(tx: Tx, standing: Standing): Promise<RewardsView> {
   if (standing.v2) {
     const [flights, mining, seasonGrants, accountGrants, raidsWon] = await Promise.all([
-      flightCounts(tx, standing.planetId),
+      flightCounts(tx, standing.planetId, standing.playerId),
       miningCounts(tx, standing.planetId),
       seasonGrantsOf(tx, standing.playerId),
       accountGrantsOf(tx, standing.accountId),
@@ -304,7 +294,7 @@ async function assemble(tx: Tx, standing: Standing): Promise<RewardsView> {
   }
 
   const [flights, mining, seasonGrants, accountGrants, pirates] = await Promise.all([
-    flightCounts(tx, standing.planetId),
+    flightCounts(tx, standing.planetId, standing.playerId),
     miningCounts(tx, standing.planetId),
     seasonGrantsOf(tx, standing.playerId),
     accountGrantsOf(tx, standing.accountId),
@@ -415,8 +405,11 @@ async function standingOf(tx: Tx, planet: LockedPlanet): Promise<Standing> {
   const builtEver: Fleet = worldRows[0]?.builtEver ?? {};
   const v2 = baseApplies(planet.rulesetVersion);
   const v2Row = v2
-    ? (await tx.select({ km: v2Bases.km, trophies: v2Bases.trophies }).from(v2Bases).where(eq(v2Bases.accountId, accountId)).limit(1))[0]
+    ? (await tx.select({ km: v2Bases.km, trophies: v2Bases.trophies, doc: v2Bases.doc }).from(v2Bases).where(eq(v2Bases.accountId, accountId)).limit(1))[0]
     : undefined;
+  const settledV2Km = v2Row
+    ? Math.max(v2Row.km, commandCenterLevel(settleDoc(v2Row.doc, Math.max(planet.now.getTime(), v2Row.doc.econ.settledAt)).econ))
+    : 1;
 
   return {
     planetId: planet.planetId,
@@ -427,7 +420,7 @@ async function standingOf(tx: Tx, planet: LockedPlanet): Promise<Standing> {
     builtDarts: builtEver.DART ?? 0,
     academyStep: worldRows[0]?.academyStep ?? null,
     v2,
-    v2Km: v2Row?.km ?? 1,
+    v2Km: settledV2Km,
     v2Trophies: v2Row?.trophies ?? 0,
   };
 }
@@ -550,11 +543,13 @@ export async function claimReward(
   if (v2Owner) {
     const ref = findV2RewardTier(id);
     if (!ref) throw new GameError('NO_SUCH_REWARD', 'No such reward', 404);
+    await settleMyRaids(db, v2Owner.accountId, clock);
     const now = clock.now();
     return db.transaction(async (tx) => {
       const [row] = await lockBases(tx, [v2Owner.accountId]);
       if (row?.planetId !== planetId) throw new GameError('PLANET_NOT_OWNED', 'That world has no commander', 403);
       if (row.underAttackRaidId !== null) throw new GameError('UNDER_ATTACK', 'Your base is under attack', 409);
+      const settled = await settleRow(tx, row, now);
       const standing: Standing = {
         planetId: row.planetId,
         playerId: row.home.playerId,
@@ -564,7 +559,7 @@ export async function claimReward(
         builtDarts: 0,
         academyStep: null,
         v2: true,
-        v2Km: row.km,
+        v2Km: Math.max(row.km, commandCenterLevel(settled.econ)),
         v2Trophies: row.trophies,
       };
       const view = await assemble(tx, standing);
@@ -582,7 +577,6 @@ export async function claimReward(
       if (!(await writeClaim(tx, ref.chain.scope, standing, { now, playerId: row.home.playerId }, ref.id, tier))) {
         throw new GameError('REWARD_TAKEN', 'You have already taken that reward');
       }
-      const settled = await settleRow(tx, row, now);
       const withResources = {
         ...settled,
         econ: {
@@ -595,14 +589,16 @@ export async function claimReward(
         },
       };
       const gems = tier.gems ?? 0;
+      let creditedGems = 0;
       if (gems > 0) {
-        await creditSettledGems(tx, row, withResources, gems, 'MILESTONE_REWARD', `reward:${row.accountId}:${ref.id}`, now);
+        const res = await creditSettledGems(tx, row, withResources, gems, 'MILESTONE_REWARD', `reward:${row.accountId}:${ref.id}`, now);
+        creditedGems = res.applied ? gems : 0;
       } else {
         await saveBase(tx, row, withResources, now);
         await publish(tx, row.home.playerId, 'build_complete');
       }
       return {
-        granted: { alloy: tier.alloy, crystal: tier.crystal, deuterium: tier.deuterium, gems },
+        granted: { alloy: tier.alloy, crystal: tier.crystal, deuterium: tier.deuterium, gems: creditedGems },
         rewards: await assemble(tx, standing),
         planet: await loadPlanetViewData(tx, planetId, clock),
       };
@@ -685,11 +681,13 @@ export async function claimAllRewards(
 }> {
   const v2Owner = await v2OwnerOf(db, planetId);
   if (v2Owner) {
+    await settleMyRaids(db, v2Owner.accountId, clock);
     const now = clock.now();
     return db.transaction(async (tx) => {
       const [row] = await lockBases(tx, [v2Owner.accountId]);
       if (row?.planetId !== planetId) throw new GameError('PLANET_NOT_OWNED', 'That world has no commander', 403);
       if (row.underAttackRaidId !== null) throw new GameError('UNDER_ATTACK', 'Your base is under attack', 409);
+      const settled = await settleRow(tx, row, now);
       const standing: Standing = {
         planetId: row.planetId,
         playerId: row.home.playerId,
@@ -699,7 +697,7 @@ export async function claimAllRewards(
         builtDarts: 0,
         academyStep: null,
         v2: true,
-        v2Km: row.km,
+        v2Km: Math.max(row.km, commandCenterLevel(settled.econ)),
         v2Trophies: row.trophies,
       };
       const view = await assemble(tx, standing);
@@ -715,7 +713,6 @@ export async function claimAllRewards(
           granted.deuterium += tier.deuterium;
           const tierGems = tier.gems ?? 0;
           if (tierGems > 0) {
-            granted.gems += tierGems;
             gemEntries.push({ ref: `reward:${row.accountId}:${tier.id}`, amount: tierGems });
           }
           count += 1;
@@ -723,13 +720,13 @@ export async function claimAllRewards(
       }
       if (count === 0) throw new GameError('REWARD_NONE', 'Nothing is waiting to be taken');
 
-      const settled = await settleRow(tx, row, now);
       let runningGems = settled.econ.gems;
       for (const entry of gemEntries) {
         const [seen] = await tx.select({ id: v2GemLedger.id }).from(v2GemLedger)
           .where(and(eq(v2GemLedger.reason, 'MILESTONE_REWARD'), eq(v2GemLedger.ref, entry.ref))).limit(1);
         if (seen) continue;
         runningGems += entry.amount;
+        granted.gems += entry.amount;
         await tx.insert(v2GemLedger).values({
           accountId: row.accountId,
           delta: entry.amount,

@@ -8,6 +8,8 @@ import type { Fleet, Resources } from './types.js';
 export const CLAN = {
   maxMembers: 5,
   founderCoreLevel: 7,
+  /** v2 base seasons (KM max 10): KM 3 matches early-game clan founding alongside the 2k A / 1k C fee. */
+  founderKmLevel: 3,
   /** The owner's price (2026-10-16), fixed rather than an income multiple. */
   creationCost: { alloy: 2_000, crystal: 1_000, deuterium: 0 },
   nameMinChars: 3,

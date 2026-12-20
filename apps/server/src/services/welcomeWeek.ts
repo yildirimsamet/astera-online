@@ -8,6 +8,7 @@ import { capitalPlanet } from './ownership.js';
 import { GameError, refreshWealth, saveResources, withPlanetLock } from './planet.js';
 import { lockBases, saveBase, settleRow } from './v2/base.js';
 import { creditSettledGems } from './v2/gems.js';
+import { settleMyRaids } from './v2/raids.js';
 
 /**
  * Where the box goes:
@@ -93,6 +94,7 @@ export async function openWelcomeBox(db: Db, accountId: string, clock: Clock) {
   if (!to) throw new GameError('WELCOME_NOT_ELIGIBLE', 'This account has no welcome week', 404);
   const now = clock.now();
   if (to.v2) {
+    await settleMyRaids(db, accountId, clock);
     const granted = await db.transaction(async (tx) => {
       const [row] = await lockBases(tx, [accountId]);
       if (!row) throw new GameError('WELCOME_NOT_ELIGIBLE', 'This account has no welcome week', 404);

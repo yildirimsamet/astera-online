@@ -1,7 +1,7 @@
 import { MULTI_WORLD, dominion as ledgerDominion } from '@astera/rules';
-import { and, asc, desc, eq, notInArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, isNull, notInArray, sql } from 'drizzle-orm';
 import type { Queryable } from '../db/client.js';
-import { clans, planets, players, v2Bases } from '../db/schema.js';
+import { accounts, clans, planets, players, v2Bases } from '../db/schema.js';
 
 /** Canonical integer score expressions used by every public projection. */
 export const playerDominionSql = sql<number>`
@@ -101,13 +101,15 @@ export async function v2TrophyPodium(
       and(eq(planets.controllerPlayerId, players.id), eq(planets.kind, 'CAPITAL')),
     )
     .innerJoin(v2Bases, eq(v2Bases.accountId, players.accountId))
+    .innerJoin(accounts, eq(accounts.id, players.accountId))
     .where(and(
       eq(players.seasonId, seasonId),
+      isNull(v2Bases.silentSince),
       excludedPlayerIds.size > 0
         ? notInArray(players.id, [...excludedPlayerIds])
         : undefined,
     ))
-    .orderBy(desc(v2Bases.trophies), desc(v2Bases.km), asc(players.joinedAt), asc(players.id))
+    .orderBy(desc(v2Bases.trophies), desc(v2Bases.km), asc(accounts.displayName), asc(players.id))
     .limit(3);
   return new Map(rows.map((row, index) => [row.playerId, (index + 1) as 1 | 2 | 3]));
 }

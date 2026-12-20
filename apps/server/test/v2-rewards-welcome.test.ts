@@ -188,4 +188,38 @@ describe('Faz 4: v2 welcome week & milestone rewards', () => {
     expect(ledger).toHaveLength(6);
     expect(ledger.reduce((sum, r) => sum + r.delta, 0)).toBe(38);
   });
+
+  it('excludes recalled asteroid runs from MINE and enemy returning probes from PROBE', async () => {
+    const now = t.clock.now();
+    const row = await t.row(me);
+    const enemy = await t.commander('ProbeVisitor');
+    expect((await enemy.call('GET', '/api/v2/base')).statusCode).toBe(200);
+    const enemyRow = await t.row(enemy);
+    const [myPlayer] = await t.db.select().from(players).where(eq(players.accountId, me.id));
+    const [enemyPlayer] = await t.db.select().from(players).where(eq(players.accountId, enemy.id));
+
+    // Seed 5 recalled mining runs (recalledAt != null) — must NOT count for MINE!
+    await t.db.insert(miningRuns).values(Array.from({ length: 5 }, (_, i) => ({
+      seasonId: myPlayer!.seasonId, planetId: row.planetId, ownerPlayerId: myPlayer!.id,
+      targetKind: 'asteroid' as const, asteroidIndex: i + 1, status: 'done' as const,
+      craft: 1, holdEach: 100, interceptX: 0, interceptY: 0, interceptZ: 0,
+      departAt: now, arriveAt: now, recalledAt: now, homeAt: now,
+    })));
+    // Seed enemy probe outbound + return leg (return leg has originPlanetId = me.planetId & parentMissionId != null)
+    const [enemyOut] = await t.db.insert(missions).values({
+      seasonId: myPlayer!.seasonId, ownerPlayerId: enemyPlayer!.id,
+      originPlanetId: enemyRow.planetId, targetPlanetId: row.planetId,
+      kind: 'probe', status: 'resolved', distance: 100, fuelPaid: 0, departAt: now, arriveAt: now, fleet: {},
+    }).returning({ id: missions.id });
+    await t.db.insert(missions).values({
+      seasonId: myPlayer!.seasonId, ownerPlayerId: enemyPlayer!.id,
+      originPlanetId: row.planetId, targetPlanetId: enemyRow.planetId,
+      parentMissionId: enemyOut!.id,
+      kind: 'probe', status: 'resolved', distance: 100, fuelPaid: 0, departAt: now, arriveAt: now, fleet: {},
+    });
+
+    const view = (await me.call('GET', '/api/rewards')).json<{ chains: { id: string; progress: number }[] }>();
+    expect(view.chains.find((c) => c.id === 'MINE')?.progress).toBe(0);
+    expect(view.chains.find((c) => c.id === 'PROBE')?.progress).toBe(0);
+  });
 });

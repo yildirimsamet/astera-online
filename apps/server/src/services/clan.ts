@@ -29,6 +29,7 @@ import {
   normaliseClanName,
   normaliseClanTag,
 } from '@astera/rules';
+import { commandCenterLevel, settleDoc } from '@astera/rules/base2d';
 import { addMinutes, type Clock } from '../clock.js';
 import type { Db, Queryable, Tx } from '../db/client.js';
 import {
@@ -49,7 +50,7 @@ import {
   v2Bases,
   type ClanMembershipRole,
 } from '../db/schema.js';
-import { publishPrivate, publishShard, type ClanPrivateEventKind } from '../stream/bus.js';
+import { publish, publishPrivate, publishShard, type ClanPrivateEventKind } from '../stream/bus.js';
 import {
   activeClanMembership,
   activeClanPlayerIds,
@@ -75,6 +76,7 @@ import {
 } from './clanWar.js';
 import { releaseClanSupport } from './clanSupport.js';
 import { prepareClanMonuments, promoteClanMonuments, releaseClanMonuments } from './monumentMembership.js';
+import { lockBases, saveBase, settleRow } from './v2/base.js';
 
 export interface ClanActor {
   playerId: string;
@@ -681,8 +683,24 @@ export async function readClanBadge(db: Db, accountId: string, now: Date) {
   };
 }
 
-async function creationState(db: Queryable, actor: ClanActor) {
+async function creationState(db: Queryable, actor: ClanActor, rulesetVersion: number, now: Date) {
   const capital = await capitalPlanet(db, actor.playerId);
+  if (baseApplies(rulesetVersion)) {
+    const [base] = await db.select({ doc: v2Bases.doc, km: v2Bases.km }).from(v2Bases)
+      .where(eq(v2Bases.accountId, actor.accountId)).limit(1);
+    const settled = base ? settleDoc(base.doc, Math.max(now.getTime(), base.doc.econ.settledAt)) : null;
+    const km = settled ? Math.max(base?.km ?? 1, commandCenterLevel(settled.econ)) : 1;
+    const alloy = settled ? settled.econ.resources.ALLOY : capital.alloy;
+    const crystal = settled ? settled.econ.resources.CRYSTAL : capital.crystal;
+    return {
+      capitalPlanetId: capital.id,
+      coreLevel: km,
+      requiredCoreLevel: CLAN.founderKmLevel,
+      cost: CLAN.creationCost,
+      affordable: alloy >= CLAN.creationCost.alloy && crystal >= CLAN.creationCost.crystal,
+      unlockedAt: actor.clanLockedUntil?.toISOString() ?? null,
+    };
+  }
   const [core] = await db.select({ level: buildings.level }).from(buildings).where(and(
     eq(buildings.planetId, capital.id),
     eq(buildings.type, 'CORE'),
@@ -700,7 +718,7 @@ async function creationState(db: Queryable, actor: ClanActor) {
 
 export async function readClanHome(db: Db, accountId: string, now: Date) {
   const actor = await clanActor(db, accountId);
-  await assertClanRuleset(db, actor.seasonId);
+  const season = await assertClanRuleset(db, actor.seasonId);
   const membership = await activeClanMembership(db, actor.playerId);
   if (!membership) {
     const [requests, [depot]] = await Promise.all([
@@ -737,7 +755,7 @@ export async function readClanHome(db: Db, accountId: string, now: Date) {
         resolvedAt: request.resolvedAt?.toISOString() ?? null,
       })),
       depot: depot ?? { alloy: 0, crystal: 0, deuterium: 0 },
-      creation: await creationState(db, actor),
+      creation: await creationState(db, actor, season.rulesetVersion, now),
     };
   }
 
@@ -844,21 +862,38 @@ export async function createClan(
   }
   assertRecruitmentUnlocked(input.actor, now);
   const capital = await capitalPlanet(tx, input.actor.playerId);
-  const monumentTargets = await prepareClanMonuments(tx, { playerIds: [input.actor.playerId], now, adminUsernames: input.adminUsernames });
-  const locked = await loadLocked(tx, capital.id, input.clock, { expectedPlayerId: input.actor.playerId });
   const season = await assertClanRuleset(tx, input.actor.seasonId);
   if (season.status !== 'live') throw new GameError('SEASON_FROZEN', 'That season is over', 409);
+  const v2 = baseApplies(season.rulesetVersion);
+  const monumentTargets = v2 ? [] : await prepareClanMonuments(tx, { playerIds: [input.actor.playerId], now, adminUsernames: input.adminUsernames });
+  let locked: Awaited<ReturnType<typeof loadLocked>> | null = null;
+  let v2Row: Awaited<ReturnType<typeof lockBases>>[number] | undefined;
+  let v2Settled: Awaited<ReturnType<typeof settleRow>> | null = null;
+  if (v2) {
+    [v2Row] = await lockBases(tx, [input.actor.accountId]);
+    if (!v2Row) throw new GameError('PLANET_NOT_OWNED', 'That world has no commander', 403);
+    if (v2Row.underAttackRaidId !== null) throw new GameError('UNDER_ATTACK', 'Your base is under attack', 409);
+    v2Settled = await settleRow(tx, v2Row, now);
+  } else {
+    locked = await loadLocked(tx, capital.id, input.clock, { expectedPlayerId: input.actor.playerId });
+  }
   await lockClanPlayers(tx, [input.actor.playerId]);
   await assertLockedRecruitmentUnlocked(tx, input.actor.playerId, now);
   if (await activeClanMembership(tx, input.actor.playerId)) {
     throw new GameError('ALREADY_IN_CLAN', 'Leave your current clan first', 409);
   }
-  if (locked.buildings.CORE < CLAN.founderCoreLevel) {
+  const requiredLevel = v2 ? CLAN.founderKmLevel : CLAN.founderCoreLevel;
+  const currentLevel = v2 && v2Settled && v2Row
+    ? Math.max(v2Row.km, commandCenterLevel(v2Settled.econ))
+    : (locked?.buildings.CORE ?? 0);
+  if (currentLevel < requiredLevel) {
     throw new GameError('CLAN_CORE_REQUIRED', 'Raise the capital Command Core first', 409, {
-      required: CLAN.founderCoreLevel,
+      required: requiredLevel,
     });
   }
-  if (locked.alloy < CLAN.creationCost.alloy || locked.crystal < CLAN.creationCost.crystal) {
+  const haveAlloy = v2 && v2Settled ? v2Settled.econ.resources.ALLOY : (locked?.alloy ?? 0);
+  const haveCrystal = v2 && v2Settled ? v2Settled.econ.resources.CRYSTAL : (locked?.crystal ?? 0);
+  if (haveAlloy < CLAN.creationCost.alloy || haveCrystal < CLAN.creationCost.crystal) {
     throw new GameError('CLAN_COST_REQUIRED', 'The capital cannot pay the founding cost', 409, {
       alloy: CLAN.creationCost.alloy,
       crystal: CLAN.creationCost.crystal,
@@ -909,13 +944,29 @@ export async function createClan(
     matureAt: now,
     aidPolicyChangedAt: now,
   });
-  await promoteClanMonuments(tx, monumentTargets, input.actor.playerId, clan.id, now);
-  await saveResources(tx, capital.id, {
-    alloy: locked.alloy - CLAN.creationCost.alloy,
-    crystal: locked.crystal - CLAN.creationCost.crystal,
-    deuterium: locked.deuterium,
-  });
-  await recomputePlayerWealth(tx, input.actor.playerId, input.clock.now());
+  if (v2 && v2Row && v2Settled) {
+    const nextDoc = {
+      ...v2Settled,
+      econ: {
+        ...v2Settled.econ,
+        resources: {
+          ALLOY: v2Settled.econ.resources.ALLOY - CLAN.creationCost.alloy,
+          CRYSTAL: v2Settled.econ.resources.CRYSTAL - CLAN.creationCost.crystal,
+          DEUTERIUM: v2Settled.econ.resources.DEUTERIUM,
+        },
+      },
+    };
+    await saveBase(tx, v2Row, nextDoc, now);
+    await publish(tx, input.actor.playerId, 'build_complete');
+  } else if (locked) {
+    await promoteClanMonuments(tx, monumentTargets, input.actor.playerId, clan.id, now);
+    await saveResources(tx, capital.id, {
+      alloy: locked.alloy - CLAN.creationCost.alloy,
+      crystal: locked.crystal - CLAN.creationCost.crystal,
+      deuterium: locked.deuterium,
+    });
+    await recomputePlayerWealth(tx, input.actor.playerId, input.clock.now());
+  }
   await recordClanEvent(tx, {
     seasonId: input.actor.seasonId,
     clanId: clan.id,
