@@ -73,7 +73,8 @@ COPY --from=web-build /app/apps/web/dist /
 # box's own copy (`--build-context refs=…`) and it is only bind-mounted here.
 FROM web-build AS ota-build
 ARG OTA_API_URL=https://asteraonline.space
-ENV VITE_ASTERA_PLATFORM=native-production VITE_ASTERA_API_URL=$OTA_API_URL VITE_GA_ID="" ASTERA_REF_ASSETS_DIR=/refs
+ARG VITE_REVENUECAT_ANDROID_KEY=""
+ENV VITE_ASTERA_PLATFORM=native-production VITE_ASTERA_API_URL=$OTA_API_URL VITE_GA_ID="" VITE_REVENUECAT_ANDROID_KEY=$VITE_REVENUECAT_ANDROID_KEY ASTERA_REF_ASSETS_DIR=/refs
 RUN --mount=type=bind,from=refs,target=/refs --mount=type=secret,id=sentry_auth,env=SENTRY_AUTH_TOKEN \
     pnpm --filter @astera/web exec vite build --configLoader runner \
  && pnpm --filter @astera/web exec tsx otaPack.ts mobile-dist/native-production /ota "$ASTERA_GIT_COMMIT" "$OTA_API_URL"

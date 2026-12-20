@@ -333,7 +333,7 @@ async function main(): Promise<void> {
         break;
       }
       case 'migrate': {
-        await runMigrations(db);
+        await runMigrations(db, { engineMode: env.ASTERA_ENGINE_MODE });
         console.log('migrations applied');
         return;
       }

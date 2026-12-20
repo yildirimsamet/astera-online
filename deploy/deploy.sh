@@ -188,8 +188,11 @@ OTA_ROOT=/var/www/astera-ota
 rm -rf "$OTA_STAGE"
 ARENA_REFS=$(grep -E '^ARENA_REF_HOST_DIR=' .env | cut -d= -f2- || true)
 ARENA_REFS=${ARENA_REFS:-/opt/astera/arena-refs}
+REVENUECAT_ANDROID_KEY=$(grep -E '^VITE_REVENUECAT_ANDROID_KEY=' .env | cut -d= -f2- || true)
+REVENUECAT_ANDROID_KEY=${REVENUECAT_ANDROID_KEY:-${VITE_REVENUECAT_ANDROID_KEY:-}}
 docker build --target ota-dist --build-context "refs=${ARENA_REFS}" --build-arg "VITE_GA_ID=${GA_ID}" \
   --build-arg "VITE_ASTERA_PLAYER_ANALYTICS=${PLAYER_ANALYTICS}" --build-arg "ASTERA_GIT_COMMIT=${PLAYER_ANALYTICS_REVISION}" \
+  --build-arg "VITE_REVENUECAT_ANDROID_KEY=${REVENUECAT_ANDROID_KEY}" \
   --secret id=sentry_auth,env=SENTRY_AUTH_TOKEN --output "type=local,dest=$OTA_STAGE" .
 [[ -f "$OTA_STAGE/latest.json" ]] || { echo "App update build produced no latest.json."; exit 1; }
 

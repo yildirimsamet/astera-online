@@ -1,5 +1,6 @@
 import { clanAidTravelMinutes } from './clan.js';
 import { combat2dApplies } from './combat2dRuleset.js';
+import { baseApplies } from './baseRuleset.js';
 import { MULTI_WORLD } from './constants.js';
 import { hangarCapacity } from './economy.js';
 import { fleetEscapeApplies } from './escape.js';
@@ -31,7 +32,7 @@ export const CLAN_SUPPORT = {
 
 /** Whether a season was dealt the clan defence support. Never inside a running one. */
 export const clanDefenseApplies = (rulesetVersion: number): boolean =>
-  rulesetVersion >= MULTI_WORLD.clanDefenseRulesetVersion;
+  rulesetVersion >= MULTI_WORLD.clanDefenseRulesetVersion && !baseApplies(rulesetVersion);
 
 /**
  * THE DEFENCE POSTURE OF ONE WORLD — two independent toggles, stored as one value.

@@ -1,3 +1,4 @@
+import { baseApplies } from '../baseRuleset.js';
 import type { CombatSide } from '../combat.js';
 import type { Grade } from '../types.js';
 import { levelOf } from './progression.js';
@@ -5,14 +6,15 @@ import type { ShipClass } from './classes.js';
 
 /** A season dealt at this ruleset carries escorts from its start. */
 export const ADMIRAL_RULESET = 19;
-export const admiralApplies = (rulesetVersion: number): boolean => rulesetVersion >= ADMIRAL_RULESET;
+export const admiralApplies = (rulesetVersion: number): boolean =>
+  rulesetVersion >= ADMIRAL_RULESET && !baseApplies(rulesetVersion);
 /**
  * Escorts are open: dealt with the season, or switched on in a live one from `admiralStartsAt`
  * (owner 2026-10-26: "canlı aktif sezonda açıcaz"). An escort changes no battle it does not join,
  * so a live season can take it mid-way; one already in the air keeps the rules it left with.
  */
 export const admiralOpen = (season: { rulesetVersion: number; admiralStartsAt: Date | null }, now: Date): boolean =>
-  admiralApplies(season.rulesetVersion) || (season.admiralStartsAt !== null && now >= season.admiralStartsAt);
+  !baseApplies(season.rulesetVersion) && (admiralApplies(season.rulesetVersion) || (season.admiralStartsAt !== null && now >= season.admiralStartsAt));
 export interface AdmiralBonuses { damage: number; hull: number; time: number; fuel: number }
 export type AdmiralFlightKind = 'mission' | 'pirate' | 'mining' | 'trade' | 'convoy' | 'monument' | 'signal' | 'defence';
 export interface AdmiralSnapshot { ship: ShipClass; level: number }

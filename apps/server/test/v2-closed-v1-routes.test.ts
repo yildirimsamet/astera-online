@@ -1,10 +1,12 @@
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { pino } from 'pino';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { planets, players } from '../src/db/schema.js';
+import { BASE_RULESET_VERSION, BRAND_RECALL } from '@astera/rules';
+import { accountRewards, planets, players, seasonCycles, seasons, shards } from '../src/db/schema.js';
 import { buildApp } from '../src/app.js';
 import { FixedClock } from '../src/clock.js';
 import { V1_ONLY_WRITES } from '../src/routes/engineGate.js';
+import { seatCommander } from '../src/services/v2/seat.js';
 import { testDb, testEnv } from './helpers.js';
 import { v2App } from './v2helpers.js';
 
@@ -53,13 +55,92 @@ describe('v1 write routes in v2 mode', () => {
     expect(await wallet()).toEqual(before);
   });
 
-  it('closes the v1 economy writes the review proved open (upgrade, ship order, research, collect, join)', () => {
+  it('closes the v1 economy, clan war/support/aid, vacation, closed events, daily quests and brand recall writes', () => {
     const closed = new Set(V1_ONLY_WRITES.map((route) => `${route.method} ${route.url}`));
     for (const route of [
       'POST /api/planet/upgrade', 'POST /api/planets/:planetId/upgrade', 'POST /api/planet/build', 'POST /api/planets/:planetId/build',
       'POST /api/planet/research', 'POST /api/planets/:planetId/research', 'POST /api/planet/collect', 'POST /api/planets/:planetId/collect',
+      'POST /api/planets/:planetId/build-orders/:orderId/cancel', 'POST /api/planets/:planetId/research-orders/:orderId/cancel',
+      'POST /api/planets/:planetId/defence-posture', 'POST /api/fleet/settle', 'POST /api/fleet/transfer',
       'POST /api/servers/:code/join', 'POST /api/starter/enlist',
+      'POST /api/clan/war/target', 'POST /api/clan/war/contributions/quote', 'POST /api/clan/war/contributions',
+      'POST /api/clan/war/contributions/:contributionId/recall', 'POST /api/clan/war/start', 'POST /api/clan/war/cancel',
+      'POST /api/clan/support/quote', 'POST /api/clan/support', 'POST /api/clan/support/:waveId/recall', 'POST /api/clan/support/:waveId/send-back',
+      'POST /api/clan/aid/quote', 'POST /api/clan/aid-policy', 'POST /api/clan/aid/launch',
+      'POST /api/vacation', 'POST /api/vacation/end',
+      'POST /api/monuments/:monumentId/quote', 'POST /api/monuments/:monumentId/send', 'POST /api/monuments/:monumentId/probe',
+      'POST /api/monuments/waves/:waveId/recall/quote', 'POST /api/monuments/waves/:waveId/recall',
+      'POST /api/pirates/raid', 'POST /api/pirates/raids/:raidId/recall',
+      'POST /api/trade/launch', 'POST /api/trade/runs/:runId/recall',
+      'POST /api/intergalactic-convoy/launch',
+      'POST /api/unknown-signals/:signalId/dispatch', 'POST /api/unknown-signals/:signalId/recall', 'POST /api/dev/unknown-signal',
+      'POST /api/newcomer-scenario/start', 'POST /api/newcomer-scenario/complete', 'POST /api/newcomer-scenario/dismiss',
+      'POST /api/daily-quests/claim', 'POST /api/session/brand-recall',
     ]) expect(closed, route).toContain(route);
+  });
+
+  it('returns closed/empty views for daily quests, brand recall and v1 season features in v2, and never enrolls brand recall on v2 signup', async () => {
+    const dq = await me.call('GET', '/api/daily-quests');
+    expect(dq.statusCode, dq.body).toBe(200);
+    expect(dq.json()).toMatchObject({ quests: [], claimable: 0 });
+
+    const br = await me.call('GET', '/api/session/brand-recall');
+    expect(br.statusCode, br.body).toBe(200);
+    expect(br.json()).toMatchObject({ eligible: false, completed: false });
+
+    const enrolled = await t.db.select().from(accountRewards).where(and(
+      eq(accountRewards.accountId, me.id),
+      eq(accountRewards.rewardId, BRAND_RECALL.rewardId),
+    ));
+    expect(enrolled).toHaveLength(0);
+
+    const season = await me.call('GET', '/api/season');
+    expect(season.statusCode, season.body).toBe(200);
+    expect(season.json()).toMatchObject({ features: { moons: false, synthesis: false } });
+  });
+
+  it('never seats a v2 commander into a live v1 season and picks max(ordinal)+1 without colliding', async () => {
+    const now = t.clock.now();
+    // Wipe the v2 galaxy created in beforeEach? Better: insert a fresh DB fixture with an existing v1 shard (ordinal 1)
+    // and seat a brand new account after closing the existing v2 season.
+    const [existingV2Season] = await t.db.select().from(seasons);
+    await t.db.update(seasons).set({ status: 'frozen' }).where(eq(seasons.id, existingV2Season!.id));
+    const [cycle] = await t.db.select().from(seasonCycles).limit(1);
+    const [v1Shard] = await t.db.insert(shards).values({
+      code: 'EU-99', name: 'Old v1', ordinal: 99, role: 'MAIN', playerCap: 1000,
+    }).returning();
+    const [v1Season] = await t.db.insert(seasons).values({
+      shardId: v1Shard!.id, cycleId: cycle!.id, seed: 42, status: 'live',
+      startsAt: now, endsAt: new Date(now.getTime() + 86_400_000), tempoStartsAt: now, rulesetVersion: 22,
+    }).returning();
+
+    const newcomer = await t.commander('FreshV2');
+    const seatedPlanetId = await t.db.transaction((tx) => seatCommander(tx, newcomer.id, now));
+    const [p] = await t.db.select({ seasonId: planets.seasonId }).from(planets).where(eq(planets.id, seatedPlanetId));
+    expect(p?.seasonId).not.toBe(v1Season!.id);
+    const [newSeason] = await t.db.select({ rulesetVersion: seasons.rulesetVersion, shardId: seasons.shardId })
+      .from(seasons).where(eq(seasons.id, p!.seasonId));
+    expect(newSeason?.rulesetVersion).toBeGreaterThanOrEqual(BASE_RULESET_VERSION);
+    const [newShard] = await t.db.select({ ordinal: shards.ordinal }).from(shards).where(eq(shards.id, newSeason!.shardId));
+    expect(newShard?.ordinal).toBe(100);
+  });
+
+  it('keeps the arena disabled in v2 mode even when ARENA_ENABLED is true', async () => {
+    const { db } = await testDb();
+    const arena = buildApp({
+      db, clock: new FixedClock(new Date('2026-12-20T00:00:00.000Z')),
+      env: testEnv({ ROLE: 'arena', ASTERA_ENGINE_MODE: 'v2', ARENA_ENABLED: 'true' }),
+      logger: pino({ level: 'silent' }),
+    });
+    await arena.app.ready();
+    try {
+      const health = await arena.app.inject({ method: 'GET', url: '/arena/health' });
+      expect(health.statusCode).toBe(200);
+      expect(health.json()).toMatchObject({ enabled: false });
+      const access = await arena.app.inject({ method: 'GET', url: '/arena/access', headers: { authorization: 'Bearer bogus' } });
+      expect(access.statusCode).toBe(200);
+      expect(access.json()).toMatchObject({ allowed: false });
+    } finally { await arena.close(); }
   });
 
   it('keeps the account whole after a join attempt: one commander, /me and the base answer', async () => {

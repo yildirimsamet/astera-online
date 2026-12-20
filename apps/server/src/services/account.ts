@@ -62,6 +62,7 @@ export async function registerAccount(
   input: { username: string; password: string; countryCode?: CountryCode; communityPolicyVersion?: string; communityPolicyLocale?: ChatLanguage },
   firstGameShieldAvailable = true,
   now = new Date(),
+  enrollBrandRecall = true,
 ): Promise<AccountRecord> {
   const word = findProfanity(input.username);
   if (word) throw new GameError('NAME_NOT_ALLOWED', 'Choose another commander name', 400, { word });
@@ -89,13 +90,15 @@ export async function registerAccount(
       requireCurrentCommunityPolicy(input.communityPolicyVersion);
       await recordCommunityPolicy(tx, created.id, input.communityPolicyLocale ?? 'en', now);
     }
-    // Only creation enrolls a commander. Login, claim retries and season rollover
-    // must never turn an established account into a first-session quiz candidate.
-    await tx.insert(accountRewards).values({
-      accountId: created.id,
-      rewardId: BRAND_RECALL.rewardId,
-      createdAt: now,
-    });
+    // Only creation enrolls a commander (v1 only; Brand Recall is closed in v2, owner 2026-12-20).
+    // Login, claim retries and season rollover must never turn an established account into a first-session quiz candidate.
+    if (enrollBrandRecall) {
+      await tx.insert(accountRewards).values({
+        accountId: created.id,
+        rewardId: BRAND_RECALL.rewardId,
+        createdAt: now,
+      });
+    }
     return publicShape(created);
   });
 }

@@ -6,6 +6,7 @@
  * rarity, a crack or a birth roll can never mean one thing on a phone and another on
  * the worker.
  */
+import { baseApplies } from './baseRuleset.js';
 import { missionFuel } from './fuel.js';
 import { hashSeed, mulberry32 } from './rng.js';
 import type { NeutralSlot } from './strategic.js';
@@ -96,6 +97,7 @@ export function moonsEnabled(
   season: { rulesetVersion: number; moonsStartsAt?: Date | null },
   shard: { role: 'MAIN' | 'WAITING' },
 ): boolean {
+  if (baseApplies(season.rulesetVersion)) return false;
   return (season.rulesetVersion >= MOON.rulesetVersion || (season.moonsStartsAt ?? null) !== null) && shard.role === 'MAIN';
 }
 

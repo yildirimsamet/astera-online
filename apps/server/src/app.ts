@@ -613,7 +613,7 @@ export function buildApp(opts: BuildAppOptions): BuiltApp {
     registerVacationRoutes(app);
     registerNotificationCenterRoutes(app);
     registerRewardRoutes(app);
-    registerDailyQuestRoutes(app);
+    registerDailyQuestRoutes(app, opts.env.ASTERA_ENGINE_MODE);
     registerSynthesisRoutes(app);
     registerWelcomeRoutes(app);
     registerAdRoutes(app, opts.env, new AdmobKeyRing(opts.admobKeys));
@@ -627,7 +627,7 @@ export function buildApp(opts: BuildAppOptions): BuiltApp {
     registerTradeRoutes(app);
     registerIntergalacticConvoyRoutes(app);
     registerSessionRoutes(app);
-    registerBrandRecallRoutes(app);
+    registerBrandRecallRoutes(app, opts.env.ASTERA_ENGINE_MODE);
     registerReturnApplicationRoutes(app);
     registerChatRoutes(app);
     registerChatMediaRoutes(app, opts.env.CHAT_MEDIA_DIR);

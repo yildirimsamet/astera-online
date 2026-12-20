@@ -19,7 +19,7 @@ export function registerNativeAuthRoutes(app: FastifyInstance, firstGameShieldEn
   app.post('/api/native/auth/register', { bodyLimit: 4096, config: { rateLimit: app.limits.signup } }, async req => {
     const body = registerBody.strict().parse(req.body ?? {});
     requireCurrentCommunityPolicy(body.communityPolicyVersion);
-    const account = await registerAccount(app.db, body, firstGameShieldEnabled, app.clock.now());
+    const account = await registerAccount(app.db, body, firstGameShieldEnabled, app.clock.now(), engineMode !== 'v2');
     queueServerAnalytics(app, req, { accountId: account.id, name: 'account_created' });
     return app.nativeSessions.open(account);
   });

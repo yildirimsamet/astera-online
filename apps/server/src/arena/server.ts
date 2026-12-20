@@ -137,6 +137,8 @@ function accountIdentity(app: FastifyInstance): ArenaIdentify {
  */
 export function registerArena(app: FastifyInstance, env: Env, identify: ArenaIdentify = accountIdentity(app),
   ships: ArenaShips = dbShips(app)): { world: ArenaWorld } {
+  // Arena (Komutan Gemisi) is closed in v2 even if ARENA_ENABLED was left on in `.env`.
+  const arenaEnabled = env.ARENA_ENABLED && env.ASTERA_ENGINE_MODE !== 'v2';
   // The bundled app's page origin is trusted by the API's CORS; its socket is the same app.
   const origins = new Set([...env.ARENA_ALLOWED_ORIGINS.split(',').map(value => value.trim()).filter(Boolean), ...env.NATIVE_APP_ORIGINS]);
   const sockets = new WebSocketServer({ noServer: true, perMessageDeflate: false, maxPayload: 4096 });
@@ -389,7 +391,7 @@ export function registerArena(app: FastifyInstance, env: Env, identify: ArenaIde
   };
   app.get('/arena/health', { config: { rateLimit: false } }, () => {
     const ordered = [...timings].sort((a, b) => a - b);
-    return { enabled: env.ARENA_ENABLED, prototype: true, tick: world.tick, rooms: 1,
+    return { enabled: arenaEnabled, prototype: true, tick: world.tick, rooms: 1,
       pilots: participants.size, connected: Array.from(participants.values()).filter(p => p.socket !== null).length,
       stormPieces: world.cargoDrops.slice(STORM_SLOTS, STORM_SLOTS + ASTERIUM_STORM.maxPieces).filter(drop => drop.active).length,
       tickP95: ordered[Math.floor(ordered.length * 0.95)] ?? 0, droppedTicks };
@@ -400,7 +402,7 @@ export function registerArena(app: FastifyInstance, env: Env, identify: ArenaIde
   /** The hangar desk (Y6a): the ship, its timers and the day's cap; the one class choice. */
   const bearer = (header: string | undefined): Promise<{ accountId: string } | 'auth'> =>
     header?.startsWith('Bearer ') ? seatedBy(header.slice(7)) : Promise.resolve('auth');
-  registerArenaTeams(app, env.ARENA_ENABLED, bearer, ensureRecalled);
+  registerArenaTeams(app, arenaEnabled, bearer, ensureRecalled);
   /** The hangar desk, with who flies the Yarık now: the entry's "is it worth going in" (plan 14 §13). Bots are not pilots. */
   app.get('/arena/hangar', async (request, reply) => {
     const who = await bearer(request.headers.authorization);
@@ -447,13 +449,13 @@ export function registerArena(app: FastifyInstance, env: Env, identify: ArenaIde
   /** The client asks once per session whether to show the door at all. */
   app.get('/arena/access', async request => {
     const header = request.headers.authorization;
-    if (!env.ARENA_ENABLED || !header?.startsWith('Bearer ')) return { allowed: false };
+    if (!arenaEnabled || !header?.startsWith('Bearer ')) return { allowed: false };
     const account = await identify(header.slice(7));
     return { allowed: account !== null };
   });
   app.server.on('upgrade', (request, socket, head) => {
     if (request.url !== '/arena/ws') { socket.destroy(); return; }
-    if (!env.ARENA_ENABLED || !request.headers.origin || !origins.has(request.headers.origin)) {
+    if (!arenaEnabled || !request.headers.origin || !origins.has(request.headers.origin)) {
       socket.write('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n'); socket.destroy(); return;
     }
     sockets.handleUpgrade(request, socket, head, ws => { sockets.emit('connection', ws); });
@@ -606,7 +608,7 @@ export function registerArena(app: FastifyInstance, env: Env, identify: ArenaIde
       }
     });
   });
-  if (env.ARENA_ENABLED) timer = setTimeout(loop, 1000 / T.tickRate);
+  if (arenaEnabled) timer = setTimeout(loop, 1000 / T.tickRate);
   /*
     THE STORM FOLLOWS THE CALENDAR, AND FAILS CALM. Only the storm's own growth reads the switch
     (`stepAsteriumStorm`); pieces already out and holds already full stay when it turns off (plan §3.2), until the
@@ -638,8 +640,8 @@ export function registerArena(app: FastifyInstance, env: Env, identify: ArenaIde
       setStorm(false); app.log.error({ err: error }, 'arena window check failed');
     });
   };
-  const stormTimer = env.ARENA_ENABLED ? setInterval(readRift, RIFT_POLL_MS) : null;
-  if (env.ARENA_ENABLED) readRift();
+  const stormTimer = arenaEnabled ? setInterval(readRift, RIFT_POLL_MS) : null;
+  if (arenaEnabled) readRift();
   // Before the HTTP server closes: it waits on open sockets, and a deploy's stop would kill the process first.
   app.addHook('preClose', async () => {
     if (timer) clearTimeout(timer);

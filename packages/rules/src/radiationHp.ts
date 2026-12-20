@@ -1,3 +1,4 @@
+import { baseApplies } from './baseRuleset.js';
 import { MULTI_WORLD, SHIP_DAMAGE } from './constants.js';
 import { RADIATION_BOMB } from './radiationBomb.js';
 import { assertDamageCarried, type DamageLot } from './damage.js';
@@ -46,7 +47,8 @@ export interface HpDamageLot extends DamageLot {
 export type HpDamageLots = readonly HpDamageLot[];
 
 /** Persisted season boundary; defining it does not advance the new-season default. */
-export const hpRadiationApplies = (rulesetVersion: number): boolean => rulesetVersion >= MULTI_WORLD.monumentRulesetVersion;
+export const hpRadiationApplies = (rulesetVersion: number): boolean =>
+  rulesetVersion >= MULTI_WORLD.monumentRulesetVersion && !baseApplies(rulesetVersion);
 
 export interface HpDoseOutcome {
   fleet: Fleet;

@@ -9,6 +9,7 @@
  * Pure rules only, so the server, the client's launch quote and the simulator price a
  * capsule the same way. Content lives in `CAPSULE_CATALOG` (EN-20).
  */
+import { baseApplies } from './baseRuleset.js';
 import { hangarLoad } from './hulls.js';
 import type { MoonRarity } from './moon.js';
 import type { Fleet, MissionKind } from './types.js';
@@ -208,6 +209,7 @@ export function synthesisEnabled(
   season: { readonly rulesetVersion: number; readonly synthesisStartsAt?: Date | null },
   shard: { readonly role: 'MAIN' | 'WAITING' },
 ): boolean {
+  if (baseApplies(season.rulesetVersion)) return false;
   return (season.rulesetVersion >= SYNTHESIS.rulesetVersion || (season.synthesisStartsAt ?? null) !== null)
     && shard.role === 'MAIN';
 }

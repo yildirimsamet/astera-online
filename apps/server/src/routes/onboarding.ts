@@ -85,7 +85,7 @@ export function registerOnboardingRoutes(app: FastifyInstance, firstGameShieldEn
     const policyVersion = requireCurrentCommunityPolicy(body.communityPolicyVersion);
 
     const { account, created } = await claimAccount(app, body.username, body.password, body.countryCode, firstGameShieldEnabled,
-      { version: policyVersion, locale: body.communityPolicyLocale ?? 'en' });
+      { version: policyVersion, locale: body.communityPolicyLocale ?? 'en' }, engineMode !== 'v2');
     queueServerAnalytics(app, req, { accountId: account.id, name: created ? 'account_created' : 'authenticated_existing' });
 
     /**
@@ -197,9 +197,10 @@ async function claimAccount(
   countryCode: z.infer<typeof registerBody>['countryCode'],
   firstGameShieldEnabled: boolean,
   policy: { version: string; locale: ChatLanguage },
+  enrollBrandRecall: boolean,
 ): Promise<{ account: Awaited<ReturnType<typeof registerAccount>>; created: boolean }> {
   try {
-    return { account: await registerAccount(app.db, { username, password, countryCode, communityPolicyVersion: policy.version, communityPolicyLocale: policy.locale }, firstGameShieldEnabled, app.clock.now()), created: true };
+    return { account: await registerAccount(app.db, { username, password, countryCode, communityPolicyVersion: policy.version, communityPolicyLocale: policy.locale }, firstGameShieldEnabled, app.clock.now(), enrollBrandRecall), created: true };
   } catch (err) {
     if (err instanceof GameError && err.code === 'USERNAME_TAKEN') {
       let account;

@@ -80,3 +80,14 @@ services:
     environment: *stage-environment
     ports:
       - '127.0.0.1:${WORKER_PORT:?Set WORKER_PORT=3310 in the stage environment}:3210'
+
+  arena:
+    image: ${ASTERA_STAGE_IMAGE:?Set a commit-tagged ASTERA_STAGE_IMAGE in the stage environment}
+    container_name: astera-arena-stage
+    mem_limit: ${STAGE_ARENA_MEMORY_LIMIT:-256m}
+    mem_reservation: ${STAGE_ARENA_MEMORY_RESERVATION:-64m}
+    environment:
+      <<: *stage-environment
+      ARENA_ENABLED: ${ARENA_ENABLED:-false}
+    ports: !override
+      - '127.0.0.1:${ARENA_PORT:-3320}:3220'

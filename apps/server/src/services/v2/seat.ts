@@ -1,4 +1,4 @@
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, gte, sql } from 'drizzle-orm';
 import { BUILDING_IDS, BASE_RULESET_VERSION, MULTI_WORLD, SERVERS, pickSpawnSlot } from '@astera/rules';
 import { starterBase } from '@astera/rules/base2d';
 import type { Tx } from '../../db/client.js';
@@ -36,12 +36,16 @@ async function openGalaxy(tx: Tx, ordinal: number, now: Date): Promise<{ season:
   return { season, shard };
 }
 
-/** The first galaxy with a free seat; a new one when there is none. */
+/** The first v2 galaxy with a free seat; a new one when there is none. */
 async function galaxyWithRoom(tx: Tx, now: Date): Promise<{ season: typeof seasons.$inferSelect; shard: typeof shards.$inferSelect }> {
   const open = await tx.select({ season: seasons, shard: shards, seated: sql<number>`(select count(*)::int from ${players} where ${players.seasonId} = ${seasons.id})` })
     .from(seasons).innerJoin(shards, eq(shards.id, seasons.shardId))
-    .where(and(eq(seasons.status, 'live'), eq(shards.role, 'MAIN'))).orderBy(shards.ordinal);
-  return open.find((g) => g.seated < g.shard.playerCap) ?? openGalaxy(tx, (open.at(-1)?.shard.ordinal ?? 0) + 1, now);
+    .where(and(eq(seasons.status, 'live'), eq(shards.role, 'MAIN'), gte(seasons.rulesetVersion, BASE_RULESET_VERSION)))
+    .orderBy(shards.ordinal);
+  const free = open.find((g) => g.seated < g.shard.playerCap);
+  if (free) return free;
+  const [highest] = await tx.select({ max: sql<number>`coalesce(max(${shards.ordinal}), 0)::int` }).from(shards);
+  return openGalaxy(tx, (highest?.max ?? 0) + 1, now);
 }
 
 /** Seat a commander: their capital, with what a new base starts with. One seating at a time. */
