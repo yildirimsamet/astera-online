@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { phaseOf, type SceneItem } from './baseView.js';
-import { clipOf, defenseEdgeYaw, idleLook, modelKey, modelOf, modelTurn, shadowDue, shadowMoved } from './buildingModels.js';
+import { clipOf, defenseEdgeYaw, idleLook, modelKey, modelOf, modelTurn, shadowDue, shadowMoved, siteScaleOf, type SiteStage } from './buildingModels.js';
 import { BUILDING_OUTLINE, buildingRim } from './buildingOutline.js';
 import { BuildingRig } from './buildingRig.js';
 import { spotKind, type SpotKind } from './siegeFx.js';
@@ -110,30 +110,35 @@ export function roomLight(gl: THREE.WebGLRenderer): THREE.Texture {
 }
 
 export function BuildingModels(props: Props) {
+  // Regroup only when items or a construction site's stage change, not on every live tick.
+  const siteSig = props.items.map((i) => props.live?.get(i.id)?.site ?? '').join(',');
   const byModel = useMemo(() => {
-    const out = new Map<string, { type: string; level: number; items: SceneItem[] }>();
-    for (const item of props.items) {
-      if (!modelOf(item.type, item.level)) continue;
-      const key = modelKey(item.type, item.level);
+    const stages = siteSig.split(',');
+    const out = new Map<string, { type: string; level: number; site?: SiteStage; items: SceneItem[] }>();
+    props.items.forEach((item, idx) => {
+      const rawSite = stages[idx];
+      const site: SiteStage | undefined = rawSite === 'START' || rawSite === 'FRAME' ? rawSite : undefined;
+      if (!modelOf(item.type, item.level, site)) return;
+      const key = modelKey(item.type, item.level, site);
       const bucket = out.get(key);
       if (bucket) bucket.items.push(item);
-      else out.set(key, { type: item.type, level: item.level, items: [item] });
-    }
+      else out.set(key, { type: item.type, level: item.level, ...(site ? { site } : {}), items: [item] });
+    });
     return out;
-  }, [props.items]);
+  }, [props.items, siteSig]);
   return (
     <>
       {[...byModel].map(([key, bucket]) => (
         <Suspense key={key} fallback={<ScenePending />}>
-          <TypeModels {...props} type={bucket.type} level={bucket.level} items={bucket.items} />
+          <TypeModels {...props} type={bucket.type} level={bucket.level} site={bucket.site} items={bucket.items} />
         </Suspense>
       ))}
     </>
   );
 }
 
-function TypeModels({ type, level, items, live, selectedId = null, lifted = false, motion, onSpot }: Props & { type: string; level: number }) {
-  const model = modelOf(type, level);
+function TypeModels({ type, level, site, items, live, selectedId = null, lifted = false, motion, onSpot }: Props & { type: string; level: number; site?: SiteStage | undefined }) {
+  const model = modelOf(type, level, site);
   const gltf = useLoader(GLTFLoader, model?.url ?? '', meshopt);
   const gl = useThree((s) => s.gl);
   const size = useThree((s) => s.size);
@@ -184,7 +189,7 @@ function TypeModels({ type, level, items, live, selectedId = null, lifted = fals
       return mesh;
     });
     // Its border (buildingOutline.ts): each part drawn again from behind, pushed out to a thin line in its own paint.
-    const ink = buildingRim(type, level);
+    const ink = buildingRim(type, level, site);
     const screen = new THREE.Vector2(1, 1);
     const rimMaterial = ink ? new THREE.ShaderMaterial({
       vertexShader: outlineVertex(BUILDING_OUTLINE.back.toFixed(2)), fragmentShader: OUTLINE_FRAGMENT,
@@ -205,7 +210,7 @@ function TypeModels({ type, level, items, live, selectedId = null, lifted = fals
     const all = [...materials.values(), ...(rimMaterial ? [rimMaterial] : [])];
     const spots = rig.spots.flatMap((spot) => { const kind = spotKind(spot.name); return kind ? [{ spot, kind }] : []; });
     return { rig, meshes, rims, lights, spots, ink, screen, group, materials: all, melting, moving: rig.parts.some((p) => p.node !== null) };
-  }, [gltf, gl, surface, room, lifted, type, level]);
+  }, [gltf, gl, surface, room, lifted, type, level, site]);
   useLayoutEffect(() => {
     built.screen.set(size.width * dpr, size.height * dpr);
   }, [built, size, dpr]);
@@ -221,17 +226,22 @@ function TypeModels({ type, level, items, live, selectedId = null, lifted = fals
     items.forEach((item, i) => {
       const l = live?.get(item.id) ?? {};
       const phase = phaseOf(item);
-      const m = item.ruin ? null : motion?.(item, seconds + phase) ?? null;
-      const clip = item.ruin ? null : clipOf(type, m !== null);
+      const m = item.ruin || site ? null : motion?.(item, seconds + phase) ?? null;
+      const clip = item.ruin || site ? null : clipOf(type, m !== null);
       rig.pose(clip, seconds + phase, { yaw: m?.heading ?? l.heading ?? outward(item) + (item.ruin ? 0 : idleLook(item, seconds)), recoil: m?.recoil });
-      const baseTurn = modelTurn(item) + (built.moving ? 0 : defenseEdgeYaw(item));
-      place.at.makeRotationY(baseTurn).setPosition(item.wx, lifted ? LIFT : item.ruin ? -RUIN.sink : 0, item.wz);
-      if (item.ruin) place.at.multiply(place.part.makeScale(1, RUIN.squash, 1));
+      if (site) {
+        const { sx, sy, sz } = siteScaleOf(item);
+        place.at.makeScale(sx, sy, sz).setPosition(item.wx, lifted ? LIFT : 0, item.wz);
+      } else {
+        const baseTurn = modelTurn(item) + (built.moving ? 0 : defenseEdgeYaw(item));
+        place.at.makeRotationY(baseTurn).setPosition(item.wx, lifted ? LIFT : item.ruin ? -RUIN.sink : 0, item.wz);
+        if (item.ruin) place.at.multiply(place.part.makeScale(1, RUIN.squash, 1));
+      }
       if (onSpot && m !== null) {
         for (const { spot, kind } of spots) onSpot(`${item.id}:${spot.name}`, kind, rig.spotAt(spot, place.spot).applyMatrix4(place.at), seconds, (phase / (Math.PI * 2) + spot.name.length * 0.137) % 1);
       }
       const tone = item.ruin ? TONE.ruin : lifted ? TONE.lifted : item.id === selectedId ? TONE.chosen : TONE.still;
-      const lit = l.mode === 'off' && !lifted ? LIGHTS_OFF : 1;
+      const lit = site ? 1 : l.mode === 'off' && !lifted ? LIGHTS_OFF : 1;
       place.tone.setScalar(tone);
       if (ink) place.rim.copy(ink).multiplyScalar(tone);
       rig.parts.forEach((part, j) => {

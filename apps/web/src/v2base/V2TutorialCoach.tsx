@@ -80,7 +80,6 @@ export function V2TutorialCoach({
         />
       )}
       <NpcBubble
-        key={text}
         advisor={advisor}
         text={text}
         step={step}
@@ -117,6 +116,11 @@ function NpcBubble({
   const { t } = useTranslation();
   const letters = Array.from(text);
   const [shown, setShown] = useState(0);
+  const [prevText, setPrevText] = useState(text);
+  if (prevText !== text) {
+    setPrevText(text);
+    setShown(0);
+  }
   const complete = shown >= letters.length;
 
   useEffect(() => {

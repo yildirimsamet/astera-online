@@ -1,5 +1,5 @@
 import type { SceneItem } from './baseView.js';
-import { BUILDING_MODELS, BUILDING_TIER_MODELS, type BuildingModelEntry } from './buildingModels.generated.js';
+import { BUILDING_MODELS, BUILDING_TIER_MODELS, CONSTRUCTION_SITE_MODELS, type BuildingModelEntry } from './buildingModels.generated.js';
 import type { Live } from './spriteModel.js';
 
 /**
@@ -7,6 +7,7 @@ import type { Live } from './spriteModel.js';
  * as agy's Blender models (`tools/v2-buildings.mjs`), and how. 1 tile = 1 m, centred on the footprint, a gun's front +z.
  */
 export interface BuildingModel { url: string; half: number; deep: number; top: number; below: number; clips: readonly string[]; ink: string | null }
+export type SiteStage = 'START' | 'FRAME';
 
 const toModel = (m: BuildingModelEntry): BuildingModel => ({
   url: `/assets/v2base/buildings/${m.file}.glb`, half: m.half, deep: m.deep, top: m.top, below: m.below, clips: m.clips, ink: m.ink,
@@ -18,6 +19,21 @@ const MODELS: Readonly<Record<string, BuildingModel>> = Object.fromEntries(
 const TIER_MODELS: Readonly<Record<string, BuildingModel>> = Object.fromEntries(
   Object.entries(BUILDING_TIER_MODELS).map(([key, m]) => [key, toModel(m)]),
 );
+const SITE_MODELS: Readonly<Record<SiteStage, BuildingModel>> = {
+  START: toModel(CONSTRUCTION_SITE_MODELS.START),
+  FRAME: toModel(CONSTRUCTION_SITE_MODELS.FRAME),
+};
+/** Width/depth (metres) of the 3×3-tile construction site base pad (`2 * half = 2.80 m`). */
+const SITE_MODEL_BASE = CONSTRUCTION_SITE_MODELS.START.half * 2;
+/** Footprint margin (metres) kept inside every building's tile border (`polish_building.py` `EDGE_MARGIN`). */
+const SITE_EDGE_MARGIN = 0.2;
+
+/** Scales the 3×3 construction site model to fill any building footprint (`2×2`, `3×3`, `4×3`, `4×4`) cleanly. */
+export function siteScaleOf(item: Pick<SceneItem, 'w' | 'h'>): { sx: number; sy: number; sz: number } {
+  const sx = Math.max(0.8, item.w - SITE_EDGE_MARGIN) / SITE_MODEL_BASE;
+  const sz = Math.max(0.8, item.h - SITE_EDGE_MARGIN) / SITE_MODEL_BASE;
+  return { sx, sy: Math.min(sx, sz), sz };
+}
 
 /** Visual tier thresholds for 3D building models (4–5 level buildings advance at 2/4, CC at 3/6, longer ladders at 4/8). */
 const MODEL_TIER_FROM: Readonly<Record<string, readonly [number, number]>> = {
@@ -58,7 +74,8 @@ export function defenseEdgeYaw(item: Pick<SceneItem, 'type' | 'wx' | 'wz'>): num
   return item.wx >= 0 ? Math.PI / 2 : -Math.PI / 2;
 }
 
-export function modelOf(type: string, level = 1): BuildingModel | null {
+export function modelOf(type: string, level = 1, site?: SiteStage): BuildingModel | null {
+  if (site) return SITE_MODELS[site];
   const src = modelSource(type);
   if (!Object.hasOwn(MODELS, src)) return null;
   const tier = modelTier(type, level);
@@ -69,8 +86,9 @@ export function modelOf(type: string, level = 1): BuildingModel | null {
   return MODELS[src] ?? null;
 }
 
-/** Instancing bucket key for `BuildingModels` so tiers of the same building type render with their own GLB. */
-export function modelKey(type: string, level = 1): string {
+/** Instancing bucket key for `BuildingModels` so tiers and construction stages render with their own GLB. */
+export function modelKey(type: string, level = 1, site?: SiteStage): string {
+  if (site) return `__SITE_${site}`;
   const tier = modelTier(type, level);
   return tier > 1 && Object.hasOwn(TIER_MODELS, `${modelSource(type)}_${String(tier)}`) ? `${type}_${String(tier)}` : type;
 }
@@ -92,9 +110,9 @@ export function figureFrame(model: Pick<BuildingModel, 'half' | 'deep' | 'top' |
   return { scale, lift: model.below * scale + FIGURE_BOX.foot };
 }
 
-/** Buildings, traps, walls (posts) and debris stand as 3D models; a building site keeps its scaffold. */
+/** Buildings, traps, walls (posts), debris, and construction sites stand as 3D models. */
 export const modelShown = (item: Pick<SceneItem, 'kind' | 'type'>, live: Live = {}): boolean =>
-  live.site === undefined && modelOf(item.type) !== null;
+  live.site !== undefined || modelOf(item.type) !== null;
 
 /** The loop a model plays: its work while it works, else its idle, else none (it stands still). */
 export function clipOf(type: string, working: boolean): string | null {

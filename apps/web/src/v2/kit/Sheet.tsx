@@ -82,6 +82,8 @@ export interface SheetProps {
   /** The page starts with a picture: the handle and the close lie over it instead of above it. */
   floatingHead?: boolean;
   onClose: () => void;
+  /** Hide the top-right close button when guided onboarding requires completing an action in the sheet. */
+  hideClose?: boolean;
   /** Where it was opened from, when that is a surface rather than the galaxy. */
   onBack?: () => void;
   /** The heights it uses, lowest first; it opens at the first. Default: half and full. */
@@ -140,6 +142,7 @@ export function Sheet({
   quietTitle = false,
   headerArt,
   onClose,
+  hideClose = false,
   onBack,
   detents = PAGE,
   onDetentChange,
@@ -285,7 +288,7 @@ export function Sheet({
                   {titleAction !== undefined && <span data-title-action="" className="relative z-20 flex shrink-0 items-center gap-2">{titleAction}</span>}
                 </div>
               </div>
-              <SheetClose onClose={onClose} small />
+              {hideClose ? <span /> : <SheetClose onClose={onClose} small />}
             </header>
           ) : <header className={quietTitle ? 'flex shrink-0 items-start justify-end gap-1 px-1 pb-1' : 'flex items-center gap-1 px-1 pb-1'}>
             {/* Pressable in the quiet header's stable row too. */}

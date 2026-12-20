@@ -35,7 +35,7 @@ export function ShopSheet({ doc, held, tab: shelf = 'RESOURCES', guideTarget = n
   const activeTab = guideTarget ? shelf : tab;
   if (about && !guideTarget) return <InfoSheet type={about} level={1} {...(doc.tree ? { tree: doc.tree } : {})} onClose={() => { setAbout(null); }} />;
   return (
-    <Sheet kit={{ tone: 'self' }} title={t('base2.shop.title')} detents={['fit']} placement="page" onClose={guideTarget ? () => undefined : onClose}>
+    <Sheet kit={{ tone: 'self' }} title={t('base2.shop.title')} detents={['fit']} placement="page" hideClose={guideTarget !== null} onClose={guideTarget ? () => undefined : onClose}>
       <div className="v2-shop__body grid gap-3">
         <div className={guideTarget ? 'v2-tutorial-dim' : undefined}>
           <GameTabs label={t('base2.shop.title')} value={activeTab} onChange={(next) => { if (!guideTarget) setTab(next); }}

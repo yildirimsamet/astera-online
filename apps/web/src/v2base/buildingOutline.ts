@@ -1,5 +1,5 @@
 import type * as THREE from 'three';
-import { modelOf } from './buildingModels.js';
+import { modelOf, type SiteStage } from './buildingModels.js';
 import { rimOf } from './shipLook.js';
 
 /**
@@ -12,9 +12,9 @@ import { rimOf } from './shipLook.js';
 export const BUILDING_OUTLINE = { devicePx: 0.5, back: 0.3 } as const;
 
 /** The model's own paint (sRGB hex), or null for a model that carries none (agy's, still waiting for its take). */
-export const inkOf = (type: string, level = 1): string | null => modelOf(type, level)?.ink ?? null;
+export const inkOf = (type: string, level = 1, site?: SiteStage): string | null => modelOf(type, level, site)?.ink ?? null;
 
-export function buildingRim(type: string, level = 1): THREE.Color | null {
-  const ink = inkOf(type, level);
+export function buildingRim(type: string, level = 1, site?: SiteStage): THREE.Color | null {
+  const ink = inkOf(type, level, site);
   return ink === null ? null : rimOf(ink);
 }

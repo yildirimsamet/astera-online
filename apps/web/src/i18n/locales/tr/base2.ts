@@ -494,7 +494,7 @@ export const base2 = {
     BUILDING: "İnşaat sürüyor: tamamlanır tamamlanmaz sıradaki adım açılır",
     WELCOME: "7 günlük Hoş Geldin ödülünü aç: ilk kutun Komuta Merkezi 2’ye hazırlar",
     welcomeEyebrow: "Son adım",
-    welcomeTitle: "7 Günlük Hoş Geldin Ödülleri",
+    welcomeTitle: "7 Günlük Hoş Geldin",
     openBuild: "Mağaza",
     openArmy: "Orduyu Aç",
     openWelcome: "Ödülleri Aç",

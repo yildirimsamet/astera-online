@@ -281,9 +281,17 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
   }, [sandbox, shown, warm, lesson]);
   const autoTargetId = guided && settled ? tutorialBuildingId(lesson, settled) : null;
   useEffect(() => {
-    if (!shown || !warm || !autoTargetId || placing || shopOpen || shopShelf || armyTab || finishing) return;
-    setSelection((cur) => (cur?.id === autoTargetId ? cur : selectItem(autoTargetId)));
-  }, [shown, warm, autoTargetId, placing, shopOpen, shopShelf, armyTab, finishing]);
+    if (!shown || !warm || !guided) return;
+    if (autoTargetId) {
+      if (placing || shopOpen || shopShelf || armyTab || finishing) return;
+      setSelection((cur) => (cur?.id === autoTargetId ? cur : selectItem(autoTargetId)));
+    } else {
+      // Clear stale selection/finish dialog (e.g. if a 5s/10s build finished naturally during FINISH_*)
+      // so the base returns to calm and Build/Army controls are never hidden behind a leftover card.
+      setSelection((cur) => (cur === null ? cur : null));
+      setFinishing((cur) => (cur === null ? cur : null));
+    }
+  }, [shown, warm, guided, autoTargetId, placing, shopOpen, shopShelf, armyTab, finishing]);
   const canAutoOpenWelcome = !sandbox && shown && warm && !draft && !placing && !carry && !wallDrag && !selection && !armyTab && !treeOpen && arming === null && !shopOpen && !shopShelf && !(game?.ordersFor) && !logOpen && !buildersOpen && !story && !welcomeOpen && !alarm && !stopped;
   useEffect(() => {
     if (!canAutoOpenWelcome || lesson !== 'WELCOME' || welcomeAutoShown.current) return;
@@ -714,7 +722,7 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
           {...(canTurn(placing.type) ? { onTurn: turnPlacing } : {})} />}
         {/* The chosen building's name and level stand over it, CoC's way (owner 2026-12-09 S1); a wall line keeps its row title. */}
         {selected && card && !card.row && !carry && !wallDrag && <NameTagMark item={selected} name={t(`base2.items.${itemKey(selected.type)}`)} tag={nameTagOf(selected, settled, now)} />}
-        {!ghost && !draft && <Suspense fallback={<ScenePending />}><MachineLayer raised={raised} cleared={cleared} machines={machines} marks={marks} items={items} now={now} onCollect={collect} chosen={selected?.id} /></Suspense>}
+        {!ghost && !draft && <Suspense fallback={<ScenePending />}><MachineLayer raised={raised} cleared={cleared} machines={machines} marks={marks} items={items} live={live} now={now} onCollect={collect} chosen={selected?.id} /></Suspense>}
       </BaseScene>
       <ArrivalCurtain warm={warm} />
       <div className="v2-base__chips">
@@ -801,7 +809,7 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
       )}
       {welcomeOpen && (
         <Sheet kit={{ tone: 'self', art: V2_ART.gem }} eyebrow={t('base2.tutorial.welcomeEyebrow')} title={t('base2.tutorial.welcomeTitle')}
-          detents={['fit']} placement="dialog" onClose={() => { if (guided && !flags.welcomeDone) { nudgeV2Coach('refuse'); return; } setWelcomeOpen(false); }}
+          detents={['fit']} placement="dialog" hideClose={guided && !flags.welcomeDone} onClose={() => { if (guided && !flags.welcomeDone) { nudgeV2Coach('refuse'); return; } setWelcomeOpen(false); }}
           {...(flags.welcomeDone ? { footer: <GameButton tone="action" heavy onPress={() => { setWelcomeOpen(false); }}>{t('base2.tutorial.done')}</GameButton> } : {})}>
           <WelcomeWeek titled={false} guideClaim={guided && lesson === 'WELCOME'} onOpened={() => {
             learn({ welcomeDone: true });

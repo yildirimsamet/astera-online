@@ -152,7 +152,7 @@ export function BaseScene({ items, selected = null, alsoSelected = [], wallArrow
       )}
       {busy && busy.size > 0 && (
         <Suspense fallback={<ScenePending />}>
-          <BusySites busy={busy} sites={items} />
+          <BusySites busy={busy} sites={items} live={live} />
         </Suspense>
       )}
       {builtHeld.length > 0 && <BuildingModels items={builtHeld} lifted />}
@@ -334,7 +334,7 @@ function useKitAtlas() {
   return { worlds, space, materials };
 }
 
-function BusySites({ busy, sites }: { busy: ReadonlySet<string>; sites: readonly SceneItem[] }) {
+function BusySites({ busy, sites, live }: { busy: ReadonlySet<string>; sites: readonly SceneItem[]; live?: ReadonlyMap<string, SpriteLive> | undefined }) {
   const gltf = useLoader(GLTFLoader, FX_KIT, meshopt);
   const { materials } = useKitAtlas();
   const meshes = useMemo(() => {
@@ -349,7 +349,7 @@ function BusySites({ busy, sites }: { busy: ReadonlySet<string>; sites: readonly
   return (
     <>
       {sites.filter((i) => busy.has(i.id)).map((i) => (
-        <Construction key={i.id} item={i} frame={frame} drone={drone}
+        <Construction key={i.id} item={i} itemLive={live?.get(i.id)} frame={frame} drone={drone}
           frameMaterial={materialName(frame) === 'space' ? materials.space : materials.worlds}
           droneMaterial={materialName(drone) === 'space' ? materials.space : materials.worlds} />
       ))}
@@ -447,17 +447,17 @@ const SPARK = '/assets/vfx/library/impact-spark-3x3.webp';
 const SPARK_EVERY = 0.8;
 const SPARK_FOR = 0.32;
 
-function Construction({ item, frame, drone, frameMaterial, droneMaterial }: {
-  item: SceneItem; frame: THREE.Mesh; drone: THREE.Mesh; frameMaterial: THREE.Material; droneMaterial: THREE.Material;
+function Construction({ item, itemLive, frame, drone, frameMaterial, droneMaterial }: {
+  item: SceneItem; itemLive?: SpriteLive | undefined; frame: THREE.Mesh; drone: THREE.Mesh; frameMaterial: THREE.Material; droneMaterial: THREE.Material;
 }) {
   const hover = useRef<THREE.Group>(null);
   const spark = useRef<THREE.Sprite>(null);
   const source = useLoader(THREE.TextureLoader, SPARK);
   const texture = useMemo(() => { const t = source.clone(); t.repeat.set(1 / 3, 1 / 3); t.needsUpdate = true; return t; }, [source]);
   useLayoutEffect(() => () => { texture.dispose(); }, [texture]);
-  const painted = lookOf(item) !== null;
+  const painted = lookOf(item) !== null || modelShown(item, itemLive);
   const tall = Math.min(item.span, 2.2);
-  const roof = roofOf(item);
+  const roof = roofOf(item, itemLive);
   // T-09: clear of the 3D model's footprint and above its roof so the drone never clips inside the walls.
   const { front, top, sway } = droneOrbit(item, roof);
   const phase = phaseOf(item);

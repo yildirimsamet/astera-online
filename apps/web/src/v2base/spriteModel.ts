@@ -1,6 +1,6 @@
 import { isBaseItemType, isTrap } from '@astera/rules/base2d';
 import { itemAt, worldToTile, type SceneItem } from './baseView.js';
-import { modelOf, modelShown } from './buildingModels.js';
+import { modelOf, modelShown, siteScaleOf } from './buildingModels.js';
 import { ISO, backOf } from './cameraView.js';
 import { SPRITES, type SpriteSheet } from './spriteArt.generated.js';
 
@@ -108,8 +108,8 @@ export function rectOf(item: SceneItem, live: Live = {}): { left: number; right:
 
 /** How high over the ground a thing's picture reaches, in world units (its marks stand there). */
 export function roofOf(item: SceneItem, live: Live = {}): number {
-  const model = modelShown(item, live) ? modelOf(item.type) : null;
-  if (model) return model.top + 0.3;
+  const model = modelShown(item, live) ? modelOf(item.type, item.level, live.site) : null;
+  if (model) return (live.site ? model.top * siteScaleOf(item).sy : model.top) + 0.3;
   const look = lookOf(item, live);
   const top = look && sheetOf(look.sheet)?.frames[look.frame]?.[2];
   // A unit of height is √(2/3) of a unit on the screen.

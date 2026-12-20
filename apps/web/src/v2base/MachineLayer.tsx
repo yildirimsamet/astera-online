@@ -13,7 +13,7 @@ import { flyResource } from './flyResource.js';
 import { timeLeft } from './hudModel.js';
 import { useShipArt } from './shipSkin.js';
 import { noteOnce, type Machine } from './machines.js';
-import { chimneysOf, roofOf } from './spriteModel.js';
+import { chimneysOf, roofOf, type Live } from './spriteModel.js';
 import { roofMarkVisible, type SiteMark } from './siteModel.js';
 import type { ClearedNow } from './useCleared.js';
 import type { Raised } from './useRaised.js';
@@ -38,7 +38,7 @@ const SOON_MS = 10_000;
 /** drei's box sits beside the tag it holds (the tag is moved up and left of it): it must let taps through. */
 const UNTOUCHED = { pointerEvents: 'none' } as const;
 
-export function MachineLayer({ machines, marks, raised, cleared, chosen, items, now, onCollect }: {
+export function MachineLayer({ machines, marks, raised, cleared, chosen, items, live, now, onCollect }: {
   machines: readonly Machine[];
   marks: ReadonlyMap<string, SiteMark>;
   /** Just reached a new level: its name stands over the roof for a moment. */
@@ -48,6 +48,7 @@ export function MachineLayer({ machines, marks, raised, cleared, chosen, items, 
   /** The chosen thing: its card is open, and its mark stands before its neighbours'. */
   chosen: string | undefined;
   items: readonly SceneItem[];
+  live?: ReadonlyMap<string, Live> | undefined;
   now: number;
   onCollect: (id: string, from: DOMRect) => void;
 }) {
@@ -73,7 +74,7 @@ export function MachineLayer({ machines, marks, raised, cleared, chosen, items, 
         const showMark = roofMarkVisible(mark, chosen === item.id);
         if (!up && !showMark) return null;
         return (
-          <Html key={item.id} pointerEvents="none" style={UNTOUCHED} position={[item.wx, roofOf(item), item.wz]} zIndexRange={chosen === item.id ? [4, 3] : up ? [3, 2] : [1, 0]}>
+          <Html key={item.id} pointerEvents="none" style={UNTOUCHED} position={[item.wx, roofOf(item, live?.get(item.id)), item.wz]} zIndexRange={chosen === item.id ? [4, 3] : up ? [3, 2] : [1, 0]}>
             <div className={`v2-tag${up ? ' v2-tag--raised' : ''}`}>
               {up ? <SiteTag kind="note" text={t('base2.site.raised', { level: up.level })} />
                 : showMark && mark && <Mark mark={mark} now={now} onCollect={(box) => { onCollect(item.id, box); }} />}

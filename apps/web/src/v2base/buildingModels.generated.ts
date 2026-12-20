@@ -90,3 +90,8 @@ export const BUILDING_TIER_MODELS = {
   WEAPONS_WORKSHOP_2: { file: 'weapons_workshop_2', half: 1.4, deep: 1.4, top: 1.5, below: 0, clips: [], ink: '#643e96' },
   WEAPONS_WORKSHOP_3: { file: 'weapons_workshop_3', half: 1.4, deep: 1.4, top: 1.51, below: 0, clips: [], ink: '#684396' },
 } as const satisfies Readonly<Record<string, BuildingModelEntry>>;
+
+export const CONSTRUCTION_SITE_MODELS = {
+  START: { file: 'construction_start', half: 1.4, deep: 1.4, top: 0.87, below: 0, clips: [], ink: '#ae5f57' },
+  FRAME: { file: 'construction_frame', half: 1.4, deep: 1.4, top: 1.92, below: 0, clips: [], ink: '#c47a3e' },
+} as const satisfies Readonly<Record<'START' | 'FRAME', BuildingModelEntry>>;

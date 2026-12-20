@@ -90,7 +90,7 @@ export function ArmySheet({ view, tree, now, tab, held, guideShip = null, onTab,
   const noLab = view.lab.rows.some((r) => r.refusal === 'NO_LAB');
   const activeTab: ArmyTab = guideShip ? 'SHIPYARD' : tab;
   return (
-    <Sheet kit={{ tone: 'self' }} title={t('base2.army.title')} detents={['fit']} placement="page" onClose={guideShip ? () => undefined : onClose}>
+    <Sheet kit={{ tone: 'self' }} title={t('base2.army.title')} detents={['fit']} placement="page" hideClose={guideShip !== null} onClose={guideShip ? () => undefined : onClose}>
       <div className="grid gap-3">
         <div className={guideShip ? 'v2-tutorial-dim' : undefined}>
           <GameTabs stacked label={t('base2.army.title')} value={activeTab} onChange={(next) => { if (!guideShip) onTab(next); }} tabs={TABS.map((id) => ({ id, label: t(`base2.army.tabs.${id}`), glyph: { id: TAB_GLYPH[id] } }))} />
