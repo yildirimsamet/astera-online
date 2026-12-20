@@ -17,7 +17,24 @@ import { templateBase, topLevelAt } from './templates.js';
  */
 export const NEUTRAL_REST_MS = 12 * 3_600_000;
 
-const KM_BY_TIER: Readonly<Record<NeutralTier, number>> = { 1: 3, 2: 5, 3: 7 };
+/** v2 neutral tiers (owner 2026-12-20): T1 = KM 2 (newcomer friendly), T2 = KM 5, T3 = KM 7. */
+const KM_BY_TIER: Readonly<Record<NeutralTier, number>> = { 1: 2, 2: 5, 3: 7 };
+
+/** Dynamic v2 neutral scaling (owner 2026-12-20): mirrors v1's 26 opening up to 130 cap by galaxy population. */
+export const V2_NEUTRAL_OPENING = {
+  initial: { 1: 15, 2: 8, 3: 3 } as Readonly<Record<NeutralTier, number>>,
+  cap: { 1: 76, 2: 38, 3: 16 } as Readonly<Record<NeutralTier, number>>,
+  perPlayer: { 1: 0.25, 2: 0.12, 3: 0.05 } as Readonly<Record<NeutralTier, number>>,
+} as const;
+
+export function v2NeutralDemand(playerCount: number): Record<NeutralTier, number> {
+  const n = Math.max(0, Math.floor(playerCount));
+  const target = (tier: NeutralTier): number => Math.min(
+    V2_NEUTRAL_OPENING.cap[tier],
+    Math.max(V2_NEUTRAL_OPENING.initial[tier], Math.ceil(n * V2_NEUTRAL_OPENING.perPlayer[tier])),
+  );
+  return { 1: target(1), 2: target(2), 3: target(3) };
+}
 const GARRISON_FILL = 0.35;
 const LOOT_SHARE = 0.5;
 const VISIBLE_GUNS: ReadonlySet<string> = new Set(

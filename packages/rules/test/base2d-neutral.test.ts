@@ -4,6 +4,7 @@ import {
   NEUTRAL_REST_MS,
   SHIPS,
   SHIP_TYPES,
+  V2_NEUTRAL_OPENING,
   armyCapacity,
   buildingStorage,
   canLeave,
@@ -18,6 +19,7 @@ import {
   researchStep,
   templateBase,
   topLevelAt,
+  v2NeutralDemand,
   validateLayout,
   type BaseBuilding,
   type ShipType,
@@ -37,11 +39,33 @@ function labMaxLevel(ship: ShipType, km: number): number {
 }
 
 describe('neutral ready bases (PvE)', () => {
-  it('maps tiers to Command Center levels and exports 12 h rest', () => {
-    expect(neutralKm(1)).toBe(3);
+  it('maps tiers to Command Center levels (2/5/7) and exports 12 h rest', () => {
+    expect(neutralKm(1)).toBe(2);
     expect(neutralKm(2)).toBe(5);
     expect(neutralKm(3)).toBe(7);
     expect(NEUTRAL_REST_MS).toBe(12 * 3_600_000);
+  });
+
+  it('scales neutral base demand dynamically by player count from 26 opening up to 130 cap', () => {
+    expect(V2_NEUTRAL_OPENING.initial).toEqual({ 1: 15, 2: 8, 3: 3 });
+    expect(V2_NEUTRAL_OPENING.cap).toEqual({ 1: 76, 2: 38, 3: 16 });
+    expect(v2NeutralDemand(0)).toEqual({ 1: 15, 2: 8, 3: 3 });
+    expect(v2NeutralDemand(1)).toEqual({ 1: 15, 2: 8, 3: 3 });
+    expect(v2NeutralDemand(60)).toEqual({ 1: 15, 2: 8, 3: 3 });
+    expect(v2NeutralDemand(100)).toEqual({ 1: 25, 2: 12, 3: 5 });
+    expect(v2NeutralDemand(200)).toEqual({ 1: 50, 2: 24, 3: 10 });
+    expect(v2NeutralDemand(320)).toEqual({ 1: 76, 2: 38, 3: 16 });
+    expect(v2NeutralDemand(1000)).toEqual({ 1: 76, 2: 38, 3: 16 });
+  });
+
+  it('produces at least one gun, one hangar and positive loot on KM 2 tier-1 templates', () => {
+    for (const id of PLANET_IDS.slice(0, 5)) {
+      const report = neutralProbeReport(neutralKm(1), neutralSeed(id), 2);
+      expect(report.km).toBe(2);
+      expect(report.guns.length).toBeGreaterThan(0);
+      expect(report.loot.ALLOY).toBeGreaterThan(0);
+      expect(report.loot.CRYSTAL).toBeGreaterThan(0);
+    }
   });
 
   it('derives a deterministic seed and identical template layout for the same planet id', () => {
@@ -95,13 +119,14 @@ describe('neutral ready bases (PvE)', () => {
       expect(used).toBeLessThanOrEqual(target);
       expect(target - used).toBeLessThan(SHIPS.SWARM.housing);
 
-      // KM 3 locks BOMBER/HUNTER/GUARDIAN/LANCER; KM 5 unlocks HUNTER & GUARDIAN; KM 7 unlocks LANCER too.
-      if (km === 3) {
+      // KM 2 locks SHIELD/BOMBER/HUNTER/GUARDIAN/LANCER; KM 5 unlocks HUNTER & GUARDIAN; KM 7 unlocks LANCER too.
+      if (km === 2) {
+        expect(counts.SHIELD ?? 0).toBe(0);
         expect(counts.BOMBER ?? 0).toBe(0);
         expect(counts.HUNTER ?? 0).toBe(0);
         expect(counts.GUARDIAN ?? 0).toBe(0);
         expect(counts.LANCER ?? 0).toBe(0);
-        expect(counts.SHIELD ?? 0).toBeGreaterThan(0);
+        expect(counts.SWARM ?? 0).toBeGreaterThan(0);
         expect(counts.SNIPER ?? 0).toBeGreaterThan(0);
       } else if (km === 5) {
         expect(counts.SHIELD ?? 0).toBeGreaterThan(0);

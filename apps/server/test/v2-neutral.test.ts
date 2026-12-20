@@ -15,7 +15,8 @@ import {
   type ArmyShip,
   type BaseDoc,
 } from '@astera/rules/base2d';
-import { missions, neutralPlanetState, planets, v2Bases, v2NeutralBases } from '../src/db/schema.js';
+import { accounts, buildings, missions, neutralPlanetState, planets, players, scheduledEvents, seasons, units, v2Bases, v2NeutralBases } from '../src/db/schema.js';
+import { ensureV2Neutrals } from '../src/services/v2/neutral.js';
 import { testDb } from './helpers.js';
 import { v2App } from './v2helpers.js';
 
@@ -148,10 +149,10 @@ describe('v2 neutral ready bases (PvE)', () => {
     const shieldUntil = new Date(t.clock.now().getTime() + 6 * HOUR);
     await t.db.update(v2Bases).set({ trophies: 320, shieldUntil }).where(eq(v2Bases.accountId, atk.id));
 
-    // Galaxy exposes neutralBase { km: 3, restUntil: null } before raid.
+    // Galaxy exposes neutralBase { km: 2, restUntil: null } before raid.
     const galaxyBefore = (await atk.call('GET', '/api/galaxy')).json<{ planets: { id: string; neutralBase?: { km: number; restUntil: string | null } }[] }>();
     const worldBefore = galaxyBefore.planets.find((p) => p.id === neutralId);
-    expect(worldBefore?.neutralBase).toEqual({ km: 3, restUntil: null });
+    expect(worldBefore?.neutralBase).toEqual({ km: 2, restUntil: null });
 
     const launched = await launch(atk, { SHIELD: 12, BOMBER: 16, SNIPER: 16 });
     expect(launched.statusCode, launched.body).toBe(200);
@@ -164,14 +165,14 @@ describe('v2 neutral ready bases (PvE)', () => {
     expect(scouted.statusCode, scouted.body).toBe(200);
     const scout = scoutSchema.parse(scouted.json());
     expect(scout.base.silenced).toBe(false);
-    expect(scout.base.loot).toEqual(neutralLoot(templateBase(3, neutralSeed(neutralId)), 3, 5).total);
+    expect(scout.base.loot).toEqual(neutralLoot(templateBase(2, neutralSeed(neutralId)), 2, 5).total);
 
     const committed = await atk.call('POST', `/api/v2/raids/${inOrbit!.id}/commit`, { plan: await t.plan(inOrbit!.id) });
     expect(committed.statusCode, committed.body).toBe(200);
     const battle = battleSchema.parse(committed.json());
     expect(battle.base.silenced).toBe(false);
     expect(battle.base.boosts).toBeUndefined();
-    expect(battle.base.garrisons).toEqual(neutralFleet(3, neutralSeed(neutralId)));
+    expect(battle.base.garrisons).toEqual(neutralFleet(2, neutralSeed(neutralId)));
 
     // Attacker's own shield is untouched by committing against a neutral base.
     expect((await t.row(atk)).shieldUntil?.getTime()).toBe(shieldUntil.getTime());
@@ -222,7 +223,7 @@ describe('v2 neutral ready bases (PvE)', () => {
     expect(nb?.raidsWon).toBe(1);
     expect(nb?.restUntil).not.toBeNull();
     const galaxyAfter = (await atk.call('GET', '/api/galaxy')).json<{ planets: { id: string; neutralBase?: { km: number; restUntil: string | null } }[] }>();
-    expect(galaxyAfter.planets.find((p) => p.id === neutralId)?.neutralBase).toEqual({ km: 3, restUntil: nb!.restUntil!.toISOString() });
+    expect(galaxyAfter.planets.find((p) => p.id === neutralId)?.neutralBase).toEqual({ km: 2, restUntil: nb!.restUntil!.toISOString() });
   });
 
   it('rest closes the neutral world for 12 h; while one fleet is on its way nobody else may launch (owner 2026-12-08)', async () => {
@@ -291,7 +292,7 @@ describe('v2 neutral ready bases (PvE)', () => {
     const intel = (await atk.call('GET', '/api/intel')).json<{ probeReports: { targetPlanetId: string; base?: unknown }[] }>();
     const report = intel.probeReports.find((r) => r.targetPlanetId === neutralId);
     // The fleet is read as a band per type (owner 2026-12-16); the rest is the template's, and its layout is kept.
-    const { fleet, ...rest } = neutralProbeReport(3, neutralSeed(neutralId), 5);
+    const { fleet, ...rest } = neutralProbeReport(2, neutralSeed(neutralId), 5);
     expect(report?.base).toMatchObject({ ...rest, scouted: true });
     const bands = z.object({ fleet: z.record(z.string(), z.object({ low: z.number(), high: z.number() })) }).parse(report?.base).fleet;
     expect(Object.keys(bands).sort()).toEqual(Object.keys(fleet).sort());
@@ -302,7 +303,7 @@ describe('v2 neutral ready bases (PvE)', () => {
     const scoutView = await atk.call('GET', `/api/v2/scout/${neutralId}`);
     expect(scoutView.statusCode, scoutView.body).toBe(200);
     expect(scoutView.json<{ layout: { id: string }[] }>().layout.map((i) => i.id))
-      .toEqual(scoutLayout(templateBase(3, neutralSeed(neutralId))).map((i) => i.id));
+      .toEqual(scoutLayout(templateBase(2, neutralSeed(neutralId))).map((i) => i.id));
 
     // Death Star and Radiation Bomb against a neutral world in a base season are refused.
     const expectedStatus = V2_STRATEGIC_WEAPONS_ENABLED ? 409 : 403;
@@ -318,5 +319,104 @@ describe('v2 neutral ready bases (PvE)', () => {
     });
     expect(bomb.statusCode).toBe(expectedStatus);
     expect(bomb.json()).toMatchObject({ error: expectedError });
+  });
+});
+
+describe('v2 dynamic neutral base seeding', () => {
+  let t: Awaited<ReturnType<typeof v2App>>;
+  beforeEach(async () => { t = await v2App(); });
+  afterEach(async () => { await t.close(); });
+
+  const tierCounts = async (seasonId: string) => {
+    const rows = await t.db.select({ tier: neutralPlanetState.tier, slot: planets.slotIndex, id: planets.id })
+      .from(planets)
+      .innerJoin(neutralPlanetState, eq(neutralPlanetState.planetId, planets.id))
+      .where(and(eq(planets.seasonId, seasonId), eq(planets.kind, 'NEUTRAL')));
+    const counts = { 1: 0, 2: 0, 3: 0 };
+    const slots = new Set<number>();
+    for (const row of rows) {
+      counts[row.tier as 1 | 2 | 3] += 1;
+      slots.add(row.slot);
+    }
+    return { counts, total: rows.length, uniqueSlots: slots.size, ids: rows.map((r) => r.id) };
+  };
+
+  it('opens a fresh v2 galaxy with 26 neutral bases (15 T1 / 8 T2 / 3 T3) and zero v1 units/buildings/reinforce events', async () => {
+    const first = await t.commander('Pioneer');
+    expect((await first.call('GET', '/api/v2/base')).statusCode).toBe(200);
+    const [season] = await t.db.select().from(seasons).limit(1);
+    const stats = await tierCounts(season!.id);
+    expect(stats.counts).toEqual({ 1: 15, 2: 8, 3: 3 });
+    expect(stats.total).toBe(26);
+    expect(stats.uniqueSlots).toBe(26);
+
+    // No v1 units, buildings or neutral_reinforce events are inserted for v2 neutral bases.
+    const neutralEvents = await t.db.select().from(scheduledEvents).where(eq(scheduledEvents.kind, 'neutral_reinforce'));
+    expect(neutralEvents).toHaveLength(0);
+    const neutralUnits = await t.db.select().from(units);
+    expect(neutralUnits).toHaveLength(0);
+    const neutralBuildings = await t.db.select({ planetId: buildings.planetId }).from(buildings)
+      .innerJoin(planets, eq(planets.id, buildings.planetId))
+      .where(eq(planets.kind, 'NEUTRAL'));
+    expect(neutralBuildings).toHaveLength(0);
+
+    // Every seeded neutral is visible on /api/galaxy with its v2 neutralBase metadata (km 2 / 5 / 7).
+    const galaxy = (await first.call('GET', '/api/galaxy')).json<{
+      planets: { kind: string; neutralBase?: { km: number; restUntil: string | null } }[];
+    }>();
+    const mapNeutrals = galaxy.planets.filter((p) => p.kind === 'NEUTRAL');
+    expect(mapNeutrals).toHaveLength(26);
+    expect(mapNeutrals.filter((p) => p.neutralBase?.km === 2)).toHaveLength(15);
+    expect(mapNeutrals.filter((p) => p.neutralBase?.km === 5)).toHaveLength(8);
+    expect(mapNeutrals.filter((p) => p.neutralBase?.km === 7)).toHaveLength(3);
+  });
+
+  it('scales neutrals dynamically with player count (26 -> 42 -> 130 cap), idempotently and without slot collisions', async () => {
+    const first = await t.commander('Pioneer');
+    expect((await first.call('GET', '/api/v2/base')).statusCode).toBe(200);
+    const [season] = await t.db.select().from(seasons).limit(1);
+    const now = t.clock.now();
+
+    const addFakePlayers = async (targetTotal: number) => {
+      const existing = await t.db.select({ id: players.id }).from(players).where(eq(players.seasonId, season!.id));
+      const missing = targetTotal - existing.length;
+      if (missing <= 0) return;
+      const newAccounts = await t.db.insert(accounts).values(Array.from({ length: missing }, (_, i) => {
+        const name = `cmdr_${String(existing.length + i)}`;
+        return { username: name, displayName: name, passwordHash: 'x' };
+      })).returning({ id: accounts.id, displayName: accounts.displayName });
+      await t.db.insert(players).values(newAccounts.map((a) => ({
+        accountId: a.id,
+        seasonId: season!.id,
+        name: a.displayName,
+        joinedAt: now,
+        lastSeenAt: now,
+        lastActiveAt: now,
+      })));
+    };
+
+    // 100 players -> 25 T1 / 12 T2 / 5 T3 = 42
+    await addFakePlayers(100);
+    const opened100 = await t.db.transaction((tx) => ensureV2Neutrals(tx, season!, now));
+    expect(opened100).toEqual({ 1: 10, 2: 4, 3: 2 });
+    const stats100 = await tierCounts(season!.id);
+    expect(stats100.counts).toEqual({ 1: 25, 2: 12, 3: 5 });
+    expect(stats100.uniqueSlots).toBe(42);
+
+    // Calling again at the same player count is a no-op.
+    expect(await t.db.transaction((tx) => ensureV2Neutrals(tx, season!, now))).toEqual({ 1: 0, 2: 0, 3: 0 });
+
+    // 320 players -> capped at 76 T1 / 38 T2 / 16 T3 = 130
+    await addFakePlayers(320);
+    await t.db.transaction((tx) => ensureV2Neutrals(tx, season!, now));
+    const stats320 = await tierCounts(season!.id);
+    expect(stats320.counts).toEqual({ 1: 76, 2: 38, 3: 16 });
+    expect(stats320.total).toBe(130);
+    expect(stats320.uniqueSlots).toBe(130);
+
+    // Even beyond 500 players, never exceeds the 130 cap.
+    await addFakePlayers(500);
+    expect(await t.db.transaction((tx) => ensureV2Neutrals(tx, season!, now))).toEqual({ 1: 0, 2: 0, 3: 0 });
+    expect((await tierCounts(season!.id)).total).toBe(130);
   });
 });

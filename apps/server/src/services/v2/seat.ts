@@ -10,6 +10,7 @@ import { planetNameFor } from '../player.js';
 import { galaxyOf } from '../season.js';
 import { refreshSensorEpoch } from '../sensorHistory.js';
 import { shardCodeFor, shardNameFor } from '../servers.js';
+import { ensureV2Neutrals } from './neutral.js';
 
 /**
  * A SEAT IN THE ROUND GALAXY FOR A BASE (owner 2026-12-03: "eski galaksiye bağla"). The old galaxy as it was —
@@ -33,6 +34,7 @@ async function openGalaxy(tx: Tx, ordinal: number, now: Date): Promise<{ season:
   }).returning();
   if (!season) throw new Error('season insert returned nothing');
   await scheduleAsteroidHour(tx, { seasonId: season.id, hourStartsAt: floorHour(now), resolveAt: now });
+  await ensureV2Neutrals(tx, season, now);
   return { season, shard };
 }
 
@@ -70,6 +72,7 @@ export async function seatCommander(tx: Tx, accountId: string, now: Date): Promi
   await tx.insert(buildings).values(BUILDING_IDS.map((type) => ({ planetId: planet.id, type, level: type === 'CORE' ? 1 : 0 })));
   await recomputeWealth(tx, planet.id, now);
   await refreshSensorEpoch(tx, planet.id, now);
+  await ensureV2Neutrals(tx, season, now);
   await publishShard(tx, season.id, 'world');
   return planet.id;
 }
