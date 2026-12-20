@@ -1,6 +1,7 @@
 import { postClanEvent } from './clanChatEvents.js';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import {
+  baseApplies,
   MULTI_WORLD,
   clanHangarCapacity,
   clanLevelUpgradeCost,
@@ -98,7 +99,7 @@ export async function assertJointWarRuleset(
 ): Promise<typeof seasons.$inferSelect> {
   const [season] = await db.select().from(seasons).where(eq(seasons.id, seasonId)).limit(1);
   if (!season) throw new GameError('SEASON_NOT_FOUND', 'No such season', 404);
-  if (season.rulesetVersion < MULTI_WORLD.clanJointWarRulesetVersion) {
+  if (baseApplies(season.rulesetVersion) || season.rulesetVersion < MULTI_WORLD.clanJointWarRulesetVersion) {
     throw new GameError(
       'CLAN_JOINT_WAR_UNAVAILABLE',
       'Clan joint war begins with the next galaxy',
@@ -115,12 +116,13 @@ export async function jointWarAvailable(db: Queryable, seasonId: string): Promis
     .from(seasons)
     .where(eq(seasons.id, seasonId))
     .limit(1);
-  return (season?.rulesetVersion ?? 0) >= MULTI_WORLD.clanJointWarRulesetVersion;
+  const rv = season?.rulesetVersion ?? 0;
+  return !baseApplies(rv) && rv >= MULTI_WORLD.clanJointWarRulesetVersion;
 }
 
 /** The level a clan created in this season starts at: 1 with the war, none without. */
 export const startingClanLevel = (rulesetVersion: number): number | null =>
-  rulesetVersion >= MULTI_WORLD.clanJointWarRulesetVersion ? 1 : null;
+  !baseApplies(rulesetVersion) && rulesetVersion >= MULTI_WORLD.clanJointWarRulesetVersion ? 1 : null;
 
 const treasuryOf = (clan: typeof clans.$inferSelect): Resources => ({
   alloy: clan.treasuryAlloy,

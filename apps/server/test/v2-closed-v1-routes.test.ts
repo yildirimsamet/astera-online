@@ -2,10 +2,11 @@ import { and, eq } from 'drizzle-orm';
 import { pino } from 'pino';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BASE_RULESET_VERSION, BRAND_RECALL } from '@astera/rules';
-import { accountRewards, planets, players, seasonCycles, seasons, shards } from '../src/db/schema.js';
+import { accountRewards, honorSeasons, monuments, planets, players, scheduledEvents, seasonCycles, seasons, shards } from '../src/db/schema.js';
 import { buildApp } from '../src/app.js';
 import { FixedClock } from '../src/clock.js';
 import { V1_ONLY_WRITES } from '../src/routes/engineGate.js';
+import { wipeAllServers } from '../src/services/servers.js';
 import { seatCommander } from '../src/services/v2/seat.js';
 import { testDb, testEnv } from './helpers.js';
 import { v2App } from './v2helpers.js';
@@ -125,7 +126,7 @@ describe('v1 write routes in v2 mode', () => {
     expect(newShard?.ordinal).toBe(100);
   });
 
-  it('keeps the arena disabled in v2 mode even when ARENA_ENABLED is true', async () => {
+  it('keeps the arena disabled in v2 mode (including hangar/ship routes) even when ARENA_ENABLED is true', async () => {
     const { db } = await testDb();
     const arena = buildApp({
       db, clock: new FixedClock(new Date('2026-12-20T00:00:00.000Z')),
@@ -140,7 +141,44 @@ describe('v1 write routes in v2 mode', () => {
       const access = await arena.app.inject({ method: 'GET', url: '/arena/access', headers: { authorization: 'Bearer bogus' } });
       expect(access.statusCode).toBe(200);
       expect(access.json()).toMatchObject({ allowed: false });
+      for (const [method, path] of [
+        ['GET', '/arena/hangar'], ['POST', '/arena/ship'], ['POST', '/arena/upgrade'],
+        ['POST', '/arena/repair'], ['POST', '/arena/ability'], ['POST', '/arena/loadout'],
+      ] as const) {
+        const res = await arena.app.inject({ method, url: path, headers: { authorization: 'Bearer bogus' }, payload: {} });
+        expect(res.statusCode, `${method} ${path}`).toBe(404);
+      }
     } finally { await arena.close(); }
+  });
+
+  it('never reuses an expired v1 season_cycle on v1->v2 cutover and wipes cleanly into a perpetual v2 EU-1 galaxy', async () => {
+    const now = t.clock.now();
+    // Simulate a legacy expired v1 cycle #1 (endsAt in the past, ruleset 22) before running cutover wipe under engineMode: 'v2'.
+    const expiredEnd = new Date(now.getTime() - 7 * 86_400_000);
+    await t.db.update(seasonCycles).set({ startsAt: new Date(expiredEnd.getTime() - 21 * 86_400_000), endsAt: expiredEnd });
+    await t.db.update(seasons).set({ rulesetVersion: 22, endsAt: expiredEnd, status: 'frozen' });
+
+    const wiped = await wipeAllServers(t.db, t.clock, { engineMode: 'v2' });
+    expect(wiped.serversOpened).toEqual(['EU-1']);
+
+    const liveSeasons = await t.db.select().from(seasons).where(eq(seasons.status, 'live'));
+    expect(liveSeasons).toHaveLength(1);
+    const v2Season = liveSeasons[0]!;
+    expect(v2Season.rulesetVersion).toBeGreaterThanOrEqual(BASE_RULESET_VERSION);
+    // Perpetual cycle: endsAt must be > 50 years in the future, NEVER the expired v1 cycle's endsAt!
+    expect(v2Season.endsAt.getTime()).toBeGreaterThan(now.getTime() + 50 * 365 * 86_400_000);
+    // Zero v1 monuments, Honor seasons, or season_end/rollover events
+    expect(await t.db.select().from(monuments).where(eq(monuments.seasonId, v2Season.id))).toHaveLength(0);
+    expect(await t.db.select().from(honorSeasons).where(eq(honorSeasons.seasonId, v2Season.id))).toHaveLength(0);
+    const evs = await t.db.select({ kind: scheduledEvents.kind }).from(scheduledEvents).where(eq(scheduledEvents.seasonId, v2Season.id));
+    expect(evs.map((e) => e.kind)).toEqual(['asteroid_hour']);
+    // 26 dynamic neutrals opened immediately
+    const neutrals = await t.db.select().from(planets).where(and(eq(planets.seasonId, v2Season.id), eq(planets.kind, 'NEUTRAL')));
+    expect(neutrals).toHaveLength(26);
+    // Existing account can immediately seat cleanly into the new v2 galaxy without 23505 collision
+    const meRes = await me.call('GET', '/api/auth/me');
+    expect(meRes.statusCode, meRes.body).toBe(200);
+    expect((await me.call('GET', '/api/v2/base')).statusCode).toBe(200);
   });
 
   it('reports engineMode: v2 and starterGalaxy: false on /api/auth/capabilities so newcomers bypass the v1 Academy', async () => {

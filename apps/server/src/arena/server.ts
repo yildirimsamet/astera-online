@@ -397,14 +397,16 @@ export function registerArena(app: FastifyInstance, env: Env, identify: ArenaIde
       tickP95: ordered[Math.floor(ordered.length * 0.95)] ?? 0, droppedTicks };
   });
   const seatedBy = async (token: string): Promise<{ accountId: string } | 'auth'> => (await identify(token)) ?? 'auth';
-  registerArenaReferences(app, env, seatedBy);
+  if (arenaEnabled) registerArenaReferences(app, env, seatedBy);
   registerGalaxyShips(app, env, identify);
   /** The hangar desk (Y6a): the ship, its timers and the day's cap; the one class choice. */
   const bearer = (header: string | undefined): Promise<{ accountId: string } | 'auth'> =>
     header?.startsWith('Bearer ') ? seatedBy(header.slice(7)) : Promise.resolve('auth');
   registerArenaTeams(app, arenaEnabled, bearer, ensureRecalled);
+  const closedArena = () => ({ error: 'ARENA_DISABLED', message: 'Arena is not active' });
   /** The hangar desk, with who flies the Yarık now: the entry's "is it worth going in" (plan 14 §13). Bots are not pilots. */
   app.get('/arena/hangar', async (request, reply) => {
+    if (!arenaEnabled) return reply.status(404).send(closedArena());
     const who = await bearer(request.headers.authorization);
     if (typeof who === 'string') return reply.status(401).send({ error: who });
     const pilots = [...participants.values()].filter(entry => alive(entry.pilot)).length;
@@ -413,6 +415,7 @@ export function registerArena(app: FastifyInstance, env: Env, identify: ArenaIde
     return { ...await ships.hangar(who.accountId), live: { pilots, yours: mine !== undefined && alive(mine.pilot) } };
   });
   app.post('/arena/ship', async (request, reply) => {
+    if (!arenaEnabled) return reply.status(404).send(closedArena());
     const who = await bearer(request.headers.authorization);
     if (typeof who === 'string') return reply.status(401).send({ error: who });
     const body = shipSchema.safeParse(request.body);
@@ -421,17 +424,20 @@ export function registerArena(app: FastifyInstance, env: Env, identify: ArenaIde
   });
   /** Buys the ship's next level (Y6b): the hangar checks the bar, the Çekirdeği and the price. */
   app.post('/arena/upgrade', async (request, reply) => {
+    if (!arenaEnabled) return reply.status(404).send(closedArena());
     const who = await bearer(request.headers.authorization);
     if (typeof who === 'string') return reply.status(401).send({ error: who });
     return ships.upgrade(who.accountId);
   });
   app.post('/arena/repair', async (request, reply) => {
+    if (!arenaEnabled) return reply.status(404).send(closedArena());
     const who = await bearer(request.headers.authorization);
     if (typeof who === 'string') return reply.status(401).send({ error: who });
     if (!repairSchema.safeParse(request.body).success) return reply.status(400).send({ error: 'invalid' });
     return ships.repair(who.accountId);
   });
   app.post('/arena/ability', async (request, reply) => {
+    if (!arenaEnabled) return reply.status(404).send(closedArena());
     const who = await bearer(request.headers.authorization);
     if (typeof who === 'string') return reply.status(401).send({ error: who });
     const body = abilitySchema.safeParse(request.body);
@@ -440,6 +446,7 @@ export function registerArena(app: FastifyInstance, env: Env, identify: ArenaIde
   });
   /** What the next launch tops the tank and the magazine up to (owner 2026-10-27). */
   app.post('/arena/loadout', async (request, reply) => {
+    if (!arenaEnabled) return reply.status(404).send(closedArena());
     const who = await bearer(request.headers.authorization);
     if (typeof who === 'string') return reply.status(401).send({ error: who });
     const body = loadoutSchema.safeParse(request.body);

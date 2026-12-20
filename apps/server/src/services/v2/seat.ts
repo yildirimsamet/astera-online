@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, gte, sql } from 'drizzle-orm';
 import { BUILDING_IDS, BASE_RULESET_VERSION, MULTI_WORLD, SERVERS, pickSpawnSlot } from '@astera/rules';
 import { starterBase } from '@astera/rules/base2d';
 import type { Tx } from '../../db/client.js';
@@ -22,20 +22,54 @@ const FOREVER_YEARS = 100;
 /** The seed of a galaxy is its own, so no two are the same sky. */
 const seedOf = (ordinal: number): number => 7919 * ordinal + 104_729;
 
-async function openGalaxy(tx: Tx, ordinal: number, now: Date): Promise<{ season: typeof seasons.$inferSelect; shard: typeof shards.$inferSelect }> {
-  // One cycle for every galaxy: it opened with the first.
-  const cycles = await tx.select().from(seasonCycles).orderBy(asc(seasonCycles.ordinal)).limit(1);
-  const [cycle] = cycles.length > 0 ? cycles : await tx.insert(seasonCycles)
-    .values({ ordinal: 1, startsAt: now, endsAt: new Date(Date.UTC(now.getUTCFullYear() + FOREVER_YEARS, 0, 1)) }).returning();
-  const [shard] = await tx.insert(shards).values({ code: shardCodeFor(ordinal), name: shardNameFor(ordinal), ordinal, playerCap: SERVERS.capacity }).returning();
-  if (!cycle || !shard) throw new Error('galaxy insert returned nothing');
+async function ensurePerpetualCycle(tx: Tx, now: Date): Promise<typeof seasonCycles.$inferSelect> {
+  // Never reuse an expired v1 21-day cycle on a v1->v2 cutover DB; look for a perpetual cycle (endsAt > now + 10y).
+  const minEndsAt = new Date(Date.UTC(now.getUTCFullYear() + 10, 0, 1));
+  const existing = await tx.select().from(seasonCycles)
+    .where(gt(seasonCycles.endsAt, minEndsAt))
+    .orderBy(desc(seasonCycles.ordinal))
+    .limit(1);
+  if (existing[0]) return existing[0];
+  const [highest] = await tx.select({ max: sql<number>`coalesce(max(${seasonCycles.ordinal}), 0)::int` }).from(seasonCycles);
+  const [created] = await tx.insert(seasonCycles).values({
+    ordinal: (highest?.max ?? 0) + 1,
+    startsAt: now,
+    endsAt: new Date(Date.UTC(now.getUTCFullYear() + FOREVER_YEARS, 0, 1)),
+  }).returning();
+  if (!created) throw new Error('v2 cycle insert returned nothing');
+  return created;
+}
+
+async function openGalaxy(tx: Tx, ordinal: number, now: Date, reuseCode?: string): Promise<{ season: typeof seasons.$inferSelect; shard: typeof shards.$inferSelect }> {
+  const cycle = await ensurePerpetualCycle(tx, now);
+  const code = reuseCode ?? shardCodeFor(ordinal);
+  const [existingShard] = reuseCode
+    ? await tx.select().from(shards).where(eq(shards.code, reuseCode)).limit(1)
+    : [];
+  const shard = existingShard ?? (await tx.insert(shards).values({
+    code, name: shardNameFor(ordinal), ordinal, playerCap: SERVERS.capacity,
+  }).returning())[0];
+  if (!shard) throw new Error('galaxy insert returned nothing');
   const [season] = await tx.insert(seasons).values({
-    shardId: shard.id, cycleId: cycle.id, seed: seedOf(ordinal), status: 'live', startsAt: now, endsAt: cycle.endsAt, tempoStartsAt: now, rulesetVersion: BASE_RULESET_VERSION, asteroidDynamicFrom: now, radiationBombStartsAt: now,
+    shardId: shard.id, cycleId: cycle.id, seed: seedOf(shard.ordinal), status: 'live', startsAt: now, endsAt: cycle.endsAt, tempoStartsAt: now, rulesetVersion: BASE_RULESET_VERSION, asteroidDynamicFrom: now, radiationBombStartsAt: now,
   }).returning();
   if (!season) throw new Error('season insert returned nothing');
   await scheduleAsteroidHour(tx, { seasonId: season.id, hourStartsAt: floorHour(now), resolveAt: now });
   await ensureV2Neutrals(tx, season, now);
   return { season, shard };
+}
+
+/** Open the initial v2 galaxy (reusing EU-1 after a cutover wipe, with a perpetual 100-year cycle and 26 dynamic neutrals). */
+export async function openFirstV2Galaxy(tx: Tx, now: Date): Promise<{ cycleId: string; created: string[]; existing: string[] }> {
+  const live = await tx.select({ code: shards.code, cycleId: seasons.cycleId })
+    .from(seasons).innerJoin(shards, eq(shards.id, seasons.shardId))
+    .where(and(eq(seasons.status, 'live'), eq(shards.role, 'MAIN'), gte(seasons.rulesetVersion, BASE_RULESET_VERSION)))
+    .orderBy(shards.ordinal);
+  if (live[0]) {
+    return { cycleId: live[0].cycleId, created: [], existing: live.map((r) => r.code) };
+  }
+  const { season, shard } = await openGalaxy(tx, 1, now, 'EU-1');
+  return { cycleId: season.cycleId, created: [shard.code], existing: [] };
 }
 
 /** The first v2 galaxy with a free seat; a new one when there is none. */

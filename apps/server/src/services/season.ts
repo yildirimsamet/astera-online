@@ -211,17 +211,21 @@ export async function createSeasonIn(tx: Tx, input: CreateSeasonInput) {
       })
       .returning();
 
-  if (season!.rulesetVersion >= MULTI_WORLD.monumentRulesetVersion) {
+  const isV2Base = season!.rulesetVersion >= MULTI_WORLD.baseRulesetVersion;
+
+  if (!isV2Base && season!.rulesetVersion >= MULTI_WORLD.monumentRulesetVersion) {
     await seedApprovedMonuments(tx, season!, initializedAt);
   }
 
-  if (honorVersion !== undefined) {
+  if (!isV2Base && honorVersion !== undefined) {
     await prepareHonorSeason(tx, season!.id, 'ACTIVE', { now: () => input.startsAt }, honorVersion);
     if (honorBenefitsVersion !== null) await tx.update(honorSeasons).set({ benefitsVersion: honorBenefitsVersion })
       .where(eq(honorSeasons.seasonId, season!.id));
   }
 
-  await seedGalaxyEventCalendar(tx, season!, initializedAt);
+  if (!isV2Base) {
+    await seedGalaxyEventCalendar(tx, season!, initializedAt);
+  }
   if (season!.asteroidDynamicFrom !== null) {
     const opensAt = initializedAt > season!.startsAt ? initializedAt : season!.startsAt;
     await scheduleAsteroidHour(tx, {
@@ -231,48 +235,50 @@ export async function createSeasonIn(tx: Tx, input: CreateSeasonInput) {
     });
   }
 
-  await schedule(tx, {
-    seasonId: season!.id,
-    kind: 'season_end',
-    refId: season!.id,
-    resolveAt: endsAt,
-  });
-  await schedule(tx, {
-    seasonId: season!.id,
-    kind: 'season_rollover',
-    refId: season!.id,
-    resolveAt: addMinutes(endsAt, SEASON.afterglowMinutes),
-  });
-  for (const act of SEASON.actBoundaries) {
-    const resolveAt = new Date(input.startsAt.getTime() + (endsAt.getTime() - input.startsAt.getTime()) * act.share);
-    await tx.insert(scheduledEvents).values({
+  if (!isV2Base) {
+    await schedule(tx, {
       seasonId: season!.id,
-      kind: 'season_act',
+      kind: 'season_end',
       refId: season!.id,
-      payload: { act: act.id },
-      resolveAt,
-      // Durable done markers prevent boot repair from replaying past season acts.
-      status: resolveAt < initializedAt ? 'done' : 'pending',
+      resolveAt: endsAt,
     });
-  }
-  if (season!.rulesetVersion >= MULTI_WORLD.neutralWorldRulesetVersion) {
-    const staged = season!.rulesetVersion >= MULTI_WORLD.neutralCensusRulesetVersion;
-    await createNeutralWorlds(
-      tx,
-      season!.id,
-      input.seed,
-      initializedAt,
-      staged ? NEUTRAL_OPENING.initial : MULTI_WORLD.neutralCounts,
-    );
-    if (staged) {
-      const firstCensusAt = new Date(
-        season!.startsAt.getTime() + NEUTRAL_OPENING.firstCensusDays * 24 * 60 * 60_000,
+    await schedule(tx, {
+      seasonId: season!.id,
+      kind: 'season_rollover',
+      refId: season!.id,
+      resolveAt: addMinutes(endsAt, SEASON.afterglowMinutes),
+    });
+    for (const act of SEASON.actBoundaries) {
+      const resolveAt = new Date(input.startsAt.getTime() + (endsAt.getTime() - input.startsAt.getTime()) * act.share);
+      await tx.insert(scheduledEvents).values({
+        seasonId: season!.id,
+        kind: 'season_act',
+        refId: season!.id,
+        payload: { act: act.id },
+        resolveAt,
+        // Durable done markers prevent boot repair from replaying past season acts.
+        status: resolveAt < initializedAt ? 'done' : 'pending',
+      });
+    }
+    if (season!.rulesetVersion >= MULTI_WORLD.neutralWorldRulesetVersion) {
+      const staged = season!.rulesetVersion >= MULTI_WORLD.neutralCensusRulesetVersion;
+      await createNeutralWorlds(
+        tx,
+        season!.id,
+        input.seed,
+        initializedAt,
+        staged ? NEUTRAL_OPENING.initial : MULTI_WORLD.neutralCounts,
       );
-      if (firstCensusAt < season!.endsAt) {
-        await scheduleNeutralCensus(tx, {
-          seasonId: season!.id,
-          censusAt: firstCensusAt,
-        });
+      if (staged) {
+        const firstCensusAt = new Date(
+          season!.startsAt.getTime() + NEUTRAL_OPENING.firstCensusDays * 24 * 60 * 60_000,
+        );
+        if (firstCensusAt < season!.endsAt) {
+          await scheduleNeutralCensus(tx, {
+            seasonId: season!.id,
+            censusAt: firstCensusAt,
+          });
+        }
       }
     }
   }

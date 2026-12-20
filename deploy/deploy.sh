@@ -222,7 +222,7 @@ say "Stopping every application role for migration"
 # The worker must not see rows authored by a
 # migration for code it does not yet know; unknown scheduled events are completed
 # deliberately, so even a few seconds of version skew can erase a public moment.
-$COMPOSE stop api1 api2 api3 worker
+$COMPOSE stop api1 api2 api3 worker arena || $COMPOSE stop api1 api2 api3 worker
 # First D99 deploy leaves the old single-process service as a Compose orphan. Stop
 # it explicitly before migration; `--remove-orphans` below removes only its
 # stateless container, never the PostgreSQL volume.
@@ -235,12 +235,17 @@ say "Applying migrations"
 $COMPOSE run --rm --no-deps api1 \
   apps/server/node_modules/.bin/tsx apps/server/src/cli/season.ts migrate
 
-say "Synchronizing commander names and countries"
-# Reconcile the owner's fixed roster before the worker can seat a new account.
-# The command is transactional and safe on every deploy; an occupied human name
-# stops the deployment without partially renaming any commander.
-$COMPOSE run --rm --no-deps api1 \
-  apps/server/node_modules/.bin/tsx apps/server/src/cli/bots.ts sync
+engine_mode="$(grep -E '^ASTERA_ENGINE_MODE=' .env 2>/dev/null | tail -n 1 | cut -d= -f2- | tr -d '"' || true)"
+if [[ "${engine_mode:-v1}" != "v2" ]]; then
+  say "Synchronizing commander names and countries"
+  # Reconcile the owner's fixed roster before the worker can seat a new account.
+  # The command is transactional and safe on every deploy; an occupied human name
+  # stops the deployment without partially renaming any commander.
+  $COMPOSE run --rm --no-deps api1 \
+    apps/server/node_modules/.bin/tsx apps/server/src/cli/bots.ts sync
+else
+  say "Skipping v1 bot sync in ASTERA_ENGINE_MODE=v2"
+fi
 
 say "Starting one worker and three API replicas"
 $COMPOSE up -d --remove-orphans worker api1 api2 api3

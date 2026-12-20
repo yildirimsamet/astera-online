@@ -337,11 +337,12 @@ export async function openAsteroidHour(
  * dedupe keys make it a no-op wherever the chain is intact. Returns how many events
  * it actually added.
  */
-export async function ensureAsteroidHourEvents(db: Db, now: Date): Promise<number> {
+export async function ensureAsteroidHourEvents(db: Db, now: Date, v2Only = false): Promise<number> {
   const live = await db.select().from(seasons).where(and(
     eq(seasons.status, 'live'),
     isNotNull(seasons.asteroidDynamicFrom),
     gt(seasons.endsAt, now),
+    v2Only ? gte(seasons.rulesetVersion, MULTI_WORLD.baseRulesetVersion) : undefined,
   ));
   let added = 0;
   for (const season of live) {

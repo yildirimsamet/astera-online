@@ -14,7 +14,7 @@ import { sweepStarterRetention } from '../services/starter/retention.js';
 import { sweepShipBots } from '../services/starter/shipBots.js';
 import { sweepStarterWorld } from '../services/starter/sites.js';
 import { BOTS } from '../services/bots/personas.js';
-import type { EngineMode } from '@astera/rules';
+import { BASE_RULESET_VERSION, type EngineMode } from '@astera/rules';
 import { claimDue, complete, fail, nextDueAt, reap, type EventRow } from './queue.js';
 import { V2_EVENT_KINDS } from './engineMode.js';
 import { sweepV2Raids } from '../services/v2/raids.js';
@@ -213,6 +213,7 @@ export class EventWorker {
   /** Astera v2: the live game's queue kinds and sweeps are off (v2 plan §5.1). */
   private get v2(): boolean { return this.opts.engineMode === 'v2'; }
   private get kinds(): readonly EventRow['kind'][] | undefined { return this.v2 ? V2_EVENT_KINDS : undefined; }
+  private get minRulesetVersion(): number | undefined { return this.v2 ? BASE_RULESET_VERSION : undefined; }
 
   /** Maintenance, then the queue, in that order: what tests step through. */
   async tick(): Promise<TickResult> {
@@ -417,7 +418,7 @@ export class EventWorker {
     // Read the clock at the queue, not at the pass start: everything due by now is claimed.
     const cutoff = this.clock.now();
     const claimedAt = performance.now();
-    const due = await claimDue(this.db, this.opts.batch, cutoff, this.kinds);
+    const due = await claimDue(this.db, this.opts.batch, cutoff, this.kinds, this.minRulesetVersion);
     let processed = 0;
     let failed = 0;
     let abandoned = 0;
@@ -719,7 +720,7 @@ export class EventWorker {
     let next: Date | null;
     try {
       const before = new Date(cutoff.getTime() + this.opts.pollMs);
-      const main = await nextDueAt(this.db, cutoff, before, this.kinds);
+      const main = await nextDueAt(this.db, cutoff, before, this.kinds, this.minRulesetVersion);
       const starter = this.v2 ? null : await this.nextStarterDue(cutoff, before);
       next = main && starter ? (main < starter ? main : starter) : main ?? starter;
     } catch (err) {

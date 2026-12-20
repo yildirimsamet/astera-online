@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 
 interface Write { method: 'POST' | 'PUT' | 'DELETE'; url: string }
 const post = (...urls: string[]): Write[] => urls.map((url) => ({ method: 'POST', url }));
+const put = (...urls: string[]): Write[] => urls.map((url) => ({ method: 'PUT', url }));
 
 /**
  * THE OLD GAME'S WRITES A v2 WORLD NEVER TAKES (review 2026-12-11: B-01, B-02, Y-03; plan §5.2).
@@ -34,6 +35,7 @@ export const V1_ONLY_WRITES: readonly Write[] = [
     '/api/vacation', '/api/vacation/end',
     '/api/clan/war/target', '/api/clan/war/contributions/quote', '/api/clan/war/contributions',
     '/api/clan/war/contributions/:contributionId/recall', '/api/clan/war/start', '/api/clan/war/cancel',
+    '/api/clan/treasury/donate', '/api/clan/level/upgrade', '/api/clan/depot/claim',
     '/api/clan/support/quote', '/api/clan/support', '/api/clan/support/:waveId/recall', '/api/clan/support/:waveId/send-back',
     '/api/clan/aid/quote', '/api/clan/aid-policy', '/api/clan/aid/launch',
     '/api/monuments/:monumentId/quote', '/api/monuments/:monumentId/send', '/api/monuments/:monumentId/probe',
@@ -44,6 +46,9 @@ export const V1_ONLY_WRITES: readonly Write[] = [
     '/api/unknown-signals/:signalId/dispatch', '/api/unknown-signals/:signalId/recall', '/api/dev/unknown-signal',
     '/api/newcomer-scenario/start', '/api/newcomer-scenario/complete', '/api/newcomer-scenario/dismiss',
     '/api/daily-quests/claim', '/api/session/brand-recall',
+    '/api/notification-center/build', '/api/notification-center/fund',
+    '/api/legacy/me/reveals',
+    '/api/intel/watch', '/api/mining/harvest', '/api/return-applications',
     '/api/starter/enlist', '/api/starter/collect', '/api/starter/repair', '/api/starter/orders/:id/cancel',
     '/api/starter/unlocks/seen', '/api/starter/crates/open', '/api/starter/probe', '/api/starter/watch',
     '/api/starter/build', '/api/starter/research', '/api/starter/dock', '/api/starter/fleet/launch',
@@ -51,6 +56,7 @@ export const V1_ONLY_WRITES: readonly Write[] = [
     '/api/starter/migrate', '/api/starter/arrival/seen', '/api/starter/return/seen', '/api/starter/chat/messages',
     '/api/starter/chat/read', '/api/starter/chat/report', '/api/starter/chat/block', '/api/starter/notifications/seen',
   ),
+  ...put('/api/legacy/me/showcase', '/api/legacy/me/title'),
 ];
 
 const closed = new Set(V1_ONLY_WRITES.map((route) => `${route.method} ${route.url}`));

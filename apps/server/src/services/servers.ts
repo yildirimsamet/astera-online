@@ -1,8 +1,9 @@
 import { and, asc, eq, gte, inArray, sql } from 'drizzle-orm';
-import { SEASON, SERVERS } from '@astera/rules';
+import { SEASON, SERVERS, type EngineMode } from '@astera/rules';
 import type { Db, Tx } from '../db/client.js';
 import type { Clock } from '../clock.js';
 import { addMinutes } from '../clock.js';
+import { openFirstV2Galaxy } from './v2/seat.js';
 import {
   accounts,
   asteroidClaims,
@@ -374,6 +375,8 @@ export interface BootstrapOptions {
   seedBase?: number;
   /** Explicit season ruleset; omitted keeps the current production default. */
   rulesetVersion?: number;
+  /** Engine mode ('v2' opens a single perpetual v2 galaxy with dynamic neutrals instead of v1 MAIN shards). */
+  engineMode?: EngineMode;
 }
 
 export interface BootstrapResult {
@@ -410,6 +413,9 @@ async function bootstrapServersIn(
   clock: Clock,
   opts: BootstrapOptions = {},
 ): Promise<BootstrapInResult> {
+  if (opts.engineMode === 'v2') {
+    return openFirstV2Galaxy(tx, clock.now());
+  }
   const count = opts.count ?? SERVERS.count;
   const capacity = opts.capacity ?? SERVERS.capacity;
   const days = opts.days ?? SEASON.days;

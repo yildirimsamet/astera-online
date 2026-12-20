@@ -1,6 +1,6 @@
-import { and, asc, eq, gt, inArray, lt, lte, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, gte, inArray, lt, lte, sql } from 'drizzle-orm';
 import type { Db, Queryable } from '../db/client.js';
-import { scheduledEvents } from '../db/schema.js';
+import { scheduledEvents, seasons } from '../db/schema.js';
 
 export type EventRow = typeof scheduledEvents.$inferSelect;
 
@@ -24,9 +24,12 @@ const ts = (d: Date): string => d.toISOString();
  * `FOR UPDATE SKIP LOCKED` inside a subquery, which is why this one is raw.
  */
 /** `kinds`: claim only these (an Astera v2 worker, `V2_EVENT_KINDS`); absent, every kind. */
-export async function claimDue(db: Db, batch: number, now: Date, kinds?: readonly EventRow['kind'][]): Promise<EventRow[]> {
+export async function claimDue(db: Db, batch: number, now: Date, kinds?: readonly EventRow['kind'][], minRulesetVersion?: number): Promise<EventRow[]> {
   if (kinds?.length === 0) return [];
   const only = kinds ? sql`AND kind IN (${sql.join(kinds.map((kind) => sql`${kind}`), sql`, `)})` : sql``;
+  const minRuleset = minRulesetVersion !== undefined
+    ? sql`AND EXISTS (SELECT 1 FROM seasons s WHERE s.id = scheduled_events.season_id AND s.ruleset_version >= ${minRulesetVersion})`
+    : sql``;
   const rows = await db.execute<EventRow>(sql`
     UPDATE scheduled_events
        SET status = 'processing',
@@ -37,6 +40,7 @@ export async function claimDue(db: Db, batch: number, now: Date, kinds?: readonl
         WHERE status = 'pending'
           AND resolve_at <= ${ts(now)}::timestamptz
           ${only}
+          ${minRuleset}
         ORDER BY resolve_at, ref_id, id
           FOR UPDATE SKIP LOCKED
         LIMIT ${batch}
@@ -63,15 +67,25 @@ export async function claimDue(db: Db, batch: number, now: Date, kinds?: readonl
  * (locked by another worker) or has just failed back to pending, and a wake for it
  * would fire at once and spin. The poll and the retry pace own those.
  */
-export async function nextDueAt(db: Db, after: Date, before: Date, kinds?: readonly EventRow['kind'][]): Promise<Date | null> {
+export async function nextDueAt(db: Db, after: Date, before: Date, kinds?: readonly EventRow['kind'][], minRulesetVersion?: number): Promise<Date | null> {
   if (kinds?.length === 0) return null;
-  const [row] = await db
-    .select({ resolveAt: scheduledEvents.resolveAt })
-    .from(scheduledEvents)
-    .where(and(eq(scheduledEvents.status, 'pending'), gt(scheduledEvents.resolveAt, after),
-      lte(scheduledEvents.resolveAt, before), kinds ? inArray(scheduledEvents.kind, [...kinds]) : undefined))
-    .orderBy(asc(scheduledEvents.resolveAt))
-    .limit(1);
+  const [row] = minRulesetVersion !== undefined
+    ? await db
+      .select({ resolveAt: scheduledEvents.resolveAt })
+      .from(scheduledEvents)
+      .innerJoin(seasons, eq(seasons.id, scheduledEvents.seasonId))
+      .where(and(eq(scheduledEvents.status, 'pending'), gt(scheduledEvents.resolveAt, after),
+        lte(scheduledEvents.resolveAt, before), gte(seasons.rulesetVersion, minRulesetVersion),
+        kinds ? inArray(scheduledEvents.kind, [...kinds]) : undefined))
+      .orderBy(asc(scheduledEvents.resolveAt))
+      .limit(1)
+    : await db
+      .select({ resolveAt: scheduledEvents.resolveAt })
+      .from(scheduledEvents)
+      .where(and(eq(scheduledEvents.status, 'pending'), gt(scheduledEvents.resolveAt, after),
+        lte(scheduledEvents.resolveAt, before), kinds ? inArray(scheduledEvents.kind, [...kinds]) : undefined))
+      .orderBy(asc(scheduledEvents.resolveAt))
+      .limit(1);
   return row?.resolveAt ?? null;
 }
 

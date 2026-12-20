@@ -70,7 +70,7 @@ async function main(): Promise<void> {
     }
   }
   if (env.ROLE === 'worker' || env.ROLE === 'both') {
-    const asteroidHoursScheduled = await ensureAsteroidHourEvents(db, systemClock.now());
+    const asteroidHoursScheduled = await ensureAsteroidHourEvents(db, systemClock.now(), !v1);
     if (asteroidHoursScheduled > 0) {
       log.info({ asteroidHoursScheduled }, 'scheduled missing asteroid hours');
     }

@@ -289,6 +289,8 @@ export function galaxyEventConfigForRuleset(rulesetVersion: number): GalaxyEvent
 export function galaxyEventKindsForRuleset(rulesetVersion: number): readonly GalaxyEventKind[] {
   if (!Number.isInteger(rulesetVersion)
     || rulesetVersion < MULTI_WORLD.galaxyEventsRulesetVersion) return [];
+  // v2 base seasons run only Asteroid Shower; Trade Ship, Intergalactic Convoy, Asterium Storm & Rift Hour are closed.
+  if (rulesetVersion >= MULTI_WORLD.baseRulesetVersion) return ['ASTEROID_SHOWER'];
   const kinds: GalaxyEventKind[] = ['ASTEROID_SHOWER'];
   if (rulesetVersion >= TRADE_SHIP_FIRST_RULESET) kinds.push('TRADE_SHIP');
   if (rulesetVersion >= MULTI_WORLD.intergalacticConvoyRulesetVersion) {

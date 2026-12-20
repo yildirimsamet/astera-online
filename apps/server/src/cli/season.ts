@@ -461,6 +461,7 @@ async function main(): Promise<void> {
           count: galaxyCount(values.count),
           capacity,
           days: num(values.days, SEASON.days),
+          engineMode: env.ASTERA_ENGINE_MODE,
           ...(values.seed === undefined ? {} : { seedBase: num(values.seed, 0) }),
           ...(values.ruleset === undefined ? {} : { rulesetVersion: num(values.ruleset, MULTI_WORLD.rulesetVersion) }),
         };
@@ -802,6 +803,7 @@ async function main(): Promise<void> {
           count: galaxyCount(values.count),
           capacity: galaxyCapacity(values.cap, env.NODE_ENV === 'production'),
           days: num(values.days, SEASON.days),
+          engineMode: env.ASTERA_ENGINE_MODE,
           ...(values.seed === undefined ? {} : { seedBase: num(values.seed, 0) }),
           ...(values.ruleset === undefined ? {} : { rulesetVersion: num(values.ruleset, MULTI_WORLD.rulesetVersion) }),
         });
