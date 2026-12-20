@@ -16,6 +16,15 @@ rsync -a --delete --chmod=D755,F644 --filter='P /assets/***' \
   --exclude=/index.html --exclude=/index.html.gz \
   "$stage"/ "$webroot"/
 
+# Never let a stale pre-compressed `.gz` shadow a freshly replaced asset under
+# `gzip_static on;` (caught on Stage 2026-12-20 when Oct `.webp.gz` shadowed Dec ships).
+while IFS= read -r -d '' gz; do
+  plain="${gz%.gz}"
+  if [[ -f "$plain" && "$plain" -nt "$gz" ]]; then
+    rm -f "$gz"
+  fi
+done < <(find "$webroot/assets" -type f -name '*.gz' -print0)
+
 next_index=$(mktemp -p "$webroot" .index.html.XXXXXX)
 trap 'rm -f "$next_index"' EXIT
 rsync -a --chmod=F644 "$stage/index.html" "$next_index"
