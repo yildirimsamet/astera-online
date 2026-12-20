@@ -131,7 +131,7 @@ export function ClanScreen({ initialTab = 'overview', onOpenClanChat, arena }: {
   const home = useClanHome();
   const actions = useClanActions();
   const galaxy = useGalaxy();
-  const [tab, setTab] = useState<ClanTab>(baseGame && (initialTab === 'aid' || initialTab === 'war') ? 'overview' : initialTab);
+  const [tab, setTab] = useState<ClanTab>(baseGame && (initialTab === 'strength' || initialTab === 'aid' || initialTab === 'war') ? 'overview' : initialTab);
   const marked = useRef(false);
   const liveHome = useLiveClanHome(home.data);
   const member: ClanMemberHome | null = liveHome?.state === 'MEMBER' ? liveHome : null;
@@ -140,7 +140,7 @@ export function ClanScreen({ initialTab = 'overview', onOpenClanChat, arena }: {
   const events = useClanEvents(member?.clan.mature === true && tab === 'overview');
   const standings = useClanLeaderboard(member !== null && tab === 'overview');
   const aid = useClanAid(!baseGame && member !== null && tab === 'aid');
-  const strength = useClanStrength(member !== null && tab === 'strength');
+  const strength = useClanStrength(!baseGame && member !== null && tab === 'strength');
   const war = useClanWar(!baseGame && member !== null && tab === 'war');
   const { worlds } = useWorld();
   const commanders = useLeaderboard(member !== null && tab === 'members');
@@ -180,7 +180,9 @@ export function ClanScreen({ initialTab = 'overview', onOpenClanChat, arena }: {
   // The Base's two-storey bar: the mark over the short name; a reader hears the whole name.
   const tabs = [
     { id: 'overview' as const, label: t('clan.tabs.compact.overview'), spoken: t('clan.tabs.overview'), glyph: { id: 'home' as const } },
-    { id: 'strength' as const, label: t('clan.tabs.compact.strength'), spoken: t('clan.tabs.strength'), glyph: { id: 'ranking' as const } },
+    ...(baseGame ? [] : [
+      { id: 'strength' as const, label: t('clan.tabs.compact.strength'), spoken: t('clan.tabs.strength'), glyph: { id: 'ranking' as const } },
+    ]),
     { id: 'members' as const, label: t('clan.tabs.compact.members'), spoken: t('clan.tabs.members'), glyph: { id: 'support' as const } },
     ...(baseGame ? [] : [
       { id: 'aid' as const, label: t('clan.tabs.compact.aid'), spoken: t('clan.tabs.aid'), glyph: { id: 'share' as const } },
