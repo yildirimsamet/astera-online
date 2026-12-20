@@ -3,6 +3,7 @@ import { useApi } from '../api/context.js';
 import type { CommunityPolicyConsent } from '../api/communityPolicySchemas.js';
 import type { ClaimIntent } from '../api/schemas.js';
 import { describeError } from '../i18n/errors.js';
+import { FrontDoorArt } from '../landing/FrontDoorArt.js';
 import { ClaimDialog } from './ClaimDialog.js';
 import type { CountryCode, VesselHull } from '@astera/rules';
 
@@ -22,7 +23,8 @@ function V2ClaimDoor({
 }) {
   const [error, setError] = useState<string | undefined>(undefined);
   return (
-    <main data-testid="v2-claim-door" className="h-dvh w-full bg-v2-void">
+    <main data-testid="v2-claim-door" className="relative h-dvh w-full overflow-hidden bg-v2-void">
+      <FrontDoorArt onReady={() => undefined} />
       <ClaimDialog
         planetName="Astera"
         {...(error !== undefined ? { error } : {})}
@@ -32,6 +34,7 @@ function V2ClaimDoor({
             await onClaim(username, password, [], country, policy);
           } catch (err) {
             setError(describeError(err));
+            throw err;
           }
         }}
         onSignIn={onSignIn}
