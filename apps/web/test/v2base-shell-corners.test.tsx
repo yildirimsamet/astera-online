@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -32,9 +33,10 @@ vi.mock('../src/api/queries.js', async () => {
 /** What the shell last told the scene's camera, and how the scene tells the shell where it turned. */
 const scene = vi.hoisted((): { home?: number; turned?: (away: boolean) => void } => ({}));
 vi.mock('../src/v2base/BaseScene.js', () => ({
-  BaseScene: ({ home, turned }: { home?: number; turned?: (away: boolean) => void }) => {
+  BaseScene: ({ home, turned, onWarm }: { home?: number; turned?: (away: boolean) => void; onWarm?: () => void }) => {
     scene.home = home;
     scene.turned = turned;
+    useEffect(() => { onWarm?.(); }, [onWarm]);
     return <div data-testid="base-scene" />;
   },
 }));
