@@ -112,19 +112,12 @@ de194528 Merge feat/v2-monetization-meta into feat/astera-v2
 
 ## 3. Bekleyenler
 
-### A. Sahipte (konsol işleri, kod dışı)
-1. **Meta for Developers:**
-   - Android platformunu ekle:
-     - Paket: `space.asteraonline.app`
-     - Sınıf: `space.asteraonline.app.debug.MainActivity`
-     - Key hash: `NtrpJ0Qq5oaOs46OcHeXWu6c0Bk=`
-   - **App ID** ve **Client Token**'ı ver.
-   - "Uygulama içi olayları otomatik kaydet" seçeneğini kapat.
-   - Bu adım hiç yapılmadı ve AAB derlemesini engelliyor.
-2. **RevenueCat → Integrations → Meta Ads:** Meta App ID ile bağla. `Purchase` olayını Meta'ya yalnız sunucu yollar (K-7).
-3. **AdMob UMP:** AB onay mesajını oluştur ve yayınla. Dilleri: TR, EN, DE, FR, ES, JA. Gizlilik adresi: `https://asteraonline.space/privacy.html`. Yapıldığına dair onay yok.
+### A. Sahipte (konsol işleri, kod dışı — 2026-12-20 itibarıyla tamamlandı)
+1. **Meta for Developers:** **TAMAMLANDI (2026-12-20).** Android platformu eklendi; App ID `1673211577499984` (`~/.config/astera/meta-app-id`) ve Client Token (`~/.config/astera/meta-client-token.secret`) kaydedildi.
+2. **RevenueCat → Integrations → Meta Ads:** **ATLANDI (sahip kararı, 2026-12-20):** Meta SDK yalnız kurulum/yükleme (`ActivateApp`) optimizasyonu için kullanılacak; satışlar Meta'ya iletilmeyecek. RevenueCat Android Public API Key `~/.config/astera/revenuecat-android-public.key` dosyasına kaydedildi.
+3. **AdMob UMP:** **TAMAMLANDI (2026-12-20):** Avrupa tüzükleri (1 etkin) ve ABD eyalet yönetmelikleri (1 etkin) yayında.
 4. **AdMob `app-ads.txt` / uygulama onayı:** **TAMAMLANDI (2026-12-20, sahip bildirimi).** AdMob onayladı.
-5. **Play → Uygulama içeriği:** "Reklam içerir: Evet" beyanını ve **Veri güvenliği** formunu doldur. Formda cihaz kimliğinin Meta ve Google'a reklam ve analiz amacıyla gönderildiği yazmalı.
+5. **Play → Uygulama içeriği:** **TAMAMLANDI (2026-12-20):** Reklamlar + Veri güvenliği güncellendi ve incelemeye gönderildi.
 6. **Elmas mağazası tasarımı:** Genel onay bekleniyor. Yalnız kasa görseli değiştirildi.
 
 ### B. Agent'ta (kod, test, yayın)

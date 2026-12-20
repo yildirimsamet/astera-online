@@ -22,12 +22,13 @@ describe('the privacy policy covers Android monetization and attribution SDKs', 
 /** Owner 2026-12-18 (K-7 revised): the Meta paragraph says when the SDK starts and how the Advertising ID is turned off. */
 describe('the privacy policy states the Meta Advertising ID rule as the app runs it', () => {
   it.each([
-    ['privacy.html', /<strong>Notice<\/strong> window/, /Campaign ad ID/, /disabled by default/i],
-    ['gizlilik-politikasi.html', /Önemli bilgi/, /Kampanya reklam kimliği/, /varsayılan olarak kapalı/i],
-  ])('%s', (name, notice, settingsRow, staleRule) => {
+    ['privacy.html', /<strong>Notice<\/strong> window/, /Campaign ad ID/, /disabled by default/i, /RevenueCat reports each verified purchase/i],
+    ['gizlilik-politikasi.html', /Önemli bilgi/, /Kampanya reklam kimliği/, /varsayılan olarak kapalı/i, /RevenueCat üzerinden bir kez bildirilir/i],
+  ])('%s', (name, notice, settingsRow, staleRule, staleMetaSales) => {
     const html = page(name);
     expect(html).toMatch(notice);
     expect(html).toMatch(settingsRow);
     expect(html).not.toMatch(staleRule);
+    expect(html).not.toMatch(staleMetaSales);
   });
 });
