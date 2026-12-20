@@ -6,7 +6,7 @@ import { COSMETICS, GEM_PACKS, PLAY_STORE_PRODUCTS, type PlayStoreProduct } from
 import { COSMETIC_EUR_CENTS, titleAndDescription } from './play-iap-csv.js';
 
 /**
- * Creates or updates all 55 Astera one-time products in Google Play through the
+ * Creates or updates all 52 active Astera one-time products in Google Play through the
  * Play Developer API (owner prices 2026-12-18). Safe to re-run: every product is
  * patched with allowMissing, then its purchase option is activated.
  *

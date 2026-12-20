@@ -261,6 +261,15 @@ export class EventWorker {
     if (reaped > 0) {
       this.log.warn({ reaped }, 'returned abandoned events to the queue');
     }
+    if (now.getTime() - this.adPruneAt >= AD_PRUNE_EVERY_MS) {
+      this.adPruneAt = now.getTime();
+      try {
+        await pruneAdWatches(this.db, now);
+        await sweepAdWatches(this.db, now);
+      } catch (err) {
+        this.log.error({ err }, 'ad ledger trim failed; it retries next hour');
+      }
+    }
     // Astera v2 has no seasons, colonies, starter galaxy or v1 commanders to sweep.
     if (this.v2) {
       // The v2 raid rows are their own queue: an orbit closes, a battle nobody watches is fought to its end.
@@ -348,16 +357,6 @@ export class EventWorker {
         } catch (err) {
           this.log.error({ err, sweep }, 'starter sweep failed; the queue carries on regardless');
         }
-      }
-    }
-
-    if (now.getTime() - this.adPruneAt >= AD_PRUNE_EVERY_MS) {
-      this.adPruneAt = now.getTime();
-      try {
-        await pruneAdWatches(this.db, now);
-        await sweepAdWatches(this.db, now);
-      } catch (err) {
-        this.log.error({ err }, 'ad ledger trim failed; it retries next hour');
       }
     }
 

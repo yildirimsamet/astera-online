@@ -10,6 +10,7 @@ import {
   players,
   revenuecatEvents,
   v2Bases,
+  v2GemLedger,
 } from '../db/schema.js';
 import type { Env } from '../env.js';
 import { publishShard } from '../stream/bus.js';
@@ -234,6 +235,19 @@ export async function processRevenueCatWebhook(
     if (!recorded) return { status: 'DUPLICATE' };
 
     if (isPurchase) {
+      // A reversal that arrived ahead of its purchase wins: never deliver an already-cancelled order.
+      const [earlierReversal] = await tx
+        .select({ id: revenuecatEvents.id })
+        .from(revenuecatEvents)
+        .where(and(
+          eq(revenuecatEvents.storeTransactionId, txId),
+          inArray(revenuecatEvents.type, [...REVERSAL_TYPES]),
+        ))
+        .limit(1);
+      if (earlierReversal) {
+        await tx.update(revenuecatEvents).set({ status: 'IGNORED' }).where(eq(revenuecatEvents.id, ev.id));
+        return { status: 'IGNORED', reason: 'ALREADY_REVERSED' };
+      }
       if (product.kind === 'gems') {
         // Refused, not dropped: the whole event rolls back and the store delivers it again once the server runs v2.
         if (!gemsSold(env)) throw new GameError('GEMS_UNAVAILABLE', 'Gems are not sold on this server yet', 503);
@@ -246,6 +260,17 @@ export async function processRevenueCatWebhook(
 
     // Reversal (CANCELLATION / EXPIRATION)
     if (product.kind === 'gems') {
+      // Only gems that were actually delivered on this order are taken back; the reversal row still blocks a late purchase.
+      const [delivered] = await tx
+        .select({ id: v2GemLedger.id })
+        .from(v2GemLedger)
+        .where(and(
+          eq(v2GemLedger.accountId, accountId),
+          eq(v2GemLedger.reason, 'IAP_REVENUECAT'),
+          eq(v2GemLedger.ref, txId),
+        ))
+        .limit(1);
+      if (!delivered) return { status: 'IGNORED', reason: 'NOT_DELIVERED' };
       await reverseAccountGems(tx, accountId, product.gems, 'IAP_REFUND', txId, now);
     } else {
       await revokeCosmeticsInTx(tx, accountId, product.itemId, txId, now);

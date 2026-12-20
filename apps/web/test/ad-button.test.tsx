@@ -184,10 +184,13 @@ describe('the collector boost on a resource\'s sheet', () => {
 
 describe('the comeback bonus at a raid\'s end', () => {
   const RAID = '3f2a1b4c-5d6e-4f70-8a9b-0c1d2e3f4a5b';
-  const end = (bonus: { ALLOY: number; CRYSTAL: number; DEUTERIUM: number }) => {
+  const end = (
+    bonus: { ALLOY: number; CRYSTAL: number; DEUTERIUM: number },
+    adsStatus: AdStatus = { ...status(), placements: [{ id: 'v2.comeback_bonus', available: true, reason: null, retryAt: null, remainingToday: 3, lastWatchedAt: null }] },
+  ) => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     vi.spyOn(api, 'v2RaidComeback').mockResolvedValue({ bonus, netLoss: { ALLOY: 9000, CRYSTAL: 2000, DEUTERIUM: 0 } });
-    vi.mocked(api.ads).mockResolvedValue({ ...status(), placements: [{ id: 'v2.comeback_bonus', available: true, reason: null, retryAt: null, remainingToday: 3, lastWatchedAt: null }] });
+    vi.mocked(api.ads).mockResolvedValue(adsStatus);
     return render(<QueryClientProvider client={client}><ApiProvider api={api}><ToastProvider><ComebackOffer raidId={RAID} /></ToastProvider></ApiProvider></QueryClientProvider>);
   };
 
@@ -204,6 +207,26 @@ describe('the comeback bonus at a raid\'s end', () => {
   it('is not shown to a commander it would pay nothing', async () => {
     const { container } = end({ ALLOY: 0, CRYSTAL: 0, DEUTERIUM: 0 });
     await waitFor(() => { expect(api.v2RaidComeback).toHaveBeenCalledWith(RAID); });
+    await new Promise((resolve) => { setTimeout(resolve, 20); });
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it('is hidden when rewarded ads are disabled on the server', async () => {
+    const { container } = end(
+      { ALLOY: 1000, CRYSTAL: 500, DEUTERIUM: 0 },
+      { enabled: false, adUnitId: null, limits: null, account: null, placements: [] },
+    );
+    await waitFor(() => { expect(api.ads).toHaveBeenCalled(); });
+    await new Promise((resolve) => { setTimeout(resolve, 20); });
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it('is hidden once the day\'s comeback ads are spent', async () => {
+    const { container } = end(
+      { ALLOY: 1000, CRYSTAL: 500, DEUTERIUM: 0 },
+      { ...status(), placements: [{ id: 'v2.comeback_bonus', available: false, reason: 'PLACEMENT_DAILY_CAP', retryAt: new Date(Date.now() + 3_600_000).toISOString(), remainingToday: 0, lastWatchedAt: null }] },
+    );
+    await waitFor(() => { expect(api.ads).toHaveBeenCalled(); });
     await new Promise((resolve) => { setTimeout(resolve, 20); });
     expect(container).toBeEmptyDOMElement();
   });

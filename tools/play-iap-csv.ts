@@ -1,8 +1,8 @@
 import { COSMETICS, GEM_PACKS, PLAY_STORE_PRODUCTS, type PlayStoreProduct } from '../packages/rules/src/index.js';
 
 /**
- * Generates a Google Play Console bulk-import CSV for all 55 Astera Online IAP products
- * (6 Clash of Clans gem packs + 49 paid cosmetics/bundle).
+ * Generates a Google Play Console bulk-import CSV for all 52 Astera Online IAP products
+ * (6 Clash of Clans gem packs + 46 active paid cosmetics/bundle).
  *
  * Usage:
  *   pnpm exec tsx tools/play-iap-csv.ts > play-iap-products.csv

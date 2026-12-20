@@ -169,6 +169,40 @@ describe('RevenueCat IAP webhooks, REST sync, and compose guards', () => {
     expect(after!.doc.econ.gems).toBe(-400);
   });
 
+  it('takes back no gems for an undelivered CANCELLATION and ignores a late purchase for that cancelled order', async () => {
+    expect((await app.inject({ method: 'GET', url: '/api/v2/base', headers: auth })).statusCode).toBe(200);
+    const earlyCancel = await postWebhook(rcEvent({
+      id: 'evt-early-cancel', type: 'CANCELLATION', transaction_id: 'GPA.EARLY.1', product_id: 'astera_gems_500',
+    }));
+    expect(earlyCancel.statusCode).toBe(200);
+    expect(earlyCancel.json()).toMatchObject({ status: 'IGNORED', reason: 'NOT_DELIVERED' });
+
+    const [afterCancel] = await db.select().from(v2Bases).where(eq(v2Bases.accountId, accountId));
+    expect(afterCancel!.doc.econ.gems).toBe(STARTING_GEMS);
+
+    const lateBuy = await postWebhook(rcEvent({
+      id: 'evt-late-buy', type: 'NON_RENEWING_PURCHASE', transaction_id: 'GPA.EARLY.1', product_id: 'astera_gems_500',
+    }));
+    expect(lateBuy.statusCode).toBe(200);
+    expect(lateBuy.json()).toMatchObject({ status: 'IGNORED', reason: 'ALREADY_REVERSED' });
+
+    const [afterLateBuy] = await db.select().from(v2Bases).where(eq(v2Bases.accountId, accountId));
+    expect(afterLateBuy!.doc.econ.gems).toBe(STARTING_GEMS);
+  });
+
+  it('ignores a late cosmetic purchase after an earlier CANCELLATION for the same order', async () => {
+    const cancel = await postWebhook(rcEvent({
+      id: 'evt-cos-early-cancel', type: 'CANCELLATION', transaction_id: 'GPA.COS.EARLY', product_id: 'astera_cosmetic_ship_red_dragon',
+    }));
+    expect(cancel.statusCode).toBe(200);
+    const lateBuy = await postWebhook(rcEvent({
+      id: 'evt-cos-late-buy', type: 'NON_RENEWING_PURCHASE', transaction_id: 'GPA.COS.EARLY', product_id: 'astera_cosmetic_ship_red_dragon',
+    }));
+    expect(lateBuy.statusCode).toBe(200);
+    expect(lateBuy.json()).toMatchObject({ status: 'IGNORED', reason: 'ALREADY_REVERSED' });
+    expect(await db.select().from(cosmeticEntitlements).where(eq(cosmeticEntitlements.accountId, accountId))).toHaveLength(0);
+  });
+
   it('syncs verified subscriber purchases immediately via REST API without double-granting if webhook also arrives', async () => {
     expect((await app.inject({ method: 'GET', url: '/api/v2/base', headers: auth })).statusCode).toBe(200);
     restSubscriberResponse = {

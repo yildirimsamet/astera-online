@@ -1,10 +1,12 @@
 import { and, eq } from 'drizzle-orm';
+import { pino } from 'pino';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { adWatches, scheduledEvents } from '../src/db/schema.js';
 import type { AdGrantResult } from '../src/services/ads/adPlacements.js';
 import { adUserId } from '../src/services/ads/admobSsv.js';
 import { issueAdTicket, pruneAdWatches, recordAdmobWatch, sweepAdWatches, type AdSettings } from '../src/services/ads/adWatches.js';
 import { HANDLERS } from '../src/worker/handlers.js';
+import { EventWorker } from '../src/worker/loop.js';
 import { seedWorld, testDb, type Fixture } from './helpers.js';
 import type * as Placements from '../src/services/ads/adPlacements.js';
 
@@ -160,5 +162,35 @@ describe('settling a confirmed ad', () => {
     await runDue(id);
     expect(await row(id)).toMatchObject({ status: 'GRANTED', outcome: { kind: 'test' } });
     expect(grant.next).toHaveLength(1);
+  });
+
+  it('claims and settles due ad_settle events when the worker runs in v2 mode', async () => {
+    grant.next.push(() => Promise.resolve({ kind: 'retry', reason: 'UNDER_ATTACK' }));
+    const { id, outcome } = await confirm();
+    expect(outcome).toBe('VERIFIED');
+    fixture.clock.advance(15);
+    const worker = new EventWorker(fixture.db, fixture.clock, { pollMs: 1000, batch: 100, staleMinutes: 5, engineMode: 'v2' }, pino({ level: 'silent' }));
+    const result = await worker.tick();
+    expect(result.claimed).toBeGreaterThanOrEqual(1);
+    expect(await row(id)).toMatchObject({ status: 'GRANTED', outcome: { kind: 'test' } });
+  });
+
+  it('runs the hourly ad sweep and prune pass when the worker runs in v2 mode', async () => {
+    const ticket = await issueAdTicket(fixture.db, settings, account, 'test.signal', {}, fixture.clock.now());
+    await fixture.db.update(adWatches).set({ playerId: null }).where(eq(adWatches.id, ticket.ticketId));
+    grant.next.push(() => Promise.resolve({ kind: 'retry', reason: 'UNDER_ATTACK' }));
+    expect(await recordAdmobWatch(fixture.db, settings, {
+      adUnit: '5224354917', customData: ticket.ticketId, userId: adUserId(settings.userSecret, account),
+      transactionId: `tx-${ticket.ticketId}`, timestamp: fixture.clock.now().getTime(), keyId: '1',
+    }, fixture.clock.now(), () => undefined)).toBe('VERIFIED');
+    fixture.clock.advance(1);
+    const unwatched = await issueAdTicket(fixture.db, settings, account, 'test.signal', {}, fixture.clock.now());
+    fixture.clock.advance(2 * 24 * 60 + 1);
+    const worker = new EventWorker(fixture.db, fixture.clock, { pollMs: 1000, batch: 100, staleMinutes: 5, engineMode: 'v2' }, pino({ level: 'silent' }));
+    await worker.tick();
+    expect(await row(ticket.ticketId)).toMatchObject({ status: 'GRANTED', outcome: { kind: 'test' } });
+    const remaining = await fixture.db.select({ id: adWatches.id }).from(adWatches);
+    expect(remaining.map((w) => w.id)).toEqual([ticket.ticketId]);
+    expect(unwatched.ticketId).not.toBe(ticket.ticketId);
   });
 });

@@ -61,6 +61,16 @@ describe('gem packs are sold only by a v2 server', () => {
     expect(await db.select().from(players)).toHaveLength(0);
   });
 
+  it('takes back no gems and seats no v2 commander on v1 when an undelivered gem CANCELLATION arrives', async () => {
+    const res = await app.inject({ method: 'POST', url: '/api/revenuecat/webhook', headers: { authorization: `Bearer ${WEBHOOK_SECRET}` }, payload: {
+      api_version: '1.0', event: { id: 'evt-v1-cancel', type: 'CANCELLATION', app_user_id: accountId, product_id: 'astera_gems_500',
+        transaction_id: 'GPA.V1.CANCEL', environment: 'PRODUCTION' } } });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ status: 'IGNORED', reason: 'NOT_DELIVERED' });
+    expect(await db.select().from(v2Bases)).toHaveLength(0);
+    expect(await db.select().from(players)).toHaveLength(0);
+  });
+
   it('prices no Polar gem pack, only on a v2 server', async () => {
     const products = JSON.stringify({ 'gems-500': { productId: '11111111-1111-4111-8111-111111111500', eurAmount: 599 } });
     const v1 = await polarPricingForIp('127.0.0.1', testEnv({ ASTERA_ENGINE_MODE: 'v1', POLAR_COSMETIC_PRODUCTS: products }));
