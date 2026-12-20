@@ -9,6 +9,7 @@ import {
   SEASON,
   SERVERS,
   alloyRate,
+  baseApplies,
   crystalRate,
   neutralDeuteriumCap,
   generateGalaxy,
@@ -211,7 +212,7 @@ export async function createSeasonIn(tx: Tx, input: CreateSeasonInput) {
       })
       .returning();
 
-  const isV2Base = season!.rulesetVersion >= MULTI_WORLD.baseRulesetVersion;
+  const isV2Base = baseApplies(season!.rulesetVersion);
 
   if (!isV2Base && season!.rulesetVersion >= MULTI_WORLD.monumentRulesetVersion) {
     await seedApprovedMonuments(tx, season!, initializedAt);

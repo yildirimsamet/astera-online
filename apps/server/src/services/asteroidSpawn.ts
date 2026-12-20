@@ -2,6 +2,7 @@ import { and, desc, eq, gt, gte, isNotNull, isNull, lt, lte, sql } from 'drizzle
 import { z } from 'zod';
 import {
   ASTEROID_DYNAMIC,
+  BASE_RULESET_VERSION,
   asteroidBandForKm,
   baseApplies,
   baseAsteroidLevelWeights,
@@ -342,7 +343,7 @@ export async function ensureAsteroidHourEvents(db: Db, now: Date, v2Only = false
     eq(seasons.status, 'live'),
     isNotNull(seasons.asteroidDynamicFrom),
     gt(seasons.endsAt, now),
-    v2Only ? gte(seasons.rulesetVersion, MULTI_WORLD.baseRulesetVersion) : undefined,
+    v2Only ? gte(seasons.rulesetVersion, BASE_RULESET_VERSION) : undefined,
   ));
   let added = 0;
   for (const season of live) {

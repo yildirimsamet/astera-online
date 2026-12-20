@@ -716,6 +716,8 @@ describe('the ruleset-8 fixed public-event calendar', () => {
     expect(galaxyEventKindsForRuleset(5)).toEqual(['ASTEROID_SHOWER', 'TRADE_SHIP']);
     expect(galaxyEventKindsForRuleset(7)).toEqual(['ASTEROID_SHOWER', 'TRADE_SHIP']);
     expect(galaxyEventKindsForRuleset(8)).toEqual(['ASTEROID_SHOWER', 'TRADE_SHIP', 'INTERGALACTIC_CONVOY']);
+    // v2 base ruleset (23+) restricts galaxy events to Asteroid Shower only.
+    expect(galaxyEventKindsForRuleset(23)).toEqual(['ASTEROID_SHOWER']);
 
     expect(galaxyEventConfigForRuleset(4).definitions.TRADE_SHIP.schedule).toBe('RANDOM_DAILY');
     expect(galaxyEventConfigForRuleset(5).definitions.TRADE_SHIP).toMatchObject({
