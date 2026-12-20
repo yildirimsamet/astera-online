@@ -64,9 +64,16 @@
   bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--v2-dock-h)) + var(--gk-s3) + 4px);
   pointer-events: none;
 }
-/* The new building's no and yes, over its roof. */
-.v2-place { display: flex; gap: 26px; width: max-content; transform: translate(-50%, -100%); pointer-events: none; }
-.v2-place > * { scale: 1.2; pointer-events: auto; }
+/* The new building's no, rotate and yes over its roof, scaled smoothly with camera zoom like NameTagMark. */
+.v2-place {
+  display: flex;
+  gap: 18px;
+  width: max-content;
+  transform: translate(-50%, calc(-100% - 10px * var(--v2-name, 1))) scale(var(--v2-name, 1));
+  transform-origin: 50% 100%;
+  pointer-events: none;
+}
+.v2-place > * { pointer-events: auto; }
 .v2-up__hero { display: grid; place-items: center; height: 128px; border-radius: var(--gk-r-md); background: url('/assets/v2base/art/GROUND_FIELD.webp') center / 260px; box-shadow: inset 0 0 0 1px var(--gk-metal-edge), inset 0 -18px 26px var(--gk-metal-shadow); }
 .v2-up__hero img { height: 122px; object-fit: contain; }
 .v2-base__toast {
@@ -193,112 +200,177 @@
   opacity: 0.35;
   filter: grayscale(0.6);
 }
-/* Sandbox TopBar + Locked Dock chrome (pre-register 3D base). */
+/* Sandbox TopBar + Locked Dock chrome (pre-register 3D base, using real game-ui TopBar & Dock). */
 .v2-sandbox-root {
   position: relative;
   width: 100%;
   height: var(--app-h, 100dvh);
   overflow: hidden;
   background: #070d18;
-  --v2-top-h: calc(48px + env(safe-area-inset-top, 0px));
-  --v2-dock-h: calc(56px + env(safe-area-inset-bottom, 0px));
+  --v2-top-h: calc(56px + env(safe-area-inset-top, 0px));
+  --v2-dock-h: calc(64px + env(safe-area-inset-bottom, 0px));
 }
-.v2-sandbox-top {
+.v2-sandbox-top-wrap {
   position: fixed;
   z-index: 40;
   inset: 0 0 auto;
-  padding-top: env(safe-area-inset-top, 0px);
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding-inline: 8px;
-  height: var(--v2-top-h);
-  background: linear-gradient(180deg, rgb(9 18 32 / 96%), rgb(7 14 26 / 88%));
-  border-bottom: 1px solid rgb(135 222 239 / 22%);
+  pointer-events: auto;
 }
-.v2-sandbox-res {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-}
-.v2-sandbox-pill {
-  display: inline-flex;
-  align-items: center;
+.v2-sandbox-top-wrap .gk-bar {
   gap: 4px;
-  padding: 3px 7px;
-  border-radius: 8px;
-  background: rgb(15 28 48 / 90%);
-  border: 1px solid rgb(135 222 239 / 18%);
-  color: #edf4f9;
-  font-size: 12px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
+}
+.v2-sandbox-top-wrap .gk-stock {
+  gap: 2px;
+}
+.v2-sandbox-signin .gk-btn {
+  min-height: 30px;
+  padding: 0 8px;
+  font-size: 10px;
+  letter-spacing: 0.04em;
   white-space: nowrap;
 }
-.v2-sandbox-pill img {
-  width: 16px;
-  height: 16px;
-  object-fit: contain;
-}
-.v2-sandbox-signin {
-  flex: none;
-  padding: 5px 10px;
-  border-radius: 8px;
-  border: 1px solid rgb(221 198 140 / 45%);
-  background: rgb(18 34 54 / 92%);
-  color: #f3dfb0;
-  font-size: 11px;
-  font-weight: 700;
-  cursor: pointer;
-  white-space: nowrap;
-}
-.v2-sandbox-signin:hover {
-  background: rgb(26 48 76 / 96%);
-}
-.v2-sandbox-dock {
+.v2-sandbox-dock-wrap {
   position: fixed;
   z-index: 40;
   inset: auto 0 0;
-  height: var(--v2-dock-h);
-  padding-bottom: env(safe-area-inset-bottom, 0px);
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  align-items: center;
-  background: linear-gradient(180deg, rgb(10 20 34 / 95%), rgb(6 12 22 / 98%));
-  border-top: 1px solid rgb(135 222 239 / 22%);
+  pointer-events: auto;
 }
-.v2-sandbox-dock__tab {
+/* Framed game-ui Register / Login modal styling (`ClaimDialog` & `V2AuthGateModal`). */
+.v2-auth-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 75;
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
-  height: 100%;
+  overflow-y: auto;
+  padding: 28px 14px calc(24px + var(--consent-h, 0px));
+}
+.v2-auth-dialog {
+  position: relative;
+  width: min(100%, 340px);
+  max-width: 340px;
+  overflow: visible;
+  animation: none;
+  padding: 38px 16px 20px;
+  color: var(--gk-ink);
+  font-family: var(--font-v2-ui);
+}
+.v2-auth-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid rgb(244 102 108 / 55%);
+  background: linear-gradient(180deg, #b82936, #7a1420);
+  color: #fff;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 55%);
+}
+.v2-auth-close .gk-glyph { width: 14px; height: 14px; }
+.v2-auth-body { display: grid; gap: 10px; }
+.v2-auth-heading {
+  margin: 0;
+  font-family: var(--gk-font-display);
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: #eef6ff;
+  text-align: center;
+}
+.v2-auth-copy {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: #a6bed4;
+  text-align: center;
+}
+.v2-auth-field { display: grid; gap: 5px; }
+.v2-auth-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #88a9c4;
+}
+.v2-auth-input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid rgb(94 200 255 / 32%);
+  background: linear-gradient(180deg, #060d18 0%, #0b1627 100%);
+  box-shadow: inset 0 2px 6px rgb(0 0 0 / 65%);
+  color: #eef6ff;
+  font: 600 15px var(--font-v2-ui);
+  outline: none;
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+.v2-auth-input::placeholder { color: #56708a; font-weight: 500; }
+.v2-auth-input:focus {
+  border-color: var(--gk-self, #2dd4bf);
+  box-shadow: inset 0 2px 6px rgb(0 0 0 / 65%), 0 0 0 2px rgb(45 212 191 / 22%);
+}
+.v2-auth-input--bad { border-color: #f4666c; }
+.v2-auth-country {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  width: 100%;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid rgb(94 200 255 / 26%);
+  background: linear-gradient(180deg, #081220 0%, #0d1a2e 100%);
+  color: #dcebf8;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.v2-auth-error {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid rgb(244 102 108 / 55%);
+  background: rgb(244 102 108 / 14%);
+  color: #ff9ea3;
+  font-size: 12px;
+  line-height: 1.35;
+}
+.v2-auth-note {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid rgb(94 200 255 / 22%);
+  background: rgb(12 24 42 / 78%);
+  color: #b4cde4;
+  font-size: 12px;
+  line-height: 1.35;
+}
+.v2-auth-links {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 2px;
+}
+.v2-auth-link {
   border: 0;
   background: none;
-  color: #8ba0b3;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  opacity: 0.35;
-  filter: grayscale(0.6);
-  cursor: not-allowed;
+  padding: 6px 2px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #79d8ee;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
 }
-.v2-sandbox-dock__tab[data-active='true'] {
-  opacity: 1;
-  filter: none;
-  color: #87deef;
-  cursor: default;
-}
-.v2-sandbox-dock__tab img {
-  width: 24px;
-  height: 24px;
-  object-fit: contain;
-}
+.v2-auth-link:hover { color: #b9f1ff; }
 @keyframes v2-cue-bob {
   0%, 100% { transform: translate(-50%, 0); }
   50% { transform: translate(-50%, -5px); }
@@ -542,7 +614,58 @@ button.v2-info__new { background: none; border: 0; padding: 0; color: inherit; c
 }
 .v2-scout__words .gk-peek__rule { display: grid; gap: 2px; margin: var(--gk-s1) 0 0; padding: var(--gk-s1) var(--gk-s2); font-size: var(--gk-t-floor); }
 
-/* Faz 5 G8: the defence report under a defence in the battle log — what it gave, then what it cost. */
+/* First Battle interactive tutorial coach & pulsing target reticles (owner 2026-12-21). */
+.v2-battle-coach {
+  top: calc(env(safe-area-inset-top, 0px) + 52px);
+  bottom: auto;
+  z-index: 58;
+  pointer-events: none;
+}
+.v2-battle-coach[data-battle-dock='mid'] {
+  top: calc(env(safe-area-inset-top, 0px) + 132px);
+}
+.v2-battle-coach .v2-npc-speech {
+  margin-right: 54px;
+  padding: 9px 12px 10px;
+  pointer-events: none;
+}
+.v2-battle-coach .v2-npc-portrait {
+  width: 78px;
+  height: 104px;
+}
+.v2-battle-coach__line {
+  margin: 4px 0 0;
+  color: #edf4ff;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.v2-battle-reticle {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 56;
+  width: 56px;
+  height: 56px;
+  margin-left: -28px;
+  margin-top: -28px;
+  border-radius: 50%;
+  pointer-events: none;
+  animation: v2-reticle-pulse 1100ms ease-in-out infinite;
+}
+.v2-battle-reticle--hostile {
+  border: 2.5px solid #ff5d6c;
+  box-shadow: 0 0 18px rgb(255 93 108 / 70%), inset 0 0 12px rgb(255 93 108 / 35%);
+}
+.v2-battle-reticle--capsule {
+  border: 2.5px solid #2dd4bf;
+  box-shadow: 0 0 20px rgb(45 212 191 / 72%), inset 0 0 14px rgb(45 212 191 / 35%);
+}
+@keyframes v2-reticle-pulse {
+  0%, 100% { opacity: 0.95; scale: 0.94; }
+  50% { opacity: 0.65; scale: 1.12; }
+}
+
+/* Faz 5 G8: the defence report under a defence in the battle log: what it gave, then what it cost. */
 .v2-defence { display: flex; flex-direction: column; gap: var(--gk-s1); margin-top: var(--gk-s1); }
 .v2-defence__grants { display: flex; flex-wrap: wrap; gap: var(--gk-s1); }
 .v2-defence__line { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--gk-s2); }

@@ -42,8 +42,8 @@ export async function welcomeView(db: Db, accountId: string, now: Date) {
     welcome: {
       opened,
       box: next.box,
-      // Ready "now" reads as now; a later moment as itself.
-      readyAt: next.readyAtMs === null ? null : new Date(Math.max(next.readyAtMs, now.getTime())).toISOString(),
+      // Already-ready boxes return epoch 0 so minor client/server clock skew never freezes Day 1 on "1 sn sonra".
+      readyAt: next.readyAtMs === null ? null : next.readyAtMs <= now.getTime() ? new Date(0).toISOString() : new Date(next.readyAtMs).toISOString(),
       preview: next.box === null ? null : (to.v2 ? v2WelcomeBox(next.box) : welcomeBox(next.box)),
     },
   };

@@ -249,8 +249,9 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
 
   const attack = () => {
     const s = live.current;
-    const plan = s && commitPlan(s);
-    if (!s || !plan) return;
+    if (!s?.places.some((p) => p !== null)) return;
+    const plan = commitPlan(s);
+    if (!plan) return;
     setPhase('COMMITTING');
     api.v2CommitRaid(raid.id, plan).then((battle) => {
       beginBattle(s, { seed: battle.seed, layout: battle.base.layout, garrisons: battle.base.garrisons, formation: battle.base.formation, loot: battle.base.loot, ...(battle.base.hold ? { hold: battle.base.hold } : {}), silenced: battle.base.silenced, ...(battle.base.boosts ? { boosts: battle.base.boosts } : {}), startedAt: Date.now() });

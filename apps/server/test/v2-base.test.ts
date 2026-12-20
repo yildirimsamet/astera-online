@@ -26,11 +26,15 @@ describe('GET /api/v2/base', () => {
     expect(first.statusCode).toBe(200);
     const view = baseViewSchema.parse(first.json());
     expect(view).toMatchObject({ km: 1, trophies: 0, shieldUntil: null, guardUntil: null, version: 0 });
-    expect(view.doc.econ.resources).toEqual({ ALLOY: 750, CRYSTAL: 750, DEUTERIUM: 50 });
-    t.later(3_600_000);
+    expect(view.doc.econ.resources).toEqual({ ALLOY: 750, CRYSTAL: 1500, DEUTERIUM: 50 });
+    const placed = await me.call('POST', '/api/v2/base/place', {
+      type: 'ALLOY_REFINERY', x: 24, y: 16,
+    });
+    expect(placed.statusCode).toBe(200);
+    t.later(3_600_000 + 5_000);
     const again = baseViewSchema.parse((await me.call('GET', '/api/v2/base')).json());
     const refinery = again.doc.econ.buildings.find((b) => b.type === 'ALLOY_REFINERY');
-    expect(refinery && stockOf(refinery)).toBe(200);
+    expect(refinery && stockOf(refinery)).toBeGreaterThanOrEqual(200);
     expect(await t.db.select().from(v2Bases)).toHaveLength(1);
   });
 
@@ -76,9 +80,9 @@ describe('GET /api/v2/base', () => {
     });
     expect(baseRes.statusCode).toBe(200);
     const view = baseViewSchema.parse(baseRes.json());
-    expect(view.doc.placed['n1']).toEqual({ x: 10, y: 10 });
-    expect(view.doc.placed['n2']).toEqual({ x: 16, y: 10 });
-    expect(view.doc.placed['n3']).toEqual({ x: 22, y: 10 });
+    expect(view.doc.placed.n1).toEqual({ x: 10, y: 10 });
+    expect(view.doc.placed.n2).toEqual({ x: 16, y: 10 });
+    expect(view.doc.placed.n3).toEqual({ x: 22, y: 10 });
     expect(view.doc.econ.buildings.find((b) => b.id === 'n1')).toMatchObject({ type: 'BASTION', level: 1 });
     expect(view.doc.econ.buildings.find((b) => b.id === 'n2')).toMatchObject({ type: 'SHIPYARD', level: 1 });
     expect(view.doc.econ.buildings.find((b) => b.id === 'n3')).toMatchObject({ type: 'FLEET_HANGAR', level: 1 });

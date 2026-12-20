@@ -198,7 +198,7 @@ export interface SandboxReplayStep {
   cmd: BaseCommand;
 }
 
-const MAX_SANDBOX_ELAPSED_MS = 10 * 60 * 1000;
+const MAX_SANDBOX_ELAPSED_MS = 15 * 60 * 1000;
 
 /**
  * Turn a guest's pre-register sandbox base into their real seated v2 base (owner 2026-12-20).
@@ -240,6 +240,13 @@ export async function replayV2Sandbox(db: Db, accountId: string, clock: Clock, s
       if (res.ok) doc = res.doc;
     }
     doc = settleDoc(doc, nowMs);
+    // If the player already waited out their short onboarding fleet queue (<= 20s) before submitting
+    // registration, settle those ships into the hangar cleanly at registration time.
+    const latestReady = doc.training.reduce((m, t) => Math.max(m, t.readyAt), nowMs);
+    if (latestReady > nowMs && latestReady - nowMs <= 20_000) {
+      doc = settleDoc(doc, latestReady);
+      doc = { ...doc, econ: { ...doc.econ, settledAt: nowMs, collectedAt: Math.min(doc.econ.collectedAt ?? nowMs, nowMs) } };
+    }
     const delta = doc.econ.gems - startGems;
     if (delta !== 0) {
       await tx.insert(v2GemLedger).values({ accountId, delta, balance: doc.econ.gems, reason: 'ONBOARDING', at: now });

@@ -86,8 +86,15 @@ const RESOURCE_NAME = { ALLOY: 'alloy', CRYSTAL: 'crystal', DEUTERIUM: 'deuteriu
 
 /** The building a lesson asks the commander to tap, marked on the base. */
 const LESSON_MARK: Readonly<Record<TutorialStep, string | null>> = {
-  INTRO: null, TOWER: null, FINISH_TOWER: 'BASTION', SHIPYARD: null, FINISH_SHIPYARD: 'SHIPYARD',
-  HANGAR: null, FINISH_HANGAR: 'FLEET_HANGAR', TRAIN: null, PRACTICE: null, DOCK: null, COLLECT: 'ALLOY_REFINERY', WELCOME: null,
+  INTRO: null,
+  REFINERY: null, FINISH_REFINERY: 'ALLOY_REFINERY',
+  EXTRACTOR: null, FINISH_EXTRACTOR: 'CRYSTAL_EXTRACTOR',
+  TOWER: null, FINISH_TOWER: 'BASTION',
+  SHIPYARD: null, FINISH_SHIPYARD: 'SHIPYARD',
+  HANGAR: null, FINISH_HANGAR: 'FLEET_HANGAR',
+  COLLECT: 'ALLOY_REFINERY',
+  TRAIN_SWARM: null, TRAIN_SNIPER: null, TRAIN_WAIT: 'SHIPYARD',
+  PRACTICE: null, DOCK: null, WELCOME: null,
 };
 
 /** Pre-register sandbox bridge: runs V2Shell locally with zero server calls until the auth gate. */
@@ -726,7 +733,6 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
       </BaseScene>
       <ArrivalCurtain warm={warm} />
       <div className="v2-base__chips">
-        <StatusChip glyph="home" tone="self" label={t('base2.km', { level: hud.km })} value={String(hud.km)} />
         <StatusChip glyph="star" art={V2_ART.trophy} tone="info" label={t('base2.trophies', { value: full(hud.trophies) })} value={full(hud.trophies)} />
         <StatusChip glyph="repair" tone={hud.builders.idle > 0 ? 'good' : 'warn'}
           label={t('base2.builders', { idle: hud.builders.idle, total: hud.builders.total })} value={`${String(hud.builders.idle)}/${String(hud.builders.total)}`}
@@ -762,6 +768,8 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
           overlayOpen={overlayOpen}
           placing={placing !== null}
           finishingDialog={Boolean(ending?.upgrading)}
+          trainWaitLeftSec={lesson === 'TRAIN_WAIT' ? Math.max(1, Math.ceil(((settled.training[settled.training.length - 1]?.readyAt ?? now) - now) / 1000)) : undefined}
+          swarmLeft={lesson === 'TRAIN_SWARM' ? Math.max(1, 2 - (settled.army.filter((s) => s.ship === 'SWARM').length + settled.training.filter((q) => q.ship === 'SWARM').length)) : undefined}
           {...coachAction}
           {...(autoTargetId ? { onBubbleTap: () => { go(autoTargetId); } } : {})}
         />
@@ -781,14 +789,14 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
       {orders}
       {armyTab && (
         <ArmySheet view={armyView(settled, now)} tree={treeView(settled, now)} now={now} tab={armyTab} held={have}
-          guideShip={guided && lesson === 'TRAIN' ? 'SWARM' : null}
+          guideShip={guided && lesson === 'TRAIN_SWARM' ? 'SWARM' : guided && lesson === 'TRAIN_SNIPER' ? 'SNIPER' : null}
           onTab={setArmyTab} onOpenTree={() => { setTreeOpen(true); }}
           onCommand={(cmd) => {
             if (send(cmd)) {
               if (cmd.kind === 'TRAIN' || cmd.kind === 'FINISH_RESEARCH' || cmd.kind === 'MAKE_CAPSULE' || cmd.kind === 'REPAIR') {
                 playSound(cmd.kind === 'REPAIR' ? 'repair' : 'build');
               }
-              if (guided && lesson === 'TRAIN' && cmd.kind === 'TRAIN') {
+              if (guided && lesson === 'TRAIN_SNIPER' && cmd.kind === 'TRAIN' && cmd.ship === 'SNIPER') {
                 window.setTimeout(() => { setArmyTab(null); }, 280);
               }
             }
@@ -809,8 +817,7 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
       )}
       {welcomeOpen && (
         <Sheet kit={{ tone: 'self', art: V2_ART.gem }} eyebrow={t('base2.tutorial.welcomeEyebrow')} title={t('base2.tutorial.welcomeTitle')}
-          detents={['fit']} placement="dialog" hideClose={guided && !flags.welcomeDone} onClose={() => { if (guided && !flags.welcomeDone) { nudgeV2Coach('refuse'); return; } setWelcomeOpen(false); }}
-          {...(flags.welcomeDone ? { footer: <GameButton tone="action" heavy onPress={() => { setWelcomeOpen(false); }}>{t('base2.tutorial.done')}</GameButton> } : {})}>
+          detents={['fit']} placement="dialog" hideClose={guided && !flags.welcomeDone} onClose={() => { if (guided && !flags.welcomeDone) { nudgeV2Coach('refuse'); return; } setWelcomeOpen(false); }}>
           <WelcomeWeek titled={false} guideClaim={guided && lesson === 'WELCOME'} onOpened={() => {
             learn({ welcomeDone: true });
             playSound('claim');

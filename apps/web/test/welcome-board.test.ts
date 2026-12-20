@@ -31,8 +31,13 @@ describe('the welcome board', () => {
     expect(board.map(cell => cell.state)).toEqual(['opened', 'opened', 'ready', 'later', 'later', 'later', 'later']);
     expect(board[2]!.holds).toEqual(welcomeBox(3));
     expect(board[2]!.cosmeticId).toBe('ring-helios');
-    // What an opened box gave is not kept: it shows as opened, without a number to misread.
-    expect(board[0]!.holds).toBeNull();
+    // Opened boxes retain their granted reward summary so claimed cards never look empty.
+    expect(board[0]!.holds).toEqual(welcomeBox(1));
+  });
+
+  it('never stalls day 1 on a waiting countdown even under minor client/server clock skew', () => {
+    const skewed = welcomeBoard(state({ opened: 0, box: 1, readyAt: new Date(NOW + 2000), preview: welcomeBox(1) }), NOW)!;
+    expect(skewed[0]).toMatchObject({ state: 'ready', readyInMs: null });
   });
 
   it('gives the next box its wait while it is not ready', () => {

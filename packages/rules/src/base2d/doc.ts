@@ -88,19 +88,19 @@ type Placed = { ok: true; doc: BaseDoc; id: string } | { ok: false; code: 'BAD_P
 const START: readonly { id: string; type: BaseItemType; x: number; y: number }[] = [
   { id: 'cc', type: 'COMMAND_CENTER', x: 19, y: 19 },
   { id: 'dock1', type: 'BUILDER_DOCK', x: 15, y: 20 },
-  { id: 'ref1', type: 'ALLOY_REFINERY', x: 24, y: 16 },
-  { id: 'ext1', type: 'CRYSTAL_EXTRACTOR', x: 24, y: 22 },
 ];
 const DEBRIS: readonly [number, number, string][] = [[5, 6, 'DEBRIS'], [33, 8, 'WRECK'], [8, 31, 'ICE_SHARD'], [30, 33, 'DEBRIS'], [12, 14, 'SPORE'], [28, 27, 'WRECK'], [4, 20, 'ASTEROID'], [35, 24, 'DEBRIS']];
 
 /** Fuel for a new commander's first raids (owner 2026-12-03: flights burn deuterium). */
 const STARTING_DEUTERIUM = 50;
-/** A new commander's base: Clash of Clans' starting village (CoC start resources, our 500 gems and fuel). */
+/** Enough crystal to build starter Refinery, Bastion, Shipyard, Fleet Hangar, 2 Swarms and 1 Sniper. */
+const STARTING_CRYSTAL = 1500;
+/** A new commander's base: KM 1 + Builder Dock (Refinery and Extractor are built during onboarding). */
 export function starterBase(now: number): BaseDoc {
   return {
     econ: {
       buildings: START.map((s) => ({ id: s.id, type: s.type, level: 1 })),
-      resources: { ALLOY: COC_GLOBALS.STARTING_GOLD, CRYSTAL: COC_GLOBALS.STARTING_ELIXIR, DEUTERIUM: STARTING_DEUTERIUM },
+      resources: { ALLOY: COC_GLOBALS.STARTING_GOLD, CRYSTAL: STARTING_CRYSTAL, DEUTERIUM: STARTING_DEUTERIUM },
       gems: STARTING_GEMS,
       boostUntil: 0,
       settledAt: now,

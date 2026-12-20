@@ -2,7 +2,7 @@ import { SHIPS, armyCapacity, housingOf, researchStep, shipLevelStats, type Ship
 import { repairSpeed } from './asteraBuildings.js';
 import { speedUpGems } from './gems.js';
 import type { BaseBuildingType } from './grid.js';
-import type { BaseState, StoredResource } from './settle.js';
+import { commandCenterLevel, type BaseState, type StoredResource } from './settle.js';
 import { BRANCH_OPENS_AT, TIP_NEEDS, V2_HIDDEN_TREE_NODES, branchLevels, levelIn, nodeCost, treeNodeMaxLevel, treeNodeSpec, type TreeNodeId } from './tech.js';
 import { queueRefund, settleCapsules } from './capsules.js';
 import type { ArmyShip, BaseDoc } from './doc.js';
@@ -46,8 +46,14 @@ function payShips(econ: BaseState, ship: ShipType, each: number, deuterium: numb
 }
 const deuteriumPaid = (deuterium: number): { paidDeuterium?: number } => deuterium > 0 ? { paidDeuterium: deuterium } : {};
 
-/** Training time in seconds for one `ship` (not rebuild/repair). */
-export const trainSeconds = (ship: ShipType): number => SHIPS[ship].trainSeconds;
+/** Training time in seconds for one `ship` (fast onboarding pace at KM 1: 5s Swarm, 3s Sniper). */
+export const trainSeconds = (ship: ShipType, doc?: Pick<BaseDoc, 'econ'>): number => {
+  if (doc && commandCenterLevel(doc.econ) === 1) {
+    if (ship === 'SWARM') return 5;
+    if (ship === 'SNIPER') return 3;
+  }
+  return SHIPS[ship].trainSeconds;
+};
 
 export function trainShips(doc: BaseDoc, ship: ShipType, count: number, now: number): Done | { ok: false; code: 'BAD_COUNT' | 'LOCKED' | 'NO_ROOM' | 'NOT_ENOUGH' } {
   if (!Number.isInteger(count) || count < 1) return { ok: false, code: 'BAD_COUNT' };
@@ -57,7 +63,7 @@ export function trainShips(doc: BaseDoc, ship: ShipType, count: number, now: num
   const each = spec.trainCost[researchLevel(doc, ship) - 1]!;
   const econ = payShips(doc.econ, ship, each, spec.trainDeuterium, count);
   if (!econ) return { ok: false, code: 'NOT_ENOUGH' };
-  return { ok: true, doc: { ...doc, econ, training: lineUp(doc.training, { ship, paid: each, ...deuteriumPaid(spec.trainDeuterium), seconds: trainSeconds(ship) }, count, now) } };
+  return { ok: true, doc: { ...doc, econ, training: lineUp(doc.training, { ship, paid: each, ...deuteriumPaid(spec.trainDeuterium), seconds: trainSeconds(ship, doc) }, count, now) } };
 }
 
 /** `count` of one ship behind whatever the line already builds. */

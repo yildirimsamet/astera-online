@@ -182,7 +182,7 @@ export function armyView(doc: BaseDoc, now: number): ArmyView {
     const spec = SHIPS[ship];
     const level = researchLevel(doc, ship);
     return {
-      ship, level, housing: spec.housing, cost: spec.trainCost[level - 1] ?? 0, resource: spec.trainResource, deuterium: spec.trainDeuterium, seconds: trainSeconds(ship),
+      ship, level, housing: spec.housing, cost: spec.trainCost[level - 1] ?? 0, resource: spec.trainResource, deuterium: spec.trainDeuterium, seconds: trainSeconds(ship, doc),
       locked: yard < spec.shipyardLevel ? spec.shipyardLevel : null,
       refusal: refusalOf(doc, { kind: 'TRAIN', ship, count: 1 }, now),
       inArmy: doc.army.filter((s) => s.ship === ship).length,

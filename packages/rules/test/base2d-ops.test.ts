@@ -7,7 +7,17 @@ import { applyCommand, ccBlockers, collectorResource, layoutOf, settleDoc, start
  * disagree on what a press does. Refusals come back as the codes the server sends.
  */
 const T0 = Date.UTC(2026, 11, 2);
-const base = (): BaseDoc => settleDoc(starterBase(T0), T0);
+const base = (): BaseDoc => {
+  const s = settleDoc(starterBase(T0), T0);
+  return {
+    ...s,
+    econ: {
+      ...s.econ,
+      buildings: [...s.econ.buildings, { id: 'ref1', type: 'ALLOY_REFINERY', level: 1 }],
+    },
+    placed: { ...s.placed, ref1: { x: 24, y: 16 } },
+  };
+};
 /** Rich enough for the Command Center's next level (1,000 alloy). */
 /** With the rest of what Command Center 1 allows built, so the Command Center may rise (owner 2026-12-15). */
 function built(doc: BaseDoc): BaseDoc {

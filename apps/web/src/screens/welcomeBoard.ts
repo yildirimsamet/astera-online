@@ -44,10 +44,11 @@ export function welcomeBoard(state: WelcomeState | null | undefined, nowMs: numb
     const fixed = baseGame ? v2WelcomeBox(box) : welcomeBox(box);
     const cosmeticProp = fixed.cosmeticId ? { cosmeticId: fixed.cosmeticId } : {};
     if (next === null || box < next) {
-      return { box, state: 'opened', holds: null, ...cosmeticProp, readyInMs: null, big };
+      return { box, state: 'opened', holds: fixed, ...cosmeticProp, readyInMs: null, big };
     }
     if (box === next) {
-      const wait = readyAt === null ? 0 : readyAt.getTime() - nowMs;
+      // Day 1 (opened === 0) is always immediately ready regardless of tiny client/server clock skew.
+      const wait = state.opened === 0 || readyAt === null ? 0 : readyAt.getTime() - nowMs;
       const gems = preview?.gems ?? fixed.gems;
       const holds: WelcomeHolds = preview
         ? {

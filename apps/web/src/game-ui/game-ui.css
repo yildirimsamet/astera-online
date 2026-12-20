@@ -18497,12 +18497,17 @@ html[data-hud-stage="2"] [data-dock] {
    a blueprint bay where the thing stands as its 3D model over a floor line in its shelf's colour, its name, its figures,
    one foot with the price or the reason. The wrapper is the edge (its clip-path cuts two corners); the press inside is
    the ground, cut the same, one pixel in. Ready cards wear a lit edge; locked ones show the model as a dark outline. */
-.gk-bshop-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.gk-bshop-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; align-items: stretch; }
 .gk-bshop {
   --shelf: var(--gk-info);
   --edge: color-mix(in srgb, var(--gk-info) 16%, transparent);
   position: relative;
+  display: flex;
+  width: 100%;
+  height: 100%;
   min-width: 0;
+  padding: 1px;
+  box-sizing: border-box;
   background: var(--edge);
   clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px));
   transition: transform var(--gk-quick) var(--gk-ease);
@@ -18517,9 +18522,10 @@ html[data-hud-stage="2"] [data-dock] {
 .gk-bshop__go {
   display: flex;
   flex-direction: column;
-  width: calc(100% - 2px);
-  height: calc(100% - 2px);
-  margin: 1px;
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 100%;
+  margin: 0;
   padding: 0;
   border: 0;
   color: var(--gk-ink);
@@ -19496,9 +19502,9 @@ html[data-hud-stage="2"] [data-dock] {
   z-index: 2;
 }
 .gk-sheet.gk-skin::before, .gk-skin .gk-sheet::before, .gk-skin .gk-dialog::before { top: -12px; background-image: url('/assets/v2base/kit/crest-top.webp'); }
-/* a dialog's top carries its ribbon title, so its crest sits on the bottom edge (owner 2026-12-07: it covered the ribbon) */
-.gk-skin .gk-dialog::before { top: auto; bottom: -11px; background-image: url('/assets/v2base/kit/crest-bottom.webp'); } /* stands up from the edge like a sheet's bottom crest (owner 2026-12-18: the 12-15 flip hung it upside down) */
-.gk-sheet.gk-skin::after, .gk-skin .gk-sheet::after { bottom: -12px; background-image: url('/assets/v2base/kit/crest-bottom.webp'); }
+/* a dialog's top carries its ribbon title, so its crest sits on the bottom edge flipped downward as a bottom bracket */
+.gk-skin .gk-dialog::before { top: auto; bottom: -11px; background-image: url('/assets/v2base/kit/crest-bottom.webp'); scale: 1 -1; }
+.gk-sheet.gk-skin::after, .gk-skin .gk-sheet::after { bottom: -12px; background-image: url('/assets/v2base/kit/crest-bottom.webp'); scale: 1 -1; }
 .gk-skin .gk-sheet__grab { display: none; }
 .gk-skin .gk-sheet__title { font-size: var(--gk-t-head); line-height: 26px; }
 .gk-skin .gk-sheet__title[data-long] { font-size: var(--gk-t-title); line-height: 22px; }

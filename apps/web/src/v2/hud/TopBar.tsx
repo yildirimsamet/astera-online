@@ -36,6 +36,8 @@ export interface TopBarProps {
   onCommander: () => void;
   /** E11 · K10: on a desk the five tabs sit here, between the stores and the medallion. */
   tabs?: ReactNode;
+  /** Optional replacement for the right-end medallion (e.g. Sign-In CTA in the guest sandbox). */
+  rightSlot?: ReactNode;
 }
 
 const LABEL = {
@@ -61,7 +63,7 @@ const TONE = { alloy: 'alloy', crystal: 'crystal', deuterium: 'deut' } as const 
  * THE MEDALLION ENDS THE BAR (owner, 2026-11-14): the menu took the bell's place there, and
  * the bell came down to the galaxy beside the chat, where a thumb reaches it.
  */
-export function TopBar({ stock, gems, hidden = [], works, transfer = null, commander, onResource, onGems, onCommander, tabs }: TopBarProps) {
+export function TopBar({ stock, gems, hidden = [], works, transfer = null, commander, onResource, onGems, onCommander, tabs, rightSlot }: TopBarProps) {
   const { t } = useTranslation();
   const state = works?.state;
   const waiting = state ? WORKS_RESOURCES.filter((resource) => state.each[resource] >= 1) : [];
@@ -110,7 +112,7 @@ export function TopBar({ stock, gems, hidden = [], works, transfer = null, comma
         <ResourceHud items={gems === undefined ? items : [...items, { id: 'gem', art: V2_ART.gem, amount: figure(gems), tone: 'gem', label: t('base2.gems', { value: full(gems) }), ...(onGems ? { onPress: onGems } : {}) }]} />
       </div>
       {tabs !== undefined && <div className="ml-auto flex h-full shrink-0">{tabs}</div>}
-      <Medallion initials={commander.initials} label={t('statusBar.menuHint', { name: commander.name })} onPress={onCommander} />
+      {rightSlot ?? <Medallion initials={commander.initials} label={t('statusBar.menuHint', { name: commander.name })} onPress={onCommander} />}
     </header>
   );
 }

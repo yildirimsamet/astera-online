@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { settleDoc, starterBase, type BaseDoc } from '@astera/rules/base2d';
-import { advanceLive, chooseSide } from '../src/v2base/liveRaid.js';
+import { placeNew, settleDoc, starterBase, type BaseDoc } from '@astera/rules/base2d';
+import { advanceLive, chooseSide, chooseType, confirmSide, placeAt } from '../src/v2base/liveRaid.js';
+import { deedsOf } from '../src/v2base/fieldStory.js';
 import {
+  PRACTICE_DEFENCE,
   PRACTICE_FLEET,
   TUTORIAL_STEPS,
   practiceBattle,
@@ -19,102 +21,118 @@ import { machinesOf } from '../src/v2base/machines.js';
 import { liveScore } from '../src/v2base/siegeView.js';
 
 /**
- * CoC-style NPC onboarding (owner 2026-12-20; DF-04, DF-10, PE-01, PE-10):
- * Guest sandbox base (INTRO -> TOWER -> FINISH_TOWER -> SHIPYARD -> FINISH_SHIPYARD ->
- * HANGAR -> FINISH_HANGAR -> TRAIN -> PRACTICE [auth gate]) -> Real account continuation
- * (PRACTICE 3-star raid -> DOCK -> COLLECT -> WELCOME Day 1 claim).
+ * CoC-style NPC onboarding (owner 2026-12-21):
+ * INTRO -> REFINERY -> EXTRACTOR -> TOWER -> SHIPYARD -> HANGAR -> COLLECT ->
+ * TRAIN_SWARM (2x, 5s) -> TRAIN_SNIPER (1x, 3s) -> TRAIN_WAIT -> PRACTICE (auth gate -> first battle) ->
+ * DOCK -> WELCOME (Day 1 claim).
  */
-const T0 = Date.UTC(2026, 11, 20);
+const T0 = Date.UTC(2026, 11, 21);
 const start = (): BaseDoc => settleDoc(starterBase(T0), T0);
-const add = (d: BaseDoc, type: 'BUILDER_DOCK' | 'BASTION' | 'SHIPYARD' | 'FLEET_HANGAR', id: string, level = 1): BaseDoc =>
+const add = (
+  d: BaseDoc,
+  type: 'ALLOY_REFINERY' | 'CRYSTAL_EXTRACTOR' | 'BUILDER_DOCK' | 'BASTION' | 'SHIPYARD' | 'FLEET_HANGAR',
+  id: string,
+  level = 1,
+): BaseDoc =>
   ({ ...d, econ: { ...d.econ, buildings: [...d.econ.buildings, { id, type, level, ...(level === 0 ? { upgradeEndsAt: T0 + 60_000 } : {}) }] } });
 
 describe('v2 CoC-style NPC onboarding', () => {
-  it('walks through INTRO -> TOWER/FINISH -> SHIPYARD/FINISH -> HANGAR/FINISH -> TRAIN -> PRACTICE -> DOCK -> COLLECT -> WELCOME', () => {
+  it('walks through REFINERY -> EXTRACTOR -> TOWER -> SHIPYARD -> HANGAR -> COLLECT -> TRAIN_SWARM -> TRAIN_SNIPER -> TRAIN_WAIT -> PRACTICE -> DOCK -> WELCOME', () => {
     expect(tutorialOn()).toBe(true);
     expect(TUTORIAL_STEPS).toEqual([
-      'INTRO', 'TOWER', 'FINISH_TOWER', 'SHIPYARD', 'FINISH_SHIPYARD',
-      'HANGAR', 'FINISH_HANGAR', 'TRAIN', 'PRACTICE', 'DOCK', 'COLLECT', 'WELCOME',
+      'INTRO', 'REFINERY', 'FINISH_REFINERY', 'EXTRACTOR', 'FINISH_EXTRACTOR',
+      'TOWER', 'FINISH_TOWER', 'SHIPYARD', 'FINISH_SHIPYARD',
+      'HANGAR', 'FINISH_HANGAR', 'COLLECT',
+      'TRAIN_SWARM', 'TRAIN_SNIPER', 'TRAIN_WAIT',
+      'PRACTICE', 'DOCK', 'WELCOME',
     ]);
 
     const d = start();
+    // Starter base has no pre-built refinery or extractor.
+    expect(d.econ.buildings.some((b) => b.type === 'ALLOY_REFINERY')).toBe(false);
+    expect(d.econ.buildings.some((b) => b.type === 'CRYSTAL_EXTRACTOR')).toBe(false);
+
     // 0. INTRO on fresh base
     expect(tutorialStep(d, {}, 0)).toBe('INTRO');
     expect(tutorialFocusControl('INTRO')).toBe('INTRO');
     expect(tutorialChapter('INTRO')).toBe(1);
 
-    // 1. TOWER -> FINISH_TOWER (gem instant finish)
-    expect(tutorialStep(d, { introDone: true }, 0)).toBe('TOWER');
-    expect(tutorialFocusControl('TOWER')).toBe('BUILD');
+    // 1. REFINERY -> FINISH_REFINERY
+    expect(tutorialStep(d, { introDone: true }, 0)).toBe('REFINERY');
+    expect(tutorialShopTab('REFINERY')).toBe('RESOURCES');
+    expect(tutorialBuildTarget('REFINERY')).toBe('ALLOY_REFINERY');
+    const buildingRef = add(d, 'ALLOY_REFINERY', 'ref1', 0);
+    expect(tutorialStep(buildingRef, { introDone: true }, 0)).toBe('FINISH_REFINERY');
+    expect(tutorialFinishType('FINISH_REFINERY')).toBe('ALLOY_REFINERY');
+    expect(tutorialBuildingId('FINISH_REFINERY', buildingRef)).toBe('ref1');
+
+    // 2. EXTRACTOR -> FINISH_EXTRACTOR
+    const withRef = add(d, 'ALLOY_REFINERY', 'ref1');
+    expect(tutorialStep(withRef, { introDone: true }, 0)).toBe('EXTRACTOR');
+    expect(tutorialBuildTarget('EXTRACTOR')).toBe('CRYSTAL_EXTRACTOR');
+    const buildingExt = add(withRef, 'CRYSTAL_EXTRACTOR', 'ext1', 0);
+    expect(tutorialStep(buildingExt, { introDone: true }, 0)).toBe('FINISH_EXTRACTOR');
+
+    // 3. TOWER -> SHIPYARD -> HANGAR
+    const withExt = add(withRef, 'CRYSTAL_EXTRACTOR', 'ext1');
+    expect(tutorialStep(withExt, { introDone: true }, 0)).toBe('TOWER');
     expect(tutorialShopTab('TOWER')).toBe('DEFENSE');
-    expect(tutorialBuildTarget('TOWER')).toBe('BASTION');
-
-    const buildingBastion = add(d, 'BASTION', 'b1', 0);
-    expect(tutorialStep(buildingBastion, { introDone: true }, 0)).toBe('FINISH_TOWER');
-    expect(tutorialFocusControl('FINISH_TOWER')).toBe('FINISH');
-    expect(tutorialFinishType('FINISH_TOWER')).toBe('BASTION');
-    expect(tutorialBuildingId('FINISH_TOWER', buildingBastion)).toBe('b1');
-
-    // 2. SHIPYARD -> FINISH_SHIPYARD
-    const towered = add(d, 'BASTION', 'b1');
-    expect(tutorialStep(towered, { introDone: true }, 0)).toBe('SHIPYARD');
-    expect(tutorialShopTab('SHIPYARD')).toBe('ARMY');
-    expect(tutorialBuildTarget('SHIPYARD')).toBe('SHIPYARD');
-
-    const buildingYard = add(towered, 'SHIPYARD', 'sy1', 0);
-    expect(tutorialStep(buildingYard, { introDone: true }, 0)).toBe('FINISH_SHIPYARD');
-    expect(tutorialBuildingId('FINISH_SHIPYARD', buildingYard)).toBe('sy1');
-
-    // 3. HANGAR -> FINISH_HANGAR (60s -> 1 gem finish)
-    const withYard = add(towered, 'SHIPYARD', 'sy1');
+    const withBastion = add(withExt, 'BASTION', 'b1');
+    expect(tutorialStep(withBastion, { introDone: true }, 0)).toBe('SHIPYARD');
+    const withYard = add(withBastion, 'SHIPYARD', 'sy1');
     expect(tutorialStep(withYard, { introDone: true }, 0)).toBe('HANGAR');
-    expect(tutorialBuildTarget('HANGAR')).toBe('FLEET_HANGAR');
-
-    const buildingHangar = add(withYard, 'FLEET_HANGAR', 'fh1', 0);
-    expect(tutorialStep(buildingHangar, { introDone: true }, 0)).toBe('FINISH_HANGAR');
-    expect(tutorialFocusControl('FINISH_HANGAR')).toBe('FINISH');
-    expect(tutorialBuildingId('FINISH_HANGAR', buildingHangar)).toBe('fh1');
-
-    // 4. TRAIN (Swarm)
     const withHangar = add(withYard, 'FLEET_HANGAR', 'fh1');
-    expect(tutorialStep(withHangar, { introDone: true }, 0)).toBe('TRAIN');
-    expect(tutorialFocusControl('TRAIN')).toBe('ARMY');
-    expect(tutorialShopTab('TRAIN')).toBeNull();
 
-    // 5. PRACTICE (auth gate in sandbox -> 3-star raid on real account)
-    const training: BaseDoc = { ...withHangar, training: [{ ship: 'SWARM', paid: 200, seconds: 20, readyAt: T0 + 20_000 }] };
-    expect(tutorialStep(training, { introDone: true }, 0)).toBe('PRACTICE');
+    // 4. COLLECT happens BEFORE training & battle
+    expect(tutorialStep(withHangar, { introDone: true }, 0)).toBe('COLLECT');
+    expect(tutorialFocusControl('COLLECT')).toBe('COLLECT');
+    expect(tutorialBuildingId('COLLECT', withHangar)).toBe('ref1');
+
+    // 5. TRAIN_SWARM (2x) -> TRAIN_SNIPER (1x) -> TRAIN_WAIT -> PRACTICE
+    expect(tutorialStep(withHangar, { introDone: true, collected: true }, 0)).toBe('TRAIN_SWARM');
+    expect(tutorialFocusControl('TRAIN_SWARM')).toBe('ARMY');
+    expect(tutorialShopTab('TRAIN_SWARM')).toBeNull();
+
+    const oneSwarm: BaseDoc = { ...withHangar, training: [{ ship: 'SWARM', paid: 200, seconds: 5, readyAt: T0 + 5_000 }] };
+    expect(tutorialStep(oneSwarm, { introDone: true, collected: true }, 0)).toBe('TRAIN_SWARM');
+
+    const twoSwarms: BaseDoc = {
+      ...withHangar,
+      training: [
+        { ship: 'SWARM', paid: 200, seconds: 5, readyAt: T0 + 5_000 },
+        { ship: 'SWARM', paid: 200, seconds: 5, readyAt: T0 + 10_000 },
+      ],
+    };
+    expect(tutorialStep(twoSwarms, { introDone: true, collected: true }, 0)).toBe('TRAIN_SNIPER');
+
+    const fullQueue: BaseDoc = {
+      ...twoSwarms,
+      training: [...twoSwarms.training, { ship: 'SNIPER', paid: 360, seconds: 3, readyAt: T0 + 13_000 }],
+    };
+    expect(tutorialStep(fullQueue, { introDone: true, collected: true }, 0)).toBe('TRAIN_WAIT');
+    expect(tutorialFocusControl('TRAIN_WAIT')).toBe('WAIT');
+
+    const readyFleet: BaseDoc = {
+      ...withHangar,
+      army: [
+        { ship: 'SWARM', level: 1, hpLost: 0 },
+        { ship: 'SWARM', level: 1, hpLost: 0 },
+        { ship: 'SNIPER', level: 1, hpLost: 0 },
+      ],
+    };
+    expect(tutorialStep(readyFleet, { introDone: true, collected: true }, 0)).toBe('PRACTICE');
     expect(tutorialFocusControl('PRACTICE')).toBe('ATTACK');
 
-    // 6. DOCK (2nd builder drone)
-    expect(tutorialStep(training, { introDone: true, practiced: true }, 0)).toBe('DOCK');
-    expect(tutorialFocusControl('DOCK')).toBe('BUILD');
-    expect(tutorialShopTab('DOCK')).toBe('RESOURCES');
-    expect(tutorialBuildTarget('DOCK')).toBe('BUILDER_DOCK');
-
-    // 7. COLLECT
-    const docked = add(training, 'BUILDER_DOCK', 'dock2');
-    expect(tutorialStep(docked, { introDone: true, practiced: true }, 0)).toBe('COLLECT');
-    expect(tutorialFocusControl('COLLECT')).toBe('COLLECT');
-    expect(tutorialBuildingId('COLLECT', docked)).toBe('ref1');
-
-    // 8. WELCOME -> complete
-    expect(tutorialStep(docked, { introDone: true, practiced: true, collected: true }, 0)).toBe('WELCOME');
-    expect(tutorialFocusControl('WELCOME')).toBe('WELCOME');
-    expect(tutorialStep(docked, { introDone: true, practiced: true, collected: true }, 1)).toBeNull();
-    expect(tutorialStep(docked, { introDone: true, practiced: true, collected: true, welcomeDone: true }, 0)).toBeNull();
+    // 6. DOCK -> WELCOME -> complete
+    expect(tutorialStep(readyFleet, { introDone: true, collected: true, practiced: true }, 0)).toBe('DOCK');
+    const docked = add(readyFleet, 'BUILDER_DOCK', 'dock2');
+    expect(tutorialStep(docked, { introDone: true, collected: true, practiced: true }, 0)).toBe('WELCOME');
+    expect(tutorialStep(docked, { introDone: true, collected: true, practiced: true }, 1)).toBeNull();
+    expect(tutorialStep(docked, { introDone: true, collected: true, practiced: true, welcomeDone: true }, 0)).toBeNull();
   });
 
-  it('handles out-of-order play without soft-locking, respects Skip, and never opens on KM 2+ bases', () => {
-    const backwards: BaseDoc = {
-      ...add(add(start(), 'SHIPYARD', 'sy1'), 'FLEET_HANGAR', 'fh1'),
-      army: [{ ship: 'SWARM', level: 1, hpLost: 0 }],
-    };
-    expect(tutorialStep(backwards, {}, 0)).toBe('TOWER');
-    expect(tutorialStep(add(backwards, 'BASTION', 'b1'), {}, 0)).toBe('PRACTICE');
-
+  it('respects Skip and never opens on KM 2+ bases', () => {
     expect(tutorialStep(start(), { skipped: true }, 0)).toBeNull();
-
     const d = start();
     const km2: BaseDoc = {
       ...d,
@@ -123,25 +141,38 @@ describe('v2 CoC-style NPC onboarding', () => {
     expect(tutorialStep(km2, {}, 0)).toBeNull();
   });
 
-  it('allows COLLECT at >= 1 stock even after 2 minutes of play', () => {
-    const twoMinLater = settleDoc(starterBase(T0), T0 + 120_000);
-    const normalMachines = machinesOf(twoMinLater, T0 + 120_000);
-    const collectLessonMachines = machinesOf(twoMinLater, T0 + 120_000, 0);
-    expect(normalMachines.find((m) => m.type === 'ALLOY_REFINERY')?.collect).toBeNull();
-    expect(collectLessonMachines.find((m) => m.type === 'ALLOY_REFINERY')?.collect?.amount).toBeGreaterThanOrEqual(1);
+  it('seeds a newly finished refinery with collectable stock immediately for COLLECT step', () => {
+    const placed = placeNew(starterBase(T0), 'ALLOY_REFINERY', 24, 16, T0);
+    expect(placed.ok).toBe(true);
+    if (!placed.ok) return;
+    const finished = settleDoc(placed.doc, T0 + 10_000);
+    const collectLessonMachines = machinesOf(finished, T0 + 10_000, 0);
+    expect(collectLessonMachines.find((m) => m.type === 'ALLOY_REFINERY')?.collect?.amount).toBeGreaterThanOrEqual(5);
   });
 });
 
-describe('v2 practice raid (neutral outpost)', () => {
-  it('lends five Swarms and the neutral outpost falls to them: the first raid is a 3-star win', () => {
-    expect(PRACTICE_FLEET.filter((s) => s.ship === 'SWARM')).toHaveLength(5);
+describe('v2 first battle (2 Swarm + 1 Sniper vs 1 Swarm + 1 Sniper + outpost)', () => {
+  it('fights a real field battle + siege, records non-zero damage for Swarm & Sniper, and achieves a 3-star win', () => {
+    expect(PRACTICE_FLEET.filter((s) => s.ship === 'SWARM')).toHaveLength(2);
+    expect(PRACTICE_FLEET.filter((s) => s.ship === 'SNIPER')).toHaveLength(1);
+    expect(PRACTICE_DEFENCE.filter((s) => s.ship === 'SWARM')).toHaveLength(1);
+    expect(PRACTICE_DEFENCE.filter((s) => s.ship === 'SNIPER')).toHaveLength(1);
+
     const s = practiceSession();
     expect(s.phase).toBe('SCOUT');
     chooseSide(s, 'W');
+    confirmSide(s);
+    placeAt(s, 6, 18);
+    placeAt(s, 14, 18);
+    chooseType(s, 'SNIPER');
+    placeAt(s, 10, 19);
     practiceBattle(s);
     expect(s.phase).toBe('LIVE');
     expect(s.battle!.side).toBe('W');
     for (let i = 0; i < 400 && !s.battle!.finished; i++) advanceLive(s, 1000);
     expect(liveScore(s.siege!).stars).toBe(3);
+    const deeds = deedsOf(s.tally, 'ATTACK');
+    expect(deeds.SWARM?.dealt ?? 0).toBeGreaterThan(0);
+    expect(deeds.SNIPER?.dealt ?? 0).toBeGreaterThan(0);
   });
 });

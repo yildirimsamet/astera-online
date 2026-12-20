@@ -11,12 +11,12 @@ const T0 = 1_000_000;
 const NOW = T0 + 60_000;
 
 describe('base2d document', () => {
-  it('a new base is CoC\'s start: KM 1, one builder dock, a refinery and an extractor, 750/750, 500 gems, some debris', () => {
+  it('a new base starts clean for onboarding: KM 1, one builder dock, 750/1500, 500 gems, some debris', () => {
     const doc = starterBase(T0);
     expect(commandCenterLevel(doc.econ)).toBe(1);
     expect(doc.econ.buildings.map((b) => [b.type, b.level]).sort()).toEqual([
-      ['ALLOY_REFINERY', 1], ['BUILDER_DOCK', 1], ['COMMAND_CENTER', 1], ['CRYSTAL_EXTRACTOR', 1]]);
-    expect(doc.econ.resources).toEqual({ ALLOY: 750, CRYSTAL: 750, DEUTERIUM: 50 });
+      ['BUILDER_DOCK', 1], ['COMMAND_CENTER', 1]]);
+    expect(doc.econ.resources).toEqual({ ALLOY: 750, CRYSTAL: 1500, DEUTERIUM: 50 });
     expect(doc.econ.gems).toBe(500);
     expect(doc.econ.settledAt).toBe(T0);
     expect(doc.obstacles.length).toBeGreaterThanOrEqual(6);
@@ -29,7 +29,7 @@ describe('base2d document', () => {
     const layout = layoutOf(doc);
     expect(layout.find((i) => i.kind === 'BUILDING' && i.type === 'COMMAND_CENTER')).toMatchObject({ level: 1, x: 19, y: 19 });
     expect(layout.filter((i) => i.kind === 'OBSTACLE')).toHaveLength(doc.obstacles.length);
-    expect(createSiege({ layout, seed: 1 }).buildings).toHaveLength(4);
+    expect(createSiege({ layout, seed: 1 }).buildings).toHaveLength(2);
   });
 
   it('places a new building where the layout allows, starting its construction with a builder', () => {
@@ -39,7 +39,7 @@ describe('base2d document', () => {
     const b = r.doc.econ.buildings.find((x) => x.type === 'BASTION')!;
     expect(b).toMatchObject({ level: 0, upgradeEndsAt: NOW + 5_000 });
     expect(r.doc.placed[b.id]).toEqual({ x: 10, y: 10 });
-    expect(r.doc.econ.resources.CRYSTAL).toBe(500);
+    expect(r.doc.econ.resources.CRYSTAL).toBe(1250);
     expect(r.doc.econ.resources.ALLOY).toBe(750);
     expect(r.id).toBe(b.id);
   });
@@ -71,12 +71,12 @@ describe('base2d document', () => {
 
   it('moves a placed thing when the new spot is free, refuses otherwise', () => {
     const doc = starterBase(T0);
-    const refinery = doc.econ.buildings.find((b) => b.type === 'ALLOY_REFINERY')!;
-    const moved = moveItem(doc, refinery.id, 9, 4);
+    const dock = doc.econ.buildings.find((b) => b.type === 'BUILDER_DOCK')!;
+    const moved = moveItem(doc, dock.id, 9, 4);
     expect(moved.ok).toBe(true);
-    if (moved.ok) expect(moved.doc.placed[refinery.id]).toEqual({ x: 9, y: 4 });
-    expect(moveItem(doc, refinery.id, 5, 5)).toMatchObject({ ok: false, code: 'BAD_PLACE' });   // debris at 5,6
-    expect(moveItem(doc, refinery.id, 19, 19)).toMatchObject({ ok: false, code: 'BAD_PLACE' });
+    if (moved.ok) expect(moved.doc.placed[dock.id]).toEqual({ x: 9, y: 4 });
+    expect(moveItem(doc, dock.id, 5, 5)).toMatchObject({ ok: false, code: 'BAD_PLACE' });   // debris at 5,6
+    expect(moveItem(doc, dock.id, 19, 19)).toMatchObject({ ok: false, code: 'BAD_PLACE' });
     expect(moveItem(doc, 'nope', 5, 5)).toEqual({ ok: false, code: 'NO_SUCH_ITEM' });
   });
 

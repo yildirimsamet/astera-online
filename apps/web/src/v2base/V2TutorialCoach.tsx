@@ -30,6 +30,10 @@ export interface V2TutorialCoachProps {
   placing: boolean;
   /** True while the gem Finish Now confirmation dialog is open. */
   finishingDialog: boolean;
+  /** Live seconds remaining during TRAIN_WAIT so the commander sees real production progress. */
+  trainWaitLeftSec?: number | undefined;
+  /** Remaining Swarm squads to queue during TRAIN_SWARM (2 -> 1). */
+  swarmLeft?: number | undefined;
   /** Primary action inside the NPC speech bubble (used for INTRO "Begin" and PRACTICE "Attack"). */
   actionLabel?: string;
   onAction?: () => void;
@@ -49,6 +53,8 @@ export function V2TutorialCoach({
   overlayOpen,
   placing,
   finishingDialog,
+  trainWaitLeftSec,
+  swarmLeft,
   actionLabel,
   onAction,
   onBubbleTap,
@@ -61,7 +67,9 @@ export function V2TutorialCoach({
     : finishingDialog
       ? 'base2.tutorial.npc.FINISH_CONFIRM'
       : `base2.tutorial.npc.${step}`;
-  const text: string = t(messageKey);
+  const text: string = t(messageKey, {
+    ...(swarmLeft !== undefined ? { count: swarmLeft } : {}),
+  });
   const advisor = t('base2.tutorial.npc.name');
   const chapter = tutorialChapter(step);
 
@@ -85,10 +93,11 @@ export function V2TutorialCoach({
         step={step}
         chapter={chapter}
         dock={isIntro ? 'center' : overlayOpen ? 'sheet' : 'top'}
+        {...(trainWaitLeftSec !== undefined ? { waitSec: trainWaitLeftSec } : {})}
         {...(actionLabel && onAction ? { actionLabel, onAction } : {})}
         {...(onBubbleTap ? { onBubbleTap } : {})}
       />
-      {!isIntro && <TutorialHand targets={findTargets} />}
+      {!isIntro && step !== 'TRAIN_WAIT' && <TutorialHand targets={findTargets} />}
     </>,
     document.body,
   );
@@ -100,6 +109,7 @@ function NpcBubble({
   step,
   chapter,
   dock,
+  waitSec,
   actionLabel,
   onAction,
   onBubbleTap,
@@ -109,6 +119,7 @@ function NpcBubble({
   step: TutorialStep;
   chapter: number;
   dock: 'center' | 'top' | 'sheet';
+  waitSec?: number;
   actionLabel?: string;
   onAction?: () => void;
   onBubbleTap?: () => void;
@@ -171,6 +182,12 @@ function NpcBubble({
             />
           )}
         </div>
+        {waitSec !== undefined && (
+          <div className="mt-1.5 flex items-center gap-1.5 text-caption font-semibold text-v2-self" data-testid="v2-train-wait-clock">
+            <span className="inline-block size-2 animate-pulse rounded-full bg-v2-self" />
+            <span className="gk-num">{t('base2.tutorial.npc.waitClock', { seconds: waitSec })}</span>
+          </div>
+        )}
         {actionLabel && onAction && (
           <div className="school-actions v2-npc-actions">
             <span />

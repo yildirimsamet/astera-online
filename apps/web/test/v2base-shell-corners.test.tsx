@@ -132,7 +132,13 @@ describe('V2Shell base corners', () => {
 
   it('says production stopped as a chip in the top row, not a banner over the base; a press says why (owner 2026-12-18)', async () => {
     const long = T0 - 25 * 3_600_000;
-    api.v2Base.mockResolvedValue({ ...baseData(), doc: settleDoc(starterBase(long), long) });
+    const s = settleDoc(starterBase(long), long);
+    const withRef = {
+      ...s,
+      econ: { ...s.econ, buildings: [...s.econ.buildings, { id: 'ref1', type: 'ALLOY_REFINERY' as const, level: 1 }] },
+      placed: { ...s.placed, ref1: { x: 24, y: 16 } },
+    };
+    api.v2Base.mockResolvedValue({ ...baseData(), doc: withRef });
     const { container } = renderShell([]);
     const chip = await screen.findByRole('button', { name: i18n.t('base2.stopped.title') });
     expect(container.querySelector('.v2-base__chips')).toContainElement(chip);
@@ -153,6 +159,7 @@ describe('V2Shell base corners', () => {
 
   /** Owner 2026-12-09: the base turns round under two fingers; a compass, only while turned, brings it back. */
   it('shows a compass only while the base is turned away from its first facing; it turns the view back', async () => {
+    localStorage.setItem('astera.v2.tutorial', JSON.stringify({ skipped: true }));
     renderShell([]);
     await screen.findByTestId('base-scene');
     const label = i18n.t('base2.view.home');
@@ -172,22 +179,21 @@ describe('V2Shell base corners', () => {
     expect(screen.queryByRole('dialog', { name: /raid orders/ })).toBeNull();
   });
 
-  it('shows Faz 5 onboarding Step 1 (TOWER) with Build cue, opens Defense shelf, and respects Skip', async () => {
+  it('shows CoC-style onboarding INTRO -> REFINERY with Build cue and opens Resources shelf', async () => {
     const onShopShelf = vi.fn();
     const { container } = renderShell([], vi.fn(), null, vi.fn(), onShopShelf);
-    const banner = await screen.findByTestId('v2-tutorial-banner');
-    expect(banner).toHaveAttribute('data-step', 'TOWER');
+    const coach = await screen.findByTestId('v2-tutorial-coach');
+    expect(coach).toHaveAttribute('data-step', 'INTRO');
+    await userEvent.click(screen.getByTestId('v2-tutorial-cta-INTRO'));
+    expect(await screen.findByTestId('v2-tutorial-coach')).toHaveAttribute('data-step', 'REFINERY');
     expect(container.querySelector('[data-tutorial-cue="build"]')).not.toBeNull();
 
-    await userEvent.click(screen.getByRole('button', { name: i18n.t('base2.tutorial.openBuild') }));
-    expect(onShopShelf).toHaveBeenCalledWith('DEFENSE');
-
-    await userEvent.click(screen.getByRole('button', { name: i18n.t('base2.tutorial.skip') }));
-    expect(screen.queryByTestId('v2-tutorial-banner')).toBeNull();
-    expect(container.querySelector('[data-tutorial-cue]')).toBeNull();
+    const buildBtn = screen.getByRole('button', { name: new RegExp(`^${i18n.t('base2.shop.open')}(?: ·|$)`) });
+    await userEvent.click(buildBtn);
+    expect(onShopShelf).toHaveBeenCalledWith('RESOURCES');
   });
 
-  it('auto-opens the 7-day Welcome Rewards showcase on Step 6 (WELCOME)', async () => {
+  it('auto-opens the 7-day Welcome Rewards showcase on WELCOME step without redundant Back to Base footer', async () => {
     const d = settleDoc(starterBase(T0), T0);
     const readyDoc = {
       ...d,
@@ -195,13 +201,19 @@ describe('V2Shell base corners', () => {
         ...d.econ,
         buildings: [
           ...d.econ.buildings,
-          { id: 'b1', type: 'BASTION', level: 1 },
-          { id: 'sy1', type: 'SHIPYARD', level: 1 },
-          { id: 'fh1', type: 'FLEET_HANGAR', level: 1 },
-          { id: 'dock2', type: 'BUILDER_DOCK', level: 1 },
+          { id: 'ref1', type: 'ALLOY_REFINERY' as const, level: 1 },
+          { id: 'ext1', type: 'CRYSTAL_EXTRACTOR' as const, level: 1 },
+          { id: 'b1', type: 'BASTION' as const, level: 1 },
+          { id: 'sy1', type: 'SHIPYARD' as const, level: 1 },
+          { id: 'fh1', type: 'FLEET_HANGAR' as const, level: 1 },
+          { id: 'dock2', type: 'BUILDER_DOCK' as const, level: 1 },
         ],
       },
-      army: [{ ship: 'SWARM' as const, level: 1, hpLost: 0 }],
+      army: [
+        { ship: 'SWARM' as const, level: 1, hpLost: 0 },
+        { ship: 'SWARM' as const, level: 1, hpLost: 0 },
+        { ship: 'SNIPER' as const, level: 1, hpLost: 0 },
+      ],
     };
     localStorage.setItem('astera.v2.tutorial', JSON.stringify({ practiced: true, collected: true }));
     api.v2Base.mockResolvedValue({ ...baseData(), doc: readyDoc });
@@ -209,7 +221,7 @@ describe('V2Shell base corners', () => {
       welcome: {
         opened: 0,
         box: 1,
-        readyAt: new Date(T0 - 1_000),
+        readyAt: new Date(0),
         payout: { alloy: 1000, crystal: 1000, deuterium: 0, gems: 5 },
         daysLeft: 7,
       },
@@ -217,5 +229,6 @@ describe('V2Shell base corners', () => {
     renderShell([]);
     expect(await screen.findByText(i18n.t('base2.tutorial.welcomeTitle'))).toBeInTheDocument();
     expect(screen.getByTestId('welcome-week')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Back to base|Üssüne Dön/i })).toBeNull();
   });
 });

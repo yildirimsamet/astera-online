@@ -48,7 +48,7 @@ export function ShopSheet({ doc, held, tab: shelf = 'RESOURCES', guideTarget = n
             const isTarget = guideTarget !== null && e.type === guideTarget;
             const dimmed = guideTarget !== null && !isTarget;
             return (
-              <div key={e.type} className={dimmed ? 'v2-tutorial-dim' : undefined} {...(isTarget ? { 'data-tutorial-target': 'active' } : {})}>
+              <div key={e.type} className={`flex h-full${dimmed ? ' v2-tutorial-dim' : ''}`} {...(isTarget ? { 'data-tutorial-target': 'active' } : {})}>
                 <ShopTile tile={e.type} family={FAMILY[activeTab]} done={done} owned={e.built > 0}
                   {...(locked !== null && !done && e.unlockKm !== null ? { unlock: { art: modelArt('COMMAND_CENTER'), level: e.unlockKm } } : {})} art={e.art} name={t(`base2.items.${e.type}`)}
                   count={`${String(e.built)}/${String(e.limit)}`} locked={locked} facts={tileFacts(e.type, t, doc.tree)}

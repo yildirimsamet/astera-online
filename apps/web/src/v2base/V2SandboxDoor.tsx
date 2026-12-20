@@ -5,32 +5,30 @@ import type { CountryCode } from '@astera/rules';
 import type { V2SandboxStep } from '../api/client.js';
 import type { CommunityPolicyConsent } from '../api/communityPolicySchemas.js';
 import type { BaseViewWire } from '../api/v2Schemas.js';
-import { DOCK_ART, artIconSrc } from '../game-ui/index.js';
-import { compact } from '../lib/format.js';
+import { GameButton } from '../game-ui/index.js';
 import { haptic } from '../lib/haptics.js';
 import { playSound } from '../lib/sound.js';
-import { RESOURCE_ART, V2_ART } from '../ui/assets.js';
+import { Dock } from '../v2/hud/Dock.js';
+import { TopBar } from '../v2/hud/TopBar.js';
 import type { ShopTab } from './shopModel.js';
 import type { ArmyTab } from './ArmySheet.js';
+import { baseStock, hudOf } from './hudModel.js';
 import { V2Shell, type SandboxBridge } from './V2Shell.js';
 import { V2AuthGateModal, type SandboxAuthMode } from './V2AuthGateModal.js';
 import { nudgeV2Coach } from './V2TutorialCoach.js';
 import { markResumePractice, writeFlags } from './tutorial.js';
 import './v2base.css';
 
-const MAX_RECORDED_COMMANDS = 30;
-const MAX_ELAPSED_MS = 10 * 60 * 1000;
+const MAX_RECORDED_COMMANDS = 40;
+const MAX_ELAPSED_MS = 15 * 60 * 1000;
 
 /**
  * PRE-REGISTER PLAYABLE 3D SANDBOX BASE (owner 2026-12-20).
  *
- * A fresh visitor opens straight onto their live 3D base with the Commander NPC (no login wall
- * upfront). Every building placed, gem instant-finish, and Swarm trained runs locally through
- * `@astera/rules/base2d` and is recorded as a replayable `V2SandboxStep[]` sequence. When the
- * commander taps Attack for the test battle, the mandatory Register / Sign-In modal opens:
- *  - New account: `/api/onboarding/claim` replays every command server-authoritatively onto their
- *    real galaxy planet (exact coordinates & fleet preserved) and resumes straight into the raid.
- *  - Existing account: signs into their existing commander and discards the sandbox.
+ * Uses the exact same framed `TopBar` and `Dock` (`gk-skin`) as the live game so the first
+ * frame is visually indistinguishable from an active commander's base. Every building placed,
+ * resource collected, and ship trained runs locally through `@astera/rules/base2d` and is
+ * recorded as `V2SandboxStep[]` for server-authoritative replay on registration.
  */
 export function V2SandboxDoor({
   onClaim,
@@ -48,6 +46,10 @@ export function V2SandboxDoor({
   const { t } = useTranslation();
   const startedAtRef = useRef<number>(Date.now());
   const commandsRef = useRef<V2SandboxStep[]>([]);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const topRef = useRef<HTMLDivElement>(null);
+  const dockRef = useRef<HTMLDivElement>(null);
+
   const [view, setView] = useState<BaseViewWire>(() => {
     const start = startedAtRef.current;
     return {
@@ -65,9 +67,25 @@ export function V2SandboxDoor({
   const viewRef = useRef(view);
   viewRef.current = view;
 
-  // Fresh guest sandbox always starts cleanly at INTRO.
   useEffect(() => {
     writeFlags({});
+  }, []);
+
+  // Measure real TopBar and Dock heights into --v2-top-h / --v2-dock-h just like GameShell.
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return undefined;
+    const sync = () => {
+      const th = topRef.current?.getBoundingClientRect().height ?? 56;
+      const dh = dockRef.current?.getBoundingClientRect().height ?? 64;
+      root.style.setProperty('--v2-top-h', `${String(Math.round(th))}px`);
+      root.style.setProperty('--v2-dock-h', `${String(Math.round(dh))}px`);
+    };
+    sync();
+    const ro = new ResizeObserver(sync);
+    if (topRef.current) ro.observe(topRef.current);
+    if (dockRef.current) ro.observe(dockRef.current);
+    return () => { ro.disconnect(); };
   }, []);
 
   const [tick, setTick] = useState(() => Date.now());
@@ -114,10 +132,8 @@ export function V2SandboxDoor({
     onRequestAuth: () => { setAuthMode('register'); },
   }), [view, send, authMode]);
 
-  const settled = useMemo(
-    () => settleDoc(view.doc, Math.max(tick, view.doc.econ.settledAt)),
-    [view.doc, tick],
-  );
+  const hud = useMemo(() => hudOf(view, Math.max(tick, view.doc.econ.settledAt)), [view, tick]);
+  const stock = useMemo(() => baseStock(hud), [hud]);
 
   const rejectLockedNav = () => {
     playSound('refuse');
@@ -126,31 +142,28 @@ export function V2SandboxDoor({
   };
 
   return (
-    <div className="v2-sandbox-root" data-testid="v2-sandbox-door">
-      <header className="v2-sandbox-top" aria-label="Resources">
-        <div className="v2-sandbox-res">
-          <span className="v2-sandbox-pill" data-pill="alloy">
-            <img src={RESOURCE_ART.alloy} alt="" draggable={false} />
-            {compact(Math.floor(settled.econ.resources.ALLOY))}
-          </span>
-          <span className="v2-sandbox-pill" data-pill="crystal">
-            <img src={RESOURCE_ART.crystal} alt="" draggable={false} />
-            {compact(Math.floor(settled.econ.resources.CRYSTAL))}
-          </span>
-          <span className="v2-sandbox-pill" data-pill="gem">
-            <img src={V2_ART.gem} alt="" draggable={false} />
-            {compact(settled.econ.gems)}
-          </span>
-        </div>
-        <button
-          type="button"
-          className="v2-sandbox-signin"
-          data-testid="v2-sandbox-signin-btn"
-          onClick={() => { setAuthMode('login'); }}
-        >
-          {t('landing.form.submitLogin')}
-        </button>
-      </header>
+    <div
+      ref={rootRef}
+      className="v2-sandbox-root v2-shell"
+      data-testid="v2-sandbox-door"
+      data-tutorial-locked="true"
+    >
+      <div ref={topRef} className="v2-sandbox-top-wrap gk-skin">
+        <TopBar
+          stock={stock}
+          gems={hud.gems}
+          commander={{ initials: 'KM', name: 'Astera' }}
+          onResource={() => undefined}
+          onCommander={() => { setAuthMode('login'); }}
+          rightSlot={(
+            <div className="v2-sandbox-signin shrink-0 pl-0.5" data-testid="v2-sandbox-signin-btn">
+              <GameButton tone="steel" size="sm" onPress={() => { setAuthMode('login'); }}>
+                {t('landing.form.submitLogin')}
+              </GameButton>
+            </div>
+          )}
+        />
+      </div>
 
       <V2Shell
         shown
@@ -165,24 +178,14 @@ export function V2SandboxDoor({
       />
 
       {!handsOn && (
-        <nav className="v2-sandbox-dock" data-dock="" aria-label={t('dock.label')}>
-          <button type="button" className="v2-sandbox-dock__tab" data-active="true" aria-current="page">
-            <img src={artIconSrc(DOCK_ART.base)} alt="" draggable={false} />
-            <span>{t('dock.base')}</span>
-          </button>
-          <button type="button" className="v2-sandbox-dock__tab" aria-disabled="true" data-testid="v2-sandbox-galaxy-locked" onClick={rejectLockedNav}>
-            <img src={artIconSrc(DOCK_ART.galaxy)} alt="" draggable={false} />
-            <span>{t('dock.galaxy')}</span>
-          </button>
-          <button type="button" className="v2-sandbox-dock__tab" aria-disabled="true" onClick={rejectLockedNav}>
-            <img src={artIconSrc(DOCK_ART.fleet)} alt="" draggable={false} />
-            <span>{t('dock.fleet')}</span>
-          </button>
-          <button type="button" className="v2-sandbox-dock__tab" aria-disabled="true" onClick={rejectLockedNav}>
-            <img src={artIconSrc(DOCK_ART.clan)} alt="" draggable={false} />
-            <span>{t('dock.clan')}</span>
-          </button>
-        </nav>
+        <div ref={dockRef} className="v2-sandbox-dock-wrap">
+          <Dock
+            active="base"
+            onBase
+            badges={{ base: false, fleet: { airborne: 0, progress: null }, intel: 0, clan: 0 }}
+            onSelect={rejectLockedNav}
+          />
+        </div>
       )}
 
       {authMode !== null && (
@@ -192,7 +195,7 @@ export function V2SandboxDoor({
           onClose={() => { setAuthMode(null); }}
           onClaim={async (username, password, country, policy) => {
             markResumePractice();
-            writeFlags({ introDone: true });
+            writeFlags({ introDone: true, collected: true });
             await onClaim(username, password, country, policy, commandsRef.current);
           }}
           onLogin={onLogin}

@@ -72,7 +72,7 @@ const sandboxCmdSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('CLEAR'), id: itemIdStr }).strict(),
 ]);
 const v2SandboxStepSchema = z.object({
-  elapsedMs: z.number().int().min(0).max(600_000),
+  elapsedMs: z.number().int().min(0).max(900_000),
   cmd: sandboxCmdSchema,
 }).strict();
 
@@ -106,7 +106,7 @@ const claimBody = registerBody.extend({
   vesselHull: z.enum(VESSEL_HULLS).optional(),
   step: z.number().int().min(0).max(ACADEMY_STEPS.length).optional(),
   /** Ordered commands played on the v2 guest sandbox base before registration (owner 2026-12-20). */
-  v2Commands: z.array(v2SandboxStepSchema).max(30).optional(),
+  v2Commands: z.array(v2SandboxStepSchema).max(40).optional(),
 }).strict().refine((body) => body.step === undefined || body.intents.length === 0, {
   message: 'Choose Academy or legacy intents, never both',
 });

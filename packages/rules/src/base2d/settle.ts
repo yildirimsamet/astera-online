@@ -185,7 +185,10 @@ export function settleBaseAt(state: BaseState, now: number): BaseState {
     if (end !== undefined && end > now) return b;
     if (end !== undefined) {
       const done: BaseBuilding = { id: b.id, type: b.type, level: b.level + 1 };
-      if (collector) done.stockUnits = produce({ ...done, stockUnits: b.stockUnits ?? 0 }, done.level, Math.max(from, end), until, state.boostUntil, state.tech);
+      if (collector) {
+        const seedUnits = b.level === 0 ? 5 * HOUR : (b.stockUnits ?? 0);
+        done.stockUnits = produce({ ...done, stockUnits: seedUnits }, done.level, Math.max(from, end), until, state.boostUntil, state.tech);
+      }
       return done;
     }
     return collector ? { ...b, stockUnits: produce(b, b.level, from, until, state.boostUntil, state.tech) } : b;

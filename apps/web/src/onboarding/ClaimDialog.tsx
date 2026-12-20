@@ -5,7 +5,7 @@ import { matchLanguage } from '../i18n/languages.js';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MIN_PASSWORD, validUsername } from '../lib/credentials.js';
-import { Button } from '../v2/kit/Surface.js';
+import { GameButton, Glyph } from '../game-ui/index.js';
 import type { CountryCode } from '@astera/rules';
 import { CountryPicker } from '../v2/identity/CountryPicker.js';
 import { useNativeBack } from '../platform/nativeBack.js';
@@ -17,34 +17,23 @@ import { browserTimeZone, countryName, detectCountry } from '../v2/identity/coun
 /**
  * THE WALL, AT THE ONE MOMENT THE PLAYER WANTS SOMETHING. D56.
  *
- * It is deliberately the last thing rather than the first. A stranger who has just
- * spent ninety seconds building a world, spending a budget to the unit and
- * committing a fleet is a different person from the one who arrived — and the form
- * asks them to keep what they already have rather than to gamble two minutes on
- * whether this game is any good.
- *
- * TWO STEPS, ONE `<form>`. The split is for the player: a name and a password on
- * one screen is a signup, a name on its own is being asked what to call yourself.
- * The single form element is for the BROWSER — a password manager only offers to
- * save a credential when the username and the password are submitted together, so
- * two separate forms would silently cost every player the thing that makes an
- * account survive a reinstall. The name field therefore stays mounted for step
- * two, hidden from the player; Back reopens it if the name needs changing.
- *
- * IT NEVER TRAPS ANYBODY. "I already have a commander" is on both steps: a
- * returning player who pressed the wrong door must be able to leave from here, not
- * only from the front page they can no longer see.
+ * Two steps, one `<form>` so browser password managers capture both username and password
+ * together. Styled with the game-ui framed metallic dialog (`gk-skin`, `gk-dialog`, `gk-plate`,
+ * `gk-bolts`) to match the rest of v2 seamlessly.
  */
 export function ClaimDialog({
   planetName,
   onClaim,
   onSignIn,
+  onClose,
   error,
   introduction,
 }: {
   planetName: string;
   onClaim: (username: string, password: string, countryCode?: CountryCode, policy?: CommunityPolicyConsent) => Promise<void>;
   onSignIn: () => void;
+  /** Optional close button for modal contexts where the player may return to the sandbox. */
+  onClose?: () => void;
   /** A refusal from the claim, already translated. */
   error?: string;
   /** Shown before the final commitment; describes this opening's actual contents. */
@@ -72,8 +61,6 @@ export function ClaimDialog({
   const passwordRef = useRef<HTMLInputElement>(null);
   const panel = useRef<HTMLDivElement>(null);
 
-  // Whichever field the step is about starts focused. Via the DOM rather than the
-  // `autoFocus` attribute, which is unreliable inside a portal that animates.
   useEffect(() => {
     if (step === 'name') nameRef.current?.focus();
     else passwordRef.current?.focus();
@@ -88,8 +75,7 @@ export function ClaimDialog({
     setProblemField(null);
     setStep('name');
   };
-  useNativeBack(panel, busy ? () => undefined : naming ? undefined : backToName);
-  /** What this form got wrong first, then what the server refused. */
+  useNativeBack(panel, busy ? () => undefined : naming ? onClose : backToName);
   const complaint = problem ?? (!busy && submittedUsername === username.trim() ? error : undefined);
   const serverComplaint = !problem && !busy && submittedUsername === username.trim() && !!error;
 
@@ -122,8 +108,6 @@ export function ClaimDialog({
       try {
         await onClaim(username.trim(), password, countryCode, { version: COMMUNITY_POLICY_VERSION, locale: matchLanguage(i18n.resolvedLanguage) ?? 'en' });
       } catch {
-        // The refusal arrives through `error`; what this owns is letting the
-        // player press again without retyping anything.
         setBusy(false);
       }
     })();
@@ -131,137 +115,158 @@ export function ClaimDialog({
 
   return (
     <div
-      // Stands on an open cookie bar rather than under it (`ConsentNotice` publishes its height).
-      className="fixed inset-0 z-40 flex items-end justify-center pb-[var(--consent-h,0px)] sm:items-center sm:p-4 sm:pb-[calc(1rem+var(--consent-h,0px))]"
       ref={panel}
+      className="gk gk-scrim gk-skin v2-auth-scrim"
       role="dialog"
       aria-modal="true"
       aria-label={naming
         ? t('onboarding.claim.headingName')
         : t('onboarding.claim.headingPassword', { name: username.trim() })}
     >
-      <div className="absolute inset-0 bg-v2-void/70" />
+      <div className="absolute inset-0" onClick={busy ? undefined : onClose} />
 
       <form
-        className="relative max-h-[calc(92*var(--app-vh))] w-full max-w-md overflow-y-auto rounded-t-sheet border border-b-0 border-v2-line bg-v2-panel px-4 pb-[calc(18px+env(safe-area-inset-bottom))] pt-3 font-v2-ui text-v2-ink shadow-2xl sm:rounded-sheet sm:border-b sm:p-6"
+        className="gk-dialog gk-dialog--info gk-plate gk-bolts v2-auth-dialog"
         onSubmit={(event) => {
           event.preventDefault();
           submit();
         }}
       >
-        <span aria-hidden="true" className={`mx-auto block h-1 w-9 rounded-full bg-v2-line-hi sm:hidden ${naming ? 'mb-4' : 'mb-3'}`} />
-        <p className="text-micro font-semibold uppercase tracking-wide text-v2-ink-3">
+        <div className="gk-dialog__ribbon gk-display gk-outlined">
           {naming ? t('onboarding.claim.eyebrowName') : t('onboarding.claim.eyebrowPassword')}
-        </p>
-        <h2 className="mt-1 text-figure font-semibold leading-tight text-v2-ink">
-          {naming
-            ? t('onboarding.claim.headingName')
-            : t('onboarding.claim.headingPassword', { name: username.trim() })}
-        </h2>
-        <p className={`${naming ? 'mt-2' : 'mt-1'} text-caption leading-snug text-v2-ink-2`}>
-          {naming
-            ? t('onboarding.claim.lineName', { name: planetName })
-            : t('onboarding.claim.linePassword')}
-        </p>
-
-        {/* Keep the username mounted for password managers; Back makes it editable. */}
-        <div hidden={!naming}>
-        <label className="mt-5 block text-micro font-semibold uppercase tracking-wide text-v2-ink-2" htmlFor={nameId}>
-          {t('onboarding.claim.nameLabel')}
-        </label>
-        <input
-          id={nameId}
-          ref={nameRef}
-          name="username"
-          className={`mt-1.5 min-h-12 w-full rounded-control border bg-v2-deep px-3 font-v2-ui text-title text-v2-ink placeholder:text-v2-ink-3 outline-none focus-visible:border-v2-self focus-visible:ring-1 focus-visible:ring-v2-self/30 ${problemField === 'name' || serverComplaint ? 'border-v2-hostile' : 'border-v2-line-hi'}`}
-          aria-invalid={problemField === 'name' || serverComplaint}
-          value={username}
-          onChange={(event) => {
-            setUsername(event.target.value);
-            setProblem(null);
-            setProblemField(null);
-          }}
-          autoComplete="username"
-          autoCapitalize="none"
-          autoCorrect="off"
-          spellCheck={false}
-          maxLength={64}
-          placeholder={t('landing.form.namePlaceholder')}
-        />
         </div>
 
-        {!naming && (
-          <>
-            <label className="mt-3 block text-micro font-semibold uppercase tracking-wide text-v2-ink-2" htmlFor={passwordId}>
-              {t('onboarding.claim.passwordLabel')}
+        {onClose && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={onClose}
+            aria-label={t('base2.place.cancel')}
+            className="v2-auth-close"
+          >
+            <Glyph id="close" className="gk-glyph" />
+          </button>
+        )}
+
+        <div className="v2-auth-body">
+          <h2 className="v2-auth-heading">
+            {naming
+              ? t('onboarding.claim.headingName')
+              : t('onboarding.claim.headingPassword', { name: username.trim() })}
+          </h2>
+          <p className="v2-auth-copy">
+            {naming
+              ? t('onboarding.claim.lineName', { name: planetName })
+              : t('onboarding.claim.linePassword')}
+          </p>
+
+          {/* Keep username mounted for password managers; Back makes it editable. */}
+          <div hidden={!naming} className="v2-auth-field">
+            <label className="v2-auth-label" htmlFor={nameId}>
+              {t('onboarding.claim.nameLabel')}
             </label>
             <input
-              id={passwordId}
-              ref={passwordRef}
-              name="password"
-              className={`mt-1 min-h-[var(--gk-hit)] w-full rounded-control border bg-v2-deep px-3 font-v2-ui text-title text-v2-ink placeholder:text-v2-ink-3 outline-none focus-visible:border-v2-self focus-visible:ring-1 focus-visible:ring-v2-self/30 ${problemField === 'password' ? 'border-v2-hostile' : 'border-v2-line-hi'}`}
-              aria-invalid={problemField === 'password'}
-              type="password"
-              value={password}
+              id={nameId}
+              ref={nameRef}
+              name="username"
+              className={`v2-auth-input${problemField === 'name' || serverComplaint ? ' v2-auth-input--bad' : ''}`}
+              aria-invalid={problemField === 'name' || serverComplaint}
+              value={username}
               onChange={(event) => {
-                setPassword(event.target.value);
+                setUsername(event.target.value);
                 setProblem(null);
                 setProblemField(null);
               }}
-              autoComplete="new-password"
-              maxLength={200}
-              placeholder={t('landing.form.passwordPlaceholder', { count: MIN_PASSWORD })}
+              autoComplete="username"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              maxLength={64}
+              placeholder={t('landing.form.namePlaceholder')}
             />
-            <div className="mt-2">
+          </div>
+
+          {!naming && (
+            <>
+              <div className="v2-auth-field">
+                <label className="v2-auth-label" htmlFor={passwordId}>
+                  {t('onboarding.claim.passwordLabel')}
+                </label>
+                <input
+                  id={passwordId}
+                  ref={passwordRef}
+                  name="password"
+                  className={`v2-auth-input${problemField === 'password' ? ' v2-auth-input--bad' : ''}`}
+                  aria-invalid={problemField === 'password'}
+                  type="password"
+                  value={password}
+                  onChange={(event) => {
+                    setPassword(event.target.value);
+                    setProblem(null);
+                    setProblemField(null);
+                  }}
+                  autoComplete="new-password"
+                  maxLength={200}
+                  placeholder={t('landing.form.passwordPlaceholder', { count: MIN_PASSWORD })}
+                />
+              </div>
               <button
                 type="button"
-                className="flex min-h-[var(--gk-hit)] w-full items-center gap-2 rounded-control border border-v2-line-hi bg-v2-deep px-3 text-left text-caption text-v2-ink focus-visible:outline-2 focus-visible:outline-v2-self"
+                className="v2-auth-country"
                 onClick={() => { setCountryPickerOpen(true); }}
               >
-                <span className="text-micro font-semibold uppercase tracking-wide text-v2-ink-2">{t('country.label')}</span>
+                <span className="v2-auth-label">{t('country.label')}</span>
                 <Flag code={countryCode} language={i18n.resolvedLanguage ?? 'en'} />
-                <span className="flex-1">{countryName(countryCode, i18n.resolvedLanguage ?? 'en')}</span>
-                <span className="text-v2-ink-3">{t('country.change')}</span>
+                <span className="flex-1 truncate text-v2-ink">{countryName(countryCode, i18n.resolvedLanguage ?? 'en')}</span>
+                <span className="text-v2-self">{t('country.change')}</span>
               </button>
-            </div>
-          </>
-        )}
+            </>
+          )}
 
-        {complaint !== undefined && (
-          <p className="mt-3 text-caption text-v2-hostile" role="alert">
-            {complaint}
-          </p>
-        )}
+          {complaint !== undefined && (
+            <p className="v2-auth-error" role="alert">
+              {complaint}
+            </p>
+          )}
 
-        {!naming && introduction && <p className="mt-3 rounded-control border border-v2-line bg-v2-deep px-3 py-1.5 text-caption leading-snug text-v2-ink-2" role="note">{introduction}</p>}
-        {!naming ? <div className="mt-3"><CommunityPolicyNotice /></div> : null}
-        <Button type="submit" variant="primary" size="lg" full disabled={busy} className={naming ? 'mt-5' : 'mt-2'}>
-          {busy
-            ? t('onboarding.claim.working')
-            : naming
-              ? t('onboarding.claim.next')
-              : t('onboarding.claim.submit')}
-        </Button>
+          {!naming && introduction && (
+            <p className="v2-auth-note" role="note">
+              {introduction}
+            </p>
+          )}
+          {!naming ? <div className="mt-1"><CommunityPolicyNotice /></div> : null}
 
-        <div className={`${naming ? 'mt-3' : 'mt-1'} flex items-center justify-between gap-2`}>
-          <button
-            type="button"
-            className="min-h-10 text-left text-caption text-v2-ink-2 underline-offset-4 hover:text-v2-ink hover:underline focus-visible:outline-2 focus-visible:outline-v2-self"
-            onClick={onSignIn}
-          >
-            {t('onboarding.haveAccount')}
-          </button>
-          {!naming && (
+          <div className="mt-3">
+            <GameButton submit wide tone="action" heavy pending={busy} onPress={() => undefined}>
+              {busy
+                ? t('onboarding.claim.working')
+                : naming
+                  ? t('onboarding.claim.next')
+                  : t('onboarding.claim.submit')}
+            </GameButton>
+          </div>
+
+          <div className="v2-auth-links">
             <button
               type="button"
-              className="min-h-10 text-right text-caption text-v2-ink-2 underline-offset-4 hover:text-v2-ink hover:underline focus-visible:outline-2 focus-visible:outline-v2-self"
-              onClick={backToName}
+              className="v2-auth-link"
+              onClick={onSignIn}
             >
-              {t('onboarding.claim.back')}
+              {t('onboarding.haveAccount')}
             </button>
-          )}
+            {!naming && (
+              <button
+                type="button"
+                className="v2-auth-link"
+                onClick={backToName}
+              >
+                {t('onboarding.claim.back')}
+              </button>
+            )}
+          </div>
         </div>
       </form>
+
       {countryPickerOpen && (
         <CountryPicker
           value={countryCode}

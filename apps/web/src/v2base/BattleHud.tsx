@@ -52,6 +52,8 @@ export interface PlanStep {
   action: string;
   /** Null while the plan is on its way. */
   onAction: (() => void) | null;
+  /** Disabled until the commander places at least one ship on the field. */
+  disabled?: boolean;
 }
 
 /** "Attack from this field?" (owner 2026-12-07): a field touched is made sure of first. */
@@ -73,10 +75,11 @@ export function scoutHud(s: LiveRaid, t: TFunction, on: { yes: () => void; no: (
   }
   const tray = scoutTray(s);
   const card = tray.find((c) => c.ship === s.chosenType);
+  const hasPlaced = s.places.some((p) => p !== null);
   return {
     pickText: card ? t('base2.battle.placeHow', { name: t(`base2.ships.${card.ship}`), left: card.left })
       : t(tray.some((c) => c.left > 0) ? 'base2.battle.pickCard' : 'base2.battle.allPlaced'),
-    plan: { action: t('base2.live.attack'), onAction: on.attack }, ask: null, tray,
+    plan: { action: t('base2.live.attack'), onAction: on.attack, disabled: !hasPlaced }, ask: null, tray,
   };
 }
 
@@ -145,7 +148,14 @@ export function BattleHud({ clock, score, haul, tray, selected, onSelect, capsul
           )}
           {extra}
           {hint !== null && <p className="v2-live__hint">{hint}</p>}
-          {plan && <GameButton tone="action" heavy glyph="attack" className="v2-battle__attack" pending={plan.onAction === null} onPress={() => { plan.onAction?.(); }}>{plan.action}</GameButton>}
+          {plan && (
+            <GameButton tone="action" heavy glyph="attack" className="v2-battle__attack"
+              pending={plan.onAction === null}
+              disabledReason={plan.disabled ? plan.action : null}
+              onPress={() => { if (!plan.disabled) plan.onAction?.(); }}>
+              {plan.action}
+            </GameButton>
+          )}
           {score && <BattleScore percent={score.percent} stars={score.stars} caption={t('base2.live.damage')} label={t('base2.live.scoreOf', { ...score })} />}
         </div>
         <PickLine text={pick} />
@@ -153,7 +163,7 @@ export function BattleHud({ clock, score, haul, tray, selected, onSelect, capsul
         {capsules.length > 0 && (
           <SkillBar label={t('base2.army.tabs.CAPSULES')}>
             {capsules.map((c) => (
-              <SkillButton key={c.capsule} name={t(`base2.capsules.items.${c.capsule}.name`)}
+              <SkillButton key={c.capsule} dataId={c.capsule} name={t(`base2.capsules.items.${c.capsule}.name`)}
                 art={CAPSULE_ART[c.capsule].art} accent={CAPSULE_ART[c.capsule].color} left={c.left}
                 selected={selectedCapsule === c.capsule} onSelect={() => { onSelectCapsule?.(c.capsule); }} />
             ))}
@@ -162,7 +172,7 @@ export function BattleHud({ clock, score, haul, tray, selected, onSelect, capsul
         {tray.length > 0 && (
           <DeployBand groups={[
             tray.map((b) => (
-              <TroopCard key={b.ship} name={t(`base2.ships.${b.ship}`)} art={shipArt(b.ship)} left={b.left} level={b.level}
+              <TroopCard key={b.ship} dataId={b.ship} name={t(`base2.ships.${b.ship}`)} art={shipArt(b.ship)} left={b.left} level={b.level}
                 levelLabel={t('base2.card.level', { level: b.level })} selected={!locked && selected === b.ship} pick={troopPick(battleOn && !locked, b.left, selected === b.ship)} locked={locked} onSelect={() => { onSelect(b.ship); }} parts={partsOf(b.parts)} />
             )),
           ]} />

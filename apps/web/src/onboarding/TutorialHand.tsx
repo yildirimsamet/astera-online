@@ -3,11 +3,12 @@ import { useEffect, useRef, type RefObject } from 'react';
 /** D172. The supplied hand follows the final (action) target. No scrim, hitbox
  * or frame-rate React state: scrolling remains available to the player.
  */
-export function TutorialHand({ targets, bubble, kind = 'action', bounds }: {
+export function TutorialHand({ targets, bubble, kind = 'action', bounds, ignoreDock = false }: {
   targets: () => readonly Element[];
   bounds?: () => DOMRect | null;
   bubble?: RefObject<HTMLElement | null>;
   kind?: 'action' | 'intro';
+  ignoreDock?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   /** The last control this hand pulled into view. One scroll per target, ever. */
@@ -20,7 +21,7 @@ export function TutorialHand({ targets, bubble, kind = 'action', bounds }: {
       const box = bounds ? bounds() : found[found.length - 1]?.getBoundingClientRect();
       // The bottom bar covers the foot of the screen: a control under it is as hidden as one below it.
       // Only a bar at the foot counts: on a wide screen the tabs may sit elsewhere.
-      const dockTop = document.querySelector('[data-dock]')?.getBoundingClientRect().top ?? window.innerHeight;
+      const dockTop = ignoreDock ? window.innerHeight : (document.querySelector('[data-dock]')?.getBoundingClientRect().top ?? window.innerHeight);
       const floor = dockTop > window.innerHeight / 2 ? Math.min(window.innerHeight, dockTop) : window.innerHeight;
 
       /**
@@ -58,11 +59,20 @@ export function TutorialHand({ targets, bubble, kind = 'action', bounds }: {
         const openingReady = found[found.length - 1]?.getAttribute('data-academy-home-ready') !== 'false';
         hand.style.visibility = visible && openingReady ? 'visible' : 'hidden';
         if (visible) {
-          const x = kind === 'intro' ? box.left : Math.max(0, Math.min(window.innerWidth - 48, box.right - 12));
-          const y = kind === 'intro' ? box.top : Math.max(0, Math.min(floor - 48, box.top + box.height / 2));
+          const handSize = 36;
+          const onRightEdge = kind !== 'intro' && box.right + handSize - 8 > window.innerWidth;
+          const x = kind === 'intro'
+            ? box.left
+            : onRightEdge
+              ? Math.max(4, box.left - handSize + 10)
+              : Math.max(4, Math.min(window.innerWidth - handSize, box.right - 8));
+          const y = kind === 'intro'
+            ? box.top
+            : Math.max(4, Math.min(floor - handSize, box.top + box.height * 0.48));
           hand.style.transform = `translate3d(${String(x)}px, ${String(y)}px, 0)`;
-          hand.style.width = kind === 'intro' ? `${String(box.width)}px` : '48px';
-          hand.style.height = kind === 'intro' ? `${String(box.height)}px` : '48px';
+          hand.style.width = kind === 'intro' ? `${String(box.width)}px` : `${String(handSize)}px`;
+          hand.style.height = kind === 'intro' ? `${String(box.height)}px` : `${String(handSize)}px`;
+          hand.dataset.flip = onRightEdge ? '1' : '0';
           if (placeCard && coachBox) {
             const above = coachBox.top - height - gap;
             const below = coachBox.bottom + 16;
@@ -93,16 +103,19 @@ export function TutorialHand({ targets, bubble, kind = 'action', bounds }: {
     };
     frame = requestAnimationFrame(paint);
     return () => { cancelAnimationFrame(frame); };
-  }, [targets, bubble, kind, bounds]);
+  }, [targets, bubble, kind, bounds, ignoreDock]);
   if (kind === 'intro') return <div ref={ref} data-tutorial-intro aria-hidden="true"
     className="pointer-events-none fixed left-0 top-0 z-[60] rounded-control border border-crystal"
     style={{ visibility: 'hidden' }} />;
   return <div ref={ref} aria-hidden="true" data-tutorial-hand=""
-    className="pointer-events-none fixed left-0 top-0 z-[60] size-12 select-none"
+    className="pointer-events-none fixed left-0 top-0 z-[60] size-9 select-none"
     style={{ visibility: 'hidden' }}>
     <style>{`
       @keyframes academy-tap {0%,65%,100%{transform:translate(4px,4px) scale(1)} 20%,35%{transform:translate(0,0) scale(.9)}}
-      @keyframes academy-ripple {0%,15%{transform:scale(.2);opacity:0} 25%{opacity:.7} 70%,100%{transform:scale(2.4);opacity:0}}
+      @keyframes academy-tap-flip {0%,65%,100%{transform:scaleX(-1) translate(4px,4px) scale(1)} 20%,35%{transform:scaleX(-1) translate(0,0) scale(.9)}}
+      @keyframes academy-ripple {0%,15%{transform:scale(.2);opacity:0} 25%{opacity:.7} 70%,100%{transform:scale(2.2);opacity:0}}
+      [data-tutorial-hand][data-flip='1'] img { animation-name: academy-tap-flip !important; }
+      [data-tutorial-hand][data-flip='1'] [data-tap-ripple] { left: auto; right: -8px; }
     `}</style>
     <span data-tap-ripple className="absolute -left-2 -top-2 size-5 rounded-full border border-crystal animate-[academy-ripple_1600ms_ease-out_infinite]" />
     <span data-tap-ripple className="absolute -left-2 -top-2 size-5 rounded-full border border-crystal animate-[academy-ripple_1600ms_200ms_ease-out_infinite]" />
@@ -110,8 +123,8 @@ export function TutorialHand({ targets, bubble, kind = 'action', bounds }: {
     src="/assets/images/general/tutorial-hand-icon.png"
     alt=""
     aria-hidden="true"
-    width={48}
-    height={48}
+    width={36}
+    height={36}
     draggable={false}
     className="pointer-events-none relative z-10 select-none animate-[academy-tap_1600ms_ease-in-out_infinite]"
   /></div>;

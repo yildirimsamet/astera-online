@@ -128,12 +128,11 @@ function Box({ cell, opening, fresh, guideTarget = false, onOpen }: { cell: Welc
       <span className="ww-num">{cell.box}</span>
       {state === 'opened' && <span className="ww-check"><Glyph id="check" className="gk-glyph" /></span>}
       <Crate big={cell.big} opened={state === 'opened'} opening={opening} />
-      {/* The wait sits on the crate it belongs to, not on a line of its own. */}
       {wait && <span className="ww-wait"><Glyph id="clock" className="gk-glyph" />{wait}</span>}
       <span className="ww-foot">
         {cell.big && <span className="ww-big">{t('rewards.welcome.big')}</span>}
         {cell.cosmeticId && <SkinBadge cosmeticId={cell.cosmeticId} />}
-        {cell.holds && state !== 'opened' && <Holds holds={cell.holds} />}
+        {cell.holds && <Holds holds={cell.holds} />}
         {/* The plate under the thumb: hold here. */}
         {state === 'ready' && !opening && <span className="ww-plate">{t('rewards.welcome.hold')}</span>}
       </span>
@@ -172,8 +171,9 @@ export function WelcomeWeek({ titled = true, guideClaim = false, onOpened }: { t
   const { t } = useTranslation();
   const baseGame = useBaseGame() !== null;
   const say = useToast();
-  const now = useNow(30_000);
   const welcome = useWelcome().data?.welcome;
+  const nearReady = welcome?.readyAt != null && welcome.readyAt.getTime() - Date.now() < 60_000;
+  const now = useNow(nearReady ? 1_000 : 30_000);
   const open = useOpenWelcome();
   const [opening, setOpening] = useState<number | null>(null);
   /** The box just opened: its stamp lands once, not on every visit. */

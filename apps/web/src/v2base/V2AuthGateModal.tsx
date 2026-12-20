@@ -2,20 +2,17 @@ import { useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { CountryCode } from '@astera/rules';
 import type { CommunityPolicyConsent } from '../api/communityPolicySchemas.js';
+import { GameButton, Glyph } from '../game-ui/index.js';
 import { describeError } from '../i18n/errors.js';
 import { ClaimDialog } from '../onboarding/ClaimDialog.js';
-import { Button } from '../v2/kit/Surface.js';
 
 export type SandboxAuthMode = 'register' | 'login';
 
 /**
  * MANDATORY REGISTER / SIGN-IN GATE FOR THE v2 GUEST SANDBOX (owner 2026-12-20).
  *
- * Triggered when the guest taps Attack (Test Raid) after training their first Swarm, or when a
- * returning player taps Sign In from the sandbox top bar.
- * - New commander: completes ClaimDialog -> server replays exact sandbox commands onto their new
- *   galaxy planet -> continues straight into the Practice Raid.
- * - Returning commander: signs into their existing account -> sandbox discarded cleanly.
+ * Uses the game-ui framed metallic dialog (`gk-skin`, `gk-dialog`, `gk-plate`, `gk-bolts`)
+ * for both registration and sign-in so it matches every other modal in Astera Online v2.
  */
 export function V2AuthGateModal({
   mode,
@@ -46,6 +43,7 @@ export function V2AuthGateModal({
         <ClaimDialog
           planetName="Astera"
           introduction={t('base2.tutorial.authGate.intro')}
+          onClose={onClose}
           {...(claimError !== undefined ? { error: claimError } : {})}
           onClaim={async (username, password, country, policy) => {
             setClaimError(undefined);
@@ -87,39 +85,37 @@ export function V2AuthGateModal({
 
   return (
     <div
-      className="fixed inset-0 z-[75] flex items-end justify-center pb-[var(--consent-h,0px)] sm:items-center sm:p-4"
+      className="gk gk-scrim gk-skin v2-auth-scrim fixed inset-0 z-[75]"
       role="dialog"
       aria-modal="true"
       aria-label={t('landing.form.headingLogin')}
       data-testid="v2-sandbox-auth-login"
     >
-      <div className="absolute inset-0 bg-v2-void/75" onClick={busy ? undefined : onClose} />
+      <div className="absolute inset-0" onClick={busy ? undefined : onClose} />
       <form
-        className="relative max-h-[calc(92*var(--app-vh))] w-full max-w-md overflow-y-auto rounded-t-sheet border border-b-0 border-v2-line bg-v2-panel px-4 pb-[calc(18px+env(safe-area-inset-bottom))] pt-4 font-v2-ui text-v2-ink shadow-2xl sm:rounded-sheet sm:border-b sm:p-6"
+        className="gk-dialog gk-dialog--info gk-plate gk-bolts v2-auth-dialog"
         onSubmit={(event) => {
           event.preventDefault();
           submitLogin();
         }}
       >
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <p className="text-micro font-semibold uppercase tracking-wide text-v2-ink-3">Astera Online</p>
-            <h2 className="mt-1 text-figure font-semibold leading-tight text-v2-ink">{t('landing.form.headingLogin')}</h2>
-          </div>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={onClose}
-            aria-label={t('base2.place.cancel')}
-            className="rounded-control px-2 py-1 text-label text-v2-ink-2 hover:text-v2-ink"
-          >
-            ✕
-          </button>
+        <div className="gk-dialog__ribbon gk-display gk-outlined">
+          {t('landing.form.headingLogin')}
         </div>
 
-        <div className="mt-4 grid gap-3">
-          <div>
-            <label htmlFor={userId} className="block text-label font-medium text-v2-ink-2">
+        <button
+          type="button"
+          disabled={busy}
+          onClick={onClose}
+          aria-label={t('base2.place.cancel')}
+          className="v2-auth-close"
+        >
+          <Glyph id="close" className="gk-glyph" />
+        </button>
+
+        <div className="v2-auth-body">
+          <div className="v2-auth-field">
+            <label htmlFor={userId} className="v2-auth-label">
               {t('landing.form.nameLabel')}
             </label>
             <input
@@ -129,12 +125,12 @@ export function V2AuthGateModal({
               autoComplete="username"
               value={loginUser}
               onChange={(e) => { setLoginUser(e.target.value); }}
-              className="mt-1 w-full rounded-control border border-v2-line bg-v2-void/80 px-3 py-2.5 text-body text-v2-ink outline-none focus:border-v2-self"
+              className="v2-auth-input"
               disabled={busy}
             />
           </div>
-          <div>
-            <label htmlFor={passId} className="block text-label font-medium text-v2-ink-2">
+          <div className="v2-auth-field">
+            <label htmlFor={passId} className="v2-auth-label">
               {t('landing.form.passwordLabel')}
             </label>
             <input
@@ -143,26 +139,33 @@ export function V2AuthGateModal({
               autoComplete="current-password"
               value={loginPass}
               onChange={(e) => { setLoginPass(e.target.value); }}
-              className="mt-1 w-full rounded-control border border-v2-line bg-v2-void/80 px-3 py-2.5 text-body text-v2-ink outline-none focus:border-v2-self"
+              className="v2-auth-input"
               disabled={busy}
             />
           </div>
+
           {loginError && (
-            <p role="alert" className="m-0 rounded-control border border-v2-hostile/50 bg-v2-hostile/15 px-3 py-2 text-label text-v2-hostile">
+            <p role="alert" className="v2-auth-error">
               {loginError}
             </p>
           )}
-          <Button type="submit" variant="primary" className="w-full" disabled={busy}>
-            {busy ? t('landing.form.submitBusy') : t('landing.form.submitLogin')}
-          </Button>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => { setLoginError(undefined); onMode('register'); }}
-            className="mt-1 text-center text-label text-v2-self underline underline-offset-2 hover:text-v2-ink"
-          >
-            {t('base2.tutorial.authGate.switchRegister')}
-          </button>
+
+          <div className="mt-3">
+            <GameButton submit wide tone="action" heavy pending={busy} onPress={() => undefined}>
+              {busy ? t('landing.form.submitBusy') : t('landing.form.submitLogin')}
+            </GameButton>
+          </div>
+
+          <div className="v2-auth-links justify-center">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => { setLoginError(undefined); onMode('register'); }}
+              className="v2-auth-link"
+            >
+              {t('base2.tutorial.authGate.switchRegister')}
+            </button>
+          </div>
         </div>
       </form>
     </div>

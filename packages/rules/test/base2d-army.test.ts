@@ -31,18 +31,23 @@ function ok<T extends { ok: boolean }>(r: T): Extract<T, { ok: true }> {
 
 describe('base2d army', () => {
   it('trains ships one after another into the hangar room, paid up front', () => {
-    const r = ok(trainShips(base(), 'SWARM', 2, T0));
+    const r = ok(trainShips(base([], 2), 'SWARM', 2, T0));
     expect(r.doc.econ.resources.CRYSTAL).toBe(1e6 - 2 * SHIPS.SWARM.trainCost[0]!);
     expect(r.doc.training.map((q) => q.readyAt)).toEqual([T0 + 30_000, T0 + 60_000]);
     expect(trainShips(r.doc, 'SWARM', 5, T0)).toEqual({ ok: false, code: 'NO_ROOM' });   // 30 room (A1), 5 each
-    expect(trainShips(base(), 'SNIPER', 1, T0)).toEqual({ ok: false, code: 'LOCKED' });   // needs Shipyard 2
+    expect(trainShips(base([], 2), 'SHIELD', 1, T0)).toEqual({ ok: false, code: 'LOCKED' });   // needs Shipyard 2
     expect(trainShips(starterBase(T0), 'SWARM', 1, T0)).toEqual({ ok: false, code: 'LOCKED' });
     expect(trainShips({ ...base(), econ: { ...base().econ, resources: { ALLOY: 0, CRYSTAL: 0, DEUTERIUM: 0 } } }, 'SWARM', 1, T0)).toEqual({ ok: false, code: 'NOT_ENOUGH' });
     expect(trainShips(base(), 'SWARM', 0, T0)).toEqual({ ok: false, code: 'BAD_COUNT' });
+    // At KM 1 (onboarding), Swarm trains in 5s and Sniper unlocks at Shipyard 1 with 3s train time.
+    const km1Swarm = ok(trainShips(base([], 1), 'SWARM', 2, T0));
+    expect(km1Swarm.doc.training.map((q) => q.readyAt)).toEqual([T0 + 5_000, T0 + 10_000]);
+    const km1Sniper = ok(trainShips(km1Swarm.doc, 'SNIPER', 1, T0));
+    expect(km1Sniper.doc.training.map((q) => q.readyAt)).toEqual([T0 + 5_000, T0 + 10_000, T0 + 13_000]);
   });
 
   it('a trained ship joins the army when its time is up, at the type\'s research level', () => {
-    const r = ok(trainShips(base(), 'SWARM', 2, T0));
+    const r = ok(trainShips(base([], 2), 'SWARM', 2, T0));
     const mid = settleDoc(r.doc, T0 + 35_000);
     expect(mid.army).toEqual([{ ship: 'SWARM', level: 1, hpLost: 0 }]);
     expect(mid.training).toHaveLength(1);
@@ -50,7 +55,7 @@ describe('base2d army', () => {
   });
 
   it('cancelling a queued ship refunds half its price and pulls the later ones forward', () => {
-    const r = ok(trainShips(base(), 'SWARM', 3, T0));
+    const r = ok(trainShips(base([], 2), 'SWARM', 3, T0));
     const paid = SHIPS.SWARM.trainCost[0]!;
     const c = ok(cancelTraining(r.doc, 0, T0 + 5_000));
     expect(c.doc.econ.resources.CRYSTAL).toBe(1e6 - 3 * paid + Math.floor(paid / 2));

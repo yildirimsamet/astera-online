@@ -42,7 +42,7 @@ describe('the welcome week', () => {
   it('has the first box ready on landing, then waits 20 hours, then the next', async () => {
     const headers = await landed();
     const first = (await read(headers)).welcome!;
-    expect(first).toMatchObject({ opened: 0, box: 1, readyAt: world.f.clock.now().toISOString() });
+    expect(first).toMatchObject({ opened: 0, box: 1, readyAt: new Date(0).toISOString() });
     const opened = await open(headers);
     expect(opened.statusCode).toBe(200);
     expect(opened.json<{ granted: { alloy: number; crystal: number } }>().granted).toEqual(first.preview);

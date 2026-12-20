@@ -22,18 +22,21 @@ export function SkillOrb({ art, accent, size = 'md' }: { art: string; accent: st
 }
 
 /** The power in the battle: a round press over the ship cards; chosen it rises and its ring burns its colour. */
-export function SkillButton({ name, art, accent, left, selected, onSelect }: {
+export function SkillButton({ name, art, accent, left, selected, onSelect, dataId }: {
   name: string;
   art: string;
   accent: string;
   left: number;
   selected: boolean;
   onSelect: () => void;
+  dataId?: string;
 }) {
   const own = useOwnPress(() => { playSound('charge'); haptic('tap'); onSelect(); });
   const style: CssVars = { '--skill': accent };
   return (
-    <button type="button" {...OWN_SOUND} className="gk-skill" style={style} aria-pressed={selected} data-spent={left === 0}
+    <button type="button" {...OWN_SOUND} className="gk-skill" style={style}
+      {...(dataId !== undefined ? { 'data-capsule-btn': dataId } : {})}
+      aria-pressed={selected} data-spent={left === 0}
       aria-label={`${name}, ×${String(left)}`} onPointerDown={own.onPointerDown} onClick={own.onClick}>
       <SkillOrb art={art} accent={accent} />
       <span className="gk-skill__count gk-display gk-num" aria-hidden="true">×{left}</span>

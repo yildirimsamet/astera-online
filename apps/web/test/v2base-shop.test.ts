@@ -32,7 +32,9 @@ describe('v2 shop', () => {
     expect(storage).toMatchObject({ built: 0, limit: limitAt('ALLOY_STORAGE', 1), unlockKm: null });
     expect(storage?.cost).toBeGreaterThan(0);
     const refinery = shopEntries(base(), 'RESOURCES').find((e) => e.type === 'ALLOY_REFINERY');
-    expect(refinery?.built).toBe(1);
+    expect(refinery?.built).toBe(0);
+    const dock = shopEntries(base(), 'RESOURCES').find((e) => e.type === 'BUILDER_DOCK');
+    expect(dock?.built).toBe(1);
   });
 
   it('names the Command Center level that unlocks a locked thing', () => {

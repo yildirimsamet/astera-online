@@ -101,11 +101,15 @@
   transform: scaleY(0.55);
 }
 
-.ww-foot { display: flex; flex-direction: column; align-items: center; gap: 2px; margin-top: auto; padding: 2px 4px 5px; min-width: 0; width: 100%; }
-/* Two lines in a bay (a third of a phone is too narrow for both side by side), one line on the wide seventh. */
-.ww-holds { display: flex; flex-direction: column; align-items: center; gap: 1px; font: 600 11px/12.5px var(--font-v2-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.ww-hold { display: inline-flex; align-items: center; gap: 2.5px; }
-.ww-hold img { width: 12.5px; height: 12.5px; object-fit: contain; }
+.ww-foot { display: flex; flex-direction: column; align-items: center; gap: 3px; margin-top: auto; padding: 2px 4px 5px; min-width: 0; width: 100%; }
+/* Compact 2x2 reward grid on days 1-6; single wrapped row on the wide seventh day. */
+.ww-holds {
+  display: grid; grid-template-columns: repeat(2, minmax(0, max-content)); justify-content: center;
+  gap: 2px 6px; width: 100%;
+  font: 600 10.5px/12.5px var(--font-v2-mono); font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.ww-hold { display: inline-flex; align-items: center; gap: 2px; }
+.ww-hold img { width: 12px; height: 12px; object-fit: contain; }
 .ww-hold--crystal { color: var(--color-v2-crystal); }
 .ww-hold--alloy { color: var(--color-v2-alloy); }
 .ww-hold--deuterium { color: var(--gk-deut, #6ee7b7); }
@@ -136,20 +140,19 @@
   font-size: 11px; padding: 2px 8px; border-radius: 999px; white-space: nowrap;
 }
 
-/* Fixed wait pill: fits strictly inside the cell width without overflowing (owner playtest 2026-11-23 item 8). */
+/* Cooldown pill sits cleanly below the crate art so it never overlaps the chest. */
 .ww-wait {
-  position: absolute; top: 41px; left: 50%; z-index: 2; transform: translateX(-50%);
   display: inline-flex; align-items: center; justify-content: center; gap: 2.5px;
-  max-width: calc(100% - 6px); padding: 1.5px 5px; box-sizing: border-box;
+  max-width: calc(100% - 6px); margin: 2px 0 3px; padding: 2px 5px; box-sizing: border-box;
   border: 1px solid rgba(94, 200, 255, 0.42); border-radius: 999px;
   background: rgba(5, 11, 22, 0.94);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.75);
-  font: 600 11px/1.15 var(--font-v2-mono); letter-spacing: -0.02em; color: #d8eeff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
+  font: 600 9.5px/1.15 var(--font-v2-mono); letter-spacing: -0.02em; color: #d8eeff;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .ww-wait .gk-glyph { flex: none; width: 9px; height: 9px; color: var(--gk-self); }
 
-/* States: opened pod stands unsealed and calm; waiting pod pulses its timer; ready pod glows with active cyan plasma. */
+/* States: opened pod stands unsealed and keeps its rewards visible (subdued); waiting pod shows its timer cleanly below the crate. */
 .ww-cell[data-state='opened'] {
   border-color: rgba(45, 212, 191, 0.22);
   background:
@@ -159,6 +162,7 @@
 .ww-cell[data-state='opened'] .ww-pod { filter: saturate(0.75) brightness(0.78) drop-shadow(0 3px 6px rgba(0, 0, 0, 0.65)); }
 .ww-cell[data-state='opened'] .ww-pedestal { opacity: 0.45; }
 .ww-cell[data-state='opened'] .ww-num { color: var(--color-v2-ink-3); }
+.ww-cell[data-state='opened'] .ww-holds { opacity: 0.68; }
 
 .ww-cell[data-state='later'] .ww-pod {
   filter: brightness(0.88) saturate(0.95) drop-shadow(0 3px 7px rgba(0, 0, 0, 0.65)) drop-shadow(0 0 6px rgba(56, 189, 248, 0.16));
@@ -219,8 +223,8 @@
 }
 .ww-cell[data-big] .ww-foot { align-items: flex-start; justify-content: center; margin: 0; padding: 10px 10px 10px 6px; gap: 4px; width: auto; flex: 1; }
 .ww-cell[data-big] .ww-plate { align-self: flex-start; margin: 2px 0 0; padding: 2px 10px 3px; border-radius: 5px; }
-.ww-cell[data-big] .ww-wait { top: auto; bottom: 8px; left: 58px; max-width: 110px; }
-.ww-cell[data-big] .ww-holds { flex-direction: row; flex-wrap: wrap; font-size: 12px; gap: 4px 10px; }
+.ww-cell[data-big] .ww-wait { margin: 2px 0 0; max-width: 120px; align-self: flex-start; }
+.ww-cell[data-big] .ww-holds { display: flex; flex-direction: row; flex-wrap: wrap; justify-content: flex-start; font-size: 12px; gap: 4px 10px; }
 .ww-cell[data-big] .ww-hold img { width: 14px; height: 14px; }
 .ww-big { display: inline-flex; align-items: baseline; gap: 5px; font-size: 12px; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; color: var(--gk-gold); text-shadow: 0 0 12px rgba(245, 184, 65, 0.35); }
 
@@ -240,9 +244,14 @@
 .ww-haul--c { --hx: 18px; --hy: -23px; animation-delay: 180ms; }
 .ww-cell[data-big] .ww-haul { width: 29px; height: 29px; margin: -14px; }
 .ww-poured {
-  position: absolute; top: 27px; left: 50%; z-index: 3; margin: 0; padding: 3px 9px; white-space: nowrap; pointer-events: none;
-  border: 1px solid color-mix(in oklab, var(--gk-self) 55%, transparent); border-radius: 999px; background: rgba(6, 10, 18, 0.92);
-  font: 600 11px var(--font-v2-mono); color: var(--color-v2-ink); animation: ww-poured 2.6s ease-out forwards;
+  align-self: center; margin: 2px 0 0; padding: 4px 10px; max-width: 100%; text-align: center; pointer-events: none;
+  border: 1px solid color-mix(in oklab, var(--gk-self) 55%, transparent); border-radius: 999px; background: rgba(6, 10, 18, 0.94);
+  font: 600 11px var(--font-v2-mono); color: var(--color-v2-ink); animation: ww-poured-banner 2.6s ease-out forwards;
+}
+@keyframes ww-poured-banner {
+  0% { opacity: 0; transform: translateY(4px) scale(0.96); }
+  12%, 82% { opacity: 1; transform: translateY(0) scale(1); }
+  100% { opacity: 0; transform: translateY(-2px) scale(0.98); }
 }
 
 @keyframes ww-hover {
