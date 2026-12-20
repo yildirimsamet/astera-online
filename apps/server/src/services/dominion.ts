@@ -1,7 +1,7 @@
 import { MULTI_WORLD, dominion as ledgerDominion } from '@astera/rules';
 import { and, asc, desc, eq, notInArray, sql } from 'drizzle-orm';
 import type { Queryable } from '../db/client.js';
-import { clans, planets, players } from '../db/schema.js';
+import { clans, planets, players, v2Bases } from '../db/schema.js';
 
 /** Canonical integer score expressions used by every public projection. */
 export const playerDominionSql = sql<number>`
@@ -83,6 +83,31 @@ export async function dominionPodium(
         : undefined,
     ))
     .orderBy(desc(playerDominionSql), asc(players.joinedAt), asc(players.id))
+    .limit(3);
+  return new Map(rows.map((row, index) => [row.playerId, (index + 1) as 1 | 2 | 3]));
+}
+
+/** Top-three trophy leaders for a v2 base galaxy, matching the v2 leaderboard order. */
+export async function v2TrophyPodium(
+  db: Queryable,
+  seasonId: string,
+  excludedPlayerIds: ReadonlySet<string>,
+): Promise<Map<string, 1 | 2 | 3>> {
+  const rows = await db
+    .select({ playerId: players.id })
+    .from(players)
+    .innerJoin(
+      planets,
+      and(eq(planets.controllerPlayerId, players.id), eq(planets.kind, 'CAPITAL')),
+    )
+    .innerJoin(v2Bases, eq(v2Bases.accountId, players.accountId))
+    .where(and(
+      eq(players.seasonId, seasonId),
+      excludedPlayerIds.size > 0
+        ? notInArray(players.id, [...excludedPlayerIds])
+        : undefined,
+    ))
+    .orderBy(desc(v2Bases.trophies), desc(v2Bases.km), asc(players.joinedAt), asc(players.id))
     .limit(3);
   return new Map(rows.map((row, index) => [row.playerId, (index + 1) as 1 | 2 | 3]));
 }

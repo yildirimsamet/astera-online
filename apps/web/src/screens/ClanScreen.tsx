@@ -127,10 +127,11 @@ export function ClanScreen({ initialTab = 'overview', onOpenClanChat, arena }: {
   arena?: { credential: () => Promise<string | null>; onEnter: () => void };
 }) {
   const { t } = useTranslation();
+  const baseGame = useBaseGame() !== null;
   const home = useClanHome();
   const actions = useClanActions();
   const galaxy = useGalaxy();
-  const [tab, setTab] = useState<ClanTab>(initialTab);
+  const [tab, setTab] = useState<ClanTab>(baseGame && (initialTab === 'aid' || initialTab === 'war') ? 'overview' : initialTab);
   const marked = useRef(false);
   const liveHome = useLiveClanHome(home.data);
   const member: ClanMemberHome | null = liveHome?.state === 'MEMBER' ? liveHome : null;
@@ -138,9 +139,9 @@ export function ClanScreen({ initialTab = 'overview', onOpenClanChat, arena }: {
   const depot = useClanDepot(home.data !== undefined);
   const events = useClanEvents(member?.clan.mature === true && tab === 'overview');
   const standings = useClanLeaderboard(member !== null && tab === 'overview');
-  const aid = useClanAid(member !== null && tab === 'aid');
+  const aid = useClanAid(!baseGame && member !== null && tab === 'aid');
   const strength = useClanStrength(member !== null && tab === 'strength');
-  const war = useClanWar(member !== null && tab === 'war');
+  const war = useClanWar(!baseGame && member !== null && tab === 'war');
   const { worlds } = useWorld();
   const commanders = useLeaderboard(member !== null && tab === 'members');
 
@@ -181,8 +182,10 @@ export function ClanScreen({ initialTab = 'overview', onOpenClanChat, arena }: {
     { id: 'overview' as const, label: t('clan.tabs.compact.overview'), spoken: t('clan.tabs.overview'), glyph: { id: 'home' as const } },
     { id: 'strength' as const, label: t('clan.tabs.compact.strength'), spoken: t('clan.tabs.strength'), glyph: { id: 'ranking' as const } },
     { id: 'members' as const, label: t('clan.tabs.compact.members'), spoken: t('clan.tabs.members'), glyph: { id: 'support' as const } },
-    { id: 'aid' as const, label: t('clan.tabs.compact.aid'), spoken: t('clan.tabs.aid'), glyph: { id: 'share' as const } },
-    { id: 'war' as const, label: t('clanWar.tab'), glyph: { id: 'attack' as const, tone: 'hostile' as const } },
+    ...(baseGame ? [] : [
+      { id: 'aid' as const, label: t('clan.tabs.compact.aid'), spoken: t('clan.tabs.aid'), glyph: { id: 'share' as const } },
+      { id: 'war' as const, label: t('clanWar.tab'), glyph: { id: 'attack' as const, tone: 'hostile' as const } },
+    ]),
   ];
 
   return (

@@ -1,3 +1,7 @@
+import { useQuery } from '@tanstack/react-query';
+import { storageCapacity } from '@astera/rules/base2d';
+import { useApi } from '../api/context.js';
+import { keys } from '../api/keys.js';
 import { useBaseGame } from '../v2base/baseGame.js';
 import { V2_ART } from '../ui/assets.js';
 import { useBaseFocus } from '../v2base/useBaseFocus.js';
@@ -148,7 +152,7 @@ import { monumentPendingThreads } from '../lib/monumentFlights.js';
 import { flightRecallInput } from '../lib/flights.js';
 import type { PlanetGroup } from '../lib/directives.js';
 import { haptic } from '../lib/haptics.js';
-import { collectState, haulAtHome, type HaulHome } from '../lib/collect.js';
+import { collectState, haulAtBase, haulAtHome, type HaulHome } from '../lib/collect.js';
 import { worksAt } from '../lib/projection.js';
 import { playSound } from '../lib/sound.js';
 import { serverNow } from '../lib/clock.js';
@@ -587,7 +591,8 @@ export function GalaxyView({
   const bell = useNotifications();
   const rewardsWaiting = useGoalRewardsWaiting();
   /** The day's quests have a key of their own beside the gift (owner 2026-11-24); it opens the sheet on the Daily tab. */
-  const dailyKey = dailyQuestsKey(useDailyQuests().data);
+  const dailyQuests = useDailyQuests(!baseGame);
+  const dailyKey = baseGame ? null : dailyQuestsKey(dailyQuests.data);
   const [rewardsTab, setRewardsTab] = useState<RewardsTab>('goals');
   // Any other way into the rewards lands on the goals: the daily key sets its tab just before it opens the sheet.
   useEffect(() => { if (panel !== 'rewards') setRewardsTab('goals'); }, [panel]);
@@ -1813,12 +1818,12 @@ export function GalaxyView({
               <HudTools label={t('view.tools')}>
                 {/* Owner 2026-11-16: "Telescope-Gezegen, Mağaza-Ödül, Alarm" — two to a row, the bell under them. */}
                 {!onBase && gate.open('telescope') && <div data-sensor-toggles className="pointer-events-none">
-                  <ViewChip layersOn={(!baseGame && showTelescopeReach) || (hasRadar && showRadarReach)} onOpen={() => { setViewOpen(true); }} />
+                  <ViewChip layersOn={(!baseGame && showTelescopeReach) || (hasRadar && showRadarReach)} baseGame={baseGame} onOpen={() => { setViewOpen(true); }} />
                 </div>}
                 {!onBase && showGuidance && <HomeChip onHome={homeKey} aboard={gate.aboard} />}
                 {!ship && showGuidance && capabilities().shopAvailable && <ShopChip onOpen={() => { onPanel('skin-shop'); }} />}
                 {showGuidance && <GiftChip waiting={rewardsWaiting} onOpen={() => { onPanel('rewards'); }} />}
-                {showGuidance && !ship && dailyKey && <DailyChip {...dailyKey} onOpen={() => { setRewardsTab('daily'); onPanel('rewards'); }} />}
+                {showGuidance && !ship && !baseGame && dailyKey && <DailyChip {...dailyKey} onOpen={() => { setRewardsTab('daily'); onPanel('rewards'); }} />}
                 {!ship && bellButton}
               </HudTools>
               {/* Below the telescope (owner, 2026-11-09): the way out to the universe and back. */}
@@ -3030,8 +3035,8 @@ export function GalaxyView({
         A WON PIECE IS SHOWN ONCE, WITH CEREMONY — but never over a sheet, a selection, the
         opening cover or a lesson: it waits until the galaxy is the player's again.
       */}
-      <LegacyRevealHost ready={showGuidance && !onBase && !covered && panel === null && focus === null && legacyOf === null} />
-      {!onBase && legacyOf && (
+      {!baseGame && <LegacyRevealHost ready={showGuidance && !onBase && !covered && panel === null && focus === null && legacyOf === null} />}
+      {!baseGame && !onBase && legacyOf && (
         <CommanderLegacy key={legacyOf.playerId} source={{ kind: 'player', playerId: legacyOf.playerId }} name={legacyOf.name}
           onClose={() => { setLegacyOf(null); }} />
       )}
@@ -3135,10 +3140,22 @@ function rivalSlotFor(
  */
 function useHaulHome(): { homeFor: (reach: number | null) => (haul: { alloy: number; crystal: number; deuterium: number }) => HaulHome | null; onCollect: (() => void) | undefined; storeFull: boolean } {
   const { t } = useTranslation();
+  const baseGame = useBaseGame() !== null;
+  const api = useApi();
+  const v2Base = useQuery({ queryKey: keys.v2Base, queryFn: () => api.v2Base(), enabled: baseGame });
   const planet = usePlanet();
   const collect = useCollect();
   const say = useToast();
   const now = useNow(1_000);
+  if (baseGame) {
+    const doc = v2Base.data?.doc;
+    const caps = doc ? storageCapacity(doc.econ) : null;
+    const resources = doc?.econ.resources ?? null;
+    const homeFor = (reach: number | null) => (haul: { alloy: number; crystal: number; deuterium: number }) =>
+      resources && caps && reach !== null ? haulAtBase({ resources, caps }, haul) : null;
+    const storeFull = Boolean(resources && caps && resources.ALLOY >= caps.ALLOY && resources.CRYSTAL >= caps.CRYSTAL);
+    return { homeFor, onCollect: undefined, storeFull };
+  }
   const p = planet.data?.planet;
   const fetchedAt = planet.dataUpdatedAt;
   const homeFor = (reach: number | null) => (haul: { alloy: number; crystal: number; deuterium: number }) =>

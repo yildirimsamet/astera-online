@@ -342,6 +342,11 @@ export interface PublicClanView {
   }[];
 }
 
+async function isBaseSeason(db: Queryable, seasonId: string): Promise<boolean> {
+  const [season] = await db.select({ rulesetVersion: seasons.rulesetVersion }).from(seasons).where(eq(seasons.id, seasonId)).limit(1);
+  return baseApplies(season?.rulesetVersion ?? 0);
+}
+
 export async function listPublicClans(
   db: Db,
   accountId: string,
@@ -349,6 +354,7 @@ export async function listPublicClans(
 ): Promise<{ clans: PublicClanView[]; total: number }> {
   const actor = await clanActor(db, accountId);
   await assertClanRuleset(db, actor.seasonId);
+  const onBase = await isBaseSeason(db, actor.seasonId);
   const search = input.search?.trim();
   const where = and(
     eq(clans.seasonId, actor.seasonId),
@@ -357,6 +363,40 @@ export async function listPublicClans(
       ? or(ilike(clans.name, `%${search}%`), ilike(clans.tag, `%${search}%`))
       : undefined,
   );
+  if (onBase) {
+    const memberCount = sql<number>`count(${clanMemberships.id})::int`;
+    const leaderName = sql<string>`coalesce(max(${accounts.displayName}) filter (where ${clanMemberships.role} = 'LEADER'), 'Unknown')`;
+    const trophySum = sql<number>`coalesce(sum(${v2Bases.trophies}), 0)::int`;
+    const [rows, totals] = await Promise.all([
+      db
+        .select({
+          id: clans.id,
+          name: clans.name,
+          tag: clans.tag,
+          description: clans.description,
+          recruiting: clans.recruiting,
+          leaderName,
+          memberCount,
+          score: trophySum,
+          level: clans.level,
+        })
+        .from(clans)
+        .leftJoin(clanMemberships, and(eq(clanMemberships.clanId, clans.id), isNull(clanMemberships.leftAt)))
+        .leftJoin(players, eq(clanMemberships.playerId, players.id))
+        .leftJoin(accounts, eq(players.accountId, accounts.id))
+        .leftJoin(v2Bases, eq(v2Bases.accountId, players.accountId))
+        .where(where)
+        .groupBy(clans.id)
+        .orderBy(desc(trophySum), asc(clans.name), asc(clans.id))
+        .offset(input.offset)
+        .limit(input.limit),
+      db.select({ value: count() }).from(clans).where(where),
+    ]);
+    return {
+      clans: rows.map((row) => ({ ...row, members: [] })),
+      total: totals[0]?.value ?? 0,
+    };
+  }
   const memberCount = sql<number>`count(${clanMemberships.id}) filter (where ${clanMemberships.leftAt} is null)::int`;
   const leaderName = sql<string>`coalesce(max(${accounts.displayName}) filter (where ${clanMemberships.role} = 'LEADER' and ${clanMemberships.leftAt} is null), 'Unknown')`;
   const [rows, totals] = await Promise.all([
@@ -401,6 +441,7 @@ export async function publicClan(
 ): Promise<PublicClanView> {
   const actor = await clanActor(db, accountId);
   await assertClanRuleset(db, actor.seasonId);
+  const onBase = await isBaseSeason(db, actor.seasonId);
   const memberCount = sql<number>`count(${clanMemberships.id}) filter (where ${clanMemberships.leftAt} is null)::int`;
   const leaderName = sql<string>`coalesce(max(${accounts.displayName}) filter (where ${clanMemberships.role} = 'LEADER' and ${clanMemberships.leftAt} is null), 'Unknown')`;
   const [row] = await db
@@ -434,6 +475,23 @@ export async function publicClan(
     and deliberately not to `planets`: where a member lives is a probe's product
     (D127), and this payload is public to anyone in the galaxy.
   */
+  if (onBase) {
+    const members = await db
+      .select({
+        playerId: clanMemberships.playerId,
+        username: accounts.displayName,
+        role: clanMemberships.role,
+        dominion: sql<number>`coalesce(${v2Bases.trophies}, 0)::int`,
+      })
+      .from(clanMemberships)
+      .innerJoin(players, eq(players.id, clanMemberships.playerId))
+      .innerJoin(accounts, eq(accounts.id, players.accountId))
+      .leftJoin(v2Bases, eq(v2Bases.accountId, players.accountId))
+      .where(and(eq(clanMemberships.clanId, clanId), isNull(clanMemberships.leftAt)))
+      .orderBy(asc(clanMemberships.slot));
+    const score = members.reduce((sum, m) => sum + m.dominion, 0);
+    return { ...row, score, members };
+  }
   const members = await db
     .select({
       playerId: clanMemberships.playerId,
@@ -685,6 +743,7 @@ export async function readClanHome(db: Db, accountId: string, now: Date) {
 
   const [clan] = await db.select().from(clans).where(eq(clans.id, membership.clanId));
   if (!clan || clan.disbandedAt) throw new GameError('CLAN_NOT_FOUND', 'Clan is no longer active', 404);
+  const onBase = await isBaseSeason(db, actor.seasonId);
   const memberRows = await db
     .select({
       playerId: clanMemberships.playerId,
@@ -695,10 +754,12 @@ export async function readClanHome(db: Db, accountId: string, now: Date) {
       matureAt: clanMemberships.matureAt,
       aidEnabled: clanMemberships.aidEnabled,
       lastActiveAt: players.lastActiveAt,
+      trophies: sql<number>`coalesce(${v2Bases.trophies}, 0)::int`,
     })
     .from(clanMemberships)
     .innerJoin(players, eq(clanMemberships.playerId, players.id))
     .innerJoin(accounts, eq(players.accountId, accounts.id))
+    .leftJoin(v2Bases, eq(v2Bases.accountId, players.accountId))
     .where(and(eq(clanMemberships.clanId, clan.id), isNull(clanMemberships.leftAt)))
     .orderBy(asc(clanMemberships.slot));
   const requestRows = membership.role === 'LEADER'
@@ -730,7 +791,9 @@ export async function readClanHome(db: Db, accountId: string, now: Date) {
       tag: clan.tag,
       description: clan.description,
       recruiting: clan.recruiting,
-      score: dominionScore(clan.dominionTaken, clan.dominionLost),
+      score: onBase
+        ? memberRows.reduce((sum, member) => sum + member.trophies, 0)
+        : dominionScore(clan.dominionTaken, clan.dominionLost),
       role: membership.role,
       matureAt: membership.matureAt.toISOString(),
       mature: membership.matureAt <= now,

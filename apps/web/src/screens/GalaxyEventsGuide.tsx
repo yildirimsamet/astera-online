@@ -16,6 +16,7 @@ import { haptic } from '../lib/haptics.js';
 import { OWN_SOUND, playSound } from '../lib/sound.js';
 import { duration, useNow } from '../lib/time.js';
 import { Sheet } from '../v2/kit/Sheet.js';
+import { useBaseGame } from '../v2base/baseGame.js';
 
 const twoDigits = (value: number): string => String(value).padStart(2, '0');
 const MINUTE_MS = 60_000;
@@ -177,17 +178,18 @@ function place<W extends Authored>(kind: GalaxyEventKind, windows: readonly W[],
  */
 export function GalaxyEventsGuide({ onClose, timeZone = deviceTimeZone() }: { onClose: () => void; timeZone?: string }) {
   const { t, i18n } = useTranslation();
+  const baseGame = useBaseGame() !== null;
   const events = useGalaxyEvents();
   const now = new Date(serverNow());
   const asteroids = place('ASTEROID_SHOWER', GALAXY_EVENTS.definitions.ASTEROID_SHOWER.windows, now, timeZone);
-  const trades = place('TRADE_SHIP', GALAXY_EVENTS.definitions.TRADE_SHIP.windows, now, timeZone);
-  const convoys = place('INTERGALACTIC_CONVOY', GALAXY_EVENTS.definitions.INTERGALACTIC_CONVOY.windows, now, timeZone);
+  const trades = baseGame ? [] : place('TRADE_SHIP', GALAXY_EVENTS.definitions.TRADE_SHIP.windows, now, timeZone);
+  const convoys = baseGame ? [] : place('INTERGALACTIC_CONVOY', GALAXY_EVENTS.definitions.INTERGALACTIC_CONVOY.windows, now, timeZone);
   // The Asteryum Fırtınası is on the calendar only where the galaxy has Asteryum (plan 2026-11-24).
   const season = useSeason();
-  const storms = season.data?.features?.synthesis
+  const storms = !baseGame && season.data?.features?.synthesis
     ? place('ASTERIUM_STORM', GALAXY_EVENTS.definitions.ASTERIUM_STORM.windows, now, timeZone) : [];
   // The Yarık Saati is dealt beside the storm, from the same ruleset (owner 2026-11-27).
-  const riftHours = season.data?.features?.synthesis
+  const riftHours = !baseGame && season.data?.features?.synthesis
     ? place('RIFT_HOUR', GALAXY_EVENTS.definitions.RIFT_HOUR.windows, now, timeZone) : [];
   const shifted = [...asteroids, ...trades, ...convoys, ...storms, ...riftHours].some((item) => item.shift !== 0);
   const dayLabel = (days: DayGroup): string => t(`galaxy.eventsGuide.days.${days}`);
@@ -232,37 +234,41 @@ export function GalaxyEventsGuide({ onClose, timeZone = deviceTimeZone() }: { on
           ))}
         </EventCard>
 
-        <EventCard
-          tone="alloy"
-          glyph="crate"
-          title={t('galaxy.eventsGuide.trade.title')}
-          summary={t('galaxy.eventsGuide.trade.summary')}
-          note={t('galaxy.eventsGuide.trade.rate')}
-        >
-          {byDays(trades).map((group) => (
-            <DayRow key={group.days} label={dayLabel(group.days)}>
-              {group.windows.map((item) => (
-                <TimePill key={item.window.startsAtLocalMinute} time={item.time} shift={item.shift} />
-              ))}
-            </DayRow>
-          ))}
-        </EventCard>
+        {trades.length > 0 && (
+          <EventCard
+            tone="alloy"
+            glyph="crate"
+            title={t('galaxy.eventsGuide.trade.title')}
+            summary={t('galaxy.eventsGuide.trade.summary')}
+            note={t('galaxy.eventsGuide.trade.rate')}
+          >
+            {byDays(trades).map((group) => (
+              <DayRow key={group.days} label={dayLabel(group.days)}>
+                {group.windows.map((item) => (
+                  <TimePill key={item.window.startsAtLocalMinute} time={item.time} shift={item.shift} />
+                ))}
+              </DayRow>
+            ))}
+          </EventCard>
+        )}
 
-        <EventCard
-          tone="hostile"
-          glyph="rocket"
-          title={t('galaxy.eventsGuide.convoy.title')}
-          summary={t('galaxy.eventsGuide.convoy.summary')}
-          note={t('galaxy.eventsGuide.convoy.note')}
-        >
-          {byDays(convoys).map((group) => (
-            <DayRow key={group.days} label={dayLabel(group.days)}>
-              {group.windows.map((item) => (
-                <TimePill key={item.window.startsAtLocalMinute} time={item.time} shift={item.shift} />
-              ))}
-            </DayRow>
-          ))}
-        </EventCard>
+        {convoys.length > 0 && (
+          <EventCard
+            tone="hostile"
+            glyph="rocket"
+            title={t('galaxy.eventsGuide.convoy.title')}
+            summary={t('galaxy.eventsGuide.convoy.summary')}
+            note={t('galaxy.eventsGuide.convoy.note')}
+          >
+            {byDays(convoys).map((group) => (
+              <DayRow key={group.days} label={dayLabel(group.days)}>
+                {group.windows.map((item) => (
+                  <TimePill key={item.window.startsAtLocalMinute} time={item.time} shift={item.shift} />
+                ))}
+              </DayRow>
+            ))}
+          </EventCard>
+        )}
 
         {riftHours.length > 0 && (
           <EventCard
@@ -301,7 +307,7 @@ export function GalaxyEventsGuide({ onClose, timeZone = deviceTimeZone() }: { on
           </EventCard>
         )}
 
-        <SignalRules />
+        {!baseGame && <SignalRules />}
 
         <p className="gk-note gk-guide__daily">{t('galaxy.eventsGuide.dailyNote')}</p>
       </div>

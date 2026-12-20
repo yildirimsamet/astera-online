@@ -254,8 +254,8 @@ export function MenuPanel({
           <nav aria-label={t('menu.navigation.title')} className="grid gap-2">
             <SectionTag>{t('menu.gameHeading')}</SectionTag>
             <TileGrid>
-              <MenuTile tile="academy" glyph="help" art={ATMOSPHERE.academy.src} artAt={ATMOSPHERE.academy.position}
-                label={t('menu.navigation.academy')} hint={t('menu.navigation.academyHint')} onPress={() => { navigate('academy'); }} />
+              {!seasonless && <MenuTile tile="academy" glyph="help" art={ATMOSPHERE.academy.src} artAt={ATMOSPHERE.academy.position}
+                label={t('menu.navigation.academy')} hint={t('menu.navigation.academyHint')} onPress={() => { navigate('academy'); }} />}
               <MenuTile tile="community" glyph="chat" art={ATMOSPHERE.clan.src} artAt={ATMOSPHERE.clan.position}
                 label={t('menu.navigation.community')} hint={t('menu.navigation.communityHint')}
                 news={{ count: announcementWaiting, said: t('menu.announcementsWaiting', { count: announcementWaiting }) }} onPress={() => { navigate('community'); }} />
@@ -332,7 +332,7 @@ export function MenuPanel({
               </TileGrid>
             </section>
           )}
-          {page === 'academy' && (
+          {page === 'academy' && !seasonless && (
             <section data-menu-group className="grid gap-2">
               <SectionTag>{t('menu.helpHeading')}</SectionTag>
               <TileGrid>

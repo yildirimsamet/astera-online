@@ -3,6 +3,7 @@ import { useWorld } from '../../api/world.js';
 import { outlineQueues, outlineWorlds } from '../../lib/outline.js';
 import { useAirborne, type StripFocus } from '../../lib/airborne.js';
 import { Outline } from '../hud/Outline.js';
+import { useBaseGame } from '../../v2base/baseGame.js';
 import type { ShellRoute } from './GameShell.js';
 
 /**
@@ -19,6 +20,7 @@ export function OutlineHost({ onFocusPlanet, onFocusCraft, onRoute }: {
   onRoute: ShellRoute;
 }) {
   const { items, now } = useAirborne();
+  const baseGame = useBaseGame() !== null;
   const { activePlanetId, capitalPlanetId, worlds } = useWorld();
   const active = usePlanet().data;
   const threads = usePending().data?.pending ?? [];
@@ -28,10 +30,11 @@ export function OutlineHost({ onFocusPlanet, onFocusCraft, onRoute }: {
       now={now}
       worlds={active?.vessel ? [] : outlineWorlds(worlds, { activePlanetId, capitalPlanetId }, threads)}
       flights={items}
-      queues={outlineQueues(worlds, active, activePlanetId)}
+      queues={baseGame ? [] : outlineQueues(worlds, active, activePlanetId)}
       onWorld={onFocusPlanet}
       onFlight={(item) => { if (item.focus) onFocusCraft(item.focus); }}
       onQueue={(queue) => {
+        if (baseGame) return;
         if (queue.lane === 'research' || queue.worldId === null) {
           onRoute('research');
           return;

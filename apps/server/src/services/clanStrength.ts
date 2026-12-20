@@ -1,4 +1,4 @@
-import { ALL_HULLS, HULLS, type HullId } from '@astera/rules';
+import { ALL_HULLS, HULLS, baseApplies, type HullId } from '@astera/rules';
 import { and, count, eq, gt, inArray, isNull, sql } from 'drizzle-orm';
 import type { Db } from '../db/client.js';
 import {
@@ -8,7 +8,9 @@ import {
   missions,
   planets,
   players,
+  seasons,
   units,
+  v2Bases,
 } from '../db/schema.js';
 import { clanActor } from './clan.js';
 import { activeClanMembership } from './clanCombat.js';
@@ -30,7 +32,7 @@ export async function readClanStrength(db: Db, accountId: string) {
   const membership = await activeClanMembership(db, actor.playerId);
   if (!membership) throw new GameError('NOT_IN_CLAN', 'You do not belong to a clan', 403);
 
-  const [[clan], memberRows] = await Promise.all([
+  const [[clan], memberRows, [season]] = await Promise.all([
     db.select({
       id: clans.id,
       name: clans.name,
@@ -48,17 +50,21 @@ export async function readClanStrength(db: Db, accountId: string) {
       slot: clanMemberships.slot,
       dominionTaken: players.dominionTaken,
       dominionLost: players.dominionLost,
+      trophies: sql<number>`coalesce(${v2Bases.trophies}, 0)::int`,
     })
       .from(clanMemberships)
       .innerJoin(players, eq(clanMemberships.playerId, players.id))
       .innerJoin(accounts, eq(players.accountId, accounts.id))
+      .leftJoin(v2Bases, eq(v2Bases.accountId, players.accountId))
       .where(and(
         eq(clanMemberships.clanId, membership.clanId),
         isNull(clanMemberships.leftAt),
       ))
       .orderBy(clanMemberships.slot),
+    db.select({ rulesetVersion: seasons.rulesetVersion }).from(seasons).where(eq(seasons.id, actor.seasonId)).limit(1),
   ]);
   if (!clan) throw new GameError('CLAN_NOT_FOUND', 'Clan is no longer active', 404);
+  const onBase = baseApplies(season?.rulesetVersion ?? 0);
 
   const playerIds = memberRows.map((member) => member.playerId);
   if (playerIds.length === 0) throw new GameError('CLAN_NOT_FOUND', 'Clan has no active members', 404);
@@ -109,19 +115,20 @@ export async function readClanStrength(db: Db, accountId: string) {
     playerId: member.playerId,
     username: member.username,
     role: member.role,
-    dominion: dominionScore(member.dominionTaken, member.dominionLost),
+    dominion: onBase ? member.trophies : dominionScore(member.dominionTaken, member.dominionLost),
     ships: shipsByPlayer.get(member.playerId) ?? 0,
     worlds: worldsByPlayer.get(member.playerId) ?? 0,
   }));
 
+  const memberDominion = sumDominionScores(
+    members.map((member) => member.dominion),
+    'Clan member Dominion total',
+  );
   return {
     clan: { id: clan.id, name: clan.name, tag: clan.tag },
     totals: {
-      clanDominion: dominionScore(clan.dominionTaken, clan.dominionLost),
-      memberDominion: sumDominionScores(
-        members.map((member) => member.dominion),
-        'Clan member Dominion total',
-      ),
+      clanDominion: onBase ? memberDominion : dominionScore(clan.dominionTaken, clan.dominionLost),
+      memberDominion,
       ships,
       fleetValue,
       groundDefences,

@@ -1,9 +1,9 @@
 import { and, eq, inArray } from 'drizzle-orm';
-import { hpRadiationApplies } from '@astera/rules';
+import { baseApplies, hpRadiationApplies } from '@astera/rules';
 import type { Db } from '../db/client.js';
 import { monumentShipLots, monumentWaves, monuments, seasons } from '../db/schema.js';
 import { adminPlayerIdsInSeason } from './admin.js';
-import { dominionPodium } from './dominion.js';
+import { dominionPodium, v2TrophyPodium } from './dominion.js';
 import { honorPodium, type HonorPodium } from './honorPodium.js';
 import { monumentControllerNames, projectMonumentFacts, type MonumentControllerNames } from './monumentView.js';
 import { galaxyRadiationRows, galaxyRadiationView } from './radiation.js';
@@ -49,7 +49,9 @@ export async function loadGalaxyFacts(db: Db, seasonId: string, adminUsernames: 
       galaxyRadiationRows(tx, seasonId, season.rulesetVersion, since),
       hp ? galaxyHpRadiationRows(tx, seasonId, since) : [],
       hp ? tx.select().from(monuments).where(eq(monuments.seasonId, seasonId)) : [],
-      dominionPodium(tx, seasonId, adminPlayerIds),
+      baseApplies(season.rulesetVersion)
+        ? v2TrophyPodium(tx, seasonId, adminPlayerIds)
+        : dominionPodium(tx, seasonId, adminPlayerIds),
       honorPodium(tx, seasonId, adminPlayerIds),
     ]);
     const ids = monumentRows.map((row) => row.id);

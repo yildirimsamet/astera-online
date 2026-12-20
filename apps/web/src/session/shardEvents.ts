@@ -214,7 +214,8 @@ export function readsForPlayerEvent(kind: string, hasBase = false): readonly (re
     case 'fleet_returned':
     case 'target_gone':
     case 'mining_arrival':
-      return OWN_LANDING;
+    case 'mining_return':
+      return hasBase ? [...OWN_LANDING, keys.v2Base] : OWN_LANDING;
     /** Its report is on the Intel screen, and the galaxy remembers the world. */
     case 'probe_report':
       return [...OWN_LANDING, keys.intel, keys.galaxy];
@@ -253,7 +254,7 @@ export const isPrivateEvent = (kind: string): boolean => kind.startsWith(PRIVATE
  * full resync — the safe direction for a newer server, and the opposite of the shard
  * table's inert `[]`, because a private event genuinely did happen to this commander.
  */
-export function readsForPrivateEvent(kind: string): readonly (readonly string[])[] | null {
+export function readsForPrivateEvent(kind: string, hasBase = false): readonly (readonly string[])[] | null {
   switch (kind.slice(PRIVATE_PREFIX.length)) {
     /** An order finished and its line was written. Ordinary ship changes do not change the galaxy's visibility. */
     case 'vessel':
@@ -308,7 +309,7 @@ export function readsForPrivateEvent(kind: string): readonly (readonly string[])
       return [keys.galaxy];
     /** A run launched on another tab/device moved this commander's own state. */
     case 'mining':
-      return [keys.miningStatus, keys.pending, keys.planet];
+      return hasBase ? [keys.miningStatus, keys.pending, keys.planet, keys.v2Base] : [keys.miningStatus, keys.pending, keys.planet];
     /** A pirate fleet launched, made an early U-turn, or landed. */
     case 'pirate':
       return [keys.pending, keys.planet, keys.planets];

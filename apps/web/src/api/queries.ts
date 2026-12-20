@@ -667,10 +667,10 @@ export function useClaimReward() {
  * GÜNLÜK GÖREVLER (owner, 2026-11-24): today's four quests, counted by the server from what was done today.
  * A launch, a landing or a private reward event refreshes it; a stale read costs one request when the panel opens.
  */
-export function useDailyQuests() {
+export function useDailyQuests(enabled = true) {
   const api = useApi();
   return useQuery({
-    queryKey: keys.dailyQuests, queryFn: api.dailyQuests, ...READ, retry: false,
+    queryKey: keys.dailyQuests, queryFn: api.dailyQuests, ...READ, enabled, retry: false,
     // The galaxy's daily key lives on this read, so the new day arrives by itself, just past the reset.
     refetchInterval: (query) => dailyRefetchDelay(query.state.data?.resetsAt, Date.now()),
   });

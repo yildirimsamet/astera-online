@@ -41,8 +41,8 @@ export interface CommanderCardProps {
   /** Your place on the ladder and how many stand on it; null while unranked. */
   rank: { place: number; of: number } | null;
   honor?: { score: number; dominion: number };
-  /** Worlds held against the most a commander can hold (a capital and three colonies). */
-  worlds: { held: number; max: number };
+  /** Worlds held against the most a commander can hold (a capital and three colonies); omitted in v2. */
+  worlds?: { held: number; max: number };
   shield: { until: number; kind: 'NEWCOMER' | 'RECOVERY' } | null;
   /** Server time. */
   now: number;
@@ -68,7 +68,7 @@ export function CommanderCard({ name, country, clan, galaxy, seasonDay: day, ran
 
   const cells: readonly { glyph: GlyphId; label: string; value: string; on?: boolean }[] = [
     { glyph: 'ranking', label: t(honor ? 'leaderboard.honorRank' : 'menu.profile.rank'), value: rank === null ? '—' : `${String(rank.place)} / ${String(rank.of)}` },
-    { glyph: 'colony', label: t('menu.profile.worlds'), value: `${String(worlds.held)} / ${String(worlds.max)}` },
+    ...(worlds ? [{ glyph: 'colony' as const, label: t('menu.profile.worlds'), value: `${String(worlds.held)} / ${String(worlds.max)}` }] : []),
     { glyph: 'shield', label: t('menu.profile.shield'), value: shieldLeft > 0 ? duration(shieldLeft / 60_000) : t('menu.profile.shieldNone'), on: shieldLeft > 0 },
   ];
 

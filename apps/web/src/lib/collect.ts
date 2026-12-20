@@ -117,3 +117,27 @@ export function haulAtHome(planet: PlanetView['planet'], fetchedAt: number, now:
   }
   return { room: Math.round(room), lost };
 }
+
+/**
+ * Mining haul room for a v2 base (B-05): v2 stores resources directly in base storages
+ * (`storageCapacity(doc.econ)`), never in v1 production buffers (`bufferAlloyCap === 0`).
+ */
+export function haulAtBase(
+  storage: {
+    resources: { ALLOY: number; CRYSTAL: number; DEUTERIUM: number };
+    caps: { ALLOY: number; CRYSTAL: number; DEUTERIUM: number };
+  },
+  haul: Triple,
+): HaulHome {
+  const caps: Triple = { alloy: storage.caps.ALLOY, crystal: storage.caps.CRYSTAL, deuterium: storage.caps.DEUTERIUM };
+  const held: Triple = { alloy: storage.resources.ALLOY, crystal: storage.resources.CRYSTAL, deuterium: storage.resources.DEUTERIUM };
+  let room = 0;
+  const lost = { alloy: 0, crystal: 0, deuterium: 0 };
+  for (const key of KEYS) {
+    if (haul[key] <= 0) continue;
+    const free = Math.max(0, caps[key] - held[key]);
+    room += free;
+    lost[key] = Math.round(Math.max(0, haul[key] - free));
+  }
+  return { room: Math.round(room), lost };
+}

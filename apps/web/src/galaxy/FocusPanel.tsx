@@ -1108,7 +1108,7 @@ export function PlanetFocus({
             `isRivalNode` then refuses to draw the reticle. A button whose effect
             is invisible is worse than an absent one.
           */}
-          {onSettle && settlementBlockReason && (
+          {!game && onSettle && settlementBlockReason && (
             (claimActive && colonyPhase !== 'SETTLEMENT_IN_FLIGHT')
             // Before any raid only the colony slot is a reason: the rest belongs to step 3 (D209).
             || (colonyPhase === 'NEUTRAL_PREP'
@@ -1118,7 +1118,7 @@ export function PlanetFocus({
               {settlementBlockReason}
             </p>
           )}
-          {onSettle && claimActive && colonyPhase !== 'SETTLEMENT_IN_FLIGHT' && (
+          {!game && onSettle && claimActive && colonyPhase !== 'SETTLEMENT_IN_FLIGHT' && (
             <GameButton glyph="colony" size="sm" wide className="gk-focus__wide" onPress={onSettle}
               disabledReason={settlementReady ? null : (settlementBlockLabel ?? t('focus.planet.settle'))}>
               {settlementBlockLabel ?? t('focus.planet.settle')}
@@ -1168,7 +1168,7 @@ export function PlanetFocus({
               </p>
             </div>
           )}
-          {showClanTargetAction && onMarkClanTarget && <div className="gk-focus__wide gk-focus__stack">
+          {!game && showClanTargetAction && onMarkClanTarget && <div className="gk-focus__wide gk-focus__stack">
             <GameButton wide glyph="flag" pending={clanTargetPending} onPress={onMarkClanTarget}
               disabledReason={clanTargetRefusal === null ? null : t('clanWar.markTarget')}>
               {t('clanWar.markTarget')}

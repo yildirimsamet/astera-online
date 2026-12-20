@@ -332,7 +332,7 @@ export function GameShell({ accountId, commander, panel, onPanel, onFocusPlanet,
       {/* E10: asked for after the galaxy is up, never before it (K5). */}
       {/* While the tutorial speaks, nothing else may open over it: its gate would lock that sheet. */}
       <AwayHost onDoor={openAway} onAll={() => { openBell('signals'); }} held={tutoring} />
-      {accountId && <RecallHost key={accountId} accountId={accountId} paused={busy} />}
+      {accountId && !game && <RecallHost key={accountId} accountId={accountId} paused={busy} />}
       {tutorial && <StarterGoalPulse goal={goal} ack={tutorial.ack} />}
       {tutorial && tutoring && <StarterTutorialCoach tutorial={tutorial} {...(onGuideOff ? { onSkip: onGuideOff } : {})} />}
       {tutorial?.vessel && <StarterAftercare key={tutorial.vessel.id} vessel={tutorial.vessel} farewelled={tutorial.farewelled === true} guided={!guideOff} />}

@@ -16,6 +16,7 @@ import { AtmosphereImage } from '../ui/AtmosphereArt.js';
 import { ATMOSPHERE, type AtmosphereArt } from '../ui/atmosphere.js';
 import { LegacyEntryCard, LegacyProfileSheet } from '../legacy/LegacyPeek.js';
 import { DoorRow, GameButton, SectionTag } from '../game-ui/index.js';
+import { useBaseGame } from '../v2base/baseGame.js';
 
 /**
  * THE ACCOUNT PAGE (G10, C23 2026-11-15): who I am and what I hold over my account. The
@@ -31,6 +32,7 @@ export function ProfilePage({ name, country = 'TR', onCountryChange, onSignOut, 
   onBack: () => void;
 }) {
   const { t, i18n } = useTranslation();
+  const baseGame = useBaseGame() !== null;
   const language = i18n.resolvedLanguage ?? 'en';
   const season = useSeason().data;
   const now = useNow(60_000);
@@ -48,19 +50,23 @@ export function ProfilePage({ name, country = 'TR', onCountryChange, onSignOut, 
     <Sheet title={t('menu.navigation.account')} eyebrow="Astera Online" detents={['full']} onBack={onBack} onClose={onBack} kit={{ tone: 'self' }}>
       <section ref={content} data-profile-page tabIndex={-1} aria-label={t('menu.navigation.account')} className="gk-acct">
         <CommanderHost name={name} country={country} />
-        <LegacyEntryCard onOpen={() => { setLegacyOpen(true); }} />
+        {!baseGame && <LegacyEntryCard onOpen={() => { setLegacyOpen(true); }} />}
         <div className="gk-acct__season">
           <Place marks={{ 'data-menu-galaxy': '' }} art={ATMOSPHERE.galaxyAccount} label={t('galaxy.commander.galaxyLabel')}
             value={galaxy ?? t('galaxy.commander.galaxyUnknown')} sub={shard !== null && shard !== galaxy ? shard : undefined} />
-          <Place marks={{ 'data-menu-season': '' }} art={ATMOSPHERE.seasonAccount} label={ended ? t('seasonRecap.seasonLabel') : t('galaxy.commander.endsLabel')}
-            value={ended ? t('seasonRecap.ended') : hoursLeft === null ? t('galaxy.commander.endsUnknown') : untilReady(hoursLeft * 60)} />
+          {!baseGame && (
+            <Place marks={{ 'data-menu-season': '' }} art={ATMOSPHERE.seasonAccount} label={ended ? t('seasonRecap.seasonLabel') : t('galaxy.commander.endsLabel')}
+              value={ended ? t('seasonRecap.ended') : hoursLeft === null ? t('galaxy.commander.endsUnknown') : untilReady(hoursLeft * 60)} />
+          )}
         </div>
-        <p className="gk-acct__note">{t('galaxy.commander.wipeNote')}</p>
+        {!baseGame && <p className="gk-acct__note">{t('galaxy.commander.wipeNote')}</p>}
 
         <SectionTag as="h3">{t('menu.accountHeading')}</SectionTag>
         <div className="gk-acct__doors">
-          <DoorRow glyph="lock" title={t('vacation.title')} sub={t('vacation.hint')} spoken={`${t('vacation.title')}. ${t('vacation.hint')}`}
-            onPress={() => { setVacationOpen(true); }} />
+          {!baseGame && (
+            <DoorRow glyph="lock" title={t('vacation.title')} sub={t('vacation.hint')} spoken={`${t('vacation.title')}. ${t('vacation.hint')}`}
+              onPress={() => { setVacationOpen(true); }} />
+          )}
           <AccountSecurityEntry />
           {onCountryChange && (
             <DoorRow lead={<Flag code={country} language={language} />} title={t('country.label')} value={where}
@@ -85,8 +91,8 @@ export function ProfilePage({ name, country = 'TR', onCountryChange, onSignOut, 
           <GameButton tone="steel" wide glyph="back" onPress={onSignOut}>{t('galaxy.commander.signOut')}</GameButton>
         </footer>
         {countryPickerOpen && onCountryChange && <CountryPicker value={country} onSelect={(next) => { setCountryPickerOpen(false); void onCountryChange(next); }} onClose={() => { setCountryPickerOpen(false); }} />}
-        {vacationOpen && <VacationSheet onClose={() => { setVacationOpen(false); }} />}
-        {legacyOpen && <LegacyProfileSheet source={{ kind: 'me' }} name={name} onClose={() => { setLegacyOpen(false); }} />}
+        {!baseGame && vacationOpen && <VacationSheet onClose={() => { setVacationOpen(false); }} />}
+        {!baseGame && legacyOpen && <LegacyProfileSheet source={{ kind: 'me' }} name={name} onClose={() => { setLegacyOpen(false); }} />}
       </section>
     </Sheet>
   );

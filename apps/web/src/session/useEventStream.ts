@@ -322,7 +322,7 @@ export function useEventStream(enabled: boolean, onRollover?: () => void): void 
        * never heard of did still happen to this commander.
        */
       if (isPrivateEvent(kind)) {
-        const reads = readsForPrivateEvent(kind);
+        const reads = readsForPrivateEvent(kind, hasBase());
         if (reads) {
           // A weapon in the air is urgent, and `refreshQueries` already folds a burst into a slow read.
           if (kind === 'private:strategic-sight') {

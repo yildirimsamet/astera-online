@@ -324,9 +324,9 @@ function SessionApp() {
           }}
           onCountryChange={updateCountry}
           onPlacementLost={rollover}
-          onReplayAcademy={() => { toGalaxy(); setAcademyReplay(true); }}
+          {...(gate === 'v2' ? {} : { onReplayAcademy: () => { toGalaxy(); setAcademyReplay(true); } })}
           {...(session.me.vessel && session.me.starterGuideOff ? { onGuideOn: () => { toGalaxy(); void setStarterGuide(false); } } : {})}
-          onEnterArena={!session.me.vessel && canEnterArena(import.meta.env, arenaAllowed)
+          onEnterArena={gate !== 'v2' && !session.me.vessel && canEnterArena(import.meta.env, arenaAllowed)
             ? () => { if (through('enter') === 'page') { toGalaxy(); setArenaOpen(true); } } : undefined}
           homeRequest={homeRequest}
           worldsRequest={worldsRequest}
@@ -335,12 +335,12 @@ function SessionApp() {
           onOpenChat={onOpenChat}
           onOpenBell={onOpenBell}
         />
-        {!session.me.vessel && <ArrivalHost onPanel={onPanel} onFocusContact={(id) => {
+        {gate !== 'v2' && !session.me.vessel && <ArrivalHost onPanel={onPanel} onFocusContact={(id) => {
           // The first hunt on the map: the pirate's own rail, with its attack (plan 2026-11-13 §4.7).
           toGalaxy();
           setCraftFocus((current) => ({ focus: { kind: 'contact', id }, request: (current?.request ?? 0) + 1 }));
         }} />}
-        {!session.me.vessel && <NewcomerScenarioLock />}
+        {gate !== 'v2' && !session.me.vessel && <NewcomerScenarioLock />}
         {profileOpen && <ProfileHost name={session.me.displayName} country={session.me.country} onCountryChange={updateCountry}
           onSignOut={() => { dismissProfile(); void signOut(); }} onBack={leaveProfile} />}
         </>
