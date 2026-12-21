@@ -93,7 +93,7 @@ const LESSON_MARK: Readonly<Record<TutorialStep, string | null>> = {
   SHIPYARD: null, FINISH_SHIPYARD: 'SHIPYARD',
   HANGAR: null, FINISH_HANGAR: 'FLEET_HANGAR',
   COLLECT: 'ALLOY_REFINERY',
-  TRAIN_SWARM: null, TRAIN_SNIPER: null, TRAIN_WAIT: 'SHIPYARD',
+  TRAIN_SWARM: null, TRAIN_BULWARK: null, TRAIN_SNIPER: null, TRAIN_WAIT: 'SHIPYARD',
   PRACTICE: null, DOCK: null, WELCOME: null,
 };
 

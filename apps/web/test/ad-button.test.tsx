@@ -20,6 +20,7 @@ import i18n from '../src/i18n/index.js';
 import type * as AdsModule from '../src/platform/ads.js';
 import type * as SoundModule from '../src/lib/sound.js';
 import type * as HapticsModule from '../src/lib/haptics.js';
+import { withStarterCollectors } from './starterCollectors';
 
 /**
  * THE SMALL WATCH-TO-EARN PRESS (owner 2026-12-19: "Reklam izle butonu tasarımı okey mi?"). It sits beside the
@@ -159,7 +160,7 @@ describe('the free gems card on the gem shelf', () => {
 describe('the collector boost on a resource\'s sheet', () => {
   const T0 = Date.UTC(2026, 11, 3);
   const sheet = (fill: boolean) => {
-    const start = starterBase(T0);
+    const start = withStarterCollectors(starterBase(T0));
     const cap = storageCapacity(start.econ);
     const doc = settleDoc(fill ? { ...start, econ: { ...start.econ, resources: { ...cap } } } : start, T0);
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });

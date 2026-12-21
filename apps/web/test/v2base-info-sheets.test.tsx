@@ -14,6 +14,7 @@ import { InfoSheet } from '../src/v2base/InfoSheet.js';
 import { UpgradeSheet } from '../src/v2base/UpgradeSheet.js';
 import { treeView } from '../src/v2base/treeModel.js';
 import { FIGURE_BOX, figureFrame, modelOf } from '../src/v2base/buildingModels.js';
+import { withStarterCollectors } from './starterCollectors';
 
 /**
  * THE INFO SHEETS IN THE PAINTED LOOK (owner 2026-12-04, D1 approved): the unit big on its stage, the growing figures as
@@ -24,7 +25,7 @@ afterEach(cleanup);
 const T0 = Date.UTC(2026, 11, 4);
 const HELD = { alloy: 9e6, crystal: 9e6, deuterium: 9e4, gem: 0 };
 const labDoc = () => {
-  const d = starterBase(T0);
+  const d = withStarterCollectors(starterBase(T0));
   return settleDoc({ ...d, econ: { ...d.econ, buildings: [...d.econ.buildings, { id: 'rl', type: 'RESEARCH_LAB' as const, level: 1 }] } }, T0);
 };
 
@@ -51,7 +52,7 @@ describe('a building’s information and its upgrade', () => {
   });
 
   it('upgrade: the next level on the stage and the gains on the bars', () => {
-    const doc = settleDoc(starterBase(T0), T0);
+    const doc = settleDoc(withStarterCollectors(starterBase(T0)), T0);
     const id = doc.econ.buildings.find((b) => b.type === 'ALLOY_REFINERY')!.id;
     const card = cardOf(doc, id, T0)!;
     render(<UpgradeSheet type="ALLOY_REFINERY" card={card} held={{ ALLOY: 9e6, CRYSTAL: 9e6, DEUTERIUM: 9e4 }} gems={0} onConfirm={() => undefined} onClose={() => undefined} />);
@@ -70,7 +71,7 @@ describe('a building’s information and its upgrade', () => {
   });
 
   it('the upgrade sheet shows the same model', () => {
-    const doc = settleDoc(starterBase(T0), T0);
+    const doc = settleDoc(withStarterCollectors(starterBase(T0)), T0);
     const id = doc.econ.buildings.find((b) => b.type === 'ALLOY_REFINERY')!.id;
     render(<UpgradeSheet type="ALLOY_REFINERY" card={cardOf(doc, id, T0)!} held={{ ALLOY: 9e6, CRYSTAL: 9e6, DEUTERIUM: 9e4 }} gems={0} onConfirm={() => undefined} onClose={() => undefined} />);
     expect(document.querySelector('.gk-unitstage [data-figure="ALLOY_REFINERY"]')).not.toBeNull();
@@ -83,11 +84,10 @@ describe('a building’s information and its upgrade', () => {
     spy.mockRestore();
   });
 
-  /** The base draws walls as their own line, never this lone block (`modelShown`); their stage keeps the picture. */
-  it('a wall keeps its picture on the stage', () => {
+  /** A wall stands as its post model since 9ec82faa, so its stage shows the model like every other building. */
+  it('a wall stands on the stage as its model', () => {
     render(<InfoSheet type="ENERGY_WALL" level={1} onClose={() => undefined} />);
-    expect(document.querySelector('.gk-unitstage [data-figure]')).toBeNull();
-    expect(document.querySelector('.gk-unitstage__art')).not.toBeNull();
+    expect(document.querySelector('.gk-unitstage [data-figure="ENERGY_WALL"]')).not.toBeNull();
   });
 
   it('every building and trap has a model to stand on its stage', () => {

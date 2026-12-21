@@ -214,7 +214,7 @@ describe('v2 mining', () => {
     expect(done!.minedDeuterium).toBeGreaterThan(0);
   });
 
-  it('keeps cross-band mining targets private in /api/galaxy/traffic, enforces single craft on harvest, and ignores inactive bases in spawn weights', async () => {
+  it('keeps cross-band mining targets private in /api/galaxy/traffic, keeps debris harvest closed, and ignores inactive bases in spawn weights', async () => {
     const rookie = await t.commander('Rookie');
     await rookie.call('GET', '/api/v2/base');
     await t.setHome(rookie, { doc: withDock(1, 1) });
@@ -250,7 +250,7 @@ describe('v2 mining', () => {
     const contact = traffic.contacts.find((c) => c.id === runId);
     if (contact) expect(contact.arrivesAt).toBeUndefined();
 
-    // Finding 4: even if a legacy v2 world holds 2 Prospectors in DB, launchHarvest refuses craft > 1.
+    // Finding 4 is moot: debris harvest is closed in v2.
     await t.db.update(units).set({ count: 2 }).where(and(eq(units.planetId, planetId), eq(units.hull, 'PROSPECTOR'), eq(units.location, 'home')));
     const [debris] = await t.db.insert(debrisFields).values({
       seasonId,
@@ -264,7 +264,8 @@ describe('v2 mining', () => {
       createdAt: t.clock.now(),
     }).returning();
     const harvestTwo = await me.call('POST', '/api/mining/harvest', { fieldId: debris!.id, craft: 2 });
-    expect(harvestTwo.statusCode, harvestTwo.body).toBe(400);
-    expect(harvestTwo.json()).toMatchObject({ error: 'NOT_ENOUGH_CRAFT' });
+    // Owner 2026-12-21: debris harvest stays closed in v2 (v2 raids leave no debris); the door answers so, whatever the craft.
+    expect(harvestTwo.statusCode, harvestTwo.body).toBe(404);
+    expect(harvestTwo.json()).toMatchObject({ error: 'NOT_IN_THIS_GAME' });
   });
 });

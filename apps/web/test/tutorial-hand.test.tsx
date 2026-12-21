@@ -237,7 +237,7 @@ describe('reaching a control the sheet is hiding', () => {
     frames.shift()!(0);
     expect(scroll).toHaveBeenCalledTimes(1);
     const hand = view.container.querySelector('img')!.parentElement!;
-    expect(Number.parseFloat(/,\s*([\d.]+)px/.exec(hand.style.transform)?.[1] ?? '0')).toBeLessThanOrEqual(560 - 48);
+    expect(Number.parseFloat(/,\s*([\d.]+)px/.exec(hand.style.transform)?.[1] ?? '0')).toBeLessThanOrEqual(560 - 36);   // the 36 px hand (b8f261ea) stays above the bar
     dock.remove();
   });
 

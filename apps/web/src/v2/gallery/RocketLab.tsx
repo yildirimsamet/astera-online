@@ -2,6 +2,7 @@ import { Canvas, useFrame } from '@react-three/fiber';
 import { Suspense, useRef, type ReactNode } from 'react';
 import type * as THREE from 'three';
 import CargoRocket from '../../galaxy/CargoRocket.js';
+import { LAB } from '../../v2base/labLook.js';
 import { ROCKET_FLAME } from '../../v2base/rocket.js';
 import { ENGINE_FLAME_VARIANTS, type EngineFlameVariant } from '../../vfx/engineFlames.js';
 
@@ -19,13 +20,13 @@ export function RocketLab() {
   const r = Number(params.get('r'));
   if (r > 0) ROCKET_FLAME.radius = r;
   return (
-    <div style={{ position: 'fixed', inset: 0, background: '#03050a' }}>
+    <div style={{ position: 'fixed', inset: 0, background: LAB.space }}>
       <Canvas dpr={[1, 2]} gl={{ antialias: true }} camera={{ position: [7.5, 2.2, -1.2], fov: 35, near: 0.05, far: 100 }}
         onCreated={({ camera }) => { camera.lookAt(0, 0, -1.2); }}>
-        <color attach="background" args={['#03050a']} />
+        <color attach="background" args={[LAB.space]} />
         <ambientLight intensity={0.35} />
         <directionalLight position={[3, 6, 2]} intensity={2.4} />
-        <directionalLight position={[-4, 1, -3]} intensity={0.8} color="#7fb6ff" />
+        <directionalLight position={[-4, 1, -3]} intensity={0.8} color={LAB.rim} />
         <Turn spin={spin}><Suspense fallback={null}><CargoRocket at={[0, 0, 0]} base={1.6} /></Suspense></Turn>
       </Canvas>
     </div>

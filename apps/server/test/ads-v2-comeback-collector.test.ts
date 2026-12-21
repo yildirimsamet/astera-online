@@ -49,12 +49,15 @@ describe('v2 collector boost and comeback bonus', () => {
   describe('collector boost', () => {
     it('puts each working collector\'s hour of output into storage', async () => {
       const me = await founded('Miner');
-      await t.setHome(me.who, { resources: res(0, 0, 0) });
+      // The starter base has no collector until the onboarding builds one (b8f261ea): give it a working refinery.
+      await t.setHome(me.who, { resources: res(0, 0, 0), doc: (doc) => ({ ...doc,
+        econ: { ...doc.econ, buildings: [...doc.econ.buildings, { id: 'ref1', type: 'ALLOY_REFINERY', level: 1 }] },
+        placed: { ...doc.placed, ref1: { x: 24, y: 16 } } }) });
       const before = await held(me.who);
       const handler = AD_HANDLERS['v2.collector_boost'];
       expect(await run((tx) => handler.precondition(tx, seat(me.row.accountId), {}, t.clock.now()))).toBeNull();
       const out = await run((tx) => handler.grant(tx, seat(me.row.accountId), {}, t.clock.now()));
-      const perHour = (me.row.doc.econ.buildings.filter((b) => b.type === 'ALLOY_REFINERY')).reduce((s, b) => s + collectorPerHour(b.type, b.level), 0);
+      const perHour = ((await t.row(me.who)).doc.econ.buildings.filter((b) => b.type === 'ALLOY_REFINERY')).reduce((s, b) => s + collectorPerHour(b.type, b.level), 0);
       expect(out).toMatchObject({ kind: 'granted', outcome: { kind: 'collector', gained: { ALLOY: perHour } } });
       expect((await held(me.who)).ALLOY).toBe(before.ALLOY + perHour);
     });

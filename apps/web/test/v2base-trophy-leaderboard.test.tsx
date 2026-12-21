@@ -95,7 +95,8 @@ describe('trophy ranking UI in a base season', () => {
     );
 
     render(<Wrapper><ClanScreen /></Wrapper>);
-    expect(screen.getByText('Klan Kupası')).toBeInTheDocument();
+    // Twice: the home clan's own score label and the standings' heading.
+    expect(screen.getAllByText('Klan Kupası')).toHaveLength(2);
     expect(document.querySelector(`img[src="${V2_ART.trophy}"]`)).not.toBeNull();
   });
 

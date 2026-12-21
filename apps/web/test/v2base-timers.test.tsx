@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { applyCommand, starterBase } from '@astera/rules/base2d';
 import { useCleared } from '../src/v2base/useCleared.js';
 import { useRaised } from '../src/v2base/useRaised.js';
+import { withStarterCollectors } from './starterCollectors';
 
 vi.mock('../src/lib/sound.js', () => ({ playSound: vi.fn() }));
 vi.mock('../src/lib/haptics.js', () => ({ haptic: vi.fn() }));
@@ -15,7 +16,7 @@ describe('v2 base transient celebration timers (V-12)', () => {
   it('clears pending useCleared timeout on unmount and still expires across moment ticks while mounted', () => {
     const clearSpy = vi.spyOn(window, 'clearTimeout');
     const t0 = Date.UTC(2026, 11, 2);
-    const start = starterBase(t0);
+    const start = withStarterCollectors(starterBase(t0));
     const ob = start.obstacles[0]!;
     const clearing = applyCommand(start, { kind: 'CLEAR', id: ob.id }, t0);
     if (!clearing.ok) throw new Error('expected CLEAR to succeed');
@@ -50,7 +51,7 @@ describe('v2 base transient celebration timers (V-12)', () => {
   it('clears pending useRaised timeout on unmount and still expires across moment ticks while mounted', () => {
     const clearSpy = vi.spyOn(window, 'clearTimeout');
     const t0 = Date.UTC(2026, 11, 2);
-    const base = starterBase(t0);
+    const base = withStarterCollectors(starterBase(t0));
     base.econ.resources.ALLOY = 100_000;
     base.econ.resources.CRYSTAL = 100_000;
     // A refinery at Command Center 2 (the Command Center itself waits for its base, owner 2026-12-15).

@@ -84,7 +84,13 @@ export function ClaimDialog({
     setStep('name');
   };
   useNativeBack(panel, busy ? () => undefined : naming ? onClose : backToName);
-  const complaint = problem ?? (!busy && submittedUsername === username.trim() ? error : undefined);
+  // The press stays closed until the field is good, so a field already typed in says why at once.
+  const liveField = naming ? (username.trim() !== '' && !nameOk ? 'name' : null) : (password !== '' && !passOk ? 'password' : null);
+  const badField = problemField ?? liveField;
+  const liveProblem = liveField === 'name'
+    ? t('landing.form.badName')
+    : liveField === 'password' ? t('landing.form.shortPassword', { count: MIN_PASSWORD }) : undefined;
+  const complaint = problem ?? liveProblem ?? (!busy && submittedUsername === username.trim() ? error : undefined);
   const serverComplaint = !problem && !busy && submittedUsername === username.trim() && !!error;
 
   const submit = (): void => {
@@ -177,8 +183,8 @@ export function ClaimDialog({
               id={nameId}
               ref={nameRef}
               name="username"
-              className={`v2-auth-input${problemField === 'name' || serverComplaint ? ' v2-auth-input--bad' : ''}`}
-              aria-invalid={problemField === 'name' || serverComplaint}
+              className={`v2-auth-input${badField === 'name' || serverComplaint ? ' v2-auth-input--bad' : ''}`}
+              aria-invalid={badField === 'name' || serverComplaint}
               value={username}
               onChange={(event) => {
                 setUsername(event.target.value);
@@ -204,8 +210,8 @@ export function ClaimDialog({
                   id={passwordId}
                   ref={passwordRef}
                   name="password"
-                  className={`v2-auth-input${problemField === 'password' ? ' v2-auth-input--bad' : ''}`}
-                  aria-invalid={problemField === 'password'}
+                  className={`v2-auth-input${badField === 'password' ? ' v2-auth-input--bad' : ''}`}
+                  aria-invalid={badField === 'password'}
                   type="password"
                   value={password}
                   onChange={(event) => {

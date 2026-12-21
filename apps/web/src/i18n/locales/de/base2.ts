@@ -494,7 +494,7 @@ export const base2 = {
     BUILDING: "Bau läuft: der nächste Schritt öffnet sich sofort nach Fertigstellung",
     WELCOME: "Öffne deine 7-Tage-Willkommensbelohnung: Tag 1 bereitet Kommandozentrale 2 vor",
     welcomeEyebrow: "Letzter Schritt",
-    welcomeTitle: "7-Tage-Willkommensbelohnungen",
+    welcomeTitle: "7-Tage-Willkommen",
     openBuild: "Shop",
     openArmy: "Armee",
     openWelcome: "Belohnungen",

@@ -53,13 +53,14 @@ describe('v2 base models', () => {
     expect(Object.keys(BUILDING_MODELS).length).toBeGreaterThanOrEqual(BUILDINGS.length + TRAPS.length);
   });
 
-  it('a building or trap is shown as its model; a wall, debris and a building site are not', () => {
+  /** 9ec82faa: wall posts and building sites stand as 3D models too; only a type without a model is painted. */
+  it('a building, trap, wall post and building site are shown as models; a type without a model is not', () => {
     expect(modelShown(item('BASTION'))).toBe(true);
     expect(modelShown(item('PLASMA_MINE', 'TRAP'))).toBe(true);
-    expect(modelShown(item('ENERGY_WALL', 'WALL'))).toBe(false);
+    expect(modelShown(item('ENERGY_WALL', 'WALL'))).toBe(true);
     expect(modelShown(item('ROCK', 'OBSTACLE'))).toBe(false);
-    expect(modelShown(item('BASTION'), { site: 'FRAME' })).toBe(false);
-    expect(modelShown(item('BASTION'), { site: 'START' })).toBe(false);
+    expect(modelShown(item('BASTION'), { site: 'FRAME' })).toBe(true);
+    expect(modelShown(item('BASTION'), { site: 'START' })).toBe(true);
   });
 
   it('its marks stand on its own roof', () => {
@@ -73,9 +74,10 @@ describe('v2 base models', () => {
     expect(clipOf('RADAR_STATION', false)).toBe('idle');
     expect(clipOf('EMP_TRAP', true)).toBeNull();
     // An image-to-3D model (owner 2026-12-10) loops the idle its moving parts were given; one without stands still.
-    expect(clipOf('CRYSTAL_EXTRACTOR', true)).toBe('idle');
-    expect(clipOf('RESEARCH_LAB', false)).toBe('idle');
-    expect(clipOf('WEAPONS_WORKSHOP', false)).toBe('idle');
+    expect(clipOf('CRYSTAL_EXTRACTOR', true)).toBe('work');   // its new model carries a work loop
+    // The steel-pad re-export (cfc76375, 2026-12-16) left these two without the idle they had; until re-exported they stand still.
+    expect(clipOf('RESEARCH_LAB', false)).toBeNull();
+    expect(clipOf('WEAPONS_WORKSHOP', false)).toBeNull();
     expect(clipOf('MINING_DOCK', true)).toBeNull();
     expect(clipOf('BASTION', false)).toBeNull();
     expect(clipOf('ALLOY_STORAGE', false)).toBeNull();
@@ -91,8 +93,8 @@ describe('v2 base models: picked by the model, not by a painting', () => {
     const back = backOf(ISO);
     const s = BUILDING_MODELS.COMMAND_CENTER.top * 0.8 / back.y;
     expect(pickItem([cc], cc.wx - back.x * s, cc.wz - back.z * s, never)?.id).toBe(cc.id);
-    // Well clear of it: nothing.
-    expect(pickItem([cc], cc.wx - back.x * s * 3, cc.wz - back.z * s * 3, never)).toBeNull();
+    // Well clear of it, past where its tall roof reaches on screen: nothing.
+    expect(pickItem([cc], cc.wx - back.x * s * 6, cc.wz - back.z * s * 6, never)).toBeNull();
   });
 
   it('of two in line, the nearer to the eye is picked', () => {

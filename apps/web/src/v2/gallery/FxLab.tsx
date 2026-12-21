@@ -54,7 +54,7 @@ const mendOf = (art: Mote['art'], x: number): Mote[] => motesOf({ kind: 'HEAL', 
   (idx) => (idx === 0 ? { x: x - 0.6, y: HALF + 2.4, h: SHIP_H, yaw: Math.PI, width: 1.3 } : { x: x + 0.5, y: HALF - 1.4, h: SHIP_H, yaw: 0, width: 1.2 }))
   .map((m) => (m.reach === 'ALONG' ? { ...m, art } : m));
 /** `?show=bomb`: a Bomber's fire bomb and the mark where it falls, one candidate a column (owner 2026-12-15: fire, orange/red). */
-const BOMB_FIRE = '#ff7a2a', BOMB_MARK = '#ff4a26';
+const BOMB_FIRE = LAB.bombFire, BOMB_MARK = LAB.bombMark;
 const BOMBS: { label: string; body: Mote['art']; mark: Mote['art'] }[] = [
   { label: 'COMET+DASHES', body: 'COMET', mark: 'DASHES' }, { label: 'FLAME+DASHES', body: 'FLAME', mark: 'DASHES' },
   { label: 'FLAME+RING', body: 'FLAME', mark: 'RING' }, { label: 'TONGUE+SCORCH', body: 'TONGUE', mark: 'SCORCH' },

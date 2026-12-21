@@ -1,7 +1,8 @@
 import { and, eq } from 'drizzle-orm';
 import { pino } from 'pino';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { adWatches, scheduledEvents } from '../src/db/schema.js';
+import { BASE_RULESET_VERSION } from '@astera/rules';
+import { adWatches, scheduledEvents, seasons } from '../src/db/schema.js';
 import type { AdGrantResult } from '../src/services/ads/adPlacements.js';
 import { adUserId } from '../src/services/ads/admobSsv.js';
 import { issueAdTicket, pruneAdWatches, recordAdmobWatch, sweepAdWatches, type AdSettings } from '../src/services/ads/adWatches.js';
@@ -169,6 +170,8 @@ describe('settling a confirmed ad', () => {
     const { id, outcome } = await confirm();
     expect(outcome).toBe('VERIFIED');
     fixture.clock.advance(15);
+    // A v2 worker takes only v2 worlds' events (b5112c38): the seeded world becomes one, as every world is after the cutover.
+    await fixture.db.update(seasons).set({ rulesetVersion: BASE_RULESET_VERSION });
     const worker = new EventWorker(fixture.db, fixture.clock, { pollMs: 1000, batch: 100, staleMinutes: 5, engineMode: 'v2' }, pino({ level: 'silent' }));
     const result = await worker.tick();
     expect(result.claimed).toBeGreaterThanOrEqual(1);

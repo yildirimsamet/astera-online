@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { OBSTACLE_GEMS, clearObstacle, levelsOf, settleDoc, starterBase, type BaseDoc } from '@astera/rules/base2d';
 import { clearedSince, machinesOf, type MachineState, noteOnce, popStretch, productionStopped, raisedSince, selectHop, workMotion } from '../src/v2base/machines.js';
+import { withStarterCollectors } from './starterCollectors';
 
 /**
  * WHAT EVERY MACHINE IS DOING, READ AT A GLANCE (owner 2026-12-02: "çalışıyor mu? dolu mu? durdu
@@ -8,7 +9,7 @@ import { clearedSince, machinesOf, type MachineState, noteOnce, popStretch, prod
  */
 const T0 = Date.UTC(2026, 11, 2);
 const HOUR = 3_600_000;
-const base = (): BaseDoc => settleDoc(starterBase(T0), T0);
+const base = (): BaseDoc => settleDoc(withStarterCollectors(starterBase(T0)), T0);
 const max = levelsOf('ALLOY_REFINERY')[0]!.collectorMax!;
 const stocked = (units: number): BaseDoc => {
   const d = base();

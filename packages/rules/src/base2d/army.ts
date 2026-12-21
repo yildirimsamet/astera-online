@@ -46,31 +46,46 @@ function payShips(econ: BaseState, ship: ShipType, each: number, deuterium: numb
 }
 const deuteriumPaid = (deuterium: number): { paidDeuterium?: number } => deuterium > 0 ? { paidDeuterium: deuterium } : {};
 
-/** Training time in seconds for one `ship` (fast onboarding pace at KM 1: 2s Swarm, 2s Bulwark, 2s Sniper -> ~10s total). */
-export const trainSeconds = (ship: ShipType, doc?: Pick<BaseDoc, 'econ'>): number => {
-  if (doc && commandCenterLevel(doc.econ) === 1) {
-    if (ship === 'SWARM' || ship === 'BULWARK' || ship === 'SNIPER') return 2;
-  }
-  return SHIPS[ship].trainSeconds;
-};
+/**
+ * THE ONBOARDING'S ARMY (owner 2026-12-21): at KM 1 the first 3 Swarm, 1 Bulwark and 1 Sniper train in 2 s each, and the
+ * Sniper opens a KM early for its one ship. Every ship of the type the commander holds counts, wherever it is.
+ */
+const ONBOARDING_ARMY: Partial<Record<ShipType, number>> = { SWARM: 3, BULWARK: 1, SNIPER: 1 };
+const ONBOARDING_SECONDS = 2;
+const countOf = (ships: readonly { ship: ShipType }[], ship: ShipType): number => ships.filter((s) => s.ship === ship).length;
+const heldShips = (doc: BaseDoc, ship: ShipType): number => countOf(doc.army, ship) + countOf(doc.training, ship) + countOf(doc.rebuild ?? [], ship)
+  + countOf(doc.repair?.ships ?? [], ship) + (doc.away?.[ship] ?? 0) + (doc.wrecks?.[ship] ?? 0);
+/** How many more `ship` the onboarding's army has room for: none past KM 1. */
+export const onboardingShipsLeft = (doc: BaseDoc, ship: ShipType): number =>
+  commandCenterLevel(doc.econ) === 1 ? Math.max(0, (ONBOARDING_ARMY[ship] ?? 0) - heldShips(doc, ship)) : 0;
+/** Ships of `ship` this base may train now past its Shipyard's level: the onboarding's, and only beside a built Shipyard. */
+const earlyShips = (doc: BaseDoc, ship: ShipType): number => builtLevel(doc.econ, 'SHIPYARD') >= 1 ? onboardingShipsLeft(doc, ship) : 0;
+/** The Shipyard level `ship` waits for at this base, or null when one can be trained now. */
+export const trainLockedAt = (doc: BaseDoc, ship: ShipType): number | null =>
+  builtLevel(doc.econ, 'SHIPYARD') >= SHIPS[ship].shipyardLevel || earlyShips(doc, ship) > 0 ? null : SHIPS[ship].shipyardLevel;
+/** Training time in seconds for the next `ship` (not rebuild/repair): the onboarding's pace while its army is unfinished. */
+export const trainSeconds = (ship: ShipType, doc?: BaseDoc): number =>
+  doc && onboardingShipsLeft(doc, ship) > 0 ? ONBOARDING_SECONDS : SHIPS[ship].trainSeconds;
 
 export function trainShips(doc: BaseDoc, ship: ShipType, count: number, now: number): Done | { ok: false; code: 'BAD_COUNT' | 'LOCKED' | 'NO_ROOM' | 'NOT_ENOUGH' } {
   if (!Number.isInteger(count) || count < 1) return { ok: false, code: 'BAD_COUNT' };
   const spec = SHIPS[ship];
-  if (builtLevel(doc.econ, 'SHIPYARD') < spec.shipyardLevel) return { ok: false, code: 'LOCKED' };
+  const fast = onboardingShipsLeft(doc, ship);
+  if (builtLevel(doc.econ, 'SHIPYARD') < spec.shipyardLevel && count > earlyShips(doc, ship)) return { ok: false, code: 'LOCKED' };
   if (count * spec.housing > armyRoom(doc)) return { ok: false, code: 'NO_ROOM' };
   const each = spec.trainCost[researchLevel(doc, ship) - 1]!;
   const econ = payShips(doc.econ, ship, each, spec.trainDeuterium, count);
   if (!econ) return { ok: false, code: 'NOT_ENOUGH' };
-  return { ok: true, doc: { ...doc, econ, training: lineUp(doc.training, { ship, paid: each, ...deuteriumPaid(spec.trainDeuterium), seconds: trainSeconds(ship, doc) }, count, now) } };
+  const item = { ship, paid: each, ...deuteriumPaid(spec.trainDeuterium) };
+  return { ok: true, doc: { ...doc, econ, training: lineUp(doc.training, item, count, now, (i) => i < fast ? ONBOARDING_SECONDS : spec.trainSeconds) } };
 }
 
-/** `count` of one ship behind whatever the line already builds. */
-function lineUp(line: readonly TrainingItem[], item: Omit<TrainingItem, 'readyAt'>, count: number, now: number): TrainingItem[] {
+/** `count` of one ship behind whatever the line already builds; the `i`th takes `seconds(i)`. */
+function lineUp(line: readonly TrainingItem[], item: Omit<TrainingItem, 'readyAt' | 'seconds'>, count: number, now: number, seconds: (i: number) => number): TrainingItem[] {
   const out = [...line];
   for (let i = 0; i < count; i++) {
     const start = Math.max(now, out[out.length - 1]?.readyAt ?? now);
-    out.push({ ...item, readyAt: start + item.seconds * 1000 });
+    out.push({ ...item, seconds: seconds(i), readyAt: start + seconds(i) * 1000 });
   }
   return out;
 }
@@ -112,7 +127,7 @@ export function rebuildShips(doc: BaseDoc, ship: ShipType, count: number, now: n
   const econ = payShips(doc.econ, ship, each, deuterium, count);
   if (!econ) return { ok: false, code: 'NOT_ENOUGH' };
   return { ok: true, doc: { ...doc, econ, wrecks: { ...doc.wrecks, [ship]: left },
-    rebuild: lineUp(doc.rebuild ?? [], { ship, paid: each, ...deuteriumPaid(deuterium), seconds: rebuildSeconds(ship, yard) }, count, now) } };
+    rebuild: lineUp(doc.rebuild ?? [], { ship, paid: each, ...deuteriumPaid(deuterium) }, count, now, () => rebuildSeconds(ship, yard)) } };
 }
 
 /** Take a ship out of the queue: half its price back (owner 2026-12-05), the ones after it start sooner (CoC). */

@@ -46,6 +46,22 @@ describe('base2d army', () => {
     expect(km1Sniper.doc.training.map((q) => q.readyAt)).toEqual([T0 + 2_000, T0 + 4_000, T0 + 6_000, T0 + 8_000, T0 + 10_000]);
   });
 
+  // Owner 2026-12-21: the 2 s pace and the early Sniper are the onboarding's army only (3 Swarm, 1 Bulwark, 1 Sniper at KM 1).
+  it('trains only the onboarding army fast at KM 1, and opens the Sniper early for that one ship', () => {
+    expect(SHIPS.SNIPER.unlockKm).toBe(2);
+    const five = ok(trainShips(base([], 1), 'SWARM', 5, T0));
+    expect(five.doc.training.map((q) => q.readyAt)).toEqual([T0 + 2_000, T0 + 4_000, T0 + 6_000,
+      T0 + 6_000 + SHIPS.SWARM.trainSeconds * 1000, T0 + 6_000 + 2 * SHIPS.SWARM.trainSeconds * 1000]);
+    const veteran: BaseDoc = { ...base([], 1), army: [{ ship: 'SWARM', level: 1, hpLost: 0 }, { ship: 'SWARM', level: 1, hpLost: 0 }, { ship: 'SWARM', level: 1, hpLost: 0 }] };
+    expect(ok(trainShips(veteran, 'SWARM', 1, T0)).doc.training[0]!.readyAt).toBe(T0 + SHIPS.SWARM.trainSeconds * 1000);
+    const lost: BaseDoc = { ...base([], 1), wrecks: { SWARM: 3 } };
+    expect(ok(trainShips(lost, 'SWARM', 1, T0)).doc.training[0]!.readyAt).toBe(T0 + SHIPS.SWARM.trainSeconds * 1000);
+    expect(trainShips(base([], 1), 'SNIPER', 2, T0)).toEqual({ ok: false, code: 'LOCKED' });
+    const sniper = ok(trainShips(base([], 1), 'SNIPER', 1, T0));
+    expect(trainShips(sniper.doc, 'SNIPER', 1, T0)).toEqual({ ok: false, code: 'LOCKED' });
+    expect(ok(trainShips(base([], 2), 'SWARM', 1, T0)).doc.training[0]!.readyAt).toBe(T0 + SHIPS.SWARM.trainSeconds * 1000);
+  });
+
   it('a trained ship joins the army when its time is up, at the type\'s research level', () => {
     const r = ok(trainShips(base([], 2), 'SWARM', 2, T0));
     const mid = settleDoc(r.doc, T0 + 35_000);

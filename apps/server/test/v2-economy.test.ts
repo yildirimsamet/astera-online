@@ -33,12 +33,16 @@ describe('v2 base economy', () => {
     expect(r.statusCode, r.body).toBe(409);
     expect(r.json()).toMatchObject({ error: code });
   };
+  /** The starter refinery and extractor these rules were written against; the onboarding builds them now (b8f261ea). */
+  const withCollectors = () => t.setHome(me, { doc: (doc) => ({ ...doc,
+    econ: { ...doc.econ, buildings: [...doc.econ.buildings, { id: 'ref1', type: 'ALLOY_REFINERY', level: 1 }, { id: 'ext1', type: 'CRYSTAL_EXTRACTOR', level: 1 }] },
+    placed: { ...doc.placed, ref1: { x: 24, y: 16 }, ext1: { x: 24, y: 22 } } }) });
   const ledger = () => t.db.select().from(v2GemLedger).where(eq(v2GemLedger.accountId, me.id)).orderBy(asc(v2GemLedger.id));
 
   it('places a building: paid, under construction, version bumped', async () => {
     const v = await view('POST', '/api/v2/base/place', { type: 'BASTION', x: 10, y: 10 });
     expect(v.doc.econ.buildings.find((b) => b.type === 'BASTION')).toMatchObject({ level: 0 });
-    expect(v.doc.econ.resources.CRYSTAL).toBe(500);
+    expect(v.doc.econ.resources.CRYSTAL).toBe(2_250);   // 2 500 starting crystal (c014a771) less the Bastion's 250
     expect(v.doc.econ.resources.ALLOY).toBe(750);
     expect(v.version).toBe(1);
     t.later(5_000);
@@ -67,6 +71,7 @@ describe('v2 base economy', () => {
   });
 
   it('collects a refinery into storage', async () => {
+    await withCollectors();
     t.later(3_600_000);
     const v = await view('POST', '/api/v2/base/collect', { id: 'ref1' });
     expect(v.doc.econ.resources.ALLOY).toBe(950);
@@ -74,6 +79,7 @@ describe('v2 base economy', () => {
 
   it('stops every collector 24 hours after the last collect; "start production" restarts them (owner 2026-12-09)', async () => {
     const T0 = t.clock.now().getTime();
+    await withCollectors();
     t.later(30 * 3_600_000);
     const stopped = await view('GET', '/api/v2/base');
     expect(stopped.doc.econ.collectedAt).toBe(T0);
@@ -84,6 +90,7 @@ describe('v2 base economy', () => {
   });
 
   it('buys a builder dock for gems and moves a building', async () => {
+    await withCollectors();
     const v = await view('POST', '/api/v2/base/builders/buy', { x: 9, y: 4 });
     expect(v.doc.econ.gems).toBe(250);
     expect((await ledger()).map((l) => [l.delta, l.balance, l.reason])).toEqual([[-250, 250, 'BUILDER_DOCK']]);
@@ -109,7 +116,7 @@ describe('v2 base economy', () => {
     expect([a, b].find((r) => r.statusCode === 409)?.json()).toMatchObject({ error: 'NO_BUILDER' });
     const v = await view('GET', '/api/v2/base');
     expect(v.version).toBe(1);
-    expect(v.doc.econ.buildings).toHaveLength(5);
+    expect(v.doc.econ.buildings).toHaveLength(3);   // Command Center, the first dock and the one build that won
   });
 
   it('raises a row of walls in one call, all or none (comparison row 21)', async () => {
@@ -156,7 +163,8 @@ describe('v2 base economy', () => {
   });
 
   it('saves an edited layout in one call: two things trade places (comparison row 20)', async () => {
-    // The starter refinery (24,16) and crystal extractor (24,22) are both 3×3.
+    // The refinery (24,16) and crystal extractor (24,22) are both 3×3.
+    await withCollectors();
     await refused('/api/v2/base/layout', { moves: [{ id: 'ref1', x: 24, y: 22 }] }, 'BAD_PLACE');
     expect((await me.call('POST', '/api/v2/base/layout', { moves: [] })).statusCode).toBe(400);
     expect((await me.call('POST', '/api/v2/base/layout', { moves: [{ id: 'ref1', x: 1.5, y: 3 }] })).statusCode).toBe(400);

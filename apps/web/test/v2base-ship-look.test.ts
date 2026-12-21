@@ -306,14 +306,17 @@ describe('v2 ships: type by its own colour, team by a mark, a border in the hull
   /** Owner 2026-12-09: "mavi ve kırmızı badge'ler neredeyse gözükmüyor", the example a small solid dot, "çok fazla da büyük olmasın". */
   it('the mark is a solid dot a few pixels across at the battle\'s usual zoom, a little smaller than 8 px (M4)', () => {
     // A field framed round a big fleet (60+ ships): about 11.5 px a tile (measured in the game, 2026-12-09).
-    expect(markPx(11.5)).toBeGreaterThanOrEqual(6.5);
-    expect(markPx(11.5)).toBeLessThan(7.5);
+    // Review B2 (docs/savas-review-2026-12-15.md, e954341d): the marks drew more than the threat, so they top out at 6 px.
+    expect(markPx(11.5)).toBe(MARK_MAX_PX);
+    expect(MARK_MAX_PX).toBeGreaterThanOrEqual(5);
+    expect(MARK_MAX_PX).toBeLessThan(8);
   });
 
   /** Owner 2026-12-09 M7: zoomed out the ships shrank and the marks did not, "gemi boyutu/badge oranı saçma". */
   it('the mark grows and shrinks with the ships as the camera comes in or goes out, never lost, never shouting', () => {
-    expect(markPx(20) / markPx(10)).toBeCloseTo(2, 6);
-    expect(markPx(12) / markPx(18)).toBeCloseTo(12 / 18, 6);
+    // Between its floor and its B2 ceiling the mark keeps the ships' scale.
+    expect(markPx(9) / markPx(6)).toBeCloseTo(1.5, 6);
+    expect(markPx(6) / markPx(9)).toBeCloseTo(6 / 9, 6);
     expect(markPx(1)).toBe(MARK_MIN_PX);
     expect(markPx(500)).toBe(MARK_MAX_PX);
     expect(MARK_MIN_PX).toBeGreaterThanOrEqual(3);
@@ -357,8 +360,10 @@ describe('a ship\'s health bar on the screen', () => {
       expect(SHIP_BAR.lift(ship) - SHIP_BAR.high / 2, ship).toBeGreaterThan(MARK_SIZE.tiles / 2);
     }
   });
-  it('is wider and thicker than the old 1.1 × 0.24 tiles', () => {
+  // Review B2 (2026-12-15, e954341d): wider than the old 1.1 tiles so it reads, but thinner so it never outweighs the hull.
+  it('is wider than the old 1.1 tiles and thin beside the hull', () => {
     expect(SHIP_BAR.wide).toBeGreaterThan(1.1);
-    expect(SHIP_BAR.high).toBeGreaterThan(0.24);
+    expect(SHIP_BAR.high).toBeGreaterThan(0.15);
+    expect(SHIP_BAR.high).toBeLessThan(0.24);
   });
 });

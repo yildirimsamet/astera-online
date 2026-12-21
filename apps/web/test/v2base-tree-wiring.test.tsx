@@ -18,12 +18,13 @@ import { replaySession } from '../src/v2base/replay.js';
 import { resourceView } from '../src/v2base/resourceModel.js';
 import { shopEntries } from '../src/v2base/shopModel.js';
 import { planetView } from './fixtures.js';
+import { withStarterCollectors } from './starterCollectors';
 
 const T0 = Date.UTC(2026, 11, 3);
 afterEach(cleanup);
 
 function labBase(over: Partial<BaseDoc> = {}, labLevel = 2): BaseDoc {
-  const start = starterBase(T0);
+  const start = withStarterCollectors(starterBase(T0));
   return settleDoc({
     ...start,
     ...over,

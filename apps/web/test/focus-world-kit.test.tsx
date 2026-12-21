@@ -6,6 +6,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, expect, it, vi } from 'vitest';
 import { V2_STRATEGIC_WEAPONS_ENABLED } from '@astera/rules/base2d';
+import { MULTI_WORLD } from '@astera/rules';
 import { Api } from '../src/api/client.js';
 import { ApiProvider } from '../src/api/context.js';
 import type { GalaxyPlanet, IntelView, PlanetView } from '../src/api/schemas.js';
@@ -175,7 +176,8 @@ describe('a foreign world’s commitments on the kit', () => {
   });
 
   it('sends support to a clanmate with a kit press that says when the line is closed', () => {
-    show({ open: true, clanmate: true, supportOpen: false, origin: { ...mine, rulesetVersion: 99 } }, { onSendSupport: vi.fn() });
+    // A v1 world with clan defence: a base-season world (ruleset ≥ BASE_RULESET_VERSION) has no support line.
+    show({ open: true, clanmate: true, supportOpen: false, origin: { ...mine, rulesetVersion: MULTI_WORLD.clanDefenseRulesetVersion } }, { onSendSupport: vi.fn() });
     const send = rail().querySelector<HTMLElement>('[data-send-support]')!;
     expect(send).toHaveClass('gk-btn');
     expect(send).toBeDisabled();

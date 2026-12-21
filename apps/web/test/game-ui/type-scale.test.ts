@@ -34,6 +34,8 @@ const NOT_TEXT = new Map([
   ['.gk-status__coin', 'the glyph on a status coin'],
   ['.gk-frow__coin', 'the damage glyph on a fault row’s coin'],
   ['.gk-store__safe .gk-glyph', 'the shield on a store\'s raid-safe box'],
+  ['[data-now-line] .gk-timer__ring', 'the glyph inside a now-line timer ring'],
+  ['.gk-unitgrid .gk-unit__minus .gk-round__face', 'the minus on a unit grid\'s round button'],
 ]);
 
 const rawSizes = (): [string, string][] =>

@@ -5,6 +5,7 @@ import { machinesOf } from '../src/v2base/machines.js';
 import { collectableIds, resourceView } from '../src/v2base/resourceModel.js';
 import { marksOf, type SiteMark } from '../src/v2base/siteModel.js';
 import { shopNews } from '../src/v2base/shopModel.js';
+import { withStarterCollectors } from './starterCollectors';
 
 /**
  * THE BASE AT A GLANCE (docs/v2-ux-karsilastirma-2026-12-03.md, rows 2–13; owner 2026-12-03: "üs'üm bir
@@ -13,7 +14,7 @@ import { shopNews } from '../src/v2base/shopModel.js';
  */
 const T0 = Date.UTC(2026, 11, 3);
 const HOUR = 3_600_000;
-const base = (): BaseDoc => settleDoc(starterBase(T0), T0);
+const base = (): BaseDoc => settleDoc(withStarterCollectors(starterBase(T0)), T0);
 const max = levelsOf('ALLOY_REFINERY')[0]!.collectorMax!;
 const withBuilding = (d: BaseDoc, id: string, over: Record<string, unknown>): BaseDoc => ({ ...d, econ: { ...d.econ, buildings: d.econ.buildings.map((b) => (b.id === id ? { ...b, ...over } : b)) } });
 const markOf = (d: BaseDoc, id: string, now = T0): SiteMark | undefined => marksOf(d, machinesOf(d, now), now).find((m) => m.id === id)?.mark;

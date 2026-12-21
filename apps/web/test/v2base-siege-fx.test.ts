@@ -88,7 +88,7 @@ describe('v2 battle effects', () => {
   });
 
   it('its engines burn behind it: longer the faster it goes, never still, at half the old flicker speed (H6, owner 2026-12-14)', () => {
-    expect(JET_FLICKER_RATE).toBeCloseTo(15.5, 6);
+    expect(JET_FLICKER_RATE).toBeCloseTo(4, 6);   // calmed further with the renewed hulls (e954341d)
     const still = jetsOf({ idx: 0, ship: 'SWARM', x: 10, y: 10 }, 0, 0, 1);
     const fast = jetsOf({ idx: 0, ship: 'SWARM', x: 10, y: 10 }, 0, 3, 1);
     expect(still.length).toBeGreaterThan(0);

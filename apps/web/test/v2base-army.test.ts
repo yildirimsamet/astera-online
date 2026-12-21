@@ -29,6 +29,14 @@ describe('v2 army view', () => {
     }
   });
 
+  // Owner 2026-12-21: the Sniper opens at KM 2, early only for the onboarding's one ship, as the rules train it.
+  it('shows the onboarding Sniper open at KM 1 until it is trained, then locked again', () => {
+    expect(armyView(armed(), T0).ships.find((s) => s.ship === 'SNIPER')).toMatchObject({ locked: null, refusal: null, seconds: 2 });
+    const r = applyCommand(armed(), { kind: 'TRAIN', ship: 'SNIPER', count: 1 }, T0);
+    if (!r.ok) throw new Error(r.code);
+    expect(armyView(r.doc, T0).ships.find((s) => s.ship === 'SNIPER')).toMatchObject({ locked: SHIPS.SNIPER.shipyardLevel, refusal: 'LOCKED' });
+  });
+
   it('counts the hangar room against trained and queued ships, and lists the queue', () => {
     const r = applyCommand(armed(), { kind: 'TRAIN', ship: 'SWARM', count: 3 }, T0);
     if (!r.ok) throw new Error(r.code);

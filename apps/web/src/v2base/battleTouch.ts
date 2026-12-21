@@ -138,7 +138,7 @@ export function tapBattle(s: LiveRaid, x: number, y: number, sight: Sight = () =
     const k = fleetIdxOf(s, idx);
     if (k < 0) continue;
     const ship = s.fleet[k]!.ship;
-    const hull = sight(flightHeight({ idx, ship }, b.phase === 'SIEGE' ? b.siege.units[idx] : undefined));
+    const hull = sight(flightHeight({ idx, ship }, b.siege.units[idx]));
     const gap = Math.hypot(at.x - hull.x, at.y - hull.y) - bodyRadius(ship) - FINGER;
     if (gap <= 0 && gap < near) { mine = k; near = gap; }
   }

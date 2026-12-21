@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { BARRIER, MEYDAN, TAUNT_RADIUS, fieldToWorld, mendFatigue, queueBattleCapsules, sampleKm5Base, sampleShips, type FleetShip } from '@astera/rules/siege2d';
-import { readFileSync } from 'node:fs';
 import { ISO, screenOf, tacticalPose } from '../src/v2base/cameraView.js';
 import { FOLLOW_STEP, MARK, askFocus, cameraCue, lineUpYaw, scoreShown, battleForce, fieldFollow, fieldFrame, raidPose, battleSprites, battleWells, chosenRings, fieldMarks, fieldMoments, firstStrikes, fieldYaw, battleZones, fieldFrames, homeMiddle, neutralHatch, orderTrail, TRAIL, targetMarks, tauntRings } from '../src/v2base/battleView.js';
 import { advanceLive, beginBattle, cancelSide, chooseSide, chooseType, commitPlan, confirmSide, orderAt, placeAt, scoutSession, shipsAt, takeFieldEvents, tapShip, type LiveRaid } from '../src/v2base/liveRaid.js';

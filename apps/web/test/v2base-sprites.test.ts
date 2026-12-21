@@ -13,6 +13,7 @@ import { spriteLive } from '../src/v2base/spriteLive.js';
 // buildings and traps in the game (savaş kalbi §12 Z2), are tested in v2base-building-models.test.ts.
 vi.mock('../src/v2base/buildingModels.js', async (actual) => ({ ...await actual<typeof BuildingModels>(), modelShown: () => false }));
 import { chimneysOf, PX_PER_HALF_TILE, bySheet, gunView, lookOf, pickItem, rectOf, roofOf, tierOf, type MaskOf } from '../src/v2base/spriteModel.js';
+import { withStarterCollectors } from './starterCollectors';
 
 /**
  * NOTEBOOK §10.9 (owner 2026-12-03). Every thing on the base is a painted picture squared up on its
@@ -150,7 +151,7 @@ describe('v2 sprites: the scene', () => {
 
 describe('v2 sprites: what a picture shows of its work (owner 2026-12-03: every state readable)', () => {
   const T0 = Date.UTC(2026, 11, 3);
-  const doc = settleDoc(starterBase(T0), T0);
+  const doc = settleDoc(withStarterCollectors(starterBase(T0)), T0);
   const of = (d: BaseDoc, id: string) => spriteLive(d, machinesOf(d, T0), T0).get(id);
   it('a running collector’s lit parts breathe; a full one’s go dark; one being raised is dark', () => {
     expect(of(doc, 'ref1')).toMatchObject({ mode: 'on' });
@@ -166,7 +167,7 @@ describe('v2 sprites: what a picture shows of its work (owner 2026-12-03: every 
     expect(of(more, 'ry')).toMatchObject({ mode: 'off' });
     expect(of(more, 'sy')).toMatchObject({ mode: 'off' });
     expect(of({ ...more, repair: { endsAt: T0 + 5000, ships: [] } }, 'ry')).toMatchObject({ mode: 'on' });
-    const lapsed = settleDoc(starterBase(T0), T0 + 25 * 3_600_000);
+    const lapsed = settleDoc(withStarterCollectors(starterBase(T0)), T0 + 25 * 3_600_000);
     const later = (d: BaseDoc, id: string) => spriteLive(d, machinesOf(d, T0 + 25 * 3_600_000), T0 + 25 * 3_600_000).get(id);
     expect(machinesOf(lapsed, T0 + 25 * 3_600_000).find((m) => m.id === 'ref1')?.state).toMatch(/STOPPED|FULL/);
     expect(later(lapsed, 'ref1')).toMatchObject({ mode: 'off' });

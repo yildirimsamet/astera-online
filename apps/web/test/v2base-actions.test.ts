@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { applyCommand, settleDoc, starterBase, type BaseDoc } from '@astera/rules/base2d';
 import { actionsOf } from '../src/v2base/actionModel.js';
 import { cardOf } from '../src/v2base/cardModel.js';
+import { withStarterCollectors } from './starterCollectors';
 
 /**
  * WHICH PRESSES A CHOSEN THING HAS (owner 2026-12-03, item 10: "ne durumda hangi binalarda neler gösteriliyor").
@@ -9,7 +10,7 @@ import { cardOf } from '../src/v2base/cardModel.js';
  * runs, a wall's row. Debris can only be cleared; a site not built yet has nothing to tell.
  */
 const T0 = Date.UTC(2026, 11, 3);
-const base = (): BaseDoc => settleDoc(starterBase(T0), T0);
+const base = (): BaseDoc => settleDoc(withStarterCollectors(starterBase(T0)), T0);
 const rich = (): BaseDoc => { const d = base(); return { ...d, econ: { ...d.econ, resources: { ALLOY: 1e6, CRYSTAL: 1e6, DEUTERIUM: 1e6 }, gems: 5000 } }; };
 const of = (doc: BaseDoc, id: string, can: Partial<Parameters<typeof actionsOf>[1]> = {}, now = T0) => actionsOf(cardOf(doc, id, now)!, { open: false, row: false, ...can });
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { settleDoc, starterBase, type BaseDoc } from '@astera/rules/base2d';
 import { draftMoves, editedDoc, layoutTrouble } from '../src/v2base/editModel.js';
+import { withStarterCollectors } from './starterCollectors';
 
 /**
  * v2 comparison row 20 (CoC's "edit layout"). In the layout editor things move on the phone only
@@ -8,7 +9,7 @@ import { draftMoves, editedDoc, layoutTrouble } from '../src/v2base/editModel.js
  * in one LAYOUT command; what overlaps or stands outside is named until it is fixed.
  */
 const T0 = Date.UTC(2026, 11, 3);
-const base = (): BaseDoc => settleDoc(starterBase(T0), T0);
+const base = (): BaseDoc => settleDoc(withStarterCollectors(starterBase(T0)), T0);
 
 describe('v2 layout editor', () => {
   it('draws the base with the draft positions', () => {

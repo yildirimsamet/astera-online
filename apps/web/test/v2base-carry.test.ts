@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { GRID, applyCommand, settleDoc, starterBase, type BaseDoc } from '@astera/rules/base2d';
 import { turnCarry } from '../src/v2base/carry.js';
 import { beginCarry, carriedAt, carryCommand, carryFits, carryTo } from '../src/v2base/carry.js';
+import { withStarterCollectors } from './starterCollectors';
 
 /**
  * MOVING A THING AS IN COC (owner 2026-12-03, item 10: no MOVE button, no teleport to a tapped tile, no mode).
@@ -9,7 +10,7 @@ import { beginCarry, carriedAt, carryCommand, carryFits, carryTo } from '../src/
  * that can be built on, and is where it is let go. Let go where it does not fit, it waits there in red.
  */
 const T0 = Date.UTC(2026, 11, 3);
-const base = (): BaseDoc => settleDoc(starterBase(T0), T0);
+const base = (): BaseDoc => settleDoc(withStarterCollectors(starterBase(T0)), T0);
 const at = (doc: BaseDoc, id: string) => doc.placed[id]!;
 
 describe('v2 carrying a building', () => {

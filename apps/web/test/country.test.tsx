@@ -202,11 +202,11 @@ describe('the country picker', () => {
   it('uses the v2 identity surface and marks a refused field accessibly', async () => {
     render(<ClaimDialog planetName="Kestrel" onClaim={vi.fn()} onSignIn={vi.fn()} />);
     const dialog = screen.getByRole('dialog');
-    expect(within(dialog).getByRole('heading')).toHaveClass('text-v2-ink');
+    expect(within(dialog).getByRole('heading')).toHaveClass('v2-auth-heading');
     expect(dialog).toHaveAccessibleName(within(dialog).getByRole('heading').textContent);
+    // Nothing typed yet: no complaint, and the press waits for a name.
     expect(within(dialog).getByLabelText('Commander name')).toHaveAttribute('aria-invalid', 'false');
-    await userEvent.setup().click(within(dialog).getByRole('button', { name: 'Continue with this name' }));
-    expect(within(dialog).getByLabelText('Commander name')).toHaveAttribute('aria-invalid', 'true');
+    expect(within(dialog).getByRole('button', { name: 'Continue with this name' })).toBeDisabled();
     await userEvent.setup().type(within(dialog).getByLabelText('Commander name'), 'NewPilot');
     await userEvent.setup().click(within(dialog).getByRole('button', { name: 'Continue with this name' }));
     expect(dialog).toHaveAccessibleName(within(dialog).getByRole('heading').textContent);
@@ -237,13 +237,16 @@ describe('the country picker', () => {
     const user = userEvent.setup();
     const name = screen.getByLabelText('Commander name');
     await user.type(name, 'A');
-    await user.click(screen.getByRole('button', { name: 'Continue with this name' }));
+    // The press is closed until the name is good, so the field says why at once (c014a771 closed it silently).
+    expect(screen.getByRole('button', { name: 'Continue with this name' })).toBeDisabled();
     expect(name).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByText('Use 2–32 letters, numbers, underscores or single spaces, in any language.')).toBeInTheDocument();
     await user.type(name, 'lice');
+    expect(name).toHaveAttribute('aria-invalid', 'false');
     await user.click(screen.getByRole('button', { name: 'Continue with this name' }));
     const password = screen.getByLabelText('Password');
     await user.type(password, 'short');
-    await user.click(screen.getByRole('button', { name: 'Join the galaxy' }));
+    expect(screen.getByRole('button', { name: 'Join the galaxy' })).toBeDisabled();
     expect(password).toHaveAttribute('aria-invalid', 'true');
     expect(name).toHaveAttribute('aria-invalid', 'false');
   });

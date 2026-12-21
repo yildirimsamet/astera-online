@@ -8,6 +8,7 @@ import { machinesOf } from '../src/v2base/machines.js';
 import { ResourceSheet } from '../src/v2base/ResourceSheet.js';
 import { TreeScreen } from '../src/v2base/TreeScreen.js';
 import { treeView } from '../src/v2base/treeModel.js';
+import { withStarterCollectors } from './starterCollectors';
 
 const T0 = Date.UTC(2026, 11, 3);
 
@@ -20,7 +21,7 @@ describe('v2 base localization and storage-full feedback (T-12, T-13)', () => {
   // T-12 (review 2026-12-11, UI-14): no hardcoded English "h"/"d" or "Lab" in Turkish ArmySheet and TreeScreen.
   it('formats ship research times in Turkish without hardcoded "h" suffix in ArmySheet', async () => {
     await i18n.changeLanguage('tr');
-    const start = starterBase(T0);
+    const start = withStarterCollectors(starterBase(T0));
     const doc = settleDoc({
       ...start,
       econ: {
@@ -54,7 +55,7 @@ describe('v2 base localization and storage-full feedback (T-12, T-13)', () => {
 
   it('localizes Lab level and research durations in Turkish TreeScreen node table', async () => {
     await i18n.changeLanguage('tr');
-    const start = starterBase(T0);
+    const start = withStarterCollectors(starterBase(T0));
     const doc = settleDoc({
       ...start,
       econ: {
@@ -86,7 +87,7 @@ describe('v2 base localization and storage-full feedback (T-12, T-13)', () => {
 
   // T-13 (review 2026-12-11, UI-12): when storage is full and collectors have waiting ore, say storage full — not "nothing to collect".
   it('explains that storage is full when collectors have waiting resources but stores are at capacity', () => {
-    const start = starterBase(T0);
+    const start = withStarterCollectors(starterBase(T0));
     const cap = storageCapacity(start.econ).ALLOY;
     const fullDoc = settleDoc({
       ...start,
@@ -103,7 +104,7 @@ describe('v2 base localization and storage-full feedback (T-12, T-13)', () => {
   });
 
   it('still says nothing to collect when storage has room and collectors are empty', () => {
-    const start = starterBase(T0);
+    const start = withStarterCollectors(starterBase(T0));
     const emptyDoc = settleDoc({
       ...start,
       econ: {

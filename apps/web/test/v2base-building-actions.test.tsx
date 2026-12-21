@@ -13,6 +13,7 @@ import { cardOf } from '../src/v2base/cardModel.js';
 import { InfoSheet } from '../src/v2base/InfoSheet.js';
 import { UpgradeSheet } from '../src/v2base/UpgradeSheet.js';
 import { RESOURCE_ART } from '../src/ui/assets.js';
+import { withStarterCollectors } from './starterCollectors';
 
 // The stage's live 3D model needs WebGL; these read the sheet's words.
 vi.mock('../src/v2base/BuildingFigure.js', () => ({ BuildingFigure: () => null }));
@@ -22,7 +23,7 @@ const T0 = Date.UTC(2026, 11, 4);
 const HELD = { ALLOY: 5000, CRYSTAL: 5000, DEUTERIUM: 100 };
 
 function walled(gates: readonly string[] = []): BaseDoc {
-  const d = settleDoc(starterBase(T0), T0);
+  const d = settleDoc(withStarterCollectors(starterBase(T0)), T0);
   return {
     ...d,
     econ: {
@@ -43,7 +44,7 @@ describe('BuildingActions gate tile (G1)', () => {
   /** Owner 2026-12-09 S1: one chosen building's name and level stand over it (NameTag); a wall line's count still heads the row. */
   it('does not draw a single building\'s name in the row, and draws a wall line\'s', () => {
     const later = T0 + 10 * 60_000;
-    const card = cardOf(settleDoc(starterBase(T0), later), 'ref1', later)!;
+    const card = cardOf(settleDoc(withStarterCollectors(starterBase(T0)), later), 'ref1', later)!;
     render(<BuildingActions card={card} now={later} held={HELD} gems={0} row={false} onAction={() => undefined} />);
     expect(document.querySelector('.gk-acts__title')).toBeNull();
     cleanup();
@@ -56,7 +57,7 @@ describe('BuildingActions gate tile (G1)', () => {
   it('a collector holding a little shows a Collect key with the amount', () => {
     const onAction = vi.fn();
     const later = T0 + 10 * 60_000;
-    const card = cardOf(settleDoc(starterBase(T0), later), 'ref1', later)!;
+    const card = cardOf(settleDoc(withStarterCollectors(starterBase(T0)), later), 'ref1', later)!;
     render(<BuildingActions card={card} now={later} held={HELD} gems={0} row={false} onAction={onAction} />);
     const key = screen.getByRole('button', { name: new RegExp(i18n.t('base2.card.collect')) });
     expect(key.textContent).toContain(String(card.collect?.amount));

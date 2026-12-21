@@ -34,7 +34,7 @@ describe('Google Play one-time products (owner prices 2026-12-18)', () => {
     const de = option?.regionalPricingAndAvailabilityConfigs.find((c) => c.regionCode === 'DE');
     expect(tr?.price).toEqual({ currencyCode: 'TRY', units: '15', nanos: 0 });
     expect(de?.price).toEqual({ currencyCode: 'EUR', units: '1', nanos: 190000000 });
-    expect(option?.regionalPricingAndAvailabilityConfigs.every((c) => c.availability === 'AVAILABLE')).toBe(true);
+    expect(new Set(option?.regionalPricingAndAvailabilityConfigs.map((c) => c.availability))).toEqual(new Set(['AVAILABLE']));
     expect(body.regionsVersion).toEqual({ version: '2025/03' });
 
     const engine = playOneTimeProduct(product('astera_cosmetic_engine_ion'), converted);

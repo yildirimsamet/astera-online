@@ -2558,7 +2558,7 @@ button.gk-trow:focus-visible {
   object-fit: contain;
 }
 .gk-cost__part[data-gem-reward] {
-  color: var(--gk-gem, #34d399);
+  color: var(--gk-gem);
 }
 /* what the store cannot pay yet: the warning colour and a dotted line, never colour alone */
 .gk-cost__part[data-short] {
@@ -16441,18 +16441,18 @@ a.gk-donate__card:active { transform: scale(0.96); filter: brightness(1.15); }
   padding: 0 var(--gk-gutter) var(--gk-s5);
   font-family: var(--gk-font-text);
   font-stretch: var(--gk-text-stretch);
-  font-size: 14px;
+  font-size: var(--gk-t-lead);
   line-height: 1.55;
   color: var(--gk-ink);
 }
 .gk.wiki-room :is(h1, h2, h3) { font-family: var(--gk-font-display); font-weight: var(--gk-display-weight); font-stretch: var(--gk-display-stretch); letter-spacing: 0.01em; color: var(--gk-ink); }
-.gk.wiki-room h1 { font-size: 23px; line-height: 1.1; margin: 5px 0 9px; }
-.gk.wiki-room h2 { font-size: 18px; margin: 0 0 11px; }
-.gk.wiki-room h3 { font-size: 15px; }
+.gk.wiki-room h1 { font-size: var(--gk-t-head); line-height: 1.1; margin: 5px 0 9px; }
+.gk.wiki-room h2 { font-size: var(--gk-t-title); margin: 0 0 11px; }
+.gk.wiki-room h3 { font-size: var(--gk-t-lead); }
 .gk.wiki-room p { margin: 0 0 11px; }
 .gk.wiki-room a { color: var(--gk-self); }
-.gk.wiki-room .wiki-lede { font-size: 13px; line-height: 1.5; color: var(--gk-ink-2); }
-.gk.wiki-room .wiki-eyebrow { font-size: 11px; letter-spacing: 0.12em; color: var(--gk-ink-3); }
+.gk.wiki-room .wiki-lede { font-size: var(--gk-t-body); line-height: 1.5; color: var(--gk-ink-2); }
+.gk.wiki-room .wiki-eyebrow { font-size: var(--gk-t-floor); letter-spacing: 0.12em; color: var(--gk-ink-3); }
 /* the tools stay under the thumb as the article scrolls: the way back, the edition */
 .gk.wiki-room .wiki-room-tools {
   display: flex;
@@ -16467,7 +16467,7 @@ a.gk-donate__card:active { transform: scale(0.96); filter: brightness(1.15); }
 .gk.wiki-room .wiki-room-tools .gk-choices { flex: 0 0 auto; margin-left: auto; }
 .gk.wiki-room .wiki-room-back { min-width: 0; flex: 1 1 auto; justify-content: flex-start; }
 .gk.wiki-room .wiki-search { margin: 0 0 var(--gk-s2); }
-.gk.wiki-room .wiki-search input { font-size: 16px; }
+.gk.wiki-room .wiki-search input { font-size: var(--gk-t-number); }
 /* the topics: the kit's rules row, closed until pressed */
 .gk.wiki-room .wiki-menu {
   margin-bottom: var(--gk-s3);
@@ -16476,13 +16476,13 @@ a.gk-donate__card:active { transform: scale(0.96); filter: brightness(1.15); }
   background: linear-gradient(180deg, var(--gk-metal-1), var(--gk-metal-3));
 }
 .gk.wiki-room .wiki-menu summary { min-height: var(--gk-hit); padding: 5px var(--gk-s3); color: var(--gk-ink); }
-.gk.wiki-room .wiki-menu-label { font-size: 11px; color: var(--gk-ink-2); }
-.gk.wiki-room .wiki-menu-current { font-size: 14px; font-weight: 700; color: var(--gk-ink); }
-.gk.wiki-room .wiki-navigation a { min-height: var(--gk-hit); font-size: 13px; color: var(--gk-ink-2); }
+.gk.wiki-room .wiki-menu-label { font-size: var(--gk-t-floor); color: var(--gk-ink-2); }
+.gk.wiki-room .wiki-menu-current { font-size: var(--gk-t-lead); font-weight: 700; color: var(--gk-ink); }
+.gk.wiki-room .wiki-navigation a { min-height: var(--gk-hit); font-size: var(--gk-t-body); color: var(--gk-ink-2); }
 .gk.wiki-room .wiki-navigation a[aria-current='page'] { color: var(--gk-self); }
 /* the home page's breadcrumb only said where you already are */
 .gk.wiki-room .wiki-room-content:has(.wiki-hero) .wiki-breadcrumbs { display: none; }
-.gk.wiki-room .wiki-breadcrumbs { font-size: 12px; color: var(--gk-ink-3); }
+.gk.wiki-room .wiki-breadcrumbs { font-size: var(--gk-t-small); color: var(--gk-ink-3); }
 .gk.wiki-room .wiki-breadcrumbs a { color: var(--gk-ink-2); }
 .gk.wiki-room .wiki-public-link {
   display: inline-flex;
@@ -16492,7 +16492,7 @@ a.gk-donate__card:active { transform: scale(0.96); filter: brightness(1.15); }
   padding: 0 var(--gk-s2);
   border: 1px solid color-mix(in srgb, var(--gk-self) 45%, var(--gk-metal-edge));
   border-radius: 4px;
-  font-size: 12px;
+  font-size: var(--gk-t-small);
   font-weight: 700;
   color: var(--gk-self);
 }
@@ -16505,8 +16505,8 @@ a.gk-donate__card:active { transform: scale(0.96); filter: brightness(1.15); }
   background: linear-gradient(180deg, var(--gk-glass-2), var(--gk-glass));
 }
 .gk.wiki-room .wiki-hero-orbit { display: none; }
-.gk.wiki-room .wiki-hero h1 { font-size: 22px; max-width: none; }
-.gk.wiki-room .wiki-hero .wiki-hero-caption { margin-top: var(--gk-s2); font-size: 11px; color: var(--gk-ink-3); }
+.gk.wiki-room .wiki-hero h1 { font-size: var(--gk-t-head); max-width: none; }
+.gk.wiki-room .wiki-hero .wiki-hero-caption { margin-top: var(--gk-s2); font-size: var(--gk-t-floor); color: var(--gk-ink-3); }
 .gk.wiki-room .wiki-start {
   min-height: var(--gk-hit);
   gap: var(--gk-s3);
@@ -16517,7 +16517,7 @@ a.gk-donate__card:active { transform: scale(0.96); filter: brightness(1.15); }
   color: var(--gk-action-ink);
   font-family: var(--gk-font-display);
   font-weight: var(--gk-display-weight);
-  font-size: 14px;
+  font-size: var(--gk-t-lead);
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
@@ -16533,24 +16533,24 @@ a.gk-donate__card:active { transform: scale(0.96); filter: brightness(1.15); }
   color: var(--gk-ink);
 }
 .gk.wiki-room .wiki-category-card:active { transform: translateY(1px); }
-.gk.wiki-room .wiki-category-card h3 { font-size: 15px; margin: 0 0 4px; }
-.gk.wiki-room .wiki-category-card p { font-size: 12px; line-height: 1.45; color: var(--gk-ink-2); }
+.gk.wiki-room .wiki-category-card h3 { font-size: var(--gk-t-lead); margin: 0 0 4px; }
+.gk.wiki-room .wiki-category-card p { font-size: var(--gk-t-small); line-height: 1.45; color: var(--gk-ink-2); }
 .gk.wiki-room .wiki-category-icon { color: var(--gk-self); }
 /* an article: its rows, figures, tables and notes in the kit's glass */
 .gk.wiki-room .wiki-article-row { padding: var(--gk-s2) 0; border-bottom-color: var(--gk-glass-edge); color: var(--gk-ink); }
-.gk.wiki-room .wiki-toc { padding: var(--gk-s2) 0; margin-bottom: var(--gk-s3); border-color: var(--gk-glass-edge); font-size: 12px; }
+.gk.wiki-room .wiki-toc { padding: var(--gk-s2) 0; margin-bottom: var(--gk-s3); border-color: var(--gk-glass-edge); font-size: var(--gk-t-small); }
 .gk.wiki-room .wiki-toc a { color: var(--gk-ink-2); }
 .gk.wiki-room .wiki-stats { margin: var(--gk-s3) 0; padding: var(--gk-s2) 0; border-color: var(--gk-glass-edge); border-radius: var(--gk-r-sm); background: linear-gradient(180deg, var(--gk-glass-2), var(--gk-glass)); }
-.gk.wiki-room .wiki-stats dt { font-size: 11px; color: var(--gk-ink-2); }
-.gk.wiki-room .wiki-stats dd { font-family: var(--gk-font-display); font-size: 18px; color: var(--gk-ink); }
+.gk.wiki-room .wiki-stats dt { font-size: var(--gk-t-floor); color: var(--gk-ink-2); }
+.gk.wiki-room .wiki-stats dd { font-family: var(--gk-font-display); font-size: var(--gk-t-number); color: var(--gk-ink); }
 .gk.wiki-room .wiki-table-scroll { border-color: var(--gk-glass-edge); border-radius: var(--gk-r-sm); }
-.gk.wiki-room table { font-size: 12px; background: var(--gk-glass); }
-.gk.wiki-room caption { font-size: 11px; color: var(--gk-ink-2); background: var(--gk-glass-2); border-color: var(--gk-glass-edge); }
+.gk.wiki-room table { font-size: var(--gk-t-small); background: var(--gk-glass); }
+.gk.wiki-room caption { font-size: var(--gk-t-floor); color: var(--gk-ink-2); background: var(--gk-glass-2); border-color: var(--gk-glass-edge); }
 .gk.wiki-room :is(th, td) { padding: 7px 9px; border-color: var(--gk-glass-edge); }
-.gk.wiki-room thead th { font-size: 11px; color: var(--gk-ink-2); }
-.gk.wiki-room .wiki-note { font-size: 12px; line-height: 1.5; color: var(--gk-ink-2); border-left: 3px solid var(--gk-self); background: color-mix(in srgb, var(--gk-self) 6%, transparent); padding: var(--gk-s2) var(--gk-s3); border-radius: 0 4px 4px 0; }
+.gk.wiki-room thead th { font-size: var(--gk-t-floor); color: var(--gk-ink-2); }
+.gk.wiki-room .wiki-note { font-size: var(--gk-t-small); line-height: 1.5; color: var(--gk-ink-2); border-left: 3px solid var(--gk-self); background: color-mix(in srgb, var(--gk-self) 6%, transparent); padding: var(--gk-s2) var(--gk-s3); border-radius: 0 4px 4px 0; }
 .gk.wiki-room .wiki-related { border-color: var(--gk-glass-edge); }
-.gk.wiki-room .wiki-related-links a { min-height: var(--gk-hit); border-color: var(--gk-metal-edge); background: linear-gradient(180deg, var(--gk-metal-1), var(--gk-metal-3)); color: var(--gk-ink); font-size: 13px; border-radius: 4px; }
+.gk.wiki-room .wiki-related-links a { min-height: var(--gk-hit); border-color: var(--gk-metal-edge); background: linear-gradient(180deg, var(--gk-metal-1), var(--gk-metal-3)); color: var(--gk-ink); font-size: var(--gk-t-body); border-radius: 4px; }
 /* the editions are names in their own language: no capitals by the room's (Turkish) rules ("ENGLİSH") */
 .gk.wiki-room .wiki-room-tools .gk-choices :is(button, [role='radio']) { text-transform: none; letter-spacing: 0.02em; }
 /* the head already says "Astera Online · Wiki": the welcome keeps its heading for readers only */

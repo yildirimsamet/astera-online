@@ -9,6 +9,7 @@ import {
   storageCapacity,
   type BaseDoc,
 } from '../src/base2d/index.js';
+import { withStarterCollectors } from './fixtures/starterCollectors.js';
 
 const T0 = Date.UTC(2026, 11, 19, 0, 0, 0);
 const zero = { ALLOY: 0, CRYSTAL: 0, DEUTERIUM: 0 };
@@ -25,7 +26,8 @@ describe('the new rewarded placements', () => {
 /** Owner 2026-12-19: "1 saatlik üretim şimdi" — each collector's hour of output, into storage. */
 describe('collector hour', () => {
   it('adds one hour of every working collector to storage', () => {
-    const doc = starterBase(T0);
+    const start = withStarterCollectors(starterBase(T0));
+    const doc: BaseDoc = { ...start, econ: { ...start.econ, resources: zero } };   // the 2 500 starting crystal fills CC 1's store
     const out = collectorHour(doc, T0);
     const perHour = (type: 'ALLOY_REFINERY' | 'CRYSTAL_EXTRACTOR') => doc.econ.buildings
       .filter((b) => b.type === type).reduce((sum, b) => sum + collectorPerHour(b.type, b.level), 0);
@@ -37,7 +39,7 @@ describe('collector hour', () => {
   });
 
   it('stops at what storage holds', () => {
-    const base = starterBase(T0);
+    const base = withStarterCollectors(starterBase(T0));
     const cap = storageCapacity(base.econ);
     const doc: BaseDoc = { ...base, econ: { ...base.econ, resources: { ...base.econ.resources, ALLOY: cap.ALLOY - 3 } } };
     const out = collectorHour(doc, T0);
@@ -46,13 +48,13 @@ describe('collector hour', () => {
   });
 
   it('a collector being upgraded makes nothing', () => {
-    const base = starterBase(T0);
+    const base = withStarterCollectors(starterBase(T0));
     const doc: BaseDoc = { ...base, econ: { ...base.econ, buildings: base.econ.buildings.map((b) => b.type === 'ALLOY_REFINERY' ? { ...b, upgradeEndsAt: T0 + 3_600_000 } : b) } };
     expect(collectorHour(doc, T0).gained.ALLOY).toBe(0);
   });
 
   it('leaves the collectors, their stock and the production clock as they were', () => {
-    const doc = settleDoc(starterBase(T0), T0 + 600_000);
+    const doc = settleDoc(withStarterCollectors(starterBase(T0)), T0 + 600_000);
     const out = collectorHour(doc, T0 + 600_000);
     expect(out.doc.econ.buildings).toEqual(doc.econ.buildings);
     expect(out.doc.econ.collectedAt).toBe(doc.econ.collectedAt);

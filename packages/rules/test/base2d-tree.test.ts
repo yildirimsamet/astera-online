@@ -6,6 +6,7 @@ import {
   shipCanFight, storageCapacity, trainSeconds, treeNodeSpec, type BaseBuilding, type BaseDoc, type TreeNodeId,
 } from '../src/base2d/index.js';
 import { fleetAfterBattle, type FleetShip, type SiegeResult } from '../src/siege2d/index.js';
+import { withStarterCollectors } from './fixtures/starterCollectors.js';
 
 /** The branching research tree (docs/arastirma-agaci-plani-2026-12-06.md, Faz 1). One test per rule of the spec. */
 const T0 = 1_000_000_000_000;
@@ -13,7 +14,7 @@ const H = 3_600_000;
 type Levels = Partial<Record<TreeNodeId, number>>;
 
 function base(tree?: Levels, lab = 8, extra: BaseBuilding[] = [], km = 8): BaseDoc {
-  const start = starterBase(T0);
+  const start = withStarterCollectors(starterBase(T0));
   return {
     ...start,
     ...(tree ? { tree } : {}),

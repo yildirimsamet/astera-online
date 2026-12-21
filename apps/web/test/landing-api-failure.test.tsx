@@ -46,8 +46,10 @@ it('offers the existing account-free Academy after a cold API outage', async () 
   expect(document.documentElement).not.toHaveAttribute('data-public-surface');
 });
 
+// A first visit in the app opens the guest Academy like the web (ffbc574b); a returning pilot gets the recovery screen.
 it('keeps the compact native connection recovery screen', async () => {
   vi.stubEnv('VITE_ASTERA_PLATFORM', 'native-production');
+  localStorage.setItem('astera.training-entry.dismissed', '1');
   show();
   await screen.findByRole('button', { name: 'Try again' });
   expect(document.querySelector('[data-public-landing]')).toBeNull();

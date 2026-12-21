@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { COMMUNITY_POLICY_VERSION } from '@astera/rules';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
@@ -9,7 +11,10 @@ import { ClaimDialog } from '../src/onboarding/ClaimDialog.js';
 */
 it('keeps the claim sheet above an open cookie bar', () => {
   render(<ClaimDialog planetName="Kestrel" onClaim={vi.fn(() => Promise.resolve())} onSignIn={vi.fn()} />);
-  expect(screen.getByRole('dialog')).toHaveClass('pb-[var(--consent-h,0px)]');
+  // The framed auth scrim (b8f261ea) stands on the bar's height from its stylesheet.
+  expect(screen.getByRole('dialog')).toHaveClass('v2-auth-scrim');
+  const rule = /\.v2-auth-scrim\s*\{([^}]*)\}/.exec(readFileSync(resolve('src/v2base/v2base.css'), 'utf8'))?.[1] ?? '';
+  expect(rule).toMatch(/padding:[^;]*var\(--consent-h, 0px\)/);
 });
 
 /*

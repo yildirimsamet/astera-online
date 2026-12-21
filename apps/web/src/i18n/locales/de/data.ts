@@ -357,7 +357,7 @@ export const vocabulary = {
       tag: "Schützt Verbündete unter seiner Kuppel",
       role: "Ein schwerer Begleiter, der bei verbündeten Schiffen bleibt und eine schützende Kuppel um sich aufbaut.",
       pitch: "Scharfschützen und Bomber unter seiner Kuppel sind vor Beschuss von außen sicher. Sein eigener Schaden ist gering.",
-      detail: "Der Wächter stellt sich zu den Verbündeten unter dem stärksten Beschuss und baut seine Kuppel auf. Sie hält Schüsse von außen ab; ein Gegner, der hineinkommt, feuert frei. Abgenutzt fällt die Kuppel eine Weile aus, ein EMP schaltet sie sofort ab.",
+      detail: "Der Wächter stellt sich zu den Verbündeten unter dem stärksten Beschuss und baut seine Kuppel auf. Die Kuppel hält Schüsse von außen ab; ein Gegner, der hineinkommt, feuert frei. Abgenutzt fällt sie eine Weile aus, ein EMP schaltet sie sofort ab.",
     },
     LANCER: {
       name: "Lanzer",

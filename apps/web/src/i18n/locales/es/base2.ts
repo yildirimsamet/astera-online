@@ -494,7 +494,7 @@ export const base2 = {
     BUILDING: "Construcción en curso: el siguiente paso se abre en cuanto termine",
     WELCOME: "Abre tus recompensas de bienvenida de 7 días: el día 1 te prepara para Centro de Mando 2",
     welcomeEyebrow: "Último paso",
-    welcomeTitle: "Recompensas de bienvenida (7 días)",
+    welcomeTitle: "Bienvenida: 7 días",
     openBuild: "Tienda",
     openArmy: "Ejército",
     openWelcome: "Recompensas",

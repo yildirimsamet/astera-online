@@ -1,6 +1,6 @@
 import {
   CAPSULES, LAB_CAPSULES, MODULES, V2_WALLS_ENABLED, MODULE_IDS, MODULE_MAX_LEVEL, SHIPS, SHIP_TYPES, applyCommand, armyCapacity, capsuleCapacity, capsulesCount, rebuildCost, rebuildDeuterium,
-  moduleLevel, moduleSlots, researchLevel, researchStep, speedUpGems, trainSeconds, wornModules, workshopLevel,
+  moduleLevel, moduleSlots, researchLevel, researchStep, speedUpGems, trainLockedAt, trainSeconds, wornModules, workshopLevel,
   type ArmyShip, type BaseCommand, type BaseDoc, type CapsuleType, type LabCapsuleType, type ModuleId, type Researching, type ShipType, type StoredResource,
 } from '@astera/rules/base2d';
 
@@ -171,19 +171,17 @@ export function hangarFleet(army: readonly ArmyShip[]): HangarRow[] {
 export function readyArmy(doc: BaseDoc): { used: number; cap: number } {
   return { used: housingOf(doc.army), cap: armyCapacity(doc.econ.buildings) };
 }
-const shipyardLevel = (doc: BaseDoc): number => Math.max(0, ...doc.econ.buildings.filter((b) => b.type === 'SHIPYARD').map((b) => b.level));
 const capsuleLabLevel = (doc: BaseDoc): number => Math.max(0, ...doc.econ.buildings.filter((b) => b.type === 'CAPSULE_LAB').map((b) => b.level));
 
 /** `doc` must be settled to `now`. */
 export function armyView(doc: BaseDoc, now: number): ArmyView {
-  const yard = shipyardLevel(doc);
   const capLab = capsuleLabLevel(doc);
   const ships = SHIP_TYPES.map((ship): ShipRow => {
     const spec = SHIPS[ship];
     const level = researchLevel(doc, ship);
     return {
       ship, level, housing: spec.housing, cost: spec.trainCost[level - 1] ?? 0, resource: spec.trainResource, deuterium: spec.trainDeuterium, seconds: trainSeconds(ship, doc),
-      locked: yard < spec.shipyardLevel ? spec.shipyardLevel : null,
+      locked: trainLockedAt(doc, ship),
       refusal: refusalOf(doc, { kind: 'TRAIN', ship, count: 1 }, now),
       inArmy: doc.army.filter((s) => s.ship === ship).length,
       wounded: doc.army.filter((s) => s.ship === ship && s.hpLost > 0).length,

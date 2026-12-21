@@ -207,12 +207,12 @@ describe('v2 raids fly the galaxy', () => {
   /** Owner 2026-12-03 + 12-11: in orbit the defender builds and sends ships; only the layout stays as it may have been seen. */
   it('an enemy in orbit freezes the layout and nothing else', async () => {
     await arrive(await fly(atk, def));
-    const move = () => def.call('POST', '/api/v2/base/move', { id: 'ref1', x: 12, y: 30 });
+    const move = () => def.call('POST', '/api/v2/base/move', { id: 'dock1', x: 12, y: 30 });
     expect((await move()).json()).toMatchObject({ error: 'ENEMY_IN_ORBIT' });
-    expect((await def.call('POST', '/api/v2/base/layout', { moves: [{ id: 'ref1', x: 12, y: 30 }] })).json()).toMatchObject({ error: 'ENEMY_IN_ORBIT' });
+    expect((await def.call('POST', '/api/v2/base/layout', { moves: [{ id: 'dock1', x: 12, y: 30 }] })).json()).toMatchObject({ error: 'ENEMY_IN_ORBIT' });
     const built = await def.call('POST', '/api/v2/base/place', { type: 'BASTION', x: 10, y: 10 });
     expect(built.statusCode, built.body).toBe(200);
-    expect((await atk.call('POST', '/api/v2/base/move', { id: 'ref1', x: 12, y: 30 })).statusCode).toBe(200);
+    expect((await atk.call('POST', '/api/v2/base/move', { id: 'dock1', x: 12, y: 30 })).statusCode).toBe(200);
     // Its ships may still leave: to fight the raider's own empty base, say.
     expect((await launch(def, atk, { SWARM: 2 })).statusCode).toBe(200);
     await atk.call('POST', `/api/v2/raids/${(await raids(atk))[0]!.id}/abort`);
@@ -244,8 +244,8 @@ describe('v2 raids fly the galaxy', () => {
     await atk.call('POST', `/api/v2/raids/${(await raids(atk))[0]!.id}/scout`);
     expect((await def.call('POST', '/api/v2/base/upgrade', { id: 'ext1' })).json()).toMatchObject({ error: 'UNDER_ATTACK' });
     expect((await def.call('POST', '/api/v2/base/place', { type: 'BASTION', x: 4, y: 4 })).json()).toMatchObject({ error: 'UNDER_ATTACK' });
-    expect((await def.call('POST', '/api/v2/base/move', { id: 'ref1', x: 12, y: 30 })).json()).toMatchObject({ error: 'UNDER_ATTACK' });
-    expect((await def.call('POST', '/api/v2/base/layout', { moves: [{ id: 'ref1', x: 12, y: 30 }] })).json()).toMatchObject({ error: 'UNDER_ATTACK' });
+    expect((await def.call('POST', '/api/v2/base/move', { id: 'dock1', x: 12, y: 30 })).json()).toMatchObject({ error: 'UNDER_ATTACK' });
+    expect((await def.call('POST', '/api/v2/base/layout', { moves: [{ id: 'dock1', x: 12, y: 30 }] })).json()).toMatchObject({ error: 'UNDER_ATTACK' });
     expect((await launch(def, other, { SWARM: 2 })).json()).toMatchObject({ error: 'UNDER_ATTACK' });
     const doc = (await t.view(def)).doc;
     const site = doc.econ.buildings.find((b) => b.type === 'BASTION');

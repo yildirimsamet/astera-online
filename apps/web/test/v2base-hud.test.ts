@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { collectorPerHour, collectorResource, settleDoc, starterBase, type BaseDoc, type StoredResource } from '@astera/rules/base2d';
 import { baseViewSchema, type BaseViewWire } from '../src/api/v2Schemas.js';
 import { baseStock, hudOf, layoutMoment, serverClock, busyIds, nextChange, timeLeft } from '../src/v2base/hudModel.js';
+import { withStarterCollectors } from './starterCollectors';
 
 /**
  * v2 STEP 4.3 (notebook §10.7, EN-21). The base HUD reads the base the server sent, settled on
@@ -16,7 +17,7 @@ function view(doc: BaseDoc, extra: Partial<BaseViewWire> = {}): BaseViewWire {
 describe('v2 base HUD', () => {
   // A new base holds fuel for its first flights (owner 2026-12-03: deuterium early), so all three stores show.
   it('shows the starter base: its stores with their caps, gems, one free builder, no shield', () => {
-    const hud = hudOf(view(starterBase(T0)), T0);
+    const hud = hudOf(view(withStarterCollectors(starterBase(T0))), T0);
     expect(hud.resources.map((r) => r.id)).toEqual(['ALLOY', 'CRYSTAL', 'DEUTERIUM']);
     expect(hud.resources[0]).toMatchObject({ amount: 750 });
     expect(hud.resources[0]!.cap).toBeGreaterThan(0);
@@ -27,15 +28,15 @@ describe('v2 base HUD', () => {
   });
 
   it('gives the shell’s one top bar its stores: the same bar on the galaxy and on the base (K5)', () => {
-    const stock = baseStock(hudOf(view(starterBase(T0)), T0));
+    const stock = baseStock(hudOf(view(withStarterCollectors(starterBase(T0))), T0));
     expect(Object.keys(stock)).toEqual(['alloy', 'crystal', 'deuterium']);
     expect(stock.alloy.value).toBe(750);
     expect(stock.alloy.cap).toBeGreaterThan(0);
-    expect(baseStock({ ...hudOf(view(starterBase(T0)), T0), resources: [] }).deuterium).toEqual({ value: 0, cap: 0 });
+    expect(baseStock({ ...hudOf(view(withStarterCollectors(starterBase(T0))), T0), resources: [] }).deuterium).toEqual({ value: 0, cap: 0 });
   });
 
   it('reads each store\'s hourly rate from the collectors that are working, so the bar can show "+N" (owner 2026-12-06)', () => {
-    const doc = starterBase(T0);
+    const doc = withStarterCollectors(starterBase(T0));
     const hud = hudOf(view(doc), T0);
     const expected = (id: StoredResource) => doc.econ.buildings
       .filter((b) => collectorResource(b.type) === id && b.upgradeEndsAt === undefined)
@@ -46,7 +47,7 @@ describe('v2 base HUD', () => {
   });
 
   it('a collector being upgraded makes nothing, so it leaves the rate', () => {
-    const doc = starterBase(T0);
+    const doc = withStarterCollectors(starterBase(T0));
     const collector = doc.econ.buildings.find((b) => collectorResource(b.type) === 'ALLOY' && b.level > 0)!;
     const upgrading: BaseDoc = { ...doc, econ: { ...doc.econ, buildings: doc.econ.buildings.map((b) => (b.id === collector.id ? { ...b, upgradeEndsAt: T0 + 60_000 } : b)) } };
     const before = hudOf(view(doc), T0).resources.find((r) => r.id === 'ALLOY')!.perHour;
@@ -55,7 +56,7 @@ describe('v2 base HUD', () => {
   });
 
   it('a resource the base can neither hold nor has stays out of the bar until its storage stands', () => {
-    const doc = starterBase(T0);
+    const doc = withStarterCollectors(starterBase(T0));
     const tank: BaseDoc = { ...doc, econ: { ...doc.econ, buildings: [...doc.econ.buildings, { id: 'dt', type: 'DEUTERIUM_STORAGE', level: 1 }] } };
     expect(hudOf(view(tank), T0).resources.map((r) => r.id)).toEqual(['ALLOY', 'CRYSTAL', 'DEUTERIUM']);
     const looted: BaseDoc = { ...doc, econ: { ...doc.econ, resources: { ...doc.econ.resources, DEUTERIUM: 3 } } };
@@ -63,14 +64,14 @@ describe('v2 base HUD', () => {
   });
 
   it('counts a builder busy while an upgrade runs, and free again once its time has passed', () => {
-    const doc = starterBase(T0);
+    const doc = withStarterCollectors(starterBase(T0));
     const busy: BaseDoc = { ...doc, econ: { ...doc.econ, buildings: doc.econ.buildings.map((b) => (b.type === 'ALLOY_REFINERY' ? { ...b, upgradeEndsAt: T0 + 60_000 } : b)) } };
     expect(hudOf(view(busy), T0).builders).toEqual({ idle: 0, total: 1 });
     expect(hudOf(view(busy), T0 + 61_000).builders).toEqual({ idle: 1, total: 1 });
   });
 
   it('runs the shield down to zero, never below', () => {
-    const v = view(starterBase(T0), { shieldUntil: new Date(T0 + 3_600_000).toISOString() });
+    const v = view(withStarterCollectors(starterBase(T0)), { shieldUntil: new Date(T0 + 3_600_000).toISOString() });
     expect(hudOf(v, T0).shieldLeftMs).toBe(3_600_000);
     expect(hudOf(v, T0 + 3_000_000).shieldLeftMs).toBe(600_000);
     expect(hudOf(v, T0 + 4_000_000).shieldLeftMs).toBe(0);
@@ -83,7 +84,7 @@ describe('v2 base HUD', () => {
   });
 
   it('moves the drawn base only when an upgrade or clearing finishes, not every second', () => {
-    const doc = starterBase(T0);
+    const doc = withStarterCollectors(starterBase(T0));
     const busy: BaseDoc = { ...doc, econ: { ...doc.econ, buildings: doc.econ.buildings.map((b) => (b.type === 'ALLOY_REFINERY' ? { ...b, upgradeEndsAt: T0 + 60_000 } : b)),
       otherJobs: [{ id: 'o1', endsAt: T0 + 30_000 }] } };
     expect(layoutMoment(busy, T0 + 10_000)).toBe(T0);
@@ -95,7 +96,7 @@ describe('v2 base HUD', () => {
 
 describe('v2 busy sites', () => {
   it('names the buildings being upgraded and the debris being cleared, until their clocks run out', () => {
-    const d = settleDoc(starterBase(Date.UTC(2026, 11, 2)), Date.UTC(2026, 11, 2));
+    const d = settleDoc(withStarterCollectors(starterBase(Date.UTC(2026, 11, 2))), Date.UTC(2026, 11, 2));
     const now = d.econ.settledAt;
     const doc = { ...d,
       econ: { ...d.econ, buildings: d.econ.buildings.map((b) => (b.id === 'cc' ? { ...b, upgradeEndsAt: now + 10_000 } : b)) },
@@ -117,7 +118,7 @@ describe('v2 timers end on time', () => {
   });
 
   it('wakes the clock at the next job end (upgrade, other job or clearing), not at the next whole second', () => {
-    const d = settleDoc(starterBase(T0), T0);
+    const d = settleDoc(withStarterCollectors(starterBase(T0)), T0);
     const now = d.econ.settledAt;
     expect(nextChange(d, now)).toBeNull();
     const doc: BaseDoc = { ...d,

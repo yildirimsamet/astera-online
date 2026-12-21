@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { applyCommand, ccBlockers, settleDoc, speedUpGems, starterBase, type BaseDoc } from '@astera/rules/base2d';
 import { commandRequest } from '../src/api/v2Commands.js';
 import { cardOf, clearRow, rowCardOf, selectItem, selectedIds, toggleRowSelection, wallRow } from '../src/v2base/cardModel.js';
+import { withStarterCollectors } from './starterCollectors';
 
 /**
  * v2 STEP 4.4 (notebook §10.7). Tapping a thing opens its card: what it is, its level, what the
@@ -9,7 +10,7 @@ import { cardOf, clearRow, rowCardOf, selectItem, selectedIds, toggleRowSelectio
  * to finish a running upgrade, and what a collector holds.
  */
 const T0 = Date.UTC(2026, 11, 2);
-const base = (): BaseDoc => settleDoc(starterBase(T0), T0);
+const base = (): BaseDoc => settleDoc(withStarterCollectors(starterBase(T0)), T0);
 const rich = (): BaseDoc => ({ ...base(), econ: { ...base().econ, resources: { ALLOY: 5000, CRYSTAL: 5000, DEUTERIUM: 0 } } });
 /** With the rest of what Command Center 1 allows built, so the Command Center may rise (owner 2026-12-15). */
 function built(doc: BaseDoc): BaseDoc {

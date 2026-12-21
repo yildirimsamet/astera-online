@@ -1,7 +1,7 @@
 import { and, eq } from 'drizzle-orm';
 import { pino } from 'pino';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { SHIPS, shipMaxHp, storageCapacity, type ArmyShip } from '@astera/rules/base2d';
+import { shipMaxHp, storageCapacity, trainSeconds, type ArmyShip } from '@astera/rules/base2d';
 import { buildings, missions, planets, players, scheduledEvents, seasons, shards, units, v2Bases } from '../src/db/schema.js';
 import { EventWorker } from '../src/worker/loop.js';
 import { baseViewSchema } from '../../web/src/api/v2Schemas.js';
@@ -73,16 +73,16 @@ describe('v2 base on a galaxy world', () => {
 
   it('keeps resources on the planet only: what is spent leaves it, what lands there is the base’s', async () => {
     const me = await t.commander('Ada');
-    expect((await base(me)).doc.econ.resources).toEqual({ ALLOY: 750, CRYSTAL: 750, DEUTERIUM: 50 });
+    expect((await base(me)).doc.econ.resources).toEqual({ ALLOY: 750, CRYSTAL: 2_500, DEUTERIUM: 50 });   // starting crystal (c014a771)
     const { planet, doc } = await worldOf(me);
-    expect([planet.alloy, planet.crystal, planet.deuterium]).toEqual([750, 750, 50]);
+    expect([planet.alloy, planet.crystal, planet.deuterium]).toEqual([750, 2_500, 50]);
     expect(doc.econ.resources).toEqual({ ALLOY: 0, CRYSTAL: 0, DEUTERIUM: 0 });
     const r = await me.call('POST', '/api/v2/base/place', { type: 'SHIPYARD', x: 8, y: 8 });
     expect(r.statusCode, r.body).toBe(200);
     const after = baseViewSchema.parse(r.json());
     const left = (await worldOf(me)).planet;
     expect([left.alloy, left.crystal]).toEqual([after.doc.econ.resources.ALLOY, after.doc.econ.resources.CRYSTAL]);
-    expect(left.alloy + left.crystal).toBeLessThan(1500);
+    expect(left.alloy + left.crystal).toBeLessThan(750 + 2_500);
     await t.db.update(planets).set({ alloy: left.alloy + 12.5, deuterium: 7 }).where(eq(planets.id, planet.id));
     expect((await base(me)).doc.econ.resources).toEqual({ ALLOY: left.alloy + 12, CRYSTAL: left.crystal, DEUTERIUM: 7 });
   });
@@ -122,14 +122,15 @@ describe('v2 base on a galaxy world', () => {
   it('a trained ship stands in the galaxy the moment it is ready', async () => {
     const me = await t.commander('Ada');
     await yard(me);
+    const each = trainSeconds('SWARM', (await base(me)).doc) * 1000;   // the onboarding's pace at KM 1 (owner 2026-12-21)
     const r = await me.call('POST', '/api/v2/shipyard/train', { ship: 'SWARM', count: 2 });
     expect(r.statusCode, r.body).toBe(200);
     expect(await homeUnits(me)).toEqual({});
-    t.later(SHIPS.SWARM.trainSeconds * 1000);
+    t.later(each);
     expect((await base(me)).doc.army).toHaveLength(1);
     await tick();
     expect(await homeUnits(me)).toEqual({ SWARM: 1 });
-    t.later(SHIPS.SWARM.trainSeconds * 1000);
+    t.later(each);
     await tick();
     expect(await homeUnits(me)).toEqual({ SWARM: 2 });
     expect((await base(me)).doc.army).toHaveLength(2);
@@ -139,10 +140,11 @@ describe('v2 base on a galaxy world', () => {
   it('a base has one due moment booked, and an order that moves it moves the booking', async () => {
     const me = await t.commander('Ada');
     await yard(me);
+    const each = trainSeconds('SWARM', (await base(me)).doc) * 1000;
     await me.call('POST', '/api/v2/shipyard/train', { ship: 'SWARM', count: 1 });
     await me.call('POST', '/api/v2/shipyard/train', { ship: 'SWARM', count: 1 });
     const booked = async () => (await t.db.select().from(scheduledEvents).where(and(eq(scheduledEvents.kind, 'base_due'), eq(scheduledEvents.status, 'pending')))).map((e) => e.resolveAt.getTime());
-    expect(await booked()).toEqual([t.clock.now().getTime() + SHIPS.SWARM.trainSeconds * 1000]);
+    expect(await booked()).toEqual([t.clock.now().getTime() + each]);
     await me.call('DELETE', '/api/v2/shipyard/queue/0');
     await me.call('DELETE', '/api/v2/shipyard/queue/0');
     expect(await booked()).toEqual([]);
@@ -194,7 +196,7 @@ describe('v2 base on a galaxy world', () => {
     await t.setHome(me, { army: [{ ship: 'SWARM', level: 1, hpLost: 0 }] });
     const seen = (await me.call('GET', '/api/planet')).json<{ planet: Record<string, unknown>; fleet: Record<string, number> }>();
     const cap = storageCapacity(view.doc.econ);
-    expect(seen.planet).toMatchObject({ alloy: 750, crystal: 750, deuterium: 50, alloyCap: cap.ALLOY, crystalCap: cap.CRYSTAL, deuteriumCap: cap.DEUTERIUM,
+    expect(seen.planet).toMatchObject({ alloy: 750, crystal: 2_500, deuterium: 50, alloyCap: cap.ALLOY, crystalCap: cap.CRYSTAL, deuteriumCap: cap.DEUTERIUM,
       alloyPerHour: 0, crystalPerHour: 0, deuteriumPerHour: 0, vaultFloor: 0 });
     expect(seen.fleet).toMatchObject({ SWARM: 1 });
   });

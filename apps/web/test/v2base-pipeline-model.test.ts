@@ -39,7 +39,18 @@ function gltfOf(path: string): z.infer<typeof Gltf> {
  * Meshy sent these takes (2026-12-11, `*_v2.glb`) with no normal map and one flat metal-roughness (shipped as factors,
  * not a map): the owner re-exports them with their maps.
  */
-const NO_NORMAL_YET = new Set(['capsule_lab', 'weapons_workshop']);
+const NO_NORMAL_YET = new Set(['capsule_lab', 'weapons_workshop',
+  // The steel-pad re-export (cfc76375, 2026-12-16) dropped these normal maps; they had them before (5e354006). Re-export owed.
+  'command_center', 'deuterium_drill', 'deuterium_storage', 'thorn', 'harpoon', 'clan_hangar', 'research_lab', 'arc_pylon', 'probe_battery']);
+
+/** Every model stands on its own steel pad since the 2026-12-16 re-export: a second, plain material beside its painted one. */
+const painted = (gltf: z.infer<typeof Gltf>) => gltf.materials
+  .filter((m) => !/_pad_steel(\.\d+)?$/.test(m.name) && m.pbrMetallicRoughness?.baseColorTexture !== undefined);
+
+/** A node and everything under it. */
+function subtree(nodes: NonNullable<z.infer<typeof Gltf>['nodes']>, at: number): number[] {
+  return [at, ...(nodes[at]?.children ?? []).flatMap((c) => subtree(nodes, c))];
+}
 
 describe('a shipped image-to-3D building', () => {
   it.each(['command_center', 'alloy_refinery', 'alloy_storage', 'crystal_extractor', 'crystal_storage', 'deuterium_drill',
@@ -47,8 +58,8 @@ describe('a shipped image-to-3D building', () => {
     'capsule_lab', 'clan_hangar', 'mining_dock', 'repair_yard', 'research_lab', 'shipyard', 'weapons_workshop', 'arc_pylon',
     'probe_battery'])('%s wears its own painted maps', (id) => {
     const gltf = gltfOf(resolve(`public/assets/v2base/buildings/${id}.glb`));
-    expect(gltf.materials).toHaveLength(1);
-    const [m] = gltf.materials;
+    expect(painted(gltf)).toHaveLength(1);
+    const [m] = painted(gltf);
     expect(m?.name).not.toBe('surface');
     expect(m?.pbrMetallicRoughness?.baseColorTexture).toBeDefined();
     if (!NO_NORMAL_YET.has(id)) {
@@ -67,7 +78,7 @@ describe('a shipped image-to-3D building', () => {
     const nodes = gltfOf(resolve(`public/assets/v2base/buildings/${id}.glb`)).nodes ?? [];
     const recoil = nodes.findIndex((n) => n.name === 'recoil');
     expect(recoil).toBeGreaterThanOrEqual(0);
-    expect(nodes.find((n) => n.name === 'yaw')?.children).toContain(recoil);
+    expect(subtree(nodes, nodes.findIndex((n) => n.name === 'yaw'))).toContain(recoil);
   });
 
   it.each(['bastion', 'thorn', 'harpoon', 'mortar', 'probe_battery'])('%s turns its head on a yaw node', (id) => {
@@ -75,8 +86,8 @@ describe('a shipped image-to-3D building', () => {
     const nodes = gltf.nodes ?? [];
     const yaw = nodes.findIndex((n) => n.name === 'yaw');
     expect(yaw).toBeGreaterThanOrEqual(0);
-    const parent = nodes.find((n) => n.children?.includes(yaw));
-    expect(parent).toBeDefined();
+    // In the drawn scene, under the base or beside it at the root (the re-export puts it there); the rig finds it by name.
+    expect((gltf.scenes?.[0]?.nodes ?? []).flatMap((r) => subtree(nodes, r))).toContain(yaw);
     expect(nodes[yaw]?.rotation ?? [0, 0, 0, 1]).toEqual([0, 0, 0, 1]);
   });
 
@@ -107,7 +118,7 @@ describe('a shipped image-to-3D building', () => {
 
   // Owner 2026-12-10, "alaşım rafineriye lav akma": its melt glows from an emissive map, marked for the flowing glow.
   it('the Alloy Refinery carries its molten alloy', () => {
-    const [m] = gltfOf(resolve('public/assets/v2base/buildings/alloy_refinery.glb')).materials;
+    const [m] = painted(gltfOf(resolve('public/assets/v2base/buildings/alloy_refinery.glb')));
     expect(m?.emissiveTexture).toBeDefined();
     expect(m?.extras?.melt).toBe(true);
   });

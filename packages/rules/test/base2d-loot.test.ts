@@ -23,8 +23,8 @@ describe('base2d loot', () => {
 
   it('splits the stored pool over the Command Center and storages by capacity and offers the KM share of each', () => {
     const t = lootTable(base(1, [{ id: 'gs', type: 'ALLOY_STORAGE', level: 1 }], { ALLOY: 1000, CRYSTAL: 500, DEUTERIUM: 0 }), 1);
-    expect(t.perBuilding.cc).toEqual({ ALLOY: 80, CRYSTAL: 100 });   // 400 of 1000 alloy, all 500 crystal; 20 %
-    expect(t.perBuilding.gs).toEqual({ ALLOY: 120 });
+    expect(t.perBuilding.cc).toEqual({ ALLOY: 100, CRYSTAL: 100 });   // 500 of 1000 alloy (CC 1 and the storage hold 1 500 each), all 500 crystal; 20 %
+    expect(t.perBuilding.gs).toEqual({ ALLOY: 100 });
     expect(t.total).toEqual({ ALLOY: 200, CRYSTAL: 100, DEUTERIUM: 0 });
   });
 

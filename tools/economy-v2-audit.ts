@@ -15,7 +15,6 @@ import {
   COC_TRAPS,
   SHIPS,
   SHIP_TYPES,
-  TECHS,
   armyCapacity,
   buildSeconds,
   buildingStorage,
@@ -50,7 +49,7 @@ import {
   type LootTable,
   type ShipType,
   type StoredResource,
-  type TechId,
+  type TreeLevels,
 } from '../packages/rules/src/base2d/index.js';
 import {
   SIEGE,
@@ -123,9 +122,12 @@ function shipLevelAtKm(ship: ShipType, km: number): number {
   return level;
 }
 
-function producerTechsAt(km: number): TechId[] {
-  const lab = topLevelAt('RESEARCH_LAB', km);
-  return TECHS.filter((t) => t.branch === 'PRODUCER' && t.lab <= lab).map((t) => t.id);
+/**
+ * The levelled research tree (2846114b) replaced the per-lab tech list this audit summed, and a tree's levels are the
+ * player's own picks, not a function of the KM: the "with research" columns now measure an untouched tree.
+ */
+function producerTechsAt(_km: number): TreeLevels {
+  return {};
 }
 
 function docksForKm(km: number): number {
@@ -225,7 +227,7 @@ interface PassiveRow {
   drills: string;
   baseIncome: Res3;
   techIncome: Res3;
-  techs: TechId[];
+  techs: TreeLevels;
   baseStorage: Res3;
   techStorage: Res3;
   hoursToFillAlloy: number;
@@ -475,7 +477,6 @@ function buildArmyForCapacity(km: number, cap: number): BuiltArmy {
     remaining -= extra * SHIPS.SNIPER.housing;
   }
 
-  const techs = producerTechsAt(km);
   const levels: Partial<Record<ShipType, number>> = {};
   const ships: ArmyShip[] = [];
   const cost = zeroRes();
@@ -490,7 +491,7 @@ function buildArmyForCapacity(km: number, cap: number): BuiltArmy {
     const spec = SHIPS[ship];
     cost[spec.trainResource] += spec.trainCost[lv - 1]! * n;
     trainSec += spec.trainSeconds * n;
-    trainSecTech += trainSeconds(ship, techs) * n;
+    trainSecTech += trainSeconds(ship) * n;
     for (let i = 0; i < n; i++) ships.push({ ship, level: lv, hpLost: 0 });
   }
 
