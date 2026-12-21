@@ -108,6 +108,10 @@ export function roomLight(gl: THREE.WebGLRenderer): THREE.Texture {
   rooms.set(gl, texture);
   return texture;
 }
+/** A restored context is a new one: the room light baked on the old one is gone with it. */
+export function forgetRoomLight(gl: THREE.WebGLRenderer): void {
+  rooms.delete(gl);
+}
 
 export function BuildingModels(props: Props) {
   // Regroup only when items or a construction site's stage change, not on every live tick.

@@ -17,6 +17,7 @@ import { captureMessage, init as startSentry } from '@sentry/react';
 import { startAnalytics } from './lib/analytics.js';
 import { crashRootHooks, droppedRowWarning, startCrashReports } from './lib/crashReports.js';
 import { installChunkReload } from './lib/chunkReload.js';
+import { installContextRestoreGuard } from './lib/webglResilience.js';
 import { onDroppedListItem } from './api/tolerantList.js';
 import { startPlayerAnalytics } from './lib/playerAnalytics/runtime.js';
 import { configureH5Ads } from './lib/h5.js';
@@ -107,6 +108,7 @@ function start(): void {
   syncDocumentLanguage();
   // A page translator rewrites React's text nodes; an update must not crash on them (Sentry WEB-4).
   tolerateForeignDomEdits();
+  installContextRestoreGuard(window);
 
   /**
    * Measurement, and it is deliberately the last thing set up and the first thing

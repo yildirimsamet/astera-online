@@ -9,7 +9,9 @@ import { SceneLoading, ScenePending, SceneShaders, useLoadingActive } from './sc
 import { downgradePhysical, texturesOf } from './warm.js';
 import { groupByNode, phaseOf, reachOf, type SceneItem } from './baseView.js';
 import { BaseFx, type SpotHandle } from './BaseFx.js';
-import { BuildingModels, type OnSpot } from './BuildingModels.js';
+import { BuildingModels, forgetRoomLight, type OnSpot } from './BuildingModels.js';
+import { GpuLossBoundary } from './GpuLossBoundary.js';
+import { installImageRetry } from '../lib/imageRetry.js';
 import { modelShown } from './buildingModels.js';
 import { type Pose } from './cameraView.js';
 import { CameraRig, type Focus, type Hands } from './CameraRig.js';
@@ -79,6 +81,8 @@ interface Props {
   onWarm?: () => void;
 }
 
+installImageRetry();
+
 const NO_HANDS: Hands = {};
 const NOTHING: readonly SceneItem[] = [];
 
@@ -118,6 +122,7 @@ export function BaseScene({ items, selected = null, alsoSelected = [], wallArrow
   ], [held]);
   return (
     <Canvas frameloop={awake ? 'always' : 'never'} shadows="percentage" dpr={[1, dprCap]} gl={{ antialias: true, alpha: false }} style={{ touchAction: 'none' }}>
+      <SceneGuard>
       <SceneLoading>
       <CameraRig focus={focus} hands={hand} awake={awake} {...(reach === undefined ? {} : { reach })} {...(pose === undefined ? {} : { pose })} {...(turned === undefined ? {} : { turned })} {...(home === undefined ? {} : { home })} />
       {!awake && <Warm />}
@@ -159,8 +164,15 @@ export function BaseScene({ items, selected = null, alsoSelected = [], wallArrow
       {lifted.length > 0 && <SpriteLayer items={lifted} lifted />}
       {children}
       </SceneLoading>
+      </SceneGuard>
     </Canvas>
   );
+}
+
+/** The phone may take the GPU back mid-build (Sentry WEB-N): the scene waits for it instead of crashing the app. */
+function SceneGuard({ children }: { children: ReactNode }) {
+  const gl = useThree((s) => s.gl);
+  return <GpuLossBoundary canvas={gl.domElement} onRestored={() => { forgetRoomLight(gl); }}>{children}</GpuLossBoundary>;
 }
 
 /** Kept ready unseen: whenever something new stands in it, it is drawn once, so nothing is left to load or compile when it is shown. */
