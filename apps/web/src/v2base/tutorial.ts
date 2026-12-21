@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { commandCenterLevel, type BaseDoc, type BaseItemType, type LayoutItem } from '@astera/rules/base2d';
+import { TUTORIAL_MARKS, commandCenterLevel, type BaseDoc, type BaseItemType, type LayoutItem, type TutorialMarks } from '@astera/rules/base2d';
 import { sampleShips, type FleetShip } from '@astera/rules/siege2d';
 import { beginBattle, commitPlan, scoutSession, type LiveRaid } from './liveRaid.js';
 import type { ShopTab } from './shopModel.js';
@@ -46,12 +46,20 @@ export const TUTORIAL_STEPS = [
 
 export type TutorialStep = (typeof TUTORIAL_STEPS)[number];
 export type TutorialControl = 'INTRO' | 'BUILD' | 'FINISH' | 'COLLECT' | 'ARMY' | 'WAIT' | 'ATTACK' | 'WELCOME';
-export interface TutorialFlags {
-  introDone?: boolean;
-  collected?: boolean;
-  practiced?: boolean;
-  skipped?: boolean;
-  welcomeDone?: boolean;
+export type TutorialFlags = TutorialMarks;
+
+/** The lessons passed: this device's marks and the ones kept on the base by any other (owner 2026-12-21). */
+export function knownFlags(local: TutorialFlags, doc: BaseDoc): TutorialFlags {
+  const known: TutorialFlags = {};
+  for (const mark of TUTORIAL_MARKS) if (local[mark] === true || doc.tutorial?.[mark] === true) known[mark] = true;
+  return known;
+}
+
+/** The marks this device holds that the base does not keep yet, or null when there is nothing to send. */
+export function unsyncedMarks(local: TutorialFlags, doc: BaseDoc): TutorialFlags | null {
+  const missing: TutorialFlags = {};
+  for (const mark of TUTORIAL_MARKS) if (local[mark] === true && doc.tutorial?.[mark] !== true) missing[mark] = true;
+  return Object.keys(missing).length > 0 ? missing : null;
 }
 
 const hasBuilt = (doc: BaseDoc, type: string, n = 1): boolean =>

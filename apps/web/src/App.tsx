@@ -19,7 +19,7 @@ import { ApiError } from './api/client.js';
 import { keys } from './api/keys.js';
 import { gateOf } from './v2base/gate.js';
 import { atGalaxy, opened, shownPanel, type Place } from './v2base/place.js';
-import { readFlags, tutorialOn, tutorialStep } from './v2base/tutorial.js';
+import { knownFlags, readFlags, tutorialOn, tutorialStep } from './v2base/tutorial.js';
 import { LandingScreen } from './screens/LandingScreen.jsx';
 const StarterPreview = lazy(() => import('./starter/StarterPreview.js'));
 const BattleSimulator = lazy(() => import('./battle-simulator/BattleSimulator.js').then(module => ({ default: module.BattleSimulator })));
@@ -174,7 +174,7 @@ function SessionApp() {
     autoOpenedBase.current = true;
     if (!tutorialOn()) return;
     const settled = settleDoc(v2Probe.data.doc, Math.max(Date.now(), v2Probe.data.doc.econ.settledAt));
-    if (tutorialStep(settled, readFlags()) !== null) {
+    if (tutorialStep(settled, knownFlags(readFlags(), v2Probe.data.doc)) !== null) {
       setPlace((current) => (current.base || current.panel !== null ? current : { panel: null, base: true }));
     }
   }, [signedIn, ready, gate, v2Probe.data]);

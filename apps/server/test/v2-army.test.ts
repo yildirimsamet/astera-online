@@ -46,6 +46,16 @@ describe('v2 army routes', () => {
     expect((await me.call('POST', '/api/v2/shipyard/train', { ship: 'SWARM', count: 0 })).statusCode).toBe(400);
   });
 
+  it('keeps the onboarding marks on the account, so a second device does not replay the lessons', async () => {
+    expect((await view('GET' as 'POST', '/api/v2/base')).doc.tutorial).toBeUndefined();
+    expect((await view('POST', '/api/v2/base/tutorial', { collected: true })).doc.tutorial).toEqual({ collected: true });
+    expect((await view('POST', '/api/v2/base/tutorial', { practiced: true, welcomeDone: true })).doc.tutorial)
+      .toEqual({ collected: true, practiced: true, welcomeDone: true });
+    expect((await me.call('POST', '/api/v2/base/tutorial', { collected: 'yes' })).statusCode).toBe(400);
+    expect((await me.call('POST', '/api/v2/base/tutorial', { gems: 500 })).statusCode).toBe(400);
+    expect((await t.view(me)).doc.tutorial).toEqual({ collected: true, practiced: true, welcomeDone: true });
+  });
+
   it('saves how the home fleet lines up on the field (meydan plan 2026-12-06)', async () => {
     expect((await view('GET' as 'POST', '/api/v2/base')).doc.formation).toBeUndefined();
     expect((await view('POST', '/api/v2/army/formation', { formation: 'PINCER' })).doc.formation).toBe('PINCER');

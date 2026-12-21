@@ -1,4 +1,4 @@
-import { buyDock, clearObstacle, econWithTech, moveItem, moveMany, placeNew, type BaseDoc, type Move } from './doc.js';
+import { TUTORIAL_MARKS, buyDock, clearObstacle, econWithTech, moveItem, moveMany, placeNew, type BaseDoc, type Move, type TutorialMarks } from './doc.js';
 import { gateLimit, type BaseItemType, type LayoutError } from './grid.js';
 import { cancelTraining, finishResearchNow, rebuildShips, startRepair, startNodeResearch, startResearch, trainShips } from './army.js';
 import { cancelCapsule, makeCapsule, type LabCapsuleType } from './capsules.js';
@@ -45,7 +45,9 @@ export type BaseCommand =
   | { kind: 'FINISH_MODULE' }
   | { kind: 'SET_LOADOUT'; ship: ShipType; modules: ModuleId[] }
   /** How the home fleet lines up on the field against a raid (meydan plan 2026-12-06): free, instant. */
-  | { kind: 'FORMATION'; formation: Formation };
+  | { kind: 'FORMATION'; formation: Formation }
+  /** Onboarding lessons passed (free, instant): a mark only ever turns on. */
+  | { kind: 'TUTORIAL'; marks: TutorialMarks };
 
 export type CommandResult = { ok: true; doc: BaseDoc } | { ok: false; code: string; params?: Record<string, string | number> };
 
@@ -143,6 +145,11 @@ export function applyCommand(doc: BaseDoc, cmd: BaseCommand, now: number): Comma
       return rebuildShips(doc, cmd.ship, cmd.count, now);
     case 'FORMATION':
       return { ok: true, doc: { ...doc, formation: cmd.formation } };
+    case 'TUTORIAL': {
+      const tutorial: TutorialMarks = { ...doc.tutorial };
+      for (const mark of TUTORIAL_MARKS) if (cmd.marks[mark] === true) tutorial[mark] = true;
+      return { ok: true, doc: { ...doc, tutorial } };
+    }
     case 'MAKE_CAPSULE': {
       const r = makeCapsule(doc, cmd.capsule, now);
       if (r.ok) return r;

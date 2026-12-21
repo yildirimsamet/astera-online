@@ -27,6 +27,16 @@ function built(doc: BaseDoc): BaseDoc {
 const rich = (): BaseDoc => ({ ...base(), econ: { ...base().econ, resources: { ALLOY: 5000, CRYSTAL: 5000, DEUTERIUM: 0 } } });
 
 describe('base2d commands', () => {
+  it('keeps the onboarding marks on the base so every device knows them: a mark only ever turns on', () => {
+    const a = applyCommand(base(), { kind: 'TUTORIAL', marks: { collected: true } }, T0);
+    expect(a.ok).toBe(true);
+    if (!a.ok) return;
+    expect(a.doc.tutorial).toEqual({ collected: true });
+    expect(a.doc.econ).toEqual(base().econ);
+    const b = applyCommand(a.doc, { kind: 'TUTORIAL', marks: { practiced: true, collected: false } }, T0);
+    expect(b.ok && b.doc.tutorial).toEqual({ collected: true, practiced: true });
+  });
+
   it('places a new thing and starts its first level', () => {
     const r = applyCommand(base(), { kind: 'PLACE', type: 'ALLOY_STORAGE', x: 9, y: 4 }, T0);
     expect(r.ok).toBe(true);

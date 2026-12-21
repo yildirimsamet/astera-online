@@ -34,6 +34,16 @@ export const OBSTACLES: Readonly<Record<string, { coc: string; size: number; res
 export const OBSTACLE_GEMS: readonly number[] = [6, 0, 4, 5, 1, 3, 2, 0, 1, 5, 0, 3, 4, 2, 0, 1, 0, 5, 3, 1];
 /** A trained ship, with the damage it still carries (owner 2026-12-02: wounds persist). */
 export interface ArmyShip { ship: ShipType; level: number; hpLost: number }
+/** The onboarding lessons this commander has passed, kept on the base so every device knows them (owner 2026-12-21). */
+export interface TutorialMarks {
+  introDone?: boolean;
+  collected?: boolean;
+  practiced?: boolean;
+  skipped?: boolean;
+  welcomeDone?: boolean;
+}
+export const TUTORIAL_MARKS = ['introDone', 'collected', 'practiced', 'skipped', 'welcomeDone'] as const satisfies readonly (keyof TutorialMarks)[];
+
 export interface BaseDoc {
   econ: BaseState;
   /** Top-left tile of every building, wall and trap, by id; `turned` on a rectangle turned a quarter (`spanOf`). */
@@ -73,6 +83,8 @@ export interface BaseDoc {
   loadouts?: Partial<Record<ShipType, readonly ModuleId[]>>;
   /** How the home fleet lines up on the field against a raid (meydan plan §2, owner 2026-12-06); absent = standard. */
   formation?: Formation;
+  /** Onboarding lessons passed; absent = none. */
+  tutorial?: TutorialMarks;
 }
 export type LayoutItem = PlacedItem & { level: number };
 /** Where a thing stands. Only a rectangular building keeps a turn; older records have none. */

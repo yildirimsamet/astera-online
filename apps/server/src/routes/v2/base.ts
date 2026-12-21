@@ -21,6 +21,8 @@ const layoutBody = z.object({ moves: z.array(z.object({ id, x: tile, y: tile, tu
 const rowBody = z.object({ ids: z.array(id).min(1).max(42), pay: z.enum(['ALLOY', 'CRYSTAL', 'DEUTERIUM']).optional() });
 const gateBody = z.object({ id, on: z.boolean() });
 const spotBody = z.object({ x: tile, y: tile });
+const mark = z.literal(true).optional();
+const tutorialBody = z.object({ introDone: mark, collected: mark, practiced: mark, skipped: mark, welcomeDone: mark }).strict();
 const obstacleParams = z.object({ id });
 const scoutParams = z.object({ planetId: z.string().uuid() });
 const scoutQuery = z.object({ mission: z.string().uuid().optional() });
@@ -68,5 +70,6 @@ export function registerV2BaseRoutes(app: FastifyInstance): void {
   command('/api/v2/base/collect', 'COLLECT', (req) => ({ kind: 'COLLECT', ...idBody.parse(req.body) }));
   command('/api/v2/base/start-production', 'START_PRODUCTION', () => ({ kind: 'START_PRODUCTION' }));
   command('/api/v2/base/builders/buy', 'BUILDER_DOCK', (req) => ({ kind: 'BUY_DOCK', ...spotBody.parse(req.body) }));
+  command('/api/v2/base/tutorial', 'TUTORIAL', (req) => ({ kind: 'TUTORIAL', marks: tutorialBody.parse(req.body) }));
   command('/api/v2/base/obstacles/:id/clear', 'CLEAR', (req) => ({ kind: 'CLEAR', ...obstacleParams.parse(req.params) }));
 }

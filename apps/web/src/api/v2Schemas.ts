@@ -53,6 +53,8 @@ export const baseDocSchema: z.ZodType<BaseDoc, z.ZodTypeDef, unknown> = z.object
   capsules: capsuleCounts.optional(),
   capsuleQueue: z.array(capsuleQueueItem).optional(),
   formation: z.enum(FORMATIONS).optional(),
+  tutorial: z.object({ introDone: z.boolean().optional(), collected: z.boolean().optional(), practiced: z.boolean().optional(),
+    skipped: z.boolean().optional(), welcomeDone: z.boolean().optional() }).optional(),
   modules: z.record(moduleId, z.number().int().min(1).max(3)).optional(),
   moduleQueue: z.object({ module: moduleId, toLevel: z.number().int(), endsAt: z.number() }).nullable().optional(),
   loadouts: z.record(ship, z.array(moduleId)).optional(),

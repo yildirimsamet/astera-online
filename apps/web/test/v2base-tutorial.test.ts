@@ -16,7 +16,10 @@ import {
   tutorialOn,
   tutorialShopTab,
   tutorialStep,
+  knownFlags,
+  unsyncedMarks,
 } from '../src/v2base/tutorial.js';
+import { commandRequest } from '../src/api/v2Commands.js';
 import { machinesOf } from '../src/v2base/machines.js';
 import { liveScore } from '../src/v2base/siegeView.js';
 
@@ -150,6 +153,23 @@ describe('v2 CoC-style NPC onboarding', () => {
       econ: { ...d.econ, buildings: d.econ.buildings.map((b) => (b.type === 'COMMAND_CENTER' ? { ...b, level: 2 } : b)) },
     };
     expect(tutorialStep(km2, {}, 0)).toBeNull();
+  });
+
+  it('reads the marks kept on the base, so a second device continues instead of replaying (owner 2026-12-21)', () => {
+    const fresh = start();
+    const elsewhere: BaseDoc = { ...fresh, tutorial: { introDone: true, collected: true, practiced: true, welcomeDone: true } };
+    expect(knownFlags({}, elsewhere)).toEqual({ introDone: true, collected: true, practiced: true, welcomeDone: true });
+    expect(tutorialStep(elsewhere, knownFlags({}, elsewhere), 0)).toBeNull();
+    expect(knownFlags({ skipped: true }, { ...fresh, tutorial: { collected: true } })).toEqual({ skipped: true, collected: true });
+  });
+
+  it('sends the base only the marks it does not have yet', () => {
+    const d = start();
+    expect(unsyncedMarks({}, d)).toBeNull();
+    expect(unsyncedMarks({ collected: true, practiced: true }, { ...d, tutorial: { collected: true } })).toEqual({ practiced: true });
+    expect(unsyncedMarks({ collected: true }, { ...d, tutorial: { collected: true, practiced: true } })).toBeNull();
+    expect(commandRequest({ kind: 'TUTORIAL', marks: { practiced: true } }))
+      .toEqual({ method: 'POST', path: '/api/v2/base/tutorial', body: { practiced: true } });
   });
 
   it('seeds a newly finished refinery with collectable stock immediately for COLLECT step', () => {

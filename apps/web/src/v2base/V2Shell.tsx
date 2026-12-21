@@ -39,7 +39,7 @@ import { BattleLogSheet } from './BattleLogSheet.js';
 import { PracticeRaidScreen } from './PracticeRaidScreen.js';
 import { V2TutorialCoach, nudgeV2Coach } from './V2TutorialCoach.js';
 import {
-  consumeResumePractice, readFlags, tutorialBuildTarget, tutorialBuildingId, tutorialFocusControl, tutorialOn, tutorialShopTab, tutorialStep, writeFlags,
+  consumeResumePractice, knownFlags, readFlags, unsyncedMarks, tutorialBuildTarget, tutorialBuildingId, tutorialFocusControl, tutorialOn, tutorialShopTab, tutorialStep, writeFlags,
   type TutorialFlags, type TutorialStep,
 } from './tutorial.js';
 import { useBaseGame } from './baseGame.js';
@@ -215,7 +215,9 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
   const learn = useCallback((more: TutorialFlags) => {
     setFlags((was) => { const next = { ...was, ...more }; writeFlags(next); return next; });
   }, []);
-  const needsWelcome = !sandbox && shown && tutorialOn() && !flags.skipped && !flags.welcomeDone && (data ? commandCenterLevel(data.doc.econ) < 2 : false);
+  /** What this device learnt and what the base keeps from any other (owner 2026-12-21: no lesson twice). */
+  const known = data ? knownFlags(flags, data.doc) : flags;
+  const needsWelcome = !sandbox && shown && tutorialOn() && !known.skipped && !known.welcomeDone && (data ? commandCenterLevel(data.doc.econ) < 2 : false);
   const welcomeQuery = useWelcome(needsWelcome);
   const welcome = welcomeQuery.data?.welcome;
   const welcomeDoneOnServer = !sandbox && welcomeQuery.isSuccess && (!welcome || welcome.opened >= 1);
@@ -273,9 +275,18 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
   const settled = data ? settleDoc(data.doc, Math.max(now, data.doc.econ.settledAt)) : null;
   const stopped = settled ? productionStopped(settled, now) : false;
   const lesson = settled && tutorialOn()
-    ? tutorialStep(settled, flags, welcomeDoneOnServer ? 1 : (welcome?.opened ?? 0))
+    ? tutorialStep(settled, known, welcomeDoneOnServer ? 1 : (welcome?.opened ?? 0))
     : null;
   const guided = lesson !== null && !alarm && !stopped;
+  // The base keeps every lesson this device passed, so another device never replays it.
+  const unsynced = !sandbox && data ? unsyncedMarks(flags, data.doc) : null;
+  const unsyncedKey = unsynced ? JSON.stringify(unsynced) : null;
+  const sentMarks = useRef<string | null>(null);
+  useEffect(() => {
+    if (!unsynced || unsyncedKey === sentMarks.current) return;
+    sentMarks.current = unsyncedKey;
+    send({ kind: 'TUTORIAL', marks: unsynced });
+  }, [unsynced, unsyncedKey, send]);
   useEffect(() => { onTutorialLock?.(lesson !== null); }, [onTutorialLock, lesson]);
   const resumedPractice = useRef(false);
   useEffect(() => {
@@ -321,11 +332,11 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
       hadLesson.current = true;
       return;
     }
-    if (hadLesson.current && !flags.skipped) {
+    if (hadLesson.current && !known.skipped) {
       hadLesson.current = false;
       void nativeMeta.logTutorialComplete();
     }
-  }, [sandbox, lesson, flags.skipped]);
+  }, [sandbox, lesson, known.skipped]);
 
   if (!data || !settled) {
     if (!shown) return null;
@@ -824,7 +835,7 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
       )}
       {welcomeOpen && (
         <Sheet kit={{ tone: 'self', art: V2_ART.gem }} eyebrow={t('base2.tutorial.welcomeEyebrow')} title={t('base2.tutorial.welcomeTitle')}
-          detents={['fit']} placement="dialog" hideClose={guided && !flags.welcomeDone} onClose={() => { if (guided && !flags.welcomeDone) { nudgeV2Coach('refuse'); return; } setWelcomeOpen(false); }}>
+          detents={['fit']} placement="dialog" hideClose={guided && !known.welcomeDone} onClose={() => { if (guided && !known.welcomeDone) { nudgeV2Coach('refuse'); return; } setWelcomeOpen(false); }}>
           <WelcomeWeek titled={false} guideClaim={guided && lesson === 'WELCOME'} onOpened={() => {
             learn({ welcomeDone: true });
             playSound('claim');
