@@ -93,8 +93,8 @@ const DEBRIS: readonly [number, number, string][] = [[5, 6, 'DEBRIS'], [33, 8, '
 
 /** Fuel for a new commander's first raids (owner 2026-12-03: flights burn deuterium). */
 const STARTING_DEUTERIUM = 50;
-/** Enough crystal to build starter Refinery, Bastion, Shipyard, Fleet Hangar, 2 Swarms and 1 Sniper. */
-const STARTING_CRYSTAL = 1500;
+/** Enough crystal to build starter Refinery, Bastion, Shipyard, Fleet Hangar, 3 Swarms, 1 Shield and 1 Sniper. */
+const STARTING_CRYSTAL = 2500;
 /** A new commander's base: KM 1 + Builder Dock (Refinery and Extractor are built during onboarding). */
 export function starterBase(now: number): BaseDoc {
   return {

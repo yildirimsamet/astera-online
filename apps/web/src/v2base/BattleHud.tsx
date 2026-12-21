@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useState, type PointerEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { CapsuleType, ModuleId, ShipType, StoredResource, WornModule } from '@astera/rules/base2d';
 import type { TFunction } from 'i18next';
@@ -46,6 +46,10 @@ export interface BattleHudProps {
   pickText?: string | null;
   /** The ship cards are shut (liveRaid `cardsLocked`): greyed, no reticle; the capsule cards stay open. */
   locked?: boolean;
+  /** Optional drag-to-deploy pointer handler during formation phase. */
+  onCardDragStart?: (ship: ShipType, event: PointerEvent<HTMLButtonElement>) => void;
+  /** Suppresses synthetic click immediately after a card drag-and-drop finishes. */
+  wasDragClick?: () => boolean;
 }
 
 export interface PlanStep {
@@ -103,7 +107,7 @@ const RESOURCES = [
   { id: 'DEUTERIUM', art: RESOURCE_ART.deuterium, label: 'statusBar.deuteriumLabel' },
 ] as const;
 
-export function BattleHud({ clock, score, haul, tray, selected, onSelect, capsules = [], selectedCapsule = null, onSelectCapsule, word, hint, out, extra, force = null, plan = null, ask = null, pickText, locked = false }: BattleHudProps) {
+export function BattleHud({ clock, score, haul, tray, selected, onSelect, onCardDragStart, wasDragClick, capsules = [], selectedCapsule = null, onSelectCapsule, word, hint, out, extra, force = null, plan = null, ask = null, pickText, locked = false }: BattleHudProps) {
   const shipArt = useShipArt();
   const { t } = useTranslation();
   const [asking, setAsking] = useState(false);
@@ -173,7 +177,10 @@ export function BattleHud({ clock, score, haul, tray, selected, onSelect, capsul
           <DeployBand groups={[
             tray.map((b) => (
               <TroopCard key={b.ship} dataId={b.ship} name={t(`base2.ships.${b.ship}`)} art={shipArt(b.ship)} left={b.left} level={b.level}
-                levelLabel={t('base2.card.level', { level: b.level })} selected={!locked && selected === b.ship} pick={troopPick(battleOn && !locked, b.left, selected === b.ship)} locked={locked} onSelect={() => { onSelect(b.ship); }} parts={partsOf(b.parts)} />
+                levelLabel={t('base2.card.level', { level: b.level })} selected={!locked && selected === b.ship} pick={troopPick(battleOn && !locked, b.left, selected === b.ship)} locked={locked}
+                onSelect={() => { if (!wasDragClick?.()) onSelect(b.ship); }}
+                {...(onCardDragStart ? { onDragStart: (e) => { onCardDragStart(b.ship, e); } } : {})}
+                parts={partsOf(b.parts)} />
             )),
           ]} />
         )}

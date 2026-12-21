@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { percent as formatPercent } from '../lib/format.js';
 import { haptic } from '../lib/haptics.js';
 import { OWN_SOUND, playSound } from '../lib/sound.js';
@@ -19,7 +19,7 @@ import { useHaulCount } from './haulCount.js';
  * count top right, the level bottom left in stars, a stripe under it in its colour. No name: the pick line says it. The chosen
  * one rises and wears corner brackets; a spent one greys out but can still be pressed to say so.
  */
-export function TroopCard({ name, art, left, level, levelLabel, accent, selected, pick = null, locked = false, onSelect, parts = [], dataId }: {
+export function TroopCard({ name, art, left, level, levelLabel, accent, selected, pick = null, locked = false, onSelect, onDragStart, parts = [], dataId }: {
   name: string;
   art: string;
   left: number;
@@ -33,6 +33,8 @@ export function TroopCard({ name, art, left, level, levelLabel, accent, selected
   /** Shut for now: greyed and not pressed (owner 2026-12-09 M8: the ship cards while the field is fought). */
   locked?: boolean;
   onSelect: () => void;
+  /** Optional formation drag-and-drop initiation handler. */
+  onDragStart?: (event: PointerEvent<HTMLButtonElement>) => void;
   /** The parts the type wears (owner 2026-12-15), each opening on its own press, even while the card is shut. */
   parts?: readonly PartSlotView[];
   /** Optional ship identifier for tutorial targeting (`data-ship-card`). */
@@ -41,11 +43,13 @@ export function TroopCard({ name, art, left, level, levelLabel, accent, selected
   const own = useOwnPress(() => { playSound('tap'); haptic('tap'); onSelect(); });
   const spoken = levelLabel ? `${name}, ${levelLabel}, ×${String(left)}` : `${name}, ×${String(left)}`;
   const style: CssVars = accent ? { '--stripe': accent } : {};
+  const draggable = onDragStart !== undefined && !locked && left > 0;
   const card = (
     <button type="button" {...OWN_SOUND} className="gk-troop" style={style}
       {...(dataId !== undefined ? { 'data-ship-card': dataId } : {})}
+      {...(draggable ? { 'data-draggable': 'true' } : {})}
       aria-pressed={selected} data-spent={left === 0} data-locked={locked} disabled={locked} aria-label={spoken}
-      onPointerDown={own.onPointerDown} onClick={own.onClick}>
+      onPointerDown={(e) => { own.onPointerDown(); if (draggable) onDragStart(e); }} onClick={own.onClick}>
       <span className="gk-troop__face">
         <img className="gk-troop__art" src={art} alt="" draggable={false} />
         <span className="gk-troop__count gk-display gk-num" aria-hidden="true">×{left}</span>

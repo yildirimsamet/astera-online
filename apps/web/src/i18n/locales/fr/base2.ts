@@ -523,6 +523,7 @@ export const base2 = {
       HANGAR: "Parfait ! Construisez maintenant un Hangar de flotte pour rassembler vos escadrons.",
       COLLECT: "Vos collecteurs produisent déjà ! Touchez Récolter pour récupérer vos premières ressources.",
       TRAIN_SWARM: "Passons à la flotte ! Ouvrez Armée et entraînez {{count}} escadron(s) d'Essaim.",
+      TRAIN_SHIELD: "Entraînez maintenant 1 vaisseau Bouclier pour protéger votre ligne avant !",
       TRAIN_SNIPER: "Ajoutez maintenant la portée longue : entraînez 1 Sniper !",
       TRAIN_WAIT: "Vos vaisseaux sont en construction au Chantier naval ! Encore quelques secondes avant l'assaut.",
       PRACTICE: "Votre flotte est prête, Commandant ! Touchez Lancer l'assaut et menez votre premier raid !",

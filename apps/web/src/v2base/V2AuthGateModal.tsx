@@ -4,6 +4,7 @@ import type { CountryCode } from '@astera/rules';
 import type { CommunityPolicyConsent } from '../api/communityPolicySchemas.js';
 import { GameButton, Glyph } from '../game-ui/index.js';
 import { describeError } from '../i18n/errors.js';
+import { validUsername } from '../lib/credentials.js';
 import { ClaimDialog } from '../onboarding/ClaimDialog.js';
 
 export type SandboxAuthMode = 'register' | 'login';
@@ -63,10 +64,13 @@ export function V2AuthGateModal({
     );
   }
 
+  const canLogin = validUsername(loginUser) && loginPass.length > 0;
+  const loginLabel = busy ? t('landing.form.submitBusy') : t('landing.form.submitLogin');
+
   const submitLogin = (): void => {
-    if (busy) return;
+    if (busy || !canLogin) return;
     const u = loginUser.trim();
-    if (!u || !loginPass) {
+    if (!validUsername(u) || !loginPass) {
       setLoginError(t('landing.form.badName'));
       userRef.current?.focus();
       return;
@@ -151,8 +155,8 @@ export function V2AuthGateModal({
           )}
 
           <div className="mt-3">
-            <GameButton submit wide tone="action" heavy pending={busy} onPress={() => undefined}>
-              {busy ? t('landing.form.submitBusy') : t('landing.form.submitLogin')}
+            <GameButton submit wide tone="action" heavy pending={busy} disabledReason={!canLogin ? loginLabel : null} onPress={() => undefined}>
+              {loginLabel}
             </GameButton>
           </div>
 

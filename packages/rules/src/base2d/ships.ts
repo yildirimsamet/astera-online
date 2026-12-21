@@ -36,7 +36,7 @@ const PLAN: Readonly<Record<ShipType, PlanRow>> = {
     archetype: 'Giant', armourClass: 'HEAVY', housing: 6, unlockKm: 1, price: [450, 1400], resource: 'CRYSTAL', seconds: 28, maxLevel: 5,
   },
   SNIPER: { archetype: 'Archer', armourClass: 'LIGHT', housing: 4, unlockKm: 1, price: [360, 1040], resource: 'CRYSTAL', seconds: 22, maxLevel: 5 },
-  SHIELD: { archetype: 'Giant', armourClass: 'HEAVY', housing: 6, unlockKm: 2, price: [750, 2200], resource: 'CRYSTAL', seconds: 32, maxLevel: 5 },
+  SHIELD: { archetype: 'Giant', armourClass: 'HEAVY', housing: 6, unlockKm: 1, price: [750, 2200], resource: 'CRYSTAL', seconds: 32, maxLevel: 5 },
   REPAIR: {
     archetype: 'Archer', armourClass: 'SUPPORT', housing: 6, unlockKm: 2, price: [700, 2100], resource: 'CRYSTAL', seconds: 35, maxLevel: 5,
   },

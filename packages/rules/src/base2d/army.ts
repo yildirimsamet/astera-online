@@ -46,11 +46,10 @@ function payShips(econ: BaseState, ship: ShipType, each: number, deuterium: numb
 }
 const deuteriumPaid = (deuterium: number): { paidDeuterium?: number } => deuterium > 0 ? { paidDeuterium: deuterium } : {};
 
-/** Training time in seconds for one `ship` (fast onboarding pace at KM 1: 5s Swarm, 3s Sniper). */
+/** Training time in seconds for one `ship` (fast onboarding pace at KM 1: 2s Swarm, 2s Shield, 2s Sniper -> ~10s total). */
 export const trainSeconds = (ship: ShipType, doc?: Pick<BaseDoc, 'econ'>): number => {
   if (doc && commandCenterLevel(doc.econ) === 1) {
-    if (ship === 'SWARM') return 5;
-    if (ship === 'SNIPER') return 3;
+    if (ship === 'SWARM' || ship === 'SHIELD' || ship === 'SNIPER') return 2;
   }
   return SHIPS[ship].trainSeconds;
 };

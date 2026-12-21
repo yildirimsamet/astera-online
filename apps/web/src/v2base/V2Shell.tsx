@@ -286,6 +286,15 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
       setPracticing(true);
     }
   }, [sandbox, shown, warm, lesson]);
+  const prevLessonRef = useRef(lesson);
+  useEffect(() => {
+    const prev = prevLessonRef.current;
+    prevLessonRef.current = lesson;
+    // Keep Shipyard modal open while TRAIN_WAIT ticks down; auto-close the moment the whole fleet finishes!
+    if ((prev === 'TRAIN_WAIT' || prev === 'TRAIN_SNIPER') && lesson === 'PRACTICE') {
+      setArmyTab(null);
+    }
+  }, [lesson]);
   const autoTargetId = guided && settled ? tutorialBuildingId(lesson, settled) : null;
   useEffect(() => {
     if (!shown || !warm || !guided) return;
@@ -769,7 +778,7 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
           placing={placing !== null}
           finishingDialog={Boolean(ending?.upgrading)}
           trainWaitLeftSec={lesson === 'TRAIN_WAIT' ? Math.max(1, Math.ceil(((settled.training[settled.training.length - 1]?.readyAt ?? now) - now) / 1000)) : undefined}
-          swarmLeft={lesson === 'TRAIN_SWARM' ? Math.max(1, 2 - (settled.army.filter((s) => s.ship === 'SWARM').length + settled.training.filter((q) => q.ship === 'SWARM').length)) : undefined}
+          swarmLeft={lesson === 'TRAIN_SWARM' ? Math.max(1, 3 - (settled.army.filter((s) => s.ship === 'SWARM').length + settled.training.filter((q) => q.ship === 'SWARM').length)) : undefined}
           {...coachAction}
           {...(autoTargetId ? { onBubbleTap: () => { go(autoTargetId); } } : {})}
         />
@@ -789,15 +798,13 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
       {orders}
       {armyTab && (
         <ArmySheet view={armyView(settled, now)} tree={treeView(settled, now)} now={now} tab={armyTab} held={have}
-          guideShip={guided && lesson === 'TRAIN_SWARM' ? 'SWARM' : guided && lesson === 'TRAIN_SNIPER' ? 'SNIPER' : null}
+          guideShip={guided && lesson === 'TRAIN_SWARM' ? 'SWARM' : guided && lesson === 'TRAIN_SHIELD' ? 'SHIELD' : guided && lesson === 'TRAIN_SNIPER' ? 'SNIPER' : null}
+          guideWaiting={guided && lesson === 'TRAIN_WAIT'}
           onTab={setArmyTab} onOpenTree={() => { setTreeOpen(true); }}
           onCommand={(cmd) => {
             if (send(cmd)) {
               if (cmd.kind === 'TRAIN' || cmd.kind === 'FINISH_RESEARCH' || cmd.kind === 'MAKE_CAPSULE' || cmd.kind === 'REPAIR') {
                 playSound(cmd.kind === 'REPAIR' ? 'repair' : 'build');
-              }
-              if (guided && lesson === 'TRAIN_SNIPER' && cmd.kind === 'TRAIN' && cmd.ship === 'SNIPER') {
-                window.setTimeout(() => { setArmyTab(null); }, 280);
               }
             }
           }} onClose={() => { setArmyTab(null); }} />

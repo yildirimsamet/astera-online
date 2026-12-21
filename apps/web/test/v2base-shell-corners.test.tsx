@@ -212,6 +212,8 @@ describe('V2Shell base corners', () => {
       army: [
         { ship: 'SWARM' as const, level: 1, hpLost: 0 },
         { ship: 'SWARM' as const, level: 1, hpLost: 0 },
+        { ship: 'SWARM' as const, level: 1, hpLost: 0 },
+        { ship: 'SHIELD' as const, level: 1, hpLost: 0 },
         { ship: 'SNIPER' as const, level: 1, hpLost: 0 },
       ],
     };

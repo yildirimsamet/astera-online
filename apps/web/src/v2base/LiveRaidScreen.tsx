@@ -33,6 +33,7 @@ import { replaySession } from './replay.js';
 import { useLiftoffHold } from './useLiftoffHold.js';
 import { SiegeLayer } from './SiegeLayer.js';
 import { OwnSkins } from './shipSkin.js';
+import { BattleDropProjector, FormationDragGhost, useFormationCardDrag, type ScreenToTile } from './formationDrag.js';
 import { useBattleTouch } from './useBattleTouch.js';
 import { FIELD, FIELD_REACH, lineUpZoom, zoomRange } from './terrain.js';
 import { ForceMeter, SiegeMotion, cargoFill, fieldItems, fieldKey, holdReached, liveLoot, liveScore, type SiegeMoment } from './siegeView.js';
@@ -100,6 +101,14 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
   const scoutedFor = useRef(0);
   const seen = useCallback(() => { seenAt.current = Date.now() - scoutedFor.current; setClock(Date.now()); }, []);
   const redraw = useCallback(() => { setFrame((n) => n + 1); }, []);
+  const dropProjectorRef = useRef<ScreenToTile | null>(null);
+  const getDragLive = useCallback(() => live.current, []);
+  const formationDrag = useFormationCardDrag({
+    getLive: getDragLive,
+    enabled: phase === 'SCOUT' && live.current?.step === 'FORM',
+    projectorRef: dropProjectorRef,
+    onRedraw: redraw,
+  });
   const lastDraw = useRef(0);
 
   const refresh = useCallback(() => {
@@ -338,9 +347,11 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
             <SiegeLayer motion={siegeMotion} live={s} onFrame={onFrame} clan={membership ? { tag: membership.tag } : null} skins={skins} />
           </Suspense>
         )}
+        <BattleDropProjector projectorRef={dropProjectorRef} />
       </BaseScene>
       {s && open && (
         <BattleHud tray={scout?.tray ?? tray} selected={s.chosenType} onSelect={chooseCard} pickText={pickText} locked={cardsLocked(s)}
+          onCardDragStart={formationDrag.onCardPointerDown} wasDragClick={formationDrag.wasDragClick}
           capsules={battle ? capsuleTrayOf(s) : []} selectedCapsule={s.selectedCapsule} onSelectCapsule={chooseCapsule} word={cargoWord ?? word ?? stage}
           clock={phase === 'LIVE' && !score ? null : { label: t(phase === 'LIVE' ? 'base2.live.ends' : s.step === 'SIDE' ? 'base2.live.sideEnds' : 'base2.live.starts'),
             value: phase === 'LIVE' && score ? countdown(score.secondsLeft * 1000) : step ? countdown(step.seconds * 1000) : '…' }}
@@ -351,6 +362,7 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
             : phase === 'LIVE' ? { label: t('base2.live.end'), ask: true, onOut: () => { void finish(); },
               note: quitsEarly(s) ? t(raidShowsTrophies(raid) ? 'base2.live.quitNote' : 'base2.live.quitNoteNeutral') : undefined } : null} />
       )}
+      <FormationDragGhost drag={formationDrag.drag} />
       <ArrivalCurtain onReady={seen} warm={warm} />
       {phase === 'RESULT' && lifted && result?.result && <RaidEnd story={s ? storyOf(s.tally, 'ATTACK') : undefined} deeds={s ? deedsOf(s.tally, 'ATTACK') : undefined} outcome={outcomeOf(result.result)} trophies={raidShowsTrophies(raid)} fleet={s ? fleetReport(s.fleet, s.fleet, result.result.survivors ?? s.fleet) : []}
         room={room} full={filled} offer={(result.result.stars ?? 0) > 0 ? <ComebackOffer raidId={raid.id} /> : undefined} homeMs={result.result.homeAt === undefined ? undefined : Math.max(0, Date.parse(result.result.homeAt) - serverNow())} onDone={onDone} />}

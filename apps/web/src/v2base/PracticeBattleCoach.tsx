@@ -67,14 +67,14 @@ export function BattleTargetProjector({
       if (alive.length > 0) {
         let sx = 0;
         let sy = 0;
-        let sh = 0;
         for (const u of alive) {
           sx += u.x;
           sy += u.y;
-          sh += flightHeight({ idx: u.idx, ship: u.ship }, u);
         }
+        // Project at ground plane (wy = 0) because capsule drops land on ground tiles (`throwAt`),
+        // keeping the target ring and pointer hand dead-center on the attacking fleet's footprint.
         wx = sx / alive.length - FIELD;
-        wy = sh / alive.length;
+        wy = 0;
         wz = sy / alive.length - FIELD;
       }
     }
@@ -127,7 +127,13 @@ export function PracticeBattleCoach({
     return el ? [el] : [];
   }, []);
 
-  const readProjected = useCallback((): DOMRect | null => projectedRef.current, [projectedRef]);
+  const readProjectedCenter = useCallback((): DOMRect | null => {
+    const r = projectedRef.current;
+    if (!r) return null;
+    const cx = r.left + r.width / 2;
+    const cy = r.top + r.height / 2;
+    return new DOMRect(cx - 4, cy - 4, 8, 8);
+  }, [projectedRef]);
 
   if (phase === null) return null;
 
@@ -169,7 +175,7 @@ export function PracticeBattleCoach({
       {phase === 'PICK_SNIPER' && <TutorialHand targets={findSniperCard} ignoreDock />}
       {phase === 'PICK_CAPSULE' && <TutorialHand targets={findCapsuleBtn} ignoreDock />}
       {(phase === 'TARGET_ENEMY' || phase === 'DROP_CAPSULE') && (
-        <TutorialHand targets={() => []} bounds={readProjected} ignoreDock />
+        <TutorialHand targets={() => []} bounds={readProjectedCenter} ignoreDock />
       )}
     </>,
     document.body,

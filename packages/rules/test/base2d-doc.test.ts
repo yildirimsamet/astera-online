@@ -11,12 +11,12 @@ const T0 = 1_000_000;
 const NOW = T0 + 60_000;
 
 describe('base2d document', () => {
-  it('a new base starts clean for onboarding: KM 1, one builder dock, 750/1500, 500 gems, some debris', () => {
+  it('a new base starts clean for onboarding: KM 1, one builder dock, 750/2500, 500 gems, some debris', () => {
     const doc = starterBase(T0);
     expect(commandCenterLevel(doc.econ)).toBe(1);
     expect(doc.econ.buildings.map((b) => [b.type, b.level]).sort()).toEqual([
       ['BUILDER_DOCK', 1], ['COMMAND_CENTER', 1]]);
-    expect(doc.econ.resources).toEqual({ ALLOY: 750, CRYSTAL: 1500, DEUTERIUM: 50 });
+    expect(doc.econ.resources).toEqual({ ALLOY: 750, CRYSTAL: 2500, DEUTERIUM: 50 });
     expect(doc.econ.gems).toBe(500);
     expect(doc.econ.settledAt).toBe(T0);
     expect(doc.obstacles.length).toBeGreaterThanOrEqual(6);
@@ -39,7 +39,7 @@ describe('base2d document', () => {
     const b = r.doc.econ.buildings.find((x) => x.type === 'BASTION')!;
     expect(b).toMatchObject({ level: 0, upgradeEndsAt: NOW + 5_000 });
     expect(r.doc.placed[b.id]).toEqual({ x: 10, y: 10 });
-    expect(r.doc.econ.resources.CRYSTAL).toBe(1250);
+    expect(r.doc.econ.resources.CRYSTAL).toBe(2250);
     expect(r.doc.econ.resources.ALLOY).toBe(750);
     expect(r.id).toBe(b.id);
   });

@@ -21,6 +21,7 @@ import { fleetReport, outcomeOf } from './outcome.js';
 import { RaidEnd } from './RaidEnd.js';
 import { deedsOf, storyOf } from './fieldStory.js';
 import { BattleTargetProjector, PracticeBattleCoach, type BattleLessonPhase, type ProjectorMode } from './PracticeBattleCoach.js';
+import { BattleDropProjector, FormationDragGhost, useFormationCardDrag, type ScreenToTile } from './formationDrag.js';
 import { practiceBattle, practiceSession } from './tutorial.js';
 
 /**
@@ -52,6 +53,7 @@ export function PracticeRaidScreen({ session = practiceSession, start = practice
   const [fieldLesson, setFieldLesson] = useState<'IDLE' | 'ACTIVE' | 'DONE'>('IDLE');
   const [siegeLesson, setSiegeLesson] = useState<'IDLE' | 'ACTIVE' | 'DONE'>('IDLE');
   const projectedRef = useRef<DOMRect | null>(null);
+  const dropProjectorRef = useRef<ScreenToTile | null>(null);
 
   const asked = live.phase === 'SCOUT' && live.step === 'SIDE' ? (live.asking ? live.side : 'BASE') : null;
   useEffect(() => {
@@ -126,11 +128,18 @@ export function PracticeRaidScreen({ session = practiceSession, start = practice
     }
   }, [siegeLesson, hasCapsuleCmd, battle?.phase]);
 
-  const redraw = () => { setFrame((n) => n + 1); };
-  const { hands, word } = useBattleTouch(() => (over ? null : live), () => {
+  const redraw = useCallback(() => { setFrame((n) => n + 1); }, []);
+  const getLive = useCallback(() => (over ? null : live), [over, live]);
+  const { hands, word } = useBattleTouch(getLive, () => {
     if (fieldLesson === 'ACTIVE' && live.commands.some((c) => 'foes' in c)) setFieldLesson('DONE');
     if (siegeLesson === 'ACTIVE' && live.commands.some((c) => 'capsule' in c)) setSiegeLesson('DONE');
     redraw();
+  });
+  const formationDrag = useFormationCardDrag({
+    getLive,
+    enabled: !over && live.phase === 'SCOUT' && live.step === 'FORM',
+    projectorRef: dropProjectorRef,
+    onRedraw: redraw,
   });
 
   const attack = () => {
@@ -179,9 +188,11 @@ export function PracticeRaidScreen({ session = practiceSession, start = practice
           </Suspense>
         )}
         <BattleTargetProjector live={live} mode={projectorMode} rectRef={projectedRef} />
+        <BattleDropProjector projectorRef={dropProjectorRef} />
       </BaseScene>
       {!over && (
         <BattleHud tray={tray} selected={live.chosenType} onSelect={(ship) => { chooseType(live, ship); redraw(); }} locked={cardsLocked(live)}
+          onCardDragStart={formationDrag.onCardPointerDown} wasDragClick={formationDrag.wasDragClick}
           capsules={battle ? capsuleTrayOf(live) : []} selectedCapsule={live.selectedCapsule} onSelectCapsule={(capsule) => { selectCapsule(live, capsule); redraw(); }}
           word={word ?? stage}
           pickText={scout ? scout.pickText : fieldPick(live, t)}
@@ -191,7 +202,8 @@ export function PracticeRaidScreen({ session = practiceSession, start = practice
           out={battle ? { label: t('base2.live.end'), ask: true, onOut: () => { endBattle(live); setOver(true); } }
             : { label: t('base2.live.retreat'), ask: false, onOut: onDone }} />
       )}
-      {warm && <PracticeBattleCoach phase={lessonPhase} projectedRef={projectedRef} />}
+      <FormationDragGhost drag={formationDrag.drag} />
+      {warm && <PracticeBattleCoach phase={formationDrag.drag ? null : lessonPhase} projectedRef={projectedRef} />}
       <ArrivalCurtain warm={warm} />
       {ended && (
         <RaidEnd story={storyOf(live.tally, 'ATTACK')} deeds={deedsOf(live.tally, 'ATTACK')} outcome={outcomeOf({ stars: score?.stars ?? 0, percent: score?.percent ?? 0 })} trophies={false}

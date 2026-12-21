@@ -523,6 +523,7 @@ export const base2 = {
       HANGAR: "Süper! Sıradaki adım: gemilerinin toplanması için bir Filo Hangarı kur.",
       COLLECT: "Rafinerilerin üretime başladı! Topla tuşuna bas ve ilk kaynaklarını depona al.",
       TRAIN_SWARM: "Sıra filoda! Ordu'yu aç ve saldırı gücü için {{count}} Sürü filosu üret.",
+      TRAIN_SHIELD: "Ön hattı korumak için 1 Kalkan gemisi üret!",
       TRAIN_SNIPER: "Şimdi uzun menzilli ateş gücü için 1 Nişancı gemisi üret!",
       TRAIN_WAIT: "Gemilerin Tersane'de üretiliyor! Süre dolunca hangara inecekler, ardından savaşa çıkacağız.",
       PRACTICE: "Filon tam kadro hazır Komutan! Savaşa Çık tuşuna bas ve düşman karakoluna ilk baskını başlat!",

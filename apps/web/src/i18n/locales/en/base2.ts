@@ -524,6 +524,7 @@ export const base2 = {
       HANGAR: "Great work! Next, build a Fleet Hangar so your ships have a staging deck.",
       COLLECT: "Your collectors are already producing! Tap Collect to gather your first resources.",
       TRAIN_SWARM: "Time to build your fleet! Open Army and train {{count}} Swarm squad(s).",
+      TRAIN_SHIELD: "Now train 1 Shield ship to protect your front line!",
       TRAIN_SNIPER: "Now add long-range firepower: train 1 Sniper ship!",
       TRAIN_WAIT: "Your ships are being built in the Shipyard! Wait a few seconds for them to dock, then we strike.",
       PRACTICE: "Your fleet is ready, Commander! Tap Launch Raid and lead your first assault!",

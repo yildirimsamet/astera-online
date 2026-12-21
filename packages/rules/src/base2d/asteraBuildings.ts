@@ -20,7 +20,7 @@ export const repairSpeed = (level: number): number => 1 + Math.max(0, Math.min(l
 const CC_DEUTERIUM = [100, 200, 300, 450, 700, 1200] as const;
 export const COMMAND_CENTER_LEVELS: readonly CocLevel[] = COC_BUILDINGS.COMMAND_CENTER.levels.map((l, i) => {
   const storage = i === 0
-    ? { ALLOY: 1500, CRYSTAL: 1500, DEUTERIUM: CC_DEUTERIUM[0] }
+    ? { ALLOY: 1500, CRYSTAL: 2500, DEUTERIUM: CC_DEUTERIUM[0] }
     : i < CC_DEUTERIUM.length
       ? { ...l.storage, DEUTERIUM: CC_DEUTERIUM[i]! }
       : l.storage;

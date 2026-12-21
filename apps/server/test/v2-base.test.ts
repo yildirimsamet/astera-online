@@ -26,7 +26,7 @@ describe('GET /api/v2/base', () => {
     expect(first.statusCode).toBe(200);
     const view = baseViewSchema.parse(first.json());
     expect(view).toMatchObject({ km: 1, trophies: 0, shieldUntil: null, guardUntil: null, version: 0 });
-    expect(view.doc.econ.resources).toEqual({ ALLOY: 750, CRYSTAL: 1500, DEUTERIUM: 50 });
+    expect(view.doc.econ.resources).toEqual({ ALLOY: 750, CRYSTAL: 2500, DEUTERIUM: 50 });
     const placed = await me.call('POST', '/api/v2/base/place', {
       type: 'ALLOY_REFINERY', x: 24, y: 16,
     });

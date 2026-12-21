@@ -523,6 +523,7 @@ export const base2 = {
       HANGAR: "Super! Baue als Nächstes einen Flottenhangar, damit deine Schiffe Platz haben.",
       COLLECT: "Deine Raffinerien produzieren bereits! Tippe auf Einsammeln, um die Rohstoffe zu sichern.",
       TRAIN_SWARM: "Jetzt zur Flotte! Öffne die Armee und bilde {{count}} Schwarm-Staffel(n) aus.",
+      TRAIN_SHIELD: "Bilde jetzt 1 Schild-Schiff aus, um die Front zu schützen!",
       TRAIN_SNIPER: "Jetzt noch Fernkampf-Feuerkraft: bilde 1 Scharfschützen aus!",
       TRAIN_WAIT: "Deine Schiffe werden in der Werft gebaut! Gleich docken sie an, dann greifen wir an.",
       PRACTICE: "Deine Flotte ist bereit, Kommandant! Tippe auf In die Schlacht für deinen ersten Angriff!",

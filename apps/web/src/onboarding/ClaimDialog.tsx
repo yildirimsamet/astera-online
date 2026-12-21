@@ -70,6 +70,14 @@ export function ClaimDialog({
   }, [error, step]);
 
   const naming = step === 'name';
+  const nameOk = validUsername(username);
+  const passOk = password.length >= MIN_PASSWORD;
+  const canSubmit = naming ? nameOk : nameOk && passOk;
+  const submitLabel = busy
+    ? t('onboarding.claim.working')
+    : naming
+      ? t('onboarding.claim.next')
+      : t('onboarding.claim.submit');
   const backToName = (): void => {
     setProblem(null);
     setProblemField(null);
@@ -237,12 +245,8 @@ export function ClaimDialog({
           {!naming ? <div className="mt-1"><CommunityPolicyNotice /></div> : null}
 
           <div className="mt-3">
-            <GameButton submit wide tone="action" heavy pending={busy} onPress={() => undefined}>
-              {busy
-                ? t('onboarding.claim.working')
-                : naming
-                  ? t('onboarding.claim.next')
-                  : t('onboarding.claim.submit')}
+            <GameButton submit wide tone="action" heavy pending={busy} disabledReason={!canSubmit ? submitLabel : null} onPress={() => undefined}>
+              {submitLabel}
             </GameButton>
           </div>
 

@@ -60,7 +60,7 @@ export function TutorialHand({ targets, bubble, kind = 'action', bounds, ignoreD
         hand.style.visibility = visible && openingReady ? 'visible' : 'hidden';
         if (visible) {
           const handSize = 36;
-          const onRightEdge = kind !== 'intro' && box.right + handSize - 8 > window.innerWidth;
+          const onRightEdge = kind !== 'intro' && box.right + handSize + 8 > window.innerWidth;
           const x = kind === 'intro'
             ? box.left
             : onRightEdge
@@ -105,16 +105,15 @@ export function TutorialHand({ targets, bubble, kind = 'action', bounds, ignoreD
     return () => { cancelAnimationFrame(frame); };
   }, [targets, bubble, kind, bounds, ignoreDock]);
   if (kind === 'intro') return <div ref={ref} data-tutorial-intro aria-hidden="true"
-    className="pointer-events-none fixed left-0 top-0 z-[60] rounded-control border border-crystal"
+    className="pointer-events-none fixed left-0 top-0 z-[72] rounded-control border border-crystal"
     style={{ visibility: 'hidden' }} />;
   return <div ref={ref} aria-hidden="true" data-tutorial-hand=""
-    className="pointer-events-none fixed left-0 top-0 z-[60] size-9 select-none"
+    className="pointer-events-none fixed left-0 top-0 z-[72] size-9 select-none"
     style={{ visibility: 'hidden' }}>
     <style>{`
       @keyframes academy-tap {0%,65%,100%{transform:translate(4px,4px) scale(1)} 20%,35%{transform:translate(0,0) scale(.9)}}
-      @keyframes academy-tap-flip {0%,65%,100%{transform:scaleX(-1) translate(4px,4px) scale(1)} 20%,35%{transform:scaleX(-1) translate(0,0) scale(.9)}}
       @keyframes academy-ripple {0%,15%{transform:scale(.2);opacity:0} 25%{opacity:.7} 70%,100%{transform:scale(2.2);opacity:0}}
-      [data-tutorial-hand][data-flip='1'] img { animation-name: academy-tap-flip !important; }
+      [data-tutorial-hand][data-flip='1'] img { scale: -1 1; }
       [data-tutorial-hand][data-flip='1'] [data-tap-ripple] { left: auto; right: -8px; }
     `}</style>
     <span data-tap-ripple className="absolute -left-2 -top-2 size-5 rounded-full border border-crystal animate-[academy-ripple_1600ms_ease-out_infinite]" />

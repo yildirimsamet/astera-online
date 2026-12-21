@@ -19488,9 +19488,7 @@ html[data-hud-stage="2"] [data-dock] {
    the frame so a stretched edge never squashes them */
 .gk-sheet.gk-skin::before,
 .gk-skin .gk-sheet::before,
-.gk-skin .gk-dialog::before,
-.gk-sheet.gk-skin::after,
-.gk-skin .gk-sheet::after {
+.gk-skin .gk-dialog::before {
   content: '';
   position: absolute;
   left: 50%;
@@ -19501,10 +19499,9 @@ html[data-hud-stage="2"] [data-dock] {
   pointer-events: none;
   z-index: 2;
 }
-.gk-sheet.gk-skin::before, .gk-skin .gk-sheet::before, .gk-skin .gk-dialog::before { top: -12px; background-image: url('/assets/v2base/kit/crest-top.webp'); }
+.gk-sheet.gk-skin::before, .gk-skin .gk-sheet::before { top: -12px; background-image: url('/assets/v2base/kit/crest-top.webp'); }
 /* a dialog's top carries its ribbon title, so its crest sits on the bottom edge flipped downward as a bottom bracket */
 .gk-skin .gk-dialog::before { top: auto; bottom: -11px; background-image: url('/assets/v2base/kit/crest-bottom.webp'); scale: 1 -1; }
-.gk-sheet.gk-skin::after, .gk-skin .gk-sheet::after { bottom: -12px; background-image: url('/assets/v2base/kit/crest-bottom.webp'); scale: 1 -1; }
 .gk-skin .gk-sheet__grab { display: none; }
 .gk-skin .gk-sheet__title { font-size: var(--gk-t-head); line-height: 26px; }
 .gk-skin .gk-sheet__title[data-long] { font-size: var(--gk-t-title); line-height: 22px; }

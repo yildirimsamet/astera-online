@@ -36,7 +36,7 @@ const LAB_SEGMENTS: readonly LabSegment[] = ['SHIPS', 'TREE'];
 const PRICE_ART: Readonly<Record<string, string>> = { ALLOY: RESOURCE_ART.alloy, CRYSTAL: RESOURCE_ART.crystal, DEUTERIUM: RESOURCE_ART.deuterium };
 const heldOf = (held: { alloy: number; crystal: number; deuterium: number; gem: number }, resource: string): number =>
   resource === 'ALLOY' ? held.alloy : resource === 'CRYSTAL' ? held.crystal : resource === 'DEUTERIUM' ? held.deuterium : held.gem;
-export function ArmySheet({ view, tree, now, tab, held, guideShip = null, onTab, onOpenTree, onCommand, onClose }: {
+export function ArmySheet({ view, tree, now, tab, held, guideShip = null, guideWaiting = false, onTab, onOpenTree, onCommand, onClose }: {
   view: ArmyView;
   tree: TreeView;
   now: number;
@@ -44,6 +44,8 @@ export function ArmySheet({ view, tree, now, tab, held, guideShip = null, onTab,
   held: { alloy: number; crystal: number; deuterium: number; gem: number };
   /** When onboarding guides the player to train one specific ship, lock all other tabs and cards. */
   guideShip?: ShipType | null;
+  /** True during onboarding TRAIN_WAIT: keep modal open so player watches the queue finish live. */
+  guideWaiting?: boolean;
   onTab: (tab: ArmyTab) => void;
   /** Opens the research tree over the sheet. */
   onOpenTree: () => void;
@@ -88,12 +90,13 @@ export function ArmySheet({ view, tree, now, tab, held, guideShip = null, onTab,
     : null;
   const queuedRoom = view.queue.reduce((n, q) => n + SHIPS[q.ship].housing, 0);
   const noLab = view.lab.rows.some((r) => r.refusal === 'NO_LAB');
-  const activeTab: ArmyTab = guideShip ? 'SHIPYARD' : tab;
+  const guided = guideShip !== null || guideWaiting;
+  const activeTab: ArmyTab = guided ? 'SHIPYARD' : tab;
   return (
-    <Sheet kit={{ tone: 'self' }} title={t('base2.army.title')} detents={['fit']} placement="page" hideClose={guideShip !== null} onClose={guideShip ? () => undefined : onClose}>
+    <Sheet kit={{ tone: 'self' }} title={t('base2.army.title')} detents={['fit']} placement="page" hideClose={guided} onClose={guided ? () => undefined : onClose}>
       <div className="grid gap-3">
-        <div className={guideShip ? 'v2-tutorial-dim' : undefined}>
-          <GameTabs stacked label={t('base2.army.title')} value={activeTab} onChange={(next) => { if (!guideShip) onTab(next); }} tabs={TABS.map((id) => ({ id, label: t(`base2.army.tabs.${id}`), glyph: { id: TAB_GLYPH[id] } }))} />
+        <div className={guided ? 'v2-tutorial-dim' : undefined}>
+          <GameTabs stacked label={t('base2.army.title')} value={activeTab} onChange={(next) => { if (!guided) onTab(next); }} tabs={TABS.map((id) => ({ id, label: t(`base2.army.tabs.${id}`), glyph: { id: TAB_GLYPH[id] } }))} />
         </div>
         {activeTab === 'SHIPYARD' && (
           <>
@@ -102,7 +105,7 @@ export function ArmySheet({ view, tree, now, tab, held, guideShip = null, onTab,
               <TrainQueue label={t('base2.army.queueLabel')} items={view.queue} same={(a, b) => a.ship === b.ship} now={now}
                 {...(view.room.used === 0 ? { empty: t('base2.army.emptyQueue') } : {})}
                 art={(q) => artOf(q.ship)} name={(q) => name(q.ship)} ask={{ title: t('base2.army.cancelTitle'), body: (words) => t('base2.army.cancelBody', words) }}
-                onCancel={(index) => { if (!guideShip) onCommand({ kind: 'CANCEL_TRAIN', index }); }} />
+                onCancel={(index) => { if (!guided) onCommand({ kind: 'CANCEL_TRAIN', index }); }} />
             </RoomGauge>
             <div className="gk-army-grid gk-army-grid--cards">
               {view.ships.map((s) => {
@@ -112,11 +115,11 @@ export function ArmySheet({ view, tree, now, tab, held, guideShip = null, onTab,
                 const also = s.deuterium > 0 ? { also: { art: RESOURCE_ART.deuterium, amount: compact(s.deuterium), short: held.deuterium < s.deuterium } } : {};
                 const base = { ...cardOf(s.ship, s.level, [...figures(s.ship, s.level, 'TRAIN'), { glyph: 'clock', value: cardClock(s.seconds), label: t('base2.army.trainTime') }], about), count: s.inArmy, ...(s.locked === null ? { parts: slotsOf(s.ship) } : {}) };
                 const isTarget = guideShip !== null && s.ship === guideShip;
-                const dimmed = guideShip !== null && !isTarget;
+                const dimmed = guided && !isTarget;
                 const place = () => {
                   if (dimmed) return;
                   if (reason === null) onCommand({ kind: 'TRAIN', ship: s.ship, count: 1 });
-                  else if (!guideShip) about.onPress();
+                  else if (!guided) about.onPress();
                 };
                 const wrap = (node: ReactNode) => (
                   <div key={s.ship} className={dimmed ? 'v2-tutorial-dim' : undefined} {...(isTarget ? { 'data-tutorial-target': 'active' } : {})}>{node}</div>
