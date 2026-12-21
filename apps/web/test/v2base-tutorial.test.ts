@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { placeNew, settleDoc, starterBase, type BaseDoc } from '@astera/rules/base2d';
-import { advanceLive, chooseSide, chooseType, confirmSide, placeAt } from '../src/v2base/liveRaid.js';
+import { advanceLive, chooseSide, chooseType, confirmSide, focusAt, placeAt } from '../src/v2base/liveRaid.js';
 import { deedsOf } from '../src/v2base/fieldStory.js';
 import {
   PRACTICE_DEFENCE,
@@ -43,7 +43,7 @@ describe('v2 CoC-style NPC onboarding', () => {
       'INTRO', 'REFINERY', 'FINISH_REFINERY', 'EXTRACTOR', 'FINISH_EXTRACTOR',
       'TOWER', 'FINISH_TOWER', 'SHIPYARD', 'FINISH_SHIPYARD',
       'HANGAR', 'FINISH_HANGAR', 'COLLECT',
-      'TRAIN_SWARM', 'TRAIN_SHIELD', 'TRAIN_SNIPER', 'TRAIN_WAIT',
+      'TRAIN_SWARM', 'TRAIN_BULWARK', 'TRAIN_SNIPER', 'TRAIN_WAIT',
       'PRACTICE', 'DOCK', 'WELCOME',
     ]);
 
@@ -88,7 +88,7 @@ describe('v2 CoC-style NPC onboarding', () => {
     expect(tutorialFocusControl('COLLECT')).toBe('COLLECT');
     expect(tutorialBuildingId('COLLECT', withHangar)).toBe('ref1');
 
-    // 5. TRAIN_SWARM (3x) -> TRAIN_SHIELD (1x) -> TRAIN_SNIPER (1x) -> TRAIN_WAIT -> PRACTICE
+    // 5. TRAIN_SWARM (3x) -> TRAIN_BULWARK (1x) -> TRAIN_SNIPER (1x) -> TRAIN_WAIT -> PRACTICE
     expect(tutorialStep(withHangar, { introDone: true, collected: true }, 0)).toBe('TRAIN_SWARM');
     expect(tutorialFocusControl('TRAIN_SWARM')).toBe('ARMY');
     expect(tutorialShopTab('TRAIN_SWARM')).toBeNull();
@@ -106,17 +106,17 @@ describe('v2 CoC-style NPC onboarding', () => {
       ...twoSwarms,
       training: [...twoSwarms.training, { ship: 'SWARM', paid: 200, seconds: 2, readyAt: T0 + 6_000 }],
     };
-    expect(tutorialStep(threeSwarms, { introDone: true, collected: true }, 0)).toBe('TRAIN_SHIELD');
+    expect(tutorialStep(threeSwarms, { introDone: true, collected: true }, 0)).toBe('TRAIN_BULWARK');
 
-    const withShield: BaseDoc = {
+    const withBulwark: BaseDoc = {
       ...threeSwarms,
-      training: [...threeSwarms.training, { ship: 'SHIELD', paid: 750, seconds: 2, readyAt: T0 + 8_000 }],
+      training: [...threeSwarms.training, { ship: 'BULWARK', paid: 450, seconds: 2, readyAt: T0 + 8_000 }],
     };
-    expect(tutorialStep(withShield, { introDone: true, collected: true }, 0)).toBe('TRAIN_SNIPER');
+    expect(tutorialStep(withBulwark, { introDone: true, collected: true }, 0)).toBe('TRAIN_SNIPER');
 
     const fullQueue: BaseDoc = {
-      ...withShield,
-      training: [...withShield.training, { ship: 'SNIPER', paid: 360, seconds: 2, readyAt: T0 + 10_000 }],
+      ...withBulwark,
+      training: [...withBulwark.training, { ship: 'SNIPER', paid: 360, seconds: 2, readyAt: T0 + 10_000 }],
     };
     expect(tutorialStep(fullQueue, { introDone: true, collected: true }, 0)).toBe('TRAIN_WAIT');
     expect(tutorialFocusControl('TRAIN_WAIT')).toBe('WAIT');
@@ -127,7 +127,7 @@ describe('v2 CoC-style NPC onboarding', () => {
         { ship: 'SWARM', level: 1, hpLost: 0 },
         { ship: 'SWARM', level: 1, hpLost: 0 },
         { ship: 'SWARM', level: 1, hpLost: 0 },
-        { ship: 'SHIELD', level: 1, hpLost: 0 },
+        { ship: 'BULWARK', level: 1, hpLost: 0 },
         { ship: 'SNIPER', level: 1, hpLost: 0 },
       ],
     };
@@ -162,13 +162,13 @@ describe('v2 CoC-style NPC onboarding', () => {
   });
 });
 
-describe('v2 first battle (3 Swarm + 1 Shield + 1 Sniper vs 2 Swarm + 1 Shield + 1 Sniper + outpost)', () => {
-  it('fights a real field battle + siege, records non-zero damage for Swarm, Shield & Sniper, and achieves a 3-star win', () => {
+describe('v2 first battle (3 Swarm + 1 Bulwark + 1 Sniper vs 1 Swarm + 1 Bulwark + 1 Sniper + outpost)', () => {
+  it('fights a real field battle + siege (including Swarm focus on enemy Sniper), records non-zero damage for all 3 types, and achieves a 3-star win', () => {
     expect(PRACTICE_FLEET.filter((s) => s.ship === 'SWARM')).toHaveLength(3);
-    expect(PRACTICE_FLEET.filter((s) => s.ship === 'SHIELD')).toHaveLength(1);
+    expect(PRACTICE_FLEET.filter((s) => s.ship === 'BULWARK')).toHaveLength(1);
     expect(PRACTICE_FLEET.filter((s) => s.ship === 'SNIPER')).toHaveLength(1);
-    expect(PRACTICE_DEFENCE.filter((s) => s.ship === 'SWARM')).toHaveLength(2);
-    expect(PRACTICE_DEFENCE.filter((s) => s.ship === 'SHIELD')).toHaveLength(1);
+    expect(PRACTICE_DEFENCE.filter((s) => s.ship === 'SWARM')).toHaveLength(1);
+    expect(PRACTICE_DEFENCE.filter((s) => s.ship === 'BULWARK')).toHaveLength(1);
     expect(PRACTICE_DEFENCE.filter((s) => s.ship === 'SNIPER')).toHaveLength(1);
 
     const s = practiceSession();
@@ -178,18 +178,32 @@ describe('v2 first battle (3 Swarm + 1 Shield + 1 Sniper vs 2 Swarm + 1 Shield +
     placeAt(s, 5, 18);
     placeAt(s, 10, 18);
     placeAt(s, 15, 18);
-    chooseType(s, 'SHIELD');
-    placeAt(s, 10, 17);
+    chooseType(s, 'BULWARK');
+    placeAt(s, 4, 21);
     chooseType(s, 'SNIPER');
-    placeAt(s, 10, 19);
+    placeAt(s, 16, 22);
     practiceBattle(s);
     expect(s.phase).toBe('LIVE');
     expect(s.battle!.side).toBe('W');
-    for (let i = 0; i < 400 && !s.battle!.finished; i++) advanceLive(s, 1000);
+    // Simulate the tutorial's own mid-field Swarm -> Enemy Sniper focus command at ~4s.
+    for (let i = 0; i < 4; i++) advanceLive(s, 1000);
+    chooseType(s, 'SWARM');
+    const foeSniper = s.battle!.field.ships.find((u) => u.alive && u.team === 'DEFENSE' && u.ship === 'SNIPER');
+    expect(foeSniper).toBeDefined();
+    expect(focusAt(s, foeSniper!.idx)).toBeTruthy();
+
+    let enteredSiegeWithSwarms = false;
+    for (let i = 0; i < 400 && !s.battle!.finished; i++) {
+      advanceLive(s, 1000);
+      if (!enteredSiegeWithSwarms && s.battle!.phase === 'SIEGE') {
+        enteredSiegeWithSwarms = s.battle!.siege.units.some((u) => u.alive && u.team === 'ATTACK' && u.ship === 'SWARM');
+      }
+    }
+    expect(enteredSiegeWithSwarms).toBe(true);
     expect(liveScore(s.siege!).stars).toBe(3);
     const deeds = deedsOf(s.tally, 'ATTACK');
     expect(deeds.SWARM?.dealt ?? 0).toBeGreaterThan(0);
-    expect(deeds.SHIELD?.dealt ?? 0).toBeGreaterThan(0);
+    expect(deeds.BULWARK?.dealt ?? 0).toBeGreaterThan(0);
     expect(deeds.SNIPER?.dealt ?? 0).toBeGreaterThan(0);
   });
 });

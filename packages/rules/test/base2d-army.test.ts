@@ -39,10 +39,10 @@ describe('base2d army', () => {
     expect(trainShips(starterBase(T0), 'SWARM', 1, T0)).toEqual({ ok: false, code: 'LOCKED' });
     expect(trainShips({ ...base(), econ: { ...base().econ, resources: { ALLOY: 0, CRYSTAL: 0, DEUTERIUM: 0 } } }, 'SWARM', 1, T0)).toEqual({ ok: false, code: 'NOT_ENOUGH' });
     expect(trainShips(base(), 'SWARM', 0, T0)).toEqual({ ok: false, code: 'BAD_COUNT' });
-    // At KM 1 (onboarding), Swarm/Shield/Sniper all unlock at Shipyard 1 and train in 2s each (~10s for 3+1+1).
+    // At KM 1 (onboarding), Swarm/Bulwark/Sniper all unlock at Shipyard 1 and train in 2s each (~10s for 3+1+1).
     const km1Swarm = ok(trainShips(base([], 1), 'SWARM', 3, T0));
-    const km1Shield = ok(trainShips(km1Swarm.doc, 'SHIELD', 1, T0));
-    const km1Sniper = ok(trainShips(km1Shield.doc, 'SNIPER', 1, T0));
+    const km1Bulwark = ok(trainShips(km1Swarm.doc, 'BULWARK', 1, T0));
+    const km1Sniper = ok(trainShips(km1Bulwark.doc, 'SNIPER', 1, T0));
     expect(km1Sniper.doc.training.map((q) => q.readyAt)).toEqual([T0 + 2_000, T0 + 4_000, T0 + 6_000, T0 + 8_000, T0 + 10_000]);
   });
 

@@ -6,13 +6,13 @@ import * as THREE from 'three';
 import { MEYDAN, fieldToWorld } from '@astera/rules/siege2d';
 import { TutorialHand } from '../onboarding/TutorialHand.js';
 import '../onboarding/flightSchool/school.css';
-import type { LiveRaid } from './liveRaid.js';
+import { drawnAt, type LiveRaid } from './liveRaid.js';
 import { flightHeight } from './shipLook.js';
 import { FIELD } from './terrain.js';
 
 export type BattleLessonPhase =
   | 'FORMATION'
-  | 'PICK_SNIPER'
+  | 'PICK_SWARM'
   | 'TARGET_ENEMY'
   | 'PICK_CAPSULE'
   | 'DROP_CAPSULE';
@@ -64,18 +64,42 @@ export function BattleTargetProjector({
       }
     } else if (mode === 'SIEGE_ARMY' && live.battle?.phase === 'SIEGE') {
       const alive = live.battle.siege.units.filter((u) => u.alive && u.team === 'ATTACK');
-      if (alive.length > 0) {
+      const swarms = alive.filter((u) => u.ship === 'SWARM');
+      const pool = swarms.length > 0 ? swarms : alive;
+      if (pool.length > 0) {
+        const buildings = live.battle.siege.buildings.filter((b) => b.alive);
+        const distToBase = (x: number, y: number): number => {
+          if (buildings.length === 0) return 0;
+          let best = Infinity;
+          for (const b of buildings) {
+            const d = Math.hypot(x - (b.x + b.w / 2), y - (b.y + b.h / 2));
+            if (d < best) best = d;
+          }
+          return best;
+        };
+        // Pick the densest Swarm cluster within capsule radius (3.5 tiles), breaking ties by closeness to base buildings.
+        let bestCluster = [pool[0]!];
+        let bestBaseDist = distToBase(pool[0]!.x, pool[0]!.y);
+        for (const c of pool) {
+          const near = pool.filter((n) => Math.hypot(n.x - c.x, n.y - c.y) <= 3.5);
+          const d = distToBase(c.x, c.y);
+          if (near.length > bestCluster.length || (near.length === bestCluster.length && d < bestBaseDist)) {
+            bestCluster = near;
+            bestBaseDist = d;
+          }
+        }
         let sx = 0;
         let sy = 0;
-        for (const u of alive) {
-          sx += u.x;
-          sy += u.y;
+        let sh = 0;
+        for (const u of bestCluster) {
+          const at = drawnAt(live, u);
+          sx += at.x;
+          sy += at.y;
+          sh += flightHeight({ idx: u.idx, ship: u.ship }, u);
         }
-        // Project at ground plane (wy = 0) because capsule drops land on ground tiles (`throwAt`),
-        // keeping the target ring and pointer hand dead-center on the attacking fleet's footprint.
-        wx = sx / alive.length - FIELD;
-        wy = 0;
-        wz = sy / alive.length - FIELD;
+        wx = sx / bestCluster.length - FIELD;
+        wy = sh / bestCluster.length;
+        wz = sy / bestCluster.length - FIELD;
       }
     }
 
@@ -102,8 +126,8 @@ export function BattleTargetProjector({
  * FIRST BATTLE INTERACTIVE COACH (owner 2026-12-21):
  * 1. FORMATION: Non-blocking 3s looping hand animation (tap ship card -> rotate & glide to field -> tap field)
  *    repeating until every ship in the tray is deployed.
- * 2. PICK_SNIPER -> TARGET_ENEMY: Mid-field freeze teaching card select + enemy Sniper focus targeting.
- * 3. PICK_CAPSULE -> DROP_CAPSULE: Mid-siege freeze teaching capsule select + dropping onto the army.
+ * 2. PICK_SWARM -> TARGET_ENEMY: Mid-field freeze teaching card select + enemy Sniper focus targeting.
+ * 3. PICK_CAPSULE -> DROP_CAPSULE: Mid-siege freeze teaching capsule select + dropping onto the Swarm pack.
  */
 export function PracticeBattleCoach({
   phase,
@@ -114,8 +138,8 @@ export function PracticeBattleCoach({
 }) {
   const { t } = useTranslation();
 
-  const findSniperCard = useCallback((): readonly Element[] => {
-    const el = document.querySelector('[data-ship-card="SNIPER"]:not([data-spent="true"])')
+  const findSwarmCard = useCallback((): readonly Element[] => {
+    const el = document.querySelector('[data-ship-card="SWARM"]:not([data-spent="true"])')
       ?? document.querySelector('[data-ship-card]:not([data-spent="true"])');
     return el ? [el] : [];
   }, []);
@@ -143,7 +167,7 @@ export function PracticeBattleCoach({
 
   const advisor = t('base2.tutorial.npc.name');
   const line = t(`base2.tutorial.battle.${phase}`);
-  const isFieldPhase = phase === 'PICK_SNIPER' || phase === 'TARGET_ENEMY';
+  const isFieldPhase = phase === 'PICK_SWARM' || phase === 'TARGET_ENEMY';
 
   return createPortal(
     <>
@@ -172,7 +196,7 @@ export function PracticeBattleCoach({
         />
       )}
 
-      {phase === 'PICK_SNIPER' && <TutorialHand targets={findSniperCard} ignoreDock />}
+      {phase === 'PICK_SWARM' && <TutorialHand targets={findSwarmCard} ignoreDock />}
       {phase === 'PICK_CAPSULE' && <TutorialHand targets={findCapsuleBtn} ignoreDock />}
       {(phase === 'TARGET_ENEMY' || phase === 'DROP_CAPSULE') && (
         <TutorialHand targets={() => []} bounds={readProjectedCenter} ignoreDock />

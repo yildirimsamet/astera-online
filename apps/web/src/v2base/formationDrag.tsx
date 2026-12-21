@@ -226,14 +226,19 @@ export function useFormationCardDrag({
   return { drag, onCardPointerDown, wasDragClick };
 }
 
-/** Wedge offsets for a 5-drone SWARM silhouette under the dragging finger. */
+/** Upright 3-front + 2-back wedge offsets for a 5-drone SWARM silhouette matching the 3D deployed pack. */
 const SWARM_OFFSETS: readonly [number, number][] = [
-  [0, -14],
-  [-16, -2],
-  [16, -2],
-  [-10, 12],
-  [10, 12],
+  [-17, -9],
+  [0, -13],
+  [17, -9],
+  [-10, 10],
+  [10, 10],
 ];
+/**
+ * Ship card icons are rendered at camera yaw 180-28 deg and pitch 58 deg (`tools/v2-base-fleet-render.py`),
+ * pointing ~32 deg counter-clockwise; rotating +32 deg aligns every ship silhouette straight ahead (12 o'clock).
+ */
+const UPRIGHT_DEG = 32;
 
 /**
  * Translucent ship silhouette shadow rendered directly under the player's finger while dragging
@@ -263,12 +268,18 @@ export function FormationDragGhost({ drag }: { drag: FormationDragState | null }
               alt=""
               draggable={false}
               className="v2-drag-ghost__hull v2-drag-ghost__hull--drone"
-              style={{ transform: `translate(${String(ox)}px, ${String(oy)}px)` }}
+              style={{ transform: `translate(${String(ox)}px, ${String(oy)}px) rotate(${String(UPRIGHT_DEG)}deg)` }}
             />
           ))}
         </div>
       ) : (
-        <img src={art} alt="" draggable={false} className="v2-drag-ghost__hull" />
+        <img
+          src={art}
+          alt=""
+          draggable={false}
+          className="v2-drag-ghost__hull"
+          style={{ transform: `rotate(${String(UPRIGHT_DEG)}deg)` }}
+        />
       )}
     </div>,
     document.body,

@@ -83,11 +83,16 @@ export function PracticeRaidScreen({ session = practiceSession, start = practice
       setFocus(fieldFocus(live, LOOK_DEEP.advance));
       setStage({ id: nextWordId(), text: t('base2.battle.siege') });
     }
-    // Trigger 1: Mid-field battle (~3.5s in, while Swarms & both Snipers are alive) -> freeze for Sniper focus tutorial.
+    // Trigger 1: Mid-field battle (~3.5s in, while own Swarms & enemy Sniper are alive) -> freeze for Swarm focus tutorial.
     if (battle?.phase === 'FIELD' && fieldLesson === 'IDLE' && battle.tick >= 100) {
-      const ownSniper = battle.field.ships.some((u) => u.alive && u.team === 'ATTACK' && u.ship === 'SNIPER');
+      const ownSwarm = battle.field.ships.some((u) => u.alive && u.team === 'ATTACK' && u.ship === 'SWARM');
       const foeSniper = battle.field.ships.some((u) => u.alive && u.team === 'DEFENSE' && u.ship === 'SNIPER');
-      if (ownSniper && foeSniper) {
+      if (ownSwarm && foeSniper) {
+        // Clear any pre-selected Swarm card so the player explicitly taps Swarm first.
+        if (live.chosenType === 'SWARM') {
+          live.chosenType = null;
+          live.chosen = [];
+        }
         setFieldLesson('ACTIVE');
       } else {
         setFieldLesson('DONE');
@@ -168,7 +173,7 @@ export function PracticeRaidScreen({ session = practiceSession, start = practice
     : live.phase === 'SCOUT' && live.step === 'FORM' && live.places.some((p) => p === null)
       ? 'FORMATION'
       : fieldLesson === 'ACTIVE'
-        ? (live.chosenType === 'SNIPER' ? 'TARGET_ENEMY' : 'PICK_SNIPER')
+        ? (live.chosenType === 'SWARM' ? 'TARGET_ENEMY' : 'PICK_SWARM')
         : siegeLesson === 'ACTIVE'
           ? (live.selectedCapsule !== null ? 'DROP_CAPSULE' : 'PICK_CAPSULE')
           : null;

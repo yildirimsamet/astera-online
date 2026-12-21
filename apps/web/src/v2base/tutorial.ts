@@ -36,7 +36,7 @@ export const TUTORIAL_STEPS = [
   'FINISH_HANGAR',
   'COLLECT',
   'TRAIN_SWARM',
-  'TRAIN_SHIELD',
+  'TRAIN_BULWARK',
   'TRAIN_SNIPER',
   'TRAIN_WAIT',
   'PRACTICE',
@@ -58,7 +58,7 @@ const hasBuilt = (doc: BaseDoc, type: string, n = 1): boolean =>
   doc.econ.buildings.filter((b) => b.type === type && b.level >= 1).length >= n;
 const isBuilding = (doc: BaseDoc, type: string): boolean =>
   doc.econ.buildings.some((b) => b.type === type && b.level === 0);
-const shipTotal = (doc: BaseDoc, ship: 'SWARM' | 'SHIELD' | 'SNIPER'): number =>
+const shipTotal = (doc: BaseDoc, ship: 'SWARM' | 'BULWARK' | 'SNIPER'): number =>
   doc.army.filter((s) => s.ship === ship).length + doc.training.filter((q) => q.ship === ship).length;
 
 /** Visible chapter number (1..9) so finish/wait sub-beats don't inflate the counter. */
@@ -78,7 +78,7 @@ export function tutorialChapter(step: TutorialStep): number {
     case 'FINISH_HANGAR': return 5;
     case 'COLLECT': return 6;
     case 'TRAIN_SWARM':
-    case 'TRAIN_SHIELD':
+    case 'TRAIN_BULWARK':
     case 'TRAIN_SNIPER':
     case 'TRAIN_WAIT': return 7;
     case 'PRACTICE': return 8;
@@ -109,7 +109,7 @@ export function tutorialStep(doc: BaseDoc, flags: TutorialFlags, welcomeOpened =
   if (!flags.collected) return 'COLLECT';
   if (!flags.practiced) {
     if (shipTotal(doc, 'SWARM') < 3) return 'TRAIN_SWARM';
-    if (shipTotal(doc, 'SHIELD') < 1) return 'TRAIN_SHIELD';
+    if (shipTotal(doc, 'BULWARK') < 1) return 'TRAIN_BULWARK';
     if (shipTotal(doc, 'SNIPER') < 1) return 'TRAIN_SNIPER';
     if (doc.training.length > 0) return 'TRAIN_WAIT';
     return 'PRACTICE';
@@ -175,7 +175,7 @@ export function tutorialFocusControl(step: TutorialStep): TutorialControl {
     case 'FINISH_HANGAR': return 'FINISH';
     case 'COLLECT': return 'COLLECT';
     case 'TRAIN_SWARM':
-    case 'TRAIN_SHIELD':
+    case 'TRAIN_BULWARK':
     case 'TRAIN_SNIPER': return 'ARMY';
     case 'TRAIN_WAIT': return 'WAIT';
     case 'PRACTICE': return 'ATTACK';
@@ -235,16 +235,16 @@ const NEUTRAL_OUTPOST: LayoutItem[] = [
   b('p-as', 'ALLOY_STORAGE', 15, 19), b('p-cs', 'CRYSTAL_STORAGE', 19, 24),
   b('p-ref', 'ALLOY_REFINERY', 19, 15), b('p-ext', 'CRYSTAL_EXTRACTOR', 23, 23),
 ];
-/** Player's first battle fleet: 3 Swarm squads + 1 Shield + 1 Sniper (owner 2026-12-21). */
+/** Player's first battle fleet: 3 Swarm squads + 1 Bulwark + 1 Sniper (owner 2026-12-21). */
 export const PRACTICE_FLEET: FleetShip[] = [
   ...sampleShips('SWARM', 1, 3),
-  ...sampleShips('SHIELD', 1, 1),
+  ...sampleShips('BULWARK', 1, 1),
   ...sampleShips('SNIPER', 1, 1),
 ];
-/** Enemy outpost garrison: 2 Swarm squads + 1 Shield + 1 Sniper so both Field Battle and Siege have real depth. */
+/** Enemy outpost garrison: 1 Swarm squad + 1 Bulwark + 1 Sniper so both Field Battle (~18s, even with Swarm focus) and Siege succeed cleanly. */
 export const PRACTICE_DEFENCE: FleetShip[] = [
-  ...sampleShips('SWARM', 1, 2),
-  ...sampleShips('SHIELD', 1, 1),
+  ...sampleShips('SWARM', 1, 1),
+  ...sampleShips('BULWARK', 1, 1),
   ...sampleShips('SNIPER', 1, 1),
 ];
 export const PRACTICE_CAPSULES = { RAGE: 1, MEND: 1, PLASMA: 1 } as const;

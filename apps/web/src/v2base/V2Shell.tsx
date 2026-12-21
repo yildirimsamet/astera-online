@@ -798,7 +798,7 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
       {orders}
       {armyTab && (
         <ArmySheet view={armyView(settled, now)} tree={treeView(settled, now)} now={now} tab={armyTab} held={have}
-          guideShip={guided && lesson === 'TRAIN_SWARM' ? 'SWARM' : guided && lesson === 'TRAIN_SHIELD' ? 'SHIELD' : guided && lesson === 'TRAIN_SNIPER' ? 'SNIPER' : null}
+          guideShip={guided && lesson === 'TRAIN_SWARM' ? 'SWARM' : guided && lesson === 'TRAIN_BULWARK' ? 'BULWARK' : guided && lesson === 'TRAIN_SNIPER' ? 'SNIPER' : null}
           guideWaiting={guided && lesson === 'TRAIN_WAIT'}
           onTab={setArmyTab} onOpenTree={() => { setTreeOpen(true); }}
           onCommand={(cmd) => {
