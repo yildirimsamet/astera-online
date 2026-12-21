@@ -33,11 +33,12 @@ const uuidSchema = z.string().uuid();
 const webhookEventSchema = z.object({
   id: z.string().min(1).max(200),
   type: z.string().min(1).max(80),
-  app_user_id: z.string().optional(),
-  original_app_user_id: z.string().optional(),
-  product_id: z.string().optional(),
-  transaction_id: z.string().min(1).max(200).optional(),
-  original_transaction_id: z.string().min(1).max(200).optional(),
+  // RevenueCat sends absent ids as null (the dashboard TEST event, TRANSFER).
+  app_user_id: z.string().nullish(),
+  original_app_user_id: z.string().nullish(),
+  product_id: z.string().nullish(),
+  transaction_id: z.string().min(1).max(200).nullish(),
+  original_transaction_id: z.string().min(1).max(200).nullish(),
   environment: z.enum(['PRODUCTION', 'SANDBOX']).default('PRODUCTION'),
   currency: z.string().max(16).nullish(),
   price_in_purchased_currency: z.number().finite().nullish(),

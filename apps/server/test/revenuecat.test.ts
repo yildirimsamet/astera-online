@@ -94,6 +94,18 @@ describe('RevenueCat IAP webhooks, REST sync, and compose guards', () => {
     expect((await postWebhook(rcEvent())).statusCode).toBe(503);
   });
 
+  it('accepts RevenueCat events whose optional fields arrive as null (dashboard TEST, TRANSFER) and still rejects a malformed one', async () => {
+    const test = await postWebhook(rcEvent({ type: 'TEST', product_id: null, transaction_id: null, original_transaction_id: null,
+      app_user_id: null, original_app_user_id: null, currency: null, price: null, price_in_purchased_currency: null }));
+    expect(test.statusCode).toBe(200);
+    expect(test.json()).toMatchObject({ ok: true, status: 'IGNORED', reason: 'TEST' });
+
+    const transfer = await postWebhook(rcEvent({ type: 'TRANSFER', product_id: null, transaction_id: null, original_transaction_id: null }));
+    expect(transfer.statusCode).toBe(200);
+
+    expect((await postWebhook({ api_version: '1.0', event: { type: 'TEST' } })).statusCode).toBe(400);
+  });
+
   it('grants consumable gem packs idempotently across duplicate webhooks and concurrent races', async () => {
     // Open base first so starting gems = 500.
     expect((await app.inject({ method: 'GET', url: '/api/v2/base', headers: auth })).statusCode).toBe(200);
