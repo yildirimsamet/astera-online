@@ -275,6 +275,17 @@ it('offers the free phone alerts in the app, asking the phone only when switched
   expect(await screen.findByText(/did not allow notifications/)).toBeInTheDocument();
 });
 
+it('reads as off while the phone has not been asked, though the alerts are on by default, and asks when switched on', () => {
+  phone.enabled = true; permission.display = 'prompt';
+  render(<NotificationCenterSheet onClose={vi.fn()} />);
+  const master = screen.getByRole('switch', { name: 'Alert me when orders finish' });
+  expect(master).toHaveAttribute('aria-checked', 'false');
+  expect(screen.queryByRole('switch', { name: 'Research' })).not.toBeInTheDocument();
+  fireEvent.click(master);
+  expect(enable).toHaveBeenCalledOnce();
+  expect(disable).not.toHaveBeenCalled();
+});
+
 it('says when the phone settings have blocked alerts the player had on', () => {
   phone.enabled = true; permission.display = 'denied';
   render(<NotificationCenterSheet onClose={vi.fn()} />);

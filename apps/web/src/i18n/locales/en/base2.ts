@@ -337,6 +337,13 @@ export const base2 = {
     NO_PAD: "Build a Launch Pad first",
     CAPSULE_AWAY: "The cargo rocket is not back yet",
     sent: "The fleet arrives in {{time}}",
+    ask: {
+      title: "Fleet sent",
+      body: "It waits {{minutes}} minutes over the target for your attack order, then flies home. Shall your phone tell you when it arrives?",
+      also: "You also hear when buildings, ships and research finish.",
+      yes: "Notify me",
+      no: "Not now",
+    },
   },
   raid: {
     begin: "Start the battle",
@@ -461,6 +468,7 @@ export const base2 = {
     title: "Battle log",
     open: "Log",
     empty: "No battles yet",
+    unfought: "Your fleet came home from {{name}} without attacking",
     attacked: "You attacked {{name}}",
     defended: "{{name}} attacked you",
     outcome: "{{stars}} stars · {{percent}}% · trophies {{trophies}}",

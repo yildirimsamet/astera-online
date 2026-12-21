@@ -10,7 +10,7 @@ import { observe } from '../lib/playerAnalytics/runtime.js';
  *
  * The server sends a raid alert to every FCM token the commander's account holds; this keeps
  * this phone's token there. It never prompts on its own: the permission is asked only when
- * the player asks (building the centre, or the centre's own button), and otherwise a phone
+ * the player asks (building the centre, the centre's own button, or a yes to `FleetPushAsk`), and otherwise a phone
  * that already allows notifications connects quietly. Android shows notifications through
  * the one OS permission the free queue alerts also use, so the shared permission state is
  * refreshed after asking. The channel the server names (`alerts`) is created before the
@@ -22,6 +22,8 @@ const CHANNEL = 'alerts';
  * OTA releases run on it, so they never register there, nor on a shell the bridge did not name.
  */
 const canRegister = (): boolean => { const build = shellBuild(); return build !== undefined && build !== '16'; };
+/** This phone can be reached at all: worth asking its player for the permission. */
+export const pushAvailable = (): boolean => capabilities().nativePush && canRegister();
 /** The last token handed to the server, kept across app starts: a phone whose notifications were
  * switched off in its settings must still be taken off the account, or alerts are paid for unseen. */
 const STORE = 'astera:push-token';
@@ -79,7 +81,7 @@ function post(): void {
 }
 
 export async function connectPush(api: PushApi, options: { locale: string; channelName: string; ask: boolean }): Promise<'on' | 'denied' | 'off'> {
-  if (!capabilities().nativePush || !canRegister()) return 'off';
+  if (!pushAvailable()) return 'off';
   target = { api, locale: options.locale };
   try {
     let receive = (await PushNotifications.checkPermissions()).receive;

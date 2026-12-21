@@ -165,11 +165,11 @@ export async function openOrbit(tx: Tx, missionId: string, dueAt: Date): Promise
   if (!atkRaw) return false;
   const atk: BaseRow = { ...atkRaw, home: await readHome(tx, atkRaw.planetId) };
   const neutral = await lockNeutralRow(tx, mission.targetPlanetId, at);
-  // Only read: the army as it stands now. Saving is the next real write's (settleRow books debris gems; B-04).
+  // Only read: the army as it stands now, its parts frozen on (C1). Saving is the next real write's (settleRow books debris gems; B-04).
   const doc = settleDoc(docOf(atk), at.getTime());
   const [raid] = await tx.insert(v2Raids).values({
     missionId, attackerAccountId: atk.accountId, defenderAccountId: null, status: 'ORBIT_READY', seed: randomInt(0, 2 ** 31 - 1),
-    fleet: armyOf(doc, ships), capsules: withFreeCapsules(mission.battleCapsules ?? {}), arrivesAt: at, orbitExpiresAt: new Date(at.getTime() + ORBIT_MS),
+    fleet: equipFleet(doc, armyOf(doc, ships)), capsules: withFreeCapsules(mission.battleCapsules ?? {}), arrivesAt: at, orbitExpiresAt: new Date(at.getTime() + ORBIT_MS),
   }).onConflictDoNothing({ target: v2Raids.missionId }).returning();
   if (raid && neutral.restUntil !== null && neutral.restUntil > at) await turnHome(tx, raid, at, 'RESTING');
   if (raid) {
@@ -179,10 +179,10 @@ export async function openOrbit(tx: Tx, missionId: string, dueAt: Date): Promise
   return true;
 }
 
-/** A raid that ends unfought: every ship and carried capsule flies home from `at` (the free one is not kept). */
+/** A raid that ends unfought: every ship and carried capsule flies home from `at` (the free one is not kept). `at` is when it ended, for the attacker's log. */
 export async function turnHome(tx: Tx, raid: RaidRow, at: Date, aborted: NonNullable<V2RaidResult['aborted']>): Promise<RaidRow> {
   await flyHome(tx, raid.missionId, raid.fleet, at, undefined, capsulesAfter(raid.capsules, null));
-  const [next] = await tx.update(v2Raids).set({ status: 'TURNED', result: { aborted } }).where(eq(v2Raids.id, raid.id)).returning();
+  const [next] = await tx.update(v2Raids).set({ status: 'TURNED', result: { aborted }, resolvedAt: at }).where(eq(v2Raids.id, raid.id)).returning();
   if (!next) throw new Error(`raid ${raid.id} vanished under lock`);
   return next;
 }
@@ -336,7 +336,10 @@ const LOG_SIZE = 20;
 /** The battle log (CoC's attack and defence log): every fought raid touching the commander, newest first. */
 export async function raidLog(db: Db, accountId: string, clock: Clock): Promise<RaidLogEntry[]> {
   await settleMyRaids(db, accountId, clock);
-  const rows = await seenRaids(db).where(and(mineBothWays(accountId), isNotNull(v2Raids.resolvedAt))).orderBy(desc(v2Raids.resolvedAt)).limit(LOG_SIZE);
+  // An unfought raid (turned home) is the attacker's alone: the defender never fought it (owner 2026-12-21).
+  const rows = await seenRaids(db)
+    .where(and(mineBothWays(accountId), isNotNull(v2Raids.resolvedAt), or(eq(v2Raids.status, 'RESOLVED'), eq(v2Raids.attackerAccountId, accountId))))
+    .orderBy(desc(v2Raids.resolvedAt)).limit(LOG_SIZE);
   return rows.map((r) => {
     const { fleet: _fleet, ...view } = viewOf(r, accountId);
     return { ...view, resolvedAt: r.raid.resolvedAt!.toISOString() };

@@ -336,6 +336,13 @@ export const base2 = {
     NO_PAD: "Construis d'abord un Pas de tir",
     CAPSULE_AWAY: "La fusée cargo n'est pas encore revenue",
     sent: "La flotte arrive dans {{time}}",
+    ask: {
+      title: "Flotte en route",
+      body: "Elle attend ton ordre d’attaque {{minutes}} minutes au-dessus de la cible, puis rentre. Ton téléphone doit-il te prévenir à son arrivée ?",
+      also: "Tu seras aussi prévenu quand bâtiments, vaisseaux et recherches sont terminés.",
+      yes: "Me prévenir",
+      no: "Pas maintenant",
+    },
   },
   raid: {
     begin: "Lancer la bataille",
@@ -460,6 +467,7 @@ export const base2 = {
     title: "Journal des combats",
     open: "Journal",
     empty: "Aucun combat pour l’instant",
+    unfought: "Ta flotte est rentrée de {{name}} sans attaquer",
     attacked: "Tu as attaqué {{name}}",
     defended: "{{name}} t’a attaqué",
     outcome: "{{stars}} étoiles · {{percent}} % · trophées {{trophies}}",

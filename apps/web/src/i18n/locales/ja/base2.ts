@@ -336,6 +336,13 @@ export const base2 = {
     NO_PAD: "先に発射台を建てよう",
     CAPSULE_AWAY: "貨物ロケットがまだ戻っていない",
     sent: "艦隊は{{time}}後に到着",
+    ask: {
+      title: "艦隊が出発しました",
+      body: "目標の上空で攻撃命令を{{minutes}}分間待ち、その後帰還します。到着したらスマホに通知しますか？",
+      also: "建設、艦船、研究の完了もお知らせします。",
+      yes: "通知する",
+      no: "今はしない",
+    },
   },
   raid: {
     begin: "戦闘開始",
@@ -460,6 +467,7 @@ export const base2 = {
     title: "戦闘記録",
     open: "記録",
     empty: "まだ戦闘はありません",
+    unfought: "艦隊は{{name}}を攻撃せずに帰還しました",
     attacked: "{{name}}を攻撃した",
     defended: "{{name}}に攻撃された",
     outcome: "星{{stars}} · {{percent}}% · トロフィー{{trophies}}",

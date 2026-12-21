@@ -23,6 +23,7 @@ import { deedsOf, storyOf } from './fieldStory.js';
 import { BattleTargetProjector, PracticeBattleCoach, type BattleLessonPhase, type ProjectorMode } from './PracticeBattleCoach.js';
 import { BattleDropProjector, FormationDragGhost, useFormationCardDrag, type ScreenToTile } from './formationDrag.js';
 import { practiceBattle, practiceSession } from './tutorial.js';
+import { useBattleMusic } from '../lib/battleMusic.js';
 
 /**
  * THE FIRST BATTLE (owner 2026-12-21):
@@ -160,6 +161,8 @@ export function PracticeRaidScreen({ session = practiceSession, start = practice
   const score = siege && scoreShown(live) ? liveScore(siege) : null;
   const force = battle ? meter.observe(battleForce(battle)) : null;
   const scouting = live.phase === 'SCOUT';
+  // The line-up has its score, the fight its own (owner 2026-12-21).
+  useBattleMusic(scouting ? 'PREPARE' : 'WAR');
   const scout = scouting ? scoutHud(live, t, {
     yes: () => { confirmSide(live); setFocus(lineUpFocus(live.side)); redraw(); },
     no: () => { cancelSide(live); redraw(); },

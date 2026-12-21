@@ -10,12 +10,12 @@ import { observe } from '../lib/playerAnalytics/runtime.js';
  * THE PHONE SIDE OF THE FREE QUEUE ALERTS (Bildirim Merkezi, decision 3).
  *
  * Two pieces of state, kept apart on purpose:
- *   · the player's CHOICE (on/off, categories) — this device's localStorage, off by default;
+ *   · the player's CHOICE (on/off, categories) — this device's localStorage, on by default (owner 2026-12-21);
  *   · the phone's PERMISSION — owned by the OS and changeable behind the game's back in the
  *     phone settings, so it is never stored: it is read on use and again every time the app
  *     comes back to the front.
  * Alerts are scheduled only while both say yes. The permission prompt appears only when the
- * player turns the alerts on.
+ * player turns the alerts on, or says yes after sending a fleet (`FleetPushAsk`).
  */
 const STORE = 'astera:local-alerts:v1';
 const CHANNEL = 'queue';
@@ -29,7 +29,7 @@ const settingsSchema = z.object({
   prefs: z.object({ build: z.boolean(), research: z.boolean(), ships: z.boolean(), fleet: z.boolean() }),
 });
 export type LocalAlertSettings = z.infer<typeof settingsSchema>;
-const DEFAULTS: LocalAlertSettings = { enabled: false, prefs: { build: true, research: true, ships: true, fleet: true } };
+const DEFAULTS: LocalAlertSettings = { enabled: true, prefs: { build: true, research: true, ships: true, fleet: true } };
 
 /* ── the player's choice ───────────────────────────────────────── */
 

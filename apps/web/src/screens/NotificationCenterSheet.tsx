@@ -387,17 +387,19 @@ function PhoneAlerts() {
   const [tried, setTried] = useState(false);
   const [asking, setAsking] = useState(false);
   const blocked = permission.display === 'denied';
+  // On by default, but a phone that was never asked shows nothing: the switch reads off until it is.
+  const on = settings.enabled && permission.display !== 'prompt';
   return <div className="grid gap-2">
     <SectionTag>{t('notificationCenter.local.section')}</SectionTag>
     <p className="gk-copy">{t('notificationCenter.local.sectionBody')}</p>
     <div className="gk-switches">
-      <Toggle checked={settings.enabled} label={t('notificationCenter.local.switch')} onChange={on => {
+      <Toggle checked={on} label={t('notificationCenter.local.switch')} onChange={next => {
         if (asking) return;
-        if (!on) { disableLocalAlerts(); return; }
+        if (!next) { disableLocalAlerts(); return; }
         setAsking(true);
         void enableLocalAlerts().finally(() => { setTried(true); setAsking(false); });
       }} />
-      {settings.enabled && <div className="gk-switches__grid" {...(blocked ? { 'data-blocked': '' } : {})}>
+      {on && <div className="gk-switches__grid" {...(blocked ? { 'data-blocked': '' } : {})}>
         {LOCAL_ALERT_CATEGORIES.map(category => <Toggle key={category} checked={settings.prefs[category]}
           label={t(`notificationCenter.local.category.${category}`)}
           onChange={on => { setLocalAlertPrefs({ ...settings.prefs, [category]: on }); }} />)}

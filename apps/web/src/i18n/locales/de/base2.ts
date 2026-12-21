@@ -336,6 +336,13 @@ export const base2 = {
     NO_PAD: "Bau zuerst eine Startrampe",
     CAPSULE_AWAY: "Die Frachtrakete ist noch nicht zurück",
     sent: "Die Flotte kommt in {{time}} an",
+    ask: {
+      title: "Flotte fliegt",
+      body: "Deine Flotte wartet {{minutes}} Minuten über dem Ziel auf deinen Angriffsbefehl und fliegt dann heim. Soll dein Handy ihre Ankunft melden?",
+      also: "Du erfährst auch, wenn Gebäude, Schiffe und Forschung fertig sind.",
+      yes: "Benachrichtigen",
+      no: "Nicht jetzt",
+    },
   },
   raid: {
     begin: "Schlacht beginnen",
@@ -460,6 +467,7 @@ export const base2 = {
     title: "Kampfprotokoll",
     open: "Protokoll",
     empty: "Noch keine Kämpfe",
+    unfought: "Deine Flotte kam von {{name}} zurück, ohne anzugreifen",
     attacked: "Du hast {{name}} angegriffen",
     defended: "{{name}} hat dich angegriffen",
     outcome: "{{stars}} Sterne · {{percent}} % · Trophäen {{trophies}}",

@@ -165,6 +165,26 @@ describe('v2 raids fly the galaxy', () => {
     expect((await t.view(atk)).doc.away).toEqual({});
   });
 
+  it('an unfought raid stays in the attacker’s battle log: when and why it turned home (owner 2026-12-21)', async () => {
+    const log = async (who: Commander) => z.array(raid.extend({ resolvedAt: z.string() })).parse((await who.call('GET', '/api/v2/raids/log')).json());
+    const f = await fly(atk, def);
+    await arrive(f);
+    const [r] = await raids(atk);
+    t.later(ORBIT);
+    await t.tick();
+    expect(await log(atk)).toEqual([expect.objectContaining({ id: r!.id, role: 'ATTACKER', status: 'TURNED', aborted: 'EXPIRED', resolvedAt: r!.orbitExpiresAt })]);
+    // The defender never fought and never saw the order: nothing in their log.
+    expect(await log(def)).toEqual([]);
+    t.clock.set((await missionsOf('return', 'in_flight'))[0]!.arriveAt);
+    await t.tick();
+
+    await arrive(await fly(atk, def));
+    const [again] = await raids(atk);
+    const at = t.clock.now().toISOString();
+    await atk.call('POST', `/api/v2/raids/${again!.id}/abort`);
+    expect((await log(atk))[0]).toMatchObject({ id: again!.id, aborted: 'RECALLED', resolvedAt: at });
+  });
+
   it('a heavy wound stays on the ship when it lands, for the repair dock', async () => {
     const hurt = Math.round(shipMaxHp('SWARM', 1) / 2);
     await t.setHome(atk, { army: [{ ship: 'SWARM', level: 1, hpLost: hurt }] });

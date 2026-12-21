@@ -27,7 +27,7 @@ vi.mock('../src/platform/activity.js', () => ({
 }));
 
 const {
-  allowExactLocalAlerts, clearLocalAlerts, enableLocalAlerts, phonePermission, readLocalAlertSettings, refreshPhonePermission,
+  allowExactLocalAlerts, clearLocalAlerts, disableLocalAlerts, enableLocalAlerts, phonePermission, readLocalAlertSettings, refreshPhonePermission,
   syncLocalAlerts, writeLocalAlertSettings,
 } = await import('../src/platform/localNotifications.js');
 
@@ -184,18 +184,22 @@ describe('the phone permission', () => {
 });
 
 describe('local alert settings', () => {
-  it('start off, with every category ready', () => {
-    expect(readLocalAlertSettings()).toEqual({ enabled: false, prefs: { build: true, research: true, ships: true, fleet: true } });
+  // Owner 2026-12-21: on by default; the phone's own permission still decides whether anything is scheduled.
+  it('start on, with every category ready', () => {
+    expect(readLocalAlertSettings()).toEqual({ enabled: true, prefs: { build: true, research: true, ships: true, fleet: true } });
   });
 
   it('survive a reload and ignore a corrupt store', () => {
     writeLocalAlertSettings({ enabled: true, prefs: { build: true, research: false, ships: true, fleet: false } });
     expect(readLocalAlertSettings()).toMatchObject({ enabled: true, prefs: { research: false, fleet: false } });
     globalThis.localStorage.setItem('astera:local-alerts:v1', '{bad');
+    expect(readLocalAlertSettings().enabled).toBe(true);
+    writeLocalAlertSettings({ ...readLocalAlertSettings(), enabled: false });
     expect(readLocalAlertSettings().enabled).toBe(false);
   });
 
   it('turn on only once the phone grants the permission', async () => {
+    disableLocalAlerts();
     plugin.checkPermissions.mockResolvedValue({ display: 'prompt' });
     plugin.requestPermissions.mockResolvedValueOnce({ display: 'denied' });
     expect(await enableLocalAlerts()).toBe(false);
@@ -214,6 +218,7 @@ describe('local alert settings', () => {
   });
 
   it('turns off even if the bridge refuses the request', async () => {
+    disableLocalAlerts();
     plugin.checkPermissions.mockRejectedValue(new Error('no bridge'));
     plugin.requestPermissions.mockRejectedValue(new Error('no bridge'));
     expect(await enableLocalAlerts()).toBe(false);

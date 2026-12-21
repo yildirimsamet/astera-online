@@ -336,6 +336,13 @@ export const base2 = {
     NO_PAD: "Primero construye una Plataforma de lanzamiento",
     CAPSULE_AWAY: "El cohete de carga aún no ha vuelto",
     sent: "La flota llega en {{time}}",
+    ask: {
+      title: "Flota en camino",
+      body: "Espera tu orden de ataque {{minutes}} minutos sobre el objetivo y luego vuelve a casa. ¿Quieres que tu teléfono te avise cuando llegue?",
+      also: "También te avisa cuando terminan edificios, naves e investigaciones.",
+      yes: "Avísame",
+      no: "Ahora no",
+    },
   },
   raid: {
     begin: "Iniciar la batalla",
@@ -460,6 +467,7 @@ export const base2 = {
     title: "Registro de batallas",
     open: "Registro",
     empty: "Aún no hay batallas",
+    unfought: "Tu flota volvió de {{name}} sin atacar",
     attacked: "Atacaste a {{name}}",
     defended: "{{name}} te atacó",
     outcome: "{{stars}} estrellas · {{percent}} % · trofeos {{trophies}}",

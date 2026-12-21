@@ -110,6 +110,7 @@ export const notificationCenter = {
       "research": "{{name}} tamamlandı.",
       "ships": "{{world}}: {{count}} × {{name}} hazır.",
       "fleet": "Bir filo ana dünyasına döndü.",
+      "shipsMixed": "{{world}}: {{count}} gemi hazır.",
       "unnamed": "{{world}}: bir sipariş bitti."
     },
     "section": "Sipariş hatırlatmaları",

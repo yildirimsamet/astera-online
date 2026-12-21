@@ -336,6 +336,13 @@ export const base2 = {
     NO_PAD: "Önce bir Fırlatma Rampası kur",
     CAPSULE_AWAY: "Kargo roketi henüz dönmedi",
     sent: "Filo {{time}} sonra hedefte",
+    ask: {
+      title: "Filon yolda",
+      body: "Hedefin yörüngesinde saldırı emrini {{minutes}} dakika bekler, sonra eve döner. Varınca telefonuna haber verelim mi?",
+      also: "İnşaat, gemi ve araştırma siparişlerin bitince de haber veririz.",
+      yes: "Haber ver",
+      no: "Şimdi değil",
+    },
   },
   raid: {
     begin: "Savaşı başlat",
@@ -460,6 +467,7 @@ export const base2 = {
     title: "Savaş kayıtları",
     open: "Kayıtlar",
     empty: "Henüz savaş yok",
+    unfought: "Filon {{name}} üssüne saldırmadan döndü",
     attacked: "{{name}} üssüne saldırdın",
     defended: "{{name}} sana saldırdı",
     outcome: "{{stars}} yıldız · %{{percent}} · kupa {{trophies}}",

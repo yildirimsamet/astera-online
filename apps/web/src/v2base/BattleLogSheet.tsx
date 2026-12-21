@@ -14,7 +14,7 @@ import { logOutcome } from './replay.js';
 
 /**
  * THE BATTLE LOG (notebook §10.7, step 4.8; CoC's attack and defence log). Every fought raid both
- * ways, newest first: who, how it went (stars, destruction, trophies) and a press to watch it again. Under a
+ * ways, and the attacker's raids that turned home unfought, newest first: who, how it went (stars, destruction, trophies) and a press to watch it again. Under a
  * defence, what it gave and cost the defender (`DefenceReport`, Faz 5 G8).
  */
 export function BattleLogSheet({ now, onWatch, onClose }: { now: number; onWatch: (id: string) => void; onClose: () => void }) {
@@ -27,6 +27,15 @@ export function BattleLogSheet({ now, onWatch, onClose }: { now: number; onWatch
       {log.isPending ? <p className="gk-label">{t('base2.loading')}</p> : rows.length === 0 ? <EmptyState art={itemArt('BASTION', 1)} title={t('base2.log.empty')} body="" /> : (
         <NewsList label={t('base2.log.title')}>
           {rows.map((e) => {
+            // Turned home unfought (owner 2026-12-21): the target and why, nothing to watch.
+            if (e.status === 'TURNED') return (
+              <li key={e.id}>
+                <NewsRow glyph="attack" tone="info" age={t('base2.log.ago', { time: countdown(Math.max(0, now - Date.parse(e.resolvedAt))) })}
+                  {...(e.aborted ? { detail: t(`base2.raid.aborted.${e.aborted}`) } : {})}>
+                  {t('base2.log.unfought', { name: e.opponent })}
+                </NewsRow>
+              </li>
+            );
             const shown = (e.role === 'ATTACKER' ? e.result?.trophies : e.result?.defenderTrophies) ?? 0;
             const capsUsed = capsulesCount(e.result?.capsulesUsed);
             const baseDetail = raidShowsTrophies(e)

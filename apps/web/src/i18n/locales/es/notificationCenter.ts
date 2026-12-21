@@ -110,6 +110,7 @@ export const notificationCenter = {
       "research": "{{name}} está completada.",
       "ships": "{{count}} × {{name}} listas en {{world}}.",
       "fleet": "Una flota ha vuelto a su mundo de origen.",
+      "shipsMixed": "{{count}} naves listas en {{world}}.",
       "unnamed": "Un pedido en {{world}} ha terminado."
     },
     "section": "Recordatorios de pedidos",

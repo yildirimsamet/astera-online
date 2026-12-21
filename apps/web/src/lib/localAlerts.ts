@@ -20,6 +20,9 @@ export interface LocalAlertWorld {
   construction: readonly (Timed & { kind: string; subject: string })[];
   yard: readonly (Timed & { subject: string; count: number })[];
   research: readonly (Timed & { projectId: string })[];
+  /** A v2 base (`baseAlertWorld`): its names are the base's own, and `line` is its training, one entry a ship. */
+  base?: true;
+  line?: readonly { ship: string; readyAt: number }[];
 }
 export interface LocalAlertInput {
   now: number;
@@ -36,6 +39,8 @@ export interface LocalAlert {
   world?: string;
   subject?: string;
   count?: number;
+  /** From a v2 base: `subject` is one of the base's own ids. */
+  base?: true;
 }
 
 /** FNV-1a, folded to a positive 31-bit int. */
@@ -50,10 +55,18 @@ export function planLocalAlerts({ now, prefs, worlds, pending }: LocalAlertInput
   const due = (order: Timed): number | null =>
     order.finishesAt && !order.pausedAt && order.finishesAt.getTime() > now ? order.finishesAt.getTime() : null;
   for (const world of worlds) {
+    const base = world.base ? { base: world.base } : {};
+    const line = (world.line ?? []).filter(item => item.readyAt > now);
+    if (line.length > 0) {
+      const ships = new Set(line.map(item => item.ship));
+      const [only] = ships;
+      alerts.push({ key: `ships:${world.id}`, category: 'ships', at: Math.max(...line.map(item => item.readyAt)), world: world.name, count: line.length,
+        ...(ships.size === 1 && only !== undefined ? { subject: only } : {}), ...base });
+    }
     for (const order of world.construction) {
       const at = due(order);
       const category = order.kind === 'RESEARCH' ? 'research' : 'build';
-      if (at !== null) alerts.push({ key: `${category}:${order.id}`, category, at, world: world.name, subject: order.subject });
+      if (at !== null) alerts.push({ key: `${category}:${order.id}`, category, at, world: world.name, subject: order.subject, ...base });
     }
     for (const order of world.yard) {
       const at = due(order);
@@ -61,7 +74,7 @@ export function planLocalAlerts({ now, prefs, worlds, pending }: LocalAlertInput
     }
     for (const order of world.research) {
       const at = due(order);
-      if (at !== null) alerts.push({ key: `research:${order.id}`, category: 'research', at, world: world.name, subject: order.projectId });
+      if (at !== null) alerts.push({ key: `research:${order.id}`, category: 'research', at, world: world.name, subject: order.projectId, ...base });
     }
   }
   // Your own craft on its way home; an inbound thread carries no id and is the Merkez's business.

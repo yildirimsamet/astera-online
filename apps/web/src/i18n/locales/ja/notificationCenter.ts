@@ -110,6 +110,7 @@ export const notificationCenter = {
       "research": "{{name}}が完了しました。",
       "ships": "{{world}}で{{name}} ×{{count}}が完成しました。",
       "fleet": "艦隊が母星に帰還しました。",
+      "shipsMixed": "{{world}}で艦船{{count}}隻が完成しました。",
       "unnamed": "{{world}}の注文が完了しました。"
     },
     "section": "注文リマインダー",

@@ -365,7 +365,7 @@ function SessionApp() {
   );
   return (
     <WorldProvider>
-      <LocalAlertSync />
+      <LocalAlertSync v2={gate === 'v2'} base={v2Probe.data} />
       <PushDeviceSync />
       <PushOpenRoute onOpen={(to) => { openPanel(to.panel, to.stop, undefined, { planetId: to.planetId }); }} />
       {gate === 'v2' ? (

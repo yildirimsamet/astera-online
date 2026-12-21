@@ -1,4 +1,5 @@
-import { render, waitFor } from '@testing-library/react';
+import { act, render, waitFor } from '@testing-library/react';
+import { starterBase } from '@astera/rules/base2d';
 import { afterEach, expect, it, vi } from 'vitest';
 import { LocalAlertSync } from '../src/shell/LocalAlertSync.js';
 
@@ -18,7 +19,13 @@ vi.mock('../src/api/world.js', () => ({
   useWorld: () => ({ worlds: [{ planet: { id: 'home', name: 'Earth' }, queues: { CONSTRUCTION: [{ id: 'c1', kind: 'BUILDING', subject: 'RADAR', finishesAt: soon }], YARD: [] }, researchQueue: [] }] }),
 }));
 vi.mock('../src/api/queries.js', () => ({ usePending: () => ({ data: { pending: [] } }) }));
-afterEach(() => { sync.mockClear(); caps.localNotifications = true; settings.enabled = true; permission.display = 'granted'; });
+const activity = { active: true, listeners: new Set<() => void>() };
+vi.mock('../src/platform/activity.js', () => ({
+  isAppActive: () => activity.active,
+  watchAppActivity: (listener: () => void) => { activity.listeners.add(listener); return () => { activity.listeners.delete(listener); }; },
+}));
+const setActive = (active: boolean): void => { act(() => { activity.active = active; for (const listener of activity.listeners) listener(); }); };
+afterEach(() => { activity.active = true; sync.mockClear(); caps.localNotifications = true; settings.enabled = true; permission.display = 'granted'; });
 
 it('schedules the running orders on the phone', async () => {
   render(<LocalAlertSync />);
@@ -49,4 +56,34 @@ it('does nothing where the phone alerts do not exist', () => {
   caps.localNotifications = false;
   render(<LocalAlertSync />);
   expect(sync).not.toHaveBeenCalled();
+});
+
+/** v2 (owner 2026-12-21): the base's own queues, not the old world's. */
+const NOW = Date.now();
+const baseView = (upgradeInMs: number) => {
+  const doc = starterBase(NOW);
+  const [first, ...rest] = doc.econ.buildings;
+  return { planetId: 'home', doc: { ...doc, econ: { ...doc.econ, buildings: [{ ...first!, upgradeEndsAt: NOW + upgradeInMs }, ...rest] } } };
+};
+
+it('schedules the base’s queues in v2 and leaves the old world’s out', async () => {
+  const base = baseView(30 * 60_000);
+  render(<LocalAlertSync v2 base={base} />);
+  await waitFor(() => { expect(sync).toHaveBeenCalled(); });
+  expect(sync.mock.calls[0]?.[0].map(alert => alert.key)).toEqual([`build:home:${base.doc.econ.buildings[0]!.id}`]);
+});
+
+it('waits, rather than clearing, while the v2 base has not been read yet', () => {
+  render(<LocalAlertSync v2 base={undefined} />);
+  expect(sync).not.toHaveBeenCalled();
+});
+
+it('stays quiet about what ends within two minutes while the player is in the game, and sets it as they leave', async () => {
+  const base = baseView(60_000);
+  render(<LocalAlertSync v2 base={base} />);
+  await waitFor(() => { expect(sync).toHaveBeenCalledWith([], 'en'); });
+  setActive(false);
+  await waitFor(() => { expect(sync.mock.lastCall?.[0].map(alert => alert.key)).toEqual([`build:home:${base.doc.econ.buildings[0]!.id}`]); });
+  setActive(true);
+  await waitFor(() => { expect(sync.mock.lastCall?.[0]).toEqual([]); });
 });

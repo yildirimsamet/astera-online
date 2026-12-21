@@ -1,5 +1,6 @@
 import { econWithTech, storageCapacity } from '@astera/rules/base2d';
 import { useBaseGame } from '../v2base/baseGame.js';
+import { FleetPushAsk } from '../v2base/FleetPushAsk.js';
 import { V2_ART } from '../ui/assets.js';
 import { useBaseFocus } from '../v2base/useBaseFocus.js';
 import { OrbitCall, OrbitPill, orbitCall } from '../v2base/OrbitCall.js';
@@ -800,6 +801,7 @@ export function GalaxyView({
    */
   const [detail, setDetail] = useState(false);
   const [attacking, setAttacking] = useState(false);
+  const [fleetLeft, setFleetLeft] = useState(false);
   // STARTER ONLY (owner playtest 2026-11-06): a probe, fleet or Prospector leaving the ship takes the
   // camera with it. Both reads must have answered first, or what was already out would look new.
   const followed = useRef<Set<string> | null>(null);
@@ -2831,6 +2833,7 @@ export function GalaxyView({
       )}
 
 
+      {fleetLeft && <FleetPushAsk onClose={() => { setFleetLeft(false); }} />}
       {panel !== 'recap' && attacking && selected && planet.data && (
         // Marked for the onboarding gate (D56): it is opened BY a gated control,
         // so sealing it would trap the player inside the commitment they were
@@ -2840,7 +2843,7 @@ export function GalaxyView({
           <Suspense fallback={null}>
             <BaseLaunchSheet planet={planet.data} target={selected} title={selected.intel === 'UNKNOWN' ? t('focus.planet.unsurveyedTitle') : selected.name}
               {...(selected.kind === 'NEUTRAL' && selected.neutralBase ? { neutral: true } : {})}
-              onClose={() => { setAttacking(false); }} onLaunched={() => { close(); }} />
+              onClose={() => { setAttacking(false); }} onLaunched={() => { close(); setFleetLeft(true); }} />
           </Suspense>
         ) : <LaunchSheet
           target={{ kind: 'world', world: selected }}

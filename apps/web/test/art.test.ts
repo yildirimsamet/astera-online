@@ -383,8 +383,9 @@ describe('the identity', () => {
 describe('the ambient score', () => {
   it('names files that are actually served', async () => {
     const { MUSIC_TRACKS } = await import('../src/lib/music.js');
+    const { BATTLE_MUSIC } = await import('../src/lib/battleMusic.js');
     expect(MUSIC_TRACKS.length).toBeGreaterThan(1);
-    for (const track of MUSIC_TRACKS) {
+    for (const track of [...MUSIC_TRACKS, ...Object.values(BATTLE_MUSIC)]) {
       expect(existsSync(served(track)), `${track} is not in public/`).toBe(true);
     }
   });
@@ -392,6 +393,7 @@ describe('the ambient score', () => {
   it('leaves no music in public that the playlist cannot reach', async () => {
     const fs = await import('node:fs/promises');
     const { MUSIC_TRACKS } = await import('../src/lib/music.js');
+    const { BATTLE_MUSIC } = await import('../src/lib/battleMusic.js');
     const root = resolve(process.cwd(), 'public/assets/musics');
     const found: string[] = [];
     const walk = async (dir: string): Promise<void> => {
@@ -403,7 +405,7 @@ describe('the ambient score', () => {
     };
     await walk(root);
 
-    const reachable = new Set(MUSIC_TRACKS.map((track) => served(track)));
+    const reachable = new Set([...MUSIC_TRACKS, ...Object.values(BATTLE_MUSIC)].map((track) => served(track)));
     const orphans = found.filter((file) => !reachable.has(file));
     expect(orphans, 'shipped but never played — either wire it up or delete it')
       .toEqual([]);

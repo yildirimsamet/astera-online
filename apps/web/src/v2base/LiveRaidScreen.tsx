@@ -38,6 +38,7 @@ import { useBattleTouch } from './useBattleTouch.js';
 import { FIELD, FIELD_REACH, lineUpZoom, zoomRange } from './terrain.js';
 import { ForceMeter, SiegeMotion, cargoFill, fieldItems, fieldKey, holdReached, liveLoot, liveScore, type SiegeMoment } from './siegeView.js';
 import type { Refusal } from './useBaseCommand.js';
+import { raidMusic, useBattleMusic } from '../lib/battleMusic.js';
 
 /**
  * THE LIVE RAID (meydan plan 2026-12-06). Scouting the base the attacker picks the side to come in from (a tap on its
@@ -86,6 +87,8 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
   const [phase, setPhase] = useState<Phase>('LOADING');
   // The battle's picture stays while the cargo rocket lifts off; the end screen comes after.
   const lifted = useLiftoffHold(phase === 'SETTLING' || phase === 'RESULT');
+  // The line-up has its score, the fight its own (owner 2026-12-21).
+  useBattleMusic(raidMusic(phase));
   const [, setFrame] = useState(0);
   const [result, setResult] = useState<RaidView | null>(null);
   // Each side's ship skins, as the server sent them with the scout or the battle (owner 2026-12-16); mine until then.

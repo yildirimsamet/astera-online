@@ -110,6 +110,7 @@ export const notificationCenter = {
       "research": "{{name}} est terminée.",
       "ships": "{{count}} × {{name}} prêts sur {{world}}.",
       "fleet": "Une flotte est rentrée sur son monde d'origine.",
+      "shipsMixed": "{{count}} vaisseaux prêts sur {{world}}.",
       "unnamed": "Une commande sur {{world}} est terminée."
     },
     "section": "Rappels de commandes",
