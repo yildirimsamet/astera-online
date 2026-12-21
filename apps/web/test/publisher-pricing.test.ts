@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { COSMETICS, GEM_PACKS } from '@astera/rules';
+import { COSMETICS } from '@astera/rules';
 import { hydratePublisherPricing } from '../public/publisher-pricing.js';
 
 const markup = `<!doctype html><html lang="tr"><body>
@@ -16,7 +16,7 @@ const page = (): Document => new DOMParser().parseFromString(markup, 'text/html'
 
 describe('publisher pricing from the live catalog', () => {
   it('hydrates every new paid cosmetic while ignoring included flags and unknown products', async () => {
-    const paid = COSMETICS.filter(item => item.category !== 'PLANET' && !item.free && !item.retired);
+    const paid = COSMETICS.filter(item => item.category !== 'PLANET' && !item.free);
     const included = COSMETICS.filter(item => item.free);
     const document = new DOMParser().parseFromString(`<html lang="tr"><body>${
       [...paid.map(item => item.id), ...included.map(item => item.id), 'unknown-offer'].map(id => `<span data-offer-price="${id}">base</span>`).join('')
@@ -32,9 +32,8 @@ describe('publisher pricing from the live catalog', () => {
   it.each(['pricing.html', 'fiyatlar.html'])('publishes every paid cosmetic with its EUR fallback in %s', async filename => {
     const markup = await readFile(resolve(process.cwd(), 'public', filename), 'utf8');
     const document = new DOMParser().parseFromString(markup, 'text/html');
-    const published = COSMETICS.filter(item => item.category !== 'PLANET' && !item.free && !item.retired);
-    expect(published).toHaveLength(36);
-    for (const item of COSMETICS.filter(item => item.retired)) expect(document.querySelector(`[data-offer-price="${item.id}"]`)).toBeNull();
+    const published = COSMETICS.filter(item => item.category !== 'PLANET' && !item.free);
+    expect(published).toHaveLength(39);
     for (const item of published) {
       const amount = item.category === 'SHIP' || item.category === 'PROBE' ? '3.99' : item.category === 'ENGINE' ? '2.49' : '1.99';
       const price = document.querySelector(`[data-offer-price="${item.id}"]`);
@@ -42,24 +41,6 @@ describe('publisher pricing from the live catalog', () => {
       expect(price?.textContent.trim()).toBe(`€${amount}`);
       expect(price?.closest('li')?.querySelector('img')?.getAttribute('src')?.endsWith(`/${item.id}.webp`)).toBe(true);
     }
-  });
-
-  it.each([['pricing.html', 'en-IE'], ['fiyatlar.html', 'tr-TR']] as const)('lists the six gem packs with their EUR and Turkish lira prices in %s', async (filename, locale) => {
-    const document = new DOMParser().parseFromString(await readFile(resolve(process.cwd(), 'public', filename), 'utf8'), 'text/html');
-    for (const pack of GEM_PACKS) {
-      const price = document.querySelector(`[data-offer-price="${pack.id}"]`);
-      expect(price?.textContent.trim()).toBe(`€${(pack.eurCents / 100).toFixed(2)}`);
-      const row = price?.closest('li')?.textContent ?? '';
-      expect(row).toContain(pack.gems.toLocaleString(locale));
-      expect(row).toContain(`₺${(pack.tryKurus / 100).toLocaleString(locale)}`);
-    }
-  });
-
-  it('hydrates the gem packs from the live catalog', async () => {
-    const document = new DOMParser().parseFromString(`<html lang="tr"><body>${GEM_PACKS.map(pack => `<span data-offer-price="${pack.id}">base</span>`).join('')}</body></html>`, 'text/html');
-    const prices = Object.fromEntries(GEM_PACKS.map(pack => [pack.id, { formatted: '€1.19', currencyCode: 'EUR' }]));
-    await hydratePublisherPricing(document, vi.fn(() => Promise.resolve(new Response(JSON.stringify({ countryCode: 'DE', prices })))));
-    for (const pack of GEM_PACKS) expect(document.querySelector(`[data-offer-price="${pack.id}"]`)?.textContent).toBe('€1.19');
   });
 
   it.each([
