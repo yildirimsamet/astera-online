@@ -19962,6 +19962,11 @@ html[data-hud-stage="2"] [data-dock] {
   border-color: transparent;
   border-image: url('/assets/v2base/kit/bar.webp') 95 176 95 178 fill / 20px 37px 20px 38px stretch;
   padding-right: 0;
+  /* the phone's camera cut-out is room above the plate, not inside it (owner 2026-12-21: "webdeki gibi"): the frame
+     reads the same in the app as on the web; the shell still measures the cut-out with the bar (`--v2-top-h`) */
+  min-height: var(--gk-hudbar-h);
+  padding-top: 0;
+  margin-top: env(safe-area-inset-top, 0px);
   /* the screen's dark edge fills the frame's cut corners, so the base never shows through them (owner 2026-12-07) */
   background: transparent !important;
   box-shadow: none;
