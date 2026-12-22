@@ -25,8 +25,10 @@ scrape_configs:
         labels: { service: api3 }
       - targets: ['127.0.0.1:3210']
         labels: { service: worker }
-      - targets: ['127.0.0.1:3220']
-        labels: { service: arena }
+      # The arena is stopped on purpose (owner 2026-12-22), so it is not scraped: AsteraServiceDown would mail for ever.
+      # Put this back when it opens again:
+      # - targets: ['127.0.0.1:3220']
+      #   labels: { service: arena }
 
   - job_name: node
     static_configs:
