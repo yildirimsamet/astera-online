@@ -496,9 +496,9 @@ describe('v2 battle: one shot, one outcome (savaş okunabilirliği R1, R6)', () 
     const bits = (m: readonly Mote[]) => m.filter((x) => x.art === 'STREAK').length;
     expect(bits(light)).toBeLessThan(bits(heavy));
     // The same weight a step either side of a band edge lands in the band.
-    expect(size(pop(0.059))).toBeCloseTo(size(light), 9);
-    expect(size(pop(0.06))).toBeCloseTo(size(medium), 9);
-    expect(size(pop(0.15))).toBeCloseTo(size(heavy), 9);
+    expect(size(pop(0.099))).toBeCloseTo(size(light), 9);
+    expect(size(pop(0.299))).toBeCloseTo(size(medium), 9);
+    expect(size(pop(0.9))).toBeCloseTo(size(heavy), 9);
     // A hit with no weight (a building's, the siege's) draws as before: nothing on a building, a flicker on a wall.
     expect(motesOf(moment({ kind: 'HIT', id: 'b1', x0: 10, y0: 10, x1: 10, y1: 10 }), none)).toEqual([]);
   });

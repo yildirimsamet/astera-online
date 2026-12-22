@@ -68,7 +68,7 @@ describe('the rules page', () => {
 
   // `siege.commitRaid` cuts the shield for a PLAYER target only; a new commander must not fear abandoned bases.
   it('the shield is said to shorten by attacking a player, not by any battle', () => {
-    const player: [typeof en, string][] = [[en, 'player'], [tr as typeof en, 'oyuncu'], [de as typeof en, 'Spieler'], [es as typeof en, 'jugador'], [fr as typeof en, 'joueur'], [ja as typeof en, 'プレイヤー']];
+    const player: [typeof en, string][] = [[en, 'player'], [tr, 'oyuncu'], [de, 'Spieler'], [es, 'jugador'], [fr, 'joueur'], [ja, 'プレイヤー']];
     for (const [l, word] of player) expect(l.rules.shield.own).toContain(word);
   });
 

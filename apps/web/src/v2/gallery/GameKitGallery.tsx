@@ -13,7 +13,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import {
   ActionRow, ActionTile, Banner, BottomNav, CLAN_LEVEL_ART, MenuTile, ShopTile, SiteRow, SiteTag, TileGrid, CargoBar, Chip, ClanEmblem, ClanLevelBadge, CoachMark, ContextCard, ContextStrip, CostLine, CountBadge, CutPlate, DropGroup, DropPanel, PickRow, Tally, NewsList, NewsRow, Dialog, Dot, Emblem, EmptyState, GainStat, GameButton, GameHold,
   FLAG_IDS, FreeSlot, GameTabs, Glyph, HonorBadge, InfoPeek, LanguagePicker, LevelBadge, Lever, ListRow, LockBadge, Medallion, MultiplierBadge, Plate, ProgressBar, QueueSlot, RangeBars,
-  BattleResult, BattleScore, DeployBand, DustCurtain, FloatWord, HaulList, PickLine, TroopCard, ResourceHud, SkillBar, SkillButton, SkillPick, RewardPod, RoundButton, SectionTag, StatusChip, SheetFrame, Slider, SpendBar, StatPlaque, StoreGauge, TextField, Timer, TimerPlate, TimerRow, Toggle, UnitBay, UnitCard, WorldCard,
+  BattleBanner, BattleResult, BattleScore, DeployBand, DustCurtain, FloatWord, HaulList, PickLine, TroopCard, ResourceHud, SkillBar, SkillButton, SkillPick, RewardPod, RoundButton, SectionTag, StatusChip, SheetFrame, Slider, SpendBar, StatPlaque, StoreGauge, TextField, Timer, TimerPlate, TimerRow, Toggle, UnitBay, UnitCard, WorldCard,
   Well, ART_ICONS, ArtIcon, DOCK_ART, GLYPH_IDS, artIconSrc, type FlagId, type HudResource, FactGrid, ForceBalance, PortraitTile, ShipCard, StatBar, UnitStage,
 } from '../../game-ui/index.js';
 import type { Language } from '../../i18n/languages.js';
@@ -745,6 +745,8 @@ function BattleDemo() {
         <BattleScore percent={66} stars={2} caption="Yıkım" label="%66 yıkım, 3 yıldızdan 2" />
       </div>
       <FloatWord word={word} />
+      <BattleBanner banner={{ id: 1, text: 'Meydan kazanıldı' }} />
+      <BattleBanner banner={{ id: 2, text: 'Komuta Merkezi yıkıldı', star: 2 }} />
       <PickLine text={chosen === null ? null : `${SHIP_ROW[chosen]!.name} · Seviye ${String(chosen + 1)} · ×${String(SHIP_ROW[chosen]!.left)} kaldı`} />
       <SkillBar label="Kapsüller">
         {CAPSULE_ROW.map((cap) => (

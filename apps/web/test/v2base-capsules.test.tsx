@@ -125,6 +125,53 @@ describe('capsule model, shop, and ArmySheet tab', () => {
   });
 });
 
+describe('BaseLaunchSheet: at most three different capsules go to a battle (owner 2026-12-22)', () => {
+  const open = (capsules: BaseDoc['capsules']) => {
+    const lab = labDoc(4, { capsules });
+    const doc = { ...lab, econ: { ...lab.econ, buildings: [...lab.econ.buildings, { id: 'pad', type: 'LAUNCH_PAD' as const, level: 1 }] } };
+    const baseView = { km: 8, trophies: 100, shieldUntil: null, guardUntil: null, empUntil: null, planetId: 'p1', version: 1, serverNow: T0, doc };
+    mockApi.v2Base.mockResolvedValue(baseView);
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    qc.setQueryData(keys.v2Base, baseView);
+    render(
+      <QueryClientProvider client={qc}>
+        <BaseLaunchSheet planet={planetView({ fleet: { SWARM: 3 }, fleetCombatReady: { SWARM: 3 } }, { deuterium: 500 })}
+          target={{ id: 'p2', position: { x: 100, y: 0, z: 0 } }} title="Target" onLaunched={() => undefined} onClose={() => undefined} />
+      </QueryClientProvider>,
+    );
+  };
+  const row = (c: string) => document.querySelector<HTMLElement>(`.gk-skillpick[data-capsule="${c}"]`)!;
+  const count = (c: string) => row(c).querySelector('input')!.value;
+  const press = (c: string, name: RegExp) => { fireEvent.click(within(row(c)).getByRole('button', { name })); };
+
+  it('the fourth kind waits until one of the three is put back; more of a kind already going still go', () => {
+    vi.useFakeTimers({ now: T0 });
+    open({ RAGE: 2, MEND: 1, PLASMA: 1, SMOKE: 1 });
+    const rule = screen.getByText(enBase2.launch.capsuleKinds.replace('{{max}}', '3'));
+    expect(rule).toBeInTheDocument();
+    for (const c of ['RAGE', 'MEND', 'PLASMA']) press(c, /more/i);
+    expect(screen.getByText('3/3')).toBeInTheDocument();
+    expect(row('SMOKE')).toHaveAttribute('data-full');
+    press('SMOKE', /more/i);
+    fireEvent.change(row('SMOKE').querySelector('input')!, { target: { value: '1' } });
+    fireEvent.blur(row('SMOKE').querySelector('input')!);
+    expect(count('SMOKE')).toBe('0');
+    press('RAGE', /more/i);
+    expect(count('RAGE')).toBe('2');
+    press('MEND', /fewer/i);
+    expect(screen.getByText('2/3')).toBeInTheDocument();
+    press('SMOKE', /more/i);
+    expect(count('SMOKE')).toBe('1');
+  });
+
+  it('says nothing of the rule while no more than three kinds are ready', () => {
+    vi.useFakeTimers({ now: T0 });
+    open({ RAGE: 2, MEND: 1, PLASMA: 1 });
+    expect(screen.queryByText(enBase2.launch.capsuleKinds.replace('{{max}}', '3'))).toBeNull();
+    expect(screen.queryByText('0/3')).toBeNull();
+  });
+});
+
 describe('BaseLaunchSheet includes capsules', () => {
   it('shows ready capsules with steppers below ships and sends chosen capsules in launch', async () => {
     vi.useFakeTimers();

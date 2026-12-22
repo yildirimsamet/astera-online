@@ -305,6 +305,7 @@ export const menu = {
   effectsOn: 'Los efectos de sonido están activados.',
   effectsOff: 'Desactivados en este dispositivo.',
   effectsVolumeLabel: 'Volumen de efectos',
+  vibrationLabel: 'Vibración',
   soundOn: 'La partitura está sonando.',
   soundOff: 'Silenciado en este dispositivo.',
   volumeLabel: 'Volumen de música',

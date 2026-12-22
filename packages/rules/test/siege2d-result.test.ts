@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { CANNOT_FIGHT, shipMaxHp } from '../src/base2d/army.js';
 import type { BaseBuildingType } from '../src/base2d/grid.js';
 import { FIELD_ROLE, createSiege, deployShip, queueDrops, siegeResult, stepSiege, surrender, type PlannedDrop, type SiegeLayoutItem, type SiegeState } from '../src/siege2d/index.js';
 
@@ -70,5 +71,20 @@ describe('siege2d end and result', () => {
       { drop: 0, ship: 'SHIELD', level: 1, alive: true, hpLost: FIELD_ROLE.SHIELD.hp - 300 },
       { drop: 1, ship: 'SWARM', level: 1, alive: true, hpLost: (5 * FIELD_ROLE.SWARM.hp - 70) / 5 },
     ]);
+  });
+});
+
+describe('a ship that lives on the hit points of its Reinforced Hull (prod 2026-12-22: the raid could never settle)', () => {
+  it('comes out badly hurt, never having lost more than the ship itself has', () => {
+    const s = createSiege({ layout: [], seed: 1 });
+    deployShip(s, { ship: 'BULWARK', level: 1, x: 5, y: 5, modules: [{ id: 'REINFORCED_HULL', level: 1 }] });
+    const own = shipMaxHp('BULWARK', 1);
+    const u = s.units[0]!;
+    expect(u.maxHp).toBeGreaterThan(own);
+    u.hp = 1;
+    const out = siegeResult(s).ships[0]!;
+    expect(out).toMatchObject({ alive: true, hpLost: own * CANNOT_FIGHT });
+    u.hp = u.maxHp - 10;
+    expect(siegeResult(s).ships[0]!.hpLost).toBeCloseTo(10);
   });
 });

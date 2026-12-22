@@ -88,4 +88,6 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- The WebView drops every navigator.vibrate in silence without it (lib/haptics.ts). -->
+    <uses-permission android:name="android.permission.VIBRATE" />
 </manifest>

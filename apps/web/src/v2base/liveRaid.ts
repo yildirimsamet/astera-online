@@ -4,7 +4,7 @@ import {
 } from '@astera/rules/base2d';
 import { newTally, tallyField, type FieldTally } from './fieldStory.js';
 import {
-  SCOUT_STEP_S, SIEGE, battleResult, createBattle, fieldToWorld, formationPlaces, freeSpot as ruleFreeSpot, FIELD_FOCUS_GAP_S, FIELD_FOCUS_MAX, MEYDAN, focusShips, isCapsuleCommand, isFocusCommand, isPlanCommand,
+  SCOUT_STEP_S, SIEGE, battleResult, createBattle, fieldToWorld, formationPlaces, freeSpot as ruleFreeSpot, inDeployZone, FIELD_FOCUS_GAP_S, FIELD_FOCUS_MAX, MEYDAN, focusShips, isCapsuleCommand, isFocusCommand, isPlanCommand,
   landPlaces, onBattleGround, orderShips, placeFits, placeRoom, queueBattleCapsules, stepBattle, surrenderBattle,
   type BaseSide, type BattleCommand, type BattleState, type CapsuleDrop, type FieldEvent, type FieldPlace, type FleetShip, type Formation,
   type FieldShip, type FocusCommand, type OrderCommand, type PlanCommand, type SiegeLayoutItem, type SiegeState,
@@ -19,6 +19,9 @@ import {
  * Orders and capsules wait in the outbox for the next checkpoint.
  */
 export type LivePhase = 'SCOUT' | 'COMMITTING' | 'LIVE' | 'OVER';
+/** A ship carried over the field (field tiles); `ok`, it can be set down there. */
+export interface HeldShip { ship: ShipType; x: number; y: number; ok: boolean }
+
 export interface LiveRaid {
   raidId: string;
   phase: LivePhase;
@@ -35,6 +38,8 @@ export interface LiveRaid {
   formation: Formation;
   /** Where each fleet ship lines up on the field (field tiles, by its place in the fleet); null until placed by hand. */
   places: (FieldPlace | null)[];
+  /** Lining up, the ship of the card being dragged, where letting go would set it down (`holdOver`); null, the hand is empty. */
+  held: HeldShip | null;
   battle: BattleState | null;
   /** The siege, once the battle is open (its buildings stand from the start; its ships come after the field). */
   siege: SiegeState | null;
@@ -87,7 +92,7 @@ export function scoutSession(input: {
   const fleet = input.fleet.map((f) => ({ ...f }));
   return {
     raidId: input.raidId, phase: 'SCOUT', step: 'SIDE', formFrom: 0, asking: false, layout: input.layout, fleet, capsules: { ...input.capsules },
-    side: 'S', formation: 'STANDARD', places: fleet.map(() => null),
+    side: 'S', formation: 'STANDARD', places: fleet.map(() => null), held: null,
     battle: null, siege: null, commands: [], sent: 0, chosen: [], chosenType: null, selectedCapsule: null,
     carry: 0, startedAt: null, defence: input.defence ?? null, before: new Map(), fieldEvents: [], tally: newTally(), offer: input.offer ?? null, loot: null, hold: input.hold ?? null, silenced: input.silenced ?? false,
   };
@@ -163,6 +168,17 @@ export function placeAt(s: LiveRaid, x: number, y: number): number | null {
   s.places[k] = spot;
   if (unplacedOf(s, ship) === 0) s.chosenType = null;
   return k;
+}
+
+/**
+ * A card dragged over the field (owner 2026-12-22): its next ship is carried to the very spot `placeAt` would give it, or
+ * stays under the finger, not `ok`, where it cannot stand. Off the field the hand is empty.
+ */
+export function holdOver(s: LiveRaid, ship: ShipType, at: { x: number; y: number } | null): void {
+  const k = s.fleet.findIndex((f, j) => f.ship === ship && s.places[j] === null);
+  if (!at || k < 0 || at.x < 0 || at.x > MEYDAN.width || at.y < 0 || at.y > MEYDAN.depth) { s.held = null; return; }
+  const spot = inDeployZone('ATTACK', at.x, at.y) ? freeSpot(s, k, at.x, at.y, 2 * roomOf(ship) + 1) : null;
+  s.held = { ship, ...(spot ?? at), ok: spot !== null };
 }
 
 /** Put fleet ship `k` at field point (x, y): only inside the strip and clear of every other ship. */
@@ -475,7 +491,16 @@ export function advanceLive(s: LiveRaid, ms: number, now = Date.now()): number {
     steps++;
   }
   if (steps === MAX_STEPS_PER_CALL && !clocked) s.carry = 0;
+  if (steps > 0) letLostGo(s);
   return steps;
+}
+
+/** The chosen that died are chosen no more, and a card whose last ship died is put down (owner 2026-12-22). */
+function letLostGo(s: LiveRaid): void {
+  if (s.chosen.length === 0) return;
+  const alive = aliveFleet(s);
+  s.chosen = s.chosen.filter((k) => alive.has(k));
+  if (s.chosen.length === 0) s.chosenType = null;
 }
 
 /** The field's events since the last call (the picture's to draw). */

@@ -5,6 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { GRID } from '@astera/rules/base2d';
 import { FOE_RIM } from './kitModels.js';
 import type { TauntRing } from './battleView.js';
+import { DOME_HIT_S, domeStrike, type DomeHit } from './domeHits.js';
 import { SHIP_H } from './siegeFx.js';
 
 /**
@@ -31,7 +32,7 @@ const CELLS_ART = '/assets/vfx/library/em-barrier-rgb.webp';
 const RING_ART = '/assets/vfx/library/gate-ring-scifi.webp';
 const DOME_ART = '/assets/vfx/guardian-dome.glb';
 
-export interface TauntRingsHandle { draw: (rings: readonly TauntRing[], at: (idx: number) => { x: number; y: number; h: number } | undefined) => void }
+export interface TauntRingsHandle { /** A shot stops on a dome at this place (base tiles) in `after` s. */ hit: (x: number, y: number, after: number) => void; draw: (rings: readonly TauntRing[], at: (idx: number) => { x: number; y: number; h: number } | undefined) => void }
 
 /**
  * A SHIELD'S BARRIER FRONT (K1b / X4, owner 2026-12-07; owner 2026-12-08: an effect, not a line). VFX brief:
@@ -112,6 +113,8 @@ const DOME_VERTEX = /* glsl */`
   attribute vec3 _cell_centre;
   attribute float aLeft;
   attribute float aRise;
+  attribute vec3 aHit;
+  varying vec3 vHit;
   varying vec3 vInk;
   varying vec3 vLocal;
   varying vec3 vCentre;
@@ -131,6 +134,7 @@ const DOME_VERTEX = /* glsl */`
     vCell = _cell_id;
     vLeft = aLeft;
     vRise = aRise;
+    vHit = aHit;
     gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0);
   }`;
 const DOME_FRAGMENT = /* glsl */`
@@ -142,6 +146,7 @@ const DOME_FRAGMENT = /* glsl */`
   varying float vCell;
   varying float vLeft;
   varying float vRise;
+  varying vec3 vHit;
   float hash(float n) { return fract(sin(n * 12.9898 + 1.7) * 43758.5453); }
   void main() {
     float h = hash(vCell);
@@ -151,8 +156,12 @@ const DOME_FRAGMENT = /* glsl */`
     float rim = smoothstep(0.72, 0.9, d);
     // a charge steps from plate to plate: a hard on/off, nothing that swells
     float charge = step(0.9, fract(h * 7.0 + uTime * 0.3));
-    // faint: the ships under it must read through it (owner 2026-12-09: "Effect'e boğmamalıyız")
-    gl_FragColor = vec4(vInk * (0.025 + rim * 0.2 + charge * 0.06), 1.0);
+    // at rest only its lowest plates show, a thin edge on the deck: the ships under it, and under the next dome, must
+    // read through it (owner 2026-12-09 "Effect'e boğmamalıyız"; 2026-12-22 GF-15); coming up, every plate is seen
+    float edge = max(step(vCentre.y, 0.3), 1.0 - step(1.0, vRise));
+    // the plates round the stop light, each plate whole, and go out
+    float struck = vHit.z * smoothstep(0.86, 0.97, dot(normalize(vCentre), normalize(vec3(vHit.x, 0.35, vHit.y))));
+    gl_FragColor = vec4(vInk * (edge * (0.015 + rim * 0.2 + charge * 0.06) + struck * (0.12 + rim * 0.6)), 1.0);
     #include <colorspace_fragment>
   }`;
 /** The dome's height over its reach: it stands over the ships flying in it (`SHIP_H`), not as high as it is wide. */
@@ -176,6 +185,8 @@ export function TauntRings({ ref }: { ref: Ref<TauntRingsHandle> }) {
     const rise = new THREE.InstancedBufferAttribute(new Float32Array(MOST), 1);
     geometry.setAttribute('aLeft', left);
     geometry.setAttribute('aRise', rise);
+    const hit = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 3), 3);
+    geometry.setAttribute('aHit', hit);
     const material = new THREE.ShaderMaterial({
       vertexShader: DOME_VERTEX, fragmentShader: DOME_FRAGMENT, uniforms: { uTime: time },
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false,
@@ -185,7 +196,7 @@ export function TauntRings({ ref }: { ref: Ref<TauntRingsHandle> }) {
     m.count = 0;
     m.frustumCulled = false;
     m.renderOrder = 1;
-    return { mesh: m, geometry, material, left, rise, raisedAt: new Map<number, number>() };
+    return { mesh: m, geometry, material, left, rise, hit, hits: [] as DomeHit[], raisedAt: new Map<number, number>() };
   }, [domeArt, time]);
   useLayoutEffect(() => () => { domes.geometry.dispose(); domes.material.dispose(); }, [domes]);
   const fronts = useMemo(() => {
@@ -222,8 +233,10 @@ export function TauntRings({ ref }: { ref: Ref<TauntRingsHandle> }) {
   const clock = useMemo(() => ({ t: 0 }), []);
   useFrame((_, delta) => { clock.t += delta; time.value = clock.t; });
   useImperativeHandle(ref, () => ({
+    hit: (x, y, after) => { domes.hits.push({ x, y, at: clock.t + after }); },
     draw: (rings, at) => {
       let n = 0, f = 0, d = 0;
+      domes.hits = domes.hits.filter((h) => clock.t < h.at + DOME_HIT_S);
       const standing = new Set<number>();
       for (const r of rings.slice(0, MOST)) {
         const p = at(r.idx) ?? { ...r, h: SHIP_H };
@@ -246,6 +259,8 @@ export function TauntRings({ ref }: { ref: Ref<TauntRingsHandle> }) {
           domes.mesh.setColorAt(d, TINT.copy(r.team === 'ATTACK' ? OURS : THEIRS));
           domes.left.setX(d, r.guard);
           domes.rise.setX(d, Math.min(1, (clock.t - since) / DOME_RAISE_S));
+          const struck = domeStrike(domes.hits, { x: p.x, y: p.y, dome: r.dome }, clock.t);
+          domes.hit.setXYZ(d, struck?.x ?? 1, struck?.z ?? 0, struck?.power ?? 0);
           d++;
           continue;
         }
@@ -265,6 +280,7 @@ export function TauntRings({ ref }: { ref: Ref<TauntRingsHandle> }) {
       if (domes.mesh.instanceColor) domes.mesh.instanceColor.needsUpdate = true;
       domes.left.needsUpdate = true;
       domes.rise.needsUpdate = true;
+      domes.hit.needsUpdate = true;
       fronts.mesh.count = f;
       fronts.mesh.instanceMatrix.needsUpdate = true;
       if (fronts.mesh.instanceColor) fronts.mesh.instanceColor.needsUpdate = true;

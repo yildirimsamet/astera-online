@@ -45,4 +45,14 @@ describe('a skill pick', () => {
     fireEvent.change(screen.getByRole('textbox'), { target: { value: '0' } });
     expect(change).toHaveBeenLastCalledWith(0);
   });
+
+  it('one that may not go now counts up by no hand, and still says how many stand ready', () => {
+    const change = vi.fn();
+    const { container } = render(<SkillPick name="Öfke" effect="Daha sert vurur" art="/r.webp" accent="#e0367a" have={2} most={0} chosen={0} onChange={change} />);
+    expect(screen.getByText('/2')).toBeInTheDocument();
+    expect(container.querySelector('.gk-skillpick')).toHaveAttribute('data-full');
+    fireEvent.click(screen.getByRole('button', { name: /more|fazla/i }));
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: '2' } });
+    expect(change).not.toHaveBeenCalled();
+  });
 });

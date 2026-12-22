@@ -1,4 +1,5 @@
 import { ARENA_TUNING as T, lowFuel, shipTuning, statsOf, type ArenaWorld, type Pilot, type Vec3 } from '@astera/rules/arena';
+import { vibrate } from '../lib/haptics.js';
 
 interface Loop { source: AudioBufferSourceNode; gain: GainNode }
 interface Listener { x: number; y: number; z: number; rx: number; ry: number; rz: number }
@@ -127,11 +128,11 @@ export function createArenaAudio() {
       level('turboLoop', pilot.turboActive ? 0.55 : 0, 1, 0.06);
       level('mining', pilot.mining ? 0.35 : 0, 1.6, 0.2);
       if (world.shots > last.shots) play('fireOwn', 0.42, { rate: 0.94 + Math.random() * 0.12 });
-      if (pilot.hits > last.hits) { play('hitConfirm', 0.75); play('hitMetal', 0.35, { rate: 1.1 }); if (typeof navigator.vibrate === 'function' && audio.enabled) navigator.vibrate(10); }
+      if (pilot.hits > last.hits) { play('hitConfirm', 0.75); play('hitMetal', 0.35, { rate: 1.1 }); if (audio.enabled) vibrate(10); }
       if (pilot.kills > last.kills) play('kill', 0.9);
       if (pilot.lastDamage > last.damage) {
         play('damage', 0.85, { rate: 0.9 + Math.random() * 0.15, cut: 0.6 });
-        if (typeof navigator.vibrate === 'function' && audio.enabled) navigator.vibrate([18, 24, 12]);
+        if (audio.enabled) vibrate([18, 24, 12]);
       }
       // Crossing into critical hull warns once; it re-arms only after a repair or respawn.
       const critical = flying && pilot.hull < statsOf(pilot).hull * 0.3;

@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { BARRIER, MEYDAN, TAUNT_RADIUS, fieldToWorld, mendFatigue, queueBattleCapsules, sampleKm5Base, sampleShips, type FleetShip } from '@astera/rules/siege2d';
-import { ISO, screenOf, tacticalPose } from '../src/v2base/cameraView.js';
-import { FOLLOW_STEP, MARK, askFocus, cameraCue, lineUpYaw, scoreShown, battleForce, fieldFollow, fieldFrame, raidPose, battleSprites, battleWells, chosenRings, fieldMarks, fieldMoments, firstStrikes, fieldYaw, battleZones, fieldFrames, homeMiddle, neutralHatch, orderTrail, TRAIL, targetMarks, tauntRings } from '../src/v2base/battleView.js';
+import { BARRIER, BASE_SIDES, MEYDAN, TAUNT_RADIUS, fieldToWorld, mendFatigue, queueBattleCapsules, sampleKm5Base, sampleKm5Garrisons, sampleShips, type BaseSide, type FleetShip } from '@astera/rules/siege2d';
+import { SHIP_TYPES } from '@astera/rules/base2d';
+import { ISO, screenOf, tacticalPose, type Pose } from '../src/v2base/cameraView.js';
+import { FOLLOW_STEP, MARK, SHIP_PX, type Frame, askFocus, lineUpFrame, siegeFrame, liftoffFrame, cameraCue, lineUpYaw, scoreShown, battleForce, fieldFollow, fieldFrame, raidPose, battleSprites, battleWells, chosenRings, fieldMarks, fieldMoments, firstStrikes, fieldYaw, battleZones, fieldFrames, homeMiddle, neutralHatch, orderTrail, TRAIL, targetMarks, tauntRings } from '../src/v2base/battleView.js';
 import { advanceLive, beginBattle, cancelSide, chooseSide, chooseType, commitPlan, confirmSide, orderAt, placeAt, scoutSession, shipsAt, takeFieldEvents, tapShip, type LiveRaid } from '../src/v2base/liveRaid.js';
 import type { SiegeMoment } from '../src/v2base/siegeView.js';
+import { ROCKET_H, SCALE, liftoffAt, rocketSpotOf } from '../src/v2base/rocket.js';
 import { FIELD, FIELD_REACH, lineUpZoom, zoomRange } from '../src/v2base/terrain.js';
 
 /**
@@ -498,6 +500,8 @@ describe('v2 battle view: the tactical camera', () => {
     const s = live('E');
     expect(raidPose(s)).toEqual(tacticalPose('E'));
     while (s.battle!.phase === 'FIELD') advanceLive(s, 1000);
+    // Not while the field won is still told: turning away under the last blast hid it (owner 2026-12-22).
+    expect(raidPose(s, true)).toEqual(tacticalPose('E'));
     expect(raidPose(s)).toEqual(ISO);
   });
 
@@ -528,6 +532,147 @@ describe('v2 battle view: the tactical camera', () => {
     const s = live();
     while (s.battle!.phase === 'FIELD') advanceLive(s, 1000);
     expect(fieldFrame(s.battle!, { width: 350, height: 740 })).toBeNull();
+  });
+});
+
+/**
+ * THE HUD NEVER HIDES THE FIGHT (owner 2026-12-22; GF-13 frame every target, UI-14). The camera framed the whole window,
+ * so the rear half of the fleet opened the fight under the cards while the top of the screen stood empty, and the
+ * siege opened on a base with no fleet in sight. Each opening now frames the part of the screen the HUD leaves free.
+ */
+describe('v2 battle view: each opening is framed in the part of the screen the HUD leaves free', () => {
+  const size = { width: 350, height: 812 };
+  const hud = { top: 32, bottom: 209 };
+  /** Every kind of ship a side: the largest fleet a battle holds. */
+  const BIG = SHIP_TYPES.flatMap((s) => sampleShips(s, 1, s === 'SWARM' ? 12 : 4));
+  const HOME = [...sampleKm5Garrisons(), { buildingId: 'fh1', ships: SHIP_TYPES.flatMap((s) => sampleShips(s, 1, s === 'SWARM' ? 8 : 3)) }];
+  const fight = (side: BaseSide, fleet = FLEET, held = [{ buildingId: 'fh1', ships: sampleShips('SNIPER', 1, 2) }]): LiveRaid => {
+    const s = scoutSession({ raidId: 'r', layout, fleet });
+    chooseSide(s, side);
+    commitPlan(s);
+    beginBattle(s, { seed: 7, layout, garrisons: held, formation: 'STANDARD' });
+    return s;
+  };
+  const onScreen = (f: Frame, pose: Pose, at: { x: number; y: number }, of = size) =>
+    screenOf({ x: f.x - FIELD, z: f.y - FIELD, zoom: f.zoom, pose }, of, { x: at.x - FIELD, y: 0, z: at.y - FIELD });
+  const fieldPoints = (s: LiveRaid) => s.battle!.field.ships.filter((u) => u.alive).map((u) => fieldToWorld(s.side, u.x, u.y));
+  const spread = (list: number[]) => ({ lo: Math.min(...list), hi: Math.max(...list) });
+
+  it('the fight: every ship of both fleets stands clear of the cards and the top bar', () => {
+    for (const side of BASE_SIDES) {
+      const s = fight(side);
+      const frame = fieldFrame(s.battle!, size, hud)!;
+      for (const p of fieldPoints(s)) {
+        const at = onScreen(frame, tacticalPose(side), p);
+        expect(at.y, side).toBeGreaterThanOrEqual(hud.top);
+        expect(at.y, side).toBeLessThanOrEqual(size.height - hud.bottom);
+        expect(at.x, side).toBeGreaterThanOrEqual(0);
+        expect(at.x, side).toBeLessThanOrEqual(size.width);
+      }
+    }
+  });
+
+  it('the largest fleets keep their ships readable: in the middle of the free part, never smaller than SHIP_PX a tile', () => {
+    const s = fight('E', BIG, HOME);
+    const frame = fieldFrame(s.battle!, size, hud)!;
+    expect(frame.zoom).toBeGreaterThanOrEqual(SHIP_PX - 1e-9);
+    const y = spread(fieldPoints(s).map((p) => onScreen(frame, tacticalPose('E'), p).y));
+    expect((y.lo + y.hi) / 2).toBeCloseTo((hud.top + size.height - hud.bottom) / 2, 4);
+    // What does not fit is less than a ship's row at each end, not half a fleet.
+    expect(y.hi - (size.height - hud.bottom)).toBeLessThan(2.5 * frame.zoom);
+  });
+
+  it('a desk, wide and low, still sees both fleets whole', () => {
+    const desk = { width: 1400, height: 900 };
+    const s = fight('S', BIG, HOME);
+    const frame = fieldFrame(s.battle!, desk, hud)!;
+    const y = spread(fieldPoints(s).map((p) => onScreen(frame, tacticalPose('S'), p, desk).y));
+    expect(y.lo).toBeGreaterThanOrEqual(hud.top);
+    expect(y.hi).toBeLessThanOrEqual(desk.height - hud.bottom);
+  });
+
+  it('the line-up: my strip\'s rear stands just over the buttons, at its one nearness, so more of the enemy shows above', () => {
+    for (const side of BASE_SIDES) {
+      const frame = lineUpFrame(side, size, { top: 70, bottom: 162 });
+      expect(frame.zoom).toBeCloseTo(lineUpZoom(size.width), 9);
+      const rear = onScreen(frame, tacticalPose(side), fieldToWorld(side, MEYDAN.width / 2, MEYDAN.depth));
+      expect(rear.x, side).toBeCloseTo(size.width / 2, 6);
+      expect(rear.y, side).toBeLessThan(size.height - 162);
+      expect(rear.y, side).toBeGreaterThan(size.height - 162 - 20);
+      // The front half of the home strip is in sight below the clock.
+      expect(onScreen(frame, tacticalPose(side), fieldToWorld(side, MEYDAN.width / 2, MEYDAN.deploy / 2)).y, side).toBeGreaterThan(0);
+    }
+  });
+
+  it('the line-up where the strip is taller than the screen: its middle in the middle of the free part', () => {
+    const desk = { width: 1400, height: 900 };
+    const frame = lineUpFrame('S', desk, { top: 70, bottom: 170 });
+    const mid = onScreen(frame, tacticalPose('S'), fieldToWorld('S', MEYDAN.width / 2, MEYDAN.depth - MEYDAN.deploy / 2), desk);
+    expect(mid.y).toBeCloseTo((70 + 900 - 170) / 2, 6);
+  });
+
+  it('the siege: the fleet that won and the heart of the base it flies at are both in sight, whatever the side', () => {
+    const clear = { top: 75, bottom: 235 };
+    for (const side of BASE_SIDES) {
+      const s = fight(side, BIG, HOME);
+      for (let i = 0; i < 6000 && s.battle!.phase === 'FIELD' && !s.battle!.finished; i++) advanceLive(s, 1000 / 30);
+      expect(s.battle!.phase, side).toBe('SIEGE');
+      const frame = siegeFrame(s.battle!, size, clear)!;
+      const fleet = s.battle!.siege.units.filter((u) => u.alive && u.team === 'ATTACK');
+      const middle = { x: fleet.reduce((n, u) => n + u.x, 0) / fleet.length, y: fleet.reduce((n, u) => n + u.y, 0) / fleet.length };
+      for (const p of [middle, { x: FIELD, y: FIELD }]) {
+        const at = onScreen(frame, ISO, p);
+        // The fleet may start nearer the edge than the base's heart: it flies in, the camera stays.
+        expect(at.x, side).toBeGreaterThanOrEqual(p === middle ? 30 : size.width / 5 - 1);
+        expect(at.x, side).toBeLessThanOrEqual(size.width - (p === middle ? 30 : size.width / 5 - 1));
+        expect(at.y, side).toBeGreaterThanOrEqual(clear.top + 30);
+        expect(at.y, side).toBeLessThanOrEqual(size.height - clear.bottom - 30);
+      }
+      // The base is what the siege is about: its near half fills the picture, the fleet comes in from an edge of it.
+      const shown = [0.25, 0.5, 0.75].flatMap((u) => [0.25, 0.5, 0.75].map((v) => onScreen(frame, ISO, { x: u * 2 * FIELD, y: v * 2 * FIELD })))
+        .filter((at) => at.x >= 0 && at.x <= size.width && at.y >= clear.top && at.y <= size.height - clear.bottom);
+      expect(shown.length, side).toBeGreaterThanOrEqual(6);
+      // No farther out than it must, so the buildings stay readable.
+      const near = zoomRange(size.width, size.height).min;
+      expect(frame.zoom).toBeLessThanOrEqual(near + 1e-9);
+      expect(frame.zoom).toBeGreaterThanOrEqual(near * 0.8);
+    }
+  });
+
+  it('a fleet still too far out for both: the heart of the base stays in sight, the fleet flies in from the edge', () => {
+    const clear = { top: 75, bottom: 235 };
+    for (const side of BASE_SIDES) {
+      const s = fight(side, BIG, HOME);
+      for (let i = 0; i < 6000 && s.battle!.phase === 'FIELD' && !s.battle!.finished; i++) advanceLive(s, 1000 / 30);
+      for (const u of s.battle!.siege.units) if (u.team === 'ATTACK') { u.x = FIELD + (u.x - FIELD) * 1.35; u.y = FIELD + (u.y - FIELD) * 1.35; }
+      const at = onScreen(siegeFrame(s.battle!, size, clear)!, ISO, { x: FIELD, y: FIELD });
+      // Not on the edge: the camera stays there for the whole siege, half of it over empty ground (seen 2026-12-22).
+      expect(at.x, side).toBeGreaterThanOrEqual(size.width / 5 - 1);
+      expect(at.x, side).toBeLessThanOrEqual((size.width * 4) / 5 + 1);
+      expect(at.y, side).toBeGreaterThanOrEqual(clear.top + 30);
+      expect(at.y, side).toBeLessThanOrEqual(size.height - clear.bottom - 30);
+    }
+  });
+
+  it('no siege yet, no siege frame', () => {
+    expect(siegeFrame(fight('S').battle!, size, hud)).toBeNull();
+  });
+
+  /** Owner 2026-12-22: "kamera kapsül füzesine otomatik odaklansın … Füzeye odaklansın ve dursun." */
+  it('the liftoff: the cargo rocket stands in the middle of the screen, nearer than the siege, with room over it to climb', () => {
+    for (const of of [size, { width: 1400, height: 900 }]) for (const side of BASE_SIDES) {
+      const s = fight(side);
+      expect(liftoffFrame(s.battle!, of), 'on the field no rocket has come down').toBeNull();
+      for (let i = 0; i < 6000 && s.battle!.phase === 'FIELD' && !s.battle!.finished; i++) advanceLive(s, 1000 / 30);
+      const frame = liftoffFrame(s.battle!, of)!;
+      const spot = rocketSpotOf(side);
+      const at = (h: number) => screenOf({ x: frame.x - FIELD, z: frame.y - FIELD, zoom: frame.zoom, pose: ISO }, of, { x: spot.x - FIELD, y: h, z: spot.y - FIELD });
+      expect(at(0).x, side).toBeCloseTo(of.width / 2, 6);
+      expect(at(0).y, side).toBeCloseTo(of.height / 2, 6);
+      expect(frame.zoom).toBeGreaterThan(zoomRange(of.width, of.height).min * 1.3);
+      // Whole on the screen on the ground and for the first second and more of its climb, the camera still.
+      expect(at(ROCKET_H * SCALE + liftoffAt(1.6).h).y, side).toBeGreaterThan(0);
+    }
   });
 });
 

@@ -19,7 +19,7 @@ import {
   useMusicVolume,
 } from '../lib/music.js';
 import { rivalColour } from '../galaxy/PlanetField.jsx';
-import { haptic } from '../lib/haptics.js';
+import { canVibrate, haptic, setHapticsEnabled, useHapticsEnabled } from '../lib/haptics.js';
 import { useOwnPress } from '../ui/kit/useOwnPress.js';
 import { useNow, untilReady } from '../lib/time.js';
 import {
@@ -374,7 +374,10 @@ export function MenuPanel({
                 <SoundSetting />
                 <NowPlaying />
               </Plate>
-              <Plate className="grid gap-1 p-1.5"><EffectsSetting /></Plate>
+              <Plate className="grid gap-1 p-1.5">
+                <EffectsSetting />
+                {canVibrate() && <VibrationSetting />}
+              </Plate>
               <UiScaleSetting />
               <Plate className="grid gap-1 p-1.5">
                 <QualitySetting />
@@ -458,6 +461,11 @@ function EffectsSetting() {
       </div>
     </>
   );
+}
+
+function VibrationSetting() {
+  const { t } = useTranslation();
+  return <Toggle checked={useHapticsEnabled()} label={t('menu.vibrationLabel')} onChange={(next) => { setHapticsEnabled(next); if (next) haptic('thunk'); }} />;
 }
 
 function SoundSetting() {

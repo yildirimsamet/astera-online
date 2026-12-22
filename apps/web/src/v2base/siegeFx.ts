@@ -92,6 +92,9 @@ const BOMB_MARK = { ours: '#ff9a3c', theirs: '#ff3f2e' } as const;
 /** The blast of a ship with no drawn hull (nothing on the field to measure): tiles. */
 const BLAST: Readonly<Record<ShipType, number>> = { SWARM: 0.5, BULWARK: 0.9, SNIPER: 1.1, SHIELD: 0.9, REPAIR: 0.8, SHREDDER: 0.85, BOMBER: 0.8, HUNTER: 0.8, GUARDIAN: 0.8, ASSASSIN: 0.9, LANCER: 1, VORTEX: 0.8, EMP: 0.8 };
 export const BULK: Readonly<Record<ShipType, number>> = { SWARM: 0.56, BULWARK: 1.5, SNIPER: 1.03, SHIELD: 1.5, REPAIR: 1.5, SHREDDER: 1.35, BOMBER: 1.22, HUNTER: 1.13, GUARDIAN: 1.5, ASSASSIN: 1.22, LANCER: 1.32, VORTEX: 1.41, EMP: 1.41 };
+/** A ship's weight class by its hull's room: its death and its landing sound and feel by it (owner 2026-12-22). */
+export type Heft = 'LIGHT' | 'MIDDLE' | 'HEAVY';
+export const heftOf = (ship: ShipType): Heft => (BULK[ship] < 1.1 ? 'LIGHT' : BULK[ship] < 1.4 ? 'MIDDLE' : 'HEAVY');
 
 type At = readonly [number, number, number];
 const mote = (art: FxArt, at: At, over: Partial<Mote>): Mote => ({
@@ -123,6 +126,32 @@ const death = (at: At, size: number): Mote[] => [
     to: [at[0], at[1], at[2] + size * 0.2 + size * 0.55], color: '#2a2420', glow: 0, heat: true, delay: 0.7, life: 1.1, size: [size * 0.45, size * 0.9], fade: [0.2, 0.5],
   }),
 ];
+/** Dust the landing jets press out from under a hull: eight clumps starting at its edge and rolling away along the ground. */
+const blownOut = ([x, y]: readonly [number, number], bulk: number, delay: number): Mote[] => {
+  const seed = turnOf(x, y);
+  return Array.from({ length: 8 }, (_, k) => {
+    const way = seed + k * (Math.PI / 4) + Math.sin(seed * 3.1 + k * 2.39) * 0.25;
+    const far = bulk * (1.35 + 0.25 * Math.cos(seed + k * 1.7));
+    return mote('SMOKE', [x + Math.cos(way) * bulk * 0.6, y + Math.sin(way) * bulk * 0.6, 0.1], {
+      to: [x + Math.cos(way) * far, y + Math.sin(way) * far, 0.3], color: '#8d96a8', glow: 0, heat: true, turn: way, spin: 0.6,
+      delay: delay + (k % 3) * 0.02, life: 0.65, size: [bulk * 0.5, bulk * 1.1], fade: [0.04, 0.6],
+    });
+  });
+};
+/** When the Command Center's own stores go, after its first blast (s): the picture, the sound, the shake and the hand keep to it. */
+export const CORE_CHAIN = [0.34, 0.6, 0.86] as const;
+/**
+ * THE COMMAND CENTER GOES UP (owner 2026-12-22, VFX brief). What happens: the reactor under the base's heart is breached
+ * and its stores cook off one after another round the hull, each throwing hot metal, the last the biggest. Asset: `BOOM`
+ * (space-combat-kit `explosionanimated`) and the shards, as every fall has. Why: only this building holds a reactor; one
+ * blast more like the others did not tell that the battle's prize was won.
+ */
+const coreChain = (at: At, size: number, turn: number): Mote[] => CORE_CHAIN.flatMap((delay, i) => {
+  const way = turn + i * 2.3, out = size * [0.34, 0.3, 0][i]!;
+  const from: At = [at[0] + Math.cos(way) * out, at[1] + Math.sin(way) * out, at[2] + size * 0.08 * i];
+  const big = size * [1.05, 1.2, 1.9][i]!;
+  return [...boom(from, big, delay, ['#ff8a2a', '#ff7a1f', '#ff9a3c'][i]), ...shards(from, '#ffd9a0', 6, big * 0.8, delay, way)];
+});
 /** A different turn for each, the same every time it is drawn. */
 const turnOf = (x: number, y: number): number => (x * 1.7 + y * 2.9) % 6.283;
 /**
@@ -186,10 +215,11 @@ const hit = (at: At, size: number, delay: number, turn: number): Mote[] => {
 };
 
 /**
- * How much of a ship's whole health one round took, in three bands (savaş okunabilirliği R1): under 6 % light, under
- * 15 % medium, more heavy. A Swarm's round on a Bulwark is light (2 %), a Sniper's medium (9 %), a Lancer's heavy (18 %).
+ * How much of a ship's whole health one round took, in three bands (savaş okunabilirliği R1): under 10 % light, under
+ * 30 % medium, more heavy. Measured over 2714 hits of three battles (owner 2026-12-22): 37 % light, 49 % medium, 14 %
+ * heavy. At the old 6 and 15 % half of all hits were "heavy", so none of them read as heavy.
  */
-export const HIT_BANDS = [0.06, 0.15] as const;
+export const HIT_BANDS = [0.1, 0.3] as const;
 const HIT_SIZE = [0.5, 0.8, 1.15] as const;
 const HIT_BITS = [2, 3, 4] as const;
 const bandOf = (weight: number): 0 | 1 | 2 => (weight < HIT_BANDS[0] ? 0 : weight < HIT_BANDS[1] ? 1 : 2);
@@ -794,11 +824,10 @@ export function motesOf(m: SiegeMoment, place: (idx: number) => Place | undefine
         to: [x1 + i * 0.5 - 0.25, y1, h1 + 1.5], color: COLD.REPAIR, delay: MEND_FLOW_S * 0.6 + i * 0.12, life: 0.6, size: [0.34, 0.5], play: false, fade: [0.15, 0.4],
       })),
     ];
-    case 'LAND': return [
-      mote('BLADE', [x0, y0, h0 + 8], { to: [x0, y0, h0 + 0.4], color: '#7fe6ff', life: LANDING_S * 0.62, size: [bulk * 0.16, bulk * 0.28], wide: 7, reach: 'ALONG', play: false, fade: [0.1, 0.4] }),
-      ...dust([x0, y0, 0], bulk * 2.1, LANDING_S * 0.72, '#b9c4d4'),
-      mote('RING', [x0, y0, 0.1], { ground: true, color: '#7fe6ff', delay: LANDING_S * 0.72, life: 0.28, size: [bulk * 0.7, bulk * 1.7], turn, fade: [0, 0.5] }),
-    ];
+    // SET DOWN IN THE LINE-UP (owner 2026-12-22, VFX brief). What happens: the ship brakes on its engines over the field,
+    // and their jets blow the field's dust out along the ground. Asset: the SMOKE sheet's puffs (`dust`), and the hull's
+    // own exhaust. Why: only dust rolling out low says "something heavy came down here"; no ring, no beam of light.
+    case 'LAND': return blownOut([x0, y0], bulk, LANDING_S * 0.72);
     case 'OUT': return [...dust([x0, y0, 0], bulk * 1.6, 0, '#b09a8c'), mote('RING', [x0, y0, 0.1], { ground: true, color: HOSTILE, life: 0.3, size: [bulk * 0.7, bulk * 1.7], turn, fade: [0, 0.5] })];
     case 'LOSS': return [
       ...death([x0, y0, h0], bulk * 1.6),
@@ -814,6 +843,7 @@ export function motesOf(m: SiegeMoment, place: (idx: number) => Place | undefine
     case 'FALL': {
       const size = m.size ?? 3;
       return [
+        ...(m.by === 'COMMAND_CENTER' ? coreChain([x0, y0, size * 0.35], size, turn) : []),
         glint([x0, y0, size * 0.4], size * 1.3, 0, turn),
       ...boom([x0, y0, size * 0.3], size * 1.8, 0.02),
       ...shards([x0, y0, size * 0.4], '#ffd9a0', 10, size * 1.3, 0.03, turn),

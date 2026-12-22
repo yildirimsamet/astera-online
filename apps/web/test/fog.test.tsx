@@ -221,9 +221,9 @@ describe('a foreign contact, as rendered', () => {
     expect(container.textContent).toMatch(/no manifest at this range/i);
   });
 
-  it('lists exact hulls and total craft when Telescope sight supplies a manifest', () => {
+  it('lists exact hulls and total ships when Telescope sight supplies a manifest', () => {
     const { container } = show(contact({ fleet: { DART: 12, PIKE: 3 } }));
-    expect(screen.getByText(/15 craft/i)).toBeInTheDocument();
+    expect(screen.getByText(/15 ships/i)).toBeInTheDocument();
     // each hull on its own kit chip since G4-h2: the name, then the count
     expect(container.querySelector('[data-crew-hull="DART"]')?.textContent).toMatch(/Dart\s*12/i);
     expect(container.querySelector('[data-crew-hull="PIKE"]')?.textContent).toMatch(/Pike\s*3/i);

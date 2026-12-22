@@ -152,6 +152,7 @@ to its white alpha, resized to 256 px and saved as WebP; nothing else was change
 | Cues | Source | Author | Changed |
 | --- | --- | --- | --- |
 | `gunLight`, `gunHeavy`, `beam`, `zap`, `hitMetal`, `crunch`, `blast`, `boomShip`, `boomBig`, `rocketBurn`, `loot` | Space Combat Kit (v2.8.1) audio, from the owner's asset library (licence confirmed by the owner, 2026-11-12) | VSX Games | trimmed, high-passed, mono, levelled to -16 LUFS, MP3 (`tools/v2-battle-audio.mjs`) |
+| The takes of `gunLight`, `gunHeavy`, `beam`, `hitMetal`, `hitHeavy`, `blast`, `boomLight`, `boomShip`, `boomHeavy`, `boomBig`, `landLight`, `landHeavy`, and `starWon`, `fieldWon`, `warBed` (owner 2026-12-22) | Space Combat Kit (v2.8.1); Sci-Fi Sounds (1.0) and Impact Sounds (1.0) by Kenney (CC0); Sci-Fi SFX (50) `explosion-02.ogg`; Laser shots `laser9`, `laser10`, `laser12`, all from the owner's asset library. Which file is in which take: `TAKES` and `BED` in the tool | VSX Games, Kenney, and the packs' authors | layered, pitched, high-passed, driven, mono, levelled to -16 LUFS, MP3; `warBed` is an 8 s loop mixed from them (`tools/v2-battle-audio.mjs`) |
 
 ## Call sound (`apps/web/public/assets/audio/premium/call-v1.mp3`)
 

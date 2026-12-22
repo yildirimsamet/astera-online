@@ -7,6 +7,7 @@ import { ApiProvider } from '../src/api/context.js';
 import type { AdStatus } from '../src/api/adSchemas.js';
 import type { NativeAds } from '../src/platform/ads.js';
 import { MenuPanel } from '../src/shell/MenuPanel.js';
+import { AdWatchProvider } from '../src/ui/AdWatch.js';
 import { ToastProvider } from '../src/ui/Toast.js';
 import i18n from '../src/i18n/index.js';
 import type * as AdsModule from '../src/platform/ads.js';
@@ -73,7 +74,7 @@ const settings = () => {
   const api = new Api({ fetch });
   const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const wrapper = ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={queries}><ApiProvider api={api}><ToastProvider>{children}</ToastProvider></ApiProvider></QueryClientProvider>
+    <QueryClientProvider client={queries}><ApiProvider api={api}><ToastProvider><AdWatchProvider>{children}</AdWatchProvider></ToastProvider></ApiProvider></QueryClientProvider>
   );
   render(<MenuPanel galaxy="Vantage" shard="EU-1" endsAt={null} onOpen={vi.fn()} onSignOut={vi.fn()} />, { wrapper });
   fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${i18n.t('menu.navigation.settings')}\\.`) }));

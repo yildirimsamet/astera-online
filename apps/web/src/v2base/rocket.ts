@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GRID, type ResourceAmounts, type StoredResource } from '@astera/rules/base2d';
+import { MEYDAN, fieldToWorld, type BaseSide } from '@astera/rules/siege2d';
 import type { EngineFlameOptions, EngineFlameVariant } from '../vfx/engineFlames.js';
 import type { LiveRaid } from './liveRaid.js';
 
@@ -52,6 +53,9 @@ export function rocketSpot(drop: { x: number; y: number }): { x: number; y: numb
   if (nearest === 2) return { x: far, y: clamp(drop.y, 4, 38) };
   return { x: clamp(drop.x, 4, 38), y: far };
 }
+
+/** Where it lands in a raid: at the middle of the side the fleet came from (meydan plan 2026-12-06). */
+export const rocketSpotOf = (side: BaseSide): { x: number; y: number } => rocketSpot(fieldToWorld(side, MEYDAN.width / 2, 0));
 
 /** `t` seconds since the descent began. */
 export function descentAt(t: number): { h: number; burn: boolean; legs: number; landed: boolean } {

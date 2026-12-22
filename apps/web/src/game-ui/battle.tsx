@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { percent as formatPercent } from '../lib/format.js';
 import { haptic } from '../lib/haptics.js';
 import { OWN_SOUND, playSound } from '../lib/sound.js';
@@ -85,14 +85,52 @@ export function PickLine({ text }: { text: string | null }) {
   return text === null ? null : <p className="gk-pickline gk-display" aria-hidden="true">{text}</p>;
 }
 
-/** How far the battle is: the share destroyed, large, and its three stars. */
+/** How long a battle's banner stands: stamped, read, gone (its star lands in the score as it goes). */
+export const BANNER_MS = 1500;
+/** Each star of a battle rings a step higher than the one before (AU-04): a tone, then two. */
+export const starRate = (star: number): number => 2 ** ((star - 1) * 2 / 12);
+
+/**
+ * THE WORD OF A BIG MOMENT (owner 2026-12-22, UI-08): a plate drawn across the battle with what was just won, the field
+ * or a star. A star is stamped over it, then flies into its place in `BattleScore`; with no score on screen it stays.
+ */
+export function BattleBanner({ banner }: { banner: { id: number; text: string; star?: number } | null }) {
+  const star = useRef<HTMLImageElement>(null);
+  const id = banner?.id ?? null;
+  useLayoutEffect(() => {
+    const from = star.current, to = document.querySelector(`.gk-score__star[data-slot="${String(banner?.star ?? 0)}"]`);
+    if (!from || !to) return;
+    const a = from.parentElement!.getBoundingClientRect(), b = to.getBoundingClientRect();
+    from.style.setProperty('--fly-x', `${String(Math.round(b.left + b.width / 2 - a.left - a.width / 2))}px`);
+    from.style.setProperty('--fly-y', `${String(Math.round(b.top + b.height / 2 - a.top - a.height / 2))}px`);
+    from.dataset.flies = 'true';
+  }, [id, banner?.star]);
+  return (
+    <div role="status" className="gk-warbanner-slot">
+      {banner && (
+        <div key={banner.id} className="gk-warbanner" data-star={banner.star}>
+          {banner.star !== undefined && <span className="gk-warbanner__seat"><img ref={star} className="gk-warbanner__star" src={V2_ART.star} alt="" draggable={false} /></span>}
+          <span className="gk-warbanner__plate"><b className="gk-display">{banner.text}</b></span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** How far the battle is: the share destroyed, large, and its three stars; one just won waits for its banner's star to land. */
 export function BattleScore({ percent, stars, label, caption }: { percent: number; stars: number; label: string; caption: string }) {
+  const [landed, setLanded] = useState(stars);
+  useEffect(() => {
+    if (stars === landed) return;
+    const timer = window.setTimeout(() => { setLanded(stars); }, stars > landed ? BANNER_MS : 0);
+    return () => { window.clearTimeout(timer); };
+  }, [stars, landed]);
   return (
     <div className="gk-score" role="img" aria-label={label}>
       <span className="gk-score__caption">{caption}</span>
       <span className="gk-score__percent gk-display gk-num">{formatPercent(percent / 100)}</span>
       <span className="gk-score__stars">
-        {[0, 1, 2].map((i) => <img key={i} className="gk-score__star" data-earned={i < stars} src={i < stars ? V2_ART.star : V2_ART.starEmpty} alt="" draggable={false} />)}
+        {[0, 1, 2].map((i) => <img key={i} className="gk-score__star" data-slot={i + 1} data-earned={i < landed} src={i < landed ? V2_ART.star : V2_ART.starEmpty} alt="" draggable={false} />)}
       </span>
     </div>
   );

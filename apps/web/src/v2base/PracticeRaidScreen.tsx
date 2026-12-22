@@ -1,6 +1,6 @@
 import { Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { MEYDAN, battleResult, fieldToWorld, fleetAfterBattle, type BaseSide } from '@astera/rules/siege2d';
+import { MEYDAN, battleResult, fieldToWorld, fleetAfterBattle } from '@astera/rules/siege2d';
 import { ArrivalCurtain, ScenePending } from './sceneReady.js';
 import { OwnSkins } from './shipSkin.js';
 import { playSound } from '../lib/sound.js';
@@ -8,14 +8,16 @@ import { nextWordId } from '../game-ui/index.js';
 import { countdown } from '../lib/time.js';
 import { BaseScene } from './BaseScene.js';
 import { BattleHud, fieldPick, scoutHud } from './BattleHud.js';
-import { LOOK_DEEP, battleForce, cameraCue, fieldFrame, raidPose, askFocus, scoreShown } from './battleView.js';
+import { battleForce, raidPose, askFocus, scoreShown } from './battleView.js';
+import { BattleBanners, useSiegeOpening } from './battleMoments.js';
+import { useBattleShot, useLiftoffShot } from './battleShot.js';
 import type { SceneItem } from './baseView.js';
 import type { Focus } from './CameraRig.js';
 import { cancelSide, capsuleTrayOf, cardsLocked, chooseType, confirmSide, endBattle, fleetTray, selectCapsule, type LiveRaid } from './liveRaid.js';
 import { useLiftoffHold } from './useLiftoffHold.js';
 import { SiegeLayer } from './SiegeLayer.js';
 import { useBattleTouch } from './useBattleTouch.js';
-import { FIELD, FIELD_REACH, lineUpZoom, zoomRange } from './terrain.js';
+import { FIELD, FIELD_REACH, zoomRange } from './terrain.js';
 import { ForceMeter, SiegeMotion, fieldItems, fieldKey, liveScore, type SiegeMoment } from './siegeView.js';
 import { fleetReport, outcomeOf } from './outcome.js';
 import { RaidEnd } from './RaidEnd.js';
@@ -63,9 +65,12 @@ export function PracticeRaidScreen({ session = practiceSession, start = practice
       : askFocus(live, { width: window.innerWidth }) ?? fieldFocus(live, MEYDAN.depth / 2));
   }, [asked, live]);
 
-  const ended = useLiftoffHold(over);
   const siege = live.siege;
   const battle = live.battle;
+  const rocket = (battle?.siegeAt ?? -1) >= 0;
+  const ended = useLiftoffHold(over, rocket);
+  const shoot = useBattleShot(useCallback(() => live, [live]), setFocus);
+  useLiftoffShot(over && rocket, shoot);
   const siegeMotion = useMemo(() => new SiegeMotion(), []);
   const meter = useMemo(() => new ForceMeter(), []);
   const move = useMemo(() => {
@@ -74,16 +79,12 @@ export function PracticeRaidScreen({ session = practiceSession, start = practice
   }, [siegeMotion, siege]);
   const fieldState = siege ? fieldKey(siege) : '';
   const items = useMemo(() => fieldItems(live.layout, siege), [live, siege, fieldState]);
-  const inSiege = useRef(false);
+  const { observe: watchPhase, word: opening } = useSiegeOpening(shoot);
   const [stage, setStage] = useState<{ id: number; text: string } | null>(null);
 
   const onFrame = useCallback((moments: readonly SiegeMoment[]) => {
-    if (battle?.finished) { if (!over) { setOver(true); playSound('rankup'); } return; }
-    if (battle && cameraCue(battle, inSiege.current) === 'SIEGE') {
-      inSiege.current = true;
-      setFocus(fieldFocus(live, LOOK_DEEP.advance));
-      setStage({ id: nextWordId(), text: t('base2.battle.siege') });
-    }
+    if (battle?.finished) { setOver(true); return; }
+    if (battle) watchPhase(battle);
     // Trigger 1: Mid-field battle (~3.5s in, while own Swarms & enemy Sniper are alive) -> freeze for Swarm focus tutorial.
     if (battle?.phase === 'FIELD' && fieldLesson === 'IDLE' && battle.tick >= 100) {
       const ownSwarm = battle.field.ships.some((u) => u.alive && u.team === 'ATTACK' && u.ship === 'SWARM');
@@ -113,7 +114,7 @@ export function PracticeRaidScreen({ session = practiceSession, start = practice
       }
     }
     if (moments.some((m) => m.kind === 'FALL') || (battle?.tick ?? 0) % 8 === 0) setFrame((n) => n + 1);
-  }, [battle, over, t, live, fieldLesson, siegeLesson]);
+  }, [battle, live, watchPhase, fieldLesson, siegeLesson]);
 
   const hasFocusCmd = live.commands.some((c) => 'foes' in c);
   const hasCapsuleCmd = live.commands.some((c) => 'capsule' in c);
@@ -152,8 +153,7 @@ export function PracticeRaidScreen({ session = practiceSession, start = practice
     if (!live.places.some((p) => p !== null)) return;
     start(live);
     setStage({ id: nextWordId(), text: t('base2.battle.field') });
-    const frame = live.battle && fieldFrame(live.battle, { width: window.innerWidth, height: window.innerHeight });
-    setFocus(frame ? { x: frame.x - FIELD, z: frame.y - FIELD, zoom: frame.zoom } : fieldFocus(live, MEYDAN.depth / 2));
+    shoot('FIELD');
     playSound('launch');
     redraw();
   };
@@ -164,7 +164,7 @@ export function PracticeRaidScreen({ session = practiceSession, start = practice
   // The line-up has its score, the fight its own (owner 2026-12-21).
   useBattleMusic(scouting ? 'PREPARE' : 'WAR');
   const scout = scouting ? scoutHud(live, t, {
-    yes: () => { confirmSide(live); setFocus(lineUpFocus(live.side)); redraw(); },
+    yes: () => { confirmSide(live); shoot('LINE_UP'); redraw(); },
     no: () => { cancelSide(live); redraw(); },
     attack,
   }) : null;
@@ -189,7 +189,7 @@ export function PracticeRaidScreen({ session = practiceSession, start = practice
 
   return (
     <div className="v2-base">
-      <BaseScene items={items} motion={move} hands={hands} focus={focus} pose={raidPose(live)} reach={FIELD_REACH} onWarm={warmed}>
+      <BaseScene items={items} motion={move} hands={hands} focus={focus} pose={raidPose(live, opening?.key === 'fieldWon')} reach={FIELD_REACH} onWarm={warmed}>
         {!ended && (
           <Suspense fallback={<ScenePending />}>
             <SiegeLayer motion={siegeMotion} live={live} speed={frozen ? 0 : 1} onFrame={onFrame} clan={clan} skins={skins} />
@@ -202,7 +202,7 @@ export function PracticeRaidScreen({ session = practiceSession, start = practice
         <BattleHud tray={tray} selected={live.chosenType} onSelect={(ship) => { chooseType(live, ship); redraw(); }} locked={cardsLocked(live)}
           onCardDragStart={formationDrag.onCardPointerDown} wasDragClick={formationDrag.wasDragClick}
           capsules={battle ? capsuleTrayOf(live) : []} selectedCapsule={live.selectedCapsule} onSelectCapsule={(capsule) => { selectCapsule(live, capsule); redraw(); }}
-          word={word ?? stage}
+          word={word ?? (opening?.key === 'siege' ? { id: opening.id, text: t('base2.battle.siege') } : stage)}
           pickText={scout ? scout.pickText : fieldPick(live, t)}
           clock={score ? { label: t('base2.live.ends'), value: countdown(score.secondsLeft * 1000) } : null}
           score={score} force={force} haul={null} hint={null}
@@ -211,6 +211,7 @@ export function PracticeRaidScreen({ session = practiceSession, start = practice
             : { label: t('base2.live.retreat'), ask: false, onOut: onDone }} />
       )}
       <FormationDragGhost drag={formationDrag.drag} />
+      {!ended && <BattleBanners opening={opening} score={score} />}
       {warm && <PracticeBattleCoach phase={formationDrag.drag ? null : lessonPhase} projectedRef={projectedRef} />}
       <ArrivalCurtain warm={warm} />
       {ended && (
@@ -219,12 +220,6 @@ export function PracticeRaidScreen({ session = practiceSession, start = practice
       )}
     </div>
   );
-}
-
-/** The line-up's camera: over the middle of the strip, at its one nearness (owner 2026-12-07). */
-function lineUpFocus(side: BaseSide): Focus {
-  const at = fieldToWorld(side, MEYDAN.width / 2, MEYDAN.depth - MEYDAN.deploy / 2);
-  return { x: at.x - FIELD, z: at.y - FIELD, zoom: lineUpZoom(window.innerWidth) };
 }
 
 /** The camera over the chosen side's field, `deep` tiles out from the base, at the widest view. */

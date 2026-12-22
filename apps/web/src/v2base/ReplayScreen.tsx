@@ -14,6 +14,8 @@ import { replaySession } from './replay.js';
 import { useLiftoffHold } from './useLiftoffHold.js';
 import { SiegeLayer } from './SiegeLayer.js';
 import { MEYDAN, fieldToWorld } from '@astera/rules/siege2d';
+import { BattleBanners } from './battleMoments.js';
+import { useBattleShot, useLiftoffShot } from './battleShot.js';
 import { battleForce, fieldFrame, raidPose } from './battleView.js';
 import type { Focus } from './CameraRig.js';
 import { FIELD, FIELD_REACH, zoomRange } from './terrain.js';
@@ -49,21 +51,25 @@ function Playback({ raidId, replay, onClose }: { raidId: string; replay: ReplayV
   const [speed, setSpeed] = useState<Speed>('1');
   const [, setFrame] = useState(0);
   const [done, setDone] = useState(false);
-  const held = useLiftoffHold(done);
   const live = useMemo<LiveRaid | null>(() => {
     if (!replay.replayable || replay.seed === undefined || !replay.layout || !replay.fleet || !replay.commands) return null;
     return replaySession({ raidId, seed: replay.seed, layout: replay.layout, garrisons: replay.garrisons ?? [], fleet: replay.fleet, ...(replay.capsules ? { capsules: replay.capsules } : {}), formation: replay.formation, commands: replay.commands, silenced: replay.silenced, ...(replay.boosts ? { boosts: replay.boosts } : {}) });
   }, [raidId, replay]);
   const siege = live?.siege ?? null;
   const battle = live?.battle ?? null;
+  const rocket = (battle?.siegeAt ?? -1) >= 0;
+  const held = useLiftoffHold(done, rocket);
   // The camera starts over the field the attack came from, wide enough for both fleets; then it is the viewer's.
-  const focus = useMemo<Focus | null>(() => {
+  const opening = useMemo<Focus | null>(() => {
     if (!live) return null;
     const frame = live.battle && fieldFrame(live.battle, { width: window.innerWidth, height: window.innerHeight });
     if (frame) return { x: frame.x - FIELD, z: frame.y - FIELD, zoom: frame.zoom };
     const at = fieldToWorld(live.side, MEYDAN.width / 2, MEYDAN.depth / 2);
     return { x: at.x - FIELD, z: at.y - FIELD, zoom: zoomRange(window.innerWidth, window.innerHeight).min };
   }, [live]);
+  // At the end it goes to the rocket lifting off, as it did in the battle.
+  const [liftoff, setLiftoff] = useState<Focus | null>(null);
+  useLiftoffShot(done && rocket, useBattleShot(useCallback(() => live, [live]), setLiftoff));
   const siegeMotion = useMemo(() => new SiegeMotion(), []);
   const meter = useMemo(() => new ForceMeter(), []);
   const move = useMemo(() => {
@@ -83,10 +89,10 @@ function Playback({ raidId, replay, onClose }: { raidId: string; replay: ReplayV
 
   return (
     <div className="v2-base">
-      <BaseScene items={items} motion={move} focus={focus} pose={raidPose(live)} reach={FIELD_REACH}>
+      <BaseScene items={items} motion={move} focus={liftoff ?? opening} pose={raidPose(live)} reach={FIELD_REACH}>
         {live && !held && (
           <Suspense fallback={null}>
-            <SiegeLayer motion={siegeMotion} live={live} speed={Number(speed)} onFrame={onFrame} {...(replay.skins ? { skins: replay.skins } : {})} />
+            <SiegeLayer motion={siegeMotion} live={live} speed={done ? 1 : Number(speed)} onFrame={onFrame} {...(replay.skins ? { skins: replay.skins } : {})} />
           </Suspense>
         )}
       </BaseScene>
@@ -100,6 +106,7 @@ function Playback({ raidId, replay, onClose }: { raidId: string; replay: ReplayV
             </GameButton>
           )} />
       )}
+      {live && !held && <BattleBanners opening={null} score={score} />}
       {(held || !live) && (
         <BattleResult tone={stars > 0 ? 'win' : 'loss'} title={t('base2.log.replay')}
           stars={stars} starsLabel={t('base2.live.starsOf', { stars })}

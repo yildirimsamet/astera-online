@@ -7,7 +7,7 @@ import { bodiesOf, inDeployZone } from '@astera/rules/siege2d';
 import { haptic } from '../lib/haptics.js';
 import { playSound } from '../lib/sound.js';
 import { onChosenField } from './battleTouch.js';
-import { chooseType, placeAt, unplacedOf, type LiveRaid } from './liveRaid.js';
+import { chooseType, holdOver, placeAt, unplacedOf, type LiveRaid } from './liveRaid.js';
 import { useShipArt } from './shipSkin.js';
 import { FIELD } from './terrain.js';
 
@@ -18,6 +18,8 @@ export interface FormationDragState {
   x: number;
   y: number;
   valid: boolean;
+  /** Over the field: the ship itself flies there (`LiveRaid.held`), so the card's picture is not drawn. */
+  held: boolean;
 }
 
 const RAYCASTER = new THREE.Raycaster();
@@ -51,6 +53,9 @@ export function BattleDropProjector({ projectorRef }: { projectorRef: RefObject<
 
   return null;
 }
+
+/** Places are kept to a tenth of a tile. */
+const tenth = (v: number): number => Math.round(v * 10) / 10;
 
 /** Drag start distance threshold (px) before switching from tap to card drag. */
 const DRAG_START_PX = 8;
@@ -119,6 +124,8 @@ export function useFormationCardDrag({
 
   const cancel = useCallback(() => {
     activeRef.current = null;
+    const live = getLiveRef.current();
+    if (live) live.held = null;
     setDrag(null);
   }, []);
 
@@ -152,7 +159,8 @@ export function useFormationCardDrag({
         onRedrawRef.current();
       }
       const res = evaluateDrop(e.clientX, e.clientY, a.pointerType);
-      setDrag({ ship: a.ship, x: res.x, y: res.y, valid: res.valid });
+      holdOver(live, a.ship, res.field && { x: tenth(res.field.x), y: tenth(res.field.y) });
+      setDrag({ ship: a.ship, x: res.x, y: res.y, valid: res.valid, held: live.held !== null });
     };
 
     const onTouchMove = (e: TouchEvent) => {
@@ -171,14 +179,15 @@ export function useFormationCardDrag({
 
       lastDragEndAt.current = performance.now();
       const live = getLiveRef.current();
+      if (live) live.held = null;
       if (live?.phase !== 'SCOUT' || live.step !== 'FORM' || unplacedOf(live, ship) <= 0) return;
 
       const res = evaluateDrop(e.clientX, e.clientY, pointerType);
       if (res.valid && res.field) {
         live.chosenType = ship;
-        const placedIdx = placeAt(live, Math.round(res.field.x * 10) / 10, Math.round(res.field.y * 10) / 10);
+        const placedIdx = placeAt(live, tenth(res.field.x), tenth(res.field.y));
         if (placedIdx !== null) {
-          playSound('tick', { key: 'battle-touch' });
+          playSound('tick');
           haptic('tap');
           onRedrawRef.current();
           return;
@@ -246,7 +255,7 @@ const UPRIGHT_DEG = 32;
  */
 export function FormationDragGhost({ drag }: { drag: FormationDragState | null }) {
   const shipArt = useShipArt();
-  if (!drag) return null;
+  if (!drag || drag.held) return null;
   const art = shipArt(drag.ship);
   const count = bodiesOf(drag.ship);
 

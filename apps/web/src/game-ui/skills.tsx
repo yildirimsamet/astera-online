@@ -51,27 +51,28 @@ export function SkillBar({ label, children }: { label: string; children: ReactNo
 
 /**
  * The power taken along (the attack sheet): its orb, its name and what it does in one line, and how many go — fewer, the
- * count (it can be written in), more, of how many stand ready.
+ * count (it can be written in), more, of how many stand ready. `most`: how many may go now, when that is fewer.
  */
-export function SkillPick({ name, effect, art, accent, have, chosen, onChange, ...data }: {
+export function SkillPick({ name, effect, art, accent, have, most = have, chosen, onChange, ...data }: {
   name: string;
   effect: string;
   art: string;
   accent: string;
   have: number;
+  most?: number;
   chosen: number;
   onChange: (next: number) => void;
 } & Record<`data-${string}`, string>) {
   const { t } = useTranslation();
   const set = (next: number) => {
-    const clamped = Math.max(0, Math.min(have, next));
+    const clamped = Math.max(0, Math.min(most, next));
     if (clamped === chosen) return;
-    haptic(clamped === have ? 'thunk' : 'tap');
+    haptic(clamped === most ? 'thunk' : 'tap');
     onChange(clamped);
   };
-  const count = useCountField({ value: chosen, min: 0, max: have, onChange: set, label: t('launch.quantity', { name }) });
+  const count = useCountField({ value: chosen, min: 0, max: most, onChange: set, label: t('launch.quantity', { name }) });
   return (
-    <div {...data} className="gk-skillpick gk-plate" {...(chosen > 0 ? { 'data-chosen': '' } : {})} {...(chosen >= have ? { 'data-full': '' } : {})}>
+    <div {...data} className="gk-skillpick gk-plate" {...(chosen > 0 ? { 'data-chosen': '' } : {})} {...(chosen >= most ? { 'data-full': '' } : {})}>
       <SkillOrb art={art} accent={accent} size="lg" />
       <span className="gk-skillpick__words">
         <span className="gk-skillpick__name gk-display gk-outlined">{name}</span>

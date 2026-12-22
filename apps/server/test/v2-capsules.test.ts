@@ -187,6 +187,21 @@ describe('v2 battle capsules: make, cancel, raid launch, drop, replay, homecomin
     expect((await t.view(atk)).doc).toMatchObject({ capsules: { RAGE: 3 }, capsulesAway: {} });
   });
 
+  it('refuses a raid with four different capsules and takes nothing; three go (owner 2026-12-22)', async () => {
+    const four = { RAGE: 1, MEND: 1, PLASMA: 1, BLIGHT: 1 };
+    await t.setHome(atk, { doc: (doc) => ({ ...doc, capsules: four }) });
+    const launch = async (capsules: Record<string, number>) => atk.call('POST', '/api/fleet/launch', {
+      targetPlanetId: (await t.row(def)).planetId, fleet: { SHIELD: 2 }, capsules,
+    });
+    const refused = await launch(four);
+    expect(refused.statusCode).toBe(400);
+    expect(refused.json()).toMatchObject({ error: 'BAD_CAPSULES' });
+    expect((await t.view(atk)).doc.capsules).toEqual(four);
+    const sent = await launch({ RAGE: 1, MEND: 1, PLASMA: 1 });
+    expect(sent.statusCode, sent.body).toBe(200);
+    expect((await t.view(atk)).doc.capsules).toEqual({ BLIGHT: 1 });
+  });
+
   it('returns capsules when a raid is turned back from orbit and refuses capsules when none were brought', async () => {
     await atk.call('POST', '/api/v2/capsules/make', { capsule: 'MEND' });
     t.later(CAPSULES.MEND.seconds * SEC);

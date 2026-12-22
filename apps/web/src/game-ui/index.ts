@@ -26,7 +26,7 @@ export { CLAN_LEVEL_ART, ClanEmblem, ClanLevelBadge, FLAG_IDS, HONOR_ART, HonorB
 export { POD_ART, POD_OPEN_MS, RewardPod, type RewardPodProps } from './RewardPod.js';
 export { BattleResult, STAR_STEP_MS, type BattleResultProps, type BattleResultRow, type BattleResultShip } from './BattleResult.js';
 export { COUNT_UP_S, countUp, useHaulCount } from './haulCount.js';
-export { BattleScore, DeployBand, FLOAT_WORD_MS, ForceBalance, FloatWord, HaulList, nextWordId, PickLine, TroopCard, type HaulRow } from './battle.js';
+export { BANNER_MS, BattleBanner, starRate, BattleScore, DeployBand, FLOAT_WORD_MS, ForceBalance, FloatWord, HaulList, nextWordId, PickLine, TroopCard, type HaulRow } from './battle.js';
 export { SkillBar, SkillButton, SkillOrb, SkillPick } from './skills.js';
 export { WorldCard, type WorldFact } from './WorldCard.js';
 export { DustCurtain } from './DustCurtain.js';

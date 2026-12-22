@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { haptic } from '../lib/haptics.js';
 import { playSound } from '../lib/sound.js';
 import { V2_ART } from '../ui/assets.js';
+import { starRate } from './battle.js';
 import { GameButton } from './buttons.js';
 import { Glyph, type GlyphId } from './icons.js';
 
@@ -53,7 +54,7 @@ export interface BattleResultProps {
 
 /**
  * THE END OF A BATTLE (UI-07 three beats, UI-08 a rare moment gets its own panel): the field darkens,
- * the outcome is named, the earned stars pop in one by one with a tick and a buzz each, then what was
+ * the outcome is named, the earned stars are stamped in one by one, each ringing higher, with a buzz each, then what was
  * won counts up. The reader hears the full figures at once; one press goes home. What is won sits in one
  * row of chips, a warning several share is said once; the plate scrolls, its button never does (owner 2026-12-17).
  */
@@ -61,7 +62,7 @@ export function BattleResult({ tone, title, stars, starsLabel, detail, rows, asi
   const earned = Math.max(0, Math.min(3, Math.round(stars)));
   const counted = useCountUp(earned * STAR_STEP_MS + 200);
   useEffect(() => {
-    const timers = Array.from({ length: earned }, (_, i) => window.setTimeout(() => { playSound('tick'); haptic('tap'); }, 250 + i * STAR_STEP_MS));
+    const timers = Array.from({ length: earned }, (_, i) => window.setTimeout(() => { playSound('starWon', { rate: starRate(i + 1) }); haptic('commit'); }, 250 + i * STAR_STEP_MS));
     const end = window.setTimeout(() => { playSound(tone === 'win' ? 'rankup' : 'refuse'); }, 250 + earned * STAR_STEP_MS);
     return () => { for (const t of [...timers, end]) window.clearTimeout(t); };
   }, [earned, tone]);

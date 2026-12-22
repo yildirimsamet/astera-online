@@ -2,7 +2,9 @@ import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { HULLS, fleetCount, hullFuelRate, partitionCombatFleet, type Fleet, type MissionPace, type Vec3 } from '@astera/rules';
-import { CAPSULE_TYPES, NEUTRAL_HAULS, SHIP_TYPES, applyWideHold, capsulesCount, cargoHold, researchLevel, settleDoc, type CapsuleCounts } from '@astera/rules/base2d';
+import {
+  CAPSULE_TYPES, NEUTRAL_HAULS, RAID_CAPSULE_KINDS, SHIP_TYPES, applyWideHold, capsulesCount, cargoHold, researchLevel, settleDoc, type CapsuleCounts, type CapsuleType,
+} from '@astera/rules/base2d';
 import { useApi } from '../api/context.js';
 import { keys } from '../api/keys.js';
 import type { PlanetView } from '../api/schemas.js';
@@ -52,6 +54,8 @@ export function BaseLaunchSheet({ planet, target, title, neutral = false, onLaun
   const ready = planet.fleetCombatReady ?? partitionCombatFleet(planet.fleet, planet.fleetDamage).eligible;
   const [sending, setSending] = useState<Fleet>(() => wholeFleet(ready));
   const [chosenCapsules, setChosenCapsules] = useState<CapsuleCounts>({});
+  const going = (c: CapsuleType) => (chosenCapsules[c] ?? 0) > 0;
+  const kindsGoing = capsuleTypes.filter(going).length;
   const [wanted, setWanted] = useState<MissionPace>(1);
   const mods = useMemo(() => flightModifiers(planet), [planet]);
   // The cargo rocket (owner 2026-12-04, L10): `rocketHome` is the one rule for where it is.
@@ -129,13 +133,15 @@ export function BaseLaunchSheet({ planet, target, title, neutral = false, onLaun
         )}
         {capsuleTypes.length > 0 && (
           <div className="grid gap-2">
-            <SectionTag>{t('base2.army.tabs.CAPSULES')}</SectionTag>
+            <SectionTag {...(capsuleTypes.length > RAID_CAPSULE_KINDS ? { aside: <span className="gk-num">{`${String(kindsGoing)}/${String(RAID_CAPSULE_KINDS)}`}</span> } : {})}>{t('base2.army.tabs.CAPSULES')}</SectionTag>
+            {/* Said only to who has more kinds than may go, and from the start: the rows never move under the finger. */}
+            {capsuleTypes.length > RAID_CAPSULE_KINDS && <p className="gk-sub">{t('base2.launch.capsuleKinds', { max: RAID_CAPSULE_KINDS })}</p>}
             {/* A capsule is a power to throw in the battle, not a ship (owner 2026-12-18): its orb, what it does, how many. */}
             <div className="grid gap-1.5">
               {capsuleTypes.map((c) => (
                 <SkillPick key={c} data-capsule={c} name={t(`base2.capsules.items.${c}.name`)} effect={t(`base2.capsules.items.${c}.effect`)}
                   art={CAPSULE_ART[c].art} accent={CAPSULE_ART[c].color}
-                  have={readyCapsules[c] ?? 0} chosen={Math.min(readyCapsules[c] ?? 0, chosenCapsules[c] ?? 0)}
+                  have={readyCapsules[c] ?? 0} most={kindsGoing >= RAID_CAPSULE_KINDS && !going(c) ? 0 : readyCapsules[c] ?? 0} chosen={Math.min(readyCapsules[c] ?? 0, chosenCapsules[c] ?? 0)}
                   onChange={(n) => { setChosenCapsules((was) => ({ ...was, [c]: n })); }} />
               ))}
             </div>

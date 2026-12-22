@@ -90,21 +90,23 @@ describe('the throw', () => {
 });
 
 describe('the sound', () => {
+  /** Every place in the middle of the screen. */
+  const middle = () => 0;
   const drop = (by: CapsuleType): SiegeMoment => ({ kind: 'DROP', by, x0: 21, y0: 21, x1: 21, y1: 21, flight: DROP_S });
 
   it('each capsule lands with its own sound; the free mend is the mend, softer', () => {
-    const cue = (by: CapsuleType) => battleCues([drop(by)])[0];
+    const cue = (by: CapsuleType) => battleCues([drop(by)], middle)[0];
     expect(['RAGE', 'MEND', 'BLIGHT', 'BREAKER', 'SMOKE'].map((c) => cue(c as CapsuleType)?.cue)).toEqual(['capRage', 'capMend', 'capBlight', 'capBreaker', 'capSmoke']);
     expect(cue('FIELD_MEND')?.cue).toBe('capMend');
     expect(cue('FIELD_MEND')!.gain).toBeLessThan(cue('MEND')!.gain);
     // Plasma's sound is its bolts.
-    expect(battleCues([drop('PLASMA')])).toEqual([]);
-    expect(battleCues([{ kind: 'BOLT', by: 'PLASMA', x0: 21, y0: 21, x1: 21, y1: 21 }])[0]?.cue).toBe('capPlasma');
+    expect(battleCues([drop('PLASMA')], middle)).toEqual([]);
+    expect(battleCues([{ kind: 'BOLT', by: 'PLASMA', x0: 21, y0: 21, x1: 21, y1: 21 }], middle)[0]?.cue).toBe('capPlasma');
   });
 
   it('a capsule the player threw is heard over the guns', () => {
     const cues = battleCues([drop('RAGE'), { kind: 'SHOT', by: 'BASTION', x0: 1, y0: 1, x1: 2, y1: 2 }, { kind: 'BLOW', by: 'SWARM', x0: 1, y0: 1, x1: 2, y1: 2 },
-      { kind: 'HIT', by: 'ALLOY_STORAGE', x0: 1, y0: 1, x1: 2, y1: 2 }, { kind: 'BLOW', by: 'SNIPER', x0: 1, y0: 1, x1: 2, y1: 2 }]);
+      { kind: 'HIT', by: 'ALLOY_STORAGE', x0: 1, y0: 1, x1: 2, y1: 2 }, { kind: 'BLOW', by: 'SNIPER', x0: 1, y0: 1, x1: 2, y1: 2 }], middle);
     expect(cues[0]?.cue).toBe('capRage');
   });
 });

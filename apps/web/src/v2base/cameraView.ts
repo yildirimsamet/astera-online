@@ -197,6 +197,63 @@ export function fitZoom(at: { x: number; z: number }, pose: Pose, size: Size, po
   return best;
 }
 
+/** What the HUD covers at the top and the bottom of the screen (pixels); between them the ground is clear to see. */
+export interface Clear { top: number; bottom: number }
+export const NO_HUD: Clear = { top: 0, bottom: 0 };
+
+/** The rectangle `points` take on the screen. */
+function boxOf(view: View, size: Size, points: readonly Vec[]): { left: number; right: number; top: number; bottom: number } {
+  const at = points.map((p) => screenOf(view, size, p));
+  const xs = at.map((p) => p.x), ys = at.map((p) => p.y);
+  return { left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys) };
+}
+
+/** The view at `zoom` with the box round `points` in the middle of what the HUD leaves clear. */
+function centredOn(points: readonly Vec[], pose: Pose, size: Size, clear: Clear, zoom: number): View {
+  const view: View = { x: points[0]?.x ?? 0, z: points[0]?.z ?? 0, zoom, pose };
+  const box = boxOf(view, size, points);
+  const x = (box.left + box.right) / 2, y = (box.top + box.bottom) / 2;
+  return panned(view, size, x, y, size.width / 2 - x, (clear.top + size.height - clear.bottom) / 2 - y);
+}
+
+/** Whether every one of `points` is in the clear part of the screen, `room` pixels in from its edges. */
+function holds(view: View, size: Size, clear: Clear, points: readonly Vec[], room = 0): boolean {
+  const box = boxOf(view, size, points);
+  return box.left >= room && box.right <= size.width - room && box.top >= clear.top + room && box.bottom <= size.height - clear.bottom - room;
+}
+
+/** The nearest zoom in [far, near] whose view is good; `far` if none is. */
+function nearest(far: number, near: number, at: (zoom: number) => View, good: (view: View) => boolean): View {
+  if (good(at(near))) return at(near);
+  let lo = far, hi = near;
+  for (let step = 0; step < 30; step++) {
+    const mid = (lo + hi) / 2;
+    if (good(at(mid))) lo = mid; else hi = mid;
+  }
+  return at(lo);
+}
+
+/**
+ * Every one of `points` framed in the part of the screen the HUD leaves clear (GF-13): the box round them in its middle,
+ * as near as holds them all; at `far` if none does, what is over spread to both ends.
+ */
+export const framed = (points: readonly Vec[], pose: Pose, size: Size, clear: Clear, far: number, near: number): View =>
+  nearest(far, near, (zoom) => centredOn(points, pose, size, clear, zoom), (view) => holds(view, size, clear, points));
+
+/**
+ * `look` in the middle of the clear part, moved no more than brings `other` and then `keep` into it, `room` pixels in from
+ * its edges, `keep` a fifth of the screen in from the sides (the view stays there when `other` has long come in); as
+ * near as holds both. Too far apart even at `far`, `keep` is the one in sight.
+ */
+export function framedWith(look: Vec, other: Vec, keep: Vec, pose: Pose, size: Size, clear: Clear, room: number, far: number, near: number): View {
+  const inside = (v: number, lo: number, hi: number, by = room): number => Math.min(hi - by, Math.max(lo + by, v));
+  const brought = (view: View, point: Vec, side = room): View => {
+    const p = screenOf(view, size, point);
+    return panned(view, size, p.x, p.y, inside(p.x, 0, size.width, side) - p.x, inside(p.y, clear.top, size.height - clear.bottom) - p.y);
+  };
+  return nearest(far, near, (zoom) => brought(brought(centredOn([look], pose, size, clear, zoom), other), keep, size.width / 5), (view) => holds(view, size, clear, [other], room - 1));
+}
+
 /** The lowest tilt allowed this close in: `MIN_PITCH`, or higher so the eye keeps `MIN_EYE` above the ground. */
 const lowest = (view: View, size: Size): number => Math.max(MIN_PITCH, Math.asin(Math.min(1, MIN_EYE / distanceOf(view, size))));
 

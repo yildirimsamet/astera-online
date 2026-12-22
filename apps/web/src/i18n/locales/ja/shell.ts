@@ -305,6 +305,7 @@ export const menu = {
   effectsOn: '効果音はオンです。',
   effectsOff: 'この端末ではオフです。',
   effectsVolumeLabel: '効果音の音量',
+  vibrationLabel: 'バイブレーション',
   soundOn: "スコアが再生中です。",
   soundOff: "このデバイスではサイレントになっています。",
   volumeLabel: "音楽の音量",

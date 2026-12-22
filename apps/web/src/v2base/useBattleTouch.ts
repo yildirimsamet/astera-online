@@ -44,7 +44,7 @@ export function useBattleTouch(session: () => LiveRaid | null, onTouched: (answe
       const { x, y } = tiles(at);
       const answer = tapBattle(s, x, y, sightOf(at));
       if (answer.did === 'NONE') { if (answer.why) say(answer.why); return; }
-      playSound(answer.did === 'CAPSULE' ? 'launch' : 'tick', { key: 'battle-touch' });
+      playSound(answer.did === 'CAPSULE' ? 'launch' : 'tick');
       haptic('tap');
       setWord(null);
       touched.current(answer);
@@ -78,7 +78,7 @@ export function useBattleTouch(session: () => LiveRaid | null, onTouched: (answe
       const s = session();
       const { x, y } = tiles(at);
       if (!s || !streamAt(s, x, y)) return;
-      playSound('tick', { key: 'battle-touch' });
+      playSound('tick');
       haptic('tap');
       touched.current({ did: 'PLACED' });
     },

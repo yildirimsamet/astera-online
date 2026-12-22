@@ -419,7 +419,11 @@ describe('v2 live raid: the report card is kept while it fights (savaş kalbi §
     const s = scouted(); chooseSide(s, 'S'); confirmSide(s); commitPlan(s);
     beginBattle(s, { seed: 11, layout, garrisons: sampleKm5Garrisons(), formation: 'STANDARD', startedAt: 0 });
     for (let now = 0; now <= 400_000 && s.battle?.phase === 'FIELD'; now += 1000) advanceLive(s, 0, now + 120_000);
-    const lost = s.battle!.field.ships.filter((u) => !u.alive).length;
+    // Counted as ships, not craft (owner 2026-12-22): a Swarm falls once, with the last of its five.
+    const ship = (u: { team: string; fleetIdx: number }) => `${u.team}:${String(u.fleetIdx)}`;
+    const { ships } = s.battle!.field;
+    const flying = new Set(ships.filter((u) => u.alive).map(ship));
+    const lost = new Set(ships.map(ship).filter((id) => !flying.has(id))).size;
     expect(lost).toBeGreaterThan(0);
     expect(s.tally.downs.length).toBe(lost);
   });
