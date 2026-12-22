@@ -157,6 +157,8 @@ Boyalı çerçeve ve kesik köşe; amberin tek ana hamle rengi olması; bina Bil
 
 **G-02'nin son hâli (owner 2026-12-22):** keskin çizgi yerine geminin hemen altında kenarı eriyen, %20 güçte bir taraf rengi. İlgi çekmez, savaşın üstüne çıkmaz.
 
+**Binaları ayırt etme (oyuncu geri bildirimi, owner 2026-12-22):** "Modeller benzer ve beyaz, binaları ayırt etmede zorlanıyoruz." Dokular değişmedi. Binaların renkli parçaları çizimde %50 daha doygun ve %20 daha parlak; beyaz ve gri yüzeyler, enkaz ve tuzaklar aynı. Kenarlık 0,5 pikselden 1,5 piksele çıktı; uzaklaştıkça binayla birlikte incelir, en az 0,5 piksel kalır. Kenarlığın rengi modelin kendi boyası ile grubunun renginin ortasıdır (merkez lacivert, alaşım turuncu, kristal buz mavisi, döteryum yeşil, savunma kırmızı, teknoloji mor, ordu turkuaz). Bu, binanın grubunu söyler; aynı gruptaki binaları birbirinden ayırmaz. Ayarlar: `buildingOutline.ts`. Mağazadaki 27 bina resmi yeniden çekildi.
+
 **Rapordan sapmalar:** G-23'te oklar yerinde kaldı, zaten meydanların ortasındalar (owner 2026-12-07). G-15'te balon, eğitimde kilitli olan alt menünün üstüne biniyor.
 
 **Denetimde olmayan üç düzeltme:** üste kalkan rozeti iki kez çıkıp kupayı örtüyordu; mağazada sekme değişince panel zıplıyordu; araştırma ağacının sağ sütunu telefonda kesiliyordu.

@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { BUILDING_OUTLINE, buildingRim, inkOf } from '../src/v2base/buildingOutline.js';
+import { BUILDING_GROUP, BUILDING_OUTLINE, BUILDING_OUTLINE_VERTEX, buildingRim, inkOf } from '../src/v2base/buildingOutline.js';
 import { OBSTACLES } from '@astera/rules/base2d';
 import { BUILDING_MODELS } from '../src/v2base/buildingModels.generated.js';
+import { OUTLINE_VERTEX } from '../src/v2base/Hulls.js';
 import { rimOf } from '../src/v2base/shipLook.js';
 
 /** agy's models, still waiting for their image-to-3D take: they carry no ink. */
@@ -32,16 +33,50 @@ describe('the border round a building', () => {
     expect(red < 15 || red > 340).toBe(true);
   });
 
-  it('is its ink a tone lighter, as a ship’s border is; a model without ink has none', () => {
-    const ink = inkOf('ALLOY_REFINERY') ?? '#000000';
+  it('a wall and a construction site wear their own paint a tone lighter; a model without ink has no border', () => {
+    expect(buildingRim('ENERGY_WALL')?.getHexString()).toBe(rimOf(inkOf('ENERGY_WALL') ?? '').getHexString());
+    expect(buildingRim('BASTION', 0, 'FRAME')?.getHexString()).toBe(rimOf(inkOf('BASTION', 0, 'FRAME') ?? '').getHexString());
     expect(inkOf('EMP_TRAP')).toBeNull();
-    expect(buildingRim('ALLOY_REFINERY')?.getHexString()).toBe(rimOf(ink).getHexString());
-    expect(hsl(`#${buildingRim('ALLOY_REFINERY')?.getHexString() ?? '000000'}`).l).toBeGreaterThan(hsl(ink).l);
     expect(buildingRim('EMP_TRAP')).toBeNull();
     expect(buildingRim('NOT_A_BUILDING')).toBeNull();
   });
 
-  it('is 0.5 screen pixels wide on every screen (owner 2026-12-13: "outline\'ı 0.5px\'e düşür")', () => {
-    expect(BUILDING_OUTLINE.devicePx).toBe(0.5);
+  /** Players could not tell the buildings apart; owner 2026-12-22: between the model's own paint and its group's colour. */
+  describe('tells the building’s group', () => {
+    const TIERS = [1, 5, 99];
+    const rimHue = (type: string, level: number): number => degrees(`#${buildingRim(type, level)?.getHexString() ?? '000000'}`);
+    const between = (types: readonly string[], from: number, to: number) => {
+      for (const type of types) for (const level of TIERS) {
+        // Reds straddle 0°: counted from -180° to 180°.
+        const hue = ((rimHue(type, level) + 180) % 360) - 180;
+        const turned = to > 180 && hue < 0 ? hue + 360 : hue;
+        expect(turned, `${type} ${level}`).toBeGreaterThan(from);
+        expect(turned, `${type} ${level}`).toBeLessThan(to);
+      }
+    };
+    it('alloy is orange, clear of the defence red', () => {
+      between(['ALLOY_REFINERY', 'ALLOY_STORAGE', 'MINING_DOCK'], 17, 40);
+      between(['BASTION', 'THORN', 'HARPOON', 'MORTAR', 'PROBE_BATTERY', 'ARC_PYLON', 'INTERCEPT_RAMP'], -20, 12);
+    });
+    it('crystal is ice blue, deuterium green, tech violet, army teal, the core navy blue', () => {
+      between(['CRYSTAL_EXTRACTOR', 'CRYSTAL_STORAGE'], 185, 210);
+      between(['DEUTERIUM_DRILL', 'DEUTERIUM_STORAGE'], 80, 115);
+      between(['RESEARCH_LAB', 'WEAPONS_WORKSHOP', 'CAPSULE_LAB', 'RADAR_STATION'], 245, 325);
+      between(['SHIPYARD', 'FLEET_HANGAR', 'LAUNCH_PAD', 'REPAIR_YARD'], 165, 190);
+      between(['COMMAND_CENTER', 'CLAN_HANGAR', 'BUILDER_DOCK'], 210, 235);
+    });
+    it('no building with a border is left without a group', () => {
+      for (const type of Object.keys(BUILDING_MODELS)) {
+        if (type === 'ENERGY_WALL' || inkOf(type) === null) continue;
+        expect(BUILDING_GROUP, type).toHaveProperty(type);
+      }
+    });
+  });
+
+  it('is 1.5 screen pixels wide up close, and thins with the building from afar, never under 0.5', () => {
+    // Owner 2026-12-22, up from 0.5: "OUTLINE_PX değerini biraz arttırsak"; at 1.5 px everywhere it swallowed the small buildings of the siege's far view.
+    expect(BUILDING_OUTLINE).toMatchObject({ devicePx: 1.5, farPx: 0.5 });
+    expect(BUILDING_OUTLINE_VERTEX).toContain('way / len * clamp(0.08 * projectionMatrix[1][1] * uScreen.y * 0.5 / clip.w, 0.50, uPx) * 2.0');
+    expect(OUTLINE_VERTEX, 'a ship keeps its own width').toContain('way / len * uPx * 2.0');
   });
 });

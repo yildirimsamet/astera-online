@@ -6,11 +6,11 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { bakeLight, renewLights } from './bakedLight.js';
 import { phaseOf, type SceneItem } from './baseView.js';
 import { clipOf, defenseEdgeYaw, idleLook, modelKey, modelOf, modelTurn, shadowDue, shadowMoved, siteScaleOf, type SiteStage } from './buildingModels.js';
-import { BUILDING_OUTLINE, buildingRim } from './buildingOutline.js';
+import { BUILDING_OUTLINE, BUILDING_OUTLINE_VERTEX, VIVID_PAINT, buildingRim } from './buildingOutline.js';
 import { BuildingRig } from './buildingRig.js';
 import { spotKind, type SpotKind } from './siegeFx.js';
 import { smoothNormals } from './hullModel.js';
-import { OUTLINE_FRAGMENT, outlineVertex } from './outlineShader.js';
+import { OUTLINE_FRAGMENT } from './outlineShader.js';
 import type { Motion } from './machines.js';
 import type { SpriteLive } from './SpriteLayer.js';
 import { outward } from './spriteModel.js';
@@ -162,6 +162,7 @@ function TypeModels({ type, level, site, items, live, selectedId = null, lifted 
     const rig = new BuildingRig(gltf.scene.clone(true), gltf.animations);
     const materials = new Map<THREE.Material, THREE.Material>();
     const melting = { value: 0 };
+    const ink = buildingRim(type, level, site);
     const adapt = (source: THREE.Material): THREE.Material => {
       if (isSurface(source.name)) return surface(source instanceof THREE.MeshStandardMaterial ? source.normalMap : null);
       const known = materials.get(source);
@@ -174,11 +175,13 @@ function TypeModels({ type, level, site, items, live, selectedId = null, lifted 
         m.emissiveIntensity *= NEON;
         const melt: unknown = source.userData.melt;
         if (melt === true && m.emissiveMap) m.defines = { ...m.defines, MELT: '' };
+        // Buildings only: debris and traps (no ink) keep their colours, so they do not compete with them.
+        if (ink) m.defines = { ...m.defines, VIVID: '' };
         // A ruin's lights are out: the emissive follows the tone, gone below a third. A stopped building's too (aLit).
         m.onBeforeCompile = (shader) => {
           shader.uniforms.uMelt = melting;
           shader.vertexShader = `attribute float aLit;\nvarying float vLit;\n${shader.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\nvLit = aLit;');
-          shader.fragmentShader = `uniform float uMelt;\nvarying float vLit;\n${shader.fragmentShader}`.replace('#include <emissivemap_fragment>',
+          shader.fragmentShader = `uniform float uMelt;\nvarying float vLit;\n${shader.fragmentShader}`.replace('#include <map_fragment>', `#include <map_fragment>${VIVID_PAINT}`).replace('#include <emissivemap_fragment>',
             `#include <emissivemap_fragment>${MELT}\n#ifdef USE_INSTANCING_COLOR\ntotalEmissiveRadiance *= smoothstep(0.4, 0.9, vColor.r);\n#endif\ntotalEmissiveRadiance *= vLit;`);
         };
       }
@@ -201,10 +204,9 @@ function TypeModels({ type, level, site, items, live, selectedId = null, lifted 
       return mesh;
     });
     // Its border (buildingOutline.ts): each part drawn again from behind, pushed out to a thin line in its own paint.
-    const ink = buildingRim(type, level, site);
     const screen = new THREE.Vector2(1, 1);
     const rimMaterial = ink ? new THREE.ShaderMaterial({
-      vertexShader: outlineVertex(BUILDING_OUTLINE.back.toFixed(2)), fragmentShader: OUTLINE_FRAGMENT,
+      vertexShader: BUILDING_OUTLINE_VERTEX, fragmentShader: OUTLINE_FRAGMENT,
       uniforms: { uScreen: { value: screen }, uPx: { value: BUILDING_OUTLINE.devicePx }, uNearer: { value: 0 } }, side: THREE.BackSide, toneMapped: false,
     }) : null;
     const rims = rig.parts.map((part) => {
