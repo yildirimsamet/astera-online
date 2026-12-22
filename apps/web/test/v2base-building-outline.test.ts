@@ -57,6 +57,9 @@ describe('the border round a building', () => {
       between(['ALLOY_REFINERY', 'ALLOY_STORAGE', 'MINING_DOCK'], 22, 42);
       between(['BASTION', 'THORN', 'HARPOON', 'MORTAR', 'PROBE_BATTERY', 'ARC_PYLON', 'INTERCEPT_RAMP'], -15, 6);
     });
+    it('the capsule lab, painted red, wears red (owner 2026-12-22: "kapsül laboratuvarı kırmızı ama sen mora boyamışsın")', () => {
+      between(['CAPSULE_LAB'], -15, 6);
+    });
     it('reads on the base’s dark ground: 3 to 1 at the least (owner 2026-12-22: the blue and the violet did not)', () => {
       const light = (c: THREE.Color) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
       const ground = light(new THREE.Color(RIM_GROUND));
@@ -68,7 +71,7 @@ describe('the border round a building', () => {
     it('crystal is ice blue, deuterium green, tech violet, army teal, the core navy blue', () => {
       between(['CRYSTAL_EXTRACTOR', 'CRYSTAL_STORAGE'], 185, 210);
       between(['DEUTERIUM_DRILL', 'DEUTERIUM_STORAGE'], 80, 115);
-      between(['RESEARCH_LAB', 'WEAPONS_WORKSHOP', 'CAPSULE_LAB', 'RADAR_STATION'], 252, 292);
+      between(['RESEARCH_LAB', 'WEAPONS_WORKSHOP', 'RADAR_STATION'], 252, 292);
       between(['SHIPYARD', 'FLEET_HANGAR', 'LAUNCH_PAD', 'REPAIR_YARD'], 165, 190);
       between(['COMMAND_CENTER', 'CLAN_HANGAR', 'BUILDER_DOCK'], 210, 235);
     });

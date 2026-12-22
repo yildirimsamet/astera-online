@@ -162,7 +162,7 @@ Boyalı çerçeve ve kesik köşe; amberin tek ana hamle rengi olması; bina Bil
 **Owner'ın telefon incelemesi (2026-12-22 gece), dokuz madde:**
 
 1. Mavi ve mor zeminde kayboluyor, kırmızı ile turuncu ayrışmıyordu. Kök neden: bina kenarının shader'ı renk dönüşümünü atlıyordu, her kenar koyu çıkıyordu. Düzeltildi; her kenar zemine karşı en az 3:1 (testte).
-2. "Birazcık daha B'ye doğru": kenar %70 modelin kendi boyası, %30 grup rengi (yarı yarıyaydı). Boyası başka gruba ait duran Ark Pilonu ve Kapsül Laboratuvarı grup rengini takar.
+2. "Birazcık daha B'ye doğru": kenar %70 modelin kendi boyası, %30 grup rengi (yarı yarıyaydı). Turuncu halkalı Ark Pilonu savunmanın kırmızısını takar; Kapsül Laboratuvarı'nın kenarı modelinin boyası gibi kırmızıdır.
 3. Kapatma düğmesi parlatıldı (G-17'nin sönüklüğü azaldı, boyu aynı).
 4. Savaşta kargo sol köşede, saat ve güç çubuğu sağ köşede; savaştan önceki yerleriyle aynı.
 5. Savaştan önce kargo roketi, içine sığan miktarların yanında durur: roket bu üssün doldurabileceği kadar yanar, her miktarın altında üssün toplamı ve sığan payı gösteren çubuk vardır.
