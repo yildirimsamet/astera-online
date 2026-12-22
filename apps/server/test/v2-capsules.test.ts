@@ -2,7 +2,7 @@ import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { CAPSULES, type ArmyShip, type BaseDoc } from '@astera/rules/base2d';
-import { sampleKm5Base, sampleKm5Garrisons } from '@astera/rules/siege2d';
+import { fieldToWorld, sampleKm5Base, sampleKm5Garrisons } from '@astera/rules/siege2d';
 import { battleReports, missions, planets } from '../src/db/schema.js';
 import { testDb } from './helpers.js';
 import { v2App } from './v2helpers.js';
@@ -139,8 +139,9 @@ describe('v2 battle capsules: make, cancel, raid launch, drop, replay, homecomin
     });
     expect(notBrought.json()).toMatchObject({ error: 'BAD_COMMANDS', params: { code: 'NO_CAPSULE_LEFT' } });
 
-    const capDrop = { tick: 30, capsule: 'RAGE', x: 5, y: 20 };
-    const offGround = await atk.call('POST', `/api/v2/raids/${raidId}/checkpoint`, { commands: [{ ...capDrop, y: -20 }] });
+    // On the chosen side's field: while the fleets fight there the base takes no capsule (owner 2026-12-22).
+    const capDrop = { tick: 30, capsule: 'RAGE', ...fieldToWorld('S', 20, 15) };
+    const offGround = await atk.call('POST', `/api/v2/raids/${raidId}/checkpoint`, { commands: [{ ...capDrop, ...fieldToWorld('N', 20, 15) }] });
     expect(offGround.json(), 'the north field is not the side chosen').toMatchObject({ error: 'BAD_COMMANDS', params: { code: 'BAD_POSITION' } });
     expect((await atk.call('POST', `/api/v2/raids/${raidId}/checkpoint`, { commands: [capDrop] })).statusCode).toBe(200);
     t.later(2 * SEC);

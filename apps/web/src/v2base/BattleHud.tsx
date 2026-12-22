@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { CapsuleType, ModuleId, ShipType, StoredResource, WornModule } from '@astera/rules/base2d';
 import type { TFunction } from 'i18next';
 import { FIELD_FOCUS_MAX } from '@astera/rules/siege2d';
-import { canFocus, focusLeft, focusWait, scoutTray, type LiveRaid } from './liveRaid.js';
+import { canFocus, focusLeft, focusWait, orderable, scoutTray, type LiveRaid } from './liveRaid.js';
 import { BattleScore, DeployBand, Dialog, FloatWord, ForceBalance, GameButton, Glyph, HaulList, PickLine, SkillBar, SkillButton, TroopCard } from '../game-ui/index.js';
 import { full } from '../lib/format.js';
 import { RESOURCE_ART } from '../ui/assets.js';
@@ -99,9 +99,10 @@ export function fieldPick(s: LiveRaid, t: TFunction): string | null {
   const left = focusLeft(s);
   if (left <= 0) return t('base2.battle.focusSpent');
   if (!canFocus(s)) return t('base2.battle.focusWait', { seconds: Math.ceil(focusWait(s)) });
-  const first = s.chosen[0];
-  return first === undefined ? t('base2.battle.focusReady', { left, max: FIELD_FOCUS_MAX })
-    : t('base2.battle.focusChosen', { name: t(`base2.ships.${s.fleet[first]!.ship}`), count: s.chosen.length, left, max: FIELD_FOCUS_MAX });
+  if (s.chosen.length === 0) return t('base2.battle.focusReady', { left, max: FIELD_FOCUS_MAX });
+  const going = orderable(s), first = going[0];
+  return first === undefined ? t('base2.refuse.REPAIR_ORDER')
+    : t('base2.battle.focusChosen', { name: t(`base2.ships.${s.fleet[first]!.ship}`), count: going.length, left, max: FIELD_FOCUS_MAX });
 }
 
 const RESOURCES = [

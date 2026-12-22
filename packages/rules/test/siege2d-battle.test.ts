@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   BASE_SIDES, FORMATIONS, MEYDAN, SIEGE, battleResult, queueBattleCapsules, createBattle, fieldToWorld, formationPlaces, orderShips, packedPlaces, placeRoom,
-  MAX_BATTLE_COMMANDS, runBattle, sampleKm5Base, sampleKm5Garrisons, sampleShips, stepBattle, surrenderBattle, validateBattle, validatePlan,
+  MAX_BATTLE_COMMANDS, STEALTH_SECONDS, hashBattle, runBattle, sampleKm5Base, sampleKm5Garrisons, sampleShips, stepBattle, surrenderBattle, takesCapsule, takesOrders, validateBattle, validatePlan,
   type BaseSide, type BattleState, type FleetShip, type SiegeLayoutItem, type SiegeUnit,
 } from '../src/siege2d/index.js';
 import { roomOf } from '../src/siege2d/ways.js';
@@ -258,6 +258,30 @@ describe('orders in the siege', () => {
     expect([...first.values()].length).toBeGreaterThan(0);
     for (const idx of first.values()) expect(idx).toBe(far.idx);
   });
+  it('the building they were sent at down, they drop the order and strike on (nothing noticed when they did not: M12)', () => {
+    const b = runTo(battle({ fleet: sampleShips('SNIPER', 3, 6) }), 'SIEGE');
+    const near = b.siege.buildings.filter((x) => x.alive && x.revealed).sort((p, q) => q.cy - p.cy || p.idx - q.idx)[0]!;
+    orderShips(b, { tick: b.tick, ships: [0, 1, 2, 3, 4, 5], building: near.id });
+    stepBattle(b);
+    expect(b.siege.units.every((u) => u.order === near.idx)).toBe(true);
+    while (near.alive && !b.finished) stepBattle(b);
+    expect(b.finished).toBe(false);
+    for (let i = 0; i < 5; i++) stepBattle(b);
+    for (const u of b.siege.units.filter((x) => x.alive)) {
+      expect(u.order).toBe(-1);
+      expect(u.target?.kind === 'BUILDING' && u.target.idx === near.idx).toBe(false);
+      expect(u.target).not.toBeNull();
+    }
+  });
+  it('a Repair ship takes no order: it strikes nothing (owner 2026-12-22)', () => {
+    const fleet = [...sampleShips('SNIPER', 3, 2), ...sampleShips('REPAIR', 3, 1)];
+    const b = runTo(battle({ fleet }), 'SIEGE');
+    orderShips(b, { tick: b.tick, ships: [0, 1, 2], building: 'cc' });
+    stepBattle(b);
+    const cc = b.siege.buildings.find((x) => x.id === 'cc')!;
+    expect(b.siege.units.map((u) => [u.ship, u.order])).toEqual([['SNIPER', cc.idx], ['SNIPER', cc.idx], ['REPAIR', -1]]);
+    expect(SHIP_TYPES.filter((t) => !takesOrders(t))).toEqual(['REPAIR']);
+  });
   it('an order for a fallen building or a lost ship is ignored', () => {
     const b = runTo(battle(), 'SIEGE');
     expect(() => { orderShips(b, { tick: b.tick, ships: [99], building: 'nope' }); stepBattle(b); }).not.toThrow();
@@ -370,6 +394,18 @@ describe('capsules in both phases (owner 2026-12-06)', () => {
     expect(u.stealth).toBeGreaterThan(0);
     expect(u.struck).toBe(false);
   });
+  /** docs/gemi-zekasi-incelemesi-2026-12-22.md M5: it ran out on the road, and the ship came to the guns in plain sight. */
+  it('an Assassin\'s cloak clock waits for it to come in over the base (owner 2026-12-22)', () => {
+    const b = runTo(battle({ fleet: sampleShips('ASSASSIN', 3, 1) }), 'SIEGE');
+    const u = b.siege.units.find((x) => x.team === 'ATTACK')!;
+    const over = () => u.x >= 0 && u.y >= 0 && u.x < SIEGE.size && u.y < SIEGE.size;
+    let road = 0;
+    while (!over() && !b.finished) { expect(u.stealth).toBe(STEALTH_SECONDS * SIEGE.tickRate); stepBattle(b); road++; }
+    expect(road, 'it has a road to fly').toBeGreaterThan(SIEGE.tickRate);
+    const came = u.stealth;
+    for (let i = 0; i < 15; i++) stepBattle(b);
+    expect(u.stealth, 'over the base it runs').toBeLessThanOrEqual(Math.max(0, came - 14));
+  });
   it('rage on the field makes the attackers in it strike harder', () => {
     const hits = (rage: boolean) => {
       const b = createBattle({ ...input, plan: plan(FLEET) });
@@ -395,13 +431,29 @@ describe('capsules in both phases (owner 2026-12-06)', () => {
     };
     expect(hits(true)).toBeGreaterThan(hits(false));
   });
-  it('a capsule thrown at the base while the fleets still fight waits for the siege', () => {
+  it('the base takes no capsule while the fleets fight on the field: it is not thrown, and not spent (owner 2026-12-22)', () => {
     const b = createBattle({ ...input, plan: plan(FLEET) });
-    queueBattleCapsules(b, [{ tick: 5, capsule: 'PLASMA', x: 20, y: 20 }]);
+    expect(takesCapsule(b, 20, 20)).toBe(false);
+    expect(takesCapsule(b, fieldMid.x, fieldMid.y)).toBe(true);
+    queueBattleCapsules(b, [{ tick: 5, capsule: 'PLASMA', x: 20, y: 20 }, { tick: 6, capsule: 'RAGE', x: fieldMid.x, y: fieldMid.y }]);
     runTo(b, 'SIEGE');
-    expect(b.field.zones).toHaveLength(0);
+    expect(takesCapsule(b, 20, 20)).toBe(true);
     for (let i = 0; i < 3; i++) stepBattle(b);
-    expect(b.siege.capsulesUsed).toEqual({ PLASMA: 1 });
+    expect(b.siege.zones).toHaveLength(0);
+    expect(battleResult(b).capsulesUsed, 'the one behind it in line still goes').toEqual({ RAGE: 1 });
+    queueBattleCapsules(b, [{ tick: b.tick, capsule: 'PLASMA', x: 20, y: 20 }]);
+    stepBattle(b);
+    expect(battleResult(b).capsulesUsed).toEqual({ PLASMA: 1, RAGE: 1 });
+  });
+  it('thrown at the base in the very tick the siege begins, it lands live and in the replay alike', () => {
+    for (const held of [[], input.held]) {
+      const live = runTo(createBattle({ ...input, held, plan: plan(FLEET) }), 'SIEGE');
+      const c = { tick: live.tick, capsule: 'PLASMA' as const, x: 20, y: 20 };
+      queueBattleCapsules(live, [c]);
+      runAll(live);
+      expect(battleResult(live).capsulesUsed).toEqual({ PLASMA: 1 });
+      expect(hashBattle(runBattle({ ...input, held }, [planCmd, c], null))).toBe(hashBattle(live));
+    }
   });
 });
 

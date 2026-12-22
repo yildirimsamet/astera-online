@@ -122,7 +122,9 @@ export const POST_WAYS: readonly (readonly [number, number])[] = [
 function guard(state: FieldState, side: readonly FieldShip[]): void {
   const guardians = side.filter((u) => u.move === 'ESCORT');
   if (guardians.length === 0) return;
-  const covered = side.filter((o) => o.move !== 'ESCORT');
+  // with no ship left that fights there is nothing to guard: it fights on itself, else it and its menders wait on each
+  // other until the time runs out (owner 2026-12-22)
+  const covered = side.some((o) => o.move !== 'ESCORT' && o.heal === 0) ? side.filter((o) => o.move !== 'ESCORT') : [];
   const worth = new Map(covered.map((o) => [o, coverValue(o)]));
   const taken = new Set<FieldShip>();
   // CPU (EN-19): a ship under a dome by `o`, or a hull in the way of a post by it, is near `o`; the rest are passed over

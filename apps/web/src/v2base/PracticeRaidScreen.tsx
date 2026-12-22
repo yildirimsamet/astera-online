@@ -27,6 +27,10 @@ import { BattleDropProjector, FormationDragGhost, useFormationCardDrag, type Scr
 import { practiceBattle, practiceSession } from './tutorial.js';
 import { useBattleMusic } from '../lib/battleMusic.js';
 
+/** What each lesson teaches, already done by the player: read from the battle itself, so a late frame cannot stop it again. */
+const ordered = (s: LiveRaid): boolean => s.commands.some((c) => 'foes' in c);
+const threw = (s: LiveRaid): boolean => s.commands.some((c) => 'capsule' in c);
+
 /**
  * THE FIRST BATTLE (owner 2026-12-21):
  * Plays out with 2 Swarm squads + 1 Sniper vs 1 Swarm squad + 1 Sniper + Outpost, teaching:
@@ -89,7 +93,7 @@ export function PracticeRaidScreen({ session = practiceSession, start = practice
     if (battle?.phase === 'FIELD' && fieldLesson === 'IDLE' && battle.tick >= 100) {
       const ownSwarm = battle.field.ships.some((u) => u.alive && u.team === 'ATTACK' && u.ship === 'SWARM');
       const foeSniper = battle.field.ships.some((u) => u.alive && u.team === 'DEFENSE' && u.ship === 'SNIPER');
-      if (ownSwarm && foeSniper) {
+      if (ownSwarm && foeSniper && !ordered(live)) {
         // Clear any pre-selected Swarm card so the player explicitly taps Swarm first.
         if (live.chosenType === 'SWARM') {
           live.chosenType = null;
@@ -106,7 +110,7 @@ export function PracticeRaidScreen({ session = practiceSession, start = practice
       if (engaged) {
         const hasAlive = battle.siege.units.some((u) => u.alive && u.team === 'ATTACK');
         const hasCapsule = capsuleTrayOf(live).some((c) => c.left > 0);
-        if (hasAlive && hasCapsule) {
+        if (hasAlive && hasCapsule && !threw(live)) {
           setSiegeLesson('ACTIVE');
         } else {
           setSiegeLesson('DONE');
@@ -116,8 +120,8 @@ export function PracticeRaidScreen({ session = practiceSession, start = practice
     if (moments.some((m) => m.kind === 'FALL') || (battle?.tick ?? 0) % 8 === 0) setFrame((n) => n + 1);
   }, [battle, live, watchPhase, fieldLesson, siegeLesson]);
 
-  const hasFocusCmd = live.commands.some((c) => 'foes' in c);
-  const hasCapsuleCmd = live.commands.some((c) => 'capsule' in c);
+  const hasFocusCmd = ordered(live);
+  const hasCapsuleCmd = threw(live);
 
   // Auto-unfreeze Field lesson the moment the player issues a focus order (or if Sniper dies / phase ends).
   useEffect(() => {
@@ -138,8 +142,8 @@ export function PracticeRaidScreen({ session = practiceSession, start = practice
   const redraw = useCallback(() => { setFrame((n) => n + 1); }, []);
   const getLive = useCallback(() => (over ? null : live), [over, live]);
   const { hands, word } = useBattleTouch(getLive, () => {
-    if (fieldLesson === 'ACTIVE' && live.commands.some((c) => 'foes' in c)) setFieldLesson('DONE');
-    if (siegeLesson === 'ACTIVE' && live.commands.some((c) => 'capsule' in c)) setSiegeLesson('DONE');
+    if (fieldLesson === 'ACTIVE' && ordered(live)) setFieldLesson('DONE');
+    if (siegeLesson === 'ACTIVE' && threw(live)) setSiegeLesson('DONE');
     redraw();
   });
   const formationDrag = useFormationCardDrag({

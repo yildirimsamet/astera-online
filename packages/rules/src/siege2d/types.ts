@@ -11,6 +11,9 @@ import type { CapsuleDrop, PlannedDrop } from './drops.js';
  */
 export type SiegeLayoutItem = PlacedItem & { level: number };
 
+/** A shot a barrier took on its way: whose, and where on the shot's line (a dome's edge, a Shield, the mark's own front). */
+export interface ShotStop { by: number; x: number; y: number }
+
 export interface SiegeBuilding {
   idx: number;
   id: string;
@@ -30,6 +33,8 @@ export interface SiegeBuilding {
   /** Defenses: ticks until it may fire again, and the unit it aims at (−1 none). */
   cooldown: number;
   targetIdx: number;
+  /** Where its last shot ended short of its mark, and the ship whose barrier or dome took it; null: it got there. */
+  stopped: ShotStop | null;
   /** A hidden defense (Arc Pylon) shows itself and fights only once revealed. */
   revealed: boolean;
   /** Ticks an EMP blow keeps it from firing; ticks a Vortex blow halves its reload. */
@@ -79,7 +84,7 @@ export interface SiegeUnit {
    *  what its blows do to defenses nearby. */
   wallMult: number;
   healer: boolean;
-  /** Ticks it stays unseen: till its first blow at most (roles.ts STEALTH_SECONDS). */
+  /** Ticks over the base it stays unseen: till its first blow at most (roles.ts STEALTH_SECONDS). */
   stealth: number;
   /** It has landed a blow: an Assassin's first one lands FIRST_STRIKE times, as on the field. */
   struck: boolean;
@@ -107,6 +112,8 @@ export interface SiegeUnit {
   placedFor: number;
   /** A mender drawing in on the ship it follows, until well inside its reach (`actHealer`). */
   closing: boolean;
+  /** What a mender's last mend put back, ship by ship, the one it landed on first (the picture's to tell). */
+  mends: readonly { to: number; amount: number }[];
   /** A Guardian's post (mind/siegeCommander.ts): the ship of its side it is set by (−1 none) and where by it, in tiles
    *  off that ship's middle. */
   ward: number;

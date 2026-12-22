@@ -1,5 +1,5 @@
 import { destructionPercent, lootTaken, starsOf, type LayoutItem, type LootTable, type ShipType, type StoredResource } from '@astera/rules/base2d';
-import { SIEGE, placed, shipProfile, siegeResult, type SiegeState, type SiegeUnit } from '@astera/rules/siege2d';
+import { SIEGE, mendFatigue, placed, shipProfile, siegeResult, type SiegeState, type SiegeUnit } from '@astera/rules/siege2d';
 import { sceneItems, type SceneItem } from './baseView.js';
 import { KIT_OBSTACLES } from './kitModels.js';
 import type { Motion } from './machines.js';
@@ -65,7 +65,7 @@ export interface SiegeMoment {
    * DEFLECT, GUARD), so the shot draws its flight and its weapon's mark, never the hull's hurt.
    */
   hurtApart?: boolean;
-  /** A field shot a Shield's barrier stops on its way: it ends on the barrier and nothing lands on the hull. */
+  /** A shot a barrier stops on its way: it ends on the Shield's (`to`) or at a dome's edge (no `to`), nothing lands past it. */
   blocked?: boolean;
   /** A round landing on a ship (HIT, DEFLECT): the share of the ship's whole health it took, 0–1. */
   weight?: number;
@@ -84,8 +84,9 @@ export interface SiegeMoment {
   x0: number; y0: number; x1: number; y1: number;
 }
 
-/** A gun's bolt in the siege flies about this long (siegeFx `shot`): a stopped one lights the barrier as it lands. */
+/** A gun's bolt in the siege flies about this long, a mortar's shell `MORTAR_FALL` (siegeFx `shot`): a stopped one lights the barrier as it lands. */
 const GUARD_FLIGHT = 0.15;
+export const MORTAR_FALL = 0.34;
 
 /** A Shield's barrier left, 0–1: nothing while it is down (as on the field, K1b). */
 export const barrierLeft = (u: Pick<SiegeUnit, 'barrier' | 'barrierMax' | 'down'>): number =>
@@ -114,21 +115,34 @@ export class SiegeWatcher {
       else if (u.alive && u.hp < was) out.push({ kind: 'HURT', ...at });
       this.unitHp[u.idx] = u.alive ? u.hp : 0;
     }
+    // The shot each barrier stopped since the last look, by its ship.
+    const stops = new Map<number, SiegeMoment>();
     for (const b of s.buildings) {
       const target = s.units[b.targetIdx];
-      if (b.isDefense && b.cooldown > (this.cooldown[b.idx] ?? 0) && target) out.push({ kind: 'SHOT', by: b.type, id: b.id, to: target.idx, x0: b.cx, y0: b.cy, x1: target.x, y1: target.y });
+      if (b.isDefense && b.cooldown > (this.cooldown[b.idx] ?? 0) && target) {
+        const wall = b.stopped ? s.units[b.stopped.by] : undefined;
+        const end = wall && b.stopped ? (wall.dome > 0 ? { x1: b.stopped.x, y1: b.stopped.y } : { to: wall.idx, x1: wall.x, y1: wall.y }) : { to: target.idx, x1: target.x, y1: target.y };
+        const shot: SiegeMoment = { kind: 'SHOT', by: b.type, id: b.id, x0: b.cx, y0: b.cy, ...end, ...(wall ? { blocked: true } : {}) };
+        out.push(shot);
+        if (wall) stops.set(wall.idx, shot);
+      }
       this.cooldown[b.idx] = b.cooldown;
     }
     for (const u of s.units) {
-      const at = u.alive && u.cooldown > (this.unitCooldown[u.idx] ?? 0) ? aimOf(s, u) : null;
-      if (at) {
-        out.push({
-          kind: u.healer ? 'HEAL' : u.team === 'ATTACK' ? 'BLOW' : 'SHOT', by: u.ship, from: u.idx,
-          ...(u.healer ? { amount: Math.max(1, Math.round(Math.abs(u.hitDamage))) } : {}),
-          ...(u.target?.kind === 'UNIT' ? { to: u.target.idx } : {}), x0: u.x, y0: u.y, x1: at.x, y1: at.y,
-        });
-      }
+      const acted = u.alive && u.cooldown > (this.unitCooldown[u.idx] ?? 0);
       this.unitCooldown[u.idx] = u.cooldown;
+      if (!acted) continue;
+      if (u.healer) {
+        // What it put back, where it did, as on the field (battleView `fieldMoments`): one flow, the rest its splash.
+        const pace = mendFatigue((s.tick - (s.firstDropTick ?? s.tick)) / SIEGE.tickRate);
+        u.mends.forEach(({ to, amount }, i) => {
+          const o = s.units[to];
+          if (o) out.push({ kind: 'HEAL', by: u.ship, from: u.idx, to, x0: u.x, y0: u.y, x1: o.x, y1: o.y, amount: Math.round(amount), weight: amount / o.maxHp, pace, ...(i > 0 ? { splash: true } : {}) });
+        });
+        continue;
+      }
+      const at = aimOf(s, u);
+      if (at) out.push({ kind: u.team === 'ATTACK' ? 'BLOW' : 'SHOT', by: u.ship, from: u.idx, ...(u.target?.kind === 'UNIT' ? { to: u.target.idx } : {}), x0: u.x, y0: u.y, x1: at.x, y1: at.y });
     }
     // A Shield's barrier, as on the field (Faz 5): a shot it stopped, its breaking, its coming back (K1/K1b).
     const shots = out.filter((m) => m.kind === 'SHOT');
@@ -143,14 +157,17 @@ export class SiegeWatcher {
       if (wasDown === 0 && u.down > 0) out.push({ kind: 'SHATTER', by: u.ship, from: u.idx, x0: u.x, y0: u.y, ...front, ...dome });
       else if (wasDown > 0 && u.down === 0) out.push({ kind: 'RAISE', by: u.ship, from: u.idx, x0: u.x, y0: u.y, ...front, ...dome });
       else if (u.down === 0 && u.barrier < wasBarrier) {
-        // The gun that fired nearest it this frame, or (none seen) its front, which is where a stopped shot comes from.
-        const gun = shots.reduce<SiegeMoment | null>((a, m) => (!a || Math.hypot(m.x0 - u.x, m.y0 - u.y) < Math.hypot(a.x0 - u.x, a.y0 - u.y) ? m : a), null);
+        // The shot it stopped; else (a burst's edge) the gun that fired nearest it this frame, or (none seen) its front.
+        const stop = stops.get(u.idx);
+        const gun = stop ?? shots.reduce<SiegeMoment | null>((a, m) => (!a || Math.hypot(m.x0 - u.x, m.y0 - u.y) < Math.hypot(a.x0 - u.x, a.y0 - u.y) ? m : a), null);
         const from = gun ? { x0: gun.x0, y0: gun.y0 } : { x0: front.x1, y0: front.y1 };
+        const flight = gun?.by === 'MORTAR' ? MORTAR_FALL : GUARD_FLIGHT;
         if (u.dome > 0) {
           // A Guardian's dome stops it at its edge, on the way in from the gun (G3): drawn there (no `to`).
           const d = Math.hypot(from.x0 - u.x, from.y0 - u.y) || 1;
-          out.push({ kind: 'GUARD', by: u.ship, ...from, x1: u.x + ((from.x0 - u.x) / d) * u.dome, y1: u.y + ((from.y0 - u.y) / d) * u.dome, flight: GUARD_FLIGHT, dome: u.dome });
-        } else out.push({ kind: 'GUARD', by: u.ship, to: u.idx, ...from, x1: u.x, y1: u.y, flight: GUARD_FLIGHT });
+          const edge = stop ? { x1: stop.x1, y1: stop.y1 } : { x1: u.x + ((from.x0 - u.x) / d) * u.dome, y1: u.y + ((from.y0 - u.y) / d) * u.dome };
+          out.push({ kind: 'GUARD', by: u.ship, ...from, ...edge, flight, dome: u.dome });
+        } else out.push({ kind: 'GUARD', by: u.ship, to: u.idx, ...from, x1: u.x, y1: u.y, flight });
       }
     }
     for (const t of s.traps) {
@@ -265,7 +282,9 @@ export class Headings {
       if (!u.alive) { this.at.delete(u.idx); continue; }
       const was = this.at.get(u.idx);
       const p = drawnAt?.(u.idx) ?? u;
-      const aim = aimOf(s, u, drawnAt);
+      // a Guardian does not look at the ship it guards: it looks the way it flies (the engine's `markOf`; owner 2026-12-22)
+      const guarding = u.escort && u.target?.kind === 'UNIT' && s.units[u.target.idx]?.team === u.team;
+      const aim = guarding ? null : aimOf(s, u, drawnAt);
       const toAim = aim ? Math.atan2(aim.x - p.x, aim.y - p.y) : null;
       let want: number;
       let aimed: boolean;

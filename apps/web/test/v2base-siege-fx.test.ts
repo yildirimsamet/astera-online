@@ -527,6 +527,20 @@ describe('v2 battle: one shot, one outcome (savaş okunabilirliği R1, R6)', () 
     }
   });
 
+  it('a turret\'s stopped shot ends on the barrier or the dome\'s edge, and nothing of it lands past that (owner 2026-12-22)', () => {
+    for (const by of DEFENSES) {
+      const at = { kind: 'SHOT' as const, by, id: 'g', x0: 10, y0: 20, x1: 10, y1: 10 };
+      const ends = (m: readonly Mote[]) => Math.min(...m.flatMap((x) => [x.from[1], x.to[1]]));
+      const { from: _none, ...plain } = moment(at);
+      expect(ends(motesOf({ ...plain, to: 1 }, none)), `${by} reaches its mark`).toBeLessThanOrEqual(10);
+      const shield = motesOf({ ...plain, to: 1, blocked: true }, none);
+      expect(ends(shield), `${by} stops in front of the Shield`).toBeGreaterThan(10.5);
+      expect(shield.some((m) => m.from[1] > 18 && m.to[1] < 12), `${by} still flies there`).toBe(true);
+      const dome = motesOf({ ...plain, blocked: true }, none).filter((m) => m.art !== 'BOOM' && m.art !== 'SMOKE');
+      expect(ends(dome), `${by} flies to the dome's edge and no further`).toBeCloseTo(10, 6);
+    }
+  });
+
   it('a cleave sweeps from the struck ship into each ship beside it, in the shooter\'s colour, and is gone at once', () => {
     const sweep = [{ idx: 2, x: 12, y: 10 }, { idx: 3, x: 8, y: 11 }];
     const motes = motesOf(moment({ kind: 'HIT', by: 'BULWARK', from: 0, to: 1, x0: 10, y0: 4, x1: 10, y1: 10, amount: 17, weight: 0.1, sweep }), none);

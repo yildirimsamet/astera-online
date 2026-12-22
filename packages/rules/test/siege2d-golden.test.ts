@@ -21,10 +21,12 @@ const GOLDEN: Record<string, string> = {
   // 2026-12-17 (F6, same plan §6): the siege's menders and Guardians take the field's commander (mind/siegeCommander.ts):
   // menders spread over the hurt, a Guardian sits by the most valuable group (owner B); a mend lands as on the field
   // (`mendLanding`). Results alike, times moved.
+  // 2026-12-22 (docs/gemi-zekasi-incelemesi-2026-12-22.md): a Guardian strikes the building its ship strikes where its dome
+  // loses nobody by it, looks the way it flies, and does not wait on a Repair ship: only the raid with one moves.
   km5Mixed: 'ab2bff11@5030 70% 2★',
   specialsRaid: 'd5216897@2354 22% 0★',
   capsulesRaid: 'dcda77b2@4822 67% 2★',
-  g9SynergyRaid: '8144f7d7@2427 100% 3★',
+  g9SynergyRaid: '659a6fbf@2407 100% 3★',
 };
 
 describe('siege2d golden sieges', () => {

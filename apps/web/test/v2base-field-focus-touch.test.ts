@@ -4,6 +4,7 @@ import { tapBattle } from '../src/v2base/battleTouch.js';
 import { chosenRings, targetMarks } from '../src/v2base/battleView.js';
 import { fieldPick } from '../src/v2base/BattleHud.js';
 import i18n from '../src/i18n/index.js';
+import { refusalKey } from '../src/v2base/names.js';
 import {
   FOCUS_KIN, advanceLive, beginBattle, canFocus, cardsLocked, chooseType, commitPlan, focusLeft, focusWait, scoutSession, shipsAt, type LiveRaid,
 } from '../src/v2base/liveRaid.js';
@@ -67,6 +68,38 @@ describe('sending the chosen at a foe', () => {
     if ('foes' in sent) for (const k of sent.foes) expect(HELD[0]!.ships[k]!.ship).toBe('BULWARK');
     wait(s, 0.1);
     for (const u of s.battle!.field.ships) if (u.team === 'ATTACK' && u.ship === 'HUNTER' && u.alive) expect(u.focus.length).toBeGreaterThan(0);
+  });
+
+  /** docs/gemi-zekasi-incelemesi-2026-12-22.md M3: it burned one of the three orders and no ship moved. */
+  it('Repair ships take no order: alone they are refused and no order is spent, among others they stay with the fleet', () => {
+    const fleet: FleetShip[] = [...sampleShips('BULWARK', 3, 6), ...sampleShips('REPAIR', 2, 2)];
+    const s = scoutSession({ raidId: 'r', layout, fleet, capsules: {} });
+    commitPlan(s);
+    beginBattle(s, { seed: 2, layout, garrisons: [{ buildingId: 'fh1', ships: sampleShips('SWARM', 1, 1) }], formation: 'STANDARD' });
+    wait(s, 0.5);
+    chooseType(s, 'REPAIR');
+    const t = i18n.getFixedT('tr');
+    // The line under the cards does not send the finger at a foe that would then refuse it.
+    expect(fieldPick(s, t)).toBe(t('base2.refuse.REPAIR_ORDER'));
+    const foe = bodyOf(s, 'DEFENSE', 'SWARM');
+    expect(tapOn(s, foe.idx)).toEqual({ did: 'NONE', why: 'REPAIR_ORDER' });
+    expect(refusalKey('REPAIR_ORDER')).toBe('REPAIR_ORDER');
+    expect(focusLeft(s)).toBe(FIELD_FOCUS_MAX);
+    expect(s.commands).toHaveLength(1);   // the plan alone
+    s.chosen = [6, 7, 0];
+    expect(fieldPick(s, t), 'it names and counts the ships that go').toBe(t('base2.battle.focusChosen', { name: t('base2.ships.BULWARK'), count: 1, left: FIELD_FOCUS_MAX, max: FIELD_FOCUS_MAX }));
+    expect(tapOn(s, foe.idx)).toEqual({ did: 'FOCUS' });
+    expect(s.commands.at(-1)).toMatchObject({ ships: [0] });
+    for (let i = 0; i < 120 * 30 && s.battle!.phase === 'FIELD'; i++) advanceLive(s, 1000 / 30);
+    expect(s.battle!.phase).toBe('SIEGE');
+    const cc = s.battle!.siege.buildings.find((b) => b.type === 'COMMAND_CENTER')!;
+    const orders = s.commands.length;
+    s.chosen = [6, 7];
+    expect(tapBattle(s, cc.cx, cc.cy)).toEqual({ did: 'NONE', why: 'REPAIR_ORDER' });
+    expect(s.commands).toHaveLength(orders);
+    s.chosen = [0, 6];
+    expect(tapBattle(s, cc.cx, cc.cy)).toEqual({ did: 'ORDER' });
+    expect(s.commands.at(-1)).toMatchObject({ ships: [0], building: cc.id });
   });
 
   it('a tap on a foe with nothing chosen asks to choose first', () => {

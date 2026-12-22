@@ -271,6 +271,20 @@ describe('v2 battle view: one shot, one outcome (savaş okunabilirliği R1, R6)'
     expect(two.map((m) => m.kind)).toEqual(['HIT', 'DEFLECT']);
   });
 
+  it('a shot a dome stops ends at the dome\'s edge, where the rules say, not on the Guardian under it (owner 2026-12-22)', () => {
+    const b = live().battle!;
+    const [a, g] = pair(b);
+    g.dome = 4;
+    const edge = fieldToWorld(b.side, g.x + g.dome, g.y);
+    const [shot, guard] = fieldMoments(b, [
+      { kind: 'SHOT', by: a.idx, to: g.idx, flight: 12 },
+      { kind: 'BLOCK', by: a.idx, to: g.idx, meant: g.idx, flight: 12, x: g.x + g.dome, y: g.y },
+    ]);
+    expect(shot).toMatchObject({ kind: 'BLOW', blocked: true, x1: edge.x, y1: edge.y });
+    expect(shot!.to).toBeUndefined();
+    expect(guard).toMatchObject({ kind: 'GUARD', x1: edge.x, y1: edge.y });
+  });
+
   it('a shot a barrier stops is marked blocked, and the barrier still lights as the shot lands', () => {
     const b = live().battle!;
     const [a, d] = pair(b);

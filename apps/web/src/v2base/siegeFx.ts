@@ -5,7 +5,7 @@ import { CAPSULE_ART } from './art.js';
 import type { FxArt } from './siegeFxArt.generated.js';
 import { SCALE } from './rocket.js';
 import { alongHull } from './shipLook.js';
-import type { SiegeMoment } from './siegeView.js';
+import { MORTAR_FALL, type SiegeMoment } from './siegeView.js';
 
 /**
  * THE BATTLE'S EFFECTS (owner 2026-12-03, 7–8). VFX briefs: what happens in the world, the library picture, why.
@@ -412,7 +412,7 @@ function strikeMotes(by: ShipType, middle: At, b: At, color: string, nose?: At, 
   }
 }
 
-/** A gun's shot, from its muzzle to the ship it is after. */
+/** A gun's shot, from its muzzle to the ship it is after, or to the barrier that stops it (`motesOf` cuts what would land). */
 function shot(by: string | undefined, a: At, b: At): Mote[] {
   const color = HOSTILE;
   const turn = turnOf(b[0], b[1]);
@@ -424,8 +424,8 @@ function shot(by: string | undefined, a: At, b: At): Mote[] {
     ];
     case 'MORTAR': return [
       mote('FLAME', a, { color, life: 0.22, size: [1.2, 1.6], turn }),
-      mote('BLADE', a, { to: b, color: '#3a2a20', glow: 0, life: 0.34, lob: 4.5, size: [0.42, 0.42], wide: 1.4, reach: 'ALONG', play: false, fade: [0, 0] }),
-      ...boom(b, 3.4, 0.34), ...dust(b, 4, 0.34, '#9a9088'),
+      mote('BLADE', a, { to: b, color: '#3a2a20', glow: 0, life: MORTAR_FALL, lob: 4.5, size: [0.42, 0.42], wide: 1.4, reach: 'ALONG', play: false, fade: [0, 0] }),
+      ...boom(b, 3.4, MORTAR_FALL), ...dust(b, 4, MORTAR_FALL, '#9a9088'),
     ];
     case 'THORN': return [
       muzzle(a, b, 0.7, color, 0),
@@ -793,19 +793,26 @@ export function motesOf(m: SiegeMoment, place: (idx: number) => Place | undefine
   const bulk = ship ? BULK[ship] : 1;
   const turn = turnOf(x0, y0);
   // On the field the landing is its own moment (savaş okunabilirliği R1): the shot draws no hull hurt. One a barrier
-  // stops ends on the barrier, in front of the Shield toward the shooter, and nothing of it lands on the hull.
+  // stops ends on the barrier, in front of the Shield toward the shooter (a dome's edge is told as it is, with no `to`),
+  // and nothing of it lands on the hull.
   const land = m.hurtApart !== true;
-  const stop = m.blocked === true ? BULK.SHIELD * BARRIER_AT / (Math.hypot(x0 - x1, y0 - y1) || 1) : 0;
+  const stop = m.blocked === true && m.to !== undefined ? BULK.SHIELD * BARRIER_AT / (Math.hypot(x0 - x1, y0 - y1) || 1) : 0;
   const ex = x1 + (x0 - x1) * stop, ey = y1 + (y0 - y1) * stop;
   const ended = (motes: Mote[]): Mote[] => (m.blocked === true ? motes.filter((x) => !(x.from[0] === ex && x.from[1] === ey)) : motes);
+  const eh = m.to === undefined && m.blocked !== true ? 0.8 : h1;
   const fired = (color: string, mark: string): Mote[] => {
     if (m.through) return lanceOf(nose ?? [x0, y0, h0], [x1, y1, h0], m.flight ?? 0, m.through, color, BLAST.LANCER, land);
-    if (ship === 'SNIPER' && src?.fire) return ended(breathOf(nose ?? [x0, y0, h0], [ex, ey, m.to === undefined ? 0.8 : h1], m.flight, src.width, land));
-    return [...ended(flown(strike(ship ?? 'SWARM', [x0, y0, h0], [ex, ey, m.to === undefined ? 0.8 : h1], color, nose, src?.width, land), [ex, ey], m.flight)), ...markOf(m, mark)];
+    if (ship === 'SNIPER' && src?.fire) return ended(breathOf(nose ?? [x0, y0, h0], [ex, ey, eh], m.flight, src.width, land));
+    return [...ended(flown(strike(ship ?? 'SWARM', [x0, y0, h0], [ex, ey, eh], color, nose, src?.width, land), [ex, ey], m.flight)), ...markOf(m, mark)];
+  };
+  const turretShot = (): Mote[] => {
+    const motes = shot(m.by, [x0, y0, m.by === 'ARC_PYLON' ? 2.2 : 1.6], [ex, ey, h1]);
+    // A mortar's shell bursts on the dome it meets, in the air: its fire stays, no dust off the ground.
+    return m.by === 'MORTAR' && m.blocked === true ? motes.filter((x) => x.art !== 'SMOKE' || x.from[2] > 0.2) : ended(motes);
   };
   switch (m.kind) {
     case 'BLOW': return fired(COLD[ship ?? 'SWARM'], BOMB_MARK.ours);
-    case 'SHOT': return ship ? fired(HOSTILE, BOMB_MARK.theirs) : shot(m.by, [x0, y0, m.by === 'ARC_PYLON' ? 2.2 : 1.6], [x1, y1, h1]);
+    case 'SHOT': return ship ? fired(HOSTILE, BOMB_MARK.theirs) : turretShot();
     case 'GUARD': return m.dome ? domeHitOf([x1, y1, h1], [x0, y0], bulk, m.flight ?? 0, m.foe === true ? HOSTILE : COLD.SHIELD)
       : guardOf([x1, y1, h1], [x0, y0], bulk, m.flight ?? 0, m.foe === true ? HOSTILE : COLD.SHIELD);
     case 'SHATTER': return m.dome ? domeShatterOf([x0, y0, h0], m.dome, m.foe === true ? HOSTILE : COLD.SHIELD)

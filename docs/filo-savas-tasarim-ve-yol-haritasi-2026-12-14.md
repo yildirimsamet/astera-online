@@ -71,6 +71,8 @@ Soğuk bir agent aşağıdaki kararları tekrar tartışmaya açmamalı; her bir
 
 Her gemi seviyesi Meydan'da `levelMult = 1 + 0.08 × (level - 1)` ile büyür. Düz zırh formülü: `etkinHasar = max(hamHasar × 0.20, hamHasar - max(0, zırh - kırılanZırh))`.
 
+**Zırh da seviyeyle büyür (owner 2026-12-22, motor v4.3):** düz zırh ve `SHREDDER`'in zırh kırması aynı `levelMult` ile büyür ve tam sayıya yuvarlanır (`armourAt`, `shredAt`). `BULWARK` zırhı ve `SHREDDER` kırması seviye 1–5'te `9 / 10 / 10 / 11 / 12`. Böylece `Zırhlı > Sürü` ve `SHREDDER > Zırhlı` karşılıkları her seviyede aynı kalır.
+
 | Kanonik ID | Rol | 3D Gövde (`KIT_SHIPS`) | Barınma | Gövde | Can | Düz Zırh | Ön Bariyer | Vuruş / Süre | Menzil (`near`) — Bant | Hız | Fiziksel Fiil & Görünür Zaaf |
 | :--- | :---: | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
 | **`SWARM`** | OFF | `DART` | 5 | 5 dron | `62×5` | `0` | — | `11 / 0.85s` | **`5.0`** (`0`) — *Yakın* | `4.4` | Zırhsız bariyeri eritir; tank başına maks `5` dron kilitlenir (`SWARM_LOCK_CAP`), fazlası yanlardan arka hatta taşar. **Zaaf:** Düz zırhtan `%20` tabana seker (`11 → 2.2`), yakın saçılmada erir. |

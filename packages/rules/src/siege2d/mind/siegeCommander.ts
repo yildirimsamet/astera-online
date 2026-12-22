@@ -3,7 +3,7 @@ import { closedTiles } from '../flow.js';
 import { mendFatigue } from '../roles.js';
 import { SIEGE } from '../setup.js';
 import type { SiegeState, SiegeUnit } from '../types.js';
-import { roomOf } from '../ways.js';
+import { edgeDistSq, ringLength, ringPoint, roomOf } from '../ways.js';
 import { assign, type Fit, type Job } from './assign.js';
 import { EPS_TIE, TRAVEL_SECONDS } from './board.js';
 import { COMMAND_TICKS, GUARD_GAP, GUARD_KEEP, HORIZON_SECONDS, MEND_KEEP, NEAR_SLACK, POST_WAYS, SPREAD_SHARE, coverValue } from './commander.js';
@@ -23,6 +23,8 @@ export function commandSiege(state: SiegeState): void {
 
 /** How far a Guardian may drift from its post before it flies back (tiles, `actGuardian`). */
 export const GUARD_SLACK = 0.6;
+/** How far inside its reach of a building a Guardian's post by it lies, past its slack: at the edge of it, it still strikes. */
+const STRIKE_EASE = 0.1;
 
 /** Whether the siege's commander thinks this tick: as often as the field's. */
 export const siegeCommands = (state: SiegeState): boolean => state.tick % COMMAND_TICKS === 0;
@@ -70,12 +72,15 @@ function mend(state: SiegeState, side: readonly SiegeUnit[], fire: Float64Array)
  * 2026-12-17: B, by the most valuable group, not after the fire), as on the field: posts beside each ship of its side in
  * eight ways, clear of every hull and on open ground, less the road (a post `TRAVEL_SECONDS` away weighs half). It keeps
  * its post unless another holds half again as much (`GUARD_KEEP`). Guardians choose in turn; a ship under one's dome
- * counts for nothing to the next. One the player sent at a building goes there and takes no post.
+ * counts for nothing to the next. One the player sent at a building goes there and takes no post. While the ship it is
+ * set by strikes a building, its post moves to where it strikes it too, if its dome holds no less there (owner
+ * 2026-12-22). With no ship left that fights, there is nothing to guard: it goes for the base itself, else it and its
+ * menders wait on each other until the time runs out.
  */
 function guard(state: SiegeState, side: readonly SiegeUnit[]): void {
   const guardians = side.filter((u) => u.escort);
   if (guardians.length === 0) return;
-  const covered = side.filter((o) => !o.escort);
+  const covered = side.some((o) => !o.escort && !o.healer) ? side.filter((o) => !o.escort) : [];
   const closed = closedTiles(state, -1);
   const taken = new Set<SiegeUnit>();
   // CPU (EN-19), as on the field (`commander.ts` `guard`): a ship under a dome by `o`, or a hull in the way of a post by
@@ -103,8 +108,8 @@ function guard(state: SiegeState, side: readonly SiegeUnit[]): void {
     // it stands up to `GUARD_SLACK` off its post (units.ts): a ship counts as under its dome only that much inside it
     const under = (x: number, y: number, from: readonly SiegeUnit[] = covered): SiegeUnit[] =>
       from.filter((o) => !taken.has(o) && gapOf(o, x, y) <= g.dome - GUARD_SLACK);
-    const score = (x: number, y: number, from?: readonly SiegeUnit[]): number =>
-      under(x, y, from).reduce((sum, o) => sum + coverValue(o), 0) / (1 + gapOf(g, x, y) / g.speed / TRAVEL_SECONDS);
+    const held = (x: number, y: number, from?: readonly SiegeUnit[]): number => under(x, y, from).reduce((sum, o) => sum + coverValue(o), 0);
+    const score = (x: number, y: number, from?: readonly SiegeUnit[]): number => held(x, y, from) / (1 + gapOf(g, x, y) / g.speed / TRAVEL_SECONDS);
     const clear = (x: number, y: number, hulls: readonly SiegeUnit[] = side): boolean =>
       open(x, y) && hulls.every((v) => v === g || gapOf(v, x, y) >= roomOf(v.ship) + roomOf(g.ship));
     const free = g.order < 0;
@@ -131,7 +136,28 @@ function guard(state: SiegeState, side: readonly SiegeUnit[]): void {
     const w = bestScore > 0 ? best : undefined;
     g.ward = w?.by.idx ?? -1;
     if (!w) continue;
-    g.postX = w.dx; g.postY = w.dy;
-    for (const o of under(w.by.x + w.dx, w.by.y + w.dy)) taken.add(o);
+    const post = strikePost(state, g, w.by, { x: w.by.x + w.dx, y: w.by.y + w.dy }, clear, held);
+    g.postX = post.x - w.by.x; g.postY = post.y - w.by.y;
+    for (const o of under(post.x, post.y)) taken.add(o);
   }
+}
+
+/**
+ * A Guardian's post while the ship it is set by (`by`) strikes a building: the nearest clear spot to it on the line round
+ * that building it strikes from, where its dome holds no less than at `post`; `post` itself when there is none, or when
+ * it strikes from there already.
+ */
+function strikePost(state: SiegeState, g: SiegeUnit, by: SiegeUnit, post: { x: number; y: number },
+  clear: (x: number, y: number) => boolean, held: (x: number, y: number) => number): { x: number; y: number } {
+  const b = by.target?.kind === 'BUILDING' ? state.buildings[by.target.idx] : undefined;
+  if (!b?.alive || edgeDistSq(by.x, by.y, b.x, b.y, b.w, b.h) > by.range * by.range) return post;
+  const off = g.range - GUARD_SLACK - STRIKE_EASE;
+  if (edgeDistSq(post.x, post.y, b.x, b.y, b.w, b.h) <= off * off) return post;
+  const least = held(post.x, post.y), length = ringLength(b, off), spots = Math.ceil(length);
+  let best = post, road = Infinity;
+  for (let k = 0; k < spots; k++) {
+    const p = ringPoint(b, off, (k * length) / spots), d = gapOf(g, p.x, p.y);
+    if (d < road - EPS_TIE && clear(p.x, p.y) && held(p.x, p.y) >= least - EPS_TIE) { best = p; road = d; }
+  }
+  return best;
 }

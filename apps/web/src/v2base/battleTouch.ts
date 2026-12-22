@@ -1,6 +1,6 @@
 import { BASE_SIDES, MEYDAN, bodiesOf, bodyRadius, fieldToWorld, inDeployZone, worldToField, type BaseSide } from '@astera/rules/siege2d';
 import { flightHeight } from './shipLook.js';
-import { canFocus, chooseKin, chooseSide, clearChoice, fleetIdxOf, focusAt, orderAt, placeAt, shipsAt, tapShip, throwAt, type LiveRaid, type ThrowAnswer } from './liveRaid.js';
+import { canFocus, chooseKin, chooseSide, clearChoice, fleetIdxOf, focusAt, orderAt, orderable, placeAt, shipsAt, tapShip, throwAt, type LiveRaid, type ThrowAnswer } from './liveRaid.js';
 
 /**
  * A FINGER ON THE BATTLE (meydan plan 2026-12-06, owner 2026-12-07), in base tiles. Choosing the field, a tap on one
@@ -13,7 +13,7 @@ import { canFocus, chooseKin, chooseSide, clearChoice, fleetIdxOf, focusAt, orde
  */
 export type TapAnswer =
   | { did: 'SIDE' | 'PLACED' | 'CHOSEN' | 'ORDER' | 'FOCUS' | 'CAPSULE' | 'CLEARED' }
-  | { did: 'NONE'; why: 'CHOOSE_FIRST' | Exclude<ThrowAnswer, { ok: true }>['code'] | null };
+  | { did: 'NONE'; why: 'CHOOSE_FIRST' | 'REPAIR_ORDER' | Exclude<ThrowAnswer, { ok: true }>['code'] | null };
 
 /** A point of the ground in base tiles. */
 interface Tile { x: number; y: number }
@@ -129,6 +129,7 @@ export function tapBattle(s: LiveRaid, x: number, y: number, sight: Sight = () =
     if (hit === null) return letGo(s, true);
     if (b.field.ships[hit]!.team === 'ATTACK') { chooseKin(s, hit); return { did: 'CHOSEN' }; }
     if (s.chosen.length === 0) return { did: 'NONE', why: 'CHOOSE_FIRST' };
+    if (orderable(s).length === 0) return { did: 'NONE', why: 'REPAIR_ORDER' };
     return focusAt(s, hit) ? { did: 'FOCUS' } : { did: 'NONE', why: null };
   }
   // One of my ships under the finger.
@@ -146,5 +147,6 @@ export function tapBattle(s: LiveRaid, x: number, y: number, sight: Sight = () =
   const building = b.siege.buildings.find((u) => u.alive && x >= u.x && x < u.x + u.w && y >= u.y && y < u.y + u.h);
   if (!building) return letGo(s, true);
   if (s.chosen.length === 0) return { did: 'NONE', why: 'CHOOSE_FIRST' };
+  if (orderable(s).length === 0) return { did: 'NONE', why: 'REPAIR_ORDER' };
   return orderAt(s, building.id) ? { did: 'ORDER' } : { did: 'NONE', why: null };
 }

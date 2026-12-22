@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   FIELD_FOCUS_GAP_S, FIELD_FOCUS_MAX, MEYDAN, createBattle, focusShips, formationPlaces, hashBattle, isFocusCommand, runBattle,
-  sampleKm5Base, sampleShips, stepBattle, validateBattle, type BattleCommand, type BattleState, type FleetShip, type FocusCommand,
+  sampleKm5Base, sampleShips, stepBattle, validateBattle, type BattleCommand, type BattleState, type FieldShip, type FleetShip, type FocusCommand,
 } from '../src/siege2d/index.js';
 
 /**
@@ -60,6 +60,45 @@ describe('the focus order on the field (R3, R4)', () => {
       }
     }
     expect(seen).toBeGreaterThan(0);
+  });
+
+  /**
+   * docs/gemi-zekasi-incelemesi-2026-12-22.md M3: sent past the foe's front, ships with a short reach held their fire 41–57 %
+   * of the time with foes in it, and an order lost more than it won. The mark stays the group named; the gun does not wait.
+   */
+  it('on their way to the group they fire at what comes into their reach (owner 2026-12-22)', () => {
+    const b = battle();
+    const told = [...HUNTERS, 7, 8];
+    focusShips(b, focus(0, told));
+    const gap = (u: FieldShip, o: FieldShip) => Math.hypot(u.x - o.x, u.sy - o.sy) - u.radius - o.radius;
+    let waits = 0, onTheWay = 0;
+    while (b.phase === 'FIELD' && !b.finished) {
+      stepBattle(b);
+      for (const e of b.field.events) if (e.kind === 'AIM' && b.field.ships[e.by]!.focus.length > 0 && !REPAIRERS.includes(b.field.ships[e.to]!.fleetIdx)) onTheWay++;
+      // Its gun left ready, its mark still far, a foe well inside its reach that no shot is on: it waited.
+      for (const u of b.field.ships) {
+        if (!u.alive || u.focus.length === 0 || u.cooldown > 0 || u.aiming > 0 || u.jammed > 0 || u.target < 0 || gap(u, b.field.ships[u.target]!) <= u.range + 0.5) continue;
+        if (b.field.ships.some((o) => o.alive && o.team !== u.team && o.incomingDmg === 0 && o.aimedDmg === 0 && gap(u, o) <= u.range - 0.5)) waits++;
+      }
+    }
+    expect(onTheWay).toBeGreaterThan(5);
+    expect(waits).toBe(0);
+  });
+
+  it('a cloaked Assassin holds its first strike for the group it was sent at', () => {
+    const fleet = sampleShips('ASSASSIN', 3, 2);
+    const p = { tick: 0 as const, side: 'S' as const, places: formationPlaces(fleet, 'STANDARD', 'ATTACK') };
+    const held = [{ buildingId: 'fh1', ships: [...sampleShips('BULWARK', 3, 4), ...sampleShips('SNIPER', 3, 2)] }];
+    const b = createBattle({ layout: sampleKm5Base(), seed: 4, fleet, plan: p, held, formation: 'STANDARD' });
+    focusShips(b, focus(0, [0, 1], [4, 5]));
+    const first = new Map<number, string>();
+    while (b.phase === 'FIELD' && !b.finished) {
+      const cloaked = new Set(b.field.ships.filter((u) => u.team === 'ATTACK' && u.stealth > 0).map((u) => u.idx));
+      stepBattle(b);
+      for (const e of b.field.events) if ((e.kind === 'SHOT' || e.kind === 'AIM') && cloaked.has(e.by) && !first.has(e.by)) first.set(e.by, b.field.ships[e.to]!.ship);
+    }
+    expect(first.size).toBeGreaterThan(0);
+    expect([...first.values()].every((ship) => ship === 'SNIPER')).toBe(true);
   });
 
   it('kills the named group faster than the fleet\'s mind alone', () => {

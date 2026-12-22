@@ -7,7 +7,7 @@ import type { SiegeTeam } from './types.js';
 import { bodiesOf } from './units.js';
 import { DEATH_BLAST, deathBlastOf, moduleEffects, withPart } from './modifiers.js';
 import { chance } from './ways.js';
-import { ARMOR_FLOOR, DOME, KITE_WALL, MEYDAN, barrierClock, FIELD_ROLE, FIRST_STRIKE, LANCE, armourDealt, attackTicksOf, mendFatigue, MEND_SPLASH, PULSE, SHELL_MIN_FLIGHT, SHELL_RADIUS, SHRED_RADIUS, STEALTH_SECONDS, WELL, levelMult, smokeParts, type Move, type Pick } from './roles.js';
+import { ARMOR_FLOOR, DOME, KITE_WALL, MEYDAN, barrierClock, FIELD_ROLE, FIRST_STRIKE, LANCE, armourAt, armourDealt, attackTicksOf, mendFatigue, MEND_SPLASH, PULSE, SHELL_MIN_FLIGHT, SHELL_RADIUS, SHRED_RADIUS, STEALTH_SECONDS, WELL, levelMult, shredAt, smokeParts, takesOrders, type Move, type Pick } from './roles.js';
 import { detAtan2, detCos, detSin } from '../combat2d/detMath.js';
 import {
   EPS_TIE, STRIKE_SLACK, barrierUp, blowOn, domeInWay, rawBlow, farStoppable, finished, gapOf, hasFront, isBack, lanceStop, lanceThrough, marching, note, span, strikersOf, threatSide,
@@ -360,10 +360,10 @@ function lineUp(state: FieldState, team: SiegeTeam, fleet: readonly FleetShip[],
         idx, localId: lid, team, ship: f.ship, level: f.level, fleetIdx,
         x, y: MID_Y + sy, sy, vx: 0, vy: 0, face: toward > 0 ? Math.PI / 2 : -Math.PI / 2, spin: 0, onWay: false,
         hp: Math.max(1, maxHp * (1 - share)), maxHp, alive: true,
-        armor: role.armor, shredded: 0, shredTicks: 0,
+        armor: armourAt(f.ship, f.level), shredded: 0, shredTicks: 0,
         taunts: role.taunts, turnRate: role.turnRate,
         cleaveTargets: role.cleaveTargets ?? 1, cleaveRadius: role.cleaveRadius ?? 0,
-        shredAmount: role.shredAmount ?? 0, shredTicksApply: Math.round((role.shredSecs ?? 0) * MEYDAN.tickRate),
+        shredAmount: shredAt(f.ship, f.level), shredTicksApply: Math.round((role.shredSecs ?? 0) * MEYDAN.tickRate),
         incomingDmg: 0, aimedDmg: 0, focus: [], ward: -1, threat: 0, farThreat: 0, drawnOff: -1, peel: -1,
         radius: bodyRadius(f.ship), range: role.range, near: role.near, speed: role.speed, move: role.move, pick: role.pick,
         attackTicks, hitDamage: Math.max(0, blow), heal: Math.max(0, -blow),
@@ -1238,7 +1238,7 @@ function actZones(state: FieldState): void {
  * ships (not the menders) strike that group, nearest first, until it is gone.
  */
 export function focusField(state: FieldState, ships: readonly number[], foes: readonly number[]): void {
-  for (const u of state.ships) if (u.alive && u.team === 'ATTACK' && u.move !== 'SUPPORT' && ships.includes(u.fleetIdx)) u.focus = [...foes];
+  for (const u of state.ships) if (u.alive && u.team === 'ATTACK' && takesOrders(u.ship) && ships.includes(u.fleetIdx)) u.focus = [...foes];
 }
 
 export function stepField(state: FieldState): void {
@@ -1332,6 +1332,11 @@ export function stepField(state: FieldState): void {
     // no shot at a ship the ledger already finishes (Zero-K's overkill prevention)
     if (t.team !== u.team && sees(state, u, t) && gapOf(u, t) <= u.range && !finished(t)) {
       aim(state, u, t, postIndex, pendingBolts);
+    } else if (u.focus.length > 0 && u.stealth === 0 && gapOf(u, t) > u.range) {
+      // On its way to the group the player named it fires at the foe in its reach it is soonest on (owner 2026-12-22): its
+      // mark and its way stay the group. A cloaked ship holds its first strike for that group.
+      const near = bestFor(u, postIndex.visible[foeTeamOf(u.team)], { admit: (o) => sees(state, u, o) && gapOf(u, o) <= u.range && !finished(o) });
+      if (near) aim(state, u, near, postIndex, pendingBolts);
     }
   }
 

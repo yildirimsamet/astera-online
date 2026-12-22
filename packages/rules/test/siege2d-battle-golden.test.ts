@@ -109,6 +109,15 @@ const GOLDEN: Record<string, Record<string, string>> = {
     emptySky: 'c243e0ee@4299 ATTACK 100% 3★',
     homeHolds: 'af998a97@436 DEFENSE 0% 0★',
   },
+  // 2026-12-22: v4.3 — a ship's armour and a Shredder's armour break grow with its level (owner); a Guardian strikes the
+  // building its ship strikes, looks the way it flies and does not wait on a Repair ship. These battles hold no Guardian
+  // and no ship whose armour rounds to more at levels 2–3, so none of that moves a pin. An Assassin's cloak runs only over
+  // the base (owner 2026-12-22): emptySky brings two whole to the base, and only it moves.
+  'v4.3': {
+    fieldAndSiege: 'c55853f9@5301 ATTACK 100% 3★',
+    emptySky: '038ccfbe@4614 ATTACK 100% 3★',
+    homeHolds: 'af998a97@436 DEFENSE 0% 0★',
+  },
 };
 
 describe('siege2d golden battles', () => {

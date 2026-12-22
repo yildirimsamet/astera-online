@@ -44,7 +44,7 @@ MP-05 (determinizm). ORCA/fizik motoru gerekmez: ayrışma + menzilde durma + ye
 **Aşama 1 — Meydan muharebesi (filo × filo).**
 - Savunanın evdeki filosu (ev + klan hangarı) kendi kayıtlı dizilişiyle (yoksa Standart) meydanın üse yakın ucunda
   belirir. Kuleler, binalar, tuzaklar karışmaz (owner madde 3).
-- Otomatik çarpışma; her rol kendi davranışıyla (§3). Kapsüller kullanılabilir.
+- Otomatik çarpışma; her rol kendi davranışıyla (§3). Kapsüller kullanılabilir. **Değişti (owner, 2026-12-22):** meydan sürerken kapsül yalnız meydana atılır. Üsse dokununca kapsül harcanmaz, "Üsse kapsülü meydanı kazanınca atabilirsin" uyarısı çıkar.
 - **Değişti (owner, 2026-12-15):** Meydanda sınırlı odak emri verilebilir: en fazla 3 emir, aralarında en az 6 sn. Seçilen gemiler adı verilen düşman grubuna saldırır, grup ölünce kendi seçimlerine döner. Ayrıntı: `docs/meydan-odak-emri-plani-2026-12-15.md`.
 - 40 sn sonra herkes saldırıya geçer (oyalanma olmasın). Biri yok olunca biter.
 - Saldıran filo yok olursa savaş biter: %0, 0 yıldız. Savunanın evde filosu yoksa bu aşama atlanır.
@@ -112,7 +112,7 @@ yavaşlama, gövdeler çakışmaz (ayrışma; yerinde ateş eden gemi az itilir)
   400/12, Bombacı 75/50, Avcı 120/24, Tamir 500/36 onarım, Muhafız 680/12, Suikastçı 270/60, Mızrakçı 175/78,
   Girdap 750/94, EMP 750/94.
 - 2026-12-06 owner cevapları: (1) Kamera savaş başında iki filoyu kadrajlar, savaş başlayınca serbest (zoom, kaydırma
-  oyuncuda); (2) konuşlandırma = 4 hazır diziliş + gemiyi tek tek sürükleme; (3) kapsüller iki aşamada da atılır;
+  oyuncuda); (2) konuşlandırma = 4 hazır diziliş + gemiyi tek tek sürükleme; (3) kapsüller iki aşamada da atılır (2026-12-22: meydan sürerken yalnız meydana);
   (4) 40 sn'den sonra herkes hücuma geçer, meydanın süre sınırı yok (yalnız toplam 3 dk saati).
 - Motor durumu: field.ts (adf5bff0), battle.ts (b1b95fcb), sunucu v3.0 (830938b2). Ölçüm: 23 gemi 10–21 sn,
   37 gemi 14–46 sn; meydan başına ~50 ms (23 gemi) / ~210 ms (37 gemi) sunucu süresi.
@@ -120,7 +120,7 @@ yavaşlama, gövdeler çakışmaz (ayrışma; yerinde ateş eden gemi az itilir)
 - Kimlik eşleşmesi: saldıran meydan gemisi idx = kuşatma birimi idx (ikisi de filo sırası, gövdeler ardışık).
 - M3 (2ff315f7): telefonda iki aşamalı savaş. Kenar seçimi (başka meydana dokun), 4 diziliş çipi, gemiyi sürükleme,
   Saldır; meydanda iki filo, girişte kamera üsse geçer; kuşatmada gemiye/karta dokun → binaya dokun = emir.
-  Kapsül meydana ya da üsse. Alıştırma, tekrar ve KM5 lab yeni akışta.
+  Kapsül meydana, kuşatmada üsse (2026-12-22). Alıştırma, tekrar ve KM5 lab yeni akışta.
 - Gövde = çizilen gövde: `bodyRadius` 0.5 × SHIP_SIZE (0.4 iken gemiler görselde iç içe görünüyordu). Bu yüzden
   meydan 48×34 (konuş 12), meydanlar üsten 4 karo uzakta (köşede çakışmasın).
 - AÇIK: kuşatmada `roomOf` hâlâ 0.42 × SHIP_SIZE; 0.5 yapınca ayarlı üç hareket testi bozuldu, geri alındı.

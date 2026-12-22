@@ -7,7 +7,7 @@ import { SHIP_SIZE } from '../base2d/ships.js';
 import { invalidateFields } from './flow.js';
 import { BARRIER_REACH, armourDealt, barrierClock, domeEntry, facesFrom, smokeParts } from './roles.js';
 import { SIEGE } from './setup.js';
-import type { SiegeBuilding, SiegeState, SiegeUnit } from './types.js';
+import type { ShotStop, SiegeBuilding, SiegeState, SiegeUnit } from './types.js';
 
 /**
  * DEFENSES (v2 §10.2e; CoC weapons). Range and dead zone from the defense's centre; it keeps its
@@ -16,7 +16,7 @@ import type { SiegeBuilding, SiegeState, SiegeUnit } from './types.js';
  * every attacker within the splash radius of the mark. A hidden one wakes when a ship comes
  * within its trigger radius. An EMP-locked defense waits; a Vortex-slowed one reloads at half speed; one a Blight cloud
  * touches reloads 20 % slower (owner 2026-12-16: the siege holds no home ship, so Blight works on the guns);
- * an Assassin in its first 5 s is seen only by the Thorn.
+ * a cloaked Assassin is seen only by the Thorn.
  */
 const sq = (v: number): number => v * v;
 const distSq = (b: SiegeBuilding, u: SiegeUnit): number => (u.x - b.cx) * (u.x - b.cx) + (u.y - b.cy) * (u.y - b.cy);
@@ -80,18 +80,20 @@ function wear(w: SiegeUnit, blow: number): void {
   if (w.barrier <= 0) { w.barrier = 0; w.down = Math.round(barrierClock(w.dome).downSeconds * SIEGE.tickRate); }
 }
 
-/** A blow from (fx, fy) on a ship: a barrier in the way takes it whole; else the hull, less its armour. */
-export function shootShip(state: SiegeState, mark: SiegeUnit, blow: number, fx: number, fy: number): void {
+/** A blow from (fx, fy) on a ship: a barrier in the way takes it whole, and it tells where; else the hull, less its armour. */
+export function shootShip(state: SiegeState, mark: SiegeUnit, blow: number, fx: number, fy: number): ShotStop | null {
   const stop = barrierInWay(state, mark, fx, fy);
-  if (stop) wear(stop.w, blow); else hurtUnit(mark, armourDealt(blow, mark.armor));
+  if (!stop) { hurtUnit(mark, armourDealt(blow, mark.armor)); return null; }
+  wear(stop.w, blow);
+  return { by: stop.w.idx, x: fx + (mark.x - fx) * stop.t, y: fy + (mark.y - fy) * stop.t };
 }
 
 /**
  * A burst of `r` (squared) from (fx, fy) at (mx, my) on the ships of `team`: a dome on its way stops it at the edge and
- * takes it once, and nothing under that dome is touched (as a Bomber's shell on the field); else each ship in the burst
- * takes it as a shot from (fx, fy).
+ * takes it once, and nothing under that dome is touched (as a Bomber's shell on the field), and it tells where; else each
+ * ship in the burst takes it as a shot from (fx, fy).
  */
-export function burstOn(state: SiegeState, ships: readonly SiegeUnit[], blow: number, fx: number, fy: number, mx: number, my: number, r: number): void {
+export function burstOn(state: SiegeState, ships: readonly SiegeUnit[], blow: number, fx: number, fy: number, mx: number, my: number, r: number): ShotStop | null {
   let dome: SiegeUnit | undefined, at = 1;
   for (const w of ships) {
     if (w.dome <= 0 || !barrierUp(w)) continue;
@@ -100,7 +102,7 @@ export function burstOn(state: SiegeState, ships: readonly SiegeUnit[], blow: nu
   }
   if (!dome) {
     for (const u of ships) if ((u.x - mx) * (u.x - mx) + (u.y - my) * (u.y - my) <= r) shootShip(state, u, blow, fx, fy);
-    return;
+    return null;
   }
   wear(dome, blow);
   const bx = fx + (mx - fx) * at, by = fy + (my - fy) * at, d = dome;
@@ -108,6 +110,7 @@ export function burstOn(state: SiegeState, ships: readonly SiegeUnit[], blow: nu
     if ((u.x - d.x) * (u.x - d.x) + (u.y - d.y) * (u.y - d.y) <= d.dome * d.dome) continue;
     if ((u.x - bx) * (u.x - bx) + (u.y - by) * (u.y - by) <= r) shootShip(state, u, blow, fx, fy);
   }
+  return { by: d.idx, x: bx, y: by };
 }
 
 /** A defense's blow and the ticks between two (a Blight cloud aside); undefined: it does not fire. */
@@ -165,9 +168,9 @@ function actDefense(state: SiegeState, b: SiegeBuilding): void {
   const mark = state.units[b.targetIdx]!;
   const { blow, reload } = shotOf(state, b)!;
   b.cooldown = blighted(state, b) ? Math.round(reload * BLIGHT_FIRE) : reload;
-  if (weapon.splash > 0) {
-    burstOn(state, attackers, blow, b.cx, b.cy, mark.x, mark.y, sq(weapon.splash / 100));
-  } else shootShip(state, mark, blow, b.cx, b.cy);
+  b.stopped = weapon.splash > 0
+    ? burstOn(state, attackers, blow, b.cx, b.cy, mark.x, mark.y, sq(weapon.splash / 100))
+    : shootShip(state, mark, blow, b.cx, b.cy);
 }
 
 /** Every standing defense, in layout order. */

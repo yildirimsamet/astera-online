@@ -250,17 +250,18 @@ describe('v2 live raid: the battle', () => {
     tapShip(s, 3);
     expect(s).toMatchObject({ chosen: [3], chosenType: null });
   });
-  it('a capsule goes on the chosen field or the base, never elsewhere, as many as were brought', () => {
+  it('a capsule goes on the chosen field while the fleets fight there, never elsewhere, as many as were brought', () => {
     const s = scouted();
     commitPlan(s);
     battle(s);
     selectCapsule(s, 'RAGE');
     const north = fieldToWorld('N', 20, 15);
     expect(throwAt(s, north.x, north.y)).toMatchObject({ ok: false, code: 'BAD_POSITION' });
+    expect(throwAt(s, 20, 20)).toMatchObject({ ok: false, code: 'FIELD_FIRST' });
     const mine = fieldToWorld('S', 20, MEYDAN.depth - 4);
     expect(throwAt(s, mine.x, mine.y)).toMatchObject({ ok: true });
     expect(capsuleTrayOf(s)).toEqual([{ capsule: 'RAGE', left: 0 }]);
-    expect(throwAt(s, 20, 20)).toMatchObject({ ok: false, code: 'NO_CAPSULE_LEFT' });
+    expect(throwAt(s, mine.x, mine.y)).toMatchObject({ ok: false, code: 'NO_CAPSULE_LEFT' });
   });
   it('what the server has not heard goes in the next checkpoint, once', () => {
     const s = scouted();

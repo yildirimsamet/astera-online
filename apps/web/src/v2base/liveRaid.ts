@@ -5,7 +5,7 @@ import {
 import { newTally, tallyField, type FieldTally } from './fieldStory.js';
 import {
   SCOUT_STEP_S, SIEGE, battleResult, createBattle, fieldToWorld, formationPlaces, freeSpot as ruleFreeSpot, inDeployZone, FIELD_FOCUS_GAP_S, FIELD_FOCUS_MAX, MEYDAN, focusShips, isCapsuleCommand, isFocusCommand, isPlanCommand,
-  landPlaces, onBattleGround, orderShips, placeFits, placeRoom, queueBattleCapsules, stepBattle, surrenderBattle,
+  landPlaces, onBattleGround, orderShips, placeFits, placeRoom, queueBattleCapsules, stepBattle, surrenderBattle, takesCapsule, takesOrders,
   type BaseSide, type BattleCommand, type BattleState, type CapsuleDrop, type FieldEvent, type FieldPlace, type FleetShip, type Formation,
   type FieldShip, type FocusCommand, type OrderCommand, type PlanCommand, type SiegeLayoutItem, type SiegeState,
 } from '@astera/rules/siege2d';
@@ -350,12 +350,17 @@ export function chooseKin(s: LiveRaid, idx: number): void {
   s.selectedCapsule = null;
 }
 
+/** The living of `ships` an order moves: every ship but a Repair ship, which strikes nothing (owner 2026-12-22). */
+export function orderable(s: LiveRaid, ships: readonly number[] = s.chosen): number[] {
+  const alive = aliveFleet(s);
+  return ships.filter((k) => alive.has(k) && takesOrders(s.fleet[k]!.ship));
+}
+
 /** The chosen ships go for foe `idx` and its kind beside it: refused when the field takes no order now. */
 export function focusAt(s: LiveRaid, idx: number): FocusCommand | null {
   const b = s.battle;
   if (!b || !canFocus(s) || b.field.ships[idx]?.team !== 'DEFENSE') return null;
-  const alive = aliveFleet(s);
-  const ships = s.chosen.filter((k) => alive.has(k));
+  const ships = orderable(s);
   if (ships.length === 0) return null;
   const order: FocusCommand = { tick: b.tick, ships, foes: [...new Set(kinOf(b, idx).map((u) => u.fleetIdx))] };
   s.commands.push(order);
@@ -393,8 +398,7 @@ export function orderAt(s: LiveRaid, id: string, ships: readonly number[] = s.ch
   const b = s.battle;
   if (s.phase !== 'LIVE' || !b || b.finished) return null;
   const target = b.siege.buildings.find((x) => x.id === id);
-  const alive = aliveFleet(s);
-  const to = ships.filter((k) => alive.has(k));
+  const to = orderable(s, ships);
   if (!target?.alive || !target.revealed || to.length === 0) return null;
   const order: OrderCommand = { tick: b.tick, ships: to, building: id };
   s.commands.push(order);
@@ -417,15 +421,16 @@ export function selectCapsule(s: LiveRaid, capsule: CapsuleType): void {
   s.chosenType = null;
 }
 
-export type ThrowAnswer = { ok: true; capsule: CapsuleDrop } | { ok: false; code: 'NO_CAPSULE_CHOSEN' | 'NOT_COMMITTED' | 'BAD_POSITION' | 'NO_CAPSULE_LEFT' | 'FINISHED' };
+export type ThrowAnswer = { ok: true; capsule: CapsuleDrop } | { ok: false; code: 'NO_CAPSULE_CHOSEN' | 'NOT_COMMITTED' | 'BAD_POSITION' | 'FIELD_FIRST' | 'NO_CAPSULE_LEFT' | 'FINISHED' };
 
-/** Throw the chosen capsule at base tiles (x, y): on the base or the chosen side's field, while any is left. */
+/** Throw the chosen capsule at base tiles (x, y), while any is left: on the chosen side's field, and from the siege on the base. */
 export function throwAt(s: LiveRaid, x: number, y: number): ThrowAnswer {
   const b = s.battle;
   if (!s.selectedCapsule) return { ok: false, code: 'NO_CAPSULE_CHOSEN' };
   if (s.phase === 'OVER' || b?.finished) return { ok: false, code: 'FINISHED' };
   if (s.phase !== 'LIVE' || !b) return { ok: false, code: 'NOT_COMMITTED' };
   if (!onBattleGround(s.side, x, y)) return { ok: false, code: 'BAD_POSITION' };
+  if (!takesCapsule(b, x, y)) return { ok: false, code: 'FIELD_FIRST' };
   if ((capsuleTrayOf(s).find((c) => c.capsule === s.selectedCapsule)?.left ?? 0) <= 0) return { ok: false, code: 'NO_CAPSULE_LEFT' };
   const capsule: CapsuleDrop = { tick: b.tick, capsule: s.selectedCapsule, x, y };
   s.commands.push(capsule);

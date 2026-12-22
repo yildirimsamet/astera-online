@@ -50,7 +50,7 @@ export function createSiege(input: {
     buildings.push({
       idx: buildings.length, id: item.id, type: item.type, level: item.level, x: item.x, y: item.y, w, h,
       cx: item.x + w / 2, cy: item.y + h / 2, hp, maxHp: hp, alive: true, isDefense: defense,
-      cooldown: 0, targetIdx: -1, revealed: !hidden, locked: input.silenced ? SIEGE.maxTicks : 0, slowed: 0,
+      cooldown: 0, targetIdx: -1, stopped: null, revealed: !hidden, locked: input.silenced ? SIEGE.maxTicks : 0, slowed: 0,
     });
   }
   return { seed: input.seed, tick: 0, finished: false, buildings, walls, wallMaxHp, gates, traps, units: [], countedBuildings: buildings.length, pending: [], pendingCapsules: [], zones: [], nextZoneId: 0, capsulesUsed: {}, firstDropTick: null, drops: 0, reserve: input.reserve ?? 0, boosts, surrendered: false, fields: new Map(), stale: new Set(), rebuildsLeft: 2 };

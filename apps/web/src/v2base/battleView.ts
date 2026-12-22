@@ -286,7 +286,10 @@ export function fieldMoments(b: BattleState, events: readonly FieldEvent[]): Sie
       // The engine tells a stopped shot right after it: SHOT, then BLOCK from the same gun.
       const next = events[i + 1];
       const blocked = next?.kind === 'BLOCK' && next.by === e.by;
-      out.push({ kind, ...at, flight: e.flight / MEYDAN.tickRate, hurtApart: true, ...(blocked ? { blocked: true } : {}) });
+      // A dome stops it at its edge, where the rules say, and not on the Guardian under it: no `to`, as its GUARD.
+      const edge = blocked && to.dome > 0 ? world(next.x, next.y) : null;
+      const end = edge ? { by: at.by, from: at.from, x0: at.x0, y0: at.y0, x1: edge.x, y1: edge.y } : at;
+      out.push({ kind, ...end, flight: e.flight / MEYDAN.tickRate, hurtApart: true, ...(blocked ? { blocked: true } : {}) });
     }
   }
   return out;

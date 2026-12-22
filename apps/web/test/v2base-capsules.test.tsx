@@ -12,7 +12,7 @@ import { armyView } from '../src/v2base/armyModel.js';
 import { itemArt } from '../src/v2base/art.js';
 import { BattleHud } from '../src/v2base/BattleHud.js';
 import { KIT_MODELS } from '../src/v2base/kitModels.js';
-import { beginBattle, capsuleTrayOf, commitPlan, scoutSession, selectCapsule, throwAt } from '../src/v2base/liveRaid.js';
+import { advanceLive, beginBattle, capsuleTrayOf, commitPlan, scoutSession, selectCapsule, throwAt } from '../src/v2base/liveRaid.js';
 import { refusalKey } from '../src/v2base/names.js';
 import { replaySession } from '../src/v2base/replay.js';
 import { SHOP_TABS } from '../src/v2base/shopModel.js';
@@ -232,7 +232,7 @@ describe('BaseLaunchSheet includes capsules', () => {
 });
 
 describe('BattleHud, liveRaid and replay with capsules', () => {
-  it('refuses a capsule before the attack, allows it over the base after, as many as were brought', () => {
+  it('refuses a capsule before the attack and at the base while the fields fight, allows it there from the siege on, as many as were brought', () => {
     const layout = sampleKm5Base();
     const s = scoutSession({
       raidId: 'r1', layout, fleet: sampleShips('SHIELD', 2, 2),
@@ -245,8 +245,14 @@ describe('BattleHud, liveRaid and replay with capsules', () => {
     expect(refusalKey('NOT_COMMITTED')).toBe('NOT_COMMITTED');
 
     commitPlan(s);
-    beginBattle(s, { seed: 7, layout, garrisons: sampleKm5Garrisons(), formation: 'STANDARD' });
+    beginBattle(s, { seed: 7, layout, garrisons: [{ buildingId: 'fh1', ships: sampleShips('SWARM', 1, 1) }], formation: 'STANDARD' });
     selectCapsule(s, 'RAGE');
+    expect(throwAt(s, 20, 20)).toEqual({ ok: false, code: 'FIELD_FIRST' });
+    expect(refusalKey('FIELD_FIRST')).toBe('FIELD_FIRST');
+    expect(capsuleTrayOf(s)).toEqual([{ capsule: 'RAGE', left: 1 }, { capsule: 'PLASMA', left: 1 }]);
+    expect(s.selectedCapsule, 'still in hand for the field').toBe('RAGE');
+    while (s.battle!.phase === 'FIELD' && !s.battle!.finished) advanceLive(s, 1000 / 30);
+    expect(s.battle!.phase).toBe('SIEGE');
     expect(throwAt(s, 20, 20)).toMatchObject({ ok: true });
     expect(capsuleTrayOf(s)).toEqual([{ capsule: 'RAGE', left: 0 }, { capsule: 'PLASMA', left: 1 }]);
     selectCapsule(s, 'RAGE');

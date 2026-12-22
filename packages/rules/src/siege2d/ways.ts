@@ -166,6 +166,13 @@ export function spreadOut(state: SiegeState, inReach: (u: SiegeUnit, x: number, 
 /** A building's tiles: `w` along x, `h` along y. */
 export interface Box { x: number; y: number; w: number; h: number }
 
+/** Squared distance from a point to a rectangle's edge (0 inside). */
+export function edgeDistSq(px: number, py: number, x: number, y: number, w: number, h: number): number {
+  const dx = Math.max(x - px, 0, px - (x + w));
+  const dy = Math.max(y - py, 0, py - (y + h));
+  return dx * dx + dy * dy;
+}
+
 /** The length of the line round a building of `w` × `h` tiles, `d` tiles from its edge: four sides and four quarter circles. */
 export const ringLength = (b: { w: number; h: number }, d: number): number => 2 * (b.w + b.h) + 2 * Math.PI * d;
 

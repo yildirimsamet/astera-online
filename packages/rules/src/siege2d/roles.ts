@@ -55,12 +55,21 @@ export const FIELD_ROLE: Readonly<Record<ShipType, FieldRoleSpec>> = {
   SNIPER:   { range: 27.0, near: 13.5, speed: 2.0,  move: 'KITE',    pick: 'ARMORED',  hp: 112, blow: 52,  every: 3.00, aim: 0.40, fly: 44, armor: 0, turnRate: 4.0, taunts: false },
 };
 
+/** Whether a ship takes the player's orders, in both battles: they send it to strike, and a Repair ship strikes nothing. */
+export const takesOrders = (ship: ShipType): boolean => FIELD_ROLE[ship].move !== 'SUPPORT';
+
 /** Ticks between a ship's blows (both battles run at 30 ticks a second). */
 export const attackTicksOf = (ship: ShipType): number => Math.max(1, Math.round(FIELD_ROLE[ship].every * 30));
 
 /** What a level adds to a ship's hit points and blow, in both battles (PE-01: every level the same step). */
 export const LEVEL_STEP = 0.08;
 export const levelMult = (level: number): number => 1 + LEVEL_STEP * (Math.max(1, level) - 1);
+/**
+ * A ship's flat armour, and the armour a Shredder's round strips, at its level (owner 2026-12-22): they grow by the same
+ * step as the blows they meet, so a counter holds at every level. Whole points: the card shows what the battle uses.
+ */
+export const armourAt = (ship: ShipType, level: number): number => Math.round(FIELD_ROLE[ship].armor * levelMult(level));
+export const shredAt = (ship: ShipType, level: number): number => Math.round((FIELD_ROLE[ship].shredAmount ?? 0) * levelMult(level));
 
 /**
  * The base is 42 tiles with guns reaching 7–11 tiles; the field is 48 × 64 with reaches to 28. In the siege every
@@ -70,7 +79,7 @@ export const levelMult = (level: number): number => 1 + LEVEL_STEP * (Math.max(1
 export const SIEGE_REACH = 0.25;
 export const SIEGE_PACE = 0.75;
 
-/** An Assassin stays unseen until it strikes or this long, in both battles; its first blow lands FIRST_STRIKE times. */
+/** An Assassin stays unseen until it strikes or this long, in both battles (at a base: this long over it); its first blow lands FIRST_STRIKE times. */
 export const STEALTH_SECONDS = 10;
 export const FIRST_STRIKE = 1.75;
 /**

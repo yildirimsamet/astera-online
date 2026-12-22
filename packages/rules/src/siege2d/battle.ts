@@ -2,7 +2,7 @@ import type { CapsuleDrop, CapsuleDropRefusal, FleetShip } from './drops.js';
 import { CANNOT_FIGHT, shipMaxHp } from '../base2d/army.js';
 import { CAPSULE_TYPES, type CapsuleCounts } from '../base2d/capsules.js';
 import { createField, fieldOutcome, focusField, placeFits, stepField, throwCapsule, type FieldPlace, type FieldState, type Formation } from './field.js';
-import { MEYDAN } from './roles.js';
+import { MEYDAN, takesOrders } from './roles.js';
 import { siegeResult, type SiegeResult } from './result.js';
 import { hashSiege } from './hash.js';
 import { SIEGE, createSiege } from './setup.js';
@@ -46,7 +46,7 @@ export interface BattleState {
   orders: OrderCommand[];
   /** Focus orders not given yet (`focusShips`); one due after the field is over is dropped. */
   focuses: FocusCommand[];
-  /** Capsules not thrown yet: on the field while the fleets fight there, else into the siege. */
+  /** Capsules not thrown yet (`takesCapsule`: on the field only, while the fleets fight there). */
   capsules: CapsuleDrop[];
   surrendered: boolean;
   finished: boolean;
@@ -108,7 +108,11 @@ export function validatePlan(plan: BattlePlan, fleet: readonly FleetShip[]): Pla
  * v3.8: walls restored in the siege phase (owner 2026-12-13).
  */
 // v4.2: the fleet's craft (docs/savas-zekasi-plani-2026-12-16.md): ships commit to their picks, the nose has weight.
-export const BATTLE_ENGINE = 'v4.2';
+// v4.3: a ship's armour and a Shredder's armour break grow with its level (owner 2026-12-22); a Guardian strikes the building
+//       its ship strikes, looks the way it flies, and with no fighter left fights on instead of guarding a Repair ship.
+//       Ships sent at a group fire on the way there; an Assassin's cloak runs only over the base; the base takes no capsule
+//       while the fleets fight on the field; a Repair ship takes no order.
+export const BATTLE_ENGINE = 'v4.3';
 
 export interface BattleInput {
   layout: readonly SiegeLayoutItem[]; seed: number; fleet: readonly FleetShip[]; plan: BattlePlan;
@@ -169,14 +173,28 @@ export function queueBattleCapsules(state: BattleState, drops: readonly CapsuleD
   state.capsules.sort((a, b) => a.tick - b.tick);
 }
 
-/** Capsules due now: on the field while the fleets fight there (if thrown on it), into the siege otherwise. */
+/**
+ * Whether a capsule may be thrown at (x, y) now: while the fleets fight on the field, only there (owner 2026-12-22). One
+ * thrown at the base then was spent unseen and landed as the siege began, before any ship was near it.
+ */
+export function takesCapsule(state: BattleState, x: number, y: number): boolean {
+  return onBattleGround(state.side, x, y) && (state.phase === 'SIEGE' || onField(worldToField(state.side, x, y)));
+}
+
+/**
+ * Capsules due now: on the field while the fleets fight there, into the siege from then on. One the ground does not take
+ * yet is not thrown and not spent; it waits out its own tick only, for a siege that begins within it.
+ */
 function throwDue(state: BattleState): void {
-  while (state.capsules.length > 0 && state.capsules[0]!.tick <= state.tick) {
-    const c = state.capsules.shift()!;
+  if (state.capsules.length === 0) return;
+  state.capsules = state.capsules.filter((c) => {
+    if (c.tick > state.tick) return true;
+    if (!takesCapsule(state, c.x, c.y)) return c.tick === state.tick;
     const at = worldToField(state.side, c.x, c.y);
-    if (state.phase === 'FIELD' && onField(at)) throwCapsule(state.field, c.capsule, at.x, at.y);
+    if (state.phase === 'FIELD') throwCapsule(state.field, c.capsule, at.x, at.y);
     else state.siege.pendingCapsules.push(c);
-  }
+    return false;
+  });
 }
 
 export function surrenderBattle(state: BattleState): void {
@@ -223,7 +241,7 @@ function applyOrders(state: BattleState): void {
     if (!b?.alive || !b.revealed) continue;
     // Told now, it leaves what it was striking, a wall piece too, for the building.
     for (const u of state.siege.units) {
-      if (!u.alive || u.team !== 'ATTACK' || !o.ships.includes(u.drop)) continue;
+      if (!u.alive || u.team !== 'ATTACK' || !takesOrders(u.ship) || !o.ships.includes(u.drop)) continue;
       u.order = b.idx;
       if (u.target?.kind === 'WALL') u.target = null;
     }

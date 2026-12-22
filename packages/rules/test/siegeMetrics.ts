@@ -28,6 +28,8 @@ export interface SiegeMetrics {
   guardValue: number; guardValueBest: number;
   /** A Guardian changing the ship its post is set by, that ship still alive; Guardian minutes. */
   wardSwitches: number; guardMinutes: number;
+  /** Guardian ticks on its way (over 0.4 of its pace) not striking: its nose over 60° off its flight and not turning to it. */
+  guardSideways: Share;
 }
 
 const fleetOf = (...parts: [ShipType, number][]): FleetShip[] => parts.flatMap(([ship, n]) => sampleShips(ship, 3, n));
@@ -47,12 +49,13 @@ const BODY = 0.5;
 const span = (ax: number, ay: number, bx: number, by: number): number => Math.hypot(ax - bx, ay - by);
 
 export function measureSiege(): SiegeMetrics {
-  const m: SiegeMetrics = { battles: 0, healHerd: { yes: 0, all: 0 }, healIdle: { yes: 0, all: 0 }, guardValue: 0, guardValueBest: 0, wardSwitches: 0, guardMinutes: 0 };
+  const m: SiegeMetrics = { battles: 0, healHerd: { yes: 0, all: 0 }, healIdle: { yes: 0, all: 0 }, guardValue: 0, guardValueBest: 0, wardSwitches: 0, guardMinutes: 0, guardSideways: { yes: 0, all: 0 } };
   const add = (s: Share, yes: boolean): void => { s.all++; if (yes) s.yes++; };
   for (const [, fleet] of SIEGE_METRIC_FLEETS) for (const side of SIDES) for (const seed of SEEDS) {
     const b = createBattle({ layout: sampleKm5Base(), seed, fleet, plan: { side, places: formationPlaces(fleet, 'STANDARD', 'ATTACK') }, held: sampleKm5Garrisons(), formation: 'FORTRESS' });
     const lastMend = new Map<number, number>();
     const lastWard = new Map<number, number>();
+    const lastAt = new Map<number, { x: number; y: number; face: number }>();
     while (!b.finished) {
       stepBattle(b);
       if (b.phase !== 'SIEGE') continue;
@@ -71,6 +74,14 @@ export function measureSiege(): SiegeMetrics {
       const guardians = mine.filter((u) => u.escort);
       const under = (g: SiegeUnit, o: SiegeUnit): boolean => span(g.x, g.y, o.x, o.y) <= DOME.radius;
       for (const g of guardians) {
+        const from = lastAt.get(g.idx);
+        lastAt.set(g.idx, { x: g.x, y: g.y, face: g.face });
+        const dx = from ? g.x - from.x : 0, dy = from ? g.y - from.y : 0;
+        const way = Math.hypot(dx, dy);
+        if (g.target?.kind === 'UNIT' && way * T > 0.4 * g.speed) {
+          const off = (face: number): number => (dx * Math.cos(face) + dy * Math.sin(face)) / way;
+          add(m.guardSideways, off(g.face) < 0.5 && off(g.face) <= off(from!.face));
+        }
         const free = mine.filter((o) => !o.escort && !guardians.some((x) => x !== g && under(x, o)));
         if (free.length === 0) continue;
         const held = (x: number, y: number): number => free.reduce((sum, o) => (span(o.x, o.y, x, y) <= DOME.radius ? sum + coverValue(o) : sum), 0);

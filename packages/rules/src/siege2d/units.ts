@@ -9,9 +9,9 @@ import { detAtan2 } from '../combat2d/detMath.js';
 import { aimAlong, beginTick, flowField, invalidateFields, nextStep } from './flow.js';
 import { actTraps } from './traps.js';
 import { GUARD_SLACK, commandSiege, siegeCommands } from './mind/siegeCommander.js';
-import { DOME, FIELD_ROLE, barrierClock, FIRST_STRIKE, PULSE, armourDealt, attackTicksOf, mendFatigue, SIEGE_PACE, SIEGE_REACH, STEALTH_SECONDS, WELL, levelMult, splashOf } from './roles.js';
+import { DOME, FIELD_ROLE, barrierClock, FIRST_STRIKE, PULSE, armourAt, armourDealt, attackTicksOf, mendFatigue, SIEGE_PACE, SIEGE_REACH, STEALTH_SECONDS, WELL, levelMult, splashOf } from './roles.js';
 import { SIEGE } from './setup.js';
-import { claimPlace, dropPlace, ownWay, placeNear, placed, ringLength, roomOf, spiralDrop, spreadOut, takePlace } from './ways.js';
+import { claimPlace, dropPlace, edgeDistSq, ownWay, placeNear, placed, ringLength, roomOf, spiralDrop, spreadOut, takePlace } from './ways.js';
 import type { SiegeBuilding, SiegeState, SiegeUnit } from './types.js';
 
 /**
@@ -73,7 +73,7 @@ export function shipProfile(ship: ShipType, level: number): ShipProfile {
     armourClass: SHIPS[ship].armourClass,
     prefersDefense: prefersDefenseOf(ship), prefersShips: role.prefersShips === true, escort: role.escort === true,
     jumper: role.jumper === true, wallMult: role.wallMult ?? 1, stealthSeconds: (role.stealth ?? 0) / SIEGE.tickRate, effect: role.blowEffect ?? null,
-    armor: r.armor, barrier: (r.barrier ?? 0) * m, dome: (r.dome ?? 0) * m,
+    armor: armourAt(ship, level), barrier: (r.barrier ?? 0) * m, dome: (r.dome ?? 0) * m,
   };
 }
 
@@ -103,17 +103,10 @@ export function deployShip(state: SiegeState, drop: { ship: ShipType; level: num
       jumper: role.jumper === true, prefersDefense: prefersDefenseOf(drop.ship),
       prefersShips: role.prefersShips === true, escort: role.escort === true,
       wallMult: role.wallMult ?? 1, healer: r.blow < 0, stealth: role.stealth ?? 0, blowEffect: role.blowEffect ?? null,
-      cooldown: 0, struck: false, armor: r.armor, face: p.face, turnRate: r.turnRate,
-      barrier: (r.barrier ?? r.dome ?? 0) * m, barrierMax: (r.barrier ?? r.dome ?? 0) * m, down: 0, calm: 0, dome: r.dome !== undefined ? DOME.radius : 0, target: null, order: -1, ...ownWay(state, state.units.length, range), aim: 0, placedFor: -1, closing: false, ward: -1, postX: 0, postY: 0, placeX: Number.NaN, placeY: Number.NaN, wayX: Number.NaN, wayY: Number.NaN, wayFor: -1, dropX: drop.x, dropY: drop.y, dropTick: state.tick, deathBlast: deathBlastOf(maxHp, fx.deathBlastPct, bodies),
+      cooldown: 0, struck: false, armor: armourAt(drop.ship, drop.level), face: p.face, turnRate: r.turnRate,
+      barrier: (r.barrier ?? r.dome ?? 0) * m, barrierMax: (r.barrier ?? r.dome ?? 0) * m, down: 0, calm: 0, dome: r.dome !== undefined ? DOME.radius : 0, target: null, order: -1, ...ownWay(state, state.units.length, range), aim: 0, placedFor: -1, closing: false, mends: [], ward: -1, postX: 0, postY: 0, placeX: Number.NaN, placeY: Number.NaN, wayX: Number.NaN, wayY: Number.NaN, wayFor: -1, dropX: drop.x, dropY: drop.y, dropTick: state.tick, deathBlast: deathBlastOf(maxHp, fx.deathBlastPct, bodies),
     });
   }
-}
-
-/** Squared distance from a point to a rectangle's edge (0 inside). */
-function edgeDistSq(px: number, py: number, x: number, y: number, w: number, h: number): number {
-  const dx = Math.max(x - px, 0, px - (x + w));
-  const dy = Math.max(y - py, 0, py - (y + h));
-  return dx * dx + dy * dy;
 }
 
 /** Off the base: a fleet come on from the field (owner 2026-12-17) flies over open space, nothing there to go round. */
@@ -364,7 +357,8 @@ function fightUnit(state: SiegeState, u: SiegeUnit, foe: SiegeUnit): void {
 
 /**
  * GUARDIAN (owner K2, the dome): keeps to the post its side's commander gave it by a ship of its side (owner 2026-12-17:
- * B, by the most valuable group; mind/siegeCommander.ts) and fires in reach. With no post it fights as any ship.
+ * B, by the most valuable group, at the building that ship strikes where its dome loses nobody by it;
+ * mind/siegeCommander.ts) and fires in reach. With no post it fights as any ship.
  */
 function actGuardian(state: SiegeState, u: SiegeUnit): boolean {
   const ward = u.ward >= 0 ? state.units[u.ward] : undefined;
@@ -443,9 +437,14 @@ function actHealer(state: SiegeState, u: SiegeUnit): void {
   // It tires as on the field (SB-03), counted from the siege's first ship.
   const mend = -u.hitDamage * mendFatigue((state.tick - (state.firstDropTick ?? state.tick)) / SIEGE.tickRate);
   const r = u.splash * u.splash, bx = at.x, by = at.y;
+  const mends: { to: number; amount: number }[] = [];
   for (const o of state.units) {
-    if (o.alive && o.team === u.team && !o.healer && (o.x - bx) * (o.x - bx) + (o.y - by) * (o.y - by) <= r) o.hp = Math.min(o.maxHp, o.hp + mend);
+    if (!o.alive || o.team !== u.team || o.healer || o.hp >= o.maxHp || (o.x - bx) * (o.x - bx) + (o.y - by) * (o.y - by) > r) continue;
+    const hp = Math.min(o.maxHp, o.hp + mend), got = { to: o.idx, amount: hp - o.hp };
+    if (o === at) mends.unshift(got); else mends.push(got);
+    o.hp = hp;
   }
+  u.mends = mends;
 }
 
 /**
@@ -509,7 +508,8 @@ function wallInReach(state: SiegeState, u: SiegeUnit): number {
 
 /** One tick of an attacking ship: (re)target, then hit if in reach, else walk the shared path. */
 function actAttacker(state: SiegeState, u: SiegeUnit): void {
-  if (u.stealth > 0) u.stealth--;
+  // Its cloak runs out over the base only (owner 2026-12-22): on the road in it would be spent before the first gun.
+  if (u.stealth > 0 && !offBase(u)) u.stealth--;
   if (u.healer) { actHealer(state, u); return; }
   if (u.escort && actGuardian(state, u)) return;
   wait(state, u);
@@ -645,14 +645,14 @@ function unmaskLast(state: SiegeState): void {
 /** A ship comes in with its nose to the middle of the base. */
 const faceIn = (x: number, y: number): number => detAtan2(N / 2 - y, N / 2 - x);
 
-/** Where it strikes: its target's middle (a wall piece's, a building's, a ship's). */
+/** What its nose looks at: its target's middle (a wall piece's, a building's, a ship's); a Guardian does not look at the ship it guards (owner 2026-12-22). */
 function markOf(state: SiegeState, u: SiegeUnit): { x: number; y: number } | null {
   const t = u.target;
   if (!t) return null;
   if (t.kind === 'WALL') return { x: (t.idx % N) + 0.5, y: Math.floor(t.idx / N) + 0.5 };
   if (t.kind === 'BUILDING') { const b = state.buildings[t.idx]!; return { x: b.cx, y: b.cy }; }
   const o = state.units[t.idx]!;
-  return { x: o.x, y: o.y };
+  return u.escort && o.team === u.team ? null : { x: o.x, y: o.y };
 }
 
 /**

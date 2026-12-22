@@ -85,6 +85,44 @@ describe('F6 siege Guardians: by the most valuable group, one group each (owner 
   });
 });
 
+const edge = (u: SiegeUnit, b: SiegeState['buildings'][number]): number =>
+  Math.hypot(Math.max(b.x - u.x, 0, u.x - b.x - b.w), Math.max(b.y - u.y, 0, u.y - b.y - b.h));
+
+describe('siege Guardians (owner 2026-12-22, docs/gemi-zekasi-incelemesi-2026-12-22.md)', () => {
+  it('left with menders only, a Guardian goes for the base: the two do not wait on each other', () => {
+    const s = createSiege({ layout: [B('st', 'ALLOY_STORAGE', 20, 20, 6)], seed: 1 });
+    deployShip(s, { ship: 'GUARDIAN', level: 1, x: 8.5, y: 20.5 });
+    deployShip(s, { ship: 'REPAIR', level: 1, x: 6.5, y: 20.5 });
+    run(s, 20 * 30);
+    expect(s.buildings[0]!.hp).toBeLessThan(s.buildings[0]!.maxHp);
+  });
+
+  it('its ship striking a building, it takes a post it can strike it from too, its ship still under the dome', () => {
+    const s = createSiege({ layout: [B('st', 'ALLOY_STORAGE', 20, 20, 6)], seed: 1 });
+    deployShip(s, { ship: 'BOMBER', level: 1, x: 14.5, y: 21.5 });
+    deployShip(s, { ship: 'GUARDIAN', level: 1, x: 11.5, y: 21.5 });
+    const [ward, g] = [s.units[0]!, s.units[1]!];
+    run(s, 12 * 30);
+    expect(s.finished).toBe(false);
+    expect(g.target).toEqual({ kind: 'BUILDING', idx: 0 });
+    expect(edge(g, s.buildings[0]!)).toBeLessThanOrEqual(g.range);
+    expect(gap(ward, g)).toBeLessThanOrEqual(DOME.radius);
+  });
+
+  it('it does not step up to strike when that would leave a ship outside its dome', () => {
+    // the Bomber strikes the store; the Snipers behind it strike from far: at the store the dome would lose them
+    const s = createSiege({ layout: [B('st', 'ALLOY_STORAGE', 20, 20, 6)], seed: 1 });
+    deployShip(s, { ship: 'BOMBER', level: 1, x: 16.5, y: 21.5 });
+    for (const y of [20.5, 22.5]) deployShip(s, { ship: 'SNIPER', level: 1, x: 13.2, y });
+    deployShip(s, { ship: 'GUARDIAN', level: 1, x: 11.5, y: 21.5 });
+    for (const u of s.units.slice(0, 3)) u.speed = 0;
+    const g = s.units[3]!;
+    run(s, 8 * 30);
+    expect(s.finished).toBe(false);
+    for (const u of s.units.slice(0, 3)) expect(gap(u, g), u.ship).toBeLessThanOrEqual(DOME.radius);
+  });
+});
+
 describe('F6 gates over whole sieges (the field\'s F2 gates)', () => {
   let m: SiegeMetrics;
   beforeAll(() => { m = measureSiege(); }, 600_000);
@@ -105,6 +143,12 @@ describe('F6 gates over whole sieges (the field\'s F2 gates)', () => {
   it('a Guardian\'s dome holds at least 70 % of the worth the best post could hold', () => {
     expect(m.guardValueBest).toBeGreaterThan(0);
     expect(m.guardValue / m.guardValueBest).toBeGreaterThanOrEqual(0.7);
+  });
+
+  // Owner 2026-12-22 (screenshot): "Eskortlar, eskort ettikleri gemilere bakarak yan yan kayıyor".
+  it('a Guardian on its way looks the way it flies, not at the ship it guards: sideways, and not turning, at most 1 % of the time', () => {
+    expect(m.guardSideways.all).toBeGreaterThan(0);
+    expect(pct(m.guardSideways)).toBeLessThanOrEqual(1);
   });
 
   it('a Guardian changes its post (the ship it was set by still alive) at most 4 times a minute', () => {

@@ -249,6 +249,20 @@ describe('the Guardian\'s post (Tactical Position Selection; CoC Grand Warden: i
   });
 });
 
+describe('a Guardian left with menders only (owner 2026-12-22, docs/gemi-zekasi-incelemesi-2026-12-22.md)', () => {
+  it.each(['SNIPER', 'SHREDDER', 'VORTEX', 'EMP'] as const)('fights on beside its Repair ship: a lone %s falls to it as it falls to the Guardian alone', (foe) => {
+    const beside = (fleet: readonly ShipType[]): FieldState['winner'] => {
+      const of = (list: readonly ShipType[]) => list.map((ship) => ({ ship, level: 3, hpLost: 0 }));
+      const attack = of(fleet);
+      const s = createField({ seed: 5, attack: { fleet: attack, places: formationPlaces(attack, 'STANDARD', 'ATTACK') }, defence: { fleet: of([foe]), formation: 'STANDARD' } });
+      while (!s.finished) stepField(s);
+      return s.winner;
+    };
+    expect(beside(['GUARDIAN'])).toBe('ATTACK');
+    expect(beside(['GUARDIAN', 'REPAIR'])).toBe('ATTACK');
+  });
+});
+
 describe('the dome in the siege (K1: one ship in both battles)', () => {
   const B = (id: string, x: number, y: number): SiegeLayoutItem => ({ id, kind: 'BUILDING', type: 'BASTION', level: 1, x, y });
   const still = (s: SiegeState): void => { for (const u of s.units) { u.speed = 0; u.hitDamage = 0; } };
@@ -265,6 +279,39 @@ describe('the dome in the siege (K1: one ship in both battles)', () => {
     expect(gun.hp).toBe(gun.maxHp);
     expect(g.hp).toBe(g.maxHp);
     expect(g.barrier).toBeLessThan(g.barrierMax);
+    const stop = s.buildings[0]!.stopped!;
+    expect(stop.by).toBe(g.idx);
+    expect(span(stop.x - g.x, stop.y - g.y), 'the tower tells where: on the dome\'s edge').toBeCloseTo(DOME.radius, 6);
+  });
+
+  /** docs/gemi-zekasi-incelemesi-2026-12-22.md M11: the screen drew every stopped shot on through to the hull. */
+  it('a tower tells the barrier its last shot stopped on, and none once a shot reaches its mark', () => {
+    const s = createSiege({ layout: [B('c', 20, 20)], seed: 1 });
+    deployShip(s, { ship: 'SHIELD', level: 1, x: 21.5, y: 27.5 });
+    deployShip(s, { ship: 'SNIPER', level: 1, x: 21.5, y: 29.5 });
+    still(s);
+    const [w, gun] = [s.units[0]!, s.units[1]!], tower = s.buildings[0]!;
+    for (const u of s.units) u.turnRate = 0;
+    w.face = -Math.PI / 2;
+    expect(tower.stopped).toBeNull();
+    tower.targetIdx = gun.idx;
+    stepSiege(s);
+    expect(gun.hp).toBe(gun.maxHp);
+    expect(tower.stopped).toMatchObject({ by: w.idx });
+    w.down = 1000; w.barrier = 0;
+    while (gun.hp === gun.maxHp) stepSiege(s);
+    expect(tower.stopped).toBeNull();
+  });
+
+  it('a mortar\'s shell that meets the dome tells its edge', () => {
+    const s = createSiege({ layout: [{ id: 'm', kind: 'BUILDING', type: 'MORTAR', level: 1, x: 20, y: 20 }], seed: 1 });
+    deployShip(s, { ship: 'GUARDIAN', level: 1, x: 21.5, y: 29.5 });
+    still(s);
+    const g = s.units[0]!;
+    stepSiege(s);
+    const stop = s.buildings[0]!.stopped!;
+    expect(stop.by).toBe(g.idx);
+    expect(span(stop.x - g.x, stop.y - g.y)).toBeCloseTo(DOME.radius, 6);
   });
 
   it('worn through, it is down for its overload and comes back at its raised share', () => {

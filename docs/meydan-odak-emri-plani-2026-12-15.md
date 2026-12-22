@@ -19,7 +19,7 @@ El kitabı ilkeleri:
 | R1 | `FocusCommand { tick, ships, foes }`. `ships`: kendi filo indeksleri. `foes`: savunan filo indeksleri. `isFocusCommand` bunu ayırt eder (`'foes' in c`). |
 | R2 | `validateBattle`: `ships` ve `foes` boş olamaz, tekrar edemez, aralık dışında olamaz. Bir savaşta en fazla `FIELD_FOCUS_MAX = 3` odak emri olur. İki emir arasında en az `FIELD_FOCUS_GAP_S = 6` sn olmalı. İhlaller şu kodlarla reddedilir: `BAD_FOCUS`, `TOO_MANY_FOCUS`, `FOCUS_TOO_SOON`. |
 | R3 | Emir yalnız FIELD fazında uygulanır; sonrasında yok sayılır. Yalnız canlı, saldıran ve tamirci olmayan (`move !== 'SUPPORT'`) gemiler emri alır. |
-| R4 | Odaklı gemi, `foes` grubundaki en yakın, görünen ve canlı gövdeyi hedefler. Grubun tamamı ölünce odak düşer (`focus = []`) ve gemi filo zekâsına döner. Grup canlı ama görünmüyorsa (gizlenme) normal seçime döner, odak korunur. |
+| R4 | Odaklı gemi, `foes` grubundaki en yakın, görünen ve canlı gövdeyi hedefler. Grubun tamamı ölünce odak düşer (`focus = []`) ve gemi filo zekâsına döner. Grup canlı ama görünmüyorsa (gizlenme) normal seçime döner, odak korunur. **Değişti (owner, 2026-12-22):** gruba giderken menziline giren düşmana ateş eder; hedefi ve yönü değişmez, grup menzile girince ona ateş eder. Görünmez Suikastçı yolda ateş etmez, ilk vuruşunu gruba saklar. |
 | R5 | Odak emri olmayan savaşlarda sonuç birebir aynıdır: mevcut testler ve KM turnuva kapısı değişmez. |
 | R6 | Aynı komutlarla `runBattle` her seferinde aynı sonucu verir. |
 

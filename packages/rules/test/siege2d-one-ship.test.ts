@@ -4,7 +4,7 @@ import { SHIPS, SHIP_TYPES, shipLevelStats, type ShipType } from '../src/base2d/
 import { levelsOf } from '../src/base2d/settle.js';
 import * as siege from '../src/siege2d/index.js';
 import {
-  ARMOR_FLOOR, BARRIER, FIELD_ROLE, SIEGE_PACE, attackTicksOf, SIEGE_REACH, STEALTH_SECONDS, bodiesOf, createField, createSiege, deployShip, formationPlaces, levelMult,
+  ARMOR_FLOOR, BARRIER, FIELD_ROLE, SIEGE_PACE, armourAt, armourDealt, attackTicksOf, SIEGE_REACH, STEALTH_SECONDS, bodiesOf, createField, createSiege, deployShip, formationPlaces, levelMult,
   shipProfile, stepSiege, type FleetShip, type SiegeLayoutItem, type SiegeState,
 } from '../src/siege2d/index.js';
 
@@ -35,6 +35,7 @@ describe('one ship in both battles (G1)', () => {
         expect(Math.abs(s.hitDamage)).toBeCloseTo(f.hitDamage || f.heal, 9);
         expect(s.attackTicks).toBe(f.attackTicks);
         expect(s.healer).toBe(f.heal > 0);
+        expect(s.armor).toBe(f.armor);
       });
     }
   }
@@ -66,6 +67,35 @@ describe('one ship in both battles (G1)', () => {
   it('an Assassin hides as long in the siege as on the field', () => {
     expect(siegeBody('ASSASSIN', 1).stealth).toBe(STEALTH_SECONDS * 30);
     expect(fieldBody('ASSASSIN', 1).stealth).toBe(STEALTH_SECONDS * 30);
+  });
+});
+
+/** Owner 2026-12-22: armour and the Shredder's armour break grow with the ship's level, so a counter holds at every level. */
+describe('armour grows with the level', () => {
+  const each = (ship: ShipType): number[] => Array.from({ length: SHIPS[ship].maxLevel }, (_, i) => i + 1);
+
+  it('by the one level step, in whole points, on the field, in the siege and on the card', () => {
+    expect(each('BULWARK').map((l) => fieldBody('BULWARK', l).armor)).toEqual([9, 10, 10, 11, 12]);
+    expect(each('GUARDIAN').map((l) => fieldBody('GUARDIAN', l).armor)).toEqual([7, 8, 8, 9]);
+    for (const ship of SHIP_TYPES) for (const l of each(ship)) {
+      expect(siegeBody(ship, l).armor, `${ship} L${String(l)}`).toBe(fieldBody(ship, l).armor);
+      expect(shipProfile(ship, l).armor, `${ship} L${String(l)}`).toBe(fieldBody(ship, l).armor);
+    }
+  });
+
+  it('a lightly armoured ship stays light at every level (the Hunter\'s prey, no armour line on its card)', () => {
+    for (const ship of SHIP_TYPES) if (FIELD_ROLE[ship].armor <= 1) for (const l of each(ship)) expect(fieldBody(ship, l).armor, ship).toBe(FIELD_ROLE[ship].armor);
+  });
+
+  it('a Swarm leaves about a fifth of its blow on a Bulwark of its own level, at every level', () => {
+    for (const l of each('SWARM')) {
+      const blow = fieldBody('SWARM', l).hitDamage;
+      expect(armourDealt(blow, armourAt('BULWARK', l)) / blow, `L${String(l)}`).toBeLessThan(0.22);
+    }
+  });
+
+  it('a Shredder strips the whole armour of a Bulwark of its own level, at every level', () => {
+    for (const l of each('SHREDDER')) expect(fieldBody('SHREDDER', l).shredAmount, `L${String(l)}`).toBe(fieldBody('BULWARK', l).armor);
   });
 });
 
@@ -156,6 +186,24 @@ describe('the field rules at a base (G2)', () => {
     expect(w.barrier).toBeCloseTo(w.barrierMax * BARRIER.raised, 0);
   });
 
+  it('a Repair ship tells what its last mend put back, ship by ship: tired, and never more than was missing', () => {
+    const s = createSiege({ layout: [{ id: 'st', kind: 'BUILDING', type: 'ALLOY_STORAGE', level: 1, x: 36, y: 36 }], seed: 1 });
+    deployShip(s, { ship: 'SHIELD', level: 1, x: 5.5, y: 5.5, hpLost: 5 });
+    deployShip(s, { ship: 'BULWARK', level: 1, x: 5.9, y: 5.5, hpLost: 300 });
+    deployShip(s, { ship: 'REPAIR', level: 1, x: 5.5, y: 8 });
+    for (const u of s.units) { u.speed = 0; u.hitDamage = Math.min(u.hitDamage, 0); }
+    s.firstDropTick = 0;
+    s.tick = 100 * 30;
+    const [shield, bulwark, mender] = [s.units[0]!, s.units[1]!, s.units[2]!];
+    expect(mender.mends).toEqual([]);
+    const was = [shield.hp, bulwark.hp];
+    while (mender.cooldown === 0) stepSiege(s);
+    expect([...mender.mends].sort((p, q) => p.to - q.to)).toEqual([
+      { to: shield.idx, amount: shield.hp - was[0]! }, { to: bulwark.idx, amount: bulwark.hp - was[1]! },
+    ]);
+    expect(shield.hp - was[0]!).toBeCloseTo(5, 9);
+    expect(bulwark.hp - was[1]!).toBeCloseTo(-mender.hitDamage * 0.35, 6);
+  });
   it('a Repair ship tires as on the field: after the charge its mend falls to 35 % by 100 s of the siege', () => {
     const mend = (secondsIn: number): number => {
       const s = createSiege({ layout: [B('st', 'ALLOY_STORAGE', 30, 30)], seed: 1 });
