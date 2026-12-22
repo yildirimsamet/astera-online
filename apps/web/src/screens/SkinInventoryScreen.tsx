@@ -33,13 +33,14 @@ export function SkinInventoryContent(props: Parameters<typeof PlanetInventoryCon
   onEquipCosmetic?: (category: CosmeticCategory, id: CosmeticId | null, hull?: MobileHullId) => void;
   cosmeticPending?: boolean;
   cosmeticError?: string;
+  onOpenGems?: (() => void) | undefined;
 }) {
   const [chosenCategory, setCategory] = useState<CosmeticCategory>('PLANET');
   const owned = props.collection.ownedCosmeticIds ?? props.collection.ownedSkinIds;
   const categories = cosmeticCategoriesFor(owned);
   const category = categories.includes(chosenCategory) ? chosenCategory : categories[0] ?? 'PLANET';
   return <div className="gk gk-shopfront">
-    <CosmeticNavigation active="inventory" onShop={props.onOpenShop} onInventory={() => undefined} />
+    <CosmeticNavigation active="inventory" onShop={props.onOpenShop} onGems={props.onOpenGems} onInventory={() => undefined} />
     <CosmeticCategories active={category} onChange={setCategory} owned={owned} inventory />
     {category === 'PLANET' ? <PlanetInventoryContent {...props} /> : <CosmeticCollection key={category}
       category={category} inventory owned={owned} equipment={props.collection.equipment ?? {}}
@@ -197,7 +198,7 @@ function LookChip({ label, text, art, worn, busy, waiting, onPick }: {
   );
 }
 
-export default function SkinInventoryScreen({ onOpenShop }: { onOpenShop: () => void }) {
+export default function SkinInventoryScreen({ onOpenShop, onOpenGems }: { onOpenShop: () => void; onOpenGems?: () => void }) {
   const { t } = useTranslation();
   const collection = useSkins();
   const equip = useEquipSkin();
@@ -214,6 +215,7 @@ export default function SkinInventoryScreen({ onOpenShop }: { onOpenShop: () => 
       pending={equip.isPending ? equip.variables : null}
       failure={equip.isError ? { planetId: equip.variables.planetId, message: describeError(equip.error) } : null}
       onOpenShop={onOpenShop}
+      onOpenGems={onOpenGems}
     />
   );
 }

@@ -151,7 +151,6 @@ export const skins = {
   ice: "Glace",
   toxic: "Toxique",
   desert: "Désert",
-  collections: 'Collections de planètes',
   collected: 'possédées',
   elementalWorlds: 'Mondes élémentaires',
   elementalDescription: 'Feu, glace, poison et sable. Quatre mondes façonnés par les éléments.',

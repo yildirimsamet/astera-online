@@ -143,7 +143,6 @@ export const skins = {
   ice: 'Ice',
   toxic: 'Toxic',
   desert: 'Desert',
-  collections: 'Planet collections',
   collected: 'owned',
   elementalWorlds: 'Elemental Worlds',
   elementalDescription: 'Fire, frost, poison and sand. Four worlds shaped by raw forces.',

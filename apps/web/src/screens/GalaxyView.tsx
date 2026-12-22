@@ -2690,6 +2690,7 @@ export function GalaxyView({
       {panel === 'skin-shop' && (
         <V2Sheet
           detents={['full']}
+          fill
           bleed
           {...menuBack}
           kit={{ art: artIconSrc('menu-shop'), tone: 'self' }}
@@ -2706,6 +2707,7 @@ export function GalaxyView({
       {panel === 'skin-inventory' && (
         <V2Sheet
           detents={['full']}
+          fill
           bleed
           {...menuBack}
           kit={{ art: artIconSrc('cos-planet'), tone: 'self' }}
@@ -2714,7 +2716,7 @@ export function GalaxyView({
           onClose={() => { onPanel(null); }}
         >
           <Suspense fallback={<Waiting>{t('menu.skinsInventoryLabel')}</Waiting>}>
-            <SkinInventoryScreen onOpenShop={() => { onPanel('skin-shop'); }} />
+            <SkinInventoryScreen onOpenShop={() => { onPanel('skin-shop'); }} {...(baseGame ? { onOpenGems: () => { onPanel('skin-shop', 'gems'); } } : {})} />
           </Suspense>
         </V2Sheet>
       )}

@@ -1,3 +1,4 @@
+import type { TreeNodeId } from '@astera/rules/base2d';
 import { TREE_POSITIONS, TREE_WORLD, type TreePoint } from './treeModel.js';
 
 /**
@@ -9,7 +10,8 @@ export interface TreeCamera { x: number; y: number; zoom: number }
 export interface TreeScreen { width: number; height: number }
 export interface TreePinch { factor: number; x: number; y: number; dx: number; dy: number }
 
-export const TREE_ZOOM = { min: 0.5, max: 1.5, start: 0.8, margin: 24 } as const;
+/** `start`: a node's 12 px name is 11 px on the screen, the kit's floor (G-10). Under `far` names give way to pictures. */
+export const TREE_ZOOM = { min: 0.42, max: 1.5, start: 0.95, far: 0.8, margin: 24 } as const;
 
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
 
@@ -25,10 +27,16 @@ export function clampTreeView(c: TreeCamera, screen: TreeScreen): TreeCamera {
   return { zoom, x: axis(c.x, TREE_WORLD.width * zoom, screen.width), y: axis(c.y, TREE_WORLD.height * zoom, screen.height) };
 }
 
-/** The view a visit opens on: the trunk's middle node on the screen's middle, fitting the whole tree width on phones so edge cards never clip. */
-export function initialTreeView(screen: TreeScreen): TreeCamera {
-  const fitWidth = (screen.width - 8) / TREE_WORLD.width;
-  const zoom = clamp(Math.min(TREE_ZOOM.start, fitWidth), TREE_ZOOM.min, TREE_ZOOM.max);
+/** The view a visit opens on: near enough to read, the trunk's row across the bottom; or, given the node to research next, that node in the middle. */
+export function initialTreeView(screen: TreeScreen, next: TreeNodeId | null = null): TreeCamera {
+  const zoom = TREE_ZOOM.start;
+  const at = TREE_POSITIONS[next ?? 'WIDE_STORES'];
+  return clampTreeView({ zoom, x: screen.width / 2 - at.x * zoom, y: next === null ? screen.height - 56 - (at.y + 90) * zoom : screen.height / 2 - at.y * zoom }, screen);
+}
+
+/** The whole tree's width on the screen, from the trunk up. */
+export function wholeTreeView(screen: TreeScreen): TreeCamera {
+  const zoom = clamp((screen.width - 8) / TREE_WORLD.width, TREE_ZOOM.min, TREE_ZOOM.far - 0.01);
   const trunk = TREE_POSITIONS.WIDE_STORES;
   return clampTreeView({ zoom, x: screen.width / 2 - trunk.x * zoom, y: screen.height - 56 - (trunk.y + 90) * zoom }, screen);
 }

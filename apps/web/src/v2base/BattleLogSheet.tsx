@@ -7,6 +7,7 @@ import type { RaidLogEntry } from '../api/v2Schemas.js';
 import { CostLine, EmptyState, GameButton, NewsList, NewsRow } from '../game-ui/index.js';
 import { full } from '../lib/format.js';
 import { countdown } from '../lib/time.js';
+import { V2_ART } from '../ui/assets.js';
 import { Sheet } from '../v2/kit/Sheet.js';
 import { itemArt } from './art.js';
 import { DefenceReport, costOf, total } from './DefenceReport.js';
@@ -25,8 +26,8 @@ export function BattleLogSheet({ now, onWatch, onShowBase, onClose }: { now: num
   const log = useQuery({ queryKey: keys.v2RaidLog, queryFn: () => api.v2RaidLog() });
   const rows = log.data ?? [];
   return (
-    <Sheet kit={{ tone: 'self' }} title={t('base2.log.title')} detents={['fit']} placement="page" onClose={onClose}>
-      {log.isPending ? <p className="gk-label">{t('base2.loading')}</p> : rows.length === 0 ? <EmptyState art={itemArt('BASTION', 1)} title={t('base2.log.empty')} body="" /> : (
+    <Sheet kit={{ tone: 'self', art: V2_ART.log }} title={t('base2.log.title')} detents={['fit']} placement="page" onClose={onClose}>
+      {log.isPending ? <p className="gk-label">{t('base2.loading')}</p> : rows.length === 0 ? <EmptyState art={itemArt('BASTION', 1)} title={t('base2.log.empty')} body={t('base2.log.emptyHint')} /> : (
         <NewsList label={t('base2.log.title')}>
           {rows.map((e) => {
             // Turned home unfought (owner 2026-12-21): the target and why, nothing to watch.

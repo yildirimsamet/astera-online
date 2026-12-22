@@ -242,7 +242,8 @@ export function HudTop({ commander, onCommander, onWorlds, onEconomy, onGems, no
           <StatusLine
             now={now}
             world={worlds.length > 1 && active ? { capital: active.planet.id === capitalPlanetId, name: active.planet.name } : null}
-            shield={shieldUntil ? { until: shieldUntil.getTime(), kind: season?.shieldKind ?? 'NEWCOMER' } : null}
+            // The base's own line says it there, beside the trophies and the drones.
+            shield={shieldUntil && !onBase ? { until: shieldUntil.getTime(), kind: season?.shieldKind ?? 'NEWCOMER' } : null}
             recoveryUntil={boostUntil?.getTime() ?? null}
             signalUntil={signalUntil?.getTime() ?? null}
             newcomerUntil={data?.planet.newcomerBoostUntil?.getTime() ?? null}

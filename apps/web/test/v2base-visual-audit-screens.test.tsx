@@ -10,7 +10,11 @@ import i18n from '../src/i18n/index.js';
 import { stock } from '../src/lib/format.js';
 import { nowTone, type NowEntry } from '../src/lib/nowLine.js';
 import { ToastProvider } from '../src/ui/Toast.js';
+import { EmptyState } from '../src/game-ui/index.js';
+import { V2_ART } from '../src/ui/assets.js';
 import { ArmySheet, type ArmyTab } from '../src/v2base/ArmySheet.js';
+import { BaseLaunchSheet } from '../src/v2base/BaseLaunchSheet.js';
+import { BattleLogSheet } from '../src/v2base/BattleLogSheet.js';
 import { armyView } from '../src/v2base/armyModel.js';
 import { outcomeOf } from '../src/v2base/outcome.js';
 import { RaidEnd } from '../src/v2base/RaidEnd.js';
@@ -20,8 +24,8 @@ import { machinesOf } from '../src/v2base/machines.js';
 import { RaidSheet } from '../src/v2base/RaidSheet.js';
 import { ResourceSheet } from '../src/v2base/ResourceSheet.js';
 import { ScoutDoor } from '../src/v2base/ScoutScreen.js';
-import { treeView } from '../src/v2base/treeModel.js';
 import { NowLine } from '../src/v2/hud/NowLine.js';
+import { planetView } from './fixtures.js';
 import { withStarterCollectors } from './starterCollectors';
 
 /**
@@ -42,7 +46,7 @@ const army = (): BaseDoc => {
     army: [{ ship: 'SWARM' as const, level: 1, hpLost: 0 }] }, T0);
 };
 const openArmy = (tab: ArmyTab) => render(
-  <ArmySheet view={armyView(army(), T0)} tree={treeView(army(), T0)} onOpenTree={vi.fn()} now={T0} tab={tab} held={{ alloy: 0, crystal: 0, deuterium: 0, gem: 0 }} onTab={vi.fn()} onCommand={vi.fn()} onClose={vi.fn()} />,
+  <ArmySheet view={armyView(army(), T0)} onOpenTree={vi.fn()} onBuild={vi.fn()} now={T0} tab={tab} held={{ alloy: 0, crystal: 0, deuterium: 0, gem: 0 }} onTab={vi.fn()} onCommand={vi.fn()} onClose={vi.fn()} />,
 );
 
 const raid = (over: Partial<RaidView> = {}): RaidView => ({ id: 'r1', missionId: 'm1', role: 'ATTACKER', status: 'ORBIT_READY', planetId: 'p1', opponent: 'Thistle-263',
@@ -152,6 +156,12 @@ describe('G-25: an English world\'s name is never raised by Turkish rules', () =
     expect(screen.getByRole('heading', { name: 'Thistle-263' })).toHaveAttribute('lang', 'en');
   });
 
+  it('and on the sheet that sends the fleet there', () => {
+    render(wired(<BaseLaunchSheet planet={planetView({ fleet: { SWARM: 3 }, fleetCombatReady: { SWARM: 3 } }, { deuterium: 500 })} neutral
+      target={{ id: 'n1', position: { x: 100, y: 0, z: 0 } }} title="Thistle-263" onLaunched={() => undefined} onClose={() => undefined} />));
+    expect(screen.getByRole('heading', { name: 'Thistle-263' })).toHaveAttribute('lang', 'en');
+  });
+
   it('a commander\'s name keeps the player\'s own rules', async () => {
     await i18n.changeLanguage('tr');
     render(wired(<RaidSheet raid={raid({ opponent: 'ali' })} now={T0} onRefused={vi.fn()} onAttack={vi.fn()} onClose={vi.fn()} />));
@@ -198,7 +208,7 @@ describe('G-27: a full capsule store is said once, by its bar', () => {
   it('the cards keep their picture and price, and are dimmed instead of each saying it', () => {
     const doc = army();
     const full: BaseDoc = { ...doc, econ: { ...doc.econ, buildings: [...doc.econ.buildings, { id: 'cl', type: 'CAPSULE_LAB', level: 10 }] }, capsules: { ...doc.capsules, PLASMA: 99 } };
-    render(<ArmySheet view={armyView(full, T0)} tree={treeView(full, T0)} onOpenTree={vi.fn()} now={T0} tab="CAPSULES" held={{ alloy: 1e6, crystal: 1e6, deuterium: 1e6, gem: 0 }} onTab={vi.fn()} onCommand={vi.fn()} onClose={vi.fn()} />);
+    render(<ArmySheet view={armyView(full, T0)} onOpenTree={vi.fn()} onBuild={() => undefined} now={T0} tab="CAPSULES" held={{ alloy: 1e6, crystal: 1e6, deuterium: 1e6, gem: 0 }} onTab={vi.fn()} onCommand={vi.fn()} onClose={vi.fn()} />);
     expect(screen.getAllByText(new RegExp(i18n.t('base2.capsules.noRoom')))).toHaveLength(1);
     const card = document.querySelector('[data-tile="cap-PLASMA"]');
     expect(card).toHaveAttribute('data-dim');
@@ -213,5 +223,42 @@ describe('G-28: the top bar writes every purse the same way', () => {
     expect(stock(9_999)).toBe('9,999');
     expect(stock(50_000)).toBe('50K');
     expect(stock(12_340)).toBe('12.3K');
+  });
+});
+
+describe('G-26: an empty page says what to do next', () => {
+  it.each<[ArmyTab, string]>([['LAB', 'RESEARCH_LAB'], ['REPAIR', 'REPAIR_YARD'], ['CAPSULES', 'CAPSULE_LAB'], ['WORKSHOP', 'MODULE_WORKSHOP']])(
+    '%s without its building opens the building list at that building\'s shelf', (tab, building) => {
+      const doc = settleDoc(starterBase(T0), T0);
+      const onBuild = vi.fn();
+      render(<ArmySheet view={armyView({ ...doc, econ: { ...doc.econ, buildings: doc.econ.buildings.filter((b) => b.type !== building) } }, T0)} now={T0} tab={tab}
+        held={{ alloy: 0, crystal: 0, deuterium: 0, gem: 0 }} onTab={vi.fn()} onOpenTree={vi.fn()} onBuild={onBuild} onCommand={vi.fn()} onClose={vi.fn()} />);
+      fireEvent.click(screen.getByRole('button', { name: i18n.t('base2.shop.open') }));
+      expect(onBuild).toHaveBeenCalledWith(building);
+    });
+
+  it('a dock with nobody hurt and a log with no battle say what will stand there', async () => {
+    openArmy('REPAIR');
+    expect(screen.getByText(i18n.t('base2.army.noWoundedHint'))).toBeInTheDocument();
+    cleanup();
+    const api = new Api({ fetch: vi.fn(() => Promise.resolve(new Response('[]', { headers: { 'content-type': 'application/json' } }))) });
+    vi.spyOn(api, 'v2RaidLog').mockResolvedValue([]);
+    render(wired(<BattleLogSheet now={T0} onWatch={vi.fn()} onClose={vi.fn()} />, api));
+    expect(await screen.findByText(i18n.t('base2.log.emptyHint'))).toBeInTheDocument();
+  });
+
+  it('a line with nothing more to say leaves no empty paragraph', () => {
+    const { container } = render(<EmptyState art="/x.webp" title="Nothing" body="" />);
+    expect(container.querySelector('p')).toBeNull();
+  });
+});
+
+describe('G-20: a list wears the picture of the key that opened it', () => {
+  it('the Army and the battle log', () => {
+    openArmy('SHIPYARD');
+    expect(document.querySelector('.gk-sheet__art')).toHaveAttribute('src', V2_ART.army);
+    cleanup();
+    render(wired(<BattleLogSheet now={T0} onWatch={vi.fn()} onClose={vi.fn()} />));
+    expect(document.querySelector('.gk-sheet__art')).toHaveAttribute('src', V2_ART.log);
   });
 });

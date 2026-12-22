@@ -144,6 +144,21 @@ Boyalı çerçeve ve kesik köşe; amberin tek ana hamle rengi olması; bina Bil
 - **G-17:** Kapat düğmesi kırmızı kalsın, yalnız sönsün mü?
 - **G-02:** Gövde rengi türü anlatmaya devam etsin mi? Öneri evet; taraf rengi zemine ve motor izine gelsin.
 
+## Uygulama durumu (2026-12-22, `feat/v2-visual-audit`)
+
+**Yapıldı:** G-01, G-02, G-04, G-05, G-06, G-07, G-08, G-10, G-11, G-12, G-14, G-15, G-16, G-17, G-20, G-21, G-22, G-23, G-24, G-25, G-26, G-27, G-28, G-29, G-30. G-13'ün yalnız Ordu düğmesi yapıldı.
+
+**Yapılmadı:**
+
+- **G-09, G-18:** owner istemedi.
+- **G-03:** tüm üs ve filo 350 px'e birlikte sığmıyor. Kamera owner'ın 2026-12-22 seçimiyle (filo ve Komuta Merkezi) kaldı.
+- **G-13, galaksi kümesi:** iki sütun owner'ın 2026-11-16 kararı. Tek sütun için onay gerekiyor.
+- **G-19:** bulgu yanlıştı. Boştaki tersane ve laboratuvarın işareti, plaka kenarında da aile rengi zaten var.
+
+**Rapordan sapmalar:** G-23'te oklar yerinde kaldı, zaten meydanların ortasındalar (owner 2026-12-07). G-15'te balon, eğitimde kilitli olan alt menünün üstüne biniyor.
+
+**Denetimde olmayan üç düzeltme:** üste kalkan rozeti iki kez çıkıp kupayı örtüyordu; mağazada sekme değişince panel zıplıyordu; araştırma ağacının sağ sütunu telefonda kesiliyordu.
+
 ## Kaynaklar
 
 - El kitabı: UI-01, UI-12, UI-13, UI-14, AC-02. Reduced motion ve hale önerileri owner kuralları gereği uygulanmadı.

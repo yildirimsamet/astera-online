@@ -139,9 +139,9 @@ describe('Gem shop UI and TopBar gem entry', () => {
     expect(container.querySelector('[data-gem-shop]')).not.toBeNull();
   });
 
-  it('names its two shelves apart from the store itself: looks and gems', () => {
+  it('names its two shelves on the one row with the inventory: looks and gems (G-12)', () => {
     wrap(<SkinShopContent collection={{ ownedSkinIds: [], planets: [] }} commander="Samet" onOpenInventory={vi.fn()} showGemsTab />);
-    expect(screen.getAllByRole('tab', { name: i18n.t('menu.skinsShopLabel') })).toHaveLength(1);
+    expect(screen.queryByRole('tab', { name: i18n.t('menu.skinsShopLabel') })).toBeNull();
     expect(screen.getByRole('tab', { name: i18n.t('skins.looksTab') })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByRole('tab', { name: i18n.t('skins.gemsTab') })).toBeInTheDocument();
   });

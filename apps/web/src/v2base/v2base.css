@@ -131,9 +131,10 @@
   top: calc(var(--v2-top-h, 48px) + 46px);
   bottom: auto;
 }
+/* Over a page it stands on the dock, which is locked then: the purses and the page's title stay in sight (G-15, visual audit 2026-12-22). */
 .v2-npc-coach[data-v2-dock='sheet'] {
-  top: calc(env(safe-area-inset-top, 0px) + 8px);
-  bottom: auto;
+  top: auto;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 10px);
 }
 .v2-npc-coach[data-v2-dock='top'] .v2-npc-speech,
 .v2-npc-coach[data-v2-dock='sheet'] .v2-npc-speech {
@@ -511,6 +512,16 @@ button.v2-info__new { background: none; border: 0; padding: 0; color: inherit; c
 .v2-tree__root img { width: 62px; height: 62px; object-fit: contain; filter: drop-shadow(0 3px 2px var(--gk-metal-shadow)); }
 .v2-tree__root[data-open='off'] img { filter: grayscale(1) brightness(0.6); }
 .v2-tree__root .v2-tree__label { margin-top: 1px; font-size: 14px; font-weight: 700; line-height: 1.1; color: var(--gk-ink); text-shadow: 0 1px 2px var(--gk-outline); white-space: nowrap; }
+.v2-tree__root .v2-tree__need { display: inline-flex; align-items: center; gap: 3px; margin-top: 2px; padding: 1px 6px; border: 1px solid var(--gk-metal-edge); border-radius: 3px; background: var(--gk-void); font-size: 12px; line-height: 1.2; color: var(--gk-warn); white-space: nowrap; }
+.v2-tree__need .gk-glyph { width: 11px; height: 11px; }
+/* From afar a name would be 6 px high: the picture stands alone, larger, and its levels under it (G-10). */
+.v2-tree__world[data-far] :is(.v2-tree__name, .v2-tree__mark) { display: none; }
+.v2-tree__world[data-far] .v2-tree__node { justify-content: center; }
+.v2-tree__world[data-far] .v2-tree__icon { width: 74px; height: 74px; }
+.v2-tree__world[data-far] .v2-tree__icon img { width: 74px; height: 74px; }
+.v2-tree__world[data-far] .v2-tree__label { font-size: 19px; }
+.v2-tree__world[data-far] :is(.v2-tree__need, .v2-tree__count) { font-size: 19px; }
+.v2-tree__zoom { position: absolute; right: var(--gk-gutter); bottom: var(--gk-s3); }
 .v2-tree__root .v2-tree__count { font-size: 12px; line-height: 1.2; color: var(--gk-ink-2); }
 
 .v2-tree__node {
@@ -568,10 +579,6 @@ button.v2-info__new { background: none; border: 0; padding: 0; color: inherit; c
 .v2-tree-card__cost { display: inline-flex; align-items: center; justify-content: flex-end; gap: 3px; white-space: nowrap; }
 .v2-tree-card__cost img { width: 14px; height: 14px; object-fit: contain; }
 
-.v2-tree-door { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--gk-s2); }
-.v2-tree-door__branch { display: grid; justify-items: center; gap: 2px; padding: var(--gk-s2); border: 1px solid var(--gk-glass-edge); border-radius: var(--gk-r-sm); background: var(--gk-glass); }
-.v2-tree-door__name { font-size: var(--gk-t-small); color: var(--gk-ink-2); }
-.v2-tree-door__levels { font-size: var(--gk-t-lead); color: var(--gk-ink); }
 
 /* THE NAME OVER A CHOSEN BUILDING (owner 2026-12-09 S1, CoC's tag): white name with a hard dark outline, the level
    under it in the accent; it floats above the roof and never takes a touch. No plate, no glow. */

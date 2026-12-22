@@ -143,7 +143,6 @@ export const skins = {
   ice: "アイス",
   toxic: "毒霧",
   desert: "砂漠",
-  collections: "惑星の外観コレクション",
   collected: "所持済み",
   elementalWorlds: "元素の惑星",
   elementalDescription: "炎、氷、毒、砂。自然の力が形作った4種類の惑星です。",

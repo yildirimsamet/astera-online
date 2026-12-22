@@ -107,6 +107,15 @@ describe('the wired top of the shell', () => {
     expect(chips.closest('[data-hud-badges]')).toHaveClass('gk-hudcol');
   });
 
+  /** Visual audit 2026-12-22: over the base two shields stood on one line, the bar's covering the trophies. */
+  it('says the shield over the galaxy, and leaves it to the base\'s own line on the base', () => {
+    shieldUntil = new Date(Date.now() + 2.5 * 3_600_000);
+    const { container, rerender } = render(<HudTop commander="Samet" {...handlers()} />, { wrapper: ToastProvider });
+    expect(container.querySelector('[data-status-line]')).not.toBeNull();
+    rerender(<HudTop commander="Samet" {...handlers()} onBase />);
+    expect(container.querySelector('[data-status-line]')).toBeNull();
+  });
+
   it('includes native monument flights on the Now line without a planet mission', () => {
     planet = { ...planet, rulesetVersion: 16 };
     const now = Date.now(), arriveAt = new Date(now + 9 * 60_000), id = '00000000-0000-4000-8000-000000000001';

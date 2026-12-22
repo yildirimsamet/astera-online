@@ -3,10 +3,11 @@ import { useTranslation } from 'react-i18next';
 import { GameTabs } from '../game-ui/index.js';
 import { capabilities } from '../platform/runtime.js';
 
-/** Both existing cosmetic screens share one visible switch, above their categories: the kit's tabs. */
-export function CosmeticNavigation({ active, onShop, onInventory }: {
-  active: 'shop' | 'inventory';
+/** The shop's rooms on one row of tabs, above their categories: the looks, the gems where they are sold, the inventory (G-12). */
+export function CosmeticNavigation({ active, onShop, onGems, onInventory }: {
+  active: 'shop' | 'gems' | 'inventory';
   onShop: () => void;
+  onGems?: (() => void) | undefined;
   onInventory: () => void;
 }) {
   const { t } = useTranslation();
@@ -22,11 +23,12 @@ export function CosmeticNavigation({ active, onShop, onInventory }: {
       <GameTabs
         label={t('skins.collection')}
         tabs={[
-          { id: 'shop', label: t('menu.skinsShopLabel') },
-          { id: 'inventory', label: t('menu.skinsInventoryLabel') },
+          { id: 'shop' as const, label: t(onGems ? 'skins.looksTab' : 'menu.skinsShopLabel') },
+          ...(onGems ? [{ id: 'gems' as const, label: t('skins.gemsTab') }] : []),
+          { id: 'inventory' as const, label: t('menu.skinsInventoryLabel') },
         ]}
         value={active}
-        onChange={(id) => { (id === 'shop' ? onShop : onInventory)(); }}
+        onChange={(id) => { (id === 'shop' ? onShop : id === 'gems' ? onGems : onInventory)?.(); }}
       />
     </div>
   );

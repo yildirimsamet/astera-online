@@ -143,7 +143,6 @@ export const skins = {
   ice: 'Buz',
   toxic: 'Zehir',
   desert: 'Çöl',
-  collections: 'Gezegen koleksiyonları',
   collected: 'sende',
   elementalWorlds: 'Element Gezegenleri',
   elementalDescription: 'Ateş, buz, zehir ve kum. Doğanın güçleriyle şekillenen dört dünya.',

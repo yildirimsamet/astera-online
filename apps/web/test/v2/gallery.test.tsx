@@ -26,7 +26,7 @@ describe('the v2 gallery', () => {
 
   it.each(['skin-shop', 'skin-shop-live'])('quotes every non-Turkey country skin in EUR in %s', (view) => {
     render(<ToastProvider><Gallery view={view} /></ToastProvider>);
-    fireEvent.click(screen.getByRole('tab', { name: /country worlds/i }));
+    expect(screen.getByRole('region', { name: /country worlds/i })).toBeInTheDocument();
     for (const name of ['Germany', 'France', 'Spain', 'Japan']) {
       expect(screen.getByRole('button', { name: new RegExp(`${name}.*€2\\.99`, 'i') })).toBeInTheDocument();
     }

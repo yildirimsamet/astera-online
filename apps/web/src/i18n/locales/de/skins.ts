@@ -143,7 +143,6 @@ export const skins = {
   ice: 'Eis',
   toxic: 'Giftig',
   desert: 'Wüste',
-  collections: 'Planetenkollektionen',
   collected: 'im Besitz',
   elementalWorlds: 'Elementare Welten',
   elementalDescription: 'Feuer, Eis, Gift und Sand. Vier Welten aus Urgewalten.',

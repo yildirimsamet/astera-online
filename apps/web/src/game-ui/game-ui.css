@@ -19972,7 +19972,7 @@ html[data-hud-stage="2"] [data-dock] {
 .gk-skin .gk-sheet__foot { border-top: 0; background: none; }
 .gk-skin .gk-sheet__foot::before { display: none; }
 
-/* tabs: the painted plate, the open one with its teal bar; tight letters, so a long name keeps its word (no "TAMİRHAN-E") */
+/* tabs: the painted plate (the open one: G-21 at the end of this file); tight letters, so a long name keeps its word (no "TAMİRHAN-E") */
 .gk-skin .gk-tab {
   border: 2px solid transparent;
   border-radius: 0;
@@ -19982,8 +19982,6 @@ html[data-hud-stage="2"] [data-dock] {
   padding: 0 3px;
   letter-spacing: 0;
 }
-.gk-skin .gk-tab[aria-selected='true'],
-.gk-skin .gk-tab[aria-checked='true'] { border-image-source: url('/assets/v2base/kit/tab-on.webp'); }
 .gk-skin .gk-tab:active,
 .gk-skin .gk-tab[aria-selected='true']:active,
 .gk-skin .gk-tab[aria-checked='true']:active { background: none; box-shadow: none; }
@@ -20544,3 +20542,23 @@ html[data-hud-stage="2"] [data-dock] {
 /* G-22: how many came back stands across from the fleet's title. */
 .gk-result__fleethead { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .gk-result__fleethead > b { font-size: var(--gk-t-body); color: var(--gk-ink); }
+
+/* G-16: what waits is taken from under the title, wherever the list stands. */
+.gk-rewards__all { position: sticky; top: calc(-1 * var(--gk-s3)); z-index: 3; padding-block: 4px; background: var(--gk-window); }
+/* G-12: the look, its name and its price on the first screen; its story after them. */
+.gk-shop__about { margin-top: 0; }
+
+/* G-17: the way out keeps its red, a step quieter and smaller than the page's own press; the 44 px it answers in stays. */
+.gk-skin .gk-sheet__head > .gk-round:last-child .gk-round__face,
+.gk-skin [data-sheet-close].gk-round .gk-round__face,
+.gk-focus.gk-skin .gk-focus__clear .gk-round .gk-round__face { width: 30px; height: 30px; filter: saturate(0.6) brightness(0.8); }
+
+/* G-21: the blue face is a button's. The open tab is the same dark plate with bright letters over a teal bar. */
+.gk-skin .gk-tab[aria-selected='true'],
+.gk-skin .gk-tab[aria-checked='true'] { color: var(--gk-ink); }
+.gk-skin .gk-tab[aria-selected='true']::before,
+.gk-skin .gk-tab[aria-checked='true']::before { content: ''; position: absolute; right: 14%; bottom: 1px; left: 14%; height: 3px; background: var(--gk-self); }
+.gk-skin .gk-choices--sm > .gk-tab[aria-checked='true'] { background: none; box-shadow: none; }
+
+/* G-20: a page as tall as the screen cut the chips and keys under the top bar in half: they wait while it is open. */
+.v2-shell:has([data-sheet-panel][data-detent='full'][data-placement='page']) :is([data-hud-badges], [data-galaxy-top-corners], .v2-base__chips) { visibility: hidden; }

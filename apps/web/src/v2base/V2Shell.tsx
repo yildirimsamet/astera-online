@@ -31,7 +31,6 @@ import { ShopSheet } from './ShopSheet.js';
 import { ArmySheet, type ArmyTab } from './ArmySheet.js';
 import { armyView, readyArmy } from './armyModel.js';
 import { TreeScreen } from './TreeScreen.js';
-import { treeView } from './treeModel.js';
 import { readLogSeen, unseenDefences, writeLogSeen } from './replay.js';
 import { RaidSheet } from './RaidSheet.js';
 import { ArrivalCurtain, ScenePending } from './sceneReady.js';
@@ -801,7 +800,7 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
           </div>
           <div className={focusControl === 'ARMY' ? 'v2-tutorial__cue' : guided ? 'v2-tutorial-dim' : undefined}
             {...(focusControl === 'ARMY' ? { 'data-tutorial-cue': 'army', 'data-tutorial-target': 'active' } : {})}>
-            <RoundButton art={V2_ART.army} label={t('base2.army.open')} onPress={openArmyForTutorial} />
+            <ActionTile size="corner" art={V2_ART.army} label={t('base2.army.open')} onPress={openArmyForTutorial} />
           </div>
         </div>
       )}
@@ -809,10 +808,10 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
         onShowBase={(planetId) => { setLogOpen(false); game?.showWorld?.(planetId); }} onClose={() => { setLogOpen(false); }} />}
       {orders}
       {armyTab && (
-        <ArmySheet view={armyView(settled, now)} tree={treeView(settled, now)} now={now} tab={armyTab} held={have}
+        <ArmySheet view={armyView(settled, now)} now={now} tab={armyTab} held={have}
           guideShip={guided && lesson === 'TRAIN_SWARM' ? 'SWARM' : guided && lesson === 'TRAIN_BULWARK' ? 'BULWARK' : guided && lesson === 'TRAIN_SNIPER' ? 'SNIPER' : null}
           guideWaiting={guided && lesson === 'TRAIN_WAIT'}
-          onTab={setArmyTab} onOpenTree={() => { setTreeOpen(true); }}
+          onTab={setArmyTab} onOpenTree={() => { setTreeOpen(true); }} onBuild={(type) => { setArmyTab(null); onShopShelf(shelfOf(type)); }}
           onCommand={(cmd) => {
             if (send(cmd)) {
               if (cmd.kind === 'TRAIN' || cmd.kind === 'FINISH_RESEARCH' || cmd.kind === 'MAKE_CAPSULE' || cmd.kind === 'REPAIR') {

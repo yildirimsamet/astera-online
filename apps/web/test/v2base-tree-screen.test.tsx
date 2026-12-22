@@ -7,7 +7,6 @@ import {
 import { ArmySheet } from '../src/v2base/ArmySheet.js';
 import { armyView } from '../src/v2base/armyModel.js';
 import { TreeScreen } from '../src/v2base/TreeScreen.js';
-import { treeView } from '../src/v2base/treeModel.js';
 import { base2 as deBase2 } from '../src/i18n/locales/de/base2.js';
 import { base2 as enBase2 } from '../src/i18n/locales/en/base2.js';
 import { base2 as esBase2 } from '../src/i18n/locales/es/base2.js';
@@ -87,13 +86,19 @@ describe('TreeScreen canvas', () => {
   it('greys a locked node and says why: the trunk levels still missing, the chain step, the branch levels', () => {
     open(base({ ORE_YIELD: 1 }));
     expect(nodeButton('THRUSTERS')).toHaveAttribute('data-state', 'locked');
-    // T-11 (review 2026-12-11, UI-12): gate badge names the source branch + carries a lock glyph so "1/4" is not misread as level pips.
-    const branchMark = nodeButton('THRUSTERS').querySelector('.v2-tree__mark');
-    expect(branchMark?.textContent).toBe('Core 1/4');
-    expect(branchMark?.querySelector('svg')).not.toBeNull();
+    // T-11 (review 2026-12-11, UI-12) and G-10 (visual audit 2026-12-22): what a whole branch waits for is said once, on
+    // its root; its nodes wear the lock alone.
+    expect(nodeButton('THRUSTERS').querySelector('.v2-tree__mark')).toBeNull();
+    expect(nodeButton('THRUSTERS').querySelector('.v2-tree__lock svg')).not.toBeNull();
+    for (const root of ['BRANCH_ATTACK', 'BRANCH_DEFENCE']) {
+      const need = document.querySelector(`[data-root="${root}"] .v2-tree__need`);
+      expect(need?.textContent).toBe('Core 1/4');
+      expect(need?.querySelector('svg')).not.toBeNull();
+    }
     expect(nodeButton('ORE_YIELD')).toHaveAttribute('data-state', 'open');
     cleanup();
     open(base({ ...TRUNK, THRUSTERS: 1 }));
+    expect(document.querySelector('.v2-tree__need'), 'an open branch asks for nothing').toBeNull();
     expect(nodeButton('FUEL_CYCLE')).toHaveAttribute('data-state', 'locked');
     const chainMark = nodeButton('FUEL_CYCLE').querySelector('.v2-tree__mark');
     expect(chainMark?.textContent).toContain('1/2');
@@ -109,6 +114,19 @@ describe('TreeScreen canvas', () => {
     expect(nodeButton('WIDE_STORES')).toHaveAttribute('data-state', 'running');
     expect(nodeButton('WIDE_STORES').textContent).toMatch(/2/);
     expect(nodeButton('ORE_YIELD')).toHaveAttribute('data-state', 'maxed');
+  });
+
+  it('steps back to the whole tree and near again with one key; from afar the names give way to the pictures (G-10)', () => {
+    open(base());
+    const world = document.querySelector<HTMLElement>('[data-tree-world]')!;
+    const canvas = document.querySelector<HTMLElement>('[data-tree-canvas]')!;
+    for (const [side, px] of [['clientWidth', 350], ['clientHeight', 680]] as const) Object.defineProperty(canvas, side, { configurable: true, value: px });
+    fireEvent(window, new Event('resize'));
+    expect(world).not.toHaveAttribute('data-far');
+    fireEvent.click(screen.getByRole('button', { name: 'Whole tree' }));
+    expect(world).toHaveAttribute('data-far');
+    fireEvent.click(screen.getByRole('button', { name: 'Closer' }));
+    expect(world).not.toHaveAttribute('data-far');
   });
 
   it('closes with the close button', () => {
@@ -232,19 +250,18 @@ describe('TreeScreen node card', () => {
 });
 
 describe('Lab door to the tree', () => {
-  it('replaces the old specialisation segment: three branch counters and a button that opens the tree', () => {
+  it('replaces the old specialisation segment: "Tree" opens the tree itself, no page between (G-10)', () => {
     const doc = base({ ...TRUNK, THRUSTERS: 3 });
     const onOpenTree = vi.fn();
     render(
-      <ArmySheet view={armyView(doc, T0)} tree={treeView(doc, T0)} now={T0} tab="LAB" held={HELD}
-        onTab={() => undefined} onOpenTree={onOpenTree} onCommand={() => undefined} onClose={() => undefined} />,
+      <ArmySheet view={armyView(doc, T0)} now={T0} tab="LAB" held={HELD}
+        onTab={() => undefined} onOpenTree={onOpenTree} onBuild={() => undefined} onCommand={() => undefined} onClose={() => undefined} />,
     );
     expect(screen.queryByRole('radio', { name: 'Specialisation' })).toBeNull();
     fireEvent.click(screen.getByRole('radio', { name: 'Tree' }));
-    expect(screen.getByText('4/12')).toBeInTheDocument();
-    expect(screen.getByText('3/25')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Open the tree' }));
     expect(onOpenTree).toHaveBeenCalledTimes(1);
+    // Back from it the Lab stands on its ships, not on an empty page.
+    expect(screen.getByRole('radio', { name: 'Ships' })).toHaveAttribute('aria-checked', 'true');
   });
 
   it('shows the running node in the Lab with its own painting and a gem finish', () => {
@@ -252,8 +269,8 @@ describe('Lab door to the tree', () => {
     if (!started.ok) throw new Error(started.code);
     const onCommand = vi.fn<(cmd: BaseCommand) => void>();
     const { container } = render(
-      <ArmySheet view={armyView(started.doc, T0)} tree={treeView(started.doc, T0)} now={T0} tab="LAB" held={HELD}
-        onTab={() => undefined} onOpenTree={() => undefined} onCommand={onCommand} onClose={() => undefined} />,
+      <ArmySheet view={armyView(started.doc, T0)} now={T0} tab="LAB" held={HELD}
+        onTab={() => undefined} onOpenTree={() => undefined} onBuild={() => undefined} onCommand={onCommand} onClose={() => undefined} />,
     );
     expect(container.querySelector('img[src="/assets/v2base/tree/THRUSTERS.webp"]')).not.toBeNull();
     expect(screen.getByText(/Researching: Thrusters/)).toBeInTheDocument();

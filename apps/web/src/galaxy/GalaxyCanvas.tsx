@@ -1718,7 +1718,7 @@ export function GalaxyPlanetName({ node, compact = false }: { node: PlanetNode; 
   const { t } = useTranslation();
   return (
     <span className={`${compact ? 'font-v2-ui' : 'legend'} text-micro font-normal text-v2-ink-2 flex max-w-full items-center gap-1.5`}>
-      <span className="truncate">{node.name}</span>
+      <span className="truncate" lang="en">{node.name}</span>
       {node.isOwned && node.faulty ? (
         <span
           data-colony-fault-icon

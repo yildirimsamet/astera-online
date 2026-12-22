@@ -181,6 +181,12 @@ function RewardGoals({ commander, onGo }: { commander: string; onGo?: ((gate: Re
   const podChain = pod ? chains.find((chain) => chain.tiers.some((tier) => tier.id === pod.id)) : undefined;
 
   return <div data-v2-rewards className="gk-rewards">
+    {/* The badge that led here counts these: taking them all stays under the title while the list scrolls (G-16). */}
+    {opened === null && ready.length > 1 && <div className="gk-rewards__all">
+      <GameButton tone="self" wide heavy glyph="crate" pending={claimAll.isPending}
+        disabledReason={claim.isPending ? t('rewards.takeAll', { count: ready.length }) : null}
+        onPress={onClaimAll}>{t('rewards.takeAll', { count: ready.length })}</GameButton>
+    </div>}
     {/* A ready commander box is what the gift icon called for: it stands first; a waiting one below (owner 2026-11-18). */}
     {boxReady && <WelcomeWeek />}
     {pod && <div className="gk-rewards__pod">
@@ -201,9 +207,6 @@ function RewardGoals({ commander, onGo }: { commander: string; onGo?: ((gate: Re
         onOpen={() => { setOpened(pod); onClaim(pod.id); }}>
         <PrizeLine alloy={pod.alloy} crystal={pod.crystal} deuterium={pod.deuterium} gems={pod.gems} />
       </RewardPod>
-      {opened === null && ready.length > 1 && <GameButton tone="self" wide heavy glyph="crate" pending={claimAll.isPending}
-        disabledReason={claim.isPending ? t('rewards.takeAll', { count: ready.length }) : null}
-        onPress={onClaimAll}>{t('rewards.takeAll', { count: ready.length })}</GameButton>}
     </div>}
     <dl className="gk-cmdr__cells gk-well gk-rewards__sum">
       <div className="gk-cmdr__cell" {...(ready.length > 0 ? { 'data-on': '' } : {})}>

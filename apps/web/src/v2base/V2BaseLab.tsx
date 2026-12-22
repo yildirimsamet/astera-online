@@ -20,7 +20,6 @@ import { MeydanSimScreen } from './MeydanSimScreen.js';
 import { PadRocket } from './PadRocket.js';
 import { ParkedFleet } from './ParkedFleet.js';
 import { PracticeRaidScreen } from './PracticeRaidScreen.js';
-import { treeView } from './treeModel.js';
 import type { RocketHome } from './rocketHome.js';
 import type { ArmyCounts, Parked } from './parkedModel.js';
 import { OwnSkins } from './shipSkin.js';
@@ -85,8 +84,8 @@ function ArmyLab({ tab: first }: { tab: ArmyTab }) {
     }, ARMY_LAB_T0);
   }, []);
   return (
-    <ArmySheet view={armyView(doc, ARMY_LAB_T0)} tree={treeView(doc, ARMY_LAB_T0)} now={ARMY_LAB_T0} tab={tab} held={{ alloy: 20_000, crystal: 9_000, deuterium: 0, gem: 40 }}
-      onTab={setTab} onOpenTree={() => undefined} onCommand={() => undefined} onClose={() => undefined} />
+    <ArmySheet view={armyView(doc, ARMY_LAB_T0)} now={ARMY_LAB_T0} tab={tab} held={{ alloy: 20_000, crystal: 9_000, deuterium: 0, gem: 40 }}
+      onTab={setTab} onOpenTree={() => undefined} onBuild={() => undefined} onCommand={() => undefined} onClose={() => undefined} />
   );
 }
 

@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { galaxySchema } from '../src/api/schemas.js';
-import { GalaxyCommanderName, WorldTags } from '../src/galaxy/GalaxyCanvas.js';
+import { GalaxyCommanderName, GalaxyPlanetName, WorldTags } from '../src/galaxy/GalaxyCanvas.js';
 import { planetNodes } from '../src/galaxy/scene.js';
 
 const input = { id: 'world', name: 'Kestrel', owner: 'Mira', country: 'JP',
@@ -47,6 +47,14 @@ describe('the known commander beside a planet name', () => {
   it('does not attach a country to a neutral world', () => {
     render(<GalaxyCommanderName node={node({ kind: 'NEUTRAL', owner: 'Neutral T1', country: undefined })} />);
     expect(screen.queryByRole('img')).toBeNull();
+  });
+});
+
+/** G-25 (visual audit 2026-12-22): Turkish capitals made "THİSTLE-263" of an English world's name. */
+describe('a world\'s own name', () => {
+  it('is marked English, so its capitals are', () => {
+    render(<GalaxyPlanetName node={node({ name: 'Thistle-263' })} />);
+    expect(screen.getByText('Thistle-263')).toHaveAttribute('lang', 'en');
   });
 });
 

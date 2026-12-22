@@ -143,7 +143,6 @@ export const skins = {
   ice: 'Hielo',
   toxic: 'Tóxico',
   desert: 'Desierto',
-  collections: 'Colecciones de planetas',
   collected: 'en propiedad',
   elementalWorlds: 'Mundos elementales',
   elementalDescription: 'Fuego, hielo, veneno y arena. Cuatro mundos moldeados por la naturaleza.',
