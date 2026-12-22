@@ -19175,7 +19175,7 @@ html[data-hud-stage="2"] [data-dock] {
  * from the engines up: below --fill the hull is lit and a gold load tints it through its own shape (the rocket is the
  * mask), so the plating still shows. Full, the rocket wears a gold edge.
  */
-.gk-haul[data-cargo] { grid-template-columns: auto auto; column-gap: 7px; align-items: center; }
+.gk-haul[data-cargo] { grid-template-columns: auto auto; justify-content: start; column-gap: 7px; align-items: center; }
 .gk-haul[data-cargo] > .gk-cargo { grid-row: 1 / span 2; }
 .gk-cargo { position: relative; display: block; width: 26px; height: 74px; }
 .gk-cargo > * { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -20531,8 +20531,19 @@ html[data-hud-stage="2"] [data-dock] {
 /* G-01: before the battle the haul is one line (`HaulList row`); in the siege its column keeps one width, so the bar beside it never moves under it. */
 .gk-haul[data-row] ul { display: flex; gap: 10px; }
 .gk-haul[data-row] li { gap: 3px; }
-.gk-haul[data-row] img { width: 18px; height: 18px; }
-.gk-haul[data-cargo] { min-width: 112px; }
+.gk-haul[data-row] li img { width: 18px; height: 18px; }
+/*
+ * Before the battle the rocket stands beside what fits in it (owner 2026-12-22): it is lit as far as this base could fill
+ * it, and each amount stands over all the base has, on a bar whose gold part is what the rocket takes of it.
+ */
+.gk-haul[data-row][data-cargo] { column-gap: 8px; }
+.gk-haul[data-row] .gk-cargo { width: 21px; height: 54px; }
+.gk-haul[data-row] li:has(.gk-haul__fits) { display: grid; grid-template-columns: auto minmax(34px, auto); gap: 1px 4px; align-items: center; }
+.gk-haul[data-row] li:has(.gk-haul__fits) > img { grid-row: 1 / span 3; }
+.gk-haul__fits { grid-area: 2 / 2; height: 4px; border-radius: 1px; background: linear-gradient(90deg, var(--gk-gold) var(--share), color-mix(in srgb, var(--gk-ink) 28%, transparent) var(--share)); }
+.gk-haul .gk-haul__of { grid-area: 3 / 2; font-size: var(--gk-t-floor); color: var(--gk-ink-2); -webkit-text-stroke: 0; }
+.gk-haul li[data-capped] > .gk-display { color: var(--gk-gold); }
+.gk-haul[data-cargo]:not([data-row]) { min-width: 112px; }
 .gk-haul[data-cargo] li { white-space: nowrap; }
 
 /* G-27: no room for one more is said once by the bar; the cards step back but still read. */
@@ -20551,7 +20562,7 @@ html[data-hud-stage="2"] [data-dock] {
 /* G-17: the way out keeps its red, a step quieter and smaller than the page's own press; the 44 px it answers in stays. */
 .gk-skin .gk-sheet__head > .gk-round:last-child .gk-round__face,
 .gk-skin [data-sheet-close].gk-round .gk-round__face,
-.gk-focus.gk-skin .gk-focus__clear .gk-round .gk-round__face { width: 30px; height: 30px; filter: saturate(0.6) brightness(0.8); }
+.gk-focus.gk-skin .gk-focus__clear .gk-round .gk-round__face { width: 30px; height: 30px; filter: saturate(0.85) brightness(0.96); }
 
 /* G-21: the blue face is a button's. The open tab is the same dark plate with bright letters over a teal bar. */
 .gk-skin .gk-tab[aria-selected='true'],

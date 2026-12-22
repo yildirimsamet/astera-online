@@ -23,7 +23,7 @@ import type { SceneItem } from './baseView.js';
 import type { Focus } from './CameraRig.js';
 import { roomOf } from './hudModel.js';
 import {
-  beginBattle, cancelSide, capsuleTrayOf, cardsLocked, checkpointFailed, chooseType, commitPlan, commitRefused, confirmSide, endBattle, fleetTray, quitsEarly, scoutLeft,
+  beginBattle, cancelSide, capsuleTrayOf, cardsLocked, checkpointFailed, chooseType, commitPlan, commitRefused, confirmSide, endBattle, fleetTray, openBattle, quitsEarly, scoutLeft,
   scoutSession, selectCapsule, takeOutbox, type LiveRaid,
 } from './liveRaid.js';
 import { shieldCost } from './ownShield.js';
@@ -262,6 +262,7 @@ export function LiveRaidScreen({ raid, onRefused, onDone, onRefit }: { raid: Rai
     setPhase('COMMITTING');
     api.v2CommitRaid(raid.id, plan).then((battle) => {
       beginBattle(s, { seed: battle.seed, layout: battle.base.layout, garrisons: battle.base.garrisons, formation: battle.base.formation, loot: battle.base.loot, ...(battle.base.hold ? { hold: battle.base.hold } : {}), silenced: battle.base.silenced, ...(battle.base.boosts ? { boosts: battle.base.boosts } : {}), startedAt: Date.now() });
+      openBattle(s);
       shoot('FIELD');
       playSound('launch');
       setPhase('LIVE');
@@ -321,7 +322,9 @@ export function LiveRaidScreen({ raid, onRefused, onDone, onRefit }: { raid: Rai
   const loot = !s || phase === 'RESULT' || phase === 'GONE' ? null : siege && battle && s.loot ? liveLoot(siege, s.loot, hold ?? undefined) : s.offer && carried(s.offer);
   // The rocket beside the haul (owner 2026-12-17): empty while scouting, then what was taken of all it could carry off.
   const most = s?.loot ? carried(s.loot.total) : s?.offer ? carried(s.offer) : null;
-  const fill = loot && most ? (siege && battle && s?.loot ? cargoFill(loot, most) : 0) : undefined;
+  // Before the battle: how full what the base has would make it (owner 2026-12-22: the rocket's room decides the haul).
+  const onBase = !battle && hold && s?.offer ? s.offer : undefined;
+  const fill = loot && most ? (siege && battle && s?.loot ? cargoFill(loot, most) : onBase && hold ? cargoFill(loot, hold) : 0) : undefined;
   const tray = s && battle ? fleetTray(s).map((f) => ({ ship: f.ship, left: f.alive, level: f.level, parts: f.parts })) : [];
   const chooseCard = (ship: ShipType) => { if (s) { chooseType(s, ship); redraw(); } };
   const chooseCapsule = (capsule: CapsuleType) => { if (s) { selectCapsule(s, capsule); redraw(); } };
@@ -353,7 +356,7 @@ export function LiveRaidScreen({ raid, onRefused, onDone, onRefit }: { raid: Rai
           capsules={battle ? capsuleTrayOf(s) : []} selectedCapsule={s.selectedCapsule} onSelectCapsule={chooseCapsule} word={cargoWord ?? word ?? (opening?.key === 'siege' ? { id: opening.id, text: t('base2.battle.siege') } : stage)}
           clock={phase === 'LIVE' && !score ? null : { label: t(phase === 'LIVE' ? 'base2.live.ends' : s.step === 'SIDE' ? 'base2.live.sideEnds' : 'base2.live.starts'),
             value: phase === 'LIVE' && score ? countdown(score.secondsLeft * 1000) : step ? countdown(step.seconds * 1000) : '…' }}
-          score={score} force={force} haul={loot ? { title: t(siege && battle ? (hold ? 'base2.live.cargo' : 'base2.live.loot') : 'base2.live.offer'), amounts: loot, fill } : null}
+          score={score} force={force} haul={loot ? { title: t(siege && battle ? (hold ? 'base2.live.cargo' : 'base2.live.loot') : onBase ? 'base2.live.inRocket' : 'base2.live.offer'), amounts: loot, fill, base: onBase } : null}
           hint={phase === 'SCOUT' && s.silenced ? t('base2.live.silenced') : null}
           plan={scout?.plan ?? null} ask={scout?.ask ?? null}
           out={phase === 'SCOUT' ? { label: t('base2.live.retreat'), ask: false, onOut: retreat }

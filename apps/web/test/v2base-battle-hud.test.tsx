@@ -60,7 +60,7 @@ describe('the battle screen', () => {
   });
 
   /** G-01: the haul's column, its rocket and the clock lay over the fleet the line-up answers. */
-  it('before the battle the haul is one short line and no rocket stands beside it; in the battle its column and rocket are back', () => {
+  it('before the battle the haul is one short line; in the battle its column is back', () => {
     const haul = { title: 'Alınabilecek', amounts: { ALLOY: 144_000, CRYSTAL: 143_960, DEUTERIUM: 400 }, fill: 0 };
     const { rerender } = render(<BattleHud {...base} score={null} haul={haul} />);
     const list = () => screen.getByRole('list', { name: 'Alınabilecek' });
@@ -68,10 +68,24 @@ describe('the battle screen', () => {
     expect(list()).toHaveTextContent('144K144K400');
     // Spoken whole: the short figure is for the eye.
     expect(within(list()).getAllByRole('listitem')[0]).toHaveAccessibleName(/144,000/);
-    expect(document.querySelector('.gk-cargo')).toBeNull();
     rerender(<BattleHud {...base} haul={haul} />);
     expect(list().closest('.gk-haul')).not.toHaveAttribute('data-row');
     expect(document.querySelector('.gk-cargo')).not.toBeNull();
+  });
+
+  /** Owner 2026-12-22: "kapsül depo miktarın da yağmalayabileceğin kaynak miktarını belirliyor", told by the picture. */
+  it('before the battle the rocket stands beside what fits in it, each amount over all the base has', () => {
+    const haul = { title: 'Sığan', amounts: { ALLOY: 25_000, CRYSTAL: 20_000, DEUTERIUM: 0 }, base: { ALLOY: 100_000, CRYSTAL: 20_000, DEUTERIUM: 0 }, fill: 0.9 };
+    render(<BattleHud {...base} score={null} haul={haul} />);
+    expect(document.querySelector<HTMLElement>('.gk-cargo')?.style.getPropertyValue('--fill')).toBe('90%');
+    const [alloy, crystal, deuterium] = within(screen.getByRole('list', { name: 'Sığan' })).getAllByRole('listitem');
+    expect(alloy).toHaveTextContent('25K/100K');
+    expect(alloy).toHaveAccessibleName(/25,000.*100,000/);
+    expect(alloy!.querySelector<HTMLElement>('.gk-haul__fits')?.style.getPropertyValue('--share')).toBe('25%');
+    expect(alloy, 'the rocket is what stops it').toHaveAttribute('data-capped');
+    expect(crystal!.querySelector<HTMLElement>('.gk-haul__fits')?.style.getPropertyValue('--share')).toBe('100%');
+    expect(crystal).not.toHaveAttribute('data-capped');
+    expect(deuterium, 'nothing there is nothing held back').not.toHaveAttribute('data-capped');
   });
 
   it('asks before it ends a battle under way, and goes on when told no', () => {

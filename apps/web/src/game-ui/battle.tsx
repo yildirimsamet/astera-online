@@ -143,6 +143,8 @@ export interface HaulRow {
   /** A figure that rolls up to each new value instead of jumping, drawn with `format`; `value` is what is spoken. */
   amount?: number;
   format?: (n: number) => string;
+  /** Before the battle: all of it the base has (drawn after the amount) and the share of that the rocket takes, 0–1. */
+  of?: { text: string; share: number };
 }
 
 function HaulLine({ row }: { row: HaulRow }) {
@@ -154,10 +156,13 @@ function HaulLine({ row }: { row: HaulRow }) {
     previous.current = row.amount;
   }, [row.amount]);
   const rolling = row.amount !== undefined && row.format !== undefined;
+  const share: CssVars = row.of ? { '--share': `${String(Math.round(row.of.share * 1000) / 10)}%` } : {};
   return (
-    <li aria-label={`${row.label} ${row.value}`}>
+    <li aria-label={`${row.label} ${row.value}`} data-capped={(row.of !== undefined && row.of.share < 1) || undefined}>
       <img key={grew} src={row.art} alt="" draggable={false} {...(grew > 0 ? { 'data-grew': grew } : {})} />
       <span className="gk-num gk-display" aria-hidden="true">{rolling ? row.format?.(counted) : row.value}</span>
+      {row.of && <span className="gk-haul__of gk-num" aria-hidden="true">/{row.of.text}</span>}
+      {row.of && <span className="gk-haul__fits" style={share} aria-hidden="true" />}
     </li>
   );
 }

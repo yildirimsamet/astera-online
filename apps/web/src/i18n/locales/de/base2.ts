@@ -460,6 +460,8 @@ export const base2 = {
     noRoom: "Lager voll, geht verloren",
     fits: "{{amount}} passen ins Lager, der Rest geht verloren",
     offer: "Zu holen",
+    inRocket: "Passt in deine Rakete",
+    inRocketOf: "{{taken}} passt hinein, die Basis hat {{all}}",
     cargoFill: "Frachtrakete zu {{percent}} % voll",
     attack: "Angreifen",
     scout: "Erkunden",

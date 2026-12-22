@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { modelOf, type SiteStage } from './buildingModels.js';
 import { outlineVertex } from './outlineShader.js';
-import { rimOf } from './shipLook.js';
 
 /**
  * THE BORDER ROUND A BUILDING (owner 2026-12-10: "gemilerin dış outline'ı gibi... ince olacak, hafif fark edilecek,
@@ -10,21 +9,28 @@ import { rimOf } from './shipLook.js';
  * it shows only at the outer edge.
  *
  * It tells the building's group (owner 2026-12-22, players could not tell the white models apart): wider than the
- * 0.5 px of 2026-12-13, its colour halfway between the model's own paint (`ink`, measured by assets/pipeline/intake.py,
- * as vivid as `VIVID` draws it) and its group's colour, a tone lighter. The paint alone turned alloy's orange into the
- * defences' red. Far off it thins with the building (`metres` wide, `farPx` at the least): at 1.5 px everywhere it
+ * 0.5 px of 2026-12-13, its colour the model's own paint (`ink`, measured by assets/pipeline/intake.py, as vivid as
+ * `VIVID` draws it) leaning `RIM_LEAN` of the way to its group's colour, and light enough to read on the ground. Far off it thins with the building (`metres` wide, `farPx` at the least): at 1.5 px everywhere it
  * swallowed the small buildings of the siege's far view.
  */
 export const BUILDING_OUTLINE = { devicePx: 1.5, farPx: 0.5, metres: 0.08, back: 0.3 } as const;
 export const BUILDING_OUTLINE_VERTEX = outlineVertex(BUILDING_OUTLINE.back.toFixed(2),
   `clamp(${BUILDING_OUTLINE.metres.toFixed(2)} * projectionMatrix[1][1] * uScreen.y * 0.5 / clip.w, ${BUILDING_OUTLINE.farPx.toFixed(2)}, uPx)`);
 
+/** The border's colour as it is: without the last line it was written in the renderer's linear space and came out dark (the ships' border still is, and was chosen so). */
+export const BUILDING_OUTLINE_FRAGMENT = /* glsl */`
+  varying vec3 vInk;
+  void main() {
+    gl_FragColor = vec4(vInk, 1.0);
+    #include <colorspace_fragment>
+  }`;
+
 /**
  * The coloured parts of a building, stronger than its texture has them (owner 2026-12-22: "renklerini birazcık daha
- * doygun birazcık daha belirgin"): this much more saturated and this much lighter. White and grey plates stay as
- * they are.
+ * doygun birazcık daha belirgin"): this much more saturated and this much lighter; deep blue and violet lighter still
+ * (`deep`), for the eye sees them darkest and they sank into the ground. White and grey plates stay as they are.
  */
-export const VIVID = { saturate: 0.5, lift: 0.2 } as const;
+export const VIVID = { saturate: 0.5, lift: 0.2, deep: 0.45 } as const;
 export const VIVID_PAINT = /* glsl */`
 #ifdef VIVID
 {
@@ -32,12 +38,13 @@ export const VIVID_PAINT = /* glsl */`
   float hi = max(q.r, max(q.g, q.b));
   float paint = smoothstep(0.18, 0.45, (hi - min(q.r, min(q.g, q.b))) / max(hi, 1e-3));
   float lum = dot(q, vec3(0.2126, 0.7152, 0.0722));
-  diffuseColor.rgb = max(vec3(0.0), lum + (q - lum) * (1.0 + ${VIVID.saturate.toFixed(2)} * paint)) * (1.0 + ${VIVID.lift.toFixed(2)} * paint);
+  float deep = smoothstep(0.4, 0.65, (q.b - max(q.r, q.g)) / max(hi, 1e-3));
+  diffuseColor.rgb = max(vec3(0.0), lum + (q - lum) * (1.0 + ${VIVID.saturate.toFixed(2)} * paint)) * (1.0 + (${VIVID.lift.toFixed(2)} + ${VIVID.deep.toFixed(2)} * deep) * paint);
 }
 #endif`;
 
 /** Each group's colour and what stands in it (the prompt table, assets/pipeline/reference-prompts.md; a probe battery is painted, and fights, as a defence). */
-const GROUP_COLOUR = { CORE: '#2f62d0', ALLOY: '#e0792c', CRYSTAL: '#6fd2f2', DEUTERIUM: '#63b83a', DEFENCE: '#c5303c', TECH: '#8a55d6', ARMY: '#1f9d94' } as const;
+const GROUP_COLOUR = { CORE: '#4d86ff', ALLOY: '#ff9c1f', CRYSTAL: '#8be6ff', DEUTERIUM: '#7fdc3c', DEFENCE: '#ff2a33', TECH: '#b678ff', ARMY: '#1fd6b4' } as const;
 export const BUILDING_GROUP: Readonly<Record<string, keyof typeof GROUP_COLOUR>> = {
   COMMAND_CENTER: 'CORE', BUILDER_DOCK: 'CORE', CLAN_HANGAR: 'CORE',
   ALLOY_REFINERY: 'ALLOY', ALLOY_STORAGE: 'ALLOY', MINING_DOCK: 'ALLOY',
@@ -48,6 +55,16 @@ export const BUILDING_GROUP: Readonly<Record<string, keyof typeof GROUP_COLOUR>>
   SHIPYARD: 'ARMY', FLEET_HANGAR: 'ARMY', LAUNCH_PAD: 'ARMY', REPAIR_YARD: 'ARMY',
 };
 
+/** How far a border leans from its model's paint to its group's colour (owner 2026-12-22: halfway was too far, "B'ye doğru"). */
+const RIM_LEAN = 0.3;
+/** Paint this far (of a whole turn of hue) from its group's colour belongs to another group: that border wears the group's own. */
+const RIM_STRAY = 15 / 360;
+/** The base's ground as the screen shows it, and how far a border stands out from it (WCAG's contrast for a shape). */
+export const RIM_GROUND = '#2e3641';
+const RIM_CONTRAST = 3;
+const light = (c: THREE.Color): number => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+const RIM_LIGHT = RIM_CONTRAST * (light(new THREE.Color(RIM_GROUND)) + 0.05) - 0.05;
+
 /** The model's own paint (sRGB hex), or null for a model that carries none (agy's, still waiting for its take). */
 export const inkOf = (type: string, level = 1, site?: SiteStage): string | null => modelOf(type, level, site)?.ink ?? null;
 
@@ -55,10 +72,15 @@ export function buildingRim(type: string, level = 1, site?: SiteStage): THREE.Co
   const ink = inkOf(type, level, site);
   if (ink === null) return null;
   const group = site ? undefined : BUILDING_GROUP[type];
-  if (!group) return rimOf(ink);
+  if (!group) return new THREE.Color(ink);
   const own = new THREE.Color(ink).getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace);
   const vivid = new THREE.Color().setHSL(own.h, Math.min(1, own.s * (1 + VIVID.saturate)), own.l, THREE.SRGBColorSpace);
-  // Halfway as the eye sees it: in sRGB, not in the renderer's linear working space.
-  const mid = vivid.convertLinearToSRGB().lerp(new THREE.Color(GROUP_COLOUR[group]).convertLinearToSRGB(), 0.5).convertSRGBToLinear();
-  return rimOf(`#${mid.getHexString()}`);
+  const colour = new THREE.Color(GROUP_COLOUR[group]);
+  const apart = Math.abs(own.h - colour.getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace).h);
+  const lean = Math.min(apart, 1 - apart) > RIM_STRAY ? 1 : RIM_LEAN;
+  // Leaning as the eye sees it: in sRGB, not in the renderer's linear working space.
+  const rim = vivid.convertLinearToSRGB().lerp(colour.convertLinearToSRGB(), lean).convertSRGBToLinear();
+  const hsl = rim.getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace);
+  while (light(rim) < RIM_LIGHT) rim.setHSL(hsl.h, hsl.s, (hsl.l += 0.01), THREE.SRGBColorSpace);
+  return rim;
 }

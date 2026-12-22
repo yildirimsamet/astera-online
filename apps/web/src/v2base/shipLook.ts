@@ -114,9 +114,10 @@ export const TEAM_MARK = { ATTACK: '#6ba6ff', DEFENSE: '#ff6b81' } as const sati
 export const TEAM_SHAPE = { ATTACK: { diamond: false, reach: 1 }, DEFENSE: { diamond: true, reach: Math.sqrt(Math.PI / 2) } } as const satisfies Record<Side, { diamond: boolean; reach: number }>;
 /**
  * The side's tint right under a ship (`TeamBases`): it fades to nothing at `reach` of the ship's own size from its middle,
- * so a packed swarm's do not run together into a carpet; how strong it is in the middle; how far under the hull it lies, tiles.
+ * so a packed swarm's do not run together into a carpet; how strong it is in the middle (at 0.2 it hazed every hull's edge
+ * and the fight looked out of focus, owner 2026-12-22); how far under the hull it lies, tiles.
  */
-export const TEAM_TINT = { reach: 0.72, strength: 0.2, under: 0.4 } as const;
+export const TEAM_TINT = { reach: 0.72, strength: 0.1, under: 0.4 } as const;
 /**
  * The mark's size: this many tiles across, so it grows and shrinks with the ships as the camera comes in or goes out
  * (owner 2026-12-09 M7); about 6.9 px at a big fleet's usual 11.5 px a tile, a little under the old fixed 8 (M4). It is

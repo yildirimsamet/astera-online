@@ -460,6 +460,8 @@ export const base2 = {
     noRoom: "Depo dolu, kaybolur",
     fits: "Depoya {{amount}} sığar, gerisi kaybolur",
     offer: "Alınabilecek",
+    inRocket: "Kargo roketine sığan",
+    inRocketOf: "{{taken}} sığar, üste {{all}} var",
     cargoFill: "Kargo roketi %{{percent}} dolu",
     attack: "Saldır",
     scout: "Keşif",

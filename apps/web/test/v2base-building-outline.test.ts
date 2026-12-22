@@ -1,10 +1,9 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { BUILDING_GROUP, BUILDING_OUTLINE, BUILDING_OUTLINE_VERTEX, buildingRim, inkOf } from '../src/v2base/buildingOutline.js';
+import { BUILDING_GROUP, BUILDING_OUTLINE, BUILDING_OUTLINE_FRAGMENT, BUILDING_OUTLINE_VERTEX, RIM_GROUND, buildingRim, inkOf } from '../src/v2base/buildingOutline.js';
 import { OBSTACLES } from '@astera/rules/base2d';
 import { BUILDING_MODELS } from '../src/v2base/buildingModels.generated.js';
 import { OUTLINE_VERTEX } from '../src/v2base/Hulls.js';
-import { rimOf } from '../src/v2base/shipLook.js';
 
 /** agy's models, still waiting for their image-to-3D take: they carry no ink. */
 const OLD = new Set(['BUILDER_DOCK', 'EMP_TRAP', 'ENERGY_WALL', 'PLASMA_MINE', 'PULSE_SPRING', 'RADAR_STATION']);
@@ -33,15 +32,15 @@ describe('the border round a building', () => {
     expect(red < 15 || red > 340).toBe(true);
   });
 
-  it('a wall and a construction site wear their own paint a tone lighter; a model without ink has no border', () => {
-    expect(buildingRim('ENERGY_WALL')?.getHexString()).toBe(rimOf(inkOf('ENERGY_WALL') ?? '').getHexString());
-    expect(buildingRim('BASTION', 0, 'FRAME')?.getHexString()).toBe(rimOf(inkOf('BASTION', 0, 'FRAME') ?? '').getHexString());
+  it('a wall and a construction site wear their own paint; a model without ink has no border', () => {
+    expect(buildingRim('ENERGY_WALL')?.getHexString()).toBe(inkOf('ENERGY_WALL')?.slice(1));
+    expect(buildingRim('BASTION', 0, 'FRAME')?.getHexString()).toBe(inkOf('BASTION', 0, 'FRAME')?.slice(1));
     expect(inkOf('EMP_TRAP')).toBeNull();
     expect(buildingRim('EMP_TRAP')).toBeNull();
     expect(buildingRim('NOT_A_BUILDING')).toBeNull();
   });
 
-  /** Players could not tell the buildings apart; owner 2026-12-22: between the model's own paint and its group's colour. */
+  /** Players could not tell the buildings apart; owner 2026-12-22: the model's own paint, leaning to its group's colour. */
   describe('tells the building’s group', () => {
     const TIERS = [1, 5, 99];
     const rimHue = (type: string, level: number): number => degrees(`#${buildingRim(type, level)?.getHexString() ?? '000000'}`);
@@ -55,13 +54,21 @@ describe('the border round a building', () => {
       }
     };
     it('alloy is orange, clear of the defence red', () => {
-      between(['ALLOY_REFINERY', 'ALLOY_STORAGE', 'MINING_DOCK'], 17, 40);
-      between(['BASTION', 'THORN', 'HARPOON', 'MORTAR', 'PROBE_BATTERY', 'ARC_PYLON', 'INTERCEPT_RAMP'], -20, 12);
+      between(['ALLOY_REFINERY', 'ALLOY_STORAGE', 'MINING_DOCK'], 22, 42);
+      between(['BASTION', 'THORN', 'HARPOON', 'MORTAR', 'PROBE_BATTERY', 'ARC_PYLON', 'INTERCEPT_RAMP'], -15, 6);
+    });
+    it('reads on the base’s dark ground: 3 to 1 at the least (owner 2026-12-22: the blue and the violet did not)', () => {
+      const light = (c: THREE.Color) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+      const ground = light(new THREE.Color(RIM_GROUND));
+      for (const type of Object.keys(BUILDING_GROUP)) for (const level of TIERS) {
+        const rim = buildingRim(type, level);
+        if (rim) expect((light(rim) + 0.05) / (ground + 0.05), `${type} ${level}`).toBeGreaterThanOrEqual(3);
+      }
     });
     it('crystal is ice blue, deuterium green, tech violet, army teal, the core navy blue', () => {
       between(['CRYSTAL_EXTRACTOR', 'CRYSTAL_STORAGE'], 185, 210);
       between(['DEUTERIUM_DRILL', 'DEUTERIUM_STORAGE'], 80, 115);
-      between(['RESEARCH_LAB', 'WEAPONS_WORKSHOP', 'CAPSULE_LAB', 'RADAR_STATION'], 245, 325);
+      between(['RESEARCH_LAB', 'WEAPONS_WORKSHOP', 'CAPSULE_LAB', 'RADAR_STATION'], 252, 292);
       between(['SHIPYARD', 'FLEET_HANGAR', 'LAUNCH_PAD', 'REPAIR_YARD'], 165, 190);
       between(['COMMAND_CENTER', 'CLAN_HANGAR', 'BUILDER_DOCK'], 210, 235);
     });
@@ -71,6 +78,10 @@ describe('the border round a building', () => {
         expect(BUILDING_GROUP, type).toHaveProperty(type);
       }
     });
+  });
+
+  it('reaches the screen as the colour it is (owner 2026-12-22: written without the output conversion, every border came out dark, the blue and the violet lost in the ground, orange as red)', () => {
+    expect(BUILDING_OUTLINE_FRAGMENT).toMatch(/gl_FragColor = vec4\(vInk, 1\.0\);\s*#include <colorspace_fragment>\s*\}/);
   });
 
   it('is 1.5 screen pixels wide up close, and thins with the building from afar, never under 0.5', () => {

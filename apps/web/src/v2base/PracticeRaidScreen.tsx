@@ -13,7 +13,7 @@ import { BattleBanners, useSiegeOpening } from './battleMoments.js';
 import { useBattleShot, useLiftoffShot } from './battleShot.js';
 import type { SceneItem } from './baseView.js';
 import type { Focus } from './CameraRig.js';
-import { cancelSide, capsuleTrayOf, cardsLocked, chooseType, confirmSide, endBattle, fleetTray, selectCapsule, type LiveRaid } from './liveRaid.js';
+import { cancelSide, capsuleTrayOf, cardsLocked, chooseType, confirmSide, endBattle, fleetTray, openBattle, selectCapsule, type LiveRaid } from './liveRaid.js';
 import { useLiftoffHold } from './useLiftoffHold.js';
 import { SiegeLayer } from './SiegeLayer.js';
 import { useBattleTouch } from './useBattleTouch.js';
@@ -152,6 +152,7 @@ export function PracticeRaidScreen({ session = practiceSession, start = practice
   const attack = () => {
     if (!live.places.some((p) => p !== null)) return;
     start(live);
+    openBattle(live);
     setStage({ id: nextWordId(), text: t('base2.battle.field') });
     shoot('FIELD');
     playSound('launch');

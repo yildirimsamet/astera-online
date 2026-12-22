@@ -155,9 +155,21 @@ Boyalı çerçeve ve kesik köşe; amberin tek ana hamle rengi olması; bina Bil
 - **G-13, galaksi kümesi:** owner 2026-12-22: tek sütun olmasın, iki sütun kalır.
 - **G-19:** bulgu yanlıştı. Boştaki tersane ve laboratuvarın işareti, plaka kenarında da aile rengi zaten var.
 
-**G-02'nin son hâli (owner 2026-12-22):** keskin çizgi yerine geminin hemen altında kenarı eriyen, %20 güçte bir taraf rengi. İlgi çekmez, savaşın üstüne çıkmaz.
+**G-02'nin son hâli (owner 2026-12-22):** keskin çizgi yerine geminin hemen altında kenarı eriyen, %10 güçte (önce %20) bir taraf rengi. İlgi çekmez, savaşın üstüne çıkmaz.
 
 **Binaları ayırt etme (oyuncu geri bildirimi, owner 2026-12-22):** "Modeller benzer ve beyaz, binaları ayırt etmede zorlanıyoruz." Dokular değişmedi. Binaların renkli parçaları çizimde %50 daha doygun ve %20 daha parlak; beyaz ve gri yüzeyler, enkaz ve tuzaklar aynı. Kenarlık 0,5 pikselden 1,5 piksele çıktı; uzaklaştıkça binayla birlikte incelir, en az 0,5 piksel kalır. Kenarlığın rengi modelin kendi boyası ile grubunun renginin ortasıdır (merkez lacivert, alaşım turuncu, kristal buz mavisi, döteryum yeşil, savunma kırmızı, teknoloji mor, ordu turkuaz). Bu, binanın grubunu söyler; aynı gruptaki binaları birbirinden ayırmaz. Ayarlar: `buildingOutline.ts`. Mağazadaki 27 bina resmi yeniden çekildi.
+
+**Owner'ın telefon incelemesi (2026-12-22 gece), dokuz madde:**
+
+1. Mavi ve mor zeminde kayboluyor, kırmızı ile turuncu ayrışmıyordu. Kök neden: bina kenarının shader'ı renk dönüşümünü atlıyordu, her kenar koyu çıkıyordu. Düzeltildi; her kenar zemine karşı en az 3:1 (testte).
+2. "Birazcık daha B'ye doğru": kenar %70 modelin kendi boyası, %30 grup rengi (yarı yarıyaydı). Boyası başka gruba ait duran Ark Pilonu ve Kapsül Laboratuvarı grup rengini takar.
+3. Kapatma düğmesi parlatıldı (G-17'nin sönüklüğü azaldı, boyu aynı).
+4. Savaşta kargo sol köşede, saat ve güç çubuğu sağ köşede; savaştan önceki yerleriyle aynı.
+5. Savaştan önce kargo roketi, içine sığan miktarların yanında durur: roket bu üssün doldurabileceği kadar yanar, her miktarın altında üssün toplamı ve sığan payı gösteren çubuk vardır.
+6. Bulanıklık: G-02'nin yumuşak taraf izi gemi kenarlarını sisliyordu, gücü %20'den %10'a indi. Çizim çözünürlüğü bu dalda değişmedi (Dengeli, 1,5×).
+7. Diziliş ve meydan savaşı 90° yerine 85° (2026-12-09 kararını owner değiştirdi).
+8. Saldır'dan sonra donma ve gemilerin sıçraması: gemiler doğru yere konuyordu, ama saat donarken de işliyor ve fark tek karede kapanıyordu. İlk adım gemiler dururken hesaplanır, saat 0,7 sn sonra işler (`openBattle`).
+9. Küçük geminin yere konma sesi değişti: 900 Hz'de tek notada çınlayan kayıt yerine tok levha ve gövde vuruşu.
 
 **Rapordan sapmalar:** G-23'te oklar yerinde kaldı, zaten meydanların ortasındalar (owner 2026-12-07). G-15'te balon, eğitimde kilitli olan alt menünün üstüne biniyor.
 

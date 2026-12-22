@@ -461,6 +461,8 @@ export const base2 = {
     noRoom: "Store full, it is lost",
     fits: "{{amount}} fits the store, the rest is lost",
     offer: "Up for grabs",
+    inRocket: "Fits in your rocket",
+    inRocketOf: "{{taken}} fits, the base has {{all}}",
     cargoFill: "Cargo rocket {{percent}}% full",
     attack: "Attack",
     scout: "Scout",

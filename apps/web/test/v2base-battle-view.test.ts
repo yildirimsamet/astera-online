@@ -514,8 +514,8 @@ describe('v2 battle view: the tactical camera', () => {
       const ships = b.field.ships.filter((u) => u.alive);
       const xs = ships.map((u) => u.x), ys = ships.map((u) => u.y);
       const mid = fieldToWorld(side, (Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2);
-      expect(frame.x, side).toBeCloseTo(mid.x, 6);
-      expect(frame.y, side).toBeCloseTo(mid.y, 6);
+      // 85° down (owner 2026-12-22): the far half is a touch smaller, so the middle sits a third of a tile off the look.
+      expect(Math.hypot(frame.x - mid.x, frame.y - mid.y), side).toBeLessThan(0.5);
       // Every corner of the fleets' box, 2 tiles of room round it, is on the screen (a true 3D camera: by projection).
       const corners = (k: number) => [[Math.min(...xs) - k, Math.min(...ys) - k], [Math.max(...xs) + k, Math.min(...ys) - k], [Math.max(...xs) + k, Math.max(...ys) + k], [Math.min(...xs) - k, Math.max(...ys) + k]] as const;
       const inside = (zoom: number, k: number) => corners(k).every(([x, y]) => {
@@ -577,7 +577,7 @@ describe('v2 battle view: each opening is framed in the part of the screen the H
     const frame = fieldFrame(s.battle!, size, hud)!;
     expect(frame.zoom).toBeGreaterThanOrEqual(SHIP_PX - 1e-9);
     const y = spread(fieldPoints(s).map((p) => onScreen(frame, tacticalPose('E'), p).y));
-    expect((y.lo + y.hi) / 2).toBeCloseTo((hud.top + size.height - hud.bottom) / 2, 4);
+    expect(Math.abs((y.lo + y.hi) / 2 - (hud.top + size.height - hud.bottom) / 2), 'within a pixel, seen from 85°').toBeLessThan(1);
     // What does not fit is less than a ship's row at each end, not half a fleet.
     expect(y.hi - (size.height - hud.bottom)).toBeLessThan(2.5 * frame.zoom);
   });
@@ -628,7 +628,7 @@ describe('v2 battle view: each opening is framed in the part of the screen the H
     const desk = { width: 1400, height: 900 };
     const frame = lineUpFrame('S', desk, { top: 70, bottom: 170 });
     const mid = onScreen(frame, tacticalPose('S'), fieldToWorld('S', MEYDAN.width / 2, MEYDAN.depth - MEYDAN.deploy / 2), desk);
-    expect(mid.y).toBeCloseTo((70 + 900 - 170) / 2, 6);
+    expect(Math.abs(mid.y - (70 + 900 - 170) / 2), 'within a pixel, seen from 85°').toBeLessThan(1);
   });
 
   it('the siege: the fleet that won and the heart of the base it flies at are both in sight, whatever the side', () => {

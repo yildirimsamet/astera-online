@@ -390,16 +390,16 @@
 /* Global toasts on the base run the full width, as everywhere else (owner 2026-12-07). */
 .v2-live__hint { max-width: 190px; margin: 0 0 0 auto; padding: 5px 9px; border-radius: var(--gk-r-lg); font-size: var(--gk-t-small); line-height: 1.25; background: var(--gk-scrim); color: var(--gk-ink); }
 /* The battle's screen: what is read at its edges, the field between them free for fingers. */
-.v2-battle__top { position: absolute; z-index: 3; inset: calc(env(safe-area-inset-top, 0px) + var(--gk-s3)) var(--gk-gutter) auto; display: grid; grid-template-columns: minmax(max-content, 1fr) auto minmax(0, 1fr); align-items: start; pointer-events: none; }
-.v2-battle__clock { grid-column: 2; display: grid; justify-items: center; color: var(--gk-ink); }
+/* The haul in the left corner, the clock and the forces in the right one, before the battle and in it (owner 2026-12-22: with the clock in the middle the right third stood empty). */
+.v2-battle__top { position: absolute; z-index: 3; inset: calc(env(safe-area-inset-top, 0px) + var(--gk-s3)) var(--gk-gutter) auto; display: grid; grid-template-columns: 1fr auto; align-items: start; pointer-events: none; }
+.v2-battle__clock { grid-column: 2; display: grid; justify-items: end; color: var(--gk-ink); }
 .v2-battle__clock .gk-force { margin-top: 2px; }
 .v2-battle__clock > * { -webkit-text-stroke: 3px var(--gk-outline); paint-order: stroke fill; }
 .v2-battle__clock span { font-size: var(--gk-t-floor); }
 .v2-battle__clock b { font-size: var(--gk-t-head); line-height: 1.05; }
 /* Before the battle (G-01): one dark plate, what can be taken on the left and the clock on the right, over nothing of the fleet waiting under it. */
-.v2-battle__top[data-row] { grid-template-columns: 1fr auto; align-items: center; row-gap: var(--gk-s2); }
-.v2-battle__top[data-row] .v2-battle__clock { justify-items: end; }
-.v2-battle__top[data-row]::before { content: ''; grid-area: 1 / 1 / 2 / -1; align-self: stretch; margin: -4px -8px; border-radius: var(--gk-r-lg); background: var(--gk-scrim); }
+.v2-battle__top[data-row] { align-items: center; row-gap: var(--gk-s2); }
+.v2-battle__top[data-row]:has(> .gk-haul, > .v2-battle__clock)::before { content: ''; grid-area: 1 / 1 / 2 / -1; align-self: stretch; margin: -4px -8px; border-radius: var(--gk-r-lg); background: var(--gk-scrim); }
 .v2-battle__top[data-row] > .gk-haul { grid-area: 1 / 1; }
 .v2-battle__top[data-row] > .v2-battle__clock { grid-area: 1 / 2; }
 /* What to do while a field is chosen (G-23). */

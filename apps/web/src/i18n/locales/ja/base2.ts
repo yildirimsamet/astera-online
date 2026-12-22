@@ -460,6 +460,8 @@ export const base2 = {
     noRoom: "倉庫が満杯のため失われる",
     fits: "倉庫に入るのは{{amount}}、残りは失われる",
     offer: "獲得可能",
+    inRocket: "ロケットに積める量",
+    inRocketOf: "{{taken}} 積載可能、基地には {{all}}",
     cargoFill: "貨物ロケット {{percent}}% 積載",
     attack: "攻撃",
     scout: "偵察",

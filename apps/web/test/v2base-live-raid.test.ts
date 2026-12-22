@@ -6,7 +6,7 @@ import {
 import { battleViewSchema, scoutViewSchema } from '../src/api/v2Schemas.js';
 import i18n from '../src/i18n/index.js';
 import { scoutHud } from '../src/v2base/BattleHud.js';
-import {
+import { OPENING_MS, openBattle, shipsAt,
   advanceLive, beginBattle, cancelSide, capsuleTrayOf, cardsLocked, checkpointFailed, chooseFormation, chooseShips, chooseSide, confirmSide, scoutLeft, chooseType, commitPlan, commitRefused, drawnAt, endBattle,
   fleetTray, moveChosen, moveShip, orderAt, placeAt, quitsEarly, scoutSession, takeFieldEvents, scoutTray, selectCapsule, takeOutbox, tapShip, throwAt, type LiveRaid,
 } from '../src/v2base/liveRaid.js';
@@ -341,6 +341,25 @@ describe('v2 live raid: the battle', () => {
     expect(takeFieldEvents(s), 'the time away is not replayed as effects').toEqual([]);
     advanceLive(s, 16, 50_000 + 21_100);
     expect(s.battle!.tick).toBe(633);
+  });
+  /** Owner 2026-12-22: pressing attack froze the picture, then the ships had jumped off the places they were set on. */
+  it('opens with every ship standing where it was set: the first step is worked out at once, the clock runs after OPENING_MS', () => {
+    for (const startedAt of [50_000, undefined]) {
+      const s = scouted();
+      commitPlan(s);
+      beginBattle(s, { seed: 11, layout, garrisons: [{ buildingId: 'fh1', ships: sampleShips('SNIPER', 1, 2) }], formation: 'STANDARD', ...(startedAt === undefined ? {} : { startedAt }) });
+      const set = new Map([...shipsAt(s.battle!)].map(([idx, p]) => [idx, { ...p }]));
+      openBattle(s);
+      expect(s.battle!.tick, 'the fleets\' first thought, the dearest step, is behind it').toBe(1);
+      const standing = () => { for (const [idx, p] of shipsAt(s.battle!)) expect(drawnAt(s, { idx, ...p })).toEqual(set.get(idx)); };
+      standing();
+      // A frame that froze for most of the opening catches nothing up.
+      advanceLive(s, OPENING_MS - 50, 50_000 + OPENING_MS - 50);
+      expect(s.battle!.tick).toBe(1);
+      standing();
+      advanceLive(s, 1050, 50_000 + OPENING_MS + 1000);
+      expect(s.battle!.tick, 'a second after the opening').toBe(30);
+    }
   });
   it('the field\'s effects are taken once: none again after the field is over (R2 F2)', () => {
     const s = scouted();

@@ -6,11 +6,10 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { bakeLight, renewLights } from './bakedLight.js';
 import { phaseOf, type SceneItem } from './baseView.js';
 import { clipOf, defenseEdgeYaw, idleLook, modelKey, modelOf, modelTurn, shadowDue, shadowMoved, siteScaleOf, type SiteStage } from './buildingModels.js';
-import { BUILDING_OUTLINE, BUILDING_OUTLINE_VERTEX, VIVID_PAINT, buildingRim } from './buildingOutline.js';
+import { BUILDING_OUTLINE, BUILDING_OUTLINE_FRAGMENT, BUILDING_OUTLINE_VERTEX, VIVID_PAINT, buildingRim } from './buildingOutline.js';
 import { BuildingRig } from './buildingRig.js';
 import { spotKind, type SpotKind } from './siegeFx.js';
 import { smoothNormals } from './hullModel.js';
-import { OUTLINE_FRAGMENT } from './outlineShader.js';
 import type { Motion } from './machines.js';
 import type { SpriteLive } from './SpriteLayer.js';
 import { outward } from './spriteModel.js';
@@ -206,7 +205,7 @@ function TypeModels({ type, level, site, items, live, selectedId = null, lifted 
     // Its border (buildingOutline.ts): each part drawn again from behind, pushed out to a thin line in its own paint.
     const screen = new THREE.Vector2(1, 1);
     const rimMaterial = ink ? new THREE.ShaderMaterial({
-      vertexShader: BUILDING_OUTLINE_VERTEX, fragmentShader: OUTLINE_FRAGMENT,
+      vertexShader: BUILDING_OUTLINE_VERTEX, fragmentShader: BUILDING_OUTLINE_FRAGMENT,
       uniforms: { uScreen: { value: screen }, uPx: { value: BUILDING_OUTLINE.devicePx }, uNearer: { value: 0 } }, side: THREE.BackSide, toneMapped: false,
     }) : null;
     const rims = rig.parts.map((part) => {
