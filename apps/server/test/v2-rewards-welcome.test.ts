@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { V2_WELCOME_WEEK } from '@astera/rules';
-import { cosmeticEntitlements, miningRuns, missions, players, v2Bases, v2GemLedger, v2Raids } from '../src/db/schema.js';
+import { cosmeticEntitlements, miningRuns, missions, players, rewardGrants, v2Bases, v2GemLedger, v2Raids } from '../src/db/schema.js';
 import { grantReward } from '../src/services/rewards.js';
 import { testDb } from './helpers.js';
 import { v2App } from './v2helpers.js';
@@ -164,18 +164,18 @@ describe('Faz 4: v2 welcome week & milestone rewards', () => {
     expect([c1.statusCode, c2.statusCode].sort()).toEqual([200, 400]);
     const okClaim = c1.statusCode === 200 ? c1 : c2;
     expect(okClaim.json()).toMatchObject({
-      granted: { alloy: 1_000, crystal: 1_000, deuterium: 0, gems: 5 },
+      granted: { alloy: 150, crystal: 150, deuterium: 0, gems: 5 },
     });
     const afterOne = await t.view(me);
     expect(afterOne.doc.econ.gems).toBe(before.doc.econ.gems + 5);
-    expect(afterOne.doc.econ.resources.ALLOY).toBe(before.doc.econ.resources.ALLOY + 1_000);
+    expect(afterOne.doc.econ.resources.ALLOY).toBe(before.doc.econ.resources.ALLOY + 150);
 
     // 6. Claim-all takes remaining 5 ready tiers (SOCIAL 15 + RAID 5 + MINE 3 + PROBE 5 + TROPHIES 5 = 33 gems)
     const allRes = await me.call('POST', '/api/rewards/claim-all', {});
     expect(allRes.statusCode, allRes.body).toBe(200);
     expect(allRes.json()).toMatchObject({
       count: 5,
-      granted: { alloy: 19_300, crystal: 19_300, deuterium: 0, gems: 33 },
+      granted: { alloy: 13_600, crystal: 13_600, deuterium: 0, gems: 33 },
     });
     const afterAll = await t.view(me);
     expect(afterAll.doc.econ.gems).toBe(before.doc.econ.gems + 38);
@@ -187,6 +187,33 @@ describe('Faz 4: v2 welcome week & milestone rewards', () => {
     ));
     expect(ledger).toHaveLength(6);
     expect(ledger.reduce((sum, r) => sum + r.delta, 0)).toBe(38);
+  });
+
+  it('leaves a reward taken at its old amount as it was, and pays gems alone for a probe', async () => {
+    const row = await t.row(me);
+    const now = t.clock.now();
+    const [player] = await t.db.select({ id: players.id, seasonId: players.seasonId })
+      .from(players).where(eq(players.accountId, me.id));
+    await t.db.update(v2Bases).set({ km: 2 }).where(eq(v2Bases.accountId, me.id));
+    // Taken before the amounts were cut (owner 2026-12-22): 1,000 + 1,000 for KM 2.
+    await t.db.insert(rewardGrants).values({ playerId: player!.id, rewardId: 'CORE:2', alloy: 1_000, crystal: 1_000, claimedAt: now });
+    await t.db.insert(missions).values({
+      seasonId: player!.seasonId, ownerPlayerId: player!.id, originPlanetId: row.planetId, targetPlanetId: row.planetId,
+      kind: 'probe', status: 'resolved', distance: 100, fuelPaid: 0, departAt: now, arriveAt: now, fleet: {},
+    });
+    const before = await t.view(me);
+
+    const again = await me.call('POST', '/api/rewards/claim', { id: 'CORE:2' });
+    expect(again.json()).toMatchObject({ error: 'REWARD_TAKEN' });
+    const probe = await me.call('POST', '/api/rewards/claim', { id: 'PROBE:1' });
+    expect(probe.statusCode, probe.body).toBe(200);
+    expect(probe.json()).toMatchObject({ granted: { alloy: 0, crystal: 0, deuterium: 0, gems: 5 } });
+
+    const after = await t.view(me);
+    expect(after.doc.econ.resources).toEqual(before.doc.econ.resources);
+    expect(after.doc.econ.gems).toBe(before.doc.econ.gems + 5);
+    const [kept] = await t.db.select().from(rewardGrants).where(and(eq(rewardGrants.playerId, player!.id), eq(rewardGrants.rewardId, 'CORE:2')));
+    expect(kept).toMatchObject({ alloy: 1_000, crystal: 1_000 });
   });
 
   it('excludes recalled asteroid runs from MINE and enemy returning probes from PROBE', async () => {

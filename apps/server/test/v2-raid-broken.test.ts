@@ -2,7 +2,7 @@ import type * as Sentry from '@sentry/node';
 import { captureException } from '@sentry/node';
 import { and, eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ArmyShip } from '@astera/rules/base2d';
+import { shipMaxHp, type ArmyShip } from '@astera/rules/base2d';
 import { missions, planets, v2Bases, v2Raids } from '../src/db/schema.js';
 import { testDb } from './helpers.js';
 import { v2App } from './v2helpers.js';
@@ -124,5 +124,25 @@ describe('a raid that cannot be settled', () => {
     expect(await homeward()).toHaveLength(1);
     const [base] = await t.db.select().from(v2Bases).where(eq(v2Bases.accountId, def.id));
     expect(base!.underAttackRaidId).toBeNull();
+  });
+});
+
+/** The field leaves a ship alive on a fraction of a hit point; rounded to a whole wound, it could never be saved again. */
+describe('a ship that lives on less than half a hit point', () => {
+  it('comes home and leaves its base in working order', async () => {
+    const t = await v2App();
+    try {
+      const who = await t.commander('Survivor');
+      await who.call('GET', '/api/v2/base');
+      const max = shipMaxHp('SWARM', 3);
+      await t.setHome(who, { doc: (doc) => ({ ...doc, research: { SWARM: 3 } }), army: [{ ship: 'SWARM', level: 3, hpLost: max - 0.02 }] });
+      const { doc } = await t.view(who);
+      const centre = doc.econ.buildings.find((b) => b.type === 'COMMAND_CENTER')!;
+      const moved = await who.call('POST', '/api/v2/base/move', { id: centre.id, ...doc.placed[centre.id] });
+      expect(moved.statusCode, moved.body).toBe(200);
+      const [ship] = (await t.view(who)).doc.army;
+      expect(ship!.hpLost).toBeGreaterThan(max * 0.95);
+      expect(ship!.hpLost).toBeLessThan(max);
+    } finally { await t.close(); }
   });
 });
