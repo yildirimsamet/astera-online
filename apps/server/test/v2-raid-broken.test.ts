@@ -1,3 +1,4 @@
+import type * as Sentry from '@sentry/node';
 import { captureException } from '@sentry/node';
 import { and, eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -6,7 +7,7 @@ import { missions, planets, v2Bases, v2Raids } from '../src/db/schema.js';
 import { testDb } from './helpers.js';
 import { v2App } from './v2helpers.js';
 
-vi.mock('@sentry/node', async (original) => ({ ...await original<typeof import('@sentry/node')>(), captureException: vi.fn() }));
+vi.mock('@sentry/node', async (original) => ({ ...await original<typeof Sentry>(), captureException: vi.fn() }));
 
 afterAll(async () => { await (await testDb()).close(); });
 
