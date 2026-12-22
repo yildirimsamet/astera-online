@@ -119,7 +119,7 @@ export function useAirborne(): { items: AirborneItem[]; now: number } {
           : t('pendingStrip.craftUnknown')), escortLine(thread)].filter(part => part !== null).join(' '),
         ...(raid ? { state: t(raid.waiting ? 'base2.raid.waiting' : `base2.raid.phase.${raid.phase}`) } : {}),
         arrival: raid ? raid.endsAt ?? now : arrivalOf(thread),
-        ...(raid && raid.endsAt === null ? { clockless: true as const } : {}),
+        ...(raid?.endsAt === null ? { clockless: true as const } : {}),
         leg: thread.leg,
         ...(thread.pace === undefined || raid ? {} : { pace: thread.pace }),
         incoming: thread.kind === 'incoming',
