@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { LAST_KILL } from './battleTime.js';
-import { fieldFrame, liftoffFrame, lineUpFrame, siegeFrame, type Frame } from './battleView.js';
+import { battleSprites, fieldFrame, liftoffFrame, lineUpFrame, siegeFrame, type Frame } from './battleView.js';
 import type { Focus } from './CameraRig.js';
 import type { Clear } from './cameraView.js';
 import type { LiveRaid } from './liveRaid.js';
@@ -12,8 +12,8 @@ export type Shot = 'LINE_UP' | 'FIELD' | 'SIEGE' | 'LIFTOFF';
 
 /** What the battle's HUD covers now, as it is laid out: its rows differ by stage, fleet, capsules and the phone's own insets. */
 export function hudClear(height: number): Clear {
-  // The clock's column, not the whole top row: the haul's list only takes a corner.
-  const clock = document.querySelector('.v2-battle__clock')?.getBoundingClientRect();
+  // The clock's column, not the whole top row: the haul's list only takes a corner. Before the battle both are one plate.
+  const clock = document.querySelector('.v2-battle__top[data-row], .v2-battle__clock')?.getBoundingClientRect();
   const foot = document.querySelector('.v2-battle__foot')?.getBoundingClientRect();
   return { top: clock?.height ? clock.bottom : 0, bottom: foot?.height ? height - foot.top : 0 };
 }
@@ -21,7 +21,7 @@ export function hudClear(height: number): Clear {
 function frameOf(live: LiveRaid, shot: Shot): Frame | null {
   const size = { width: window.innerWidth, height: window.innerHeight };
   const clear = hudClear(size.height);
-  if (shot === 'LINE_UP') return lineUpFrame(live.side, size, clear);
+  if (shot === 'LINE_UP') return lineUpFrame(live.side, size, clear, battleSprites(live).filter((u) => u.team === 'DEFENSE'));
   if (!live.battle) return null;
   if (shot === 'LIFTOFF') return liftoffFrame(live.battle, size);
   // Given up while the siege was being named: the camera is the rocket's by now.

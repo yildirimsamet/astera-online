@@ -1,9 +1,8 @@
 import { ABUSE, NEWCOMER_HOUR, UNKNOWN_SIGNAL } from '@astera/rules';
-import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { StatusChip } from '../../game-ui/index.js';
 import { factor } from '../../lib/format.js';
-import { countdown, duration } from '../../lib/time.js';
+import { chipTime, countdown, duration } from '../../lib/time.js';
 
 export interface StatusLineProps {
   /** Server time. */
@@ -27,14 +26,6 @@ export interface StatusLineProps {
 
 /** The founding hour's last stretch, when its chip turns amber. */
 const FOUNDING_LAST_MS = 10 * 60_000;
-
-/** Time left on a chip, rounded down so it never promises time it does not have. */
-function chipTime(ms: number, t: TFunction): string {
-  const minutes = Math.floor(ms / 60_000);
-  if (minutes >= 24 * 60) return t('units.daysHours', { d: Math.floor(minutes / 1_440), h: Math.floor((minutes % 1_440) / 60) });
-  if (minutes >= 60) return t('topBar.hours', { h: Math.floor(minutes / 60) });
-  return t('units.minutes', { m: Math.max(1, minutes) });
-}
 
 /**
  * WHAT HOLDS OVER YOUR WORLDS (G1-b, 2026-11-14). It floats over the galaxy under the
@@ -87,7 +78,7 @@ export function StatusLine({ now, world, shield, recoveryUntil, signalUntil, new
           glyph="shield"
           tone="good"
           label={t(shield.kind === 'RECOVERY' ? 'statusBar.recoveryShield.name' : 'statusBar.newcomerShield.name')}
-          value={chipTime(shieldLeft, t)}
+          value={chipTime(shieldLeft)}
           onPress={() => {
             onHint(t(shield.kind === 'RECOVERY' ? 'statusBar.recoveryShield.hint' : 'statusBar.newcomerShield.hint', { duration: duration(shieldLeft / 60_000) }));
           }}
@@ -99,7 +90,7 @@ export function StatusLine({ now, world, shield, recoveryUntil, signalUntil, new
           tone="good"
           label={t('statusBar.recoveryBoost.name')}
           value={t('statusBar.recoveryBoost.value')}
-          until={chipTime(recoveryLeft, t)}
+          until={chipTime(recoveryLeft)}
           onPress={() => { onHint(t('statusBar.recoveryBoost.note')); }}
         />
       )}
@@ -109,7 +100,7 @@ export function StatusLine({ now, world, shield, recoveryUntil, signalUntil, new
           tone="self"
           label={t('unknownSignal.boostName')}
           value={factor(recoveryLeft > 0 ? 2.5 : 2)}
-          until={chipTime(signalLeft, t)}
+          until={chipTime(signalLeft)}
           onPress={() => { onHint(t('unknownSignal.boostDetail', { time: countdown(signalLeft) })); }}
         />
       )}
@@ -118,7 +109,7 @@ export function StatusLine({ now, world, shield, recoveryUntil, signalUntil, new
           glyph="timed"
           tone="info"
           label={t('vacation.title')}
-          value={chipTime(vacationLeft, t)}
+          value={chipTime(vacationLeft)}
           onPress={() => {
             onHint(t('vacation.until', { time: new Intl.DateTimeFormat(i18n.language, { dateStyle: 'short', timeStyle: 'short' }).format(vacationUntil) }));
           }}

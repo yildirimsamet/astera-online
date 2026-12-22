@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { SHIP_SIZE, SHIP_TYPES, type ShipType } from '@astera/rules/base2d';
 import { createSiege, deployShip, type SiegeUnit } from '@astera/rules/siege2d';
-import { AT_WALL, BATTLE_HULL, CLOAK_LOOK, HIGH, HULL_COLOR, HULL_METAL, LOW, MARK_MAX_PX, MARK_MIN_PX, MARK_SIZE, OUTLINE_PX, SHIP_BAR, TEAM_MARK, TEAM_SHAPE, TRANSIT_LIFT, alongHull, BAR_GHOST, BAR_HOLD_S, BAR_LOW, barGhost, barShown, refillDashes, bobOf, cloakMaterial, cloakTint, cruiseHeight, easeHeight, knockOf, fieldHeight, flashOf, groundShadow, hullDim, hullTint, inTransit, layerOf, markHeight, markPx, outlineOf, shipLook } from '../src/v2base/shipLook.js';
+import { AT_WALL, BATTLE_HULL, CLOAK_LOOK, HIGH, HULL_COLOR, HULL_METAL, LOW, MARK_MAX_PX, MARK_MIN_PX, MARK_SIZE, OUTLINE_PX, SHIP_BAR, TEAM_MARK, TEAM_SHAPE, TRANSIT_LIFT, alongHull, BAR_GHOST, BAR_HOLD_S, BAR_LOW, barGhost, barShown, refillDashes, bobOf, cloakMaterial, cloakTint, cruiseHeight, easeHeight, knockOf, fieldHeight, flashOf, groundShadow, hullDim, hullTint, inTransit, layerOf, markHeight, markPx, outlineOf, shipLook, TEAM_TINT } from '../src/v2base/shipLook.js';
 
 /**
  * A BATTLE YOU CAN READ (owner 2026-12-05). One place for how big a ship looks, how high it flies, where its nose
@@ -104,6 +104,15 @@ describe('a side is told by its mark\'s shape too (savaş okunabilirliği R7, co
     // A dot of radius 1 against a diamond reaching `reach` corner to middle: the same area.
     expect(TEAM_SHAPE.ATTACK.reach).toBe(1);
     expect(2 * TEAM_SHAPE.DEFENSE.reach ** 2).toBeCloseTo(Math.PI, 9);
+  });
+  /** Owner 2026-12-22 (G-02): the hull's colour keeps saying its type; the ground under it says whose it is. */
+  it('the tint under a ship says it too, and quietly: past the hull so it shows from above, faint, never a carpet under a packed fleet', () => {
+    expect(TEAM_TINT.reach).toBeGreaterThan(0.5);
+    expect(TEAM_TINT.reach).toBeLessThanOrEqual(0.75);
+    expect(TEAM_TINT.strength).toBeLessThanOrEqual(0.25);
+    // Under the hull, not on the deck far below it, where it read as nobody's.
+    expect(TEAM_TINT.under).toBeGreaterThan(0);
+    expect(TEAM_TINT.under).toBeLessThan(1);
   });
 });
 

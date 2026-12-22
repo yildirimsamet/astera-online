@@ -35,7 +35,7 @@ import { ATMOSPHERE } from '../ui/atmosphere.js';
 import { ContextSlot } from '../v2/hud/ContextSlot.js';
 import { bellState } from '../lib/bell.js';
 import { capabilities } from '../platform/runtime.js';
-import { ChatChip, DailyChip, EventChips, GalaxyReadout, GiftChip, HomeChip, HudTools, ShopChip, SignalBell, type GalaxyTarget } from '../v2/hud/GalaxyCorners.js';
+import { ChatDoor, DailyChip, EventChips, GalaxyReadout, GiftChip, HomeChip, HudTools, ShopChip, SignalBell, type GalaxyTarget } from '../v2/hud/GalaxyCorners.js';
 import { outpostFinderTargets } from '../starter/outpostTargets.js';
 import type { MainSky } from '../api/starterSchemas.js';
 import { mainSkyPoints } from '../galaxy/mainSky.js';
@@ -97,8 +97,6 @@ import {
   usePending,
   usePirates,
   usePlanet,
-  useChatUnread,
-  useDmUnread,
   useClanBadge,
   useClanWar,
   useClanWarActions,
@@ -581,8 +579,6 @@ export function GalaxyView({
   // The clan mark on the disc needs to know whether there is a clan layer at all,
   // and whether anything is waiting inside it. Same read the menu row used.
   const clanBadge = useClanBadge();
-  const chatUnread = useChatUnread().data?.count ?? 0;
-  const dmUnread = useDmUnread().data?.count ?? 0;
   const say = useToast();
   const now = useNow(5_000);
   // F2: clanmate worlds under a raid, ringed on the map from the reader's own bell.
@@ -1571,7 +1567,7 @@ export function GalaxyView({
    * context slot's corner so it stands above a card and never under one.
    */
   const chatButton = showGuidance && showChat && gate.open('chat') && hudStage >= 3
-    ? <div data-hud-tour="dock"><ChatChip unread={chatUnread + dmUnread + (clanBadge.data?.clanChatUnread ?? 0)} onOpen={() => { onPanel('chat'); }} /></div>
+    ? <div data-hud-tour="dock"><ChatDoor onOpen={() => { onPanel('chat'); }} /></div>
     : null;
   /**
    * THE BELL, LEFT OF THE CHAT (owner, 2026-11-14): "Zil butonunu galaksi ekranında sağ
@@ -2690,6 +2686,7 @@ export function GalaxyView({
       {panel === 'skin-shop' && (
         <V2Sheet
           detents={['full']}
+          fill
           bleed
           {...menuBack}
           kit={{ art: artIconSrc('menu-shop'), tone: 'self' }}
@@ -2706,6 +2703,7 @@ export function GalaxyView({
       {panel === 'skin-inventory' && (
         <V2Sheet
           detents={['full']}
+          fill
           bleed
           {...menuBack}
           kit={{ art: artIconSrc('cos-planet'), tone: 'self' }}
@@ -2714,7 +2712,7 @@ export function GalaxyView({
           onClose={() => { onPanel(null); }}
         >
           <Suspense fallback={<Waiting>{t('menu.skinsInventoryLabel')}</Waiting>}>
-            <SkinInventoryScreen onOpenShop={() => { onPanel('skin-shop'); }} />
+            <SkinInventoryScreen onOpenShop={() => { onPanel('skin-shop'); }} {...(baseGame ? { onOpenGems: () => { onPanel('skin-shop', 'gems'); } } : {})} />
           </Suspense>
         </V2Sheet>
       )}

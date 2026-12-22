@@ -1,13 +1,13 @@
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { SHIPS, type BaseCommand, type CapsuleType, type ModuleId, type ShipType, type TreeNodeId } from '@astera/rules/base2d';
+import { SHIPS, type BaseCommand, type BaseItemType, type CapsuleType, type ModuleId, type ShipType, type TreeNodeId } from '@astera/rules/base2d';
 import {
   Choices, CostLine, Dialog, EmptyState, GameButton, GameTabs, Glyph, PartSlots, PortraitTile, ProgressBar, RoomGauge, SectionTag, ShipCard,
   type GlyphId, type PartSlotView,
 } from '../game-ui/index.js';
 import { compact } from '../lib/format.js';
 import { cardClock, countdown } from '../lib/time.js';
-import { RESOURCE_ART } from '../ui/assets.js';
+import { RESOURCE_ART, V2_ART } from '../ui/assets.js';
 import { PART_ART, capsuleArt, itemArt } from './art.js';
 import { useShipArt } from './shipSkin.js';
 import { Sheet } from '../v2/kit/Sheet.js';
@@ -20,7 +20,7 @@ import { useShipCards } from './shipCards.js';
 import { SpeedupAd } from '../ui/AdButton.js';
 import { ShipInfoSheet } from './ShipInfoSheet.js';
 import { TrainQueue } from './TrainQueue.js';
-import { treeArt, type TreeView } from './treeModel.js';
+import { treeArt } from './treeModel.js';
 
 /**
  * THE ARMY (notebook §10.7, step 4.5). Four shelves: the Shipyard trains (a tap queues one ship,
@@ -36,9 +36,8 @@ const LAB_SEGMENTS: readonly LabSegment[] = ['SHIPS', 'TREE'];
 const PRICE_ART: Readonly<Record<string, string>> = { ALLOY: RESOURCE_ART.alloy, CRYSTAL: RESOURCE_ART.crystal, DEUTERIUM: RESOURCE_ART.deuterium };
 const heldOf = (held: { alloy: number; crystal: number; deuterium: number; gem: number }, resource: string): number =>
   resource === 'ALLOY' ? held.alloy : resource === 'CRYSTAL' ? held.crystal : resource === 'DEUTERIUM' ? held.deuterium : held.gem;
-export function ArmySheet({ view, tree, now, tab, held, guideShip = null, guideWaiting = false, onTab, onOpenTree, onCommand, onClose }: {
+export function ArmySheet({ view, now, tab, held, guideShip = null, guideWaiting = false, onTab, onOpenTree, onBuild, onCommand, onClose }: {
   view: ArmyView;
-  tree: TreeView;
   now: number;
   tab: ArmyTab;
   held: { alloy: number; crystal: number; deuterium: number; gem: number };
@@ -47,6 +46,8 @@ export function ArmySheet({ view, tree, now, tab, held, guideShip = null, guideW
   /** True during onboarding TRAIN_WAIT: keep modal open so player watches the queue finish live. */
   guideWaiting?: boolean;
   onTab: (tab: ArmyTab) => void;
+  /** A department without its building: opens the building list at its shelf. */
+  onBuild: (type: BaseItemType) => void;
   /** Opens the research tree over the sheet. */
   onOpenTree: () => void;
   onCommand: (cmd: BaseCommand) => void;
@@ -59,7 +60,6 @@ export function ArmySheet({ view, tree, now, tab, held, guideShip = null, guideW
   const nodeName = (id: TreeNodeId) => t(`base2.tree.items.${id}.name`);
   /** The ship whose information is open over the shelf. */
   const [about, setAbout] = useState<{ ship: ShipType; level: number; lab?: true } | null>(null);
-  const [labSegment, setLabSegment] = useState<LabSegment>('SHIPS');
   const [capsuleInfo, setCapsuleInfo] = useState<CapsuleType | null>(null);
   /** A worn part's information, or the slot of a ship type being fitted (owner 2026-12-15, "attachment sistemi gibi"). */
   const [partInfo, setPartInfo] = useState<{ module: ModuleId; level: number } | null>(null);
@@ -69,6 +69,7 @@ export function ArmySheet({ view, tree, now, tab, held, guideShip = null, guideW
   const info = (ship: ShipType, level: number) => ({ label: t('base2.info.of', { name: name(ship) }), onPress: () => { setAbout({ ship, level }); } });
   const { cardOf, figures } = useShipCards();
   const running = view.lab.researching;
+  const capsulesFull = view.capsules.rows.some((c) => c.locked === null && c.refusal === 'NO_ROOM');
   if (about) {
     const row = about.lab ? view.lab.rows.find((r) => r.ship === about.ship) : undefined;
     const next = row?.next ?? null;
@@ -93,7 +94,7 @@ export function ArmySheet({ view, tree, now, tab, held, guideShip = null, guideW
   const guided = guideShip !== null || guideWaiting;
   const activeTab: ArmyTab = guided ? 'SHIPYARD' : tab;
   return (
-    <Sheet kit={{ tone: 'self' }} title={t('base2.army.title')} detents={['fit']} placement="page" hideClose={guided} onClose={guided ? () => undefined : onClose}>
+    <Sheet kit={{ tone: 'self', art: V2_ART.army }} title={t('base2.army.title')} detents={['fit']} fill placement="page" hideClose={guided} onClose={guided ? () => undefined : onClose}>
       <div className="grid gap-3">
         <div className={guided ? 'v2-tutorial-dim' : undefined}>
           <GameTabs stacked label={t('base2.army.title')} value={activeTab} onChange={(next) => { if (!guided) onTab(next); }} tabs={TABS.map((id) => ({ id, label: t(`base2.army.tabs.${id}`), glyph: { id: TAB_GLYPH[id] } }))} />
@@ -103,7 +104,7 @@ export function ArmySheet({ view, tree, now, tab, held, guideShip = null, guideW
             <RoomGauge label={t('base2.army.room')} total={view.room.cap} home={view.room.used - queuedRoom} away={0} queued={queuedRoom}>
               {/* The row stands empty too, so an order fills it instead of pushing the ships down (owner 2026-12-09 S2). */}
               <TrainQueue label={t('base2.army.queueLabel')} items={view.queue} same={(a, b) => a.ship === b.ship} now={now}
-                {...(view.room.used === 0 ? { empty: t('base2.army.emptyQueue') } : {})}
+                empty={t('base2.army.emptyQueue')}
                 art={(q) => artOf(q.ship)} name={(q) => name(q.ship)} ask={{ title: t('base2.army.cancelTitle'), body: (words) => t('base2.army.cancelBody', words) }}
                 onCancel={(index) => { if (!guided) onCommand({ kind: 'CANCEL_TRAIN', index }); }} />
             </RoomGauge>
@@ -149,56 +150,41 @@ export function ArmySheet({ view, tree, now, tab, held, guideShip = null, guideW
                 </span>
               )} />
             )}
-            {noLab ? <EmptyState art={itemArt('RESEARCH_LAB', 1)} title={t('base2.refuse.NO_LAB')} body="" /> : (
+            {noLab ? <BuildFirst type="RESEARCH_LAB" title={t('base2.refuse.NO_LAB')} onBuild={onBuild} /> : (
               <>
-                <Choices size="sm" label={t('base2.army.tabs.LAB')} value={labSegment} onChange={setLabSegment}
+                <Choices size="sm" label={t('base2.army.tabs.LAB')} value="SHIPS" onChange={(id: LabSegment) => { if (id === 'TREE') onOpenTree(); }}
                   options={LAB_SEGMENTS.map((id) => ({ id, label: t(`base2.tree.segments.${id}`) }))} />
-                {labSegment === 'SHIPS' ? (
-                  <div className="gk-army-grid gk-army-grid--cards">
-                    {view.lab.rows.map((r) => {
-                      const here = running !== null && !('node' in running) && running.ship === r.ship;
-                      const open = () => { setAbout({ ship: r.ship, level: r.level, lab: true }); };
-                      const base = { ...cardOf(r.ship, r.level, figures(r.ship, r.level, 'RESEARCH'), info(r.ship, r.level)), onPress: open };
-                      if (r.next !== null && r.refusal === 'LAB_TOO_LOW') return <ShipCard key={r.ship} {...base} state="locked" footer={{ kind: 'locked', text: t('base2.army.labNeeds', { level: r.next.lab }) }} />;
-                      if (here) return <ShipCard key={r.ship} {...base} state="ready" footer={{ kind: 'running', text: countdown(timeLeft(running.endsAt - now)) }} />;
-                      if (r.next === null) return <ShipCard key={r.ship} {...base} state="ready" footer={{ kind: 'note', text: t('base2.army.maxed') }} />;
-                      const short = heldOf(held, r.next.resource) < r.next.cost;
-                      // A crystal step's deuterium beside it (owner 2026-12-18), as a ship's training shows it.
-                      const also = r.next.deuterium > 0 ? { also: { art: RESOURCE_ART.deuterium, amount: compact(r.next.deuterium), short: held.deuterium < r.next.deuterium } } : {};
-                      return (
-                        <ShipCard key={r.ship} {...base} state={short || (also.also?.short ?? false) ? 'short' : 'ready'}
-                          footer={{ kind: 'price', art: PRICE_ART[r.next.resource] ?? RESOURCE_ART.crystal, amount: compact(r.next.cost), short, ...also }} time={{ value: cardClock(r.next.seconds), label: t('base2.army.researchTime') }} />
-                      );
-                    })}
-                  </div>
-                ) : (
-                  <div className="grid gap-3">
-                    <p className="gk-sub m-0">{t('base2.tree.intro')}</p>
-                    <div className="v2-tree-door">
-                      {(['TRUNK', 'ATTACK', 'DEFENCE'] as const).map((branch) => (
-                        <div key={branch} className="v2-tree-door__branch" data-branch={branch}>
-                          <span className="v2-tree-door__name">{t(`base2.tree.branches.${branch}`)}</span>
-                          <span className="gk-num v2-tree-door__levels">{`${String(tree.branches[branch].levels)}/${String(tree.branches[branch].max)}`}</span>
-                        </div>
-                      ))}
-                    </div>
-                    <GameButton tone="action" size="lg" wide onPress={onOpenTree}>{t('base2.tree.open')}</GameButton>
-                  </div>
-                )}
+                <div className="gk-army-grid gk-army-grid--cards">
+                  {view.lab.rows.map((r) => {
+                    const here = running !== null && !('node' in running) && running.ship === r.ship;
+                    const open = () => { setAbout({ ship: r.ship, level: r.level, lab: true }); };
+                    const base = { ...cardOf(r.ship, r.level, figures(r.ship, r.level, 'RESEARCH'), info(r.ship, r.level)), onPress: open };
+                    if (r.next !== null && r.refusal === 'LAB_TOO_LOW') return <ShipCard key={r.ship} {...base} state="locked" footer={{ kind: 'locked', text: t('base2.army.labNeeds', { level: r.next.lab }) }} />;
+                    if (here) return <ShipCard key={r.ship} {...base} state="ready" footer={{ kind: 'running', text: countdown(timeLeft(running.endsAt - now)) }} />;
+                    if (r.next === null) return <ShipCard key={r.ship} {...base} state="ready" footer={{ kind: 'note', text: t('base2.army.maxed') }} />;
+                    const short = heldOf(held, r.next.resource) < r.next.cost;
+                    // A crystal step's deuterium beside it (owner 2026-12-18), as a ship's training shows it.
+                    const also = r.next.deuterium > 0 ? { also: { art: RESOURCE_ART.deuterium, amount: compact(r.next.deuterium), short: held.deuterium < r.next.deuterium } } : {};
+                    return (
+                      <ShipCard key={r.ship} {...base} state={short || (also.also?.short ?? false) ? 'short' : 'ready'}
+                        footer={{ kind: 'price', art: PRICE_ART[r.next.resource] ?? RESOURCE_ART.crystal, amount: compact(r.next.cost), short, ...also }} time={{ value: cardClock(r.next.seconds), label: t('base2.army.researchTime') }} />
+                    );
+                  })}
+                </div>
               </>
             )}
           </>
         )}
         {activeTab === 'REPAIR' && (
           <>
-            {view.repair.refusal === 'NO_YARD' ? <EmptyState art={itemArt('REPAIR_YARD', 1)} title={t('base2.refuse.NO_YARD')} body="" /> : view.repair.endsAt !== null ? (
+            {view.repair.refusal === 'NO_YARD' ? <BuildFirst type="REPAIR_YARD" title={t('base2.refuse.NO_YARD')} onBuild={onBuild} /> : view.repair.endsAt !== null ? (
               <Running art={artOf('REPAIR')} title={t('base2.army.repairing')} left={countdown(view.repair.endsAt - now)} />
             ) : (
               view.repair.wounded === 0 ? (
                 // Beside wrecks to rebuild the empty dock is one quiet line, not the page.
                 view.rebuild.wrecks.length + view.rebuild.queue.length > 0
                   ? <p className="gk-label">{t('base2.army.noWounded')}</p>
-                  : <EmptyState art={artOf('REPAIR')} title={t('base2.army.noWounded')} body="" />
+                  : <EmptyState art={artOf('REPAIR')} title={t('base2.army.noWounded')} body={t('base2.army.noWoundedHint')} />
               ) : (
                 <div className="grid gap-2">
                   <p>{t('base2.army.wounded', { count: view.repair.wounded })}</p>
@@ -230,10 +216,10 @@ export function ArmySheet({ view, tree, now, tab, held, guideShip = null, guideW
         )}
         {activeTab === 'CAPSULES' && (
           <>
-            {view.capsules.labLevel === 0 ? <EmptyState art={itemArt('CAPSULE_LAB', 1)} title={t('base2.capsules.noLab')} body="" /> : (
+            {view.capsules.labLevel === 0 ? <BuildFirst type="CAPSULE_LAB" title={t('base2.capsules.noLab')} onBuild={onBuild} /> : (
               <>
                 <ProgressBar value={view.capsules.slots.used} max={view.capsules.slots.cap} label={t('base2.capsules.slots')}
-                  text={`${t('base2.capsules.slots')} ${String(view.capsules.slots.used)}/${String(view.capsules.slots.cap)}`} />
+                  text={`${t(capsulesFull ? 'base2.capsules.noRoom' : 'base2.capsules.slots')} ${String(view.capsules.slots.used)}/${String(view.capsules.slots.cap)}`} />
                 {view.capsules.slots.away > 0 && <p className="gk-sub m-0">{t('base2.capsules.away', { count: view.capsules.slots.away })}</p>}
                 <SectionTag>{t('base2.army.queue')}</SectionTag>
                 <TrainQueue label={t('base2.capsules.queueLabel')} items={view.capsules.queue} same={(x, y) => x.capsule === y.capsule} now={now}
@@ -248,7 +234,8 @@ export function ArmySheet({ view, tree, now, tab, held, guideShip = null, guideW
                       <PortraitTile key={c.capsule} tile={`cap-${c.capsule}`} family="scout" art={capsuleArt(c.capsule)} name={capName}
                         {...(c.ready > 0 ? { count: `×${String(c.ready)}` } : {})}
                         info={{ label: t('base2.info.of', { name: capName }), onPress: () => { setCapsuleInfo(c.capsule); } }}
-                        locked={c.locked !== null ? t('base2.capsules.labNeeds', { level: c.locked }) : c.refusal === 'NO_ROOM' ? t('base2.capsules.noRoom') : why(c.refusal)}
+                        locked={c.locked !== null ? t('base2.capsules.labNeeds', { level: c.locked }) : c.refusal === 'NO_ROOM' ? null : why(c.refusal)}
+                        dim={c.locked === null && c.refusal === 'NO_ROOM' ? t('base2.capsules.noRoom') : null}
                         price={{ art: PRICE_ART[c.resource] ?? RESOURCE_ART.crystal, amount: compact(c.cost), short: heldOf(held, c.resource) < c.cost, time: cardClock(c.seconds) }}
                         onPress={() => { onCommand({ kind: 'MAKE_CAPSULE', capsule: c.capsule }); }} />
                     );
@@ -268,7 +255,7 @@ export function ArmySheet({ view, tree, now, tab, held, guideShip = null, guideW
           </>
         )}
         {activeTab === 'WORKSHOP' && (
-          <Workshop view={view} now={now} held={held} onCommand={onCommand} onPartInfo={setPartInfo}
+          <Workshop view={view} now={now} held={held} onCommand={onCommand} onBuild={onBuild} onPartInfo={setPartInfo}
             slotsOf={(ship) => views(partSlots(view.workshop, ship), (_m, _l, slot) => { setFitting({ ship, slot }); }, (slot) => { setFitting({ ship, slot }); })} />
         )}
       </div>
@@ -279,18 +266,25 @@ export function ArmySheet({ view, tree, now, tab, held, guideShip = null, guideW
 }
 
 /** The Module Workshop (Faz 4): level a part with one press; fit owned parts into a ship type's slots. */
-function Workshop({ view, now, held, onCommand, onPartInfo, slotsOf }: {
+/** A department whose building does not stand yet: its picture, and the way to build it (G-26). */
+function BuildFirst({ type, title, onBuild }: { type: BaseItemType; title: string; onBuild: (type: BaseItemType) => void }) {
+  const { t } = useTranslation();
+  return <EmptyState art={itemArt(type, 1)} title={title} body="" action={<GameButton tone="action" glyph="next" onPress={() => { onBuild(type); }}>{t('base2.shop.open')}</GameButton>} />;
+}
+
+function Workshop({ view, now, held, onCommand, onBuild, onPartInfo, slotsOf }: {
   view: ArmyView;
   now: number;
   held: { alloy: number; crystal: number; deuterium: number; gem: number };
   onCommand: (cmd: BaseCommand) => void;
+  onBuild: (type: BaseItemType) => void;
   onPartInfo: (part: { module: ModuleId; level: number }) => void;
   slotsOf: (ship: ShipType) => PartSlotView[];
 }) {
   const shipArt = useShipArt();
   const { t } = useTranslation();
   const shop = view.workshop;
-  if (shop.level === 0) return <EmptyState art={itemArt('MODULE_WORKSHOP', 1)} title={t('base2.modules.noWorkshop')} body="" />;
+  if (shop.level === 0) return <BuildFirst type="MODULE_WORKSHOP" title={t('base2.modules.noWorkshop')} onBuild={onBuild} />;
   const partName = (id: ModuleId) => t(`base2.modules.items.${id}.name`);
   const running = shop.running;
   const ships = new Set(view.ships.filter((s) => s.locked === null || s.inArmy > 0).map((s) => s.ship));
@@ -311,7 +305,7 @@ function Workshop({ view, now, held, onCommand, onPartInfo, slotsOf }: {
       <SectionTag>{t('base2.modules.parts')}</SectionTag>
       <div className="gk-army-grid">
         {shop.rows.map((r) => (
-          <PortraitTile key={r.module} tile={`part-${r.module}`} family="scout" art={PART_ART[r.module]} name={partName(r.module)}
+          <PortraitTile key={r.module} tile={`part-${r.module}`} family="ships" art={PART_ART[r.module]} name={partName(r.module)}
             {...(r.level > 0 ? { count: t('base2.army.levelShort', { level: r.level }) } : {})}
             info={{ label: t('base2.info.of', { name: partName(r.module) }), onPress: () => { onPartInfo({ module: r.module, level: r.level }); } }}
             {...(running?.module === r.module ? { running: countdown(timeLeft(running.endsAt - now)) } : r.next ? { price: { art: PRICE_ART[r.next.resource] ?? RESOURCE_ART.crystal, amount: compact(r.next.cost), short: heldOf(held, r.next.resource) < r.next.cost, time: cardClock(r.next.seconds) } } : { note: t('base2.army.maxed') })}

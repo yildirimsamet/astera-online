@@ -986,8 +986,9 @@ describe('numbers and clocks follow the language', () => {
     expect(compact(-999.5)).toBe('-1K');
   });
 
-  it('keeps a store whole up to 99,999 and short above it (B1)', () => {
-    expect(stock(99_999)).toBe('99,999');
+  it('keeps a store whole up to 9,999 and short above it (B1; visual audit 2026-12-22, G-28)', () => {
+    expect(stock(9_999)).toBe('9,999');
+    expect(stock(99_940)).toBe('99.9K');
     expect(stock(240_100)).toBe('240.1K');
   });
 

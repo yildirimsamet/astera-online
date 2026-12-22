@@ -28,6 +28,7 @@ import { nudgeV2Coach } from '../../v2base/V2TutorialCoach.js';
 import { STORE, baseStock } from '../../v2base/hudModel.js';
 import { useBaseHud } from '../../v2base/useBaseHud.js';
 import { orbitCall } from '../../v2base/OrbitCall.js';
+import { raidStatus } from '../../v2base/raidModel.js';
 import { StatusLine } from '../hud/StatusLine.js';
 import { TopBar, type CollectionTransfer } from '../hud/TopBar.js';
 import { useSchoolPresentation } from '../../onboarding/flightSchool/presentation.js';
@@ -127,7 +128,8 @@ export function HudTop({ commander, onCommander, onWorlds, onEconomy, onGems, no
 
   const data = planet.data;
   const active = worlds.find((world) => world.planet.id === activePlanetId) ?? null;
-  const shieldUntil = season?.shieldUntil ?? null;
+  // On a base season the base owns the shield; the season's is the old game's (G-07).
+  const shieldUntil = base ? (base.shieldLeftMs > 0 ? new Date(now + base.shieldLeftMs) : null) : season?.shieldUntil ?? null;
   const boostUntil = data?.planet.productionBoostUntil ?? null;
   const signalUntil = data?.planet.signalBoostUntil ?? null;
 
@@ -188,6 +190,9 @@ export function HudTop({ commander, onCommander, onWorlds, onEconomy, onGems, no
   };
   const called = galaxy && raids ? orbitCall(raids)?.id : undefined;
   const entries = nowEntries(timers).filter((entry) => called === undefined || entry.kind !== 'raid' || entry.raid.view.id !== called);
+  // On the base the line's own fleet can be sent in from the line; the galaxy has its card for that (`OrbitCall`).
+  const head = entries[0];
+  const waitingRaid = onBase && game && head?.kind === 'raid' && raidStatus(head.raid.view, now).canAttack ? head.raid.view : null;
   // The sheet under the line lists the whole work queue (owner, 2026-10-06).
   const sheet = nowEntries(timers, 'sheet');
 
@@ -226,18 +231,19 @@ export function HudTop({ commander, onCommander, onWorlds, onEconomy, onGems, no
           open={nowOpen}
           onOpen={() => {
             // On the base your own fleet's line opens its orders there; any other line opens the timers board.
-            const head = entries[0];
             if (onBase && game && head?.kind === 'raid' && head.raid.view.role === 'ATTACKER') game.openOrders(head.raid.view.id);
             else onNow(true);
           }}
           onClose={() => { onNow(false); }}
           onFocus={onFocusCraft}
+          {...(waitingRaid ? { call: { label: t('base2.live.attack'), onPress: () => { game?.attack(waitingRaid); } } } : {})}
         />
         <div ref={badges} data-hud-badges="" className="gk-hudcol absolute left-0 top-full">
           <StatusLine
             now={now}
             world={worlds.length > 1 && active ? { capital: active.planet.id === capitalPlanetId, name: active.planet.name } : null}
-            shield={shieldUntil ? { until: shieldUntil.getTime(), kind: season?.shieldKind ?? 'NEWCOMER' } : null}
+            // The base's own line says it there, beside the trophies and the drones.
+            shield={shieldUntil && !onBase ? { until: shieldUntil.getTime(), kind: season?.shieldKind ?? 'NEWCOMER' } : null}
             recoveryUntil={boostUntil?.getTime() ?? null}
             signalUntil={signalUntil?.getTime() ?? null}
             newcomerUntil={data?.planet.newcomerBoostUntil?.getTime() ?? null}

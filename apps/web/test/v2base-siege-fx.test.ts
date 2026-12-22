@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SHIP_TYPES } from '@astera/rules/base2d';
-import { shipLook } from '../src/v2base/shipLook.js';
+import { TEAM_MARK, shipLook } from '../src/v2base/shipLook.js';
 import { FX_ART } from '../src/v2base/siegeFxArt.generated.js';
 import { JET_FLICKER_RATE, RAGE_JET, forwardPace, jetsOf } from '../src/v2base/exhaust.js';
 import { FLEET_V2_ASSET_MANIFEST } from '../src/ui/fleet-v2-assets.js';
@@ -106,13 +106,14 @@ describe('v2 battle effects', () => {
     expect(maxStep).toBeLessThan(0.06);
   });
 
-  it('an engine burns in its hull\'s own drive colour on either side, and stays short (owner 2026-12-15: by the model\'s colour)', () => {
+  it('an engine burns in its side\'s colour in battle and in its hull\'s own at the base, and stays short (owner 2026-12-22, G-02)', () => {
     for (const ship of SHIP_TYPES) {
       const ours = jetsOf({ idx: 0, ship, x: 0, y: 0, team: 'ATTACK' }, 0, 4, 0);
       const theirs = jetsOf({ idx: 0, ship, x: 0, y: 0, team: 'DEFENSE' }, 0, 4, 0);
       const drive = FLEET_V2_ASSET_MANIFEST[KIT_SHIPS[ship]].trail.color;
-      expect(new Set(ours.map((j) => j.color)), ship).toEqual(new Set([drive]));
-      expect(new Set(theirs.map((j) => j.color)), ship).toEqual(new Set([drive]));
+      expect(new Set(ours.map((j) => j.color)), ship).toEqual(new Set([TEAM_MARK.ATTACK]));
+      expect(new Set(theirs.map((j) => j.color)), ship).toEqual(new Set([TEAM_MARK.DEFENSE]));
+      expect(new Set(jetsOf({ idx: 0, ship, x: 0, y: 0 }, 0, 4, 0).map((j) => j.color)), ship).toEqual(new Set([drive]));
       // Flat out, a flame is shorter than its hull.
       for (const j of ours) expect(j.length, ship).toBeLessThan(shipLook(ship) * 0.75);
     }

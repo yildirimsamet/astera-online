@@ -222,8 +222,15 @@ describe('v2 battle view, the tactical camera', () => {
     }
   });
 
-  it('watches every battle from straight above (owner 2026-12-09: "Savaş dikey izlenmeli tepeden")', () => {
-    for (const side of BASE_SIDES) expect(tacticalPose(side).pitch, side).toBeCloseTo(Math.PI / 2, 9);
+  it('watches every battle from 85°, a touch off straight above, leaning from the attacker’s side (owner 2026-12-22)', () => {
+    for (const side of BASE_SIDES) {
+      expect(tacticalPose(side).pitch, side).toBeCloseTo((85 * Math.PI) / 180, 9);
+      // The near end of the field is the attacker's: a tile there is wider than one at the home side.
+      const mid = tile(side, MEYDAN.width / 2, MEYDAN.depth / 2);
+      const v: View = { x: mid.x, z: mid.z, zoom: 9, pose: tacticalPose(side) };
+      const wide = (y: number) => seen(v, tile(side, MEYDAN.width, y)).x - seen(v, tile(side, 0, y)).x;
+      expect(wide(MEYDAN.depth), side).toBeGreaterThan(wide(0));
+    }
   });
 
   it('a finger finds the ground and a hull under it, through pans and pinches, in any pose', () => {

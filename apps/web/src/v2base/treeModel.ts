@@ -33,8 +33,9 @@ export const TREE_POSITIONS: Readonly<Record<TreeNodeId | 'BRANCH_ATTACK' | 'BRA
   ORE_YIELD: { x: CENTRE - 110, y: ROW_Y[0] },
   WIDE_STORES: { x: CENTRE, y: ROW_Y[0] },
   BUILD_DRONES: { x: CENTRE + 110, y: ROW_Y[0] },
-  BRANCH_ATTACK: { x: COLUMN.MOTOR, y: ROOT_Y },
-  BRANCH_DEFENCE: { x: COLUMN.TARET, y: ROOT_Y },
+  // Nearer the middle than their columns: a phone sees both, and what they wait for, beside the trunk (G-10).
+  BRANCH_ATTACK: { x: CENTRE - 104, y: ROOT_Y },
+  BRANCH_DEFENCE: { x: CENTRE + 104, y: ROOT_Y },
   THRUSTERS: { x: COLUMN.MOTOR, y: ROW_Y[1] },
   FUEL_CYCLE: { x: COLUMN.MOTOR, y: ROW_Y[2] },
   FAST_PROBE: { x: COLUMN.MOTOR, y: ROW_Y[3] },

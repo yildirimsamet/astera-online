@@ -7,7 +7,6 @@ import { armyView } from '../src/v2base/armyModel.js';
 import { machinesOf } from '../src/v2base/machines.js';
 import { ResourceSheet } from '../src/v2base/ResourceSheet.js';
 import { TreeScreen } from '../src/v2base/TreeScreen.js';
-import { treeView } from '../src/v2base/treeModel.js';
 import { withStarterCollectors } from './starterCollectors';
 
 const T0 = Date.UTC(2026, 11, 3);
@@ -37,12 +36,12 @@ describe('v2 base localization and storage-full feedback (T-12, T-13)', () => {
     const { container } = render(
       <ArmySheet
         view={armyView(doc, T0)}
-        tree={treeView(doc, T0)}
+
         now={T0}
         tab="LAB"
         held={{ alloy: 50_000, crystal: 50_000, deuterium: 500, gem: 100 }}
         onTab={vi.fn()}
-        onOpenTree={vi.fn()}
+        onOpenTree={vi.fn()} onBuild={() => undefined}
         onCommand={vi.fn()}
         onClose={vi.fn()}
       />,

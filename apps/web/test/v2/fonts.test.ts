@@ -31,7 +31,7 @@ const firstFamily = (token: string): string => {
 
 describe('the v2 typefaces', () => {
   it.each([
-    ['v2-ui', '@fontsource-variable/archivo/standard.css'],
+    ['v2-ui', '@fontsource-variable/saira/standard.css'],
     ['v2-mono', '@fontsource/ibm-plex-mono/400.css'],
   ])('imports the face %s names', (token, cssPath) => {
     expect(styles).toContain(`@import '${cssPath}';`);
@@ -44,8 +44,20 @@ describe('the v2 typefaces', () => {
   });
 
   /** The width axis is what K3 buys: condensed labels, expanded display. */
-  it('loads the Archivo build that carries the width axis', () => {
-    const css = readFileSync(require.resolve('@fontsource-variable/archivo/standard.css'), 'utf8');
-    expect(css).toMatch(/font-stretch:\s*62% 125%/);
+  it('loads the Saira build that carries the width axis', () => {
+    const css = readFileSync(require.resolve('@fontsource-variable/saira/standard.css'), 'utf8');
+    expect(css).toMatch(/font-stretch:\s*50% 125%/);
+  });
+
+  /**
+   * One family on every screen (visual audit 2026-12-22, G-11): the kit's text, the shell's tokens and the base theme
+   * all name Saira, and the two faces they used to name are no longer downloaded by the game.
+   */
+  it('names one face for the kit, the shell and the prose, and loads no second one', () => {
+    const kit = readFileSync('src/game-ui/tokens.css', 'utf8');
+    expect(firstFamily('v2-ui')).toBe('Saira Variable');
+    expect(/--font-sans:\s*'([^']+)'/.exec(styles)?.[1]).toBe('Saira Variable');
+    expect(/--gk-font-text:\s*'([^']+)'/.exec(kit)?.[1]).toBe('Saira Variable');
+    expect(styles).not.toMatch(/@import '@fontsource-variable\/(archivo|ibm-plex-sans)/);
   });
 });

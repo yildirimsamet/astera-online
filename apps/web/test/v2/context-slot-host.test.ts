@@ -83,7 +83,7 @@ describe('the galaxy corners (owner, 2026-09-24)', () => {
 
   /** Owner, 2026-09-24: low on the right, riding the slot's corner, opening chat's own page. */
   it('opens chat from low on the right, above the slot, and never in the rehearsal', () => {
-    expect(source).toMatch(/const chatButton = showGuidance && showChat && gate\.open\('chat'\) && hudStage >= 3\s*\?\s*<div data-hud-tour="dock"><ChatChip[\s\S]*?onPanel\('chat'\)/);
+    expect(source).toMatch(/const chatButton = showGuidance && showChat && gate\.open\('chat'\) && hudStage >= 3\s*\?\s*<div data-hud-tour="dock"><ChatDoor[\s\S]*?onPanel\('chat'\)/);
   });
 
   /** Owner 2026-11-14: "Zil butonunu galaksi ekranında sağ alttaki chat butonunun soluna taşısak". */

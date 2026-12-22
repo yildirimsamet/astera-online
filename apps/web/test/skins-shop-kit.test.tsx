@@ -52,16 +52,10 @@ describe('the store on the kit', () => {
     expect(oldPaint(planets())).toEqual([]);
   });
 
-  it('puts the two collections on kit tabs and counts what is owned beside the collection', () => {
+  it('counts what is owned beside each collection\'s heading', () => {
     const { planets } = shop({ collection: lava });
-    const elemental = screen.getByRole('tab', { name: /elemental worlds/i });
-    expect(elemental).toHaveClass('gk-tab');
-    expect(elemental).toHaveAttribute('aria-selected', 'true');
-    const cards = within(planets()).getByRole('region', { name: i18n.t('skins.collection') });
-    expect(cards).toHaveTextContent(`1/4 ${i18n.t('skins.collected')}`);
-    fireEvent.click(screen.getByRole('tab', { name: /country worlds/i }));
-    expect(heard).toHaveBeenCalledWith('tab');
-    expect(within(planets()).getByRole('region', { name: i18n.t('skins.collection') })).toHaveTextContent(`0/5 ${i18n.t('skins.collected')}`);
+    expect(within(planets()).getByRole('region', { name: /elemental worlds/i })).toHaveTextContent(`1/4 ${i18n.t('skins.collected')}`);
+    expect(within(planets()).getByRole('region', { name: /country worlds/i })).toHaveTextContent(`0/5 ${i18n.t('skins.collected')}`);
   });
 
   it('turns the world between its two looks on the kit choice plates', () => {

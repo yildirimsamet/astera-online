@@ -7,7 +7,7 @@ import { settleDoc, starterBase } from '@astera/rules/base2d';
 import type { RaidView } from '../src/api/v2Schemas.js';
 import i18n from '../src/i18n/index.js';
 import { ToastProvider } from '../src/ui/Toast.js';
-import { BaseGameContext, type BaseGame } from '../src/v2base/baseGame.js';
+import { BaseGameContext, OpenChatContext, type BaseGame } from '../src/v2base/baseGame.js';
 
 const T0 = Date.UTC(2026, 11, 4, 12);
 const baseData = () => ({
@@ -28,7 +28,13 @@ const api = vi.hoisted(() => ({
 vi.mock('../src/api/context.js', () => ({ useApi: () => api }));
 vi.mock('../src/api/queries.js', async () => {
   const actual = await vi.importActual<Record<string, unknown>>('../src/api/queries.js');
-  return { ...actual, usePending: () => ({ data: { pending: [] } }) };
+  return {
+    ...actual,
+    usePending: () => ({ data: { pending: [] } }),
+    useChatUnread: () => ({ data: { count: 2 } }),
+    useDmUnread: () => ({ data: { count: 1 } }),
+    useClanBadge: () => ({ data: { clanChatUnread: 4 } }),
+  };
 });
 /** What the shell last told the scene's camera, and how the scene tells the shell where it turned. */
 const scene = vi.hoisted((): { home?: number; turned?: (away: boolean) => void } => ({}));
@@ -74,6 +80,7 @@ function renderShell(
   ordersFor: string | null = null,
   closeOrders = vi.fn(),
   onShopShelf = vi.fn(),
+  openChat: (() => void) | null = null,
 ) {
   const game: BaseGame = {
     raids,
@@ -92,7 +99,9 @@ function renderShell(
     <QueryClientProvider client={client}>
       <ToastProvider>
         <BaseGameContext.Provider value={game}>
-          <V2Shell shown story={null} onStory={() => undefined} shopShelf={null} onShopShelf={onShopShelf} onHands={() => undefined} />
+          <OpenChatContext.Provider value={openChat}>
+            <V2Shell shown story={null} onStory={() => undefined} shopShelf={null} onShopShelf={onShopShelf} onHands={() => undefined} />
+          </OpenChatContext.Provider>
         </BaseGameContext.Provider>
       </ToastProvider>
     </QueryClientProvider>,
@@ -107,7 +116,7 @@ describe('V2Shell base corners', () => {
     api.welcome.mockResolvedValue({ welcome: null });
     api.openWelcome.mockResolvedValue({ box: 1, granted: { alloy: 1000, crystal: 1000, gems: 5 } });
   });
-  afterEach(() => { cleanup(); localStorage.clear(); });
+  afterEach(() => { cleanup(); localStorage.clear(); vi.restoreAllMocks(); });
 
   it('keeps only the Build corner tile; the way to the galaxy is the dock (owner 2026-12-05)', async () => {
     renderShell([myRaid], vi.fn());
@@ -121,6 +130,44 @@ describe('V2Shell base corners', () => {
     renderShell([myRaid], vi.fn());
     await screen.findByRole('button', { name: new RegExp(`^${i18n.t('base2.shop.open')}(?: ·|$)`) });
     expect(screen.queryByRole('button', { name: i18n.t('base2.edit.open') })).toBeNull();
+  });
+
+  /** Owner 2026-12-22: "Chat iconunu üs ekranına da taşımak istiyorum. İnşa Et butonunun soluna koyabilirsin." */
+  it('opens the chat from the left of Build, counting every unread line as the galaxy does', async () => {
+    localStorage.setItem('astera.v2.tutorial', JSON.stringify({ skipped: true }));
+    const openChat = vi.fn();
+    renderShell([], vi.fn(), null, vi.fn(), vi.fn(), openChat);
+    const chat = await screen.findByRole('button', { name: `${i18n.t('bell.chat')} · ${i18n.t('bell.chatUnread', { count: 7 })}` });
+    const build = screen.getByRole('button', { name: new RegExp(`^${i18n.t('base2.shop.open')}(?: ·|$)`) });
+    expect(chat.closest('.v2-base__right')).toContainElement(build);
+    expect(chat.compareDocumentPosition(build) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await userEvent.click(chat);
+    expect(openChat).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the chat shut while the first lessons run, and draws none where there is no chat to open', async () => {
+    const openChat = vi.fn();
+    const { unmount } = renderShell([], vi.fn(), null, vi.fn(), vi.fn(), openChat);
+    await screen.findByTestId('v2-tutorial-coach');
+    await userEvent.click(screen.getByRole('button', { name: new RegExp(`^${i18n.t('bell.chat')}`) }));
+    expect(openChat).not.toHaveBeenCalled();
+    unmount();
+    renderShell([]);
+    await screen.findByTestId('base-scene');
+    expect(screen.queryByRole('button', { name: new RegExp(`^${i18n.t('bell.chat')}`) })).toBeNull();
+  });
+
+  /** Owner 2026-12-22: "Saat varken dakika yazmaya gerek yok, son 59 dk kala yazsın": as on the galaxy. */
+  it.each([
+    [7 * 60 + 20, () => i18n.t('units.hours', { h: 7 })],
+    [59, () => i18n.t('units.minutes', { m: 59 })],
+  ])('says a shield of %i minutes without minutes beside an hour', async (minutes, said) => {
+    vi.spyOn(Date, 'now').mockReturnValue(T0);
+    api.v2Base.mockResolvedValue({ ...baseData(), shieldUntil: new Date(T0 + minutes * 60_000 + 30_000).toISOString() });
+    renderShell([]);
+    await screen.findByTestId('base-scene');
+    const words = await screen.findByText(i18n.t('base2.shield', { time: said() }));
+    expect(words.parentElement).toHaveTextContent(new RegExp(`${said()}$`));
   });
 
   it('draws no raid clock of its own: the fleet strip under the bar says it (owner 2026-12-06, 74.png)', async () => {

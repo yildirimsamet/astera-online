@@ -34,7 +34,7 @@ describe('walls hidden on every screen (owner 2026-12-17)', () => {
   it('the shop sells no wall', () => { expect(shelfOf('ENERGY_WALL')).toBeNull(); });
 
   it('no ship card wears the flies-over-walls badge, the Swarm and the Assassin included', () => {
-    render(<ArmySheet view={armyView(doc(), T0)} tree={treeView(doc(), T0)} onOpenTree={() => undefined} now={T0} tab="SHIPYARD" held={HELD} onTab={() => undefined} onCommand={() => undefined} onClose={() => undefined} />);
+    render(<ArmySheet view={armyView(doc(), T0)} onOpenTree={() => undefined} onBuild={() => undefined} now={T0} tab="SHIPYARD" held={HELD} onTab={() => undefined} onCommand={() => undefined} onClose={() => undefined} />);
     expect(document.querySelector('[data-ship="SWARM"]')).not.toBeNull();
     expect(document.querySelector('.gk-shipcard__walls')).toBeNull();
   });

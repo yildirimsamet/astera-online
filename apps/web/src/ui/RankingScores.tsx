@@ -17,7 +17,8 @@ export function RankingScores({ honor, dominion, trophies, change = false }: {
   const { t } = useTranslation();
   return <span data-ranking-scores className="gk-scores">
     {trophies != null ? <span data-trophy-score className="gk-scores__line" data-rank="trophies">
-      <span className="gk-scores__name"><img src={V2_ART.trophy} alt="" className="gk-scores__icon" />{t('leaderboard.trophyUnit')}</span>
+      {/* The cup says what is counted (G-24): the word stays for a reader, the row keeps one line. */}
+      <span className="gk-scores__name"><img src={V2_ART.trophy} alt="" className="gk-scores__icon" /><span className="sr-only">{t('leaderboard.trophyUnit')}</span></span>
       <span className="gk-num gk-scores__fig">{full(trophies)}</span>
     </span> : null}
     {honor != null ? <span data-honor-score className="gk-scores__line" data-rank="honor">

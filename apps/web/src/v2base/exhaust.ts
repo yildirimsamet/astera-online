@@ -1,13 +1,13 @@
 import type { ShipType } from '@astera/rules/base2d';
 import { FLEET_V2_ASSET_MANIFEST } from '../ui/fleet-v2-assets.js';
 import { KIT_SHIPS } from './kitModels.js';
-import { shipLook } from './shipLook.js';
+import { TEAM_MARK, shipLook } from './shipLook.js';
 import { SHIP_H } from './siegeFx.js';
 
 /**
  * THE SHIPS' ENGINES (owner 2026-12-03, H6; 2026-12-06: the battle must read by eye, no flame may hide it). VFX brief:
  * - What happens: the drives that push a ship burn out behind it, a short lick idling, a little longer flat out, never
- *   longer than the hull; our drives burn cold blue-white, the enemy's hot orange, so a glance tells the sides apart.
+ *   longer than the hull; in battle it burns in its side's colour (`TEAM_MARK`), so a glance tells the sides apart.
  * - Library: Unique Projectiles `trail01` (a flame's teardrop), once in the side's colour and once, shorter, white-hot.
  * - Why: it says this thing flies, which way and whose it is, without streaks crossing the fight.
  */
@@ -32,7 +32,7 @@ const NOZZLES: Readonly<Record<ShipType, Nozzles>> = {
 };
 /** The most nozzles a hull has. */
 export const MOST_NOZZLES = 4;
-/** Each hull burns in its own drive colour, the galaxy's trail for it (owner 2026-12-15: "by the model's colour"); the mark tells the side. */
+/** At the base each hull burns in its own drive colour, the galaxy's trail for it (owner 2026-12-15); in battle in its side's (owner 2026-12-22, G-02). */
 const driveOf = (ship: ShipType): string => FLEET_V2_ASSET_MANIFEST[KIT_SHIPS[ship]].trail.color;
 /** Flame flicker angular rate (rad/s): half the old 31 rad/s so jets breathe cleanly instead of jittering (owner 2026-12-14). */
 export const JET_FLICKER_RATE = 4;
@@ -61,7 +61,7 @@ export function jetsOf(u: { idx: number; ship: ShipType; x: number; y: number; h
     return {
       h: u.h ?? SHIP_H, x: u.x - fx * n.back * size + fy * side * size, y: u.y - fy * n.back * size - fx * side * size,
       dx: -fx, dy: -fy, length: size * (0.18 + 0.38 * push) * flicker, width: size * n.wide * 0.8 * (0.92 + 0.08 * Math.sin(t * 1.7)),
-      color: u.raged === true ? RAGE_JET : driveOf(u.ship),
+      color: u.raged === true ? RAGE_JET : u.team ? TEAM_MARK[u.team] : driveOf(u.ship),
     };
   });
 }

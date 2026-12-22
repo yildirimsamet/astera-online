@@ -95,7 +95,7 @@ export function BaseLaunchSheet({ planet, target, title, neutral = false, onLaun
     });
   };
   return (
-    <Sheet detents={['full']} kit={{ tone: 'hostile' }} title={title} onClose={onClose}
+    <Sheet detents={['full']} kit={{ tone: 'hostile' }} title={title} {...(neutral ? { titleLang: 'en' } : {})} onClose={onClose}
       eyebrow={[t('base2.launch.title'), planet.planet.name, t('launch.range', { d: plan.distance.toFixed(0) })].join(' · ')}
       footer={(
         <div className="gk gk-launch__commit">

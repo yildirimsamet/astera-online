@@ -35,6 +35,15 @@ const wardrobe = (over: Partial<Parameters<typeof CosmeticCollection>[0]> = {}) 
  * sold, owned, worn and who may wear a clan standard are unchanged.
  */
 describe('the cosmetic shelves on the kit', () => {
+  /** G-12 (visual audit 2026-12-22): one row of tabs for the shop's three rooms, not two rows. */
+  it('the looks, the gems and the inventory are one row of tabs', () => {
+    const onGems = vi.fn();
+    render(<CosmeticNavigation active="shop" onShop={vi.fn()} onGems={onGems} onInventory={vi.fn()} />);
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual([i18n.t('skins.looksTab'), i18n.t('skins.gemsTab'), i18n.t('menu.skinsInventoryLabel')]);
+    fireEvent.click(screen.getByRole('tab', { name: i18n.t('skins.gemsTab') }));
+    expect(onGems).toHaveBeenCalledTimes(1);
+  });
+
   it('switches between the store and the inventory on the kit tabs', () => {
     const onInventory = vi.fn();
     render(<CosmeticNavigation active="shop" onShop={vi.fn()} onInventory={onInventory} />);

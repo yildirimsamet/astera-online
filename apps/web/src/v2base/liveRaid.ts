@@ -276,6 +276,33 @@ export function beginBattle(s: LiveRaid, battle: {
   s.phase = 'LIVE';
 }
 
+/** The opening's hold: the ships stand where they were set while the camera comes over them and the screen changes. */
+export const OPENING_MS = 700;
+
+/**
+ * A battle just started by this commander (owner 2026-12-22: the picture froze, then the ships had jumped off their
+ * places). Its first step, where both fleets think at once and the dearest of all, is worked out now, before anything
+ * moves; the battle's clock runs only after `OPENING_MS`, so what the change of screens costs is not caught up in a leap.
+ * The server allows a commander 5 s behind (`LATE_TICKS`).
+ */
+export function openBattle(s: LiveRaid): void {
+  if (!s.battle) return;
+  stepOnce(s, s.battle, false);
+  if (s.startedAt !== null) s.startedAt += OPENING_MS;
+  s.carry = -OPENING_MS * 30 - 1000;
+}
+
+/** One step of the battle, the field's news of it kept; `quiet`, it is counted but not shown. */
+function stepOnce(s: LiveRaid, b: BattleState, quiet: boolean): void {
+  s.before = shipsAt(b);
+  const onField = b.phase === 'FIELD';
+  stepBattle(b);
+  if (onField && b.field.events.length > 0) {
+    tallyField(s.tally, b.field.tick, b.field.events, b.field.ships);
+    if (!quiet) s.fieldEvents.push(...b.field.events);
+  }
+}
+
 // ── The battle ────────────────────────────────────────────────────────────────────────────────────────────
 
 /** Every ship of the fleet by type: how many there are, how many still fly, at what level. */
@@ -484,13 +511,8 @@ export function advanceLive(s: LiveRaid, ms: number, now = Date.now()): number {
   const quiet = s.carry > QUIET_BEHIND;
   let steps = 0;
   while (s.carry >= 1000 && steps < MAX_STEPS_PER_CALL && !ended(b)) {
-    s.before = shipsAt(b);
-    const onField = b.phase === 'FIELD', was = b.tick;
-    stepBattle(b);
-    if (onField && b.field.events.length > 0) {
-      tallyField(s.tally, b.field.tick, b.field.events, b.field.ships);
-      if (!quiet) s.fieldEvents.push(...b.field.events);
-    }
+    const was = b.tick;
+    stepOnce(s, b, quiet);
     // On the clock, a step that moved no tick (a phase changing hands) owes nothing.
     s.carry -= clocked ? (b.tick - was) * 1000 : 1000;
     steps++;

@@ -186,7 +186,7 @@ export function EmptyState({ art, title, body, action }: { art: string; title: R
     <div className="gk-empty">
       <img className="gk-empty__art" src={art} alt="" />
       <div className="gk-empty__title gk-display gk-outlined">{title}</div>
-      <p className="gk-empty__body">{body}</p>
+      {body !== '' && <p className="gk-empty__body">{body}</p>}
       {action}
     </div>
   );

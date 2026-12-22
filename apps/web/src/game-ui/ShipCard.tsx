@@ -65,7 +65,7 @@ export function ShipCard({ ship, art, name, role, overWalls, overWallsLabel, ove
         <span className="gk-shipcard__role">{role.label}</span>
         <span className="gk-shipcard__stats">
           {stats.map((s) => (
-            <span key={s.glyph + s.label} className="gk-shipcard__stat gk-num" title={s.label} {...(s.lit === true ? { 'data-lit': '' } : {})}>
+            <span key={s.glyph + s.label} className="gk-shipcard__stat gk-num" data-stat={s.glyph} title={s.label} {...(s.lit === true ? { 'data-lit': '' } : {})}>
               <Glyph id={s.glyph} />{s.value}{s.gain !== undefined && <span className="gk-shipcard__gain">{s.gain}</span>}
             </span>
           ))}

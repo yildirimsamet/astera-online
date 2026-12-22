@@ -6,7 +6,7 @@ import { countdown } from '../lib/time.js';
 import { AdButton } from '../ui/AdButton.js';
 import { RESOURCE_ART } from '../ui/assets.js';
 import { Sheet } from '../v2/kit/Sheet.js';
-import type { Machine } from './machines.js';
+import { machinesOf, type Machine } from './machines.js';
 import { collectableIds, resourceView } from './resourceModel.js';
 
 /** A RESOURCE'S WHOLE STORY (docs/v2-ux-karsilastirma-2026-12-03.md, row 22): what is held, made, waiting, and when the stores are full. */
@@ -18,7 +18,8 @@ export function ResourceSheet({ resource, doc, now, machines, onCollect, onClose
   doc: BaseDoc;
   now: number;
   machines: readonly Machine[];
-  onCollect: () => void;
+  /** The collectors to empty: every one with a whole unit in it. */
+  onCollect: (ids: readonly string[]) => void;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
@@ -26,7 +27,9 @@ export function ResourceSheet({ resource, doc, now, machines, onCollect, onClose
   const boost = collectorHour(doc, now).gained;
   const v = resourceView(doc, machines, resource);
   const art = RESOURCE_ART[NAME[resource]];
-  const ready = collectableIds(machines, resource).length > 0;
+  // The bubble over a collector waits for a tenth of its room; asked for here, whatever waits comes in (G-07).
+  const waiting = collectableIds(machinesOf(doc, now, 0), resource);
+  const ready = waiting.length > 0;
   const storageFull = v.held >= v.cap;
   // T-13 (review 2026-12-11, UI-12): when collectors hold ore but stores are full, name the real blocker.
   const disabledReason = ready ? null : storageFull && v.waiting > 0 ? t('base2.site.storageFull') : t('base2.resource.nothing');
@@ -43,7 +46,7 @@ export function ResourceSheet({ resource, doc, now, machines, onCollect, onClose
           <StatPlaque glyph="mine" label={t('base2.resource.collectors')} value={String(v.collectors)}
             {...(v.stopped > 0 ? { tone: 'hostile' as const, sub: t('base2.resource.stopped', { count: v.stopped }) } : {})} />
         </div>
-        <GameButton tone="action" wide heavy glyph="crate" onPress={onCollect} disabledReason={disabledReason}>{t('base2.resource.collectAll')}</GameButton>
+        <GameButton tone="action" wide heavy glyph="crate" onPress={() => { onCollect(waiting); }} disabledReason={disabledReason}>{t('base2.resource.collectAll')}</GameButton>
         {(boost.ALLOY > 0 || boost.CRYSTAL > 0 || boost.DEUTERIUM > 0) && <AdButton placement="v2.collector_boost" reward={t('ads.collectorShort')} wide />}
       </div>
     </Sheet>

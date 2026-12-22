@@ -12,8 +12,9 @@ import { useSyncExternalStore } from 'react';
  * a final pass composites the result. Every one of those is a full-screen buffer,
  * and every one of them scales with the SQUARE of the device pixel ratio.
  *
- * So this file has exactly one real dial: the ceiling on that ratio. At 1.5 the
- * whole chain costs 44% less than at 2, and on a 400+ppi phone the difference is
+ * So this file has exactly one real dial: the ceiling on that ratio. At 1.75 (1.5
+ * until the owner found battles out of focus, 2026-12-22) the whole chain costs 23%
+ * less than at 2, and 36% more than at 1.5. On a 400+ppi phone the difference is
  * hard to find without the two side by side.
  *
  * WHAT IS DELIBERATELY NOT A DIAL:
@@ -72,7 +73,7 @@ export interface QualityPreset {
 
 export const QUALITY_PRESETS: Record<RenderQuality, QualityPreset> = {
   high: { dprCap: 2, multisampling: 4 },
-  balanced: { dprCap: 1.5, multisampling: 4 },
+  balanced: { dprCap: 1.75, multisampling: 4 },
   /**
    * The bottom rung still buys two samples. At a ratio of 1 EVERY thin feature is
    * sub-pixel, so this is the rung that needs coverage sampling most — dropping it
@@ -86,7 +87,7 @@ export const QUALITY_PRESETS: Record<RenderQuality, QualityPreset> = {
  * THE DEFAULT IS THE MIDDLE ONE, and that is a change of default.
  *
  * Every device rendered at the top of the ladder until now, which is the state the
- * heat complaints came from. The middle rung is the one that costs 44% less and is
+ * heat complaints came from. The middle rung is the one that costs 23% less and is
  * hard to see; a player who wants the last of the sharpness is one tap from it,
  * and that tap is a cheaper thing to ask for than a hot phone.
  */

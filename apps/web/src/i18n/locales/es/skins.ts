@@ -85,6 +85,7 @@ export const skins = {
   /** The store sells (owner, 2026-09-25): price, press, the set, and only true claims. */
   premium: 'Premium',
   buy: 'Comprar con Polar · {{price}}',
+  packSoon: 'Pronto',
   onSaleSoon: 'A la venta muy pronto',
   wearIt: 'Ponérselo a un mundo',
   priceTitle: 'Precio',
@@ -142,7 +143,6 @@ export const skins = {
   ice: 'Hielo',
   toxic: 'Tóxico',
   desert: 'Desierto',
-  collections: 'Colecciones de planetas',
   collected: 'en propiedad',
   elementalWorlds: 'Mundos elementales',
   elementalDescription: 'Fuego, hielo, veneno y arena. Cuatro mundos moldeados por la naturaleza.',

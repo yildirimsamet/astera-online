@@ -85,6 +85,7 @@ export const skins = {
   /** The store sells (owner, 2026-09-25): price, press, the set, and only true claims. */
   premium: 'Premium',
   buy: 'Polar ile satın al · {{price}}',
+  packSoon: 'Yakında',
   onSaleSoon: 'Satışa çok yakında',
   wearIt: 'Bir dünyana giydir',
   priceTitle: 'Fiyat',
@@ -142,7 +143,6 @@ export const skins = {
   ice: 'Buz',
   toxic: 'Zehir',
   desert: 'Çöl',
-  collections: 'Gezegen koleksiyonları',
   collected: 'sende',
   elementalWorlds: 'Element Gezegenleri',
   elementalDescription: 'Ateş, buz, zehir ve kum. Doğanın güçleriyle şekillenen dört dünya.',

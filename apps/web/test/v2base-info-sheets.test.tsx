@@ -12,7 +12,6 @@ import { armyView } from '../src/v2base/armyModel.js';
 import { cardOf } from '../src/v2base/cardModel.js';
 import { InfoSheet } from '../src/v2base/InfoSheet.js';
 import { UpgradeSheet } from '../src/v2base/UpgradeSheet.js';
-import { treeView } from '../src/v2base/treeModel.js';
 import { FIGURE_BOX, figureFrame, modelOf } from '../src/v2base/buildingModels.js';
 import { withStarterCollectors } from './starterCollectors';
 
@@ -32,7 +31,7 @@ const labDoc = () => {
 describe('the Lab as a wall of pictures', () => {
   it('a ship tile opens its sheet with the gain on the bar, and the research is one press', () => {
     const onCommand = vi.fn<(cmd: BaseCommand) => void>();
-    render(<ArmySheet view={armyView(labDoc(), T0)} tree={treeView(labDoc(), T0)} onOpenTree={() => undefined} now={T0} tab="LAB" held={HELD} onTab={() => undefined} onCommand={onCommand} onClose={() => undefined} />);
+    render(<ArmySheet view={armyView(labDoc(), T0)} onOpenTree={() => undefined} onBuild={() => undefined} now={T0} tab="LAB" held={HELD} onTab={() => undefined} onCommand={onCommand} onClose={() => undefined} />);
     expect(document.querySelectorAll('.gk-shipcard').length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${i18n.t('base2.ships.SWARM')}`) }));
     const gain = shipProfile('SWARM', 2).hp - shipProfile('SWARM', 1).hp;

@@ -8,7 +8,6 @@ import { PartDialog } from '../src/v2base/PartDialog.js';
 import { ShopTile } from '../src/game-ui/index.js';
 import { tileFacts } from '../src/v2base/infoModel.js';
 import { SHOP_TABS } from '../src/v2base/shopModel.js';
-import { treeView } from '../src/v2base/treeModel.js';
 
 /**
  * ONE WORD FOR ONE THING, in every language (owner 2026-12-22, D11-2, D11-3, D10-4): a part's level is written as every
@@ -43,8 +42,8 @@ describe('one word for one thing', () => {
   it.each(LANGUAGES)('%s: the workshop writes a part’s level as the game writes levels', async (language) => {
     await i18n.changeLanguage(language);
     const doc = workshop();
-    render(<ArmySheet view={armyView(doc, T0)} tree={treeView(doc, T0)} now={T0} tab="WORKSHOP" held={{ alloy: 0, crystal: 0, deuterium: 0, gem: 0 }}
-      onTab={vi.fn()} onOpenTree={vi.fn()} onCommand={vi.fn()} onClose={vi.fn()} />);
+    render(<ArmySheet view={armyView(doc, T0)} now={T0} tab="WORKSHOP" held={{ alloy: 0, crystal: 0, deuterium: 0, gem: 0 }}
+      onTab={vi.fn()} onOpenTree={vi.fn()} onBuild={() => undefined} onCommand={vi.fn()} onClose={vi.fn()} />);
     expect(screen.getAllByText(i18n.t('base2.army.levelShort', { level: 1 })).length).toBeGreaterThan(0);
     cleanup();
     render(<PartDialog module="POWER_CORE" level={1} onClose={vi.fn()} />);

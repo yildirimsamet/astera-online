@@ -51,7 +51,7 @@ Değerlerin kaynağı `tokens.css`'tir. Aşağıdaki özet 2026-11-26 tarihlidir
 | İş | Parça |
 | --- | --- |
 | Ekranın hamlesi | `GameButton`. Tonlar: `action` tek birincil hamle, `steel` sıradan, `self`, `danger` bir şey harcar veya kaybettirir, `ghost`. Bedel `cost`, bekleme `pending` ile verilir. Kilitli düğme gizlenmez; `disabledReason` nedenini söyler. |
-| Kapat, geri, yardım | `RoundButton` (36 px yüz, 44 px hedef) |
+| Kapat, geri, yardım | `RoundButton` (36 px yüz, 44 px hedef). Sheet kapatması kırmızı kalır ama 30 px ve sönüktür; ana hamleden önce göze çarpmaz (owner, 2026-12-22). |
 | MAX, filtre | `Chip` |
 | Geri alınamayan veya harcayan taahhüt | `GameHold` (`weight` ile) |
 | Menünün kapısı | `Medallion` |
@@ -68,7 +68,7 @@ Değerlerin kaynağı `tokens.css`'tir. Aşağıdaki özet 2026-11-26 tarihlidir
 | Birkaç konumlu şalter | `Lever` |
 | Sayı veya adet | `Slider` |
 | Bir ayarın birkaç seçeneği | `Choices` |
-| Sekmeler | `GameTabs`. Kilitli sekme ne gerektiğini söyler; sekmelerin genişliği eşittir. |
+| Sekmeler | `GameTabs`. Kilitli sekme ne gerektiğini söyler; sekmelerin genişliği eşittir. Seçili sekme aynı koyu plakada parlak yazı ve altta turkuaz çubuktur. Bir ekranda tek sekme satırı olur. |
 | Uzun listeden seçim | `Picker` |
 | Metin girişi | `TextField` |
 | Dil seçimi | `LanguagePicker` |
@@ -109,7 +109,7 @@ Değerlerin kaynağı `tokens.css`'tir. Aşağıdaki özet 2026-11-26 tarihlidir
 | Sheet | Davranış için v2 `Sheet` (sürükleme ve kademe), görünüm `SheetFrame`'den gelir |
 | Pencere | `Dialog` |
 | Risk satırı ve toast | `Banner` |
-| Boş durum | `EmptyState` (orada olacak şeyin resmi ve onu getiren adım) |
+| Boş durum | `EmptyState` (orada olacak şeyin resmi ve onu getiren adım; adım başka bir ekrandaysa oraya götüren buton) |
 | Yönlendirme | `CoachMark` |
 | Galaksinin altındaki kart | `ContextCard`, katlanmış hâli `ContextStrip` |
 | Nadiren okunan veya bir kez ayarlanan | `Fold` |

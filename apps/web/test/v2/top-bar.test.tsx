@@ -49,7 +49,7 @@ const pool = (resource: string) => document.querySelector(`[data-pill="${resourc
 describe('the top bar', () => {
   it('reads three resources against their stores, each one press', () => {
     render(<TopBar {...props()} />);
-    expect(screen.getByRole('button', { name: 'Alloy: 12,400 of 20,000' })).toHaveTextContent('12,400');
+    expect(screen.getByRole('button', { name: 'Alloy: 12,400 of 20,000' })).toHaveTextContent('12.4K');
     expect(screen.getByRole('button', { name: 'Crystal: 3,105 of 8,000' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Deuterium: 860 of 4,000' })).toBeInTheDocument();
   });

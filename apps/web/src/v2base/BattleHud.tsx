@@ -5,7 +5,7 @@ import type { TFunction } from 'i18next';
 import { FIELD_FOCUS_MAX } from '@astera/rules/siege2d';
 import { canFocus, focusLeft, focusWait, orderable, scoutTray, type LiveRaid } from './liveRaid.js';
 import { BattleScore, DeployBand, Dialog, FloatWord, ForceBalance, GameButton, Glyph, HaulList, PickLine, SkillBar, SkillButton, TroopCard } from '../game-ui/index.js';
-import { full } from '../lib/format.js';
+import { compact, full } from '../lib/format.js';
 import { RESOURCE_ART } from '../ui/assets.js';
 import { CAPSULE_ART } from './art.js';
 import { shieldLine, type ShieldCost } from './ownShield.js';
@@ -23,7 +23,9 @@ export interface BattleHudProps {
   clock: { label: string; value: string } | null;
   score: { percent: number; stars: number } | null;
   /** `fill`, how full the cargo rocket is (0–1, owner 2026-12-17): given, the rocket stands beside the lines. */
-  haul: { title: string; amounts: Readonly<Record<StoredResource, number>>; fill?: number | undefined } | null;
+  haul: { title: string; amounts: Readonly<Record<StoredResource, number>>; fill?: number | undefined;
+    /** Before the battle, all the base has: `amounts` is what of it fits in the rocket (owner 2026-12-22). */
+    base?: Readonly<Record<StoredResource, number>> | undefined } | null;
   /** The fleet's cards; `parts`, what the type wears (owner 2026-12-15), frozen when the fleet left. */
   tray: readonly { ship: ShipType; left: number; level: number; parts?: readonly WornModule[] }[];
   selected: ShipType | null;
@@ -127,11 +129,22 @@ export function BattleHud({ clock, score, haul, tray, selected, onSelect, onCard
   const pick = ask ? `${ask.ribbon} · ${ask.note}` : pickText !== undefined ? pickText : chosenShip
     ? t('base2.battle.pickShip', { name: t(`base2.ships.${chosenShip.ship}`), level: t('base2.card.level', { level: chosenShip.level }), left: chosenShip.left })
     : chosenCapsule ? t('base2.battle.pickCapsule', { name: t(`base2.capsules.items.${chosenCapsule.capsule}.name`), left: chosenCapsule.left }) : null;
+  // Before the battle the home fleet stands where the haul's column would: one short line (G-01), beside the rocket that
+  // sets how much of it can be taken (owner 2026-12-22).
+  const row = !battleOn;
+  // Choosing a field is all there is to do: said on a plate at the top (G-23). With cards or a question it stays over them.
+  const brief = !battleOn && !ask && !plan && tray.length === 0 ? pick : null;
   return (
     <>
-      <div className="v2-battle__top">
-        {haul && <HaulList title={haul.title} rows={RESOURCES.map((r) => ({ art: r.art, label: t(r.label), value: full(haul.amounts[r.id]), amount: haul.amounts[r.id], format: full }))}
-          {...(haul.fill !== undefined ? { cargo: { fill: haul.fill, label: t('base2.live.cargoFill', { percent: Math.round(haul.fill * 100) }) } } : {})} />}
+      <div className="v2-battle__top" data-row={row || undefined}>
+        {haul && <HaulList row={row} title={haul.title} rows={RESOURCES.map((r) => {
+          const amount = haul.amounts[r.id], all = haul.base?.[r.id];
+          return {
+            art: r.art, label: t(r.label), amount, format: row ? compact : full,
+            ...(all === undefined ? { value: full(amount) } : { value: t('base2.live.inRocketOf', { taken: full(amount), all: full(all) }), of: { text: compact(all), share: all > 0 ? amount / all : 1 } }),
+          };
+        })}
+          {...(haul.fill !== undefined && (!row || haul.base) ? { cargo: { fill: haul.fill, label: t('base2.live.cargoFill', { percent: Math.round(haul.fill * 100) }) } } : {})} />}
         {(clock !== null || force !== null) && (
           <div className="v2-battle__clock">
             {clock && <span className="gk-display">{clock.label}</span>}
@@ -139,13 +152,14 @@ export function BattleHud({ clock, score, haul, tray, selected, onSelect, onCard
             {force && <ForceBalance ours={force.ours} theirs={force.theirs} label={t('base2.battle.force', { ours: Math.round(force.ours * 100), theirs: Math.round(force.theirs * 100) })} />}
           </div>
         )}
+        {brief !== null && <p className="v2-battle__brief gk-display">{brief}</p>}
       </div>
       <div className="v2-battle__word">
         <FloatWord word={word} />
       </div>
       <div className="v2-battle__foot">
         {/* What to do comes first, over the keys (owner 2026-12-22, D10-1): under them it stood on the screen's last 12 px. */}
-        <PickLine text={pick} />
+        <PickLine text={brief === null ? pick : null} />
         {/* A touched field is asked about here, not in a window: its home fleet stays in sight (owner 2026-12-08). */}
         {ask && (
           <div className="v2-battle__row" role="group" aria-label={`${ask.ribbon}: ${ask.note}`}>

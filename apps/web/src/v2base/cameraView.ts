@@ -14,8 +14,11 @@ interface Size { width: number; height: number }
 
 /** The base's look: 45° round, 55° down (owner 2026-12-09: 40° first, 60° tried, then "55 derece yapalım"). */
 export const ISO: Pose = { yaw: Math.PI / 4, pitch: (55 * Math.PI) / 180 };
-/** A field's battle is watched from straight above (owner 2026-12-09: "Savaş dikey izlenmeli tepeden"). */
-const TACTICAL_PITCH = Math.PI / 2;
+/**
+ * A field's battle is watched from above, 5° off straight down (owner 2026-12-22: at 90° the perspective felt upside down
+ * and turned the stomach): the eye leans from the attacker's side, so the home side lies farther off, as the eye expects.
+ */
+const TACTICAL_PITCH = (85 * Math.PI) / 180;
 const TACTICAL: Record<BaseSide, Pose> = {
   S: { yaw: 0, pitch: TACTICAL_PITCH }, E: { yaw: Math.PI / 2, pitch: TACTICAL_PITCH },
   N: { yaw: Math.PI, pitch: TACTICAL_PITCH }, W: { yaw: -Math.PI / 2, pitch: TACTICAL_PITCH },
@@ -60,7 +63,7 @@ export const PAINTED_SEEN = { value: 1 };
  */
 export function paintedSeen(back: { x: number; y: number; z: number }): number {
   const near = back.x * ISO_BACK.x + back.y * ISO_BACK.y + back.z * ISO_BACK.z;
-  // Gone by ~26° off: a field's straight-down look is only 35° from the base's 55° (owner 2026-12-09).
+  // Gone by ~26° off: a field's look is only 30° from the base's 55° (owner 2026-12-09).
   const t = Math.min(1, Math.max(0, (near - 0.9) / 0.09));
   return t * t * (3 - 2 * t);
 }

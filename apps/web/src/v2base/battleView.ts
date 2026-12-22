@@ -365,16 +365,24 @@ export function fieldFrame(b: BattleState, size: Size, clear: Clear = NO_HUD): F
 const onGround = (p: { x: number; y: number }): { x: number; y: number; z: number } => ({ x: p.x - FIELD, y: 0, z: p.y - FIELD });
 const inTiles = (v: { x: number; z: number; zoom: number }): Frame => ({ x: v.x + FIELD, y: v.z + FIELD, zoom: v.zoom });
 
+/** Room kept over the home fleet's rear row while lining up (tiles): half a ship. */
+const HOME_ROOM = 1.5;
 /** Pixels between my strip's rear edge and the buttons under it. */
 const STRIP_REST = 8;
 
 /**
  * Where the line-up stands on screen: its one nearness (owner 2026-12-07), my strip's rear edge resting on the HUD, so all
  * that is left over shows the enemy waiting above (owner 2026-12-22). A strip taller than the clear part is centred in it.
+ * `home`, the fleet waiting there: while part of it would stand behind the clock the view goes out, never past `SHIP_PX`
+ * (G-01: the player lines up against ships the HUD covered).
  */
-export function lineUpFrame(side: BaseSide, size: Size, clear: Clear = NO_HUD): Frame {
-  const zoom = lineUpZoom(size.width);
+export function lineUpFrame(side: BaseSide, size: Size, clear: Clear = NO_HUD, home: readonly { x: number; y: number }[] = []): Frame {
   const floor = size.height - clear.bottom - STRIP_REST;
+  const back = fieldToWorld(side, MEYDAN.width / 2, MEYDAN.depth);
+  const front = fieldToWorld(side, MEYDAN.width / 2, 0);
+  const deep = Math.max(0, ...home.map((u) => ((u.x - back.x) * (front.x - back.x) + (u.y - back.y) * (front.y - back.y)) / MEYDAN.depth));
+  const near = lineUpZoom(size.width);
+  const zoom = deep === 0 ? near : Math.min(near, Math.max(SHIP_PX, (floor - clear.top) / (deep + HOME_ROOM)));
   const rear = floor - clear.top >= MEYDAN.deploy * zoom ? floor : (clear.top + size.height - clear.bottom + MEYDAN.deploy * zoom) / 2;
   const at = fieldToWorld(side, MEYDAN.width / 2, MEYDAN.depth - (rear - size.height / 2) / zoom);
   return { x: at.x, y: at.y, zoom };

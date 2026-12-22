@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type Pointer
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { treeNodeSpec, type BaseCommand, type BaseDoc, type TreeNodeId } from '@astera/rules/base2d';
-import { CostLine, GameButton, Glyph, StatusChip } from '../game-ui/index.js';
+import { CostLine, GameButton, Glyph, RoundButton, StatusChip, longTitle } from '../game-ui/index.js';
 import { compact } from '../lib/format.js';
 import { RESOURCE_ART } from '../ui/assets.js';
 import { countdown, roughDuration } from '../lib/time.js';
@@ -14,7 +14,7 @@ import { SpeedupAd } from '../ui/AdButton.js';
 import { timeLeft } from './hudModel.js';
 import { refusalKey } from './names.js';
 import {
-  initialTreeView, pannedTree, pinchedTree, type TreeCamera, type TreeScreen as Screen,
+  TREE_ZOOM, initialTreeView, pannedTree, pinchedTree, wholeTreeView, type TreeCamera, type TreeScreen as Screen,
 } from './treeCamera.js';
 import {
   TREE_BACKDROP, TREE_HUB, TREE_WORLD, edgeRoute, effectParts, keepSignedPercent, labLevelOf, nodeCard, routePath, treeArt, treeBox, treeView,
@@ -43,7 +43,10 @@ export function TreeScreen({ doc, now, held, onCommand, onClose }: {
   onClose: () => void;
 }) {
   const { t } = useTranslation();
-  const [camera, setCamera] = useState<TreeCamera>(() => initialTreeView(roomOf(null)));
+  const view = treeView(doc, now);
+  // It opens on what can be researched next, once that is past the trunk (G-10).
+  const [next] = useState<TreeNodeId | null>(() => { const open = view.nodes.find((n) => n.state === 'open'); return open && open.branch !== 'TRUNK' ? open.id : null; });
+  const [camera, setCamera] = useState<TreeCamera>(() => initialTreeView(roomOf(null), next));
   const [chosen, setChosen] = useState<TreeNodeId | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const room = useRef<HTMLDivElement>(null);
@@ -52,12 +55,12 @@ export function TreeScreen({ doc, now, held, onCommand, onClose }: {
   cameraRef.current = camera;
   /** The camera moves at once in the ref, so several touch moves inside one frame add up instead of overwriting each other. */
   const steer = useCallback((next: TreeCamera): void => { cameraRef.current = next; setCamera(next); }, []);
-  useLayoutEffect(() => { steer(initialTreeView(roomOf(room.current))); }, [steer]);
+  useLayoutEffect(() => { steer(initialTreeView(roomOf(room.current), next)); }, [steer, next]);
   const fingers = useRef(new Map<number, { x: number; y: number }>());
   const moved = useRef(false);
   const travel = useRef({ x: 0, y: 0 });
 
-  const view = treeView(doc, now);
+  const far = camera.zoom < TREE_ZOOM.far;
   const nodeName = (id: TreeNodeId): string => t(`base2.tree.items.${id}.name`);
 
   useEffect(() => {
@@ -121,12 +124,12 @@ export function TreeScreen({ doc, now, held, onCommand, onClose }: {
                 </div>
               )}
             </div>
-            <h2 className="gk-sheet__title gk-display gk-outlined">{t('base2.tree.title')}</h2>
+            <h2 className="gk-sheet__title gk-display gk-outlined" {...longTitle(t('base2.tree.title'))}>{t('base2.tree.title')}</h2>
           </div>
           <SheetClose onClose={onClose} small />
         </header>
         <div ref={room} className="v2-tree__canvas" data-tree-canvas="" onPointerDown={down} style={{ backgroundImage: `url(${TREE_BACKDROP})` }}>
-          <div className="v2-tree__world" data-tree-world="" style={{
+          <div className="v2-tree__world" data-tree-world="" {...(far ? { 'data-far': '' } : {})} style={{
             width: TREE_WORLD.width, height: TREE_WORLD.height,
             transform: `translate(${camera.x.toFixed(2)}px, ${camera.y.toFixed(2)}px) scale(${camera.zoom.toFixed(4)})`,
           }}>
@@ -139,18 +142,26 @@ export function TreeScreen({ doc, now, held, onCommand, onClose }: {
               const branch = slot === 'BRANCH_ATTACK' ? 'ATTACK' : 'DEFENCE';
               const info = view.branches[branch];
               const box = treeBox(slot);
+              // What the whole branch waits for, said once here instead of on each of its nodes (G-10).
+              const gate = view.nodes.find((n) => n.branch === branch && n.gate?.kind === 'branch')?.gate;
               return (
                 <div key={slot} className="v2-tree__root" data-root={slot} data-open={info.open ? 'on' : 'off'} data-branch={branch}
                   style={{ left: box.left, top: box.top, width: box.right - box.left, height: box.bottom - box.top }}>
                   <img src={treeArt(slot)} alt="" draggable={false} />
                   <span className="v2-tree__label">{t(`base2.tree.branches.${branch}`)}</span>
-                  <span className="gk-num v2-tree__count">{`${String(info.levels)}/${String(info.max)}`}</span>
+                  {gate?.kind === 'branch'
+                    ? <span className="gk-num v2-tree__need"><Glyph id="lock" />{`${t('base2.tree.branches.TRUNK')} ${String(gate.have)}/${String(gate.need)}`}</span>
+                    : <span className="gk-num v2-tree__count">{`${String(info.levels)}/${String(info.max)}`}</span>}
                 </div>
               );
             })}
             {view.nodes.map((n) => (
               <NodeButton key={n.id} node={n} name={nodeName(n.id)} left={view.running?.node === n.id ? countdown(timeLeft(view.running.endsAt - now)) : null} onPress={() => { choose(n.id); }} />
             ))}
+          </div>
+          <div className="v2-tree__zoom" onPointerDown={(e) => { e.stopPropagation(); }}>
+            <RoundButton glyph="zoom" label={t(far ? 'base2.tree.closer' : 'base2.tree.whole')}
+              onPress={() => { const screen = roomOf(room.current); steer(far ? initialTreeView(screen, next) : wholeTreeView(screen)); }} />
           </div>
         </div>
       </div>
@@ -172,11 +183,10 @@ function gateText(t: TFunction, gate: TreeGate): string {
 /** A node's card: its picture, name, and at its foot the level pips, or why it is shut ("Core 1/4", "Lab 5"), or the clock of its running level. */
 function NodeButton({ node, name, left, onPress }: { node: TreeNodeView; name: string; left: string | null; onPress: () => void }) {
   const { t } = useTranslation();
-  const mark = node.gate === null ? null
+  const mark = node.gate === null || node.gate.kind === 'branch' ? null
     : node.gate.kind === 'lab' ? t('base2.army.labNeeds', { level: node.gate.level })
-      : node.gate.kind === 'branch' ? `${t('base2.tree.branches.TRUNK')} ${String(node.gate.have)}/${String(node.gate.need)}`
-        : node.gate.kind === 'tip' ? `${t(`base2.tree.branches.${node.branch}`)} ${String(node.gate.have)}/${String(node.gate.need)}`
-          : `${String(node.gate.have)}/${String(node.gate.need)}`;
+      : node.gate.kind === 'tip' ? `${t(`base2.tree.branches.${node.branch}`)} ${String(node.gate.have)}/${String(node.gate.need)}`
+        : `${String(node.gate.have)}/${String(node.gate.need)}`;
   const gateLocked = left === null && node.gate !== null && node.gate.kind !== 'lab';
   const box = treeBox(node.id);
   return (
