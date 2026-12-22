@@ -76,6 +76,53 @@ describe('sending the chosen at a foe', () => {
   });
 });
 
+describe('the chosen that die are let go (owner 2026-12-22: "SÜRÜ ×12" was still said over a card at ×0)', () => {
+  const t = i18n.getFixedT('tr');
+  /** Ship `k` of the fleet dies on the field, every body of it. */
+  const kill = (s: LiveRaid, k: number) => { for (const u of s.battle!.field.ships) if (u.team === 'ATTACK' && u.fleetIdx === k) { u.alive = false; u.hp = 0; } };
+
+  it('one of them lost, the line counts the ones still flying', () => {
+    const s = field();
+    chooseType(s, 'HUNTER');
+    expect(fieldPick(s, t)).toContain('×3');
+    kill(s, 0);
+    wait(s, 0.1);
+    expect(s.chosen).toEqual([1, 2]);
+    expect(fieldPick(s, t)).toContain('×2');
+  });
+
+  it('all of them lost, nothing is chosen: the card goes dark and the line says again how to give an order', () => {
+    const s = field();
+    chooseType(s, 'SNIPER');
+    kill(s, 3);
+    kill(s, 4);
+    wait(s, 0.1);
+    expect(s.chosen).toEqual([]);
+    expect(s.chosenType).toBeNull();
+    expect(fieldPick(s, t)).toContain(`${FIELD_FOCUS_MAX}/${FIELD_FOCUS_MAX}`);
+    // The tap on a foe answers instead of doing nothing in silence.
+    expect(tapOn(s, bodyOf(s, 'DEFENSE', 'BULWARK').idx)).toEqual({ did: 'NONE', why: 'CHOOSE_FIRST' });
+  });
+
+  it('chosen by a tap, not a card, they are let go the same way', () => {
+    const s = field();
+    tapOn(s, bodyOf(s, 'ATTACK', 'SNIPER').idx);
+    for (const k of [...s.chosen]) kill(s, k);
+    wait(s, 0.1);
+    expect(s.chosen).toEqual([]);
+  });
+
+  it('the ones that won the field are still chosen in the siege', () => {
+    const s = field();
+    for (const u of s.battle!.field.ships) if (u.team === 'DEFENSE') { u.alive = false; u.hp = 0; }
+    chooseType(s, 'HUNTER');
+    for (let i = 0; i < 300 && s.battle!.phase === 'FIELD'; i++) advanceLive(s, 1000 / 30);
+    expect(s.battle!.phase).toBe('SIEGE');
+    expect(s.chosen).toEqual([0, 1, 2]);
+    expect(s.chosenType).toBe('HUNTER');
+  });
+});
+
 describe('the orders run out and wait', () => {
   it(`after an order the field takes no finger for ${FIELD_FOCUS_GAP_S} s: no ring, cards shut, a tap does nothing`, () => {
     const s = field();

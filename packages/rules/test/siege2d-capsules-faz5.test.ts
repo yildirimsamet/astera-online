@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  CAPSULES, FREE_CAPSULE, capsulesCount, returnCapsules, starterBase, takeCapsules, withFreeCapsules, type BaseDoc,
+  CAPSULES, FREE_CAPSULE, RAID_CAPSULE_KINDS, capsulesCount, returnCapsules, starterBase, takeCapsules, withFreeCapsules, type BaseDoc,
 } from '../src/base2d/index.js';
 import type { ShipType } from '../src/base2d/ships.js';
 import {
@@ -26,6 +26,17 @@ describe('the free FIELD_MEND', () => {
     expect(takeCapsules(doc({ RAGE: 1 }), { FIELD_MEND: 1 })).toEqual({ ok: false, code: 'BAD_CAPSULES' });
     expect(returnCapsules(doc({}), { FIELD_MEND: 1, RAGE: 1 }).capsules).toEqual({ RAGE: 1 });
     expect(capsulesAfter({ RAGE: 1, FIELD_MEND: 1 }, {})).toEqual({ RAGE: 1 });
+  });
+
+  it('a raid takes at most three different capsules, as many of each as are ready; the free one stands beside them (owner 2026-12-22)', () => {
+    expect(RAID_CAPSULE_KINDS).toBe(3);
+    const all = doc({ RAGE: 3, MEND: 1, PLASMA: 1, BLIGHT: 1 });
+    const three = takeCapsules(all, { RAGE: 3, MEND: 1, PLASMA: 1, BLIGHT: 0 });
+    if (!three.ok) throw new Error(three.code);
+    expect(three.taken).toEqual({ RAGE: 3, MEND: 1, PLASMA: 1 });
+    expect(three.doc.capsules).toEqual({ BLIGHT: 1 });
+    expect(Object.keys(withFreeCapsules(three.taken))).toHaveLength(4);
+    expect(takeCapsules(all, { RAGE: 1, MEND: 1, PLASMA: 1, BLIGHT: 1 })).toEqual({ ok: false, code: 'BAD_CAPSULES' });
   });
 
   it('may be dropped once, as any brought capsule', () => {

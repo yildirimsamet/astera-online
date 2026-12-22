@@ -1,16 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { LOSS_FELT_GAP_S, battleHaptic, starHaptic } from '../src/v2base/battleHaptics.js';
+import { LOSS_FELT_GAP_S, battleHaptic } from '../src/v2base/battleHaptics.js';
 import type { SiegeMoment } from '../src/v2base/siegeView.js';
 
 /**
  * WHAT THE HAND FEELS IN A BATTLE (review E3, 2026-12-15; handbook HP-01/HP-03: haptics mark what matters, never a
- * buzz for every shot). A building's fall, one of my ships lost (at most every so often), a star won.
+ * buzz for every shot). A building's fall, one of my ships lost (at most every so often). A star won: `StarBanner`.
  */
 const m = (kind: SiegeMoment['kind'], extra: Partial<SiegeMoment> = {}): SiegeMoment => ({ kind, x0: 0, y0: 0, x1: 0, y1: 0, ...extra });
 
 describe('battle haptics', () => {
-  it('a fall knocks; the Command Center\'s hardest', () => {
-    expect(battleHaptic([m('FALL', { by: 'COMMAND_CENTER' })], Infinity)).toBe('thunk');
+  it('a fall knocks; the Command Center\'s goes on as long as its blasts', () => {
+    expect(battleHaptic([m('FALL', { by: 'COMMAND_CENTER' })], Infinity)).toBe('quake');
     expect(battleHaptic([m('FALL', { by: 'BASTION' })], Infinity)).toBe('tap');
   });
 
@@ -25,13 +25,7 @@ describe('battle haptics', () => {
   });
 
   it('the strongest of a frame wins; shots and hits are never felt', () => {
-    expect(battleHaptic([m('LOSS', { by: 'HUNTER', foe: false }), m('FALL', { by: 'COMMAND_CENTER' })], Infinity)).toBe('thunk');
+    expect(battleHaptic([m('LOSS', { by: 'HUNTER', foe: false }), m('FALL', { by: 'COMMAND_CENTER' })], Infinity)).toBe('quake');
     expect(battleHaptic([m('SHOT'), m('BLOW'), m('HIT'), m('HURT')], Infinity)).toBeNull();
-  });
-
-  it('a star won commits; none new, nothing', () => {
-    expect(starHaptic(0, 1)).toBe('commit');
-    expect(starHaptic(1, 1)).toBeNull();
-    expect(starHaptic(2, 1)).toBeNull();
   });
 });

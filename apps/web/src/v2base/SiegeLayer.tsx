@@ -1,13 +1,15 @@
 import type { ClanTagTier } from '../api/schemas.js';
 import { useFrame, useLoader, useThree } from '@react-three/fiber';
-import { Suspense, useImperativeHandle, useLayoutEffect, useMemo, useRef, type Ref } from 'react';
+import { Suspense, useImperativeHandle, useLayoutEffect, useMemo, useRef, type Ref, type RefObject } from 'react';
 import * as THREE from 'three';
 import { GRID, SHIP_TYPES } from '@astera/rules/base2d';
 import { haptic } from '../lib/haptics.js';
-import { battleHaptic, starHaptic } from './battleHaptics.js';
+import { battleHaptic, landHaptic } from './battleHaptics.js';
 import { BATTLE_LIGHT, flashesOf, litSlots, type Lit } from './battleLight.js';
-import { playSound } from '../lib/sound.js';
+import { battleBed, playSound } from '../lib/sound.js';
+import { BattleBed } from './battleBed.js';
 import { battleCues } from './battleSound.js';
+import { SlowMotion, lastKill } from './battleTime.js';
 import { advanceLive, drawnAt, takeFieldEvents, type LiveRaid } from './liveRaid.js';
 import { Exhaust, type ExhaustHandle } from './Exhaust.js';
 import { GroundShadows, type ShadowHandle } from './GroundShadows.js';
@@ -20,13 +22,13 @@ import { Rocket } from './Rocket.js';
 import { KIT_OBSTACLES } from './kitModels.js';
 import { SiegeFx, type FxHandle } from './SiegeFx.js';
 import { CapsuleZones } from './CapsuleZones.js';
-import { LANDING_S, motesOf, ruinMotes, statusMotes, wellMotes, shakeOf, SHIP_H, type Place } from './siegeFx.js';
+import { CORE_CHAIN, LANDING_S, motesOf, ruinMotes, statusMotes, wellMotes, shakeOf, SHIP_H, type Place } from './siegeFx.js';
 import { BAR_HOLD_S, SHIP_BAR, barGhost, barShown, refillDashes, bobOf, easeHeight, flightHeight, shipLook } from './shipLook.js';
-import { CapsuleWatcher, battleSprites, battleWells, battleZones, chosenRings, fieldMarks, fieldMoments, fieldYaw, firstStrikes, frameStage, lineUpYaw, targetMarks, tauntRings } from './battleView.js';
+import { CapsuleWatcher, Landings, landingMoments, battleSprites, battleWells, battleZones, chosenRings, fieldMarks, fieldMoments, fieldYaw, firstStrikes, frameStage, lineUpYaw, targetMarks, tauntRings } from './battleView.js';
 import { BattleMarks, type BattleMarksHandle } from './BattleMarks.js';
 import { FieldFrames } from './FieldFrames.js';
 import { TauntRings, type TauntRingsHandle } from './TauntRings.js';
-import { Headings, SiegeWatcher, buildingBars, liveScore, wallBars, type SiegeMoment, type SiegeMotion, type UnitSprite } from './siegeView.js';
+import { Headings, SiegeWatcher, buildingBars, wallBars, type SiegeMoment, type SiegeMotion, type UnitSprite } from './siegeView.js';
 import { FX_KIT, useKitMesh } from './useKitMesh.js';
 import { WRECK_S, pieceAt, wreckPieces, type WreckPiece } from './wreckPieces.js';
 
@@ -98,17 +100,27 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame, clan = null, skin
   const drawnPos = useMemo(() => new Map<number, { x: number; y: number }>(), []);
   const landings = useMemo(() => new Landings(), []);
   const shake = useRef(0);
+  /** Knocks still to come (s, the clock's): the Command Center's later blasts. */
+  const knocks = useRef<{ due: number; power: number }[]>([]);
+  /** The last kill plays slowly (owner 2026-12-22): the picture's pace, and the phase the battle was in a frame ago. */
+  const slow = useMemo(() => new SlowMotion(), []);
+  const bed = useMemo(() => new BattleBed(), []);
+  const pace = useRef(1);
+  const phaseWas = useRef<'FIELD' | 'SIEGE'>('FIELD');
   /** Each ship's cruise height, eased toward the one it should fly at (over walls, along them, at a wall). */
   const flight = useRef(new Map<number, { ship: UnitSprite['ship']; team: UnitSprite['team']; h: number }>());
   const bars = useRef(new Map<string, Bar>());
   const plumes = useRef(new Map<string, Plume>());
   /** Each ship's hull + barrier last seen and when it last dropped (s, the clock's), for its bars (review B2). */
   const struck = useRef(new Map<number, { level: number; at: number; ghost: number }>());
-  /** When one of my losses was last felt, and the stars last felt (review E3). */
+  /** When one of my losses was last felt (review E3). */
   const lossFelt = useRef(Number.NEGATIVE_INFINITY);
+  /** The fleet places already set down; when a heavy hull was last felt and when the next one touches down (owner 2026-12-22). */
+  const setDown = useRef(new Set<number>());
+  const landFelt = useRef(Number.NEGATIVE_INFINITY);
+  const touchDown = useRef<number | null>(null);
   // The flashes lighting the deck now (review D2).
   const lights = useRef<Lit[]>([]);
-  const starsFelt = useRef(0);
   const fire = useLoader(THREE.TextureLoader, FIRE);
   const fires = useRef(new Map<string, Plume>());
   const watcher = useMemo(() => new SiegeWatcher(), []);
@@ -171,15 +183,17 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame, clan = null, skin
     camera.setViewOffset(size.width, size.height, Math.sin(t * 61) * force, Math.cos(t * 47) * force, size.width, size.height);
   };
   useLayoutEffect(() => () => { if (camera instanceof THREE.PerspectiveCamera) camera.clearViewOffset(); }, [camera]);
-  // The deck goes dark when the battle leaves.
-  useLayoutEffect(() => () => { BATTLE_LIGHT.count.value = 0; }, []);
+  // The deck goes dark and the bed quiet when the battle leaves.
+  useLayoutEffect(() => () => { BATTLE_LIGHT.count.value = 0; battleBed(0); }, []);
 
-  useFrame(({ clock }, delta) => {
+  useFrame(({ clock }, real) => {
+    pace.current = slow.rate(real);
+    const delta = real * pace.current;
     const root = group.current;
     if (!root) return;
     const siege = live.siege;
     const battle = live.battle;
-    const steps = battle ? advanceLive(live, Math.min(delta, 0.25) * 1000 * speed) : 0;
+    const steps = battle ? advanceLive(live, Math.min(delta, 0.25) * 1000 * speed, Date.now() - slow.lag * 1000) : 0;
     // The fleets meet on the field first (its moments), then the siege's (meydan plan 2026-12-06).
     const onField = battle !== null && battle.phase !== 'SIEGE';
     const units = battleSprites(live);
@@ -187,7 +201,9 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame, clan = null, skin
     const fieldNews = battle ? firstStrikes(strikes.current.seen, strikes.current.armed, fieldMoments(battle, takeFieldEvents(live))) : [];
     // A capsule's throw and a Plasma bolt (Faz 5 step 5.8b), on the field and in the siege alike.
     const thrown = battle && steps > 0 ? capsules.observe(battleZones(live), units) : [];
-    const moments = siege && steps > 0 ? [...fieldNews, ...thrown, ...watcher.observe(siege)] : [...fieldNews, ...thrown];
+    // The fleet flies into the siege from its field: only the line-up's ships land.
+    const inSiege = siege && steps > 0 ? watcher.observe(siege).filter((m) => m.kind !== 'LAND') : [];
+    const moments = [...landingMoments(setDown.current, live), ...fieldNews, ...thrown, ...inSiege];
     // Ships are drawn where the engine puts them: one step behind, blended, so they glide between the 30 Hz steps.
     drawnPos.clear();
     for (const u of units) drawnPos.set(u.idx, battle ? drawnAt(live, u) : { x: u.x, y: u.y });
@@ -205,16 +221,16 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame, clan = null, skin
       const f = flight.current.get(idx);
       return at && f ? { x: at.x, y: at.y, h: f.h + bobOf(idx, clock.elapsedTime), yaw: headings.yaw(idx), width: shipLook(f.ship), ...(breathesFire(f.ship, skins?.[f.team]) ? { fire: true } : {}) } : undefined;
     };
-    // What the hand feels this frame (review E3): a fall, one of my losses now and then, a star won.
+    if (battle) {
+      if (lastKill(phaseWas.current, battle, moments)) slow.start();
+      phaseWas.current = battle.phase;
+    }
+    // What the hand feels this frame (review E3): a fall, one of my losses now and then.
     const felt = battleHaptic(moments, clock.elapsedTime - lossFelt.current);
     if (felt) { haptic(felt); if (felt === 'tap' && moments.some((m) => m.kind === 'LOSS')) lossFelt.current = clock.elapsedTime; }
-    const stars = siege ? liveScore(siege).stars : 0;
-    const won = starHaptic(starsFelt.current, stars);
-    if (won) haptic(won);
-    starsFelt.current = stars;
+    if (landHaptic(moments, clock.elapsedTime - landFelt.current)) { landFelt.current = clock.elapsedTime; touchDown.current = clock.elapsedTime + LANDING_S * 0.7; }
+    if (touchDown.current !== null && clock.elapsedTime >= touchDown.current) { touchDown.current = null; haptic('thunk'); }
     for (const m of moments) {
-      // The fleet flies in from its field: nothing lands.
-      if (m.kind === 'LAND') continue;
       if ((m.kind === 'BLOW' || m.kind === 'HEAL' || m.kind === 'SHOT') && m.from !== undefined) lastAct.set(m.from, clock.elapsedTime);
       // The numbers (R4): a ship's mends, and a big moment's damage, where it struck.
       const over = m.to !== undefined ? place(m.to)?.h : undefined;
@@ -225,6 +241,8 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame, clan = null, skin
       fx.current?.spawn(motesOf(m, place));
       for (const flash of flashesOf(m, place)) lights.current.push({ flash, age: 0 });
       shake.current = Math.max(shake.current, shakeOf(m));
+      if (m.kind === 'FALL' && m.by === 'COMMAND_CENTER') knocks.current.push(...CORE_CHAIN.map((after, i) => ({ due: clock.elapsedTime + after, power: 0.45 + i * 0.12 })));
+      if (m.kind === 'GUARD' && m.dome) rings.current?.hit(m.x1, m.y1, m.flight ?? 0);
       if (m.kind === 'HIT' && m.id) motion.hit(m.id, performance.now());
       if (m.kind === 'SHOT' && m.id) motion.fired(m.id, performance.now());
       if (m.kind === 'FALL') chunks.current?.burst(m.x0 - HALF, m.y0 - HALF);
@@ -232,16 +250,22 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame, clan = null, skin
       // The plates fall from where the hull flew, the height its blast is drawn at (siegeFx LOSS), not a fixed one.
       if (lost) wrecks.current?.add(wreckPieces(m.x0 - HALF, m.y0 - HALF, (m.from === undefined ? undefined : place(m.from)?.h) ?? SHIP_H, shipLook(lost)));
     }
-    knock(delta);
+    knocks.current = knocks.current.filter((k) => {
+      if (clock.elapsedTime < k.due) return true;
+      shake.current = Math.max(shake.current, k.power);
+      return false;
+    });
+    knock(real);
     for (const l of lights.current) l.age += Math.min(delta, 0.1);
     const { slots, kept } = litSlots(lights.current);
     lights.current = kept;
     slots.forEach((l, i) => { BATTLE_LIGHT.at.value[i]?.set(l.x - HALF, l.h, l.y - HALF, l.reach); BATTLE_LIGHT.color.value[i]?.set(...l.color); });
     BATTLE_LIGHT.count.value = slots.length;
-    if (battle && steps > 0) {
-      for (const c of battleCues(moments)) playSound(c.cue, { gain: c.gain, pan: c.pan, rate: c.rate, delay: c.delay });
-      onFrame(moments);
-    }
+    const across = (x: number, y: number) => world(x, y, 0).project(camera).x;
+    for (const c of battleCues(moments, across)) playSound(c.cue, { gain: c.gain, pan: c.pan, rate: c.rate, delay: c.delay });
+    if (battle && !battle.finished) battleBed(bed.level(moments, real));
+    else battleBed(0);
+    if (battle && steps > 0) onFrame(moments);
     if (battle && onField) {
       for (const u of battle.field.ships) {
         const at = drawnPos.get(u.idx);
@@ -381,27 +405,12 @@ export function SiegeLayer({ live, motion, speed = 1, onFrame, clan = null, skin
       <BattleNumbers ref={numbers} />
       {/* agy's model loads on its own: the battle never waits for it. */}
       <Suspense fallback={null}><Rocket live={live} speed={speed} spawn={(m) => fx.current?.spawn(m)} clan={clan} /></Suspense>
-      <Chunks ref={chunks} />
-      <Wrecks ref={wrecks} />
+      <Chunks ref={chunks} pace={pace} />
+      <Wrecks ref={wrecks} pace={pace} />
       <CapsuleZones live={live} />
       <SiegeFx ref={fx} />
     </>
   );
-}
-
-/** How each ship comes down when dropped (the battle has it on the ground at once). */
-
-class Landings {
-  private age = new Map<number, number>();
-
-  over(units: readonly UnitSprite[], seconds: number): UnitSprite[] {
-    return units.map((u) => {
-      const age = (this.age.get(u.idx) ?? -seconds) + seconds;
-      this.age.set(u.idx, age);
-      const down = u.team === 'ATTACK' ? Math.min(1, age / LANDING_S) : 1;
-      return { ...u, fall: (1 - down) * (1 - down) };
-    });
-  }
 }
 
 interface ChunksHandle { burst: (x: number, z: number) => void }
@@ -417,7 +426,7 @@ const LEAN = new THREE.Euler();
 const SIZE = new THREE.Vector3();
 
 /** Pieces of a fallen building: thrown up and out, falling slowly, gone where they land. */
-function Chunks({ ref }: { ref: Ref<ChunksHandle> }) {
+function Chunks({ ref, pace }: { ref: Ref<ChunksHandle>; pace: RefObject<number> }) {
   const kit = useKitMesh(KIT_OBSTACLES.DEBRIS?.node ?? '', FX_KIT);
   const im = useRef<THREE.InstancedMesh>(null);
   const flying = useRef<{ x: number; z: number; vx: number; vy: number; vz: number; spin: number; size: number; age: number }[]>([]);
@@ -434,7 +443,7 @@ function Chunks({ ref }: { ref: Ref<ChunksHandle> }) {
   useFrame((_, delta) => {
     const mesh = im.current;
     if (!mesh || !kit) return;
-    flying.current = flying.current.filter((c) => { c.age += delta; return c.age < CHUNK_S; });
+    flying.current = flying.current.filter((c) => { c.age += delta * pace.current; return c.age < CHUNK_S; });
     flying.current.forEach((c, i) => {
       const t = c.age;
       TURN.setFromEuler(LEAN.set(c.spin * t, c.spin * t * 0.7, 0));
@@ -456,7 +465,7 @@ const WRECKS = 160;
  * where it flew and lie scorched on the floor for a while, then sink out. Asset: the fx kit's `DEBRIS` chunks, burnt
  * dark. Why: the field keeps the battle's cost in sight; before, it was bare 30 s in, as if nothing had died.
  */
-function Wrecks({ ref }: { ref: Ref<WrecksHandle> }) {
+function Wrecks({ ref, pace }: { ref: Ref<WrecksHandle>; pace: RefObject<number> }) {
   const kit = useKitMesh(KIT_OBSTACLES.DEBRIS?.node ?? '', FX_KIT);
   const burnt = useMemo(() => {
     if (!kit) return null;
@@ -473,7 +482,7 @@ function Wrecks({ ref }: { ref: Ref<WrecksHandle> }) {
   useFrame((_, delta) => {
     const mesh = im.current;
     if (!mesh || !kit) return;
-    lying.current = lying.current.filter((w) => { w.age += delta; return w.age < WRECK_S; });
+    lying.current = lying.current.filter((w) => { w.age += delta * pace.current; return w.age < WRECK_S; });
     lying.current.forEach((w, i) => {
       const at = pieceAt(w.piece, w.age);
       const size = w.piece.size;

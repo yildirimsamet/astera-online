@@ -1,13 +1,14 @@
 import type { ReactNode } from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Api } from '../src/api/client.js';
 import { ApiProvider } from '../src/api/context.js';
 import { MenuPanel } from '../src/shell/MenuPanel.js';
 import { setMusicEnabled, setMusicVolume, useMusicEnabled } from '../src/lib/music.js';
 import { setFpsMeterEnabled } from '../src/lib/fpsMeter.js';
 import { setEffectsEnabled } from '../src/lib/sound.js';
+import { hapticsEnabled, setHapticsEnabled } from '../src/lib/haptics.js';
 import { startUiScale } from '../src/lib/uiScale.js';
 import i18n from '../src/i18n/index.js';
 
@@ -43,6 +44,8 @@ beforeEach(async () => {
   setFpsMeterEnabled(false);
 });
 
+afterEach(() => { Reflect.deleteProperty(navigator, 'vibrate'); setHapticsEnabled(true); });
+
 describe('the settings, on the kit', () => {
   it('chooses the language from a row of flags, never a select box', () => {
     show();
@@ -63,6 +66,27 @@ describe('the settings, on the kit', () => {
     expect(volume).toHaveAttribute('aria-valuenow', '35');
     expect(volume.closest('.gk-slider')?.querySelector('output')).toHaveTextContent(i18n.t('menu.volumeValue', { volume: 35 }));
     expect(screen.getByRole('slider', { name: i18n.t('menu.effectsVolumeLabel') })).toBeInTheDocument();
+  });
+
+  it('throws vibration on and off with a switch, and answers "on" by vibrating (owner 2026-12-22)', () => {
+    const buzz = vi.fn(() => true);
+    Object.defineProperty(navigator, 'vibrate', { configurable: true, value: buzz });
+    setHapticsEnabled(true);
+    show();
+    const vibration = screen.getByRole('switch', { name: new RegExp(i18n.t('menu.vibrationLabel')) });
+    expect(vibration).toHaveAttribute('aria-checked', 'true');
+    press(vibration);
+    expect(vibration).toHaveAttribute('aria-checked', 'false');
+    expect(hapticsEnabled()).toBe(false);
+    buzz.mockClear();
+    press(vibration);
+    expect(vibration).toHaveAttribute('aria-checked', 'true');
+    expect(buzz).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers no vibration switch on a device that cannot vibrate', () => {
+    show();
+    expect(screen.queryByRole('switch', { name: new RegExp(i18n.t('menu.vibrationLabel')) })).toBeNull();
   });
 
   it('chooses the picture’s quality from lit plates, at once', () => {

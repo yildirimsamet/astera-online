@@ -393,6 +393,7 @@
 .v2-battle__clock span { font-size: var(--gk-t-floor); }
 .v2-battle__clock b { font-size: var(--gk-t-head); line-height: 1.05; }
 .v2-battle__word { position: absolute; z-index: 4; inset: 26% var(--gk-gutter) auto; display: grid; gap: var(--gk-s2); pointer-events: none; }
+.v2-battle__banner { position: absolute; z-index: 5; inset: 17% 0 auto; display: grid; pointer-events: none; }
 .v2-battle__foot { position: absolute; z-index: 3; inset: auto 0 0; display: grid; gap: var(--gk-s2); padding: 0; pointer-events: none; }
 .v2-battle__foot .gk-deckband, .v2-battle__row > button { pointer-events: auto; }
 .v2-battle__row { display: flex; align-items: end; justify-content: space-between; padding-inline: var(--gk-gutter); }

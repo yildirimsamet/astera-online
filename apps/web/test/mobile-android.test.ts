@@ -19,6 +19,12 @@ describe('the local Android host', () => {
     expect(host).not.toContain('setDecorFitsSystemWindows');
   });
 
+  it('may vibrate: without the permission the WebView drops every navigator.vibrate in silence (owner 2026-12-22)', () => {
+    const manifest = new DOMParser().parseFromString(readAndroid('app/src/main/AndroidManifest.xml'), 'text/xml');
+    const asked = [...manifest.querySelectorAll('uses-permission')].map((p) => p.getAttribute('android:name'));
+    expect(asked).toContain('android.permission.VIBRATE');
+  });
+
   it('stays upright on phones: the 350px layout has no landscape form', () => {
     const manifest = new DOMParser().parseFromString(readAndroid('app/src/main/AndroidManifest.xml'), 'text/xml');
     expect(manifest.querySelector('activity')?.getAttribute('android:screenOrientation')).toBe('portrait');

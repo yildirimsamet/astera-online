@@ -245,6 +245,7 @@ export const menu = {
   effectsOn: 'Ses efektleri açık.',
   effectsOff: 'Bu cihazda kapalı.',
   effectsVolumeLabel: 'Efekt ses seviyesi',
+  vibrationLabel: 'Titreşim',
   soundOn: 'Müzik çalıyor.',
   soundOff: 'Bu cihazda kapalı.',
   volumeLabel: 'Müzik seviyesi',

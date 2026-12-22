@@ -249,6 +249,7 @@ export const menu = {
   effectsOn: 'Les effets sonores sont activés.',
   effectsOff: 'Désactivés sur cet appareil.',
   effectsVolumeLabel: 'Volume des effets',
+  vibrationLabel: 'Vibrations',
   soundOn: "Musique activée.",
   soundOff: "Désactivée sur cet appareil.",
   volumeLabel: "Volume de la musique",

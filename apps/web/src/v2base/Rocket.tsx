@@ -1,10 +1,10 @@
 import { useFrame } from '@react-three/fiber';
 import { useRef } from 'react';
 import { GRID, lootTaken, type ResourceAmounts } from '@astera/rules/base2d';
-import { MEYDAN, fieldToWorld, siegeResult } from '@astera/rules/siege2d';
+import { siegeResult } from '@astera/rules/siege2d';
 import { playSound } from '../lib/sound.js';
 import type { LiveRaid } from './liveRaid.js';
-import { HATCH_H, SCALE, descentAt, liftoffAt, liftoffDue, lootGrowth, rocketSpot } from './rocket.js';
+import { HATCH_H, SCALE, descentAt, liftoffAt, liftoffDue, lootGrowth, rocketSpotOf } from './rocket.js';
 import { useLootChunks } from './LootChunks.js';
 import { landingSpark } from './lootCargo.js';
 import { useLootNumbers } from './LootNumbers.js';
@@ -44,10 +44,9 @@ export function Rocket({ live, speed = 1, spawn, clan = null }: {
     const st = state.current;
     st.clock += Math.min(delta, 0.1) * speed;
     const siege = live.siege;
-    // It drops in when the fleet enters the base, at the middle of the side it came from (meydan plan 2026-12-06).
+    // It drops in when the fleet enters the base (meydan plan 2026-12-06).
     const b = live.battle;
-    const first = b && b.siegeAt >= 0 ? { tick: b.siegeAt, ...fieldToWorld(b.side, MEYDAN.width / 2, 0) } : undefined;
-    if (!siege || !first) {
+    if (!siege || !b || b.siegeAt < 0) {
       Object.assign(st, { started: null, liftStart: null, touched: false, burned: false, tick: -1, last: NONE });
       loot.cargo.clear();
       st.tally.clear();
@@ -57,9 +56,9 @@ export function Rocket({ live, speed = 1, spawn, clan = null }: {
       flag.hide();
       return;
     }
-    if (st.started === null && siege.tick >= first.tick) {
+    if (st.started === null && siege.tick >= b.siegeAt) {
       st.started = st.clock;
-      st.spot = rocketSpot(first);
+      st.spot = rocketSpotOf(b.side);
     }
     if (st.started === null) { hideRocket(look); flag.hide(); return; }
 

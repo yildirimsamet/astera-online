@@ -12,7 +12,9 @@ import type { SiegeMoment } from '../src/v2base/siegeView.js';
  */
 const at = { x0: 20, y0: 20, x1: 22, y1: 22 };
 const moment = (over: Partial<SiegeMoment>): SiegeMoment => ({ kind: 'BLOW', by: 'SWARM', from: 0, ...at, ...over });
-const only = (m: SiegeMoment) => battleCues([m]);
+/** Where a point is across the screen, −1 the left edge to 1 the right: here the ground's x, 21 the middle. */
+const across = (x: number): number => (x - 21) / 21;
+const only = (m: SiegeMoment) => battleCues([m], across);
 /** The first thing `battleCues` says about one moment. */
 const one = (m: SiegeMoment) => { const [first] = only(m); return first; };
 const near = (rate: number | undefined, base: number): void => {
@@ -68,7 +70,7 @@ describe('what each moment sounds like', () => {
     expect(one(moment({ kind: 'BREAK' }))?.cue).toBe('crunch');
     expect(one(moment({ kind: 'TRAP', by: 'EMP_TRAP' }))?.cue).toBe('zap');
     for (const by of ['PLASMA_MINE', 'PULSE_SPRING']) expect(one(moment({ kind: 'TRAP', by }))?.cue, by).toBe('blast');
-    expect(one(moment({ kind: 'LOSS' }))?.cue).toBe('boomShip');
+    expect(one(moment({ kind: 'LOSS', by: 'HUNTER' }))?.cue).toBe('boomShip');
   });
 
   it('a falling building collapses heavily, the command centre loudest and deepest', () => {
@@ -80,12 +82,12 @@ describe('what each moment sounds like', () => {
     near(other?.rate, 1);
   });
 
-  it('a mend hums softly (review E2); hurting, landing and leaving make no battle sound', () => {
+  it('a mend hums softly (review E2); hurting and leaving make no battle sound', () => {
     expect(one(moment({ kind: 'HEAL', by: 'REPAIR' }))).toMatchObject({ cue: 'mend' });
     expect(one(moment({ kind: 'HEAL', by: 'REPAIR' }))!.gain).toBeLessThan(1);
     // A mend's splash onto its neighbours (savaş okunabilirliği R2) is the same mend: one sound, not a run of them.
     expect(only(moment({ kind: 'HEAL', by: 'REPAIR', splash: true }))).toEqual([]);
-    for (const kind of ['HURT', 'LAND', 'OUT'] as const) expect(only(moment({ kind })), kind).toEqual([]);
+    for (const kind of ['HURT', 'OUT'] as const) expect(only(moment({ kind })), kind).toEqual([]);
   });
 
   it('no battle sound lasts longer than 1.5 s (owner 2026-12-15); the rocket\'s burn is a flight, not a hit', () => {
@@ -108,13 +110,19 @@ describe('the mend sounds like a mend, not a warning (owner 2026-12-17)', () => 
 });
 
 describe('where and how it sounds', () => {
-  it('pans by screen position: right of centre to the right, left to the left, never past 0.7', () => {
-    expect(one(moment({ x0: 40, y0: 2 }))!.pan).toBeGreaterThan(0);
-    expect(one(moment({ x0: 2, y0: 40 }))!.pan).toBeLessThan(0);
-    expect(one(moment({ x0: 20, y0: 20 }))!.pan).toBeCloseTo(0, 9);
-    expect(one(moment({ x0: 38, y0: 2 }))!.pan).toBeCloseTo(0.7 * (36 / 42), 9);
-    expect(one(moment({ x0: 90, y0: 0 }))!.pan).toBe(0.7);
-    expect(one(moment({ x0: 0, y0: 90 }))!.pan).toBe(-0.7);
+  it('pans by where the camera shows it: right of the screen to the right, left to the left, never past 0.7 (owner 2026-12-22)', () => {
+    expect(one(moment({ x0: 21 }))!.pan).toBeCloseTo(0, 9);
+    expect(one(moment({ x0: 42 }))!.pan).toBeCloseTo(0.7, 9);
+    expect(one(moment({ x0: 10.5 }))!.pan).toBeCloseTo(-0.35, 9);
+    // Off the screen it stays at its edge.
+    expect(one(moment({ x0: 90 }))!.pan).toBe(0.7);
+    expect(one(moment({ x0: -50 }))!.pan).toBe(-0.7);
+  });
+
+  it('asks the camera for the very place it happens at: a field seen square on is not the base seen isometric', () => {
+    const asked: [number, number][] = [];
+    battleCues([moment({ x0: 60, y0: 12 })], (x, y) => { asked.push([x, y]); return 0; });
+    expect(asked).toEqual([[60, 12]]);
   });
 
   it('spreads the rate a little, the same way for the same place, within 6 % of the base', () => {
@@ -132,18 +140,19 @@ describe('a frame of many moments', () => {
     const cues = battleCues([
       moment({ by: 'SWARM', from: 0 }), moment({ by: 'HUNTER', from: 1 }), moment({ by: 'ASSASSIN', from: 2 }),
       moment({ kind: 'FALL', by: 'ALLOY_STORAGE', x0: 4, y0: 4 }), moment({ kind: 'FALL', by: 'COMMAND_CENTER', x0: 30, y0: 30 }),
-    ]);
-    expect(cues.map((c) => c.cue)).toEqual(['boomBig', 'gunLight']);
+    ], across);
+    // The Command Center's stores go up behind it: its chain is two more cues, each still heard once.
+    expect(cues.map((c) => c.cue)).toEqual(['boomBig', 'boomHeavy', 'boomShip', 'gunLight']);
     expect(cues[0]).toMatchObject({ gain: 1 });
-    expect(cues[0]!.pan).toBeCloseTo(0, 9);
+    expect(cues[0]!.pan).toBeCloseTo(0.7 * across(30), 9);
   });
 
   it('keeps at most four, the biggest first', () => {
     const cues = battleCues([
       moment({ by: 'SWARM' }), moment({ kind: 'HIT', by: 'ALLOY_STORAGE' }), moment({ kind: 'SHOT', by: 'THORN' }),
-      moment({ kind: 'SHOT', by: 'BASTION' }), moment({ kind: 'BREAK' }), moment({ kind: 'LOSS' }),
+      moment({ kind: 'SHOT', by: 'BASTION' }), moment({ kind: 'BREAK' }), moment({ kind: 'LOSS', by: 'HUNTER' }),
       moment({ kind: 'TRAP', by: 'EMP_TRAP' }), moment({ by: 'BOMBER' }), moment({ kind: 'FALL', by: 'ALLOY_STORAGE' }),
-    ]);
+    ], across);
     expect(cues.map((c) => c.cue)).toEqual(['boomBig', 'boomShip', 'zap', 'blast']);
   });
 
@@ -151,12 +160,12 @@ describe('a frame of many moments', () => {
     const cues = battleCues([
       moment({ kind: 'HIT', by: 'ALLOY_STORAGE' }), moment({ by: 'SWARM' }), moment({ kind: 'SHOT', by: 'THORN' }),
       moment({ kind: 'SHOT', by: 'BASTION' }),
-    ]);
+    ], across);
     expect(cues.map((c) => c.cue)).toEqual(['gunHeavy', 'beam', 'gunLight', 'hitMetal']);
   });
 
   it('is silent for nothing, or for only moments that make no sound', () => {
-    expect(battleCues([])).toEqual([]);
-    expect(battleCues([moment({ kind: 'HURT' }), moment({ kind: 'AIM' })])).toEqual([]);
+    expect(battleCues([], across)).toEqual([]);
+    expect(battleCues([moment({ kind: 'HURT' }), moment({ kind: 'AIM' })], across)).toEqual([]);
   });
 });

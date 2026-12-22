@@ -17,6 +17,8 @@ export const FREE_CAPSULE = 'FIELD_MEND';
 export const CAPSULE_TYPES = [...LAB_CAPSULES, FREE_CAPSULE] as const;
 export type CapsuleType = (typeof CAPSULE_TYPES)[number];
 export type CapsuleCounts = Partial<Record<CapsuleType, number>>;
+/** How many different capsules one raid takes (owner 2026-12-22), any number of each; the free one is over and above. */
+export const RAID_CAPSULE_KINDS = 3;
 
 export interface CapsuleSpec {
   labLevel: number;
@@ -136,6 +138,7 @@ export function takeCapsules(doc: BaseDoc, requested: CapsuleCounts):
     const left = have - n;
     if (left > 0) next[type] = left;
   }
+  if (Object.keys(taken).length > RAID_CAPSULE_KINDS) return { ok: false, code: 'BAD_CAPSULES' };
   return { ok: true, doc: { ...doc, capsules: next }, taken };
 }
 

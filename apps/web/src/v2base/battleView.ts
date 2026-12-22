@@ -3,10 +3,11 @@ import {
   BASE_SIDES, DOME, FIELD_GAP, WELL, FIELD_ROLE, MEYDAN, TAUNT_RADIUS, barrierClock, bodiesOf, createField, fieldToWorld, isFocusCommand, isOrderCommand, mendFatigue,
   type BaseSide, type BattleState, type FieldEvent, type FieldShip, type FieldZone, type SiegeState, type SiegeZone,
 } from '@astera/rules/siege2d';
-import { ISO, fitZoom, tacticalPose, type Pose } from './cameraView.js';
-import { DROP_S } from './siegeFx.js';
+import { ISO, NO_HUD, framed, framedWith, tacticalPose, type Clear, type Pose } from './cameraView.js';
+import { rocketSpotOf } from './rocket.js';
+import { DROP_S, LANDING_S } from './siegeFx.js';
 import { flightHeight } from './shipLook.js';
-import { FIELD, lineUpZoom } from './terrain.js';
+import { FIELD, lineUpZoom, zoomRange } from './terrain.js';
 import { canFocus, roomOf, shipsAt, type LiveRaid } from './liveRaid.js';
 import { barrierLeft, unitSprites, type SiegeMoment, type UnitSprite } from './siegeView.js';
 
@@ -64,13 +65,57 @@ export function battleSprites(live: LiveRaid): UnitSprite[] {
     return [...plan.ships.map((u) => {
       const k = placed[u.fleetIdx]!.k;
       return { ...fieldSprite(u), idx: first[k]! + u.idx - lead.get(u.fleetIdx)!, ...fieldToWorld(live.side, u.x, u.y) };
-    }), ...home];
+    }), ...heldSprites(live, first), ...home];
   }
   if (b.phase === 'SIEGE') return unitSprites(b.siege);
   const at = shipsAt(b);
   return b.field.ships.flatMap((u) => {
     const p = at.get(u.idx);
     return u.alive && p ? [{ ...fieldSprite(u, b.field.zones), x: p.x, y: p.y }] : [];
+  });
+}
+
+/** The ship in the player's hand, on a field of its own so it pushes no placed ship; numbered as it will be once set down. */
+function heldSprites(live: LiveRaid, first: readonly number[]): UnitSprite[] {
+  const held = live.held;
+  const k = held ? live.fleet.findIndex((f, j) => f.ship === held.ship && live.places[j] === null) : -1;
+  if (!held || k < 0) return [];
+  const alone = createField({ seed: 0, attack: { fleet: [live.fleet[k]!], places: [{ x: held.x, y: held.y }] }, defence: { fleet: [], formation: 'STANDARD' } });
+  return alone.ships.map((u) => ({ ...fieldSprite(u), idx: first[k]! + u.idx, ...fieldToWorld(live.side, u.x, u.y), held: true, faded: !held.ok }));
+}
+
+/** How high a ship in the hand is carried, as a share of the height a tapped one falls from: it is set down, not dropped. */
+const CARRIED = 0.3;
+
+/** How each ship comes down when it is set on the field (the line-up has it there at once): 1 high above, 0 down. */
+export class Landings {
+  private age = new Map<number, number>();
+
+  over(units: readonly UnitSprite[], seconds: number): UnitSprite[] {
+    const here = new Set(units.map((u) => u.idx));
+    for (const idx of this.age.keys()) if (!here.has(idx)) this.age.delete(idx);
+    return units.map((u) => {
+      const age = u.held ? LANDING_S * (1 - Math.sqrt(CARRIED)) : (this.age.get(u.idx) ?? -seconds) + seconds;
+      this.age.set(u.idx, age);
+      if (u.held) return { ...u, fall: CARRIED };
+      const down = u.team === 'ATTACK' ? Math.min(1, age / LANDING_S) : 1;
+      return { ...u, fall: (1 - down) * (1 - down) };
+    });
+  }
+}
+
+/** The fleet places set down in the line-up since the last look (`seen`): each lands once, a Swarm as one. */
+export function landingMoments(seen: Set<number>, live: LiveRaid): SiegeMoment[] {
+  if (live.battle) return [];
+  let lead = 0;
+  return live.fleet.flatMap((f, k): SiegeMoment[] => {
+    const p = live.places[k], from = lead;
+    lead += bodiesOf(f.ship);
+    if (!p) { seen.delete(k); return []; }
+    if (seen.has(k)) return [];
+    seen.add(k);
+    const at = fieldToWorld(live.side, p.x, p.y);
+    return [{ kind: 'LAND', by: f.ship, from, x0: at.x, y0: at.y, x1: at.x, y1: at.y }];
   });
 }
 
@@ -253,7 +298,7 @@ export function fieldMoments(b: BattleState, events: readonly FieldEvent[]): Sie
  * (`entered`: that move has been made); then it is the player's again (owner 2026-12-15: following the fleet in was too
  * slow and held the camera).
  */
-export const cameraCue = (b: BattleState, entered: boolean): 'SIEGE' | null => (b.phase !== 'FIELD' && !entered ? 'SIEGE' : null);
+export const cameraCue = (b: Pick<BattleState, 'phase'>, entered: boolean): 'SIEGE' | null => (b.phase !== 'FIELD' && !entered ? 'SIEGE' : null);
 
 /** How far (tiles) the fight's middle moves before the camera goes after it: a step, not a wobble. */
 export const FOLLOW_STEP = 3;
@@ -273,43 +318,96 @@ export function fieldFollow(b: BattleState, was: { x: number; y: number } | null
 /** Each side's strength now: the fleets' hulls (on the field, then in the base) and the base's standing defences. */
 /**
  * The camera's angle in a raid (savaş kalbi §10.3 A): square on to the field while the player works on it (a touched
- * field, the line-up, the fight there), isometric over the base otherwise (choosing a field, the siege).
+ * field, the line-up, the fight there), isometric over the base otherwise (choosing a field, the siege). `won`: the
+ * field's win is still being told (`useSiegeOpening`), so the camera has not left it.
  */
-export function raidPose(live: LiveRaid | null): Pose {
+export function raidPose(live: LiveRaid | null, won = false): Pose {
   if (!live) return ISO;
-  if (live.battle) return live.battle.phase === 'FIELD' ? tacticalPose(live.battle.side) : ISO;
+  if (live.battle) return live.battle.phase === 'FIELD' || won ? tacticalPose(live.battle.side) : ISO;
   // The side is asked about looking at the base: its painted art reads only isometric (savaş kalbi §12 Z1).
   return live.step === 'FORM' ? tacticalPose(live.side) : ISO;
 }
 
+/** A camera's place over the battle: world tiles and pixels a tile. */
+export interface Frame { x: number; y: number; zoom: number }
+interface Size { width: number; height: number }
+
 /** Room kept round the fleets when the fight opens (tiles, each side), and the nearest that framing comes (tiles across). */
 const FRAME_ROOM = 2;
 const FRAME_NEAREST = 16;
+/**
+ * The fleets' depth alone never takes the ships under this many pixels a tile (owner 2026-12-22): the largest fleets'
+ * outer rows open the fight at the edge of the clear part and fly into it at once, instead of every ship being small.
+ */
+export const SHIP_PX = 10.3;
 
 /**
  * Where the fight opens on screen: both fleets whole and as near as fits (owner 2026-12-06: both fleets first, then the
- * player's), in the tactical pose. World tiles and pixels per tile; null once the field is over.
+ * player's), in the tactical pose, in the part the HUD leaves clear (owner 2026-12-22). Null once the field is over.
  */
-export function fieldFrame(b: BattleState, size: { width: number; height: number }): { x: number; y: number; zoom: number } | null {
+export function fieldFrame(b: BattleState, size: Size, clear: Clear = NO_HUD): Frame | null {
   if (b.phase !== 'FIELD') return null;
   const alive = b.field.ships.filter((u) => u.alive);
   if (alive.length === 0) return null;
   let lx = Infinity, hx = -Infinity, ly = Infinity, hy = -Infinity;
   for (const u of alive) { lx = Math.min(lx, u.x); hx = Math.max(hx, u.x); ly = Math.min(ly, u.y); hy = Math.max(hy, u.y); }
   const pose = tacticalPose(b.side);
-  const at = fieldToWorld(b.side, (lx + hx) / 2, (ly + hy) / 2);
-  // A true 3D eye: the nearest zoom at which every corner of the fleets' box, with room round it, is on the screen.
   const R = FRAME_ROOM;
-  const corners = ([[lx - R, ly - R], [hx + R, ly - R], [hx + R, hy + R], [lx - R, hy + R]] as const).map(([x, y]) => {
-    const w = fieldToWorld(b.side, x, y);
-    return { x: w.x - FIELD, y: 0, z: w.y - FIELD };
-  });
-  const zoom = fitZoom({ x: at.x - FIELD, z: at.y - FIELD }, pose, size, corners, size.width / (MEYDAN.width + 2 * FRAME_ROOM), size.width / FRAME_NEAREST);
+  const corners = ([[lx - R, ly - R], [hx + R, ly - R], [hx + R, hy + R], [lx - R, hy + R]] as const).map(([x, y]) => onGround(fieldToWorld(b.side, x, y)));
+  const across = size.width / (hx - lx + 2 * R);
+  return inTiles(framed(corners, pose, size, clear, Math.min(across, SHIP_PX), size.width / FRAME_NEAREST));
+}
+
+/** A battle's place on the ground as the camera counts it, and a camera's view back as a battle's frame. */
+const onGround = (p: { x: number; y: number }): { x: number; y: number; z: number } => ({ x: p.x - FIELD, y: 0, z: p.y - FIELD });
+const inTiles = (v: { x: number; z: number; zoom: number }): Frame => ({ x: v.x + FIELD, y: v.z + FIELD, zoom: v.zoom });
+
+/** Pixels between my strip's rear edge and the buttons under it. */
+const STRIP_REST = 8;
+
+/**
+ * Where the line-up stands on screen: its one nearness (owner 2026-12-07), my strip's rear edge resting on the HUD, so all
+ * that is left over shows the enemy waiting above (owner 2026-12-22). A strip taller than the clear part is centred in it.
+ */
+export function lineUpFrame(side: BaseSide, size: Size, clear: Clear = NO_HUD): Frame {
+  const zoom = lineUpZoom(size.width);
+  const floor = size.height - clear.bottom - STRIP_REST;
+  const rear = floor - clear.top >= MEYDAN.deploy * zoom ? floor : (clear.top + size.height - clear.bottom + MEYDAN.deploy * zoom) / 2;
+  const at = fieldToWorld(side, MEYDAN.width / 2, MEYDAN.depth - (rear - size.height / 2) / zoom);
   return { x: at.x, y: at.y, zoom };
 }
 
-/** Field depth the camera looks at as the fleet advances on the base: the base's near half. */
-export const LOOK_DEEP = { advance: -(FIELD_GAP + GRID.size / 4) } as const;
+/** The siege may open this much farther out than the base's widest view, to hold the fleet too. */
+const SIEGE_FAR = 0.8;
+/** The middle of the fleet and the Command Center's place stand this far in from the edges (pixels). */
+const SIEGE_ROOM = 44;
+/** Field depth the siege is looked at from: the middle of the base's near half. */
+const NEAR_HALF = -(FIELD_GAP + GRID.size / 4);
+
+/**
+ * Where the siege opens on screen: on the base's near half, with the fleet that won the field coming in and the heart of
+ * the base it flies at both in sight (owner 2026-12-22: it opened on a base with no fleet for seconds). Null before it.
+ */
+export function siegeFrame(b: BattleState, size: Size, clear: Clear = NO_HUD): Frame | null {
+  if (b.phase !== 'SIEGE') return null;
+  const look = fieldToWorld(b.side, MEYDAN.width / 2, NEAR_HALF);
+  const fleet = b.siege.units.filter((u) => u.alive && u.team === 'ATTACK');
+  const middle = fleet.length === 0 ? look : { x: fleet.reduce((n, u) => n + u.x, 0) / fleet.length, y: fleet.reduce((n, u) => n + u.y, 0) / fleet.length };
+  const near = zoomRange(size.width, size.height).min;
+  return inTiles(framedWith(onGround(look), onGround(middle), { x: 0, y: 0, z: 0 }, ISO, size, clear, SIEGE_ROOM, near * SIEGE_FAR, near));
+}
+
+/** The screen's shorter side at the liftoff (tiles): the rocket is the picture, with sky over it to climb into. */
+const LIFTOFF_ACROSS = 16;
+
+/**
+ * The cargo rocket lifting off (owner 2026-12-22): the camera looks at the place it stands on, however the player has
+ * turned the base, and stays there while it climbs out of the picture. Null when the battle ended on the field: none came.
+ */
+export function liftoffFrame(b: BattleState, size: Size): Frame | null {
+  if (b.siegeAt < 0) return null;
+  return { ...rocketSpotOf(b.side), zoom: Math.min(size.width, size.height) / LIFTOFF_ACROSS };
+}
 
 export function battleForce(b: BattleState): { ours: number; theirs: number } {
   let ours = 0, theirs = 0;
@@ -536,6 +634,9 @@ export function chosenRings(live: LiveRaid): ChosenRing[] {
   // While the field takes no order (one just given, or none left) a ring there would promise one (owner 2026-12-15). The
   // group stays chosen and its rings come back when it can be sent again.
   if (live.battle?.phase === 'FIELD' && !canFocus(live)) return [];
+  // The card's ship in the hand: where it will stand once let go (owner 2026-12-22).
+  const held = !live.battle && live.held?.ok ? live.held : null;
+  if (held) return [{ k: -1, ...fieldToWorld(live.side, held.x, held.y), radius: roomOf(held.ship) + 0.25 }];
   return live.chosen.flatMap((k) => {
     const at = fleetShipAt(live, k);
     return at ? [{ k, ...at, radius: roomOf(live.fleet[k]!.ship) + 0.25 }] : [];
