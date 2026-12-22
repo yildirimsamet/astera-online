@@ -38,7 +38,7 @@ export function ScoutDoor({ report, now, onOpen, className = '' }: {
   const { t } = useTranslation();
   const shut = !report ? t('base2.scout.needProbe') : report.base?.scouted !== true ? t('base2.scout.needNewProbe') : null;
   return (
-    <GameButton glyph="zoom" size="sm" className={className} disabledReason={shut}
+    <GameButton glyph={shut === null ? 'zoom' : 'lock'} size="sm" className={className} named disabledReason={shut}
       {...(report && shut === null ? { detail: staleness((now - report.at.getTime()) / 60_000) } : {})}
       onPress={() => { if (report) onOpen({ planetId: report.targetPlanetId, ...(report.missionId ? { missionId: report.missionId } : {}) }); }}>
       {t('base2.scout.open')}

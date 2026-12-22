@@ -59,7 +59,7 @@ export function OrderName({ order }: { order: BuildOrderView }) {
   return (
     <span className="flex min-w-0 items-baseline gap-1">
       {/*
-        Archivo's narrow width holds "Alloy Refinery" whole in a third of a 350 px row.
+        The face's narrow width holds "Alloy Refinery" whole in a third of a 350 px row.
         A German compound still ends in an ellipsis: a two-line wrap was tried, and
         where the browser has no hyphenation dictionary it split the word mid-syllable
         with no hyphen, which read worse. The queue sheet prints the name at full width.

@@ -279,10 +279,11 @@ function LadderRow({ row, self, honor, trophies, widest, onFocusPlanet, prize = 
         </button>
       )}
       <span data-leaderboard-score="" className="gk-lb__score">
-        <span aria-hidden className="gk-lb__bar">
-          <span data-score-bar="" data-dir={row.score < 0 ? 'back' : 'ahead'} data-ranking={trophies ? 'trophies' : honor ? 'honor' : 'dominion'}
+        {/* A trophy count never goes below zero: it needs no bar to say which way (G-24). */}
+        {!trophies && <span aria-hidden className="gk-lb__bar">
+          <span data-score-bar="" data-dir={row.score < 0 ? 'back' : 'ahead'} data-ranking={honor ? 'honor' : 'dominion'}
             style={{ width: `${String((Math.abs(row.score) / widest) * 50)}%` }} />
-        </span>
+        </span>}
         {trophies
           ? <RankingScores trophies={row.score} />
           : <RankingScores honor={honor ? row.score : undefined} dominion={row.dominion ?? (honor ? undefined : row.score)} />}

@@ -993,7 +993,8 @@ export function PlanetFocus({
           : upsetMs !== null ? t('focus.planet.attackUpset', { duration: countdown(upsetMs) })
           : quitTargetUntil !== null ? t('focus.planet.attackQuitTarget', { duration: countdown(quitTargetUntil - now) })
           : raidLimitUntil !== null ? t('focus.planet.attackRaidLimit', { count: PAIR_RAIDS.limit, duration: countdown(raidLimitUntil - now) })
-          : neutralState?.resting ? t('base2.neutral.resting', { time: countdown(neutralState.restMs) })
+          // The key wears the clock; `restingNote` over it carries the sentence.
+          : neutralState?.resting ? countdown(neutralState.restMs)
           : originSilentSpace ? t('focus.planet.attackSilentSpaceShort')
           : originShipyardRevolt ? t('focus.planet.attackShipyardRevoltShort')
           : outOfBand ? t('focus.planet.attackOutOfBandShort')
@@ -1007,6 +1008,10 @@ export function PlanetFocus({
           : 'focus.planet.attackShort')}
       </GameButton>
   ));
+
+  const restingNote = neutralState?.resting && !target.clanmate
+    ? <p data-resting="" className="gk-inote gk-inote--plate gk-focus__wide">{t('base2.neutral.resting', { time: countdown(neutralState.restMs) })}</p>
+    : null;
 
   /*
     THE CARD'S ONE LINE OF POWER (the mock's context card): the wing at home against the
@@ -1069,7 +1074,8 @@ export function PlanetFocus({
             ? <span className="gk-label" data-tone="warn">{t('starter.readout.level', { level: Math.max(1, target.coreLevel) })}</span>
             // A ship travels with the CAPITAL kind, and is not a world's capital (player test).
             : !unsurveyed && neutralState === null && target.body !== 'VESSEL' && <WorldKind target={target} rivalSlot={rivalSlot} />}
-          <Headline of={known} />
+          {/* Open on a base, the file's own first line says nobody has looked: once is enough (G-05). */}
+          {!(baseGame && open && known.kind === 'none') && <Headline of={known} />}
         </span>
       )}
       peek={target.clanmate ? (baseGame ? <span className="gk-inote gk-inote--plate gk-focus__half" data-tone="self"><Glyph id="banner" />{t('galaxy.clanmate')}</span> : undefined) : (
@@ -1083,6 +1089,7 @@ export function PlanetFocus({
             </p>
           )}
           {probeControl && <ProbeBatteryHint targetId={target.id} intel={intel} now={now} />}
+          {restingNote}
           <div className="gk-focus__pair">
             {probeControl}
             {attackControl}
@@ -1179,6 +1186,7 @@ export function PlanetFocus({
             {clanTargetRefusal && <p className="gk-sub">{clanTargetRefusal}</p>}
           </div>}
           {probeControl && <ProbeBatteryHint targetId={target.id} intel={intel} now={now} />}
+          {restingNote}
           {(probeControl || attackControl) && (
             <div className="gk-focus__pair gk-focus__wide">
               {probeControl}
@@ -1304,7 +1312,7 @@ export function PlanetFocus({
       })}
 
       <div className="gk-facts__rows">
-        {read.gaps.map((gap) => (
+        {read.gaps.filter((gap) => !(baseGame && gap.closes === 'probe' && target.intel !== 'REMEMBERED')).map((gap) => (
           <GapRow
             key={gap.key}
             label={gap.label}

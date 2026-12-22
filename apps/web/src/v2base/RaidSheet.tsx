@@ -5,7 +5,7 @@ import { ApiError } from '../api/client.js';
 import { useApi } from '../api/context.js';
 import { keys } from '../api/keys.js';
 import type { RaidView } from '../api/v2Schemas.js';
-import { GameButton, SectionTag } from '../game-ui/index.js';
+import { GameButton, GameHold, SectionTag } from '../game-ui/index.js';
 import { playSound } from '../lib/sound.js';
 import { countdown } from '../lib/time.js';
 import { useShipArt } from './shipSkin.js';
@@ -26,7 +26,7 @@ export function RaidSheet({ raid, now, onRefused, onAttack, onClose }: {
 }) {
   const { t } = useTranslation();
   return (
-    <Sheet kit={{ tone: 'hostile' }} title={raid.opponent} eyebrow={t('base2.raid.title')} detents={['fit']} placement="page" onClose={onClose}>
+    <Sheet kit={{ tone: 'hostile' }} title={raid.opponent} {...(raid.neutral === true ? { titleLang: 'en' } : {})} eyebrow={t('base2.raid.title')} detents={['fit']} placement="page" onClose={onClose}>
       <Under raid={raid} now={now} onRefused={onRefused} onAttack={onAttack} />
     </Sheet>
   );
@@ -70,7 +70,8 @@ function Under({ raid, now, onRefused, onAttack }: { raid: RaidView; now: number
         <GameButton tone="action" heavy glyph="attack" onPress={onAttack}>{t('base2.live.attack')}</GameButton>
       )}
       {status.canAbort && (
-        <GameButton tone="danger" glyph="back" onPress={() => { if (!abort.isPending) abort.mutate(); }}>{t('base2.raid.abort')}</GameButton>
+        // A flight thrown away on one stray tap (G-08): held, and quiet beside the attack, as on the Fleet page.
+        <GameHold weight="reversible" size="md" tone="steel" glyph="recall" label={t('base2.raid.abort')} onCommit={() => { if (!abort.isPending) abort.mutate(); }} />
       )}
     </div>
   );

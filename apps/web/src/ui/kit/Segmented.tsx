@@ -14,7 +14,7 @@ import { haptic } from '../../lib/haptics.js';
  * reader, and on one of them half the selected state was missing entirely.
  *
  * One ui-v2 surface across both segmented APIs: quiet frame, raised active face,
- * sentence-case Archivo, and a narrow active indicator. No legacy plate/legend.
+ * sentence-case text, and a narrow active indicator. No legacy plate/legend.
  *
  * `role` picks the SEMANTICS, and the look never changes with them:
  *

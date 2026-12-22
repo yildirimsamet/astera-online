@@ -93,8 +93,9 @@
   --color-v2-radiation-preview-button-border: #bdcf934a;
   --color-v2-radiation-preview-button-ground: #18221b;
 
-  /* ── type ─ one family, width as hierarchy (K3); sizes stay on the current scale */
-  --font-v2-ui: 'Archivo Variable', 'Helvetica Neue', Arial, system-ui, sans-serif;
+  /* ── type ─ the kit's family (visual audit 2026-12-22, G-11: three faces on one screen read as three games).
+     Archivo stays behind it for the public Wiki pages, which carry their own files and no Saira. */
+  --font-v2-ui: 'Saira Variable', 'Archivo Variable', 'Helvetica Neue', Arial, system-ui, sans-serif;
   --font-v2-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 
   /* ── widths ─ E11 · K10: two columns from 700 px (galaxy + right panel), three from

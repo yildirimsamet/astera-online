@@ -31,6 +31,8 @@ const PATHS = {
   menu: 'M3 4.6h18V8H3zm0 5.7h18v3.4H3zm0 5.7h18v3.4H3z',
   /** v2 base (step 4.4c): move a building — a cross of four arrows. Drawn. */
   move: 'M12 1L17 6H14V10H18V7L23 12L18 17V14H14V18H17L12 23L7 18H10V14H6V17L1 12L6 7V10H10V6H7z',
+  /** A ship's part socket (visual audit 2026-12-22, G-06): a chip with its pins. Drawn. */
+  module: 'M8 2h2v3h4V2h2v3h3v3h3v2h-3v4h3v2h-3v3h-3v3h-2v-3h-4v3H8v-3H5v-3H2v-2h3v-4H2V8h3V5h3zM9 9v6h6V9z',
   /** v2 base (comparison row 21): a whole row of walls — three blocks in a line. Drawn. */
   row: 'M1 5h6.5v14H1zm7.75 0h6.5v14h-6.5zm7.75 0H23v14h-6.5z',
   back_home: 'M9 2.1l-.3.1l-.7.5l-1.7 1.2l-1.6 1.3l-1.5 1.4l-.9 1l-.2.3l-.1.3v.3l.2.6l.3.4l.9 1l1.8 1.6l1.8 1.4l1.8 1.2h.4h.3l.4-.2l.2-.3l.2-.3v-.3l.2-2.2h2.9l.7.1l.7.2l.5.4l.4.4l.4.5l.2.7l.1.7v.6l-.3.8l-.4.7l-.7.6l-.4.3l-.5.2l-.8.1l-5.2.1l-.4.1l-.3.2l-.4.3l-.1.3l-.1.3v1.5l.1.5l.3.4l.4.3l.4.1h.9l6 .1l1.3-.2l1.3-.5l.8-.3l.5-.4l.6-.4l.5-.5l.6-.7l.3-.5l.4-.7l.4-.7l.2-.8l.1-.8l.1-1.3l-.2-1.7l-.5-1.4l-.6-1.3l-.5-.6l-.4-.5l-.7-.7l-.5-.4l-.6-.4l-.8-.5l-1.3-.5l-1.3-.3l-1.7-.2l-2.4-.1l-.2-2.1l-.1-.6l-.2-.3l-.3-.2l-.3-.2z',

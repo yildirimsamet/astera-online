@@ -146,7 +146,7 @@ function disc(finish: LegacyFinish, owned: Owned, radius: number, depth: number,
 }
 
 function label(ctx: CanvasRenderingContext2D, text: string, y: number, size: number): void {
-  ctx.font = `700 ${String(size)}px "Archivo Variable", "Helvetica Neue", Arial, sans-serif`;
+  ctx.font = `700 ${String(size)}px "Saira Variable", "Helvetica Neue", Arial, sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(text, 128, y);

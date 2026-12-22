@@ -20516,3 +20516,15 @@ html[data-hud-stage="2"] [data-dock] {
 .gk-shipreport__best { font-size: var(--gk-t-small); color: var(--gk-self); }
 .gk-shipreport__kills { margin: 0; font-size: var(--gk-t-body); color: var(--gk-ink); text-align: start; }
 .gk-shipreport__note { margin: 0; font-size: var(--gk-t-floor); line-height: 1.3; color: var(--gk-ink-2); text-align: start; }
+
+/* ── THE VISUAL AUDIT OF 2026-12-22 (docs/v2-gorsel-tasarim-denetimi-2026-12-22.md); each block names its finding ── */
+/* G-08: the line and what it asks for on one row; the key never pushes the time out. */
+[data-now-line][data-call] { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px; }
+/* G-25: the line names worlds, and an English name raised by Turkish rules reads "THİSTLE". */
+[data-now-line] .gk-tplate__title { text-transform: none; letter-spacing: 0.01em; font-size: var(--gk-t-floor); }
+/* G-06: the price is the key that trains, so it is drawn as one; the part sockets stand quieter under it. */
+.gk-shipcard[data-state='ready'] .gk-shipcard__foot[data-kind='price'] {
+  background: linear-gradient(var(--gk-steel-hi), var(--gk-steel));
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--gk-ink) 28%, transparent), inset 0 -2px 0 var(--gk-steel-lip);
+}
+.gk-shipcard__go:active .gk-shipcard__foot[data-kind='price'] { box-shadow: inset 0 2px 3px var(--gk-metal-shadow); }

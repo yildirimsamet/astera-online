@@ -5,8 +5,9 @@ import type { CssVars } from './style.js';
 
 /**
  * A SHIP'S PART SLOTS (owner 2026-12-15: "attachment sistemi gibi"): a row of sockets under a ship card, as equipment
- * slots read in other games. A worn part shows its picture and level and opens on its own press; an open slot shows a
- * plus (pressable where parts can be fitted); a slot the workshop has yet to open shows a lock and is not pressed.
+ * slots read in other games. A worn part shows its picture and level and opens on its own press; an open slot shows the
+ * part mark (pressable where parts can be fitted; a plus read as "one more ship", visual audit 2026-12-22 G-06); a slot
+ * the workshop has yet to open shows a lock and is not pressed.
  */
 export type PartSlotView =
   | { kind: 'part'; art: string; level: number; label: string; tint?: string; onPress: () => void }
@@ -25,7 +26,7 @@ export function PartSlots({ slots, size = 'md' }: { slots: readonly PartSlotView
         }
         if (s.kind === 'empty') {
           return s.onPress
-            ? <button key={i} type="button" className="gk-parts__slot" data-kind="empty" aria-label={s.label} onClick={press(s.onPress)}><Glyph id="plus" /></button>
+            ? <button key={i} type="button" className="gk-parts__slot" data-kind="empty" data-mark="part" aria-label={s.label} onClick={press(s.onPress)}><Glyph id="module" /></button>
             : <span key={i} className="gk-parts__slot" data-kind="empty" role="img" aria-label={s.label} />;
         }
         return (

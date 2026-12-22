@@ -72,6 +72,7 @@ beforeEach(() => {
   shieldUntil = null;
   claimable = 0;
   maintenance = null;
+  baseHud = null;
   mutate.mockReset();
 });
 
@@ -246,6 +247,30 @@ describe('the wired top of the shell', () => {
     baseHud = null;
   });
 
+  /** G-07 (visual audit 2026-12-22): the galaxy said nothing of the shield the base was counting down. */
+  it('on a base season the shield is the base’s own, not the old season’s', () => {
+    shieldUntil = null;
+    const game = { raids: [], attack: vi.fn(), abort: vi.fn(), aborting: null, watch: vi.fn(), openBase: vi.fn(), toGalaxy: vi.fn(), onBase: false, openStore: vi.fn(), openShop: vi.fn(), handsOn: false, ordersFor: null, openOrders: vi.fn(), closeOrders: vi.fn() };
+    baseHud = { resources: [], gems: 0, builders: { idle: 1, total: 1 }, shieldLeftMs: 5 * 3_600_000 + 60_000, empLeftMs: 0, trophies: 0, km: 1 };
+    const { container } = render(<BaseGameContext.Provider value={game}><HudTop commander="Samet" galaxy {...handlers()} /></BaseGameContext.Provider>, { wrapper: ToastProvider });
+    expect(container.querySelector('[data-status-line]')).toHaveTextContent('5h');
+    baseHud = null;
+  });
+
+  /** G-08: the strip on the base carries the attack itself, beside the line that opens the orders. */
+  it('a fleet waiting for its order can be sent in from the strip', async () => {
+    const raid: RaidView = { id: 'r1', missionId: 'm1', role: 'ATTACKER', status: 'ORBIT_READY', planetId: 'p9', opponent: 'Vega',
+      arrivesAt: new Date(Date.now() - 1000).toISOString(), orbitExpiresAt: new Date(Date.now() + 200_000).toISOString(), busy: false, aborted: null, result: null };
+    const game = { raids: [raid], attack: vi.fn(), abort: vi.fn(), aborting: null, watch: vi.fn(), openBase: vi.fn(), toGalaxy: vi.fn(), onBase: true, openStore: vi.fn(), openShop: vi.fn(), handsOn: false, ordersFor: null, openOrders: vi.fn(), closeOrders: vi.fn() };
+    const top = (view: RaidView) => <BaseGameContext.Provider value={{ ...game, raids: [view] }}><HudTop commander="Samet" onBase {...handlers()} /></BaseGameContext.Provider>;
+    const { rerender } = render(top(raid), { wrapper: ToastProvider });
+    await userEvent.click(screen.getByRole('button', { name: 'Attack' }));
+    expect(game.attack).toHaveBeenCalledWith(raid);
+    expect(game.openOrders).not.toHaveBeenCalled();
+    rerender(top({ ...raid, busy: true }));
+    expect(screen.queryByRole('button', { name: 'Attack' })).toBeNull();
+  });
+
   /** v2 H1: on the galaxy the fleet over its target has its own card; the Now line does not say the same clock twice. */
   it('leaves the fleet over its target to its card on the galaxy, and says it on a page', () => {
     const raid: RaidView = { id: 'r1', missionId: 'm1', role: 'ATTACKER', status: 'ORBIT_READY', planetId: 'p9', opponent: 'Vega',
@@ -266,7 +291,7 @@ describe('the wired top of the shell', () => {
     const onNow = vi.fn();
     const { container } = render(<BaseGameContext.Provider value={game}><HudTop commander="Samet" onBase {...handlers()} onNow={onNow} /></BaseGameContext.Provider>, { wrapper: ToastProvider });
     expect(container.querySelector('[data-now-line]')).not.toBeNull();
-    await userEvent.click(within(container.querySelector<HTMLElement>('[data-now-line]')!).getByRole('button'));
+    await userEvent.click(within(container.querySelector<HTMLElement>('[data-now-line]')!).getByRole('button', { name: /Most urgent timer/ }));
     expect(game.openOrders).toHaveBeenCalledWith('r1');
     expect(onNow).not.toHaveBeenCalled();
   });

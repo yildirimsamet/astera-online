@@ -93,7 +93,7 @@ export function ArmySheet({ view, tree, now, tab, held, guideShip = null, guideW
   const guided = guideShip !== null || guideWaiting;
   const activeTab: ArmyTab = guided ? 'SHIPYARD' : tab;
   return (
-    <Sheet kit={{ tone: 'self' }} title={t('base2.army.title')} detents={['fit']} placement="page" hideClose={guided} onClose={guided ? () => undefined : onClose}>
+    <Sheet kit={{ tone: 'self' }} title={t('base2.army.title')} detents={['fit']} fill placement="page" hideClose={guided} onClose={guided ? () => undefined : onClose}>
       <div className="grid gap-3">
         <div className={guided ? 'v2-tutorial-dim' : undefined}>
           <GameTabs stacked label={t('base2.army.title')} value={activeTab} onChange={(next) => { if (!guided) onTab(next); }} tabs={TABS.map((id) => ({ id, label: t(`base2.army.tabs.${id}`), glyph: { id: TAB_GLYPH[id] } }))} />
@@ -103,7 +103,7 @@ export function ArmySheet({ view, tree, now, tab, held, guideShip = null, guideW
             <RoomGauge label={t('base2.army.room')} total={view.room.cap} home={view.room.used - queuedRoom} away={0} queued={queuedRoom}>
               {/* The row stands empty too, so an order fills it instead of pushing the ships down (owner 2026-12-09 S2). */}
               <TrainQueue label={t('base2.army.queueLabel')} items={view.queue} same={(a, b) => a.ship === b.ship} now={now}
-                {...(view.room.used === 0 ? { empty: t('base2.army.emptyQueue') } : {})}
+                empty={t('base2.army.emptyQueue')}
                 art={(q) => artOf(q.ship)} name={(q) => name(q.ship)} ask={{ title: t('base2.army.cancelTitle'), body: (words) => t('base2.army.cancelBody', words) }}
                 onCancel={(index) => { if (!guided) onCommand({ kind: 'CANCEL_TRAIN', index }); }} />
             </RoomGauge>

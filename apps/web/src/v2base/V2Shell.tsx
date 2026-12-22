@@ -368,9 +368,9 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
     return workMotion(stateOf.get(item.id) ?? null, seconds);
   };
   /** The stock is the commander's at once, and it is seen going there. */
-  const collectAll = (resource: StoredResource, from: DOMRect) => {
+  const collectAll = (resource: StoredResource, from: DOMRect, ids: readonly string[] = collectableIds(machines, resource)) => {
     let sent = 0;
-    for (const id of collectableIds(machines, resource)) if (send({ kind: 'COLLECT', id })) sent++;
+    for (const id of ids) if (send({ kind: 'COLLECT', id })) sent++;
     if (sent === 0) return;
     playSound('cargo');
     haptic('tap');
@@ -853,7 +853,7 @@ export function V2Shell({ shown, story, onStory, shopShelf, onShopShelf, armyAsk
       )}
       {buildersOpen && <BuilderSheet doc={settled} now={now} idle={hud.builders.idle} held={have} gems={settled.econ.gems} onCommand={send} onGo={go} onClose={() => { setBuildersOpen(false); }} />}
       {story && <ResourceSheet resource={story} doc={settled} now={now} machines={machines} onClose={() => { onStory(null); }}
-        onCollect={() => { const from = document.querySelector(`[data-pill="${RESOURCE_NAME[story]}"]`)?.getBoundingClientRect(); onStory(null); if (from) collectAll(story, from); }} />}
+        onCollect={(ids) => { const from = document.querySelector(`[data-pill="${RESOURCE_NAME[story]}"]`)?.getBoundingClientRect(); onStory(null); if (from) collectAll(story, from, ids); }} />}
       {(shopOpen || shopShelf) && <ShopSheet doc={settled} held={have} {...(shopShelf ? { tab: shopShelf } : {})} guideTarget={lessonBuildTarget} onChoose={choose} onClose={() => { setShopOpen(false); onShopShelf(null); }} />}
       {draft && !placing && (
         <div className="v2-base__card">
