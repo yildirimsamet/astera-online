@@ -56,7 +56,7 @@ Bu projeye sıfırdan giren veya context'i sıkışan agent şu sırayı izler:
 - `packages/rules/src/types.ts` — `BaseExtraHullId` içine `'BULWARK' | 'SHREDDER'` eklenir (`L15`).
 - `packages/rules/src/hulls.ts` — `family: 'BASE'` altında `BULWARK` ve `SHREDDER` tanımı.
 - `packages/rules/src/base2d/ships.ts` — `SHIP_TYPES`, `PLAN`, `SHIP_SIZE`: `BULWARK` & `SHREDDER` eklenir; `SNIPER` (`housing: 4`), `SHIELD` (`unlockKm: 2, housing: 6`), `REPAIR` (`unlockKm: 2, housing: 6, archetype: 'Archer'`) güncellenir + Faz 2–4 geçici Kuşatma `combat` override'ları eklenir.
-- `packages/rules/src/base2d/asteraBuildings.ts` & `packages/rules/src/base2d/settle.ts` — `FLEET_HANGAR_LEVELS` (`30/40/45/50/55/60/65/70`) eklenir ve `settle.ts:levelsOf` (`L79-89`) içine bağlanır.
+- `packages/rules/src/base2d/asteraBuildings.ts` & `packages/rules/src/base2d/settle.ts` — `FLEET_HANGAR_LEVELS` (`30/40/45/50/55/60/65/70`; owner 2026-12-22'den beri `30/40/45/55/61/68/76/84`) eklenir ve `settle.ts:levelsOf` (`L79-89`) içine bağlanır.
 - `packages/rules/src/base2d/neutral.ts` — KM 3 tarafsız garnizonu yeni 6 gemi / kapasiteyle uyumlu doğrulanır (veya `BULWARK`/`SHREDDER` dahil edilir).
 - `apps/web/src/ui/fleet-v2-assets.ts` — `FLEET_V2_ASSET_MANIFEST` içine `BULWARK: LEGACY_FLEET_ASSETS.STRONGHOLD` ve `SHREDDER: LEGACY_FLEET_ASSETS.NULLIFIER` (`L137-148`).
 - `apps/web/src/v2base/kitModels.ts` — `KIT_SHIPS` içine `BULWARK: 'STRONGHOLD'`, `SHREDDER: 'NULLIFIER'`; `FLEET_SHEET_ALIAS` / `FLEET_SHIP_TINT` güvenli fallback'leri (`L83-104`).

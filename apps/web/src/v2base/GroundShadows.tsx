@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { GRID, type ShipType } from '@astera/rules/base2d';
 import { SHADOW_DISC } from './rocketLook.js';
 import { groundShadow } from './shipLook.js';
+import { MOST } from './Fleet.js';
 import { uploadFirst } from './instanceUpload.js';
 
 /**
@@ -12,7 +13,6 @@ import { uploadFirst } from './instanceUpload.js';
  * - Why: on an isometric view a flying ship's true spot is its shadow (CoC does the same).
  */
 const HALF = GRID.size / 2;
-const MOST = 400;
 /** Just above the ground, under every hull. */
 const ON_GROUND = 0.06;
 

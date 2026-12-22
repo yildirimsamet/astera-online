@@ -136,7 +136,7 @@ export function chooseFormation(s: LiveRaid, formation: Formation): void {
   s.places = formationPlaces(s.fleet, formation, 'ATTACK');
 }
 
-/** How much room a fleet ship takes on the field: a Swarm's five drones stand round its place. */
+/** How much room a fleet ship takes on the field: a Swarm's four drones stand round its place. */
 /** How much room a fleet ship takes on the field (the rules' line-up rule, R2 S3: the server holds a plan to it too). */
 export const roomOf = placeRoom;
 const fits = (s: LiveRaid, k: number, x: number, y: number, moving: readonly number[] = [k]): boolean => placeFits(s.fleet, s.places, k, x, y, moving);

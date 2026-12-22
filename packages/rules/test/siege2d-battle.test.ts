@@ -6,6 +6,11 @@ import {
 } from '../src/siege2d/index.js';
 import { roomOf } from '../src/siege2d/ways.js';
 import { SHIPS, SHIP_TYPES, type ShipType } from '../src/base2d/ships.js';
+import { levelsOf, limitAt } from '../src/base2d/index.js';
+
+/** The most room any base's hangars ever hold: every one it may have, at its Command Center's top level. */
+const FULL_ROOM = Math.max(...Array.from({ length: 10 }, (_, i) => i + 1)
+  .map((km) => limitAt('FLEET_HANGAR', km) * levelsOf('FLEET_HANGAR').filter((l) => l.km <= km).at(-1)!.housing!));
 
 /** Two phases (owner 2026-12-06, docs/meydan-kusatma-plani-2026-12-06.md §2): the field, the flight in, the siege. */
 const FLEET: FleetShip[] = [...sampleShips('SHIELD', 3, 2), ...sampleShips('SNIPER', 3, 6), ...sampleShips('SWARM', 3, 2), ...sampleShips('BOMBER', 3, 2)];
@@ -421,8 +426,7 @@ describe('the four fields', () => {
 
 /** R2 S3 (P14): the server holds a plan to the rule the line-up screen keeps: every ship's room inside the strip, none on another. */
 describe('a plan is held to the line-up rule', () => {
-  const HOUSING_CAP = 240;
-  const full = (ship: ShipType): FleetShip[] => sampleShips(ship, 1, Math.floor(HOUSING_CAP / SHIPS[ship].housing));
+  const full = (ship: ShipType): FleetShip[] => sampleShips(ship, 1, Math.floor(FULL_ROOM / SHIPS[ship].housing));
   it('ships stacked on one spot, or a room over the strip front, are refused', () => {
     const stacked = sampleShips('SHIELD', 1, 20);
     expect(validatePlan({ side: 'S', places: stacked.map(() => ({ x: 24, y: 40 })) }, stacked)).toBe('BAD_PLAN');
@@ -444,9 +448,10 @@ describe('a plan is held to the line-up rule', () => {
 
 
 describe('a full fleet always has a line-up (R2 S3)', () => {
-  it('any full fleet of two kinds, in any share, packs into the strip', () => {
+  it('any full fleet of two kinds, in any share, packs into the strip at the biggest base’s room', () => {
+    expect(FULL_ROOM).toBe(336);
     for (const a of SHIP_TYPES) for (const b of SHIP_TYPES) for (const share of [0.25, 0.5, 0.75, 0.9]) {
-      const na = Math.floor((240 * share) / SHIPS[a].housing), nb = Math.floor((240 - na * SHIPS[a].housing) / SHIPS[b].housing);
+      const na = Math.floor((FULL_ROOM * share) / SHIPS[a].housing), nb = Math.floor((FULL_ROOM - na * SHIPS[a].housing) / SHIPS[b].housing);
       const fleet = [...sampleShips(a, 1, na), ...sampleShips(b, 1, nb)];
       expect(validatePlan({ side: 'S', places: packedPlaces(fleet) }, fleet), `${a}×${String(na)} ${b}×${String(nb)}`).toBeNull();
     }

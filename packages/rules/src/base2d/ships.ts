@@ -31,32 +31,33 @@ interface PlanRow {
   maxLevel: number;
 }
 
+/** `housing` is one less than the plan's for every ship (owner 2026-12-22). */
 const PLAN: Readonly<Record<ShipType, PlanRow>> = {
-  SWARM: { archetype: 'Barbarian', armourClass: 'LIGHT', housing: 5, unlockKm: 1, price: [200, 600], resource: 'CRYSTAL', seconds: 20, maxLevel: 5 },
+  SWARM: { archetype: 'Barbarian', armourClass: 'LIGHT', housing: 4, unlockKm: 1, price: [200, 600], resource: 'CRYSTAL', seconds: 20, maxLevel: 5 },
   BULWARK: {
-    archetype: 'Giant', armourClass: 'HEAVY', housing: 6, unlockKm: 1, price: [450, 1400], resource: 'CRYSTAL', seconds: 28, maxLevel: 5,
+    archetype: 'Giant', armourClass: 'HEAVY', housing: 5, unlockKm: 1, price: [450, 1400], resource: 'CRYSTAL', seconds: 28, maxLevel: 5,
   },
-  SNIPER: { archetype: 'Archer', armourClass: 'LIGHT', housing: 4, unlockKm: 2, price: [360, 1040], resource: 'CRYSTAL', seconds: 22, maxLevel: 5 },
-  SHIELD: { archetype: 'Giant', armourClass: 'HEAVY', housing: 6, unlockKm: 2, price: [750, 2200], resource: 'CRYSTAL', seconds: 32, maxLevel: 5 },
+  SNIPER: { archetype: 'Archer', armourClass: 'LIGHT', housing: 3, unlockKm: 2, price: [360, 1040], resource: 'CRYSTAL', seconds: 22, maxLevel: 5 },
+  SHIELD: { archetype: 'Giant', armourClass: 'HEAVY', housing: 5, unlockKm: 2, price: [750, 2200], resource: 'CRYSTAL', seconds: 32, maxLevel: 5 },
   REPAIR: {
-    archetype: 'Archer', armourClass: 'SUPPORT', housing: 6, unlockKm: 2, price: [700, 2100], resource: 'CRYSTAL', seconds: 35, maxLevel: 5,
+    archetype: 'Archer', armourClass: 'SUPPORT', housing: 5, unlockKm: 2, price: [700, 2100], resource: 'CRYSTAL', seconds: 35, maxLevel: 5,
   },
   SHREDDER: {
-    archetype: 'Archer', armourClass: 'SUPPORT', housing: 6, unlockKm: 3, price: [850, 2400], resource: 'CRYSTAL', seconds: 36, maxLevel: 5,
+    archetype: 'Archer', armourClass: 'SUPPORT', housing: 5, unlockKm: 3, price: [850, 2400], resource: 'CRYSTAL', seconds: 36, maxLevel: 5,
   },
-  BOMBER: { archetype: 'Wizard', armourClass: 'LIGHT', housing: 4, unlockKm: 4, price: [850, 2400], resource: 'CRYSTAL', seconds: 30, maxLevel: 5 },
+  BOMBER: { archetype: 'Wizard', armourClass: 'LIGHT', housing: 3, unlockKm: 4, price: [850, 2400], resource: 'CRYSTAL', seconds: 30, maxLevel: 5 },
   HUNTER: {
-    archetype: 'Wizard', armourClass: 'LIGHT', housing: 4, unlockKm: 4, price: [1100, 2600], resource: 'CRYSTAL', seconds: 30, maxLevel: 5,
+    archetype: 'Wizard', armourClass: 'LIGHT', housing: 3, unlockKm: 4, price: [1100, 2600], resource: 'CRYSTAL', seconds: 30, maxLevel: 5,
   },
   GUARDIAN: {
-    archetype: 'Giant', armourClass: 'HEAVY', housing: 6, unlockKm: 5, price: [2400, 4800], resource: 'CRYSTAL', seconds: 45, maxLevel: 4,
+    archetype: 'Giant', armourClass: 'HEAVY', housing: 5, unlockKm: 5, price: [2400, 4800], resource: 'CRYSTAL', seconds: 45, maxLevel: 4,
   },
-  ASSASSIN: { archetype: 'Hog Rider', armourClass: 'LIGHT', housing: 5, unlockKm: 6, price: [35, 80], resource: 'DEUTERIUM', seconds: 35, maxLevel: 4 },
+  ASSASSIN: { archetype: 'Hog Rider', armourClass: 'LIGHT', housing: 4, unlockKm: 6, price: [35, 80], resource: 'DEUTERIUM', seconds: 35, maxLevel: 4 },
   LANCER: {
-    archetype: 'Hog Rider', armourClass: 'LIGHT', housing: 6, unlockKm: 6, price: [90, 165], resource: 'DEUTERIUM', seconds: 45, maxLevel: 4,
+    archetype: 'Hog Rider', armourClass: 'LIGHT', housing: 5, unlockKm: 6, price: [90, 165], resource: 'DEUTERIUM', seconds: 45, maxLevel: 4,
   },
-  VORTEX: { archetype: 'Valkyrie', armourClass: 'HEAVY', housing: 8, unlockKm: 7, price: [65, 140], resource: 'DEUTERIUM', seconds: 50, maxLevel: 3 },
-  EMP: { archetype: 'Valkyrie', armourClass: 'HEAVY', housing: 8, unlockKm: 8, price: [75, 160], resource: 'DEUTERIUM', seconds: 50, maxLevel: 3 },
+  VORTEX: { archetype: 'Valkyrie', armourClass: 'HEAVY', housing: 7, unlockKm: 7, price: [65, 140], resource: 'DEUTERIUM', seconds: 50, maxLevel: 3 },
+  EMP: { archetype: 'Valkyrie', armourClass: 'HEAVY', housing: 7, unlockKm: 8, price: [75, 160], resource: 'DEUTERIUM', seconds: 50, maxLevel: 3 },
 };
 
 export interface ShipSpec {
@@ -75,8 +76,8 @@ export interface ShipSpec {
   maxLevel: number;
 }
 
-/** Owner 2026-12-09: training takes half as long again as the plan's seconds. */
-const TRAIN_TIME_FACTOR = 1.5;
+/** Training takes three times the plan's seconds: ×1.5 (owner 2026-12-09), then twice that (owner 2026-12-22). */
+const TRAIN_TIME_FACTOR = 3;
 /** Owner 2026-12-09: crystal ships opening at this KM or later also pay deuterium. */
 const DEUTERIUM_FROM_KM = 4;
 

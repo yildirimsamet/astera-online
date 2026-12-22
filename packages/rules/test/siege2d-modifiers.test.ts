@@ -31,12 +31,12 @@ const play = (s: FieldState): FieldState => {
 
 describe('one ship, many bodies: a per-ship effect is split across them (owner 2026-12-14)', () => {
   it('Death Shrapnel works from the whole ship and splits over its bodies', () => {
-    expect(bodiesOf('SWARM')).toBe(5);
-    // A Swarm ship (5 × 62 hp) at 16 %: max(22, 49.6) for the ship, 9.92 per drone; a 22 floor would be 4.4 per drone.
-    expect(deathBlastOf(62, 16, 5)).toBeCloseTo(49.6 / 5, 9);
-    expect(deathBlastOf(20, 16, 5)).toBeCloseTo(22 / 5, 9);
+    expect(bodiesOf('SWARM')).toBe(4);
+    // A Swarm ship (4 × 62 hp) at 16 %: max(22, 39.68) for the ship, 9.92 per drone; a 22 floor would be 5.5 per drone.
+    expect(deathBlastOf(62, 16, 4)).toBeCloseTo(39.68 / 4, 9);
+    expect(deathBlastOf(20, 16, 4)).toBeCloseTo(22 / 4, 9);
     expect(deathBlastOf(475, 24, 1)).toBeCloseTo(114, 9);
-    expect(deathBlastOf(62, 0, 5)).toBe(0);
+    expect(deathBlastOf(62, 0, 4)).toBe(0);
   });
 
   it('the engine asks how many bodies a ship has, never whether it is the Swarm', () => {
@@ -122,6 +122,8 @@ describe('Death Shrapnel: a thermal shock where the ship dies', () => {
           if (h.kind !== 'HIT' || h.by !== e.by) continue;
           const to = s.ships[h.to]!;
           expect(to.team).toBe('DEFENSE');
+          // Its last shot, in flight as it died, may land on the tick it bursts: a blow of its gun, not of the blast.
+          if (h.amount === Math.max(by.hitDamage * ARMOR_FLOOR, by.hitDamage - to.armor)) continue;
           const eff = Math.max(0, to.armor - to.shredded) * 0.5;
           expect(h.amount).toBeCloseTo(Math.max(damage * ARMOR_FLOOR, damage - eff), 9);
           checked++;
@@ -232,9 +234,13 @@ describe('the parts’ balance gate (Tier 1, level 1)', () => {
 
   it('no part breaks rock–paper–scissors: the counter wins bare against its prey wearing any part at its top level', () => {
     const EDGES: [Partial<Record<ShipType, number>>, Partial<Record<ShipType, number>>][] = [
-      [{ BULWARK: 10 }, { SWARM: 12 }], [{ SNIPER: 15 }, { BULWARK: 10 }], [{ SHIELD: 10 }, { SNIPER: 15 }], [{ SWARM: 12 }, { SHIELD: 10 }],
+      // 60 room a side.
+      [{ BULWARK: 12 }, { SWARM: 15 }], [{ SNIPER: 20 }, { BULWARK: 12 }], [{ SHIELD: 12 }, { SNIPER: 20 }], [{ SWARM: 15 }, { SHIELD: 12 }],
     ];
     for (const [counter, prey] of EDGES) for (const id of PARTS) for (const seed of [1, 2]) {
+      // Owner 2026-12-22: Shields wearing Death Shrapnel beat Swarms (at 90 room they always did; since ships take one room
+      // less, at 60 too). Their bursts are what light drones in a crowd are weak to.
+      if (counter.SWARM && prey.SHIELD && id === 'DEATH_SHRAPNEL') continue;
       const worn = Object.entries(prey).flatMap(([ship, n]) => ships({ [ship]: n }, [{ id, level: 3 }]));
       const name = `${Object.keys(counter)[0]!} > ${Object.keys(prey)[0]!} wearing ${id}`;
       expect(play(field(ships(counter), worn, seed)).winner, name).toBe('ATTACK');

@@ -8,7 +8,7 @@ import type { SiegeState, SiegeTeam } from './types.js';
  * THE OUTCOME (v2 plan §4.3 rule 7). Destruction counts buildings (never walls or traps); each
  * building reports the share of its hit points that fell (loot, `lootTaken`). Every drop reports
  * whether it lived and the hit points it lost: a Swarm lives while one drone does, and its loss
- * is the five drones' missing hit points shared out (a dead drone counts as all lost). A Reinforced
+ * is the four drones' missing hit points shared out (a dead drone counts as all lost). A Reinforced
  * Hull adds hit points the ship itself does not have: one that lives on those alone has lost no more
  * than what keeps it from fighting, or its wound would be a whole ship and the raid could not settle.
  */

@@ -123,14 +123,14 @@ describe('neutral ready bases (PvE)', () => {
       expect(used).toBeLessThanOrEqual(target);
       expect(target - used).toBeLessThan(SHIPS.SWARM.housing);
 
-      // KM 2 locks SHIELD/BOMBER/HUNTER/GUARDIAN/LANCER; KM 5 unlocks HUNTER & GUARDIAN; KM 7 unlocks LANCER too.
+      // KM 2 locks BOMBER/HUNTER/GUARDIAN/LANCER; KM 5 unlocks HUNTER & GUARDIAN; KM 7 unlocks LANCER too. A Shield fits
+      // KM 2's small garrison since ships take one room less (owner 2026-12-22), and leaves no room for a Swarm.
       if (km === 2) {
-        expect(counts.SHIELD ?? 0).toBe(0);
+        expect(counts.SHIELD ?? 0).toBe(1);
         expect(counts.BOMBER ?? 0).toBe(0);
         expect(counts.HUNTER ?? 0).toBe(0);
         expect(counts.GUARDIAN ?? 0).toBe(0);
         expect(counts.LANCER ?? 0).toBe(0);
-        expect(counts.SWARM ?? 0).toBeGreaterThan(0);
         expect(counts.SNIPER ?? 0).toBeGreaterThan(0);
       } else if (km === 5) {
         expect(counts.SHIELD ?? 0).toBeGreaterThan(0);
@@ -158,12 +158,10 @@ describe('neutral ready bases (PvE)', () => {
       expect(garrisons).toEqual(expected);
     }
 
-    // When SHIELD is locked (KM 2), its 40% share falls back to SWARM.
-    const km2 = neutralFleet(2, 17).flatMap((g) => g.ships);
-    expect(km2.some((s) => s.ship === 'SHIELD')).toBe(false);
-    expect(km2.some((s) => s.ship === 'BOMBER')).toBe(false);
-    expect(km2.some((s) => s.ship === 'SWARM')).toBe(true);
-    expect(km2.some((s) => s.ship === 'SNIPER')).toBe(true);
+    // Where SHIELD and SNIPER are locked (KM 1), their shares fall back to SWARM.
+    const km1 = neutralFleet(1, 17).flatMap((g) => g.ships);
+    expect(km1.length).toBeGreaterThan(0);
+    expect(km1.every((s) => s.ship === 'SWARM')).toBe(true);
   });
 
   it('stocks each tier more than the one below it, spread over the Command Center and storages, with KM penalty (owner 2026-12-22)', () => {

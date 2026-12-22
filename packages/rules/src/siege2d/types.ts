@@ -54,7 +54,7 @@ export interface SiegeUnit {
   team: SiegeTeam;
   ship: ShipType;
   level: number;
-  /** Which drop put it here (0, 1, …): a Swarm's five drones share one. */
+  /** Which drop put it here (0, 1, …): a Swarm's four drones share one. */
   drop: number;
   x: number;
   y: number;

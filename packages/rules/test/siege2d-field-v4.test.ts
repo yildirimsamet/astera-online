@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { ShipType } from '../src/base2d/ships.js';
 import {
+  FIELD_ROLE,
+  bodiesOf,
   AIM_SLACK,
   ARMOR_FLOOR,
   BATTLE_ENGINE,
@@ -37,10 +39,11 @@ function runMatch(attack: FleetShip[], defence: FleetShip[], aForm: Formation, d
 }
 
 describe('Meydan v4.0 core engine (Faz 1)', () => {
-  it('bumps BATTLE_ENGINE to v4.0.4 (siege: softer walls and buildings, ships keep their aim and their way) and exposes physical constants', () => {
-    expect(BATTLE_ENGINE).toBe('v4.2');
+  it('names the engine in play (v4.2.1: a Swarm is four drones, owner 2026-12-22) and exposes physical constants', () => {
+    expect(BATTLE_ENGINE).toBe('v4.2.1');
     expect(ARMOR_FLOOR).toBeCloseTo(0.2, 5);
     expect(SWARM_LOCK_CAP).toBe(5);
+    expect([bodiesOf('SWARM'), FIELD_ROLE.SWARM.hp, FIELD_ROLE.SWARM.blow]).toEqual([4, 62, 11.5]);
   });
 
   it('produces 10/10 bit-exact mirror draws across all 4 formations', () => {
@@ -149,7 +152,7 @@ describe('Meydan v4.0 core engine (Faz 1)', () => {
   });
 
   it('caps Swarm drones locked onto a single front tank at SWARM_LOCK_CAP so excess drones overflow to backline', () => {
-    const atk = fleetOf({ SWARM: 3 }); // 15 drones
+    const atk = fleetOf({ SWARM: 3 }); // 12 drones
     const def = fleetOf({ SHIELD: 1, SNIPER: 2 });
     const s = createField({
       seed: 1,
@@ -172,7 +175,7 @@ describe('Meydan v4.0 core engine (Faz 1)', () => {
   });
 
   it('holds the cap the tick a tank’s jam runs out: every drone reads the field after the clocks run, whatever its place in the order', () => {
-    const atk = fleetOf({ SWARM: 3 }); // 15 drones, all thinking before the tank's own turn in the order
+    const atk = fleetOf({ SWARM: 3 }); // 12 drones, all thinking before the tank's own turn in the order
     const def = fleetOf({ SHIELD: 1, SNIPER: 2 });
     const s = createField({
       seed: 1,
@@ -192,7 +195,7 @@ describe('Meydan v4.0 core engine (Faz 1)', () => {
   });
 
   it('a drone its commander sends at the tank it is locked on keeps its lock: no other drone takes its place only to be turned out again', () => {
-    const atk = fleetOf({ SWARM: 3 }); // 15 drones
+    const atk = fleetOf({ SWARM: 3 }); // 12 drones
     const def = fleetOf({ SHIELD: 1, SNIPER: 2 });
     const s = createField({
       seed: 1,
@@ -235,7 +238,7 @@ describe('Meydan v4.0 core engine (Faz 1)', () => {
 
   it('spreads Sniper shots across multiple targets via overkill tracking (incomingDmg)', () => {
     const atk = fleetOf({ SNIPER: 8 });
-    const def = fleetOf({ SWARM: 2 }); // 10 low-HP drones
+    const def = fleetOf({ SWARM: 2 }); // 8 low-HP drones
     const s = createField({
       seed: 1,
       attack: { fleet: atk, places: formationPlaces(atk, 'STANDARD', 'ATTACK') },
@@ -256,9 +259,9 @@ describe('Meydan v4.0 core engine (Faz 1)', () => {
   // A server process is warm: it compiles the engine once (JIT) and fights every later battle on the compiled code.
   // The budget is for those battles, so the engine warms up on one before the timed one (owner 2026-12-17: 300 ms,
   // ~350 ms at a stretch).
-  it('keeps 200-housing Swarm vs Sniper battle under 300 ms CPU via spatial grid, once the engine is warm', () => {
-    const atk = fleetOf({ SWARM: 20 }); // 100 drones (100h)
-    const def = fleetOf({ SNIPER: 50 }); // 50 snipers (100h)
+  it('keeps a 100-drone Swarm vs Sniper battle under 300 ms CPU via spatial grid, once the engine is warm', () => {
+    const atk = fleetOf({ SWARM: 25 }); // 100 drones
+    const def = fleetOf({ SNIPER: 50 }); // 50 snipers
     runMatch(atk, def, 'STANDARD', 'STANDARD', 1);
     const t0 = performance.now();
     const s = runMatch(atk, def, 'STANDARD', 'STANDARD', 1);

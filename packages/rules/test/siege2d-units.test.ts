@@ -12,13 +12,13 @@ const run = (s: SiegeState, ticks: number): void => { for (let i = 0; i < ticks;
 const B = (id: string, type: BaseBuildingType, x: number, y: number, level = 1): SiegeLayoutItem => ({ id, kind: 'BUILDING', type, level, x, y });
 
 describe('siege2d ships', () => {
-  it('a dropped ship takes its field numbers at its level; a Swarm is five drones', () => {
+  it('a dropped ship takes its field numbers at its level; a Swarm is four drones', () => {
     const s = createSiege({ layout: [], seed: 1 });
     deployShip(s, { ship: 'SHIELD', level: 1, x: 1.5, y: 1.5 });
     deployShip(s, { ship: 'SHIELD', level: 2, x: 1.5, y: 2.5 });
     deployShip(s, { ship: 'SWARM', level: 1, x: 1.5, y: 3.5 });
     const shield = FIELD_ROLE.SHIELD;
-    expect(s.units.map((u) => [u.ship, u.hp])).toEqual([['SHIELD', shield.hp], ['SHIELD', shield.hp * 1.08], ...Array.from({ length: 5 }, () => ['SWARM', FIELD_ROLE.SWARM.hp])]);
+    expect(s.units.map((u) => [u.ship, u.hp])).toEqual([['SHIELD', shield.hp], ['SHIELD', shield.hp * 1.08], ...Array.from({ length: 4 }, () => ['SWARM', FIELD_ROLE.SWARM.hp])]);
     expect(s.units[0]).toMatchObject({
       team: 'ATTACK', speed: shield.speed * SIEGE_PACE, range: shield.range * SIEGE_REACH, attackTicks: Math.round(shield.every * 30), hitDamage: shield.blow, x: 1.5, y: 1.5,
     });
@@ -36,7 +36,7 @@ describe('siege2d ships', () => {
     deployShip(s, { ship: 'SHIELD', level: 1, x: 1.5, y: 6.5 });
     stepSiege(s);
     expect(s.units[0]!.target).toEqual({ kind: 'BUILDING', idx: 0 });
-    expect(s.units[5]!.target).toEqual({ kind: 'BUILDING', idx: 1 });
+    expect(s.units[4]!.target).toEqual({ kind: 'BUILDING', idx: 1 });
   });
 
   it('walks to its target and brings it down on its reload', () => {

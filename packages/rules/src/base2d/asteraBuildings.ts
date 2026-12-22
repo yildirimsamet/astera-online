@@ -55,10 +55,11 @@ export const DEUTERIUM_STORAGE_LEVELS: readonly CocLevel[] = [
 ];
 
 /**
- * FLEET HANGAR CAPACITY LADDER (A1, 2026-12-14): monotonically increasing across Lv 1..8 so
- * Early Game KM 1 = 30 (1×30), KM 2 = 40 (1×40), KM 3 = 90 (2×45) without breaking COC_COUNTS_PER_KM.
+ * FLEET HANGAR CAPACITY LADDER (A1, 2026-12-14; owner 2026-12-22): KM 1 = 30 (1×30), KM 2 = 40 (1×40), KM 3 = 90
+ * (2×45). The fourth step gives 10, as KM 4 opens no new hangar; from there each gives one more than the last. The last
+ * stops at 84, not 85: a fleet of nothing but Swarms at KM 10 (4 hangars) must still fit the field's line-up strip.
  */
-const FLEET_HANGAR_HOUSING = [30, 40, 45, 50, 55, 60, 65, 70] as const;
+const FLEET_HANGAR_HOUSING = [30, 40, 45, 55, 61, 68, 76, 84] as const;
 export const FLEET_HANGAR_LEVELS: readonly CocLevel[] = COC_BUILDINGS.FLEET_HANGAR.levels.map((l, i) =>
   (i < FLEET_HANGAR_HOUSING.length ? { ...l, housing: FLEET_HANGAR_HOUSING[i]! } : l));
 

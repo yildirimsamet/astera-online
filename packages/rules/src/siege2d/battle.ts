@@ -108,7 +108,8 @@ export function validatePlan(plan: BattlePlan, fleet: readonly FleetShip[]): Pla
  * v3.8: walls restored in the siege phase (owner 2026-12-13).
  */
 // v4.2: the fleet's craft (docs/savas-zekasi-plani-2026-12-16.md): ships commit to their picks, the nose has weight.
-export const BATTLE_ENGINE = 'v4.2';
+// v4.2.1: a Swarm is four drones, not five, each with a blow of 11.5, not 11 (owner 2026-12-22).
+export const BATTLE_ENGINE = 'v4.2.1';
 
 export interface BattleInput {
   layout: readonly SiegeLayoutItem[]; seed: number; fleet: readonly FleetShip[]; plan: BattlePlan;

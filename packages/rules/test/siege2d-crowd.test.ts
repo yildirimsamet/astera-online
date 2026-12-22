@@ -30,12 +30,12 @@ const snipers = (n: number, seed = 7): SiegeState => {
 const edge = (u: SiegeUnit): number => Math.hypot(Math.max(20 - u.x, 0, u.x - 23), Math.max(20 - u.y, 0, u.y - 23));
 
 describe('siege2d: ships each go their own way', () => {
-  it('a Swarm’s five drones come down around the drop, not in one point', () => {
+  it('a Swarm’s four drones come down around the drop, not in one point', () => {
     const s = createSiege({ layout: [], seed: 1 });
     deployShip(s, { ship: 'SWARM', level: 1, x: 12.5, y: 12.5 });
     deployShip(s, { ship: 'SWARM', level: 1, x: 0.1, y: 0.1 });
-    expect(closest(s.units.slice(0, 5))).toBeGreaterThan(0.3);
-    for (const u of s.units.slice(0, 5)) expect(Math.hypot(u.x - 12.5, u.y - 12.5)).toBeLessThan(0.9);
+    expect(closest(s.units.slice(0, 4))).toBeGreaterThan(0.3);
+    for (const u of s.units.slice(0, 4)) expect(Math.hypot(u.x - 12.5, u.y - 12.5)).toBeLessThan(0.9);
     for (const u of s.units) expect(u.x >= 0 && u.y >= 0 && u.x < N && u.y < N).toBe(true);
   });
 

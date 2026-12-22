@@ -45,6 +45,7 @@ describe('native build gate', () => {
         origin: 'https://localhost', 'access-control-request-method': 'GET', 'access-control-request-headers': 'x-astera-web',
       } });
       expect(String(response.headers['access-control-allow-headers']).toLowerCase()).toContain('x-astera-web');
+      expect(String(response.headers['access-control-allow-headers']).toLowerCase()).toContain('x-astera-engine');
     } finally { await built.close(); }
   });
 

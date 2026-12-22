@@ -47,8 +47,8 @@ describe('base2d army', () => {
   it('trains ships one after another into the hangar room, paid up front', () => {
     const r = ok(trainShips(base([], 2), 'SWARM', 2, T0));
     expect(r.doc.econ.resources.CRYSTAL).toBe(1e6 - 2 * SHIPS.SWARM.trainCost[0]!);
-    expect(r.doc.training.map((q) => q.readyAt)).toEqual([T0 + 30_000, T0 + 60_000]);
-    expect(trainShips(r.doc, 'SWARM', 5, T0)).toEqual({ ok: false, code: 'NO_ROOM' });   // 30 room (A1), 5 each
+    expect(r.doc.training.map((q) => q.readyAt)).toEqual([T0 + 60_000, T0 + 120_000]);
+    expect(trainShips(r.doc, 'SWARM', 6, T0)).toEqual({ ok: false, code: 'NO_ROOM' });   // 30 room (A1), 4 each
     expect(trainShips(base([], 2), 'REPAIR', 1, T0)).toEqual({ ok: false, code: 'LOCKED' });   // needs Shipyard 2
     expect(trainShips(starterBase(T0), 'SWARM', 1, T0)).toEqual({ ok: false, code: 'LOCKED' });
     expect(trainShips({ ...base(), econ: { ...base().econ, resources: { ALLOY: 0, CRYSTAL: 0, DEUTERIUM: 0 } } }, 'SWARM', 1, T0)).toEqual({ ok: false, code: 'NOT_ENOUGH' });
@@ -78,10 +78,10 @@ describe('base2d army', () => {
 
   it('a trained ship joins the army when its time is up, at the type\'s research level', () => {
     const r = ok(trainShips(base([], 2), 'SWARM', 2, T0));
-    const mid = settleDoc(r.doc, T0 + 35_000);
+    const mid = settleDoc(r.doc, T0 + 65_000);
     expect(mid.army).toEqual([{ ship: 'SWARM', level: 1, hpLost: 0 }]);
     expect(mid.training).toHaveLength(1);
-    expect(settleDoc(r.doc, T0 + 60_000).army).toHaveLength(2);
+    expect(settleDoc(r.doc, T0 + 120_000).army).toHaveLength(2);
   });
 
   it('cancelling a queued ship refunds half its price and pulls the later ones forward', () => {
@@ -89,7 +89,7 @@ describe('base2d army', () => {
     const paid = SHIPS.SWARM.trainCost[0]!;
     const c = ok(cancelTraining(r.doc, 0, T0 + 5_000));
     expect(c.doc.econ.resources.CRYSTAL).toBe(1e6 - 3 * paid + Math.floor(paid / 2));
-    expect(c.doc.training.map((q) => q.readyAt)).toEqual([T0 + 35_000, T0 + 65_000]);
+    expect(c.doc.training.map((q) => q.readyAt)).toEqual([T0 + 65_000, T0 + 125_000]);
     expect(cancelTraining(r.doc, 7, T0)).toEqual({ ok: false, code: 'NO_SUCH_ITEM' });
   });
 

@@ -51,7 +51,7 @@ describe('siege2d drops', () => {
     expect(s.units).toHaveLength(0);
     expect(s.firstDropTick).toBeNull();
     stepSiege(s);
-    expect(s.units).toHaveLength(6);
+    expect(s.units).toHaveLength(5);
     expect(s.firstDropTick).toBe(3);
   });
 

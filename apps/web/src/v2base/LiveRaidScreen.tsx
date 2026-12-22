@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { CapsuleType, ShipType, StoredResource } from '@astera/rules/base2d';
-import { MEYDAN, SCOUT_WINDOW_S, fieldToWorld, type BaseSide } from '@astera/rules/siege2d';
+import { BATTLE_ENGINE, MEYDAN, SCOUT_WINDOW_S, fieldToWorld, type BaseSide } from '@astera/rules/siege2d';
 import { ApiError } from '../api/client.js';
 import { useApi } from '../api/context.js';
 import { useClanBadge } from '../api/queries.js';
@@ -124,7 +124,7 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
     started.current = true;
     // A raid already scouted or fought: the page dropped or was refreshed, so it comes back to where it stands (A).
     if (raid.status === 'SCOUTING' || raid.status === 'ACTIVE') {
-      api.v2ResumeRaid(raid.id).then((view) => {
+      api.v2ResumeRaid(raid.id, BATTLE_ENGINE).then((view) => {
         if (view.skins) setSentSkins(view.skins);
         if (view.status === 'ACTIVE') {
           live.current = replaySession({
@@ -150,7 +150,7 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
       });
       return;
     }
-    api.v2ScoutRaid(raid.id).then((view) => {
+    api.v2ScoutRaid(raid.id, BATTLE_ENGINE).then((view) => {
       if (view.skins) setSentSkins(view.skins);
       if (!view.base) {
         setGone(t(view.aborted === 'SHIELDED' ? 'base2.live.shielded' : view.aborted === 'RESTING' ? 'base2.live.resting' : 'base2.live.expired'));
@@ -260,7 +260,7 @@ export function LiveRaidScreen({ raid, onRefused, onDone }: { raid: RaidView; on
     const plan = commitPlan(s);
     if (!plan) return;
     setPhase('COMMITTING');
-    api.v2CommitRaid(raid.id, plan).then((battle) => {
+    api.v2CommitRaid(raid.id, plan, BATTLE_ENGINE).then((battle) => {
       beginBattle(s, { seed: battle.seed, layout: battle.base.layout, garrisons: battle.base.garrisons, formation: battle.base.formation, loot: battle.base.loot, ...(battle.base.hold ? { hold: battle.base.hold } : {}), silenced: battle.base.silenced, ...(battle.base.boosts ? { boosts: battle.base.boosts } : {}), startedAt: Date.now() });
       shoot('FIELD');
       playSound('launch');

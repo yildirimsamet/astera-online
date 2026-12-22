@@ -3,6 +3,7 @@ import { useImperativeHandle, useLayoutEffect, useMemo, type Ref } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { GRID } from '@astera/rules/base2d';
+import { MOST_TAUNTS } from './Fleet.js';
 import { FOE_RIM } from './kitModels.js';
 import type { TauntRing } from './battleView.js';
 import { DOME_HIT_S, domeStrike, type DomeHit } from './domeHits.js';
@@ -18,7 +19,6 @@ import { SHIP_H } from './siegeFx.js';
  * - Why: the player sees which of his ships a Kalkan covers, and the enemy's, before and while the fleets fight.
  */
 const HALF = GRID.size / 2;
-const MOST = 48;
 const OURS = new THREE.Color('#5fd0ff');
 const THEIRS = new THREE.Color(FOE_RIM);
 const FLAT = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0));
@@ -181,17 +181,17 @@ export function TauntRings({ ref }: { ref: Ref<TauntRingsHandle> }) {
       if (geometry instanceof THREE.BufferGeometry) source = geometry;
     });
     const geometry = (source ?? new THREE.BufferGeometry()).clone();
-    const left = new THREE.InstancedBufferAttribute(new Float32Array(MOST), 1);
-    const rise = new THREE.InstancedBufferAttribute(new Float32Array(MOST), 1);
+    const left = new THREE.InstancedBufferAttribute(new Float32Array(MOST_TAUNTS), 1);
+    const rise = new THREE.InstancedBufferAttribute(new Float32Array(MOST_TAUNTS), 1);
     geometry.setAttribute('aLeft', left);
     geometry.setAttribute('aRise', rise);
-    const hit = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 3), 3);
+    const hit = new THREE.InstancedBufferAttribute(new Float32Array(MOST_TAUNTS * 3), 3);
     geometry.setAttribute('aHit', hit);
     const material = new THREE.ShaderMaterial({
       vertexShader: DOME_VERTEX, fragmentShader: DOME_FRAGMENT, uniforms: { uTime: time },
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false,
     });
-    const m = new THREE.InstancedMesh(geometry, material, MOST);
+    const m = new THREE.InstancedMesh(geometry, material, MOST_TAUNTS);
     m.setColorAt(0, OURS);
     m.count = 0;
     m.frustumCulled = false;
@@ -207,7 +207,7 @@ export function TauntRings({ ref }: { ref: Ref<TauntRingsHandle> }) {
       vertexShader: TAUNT_VERTEX, fragmentShader: WALL_FRAGMENT, uniforms: { uArt: { value: cellsArt }, uTime: time },
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false,
     });
-    const m = new THREE.InstancedMesh(geometry, material, MOST);
+    const m = new THREE.InstancedMesh(geometry, material, MOST_TAUNTS);
     m.setColorAt(0, OURS);
     m.count = 0;
     m.frustumCulled = false;
@@ -222,7 +222,7 @@ export function TauntRings({ ref }: { ref: Ref<TauntRingsHandle> }) {
       vertexShader: TAUNT_VERTEX, fragmentShader: LURE_FRAGMENT, uniforms: { uArt: { value: cellsArt }, uRing: { value: ringArt } },
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
     });
-    const m = new THREE.InstancedMesh(geometry, material, MOST);
+    const m = new THREE.InstancedMesh(geometry, material, MOST_TAUNTS);
     m.setColorAt(0, OURS);
     m.count = 0;
     m.frustumCulled = false;
@@ -238,7 +238,7 @@ export function TauntRings({ ref }: { ref: Ref<TauntRingsHandle> }) {
       let n = 0, f = 0, d = 0;
       domes.hits = domes.hits.filter((h) => clock.t < h.at + DOME_HIT_S);
       const standing = new Set<number>();
-      for (const r of rings.slice(0, MOST)) {
+      for (const r of rings.slice(0, MOST_TAUNTS)) {
         const p = at(r.idx) ?? { ...r, h: SHIP_H };
         if (r.lure) {
           // The dashes creep round, slowly: it is working.

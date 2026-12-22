@@ -83,9 +83,9 @@ describe('v2 battle view: the fleets on the field', () => {
     expect(Math.hypot(one[0]!.x - at.x, one[0]!.y - at.y)).toBeLessThan(0.01);
     chooseType(s, 'SWARM');
     placeAt(s, 30, FRONT + 4);
-    const six = battleSprites(s);
-    expect(six).toHaveLength(6);
-    expect(six.find((u) => u.ship === 'SNIPER')!.idx).toBe(one[0]!.idx);
+    const five = battleSprites(s);
+    expect(five).toHaveLength(5);
+    expect(five.find((u) => u.ship === 'SNIPER')!.idx).toBe(one[0]!.idx);
   });
   it('in the battle both fleets are drawn where the engine has them, the defenders too', () => {
     const s = live('E');

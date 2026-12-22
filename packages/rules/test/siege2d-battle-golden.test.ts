@@ -109,6 +109,13 @@ const GOLDEN: Record<string, Record<string, string>> = {
     emptySky: 'c243e0ee@4299 ATTACK 100% 3★',
     homeHolds: 'af998a97@436 DEFENSE 0% 0★',
   },
+  // 2026-12-22: v4.2.1 — a Swarm is four drones, not five, each with a blow of 11.5, not 11 (owner), on a square on the
+  // field and a ring in the siege. Every other ship, the guns and the mind are untouched.
+  'v4.2.1': {
+    fieldAndSiege: 'c0275e9f@5203 ATTACK 100% 3★',
+    emptySky: '9b048a1c@4228 ATTACK 100% 3★',
+    homeHolds: '6ac5df30@497 DEFENSE 0% 0★',
+  },
 };
 
 describe('siege2d golden battles', () => {

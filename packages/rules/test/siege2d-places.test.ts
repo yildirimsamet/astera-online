@@ -50,10 +50,10 @@ describe('one size table', () => {
     for (const ship of SHIP_TYPES) expect(roomOf(ship), ship).toBeCloseTo(0.42 * SHIP_SIZE[ship], 9);
   });
 
-  it('a Swarm’s five drones land on a ring of radius 0.8, apart from one another', () => {
+  it('a Swarm’s four drones land on a ring of radius 0.8, apart from one another', () => {
     const s = createSiege({ layout: [], seed: 1 });
     deployShip(s, { ship: 'SWARM', level: 1, x: 20.5, y: 20.5 });
-    const drones = s.units.slice(0, 5);
+    const drones = s.units.slice(0, 4);
     for (const u of drones) expect(Math.hypot(u.x - 20.5, u.y - 20.5)).toBeCloseTo(0.8, 2);
     let least = Infinity;
     drones.forEach((a, i) => { for (const b of drones.slice(i + 1)) least = Math.min(least, gap(a, b)); });

@@ -235,13 +235,12 @@ export function useFormationCardDrag({
   return { drag, onCardPointerDown, wasDragClick };
 }
 
-/** Upright 3-front + 2-back wedge offsets for a 5-drone SWARM silhouette matching the 3D deployed pack. */
-const SWARM_OFFSETS: readonly [number, number][] = [
-  [-17, -9],
-  [0, -13],
-  [17, -9],
-  [-10, 10],
-  [10, 10],
+/** Upright offsets for a 4-drone SWARM silhouette: the square the pack stands in on the field. */
+export const SWARM_OFFSETS: readonly [number, number][] = [
+  [-13, -13],
+  [13, -13],
+  [-13, 13],
+  [13, 13],
 ];
 /**
  * Ship card icons are rendered at camera yaw 180-28 deg and pitch 58 deg (`tools/v2-base-fleet-render.py`),

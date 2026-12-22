@@ -21,10 +21,11 @@ const GOLDEN: Record<string, string> = {
   // 2026-12-17 (F6, same plan §6): the siege's menders and Guardians take the field's commander (mind/siegeCommander.ts):
   // menders spread over the hurt, a Guardian sits by the most valuable group (owner B); a mend lands as on the field
   // (`mendLanding`). Results alike, times moved.
-  km5Mixed: 'ab2bff11@5030 70% 2★',
-  specialsRaid: 'd5216897@2354 22% 0★',
-  capsulesRaid: 'dcda77b2@4822 67% 2★',
-  g9SynergyRaid: '8144f7d7@2427 100% 3★',
+  // 2026-12-22 (v4.2.1, owner): a Swarm lands as four drones, not five, each with a blow of 11.5, not 11.
+  km5Mixed: 'c6205278@5030 67% 2★',
+  specialsRaid: 'd8d5e3df@2354 19% 0★',
+  capsulesRaid: '4bd1a335@4822 67% 2★',
+  g9SynergyRaid: '25e04e32@5400 96% 2★',
 };
 
 describe('siege2d golden sieges', () => {

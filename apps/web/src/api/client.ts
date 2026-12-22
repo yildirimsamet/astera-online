@@ -721,10 +721,13 @@ export class Api {
   /** v2 (plan §6.2): the commander's base, opened on first call. A v1 server answers 404. */
   v2Raids = () => this.send('/api/v2/raids', raidListSchema);
   v2AbortRaid = (id: string) => this.send(`/api/v2/raids/${encodeURIComponent(id)}/abort`, raidViewSchema, { method: 'POST', body: {} });
-  v2ScoutRaid = (id: string) => this.send(`/api/v2/raids/${encodeURIComponent(id)}/scout`, scoutViewSchema, { method: 'POST', body: {} });
-  v2ResumeRaid = (id: string) => this.send(`/api/v2/raids/${encodeURIComponent(id)}/resume`, resumeSchema, { method: 'POST', body: {} });
-  v2CommitRaid = (id: string, plan: PlanCommand) =>
-    this.send(`/api/v2/raids/${encodeURIComponent(id)}/commit`, battleViewSchema, { method: 'POST', body: { plan } });
+  /** `engine`: the battle engine this page fights with; the server refuses another than its own (426, the page updates). */
+  v2ScoutRaid = (id: string, engine: string) =>
+    this.send(`/api/v2/raids/${encodeURIComponent(id)}/scout`, scoutViewSchema, { method: 'POST', body: {}, headers: { 'x-astera-engine': engine } });
+  v2ResumeRaid = (id: string, engine: string) =>
+    this.send(`/api/v2/raids/${encodeURIComponent(id)}/resume`, resumeSchema, { method: 'POST', body: {}, headers: { 'x-astera-engine': engine } });
+  v2CommitRaid = (id: string, plan: PlanCommand, engine: string) =>
+    this.send(`/api/v2/raids/${encodeURIComponent(id)}/commit`, battleViewSchema, { method: 'POST', body: { plan }, headers: { 'x-astera-engine': engine } });
   v2CheckpointRaid = (id: string, commands: BattleCommand[]) =>
     this.send(`/api/v2/raids/${encodeURIComponent(id)}/checkpoint`, raidViewSchema, { method: 'POST', body: { commands } });
   v2FinishRaid = (id: string, end: { commands: BattleCommand[]; endTick?: number }) =>
