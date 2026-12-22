@@ -16,7 +16,7 @@ describe('room to draw two full fleets of the biggest base', () => {
   });
 
   it.each(['GroundShadows', 'TeamBases'])('%s, drawn once under every body, has the same room as the hulls', (layer) => {
-    const source = readFileSync(new URL(`../src/v2base/${layer}.tsx`, import.meta.url), 'utf8');
+    const source = readFileSync(`src/v2base/${layer}.tsx`, 'utf8');
     expect(source).toContain("import { MOST } from './Fleet.js';");
     expect(source).not.toMatch(/const MOST = /);
   });
